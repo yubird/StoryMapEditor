@@ -1,0 +1,109 @@
+import { PAINTS, STATION_COLOR, TRACK_COLOR, type Bounds, type CellKey, type Facility, type GridPoint, type MapDocument } from '../../models/map.ts';
+import { bounds, cell, columnName, key, position } from '../../utils/grid.ts';
+import { facilityCells } from '../map/document.ts';
+
+/** セル集合の外周を描く。@param ctx 描画先 @param cells 集合 @param step セル画素 @param x 横原点 @param y 縦原点 @param color 色 @returns なし */
+export function outline(ctx: CanvasRenderingContext2D, cells: CellKey[], step: number, x: number, y: number, color: string): void {
+  const set = new Set(cells); ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.beginPath();
+  for (const value of cells) {
+    const p = cell(value), left = x + p.x * step, top = y + p.y * step;
+    if (!set.has(key(p.x - 1, p.y))) { ctx.moveTo(left, top); ctx.lineTo(left, top + step); }
+    if (!set.has(key(p.x + 1, p.y))) { ctx.moveTo(left + step, top); ctx.lineTo(left + step, top + step); }
+    if (!set.has(key(p.x, p.y - 1))) { ctx.moveTo(left, top); ctx.lineTo(left + step, top); }
+    if (!set.has(key(p.x, p.y + 1))) { ctx.moveTo(left, top + step); ctx.lineTo(left + step, top + step); }
+  }
+  ctx.stroke();
+}
+/** 幅に収まる名称を返す。@param ctx 描画先 @param text 完全名 @param maxWidth 表示幅 @returns 表示名 */
+function ellipsis(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
+  if (ctx.measureText(text).width <= maxWidth) return text;
+  const chars = Array.from(text); while (chars.length && ctx.measureText(chars.join('') + '…').width > maxWidth) chars.pop();
+  return chars.join('') + '…';
+}
+/** 中央基準のラベルを描く。@param ctx 描画先 @param name 名称 @param p 表示点 @param fontSize サイズ @param b 表示範囲 @param doc マップ @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @returns なし */
+function drawLabel(ctx: CanvasRenderingContext2D, name: string, p: GridPoint, fontSize: number, b: Bounds, doc: MapDocument, scale: number, ox: number, oy: number): void {
+  if (!name) return;
+  const at = position(p, doc.division), step = scale / doc.division;
+  ctx.font = `500 ${fontSize * scale / 32}px system-ui, sans-serif`;
+  const text = ellipsis(ctx, name, Math.max(0, b.width * step - 4));
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.lineWidth = 3; ctx.strokeStyle = '#ffffffcc'; ctx.fillStyle = '#242722';
+  ctx.strokeText(text, ox + at.x * step, oy + at.y * step);
+  ctx.fillText(text, ox + at.x * step, oy + at.y * step);
+}
+/** 施設境界の出入り口を外向きの塗り・抜き三角で描く。@param ctx 描画先 @param facility 施設 @param doc マップ @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @returns なし */
+function drawEntrances(ctx: CanvasRenderingContext2D, facility: Facility, doc: MapDocument, scale: number, ox: number, oy: number): void {
+  const origin = position(facility.origin, doc.division), radius = 5 * scale / 32;
+  for (let index = 0; index < facility.entrances.length; index++) {
+    const entrance = facility.entrances[index], x = ox + (origin.x / doc.division + entrance.x) * scale, y = oy + (origin.y / doc.division + entrance.y) * scale;
+    const dx = entrance.side === 'right' ? 1 : entrance.side === 'left' ? -1 : 0, dy = entrance.side === 'bottom' ? 1 : entrance.side === 'top' ? -1 : 0;
+    ctx.beginPath(); ctx.moveTo(x + dx * radius, y + dy * radius);
+    ctx.lineTo(x - dx * radius + dy * radius, y - dy * radius - dx * radius);
+    ctx.lineTo(x - dx * radius - dy * radius, y - dy * radius + dx * radius); ctx.closePath();
+    ctx.fillStyle = index === 0 ? '#343e31' : '#fffef9'; ctx.strokeStyle = '#343e31'; ctx.lineWidth = Math.max(.75, scale / 32);
+    ctx.fill(); ctx.stroke();
+  }
+}
+/** 軌道を黄色の無地、複線を45度の斜線で描く。@param ctx 描画先 @param doc 地図 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @returns なし */
+function drawTracks(ctx: CanvasRenderingContext2D, doc: MapDocument, scale: number, ox: number, oy: number): void {
+  const step = scale / doc.division, spacing = 8 * scale / 32;
+  for (const [value, track] of Object.entries(doc.tracks)) {
+    if (!track) continue;
+    const p = cell(value as CellKey), x = ox + p.x * step, y = oy + p.y * step, road = doc.paint[value as CellKey];
+    const crossing = (road === 'road' || road === 'street') && !track.blocksRoad;
+    ctx.save(); ctx.beginPath(); ctx.rect(x, y, step, step); ctx.clip();
+    ctx.fillStyle = TRACK_COLOR; ctx.globalAlpha = crossing ? .5 : 1; ctx.fillRect(x, y, step + .25, step + .25); ctx.globalAlpha = 1;
+    if (track.kind === 'double') {
+      ctx.strokeStyle = '#9a854b'; ctx.lineWidth = Math.max(.5, scale / 32); ctx.beginPath();
+      const phase = ((p.x + p.y) * step) % spacing;
+      for (let offset = -phase; offset <= step * 2; offset += spacing) { ctx.moveTo(x + offset, y); ctx.lineTo(x + offset - step, y + step); }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+/** 階段の進行方向に直交する段線を下地の色を保って描く。@param ctx 描画先 @param doc 地図 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @returns なし */
+function drawStairs(ctx: CanvasRenderingContext2D, doc: MapDocument, scale: number, ox: number, oy: number): void {
+  const step = scale / doc.division;
+  for (const [value, direction] of Object.entries(doc.stairs)) {
+    const p = cell(value as CellKey), x = ox + p.x * step, y = oy + p.y * step;
+    ctx.strokeStyle = doc.paint[value as CellKey] === 'road' ? '#eeeeee' : '#505050';
+    ctx.lineWidth = Math.max(.5, scale / 32); ctx.beginPath();
+    if (direction === 'horizontal') { ctx.moveTo(x + step / 2, y); ctx.lineTo(x + step / 2, y + step); }
+    else { ctx.moveTo(x, y + step / 2); ctx.lineTo(x + step, y + step / 2); }
+    ctx.stroke();
+  }
+}
+/** 地図だけを描画する。@param ctx 描画先 @param doc 地図 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @param grid 方眼の有無 @returns なし */
+export function drawDocument(ctx: CanvasRenderingContext2D, doc: MapDocument, scale: number, ox: number, oy: number, grid: boolean): void {
+  const step = scale / doc.division;
+  ctx.fillStyle = '#fffef9'; ctx.fillRect(ox, oy, doc.cols * scale, doc.rows * scale);
+  for (const [value, paint] of Object.entries(doc.paint)) {
+    const p = cell(value as CellKey); ctx.fillStyle = PAINTS[paint!].color; ctx.fillRect(ox + p.x * step, oy + p.y * step, step + .25, step + .25);
+  }
+  drawStairs(ctx, doc, scale, ox, oy);
+  drawTracks(ctx, doc, scale, ox, oy);
+  for (const facility of doc.facilities) {
+    const cells = facilityCells(facility, doc.division); ctx.fillStyle = facility.kind === 'station' ? STATION_COLOR : facility.appeared ? '#efb283' : '#fff';
+    for (const value of cells) { const p = cell(value); ctx.fillRect(ox + p.x * step, oy + p.y * step, step + .25, step + .25); }
+    outline(ctx, cells, step, ox, oy, '#60645b');
+  }
+  if (grid) {
+    const width = ctx.canvas.width / (globalThis.devicePixelRatio || 1), height = ctx.canvas.height / (globalThis.devicePixelRatio || 1);
+    const firstX = Math.max(0, Math.floor(-ox / step)), lastX = Math.min(doc.cols * doc.division, Math.ceil((width - ox) / step));
+    const firstY = Math.max(0, Math.floor(-oy / step)), lastY = Math.min(doc.rows * doc.division, Math.ceil((height - oy) / step));
+    for (let x = firstX; x <= lastX; x++) { ctx.strokeStyle = x % doc.division === 0 ? '#858b7b55' : '#aeb5a52a'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(ox + x * step, oy); ctx.lineTo(ox + x * step, oy + doc.rows * scale); ctx.stroke(); }
+    for (let y = firstY; y <= lastY; y++) { ctx.strokeStyle = y % doc.division === 0 ? '#858b7b55' : '#aeb5a52a'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(ox, oy + y * step); ctx.lineTo(ox + doc.cols * scale, oy + y * step); ctx.stroke(); }
+  }
+  for (const facility of doc.facilities) drawLabel(ctx, facility.name, facility.label, facility.fontSize, bounds(facility.cells), doc, scale, ox, oy);
+  for (const label of doc.labels) drawLabel(ctx, label.name, label.label, label.fontSize, bounds(label.cells), doc, scale, ox, oy);
+  for (const facility of doc.facilities) drawEntrances(ctx, facility, doc, scale, ox, oy);
+}
+/** 行列見出しを描く。@param ctx 描画先 @param doc 地図 @param scale 基準画素 @param scrollX 横スクロール @param scrollY 縦スクロール @param width 画面幅 @param height 画面高 @returns なし */
+export function drawRulers(ctx: CanvasRenderingContext2D, doc: MapDocument, scale: number, scrollX: number, scrollY: number, width: number, height: number): void {
+  ctx.fillStyle = '#282c32'; ctx.fillRect(0, 0, width, 32); ctx.fillRect(0, 0, 32, height);
+  ctx.fillStyle = '#b8c0c8'; ctx.font = '11px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (let x = Math.max(0, Math.floor(scrollX / scale)); x < Math.min(doc.cols, Math.ceil((scrollX + width) / scale)); x++) ctx.fillText(columnName(x), 32 + (x + .5) * scale - scrollX, 16);
+  for (let y = Math.max(0, Math.floor(scrollY / scale)); y < Math.min(doc.rows, Math.ceil((scrollY + height) / scale)); y++) ctx.fillText(String(y + 1), 16, 32 + (y + .5) * scale - scrollY);
+  ctx.fillStyle = '#202328'; ctx.fillRect(0, 0, 32, 32);
+}

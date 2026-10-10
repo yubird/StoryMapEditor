@@ -1,0 +1,54 @@
+export type Division = 1 | 2 | 4;
+export interface GridPoint { X: number; Y: number; SX: number; SY: number }
+export type CellKey = `${number},${number}`;
+export type Paint = 'road' | 'street' | 'water' | 'forest' | 'earth' | 'stone';
+export type StairDirection = 'horizontal' | 'vertical';
+export interface Track { kind: 'single' | 'double'; blocksRoad: boolean }
+export interface FacilityEntrance { side: Edge; x: number; y: number; automatic: boolean }
+export interface Facility {
+  id: string;
+  kind: 'facility' | 'station';
+  name: string;
+  origin: GridPoint;
+  cells: CellKey[];
+  brushed: boolean;
+  appeared: boolean;
+  label: GridPoint;
+  fontSize: number;
+  entrances: FacilityEntrance[];
+}
+export interface NameRange {
+  id: string;
+  name: string;
+  cells: CellKey[];
+  label: GridPoint;
+  fontSize: number;
+}
+export interface MapDocument {
+  version: 1;
+  name: string;
+  cols: number;
+  rows: number;
+  cellMeters: 5 | 10 | 20;
+  division: Division;
+  north: Edge;
+  paint: Partial<Record<CellKey, Paint>>;
+  stairs: Partial<Record<CellKey, StairDirection>>;
+  tracks: Partial<Record<CellKey, Track>>;
+  facilities: Facility[];
+  labels: NameRange[];
+}
+export interface Cell { x: number; y: number }
+export interface Bounds { x: number; y: number; width: number; height: number }
+export type Edge = 'left' | 'right' | 'top' | 'bottom';
+export type Tool = 'select' | Paint | 'erase' | 'facility' | 'station' | 'track' | 'track-double' | 'track-erase' | 'stairs' | 'stairs-erase' | 'name' | 'name-brush';
+export const TRACK_COLOR = '#ffe598';
+export const STATION_COLOR = '#ffc000';
+export const PAINTS: Record<Paint, { name: string; color: string }> = {
+  road: { name: '街道', color: '#595959' },
+  street: { name: 'その他の道', color: '#a5a5a5' },
+  water: { name: '水域', color: '#b4c6e7' },
+  forest: { name: '森林・林', color: '#e2efd9' },
+  earth: { name: '土', color: '#e1c0a9' },
+  stone: { name: '石垣', color: '#d8d8d8' },
+};

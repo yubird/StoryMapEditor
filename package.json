@@ -1,0 +1,26 @@
+{
+  "name": "story-map-editor",
+  "version": "0.1.0",
+  "private": true,
+  "description": "物語執筆用の地域マップ編集アプリ",
+  "type": "module",
+  "main": "dist-desktop/main.js",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "check": "tsc --noEmit && tsc -p tsconfig.desktop.json --noEmit",
+    "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "test:ui": "playwright test",
+    "test:desktop": "playwright test --config playwright.desktop.config.ts",
+    "build": "npm run check && vite build && tsc -p tsconfig.desktop.json",
+    "start": "npm run build && node src/desktop/start.mjs",
+    "package": "npm run build && electron-packager . StoryMapEditor --platform=darwin --arch=arm64 --out=release --overwrite --ignore='^/(src|tests|docs|release|scripts)(/|$)' --app-bundle-id=jp.yubird.storymapeditor"
+  },
+  "devDependencies": {
+    "@electron/packager": "20.3.0",
+    "@playwright/test": "1.64.0",
+    "@types/node": "26.6.5",
+    "electron": "44.7.0",
+    "typescript": "7.0.2",
+    "vite": "8.3.4"
+  }
+}
