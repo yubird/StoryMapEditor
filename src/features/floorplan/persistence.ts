@@ -1,3 +1,5 @@
+import { validatePlanEntrances } from './entrances.ts';
+import { supportsStairs } from '../brush/stairs.ts';
 import { parsePlacedAsset } from '../placed-assets/persistence.ts';
 import { stationsError } from '../brush/tracks.ts';
 import { landscape } from './environment.ts';
@@ -32,17 +34,27 @@ function readPoint(value: unknown, plan: Floorplan, relative = false): GridPoint
 /** 1階の保存データを検証する。@param value 保存値 @returns 間取り */
 export function parseFloorplan(value: unknown): Floorplan {
   const raw = object(value); if (raw.level !== '1階' || raw.cellMeters !== 1 || ![1, 2, 4].includes(raw.division as number) || typeof raw.inherited !== 'boolean') throw new Error('間取りの階層・縮尺・分割が不正です。');
-  const plan: Floorplan = { id: text(raw.id), level: '1階', cellMeters: 1, cols: integer(raw.cols, 16, 256), rows: integer(raw.rows, 16, 256), division: raw.division as Division, site: [], paint: {}, tracks: {}, stations: [], floors: {}, rooms: [], walls: [], fixtures: [], connection: null, inherited: raw.inherited };
+  const plan: Floorplan = { id: text(raw.id), level: '1階', cellMeters: 1, cols: integer(raw.cols, 16, 256), rows: integer(raw.rows, 16, 256), division: raw.division as Division, site: [], walkable: [], paint: {}, stairs: {}, tracks: {}, stations: [], floors: {}, rooms: [], walls: [], fixtures: [], entrances: [], inherited: raw.inherited };
   const max = plan.cols * plan.rows * plan.division ** 2;
   for (const item of array(raw.site, max)) plan.site.push(readCell(item, plan));
   if (new Set(plan.site).size !== plan.site.length) throw new Error('敷地セルが重複しています。');
-  for (const [at, state] of Object.entries(object(raw.floors))) { if (typeof state !== 'string' || !Object.hasOwn(FLOOR_MATERIALS, state)) throw new Error('床素材が不正です。'); plan.floors[readCell(at, plan)] = state as FloorMaterial; }
+  const site = new Set(plan.site), walkable = new Set<CellKey>();
+  for (const item of array(raw.walkable ?? [], max)) { const at = readCell(item, plan); if (!site.has(at) || walkable.has(at)) throw new Error('通行可能域が敷地外または重複しています。'); walkable.add(at); }
+  for (const [value, state] of Object.entries(object(raw.floors))) {
+    const at = readCell(value, plan);
+    if (state === 'corridor') { plan.floors[at] = 'wood'; if (site.has(at)) walkable.add(at); }
+    else { if (typeof state !== 'string' || !Object.hasOwn(FLOOR_MATERIALS, state)) throw new Error('床素材が不正です。'); plan.floors[at] = state as FloorMaterial; }
+  }
+  plan.walkable = [...walkable];
   for (const [value, paint] of Object.entries(object(raw.paint ?? {}))) { if (typeof paint !== 'string' || !Object.hasOwn(PAINTS, paint)) throw new Error('地形が不正です。'); plan.paint[readCell(value, plan)] = paint as keyof typeof PAINTS; }
-  for (const [value, state] of Object.entries(object(raw.tracks ?? {}))) { const track = object(state); if ((track.kind !== 'single' && track.kind !== 'double') || typeof track.blocksRoad !== 'boolean') throw new Error('軌道の設定が不正です。'); plan.tracks[readCell(value, plan)] = { kind: track.kind, blocksRoad: track.blocksRoad }; }
+  for (const [value, state] of Object.entries(object(raw.tracks ?? {}))) { const track = object(state); if ((track.kind !== 'single' && track.kind !== 'double') || typeof track.blocksRoad !== 'boolean') throw new Error('軌道の設定が不正です。'); plan.tracks[readCell(value, plan)] = { kind: track.kind, blocksRoad: false }; }
+  for (const [value, direction] of Object.entries(object(raw.stairs ?? {}))) {
+    const at = readCell(value, plan); if ((direction !== 'horizontal' && direction !== 'vertical') || !supportsStairs(plan.paint[at])) throw new Error('階段の向き・下地が不正です。'); plan.stairs[at] = direction;
+  }
   const ids = new Set<string>();
   for (const item of array(raw.walls, 100000)) {
     const w = object(item); if (w.kind !== 'wall' && w.kind !== 'fence') throw new Error('壁の種類が不正です。');
-    const wall: PlanWall = { id: text(w.id), kind: w.kind, start: readPoint(w.start, plan), end: readPoint(w.end, plan), thickness: number(w.thickness, .05, 1) };
+    const wall: PlanWall = { id: text(w.id), kind: w.kind, start: readPoint(w.start, plan), end: readPoint(w.end, plan) };
     const a = position(wall.start, plan.division), b = position(wall.end, plan.division);
     if ((a.x !== b.x && a.y !== b.y) || !wallLength(wall, plan.division) || ids.has(wall.id)) throw new Error('壁の方向・長さ・IDが不正です。');
     ids.add(wall.id); plan.walls.push(wall);
@@ -79,11 +91,10 @@ export function parseFloorplan(value: unknown): Floorplan {
     const station = parsePlacedAsset(item, plan); if (ids.has(station.id)) throw new Error('駅IDが重複しています。'); ids.add(station.id); plan.stations.push(station);
   }
   const issue = stationsError(landscape(plan)); if (issue) throw new Error(issue);
-  if (raw.connection !== null) {
-    const c = object(raw.connection); if (!['left', 'right', 'top', 'bottom'].includes(c.side as string) || (c.road !== null && c.road !== 'road' && c.road !== 'street')) throw new Error('道路接続情報が不正です。');
-    const x = number(c.x, 0, plan.cols), y = number(c.y, 0, plan.rows);
-    if (!Number.isInteger(x * plan.division * 2) || !Number.isInteger(y * plan.division * 2)) throw new Error('道路接続位置の刻みが不正です。');
-    plan.connection = { x, y, side: c.side as Edge, road: c.road as 'road' | 'street' | null };
+  for (const item of array(raw.entrances, 4)) {
+    const e = object(item);
+    plan.entrances.push({ id: text(e.id), number: integer(e.number, 1, 4) as 1 | 2 | 3 | 4, side: e.side as Edge, order: integer(e.order, 0, 3), x: e.x === null ? null : number(e.x, 0, plan.cols), y: e.y === null ? null : number(e.y, 0, plan.rows) });
   }
+  validatePlanEntrances(plan);
   return plan;
 }

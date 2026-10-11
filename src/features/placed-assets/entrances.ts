@@ -1,10 +1,10 @@
 import type { Cell, Edge, Facility, FacilityEntrance } from '../../models/map.ts';
 import { bounds, cell, key } from '../../utils/grid.ts';
 
-interface Boundary { side: Edge; a: Cell; b: Cell }
+export interface Boundary { side: Edge; a: Cell; b: Cell }
 
 /** 施設形状の露出した辺を基準セル単位の相対座標で列挙する。@param facility 施設 @param n サブガイド分割数 @returns 境界線分 */
-function boundaries(facility: Facility, n: number): Boundary[] {
+export function boundaries(facility: Pick<Facility, 'cells'>, n: number): Boundary[] {
   const occupied = new Set(facility.cells), result: Boundary[] = [];
   for (const value of occupied) {
     const p = cell(value), x = p.x / n, y = p.y / n, step = 1 / n;

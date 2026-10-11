@@ -34,16 +34,20 @@ function drawLabel(ctx: CanvasRenderingContext2D, name: string, p: GridPoint, fo
 }
 /** 施設境界の出入り口を外向きの塗り・抜き三角で描く。@param ctx 描画先 @param facility 施設 @param doc マップ @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @returns なし */
 function drawEntrances(ctx: CanvasRenderingContext2D, facility: Facility, doc: Pick<MapDocument, 'division'>, scale: number, ox: number, oy: number): void {
-  const origin = position(facility.origin, doc.division), radius = 5 * scale / 32;
+  const origin = position(facility.origin, doc.division);
   for (let index = 0; index < facility.entrances.length; index++) {
-    const entrance = facility.entrances[index], x = ox + (origin.x / doc.division + entrance.x) * scale, y = oy + (origin.y / doc.division + entrance.y) * scale;
-    const dx = entrance.side === 'right' ? 1 : entrance.side === 'left' ? -1 : 0, dy = entrance.side === 'bottom' ? 1 : entrance.side === 'top' ? -1 : 0;
-    ctx.beginPath(); ctx.moveTo(x + dx * radius, y + dy * radius);
-    ctx.lineTo(x - dx * radius + dy * radius, y - dy * radius - dx * radius);
-    ctx.lineTo(x - dx * radius - dy * radius, y - dy * radius + dx * radius); ctx.closePath();
-    ctx.fillStyle = index === 0 ? '#343e31' : '#fffef9'; ctx.strokeStyle = '#343e31'; ctx.lineWidth = Math.max(.75, scale / 32);
-    ctx.fill(); ctx.stroke();
+    const entrance = facility.entrances[index];
+    drawEntranceMarker(ctx, ox + (origin.x / doc.division + entrance.x) * scale, oy + (origin.y / doc.division + entrance.y) * scale, entrance.side, index + 1, scale);
   }
+}
+/** 主・副を番号付きの塗り・抜き三角で描く。道路接続状態は表示に使わない。@param ctx 描画先 @param x 横位置 @param y 縦位置 @param side 向き @param number 番号 @param scale セル画素 @returns なし */
+export function drawEntranceMarker(ctx: CanvasRenderingContext2D, x: number, y: number, side: import('../../models/map.ts').Edge, number: number, scale: number): void {
+  const r = 8 * scale / 32, dx = side === 'right' ? 1 : side === 'left' ? -1 : 0, dy = side === 'bottom' ? 1 : side === 'top' ? -1 : 0;
+  ctx.save(); ctx.beginPath(); ctx.moveTo(x + dx * r, y + dy * r);
+  ctx.lineTo(x - dx * r + dy * r, y - dy * r - dx * r); ctx.lineTo(x - dx * r - dy * r, y - dy * r + dx * r); ctx.closePath();
+  ctx.fillStyle = number === 1 ? '#343e31' : '#fffef9'; ctx.strokeStyle = '#343e31'; ctx.lineWidth = Math.max(.75, scale / 32); ctx.fill(); ctx.stroke();
+  ctx.font = `700 ${8 * scale / 32}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = number === 1 ? '#fffef9' : '#343e31';
+  ctx.fillText(String(number), x - dx * r / 3, y - dy * r / 3); ctx.restore();
 }
 /** 軌道を黄色の無地、複線を45度の斜線で描く。@param ctx 描画先 @param doc 地図 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @returns なし */
 export function drawTracks(ctx: CanvasRenderingContext2D, doc: Pick<Landscape, 'division' | 'tracks' | 'paint'>, scale: number, ox: number, oy: number): void {
@@ -51,7 +55,7 @@ export function drawTracks(ctx: CanvasRenderingContext2D, doc: Pick<Landscape, '
   for (const [value, track] of Object.entries(doc.tracks)) {
     if (!track) continue;
     const p = cell(value as CellKey), x = ox + p.x * step, y = oy + p.y * step, road = doc.paint[value as CellKey];
-    const crossing = (road === 'road' || road === 'street') && !track.blocksRoad;
+    const crossing = (road === 'road' || road === 'street');
     ctx.save(); ctx.beginPath(); ctx.rect(x, y, step, step); ctx.clip();
     ctx.fillStyle = TRACK_COLOR; ctx.globalAlpha = crossing ? .5 : 1; ctx.fillRect(x, y, step + .25, step + .25); ctx.globalAlpha = 1;
     if (track.kind === 'double') {
@@ -64,7 +68,7 @@ export function drawTracks(ctx: CanvasRenderingContext2D, doc: Pick<Landscape, '
   }
 }
 /** 階段の進行方向に直交する段線を下地の色を保って描く。@param ctx 描画先 @param doc 地図 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @returns なし */
-function drawStairs(ctx: CanvasRenderingContext2D, doc: MapDocument, scale: number, ox: number, oy: number): void {
+export function drawStairs(ctx: CanvasRenderingContext2D, doc: Pick<MapDocument, 'paint' | 'stairs' | 'division'>, scale: number, ox: number, oy: number): void {
   const step = scale / doc.division;
   for (const [value, direction] of Object.entries(doc.stairs)) {
     const p = cell(value as CellKey), x = ox + p.x * step, y = oy + p.y * step;

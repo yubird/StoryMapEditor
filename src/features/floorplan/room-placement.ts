@@ -10,7 +10,7 @@ export function placeRegisteredRoom(source: Floorplan, id: string, delta: Cell, 
   if (!room || !roomMatches(source, room)) throw new Error('部屋の境界が変更されています。「部屋を設定」で再設定してください。');
   const found = detectRoom(source, cell(room.cells[0]))!, contents = roomContents(source, found, delta, copyShared, copyWhole);
   validateRoomPlacement(source, found, delta, contents.stationary, contents.moving, merge);
-  const candidate = contents.stationary; Object.assign(candidate.floors, contents.moving.floors); candidate.walls.push(...contents.moving.walls); candidate.fixtures.push(...contents.moving.fixtures);
+  const candidate = contents.stationary; candidate.walkable = [...new Set([...candidate.walkable, ...contents.moving.walkable])]; Object.assign(candidate.floors, contents.moving.floors); candidate.walls.push(...contents.moving.walls); candidate.fixtures.push(...contents.moving.fixtures);
   const ids = new Set<string>(); for (const wall of contents.moving.walls) ids.add(wall.id);
   const plan = merge ? mergeRoomWalls(candidate, ids) : candidate, retained: PlanRoom[] = [], released: string[] = [];
   for (const item of source.rooms) {

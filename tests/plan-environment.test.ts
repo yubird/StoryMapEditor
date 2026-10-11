@@ -14,8 +14,8 @@ function sharedBrushes(): void {
   const doc = createDocument(), facility = addFacility(doc, 2, 2), plan = createFloorplan(doc, facility, false); facility.floorplan = plan;
   for (const kind of Object.keys(PAINTS) as Array<keyof typeof PAINTS>) { paintEnvironment(doc, '28,8', kind, false); paintEnvironment(plan, '28,8', kind, false); assert.deepEqual(plan.paint, doc.paint); }
   plan.floors['28,8'] = 'earth'; paintEnvironment(plan, '28,8', 'earth', false); assert.equal(plan.paint['28,8'], 'earth'); assert.equal(plan.floors['28,8'], 'earth');
-  paintEnvironment(plan, '28,8', 'road', false); paintEnvironment(plan, '28,8', 'track', true); assert.equal(roadPassable(plan, '28,8'), false);
-  paintEnvironment(plan, '28,8', 'track-double', false); assert.deepEqual(plan.tracks['28,8'], { kind: 'double', blocksRoad: true });
+  paintEnvironment(plan, '28,8', 'road', false); paintEnvironment(plan, '28,8', 'track', true); assert.equal(roadPassable(plan, '28,8'), true);
+  paintEnvironment(plan, '28,8', 'track-double', false); assert.deepEqual(plan.tracks['28,8'], { kind: 'double', blocksRoad: false });
   paintEnvironment(plan, '29,8', 'track-double', false); assert.equal(plan.tracks['29,8'], undefined);
   paintEnvironment(plan, '28,8', 'erase', false); assert.equal(plan.paint['28,8'], undefined); assert.equal(plan.floors['28,8'], 'earth'); assert.ok(plan.tracks['28,8']);
   paintEnvironment(plan, '28,8', 'track-erase', false); assert.equal(plan.tracks['28,8'], undefined); assert.equal(plan.site.length, 0);

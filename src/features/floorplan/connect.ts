@@ -2,13 +2,13 @@ import { point, position } from '../../utils/grid.ts';
 import type { Floorplan, PlanWall } from './model.ts';
 
 interface Interval { wall: PlanWall; index: number; low: number; high: number; horizontal: boolean; fixed: number }
-/** 同種・同厚みで端点が接する直線をまとめる候補を作る。実行時だけ呼び出す。@param source 元間取り @returns 接続候補、対象の面数、接続後の面数 */
+/** 同種で端点が接する直線をまとめる候補を作る。実行時だけ呼び出す。@param source 元間取り @returns 接続候補、対象の面数、接続後の面数 */
 export function connectWalls(source: Floorplan): { plan: Floorplan; count: number; groups: number } {
   const n = source.division, lines = new Map<string, Interval[]>();
   for (let index = 0; index < source.walls.length; index++) {
     const wall = source.walls[index], a = position(wall.start, n), b = position(wall.end, n), horizontal = a.y === b.y;
     const fixed = horizontal ? a.y : a.x, low = horizontal ? Math.min(a.x, b.x) : Math.min(a.y, b.y), high = horizontal ? Math.max(a.x, b.x) : Math.max(a.y, b.y);
-    const key = `${wall.kind}:${wall.thickness}:${horizontal}:${fixed}`, items = lines.get(key) ?? [];
+    const key = `${wall.kind}:${horizontal}:${fixed}`, items = lines.get(key) ?? [];
     items.push({ wall, index, low, high, horizontal, fixed }); lines.set(key, items);
   }
   const chains: Interval[][] = [];

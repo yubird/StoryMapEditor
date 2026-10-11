@@ -1,0 +1,8 @@
+export type EraseTarget = 'walkable' | 'terrain' | 'tracks' | 'stairs' | 'site' | 'floors' | 'walls' | 'entrance-main' | 'entrance-secondary';
+export const ERASE_NAMES: Record<EraseTarget, string> = { walkable: '通行可能域', terrain: '地形', tracks: '軌道', stairs: '階段', site: '敷地', floors: '床', walls: '壁・塀', 'entrance-main': '出入り口（主）', 'entrance-secondary': '出入り口（副）' };
+/** 対象チェックボックスを作成する。@param targets モードの対象 @param selected 選択済み @returns HTML */
+export function eraserControls(targets: EraseTarget[], selected: Set<EraseTarget>): string {
+  let html = '';
+  for (const target of targets) html += `<label><input type="checkbox" data-erase-target="${target}" ${selected.has(target) ? 'checked' : ''}>${ERASE_NAMES[target]}</label>`;
+  return html;
+}

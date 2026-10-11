@@ -1,3 +1,4 @@
+import { inheritPlanEntrances, refreshPlanEntrances } from './entrances.ts';
 import { resample as resampleEnvironment, convertPoint, facilityCells } from '../map/document.ts';
 import { refreshEntrances } from '../placed-assets/entrances.ts';
 import type { Track } from '../../models/map.ts';
@@ -19,13 +20,17 @@ function connectedRoad(doc: MapDocument, facility: Facility): 'road' | 'street' 
 }
 /** 施設から空白または実寸を保った間取りを作る。@param doc 地図 @param facility 施設 @param inherit 引き継ぐか @param division 分割数 @returns 新しい1階 @throws 刻みや寸法の不適合 */
 export function createFloorplan(doc: MapDocument, facility: Facility, inherit: boolean, division: Division = 4): Floorplan {
-  const plan: Floorplan = { id: crypto.randomUUID(), level: '1階', cellMeters: 1, cols: 50, rows: 50, division, site: [], paint: {}, tracks: {}, stations: [], floors: {}, rooms: [], walls: [], fixtures: [], connection: null, inherited: inherit };
-  if (!inherit) return plan;
+  const plan: Floorplan = { id: crypto.randomUUID(), level: '1階', cellMeters: 1, cols: 50, rows: 50, division, site: [], walkable: [], paint: {}, stairs: {}, tracks: {}, stations: [], floors: {}, rooms: [], walls: [], fixtures: [], entrances: [], inherited: inherit };
+  if (!inherit) { plan.entrances = inheritPlanEntrances(plan, facility); return plan; }
   const b = bounds(facility.cells), meters = doc.cellMeters / doc.division, ratio = meters * division;
   const width = b.width * meters, height = b.height * meters;
   if (width > 256 || height > 256) throw new Error(`施設の実寸${width}m × ${height}mが間取りの上限256m × 256mを超えています。引き継がない設定で作成してください。`);
-  const padX = width <= 254 ? 1 : 0, padY = height <= 254 ? 1 : 0;
-  plan.cols = Math.max(50, Math.ceil(width + padX * 2)); plan.rows = Math.max(50, Math.ceil(height + padY * 2));
+  const road = connectedRoad(doc, facility), entranceSide = facility.entrances[0].side;
+  const horizontalRoad = entranceSide === 'top' || entranceSide === 'bottom';
+  if (road && (horizontalRoad ? height : width) > 255) throw new Error('接続道路の1m幅を含めると間取りの上限を超えます。引き継がない設定で作成してください。');
+  const padX = width <= 254 || road && entranceSide === 'left' ? 1 : 0, padY = height <= 254 || road && entranceSide === 'top' ? 1 : 0;
+
+  plan.cols = Math.max(50, Math.ceil(width + padX + (width <= 254 || road && entranceSide === 'right' ? 1 : 0))); plan.rows = Math.max(50, Math.ceil(height + padY + (height <= 254 || road && entranceSide === 'bottom' ? 1 : 0)));
   const source = new Set(facility.cells), site = new Set<CellKey>();
   for (const value of facility.cells) {
     const p = cell(value), x = (p.x - b.x) * ratio + padX * division, y = (p.y - b.y) * ratio + padY * division;
@@ -34,8 +39,7 @@ export function createFloorplan(doc: MapDocument, facility: Facility, inherit: b
   }
   plan.site = [...site];
   const entrance = facility.entrances[0], x = (entrance.x - b.x / doc.division) * doc.cellMeters + padX, y = (entrance.y - b.y / doc.division) * doc.cellMeters + padY;
-  if (!Number.isInteger(x * division * 2) || !Number.isInteger(y * division * 2)) throw new Error('主出入り口が選択した間取りの半刻みに適合しません。4分割、または引き継がない設定で作成してください。');
-  plan.connection = { x, y, side: entrance.side, road: connectedRoad(doc, facility) }; return plan;
+  plan.entrances = inheritPlanEntrances(plan, facility); paintInitialRoad(plan, { x, y, side: entrance.side, road }); return plan;
 }
 /** 壁の長さをサブガイド単位で返す。@param wall 壁 @param n 分割数 @returns 長さ */
 export function wallLength(wall: PlanWall, n: number): number { const a = position(wall.start, n), b = position(wall.end, n); return Math.abs(b.x - a.x) + Math.abs(b.y - a.y); }
@@ -68,6 +72,9 @@ export function changePlanDivision(plan: Floorplan, n: Division): Floorplan {
   const next = structuredClone(plan), old = plan.division, site: Partial<Record<CellKey, string>> = {};
   for (const value of plan.site) site[value] = 'site';
   next.site = Object.keys(resample(site, old, n)) as CellKey[]; next.floors = resample(plan.floors, old, n) as Floorplan['floors'];
+  const walkable: Partial<Record<CellKey, string>> = {}; for (const value of plan.walkable) walkable[value] = 'walkable';
+  next.walkable = Object.keys(resample(walkable, old, n)) as CellKey[];
+  next.stairs = resampleEnvironment(plan.stairs, old, n) as Floorplan['stairs'];
   next.paint = resampleEnvironment(plan.paint, old, n) as Floorplan['paint'];
   const tracks: Partial<Record<CellKey, string>> = {}; for (const [value, state] of Object.entries(plan.tracks)) tracks[value as CellKey] = JSON.stringify(state);
   next.tracks = {}; for (const [value, state] of Object.entries(resampleEnvironment(tracks, old, n))) next.tracks[value as CellKey] = JSON.parse(state!) as Track;
@@ -83,23 +90,24 @@ export function changePlanDivision(plan: Floorplan, n: Division): Floorplan {
     if (!Number.isInteger(x) || !Number.isInteger(y)) throw new Error(`列${columnName(Math.max(0, item[field].X))}、行${Math.max(0, item[field].Y) + 1}に再配置不可のアセットがあります。`);
     item[field] = point(x, y, n);
   }
-  if (next.connection && (!Number.isInteger(next.connection.x * n * 2) || !Number.isInteger(next.connection.y * n * 2))) throw new Error('道路接続位置が変更後の半刻みに適合しません。');
-  next.division = n; return next;
+  next.division = n; refreshPlanEntrances(next); return next;
 }
 /** 行列変更に合わせてセル・壁・接続位置を移す。@param plan 間取り @param axis 軸 @param threshold 移動開始m @param delta 移動量m @returns なし */
 function shiftPlan(plan: Floorplan, axis: 'x' | 'y', threshold: number, delta: number): void {
   const site: CellKey[] = [], floors: Floorplan['floors'] = {};
   for (const value of plan.site) { const at = cell(value); if (at[axis] >= threshold * plan.division) at[axis] += delta * plan.division; site.push(key(at.x, at.y)); }
   for (const [value, state] of Object.entries(plan.floors)) { const at = cell(value as CellKey); if (at[axis] >= threshold * plan.division) at[axis] += delta * plan.division; floors[key(at.x, at.y)] = state; }
-  plan.site = site; plan.floors = floors;
-  const paint: Floorplan['paint'] = {}, tracks: Floorplan['tracks'] = {};
+  const walkable: CellKey[] = []; for (const value of plan.walkable) { const at = cell(value); if (at[axis] >= threshold * plan.division) at[axis] += delta * plan.division; walkable.push(key(at.x, at.y)); }
+  plan.walkable = walkable; plan.site = site; plan.floors = floors;
+  const paint: Floorplan['paint'] = {}, tracks: Floorplan['tracks'] = {}, stairs: Floorplan['stairs'] = {};
   for (const [value, state] of Object.entries(plan.paint)) { const at = cell(value as CellKey); if (at[axis] >= threshold * plan.division) at[axis] += delta * plan.division; paint[key(at.x, at.y)] = state; }
   for (const [value, state] of Object.entries(plan.tracks)) { const at = cell(value as CellKey); if (at[axis] >= threshold * plan.division) at[axis] += delta * plan.division; tracks[key(at.x, at.y)] = state; }
-  plan.paint = paint; plan.tracks = tracks;
+  for (const [value, state] of Object.entries(plan.stairs)) { const at = cell(value as CellKey); if (at[axis] >= threshold * plan.division) at[axis] += delta * plan.division; stairs[key(at.x, at.y)] = state; }
+  plan.paint = paint; plan.tracks = tracks; plan.stairs = stairs;
   for (const station of plan.stations) for (const field of ['origin', 'label'] as const) { const at = position(station[field], plan.division); if (at[axis] >= threshold * plan.division) at[axis] += delta * plan.division; station[field] = point(at.x, at.y, plan.division); }
   for (const room of plan.rooms) { const shifted: CellKey[] = []; for (const value of room.cells) { const at = cell(value); if (at[axis] >= threshold * plan.division) at[axis] += delta * plan.division; shifted.push(key(at.x, at.y)); } room.cells = shifted; }
   for (const wall of plan.walls) for (const field of ['start', 'end'] as const) { const at = position(wall[field], plan.division); if (at[axis] >= threshold * plan.division) at[axis] += delta * plan.division; wall[field] = point(at.x, at.y, plan.division); }
-  if (plan.connection && plan.connection[axis] >= threshold) plan.connection[axis] += delta;
+  for (const entrance of plan.entrances) if (entrance[axis] !== null && entrance[axis]! >= threshold) entrance[axis]! += delta;
 }
 /** 間取りの端に空白行列を足す。@param plan 間取り @param edge 端 @param count 数 @returns なし */
 export function addPlanEdge(plan: Floorplan, edge: Edge, count: number): void {
@@ -112,15 +120,15 @@ export function addPlanEdge(plan: Floorplan, edge: Edge, count: number): void {
 export function deletePlanLine(plan: Floorplan, axis: 'x' | 'y', index: number): void {
   const field = axis === 'x' ? 'cols' : 'rows', n = plan.division;
   if (index < 0 || index >= plan[field] || plan[field] <= 16) throw new Error('列数・行数は16未満にできません。');
-  for (const value of [...plan.site, ...Object.keys(plan.floors)] as CellKey[]) if (Math.floor(cell(value)[axis] / n) === index) throw new Error('敷地・床があるため削除できません。');
-  const environment = [...Object.keys(plan.paint), ...Object.keys(plan.tracks)] as CellKey[]; for (const station of plan.stations) environment.push(...facilityCells(station, n));
+  for (const value of [...plan.site, ...plan.walkable, ...Object.keys(plan.floors)] as CellKey[]) if (Math.floor(cell(value)[axis] / n) === index) throw new Error('敷地・床があるため削除できません。');
+  const environment = [...Object.keys(plan.paint), ...Object.keys(plan.tracks), ...Object.keys(plan.stairs)] as CellKey[]; for (const station of plan.stations) environment.push(...facilityCells(station, n));
   for (const value of environment) if (Math.floor(cell(value)[axis] / n) === index) throw new Error('地形・軌道・駅があるため削除できません。');
   for (const room of plan.rooms) for (const value of room.cells) if (Math.floor(cell(value)[axis] / n) === index) throw new Error('部屋範囲があるため削除できません。');
   for (const wall of plan.walls) {
     const a = position(wall.start, n)[axis] / n, b = position(wall.end, n)[axis] / n;
     if (Math.min(a, b) <= index + 1 && Math.max(a, b) >= index) throw new Error('壁・塀があるため削除できません。境界上の壁も隣接する行・列に属します。');
   }
-  if (plan.connection && plan.connection[axis] >= index && plan.connection[axis] <= index + 1) throw new Error('道路接続位置があるため削除できません。');
+  for (const entrance of plan.entrances) if (entrance[axis] !== null && entrance[axis]! >= index && entrance[axis]! <= index + 1) throw new Error('出入り口があるため削除できません。');
   shiftPlan(plan, axis, index + 1, -1); plan[field]--;
 }
 /** 壁への最近点と距離を求める。@param wall 壁 @param at 位置 @param n 分割数 @returns 最近点、始点からの距離、距離の二乗 */
@@ -128,4 +136,16 @@ export function projectWall(wall: PlanWall, at: Cell, n: number): { at: Cell; of
   const a = position(wall.start, n), b = position(wall.end, n), length = wallLength(wall, n), dx = Math.sign(b.x - a.x), dy = Math.sign(b.y - a.y);
   const offset = Math.max(0, Math.min(length, (at.x - a.x) * dx + (at.y - a.y) * dy)), p = { x: a.x + dx * offset, y: a.y + dy * offset };
   return { at: p, offset, distance: (at.x - p.x) ** 2 + (at.y - p.y) ** 2 };
+}
+
+/** 接続する道路を敷地外の1m幅の地形として初期描画する。@param plan 初期間取り @param connection 初回のみの道路接続位置 @returns なし */
+function paintInitialRoad(plan: Floorplan, connection: { x: number; y: number; side: Edge; road: 'road' | 'street' | null }): void {
+  if (!connection.road || !plan.site.length) return;
+  const n = plan.division, b = bounds(plan.site), site = new Set(plan.site), horizontal = connection.side === 'top' || connection.side === 'bottom';
+  const edge = Math.floor((horizontal ? connection.y : connection.x) * n), start = edge - (connection.side === 'top' || connection.side === 'left' ? n : 0);
+  for (let tangent = horizontal ? b.x : b.y; tangent < (horizontal ? b.x + b.width : b.y + b.height); tangent++) for (let offset = start; offset < start + n; offset++) {
+    const x = horizontal ? tangent : offset, y = horizontal ? offset : tangent, value = key(x, y);
+    if (x < 0 || y < 0 || x >= plan.cols * n || y >= plan.rows * n) throw new Error('接続道路が描画領域に収まりません。引き継がない設定で作成してください。');
+    if (!site.has(value)) plan.paint[value] = connection.road;
+  }
 }

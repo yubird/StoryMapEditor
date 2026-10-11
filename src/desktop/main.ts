@@ -25,35 +25,44 @@ function confirmClose(event: Electron.Event): void {
   if (result === 1) event.preventDefault();
 }
 /** ネイティブ保存ダイアログで選んだファイルへ保存する。@param event 要求元 @param payload 内容と保存名 @returns 保存結果 */
-async function saveFile(event: Electron.IpcMainInvokeEvent, payload: { content: string; filename: string; format: 'json' | 'png' }): Promise<boolean> {
+async function saveFile(event: Electron.IpcMainInvokeEvent, payload: { content: string; filename: string; format: 'storymap' | 'png' }): Promise<boolean> {
   const window = BrowserWindow.fromWebContents(event.sender);
   if (!window || event.senderFrame !== event.sender.mainFrame || !event.senderFrame?.url.startsWith('file:')) throw new Error('保存の要求元が不正です。');
-  if (!payload || typeof payload.content !== 'string' || typeof payload.filename !== 'string' || payload.content.length > 150 * 1024 * 1024 || !['json', 'png'].includes(payload.format)) throw new Error('保存内容が不正です。');
-  const result = await dialog.showSaveDialog(window, { title: '書き出し先を選択', defaultPath: basename(payload.filename), filters: [{ name: payload.format === 'json' ? 'StoryMapEditorデータ' : 'PNG画像', extensions: [payload.format] }] });
+  if (!payload || typeof payload.content !== 'string' || typeof payload.filename !== 'string' || payload.content.length > 150 * 1024 * 1024 || !['storymap', 'png'].includes(payload.format)) throw new Error('保存内容が不正です。');
+  const result = await dialog.showSaveDialog(window, { title: '書き出し先を選択', defaultPath: basename(payload.filename), filters: [{ name: payload.format === 'storymap' ? 'StoryMapEditorデータ' : 'PNG画像', extensions: [payload.format] }] });
   if (result.canceled || !result.filePath) return false;
-  await writeFile(result.filePath, payload.format === 'png' ? Buffer.from(payload.content, 'base64') : payload.content);
+  await writeFile(result.filePath, Buffer.from(payload.content, 'base64'));
   return true;
 }
 /** 起動時にメニューと画面を用意する。@param なし @returns なし */
 function ready(): void {
   nativeTheme.themeSource = 'dark';
   ipcMain.handle('save-file', saveFile);
+  ipcMain.on('editor-state', commandState);
+  app.setAboutPanelOptions({ applicationName: 'StoryMapEditor', applicationVersion: app.getVersion(), version: 'Alpha 3' });
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     { label: 'StoryMapEditor', submenu: [{ role: 'about' }, { type: 'separator' }, { role: 'quit' }] },
-    { label: '編集', submenu: [{ label: '元に戻す', accelerator: 'CmdOrCtrl+Z', click: menuUndo }, { label: 'やり直す', accelerator: 'CmdOrCtrl+Shift+Z', click: menuRedo }, { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }] },
+    { label: 'ファイル', submenu: [{ id: 'new', label: '新規マップ', accelerator: 'CmdOrCtrl+N', click: menuCommand.bind(null, 'new') }, { id: 'open', label: '開く', accelerator: 'CmdOrCtrl+O', click: menuCommand.bind(null, 'open') }, { id: 'save', label: '保存', enabled: false, accelerator: 'CmdOrCtrl+S', click: menuCommand.bind(null, 'save') }, { type: 'separator' }, { id: 'export', label: 'PNG出力', enabled: false, accelerator: 'CmdOrCtrl+Shift+E', click: menuCommand.bind(null, 'export') }, { type: 'separator' }, { role: 'close' }] },
+    { label: '編集', submenu: [{ id: 'undo', label: '戻す', enabled: false, accelerator: 'CmdOrCtrl+Z', click: menuCommand.bind(null, 'undo') }, { id: 'redo', label: 'やり直す', enabled: false, accelerator: 'CmdOrCtrl+Shift+Z', click: menuCommand.bind(null, 'redo') }, { id: 'rename', label: 'マップ名を変更', enabled: false, click: menuCommand.bind(null, 'rename') }, { type: 'separator' }, { id: 'add-left', label: '左に列を追加', enabled: false, click: menuCommand.bind(null, 'add-left') }, { id: 'add-right', label: '右に列を追加', enabled: false, click: menuCommand.bind(null, 'add-right') }, { id: 'add-top', label: '上に行を追加', enabled: false, click: menuCommand.bind(null, 'add-top') }, { id: 'add-bottom', label: '下に行を追加', enabled: false, click: menuCommand.bind(null, 'add-bottom') }, { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { id: 'select-all', label: 'すべて選択', enabled: false, accelerator: 'CmdOrCtrl+A', click: menuCommand.bind(null, 'select-all') }] },
     { label: '表示', submenu: [{ role: 'toggleDevTools' }, { role: 'togglefullscreen' }] },
   ]));
   createWindow();
   app.on('activate', activate);
 }
-/** 編集画面へUndoを送る。@param なし @returns なし */
-function menuUndo(): void { BrowserWindow.getFocusedWindow()?.webContents.send('editor-action', 'undo'); }
-/** 編集画面へRedoを送る。@param なし @returns なし */
-function menuRedo(): void { BrowserWindow.getFocusedWindow()?.webContents.send('editor-action', 'redo'); }
+/** メニューの操作を編集画面へ送る。@param action 操作名 @returns なし */
+function menuCommand(action: 'new' | 'open' | 'save' | 'export' | 'undo' | 'redo' | 'rename' | 'add-left' | 'add-right' | 'add-top' | 'add-bottom' | 'select-all'): void { BrowserWindow.getFocusedWindow()?.webContents.send('editor-action', action); }
+/** 信頼できる編集画面からメニューの有効状態を反映する。@param event 要求元 @param state 作成・履歴・改名状態 @returns なし */
+function commandState(event: Electron.IpcMainEvent, state: unknown): void {
+  if (!BrowserWindow.fromWebContents(event.sender) || event.senderFrame !== event.sender.mainFrame || !event.senderFrame?.url.startsWith('file:') || !state || typeof state !== 'object') return;
+  const values = state as Record<string, unknown>;
+  for (const key of ['created', 'undo', 'redo', 'rename', 'selectAll']) if (typeof values[key] !== 'boolean') return;
+  const menu = Menu.getApplicationMenu();
+  for (const id of ['save', 'export', 'undo', 'redo', 'rename', 'add-left', 'add-right', 'add-top', 'add-bottom', 'select-all']) { const item = menu?.getMenuItemById(id); if (item) item.enabled = (id === 'save' || id === 'export' || id.startsWith('add-') ? values.created : id === 'select-all' ? values.selectAll : values[id]) as boolean; }
+}
 /** Dockから再起動された画面を復元する。@param なし @returns なし */
 function activate(): void { if (BrowserWindow.getAllWindows().length === 0) createWindow(); }
-/** 全ウィンドウが閉じられた時の終了処理。@param なし @returns なし */
-function closeAll(): void { if (process.platform !== 'darwin') app.quit(); }
+/** 最後の編集ウィンドウを閉じたら、Macでもアプリを終了する。@param なし @returns なし */
+function closeAll(): void { app.quit(); }
 app.setName('StoryMapEditor');
 void app.whenReady().then(ready);
 app.on('window-all-closed', closeAll);

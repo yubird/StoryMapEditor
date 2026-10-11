@@ -3,12 +3,12 @@ import { fixtureOffsets } from './document.ts';
 import type { Floorplan, PlanWall } from './model.ts';
 
 interface Interval { wall: PlanWall; low: number; high: number; horizontal: boolean; fixed: number }
-/** 部屋移動に関わる同一直線・同種・同厚みの重なった壁を統合する。@param source 配置候補 @param movingIds 移動した壁のID @returns 統合済み候補、建具が競合すれば例外 */
+/** 部屋移動に関わる同一直線・同種の重なった壁を統合する。@param source 配置候補 @param movingIds 移動した壁のID @returns 統合済み候補、建具が競合すれば例外 */
 export function mergeRoomWalls(source: Floorplan, movingIds: Set<string>): Floorplan {
   const plan = structuredClone(source), n = plan.division, lines = new Map<string, Interval[]>(), replacements = new Map<string, PlanWall>();
   for (const wall of source.walls) {
     const a = position(wall.start, n), b = position(wall.end, n), horizontal = a.y === b.y, fixed = horizontal ? a.y : a.x;
-    const value = `${wall.kind}:${wall.thickness}:${horizontal}:${fixed}`, items = lines.get(value) ?? [];
+    const value = `${wall.kind}:${horizontal}:${fixed}`, items = lines.get(value) ?? [];
     items.push({ wall, horizontal, fixed, low: horizontal ? Math.min(a.x, b.x) : Math.min(a.y, b.y), high: horizontal ? Math.max(a.x, b.x) : Math.max(a.y, b.y) }); lines.set(value, items);
   }
   for (const items of lines.values()) {

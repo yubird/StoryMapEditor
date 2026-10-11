@@ -62,7 +62,9 @@ function ascending(a: number, b: number): number { return a - b; }
 /** 部屋境界の区間で壁を分け、残置内容と移動内容を作る。@param source 元間取り @param room 部屋 @param delta 移動量 @param copyShared 共有部分を残すか @param copyWhole 部屋全体をコピーするか @returns 残置内容と移動内容 */
 export function roomContents(source: Floorplan, room: RoomSelection, delta: Cell, copyShared: boolean, copyWhole = false): { stationary: Floorplan; moving: Floorplan } {
   const stationary = structuredClone(source), moving = structuredClone(source), n = source.division;
-  stationary.walls = []; stationary.fixtures = []; moving.walls = []; moving.fixtures = []; moving.floors = {}; moving.site = []; moving.connection = null; moving.rooms = [];
+  stationary.walls = []; stationary.fixtures = []; moving.walls = []; moving.fixtures = []; moving.floors = {}; moving.walkable = []; moving.site = []; moving.entrances = []; moving.rooms = [];
+  const roomCells = new Set(room.cells); if (!copyWhole) { stationary.walkable = []; for (const value of source.walkable) if (!roomCells.has(value)) stationary.walkable.push(value); }
+  for (const value of source.walkable) if (roomCells.has(value)) { const at = cell(value); moving.walkable.push(key(at.x + delta.x, at.y + delta.y)); }
   for (const value of room.cells) { const at = cell(value), floor = source.floors[value]; if (!copyWhole) delete stationary.floors[value]; if (floor) moving.floors[key(at.x + delta.x, at.y + delta.y)] = floor; }
   for (const wall of source.walls) {
     const portions: RoomPortion[] = []; for (const portion of room.portions) if (portion.wallId === wall.id) portions.push(portion);
@@ -86,14 +88,14 @@ export function roomContents(source: Floorplan, room: RoomSelection, delta: Cell
   }
   return { stationary: copyWhole ? structuredClone(source) : stationary, moving };
 }
-/** 移動先の敷地・床・交差・平行間隔を検証する。@param source 元間取り @param room 部屋 @param delta 移動量 @param stationary 残置内容 @param moving 移動内容 @param allowMerge 同種同厚みの重なりを許すか @returns なし */
+/** 移動先の敷地・床・交差・平行間隔を検証する。@param source 元間取り @param room 部屋 @param delta 移動量 @param stationary 残置内容 @param moving 移動内容 @param allowMerge 同種の重なりを許すか @returns なし */
 export function validateRoomPlacement(source: Floorplan, room: RoomSelection, delta: Cell, stationary: Floorplan, moving: Floorplan, allowMerge: boolean): void {
   const n = source.division, site = new Set(source.site), target = new Set<CellKey>();
   for (const value of room.cells) { const at = cell(value), destination = key(at.x + delta.x, at.y + delta.y); if (!site.has(destination)) throw new Error('部屋が敷地外に出ます。先に敷地を広げてください。'); if (stationary.floors[destination]) throw new Error('移動先に床があるため部屋を配置できません。'); target.add(destination); }
   for (const wall of moving.walls) {
     if (!lineInsideSite(wall, n, site)) throw new Error('部屋の壁が敷地外に出ます。');
     if (crossesWall(wall, stationary.walls, n)) throw new Error('移動先で壁・塀を横切るため部屋を配置できません。');
-    for (const other of stationary.walls) if (parallelTooClose(wall, [other], n) && (!allowMerge || wall.kind !== other.kind || wall.thickness !== other.thickness)) throw new Error('移動先の壁と重なります。同種・同厚みなら「設置先の壁にマージする」を選べます。');
+    for (const other of stationary.walls) if (parallelTooClose(wall, [other], n) && (!allowMerge || wall.kind !== other.kind)) throw new Error('移動先の壁と重なります。同種なら「設置先の壁にマージする」を選べます。');
   }
   for (const wall of stationary.walls) {
     const a = position(wall.start, n), b = position(wall.end, n), dx = Math.sign(b.x - a.x), dy = Math.sign(b.y - a.y);

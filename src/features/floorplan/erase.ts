@@ -43,3 +43,22 @@ function partitionWall(source: Floorplan, wall: PlanWall, ranges: number[][]): {
   }
   return { plan, removedFixtures };
 }
+
+/** ブラシ範囲に接する壁区間を消し、建具の絶対位置を保つ。@param source 元の間取り @param cells 消去セル @returns 消去後の候補 */
+export function eraseWallsInCells(source: Floorplan, cells: Set<import('../../models/map.ts').CellKey>): Floorplan {
+  let plan = source;
+  for (const wall of source.walls) {
+    const a = position(wall.start, source.division), b = position(wall.end, source.division), dx = Math.sign(b.x - a.x), dy = Math.sign(b.y - a.y);
+    const ranges: number[][] = []; let start = 0, erased = false;
+    for (let i = 0; i < wallLength(wall, source.division); i++) {
+      const x = Math.floor(a.x + dx * (i + .5)), y = Math.floor(a.y + dy * (i + .5));
+      if (cells.has(`${x},${y}`) || cells.has(`${x - (dy ? 1 : 0)},${y - (dx ? 1 : 0)}`)) {
+        if (start < i) ranges.push([start, i]); start = i + 1; erased = true;
+      }
+    }
+    if (!erased) continue;
+    if (start < wallLength(wall, source.division)) ranges.push([start, wallLength(wall, source.division)]);
+    plan = partitionWall(plan, wall, ranges).plan;
+  }
+  return plan;
+}

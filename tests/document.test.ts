@@ -127,7 +127,7 @@ test('出入り口は各分割の半刻みにスナップし奇数幅でも中�
 /** 道の上の軌道と分断設定・分割変換・行列編集を検証する。@param なし @returns なし */
 function trackData(): void {
   const doc = createDocument(20, 20, 5, 2); doc.paint['4,4'] = 'road'; doc.tracks['4,4'] = { kind: 'single', blocksRoad: false };
-  assert.equal(roadPassable(doc, '4,4'), true); doc.tracks['4,4']!.blocksRoad = true; assert.equal(roadPassable(doc, '4,4'), false);
+  assert.equal(roadPassable(doc, '4,4'), true); doc.tracks['4,4']!.blocksRoad = true; assert.equal(roadPassable(doc, '4,4'), true);
   assert.equal(doc.paint['4,4'], 'road'); assert.throws(deleteTrackColumn, /削除できません/);
   /** 軌道のある列を削除する。@param なし @returns なし */
   function deleteTrackColumn(): void { deleteLine(doc, 'x', 2); }
@@ -136,7 +136,7 @@ function trackData(): void {
   /** 線路種別の混在したセルを粗くする。@param なし @returns なし */
   function coarsenMixed(): void { changeDivision(fine, 2); }
   addEdge(doc, 'left', 1); addEdge(doc, 'top', 1); assert.equal(doc.tracks['6,6']!.blocksRoad, true);
-  assert.deepEqual(parseDocument(JSON.stringify(doc)), doc);
+  const restored = parseDocument(JSON.stringify(doc)); assert.equal(restored.tracks['6,6']!.blocksRoad, false);
 }
 /** 駅の部分重なり・軌道外・施設衝突・形状編集の条件を検証する。@param なし @returns なし */
 function stationData(): void {
@@ -168,7 +168,7 @@ function trackPersistence(): void {
   function badTrack(): void { parseDocument(JSON.stringify(raw)); }
   raw.tracks = {}; raw.facilities[0].kind = 'station'; assert.throws(badTrack, /軌道/);
 }
-test('軌道は道と重なり、分断設定・分割・行列編集を保持', trackData);
+test('軌道は道を分断せず、旧設定の読込・分割・行列編集に対応', trackData);
 test('駅は部分的な軌道重なりを許し軌道外と施設衝突を拒否', stationData);
 test('軌道・駅の保存検証と旧形式の互換', trackPersistence);
 

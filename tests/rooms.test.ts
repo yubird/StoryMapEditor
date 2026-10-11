@@ -10,11 +10,12 @@ import { parseDocument } from '../src/features/persistence/files.ts';
 import { key, point, position } from '../src/utils/grid.ts';
 import type { Floorplan, PlanWall } from '../src/features/floorplan/model.ts';
 /** サブガイド座標の壁を作る。@param id ID @param ax 始点X @param ay 始点Y @param bx 終点X @param by 終点Y @returns 壁 */
-function wall(id: string, ax: number, ay: number, bx: number, by: number): PlanWall { return { id, kind: 'wall', thickness: .15, start: point(ax, ay, 4), end: point(bx, by, 4) }; }
+function wall(id: string, ax: number, ay: number, bx: number, by: number): PlanWall { return { id, kind: 'wall', start: point(ax, ay, 4), end: point(bx, by, 4) }; }
 /** 2室が長い上下壁と中央壁を共有する間取りを作る。@param なし @returns 間取り */
 function twoRooms(): Floorplan {
   const doc = createDocument(), f = addFacility(doc, 2, 2), plan = createFloorplan(doc, f, false);
   for (let y = 0; y < 40; y++) for (let x = 0; x < 40; x++) plan.site.push(key(x, y));
+  plan.entrances = [];
   plan.walls = [wall('top', 4, 4, 12, 4), wall('right', 12, 4, 12, 8), wall('bottom', 12, 8, 4, 8), wall('left', 4, 8, 4, 4), wall('shared', 8, 8, 8, 4)];
   plan.fixtures = [makeFixture(plan.walls[4], 4, 'door', 1, 2), makeFixture(plan.walls[0], 4, 'window', 1, 2)];
   plan.floors['5,5'] = 'tatami'; plan.floors['9,5'] = 'wood'; registerRoom(plan, { x: 5, y: 5 }, '左室'); registerRoom(plan, { x: 9, y: 5 }, '右室'); return plan;
@@ -102,7 +103,7 @@ test('凹形と内部に穴を持つ部屋の認識・境界部分の移動', ir
 function partitionOnly(): void {
   const plan = twoRooms(); plan.walls = [wall('top', 8, 4, 12, 4), wall('right', 12, 4, 12, 12), wall('bottom', 12, 12, 8, 12), wall('left', 8, 12, 8, 4), wall('partition', 8, 8, 12, 8), wall('hall-left', 4, 4, 4, 12), wall('hall-top', 4, 4, 8, 4), wall('hall-bottom', 4, 12, 8, 12), wall('outer-top', 0, 0, 36, 0), wall('outer-right', 36, 0, 36, 36), wall('outer-bottom', 36, 36, 0, 36), wall('outer-left', 0, 36, 0, 0)];
   plan.floors = {};
-  for (let y = 4; y < 12; y++) for (let x = 4; x < 12; x++) plan.floors[key(x, y)] = x < 8 ? 'corridor' : 'tatami';
+  for (let y = 4; y < 12; y++) for (let x = 4; x < 12; x++) plan.floors[key(x, y)] = x < 8 ? 'wood' : 'tatami';
   plan.fixtures = [makeFixture(plan.walls[3], 4, 'door', 1, 2), makeFixture(plan.walls[1], 4, 'window', 5, 2), makeFixture(plan.walls[4], 4, 'door', 1, 2)];
   plan.rooms = []; registerRoom(plan, { x: 9, y: 5 }, '上室'); registerRoom(plan, { x: 9, y: 9 }, '下室');
   const original = structuredClone(plan), room = detectRoom(plan, { x: 9, y: 9 })!; let shared = 0;
@@ -112,7 +113,7 @@ function partitionOnly(): void {
     const delta = { x: 0, y: 12 }, { stationary, moving } = roomContents(plan, room, delta, copy);
     validateRoomPlacement(plan, room, delta, stationary, moving, false);
     assert.equal(moving.walls.length, 4); assert.equal(moving.fixtures.length, 3); assert.equal(Object.keys(moving.floors).length, 16);
-    assert.equal(Object.keys(stationary.floors).length, 48); assert.equal(stationary.floors['9,9'], undefined); assert.equal(stationary.floors['9,5'], 'tatami'); assert.equal(stationary.floors['5,9'], 'corridor');
+    assert.equal(Object.keys(stationary.floors).length, 48); assert.equal(stationary.floors['9,9'], undefined); assert.equal(stationary.floors['9,5'], 'tatami'); assert.equal(stationary.floors['5,9'], 'wood');
     let retainedPartition = false;
     for (const w of stationary.walls) {
       if (w.id === 'partition') retainedPartition = true;
@@ -136,7 +137,7 @@ test('区切り壁のみ共有扱い・廊下と閉じた敷地と連続側壁�
 /** 登録は床なし・廊下でも可能で、閉塞の変更と名前更新を検証する。@param なし @returns なし */
 function registration(): void {
   const plan = twoRooms(); plan.rooms = []; plan.floors = {};
-  const left = registerRoom(plan, { x: 5, y: 5 }, '空室'); plan.floors['9,5'] = 'corridor'; const right = registerRoom(plan, { x: 9, y: 5 }, '廊下室');
+  const left = registerRoom(plan, { x: 5, y: 5 }, '空室'); plan.floors['9,5'] = 'wood'; const right = registerRoom(plan, { x: 9, y: 5 }, '廊下室');
   assert.equal(plan.rooms.length, 2); assert.equal(registerRoom(plan, { x: 5, y: 5 }, '改名').id, left.id); assert.equal(plan.rooms.length, 2);
   let shared = 0; for (const p of detectRoom(plan, { x: 5, y: 5 })!.portions) if (p.shared) shared++; assert.equal(shared, 1);
   plan.walls.pop(); assert.equal(roomMatches(plan, left), false); assert.equal(roomMatches(plan, right), false);
@@ -150,11 +151,11 @@ function registration(): void {
 }
 /** 移動は隣室の登録解除、コピーは元の全要素保持と独立IDを検証する。@param なし @returns なし */
 function registeredPlacement(): void {
-  const source = twoRooms(), original = structuredClone(source), id = source.rooms[0].id, delta = { x: 16, y: 8 };
-  const retained = placeRegisteredRoom(source, id, delta, false, true, false); assert.equal(retained.plan.rooms.length, 2); assert.deepEqual(retained.released, []);
+  const source = twoRooms(); source.walkable = ['5,5', '9,5']; const original = structuredClone(source), id = source.rooms[0].id, delta = { x: 16, y: 8 };
+  const retained = placeRegisteredRoom(source, id, delta, false, true, false); assert.equal(retained.plan.rooms.length, 2); assert.deepEqual(retained.released, []); assert.deepEqual(new Set(retained.plan.walkable), new Set(['9,5', '21,13']));
   const removed = placeRegisteredRoom(source, id, delta, false, false, false); assert.equal(removed.plan.rooms.length, 1); assert.deepEqual(removed.released, ['右室']); assert.equal(removed.plan.floors['9,5'], 'wood');
   const copied = placeRegisteredRoom(source, id, delta, true, false, false); assert.equal(copied.plan.rooms.length, 3); assert.deepEqual(copied.released, []);
-  assert.equal(copied.plan.floors['5,5'], 'tatami'); assert.equal(copied.plan.floors['21,13'], 'tatami');
+  assert.deepEqual(new Set(copied.plan.walkable), new Set(['5,5', '9,5', '21,13'])); assert.equal(copied.plan.floors['5,5'], 'tatami'); assert.equal(copied.plan.floors['21,13'], 'tatami');
   assert.deepEqual(copied.plan.walls.slice(0, source.walls.length), source.walls); assert.deepEqual(copied.plan.fixtures.slice(0, source.fixtures.length), source.fixtures); assert.deepEqual(copied.plan.rooms.slice(0, 2), source.rooms);
   assert.notEqual(copied.plan.rooms[2].id, id); for (const room of copied.plan.rooms) assert.equal(roomMatches(copied.plan, room), true);
   assert.deepEqual(source, original);

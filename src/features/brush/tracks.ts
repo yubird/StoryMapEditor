@@ -42,7 +42,7 @@ export function placementError(doc: Landscape, candidate: Facility): string | un
   facilities.push(candidate); return stationsError({ ...doc, facilities });
 }
 
-/** 軌道との交差設定を含めて道セルの通行可否を返す。@param doc マップ @param value セル @returns 道として通行可能ならtrue */
+/** 道セルの通行可否を返す。軌道は道を分断しない。@param doc マップ @param value セル @returns 道として通行可能ならtrue */
 export function roadPassable(doc: Pick<MapDocument, 'paint' | 'tracks'>, value: CellKey): boolean {
-  return (doc.paint[value] === 'road' || doc.paint[value] === 'street') && !doc.tracks[value]?.blocksRoad;
+  return (doc.paint[value] === 'road' || doc.paint[value] === 'street');
 }

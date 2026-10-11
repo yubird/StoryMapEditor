@@ -1,0 +1,15 @@
+/** ツールバーのアイコン・ショートカットとメニューに対応する操作の定義。 */
+export const COMMANDS = [
+  { id: 'new', name: '新規マップ', icon: 'file-plus', shortcut: '⌘N', accelerator: 'CmdOrCtrl+N' },
+  { id: 'open', name: '開く', icon: 'folder-open', shortcut: '⌘O', accelerator: 'CmdOrCtrl+O' },
+  { id: 'save', name: '保存', icon: 'device-floppy', shortcut: '⌘S', accelerator: 'CmdOrCtrl+S' },
+  { id: 'export', name: 'PNG出力', icon: 'photo', shortcut: '⌘⇧E', accelerator: 'CmdOrCtrl+Shift+E' },
+  { id: 'undo', name: '戻す', icon: 'arrow-back-up', shortcut: '⌘Z', accelerator: 'CmdOrCtrl+Z' },
+  { id: 'redo', name: 'やり直す', icon: 'arrow-forward-up', shortcut: '⌘⇧Z', accelerator: 'CmdOrCtrl+Shift+Z' },
+] as const;
+export const EDGE_COMMANDS = [
+  { id: 'add-left', name: '左に列を追加' }, { id: 'add-right', name: '右に列を追加' },
+  { id: 'add-top', name: '上に行を追加' }, { id: 'add-bottom', name: '下に行を追加' },
+] as const;
+export type EditorCommand = typeof COMMANDS[number]['id'] | typeof EDGE_COMMANDS[number]['id'] | 'rename' | 'select-all';
+export type CommandState = { created: boolean; undo: boolean; redo: boolean; rename: boolean; selectAll: boolean };

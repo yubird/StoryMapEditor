@@ -48,7 +48,7 @@ export function parseDocument(source: string): MapDocument {
   for (const [value, state] of Object.entries(raw.tracks === undefined ? {} : object(raw.tracks))) {
     const at = readCells([value], doc)[0], track = object(state);
     if ((track.kind !== 'single' && track.kind !== 'double') || typeof track.blocksRoad !== 'boolean') throw new Error('軌道の設定が不正です。');
-    doc.tracks[at] = { kind: track.kind, blocksRoad: track.blocksRoad };
+    doc.tracks[at] = { kind: track.kind, blocksRoad: false };
   }
   for (const [value, direction] of Object.entries(raw.stairs === undefined ? {} : object(raw.stairs))) {
     const at = readCells([value], doc)[0];
@@ -72,10 +72,9 @@ export function parseDocument(source: string): MapDocument {
 /** Blobをファイルとして書き出す。@param blob ファイル内容 @param filename 保存名 @returns 保存完了、キャンセルならfalse */
 export async function download(blob: Blob, filename: string): Promise<boolean> {
   if (window.desktop) {
-    if (blob.type === 'application/json') return window.desktop.saveFile(await blob.text(), filename, 'json');
     const bytes = new Uint8Array(await blob.arrayBuffer()); let binary = '';
     for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
-    return window.desktop.saveFile(btoa(binary), filename, 'png');
+    return window.desktop.saveFile(btoa(binary), filename, blob.type === 'image/png' ? 'png' : 'storymap');
   }
   const url = URL.createObjectURL(blob), anchor = document.createElement('a'); anchor.href = url; anchor.download = filename; anchor.click();
   /** 一時URLを解放する。@param なし @returns なし */
