@@ -19,7 +19,9 @@ npm start
 
 macOSアプリを出力する場合は`npm run package`を実行する。Apple Silicon向けの出力先は`release/StoryMapEditor-darwin-arm64/StoryMapEditor.app`。
 
-操作方法と試作時の制約は[Phase.1の操作ガイド](docs/phase-1.md)を参照。ブラウザで操作を確認する場合は`npm run dev`を実行する。
+Phase.2の施設から開く1階の間取り編集は、利用者による動作確認を経て完了した。間取りでも共通の地形・軌道・駅ツールで庭や周辺道路を描ける。起動直後はマップ未作成とし、「新規マップ」で縮尺を選んでから編集する。完了日時と実装範囲は[ロードマップ](docs/roadmap.md)に記録している。
+
+現在の操作方法と試作時の制約は[Phase.2の操作ガイド](docs/phase-2.md)を参照。地域マップの基本操作は[Phase.1の操作ガイド](docs/phase-1.md)に記載している。ブラウザで操作を確認する場合は`npm run dev`を実行する。
 
 ## 検証
 

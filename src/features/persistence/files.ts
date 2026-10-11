@@ -1,6 +1,7 @@
-import { PAINTS, type CellKey, type Edge, type Facility, type FacilityEntrance, type GridPoint, type MapDocument, type NameRange } from '../../models/map.ts';
+import { parsePlacedAsset } from '../placed-assets/persistence.ts';
+import { parseFloorplan } from '../floorplan/persistence.ts';
+import { PAINTS, type CellKey, type Edge, type Facility, type GridPoint, type MapDocument, type NameRange } from '../../models/map.ts';
 import { cell } from '../../utils/grid.ts';
-import { defaultEntrance, entranceOnBoundary, nearestEntrance } from '../placed-assets/entrances.ts';
 import { supportsStairs } from '../brush/stairs.ts';
 import { stationsError } from '../brush/tracks.ts';
 
@@ -32,21 +33,6 @@ function readCells(value: unknown, doc: MapDocument, relative = false): CellKey[
   }
   return [...result];
 }
-/** 出入り口を検証し、旧形式には標準の1つを補う。@param value 保存値 @param facility 施設 @param n 分割数 @returns 出入り口一覧 */
-function readEntrances(value: unknown, facility: Facility, n: number): FacilityEntrance[] {
-  if (value === undefined) return [defaultEntrance(facility, n)];
-  if (!Array.isArray(value) || value.length < 1 || value.length > 4) throw new Error('施設の出入り口数が不正です。');
-  const result: FacilityEntrance[] = [];
-  for (const item of value) {
-    const entry = object(item);
-    if (typeof entry.side !== 'string' || !['left', 'right', 'top', 'bottom'].includes(entry.side) || typeof entry.automatic !== 'boolean' ||
-      typeof entry.x !== 'number' || !Number.isFinite(entry.x) || typeof entry.y !== 'number' || !Number.isFinite(entry.y) || (result.length > 0 && entry.automatic)) throw new Error('施設の出入り口が不正です。');
-    const entrance: FacilityEntrance = { side: entry.side as Edge, x: entry.x, y: entry.y, automatic: entry.automatic };
-    if (!entranceOnBoundary(facility, n, entrance)) throw new Error('施設の出入り口が境界上にありません。');
-    const snapped = nearestEntrance(facility, n, entrance, entrance.side); snapped.automatic = entrance.automatic; result.push(snapped);
-  }
-  return result;
-}
 /** JSONを検証して読み込む。@param source JSON文字列 @returns 検証済み地図 */
 export function parseDocument(source: string): MapDocument {
   const raw = object(JSON.parse(source)); if (raw.version !== 1) throw new Error('対応していない保存形式です。');
@@ -72,12 +58,8 @@ export function parseDocument(source: string): MapDocument {
   if (!Array.isArray(raw.facilities) || !Array.isArray(raw.labels)) throw new Error('アセット一覧が不正です。');
   const ids = new Set<string>();
   for (const item of raw.facilities) {
-    const f = object(item), origin = readPoint(f.origin, doc), cells = readCells(f.cells, doc, true);
-    if (typeof f.brushed !== 'boolean' || typeof f.appeared !== 'boolean') throw new Error('施設の状態が不正です。');
-    if (f.kind !== undefined && f.kind !== 'facility' && f.kind !== 'station') throw new Error('施設の種類が不正です。');
-    for (const value of cells) { const p = cell(value); integer(origin.X * doc.division + origin.SX + p.x, 0, cols * doc.division - 1); integer(origin.Y * doc.division + origin.SY + p.y, 0, rows * doc.division - 1); }
-    const facility: Facility = { id: text(f.id), kind: f.kind ?? 'facility', name: text(f.name), origin, cells, brushed: f.brushed, appeared: f.appeared, label: readPoint(f.label, doc, true), fontSize: integer(f.fontSize, 8, 72), entrances: [] };
-    facility.entrances = readEntrances(f.entrances, facility, doc.division);
+    const f = object(item), facility = parsePlacedAsset(f, doc);
+    if (f.floorplan !== undefined) facility.floorplan = parseFloorplan(f.floorplan);
     if (ids.has(facility.id)) throw new Error('IDが重複しています。'); ids.add(facility.id); doc.facilities.push(facility);
   }
   for (const item of raw.labels) {

@@ -1,3 +1,5 @@
+import type { Floorplan } from '../features/floorplan/model.ts';
+
 export type Division = 1 | 2 | 4;
 export interface GridPoint { X: number; Y: number; SX: number; SY: number }
 export type CellKey = `${number},${number}`;
@@ -6,6 +8,7 @@ export type StairDirection = 'horizontal' | 'vertical';
 export interface Track { kind: 'single' | 'double'; blocksRoad: boolean }
 export interface FacilityEntrance { side: Edge; x: number; y: number; automatic: boolean }
 export interface Facility {
+  floorplan?: Floorplan;
   id: string;
   kind: 'facility' | 'station';
   name: string;

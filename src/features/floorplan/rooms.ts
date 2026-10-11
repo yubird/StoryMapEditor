@@ -1,0 +1,129 @@
+import type { Cell, CellKey } from '../../models/map.ts';
+import { cell, key, point, position } from '../../utils/grid.ts';
+import { fixtureOffsets, wallLength } from './document.ts';
+import type { Floorplan, PlanFixture, PlanWall, PlanRoom } from './model.ts';
+import { lineInsideSite } from './site.ts';
+import { crossesWall, parallelTooClose, translateWall } from './walls.ts';
+
+interface Unit { wallId: string; offset: number }
+export interface RoomPortion { wallId: string; start: number; end: number; shared: boolean }
+export interface RoomSelection { cells: CellKey[]; portions: RoomPortion[] }
+const DIRECTIONS: Cell[] = [{ x: -1, y: 0 }, { x: 1, y: 0 }, { x: 0, y: -1 }, { x: 0, y: 1 }];
+/** 隣接セル間の境界キーを返す。@param a セル @param b 隣接セル @returns 境界キー */
+function edge(a: Cell, b: Cell): string { return a.x !== b.x ? `v:${Math.max(a.x, b.x)},${a.y}` : `h:${a.x},${Math.max(a.y, b.y)}`; }
+/** 壁・塀を越えずに塗り広げ、描画端に到達する範囲は閉塞でないと判定する。@param seed 起点 @param barriers 壁境界 @param width 横セル数 @param height 縦セル数 @returns 到達セルと閉塞判定 */
+function flood(seed: Cell, barriers: Map<string, Unit[]>, width: number, height: number): { cells: Set<CellKey>; closed: boolean } {
+  const visited = new Set<CellKey>(), queue: Cell[] = [seed]; visited.add(key(seed.x, seed.y));
+  for (let i = 0; i < queue.length; i++) {
+    const at = queue[i]; if (at.x < 0 || at.y < 0 || at.x >= width || at.y >= height) return { cells: visited, closed: false };
+    for (const d of DIRECTIONS) {
+      const next = { x: at.x + d.x, y: at.y + d.y }, value = key(next.x, next.y);
+      if (barriers.has(edge(at, next)) || visited.has(value)) continue;
+      visited.add(value); queue.push(next);
+    }
+  }
+  return { cells: visited, closed: true };
+}
+/** クリックした閉塞範囲と、その壁の区間・共有部分を認識する。共有は登録済みの隣室との区切りのみ。床材は参照しない。建具は親の境界を維持する。@param plan 間取り @param at 室内セル @param sharing 登録済み隣室を共有判定するか @returns 部屋範囲、閉塞していなければnull */
+export function detectRoom(plan: Floorplan, at: Cell, sharing = true): RoomSelection | null {
+  const n = plan.division, width = plan.cols * n, height = plan.rows * n, barriers = new Map<string, Unit[]>();
+  if (at.x < 0 || at.y < 0 || at.x >= width || at.y >= height) return null;
+  for (const wall of plan.walls) {
+    const a = position(wall.start, n), b = position(wall.end, n), dx = Math.sign(b.x - a.x), dy = Math.sign(b.y - a.y);
+    for (let offset = 0; offset < wallLength(wall, n); offset++) {
+      const x = a.x + dx * offset, y = a.y + dy * offset, value = dx ? `h:${Math.min(x, x + dx)},${y}` : `v:${x},${Math.min(y, y + dy)}`;
+      const units = barriers.get(value) ?? []; units.push({ wallId: wall.id, offset }); barriers.set(value, units);
+    }
+  }
+  const found = flood(at, barriers, width, height); if (!found.closed) return null;
+  const registered = new Set<CellKey>(), ranges = new Map<string, Map<number, boolean>>();
+  if (sharing) for (const room of plan.rooms) if (roomMatches(plan, room)) for (const value of room.cells) registered.add(value);
+  for (const value of found.cells) {
+    const p = cell(value);
+    for (const d of DIRECTIONS) {
+      const next = { x: p.x + d.x, y: p.y + d.y }, nextKey = key(next.x, next.y); if (found.cells.has(nextKey)) continue;
+      const units = barriers.get(edge(p, next)); if (!units) return null;
+      for (const unit of units) { const offsets = ranges.get(unit.wallId) ?? new Map<number, boolean>(); offsets.set(unit.offset, registered.has(nextKey)); ranges.set(unit.wallId, offsets); }
+    }
+  }
+  const portions: RoomPortion[] = [];
+  for (const [wallId, offsets] of ranges) {
+    const values = [...offsets.keys()].sort(ascending); let portion: RoomPortion | undefined;
+    for (const offset of values) {
+      const shared = offsets.get(offset)!;
+      if (portion && portion.end === offset && portion.shared === shared) portion.end++;
+      else { portion = { wallId, start: offset, end: offset + 1, shared }; portions.push(portion); }
+    }
+  }
+  return { cells: [...found.cells], portions };
+}
+/** 数値を昇順に並べる。@param a 前値 @param b 後値 @returns 差 */
+function ascending(a: number, b: number): number { return a - b; }
+/** 部屋境界の区間で壁を分け、残置内容と移動内容を作る。@param source 元間取り @param room 部屋 @param delta 移動量 @param copyShared 共有部分を残すか @param copyWhole 部屋全体をコピーするか @returns 残置内容と移動内容 */
+export function roomContents(source: Floorplan, room: RoomSelection, delta: Cell, copyShared: boolean, copyWhole = false): { stationary: Floorplan; moving: Floorplan } {
+  const stationary = structuredClone(source), moving = structuredClone(source), n = source.division;
+  stationary.walls = []; stationary.fixtures = []; moving.walls = []; moving.fixtures = []; moving.floors = {}; moving.site = []; moving.connection = null; moving.rooms = [];
+  for (const value of room.cells) { const at = cell(value), floor = source.floors[value]; if (!copyWhole) delete stationary.floors[value]; if (floor) moving.floors[key(at.x + delta.x, at.y + delta.y)] = floor; }
+  for (const wall of source.walls) {
+    const portions: RoomPortion[] = []; for (const portion of room.portions) if (portion.wallId === wall.id) portions.push(portion);
+    if (!portions.length) { stationary.walls.push(structuredClone(wall)); for (const fixture of source.fixtures) if (fixture.parentId === wall.id) stationary.fixtures.push(structuredClone(fixture)); continue; }
+    const cuts = new Set([0, wallLength(wall, n)]); for (const portion of portions) { cuts.add(portion.start); cuts.add(portion.end); }
+    const values = [...cuts].sort(ascending), a = position(wall.start, n), b = position(wall.end, n), dx = Math.sign(b.x - a.x), dy = Math.sign(b.y - a.y);
+    for (const fixture of source.fixtures) if (fixture.parentId === wall.id) {
+      const range = fixtureOffsets(fixture, n); for (const cut of values) if (range.start < cut && cut < range.end) throw new Error('部屋の境界・共有区間をまたぐ建具があります。建具の位置や幅を調整してください。');
+    }
+    for (let i = 0; i < values.length - 1; i++) {
+      const start = values[i], end = values[i + 1], piece: PlanWall = { ...wall, id: i === 0 ? wall.id : crypto.randomUUID(), start: point(a.x + dx * start, a.y + dy * start, n), end: point(a.x + dx * end, a.y + dy * end, n) };
+      let selected: RoomPortion | undefined; for (const portion of portions) if (start >= portion.start && end <= portion.end) selected = portion;
+      const retained = !selected || copyWhole || selected.shared && copyShared, moved = selected ? translateWall({ ...piece, id: retained ? crypto.randomUUID() : piece.id }, delta, n) : undefined;
+      if (retained) stationary.walls.push(piece); if (moved) moving.walls.push(moved);
+      for (const fixture of source.fixtures) if (fixture.parentId === wall.id) {
+        const range = fixtureOffsets(fixture, n); if (range.start < start || range.end > end) continue;
+        const local: PlanFixture = { ...structuredClone(fixture), parentId: piece.id, start: point(dx * (range.start - start), dy * (range.start - start), n), end: point(dx * (range.end - start), dy * (range.end - start), n) };
+        if (retained) stationary.fixtures.push(local); if (moved) moving.fixtures.push({ ...local, id: retained ? crypto.randomUUID() : local.id, parentId: moved.id });
+      }
+    }
+  }
+  return { stationary: copyWhole ? structuredClone(source) : stationary, moving };
+}
+/** 移動先の敷地・床・交差・平行間隔を検証する。@param source 元間取り @param room 部屋 @param delta 移動量 @param stationary 残置内容 @param moving 移動内容 @param allowMerge 同種同厚みの重なりを許すか @returns なし */
+export function validateRoomPlacement(source: Floorplan, room: RoomSelection, delta: Cell, stationary: Floorplan, moving: Floorplan, allowMerge: boolean): void {
+  const n = source.division, site = new Set(source.site), target = new Set<CellKey>();
+  for (const value of room.cells) { const at = cell(value), destination = key(at.x + delta.x, at.y + delta.y); if (!site.has(destination)) throw new Error('部屋が敷地外に出ます。先に敷地を広げてください。'); if (stationary.floors[destination]) throw new Error('移動先に床があるため部屋を配置できません。'); target.add(destination); }
+  for (const wall of moving.walls) {
+    if (!lineInsideSite(wall, n, site)) throw new Error('部屋の壁が敷地外に出ます。');
+    if (crossesWall(wall, stationary.walls, n)) throw new Error('移動先で壁・塀を横切るため部屋を配置できません。');
+    for (const other of stationary.walls) if (parallelTooClose(wall, [other], n) && (!allowMerge || wall.kind !== other.kind || wall.thickness !== other.thickness)) throw new Error('移動先の壁と重なります。同種・同厚みなら「設置先の壁にマージする」を選べます。');
+  }
+  for (const wall of stationary.walls) {
+    const a = position(wall.start, n), b = position(wall.end, n), dx = Math.sign(b.x - a.x), dy = Math.sign(b.y - a.y);
+    for (let i = 0; i < wallLength(wall, n); i++) {
+      const x = a.x + dx * i, y = a.y + dy * i;
+      const left = dx ? key(Math.min(x, x + dx), y - 1) : key(x - 1, Math.min(y, y + dy)), right = dx ? key(Math.min(x, x + dx), y) : key(x, Math.min(y, y + dy));
+      if (target.has(left) && target.has(right)) throw new Error('移動先の部屋内部に壁・塀があります。');
+    }
+  }
+}
+
+/** 保存した部屋範囲が現在も同じ閉塞領域か調べる。@param plan 間取り @param room 登録部屋 @returns 一致するか */
+export function roomMatches(plan: Floorplan, room: PlanRoom): boolean {
+  if (!room.cells.length) return false;
+  const found = detectRoom(plan, cell(room.cells[0]), false); if (!found || found.cells.length !== room.cells.length) return false;
+  const saved = new Set(room.cells); for (const value of found.cells) if (!saved.has(value)) return false; return true;
+}
+/** 登録済み部屋をセルから探す。@param plan 間取り @param at セル @returns 部屋、未登録ならundefined */
+export function roomAt(plan: Floorplan, at: Cell): PlanRoom | undefined {
+  const value = key(Math.floor(at.x), Math.floor(at.y)); for (const room of plan.rooms) if (room.cells.includes(value)) return room; return undefined;
+}
+/** 閉塞範囲を床材によらず登録する。同じ範囲は名称更新、古い重複範囲は再設定。@param plan 間取り @param at セル @param name 部屋名 @returns 登録部屋 */
+export function registerRoom(plan: Floorplan, at: Cell, name: string): PlanRoom {
+  const found = detectRoom(plan, at, false); if (!found) throw new Error('壁・塀で閉塞した領域をクリックしてください。');
+  name = name.trim(); if (!name || name.length > 300) throw new Error('部屋名を1〜300文字で入力してください。');
+  const values = new Set(found.cells); let current: PlanRoom | undefined; const retained: PlanRoom[] = [];
+  for (const room of plan.rooms) {
+    let overlap = false; for (const value of room.cells) if (values.has(value)) overlap = true;
+    if (!overlap) retained.push(room);
+    else if (roomMatches(plan, room)) { if (room.cells.length !== found.cells.length) throw new Error('登録済みの部屋範囲と重なります。'); current = room; }
+  }
+  const room: PlanRoom = { id: current?.id ?? crypto.randomUUID(), name, cells: found.cells }; retained.push(room); plan.rooms = retained; return room;
+}

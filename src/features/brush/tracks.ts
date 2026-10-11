@@ -1,3 +1,4 @@
+import type { Landscape } from './environment.ts';
 import type { CellKey, Facility, MapDocument } from '../../models/map.ts';
 import { key, position } from '../../utils/grid.ts';
 import { cell } from '../../utils/grid.ts';
@@ -10,8 +11,9 @@ function footprint(facility: Facility, n: number): CellKey[] {
 }
 
 /** 駅の配置が軌道・施設・マップ範囲の条件を満たすか検証する。@param doc マップ @param station 検証対象 @returns 問題があれば説明 */
-export function stationError(doc: MapDocument, station: Facility): string | undefined {
+export function stationError(doc: Landscape, station: Facility): string | undefined {
   if (station.kind !== 'station') return undefined;
+  const origin = position(station.origin, doc.division); if (origin.x < 0 || origin.y < 0 || origin.x >= doc.cols * doc.division || origin.y >= doc.rows * doc.division) return '駅の原点が描画範囲外に出るため、操作を取り消しました。';
   const cells = footprint(station, doc.division), occupied = new Set(cells);
   let onTrack = false;
   for (const value of cells) {
@@ -28,19 +30,19 @@ export function stationError(doc: MapDocument, station: Facility): string | unde
 }
 
 /** マップ内の駅を検証する。@param doc マップ @returns 最初の配置エラー */
-export function stationsError(doc: MapDocument): string | undefined {
+export function stationsError(doc: Landscape): string | undefined {
   for (const facility of doc.facilities) { const error = stationError(doc, facility); if (error) return error; }
   return undefined;
 }
 
 /** 配置変更が既存の駅にも矛盾を生まないか検証する。@param doc マップ @param candidate 変更後の施設 @returns 配置エラー */
-export function placementError(doc: MapDocument, candidate: Facility): string | undefined {
+export function placementError(doc: Landscape, candidate: Facility): string | undefined {
   const facilities: Facility[] = [];
   for (const facility of doc.facilities) if (facility.id !== candidate.id) facilities.push(facility);
   facilities.push(candidate); return stationsError({ ...doc, facilities });
 }
 
 /** 軌道との交差設定を含めて道セルの通行可否を返す。@param doc マップ @param value セル @returns 道として通行可能ならtrue */
-export function roadPassable(doc: MapDocument, value: CellKey): boolean {
+export function roadPassable(doc: Pick<MapDocument, 'paint' | 'tracks'>, value: CellKey): boolean {
   return (doc.paint[value] === 'road' || doc.paint[value] === 'street') && !doc.tracks[value]?.blocksRoad;
 }

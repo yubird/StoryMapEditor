@@ -1,3 +1,4 @@
+import type { Landscape } from '../brush/environment.ts';
 import { PAINTS, STATION_COLOR, TRACK_COLOR, type Bounds, type CellKey, type Facility, type GridPoint, type MapDocument } from '../../models/map.ts';
 import { bounds, cell, columnName, key, position } from '../../utils/grid.ts';
 import { facilityCells } from '../map/document.ts';
@@ -21,7 +22,7 @@ function ellipsis(ctx: CanvasRenderingContext2D, text: string, maxWidth: number)
   return chars.join('') + '…';
 }
 /** 中央基準のラベルを描く。@param ctx 描画先 @param name 名称 @param p 表示点 @param fontSize サイズ @param b 表示範囲 @param doc マップ @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @returns なし */
-function drawLabel(ctx: CanvasRenderingContext2D, name: string, p: GridPoint, fontSize: number, b: Bounds, doc: MapDocument, scale: number, ox: number, oy: number): void {
+function drawLabel(ctx: CanvasRenderingContext2D, name: string, p: GridPoint, fontSize: number, b: Bounds, doc: Pick<MapDocument, 'division'>, scale: number, ox: number, oy: number): void {
   if (!name) return;
   const at = position(p, doc.division), step = scale / doc.division;
   ctx.font = `500 ${fontSize * scale / 32}px system-ui, sans-serif`;
@@ -32,7 +33,7 @@ function drawLabel(ctx: CanvasRenderingContext2D, name: string, p: GridPoint, fo
   ctx.fillText(text, ox + at.x * step, oy + at.y * step);
 }
 /** 施設境界の出入り口を外向きの塗り・抜き三角で描く。@param ctx 描画先 @param facility 施設 @param doc マップ @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @returns なし */
-function drawEntrances(ctx: CanvasRenderingContext2D, facility: Facility, doc: MapDocument, scale: number, ox: number, oy: number): void {
+function drawEntrances(ctx: CanvasRenderingContext2D, facility: Facility, doc: Pick<MapDocument, 'division'>, scale: number, ox: number, oy: number): void {
   const origin = position(facility.origin, doc.division), radius = 5 * scale / 32;
   for (let index = 0; index < facility.entrances.length; index++) {
     const entrance = facility.entrances[index], x = ox + (origin.x / doc.division + entrance.x) * scale, y = oy + (origin.y / doc.division + entrance.y) * scale;
@@ -45,7 +46,7 @@ function drawEntrances(ctx: CanvasRenderingContext2D, facility: Facility, doc: M
   }
 }
 /** 軌道を黄色の無地、複線を45度の斜線で描く。@param ctx 描画先 @param doc 地図 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @returns なし */
-function drawTracks(ctx: CanvasRenderingContext2D, doc: MapDocument, scale: number, ox: number, oy: number): void {
+export function drawTracks(ctx: CanvasRenderingContext2D, doc: Pick<Landscape, 'division' | 'tracks' | 'paint'>, scale: number, ox: number, oy: number): void {
   const step = scale / doc.division, spacing = 8 * scale / 32;
   for (const [value, track] of Object.entries(doc.tracks)) {
     if (!track) continue;
@@ -83,11 +84,7 @@ export function drawDocument(ctx: CanvasRenderingContext2D, doc: MapDocument, sc
   }
   drawStairs(ctx, doc, scale, ox, oy);
   drawTracks(ctx, doc, scale, ox, oy);
-  for (const facility of doc.facilities) {
-    const cells = facilityCells(facility, doc.division); ctx.fillStyle = facility.kind === 'station' ? STATION_COLOR : facility.appeared ? '#efb283' : '#fff';
-    for (const value of cells) { const p = cell(value); ctx.fillRect(ox + p.x * step, oy + p.y * step, step + .25, step + .25); }
-    outline(ctx, cells, step, ox, oy, '#60645b');
-  }
+  drawPlacedAssets(ctx, doc, scale, ox, oy);
   if (grid) {
     const width = ctx.canvas.width / (globalThis.devicePixelRatio || 1), height = ctx.canvas.height / (globalThis.devicePixelRatio || 1);
     const firstX = Math.max(0, Math.floor(-ox / step)), lastX = Math.min(doc.cols * doc.division, Math.ceil((width - ox) / step));
@@ -100,10 +97,25 @@ export function drawDocument(ctx: CanvasRenderingContext2D, doc: MapDocument, sc
   for (const facility of doc.facilities) drawEntrances(ctx, facility, doc, scale, ox, oy);
 }
 /** 行列見出しを描く。@param ctx 描画先 @param doc 地図 @param scale 基準画素 @param scrollX 横スクロール @param scrollY 縦スクロール @param width 画面幅 @param height 画面高 @returns なし */
-export function drawRulers(ctx: CanvasRenderingContext2D, doc: MapDocument, scale: number, scrollX: number, scrollY: number, width: number, height: number): void {
+export function drawRulers(ctx: CanvasRenderingContext2D, doc: Pick<MapDocument, 'cols' | 'rows'>, scale: number, scrollX: number, scrollY: number, width: number, height: number): void {
   ctx.fillStyle = '#282c32'; ctx.fillRect(0, 0, width, 32); ctx.fillRect(0, 0, 32, height);
   ctx.fillStyle = '#b8c0c8'; ctx.font = '11px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (let x = Math.max(0, Math.floor(scrollX / scale)); x < Math.min(doc.cols, Math.ceil((scrollX + width) / scale)); x++) ctx.fillText(columnName(x), 32 + (x + .5) * scale - scrollX, 16);
   for (let y = Math.max(0, Math.floor(scrollY / scale)); y < Math.min(doc.rows, Math.ceil((scrollY + height) / scale)); y++) ctx.fillText(String(y + 1), 16, 32 + (y + .5) * scale - scrollY);
   ctx.fillStyle = '#202328'; ctx.fillRect(0, 0, 32, 32);
+}
+
+/** 施設・駅の塗りと外周を共通描画する。@param ctx 描画先 @param doc 配置一覧 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @returns なし */
+export function drawPlacedAssets(ctx: CanvasRenderingContext2D, doc: Pick<Landscape, 'division' | 'facilities'>, scale: number, ox: number, oy: number): void {
+  const step = scale / doc.division;
+  for (const facility of doc.facilities) {
+    const cells = facilityCells(facility, doc.division); ctx.fillStyle = facility.kind === 'station' ? STATION_COLOR : facility.appeared ? '#efb283' : '#fff';
+    for (const value of cells) { const p = cell(value); ctx.fillRect(ox + p.x * step, oy + p.y * step, step + .25, step + .25); }
+    outline(ctx, cells, step, ox, oy, '#60645b');
+  }
+}
+/** 施設・駅の名称と出入り口を共通描画する。@param ctx 描画先 @param doc 配置一覧 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @returns なし */
+export function drawPlacedLabels(ctx: CanvasRenderingContext2D, doc: Pick<Landscape, 'division' | 'facilities'>, scale: number, ox: number, oy: number): void {
+  for (const facility of doc.facilities) drawLabel(ctx, facility.name, facility.label, facility.fontSize, bounds(facility.cells), doc, scale, ox, oy);
+  for (const facility of doc.facilities) drawEntrances(ctx, facility, doc, scale, ox, oy);
 }

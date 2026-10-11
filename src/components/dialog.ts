@@ -1,4 +1,4 @@
-export interface Field { id: string; label: string; value: string; type?: 'text' | 'number' | 'select'; options?: string[]; min?: number; max?: number }
+export interface Field { id: string; label: string; value: string; type?: 'text' | 'number' | 'select' | 'checkbox'; options?: string[]; min?: number; max?: number; step?: number; showWhen?: { id: string; value: string } }
 
 export class InputDialog {
   private element = document.createElement('dialog');
@@ -11,15 +11,15 @@ export class InputDialog {
     this.noteGenerator = liveNote ?? null;
     this.element.replaceChildren(); const form = document.createElement('form'), heading = document.createElement('h2'); heading.textContent = title; form.append(heading);
     for (const field of fields) {
-      const label = document.createElement('label'); label.textContent = field.label;
+      const label = document.createElement('label'); label.textContent = field.label; if (field.showWhen) { label.dataset.showField = field.showWhen.id; label.dataset.showValue = field.showWhen.value; }
       const input = field.type === 'select' ? document.createElement('select') : document.createElement('input'); input.name = field.id; input.required = true;
       if (input instanceof HTMLSelectElement) {
         for (const value of field.options ?? []) { const option = document.createElement('option'); option.value = value; option.textContent = value; input.append(option); }
       } else {
         input.type = field.type ?? 'text'; if (input.type === 'text') input.maxLength = 300;
-        if (field.min !== undefined) input.min = String(field.min); if (field.max !== undefined) input.max = String(field.max); input.step = '1';
+        if (field.min !== undefined) input.min = String(field.min); if (field.max !== undefined) input.max = String(field.max); input.step = String(field.step ?? 1);
       }
-      input.value = field.value; label.append(input); form.append(label);
+      input.value = field.value; if (input instanceof HTMLInputElement && input.type === 'checkbox') { input.checked = field.value === 'true'; input.required = false; input.value = 'true'; label.className = 'checkbox-field'; } label.append(input); form.append(label);
     }
     const help = document.createElement('p'); help.className = 'dialog-note'; help.textContent = note; form.append(help);
     const footer = document.createElement('div'); footer.className = 'dialog-actions';
@@ -30,16 +30,26 @@ export class InputDialog {
   }
   /** 入力に合わせて説明を更新する。@param なし @returns なし */
   private updateNote(): void {
-    if (!this.noteGenerator) return; const form = this.element.querySelector('form')!, values: Record<string, string> = {};
-    for (const [key, value] of new FormData(form)) values[key] = String(value);
+    const form = this.element.querySelector('form')!;
+    for (const label of form.querySelectorAll<HTMLElement>('[data-show-field]')) {
+      const control = form.elements.namedItem(label.dataset.showField!) as HTMLInputElement | HTMLSelectElement, shown = control.value === label.dataset.showValue;
+      label.style.display = shown ? '' : 'none'; (label.querySelector('input,select') as HTMLInputElement).disabled = !shown;
+    }
+    if (!this.noteGenerator) return; const values = this.values(form);
     form.querySelector('.dialog-note')!.textContent = this.noteGenerator(values);
+  }
+  /** 未選択のチェックも含めて入力値を読む。@param form 入力フォーム @returns 入力値 */
+  private values(form: HTMLFormElement): Record<string, string> {
+    const values: Record<string, string> = {}; for (const [key, value] of new FormData(form)) values[key] = String(value);
+    for (const input of form.querySelectorAll<HTMLInputElement>('input[type=checkbox]')) values[input.name] = String(input.checked);
+    return values;
   }
   /** Promiseの解決処理を保持する。@param resolve 結果コールバック @returns なし */
   private capture(resolve: (result: Record<string, string> | null) => void): void { this.resolver = resolve; }
   /** 入力値を返して閉じる。@param event フォームイベント @returns なし */
   private submit(event: SubmitEvent): void {
     event.preventDefault(); const form = event.target as HTMLFormElement; if (!form.reportValidity()) return;
-    const values: Record<string, string> = {}; for (const [key, value] of new FormData(form)) values[key] = String(value);
+    const values = this.values(form);
     this.element.close(); this.resolver?.(values); this.resolver = null;
   }
   /** 入力を取り消す。@param event キャンセルイベント @returns なし */

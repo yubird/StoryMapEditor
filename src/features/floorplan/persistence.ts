@@ -1,0 +1,89 @@
+import { parsePlacedAsset } from '../placed-assets/persistence.ts';
+import { stationsError } from '../brush/tracks.ts';
+import { landscape } from './environment.ts';
+import { PAINTS } from '../../models/map.ts';
+import { FIXTURE_MATERIALS, type FixtureMaterialId } from './materials.ts';
+import type { CellKey, Division, Edge, GridPoint } from '../../models/map.ts';
+import { cell, position } from '../../utils/grid.ts';
+import { fixtureOffsets, wallLength } from './document.ts';
+import { FLOOR_MATERIALS, type FloorMaterial, type Floorplan, type PlanFixture, type PlanWall } from './model.ts';
+
+/** 保存オブジェクトを検証する。@param value 値 @returns オブジェクト */
+function object(value: unknown): Record<string, unknown> { if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('間取りデータが不正です。'); return value as Record<string, unknown>; }
+/** 有限数値と範囲を検証する。@param value 値 @param min 最小 @param max 最大 @returns 数値 */
+function number(value: unknown, min: number, max: number): number { if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max) throw new Error('間取りの数値が不正です。'); return value; }
+/** 整数を検証する。@param value 値 @param min 最小 @param max 最大 @returns 整数 */
+function integer(value: unknown, min: number, max: number): number { const result = number(value, min, max); if (!Number.isInteger(result)) throw new Error('間取りの整数が不正です。'); return result; }
+/** 短い文字列を検証する。@param value 値 @returns 文字列 */
+function text(value: unknown): string { if (typeof value !== 'string' || !value || value.length > 300) throw new Error('間取りの文字列が不正です。'); return value; }
+/** 配列を検証する。@param value 値 @param max 要素上限 @returns 配列 */
+function array(value: unknown, max: number): unknown[] { if (!Array.isArray(value) || value.length > max) throw new Error('間取りの要素数が不正です。'); return value; }
+/** セルキーを検証する。@param value 値 @param plan 間取り @returns セルキー */
+function readCell(value: unknown, plan: Floorplan): CellKey {
+  if (typeof value !== 'string' || !/^\d+,\d+$/.test(value)) throw new Error('間取りのセルが不正です。');
+  const p = cell(value as CellKey); integer(p.x, 0, plan.cols * plan.division - 1); integer(p.y, 0, plan.rows * plan.division - 1); return value as CellKey;
+}
+/** 境界または相対のグリッド座標を検証する。@param value 値 @param plan 間取り @param relative 相対座標 @returns 点 */
+function readPoint(value: unknown, plan: Floorplan, relative = false): GridPoint {
+  const p = object(value), n = plan.division;
+  const result = { X: integer(p.X, relative ? -plan.cols : 0, plan.cols), Y: integer(p.Y, relative ? -plan.rows : 0, plan.rows), SX: integer(p.SX, 0, n - 1), SY: integer(p.SY, 0, n - 1) };
+  const at = position(result, n); if (at.x > plan.cols * n || at.y > plan.rows * n) throw new Error('間取りの点が範囲外です。'); return result;
+}
+/** 1階の保存データを検証する。@param value 保存値 @returns 間取り */
+export function parseFloorplan(value: unknown): Floorplan {
+  const raw = object(value); if (raw.level !== '1階' || raw.cellMeters !== 1 || ![1, 2, 4].includes(raw.division as number) || typeof raw.inherited !== 'boolean') throw new Error('間取りの階層・縮尺・分割が不正です。');
+  const plan: Floorplan = { id: text(raw.id), level: '1階', cellMeters: 1, cols: integer(raw.cols, 16, 256), rows: integer(raw.rows, 16, 256), division: raw.division as Division, site: [], paint: {}, tracks: {}, stations: [], floors: {}, rooms: [], walls: [], fixtures: [], connection: null, inherited: raw.inherited };
+  const max = plan.cols * plan.rows * plan.division ** 2;
+  for (const item of array(raw.site, max)) plan.site.push(readCell(item, plan));
+  if (new Set(plan.site).size !== plan.site.length) throw new Error('敷地セルが重複しています。');
+  for (const [at, state] of Object.entries(object(raw.floors))) { if (typeof state !== 'string' || !Object.hasOwn(FLOOR_MATERIALS, state)) throw new Error('床素材が不正です。'); plan.floors[readCell(at, plan)] = state as FloorMaterial; }
+  for (const [value, paint] of Object.entries(object(raw.paint ?? {}))) { if (typeof paint !== 'string' || !Object.hasOwn(PAINTS, paint)) throw new Error('地形が不正です。'); plan.paint[readCell(value, plan)] = paint as keyof typeof PAINTS; }
+  for (const [value, state] of Object.entries(object(raw.tracks ?? {}))) { const track = object(state); if ((track.kind !== 'single' && track.kind !== 'double') || typeof track.blocksRoad !== 'boolean') throw new Error('軌道の設定が不正です。'); plan.tracks[readCell(value, plan)] = { kind: track.kind, blocksRoad: track.blocksRoad }; }
+  const ids = new Set<string>();
+  for (const item of array(raw.walls, 100000)) {
+    const w = object(item); if (w.kind !== 'wall' && w.kind !== 'fence') throw new Error('壁の種類が不正です。');
+    const wall: PlanWall = { id: text(w.id), kind: w.kind, start: readPoint(w.start, plan), end: readPoint(w.end, plan), thickness: number(w.thickness, .05, 1) };
+    const a = position(wall.start, plan.division), b = position(wall.end, plan.division);
+    if ((a.x !== b.x && a.y !== b.y) || !wallLength(wall, plan.division) || ids.has(wall.id)) throw new Error('壁の方向・長さ・IDが不正です。');
+    ids.add(wall.id); plan.walls.push(wall);
+  }
+  const occupied = new Map<string, Array<{ start: number; end: number }>>();
+  for (const item of array(raw.fixtures, 100000)) {
+    const f = object(item); if (f.kind !== 'door' && f.kind !== 'window' && f.kind !== 'gate') throw new Error('建具の種類が不正です。');
+    const fixture: PlanFixture = { id: text(f.id), parentId: text(f.parentId), kind: f.kind, start: readPoint(f.start, plan, true), end: readPoint(f.end, plan, true), material: text(f.material), transparency: number(f.transparency, 0, 1) };
+    if (f.materialId !== undefined) {
+      if (typeof f.materialId !== 'string' || !Object.hasOwn(FIXTURE_MATERIALS, f.materialId)) throw new Error('建具の素材IDが不正です。');
+      const id = f.materialId as FixtureMaterialId;
+      if (FIXTURE_MATERIALS[id].kind !== fixture.kind || FIXTURE_MATERIALS[id].name !== fixture.material) throw new Error('建具種類と素材が一致しません。');
+      fixture.materialId = id;
+    }
+    const wall = plan.walls.find(matchesParent);
+    /** 親壁を探す。@param item 壁 @returns 一致 */
+    function matchesParent(item: PlanWall): boolean { return item.id === fixture.parentId; }
+    if (!wall || ids.has(fixture.id) || (fixture.kind === 'gate' ? wall.kind !== 'fence' : wall.kind !== 'wall')) throw new Error('建具の親・IDが不正です。');
+    const a = position(wall.start, plan.division), b = position(wall.end, plan.division), start = position(fixture.start, plan.division), end = position(fixture.end, plan.division), dx = Math.sign(b.x - a.x), dy = Math.sign(b.y - a.y), offsets = fixtureOffsets(fixture, plan.division);
+    if (start.x !== dx * offsets.start || start.y !== dy * offsets.start || end.x !== dx * offsets.end || end.y !== dy * offsets.end || offsets.start >= offsets.end || offsets.end > wallLength(wall, plan.division)) throw new Error('建具が親壁の範囲外です。');
+    const intervals = occupied.get(wall.id) ?? [];
+    for (const interval of intervals) if (offsets.start < interval.end && offsets.end > interval.start) throw new Error('建具が重複しています。');
+    intervals.push(offsets); occupied.set(wall.id, intervals); ids.add(fixture.id); plan.fixtures.push(fixture);
+  }
+  const roomCells = new Set<CellKey>();
+  for (const item of array(raw.rooms ?? [], 100000)) {
+    const r = object(item), room = { id: text(r.id), name: text(r.name), cells: [] as CellKey[] };
+    if (ids.has(room.id)) throw new Error('部屋IDが重複しています。'); ids.add(room.id);
+    for (const value of array(r.cells, max)) { const at = readCell(value, plan); if (roomCells.has(at)) throw new Error('部屋範囲が重複しています。'); roomCells.add(at); room.cells.push(at); }
+    if (!room.cells.length) throw new Error('部屋範囲が空です。'); plan.rooms.push(room);
+  }
+  for (const item of array(raw.stations ?? [], 100000)) {
+    const rawStation = object(item); if (rawStation.kind !== 'station' || rawStation.floorplan !== undefined) throw new Error('間取り内の駅データが不正です。');
+    const station = parsePlacedAsset(item, plan); if (ids.has(station.id)) throw new Error('駅IDが重複しています。'); ids.add(station.id); plan.stations.push(station);
+  }
+  const issue = stationsError(landscape(plan)); if (issue) throw new Error(issue);
+  if (raw.connection !== null) {
+    const c = object(raw.connection); if (!['left', 'right', 'top', 'bottom'].includes(c.side as string) || (c.road !== null && c.road !== 'road' && c.road !== 'street')) throw new Error('道路接続情報が不正です。');
+    const x = number(c.x, 0, plan.cols), y = number(c.y, 0, plan.rows);
+    if (!Number.isInteger(x * plan.division * 2) || !Number.isInteger(y * plan.division * 2)) throw new Error('道路接続位置の刻みが不正です。');
+    plan.connection = { x, y, side: c.side as Edge, road: c.road as 'road' | 'street' | null };
+  }
+  return plan;
+}

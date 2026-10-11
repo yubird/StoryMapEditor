@@ -1,3 +1,4 @@
+import type { Landscape } from '../brush/environment.ts';
 import type { CellKey, Division, Edge, Facility, GridPoint, MapDocument, Paint, StairDirection, Track } from '../../models/map.ts';
 import { cell, center, columnName, key, point, position, rectangle } from '../../utils/grid.ts';
 import { defaultEntrance, refreshEntrances } from '../placed-assets/entrances.ts';
@@ -15,7 +16,7 @@ export function facilityCells(facility: Facility, n: number): CellKey[] {
   return result;
 }
 /** 初期サイズの施設または駅を追加する。@param doc マップ @param x 基準列 @param y 基準行 @param kind 配置種類 @returns 新施設 */
-export function addFacility(doc: MapDocument, x: number, y: number, kind: Facility['kind'] = 'facility'): Facility {
+export function addFacility(doc: Landscape, x: number, y: number, kind: Facility['kind'] = 'facility'): Facility {
   const n = doc.division;
   const facility: Facility = { id: crypto.randomUUID(), kind, name: kind === 'station' ? '駅' : '施設', origin: point(x * n, y * n, n),
     cells: rectangle({ x: 0, y: 0 }, { x: n - 1, y: n - 1 }), brushed: false, appeared: false,
@@ -92,7 +93,7 @@ export function connectedPaint(doc: MapDocument, start: CellKey): CellKey[] {
   return queue;
 }
 /** 分割変更でセル状態を損失なく変換する。@param values セル状態 @param oldN 旧分割 @param newN 新分割 @returns 変換後 @throws 混在状態 */
-function resample(values: Partial<Record<CellKey, string>>, oldN: number, newN: number): Partial<Record<CellKey, string>> {
+export function resample(values: Partial<Record<CellKey, string>>, oldN: number, newN: number): Partial<Record<CellKey, string>> {
   const result: Partial<Record<CellKey, string>> = {}, ratio = newN / oldN;
   if (ratio >= 1) {
     for (const [value, state] of Object.entries(values)) {
@@ -117,7 +118,7 @@ function occupancy(cells: CellKey[]): Partial<Record<CellKey, string>> {
   const result: Partial<Record<CellKey, string>> = {}; for (const value of cells) result[value] = 'occupied'; return result;
 }
 /** グリッド位置を分割変更する。@param p 位置 @param oldN 旧分割 @param newN 新分割 @param strict 適合を要求するか @returns 換算位置 */
-function convertPoint(p: GridPoint, oldN: number, newN: number, strict: boolean): GridPoint {
+export function convertPoint(p: GridPoint, oldN: number, newN: number, strict: boolean): GridPoint {
   const at = position(p, oldN), x = at.x * newN / oldN, y = at.y * newN / oldN;
   if (strict && (!Number.isInteger(x) || !Number.isInteger(y))) throw new Error(`列${columnName(p.X)}、行${p.Y + 1}に再配置不可のアセットがあります。`);
   return point(x, y, newN);
