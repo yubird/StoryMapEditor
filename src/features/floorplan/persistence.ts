@@ -1,3 +1,4 @@
+import { validObjectColor, type PlanObject } from '../placed-assets/objects.ts';
 import { MAX_FLOOR, connectionLevels, unreachableUpperFloors } from './floors.ts';
 import { supportsWalkable } from './walkability.ts';
 import { validateLevels } from './levels.ts';
@@ -37,7 +38,7 @@ function readPoint(value: unknown, plan: Floorplan, relative = false, floating =
 /** 保存データを階ごとに検証する。@param value 保存値 @param underground 地下を読む真偽値、または上層の階番号 @returns 間取り */
 export function parseFloorplan(value: unknown, underground: boolean | number = false): Floorplan {
   const raw = object(value), expected = typeof underground === 'number' ? `${underground}階` : underground ? '地下1階' : '1階'; if (typeof underground === 'number' && (!Number.isInteger(underground) || underground < 2 || underground > MAX_FLOOR)) throw new Error('階数上限を超えています。'); if (raw.level !== expected || raw.cellMeters !== 1 || ![1, 2, 4].includes(raw.division as number) || typeof raw.inherited !== 'boolean') throw new Error('間取りの階層・縮尺・分割が不正です。');
-  const plan: Floorplan = { id: text(raw.id), level: expected as Floorplan['level'], cellMeters: 1, cols: integer(raw.cols, 16, 256), rows: integer(raw.rows, 16, 256), division: raw.division as Division, site: [], walkable: [], paint: {}, tracks: {}, stations: [], floors: {}, rooms: [], walls: [], fixtures: [], entrances: [], inherited: raw.inherited };
+  const plan: Floorplan = { id: text(raw.id), level: expected as Floorplan['level'], cellMeters: 1, cols: integer(raw.cols, 16, 256), rows: integer(raw.rows, 16, 256), division: raw.division as Division, site: [], walkable: [], paint: {}, tracks: {}, stations: [], objects: [], floors: {}, rooms: [], walls: [], fixtures: [], entrances: [], inherited: raw.inherited };
   const max = plan.cols * plan.rows * plan.division ** 2;
   for (const item of array(raw.site, max)) plan.site.push(readCell(item, plan));
   if (new Set(plan.site).size !== plan.site.length) throw new Error('敷地セルが重複しています。');
@@ -89,6 +90,18 @@ export function parseFloorplan(value: unknown, underground: boolean | number = f
   for (const item of array(raw.stations, 100000)) {
     const rawStation = object(item); if (rawStation.kind !== 'station' || rawStation.floorplan !== undefined) throw new Error('間取り内の駅データが不正です。');
     const station = parsePlacedAsset(item, plan); if (ids.has(station.id)) throw new Error('駅IDが重複しています。'); ids.add(station.id); plan.stations.push(station);
+  }
+  for (const value of array(raw.objects, 100000)) {
+    const item = object(value);
+    if (item.kind !== 'furniture' && item.kind !== 'landscape' || item.writing !== 'horizontal' && item.writing !== 'vertical' || typeof item.brushed !== 'boolean' || !validObjectColor(item.color)) throw new Error('設置物の設定が不正です。');
+    const origin = readPoint(item.origin, plan), cells: CellKey[] = [];
+    for (const value of array(item.cells, max)) {
+      if (typeof value !== 'string' || !/^-?\d+,-?\d+$/.test(value)) throw new Error('設置物のセルが不正です。');
+      const at = cell(value as CellKey); integer(at.x, -plan.cols * plan.division, plan.cols * plan.division); integer(at.y, -plan.rows * plan.division, plan.rows * plan.division); cells.push(value as CellKey);
+    }
+    const id = text(item.id); if (ids.has(id) || !cells.length || new Set(cells).size !== cells.length) throw new Error('設置物のID・形状が不正です。'); ids.add(id);
+    const result: PlanObject = { id, kind: item.kind, writing: item.writing, brushed: item.brushed, name: text(item.name), color: item.color, origin, cells, label: readPoint(item.label, plan, false, true), fontSize: integer(item.fontSize, 8, 72) };
+    plan.objects.push(result);
   }
   const issue = stationsError(landscape(plan)); if (issue) throw new Error(issue);
   for (const item of array(raw.entrances, 4)) {

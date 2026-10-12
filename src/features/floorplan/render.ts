@@ -1,3 +1,4 @@
+import { drawObjects } from '../placed-assets/object-render.ts';
 import { floorNumber, connectionLevels } from './floors.ts';
 import { drawLabel } from '../canvas/render.ts';
 import type { FloorplanReference } from './level-reference.ts';
@@ -28,6 +29,7 @@ export function drawFloorplan(ctx: CanvasRenderingContext2D, plan: Floorplan, sc
     for (let x = Math.max(0, Math.floor(-ox / step)); x <= Math.min(plan.cols * n, Math.ceil((width - ox) / step)); x++) { ctx.strokeStyle = x % n ? '#aeb5a52a' : '#858b7b55'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(ox + x * step, oy); ctx.lineTo(ox + x * step, oy + plan.rows * scale); ctx.stroke(); }
     for (let y = Math.max(0, Math.floor(-oy / step)); y <= Math.min(plan.rows * n, Math.ceil((height - oy) / step)); y++) { ctx.strokeStyle = y % n ? '#aeb5a52a' : '#858b7b55'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(ox, oy + y * step); ctx.lineTo(ox + plan.cols * scale, oy + y * step); ctx.stroke(); }
   }
+  drawObjects(ctx, plan, scale, ox, oy, grid, selected);
   const walls = preview ? [...plan.walls.filter(notPreview), preview] : plan.walls;
   /** 仮編集中の壁を除く。@param wall 壁 @returns 他の壁か */
   function notPreview(wall: PlanWall): boolean { return wall.id !== preview?.id; }
@@ -112,6 +114,7 @@ function junctionExtension(wall: PlanWall, at: { x: number; y: number }, walls: 
 export function drawRoomPreview(ctx: CanvasRenderingContext2D, plan: Floorplan, scale: number, ox: number, oy: number): void {
   const n = plan.division, step = scale / n; ctx.save(); ctx.globalAlpha = .45;
   for (const [value, state] of Object.entries(plan.floors)) { const p = cell(value as CellKey); ctx.fillStyle = state === 'hole' ? '#22252b' : FLOOR_MATERIALS[state!].color; ctx.fillRect(ox + p.x * step, oy + p.y * step, step, step); }
+  drawObjects(ctx, plan, scale, ox, oy, false);
   drawWalls(ctx, plan.walls, plan.fixtures, n, scale, ox, oy, false);
   ctx.restore();
 }

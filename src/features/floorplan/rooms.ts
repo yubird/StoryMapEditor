@@ -1,3 +1,4 @@
+import { objectCells } from '../placed-assets/objects.ts';
 import type { Cell, CellKey } from '../../models/map.ts';
 import { cell, key, point, position } from '../../utils/grid.ts';
 import { fixtureOffsets, wallLength } from './document.ts';
@@ -66,6 +67,13 @@ export function roomContents(source: Floorplan, room: RoomSelection, delta: Cell
   const roomCells = new Set(room.cells); if (!copyWhole) { stationary.walkable = []; for (const value of source.walkable) if (!roomCells.has(value)) stationary.walkable.push(value); }
   for (const value of source.walkable) if (roomCells.has(value)) { const at = cell(value); moving.walkable.push(key(at.x + delta.x, at.y + delta.y)); }
   for (const value of room.cells) { const at = cell(value), floor = source.floors[value]; if (!copyWhole) delete stationary.floors[value]; if (floor) moving.floors[key(at.x + delta.x, at.y + delta.y)] = floor; }
+  stationary.objects = []; moving.objects = [];
+  for (const item of source.objects) {
+    const cells = objectCells(item, n); let inside = 0; for (const at of cells) if (roomCells.has(at)) inside++;
+    if (inside && inside !== cells.length) throw new Error('部屋の境界をまたぐ設置物があります。先に形状を調整してください。');
+    if (!inside || copyWhole) stationary.objects.push(structuredClone(item));
+    if (inside) { const moved = structuredClone(item), origin = position(item.origin, n), label = position(item.label, n); if (copyWhole) moved.id = crypto.randomUUID(); moved.origin = point(origin.x + delta.x, origin.y + delta.y, n); moved.label = point(label.x + delta.x, label.y + delta.y, n); moving.objects.push(moved); }
+  }
   for (const wall of source.walls) {
     const portions: RoomPortion[] = []; for (const portion of room.portions) if (portion.wallId === wall.id) portions.push(portion);
     if (!portions.length) { stationary.walls.push(structuredClone(wall)); for (const fixture of source.fixtures) if (fixture.parentId === wall.id) stationary.fixtures.push(structuredClone(fixture)); continue; }

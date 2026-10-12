@@ -1,3 +1,4 @@
+import type { PlanObject } from '../placed-assets/objects.ts';
 import type { FixtureMaterialId } from './materials.ts';
 import type { CellKey, Division, Edge, GridPoint, Facility, Paint, Track, NameRange } from '../../models/map.ts';
 
@@ -31,6 +32,7 @@ export interface Floorplan {
   paint: Partial<Record<CellKey, Paint>>;
   tracks: Partial<Record<CellKey, Track>>;
   stations: Facility[];
+  objects: PlanObject[];
   floors: Partial<Record<CellKey, FloorMaterial | 'hole'>>;
   rooms: PlanRoom[];
   walls: PlanWall[];

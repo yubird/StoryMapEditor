@@ -1,4 +1,4 @@
-export interface Field { id: string; label: string; value: string; type?: 'text' | 'number' | 'select' | 'checkbox'; options?: string[]; min?: number; max?: number; step?: number; showWhen?: { id: string; value: string } }
+export interface Field { id: string; label: string; value: string; type?: 'text' | 'number' | 'select' | 'checkbox' | 'color'; options?: string[]; suggestions?: string[]; colors?: string[]; min?: number; max?: number; step?: number; showWhen?: { id: string; value: string } }
 
 export class InputDialog {
   private element = document.createElement('dialog');
@@ -12,7 +12,7 @@ export class InputDialog {
     this.element.replaceChildren(); const form = document.createElement('form'), heading = document.createElement('h2'); heading.textContent = title; form.append(heading);
     for (const field of fields) {
       const label = document.createElement('label'); label.textContent = field.label; if (field.showWhen) { label.dataset.showField = field.showWhen.id; label.dataset.showValue = field.showWhen.value; }
-      const input = field.type === 'select' ? document.createElement('select') : document.createElement('input'); input.name = field.id; input.required = true;
+      const input = field.type === 'select' ? document.createElement('select') : document.createElement('input'); input.name = field.id; input.setAttribute('aria-label', field.label); input.required = true;
       if (input instanceof HTMLSelectElement) {
         for (const value of field.options ?? []) { const option = document.createElement('option'); option.value = value; option.textContent = value; input.append(option); }
       } else {
@@ -20,6 +20,17 @@ export class InputDialog {
         if (field.min !== undefined) input.min = String(field.min); if (field.max !== undefined) input.max = String(field.max); input.step = String(field.step ?? 1);
       }
       input.value = field.value; if (input instanceof HTMLInputElement && input.type === 'checkbox') { input.checked = field.value === 'true'; input.required = false; input.value = 'true'; label.className = 'checkbox-field'; } label.append(input); form.append(label);
+      if (input instanceof HTMLInputElement && field.suggestions) {
+        const list = document.createElement('datalist'); list.id = `dialog-suggestions-${field.id}`; input.setAttribute('list', list.id);
+        const tags = document.createElement('div'); tags.className = 'name-history'; tags.setAttribute('aria-label', '使用済み名称');
+        for (const name of field.suggestions) { const option = document.createElement('option'); option.value = name; list.append(option); const tag = document.createElement('button'); tag.type = 'button'; tag.textContent = name; tag.dataset.field = field.id; tag.dataset.value = name; tag.addEventListener('click', this.pickHistory.bind(this)); tags.append(tag); }
+        form.append(list, tags);
+      }
+      if (input instanceof HTMLInputElement && field.colors) {
+        const palette = document.createElement('div'); palette.className = 'color-history'; palette.setAttribute('aria-label', '履歴パレット');
+        for (const color of field.colors) { const button = document.createElement('button'); button.type = 'button'; button.style.backgroundColor = color; button.setAttribute('aria-label', `色 ${color}`); button.dataset.field = field.id; button.dataset.value = color; button.addEventListener('click', this.pickHistory.bind(this)); palette.append(button); }
+        form.append(palette);
+      }
     }
     const help = document.createElement('p'); help.className = 'dialog-note'; help.textContent = note; form.append(help);
     const footer = document.createElement('div'); footer.className = 'dialog-actions';
@@ -28,6 +39,8 @@ export class InputDialog {
     form.addEventListener('submit', this.submit.bind(this)); form.addEventListener('input', this.updateNote.bind(this)); this.element.append(form); this.element.showModal(); this.updateNote();
     return new Promise(this.capture.bind(this));
   }
+  /** 名称タグ・履歴色を対応する入力へ反映する。@param event 履歴のクリック @returns なし */
+  private pickHistory(event: MouseEvent): void { const button = event.currentTarget as HTMLButtonElement, input = this.element.querySelector<HTMLInputElement>(`[name="${button.dataset.field}"]`)!; input.value = button.dataset.value!; input.dispatchEvent(new Event('input', { bubbles: true })); input.focus(); }
   /** 入力に合わせて説明を更新する。@param なし @returns なし */
   private updateNote(): void {
     const form = this.element.querySelector('form')!;

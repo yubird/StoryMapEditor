@@ -57,7 +57,9 @@ async function nativeWorkflow(): Promise<void> {
   const nativeProcess = application.process();
   try {
     const page = await application.firstWindow(); await expect(page.locator('.brand')).toHaveCount(0); const initialMenus = await application.evaluate(menuStatus); expect(initialMenus.labels).toContain('ファイル'); expect(initialMenus.labels).toContain('編集'); expect(initialMenus.save).toBe(false);
-    await expect(page.locator('#map-canvas')).toBeHidden(); await application.evaluate(invokeMenu, 'new'); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
+    await expect(page.locator('#map-canvas')).toBeHidden(); await application.evaluate(invokeMenu, 'new');
+    const mapNameInput = page.getByRole('dialog').locator('input[name=name]'); await mapNameInput.fill('文字コピー確認'); await mapNameInput.press('Meta+a'); await application.evaluate(invokeMenu, 'copy'); await mapNameInput.fill(''); await application.evaluate(invokeMenu, 'paste'); await expect(mapNameInput).toHaveValue('文字コピー確認'); await mapNameInput.fill('新しい地域マップ');
+    await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
     await page.getByRole('button', { name: '水域', exact: true }).click(); await page.locator('#map-canvas').click({ position: { x: 60, y: 60 } });
     await application.evaluate(invokeMenu, 'undo'); await expect(page.locator('#undo')).toBeDisabled(); await expect(page.locator('#redo')).toBeEnabled();
     await application.evaluate(invokeMenu, 'redo'); await expect(page.locator('#undo')).toBeEnabled();
@@ -78,6 +80,8 @@ async function nativeWorkflow(): Promise<void> {
     await application.evaluate(approveSave, path); await application.evaluate(invokeMenu, 'save'); await expect(page.locator('#status')).toContainText('保存ファイルを書き出しました');
     const bytes = await readFile(path); expect([...bytes.subarray(0, 2)]).toEqual([31, 139]); const doc = JSON.parse(gunzipSync(bytes).toString('utf8'));  expect(Object.keys(doc.paint)).toHaveLength(16); await expect(page.locator('#map-name')).not.toContainText('•');
     await page.getByRole('button', { name: '施設を置く／ドラッグ', exact: true }).click(); await page.locator('#map-canvas').click({ position: { x: 120, y: 120 } });
+    await application.evaluate(invokeMenu, 'copy'); await expect(page.locator('#status')).toContainText('コピーしました'); await application.evaluate(invokeMenu, 'paste'); await expect(page.locator('#status')).toContainText('貼り付け先'); await page.locator('#map-canvas').click({ position: { x: 240, y: 120 } }); await expect(page.locator('#status')).toContainText('複製しました'); await application.evaluate(invokeMenu, 'undo');
+    await page.locator('#map-canvas').click({ position: { x: 120, y: 120 } });
     await page.getByRole('button', { name: '間取りの編集', exact: true }).click(); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
     await expect(page.locator('#map-name')).toContainText('施設 > 1階');
     await application.evaluate(invokeMenu, 'add-bottom'); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click(); await expect(page.locator('#map-info')).toContainText('51行');

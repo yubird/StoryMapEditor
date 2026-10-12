@@ -1,3 +1,4 @@
+import { objectCells, validateObjects } from '../placed-assets/objects.ts';
 import { supportsWalkable } from './walkability.ts';
 import { MAX_FLOOR, floorAt, floorNumber, connectionLevels, allFloors, emptyFloor, floorConnections as floorConnectionsForMove } from './floors.ts';
 import type { Cell, CellKey, Edge } from '../../models/map.ts';
@@ -46,7 +47,7 @@ export function canPlaceConnection(root: Floorplan, connection: LevelConnection,
   for (const level of [from, to]) {
     const plan = floorAt(root, level); if (!plan) continue;
     const blocked = new Set(level === 0 ? landing : cells), ownSite = new Set(plan.site);
-    if (wallsCrossCells(plan, blocked) || stationConflict(plan, occupied) || fixturesTouchCells(plan, blocked)) return false;
+    if (wallsCrossCells(plan, blocked) || stationConflict(plan, blocked) || fixturesTouchCells(plan, blocked)) return false;
     for (const at of cells) {
       if (!ownSite.has(at) && level !== 0 || plan.floors[at] === 'hole' || plan.paint[at] || plan.tracks[at]) return false;
       // 地下配置は床のある出口を避ける。移動では床材を許容する。
@@ -57,8 +58,9 @@ export function canPlaceConnection(root: Floorplan, connection: LevelConnection,
   }
   return true;
 }
-/** 駅と接続の重なりを検証する。@param plan 間取り @param occupied 占有セル @returns 重なるか */
+/** 駅・設置物と接続の重なりを検証する。@param plan 間取り @param occupied 占有セル @returns 重なるか */
 function stationConflict(plan: Floorplan, occupied: Set<CellKey>): boolean {
+  for (const item of plan.objects) for (const at of objectCells(item, plan.division)) if (occupied.has(at)) return true;
   for (const station of plan.stations) { const origin = position(station.origin, plan.division); for (const value of station.cells) { const at = cell(value); if (occupied.has(key(at.x + origin.x, at.y + origin.y))) return true; } }
   return false;
 }
@@ -98,6 +100,7 @@ export function deleteUpperFloor(root: Floorplan, level: number): void {
 export function validateLevels(root: Floorplan): void {
   const ids = new Set<string>(), numbers = new Set<number>(), site = new Set(root.site), occupied = new Map<number, Set<CellKey>>(), holes = new Map<number, Set<CellKey>>();
   for (const plan of allFloors(root)) {
+    validateObjects(plan);
     const level = floorNumber(plan); if (!Number.isInteger(level) || level < 0 || level > MAX_FLOOR || numbers.has(level) || plan.cols !== root.cols || plan.rows !== root.rows || plan.division !== root.division || plan !== root && (plan.basement || plan.upperFloors || plan.connections?.length)) throw new Error('階層・寸法が不正です。');
     for (const at of plan.walkable) if (!supportsWalkable(plan, at)) throw new Error('上層の通行可能域には床材が必要です。');
     numbers.add(level); occupied.set(level, new Set()); holes.set(level, new Set());

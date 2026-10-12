@@ -5,7 +5,7 @@ const assets = import.meta.glob<string>('../assets/tabler/*.svg', { query: '?raw
 const badges: Record<string, string> = { fill: '埋', road: '主', street: '副', 'track-double': '2' };
 const icons: Record<string, string> = {
   select: 'pointer', erase: 'eraser', room: 'square-dashed', cut: 'scissors', 'plan-connect': 'link',
-  road: 'road', street: 'road', water: 'droplet', forest: 'trees', earth: 'grain', stone: 'wall',
+  road: 'road', street: 'road', water: 'droplet', forest: 'trees', earth: 'grain', gravel: 'grain', furniture: 'layout-grid', landscape: 'plant', stone: 'wall',
   track: 'track', 'track-double': 'track', stairs: 'stairs', facility: 'building-community', station: 'train',
   dig: 'shovel', fill: 'shovel', ladder: 'ladder', 'level-stairs': 'stairs', site: 'border-outer', 'floor-wood': 'texture', 'floor-tatami': 'border-all', 'floor-earth': 'grain', 'floor-stone': 'wall', walkable: 'walk',
   wall: 'border-outer', fence: 'fence', door: 'door', gate: 'building-arch', window: 'window',

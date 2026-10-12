@@ -1,3 +1,4 @@
+import { OBJECT_NAMES, makeObject, objectCells, objectPlacementError, recenterObject, type ObjectKind, type PlanObject } from '../placed-assets/objects.ts';
 import { moveNameRange } from '../labels/move.ts';
 import { supportsWalkable } from './walkability.ts';
 import { MAX_FLOOR, floorAt, floorNumber, floorConnections, connectionLevels, unreachableUpperFloors, syncUpperSites } from './floors.ts';
@@ -38,12 +39,13 @@ interface Host {
   dialog: InputDialog;
   scale(): number;
 }
-type PlanTool = 'name' | 'name-brush' | 'dig' | 'fill' | 'level-stairs' | 'ladder' | 'walkable' | 'room' | 'select' | 'cut' | 'site' | 'site-erase' | 'floor-erase' | `floor-${FloorMaterial}` | EnvironmentTool | 'station' | 'wall' | 'fence' | PlanFixture['kind'];
-type Selection = { kind: 'label' | 'connection' | 'station' | 'room' | 'wall' | 'fixture'; id: string } | { kind: 'line'; axis: 'x' | 'y'; index: number } | { kind: 'all' } | null;
-interface Gesture { label?: NameRange; before: MapDocument; connection?: LevelConnection; entranceId?: string; station?: Facility; roomId?: string; room?: RoomSelection; mode: 'name-range' | 'name-label' | 'name-move' | 'connection-move' | 'entrance' | 'station-move' | 'station-resize' | 'station-shape' | 'station-label' | 'room' | 'paint' | 'wall' | 'resize' | 'move' | 'fixture' | 'fixture-resize'; start: Cell; last: Cell; fine: boolean; wall?: PlanWall; fixture?: PlanFixture; anchor?: 'start' | 'end'; offset?: number; skipped?: boolean; delta?: Cell; notice?: string }
+type PlanTool = ObjectKind | 'name' | 'name-brush' | 'dig' | 'fill' | 'level-stairs' | 'ladder' | 'walkable' | 'room' | 'select' | 'cut' | 'site' | 'site-erase' | 'floor-erase' | `floor-${FloorMaterial}` | EnvironmentTool | 'station' | 'wall' | 'fence' | PlanFixture['kind'];
+type Selection = { kind: 'object' | 'label' | 'connection' | 'station' | 'room' | 'wall' | 'fixture'; id: string } | { kind: 'line'; axis: 'x' | 'y'; index: number } | { kind: 'all' } | null;
+interface Gesture { object?: PlanObject; label?: NameRange; before: MapDocument; connection?: LevelConnection; entranceId?: string; station?: Facility; roomId?: string; room?: RoomSelection; mode: 'object-move' | 'object-resize' | 'object-shape' | 'object-label' | 'name-range' | 'name-label' | 'name-move' | 'connection-move' | 'entrance' | 'station-move' | 'station-resize' | 'station-shape' | 'station-label' | 'room' | 'paint' | 'wall' | 'resize' | 'move' | 'fixture' | 'fixture-resize'; start: Cell; last: Cell; fine: boolean; wall?: PlanWall; fixture?: PlanFixture; anchor?: 'start' | 'end'; offset?: number; skipped?: boolean; delta?: Cell; notice?: string }
 
 export const PLAN_PALETTE = `<div class="section"><h3>操作</h3><button class="tool" data-plan-tool="select">選択・編集</button><button class="tool" data-plan-tool="erase">消しゴム</button><button class="tool" data-plan-tool="room">部屋を設定</button><button class="tool" data-plan-tool="cut">カット</button><button class="side-action" data-action="plan-connect">塀・壁を接続</button><p class="hint">選択・編集でCommand＋ドラッグすると壁・塀と建具を移動。閉塞領域を「部屋を設定」で登録。Command＋Shift＋室内ドラッグで移動・コピー。カットは交点をクリックして2本に分割。</p></div>
 <div class="section"><h3>敷地</h3><button class="tool" data-plan-tool="site">敷地を塗る</button><p class="hint">床・建築は敷地内に配置。必要に応じて先に敷地を広げます。</p></div>
+<div class="section"><h3>設置物</h3><button class="tool" data-plan-tool="furniture" draggable="true" id="plan-furniture-palette">家具</button><button class="tool" data-plan-tool="landscape" draggable="true" id="plan-landscape-palette">景観</button><p class="hint">家具は床材の上、景観は1階の敷地内の屋外（水域以外）へ配置。選択後にサイズ・色・名称・文字方向を設定。形状はブラシでも編集できます。</p></div>
 <div class="section"><h3>床</h3>${Object.entries(FLOOR_MATERIALS).map(floorButton).join('')}</div>
 <div class="section"><h3>通行</h3><button class="tool" data-plan-tool="walkable">通行可能域を設定</button><p class="hint">1階は敷地内、地下は掘削済みの範囲、上層は床材がある場所に設定。選択中だけ色で表示。壁・塀は越えず、戸・門の開口で接続します。</p></div>
 <div class="section"><h3>建築</h3><button class="tool" data-plan-tool="wall">壁を描く</button><button class="tool" data-plan-tool="fence">塀を描く</button><p class="hint">ドラッグで水平・垂直に描画。連続する同種の線は「塀・壁を接続」でまとめられます。選択した終点アンカーで長さを変更。Shift＋クリックでサブガイド1区間を削除。</p></div>
@@ -78,6 +80,7 @@ export class FloorplanEditor {
   private fixtureTools?: FixtureTools;
   private fixtureMaterials: Record<PlanFixture['kind'], FixtureMaterialId> = { door: 'wood-door', window: 'full-shoji-window', gate: 'wood-gate' };
   editingStation: string | null = null;
+  editingObject: string | null = null;
   roomPreview: Floorplan | null = null;
   roomRegionPreview: PlanRoom['cells'] | null = null;
   /** 共通画面へ接続する。@param host 画面と保存・履歴の接続 @returns 編集制御 */
@@ -95,7 +98,7 @@ export class FloorplanEditor {
   /** 履歴文書から編集中の階を取得する。@param doc 文書 @returns 間取り */
   private planFrom(doc: MapDocument): Floorplan { return floorAt(doc.facilities.find(this.matchesActive.bind(this))!.floorplan!, floorNumber({ level: this.activeLevel }))!; }
   /** 種類ごとの素材を記憶し、対応ツールを有効にする。@param kind 建具種類 @param id 素材ID @returns なし */
-  private chooseFixtureMaterial(kind: PlanFixture['kind'], id: FixtureMaterialId): void { this.fixtureMaterials[kind] = id; this.tool = kind; this.selection = null; this.editingStation = null; this.host.refresh(); }
+  private chooseFixtureMaterial(kind: PlanFixture['kind'], id: FixtureMaterialId): void { this.fixtureMaterials[kind] = id; this.tool = kind; this.selection = null; this.editingStation = null; this.editingObject = null; this.host.refresh(); }
 
   /** 所属施設を取得する。@param なし @returns 所属施設 */
   facility(): Facility | undefined { return this.host.document().facilities.find(this.matchesActive.bind(this)); }
@@ -120,7 +123,7 @@ export class FloorplanEditor {
       const plan = createFloorplan(this.host.document(), facility, values.inherit === '引き継ぐ', Number(values.division) as Division), before = structuredClone(this.host.document());
       facility.floorplan = plan; this.host.commit(before);
     }
-    this.nameCells.clear(); this.editingLabel = null; this.activeId = facility.id; this.activeLevel = '1階'; this.connectionPreview = null; this.editingStation = null; this.selection = null; this.tool = 'select'; this.host.refresh();
+    this.nameCells.clear(); this.editingLabel = null; this.activeId = facility.id; this.activeLevel = '1階'; this.connectionPreview = null; this.editingStation = null; this.editingObject = null; this.selection = null; this.tool = 'select'; this.host.refresh();
     this.host.notify(`${facility.name}の1階を編集します。`);
   }
   /** 施設の全間取りデータを確認後に削除する。@param facility 所属施設 @returns 操作完了 */
@@ -133,12 +136,14 @@ export class FloorplanEditor {
     this.host.commit(before); this.host.notify('施設の間取りデータをすべて削除しました。「戻す」で復元できます。');
   }
   /** マップに戻る。@param なし @returns なし */
-  close(): void { this.stairTools?.close(); this.ladderTools?.close(); this.fixtureTools?.close(); this.cancel(); this.editingStation = null; this.nameCells.clear(); this.editingLabel = null; this.activeId = null; this.selection = null; this.tool = 'select'; this.host.refresh(); }
+  close(): void { this.stairTools?.close(); this.ladderTools?.close(); this.fixtureTools?.close(); this.cancel(); this.editingStation = null; this.editingObject = null; this.nameCells.clear(); this.editingLabel = null; this.activeId = null; this.selection = null; this.tool = 'select'; this.host.refresh(); }
   /** 現在の選択が履歴で消えた場合に解除する。@param なし @returns なし */
   reconcile(): void {
     if (this.facility()?.floorplan && !this.plan()) { this.activeLevel = '1階'; this.tool = 'select'; this.connectionPreview = null; }
-    const plan = this.plan(); if (!plan) { this.activeId = null; this.selection = null; this.editingStation = null; return; }
+    const plan = this.plan(); if (!plan) { this.activeId = null; this.selection = null; this.editingStation = null; this.editingObject = null; return; }
     if (this.selection?.kind === 'connection') { let exists = false; for (const connection of this.facility()?.floorplan?.connections ?? []) if (connection.id === this.selection.id) exists = true; if (!exists) this.selection = null; }
+    if (this.editingObject) { let exists = false; for (const item of plan.objects) if (item.id === this.editingObject && this.selection?.kind === 'object' && this.selection.id === item.id) exists = true; if (!exists) this.editingObject = null; }
+    if (this.selection?.kind === 'object' && !this.objectById(this.selection.id)) this.selection = null;
     if (this.editingStation) { let exists = false; for (const station of plan.stations) if (station.id === this.editingStation && station.brushed && this.selection?.kind === 'station' && this.selection.id === station.id) exists = true; if (!exists) this.editingStation = null; }
   }
   /** 1階に接続ツールを使える通常床材があるか調べる。穴は除く。@param なし @returns 通常床材があるか */
@@ -152,12 +157,12 @@ export class FloorplanEditor {
     if (!hasFloor) { this.stairTools?.close(); this.ladderTools?.close(); if (this.tool === 'level-stairs' || this.tool === 'ladder') { this.tool = 'select'; this.connectionPreview = null; } }
     const actions = element('#selection-actions'), info = element('#selection-info'); actions.replaceChildren();
     for (const button of document.querySelectorAll<HTMLElement>('[data-plan-tool]')) button.classList.toggle('active', button.dataset.planTool === this.tool);
-    const objects = element<HTMLSelectElement>('#objects'); objects.replaceChildren(new Option('選択なし', '')); for (const label of plan.labels ?? []) objects.add(new Option(`名称 · ${label.name}`, `label:${label.id}`)); if (this.selection?.kind === 'label') objects.value = `label:${this.selection.id}`;
+    const objects = element<HTMLSelectElement>('#objects'); objects.replaceChildren(new Option('選択なし', '')); for (const label of plan.labels ?? []) objects.add(new Option(`名称 · ${label.name}`, `label:${label.id}`)); for (const item of plan.objects) objects.add(new Option(`${OBJECT_NAMES[item.kind]} · ${item.name}`, `object:${item.id}`)); if (this.selection?.kind === 'object') objects.value = `object:${this.selection.id}`; if (this.selection?.kind === 'label') objects.value = `label:${this.selection.id}`;
     const underground = plan.level === '地下1階', upper = floorNumber(plan) > 1;
     for (const button of document.querySelectorAll<HTMLButtonElement>('[data-plan-tool]')) {
       const tool = button.dataset.planTool!;
       if (tool === 'level-stairs' || tool === 'ladder') button.disabled = !hasFloor;
-      button.hidden = upper ? ['site', 'fence', 'gate', 'station', 'dig', 'fill'].includes(tool) || isEnvironmentTool(tool) && tool !== 'erase' : underground ? ['site', 'fence', 'window', 'gate', 'station', 'level-stairs', 'ladder'].includes(tool) || isEnvironmentTool(tool) && tool !== 'erase' : tool === 'dig' || tool === 'fill';
+      button.hidden = upper ? ['landscape', 'site', 'fence', 'gate', 'station', 'dig', 'fill'].includes(tool) || isEnvironmentTool(tool) && tool !== 'erase' : underground ? ['landscape', 'site', 'fence', 'window', 'gate', 'station', 'level-stairs', 'ladder'].includes(tool) || isEnvironmentTool(tool) && tool !== 'erase' : tool === 'dig' || tool === 'fill';
     }
     for (const section of document.querySelectorAll<HTMLElement>('#plan-tools .section')) { let visible = false; for (const button of section.querySelectorAll<HTMLButtonElement>('button')) if (!button.hidden) visible = true; section.hidden = !visible; }
     for (let level = MAX_FLOOR; level >= 1; level--) if (floorAt(this.facility()!.floorplan!, level)) this.button(actions, `plan-level-${level}`, `${level}階`);
@@ -196,6 +201,8 @@ export class FloorplanEditor {
     else if (object && 'start' in object && !('parentId' in object)) {
       info.textContent = `${object.kind === 'wall' ? '壁' : '塀'} · ${wallLength(object, plan.division) / plan.division}m`;
  this.button(actions, 'plan-delete', '選択した対象を削除');
+    } else if (object && 'writing' in object) {
+      info.textContent = `${object.name} · ${OBJECT_NAMES[object.kind]}`; this.button(actions, 'plan-object-settings', '名称・色・文字方向・サイズ'); this.button(actions, this.editingObject ? 'plan-object-finish' : 'plan-object-shape', this.editingObject ? '形状編集を終了' : 'ブラシで形状を変更'); this.button(actions, 'plan-delete', '選択した対象を削除');
     } else if (object && 'origin' in object) {
       info.textContent = `${object.name} · 駅`; this.button(actions, 'plan-station-name', '名称を設定'); this.button(actions, 'plan-station-font', 'フォントサイズ');
       this.button(actions, this.editingStation ? 'plan-station-finish' : 'plan-station-shape', this.editingStation ? '形状編集を終了' : 'ブラシで形状を変更'); this.button(actions, 'plan-delete', '選択した対象を削除');
@@ -217,9 +224,9 @@ export class FloorplanEditor {
   /** 操作ボタンを追加する。@param parent 親要素 @param action 操作 @param label 表示 @returns なし */
   private button(parent: HTMLElement, action: string, label: string): void { const button = document.createElement('button'); button.dataset.action = action; button.className = 'side-action'; button.textContent = label; parent.append(button); }
   /** 選択中の壁または建具を返す。@param なし @returns 要素 */
-  selected(): PlanWall | PlanFixture | PlanRoom | Facility | NameRange | undefined {
+  selected(): PlanObject | PlanWall | PlanFixture | PlanRoom | Facility | NameRange | undefined {
     const plan = this.plan(); if (!plan || !this.selection || (this.selection.kind === 'connection' || this.selection.kind === 'line' || this.selection.kind === 'all')) return undefined;
-    return (this.selection.kind === 'label' ? plan.labels ?? [] : this.selection.kind === 'wall' ? plan.walls : this.selection.kind === 'room' ? plan.rooms : this.selection.kind === 'station' ? plan.stations : plan.fixtures).find(this.matchesSelection.bind(this));
+    return (this.selection.kind === 'object' ? plan.objects : this.selection.kind === 'label' ? plan.labels ?? [] : this.selection.kind === 'wall' ? plan.walls : this.selection.kind === 'room' ? plan.rooms : this.selection.kind === 'station' ? plan.stations : plan.fixtures).find(this.matchesSelection.bind(this));
   }
   /** 選択IDと比較する。@param object 要素 @returns 一致 */
   private matchesSelection(object: { id: string }): boolean { return this.selection !== null && 'id' in this.selection && object.id === this.selection.id; }
@@ -235,8 +242,8 @@ export class FloorplanEditor {
   private adjacentWallsChange(event: Event): void {
     this.showAdjacentWalls = (event.currentTarget as HTMLInputElement).checked; this.host.refresh();
   }
-  /** 一覧で選んだ名称を選択する。@param id 名称ID @returns なし */
-  selectLabel(id: string): void { this.selection = id ? { kind: 'label', id } : null; this.tool = 'select'; this.host.refresh(); }
+  /** 一覧で選んだ名称・設置物を選択する。@param id 対象ID @param kind 対象種類 @returns なし */
+  selectLabel(id: string, kind = 'label'): void { this.editingObject = null; this.editingStation = null; this.selection = id ? { kind: kind === 'object' ? 'object' : 'label', id } : null; this.tool = 'select'; this.host.refresh(); }
   /** 現在階が指定接続の下側か確認する。@param connection 接続 @returns 下側か */
   isLowerSide(connection: LevelConnection): boolean { return floorNumber(this.plan()!) === Math.min(...connectionLevels(connection)); }
   /** 編集中の階の接続一覧を返す。@param なし @returns 接続一覧 */
@@ -254,11 +261,11 @@ export class FloorplanEditor {
   /** クリック操作を処理する。@param button ボタン @returns 操作完了 */
   async action(button: HTMLButtonElement): Promise<void> {
     const plan = this.plan(); if (!plan) return;
-    if (button.dataset.planTool) { if (button.hidden || button.disabled) return; this.connectionPreview = null; this.stairTools?.close(); this.ladderTools?.close(); this.fixtureTools?.close(); this.editingStation = null; this.tool = button.dataset.planTool as PlanTool; this.selection = null; this.host.refresh(); return; }
+    if (button.dataset.planTool) { if (button.hidden || button.disabled) return; this.connectionPreview = null; this.stairTools?.close(); this.ladderTools?.close(); this.fixtureTools?.close(); this.editingStation = null; this.editingObject = null; this.tool = button.dataset.planTool as PlanTool; this.selection = null; this.host.refresh(); return; }
     const action = button.dataset.action, object = this.selected();
     if (action?.startsWith('plan-level-')) {
       const level = action === 'plan-level-b1' ? 0 : Number(action.slice(11)), next = floorAt(this.facility()!.floorplan!, level); if (!next) return;
-      this.cancel(); this.activeLevel = next.level; this.nameCells.clear(); this.editingLabel = null; this.selection = null; this.tool = 'select'; this.editingStation = null; this.eraseTargets = new Set(['floors']); this.connectionTravel = level === MAX_FLOOR ? 'down' : level > 1 ? 'up' : 'down'; this.host.refresh(); return;
+      this.cancel(); this.activeLevel = next.level; this.nameCells.clear(); this.editingLabel = null; this.selection = null; this.tool = 'select'; this.editingStation = null; this.editingObject = null; this.eraseTargets = new Set(['floors']); this.connectionTravel = level === MAX_FLOOR ? 'down' : level > 1 ? 'up' : 'down'; this.host.refresh(); return;
     }
     if (action?.startsWith('plan-travel-')) { const direction = action.slice(12) as 'up' | 'down', level = floorNumber(plan); if (direction === 'up' && level >= MAX_FLOOR || direction === 'down' && level === 0) return; this.connectionTravel = direction; if (this.connectionPreview) { this.connectionPreview.sourceLevel = level; const target = level + (direction === 'up' ? 1 : -1); this.connectionPreview.target = target; } this.host.refresh(); return; }
     if (action === 'plan-floor-delete') { const root = this.facility()!.floorplan!, level = floorNumber(plan); for (const upper of root.upperFloors ?? []) if (floorNumber(upper) > level) { this.host.notify('先に上の階を削除してください。', true); return; } const answer = await this.host.dialog.open(`${level}階を削除`, [], `${level}階の壁・床・部屋・名称・階層接続をすべて削除します。`, undefined, 'この階を削除'); if (!answer) return; const before = structuredClone(this.host.document()); deleteUpperFloor(root, level); this.activeLevel = `${level - 1}階`; this.selection = null; this.nameCells.clear(); this.host.commit(before); return; }
@@ -273,8 +280,13 @@ export class FloorplanEditor {
     if (action === 'plan-connection-confirm' && this.connectionPreview) {
       const before = structuredClone(this.host.document()); installConnection(this.facility()!.floorplan!, this.connectionPreview); this.connectionPreview = null; this.selection = null; this.host.commit(before); return;
     }
-    if (action === 'plan-station-finish') { this.editingStation = null; this.host.refresh(); return; }
-    if (object && 'origin' in object) {
+    if (action === 'plan-station-finish') { this.editingStation = null; this.editingObject = null; this.host.refresh(); return; }
+    if (action === 'plan-object-finish') { this.editingObject = null; this.host.refresh(); return; }
+    if (object && 'writing' in object) {
+      if (action === 'plan-object-settings') { await this.objectSettings(object); return; }
+      if (action === 'plan-object-shape') { const before = structuredClone(this.host.document()); object.brushed = true; this.editingObject = object.id; this.tool = 'select'; this.host.commit(before); return; }
+    }
+    if (object && 'origin' in object && !('writing' in object)) {
       if (action === 'plan-station-name' || action === 'plan-station-font') {
         const font = action === 'plan-station-font', values = await this.host.dialog.open(font ? 'フォントサイズ' : '名称を設定', [{ id: 'value', label: font ? 'サイズ' : '名前', type: font ? 'number' : 'text', value: String(font ? object.fontSize : object.name), min: 8, max: 72 }]);
         if (values) { const before = structuredClone(this.host.document()); if (font) object.fontSize = Number(values.value); else object.name = values.value; this.host.commit(before); } return;
@@ -381,10 +393,11 @@ export class FloorplanEditor {
     }
     const before = structuredClone(this.host.document());
     if (this.selection.kind === 'connection') { removeConnection(this.facility()!.floorplan!, this.selection.id); }
-    else if (this.selection.kind === 'all') { for (const connection of this.connections()) removeConnection(this.facility()!.floorplan!, connection.id); if (plan.level === '1階' || plan.level === '地下1階') plan.site = []; plan.walkable = []; plan.paint = {}; plan.tracks = {}; plan.stations = []; plan.floors = {}; plan.rooms = []; if (plan.labels) plan.labels = []; plan.walls = []; plan.fixtures = []; plan.entrances = []; this.editingStation = null;  }
+    else if (this.selection.kind === 'all') { for (const connection of this.connections()) removeConnection(this.facility()!.floorplan!, connection.id); if (plan.level === '1階' || plan.level === '地下1階') plan.site = []; plan.walkable = []; plan.paint = {}; plan.tracks = {}; plan.stations = []; plan.objects = []; plan.floors = {}; plan.rooms = []; if (plan.labels) plan.labels = []; plan.walls = []; plan.fixtures = []; plan.entrances = []; this.editingStation = null; this.editingObject = null;  }
     else if (this.selection.kind === 'line') deletePlanLine(this.facility()!.floorplan!, this.selection.axis, this.selection.index);
     else if (this.selection.kind === 'wall') { plan.walls = plan.walls.filter(this.notSelected.bind(this)); plan.fixtures = plan.fixtures.filter(this.notChild.bind(this)); }
-    else if (this.selection.kind === 'station') { plan.stations = plan.stations.filter(this.notSelected.bind(this)); this.editingStation = null; }
+    else if (this.selection.kind === 'station') { plan.stations = plan.stations.filter(this.notSelected.bind(this)); this.editingStation = null; this.editingObject = null; }
+    else if (this.selection.kind === 'object') { plan.objects = plan.objects.filter(this.notSelected.bind(this)); this.editingObject = null; }
     else if (this.selection.kind === 'label') plan.labels = (plan.labels ?? []).filter(this.notSelected.bind(this));
     else if (this.selection.kind === 'room') plan.rooms = plan.rooms.filter(this.notSelected.bind(this));
     else plan.fixtures = plan.fixtures.filter(this.notSelected.bind(this));
@@ -453,6 +466,13 @@ export class FloorplanEditor {
       this.connectionPreview = { width, id: crypto.randomUUID(), kind: this.tool === 'ladder' ? 'ladder' : 'stairs', stairKind: this.stairKind, direction: 'top', sourceLevel: level, target: level + (this.connectionTravel === 'up' ? 1 : -1), origin: { ...this.connectionAnchor }, previousFloors: {} }; this.alignConnectionOrigin(); this.selection = null; this.host.refresh(); return;
     }
     if (this.tool === 'name' || this.tool === 'name-brush') { const start = this.clampCell(at); this.gesture = { mode: this.tool === 'name' ? 'name-range' : 'paint', before: structuredClone(this.host.document()), start, last: start, fine: event.shiftKey }; if (this.tool === 'name-brush') this.stroke(start); (event.currentTarget as HTMLCanvasElement).setPointerCapture(event.pointerId); this.host.refresh(); return; }
+    if (this.tool === 'furniture' || this.tool === 'landscape') { await this.placeObject(at, this.tool); return; }
+    if (this.tool === 'select') {
+      const selected = this.selected(), target = this.editingObject ? this.objectById(this.editingObject) : this.objectAt(at);
+      let object = target, mode: Gesture['mode'] = this.editingObject ? 'object-shape' : event.metaKey || event.ctrlKey ? 'object-label' : 'object-move';
+      if (selected && 'writing' in selected && !selected.brushed && !event.metaKey && !event.ctrlKey) { const b = bounds(objectCells(selected, plan.division)); if (Math.hypot(at.x - b.x - b.width, at.y - b.y - b.height) * this.host.scale() / plan.division <= 10) { object = selected; mode = 'object-resize'; } }
+      if (object) { const start = { x: Math.floor(at.x), y: Math.floor(at.y) }; this.selection = { kind: 'object', id: object.id }; this.gesture = { mode, object: structuredClone(object), before: structuredClone(this.host.document()), start, last: start, fine: event.shiftKey || event.metaKey || event.ctrlKey }; if (mode === 'object-shape') this.objectStroke(at); (event.currentTarget as HTMLCanvasElement).setPointerCapture(event.pointerId); this.host.refresh(); return; }
+    }
     if (this.tool === 'select') for (const label of [...plan.labels ?? []].reverse()) { const p = position(label.label, plan.division), width = Math.min(bounds(label.cells).width, label.name.length * label.fontSize * plan.division / 32); if (!(event.shiftKey && (event.metaKey || event.ctrlKey)) && (Math.abs(at.x - p.x) <= width / 2 && Math.abs(at.y - p.y) <= label.fontSize * plan.division / 64 || label.cells.includes(key(Math.floor(at.x), Math.floor(at.y))) && (this.selection?.kind === 'label' && this.selection.id === label.id || !this.wallAt(at) && !this.stationAt(at) && !roomAt(plan, at)))) { this.selection = { kind: 'label', id: label.id }; this.gesture = { mode: event.metaKey || event.ctrlKey ? 'name-label' : 'name-move', label: structuredClone(label), before: structuredClone(this.host.document()), start: this.clampCell(at), last: this.clampCell(at), fine: event.metaKey || event.ctrlKey || event.shiftKey }; (event.currentTarget as HTMLCanvasElement).setPointerCapture(event.pointerId); this.host.refresh(); return; } }
     const connection = this.connectionAt(at);
     if (connection && this.tool === 'select') {
@@ -468,6 +488,8 @@ export class FloorplanEditor {
       (event.currentTarget as HTMLCanvasElement).setPointerCapture(event.pointerId); this.host.refresh(); return;
     }
     const station = this.stationAt(at);
+    if (this.editingObject) { let exists = false; for (const item of plan.objects) if (item.id === this.editingObject && this.selection?.kind === 'object' && this.selection.id === item.id) exists = true; if (!exists) this.editingObject = null; }
+    if (this.selection?.kind === 'object' && !this.objectById(this.selection.id)) this.selection = null;
     if (this.editingStation) {
       const target = this.stationById(this.editingStation);
       this.selection = { kind: 'station', id: target.id };
@@ -476,7 +498,7 @@ export class FloorplanEditor {
       (event.currentTarget as HTMLCanvasElement).setPointerCapture(event.pointerId); this.host.refresh(); return;
     }
     if (this.tool === 'station') { this.placeStation(at); return; }
-    if (this.tool === 'select' && selected && 'origin' in selected && !selected.brushed && !event.metaKey && !event.ctrlKey) {
+    if (this.tool === 'select' && selected && 'origin' in selected && !('writing' in selected) && !selected.brushed && !event.metaKey && !event.ctrlKey) {
       const b = bounds(facilityCells(selected, plan.division));
       if (Math.hypot(at.x - b.x - b.width, at.y - b.y - b.height) * this.host.scale() / plan.division <= 10) {
         this.gesture = { mode: 'station-resize', before, station: structuredClone(selected), start, last: start, fine: true }; (event.currentTarget as HTMLCanvasElement).setPointerCapture(event.pointerId); this.host.refresh(); return;
@@ -578,6 +600,7 @@ export class FloorplanEditor {
       else if (this.tool === 'site') site.add(value); else if (this.tool === 'site-erase') site.delete(value);
       else if (this.tool === 'erase') {
         if (this.eraseTargets.has('terrain')) paintEnvironment(plan, value, 'erase');
+        if (this.eraseTargets.has('objects')) { const item = this.objectAt({ x, y }); if (item) { const index = plan.objects.indexOf(item); plan.objects.splice(index, 1); } }
         if (this.eraseTargets.has('tracks')) delete plan.tracks[value];
         if (this.eraseTargets.has('walkable')) { const index = plan.walkable.indexOf(value); if (index >= 0) plan.walkable.splice(index, 1); }
         if (this.eraseTargets.has('floors') && plan.floors[value] !== 'hole') delete plan.floors[value];
@@ -620,6 +643,7 @@ export class FloorplanEditor {
       try { moveConnection(root, original.id, g.connection!.origin); g.notice = undefined; } catch (error) { g.notice = (error as Error).message; }
     }
     else if (g.mode === 'entrance') { movePlanEntrance(plan, g.entranceId!, { x: at.x / plan.division, y: at.y / plan.division }); }
+    else if (g.object) { this.moveObject(at, g); }
     else if (g.station) { this.moveStation(at, g); }
     else if (g.mode === 'room') {
       g.delta = { x: Math.round(at.x) - g.start.x, y: Math.round(at.y) - g.start.y };
@@ -661,7 +685,9 @@ export class FloorplanEditor {
   /** 壁編集と建具の削除確認を確定する。@param event 終了 @returns 操作完了 */
   async up(event: PointerEvent): Promise<void> {
     const pending = this.gesture, plan = this.plan(); if (!pending || !plan) return; const g = pending;
+    if (g.mode === 'object-move') { this.moveObject(this.at(event), g); g.notice ??= objectPlacementError(plan, this.objectById(g.object!.id)!) ?? undefined; }
     this.gesture = null; const canvas = element<HTMLCanvasElement>('#map-canvas'); canvas.style.cursor = ''; if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
+    if (g.object && g.notice) { this.host.replace(g.before); this.host.refresh(); this.host.notify(g.notice, true); return; }
     if (g.mode === 'name-move' && g.notice) { this.host.replace(g.before); this.host.refresh(); throw new Error(g.notice); }
     if (g.mode === 'name-range') { for (const at of rectangle(g.start, this.clampCell(this.at(event)))) this.nameCells.add(at); this.host.refresh(); return; }
     if (g.mode === 'paint' && this.tool === 'name-brush') { this.host.refresh(); return; }
@@ -794,11 +820,55 @@ export class FloorplanEditor {
     if (event.clientY - rect.top < 32 && at.x >= 0 && at.x < plan.cols * plan.division) this.selection = { kind: 'line', axis: 'x', index: Math.floor(at.x / plan.division) };
     else if (event.clientX - rect.left < 32 && at.y >= 0 && at.y < plan.rows * plan.division) this.selection = { kind: 'line', axis: 'y', index: Math.floor(at.y / plan.division) };
     else { const wall = this.wallAt(at), fixture = wall && this.fixtureAt(wall, at), station = this.stationAt(at); this.selection = station ? { kind: 'station', id: station.id } : fixture ? { kind: 'fixture', id: fixture.id } : wall ? { kind: 'wall', id: wall.id } : roomAt(plan, at) ? { kind: 'room', id: roomAt(plan, at)!.id } : null; }
+    const item = this.objectAt(at); if (item) this.selection = { kind: 'object', id: item.id };
     const connection = this.connectionAt(at); if (connection) this.selection = { kind: 'connection', id: connection.id };
     this.host.refresh(); menu.replaceChildren(); if (!this.selection) return;
+    if (this.selection.kind === 'object') { this.button(menu, 'plan-object-settings', '名称・色・文字方向・サイズ'); this.button(menu, 'plan-object-shape', 'ブラシで形状を変更'); }
     if (this.selection.kind === 'station') { this.button(menu, 'plan-station-name', '名称を設定'); this.button(menu, 'plan-station-font', 'フォントサイズ'); this.button(menu, 'plan-station-shape', 'ブラシで形状を変更'); }
+    if (this.selection.kind === 'object' || this.selection.kind === 'station') this.button(menu, 'copy', 'コピー');
     this.button(menu, 'plan-delete', '削除'); menu.hidden = false;
     menu.style.left = `${Math.max(0, Math.min(event.clientX, window.innerWidth - menu.offsetWidth))}px`; menu.style.top = `${Math.max(0, Math.min(event.clientY, window.innerHeight - menu.offsetHeight))}px`;
+  }
+  /** 設置物をIDで探す。@param id ID @returns 設置物 */
+  private objectById(id: string): PlanObject | undefined { for (const item of this.plan()?.objects ?? []) if (item.id === id) return item; return undefined; }
+  /** ポインタの下にある設置物を探す。@param at 分割座標 @returns 設置物 */
+  private objectAt(at: Cell): PlanObject | undefined { const plan = this.plan()!; for (const item of [...plan.objects].reverse()) if (objectCells(item, plan.division).includes(key(Math.floor(at.x), Math.floor(at.y)))) return item; return undefined; }
+  /** 名称・色・文字方向・矩形寸法を入力し、履歴も保存する。@param item 設置物 @param placing 初回配置か @returns 確定したか */
+  private async objectSettings(item: PlanObject, placing = false): Promise<boolean> {
+    const plan = this.plan()!, doc = this.host.document(), b = bounds(item.cells), fields: import('../../components/dialog.ts').Field[] = [
+      { id: 'name', label: '名称', value: placing ? '' : item.name, suggestions: doc.objectNames[item.kind] },
+      { id: 'color', label: '色（自由選択）', type: 'color', value: item.color, colors: doc.objectColors },
+      { id: 'writing', label: '文字方向', type: 'select', value: item.writing === 'vertical' ? '縦書き' : '横書き', options: ['横書き', '縦書き'] },
+      { id: 'font', label: 'フォントサイズ（8〜72）', type: 'number', value: String(item.fontSize), min: 8, max: 72 },
+    ];
+    if (!item.brushed) fields.push({ id: 'width', label: '幅（m）', type: 'number', value: String(b.width / plan.division), min: 1 / plan.division, max: plan.cols, step: 1 / plan.division }, { id: 'height', label: '奥行き（m）', type: 'number', value: String(b.height / plan.division), min: 1 / plan.division, max: plan.rows, step: 1 / plan.division });
+    const values = await this.host.dialog.open(`${OBJECT_NAMES[item.kind]}${placing ? 'を設置' : 'を編集'}`, fields, '使用済み名称は入力候補またはタグから選択できます。通行可能域では障害物になります。'); if (!values) return false;
+    const candidate = structuredClone(item); candidate.name = values.name.trim(); if (!candidate.name) throw new Error('名称を入力してください。'); candidate.color = values.color; candidate.writing = values.writing === '縦書き' ? 'vertical' : 'horizontal'; candidate.fontSize = Number(values.font);
+    if (!item.brushed) { const width = Number(values.width) * plan.division, height = Number(values.height) * plan.division; if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1) throw new Error('サイズはサブガイドの刻みに合わせてください。'); candidate.cells = rectangle({ x: 0, y: 0 }, { x: width - 1, y: height - 1 }); if (width !== b.width || height !== b.height || placing) recenterObject(candidate, plan.division); }
+    const issue = objectPlacementError(plan, candidate); if (issue) throw new Error(issue);
+    const before = structuredClone(doc); Object.assign(item, candidate); if (placing) plan.objects.push(item);
+    if (!doc.objectNames[item.kind].includes(item.name)) doc.objectNames[item.kind].push(item.name);
+    const colors = [item.color]; for (const color of doc.objectColors) if (color !== item.color) colors.push(color); doc.objectColors = colors.slice(0, 32);
+    this.selection = { kind: 'object', id: item.id }; this.tool = 'select'; this.host.commit(before); return true;
+  }
+  /** 基準セルへ家具・景観を配置する。@param at 分割座標 @param kind 種類 @returns 完了 */
+  private async placeObject(at: Cell, kind: ObjectKind): Promise<void> { const plan = this.plan()!, item = makeObject(kind, Math.floor(at.x / plan.division), Math.floor(at.y / plan.division), plan.division); const issue = objectPlacementError(plan, item); if (issue) throw new Error(issue); await this.objectSettings(item, true); }
+  /** ブラシで占有形状を1セルずつ追加・消去する。@param at 分割座標 @returns なし */
+  private objectStroke(at: Cell): void {
+    const g = this.gesture!, item = this.objectById(g.object!.id)!, plan = this.plan()!, origin = position(item.origin, plan.division), cells = new Set(item.cells), value = key(Math.floor(at.x) - origin.x, Math.floor(at.y) - origin.y);
+    if (g.fine) { if (cells.size > 1) cells.delete(value); } else cells.add(value);
+    const candidate = { ...item, cells: [...cells] }; g.notice = objectPlacementError(plan, candidate) ?? undefined; if (!g.notice) { item.cells = candidate.cells; recenterObject(item, plan.division); }
+  }
+  /** 設置物の移動プレビュー・サイズ・名称位置・ブラシ形状を更新する。移動の配置条件は離した時に判定する。@param at 分割座標 @param g 操作 @returns なし */
+  private moveObject(at: Cell, g: Gesture): void {
+    const plan = this.plan()!, initial = g.object!, item = this.objectById(initial.id)!, target = { x: Math.floor(at.x), y: Math.floor(at.y) }, candidate = structuredClone(initial), origin = position(initial.origin, plan.division);
+    if (g.mode === 'object-shape') { const dx = target.x - g.last.x, dy = target.y - g.last.y, count = Math.max(Math.abs(dx), Math.abs(dy)); for (let i = 1; i <= count; i++) this.objectStroke({ x: Math.round(g.last.x + dx * i / count), y: Math.round(g.last.y + dy * i / count) }); g.last = target; return; }
+    if (g.mode === 'object-move') { const step = g.fine ? 1 : plan.division, x = Math.round((origin.x + target.x - g.start.x) / step) * step, y = Math.round((origin.y + target.y - g.start.y) / step) * step, label = position(initial.label, plan.division); candidate.origin = point(x, y, plan.division); candidate.label = point(label.x + x - origin.x, label.y + y - origin.y, plan.division); }
+    else if (g.mode === 'object-resize') { candidate.cells = rectangle({ x: 0, y: 0 }, { x: Math.max(0, Math.round(at.x) - origin.x - 1), y: Math.max(0, Math.round(at.y) - origin.y - 1) }); recenterObject(candidate, plan.division); }
+    else { const label = position(initial.label, plan.division); candidate.label = point(label.x + target.x - g.start.x, label.y + target.y - g.start.y, plan.division); }
+    g.notice = g.mode === 'object-move' ? undefined : objectPlacementError(plan, candidate) ?? undefined;
+    const label = position(candidate.label, plan.division); if (label.x < 0 || label.y < 0 || label.x >= plan.cols * plan.division || label.y >= plan.rows * plan.division) g.notice = '名称が描画領域外です。';
+    if (g.mode === 'object-move' || !g.notice) Object.assign(item, candidate); g.last = target;
   }
   /** 駅をIDで探す。@param id ID @returns 駅 */
   private stationById(id: string): Facility { for (const station of this.plan()!.stations) if (station.id === id) return station; throw new Error('駅が見つかりません。'); }
@@ -808,10 +878,10 @@ export class FloorplanEditor {
   private placeStation(at: Cell): void {
     const plan = this.plan()!, before = structuredClone(this.host.document()), station = addFacility(landscape(plan), Math.floor(at.x / plan.division), Math.floor(at.y / plan.division), 'station');
     try { syncUpperSites(this.facility()!.floorplan!); validateLevels(this.facility()!.floorplan!); } catch (error) { this.host.replace(before); throw error; }
-    this.selection = { kind: 'station', id: station.id }; this.editingStation = null; this.tool = 'select'; this.host.commit(before);
+    this.selection = { kind: 'station', id: station.id }; this.editingStation = null; this.editingObject = null; this.tool = 'select'; this.host.commit(before);
   }
   /** パレットから駅をドロップする。@param event ドロップ @returns なし */
-  drop(event: DragEvent): void { if (this.plan()?.level === '地下1階') return; if (event.dataTransfer?.getData('text/plain') !== 'storymap:station') return; const at = this.at(event), plan = this.plan()!; if (at.x >= 0 && at.y >= 0 && at.x < plan.cols * plan.division && at.y < plan.rows * plan.division) this.placeStation(at); }
+  async drop(event: DragEvent): Promise<void> { const kind = event.dataTransfer?.getData('text/plain'); if (kind === 'storymap:furniture' || kind === 'storymap:landscape') { await this.placeObject(this.at(event), kind.slice(9) as ObjectKind); return; } if (this.plan()?.level === '地下1階') return; if (event.dataTransfer?.getData('text/plain') !== 'storymap:station') return; const at = this.at(event), plan = this.plan()!; if (at.x >= 0 && at.y >= 0 && at.x < plan.cols * plan.division && at.y < plan.rows * plan.division) this.placeStation(at); }
   /** 駅の形状に1分割セルを追加・消去する。@param at ポインタ位置 @returns なし */
   private stationStroke(at: Cell): void {
     const g = this.gesture!, station = this.stationById(g.station!.id), plan = this.plan()!, origin = position(station.origin, plan.division), values = new Set(station.cells), value = key(Math.floor(at.x) - origin.x, Math.floor(at.y) - origin.y);

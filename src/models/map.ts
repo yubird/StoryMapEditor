@@ -1,11 +1,11 @@
 /** 現在の保存形式。過去形式の移行は行わない。 */
-export const DOCUMENT_VERSION = 2;
+export const DOCUMENT_VERSION = 3;
 import type { Floorplan } from '../features/floorplan/model.ts';
 
 export type Division = 1 | 2 | 4;
 export interface GridPoint { X: number; Y: number; SX: number; SY: number }
 export type CellKey = `${number},${number}`;
-export type Paint = 'road' | 'street' | 'water' | 'forest' | 'earth' | 'stone';
+export type Paint = 'road' | 'street' | 'water' | 'forest' | 'earth' | 'stone' | 'gravel';
 export type StairDirection = 'horizontal' | 'vertical';
 export interface Track { kind: 'single' | 'double' }
 export interface FacilityEntrance { side: Edge; x: number; y: number; automatic: boolean }
@@ -42,6 +42,8 @@ export interface MapDocument {
   tracks: Partial<Record<CellKey, Track>>;
   facilities: Facility[];
   labels: NameRange[];
+  objectNames: { furniture: string[]; landscape: string[] };
+  objectColors: string[];
 }
 export interface Cell { x: number; y: number }
 export interface Bounds { x: number; y: number; width: number; height: number }
@@ -55,5 +57,6 @@ export const PAINTS: Record<Paint, { name: string; color: string }> = {
   water: { name: '水域', color: '#b4c6e7' },
   forest: { name: '森林・林', color: '#e2efd9' },
   earth: { name: '土', color: '#e1c0a9' },
+  gravel: { name: '砂利', color: '#bcb8ae' },
   stone: { name: '石垣', color: '#d8d8d8' },
 };

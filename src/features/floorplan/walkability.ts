@@ -1,3 +1,4 @@
+import { objectCells } from '../placed-assets/objects.ts';
 import { floorNumber } from './floors.ts';
 import type { Cell, CellKey } from '../../models/map.ts';
 import { key, position } from '../../utils/grid.ts';
@@ -11,6 +12,7 @@ export function canWalkBetween(plan: Floorplan, a: Cell, b: Cell): boolean {
   if (Math.abs(a.x - b.x) + Math.abs(a.y - b.y) !== 1) return false;
   const first = key(a.x, a.y), second = key(b.x, b.y);
   if (!plan.site.includes(first) || !plan.site.includes(second) || !plan.walkable.includes(first) || !plan.walkable.includes(second) || !supportsWalkable(plan, first) || !supportsWalkable(plan, second)) return false;
+  for (const item of plan.objects) { const occupied = objectCells(item, plan.division); if (occupied.includes(first) || occupied.includes(second)) return false; }
   const crossing = { x: (a.x + b.x + 1) / 2, y: (a.y + b.y + 1) / 2 };
   for (const wall of plan.walls) {
     const start = position(wall.start, plan.division), end = position(wall.end, plan.division), horizontal = start.y === end.y;

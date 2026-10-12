@@ -1,3 +1,4 @@
+import { validObjectColor } from '../placed-assets/objects.ts';
 import { parsePlacedAsset } from '../placed-assets/persistence.ts';
 import { parseFloorplan } from '../floorplan/persistence.ts';
 import { DOCUMENT_VERSION, PAINTS, type CellKey, type Edge, type Facility, type GridPoint, type MapDocument, type NameRange } from '../../models/map.ts';
@@ -40,7 +41,14 @@ export function parseDocument(source: string): MapDocument {
   if (typeof raw.cellMeters !== 'number' || typeof raw.division !== 'number' || ![5, 10, 20].includes(raw.cellMeters) || ![1, 2, 4].includes(raw.division)) throw new Error('縮尺・分割数が不正です。');
   const north = raw.north;
   if (typeof north !== 'string' || !['top', 'right', 'bottom', 'left'].includes(north)) throw new Error('北の向きが不正です。');
-  const doc: MapDocument = { version: DOCUMENT_VERSION, name: text(raw.name), cols, rows, cellMeters: raw.cellMeters as MapDocument['cellMeters'], division: raw.division as MapDocument['division'], north: north as Edge, paint: {}, stairs: {}, tracks: {}, facilities: [], labels: [] };
+  const doc: MapDocument = { version: DOCUMENT_VERSION, name: text(raw.name), cols, rows, cellMeters: raw.cellMeters as MapDocument['cellMeters'], division: raw.division as MapDocument['division'], north: north as Edge, paint: {}, stairs: {}, tracks: {}, facilities: [], labels: [], objectNames: { furniture: [], landscape: [] }, objectColors: [] };
+  const names = object(raw.objectNames);
+  for (const kind of ['furniture', 'landscape'] as const) {
+    if (!Array.isArray(names[kind]) || names[kind].length > 100000) throw new Error('設置物の名称履歴が不正です。');
+    for (const value of names[kind]) { const name = text(value).trim(); if (!name || doc.objectNames[kind].includes(name)) throw new Error('設置物の名称履歴が不正です。'); doc.objectNames[kind].push(name); }
+  }
+  if (!Array.isArray(raw.objectColors) || raw.objectColors.length > 32) throw new Error('色履歴が不正です。');
+  for (const color of raw.objectColors) { if (!validObjectColor(color) || doc.objectColors.includes(color)) throw new Error('色履歴が不正です。'); doc.objectColors.push(color); }
   const paint = object(raw.paint);
   for (const [value, material] of Object.entries(paint)) {
     const at = readCells([value], doc)[0]; if (typeof material !== 'string' || !Object.hasOwn(PAINTS, material)) throw new Error('塗りの種類が不正です。'); doc.paint[at] = material as keyof typeof PAINTS;

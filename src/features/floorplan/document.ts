@@ -1,3 +1,4 @@
+import { objectCells } from '../placed-assets/objects.ts';
 import { allFloors } from './floors.ts';
 import { inheritPlanEntrances, refreshPlanEntrances } from './entrances.ts';
 import { resample as resampleEnvironment, convertPoint, facilityCells } from '../map/document.ts';
@@ -21,7 +22,7 @@ function connectedRoad(doc: MapDocument, facility: Facility): 'road' | 'street' 
 }
 /** 施設から空白または実寸を保った間取りを作る。@param doc 地図 @param facility 施設 @param inherit 引き継ぐか @param division 分割数 @returns 新しい1階 @throws 刻みや寸法の不適合 */
 export function createFloorplan(doc: MapDocument, facility: Facility, inherit: boolean, division: Division = 4): Floorplan {
-  const plan: Floorplan = { id: crypto.randomUUID(), level: '1階', cellMeters: 1, cols: 50, rows: 50, division, site: [], walkable: [], paint: {}, tracks: {}, stations: [], floors: {}, rooms: [], walls: [], fixtures: [], entrances: [], inherited: inherit };
+  const plan: Floorplan = { id: crypto.randomUUID(), level: '1階', cellMeters: 1, cols: 50, rows: 50, division, site: [], walkable: [], paint: {}, tracks: {}, stations: [], objects: [], floors: {}, rooms: [], walls: [], fixtures: [], entrances: [], inherited: inherit };
   if (!inherit) { plan.entrances = inheritPlanEntrances(plan, facility); return plan; }
   const b = bounds(facility.cells), meters = doc.cellMeters / doc.division, ratio = meters * division;
   const width = b.width * meters, height = b.height * meters;
@@ -85,6 +86,12 @@ export function changePlanDivision(plan: Floorplan, n: Division): Floorplan {
     for (const value of absolute) { const at = cell(value); station.cells.push(key(at.x - origin.x, at.y - origin.y)); }
     station.label = convertPoint(station.label, old, n, false); refreshEntrances(station, n);
   }
+  for (const item of next.objects) {
+    const cells: Partial<Record<CellKey, string>> = {}; for (const at of objectCells(item, old)) cells[at] = 'object';
+    const absolute = Object.keys(resample(cells, old, n)) as CellKey[]; item.origin = convertPoint(item.origin, old, n, true); const origin = position(item.origin, n); item.cells = [];
+    for (const at of absolute) { const p = cell(at); item.cells.push(key(p.x - origin.x, p.y - origin.y)); }
+    item.label = convertPoint(item.label, old, n, false);
+  }
   for (const room of next.rooms) { const cells: Partial<Record<CellKey, string>> = {}; for (const value of room.cells) cells[value] = 'room'; room.cells = Object.keys(resample(cells, old, n)) as CellKey[]; }
   for (const item of [...next.walls, ...next.fixtures]) for (const field of ['start', 'end'] as const) {
     const at = position(item[field], old), x = at.x * n / old, y = at.y * n / old;
@@ -117,7 +124,7 @@ function shiftPlan(plan: Floorplan, axis: 'x' | 'y', threshold: number, delta: n
   for (const [value, state] of Object.entries(plan.paint)) { const at = cell(value as CellKey); if (at[axis] >= threshold * plan.division) at[axis] += delta * plan.division; paint[key(at.x, at.y)] = state; }
   for (const [value, state] of Object.entries(plan.tracks)) { const at = cell(value as CellKey); if (at[axis] >= threshold * plan.division) at[axis] += delta * plan.division; tracks[key(at.x, at.y)] = state; }
   plan.paint = paint; plan.tracks = tracks;
-  for (const station of plan.stations) for (const field of ['origin', 'label'] as const) { const at = position(station[field], plan.division); if (at[axis] >= threshold * plan.division) at[axis] += delta * plan.division; station[field] = point(at.x, at.y, plan.division); }
+  for (const station of [...plan.stations, ...plan.objects]) for (const field of ['origin', 'label'] as const) { const at = position(station[field], plan.division); if (at[axis] >= threshold * plan.division) at[axis] += delta * plan.division; station[field] = point(at.x, at.y, plan.division); }
   for (const room of plan.rooms) { const shifted: CellKey[] = []; for (const value of room.cells) { const at = cell(value); if (at[axis] >= threshold * plan.division) at[axis] += delta * plan.division; shifted.push(key(at.x, at.y)); } room.cells = shifted; }
   for (const wall of plan.walls) for (const field of ['start', 'end'] as const) { const at = position(wall[field], plan.division); if (at[axis] >= threshold * plan.division) at[axis] += delta * plan.division; wall[field] = point(at.x, at.y, plan.division); }
   for (const entrance of plan.entrances) if (entrance[axis] !== null && entrance[axis]! >= threshold) entrance[axis]! += delta;
@@ -137,6 +144,7 @@ export function deletePlanLine(plan: Floorplan, axis: 'x' | 'y', index: number):
     const plan = current;
     for (const value of [...plan.site, ...plan.walkable, ...Object.keys(plan.floors)] as CellKey[]) if (Math.floor(cell(value)[axis] / n) === index) throw new Error('敷地・床があるため削除できません。');
     const environment = [...Object.keys(plan.paint), ...Object.keys(plan.tracks)] as CellKey[]; for (const station of plan.stations) environment.push(...facilityCells(station, n));
+    for (const item of plan.objects) environment.push(...objectCells(item, n));
     for (const value of environment) if (Math.floor(cell(value)[axis] / n) === index) throw new Error('地形・軌道・駅があるため削除できません。');
     for (const room of plan.rooms) for (const value of room.cells) if (Math.floor(cell(value)[axis] / n) === index) throw new Error('部屋範囲があるため削除できません。');
     for (const wall of plan.walls) {

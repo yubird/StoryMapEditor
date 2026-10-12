@@ -1,0 +1,32 @@
+import type { Cell, CellKey, Division, Facility } from '../../models/map.ts';
+import type { PlanObject } from './objects.ts';
+import { cell, point, position } from '../../utils/grid.ts';
+import { resample } from '../map/document.ts';
+import { allFloors } from '../floorplan/floors.ts';
+
+/** 施設の間取りを独立したID群へ複製する。壁と建具の所属関係は維持する。@param item 複製済み施設 @returns なし */
+function renewPlanIds(item: Facility): void {
+  if (!item.floorplan) return;
+  for (const plan of allFloors(item.floorplan)) {
+    plan.id = crypto.randomUUID(); const walls = new Map<string, string>();
+    for (const wall of plan.walls) { const id = crypto.randomUUID(); walls.set(wall.id, id); wall.id = id; }
+    for (const fixture of plan.fixtures) { fixture.id = crypto.randomUUID(); fixture.parentId = walls.get(fixture.parentId)!; }
+    for (const collection of [plan.rooms, plan.entrances, plan.stations, plan.objects, plan.labels ?? [], plan.connections ?? []]) for (const value of collection) value.id = crypto.randomUUID();
+  }
+}
+/** 設置物・施設の形状と名称位置を保ち、新しい原点へ独立したコピーを作る。@param source コピー元 @param oldDivision コピー時の分割数 @param division 貼付先の分割数 @param origin 貼付先の原点（サブガイド） @returns コピー @throws 粗い刻みへ変換できない形状 */
+export function duplicatePlaced<T extends Facility | PlanObject>(source: T, oldDivision: Division, division: Division, origin: Cell): T {
+  const item = structuredClone(source), original = position(source.origin, oldDivision), label = position(source.label, oldDivision), shape: Partial<Record<CellKey, string>> = {};
+  for (const at of source.cells) shape[at] = 'occupied'; item.cells = Object.keys(resample(shape, oldDivision, division)) as CellKey[];
+  item.id = crypto.randomUUID(); item.origin = point(origin.x, origin.y, division);
+  item.label = point(origin.x + (label.x - original.x) * division / oldDivision, origin.y + (label.y - original.y) * division / oldDivision, division);
+  if ('floorplan' in item) renewPlanIds(item);
+  return item;
+}
+/** コピー候補の原点・占有範囲・名称位置が描画領域内か調べる。@param item 候補 @param view 貼付先 @returns 範囲内か */
+export function duplicateInside(item: Facility | PlanObject, view: { cols: number; rows: number; division: Division }): boolean {
+  const origin = position(item.origin, view.division), label = position(item.label, view.division);
+  for (const at of [origin, label]) if (at.x < 0 || at.y < 0 || at.x >= view.cols * view.division || at.y >= view.rows * view.division) return false;
+  for (const value of item.cells) { const at = cell(value); if (at.x + origin.x < 0 || at.y + origin.y < 0 || at.x + origin.x >= view.cols * view.division || at.y + origin.y >= view.rows * view.division) return false; }
+  return true;
+}
