@@ -15,7 +15,7 @@ import type { PlanWall } from '../src/features/floorplan/model.ts';
 /** 凹凸・穴・負の相対セルの実寸換算と方向取得を確認する。@param なし @returns なし */
 function inherit(): void {
   const doc = createDocument(), f = addFacility(doc, 4, 4); f.cells = ['-1,0', '0,0', '2,0', '0,1']; f.entrances[0] = { side: 'bottom', x: .125, y: .5, automatic: false }; doc.paint['16,18'] = 'road';
-  const plan = createFloorplan(doc, f, true); assert.equal(plan.site.length, 100); assert.equal(plan.site.includes('9,4'), true); assert.equal(plan.site.includes('14,4'), false);
+  const plan = createFloorplan(doc, f, true); assert.equal(plan.site.length, 256); assert.equal(plan.site.includes('12,4'), true); assert.equal(plan.site.includes('20,4'), false);
   assert.equal(plan.entrances[0].side, 'bottom'); assert.equal(plan.entrances[0].number, 1); assert.ok(Object.values(plan.paint).includes('road'));
   f.floorplan = plan; const initial = structuredClone(plan); f.cells.push('1,0'); f.entrances[0] = { side: 'right', x: .25, y: .375, automatic: false }; delete doc.paint['16,18']; assert.deepEqual(f.floorplan, initial);
   assert.deepEqual(parseDocument(JSON.stringify(doc)), doc);
@@ -23,17 +23,15 @@ function inherit(): void {
 /** 刻みと実寸上限の失敗で元の文書を変えない。@param なし @returns なし */
 function rejected(): void {
   const doc = createDocument(), f = addFacility(doc, 2, 2);
-  assert.equal(createFloorplan(doc, f, true, 1).site.length, 25); assert.equal(createFloorplan(doc, f, true, 2).site.length, 100);
+  assert.equal(createFloorplan(doc, f, true, 1).site.length, 64); assert.equal(createFloorplan(doc, f, true, 2).site.length, 256);
   const originalEntrance = structuredClone(f.entrances[0]); f.entrances[0].x = .125;
   assert.equal(createFloorplan(doc, f, true, 2).entrances[0].number, 1); f.entrances[0] = originalEntrance;
   f.cells = ['0,0']; f.entrances[0] = { x: .125, y: .25, side: 'bottom', automatic: false }; const snapshot = JSON.stringify(doc);
-  assert.throws(coarse, /刻み/); assert.equal(JSON.stringify(doc), snapshot); assert.equal(createFloorplan(doc, f, false, 1).site.length, 0);
-  /** 不適合な刻みで引き継ぐ。@param なし @returns なし */
-  function coarse(): void { createFloorplan(doc, f, true, 2); }
+  assert.equal(createFloorplan(doc, f, true, 2).site.length, 16); assert.equal(JSON.stringify(doc), snapshot); assert.equal(createFloorplan(doc, f, false, 1).site.length, 0);
   f.cells = ['0,0', '205,0']; assert.throws(tooWide, /上限/);
   /** 上限を超える幅を引き継ぐ。@param なし @returns なし */
   function tooWide(): void { createFloorplan(doc, f, true); }
-  f.cells = []; for (let x = 0; x < 80; x++) f.cells.push(key(x, 0)); const expanded = createFloorplan(doc, f, true); assert.equal(expanded.cols, 102);
+  f.cells = []; for (let x = 0; x < 80; x++) f.cells.push(key(x, 0)); const expanded = createFloorplan(doc, f, true); assert.equal(expanded.cols, 162);
 }
 /** 壁・建具・敷地・出入り口が分割と行列に追従する。@param なし @returns なし */
 function transforms(): void {
@@ -56,7 +54,7 @@ function validation(): void {
   const doc = createDocument(), f = addFacility(doc, 2, 2), plan = createFloorplan(doc, f, false); f.floorplan = plan;
   const w: PlanWall = { id: 'w', kind: 'wall', start: point(8, 8, 4), end: point(24, 8, 4) }; plan.walls.push(w); plan.fixtures.push(makeFixture(w, 4, 'window', 4, 4));
   assert.deepEqual(parseDocument(JSON.stringify(doc)), doc);
-  plan.fixtures[0].end = point(100, 0, 4); assert.throws(parse, /範囲外/); plan.fixtures = [];
+  plan.fixtures[0].end = point(40, 0, 4); assert.throws(parse, /範囲外/); plan.fixtures = [];
   w.end = point(24, 9, 4); assert.throws(parse, /方向/); w.end = point(24, 8, 4);
   plan.entrances[0].x = .03; plan.entrances[0].y = 1; assert.throws(parse, /刻み/);
   /** 現在の文書を読む。@param なし @returns なし */

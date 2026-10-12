@@ -1,4 +1,4 @@
-export interface Field { id: string; label: string; value: string; type?: 'text' | 'number' | 'select' | 'checkbox' | 'color'; options?: string[]; suggestions?: string[]; colors?: string[]; min?: number; max?: number; step?: number; showWhen?: { id: string; value: string } }
+export interface Field { id: string; label: string; value: string; type?: 'text' | 'number' | 'select' | 'checkbox' | 'color'; options?: string[]; disabledOptions?: string[]; suggestions?: string[]; colors?: string[]; min?: number; max?: number; step?: number; showWhen?: { id: string; value: string } }
 
 export class InputDialog {
   private element = document.createElement('dialog');
@@ -14,7 +14,7 @@ export class InputDialog {
       const label = document.createElement('label'); label.textContent = field.label; if (field.showWhen) { label.dataset.showField = field.showWhen.id; label.dataset.showValue = field.showWhen.value; }
       const input = field.type === 'select' ? document.createElement('select') : document.createElement('input'); input.name = field.id; input.setAttribute('aria-label', field.label); input.required = true;
       if (input instanceof HTMLSelectElement) {
-        for (const value of field.options ?? []) { const option = document.createElement('option'); option.value = value; option.textContent = value; input.append(option); }
+        for (const value of field.options ?? []) { const option = document.createElement('option'); option.value = value; option.textContent = value; option.disabled = field.disabledOptions?.includes(value) ?? false; input.append(option); }
       } else {
         input.type = field.type ?? 'text'; if (input.type === 'text') input.maxLength = 300;
         if (field.min !== undefined) input.min = String(field.min); if (field.max !== undefined) input.max = String(field.max); input.step = String(field.step ?? 1);

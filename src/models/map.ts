@@ -1,5 +1,5 @@
 /** 現在の保存形式。過去形式の移行は行わない。 */
-export const DOCUMENT_VERSION = 3;
+export const DOCUMENT_VERSION = 4;
 import type { Floorplan } from '../features/floorplan/model.ts';
 
 export type Division = 1 | 2 | 4;
@@ -34,7 +34,7 @@ export interface MapDocument {
   name: string;
   cols: number;
   rows: number;
-  cellMeters: 5 | 10 | 20;
+  cellMeters: 8;
   division: Division;
   north: Edge;
   paint: Partial<Record<CellKey, Paint>>;

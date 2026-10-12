@@ -1,0 +1,12 @@
+{
+  "loadAndFirstRenderMs": 11134.957125,
+  "mapInfo": "2048列 × 2048行\n8m / 基準セル\n16384m × 16384m\n編集刻み 2m",
+  "zoom": "1.1%",
+  "verified": [
+    "read",
+    "fit-all",
+    "zoom-in-out",
+    "pan"
+  ],
+  "screenshot": "benchmarks/max-chaotic-overview.png"
+}

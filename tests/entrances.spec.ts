@@ -26,7 +26,7 @@ async function workflow({ page }: { page: Page }): Promise<void> {
   expect((await saved(page)).facilities[0].floorplan).toEqual(initial);
   await expect(page.getByRole('button', { name: '引き継いだ接続マークを削除' })).toHaveCount(0);
   const first = initial.entrances[0]; await drag(page, { x: first.x!, y: first.y! }, { x: 2, y: 1 });
-  let updated = await saved(page), plan = updated.facilities[0].floorplan!; expect(plan.entrances[0].side).toBe('bottom'); expect(plan.entrances[0].y).toBe(6); expect(plan.entrances[0].x).toBe(2); expect(updated.facilities[0].entrances).toEqual(originalMap);
+  let updated = await saved(page), plan = updated.facilities[0].floorplan!; expect(plan.entrances[0].side).toBe('bottom'); expect(plan.entrances[0].y).toBe(9); expect(plan.entrances[0].x).toBe(2); expect(updated.facilities[0].entrances).toEqual(originalMap);
   await page.getByRole('button', { name: '消しゴム', exact: true }).click();
   for (const box of await page.locator('[data-erase-target]').all()) await box.setChecked(await box.getAttribute('data-erase-target') === 'entrance-secondary');
   await expect(page.locator('[data-erase-target^=entrance-]')).toHaveCount(2);

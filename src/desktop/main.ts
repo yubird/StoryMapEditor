@@ -28,11 +28,11 @@ function confirmClose(event: Electron.Event): void {
   if (result === 1) event.preventDefault();
 }
 /** ネイティブ保存ダイアログで選んだファイルへ保存する。@param event 要求元 @param payload 内容と保存名 @returns 保存結果 */
-async function saveFile(event: Electron.IpcMainInvokeEvent, payload: { content: string; filename: string; format: 'storymap' | 'png' }): Promise<boolean> {
+async function saveFile(event: Electron.IpcMainInvokeEvent, payload: { content: string; filename: string; format: 'storymap' | 'png' | 'zip' }): Promise<boolean> {
   const window = BrowserWindow.fromWebContents(event.sender);
   if (!window || event.senderFrame !== event.sender.mainFrame || !event.senderFrame?.url.startsWith('file:')) throw new Error('保存の要求元が不正です。');
-  if (!payload || typeof payload.content !== 'string' || typeof payload.filename !== 'string' || payload.content.length > 150 * 1024 * 1024 || !['storymap', 'png'].includes(payload.format)) throw new Error('保存内容が不正です。');
-  const result = await dialog.showSaveDialog(window, { title: '書き出し先を選択', defaultPath: basename(payload.filename), filters: [{ name: payload.format === 'storymap' ? 'StoryMapEditorデータ' : 'PNG画像', extensions: [payload.format] }] });
+  if (!payload || typeof payload.content !== 'string' || typeof payload.filename !== 'string' || payload.content.length > 150 * 1024 * 1024 || !['storymap', 'png', 'zip'].includes(payload.format)) throw new Error('保存内容が不正です。');
+  const result = await dialog.showSaveDialog(window, { title: '書き出し先を選択', defaultPath: basename(payload.filename), filters: [{ name: payload.format === 'storymap' ? 'StoryMapEditorデータ' : payload.format === 'zip' ? '詳細PNG（ZIP）' : 'PNG画像', extensions: [payload.format] }] });
   if (result.canceled || !result.filePath) return false;
   await writeFile(result.filePath, Buffer.from(payload.content, 'base64'));
   return true;
@@ -43,7 +43,7 @@ function ready(): void {
   app.dock?.setIcon(appIcon);
   ipcMain.handle('save-file', saveFile);
   ipcMain.on('editor-state', commandState);
-  app.setAboutPanelOptions({ applicationName: 'StoryMapEditor', applicationVersion: app.getVersion(), version: 'Alpha 6', iconPath: appIcon });
+  app.setAboutPanelOptions({ applicationName: 'StoryMapEditor', applicationVersion: app.getVersion(), version: 'Alpha 7', iconPath: appIcon });
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     { label: 'StoryMapEditor', submenu: [{ role: 'about' }, { type: 'separator' }, { role: 'quit' }] },
     { label: 'ファイル', submenu: [{ id: 'new', label: '新規マップ', accelerator: 'CmdOrCtrl+N', click: menuCommand.bind(null, 'new') }, { id: 'open', label: '開く', accelerator: 'CmdOrCtrl+O', click: menuCommand.bind(null, 'open') }, { id: 'save', label: '保存', enabled: false, accelerator: 'CmdOrCtrl+S', click: menuCommand.bind(null, 'save') }, { type: 'separator' }, { id: 'export', label: 'PNG出力', enabled: false, accelerator: 'CmdOrCtrl+Shift+E', click: menuCommand.bind(null, 'export') }, { type: 'separator' }, { role: 'close' }] },

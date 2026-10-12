@@ -22,8 +22,8 @@ function initial(): void {
 /** 同方向と順序の移動制限、中央配置、分割・行列の追従を検証する。@param なし @returns なし */
 function movement(): void {
   const { facility, plan } = fixture(), original = structuredClone(facility);
-  movePlanEntrance(plan, plan.entrances[0].id, { x: -100, y: -100 }); assert.equal(plan.entrances[0].side, 'bottom'); assert.ok(plan.entrances[0].x! > plan.entrances[1].x!); assert.equal(plan.entrances[0].y, 6);
-  movePlanEntrance(plan, plan.entrances[1].id, { x: 4.03, y: 6 }); assert.ok(plan.entrances[1].x! < plan.entrances[0].x!); validatePlanEntrances(plan); assert.deepEqual(facility, original);
+  movePlanEntrance(plan, plan.entrances[0].id, { x: -100, y: -100 }); assert.equal(plan.entrances[0].side, 'bottom'); assert.ok(plan.entrances[0].x! > plan.entrances[1].x!); assert.equal(plan.entrances[0].y, 9);
+  movePlanEntrance(plan, plan.entrances[1].id, { x: 4.03, y: 9 }); assert.ok(plan.entrances[1].x! < plan.entrances[0].x!); validatePlanEntrances(plan); assert.deepEqual(facility, original);
   const fine = changePlanDivision(plan, 2); validatePlanEntrances(fine); const x = fine.entrances[0].x!; addPlanEdge(fine, 'left', 2); assert.equal(fine.entrances[0].x, x + 2); validatePlanEntrances(fine);
 }
 /** 空白敷地の待機・敷地拡張・位置保持・配置不能の拒否を検証する。@param なし @returns なし */

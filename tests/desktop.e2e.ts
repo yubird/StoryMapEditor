@@ -67,9 +67,9 @@ async function nativeWorkflow(): Promise<void> {
     for (const id of ['add-left', 'add-right', 'add-top', 'add-bottom']) {
       await application.evaluate(invokeMenu, id); await page.getByRole('dialog').locator('input[name=count]').fill('2'); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
     }
-    await expect(page.locator('#map-info')).toContainText('54列 × 54行');
+    await expect(page.locator('#map-info')).toContainText('132列 × 132行');
     for (let count = 0; count < 4; count++) await application.evaluate(invokeMenu, 'undo');
-    await expect(page.locator('#map-info')).toContainText('50列 × 50行');
+    await expect(page.locator('#map-info')).toContainText('128列 × 128行');
     await application.evaluate(invokeMenu, 'select-all'); await expect(page.locator('#selection-info')).toHaveText('編集領域内をすべて選択');
     expect(await page.evaluate(
       /** ペイン文字が選択されていないか確認する。@param なし @returns 選択文字 */
@@ -84,11 +84,11 @@ async function nativeWorkflow(): Promise<void> {
     await page.locator('#map-canvas').click({ position: { x: 120, y: 120 } });
     await page.getByRole('button', { name: '間取りの編集', exact: true }).click(); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
     await expect(page.locator('#map-name')).toContainText('施設 > 1階');
-    await application.evaluate(invokeMenu, 'add-bottom'); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click(); await expect(page.locator('#map-info')).toContainText('51行');
-    await application.evaluate(invokeMenu, 'undo'); await expect(page.locator('#map-info')).toContainText('50行');
+    await application.evaluate(invokeMenu, 'add-bottom'); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click(); await expect(page.locator('#map-info')).toContainText('11行');
+    await application.evaluate(invokeMenu, 'undo'); await expect(page.locator('#map-info')).toContainText('10行');
     await page.getByRole('button', { name: '畳', exact: true }).click(); await page.locator('#map-canvas').click({ position: { x: 100, y: 100 } });
     await page.getByRole('button', { name: '保存', exact: true }).click(); await expect(page.locator('#map-name')).not.toContainText('•');
-    const project = JSON.parse(gunzipSync(await readFile(path)).toString('utf8')); expect(project.facilities[0].floorplan.site).toHaveLength(400); expect(Object.keys(project.facilities[0].floorplan.floors)).toHaveLength(16);
+    const project = JSON.parse(gunzipSync(await readFile(path)).toString('utf8')); expect(project.facilities[0].floorplan.site).toHaveLength(1024); expect(Object.keys(project.facilities[0].floorplan.floors)).toHaveLength(16);
     const chooser = page.waitForEvent('filechooser'); await application.evaluate(invokeMenu, 'open'); await (await chooser).setFiles(path); await expect(page.locator('#status')).toContainText('読み込みました');
     await page.locator('#map-canvas').click({ position: { x: 120, y: 120 }, button: 'right' }); await page.locator('#context').getByRole('button', { name: '間取りの編集', exact: true }).click(); await expect(page.locator('#map-name')).toContainText('施設 > 1階');
     await page.screenshot({ path: 'test-results/desktop.png' });

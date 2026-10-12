@@ -30,7 +30,7 @@ test('家具・景観のサイズ名称色・名称タグ候補・縦書き・�
 /** ブラシ形状・移動・消去と下地破壊の取消を確認する。@param fixture 画面 @returns 完了 */
 async function editing({ page }: { page: Page }): Promise<void> {
   const initial = documentWithPlan(), plan = initial.facilities[0].floorplan!, item = makeObject('furniture', 3, 3, 4); item.name = '机'; plan.objects.push(item); await open(page, initial);
-  await clickCell(page, 3, 3); await page.getByRole('button', { name: 'ブラシで形状を変更', exact: true }).click(); await clickCell(page, 4, 3); let doc = await saved(page); expect(doc.facilities[0].floorplan!.objects[0].brushed).toBe(true); expect(doc.facilities[0].floorplan!.objects[0].cells).toHaveLength(17);
+  await clickCell(page, 3, 3); await page.getByRole('button', { name: 'ブラシで形状を変更', exact: true }).click(); await expect(page.getByRole('slider', { name: 'ブラシサイズ' })).toBeVisible(); await expect(page.locator('#brush-size')).toHaveValue('0'); await clickCell(page, 4, 3); let doc = await saved(page); expect(doc.facilities[0].floorplan!.objects[0].brushed).toBe(true); expect(doc.facilities[0].floorplan!.objects[0].cells).toHaveLength(32);
   await page.keyboard.down('Shift'); await clickCell(page, 4, 3); await page.keyboard.up('Shift'); expect((await saved(page)).facilities[0].floorplan!.objects[0].cells).toHaveLength(16); await page.getByRole('button', { name: '形状編集を終了', exact: true }).click();
   await page.getByRole('button', { name: '消しゴム', exact: true }).click(); for (const box of await page.locator('[data-erase-target]').all()) await box.setChecked(await box.getAttribute('data-erase-target') === 'floors'); await clickCell(page, 3, 3); await expect(page.locator('#toast')).toContainText('床材'); doc = await saved(page); expect(doc.facilities[0].floorplan!.floors['12,12']).toBe('wood');
   for (const box of await page.locator('[data-erase-target]').all()) await box.setChecked(await box.getAttribute('data-erase-target') === 'objects'); await clickCell(page, 3, 3); expect((await saved(page)).facilities[0].floorplan!.objects).toHaveLength(0); await page.getByRole('button', { name: '戻す', exact: true }).click(); expect((await saved(page)).facilities[0].floorplan!.objects).toHaveLength(1);
@@ -91,3 +91,22 @@ async function copyingFacilities({ page }: { page: Page }): Promise<void> {
   await page.getByRole('button', { name: '戻す', exact: true }).click(); expect(await saved(page)).toEqual(doc);
 }
 test('施設のコピーとペーストは間取りを独立複製し、重複拒否とUndo', copyingFacilities);
+
+/** 家具・景観の形状ブラシで基準・半分・分割セルと選択サイズ消去を確認する。@param fixture 画面 @returns 完了 */
+async function shapeBrushSizes({ page }: { page: Page }): Promise<void> {
+  for (const kind of ['furniture', 'landscape'] as const) {
+    const doc = documentWithPlan(), plan = doc.facilities[0].floorplan!; if (kind === 'landscape') plan.floors = {};
+    plan.objects.push(makeObject(kind, 3, 3, 4)); await open(page, doc); await clickCell(page, 3, 3);
+    await page.getByRole('button', { name: 'ブラシで形状を変更', exact: true }).click();
+    const slider = page.getByRole('slider', { name: 'ブラシサイズ' }); await expect(slider).toHaveValue('0');
+    await clickCell(page, 4, 3); expect((await saved(page)).facilities[0].floorplan!.objects[0].cells).toHaveLength(32);
+    await page.keyboard.down('Shift'); await clickCell(page, 4, 3); await page.keyboard.up('Shift');
+    await slider.fill('1'); await clickCell(page, 4, 3); expect((await saved(page)).facilities[0].floorplan!.objects[0].cells).toHaveLength(20);
+    await slider.fill('2'); await clickCell(page, 5, 3); expect((await saved(page)).facilities[0].floorplan!.objects[0].cells).toHaveLength(21);
+    await page.keyboard.down('Shift'); await clickCell(page, 5, 3); await page.keyboard.up('Shift');
+    await slider.fill('1'); await page.keyboard.down('Shift'); await clickCell(page, 4, 3); await page.keyboard.up('Shift');
+    expect((await saved(page)).facilities[0].floorplan!.objects[0].cells).toHaveLength(16);
+    await page.screenshot({ path: `test-results/shape-brush-${kind}.png` });
+  }
+}
+test('家具と景観の形状ブラシは基準セル標準・1／2／4サイズ・選択サイズ消去', shapeBrushSizes);

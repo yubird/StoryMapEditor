@@ -27,10 +27,10 @@ function rejectOccupied(): void {
   doc.facilities = []; doc.labels.push({ id: 'name', name: '川', cells: ['8,0'], label: point(8, 0, 4), fontSize: 18 }); assert.throws(deleteCrossing, /削除できません/);
 }
 /** 途中の空白を削除すると右側・下側が詰まることを確認する。@param なし @returns なし */
-function compact(): void { const doc = createDocument(); const f = addFacility(doc, 4, 4); deleteLine(doc, 'x', 2); deleteLine(doc, 'y', 2); assert.equal(f.origin.X, 3); assert.equal(f.origin.Y, 3); assert.equal(doc.cols, 49); assert.equal(doc.rows, 49); }
+function compact(): void { const doc = createDocument(); const f = addFacility(doc, 4, 4); deleteLine(doc, 'x', 2); deleteLine(doc, 'y', 2); assert.equal(f.origin.X, 3); assert.equal(f.origin.Y, 3); assert.equal(doc.cols, 127); assert.equal(doc.rows, 127); }
 /** 基準上限・下限が強制されることを確認する。@param なし @returns なし */
 function limits(): void {
-  const doc = createDocument(256, 16); assert.throws(tooMany, /追加数/); assert.throws(tooFew, /16未満/);
+  const doc = createDocument(2048, 16); assert.throws(tooMany, /追加数/); assert.throws(tooFew, /16未満/);
   /** 上限以上の列追加を試す。@param なし @returns なし */
   function tooMany(): void { addEdge(doc, 'right', 1); }
   /** 下限未満の行削除を試す。@param なし @returns なし */
@@ -38,7 +38,7 @@ function limits(): void {
 }
 /** 分割変更で塗り状態と施設形状を維持する。@param なし @returns なし */
 function divisions(): void {
-  const doc = createDocument(16, 16, 5, 2); doc.paint['0,0'] = 'water'; const f = addFacility(doc, 2, 2);
+  const doc = createDocument(16, 16, 2); doc.paint['0,0'] = 'water'; const f = addFacility(doc, 2, 2);
   const fine = changeDivision(doc, 4); assert.equal(Object.keys(fine.paint).length, 4); assert.equal(fine.facilities[0].cells.length, 16);
   const restored = changeDivision(fine, 2); assert.deepEqual(restored.paint, doc.paint); assert.deepEqual(restored.facilities[0].origin, f.origin);
   fine.paint['1,1'] = 'road'; const original = JSON.stringify(fine); assert.throws(mixed, /再配置不可/); assert.equal(JSON.stringify(fine), original);
@@ -46,19 +46,19 @@ function divisions(): void {
   function mixed(): void { changeDivision(fine, 2); }
 }
 /** 固定原点から左に伸びる形状を変換できる。@param なし @returns なし */
-function negativeShape(): void { const doc = createDocument(16, 16, 5, 2), f = addFacility(doc, 3, 3); f.brushed = true; f.cells.push('-1,0'); const next = changeDivision(doc, 4); assert.equal(next.facilities[0].origin.X, 3); assert.equal(next.facilities[0].cells.length, 20); assert.equal(facilityCells(next.facilities[0], 4).includes('10,12'), true); }
+function negativeShape(): void { const doc = createDocument(16, 16, 2), f = addFacility(doc, 3, 3); f.brushed = true; f.cells.push('-1,0'); const next = changeDivision(doc, 4); assert.equal(next.facilities[0].origin.X, 3); assert.equal(next.facilities[0].cells.length, 20); assert.equal(facilityCells(next.facilities[0], 4).includes('10,12'), true); }
 /** 接続選択は上下左右の同種セルだけを含める。@param なし @returns なし */
 function connection(): void { const doc = createDocument(); doc.paint['0,0'] = 'water'; doc.paint['1,0'] = 'water'; doc.paint['2,1'] = 'water'; doc.paint['0,1'] = 'road'; assert.deepEqual(connectedPaint(doc, '0,0'), ['0,0', '1,0']); }
 /** 保存・再読込と不正入力拒否を確認する。@param なし @returns なし */
 function persistence(): void {
   const doc = createDocument(), f = addFacility(doc, 3, 4); f.cells.push('-1,0'); f.brushed = true;
   doc.labels.push({ id: 'label', name: '<script>川</script>', cells: [key(3, 4)], label: center(['3,4'], 4), fontSize: 18 });
-  assert.deepEqual(parseDocument(JSON.stringify(doc)), doc); const invalid = structuredClone(doc); invalid.facilities[0].origin.X = 500; assert.throws(bad, /不正/);
+  assert.deepEqual(parseDocument(JSON.stringify(doc)), doc); const invalid = structuredClone(doc); invalid.facilities[0].origin.X = 5000; assert.throws(bad, /不正/);
   /** 範囲外の保存データを読む。@param なし @returns なし */
   function bad(): void { parseDocument(JSON.stringify(invalid)); }
 }
 /** UndoとRedoが独立した保存状態を返す。@param なし @returns なし */
-function history(): void { const history = new History(), doc = createDocument(); history.record(doc); doc.paint['0,0'] = 'water'; const undo = history.undo(doc); assert.equal(undo.paint['0,0'], undefined); const redo = history.redo(undo); assert.equal(redo.paint['0,0'], 'water'); }
+function history(): void { const history = new History(), doc = createDocument(); const before = structuredClone(doc); doc.paint['0,0'] = 'water'; history.record(before, doc); const undo = history.undo(doc); assert.equal(undo.paint['0,0'], undefined); const redo = history.redo(undo); assert.equal(redo.paint['0,0'], 'water'); }
 /** ラベル位置が分割変更で丸められないことを確認する。@param なし @returns なし */
 function preserveLabelPosition(): void {
   const doc = createDocument(), f = addFacility(doc, 2, 2); f.label = point(9, 9, 4);
@@ -68,7 +68,7 @@ function preserveLabelPosition(): void {
 test('全要素が左・上の追加に追従する', offsetAll);
 test('一部でも占有された行・列は削除できない', rejectOccupied);
 test('途中の空白行・列を詰める', compact);
-test('16〜256の上下限', limits);
+test('地域マップ16〜2048の上下限', limits);
 test('分割変換は状態を維持し混在を拒否する', divisions);
 test('ブラシ形状は固定原点より左にも伸ばせる', negativeShape);
 test('連続した同種ブラシだけを選ぶ', connection);
@@ -91,7 +91,7 @@ function entrances(): void {
   for (const entrance of f.entrances) assert.equal(entranceOnBoundary(f, 4, entrance), true);
   f.entrances[0] = nearestEntrance(f, 4, { x: -1, y: .125 });
   const offsets = structuredClone(f.entrances); addEdge(doc, 'left', 2); deleteLine(doc, 'x', 0); assert.deepEqual(f.entrances, offsets);
-  const divided = createDocument(16, 16, 5, 2), dividedFacility = addFacility(divided, 2, 2);
+  const divided = createDocument(16, 16, 2), dividedFacility = addFacility(divided, 2, 2);
   dividedFacility.entrances[0] = nearestEntrance(dividedFacility, 2, { x: 0, y: .25 });
   const finer = changeDivision(divided, 4); assert.deepEqual(finer.facilities[0].entrances, dividedFacility.entrances);
   assert.deepEqual(changeDivision(finer, 1).facilities[0].entrances, [{ x: 0, y: .5, side: 'left', automatic: false }]);
@@ -107,7 +107,7 @@ test('施設出入り口の方向・上限・形状追従・保存検証', entra
 /** すべての分割数で半刻みスナップと奇数幅の中央配置を検証する。@param なし @returns なし */
 function entranceSnap(): void {
   for (const n of [1, 2, 4] as const) {
-    const doc = createDocument(16, 16, 5, n), f = addFacility(doc, 4, 4);
+    const doc = createDocument(16, 16, n), f = addFacility(doc, 4, 4);
     const right = nearestEntrance(f, n, { x: 1.03, y: .37 });
     assert.equal(right.side, 'right'); assert.equal(right.y, Math.round(.37 * n * 2) / (n * 2));
     const bottom = nearestEntrance(f, n, { x: .37, y: 1.03 });
@@ -128,7 +128,7 @@ test('出入り口は各分割の半刻みにスナップし奇数幅でも中�
 
 /** 道の上の軌道と分断設定・分割変換・行列編集を検証する。@param なし @returns なし */
 function trackData(): void {
-  const doc = createDocument(20, 20, 5, 2); doc.paint['4,4'] = 'road'; doc.tracks['4,4'] = { kind: 'single' };
+  const doc = createDocument(20, 20, 2); doc.paint['4,4'] = 'road'; doc.tracks['4,4'] = { kind: 'single' };
   assert.equal(roadPassable(doc, '4,4'), true);
   assert.equal(doc.paint['4,4'], 'road'); assert.throws(deleteTrackColumn, /削除できません/);
   /** 軌道のある列を削除する。@param なし @returns なし */
@@ -210,7 +210,7 @@ function stairsWorkflow(): void {
   paintTerrain(doc, '8,8', 'stone'); assert.equal(doc.stairs['8,8'], 'horizontal');
   paintTerrain(doc, '9,8', 'earth'); assert.equal(doc.stairs['9,8'], undefined);
   paintTerrain(doc, '10,8'); assert.equal(doc.stairs['10,8'], undefined);
-  const uniform = createDocument(16, 16, 5, 1); paintTerrain(uniform, '0,0', 'road'); paintStairs(uniform, '0,0', 'vertical');
+  const uniform = createDocument(16, 16, 1); paintTerrain(uniform, '0,0', 'road'); paintStairs(uniform, '0,0', 'vertical');
   assert.deepEqual(changeDivision(changeDivision(uniform, 4), 1), uniform);
 }
 test('階段の下地制限・保存検証・行列追従・分割適合', stairsWorkflow);

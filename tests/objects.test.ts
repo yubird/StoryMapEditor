@@ -36,7 +36,7 @@ function persistence(): void {
   rejects(/** 色を不正にする。@param raw 文書 @returns なし */ (raw) => { raw.objectColors = ['red']; });
   rejects(/** 名称履歴を欠落させる。@param raw 文書 @returns なし */ (raw) => { delete raw.objectNames; });
 }
-test('家具・景観の保存形式3、名称色履歴、ブラシ形状、必須項目検証', persistence);
+test('家具・景観の保存形式4、名称色履歴、ブラシ形状、必須項目検証', persistence);
 /** 分割・行列操作で寸法とラベル・負相対セルを維持する。@param なし @returns なし */
 function transforms(): void {
   const { plan } = setup(), item = makeObject('furniture', 2, 2, 2); plan.objects.push(item);
@@ -57,7 +57,7 @@ function obstacles(): void {
 }
 test('設置物の占有セルは通行を遮断し、迂回可能なら到達、接続配置も衝突拒否', obstacles);
 /** 設置物と入力履歴をUndo／Redoで一括復元する。@param なし @returns なし */
-function history(): void { const { doc, plan } = setup(), before = structuredClone(doc), history = new History(); history.record(before); plan.objects.push(makeObject('landscape', 6, 2, 2)); doc.objectNames.landscape.push('植木'); doc.objectColors.push('#86ab70'); const after = structuredClone(doc), undo = history.undo(doc); assert.deepEqual(undo, before); assert.deepEqual(history.redo(undo), after); }
+function history(): void { const { doc, plan } = setup(), before = structuredClone(doc), history = new History(); plan.objects.push(makeObject('landscape', 6, 2, 2)); doc.objectNames.landscape.push('植木'); doc.objectColors.push('#86ab70'); const after = structuredClone(doc); history.record(before, after); const undo = history.undo(doc); assert.deepEqual(undo, before); assert.deepEqual(history.redo(undo), after); }
 test('設置物・名称履歴・色履歴をUndo／Redoでまとめて復元', history);
 /** 縦横の省略はUnicode文字境界を維持する。@param なし @returns なし */
 function ellipsis(): void { const ctx = { measureText: measure } as unknown as CanvasRenderingContext2D; assert.equal(fitObjectName('長い家具名称', 35, ctx, false, 10), '長い…'); assert.equal(fitObjectName('家具名称', 30, ctx, true, 10), '家具…'); assert.equal(fitObjectName('家具', 20, ctx, true, 10), '家具'); assert.equal(fitObjectName('家具', 5, ctx, true, 10), ''); }

@@ -1,0 +1,29 @@
+{
+  "file": "benchmarks/max-chaotic.storymap",
+  "seed": 20261012,
+  "canvas": {
+    "cols": 2048,
+    "rows": 2048,
+    "cellMeters": 8,
+    "division": 4,
+    "meters": 16384,
+    "totalSubcells": 67108864
+  },
+  "paintedSubcells": 3577542,
+  "paintedCoveragePercent": 5.330953001976013,
+  "trackSubcells": 6144,
+  "facilities": 4096,
+  "stations": 32,
+  "labels": 64,
+  "nonemptyMacroblocks": 4096,
+  "macroblockBaseCells": 32,
+  "jsonBytes": 75269785,
+  "gzipBytes": 10260401,
+  "sha256": "8821c17951792f30097f84a9cff68afa868144c24cdcb2854ad17ac06b87b65b",
+  "timingsMs": {
+    "generate": 32778.120125,
+    "save": 2749.8450410000005,
+    "load": 8209.086542000005,
+    "buildIndex": 2730.9869580000013
+  }
+}

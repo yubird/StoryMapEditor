@@ -1,5 +1,6 @@
+import { mapBlocks, type MapBlock } from './map-blocks.ts';
 import type { Landscape } from '../brush/environment.ts';
-import { PAINTS, STATION_COLOR, TRACK_COLOR, type Bounds, type CellKey, type Facility, type GridPoint, type MapDocument } from '../../models/map.ts';
+import { PAINTS, STATION_COLOR, TRACK_COLOR, type Bounds, type Division, type CellKey, type Facility, type GridPoint, type MapDocument } from '../../models/map.ts';
 import { bounds, cell, columnName, key, position } from '../../utils/grid.ts';
 import { facilityCells } from '../map/document.ts';
 
@@ -23,7 +24,7 @@ function ellipsis(ctx: CanvasRenderingContext2D, text: string, maxWidth: number)
 }
 /** 中央基準のラベルを描く。@param ctx 描画先 @param name 名称 @param p 表示点 @param fontSize サイズ @param b 表示範囲 @param doc マップ @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @returns なし */
 export function drawLabel(ctx: CanvasRenderingContext2D, name: string, p: GridPoint, fontSize: number, b: Bounds, doc: Pick<MapDocument, 'division'>, scale: number, ox: number, oy: number): void {
-  if (!name) return;
+  if (!name || fontSize * scale / 32 < 7) return;
   const at = position(p, doc.division), step = scale / doc.division;
   ctx.font = `500 ${fontSize * scale / 32}px system-ui, sans-serif`;
   const text = ellipsis(ctx, name, Math.max(0, b.width * step - 4));
@@ -83,29 +84,29 @@ export function drawStairs(ctx: CanvasRenderingContext2D, doc: Pick<MapDocument,
 export function drawDocument(ctx: CanvasRenderingContext2D, doc: MapDocument, scale: number, ox: number, oy: number, grid: boolean): void {
   const step = scale / doc.division;
   ctx.fillStyle = '#fffef9'; ctx.fillRect(ox, oy, doc.cols * scale, doc.rows * scale);
-  for (const [value, paint] of Object.entries(doc.paint)) {
-    const p = cell(value as CellKey); ctx.fillStyle = PAINTS[paint!].color; ctx.fillRect(ox + p.x * step, oy + p.y * step, step + .25, step + .25);
+  const transform = ctx.getTransform(), width = ctx.canvas.width / Math.abs(transform.a || 1), height = ctx.canvas.height / Math.abs(transform.d || 1);
+  const area = { x: -ox / scale - 1, y: -oy / scale - 1, width: width / scale + 2, height: height / scale + 2 };
+  const index = mapBlocks(doc); index.sync(); const visible = index.view(area);
+  for (const block of index.visible(area)) drawMapBlock(ctx, block, doc.division, index.size, scale, ox, oy);
+  drawPlacedAssets(ctx, visible, scale, ox, oy);
+  if (grid && scale >= 6) {
+    const gridStep = step >= 6 ? step : scale, gridDivision = step >= 6 ? doc.division : 1;
+    const firstX = Math.max(0, Math.floor(-ox / gridStep)), lastX = Math.min(doc.cols * gridDivision, Math.ceil((width - ox) / gridStep));
+    const firstY = Math.max(0, Math.floor(-oy / gridStep)), lastY = Math.min(doc.rows * gridDivision, Math.ceil((height - oy) / gridStep));
+    for (let x = firstX; x <= lastX; x++) { ctx.strokeStyle = x % gridDivision === 0 ? '#858b7b55' : '#aeb5a52a'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(ox + x * gridStep, oy); ctx.lineTo(ox + x * gridStep, oy + doc.rows * scale); ctx.stroke(); }
+    for (let y = firstY; y <= lastY; y++) { ctx.strokeStyle = y % gridDivision === 0 ? '#858b7b55' : '#aeb5a52a'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(ox, oy + y * gridStep); ctx.lineTo(ox + doc.cols * scale, oy + y * gridStep); ctx.stroke(); }
   }
-  drawStairs(ctx, doc, scale, ox, oy);
-  drawTracks(ctx, doc, scale, ox, oy);
-  drawPlacedAssets(ctx, doc, scale, ox, oy);
-  if (grid) {
-    const width = ctx.canvas.width / (globalThis.devicePixelRatio || 1), height = ctx.canvas.height / (globalThis.devicePixelRatio || 1);
-    const firstX = Math.max(0, Math.floor(-ox / step)), lastX = Math.min(doc.cols * doc.division, Math.ceil((width - ox) / step));
-    const firstY = Math.max(0, Math.floor(-oy / step)), lastY = Math.min(doc.rows * doc.division, Math.ceil((height - oy) / step));
-    for (let x = firstX; x <= lastX; x++) { ctx.strokeStyle = x % doc.division === 0 ? '#858b7b55' : '#aeb5a52a'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(ox + x * step, oy); ctx.lineTo(ox + x * step, oy + doc.rows * scale); ctx.stroke(); }
-    for (let y = firstY; y <= lastY; y++) { ctx.strokeStyle = y % doc.division === 0 ? '#858b7b55' : '#aeb5a52a'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(ox, oy + y * step); ctx.lineTo(ox + doc.cols * scale, oy + y * step); ctx.stroke(); }
-  }
-  for (const facility of doc.facilities) drawLabel(ctx, facility.name, facility.label, facility.fontSize, bounds(facility.cells), doc, scale, ox, oy);
-  for (const label of doc.labels) drawLabel(ctx, label.name, label.label, label.fontSize, bounds(label.cells), doc, scale, ox, oy);
-  for (const facility of doc.facilities) drawEntrances(ctx, facility, doc, scale, ox, oy);
+  for (const facility of visible.facilities) drawLabel(ctx, facility.name, facility.label, facility.fontSize, bounds(facility.cells), doc, scale, ox, oy);
+  for (const label of visible.labels) drawLabel(ctx, label.name, label.label, label.fontSize, bounds(label.cells), doc, scale, ox, oy);
+  if (scale >= 12) for (const facility of visible.facilities) drawEntrances(ctx, facility, doc, scale, ox, oy);
 }
 /** 行列見出しを描く。@param ctx 描画先 @param doc 地図 @param scale 基準画素 @param scrollX 横スクロール @param scrollY 縦スクロール @param width 画面幅 @param height 画面高 @returns なし */
 export function drawRulers(ctx: CanvasRenderingContext2D, doc: Pick<MapDocument, 'cols' | 'rows'>, scale: number, scrollX: number, scrollY: number, width: number, height: number): void {
   ctx.fillStyle = '#282c32'; ctx.fillRect(0, 0, width, 32); ctx.fillRect(0, 0, 32, height);
   ctx.fillStyle = '#b8c0c8'; ctx.font = '11px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  for (let x = Math.max(0, Math.floor(scrollX / scale)); x < Math.min(doc.cols, Math.ceil((scrollX + width) / scale)); x++) ctx.fillText(columnName(x), 32 + (x + .5) * scale - scrollX, 16);
-  for (let y = Math.max(0, Math.floor(scrollY / scale)); y < Math.min(doc.rows, Math.ceil((scrollY + height) / scale)); y++) ctx.fillText(String(y + 1), 16, 32 + (y + .5) * scale - scrollY);
+  const stride = Math.max(1, Math.ceil(48 / scale));
+  for (let x = Math.max(0, Math.floor(scrollX / scale / stride) * stride); x < Math.min(doc.cols, Math.ceil((scrollX + width) / scale)); x += stride) ctx.fillText(columnName(x), 32 + (x + .5) * scale - scrollX, 16);
+  for (let y = Math.max(0, Math.floor(scrollY / scale / stride) * stride); y < Math.min(doc.rows, Math.ceil((scrollY + height) / scale)); y += stride) ctx.fillText(String(y + 1), 16, 32 + (y + .5) * scale - scrollY);
   ctx.fillStyle = '#202328'; ctx.fillRect(0, 0, 32, 32);
 }
 
@@ -122,4 +123,26 @@ export function drawPlacedAssets(ctx: CanvasRenderingContext2D, doc: Pick<Landsc
 export function drawPlacedLabels(ctx: CanvasRenderingContext2D, doc: Pick<Landscape, 'division' | 'facilities'>, scale: number, ox: number, oy: number): void {
   for (const facility of doc.facilities) drawLabel(ctx, facility.name, facility.label, facility.fontSize, bounds(facility.cells), doc, scale, ox, oy);
   for (const facility of doc.facilities) drawEntrances(ctx, facility, doc, scale, ox, oy);
+}
+
+interface BlockImage { canvas: HTMLCanvasElement; revision: number; pixels: number }
+/** 最長使用順で管理する描画キャッシュ。高解像度画像の保持は32MiBまで。 */
+const blockImages = new Map<MapBlock, BlockImage>();
+const MAX_CACHE_BYTES = 32 * 1024 * 1024;
+let cacheBytes = 0;
+/** 変更ブロックだけ画像を生成し、表示移動では再利用する。@param ctx 描画先 @param block ブロック @param division 分割数 @param size 基準セルの辺長 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @returns なし */
+function drawMapBlock(ctx: CanvasRenderingContext2D, block: MapBlock, division: Division, size: number, scale: number, ox: number, oy: number): void {
+  const pixels = Math.min(1024, Math.max(16, 2 ** Math.ceil(Math.log2(size * scale * Math.abs(ctx.getTransform().a || 1)))));
+  let image = blockImages.get(block);
+  if (!image || image.revision !== block.revision || image.pixels !== pixels) {
+    if (image) cacheBytes -= image.pixels ** 2 * 4;
+    const canvas = image?.canvas ?? document.createElement('canvas'); canvas.width = pixels; canvas.height = pixels;
+    const tile = canvas.getContext('2d')!, tileScale = pixels / size, step = tileScale / division, x = -block.x * pixels, y = -block.y * pixels;
+    for (const value in block.paint) { const p = cell(value as CellKey); tile.fillStyle = PAINTS[block.paint[value as CellKey]!].color; tile.fillRect(x + p.x * step, y + p.y * step, step + .01, step + .01); }
+    const terrain = { ...block, division }; drawStairs(tile, terrain, tileScale, x, y); drawTracks(tile, terrain, tileScale, x, y);
+    image = { canvas, revision: block.revision, pixels }; cacheBytes += pixels ** 2 * 4;
+  }
+  blockImages.delete(block); blockImages.set(block, image);
+  while (cacheBytes > MAX_CACHE_BYTES) { const oldest = blockImages.keys().next().value!; const removed = blockImages.get(oldest)!; cacheBytes -= removed.pixels ** 2 * 4; blockImages.delete(oldest); }
+  ctx.drawImage(image.canvas, ox + block.x * size * scale, oy + block.y * size * scale, size * scale, size * scale);
 }

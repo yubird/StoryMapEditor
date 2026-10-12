@@ -27,10 +27,10 @@ async function gridWorkflow({ page }: { page: Page }): Promise<void> {
   await startMap(page); await page.getByRole('button', { name: '水域', exact: true }).click(); await clickCell(page, 4, 4, ['Shift']);
   await page.locator('#division').selectOption('2'); await expect(page.locator('#toast')).toContainText('再配置不可'); await expect(page.locator('#division')).toHaveValue('4');
   await page.locator('#map-canvas').click({ position: { x: 80, y: 16 } }); await page.keyboard.press('Delete'); await expect(page.locator('#toast')).toContainText('削除できません');
-  await page.getByRole('button', { name: '戻す', exact: true }).click(); await expect(page.locator('#map-info')).toContainText('50列');
-  await page.locator('#map-canvas').click({ position: { x: 80, y: 16 } }); await page.keyboard.press('Delete'); await expect(page.locator('#map-info')).toContainText('49列');
+  await page.getByRole('button', { name: '戻す', exact: true }).click(); await expect(page.locator('#map-info')).toContainText('128列');
+  await page.locator('#map-canvas').click({ position: { x: 80, y: 16 } }); await page.keyboard.press('Delete'); await expect(page.locator('#map-info')).toContainText('127列');
   await page.locator('#browser-edit').click(); await page.getByRole('button', { name: '左に列を追加' }).click(); await page.getByRole('dialog').locator('input[name=count]').fill('2'); await confirm(page);
-  const doc = await saved(page); expect(doc.cols).toBe(51); expect(Object.keys(doc.paint)).toHaveLength(0);
+  const doc = await saved(page); expect(doc.cols).toBe(129); expect(Object.keys(doc.paint)).toHaveLength(0);
 }
 /** 施設の編集と名称範囲の重なりを検証する。@param fixture 画面 @returns 検証完了 */
 async function assetWorkflow({ page }: { page: Page }): Promise<void> {
@@ -43,7 +43,7 @@ async function assetWorkflow({ page }: { page: Page }): Promise<void> {
   expect((await saved(page)).facilities[0].brushed).toBe(false); await expect(page.getByRole('button', { name: '形状編集を終了' })).toHaveCount(0);
   await page.getByRole('button', { name: 'ブラシで形状を変更', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'ブラシ編集を開始', exact: true }).click();
-  await clickCell(page, 7, 8); await page.getByRole('button', { name: '形状編集を終了' }).click();
+  await expect(page.getByRole('slider', { name: 'ブラシサイズ' })).toBeVisible(); await expect(page.locator('#brush-size')).toHaveValue('0'); await clickCell(page, 7, 8); expect((await saved(page)).facilities[0].cells).toHaveLength(32); await page.getByRole('button', { name: '形状編集を終了' }).click();
   await page.getByRole('button', { name: '四角形で範囲選択', exact: true }).click(); await clickCell(page, 8, 8);
   await page.getByRole('button', { name: 'ブラシで範囲を追加', exact: true }).click(); await clickCell(page, 8, 12, ['Shift']);
   await page.getByRole('button', { name: '範囲に名称を設定', exact: true }).click(); await page.getByRole('dialog').locator('input[name=name]').fill('旭川'); await confirm(page);
@@ -57,9 +57,9 @@ async function assetWorkflow({ page }: { page: Page }): Promise<void> {
 }
 /** 新規縮尺とPNG書き出しを検証する。@param fixture 画面 @returns 検証完了 */
 async function fileWorkflow({ page }: { page: Page }): Promise<void> {
-  await page.goto('/'); await page.getByRole('button', { name: '新規マップ', exact: true }).click(); await page.getByRole('dialog').locator('input[name=cols]').fill('16'); await page.getByRole('dialog').locator('input[name=rows]').fill('16'); await page.getByRole('dialog').locator('select[name=meters]').selectOption('10'); await confirm(page);
-  await expect(page.locator('#map-info')).toContainText('160m × 160m');
-  const waiting = page.waitForEvent('download'); await page.getByRole('button', { name: 'PNG出力' }).click(); const download = await waiting;
+  await page.goto('/'); await page.getByRole('button', { name: '新規マップ', exact: true }).click(); await page.getByRole('dialog').locator('input[name=cols]').fill('16'); await page.getByRole('dialog').locator('input[name=rows]').fill('16'); await confirm(page);
+  await expect(page.locator('#map-info')).toContainText('128m × 128m');
+  const waiting = page.waitForEvent('download'); await page.getByRole('button', { name: 'PNG出力' }).click(); await confirm(page); const download = await waiting;
   const buffer = await readFile((await download.path())!); expect(buffer.subarray(1, 4).toString()).toBe('PNG'); expect(buffer.readUInt32BE(16)).toBe(512);
 }
 /** キャンバス内の二点をドラッグする。@param page 画面 @param a 始点セル @param b 終点セル @param modifier 修飾キー @returns 操作完了 */
@@ -215,8 +215,8 @@ async function orientationWorkflow({ page }: { page: Page }): Promise<void> {
   await page.locator('#file').setInputFiles({ name: 'north.storymap', mimeType: 'application/x-storymap', buffer: gzipSync(JSON.stringify(doc)) });
   await expect(page.locator('#status')).toContainText('読み込みました'); await expect(north).toHaveValue('right'); expect(await saved(page)).toEqual(doc);
   await page.screenshot({ path: 'test-results/orientation.png' });
-  const waiting = page.waitForEvent('download'); await page.getByRole('button', { name: 'PNG出力' }).click(); const download = await waiting;
-  const png = await readFile((await download.path())!); expect(png.readUInt32BE(16)).toBe(1600); expect(png.readUInt32BE(20)).toBe(1648);
+  const waiting = page.waitForEvent('download'); await page.getByRole('button', { name: 'PNG出力' }).click(); await confirm(page); const download = await waiting;
+  const png = await readFile((await download.path())!); expect(png.readUInt32BE(16)).toBe(4048); expect(png.readUInt32BE(20)).toBe(4096);
   await writeFile('test-results/north-export.png', png);
 }
 test('方位4択・配置維持・Undo・再読込・PNG出力', orientationWorkflow);

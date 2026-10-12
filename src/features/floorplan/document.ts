@@ -1,3 +1,4 @@
+import { PLAN_INITIAL_SIZE, PLAN_MIN_SIZE, PLAN_MAX_SIZE, PLAN_SITE_MARGIN } from './limits.ts';
 import { objectCells } from '../placed-assets/objects.ts';
 import { allFloors } from './floors.ts';
 import { inheritPlanEntrances, refreshPlanEntrances } from './entrances.ts';
@@ -22,17 +23,14 @@ function connectedRoad(doc: MapDocument, facility: Facility): 'road' | 'street' 
 }
 /** 施設から空白または実寸を保った間取りを作る。@param doc 地図 @param facility 施設 @param inherit 引き継ぐか @param division 分割数 @returns 新しい1階 @throws 刻みや寸法の不適合 */
 export function createFloorplan(doc: MapDocument, facility: Facility, inherit: boolean, division: Division = 4): Floorplan {
-  const plan: Floorplan = { id: crypto.randomUUID(), level: '1階', cellMeters: 1, cols: 50, rows: 50, division, site: [], walkable: [], paint: {}, tracks: {}, stations: [], objects: [], floors: {}, rooms: [], walls: [], fixtures: [], entrances: [], inherited: inherit };
+  const plan: Floorplan = { id: crypto.randomUUID(), level: '1階', cellMeters: 1, cols: PLAN_INITIAL_SIZE, rows: PLAN_INITIAL_SIZE, division, site: [], walkable: [], paint: {}, tracks: {}, stations: [], objects: [], floors: {}, rooms: [], walls: [], fixtures: [], entrances: [], inherited: inherit };
   if (!inherit) { plan.entrances = inheritPlanEntrances(plan, facility); return plan; }
   const b = bounds(facility.cells), meters = doc.cellMeters / doc.division, ratio = meters * division;
   const width = b.width * meters, height = b.height * meters;
-  if (width > 256 || height > 256) throw new Error(`施設の実寸${width}m × ${height}mが間取りの上限256m × 256mを超えています。引き継がない設定で作成してください。`);
-  const road = connectedRoad(doc, facility), entranceSide = facility.entrances[0].side;
-  const horizontalRoad = entranceSide === 'top' || entranceSide === 'bottom';
-  if (road && (horizontalRoad ? height : width) > 255) throw new Error('接続道路の1m幅を含めると間取りの上限を超えます。引き継がない設定で作成してください。');
-  const padX = width <= 254 || road && entranceSide === 'left' ? 1 : 0, padY = height <= 254 || road && entranceSide === 'top' ? 1 : 0;
-
-  plan.cols = Math.max(50, Math.ceil(width + padX + (width <= 254 || road && entranceSide === 'right' ? 1 : 0))); plan.rows = Math.max(50, Math.ceil(height + padY + (height <= 254 || road && entranceSide === 'bottom' ? 1 : 0)));
+  const margin = PLAN_SITE_MARGIN, cols = Math.ceil(width + margin * 2), rows = Math.ceil(height + margin * 2);
+  if (cols > PLAN_MAX_SIZE || rows > PLAN_MAX_SIZE) throw new Error(`施設の実寸${width}m × ${height}mに四辺${margin}mの余白を加えると間取りの上限${PLAN_MAX_SIZE}m × ${PLAN_MAX_SIZE}mを超えます。引き継がない設定で作成してください。`);
+  const road = connectedRoad(doc, facility), padX = margin, padY = margin;
+  plan.cols = cols; plan.rows = rows;
   const source = new Set(facility.cells), site = new Set<CellKey>();
   for (const value of facility.cells) {
     const p = cell(value), x = (p.x - b.x) * ratio + padX * division, y = (p.y - b.y) * ratio + padY * division;
@@ -132,14 +130,14 @@ function shiftPlan(plan: Floorplan, axis: 'x' | 'y', threshold: number, delta: n
 /** 間取りの端に空白行列を足す。@param plan 間取り @param edge 端 @param count 数 @returns なし */
 export function addPlanEdge(plan: Floorplan, edge: Edge, count: number): void {
   const field = edge === 'left' || edge === 'right' ? 'cols' : 'rows';
-  if (!Number.isInteger(count) || count < 1 || plan[field] + count > 256) throw new Error('行・列の上限は256です。');
+  if (!Number.isInteger(count) || count < 1 || plan[field] + count > PLAN_MAX_SIZE) throw new Error(`行・列の上限は${PLAN_MAX_SIZE}です。`);
   if (edge === 'left' || edge === 'top') shiftPlan(plan, edge === 'left' ? 'x' : 'y', 0, count);
   for (const floor of allFloors(plan)) floor[field] += count;
 }
 /** 何も属していない行列を削除する。@param plan 間取り @param axis 軸 @param index 基準番号 @returns なし */
 export function deletePlanLine(plan: Floorplan, axis: 'x' | 'y', index: number): void {
   const field = axis === 'x' ? 'cols' : 'rows', n = plan.division;
-  if (index < 0 || index >= plan[field] || plan[field] <= 16) throw new Error('列数・行数は16未満にできません。');
+  if (index < 0 || index >= plan[field] || plan[field] <= PLAN_MIN_SIZE) throw new Error(`列数・行数は${PLAN_MIN_SIZE}未満にできません。`);
   for (const current of allFloors(plan)) {
     const plan = current;
     for (const value of [...plan.site, ...plan.walkable, ...Object.keys(plan.floors)] as CellKey[]) if (Math.floor(cell(value)[axis] / n) === index) throw new Error('敷地・床があるため削除できません。');

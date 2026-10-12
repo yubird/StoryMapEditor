@@ -17,9 +17,9 @@ function initialRoad(): void {
     const x = Math.floor(origin.x + e.x * 4 + (side === 'left' ? -.001 : side === 'right' ? .001 : 0));
     const y = Math.floor(origin.y + e.y * 4 + (side === 'top' ? -.001 : side === 'bottom' ? .001 : 0)); doc.paint[key(x, y)] = kind;
     const plan = createFloorplan(doc, facility, true), b = bounds(Object.keys(plan.paint) as CellKey[]);
-    assert.equal(Object.keys(plan.paint).length, 80); assert.equal(b.width, side === 'top' || side === 'bottom' ? 20 : 4); assert.equal(b.height, side === 'top' || side === 'bottom' ? 4 : 20);
+    assert.equal(Object.keys(plan.paint).length, 128); assert.equal(b.width, side === 'top' || side === 'bottom' ? 32 : 4); assert.equal(b.height, side === 'top' || side === 'bottom' ? 4 : 32);
     for (const at of Object.keys(plan.paint) as CellKey[]) { assert.equal(plan.paint[at], kind); assert.ok(!plan.site.includes(at)); }
-    assert.equal(plan.site.length, 400); facility.floorplan = plan; assert.deepEqual(parseDocument(JSON.stringify(doc)), doc);
+    assert.equal(plan.site.length, 1024); assert.equal(plan.cols, 10); assert.equal(plan.rows, 10); facility.floorplan = plan; assert.deepEqual(parseDocument(JSON.stringify(doc)), doc);
     assert.deepEqual(createFloorplan(doc, facility, false).paint, {});
   }
   const doc = createDocument(), facility = addFacility(doc, 2, 2); assert.deepEqual(createFloorplan(doc, facility, true).paint, {});

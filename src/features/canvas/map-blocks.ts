@@ -1,0 +1,103 @@
+import type { Bounds, CellKey, Facility, MapDocument, NameRange } from '../../models/map.ts';
+import { bounds, cell, key, position } from '../../utils/grid.ts';
+
+/** 基準セルでのブロック辺長。分割数とは独立。 */
+export const MAP_BLOCK_SIZE = 32;
+export interface MapBlock {
+  x: number; y: number; revision: number; count: number;
+  paint: MapDocument['paint']; stairs: MapDocument['stairs']; tracks: MapDocument['tracks'];
+}
+interface AssetEntry { item: Facility | NameRange; cells: CellKey[]; length: number; x: number; y: number; labelX: number; labelY: number; area: Bounds }
+const indexes = new WeakMap<object, MapBlocks>();
+
+/** 画面内のブロックを直接取得し、変更セルだけ索引に反映する。 */
+export class MapBlocks {
+  readonly doc: MapDocument;
+  readonly size: number;
+  readonly blocks = new Map<CellKey, MapBlock>();
+  private assets = new Map<CellKey, Set<Facility | NameRange>>();
+  private entries = new Map<string, AssetEntry>();
+  private paint: MapDocument['paint'];
+  private stairs: MapDocument['stairs'];
+  private tracks: MapDocument['tracks'];
+  private division: number;
+  /** 文書の塗りセルを一度だけブロックへ所属させる。@param doc 文書 @param size 基準セルでの辺長 @returns 索引 */
+  constructor(doc: MapDocument, size = MAP_BLOCK_SIZE) {
+    this.doc = doc; this.size = size;
+    this.paint = doc.paint; this.stairs = doc.stairs; this.tracks = doc.tracks; this.division = doc.division;
+    this.rebuild();
+  }
+  /** 読込・行列・分割変更時に所属を再構築する。@param なし @returns なし */
+  private rebuild(): void {
+    this.blocks.clear(); this.assets.clear(); this.entries.clear();
+    this.paint = this.doc.paint; this.stairs = this.doc.stairs; this.tracks = this.doc.tracks; this.division = this.doc.division;
+    for (const layer of [this.paint, this.stairs, this.tracks]) for (const value in layer) this.updateCell(value as CellKey);
+  }
+  /** 辞書の差し替え時だけ再構築する。@param なし @returns なし */
+  sync(): void {
+    if (this.paint !== this.doc.paint || this.stairs !== this.doc.stairs || this.tracks !== this.doc.tracks || this.division !== this.doc.division) this.rebuild();
+  }
+  /** 一つの変更セルの所属と描画世代を更新する。@param value 分割セル座標 @returns なし */
+  updateCell(value: CellKey): void {
+    const p = cell(value), span = this.size * this.doc.division, x = Math.floor(p.x / span), y = Math.floor(p.y / span), id = key(x, y);
+    let block = this.blocks.get(id);
+    const paint = this.doc.paint[value], stairs = this.doc.stairs[value], tracks = this.doc.tracks[value];
+    if (!block && !paint && !stairs && !tracks) return;
+    if (!block) { block = { x, y, revision: 0, count: 0, paint: {}, stairs: {}, tracks: {} }; this.blocks.set(id, block); }
+    const occupied = !!(block.paint[value] || block.stairs[value] || block.tracks[value]);
+    if (paint) block.paint[value] = paint; else delete block.paint[value];
+    if (stairs) block.stairs[value] = stairs; else delete block.stairs[value];
+    if (tracks) block.tracks[value] = tracks; else delete block.tracks[value];
+    block.count += Number(!!(paint || stairs || tracks)) - Number(occupied);
+    block.revision++;
+    if (!block.count) this.blocks.delete(id);
+  }
+  /** 画面に重なるブロックだけ直接取得する。@param area 基準セルでの表示範囲 @returns 非空ブロック */
+  *visible(area: Bounds): Generator<MapBlock> {
+    this.sync();
+    const left = Math.max(0, Math.floor(area.x / this.size)), top = Math.max(0, Math.floor(area.y / this.size));
+    const right = Math.min(Math.ceil(this.doc.cols / this.size) - 1, Math.floor((area.x + area.width) / this.size));
+    const bottom = Math.min(Math.ceil(this.doc.rows / this.size) - 1, Math.floor((area.y + area.height) / this.size));
+    for (let y = top; y <= bottom; y++) for (let x = left; x <= right; x++) { const block = this.blocks.get(key(x, y)); if (block) yield block; }
+  }
+  /** 施設・範囲の形状変更と名称位置変更だけ所属索引を更新する。@param なし @returns なし */
+  private syncAssets(): void {
+    const seen = new Set<string>();
+    for (const item of [...this.doc.facilities, ...this.doc.labels]) {
+      seen.add(item.id); const p = 'origin' in item ? position((item as Facility).origin, this.doc.division) : { x: 0, y: 0 }, label = position(item.label, this.doc.division), old = this.entries.get(item.id);
+      if (old && old.item === item && old.cells === item.cells && old.length === item.cells.length && old.x === p.x && old.y === p.y && old.labelX === label.x && old.labelY === label.y) continue;
+      if (old) this.unindex(old);
+      const b = bounds(item.cells), n = this.doc.division;
+      const area = { x: Math.min(p.x + b.x, label.x - b.width / 2) / n - 1, y: Math.min(p.y + b.y, label.y - b.height / 2) / n - 1,
+        width: (Math.max(p.x + b.x + b.width, label.x + b.width / 2) - Math.min(p.x + b.x, label.x - b.width / 2)) / n + 2,
+        height: (Math.max(p.y + b.y + b.height, label.y + b.height / 2) - Math.min(p.y + b.y, label.y - b.height / 2)) / n + 2 };
+      const entry: AssetEntry = { item, cells: item.cells, length: item.cells.length, x: p.x, y: p.y, labelX: label.x, labelY: label.y, area }; this.entries.set(item.id, entry);
+      for (const id of this.assetBlocks(area)) { let list = this.assets.get(id); if (!list) { list = new Set(); this.assets.set(id, list); } list.add(item); }
+    }
+    for (const [id, entry] of this.entries) if (!seen.has(id)) { this.unindex(entry); this.entries.delete(id); }
+  }
+  /** 表示影響範囲のブロック座標を列挙する。@param area 基準セルの範囲 @returns ブロック座標 */
+  private *assetBlocks(area: Bounds): Generator<CellKey> {
+    for (let y = Math.floor(area.y / this.size); y <= Math.floor((area.y + area.height) / this.size); y++)
+      for (let x = Math.floor(area.x / this.size); x <= Math.floor((area.x + area.width) / this.size); x++) yield key(x, y);
+  }
+  /** 移動・消去前の所属を除く。@param entry 旧所属 @returns なし */
+  private unindex(entry: AssetEntry): void {
+    for (const id of this.assetBlocks(entry.area)) { const list = this.assets.get(id); list?.delete(entry.item); if (!list?.size) this.assets.delete(id); }
+  }
+  /** ブロックを跨ぐ対象を重複なく取得する。@param area 基準セルの表示範囲 @returns 表示対象の文書 */
+  view(area: Bounds): MapDocument {
+    this.syncAssets(); const visible = new Set<Facility | NameRange>();
+    for (const id of this.assetBlocks(area)) for (const item of this.assets.get(id) ?? []) visible.add(item);
+    const facilities: Facility[] = [], labels: NameRange[] = [];
+    for (const item of this.doc.facilities) if (visible.has(item)) facilities.push(item);
+    for (const item of this.doc.labels) if (visible.has(item)) labels.push(item);
+    return { ...this.doc, facilities, labels };
+  }
+}
+/** 文書の描画索引を取得する。@param doc 文書 @returns 文書専用索引 */
+export function mapBlocks(doc: MapDocument): MapBlocks {
+  let index = indexes.get(doc); if (!index) { index = new MapBlocks(doc); indexes.set(doc, index); } return index;
+}
+/** 編集済みセルだけ既存索引に通知する。未描画文書は読込時にまとめて索引化する。@param doc 編集文書 @param value 変更セル @returns なし */
+export function invalidateMapCell(doc: object, value: CellKey): void { const index = indexes.get(doc); if (index) { index.sync(); index.updateCell(value); } }

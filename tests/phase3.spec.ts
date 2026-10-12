@@ -163,7 +163,7 @@ async function headerWorkflow({ page }: { page: Page }): Promise<void> {
   await page.locator('#map-name button').click({ button: 'right' }); await page.locator('#context').getByRole('button', { name: '名前変更', exact: true }).click(); await page.getByRole('dialog').locator('input[name=name]').fill('旭川周辺'); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
   await expect(page.locator('#map-name')).toContainText('旭川周辺'); await page.locator('#undo').click(); await expect(page.locator('#map-name')).toContainText('新しい地域マップ'); await expect(page.locator('#redo')).toBeEnabled();
   await page.keyboard.press('Meta+Shift+z'); await expect(page.locator('#map-name')).toContainText('旭川周辺');
-  const waiting = page.waitForEvent('download'); await page.keyboard.press('Meta+Shift+e'); expect((await waiting).suggestedFilename()).toBe('旭川周辺.png');
+  const waiting = page.waitForEvent('download'); await page.keyboard.press('Meta+Shift+e'); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click(); expect((await waiting).suggestedFilename()).toBe('旭川周辺.png');
   await page.mouse.move(800, 500); await page.screenshot({ path: 'test-results/header-toolbar.png' });
 }
 test('左上のファイル編集アイコン・吹き出し・共通ショートカット・パンくず改名', headerWorkflow);

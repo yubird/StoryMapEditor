@@ -1,3 +1,4 @@
+import { PLAN_MIN_SIZE, PLAN_MAX_SIZE } from './limits.ts';
 import { validObjectColor, type PlanObject } from '../placed-assets/objects.ts';
 import { MAX_FLOOR, connectionLevels, unreachableUpperFloors } from './floors.ts';
 import { supportsWalkable } from './walkability.ts';
@@ -38,7 +39,7 @@ function readPoint(value: unknown, plan: Floorplan, relative = false, floating =
 /** 保存データを階ごとに検証する。@param value 保存値 @param underground 地下を読む真偽値、または上層の階番号 @returns 間取り */
 export function parseFloorplan(value: unknown, underground: boolean | number = false): Floorplan {
   const raw = object(value), expected = typeof underground === 'number' ? `${underground}階` : underground ? '地下1階' : '1階'; if (typeof underground === 'number' && (!Number.isInteger(underground) || underground < 2 || underground > MAX_FLOOR)) throw new Error('階数上限を超えています。'); if (raw.level !== expected || raw.cellMeters !== 1 || ![1, 2, 4].includes(raw.division as number) || typeof raw.inherited !== 'boolean') throw new Error('間取りの階層・縮尺・分割が不正です。');
-  const plan: Floorplan = { id: text(raw.id), level: expected as Floorplan['level'], cellMeters: 1, cols: integer(raw.cols, 16, 256), rows: integer(raw.rows, 16, 256), division: raw.division as Division, site: [], walkable: [], paint: {}, tracks: {}, stations: [], objects: [], floors: {}, rooms: [], walls: [], fixtures: [], entrances: [], inherited: raw.inherited };
+  const plan: Floorplan = { id: text(raw.id), level: expected as Floorplan['level'], cellMeters: 1, cols: integer(raw.cols, PLAN_MIN_SIZE, PLAN_MAX_SIZE), rows: integer(raw.rows, PLAN_MIN_SIZE, PLAN_MAX_SIZE), division: raw.division as Division, site: [], walkable: [], paint: {}, tracks: {}, stations: [], objects: [], floors: {}, rooms: [], walls: [], fixtures: [], entrances: [], inherited: raw.inherited };
   const max = plan.cols * plan.rows * plan.division ** 2;
   for (const item of array(raw.site, max)) plan.site.push(readCell(item, plan));
   if (new Set(plan.site).size !== plan.site.length) throw new Error('敷地セルが重複しています。');

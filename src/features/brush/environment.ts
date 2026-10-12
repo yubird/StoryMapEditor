@@ -1,3 +1,4 @@
+import { invalidateMapCell } from '../canvas/map-blocks.ts';
 import { PAINTS, type CellKey, type MapDocument, type Paint } from '../../models/map.ts';
 import { paintTerrain } from './stairs.ts';
 
@@ -10,5 +11,6 @@ export function paintEnvironment(doc: Pick<MapDocument, 'paint' | 'tracks'> & Pa
   if (tool === 'track') doc.tracks[at] = { kind: 'single' };
   else if (tool === 'track-double') { if (doc.tracks[at]) doc.tracks[at] = { ...doc.tracks[at]!, kind: 'double' }; }
   else if (tool === 'track-erase') delete doc.tracks[at];
-  else paintTerrain(doc, at, tool === 'erase' ? undefined : tool);
+  else { paintTerrain(doc, at, tool === 'erase' ? undefined : tool); return; }
+  invalidateMapCell(doc, at);
 }

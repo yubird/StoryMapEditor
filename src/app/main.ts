@@ -1,3 +1,11 @@
+import { shapeStroke } from '../features/brush/shape.ts';
+import { showResizeSize } from '../features/canvas/resize-size.ts';
+import { newlyExceedsSiteLimit, SITE_LIMIT_MESSAGE } from '../features/floorplan/site-limits.ts';
+import { renderSiteWarnings } from '../features/map/site-warnings.ts';
+import { mapPNG, exportTiles, validateExportArea, PNG_TILE_CELLS } from '../features/export/map-png.ts';
+import { pngArchive, type ZipFile } from '../features/export/zip.ts';
+import { invalidateMapCell } from '../features/canvas/map-blocks.ts';
+import { MAP_CELL_METERS, MAP_MIN_SIZE, MAP_MAX_SIZE, MAP_INITIAL_SIZE } from '../features/map/limits.ts';
 import { landscape } from '../features/floorplan/environment.ts';
 import { duplicatePlaced, duplicateInside } from '../features/placed-assets/duplicate.ts';
 import { objectPlacementError, type PlanObject } from '../features/placed-assets/objects.ts';
@@ -34,7 +42,7 @@ document.querySelector('#app')!.innerHTML = `
   <header class="header"><div class="header-actions" role="toolbar" aria-label="ファイル・編集操作"><div class="command-group" role="group" aria-label="ファイル操作"><button data-action="new">新規マップ</button><button data-action="open">開く</button><button data-action="save">保存</button><button data-action="export">PNG出力</button></div><span class="toolbar-separator" aria-hidden="true"></span><div class="command-group" role="group" aria-label="編集操作"><button data-action="undo" id="undo">戻す</button><button data-action="redo" id="redo">やり直す</button></div></div><button id="browser-edit" data-action="edit-menu" hidden>編集</button></header>
   <div class="toolbar"><nav class="map-name breadcrumbs" id="map-name" aria-label="編集中の場所"></nav>
     <label>分割 <select id="division"><option>1</option><option>2</option><option selected>4</option></select></label>
-    <button data-action="zoom-out" aria-label="縮小">−</button><span id="zoom">100%</span><button data-action="zoom-in" aria-label="拡大">＋</button></div>
+    <button data-action="zoom-out" aria-label="縮小">−</button><span id="zoom">100%</span><button data-action="zoom-fit">全体表示</button><button data-action="zoom-in" aria-label="拡大">＋</button></div>
   <main class="workspace">
     <aside class="sidebar"><div id="map-tools"><div class="section"><h3>操作</h3><button class="tool active" data-tool="select">選択・編集</button><button class="tool" data-tool="erase">消しゴム</button></div>
       ${terrainPalette('tool')}
@@ -49,7 +57,7 @@ document.querySelector('#app')!.innerHTML = `
         <div class="brush-size-guide" aria-hidden="true"></div><p class="hint" id="brush-size-info"></p></div>
         <label id="stairs-controls" hidden>基準セル単位で上塗り（Shiftで分割セル）<br>階段の向き<select id="stairs-direction"><option value="horizontal">横向き（縦線）</option><option value="vertical">縦向き（横線）</option></select></label>
         <fieldset id="erase-controls" hidden><legend>消去対象</legend><div id="erase-targets"></div></fieldset></div>
-      <div class="empty-map" id="empty-map"><h2>地域マップを作成</h2><p>基準セルの縮尺を選んで、編集を始めます。</p><button class="primary" data-action="new">新規マップを作成</button></div><div class="stage" id="stage"><div class="extent" id="extent"><canvas id="map-canvas" aria-label="地域マップ編集キャンバス" tabindex="0"></canvas></div></div>
+      <div class="empty-map" id="empty-map"><h2>地域マップを作成</h2><p>8m基準の地域マップを作成して、編集を始めます。</p><button class="primary" data-action="new">新規マップを作成</button></div><div class="stage" id="stage"><div class="extent" id="extent"><canvas id="map-canvas" aria-label="地域マップ編集キャンバス" tabindex="0"></canvas></div></div><div id="site-warnings" class="site-warnings"></div><div id="resize-size" class="resize-size" role="status" hidden></div>
     </section>
     <aside class="sidebar inspector" hidden><div class="section"><h3>マップ</h3><div class="info" id="map-info"></div>
       <label>北の向き<select id="north"><option value="top">上 ↑</option><option value="right">右 →</option><option value="bottom">下 ↓</option><option value="left">左 ←</option></select></label>
@@ -152,9 +160,9 @@ class Editor {
       if (this.floorplan.plan()) await this.floorplan.add(edge); else await this.add(edge); return;
     }
     if (action === 'save') await this.save();
-    if (action === 'export') this.exportPNG();
+    if (action === 'export') await this.exportPNG();
     if ((action === 'undo' && this.history.canUndo()) || (action === 'redo' && this.history.canRedo())) {
-      this.cancelGesture(); this.floorplan.nameCells.clear(); this.floorplan.selection = null; this.doc = action === 'undo' ? this.history.undo(this.doc) : this.history.redo(this.doc); this.selection = null; this.editingFacility = null; this.nameCells.clear(); this.dirty = true; this.update();
+      this.cancelGesture(); this.floorplan.nameCells.clear(); this.floorplan.selection = null; const before = this.doc; this.doc = action === 'undo' ? this.history.undo(this.doc) : this.history.redo(this.doc); this.selection = null; this.editingFacility = null; this.nameCells.clear(); this.dirty = true; this.update(); if (newlyExceedsSiteLimit(before, this.doc)) this.message(SITE_LIMIT_MESSAGE, true);
     }
     if (action === 'rename' && !this.floorplan.plan()) {
       const values = await this.dialog.open('マップ名', [{ id: 'name', label: '名前', value: this.doc.name }]);
@@ -190,7 +198,7 @@ class Editor {
         const occupied = new Set(facilityCells(item, this.doc.division)); for (const other of this.doc.facilities) for (const at of facilityCells(other, this.doc.division)) if (occupied.has(at)) throw new Error('他の施設と重ならない場所へ貼り付けてください。');
         const issue = placementError(this.doc, item); if (issue) throw new Error(issue); this.doc.facilities.push(item); this.selection = { kind: 'facility', id: item.id }; this.tool = 'select';
       }
-      this.pastePending = false; this.canvas.focus(); this.commit(before); this.message(`「${item.name}」を複製しました。`);
+      this.pastePending = false; this.canvas.focus(); this.commit(before); if (!newlyExceedsSiteLimit(before, this.doc)) this.message(`「${item.name}」を複製しました。`);
     } catch (error) { this.doc = before; this.update(); this.message(`${(error as Error).message} 別の貼り付け先をクリックするか、Escapeで取り消してください。`, true); }
   }
   /** ブラウザ確認環境に編集メニューの行・列追加を表示する。@param button メニューの入口 @returns なし */
@@ -228,7 +236,7 @@ class Editor {
   /** セル位置をマップ内に収める。@param p 位置 @returns 範囲内の位置 */
   private clamp(p: Cell): Cell { return { x: Math.max(0, Math.min(this.doc.cols * this.doc.division - 1, p.x)), y: Math.max(0, Math.min(this.doc.rows * this.doc.division - 1, p.y)) }; }
   /** 編集前の文書を履歴へ保存する。@param before 編集前 @returns なし */
-  private commit(before: MapDocument): void { this.history.record(before); this.dirty = true; this.update(); }
+  private commit(before: MapDocument): void { this.history.record(before, this.doc); this.dirty = true; this.update(); if (newlyExceedsSiteLimit(before, this.doc)) this.message(SITE_LIMIT_MESSAGE, true); }
   /** エラーまたは通知を表示する。@param message 内容 @param error エラー状態 @returns なし */
   private message(message: string, error = false): void {
     const toast = element('#toast'); toast.textContent = message; toast.className = error ? 'toast error' : 'toast'; toast.hidden = false;
@@ -248,13 +256,13 @@ class Editor {
     this.canvas.hidden = !this.created;
     element('.inspector').hidden = !this.created;
     for (const button of document.querySelectorAll<HTMLButtonElement>('[data-tool], [data-plan-tool]')) button.disabled = !this.created;
-    for (const button of document.querySelectorAll<HTMLButtonElement>('[data-action="save"], [data-action="export"], [data-action="zoom-in"], [data-action="zoom-out"]')) button.disabled = !this.created;
+    for (const button of document.querySelectorAll<HTMLButtonElement>('[data-action="save"], [data-action="export"], [data-action="zoom-in"], [data-action="zoom-out"], [data-action="zoom-fit"]')) button.disabled = !this.created;
     this.syncCommandState();
     element<HTMLSelectElement>('#north').disabled = !this.created || !!plan; element<HTMLSelectElement>('#division').disabled = !this.created;
-    element('#map-info').textContent = this.created ? `${view.cols}列 × ${view.rows}行\n${view.cellMeters}m / 基準セル\n${view.cols * view.cellMeters}m × ${view.rows * view.cellMeters}m\n編集刻み ${view.cellMeters / view.division}m` : '「新規マップ」で縮尺を選択してください。';
+    element('#map-info').textContent = this.created ? `${view.cols}列 × ${view.rows}行\n${view.cellMeters}m / 基準セル\n${view.cols * view.cellMeters}m × ${view.rows * view.cellMeters}m\n編集刻み ${view.cellMeters / view.division}m` : '「新規マップ」で地域マップを作成してください。';
     element('#map-info').style.whiteSpace = 'pre-line'; element('#map-info').previousElementSibling!.textContent = plan ? '間取り' : 'マップ';
     this.canvas.setAttribute('aria-label', plan ? '間取り編集キャンバス' : '地域マップ編集キャンバス');
-    element<HTMLSelectElement>('#division').value = String(view.division); element('#zoom').textContent = `${Math.round(this.zoom * 100)}%`;
+    element<HTMLSelectElement>('#division').value = String(view.division); element('#zoom').textContent = `${Number((this.zoom * 100).toFixed(1))}%`;
     element<HTMLSelectElement>('#north').value = this.doc.north;
     element<HTMLButtonElement>('#undo').disabled = !this.created || !this.history.canUndo(); element<HTMLButtonElement>('#redo').disabled = !this.created || !this.history.canRedo();
     for (const button of document.querySelectorAll<HTMLElement>('[data-tool]')) button.classList.toggle('active', button.dataset.tool === this.tool && !this.editingFacility);
@@ -269,10 +277,17 @@ class Editor {
   private eraseChange(event: Event): void { const input = event.target as HTMLInputElement, target = input.dataset.eraseTarget as EraseTarget; if (!target) return; const set = this.floorplan.plan() ? this.floorplan.eraseTargets : this.eraseTargets; if (input.checked) set.add(target); else set.delete(target); }
   /** ポインタを基準に倍率を変更する。@param next 新倍率 @param x 画面内横位置 @param y 画面内縦位置 @returns なし */
   private setZoom(next: number, x = this.stage.clientWidth / 2, y = this.stage.clientHeight / 2): void {
-    const zoom = Math.max(.4, Math.min(3, next)), ratio = zoom / this.zoom;
+    const zoom = Math.max(.002, Math.min(3, next)), ratio = zoom / this.zoom;
     const left = (this.stage.scrollLeft + x - VIEW_MARGIN - 32) * ratio + VIEW_MARGIN + 32 - x;
     const top = (this.stage.scrollTop + y - VIEW_MARGIN - 32) * ratio + VIEW_MARGIN + 32 - y;
     this.zoom = zoom; this.update(); this.stage.scrollTo(left, top); this.render();
+  }
+  /** 編集領域全体を表示する。@param なし @returns なし */
+  private fitView(): void {
+    if (!this.created) return;
+    const view = this.floorplan.plan() ?? this.doc;
+    this.setZoom(Math.min((this.stage.clientWidth - 80) / (32 * view.cols), (this.stage.clientHeight - 80) / (32 * view.rows), 3));
+    this.stage.scrollTo(Math.max(0, VIEW_MARGIN + 32 - (this.stage.clientWidth - view.cols * this.scale()) / 2), Math.max(0, VIEW_MARGIN + 32 - (this.stage.clientHeight - view.rows * this.scale()) / 2)); this.render();
   }
   /** Command＋ホイールで表示倍率を変更する。@param event ホイール入力 @returns なし */
   private wheel(event: WheelEvent): void {
@@ -302,7 +317,7 @@ class Editor {
     const shape = !!this.editingFacility || !!this.floorplan.editingStation || !!this.floorplan.editingObject;
     const brush = shape || isEnvironmentTool(tool) || tool === 'stairs' || tool === 'name-brush' || tool === 'site' || tool === 'dig' || tool === 'fill' || tool === 'walkable' || tool.startsWith('floor-');
     element('#brush-controls').hidden = !this.created || !brush;
-    element('#size-controls').hidden = shape || tool === 'stairs';
+    element('#size-controls').hidden = tool === 'stairs';
     element('#stairs-controls').hidden = tool !== 'stairs';
     element('#erase-controls').hidden = tool !== 'erase' || shape;
     const active = document.querySelector<HTMLButtonElement>(plan ? `[data-plan-tool="${tool}"]` : `[data-tool="${tool}"]`);
@@ -311,13 +326,13 @@ class Editor {
     if (plan) {
       this.floorplan.brushDivision = Math.min(this.floorplan.brushDivision, plan.division) as Division;
       const slider = element<HTMLInputElement>('#brush-size'); slider.value = String(Math.log2(this.floorplan.brushDivision)); slider.setAttribute('aria-valuetext', this.floorplan.brushDivision === 1 ? '大きいブラシ' : this.floorplan.brushDivision === 2 ? '中くらいのブラシ' : '細かいブラシ');
-      element('#brush-size-info').textContent = '左ほど大きく、右ほど細かいブラシ。Shiftで最小サイズ。'; return;
+      element('#brush-size-info').textContent = shape ? '左ほど大きく、右ほど細かいブラシ。Shiftで選択サイズを消去。' : '左ほど大きく、右ほど細かいブラシ。Shiftで最小サイズ。'; return;
     }
     this.brushDivision = Math.min(this.brushDivision, this.doc.division) as Division;
     const slider = element<HTMLInputElement>('#brush-size'); slider.value = String(Math.log2(this.brushDivision));
     const size = this.brushDivision === 1 ? '大きいブラシ' : this.brushDivision === 2 ? '中くらいのブラシ' : '細かいブラシ';
     slider.setAttribute('aria-valuetext', size);
-    element('#brush-size-info').textContent = '左ほど大きく、右ほど細かいブラシ。Shiftで最小サイズ。';
+    element('#brush-size-info').textContent = shape ? '左ほど大きく、右ほど細かいブラシ。Shiftで選択サイズを消去。' : '左ほど大きく、右ほど細かいブラシ。Shiftで最小サイズ。';
   }
   /** 選択中の対象を返す。@param なし @returns 施設または名称 */
   private selected(): Facility | NameRange | undefined {
@@ -357,9 +372,11 @@ class Editor {
     const width = this.stage.clientWidth, height = this.stage.clientHeight; if (!width || !height) return;
     if (!this.created) { this.extent.style.width = '100%'; this.extent.style.height = '100%'; return; }
     const plan = this.floorplan.plan();
+    const warnings = element('#site-warnings'); warnings.hidden = !!plan;
+    const sizeLabel = element('#resize-size'); sizeLabel.hidden = true;
     if (plan) {
       const dpr = window.devicePixelRatio || 1;
-      this.extent.style.width = `${plan.cols * this.scale() + 64 + VIEW_MARGIN * 2}px`; this.extent.style.height = `${plan.rows * this.scale() + 64 + VIEW_MARGIN * 2}px`;
+      this.extent.style.width = `${Math.max(plan.cols * this.scale(), width) + 64 + VIEW_MARGIN * 2}px`; this.extent.style.height = `${Math.max(plan.rows * this.scale(), height) + 64 + VIEW_MARGIN * 2}px`;
       this.canvas.style.width = `${width}px`; this.canvas.style.height = `${height}px`; this.canvas.width = Math.round(width * dpr); this.canvas.height = Math.round(height * dpr);
       const ctx = this.context; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#202328'; ctx.fillRect(0, 0, width, height);
       drawFloorplan(ctx, plan, this.scale(), 32 + VIEW_MARGIN - this.stage.scrollLeft, 32 + VIEW_MARGIN - this.stage.scrollTop, true, this.floorplan.selection && 'id' in this.floorplan.selection ? this.floorplan.selection.id : undefined, this.floorplan.gesture?.wall, this.floorplan.gesture?.fixture, this.floorplan.tool === 'walkable', this.floorplan.connections(), this.floorplan.reference());
@@ -372,13 +389,15 @@ class Editor {
       drawRulers(ctx, plan, this.scale(), this.stage.scrollLeft - VIEW_MARGIN, this.stage.scrollTop - VIEW_MARGIN, width, height);
       const selection = this.floorplan.selection; if (selection?.kind === 'line') { ctx.fillStyle = '#39724c33'; if (selection.axis === 'x') ctx.fillRect(32 + VIEW_MARGIN + selection.index * this.scale() - this.stage.scrollLeft, 0, this.scale(), height); else ctx.fillRect(0, 32 + VIEW_MARGIN + selection.index * this.scale() - this.stage.scrollTop, width, this.scale()); }
       if (selection?.kind === 'all') this.drawAllSelection(plan.cols, plan.rows, width, height);
+      showResizeSize(sizeLabel, this.floorplan.resizeBounds(), plan.division, this.scale(), 32 + VIEW_MARGIN - this.stage.scrollLeft, 32 + VIEW_MARGIN - this.stage.scrollTop, width, height);
       return;
     }
     const dpr = window.devicePixelRatio || 1;
-    this.extent.style.width = `${this.doc.cols * this.scale() + 64 + VIEW_MARGIN * 2}px`; this.extent.style.height = `${this.doc.rows * this.scale() + 64 + VIEW_MARGIN * 2}px`;
+    this.extent.style.width = `${Math.max(this.doc.cols * this.scale(), width) + 64 + VIEW_MARGIN * 2}px`; this.extent.style.height = `${Math.max(this.doc.rows * this.scale(), height) + 64 + VIEW_MARGIN * 2}px`;
     this.canvas.style.width = `${width}px`; this.canvas.style.height = `${height}px`; this.canvas.width = Math.round(width * dpr); this.canvas.height = Math.round(height * dpr);
     const ctx = this.context; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#202328'; ctx.fillRect(0, 0, width, height);
     const ox = 32 + VIEW_MARGIN - this.stage.scrollLeft, oy = 32 + VIEW_MARGIN - this.stage.scrollTop, step = this.scale() / this.doc.division;
+    renderSiteWarnings(warnings, this.doc, this.scale(), ox, oy, width, height);
     drawDocument(ctx, this.doc, this.scale(), ox, oy, true);
     if (this.nameCells.size) { ctx.fillStyle = '#538f6638'; for (const value of this.nameCells) { const p = cell(value); ctx.fillRect(ox + p.x * step, oy + p.y * step, step, step); } outline(ctx, [...this.nameCells], step, ox, oy, '#4c8d61'); }
     if (this.gesture?.mode === 'range') outline(ctx, rectangle(this.gesture.start, this.gesture.last), step, ox, oy, '#447953');
@@ -391,6 +410,7 @@ class Editor {
     drawRulers(ctx, this.doc, this.scale(), this.stage.scrollLeft - VIEW_MARGIN, this.stage.scrollTop - VIEW_MARGIN, width, height);
     if (this.selection?.kind === 'line') { ctx.fillStyle = '#39724c33'; if (this.selection.axis === 'x') ctx.fillRect(32 + VIEW_MARGIN + this.selection.index * this.scale() - this.stage.scrollLeft, 0, this.scale(), height); else ctx.fillRect(0, 32 + VIEW_MARGIN + this.selection.index * this.scale() - this.stage.scrollTop, width, this.scale()); }
     if (this.selection?.kind === 'all') this.drawAllSelection(this.doc.cols, this.doc.rows, width, height);
+    showResizeSize(sizeLabel, this.gesture?.mode === 'resize' && object && 'origin' in object ? bounds(facilityCells(object, this.doc.division)) : undefined, this.doc.division, this.scale(), ox, oy, width, height);
   }
   /** スクロール・ズームに追従する編集領域全体の選択を描く。@param cols 列数 @param rows 行数 @param width 表示幅 @param height 表示高さ @returns なし */
   private drawAllSelection(cols: number, rows: number, width: number, height: number): void {
@@ -416,7 +436,8 @@ class Editor {
         /** 共通操作に該当するか調べる。@param command 操作定義 @returns 一致するか */
         (command) => command.id === action
       ) || action === 'rename' || action === 'select-all' || action === 'copy' || action === 'paste') { await this.runCommand(action as EditorCommand); return; }
-      if (action === 'zoom-in' || action === 'zoom-out') { this.setZoom(this.zoom + (action === 'zoom-in' ? .2 : -.2)); }
+      if (action === 'zoom-fit') this.fitView();
+      if (action === 'zoom-in' || action === 'zoom-out') { this.setZoom(this.zoom * (action === 'zoom-in' ? 1.25 : .8)); }
       if (action === 'clear-range') { this.nameCells.clear(); this.update(); }
       if (action === 'make-name') await this.makeName();
       if (action === 'delete') this.removeSelected();
@@ -439,25 +460,24 @@ class Editor {
     if (this.dirty) { const choice = await this.dialog.open('新しいマップを作成', [{ id: 'choice', label: '保存していない編集があります', value: 'キャンセル', type: 'select', options: ['キャンセル', '編集を破棄して作成'] }]); if (!choice || choice.choice === 'キャンセル') return; }
     const values = await this.dialog.open('地域マップを作成', [
       { id: 'name', label: 'マップ名', value: '新しい地域マップ' },
-      { id: 'cols', label: '列数（16〜256）', value: '50', type: 'number', min: 16, max: 256 },
-      { id: 'rows', label: '行数（16〜256）', value: '50', type: 'number', min: 16, max: 256 },
-      { id: 'meters', label: '基準セル（m）', value: '5', type: 'select', options: ['5', '10', '20'] },
+      { id: 'cols', label: '列数（16〜2048）', value: String(MAP_INITIAL_SIZE), type: 'number', min: MAP_MIN_SIZE, max: MAP_MAX_SIZE },
+      { id: 'rows', label: '行数（16〜2048）', value: String(MAP_INITIAL_SIZE), type: 'number', min: MAP_MIN_SIZE, max: MAP_MAX_SIZE },
     ], '', this.creationNote);
     if (!values) return;
-    const next = createDocument(Number(values.cols), Number(values.rows), Number(values.meters) as 5 | 10 | 20); next.name = values.name;
+    const next = createDocument(Number(values.cols), Number(values.rows)); next.name = values.name;
     this.floorplan.activeId = null; this.created = true; this.zoom = 1; this.doc = next;
     this.history.clear(); this.selection = null; this.nameCells.clear(); this.editingFacility = null; this.dirty = true; this.update(); this.resetView();
     this.message(`${this.doc.cols * this.doc.cellMeters}m × ${this.doc.rows * this.doc.cellMeters}mの地域マップを作成しました。`);
   }
   /** 作成画面に実際の描画範囲を表示する。@param values 入力値 @returns 説明文 */
   private creationNote(values: Record<string, string>): string {
-    const cols = Number(values.cols), rows = Number(values.rows), meters = Number(values.meters);
-    const range = Number.isInteger(cols) && Number.isInteger(rows) && cols >= 16 && rows >= 16 && cols <= 256 && rows <= 256 ? `描画範囲：${cols * meters}m × ${rows * meters}m` : '列数・行数は16〜256の整数で入力してください。';
-    return `${range}\n50×50の場合：5m＝250m四方 / 10m＝500m四方 / 20m＝1km四方。\n基準セルの縮尺は作成後に変更できません。`;
+    const cols = Number(values.cols), rows = Number(values.rows), meters = MAP_CELL_METERS;
+    const range = Number.isInteger(cols) && Number.isInteger(rows) && cols >= 16 && rows >= 16 && cols <= MAP_MAX_SIZE && rows <= MAP_MAX_SIZE ? `描画範囲：${cols * meters}m × ${rows * meters}m` : '列数・行数は16〜2048の整数で入力してください。';
+    return `${range}\n基準セルは8m固定。256セル＝2.048km、512セル＝4.096km、2048セル＝16.384km。\n基準セルの縮尺は作成後に変更できません。`;
   }
   /** 端への追加数を入力する。@param edge 追加側 @returns 操作完了 */
   private async add(edge: Edge): Promise<void> {
-    const max = 256 - (edge === 'left' || edge === 'right' ? this.doc.cols : this.doc.rows); if (!max) throw new Error('上限256に達しているため追加できません。');
+    const max = MAP_MAX_SIZE - (edge === 'left' || edge === 'right' ? this.doc.cols : this.doc.rows); if (!max) throw new Error('上限2048に達しているため追加できません。');
     const values = await this.dialog.open('空白の行・列を追加', [{ id: 'count', label: `追加数（最大${max}）`, value: '1', type: 'number', min: 1, max }]);
     if (!values) return; const before = structuredClone(this.doc); addEdge(this.doc, edge, Number(values.count)); this.selection = null; this.nameCells.clear(); this.commit(before);
   }
@@ -484,7 +504,7 @@ class Editor {
       const values = await this.dialog.open('施設の形状をブラシで編集', [], 'ブラシで形状を編集すると、アンカーによる拡大・縮小はできなくなります。以後の形状変更はブラシで行ってください。', undefined, 'ブラシ編集を開始');
       if (!values) return; const before = structuredClone(this.doc); object.brushed = true; this.commit(before);
     }
-    this.editingFacility = object.id; this.update();
+    this.editingFacility = object.id; this.brushDivision = 1; this.update();
   }
   /** 選択対象を削除する。@param なし @returns なし */
   private removeSelected(): void {
@@ -503,17 +523,32 @@ class Editor {
     const saved = await download(await encodeProject(this.doc), filename);
     if (!saved) return; if (JSON.stringify(this.doc) === snapshot) this.dirty = false; this.update(); this.message('保存ファイルを書き出しました。');
   }
-  /** 地図をPNGに出力する。@param なし @returns なし */
-  private exportPNG(): void {
+  /** 地図を概観・詳細範囲・分割PNGに出力する。@param なし @returns 出力操作の完了 */
+  private async exportPNG(): Promise<void> {
     const plan = this.floorplan.plan(), filename = `${this.doc.name}${plan ? `-${this.floorplan.facility()!.name}-${plan.level}` : ''}.png`; if (plan) {
       const canvas = document.createElement('canvas'), footer = 48, scale = Math.min(32, 4096 / plan.cols, (4096 - footer) / plan.rows), height = Math.round(plan.rows * scale); canvas.width = Math.round(plan.cols * scale); canvas.height = height + footer;
       const ctx = canvas.getContext('2d')!; drawFloorplan(ctx, plan, scale, 0, 0, false, undefined, undefined, undefined, false, this.floorplan.connections()); ctx.fillStyle = '#fffef9'; ctx.fillRect(0, height, canvas.width, footer); drawNorth(ctx, this.doc.north, 16, height + footer / 2); canvas.toBlob(this.pngReady.bind(this, filename), 'image/png'); return;
     }
-    const canvas = document.createElement('canvas'), footer = 48, scale = Math.min(32, 4096 / this.doc.cols, (4096 - footer) / this.doc.rows), mapHeight = Math.round(this.doc.rows * scale);
-    canvas.width = Math.round(this.doc.cols * scale); canvas.height = mapHeight + footer;
-    const ctx = canvas.getContext('2d')!; drawDocument(ctx, this.doc, scale, 0, 0, false);
-    ctx.fillStyle = '#fffef9'; ctx.fillRect(0, mapHeight, canvas.width, footer); drawNorth(ctx, this.doc.north, 16, mapHeight + footer / 2);
-    canvas.toBlob(this.pngReady.bind(this, filename), 'image/png');
+    const values = await this.dialog.open('地域マップのPNG出力', [
+      { id: 'mode', label: '出力方法', type: 'select', value: '全体の概観', options: ['全体の概観', '指定範囲の詳細', '全体を詳細PNGに分割（ZIP）'] },
+      { id: 'x', label: '開始列（1から）', type: 'number', value: '1', min: 1, max: this.doc.cols, showWhen: { id: 'mode', value: '指定範囲の詳細' } },
+      { id: 'y', label: '開始行（1から）', type: 'number', value: '1', min: 1, max: this.doc.rows, showWhen: { id: 'mode', value: '指定範囲の詳細' } },
+      { id: 'width', label: '出力列数', type: 'number', value: String(Math.min(PNG_TILE_CELLS, this.doc.cols)), min: 1, max: PNG_TILE_CELLS, showWhen: { id: 'mode', value: '指定範囲の詳細' } },
+      { id: 'height', label: '出力行数', type: 'number', value: String(Math.min(PNG_TILE_CELLS, this.doc.rows)), min: 1, max: PNG_TILE_CELLS, showWhen: { id: 'mode', value: '指定範囲の詳細' } },
+    ], '概観は最大4096px。詳細は基準セル32px（4分割でも8px）を保持します。分割出力は120列×120行ごとのPNGと位置一覧をZIPにまとめます。');
+    if (!values) return;
+    const snapshot = structuredClone(this.doc), area = values.mode === '指定範囲の詳細' ? { x: Number(values.x) - 1, y: Number(values.y) - 1, width: Number(values.width), height: Number(values.height) } : { x: 0, y: 0, width: snapshot.cols, height: snapshot.rows };
+    validateExportArea(snapshot, area);
+    if (values.mode !== '全体を詳細PNGに分割（ZIP）') { await this.pngReady(filename, await mapPNG(snapshot, area, values.mode === '指定範囲の詳細')); return; }
+    const files: ZipFile[] = [], manifest = []; let bytes = 0;
+    for (const tile of exportTiles(area)) {
+      this.message(`詳細PNGを生成中：${files.length + 1} / ${Math.ceil(area.width / PNG_TILE_CELLS) * Math.ceil(area.height / PNG_TILE_CELLS)}`);
+      const name = `map-col${tile.x + 1}-row${tile.y + 1}.png`, image = new Uint8Array(await (await mapPNG(snapshot, tile, true)).arrayBuffer());
+      bytes += image.byteLength; if (bytes > 100 * 1024 * 1024) throw new Error('出力が100MBを超えました。指定範囲の詳細を使用してください。');
+      files.push({ name, bytes: image }); manifest.push({ file: name, ...tile, cellMeters: MAP_CELL_METERS, pixelsPerCell: 32 });
+    }
+    files.push({ name: 'positions.json', bytes: new TextEncoder().encode(JSON.stringify(manifest, null, 2)) });
+    if (await download(pngArchive(files), `${snapshot.name}-詳細PNG.zip`)) this.message('詳細PNGと出力位置一覧をZIPへ書き出しました。');
   }
   /** PNG生成結果を保存する。@param filename 出力名 @param blob PNGデータ @returns 保存操作の完了 */
   private async pngReady(filename: string, blob: Blob | null): Promise<void> {
@@ -680,10 +715,9 @@ class Editor {
     const g = this.gesture; if (!g) return;
     if (g.mode === 'shape') {
       const facility = this.doc.facilities.find(this.matchesGesture.bind(this)); if (!facility) return;
-      const origin = position(facility.origin, this.doc.division), value = key(p.x - origin.x, p.y - origin.y), cells = new Set(facility.cells);
-      if (g.erase) { if (cells.size > 1) cells.delete(value); } else cells.add(value);
-      g.invalid = placementError(this.doc, { ...facility, cells: [...cells] });
-      if (!g.invalid) { facility.cells = [...cells]; recenterFacility(facility, this.doc.division); } return;
+      const origin = position(facility.origin, this.doc.division), cells = shapeStroke(facility.cells, origin, p, this.doc.division, this.brushDivision, g.erase, this.doc.cols, this.doc.rows);
+      g.invalid = placementError(this.doc, { ...facility, cells });
+      if (!g.invalid) { facility.cells = cells; recenterFacility(facility, this.doc.division); } return;
     }
     if (g.mode !== 'paint') return;
     const size = g.fine ? 1 : this.tool === 'stairs' || this.tool === 'stairs-erase' ? this.doc.division : this.doc.division / this.brushDivision;
@@ -695,6 +729,7 @@ class Editor {
       else if (isEnvironmentTool(this.tool)) paintEnvironment(this.doc, value, this.tool);
       else if (this.tool === 'stairs') paintStairs(this.doc, value, element<HTMLSelectElement>('#stairs-direction').value === 'vertical' ? 'vertical' : 'horizontal');
       else if (this.tool === 'stairs-erase') delete this.doc.stairs[value];
+      if (this.tool === 'erase' || this.tool === 'stairs-erase') invalidateMapCell(this.doc, value);
 
     }
   }

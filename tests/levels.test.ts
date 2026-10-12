@@ -86,7 +86,7 @@ function sharedBasement(): void {
 /** 接続・地下・退避床を履歴として一括で戻す。@param なし @returns なし */
 function history(): void {
   const doc = createDocument(), facility = addFacility(doc, 2, 2); facility.floorplan = plan(); facility.floorplan.floors['24,24'] = 'wood';
-  const before = structuredClone(doc), ledger = new History(); installConnection(facility.floorplan, candidate('ladder')); const after = structuredClone(doc); ledger.record(before);
+  const before = structuredClone(doc), ledger = new History(); installConnection(facility.floorplan, candidate('ladder')); const after = structuredClone(doc); ledger.record(before, after);
   const undone = ledger.undo(doc); assert.deepEqual(undone, before); assert.deepEqual(ledger.redo(undone), after);
 }
 test('地下接続の全方向・占有寸法・セル別床復元・保存', geometryAndRestoration);

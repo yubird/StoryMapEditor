@@ -1,3 +1,6 @@
+import { shapeStroke } from '../brush/shape.ts';
+import { exceedsSiteLimit, SITE_LIMIT_MESSAGE } from './site-limits.ts';
+import { PLAN_INITIAL_SIZE, PLAN_MAX_SIZE, PLAN_SITE_MARGIN } from './limits.ts';
 import { OBJECT_NAMES, makeObject, objectCells, objectPlacementError, recenterObject, type ObjectKind, type PlanObject } from '../placed-assets/objects.ts';
 import { moveNameRange } from '../labels/move.ts';
 import { supportsWalkable } from './walkability.ts';
@@ -102,6 +105,15 @@ export class FloorplanEditor {
 
   /** 所属施設を取得する。@param なし @returns 所属施設 */
   facility(): Facility | undefined { return this.host.document().facilities.find(this.matchesActive.bind(this)); }
+  /** アンカー拡縮中の設置物・駅の現在の外接範囲を返す。@param なし @returns 操作中の範囲、その他はundefined */
+  resizeBounds(): ReturnType<typeof bounds> | undefined {
+    const plan = this.plan(), gesture = this.gesture; if (!plan || !gesture) return undefined;
+    if (gesture.mode === 'object-resize' && gesture.object) {
+      for (const object of plan.objects) if (object.id === gesture.object.id) return bounds(objectCells(object, plan.division));
+    }
+    if (gesture.mode === 'station-resize' && gesture.station) return bounds(facilityCells(this.stationById(gesture.station.id), plan.division));
+    return undefined;
+  }
   /** 所属IDと比較する。@param f 施設 @returns 一致 */
   private matchesActive(f: Facility): boolean { return f.id === this.activeId; }
   /** 現在の間取りを取得する。@param なし @returns 間取り */
@@ -115,10 +127,11 @@ export class FloorplanEditor {
   /** 初回だけ作成条件を確認して間取りを開く。@param facility 施設 @returns 操作完了 */
   async open(facility: Facility): Promise<void> {
     if (!facility.floorplan) {
+      const oversized = exceedsSiteLimit(this.host.document(), facility);
       const values = await this.host.dialog.open('間取りを作成', [
-        { id: 'inherit', label: '施設の形状・道への接続', type: 'select', value: '引き継ぐ', options: ['引き継ぐ', '引き継がない'] },
+        { id: 'inherit', label: '施設の形状・道への接続', type: 'select', value: oversized ? '引き継がない' : '引き継ぐ', options: ['引き継ぐ', '引き継がない'], disabledOptions: oversized ? ['引き継ぐ'] : [] },
         { id: 'division', label: '分割数（基準セル1m固定）', type: 'select', value: '4', options: ['1', '2', '4'] },
-      ], '引き継ぎは初回のみ。後からマップ側の形状・道路接続を変更しても追従しません。引き継がない場合は空白の50m四方から開始します。出入り口の番号・方向・並び順はどちらでも取得し、敷地を描いた時に配置します。');
+      ], `${oversized ? SITE_LIMIT_MESSAGE + '\n' : ''}引き継ぐ場合は施設形状を敷地にし、外接範囲に上下左右${PLAN_SITE_MARGIN}mの余白を加えて描画領域を決定します。接続道路は余白内へ描きます。引き継ぎは初回のみで、後からマップ側の形状・道路接続を変更しても追従しません。引き継がない場合は空白の${PLAN_INITIAL_SIZE}m四方から開始します。出入り口の番号・方向・並び順はどちらでも取得し、敷地を描いた時に配置します。`);
       if (!values) return;
       const plan = createFloorplan(this.host.document(), facility, values.inherit === '引き継ぐ', Number(values.division) as Division), before = structuredClone(this.host.document());
       facility.floorplan = plan; this.host.commit(before);
@@ -233,8 +246,8 @@ export class FloorplanEditor {
   /** 間取りの端に指定数の空白行・列を追加する。@param edge 追加側 @returns 操作完了 */
   async add(edge: Edge): Promise<void> {
     const plan = this.plan(); if (!plan) return;
-    const max = 256 - (edge === 'left' || edge === 'right' ? plan.cols : plan.rows);
-    if (!max) throw new Error('上限256に達しています。');
+    const max = PLAN_MAX_SIZE - (edge === 'left' || edge === 'right' ? plan.cols : plan.rows);
+    if (!max) throw new Error(`上限${PLAN_MAX_SIZE}に達しています。`);
     const values = await this.host.dialog.open('空白の行・列を追加', [{ id: 'count', label: `追加数（最大${max}）`, value: '1', type: 'number', min: 1, max }]);
     if (values) { const before = structuredClone(this.host.document()); addPlanEdge(this.facility()!.floorplan!, edge, Number(values.count)); this.nameCells.clear(); this.editingLabel = null; this.selection = null; this.host.commit(before); }
   }
@@ -284,7 +297,7 @@ export class FloorplanEditor {
     if (action === 'plan-object-finish') { this.editingObject = null; this.host.refresh(); return; }
     if (object && 'writing' in object) {
       if (action === 'plan-object-settings') { await this.objectSettings(object); return; }
-      if (action === 'plan-object-shape') { const before = structuredClone(this.host.document()); object.brushed = true; this.editingObject = object.id; this.tool = 'select'; this.host.commit(before); return; }
+      if (action === 'plan-object-shape') { const before = structuredClone(this.host.document()); object.brushed = true; this.editingObject = object.id; this.brushDivision = 1; this.tool = 'select'; this.host.commit(before); return; }
     }
     if (object && 'origin' in object && !('writing' in object)) {
       if (action === 'plan-station-name' || action === 'plan-station-font') {
@@ -293,7 +306,7 @@ export class FloorplanEditor {
       }
       if (action === 'plan-station-shape') {
         if (!object.brushed) { const values = await this.host.dialog.open('駅の形状をブラシで編集', [], 'ブラシ編集後はアンカーによる拡大・縮小はできなくなります。以後の形状変更はブラシで行ってください。', undefined, 'ブラシ編集を開始'); if (!values) return; const before = structuredClone(this.host.document()); object.brushed = true; this.host.commit(before); }
-        this.editingStation = object.id; this.tool = 'select'; this.host.refresh(); this.host.notify('クリック・ドラッグで形を追加、Shiftで消去。サブガイド単位で編集します。'); return;
+        this.editingStation = object.id; this.brushDivision = 1; this.tool = 'select'; this.host.refresh(); this.host.notify('クリック・ドラッグで形を追加、Shiftで選択サイズを消去。ブラシサイズを選べます。'); return;
       }
     }
     if (action === 'plan-connect') {
@@ -853,10 +866,9 @@ export class FloorplanEditor {
   }
   /** 基準セルへ家具・景観を配置する。@param at 分割座標 @param kind 種類 @returns 完了 */
   private async placeObject(at: Cell, kind: ObjectKind): Promise<void> { const plan = this.plan()!, item = makeObject(kind, Math.floor(at.x / plan.division), Math.floor(at.y / plan.division), plan.division); const issue = objectPlacementError(plan, item); if (issue) throw new Error(issue); await this.objectSettings(item, true); }
-  /** ブラシで占有形状を1セルずつ追加・消去する。@param at 分割座標 @returns なし */
+  /** 選択サイズのブラシで占有形状を追加・消去する。@param at 分割座標 @returns なし */
   private objectStroke(at: Cell): void {
-    const g = this.gesture!, item = this.objectById(g.object!.id)!, plan = this.plan()!, origin = position(item.origin, plan.division), cells = new Set(item.cells), value = key(Math.floor(at.x) - origin.x, Math.floor(at.y) - origin.y);
-    if (g.fine) { if (cells.size > 1) cells.delete(value); } else cells.add(value);
+    const g = this.gesture!, item = this.objectById(g.object!.id)!, plan = this.plan()!, origin = position(item.origin, plan.division), cells = shapeStroke(item.cells, origin, at, plan.division, this.brushDivision, g.fine, plan.cols, plan.rows);
     const candidate = { ...item, cells: [...cells] }; g.notice = objectPlacementError(plan, candidate) ?? undefined; if (!g.notice) { item.cells = candidate.cells; recenterObject(item, plan.division); }
   }
   /** 設置物の移動プレビュー・サイズ・名称位置・ブラシ形状を更新する。移動の配置条件は離した時に判定する。@param at 分割座標 @param g 操作 @returns なし */
@@ -882,10 +894,9 @@ export class FloorplanEditor {
   }
   /** パレットから駅をドロップする。@param event ドロップ @returns なし */
   async drop(event: DragEvent): Promise<void> { const kind = event.dataTransfer?.getData('text/plain'); if (kind === 'storymap:furniture' || kind === 'storymap:landscape') { await this.placeObject(this.at(event), kind.slice(9) as ObjectKind); return; } if (this.plan()?.level === '地下1階') return; if (event.dataTransfer?.getData('text/plain') !== 'storymap:station') return; const at = this.at(event), plan = this.plan()!; if (at.x >= 0 && at.y >= 0 && at.x < plan.cols * plan.division && at.y < plan.rows * plan.division) this.placeStation(at); }
-  /** 駅の形状に1分割セルを追加・消去する。@param at ポインタ位置 @returns なし */
+  /** 選択サイズのブラシで駅の形状を追加・消去する。@param at ポインタ位置 @returns なし */
   private stationStroke(at: Cell): void {
-    const g = this.gesture!, station = this.stationById(g.station!.id), plan = this.plan()!, origin = position(station.origin, plan.division), values = new Set(station.cells), value = key(Math.floor(at.x) - origin.x, Math.floor(at.y) - origin.y);
-    if (g.fine) { if (values.size > 1) values.delete(value); } else values.add(value);
+    const g = this.gesture!, station = this.stationById(g.station!.id), plan = this.plan()!, origin = position(station.origin, plan.division), values = shapeStroke(station.cells, origin, at, plan.division, this.brushDivision, g.fine, plan.cols, plan.rows);
     const candidate = { ...station, cells: [...values] }; g.notice = placementError(landscape(plan), candidate);
     if (!g.notice) { station.cells = candidate.cells; recenterFacility(station, plan.division); }
   }

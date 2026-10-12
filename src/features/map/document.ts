@@ -1,3 +1,4 @@
+import { MAP_CELL_METERS, MAP_MIN_SIZE, MAP_MAX_SIZE, MAP_INITIAL_SIZE } from './limits.ts';
 import { DOCUMENT_VERSION } from '../../models/map.ts';
 import type { Landscape } from '../brush/environment.ts';
 import type { CellKey, Division, Edge, Facility, GridPoint, MapDocument, Paint, StairDirection, Track } from '../../models/map.ts';
@@ -5,10 +6,10 @@ import { cell, center, columnName, key, point, position, rectangle } from '../..
 import { defaultEntrance, refreshEntrances } from '../placed-assets/entrances.ts';
 import { placementError } from '../brush/tracks.ts';
 
-/** 空の地域マップを作成する。@param cols 列数 @param rows 行数 @param meters セル実寸 @param division 分割数 @returns 地域マップ */
-export function createDocument(cols = 50, rows = 50, meters: 5 | 10 | 20 = 5, division: Division = 4): MapDocument {
-  if (!Number.isInteger(cols) || !Number.isInteger(rows) || cols < 16 || rows < 16 || cols > 256 || rows > 256) throw new Error('列数・行数は16〜256の整数で入力してください。');
-  return { version: DOCUMENT_VERSION, name: '新しい地域マップ', cols, rows, cellMeters: meters, division, north: 'top', paint: {}, stairs: {}, tracks: {}, facilities: [], labels: [], objectNames: { furniture: [], landscape: [] }, objectColors: [] };
+/** 空の地域マップを作成する。@param cols 列数 @param rows 行数 @param division 分割数 @returns 地域マップ */
+export function createDocument(cols = MAP_INITIAL_SIZE, rows = MAP_INITIAL_SIZE, division: Division = 4): MapDocument {
+  if (!Number.isInteger(cols) || !Number.isInteger(rows) || cols < MAP_MIN_SIZE || rows < MAP_MIN_SIZE || cols > MAP_MAX_SIZE || rows > MAP_MAX_SIZE) throw new Error(`列数・行数は${MAP_MIN_SIZE}〜${MAP_MAX_SIZE}の整数で入力してください。`);
+  return { version: DOCUMENT_VERSION, name: '新しい地域マップ', cols, rows, cellMeters: MAP_CELL_METERS, division, north: 'top', paint: {}, stairs: {}, tracks: {}, facilities: [], labels: [], objectNames: { furniture: [], landscape: [] }, objectColors: [] };
 }
 /** 施設の占有セルをキャンバス座標へ変換する。@param facility 施設 @param n 分割数 @returns 占有セル */
 export function facilityCells(facility: Facility, n: number): CellKey[] {
@@ -61,7 +62,7 @@ function shiftDocument(doc: MapDocument, axis: 'x' | 'y', threshold: number, del
 /** 端へ空白セルを追加する。@param doc マップ @param edge 追加側 @param count 追加数 @returns なし */
 export function addEdge(doc: MapDocument, edge: Edge, count: number): void {
   const horizontal = edge === 'left' || edge === 'right', field = horizontal ? 'cols' : 'rows';
-  if (!Number.isInteger(count) || count < 1 || doc[field] + count > 256) throw new Error(`追加数は1〜${256 - doc[field]}の整数で入力してください。`);
+  if (!Number.isInteger(count) || count < 1 || doc[field] + count > MAP_MAX_SIZE) throw new Error(`追加数は1〜${MAP_MAX_SIZE - doc[field]}の整数で入力してください。`);
   if (edge === 'left' || edge === 'top') shiftDocument(doc, horizontal ? 'x' : 'y', 0, count);
   doc[field] += count;
 }

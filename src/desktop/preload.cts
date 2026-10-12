@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron';
 
 /** ユーザ指定の保存先へファイルを書き出す。@param content 内容 @param filename 保存名 @param format 形式 @returns 保存完了か、キャンセルならfalse */
-function saveFile(content: string, filename: string, format: 'storymap' | 'png'): Promise<boolean> {
+function saveFile(content: string, filename: string, format: 'storymap' | 'png' | 'zip'): Promise<boolean> {
   return ipcRenderer.invoke('save-file', { content, filename, format });
 }
 /** ネイティブメニューの操作を編集画面へ届ける。@param callback 操作の受け手 @returns なし */

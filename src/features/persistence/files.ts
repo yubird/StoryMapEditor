@@ -1,3 +1,4 @@
+import { MAP_CELL_METERS, MAP_MIN_SIZE, MAP_MAX_SIZE } from '../map/limits.ts';
 import { validObjectColor } from '../placed-assets/objects.ts';
 import { parsePlacedAsset } from '../placed-assets/persistence.ts';
 import { parseFloorplan } from '../floorplan/persistence.ts';
@@ -37,8 +38,8 @@ function readCells(value: unknown, doc: MapDocument, relative = false): CellKey[
 /** JSONを検証して読み込む。@param source JSON文字列 @returns 検証済み地図 */
 export function parseDocument(source: string): MapDocument {
   const raw = object(JSON.parse(source)); if (raw.version !== DOCUMENT_VERSION) throw new Error('対応していない保存形式です。');
-  const cols = integer(raw.cols, 16, 256), rows = integer(raw.rows, 16, 256);
-  if (typeof raw.cellMeters !== 'number' || typeof raw.division !== 'number' || ![5, 10, 20].includes(raw.cellMeters) || ![1, 2, 4].includes(raw.division)) throw new Error('縮尺・分割数が不正です。');
+  const cols = integer(raw.cols, MAP_MIN_SIZE, MAP_MAX_SIZE), rows = integer(raw.rows, MAP_MIN_SIZE, MAP_MAX_SIZE);
+  if (typeof raw.cellMeters !== 'number' || typeof raw.division !== 'number' || raw.cellMeters !== MAP_CELL_METERS || ![1, 2, 4].includes(raw.division)) throw new Error('縮尺・分割数が不正です。');
   const north = raw.north;
   if (typeof north !== 'string' || !['top', 'right', 'bottom', 'left'].includes(north)) throw new Error('北の向きが不正です。');
   const doc: MapDocument = { version: DOCUMENT_VERSION, name: text(raw.name), cols, rows, cellMeters: raw.cellMeters as MapDocument['cellMeters'], division: raw.division as MapDocument['division'], north: north as Edge, paint: {}, stairs: {}, tracks: {}, facilities: [], labels: [], objectNames: { furniture: [], landscape: [] }, objectColors: [] };
@@ -82,7 +83,7 @@ export async function download(blob: Blob, filename: string): Promise<boolean> {
   if (window.desktop) {
     const bytes = new Uint8Array(await blob.arrayBuffer()); let binary = '';
     for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
-    return window.desktop.saveFile(btoa(binary), filename, blob.type === 'image/png' ? 'png' : 'storymap');
+    return window.desktop.saveFile(btoa(binary), filename, blob.type === 'image/png' ? 'png' : blob.type === 'application/zip' ? 'zip' : 'storymap');
   }
   const url = URL.createObjectURL(blob), anchor = document.createElement('a'); anchor.href = url; anchor.download = filename; anchor.click();
   /** 一時URLを解放する。@param なし @returns なし */

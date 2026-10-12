@@ -35,7 +35,7 @@ function reachability(): void {
 test('最後の接続だけで到達不可を検出し、複数階と一階分を区別する', reachability);
 /** 上層側床の復元・遮蔽物の移動拒否を確認する。@param なし @returns なし */
 function moving(): void {
-  const root = rootPlan(), c = ladder(1, 2, 3); root.floors['3,6'] = 'wood'; installConnection(root, c); floorAt(root, 2)!.floors['8,6'] = 'tatami'; root.floors['8,6'] = 'stone';
+  const root = rootPlan(); addPlanEdge(root, 'right', 4); addPlanEdge(root, 'bottom', 4); const c = ladder(1, 2, 3); root.floors['3,6'] = 'wood'; installConnection(root, c); floorAt(root, 2)!.floors['8,6'] = 'tatami'; root.floors['8,6'] = 'stone';
   const moved = moveConnection(root, c.id, { x: 8, y: 6 }); assert.equal(moved.floors['3,6'], 'wood'); assert.equal(moved.floors['8,6'], 'stone'); assert.equal(floorAt(moved, 2)!.floors['8,6'], 'hole'); removeConnection(moved, c.id); assert.equal(floorAt(moved, 2)!.floors['8,6'], 'tatami');
   const fine = changePlanDivision(root, 4); floorAt(fine, 2)!.walls.push({ id: 'obstacle', kind: 'wall', start: point(33, 24, 4), end: point(33, 28, 4) }); const before = structuredClone(fine); assert.throws(blocked, /遮蔽物/); assert.deepEqual(fine, before);
   /** 壁のある上層へ移動を試す。@param なし @returns なし */
@@ -44,7 +44,7 @@ function moving(): void {
 test('上層接続の移動は両階の床を維持し、遮蔽物で無変更', moving);
 /** 階別名称と全階の分割・行列・敷地追従・保存を確認する。@param なし @returns なし */
 function transforms(): void {
-  const root = rootPlan(), c = ladder(1, 2, 3); root.floors['3,6'] = 'wood'; installConnection(root, c);
+  const root = rootPlan(); addPlanEdge(root, 'right', 4); addPlanEdge(root, 'bottom', 4); const c = ladder(1, 2, 3); root.floors['3,6'] = 'wood'; installConnection(root, c);
   for (const plan of [root, floorAt(root, 2)!]) plan.labels = [{ id: crypto.randomUUID(), name: `${plan.level}注釈`, cells: ['18,18'], label: point(18.5, 18.5, 1), fontSize: 18 }];
   assert.deepEqual(parseFloorplan(root), root); const fine = changePlanDivision(root, 4); addPlanEdge(fine, 'left', 2); assert.equal(floorAt(fine, 2)!.cols, fine.cols); assert.equal(floorAt(fine, 2)!.labels![0].label.X, 20);
   deletePlanLine(fine, 'x', 0); deletePlanLine(fine, 'x', 0); assert.deepEqual(changePlanDivision(fine, 1), root); assert.throws(occupiedName, /名称範囲/);
