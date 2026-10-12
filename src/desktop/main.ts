@@ -10,7 +10,7 @@ const appIcon = app.isPackaged ? join(process.resourcesPath, 'app-icon.png') : f
 function createWindow(): void {
   const window = new BrowserWindow({
     width: 1360, height: 900, minWidth: 960, minHeight: 640,
-    title: 'StoryMapEditor', backgroundColor: '#202328', icon: appIcon,
+    title: 'StoryMapEditor-LOD', backgroundColor: '#202328', icon: appIcon,
     webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, preload: fileURLToPath(new URL('./preload.cjs', import.meta.url)) },
   });
   window.webContents.setWindowOpenHandler(rejectWindow);
@@ -43,9 +43,9 @@ function ready(): void {
   app.dock?.setIcon(appIcon);
   ipcMain.handle('save-file', saveFile);
   ipcMain.on('editor-state', commandState);
-  app.setAboutPanelOptions({ applicationName: 'StoryMapEditor', applicationVersion: app.getVersion(), version: 'Alpha 7', iconPath: appIcon });
+  app.setAboutPanelOptions({ applicationName: 'StoryMapEditor-LOD', applicationVersion: app.getVersion(), version: 'Alpha 7 / LOD比較版', iconPath: appIcon });
   Menu.setApplicationMenu(Menu.buildFromTemplate([
-    { label: 'StoryMapEditor', submenu: [{ role: 'about' }, { type: 'separator' }, { role: 'quit' }] },
+    { label: 'StoryMapEditor-LOD', submenu: [{ role: 'about' }, { type: 'separator' }, { role: 'quit' }] },
     { label: 'ファイル', submenu: [{ id: 'new', label: '新規マップ', accelerator: 'CmdOrCtrl+N', click: menuCommand.bind(null, 'new') }, { id: 'open', label: '開く', accelerator: 'CmdOrCtrl+O', click: menuCommand.bind(null, 'open') }, { id: 'save', label: '保存', enabled: false, accelerator: 'CmdOrCtrl+S', click: menuCommand.bind(null, 'save') }, { type: 'separator' }, { id: 'export', label: 'PNG出力', enabled: false, accelerator: 'CmdOrCtrl+Shift+E', click: menuCommand.bind(null, 'export') }, { type: 'separator' }, { role: 'close' }] },
     { label: '編集', submenu: [{ id: 'undo', label: '戻す', enabled: false, accelerator: 'CmdOrCtrl+Z', click: menuCommand.bind(null, 'undo') }, { id: 'redo', label: 'やり直す', enabled: false, accelerator: 'CmdOrCtrl+Shift+Z', click: menuCommand.bind(null, 'redo') }, { id: 'rename', label: 'マップ名を変更', enabled: false, click: menuCommand.bind(null, 'rename') }, { type: 'separator' }, { id: 'add-left', label: '左に列を追加', enabled: false, click: menuCommand.bind(null, 'add-left') }, { id: 'add-right', label: '右に列を追加', enabled: false, click: menuCommand.bind(null, 'add-right') }, { id: 'add-top', label: '上に行を追加', enabled: false, click: menuCommand.bind(null, 'add-top') }, { id: 'add-bottom', label: '下に行を追加', enabled: false, click: menuCommand.bind(null, 'add-bottom') }, { type: 'separator' }, { role: 'cut' }, { id: 'copy', label: 'コピー', enabled: false, accelerator: 'CmdOrCtrl+C', click: menuCommand.bind(null, 'copy') }, { id: 'paste', label: 'ペースト', enabled: false, accelerator: 'CmdOrCtrl+V', click: menuCommand.bind(null, 'paste') }, { id: 'select-all', label: 'すべて選択', enabled: false, accelerator: 'CmdOrCtrl+A', click: menuCommand.bind(null, 'select-all') }] },
     { label: '表示', submenu: [{ role: 'toggleDevTools' }, { role: 'togglefullscreen' }] },
@@ -68,6 +68,7 @@ function commandState(event: Electron.IpcMainEvent, state: unknown): void {
 function activate(): void { if (BrowserWindow.getAllWindows().length === 0) createWindow(); }
 /** 最後の編集ウィンドウを閉じたら、Macでもアプリを終了する。@param なし @returns なし */
 function closeAll(): void { app.quit(); }
-app.setName('StoryMapEditor');
+app.setName('StoryMapEditor-LOD');
+app.setPath('userData', join(app.getPath('appData'), 'StoryMapEditor-LOD'));
 void app.whenReady().then(ready);
 app.on('window-all-closed', closeAll);

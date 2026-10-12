@@ -53,7 +53,7 @@ function quitApp({ app, BrowserWindow }: typeof import('electron')): void {
 async function nativeWorkflow(): Promise<void> {
   const env: Record<string, string> = {};
   for (const [key, value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
-  const application = await _electron.launch({ executablePath: 'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor', env });
+  const application = await _electron.launch({ executablePath: 'release/StoryMapEditor-LOD-darwin-arm64/StoryMapEditor-LOD.app/Contents/MacOS/StoryMapEditor-LOD', env });
   const nativeProcess = application.process();
   try {
     const page = await application.firstWindow(); await expect(page.locator('.brand')).toHaveCount(0); const initialMenus = await application.evaluate(menuStatus); expect(initialMenus.labels).toContain('ファイル'); expect(initialMenus.labels).toContain('編集'); expect(initialMenus.save).toBe(false);

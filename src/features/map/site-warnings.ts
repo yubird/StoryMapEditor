@@ -1,5 +1,6 @@
+import { shapeBounds } from '../placed-assets/shape-bounds.ts';
 import type { MapDocument } from '../../models/map.ts';
-import { bounds, position } from '../../utils/grid.ts';
+import { position } from '../../utils/grid.ts';
 import { exceedsSiteLimit, SITE_LIMIT_MESSAGE } from '../floorplan/site-limits.ts';
 
 /** 表示中の超過施設へ警告と説明を配置する。保存・PNGには含めない。@param layer 表示レイヤー @param doc 地域 @param scale 基準セルの画素数 @param ox 横原点 @param oy 縦原点 @param width 表示幅 @param height 表示高さ @returns なし */
@@ -7,7 +8,7 @@ export function renderSiteWarnings(layer: HTMLElement, doc: MapDocument, scale: 
   layer.replaceChildren();
   for (const facility of doc.facilities) {
     if (!exceedsSiteLimit(doc, facility)) continue;
-    const area = bounds(facility.cells), origin = position(facility.origin, doc.division), step = scale / doc.division;
+    const area = shapeBounds(facility.cells), origin = position(facility.origin, doc.division), step = scale / doc.division;
     const x = ox + (origin.x + area.x) * step, y = oy + (origin.y + area.y) * step;
     if (x + area.width * step < 32 || y + area.height * step < 32 || x > width - 24 || y > height - 24) continue;
     const marker = document.createElement('span'); marker.className = 'site-warning'; marker.dataset.facilityId = facility.id;

@@ -1,0 +1,26 @@
+{
+  "baselineCommit": "042c0b1",
+  "note": "同一マシンで順次実行。再描画CPU時間と40フレームの往復パン間隔。初回縮小画像生成は別途発生。",
+  "reports": [
+    {
+      "name": "StoryMapEditor",
+      "zoom": "0.5%",
+      "loadMs": 10900.105416,
+      "redrawMedianMs": 668.5999999642372,
+      "redrawP95Ms": 713.6999999880791,
+      "panMedianMs": 650.6999999999971,
+      "panP95Ms": 699.8000000000029,
+      "dpr": 1
+    },
+    {
+      "name": "StoryMapEditor-LOD",
+      "zoom": "0.5%",
+      "loadMs": 11131.047249999996,
+      "redrawMedianMs": 0.5,
+      "redrawP95Ms": 0.699999988079071,
+      "panMedianMs": 16.69999999999891,
+      "panP95Ms": 17.399999999999636,
+      "dpr": 1
+    }
+  ]
+}

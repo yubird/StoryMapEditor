@@ -84,6 +84,7 @@ export function drawStairs(ctx: CanvasRenderingContext2D, doc: Pick<MapDocument,
 export function drawDocument(ctx: CanvasRenderingContext2D, doc: MapDocument, scale: number, ox: number, oy: number, grid: boolean): void {
   const step = scale / doc.division;
   ctx.fillStyle = '#fffef9'; ctx.fillRect(ox, oy, doc.cols * scale, doc.rows * scale);
+  if (grid && scale < 2) { drawOverview(ctx, doc, scale, ox, oy); return; }
   const transform = ctx.getTransform(), width = ctx.canvas.width / Math.abs(transform.a || 1), height = ctx.canvas.height / Math.abs(transform.d || 1);
   const area = { x: -ox / scale - 1, y: -oy / scale - 1, width: width / scale + 2, height: height / scale + 2 };
   const index = mapBlocks(doc); index.sync(); const visible = index.view(area);
@@ -130,6 +131,44 @@ interface BlockImage { canvas: HTMLCanvasElement; revision: number; pixels: numb
 const blockImages = new Map<MapBlock, BlockImage>();
 const MAX_CACHE_BYTES = 32 * 1024 * 1024;
 let cacheBytes = 0;
+
+interface OverviewImage {
+  canvas: HTMLCanvasElement; cols: number; rows: number; division: number;
+  blocks: Map<MapBlock, number>; assets: string; shapes: Facility['cells'][];
+}
+/** 文書ごとの縮小画像。最大2048²画素（16MiB）で、文書解放時に破棄する。 */
+const overviews = new WeakMap<MapDocument, OverviewImage>();
+/** 低倍率では地形と施設の外接矩形を一枚の画像へまとめ、パンとズームで再利用する。@param ctx 描画先 @param doc 文書 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @returns なし */
+function drawOverview(ctx: CanvasRenderingContext2D, doc: MapDocument, scale: number, ox: number, oy: number): void {
+  const index = mapBlocks(doc); index.sync();
+  let assets = '';
+  for (const facility of doc.facilities) {
+    const p = position(facility.origin, doc.division);
+    assets += `${facility.id}:${p.x},${p.y}:${facility.cells.length}:${facility.kind}:${facility.appeared};`;
+  }
+  let image = overviews.get(doc);
+  let dirty = !image || image.cols !== doc.cols || image.rows !== doc.rows || image.division !== doc.division || image.assets !== assets || image.blocks.size !== index.blocks.size || image.shapes.length !== doc.facilities.length;
+  if (!dirty && image) {
+    for (const block of index.blocks.values()) if (image.blocks.get(block) !== block.revision) { dirty = true; break; }
+    for (let i = 0; i < doc.facilities.length; i++) if (image.shapes[i] !== doc.facilities[i].cells) { dirty = true; break; }
+  }
+  if (dirty) {
+    const canvas = image?.canvas ?? document.createElement('canvas'); canvas.width = doc.cols; canvas.height = doc.rows;
+    const tile = canvas.getContext('2d')!; tile.fillStyle = '#fffef9'; tile.fillRect(0, 0, doc.cols, doc.rows);
+    const blocks = new Map<MapBlock, number>();
+    for (const block of index.blocks.values()) { drawMapBlock(tile, block, doc.division, index.size, 1, 0, 0); blocks.set(block, block.revision); }
+    const shapes: Facility['cells'][] = [];
+    for (const facility of doc.facilities) {
+      shapes.push(facility.cells);
+      const b = bounds(facility.cells), p = position(facility.origin, doc.division), x = (p.x + b.x) / doc.division, y = (p.y + b.y) / doc.division;
+      tile.fillStyle = facility.kind === 'station' ? STATION_COLOR : facility.appeared ? '#efb283' : '#fff';
+      tile.fillRect(x, y, b.width / doc.division, b.height / doc.division);
+      tile.strokeStyle = '#60645b'; tile.lineWidth = 1; tile.strokeRect(x, y, b.width / doc.division, b.height / doc.division);
+    }
+    image = { canvas, cols: doc.cols, rows: doc.rows, division: doc.division, blocks, assets, shapes }; overviews.set(doc, image);
+  }
+  ctx.drawImage(image!.canvas, ox, oy, doc.cols * scale, doc.rows * scale);
+}
 /** 変更ブロックだけ画像を生成し、表示移動では再利用する。@param ctx 描画先 @param block ブロック @param division 分割数 @param size 基準セルの辺長 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @returns なし */
 function drawMapBlock(ctx: CanvasRenderingContext2D, block: MapBlock, division: Division, size: number, scale: number, ox: number, oy: number): void {
   const pixels = Math.min(1024, Math.max(16, 2 ** Math.ceil(Math.log2(size * scale * Math.abs(ctx.getTransform().a || 1)))));
