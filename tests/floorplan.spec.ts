@@ -325,6 +325,9 @@ async function registrationWorkflow({ page }: { page: Page }): Promise<void> {
   await page.getByRole('button', { name: '部屋を設定', exact: true }).click(); await clickCell(page, 9, 9); await page.screenshot({ path: 'test-results/room-registration.png' }); await page.getByRole('dialog').getByRole('button', { name: 'キャンセル' }).click(); expect((await saved(page)).facilities[0].floorplan!.rooms).toHaveLength(0);
   await setRoom(page, 9, 9, '床なしの部屋'); await page.getByRole('button', { name: '部屋名を変更', exact: true }).click(); await page.getByRole('dialog').locator('input[name=name]').fill('客間'); await confirm(page);
   const original = (await saved(page)).facilities[0].floorplan!; expect(original.floors).toEqual({}); expect(original.rooms[0].name).toBe('客間');
+  await expect(page.locator('#selection-info')).toContainText('1㎡\n江戸間なら おおよそ0.6畳\n京間なら おおよそ0.5畳');
+  expect((await saved(page)).facilities[0].floorplan).toEqual(original);
+
   await page.getByRole('button', { name: '部屋の設定を解除', exact: true }).click(); const released = (await saved(page)).facilities[0].floorplan!; expect(released.rooms).toHaveLength(0); expect(released.walls).toEqual(original.walls);
   await page.getByRole('button', { name: '戻す', exact: true }).click(); expect((await saved(page)).facilities[0].floorplan).toEqual(original);
   await page.keyboard.down('Meta'); await page.keyboard.down('Shift'); await drag(page, [9.5, 9.5], [17.5, 9.5]); await page.keyboard.up('Shift'); await page.keyboard.up('Meta');
@@ -408,3 +411,30 @@ async function fixtureSubtools({ page }: { page: Page }): Promise<void> {
   plan = (await saved(page)).facilities[0].floorplan!; expect(plan.fixtures[0].materialId).toBe('full-shoji-window'); expect(plan.fixtures[1].materialId).toBe('lattice-window'); await expect(windowTool).toHaveAttribute('data-material', 'lattice-window');
 }
 test('建具の長押し素材メニュー・キーボード・連続配置・種類別記憶・既設変更', fixtureSubtools);
+
+/** 壁の全削除・部分削除・消しゴムで崩れた部屋を確認解除し、取消と履歴を確認する。@param fixture 画面 @returns 検証完了 */
+async function invalidRoomWorkflow({ page }: { page: Page }): Promise<void> {
+  for (const mode of ['delete', 'segment', 'erase'] as const) {
+    await begin(page); await confirm(page); await page.getByRole('button', { name: '壁を描く', exact: true }).click();
+    for (const [a, b] of [[[8, 8], [16, 8]], [[16, 8], [16, 12]], [[16, 12], [8, 12]], [[8, 12], [8, 8]], [[12, 8], [12, 12]], [[20, 8], [24, 8]], [[24, 8], [24, 12]], [[24, 12], [20, 12]], [[20, 12], [20, 8]]] as [number[], number[]][]) await drag(page, a as [number, number], b as [number, number]);
+    await page.getByRole('button', { name: '板張り', exact: true }).click(); await clickCell(page, 9, 9);
+    await setRoom(page, 9, 9, '左室'); await setRoom(page, 13, 9, '右室'); await setRoom(page, 21, 9, '別室');
+    const original = (await saved(page)).facilities[0].floorplan!;
+    await removeSharedWall(); await expect(page.getByRole('dialog')).toContainText('部屋の設定を解除'); await expect(page.getByRole('dialog')).toContainText('左室'); await expect(page.getByRole('dialog')).toContainText('右室'); await expect(page.getByRole('dialog')).not.toContainText('別室');
+    await page.getByRole('dialog').getByRole('button', { name: 'キャンセル', exact: true }).click(); expect((await saved(page)).facilities[0].floorplan).toEqual(original);
+    await removeSharedWall(); await page.getByRole('dialog').getByRole('button', { name: '設定を解除して続ける', exact: true }).click();
+    const changed = (await saved(page)).facilities[0].floorplan!; expect(changed.rooms).toHaveLength(1); expect(changed.rooms[0].name).toBe('別室'); expect(changed.floors).toEqual(original.floors);
+    await page.getByRole('button', { name: '戻す', exact: true }).click(); expect((await saved(page)).facilities[0].floorplan).toEqual(original);
+    await page.getByRole('button', { name: 'やり直す', exact: true }).click(); expect((await saved(page)).facilities[0].floorplan).toEqual(changed);
+    /** 試験経路に応じて共有壁を削除する。@param なし @returns 操作完了 */
+    async function removeSharedWall(): Promise<void> {
+      if (mode === 'erase') { await chooseErase(page, 'walls'); await clickCell(page, 12, 10); }
+      else {
+        await page.getByRole('button', { name: '選択・編集', exact: true }).click();
+        await page.locator('#map-canvas').click({ position: { x: 32 + 12 * 8, y: 32 + 10 * 8 }, modifiers: mode === 'segment' ? ['Shift'] : [] });
+        if (mode === 'delete') await page.getByRole('button', { name: '選択した対象を削除', exact: true }).click();
+      }
+    }
+  }
+}
+test('壁の削除で共有する部屋を確認解除・影響のない部屋と床を保持・取消とUndo／Redo', invalidRoomWorkflow);

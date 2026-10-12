@@ -1,3 +1,4 @@
+import { canPlaceConnection } from '../features/floorplan/levels.ts';
 import { COMMANDS, EDGE_COMMANDS, type EditorCommand } from '../models/commands.ts';
 import { decorateTools } from '../components/tool-icons.ts';
 import { eraserControls, type EraseTarget } from '../components/eraser-controls.ts';
@@ -5,7 +6,7 @@ import { VIEW_MARGIN } from '../features/canvas/viewport.ts';
 import { terrainPalette, railwayPalette, placementPalette } from '../components/environment-tools.ts';
 import { isEnvironmentTool, paintEnvironment } from '../features/brush/environment.ts';
 import { FloorplanEditor, PLAN_PALETTE } from '../features/floorplan/editor.ts';
-import { drawFloorplan, drawRoomPreview, drawRoomRegion } from '../features/floorplan/render.ts';
+import { drawFloorplan, drawLevelConnections, drawRoomPreview, drawRoomRegion } from '../features/floorplan/render.ts';
 import './style.css';
 import { InputDialog } from '../components/dialog.ts';
 import { type Cell, type CellKey, type Division, type Edge, type Facility, type MapDocument, type NameRange, type Tool } from '../models/map.ts';
@@ -212,7 +213,7 @@ class Editor {
     element<HTMLSelectElement>('#north').value = this.doc.north;
     element<HTMLButtonElement>('#undo').disabled = !this.created || !this.history.canUndo(); element<HTMLButtonElement>('#redo').disabled = !this.created || !this.history.canRedo();
     for (const button of document.querySelectorAll<HTMLElement>('[data-tool]')) button.classList.toggle('active', button.dataset.tool === this.tool && !this.editingFacility);
-    element('#operation-note').textContent = plan ? '敷地・床はブラシで編集。壁・塀はドラッグで描き、選択した終点アンカーで長さを変更。選択・編集でCommand＋ドラッグすると建具も追従して移動。閉塞範囲を「部屋を設定」で登録。Command＋Shift＋室内ドラッグで部屋を移動・コピー。カットは交点で2本に分割。選択・壁・塀ツールでShift＋クリックするとサブガイド1区間を削除。戸・窓は壁、門は塀の上で始点から終点へドラッグして配置。Deleteで選択要素を削除。マップ名をクリックすると戻ります。' : '見出しクリックで行・列選択。Deleteまたは右クリックで削除。選択・編集で施設・駅を通常ドラッグすると移動。Shift併用でサブガイド単位。Command＋ドラッグで名称だけ移動。右クリック「間取りの編集」で1階を開きます。';
+    element('#operation-note').textContent = plan?.level === '地下1階' ? '「掘る」で1階敷地内の空間を広げ、「埋める」で壁・戸・床を含めて埋めます。残っている階段・梯子と出口の範囲は埋められません。壁は掘った空間の内側・境界にドラッグして描き、戸は壁上でドラッグして配置します。階段・梯子を選択して撤去できます。最後の接続を撤去すると、警告の確認後に地下構造をすべて削除します。操作ペインの「1階」「地下1階」で階層を切り替えます。' : plan ? '敷地・床はブラシで編集。壁・塀はドラッグで描き、選択した終点アンカーで長さを変更。選択・編集でCommand＋ドラッグすると建具も追従して移動。閉塞範囲を「部屋を設定」で登録。Command＋Shift＋室内ドラッグで部屋を移動・コピー。カットは交点で2本に分割。選択・壁・塀ツールでShift＋クリックするとサブガイド1区間を削除。戸・窓は壁、門は塀の上で始点から終点へドラッグして配置。Deleteで選択要素を削除。マップ名をクリックすると戻ります。' : '見出しクリックで行・列選択。Deleteまたは右クリックで削除。選択・編集で施設・駅を通常ドラッグすると移動。Shift併用でサブガイド単位。Command＋ドラッグで名称だけ移動。右クリック「間取りの編集」で1階を開きます。';
     element<HTMLSelectElement>('#objects').parentElement!.hidden = !!plan;
     this.updateBrushControls(); if (plan) this.floorplan.update(); else this.inspector(); this.render();
   }
@@ -253,14 +254,14 @@ class Editor {
   private updateBrushControls(): void {
     const plan = this.floorplan.plan(), tool = plan ? this.floorplan.tool : this.tool;
     const shape = !!this.editingFacility || !!this.floorplan.editingStation;
-    const brush = shape || isEnvironmentTool(tool) || tool === 'stairs' || tool === 'name-brush' || tool === 'site' || tool === 'walkable' || tool.startsWith('floor-');
+    const brush = shape || isEnvironmentTool(tool) || tool === 'stairs' || tool === 'name-brush' || tool === 'site' || tool === 'dig' || tool === 'fill' || tool === 'walkable' || tool.startsWith('floor-');
     element('#brush-controls').hidden = !this.created || !brush;
     element('#size-controls').hidden = shape || tool === 'stairs';
     element('#stairs-controls').hidden = tool !== 'stairs';
     element('#erase-controls').hidden = tool !== 'erase' || shape;
     const active = document.querySelector<HTMLButtonElement>(plan ? `[data-plan-tool="${tool}"]` : `[data-tool="${tool}"]`);
     element('#active-tool-name').textContent = shape ? '形状ブラシ（Shiftで消去）' : active?.getAttribute('aria-label') ?? '';
-    element('#erase-targets').innerHTML = eraserControls(plan ? ['terrain', 'tracks', 'site', 'floors', 'walkable', 'walls', 'entrance-main', 'entrance-secondary'] : ['terrain', 'tracks', 'stairs'], plan ? this.floorplan.eraseTargets : this.eraseTargets);
+    element('#erase-targets').innerHTML = eraserControls(plan ? plan.level === '地下1階' ? ['excavation', 'floors', 'walkable', 'walls', 'connections'] : ['terrain', 'tracks', 'site', 'floors', 'walkable', 'walls', 'connections', 'entrance-main', 'entrance-secondary'] : ['terrain', 'tracks', 'stairs'], plan ? this.floorplan.eraseTargets : this.eraseTargets);
     if (plan) {
       this.floorplan.brushDivision = Math.min(this.floorplan.brushDivision, plan.division) as Division;
       const slider = element<HTMLInputElement>('#brush-size'); slider.value = String(Math.log2(this.floorplan.brushDivision)); slider.setAttribute('aria-valuetext', this.floorplan.brushDivision === 1 ? '大きいブラシ' : this.floorplan.brushDivision === 2 ? '中くらいのブラシ' : '細かいブラシ');
@@ -315,7 +316,9 @@ class Editor {
       this.extent.style.width = `${plan.cols * this.scale() + 64 + VIEW_MARGIN * 2}px`; this.extent.style.height = `${plan.rows * this.scale() + 64 + VIEW_MARGIN * 2}px`;
       this.canvas.style.width = `${width}px`; this.canvas.style.height = `${height}px`; this.canvas.width = Math.round(width * dpr); this.canvas.height = Math.round(height * dpr);
       const ctx = this.context; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#202328'; ctx.fillRect(0, 0, width, height);
-      drawFloorplan(ctx, plan, this.scale(), 32 + VIEW_MARGIN - this.stage.scrollLeft, 32 + VIEW_MARGIN - this.stage.scrollTop, true, this.floorplan.selection && 'id' in this.floorplan.selection ? this.floorplan.selection.id : undefined, this.floorplan.gesture?.wall, this.floorplan.gesture?.fixture, this.floorplan.tool === 'walkable');
+      drawFloorplan(ctx, plan, this.scale(), 32 + VIEW_MARGIN - this.stage.scrollLeft, 32 + VIEW_MARGIN - this.stage.scrollTop, true, this.floorplan.selection && 'id' in this.floorplan.selection ? this.floorplan.selection.id : undefined, this.floorplan.gesture?.wall, this.floorplan.gesture?.fixture, this.floorplan.tool === 'walkable', this.floorplan.facility()!.floorplan!.connections, this.floorplan.reference());
+      if (this.floorplan.gesture?.mode === 'connection-move') drawLevelConnections(ctx, [this.floorplan.gesture.connection!], this.scale(), 32 + VIEW_MARGIN - this.stage.scrollLeft, 32 + VIEW_MARGIN - this.stage.scrollTop, plan.level === '地下1階', true, !this.floorplan.gesture.notice);
+      if (this.floorplan.connectionPreview) drawLevelConnections(ctx, [this.floorplan.connectionPreview], this.scale(), 32 + VIEW_MARGIN - this.stage.scrollLeft, 32 + VIEW_MARGIN - this.stage.scrollTop, false, true, canPlaceConnection(this.floorplan.facility()!.floorplan!, this.floorplan.connectionPreview));
       if (this.floorplan.roomRegionPreview) drawRoomRegion(ctx, this.floorplan.roomRegionPreview, this.scale(), plan.division, 32 + VIEW_MARGIN - this.stage.scrollLeft, 32 + VIEW_MARGIN - this.stage.scrollTop);
       if (this.floorplan.roomPreview) drawRoomPreview(ctx, this.floorplan.roomPreview, this.scale(), 32 + VIEW_MARGIN - this.stage.scrollLeft, 32 + VIEW_MARGIN - this.stage.scrollTop);
       drawRulers(ctx, plan, this.scale(), this.stage.scrollLeft - VIEW_MARGIN, this.stage.scrollTop - VIEW_MARGIN, width, height);
@@ -455,7 +458,7 @@ class Editor {
   private exportPNG(): void {
     const plan = this.floorplan.plan(), filename = `${this.doc.name}${plan ? `-${this.floorplan.facility()!.name}-${plan.level}` : ''}.png`; if (plan) {
       const canvas = document.createElement('canvas'), footer = 48, scale = Math.min(32, 4096 / plan.cols, (4096 - footer) / plan.rows), height = Math.round(plan.rows * scale); canvas.width = Math.round(plan.cols * scale); canvas.height = height + footer;
-      const ctx = canvas.getContext('2d')!; drawFloorplan(ctx, plan, scale, 0, 0, false); ctx.fillStyle = '#fffef9'; ctx.fillRect(0, height, canvas.width, footer); drawNorth(ctx, this.doc.north, 16, height + footer / 2); canvas.toBlob(this.pngReady.bind(this, filename), 'image/png'); return;
+      const ctx = canvas.getContext('2d')!; drawFloorplan(ctx, plan, scale, 0, 0, false, undefined, undefined, undefined, false, this.floorplan.facility()!.floorplan!.connections); ctx.fillStyle = '#fffef9'; ctx.fillRect(0, height, canvas.width, footer); drawNorth(ctx, this.doc.north, 16, height + footer / 2); canvas.toBlob(this.pngReady.bind(this, filename), 'image/png'); return;
     }
     const canvas = document.createElement('canvas'), footer = 48, scale = Math.min(32, 4096 / this.doc.cols, (4096 - footer) / this.doc.rows), mapHeight = Math.round(this.doc.rows * scale);
     canvas.width = Math.round(this.doc.cols * scale); canvas.height = mapHeight + footer;

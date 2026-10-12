@@ -69,6 +69,7 @@ function resample(source: Partial<Record<CellKey, string>>, oldN: number, newN: 
 }
 /** 間取りの分割を変更し、全形状・接続位置を保つ。@param plan 元間取り @param n 新分割 @returns 変更後の間取り */
 export function changePlanDivision(plan: Floorplan, n: Division): Floorplan {
+  if (n === 1) for (const connection of plan.connections ?? []) if (connection.width === 0.5) throw new Error('半幅の階段・梯子があるため分割1に変更できません。');
   const next = structuredClone(plan), old = plan.division, site: Partial<Record<CellKey, string>> = {};
   for (const value of plan.site) site[value] = 'site';
   next.site = Object.keys(resample(site, old, n)) as CellKey[]; next.floors = resample(plan.floors, old, n) as Floorplan['floors'];
@@ -90,10 +91,19 @@ export function changePlanDivision(plan: Floorplan, n: Division): Floorplan {
     if (!Number.isInteger(x) || !Number.isInteger(y)) throw new Error(`列${columnName(Math.max(0, item[field].X))}、行${Math.max(0, item[field].Y) + 1}に再配置不可のアセットがあります。`);
     item[field] = point(x, y, n);
   }
+  for (const connection of next.connections ?? []) connection.previousFloors = resample(connection.previousFloors, old, n) as typeof connection.previousFloors;
+  if (plan.basement) next.basement = changePlanDivision(plan.basement, n);
   next.division = n; refreshPlanEntrances(next); return next;
 }
 /** 行列変更に合わせてセル・壁・接続位置を移す。@param plan 間取り @param axis 軸 @param threshold 移動開始m @param delta 移動量m @returns なし */
 function shiftPlan(plan: Floorplan, axis: 'x' | 'y', threshold: number, delta: number): void {
+  if (plan.basement) shiftPlan(plan.basement, axis, threshold, delta);
+  for (const connection of plan.connections ?? []) {
+    if (connection.origin[axis] >= threshold) connection.origin[axis] += delta;
+    const saved: typeof connection.previousFloors = {};
+    for (const [value, floor] of Object.entries(connection.previousFloors)) { const at = cell(value as CellKey); if (at[axis] >= threshold * plan.division) at[axis] += delta * plan.division; saved[key(at.x, at.y)] = floor; }
+    connection.previousFloors = saved;
+  }
   const site: CellKey[] = [], floors: Floorplan['floors'] = {};
   for (const value of plan.site) { const at = cell(value); if (at[axis] >= threshold * plan.division) at[axis] += delta * plan.division; site.push(key(at.x, at.y)); }
   for (const [value, state] of Object.entries(plan.floors)) { const at = cell(value as CellKey); if (at[axis] >= threshold * plan.division) at[axis] += delta * plan.division; floors[key(at.x, at.y)] = state; }
@@ -114,7 +124,7 @@ export function addPlanEdge(plan: Floorplan, edge: Edge, count: number): void {
   const field = edge === 'left' || edge === 'right' ? 'cols' : 'rows';
   if (!Number.isInteger(count) || count < 1 || plan[field] + count > 256) throw new Error('行・列の上限は256です。');
   if (edge === 'left' || edge === 'top') shiftPlan(plan, edge === 'left' ? 'x' : 'y', 0, count);
-  plan[field] += count;
+  plan[field] += count; if (plan.basement) plan.basement[field] += count;
 }
 /** 何も属していない行列を削除する。@param plan 間取り @param axis 軸 @param index 基準番号 @returns なし */
 export function deletePlanLine(plan: Floorplan, axis: 'x' | 'y', index: number): void {
@@ -129,7 +139,7 @@ export function deletePlanLine(plan: Floorplan, axis: 'x' | 'y', index: number):
     if (Math.min(a, b) <= index + 1 && Math.max(a, b) >= index) throw new Error('壁・塀があるため削除できません。境界上の壁も隣接する行・列に属します。');
   }
   for (const entrance of plan.entrances) if (entrance[axis] !== null && entrance[axis]! >= index && entrance[axis]! <= index + 1) throw new Error('出入り口があるため削除できません。');
-  shiftPlan(plan, axis, index + 1, -1); plan[field]--;
+  shiftPlan(plan, axis, index + 1, -1); plan[field]--; if (plan.basement) plan.basement[field]--;
 }
 /** 壁への最近点と距離を求める。@param wall 壁 @param at 位置 @param n 分割数 @returns 最近点、始点からの距離、距離の二乗 */
 export function projectWall(wall: PlanWall, at: Cell, n: number): { at: Cell; offset: number; distance: number } {

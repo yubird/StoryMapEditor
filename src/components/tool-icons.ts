@@ -2,12 +2,12 @@ import { COMMANDS } from '../models/commands.ts';
 import { ToolTooltip } from './tool-tooltip.ts';
 
 const assets = import.meta.glob<string>('../assets/tabler/*.svg', { query: '?raw', import: 'default', eager: true });
-const badges: Record<string, string> = { road: '主', street: '副', 'track-double': '2' };
+const badges: Record<string, string> = { fill: '埋', road: '主', street: '副', 'track-double': '2' };
 const icons: Record<string, string> = {
   select: 'pointer', erase: 'eraser', room: 'square-dashed', cut: 'scissors', 'plan-connect': 'link',
   road: 'road', street: 'road', water: 'droplet', forest: 'trees', earth: 'grain', stone: 'wall',
   track: 'track', 'track-double': 'track', stairs: 'stairs', facility: 'building-community', station: 'train',
-  site: 'border-outer', 'floor-wood': 'texture', 'floor-tatami': 'border-all', 'floor-earth': 'grain', 'floor-stone': 'wall', walkable: 'walk',
+  dig: 'shovel', fill: 'shovel', ladder: 'ladder', 'level-stairs': 'stairs', site: 'border-outer', 'floor-wood': 'texture', 'floor-tatami': 'border-all', 'floor-earth': 'grain', 'floor-stone': 'wall', walkable: 'walk',
   wall: 'border-outer', fence: 'fence', door: 'door', gate: 'building-arch', window: 'window',
   name: 'square-dashed', 'name-brush': 'brush', 'make-name': 'tag', 'clear-range': 'x',
 };
