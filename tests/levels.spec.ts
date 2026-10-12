@@ -87,30 +87,35 @@ async function multipleConnections({ page }: { page: Page }): Promise<void> {
 }
 test('複数接続の一部撤去は地下を維持・地下側消しゴムの最終撤去と取消', multipleConnections);
 
-/** 全方向・両階・プレビューで基準セルの開始面と設定方向の矢印を検証する。@param fixture 画面 @returns 完了 */
+/** 全方向・両階・半幅・プレビューで開始三角形と終端の行き先を確認する。@param fixture 画面 @returns 完了 */
 async function directionMarkers({ page }: { page: Page }): Promise<void> {
   await page.goto('/');
   const samples = await page.evaluate(
-    /** 実際の描画関数でCanvasへ描き、指定方向の開始面と矢印先端を採色する。@param なし @returns 描画別の採色結果 */
+    /** 実際の描画関数で開始面を採色し、文字の位置と向きを取得する。@param なし @returns 描画別の結果 */
     async () => {
-      const modulePath = '/src/features/floorplan/render.ts', { drawLevelConnections } = await import(modulePath), canvas = document.createElement('canvas'); canvas.width = 500; canvas.height = 500;
-      const ctx = canvas.getContext('2d')!, results = [];
-      for (const [direction, start, tip] of [
-        ['top', [150, 198], [150, 120]], ['bottom', [150, 102], [150, 180]], ['left', [198, 150], [120, 150]], ['right', [102, 150], [180, 150]],
-      ] as const) for (const [kind, stairKind] of [['ladder', 'standard'], ['stairs', 'standard'], ['stairs', 'steep']] as const) for (const underground of [false, true]) for (const preview of [false, true]) {
-        ctx.clearRect(0, 0, 500, 500);
-        drawLevelConnections(ctx, [{ id: 'test', kind, stairKind, direction, target: 'basement', origin: { x: 1, y: 1 }, previousFloors: {} }], 100, 0, 0, underground, preview);
-        results.push({ direction, kind, stairKind, underground, preview, start: [...ctx.getImageData(start[0], start[1], 1, 1).data], tip: [...ctx.getImageData(tip[0], tip[1], 1, 1).data] });
+      const modulePath = '/src/features/floorplan/render.ts', { drawLevelConnections } = await import(modulePath), canvas = document.createElement('canvas'); canvas.width = 600; canvas.height = 600;
+      const ctx = canvas.getContext('2d')!, results = [], original = ctx.fillText.bind(ctx);
+      let label = { text: '', x: 0, y: 0, a: 0, b: 0 };
+      /** 終端文字と回転を記録して描画する。@param text 文字 @param x 横位置 @param y 縦位置 @returns なし */
+      ctx.fillText = function (text: string, x: number, y: number): void { const matrix = ctx.getTransform(); label = { text, x, y, a: matrix.a, b: matrix.b }; original(text, x, y); };
+      for (const direction of ['top', 'bottom', 'left', 'right'] as const) for (const [kind, stairKind] of [['ladder', 'standard'], ['stairs', 'standard'], ['stairs', 'steep']] as const) for (const lower of [false, true]) for (const preview of [false, true]) for (const width of [1, .5] as const) {
+        ctx.clearRect(0, 0, 600, 600);
+        drawLevelConnections(ctx, [{ id: 'test', kind, stairKind, direction, target: 0, width, origin: { x: 3, y: 3 }, previousFloors: {} }], 60, 0, 0, lower, preview);
+        const dx = direction === 'left' ? -1 : direction === 'right' ? 1 : 0, dy = direction === 'top' ? -1 : direction === 'bottom' ? 1 : 0;
+        const cx = 180 + (dx ? .5 : width / 2) * 60, cy = 180 + (dy ? .5 : width / 2) * 60, count = kind === 'ladder' ? 1 : stairKind === 'standard' ? 3 : 2;
+        // 底辺近くと頂点近くの中心を調べ、長方形の線から三角形へ変わったことも確認する。
+        results.push({ direction, kind, lower, preview, width, start: [...ctx.getImageData(Math.round(cx - dx * 28), Math.round(cy - dy * 28), 1, 1).data], apex: [...ctx.getImageData(Math.round(cx - dx * 21), Math.round(cy - dy * 21), 1, 1).data], label: { ...label }, endX: cx + dx * (count - .75) * 60, endY: cy + dy * (count - .75) * 60 });
       }
       return results;
     });
   for (const sample of samples) {
     expect(sample.start[2], JSON.stringify(sample)).toBeGreaterThan(sample.start[0] + 60);
-    expect(sample.tip[0], JSON.stringify(sample)).toBeGreaterThan(sample.tip[2] + 100);
-    expect(sample.tip[1], JSON.stringify(sample)).toBeGreaterThan(sample.tip[2] + 60);
+    expect(sample.apex[2], JSON.stringify(sample)).toBeGreaterThan(sample.apex[0] + 60);
+    expect(sample.label.text).toBe(sample.lower ? '上' : '下'); expect(sample.label.x).toBeCloseTo(sample.endX); expect(sample.label.y).toBeCloseTo(sample.endY);
+    expect(sample.label.a).toBe(1); expect(sample.label.b).toBe(0);
   }
 }
-test('階段・梯子の開始面と矢印は全方向・両階・プレビューで設定方向に一致', directionMarkers);
+test('階段・梯子の開始面は薄い三角形・終端の上下は現在階基準で正立表示', directionMarkers);
 
 /** キャンバスの基準座標にある画素を読む。@param page 画面 @param x 基準列 @param y 基準行 @returns RGBA */
 async function canvasPixel(page: Page, x: number, y: number): Promise<number[]> {
@@ -124,7 +129,7 @@ function expectSamePixel(actual: number[], expected: number[]): void { for (let 
 async function referenceOverlay({ page }: { page: Page }): Promise<void> {
   const doc = documentWithPlan(), root = doc.facilities[0].floorplan!;
   root.walls.push({ id: 'reference-wall', kind: 'wall', start: point(8, 12, 4), end: point(16, 12, 4) }, { id: 'reference-fence', kind: 'fence', start: point(8, 32, 4), end: point(16, 32, 4) });
-  installConnection(root, { id: 'reference-ladder', kind: 'ladder', stairKind: 'standard', direction: 'bottom', target: 'basement', origin: { x: 5, y: 5 }, previousFloors: {} });
+  installConnection(root, { id: 'reference-ladder', kind: 'ladder', stairKind: 'standard', direction: 'bottom', target: 0, sourceLevel: 1, width: 1, origin: { x: 5, y: 5 }, previousFloors: {} });
   await open(page, doc); await page.getByRole('button', { name: '地下1階', exact: true }).click(); const toggle = page.getByRole('checkbox', { name: '1階の壁を透過表示', exact: true }); await expect(toggle).toBeChecked();
   const wallVisible = await canvasPixel(page, 3, 3), fenceVisible = await canvasPixel(page, 3, 8), boundaryVisible = await canvasPixel(page, 1, 2);
   await page.screenshot({ path: 'test-results/phase4-reference-overlay.png' });
@@ -169,7 +174,7 @@ async function dragConnection(page: Page, a: [number, number], b: [number, numbe
 /** 両階からの接続移動・床保持・障害物による取消・履歴を確認する。@param fixture 画面 @returns 完了 */
 async function moveWorkflow({ page }: { page: Page }): Promise<void> {
   const doc = documentWithPlan(), root = doc.facilities[0].floorplan!;
-  for (const x of [5, 9]) installConnection(root, { id: `ladder-${x}`, kind: 'ladder', stairKind: 'standard', direction: 'bottom', target: 'basement', origin: { x, y: 5 }, previousFloors: {} });
+  for (const x of [5, 9]) installConnection(root, { id: `ladder-${x}`, sourceLevel: 1, width: 1, kind: 'ladder', stairKind: 'standard', direction: 'bottom', target: 0, origin: { x, y: 5 }, previousFloors: {} });
   for (let y = 16; y < 32; y++) for (let x = 16; x < 44; x++) if (!root.basement!.site.includes(key(x, y))) root.basement!.site.push(key(x, y));
   root.basement!.walls.push({ id: 'obstacle', kind: 'wall', start: point(30, 20, 4), end: point(30, 24, 4) });
   for (let y = 20; y < 24; y++) for (const x of [24, 25, 26, 27, 32, 33, 34, 35]) root.basement!.floors[key(x, y)] = 'stone';

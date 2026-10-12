@@ -1,3 +1,4 @@
+import { moveNameRange } from '../features/labels/move.ts';
 import { canPlaceConnection } from '../features/floorplan/levels.ts';
 import { COMMANDS, EDGE_COMMANDS, type EditorCommand } from '../models/commands.ts';
 import { decorateTools } from '../components/tool-icons.ts';
@@ -58,7 +59,7 @@ document.querySelector('#app')!.innerHTML = `
 </div><div id="toast" class="toast" role="status" hidden></div><menu id="context" class="context" hidden></menu><input type="file" id="file" accept=".storymap" hidden />`;
 
 type Selection = { kind: 'facility' | 'label'; id: string } | { kind: 'line'; axis: 'x' | 'y'; index: number } | { kind: 'all' } | null;
-type Gesture = { mode: 'paint' | 'range' | 'move' | 'resize' | 'label' | 'shape' | 'entrance'; start: Cell; last: Cell; before: MapDocument; target?: string; entranceIndex?: number; initial?: Facility | NameRange; invalid?: string; fine: boolean; erase: boolean };
+type Gesture = { mode: 'paint' | 'range' | 'move' | 'resize' | 'label' | 'name-move' | 'shape' | 'entrance'; start: Cell; last: Cell; before: MapDocument; target?: string; entranceIndex?: number; initial?: Facility | NameRange; invalid?: string; fine: boolean; erase: boolean };
 
 class Editor {
   doc = createDocument();
@@ -131,7 +132,7 @@ class Editor {
     if (!this.created) return;
     if (action === 'select-all') {
       this.cancelGesture(); window.getSelection()?.removeAllRanges(); this.canvas.focus(); this.editingFacility = null; this.nameCells.clear(); this.selection = null;
-      if (this.floorplan.plan()) { this.floorplan.tool = 'select'; this.floorplan.editingStation = null; this.floorplan.selection = { kind: 'all' }; }
+      if (this.floorplan.plan()) { this.floorplan.nameCells.clear(); this.floorplan.tool = 'select'; this.floorplan.editingStation = null; this.floorplan.selection = { kind: 'all' }; }
       else { this.tool = 'select'; this.selection = { kind: 'all' }; }
       this.update(); return;
     }
@@ -142,7 +143,7 @@ class Editor {
     if (action === 'save') await this.save();
     if (action === 'export') this.exportPNG();
     if ((action === 'undo' && this.history.canUndo()) || (action === 'redo' && this.history.canRedo())) {
-      this.cancelGesture(); this.floorplan.selection = null; this.doc = action === 'undo' ? this.history.undo(this.doc) : this.history.redo(this.doc); this.selection = null; this.editingFacility = null; this.nameCells.clear(); this.dirty = true; this.update();
+      this.cancelGesture(); this.floorplan.nameCells.clear(); this.floorplan.selection = null; this.doc = action === 'undo' ? this.history.undo(this.doc) : this.history.redo(this.doc); this.selection = null; this.editingFacility = null; this.nameCells.clear(); this.dirty = true; this.update();
     }
     if (action === 'rename' && !this.floorplan.plan()) {
       const values = await this.dialog.open('マップ名', [{ id: 'name', label: '名前', value: this.doc.name }]);
@@ -213,8 +214,9 @@ class Editor {
     element<HTMLSelectElement>('#north').value = this.doc.north;
     element<HTMLButtonElement>('#undo').disabled = !this.created || !this.history.canUndo(); element<HTMLButtonElement>('#redo').disabled = !this.created || !this.history.canRedo();
     for (const button of document.querySelectorAll<HTMLElement>('[data-tool]')) button.classList.toggle('active', button.dataset.tool === this.tool && !this.editingFacility);
-    element('#operation-note').textContent = plan?.level === '地下1階' ? '「掘る」で1階敷地内の空間を広げ、「埋める」で壁・戸・床を含めて埋めます。残っている階段・梯子と出口の範囲は埋められません。壁は掘った空間の内側・境界にドラッグして描き、戸は壁上でドラッグして配置します。階段・梯子を選択して撤去できます。最後の接続を撤去すると、警告の確認後に地下構造をすべて削除します。操作ペインの「1階」「地下1階」で階層を切り替えます。' : plan ? '敷地・床はブラシで編集。壁・塀はドラッグで描き、選択した終点アンカーで長さを変更。選択・編集でCommand＋ドラッグすると建具も追従して移動。閉塞範囲を「部屋を設定」で登録。Command＋Shift＋室内ドラッグで部屋を移動・コピー。カットは交点で2本に分割。選択・壁・塀ツールでShift＋クリックするとサブガイド1区間を削除。戸・窓は壁、門は塀の上で始点から終点へドラッグして配置。Deleteで選択要素を削除。マップ名をクリックすると戻ります。' : '見出しクリックで行・列選択。Deleteまたは右クリックで削除。選択・編集で施設・駅を通常ドラッグすると移動。Shift併用でサブガイド単位。Command＋ドラッグで名称だけ移動。右クリック「間取りの編集」で1階を開きます。';
-    element<HTMLSelectElement>('#objects').parentElement!.hidden = !!plan;
+    element('#operation-note').textContent = plan?.level === '地下1階' ? '「掘る」で1階敷地内の空間を広げ、「埋める」で壁・戸・床を含めて埋めます。残っている階段・梯子と出口の範囲は埋められません。壁は掘った空間の内側・境界にドラッグして描き、戸は壁上でドラッグして配置します。階段・梯子を選択して撤去できます。最後の接続を撤去すると、警告の確認後に地下構造をすべて削除します。操作ペインの「1階」「地下1階」で階層を切り替えます。' : plan && plan.level !== '1階' ? '上層は1階の敷地内で編集します。階段・梯子は上層・下層と平面の向きを選び、隣接階へ接続します。最後の接続撤去で到達不可になる上層が1階分なら確認後に削除、2階分以上なら先に上の階の削除が必要です。「この階を削除」は最上層から使用できます。名称範囲は床や部屋とは独立して設定できます。' : plan ? '敷地・床はブラシで編集。壁・塀はドラッグで描き、選択した終点アンカーで長さを変更。選択・編集でCommand＋ドラッグすると建具も追従して移動。閉塞範囲を「部屋を設定」で登録。Command＋Shift＋室内ドラッグで部屋を移動・コピー。カットは交点で2本に分割。選択・壁・塀ツールでShift＋クリックするとサブガイド1区間を削除。戸・窓は壁、門は塀の上で始点から終点へドラッグして配置。Deleteで選択要素を削除。マップ名をクリックすると戻ります。' : '見出しクリックで行・列選択。Deleteまたは右クリックで削除。選択・編集で施設・駅・名称範囲を通常ドラッグすると移動。Shift併用でサブガイド単位。Command＋ドラッグで名称だけ移動。右クリック「間取りの編集」で1階を開きます。';
+    element('#operation-note').textContent += ' 名称範囲はクリックで領域を表示し、通常ドラッグで範囲ごと移動、Command＋ドラッグで名称位置だけを調整できます。';
+    element<HTMLSelectElement>('#objects').parentElement!.hidden = false;
     this.updateBrushControls(); if (plan) this.floorplan.update(); else this.inspector(); this.render();
   }
   /** 表示を左上の基準位置へ戻す。@param なし @returns なし */
@@ -261,7 +263,7 @@ class Editor {
     element('#erase-controls').hidden = tool !== 'erase' || shape;
     const active = document.querySelector<HTMLButtonElement>(plan ? `[data-plan-tool="${tool}"]` : `[data-tool="${tool}"]`);
     element('#active-tool-name').textContent = shape ? '形状ブラシ（Shiftで消去）' : active?.getAttribute('aria-label') ?? '';
-    element('#erase-targets').innerHTML = eraserControls(plan ? plan.level === '地下1階' ? ['excavation', 'floors', 'walkable', 'walls', 'connections'] : ['terrain', 'tracks', 'site', 'floors', 'walkable', 'walls', 'connections', 'entrance-main', 'entrance-secondary'] : ['terrain', 'tracks', 'stairs'], plan ? this.floorplan.eraseTargets : this.eraseTargets);
+    element('#erase-targets').innerHTML = eraserControls(plan ? plan.level !== '1階' ? plan.level !== '地下1階' ? ['floors', 'walkable', 'walls', 'connections'] : ['excavation', 'floors', 'walkable', 'walls', 'connections'] : ['terrain', 'tracks', 'site', 'floors', 'walkable', 'walls', 'connections', 'entrance-main', 'entrance-secondary'] : ['terrain', 'tracks', 'stairs'], plan ? this.floorplan.eraseTargets : this.eraseTargets);
     if (plan) {
       this.floorplan.brushDivision = Math.min(this.floorplan.brushDivision, plan.division) as Division;
       const slider = element<HTMLInputElement>('#brush-size'); slider.value = String(Math.log2(this.floorplan.brushDivision)); slider.setAttribute('aria-valuetext', this.floorplan.brushDivision === 1 ? '大きいブラシ' : this.floorplan.brushDivision === 2 ? '中くらいのブラシ' : '細かいブラシ');
@@ -316,9 +318,11 @@ class Editor {
       this.extent.style.width = `${plan.cols * this.scale() + 64 + VIEW_MARGIN * 2}px`; this.extent.style.height = `${plan.rows * this.scale() + 64 + VIEW_MARGIN * 2}px`;
       this.canvas.style.width = `${width}px`; this.canvas.style.height = `${height}px`; this.canvas.width = Math.round(width * dpr); this.canvas.height = Math.round(height * dpr);
       const ctx = this.context; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#202328'; ctx.fillRect(0, 0, width, height);
-      drawFloorplan(ctx, plan, this.scale(), 32 + VIEW_MARGIN - this.stage.scrollLeft, 32 + VIEW_MARGIN - this.stage.scrollTop, true, this.floorplan.selection && 'id' in this.floorplan.selection ? this.floorplan.selection.id : undefined, this.floorplan.gesture?.wall, this.floorplan.gesture?.fixture, this.floorplan.tool === 'walkable', this.floorplan.facility()!.floorplan!.connections, this.floorplan.reference());
-      if (this.floorplan.gesture?.mode === 'connection-move') drawLevelConnections(ctx, [this.floorplan.gesture.connection!], this.scale(), 32 + VIEW_MARGIN - this.stage.scrollLeft, 32 + VIEW_MARGIN - this.stage.scrollTop, plan.level === '地下1階', true, !this.floorplan.gesture.notice);
-      if (this.floorplan.connectionPreview) drawLevelConnections(ctx, [this.floorplan.connectionPreview], this.scale(), 32 + VIEW_MARGIN - this.stage.scrollLeft, 32 + VIEW_MARGIN - this.stage.scrollTop, false, true, canPlaceConnection(this.floorplan.facility()!.floorplan!, this.floorplan.connectionPreview));
+      drawFloorplan(ctx, plan, this.scale(), 32 + VIEW_MARGIN - this.stage.scrollLeft, 32 + VIEW_MARGIN - this.stage.scrollTop, true, this.floorplan.selection && 'id' in this.floorplan.selection ? this.floorplan.selection.id : undefined, this.floorplan.gesture?.wall, this.floorplan.gesture?.fixture, this.floorplan.tool === 'walkable', this.floorplan.connections(), this.floorplan.reference());
+      if (this.floorplan.gesture?.mode === 'connection-move') drawLevelConnections(ctx, [this.floorplan.gesture.connection!], this.scale(), 32 + VIEW_MARGIN - this.stage.scrollLeft, 32 + VIEW_MARGIN - this.stage.scrollTop, this.floorplan.isLowerSide(this.floorplan.gesture.connection!), true, !this.floorplan.gesture.notice);
+      if (this.floorplan.connectionPreview) drawLevelConnections(ctx, [this.floorplan.connectionPreview], this.scale(), 32 + VIEW_MARGIN - this.stage.scrollLeft, 32 + VIEW_MARGIN - this.stage.scrollTop, this.floorplan.isLowerSide(this.floorplan.connectionPreview), true, canPlaceConnection(this.floorplan.facility()!.floorplan!, this.floorplan.connectionPreview));
+      if (this.floorplan.nameCells.size) outline(ctx, [...this.floorplan.nameCells], this.scale() / plan.division, 32 + VIEW_MARGIN - this.stage.scrollLeft, 32 + VIEW_MARGIN - this.stage.scrollTop, '#4c8d61');
+      if (this.floorplan.gesture?.mode === 'name-range') outline(ctx, rectangle(this.floorplan.gesture.start, this.floorplan.gesture.last), this.scale() / plan.division, 32 + VIEW_MARGIN - this.stage.scrollLeft, 32 + VIEW_MARGIN - this.stage.scrollTop, '#447953');
       if (this.floorplan.roomRegionPreview) drawRoomRegion(ctx, this.floorplan.roomRegionPreview, this.scale(), plan.division, 32 + VIEW_MARGIN - this.stage.scrollLeft, 32 + VIEW_MARGIN - this.stage.scrollTop);
       if (this.floorplan.roomPreview) drawRoomPreview(ctx, this.floorplan.roomPreview, this.scale(), 32 + VIEW_MARGIN - this.stage.scrollLeft, 32 + VIEW_MARGIN - this.stage.scrollTop);
       drawRulers(ctx, plan, this.scale(), this.stage.scrollLeft - VIEW_MARGIN, this.stage.scrollTop - VIEW_MARGIN, width, height);
@@ -458,7 +462,7 @@ class Editor {
   private exportPNG(): void {
     const plan = this.floorplan.plan(), filename = `${this.doc.name}${plan ? `-${this.floorplan.facility()!.name}-${plan.level}` : ''}.png`; if (plan) {
       const canvas = document.createElement('canvas'), footer = 48, scale = Math.min(32, 4096 / plan.cols, (4096 - footer) / plan.rows), height = Math.round(plan.rows * scale); canvas.width = Math.round(plan.cols * scale); canvas.height = height + footer;
-      const ctx = canvas.getContext('2d')!; drawFloorplan(ctx, plan, scale, 0, 0, false, undefined, undefined, undefined, false, this.floorplan.facility()!.floorplan!.connections); ctx.fillStyle = '#fffef9'; ctx.fillRect(0, height, canvas.width, footer); drawNorth(ctx, this.doc.north, 16, height + footer / 2); canvas.toBlob(this.pngReady.bind(this, filename), 'image/png'); return;
+      const ctx = canvas.getContext('2d')!; drawFloorplan(ctx, plan, scale, 0, 0, false, undefined, undefined, undefined, false, this.floorplan.connections()); ctx.fillStyle = '#fffef9'; ctx.fillRect(0, height, canvas.width, footer); drawNorth(ctx, this.doc.north, 16, height + footer / 2); canvas.toBlob(this.pngReady.bind(this, filename), 'image/png'); return;
     }
     const canvas = document.createElement('canvas'), footer = 48, scale = Math.min(32, 4096 / this.doc.cols, (4096 - footer) / this.doc.rows), mapHeight = Math.round(this.doc.rows * scale);
     canvas.width = Math.round(this.doc.cols * scale); canvas.height = mapHeight + footer;
@@ -487,7 +491,7 @@ class Editor {
     catch (error) { this.update(); this.message((error as Error).message, true); }
   }
   /** 一覧から編集対象を選ぶ。@param event 一覧選択 @returns なし */
-  private objectChange(event: Event): void { const [kind, id] = (event.target as HTMLSelectElement).value.split(':'); this.selection = id ? { kind: kind as 'facility' | 'label', id } : null; this.editingFacility = null; this.tool = 'select'; this.update(); }
+  private objectChange(event: Event): void { const [kind, id] = (event.target as HTMLSelectElement).value.split(':'); if (this.floorplan.plan()) { this.floorplan.selectLabel(id); return; } this.selection = id ? { kind: kind as 'facility' | 'label', id } : null; this.editingFacility = null; this.tool = 'select'; this.update(); }
   /** 未保存の編集を閉じる前に確認する。@param event 終了イベント @returns なし */
   private beforeUnload(event: BeforeUnloadEvent): void { if (this.dirty) { event.preventDefault(); event.returnValue = ''; } }
   /** ショートカットキーを処理する。@param event キー入力 @returns なし */
@@ -515,6 +519,8 @@ class Editor {
     }
     return null;
   }
+  /** 名称範囲のセルから対象を探す。@param p セル @returns 選択情報 */
+  private nameRangeAt(p: Cell): Selection { for (const label of [...this.doc.labels].reverse()) if (label.cells.includes(key(p.x, p.y))) return { kind: 'label', id: label.id }; return null; }
   /** セルの施設を上から見つける。@param p セル @returns 施設 */
   private facilityAt(p: Cell): Facility | undefined {
     for (let i = this.doc.facilities.length - 1; i >= 0; i--) if (facilityCells(this.doc.facilities[i], this.doc.division).includes(key(p.x, p.y))) return this.doc.facilities[i]; return undefined;
@@ -566,15 +572,16 @@ class Editor {
         if (Math.abs((p.x + .5 - b.x - b.width) * step) < 10 && Math.abs((p.y + .5 - b.y - b.height) * step) < 10) this.gesture = { mode: 'resize', start: p, last: p, before, target: selected.id, initial: structuredClone(selected), fine: event.shiftKey, erase: false };
       }
       if (!this.gesture) {
-        const facility = this.facilityAt(p), label = this.labelAt(p), modifying = event.metaKey || event.ctrlKey;
-        if (facility && !modifying) {
+        const facility = this.facilityAt(p), textLabel = this.labelAt(p), label = textLabel ?? this.nameRangeAt(p), modifying = event.metaKey || event.ctrlKey;
+        const prefersRange = label?.kind === 'label' && (textLabel?.kind === 'label' || this.selection?.kind === 'label' && this.selection.id === label.id);
+        if (facility && !modifying && !prefersRange) {
           this.selection = { kind: 'facility', id: facility.id };
           this.gesture = { mode: 'move', start: p, last: p, before, target: facility.id, initial: structuredClone(facility), fine: event.shiftKey, erase: false };
-        } else if (modifying && (facility || label?.kind === 'facility')) {
+        } else if (modifying && !prefersRange && (facility || label?.kind === 'facility')) {
           const target = label?.kind === 'facility' ? label.id : facility!.id;
           this.selection = { kind: 'facility', id: target };
           this.gesture = { mode: 'label', start: p, last: p, before, target, initial: structuredClone(this.selected()), fine: true, erase: false };
-        } else if (label && label.kind !== 'facility') { this.selection = label; this.gesture = { mode: 'label', start: p, last: p, before, target: 'id' in label ? label.id : undefined, initial: structuredClone(this.selected()), fine: true, erase: false }; }
+        } else if (label && label.kind !== 'facility') { this.selection = label; this.gesture = { mode: modifying ? 'label' : 'name-move', start: p, last: p, before, target: 'id' in label ? label.id : undefined, initial: structuredClone(this.selected()), fine: modifying || event.shiftKey, erase: false }; }
         else { const facility = this.facilityAt(p); this.selection = facility ? { kind: 'facility', id: facility.id } : null; }
       }
     }
@@ -613,6 +620,8 @@ class Editor {
         const origin = position(facility.origin, this.doc.division), cells = rectangle({ x: 0, y: 0 }, { x: Math.max(0, p.x - origin.x), y: Math.max(0, p.y - origin.y) });
         g.invalid = placementError(this.doc, { ...facility, cells }); if (!g.invalid) { facility.cells = cells; recenterFacility(facility, this.doc.division); }
       }
+    } else if (g.mode === 'name-move' && g.initial && !('origin' in g.initial)) {
+      const target = this.selected(); if (target && !('origin' in target)) { try { Object.assign(target, moveNameRange(g.initial, { x: p.x - g.start.x, y: p.y - g.start.y }, this.doc, g.fine)); g.invalid = undefined; } catch (error) { g.invalid = (error as Error).message; } }
     } else if (g.mode === 'label' && g.initial) {
       const object = this.selected(); if (object) { const at = position(g.initial.label, this.doc.division); const target = this.clamp({ x: at.x + p.x - g.start.x, y: at.y + p.y - g.start.y }); object.label = point(target.x, target.y, this.doc.division); }
     }
@@ -636,8 +645,8 @@ class Editor {
     for (let dy = 0; dy < size; dy++) for (let dx = 0; dx < size; dx++) {
       const value = key(start.x + dx, start.y + dy);
       if (this.tool === 'name-brush') this.nameCells.add(value);
-      else if (this.tool === 'erase') { if (this.eraseTargets.has('terrain')) paintEnvironment(this.doc, value, 'erase', false); if (this.eraseTargets.has('tracks')) delete this.doc.tracks[value]; if (this.eraseTargets.has('stairs')) delete this.doc.stairs[value]; }
-      else if (isEnvironmentTool(this.tool)) paintEnvironment(this.doc, value, this.tool, false);
+      else if (this.tool === 'erase') { if (this.eraseTargets.has('terrain')) paintEnvironment(this.doc, value, 'erase'); if (this.eraseTargets.has('tracks')) delete this.doc.tracks[value]; if (this.eraseTargets.has('stairs')) delete this.doc.stairs[value]; }
+      else if (isEnvironmentTool(this.tool)) paintEnvironment(this.doc, value, this.tool);
       else if (this.tool === 'stairs') paintStairs(this.doc, value, element<HTMLSelectElement>('#stairs-direction').value === 'vertical' ? 'vertical' : 'horizontal');
       else if (this.tool === 'stairs-erase') delete this.doc.stairs[value];
 

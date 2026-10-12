@@ -22,7 +22,7 @@ function ellipsis(ctx: CanvasRenderingContext2D, text: string, maxWidth: number)
   return chars.join('') + '…';
 }
 /** 中央基準のラベルを描く。@param ctx 描画先 @param name 名称 @param p 表示点 @param fontSize サイズ @param b 表示範囲 @param doc マップ @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @returns なし */
-function drawLabel(ctx: CanvasRenderingContext2D, name: string, p: GridPoint, fontSize: number, b: Bounds, doc: Pick<MapDocument, 'division'>, scale: number, ox: number, oy: number): void {
+export function drawLabel(ctx: CanvasRenderingContext2D, name: string, p: GridPoint, fontSize: number, b: Bounds, doc: Pick<MapDocument, 'division'>, scale: number, ox: number, oy: number): void {
   if (!name) return;
   const at = position(p, doc.division), step = scale / doc.division;
   ctx.font = `500 ${fontSize * scale / 32}px system-ui, sans-serif`;

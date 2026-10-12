@@ -15,6 +15,6 @@ async function compressedProject(): Promise<void> {
   await assert.rejects(decodeProject(new Blob([JSON.stringify(doc)])), /展開できません/);
   const bad = bytes.slice(); bad[bad.length - 1] ^= 1;
   await assert.rejects(decodeProject(new Blob([bad])), /展開できません/); await assert.rejects(decodeProject(blob.slice(0, 10)), /展開できません/);
-  await assert.rejects(decodeProject(new Blob([gzipSync('{"version":2}')])), /対応していない/);
+  await assert.rejects(decodeProject(new Blob([gzipSync('{"version":1}')])), /対応していない/);
 }
 test('独自ファイルはUTF-8 JSONのgzip・間取り保持・平文拒否・破損拒否', compressedProject);

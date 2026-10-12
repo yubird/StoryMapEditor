@@ -123,3 +123,9 @@ dialog .checkbox-field input { width: auto; accent-color: #77ad86; }
 
 .inspector .plan-reference-option { display: flex; align-items: center; gap: 8px; margin: 12px 0; font-size: 12px; cursor: pointer; }
 .plan-reference-option input { flex-shrink: 0; margin: 0; accent-color: #77ad86; }
+
+.connection-targets, .connection-orientation { margin-top: 12px; padding-top: 12px; border-top: 1px solid #424b54; }
+.connection-targets h3, .connection-orientation h3 { margin: 0 0 8px; }
+.connection-target-options { display: grid; gap: 6px; }
+.connection-target-options .side-action { width: 100%; white-space: nowrap; writing-mode: horizontal-tb; }
+.connection-target-options .side-action[aria-pressed=true] { background: #365c43; border-color: #9cb99a; }

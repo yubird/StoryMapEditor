@@ -30,7 +30,9 @@ function barriers(): void {
 function persistence(): void {
   const doc = createDocument(), plan = createFloorplan(doc, addFacility(doc, 1, 1), false, 1); plan.site = ['2,2']; plan.walkable = ['2,2']; plan.floors['2,2'] = 'stone';
   refreshPlanEntrances(plan); assert.deepEqual(parseFloorplan(plan), plan); assert.deepEqual(changePlanDivision(changePlanDivision(plan, 4), 1), plan);
-  const legacy = { ...plan, walkable: undefined, floors: { '2,2': 'corridor' } }; const migrated = parseFloorplan(legacy); assert.equal(migrated.floors['2,2'], 'wood'); assert.deepEqual(migrated.walkable, ['2,2']);
+  const legacy = { ...plan, floors: { '2,2': 'corridor' } }; assert.throws(oldCorridor);
+  /** 廃止済み廊下形式を読む。@param なし @returns なし */
+  function oldCorridor(): void { parseFloorplan(legacy); }
   assert.throws(outside, /通行可能域/); assert.throws(duplicate, /重複/); assert.throws(mixed, /再配置不可/);
   /** 敷地外指定を読む。@param なし @returns なし */
   function outside(): void { parseFloorplan({ ...plan, walkable: ['3,2'] }); }
@@ -40,4 +42,14 @@ function persistence(): void {
   function mixed(): void { const fine = changePlanDivision(plan, 4); fine.walkable.pop(); changePlanDivision(fine, 1); }
 }
 test('通行指定は床材に依存せず壁・塀・窓を越えず戸・門で接続', barriers);
-test('通行指定の保存・旧廊下移行・敷地制約と損失のない分割変更', persistence);
+test('通行指定の保存・廃止形式拒否・敷地制約と損失のない分割変更', persistence);
+
+/** 上層の床なし・穴を通れず、床なし指定を拒否することを確認する。@param なし @returns なし */
+function upperFloorSupport(): void {
+  const doc = createDocument(), plan = createFloorplan(doc, addFacility(doc, 1, 1), false, 1); plan.level = '2階'; plan.entrances = []; plan.site = ['2,2', '3,2']; plan.walkable = [...plan.site]; plan.floors['2,2'] = 'wood';
+  assert.equal(canWalkBetween(plan, { x: 2, y: 2 }, { x: 3, y: 2 }), false);
+  assert.throws(invalidUpper, /通常床/);
+  /** 床なしの上層通行指定を読む。@param なし @returns なし */
+  function invalidUpper(): void { parseFloorplan(plan, 2); } plan.floors['3,2'] = 'stone'; assert.equal(canWalkBetween(plan, { x: 2, y: 2 }, { x: 3, y: 2 }), true); plan.floors['3,2'] = 'hole'; assert.equal(canWalkBetween(plan, { x: 2, y: 2 }, { x: 3, y: 2 }), false);
+}
+test('上層の通行は通常床を必要とし、床なし通行指定の読込を拒否', upperFloorSupport);

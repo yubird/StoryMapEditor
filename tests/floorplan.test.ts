@@ -91,7 +91,7 @@ function segmentErasure(): void {
   for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
     const doc = createDocument(), f = addFacility(doc, 2, 2), plan = createFloorplan(doc, f, false);
     const wall: PlanWall = { id: 'parent', kind: 'wall', start: point(24, 24, 4), end: point(24 + dx * 16, 24 + dy * 16, 4) };
-    plan.walls.push(wall); const first = makeFixture(wall, 4, 'door', 2, 2), last = makeFixture(wall, 4, 'window', 10, 3); delete last.materialId; last.material = '検証用素材'; last.transparency = .75; plan.fixtures.push(first, last);
+    plan.walls.push(wall); const first = makeFixture(wall, 4, 'door', 2, 2), last = makeFixture(wall, 4, 'window', 10, 3); last.transparency = .75; plan.fixtures.push(first, last);
     const snapshot = structuredClone(plan);
     for (const offset of [0, 15, 7.5]) {
       const result = eraseWallSegment(plan, wall.id, offset); assert.equal(result.removedFixtures, 0); assert.equal(result.plan.walls.length, offset === 7.5 ? 2 : 1);
@@ -145,19 +145,21 @@ function wallCollisions(): void {
   assert.equal(crossesWall(wall, [vertical], 4), true); assert.equal(crossesWall({ ...wall, end: point(12, 8, 4) }, [vertical], 4), false);
   assert.equal(crossesWall(wall, [{ ...vertical, start: point(12, 8, 4) }], 4), false);
 }
-/** 素材定義IDの種類と名称を検証し旧自由名を保持する。@param なし @returns なし */
+/** 素材定義IDの種類と名称を検証し素材ID省略を拒否する。@param なし @returns なし */
 function materialValidation(): void {
   const doc = createDocument(), f = addFacility(doc, 2, 2), plan = createFloorplan(doc, f, false); f.floorplan = plan;
   const wall: PlanWall = { id: 'w', kind: 'wall', start: point(4, 4, 4), end: point(20, 4, 4) }; plan.walls.push(wall);
   const fixture = makeFixture(wall, 4, 'door', 2, 4); plan.fixtures.push(fixture); assert.equal(fixture.materialId, 'wood-door'); assert.equal(fixture.material, FIXTURE_MATERIALS['wood-door'].name);
   assert.deepEqual(parseDocument(JSON.stringify(doc)), doc); fixture.materialId = 'lattice-window'; assert.throws(parse, /素材/);
-  delete fixture.materialId; fixture.material = '旧自由入力'; fixture.transparency = .27; assert.deepEqual(parseDocument(JSON.stringify(doc)), doc);
+  fixture.materialId = 'wood-door'; const raw = JSON.parse(JSON.stringify(doc)); delete raw.facilities[0].floorplan.fixtures[0].materialId; assert.throws(missingMaterial);
+  /** 素材IDのない建具を読む。@param なし @returns なし */
+  function missingMaterial(): void { parseDocument(JSON.stringify(raw)); }
   /** 素材付き文書を読む。@param なし @returns なし */
   function parse(): void { parseDocument(JSON.stringify(doc)); }
 }
 test('カットは建具位置を維持し全方向で別々に移動でき、建具内部を拒否', cutAndMove);
 test('壁と塀の平行間隔・同一直線重複・交差と端接続', wallCollisions);
-test('素材定義ID・種類・名称を検証し旧自由名を保持', materialValidation);
+test('素材定義ID・種類・名称を検証し素材ID省略を拒否', materialValidation);
 
 /** 任意方向の連続線を明示的に接続し建具位置と属性を維持する。@param なし @returns なし */
 function explicitConnections(): void {
@@ -185,14 +187,3 @@ function explicitConnections(): void {
   }
 }
 test('接続は明示実行だけ・同種の連続線を統合・逆向き建具位置を維持', explicitConnections);
-
-/** 厚みを持つ旧データを読み込み、属性を破棄して同種の線を接続できる。@param なし @returns なし */
-function legacyThickness(): void {
-  const doc = createDocument(), facility = addFacility(doc, 2, 2), plan = createFloorplan(doc, facility, false); facility.floorplan = plan;
-  plan.walls = [{ id: 'a', kind: 'wall', start: point(4, 4, 4), end: point(12, 4, 4) }, { id: 'b', kind: 'wall', start: point(20, 4, 4), end: point(12, 4, 4) }];
-  plan.fixtures = [makeFixture(plan.walls[1], 4, 'window', 1, 2)];
-  const raw = JSON.parse(JSON.stringify(doc)); raw.facilities[0].floorplan.walls[0].thickness = .15; raw.facilities[0].floorplan.walls[1].thickness = .7;
-  const restored = parseDocument(JSON.stringify(raw)); assert.deepEqual(restored, doc); assert.equal(JSON.stringify(restored).includes('thickness'), false);
-  const merged = connectWalls(restored.facilities[0].floorplan!); assert.equal(merged.count, 2); assert.equal(merged.plan.walls.length, 1); assert.equal(merged.plan.fixtures[0].parentId, 'a');
-}
-test('旧データの厚みを破棄し再保存せず、旧厚みが異なっても同種なら接続', legacyThickness);

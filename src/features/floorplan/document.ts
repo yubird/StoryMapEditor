@@ -1,3 +1,4 @@
+import { allFloors } from './floors.ts';
 import { inheritPlanEntrances, refreshPlanEntrances } from './entrances.ts';
 import { resample as resampleEnvironment, convertPoint, facilityCells } from '../map/document.ts';
 import { refreshEntrances } from '../placed-assets/entrances.ts';
@@ -20,7 +21,7 @@ function connectedRoad(doc: MapDocument, facility: Facility): 'road' | 'street' 
 }
 /** 施設から空白または実寸を保った間取りを作る。@param doc 地図 @param facility 施設 @param inherit 引き継ぐか @param division 分割数 @returns 新しい1階 @throws 刻みや寸法の不適合 */
 export function createFloorplan(doc: MapDocument, facility: Facility, inherit: boolean, division: Division = 4): Floorplan {
-  const plan: Floorplan = { id: crypto.randomUUID(), level: '1階', cellMeters: 1, cols: 50, rows: 50, division, site: [], walkable: [], paint: {}, stairs: {}, tracks: {}, stations: [], floors: {}, rooms: [], walls: [], fixtures: [], entrances: [], inherited: inherit };
+  const plan: Floorplan = { id: crypto.randomUUID(), level: '1階', cellMeters: 1, cols: 50, rows: 50, division, site: [], walkable: [], paint: {}, tracks: {}, stations: [], floors: {}, rooms: [], walls: [], fixtures: [], entrances: [], inherited: inherit };
   if (!inherit) { plan.entrances = inheritPlanEntrances(plan, facility); return plan; }
   const b = bounds(facility.cells), meters = doc.cellMeters / doc.division, ratio = meters * division;
   const width = b.width * meters, height = b.height * meters;
@@ -75,7 +76,6 @@ export function changePlanDivision(plan: Floorplan, n: Division): Floorplan {
   next.site = Object.keys(resample(site, old, n)) as CellKey[]; next.floors = resample(plan.floors, old, n) as Floorplan['floors'];
   const walkable: Partial<Record<CellKey, string>> = {}; for (const value of plan.walkable) walkable[value] = 'walkable';
   next.walkable = Object.keys(resample(walkable, old, n)) as CellKey[];
-  next.stairs = resampleEnvironment(plan.stairs, old, n) as Floorplan['stairs'];
   next.paint = resampleEnvironment(plan.paint, old, n) as Floorplan['paint'];
   const tracks: Partial<Record<CellKey, string>> = {}; for (const [value, state] of Object.entries(plan.tracks)) tracks[value as CellKey] = JSON.stringify(state);
   next.tracks = {}; for (const [value, state] of Object.entries(resampleEnvironment(tracks, old, n))) next.tracks[value as CellKey] = JSON.parse(state!) as Track;
@@ -92,11 +92,15 @@ export function changePlanDivision(plan: Floorplan, n: Division): Floorplan {
     item[field] = point(x, y, n);
   }
   for (const connection of next.connections ?? []) connection.previousFloors = resample(connection.previousFloors, old, n) as typeof connection.previousFloors;
+  for (const label of next.labels ?? []) { const cells: Partial<Record<CellKey, string>> = {}; for (const at of label.cells) cells[at] = 'label'; label.cells = Object.keys(resampleEnvironment(cells, old, n)) as CellKey[]; label.label = convertPoint(label.label, old, n, false); }
+  if (plan.upperFloors) { next.upperFloors = []; for (const floor of plan.upperFloors) next.upperFloors.push(changePlanDivision(floor, n)); }
   if (plan.basement) next.basement = changePlanDivision(plan.basement, n);
   next.division = n; refreshPlanEntrances(next); return next;
 }
 /** 行列変更に合わせてセル・壁・接続位置を移す。@param plan 間取り @param axis 軸 @param threshold 移動開始m @param delta 移動量m @returns なし */
 function shiftPlan(plan: Floorplan, axis: 'x' | 'y', threshold: number, delta: number): void {
+  for (const floor of plan.upperFloors ?? []) shiftPlan(floor, axis, threshold, delta);
+  for (const label of plan.labels ?? []) { const cells: CellKey[] = []; for (const value of label.cells) { const at = cell(value); if (at[axis] >= threshold * plan.division) at[axis] += delta * plan.division; cells.push(key(at.x, at.y)); } label.cells = cells; const at = position(label.label, plan.division); if (at[axis] >= threshold * plan.division) at[axis] += delta * plan.division; label.label = point(at.x, at.y, plan.division); }
   if (plan.basement) shiftPlan(plan.basement, axis, threshold, delta);
   for (const connection of plan.connections ?? []) {
     if (connection.origin[axis] >= threshold) connection.origin[axis] += delta;
@@ -109,11 +113,10 @@ function shiftPlan(plan: Floorplan, axis: 'x' | 'y', threshold: number, delta: n
   for (const [value, state] of Object.entries(plan.floors)) { const at = cell(value as CellKey); if (at[axis] >= threshold * plan.division) at[axis] += delta * plan.division; floors[key(at.x, at.y)] = state; }
   const walkable: CellKey[] = []; for (const value of plan.walkable) { const at = cell(value); if (at[axis] >= threshold * plan.division) at[axis] += delta * plan.division; walkable.push(key(at.x, at.y)); }
   plan.walkable = walkable; plan.site = site; plan.floors = floors;
-  const paint: Floorplan['paint'] = {}, tracks: Floorplan['tracks'] = {}, stairs: Floorplan['stairs'] = {};
+  const paint: Floorplan['paint'] = {}, tracks: Floorplan['tracks'] = {};
   for (const [value, state] of Object.entries(plan.paint)) { const at = cell(value as CellKey); if (at[axis] >= threshold * plan.division) at[axis] += delta * plan.division; paint[key(at.x, at.y)] = state; }
   for (const [value, state] of Object.entries(plan.tracks)) { const at = cell(value as CellKey); if (at[axis] >= threshold * plan.division) at[axis] += delta * plan.division; tracks[key(at.x, at.y)] = state; }
-  for (const [value, state] of Object.entries(plan.stairs)) { const at = cell(value as CellKey); if (at[axis] >= threshold * plan.division) at[axis] += delta * plan.division; stairs[key(at.x, at.y)] = state; }
-  plan.paint = paint; plan.tracks = tracks; plan.stairs = stairs;
+  plan.paint = paint; plan.tracks = tracks;
   for (const station of plan.stations) for (const field of ['origin', 'label'] as const) { const at = position(station[field], plan.division); if (at[axis] >= threshold * plan.division) at[axis] += delta * plan.division; station[field] = point(at.x, at.y, plan.division); }
   for (const room of plan.rooms) { const shifted: CellKey[] = []; for (const value of room.cells) { const at = cell(value); if (at[axis] >= threshold * plan.division) at[axis] += delta * plan.division; shifted.push(key(at.x, at.y)); } room.cells = shifted; }
   for (const wall of plan.walls) for (const field of ['start', 'end'] as const) { const at = position(wall[field], plan.division); if (at[axis] >= threshold * plan.division) at[axis] += delta * plan.division; wall[field] = point(at.x, at.y, plan.division); }
@@ -124,22 +127,26 @@ export function addPlanEdge(plan: Floorplan, edge: Edge, count: number): void {
   const field = edge === 'left' || edge === 'right' ? 'cols' : 'rows';
   if (!Number.isInteger(count) || count < 1 || plan[field] + count > 256) throw new Error('行・列の上限は256です。');
   if (edge === 'left' || edge === 'top') shiftPlan(plan, edge === 'left' ? 'x' : 'y', 0, count);
-  plan[field] += count; if (plan.basement) plan.basement[field] += count;
+  for (const floor of allFloors(plan)) floor[field] += count;
 }
 /** 何も属していない行列を削除する。@param plan 間取り @param axis 軸 @param index 基準番号 @returns なし */
 export function deletePlanLine(plan: Floorplan, axis: 'x' | 'y', index: number): void {
   const field = axis === 'x' ? 'cols' : 'rows', n = plan.division;
   if (index < 0 || index >= plan[field] || plan[field] <= 16) throw new Error('列数・行数は16未満にできません。');
-  for (const value of [...plan.site, ...plan.walkable, ...Object.keys(plan.floors)] as CellKey[]) if (Math.floor(cell(value)[axis] / n) === index) throw new Error('敷地・床があるため削除できません。');
-  const environment = [...Object.keys(plan.paint), ...Object.keys(plan.tracks), ...Object.keys(plan.stairs)] as CellKey[]; for (const station of plan.stations) environment.push(...facilityCells(station, n));
-  for (const value of environment) if (Math.floor(cell(value)[axis] / n) === index) throw new Error('地形・軌道・駅があるため削除できません。');
-  for (const room of plan.rooms) for (const value of room.cells) if (Math.floor(cell(value)[axis] / n) === index) throw new Error('部屋範囲があるため削除できません。');
-  for (const wall of plan.walls) {
-    const a = position(wall.start, n)[axis] / n, b = position(wall.end, n)[axis] / n;
-    if (Math.min(a, b) <= index + 1 && Math.max(a, b) >= index) throw new Error('壁・塀があるため削除できません。境界上の壁も隣接する行・列に属します。');
+  for (const current of allFloors(plan)) {
+    const plan = current;
+    for (const value of [...plan.site, ...plan.walkable, ...Object.keys(plan.floors)] as CellKey[]) if (Math.floor(cell(value)[axis] / n) === index) throw new Error('敷地・床があるため削除できません。');
+    const environment = [...Object.keys(plan.paint), ...Object.keys(plan.tracks)] as CellKey[]; for (const station of plan.stations) environment.push(...facilityCells(station, n));
+    for (const value of environment) if (Math.floor(cell(value)[axis] / n) === index) throw new Error('地形・軌道・駅があるため削除できません。');
+    for (const room of plan.rooms) for (const value of room.cells) if (Math.floor(cell(value)[axis] / n) === index) throw new Error('部屋範囲があるため削除できません。');
+    for (const wall of plan.walls) {
+      const a = position(wall.start, n)[axis] / n, b = position(wall.end, n)[axis] / n;
+      if (Math.min(a, b) <= index + 1 && Math.max(a, b) >= index) throw new Error('壁・塀があるため削除できません。境界上の壁も隣接する行・列に属します。');
+    }
+    for (const entrance of plan.entrances) if (entrance[axis] !== null && entrance[axis]! >= index && entrance[axis]! <= index + 1) throw new Error('出入り口があるため削除できません。');
+    for (const label of plan.labels ?? []) { for (const value of label.cells) if (Math.floor(cell(value)[axis] / n) === index) throw new Error('名称範囲があるため削除できません。'); if (Math.floor(position(label.label, n)[axis] / n) === index) throw new Error('名称の表示位置があるため削除できません。'); }
   }
-  for (const entrance of plan.entrances) if (entrance[axis] !== null && entrance[axis]! >= index && entrance[axis]! <= index + 1) throw new Error('出入り口があるため削除できません。');
-  shiftPlan(plan, axis, index + 1, -1); plan[field]--; if (plan.basement) plan.basement[field]--;
+  shiftPlan(plan, axis, index + 1, -1); for (const floor of allFloors(plan)) floor[field]--;
 }
 /** 壁への最近点と距離を求める。@param wall 壁 @param at 位置 @param n 分割数 @returns 最近点、始点からの距離、距離の二乗 */
 export function projectWall(wall: PlanWall, at: Cell, n: number): { at: Cell; offset: number; distance: number } {

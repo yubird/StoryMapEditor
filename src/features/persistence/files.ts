@@ -1,6 +1,6 @@
 import { parsePlacedAsset } from '../placed-assets/persistence.ts';
 import { parseFloorplan } from '../floorplan/persistence.ts';
-import { PAINTS, type CellKey, type Edge, type Facility, type GridPoint, type MapDocument, type NameRange } from '../../models/map.ts';
+import { DOCUMENT_VERSION, PAINTS, type CellKey, type Edge, type Facility, type GridPoint, type MapDocument, type NameRange } from '../../models/map.ts';
 import { cell } from '../../utils/grid.ts';
 import { supportsStairs } from '../brush/stairs.ts';
 import { stationsError } from '../brush/tracks.ts';
@@ -35,22 +35,22 @@ function readCells(value: unknown, doc: MapDocument, relative = false): CellKey[
 }
 /** JSONを検証して読み込む。@param source JSON文字列 @returns 検証済み地図 */
 export function parseDocument(source: string): MapDocument {
-  const raw = object(JSON.parse(source)); if (raw.version !== 1) throw new Error('対応していない保存形式です。');
+  const raw = object(JSON.parse(source)); if (raw.version !== DOCUMENT_VERSION) throw new Error('対応していない保存形式です。');
   const cols = integer(raw.cols, 16, 256), rows = integer(raw.rows, 16, 256);
   if (typeof raw.cellMeters !== 'number' || typeof raw.division !== 'number' || ![5, 10, 20].includes(raw.cellMeters) || ![1, 2, 4].includes(raw.division)) throw new Error('縮尺・分割数が不正です。');
-  const north = raw.north === undefined ? 'top' : raw.north;
+  const north = raw.north;
   if (typeof north !== 'string' || !['top', 'right', 'bottom', 'left'].includes(north)) throw new Error('北の向きが不正です。');
-  const doc: MapDocument = { version: 1, name: text(raw.name), cols, rows, cellMeters: raw.cellMeters as MapDocument['cellMeters'], division: raw.division as MapDocument['division'], north: north as Edge, paint: {}, stairs: {}, tracks: {}, facilities: [], labels: [] };
+  const doc: MapDocument = { version: DOCUMENT_VERSION, name: text(raw.name), cols, rows, cellMeters: raw.cellMeters as MapDocument['cellMeters'], division: raw.division as MapDocument['division'], north: north as Edge, paint: {}, stairs: {}, tracks: {}, facilities: [], labels: [] };
   const paint = object(raw.paint);
   for (const [value, material] of Object.entries(paint)) {
     const at = readCells([value], doc)[0]; if (typeof material !== 'string' || !Object.hasOwn(PAINTS, material)) throw new Error('塗りの種類が不正です。'); doc.paint[at] = material as keyof typeof PAINTS;
   }
-  for (const [value, state] of Object.entries(raw.tracks === undefined ? {} : object(raw.tracks))) {
+  for (const [value, state] of Object.entries(object(raw.tracks))) {
     const at = readCells([value], doc)[0], track = object(state);
-    if ((track.kind !== 'single' && track.kind !== 'double') || typeof track.blocksRoad !== 'boolean') throw new Error('軌道の設定が不正です。');
-    doc.tracks[at] = { kind: track.kind, blocksRoad: false };
+    if ((track.kind !== 'single' && track.kind !== 'double')) throw new Error('軌道の設定が不正です。');
+    doc.tracks[at] = { kind: track.kind };
   }
-  for (const [value, direction] of Object.entries(raw.stairs === undefined ? {} : object(raw.stairs))) {
+  for (const [value, direction] of Object.entries(object(raw.stairs))) {
     const at = readCells([value], doc)[0];
     if ((direction !== 'horizontal' && direction !== 'vertical') || !supportsStairs(doc.paint[at])) throw new Error('階段の向き・下地が不正です。');
     doc.stairs[at] = direction;

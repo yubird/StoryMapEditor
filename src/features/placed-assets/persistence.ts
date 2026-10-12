@@ -1,6 +1,6 @@
 import type { CellKey, Edge, Facility, FacilityEntrance, GridPoint, MapDocument } from '../../models/map.ts';
 import { cell } from '../../utils/grid.ts';
-import { defaultEntrance, entranceOnBoundary, nearestEntrance } from './entrances.ts';
+import { entranceOnBoundary, nearestEntrance } from './entrances.ts';
 
 /** 値を整数範囲で検証する。@param value 値 @param min 下限 @param max 上限 @returns 整数 */
 function integer(value: unknown, min: number, max: number): number {
@@ -30,9 +30,8 @@ function readCells(value: unknown, doc: Pick<MapDocument, 'cols' | 'rows' | 'div
   }
   return [...result];
 }
-/** 出入り口を検証し、旧形式には標準の1つを補う。@param value 保存値 @param facility 施設 @param n 分割数 @returns 出入り口一覧 */
+/** 必須の出入り口を検証する。@param value 保存値 @param facility 施設 @param n 分割数 @returns 出入り口一覧 */
 function readEntrances(value: unknown, facility: Facility, n: number): FacilityEntrance[] {
-  if (value === undefined) return [defaultEntrance(facility, n)];
   if (!Array.isArray(value) || value.length < 1 || value.length > 4) throw new Error('施設の出入り口数が不正です。');
   const result: FacilityEntrance[] = [];
   for (const item of value) {
@@ -41,7 +40,7 @@ function readEntrances(value: unknown, facility: Facility, n: number): FacilityE
       typeof entry.x !== 'number' || !Number.isFinite(entry.x) || typeof entry.y !== 'number' || !Number.isFinite(entry.y) || (result.length > 0 && entry.automatic)) throw new Error('施設の出入り口が不正です。');
     const entrance: FacilityEntrance = { side: entry.side as Edge, x: entry.x, y: entry.y, automatic: entry.automatic };
     if (!entranceOnBoundary(facility, n, entrance)) throw new Error('施設の出入り口が境界上にありません。');
-    const snapped = nearestEntrance(facility, n, entrance, entrance.side); snapped.automatic = entrance.automatic; result.push(snapped);
+    const snapped = nearestEntrance(facility, n, entrance, entrance.side); if (Math.abs(snapped.x - entrance.x) > 1e-9 || Math.abs(snapped.y - entrance.y) > 1e-9) throw new Error('施設の出入り口が半刻みに合っていません。'); result.push(entrance);
   }
   return result;
 }
@@ -49,8 +48,8 @@ function readEntrances(value: unknown, facility: Facility, n: number): FacilityE
 export function parsePlacedAsset(value: unknown, doc: Pick<MapDocument, 'cols' | 'rows' | 'division'>): Facility {
   const f = object(value), origin = readPoint(f.origin, doc), cells = readCells(f.cells, doc, true);
   if (typeof f.brushed !== 'boolean' || typeof f.appeared !== 'boolean') throw new Error('施設の状態が不正です。');
-  if (f.kind !== undefined && f.kind !== 'facility' && f.kind !== 'station') throw new Error('施設の種類が不正です。');
+  if (f.kind !== 'facility' && f.kind !== 'station') throw new Error('施設の種類が不正です。');
   for (const value of cells) { const p = cell(value); integer(origin.X * doc.division + origin.SX + p.x, 0, doc.cols * doc.division - 1); integer(origin.Y * doc.division + origin.SY + p.y, 0, doc.rows * doc.division - 1); }
-  const facility: Facility = { id: text(f.id), kind: f.kind ?? 'facility', name: text(f.name), origin, cells, brushed: f.brushed, appeared: f.appeared, label: readPoint(f.label, doc, true), fontSize: integer(f.fontSize, 8, 72), entrances: [] };
+  const facility: Facility = { id: text(f.id), kind: f.kind, name: text(f.name), origin, cells, brushed: f.brushed, appeared: f.appeared, label: readPoint(f.label, doc, true), fontSize: integer(f.fontSize, 8, 72), entrances: [] };
   facility.entrances = readEntrances(f.entrances, facility, doc.division); return facility;
 }

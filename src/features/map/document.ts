@@ -1,3 +1,4 @@
+import { DOCUMENT_VERSION } from '../../models/map.ts';
 import type { Landscape } from '../brush/environment.ts';
 import type { CellKey, Division, Edge, Facility, GridPoint, MapDocument, Paint, StairDirection, Track } from '../../models/map.ts';
 import { cell, center, columnName, key, point, position, rectangle } from '../../utils/grid.ts';
@@ -7,7 +8,7 @@ import { placementError } from '../brush/tracks.ts';
 /** 空の地域マップを作成する。@param cols 列数 @param rows 行数 @param meters セル実寸 @param division 分割数 @returns 地域マップ */
 export function createDocument(cols = 50, rows = 50, meters: 5 | 10 | 20 = 5, division: Division = 4): MapDocument {
   if (!Number.isInteger(cols) || !Number.isInteger(rows) || cols < 16 || rows < 16 || cols > 256 || rows > 256) throw new Error('列数・行数は16〜256の整数で入力してください。');
-  return { version: 1, name: '新しい地域マップ', cols, rows, cellMeters: meters, division, north: 'top', paint: {}, stairs: {}, tracks: {}, facilities: [], labels: [] };
+  return { version: DOCUMENT_VERSION, name: '新しい地域マップ', cols, rows, cellMeters: meters, division, north: 'top', paint: {}, stairs: {}, tracks: {}, facilities: [], labels: [] };
 }
 /** 施設の占有セルをキャンバス座標へ変換する。@param facility 施設 @param n 分割数 @returns 占有セル */
 export function facilityCells(facility: Facility, n: number): CellKey[] {

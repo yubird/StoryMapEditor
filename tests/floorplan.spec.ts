@@ -157,7 +157,7 @@ async function eraseSegment(page: Page, x: number, y: number): Promise<void> {
 async function eraseWorkflow({ page }: { page: Page }): Promise<void> {
   await begin(page); await confirm(page); const doc = await saved(page), plan = doc.facilities[0].floorplan!;
   plan.walls.push({ id: 'old-fence', kind: 'fence', start: { X: 0, SX: 3, Y: 1, SY: 0 }, end: { X: 6, SX: 1, Y: 1, SY: 0 } });
-  plan.fixtures.push({ id: 'gate', parentId: 'old-fence', kind: 'gate', start: { X: 1, SX: 1, Y: 0, SY: 0 }, end: { X: 2, SX: 1, Y: 0, SY: 0 }, material: '木門', transparency: 0 });
+  plan.fixtures.push({ id: 'gate', parentId: 'old-fence', kind: 'gate', start: { X: 1, SX: 1, Y: 0, SY: 0 }, end: { X: 2, SX: 1, Y: 0, SY: 0 }, materialId: 'wood-gate', material: '木門', transparency: 0 });
   await page.locator('#file').setInputFiles({ name: 'overhanging.storymap', mimeType: 'application/x-storymap', buffer: gzipSync(JSON.stringify(doc)) }); await expect(page.locator('#status')).toContainText('読み込みました');
   await clickCell(page, 8, 8); await page.getByRole('button', { name: '間取りの編集', exact: true }).click();
   await page.getByRole('button', { name: '塀を描く', exact: true }).click(); await eraseSegment(page, 3.5, 4);
@@ -345,7 +345,7 @@ async function environmentWorkflow({ page }: { page: Page }): Promise<void> {
   await clickCell(page, 52, 8, true); await page.locator('#brush-size').fill('1'); await clickCell(page, 54, 8); await page.locator('#brush-size').fill('0');
   let plan = (await saved(page)).facilities[0].floorplan!; expect(plan.paint['28,8']).toBe('street'); expect(plan.paint['32,8']).toBe('road'); expect(plan.paint['36,8']).toBe('water'); expect(plan.paint['40,8']).toBe('forest'); expect(plan.paint['44,8']).toBe('earth'); expect(plan.paint['48,8']).toBe('stone'); expect(plan.paint['53,8']).toBeUndefined(); expect(plan.paint['55,9']).toBe('stone'); expect(plan.paint['56,8']).toBeUndefined(); expect(plan.floors).toEqual({}); expect(plan.site).not.toContain('28,8');
   await page.getByRole('button', { name: '単線を塗る', exact: true }).click(); await clickCell(page, 32, 8); await expect(page.locator('#plan-track-crossing')).toHaveCount(0); await clickCell(page, 32, 8);
-  await page.getByRole('button', { name: '複線を上塗り', exact: true }).click(); await clickCell(page, 32, 8); await clickCell(page, 36, 8); plan = (await saved(page)).facilities[0].floorplan!; expect(plan.tracks['32,8']).toEqual({ kind: 'double', blocksRoad: false }); expect(plan.tracks['36,8']).toBeUndefined();
+  await page.getByRole('button', { name: '複線を上塗り', exact: true }).click(); await clickCell(page, 32, 8); await clickCell(page, 36, 8); plan = (await saved(page)).facilities[0].floorplan!; expect(plan.tracks['32,8']).toEqual({ kind: 'double' }); expect(plan.tracks['36,8']).toBeUndefined();
   await page.getByRole('button', { name: '駅を置く／ドラッグ', exact: true }).click(); await clickCell(page, 32, 8);
   await page.getByRole('button', { name: '名称を設定', exact: true }).click(); await page.getByRole('dialog').locator('input[name=value]').fill('庭前駅'); await confirm(page);
   await page.getByRole('button', { name: 'フォントサイズ', exact: true }).click(); await page.getByRole('dialog').locator('input[name=value]').fill('20'); await confirm(page);

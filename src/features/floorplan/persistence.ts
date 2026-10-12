@@ -1,7 +1,8 @@
+import { MAX_FLOOR, connectionLevels, unreachableUpperFloors } from './floors.ts';
+import { supportsWalkable } from './walkability.ts';
 import { validateLevels } from './levels.ts';
 import type { LevelConnection } from './model.ts';
 import { validatePlanEntrances } from './entrances.ts';
-import { supportsStairs } from '../brush/stairs.ts';
 import { parsePlacedAsset } from '../placed-assets/persistence.ts';
 import { stationsError } from '../brush/tracks.ts';
 import { landscape } from './environment.ts';
@@ -27,32 +28,29 @@ function readCell(value: unknown, plan: Floorplan): CellKey {
   if (typeof value !== 'string' || !/^\d+,\d+$/.test(value)) throw new Error('間取りのセルが不正です。');
   const p = cell(value as CellKey); integer(p.x, 0, plan.cols * plan.division - 1); integer(p.y, 0, plan.rows * plan.division - 1); return value as CellKey;
 }
-/** 境界または相対のグリッド座標を検証する。@param value 値 @param plan 間取り @param relative 相対座標 @returns 点 */
-function readPoint(value: unknown, plan: Floorplan, relative = false): GridPoint {
+/** 境界または相対のグリッド座標を検証する。@param value 値 @param plan 間取り @param relative 相対座標 @param floating ラベルの小数位置を許すか @returns 点 */
+function readPoint(value: unknown, plan: Floorplan, relative = false, floating = false): GridPoint {
   const p = object(value), n = plan.division;
-  const result = { X: integer(p.X, relative ? -plan.cols : 0, plan.cols), Y: integer(p.Y, relative ? -plan.rows : 0, plan.rows), SX: integer(p.SX, 0, n - 1), SY: integer(p.SY, 0, n - 1) };
-  const at = position(result, n); if (at.x > plan.cols * n || at.y > plan.rows * n) throw new Error('間取りの点が範囲外です。'); return result;
+  const result = { X: integer(p.X, relative ? -plan.cols : 0, plan.cols), Y: integer(p.Y, relative ? -plan.rows : 0, plan.rows), SX: floating ? number(p.SX, 0, n - Number.EPSILON) : integer(p.SX, 0, n - 1), SY: floating ? number(p.SY, 0, n - Number.EPSILON) : integer(p.SY, 0, n - 1) };
+  const at = position(result, n); if (floating && (result.SX >= n || result.SY >= n || at.x >= plan.cols * n || at.y >= plan.rows * n)) throw new Error('名称の表示位置が範囲外です。'); if (at.x > plan.cols * n || at.y > plan.rows * n) throw new Error('間取りの点が範囲外です。'); return result;
 }
-/** 1階の保存データを検証する。@param value 保存値 @param underground 地下を読むか @returns 間取り */
-export function parseFloorplan(value: unknown, underground = false): Floorplan {
-  const raw = object(value); if (raw.level !== (underground ? '地下1階' : '1階') || raw.cellMeters !== 1 || ![1, 2, 4].includes(raw.division as number) || typeof raw.inherited !== 'boolean') throw new Error('間取りの階層・縮尺・分割が不正です。');
-  const plan: Floorplan = { id: text(raw.id), level: underground ? '地下1階' : '1階', cellMeters: 1, cols: integer(raw.cols, 16, 256), rows: integer(raw.rows, 16, 256), division: raw.division as Division, site: [], walkable: [], paint: {}, stairs: {}, tracks: {}, stations: [], floors: {}, rooms: [], walls: [], fixtures: [], entrances: [], inherited: raw.inherited };
+/** 保存データを階ごとに検証する。@param value 保存値 @param underground 地下を読む真偽値、または上層の階番号 @returns 間取り */
+export function parseFloorplan(value: unknown, underground: boolean | number = false): Floorplan {
+  const raw = object(value), expected = typeof underground === 'number' ? `${underground}階` : underground ? '地下1階' : '1階'; if (typeof underground === 'number' && (!Number.isInteger(underground) || underground < 2 || underground > MAX_FLOOR)) throw new Error('階数上限を超えています。'); if (raw.level !== expected || raw.cellMeters !== 1 || ![1, 2, 4].includes(raw.division as number) || typeof raw.inherited !== 'boolean') throw new Error('間取りの階層・縮尺・分割が不正です。');
+  const plan: Floorplan = { id: text(raw.id), level: expected as Floorplan['level'], cellMeters: 1, cols: integer(raw.cols, 16, 256), rows: integer(raw.rows, 16, 256), division: raw.division as Division, site: [], walkable: [], paint: {}, tracks: {}, stations: [], floors: {}, rooms: [], walls: [], fixtures: [], entrances: [], inherited: raw.inherited };
   const max = plan.cols * plan.rows * plan.division ** 2;
   for (const item of array(raw.site, max)) plan.site.push(readCell(item, plan));
   if (new Set(plan.site).size !== plan.site.length) throw new Error('敷地セルが重複しています。');
   const site = new Set(plan.site), walkable = new Set<CellKey>();
-  for (const item of array(raw.walkable ?? [], max)) { const at = readCell(item, plan); if (!site.has(at) || walkable.has(at)) throw new Error('通行可能域が敷地外または重複しています。'); walkable.add(at); }
+  for (const item of array(raw.walkable, max)) { const at = readCell(item, plan); if (!site.has(at) || walkable.has(at)) throw new Error('通行可能域が敷地外または重複しています。'); walkable.add(at); }
   for (const [value, state] of Object.entries(object(raw.floors))) {
     const at = readCell(value, plan);
-    if (state === 'corridor') { plan.floors[at] = 'wood'; if (site.has(at)) walkable.add(at); }
-    else { if (typeof state !== 'string' || state !== 'hole' && !Object.hasOwn(FLOOR_MATERIALS, state)) throw new Error('床素材が不正です。'); plan.floors[at] = state as FloorMaterial; }
+    if (typeof state !== 'string' || state !== 'hole' && !Object.hasOwn(FLOOR_MATERIALS, state)) throw new Error('床素材が不正です。'); plan.floors[at] = state as FloorMaterial;
   }
   plan.walkable = [...walkable];
-  for (const [value, paint] of Object.entries(object(raw.paint ?? {}))) { if (typeof paint !== 'string' || !Object.hasOwn(PAINTS, paint)) throw new Error('地形が不正です。'); plan.paint[readCell(value, plan)] = paint as keyof typeof PAINTS; }
-  for (const [value, state] of Object.entries(object(raw.tracks ?? {}))) { const track = object(state); if ((track.kind !== 'single' && track.kind !== 'double') || typeof track.blocksRoad !== 'boolean') throw new Error('軌道の設定が不正です。'); plan.tracks[readCell(value, plan)] = { kind: track.kind, blocksRoad: false }; }
-  for (const [value, direction] of Object.entries(object(raw.stairs ?? {}))) {
-    const at = readCell(value, plan); if ((direction !== 'horizontal' && direction !== 'vertical') || !supportsStairs(plan.paint[at])) throw new Error('階段の向き・下地が不正です。'); plan.stairs[at] = direction;
-  }
+  for (const at of plan.walkable) if (!supportsWalkable(plan, at)) throw new Error('上層の通行可能域には通常床が必要です。');
+  for (const [value, paint] of Object.entries(object(raw.paint))) { if (typeof paint !== 'string' || !Object.hasOwn(PAINTS, paint)) throw new Error('地形が不正です。'); plan.paint[readCell(value, plan)] = paint as keyof typeof PAINTS; }
+  for (const [value, state] of Object.entries(object(raw.tracks))) { const track = object(state); if ((track.kind !== 'single' && track.kind !== 'double')) throw new Error('軌道の設定が不正です。'); plan.tracks[readCell(value, plan)] = { kind: track.kind }; }
   const ids = new Set<string>();
   for (const item of array(raw.walls, 100000)) {
     const w = object(item); if (w.kind !== 'wall' && w.kind !== 'fence') throw new Error('壁の種類が不正です。');
@@ -64,8 +62,8 @@ export function parseFloorplan(value: unknown, underground = false): Floorplan {
   const occupied = new Map<string, Array<{ start: number; end: number }>>();
   for (const item of array(raw.fixtures, 100000)) {
     const f = object(item); if (f.kind !== 'door' && f.kind !== 'window' && f.kind !== 'gate') throw new Error('建具の種類が不正です。');
-    const fixture: PlanFixture = { id: text(f.id), parentId: text(f.parentId), kind: f.kind, start: readPoint(f.start, plan, true), end: readPoint(f.end, plan, true), material: text(f.material), transparency: number(f.transparency, 0, 1) };
-    if (f.materialId !== undefined) {
+    const fixture: PlanFixture = { id: text(f.id), parentId: text(f.parentId), kind: f.kind, start: readPoint(f.start, plan, true), end: readPoint(f.end, plan, true), materialId: text(f.materialId) as FixtureMaterialId, material: text(f.material), transparency: number(f.transparency, 0, 1) };
+    {
       if (typeof f.materialId !== 'string' || !Object.hasOwn(FIXTURE_MATERIALS, f.materialId)) throw new Error('建具の素材IDが不正です。');
       const id = f.materialId as FixtureMaterialId;
       if (FIXTURE_MATERIALS[id].kind !== fixture.kind || FIXTURE_MATERIALS[id].name !== fixture.material) throw new Error('建具種類と素材が一致しません。');
@@ -82,13 +80,13 @@ export function parseFloorplan(value: unknown, underground = false): Floorplan {
     intervals.push(offsets); occupied.set(wall.id, intervals); ids.add(fixture.id); plan.fixtures.push(fixture);
   }
   const roomCells = new Set<CellKey>();
-  for (const item of array(raw.rooms ?? [], 100000)) {
+  for (const item of array(raw.rooms, 100000)) {
     const r = object(item), room = { id: text(r.id), name: text(r.name), cells: [] as CellKey[] };
     if (ids.has(room.id)) throw new Error('部屋IDが重複しています。'); ids.add(room.id);
     for (const value of array(r.cells, max)) { const at = readCell(value, plan); if (roomCells.has(at)) throw new Error('部屋範囲が重複しています。'); roomCells.add(at); room.cells.push(at); }
     if (!room.cells.length) throw new Error('部屋範囲が空です。'); plan.rooms.push(room);
   }
-  for (const item of array(raw.stations ?? [], 100000)) {
+  for (const item of array(raw.stations, 100000)) {
     const rawStation = object(item); if (rawStation.kind !== 'station' || rawStation.floorplan !== undefined) throw new Error('間取り内の駅データが不正です。');
     const station = parsePlacedAsset(item, plan); if (ids.has(station.id)) throw new Error('駅IDが重複しています。'); ids.add(station.id); plan.stations.push(station);
   }
@@ -98,16 +96,20 @@ export function parseFloorplan(value: unknown, underground = false): Floorplan {
     plan.entrances.push({ id: text(e.id), number: integer(e.number, 1, 4) as 1 | 2 | 3 | 4, side: e.side as Edge, order: integer(e.order, 0, 3), x: e.x === null ? null : number(e.x, 0, plan.cols), y: e.y === null ? null : number(e.y, 0, plan.rows) });
   }
   validatePlanEntrances(plan);
-  if (underground && (raw.basement !== undefined || raw.connections !== undefined)) throw new Error('地下の階層が不正です。');
+  if (underground && (raw.basement !== undefined || raw.connections !== undefined || raw.upperFloors !== undefined)) throw new Error('地下の階層が不正です。');
+  if (raw.labels !== undefined) {
+    plan.labels = [];
+    for (const value of array(raw.labels, 100000)) { const label = object(value), cells: CellKey[] = []; for (const at of array(label.cells, max)) cells.push(readCell(at, plan)); const id = text(label.id); if (!cells.length || new Set(cells).size !== cells.length || ids.has(id)) throw new Error('名称範囲が不正です。'); ids.add(id); plan.labels.push({ id, name: text(label.name), cells, label: readPoint(label.label, plan, false, true), fontSize: integer(label.fontSize, 8, 72) }); }
+  }
+  if (raw.upperFloors !== undefined) { plan.upperFloors = []; for (const item of array(raw.upperFloors, MAX_FLOOR - 1)) { const floor = object(item); if (typeof floor.level !== 'string' || !/^[0-9]+階$/.test(floor.level)) throw new Error('上層が不正です。'); plan.upperFloors.push(parseFloorplan(item, Number.parseInt(floor.level, 10))); } }
   if (raw.basement !== undefined) plan.basement = parseFloorplan(raw.basement, true);
   if (raw.connections !== undefined) {
     plan.connections = [];
     for (const item of array(raw.connections, 100000)) {
       const c = object(item), origin = object(c.origin);
-      if (!['ladder', 'stairs'].includes(c.kind as string) || !['standard', 'steep'].includes(c.stairKind as string) || !['top', 'bottom', 'left', 'right'].includes(c.direction as string) || c.target !== 'basement') throw new Error('階層接続が不正です。');
-      if (c.width !== undefined && c.width !== 1 && c.width !== 0.5) throw new Error('接続幅が不正です。');
-      const connection: LevelConnection = { id: text(c.id), kind: c.kind as LevelConnection['kind'], stairKind: c.stairKind as LevelConnection['stairKind'], direction: c.direction as Edge, target: 'basement', origin: { x: number(origin.x, 0, plan.cols), y: number(origin.y, 0, plan.rows) }, previousFloors: {} };
-      if (c.width !== undefined) connection.width = c.width as 1 | 0.5;
+      if (!['ladder', 'stairs'].includes(c.kind as string) || !['standard', 'steep'].includes(c.stairKind as string) || !['top', 'bottom', 'left', 'right'].includes(c.direction as string) || (typeof c.target !== 'number' || !Number.isInteger(c.target) || c.target < 0 || c.target > MAX_FLOOR)) throw new Error('階層接続が不正です。');
+      if (c.width !== 1 && c.width !== 0.5) throw new Error('接続幅が不正です。');
+      const connection: LevelConnection = { sourceLevel: integer(c.sourceLevel, 0, MAX_FLOOR), width: c.width as 1 | 0.5, id: text(c.id), kind: c.kind as LevelConnection['kind'], stairKind: c.stairKind as LevelConnection['stairKind'], direction: c.direction as Edge, target: c.target as LevelConnection['target'], origin: { x: number(origin.x, 0, plan.cols), y: number(origin.y, 0, plan.rows) }, previousFloors: {} };
       for (const [at, floor] of Object.entries(object(c.previousFloors))) {
         if (typeof floor !== 'string' || !Object.hasOwn(FLOOR_MATERIALS, floor)) throw new Error('退避した床素材が不正です。');
         connection.previousFloors[readCell(at, plan)] = floor as FloorMaterial;
@@ -115,6 +117,8 @@ export function parseFloorplan(value: unknown, underground = false): Floorplan {
       if (ids.has(connection.id)) throw new Error('階層接続IDが重複しています。'); ids.add(connection.id); plan.connections.push(connection);
     }
   }
-  if (!underground) { if (plan.basement && !plan.connections?.length) throw new Error('接続のない地下構造があります。'); validateLevels(plan); }
+  if (!underground) { if (plan.basement && !plan.connections?.some(linksBasement)) throw new Error('接続のない地下構造があります。'); validateLevels(plan); if (unreachableUpperFloors(plan).length) throw new Error('接続のない上層があります。'); }
+  /** 地下接続か調べる。@param connection 接続 @returns 地下接続か */
+  function linksBasement(connection: LevelConnection): boolean { return connectionLevels(connection).includes(0); }
   return plan;
 }

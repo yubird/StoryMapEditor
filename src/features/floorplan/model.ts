@@ -1,25 +1,27 @@
 import type { FixtureMaterialId } from './materials.ts';
-import type { CellKey, Division, Edge, GridPoint, Facility, Paint, Track, StairDirection } from '../../models/map.ts';
+import type { CellKey, Division, Edge, GridPoint, Facility, Paint, Track, NameRange } from '../../models/map.ts';
 
 export type FloorMaterial = 'wood' | 'tatami' | 'earth' | 'stone';
 export interface LevelConnection {
   id: string;
   kind: 'ladder' | 'stairs';
   stairKind: 'standard' | 'steep';
-  /** 幅（m）。旧保存データの省略時は1m。 */
-  width?: 1 | 0.5;
+  /** 幅（m）。1mまたは0.5m。 */
+  width: 1 | 0.5;
   direction: Edge;
-  target: 'basement';
+  target: number;
+  /** 設置元の階番号。地下1階は0、地上階は1以上。 */
+  sourceLevel: number;
   origin: { x: number; y: number };
   previousFloors: Partial<Record<CellKey, FloorMaterial>>;
 }
 export interface PlanWall { id: string; kind: 'wall' | 'fence'; start: GridPoint; end: GridPoint }
-export interface PlanFixture { id: string; parentId: string; kind: 'door' | 'window' | 'gate'; start: GridPoint; end: GridPoint; material: string; materialId?: FixtureMaterialId; transparency: number }
+export interface PlanFixture { id: string; parentId: string; kind: 'door' | 'window' | 'gate'; start: GridPoint; end: GridPoint; material: string; materialId: FixtureMaterialId; transparency: number }
 export interface PlanRoom { id: string; name: string; cells: CellKey[] }
 export interface PlanEntrance { id: string; number: 1 | 2 | 3 | 4; side: Edge; order: number; x: number | null; y: number | null }
 export interface Floorplan {
   id: string;
-  level: '1階' | '地下1階';
+  level: '地下1階' | `${number}階`;
   cellMeters: 1;
   cols: number;
   rows: number;
@@ -27,7 +29,6 @@ export interface Floorplan {
   site: CellKey[];
   walkable: CellKey[];
   paint: Partial<Record<CellKey, Paint>>;
-  stairs: Partial<Record<CellKey, StairDirection>>;
   tracks: Partial<Record<CellKey, Track>>;
   stations: Facility[];
   floors: Partial<Record<CellKey, FloorMaterial | 'hole'>>;
@@ -37,6 +38,8 @@ export interface Floorplan {
   entrances: PlanEntrance[];
   inherited: boolean;
   basement?: Floorplan;
+  upperFloors?: Floorplan[];
+  labels?: NameRange[];
   connections?: LevelConnection[];
 }
 export const FLOOR_MATERIALS: Record<FloorMaterial, { name: string; color: string }> = {

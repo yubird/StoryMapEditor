@@ -169,14 +169,14 @@ async function railWorkflow({ page }: { page: Page }): Promise<void> {
   await expect(page.locator('#toast')).toContainText('軌道に一部でも重なる'); expect((await saved(page)).facilities).toHaveLength(0);
   await page.getByRole('button', { name: '街道', exact: true }).click(); await clickCell(page, 8, 8);
   await page.getByRole('button', { name: '単線を塗る', exact: true }).click(); await dragCells(page, [8, 8], [28, 8]);
-  const single = await saved(page); expect(single.tracks['8,8']).toEqual({ kind: 'single', blocksRoad: false });
+  const single = await saved(page); expect(single.tracks['8,8']).toEqual({ kind: 'single' });
   await expect(page.locator('#track-axis')).toHaveCount(0);
   await expect(page.locator('#track-crossing')).toHaveCount(0); await clickCell(page, 12, 8);
   await page.getByRole('button', { name: '複線を上塗り', exact: true }).click(); await dragCells(page, [12, 8], [12, 12]);
   await clickCell(page, 8, 8); await clickCell(page, 36, 20);
-  const rails = await saved(page); expect(rails.paint['8,8']).toBe('road'); expect(rails.tracks['8,8']).toEqual({ kind: 'double', blocksRoad: false });
+  const rails = await saved(page); expect(rails.paint['8,8']).toBe('road'); expect(rails.tracks['8,8']).toEqual({ kind: 'double' });
   expect(Object.keys(rails.tracks)).toEqual(Object.keys(single.tracks));
-  expect(rails.tracks['12,8']).toEqual({ kind: 'double', blocksRoad: false }); expect(rails.tracks['12,12']).toBeUndefined(); expect(rails.tracks['36,20']).toBeUndefined();
+  expect(rails.tracks['12,8']).toEqual({ kind: 'double' }); expect(rails.tracks['12,12']).toBeUndefined(); expect(rails.tracks['36,20']).toBeUndefined();
   await page.getByRole('button', { name: '駅を置く／ドラッグ' }).click(); await clickCell(page, 8, 8);
   await page.getByRole('button', { name: '名称を設定', exact: true }).click(); await page.getByRole('dialog').locator('input[name=name]').fill('京橋駅'); await confirm(page);
   await dragCells(page, [10, 10], [18, 10]); const moved = await saved(page); expect(moved.facilities[0].kind).toBe('station'); expect(moved.facilities[0].origin.X).toBe(4);
@@ -194,7 +194,7 @@ async function railWorkflow({ page }: { page: Page }): Promise<void> {
   await expect(page.locator('#status')).toContainText('読み込みました'); expect(await saved(page)).toEqual(shaped);
   await page.getByRole('button', { name: '単線を塗る', exact: true }).click(); await dragCells(page, [32, 8], [32, 20]);
   await page.getByRole('button', { name: '複線を上塗り', exact: true }).click(); await dragCells(page, [32, 8], [32, 20]);
-  const vertical = await saved(page); expect(vertical.tracks['32,16']).toEqual({ kind: 'double', blocksRoad: false });
+  const vertical = await saved(page); expect(vertical.tracks['32,16']).toEqual({ kind: 'double' });
   await page.screenshot({ path: 'test-results/rails.png' });
 }
 test('軌道の単複・交差設定と駅の移動・形状・エラー取消・保存', railWorkflow);
@@ -246,3 +246,17 @@ async function stairsWorkflow({ page }: { page: Page }): Promise<void> {
   await page.getByRole('button', { name: '拡大', exact: true }).click(); await page.screenshot({ path: 'test-results/stairs.png' });
 }
 test('階段の基準セル塗り・方向・下地維持・消去・保存・履歴', stairsWorkflow);
+
+/** 名称範囲の通常移動とCommandによる文字だけの移動・履歴を確認する。@param fixture 画面 @returns 完了 */
+async function nameRangeMove({ page }: { page: Page }): Promise<void> {
+  await startMap(page); await page.getByRole('button', { name: '四角形で範囲選択', exact: true }).click(); await dragCells(page, [8, 8], [15, 15]);
+  await page.getByRole('button', { name: '範囲に名称を設定', exact: true }).click(); await page.getByRole('dialog').locator('input[name=name]').fill('名称範囲'); await confirm(page);
+  const initial = await saved(page); await clickCell(page, 8, 8); await expect(page.locator('#selection-info')).toContainText('名称範囲');
+  await page.screenshot({ path: 'test-results/name-range-selected.png' });
+  await dragCells(page, [8, 8], [12, 8]); const moved = await saved(page); expect(moved.labels[0].cells).toEqual(initial.labels[0].cells.map(shiftCell)); expect(moved.labels[0].label.X).toBe(initial.labels[0].label.X + 1);
+  /** 移動後のセル位置を求める。@param at 元セル @returns 移動先 */
+  function shiftCell(at: string): string { const [x, y] = at.split(',').map(Number); return `${x + 4},${y}`; }
+  await dragCells(page, [12, 8], [16, 8], 'Meta'); const relabeled = await saved(page); expect(relabeled.labels[0].cells).toEqual(moved.labels[0].cells); expect(relabeled.labels[0].label.X).toBe(moved.labels[0].label.X + 1);
+  await page.getByRole('button', { name: '戻す', exact: true }).click(); expect((await saved(page)).labels).toEqual(moved.labels); await page.getByRole('button', { name: '戻す', exact: true }).click(); expect((await saved(page)).labels).toEqual(initial.labels);
+}
+test('名称範囲をクリック選択・通常ドラッグで範囲移動・Commandで名称のみ移動・Undo', nameRangeMove);

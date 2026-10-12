@@ -5,8 +5,8 @@ export function terrainPalette(attribute: 'tool' | 'plan-tool'): string {
   let buttons = ''; for (const [kind, info] of Object.entries(PAINTS)) buttons += `<button class="tool" data-${attribute}="${kind}"><span class="swatch" style="background:${info.color}"></span>${info.name}</button>`;
   return `<div class="section"><h3>地形ブラシ</h3>${buttons}</div>`;
 }
-/** 両編集モードで共通の軌道パレットを作る。@param attribute 操作属性 @param prefix 互換用接頭辞 @returns パレットHTML */
-export function railwayPalette(attribute: 'tool' | 'plan-tool', prefix = ''): string {
+/** 両編集モードで共通の軌道パレットを作る。@param attribute 操作属性 @returns パレットHTML */
+export function railwayPalette(attribute: 'tool' | 'plan-tool'): string {
   return `<div class="section"><h3>軌道</h3>
     <button class="tool" data-${attribute}="track"><span class="swatch" style="background:${TRACK_COLOR}"></span>単線を塗る</button>
     <button class="tool" data-${attribute}="track-double"><span class="swatch track-double-swatch"></span>複線を上塗り</button></div>`;

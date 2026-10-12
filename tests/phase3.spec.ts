@@ -50,7 +50,7 @@ test('アイコン・配置グループ・条件付き設定・両モードの�
 
 /** 共通消しゴムの複数対象と保持・Undo・駅の軌道制約を確認する。@param fixture 画面 @returns 完了 */
 async function eraserMap({ page }: { page: Page }): Promise<void> {
-  const doc = createDocument(); for (let y = 8; y < 12; y++) for (let x = 8; x < 12; x++) { doc.paint[key(x, y)] = 'road'; doc.tracks[key(x, y)] = { kind: 'double', blocksRoad: false }; doc.stairs[key(x, y)] = 'horizontal'; }
+  const doc = createDocument(); for (let y = 8; y < 12; y++) for (let x = 8; x < 12; x++) { doc.paint[key(x, y)] = 'road'; doc.tracks[key(x, y)] = { kind: 'double' }; doc.stairs[key(x, y)] = 'horizontal'; }
   await load(page, doc); await eraser(page, ['tracks', 'stairs']); await page.locator('#map-canvas').click({ position: { x: 100, y: 100 } });
   let result = await saved(page); expect(result.paint).toEqual(doc.paint); expect(result.tracks).toEqual({}); expect(result.stairs).toEqual({});
   await page.getByRole('button', { name: '戻す', exact: true }).click(); expect(await saved(page)).toEqual(doc);
@@ -122,7 +122,6 @@ async function wallAppearance({ page }: { page: Page }): Promise<void> {
   const doc = createDocument(), facility = addFacility(doc, 2, 2), plan = createFloorplan(doc, facility, false); facility.floorplan = plan;
   for (let y = 4; y < 20; y++) for (let x = 4; x < 24; x++) plan.site.push(key(x, y));
   plan.walls = [{ id: 'h', kind: 'wall', start: point(4, 4, 4), end: point(16, 4, 4) }, { id: 'v', kind: 'wall', start: point(16, 4, 4), end: point(16, 12, 4) }, { id: 'f', kind: 'fence', start: point(4, 12, 4), end: point(12, 12, 4) }];
-  Object.assign(plan.walls[0], { thickness: .1 }); Object.assign(plan.walls[1], { thickness: .9 });
   refreshPlanEntrances(plan); await load(page, doc); await openPlan(page);
   expect(await wallPixel(page, 110, 64)).toEqual([111, 159, 201, 255]); expect(await wallPixel(page, 110, 61)).toEqual([23, 27, 32, 255]);
   expect(await wallPixel(page, 100, 128)).toEqual([220, 170, 101, 255]); expect(await wallPixel(page, 64, 128)).toEqual([23, 27, 32, 255]);
@@ -135,7 +134,7 @@ async function wallAppearance({ page }: { page: Page }): Promise<void> {
 async function wallPixel(page: Page, x: number, y: number): Promise<number[]> { return page.locator('#map-canvas').evaluate(readWallPixel, { x, y }); }
 /** 高密度画面も考慮して指定画素を取得する。@param element キャンバス @param at 画素位置 @returns RGBA */
 function readWallPixel(element: Element, at: { x: number; y: number }): number[] { return Array.from((element as HTMLCanvasElement).getContext('2d')!.getImageData(at.x * window.devicePixelRatio, at.y * window.devicePixelRatio, 1, 1).data); }
-test('壁と塀の色を区別・黒輪郭・接続角補完・未接続端・旧厚み破棄', wallAppearance);
+test('壁と塀の色を区別・黒輪郭・接続角補完・未接続端・厚み設定なし', wallAppearance);
 
 /** gzipの独自拡張子で保存・再読込し、破損読込で現在の文書を失わない。@param fixture 画面 @returns 完了 */
 async function compressedWorkflow({ page }: { page: Page }): Promise<void> {
@@ -171,7 +170,7 @@ test('左上のファイル編集アイコン・吹き出し・共通ショー�
 
 /** 全選択がUI文字を含まず、両モードの削除・復元と入力欄を区別するか確認する。@param fixture 画面 @returns 検証完了 */
 async function selectAllWorkflow({ page }: { page: Page }): Promise<void> {
-  const doc = createDocument(), facility = addFacility(doc, 2, 2); doc.paint['4,4'] = 'water'; doc.tracks['4,4'] = { kind: 'single', blocksRoad: false };
+  const doc = createDocument(), facility = addFacility(doc, 2, 2); doc.paint['4,4'] = 'water'; doc.tracks['4,4'] = { kind: 'single' };
   const plan = createFloorplan(doc, facility, true); facility.floorplan = plan; plan.floors['8,8'] = 'tatami'; plan.walkable = ['8,8'];
   await load(page, doc); await page.locator('#browser-edit').click(); await page.locator('#context').getByRole('button', { name: 'すべて選択', exact: true }).click();
   await expect(page.locator('#selection-info')).toHaveText('編集領域内をすべて選択'); expect(await page.evaluate(

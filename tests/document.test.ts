@@ -97,12 +97,12 @@ function entrances(): void {
   assert.deepEqual(changeDivision(finer, 1).facilities[0].entrances, [{ x: 0, y: .5, side: 'left', automatic: false }]);
   assert.deepEqual(parseDocument(JSON.stringify(doc)), doc);
   const raw = JSON.parse(JSON.stringify(doc)); delete raw.facilities[0].entrances;
-  assert.equal(parseDocument(JSON.stringify(raw)).facilities[0].entrances[0].automatic, true);
+  assert.throws(badEntrance);
   raw.facilities[0].entrances = [{ side: 'bottom', x: .5, y: .5, automatic: false }]; assert.throws(badEntrance, /境界上/);
   /** 施設内部の出入り口を保存値として読み込む。@param なし @returns なし */
   function badEntrance(): void { parseDocument(JSON.stringify(raw)); }
 }
-test('施設出入り口の方向・上限・形状追従・保存互換', entrances);
+test('施設出入り口の方向・上限・形状追従・保存検証', entrances);
 
 /** すべての分割数で半刻みスナップと奇数幅の中央配置を検証する。@param なし @returns なし */
 function entranceSnap(): void {
@@ -119,15 +119,17 @@ function entranceSnap(): void {
     f.entrances[0] = nearestEntrance(f, n, { x: -1.3 / n, y: 1 / n });
     assert.equal(f.entrances[0].x, -1.5 / n);
     const raw = JSON.parse(JSON.stringify(doc)); raw.facilities[0].entrances[0].x = -1.37 / n;
-    assert.equal(parseDocument(JSON.stringify(raw)).facilities[0].entrances[0].x, -1.5 / n);
+    assert.throws(invalidSnap, /半刻み/);
+    /** 刻み外の出入り口を読む。@param なし @returns なし */
+    function invalidSnap(): void { parseDocument(JSON.stringify(raw)); }
   }
 }
 test('出入り口は各分割の半刻みにスナップし奇数幅でも中央配置', entranceSnap);
 
 /** 道の上の軌道と分断設定・分割変換・行列編集を検証する。@param なし @returns なし */
 function trackData(): void {
-  const doc = createDocument(20, 20, 5, 2); doc.paint['4,4'] = 'road'; doc.tracks['4,4'] = { kind: 'single', blocksRoad: false };
-  assert.equal(roadPassable(doc, '4,4'), true); doc.tracks['4,4']!.blocksRoad = true; assert.equal(roadPassable(doc, '4,4'), true);
+  const doc = createDocument(20, 20, 5, 2); doc.paint['4,4'] = 'road'; doc.tracks['4,4'] = { kind: 'single' };
+  assert.equal(roadPassable(doc, '4,4'), true);
   assert.equal(doc.paint['4,4'], 'road'); assert.throws(deleteTrackColumn, /削除できません/);
   /** 軌道のある列を削除する。@param なし @returns なし */
   function deleteTrackColumn(): void { deleteLine(doc, 'x', 2); }
@@ -135,18 +137,18 @@ function trackData(): void {
   assert.deepEqual(changeDivision(fine, 2), doc); fine.tracks['9,9']!.kind = 'double'; assert.throws(coarsenMixed, /再配置不可/);
   /** 線路種別の混在したセルを粗くする。@param なし @returns なし */
   function coarsenMixed(): void { changeDivision(fine, 2); }
-  addEdge(doc, 'left', 1); addEdge(doc, 'top', 1); assert.equal(doc.tracks['6,6']!.blocksRoad, true);
-  const restored = parseDocument(JSON.stringify(doc)); assert.equal(restored.tracks['6,6']!.blocksRoad, false);
+  addEdge(doc, 'left', 1); addEdge(doc, 'top', 1); assert.equal(doc.tracks['6,6']!.kind, 'single');
+  const restored = parseDocument(JSON.stringify(doc)); assert.deepEqual(restored, doc);
 }
 /** 駅の部分重なり・軌道外・施設衝突・形状編集の条件を検証する。@param なし @returns なし */
 function stationData(): void {
-  const doc = createDocument(); doc.tracks['8,8'] = { kind: 'double', blocksRoad: false };
+  const doc = createDocument(); doc.tracks['8,8'] = { kind: 'double' };
   const station = addFacility(doc, 2, 2, 'station'); assert.equal(station.cells.length, 16); assert.equal(stationError(doc, station), undefined);
   assert.match(placementError(doc, { ...station, origin: point(16, 8, 4) })!, /軌道/);
   assert.throws(offTrack, /軌道/);
   /** 軌道のない位置へ駅を置く。@param なし @returns なし */
   function offTrack(): void { addFacility(doc, 4, 4, 'station'); }
-  const facility = addFacility(doc, 4, 2); doc.tracks['16,8'] = { kind: 'single', blocksRoad: true };
+  const facility = addFacility(doc, 4, 2); doc.tracks['16,8'] = { kind: 'single' };
   assert.match(placementError(doc, { ...station, origin: facility.origin })!, /他の施設/);
   assert.match(placementError(doc, { ...facility, origin: station.origin })!, /他の施設/);
   assert.match(placementError(doc, { ...station, cells: ['4,4'] })!, /軌道/);
@@ -160,19 +162,19 @@ function stationData(): void {
 function trackPersistence(): void {
   const doc = createDocument(); addFacility(doc, 2, 2);
   const raw = JSON.parse(JSON.stringify(doc)); delete raw.tracks; delete raw.facilities[0].kind;
-  assert.deepEqual(parseDocument(JSON.stringify(raw)), doc);
-  raw.tracks = { '8,8': { kind: 'single', axis: 'y', blocksRoad: false } };
-  assert.deepEqual(parseDocument(JSON.stringify(raw)).tracks, { '8,8': { kind: 'single', blocksRoad: false } });
-  raw.tracks = { '8,8': { kind: 'triple', blocksRoad: false } }; assert.throws(badTrack, /軌道/);
+  assert.throws(badTrack); raw.facilities[0].kind = 'facility';
+  raw.tracks = { '8,8': { kind: 'single', axis: 'y' } };
+  assert.deepEqual(parseDocument(JSON.stringify(raw)).tracks, { '8,8': { kind: 'single' } });
+  raw.tracks = { '8,8': { kind: 'triple' } }; assert.throws(badTrack, /軌道/);
   /** 不正な線路種別を読み込む。@param なし @returns なし */
   function badTrack(): void { parseDocument(JSON.stringify(raw)); }
   raw.tracks = {}; raw.facilities[0].kind = 'station'; assert.throws(badTrack, /軌道/);
 }
-test('軌道は道を分断せず、旧設定の読込・分割・行列編集に対応', trackData);
+test('軌道は道を分断せず、現形式の読込・分割・行列編集に対応', trackData);
 test('駅は部分的な軌道重なりを許し軌道外と施設衝突を拒否', stationData);
-test('軌道・駅の保存検証と旧形式の互換', trackPersistence);
+test('軌道・駅の保存検証と項目省略の拒否', trackPersistence);
 
-/** 北方向の4択保存・旧形式の既定値・不正値を検証する。@param なし @returns なし */
+/** 北方向の4択保存・項目省略の拒否・不正値を検証する。@param なし @returns なし */
 function orientationData(): void {
   const doc = createDocument(); assert.equal(doc.north, 'top'); addFacility(doc, 3, 3);
   for (const value of ['4,4', '4,5', '5,4', '5,5'] as const) doc.paint[value] = 'water';
@@ -180,14 +182,14 @@ function orientationData(): void {
     doc.north = north; assert.deepEqual(parseDocument(JSON.stringify(doc)), doc);
     assert.equal(changeDivision(doc, 2).north, north); const extended = structuredClone(doc); addEdge(extended, 'left', 1); assert.equal(extended.north, north);
   }
-  const raw = JSON.parse(JSON.stringify(doc)); delete raw.north; assert.equal(parseDocument(JSON.stringify(raw)).north, 'top');
+  const raw = JSON.parse(JSON.stringify(doc)); delete raw.north; assert.throws(invalidNorth, /北の向き/);
   for (const value of ['north', 90, null]) { raw.north = value; assert.throws(invalidNorth, /北の向き/); }
   /** 不正な方位値を読み込む。@param なし @returns なし */
   function invalidNorth(): void { parseDocument(JSON.stringify(raw)); }
 }
 test('北方向の4択保存・旧形式・不正値・行列分割での維持', orientationData);
 
-/** 階段の下地制限・保存互換・行列追従・分割適合を検証する。@param なし @returns なし */
+/** 階段の下地制限・保存検証・行列追従・分割適合を検証する。@param なし @returns なし */
 function stairsWorkflow(): void {
   const doc = createDocument();
   for (const [at, terrain] of [['8,8', 'road'], ['9,8', 'street'], ['10,8', 'stone'], ['11,8', 'water']] as const) {
@@ -196,7 +198,7 @@ function stairsWorkflow(): void {
   paintStairs(doc, '12,8', 'vertical'); assert.deepEqual(Object.keys(doc.stairs), ['8,8', '9,8', '10,8']);
   paintStairs(doc, '9,8', 'vertical'); assert.equal(doc.paint['9,8'], 'street');
   assert.deepEqual(parseDocument(JSON.stringify(doc)), doc);
-  const legacy = JSON.parse(JSON.stringify(doc)); delete legacy.stairs; assert.deepEqual(parseDocument(JSON.stringify(legacy)).stairs, {});
+  const legacy = JSON.parse(JSON.stringify(doc)); delete legacy.stairs; assert.throws(invalidBase);
   legacy.stairs = { '11,8': 'horizontal' }; assert.throws(invalidBase, /階段/);
   /** 水域上の階段を読み込む。@param なし @returns なし */
   function invalidBase(): void { parseDocument(JSON.stringify(legacy)); }
@@ -211,4 +213,4 @@ function stairsWorkflow(): void {
   const uniform = createDocument(16, 16, 5, 1); paintTerrain(uniform, '0,0', 'road'); paintStairs(uniform, '0,0', 'vertical');
   assert.deepEqual(changeDivision(changeDivision(uniform, 4), 1), uniform);
 }
-test('階段の下地制限・保存互換・行列追従・分割適合', stairsWorkflow);
+test('階段の下地制限・保存検証・行列追従・分割適合', stairsWorkflow);

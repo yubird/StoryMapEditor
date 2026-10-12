@@ -42,16 +42,3 @@ function wallErase(): void {
   cleared.walls = []; cleared.fixtures = []; cleared.floors = {}; assert.equal(strandsConstruction(plan, cleared), false);
 }
 test('共通消しゴムの壁区間・建具位置保持・複数対象消去の敷地制約', wallErase);
-
-/** 旧試作の間取り階段データを互換用に保存・分割・行列に追従させる。@param なし @returns なし */
-function planStairs(): void {
-  const doc = createDocument(), facility = addFacility(doc, 2, 2), plan = createFloorplan(doc, facility, false); facility.floorplan = plan;
-  for (let y = 8; y < 12; y++) for (let x = 8; x < 12; x++) { plan.paint[key(x, y)] = 'stone'; plan.stairs[key(x, y)] = 'horizontal'; }
-  assert.deepEqual(parseDocument(JSON.stringify(doc)), doc); assert.equal(Object.keys(changePlanDivision(plan, 2).stairs).length, 4);
-  const old = JSON.parse(JSON.stringify(doc)); delete old.facilities[0].floorplan.stairs; assert.deepEqual(parseDocument(JSON.stringify(old)).facilities[0].floorplan!.stairs, {});
-  addPlanEdge(plan, 'left', 1); assert.equal(plan.stairs['12,8'], 'horizontal');
-  assert.throws(occupied, /削除/);
-  /** 階段の列を削除する。@param なし @returns なし */
-  function occupied(): void { deletePlanLine(plan, 'x', 3); }
-}
-test('旧試作の間取り階段の保存互換・分割変更・行列編集', planStairs);

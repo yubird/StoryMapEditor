@@ -1,3 +1,5 @@
+/** 現在の保存形式。過去形式の移行は行わない。 */
+export const DOCUMENT_VERSION = 2;
 import type { Floorplan } from '../features/floorplan/model.ts';
 
 export type Division = 1 | 2 | 4;
@@ -5,7 +7,7 @@ export interface GridPoint { X: number; Y: number; SX: number; SY: number }
 export type CellKey = `${number},${number}`;
 export type Paint = 'road' | 'street' | 'water' | 'forest' | 'earth' | 'stone';
 export type StairDirection = 'horizontal' | 'vertical';
-export interface Track { kind: 'single' | 'double'; blocksRoad: boolean }
+export interface Track { kind: 'single' | 'double' }
 export interface FacilityEntrance { side: Edge; x: number; y: number; automatic: boolean }
 export interface Facility {
   floorplan?: Floorplan;
@@ -28,7 +30,7 @@ export interface NameRange {
   fontSize: number;
 }
 export interface MapDocument {
-  version: 1;
+  version: typeof DOCUMENT_VERSION;
   name: string;
   cols: number;
   rows: number;

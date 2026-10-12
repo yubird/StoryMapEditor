@@ -18,7 +18,7 @@ function plan(division: Division = 4): Floorplan {
 }
 /** 配置候補を作る。@param kind 種類 @param direction 取り付け側 @param stairKind 階段種別 @returns 候補 */
 function candidate(kind: LevelConnection['kind'] = 'stairs', direction: Edge = 'top', stairKind: LevelConnection['stairKind'] = 'standard'): LevelConnection {
-  return { id: crypto.randomUUID(), kind, direction, stairKind, target: 'basement', origin: { x: 6, y: 6 }, previousFloors: {} };
+  return { id: crypto.randomUUID(), kind, direction, stairKind, target: 0, sourceLevel: 1, width: 1, origin: { x: 6, y: 6 }, previousFloors: {} };
 }
 /** 全方向・種別・刻みで穴寸法とセル別床復元・出口の反対方向を確認する。@param なし @returns なし */
 function geometryAndRestoration(): void {
@@ -39,7 +39,7 @@ function placementRejection(): void {
   root.floors['24,24'] = 'wood';
   root.walls.push({ id: 'cross', kind: 'wall', start: point(24, 24, 4), end: point(28, 24, 4) }); assert.equal(canPlaceConnection(root, c), false);
   root.walls = [{ id: 'mount', kind: 'wall', start: point(24, 16, 4), end: point(28, 16, 4) }]; assert.equal(canPlaceConnection(root, c), true);
-  root.walkable = ['24,24']; assert.equal(canPlaceConnection(root, c), false); root.walkable = [];
+  root.walkable = ['24,24']; assert.equal(canPlaceConnection(root, c), true); root.walkable = [];
   root.paint['24,24'] = 'earth'; assert.equal(canPlaceConnection(root, c), false); root.paint = {};
   const edge = candidate('stairs', 'bottom'); edge.origin = { x: 6, y: 11 }; root.floors['24,44'] = 'wood'; assert.equal(canPlaceConnection(root, edge), false);
   installConnection(root, c); const before = structuredClone(root); assert.equal(canPlaceConnection(root, c), false);
@@ -163,7 +163,7 @@ function connectionMovement(): void {
   /** 内部壁への移動を試す。@param なし @returns なし */
   function wallCollision(): void { moveConnection(root, c.id, { x: 7, y: 6 }); }
   root.basement!.walls = [{ id: 'door-wall', kind: 'wall', start: point(28, 24, 4), end: point(32, 24, 4) }];
-  root.basement!.fixtures.push({ id: 'blocking-door', parentId: 'door-wall', kind: 'door', start: point(0, 0, 4), end: point(4, 0, 4), material: '木戸', transparency: 0 });
+  root.basement!.fixtures.push({ id: 'blocking-door', parentId: 'door-wall', kind: 'door', start: point(0, 0, 4), end: point(4, 0, 4), materialId: 'wood-door', material: '木戸', transparency: 0 });
   assert.throws(doorCollision, /戸/);
   /** 移動範囲の境界上の戸への移動を試す。@param なし @returns なし */
   function doorCollision(): void { moveConnection(root, c.id, { x: 7, y: 6 }); }
