@@ -4,3 +4,6 @@ dist-desktop/
 release/
 .DS_Store
 test-results/
+
+# 比較用worktreeで共有する依存のシンボリックリンク
+/node_modules

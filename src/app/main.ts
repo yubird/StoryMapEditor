@@ -68,7 +68,7 @@ document.querySelector('#app')!.innerHTML = `
     </aside>
   </main>
   <footer class="status"><span id="status">地域マップを作成して編集できます</span><span id="coordinates">左上原点 · X → / Y ↓</span></footer>
-</div><div id="toast" class="toast" role="status" hidden></div><menu id="context" class="context" hidden></menu><input type="file" id="file" accept=".storymap" hidden />`;
+</div><dialog id="loading-dialog" aria-labelledby="loading-message" aria-busy="true"><p id="loading-message" role="status">読み込んでいます…</p></dialog><div id="toast" class="toast" role="status" hidden></div><menu id="context" class="context" hidden></menu><input type="file" id="file" accept=".storymap" hidden />`;
 
 type Selection = { kind: 'facility' | 'label'; id: string } | { kind: 'line'; axis: 'x' | 'y'; index: number } | { kind: 'all' } | null;
 type Gesture = { mode: 'paint' | 'range' | 'move' | 'resize' | 'label' | 'name-move' | 'shape' | 'entrance'; start: Cell; last: Cell; before: MapDocument; target?: string; entranceIndex?: number; initial?: Facility | NameRange; invalid?: string; fine: boolean; erase: boolean };
@@ -76,6 +76,7 @@ type Gesture = { mode: 'paint' | 'range' | 'move' | 'resize' | 'label' | 'name-m
 class Editor {
   doc = createDocument();
   private created = false;
+  private loading = false;
   private canvas = element<HTMLCanvasElement>('#map-canvas');
   private stage = element('#stage');
   private extent = element('#extent');
@@ -99,6 +100,7 @@ class Editor {
 
   /** 画面のイベントと初期表示を用意する。@param なし @returns 編集画面 */
   constructor() {
+    element<HTMLDialogElement>('#loading-dialog').addEventListener('cancel', this.preventLoadingCancel.bind(this));
     document.addEventListener('focusin', this.syncCommandState.bind(this)); document.addEventListener('focusout', this.syncCommandState.bind(this));
     document.addEventListener('click', this.click.bind(this)); document.addEventListener('keydown', this.keyboard.bind(this));
     this.canvas.addEventListener('pointerdown', this.down.bind(this)); this.canvas.addEventListener('pointermove', this.move.bind(this));
@@ -557,13 +559,35 @@ class Editor {
   }
   /** ファイルを検証して読み込む。@param event ファイル選択 @returns 操作完了 */
   private async load(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement, file = input.files?.[0]; if (!file || this.loading) return;
+    const indicator = element<HTMLDialogElement>('#loading-dialog'); this.loading = true;
     try {
-      const file = (event.target as HTMLInputElement).files?.[0]; if (!file) return;
+      indicator.showModal(); this.message('読み込んでいます…'); clearTimeout(this.toastTimer);
+      await this.loadingPaint();
       const next = await decodeProject(file);
-      if (this.dirty) { const values = await this.dialog.open('保存していない編集があります', [{ id: 'choice', label: '現在の編集', type: 'select', value: 'キャンセル', options: ['キャンセル', '破棄して開く'] }]); if (!values || values.choice === 'キャンセル') return; }
+      if (this.dirty) {
+        indicator.close(); const values = await this.dialog.open('保存していない編集があります', [{ id: 'choice', label: '現在の編集', type: 'select', value: 'キャンセル', options: ['キャンセル', '破棄して開く'] }]);
+        if (!values || values.choice === 'キャンセル') { this.message('読み込みをキャンセルしました。'); return; }
+        indicator.showModal(); await this.loadingPaint();
+      }
       this.floorplan.activeId = null; this.created = true; this.zoom = 1; this.doc = next; this.history.clear(); this.selection = null; this.editingFacility = null; this.nameCells.clear(); this.dirty = false; this.update(); this.resetView(); this.message('マップを読み込みました。');
     } catch (error) { this.message(error instanceof Error ? error.message : 'ファイルを開けませんでした。', true); }
+    finally { indicator.close(); this.loading = false; input.value = ''; }
   }
+  /** 重い展開・検証処理の前に読み込み表示を画面へ反映する。@param なし @returns 描画後の完了 */
+  private loadingPaint(): Promise<void> {
+    return new Promise(wait);
+    /** 二つの描画フレームを待つ。@param resolve 完了通知 @returns なし */
+    function wait(resolve: () => void): void {
+      requestAnimationFrame(first);
+      /** 最初の表示フレームを通過する。@param なし @returns なし */
+      function first(): void { requestAnimationFrame(finish); }
+      /** 重い処理を再開する。@param なし @returns なし */
+      function finish(): void { resolve(); }
+    }
+  }
+  /** 処理中の表示をEscapeで閉じないようにする。@param event ダイアログ取消 @returns なし */
+  private preventLoadingCancel(event: Event): void { event.preventDefault(); }
   /** 分割数変更を検証して適用する。@param event 選択変更 @returns なし */
   private divisionChange(event: Event): void {
     if (!this.created) return;
