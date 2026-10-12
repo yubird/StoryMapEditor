@@ -1,15 +1,16 @@
 import { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme } from 'electron';
 import { writeFile } from 'node:fs/promises';
-import { basename } from 'node:path';
+import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const textEditors = new Set<number>();
+const appIcon = app.isPackaged ? join(process.resourcesPath, 'app-icon.png') : fileURLToPath(new URL('../src/assets/app-icon.png', import.meta.url));
 
 /** アプリの編集ウィンドウを作成する。@param なし @returns なし */
 function createWindow(): void {
   const window = new BrowserWindow({
     width: 1360, height: 900, minWidth: 960, minHeight: 640,
-    title: 'StoryMapEditor', backgroundColor: '#202328',
+    title: 'StoryMapEditor', backgroundColor: '#202328', icon: appIcon,
     webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, preload: fileURLToPath(new URL('./preload.cjs', import.meta.url)) },
   });
   window.webContents.setWindowOpenHandler(rejectWindow);
@@ -39,9 +40,10 @@ async function saveFile(event: Electron.IpcMainInvokeEvent, payload: { content: 
 /** 起動時にメニューと画面を用意する。@param なし @returns なし */
 function ready(): void {
   nativeTheme.themeSource = 'dark';
+  app.dock?.setIcon(appIcon);
   ipcMain.handle('save-file', saveFile);
   ipcMain.on('editor-state', commandState);
-  app.setAboutPanelOptions({ applicationName: 'StoryMapEditor', applicationVersion: app.getVersion(), version: 'Alpha 6' });
+  app.setAboutPanelOptions({ applicationName: 'StoryMapEditor', applicationVersion: app.getVersion(), version: 'Alpha 6', iconPath: appIcon });
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     { label: 'StoryMapEditor', submenu: [{ role: 'about' }, { type: 'separator' }, { role: 'quit' }] },
     { label: 'ファイル', submenu: [{ id: 'new', label: '新規マップ', accelerator: 'CmdOrCtrl+N', click: menuCommand.bind(null, 'new') }, { id: 'open', label: '開く', accelerator: 'CmdOrCtrl+O', click: menuCommand.bind(null, 'open') }, { id: 'save', label: '保存', enabled: false, accelerator: 'CmdOrCtrl+S', click: menuCommand.bind(null, 'save') }, { type: 'separator' }, { id: 'export', label: 'PNG出力', enabled: false, accelerator: 'CmdOrCtrl+Shift+E', click: menuCommand.bind(null, 'export') }, { type: 'separator' }, { role: 'close' }] },

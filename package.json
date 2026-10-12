@@ -13,7 +13,7 @@
     "test:desktop": "playwright test --config playwright.desktop.config.ts",
     "build": "npm run check && vite build && tsc -p tsconfig.desktop.json",
     "start": "npm run build && node src/desktop/start.mjs",
-    "package": "npm run build && electron-packager . StoryMapEditor --platform=darwin --arch=arm64 --out=release --overwrite --ignore='^/(src|tests|docs|release|scripts)(/|$)' --app-bundle-id=jp.yubird.storymapeditor"
+    "package": "npm run build && electron-packager . StoryMapEditor --platform=darwin --arch=arm64 --out=release --overwrite --ignore='^/(src|tests|docs|release|scripts)(/|$)' --app-bundle-id=jp.yubird.storymapeditor --icon=src/assets/app-icon.icns --extra-resource=src/assets/app-icon.png"
   },
   "devDependencies": {
     "@electron/packager": "20.3.0",
