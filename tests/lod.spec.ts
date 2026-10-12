@@ -14,8 +14,8 @@ async function overviewCache({ page }: { page: Page }): Promise<void> {
     const doc = createDocument(128, 128), canvas = document.createElement('canvas'); canvas.width = 256; canvas.height = 256;
     const ctx = canvas.getContext('2d')!, original = CanvasRenderingContext2D.prototype.drawImage;
     let draws = 0;
-    /** 画像描画呼び出しを数える。@param args Canvas描画引数 @returns なし */
-    function countImages(this: CanvasRenderingContext2D, ...args: Parameters<typeof original>): void { draws++; original.apply(this, args); }
+    /** 画像描画呼び出しを数える。@param image 描画画像 @param args 描画座標 @returns なし */
+    function countImages(this: CanvasRenderingContext2D, image: CanvasImageSource, ...args: number[]): void { draws++; Reflect.apply(original, this, [image, ...args]); }
     /** 対象セル中央の色を取得する。@param なし @returns RGB */
     function color(): number[] { return Array.from(ctx.getImageData(4, 4, 1, 1).data).slice(0, 3); }
     CanvasRenderingContext2D.prototype.drawImage = countImages;
