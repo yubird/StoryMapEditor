@@ -1,0 +1,539 @@
+{
+  "snapshot": "region-map-2026-10-13-coordinates.xlsx",
+  "sha256": "d7413c430c40b2df845e712d0d03aa6b1e290e54b7911fd1149d4eb26b3387be",
+  "sourceModifiedTime": "2026-10-13T09:57:21.337Z",
+  "method": "Spherical great-circle distance, R=6371008.8 m; cell centers assumed. Affine fit permits shear and is not adopted map scale.",
+  "regions": [
+    {
+      "sheet": "長船村_地域マップ",
+      "points": [
+        {
+          "cell": "B1",
+          "x": 1,
+          "y": 0,
+          "latitude": 34.729947833538475,
+          "longitude": 134.10244212926133,
+          "cellText": ""
+        },
+        {
+          "cell": "R55",
+          "x": 17,
+          "y": 54,
+          "latitude": 34.72173338393054,
+          "longitude": 134.10200000101506,
+          "cellText": ""
+        },
+        {
+          "cell": "P84",
+          "x": 15,
+          "y": 83,
+          "latitude": 34.71466756132691,
+          "longitude": 134.0961331110741,
+          "cellText": ""
+        },
+        {
+          "cell": "BI2",
+          "x": 60,
+          "y": 1,
+          "latitude": 34.73148182227239,
+          "longitude": 134.1214308980896,
+          "cellText": ""
+        }
+      ],
+      "pairs": [
+        {
+          "from": "B1",
+          "to": "R55",
+          "dx": 16,
+          "dy": 54,
+          "distanceMeters": 914.2996594291326,
+          "metersPerGridDistance": 16.233866442788397
+        },
+        {
+          "from": "B1",
+          "to": "P84",
+          "dx": 14,
+          "dy": 83,
+          "distanceMeters": 1794.2640425693544,
+          "metersPerGridDistance": 21.316525919340407
+        },
+        {
+          "from": "B1",
+          "to": "BI2",
+          "dx": 59,
+          "dy": 1,
+          "distanceMeters": 1743.6409003927693,
+          "metersPerGridDistance": 29.54899157952098
+        },
+        {
+          "from": "R55",
+          "to": "P84",
+          "dx": -2,
+          "dy": 29,
+          "distanceMeters": 951.2287529488547,
+          "metersPerGridDistance": 32.7232639037845
+        },
+        {
+          "from": "R55",
+          "to": "BI2",
+          "dx": 43,
+          "dy": -53,
+          "distanceMeters": 2080.4727288522613,
+          "metersPerGridDistance": 30.483321413389458
+        },
+        {
+          "from": "P84",
+          "to": "BI2",
+          "dx": 45,
+          "dy": -82,
+          "distanceMeters": 2973.4083058626434,
+          "metersPerGridDistance": 31.788888421315693
+        }
+      ],
+      "affine": {
+        "metersPerColumn": 29.588708368166042,
+        "metersPerRow": 23.412631718885713,
+        "axisAngleDegrees": 125.18513609852587,
+        "residualMeters": {
+          "B1": 33.582507709087054,
+          "R55": 143.71900538428915,
+          "P84": 93.30109503751756,
+          "BI2": 16.835402637684734
+        }
+      }
+    },
+    {
+      "sheet": "岡山城下_地域マップ",
+      "points": [
+        {
+          "cell": "L74",
+          "x": 11,
+          "y": 73,
+          "latitude": 34.646685059842206,
+          "longitude": 133.9114132935158,
+          "cellText": ""
+        },
+        {
+          "cell": "A6",
+          "x": 0,
+          "y": 5,
+          "latitude": 34.666941115823995,
+          "longitude": 133.91490635473426,
+          "cellText": ""
+        },
+        {
+          "cell": "BS27",
+          "x": 70,
+          "y": 26,
+          "latitude": 34.661544498015935,
+          "longitude": 133.93977011172547,
+          "cellText": ""
+        },
+        {
+          "cell": "CG1",
+          "x": 84,
+          "y": 0,
+          "latitude": 34.67089799145107,
+          "longitude": 133.948479265803,
+          "cellText": ""
+        },
+        {
+          "cell": "AZ35",
+          "x": 51,
+          "y": 34,
+          "latitude": 34.65832378265008,
+          "longitude": 133.9324159155726,
+          "cellText": ""
+        },
+        {
+          "cell": "CI64",
+          "x": 86,
+          "y": 63,
+          "latitude": 34.65231720919002,
+          "longitude": 133.9447608602598,
+          "cellText": ""
+        },
+        {
+          "cell": "AZ1",
+          "x": 51,
+          "y": 0,
+          "latitude": 34.67015553572238,
+          "longitude": 133.93137282457826,
+          "cellText": ""
+        }
+      ],
+      "pairs": [
+        {
+          "from": "L74",
+          "to": "A6",
+          "dx": -11,
+          "dy": -68,
+          "distanceMeters": 2274.9210187094714,
+          "metersPerGridDistance": 33.02540977017729
+        },
+        {
+          "from": "L74",
+          "to": "BS27",
+          "dx": 59,
+          "dy": -47,
+          "distanceMeters": 3075.3423695876845,
+          "metersPerGridDistance": 40.76968335510382
+        },
+        {
+          "from": "L74",
+          "to": "CG1",
+          "dx": 73,
+          "dy": -73,
+          "distanceMeters": 4329.230294687782,
+          "metersPerGridDistance": 41.93463148893104
+        },
+        {
+          "from": "L74",
+          "to": "AZ35",
+          "dx": 40,
+          "dy": -39,
+          "distanceMeters": 2316.376782205188,
+          "metersPerGridDistance": 41.46315248678839
+        },
+        {
+          "from": "L74",
+          "to": "CI64",
+          "dx": 75,
+          "dy": -10,
+          "distanceMeters": 3114.0636612084613,
+          "metersPerGridDistance": 41.15662380655656
+        },
+        {
+          "from": "L74",
+          "to": "AZ1",
+          "dx": 40,
+          "dy": -73,
+          "distanceMeters": 3184.936636693949,
+          "metersPerGridDistance": 38.26181045610297
+        },
+        {
+          "from": "A6",
+          "to": "BS27",
+          "dx": 70,
+          "dy": 21,
+          "distanceMeters": 2351.8301643559553,
+          "metersPerGridDistance": 32.180639282801636
+        },
+        {
+          "from": "A6",
+          "to": "CG1",
+          "dx": 84,
+          "dy": -5,
+          "distanceMeters": 3101.698435782998,
+          "metersPerGridDistance": 36.859740539078736
+        },
+        {
+          "from": "A6",
+          "to": "AZ35",
+          "dx": 51,
+          "dy": 29,
+          "distanceMeters": 1866.198484748138,
+          "metersPerGridDistance": 31.809174563723055
+        },
+        {
+          "from": "A6",
+          "to": "CI64",
+          "dx": 86,
+          "dy": 58,
+          "distanceMeters": 3178.0962607922156,
+          "metersPerGridDistance": 30.638035262185166
+        },
+        {
+          "from": "A6",
+          "to": "AZ1",
+          "dx": 51,
+          "dy": -5,
+          "distanceMeters": 1547.7464107409412,
+          "metersPerGridDistance": 30.203164267087246
+        },
+        {
+          "from": "BS27",
+          "to": "CG1",
+          "dx": 14,
+          "dy": -26,
+          "distanceMeters": 1310.0170447649928,
+          "metersPerGridDistance": 44.362774935424255
+        },
+        {
+          "from": "BS27",
+          "to": "AZ35",
+          "dx": -19,
+          "dy": 8,
+          "distanceMeters": 762.0314755846625,
+          "metersPerGridDistance": 36.96395604565704
+        },
+        {
+          "from": "BS27",
+          "to": "CI64",
+          "dx": 16,
+          "dy": 37,
+          "distanceMeters": 1122.992832930614,
+          "metersPerGridDistance": 27.858023595626406
+        },
+        {
+          "from": "BS27",
+          "to": "AZ1",
+          "dx": -19,
+          "dy": -26,
+          "distanceMeters": 1227.441968049794,
+          "metersPerGridDistance": 38.11637492654485
+        },
+        {
+          "from": "CG1",
+          "to": "AZ35",
+          "dx": -33,
+          "dy": 34,
+          "distanceMeters": 2028.1097130489916,
+          "metersPerGridDistance": 42.8038932525824
+        },
+        {
+          "from": "CG1",
+          "to": "CI64",
+          "dx": 2,
+          "dy": 63,
+          "distanceMeters": 2093.894551820859,
+          "metersPerGridDistance": 33.21968609817653
+        },
+        {
+          "from": "CG1",
+          "to": "AZ1",
+          "dx": -33,
+          "dy": 0,
+          "distanceMeters": 1566.576705501835,
+          "metersPerGridDistance": 47.472021378843486
+        },
+        {
+          "from": "AZ35",
+          "to": "CI64",
+          "dx": 35,
+          "dy": 29,
+          "distanceMeters": 1311.9082121876945,
+          "metersPerGridDistance": 28.86278883753126
+        },
+        {
+          "from": "AZ35",
+          "to": "AZ1",
+          "dx": 0,
+          "dy": -34,
+          "distanceMeters": 1319.086968690389,
+          "metersPerGridDistance": 38.79667554971733
+        },
+        {
+          "from": "CI64",
+          "to": "AZ1",
+          "dx": -35,
+          "dy": -63,
+          "distanceMeters": 2331.045360954457,
+          "metersPerGridDistance": 32.344448622979286
+        }
+      ],
+      "affine": {
+        "metersPerColumn": 37.47151196991249,
+        "metersPerRow": 34.23217855501355,
+        "axisAngleDegrees": 106.11246202670561,
+        "residualMeters": {
+          "L74": 103.58671834743987,
+          "A6": 173.57072187459144,
+          "BS27": 93.64694787319722,
+          "CG1": 79.75355343987957,
+          "AZ35": 135.70380522035387,
+          "CI64": 110.95665424318696,
+          "AZ1": 265.76220231610745
+        }
+      }
+    },
+    {
+      "sheet": "西大寺_地域マップ",
+      "points": [
+        {
+          "cell": "BE65",
+          "x": 56,
+          "y": 64,
+          "latitude": 34.639461585539934,
+          "longitude": 134.02898531575272,
+          "cellText": ""
+        },
+        {
+          "cell": "CC3",
+          "x": 80,
+          "y": 2,
+          "latitude": 34.6560404627414,
+          "longitude": 134.04252603450863,
+          "cellText": ""
+        },
+        {
+          "cell": "P83",
+          "x": 15,
+          "y": 82,
+          "latitude": 34.64595019432795,
+          "longitude": 134.01057683980122,
+          "cellText": ""
+        },
+        {
+          "cell": "BY91",
+          "x": 76,
+          "y": 90,
+          "latitude": 34.63906041698433,
+          "longitude": 134.03906017449924,
+          "cellText": ""
+        },
+        {
+          "cell": "BX23",
+          "x": 75,
+          "y": 22,
+          "latitude": 34.65349464341203,
+          "longitude": 134.03818500853387,
+          "cellText": ""
+        },
+        {
+          "cell": "AE130",
+          "x": 30,
+          "y": 129,
+          "latitude": 34.62625853737684,
+          "longitude": 134.0159722999996,
+          "cellText": ""
+        }
+      ],
+      "pairs": [
+        {
+          "from": "BE65",
+          "to": "CC3",
+          "dx": 24,
+          "dy": -62,
+          "distanceMeters": 2220.970866885703,
+          "metersPerGridDistance": 33.40655770409284
+        },
+        {
+          "from": "BE65",
+          "to": "P83",
+          "dx": -41,
+          "dy": 18,
+          "distanceMeters": 1832.0878514387505,
+          "metersPerGridDistance": 40.915617169655334
+        },
+        {
+          "from": "BE65",
+          "to": "BY91",
+          "dx": 20,
+          "dy": 26,
+          "distanceMeters": 922.7815705239843,
+          "metersPerGridDistance": 28.131492673112625
+        },
+        {
+          "from": "BE65",
+          "to": "BX23",
+          "dx": 19,
+          "dy": -42,
+          "distanceMeters": 1772.8792702537457,
+          "metersPerGridDistance": 38.45915117533501
+        },
+        {
+          "from": "BE65",
+          "to": "AE130",
+          "dx": -26,
+          "dy": 65,
+          "distanceMeters": 1890.2039049244172,
+          "metersPerGridDistance": 27.000157949886432
+        },
+        {
+          "from": "CC3",
+          "to": "P83",
+          "dx": -65,
+          "dy": 80,
+          "distanceMeters": 3130.4473250503347,
+          "metersPerGridDistance": 30.36979994497598
+        },
+        {
+          "from": "CC3",
+          "to": "BY91",
+          "dx": -4,
+          "dy": 88,
+          "distanceMeters": 1914.5310773370852,
+          "metersPerGridDistance": 21.733594494485004
+        },
+        {
+          "from": "CC3",
+          "to": "BX23",
+          "dx": -5,
+          "dy": 20,
+          "distanceMeters": 487.64477807826034,
+          "metersPerGridDistance": 23.65424620938295
+        },
+        {
+          "from": "CC3",
+          "to": "AE130",
+          "dx": -50,
+          "dy": 127,
+          "distanceMeters": 4107.0487126919425,
+          "metersPerGridDistance": 30.090893430302383
+        },
+        {
+          "from": "P83",
+          "to": "BY91",
+          "dx": 61,
+          "dy": 8,
+          "distanceMeters": 2715.9966962424846,
+          "metersPerGridDistance": 44.14650179354742
+        },
+        {
+          "from": "P83",
+          "to": "BX23",
+          "dx": 60,
+          "dy": -60,
+          "distanceMeters": 2661.116551199693,
+          "metersPerGridDistance": 31.361559314684353
+        },
+        {
+          "from": "P83",
+          "to": "AE130",
+          "dx": 15,
+          "dy": 47,
+          "distanceMeters": 2244.5669717094847,
+          "metersPerGridDistance": 45.49590214460138
+        },
+        {
+          "from": "BY91",
+          "to": "BX23",
+          "dx": -1,
+          "dy": -68,
+          "distanceMeters": 1607.0103760314971,
+          "metersPerGridDistance": 23.6299505262965
+        },
+        {
+          "from": "BY91",
+          "to": "AE130",
+          "dx": -46,
+          "dy": 39,
+          "distanceMeters": 2547.2505773020403,
+          "metersPerGridDistance": 42.23767642462506
+        },
+        {
+          "from": "BX23",
+          "to": "AE130",
+          "dx": -45,
+          "dy": 107,
+          "distanceMeters": 3647.1176676837335,
+          "metersPerGridDistance": 31.419661637973928
+        }
+      ],
+      "affine": {
+        "metersPerColumn": 43.73220801017459,
+        "metersPerRow": 28.210408778154655,
+        "axisAngleDegrees": 80.77493658595274,
+        "residualMeters": {
+          "BE65": 455.5176986054302,
+          "CC3": 145.34740348547356,
+          "P83": 392.8659635927626,
+          "BY91": 426.9759834868397,
+          "BX23": 135.0358990071249,
+          "AE130": 335.64024023000877
+        }
+      }
+    }
+  ]
+}
