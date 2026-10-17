@@ -37,3 +37,48 @@ async function roundtrip({ page }: { page: Page }): Promise<void> {
   await page.locator('[data-action=map-back]').click(); expect(await scroll(page)).toEqual(original);
 }
 test('間取りは主入口を表示し、地域へ戻るたびに元のズームとスクロールを復元する', roundtrip);
+
+/** モードへ入るたびに履歴が区切られ、非表示の編集へ戻れないことを確認する。@param fixture 画面 @returns 完了 */
+async function historyBoundary({ page }: { page: Page }): Promise<void> {
+  const doc = createDocument(64, 64), facility = addFacility(doc, 4, 4);
+  facility.id = 'boundary'; facility.floorplan = createFloorplan(doc, facility, false); facility.floorplan.entrances = [];
+  facility.floorplan.site = rectangle({ x: 0, y: 0 }, { x: 63, y: 63 });
+  await page.goto('/');
+  await page.locator('#file').setInputFiles({ name: 'boundary.storymap', mimeType: 'application/x-storymap', buffer: gzipSync(JSON.stringify(doc)) });
+  await expect(page.locator('#status')).toContainText('読み込みました');
+  await page.getByRole('button', { name: '土', exact: true }).click();
+  await page.locator('#map-canvas').click({ position: { x: 100, y: 100 } });
+  await expect(page.locator('#undo')).toBeEnabled();
+  await page.locator('#objects').selectOption('facility:boundary');
+  await page.locator('#selection-actions').getByRole('button', { name: '間取りの編集', exact: true }).click();
+  await expect(page.getByRole('dialog')).toContainText('履歴は破棄されます');
+  await page.getByRole('button', { name: 'キャンセル', exact: true }).click();
+  await expect(page.locator('#undo')).toBeEnabled(); await expect(page.locator('#map-name')).not.toContainText('1階');
+  await page.locator('#selection-actions').getByRole('button', { name: '間取りの編集', exact: true }).click();
+  await page.getByRole('button', { name: '履歴を破棄して切り替える', exact: true }).click();
+  await expect(page.locator('#undo')).toBeDisabled(); await expect(page.locator('#redo')).toBeDisabled();
+  await page.getByRole('button', { name: '壁を描く', exact: true }).click();
+  const canvas = await page.locator('#map-canvas').boundingBox();
+  await page.mouse.move(canvas!.x + 100, canvas!.y + 100); await page.mouse.down();
+  await page.mouse.move(canvas!.x + 200, canvas!.y + 100); await page.mouse.up();
+  await expect(page.locator('#undo')).toBeEnabled(); await page.locator('#undo').click();
+  await expect(page.locator('#undo')).toBeDisabled(); await expect(page.locator('#redo')).toBeEnabled();
+  // キーボードから追加でUndoしても地域の履歴には届かない。
+  await page.keyboard.press('ControlOrMeta+z'); await expect(page.locator('#redo')).toBeEnabled();
+  await page.locator('[data-action=map-back]').click();
+  await expect(page.getByRole('dialog')).toContainText('履歴は破棄されます');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#map-name')).toContainText('1階'); await expect(page.locator('#redo')).toBeEnabled();
+  await page.locator('[data-action=map-back]').click();
+  await page.getByRole('button', { name: '履歴を破棄して切り替える', exact: true }).click();
+  await expect(page.locator('#undo')).toBeDisabled(); await expect(page.locator('#redo')).toBeDisabled();
+  await page.getByRole('button', { name: '土', exact: true }).click();
+  await page.locator('#map-canvas').click({ position: { x: 200, y: 100 } });
+  await expect(page.locator('#undo')).toBeEnabled(); await page.locator('#undo').click();
+  await expect(page.locator('#undo')).toBeDisabled(); await expect(page.locator('#redo')).toBeEnabled();
+  await page.locator('#objects').selectOption('facility:boundary');
+  await page.locator('#selection-actions').getByRole('button', { name: '間取りの編集', exact: true }).click();
+  await page.getByRole('button', { name: '履歴を破棄して切り替える', exact: true }).click();
+  await expect(page.locator('#undo')).toBeDisabled(); await expect(page.locator('#redo')).toBeDisabled();
+}
+test('地域と間取りへ入った時点をUndo／Redoの境界にする', historyBoundary);

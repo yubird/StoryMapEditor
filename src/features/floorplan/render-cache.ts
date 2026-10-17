@@ -1,0 +1,154 @@
+import type { Bounds, Cell, CellKey } from '../../models/map.ts';
+import { bounds, cell, key, position } from '../../utils/grid.ts';
+import { PAINTS } from '../../models/map.ts';
+import { FLOOR_MATERIALS, type Floorplan, type PlanWall } from './model.ts';
+
+interface Shape { area: Bounds; anchor: Cell; edges: number[][] }
+export interface WallGeometry { start: Cell; end: Cell; connectedStart: boolean; connectedEnd: boolean; junctionStart: boolean; junctionEnd: boolean }
+interface Run { x: number; y: number; width: number; color: string }
+interface Tile { x: number; y: number; layers: Run[][] }
+interface Terrain { tiles: Map<CellKey, Tile>; division: number; site: Set<CellKey>; siteRef: CellKey[]; paint: Floorplan['paint']; floors: Floorplan['floors']; dirty: Set<CellKey> }
+interface Image { canvas: HTMLCanvasElement; bytes: number; key: string; variants: Map<string, Image> }
+const TILE_METERS = 16, MAX_IMAGE_BYTES = 32 * 1024 * 1024;
+let shapes = new WeakMap<CellKey[], Shape>(), wallsCache = new WeakMap<PlanWall[], { division: number; values: Map<PlanWall, WallGeometry> }>(), terrains = new WeakMap<Floorplan, Terrain>();
+let imageVariants = new WeakMap<Run[], Map<string, Image>>();
+const images = new Map<Image, true>(); let imageBytes = 0;
+
+/** 複雑な編集・履歴復元後に派生情報を無効化する。ブラシは通知済みの部分更新を使う。@param brush ブラシ更新済みか @returns なし */
+export function invalidateFloorplanRendering(brush = false): void { if (brush) return; shapes = new WeakMap(); wallsCache = new WeakMap(); terrains = new WeakMap(); imageVariants = new WeakMap(); images.clear(); imageBytes = 0; }
+
+/** ブラシ用の敷地所属を取得する。呼び出し元は直接変更しない。@param plan 間取り @returns 敷地のセル集合 */
+export function floorplanSite(plan: Floorplan): Set<CellKey> { const cached = terrains.get(plan); return cached?.division === plan.division && cached.siteRef === plan.site ? cached.site : terrain(plan).site; }
+
+/** ブラシが実際に変えたセルのブロックだけ描画前に更新する。@param plan 間取り @param values 変更セル @param site 編集後の敷地所属 @returns なし */
+export function invalidateFloorplanBrush(plan: Floorplan, values: CellKey[], site: ReadonlySet<CellKey>): void {
+  const cached = terrains.get(plan); if (!cached) return;
+  const span = TILE_METERS * plan.division;
+  for (const at of values) { const p = cell(at); cached.dirty.add(key(Math.floor(p.x / span), Math.floor(p.y / span))); if (site.has(at)) cached.site.add(at); else cached.site.delete(at); }
+  cached.siteRef = plan.site;
+}
+
+/** 下地ブロックの全倍率画像を解放する。@param tile 変更されたブロック @returns なし */
+function discardTileImages(tile: Tile): void {
+  for (const runs of tile.layers) { const variants = imageVariants.get(runs); if (!variants) continue; for (const image of variants.values()) { images.delete(image); imageBytes -= image.bytes; } variants.clear(); imageVariants.delete(runs); }
+}
+
+/** ブラシ変更ブロックだけを局所走査して横連続セルへまとめ直す。@param plan 間取り @param cached 索引 @param id ブロック座標 @returns なし */
+function rebuildBrushTile(plan: Floorplan, cached: Terrain, id: CellKey): void {
+  const p = cell(id), span = TILE_METERS * plan.division, previous = cached.tiles.get(id); if (previous) discardTileImages(previous);
+  const tile: Tile = { x: p.x, y: p.y, layers: [[], [], []] };
+  for (let layer = 0; layer < 3; layer++) for (let y = p.y * span; y < Math.min((p.y + 1) * span, plan.rows * plan.division); y++) {
+    let run: Run | undefined;
+    for (let x = p.x * span; x < Math.min((p.x + 1) * span, plan.cols * plan.division); x++) {
+      const at = key(x,y), paint = plan.paint[at], floor = plan.floors[at], color = layer === 0 ? cached.site.has(at) ? '#e2efd9' : undefined : layer === 1 ? paint ? PAINTS[paint].color : undefined : floor ? floor === 'hole' ? '#22252b' : FLOOR_MATERIALS[floor].color : undefined;
+      if (!color) { run = undefined; continue; }
+      if (run && run.color === color) run.width++; else { run = {x,y,width:1,color}; tile.layers[layer].push(run); }
+    }
+  }
+  if (tile.layers.some(hasRuns)) cached.tiles.set(id,tile); else cached.tiles.delete(id);
+}
+/** ブロック層が空でないか調べる。@param runs 横連続セル @returns 内容があるか */
+function hasRuns(runs: Run[]): boolean { return runs.length > 0; }
+
+/** セル集合の輪郭・外接範囲・室名位置を一度だけ求める。@param values セル集合 @returns 描画用形状 */
+export function planShape(values: CellKey[]): Shape {
+  const cached = shapes.get(values); if (cached) return cached;
+  const area = bounds(values), points: Cell[] = [], occupied = new Set(values), edges: number[][] = []; let x = 0, y = 0;
+  for (const value of values) { const p = cell(value); points.push(p); x += p.x + .5; y += p.y + .5;
+    if (!occupied.has(key(p.x - 1, p.y))) edges.push([p.x, p.y, p.x, p.y + 1]);
+    if (!occupied.has(key(p.x + 1, p.y))) edges.push([p.x + 1, p.y, p.x + 1, p.y + 1]);
+    if (!occupied.has(key(p.x, p.y - 1))) edges.push([p.x, p.y, p.x + 1, p.y]);
+    if (!occupied.has(key(p.x, p.y + 1))) edges.push([p.x, p.y + 1, p.x + 1, p.y + 1]);
+  }
+  x /= values.length || 1; y /= values.length || 1; let anchor = points[0] ?? { x: 0, y: 0 }, distance = Infinity;
+  for (const p of points) { const next = (p.x + .5 - x) ** 2 + (p.y + .5 - y) ** 2; if (next < distance) { anchor = p; distance = next; } }
+  const result = { area, anchor, edges }; shapes.set(values, result); return result;
+}
+
+/** キャッシュした輪郭のうち画面に近い辺だけ描く。@param ctx 描画先 @param values セル集合 @param step セル画素 @param ox 原点X @param oy 原点Y @param color 輪郭色 @returns なし */
+export function drawPlanOutline(ctx: CanvasRenderingContext2D, values: CellKey[], step: number, ox: number, oy: number, color: string): void {
+  ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.beginPath();
+  const view = canvasView(ctx, step, ox, oy, 2);
+  for (const [x, y, ex, ey] of planShape(values).edges) if (intersects({ x, y, width: ex - x, height: ey - y }, view)) { ctx.moveTo(ox + x * step, oy + y * step); ctx.lineTo(ox + ex * step, oy + ey * step); }
+  ctx.stroke();
+}
+
+/** Canvasの実変換から表示範囲を求める。PNGではdevicePixelRatioを仮定しない。@param ctx 描画先 @param step セル画素 @param ox 原点X @param oy 原点Y @param pad 画素余白 @returns セル単位の範囲 */
+export function canvasView(ctx: CanvasRenderingContext2D, step: number, ox: number, oy: number, pad = 32): Bounds {
+  const matrix = ctx.getTransform(), width = ctx.canvas.width / (Math.abs(matrix.a) || 1), height = ctx.canvas.height / (Math.abs(matrix.d) || 1);
+  return { x: (-ox - pad) / step, y: (-oy - pad) / step, width: (width + pad * 2) / step, height: (height + pad * 2) / step };
+}
+/** 二つの外接範囲が接するか調べる。@param a 範囲 @param b 範囲 @returns 重なるか */
+export function intersects(a: Bounds, b: Bounds): boolean { return a.x <= b.x + b.width && a.x + a.width >= b.x && a.y <= b.y + b.height && a.y + a.height >= b.y; }
+
+/** 軸の同じ壁だけから端点の接続を求める。@param walls 壁一覧 @param division 分割数 @returns 壁ごとの形状と端点情報 */
+export function planWallGeometry(walls: PlanWall[], division: number): Map<PlanWall, WallGeometry> {
+  const cached = wallsCache.get(walls); if (cached?.division === division) return cached.values;
+  const horizontal = new Map<number, PlanWall[]>(), vertical = new Map<number, PlanWall[]>(), values = new Map<PlanWall, WallGeometry>();
+  for (const wall of walls) { const start = position(wall.start, division), end = position(wall.end, division), isHorizontal = start.y === end.y, index = isHorizontal ? horizontal : vertical, coordinate = isHorizontal ? start.y : start.x, group = index.get(coordinate) ?? []; group.push(wall); index.set(coordinate, group); values.set(wall, { start, end, connectedStart: false, connectedEnd: false, junctionStart: false, junctionEnd: false }); }
+  for (const wall of walls) {
+    const geometry = values.get(wall)!, isHorizontal = geometry.start.y === geometry.end.y;
+    for (const [at, start] of [[geometry.start, true], [geometry.end, false]] as const) {
+      let connected = false, junction = false;
+      for (const other of [...horizontal.get(at.y) ?? [], ...vertical.get(at.x) ?? []]) {
+        if (other.id === wall.id) continue; const g = values.get(other)!, h = g.start.y === g.end.y;
+        if (g.start.x === g.end.x && g.start.y === g.end.y) continue;
+        if (h ? at.x >= Math.min(g.start.x, g.end.x) && at.x <= Math.max(g.start.x, g.end.x) : at.y >= Math.min(g.start.y, g.end.y) && at.y <= Math.max(g.start.y, g.end.y)) { connected = true; if (h !== isHorizontal) junction = true; }
+      }
+      if (start) { geometry.connectedStart = connected; geometry.junctionStart = junction; } else { geometry.connectedEnd = connected; geometry.junctionEnd = junction; }
+    }
+  }
+  wallsCache.set(walls, { division, values }); return values;
+}
+
+/** 下地セルを16m四方へ所属させ、同色の横連続セルをまとめる。@param plan 間取り @returns 下地ブロック */
+function terrain(plan: Floorplan): Terrain {
+  const cached = terrains.get(plan);
+  if (cached?.division === plan.division && cached.siteRef === plan.site && cached.paint === plan.paint && cached.floors === plan.floors) { for (const id of cached.dirty) rebuildBrushTile(plan,cached,id); cached.dirty.clear(); return cached; }
+  if (cached) for (const tile of cached.tiles.values()) discardTileImages(tile);
+  const span = TILE_METERS * plan.division, tiles = new Map<CellKey, Tile>(), layers: Array<Map<CellKey, string>> = [new Map(), new Map(), new Map()];
+  for (const at of plan.site) layers[0].set(at, '#e2efd9');
+  for (const [at, paint] of Object.entries(plan.paint)) if (paint) layers[1].set(at as CellKey, PAINTS[paint].color);
+  for (const [at, floor] of Object.entries(plan.floors)) if (floor) layers[2].set(at as CellKey, floor === 'hole' ? '#22252b' : FLOOR_MATERIALS[floor].color);
+  for (let layer = 0; layer < layers.length; layer++) {
+    const rows = new Map<number, Array<{ x: number; color: string }>>();
+    for (const [at, color] of layers[layer]) { const p = cell(at), row = rows.get(p.y) ?? []; row.push({ x: p.x, color }); rows.set(p.y, row); }
+    for (const [y, row] of rows) { row.sort(compareX); let run: Run | undefined;
+      for (const item of row) { const x = Math.floor(item.x / span), ty = Math.floor(y / span), id = key(x, ty); let tile = tiles.get(id); if (!tile) { tile = { x, y: ty, layers: [[], [], []] }; tiles.set(id, tile); }
+        if (run && run.x + run.width === item.x && run.color === item.color && Math.floor(run.x / span) === x) run.width++;
+        else { run = { x: item.x, y, width: 1, color: item.color }; tile.layers[layer].push(run); }
+      }
+    }
+  }
+  const result: Terrain = { tiles, division: plan.division, site: new Set(plan.site), siteRef: plan.site, paint: plan.paint, floors: plan.floors, dirty: new Set() }; terrains.set(plan, result); return result;
+}
+/** セルを列順にする。@param a セル @param b セル @returns 比較値 */
+function compareX(a: { x: number }, b: { x: number }): number { return a.x - b.x; }
+
+/** 画面内の下地ブロックを描く。画像は総量32MiB以内で再利用する。@param ctx 描画先 @param plan 間取り @param scale 1m画素 @param ox 原点X @param oy 原点Y @returns なし */
+export function drawPlanTerrain(ctx: CanvasRenderingContext2D, plan: Floorplan, scale: number, ox: number, oy: number): void {
+  const blocks = terrain(plan), span = TILE_METERS * plan.division, view = canvasView(ctx, scale / plan.division, ox, oy, 2), ratio = Math.abs(ctx.getTransform().a) || 1;
+  const left = Math.max(0, Math.floor(view.x / span)), top = Math.max(0, Math.floor(view.y / span)), right = Math.min(Math.ceil(plan.cols / TILE_METERS) - 1, Math.floor((view.x + view.width) / span)), bottom = Math.min(Math.ceil(plan.rows / TILE_METERS) - 1, Math.floor((view.y + view.height) / span));
+  // レイヤー間の重なりをブロック境界でも保つため、各層を別々に描く。
+  for (let layer = 0; layer < 3; layer++) for (let y = top; y <= bottom; y++) for (let x = left; x <= right; x++) {
+    const tile = blocks.tiles.get(key(x, y)); if (!tile?.layers[layer].length) continue;
+    // 層ごとの画像を安定したキーで保持する。
+    const runs = tile.layers[layer], imageKey = `${scale.toPrecision(12)}:${ratio.toPrecision(12)}`;
+    let variants = imageVariants.get(runs); if (!variants) { variants = new Map(); imageVariants.set(runs, variants); }
+    let image = variants.get(imageKey);
+    if (TILE_METERS * scale * ratio > 2048) {
+      const step = scale / plan.division;
+      for (const run of runs) { ctx.fillStyle = run.color; ctx.fillRect(ox + run.x * step, oy + run.y * step, run.width * step + .25, step + .25); }
+      continue;
+    }
+    if (!image) {
+      const canvas = document.createElement('canvas'), pixels = Math.ceil(TILE_METERS * scale * ratio + ratio); canvas.width = pixels; canvas.height = pixels;
+      const tileContext = canvas.getContext('2d')!; tileContext.setTransform(ratio, 0, 0, ratio, 0, 0); const step = scale / plan.division;
+      for (const run of runs) { tileContext.fillStyle = run.color; tileContext.fillRect((run.x - x * span) * step, (run.y - y * span) * step, run.width * step + .25, step + .25); }
+      image = { canvas, bytes: pixels * pixels * 4, key: imageKey, variants };
+      if (image.bytes <= MAX_IMAGE_BYTES) { variants.set(imageKey, image); images.set(image, true); imageBytes += image.bytes; }
+    } else { images.delete(image); images.set(image, true); }
+    while (imageBytes > MAX_IMAGE_BYTES) { const oldest = images.keys().next().value!; imageBytes -= oldest.bytes; oldest.variants.delete(oldest.key); images.delete(oldest); }
+    ctx.drawImage(image.canvas, ox + x * TILE_METERS * scale, oy + y * TILE_METERS * scale, image.canvas.width / ratio, image.canvas.height / ratio);
+  }
+}

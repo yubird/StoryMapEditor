@@ -1,3 +1,4 @@
+import { drawPlanTerrain, drawPlanOutline, planShape, planWallGeometry, canvasView, intersects } from './render-cache.ts';
 import { drawNameRanges } from '../labels/appearance.ts';
 import { drawNameAnchor } from '../labels/resize.ts';
 import { drawNameText } from '../labels/writing.ts';
@@ -21,11 +22,14 @@ import { fixtureOffsets, wallLength } from './document.ts';
 export function drawFloorplan(ctx: CanvasRenderingContext2D, plan: Floorplan, scale: number, ox: number, oy: number, grid: boolean, selected?: string, preview?: PlanWall, fixturePreview?: PlanFixture, showWalkable = false, connections: LevelConnection[] = plan.connections ?? [], reference: FloorplanReference = {}): void {
   const n = plan.division, step = scale / n;
   ctx.fillStyle = plan.level === '地下1階' ? '#686158' : '#fffef9'; ctx.fillRect(ox, oy, plan.cols * scale, plan.rows * scale);
-  ctx.fillStyle = '#e2efd9'; for (const value of plan.site) { const p = cell(value); ctx.fillRect(ox + p.x * step, oy + p.y * step, step + .25, step + .25); }
-  for (const [value, state] of Object.entries(plan.paint)) { const at = cell(value as CellKey); ctx.fillStyle = PAINTS[state!].color; ctx.fillRect(ox + at.x * step, oy + at.y * step, step + .25, step + .25); }
-  for (const [value, state] of Object.entries(plan.floors)) { const p = cell(value as CellKey); ctx.fillStyle = state === 'hole' ? '#22252b' : FLOOR_MATERIALS[state!].color; ctx.fillRect(ox + p.x * step, oy + p.y * step, step + .25, step + .25); }
+  if (grid) drawPlanTerrain(ctx, plan, scale, ox, oy);
+  else {
+    ctx.fillStyle = '#e2efd9'; for (const value of plan.site) { const p = cell(value); ctx.fillRect(ox + p.x * step, oy + p.y * step, step + .25, step + .25); }
+    for (const [value, state] of Object.entries(plan.paint)) { const at = cell(value as CellKey); ctx.fillStyle = PAINTS[state!].color; ctx.fillRect(ox + at.x * step, oy + at.y * step, step + .25, step + .25); }
+    for (const [value, state] of Object.entries(plan.floors)) { const p = cell(value as CellKey); ctx.fillStyle = state === 'hole' ? '#22252b' : FLOOR_MATERIALS[state!].color; ctx.fillRect(ox + p.x * step, oy + p.y * step, step + .25, step + .25); }
+  }
   drawNameRanges(ctx, plan.labels ?? [], n, scale, ox, oy);
-  outline(ctx, plan.site, step, ox, oy, '#839877');
+  drawPlanOutline(ctx, plan.site, step, ox, oy, '#839877');
   const environment = landscape(plan); drawTracks(ctx, environment, scale, ox, oy); drawPlacedAssets(ctx, environment, scale, ox, oy);
   if (showWalkable) { ctx.fillStyle = '#20b5d875'; for (const value of plan.walkable) { const p = cell(value); ctx.fillRect(ox + p.x * step, oy + p.y * step, step, step); } }
   if (grid) {
@@ -33,7 +37,9 @@ export function drawFloorplan(ctx: CanvasRenderingContext2D, plan: Floorplan, sc
     for (let x = Math.max(0, Math.floor(-ox / step)); x <= Math.min(plan.cols * n, Math.ceil((width - ox) / step)); x++) { ctx.strokeStyle = x % n ? '#aeb5a52a' : '#858b7b55'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(ox + x * step, oy); ctx.lineTo(ox + x * step, oy + plan.rows * scale); ctx.stroke(); }
     for (let y = Math.max(0, Math.floor(-oy / step)); y <= Math.min(plan.rows * n, Math.ceil((height - oy) / step)); y++) { ctx.strokeStyle = y % n ? '#aeb5a52a' : '#858b7b55'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(ox, oy + y * step); ctx.lineTo(ox + plan.cols * scale, oy + y * step); ctx.stroke(); }
   }
-  drawObjects(ctx, plan, scale, ox, oy, grid, selected);
+  const view = canvasView(ctx, step, ox, oy), visibleObjects = [];
+  for (const item of plan.objects) { const p = position(item.origin, n), b = planShape(item.cells).area; if (!grid || intersects({ ...b, x: b.x + p.x, y: b.y + p.y }, view)) visibleObjects.push(item); }
+  drawObjects(ctx, { ...plan, objects: visibleObjects }, scale, ox, oy, grid, selected);
   const walls = preview ? [...plan.walls.filter(notPreview), preview] : plan.walls;
   /** 仮編集中の壁を除く。@param wall 壁 @returns 他の壁か */
   function notPreview(wall: PlanWall): boolean { return wall.id !== preview?.id; }
@@ -43,7 +49,7 @@ export function drawFloorplan(ctx: CanvasRenderingContext2D, plan: Floorplan, sc
   if (grid) drawFloorplanReference(ctx, reference, scale, ox, oy);
   drawWalls(ctx, walls, fixtures, n, scale, ox, oy, grid, selected, fixturePreview?.id);
   for (const connection of connections) { const levels = connectionLevels(connection); if (levels.includes(floorNumber(plan))) drawLevelConnections(ctx, [connection], scale, ox, oy, floorNumber(plan) === Math.min(...levels)); }
-  for (const label of plan.labels ?? []) { if (grid && selected === label.id) { outline(ctx, label.cells, scale / plan.division, ox, oy, '#347daa'); drawNameAnchor(ctx, label.cells, scale / plan.division, ox, oy); } drawLabel(ctx, label.name, label.label, label.fontSize, bounds(label.cells), plan, scale, ox, oy, label.writing); }
+  for (const label of plan.labels ?? []) { if (grid && selected === label.id) { outline(ctx, label.cells, scale / plan.division, ox, oy, '#347daa'); drawNameAnchor(ctx, label.cells, scale / plan.division, ox, oy); } drawLabel(ctx, label.name, label.label, label.fontSize, planShape(label.cells).area, plan, scale, ox, oy, label.writing); }
   drawPlacedLabels(ctx, environment, scale, ox, oy);
   for (const station of plan.stations) if (grid && station.id === selected) {
     const cells = facilityCells(station, n); outline(ctx, cells, step, ox, oy, '#2c7653'); if (!station.brushed) { const b = bounds(cells); ctx.fillStyle = '#2c7653'; ctx.fillRect(ox + (b.x + b.width) * step - 5, oy + (b.y + b.height) * step - 5, 10, 10); }
@@ -56,30 +62,24 @@ export function drawFloorplan(ctx: CanvasRenderingContext2D, plan: Floorplan, sc
 }
 /** 実寸属性ではない壁・塀の共通描画幅を求める。@param scale 基準セル画素 @returns 描画幅画素 */
 function wallVisualWidth(scale: number): number { return Math.max(3, 6 * scale / 32); }
-/** 接続端か調べ、直線の分割箇所には端の輪郭を付けない。@param wall 対象 @param at 端点 @param walls 線一覧 @param n 分割 @returns 他の線に接続するか */
-function connectedEnd(wall: PlanWall, at: { x: number; y: number }, walls: PlanWall[], n: number): boolean {
-  for (const other of walls) {
-    if (other.id === wall.id) continue;
-    const a = position(other.start, n), b = position(other.end, n);
-    if (a.y === b.y ? at.y === a.y && at.x >= Math.min(a.x, b.x) && at.x <= Math.max(a.x, b.x) : at.x === a.x && at.y >= Math.min(a.y, b.y) && at.y <= Math.max(a.y, b.y)) return true;
-  }
-  return false;
-}
 /** 黒輪郭を先に一括描画し、接続部の継ぎ目を出さず壁と塀を異なる色で塗る。@param ctx 描画先 @param walls 線一覧 @param fixtures 建具 @param n 分割 @param scale 基準セル画素 @param ox 原点X @param oy 原点Y @param grid 編集中 @param selected 選択ID @param fixturePreview 仮建具ID @returns なし */
 function drawWalls(ctx: CanvasRenderingContext2D, walls: PlanWall[], fixtures: PlanFixture[], n: number, scale: number, ox: number, oy: number, grid: boolean, selected?: string, fixturePreview?: string): void {
   const step = scale / n, width = wallVisualWidth(scale), border = Math.max(1, scale / 32), inside = Math.max(1, width - border * 2);
+  const geometry = planWallGeometry(walls, n), view = canvasView(ctx, step, ox, oy, Math.max(32, width + 8)), visible: PlanWall[] = [], byParent = new Map<string, PlanFixture[]>();
+  for (const wall of walls) { const g = geometry.get(wall)!; if (intersects({ x: Math.min(g.start.x,g.end.x), y: Math.min(g.start.y,g.end.y), width: Math.abs(g.end.x-g.start.x), height: Math.abs(g.end.y-g.start.y) }, view)) visible.push(wall); }
+  for (const fixture of fixtures) { const group = byParent.get(fixture.parentId) ?? []; group.push(fixture); byParent.set(fixture.parentId, group); }
   ctx.save();
-  for (const inner of [false, true]) for (const wall of walls) {
-    const a = position(wall.start, n), b = position(wall.end, n), dx = Math.sign(b.x - a.x), dy = Math.sign(b.y - a.y);
+  for (const inner of [false, true]) for (const wall of visible) {
+    const g = geometry.get(wall)!, a = g.start, b = g.end, dx = Math.sign(b.x - a.x), dy = Math.sign(b.y - a.y);
     if (!dx && !dy) continue;
-    const outerFirst = junctionExtension(wall, a, walls, n, scale), outerLast = junctionExtension(wall, b, walls, n, scale), first = inner ? Math.max(0, outerFirst - border) : outerFirst, last = inner ? Math.max(0, outerLast - border) : outerLast;
-    const startCap = inner && !connectedEnd(wall, a, walls, n) ? border : 0, endCap = inner && !connectedEnd(wall, b, walls, n) ? border : 0;
+    const outerFirst = g.junctionStart ? width / 2 : 0, outerLast = g.junctionEnd ? width / 2 : 0, first = inner ? Math.max(0, outerFirst - border) : outerFirst, last = inner ? Math.max(0, outerLast - border) : outerLast;
+    const startCap = inner && !g.connectedStart ? border : 0, endCap = inner && !g.connectedEnd ? border : 0;
     ctx.fillStyle = inner ? wall.kind === 'wall' ? '#6f9fc9' : '#dcaa65' : wall.id === selected ? '#226e48' : '#171b20';
     drawWallRect(ctx, ox + a.x * step - dx * first + dx * startCap, oy + a.y * step - dy * first + dy * startCap, ox + b.x * step + dx * last - dx * endCap, oy + b.y * step + dy * last - dy * endCap, inner ? inside : width);
   }
-  for (const wall of walls) {
+  for (const wall of visible) {
     const a = position(wall.start, n), b = position(wall.end, n);
-    for (const fixture of fixtures) {
+    for (const fixture of byParent.get(wall.id) ?? []) {
       if (fixture.parentId !== wall.id || fixtureOffsets(fixture, n).end > wallLength(wall, n)) continue;
       const s = position(fixture.start, n), e = position(fixture.end, n);
       ctx.strokeStyle = fixture.id === selected ? '#2c7653' : fixture.kind === 'window' ? '#b5e2f2' : '#fff1d6'; ctx.lineWidth = inside; ctx.lineCap = 'butt';
@@ -97,22 +97,6 @@ function drawWallRect(ctx: CanvasRenderingContext2D, x1: number, y1: number, x2:
   const left = Math.round(horizontal ? Math.min(x1, x2) : x1 - width / 2), right = Math.round(horizontal ? Math.max(x1, x2) : x1 + width / 2);
   const top = Math.round(horizontal ? y1 - width / 2 : Math.min(y1, y2)), bottom = Math.round(horizontal ? y1 + width / 2 : Math.max(y1, y2));
   ctx.fillRect(left, top, horizontal ? right - left : Math.max(1, right - left), horizontal ? Math.max(1, bottom - top) : bottom - top);
-}
-/** 直交する壁・塀との接続端だけ描画を延ばす量を求める。@param wall 描画対象 @param at 端点 @param walls 壁・塀一覧 @param division 分割数 @param scale 1m画素 @returns 接続先の半描画幅（画素）、未接続なら0 */
-function junctionExtension(wall: PlanWall, at: { x: number; y: number }, walls: PlanWall[], division: number, scale: number): number {
-  const a = position(wall.start, division), b = position(wall.end, division), horizontal = a.y === b.y;
-  if (a.x === b.x && a.y === b.y) return 0;
-  let extension = 0;
-  for (const other of walls) {
-    if (other.id === wall.id) continue;
-    const c = position(other.start, division), d = position(other.end, division);
-    if (c.x === d.x && c.y === d.y || horizontal === (c.y === d.y)) continue;
-    const connected = horizontal
-      ? at.x === c.x && at.y >= Math.min(c.y, d.y) && at.y <= Math.max(c.y, d.y)
-      : at.y === c.y && at.x >= Math.min(c.x, d.x) && at.x <= Math.max(c.x, d.x);
-    if (connected) extension = Math.max(extension, Math.max(1, wallVisualWidth(scale)) / 2);
-  }
-  return extension;
 }
 /** 移動中の部屋の床・壁・建具を半透明で重ねる。@param ctx 描画先 @param plan 移動内容 @param scale 1m画素 @param ox 横原点 @param oy 縦原点 @returns なし */
 export function drawRoomPreview(ctx: CanvasRenderingContext2D, plan: Floorplan, scale: number, ox: number, oy: number): void {
@@ -132,9 +116,7 @@ export function drawRoomRegion(ctx: CanvasRenderingContext2D, cells: CellKey[], 
 /** 部屋名を範囲内で中心に近いセルへ表示する。@param ctx 描画先 @param room 部屋 @param step 分割セル画素 @param ox 横原点 @param oy 縦原点 @returns なし */
 function drawRoomName(ctx: CanvasRenderingContext2D, room: PlanRoom, step: number, ox: number, oy: number): void {
   if (!room.cells.length) return;
-  let x = 0, y = 0; for (const value of room.cells) { const at = cell(value); x += at.x + .5; y += at.y + .5; } x /= room.cells.length; y /= room.cells.length;
-  let nearest = cell(room.cells[0]), distance = Infinity;
-  for (const value of room.cells) { const at = cell(value), d = (at.x + .5 - x) ** 2 + (at.y + .5 - y) ** 2; if (d < distance) { nearest = at; distance = d; } }
+  const nearest = planShape(room.cells).anchor;
   ctx.save(); ctx.font = '12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 3; ctx.strokeStyle = '#fffef9'; ctx.fillStyle = '#343e31';
   drawNameText(ctx, room.name, ox + (nearest.x + .5) * step, oy + (nearest.y + .5) * step, 12, room.writing); ctx.restore();
 }
@@ -178,6 +160,6 @@ export function drawFloorplanReference(ctx: CanvasRenderingContext2D, reference:
     drawWalls(ctx, structural, [], division, scale, ox, oy, false); ctx.restore();
   }
   if (reference.site) {
-    ctx.save(); ctx.setLineDash([6, 4]); outline(ctx, reference.site.cells, scale / reference.site.division, ox, oy, '#6ed6f0'); ctx.restore();
+    ctx.save(); ctx.setLineDash([6, 4]); drawPlanOutline(ctx, reference.site.cells, scale / reference.site.division, ox, oy, '#6ed6f0'); ctx.restore();
   }
 }

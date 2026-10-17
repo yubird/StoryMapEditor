@@ -33,7 +33,9 @@ export function syncUpperSites(root: Floorplan): void {
   const site = new Set(root.site);
   for (const plan of root.upperFloors ?? []) {
     for (const at of [...Object.keys(plan.floors), ...plan.walkable, ...plan.rooms.flatMap(roomCells)]) if (!site.has(at as import('../../models/map.ts').CellKey)) throw new Error('上層の床・部屋・通行域が残る敷地は縮小できません。');
-    plan.site = [...root.site];
+    let changed = plan.site.length !== root.site.length;
+    for (let i = 0; !changed && i < root.site.length; i++) changed = plan.site[i] !== root.site[i];
+    if (changed) plan.site = [...root.site];
   }
   /** 部屋セルを取得する。@param room 部屋 @returns セル */
   function roomCells(room: import('./model.ts').PlanRoom): import('../../models/map.ts').CellKey[] { return room.cells; }

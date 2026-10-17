@@ -1,5 +1,6 @@
 import { rangeAppearanceFields, rangeAppearanceValues, rememberRangeColor } from '../features/labels/appearance.ts';
 import { drawNameAnchor, rectangularName, resizeNameRange } from '../features/labels/resize.ts';
+import { invalidateFloorplanRendering } from '../features/floorplan/render-cache.ts';
 import { writingField, selectedWriting } from '../features/labels/writing.ts';
 import { canPlaceDirection, directionAt, directionCell, moveDirection, refreshDirectionWarnings, snapDirection } from '../features/directions/markers.ts';
 import { shapeStroke } from '../features/brush/shape.ts';
@@ -30,7 +31,7 @@ import { type Cell, type CellKey, type Division, type Edge, type Facility, type 
 import { bounds, cell, center, columnName, key, point, position, rectangle } from '../utils/grid.ts';
 import { addEdge, addFacility, changeDivision, connectedPaint, createDocument, deleteLine, facilityCells, recenterFacility } from '../features/map/document.ts';
 import { History } from '../features/history/history.ts';
-import { drawDocument, drawRulers, outline } from '../features/canvas/render.ts';
+import { drawDocument, drawRulers, outline, reuseMapRendering } from '../features/canvas/render.ts';
 import { encodeProject, decodeProject, PROJECT_EXTENSION } from '../features/persistence/project-file.ts';
 import { download } from '../features/persistence/files.ts';
 import { addEntrance, nearestEntrance } from '../features/placed-assets/entrances.ts';
@@ -99,6 +100,8 @@ class Editor {
   private editingFacility: string | null = null;
   private gesture: Gesture | null = null;
   private zoom = 1;
+  private renderFrame: number | null = null;
+  private renderedViewport = '';
   private mapView: { zoom: number; left: number; top: number } | null = null;
   private eraseTargets = new Set<EraseTarget>(['terrain']);
   private pan: { x: number; y: number; left: number; top: number; moved: boolean } | null = null;
@@ -116,7 +119,7 @@ class Editor {
     this.stage.addEventListener('wheel', this.wheel.bind(this), { passive: false });
     element('#erase-targets').addEventListener('change', this.eraseChange.bind(this));
     decorateTools(); this.floorplan.setupTools();
-    this.canvas.addEventListener('contextmenu', this.contextMenu.bind(this)); this.stage.addEventListener('scroll', this.render.bind(this));
+    this.canvas.addEventListener('contextmenu', this.contextMenu.bind(this)); this.stage.addEventListener('scroll', this.viewportChanged.bind(this));
     this.canvas.addEventListener('dragover', this.dragOver.bind(this)); this.canvas.addEventListener('drop', this.drop.bind(this));
     element('#facility-palette').addEventListener('dragstart', this.dragStart.bind(this));
     element('#station-palette').addEventListener('dragstart', this.dragStart.bind(this));
@@ -127,7 +130,7 @@ class Editor {
     element('#brush-size').addEventListener('input', this.brushSizeChange.bind(this));
     element('#north').addEventListener('change', this.northChange.bind(this));
     element('#map-name').addEventListener('contextmenu', this.breadcrumbMenu.bind(this));
-    element('#file').addEventListener('change', this.load.bind(this)); new ResizeObserver(this.render.bind(this)).observe(this.stage);
+    element('#file').addEventListener('change', this.load.bind(this)); new ResizeObserver(this.viewportChanged.bind(this)).observe(this.stage);
     window.addEventListener('beforeunload', this.beforeUnload.bind(this));
     window.desktop?.onAction(this.menuAction.bind(this));
     element('#browser-edit').hidden = !!window.desktop;
@@ -172,7 +175,7 @@ class Editor {
     if (action === 'save') await this.save();
     if (action === 'export') await this.exportPNG();
     if ((action === 'undo' && this.history.canUndo()) || (action === 'redo' && this.history.canRedo())) {
-      this.cancelGesture(); this.floorplan.nameCells.clear(); this.floorplan.selection = null; const before = this.doc; this.doc = action === 'undo' ? this.history.undo(this.doc) : this.history.redo(this.doc); this.editingLabel = null; this.selection = null; this.editingFacility = null; this.nameCells.clear(); this.dirty = true; this.update(); if (newlyExceedsSiteLimit(before, this.doc)) this.message(SITE_LIMIT_MESSAGE, true);
+      this.cancelGesture(); this.floorplan.nameCells.clear(); this.floorplan.selection = null; const before = this.doc; this.doc = action === 'undo' ? this.history.undo(this.doc) : this.history.redo(this.doc); reuseMapRendering(before,this.doc); this.editingLabel = null; this.selection = null; this.editingFacility = null; this.nameCells.clear(); this.dirty = true; this.update(); if (newlyExceedsSiteLimit(before, this.doc)) this.message(SITE_LIMIT_MESSAGE, true);
     }
     if (action === 'rename' && !this.floorplan.plan()) {
       const values = await this.dialog.open('マップ名', [{ id: 'name', label: '名前', value: this.doc.name }]);
@@ -228,8 +231,18 @@ class Editor {
   }
   /** 施設と間取りを含む保存文書を返す。@param なし @returns 文書 */
   private document(): MapDocument { return this.doc; }
-  /** 履歴や中断から文書を置き換える。@param doc 文書 @returns なし */
-  private replace(doc: MapDocument): void { this.doc = doc; }
+  /** 間取り操作の中断を復元し、変更していない地域の参照を保つ。@param doc 復元するスナップショット @returns なし */
+  private replace(doc: MapDocument): void {
+    if (this.floorplan.activeId && doc.facilities.length === this.doc.facilities.length) {
+      const facilities: Facility[] = []; let same = true;
+      for (let i = 0; i < this.doc.facilities.length; i++) {
+        const current = this.doc.facilities[i], snapshot = doc.facilities[i]; if (current.id !== snapshot.id) { same = false; break; }
+        const restored = { ...current }; if (snapshot.floorplan) restored.floorplan = snapshot.floorplan; else delete restored.floorplan; facilities.push(restored);
+      }
+      if (same) { const restored = { ...this.doc, facilities, objectNames: doc.objectNames, objectColors: doc.objectColors }; reuseMapRendering(this.doc,restored); this.doc = restored; return; }
+    }
+    reuseMapRendering(this.doc,doc); this.doc = doc;
+  }
   /** 表示上のセルサイズを返す。@param なし @returns 基準セルの画素数 */
   private scale(): number { return 32 * this.zoom; }
   /** イベント位置をサブガイドセルに変換する。@param event ポインタイベント @returns セル位置 */
@@ -245,8 +258,8 @@ class Editor {
   private inside(p: Cell): boolean { return p.x >= 0 && p.y >= 0 && p.x < this.doc.cols * this.doc.division && p.y < this.doc.rows * this.doc.division; }
   /** セル位置をマップ内に収める。@param p 位置 @returns 範囲内の位置 */
   private clamp(p: Cell): Cell { return { x: Math.max(0, Math.min(this.doc.cols * this.doc.division - 1, p.x)), y: Math.max(0, Math.min(this.doc.rows * this.doc.division - 1, p.y)) }; }
-  /** 編集前の文書を履歴へ保存する。@param before 編集前 @returns なし */
-  private commit(before: MapDocument): void { refreshDirectionWarnings(this.doc); this.history.record(before, this.doc); this.dirty = true; this.update(); if (newlyExceedsSiteLimit(before, this.doc)) this.message(SITE_LIMIT_MESSAGE, true); }
+  /** 編集前の文書を履歴へ保存する。@param before 編集前 @param brush ブラシの下地更新を通知済みか @returns なし */
+  private commit(before: MapDocument, brush = false): void { refreshDirectionWarnings(this.doc); this.history.record(before, this.doc); this.dirty = true; this.update(brush); if (newlyExceedsSiteLimit(before, this.doc)) this.message(SITE_LIMIT_MESSAGE, true); }
   /** エラーまたは通知を表示する。@param message 内容 @param error エラー状態 @returns なし */
   private message(message: string, error = false): void {
     const toast = element('#toast'); toast.textContent = message; toast.className = error ? 'toast error' : 'toast'; toast.hidden = false;
@@ -255,8 +268,9 @@ class Editor {
   }
   /** 通知を閉じる。@param なし @returns なし */
   private hideMessage(): void { element('#toast').hidden = true; }
-  /** 描画と情報パネルを更新する。@param なし @returns なし */
-  private update(): void {
+  /** 描画と情報パネルを更新する。@param brush ブラシの下地更新を通知済みか @returns なし */
+  private update(brush = false): void {
+    invalidateFloorplanRendering(brush);
     this.hideDirectionTooltip();
     this.floorplan.reconcile();
     const plan = this.floorplan.plan(), view = plan ?? this.doc, crumbs = element('#map-name'); crumbs.replaceChildren();
@@ -286,23 +300,30 @@ class Editor {
   private resetView(): void { this.stage.scrollTo(VIEW_MARGIN, VIEW_MARGIN); this.render(); }
   /** 地域の表示状態を保持して間取りを開き、主入口へ表示を合わせる。@param facility 開く施設 @returns 操作完了 */
   private async openFloorplan(facility: Facility): Promise<void> {
+    if (!await this.confirmModeChange('間取り')) return;
     const view = { zoom: this.zoom, left: this.stage.scrollLeft, top: this.stage.scrollTop };
     this.editingFacility = null; await this.floorplan.open(facility);
     const plan = this.floorplan.plan(); if (!plan) return;
-    this.mapView = view; this.zoom = 1; this.update();
+    this.history.clear(); this.mapView = view; this.zoom = 1; this.update();
     for (const entrance of plan.entrances) if (entrance.number === 1 && entrance.x !== null && entrance.y !== null) {
       this.stage.scrollTo(VIEW_MARGIN + 32 + entrance.x * this.scale() - this.stage.clientWidth / 2, VIEW_MARGIN + 32 + entrance.y * this.scale() - this.stage.clientHeight / 2); this.render(); return;
     }
     this.resetView();
   }
   /** 間取りを閉じ、移動元の地域の倍率とスクロールを復元する。@param なし @returns なし */
-  private returnToMap(): void {
+  private async returnToMap(): Promise<void> {
     if (!this.floorplan.plan()) return;
-    const view = this.mapView; this.floorplan.close(); this.selection = null;
+    if (!await this.confirmModeChange('地域マップ')) return;
+    const view = this.mapView; this.floorplan.close(); this.history.clear(); this.selection = null;
     if (view) this.zoom = view.zoom;
     this.update();
     if (view) { this.stage.scrollTo(view.left, view.top); this.render(); } else this.resetView();
     this.mapView = null;
+  }
+  /** 履歴が残るモード切替で破棄を確認する。@param destination 切替先の表示名 @returns 切替を続けるか */
+  private async confirmModeChange(destination: string): Promise<boolean> {
+    if (!this.history.canUndo() && !this.history.canRedo()) return true;
+    return !!await this.dialog.open('モードを切り替えますか？', [], `${destination}へ切り替えると、Undo／Redoの履歴は破棄されます。編集した内容は保持されますが、切り替え前の操作は戻せなくなります。`, undefined, '履歴を破棄して切り替える');
   }
   /** 消去対象をモード別に保持する。@param event チェック変更 @returns なし */
   private eraseChange(event: Event): void { const input = event.target as HTMLInputElement, target = input.dataset.eraseTarget as EraseTarget; if (!target) return; const set = this.floorplan.plan() ? this.floorplan.eraseTargets : this.eraseTargets; if (input.checked) set.add(target); else set.delete(target); }
@@ -311,14 +332,15 @@ class Editor {
     const zoom = Math.max(.002, Math.min(3, next)), ratio = zoom / this.zoom;
     const left = (this.stage.scrollLeft + x - VIEW_MARGIN - 32) * ratio + VIEW_MARGIN + 32 - x;
     const top = (this.stage.scrollTop + y - VIEW_MARGIN - 32) * ratio + VIEW_MARGIN + 32 - y;
-    this.zoom = zoom; this.update(); this.stage.scrollTo(left, top); this.render();
+    this.zoom = zoom; element('#zoom').textContent = `${Number((this.zoom * 100).toFixed(1))}%`;
+    this.updateExtent(); this.stage.scrollTo(left, top); this.requestRender();
   }
   /** 編集領域全体を表示する。@param なし @returns なし */
   private fitView(): void {
     if (!this.created) return;
     const view = this.floorplan.plan() ?? this.doc;
     this.setZoom(Math.min((this.stage.clientWidth - 80) / (32 * view.cols), (this.stage.clientHeight - 80) / (32 * view.rows), 3));
-    this.stage.scrollTo(Math.max(0, VIEW_MARGIN + 32 - (this.stage.clientWidth - view.cols * this.scale()) / 2), Math.max(0, VIEW_MARGIN + 32 - (this.stage.clientHeight - view.rows * this.scale()) / 2)); this.render();
+    this.stage.scrollTo(Math.max(0, VIEW_MARGIN + 32 - (this.stage.clientWidth - view.cols * this.scale()) / 2), Math.max(0, VIEW_MARGIN + 32 - (this.stage.clientHeight - view.rows * this.scale()) / 2)); this.requestRender();
   }
   /** Command＋ホイールで表示倍率を変更する。@param event ホイール入力 @returns なし */
   private wheel(event: WheelEvent): void {
@@ -399,16 +421,30 @@ class Editor {
   }
   /** データ操作ボタンを作る。@param parent 追加先 @param action 操作名 @param text 表示文 @param disabled 無効にするか @returns なし */
   private actionButton(parent: HTMLElement, action: string, text: string, disabled = false): void { const button = document.createElement('button'); button.dataset.action = action; button.textContent = text; button.className = 'side-action'; button.disabled = disabled; parent.append(button); }
+  /** 連続した表示変更を次のフレームの一回の描画へまとめる。@param なし @returns なし */
+  private requestRender(): void { if (this.renderFrame === null) this.renderFrame = requestAnimationFrame(this.render.bind(this)); }
+  /** 描画済みの位置・倍率・画面寸法を識別する。@param なし @returns 表示状態のキー */
+  private viewportKey(): string { return [this.zoom, this.stage.scrollLeft, this.stage.scrollTop, this.stage.clientWidth, this.stage.clientHeight, window.devicePixelRatio].join(':'); }
+  /** 遅れて届いた同じ位置のスクロール通知では描き直さない。@param なし @returns なし */
+  private viewportChanged(): void { if (this.renderedViewport !== this.viewportKey()) this.requestRender(); }
+  /** 倍率に応じたスクロール領域を先に確保する。文書や描画キャッシュは変更しない。@param なし @returns なし */
+  private updateExtent(): void {
+    const view = this.floorplan.plan() ?? this.doc;
+    this.extent.style.width = `${Math.max(view.cols * this.scale(), this.stage.clientWidth) + 64 + VIEW_MARGIN * 2}px`;
+    this.extent.style.height = `${Math.max(view.rows * this.scale(), this.stage.clientHeight) + 64 + VIEW_MARGIN * 2}px`;
+  }
   /** 見えている領域だけのキャンバスを描く。@param なし @returns なし */
   private render(): void {
+    if (this.renderFrame !== null) { cancelAnimationFrame(this.renderFrame); this.renderFrame = null; }
     const width = this.stage.clientWidth, height = this.stage.clientHeight; if (!width || !height) return;
     if (!this.created) { this.extent.style.width = '100%'; this.extent.style.height = '100%'; return; }
+    this.updateExtent();
+    this.renderedViewport = this.viewportKey();
     const plan = this.floorplan.plan();
     const warnings = element('#site-warnings'); warnings.hidden = !!plan;
     const sizeLabel = element('#resize-size'); sizeLabel.hidden = true;
     if (plan) {
       const dpr = window.devicePixelRatio || 1;
-      this.extent.style.width = `${Math.max(plan.cols * this.scale(), width) + 64 + VIEW_MARGIN * 2}px`; this.extent.style.height = `${Math.max(plan.rows * this.scale(), height) + 64 + VIEW_MARGIN * 2}px`;
       this.canvas.style.width = `${width}px`; this.canvas.style.height = `${height}px`; this.canvas.width = Math.round(width * dpr); this.canvas.height = Math.round(height * dpr);
       const ctx = this.context; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#202328'; ctx.fillRect(0, 0, width, height);
       drawFloorplan(ctx, plan, this.scale(), 32 + VIEW_MARGIN - this.stage.scrollLeft, 32 + VIEW_MARGIN - this.stage.scrollTop, true, this.floorplan.selection && 'id' in this.floorplan.selection ? this.floorplan.selection.id : undefined, this.floorplan.gesture?.wall, this.floorplan.gesture?.fixture, this.floorplan.tool === 'walkable', this.floorplan.connections(), this.floorplan.reference());
@@ -425,7 +461,6 @@ class Editor {
       return;
     }
     const dpr = window.devicePixelRatio || 1;
-    this.extent.style.width = `${Math.max(this.doc.cols * this.scale(), width) + 64 + VIEW_MARGIN * 2}px`; this.extent.style.height = `${Math.max(this.doc.rows * this.scale(), height) + 64 + VIEW_MARGIN * 2}px`;
     this.canvas.style.width = `${width}px`; this.canvas.style.height = `${height}px`; this.canvas.width = Math.round(width * dpr); this.canvas.height = Math.round(height * dpr);
     const ctx = this.context; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#202328'; ctx.fillRect(0, 0, width, height);
     const ox = 32 + VIEW_MARGIN - this.stage.scrollLeft, oy = 32 + VIEW_MARGIN - this.stage.scrollTop, step = this.scale() / this.doc.division;
@@ -457,7 +492,7 @@ class Editor {
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button'); element('#context').hidden = true; if (!button || button.disabled) return;
     try {
       if (button.dataset.tool || button.dataset.planTool || button.dataset.action?.startsWith('plan-') || button.dataset.action === 'map-back' || button.dataset.action === 'floorplan') this.pastePending = false;
-      if (button.dataset.action === 'map-back') { this.returnToMap(); return; }
+      if (button.dataset.action === 'map-back') { await this.returnToMap(); return; }
       if (button.dataset.action === 'edit-menu') { this.browserEditMenu(button); return; }
       if (!this.created && button.dataset.action !== 'new' && button.dataset.action !== 'open') return;
       if (this.floorplan.plan() && (button.dataset.planTool || button.dataset.action?.startsWith('plan-'))) { await this.floorplan.action(button); return; }

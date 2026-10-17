@@ -12,7 +12,7 @@ const indexes = new WeakMap<object, MapBlocks>();
 
 /** 画面内のブロックを直接取得し、変更セルだけ索引に反映する。 */
 export class MapBlocks {
-  readonly doc: MapDocument;
+  doc: MapDocument;
   readonly size: number;
   readonly blocks = new Map<CellKey, MapBlock>();
   private assets = new Map<CellKey, Set<Facility | NameRange>>();
@@ -97,7 +97,17 @@ export class MapBlocks {
 }
 /** 文書の描画索引を取得する。@param doc 文書 @returns 文書専用索引 */
 export function mapBlocks(doc: MapDocument): MapBlocks {
-  let index = indexes.get(doc); if (!index) { index = new MapBlocks(doc); indexes.set(doc, index); } return index;
+  let index = indexes.get(doc); if (!index) { index = new MapBlocks(doc); indexes.set(doc, index); } index.doc = doc; return index;
+}
+/** 間取りだけの履歴復元で地域索引を引き継ぐ。比較は地域の参照と施設の地域属性に限定する。@param before 変更前 @param after 変更後 @returns 地域表示が同じか */
+export function reuseMapBlocks(before: MapDocument, after: MapDocument): boolean {
+  for (const field of ['cols','rows','division','cellMeters','north','paint','stairs','tracks','labels','directions'] as const) if (before[field] !== after[field]) return false;
+  if (before.facilities.length !== after.facilities.length) return false;
+  for (let i = 0; i < before.facilities.length; i++) {
+    const left = before.facilities[i], right = after.facilities[i];
+    for (const field of ['id','kind','name','writing','origin','cells','brushed','appeared','label','fontSize','entrances'] as const) if (left[field] !== right[field]) return false;
+  }
+  const index = indexes.get(before); if (index) { indexes.set(after,index); index.doc = after; } return true;
 }
 /** 編集済みセルだけ既存索引に通知する。未描画文書は読込時にまとめて索引化する。@param doc 編集文書 @param value 変更セル @returns なし */
 export function invalidateMapCell(doc: object, value: CellKey): void { const index = indexes.get(doc); if (index) { index.sync(); index.updateCell(value); } }

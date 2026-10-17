@@ -1,3 +1,4 @@
+import { floorplanSite, invalidateFloorplanBrush } from './render-cache.ts';
 import { rangeAppearanceFields, rangeAppearanceValues, rememberRangeColor } from '../labels/appearance.ts';
 import { rectangularName, resizeNameRange } from '../labels/resize.ts';
 import { writingField, selectedWriting } from '../labels/writing.ts';
@@ -39,8 +40,8 @@ import { FLOOR_MATERIALS, type FloorMaterial, type Floorplan, type PlanFixture, 
 interface Host {
   document(): MapDocument;
   replace(doc: MapDocument): void;
-  commit(before: MapDocument): void;
-  refresh(): void;
+  commit(before: MapDocument, brush?: boolean): void;
+  refresh(brush?: boolean): void;
   notify(message: string, error?: boolean): void;
   dialog: InputDialog;
   scale(): number;
@@ -601,11 +602,13 @@ export class FloorplanEditor {
       this.gesture = { mode: 'fixture', before, start, last: start, fine: true, offset, fixture: makeFixture(wall, plan.division, this.tool, offset, 0) };
       const materialId = this.fixtureMaterials[this.tool], material = FIXTURE_MATERIALS[materialId]; Object.assign(this.gesture.fixture!, { materialId, material: material.name, transparency: material.transparency });
     } else { this.gesture = { mode: 'paint', before, start: { x: Math.floor(at.x), y: Math.floor(at.y) }, last: { x: Math.floor(at.x), y: Math.floor(at.y) }, fine: event.shiftKey }; this.stroke(this.gesture.start); }
-    if (this.gesture) (event.currentTarget as HTMLCanvasElement).setPointerCapture(event.pointerId); this.host.refresh();
+    if (this.gesture) (event.currentTarget as HTMLCanvasElement).setPointerCapture(event.pointerId); this.host.refresh(this.gesture?.mode === 'paint' && this.partialBrush());
   }
+  /** 局所下地更新を使える通常ブラシか調べる。階層接続などは全体更新へ戻す。@param なし @returns 部分更新可能か */
+  private partialBrush(): boolean { return this.tool === 'site' || this.tool === 'site-erase' || this.tool === 'walkable' || this.tool.startsWith('floor-') || (isEnvironmentTool(this.tool) && this.tool !== 'erase') || this.tool === 'erase' && !this.eraseTargets.has('connections') && !this.eraseTargets.has('excavation'); }
   /** 一地点に敷地または床ブラシを適用する。@param at セル @returns なし */
   private stroke(at: Cell): void {
-    const plan = this.plan()!, size = this.gesture!.fine ? 1 : plan.division / Math.min(this.brushDivision, plan.division), sx = Math.floor(at.x / size) * size, sy = Math.floor(at.y / size) * size, site = new Set(plan.site);
+    const plan = this.plan()!, partial = this.partialBrush(), changesSite = this.tool === 'site' || this.tool === 'site-erase' || this.tool === 'erase' && this.eraseTargets.has('site'), changed: CellKey[] = [], size = this.gesture!.fine ? 1 : plan.division / Math.min(this.brushDivision, plan.division), sx = Math.floor(at.x / size) * size, sy = Math.floor(at.y / size) * size, site = partial ? changesSite ? new Set(floorplanSite(plan)) : floorplanSite(plan) : new Set(plan.site);
     if (this.tool === 'fill') {
       const cells = new Set<import('../../models/map.ts').CellKey>(), protectedCells = new Set<import('../../models/map.ts').CellKey>();
       for (const connection of floorConnections(this.facility()!.floorplan!, 0)) for (const value of initialExcavation(connection, plan.division)) protectedCells.add(value);
@@ -625,7 +628,7 @@ export class FloorplanEditor {
     }
     for (let y = sy; y < sy + size; y++) for (let x = sx; x < sx + size; x++) {
       if (x < 0 || y < 0 || x >= plan.cols * plan.division || y >= plan.rows * plan.division) continue;
-      const value = key(x, y);
+      const value = key(x, y), oldPaint = plan.paint[value], oldFloor = plan.floors[value], oldSite = site.has(value);
       if (this.tool === 'name-brush') { if (this.gesture!.erase) this.nameCells.delete(value); else this.nameCells.add(value); }
       else if (this.tool === 'dig') { if (this.facility()!.floorplan!.site.includes(value)) site.add(value); else this.gesture!.skipped = true; }
       else if (this.tool === 'site') site.add(value); else if (this.tool === 'site-erase') site.delete(value);
@@ -642,8 +645,10 @@ export class FloorplanEditor {
       else if (isEnvironmentTool(this.tool)) paintEnvironment(plan, value, this.tool);
       else if (this.tool === 'walkable') { if (!site.has(value)) this.gesture!.skipped = true; else if (supportsWalkable(plan, value)) { if (!plan.walkable.includes(value)) plan.walkable.push(value); } else this.gesture!.notice = '上層の通行可能域は床材がある場所にだけ設定できます。'; }
       else if (this.tool === 'floor-erase') delete plan.floors[value]; else if (this.tool.startsWith('floor-') && Object.hasOwn(FLOOR_MATERIALS, this.tool.slice(6))) { if (site.has(value) && plan.floors[value] !== 'hole' && !this.connectionAt({ x, y })) plan.floors[value] = this.tool.slice(6) as FloorMaterial; else this.gesture!.skipped = true; }
+      if (partial && (oldPaint !== plan.paint[value] || oldFloor !== plan.floors[value] || oldSite !== site.has(value))) changed.push(value);
     }
-    plan.site = [...site];
+    if (!partial || changesSite) plan.site = [...site];
+    if (partial) invalidateFloorplanBrush(plan, changed, site);
     plan.walkable = plan.walkable.filter(
       /** 床を消した上層の通行指定を解除する。@param value セル @returns 下地があるか */
       (value) => supportsWalkable(plan, value));
@@ -713,7 +718,7 @@ export class FloorplanEditor {
       if (wallLength(candidate, plan.division) && parallelTooClose(candidate, plan.walls, plan.division)) g.notice = '平行する壁・塀は中心線をサブガイド1セル以上離してください。';
       else { g.wall = candidate; g.last = p; g.notice = undefined; }
     }
-    this.host.refresh();
+    this.host.refresh(this.gesture?.mode === 'paint' && this.partialBrush());
   }
   /** 壁編集と建具の削除確認を確定する。@param event 終了 @returns 操作完了 */
   async up(event: PointerEvent): Promise<void> {
@@ -729,7 +734,7 @@ export class FloorplanEditor {
           if (this.nameCells.size) { label.cells = [...this.nameCells]; label.label = center(label.cells, plan.division); }
           else this.host.notify('名称範囲をすべて消去することはできません。削除は対象の削除操作を使用してください。', true);
         }
-        this.nameCells.clear(); if (JSON.stringify(g.before) !== JSON.stringify(this.host.document())) { this.host.commit(g.before); return; }
+        this.nameCells.clear(); if (JSON.stringify(g.before) !== JSON.stringify(this.host.document())) { this.host.commit(g.before, g.mode === 'paint' && this.partialBrush()); return; }
       }
       this.host.refresh(); return;
     }
@@ -814,7 +819,7 @@ export class FloorplanEditor {
     }
     if (!await this.confirmLastConnectionRemoval(g.before)) return;
     if (!await this.confirmInvalidRooms(g.before)) return;
-    if (JSON.stringify(g.before) !== JSON.stringify(this.host.document())) this.host.commit(g.before); else this.host.refresh();
+    if (JSON.stringify(g.before) !== JSON.stringify(this.host.document())) this.host.commit(g.before, g.mode === 'paint' && this.partialBrush()); else this.host.refresh(g.mode === 'paint' && this.partialBrush());
   }
   /** 部屋の配置条件を確認し、一括で確定する。@param g 部屋ドラッグ @returns 操作完了 */
   private async placeRoom(g: Gesture): Promise<void> {

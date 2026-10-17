@@ -1,6 +1,6 @@
 import { drawNameRanges } from '../labels/appearance.ts';
 import { drawNameText, type Writing } from '../labels/writing.ts';
-import { mapBlocks, type MapBlock } from './map-blocks.ts';
+import { mapBlocks, reuseMapBlocks, type MapBlock } from './map-blocks.ts';
 import type { Landscape } from '../brush/environment.ts';
 import { PAINTS, STATION_COLOR, TRACK_COLOR, type Bounds, type Division, type CellKey, type Facility, type GridPoint, type MapDocument } from '../../models/map.ts';
 import { bounds, cell, columnName, key, position } from '../../utils/grid.ts';
@@ -157,18 +157,22 @@ export function drawPlacedLabels(ctx: CanvasRenderingContext2D, doc: Pick<Landsc
   for (const facility of doc.facilities) drawEntrances(ctx, facility, doc, scale, ox, oy);
 }
 
-interface BlockImage { canvas: HTMLCanvasElement; revision: number; pixels: number }
+interface BlockImage { canvas: HTMLCanvasElement; pixels: number; variants: Map<number, BlockImage> }
 /** 最長使用順で管理する描画キャッシュ。高解像度画像の保持は32MiBまで。 */
-const blockImages = new Map<MapBlock, BlockImage>();
+const blockImages = new WeakMap<MapBlock, { revision: number; variants: Map<number, BlockImage> }>();
+const blockImageLRU = new Map<BlockImage, true>();
 const MAX_CACHE_BYTES = 32 * 1024 * 1024;
 let cacheBytes = 0;
 
 interface OverviewImage {
   canvas: HTMLCanvasElement; cols: number; rows: number; division: number;
   blocks: Map<MapBlock, number>; assets: string; shapes: Facility['cells'][];
+  paint: MapDocument['paint']; tracks: MapDocument['tracks']; stairs: MapDocument['stairs'];
 }
 /** 文書ごとの縮小画像。最大2048²画素（16MiB）で、文書解放時に破棄する。 */
 const overviews = new WeakMap<MapDocument, OverviewImage>();
+/** 間取りだけの変更で地域のブロック・概観画像を引き継ぐ。@param before 変更前 @param after 変更後 @returns 引き継げるか */
+export function reuseMapRendering(before: MapDocument, after: MapDocument): boolean { if (!reuseMapBlocks(before,after)) return false; const overview = overviews.get(before); if (overview) overviews.set(after,overview); return true; }
 /** 低倍率では地形と施設の外接矩形を一枚の画像へまとめ、パンとズームで再利用する。@param ctx 描画先 @param doc 文書 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @returns なし */
 function drawOverview(ctx: CanvasRenderingContext2D, doc: MapDocument, scale: number, ox: number, oy: number): void {
   const index = mapBlocks(doc); index.sync();
@@ -180,16 +184,20 @@ function drawOverview(ctx: CanvasRenderingContext2D, doc: MapDocument, scale: nu
   for (const label of doc.labels) assets += `${label.id}:${label.showRange}:${label.fillColor}:${label.translucent};`;
   const allShapes = [...doc.facilities, ...doc.labels];
   let image = overviews.get(doc);
-  let dirty = !image || image.cols !== doc.cols || image.rows !== doc.rows || image.division !== doc.division || image.assets !== assets || image.blocks.size !== index.blocks.size || image.shapes.length !== allShapes.length;
-  if (!dirty && image) {
-    for (const block of index.blocks.values()) if (image.blocks.get(block) !== block.revision) { dirty = true; break; }
-    for (let i = 0; i < allShapes.length; i++) if (image.shapes[i] !== allShapes[i].cells) { dirty = true; break; }
+  let full = !image || image.cols !== doc.cols || image.rows !== doc.rows || image.division !== doc.division || image.assets !== assets || image.shapes.length !== allShapes.length || image.paint !== doc.paint || image.tracks !== doc.tracks || image.stairs !== doc.stairs;
+  const changed = new Set<MapBlock>();
+  if (image) {
+    for (const block of index.blocks.values()) if (image.blocks.get(block) !== block.revision) changed.add(block);
+    for (const block of image.blocks.keys()) if (index.blocks.get(key(block.x,block.y)) !== block) changed.add(block);
+    if (!full) for (let i = 0; i < allShapes.length; i++) if (image.shapes[i] !== allShapes[i].cells) { full = true; break; }
   }
-  if (dirty) {
-    const canvas = image?.canvas ?? document.createElement('canvas'); canvas.width = doc.cols; canvas.height = doc.rows;
-    const tile = canvas.getContext('2d')!; tile.fillStyle = '#fffef9'; tile.fillRect(0, 0, doc.cols, doc.rows);
+  if (full || changed.size) {
+    const canvas = image?.canvas ?? document.createElement('canvas'); if (full) { canvas.width = doc.cols; canvas.height = doc.rows; }
+    const tile = canvas.getContext('2d')!; tile.save();
+    if (!full) { tile.beginPath(); for (const block of changed) tile.rect(block.x * index.size,block.y * index.size,index.size,index.size); tile.clip(); }
+    tile.fillStyle = '#fffef9'; tile.fillRect(0, 0, doc.cols, doc.rows);
     const blocks = new Map<MapBlock, number>();
-    for (const block of index.blocks.values()) { drawMapBlock(tile, block, doc.division, index.size, 1, 0, 0); blocks.set(block, block.revision); }
+    for (const block of index.blocks.values()) { if (full || changed.has(block)) drawMapBlock(tile, block, doc.division, index.size, 1, 0, 0); blocks.set(block, block.revision); }
     drawNameRanges(tile, doc.labels, doc.division, 1, 0, 0);
     const shapes: Facility['cells'][] = [];
     for (const facility of doc.facilities) {
@@ -200,23 +208,26 @@ function drawOverview(ctx: CanvasRenderingContext2D, doc: MapDocument, scale: nu
       tile.strokeStyle = '#60645b'; tile.lineWidth = 1; tile.strokeRect(x, y, b.width / doc.division, b.height / doc.division);
     }
     for (const label of doc.labels) shapes.push(label.cells);
-    image = { canvas, cols: doc.cols, rows: doc.rows, division: doc.division, blocks, assets, shapes }; overviews.set(doc, image);
+    tile.restore();
+    image = { canvas, cols: doc.cols, rows: doc.rows, division: doc.division, blocks, assets, shapes, paint: doc.paint, tracks: doc.tracks, stairs: doc.stairs }; overviews.set(doc, image);
   }
   ctx.drawImage(image!.canvas, ox, oy, doc.cols * scale, doc.rows * scale);
 }
 /** 変更ブロックだけ画像を生成し、表示移動では再利用する。@param ctx 描画先 @param block ブロック @param division 分割数 @param size 基準セルの辺長 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @returns なし */
 function drawMapBlock(ctx: CanvasRenderingContext2D, block: MapBlock, division: Division, size: number, scale: number, ox: number, oy: number): void {
   const pixels = Math.min(1024, Math.max(16, 2 ** Math.ceil(Math.log2(size * scale * Math.abs(ctx.getTransform().a || 1)))));
-  let image = blockImages.get(block);
-  if (!image || image.revision !== block.revision || image.pixels !== pixels) {
-    if (image) cacheBytes -= image.pixels ** 2 * 4;
-    const canvas = image?.canvas ?? document.createElement('canvas'); canvas.width = pixels; canvas.height = pixels;
+  let group = blockImages.get(block);
+  if (!group) { group = {revision: block.revision, variants: new Map()}; blockImages.set(block,group); }
+  if (group.revision !== block.revision) { for (const old of group.variants.values()) { cacheBytes -= old.pixels ** 2 * 4; blockImageLRU.delete(old); } group.variants.clear(); group.revision = block.revision; }
+  let image = group.variants.get(pixels);
+  if (!image) {
+    const canvas = document.createElement('canvas'); canvas.width = pixels; canvas.height = pixels;
     const tile = canvas.getContext('2d')!, tileScale = pixels / size, step = tileScale / division, x = -block.x * pixels, y = -block.y * pixels;
     for (const value in block.paint) { const p = cell(value as CellKey); tile.fillStyle = PAINTS[block.paint[value as CellKey]!].color; tile.fillRect(x + p.x * step, y + p.y * step, step + .01, step + .01); }
     const terrain = { ...block, division }; drawStairs(tile, terrain, tileScale, x, y); drawTracks(tile, terrain, tileScale, x, y);
-    image = { canvas, revision: block.revision, pixels }; cacheBytes += pixels ** 2 * 4;
+    image = { canvas, pixels, variants: group.variants }; group.variants.set(pixels,image); cacheBytes += pixels ** 2 * 4;
   }
-  blockImages.delete(block); blockImages.set(block, image);
-  while (cacheBytes > MAX_CACHE_BYTES) { const oldest = blockImages.keys().next().value!; const removed = blockImages.get(oldest)!; cacheBytes -= removed.pixels ** 2 * 4; blockImages.delete(oldest); }
+  blockImageLRU.delete(image); blockImageLRU.set(image, true);
+  while (cacheBytes > MAX_CACHE_BYTES) { const oldest = blockImageLRU.keys().next().value!; cacheBytes -= oldest.pixels ** 2 * 4; oldest.variants.delete(oldest.pixels); blockImageLRU.delete(oldest); }
   ctx.drawImage(image.canvas, ox + block.x * size * scale, oy + block.y * size * scale, size * scale, size * scale);
 }

@@ -1,0 +1,14 @@
+{
+  "date": "2026-10-17",
+  "data": "migration/phase-8/output/okayama/岡山城下.storymap",
+  "floorplan": "備前神通意学舎 1F",
+  "application": "packaged Electron 44.7.0, darwin arm64",
+  "viewport": { "width": 1600, "height": 1050, "zoomPercent": 100 },
+  "sourceCounts": { "siteCells": 80320, "paintCells": 24994, "floorCells": 28459, "walls": 638, "fixtures": 255, "objects": 267, "rooms": 87 },
+  "method": "CDP CPU sampling during 24 alternating vertical scrolls of 60px, two requestAnimationFrame callbacks between scrolls. Inclusive sampled render time divided by 24; warm caches, not initial load or edit latency.",
+  "before": { "sampledRenderTotalMs": 1965.244, "sampledRenderPerScrollMs": 81.885 },
+  "after": { "sampledRenderTotalMs": 65.809, "sampledRenderPerScrollMs": 2.742 },
+  "repeat": "node scripts/benchmark-gakusha-scroll.mjs",
+  "pngBeforeAfterSha256": "fb1a517846612126a9c85ea466233ce051f437ca37f9eecf274d38b7c60a04c9",
+  "limits": "UI refresh invalidates all floorplan caches conservatively. Initial display, edits and zoom rebuild caches. Whole-document cloning at edit start remains unchanged. Raster cache is limited to 32MiB."
+}
