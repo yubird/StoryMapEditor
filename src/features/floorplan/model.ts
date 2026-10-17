@@ -18,7 +18,7 @@ export interface LevelConnection {
 }
 export interface PlanWall { id: string; kind: 'wall' | 'fence'; start: GridPoint; end: GridPoint }
 export interface PlanFixture { id: string; parentId: string; kind: 'door' | 'window' | 'gate'; start: GridPoint; end: GridPoint; material: string; materialId: FixtureMaterialId; transparency: number }
-export interface PlanRoom { id: string; name: string; cells: CellKey[] }
+export interface PlanRoom { writing?: import('../labels/writing.ts').Writing; id: string; name: string; cells: CellKey[] }
 export interface PlanEntrance { id: string; number: 1 | 2 | 3 | 4; side: Edge; order: number; x: number | null; y: number | null }
 export interface Floorplan {
   id: string;

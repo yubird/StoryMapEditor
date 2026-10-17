@@ -1,3 +1,5 @@
+import { drawNameRanges } from '../labels/appearance.ts';
+import { drawNameText, type Writing } from '../labels/writing.ts';
 import { mapBlocks, type MapBlock } from './map-blocks.ts';
 import type { Landscape } from '../brush/environment.ts';
 import { PAINTS, STATION_COLOR, TRACK_COLOR, type Bounds, type Division, type CellKey, type Facility, type GridPoint, type MapDocument } from '../../models/map.ts';
@@ -22,16 +24,17 @@ function ellipsis(ctx: CanvasRenderingContext2D, text: string, maxWidth: number)
   const chars = Array.from(text); while (chars.length && ctx.measureText(chars.join('') + '…').width > maxWidth) chars.pop();
   return chars.join('') + '…';
 }
-/** 中央基準のラベルを描く。@param ctx 描画先 @param name 名称 @param p 表示点 @param fontSize サイズ @param b 表示範囲 @param doc マップ @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @returns なし */
-export function drawLabel(ctx: CanvasRenderingContext2D, name: string, p: GridPoint, fontSize: number, b: Bounds, doc: Pick<MapDocument, 'division'>, scale: number, ox: number, oy: number): void {
+/** 中央基準のラベルを描く。@param ctx 描画先 @param name 名称 @param p 表示点 @param fontSize サイズ @param b 表示範囲 @param doc マップ @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @param writing 文字方向 @returns なし */
+export function drawLabel(ctx: CanvasRenderingContext2D, name: string, p: GridPoint, fontSize: number, b: Bounds, doc: Pick<MapDocument, 'division'>, scale: number, ox: number, oy: number, writing?: Writing): void {
   if (!name || fontSize * scale / 32 < 7) return;
   const at = position(p, doc.division), step = scale / doc.division;
   ctx.font = `500 ${fontSize * scale / 32}px system-ui, sans-serif`;
-  const text = ellipsis(ctx, name, Math.max(0, b.width * step - 4));
+  const size = fontSize * scale / 32, available = Math.max(0, (writing === 'vertical' ? b.height : b.width) * step - 4);
+  let text = ellipsis(ctx, name, available);
+  if (writing === 'vertical') { const chars = Array.from(name), count = Math.floor(available / size); text = chars.length <= count ? name : count > 0 ? chars.slice(0, count - 1).join('') + '…' : ''; }
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.lineWidth = 3; ctx.strokeStyle = '#ffffffcc'; ctx.fillStyle = '#242722';
-  ctx.strokeText(text, ox + at.x * step, oy + at.y * step);
-  ctx.fillText(text, ox + at.x * step, oy + at.y * step);
+  drawNameText(ctx, text, ox + at.x * step, oy + at.y * step, size, writing);
 }
 /** 施設境界の出入り口を外向きの塗り・抜き三角で描く。@param ctx 描画先 @param facility 施設 @param doc マップ @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @returns なし */
 function drawEntrances(ctx: CanvasRenderingContext2D, facility: Facility, doc: Pick<MapDocument, 'division'>, scale: number, ox: number, oy: number): void {
@@ -95,6 +98,7 @@ export function drawDocument(ctx: CanvasRenderingContext2D, doc: MapDocument, sc
   const area = { x: -ox / scale - 1, y: -oy / scale - 1, width: width / scale + 2, height: height / scale + 2 };
   const index = mapBlocks(doc); index.sync(); const visible = index.view(area);
   for (const block of index.visible(area)) drawMapBlock(ctx, block, doc.division, index.size, scale, ox, oy);
+  drawNameRanges(ctx, visible.labels, doc.division, scale, ox, oy);
   drawPlacedAssets(ctx, visible, scale, ox, oy);
   if (grid && scale >= 6) {
     const gridStep = step >= 6 ? step : scale, gridDivision = step >= 6 ? doc.division : 1;
@@ -103,8 +107,8 @@ export function drawDocument(ctx: CanvasRenderingContext2D, doc: MapDocument, sc
     for (let x = firstX; x <= lastX; x++) { ctx.strokeStyle = x % gridDivision === 0 ? '#858b7b55' : '#aeb5a52a'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(ox + x * gridStep, oy); ctx.lineTo(ox + x * gridStep, oy + doc.rows * scale); ctx.stroke(); }
     for (let y = firstY; y <= lastY; y++) { ctx.strokeStyle = y % gridDivision === 0 ? '#858b7b55' : '#aeb5a52a'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(ox, oy + y * gridStep); ctx.lineTo(ox + doc.cols * scale, oy + y * gridStep); ctx.stroke(); }
   }
-  for (const facility of visible.facilities) drawLabel(ctx, facility.name, facility.label, facility.fontSize, bounds(facility.cells), doc, scale, ox, oy);
-  for (const label of visible.labels) drawLabel(ctx, label.name, label.label, label.fontSize, bounds(label.cells), doc, scale, ox, oy);
+  for (const facility of visible.facilities) drawLabel(ctx, facility.name, facility.label, facility.fontSize, bounds(facility.cells), doc, scale, ox, oy, facility.writing);
+  for (const label of visible.labels) drawLabel(ctx, label.name, label.label, label.fontSize, bounds(label.cells), doc, scale, ox, oy, label.writing);
   if (scale >= 12) for (const facility of visible.facilities) drawEntrances(ctx, facility, doc, scale, ox, oy);
   drawDirections(ctx, doc, scale, ox, oy);
 }
@@ -149,7 +153,7 @@ export function drawPlacedAssets(ctx: CanvasRenderingContext2D, doc: Pick<Landsc
 }
 /** 施設・駅の名称と出入り口を共通描画する。@param ctx 描画先 @param doc 配置一覧 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @returns なし */
 export function drawPlacedLabels(ctx: CanvasRenderingContext2D, doc: Pick<Landscape, 'division' | 'facilities'>, scale: number, ox: number, oy: number): void {
-  for (const facility of doc.facilities) drawLabel(ctx, facility.name, facility.label, facility.fontSize, bounds(facility.cells), doc, scale, ox, oy);
+  for (const facility of doc.facilities) drawLabel(ctx, facility.name, facility.label, facility.fontSize, bounds(facility.cells), doc, scale, ox, oy, facility.writing);
   for (const facility of doc.facilities) drawEntrances(ctx, facility, doc, scale, ox, oy);
 }
 
@@ -173,17 +177,20 @@ function drawOverview(ctx: CanvasRenderingContext2D, doc: MapDocument, scale: nu
     const p = position(facility.origin, doc.division);
     assets += `${facility.id}:${p.x},${p.y}:${facility.cells.length}:${facility.kind}:${facility.appeared};`;
   }
+  for (const label of doc.labels) assets += `${label.id}:${label.showRange}:${label.fillColor}:${label.translucent};`;
+  const allShapes = [...doc.facilities, ...doc.labels];
   let image = overviews.get(doc);
-  let dirty = !image || image.cols !== doc.cols || image.rows !== doc.rows || image.division !== doc.division || image.assets !== assets || image.blocks.size !== index.blocks.size || image.shapes.length !== doc.facilities.length;
+  let dirty = !image || image.cols !== doc.cols || image.rows !== doc.rows || image.division !== doc.division || image.assets !== assets || image.blocks.size !== index.blocks.size || image.shapes.length !== allShapes.length;
   if (!dirty && image) {
     for (const block of index.blocks.values()) if (image.blocks.get(block) !== block.revision) { dirty = true; break; }
-    for (let i = 0; i < doc.facilities.length; i++) if (image.shapes[i] !== doc.facilities[i].cells) { dirty = true; break; }
+    for (let i = 0; i < allShapes.length; i++) if (image.shapes[i] !== allShapes[i].cells) { dirty = true; break; }
   }
   if (dirty) {
     const canvas = image?.canvas ?? document.createElement('canvas'); canvas.width = doc.cols; canvas.height = doc.rows;
     const tile = canvas.getContext('2d')!; tile.fillStyle = '#fffef9'; tile.fillRect(0, 0, doc.cols, doc.rows);
     const blocks = new Map<MapBlock, number>();
     for (const block of index.blocks.values()) { drawMapBlock(tile, block, doc.division, index.size, 1, 0, 0); blocks.set(block, block.revision); }
+    drawNameRanges(tile, doc.labels, doc.division, 1, 0, 0);
     const shapes: Facility['cells'][] = [];
     for (const facility of doc.facilities) {
       shapes.push(facility.cells);
@@ -192,6 +199,7 @@ function drawOverview(ctx: CanvasRenderingContext2D, doc: MapDocument, scale: nu
       tile.fillRect(x, y, b.width / doc.division, b.height / doc.division);
       tile.strokeStyle = '#60645b'; tile.lineWidth = 1; tile.strokeRect(x, y, b.width / doc.division, b.height / doc.division);
     }
+    for (const label of doc.labels) shapes.push(label.cells);
     image = { canvas, cols: doc.cols, rows: doc.rows, division: doc.division, blocks, assets, shapes }; overviews.set(doc, image);
   }
   ctx.drawImage(image!.canvas, ox, oy, doc.cols * scale, doc.rows * scale);

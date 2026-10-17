@@ -1,3 +1,4 @@
+import { readWriting } from '../labels/writing.ts';
 import type { CellKey, Edge, Facility, FacilityEntrance, GridPoint, MapDocument } from '../../models/map.ts';
 import { cell } from '../../utils/grid.ts';
 import { entranceOnBoundary, nearestEntrance } from './entrances.ts';
@@ -50,6 +51,6 @@ export function parsePlacedAsset(value: unknown, doc: Pick<MapDocument, 'cols' |
   if (typeof f.brushed !== 'boolean' || typeof f.appeared !== 'boolean') throw new Error('施設の状態が不正です。');
   if (f.kind !== 'facility' && f.kind !== 'station') throw new Error('施設の種類が不正です。');
   for (const value of cells) { const p = cell(value); integer(origin.X * doc.division + origin.SX + p.x, 0, doc.cols * doc.division - 1); integer(origin.Y * doc.division + origin.SY + p.y, 0, doc.rows * doc.division - 1); }
-  const facility: Facility = { id: text(f.id), kind: f.kind, name: text(f.name), origin, cells, brushed: f.brushed, appeared: f.appeared, label: readPoint(f.label, doc, true), fontSize: integer(f.fontSize, 8, 72), entrances: [] };
+  const facility: Facility = { ...readWriting(f.writing), id: text(f.id), kind: f.kind, name: text(f.name), origin, cells, brushed: f.brushed, appeared: f.appeared, label: readPoint(f.label, doc, true), fontSize: integer(f.fontSize, 8, 72), entrances: [] };
   facility.entrances = readEntrances(f.entrances, facility, doc.division); return facility;
 }

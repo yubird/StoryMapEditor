@@ -1,3 +1,5 @@
+import { readRangeAppearance } from '../labels/appearance.ts';
+import { readWriting } from '../labels/writing.ts';
 import { MAP_CELL_METERS, MAP_MIN_SIZE, MAP_MAX_SIZE } from '../map/limits.ts';
 import { validObjectColor } from '../placed-assets/objects.ts';
 import { parsePlacedAsset } from '../placed-assets/persistence.ts';
@@ -74,7 +76,7 @@ export function parseDocument(source: string): MapDocument {
     if (ids.has(facility.id)) throw new Error('IDが重複しています。'); ids.add(facility.id); doc.facilities.push(facility);
   }
   for (const item of raw.labels) {
-    const l = object(item), label: NameRange = { id: text(l.id), name: text(l.name), cells: readCells(l.cells, doc), label: readPoint(l.label, doc, true), fontSize: integer(l.fontSize, 8, 72) };
+    const l = object(item), label: NameRange = { ...readRangeAppearance(l), ...readWriting(l.writing), id: text(l.id), name: text(l.name), cells: readCells(l.cells, doc), label: readPoint(l.label, doc, true), fontSize: integer(l.fontSize, 8, 72) };
     if (ids.has(label.id)) throw new Error('IDが重複しています。'); ids.add(label.id); doc.labels.push(label);
   }
   if (raw.directions !== undefined) {

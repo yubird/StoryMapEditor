@@ -1,3 +1,4 @@
+import { drawNameText } from '../labels/writing.ts';
 import type { Floorplan } from '../floorplan/model.ts';
 import type { PlanObject } from './objects.ts';
 import { objectCells } from './objects.ts';
@@ -41,6 +42,5 @@ function drawName(ctx: CanvasRenderingContext2D, item: PlanObject, values: impor
     available -= step / 4; name = fitObjectName(item.name, available, ctx, vertical, size);
   }
   ctx.fillStyle = '#202020'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(1, size / 8);
-  if (vertical) { const chars = Array.from(name); for (let i = 0; i < chars.length; i++) { const x = ox + at.x * step, y = oy + at.y * step + (i - (chars.length - 1) / 2) * size; ctx.strokeText(chars[i], x, y); ctx.fillText(chars[i], x, y); } }
-  else { ctx.strokeText(name, ox + at.x * step, oy + at.y * step); ctx.fillText(name, ox + at.x * step, oy + at.y * step); }
+  drawNameText(ctx, name, ox + at.x * step, oy + at.y * step, size, item.writing);
 }

@@ -1,3 +1,5 @@
+import { readRangeAppearance } from '../labels/appearance.ts';
+import { readWriting } from '../labels/writing.ts';
 import { PLAN_MIN_SIZE, PLAN_MAX_SIZE } from './limits.ts';
 import { validObjectColor, type PlanObject } from '../placed-assets/objects.ts';
 import { MAX_FLOOR, connectionLevels, unreachableUpperFloors } from './floors.ts';
@@ -83,7 +85,7 @@ export function parseFloorplan(value: unknown, underground: boolean | number = f
   }
   const roomCells = new Set<CellKey>();
   for (const item of array(raw.rooms, 100000)) {
-    const r = object(item), room = { id: text(r.id), name: text(r.name), cells: [] as CellKey[] };
+    const r = object(item), room = { ...readWriting(r.writing), id: text(r.id), name: text(r.name), cells: [] as CellKey[] };
     if (ids.has(room.id)) throw new Error('部屋IDが重複しています。'); ids.add(room.id);
     for (const value of array(r.cells, max)) { const at = readCell(value, plan); if (roomCells.has(at)) throw new Error('部屋範囲が重複しています。'); roomCells.add(at); room.cells.push(at); }
     if (!room.cells.length) throw new Error('部屋範囲が空です。'); plan.rooms.push(room);
@@ -113,7 +115,7 @@ export function parseFloorplan(value: unknown, underground: boolean | number = f
   if (underground && (raw.basement !== undefined || raw.connections !== undefined || raw.upperFloors !== undefined)) throw new Error('地下の階層が不正です。');
   if (raw.labels !== undefined) {
     plan.labels = [];
-    for (const value of array(raw.labels, 100000)) { const label = object(value), cells: CellKey[] = []; for (const at of array(label.cells, max)) cells.push(readCell(at, plan)); const id = text(label.id); if (!cells.length || new Set(cells).size !== cells.length || ids.has(id)) throw new Error('名称範囲が不正です。'); ids.add(id); plan.labels.push({ id, name: text(label.name), cells, label: readPoint(label.label, plan, false, true), fontSize: integer(label.fontSize, 8, 72) }); }
+    for (const value of array(raw.labels, 100000)) { const label = object(value), cells: CellKey[] = []; for (const at of array(label.cells, max)) cells.push(readCell(at, plan)); const id = text(label.id); if (!cells.length || new Set(cells).size !== cells.length || ids.has(id)) throw new Error('名称範囲が不正です。'); ids.add(id); plan.labels.push({ ...readRangeAppearance(label), ...readWriting(label.writing), id, name: text(label.name), cells, label: readPoint(label.label, plan, false, true), fontSize: integer(label.fontSize, 8, 72) }); }
   }
   if (raw.upperFloors !== undefined) { plan.upperFloors = []; for (const item of array(raw.upperFloors, MAX_FLOOR - 1)) { const floor = object(item); if (typeof floor.level !== 'string' || !/^[0-9]+階$/.test(floor.level)) throw new Error('上層が不正です。'); plan.upperFloors.push(parseFloorplan(item, Number.parseInt(floor.level, 10))); } }
   if (raw.basement !== undefined) plan.basement = parseFloorplan(raw.basement, true);

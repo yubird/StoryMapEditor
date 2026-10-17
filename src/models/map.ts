@@ -10,7 +10,9 @@ export type StairDirection = 'horizontal' | 'vertical';
 export interface Track { kind: 'single' | 'double'; point?: boolean }
 export interface DirectionMarker { id: string; name: string; position: GridPoint; warning: boolean }
 export interface FacilityEntrance { side: Edge; x: number; y: number; automatic: boolean }
+import type { Writing } from '../features/labels/writing.ts';
 export interface Facility {
+  writing?: Writing;
   floorplan?: Floorplan;
   id: string;
   kind: 'facility' | 'station';
@@ -24,6 +26,10 @@ export interface Facility {
   entrances: FacilityEntrance[];
 }
 export interface NameRange {
+  showRange?: boolean;
+  fillColor?: string;
+  translucent?: boolean;
+  writing?: Writing;
   id: string;
   name: string;
   cells: CellKey[];

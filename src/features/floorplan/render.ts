@@ -1,3 +1,6 @@
+import { drawNameRanges } from '../labels/appearance.ts';
+import { drawNameAnchor } from '../labels/resize.ts';
+import { drawNameText } from '../labels/writing.ts';
 import { drawObjects } from '../placed-assets/object-render.ts';
 import { floorNumber, connectionLevels } from './floors.ts';
 import { drawLabel } from '../canvas/render.ts';
@@ -21,6 +24,7 @@ export function drawFloorplan(ctx: CanvasRenderingContext2D, plan: Floorplan, sc
   ctx.fillStyle = '#e2efd9'; for (const value of plan.site) { const p = cell(value); ctx.fillRect(ox + p.x * step, oy + p.y * step, step + .25, step + .25); }
   for (const [value, state] of Object.entries(plan.paint)) { const at = cell(value as CellKey); ctx.fillStyle = PAINTS[state!].color; ctx.fillRect(ox + at.x * step, oy + at.y * step, step + .25, step + .25); }
   for (const [value, state] of Object.entries(plan.floors)) { const p = cell(value as CellKey); ctx.fillStyle = state === 'hole' ? '#22252b' : FLOOR_MATERIALS[state!].color; ctx.fillRect(ox + p.x * step, oy + p.y * step, step + .25, step + .25); }
+  drawNameRanges(ctx, plan.labels ?? [], n, scale, ox, oy);
   outline(ctx, plan.site, step, ox, oy, '#839877');
   const environment = landscape(plan); drawTracks(ctx, environment, scale, ox, oy); drawPlacedAssets(ctx, environment, scale, ox, oy);
   if (showWalkable) { ctx.fillStyle = '#20b5d875'; for (const value of plan.walkable) { const p = cell(value); ctx.fillRect(ox + p.x * step, oy + p.y * step, step, step); } }
@@ -39,7 +43,7 @@ export function drawFloorplan(ctx: CanvasRenderingContext2D, plan: Floorplan, sc
   if (grid) drawFloorplanReference(ctx, reference, scale, ox, oy);
   drawWalls(ctx, walls, fixtures, n, scale, ox, oy, grid, selected, fixturePreview?.id);
   for (const connection of connections) { const levels = connectionLevels(connection); if (levels.includes(floorNumber(plan))) drawLevelConnections(ctx, [connection], scale, ox, oy, floorNumber(plan) === Math.min(...levels)); }
-  for (const label of plan.labels ?? []) { if (grid && selected === label.id) outline(ctx, label.cells, scale / plan.division, ox, oy, '#347daa'); drawLabel(ctx, label.name, label.label, label.fontSize, bounds(label.cells), plan, scale, ox, oy); }
+  for (const label of plan.labels ?? []) { if (grid && selected === label.id) { outline(ctx, label.cells, scale / plan.division, ox, oy, '#347daa'); drawNameAnchor(ctx, label.cells, scale / plan.division, ox, oy); } drawLabel(ctx, label.name, label.label, label.fontSize, bounds(label.cells), plan, scale, ox, oy, label.writing); }
   drawPlacedLabels(ctx, environment, scale, ox, oy);
   for (const station of plan.stations) if (grid && station.id === selected) {
     const cells = facilityCells(station, n); outline(ctx, cells, step, ox, oy, '#2c7653'); if (!station.brushed) { const b = bounds(cells); ctx.fillStyle = '#2c7653'; ctx.fillRect(ox + (b.x + b.width) * step - 5, oy + (b.y + b.height) * step - 5, 10, 10); }
@@ -132,7 +136,7 @@ function drawRoomName(ctx: CanvasRenderingContext2D, room: PlanRoom, step: numbe
   let nearest = cell(room.cells[0]), distance = Infinity;
   for (const value of room.cells) { const at = cell(value), d = (at.x + .5 - x) ** 2 + (at.y + .5 - y) ** 2; if (d < distance) { nearest = at; distance = d; } }
   ctx.save(); ctx.font = '12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 3; ctx.strokeStyle = '#fffef9'; ctx.fillStyle = '#343e31';
-  ctx.strokeText(room.name, ox + (nearest.x + .5) * step, oy + (nearest.y + .5) * step); ctx.fillText(room.name, ox + (nearest.x + .5) * step, oy + (nearest.y + .5) * step); ctx.restore();
+  drawNameText(ctx, room.name, ox + (nearest.x + .5) * step, oy + (nearest.y + .5) * step, 12, room.writing); ctx.restore();
 }
 
 /** 階段・梯子を取り付け方向に合わせて描く。接続の下側では上りとして描く。@param ctx 描画先 @param connections 接続 @param scale 1m画素 @param ox 横原点 @param oy 縦原点 @param lowerSide 接続の下側の階を表示するか @param preview プレビューか @param valid 配置可能か @returns なし */
