@@ -17,7 +17,7 @@ import { VIEW_MARGIN } from '../canvas/viewport.ts';
 import type { EraseTarget } from '../../components/eraser-controls.ts';
 import { terrainPalette, railwayPalette, placementPalette } from '../../components/environment-tools.ts';
 import { isEnvironmentTool, paintEnvironment, type EnvironmentTool } from '../brush/environment.ts';
-import { stationsError, placementError } from '../brush/tracks.ts';
+import { eraseTrackPoint, stationsError, placementError } from '../brush/tracks.ts';
 import { addFacility, facilityCells, recenterFacility } from '../map/document.ts';
 import { landscape } from './environment.ts';
 import { detectRoom, registerRoom, roomAt, roomMatches, roomContents, type RoomSelection } from './rooms.ts';
@@ -615,6 +615,7 @@ export class FloorplanEditor {
         if (this.eraseTargets.has('terrain')) paintEnvironment(plan, value, 'erase');
         if (this.eraseTargets.has('objects')) { const item = this.objectAt({ x, y }); if (item) { const index = plan.objects.indexOf(item); plan.objects.splice(index, 1); } }
         if (this.eraseTargets.has('tracks')) delete plan.tracks[value];
+        if (this.eraseTargets.has('track-points')) eraseTrackPoint(plan, value);
         if (this.eraseTargets.has('walkable')) { const index = plan.walkable.indexOf(value); if (index >= 0) plan.walkable.splice(index, 1); }
         if (this.eraseTargets.has('floors') && plan.floors[value] !== 'hole') delete plan.floors[value];
         if (this.eraseTargets.has('site') || this.eraseTargets.has('excavation')) site.delete(value);

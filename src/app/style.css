@@ -142,3 +142,6 @@ dialog input[type=color] { width: 100%; height: 38px; padding: 3px; }
 
 .resize-size { position: absolute; pointer-events: none; padding: 5px 9px; border: 1px solid #72b18b; border-radius: 5px; background: #243b30f2; color: #fff; font: 600 13px/1.4 system-ui; white-space: nowrap; box-shadow: 0 2px 8px #0004; }
 .resize-size[hidden] { display: none; }
+
+.track-point-swatch { background-color: #ffe598; background-image: repeating-linear-gradient(45deg, transparent 0 4px, #9a854b 4px 5px, transparent 5px 8px), repeating-linear-gradient(-45deg, transparent 0 4px, #9a854b 4px 5px, transparent 5px 8px); }
+.direction-tooltip { position: fixed; z-index: 100; pointer-events: none; max-width: 280px; padding: 8px 10px; border-radius: 6px; background: #202832; color: #fff; font-size: 12px; overflow-wrap: anywhere; box-shadow: 0 3px 12px #0005; }

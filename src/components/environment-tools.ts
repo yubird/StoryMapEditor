@@ -9,7 +9,8 @@ export function terrainPalette(attribute: 'tool' | 'plan-tool'): string {
 export function railwayPalette(attribute: 'tool' | 'plan-tool'): string {
   return `<div class="section"><h3>軌道</h3>
     <button class="tool" data-${attribute}="track"><span class="swatch" style="background:${TRACK_COLOR}"></span>単線を塗る</button>
-    <button class="tool" data-${attribute}="track-double"><span class="swatch track-double-swatch"></span>複線を上塗り</button></div>`;
+    <button class="tool" data-${attribute}="track-double"><span class="swatch track-double-swatch"></span>複線を上塗り</button>
+    <button class="tool" data-${attribute}="track-point"><span class="swatch track-point-swatch"></span>ポイントを上塗り</button></div>`;
 }
 /** ドラッグ配置要素を独立したグループにまとめる。@param attribute 操作属性 @param prefix 要素接頭辞 @returns 配置HTML */
 export function placementPalette(attribute: 'tool' | 'plan-tool', prefix = ''): string {

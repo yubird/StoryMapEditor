@@ -50,20 +50,26 @@ export function drawEntranceMarker(ctx: CanvasRenderingContext2D, x: number, y: 
   ctx.font = `700 ${8 * scale / 32}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = number === 1 ? '#fffef9' : '#343e31';
   ctx.fillText(String(number), x - dx * r / 3, y - dy * r / 3); ctx.restore();
 }
-/** 軌道を黄色の無地、複線を45度の斜線で描く。@param ctx 描画先 @param doc 地図 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @returns なし */
-export function drawTracks(ctx: CanvasRenderingContext2D, doc: Pick<Landscape, 'division' | 'tracks' | 'paint'>, scale: number, ox: number, oy: number): void {
+/** 軌道を黄色の無地、複線を斜線、ポイントをX模様で描く。@param ctx 描画先 @param doc 地図 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @param overlay 背景を塗らずポイント模様のみ描くか @returns なし */
+export function drawTracks(ctx: CanvasRenderingContext2D, doc: Pick<Landscape, 'division' | 'tracks' | 'paint'>, scale: number, ox: number, oy: number, overlay = false): void {
   const step = scale / doc.division, spacing = 8 * scale / 32;
   for (const [value, track] of Object.entries(doc.tracks)) {
-    if (!track) continue;
+    if (!track || overlay && !track.point) continue;
     const p = cell(value as CellKey), x = ox + p.x * step, y = oy + p.y * step, road = doc.paint[value as CellKey];
     const crossing = (road === 'road' || road === 'street');
     ctx.save(); ctx.beginPath(); ctx.rect(x, y, step, step); ctx.clip();
-    ctx.fillStyle = TRACK_COLOR; ctx.globalAlpha = crossing ? .5 : 1; ctx.fillRect(x, y, step + .25, step + .25); ctx.globalAlpha = 1;
-    if (track.kind === 'double') {
+    if (!overlay) { ctx.fillStyle = TRACK_COLOR; ctx.globalAlpha = crossing ? .5 : 1; ctx.fillRect(x, y, step + .25, step + .25); ctx.globalAlpha = 1; }
+    if (track.kind === 'double' || track.point) {
       ctx.strokeStyle = '#9a854b'; ctx.lineWidth = Math.max(.5, scale / 32); ctx.beginPath();
       const phase = ((p.x + p.y) * step) % spacing;
       for (let offset = -phase; offset <= step * 2; offset += spacing) { ctx.moveTo(x + offset, y); ctx.lineTo(x + offset - step, y + step); }
       ctx.stroke();
+      if (track.point) {
+        ctx.beginPath();
+        const reversePhase = ((p.x - p.y) * step) % spacing;
+        for (let offset = -reversePhase - spacing; offset <= step; offset += spacing) { ctx.moveTo(x + offset, y); ctx.lineTo(x + offset + step, y + step); }
+        ctx.stroke();
+      }
     }
     ctx.restore();
   }
@@ -84,7 +90,7 @@ export function drawStairs(ctx: CanvasRenderingContext2D, doc: Pick<MapDocument,
 export function drawDocument(ctx: CanvasRenderingContext2D, doc: MapDocument, scale: number, ox: number, oy: number, grid: boolean): void {
   const step = scale / doc.division;
   ctx.fillStyle = '#fffef9'; ctx.fillRect(ox, oy, doc.cols * scale, doc.rows * scale);
-  if (grid && scale < 2) { drawOverview(ctx, doc, scale, ox, oy); return; }
+  if (grid && scale < 2) { drawOverview(ctx, doc, scale, ox, oy); drawDirections(ctx, doc, scale, ox, oy); return; }
   const transform = ctx.getTransform(), width = ctx.canvas.width / Math.abs(transform.a || 1), height = ctx.canvas.height / Math.abs(transform.d || 1);
   const area = { x: -ox / scale - 1, y: -oy / scale - 1, width: width / scale + 2, height: height / scale + 2 };
   const index = mapBlocks(doc); index.sync(); const visible = index.view(area);
@@ -100,6 +106,23 @@ export function drawDocument(ctx: CanvasRenderingContext2D, doc: MapDocument, sc
   for (const facility of visible.facilities) drawLabel(ctx, facility.name, facility.label, facility.fontSize, bounds(facility.cells), doc, scale, ox, oy);
   for (const label of visible.labels) drawLabel(ctx, label.name, label.label, label.fontSize, bounds(label.cells), doc, scale, ox, oy);
   if (scale >= 12) for (const facility of visible.facilities) drawEntrances(ctx, facility, doc, scale, ox, oy);
+  drawDirections(ctx, doc, scale, ox, oy);
+}
+/** 行き先の丸と警告を施設より手前に描き、縮小時も目印を残す。@param ctx 描画先 @param doc 地図 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @returns なし */
+export function drawDirections(ctx: CanvasRenderingContext2D, doc: MapDocument, scale: number, ox: number, oy: number): void {
+  const step = scale / doc.division, radius = Math.max(3, 6 * scale / 32);
+  ctx.save();
+  for (const marker of doc.directions) {
+    const at = position(marker.position, doc.division), x = ox + at.x * step, y = oy + at.y * step;
+    if (x < -radius * 3 || y < -radius * 3 || x > ctx.canvas.width + radius * 3 || y > ctx.canvas.height + radius * 3) continue;
+    ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fillStyle = '#fffef9'; ctx.fill();
+    ctx.strokeStyle = '#263e4c'; ctx.lineWidth = Math.max(1.5, scale / 24); ctx.stroke();
+    if (marker.warning) {
+      ctx.font = `${Math.max(10, 13 * scale / 32)}px system-ui, sans-serif`; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+      ctx.fillStyle = '#8a4b00'; ctx.fillText('⚠️', x + radius / 2, y);
+    }
+  }
+  ctx.restore();
 }
 /** 行列見出しを描く。@param ctx 描画先 @param doc 地図 @param scale 基準画素 @param scrollX 横スクロール @param scrollY 縦スクロール @param width 画面幅 @param height 画面高 @returns なし */
 export function drawRulers(ctx: CanvasRenderingContext2D, doc: Pick<MapDocument, 'cols' | 'rows'>, scale: number, scrollX: number, scrollY: number, width: number, height: number): void {
@@ -112,11 +135,15 @@ export function drawRulers(ctx: CanvasRenderingContext2D, doc: Pick<MapDocument,
 }
 
 /** 施設・駅の塗りと外周を共通描画する。@param ctx 描画先 @param doc 配置一覧 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @returns なし */
-export function drawPlacedAssets(ctx: CanvasRenderingContext2D, doc: Pick<Landscape, 'division' | 'facilities'>, scale: number, ox: number, oy: number): void {
+export function drawPlacedAssets(ctx: CanvasRenderingContext2D, doc: Pick<Landscape, 'division' | 'facilities'> & Partial<Pick<Landscape, 'tracks' | 'paint'>>, scale: number, ox: number, oy: number): void {
   const step = scale / doc.division;
   for (const facility of doc.facilities) {
     const cells = facilityCells(facility, doc.division); ctx.fillStyle = facility.kind === 'station' ? STATION_COLOR : facility.appeared ? '#efb283' : '#fff';
     for (const value of cells) { const p = cell(value); ctx.fillRect(ox + p.x * step, oy + p.y * step, step + .25, step + .25); }
+    if (facility.kind === 'station' && doc.tracks) {
+      const tracks: MapDocument['tracks'] = {}; for (const at of cells) if (doc.tracks[at]?.point) tracks[at] = doc.tracks[at];
+      drawTracks(ctx, { division: doc.division, tracks, paint: doc.paint ?? {} }, scale, ox, oy, true);
+    }
     outline(ctx, cells, step, ox, oy, '#60645b');
   }
 }

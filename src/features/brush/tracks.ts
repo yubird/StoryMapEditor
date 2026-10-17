@@ -2,6 +2,13 @@ import type { Landscape } from './environment.ts';
 import type { CellKey, Facility, MapDocument } from '../../models/map.ts';
 import { key, position } from '../../utils/grid.ts';
 import { cell } from '../../utils/grid.ts';
+import { invalidateMapCell } from '../canvas/map-blocks.ts';
+
+/** 線種と軌道を残し、ポイント属性だけを消す。@param doc 軌道を持つ編集面 @param at 対象セル @returns なし */
+export function eraseTrackPoint(doc: Pick<MapDocument, 'tracks'>, at: CellKey): void {
+  const track = doc.tracks[at]; if (!track?.point) return;
+  delete track.point; invalidateMapCell(doc, at);
+}
 
 /** 施設の占有セルを絶対座標で返す。@param facility 施設 @param n 分割数 @returns 占有集合 */
 function footprint(facility: Facility, n: number): CellKey[] {

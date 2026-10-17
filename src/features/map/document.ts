@@ -9,7 +9,7 @@ import { placementError } from '../brush/tracks.ts';
 /** 空の地域マップを作成する。@param cols 列数 @param rows 行数 @param division 分割数 @returns 地域マップ */
 export function createDocument(cols = MAP_INITIAL_SIZE, rows = MAP_INITIAL_SIZE, division: Division = 4): MapDocument {
   if (!Number.isInteger(cols) || !Number.isInteger(rows) || cols < MAP_MIN_SIZE || rows < MAP_MIN_SIZE || cols > MAP_MAX_SIZE || rows > MAP_MAX_SIZE) throw new Error(`列数・行数は${MAP_MIN_SIZE}〜${MAP_MAX_SIZE}の整数で入力してください。`);
-  return { version: DOCUMENT_VERSION, name: '新しい地域マップ', cols, rows, cellMeters: MAP_CELL_METERS, division, north: 'top', paint: {}, stairs: {}, tracks: {}, facilities: [], labels: [], objectNames: { furniture: [], landscape: [] }, objectColors: [] };
+  return { version: DOCUMENT_VERSION, name: '新しい地域マップ', cols, rows, cellMeters: MAP_CELL_METERS, division, north: 'top', paint: {}, stairs: {}, tracks: {}, facilities: [], labels: [], directions: [], objectNames: { furniture: [], landscape: [] }, objectColors: [] };
 }
 /** 施設の占有セルをキャンバス座標へ変換する。@param facility 施設 @param n 分割数 @returns 占有セル */
 export function facilityCells(facility: Facility, n: number): CellKey[] {
@@ -54,6 +54,7 @@ function shiftDocument(doc: MapDocument, axis: 'x' | 'y', threshold: number, del
   for (const [value, direction] of Object.entries(doc.stairs)) { const p = cell(value as CellKey); if (p[axis] >= threshold * doc.division) p[axis] += delta * doc.division; stairs[key(p.x, p.y)] = direction; }
   doc.stairs = stairs;
   for (const facility of doc.facilities) { shiftPoint(facility.origin, axis, threshold, delta); shiftPoint(facility.label, axis, threshold, delta); }
+  for (const marker of doc.directions) shiftPoint(marker.position, axis, threshold, delta);
   for (const label of doc.labels) {
     label.cells = shiftCells(label.cells, axis, threshold * doc.division, delta * doc.division);
     shiftPoint(label.label, axis, threshold, delta);
@@ -74,6 +75,7 @@ export function deleteLine(doc: MapDocument, axis: 'x' | 'y', index: number): vo
   const occupied = [...Object.keys(doc.paint), ...Object.keys(doc.tracks), ...Object.keys(doc.stairs)] as CellKey[];
   for (const facility of doc.facilities) occupied.push(...facilityCells(facility, n));
   for (const label of doc.labels) occupied.push(...label.cells);
+  for (const marker of doc.directions) { const at = position(marker.position, n); occupied.push(key(Math.floor(at.x), Math.floor(at.y))); }
   for (const value of occupied) {
     if (Math.floor(cell(value)[axis] / n) === index) throw new Error('アセット・塗り・名称範囲があるため削除できません。対象を削除してから、もう一度試してください。');
   }
@@ -144,5 +146,7 @@ export function changeDivision(doc: MapDocument, division: Division): MapDocumen
     label.cells = Object.keys(resample(occupancy(label.cells), oldN, division)) as CellKey[];
     label.label = convertPoint(label.label, oldN, division, false);
   }
+  if (division < oldN) next.directions = [];
+  else for (const marker of next.directions) marker.position = convertPoint(marker.position, oldN, division, false);
   next.division = division; return next;
 }

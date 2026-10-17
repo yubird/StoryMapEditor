@@ -5,6 +5,7 @@ import { parseFloorplan } from '../floorplan/persistence.ts';
 import { DOCUMENT_VERSION, PAINTS, type CellKey, type Edge, type Facility, type GridPoint, type MapDocument, type NameRange } from '../../models/map.ts';
 import { cell } from '../../utils/grid.ts';
 import { supportsStairs } from '../brush/stairs.ts';
+import { refreshDirectionWarnings } from '../directions/markers.ts';
 import { stationsError } from '../brush/tracks.ts';
 
 /** 値を整数範囲で検証する。@param value 値 @param min 下限 @param max 上限 @returns 整数 */
@@ -42,7 +43,7 @@ export function parseDocument(source: string): MapDocument {
   if (typeof raw.cellMeters !== 'number' || typeof raw.division !== 'number' || raw.cellMeters !== MAP_CELL_METERS || ![1, 2, 4].includes(raw.division)) throw new Error('縮尺・分割数が不正です。');
   const north = raw.north;
   if (typeof north !== 'string' || !['top', 'right', 'bottom', 'left'].includes(north)) throw new Error('北の向きが不正です。');
-  const doc: MapDocument = { version: DOCUMENT_VERSION, name: text(raw.name), cols, rows, cellMeters: raw.cellMeters as MapDocument['cellMeters'], division: raw.division as MapDocument['division'], north: north as Edge, paint: {}, stairs: {}, tracks: {}, facilities: [], labels: [], objectNames: { furniture: [], landscape: [] }, objectColors: [] };
+  const doc: MapDocument = { version: DOCUMENT_VERSION, name: text(raw.name), cols, rows, cellMeters: raw.cellMeters as MapDocument['cellMeters'], division: raw.division as MapDocument['division'], north: north as Edge, paint: {}, stairs: {}, tracks: {}, facilities: [], labels: [], directions: [], objectNames: { furniture: [], landscape: [] }, objectColors: [] };
   const names = object(raw.objectNames);
   for (const kind of ['furniture', 'landscape'] as const) {
     if (!Array.isArray(names[kind]) || names[kind].length > 100000) throw new Error('設置物の名称履歴が不正です。');
@@ -57,7 +58,8 @@ export function parseDocument(source: string): MapDocument {
   for (const [value, state] of Object.entries(object(raw.tracks))) {
     const at = readCells([value], doc)[0], track = object(state);
     if ((track.kind !== 'single' && track.kind !== 'double')) throw new Error('軌道の設定が不正です。');
-    doc.tracks[at] = { kind: track.kind };
+    if (track.point !== undefined && typeof track.point !== 'boolean') throw new Error('軌道ポイントの設定が不正です。');
+    doc.tracks[at] = { kind: track.kind, ...(track.point === undefined ? {} : { point: track.point }) };
   }
   for (const [value, direction] of Object.entries(object(raw.stairs))) {
     const at = readCells([value], doc)[0];
@@ -75,6 +77,15 @@ export function parseDocument(source: string): MapDocument {
     const l = object(item), label: NameRange = { id: text(l.id), name: text(l.name), cells: readCells(l.cells, doc), label: readPoint(l.label, doc, true), fontSize: integer(l.fontSize, 8, 72) };
     if (ids.has(label.id)) throw new Error('IDが重複しています。'); ids.add(label.id); doc.labels.push(label);
   }
+  if (raw.directions !== undefined) {
+    if (!Array.isArray(raw.directions) || raw.directions.length > 100000) throw new Error('行き先一覧が不正です。');
+    for (const item of raw.directions) {
+      const m = object(item), id = text(m.id), name = text(m.name).trim();
+      if (!id || !name || typeof m.warning !== 'boolean' || ids.has(id)) throw new Error('行き先の名前・警告・IDが不正です。');
+      ids.add(id); doc.directions.push({ id, name, position: readPoint(m.position, doc, true), warning: m.warning });
+    }
+  }
+  refreshDirectionWarnings(doc);
   const stationIssue = stationsError(doc); if (stationIssue) throw new Error(stationIssue);
   return doc;
 }

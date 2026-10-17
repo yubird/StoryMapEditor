@@ -52,7 +52,7 @@ export function parseFloorplan(value: unknown, underground: boolean | number = f
   plan.walkable = [...walkable];
   for (const at of plan.walkable) if (!supportsWalkable(plan, at)) throw new Error('上層の通行可能域には通常床が必要です。');
   for (const [value, paint] of Object.entries(object(raw.paint))) { if (typeof paint !== 'string' || !Object.hasOwn(PAINTS, paint)) throw new Error('地形が不正です。'); plan.paint[readCell(value, plan)] = paint as keyof typeof PAINTS; }
-  for (const [value, state] of Object.entries(object(raw.tracks))) { const track = object(state); if ((track.kind !== 'single' && track.kind !== 'double')) throw new Error('軌道の設定が不正です。'); plan.tracks[readCell(value, plan)] = { kind: track.kind }; }
+  for (const [value, state] of Object.entries(object(raw.tracks))) { const track = object(state); if ((track.kind !== 'single' && track.kind !== 'double')) throw new Error('軌道の設定が不正です。'); if (track.point !== undefined && typeof track.point !== 'boolean') throw new Error('軌道ポイントの設定が不正です。'); plan.tracks[readCell(value, plan)] = { kind: track.kind, ...(track.point === undefined ? {} : { point: track.point }) }; }
   const ids = new Set<string>();
   for (const item of array(raw.walls, 100000)) {
     const w = object(item); if (w.kind !== 'wall' && w.kind !== 'fence') throw new Error('壁の種類が不正です。');

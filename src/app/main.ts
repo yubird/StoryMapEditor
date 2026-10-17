@@ -1,3 +1,4 @@
+import { canPlaceDirection, directionAt, directionCell, moveDirection, refreshDirectionWarnings, snapDirection } from '../features/directions/markers.ts';
 import { shapeStroke } from '../features/brush/shape.ts';
 import { showResizeSize } from '../features/canvas/resize-size.ts';
 import { newlyExceedsSiteLimit, SITE_LIMIT_MESSAGE } from '../features/floorplan/site-limits.ts';
@@ -31,7 +32,7 @@ import { encodeProject, decodeProject, PROJECT_EXTENSION } from '../features/per
 import { download } from '../features/persistence/files.ts';
 import { addEntrance, nearestEntrance } from '../features/placed-assets/entrances.ts';
 import { paintStairs } from '../features/brush/stairs.ts';
-import { placementError, stationsError } from '../features/brush/tracks.ts';
+import { eraseTrackPoint, placementError, stationsError } from '../features/brush/tracks.ts';
 import { drawNorth, NORTH_DIRECTIONS } from '../features/map/orientation.ts';
 
 /** 必須の画面要素を取得する。@param selector CSSセレクタ @returns 要素 */
@@ -48,6 +49,7 @@ document.querySelector('#app')!.innerHTML = `
       ${terrainPalette('tool')}
       <div class="section"><h3>階段</h3><button class="tool" data-tool="stairs">階段を上塗り</button></div>
       ${railwayPalette('tool')}${placementPalette('tool')}
+      <div class="section"><h3>行き先</h3><button class="tool" data-tool="direction">行き先を置く・名称変更</button><p class="hint">分割セルの中心・辺中央・交差点へ設置。選択・編集で移動できます。</p></div>
       <div class="section"><h3>名称範囲</h3><button class="tool" data-tool="name">四角形で範囲選択</button><button class="tool" data-tool="name-brush">ブラシで範囲を追加</button><button class="side-action" data-action="make-name">範囲に名称を設定</button><button class="side-action" data-action="clear-range">範囲選択をクリア</button><p class="hint">範囲選択とブラシを併用できます。Option＋クリックで同種の塗りをまとめて選択。</p></div>
       </div><div id="plan-tools" hidden>${PLAN_PALETTE}</div>
     </aside>
@@ -68,10 +70,10 @@ document.querySelector('#app')!.innerHTML = `
     </aside>
   </main>
   <footer class="status"><span id="status">地域マップを作成して編集できます</span><span id="coordinates">左上原点 · X → / Y ↓</span></footer>
-</div><dialog id="loading-dialog" aria-labelledby="loading-message" aria-busy="true"><p id="loading-message" role="status">読み込んでいます…</p></dialog><div id="toast" class="toast" role="status" hidden></div><menu id="context" class="context" hidden></menu><input type="file" id="file" accept=".storymap" hidden />`;
+</div><dialog id="loading-dialog" aria-labelledby="loading-message" aria-busy="true"><p id="loading-message" role="status">読み込んでいます…</p></dialog><div id="direction-tooltip" class="direction-tooltip" role="tooltip" hidden></div><div id="toast" class="toast" role="status" hidden></div><menu id="context" class="context" hidden></menu><input type="file" id="file" accept=".storymap" hidden />`;
 
 type Selection = { kind: 'facility' | 'label'; id: string } | { kind: 'line'; axis: 'x' | 'y'; index: number } | { kind: 'all' } | null;
-type Gesture = { mode: 'paint' | 'range' | 'move' | 'resize' | 'label' | 'name-move' | 'shape' | 'entrance'; start: Cell; last: Cell; before: MapDocument; target?: string; entranceIndex?: number; initial?: Facility | NameRange; invalid?: string; fine: boolean; erase: boolean };
+type Gesture = { mode: 'paint' | 'range' | 'move' | 'resize' | 'label' | 'name-move' | 'shape' | 'entrance' | 'direction'; start: Cell; last: Cell; before: MapDocument; target?: string; entranceIndex?: number; initial?: Facility | NameRange; invalid?: string; fine: boolean; erase: boolean };
 
 class Editor {
   doc = createDocument();
@@ -104,6 +106,7 @@ class Editor {
     document.addEventListener('focusin', this.syncCommandState.bind(this)); document.addEventListener('focusout', this.syncCommandState.bind(this));
     document.addEventListener('click', this.click.bind(this)); document.addEventListener('keydown', this.keyboard.bind(this));
     this.canvas.addEventListener('pointerdown', this.down.bind(this)); this.canvas.addEventListener('pointermove', this.move.bind(this));
+    this.canvas.addEventListener('pointerleave', this.hideDirectionTooltip.bind(this));
     this.canvas.addEventListener('pointerup', this.up.bind(this)); this.canvas.addEventListener('pointercancel', this.cancelGesture.bind(this));
     this.stage.addEventListener('wheel', this.wheel.bind(this), { passive: false });
     element('#erase-targets').addEventListener('change', this.eraseChange.bind(this));
@@ -238,7 +241,7 @@ class Editor {
   /** セル位置をマップ内に収める。@param p 位置 @returns 範囲内の位置 */
   private clamp(p: Cell): Cell { return { x: Math.max(0, Math.min(this.doc.cols * this.doc.division - 1, p.x)), y: Math.max(0, Math.min(this.doc.rows * this.doc.division - 1, p.y)) }; }
   /** 編集前の文書を履歴へ保存する。@param before 編集前 @returns なし */
-  private commit(before: MapDocument): void { this.history.record(before, this.doc); this.dirty = true; this.update(); if (newlyExceedsSiteLimit(before, this.doc)) this.message(SITE_LIMIT_MESSAGE, true); }
+  private commit(before: MapDocument): void { refreshDirectionWarnings(this.doc); this.history.record(before, this.doc); this.dirty = true; this.update(); if (newlyExceedsSiteLimit(before, this.doc)) this.message(SITE_LIMIT_MESSAGE, true); }
   /** エラーまたは通知を表示する。@param message 内容 @param error エラー状態 @returns なし */
   private message(message: string, error = false): void {
     const toast = element('#toast'); toast.textContent = message; toast.className = error ? 'toast error' : 'toast'; toast.hidden = false;
@@ -249,6 +252,7 @@ class Editor {
   private hideMessage(): void { element('#toast').hidden = true; }
   /** 描画と情報パネルを更新する。@param なし @returns なし */
   private update(): void {
+    this.hideDirectionTooltip();
     this.floorplan.reconcile();
     const plan = this.floorplan.plan(), view = plan ?? this.doc, crumbs = element('#map-name'); crumbs.replaceChildren();
     const mapButton = document.createElement('button'); mapButton.dataset.action = 'map-back'; mapButton.textContent = this.created ? this.doc.name : 'マップ未作成'; mapButton.disabled = !this.created; crumbs.append(mapButton);
@@ -324,7 +328,7 @@ class Editor {
     element('#erase-controls').hidden = tool !== 'erase' || shape;
     const active = document.querySelector<HTMLButtonElement>(plan ? `[data-plan-tool="${tool}"]` : `[data-tool="${tool}"]`);
     element('#active-tool-name').textContent = shape ? '形状ブラシ（Shiftで消去）' : active?.getAttribute('aria-label') ?? '';
-    element('#erase-targets').innerHTML = eraserControls(plan ? plan.level !== '1階' ? plan.level !== '地下1階' ? ['objects', 'floors', 'walkable', 'walls', 'connections'] : ['objects', 'excavation', 'floors', 'walkable', 'walls', 'connections'] : ['objects', 'terrain', 'tracks', 'site', 'floors', 'walkable', 'walls', 'connections', 'entrance-main', 'entrance-secondary'] : ['terrain', 'tracks', 'stairs'], plan ? this.floorplan.eraseTargets : this.eraseTargets);
+    element('#erase-targets').innerHTML = eraserControls(plan ? plan.level !== '1階' ? plan.level !== '地下1階' ? ['objects', 'floors', 'walkable', 'walls', 'connections'] : ['objects', 'excavation', 'floors', 'walkable', 'walls', 'connections'] : ['objects', 'terrain', 'tracks', 'track-points', 'site', 'floors', 'walkable', 'walls', 'connections', 'entrance-main', 'entrance-secondary'] : ['terrain', 'tracks', 'track-points', 'directions', 'stairs'], plan ? this.floorplan.eraseTargets : this.eraseTargets);
     if (plan) {
       this.floorplan.brushDivision = Math.min(this.floorplan.brushDivision, plan.division) as Division;
       const slider = element<HTMLInputElement>('#brush-size'); slider.value = String(Math.log2(this.floorplan.brushDivision)); slider.setAttribute('aria-valuetext', this.floorplan.brushDivision === 1 ? '大きいブラシ' : this.floorplan.brushDivision === 2 ? '中くらいのブラシ' : '細かいブラシ');
@@ -511,7 +515,7 @@ class Editor {
   /** 選択対象を削除する。@param なし @returns なし */
   private removeSelected(): void {
     if (!this.selection) return; const before = structuredClone(this.doc);
-    if (this.selection.kind === 'all') { this.doc.paint = {}; this.doc.tracks = {}; this.doc.stairs = {}; this.doc.facilities = []; this.doc.labels = []; }
+    if (this.selection.kind === 'all') { this.doc.paint = {}; this.doc.tracks = {}; this.doc.stairs = {}; this.doc.facilities = []; this.doc.labels = []; this.doc.directions = []; }
     else if (this.selection.kind === 'line') deleteLine(this.doc, this.selection.axis, this.selection.index);
     else if (this.selection.kind === 'facility') this.doc.facilities = this.doc.facilities.filter(this.notSelected.bind(this));
     else this.doc.labels = this.doc.labels.filter(this.notSelected.bind(this));
@@ -589,9 +593,18 @@ class Editor {
   /** 処理中の表示をEscapeで閉じないようにする。@param event ダイアログ取消 @returns なし */
   private preventLoadingCancel(event: Event): void { event.preventDefault(); }
   /** 分割数変更を検証して適用する。@param event 選択変更 @returns なし */
-  private divisionChange(event: Event): void {
+  private async divisionChange(event: Event): Promise<void> {
     if (!this.created) return;
-    try { if (this.floorplan.plan()) { this.floorplan.division(Number((event.target as HTMLSelectElement).value) as Division); return; } const before = structuredClone(this.doc); this.doc = changeDivision(this.doc, Number((event.target as HTMLSelectElement).value) as Division); this.nameCells.clear(); this.commit(before); }
+    try {
+      const division = Number((event.target as HTMLSelectElement).value) as Division;
+      if (this.floorplan.plan()) { this.floorplan.division(division); return; }
+      const before = structuredClone(this.doc), next = changeDivision(this.doc, division);
+      if (division < before.division && before.directions.length) {
+        const choice = await this.dialog.open('分割数を減らすと行き先マーカーを削除します', [], `${before.directions.length}個の行き先マーカーをすべて削除して、${division}分割へ変更します。続けますか？`, undefined, '削除して変更');
+        if (!choice) { this.update(); return; }
+      }
+      this.doc = next; this.nameCells.clear(); this.commit(before);
+    }
     catch (error) { this.update(); this.message((error as Error).message, true); }
   }
   /** 一覧から編集対象を選ぶ。@param event 一覧選択 @returns なし */
@@ -642,6 +655,29 @@ class Editor {
     }
     return undefined;
   }
+  /** 行き先の名称を入力し、新規設置または改名する。@param at 設置セル @param id 既存行き先ID、省略なら新規 @returns 完了 */
+  private async editDirection(at: Cell, id?: string): Promise<void> {
+    const existing = this.doc.directions.find(matchesId);
+    /** 指定IDの行き先を照合する。@param marker 行き先 @returns 一致するか */
+    function matchesId(marker: { id: string }): boolean { return marker.id === id; }
+    if (!existing && !canPlaceDirection(this.doc, snapDirection(at))) { this.message('行き先の丸を、施設・水域を除く塗りのある場所に一部でも重ねて設置してください。', true); return; }
+    const values = await this.dialog.open(existing ? '行き先の名称変更' : '行き先を設定', [{ id: 'name', label: '行き先', value: existing?.name ?? '' }]);
+    if (!values) return; const name = values.name.trim(); if (!name) { this.message('行き先を入力してください。', true); return; }
+    const before = structuredClone(this.doc);
+    if (existing) existing.name = name;
+    else { const marker = { id: crypto.randomUUID(), name, position: point(0, 0, this.doc.division), warning: false }; if (!moveDirection(this.doc, marker, at)) return; this.doc.directions.push(marker); }
+    this.commit(before);
+  }
+  /** 行き先のホバー表示を閉じる。@param なし @returns なし */
+  private hideDirectionTooltip(): void { element('#direction-tooltip').hidden = true; }
+  /** 行き先名と警告理由をテキストとして表示する。@param event ポインタ @returns なし */
+  private showDirectionTooltip(event: PointerEvent): void {
+    const rect = this.canvas.getBoundingClientRect(), tooltip = element('#direction-tooltip');
+    const marker = event.clientX - rect.left >= 32 && event.clientY - rect.top >= 32 ? directionAt(this.doc, this.pointerPosition(event), this.scale()) : undefined;
+    if (!marker || this.gesture) { tooltip.hidden = true; return; }
+    tooltip.textContent = marker.name + (marker.warning ? ' — ⚠️ 行き先の設置箇所の塗りが変更されたか、施設が重なっています。選択・編集で有効な場所へ移動すると解除します。' : '');
+    tooltip.style.left = `${Math.max(8, Math.min(event.clientX + 12, window.innerWidth - 300))}px`; tooltip.style.top = `${Math.min(event.clientY + 16, window.innerHeight - 100)}px`; tooltip.hidden = false;
+  }
   /** ドラッグ操作を開始する。@param event 開始イベント @returns なし */
   private down(event: PointerEvent): void {
     if (!this.created) return;
@@ -650,7 +686,15 @@ class Editor {
     if (this.floorplan.plan()) { void this.floorplan.down(event).catch(this.saveError.bind(this)); return; }
     if (event.button !== 0) return; element('#context').hidden = true; this.canvas.focus();
     const p = this.at(event), rect = this.canvas.getBoundingClientRect(), localX = event.clientX - rect.left, localY = event.clientY - rect.top;
-    const entrance = !this.editingFacility && !event.metaKey && !event.ctrlKey ? this.entranceAt(event) : undefined;
+    this.hideDirectionTooltip();
+    const marker = !this.editingFacility && localX >= 32 && localY >= 32 ? directionAt(this.doc, this.pointerPosition(event), this.scale()) : undefined;
+    if (!this.editingFacility && localX >= 32 && localY >= 32 && this.inside(p) && this.tool === 'direction') { void this.editDirection(this.pointerPosition(event), marker?.id).catch(this.saveError.bind(this)); return; }
+    if (marker && this.tool === 'select') {
+      this.selection = null; this.gesture = { mode: 'direction', start: p, last: p, before: structuredClone(this.doc), target: marker.id, fine: true, erase: false };
+      this.canvas.setPointerCapture(event.pointerId); this.update(); return;
+    }
+    const erasingMarker = marker && this.tool === 'erase' && this.eraseTargets.has('directions');
+    const entrance = !erasingMarker && this.tool !== 'track-point' && !this.editingFacility && !event.metaKey && !event.ctrlKey ? this.entranceAt(event) : undefined;
     if (entrance) {
       this.selection = { kind: 'facility', id: entrance.facility.id }; this.tool = 'select';
       this.gesture = { mode: 'entrance', start: p, last: p, before: structuredClone(this.doc), target: entrance.facility.id, entranceIndex: entrance.index, fine: true, erase: false };
@@ -697,11 +741,19 @@ class Editor {
   private move(event: PointerEvent): void {
     if (!this.created) return;
     if (this.pan) { const dx = event.clientX - this.pan.x, dy = event.clientY - this.pan.y; this.pan.moved ||= Math.hypot(dx, dy) > 3; this.stage.scrollTo(this.pan.left - dx, this.pan.top - dy); this.render(); return; }
-    if (this.floorplan.plan()) { this.floorplan.move(event); return; }
+    if (this.floorplan.plan()) { this.hideDirectionTooltip(); this.floorplan.move(event); return; }
+    this.showDirectionTooltip(event);
     this.canvas.style.cursor = event.altKey ? 'grab' : this.gesture?.mode === 'entrance' ? 'grabbing' : !this.editingFacility && this.entranceAt(event) ? 'grab' : '';
     const raw = this.at(event); if (this.inside(raw)) { const p = point(raw.x, raw.y, this.doc.division); element('#coordinates').textContent = `列${columnName(p.X)} · 行${p.Y + 1} / X=${p.X} SX=${p.SX} Y=${p.Y} SY=${p.SY}`; }
     if (!this.gesture) return; const p = this.clamp(raw), g = this.gesture;
-    if (g.mode === 'entrance') {
+    if (g.mode === 'direction') {
+      this.hideDirectionTooltip();
+      const marker = this.doc.directions.find(this.matchesGesture.bind(this));
+      if (marker) {
+        if (!this.inside(raw) || !moveDirection(this.doc, marker, this.pointerPosition(event))) g.invalid = '行き先の丸が、施設・水域を除く塗りのある場所に重なる位置へ移動してください。';
+        else g.invalid = undefined;
+      }
+    } else if (g.mode === 'entrance') {
       const facility = this.doc.facilities.find(this.matchesGesture.bind(this));
       if (facility && g.entranceIndex !== undefined) {
         const at = this.pointerPosition(event), origin = position(facility.origin, this.doc.division), previous = facility.entrances[g.entranceIndex];
@@ -749,7 +801,17 @@ class Editor {
     for (let dy = 0; dy < size; dy++) for (let dx = 0; dx < size; dx++) {
       const value = key(start.x + dx, start.y + dy);
       if (this.tool === 'name-brush') this.nameCells.add(value);
-      else if (this.tool === 'erase') { if (this.eraseTargets.has('terrain')) paintEnvironment(this.doc, value, 'erase'); if (this.eraseTargets.has('tracks')) delete this.doc.tracks[value]; if (this.eraseTargets.has('stairs')) delete this.doc.stairs[value]; }
+      else if (this.tool === 'erase') {
+        if (this.eraseTargets.has('terrain')) paintEnvironment(this.doc, value, 'erase');
+        if (this.eraseTargets.has('tracks')) delete this.doc.tracks[value];
+        if (this.eraseTargets.has('track-points')) eraseTrackPoint(this.doc, value);
+        if (this.eraseTargets.has('directions')) {
+          const remaining = [];
+          for (const marker of this.doc.directions) if (directionCell(marker, this.doc.division) !== value) remaining.push(marker);
+          this.doc.directions = remaining;
+        }
+        if (this.eraseTargets.has('stairs')) delete this.doc.stairs[value];
+      }
       else if (isEnvironmentTool(this.tool)) paintEnvironment(this.doc, value, this.tool);
       else if (this.tool === 'stairs') paintStairs(this.doc, value, element<HTMLSelectElement>('#stairs-direction').value === 'vertical' ? 'vertical' : 'horizontal');
       else if (this.tool === 'stairs-erase') delete this.doc.stairs[value];
