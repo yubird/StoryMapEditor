@@ -49,6 +49,33 @@ export function placementError(doc: Landscape, candidate: Facility): string | un
   facilities.push(candidate); return stationsError({ ...doc, facilities });
 }
 
+export type PlacementCheck = (candidate: Facility) => string | undefined;
+/** 編集開始時の他施設と軌道を取得し、操作中は候補だけを検証する。一般施設同士の重なりは許容する。@param doc 編集面 @param target 編集対象 @returns 操作終了まで使用する検証関数 */
+export function createPlacementCheck(doc: Landscape, target: Facility): PlacementCheck {
+  const forbidden = new Set<CellKey>(), n = doc.division, cols = doc.cols * n, rows = doc.rows * n;
+  const tracks = target.kind === 'station' ? new Set(Object.keys(doc.tracks) as CellKey[]) : undefined;
+  for (const other of doc.facilities) {
+    if (other.id === target.id || target.kind !== 'station' && other.kind !== 'station') continue;
+    for (const value of footprint(other, n)) forbidden.add(value);
+  }
+  return check;
+  /** スナップショットの禁止セルと候補形状を照合する。@param candidate 編集後の候補 @returns 問題があれば説明 */
+  function check(candidate: Facility): string | undefined {
+    const origin = position(candidate.origin, n), station = candidate.kind === 'station';
+    if (station && (origin.x < 0 || origin.y < 0 || origin.x >= cols || origin.y >= rows)) return '駅の原点が描画範囲外に出るため、操作を取り消しました。';
+    let onTrack = false, overlaps = false;
+    for (const value of candidate.cells) {
+      const p = cell(value), x = origin.x + p.x, y = origin.y + p.y;
+      if (station && (x < 0 || y < 0 || x >= cols || y >= rows)) return '駅がマップの範囲外に出るため、操作を取り消しました。';
+      const at = key(x, y); if (tracks?.has(at)) onTrack = true;
+      if (forbidden.has(at)) { if (!station) return '駅が他の施設と重なるため、操作を取り消しました。'; overlaps = true; }
+    }
+    if (station && !onTrack) return '駅は軌道に一部でも重なる位置へ配置してください。操作を取り消しました。';
+    if (overlaps) return '駅が他の施設と重なるため、操作を取り消しました。';
+    return undefined;
+  }
+}
+
 /** 道セルの通行可否を返す。軌道は道を分断しない。@param doc マップ @param value セル @returns 道として通行可能ならtrue */
 export function roadPassable(doc: Pick<MapDocument, 'paint' | 'tracks'>, value: CellKey): boolean {
   return (doc.paint[value] === 'road' || doc.paint[value] === 'street');

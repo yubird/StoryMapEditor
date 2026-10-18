@@ -14,7 +14,7 @@ import { landscape } from './environment.ts';
 import { drawEntranceMarker, drawTracks, drawPlacedAssets, drawPlacedLabels } from '../canvas/render.ts';
 import type { CellKey } from '../../models/map.ts';
 import { bounds, cell, position } from '../../utils/grid.ts';
-import { outline } from '../canvas/render.ts';
+import { outline, outlineShape } from '../canvas/render.ts';
 import { FLOOR_MATERIALS, type Floorplan, type PlanFixture, type PlanWall, type PlanRoom } from './model.ts';
 import { fixtureOffsets, wallLength } from './document.ts';
 
@@ -52,7 +52,7 @@ export function drawFloorplan(ctx: CanvasRenderingContext2D, plan: Floorplan, sc
   for (const label of plan.labels ?? []) { if (grid && selected === label.id) { outline(ctx, label.cells, scale / plan.division, ox, oy, '#347daa'); drawNameAnchor(ctx, label.cells, scale / plan.division, ox, oy); } drawLabel(ctx, label.name, label.label, label.fontSize, planShape(label.cells).area, plan, scale, ox, oy, label.writing); }
   drawPlacedLabels(ctx, environment, scale, ox, oy);
   for (const station of plan.stations) if (grid && station.id === selected) {
-    const cells = facilityCells(station, n); outline(ctx, cells, step, ox, oy, '#2c7653'); if (!station.brushed) { const b = bounds(cells); ctx.fillStyle = '#2c7653'; ctx.fillRect(ox + (b.x + b.width) * step - 5, oy + (b.y + b.height) * step - 5, 10, 10); }
+    outlineShape(ctx, station, n, step, ox, oy, '#2c7653'); if (!station.brushed) { const b = bounds(facilityCells(station, n)); ctx.fillStyle = '#2c7653'; ctx.fillRect(ox + (b.x + b.width) * step - 5, oy + (b.y + b.height) * step - 5, 10, 10); }
   }
   for (const room of plan.rooms) {
     if (grid && room.id === selected) drawRoomRegion(ctx, room.cells, scale, n, ox, oy);

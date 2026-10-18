@@ -1,4 +1,4 @@
-/** 現在の保存形式。過去形式の移行は行わない。 */
+/** 現在の保存形式。名前付きパレット追加前の同版データは旧色を破棄して読み込む。 */
 export const DOCUMENT_VERSION = 4;
 import type { Floorplan } from '../features/floorplan/model.ts';
 
@@ -12,6 +12,8 @@ export interface DirectionMarker { id: string; name: string; position: GridPoint
 export interface FacilityEntrance { side: Edge; x: number; y: number; automatic: boolean }
 import type { Writing } from '../features/labels/writing.ts';
 export interface Facility {
+  paletteId?: string;
+  fillColor?: string;
   writing?: Writing;
   floorplan?: Floorplan;
   id: string;
@@ -26,6 +28,7 @@ export interface Facility {
   entrances: FacilityEntrance[];
 }
 export interface NameRange {
+  paletteId?: string;
   showRange?: boolean;
   fillColor?: string;
   translucent?: boolean;
@@ -37,6 +40,7 @@ export interface NameRange {
   fontSize: number;
 }
 export interface MapDocument {
+  palettes: import('../features/palette/palette.ts').Palettes;
   version: typeof DOCUMENT_VERSION;
   name: string;
   cols: number;

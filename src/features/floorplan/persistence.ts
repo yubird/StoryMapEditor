@@ -103,7 +103,8 @@ export function parseFloorplan(value: unknown, underground: boolean | number = f
       const at = cell(value as CellKey); integer(at.x, -plan.cols * plan.division, plan.cols * plan.division); integer(at.y, -plan.rows * plan.division, plan.rows * plan.division); cells.push(value as CellKey);
     }
     const id = text(item.id); if (ids.has(id) || !cells.length || new Set(cells).size !== cells.length) throw new Error('設置物のID・形状が不正です。'); ids.add(id);
-    const result: PlanObject = { id, kind: item.kind, writing: item.writing, brushed: item.brushed, name: text(item.name), color: item.color, origin, cells, label: readPoint(item.label, plan, false, true), fontSize: integer(item.fontSize, 8, 72) };
+    if (item.paletteId !== undefined && (typeof item.paletteId !== 'string' || !item.paletteId)) throw new Error('家具のパレット参照が不正です。');
+    const result: PlanObject = { ...(typeof item.paletteId === 'string' ? { paletteId: item.paletteId } : {}), id, kind: item.kind, writing: item.writing, brushed: item.brushed, name: text(item.name), color: item.color, origin, cells, label: readPoint(item.label, plan, false, true), fontSize: integer(item.fontSize, 8, 72) };
     plan.objects.push(result);
   }
   const issue = stationsError(landscape(plan)); if (issue) throw new Error(issue);

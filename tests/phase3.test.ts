@@ -42,3 +42,17 @@ function wallErase(): void {
   cleared.walls = []; cleared.fixtures = []; cleared.floors = {}; assert.equal(strandsConstruction(plan, cleared), false);
 }
 test('共通消しゴムの壁区間・建具位置保持・複数対象消去の敷地制約', wallErase);
+
+/** 出入り口のない施設でも敷地の引き継ぎと保存が成立する。@param なし @returns なし */
+function noFacilityEntrance(): void {
+  const doc = createDocument(), facility = addFacility(doc, 2, 2);
+  facility.entrances = [];
+  for (const inherit of [false, true]) {
+    facility.floorplan = createFloorplan(doc, facility, inherit);
+    assert.deepEqual(facility.floorplan.entrances, []);
+    assert.deepEqual(facility.floorplan.paint, {});
+    if (inherit) assert.ok(facility.floorplan.site.length > 0);
+    assert.deepEqual(parseDocument(JSON.stringify(doc)), doc);
+  }
+}
+test('出入り口0個の施設から間取り作成・引き継ぎ・保存', noFacilityEntrance);

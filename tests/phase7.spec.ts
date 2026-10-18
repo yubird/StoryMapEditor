@@ -73,13 +73,14 @@ async function siteLimitWorkflow({ page }: { page: Page }): Promise<void> {
   await page.evaluate(resetScroll);
   await page.locator('#objects').selectOption(`facility:${facility.id}`); await page.getByRole('button', { name: 'ブラシで形状を変更', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'ブラシ編集を開始', exact: true }).click();
-  await page.locator('#brush-size').fill('2');
+  await page.locator('#brush-size').fill('1');
   const location = { x: 32 + (4 + 127.5) * 5.12, y: 32 + 4.5 * 5.12 };
   await page.locator('#map-canvas').click({ position: location }); await expect(page.locator('#toast')).toHaveText(SITE_LIMIT_MESSAGE);
   const marker = page.locator('.site-warning'); await expect(marker).toHaveCount(1); await marker.hover(); await expect(marker.getByRole('tooltip')).toBeVisible(); await expect(marker.getByRole('tooltip')).toHaveText(SITE_LIMIT_MESSAGE); await page.screenshot({ path: 'test-results/site-limit-warning.png' });
   await page.locator('#map-canvas').click({ position: location, modifiers: ['Shift'] }); await expect(marker).toHaveCount(0);
   await page.getByRole('button', { name: '戻す', exact: true }).click(); await expect(marker).toHaveCount(1);
   await page.locator('#objects').selectOption(`facility:${facility.id}`); await page.getByRole('button', { name: '間取りの編集', exact: true }).click();
+  await page.getByRole('button', { name: '履歴を破棄して切り替える', exact: true }).click();
   await expect(page.getByRole('dialog')).toContainText(SITE_LIMIT_MESSAGE);
   await expect(page.getByRole('dialog').locator('[name=inherit]')).toHaveValue('引き継がない');
   await expect(page.getByRole('dialog').locator('[name=inherit] option[value="引き継ぐ"]')).toHaveJSProperty('disabled', true);

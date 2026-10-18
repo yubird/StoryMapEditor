@@ -1,7 +1,7 @@
+import { preparePalette } from '../palette/palette.ts';
 import { readRangeAppearance } from '../labels/appearance.ts';
 import { readWriting } from '../labels/writing.ts';
 import { MAP_CELL_METERS, MAP_MIN_SIZE, MAP_MAX_SIZE } from '../map/limits.ts';
-import { validObjectColor } from '../placed-assets/objects.ts';
 import { parsePlacedAsset } from '../placed-assets/persistence.ts';
 import { parseFloorplan } from '../floorplan/persistence.ts';
 import { DOCUMENT_VERSION, PAINTS, type CellKey, type Edge, type Facility, type GridPoint, type MapDocument, type NameRange } from '../../models/map.ts';
@@ -41,18 +41,17 @@ function readCells(value: unknown, doc: MapDocument, relative = false): CellKey[
 /** JSONを検証して読み込む。@param source JSON文字列 @returns 検証済み地図 */
 export function parseDocument(source: string): MapDocument {
   const raw = object(JSON.parse(source)); if (raw.version !== DOCUMENT_VERSION) throw new Error('対応していない保存形式です。');
+  const palettes = preparePalette(raw);
   const cols = integer(raw.cols, MAP_MIN_SIZE, MAP_MAX_SIZE), rows = integer(raw.rows, MAP_MIN_SIZE, MAP_MAX_SIZE);
   if (typeof raw.cellMeters !== 'number' || typeof raw.division !== 'number' || raw.cellMeters !== MAP_CELL_METERS || ![1, 2, 4].includes(raw.division)) throw new Error('縮尺・分割数が不正です。');
   const north = raw.north;
   if (typeof north !== 'string' || !['top', 'right', 'bottom', 'left'].includes(north)) throw new Error('北の向きが不正です。');
-  const doc: MapDocument = { version: DOCUMENT_VERSION, name: text(raw.name), cols, rows, cellMeters: raw.cellMeters as MapDocument['cellMeters'], division: raw.division as MapDocument['division'], north: north as Edge, paint: {}, stairs: {}, tracks: {}, facilities: [], labels: [], directions: [], objectNames: { furniture: [], landscape: [] }, objectColors: [] };
+  const doc: MapDocument = { palettes, version: DOCUMENT_VERSION, name: text(raw.name), cols, rows, cellMeters: raw.cellMeters as MapDocument['cellMeters'], division: raw.division as MapDocument['division'], north: north as Edge, paint: {}, stairs: {}, tracks: {}, facilities: [], labels: [], directions: [], objectNames: { furniture: [], landscape: [] }, objectColors: [] };
   const names = object(raw.objectNames);
   for (const kind of ['furniture', 'landscape'] as const) {
     if (!Array.isArray(names[kind]) || names[kind].length > 100000) throw new Error('設置物の名称履歴が不正です。');
     for (const value of names[kind]) { const name = text(value).trim(); if (!name || doc.objectNames[kind].includes(name)) throw new Error('設置物の名称履歴が不正です。'); doc.objectNames[kind].push(name); }
   }
-  if (!Array.isArray(raw.objectColors) || raw.objectColors.length > 32) throw new Error('色履歴が不正です。');
-  for (const color of raw.objectColors) { if (!validObjectColor(color) || doc.objectColors.includes(color)) throw new Error('色履歴が不正です。'); doc.objectColors.push(color); }
   const paint = object(raw.paint);
   for (const [value, material] of Object.entries(paint)) {
     const at = readCells([value], doc)[0]; if (typeof material !== 'string' || !Object.hasOwn(PAINTS, material)) throw new Error('塗りの種類が不正です。'); doc.paint[at] = material as keyof typeof PAINTS;
@@ -96,7 +95,7 @@ export async function download(blob: Blob, filename: string): Promise<boolean> {
   if (window.desktop) {
     const bytes = new Uint8Array(await blob.arrayBuffer()); let binary = '';
     for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
-    return window.desktop.saveFile(btoa(binary), filename, blob.type === 'image/png' ? 'png' : blob.type === 'application/zip' ? 'zip' : 'storymap');
+    return window.desktop.saveFile(btoa(binary), filename, blob.type === 'application/x-storymap-palette' ? 'smepalette' : blob.type === 'image/png' ? 'png' : blob.type === 'application/zip' ? 'zip' : 'storymap');
   }
   const url = URL.createObjectURL(blob), anchor = document.createElement('a'); anchor.href = url; anchor.download = filename; anchor.click();
   /** 一時URLを解放する。@param なし @returns なし */

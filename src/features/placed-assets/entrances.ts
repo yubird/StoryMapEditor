@@ -46,9 +46,10 @@ export function refreshEntrances(facility: Facility, n: number): void {
   }
 }
 
-/** 追加の出入り口を最大3つまで設置する。@param facility 施設 @param n 分割数 @returns なし */
+/** 先頭は主出入り口、それ以降は副出入り口として最大4つまで設置する。@param facility 施設 @param n 分割数 @returns なし */
 export function addEntrance(facility: Facility, n: number): void {
   if (facility.entrances.length >= 4) throw new Error('追加の出入り口は最大3つです。');
+  if (!facility.entrances.length) { facility.entrances.push(defaultEntrance(facility, n)); return; }
   const b = bounds(facility.cells), sides: Edge[] = ['right', 'left', 'top'], side = sides[facility.entrances.length - 1];
   const target = { x: (b.x + b.width / 2) / n, y: (b.y + b.height / 2) / n };
   if (side === 'right') target.x = (b.x + b.width) / n;

@@ -49,21 +49,24 @@ test('ブラシ境界の部分更新・地域倍率画像・間取り履歴後�
 async function brushApplication({page}: {page:Page}):Promise<void>{
   const doc=createDocument(64,64),facility=addFacility(doc,4,4),plan=createFloorplan(doc,facility,false);facility.id='brush';facility.floorplan=plan;plan.cols=48;plan.rows=32;plan.site=rectangle({x:0,y:0},{x:191,y:127});plan.entrances=[];
   await page.goto('/');await page.locator('#file').setInputFiles({name:'brush.storymap',mimeType:'application/x-storymap',buffer:gzipSync(JSON.stringify(doc))});await expect(page.locator('#status')).toContainText('読み込みました');await page.locator('#objects').selectOption('facility:brush');await page.locator('#selection-actions').getByRole('button',{name:'間取りの編集',exact:true}).click();await page.getByRole('button',{name:'土',exact:true}).click();
-  await page.evaluate(installCounter);
+  await page.evaluate(waitRaster); await page.evaluate(installCounter);
   try{
     for(const x of [15.875,16.125]){
-      await page.evaluate(resetCounter);await page.locator('#map-canvas').click({position:{x:32+x*32,y:32+2.125*32},modifiers:['Shift']});const fills=await page.evaluate(readCounter);expect(fills).toBeGreaterThan(0);expect(fills).toBeLessThanOrEqual(68);
+      await page.evaluate(resetCounter);await page.locator('#map-canvas').click({position:{x:32+x*32,y:32+2.125*32},modifiers:['Shift']});await page.evaluate(waitRaster); const {fills,images}=await page.evaluate(readCounter);expect(fills+images).toBeGreaterThan(0);expect(fills).toBeLessThanOrEqual(68);expect(images).toBeLessThanOrEqual(2);
     }
     await page.locator('#undo').click();await page.locator('#redo').click();
   }finally{await page.evaluate(restoreCounter);}
 }
-type CounterWindow=Window & {brushCounter:{fills:number;restore:()=>void}};
+type CounterWindow=Window & {brushCounter:{fills:number;images:number;restore:()=>void}};
 /** 検証用の画像再生成カウンタを設置する。@param なし @returns なし */
-function installCounter():void{const original=CanvasRenderingContext2D.prototype.fillRect,win=window as unknown as CounterWindow;win.brushCounter={fills:0,restore};/** ブロック画像への描画を数える。@param args 矩形 @returns なし */function count(this:CanvasRenderingContext2D,...args:[number,number,number,number]):void{if(this.canvas.id!=='map-canvas')win.brushCounter.fills++;Reflect.apply(original,this,args);} /** 検証前の描画関数に戻す。@param なし @returns なし */function restore():void{CanvasRenderingContext2D.prototype.fillRect=original;}CanvasRenderingContext2D.prototype.fillRect=count;}
+function installCounter():void{const original=CanvasRenderingContext2D.prototype.fillRect,win=window as unknown as CounterWindow;win.brushCounter={fills:0,images:0,restore};window.addEventListener('render-cache-ready',ready);/** Worker画像の生成回数を数える。@param event 完成通知 @returns なし */ function ready(event:Event):void{if((event as CustomEvent).detail?.kind==='runs')win.brushCounter.images++;}/** ブロック画像への描画を数える。@param args 矩形 @returns なし */function count(this:CanvasRenderingContext2D,...args:[number,number,number,number]):void{if(this.canvas.id!=='map-canvas')win.brushCounter.fills++;Reflect.apply(original,this,args);} /** 検証前の描画関数に戻す。@param なし @returns なし */function restore():void{CanvasRenderingContext2D.prototype.fillRect=original;window.removeEventListener('render-cache-ready',ready);}CanvasRenderingContext2D.prototype.fillRect=count;}
 /** 描画カウンタをゼロにする。@param なし @returns なし */
-function resetCounter():void{(window as unknown as CounterWindow).brushCounter.fills=0;}
+function resetCounter():void{(window as unknown as CounterWindow).brushCounter.fills=0;(window as unknown as CounterWindow).brushCounter.images=0;}
 /** 確定後の描画カウンタを読む。@param なし @returns 描画回数 */
-function readCounter():number{return(window as unknown as CounterWindow).brushCounter.fills;}
+function readCounter():{fills:number;images:number}{const {fills,images}=(window as unknown as CounterWindow).brushCounter;return{fills,images};}
 /** 検証用カウンタを撤去する。@param なし @returns なし */
 function restoreCounter():void{(window as unknown as CounterWindow).brushCounter.restore();}
 test('実画面のブラシが16m境界を越えても変更ブロックだけ再生成する',brushApplication);
+
+/** 要求済みのWorker画像と次フレームを待つ。@param なし @returns 完了 */
+async function waitRaster():Promise<void>{const path='/src/features/canvas/raster.ts';const {rasterIdle}=await import(path);await rasterIdle();await new Promise(frame);await rasterIdle();/** 次フレームへ進む。@param resolve 完了 @returns なし */function frame(resolve:(value:unknown)=>void):void{requestAnimationFrame(resolve);}}

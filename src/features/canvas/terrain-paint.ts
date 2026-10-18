@@ -1,0 +1,40 @@
+import type { Landscape } from '../brush/environment.ts';
+import { TRACK_COLOR, type MapDocument, type CellKey } from '../../models/map.ts';
+import { cell } from '../../utils/grid.ts';
+
+/** 軌道を黄色の無地、複線を斜線、ポイントをX模様で描く。@param ctx 描画先 @param doc 地図 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @param overlay 背景を塗らずポイント模様のみ描くか @returns なし */
+export function drawTracks(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, doc: Pick<Landscape, 'division' | 'tracks' | 'paint'>, scale: number, ox: number, oy: number, overlay = false): void {
+  const step = scale / doc.division, spacing = 8 * scale / 32;
+  for (const [value, track] of Object.entries(doc.tracks)) {
+    if (!track || overlay && !track.point) continue;
+    const p = cell(value as CellKey), x = ox + p.x * step, y = oy + p.y * step, road = doc.paint[value as CellKey];
+    const crossing = (road === 'road' || road === 'street');
+    ctx.save(); ctx.beginPath(); ctx.rect(x, y, step, step); ctx.clip();
+    if (!overlay) { ctx.fillStyle = TRACK_COLOR; ctx.globalAlpha = crossing ? .5 : 1; ctx.fillRect(x, y, step + .25, step + .25); ctx.globalAlpha = 1; }
+    if (track.kind === 'double' || track.point) {
+      ctx.strokeStyle = '#9a854b'; ctx.lineWidth = Math.max(.5, scale / 32); ctx.beginPath();
+      const phase = ((p.x + p.y) * step) % spacing;
+      for (let offset = -phase; offset <= step * 2; offset += spacing) { ctx.moveTo(x + offset, y); ctx.lineTo(x + offset - step, y + step); }
+      ctx.stroke();
+      if (track.point) {
+        ctx.beginPath();
+        const reversePhase = ((p.x - p.y) * step) % spacing;
+        for (let offset = -reversePhase - spacing; offset <= step; offset += spacing) { ctx.moveTo(x + offset, y); ctx.lineTo(x + offset + step, y + step); }
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+}
+/** 階段の進行方向に直交する段線を下地の色を保って描く。@param ctx 描画先 @param doc 地図 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @returns なし */
+export function drawStairs(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, doc: Pick<MapDocument, 'paint' | 'stairs' | 'division'>, scale: number, ox: number, oy: number): void {
+  const step = scale / doc.division;
+  for (const [value, direction] of Object.entries(doc.stairs)) {
+    const p = cell(value as CellKey), x = ox + p.x * step, y = oy + p.y * step;
+    ctx.strokeStyle = doc.paint[value as CellKey] === 'road' ? '#eeeeee' : '#505050';
+    ctx.lineWidth = Math.max(.5, scale / 32); ctx.beginPath();
+    if (direction === 'horizontal') { ctx.moveTo(x + step / 2, y); ctx.lineTo(x + step / 2, y + step); }
+    else { ctx.moveTo(x, y + step / 2); ctx.lineTo(x + step, y + step / 2); }
+    ctx.stroke();
+  }
+}

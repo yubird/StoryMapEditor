@@ -1,22 +1,25 @@
+import { retainImage, touchImage, forgetImage } from './image-budget.ts';
+import { requestRaster } from './raster.ts';
+import { drawStairs, drawTracks } from './terrain-paint.ts';
+export { drawStairs, drawTracks } from './terrain-paint.ts';
+import { shapePaths, facilityFillPath } from './shape-paths.ts';
+import { shapeBounds } from '../placed-assets/shape-bounds.ts';
 import { drawNameRanges } from '../labels/appearance.ts';
 import { drawNameText, type Writing } from '../labels/writing.ts';
 import { mapBlocks, reuseMapBlocks, type MapBlock } from './map-blocks.ts';
 import type { Landscape } from '../brush/environment.ts';
-import { PAINTS, STATION_COLOR, TRACK_COLOR, type Bounds, type Division, type CellKey, type Facility, type GridPoint, type MapDocument } from '../../models/map.ts';
-import { bounds, cell, columnName, key, position } from '../../utils/grid.ts';
+import { PAINTS, STATION_COLOR, type Bounds, type Division, type CellKey, type Facility, type GridPoint, type MapDocument } from '../../models/map.ts';
+import { cell, columnName, key, position } from '../../utils/grid.ts';
 import { facilityCells } from '../map/document.ts';
 
 /** セル集合の外周を描く。@param ctx 描画先 @param cells 集合 @param step セル画素 @param x 横原点 @param y 縦原点 @param color 色 @returns なし */
 export function outline(ctx: CanvasRenderingContext2D, cells: CellKey[], step: number, x: number, y: number, color: string): void {
-  const set = new Set(cells); ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.beginPath();
-  for (const value of cells) {
-    const p = cell(value), left = x + p.x * step, top = y + p.y * step;
-    if (!set.has(key(p.x - 1, p.y))) { ctx.moveTo(left, top); ctx.lineTo(left, top + step); }
-    if (!set.has(key(p.x + 1, p.y))) { ctx.moveTo(left + step, top); ctx.lineTo(left + step, top + step); }
-    if (!set.has(key(p.x, p.y - 1))) { ctx.moveTo(left, top); ctx.lineTo(left + step, top); }
-    if (!set.has(key(p.x, p.y + 1))) { ctx.moveTo(left, top + step); ctx.lineTo(left + step, top + step); }
-  }
-  ctx.stroke();
+  ctx.save(); ctx.translate(x, y); ctx.scale(step, step); ctx.strokeStyle = color; ctx.lineWidth = 1.5 / step;
+  ctx.stroke(shapePaths(cells).edge); ctx.restore();
+}
+/** 原点を持つ施設・設置物も相対形状のまま選択輪郭を描く。@param ctx 描画先 @param item 対象 @param division 分割数 @param step セル画素 @param ox 横原点 @param oy 縦原点 @param color 輪郭色 @returns なし */
+export function outlineShape(ctx: CanvasRenderingContext2D, item: { cells: CellKey[]; origin?: GridPoint }, division: number, step: number, ox: number, oy: number, color: string): void {
+  const p = item.origin ? position(item.origin, division) : { x: 0, y: 0 }; outline(ctx, item.cells, step, ox + p.x * step, oy + p.y * step, color);
 }
 /** 幅に収まる名称を返す。@param ctx 描画先 @param text 完全名 @param maxWidth 表示幅 @returns 表示名 */
 function ellipsis(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
@@ -53,42 +56,6 @@ export function drawEntranceMarker(ctx: CanvasRenderingContext2D, x: number, y: 
   ctx.font = `700 ${8 * scale / 32}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = number === 1 ? '#fffef9' : '#343e31';
   ctx.fillText(String(number), x - dx * r / 3, y - dy * r / 3); ctx.restore();
 }
-/** 軌道を黄色の無地、複線を斜線、ポイントをX模様で描く。@param ctx 描画先 @param doc 地図 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @param overlay 背景を塗らずポイント模様のみ描くか @returns なし */
-export function drawTracks(ctx: CanvasRenderingContext2D, doc: Pick<Landscape, 'division' | 'tracks' | 'paint'>, scale: number, ox: number, oy: number, overlay = false): void {
-  const step = scale / doc.division, spacing = 8 * scale / 32;
-  for (const [value, track] of Object.entries(doc.tracks)) {
-    if (!track || overlay && !track.point) continue;
-    const p = cell(value as CellKey), x = ox + p.x * step, y = oy + p.y * step, road = doc.paint[value as CellKey];
-    const crossing = (road === 'road' || road === 'street');
-    ctx.save(); ctx.beginPath(); ctx.rect(x, y, step, step); ctx.clip();
-    if (!overlay) { ctx.fillStyle = TRACK_COLOR; ctx.globalAlpha = crossing ? .5 : 1; ctx.fillRect(x, y, step + .25, step + .25); ctx.globalAlpha = 1; }
-    if (track.kind === 'double' || track.point) {
-      ctx.strokeStyle = '#9a854b'; ctx.lineWidth = Math.max(.5, scale / 32); ctx.beginPath();
-      const phase = ((p.x + p.y) * step) % spacing;
-      for (let offset = -phase; offset <= step * 2; offset += spacing) { ctx.moveTo(x + offset, y); ctx.lineTo(x + offset - step, y + step); }
-      ctx.stroke();
-      if (track.point) {
-        ctx.beginPath();
-        const reversePhase = ((p.x - p.y) * step) % spacing;
-        for (let offset = -reversePhase - spacing; offset <= step; offset += spacing) { ctx.moveTo(x + offset, y); ctx.lineTo(x + offset + step, y + step); }
-        ctx.stroke();
-      }
-    }
-    ctx.restore();
-  }
-}
-/** 階段の進行方向に直交する段線を下地の色を保って描く。@param ctx 描画先 @param doc 地図 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @returns なし */
-export function drawStairs(ctx: CanvasRenderingContext2D, doc: Pick<MapDocument, 'paint' | 'stairs' | 'division'>, scale: number, ox: number, oy: number): void {
-  const step = scale / doc.division;
-  for (const [value, direction] of Object.entries(doc.stairs)) {
-    const p = cell(value as CellKey), x = ox + p.x * step, y = oy + p.y * step;
-    ctx.strokeStyle = doc.paint[value as CellKey] === 'road' ? '#eeeeee' : '#505050';
-    ctx.lineWidth = Math.max(.5, scale / 32); ctx.beginPath();
-    if (direction === 'horizontal') { ctx.moveTo(x + step / 2, y); ctx.lineTo(x + step / 2, y + step); }
-    else { ctx.moveTo(x, y + step / 2); ctx.lineTo(x + step, y + step / 2); }
-    ctx.stroke();
-  }
-}
 /** 地図だけを描画する。@param ctx 描画先 @param doc 地図 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @param grid 方眼の有無 @returns なし */
 export function drawDocument(ctx: CanvasRenderingContext2D, doc: MapDocument, scale: number, ox: number, oy: number, grid: boolean): void {
   const step = scale / doc.division;
@@ -107,8 +74,8 @@ export function drawDocument(ctx: CanvasRenderingContext2D, doc: MapDocument, sc
     for (let x = firstX; x <= lastX; x++) { ctx.strokeStyle = x % gridDivision === 0 ? '#858b7b55' : '#aeb5a52a'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(ox + x * gridStep, oy); ctx.lineTo(ox + x * gridStep, oy + doc.rows * scale); ctx.stroke(); }
     for (let y = firstY; y <= lastY; y++) { ctx.strokeStyle = y % gridDivision === 0 ? '#858b7b55' : '#aeb5a52a'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(ox, oy + y * gridStep); ctx.lineTo(ox + doc.cols * scale, oy + y * gridStep); ctx.stroke(); }
   }
-  for (const facility of visible.facilities) drawLabel(ctx, facility.name, facility.label, facility.fontSize, bounds(facility.cells), doc, scale, ox, oy, facility.writing);
-  for (const label of visible.labels) drawLabel(ctx, label.name, label.label, label.fontSize, bounds(label.cells), doc, scale, ox, oy, label.writing);
+  for (const facility of visible.facilities) drawLabel(ctx, facility.name, facility.label, facility.fontSize, shapeBounds(facility.cells), doc, scale, ox, oy, facility.writing);
+  for (const label of visible.labels) drawLabel(ctx, label.name, label.label, label.fontSize, shapeBounds(label.cells), doc, scale, ox, oy, label.writing);
   if (scale >= 12) for (const facility of visible.facilities) drawEntrances(ctx, facility, doc, scale, ox, oy);
   drawDirections(ctx, doc, scale, ox, oy);
 }
@@ -142,27 +109,25 @@ export function drawRulers(ctx: CanvasRenderingContext2D, doc: Pick<MapDocument,
 export function drawPlacedAssets(ctx: CanvasRenderingContext2D, doc: Pick<Landscape, 'division' | 'facilities'> & Partial<Pick<Landscape, 'tracks' | 'paint'>>, scale: number, ox: number, oy: number): void {
   const step = scale / doc.division;
   for (const facility of doc.facilities) {
-    const cells = facilityCells(facility, doc.division); ctx.fillStyle = facility.kind === 'station' ? STATION_COLOR : facility.appeared ? '#efb283' : '#fff';
-    for (const value of cells) { const p = cell(value); ctx.fillRect(ox + p.x * step, oy + p.y * step, step + .25, step + .25); }
+    const origin = position(facility.origin, doc.division); ctx.save(); ctx.translate(ox + origin.x * step, oy + origin.y * step); ctx.scale(step, step); ctx.fillStyle = facility.fillColor ?? (facility.kind === 'station' ? STATION_COLOR : facility.appeared ? '#efb283' : '#fff');
+    ctx.fill(facilityFillPath(facility.cells, step));
+    ctx.restore();
     if (facility.kind === 'station' && doc.tracks) {
-      const tracks: MapDocument['tracks'] = {}; for (const at of cells) if (doc.tracks[at]?.point) tracks[at] = doc.tracks[at];
+      const tracks: MapDocument['tracks'] = {}; for (const at of facilityCells(facility, doc.division)) if (doc.tracks[at]?.point) tracks[at] = doc.tracks[at];
       drawTracks(ctx, { division: doc.division, tracks, paint: doc.paint ?? {} }, scale, ox, oy, true);
     }
-    outline(ctx, cells, step, ox, oy, '#60645b');
+    outline(ctx, facility.cells, step, ox + origin.x * step, oy + origin.y * step, '#60645b');
   }
 }
 /** 施設・駅の名称と出入り口を共通描画する。@param ctx 描画先 @param doc 配置一覧 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @returns なし */
 export function drawPlacedLabels(ctx: CanvasRenderingContext2D, doc: Pick<Landscape, 'division' | 'facilities'>, scale: number, ox: number, oy: number): void {
-  for (const facility of doc.facilities) drawLabel(ctx, facility.name, facility.label, facility.fontSize, bounds(facility.cells), doc, scale, ox, oy, facility.writing);
+  for (const facility of doc.facilities) drawLabel(ctx, facility.name, facility.label, facility.fontSize, shapeBounds(facility.cells), doc, scale, ox, oy, facility.writing);
   for (const facility of doc.facilities) drawEntrances(ctx, facility, doc, scale, ox, oy);
 }
 
-interface BlockImage { canvas: HTMLCanvasElement; pixels: number; variants: Map<number, BlockImage> }
-/** 最長使用順で管理する描画キャッシュ。高解像度画像の保持は32MiBまで。 */
-const blockImages = new WeakMap<MapBlock, { revision: number; variants: Map<number, BlockImage> }>();
-const blockImageLRU = new Map<BlockImage, true>();
-const MAX_CACHE_BYTES = 32 * 1024 * 1024;
-let cacheBytes = 0;
+interface BlockImage { canvas: HTMLCanvasElement | ImageBitmap; pixels: number; variants: Map<number, BlockImage> }
+/** 地域・間取り共通の256MiB予算で保持する倍率別画像。 */
+const blockImages = new WeakMap<MapBlock, { revision: number; variants: Map<number, BlockImage>; pending: Map<number, object> }>();
 
 interface OverviewImage {
   canvas: HTMLCanvasElement; cols: number; rows: number; division: number;
@@ -179,7 +144,7 @@ function drawOverview(ctx: CanvasRenderingContext2D, doc: MapDocument, scale: nu
   let assets = '';
   for (const facility of doc.facilities) {
     const p = position(facility.origin, doc.division);
-    assets += `${facility.id}:${p.x},${p.y}:${facility.cells.length}:${facility.kind}:${facility.appeared};`;
+    assets += `${facility.id}:${p.x},${p.y}:${facility.cells.length}:${facility.kind}:${facility.appeared}:${facility.fillColor};`;
   }
   for (const label of doc.labels) assets += `${label.id}:${label.showRange}:${label.fillColor}:${label.translucent};`;
   const allShapes = [...doc.facilities, ...doc.labels];
@@ -202,8 +167,8 @@ function drawOverview(ctx: CanvasRenderingContext2D, doc: MapDocument, scale: nu
     const shapes: Facility['cells'][] = [];
     for (const facility of doc.facilities) {
       shapes.push(facility.cells);
-      const b = bounds(facility.cells), p = position(facility.origin, doc.division), x = (p.x + b.x) / doc.division, y = (p.y + b.y) / doc.division;
-      tile.fillStyle = facility.kind === 'station' ? STATION_COLOR : facility.appeared ? '#efb283' : '#fff';
+      const b = shapeBounds(facility.cells), p = position(facility.origin, doc.division), x = (p.x + b.x) / doc.division, y = (p.y + b.y) / doc.division;
+      tile.fillStyle = facility.fillColor ?? (facility.kind === 'station' ? STATION_COLOR : facility.appeared ? '#efb283' : '#fff');
       tile.fillRect(x, y, b.width / doc.division, b.height / doc.division);
       tile.strokeStyle = '#60645b'; tile.lineWidth = 1; tile.strokeRect(x, y, b.width / doc.division, b.height / doc.division);
     }
@@ -217,17 +182,42 @@ function drawOverview(ctx: CanvasRenderingContext2D, doc: MapDocument, scale: nu
 function drawMapBlock(ctx: CanvasRenderingContext2D, block: MapBlock, division: Division, size: number, scale: number, ox: number, oy: number): void {
   const pixels = Math.min(1024, Math.max(16, 2 ** Math.ceil(Math.log2(size * scale * Math.abs(ctx.getTransform().a || 1)))));
   let group = blockImages.get(block);
-  if (!group) { group = {revision: block.revision, variants: new Map()}; blockImages.set(block,group); }
-  if (group.revision !== block.revision) { for (const old of group.variants.values()) { cacheBytes -= old.pixels ** 2 * 4; blockImageLRU.delete(old); } group.variants.clear(); group.revision = block.revision; }
+  if (!group) { group = {revision: block.revision, variants: new Map(), pending: new Map()}; blockImages.set(block,group); }
+  if (group.revision !== block.revision) { for (const old of group.variants.values()) forgetImage(old); group.variants.clear(); group.pending.clear(); group.revision = block.revision; }
   let image = group.variants.get(pixels);
   if (!image) {
-    const canvas = document.createElement('canvas'); canvas.width = pixels; canvas.height = pixels;
-    const tile = canvas.getContext('2d')!, tileScale = pixels / size, step = tileScale / division, x = -block.x * pixels, y = -block.y * pixels;
-    for (const value in block.paint) { const p = cell(value as CellKey); tile.fillStyle = PAINTS[block.paint[value as CellKey]!].color; tile.fillRect(x + p.x * step, y + p.y * step, step + .01, step + .01); }
-    const terrain = { ...block, division }; drawStairs(tile, terrain, tileScale, x, y); drawTracks(tile, terrain, tileScale, x, y);
-    image = { canvas, pixels, variants: group.variants }; group.variants.set(pixels,image); cacheBytes += pixels ** 2 * 4;
+    if (!group.pending.has(pixels)) {
+      const token = {}, revision = block.revision, target = group; target.pending.set(pixels, token);
+      /** 現在の世代だけを受け入れ、編集・Undoで古くなった結果を破棄する。@param bitmap 完成画像 @returns なし */
+      function complete(bitmap?: ImageBitmap): void {
+        if (target.pending.get(pixels) !== token) { bitmap?.close(); return; } target.pending.delete(pixels);
+        if (!bitmap) return; if (block.revision !== revision || blockImages.get(block) !== target) { bitmap.close(); return; }
+        const previous = target.variants.get(pixels); if (previous) forgetImage(previous);
+        const generated: BlockImage = { canvas: bitmap, pixels, variants: target.variants }; target.variants.set(pixels, generated); rememberBlock(generated);
+      }
+      if (!requestRaster(ctx, token, { kind: 'map', pixels, size, x: block.x, y: block.y, division, paint: block.paint, tracks: block.tracks, stairs: block.stairs }, complete)) target.pending.delete(pixels);
+    }
+    if (group.pending.has(pixels)) {
+      // 同じ世代の画像だけを流用する。初回は分割セル1画素の仮画像を一度生成する。
+      let preview: BlockImage | undefined; for (const variant of group.variants.values()) if (!preview || Math.abs(variant.pixels - pixels) < Math.abs(preview.pixels - pixels)) preview = variant;
+      image = preview ?? createBlockImage(block, division, size, size * division, group.variants);
+    } else image = createBlockImage(block, division, size, pixels, group.variants);
   }
-  blockImageLRU.delete(image); blockImageLRU.set(image, true);
-  while (cacheBytes > MAX_CACHE_BYTES) { const oldest = blockImageLRU.keys().next().value!; cacheBytes -= oldest.pixels ** 2 * 4; oldest.variants.delete(oldest.pixels); blockImageLRU.delete(oldest); }
+  touchImage(image);
   ctx.drawImage(image.canvas, ox + block.x * size * scale, oy + block.y * size * scale, size * scale, size * scale);
+}
+
+/** ブロック画像を共通予算へ登録する。@param image 画像 @returns なし */
+function rememberBlock(image: BlockImage): void {
+  retainImage(image, image.pixels ** 2 * 4, dispose);
+  /** 所属と転送画像を解放する。@param なし @returns なし */
+  function dispose(): void { image.variants.delete(image.pixels); if (image.canvas instanceof ImageBitmap) image.canvas.close(); }
+}
+/** 指定解像度の画像を生成する。初回の仮画像と同期PNGに共用する。@param block ブロック @param division 分割数 @param size ブロック辺長 @param pixels 解像度 @param variants 所属先 @returns 画像 */
+function createBlockImage(block: MapBlock, division: Division, size: number, pixels: number, variants: Map<number, BlockImage>): BlockImage {
+  const canvas = document.createElement('canvas'); canvas.width = pixels; canvas.height = pixels;
+  const tile = canvas.getContext('2d')!, tileScale = pixels / size, step = tileScale / division, x = -block.x * pixels, y = -block.y * pixels;
+  for (const value in block.paint) { const p = cell(value as CellKey); tile.fillStyle = PAINTS[block.paint[value as CellKey]!].color; tile.fillRect(x + p.x * step, y + p.y * step, step + .01, step + .01); }
+  const terrain = { ...block, division }; drawStairs(tile, terrain, tileScale, x, y); drawTracks(tile, terrain, tileScale, x, y);
+  const image: BlockImage = { canvas, pixels, variants }; variants.set(pixels, image); rememberBlock(image); return image;
 }

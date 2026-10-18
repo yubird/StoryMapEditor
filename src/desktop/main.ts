@@ -28,11 +28,11 @@ function confirmClose(event: Electron.Event): void {
   if (result === 1) event.preventDefault();
 }
 /** ネイティブ保存ダイアログで選んだファイルへ保存する。@param event 要求元 @param payload 内容と保存名 @returns 保存結果 */
-async function saveFile(event: Electron.IpcMainInvokeEvent, payload: { content: string; filename: string; format: 'storymap' | 'png' | 'zip' }): Promise<boolean> {
+async function saveFile(event: Electron.IpcMainInvokeEvent, payload: { content: string; filename: string; format: 'storymap' | 'png' | 'zip' | 'smepalette' }): Promise<boolean> {
   const window = BrowserWindow.fromWebContents(event.sender);
   if (!window || event.senderFrame !== event.sender.mainFrame || !event.senderFrame?.url.startsWith('file:')) throw new Error('保存の要求元が不正です。');
-  if (!payload || typeof payload.content !== 'string' || typeof payload.filename !== 'string' || payload.content.length > 150 * 1024 * 1024 || !['storymap', 'png', 'zip'].includes(payload.format)) throw new Error('保存内容が不正です。');
-  const result = await dialog.showSaveDialog(window, { title: '書き出し先を選択', defaultPath: basename(payload.filename), filters: [{ name: payload.format === 'storymap' ? 'StoryMapEditorデータ' : payload.format === 'zip' ? '詳細PNG（ZIP）' : 'PNG画像', extensions: [payload.format] }] });
+  if (!payload || typeof payload.content !== 'string' || typeof payload.filename !== 'string' || payload.content.length > 150 * 1024 * 1024 || !['storymap', 'png', 'zip', 'smepalette'].includes(payload.format)) throw new Error('保存内容が不正です。');
+  const result = await dialog.showSaveDialog(window, { title: '書き出し先を選択', defaultPath: basename(payload.filename), filters: [{ name: payload.format === 'smepalette' ? 'StoryMapEditorパレット' : payload.format === 'storymap' ? 'StoryMapEditorデータ' : payload.format === 'zip' ? '詳細PNG（ZIP）' : 'PNG画像', extensions: [payload.format] }] });
   if (result.canceled || !result.filePath) return false;
   await writeFile(result.filePath, Buffer.from(payload.content, 'base64'));
   return true;
@@ -47,14 +47,14 @@ function ready(): void {
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     { label: 'StoryMapEditor', submenu: [{ role: 'about' }, { type: 'separator' }, { role: 'quit' }] },
     { label: 'ファイル', submenu: [{ id: 'new', label: '新規マップ', accelerator: 'CmdOrCtrl+N', click: menuCommand.bind(null, 'new') }, { id: 'open', label: '開く', accelerator: 'CmdOrCtrl+O', click: menuCommand.bind(null, 'open') }, { id: 'save', label: '保存', enabled: false, accelerator: 'CmdOrCtrl+S', click: menuCommand.bind(null, 'save') }, { type: 'separator' }, { id: 'export', label: 'PNG出力', enabled: false, accelerator: 'CmdOrCtrl+Shift+E', click: menuCommand.bind(null, 'export') }, { type: 'separator' }, { role: 'close' }] },
-    { label: '編集', submenu: [{ id: 'undo', label: '戻す', enabled: false, accelerator: 'CmdOrCtrl+Z', click: menuCommand.bind(null, 'undo') }, { id: 'redo', label: 'やり直す', enabled: false, accelerator: 'CmdOrCtrl+Shift+Z', click: menuCommand.bind(null, 'redo') }, { id: 'rename', label: 'マップ名を変更', enabled: false, click: menuCommand.bind(null, 'rename') }, { type: 'separator' }, { id: 'add-left', label: '左に列を追加', enabled: false, click: menuCommand.bind(null, 'add-left') }, { id: 'add-right', label: '右に列を追加', enabled: false, click: menuCommand.bind(null, 'add-right') }, { id: 'add-top', label: '上に行を追加', enabled: false, click: menuCommand.bind(null, 'add-top') }, { id: 'add-bottom', label: '下に行を追加', enabled: false, click: menuCommand.bind(null, 'add-bottom') }, { type: 'separator' }, { role: 'cut' }, { id: 'copy', label: 'コピー', enabled: false, accelerator: 'CmdOrCtrl+C', click: menuCommand.bind(null, 'copy') }, { id: 'paste', label: 'ペースト', enabled: false, accelerator: 'CmdOrCtrl+V', click: menuCommand.bind(null, 'paste') }, { id: 'select-all', label: 'すべて選択', enabled: false, accelerator: 'CmdOrCtrl+A', click: menuCommand.bind(null, 'select-all') }] },
+    { label: '編集', submenu: [{ id: 'undo', label: '戻す', enabled: false, accelerator: 'CmdOrCtrl+Z', click: menuCommand.bind(null, 'undo') }, { id: 'redo', label: 'やり直す', enabled: false, accelerator: 'CmdOrCtrl+Shift+Z', click: menuCommand.bind(null, 'redo') }, { id: 'palette', label: 'カラーパレット', enabled: false, click: menuCommand.bind(null, 'palette') }, { id: 'rename', label: 'マップ名を変更', enabled: false, click: menuCommand.bind(null, 'rename') }, { type: 'separator' }, { id: 'add-left', label: '左に列を追加', enabled: false, click: menuCommand.bind(null, 'add-left') }, { id: 'add-right', label: '右に列を追加', enabled: false, click: menuCommand.bind(null, 'add-right') }, { id: 'add-top', label: '上に行を追加', enabled: false, click: menuCommand.bind(null, 'add-top') }, { id: 'add-bottom', label: '下に行を追加', enabled: false, click: menuCommand.bind(null, 'add-bottom') }, { type: 'separator' }, { role: 'cut' }, { id: 'copy', label: 'コピー', enabled: false, accelerator: 'CmdOrCtrl+C', click: menuCommand.bind(null, 'copy') }, { id: 'paste', label: 'ペースト', enabled: false, accelerator: 'CmdOrCtrl+V', click: menuCommand.bind(null, 'paste') }, { id: 'select-all', label: 'すべて選択', enabled: false, accelerator: 'CmdOrCtrl+A', click: menuCommand.bind(null, 'select-all') }] },
     { label: '表示', submenu: [{ role: 'toggleDevTools' }, { role: 'togglefullscreen' }] },
   ]));
   createWindow();
   app.on('activate', activate);
 }
 /** メニューの操作を編集画面へ送る。@param action 操作名 @returns なし */
-function menuCommand(action: 'new' | 'open' | 'save' | 'export' | 'undo' | 'redo' | 'rename' | 'add-left' | 'add-right' | 'add-top' | 'add-bottom' | 'select-all' | 'copy' | 'paste'): void { const contents = BrowserWindow.getFocusedWindow()?.webContents; if (!contents) return; if (textEditors.has(contents.id) && (action === 'copy' || action === 'paste')) { if (action === 'copy') contents.copy(); else contents.paste(); return; } contents.send('editor-action', action); }
+function menuCommand(action: 'new' | 'open' | 'save' | 'export' | 'undo' | 'redo' | 'palette' | 'rename' | 'add-left' | 'add-right' | 'add-top' | 'add-bottom' | 'select-all' | 'copy' | 'paste'): void { const contents = BrowserWindow.getFocusedWindow()?.webContents; if (!contents) return; if (textEditors.has(contents.id) && (action === 'copy' || action === 'paste')) { if (action === 'copy') contents.copy(); else contents.paste(); return; } contents.send('editor-action', action); }
 /** 信頼できる編集画面からメニューの有効状態を反映する。@param event 要求元 @param state 作成・履歴・改名状態 @returns なし */
 function commandState(event: Electron.IpcMainEvent, state: unknown): void {
   if (!BrowserWindow.fromWebContents(event.sender) || event.senderFrame !== event.sender.mainFrame || !event.senderFrame?.url.startsWith('file:') || !state || typeof state !== 'object') return;
@@ -62,7 +62,7 @@ function commandState(event: Electron.IpcMainEvent, state: unknown): void {
   for (const key of ['created', 'undo', 'redo', 'rename', 'selectAll', 'copy', 'paste', 'textEditing']) if (typeof values[key] !== 'boolean') return;
   if (values.textEditing) textEditors.add(event.sender.id); else textEditors.delete(event.sender.id);
   const menu = Menu.getApplicationMenu();
-  for (const id of ['save', 'export', 'undo', 'redo', 'rename', 'add-left', 'add-right', 'add-top', 'add-bottom', 'select-all', 'copy', 'paste']) { const item = menu?.getMenuItemById(id); if (item) item.enabled = (id === 'save' || id === 'export' || id.startsWith('add-') ? values.created : id === 'select-all' ? values.selectAll : values[id]) as boolean; }
+  for (const id of ['palette', 'save', 'export', 'undo', 'redo', 'rename', 'add-left', 'add-right', 'add-top', 'add-bottom', 'select-all', 'copy', 'paste']) { const item = menu?.getMenuItemById(id); if (item) item.enabled = (id === 'palette' || id === 'save' || id === 'export' || id.startsWith('add-') ? values.created : id === 'select-all' ? values.selectAll : values[id]) as boolean; }
 }
 /** Dockから再起動された画面を復元する。@param なし @returns なし */
 function activate(): void { if (BrowserWindow.getAllWindows().length === 0) createWindow(); }

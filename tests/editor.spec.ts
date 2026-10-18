@@ -43,7 +43,7 @@ async function assetWorkflow({ page }: { page: Page }): Promise<void> {
   expect((await saved(page)).facilities[0].brushed).toBe(false); await expect(page.getByRole('button', { name: '形状編集を終了' })).toHaveCount(0);
   await page.getByRole('button', { name: 'ブラシで形状を変更', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'ブラシ編集を開始', exact: true }).click();
-  await expect(page.getByRole('slider', { name: 'ブラシサイズ' })).toBeVisible(); await expect(page.locator('#brush-size')).toHaveValue('0'); await clickCell(page, 7, 8); expect((await saved(page)).facilities[0].cells).toHaveLength(32); await page.getByRole('button', { name: '形状編集を終了' }).click();
+  await expect(page.getByRole('slider', { name: 'ブラシサイズ' })).toBeVisible(); await expect(page.locator('#brush-size')).toHaveValue('4'); await clickCell(page, 7, 8); expect((await saved(page)).facilities[0].cells).toHaveLength(32); await page.getByRole('button', { name: '形状編集を終了' }).click();
   await page.getByRole('button', { name: '四角形で範囲選択', exact: true }).click(); await clickCell(page, 8, 8);
   await page.getByRole('button', { name: 'ブラシで範囲を追加', exact: true }).click(); await clickCell(page, 8, 12, ['Shift']);
   await page.getByRole('button', { name: '範囲に名称を設定', exact: true }).click(); await page.getByRole('dialog').locator('input[name=name]').fill('旭川'); await confirm(page);
@@ -101,8 +101,8 @@ async function brushWorkflow({ page }: { page: Page }): Promise<void> {
   expect(edited.labels[0].cells.sort()).toEqual(['20,20', '20,21', '21,20', '21,21', '24,24']);
   await startMap(page); await page.getByRole('button', { name: '水域', exact: true }).click(); await page.locator('#division').selectOption('2'); await slider.focus(); await slider.press('End');
   await expect(slider).toHaveValue('1'); await expect(page.locator('#toast')).toContainText('分割設定を増やして');
-  await page.locator('#division').selectOption('1'); await expect(slider).toHaveValue('0');
-  await page.locator('#division').selectOption('4'); await expect(slider).toHaveValue('0');
+  await page.locator('#division').selectOption('1'); await expect(slider).toHaveValue('4');
+  await page.locator('#division').selectOption('4'); await expect(slider).toHaveValue('4');
 }
 test('ブラシ1・2・4分割、Shift優先、消去・名称範囲、刻み制限', brushWorkflow);
 
@@ -234,7 +234,7 @@ async function stairsWorkflow({ page }: { page: Page }): Promise<void> {
   let doc = await saved(page); expect(Object.keys(doc.stairs)).toHaveLength(48); expect(doc.stairs['11,11']).toBe('horizontal'); expect(doc.stairs['15,11']).toBe('horizontal'); expect(doc.stairs['19,11']).toBe('horizontal'); expect(doc.stairs['20,8']).toBeUndefined(); expect(doc.paint).toEqual(base.paint);
   await page.locator('#stairs-direction').selectOption('vertical'); await clickCell(page, 12, 8);
   doc = await saved(page); expect(doc.stairs['12,8']).toBe('vertical'); expect(doc.stairs['15,11']).toBe('vertical'); expect(doc.stairs['8,8']).toBe('horizontal');
-  await chooseErase(page, 'stairs'); await page.locator('#brush-size').fill('0'); await clickCell(page, 8, 8);
+  await chooseErase(page, 'stairs'); await page.locator('#brush-size').fill('4'); await clickCell(page, 8, 8);
   expect(Object.keys((await saved(page)).stairs)).toHaveLength(32); expect((await saved(page)).paint).toEqual(base.paint);
   await page.getByRole('button', { name: '戻す', exact: true }).click(); expect((await saved(page)).stairs['8,8']).toBe('horizontal');
   await clickCell(page, 8, 8, ['Shift']); expect(Object.keys((await saved(page)).stairs)).toHaveLength(47);

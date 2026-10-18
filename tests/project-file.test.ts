@@ -11,7 +11,8 @@ async function compressedProject(): Promise<void> {
   const doc = createDocument(); doc.name = '旭川・京橋'; const facility = addFacility(doc, 2, 2); facility.name = '日本語の施設'; facility.floorplan = createFloorplan(doc, facility, true);
   for (let y = 4; y < 60; y++) for (let x = 4; x < 60; x++) doc.paint[key(x, y)] = 'water';
   const blob = await encodeProject(doc), bytes = new Uint8Array(await blob.arrayBuffer()); assert.equal(blob.type, PROJECT_MIME); assert.deepEqual([...bytes.slice(0, 2)], [0x1f, 0x8b]); assert.ok(blob.size < new Blob([JSON.stringify(doc)]).size / 2);
-  assert.deepEqual(JSON.parse(gunzipSync(bytes).toString('utf8')), doc); assert.deepEqual(await decodeProject(blob), doc);
+  const stored = JSON.parse(JSON.stringify(doc)); delete stored.objectColors;
+  assert.deepEqual(JSON.parse(gunzipSync(bytes).toString('utf8')), stored); assert.deepEqual(await decodeProject(blob), doc);
   await assert.rejects(decodeProject(new Blob([JSON.stringify(doc)])), /展開できません/);
   const bad = bytes.slice(); bad[bad.length - 1] ^= 1;
   await assert.rejects(decodeProject(new Blob([bad])), /展開できません/); await assert.rejects(decodeProject(blob.slice(0, 10)), /展開できません/);

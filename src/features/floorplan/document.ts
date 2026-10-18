@@ -13,7 +13,8 @@ import type { Floorplan, PlanFixture, PlanWall } from './model.ts';
 
 /** 主出入り口のすぐ外にある通行可能な道を調べる。@param doc 地図 @param facility 施設 @returns 接続する道の種類、なければnull */
 function connectedRoad(doc: MapDocument, facility: Facility): 'road' | 'street' | null {
-  const e = facility.entrances[0], origin = position(facility.origin, doc.division), x = origin.x + e.x * doc.division, y = origin.y + e.y * doc.division;
+  const e = facility.entrances[0]; if (!e) return null;
+  const origin = position(facility.origin, doc.division), x = origin.x + e.x * doc.division, y = origin.y + e.y * doc.division;
   const dx = e.side === 'left' ? -1 : e.side === 'right' ? 1 : 0, dy = e.side === 'top' ? -1 : e.side === 'bottom' ? 1 : 0;
   for (const tangent of [-.0001, .0001]) {
     const at = key(Math.floor(x + dx * .0001 + dy * tangent), Math.floor(y + dy * .0001 + dx * tangent));
@@ -38,8 +39,10 @@ export function createFloorplan(doc: MapDocument, facility: Facility, inherit: b
     for (let ty = Math.floor(y); ty < Math.ceil(y + ratio); ty++) for (let tx = Math.floor(x); tx < Math.ceil(x + ratio); tx++) site.add(key(tx, ty));
   }
   plan.site = [...site];
-  const entrance = facility.entrances[0], x = (entrance.x - b.x / doc.division) * doc.cellMeters + padX, y = (entrance.y - b.y / doc.division) * doc.cellMeters + padY;
-  plan.entrances = inheritPlanEntrances(plan, facility); paintInitialRoad(plan, { x, y, side: entrance.side, road }); return plan;
+  plan.entrances = inheritPlanEntrances(plan, facility);
+  const entrance = facility.entrances[0]; if (!entrance) return plan;
+  const x = (entrance.x - b.x / doc.division) * doc.cellMeters + padX, y = (entrance.y - b.y / doc.division) * doc.cellMeters + padY;
+  paintInitialRoad(plan, { x, y, side: entrance.side, road }); return plan;
 }
 /** 壁の長さをサブガイド単位で返す。@param wall 壁 @param n 分割数 @returns 長さ */
 export function wallLength(wall: PlanWall, n: number): number { const a = position(wall.start, n), b = position(wall.end, n); return Math.abs(b.x - a.x) + Math.abs(b.y - a.y); }

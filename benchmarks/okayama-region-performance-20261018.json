@@ -1,0 +1,1403 @@
+{
+  "source": {
+    "path": "migration/phase-8/output/okayama/岡山城下.storymap",
+    "sha256": "f7e5b7c8ce6c6e526198fa9a644cda9bb07f150cf1b06d3b7a32d48ca1bb2ab5",
+    "compressedBytes": 809662,
+    "jsonBytes": 4915566,
+    "cols": 211,
+    "rows": 170,
+    "division": 4,
+    "paint": 94874,
+    "tracks": 4087,
+    "facilities": 102,
+    "facilityCells": 33875,
+    "labels": 98,
+    "labelCells": 52932,
+    "shownLabelCells": 46676,
+    "largestLabels": [
+      {
+        "name": "後楽園",
+        "cells": 15958,
+        "shown": true
+      },
+      {
+        "name": "大元遊郭",
+        "cells": 1968,
+        "shown": true
+      },
+      {
+        "name": "旭川",
+        "cells": 1750,
+        "shown": false
+      },
+      {
+        "name": "畑・菜園",
+        "cells": 1440,
+        "shown": false
+      },
+      {
+        "name": "工房",
+        "cells": 1026,
+        "shown": true
+      },
+      {
+        "name": "住居",
+        "cells": 944,
+        "shown": true
+      },
+      {
+        "name": "店舗",
+        "cells": 817,
+        "shown": true
+      },
+      {
+        "name": "住居",
+        "cells": 740,
+        "shown": true
+      }
+    ]
+  },
+  "measurement": {
+    "browser": "Google Chrome via Vite development build",
+    "viewport": [
+      1600,
+      1050
+    ],
+    "directCanvasCSS": [
+      1200,
+      800
+    ],
+    "interactionDPR": 2,
+    "note": "Frame waits include two requestAnimationFrame callbacks; direct draws instrument Canvas API calls. Diagnostic variants change only in-memory copies."
+  },
+  "interactionAndRendering": {
+    "frames": [
+      {
+        "level": "100%",
+        "panFrameWaitMs": {
+          "median": 33.59999990463257,
+          "p95": 35.5,
+          "max": 35.5
+        },
+        "zoomFrameWaitMs": {
+          "median": 33.39999997615814,
+          "p95": 46.5,
+          "max": 46.5
+        }
+      },
+      {
+        "level": "32.8%",
+        "panFrameWaitMs": {
+          "median": 121.10000002384186,
+          "p95": 166.69999992847443,
+          "max": 166.69999992847443
+        },
+        "zoomFrameWaitMs": {
+          "median": 101.10000002384186,
+          "p95": 129.5,
+          "max": 129.5
+        }
+      },
+      {
+        "level": "15.6%",
+        "panFrameWaitMs": {
+          "median": 131.39999997615814,
+          "p95": 146.10000002384186,
+          "max": 146.10000002384186
+        },
+        "zoomFrameWaitMs": {
+          "median": 132.60000002384186,
+          "p95": 138.29999995231628,
+          "max": 138.29999995231628
+        }
+      }
+    ],
+    "hotspots": [
+      {
+        "name": "render",
+        "file": "/src/app/main.ts",
+        "inclusiveMs": 7528.9,
+        "selfMs": 7
+      },
+      {
+        "name": "drawDocument",
+        "file": "/src/features/canvas/render.ts",
+        "inclusiveMs": 7511.7,
+        "selfMs": 190.5
+      },
+      {
+        "name": "drawMapBlock",
+        "file": "/src/features/canvas/render.ts",
+        "inclusiveMs": 2179.6,
+        "selfMs": 386.6
+      },
+      {
+        "name": "drawPlacedAssets",
+        "file": "/src/features/canvas/render.ts",
+        "inclusiveMs": 2142.3,
+        "selfMs": 122.8
+      },
+      {
+        "name": "drawNameRanges",
+        "file": "/src/features/labels/appearance.ts",
+        "inclusiveMs": 2059.6,
+        "selfMs": 132.4
+      },
+      {
+        "name": "outline",
+        "file": "/src/features/canvas/render.ts",
+        "inclusiveMs": 1409.3,
+        "selfMs": 900.3
+      },
+      {
+        "name": "outline",
+        "file": "/src/features/canvas/render.ts",
+        "inclusiveMs": 1357,
+        "selfMs": 889.9
+      },
+      {
+        "name": "cell",
+        "file": "/src/utils/grid.ts",
+        "inclusiveMs": 940.2,
+        "selfMs": 940.2
+      },
+      {
+        "name": "bounds",
+        "file": "/src/utils/grid.ts",
+        "inclusiveMs": 805.9,
+        "selfMs": 805.9
+      },
+      {
+        "name": "cell",
+        "file": "/src/utils/grid.ts",
+        "inclusiveMs": 483.8,
+        "selfMs": 483.8
+      },
+      {
+        "name": "cell",
+        "file": "/src/utils/grid.ts",
+        "inclusiveMs": 447.6,
+        "selfMs": 447.6
+      },
+      {
+        "name": "cell",
+        "file": "/src/utils/grid.ts",
+        "inclusiveMs": 438.1,
+        "selfMs": 438.1
+      },
+      {
+        "name": "facilityCells",
+        "file": "/src/features/map/document.ts",
+        "inclusiveMs": 296.2,
+        "selfMs": 65
+      },
+      {
+        "name": "cell",
+        "file": "/src/utils/grid.ts",
+        "inclusiveMs": 268.1,
+        "selfMs": 268.1
+      },
+      {
+        "name": "cell",
+        "file": "/src/utils/grid.ts",
+        "inclusiveMs": 227.4,
+        "selfMs": 227.4
+      },
+      {
+        "name": "drawTracks",
+        "file": "/src/features/canvas/render.ts",
+        "inclusiveMs": 197.8,
+        "selfMs": 53.5
+      },
+      {
+        "name": "drawLabel",
+        "file": "/src/features/canvas/render.ts",
+        "inclusiveMs": 115.4,
+        "selfMs": 6.3
+      },
+      {
+        "name": "ellipsis",
+        "file": "/src/features/canvas/render.ts",
+        "inclusiveMs": 106.6,
+        "selfMs": 0.6
+      },
+      {
+        "name": "cell",
+        "file": "/src/utils/grid.ts",
+        "inclusiveMs": 57.9,
+        "selfMs": 57.9
+      },
+      {
+        "name": "key",
+        "file": "/src/utils/grid.ts",
+        "inclusiveMs": 17.6,
+        "selfMs": 17.6
+      },
+      {
+        "name": "key",
+        "file": "/src/utils/grid.ts",
+        "inclusiveMs": 13.8,
+        "selfMs": 13.8
+      },
+      {
+        "name": "setZoom",
+        "file": "/src/app/main.ts",
+        "inclusiveMs": 11.5,
+        "selfMs": 1.9
+      },
+      {
+        "name": "click",
+        "file": "/src/app/main.ts",
+        "inclusiveMs": 11.5,
+        "selfMs": 0
+      },
+      {
+        "name": "updateExtent",
+        "file": "/src/app/main.ts",
+        "inclusiveMs": 8.3,
+        "selfMs": 8.3
+      },
+      {
+        "name": "view",
+        "file": "/src/features/canvas/map-blocks.ts",
+        "inclusiveMs": 6.3,
+        "selfMs": 2.5
+      }
+    ],
+    "rendering": [
+      {
+        "scale": 32,
+        "zoom": "100%",
+        "variant": "full",
+        "medianMs": 24.5,
+        "p95Ms": 26.800000071525574,
+        "visibleLabels": 14,
+        "visibleLabelCells": 6106,
+        "visibleFacilities": 35,
+        "visibleFacilityCells": 19464,
+        "callsPerFrame": {
+          "fillText": 90,
+          "strokeText": 55,
+          "measureText": 65,
+          "rect": 6106,
+          "lineTo": 4049,
+          "drawImage": 4
+        }
+      },
+      {
+        "scale": 32,
+        "zoom": "100%",
+        "variant": "range-fill-off",
+        "medianMs": 18.100000023841858,
+        "p95Ms": 18.700000047683716,
+        "visibleLabels": 14,
+        "visibleLabelCells": 0,
+        "visibleFacilities": 35,
+        "visibleFacilityCells": 19464,
+        "callsPerFrame": {
+          "fillText": 90,
+          "strokeText": 55,
+          "measureText": 65,
+          "rect": 0,
+          "lineTo": 2835,
+          "drawImage": 4
+        }
+      },
+      {
+        "scale": 32,
+        "zoom": "100%",
+        "variant": "labels-off",
+        "medianMs": 17.200000047683716,
+        "p95Ms": 18.399999976158142,
+        "visibleLabels": 0,
+        "visibleLabelCells": 0,
+        "visibleFacilities": 35,
+        "visibleFacilityCells": 19464,
+        "callsPerFrame": {
+          "fillText": 76,
+          "strokeText": 41,
+          "measureText": 51,
+          "rect": 0,
+          "lineTo": 2835,
+          "drawImage": 4
+        }
+      },
+      {
+        "scale": 32,
+        "zoom": "100%",
+        "variant": "facilities-off",
+        "medianMs": 5.600000023841858,
+        "p95Ms": 6.199999928474426,
+        "visibleLabels": 14,
+        "visibleLabelCells": 6106,
+        "visibleFacilities": 0,
+        "visibleFacilityCells": 0,
+        "callsPerFrame": {
+          "fillText": 14,
+          "strokeText": 14,
+          "measureText": 14,
+          "rect": 6106,
+          "lineTo": 1467,
+          "drawImage": 4
+        }
+      },
+      {
+        "scale": 32,
+        "zoom": "100%",
+        "variant": "terrain-only",
+        "medianMs": 0,
+        "p95Ms": 0.19999992847442627,
+        "visibleLabels": 0,
+        "visibleLabelCells": 0,
+        "visibleFacilities": 0,
+        "visibleFacilityCells": 0,
+        "callsPerFrame": {
+          "fillText": 0,
+          "strokeText": 0,
+          "measureText": 0,
+          "rect": 0,
+          "lineTo": 253,
+          "drawImage": 4
+        }
+      },
+      {
+        "scale": 32,
+        "zoom": "100%",
+        "variant": "text-api-off",
+        "medianMs": 22.799999952316284,
+        "p95Ms": 23.5,
+        "visibleLabels": 14,
+        "visibleLabelCells": 6106,
+        "visibleFacilities": 35,
+        "visibleFacilityCells": 19464,
+        "callsPerFrame": {
+          "fillText": 90,
+          "strokeText": 55,
+          "measureText": 49,
+          "rect": 6106,
+          "lineTo": 4049,
+          "drawImage": 4
+        }
+      },
+      {
+        "scale": 8,
+        "zoom": "25%",
+        "variant": "full",
+        "medianMs": 69.89999997615814,
+        "p95Ms": 73.69999992847443,
+        "visibleLabels": 98,
+        "visibleLabelCells": 46676,
+        "visibleFacilities": 99,
+        "visibleFacilityCells": 32080,
+        "callsPerFrame": {
+          "fillText": 4,
+          "strokeText": 4,
+          "measureText": 3,
+          "rect": 46676,
+          "lineTo": 13383,
+          "drawImage": 24
+        }
+      },
+      {
+        "scale": 8,
+        "zoom": "25%",
+        "variant": "range-fill-off",
+        "medianMs": 34.39999997615814,
+        "p95Ms": 34.90000009536743,
+        "visibleLabels": 98,
+        "visibleLabelCells": 0,
+        "visibleFacilities": 99,
+        "visibleFacilityCells": 32080,
+        "callsPerFrame": {
+          "fillText": 4,
+          "strokeText": 4,
+          "measureText": 3,
+          "rect": 0,
+          "lineTo": 6063,
+          "drawImage": 24
+        }
+      },
+      {
+        "scale": 8,
+        "zoom": "25%",
+        "variant": "labels-off",
+        "medianMs": 28.899999976158142,
+        "p95Ms": 30.299999952316284,
+        "visibleLabels": 0,
+        "visibleLabelCells": 0,
+        "visibleFacilities": 99,
+        "visibleFacilityCells": 32080,
+        "callsPerFrame": {
+          "fillText": 1,
+          "strokeText": 1,
+          "measureText": 1,
+          "rect": 0,
+          "lineTo": 6063,
+          "drawImage": 24
+        }
+      },
+      {
+        "scale": 8,
+        "zoom": "25%",
+        "variant": "facilities-off",
+        "medianMs": 42.5,
+        "p95Ms": 45.5,
+        "visibleLabels": 98,
+        "visibleLabelCells": 46676,
+        "visibleFacilities": 0,
+        "visibleFacilityCells": 0,
+        "callsPerFrame": {
+          "fillText": 3,
+          "strokeText": 3,
+          "measureText": 2,
+          "rect": 46676,
+          "lineTo": 7573,
+          "drawImage": 24
+        }
+      },
+      {
+        "scale": 8,
+        "zoom": "25%",
+        "variant": "terrain-only",
+        "medianMs": 0.09999990463256836,
+        "p95Ms": 0.10000002384185791,
+        "visibleLabels": 0,
+        "visibleLabelCells": 0,
+        "visibleFacilities": 0,
+        "visibleFacilityCells": 0,
+        "callsPerFrame": {
+          "fillText": 0,
+          "strokeText": 0,
+          "measureText": 0,
+          "rect": 0,
+          "lineTo": 253,
+          "drawImage": 24
+        }
+      },
+      {
+        "scale": 8,
+        "zoom": "25%",
+        "variant": "text-api-off",
+        "medianMs": 72.5,
+        "p95Ms": 76.79999995231628,
+        "visibleLabels": 98,
+        "visibleLabelCells": 46676,
+        "visibleFacilities": 99,
+        "visibleFacilityCells": 32080,
+        "callsPerFrame": {
+          "fillText": 4,
+          "strokeText": 4,
+          "measureText": 3,
+          "rect": 46676,
+          "lineTo": 13383,
+          "drawImage": 24
+        }
+      },
+      {
+        "scale": 4,
+        "zoom": "12.5%",
+        "variant": "full",
+        "medianMs": 72.39999997615814,
+        "p95Ms": 78.80000007152557,
+        "visibleLabels": 98,
+        "visibleLabelCells": 46676,
+        "visibleFacilities": 102,
+        "visibleFacilityCells": 33875,
+        "callsPerFrame": {
+          "fillText": 0,
+          "strokeText": 0,
+          "measureText": 0,
+          "rect": 46676,
+          "lineTo": 13458,
+          "drawImage": 41
+        }
+      },
+      {
+        "scale": 4,
+        "zoom": "12.5%",
+        "variant": "range-fill-off",
+        "medianMs": 36,
+        "p95Ms": 36.700000047683716,
+        "visibleLabels": 98,
+        "visibleLabelCells": 0,
+        "visibleFacilities": 102,
+        "visibleFacilityCells": 33875,
+        "callsPerFrame": {
+          "fillText": 0,
+          "strokeText": 0,
+          "measureText": 0,
+          "rect": 0,
+          "lineTo": 6138,
+          "drawImage": 41
+        }
+      },
+      {
+        "scale": 4,
+        "zoom": "12.5%",
+        "variant": "labels-off",
+        "medianMs": 30.800000071525574,
+        "p95Ms": 31.600000023841858,
+        "visibleLabels": 0,
+        "visibleLabelCells": 0,
+        "visibleFacilities": 102,
+        "visibleFacilityCells": 33875,
+        "callsPerFrame": {
+          "fillText": 0,
+          "strokeText": 0,
+          "measureText": 0,
+          "rect": 0,
+          "lineTo": 6138,
+          "drawImage": 41
+        }
+      },
+      {
+        "scale": 4,
+        "zoom": "12.5%",
+        "variant": "facilities-off",
+        "medianMs": 41.60000002384186,
+        "p95Ms": 45.60000002384186,
+        "visibleLabels": 98,
+        "visibleLabelCells": 46676,
+        "visibleFacilities": 0,
+        "visibleFacilityCells": 0,
+        "callsPerFrame": {
+          "fillText": 0,
+          "strokeText": 0,
+          "measureText": 0,
+          "rect": 46676,
+          "lineTo": 7320,
+          "drawImage": 41
+        }
+      },
+      {
+        "scale": 4,
+        "zoom": "12.5%",
+        "variant": "terrain-only",
+        "medianMs": 0,
+        "p95Ms": 0.10000002384185791,
+        "visibleLabels": 0,
+        "visibleLabelCells": 0,
+        "visibleFacilities": 0,
+        "visibleFacilityCells": 0,
+        "callsPerFrame": {
+          "fillText": 0,
+          "strokeText": 0,
+          "measureText": 0,
+          "rect": 0,
+          "lineTo": 0,
+          "drawImage": 41
+        }
+      },
+      {
+        "scale": 4,
+        "zoom": "12.5%",
+        "variant": "text-api-off",
+        "medianMs": 71.60000002384186,
+        "p95Ms": 72.30000007152557,
+        "visibleLabels": 98,
+        "visibleLabelCells": 46676,
+        "visibleFacilities": 102,
+        "visibleFacilityCells": 33875,
+        "callsPerFrame": {
+          "fillText": 0,
+          "strokeText": 0,
+          "measureText": 0,
+          "rect": 46676,
+          "lineTo": 13458,
+          "drawImage": 41
+        }
+      },
+      {
+        "scale": 2,
+        "zoom": "6.25%",
+        "variant": "full",
+        "medianMs": 75.19999992847443,
+        "p95Ms": 79.40000009536743,
+        "visibleLabels": 98,
+        "visibleLabelCells": 46676,
+        "visibleFacilities": 102,
+        "visibleFacilityCells": 33875,
+        "callsPerFrame": {
+          "fillText": 0,
+          "strokeText": 0,
+          "measureText": 0,
+          "rect": 46676,
+          "lineTo": 13458,
+          "drawImage": 41
+        }
+      },
+      {
+        "scale": 2,
+        "zoom": "6.25%",
+        "variant": "range-fill-off",
+        "medianMs": 36.199999928474426,
+        "p95Ms": 38.199999928474426,
+        "visibleLabels": 98,
+        "visibleLabelCells": 0,
+        "visibleFacilities": 102,
+        "visibleFacilityCells": 33875,
+        "callsPerFrame": {
+          "fillText": 0,
+          "strokeText": 0,
+          "measureText": 0,
+          "rect": 0,
+          "lineTo": 6138,
+          "drawImage": 41
+        }
+      },
+      {
+        "scale": 2,
+        "zoom": "6.25%",
+        "variant": "labels-off",
+        "medianMs": 31.199999928474426,
+        "p95Ms": 32.700000047683716,
+        "visibleLabels": 0,
+        "visibleLabelCells": 0,
+        "visibleFacilities": 102,
+        "visibleFacilityCells": 33875,
+        "callsPerFrame": {
+          "fillText": 0,
+          "strokeText": 0,
+          "measureText": 0,
+          "rect": 0,
+          "lineTo": 6138,
+          "drawImage": 41
+        }
+      },
+      {
+        "scale": 2,
+        "zoom": "6.25%",
+        "variant": "facilities-off",
+        "medianMs": 42.09999990463257,
+        "p95Ms": 44.60000002384186,
+        "visibleLabels": 98,
+        "visibleLabelCells": 46676,
+        "visibleFacilities": 0,
+        "visibleFacilityCells": 0,
+        "callsPerFrame": {
+          "fillText": 0,
+          "strokeText": 0,
+          "measureText": 0,
+          "rect": 46676,
+          "lineTo": 7320,
+          "drawImage": 41
+        }
+      },
+      {
+        "scale": 2,
+        "zoom": "6.25%",
+        "variant": "terrain-only",
+        "medianMs": 0,
+        "p95Ms": 1.3000000715255737,
+        "visibleLabels": 0,
+        "visibleLabelCells": 0,
+        "visibleFacilities": 0,
+        "visibleFacilityCells": 0,
+        "callsPerFrame": {
+          "fillText": 0,
+          "strokeText": 0,
+          "measureText": 0,
+          "rect": 0,
+          "lineTo": 0,
+          "drawImage": 41
+        }
+      },
+      {
+        "scale": 2,
+        "zoom": "6.25%",
+        "variant": "text-api-off",
+        "medianMs": 75.40000009536743,
+        "p95Ms": 79.29999995231628,
+        "visibleLabels": 98,
+        "visibleLabelCells": 46676,
+        "visibleFacilities": 102,
+        "visibleFacilityCells": 33875,
+        "callsPerFrame": {
+          "fillText": 0,
+          "strokeText": 0,
+          "measureText": 0,
+          "rect": 46676,
+          "lineTo": 13458,
+          "drawImage": 41
+        }
+      },
+      {
+        "scale": 1,
+        "zoom": "3.125%",
+        "variant": "full",
+        "medianMs": 0,
+        "p95Ms": 0.3999999761581421,
+        "visibleLabels": 98,
+        "visibleLabelCells": 46676,
+        "visibleFacilities": 102,
+        "visibleFacilityCells": 33875,
+        "callsPerFrame": {
+          "fillText": 0,
+          "strokeText": 0,
+          "measureText": 0,
+          "rect": 0,
+          "lineTo": 0,
+          "drawImage": 1
+        }
+      },
+      {
+        "scale": 1,
+        "zoom": "3.125%",
+        "variant": "range-fill-off",
+        "medianMs": 0,
+        "p95Ms": 0.10000002384185791,
+        "visibleLabels": 98,
+        "visibleLabelCells": 0,
+        "visibleFacilities": 102,
+        "visibleFacilityCells": 33875,
+        "callsPerFrame": {
+          "fillText": 0,
+          "strokeText": 0,
+          "measureText": 0,
+          "rect": 0,
+          "lineTo": 0,
+          "drawImage": 1
+        }
+      },
+      {
+        "scale": 1,
+        "zoom": "3.125%",
+        "variant": "labels-off",
+        "medianMs": 0,
+        "p95Ms": 0.10000002384185791,
+        "visibleLabels": 0,
+        "visibleLabelCells": 0,
+        "visibleFacilities": 102,
+        "visibleFacilityCells": 33875,
+        "callsPerFrame": {
+          "fillText": 0,
+          "strokeText": 0,
+          "measureText": 0,
+          "rect": 0,
+          "lineTo": 0,
+          "drawImage": 1
+        }
+      },
+      {
+        "scale": 1,
+        "zoom": "3.125%",
+        "variant": "facilities-off",
+        "medianMs": 0,
+        "p95Ms": 0.10000002384185791,
+        "visibleLabels": 98,
+        "visibleLabelCells": 46676,
+        "visibleFacilities": 0,
+        "visibleFacilityCells": 0,
+        "callsPerFrame": {
+          "fillText": 0,
+          "strokeText": 0,
+          "measureText": 0,
+          "rect": 0,
+          "lineTo": 0,
+          "drawImage": 1
+        }
+      },
+      {
+        "scale": 1,
+        "zoom": "3.125%",
+        "variant": "terrain-only",
+        "medianMs": 0,
+        "p95Ms": 0.10000002384185791,
+        "visibleLabels": 0,
+        "visibleLabelCells": 0,
+        "visibleFacilities": 0,
+        "visibleFacilityCells": 0,
+        "callsPerFrame": {
+          "fillText": 0,
+          "strokeText": 0,
+          "measureText": 0,
+          "rect": 0,
+          "lineTo": 0,
+          "drawImage": 1
+        }
+      },
+      {
+        "scale": 1,
+        "zoom": "3.125%",
+        "variant": "text-api-off",
+        "medianMs": 0,
+        "p95Ms": 0.10000002384185791,
+        "visibleLabels": 98,
+        "visibleLabelCells": 46676,
+        "visibleFacilities": 102,
+        "visibleFacilityCells": 33875,
+        "callsPerFrame": {
+          "fillText": 0,
+          "strokeText": 0,
+          "measureText": 0,
+          "rect": 0,
+          "lineTo": 0,
+          "drawImage": 1
+        }
+      }
+    ]
+  },
+  "cacheAndHover": [
+    {
+      "dpr": 1,
+      "width": 1243,
+      "height": 928,
+      "rows": [
+        {
+          "zoom": "100%",
+          "steps": [
+            {
+              "ms": 34.699999928474426,
+              "regeneratedImages": 0,
+              "filledCells": 0
+            },
+            {
+              "ms": 32.800000071525574,
+              "regeneratedImages": 0,
+              "filledCells": 0
+            },
+            {
+              "ms": 32.39999997615814,
+              "regeneratedImages": 0,
+              "filledCells": 0
+            },
+            {
+              "ms": 33.39999997615814,
+              "regeneratedImages": 0,
+              "filledCells": 0
+            },
+            {
+              "ms": 33.200000047683716,
+              "regeneratedImages": 0,
+              "filledCells": 0
+            },
+            {
+              "ms": 33.199999928474426,
+              "regeneratedImages": 0,
+              "filledCells": 0
+            },
+            {
+              "ms": 32.60000002384186,
+              "regeneratedImages": 0,
+              "filledCells": 0
+            },
+            {
+              "ms": 32.800000071525574,
+              "regeneratedImages": 0,
+              "filledCells": 0
+            },
+            {
+              "ms": 33.299999952316284,
+              "regeneratedImages": 0,
+              "filledCells": 0
+            },
+            {
+              "ms": 33.39999997615814,
+              "regeneratedImages": 0,
+              "filledCells": 0
+            },
+            {
+              "ms": 33.60000002384186,
+              "regeneratedImages": 0,
+              "filledCells": 0
+            },
+            {
+              "ms": 34.60000002384186,
+              "regeneratedImages": 0,
+              "filledCells": 0
+            }
+          ],
+          "pointerMs": [
+            6.099999904632568,
+            4.5,
+            4.300000071525574,
+            4.299999952316284,
+            4.600000023841858,
+            4.399999976158142,
+            4.399999976158142,
+            4.5,
+            2.600000023841858,
+            2.399999976158142,
+            2.8000000715255737,
+            4.5,
+            4.199999928474426,
+            4.300000071525574,
+            2.600000023841858,
+            5.099999904632568,
+            4.300000071525574,
+            4.100000023841858,
+            4.199999928474426,
+            5,
+            4.200000047683716,
+            4.199999928474426,
+            4.600000023841858,
+            4.5
+          ]
+        },
+        {
+          "zoom": "32.8%",
+          "steps": [
+            {
+              "ms": 69.79999995231628,
+              "regeneratedImages": 0,
+              "filledCells": 0
+            },
+            {
+              "ms": 81.30000007152557,
+              "regeneratedImages": 0,
+              "filledCells": 0
+            },
+            {
+              "ms": 65.5,
+              "regeneratedImages": 0,
+              "filledCells": 0
+            },
+            {
+              "ms": 66.29999995231628,
+              "regeneratedImages": 0,
+              "filledCells": 0
+            },
+            {
+              "ms": 71.10000002384186,
+              "regeneratedImages": 0,
+              "filledCells": 0
+            },
+            {
+              "ms": 79.20000004768372,
+              "regeneratedImages": 0,
+              "filledCells": 0
+            },
+            {
+              "ms": 67.5,
+              "regeneratedImages": 0,
+              "filledCells": 0
+            },
+            {
+              "ms": 67.19999992847443,
+              "regeneratedImages": 0,
+              "filledCells": 0
+            },
+            {
+              "ms": 65.70000004768372,
+              "regeneratedImages": 0,
+              "filledCells": 0
+            },
+            {
+              "ms": 65.5,
+              "regeneratedImages": 0,
+              "filledCells": 0
+            },
+            {
+              "ms": 65.89999997615814,
+              "regeneratedImages": 0,
+              "filledCells": 0
+            },
+            {
+              "ms": 66.39999997615814,
+              "regeneratedImages": 0,
+              "filledCells": 0
+            }
+          ],
+          "pointerMs": [
+            4.300000071525574,
+            4.199999928474426,
+            2.399999976158142,
+            4.200000047683716,
+            4.100000023841858,
+            4.199999928474426,
+            4,
+            4.5,
+            4.100000023841858,
+            4.100000023841858,
+            4,
+            4.5,
+            4.100000023841858,
+            4,
+            4.099999904632568,
+            4.400000095367432,
+            4.099999904632568,
+            3.9000000953674316,
+            4.299999952316284,
+            2.200000047683716,
+            4.199999928474426,
+            3.899999976158142,
+            3.9000000953674316,
+            4.099999904632568
+          ]
+        },
+        {
+          "zoom": "15.6%",
+          "steps": [
+            {
+              "ms": 83.10000002384186,
+              "regeneratedImages": 0,
+              "filledCells": 0
+            },
+            {
+              "ms": 81.69999992847443,
+              "regeneratedImages": 0,
+              "filledCells": 0
+            },
+            {
+              "ms": 84.89999997615814,
+              "regeneratedImages": 0,
+              "filledCells": 0
+            },
+            {
+              "ms": 82.5,
+              "regeneratedImages": 0,
+              "filledCells": 0
+            },
+            {
+              "ms": 82.90000009536743,
+              "regeneratedImages": 0,
+              "filledCells": 0
+            },
+            {
+              "ms": 87.89999997615814,
+              "regeneratedImages": 0,
+              "filledCells": 0
+            },
+            {
+              "ms": 84.79999995231628,
+              "regeneratedImages": 0,
+              "filledCells": 0
+            },
+            {
+              "ms": 81.30000007152557,
+              "regeneratedImages": 0,
+              "filledCells": 0
+            },
+            {
+              "ms": 82.5,
+              "regeneratedImages": 0,
+              "filledCells": 0
+            },
+            {
+              "ms": 82.19999992847443,
+              "regeneratedImages": 0,
+              "filledCells": 0
+            },
+            {
+              "ms": 83.10000002384186,
+              "regeneratedImages": 0,
+              "filledCells": 0
+            },
+            {
+              "ms": 83.10000002384186,
+              "regeneratedImages": 0,
+              "filledCells": 0
+            }
+          ],
+          "pointerMs": [
+            4.599999904632568,
+            4.600000023841858,
+            4.5,
+            5.100000023841858,
+            4.600000023841858,
+            4.299999952316284,
+            4.800000071525574,
+            4.399999976158142,
+            4.100000023841858,
+            4.799999952316284,
+            5.200000047683716,
+            4.699999928474426,
+            4.300000071525574,
+            1.899999976158142,
+            4.299999952316284,
+            4.600000023841858,
+            4.399999976158142,
+            4,
+            4.700000047683716,
+            4.799999952316284,
+            4.200000047683716,
+            4,
+            4.100000023841858,
+            4.399999976158142
+          ]
+        }
+      ]
+    },
+    {
+      "dpr": 2,
+      "width": 1243,
+      "height": 928,
+      "rows": [
+        {
+          "zoom": "100%",
+          "steps": [
+            {
+              "ms": 43.199999928474426,
+              "regeneratedImages": 0,
+              "filledCells": 0
+            },
+            {
+              "ms": 32,
+              "regeneratedImages": 0,
+              "filledCells": 0
+            },
+            {
+              "ms": 33.200000047683716,
+              "regeneratedImages": 0,
+              "filledCells": 0
+            },
+            {
+              "ms": 32.89999997615814,
+              "regeneratedImages": 0,
+              "filledCells": 0
+            },
+            {
+              "ms": 33.10000002384186,
+              "regeneratedImages": 0,
+              "filledCells": 0
+            },
+            {
+              "ms": 35.299999952316284,
+              "regeneratedImages": 0,
+              "filledCells": 0
+            },
+            {
+              "ms": 33.10000002384186,
+              "regeneratedImages": 0,
+              "filledCells": 0
+            },
+            {
+              "ms": 32.10000002384186,
+              "regeneratedImages": 0,
+              "filledCells": 0
+            },
+            {
+              "ms": 33,
+              "regeneratedImages": 0,
+              "filledCells": 0
+            },
+            {
+              "ms": 34.09999990463257,
+              "regeneratedImages": 0,
+              "filledCells": 0
+            },
+            {
+              "ms": 33.40000009536743,
+              "regeneratedImages": 0,
+              "filledCells": 0
+            },
+            {
+              "ms": 32.59999990463257,
+              "regeneratedImages": 0,
+              "filledCells": 0
+            }
+          ],
+          "pointerMs": [
+            4.900000095367432,
+            4.399999976158142,
+            5.299999952316284,
+            4.600000023841858,
+            4.799999952316284,
+            5.300000071525574,
+            4.199999928474426,
+            4.100000023841858,
+            2.399999976158142,
+            2.3000000715255737,
+            2.399999976158142,
+            4.100000023841858,
+            4.199999928474426,
+            4.200000047683716,
+            2.399999976158142,
+            4.5,
+            4.399999976158142,
+            4.400000095367432,
+            4.699999928474426,
+            5,
+            4.300000071525574,
+            4.099999904632568,
+            4.600000023841858,
+            5.100000023841858
+          ]
+        },
+        {
+          "zoom": "32.8%",
+          "steps": [
+            {
+              "ms": 105.39999997615814,
+              "regeneratedImages": 20,
+              "filledCells": 74533
+            },
+            {
+              "ms": 116.29999995231628,
+              "regeneratedImages": 20,
+              "filledCells": 74533
+            },
+            {
+              "ms": 119.90000009536743,
+              "regeneratedImages": 20,
+              "filledCells": 74533
+            },
+            {
+              "ms": 108.89999997615814,
+              "regeneratedImages": 20,
+              "filledCells": 74533
+            },
+            {
+              "ms": 112,
+              "regeneratedImages": 20,
+              "filledCells": 74533
+            },
+            {
+              "ms": 104.60000002384186,
+              "regeneratedImages": 20,
+              "filledCells": 74533
+            },
+            {
+              "ms": 99.89999997615814,
+              "regeneratedImages": 20,
+              "filledCells": 74533
+            },
+            {
+              "ms": 106.89999997615814,
+              "regeneratedImages": 20,
+              "filledCells": 74533
+            },
+            {
+              "ms": 108,
+              "regeneratedImages": 20,
+              "filledCells": 74533
+            },
+            {
+              "ms": 107,
+              "regeneratedImages": 20,
+              "filledCells": 74533
+            },
+            {
+              "ms": 118.5,
+              "regeneratedImages": 20,
+              "filledCells": 74533
+            },
+            {
+              "ms": 109.70000004768372,
+              "regeneratedImages": 20,
+              "filledCells": 74533
+            }
+          ],
+          "pointerMs": [
+            4.5,
+            4.799999952316284,
+            2.600000023841858,
+            4.600000023841858,
+            4.299999952316284,
+            4.299999952316284,
+            4.100000023841858,
+            4.200000047683716,
+            4.100000023841858,
+            4.5,
+            4.099999904632568,
+            4.100000023841858,
+            5,
+            4.100000023841858,
+            4.100000023841858,
+            4.600000023841858,
+            4.899999976158142,
+            4,
+            4,
+            1.6999999284744263,
+            4.100000023841858,
+            4.600000023841858,
+            3.899999976158142,
+            3.8000000715255737
+          ]
+        },
+        {
+          "zoom": "15.6%",
+          "steps": [
+            {
+              "ms": 132.29999995231628,
+              "regeneratedImages": 41,
+              "filledCells": 98961
+            },
+            {
+              "ms": 142.60000002384186,
+              "regeneratedImages": 41,
+              "filledCells": 98961
+            },
+            {
+              "ms": 120.39999997615814,
+              "regeneratedImages": 41,
+              "filledCells": 98961
+            },
+            {
+              "ms": 132.70000004768372,
+              "regeneratedImages": 41,
+              "filledCells": 98961
+            },
+            {
+              "ms": 132.39999997615814,
+              "regeneratedImages": 41,
+              "filledCells": 98961
+            },
+            {
+              "ms": 132.60000002384186,
+              "regeneratedImages": 41,
+              "filledCells": 98961
+            },
+            {
+              "ms": 143.70000004768372,
+              "regeneratedImages": 41,
+              "filledCells": 98961
+            },
+            {
+              "ms": 185,
+              "regeneratedImages": 41,
+              "filledCells": 98961
+            },
+            {
+              "ms": 194.09999990463257,
+              "regeneratedImages": 41,
+              "filledCells": 98961
+            },
+            {
+              "ms": 174.60000002384186,
+              "regeneratedImages": 41,
+              "filledCells": 98961
+            },
+            {
+              "ms": 151.5,
+              "regeneratedImages": 41,
+              "filledCells": 98961
+            },
+            {
+              "ms": 147.60000002384186,
+              "regeneratedImages": 41,
+              "filledCells": 98961
+            }
+          ],
+          "pointerMs": [
+            4.299999952316284,
+            4.700000047683716,
+            5.199999928474426,
+            4.400000095367432,
+            4.799999952316284,
+            4.5,
+            4.5,
+            4.200000047683716,
+            4.399999976158142,
+            4.199999928474426,
+            4.200000047683716,
+            4.100000023841858,
+            4.299999952316284,
+            1.899999976158142,
+            4.700000047683716,
+            4.200000047683716,
+            4.599999904632568,
+            4.700000047683716,
+            4.200000047683716,
+            4.199999928474426,
+            4.200000047683716,
+            4.100000023841858,
+            4.299999952316284,
+            4.200000047683716
+          ]
+        }
+      ]
+    }
+  ],
+  "sourceFileUnchangedAtEnd": true
+}

@@ -5,6 +5,7 @@ import { facilityCells } from '../map/document.ts';
 
 export type ObjectKind = 'furniture' | 'landscape';
 export interface PlanObject {
+  paletteId?: string;
   id: string;
   kind: ObjectKind;
   name: string;

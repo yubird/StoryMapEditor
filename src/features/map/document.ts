@@ -1,3 +1,4 @@
+import { defaultPalettes } from '../palette/palette.ts';
 import { MAP_CELL_METERS, MAP_MIN_SIZE, MAP_MAX_SIZE, MAP_INITIAL_SIZE } from './limits.ts';
 import { DOCUMENT_VERSION } from '../../models/map.ts';
 import type { Landscape } from '../brush/environment.ts';
@@ -9,7 +10,7 @@ import { placementError } from '../brush/tracks.ts';
 /** 空の地域マップを作成する。@param cols 列数 @param rows 行数 @param division 分割数 @returns 地域マップ */
 export function createDocument(cols = MAP_INITIAL_SIZE, rows = MAP_INITIAL_SIZE, division: Division = 4): MapDocument {
   if (!Number.isInteger(cols) || !Number.isInteger(rows) || cols < MAP_MIN_SIZE || rows < MAP_MIN_SIZE || cols > MAP_MAX_SIZE || rows > MAP_MAX_SIZE) throw new Error(`列数・行数は${MAP_MIN_SIZE}〜${MAP_MAX_SIZE}の整数で入力してください。`);
-  return { version: DOCUMENT_VERSION, name: '新しい地域マップ', cols, rows, cellMeters: MAP_CELL_METERS, division, north: 'top', paint: {}, stairs: {}, tracks: {}, facilities: [], labels: [], directions: [], objectNames: { furniture: [], landscape: [] }, objectColors: [] };
+  return { palettes: defaultPalettes(), version: DOCUMENT_VERSION, name: '新しい地域マップ', cols, rows, cellMeters: MAP_CELL_METERS, division, north: 'top', paint: {}, stairs: {}, tracks: {}, facilities: [], labels: [], directions: [], objectNames: { furniture: [], landscape: [] }, objectColors: [] };
 }
 /** 施設の占有セルをキャンバス座標へ変換する。@param facility 施設 @param n 分割数 @returns 占有セル */
 export function facilityCells(facility: Facility, n: number): CellKey[] {

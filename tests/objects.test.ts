@@ -26,14 +26,14 @@ function placement(): void {
 test('家具は全階の床材、景観は敷地内の屋外で水域不可、下地破壊と重複拒否', placement);
 /** 保存往復・必須項目・不正値と旧形式の拒否を確認する。@param なし @returns なし */
 function persistence(): void {
-  const { doc, plan } = setup(), item = makeObject('furniture', 2, 2, 2); item.brushed = true; item.cells.push('-1,0'); plan.floors['3,4'] = 'wood'; item.writing = 'vertical'; item.name = '卓'; plan.objects.push(item); doc.objectNames.furniture.push('卓'); doc.objectColors.push('#b88c65');
+  const { doc, plan } = setup(), item = makeObject('furniture', 2, 2, 2); item.brushed = true; item.cells.push('-1,0'); plan.floors['3,4'] = 'wood'; item.writing = 'vertical'; item.name = '卓'; plan.objects.push(item); doc.objectNames.furniture.push('卓'); doc.objectColors = [];
   assert.deepEqual(parseDocument(JSON.stringify(doc)), doc);
   /** 破損データを読み込む。@param change 破損変更 @returns なし */
   function rejects(change: (raw: any) => void): void { const raw = structuredClone(doc); change(raw); assert.throws(/** 破損文書を読む。@param なし @returns 読込結果 */ () => parseDocument(JSON.stringify(raw))); }
   rejects(/** 旧形式を設定する。@param raw 文書 @returns なし */ (raw) => { raw.version = 2; });
   rejects(/** 設置物配列を欠落させる。@param raw 文書 @returns なし */ (raw) => { delete raw.facilities[0].floorplan.objects; });
   rejects(/** 文字方向を不正にする。@param raw 文書 @returns なし */ (raw) => { raw.facilities[0].floorplan.objects[0].writing = 'diagonal'; });
-  rejects(/** 色を不正にする。@param raw 文書 @returns なし */ (raw) => { raw.objectColors = ['red']; });
+  rejects(/** 色を不正にする。@param raw 文書 @returns なし */ (raw) => { raw.palettes.floorplan[0].color = 'red'; });
   rejects(/** 名称履歴を欠落させる。@param raw 文書 @returns なし */ (raw) => { delete raw.objectNames; });
 }
 test('家具・景観の保存形式4、名称色履歴、ブラシ形状、必須項目検証', persistence);

@@ -105,7 +105,7 @@ export function reuseMapBlocks(before: MapDocument, after: MapDocument): boolean
   if (before.facilities.length !== after.facilities.length) return false;
   for (let i = 0; i < before.facilities.length; i++) {
     const left = before.facilities[i], right = after.facilities[i];
-    for (const field of ['id','kind','name','writing','origin','cells','brushed','appeared','label','fontSize','entrances'] as const) if (left[field] !== right[field]) return false;
+    for (const field of ['id','kind','name','writing','origin','cells','brushed','appeared','paletteId','fillColor','label','fontSize','entrances'] as const) if (left[field] !== right[field]) return false;
   }
   const index = indexes.get(before); if (index) { indexes.set(after,index); index.doc = after; } return true;
 }

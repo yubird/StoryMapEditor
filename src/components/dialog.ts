@@ -1,4 +1,5 @@
-export interface Field { id: string; label: string; value: string; type?: 'text' | 'number' | 'select' | 'checkbox' | 'color'; options?: string[]; disabledOptions?: string[]; suggestions?: string[]; colors?: string[]; min?: number; max?: number; step?: number; showWhen?: { id: string; value: string } }
+import { paletteList } from '../features/palette/list.ts';
+export interface Field { id: string; label: string; value: string; type?: 'text' | 'number' | 'select' | 'checkbox' | 'color' | 'palette'; palette?: import('../features/palette/palette.ts').PaletteColor[]; paletteNameTarget?: string; options?: string[]; disabledOptions?: string[]; suggestions?: string[]; colors?: string[]; min?: number; max?: number; step?: number; showWhen?: { id: string; value: string } }
 
 export class InputDialog {
   private element = document.createElement('dialog');
@@ -16,7 +17,7 @@ export class InputDialog {
       if (input instanceof HTMLSelectElement) {
         for (const value of field.options ?? []) { const option = document.createElement('option'); option.value = value; option.textContent = value; option.disabled = field.disabledOptions?.includes(value) ?? false; input.append(option); }
       } else {
-        input.type = field.type ?? 'text'; if (input.type === 'text') input.maxLength = 300;
+        input.type = field.type === 'palette' ? 'hidden' : field.type ?? 'text'; if (input.type === 'text') input.maxLength = 300;
         if (field.min !== undefined) input.min = String(field.min); if (field.max !== undefined) input.max = String(field.max); input.step = String(field.step ?? 1);
       }
       input.value = field.value; if (input instanceof HTMLInputElement && input.type === 'checkbox') { input.checked = field.value === 'true'; input.required = false; input.value = 'true'; label.className = 'checkbox-field'; } label.append(input); form.append(label);
@@ -25,6 +26,11 @@ export class InputDialog {
         const tags = document.createElement('div'); tags.className = 'name-history'; tags.setAttribute('aria-label', '使用済み名称');
         for (const name of field.suggestions) { const option = document.createElement('option'); option.value = name; list.append(option); const tag = document.createElement('button'); tag.type = 'button'; tag.textContent = name; tag.dataset.field = field.id; tag.dataset.value = name; tag.addEventListener('click', this.pickHistory.bind(this)); tags.append(tag); }
         form.append(list, tags);
+      }
+      if (field.type === 'palette') {
+        const palette = paletteList(field.palette ?? [], field.value);
+        for (const button of palette.querySelectorAll<HTMLButtonElement>('button')) { button.dataset.field = field.id; button.dataset.value = button.dataset.paletteId; if (field.paletteNameTarget) button.dataset.paletteNameTarget = field.paletteNameTarget; button.addEventListener('click', this.pickPalette.bind(this)); }
+        form.append(palette);
       }
       if (input instanceof HTMLInputElement && field.colors) {
         const palette = document.createElement('div'); palette.className = 'color-history'; palette.setAttribute('aria-label', '履歴パレット');
@@ -38,6 +44,13 @@ export class InputDialog {
     const submit = document.createElement('button'); submit.type = 'submit'; submit.className = 'primary'; submit.textContent = submitLabel; footer.append(cancel, submit); form.append(footer);
     form.addEventListener('submit', this.submit.bind(this)); form.addEventListener('input', this.updateNote.bind(this)); this.element.append(form); this.element.showModal(); this.updateNote();
     return new Promise(this.capture.bind(this));
+  }
+  /** パレットの参照を選び、選択枠を更新する。@param event 色ボタン @returns なし */
+  private pickPalette(event: MouseEvent): void {
+    this.pickHistory(event); const button = event.currentTarget as HTMLButtonElement;
+    const name = button.dataset.paletteNameTarget ? this.element.querySelector<HTMLFormElement>('form')!.elements.namedItem(button.dataset.paletteNameTarget) : null;
+    if (name instanceof HTMLInputElement && !name.value.trim()) { name.value = button.title; name.dispatchEvent(new Event('input', { bubbles: true })); }
+    for (const option of button.parentElement!.querySelectorAll('button')) option.setAttribute('aria-pressed', String(option === button));
   }
   /** 名称タグ・履歴色を対応する入力へ反映する。@param event 履歴のクリック @returns なし */
   private pickHistory(event: MouseEvent): void { const button = event.currentTarget as HTMLButtonElement, input = this.element.querySelector<HTMLInputElement>(`[name="${button.dataset.field}"]`)!; input.value = button.dataset.value!; input.dispatchEvent(new Event('input', { bubbles: true })); input.focus(); }

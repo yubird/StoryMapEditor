@@ -1,0 +1,767 @@
+{
+  "frames": [
+    {
+      "level": "100%",
+      "panFrameWaitMs": {
+        "median": 33.39999997615814,
+        "p95": 37.5,
+        "max": 37.5
+      },
+      "zoomFrameWaitMs": {
+        "median": 33.699999928474426,
+        "p95": 43.89999997615814,
+        "max": 43.89999997615814
+      }
+    },
+    {
+      "level": "32.8%",
+      "panFrameWaitMs": {
+        "median": 66.70000004768372,
+        "p95": 69.5,
+        "max": 69.5
+      },
+      "zoomFrameWaitMs": {
+        "median": 63.699999928474426,
+        "p95": 65.80000007152557,
+        "max": 65.80000007152557
+      }
+    },
+    {
+      "level": "15.6%",
+      "panFrameWaitMs": {
+        "median": 83.39999997615814,
+        "p95": 88.89999997615814,
+        "max": 88.89999997615814
+      },
+      "zoomFrameWaitMs": {
+        "median": 83.70000004768372,
+        "p95": 90.20000004768372,
+        "max": 90.20000004768372
+      }
+    }
+  ],
+  "hotspots": [
+    {
+      "name": "render",
+      "file": "/src/app/main.ts",
+      "inclusiveMs": 4683.5,
+      "selfMs": 3.7
+    },
+    {
+      "name": "drawDocument",
+      "file": "/src/features/canvas/render.ts",
+      "inclusiveMs": 4668.4,
+      "selfMs": 53.9
+    },
+    {
+      "name": "drawPlacedAssets",
+      "file": "/src/features/canvas/render.ts",
+      "inclusiveMs": 1917.7,
+      "selfMs": 121.4
+    },
+    {
+      "name": "drawNameRanges",
+      "file": "/src/features/labels/appearance.ts",
+      "inclusiveMs": 1783.5,
+      "selfMs": 125.7
+    },
+    {
+      "name": "outline",
+      "file": "/src/features/canvas/render.ts",
+      "inclusiveMs": 1167.6,
+      "selfMs": 707.4
+    },
+    {
+      "name": "outline",
+      "file": "/src/features/canvas/render.ts",
+      "inclusiveMs": 1163.5,
+      "selfMs": 710.7
+    },
+    {
+      "name": "bounds",
+      "file": "/src/utils/grid.ts",
+      "inclusiveMs": 727.4,
+      "selfMs": 727.4
+    },
+    {
+      "name": "cell",
+      "file": "/src/utils/grid.ts",
+      "inclusiveMs": 446.3,
+      "selfMs": 446.3
+    },
+    {
+      "name": "cell",
+      "file": "/src/utils/grid.ts",
+      "inclusiveMs": 440.2,
+      "selfMs": 440.2
+    },
+    {
+      "name": "cell",
+      "file": "/src/utils/grid.ts",
+      "inclusiveMs": 416.8,
+      "selfMs": 416.8
+    },
+    {
+      "name": "cell",
+      "file": "/src/utils/grid.ts",
+      "inclusiveMs": 274.6,
+      "selfMs": 274.6
+    },
+    {
+      "name": "facilityCells",
+      "file": "/src/features/map/document.ts",
+      "inclusiveMs": 248,
+      "selfMs": 54.6
+    },
+    {
+      "name": "cell",
+      "file": "/src/utils/grid.ts",
+      "inclusiveMs": 189,
+      "selfMs": 189
+    },
+    {
+      "name": "drawLabel",
+      "file": "/src/features/canvas/render.ts",
+      "inclusiveMs": 102.2,
+      "selfMs": 2.2
+    },
+    {
+      "name": "ellipsis",
+      "file": "/src/features/canvas/render.ts",
+      "inclusiveMs": 91.8,
+      "selfMs": 0
+    },
+    {
+      "name": "drawMapBlock",
+      "file": "/src/features/canvas/render.ts",
+      "inclusiveMs": 74.6,
+      "selfMs": 11.7
+    },
+    {
+      "name": "cell",
+      "file": "/src/utils/grid.ts",
+      "inclusiveMs": 31.1,
+      "selfMs": 31.1
+    },
+    {
+      "name": "drawTracks",
+      "file": "/src/features/canvas/render.ts",
+      "inclusiveMs": 8.5,
+      "selfMs": 2.4
+    },
+    {
+      "name": "click",
+      "file": "/src/app/main.ts",
+      "inclusiveMs": 8.3,
+      "selfMs": 0
+    },
+    {
+      "name": "key",
+      "file": "/src/utils/grid.ts",
+      "inclusiveMs": 8.2,
+      "selfMs": 8.2
+    },
+    {
+      "name": "drawNameText",
+      "file": "/src/features/labels/writing.ts",
+      "inclusiveMs": 8.2,
+      "selfMs": 0.8
+    },
+    {
+      "name": "key",
+      "file": "/src/utils/grid.ts",
+      "inclusiveMs": 8.2,
+      "selfMs": 8.2
+    },
+    {
+      "name": "setZoom",
+      "file": "/src/app/main.ts",
+      "inclusiveMs": 7.7,
+      "selfMs": 1.3
+    },
+    {
+      "name": "updateExtent",
+      "file": "/src/app/main.ts",
+      "inclusiveMs": 6.4,
+      "selfMs": 5.8
+    },
+    {
+      "name": "key",
+      "file": "/src/utils/grid.ts",
+      "inclusiveMs": 4.4,
+      "selfMs": 4.4
+    }
+  ],
+  "rendering": [
+    {
+      "scale": 32,
+      "zoom": "100%",
+      "variant": "full",
+      "medianMs": 23.200000047683716,
+      "p95Ms": 24.5,
+      "visibleLabels": 14,
+      "visibleLabelCells": 6106,
+      "visibleFacilities": 35,
+      "visibleFacilityCells": 19464,
+      "callsPerFrame": {
+        "fillText": 90,
+        "strokeText": 55,
+        "measureText": 65,
+        "rect": 6106,
+        "lineTo": 4049,
+        "drawImage": 4
+      }
+    },
+    {
+      "scale": 32,
+      "zoom": "100%",
+      "variant": "range-fill-off",
+      "medianMs": 17.899999976158142,
+      "p95Ms": 19.200000047683716,
+      "visibleLabels": 14,
+      "visibleLabelCells": 0,
+      "visibleFacilities": 35,
+      "visibleFacilityCells": 19464,
+      "callsPerFrame": {
+        "fillText": 90,
+        "strokeText": 55,
+        "measureText": 65,
+        "rect": 0,
+        "lineTo": 2835,
+        "drawImage": 4
+      }
+    },
+    {
+      "scale": 32,
+      "zoom": "100%",
+      "variant": "labels-off",
+      "medianMs": 15.799999952316284,
+      "p95Ms": 16.200000047683716,
+      "visibleLabels": 0,
+      "visibleLabelCells": 0,
+      "visibleFacilities": 35,
+      "visibleFacilityCells": 19464,
+      "callsPerFrame": {
+        "fillText": 76,
+        "strokeText": 41,
+        "measureText": 51,
+        "rect": 0,
+        "lineTo": 2835,
+        "drawImage": 4
+      }
+    },
+    {
+      "scale": 32,
+      "zoom": "100%",
+      "variant": "facilities-off",
+      "medianMs": 5.100000023841858,
+      "p95Ms": 6.199999928474426,
+      "visibleLabels": 14,
+      "visibleLabelCells": 6106,
+      "visibleFacilities": 0,
+      "visibleFacilityCells": 0,
+      "callsPerFrame": {
+        "fillText": 14,
+        "strokeText": 14,
+        "measureText": 14,
+        "rect": 6106,
+        "lineTo": 1467,
+        "drawImage": 4
+      }
+    },
+    {
+      "scale": 32,
+      "zoom": "100%",
+      "variant": "terrain-only",
+      "medianMs": 0,
+      "p95Ms": 0.20000004768371582,
+      "visibleLabels": 0,
+      "visibleLabelCells": 0,
+      "visibleFacilities": 0,
+      "visibleFacilityCells": 0,
+      "callsPerFrame": {
+        "fillText": 0,
+        "strokeText": 0,
+        "measureText": 0,
+        "rect": 0,
+        "lineTo": 253,
+        "drawImage": 4
+      }
+    },
+    {
+      "scale": 32,
+      "zoom": "100%",
+      "variant": "text-api-off",
+      "medianMs": 22.199999928474426,
+      "p95Ms": 23.5,
+      "visibleLabels": 14,
+      "visibleLabelCells": 6106,
+      "visibleFacilities": 35,
+      "visibleFacilityCells": 19464,
+      "callsPerFrame": {
+        "fillText": 90,
+        "strokeText": 55,
+        "measureText": 49,
+        "rect": 6106,
+        "lineTo": 4049,
+        "drawImage": 4
+      }
+    },
+    {
+      "scale": 8,
+      "zoom": "25%",
+      "variant": "full",
+      "medianMs": 66.69999992847443,
+      "p95Ms": 72,
+      "visibleLabels": 98,
+      "visibleLabelCells": 46676,
+      "visibleFacilities": 99,
+      "visibleFacilityCells": 32080,
+      "callsPerFrame": {
+        "fillText": 4,
+        "strokeText": 4,
+        "measureText": 3,
+        "rect": 46676,
+        "lineTo": 13383,
+        "drawImage": 24
+      }
+    },
+    {
+      "scale": 8,
+      "zoom": "25%",
+      "variant": "range-fill-off",
+      "medianMs": 34,
+      "p95Ms": 35.39999997615814,
+      "visibleLabels": 98,
+      "visibleLabelCells": 0,
+      "visibleFacilities": 99,
+      "visibleFacilityCells": 32080,
+      "callsPerFrame": {
+        "fillText": 4,
+        "strokeText": 4,
+        "measureText": 3,
+        "rect": 0,
+        "lineTo": 6063,
+        "drawImage": 24
+      }
+    },
+    {
+      "scale": 8,
+      "zoom": "25%",
+      "variant": "labels-off",
+      "medianMs": 27.799999952316284,
+      "p95Ms": 29.09999990463257,
+      "visibleLabels": 0,
+      "visibleLabelCells": 0,
+      "visibleFacilities": 99,
+      "visibleFacilityCells": 32080,
+      "callsPerFrame": {
+        "fillText": 1,
+        "strokeText": 1,
+        "measureText": 1,
+        "rect": 0,
+        "lineTo": 6063,
+        "drawImage": 24
+      }
+    },
+    {
+      "scale": 8,
+      "zoom": "25%",
+      "variant": "facilities-off",
+      "medianMs": 40.799999952316284,
+      "p95Ms": 42.5,
+      "visibleLabels": 98,
+      "visibleLabelCells": 46676,
+      "visibleFacilities": 0,
+      "visibleFacilityCells": 0,
+      "callsPerFrame": {
+        "fillText": 3,
+        "strokeText": 3,
+        "measureText": 2,
+        "rect": 46676,
+        "lineTo": 7573,
+        "drawImage": 24
+      }
+    },
+    {
+      "scale": 8,
+      "zoom": "25%",
+      "variant": "terrain-only",
+      "medianMs": 0.09999990463256836,
+      "p95Ms": 0.10000002384185791,
+      "visibleLabels": 0,
+      "visibleLabelCells": 0,
+      "visibleFacilities": 0,
+      "visibleFacilityCells": 0,
+      "callsPerFrame": {
+        "fillText": 0,
+        "strokeText": 0,
+        "measureText": 0,
+        "rect": 0,
+        "lineTo": 253,
+        "drawImage": 24
+      }
+    },
+    {
+      "scale": 8,
+      "zoom": "25%",
+      "variant": "text-api-off",
+      "medianMs": 65.79999995231628,
+      "p95Ms": 66.60000002384186,
+      "visibleLabels": 98,
+      "visibleLabelCells": 46676,
+      "visibleFacilities": 99,
+      "visibleFacilityCells": 32080,
+      "callsPerFrame": {
+        "fillText": 4,
+        "strokeText": 4,
+        "measureText": 3,
+        "rect": 46676,
+        "lineTo": 13383,
+        "drawImage": 24
+      }
+    },
+    {
+      "scale": 4,
+      "zoom": "12.5%",
+      "variant": "full",
+      "medianMs": 69.79999995231628,
+      "p95Ms": 73.70000004768372,
+      "visibleLabels": 98,
+      "visibleLabelCells": 46676,
+      "visibleFacilities": 102,
+      "visibleFacilityCells": 33875,
+      "callsPerFrame": {
+        "fillText": 0,
+        "strokeText": 0,
+        "measureText": 0,
+        "rect": 46676,
+        "lineTo": 13458,
+        "drawImage": 41
+      }
+    },
+    {
+      "scale": 4,
+      "zoom": "12.5%",
+      "variant": "range-fill-off",
+      "medianMs": 35.10000002384186,
+      "p95Ms": 36.700000047683716,
+      "visibleLabels": 98,
+      "visibleLabelCells": 0,
+      "visibleFacilities": 102,
+      "visibleFacilityCells": 33875,
+      "callsPerFrame": {
+        "fillText": 0,
+        "strokeText": 0,
+        "measureText": 0,
+        "rect": 0,
+        "lineTo": 6138,
+        "drawImage": 41
+      }
+    },
+    {
+      "scale": 4,
+      "zoom": "12.5%",
+      "variant": "labels-off",
+      "medianMs": 28.699999928474426,
+      "p95Ms": 32,
+      "visibleLabels": 0,
+      "visibleLabelCells": 0,
+      "visibleFacilities": 102,
+      "visibleFacilityCells": 33875,
+      "callsPerFrame": {
+        "fillText": 0,
+        "strokeText": 0,
+        "measureText": 0,
+        "rect": 0,
+        "lineTo": 6138,
+        "drawImage": 41
+      }
+    },
+    {
+      "scale": 4,
+      "zoom": "12.5%",
+      "variant": "facilities-off",
+      "medianMs": 40.89999997615814,
+      "p95Ms": 42.60000002384186,
+      "visibleLabels": 98,
+      "visibleLabelCells": 46676,
+      "visibleFacilities": 0,
+      "visibleFacilityCells": 0,
+      "callsPerFrame": {
+        "fillText": 0,
+        "strokeText": 0,
+        "measureText": 0,
+        "rect": 46676,
+        "lineTo": 7320,
+        "drawImage": 41
+      }
+    },
+    {
+      "scale": 4,
+      "zoom": "12.5%",
+      "variant": "terrain-only",
+      "medianMs": 0,
+      "p95Ms": 0.10000002384185791,
+      "visibleLabels": 0,
+      "visibleLabelCells": 0,
+      "visibleFacilities": 0,
+      "visibleFacilityCells": 0,
+      "callsPerFrame": {
+        "fillText": 0,
+        "strokeText": 0,
+        "measureText": 0,
+        "rect": 0,
+        "lineTo": 0,
+        "drawImage": 41
+      }
+    },
+    {
+      "scale": 4,
+      "zoom": "12.5%",
+      "variant": "text-api-off",
+      "medianMs": 68.10000002384186,
+      "p95Ms": 72.10000002384186,
+      "visibleLabels": 98,
+      "visibleLabelCells": 46676,
+      "visibleFacilities": 102,
+      "visibleFacilityCells": 33875,
+      "callsPerFrame": {
+        "fillText": 0,
+        "strokeText": 0,
+        "measureText": 0,
+        "rect": 46676,
+        "lineTo": 13458,
+        "drawImage": 41
+      }
+    },
+    {
+      "scale": 2,
+      "zoom": "6.25%",
+      "variant": "full",
+      "medianMs": 70.10000002384186,
+      "p95Ms": 72.60000002384186,
+      "visibleLabels": 98,
+      "visibleLabelCells": 46676,
+      "visibleFacilities": 102,
+      "visibleFacilityCells": 33875,
+      "callsPerFrame": {
+        "fillText": 0,
+        "strokeText": 0,
+        "measureText": 0,
+        "rect": 46676,
+        "lineTo": 13458,
+        "drawImage": 41
+      }
+    },
+    {
+      "scale": 2,
+      "zoom": "6.25%",
+      "variant": "range-fill-off",
+      "medianMs": 35.39999997615814,
+      "p95Ms": 37.799999952316284,
+      "visibleLabels": 98,
+      "visibleLabelCells": 0,
+      "visibleFacilities": 102,
+      "visibleFacilityCells": 33875,
+      "callsPerFrame": {
+        "fillText": 0,
+        "strokeText": 0,
+        "measureText": 0,
+        "rect": 0,
+        "lineTo": 6138,
+        "drawImage": 41
+      }
+    },
+    {
+      "scale": 2,
+      "zoom": "6.25%",
+      "variant": "labels-off",
+      "medianMs": 29.600000023841858,
+      "p95Ms": 31.299999952316284,
+      "visibleLabels": 0,
+      "visibleLabelCells": 0,
+      "visibleFacilities": 102,
+      "visibleFacilityCells": 33875,
+      "callsPerFrame": {
+        "fillText": 0,
+        "strokeText": 0,
+        "measureText": 0,
+        "rect": 0,
+        "lineTo": 6138,
+        "drawImage": 41
+      }
+    },
+    {
+      "scale": 2,
+      "zoom": "6.25%",
+      "variant": "facilities-off",
+      "medianMs": 41.5,
+      "p95Ms": 45,
+      "visibleLabels": 98,
+      "visibleLabelCells": 46676,
+      "visibleFacilities": 0,
+      "visibleFacilityCells": 0,
+      "callsPerFrame": {
+        "fillText": 0,
+        "strokeText": 0,
+        "measureText": 0,
+        "rect": 46676,
+        "lineTo": 7320,
+        "drawImage": 41
+      }
+    },
+    {
+      "scale": 2,
+      "zoom": "6.25%",
+      "variant": "terrain-only",
+      "medianMs": 0,
+      "p95Ms": 0.10000002384185791,
+      "visibleLabels": 0,
+      "visibleLabelCells": 0,
+      "visibleFacilities": 0,
+      "visibleFacilityCells": 0,
+      "callsPerFrame": {
+        "fillText": 0,
+        "strokeText": 0,
+        "measureText": 0,
+        "rect": 0,
+        "lineTo": 0,
+        "drawImage": 41
+      }
+    },
+    {
+      "scale": 2,
+      "zoom": "6.25%",
+      "variant": "text-api-off",
+      "medianMs": 69.70000004768372,
+      "p95Ms": 72.29999995231628,
+      "visibleLabels": 98,
+      "visibleLabelCells": 46676,
+      "visibleFacilities": 102,
+      "visibleFacilityCells": 33875,
+      "callsPerFrame": {
+        "fillText": 0,
+        "strokeText": 0,
+        "measureText": 0,
+        "rect": 46676,
+        "lineTo": 13458,
+        "drawImage": 41
+      }
+    },
+    {
+      "scale": 1,
+      "zoom": "3.125%",
+      "variant": "full",
+      "medianMs": 0,
+      "p95Ms": 0.5,
+      "visibleLabels": 98,
+      "visibleLabelCells": 46676,
+      "visibleFacilities": 102,
+      "visibleFacilityCells": 33875,
+      "callsPerFrame": {
+        "fillText": 0,
+        "strokeText": 0,
+        "measureText": 0,
+        "rect": 0,
+        "lineTo": 0,
+        "drawImage": 1
+      }
+    },
+    {
+      "scale": 1,
+      "zoom": "3.125%",
+      "variant": "range-fill-off",
+      "medianMs": 0,
+      "p95Ms": 0.10000002384185791,
+      "visibleLabels": 98,
+      "visibleLabelCells": 0,
+      "visibleFacilities": 102,
+      "visibleFacilityCells": 33875,
+      "callsPerFrame": {
+        "fillText": 0,
+        "strokeText": 0,
+        "measureText": 0,
+        "rect": 0,
+        "lineTo": 0,
+        "drawImage": 1
+      }
+    },
+    {
+      "scale": 1,
+      "zoom": "3.125%",
+      "variant": "labels-off",
+      "medianMs": 0,
+      "p95Ms": 0.8999999761581421,
+      "visibleLabels": 0,
+      "visibleLabelCells": 0,
+      "visibleFacilities": 102,
+      "visibleFacilityCells": 33875,
+      "callsPerFrame": {
+        "fillText": 0,
+        "strokeText": 0,
+        "measureText": 0,
+        "rect": 0,
+        "lineTo": 0,
+        "drawImage": 1
+      }
+    },
+    {
+      "scale": 1,
+      "zoom": "3.125%",
+      "variant": "facilities-off",
+      "medianMs": 0,
+      "p95Ms": 0.10000002384185791,
+      "visibleLabels": 98,
+      "visibleLabelCells": 46676,
+      "visibleFacilities": 0,
+      "visibleFacilityCells": 0,
+      "callsPerFrame": {
+        "fillText": 0,
+        "strokeText": 0,
+        "measureText": 0,
+        "rect": 0,
+        "lineTo": 0,
+        "drawImage": 1
+      }
+    },
+    {
+      "scale": 1,
+      "zoom": "3.125%",
+      "variant": "terrain-only",
+      "medianMs": 0,
+      "p95Ms": 0,
+      "visibleLabels": 0,
+      "visibleLabelCells": 0,
+      "visibleFacilities": 0,
+      "visibleFacilityCells": 0,
+      "callsPerFrame": {
+        "fillText": 0,
+        "strokeText": 0,
+        "measureText": 0,
+        "rect": 0,
+        "lineTo": 0,
+        "drawImage": 1
+      }
+    },
+    {
+      "scale": 1,
+      "zoom": "3.125%",
+      "variant": "text-api-off",
+      "medianMs": 0,
+      "p95Ms": 0.10000002384185791,
+      "visibleLabels": 98,
+      "visibleLabelCells": 46676,
+      "visibleFacilities": 102,
+      "visibleFacilityCells": 33875,
+      "callsPerFrame": {
+        "fillText": 0,
+        "strokeText": 0,
+        "measureText": 0,
+        "rect": 0,
+        "lineTo": 0,
+        "drawImage": 1
+      }
+    }
+  ]
+}

@@ -1,3 +1,5 @@
+import { retainImage, touchImage, forgetImage } from '../canvas/image-budget.ts';
+import { requestRaster } from '../canvas/raster.ts';
 import type { Bounds, Cell, CellKey } from '../../models/map.ts';
 import { bounds, cell, key, position } from '../../utils/grid.ts';
 import { PAINTS } from '../../models/map.ts';
@@ -8,14 +10,15 @@ export interface WallGeometry { start: Cell; end: Cell; connectedStart: boolean;
 interface Run { x: number; y: number; width: number; color: string }
 interface Tile { x: number; y: number; layers: Run[][] }
 interface Terrain { tiles: Map<CellKey, Tile>; division: number; site: Set<CellKey>; siteRef: CellKey[]; paint: Floorplan['paint']; floors: Floorplan['floors']; dirty: Set<CellKey> }
-interface Image { canvas: HTMLCanvasElement; bytes: number; key: string; variants: Map<string, Image> }
-const TILE_METERS = 16, MAX_IMAGE_BYTES = 32 * 1024 * 1024;
+interface Image { canvas: HTMLCanvasElement | ImageBitmap; bytes: number; key: string; variants: Map<string, Image> }
+const TILE_METERS = 16;
 let shapes = new WeakMap<CellKey[], Shape>(), wallsCache = new WeakMap<PlanWall[], { division: number; values: Map<PlanWall, WallGeometry> }>(), terrains = new WeakMap<Floorplan, Terrain>();
 let imageVariants = new WeakMap<Run[], Map<string, Image>>();
-const images = new Map<Image, true>(); let imageBytes = 0;
+const images = new Set<Image>();
+let pendingImages = new WeakMap<Run[], Map<string, object>>();
 
 /** 複雑な編集・履歴復元後に派生情報を無効化する。ブラシは通知済みの部分更新を使う。@param brush ブラシ更新済みか @returns なし */
-export function invalidateFloorplanRendering(brush = false): void { if (brush) return; shapes = new WeakMap(); wallsCache = new WeakMap(); terrains = new WeakMap(); imageVariants = new WeakMap(); images.clear(); imageBytes = 0; }
+export function invalidateFloorplanRendering(brush = false): void { if (brush) return; shapes = new WeakMap(); wallsCache = new WeakMap(); terrains = new WeakMap(); imageVariants = new WeakMap(); pendingImages = new WeakMap(); for (const image of images) forgetImage(image); images.clear(); }
 
 /** ブラシ用の敷地所属を取得する。呼び出し元は直接変更しない。@param plan 間取り @returns 敷地のセル集合 */
 export function floorplanSite(plan: Floorplan): Set<CellKey> { const cached = terrains.get(plan); return cached?.division === plan.division && cached.siteRef === plan.site ? cached.site : terrain(plan).site; }
@@ -30,7 +33,7 @@ export function invalidateFloorplanBrush(plan: Floorplan, values: CellKey[], sit
 
 /** 下地ブロックの全倍率画像を解放する。@param tile 変更されたブロック @returns なし */
 function discardTileImages(tile: Tile): void {
-  for (const runs of tile.layers) { const variants = imageVariants.get(runs); if (!variants) continue; for (const image of variants.values()) { images.delete(image); imageBytes -= image.bytes; } variants.clear(); imageVariants.delete(runs); }
+  for (const runs of tile.layers) { pendingImages.delete(runs); const variants = imageVariants.get(runs); if (!variants) continue; for (const image of variants.values()) forgetImage(image); variants.clear(); imageVariants.delete(runs); }
 }
 
 /** ブラシ変更ブロックだけを局所走査して横連続セルへまとめ直す。@param plan 間取り @param cached 索引 @param id ブロック座標 @returns なし */
@@ -125,7 +128,7 @@ function terrain(plan: Floorplan): Terrain {
 /** セルを列順にする。@param a セル @param b セル @returns 比較値 */
 function compareX(a: { x: number }, b: { x: number }): number { return a.x - b.x; }
 
-/** 画面内の下地ブロックを描く。画像は総量32MiB以内で再利用する。@param ctx 描画先 @param plan 間取り @param scale 1m画素 @param ox 原点X @param oy 原点Y @returns なし */
+/** 画面内の下地ブロックを描く。画像は地域と共通の256MiB予算で再利用する。@param ctx 描画先 @param plan 間取り @param scale 1m画素 @param ox 原点X @param oy 原点Y @returns なし */
 export function drawPlanTerrain(ctx: CanvasRenderingContext2D, plan: Floorplan, scale: number, ox: number, oy: number): void {
   const blocks = terrain(plan), span = TILE_METERS * plan.division, view = canvasView(ctx, scale / plan.division, ox, oy, 2), ratio = Math.abs(ctx.getTransform().a) || 1;
   const left = Math.max(0, Math.floor(view.x / span)), top = Math.max(0, Math.floor(view.y / span)), right = Math.min(Math.ceil(plan.cols / TILE_METERS) - 1, Math.floor((view.x + view.width) / span)), bottom = Math.min(Math.ceil(plan.rows / TILE_METERS) - 1, Math.floor((view.y + view.height) / span));
@@ -142,13 +145,32 @@ export function drawPlanTerrain(ctx: CanvasRenderingContext2D, plan: Floorplan, 
       continue;
     }
     if (!image) {
-      const canvas = document.createElement('canvas'), pixels = Math.ceil(TILE_METERS * scale * ratio + ratio); canvas.width = pixels; canvas.height = pixels;
-      const tileContext = canvas.getContext('2d')!; tileContext.setTransform(ratio, 0, 0, ratio, 0, 0); const step = scale / plan.division;
+      const pixels = Math.ceil(TILE_METERS * scale * ratio + ratio), step = scale / plan.division;
+      let waiting = pendingImages.get(runs); if (!waiting) { waiting = new Map(); pendingImages.set(runs, waiting); }
+      if (!waiting.has(imageKey)) {
+        const token = {}, target = variants, pending = waiting; pending.set(imageKey, token);
+        /** 無効化前の画像は破棄し、現在のブロック画像だけを登録する。@param bitmap 完成画像 @returns なし */
+        function complete(bitmap?: ImageBitmap): void {
+          if (pendingImages.get(runs) !== pending || pending.get(imageKey) !== token) { bitmap?.close(); return; } pending.delete(imageKey);
+          if (!bitmap) return; if (imageVariants.get(runs) !== target) { bitmap.close(); return; }
+          const generated: Image = { canvas: bitmap, bytes: pixels * pixels * 4, key: imageKey, variants: target }; target.set(imageKey, generated); rememberImage(generated);
+        }
+        if (!requestRaster(ctx, token, { kind: 'runs', pixels, ratio, step, x: x * span, y: y * span, runs }, complete)) pending.delete(imageKey);
+      }
+      if (waiting.has(imageKey)) { for (const run of runs) { ctx.fillStyle = run.color; ctx.fillRect(ox + run.x * step, oy + run.y * step, run.width * step + .25, step + .25); } continue; }
+      const canvas = document.createElement('canvas'); canvas.width = pixels; canvas.height = pixels;
+      const tileContext = canvas.getContext('2d')!; tileContext.setTransform(ratio, 0, 0, ratio, 0, 0);
       for (const run of runs) { tileContext.fillStyle = run.color; tileContext.fillRect((run.x - x * span) * step, (run.y - y * span) * step, run.width * step + .25, step + .25); }
       image = { canvas, bytes: pixels * pixels * 4, key: imageKey, variants };
-      if (image.bytes <= MAX_IMAGE_BYTES) { variants.set(imageKey, image); images.set(image, true); imageBytes += image.bytes; }
-    } else { images.delete(image); images.set(image, true); }
-    while (imageBytes > MAX_IMAGE_BYTES) { const oldest = images.keys().next().value!; imageBytes -= oldest.bytes; oldest.variants.delete(oldest.key); images.delete(oldest); }
+      variants.set(imageKey, image); rememberImage(image);
+    } else touchImage(image);
     ctx.drawImage(image.canvas, ox + x * TILE_METERS * scale, oy + y * TILE_METERS * scale, image.canvas.width / ratio, image.canvas.height / ratio);
   }
+}
+
+/** 間取りの画像も地域と共通の上限で保持する。@param image 画像 @returns なし */
+function rememberImage(image: Image): void {
+  images.add(image); retainImage(image, image.bytes, dispose);
+  /** 所属と転送画像を解放する。@param なし @returns なし */
+  function dispose(): void { images.delete(image); image.variants.delete(image.key); if (image.canvas instanceof ImageBitmap) image.canvas.close(); }
 }

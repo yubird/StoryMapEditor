@@ -1,3 +1,4 @@
+import { paletteJSON } from '../palette/palette.ts';
 import type { MapDocument } from '../../models/map.ts';
 import { parseDocument } from './files.ts';
 
@@ -7,7 +8,7 @@ const MAX_BYTES = 100 * 1024 * 1024;
 
 /** UTF-8のJSONをgzip圧縮してアプリ専用ファイルにする。@param doc 保存する文書 @returns 圧縮ファイル */
 export async function encodeProject(doc: MapDocument): Promise<Blob> {
-  const json = new Blob([JSON.stringify(doc)]); if (json.size > MAX_BYTES) throw new Error('保存データが100MBを超えています。');
+  const json = new Blob([paletteJSON(doc)]); if (json.size > MAX_BYTES) throw new Error('保存データが100MBを超えています。');
   const compressed = await new Response(json.stream().pipeThrough(new CompressionStream('gzip'))).blob();
   return new Blob([compressed], { type: PROJECT_MIME });
 }

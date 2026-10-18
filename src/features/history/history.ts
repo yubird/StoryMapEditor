@@ -27,10 +27,10 @@ function restore(value: Value, delta: Delta, side: 'before' | 'after'): Value {
 export class History {
   private past: Delta[] = [];
   private future: Delta[] = [];
-  /** 編集前後の差分を履歴に積む。@param before 編集前文書 @param after 編集後文書 @returns なし */
-  record(before: MapDocument, after: MapDocument): void {
-    const delta = difference(before, after); if (!delta) return;
-    this.past.push(delta); if (this.past.length > 40) this.past.shift(); this.future = [];
+  /** 編集前後の差分を履歴に積む。@param before 編集前文書 @param after 編集後文書 @returns 変更を記録したか */
+  record(before: MapDocument, after: MapDocument): boolean {
+    const delta = difference(before, after); if (!delta) return false;
+    this.past.push(delta); if (this.past.length > 40) this.past.shift(); this.future = []; return true;
   }
   /** 一つ前の状態へ戻す。@param doc 現在文書 @returns 復元文書 */
   undo(doc: MapDocument): MapDocument { const previous = this.past.pop(); if (!previous) return doc; this.future.push(previous); return restore(doc, previous, 'before') as MapDocument; }

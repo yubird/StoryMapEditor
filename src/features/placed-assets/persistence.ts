@@ -33,7 +33,7 @@ function readCells(value: unknown, doc: Pick<MapDocument, 'cols' | 'rows' | 'div
 }
 /** 必須の出入り口を検証する。@param value 保存値 @param facility 施設 @param n 分割数 @returns 出入り口一覧 */
 function readEntrances(value: unknown, facility: Facility, n: number): FacilityEntrance[] {
-  if (!Array.isArray(value) || value.length < 1 || value.length > 4) throw new Error('施設の出入り口数が不正です。');
+  if (!Array.isArray(value) || value.length > 4) throw new Error('施設の出入り口数が不正です。');
   const result: FacilityEntrance[] = [];
   for (const item of value) {
     const entry = object(item);
@@ -52,5 +52,6 @@ export function parsePlacedAsset(value: unknown, doc: Pick<MapDocument, 'cols' |
   if (f.kind !== 'facility' && f.kind !== 'station') throw new Error('施設の種類が不正です。');
   for (const value of cells) { const p = cell(value); integer(origin.X * doc.division + origin.SX + p.x, 0, doc.cols * doc.division - 1); integer(origin.Y * doc.division + origin.SY + p.y, 0, doc.rows * doc.division - 1); }
   const facility: Facility = { ...readWriting(f.writing), id: text(f.id), kind: f.kind, name: text(f.name), origin, cells, brushed: f.brushed, appeared: f.appeared, label: readPoint(f.label, doc, true), fontSize: integer(f.fontSize, 8, 72), entrances: [] };
+  if (f.paletteId !== undefined) { if (typeof f.paletteId !== 'string' || !f.paletteId || typeof f.fillColor !== 'string' || !/^#[0-9a-f]{6}$/i.test(f.fillColor)) throw new Error('施設のパレット参照が不正です。'); facility.paletteId = f.paletteId; facility.fillColor = f.fillColor; }
   facility.entrances = readEntrances(f.entrances, facility, doc.division); return facility;
 }

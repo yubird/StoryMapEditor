@@ -1,0 +1,31 @@
+import { test, expect, type Page } from '@playwright/test';
+/** 両モードの画像生成と変更直後の古い画像破棄を確認する。@param fixture 画面 @returns 完了 */
+async function workerCase({ page }: { page: Page }): Promise<void> {
+  await page.goto('/'); const result = await page.evaluate(checkRaster);
+  expect(result.events).toContain('map'); expect(result.events).toContain('runs'); expect(result.mapPixel).toEqual([180, 198, 231]); expect(result.planPixel).toEqual([180, 198, 231]); expect(result.reused).toBe(true); expect(result.fallbackPixel).toEqual([226,239,217]);
+}
+/** 実画面と同じWorker経路で直後に形状を変更し、最新画像の画素を読む。@param なし @returns 画像と再利用結果 */
+async function checkRaster() {
+  const renderPath = '/src/features/canvas/render.ts', mapPath = '/src/features/map/document.ts', blockPath = '/src/features/canvas/map-blocks.ts', planPath = '/src/features/floorplan/document.ts', cachePath = '/src/features/floorplan/render-cache.ts', rasterPath = '/src/features/canvas/raster.ts';
+  const { drawDocument } = await import(renderPath), { createDocument, addFacility } = await import(mapPath), { invalidateMapCell } = await import(blockPath), { createFloorplan } = await import(planPath), { drawPlanTerrain, invalidateFloorplanBrush, floorplanSite } = await import(cachePath), { rasterIdle, requestRaster } = await import(rasterPath);
+  const canvas = document.createElement('canvas'); canvas.id = 'map-canvas'; canvas.width = 128; canvas.height = 128; document.body.append(canvas); const ctx = canvas.getContext('2d')!, events: string[] = [];
+  /** Worker完了の種類を記録する。@param event 通知 @returns なし */
+  function completed(event: Event): void { const kind = (event as CustomEvent).detail?.kind; if (kind) events.push(kind); }
+  /** 内部画素を読む。@param なし @returns RGB */
+  function pixel(): number[] { return Array.from(ctx.getImageData(4, 4, 1, 1).data).slice(0, 3); }
+  window.addEventListener('render-cache-ready', completed);
+  try {
+    const doc = createDocument(16, 16); doc.paint['0,0'] = 'forest'; drawDocument(ctx, doc, 32, 0, 0, true);
+    doc.paint['0,0'] = 'water'; invalidateMapCell(doc, '0,0'); drawDocument(ctx, doc, 32, 0, 0, true); await rasterIdle(); drawDocument(ctx, doc, 32, 0, 0, true); const mapPixel = pixel();
+    const facility = addFacility(doc, 5, 5), plan = createFloorplan(doc, facility, false); plan.entrances = []; plan.paint['0,0'] = 'forest'; drawPlanTerrain(ctx, plan, 32, 0, 0);
+    plan.paint['0,0'] = 'water'; invalidateFloorplanBrush(plan, ['0,0'], floorplanSite(plan)); drawPlanTerrain(ctx, plan, 32, 0, 0); await rasterIdle(); ctx.clearRect(0, 0, 128, 128); drawPlanTerrain(ctx, plan, 32, 0, 0); const planPixel = pixel(), before = events.length;
+    drawDocument(ctx, doc, 32, 0, 0, true); drawPlanTerrain(ctx, plan, 32, 0, 0); await rasterIdle();
+    const reused = before === events.length;
+    requestRaster(ctx, {}, { kind: 'runs', pixels: -1, ratio: 1, step: 1, x: 0, y: 0, runs: [] }, ignored); await rasterIdle();
+    doc.paint['0,0'] = 'forest'; invalidateMapCell(doc, '0,0'); drawDocument(ctx, doc, 32, 0, 0, true);
+    return { events, mapPixel, planPixel, reused, fallbackPixel: pixel() };
+    /** 障害時の完了を受け取る。@param image 完成画像 @returns なし */
+    function ignored(image?: ImageBitmap): void { image?.close(); }
+  } finally { window.removeEventListener('render-cache-ready', completed); canvas.remove(); }
+}
+test('地域と間取りでWorker画像生成・旧世代破棄・再利用・障害時の同期復帰', workerCase);
