@@ -38,7 +38,7 @@ import { decorateTools } from '../components/tool-icons.ts';
 import { eraserControls, type EraseTarget } from '../components/eraser-controls.ts';
 import { VIEW_MARGIN } from '../features/canvas/viewport.ts';
 import { terrainPalette, railwayPalette, placementPalette } from '../components/environment-tools.ts';
-import { isEnvironmentTool, paintEnvironment } from '../features/brush/environment.ts';
+import { eraseEnvironment, isEnvironmentTool, paintEnvironment } from '../features/brush/environment.ts';
 import { FloorplanEditor, PLAN_PALETTE } from '../features/floorplan/editor.ts';
 import { drawFloorplan, drawLevelConnections, drawRoomPreview, drawRoomRegion } from '../features/floorplan/render.ts';
 import './style.css';
@@ -124,7 +124,7 @@ class Editor {
   private renderFrame: number | null = null;
   private renderedViewport = '';
   private mapView: { zoom: number; left: number; top: number } | null = null;
-  private eraseTargets = new Set<EraseTarget>(['terrain']);
+  private eraseTargets = new Set<EraseTarget>(['terrain', 'road', 'street']);
   private pan: { x: number; y: number; left: number; top: number; moved: boolean } | null = null;
   private dirty = false;
   private toastTimer: ReturnType<typeof setTimeout> | undefined;
@@ -474,7 +474,7 @@ class Editor {
     element('#erase-controls').hidden = tool !== 'erase' || shape;
     const active = document.querySelector<HTMLButtonElement>(plan ? `[data-plan-tool="${tool}"]` : `[data-tool="${tool}"]`);
     element('#active-tool-name').textContent = shape ? '形状ブラシ（Shiftで消去）' : active?.getAttribute('aria-label') ?? '';
-    element('#erase-targets').innerHTML = eraserControls(plan ? plan.level !== '1階' ? plan.level !== '地下1階' ? ['objects', 'floors', 'walkable', 'walls', 'connections'] : ['objects', 'excavation', 'floors', 'walkable', 'walls', 'connections'] : ['objects', 'terrain', 'tracks', 'track-points', 'site', 'floors', 'walkable', 'walls', 'connections', 'entrance-main', 'entrance-secondary'] : ['terrain', 'tracks', 'track-points', 'directions', 'stairs'], plan ? this.floorplan.eraseTargets : this.eraseTargets);
+    element('#erase-targets').innerHTML = eraserControls(plan ? plan.level !== '1階' ? plan.level !== '地下1階' ? ['objects', 'floors', 'walkable', 'walls', 'connections'] : ['objects', 'excavation', 'floors', 'walkable', 'walls', 'connections'] : ['objects', 'terrain', 'road', 'street', 'tracks', 'track-points', 'site', 'floors', 'walkable', 'walls', 'connections', 'entrance-main', 'entrance-secondary'] : ['terrain', 'road', 'street', 'tracks', 'track-points', 'directions', 'stairs'], plan ? this.floorplan.eraseTargets : this.eraseTargets);
     const size = plan ? this.floorplan.brushSize : this.brushSize, division = plan?.division ?? this.doc.division;
     const slider = element<HTMLInputElement>('#brush-size'); slider.value = String(size);
     const description = `${size} × ${size} 分割セル（基準セルの${size / division}倍の幅）`;
@@ -1071,7 +1071,7 @@ class Editor {
       const value = key(start.x + dx, start.y + dy);
       if (this.tool === 'name-brush') { if (g.erase) this.nameCells.delete(value); else this.nameCells.add(value); }
       else if (this.tool === 'erase') {
-        if (this.eraseTargets.has('terrain')) paintEnvironment(this.doc, value, 'erase');
+        eraseEnvironment(this.doc, value, this.eraseTargets);
         if (this.eraseTargets.has('tracks')) delete this.doc.tracks[value];
         if (this.eraseTargets.has('track-points')) eraseTrackPoint(this.doc, value);
         if (this.eraseTargets.has('directions')) {

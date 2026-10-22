@@ -30,7 +30,7 @@ import type { FixtureMaterialId } from './materials.ts';
 import { VIEW_MARGIN } from '../canvas/viewport.ts';
 import type { EraseTarget } from '../../components/eraser-controls.ts';
 import { terrainPalette, railwayPalette, placementPalette } from '../../components/environment-tools.ts';
-import { isEnvironmentTool, paintEnvironment, type EnvironmentTool } from '../brush/environment.ts';
+import { eraseEnvironment, isEnvironmentTool, paintEnvironment, type EnvironmentTool } from '../brush/environment.ts';
 import { eraseTrackPoint, stationsError, placementError, createPlacementCheck, type PlacementCheck } from '../brush/tracks.ts';
 import { addFacility, facilityCells, recenterFacility } from '../map/document.ts';
 import { landscape } from './environment.ts';
@@ -93,7 +93,7 @@ export class FloorplanEditor {
   selection: Selection = null;
   gesture: Gesture | null = null;
   brushSize = 4;
-  eraseTargets = new Set<EraseTarget>(['terrain']);
+  eraseTargets = new Set<EraseTarget>(['terrain', 'road', 'street']);
   private fixtureTools?: FixtureTools;
   private fixtureMaterials: Record<PlanFixture['kind'], FixtureMaterialId> = { door: 'wood-door', window: 'full-shoji-window', gate: 'wood-gate' };
   editingStation: string | null = null;
@@ -703,7 +703,7 @@ export class FloorplanEditor {
       else if (this.tool === 'dig') { if (this.facility()!.floorplan!.site.includes(value)) site.add(value); else this.gesture!.skipped = true; }
       else if (this.tool === 'site') site.add(value); else if (this.tool === 'site-erase') site.delete(value);
       else if (this.tool === 'erase') {
-        if (this.eraseTargets.has('terrain')) paintEnvironment(plan, value, 'erase');
+        eraseEnvironment(plan, value, this.eraseTargets);
         if (this.eraseTargets.has('objects')) { const item = this.objectAt({ x, y }); if (item) { const index = plan.objects.indexOf(item); plan.objects.splice(index, 1); } }
         if (this.eraseTargets.has('tracks')) delete plan.tracks[value];
         if (this.eraseTargets.has('track-points')) eraseTrackPoint(plan, value);

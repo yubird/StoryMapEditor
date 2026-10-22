@@ -15,3 +15,9 @@ export function paintEnvironment(doc: Pick<MapDocument, 'paint' | 'tracks'> & Pa
   else { paintTerrain(doc, at, tool === 'erase' ? undefined : tool); return; }
   invalidateMapCell(doc, at);
 }
+
+/** 地形・街道・その他の道を独立した消去対象として扱う。@param doc 塗り先 @param at セル @param targets 消去対象 @returns なし */
+export function eraseEnvironment(doc: Parameters<typeof paintEnvironment>[0], at: CellKey, targets: ReadonlySet<string>): void {
+  const paint = doc.paint[at]; if (!paint) return;
+  if (targets.has(paint === 'road' || paint === 'street' ? paint : 'terrain')) paintEnvironment(doc, at, 'erase');
+}
