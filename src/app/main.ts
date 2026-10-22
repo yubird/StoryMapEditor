@@ -132,6 +132,7 @@ class Editor {
   /** 画面のイベントと初期表示を用意する。@param なし @returns 編集画面 */
   constructor() {
     element<HTMLDialogElement>('#loading-dialog').addEventListener('cancel', this.preventLoadingCancel.bind(this));
+    document.addEventListener('pen-brush-change', this.refreshPen.bind(this));
     document.addEventListener('focusin', this.syncCommandState.bind(this)); document.addEventListener('focusout', this.syncCommandState.bind(this));
     document.addEventListener('click', this.click.bind(this)); document.addEventListener('keydown', this.keyboard.bind(this));
     this.canvas.addEventListener('pointerdown', this.down.bind(this)); this.canvas.addEventListener('pointermove', this.move.bind(this));
@@ -190,14 +191,14 @@ class Editor {
     const result = await this.paletteEditor.open(this.doc.palettes, scope); if (!result) return;
     const before = structuredClone(this.doc); if (result.imported) importPaletteSet(this.doc, result.palettes); else replacePalette(this.doc, scope, result.palettes[scope]); this.commit(before);
   }
-  /** 選択ブラシの閉塞範囲を一操作で塗る。@param at 内側のセル @returns なし */
-  private fillBrush(at: Cell): void {
-    if (this.floorplan.plan()) { this.floorplan.fillBrush(at); return; }
+  /** 選択ブラシの閉塞範囲を一操作で塗る。@param at 内側のセル @param preset ペンから渡す確定セル集合 @returns なし */
+  private fillBrush(at: Cell, preset?: CellKey[]): void {
+    if (this.floorplan.plan()) { this.floorplan.fillBrush(at, preset); return; }
     try {
       const object = this.editingFacility ? this.selected() as Facility : undefined;
       if (this.tool === 'name-brush' && this.editingLabel && !this.nameCells.size) for (const label of this.doc.labels) if (label.id === this.editingLabel) this.nameCells = new Set(label.cells);
       const source = object ? new Set(facilityCells(object, this.doc.division)) : this.tool === 'name-brush' ? new Set(this.nameCells) : undefined;
-      const cells = enclosedFill(at, this.doc.cols * this.doc.division, this.doc.rows * this.doc.division, fillBoundary(this.tool, this.doc, source));
+      const cells = preset ?? enclosedFill(at, this.doc.cols * this.doc.division, this.doc.rows * this.doc.division, fillBoundary(this.tool, this.doc, source));
       if (!cells) { this.message('同じブラシで閉じた範囲の内側をクリックしてください。', true); return; } if (!cells.length) return;
       const before = structuredClone(this.doc);
       if (object) {
@@ -209,6 +210,10 @@ class Editor {
       if (JSON.stringify(before) !== JSON.stringify(this.doc)) this.commit(before); else this.update();
     } catch (error) { this.message((error as Error).message, true); }
   }
+  /** ペン操作の右ペインとプレビューを更新する。@param なし @returns なし */
+  private refreshPen(): void { this.update(); }
+  /** ペンの確定セルを現在のブラシへまとめて反映する。@param cells 塗り範囲 @returns なし */
+  private applyPen(cells: CellKey[]): void { this.fillBrush({x:0,y:0}, cells); }
   /** ブラシ系のパレットボタンか判定する。@param button ボタン @returns 長押しの対象か */
   private lineBrushEligible(button: HTMLButtonElement): boolean {
     const tool = button.dataset.planTool ?? button.dataset.tool;
@@ -221,7 +226,7 @@ class Editor {
     const shape = plan ? this.floorplan.editingObject ?? this.floorplan.editingStation : this.editingFacility;
     if (!(shape || isEnvironmentTool(tool) || ['stairs', 'stairs-erase', 'name-brush', 'site', 'site-erase', 'dig', 'fill', 'walkable'].includes(tool) || tool.startsWith('floor-'))) return null;
     const aligned = !plan && (tool === 'stairs' || tool === 'stairs-erase');
-    return { key: `${plan ? plan.id : 'map'}:${shape ? `shape:${shape}` : tool}`, size: aligned ? view.division : plan ? this.floorplan.brushSize : this.brushSize, cols: view.cols * view.division, rows: view.rows * view.division, step: this.scale() / view.division, ox: 32 + VIEW_MARGIN - this.stage.scrollLeft, oy: 32 + VIEW_MARGIN - this.stage.scrollTop, color: tool === 'erase' || tool.endsWith('-erase') || tool === 'fill' ? '#cf4e4e' : PAINTS[tool as keyof typeof PAINTS]?.color ?? '#479663', aligned, fill: shape || Object.hasOwn(PAINTS, tool) || ['track', 'track-double', 'site', 'walkable', 'name-brush'].includes(tool) || tool.startsWith('floor-') && tool !== 'floor-erase' ? this.fillBrush.bind(this) : undefined };
+    return { key: `${plan ? plan.id : 'map'}:${shape ? `shape:${shape}` : tool}`, size: aligned ? view.division : plan ? this.floorplan.brushSize : this.brushSize, cols: view.cols * view.division, rows: view.rows * view.division, step: this.scale() / view.division, ox: 32 + VIEW_MARGIN - this.stage.scrollLeft, oy: 32 + VIEW_MARGIN - this.stage.scrollTop, color: tool === 'erase' || tool.endsWith('-erase') || tool === 'fill' ? '#cf4e4e' : PAINTS[tool as keyof typeof PAINTS]?.color ?? '#479663', aligned, apply: shape || Object.hasOwn(PAINTS, tool) || ['track', 'track-double', 'site', 'walkable', 'name-brush'].includes(tool) || tool.startsWith('floor-') && tool !== 'floor-erase' ? this.applyPen.bind(this) : undefined, fill: shape || Object.hasOwn(PAINTS, tool) || ['track', 'track-double', 'site', 'walkable', 'name-brush'].includes(tool) || tool.startsWith('floor-') && tool !== 'floor-erase' ? this.fillBrush.bind(this) : undefined };
   }
   /** メニューとキー操作を共通の編集処理へ渡す。@param action 操作名 @returns なし */
   private menuAction(action: EditorCommand): void {
@@ -389,7 +394,7 @@ class Editor {
     element('#operation-note').textContent = plan?.level === '地下1階' ? '「掘る」で1階敷地内の空間を広げ、「埋める」で壁・戸・床を含めて埋めます。残っている階段・梯子と出口の範囲は埋められません。壁は掘った空間の内側・境界にドラッグして描き、戸は壁上でドラッグして配置します。階段・梯子を選択して撤去できます。最後の接続を撤去すると、警告の確認後に地下構造をすべて削除します。操作ペインの「1階」「地下1階」で階層を切り替えます。' : plan && plan.level !== '1階' ? '上層は1階の敷地内で編集します。階段・梯子は上層・下層と平面の向きを選び、隣接階へ接続します。最後の接続撤去で到達不可になる上層が1階分なら確認後に削除、2階分以上なら先に上の階の削除が必要です。「この階を削除」は最上層から使用できます。名称範囲は床や部屋とは独立して設定できます。' : plan ? '敷地・床はブラシで編集。壁・塀はドラッグで描き、選択した終点アンカーで長さを変更。選択・編集でCommand＋ドラッグすると建具も追従して移動。閉塞範囲を「部屋を設定」で登録。Command＋Shift＋室内ドラッグで部屋を移動・コピー。カットは交点で2本に分割。選択・壁・塀ツールでShift＋クリックするとサブガイド1区間を削除。戸・窓は壁、門は塀の上で始点から終点へドラッグして配置。Deleteで選択要素を削除。マップ名をクリックすると戻ります。' : '見出しクリックで行・列選択。Deleteまたは右クリックで削除。選択・編集で施設・駅・名称範囲を通常ドラッグすると分割セル単位で移動。Shift＋クリックで複数選択。Command＋ドラッグで名称だけ移動。右クリック「間取りの編集」で1階を開きます。';
     element('#operation-note').textContent += ' Shift＋クリックで名称範囲・家具・施設・駅を複数選択し、文字サイズ・色を一括設定できます。 名称範囲はクリックで領域を表示し、通常ドラッグで範囲ごと移動、Command＋ドラッグで名称位置だけを調整できます。';
     element<HTMLSelectElement>('#objects').parentElement!.hidden = false;
-    this.updateBrushControls(); if (plan) this.floorplan.update(); else this.inspector(); renderPalette(element('#named-palette-panel'), this.doc, plan ? 'floorplan' : 'map', this.paletteTarget()); this.render();
+    this.updateBrushControls(); if (plan) this.floorplan.update(); else this.inspector(); this.lineBrush.controls(element('#selection-actions')); renderPalette(element('#named-palette-panel'), this.doc, plan ? 'floorplan' : 'map', this.paletteTarget()); this.render();
   }
   /** 表示を左上の基準位置へ戻す。@param なし @returns なし */
   private resetView(): void { this.stage.scrollTo(VIEW_MARGIN, VIEW_MARGIN); this.render(); }

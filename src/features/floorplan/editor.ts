@@ -645,8 +645,8 @@ export class FloorplanEditor {
     } else { this.gesture = { mode: 'paint', before, start: { x: Math.floor(at.x), y: Math.floor(at.y) }, last: { x: Math.floor(at.x), y: Math.floor(at.y) }, fine: event.shiftKey }; this.stroke(this.gesture.start); }
     if (this.gesture) (event.currentTarget as HTMLCanvasElement).setPointerCapture(event.pointerId); this.host.refresh(this.gesture?.mode === 'paint' && this.partialBrush());
   }
-  /** 同じブラシで閉じた範囲を一括で塗り、全体を一つの履歴にする。@param at 内側の分割セル @returns なし */
-  fillBrush(at: Cell): void {
+  /** 同じブラシで閉じた範囲を一括で塗り、全体を一つの履歴にする。@param at 内側の分割セル @param preset ペンから渡す確定セル集合 @returns なし */
+  fillBrush(at: Cell, preset?: CellKey[]): void {
     const plan = this.plan(); if (!plan) return; const before = editSnapshot(this.host.document(), this.activeId!), oldNames = new Set(this.nameCells);
     try {
       const object = this.editingObject ? this.objectById(this.editingObject) : undefined, station = this.editingStation ? this.stationById(this.editingStation) : undefined;
@@ -656,7 +656,7 @@ export class FloorplanEditor {
       else if (this.tool === 'site') source = new Set(plan.site);
       else if (this.tool === 'walkable') source = new Set(plan.walkable);
       else if (this.tool === 'name-brush') { if (this.editingLabel && !this.nameCells.size) for (const label of plan.labels ?? []) if (label.id === this.editingLabel) this.nameCells = new Set(label.cells); source = this.nameCells; }
-      const cells = enclosedFill(at, plan.cols * plan.division, plan.rows * plan.division, fillBoundary(this.tool, plan, source));
+      const cells = preset ?? enclosedFill(at, plan.cols * plan.division, plan.rows * plan.division, fillBoundary(this.tool, plan, source));
       if (!cells) throw new Error('同じブラシで閉じた範囲の内側をクリックしてください。'); if (!cells.length) return;
       if (object || station) {
         const item = object ?? station!, candidate = { ...item, cells: filledShape(item.cells, position(item.origin, plan.division), cells) };
