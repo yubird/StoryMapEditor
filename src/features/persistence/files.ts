@@ -1,3 +1,4 @@
+import { readDirectionAppearance } from '../directions/appearance.ts';
 import { preparePalette } from '../palette/palette.ts';
 import { readRangeAppearance } from '../labels/appearance.ts';
 import { readWriting } from '../labels/writing.ts';
@@ -83,19 +84,19 @@ export function parseDocument(source: string): MapDocument {
     for (const item of raw.directions) {
       const m = object(item), id = text(m.id), name = text(m.name).trim();
       if (!id || !name || typeof m.warning !== 'boolean' || ids.has(id)) throw new Error('行き先の名前・警告・IDが不正です。');
-      ids.add(id); doc.directions.push({ id, name, position: readPoint(m.position, doc, true), warning: m.warning });
+      ids.add(id); doc.directions.push({ ...readDirectionAppearance(m), id, name, position: readPoint(m.position, doc, true), warning: m.warning });
     }
   }
   refreshDirectionWarnings(doc);
   const stationIssue = stationsError(doc); if (stationIssue) throw new Error(stationIssue);
   return doc;
 }
-/** Blobをファイルとして書き出す。@param blob ファイル内容 @param filename 保存名 @returns 保存完了、キャンセルならfalse */
-export async function download(blob: Blob, filename: string): Promise<boolean> {
+/** Blobをファイルとして書き出す。@param blob ファイル内容 @param filename 保存名 @param project 文書の保存方式 @returns 保存完了、キャンセルならfalse */
+export async function download(blob: Blob, filename: string, project?: 'save' | 'save-as'): Promise<boolean> {
   if (window.desktop) {
     const bytes = new Uint8Array(await blob.arrayBuffer()); let binary = '';
     for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
-    return window.desktop.saveFile(btoa(binary), filename, blob.type === 'application/x-storymap-palette' ? 'smepalette' : blob.type === 'image/png' ? 'png' : blob.type === 'application/zip' ? 'zip' : 'storymap');
+    return window.desktop.saveFile(btoa(binary), filename, blob.type === 'application/x-storymap-palette' ? 'smepalette' : blob.type === 'image/png' ? 'png' : blob.type === 'application/zip' ? 'zip' : 'storymap', project);
   }
   const url = URL.createObjectURL(blob), anchor = document.createElement('a'); anchor.href = url; anchor.download = filename; anchor.click();
   /** 一時URLを解放する。@param なし @returns なし */

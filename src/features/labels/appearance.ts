@@ -1,3 +1,4 @@
+import { subtitleField, readSubtitle } from './subtitle.ts';
 import { paletteField, paletteColor, type PaletteScope } from '../palette/palette.ts';
 import type { Field } from '../../components/dialog.ts';
 import type { MapDocument, NameRange } from '../../models/map.ts';
@@ -5,23 +6,24 @@ import { validObjectColor } from '../placed-assets/objects.ts';
 import { shapePaths } from '../canvas/shape-paths.ts';
 import { outline } from '../canvas/render.ts';
 
-export type RangeAppearance = Pick<NameRange, 'paletteId' | 'showRange' | 'fillColor' | 'translucent'>;
+export type RangeAppearance = Pick<NameRange, 'paletteId' | 'showRange' | 'fillColor' | 'translucent' | 'subtitle'>;
 /** 名称範囲の表示と名前付き色を選択する。@param label 現在の範囲 @param doc 文書 @param scope モード @param nameField 空欄時にパレット名を補う名称欄 @returns 入力欄 */
 export function rangeAppearanceFields(label: RangeAppearance | undefined, doc: MapDocument, scope: PaletteScope, nameField = 'name'): Field[] {
   return [
-    { id: 'showRange', label: '範囲を常に表示', type: 'checkbox', value: String(label?.showRange ?? false) },
+    subtitleField(label?.subtitle),
+    { id: 'showRange', label: '範囲を常に表示', type: 'checkbox', value: String(label ? label.showRange ?? false : true) },
     { ...paletteField(doc, scope, label?.paletteId), paletteNameTarget: nameField },
-    { id: 'translucent', label: '半透明', type: 'checkbox', value: String(label?.translucent ?? true) },
+    { id: 'translucent', label: '半透明', type: 'checkbox', value: String(label ? label.translucent ?? true : false) },
   ];
 }
 /** 選択パレットから範囲の表示設定を取得する。@param values 入力値 @param doc 文書 @param scope モード @returns 表示設定 */
 export function rangeAppearanceValues(values: Record<string, string>, doc: MapDocument, scope: PaletteScope): RangeAppearance {
   const entry = paletteColor(doc, scope, values.paletteId);
-  return { paletteId: entry.id, showRange: values.showRange === 'true', fillColor: entry.color, translucent: values.translucent === 'true' };
+  return { subtitle: values.subtitle?.trim() ?? '', paletteId: entry.id, showRange: values.showRange === 'true', fillColor: entry.color, translucent: values.translucent === 'true' };
 }
 /** 表示設定を保存データから検証する。省略時は従来表示を保つ。@param raw 保存属性 @returns 保存済みの表示設定 */
 export function readRangeAppearance(raw: Record<string, unknown>): RangeAppearance {
-  const result: RangeAppearance = {};
+  const result: RangeAppearance = readSubtitle(raw.subtitle);
   if (raw.paletteId !== undefined) { if (typeof raw.paletteId !== 'string' || !raw.paletteId) throw new Error('パレット参照が不正です。'); result.paletteId = raw.paletteId; }
   for (const field of ['showRange', 'translucent'] as const) if (raw[field] !== undefined) {
     if (typeof raw[field] !== 'boolean') throw new Error('名称範囲の表示設定が不正です。'); result[field] = raw[field];

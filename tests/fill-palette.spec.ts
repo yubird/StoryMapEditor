@@ -118,3 +118,17 @@ async function paletteFiles({ page }: { page: Page }): Promise<void> {
   await page.getByRole('button', { name: '戻す', exact: true }).click(); expect(parseDocument(JSON.stringify(await saved(page)))).toEqual(doc);
 }
 test('パレットセットのエクスポート・警告・両モード仮インポート・取消・確定・Undo', paletteFiles);
+/** 並べ替えの標準固定・入力保持・取消・参照維持・保存を両モードで確認する。@param fixture 画面 @returns 完了 */
+async function reorderColors({page}:{page:Page}):Promise<void>{
+  for(const scope of ['map','floorplan'] as const){
+    const doc=createDocument(),facility=addFacility(doc,2,2);facility.floorplan=createFloorplan(doc,facility,false);facility.floorplan.site=rectangle({x:0,y:0},{x:47,y:47});facility.floorplan.entrances=[];applyPalette(doc,scope,scope==='map'?facility:makeObject('landscape',2,2,4),'standard');doc.palettes![scope].push({id:'a',name:'A',color:'#112233'},{id:'b',name:'B',color:'#445566'},{id:'c',name:'C',color:'#778899'});
+    if(scope==='map')applyPalette(doc,scope,facility,'b');else{const item=makeObject('landscape',2,2,4);facility.floorplan.objects.push(item);applyPalette(doc,scope,item,'b');}
+    await load(page,doc);if(scope==='floorplan'){await page.locator('#objects').selectOption(`facility:${facility.id}`);await page.getByRole('button',{name:'間取りの編集',exact:true}).click();}
+    await page.getByRole('button',{name:'カラーパレットを表示',exact:true}).click();let dialog=page.getByRole('dialog');await expect(dialog.locator('.palette-row').first().locator('button')).toHaveCount(0);await expect(dialog.locator('[data-palette-id=a] [data-palette-move=up]')).toBeDisabled();await expect(dialog.locator('[data-palette-id=c] [data-palette-move=down]')).toBeDisabled();
+    await dialog.locator('[data-palette-id=b] [name=name]').fill('変更B');await dialog.locator('[data-palette-id=b] [name=color]').fill('#abcdef');await dialog.locator('[data-palette-id=b] [data-palette-move=up]').click();await expect(dialog.locator('.palette-row').nth(1)).toHaveAttribute('data-palette-id','b');await expect(dialog.locator('[data-palette-id=b] [name=name]')).toHaveValue('変更B');await dialog.getByRole('button',{name:'キャンセル',exact:true}).click();
+    await page.getByRole('button',{name:'カラーパレットを表示',exact:true}).click();dialog=page.getByRole('dialog');await expect(dialog.locator('.palette-row').nth(1)).toHaveAttribute('data-palette-id','a');await dialog.locator('[data-palette-id=b] [data-palette-move=down]').click();await dialog.getByRole('button',{name:'確定',exact:true}).click();const result=await saved(page);expect(result.palettes[scope].map(paletteId)).toEqual(['standard','a','c','b']);expect(scope==='map'?result.facilities[0].paletteId:result.facilities[0].floorplan.objects[0].paletteId).toBe('b');await page.locator('#undo').click();expect((await saved(page)).palettes[scope].map(paletteId)).toEqual(['standard','a','b','c']);
+  }
+  /** 色IDを取得する。@param entry 色 @returns ID */
+  function paletteId(entry:{id:string}):string{return entry.id;}
+}
+test('両モードのパレットを↑↓で並べ替え、標準色と割り当てを維持',reorderColors);

@@ -1,0 +1,4 @@
+/** 新規作成時の文字サイズ。モード別に独立して変更でき、保存済みのサイズは上書きしない。 */
+export const DEFAULT_FONT_SIZE = { map: 20, floorplan: 20 } as const;
+/** 名称に対する補足文字のサイズ比。 */
+export const SUBTITLE_SCALE = .6;

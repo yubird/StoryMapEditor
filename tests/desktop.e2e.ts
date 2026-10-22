@@ -23,6 +23,12 @@ function approveSave({ dialog }: typeof import('electron'), path: string): void 
   }
   dialog.showSaveDialog = approved;
 }
+/** 通常保存がダイアログを開いたら失敗させる。@param electron Electron API @returns なし */
+function rejectSaveDialog({ dialog }: typeof import('electron')): void {
+  /** 予期しないダイアログを検出する。@param なし @returns 失敗 */
+  async function unexpected(): Promise<Electron.SaveDialogReturnValue> { throw new Error('上書き保存でダイアログが開きました。'); }
+  dialog.showSaveDialog = unexpected;
+}
 /** パレット専用の保存形式・保存名を検証して一時ファイルへ出力する。@param electron Electron API @param path 保存先 @returns なし */
 function approvePaletteSave({ dialog }: typeof import('electron'), path: string): void {
   /** パレット用の保存ダイアログへ保存先を返す。@param args ダイアログ引数 @returns 保存先 */
@@ -96,6 +102,8 @@ async function nativeWorkflow(): Promise<void> {
     const directory = await mkdtemp(join(tmpdir(), 'storymap-editor-')), path = join(directory, 'native.storymap');
     await application.evaluate(approveSave, path); await application.evaluate(invokeMenu, 'save'); await expect(page.locator('#status')).toContainText('保存ファイルを書き出しました');
     const bytes = await readFile(path); expect([...bytes.subarray(0, 2)]).toEqual([31, 139]); const doc = JSON.parse(gunzipSync(bytes).toString('utf8'));  expect(Object.keys(doc.paint)).toHaveLength(16); await expect(page.locator('#map-name')).not.toContainText('•');
+    await application.evaluate(cancelSave); await application.evaluate(invokeMenu, 'save-as'); await page.waitForTimeout(100);
+    await application.evaluate(rejectSaveDialog);
     await page.getByRole('button', { name: '施設を置く／ドラッグ', exact: true }).click(); await page.locator('#map-canvas').click({ position: { x: 120, y: 120 } });
     await application.evaluate(invokeMenu, 'copy'); await expect(page.locator('#status')).toContainText('コピーしました'); await application.evaluate(invokeMenu, 'paste'); await expect(page.locator('#status')).toContainText('貼り付け先'); await page.locator('#map-canvas').click({ position: { x: 240, y: 120 } }); await expect(page.locator('#status')).toContainText('複製しました'); await application.evaluate(invokeMenu, 'undo');
     await page.locator('#map-canvas').click({ position: { x: 120, y: 120 } });
@@ -106,7 +114,12 @@ async function nativeWorkflow(): Promise<void> {
     await page.getByRole('button', { name: '畳', exact: true }).click(); await page.locator('#map-canvas').click({ position: { x: 100, y: 100 } });
     await page.getByRole('button', { name: '保存', exact: true }).click(); await expect(page.locator('#map-name')).not.toContainText('•');
     const project = JSON.parse(gunzipSync(await readFile(path)).toString('utf8')); expect(project.facilities[0].floorplan.site).toHaveLength(1024); expect(Object.keys(project.facilities[0].floorplan.floors)).toHaveLength(16);
+    const alternate = join(directory, 'alternate.storymap'); await application.evaluate(approveSave, alternate); await application.evaluate(invokeMenu, 'save-as'); await expect(page.locator('#status')).toContainText('保存ファイルを書き出しました'); await expect.poll(readAlternate).toBe(true);
+    /** 別名保存の完了を確認する。@param なし @returns ファイルが読めるか */
+    async function readAlternate(): Promise<boolean> { try { await readFile(alternate); return true; } catch { return false; } }
+    await application.evaluate(rejectSaveDialog); await application.evaluate(invokeMenu, 'save'); await expect(page.locator('#status')).toContainText('保存ファイルを書き出しました');
     const chooser = page.waitForEvent('filechooser'); await application.evaluate(invokeMenu, 'open'); await (await chooser).setFiles(path); await expect(page.locator('#status')).toContainText('読み込みました');
+    await application.evaluate(invokeMenu, 'save'); await expect(page.locator('#status')).toContainText('保存ファイルを書き出しました');
     await page.locator('#map-canvas').click({ position: { x: 120, y: 120 }, button: 'right' }); await page.locator('#context').getByRole('button', { name: '間取りの編集', exact: true }).click(); await expect(page.locator('#map-name')).toContainText('施設 > 1階'); await page.locator('#stage').evaluate(resetNativeView, VIEW_MARGIN);
     await page.screenshot({ path: 'test-results/desktop.png' });
     await page.getByRole('button', { name: '畳', exact: true }).click(); await page.locator('#map-canvas').click({ position: { x: 132, y: 100 } }); await expect(page.locator('#map-name')).toContainText('•');
@@ -157,8 +170,9 @@ async function nativeRasterWorkflow(): Promise<void> {
   const env: Record<string,string> = {}; for (const [name,value] of Object.entries(process.env)) if (name !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[name] = value;
   const application = await _electron.launch({ executablePath: 'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor', env });
   try {
-    const page = await application.firstWindow(), doc = createDocument(32,32), facility = addFacility(doc,2,2); doc.paint['0,0'] = 'water'; facility.floorplan = createFloorplan(doc, facility, false); facility.floorplan.paint['0,0'] = 'forest'; facility.floorplan.entrances = [];
+    const page = await application.firstWindow(), doc = createDocument(32,32), facility = addFacility(doc,2,2); doc.paint['0,0'] = 'water'; for(let x=0;x<=20;x++)doc.paint[`${x},4`]='street'; facility.floorplan = createFloorplan(doc, facility, false); facility.floorplan.paint['0,0'] = 'forest'; facility.floorplan.entrances = [];
     await page.evaluate(installRasterCounter); await page.locator('#file').setInputFiles({name:'native-worker.storymap',mimeType:'application/x-storymap',buffer:gzipSync(JSON.stringify(doc))}); await expect(page.locator('#status')).toContainText('読み込みました'); await expect.poll(mapImages).toBeGreaterThan(0);
+    await page.getByRole('button',{name:'ルート探索',exact:true}).click(); await page.locator('#map-canvas').click({position:{x:36,y:68}}); await page.locator('#map-canvas').click({position:{x:196,y:68}}); await expect(page.locator('#selection-info')).toContainText('行程 40m'); await page.getByRole('button',{name:'ルート探索を解除',exact:true}).click();
     await page.locator('#objects').selectOption(`facility:${facility.id}`); await page.getByRole('button',{name:'間取りの編集',exact:true}).click(); await expect.poll(runImages).toBeGreaterThan(0);
     /** 地域画像の完成を読む。@param なし @returns 完成数 */
     async function mapImages():Promise<number>{return page.evaluate(nativeRasterCount);}

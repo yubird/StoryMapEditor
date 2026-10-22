@@ -4,7 +4,7 @@ import { ToolTooltip } from './tool-tooltip.ts';
 const assets = import.meta.glob<string>('../assets/tabler/*.svg', { query: '?raw', import: 'default', eager: true });
 const badges: Record<string, string> = { fill: '埋', road: '主', street: '副', 'track-double': '2', 'track-point': '×', direction: '◯' };
 const icons: Record<string, string> = {
-  select: 'pointer', erase: 'eraser', room: 'square-dashed', cut: 'scissors', 'plan-connect': 'link',
+  route: 'route', select: 'pointer', erase: 'eraser', room: 'square-dashed', cut: 'scissors', 'plan-connect': 'link',
   road: 'road', street: 'road', water: 'droplet', forest: 'trees', earth: 'grain', gravel: 'grain', furniture: 'layout-grid', landscape: 'plant', stone: 'wall',
   direction: 'route', 'track-point': 'track', track: 'track', 'track-double': 'track', stairs: 'stairs', facility: 'building-community', station: 'train',
   dig: 'shovel', fill: 'shovel', ladder: 'ladder', 'level-stairs': 'stairs', site: 'border-outer', 'floor-wood': 'texture', 'floor-tatami': 'border-all', 'floor-earth': 'grain', 'floor-stone': 'wall', walkable: 'walk',
@@ -15,7 +15,8 @@ const icons: Record<string, string> = {
 export function decorateTools(): void {
   const tooltip = new ToolTooltip();
   for (const command of COMMANDS) {
-    const button = document.querySelector<HTMLButtonElement>(`.header-actions [data-action="${command.id}"]`)!;
+    const button = document.querySelector<HTMLButtonElement>(`.header-actions [data-action="${command.id}"]`);
+    if (!button) continue;
     button.innerHTML = assets[`../assets/tabler/${command.icon}.svg`]; button.setAttribute('aria-label', command.name);
     button.dataset.tooltip = command.name; button.dataset.tooltipDetail = command.shortcut; button.classList.add('icon-tool'); tooltip.attach(button);
   }

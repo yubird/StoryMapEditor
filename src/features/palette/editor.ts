@@ -19,13 +19,13 @@ export class PaletteEditor {
   private entries: PaletteColor[] = [];
   private resolver: ((entries: PaletteEditResult | null) => void) | null = null;
   /** 編集画面を準備する。@param なし @returns 編集画面 */
-  constructor() { this.input.type = 'file'; this.input.accept = `.${PALETTE_EXTENSION}`; this.input.hidden = true; this.input.dataset.paletteFile = ''; this.input.addEventListener('change', this.importFile.bind(this)); this.dialog.className = 'palette-editor'; this.dialog.addEventListener('click', this.remove.bind(this)); this.dialog.addEventListener('cancel', this.cancel.bind(this)); document.body.append(this.dialog); }
+  constructor() { this.input.type = 'file'; this.input.accept = `.${PALETTE_EXTENSION}`; this.input.hidden = true; this.input.dataset.paletteFile = ''; this.input.addEventListener('change', this.importFile.bind(this)); this.dialog.className = 'palette-editor'; this.dialog.addEventListener('click', this.remove.bind(this)); this.dialog.addEventListener('click', this.move.bind(this)); this.dialog.addEventListener('cancel', this.cancel.bind(this)); document.body.append(this.dialog); }
   /** コピーしたパレットを編集し、確定時だけ返す。@param palettes 両モードの色定義 @param scope 現在のモード @returns 編集結果、取消時はnull */
   open(palettes: Palettes, scope: PaletteScope): Promise<PaletteEditResult | null> {
     this.palettes = structuredClone(palettes); this.scope = scope; this.imported = false; this.entries = this.palettes[scope]; this.status.textContent = ''; this.dialog.replaceChildren();
     const heading = document.createElement('h2'); heading.textContent = `カラーパレット — ${scope === 'map' ? '地域' : '間取り'}`;
     const form = document.createElement('form'); form.append(heading, paletteList(this.entries, undefined, true));
-    const note = document.createElement('p'); note.textContent = '標準色の名称は固定です。その他の名称と各色を編集できます。変更はこのモードで使用中の要素すべてに反映されます。標準色以外は×で削除でき、使用箇所は標準色へ戻ります。最大20色。'; form.append(note);
+    const note = document.createElement('p'); note.textContent = '標準色の名称は固定です。その他の名称と各色を編集できます。変更はこのモードで使用中の要素すべてに反映されます。標準色の位置は固定です。追加した色は↑↓で並べ替え、×で削除でき、使用箇所は標準色へ戻ります。最大20色。'; form.append(note);
     const add = document.createElement('button'); add.type = 'button'; add.dataset.paletteAdd = ''; add.textContent = '色を追加'; add.disabled = this.entries.length >= 20; add.addEventListener('click', this.add.bind(this)); form.append(add);
     const footer = document.createElement('div'); footer.className = 'dialog-actions palette-file-actions';
     const load = document.createElement('button'); load.type = 'button'; load.textContent = 'インポート'; load.addEventListener('click', this.chooseImport.bind(this));
@@ -59,6 +59,20 @@ export class PaletteEditor {
     const remaining: PaletteColor[] = []; for (const entry of this.entries) if (entry.id !== button.dataset.paletteRemove) remaining.push(entry); this.entries = remaining;
     this.dialog.querySelector('.palette-list')!.replaceWith(paletteList(this.entries, undefined, true));
     this.dialog.querySelector<HTMLButtonElement>('[data-palette-add]')!.disabled = this.entries.length >= 20;
+  }
+  /** 標準色を固定し、入力値とIDを保ったまま隣の行と入れ替える。@param event 移動ボタン @returns なし */
+  private move(event: MouseEvent): void {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-palette-move]'); if (!button || button.disabled || this.busy) return;
+    const row = button.closest<HTMLElement>('.palette-row')!, list = row.parentElement!, rows = [...list.children], index = rows.indexOf(row), up = button.dataset.paletteMove === 'up', next = index + (up ? -1 : 1);
+    if (index < 1 || next < 1 || next >= rows.length) return;
+    if (up) list.insertBefore(row, rows[next]); else list.insertBefore(rows[next], row);
+    this.entries = this.values();
+    const reordered = [...list.children];
+    for (let i = 1; i < reordered.length; i++) {
+      reordered[i].querySelector<HTMLButtonElement>('[data-palette-move=up]')!.disabled = i === 1;
+      reordered[i].querySelector<HTMLButtonElement>('[data-palette-move=down]')!.disabled = i === reordered.length - 1;
+    }
+    if (button.disabled) row.querySelector<HTMLButtonElement>(up ? '[data-palette-move=down]' : '[data-palette-move=up]')!.focus();
   }
   /** インポートの影響を警告し、続行時にファイル選択を開く。@param なし @returns 操作完了 */
   private async chooseImport(): Promise<void> {

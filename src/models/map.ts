@@ -8,10 +8,11 @@ export type CellKey = `${number},${number}`;
 export type Paint = 'road' | 'street' | 'water' | 'forest' | 'earth' | 'stone' | 'gravel';
 export type StairDirection = 'horizontal' | 'vertical';
 export interface Track { kind: 'single' | 'double'; point?: boolean }
-export interface DirectionMarker { id: string; name: string; position: GridPoint; warning: boolean }
+export interface DirectionMarker { writing?: Writing; showLabel?: boolean; fontSize?: number; labelSide?: Edge; id: string; name: string; position: GridPoint; warning: boolean }
 export interface FacilityEntrance { side: Edge; x: number; y: number; automatic: boolean }
 import type { Writing } from '../features/labels/writing.ts';
 export interface Facility {
+  subtitle?: string;
   paletteId?: string;
   fillColor?: string;
   writing?: Writing;
@@ -28,6 +29,7 @@ export interface Facility {
   entrances: FacilityEntrance[];
 }
 export interface NameRange {
+  subtitle?: string;
   paletteId?: string;
   showRange?: boolean;
   fillColor?: string;
@@ -60,7 +62,7 @@ export interface MapDocument {
 export interface Cell { x: number; y: number }
 export interface Bounds { x: number; y: number; width: number; height: number }
 export type Edge = 'left' | 'right' | 'top' | 'bottom';
-export type Tool = 'select' | Paint | 'erase' | 'facility' | 'station' | 'track' | 'track-double' | 'track-erase' | 'track-point' | 'direction' | 'stairs' | 'stairs-erase' | 'name' | 'name-brush';
+export type Tool = 'route' | 'select' | Paint | 'erase' | 'facility' | 'station' | 'track' | 'track-double' | 'track-erase' | 'track-point' | 'direction' | 'stairs' | 'stairs-erase' | 'name' | 'name-brush';
 export const TRACK_COLOR = '#ffe598';
 export const STATION_COLOR = '#ffc000';
 export const PAINTS: Record<Paint, { name: string; color: string }> = {

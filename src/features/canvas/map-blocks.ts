@@ -1,3 +1,4 @@
+import { stationLabelBounds } from '../placed-assets/station-label.ts';
 import type { Bounds, CellKey, Facility, MapDocument, NameRange } from '../../models/map.ts';
 import { bounds, cell, key, position } from '../../utils/grid.ts';
 
@@ -5,9 +6,10 @@ import { bounds, cell, key, position } from '../../utils/grid.ts';
 export const MAP_BLOCK_SIZE = 32;
 export interface MapBlock {
   x: number; y: number; revision: number; count: number;
+  changes: Map<CellKey, number>;
   paint: MapDocument['paint']; stairs: MapDocument['stairs']; tracks: MapDocument['tracks'];
 }
-interface AssetEntry { item: Facility | NameRange; cells: CellKey[]; length: number; x: number; y: number; labelX: number; labelY: number; area: Bounds }
+interface AssetEntry { textStyle: string; item: Facility | NameRange; cells: CellKey[]; length: number; x: number; y: number; labelX: number; labelY: number; area: Bounds }
 const indexes = new WeakMap<object, MapBlocks>();
 
 /** 画面内のブロックを直接取得し、変更セルだけ索引に反映する。 */
@@ -43,13 +45,13 @@ export class MapBlocks {
     let block = this.blocks.get(id);
     const paint = this.doc.paint[value], stairs = this.doc.stairs[value], tracks = this.doc.tracks[value];
     if (!block && !paint && !stairs && !tracks) return;
-    if (!block) { block = { x, y, revision: 0, count: 0, paint: {}, stairs: {}, tracks: {} }; this.blocks.set(id, block); }
+    if (!block) { block = { x, y, revision: 0, count: 0, changes: new Map(), paint: {}, stairs: {}, tracks: {} }; this.blocks.set(id, block); }
     const occupied = !!(block.paint[value] || block.stairs[value] || block.tracks[value]);
     if (paint) block.paint[value] = paint; else delete block.paint[value];
     if (stairs) block.stairs[value] = stairs; else delete block.stairs[value];
     if (tracks) block.tracks[value] = tracks; else delete block.tracks[value];
     block.count += Number(!!(paint || stairs || tracks)) - Number(occupied);
-    block.revision++;
+    block.revision++; block.changes.set(value, block.revision);
     if (!block.count) this.blocks.delete(id);
   }
   /** 画面に重なるブロックだけ直接取得する。@param area 基準セルでの表示範囲 @returns 非空ブロック */
@@ -64,14 +66,15 @@ export class MapBlocks {
   private syncAssets(): void {
     const seen = new Set<string>();
     for (const item of [...this.doc.facilities, ...this.doc.labels]) {
-      seen.add(item.id); const p = 'origin' in item ? position((item as Facility).origin, this.doc.division) : { x: 0, y: 0 }, label = position(item.label, this.doc.division), old = this.entries.get(item.id);
-      if (old && old.item === item && old.cells === item.cells && old.length === item.cells.length && old.x === p.x && old.y === p.y && old.labelX === label.x && old.labelY === label.y) continue;
+      seen.add(item.id); const p = 'origin' in item ? position((item as Facility).origin, this.doc.division) : { x: 0, y: 0 }, label = position(item.label, this.doc.division), old = this.entries.get(item.id), textStyle = 'kind' in item && item.kind === 'station' ? `${item.name}|${item.subtitle}|${item.fontSize}|${item.writing}` : '';
+      if (old && old.textStyle === textStyle && old.item === item && old.cells === item.cells && old.length === item.cells.length && old.x === p.x && old.y === p.y && old.labelX === label.x && old.labelY === label.y) continue;
       if (old) this.unindex(old);
       const b = bounds(item.cells), n = this.doc.division;
       const area = { x: Math.min(p.x + b.x, label.x - b.width / 2) / n - 1, y: Math.min(p.y + b.y, label.y - b.height / 2) / n - 1,
         width: (Math.max(p.x + b.x + b.width, label.x + b.width / 2) - Math.min(p.x + b.x, label.x - b.width / 2)) / n + 2,
         height: (Math.max(p.y + b.y + b.height, label.y + b.height / 2) - Math.min(p.y + b.y, label.y - b.height / 2)) / n + 2 };
-      const entry: AssetEntry = { item, cells: item.cells, length: item.cells.length, x: p.x, y: p.y, labelX: label.x, labelY: label.y, area }; this.entries.set(item.id, entry);
+      if ('kind' in item && item.kind === 'station') for (const text of stationLabelBounds(item, n)) { const right = Math.max(area.x + area.width, (text.x + text.width) / n + 1), bottom = Math.max(area.y + area.height, (text.y + text.height) / n + 1); area.x = Math.min(area.x, text.x / n - 1); area.y = Math.min(area.y, text.y / n - 1); area.width = right - area.x; area.height = bottom - area.y; }
+      const entry: AssetEntry = { textStyle, item, cells: item.cells, length: item.cells.length, x: p.x, y: p.y, labelX: label.x, labelY: label.y, area }; this.entries.set(item.id, entry);
       for (const id of this.assetBlocks(area)) { let list = this.assets.get(id); if (!list) { list = new Set(); this.assets.set(id, list); } list.add(item); }
     }
     for (const [id, entry] of this.entries) if (!seen.has(id)) { this.unindex(entry); this.entries.delete(id); }
@@ -105,7 +108,7 @@ export function reuseMapBlocks(before: MapDocument, after: MapDocument): boolean
   if (before.facilities.length !== after.facilities.length) return false;
   for (let i = 0; i < before.facilities.length; i++) {
     const left = before.facilities[i], right = after.facilities[i];
-    for (const field of ['id','kind','name','writing','origin','cells','brushed','appeared','paletteId','fillColor','label','fontSize','entrances'] as const) if (left[field] !== right[field]) return false;
+    for (const field of ['id','kind','name','subtitle','writing','origin','cells','brushed','appeared','paletteId','fillColor','label','fontSize','entrances'] as const) if (left[field] !== right[field]) return false;
   }
   const index = indexes.get(before); if (index) { indexes.set(after,index); index.doc = after; } return true;
 }

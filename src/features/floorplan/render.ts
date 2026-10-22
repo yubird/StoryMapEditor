@@ -1,3 +1,4 @@
+import { DEFAULT_FONT_SIZE } from '../labels/defaults.ts';
 import { drawPlanTerrain, drawPlanOutline, planShape, planWallGeometry, canvasView, intersects } from './render-cache.ts';
 import { drawNameRanges } from '../labels/appearance.ts';
 import { drawNameAnchor } from '../labels/resize.ts';
@@ -49,14 +50,14 @@ export function drawFloorplan(ctx: CanvasRenderingContext2D, plan: Floorplan, sc
   if (grid) drawFloorplanReference(ctx, reference, scale, ox, oy);
   drawWalls(ctx, walls, fixtures, n, scale, ox, oy, grid, selected, fixturePreview?.id);
   for (const connection of connections) { const levels = connectionLevels(connection); if (levels.includes(floorNumber(plan))) drawLevelConnections(ctx, [connection], scale, ox, oy, floorNumber(plan) === Math.min(...levels)); }
-  for (const label of plan.labels ?? []) { if (grid && selected === label.id) { outline(ctx, label.cells, scale / plan.division, ox, oy, '#347daa'); drawNameAnchor(ctx, label.cells, scale / plan.division, ox, oy); } drawLabel(ctx, label.name, label.label, label.fontSize, planShape(label.cells).area, plan, scale, ox, oy, label.writing); }
+  for (const label of plan.labels ?? []) { if (grid && selected === label.id) { outline(ctx, label.cells, scale / plan.division, ox, oy, '#347daa'); drawNameAnchor(ctx, label.cells, scale / plan.division, ox, oy); } drawLabel(ctx, label.name, label.label, label.fontSize, planShape(label.cells).area, plan, scale, ox, oy, label.writing, label.subtitle); }
   drawPlacedLabels(ctx, environment, scale, ox, oy);
   for (const station of plan.stations) if (grid && station.id === selected) {
     outlineShape(ctx, station, n, step, ox, oy, '#2c7653'); if (!station.brushed) { const b = bounds(facilityCells(station, n)); ctx.fillStyle = '#2c7653'; ctx.fillRect(ox + (b.x + b.width) * step - 5, oy + (b.y + b.height) * step - 5, 10, 10); }
   }
   for (const room of plan.rooms) {
     if (grid && room.id === selected) drawRoomRegion(ctx, room.cells, scale, n, ox, oy);
-    drawRoomName(ctx, room, scale / n, ox, oy);
+    drawRoomName(ctx, room, scale / n, ox, oy, scale);
   }
   for (const entrance of plan.entrances) if (entrance.x !== null && entrance.y !== null) drawEntranceMarker(ctx, ox + entrance.x * scale, oy + entrance.y * scale, entrance.side, entrance.number, scale);
 }
@@ -114,11 +115,11 @@ export function drawRoomRegion(ctx: CanvasRenderingContext2D, cells: CellKey[], 
   outline(ctx, cells, step, ox, oy, '#288563'); ctx.restore();
 }
 /** 部屋名を範囲内で中心に近いセルへ表示する。@param ctx 描画先 @param room 部屋 @param step 分割セル画素 @param ox 横原点 @param oy 縦原点 @returns なし */
-function drawRoomName(ctx: CanvasRenderingContext2D, room: PlanRoom, step: number, ox: number, oy: number): void {
+function drawRoomName(ctx: CanvasRenderingContext2D, room: PlanRoom, step: number, ox: number, oy: number, scale: number): void {
   if (!room.cells.length) return;
-  const nearest = planShape(room.cells).anchor;
-  ctx.save(); ctx.font = '12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 3; ctx.strokeStyle = '#fffef9'; ctx.fillStyle = '#343e31';
-  drawNameText(ctx, room.name, ox + (nearest.x + .5) * step, oy + (nearest.y + .5) * step, 12, room.writing); ctx.restore();
+  const nearest = planShape(room.cells).anchor, size = DEFAULT_FONT_SIZE.floorplan * scale / 32;
+  ctx.save(); ctx.font = `${size}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 3; ctx.strokeStyle = '#fffef9'; ctx.fillStyle = '#343e31';
+  drawNameText(ctx, room.name, ox + (nearest.x + .5) * step, oy + (nearest.y + .5) * step, size, room.writing); ctx.restore();
 }
 
 /** 階段・梯子を取り付け方向に合わせて描く。接続の下側では上りとして描く。@param ctx 描画先 @param connections 接続 @param scale 1m画素 @param ox 横原点 @param oy 縦原点 @param lowerSide 接続の下側の階を表示するか @param preview プレビューか @param valid 配置可能か @returns なし */

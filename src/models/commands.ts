@@ -3,6 +3,7 @@ export const COMMANDS = [
   { id: 'new', name: '新規マップ', icon: 'file-plus', shortcut: '⌘N', accelerator: 'CmdOrCtrl+N' },
   { id: 'open', name: '開く', icon: 'folder-open', shortcut: '⌘O', accelerator: 'CmdOrCtrl+O' },
   { id: 'save', name: '保存', icon: 'device-floppy', shortcut: '⌘S', accelerator: 'CmdOrCtrl+S' },
+  { id: 'save-as', name: '名前を付けて保存', icon: 'device-floppy', shortcut: '⌘⇧S', accelerator: 'CmdOrCtrl+Shift+S' },
   { id: 'export', name: 'PNG出力', icon: 'photo', shortcut: '⌘⇧E', accelerator: 'CmdOrCtrl+Shift+E' },
   { id: 'undo', name: '戻す', icon: 'arrow-back-up', shortcut: '⌘Z', accelerator: 'CmdOrCtrl+Z' },
   { id: 'redo', name: 'やり直す', icon: 'arrow-forward-up', shortcut: '⌘⇧Z', accelerator: 'CmdOrCtrl+Shift+Z' },

@@ -121,6 +121,7 @@ async function pointWorkflow({ page }: { page: Page }): Promise<void> {
   await eraser(page, ['track-points']); await clickCell(page, 5, 5); result = await saved(page); expect(result.tracks['5,5']).toEqual({ kind: 'double' }); expect(result.facilities[0].kind).toBe('station');
   await page.locator('#undo').click(); expect((await saved(page)).tracks['5,5']?.point).toBe(true); await page.locator('#redo').click();
   await page.getByRole('button', { name: '選択・編集', exact: true }).click(); await page.locator('#map-canvas').click({ position: { x: 140, y: 140 }, button: 'right' }); await page.locator('#context').getByRole('button', { name: '間取りの編集', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: '履歴を破棄して切り替える', exact: true }).click();
   await page.getByRole('button', { name: 'ポイントを上塗り', exact: true }).click(); await clickCell(page, 5, 5); result = await saved(page); expect(result.facilities[1].floorplan!.tracks['5,5']).toEqual({ kind: 'single', point: true });
   await eraser(page, ['track-points']); await clickCell(page, 5, 5); expect((await saved(page)).facilities[1].floorplan!.tracks['5,5']).toEqual({ kind: 'single' });
 }

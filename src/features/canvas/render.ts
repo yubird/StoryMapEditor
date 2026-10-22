@@ -1,3 +1,5 @@
+import { drawDirectionName } from '../directions/appearance.ts';
+import { SUBTITLE_SCALE } from '../labels/defaults.ts';
 import { retainImage, touchImage, forgetImage } from './image-budget.ts';
 import { requestRaster } from './raster.ts';
 import { drawStairs, drawTracks } from './terrain-paint.ts';
@@ -27,17 +29,23 @@ function ellipsis(ctx: CanvasRenderingContext2D, text: string, maxWidth: number)
   const chars = Array.from(text); while (chars.length && ctx.measureText(chars.join('') + '…').width > maxWidth) chars.pop();
   return chars.join('') + '…';
 }
-/** 中央基準のラベルを描く。@param ctx 描画先 @param name 名称 @param p 表示点 @param fontSize サイズ @param b 表示範囲 @param doc マップ @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @param writing 文字方向 @returns なし */
-export function drawLabel(ctx: CanvasRenderingContext2D, name: string, p: GridPoint, fontSize: number, b: Bounds, doc: Pick<MapDocument, 'division'>, scale: number, ox: number, oy: number, writing?: Writing): void {
+/** 中央基準のラベルを描く。@param ctx 描画先 @param name 名称 @param p 表示点 @param fontSize サイズ @param b 表示範囲 @param doc マップ @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @param writing 文字方向 @param subtitle 次行の補足 @param overflow 全文を範囲外へ表示するか @returns なし */
+export function drawLabel(ctx: CanvasRenderingContext2D, name: string, p: GridPoint, fontSize: number, b: Bounds, doc: Pick<MapDocument, 'division'>, scale: number, ox: number, oy: number, writing?: Writing, subtitle?: string, overflow = false): void {
   if (!name || fontSize * scale / 32 < 7) return;
   const at = position(p, doc.division), step = scale / doc.division;
   ctx.font = `500 ${fontSize * scale / 32}px system-ui, sans-serif`;
   const size = fontSize * scale / 32, available = Math.max(0, (writing === 'vertical' ? b.height : b.width) * step - 4);
-  let text = ellipsis(ctx, name, available);
-  if (writing === 'vertical') { const chars = Array.from(name), count = Math.floor(available / size); text = chars.length <= count ? name : count > 0 ? chars.slice(0, count - 1).join('') + '…' : ''; }
+  let text = overflow ? name : ellipsis(ctx, name, available);
+  if (!overflow && writing === 'vertical') { const chars = Array.from(name), count = Math.floor(available / size); text = chars.length <= count ? name : count > 0 ? chars.slice(0, count - 1).join('') + '…' : ''; }
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.lineWidth = 3; ctx.strokeStyle = '#ffffffcc'; ctx.fillStyle = '#242722';
   drawNameText(ctx, text, ox + at.x * step, oy + at.y * step, size, writing);
+  if (subtitle) {
+    const small = size * SUBTITLE_SCALE; ctx.font = `500 ${small}px system-ui, sans-serif`; ctx.lineWidth = Math.min(3, Math.max(1, small / 6));
+    let note = overflow ? subtitle : ellipsis(ctx, subtitle, available);
+    if (!overflow && writing === 'vertical') { const chars = Array.from(subtitle), count = Math.floor(available / small); note = chars.length <= count ? subtitle : count > 0 ? chars.slice(0, count - 1).join('') + '…' : ''; }
+    drawNameText(ctx, note, ox + at.x * step - (writing === 'vertical' ? size : 0), oy + at.y * step + (writing === 'vertical' ? 0 : size), small, writing);
+  }
 }
 /** 施設境界の出入り口を外向きの塗り・抜き三角で描く。@param ctx 描画先 @param facility 施設 @param doc マップ @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @returns なし */
 function drawEntrances(ctx: CanvasRenderingContext2D, facility: Facility, doc: Pick<MapDocument, 'division'>, scale: number, ox: number, oy: number): void {
@@ -74,8 +82,8 @@ export function drawDocument(ctx: CanvasRenderingContext2D, doc: MapDocument, sc
     for (let x = firstX; x <= lastX; x++) { ctx.strokeStyle = x % gridDivision === 0 ? '#858b7b55' : '#aeb5a52a'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(ox + x * gridStep, oy); ctx.lineTo(ox + x * gridStep, oy + doc.rows * scale); ctx.stroke(); }
     for (let y = firstY; y <= lastY; y++) { ctx.strokeStyle = y % gridDivision === 0 ? '#858b7b55' : '#aeb5a52a'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(ox, oy + y * gridStep); ctx.lineTo(ox + doc.cols * scale, oy + y * gridStep); ctx.stroke(); }
   }
-  for (const facility of visible.facilities) drawLabel(ctx, facility.name, facility.label, facility.fontSize, shapeBounds(facility.cells), doc, scale, ox, oy, facility.writing);
-  for (const label of visible.labels) drawLabel(ctx, label.name, label.label, label.fontSize, shapeBounds(label.cells), doc, scale, ox, oy, label.writing);
+  for (const facility of visible.facilities) drawLabel(ctx, facility.name, facility.label, facility.fontSize, shapeBounds(facility.cells), doc, scale, ox, oy, facility.writing, facility.subtitle, facility.kind === 'station');
+  for (const label of visible.labels) drawLabel(ctx, label.name, label.label, label.fontSize, shapeBounds(label.cells), doc, scale, ox, oy, label.writing, label.subtitle);
   if (scale >= 12) for (const facility of visible.facilities) drawEntrances(ctx, facility, doc, scale, ox, oy);
   drawDirections(ctx, doc, scale, ox, oy);
 }
@@ -85,9 +93,10 @@ export function drawDirections(ctx: CanvasRenderingContext2D, doc: MapDocument, 
   ctx.save();
   for (const marker of doc.directions) {
     const at = position(marker.position, doc.division), x = ox + at.x * step, y = oy + at.y * step;
-    if (x < -radius * 3 || y < -radius * 3 || x > ctx.canvas.width + radius * 3 || y > ctx.canvas.height + radius * 3) continue;
+    if (!marker.showLabel && (x < -radius * 3 || y < -radius * 3 || x > ctx.canvas.width + radius * 3 || y > ctx.canvas.height + radius * 3)) continue;
     ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fillStyle = '#fffef9'; ctx.fill();
     ctx.strokeStyle = '#263e4c'; ctx.lineWidth = Math.max(1.5, scale / 24); ctx.stroke();
+    drawDirectionName(ctx, marker, scale, x, y, radius);
     if (marker.warning) {
       ctx.font = `${Math.max(10, 13 * scale / 32)}px system-ui, sans-serif`; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
       ctx.fillStyle = '#8a4b00'; ctx.fillText('⚠️', x + radius / 2, y);
@@ -121,7 +130,7 @@ export function drawPlacedAssets(ctx: CanvasRenderingContext2D, doc: Pick<Landsc
 }
 /** 施設・駅の名称と出入り口を共通描画する。@param ctx 描画先 @param doc 配置一覧 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @returns なし */
 export function drawPlacedLabels(ctx: CanvasRenderingContext2D, doc: Pick<Landscape, 'division' | 'facilities'>, scale: number, ox: number, oy: number): void {
-  for (const facility of doc.facilities) drawLabel(ctx, facility.name, facility.label, facility.fontSize, shapeBounds(facility.cells), doc, scale, ox, oy, facility.writing);
+  for (const facility of doc.facilities) drawLabel(ctx, facility.name, facility.label, facility.fontSize, shapeBounds(facility.cells), doc, scale, ox, oy, facility.writing, facility.subtitle, facility.kind === 'station');
   for (const facility of doc.facilities) drawEntrances(ctx, facility, doc, scale, ox, oy);
 }
 
@@ -183,7 +192,14 @@ function drawMapBlock(ctx: CanvasRenderingContext2D, block: MapBlock, division: 
   const pixels = Math.min(1024, Math.max(16, 2 ** Math.ceil(Math.log2(size * scale * Math.abs(ctx.getTransform().a || 1)))));
   let group = blockImages.get(block);
   if (!group) { group = {revision: block.revision, variants: new Map(), pending: new Map()}; blockImages.set(block,group); }
-  if (group.revision !== block.revision) { for (const old of group.variants.values()) forgetImage(old); group.variants.clear(); group.pending.clear(); group.revision = block.revision; }
+  if (group.revision !== block.revision) {
+    const previous = group.variants.get(pixels), changed: CellKey[] = [];
+    if (previous) for (const [value, revision] of block.changes) if (revision > group.revision) changed.push(value);
+    // 現在倍率の画像は品質を落とさず変更セルだけ補修し、他倍率は次回生成する。
+    const patched = previous && changed.length ? patchBlockImage(block, division, size, previous, changed) : undefined;
+    for (const old of group.variants.values()) forgetImage(old); group.variants.clear(); group.pending.clear(); group.revision = block.revision;
+    if (patched) { group.variants.set(pixels, patched); rememberBlock(patched); }
+  }
   let image = group.variants.get(pixels);
   if (!image) {
     if (!group.pending.has(pixels)) {
@@ -216,8 +232,28 @@ function rememberBlock(image: BlockImage): void {
 /** 指定解像度の画像を生成する。初回の仮画像と同期PNGに共用する。@param block ブロック @param division 分割数 @param size ブロック辺長 @param pixels 解像度 @param variants 所属先 @returns 画像 */
 function createBlockImage(block: MapBlock, division: Division, size: number, pixels: number, variants: Map<number, BlockImage>): BlockImage {
   const canvas = document.createElement('canvas'); canvas.width = pixels; canvas.height = pixels;
-  const tile = canvas.getContext('2d')!, tileScale = pixels / size, step = tileScale / division, x = -block.x * pixels, y = -block.y * pixels;
-  for (const value in block.paint) { const p = cell(value as CellKey); tile.fillStyle = PAINTS[block.paint[value as CellKey]!].color; tile.fillRect(x + p.x * step, y + p.y * step, step + .01, step + .01); }
-  const terrain = { ...block, division }; drawStairs(tile, terrain, tileScale, x, y); drawTracks(tile, terrain, tileScale, x, y);
+  const tile = canvas.getContext('2d')!;
+  paintBlock(tile, block, division, size, pixels);
   const image: BlockImage = { canvas, pixels, variants }; variants.set(pixels, image); rememberBlock(image); return image;
+}
+
+/** ブロックの全レイヤーを同じ画素座標で描く。部分更新時は呼び出し元のクリップを使う。@param ctx 描画先 @param block ブロック @param division 分割数 @param size ブロック辺長 @param pixels 解像度 @returns なし */
+function paintBlock(ctx: CanvasRenderingContext2D, block: MapBlock, division: Division, size: number, pixels: number): void {
+  const scale = pixels / size, step = scale / division, x = -block.x * pixels, y = -block.y * pixels;
+  for (const value in block.paint) { const p = cell(value as CellKey); ctx.fillStyle = PAINTS[block.paint[value as CellKey]!].color; ctx.fillRect(x + p.x * step, y + p.y * step, step + .01, step + .01); }
+  const terrain = { ...block, division }; drawStairs(ctx, terrain, scale, x, y); drawTracks(ctx, terrain, scale, x, y);
+}
+/** 精細画像の変更箇所だけを補修し、隣接範囲を仮解像度へ戻さない。@param block 編集済みブロック @param division 分割数 @param size ブロック辺長 @param previous 現在倍率の旧画像 @param changed 旧画像以降の変更セル @returns 補修済み画像 */
+function patchBlockImage(block: MapBlock, division: Division, size: number, previous: BlockImage, changed: CellKey[]): BlockImage {
+  const pixels = previous.pixels, canvas = previous.canvas instanceof HTMLCanvasElement ? previous.canvas : document.createElement('canvas');
+  if (canvas !== previous.canvas) { canvas.width = pixels; canvas.height = pixels; canvas.getContext('2d')!.drawImage(previous.canvas, 0, 0); }
+  const ctx = canvas.getContext('2d')!, step = pixels / size / division; ctx.save(); ctx.beginPath();
+  for (const value of changed) {
+    const p = cell(value), x = (p.x - block.x * size * division) * step, y = (p.y - block.y * size * division) * step;
+    // 隣接セルの微小な重なりとアンチエイリアスも整数画素のクリップ内で復元する。
+    const left = Math.floor(x) - 1, top = Math.floor(y) - 1;
+    ctx.rect(left, top, Math.ceil(x + step) + 1 - left, Math.ceil(y + step) + 1 - top);
+  }
+  ctx.clip(); ctx.clearRect(0, 0, pixels, pixels); paintBlock(ctx, block, division, size, pixels); ctx.restore();
+  return { canvas, pixels, variants: previous.variants };
 }

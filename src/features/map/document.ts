@@ -1,3 +1,4 @@
+import { DEFAULT_FONT_SIZE } from '../labels/defaults.ts';
 import { defaultPalettes } from '../palette/palette.ts';
 import { MAP_CELL_METERS, MAP_MIN_SIZE, MAP_MAX_SIZE, MAP_INITIAL_SIZE } from './limits.ts';
 import { DOCUMENT_VERSION } from '../../models/map.ts';
@@ -18,12 +19,12 @@ export function facilityCells(facility: Facility, n: number): CellKey[] {
   for (const value of facility.cells) { const p = cell(value); result.push(key(origin.x + p.x, origin.y + p.y)); }
   return result;
 }
-/** 初期サイズの施設または駅を追加する。@param doc マップ @param x 基準列 @param y 基準行 @param kind 配置種類 @returns 新施設 */
-export function addFacility(doc: Landscape, x: number, y: number, kind: Facility['kind'] = 'facility'): Facility {
+/** 初期サイズの施設または駅を追加する。@param doc マップ @param x 基準列 @param y 基準行 @param kind 配置種類 @param mode 初期文字サイズのモード @returns 新施設 */
+export function addFacility(doc: Landscape, x: number, y: number, kind: Facility['kind'] = 'facility', mode: keyof typeof DEFAULT_FONT_SIZE = 'map'): Facility {
   const n = doc.division;
   const facility: Facility = { id: crypto.randomUUID(), kind, name: kind === 'station' ? '駅' : '施設', origin: point(x * n, y * n, n),
     cells: rectangle({ x: 0, y: 0 }, { x: n - 1, y: n - 1 }), brushed: false, appeared: false,
-    label: point(x * n + Math.floor(n / 2), y * n + Math.floor(n / 2), n), fontSize: 14, entrances: [] };
+    label: point(x * n + Math.floor(n / 2), y * n + Math.floor(n / 2), n), fontSize: DEFAULT_FONT_SIZE[mode], entrances: [] };
   facility.entrances.push(defaultEntrance(facility, n));
   const error = placementError(doc, facility); if (error) throw new Error(error);
   doc.facilities.push(facility); recenterFacility(facility, n); return facility;
@@ -85,7 +86,7 @@ export function deleteLine(doc: MapDocument, axis: 'x' | 'y', index: number): vo
   for (const label of doc.labels) { label.label.X = Math.min(label.label.X, doc.cols - 1); label.label.Y = Math.min(label.label.Y, doc.rows - 1); }
 }
 /** 同種の塗りを上下左右の連結で選ぶ。@param doc マップ @param start 開始セル @returns 接続セル集合 */
-export function connectedPaint(doc: MapDocument, start: CellKey): CellKey[] {
+export function connectedPaint(doc: Pick<MapDocument, 'paint'>, start: CellKey): CellKey[] {
   const paint = doc.paint[start]; if (!paint) return [];
   const queue = [start], seen = new Set<CellKey>([start]);
   for (let i = 0; i < queue.length; i++) {
