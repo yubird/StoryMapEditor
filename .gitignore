@@ -7,3 +7,7 @@ test-results/
 
 # 比較用worktreeで共有する依存のシンボリックリンク
 /node_modules
+
+# アプリで編集するセーブ・パレット（実ファイルはローカルで保持）
+*.storymap
+*.smepalette
