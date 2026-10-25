@@ -29,8 +29,8 @@ function ellipsis(ctx: CanvasRenderingContext2D, text: string, maxWidth: number)
   const chars = Array.from(text); while (chars.length && ctx.measureText(chars.join('') + '…').width > maxWidth) chars.pop();
   return chars.join('') + '…';
 }
-/** 中央基準のラベルを描く。@param ctx 描画先 @param name 名称 @param p 表示点 @param fontSize サイズ @param b 表示範囲 @param doc マップ @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @param writing 文字方向 @param subtitle 次行の補足 @param overflow 全文を範囲外へ表示するか @returns なし */
-export function drawLabel(ctx: CanvasRenderingContext2D, name: string, p: GridPoint, fontSize: number, b: Bounds, doc: Pick<MapDocument, 'division'>, scale: number, ox: number, oy: number, writing?: Writing, subtitle?: string, overflow = false): void {
+/** 中央基準のラベルを描く。@param ctx 描画先 @param name 名称 @param p 表示点 @param fontSize サイズ @param b 表示範囲 @param doc マップ @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @param writing 文字方向 @param subtitle 次行の補足 @param overflow 全文を範囲外へ表示するか @param fitSubtitle 補足が表示範囲内に収まる場合だけ描くか @returns なし */
+export function drawLabel(ctx: CanvasRenderingContext2D, name: string, p: GridPoint, fontSize: number, b: Bounds, doc: Pick<MapDocument, 'division'>, scale: number, ox: number, oy: number, writing?: Writing, subtitle?: string, overflow = false, fitSubtitle = false): void {
   if (!name || fontSize * scale / 32 < 7) return;
   const at = position(p, doc.division), step = scale / doc.division;
   ctx.font = `500 ${fontSize * scale / 32}px system-ui, sans-serif`;
@@ -42,8 +42,13 @@ export function drawLabel(ctx: CanvasRenderingContext2D, name: string, p: GridPo
   drawNameText(ctx, text, ox + at.x * step, oy + at.y * step, size, writing);
   if (subtitle) {
     const small = size * SUBTITLE_SCALE; ctx.font = `500 ${small}px system-ui, sans-serif`; ctx.lineWidth = Math.min(3, Math.max(1, small / 6));
-    let note = overflow ? subtitle : ellipsis(ctx, subtitle, available);
-    if (!overflow && writing === 'vertical') { const chars = Array.from(subtitle), count = Math.floor(available / small); note = chars.length <= count ? subtitle : count > 0 ? chars.slice(0, count - 1).join('') + '…' : ''; }
+    if (fitSubtitle) {
+      const vertical = writing === 'vertical', width = vertical ? small : ctx.measureText(subtitle).width, height = vertical ? Array.from(subtitle).length * small : small;
+      const x = at.x * step - (vertical ? size : 0), y = at.y * step + (vertical ? 0 : size), margin = ctx.lineWidth / 2;
+      if (x - width / 2 - margin < b.x * step || x + width / 2 + margin > (b.x + b.width) * step || y - height / 2 - margin < b.y * step || y + height / 2 + margin > (b.y + b.height) * step) return;
+    }
+    let note = fitSubtitle || overflow ? subtitle : ellipsis(ctx, subtitle, available);
+    if (!fitSubtitle && !overflow && writing === 'vertical') { const chars = Array.from(subtitle), count = Math.floor(available / small); note = chars.length <= count ? subtitle : count > 0 ? chars.slice(0, count - 1).join('') + '…' : ''; }
     drawNameText(ctx, note, ox + at.x * step - (writing === 'vertical' ? size : 0), oy + at.y * step + (writing === 'vertical' ? 0 : size), small, writing);
   }
 }
@@ -82,7 +87,7 @@ export function drawDocument(ctx: CanvasRenderingContext2D, doc: MapDocument, sc
     for (let x = firstX; x <= lastX; x++) { ctx.strokeStyle = x % gridDivision === 0 ? '#858b7b55' : '#aeb5a52a'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(ox + x * gridStep, oy); ctx.lineTo(ox + x * gridStep, oy + doc.rows * scale); ctx.stroke(); }
     for (let y = firstY; y <= lastY; y++) { ctx.strokeStyle = y % gridDivision === 0 ? '#858b7b55' : '#aeb5a52a'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(ox, oy + y * gridStep); ctx.lineTo(ox + doc.cols * scale, oy + y * gridStep); ctx.stroke(); }
   }
-  for (const facility of visible.facilities) drawLabel(ctx, facility.name, facility.label, facility.fontSize, shapeBounds(facility.cells), doc, scale, ox, oy, facility.writing, facility.subtitle, facility.kind === 'station');
+  for (const facility of visible.facilities) drawFacilityLabel(ctx, facility, doc, scale, ox, oy);
   for (const label of visible.labels) drawLabel(ctx, label.name, label.label, label.fontSize, shapeBounds(label.cells), doc, scale, ox, oy, label.writing, label.subtitle);
   if (scale >= 12) for (const facility of visible.facilities) drawEntrances(ctx, facility, doc, scale, ox, oy);
   drawDirections(ctx, doc, scale, ox, oy);
@@ -118,19 +123,19 @@ export function drawRulers(ctx: CanvasRenderingContext2D, doc: Pick<MapDocument,
 export function drawPlacedAssets(ctx: CanvasRenderingContext2D, doc: Pick<Landscape, 'division' | 'facilities'> & Partial<Pick<Landscape, 'tracks' | 'paint'>>, scale: number, ox: number, oy: number): void {
   const step = scale / doc.division;
   for (const facility of doc.facilities) {
-    const origin = position(facility.origin, doc.division); ctx.save(); ctx.translate(ox + origin.x * step, oy + origin.y * step); ctx.scale(step, step); ctx.fillStyle = facility.fillColor ?? (facility.kind === 'station' ? STATION_COLOR : facility.appeared ? '#efb283' : '#fff');
+    const origin = position(facility.origin, doc.division); ctx.save(); ctx.translate(ox + origin.x * step, oy + origin.y * step); ctx.scale(step, step); ctx.fillStyle = facility.fillColor ?? (facility.kind === 'station' ? STATION_COLOR : '#fff');
     ctx.fill(facilityFillPath(facility.cells, step));
     ctx.restore();
     if (facility.kind === 'station' && doc.tracks) {
       const tracks: MapDocument['tracks'] = {}; for (const at of facilityCells(facility, doc.division)) if (doc.tracks[at]?.point) tracks[at] = doc.tracks[at];
       drawTracks(ctx, { division: doc.division, tracks, paint: doc.paint ?? {} }, scale, ox, oy, true);
     }
-    outline(ctx, facility.cells, step, ox + origin.x * step, oy + origin.y * step, '#60645b');
+    drawFacilityOutline(ctx, facility, step, ox + origin.x * step, oy + origin.y * step);
   }
 }
 /** 施設・駅の名称と出入り口を共通描画する。@param ctx 描画先 @param doc 配置一覧 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @returns なし */
 export function drawPlacedLabels(ctx: CanvasRenderingContext2D, doc: Pick<Landscape, 'division' | 'facilities'>, scale: number, ox: number, oy: number): void {
-  for (const facility of doc.facilities) drawLabel(ctx, facility.name, facility.label, facility.fontSize, shapeBounds(facility.cells), doc, scale, ox, oy, facility.writing, facility.subtitle, facility.kind === 'station');
+  for (const facility of doc.facilities) drawFacilityLabel(ctx, facility, doc, scale, ox, oy);
   for (const facility of doc.facilities) drawEntrances(ctx, facility, doc, scale, ox, oy);
 }
 
@@ -177,9 +182,9 @@ function drawOverview(ctx: CanvasRenderingContext2D, doc: MapDocument, scale: nu
     for (const facility of doc.facilities) {
       shapes.push(facility.cells);
       const b = shapeBounds(facility.cells), p = position(facility.origin, doc.division), x = (p.x + b.x) / doc.division, y = (p.y + b.y) / doc.division;
-      tile.fillStyle = facility.fillColor ?? (facility.kind === 'station' ? STATION_COLOR : facility.appeared ? '#efb283' : '#fff');
+      tile.fillStyle = facility.fillColor ?? (facility.kind === 'station' ? STATION_COLOR : '#fff');
       tile.fillRect(x, y, b.width / doc.division, b.height / doc.division);
-      tile.strokeStyle = '#60645b'; tile.lineWidth = 1; tile.strokeRect(x, y, b.width / doc.division, b.height / doc.division);
+      drawFacilityOutline(tile, facility, 1 / doc.division, p.x / doc.division, p.y / doc.division, true);
     }
     for (const label of doc.labels) shapes.push(label.cells);
     tile.restore();
@@ -256,4 +261,21 @@ function patchBlockImage(block: MapBlock, division: Division, size: number, prev
   }
   ctx.clip(); ctx.clearRect(0, 0, pixels, pixels); paintBlock(ctx, block, division, size, pixels); ctx.restore();
   return { canvas, pixels, variants: previous.variants };
+}
+
+/** 施設の絶対範囲内に収まる補足だけを描く。駅は全文を表示する。@param ctx 描画先 @param facility 施設 @param doc 分割設定 @param scale セル画素 @param ox 横原点 @param oy 縦原点 @returns なし */
+function drawFacilityLabel(ctx: CanvasRenderingContext2D, facility: Facility, doc: Pick<MapDocument, 'division'>, scale: number, ox: number, oy: number): void {
+  const area = shapeBounds(facility.cells), origin = position(facility.origin, doc.division);
+  drawLabel(ctx, facility.name, facility.label, facility.fontSize, { ...area, x: area.x + origin.x, y: area.y + origin.y }, doc, scale, ox, oy, facility.writing, facility.subtitle, facility.kind === 'station', facility.kind !== 'station');
+}
+
+/** 登場済み施設に、外側へ広げず白い間隔を持つ二重縁取りを描く。@param ctx 描画先 @param facility 施設 @param step 分割セル画素 @param x 横原点 @param y 縦原点 @param overview 概観用の細線にするか @returns なし */
+function drawFacilityOutline(ctx: CanvasRenderingContext2D, facility: Facility, step: number, x: number, y: number, overview = false): void {
+  const paths = shapePaths(facility.cells), unit = Math.min(1, step / 8);
+  if (facility.kind !== 'station' && facility.appeared) {
+    ctx.save(); ctx.translate(x, y); ctx.scale(step, step); ctx.clip(paths.fill); ctx.lineJoin = 'miter';
+    ctx.strokeStyle = '#60645b'; ctx.lineWidth = 12.5 * unit / step; ctx.stroke(paths.joinedEdge);
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 6.5 * unit / step; ctx.stroke(paths.joinedEdge); ctx.restore();
+  }
+  ctx.save(); ctx.translate(x, y); ctx.scale(step, step); ctx.strokeStyle = '#60645b'; ctx.lineWidth = (overview ? 1.5 * unit : 1.5) / step; ctx.stroke(paths.edge); ctx.restore();
 }

@@ -27,3 +27,10 @@ export function fillBoundary(tool: string, view: { paint: Partial<Record<CellKey
 }
 /** 内側のセルを相対形状にまとめて追加する。@param original 元形状 @param origin 原点 @param values 内側セル @returns 重複のない相対形状 */
 export function filledShape(original: CellKey[], origin: Cell, values: CellKey[]): CellKey[] { const result = new Set(original); for (const value of values) { const p = cell(value); result.add(key(p.x - origin.x, p.y - origin.y)); } return [...result]; }
+
+/** 空白の塗りつぶしで既存の地形・軌道・施設・名称範囲を境界として扱う。@param view 地形と軌道 @param occupied 施設や名称範囲などの占有セル @returns 境界判定 */
+export function blankFillBoundary(view: { paint: Partial<Record<CellKey, Paint>>; tracks: Partial<Record<CellKey, Track>> }, occupied: ReadonlySet<CellKey>): (at: CellKey) => boolean {
+  /** 既存の内容があるか調べる。@param at セル @returns 塗り広げないセルか */
+  function blocked(at: CellKey): boolean { return view.paint[at] !== undefined || view.tracks[at] !== undefined || occupied.has(at); }
+  return blocked;
+}

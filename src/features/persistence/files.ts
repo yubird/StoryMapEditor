@@ -1,3 +1,4 @@
+import { readMapViewport } from './viewport.ts';
 import { readDirectionAppearance } from '../directions/appearance.ts';
 import { preparePalette } from '../palette/palette.ts';
 import { readRangeAppearance } from '../labels/appearance.ts';
@@ -87,6 +88,7 @@ export function parseDocument(source: string): MapDocument {
       ids.add(id); doc.directions.push({ ...readDirectionAppearance(m), id, name, position: readPoint(m.position, doc, true), warning: m.warning });
     }
   }
+  const viewport = readMapViewport(raw.viewport); if (viewport) doc.viewport = viewport;
   refreshDirectionWarnings(doc);
   const stationIssue = stationsError(doc); if (stationIssue) throw new Error(stationIssue);
   return doc;

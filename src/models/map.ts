@@ -41,7 +41,10 @@ export interface NameRange {
   label: GridPoint;
   fontSize: number;
 }
+/** 地域マップの表示倍率とスクロール位置。間取りの表示は保存しない。 */
+export interface MapViewport { zoom: number; left: number; top: number }
 export interface MapDocument {
+  viewport?: MapViewport;
   palettes: import('../features/palette/palette.ts').Palettes;
   version: typeof DOCUMENT_VERSION;
   name: string;

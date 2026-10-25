@@ -1,7 +1,7 @@
 import type { CellKey } from '../../models/map.ts';
 import { cell, key } from '../../utils/grid.ts';
 
-interface ShapePaths { length: number; fill: Path2D; edge: Path2D; runs: number[][]; padded: Map<number, Path2D> }
+interface ShapePaths { length: number; fill: Path2D; edge: Path2D; joinedEdge: Path2D; runs: number[][]; padded: Map<number, Path2D> }
 /** 編集時に置き換わるセル配列をキーに保持し、文書解放時には回収する。 */
 const shapes = new WeakMap<CellKey[], ShapePaths>();
 /** 塗りの横連続区間と外周を分割セル座標で保持する。@param cells 形状配列 @returns 再利用する描画形状 */
@@ -22,7 +22,7 @@ export function shapePaths(cells: CellKey[]): ShapePaths {
       runs.push([start, y, end - start + 1]); fill.rect(start, y, end - start + 1, 1); start = end = row[i];
     }
   }
-  const result = { length: cells.length, fill, edge, runs, padded: new Map<number, Path2D>() }; shapes.set(cells, result); return result;
+  const result = { length: cells.length, fill, edge, joinedEdge: connectedEdge(set), runs, padded: new Map<number, Path2D>() }; shapes.set(cells, result); return result;
 }
 /** 横座標を昇順にする。@param a 左値 @param b 右値 @returns 比較結果 */
 function compareCoordinates(a: number, b: number): number { return a - b; }
@@ -33,6 +33,36 @@ export function facilityFillPath(cells: CellKey[], step: number): Path2D {
     path = new Path2D(); const pad = .25 / step;
     for (const [x, y, width] of paths.runs) path.rect(x, y, width + pad, 1 + pad);
     paths.padded.set(step, path); if (paths.padded.size > 8) paths.padded.delete(paths.padded.keys().next().value!);
+  }
+  return path;
+}
+
+/** セル外周を向き付きの閉曲線として接続し、角にも線の結合を適用できるようにする。@param cells セル集合 @returns 穴と離れた領域を含む閉じた外周 */
+function connectedEdge(cells: ReadonlySet<CellKey>): Path2D {
+  const edges = new Map<CellKey, Map<number, CellKey>>(), path = new Path2D();
+  /** 内部が右側になる向きで境界区間を登録する。@param x 始点横 @param y 始点縦 @param direction 右・下・左・上の向き @returns なし */
+  function add(x: number, y: number, direction: number): void {
+    const start = key(x, y), end = key(x + [1, 0, -1, 0][direction], y + [0, 1, 0, -1][direction]);
+    let outgoing = edges.get(start); if (!outgoing) { outgoing = new Map(); edges.set(start, outgoing); } outgoing.set(direction, end);
+  }
+  for (const value of cells) {
+    const { x, y } = cell(value);
+    if (!cells.has(key(x, y - 1))) add(x, y, 0);
+    if (!cells.has(key(x + 1, y))) add(x + 1, y, 1);
+    if (!cells.has(key(x, y + 1))) add(x + 1, y + 1, 2);
+    if (!cells.has(key(x - 1, y))) add(x, y + 1, 3);
+  }
+  while (edges.size) {
+    const start = edges.keys().next().value!, point = cell(start); path.moveTo(point.x, point.y);
+    let current = start, direction = edges.get(start)!.keys().next().value!;
+    do {
+      const outgoing = edges.get(current)!, end = outgoing.get(direction)!; outgoing.delete(direction); if (!outgoing.size) edges.delete(current);
+      const point = cell(end); path.lineTo(point.x, point.y); current = end;
+      if (current === start) break;
+      const next = edges.get(current)!;
+      for (const candidate of [(direction + 1) % 4, direction, (direction + 3) % 4, (direction + 2) % 4]) if (next.has(candidate)) { direction = candidate; break; }
+    } while (true);
+    path.closePath();
   }
   return path;
 }

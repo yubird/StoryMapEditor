@@ -1,3 +1,4 @@
+import { brushPointer } from './replay.ts';
 import { BrushPenTool } from './pen-tool.ts';
 import type { Cell, CellKey } from '../../models/map.ts';
 import { cell } from '../../utils/grid.ts';
@@ -13,6 +14,7 @@ export class BrushLineTool {
   private modes = new Map<string, 'free' | 'line' | 'fill' | 'pen'>();
   private pending: { key: string; start: Cell; end: Cell; shift: boolean } | null = null;
   private replay = false;
+  private panPointer: number | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private held: HTMLButtonElement | null = null;
   private suppressed: HTMLButtonElement | null = null;
@@ -36,7 +38,7 @@ export class BrushLineTool {
     canvas.addEventListener('contextmenu', this.contextMenu.bind(this), true);
   }
   /** 未確定の線を取り消す。@param なし @returns なし */
-  cancel(): void { const active = this.pen.active(); this.pen.cancel(); if (active) document.dispatchEvent(new Event('pen-brush-change')); this.pending = null; this.menu.hidden = true; this.cancelHold(); }
+  cancel(): void { this.panPointer = null; const active = this.pen.active(); this.pen.cancel(); if (active) document.dispatchEvent(new Event('pen-brush-change')); this.pending = null; this.menu.hidden = true; this.cancelHold(); }
   /** 長押し候補のボタンを記録する。@param event 押下 @returns なし */
   private hold(event: PointerEvent): void {
     if (event.button !== 0 || this.replay) return;
@@ -97,11 +99,13 @@ export class BrushLineTool {
   }
   /** 一点目を保留し、二点目で通常ブラシの一操作として確定する。@param event 押下 @returns なし */
   private down(event: PointerEvent): void {
+    if (!this.replay && event.button === 0 && event.altKey) { this.panPointer = event.pointerId; return; }
     if (this.replay || event.button !== 0 || event.altKey || event.metaKey || event.ctrlKey) return;
     const context = this.context(), rect = this.canvas.getBoundingClientRect();
-    if (!context || !['line', 'fill', 'pen'].includes(this.modes.get(context.key) ?? 'free') || event.clientX - rect.left < 32 || event.clientY - rect.top < 32) return;
+    if (!context || !['line', 'fill', 'pen'].includes(this.modes.get(context.key) ?? 'free')) return;
+    if (event.clientX - rect.left < 32 || event.clientY - rect.top < 32) { if (this.pending || this.pen.active()) { event.preventDefault(); event.stopImmediatePropagation(); } return; }
     const rawX = (event.clientX - rect.left - context.ox) / context.step, rawY = (event.clientY - rect.top - context.oy) / context.step;
-    if (rawX < 0 || rawY < 0 || rawX >= context.cols || rawY >= context.rows) return;
+    if (rawX < 0 || rawY < 0 || rawX >= context.cols || rawY >= context.rows) { if (this.pending || this.pen.active()) { event.preventDefault(); event.stopImmediatePropagation(); } return; }
     event.preventDefault(); event.stopImmediatePropagation(); this.canvas.focus();
     const at = this.at(event, context);
     if (this.modes.get(context.key) === 'pen') { this.pen.down(event, context); return; }
@@ -112,20 +116,21 @@ export class BrushLineTool {
       const points = [pending.start, at];
       for (let i = 0; i < points.length; i++) {
         const point = points[i];
-        this.canvas.dispatchEvent(new PointerEvent(i === 0 ? 'pointerdown' : 'pointermove', { bubbles: true, pointerId: event.pointerId, pointerType: event.pointerType, button: 0, buttons: 1, shiftKey: pending.shift, clientX: rect.left + context.ox + (point.x + .5) * context.step, clientY: rect.top + context.oy + (point.y + .5) * context.step }));
+        this.canvas.dispatchEvent(brushPointer(i === 0 ? 'pointerdown' : 'pointermove', { bubbles: true, pointerId: event.pointerId, pointerType: event.pointerType, button: 0, buttons: 1, shiftKey: pending.shift, clientX: rect.left + context.ox + (point.x + .5) * context.step, clientY: rect.top + context.oy + (point.y + .5) * context.step }));
       }
-      this.canvas.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: event.pointerId, button: 0, clientX: event.clientX, clientY: event.clientY, shiftKey: pending.shift }));
+      this.canvas.dispatchEvent(brushPointer('pointerup', { bubbles: true, pointerId: event.pointerId, button: 0, clientX: event.clientX, clientY: event.clientY, shiftKey: pending.shift }));
     } finally { this.replay = false; this.refresh(); }
   }
   /** 予定終点だけを更新し文書を変更せず再描画する。@param event 移動 @returns なし */
   private move(event: PointerEvent): void {
+    if (this.panPointer !== null) return;
     if (!this.replay && !event.altKey && this.pen.move(event)) return;
     if (this.replay || !this.pending || event.altKey || event.buttons) return;
     const context = this.context(); if (!context || context.key !== this.pending.key) { this.pending = null; return; }
     this.pending.end = this.at(event, context); event.stopImmediatePropagation(); this.refresh();
   }
   /** 一点目を離しても確定しないよう通常操作への伝播を止める。@param event 終了 @returns なし */
-  private up(event: PointerEvent): void { if (!this.replay && this.pen.up(event)) return; if (!this.replay && this.pending) event.stopImmediatePropagation(); }
+  private up(event: PointerEvent): void { if (this.panPointer === event.pointerId) { this.panPointer = null; return; } if (!this.replay && this.pen.up(event)) return; if (!this.replay && this.pending) event.stopImmediatePropagation(); }
   /** 予定の塗り範囲を半透明で描く。@param ctx 描画先 @returns なし */
   draw(ctx: CanvasRenderingContext2D): void {
     const context = this.context();

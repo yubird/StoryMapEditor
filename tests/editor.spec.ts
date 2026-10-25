@@ -36,7 +36,7 @@ async function gridWorkflow({ page }: { page: Page }): Promise<void> {
 async function assetWorkflow({ page }: { page: Page }): Promise<void> {
   await startMap(page); await page.getByRole('button', { name: '施設を置く／ドラッグ' }).click(); await clickCell(page, 8, 8);
   await page.getByRole('button', { name: '名称を設定', exact: true }).click(); await page.getByRole('dialog').locator('input[name=name]').fill('京橋'); await confirm(page);
-  await page.getByRole('button', { name: '登場にする（オレンジ）' }).click();
+  await page.getByRole('button', { name: '登場済みにする' }).click();
   await page.getByRole('button', { name: 'ブラシで形状を変更', exact: true }).click(); await expect(page.getByRole('dialog')).toContainText('アンカーによる拡大・縮小はできなくなります');
   await expect(page.getByRole('dialog').locator('select')).toHaveCount(0);
   await page.getByRole('dialog').getByRole('button', { name: 'キャンセル', exact: true }).click();

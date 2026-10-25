@@ -1,0 +1,26 @@
+{
+  "inputSHA256": "4295d066d71a9a506a28009fbef75166c0c036c0c2ca59a2e88fef514713c006",
+  "roadCenterY": 330,
+  "removedParallelCenterY": 350,
+  "widthMeters": 8,
+  "trackWidthMeters": 2,
+  "moved": [
+    {
+      "name": "風鈴堂",
+      "dyMeters": -20
+    },
+    {
+      "name": "本町",
+      "dyMeters": -20
+    },
+    {
+      "name": "寿町",
+      "dyMeters": -20
+    },
+    {
+      "name": "外堀",
+      "dyMeters": -20
+    }
+  ],
+  "connected": true
+}

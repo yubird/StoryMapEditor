@@ -10,8 +10,8 @@ import { VIEW_MARGIN } from '../src/features/canvas/viewport.ts';
 import { key, point, rectangle } from '../src/utils/grid.ts';
 import type { MapDocument } from '../src/models/map.ts';
 
-/** 保存された生のJSONを読む。@param page 画面 @returns JSON文書 */
-async function saved(page: Page): Promise<any> { const pending = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); return JSON.parse(gunzipSync(await readFile((await (await pending).path())!)).toString()); }
+/** 保存された生のJSONから、別テストで検証する表示位置を除いて読む。@param page 画面 @returns JSON文書 */
+async function saved(page: Page): Promise<any> { const pending = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const doc = JSON.parse(gunzipSync(await readFile((await (await pending).path())!)).toString()); delete doc.viewport; return doc; }
 /** 文書を読み込む。@param page 画面 @param doc 文書 @returns 完了 */
 async function load(page: Page, doc: MapDocument): Promise<void> { await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'test.storymap', mimeType: 'application/x-storymap', buffer: gzipSync(JSON.stringify(doc)) }); await expect(page.locator('#status')).toContainText('読み込みました'); }
 /** 先頭を表示する。@param page 画面 @returns 完了 */
@@ -105,6 +105,14 @@ async function paletteFiles({ page }: { page: Page }): Promise<void> {
   const exported = JSON.parse((await readFile((await file.path())!)).toString()); expect(exported.palettes.map[0].name).toBe('標準色'); expect(exported.palettes.map[0].color).toBe('#aabbcc'); expect(exported.palettes.floorplan[1].name).toBe('間取り使用色');
   await editor.getByRole('button', { name: 'インポート', exact: true }).click(); const warning = page.getByRole('dialog').filter({ hasText: 'パレットをインポートしますか？' }); await expect(warning).toContainText('地域用・間取り用の両パレット'); await warning.getByRole('button', { name: 'キャンセル', exact: true }).click(); await expect(editor.locator('.palette-row')).toHaveCount(2);
   await editor.getByRole('button', { name: 'キャンセル', exact: true }).click(); expect(parseDocument(JSON.stringify(await saved(page)))).toEqual(doc);
+  await page.getByRole('button', { name: 'カラーパレットを表示', exact: true }).click();
+  await editor.getByRole('button', { name: 'インポート', exact: true }).click();
+  const sharedChooser = page.waitForEvent('filechooser'); await page.getByRole('button', { name: 'ファイルを選んで取り込む', exact: true }).click();
+  await (await sharedChooser).setFiles({ name: '共通.smepalette', mimeType: 'application/x-storymap-palette', buffer: Buffer.from(JSON.stringify(exported)) });
+  await editor.getByRole('button', { name: '確定', exact: true }).click();
+  const sharedResult = parseDocument(JSON.stringify(await saved(page)));
+  expect(sharedResult.facilities[0]).toMatchObject({ paletteId: 'used', fillColor: '#123456' }); expect(sharedResult.facilities[0].floorplan!.objects[0]).toMatchObject({ paletteId: 'used', color: '#654321' });
+  await page.locator('#undo').click(); expect(parseDocument(JSON.stringify(await saved(page)))).toEqual(doc);
   const incoming = { format: 'StoryMapEditorPalette', version: 1, palettes: { map: [{ id: 'standard', name: '新地域標準', color: '#112233' }], floorplan: [{ id: 'standard', name: '新間取り標準', color: '#445566' }] } };
   for (const confirm of [false, true]) {
     await page.getByRole('button', { name: 'カラーパレットを表示', exact: true }).click(); await editor.getByRole('button', { name: 'インポート', exact: true }).click();
@@ -132,3 +140,21 @@ async function reorderColors({page}:{page:Page}):Promise<void>{
   function paletteId(entry:{id:string}):string{return entry.id;}
 }
 test('両モードのパレットを↑↓で並べ替え、標準色と割り当てを維持',reorderColors);
+/** パレット小窓の非モーダル表示・移動・ズーム・×取消を確認する。@param fixture 画面 @returns 完了 */
+async function paletteWindow({ page }: { page: Page }): Promise<void> {
+  const doc = createDocument(); addFacility(doc, 2, 2); await load(page, doc);
+  await page.getByRole('button', { name: 'カラーパレットを表示', exact: true }).click();
+  const editor = page.locator('.palette-editor'); await expect(editor).toBeVisible();
+  expect(await editor.evaluate(isModal)).toBe(false);
+  await editor.getByRole('button', { name: '色を追加', exact: true }).click();
+  const before = (await editor.boundingBox())!, header = (await editor.locator('h2').boundingBox())!;
+  await page.mouse.move(header.x + 30, header.y + 10); await page.mouse.down(); await page.mouse.move(header.x - 150, header.y + 40); await page.mouse.up();
+  const after = (await editor.boundingBox())!; expect(after.x).toBeLessThan(before.x - 100);
+  const zoom = await page.locator('#zoom').textContent(); await page.getByRole('button', { name: '拡大', exact: true }).click(); expect(await page.locator('#zoom').textContent()).not.toBe(zoom);
+  await page.screenshot({ path: 'test-results/palette-tool-window.png' });
+  await editor.getByRole('button', { name: 'カラーパレットを閉じる', exact: true }).click(); await expect(editor).not.toBeVisible();
+  expect(parseDocument(JSON.stringify(await saved(page)))).toEqual(doc);
+  /** モーダル状態を調べる。@param dialog 小窓 @returns モーダルか */
+  function isModal(dialog: Element): boolean { return dialog.matches(':modal'); }
+}
+test('パレットは背景を暗くしない移動可能な小窓で×取消', paletteWindow);

@@ -157,6 +157,15 @@ export function deletePlanLine(plan: Floorplan, axis: 'x' | 'y', index: number):
   }
   shiftPlan(plan, axis, index + 1, -1); for (const floor of allFloors(plan)) floor[field]--;
 }
+/** 空白の連続行列を原子的に削除する。どの階にも内容がない場合だけ適用する。@param plan 1階の間取り @param axis 軸 @param start 開始基準番号 @param end 終了基準番号 @returns なし。 */
+export function deletePlanLines(plan: Floorplan, axis: 'x' | 'y', start: number, end: number): void {
+  const field = axis === 'x' ? 'cols' : 'rows';
+  if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end < start || end >= plan[field]) throw new Error('削除対象がありません。');
+  if (plan[field] - (end - start + 1) < PLAN_MIN_SIZE) throw new Error(`列数・行数は${PLAN_MIN_SIZE}未満にできません。`);
+  const next = structuredClone(plan);
+  for (let index = end; index >= start; index--) deletePlanLine(next, axis, index);
+  Object.assign(plan, next);
+}
 /** 壁への最近点と距離を求める。@param wall 壁 @param at 位置 @param n 分割数 @returns 最近点、始点からの距離、距離の二乗 */
 export function projectWall(wall: PlanWall, at: Cell, n: number): { at: Cell; offset: number; distance: number } {
   const a = position(wall.start, n), b = position(wall.end, n), length = wallLength(wall, n), dx = Math.sign(b.x - a.x), dy = Math.sign(b.y - a.y);

@@ -1,0 +1,1984 @@
+{
+  "sourceSheet": "岡山城下_神通意学舎間取り1F",
+  "baselineGuestTatamiM2": 9,
+  "metersPerSourceColumn": 0.4444444444444444,
+  "metersPerSourceRow": 0.375,
+  "calibration": [
+    {
+      "source": "I144:Q149",
+      "name": "水西・風の間",
+      "tatamiM2": 9,
+      "targetTatami": 6,
+      "capacity": 3
+    },
+    {
+      "source": "V154:AD159",
+      "name": "水東・草の間\n（梅）",
+      "tatamiM2": 9,
+      "targetTatami": 6,
+      "capacity": 3
+    },
+    {
+      "source": "I154:Q159",
+      "name": "水西・草の間",
+      "tatamiM2": 9,
+      "targetTatami": 6,
+      "capacity": 3
+    },
+    {
+      "source": "AS154:BA159",
+      "name": "水西・草の間",
+      "tatamiM2": 9,
+      "targetTatami": 6,
+      "capacity": 3
+    },
+    {
+      "source": "V114:AD119",
+      "name": "水東・山の間",
+      "tatamiM2": 9,
+      "targetTatami": 6,
+      "capacity": 3
+    },
+    {
+      "source": "AS114:BA119",
+      "name": "水西・山の間",
+      "tatamiM2": 9,
+      "targetTatami": 6,
+      "capacity": 3
+    },
+    {
+      "source": "BF114:BN119",
+      "name": "水東・山の間",
+      "tatamiM2": 9,
+      "targetTatami": 6,
+      "capacity": 3
+    },
+    {
+      "source": "BF124:BN129",
+      "name": "水東・川の間",
+      "tatamiM2": 9,
+      "targetTatami": 6,
+      "capacity": 3
+    },
+    {
+      "source": "BF134:BN139",
+      "name": "水東・天の間",
+      "tatamiM2": 9,
+      "targetTatami": 6,
+      "capacity": 3
+    },
+    {
+      "source": "BF154:BN159",
+      "name": "水東・草の間",
+      "tatamiM2": 9,
+      "targetTatami": 6,
+      "capacity": 3
+    },
+    {
+      "source": "BF144:BN149",
+      "name": "水東・風の間",
+      "tatamiM2": 9,
+      "targetTatami": 6,
+      "capacity": 3
+    },
+    {
+      "source": "I114:Q119",
+      "name": "水西・山の間",
+      "tatamiM2": 9,
+      "targetTatami": 6,
+      "capacity": 3
+    },
+    {
+      "source": "I124:Q129",
+      "name": "水西・川の間",
+      "tatamiM2": 9,
+      "targetTatami": 6,
+      "capacity": 3
+    },
+    {
+      "source": "V124:AD129",
+      "name": "水東・川の間",
+      "tatamiM2": 9,
+      "targetTatami": 6,
+      "capacity": 3
+    },
+    {
+      "source": "AS124:BA129",
+      "name": "水西・川の間",
+      "tatamiM2": 9,
+      "targetTatami": 6,
+      "capacity": 3
+    },
+    {
+      "source": "I134:Q139",
+      "name": "水西・天の間",
+      "tatamiM2": 9,
+      "targetTatami": 6,
+      "capacity": 3
+    },
+    {
+      "source": "AS134:BA139",
+      "name": "水西・天の間",
+      "tatamiM2": 9,
+      "targetTatami": 6,
+      "capacity": 3
+    },
+    {
+      "source": "V134:AD139",
+      "name": "水東・天の間",
+      "tatamiM2": 9,
+      "targetTatami": 6,
+      "capacity": 3
+    },
+    {
+      "source": "V144:AD149",
+      "name": "水東・風の間",
+      "tatamiM2": 9,
+      "targetTatami": 6,
+      "capacity": 3
+    },
+    {
+      "source": "AS144:BA149",
+      "name": "水西・風の間",
+      "tatamiM2": 9,
+      "targetTatami": 6,
+      "capacity": 3
+    }
+  ],
+  "siteAreaM2": 5020,
+  "siteBoundsMeters": {
+    "width": 80,
+    "height": 62.75
+  },
+  "osafuneyaSiteAreaM2": 2393.3125,
+  "siteRatio": 2.097511294492466,
+  "roomAudit": [
+    {
+      "names": [
+        "社殿 （玉井宮・分社）"
+      ],
+      "areaM2": 24.8125,
+      "closed": true
+    },
+    {
+      "names": [
+        "物置"
+      ],
+      "areaM2": 3.375,
+      "closed": true
+    },
+    {
+      "names": [
+        "脱衣所"
+      ],
+      "areaM2": 3.4375,
+      "closed": true
+    },
+    {
+      "names": [
+        "風呂"
+      ],
+      "areaM2": 5.8125,
+      "closed": true
+    },
+    {
+      "names": [
+        "神通行使 第二実習室"
+      ],
+      "areaM2": 69.875,
+      "closed": true
+    },
+    {
+      "names": [
+        "神通行使 第二実習室"
+      ],
+      "areaM2": 70,
+      "closed": true
+    },
+    {
+      "names": [
+        "専攻室（神学）"
+      ],
+      "areaM2": 35.625,
+      "closed": true
+    },
+    {
+      "names": [
+        "専攻室（魔導学）"
+      ],
+      "areaM2": 34.3125,
+      "closed": true
+    },
+    {
+      "names": [
+        "工作室"
+      ],
+      "areaM2": 34.5625,
+      "closed": true
+    },
+    {
+      "names": [
+        "資材小屋"
+      ],
+      "areaM2": 4.8125,
+      "closed": true
+    },
+    {
+      "names": [
+        "社務所"
+      ],
+      "areaM2": 8.125,
+      "closed": true
+    },
+    {
+      "names": [
+        "第一小教室"
+      ],
+      "areaM2": 19.5,
+      "closed": true
+    },
+    {
+      "names": [
+        "専攻室（符学）"
+      ],
+      "areaM2": 37.125,
+      "closed": true
+    },
+    {
+      "names": [
+        "専攻室（魔導工学）"
+      ],
+      "areaM2": 35.3125,
+      "closed": true
+    },
+    {
+      "names": [
+        "医務室"
+      ],
+      "areaM2": 12.25,
+      "closed": true
+    },
+    {
+      "names": [
+        "第二小教室"
+      ],
+      "areaM2": 16.25,
+      "closed": true
+    },
+    {
+      "names": [
+        "物置"
+      ],
+      "areaM2": 3.375,
+      "closed": true
+    },
+    {
+      "names": [
+        "第三小教室"
+      ],
+      "areaM2": 17.8125,
+      "closed": true
+    },
+    {
+      "names": [
+        "鶏小屋"
+      ],
+      "areaM2": 9.75,
+      "closed": true
+    },
+    {
+      "names": [
+        "湯沸室 （ボイラ）"
+      ],
+      "areaM2": 6.875,
+      "closed": true
+    },
+    {
+      "names": [
+        "第一書庫"
+      ],
+      "areaM2": 21,
+      "closed": true
+    },
+    {
+      "names": [
+        "第二書庫"
+      ],
+      "areaM2": 20,
+      "closed": true
+    },
+    {
+      "names": [
+        "厠"
+      ],
+      "areaM2": 3.0625,
+      "closed": true
+    },
+    {
+      "names": [
+        "厠"
+      ],
+      "areaM2": 3.0625,
+      "closed": true
+    },
+    {
+      "names": [
+        "物置"
+      ],
+      "areaM2": 6.4375,
+      "closed": true
+    },
+    {
+      "names": [
+        "第一大教室"
+      ],
+      "areaM2": 43.875,
+      "closed": true
+    },
+    {
+      "names": [
+        "司書室"
+      ],
+      "areaM2": 4.3125,
+      "closed": true
+    },
+    {
+      "names": [
+        "司書詰所"
+      ],
+      "areaM2": 5.125,
+      "closed": true
+    },
+    {
+      "names": [
+        "寮監宿 （女子寮）"
+      ],
+      "areaM2": 7.0625,
+      "closed": true
+    },
+    {
+      "names": [
+        "食堂（女子寮）"
+      ],
+      "areaM2": 63.25,
+      "closed": true
+    },
+    {
+      "names": [
+        "食堂（男子寮）"
+      ],
+      "areaM2": 63,
+      "closed": true
+    },
+    {
+      "names": [
+        "寮監宿 （男子寮）"
+      ],
+      "areaM2": 6.4375,
+      "closed": true
+    },
+    {
+      "names": [
+        "厠"
+      ],
+      "areaM2": 2.5,
+      "closed": true
+    },
+    {
+      "names": [
+        "厠"
+      ],
+      "areaM2": 2.5,
+      "closed": true
+    },
+    {
+      "names": [
+        "一の蔵"
+      ],
+      "areaM2": 12.9375,
+      "closed": true
+    },
+    {
+      "names": [
+        "二の蔵"
+      ],
+      "areaM2": 11,
+      "closed": true
+    },
+    {
+      "names": [
+        "三の蔵"
+      ],
+      "areaM2": 12,
+      "closed": true
+    },
+    {
+      "names": [
+        "払出所"
+      ],
+      "areaM2": 17.875,
+      "closed": true
+    },
+    {
+      "names": [
+        "風呂"
+      ],
+      "areaM2": 10.6875,
+      "closed": true
+    },
+    {
+      "names": [
+        "風呂"
+      ],
+      "areaM2": 9.625,
+      "closed": true
+    },
+    {
+      "names": [
+        "第二大教室"
+      ],
+      "areaM2": 42.25,
+      "closed": true
+    },
+    {
+      "names": [
+        "脱衣所"
+      ],
+      "areaM2": 5.625,
+      "closed": true
+    },
+    {
+      "names": [
+        "脱衣所"
+      ],
+      "areaM2": 6.875,
+      "closed": true
+    },
+    {
+      "names": [
+        "風呂"
+      ],
+      "areaM2": 9.75,
+      "closed": true
+    },
+    {
+      "names": [
+        "風呂"
+      ],
+      "areaM2": 9.8125,
+      "closed": true
+    },
+    {
+      "names": [
+        "湯沸室 （ボイラ）"
+      ],
+      "areaM2": 4.8125,
+      "closed": true
+    },
+    {
+      "names": [
+        "水西・山の間"
+      ],
+      "areaM2": 18.6875,
+      "closed": true
+    },
+    {
+      "names": [
+        "物置"
+      ],
+      "areaM2": 3.0625,
+      "closed": true
+    },
+    {
+      "names": [
+        "水東・山の間"
+      ],
+      "areaM2": 18.125,
+      "closed": true
+    },
+    {
+      "names": [
+        "水西・山の間"
+      ],
+      "areaM2": 18.0625,
+      "closed": true
+    },
+    {
+      "names": [
+        "物置"
+      ],
+      "areaM2": 3.0625,
+      "closed": true
+    },
+    {
+      "names": [
+        "水東・山の間"
+      ],
+      "areaM2": 18.75,
+      "closed": true
+    },
+    {
+      "names": [
+        "風呂"
+      ],
+      "areaM2": 6.5625,
+      "closed": true
+    },
+    {
+      "names": [
+        "水西・川の間"
+      ],
+      "areaM2": 18.0625,
+      "closed": true
+    },
+    {
+      "names": [
+        "水東・川の間"
+      ],
+      "areaM2": 18.1875,
+      "closed": true
+    },
+    {
+      "names": [
+        "水西・川の間"
+      ],
+      "areaM2": 18.0625,
+      "closed": true
+    },
+    {
+      "names": [
+        "水東・川の間"
+      ],
+      "areaM2": 18.1875,
+      "closed": true
+    },
+    {
+      "names": [
+        "脱衣所"
+      ],
+      "areaM2": 3.125,
+      "closed": true
+    },
+    {
+      "names": [
+        "厠"
+      ],
+      "areaM2": 2,
+      "closed": true
+    },
+    {
+      "names": [
+        "風呂"
+      ],
+      "areaM2": 5.75,
+      "closed": true
+    },
+    {
+      "names": [
+        "厠"
+      ],
+      "areaM2": 1.9375,
+      "closed": true
+    },
+    {
+      "names": [
+        "厠"
+      ],
+      "areaM2": 1.75,
+      "closed": true
+    },
+    {
+      "names": [
+        "脱衣所"
+      ],
+      "areaM2": 3.125,
+      "closed": true
+    },
+    {
+      "names": [
+        "水西・天の間"
+      ],
+      "areaM2": 18.0625,
+      "closed": true
+    },
+    {
+      "names": [
+        "水東・天の間"
+      ],
+      "areaM2": 18.1875,
+      "closed": true
+    },
+    {
+      "names": [
+        "水西・天の間"
+      ],
+      "areaM2": 18.0625,
+      "closed": true
+    },
+    {
+      "names": [
+        "水東・天の間"
+      ],
+      "areaM2": 18.1875,
+      "closed": true
+    },
+    {
+      "names": [
+        "厠"
+      ],
+      "areaM2": 1.875,
+      "closed": true
+    },
+    {
+      "names": [
+        "職員宿"
+      ],
+      "areaM2": 17.3125,
+      "closed": true
+    },
+    {
+      "names": [
+        "職員宿"
+      ],
+      "areaM2": 18.375,
+      "closed": true
+    },
+    {
+      "names": [
+        "水西・風の間"
+      ],
+      "areaM2": 18.0625,
+      "closed": true
+    },
+    {
+      "names": [
+        "水東・風の間"
+      ],
+      "areaM2": 18.1875,
+      "closed": true
+    },
+    {
+      "names": [
+        "水西・風の間"
+      ],
+      "areaM2": 18.0625,
+      "closed": true
+    },
+    {
+      "names": [
+        "水東・風の間"
+      ],
+      "areaM2": 18.1875,
+      "closed": true
+    },
+    {
+      "names": [
+        "教員詰所"
+      ],
+      "areaM2": 27.8125,
+      "closed": true
+    },
+    {
+      "names": [
+        "職員宿"
+      ],
+      "areaM2": 20.9375,
+      "closed": true
+    },
+    {
+      "names": [
+        "職員宿"
+      ],
+      "areaM2": 22,
+      "closed": true
+    },
+    {
+      "names": [
+        "事務役詰所"
+      ],
+      "areaM2": 15.4375,
+      "closed": true
+    },
+    {
+      "names": [
+        "水西・草の間"
+      ],
+      "areaM2": 18.0625,
+      "closed": true
+    },
+    {
+      "names": [
+        "水東・草の間 （梅）"
+      ],
+      "areaM2": 18.25,
+      "closed": true
+    },
+    {
+      "names": [
+        "水西・草の間"
+      ],
+      "areaM2": 18.0625,
+      "closed": true
+    },
+    {
+      "names": [
+        "水東・草の間"
+      ],
+      "areaM2": 18.25,
+      "closed": true
+    },
+    {
+      "names": [
+        "職員宿"
+      ],
+      "areaM2": 15.875,
+      "closed": true
+    },
+    {
+      "names": [
+        "職員宿"
+      ],
+      "areaM2": 16.625,
+      "closed": true
+    },
+    {
+      "names": [
+        "食料蔵"
+      ],
+      "areaM2": 11.75,
+      "closed": true
+    },
+    {
+      "names": [
+        "門役"
+      ],
+      "areaM2": 3.3125,
+      "closed": true
+    },
+    {
+      "names": [
+        "門役"
+      ],
+      "areaM2": 3,
+      "closed": true
+    }
+  ],
+  "deskAudit": [
+    {
+      "source": "DN37:DN38",
+      "rooms": [
+        "専攻室（神学）"
+      ],
+      "seats": 1,
+      "widthM": 0.5,
+      "heightM": 0.75
+    },
+    {
+      "source": "DP37:DP38",
+      "rooms": [
+        "専攻室（神学）"
+      ],
+      "seats": 1,
+      "widthM": 0.5,
+      "heightM": 0.75
+    },
+    {
+      "source": "DR37:DR38",
+      "rooms": [
+        "専攻室（神学）"
+      ],
+      "seats": 1,
+      "widthM": 0.5,
+      "heightM": 0.75
+    },
+    {
+      "source": "DT37:DT38",
+      "rooms": [
+        "専攻室（神学）"
+      ],
+      "seats": 1,
+      "widthM": 0.5,
+      "heightM": 0.75
+    },
+    {
+      "source": "ED37:ED38",
+      "rooms": [
+        "専攻室（魔導学）"
+      ],
+      "seats": 1,
+      "widthM": 0.5,
+      "heightM": 0.75
+    },
+    {
+      "source": "EF37:EF38",
+      "rooms": [
+        "専攻室（魔導学）"
+      ],
+      "seats": 1,
+      "widthM": 0.5,
+      "heightM": 0.75
+    },
+    {
+      "source": "EH37:EH38",
+      "rooms": [
+        "専攻室（魔導学）"
+      ],
+      "seats": 1,
+      "widthM": 0.5,
+      "heightM": 0.75
+    },
+    {
+      "source": "EJ37:EJ38",
+      "rooms": [
+        "専攻室（魔導学）"
+      ],
+      "seats": 1,
+      "widthM": 0.5,
+      "heightM": 0.75
+    },
+    {
+      "source": "DN40:DN41",
+      "rooms": [
+        "専攻室（神学）"
+      ],
+      "seats": 1,
+      "widthM": 0.5,
+      "heightM": 0.75
+    },
+    {
+      "source": "DP40:DP41",
+      "rooms": [
+        "専攻室（神学）"
+      ],
+      "seats": 1,
+      "widthM": 0.5,
+      "heightM": 0.75
+    },
+    {
+      "source": "DR40:DR41",
+      "rooms": [
+        "専攻室（神学）"
+      ],
+      "seats": 1,
+      "widthM": 0.5,
+      "heightM": 0.75
+    },
+    {
+      "source": "DT40:DT41",
+      "rooms": [
+        "専攻室（神学）"
+      ],
+      "seats": 1,
+      "widthM": 0.5,
+      "heightM": 0.75
+    },
+    {
+      "source": "ED40:ED41",
+      "rooms": [
+        "専攻室（魔導学）"
+      ],
+      "seats": 1,
+      "widthM": 0.5,
+      "heightM": 0.75
+    },
+    {
+      "source": "EF40:EF41",
+      "rooms": [
+        "専攻室（魔導学）"
+      ],
+      "seats": 1,
+      "widthM": 0.5,
+      "heightM": 0.75
+    },
+    {
+      "source": "EH40:EH41",
+      "rooms": [
+        "専攻室（魔導学）"
+      ],
+      "seats": 1,
+      "widthM": 0.5,
+      "heightM": 0.75
+    },
+    {
+      "source": "EJ40:EJ41",
+      "rooms": [
+        "専攻室（魔導学）"
+      ],
+      "seats": 1,
+      "widthM": 0.5,
+      "heightM": 0.75
+    },
+    {
+      "source": "CZ57:CZ60",
+      "rooms": [
+        "第一小教室"
+      ],
+      "seats": 4,
+      "widthM": 0.75,
+      "heightM": 1.5
+    },
+    {
+      "source": "DC57:DC60",
+      "rooms": [
+        "第一小教室"
+      ],
+      "seats": 4,
+      "widthM": 0.75,
+      "heightM": 1.5
+    },
+    {
+      "source": "DF57:DF60",
+      "rooms": [
+        "第一小教室"
+      ],
+      "seats": 4,
+      "widthM": 0.75,
+      "heightM": 1.5
+    },
+    {
+      "source": "DN62:DN63",
+      "rooms": [
+        "専攻室（符学）"
+      ],
+      "seats": 1,
+      "widthM": 0.5,
+      "heightM": 0.75
+    },
+    {
+      "source": "DP62:DP63",
+      "rooms": [
+        "専攻室（符学）"
+      ],
+      "seats": 1,
+      "widthM": 0.5,
+      "heightM": 0.75
+    },
+    {
+      "source": "DR62:DR63",
+      "rooms": [
+        "専攻室（符学）"
+      ],
+      "seats": 1,
+      "widthM": 0.5,
+      "heightM": 0.75
+    },
+    {
+      "source": "DT62:DT63",
+      "rooms": [
+        "専攻室（符学）"
+      ],
+      "seats": 1,
+      "widthM": 0.5,
+      "heightM": 0.75
+    },
+    {
+      "source": "ED62:ED63",
+      "rooms": [
+        "専攻室（魔導工学）"
+      ],
+      "seats": 1,
+      "widthM": 0.5,
+      "heightM": 0.75
+    },
+    {
+      "source": "EF62:EF63",
+      "rooms": [
+        "専攻室（魔導工学）"
+      ],
+      "seats": 1,
+      "widthM": 0.5,
+      "heightM": 0.75
+    },
+    {
+      "source": "EH62:EH63",
+      "rooms": [
+        "専攻室（魔導工学）"
+      ],
+      "seats": 1,
+      "widthM": 0.5,
+      "heightM": 0.75
+    },
+    {
+      "source": "EJ62:EJ63",
+      "rooms": [
+        "専攻室（魔導工学）"
+      ],
+      "seats": 1,
+      "widthM": 0.5,
+      "heightM": 0.75
+    },
+    {
+      "source": "CZ64:CZ67",
+      "rooms": [
+        "第二小教室"
+      ],
+      "seats": 4,
+      "widthM": 0.75,
+      "heightM": 1.5
+    },
+    {
+      "source": "DC64:DC67",
+      "rooms": [
+        "第二小教室"
+      ],
+      "seats": 4,
+      "widthM": 0.75,
+      "heightM": 1.5
+    },
+    {
+      "source": "DF64:DF67",
+      "rooms": [
+        "第二小教室"
+      ],
+      "seats": 4,
+      "widthM": 0.75,
+      "heightM": 1.5
+    },
+    {
+      "source": "DN65:DN66",
+      "rooms": [
+        "専攻室（符学）"
+      ],
+      "seats": 1,
+      "widthM": 0.5,
+      "heightM": 0.75
+    },
+    {
+      "source": "DP65:DP66",
+      "rooms": [
+        "専攻室（符学）"
+      ],
+      "seats": 1,
+      "widthM": 0.5,
+      "heightM": 0.75
+    },
+    {
+      "source": "DR65:DR66",
+      "rooms": [
+        "専攻室（符学）"
+      ],
+      "seats": 1,
+      "widthM": 0.5,
+      "heightM": 0.75
+    },
+    {
+      "source": "DT65:DT66",
+      "rooms": [
+        "専攻室（符学）"
+      ],
+      "seats": 1,
+      "widthM": 0.5,
+      "heightM": 0.75
+    },
+    {
+      "source": "ED65:ED66",
+      "rooms": [
+        "専攻室（魔導工学）"
+      ],
+      "seats": 1,
+      "widthM": 0.5,
+      "heightM": 0.75
+    },
+    {
+      "source": "EF65:EF66",
+      "rooms": [
+        "専攻室（魔導工学）"
+      ],
+      "seats": 1,
+      "widthM": 0.5,
+      "heightM": 0.75
+    },
+    {
+      "source": "EH65:EH66",
+      "rooms": [
+        "専攻室（魔導工学）"
+      ],
+      "seats": 1,
+      "widthM": 0.5,
+      "heightM": 0.75
+    },
+    {
+      "source": "EJ65:EJ66",
+      "rooms": [
+        "専攻室（魔導工学）"
+      ],
+      "seats": 1,
+      "widthM": 0.5,
+      "heightM": 0.75
+    },
+    {
+      "source": "FC65:FC66",
+      "rooms": [
+        "医務室"
+      ],
+      "seats": null,
+      "widthM": 0.5,
+      "heightM": 0.75
+    },
+    {
+      "source": "CZ71:CZ74",
+      "rooms": [
+        "第三小教室"
+      ],
+      "seats": 4,
+      "widthM": 0.75,
+      "heightM": 1.5
+    },
+    {
+      "source": "DC71:DC74",
+      "rooms": [
+        "第三小教室"
+      ],
+      "seats": 4,
+      "widthM": 0.75,
+      "heightM": 1.5
+    },
+    {
+      "source": "DF71:DF74",
+      "rooms": [
+        "第三小教室"
+      ],
+      "seats": 4,
+      "widthM": 0.75,
+      "heightM": 1.5
+    },
+    {
+      "source": "EO82:ET82",
+      "rooms": [],
+      "seats": null,
+      "widthM": 2.75,
+      "heightM": 0.25
+    },
+    {
+      "source": "EG85:EL85",
+      "rooms": [],
+      "seats": null,
+      "widthM": 2.5,
+      "heightM": 0.5
+    },
+    {
+      "source": "EO85:ET85",
+      "rooms": [],
+      "seats": null,
+      "widthM": 2.75,
+      "heightM": 0.5
+    },
+    {
+      "source": "CW87:CY87",
+      "rooms": [
+        "第一大教室"
+      ],
+      "seats": 2,
+      "widthM": 1.25,
+      "heightM": 0.5
+    },
+    {
+      "source": "DA87:DC87",
+      "rooms": [
+        "第一大教室"
+      ],
+      "seats": 2,
+      "widthM": 1.25,
+      "heightM": 0.5
+    },
+    {
+      "source": "DE87:DG87",
+      "rooms": [
+        "第一大教室"
+      ],
+      "seats": 2,
+      "widthM": 1.25,
+      "heightM": 0.5
+    },
+    {
+      "source": "EG88:EL88",
+      "rooms": [],
+      "seats": null,
+      "widthM": 2.5,
+      "heightM": 0.25
+    },
+    {
+      "source": "CW90:CY90",
+      "rooms": [
+        "第一大教室"
+      ],
+      "seats": 2,
+      "widthM": 1.25,
+      "heightM": 0.5
+    },
+    {
+      "source": "DA90:DC90",
+      "rooms": [
+        "第一大教室"
+      ],
+      "seats": 2,
+      "widthM": 1.25,
+      "heightM": 0.5
+    },
+    {
+      "source": "DE90:DG90",
+      "rooms": [
+        "第一大教室"
+      ],
+      "seats": 2,
+      "widthM": 1.25,
+      "heightM": 0.5
+    },
+    {
+      "source": "CW93:CY93",
+      "rooms": [
+        "第一大教室"
+      ],
+      "seats": 2,
+      "widthM": 1.25,
+      "heightM": 0.5
+    },
+    {
+      "source": "DA93:DC93",
+      "rooms": [
+        "第一大教室"
+      ],
+      "seats": 2,
+      "widthM": 1.25,
+      "heightM": 0.5
+    },
+    {
+      "source": "DE93:DG93",
+      "rooms": [
+        "第一大教室"
+      ],
+      "seats": 2,
+      "widthM": 1.25,
+      "heightM": 0.5
+    },
+    {
+      "source": "CW96:CY96",
+      "rooms": [
+        "第一大教室"
+      ],
+      "seats": 2,
+      "widthM": 1.25,
+      "heightM": 0.5
+    },
+    {
+      "source": "DA96:DC96",
+      "rooms": [
+        "第一大教室"
+      ],
+      "seats": 2,
+      "widthM": 1.25,
+      "heightM": 0.5
+    },
+    {
+      "source": "DE96:DG96",
+      "rooms": [
+        "第一大教室"
+      ],
+      "seats": 2,
+      "widthM": 1.25,
+      "heightM": 0.5
+    },
+    {
+      "source": "CW104:CY104",
+      "rooms": [
+        "第二大教室"
+      ],
+      "seats": 2,
+      "widthM": 1.25,
+      "heightM": 0.5
+    },
+    {
+      "source": "DA104:DC104",
+      "rooms": [
+        "第二大教室"
+      ],
+      "seats": 2,
+      "widthM": 1.25,
+      "heightM": 0.5
+    },
+    {
+      "source": "DE104:DG104",
+      "rooms": [
+        "第二大教室"
+      ],
+      "seats": 2,
+      "widthM": 1.25,
+      "heightM": 0.5
+    },
+    {
+      "source": "CW107:CY107",
+      "rooms": [
+        "第二大教室"
+      ],
+      "seats": 2,
+      "widthM": 1.25,
+      "heightM": 0.5
+    },
+    {
+      "source": "DA107:DC107",
+      "rooms": [
+        "第二大教室"
+      ],
+      "seats": 2,
+      "widthM": 1.25,
+      "heightM": 0.5
+    },
+    {
+      "source": "DE107:DG107",
+      "rooms": [
+        "第二大教室"
+      ],
+      "seats": 2,
+      "widthM": 1.25,
+      "heightM": 0.5
+    },
+    {
+      "source": "CW110:CY110",
+      "rooms": [
+        "第二大教室"
+      ],
+      "seats": 2,
+      "widthM": 1.25,
+      "heightM": 0.5
+    },
+    {
+      "source": "DA110:DC110",
+      "rooms": [
+        "第二大教室"
+      ],
+      "seats": 2,
+      "widthM": 1.25,
+      "heightM": 0.5
+    },
+    {
+      "source": "DE110:DG110",
+      "rooms": [
+        "第二大教室"
+      ],
+      "seats": 2,
+      "widthM": 1.25,
+      "heightM": 0.5
+    },
+    {
+      "source": "G111:H111",
+      "rooms": [
+        "水西・山の間"
+      ],
+      "seats": null,
+      "widthM": 0.75,
+      "heightM": 0.5
+    },
+    {
+      "source": "J111:K111",
+      "rooms": [
+        "水西・山の間"
+      ],
+      "seats": null,
+      "widthM": 1,
+      "heightM": 0.5
+    },
+    {
+      "source": "AB111:AC111",
+      "rooms": [
+        "水東・山の間"
+      ],
+      "seats": null,
+      "widthM": 1,
+      "heightM": 0.5
+    },
+    {
+      "source": "AE111:AF111",
+      "rooms": [
+        "水東・山の間"
+      ],
+      "seats": null,
+      "widthM": 1,
+      "heightM": 0.5
+    },
+    {
+      "source": "AQ111:AR111",
+      "rooms": [
+        "水西・山の間"
+      ],
+      "seats": null,
+      "widthM": 0.75,
+      "heightM": 0.5
+    },
+    {
+      "source": "AT111:AU111",
+      "rooms": [
+        "水西・山の間"
+      ],
+      "seats": null,
+      "widthM": 1,
+      "heightM": 0.5
+    },
+    {
+      "source": "BL111:BM111",
+      "rooms": [
+        "水東・山の間"
+      ],
+      "seats": null,
+      "widthM": 1,
+      "heightM": 0.5
+    },
+    {
+      "source": "BO111:BP111",
+      "rooms": [
+        "水東・山の間"
+      ],
+      "seats": null,
+      "widthM": 1,
+      "heightM": 0.5
+    },
+    {
+      "source": "CW113:CY113",
+      "rooms": [
+        "第二大教室"
+      ],
+      "seats": 2,
+      "widthM": 1.25,
+      "heightM": 0.5
+    },
+    {
+      "source": "DA113:DC113",
+      "rooms": [
+        "第二大教室"
+      ],
+      "seats": 2,
+      "widthM": 1.25,
+      "heightM": 0.5
+    },
+    {
+      "source": "DE113:DG113",
+      "rooms": [
+        "第二大教室"
+      ],
+      "seats": 2,
+      "widthM": 1.25,
+      "heightM": 0.5
+    },
+    {
+      "source": "AQ119:AR119",
+      "rooms": [
+        "水西・山の間"
+      ],
+      "seats": null,
+      "widthM": 0.75,
+      "heightM": 0.5
+    },
+    {
+      "source": "BO119:BP119",
+      "rooms": [
+        "水東・山の間"
+      ],
+      "seats": null,
+      "widthM": 1,
+      "heightM": 0.5
+    },
+    {
+      "source": "G121:H121",
+      "rooms": [
+        "水西・川の間"
+      ],
+      "seats": null,
+      "widthM": 0.75,
+      "heightM": 0.5
+    },
+    {
+      "source": "J121:K121",
+      "rooms": [
+        "水西・川の間"
+      ],
+      "seats": null,
+      "widthM": 1,
+      "heightM": 0.5
+    },
+    {
+      "source": "AB121:AC121",
+      "rooms": [
+        "水東・川の間"
+      ],
+      "seats": null,
+      "widthM": 1,
+      "heightM": 0.5
+    },
+    {
+      "source": "AE121:AF121",
+      "rooms": [
+        "水東・川の間"
+      ],
+      "seats": null,
+      "widthM": 1,
+      "heightM": 0.5
+    },
+    {
+      "source": "AQ121:AR121",
+      "rooms": [
+        "水西・川の間"
+      ],
+      "seats": null,
+      "widthM": 0.75,
+      "heightM": 0.5
+    },
+    {
+      "source": "AT121:AU121",
+      "rooms": [
+        "水西・川の間"
+      ],
+      "seats": null,
+      "widthM": 1,
+      "heightM": 0.5
+    },
+    {
+      "source": "BL121:BM121",
+      "rooms": [
+        "水東・川の間"
+      ],
+      "seats": null,
+      "widthM": 1,
+      "heightM": 0.5
+    },
+    {
+      "source": "BO121:BP121",
+      "rooms": [
+        "水東・川の間"
+      ],
+      "seats": null,
+      "widthM": 1,
+      "heightM": 0.5
+    },
+    {
+      "source": "AQ129:AR129",
+      "rooms": [
+        "水西・川の間"
+      ],
+      "seats": null,
+      "widthM": 0.75,
+      "heightM": 0.5
+    },
+    {
+      "source": "BO129:BP129",
+      "rooms": [
+        "水東・川の間"
+      ],
+      "seats": null,
+      "widthM": 1,
+      "heightM": 0.5
+    },
+    {
+      "source": "G131:H131",
+      "rooms": [
+        "水西・天の間"
+      ],
+      "seats": null,
+      "widthM": 0.75,
+      "heightM": 0.5
+    },
+    {
+      "source": "J131:K131",
+      "rooms": [
+        "水西・天の間"
+      ],
+      "seats": null,
+      "widthM": 1,
+      "heightM": 0.5
+    },
+    {
+      "source": "AB131:AC131",
+      "rooms": [
+        "水東・天の間"
+      ],
+      "seats": null,
+      "widthM": 1,
+      "heightM": 0.5
+    },
+    {
+      "source": "AE131:AF131",
+      "rooms": [
+        "水東・天の間"
+      ],
+      "seats": null,
+      "widthM": 1,
+      "heightM": 0.5
+    },
+    {
+      "source": "AQ131:AR131",
+      "rooms": [
+        "水西・天の間"
+      ],
+      "seats": null,
+      "widthM": 0.75,
+      "heightM": 0.5
+    },
+    {
+      "source": "AT131:AU131",
+      "rooms": [
+        "水西・天の間"
+      ],
+      "seats": null,
+      "widthM": 1,
+      "heightM": 0.5
+    },
+    {
+      "source": "BL131:BM131",
+      "rooms": [
+        "水東・天の間"
+      ],
+      "seats": null,
+      "widthM": 1,
+      "heightM": 0.5
+    },
+    {
+      "source": "BO131:BP131",
+      "rooms": [
+        "水東・天の間"
+      ],
+      "seats": null,
+      "widthM": 1,
+      "heightM": 0.5
+    },
+    {
+      "source": "EQ132:ER132",
+      "rooms": [
+        "職員宿"
+      ],
+      "seats": null,
+      "widthM": 0.75,
+      "heightM": 0.25
+    },
+    {
+      "source": "ET132:EU132",
+      "rooms": [
+        "職員宿"
+      ],
+      "seats": null,
+      "widthM": 0.75,
+      "heightM": 0.25
+    },
+    {
+      "source": "FL132:FM132",
+      "rooms": [
+        "職員宿"
+      ],
+      "seats": null,
+      "widthM": 0.75,
+      "heightM": 0.25
+    },
+    {
+      "source": "FO132:FP132",
+      "rooms": [
+        "職員宿"
+      ],
+      "seats": null,
+      "widthM": 1,
+      "heightM": 0.25
+    },
+    {
+      "source": "AQ139:AR139",
+      "rooms": [
+        "水西・天の間"
+      ],
+      "seats": null,
+      "widthM": 0.75,
+      "heightM": 0.5
+    },
+    {
+      "source": "BO139:BP139",
+      "rooms": [
+        "水東・天の間"
+      ],
+      "seats": null,
+      "widthM": 1,
+      "heightM": 0.5
+    },
+    {
+      "source": "G141:H141",
+      "rooms": [
+        "水西・風の間"
+      ],
+      "seats": null,
+      "widthM": 0.75,
+      "heightM": 0.5
+    },
+    {
+      "source": "J141:K141",
+      "rooms": [
+        "水西・風の間"
+      ],
+      "seats": null,
+      "widthM": 1,
+      "heightM": 0.5
+    },
+    {
+      "source": "AB141:AC141",
+      "rooms": [
+        "水東・風の間"
+      ],
+      "seats": null,
+      "widthM": 1,
+      "heightM": 0.5
+    },
+    {
+      "source": "AE141:AF141",
+      "rooms": [
+        "水東・風の間"
+      ],
+      "seats": null,
+      "widthM": 1,
+      "heightM": 0.5
+    },
+    {
+      "source": "AQ141:AR141",
+      "rooms": [
+        "水西・風の間"
+      ],
+      "seats": null,
+      "widthM": 0.75,
+      "heightM": 0.5
+    },
+    {
+      "source": "AT141:AU141",
+      "rooms": [
+        "水西・風の間"
+      ],
+      "seats": null,
+      "widthM": 1,
+      "heightM": 0.5
+    },
+    {
+      "source": "BL141:BM141",
+      "rooms": [
+        "水東・風の間"
+      ],
+      "seats": null,
+      "widthM": 1,
+      "heightM": 0.5
+    },
+    {
+      "source": "BO141:BP141",
+      "rooms": [
+        "水東・風の間"
+      ],
+      "seats": null,
+      "widthM": 1,
+      "heightM": 0.5
+    },
+    {
+      "source": "EQ142:ER142",
+      "rooms": [
+        "職員宿"
+      ],
+      "seats": null,
+      "widthM": 0.75,
+      "heightM": 0.25
+    },
+    {
+      "source": "ET142:EU142",
+      "rooms": [
+        "職員宿"
+      ],
+      "seats": null,
+      "widthM": 0.75,
+      "heightM": 0.25
+    },
+    {
+      "source": "FL142:FM142",
+      "rooms": [
+        "職員宿"
+      ],
+      "seats": null,
+      "widthM": 0.75,
+      "heightM": 0.25
+    },
+    {
+      "source": "FO142:FP142",
+      "rooms": [
+        "職員宿"
+      ],
+      "seats": null,
+      "widthM": 1,
+      "heightM": 0.25
+    },
+    {
+      "source": "AQ149:AR149",
+      "rooms": [
+        "水西・風の間"
+      ],
+      "seats": null,
+      "widthM": 0.75,
+      "heightM": 0.5
+    },
+    {
+      "source": "BO149:BP149",
+      "rooms": [
+        "水東・風の間"
+      ],
+      "seats": null,
+      "widthM": 1,
+      "heightM": 0.5
+    },
+    {
+      "source": "G151:H151",
+      "rooms": [
+        "水西・草の間"
+      ],
+      "seats": null,
+      "widthM": 0.75,
+      "heightM": 0.5
+    },
+    {
+      "source": "J151:K151",
+      "rooms": [
+        "水西・草の間"
+      ],
+      "seats": null,
+      "widthM": 1,
+      "heightM": 0.5
+    },
+    {
+      "source": "AB151:AC151",
+      "rooms": [
+        "水東・草の間 （梅）"
+      ],
+      "seats": null,
+      "widthM": 1,
+      "heightM": 0.5
+    },
+    {
+      "source": "AE151:AF151",
+      "rooms": [
+        "水東・草の間 （梅）"
+      ],
+      "seats": null,
+      "widthM": 1,
+      "heightM": 0.5
+    },
+    {
+      "source": "AQ151:AR151",
+      "rooms": [
+        "水西・草の間"
+      ],
+      "seats": null,
+      "widthM": 0.75,
+      "heightM": 0.5
+    },
+    {
+      "source": "AT151:AU151",
+      "rooms": [
+        "水西・草の間"
+      ],
+      "seats": null,
+      "widthM": 1,
+      "heightM": 0.5
+    },
+    {
+      "source": "BL151:BM151",
+      "rooms": [
+        "水東・草の間"
+      ],
+      "seats": null,
+      "widthM": 1,
+      "heightM": 0.5
+    },
+    {
+      "source": "BO151:BP151",
+      "rooms": [
+        "水東・草の間"
+      ],
+      "seats": null,
+      "widthM": 1,
+      "heightM": 0.5
+    },
+    {
+      "source": "EQ151:ER151",
+      "rooms": [
+        "職員宿"
+      ],
+      "seats": null,
+      "widthM": 0.75,
+      "heightM": 0.5
+    },
+    {
+      "source": "ET151:EU151",
+      "rooms": [
+        "職員宿"
+      ],
+      "seats": null,
+      "widthM": 0.75,
+      "heightM": 0.5
+    },
+    {
+      "source": "FL151:FM151",
+      "rooms": [
+        "職員宿"
+      ],
+      "seats": null,
+      "widthM": 0.75,
+      "heightM": 0.5
+    },
+    {
+      "source": "FO151:FP151",
+      "rooms": [
+        "職員宿"
+      ],
+      "seats": null,
+      "widthM": 1,
+      "heightM": 0.5
+    },
+    {
+      "source": "AQ159:AR159",
+      "rooms": [
+        "水西・草の間"
+      ],
+      "seats": null,
+      "widthM": 0.75,
+      "heightM": 0.5
+    },
+    {
+      "source": "BO159:BP159",
+      "rooms": [
+        "水東・草の間"
+      ],
+      "seats": null,
+      "widthM": 1,
+      "heightM": 0.5
+    }
+  ],
+  "fallbackFixtureRanges": [
+    "FC14:FC15",
+    "FC18:FC19",
+    "AK34:AL34",
+    "AK37:AL37",
+    "AK56:AL56",
+    "EX56:EX57",
+    "FE56:FE57",
+    "AE57:AE58",
+    "AR57:AR58",
+    "FB58:FD58",
+    "AK60:AL60",
+    "CG62:CG64",
+    "AJ87:AM87",
+    "AH110:AI110",
+    "AK110:AL110",
+    "AN110:AO110",
+    "CS140:CT140",
+    "CO142:CO143",
+    "BS169:BT169",
+    "CK169:CL169"
+  ],
+  "sourceTextCount": 697,
+  "walls": 638,
+  "fixtures": 255,
+  "objects": 267,
+  "roomCount": 87,
+  "labels": 87,
+  "assumptions": [
+    "上方向を暫定の北とし元図を回転しない。方位図形は元Excelにないため未確定。",
+    "敷地はC3:FZ169の外周を暫定採用。南の道路・軌道・駅は敷地外。",
+    "2F・地下階は作らず階段を名称範囲で保持。",
+    "石戸は木戸素材で仮表現。受付・受渡窓は格子窓素材で仮表現。",
+    "机は元矩形を換算し、大教室の奥行を最低0.5m、小教室の短辺を最低0.75m、専攻室の短辺を最低0.5mへ補正。座席・椅子は推測追加しない。職員宿二組の連結を室名位置で分割。",
+    "駅範囲は軌道重複条件を満たす範囲、中央ホーム形状は下地の石敷きに保持。駅はホームと両側軌道を含む形状。ホーム確保のため南の線を3m広げる。 "
+  ]
+}

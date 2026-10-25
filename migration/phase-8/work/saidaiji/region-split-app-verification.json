@@ -1,0 +1,22 @@
+[
+  {
+    "name": "西大寺",
+    "loaded": true,
+    "pngExported": true,
+    "savedReloaded": true,
+    "edited": true,
+    "undoRedo": true,
+    "sourceSaveUntouched": true,
+    "residenceOpened": false
+  },
+  {
+    "name": "金田",
+    "loaded": true,
+    "pngExported": true,
+    "savedReloaded": true,
+    "edited": true,
+    "undoRedo": true,
+    "sourceSaveUntouched": true,
+    "residenceOpened": true
+  }
+]

@@ -9,20 +9,20 @@ export const PALETTE_MAX_BYTES = 128 * 1024;
 export function encodePaletteSet(palettes: Palettes): Blob {
   return new Blob([JSON.stringify({ format: 'StoryMapEditorPalette', version: 1, palettes: readPalettes(palettes) }, null, 2)], { type: PALETTE_MIME });
 }
-/** パレットファイルを検証し、取り込み用の新しいIDを発行する。@param file 読み込むファイル @returns 独立した両モードの定義 */
+/** パレットファイルを検証し、色IDを維持して読み込む。@param file 読み込むファイル @returns 両モードの定義 */
 export async function decodePaletteSet(file: Blob): Promise<Palettes> {
   if (file.size > PALETTE_MAX_BYTES) throw new Error('パレットファイルが大きすぎます。');
   let raw: unknown; try { raw = JSON.parse(await file.text()); } catch { throw new Error('パレットファイルを読み込めません。JSON形式を確認してください。'); }
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('パレットファイルの形式が不正です。');
   const data = raw as Record<string, unknown>;
   if (data.format !== 'StoryMapEditorPalette' || data.version !== 1) throw new Error('対応していないパレットファイルです。');
-  const palettes = readPalettes(data.palettes);
-  for (const scope of ['map', 'floorplan'] as const) for (let i = 0; i < palettes[scope].length; i++) palettes[scope][i].id = i === 0 ? 'standard' : crypto.randomUUID();
-  return palettes;
+  return readPalettes(data.palettes);
 }
-/** 両モードの定義を置き換え、割当済みの参照をそれぞれの標準色へ戻す。@param doc 文書 @param palettes 取り込む定義 @returns なし */
+/** 両モードの定義を置き換え、同じIDへの割り当てを維持し、不在のIDだけ標準色へ戻す。@param doc 文書 @param palettes 取り込む定義 @returns なし */
 export function importPaletteSet(doc: MapDocument, palettes: Palettes): void {
   const validated = readPalettes(palettes); doc.palettes = validated;
-  for (const { scope, item } of coloredItems(doc)) if (item.paletteId) item.paletteId = validated[scope][0].id;
+  const ids = { map: new Set<string>(), floorplan: new Set<string>() };
+  for (const scope of ['map', 'floorplan'] as const) for (const entry of validated[scope]) ids[scope].add(entry.id);
+  for (const { scope, item } of coloredItems(doc)) if (item.paletteId && !ids[scope].has(item.paletteId)) item.paletteId = validated[scope][0].id;
   syncPaletteColors(doc);
 }

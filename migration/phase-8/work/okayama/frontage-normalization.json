@@ -1,0 +1,149 @@
+{
+  "inputSHA256": "c8013d2953ac2b21d01fb186bc6fd8596a17dc3fe5533095ad724d2b44d3a585",
+  "omittedFacilitySpurs": 51,
+  "moves": [
+    {
+      "id": "okayama:T22:V22",
+      "name": "竹内",
+      "dxMeters": -26,
+      "dyMeters": 0,
+      "side": "left"
+    },
+    {
+      "id": "okayama:AH32:AJ33",
+      "name": "伊勢屋 （金物）",
+      "dxMeters": -44,
+      "dyMeters": 0,
+      "side": "left"
+    },
+    {
+      "id": "okayama:AH26:AJ27",
+      "name": "かね松 （雑貨）",
+      "dxMeters": 0,
+      "dyMeters": 18,
+      "side": "bottom"
+    },
+    {
+      "id": "okayama:P18:R19",
+      "name": "古今堂 （書店）",
+      "dxMeters": 26,
+      "dyMeters": 0,
+      "side": "right"
+    },
+    {
+      "id": "okayama:P20:R20",
+      "name": "美月屋",
+      "dxMeters": 26,
+      "dyMeters": 0,
+      "side": "right"
+    },
+    {
+      "id": "okayama:T20:U20",
+      "name": "狸屋",
+      "dxMeters": -20,
+      "dyMeters": 0,
+      "side": "left"
+    },
+    {
+      "id": "okayama:P21:R21",
+      "name": "旭文堂",
+      "dxMeters": 26,
+      "dyMeters": 0,
+      "side": "right"
+    },
+    {
+      "id": "okayama:AB31:AD32",
+      "name": "吉野 （神通具）",
+      "dxMeters": -26,
+      "dyMeters": 0,
+      "side": "left"
+    },
+    {
+      "id": "okayama:AB24:AD25",
+      "name": "松木屋 （薬種）",
+      "dxMeters": -26,
+      "dyMeters": 0,
+      "side": "left"
+    },
+    {
+      "id": "okayama:T17:U18",
+      "name": "風鈴堂",
+      "dxMeters": 0,
+      "dyMeters": -14,
+      "side": "top"
+    },
+    {
+      "id": "okayama:T19:U19",
+      "name": "楽書堂",
+      "dxMeters": -2,
+      "dyMeters": -6,
+      "side": "left"
+    },
+    {
+      "id": "okayama:W21:Z25",
+      "name": "山野屋 （宿）",
+      "dxMeters": 26,
+      "dyMeters": 0,
+      "side": "right"
+    },
+    {
+      "id": "okayama:AK32:AM32",
+      "name": "雲前茶屋",
+      "dxMeters": 24,
+      "dyMeters": 0,
+      "side": "right"
+    },
+    {
+      "id": "okayama:AP33:AR34",
+      "name": "白雪庵 （そば屋）",
+      "dxMeters": -44,
+      "dyMeters": 0,
+      "side": "left"
+    },
+    {
+      "id": "okayama:AW41:AY42",
+      "name": "晒し場",
+      "dxMeters": 0,
+      "dyMeters": -18,
+      "side": "right"
+    },
+    {
+      "id": "okayama:AP24:AU27",
+      "name": "旭屋（呉服・五階建）",
+      "dxMeters": 0,
+      "dyMeters": 22,
+      "side": "bottom"
+    },
+    {
+      "id": "okayama:AY33:BA34",
+      "name": "京橋札所",
+      "dxMeters": -6,
+      "dyMeters": 0,
+      "side": "left"
+    },
+    {
+      "id": "okayama:CC40:CH45",
+      "name": "玉井宮",
+      "dxMeters": 10,
+      "dyMeters": 0,
+      "side": "right"
+    },
+    {
+      "id": "okayama:AP43:AV44",
+      "name": "京橋湊",
+      "dxMeters": 0,
+      "dyMeters": 0,
+      "side": "bottom"
+    },
+    {
+      "id": "okayama:CC25:CH28",
+      "name": "古京車詰",
+      "dxMeters": -30,
+      "dyMeters": 8,
+      "side": "left"
+    }
+  ],
+  "mainWaterCells": 24614,
+  "roadCells": 36901,
+  "schoolFloorplanPreserved": true
+}

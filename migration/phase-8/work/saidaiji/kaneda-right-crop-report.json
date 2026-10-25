@@ -1,0 +1,25 @@
+{
+  "date": "2026-10-25",
+  "firstRemovedColumn": "BU",
+  "lastRetainedColumn": "BT",
+  "before": {
+    "cols": 84,
+    "rows": 85
+  },
+  "after": {
+    "cols": 72,
+    "rows": 85,
+    "widthM": 576,
+    "heightM": 680
+  },
+  "removed": {
+    "paint": 7139,
+    "tracks": 0,
+    "stairs": 0
+  },
+  "facilitiesUnchanged": true,
+  "labelsUnchanged": true,
+  "residenceUnchanged": true,
+  "paletteUnchanged": true,
+  "roundtrip": true
+}

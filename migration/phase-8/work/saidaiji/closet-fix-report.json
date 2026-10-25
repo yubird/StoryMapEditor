@@ -1,0 +1,26 @@
+{
+  "closets": [
+    {
+      "name": "押入れ",
+      "widthM": 2,
+      "depthM": 1,
+      "areaM2": 2
+    },
+    {
+      "name": "押入れ",
+      "widthM": 2,
+      "depthM": 1,
+      "areaM2": 2
+    }
+  ],
+  "tatamiM2": {
+    "living": 12,
+    "bedrooms": [
+      9,
+      9
+    ]
+  },
+  "siteAreaM2": 148.75,
+  "note": "押入れ前面と襖を1m後退。元の押入れ前半は寝室の板張りへ組み込み、机（奥行き0.5m）・畳・他室・外周敷地を保持。",
+  "roundtrip": true
+}
