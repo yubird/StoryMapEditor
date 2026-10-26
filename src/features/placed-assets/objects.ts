@@ -14,7 +14,6 @@ export interface PlanObject {
   writing: 'horizontal' | 'vertical';
   origin: GridPoint;
   cells: CellKey[];
-  brushed: boolean;
   label: GridPoint;
   fontSize: number;
 }
@@ -29,7 +28,7 @@ export function objectCells(item: PlanObject, division: number): CellKey[] {
 export function recenterObject(item: PlanObject, division: number): void { item.label = center(objectCells(item, division), division); }
 /** 基準セル1個の汎用設置物を作る。@param kind 種類 @param x 基準列 @param y 基準行 @param division 分割数 @returns 設置候補 */
 export function makeObject(kind: ObjectKind, x: number, y: number, division: number): PlanObject {
-  const item: PlanObject = { id: crypto.randomUUID(), kind, name: OBJECT_NAMES[kind], color: kind === 'furniture' ? '#b88c65' : '#86ab70', writing: 'horizontal', origin: point(x * division, y * division, division), cells: rectangle({ x: 0, y: 0 }, { x: division - 1, y: division - 1 }), brushed: false, label: point(0, 0, division), fontSize: DEFAULT_FONT_SIZE.floorplan };
+  const item: PlanObject = { id: crypto.randomUUID(), kind, name: OBJECT_NAMES[kind], color: kind === 'furniture' ? '#b88c65' : '#86ab70', writing: 'horizontal', origin: point(x * division, y * division, division), cells: rectangle({ x: 0, y: 0 }, { x: division - 1, y: division - 1 }), label: point(0, 0, division), fontSize: DEFAULT_FONT_SIZE.floorplan };
   recenterObject(item, division); return item;
 }
 /** 下地・描画領域・他の設置物との重なりを検証する。@param plan 間取り @param item 候補（自分のIDを除外） @returns 問題、配置可能ならnull */

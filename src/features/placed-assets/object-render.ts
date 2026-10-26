@@ -1,3 +1,4 @@
+import { rectangularName } from '../labels/resize.ts';
 import { facilityFillPath } from '../canvas/shape-paths.ts';
 import { shapeBounds } from './shape-bounds.ts';
 import { shapeMembership } from '../canvas/shape-index.ts';
@@ -28,7 +29,7 @@ export function drawObjects(ctx: CanvasRenderingContext2D, plan: Floorplan, scal
     const cells = item.cells, origin = position(item.origin, plan.division), x = ox + origin.x * step, y = oy + origin.y * step; ctx.save(); ctx.fillStyle = item.color;
     ctx.save(); ctx.translate(x, y); ctx.scale(step, step); ctx.fill(facilityFillPath(cells, step)); ctx.restore();
     outline(ctx, cells, step, x, y, item.id === selected ? '#226e48' : '#4b4945');
-    if (grid && selected === item.id && !item.brushed) { const b = shapeBounds(cells); ctx.fillStyle = '#226e48'; ctx.fillRect(x + (b.x + b.width) * step - 5, y + (b.y + b.height) * step - 5, 10, 10); }
+    if (grid && selected === item.id && rectangularName(item.cells)) { const b = shapeBounds(cells); ctx.fillStyle = '#226e48'; ctx.fillRect(x + (b.x + b.width) * step - 5, y + (b.y + b.height) * step - 5, 10, 10); }
     drawName(ctx, item, cells, plan.division, scale, ox, oy); ctx.restore();
   }
 }

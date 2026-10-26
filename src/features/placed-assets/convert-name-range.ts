@@ -11,7 +11,7 @@ export function convertNameRangeToFacility(doc: MapDocument, id: string): Facili
   for (const value of source.cells) { const at = cell(value); cells.push(key(at.x - area.x, at.y - area.y)); }
   const facility: Facility = { id: crypto.randomUUID(), kind: 'facility', name: source.name, subtitle: source.subtitle, writing: source.writing,
     origin: point(area.x, area.y, doc.division), cells, label: { ...source.label }, fontSize: source.fontSize,
-    paletteId: source.paletteId, fillColor: source.fillColor, brushed: true, appeared: false, entrances: [] };
+    paletteId: source.paletteId, fillColor: source.fillColor, appeared: false, entrances: [] };
   const issue = placementError(doc, facility); if (issue) throw new Error(issue);
   doc.facilities.push(facility); doc.labels.splice(index, 1); return facility;
 }

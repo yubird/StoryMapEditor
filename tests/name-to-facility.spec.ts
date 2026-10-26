@@ -20,7 +20,7 @@ async function conversion({ page }: { page: Page }): Promise<void> {
   await expect(page.locator('#status')).toContainText('読み込みました'); await page.locator('#objects').selectOption('label:range');
   await page.locator('#selection-actions').getByRole('button', { name: '施設に変換', exact: true }).click();
   const result = await saved(page), facility = result.facilities[0]; expect(result.labels).toEqual([]); expect(facilityCells(facility, 4)).toEqual(range.cells);
-  expect(facility).toMatchObject({ name: range.name, subtitle: range.subtitle, writing: range.writing, label: range.label, fontSize: 24, paletteId: 'shop', fillColor: '#123456', appeared: false, brushed: true, entrances: [] });
+  expect(facility).toMatchObject({ name: range.name, subtitle: range.subtitle, writing: range.writing, label: range.label, fontSize: 24, paletteId: 'shop', fillColor: '#123456', appeared: false, entrances: [] });
   await expect(page.locator('#selection-actions').getByRole('button', { name: 'メインの出入り口を追加', exact: true })).toBeVisible();
   await page.locator('#undo').click(); expect(await saved(page)).toEqual(parseDocument(paletteJSON(doc)));
   await page.getByRole('button', { name: 'やり直す', exact: true }).click(); expect(await saved(page)).toEqual(result);

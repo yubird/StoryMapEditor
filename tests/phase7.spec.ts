@@ -72,7 +72,6 @@ async function siteLimitWorkflow({ page }: { page: Page }): Promise<void> {
   function resetScroll(): void { document.querySelector<HTMLElement>('#stage')!.scrollTo(480, 480); }
   await page.evaluate(resetScroll);
   await page.locator('#objects').selectOption(`facility:${facility.id}`); await page.getByRole('button', { name: 'ブラシで形状を変更', exact: true }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'ブラシ編集を開始', exact: true }).click();
   await page.locator('#brush-size').fill('1');
   const location = { x: 32 + (4 + 127.5) * 5.12, y: 32 + 4.5 * 5.12 };
   await page.locator('#map-canvas').click({ position: location }); await expect(page.locator('#toast')).toHaveText(SITE_LIMIT_MESSAGE);

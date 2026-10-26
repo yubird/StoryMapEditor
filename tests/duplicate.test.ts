@@ -9,7 +9,7 @@ import { point, position } from '../src/utils/grid.ts';
 
 /** ブラシ形状・色・文字方向と名称相対位置を保った独立コピーを確認する。@param なし @returns なし */
 function objectCopy(): void {
-  const source = makeObject('furniture', 2, 2, 2); source.brushed = true; source.writing = 'vertical'; source.cells.push('-1,0'); source.label = point(4.5, 4.5, 2); const before = structuredClone(source);
+  const source = makeObject('furniture', 2, 2, 2); source.writing = 'vertical'; source.cells.push('-1,0'); source.label = point(4.5, 4.5, 2); const before = structuredClone(source);
   const copy = duplicatePlaced(source, 2, 4, { x: 20, y: 24 }); assert.notEqual(copy.id, source.id); assert.equal(copy.cells.length, source.cells.length * 4); assert.equal(copy.writing, 'vertical'); assert.equal(copy.color, source.color); assert.deepEqual(position(copy.label, 4), { x: 21, y: 25 }); copy.cells.pop(); assert.deepEqual(source, before);
   assert.equal(duplicateInside(copy, { cols: 16, rows: 16, division: 4 }), true); assert.equal(duplicateInside(duplicatePlaced(source, 2, 2, { x: 0, y: 0 }), { cols: 16, rows: 16, division: 2 }), false);
   assert.throws(/** 混在形状を粗い刻みへ貼る。@param なし @returns コピー */ () => duplicatePlaced(source, 2, 1, { x: 2, y: 2 }), /再配置不可/);

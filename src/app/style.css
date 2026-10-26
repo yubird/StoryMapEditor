@@ -169,3 +169,10 @@ dialog input[type=color] { width: 100%; height: 38px; padding: 3px; }
 
 .palette-file-actions { flex-wrap: wrap; }
 .palette-file-spacer { flex: 1; }
+
+.palette-tabs { display: flex; gap: 8px; }
+.palette-tabs [aria-selected=true] { border-color: #e8ba57; box-shadow: inset 0 -2px #e8ba57; }
+
+.palette-color-menu { position: fixed; inset: auto; margin: 0; padding: 4px; border: 1px solid #59636d; border-radius: 6px; background: #272c32; color: inherit; }
+.palette-color-menu:popover-open { display: grid; gap: 4px; }
+.palette-color-menu button { text-align: left; }

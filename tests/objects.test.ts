@@ -26,7 +26,7 @@ function placement(): void {
 test('家具は全階の床材、景観は敷地内の屋外で水域不可、下地破壊と重複拒否', placement);
 /** 保存往復・必須項目・不正値と旧形式の拒否を確認する。@param なし @returns なし */
 function persistence(): void {
-  const { doc, plan } = setup(), item = makeObject('furniture', 2, 2, 2); item.brushed = true; item.cells.push('-1,0'); plan.floors['3,4'] = 'wood'; item.writing = 'vertical'; item.name = '卓'; plan.objects.push(item); doc.objectNames.furniture.push('卓'); doc.objectColors = [];
+  const { doc, plan } = setup(), item = makeObject('furniture', 2, 2, 2); item.cells.push('-1,0'); plan.floors['3,4'] = 'wood'; item.writing = 'vertical'; item.name = '卓'; plan.objects.push(item); doc.objectNames.furniture.push('卓'); doc.objectColors = [];
   assert.deepEqual(parseDocument(JSON.stringify(doc)), doc);
   /** 破損データを読み込む。@param change 破損変更 @returns なし */
   function rejects(change: (raw: any) => void): void { const raw = structuredClone(doc); change(raw); assert.throws(/** 破損文書を読む。@param なし @returns 読込結果 */ () => parseDocument(JSON.stringify(raw))); }
@@ -75,3 +75,17 @@ async function roomObjects(): Promise<void> {
   const copied = placeRegisteredRoom(plan, room.id, { x: 8, y: 0 }, true, true, false).plan; assert.equal(copied.objects.length, 2); assert.notEqual(copied.objects[0].id, copied.objects[1].id);
 }
 test('部屋を移動・コピーすると家具も一緒に移動・複製する', roomObjects);
+
+/** 旧フラグの値と有無を無視し、施設・間取り駅・設置物の次回保存から除去する。@param なし @returns なし */
+function ignoreLegacyBrushFlag(): void {
+  const { doc, plan } = setup(); plan.objects.push(makeObject('furniture',2,2,2));
+  const station = structuredClone(doc.facilities[0]); delete station.floorplan; station.id = 'legacy-station'; station.kind = 'station'; station.entrances = []; station.origin = point(24,24,2); station.label = point(25,25,2); plan.cols = 20; plan.rows = 20; plan.stations = [station]; plan.tracks['24,24'] = { kind: 'single' };
+  const raw = JSON.parse(JSON.stringify(doc));
+  raw.facilities[0].brushed = true;
+  raw.facilities[0].floorplan.objects[0].brushed = false;
+  raw.facilities[0].floorplan.stations[0].brushed = 'legacy-ignored';
+  const loaded = parseDocument(JSON.stringify(raw));
+  assert.equal(JSON.stringify(loaded).includes('"brushed"'),false);
+  assert.deepEqual(parseDocument(JSON.stringify(loaded)),loaded);
+}
+test('旧brushedフラグを無視し次回保存から省く', ignoreLegacyBrushFlag);

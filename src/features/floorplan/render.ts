@@ -1,3 +1,4 @@
+import { rectangularName } from '../labels/resize.ts';
 import { DEFAULT_FONT_SIZE } from '../labels/defaults.ts';
 import { drawPlanTerrain, drawPlanOutline, planShape, planWallGeometry, canvasView, intersects } from './render-cache.ts';
 import { drawNameRanges } from '../labels/appearance.ts';
@@ -53,7 +54,7 @@ export function drawFloorplan(ctx: CanvasRenderingContext2D, plan: Floorplan, sc
   for (const label of plan.labels ?? []) { if (grid && selected === label.id) { outline(ctx, label.cells, scale / plan.division, ox, oy, '#347daa'); drawNameAnchor(ctx, label.cells, scale / plan.division, ox, oy); } drawLabel(ctx, label.name, label.label, label.fontSize, planShape(label.cells).area, plan, scale, ox, oy, label.writing, label.subtitle); }
   drawPlacedLabels(ctx, environment, scale, ox, oy);
   for (const station of plan.stations) if (grid && station.id === selected) {
-    outlineShape(ctx, station, n, step, ox, oy, '#2c7653'); if (!station.brushed) { const b = bounds(facilityCells(station, n)); ctx.fillStyle = '#2c7653'; ctx.fillRect(ox + (b.x + b.width) * step - 5, oy + (b.y + b.height) * step - 5, 10, 10); }
+    outlineShape(ctx, station, n, step, ox, oy, '#2c7653'); if (rectangularName(station.cells)) { const b = bounds(facilityCells(station, n)); ctx.fillStyle = '#2c7653'; ctx.fillRect(ox + (b.x + b.width) * step - 5, oy + (b.y + b.height) * step - 5, 10, 10); }
   }
   for (const room of plan.rooms) {
     if (grid && room.id === selected) drawRoomRegion(ctx, room.cells, scale, n, ox, oy);

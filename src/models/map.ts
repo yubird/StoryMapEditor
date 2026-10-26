@@ -22,7 +22,6 @@ export interface Facility {
   name: string;
   origin: GridPoint;
   cells: CellKey[];
-  brushed: boolean;
   appeared: boolean;
   label: GridPoint;
   fontSize: number;

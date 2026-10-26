@@ -22,7 +22,7 @@ async function editStations({ page }: { page: Page }): Promise<void> {
     await canvas.click({ position: { x: 32 + 17.5 * 8, y: 32 + 17.5 * 8 } });
     await page.mouse.move(box.x + 32 + 20 * 8, box.y + 32 + 20 * 8); await page.mouse.down(); await page.mouse.move(box.x + 32 + 21.1 * 8, box.y + 32 + 21.1 * 8, { steps: 3 }); await page.mouse.up();
     let result = await saved(page); expect((floor ? result.facilities[0].floorplan!.stations[0] : result.facilities[1]).cells).toHaveLength(36);
-    await page.getByRole('button', { name: 'ブラシで形状を変更', exact: true }).click(); await page.getByRole('dialog').getByRole('button', { name: 'ブラシ編集を開始', exact: true }).click(); await page.locator('#brush-size').fill('1');
+    await page.getByRole('button', { name: 'ブラシで形状を変更', exact: true }).click(); await page.locator('#brush-size').fill('1');
     await canvas.click({ position: { x: 32 + 22.5 * 8, y: 32 + 18.5 * 8 } });
     result = await saved(page); expect((floor ? result.facilities[0].floorplan!.stations[0] : result.facilities[1]).cells).toHaveLength(37);
     await page.getByRole('button', { name: '戻す', exact: true }).click(); result = await saved(page); expect((floor ? result.facilities[0].floorplan!.stations[0] : result.facilities[1]).cells).toHaveLength(36);

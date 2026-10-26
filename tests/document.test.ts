@@ -46,12 +46,12 @@ function divisions(): void {
   function mixed(): void { changeDivision(fine, 2); }
 }
 /** 固定原点から左に伸びる形状を変換できる。@param なし @returns なし */
-function negativeShape(): void { const doc = createDocument(16, 16, 2), f = addFacility(doc, 3, 3); f.brushed = true; f.cells.push('-1,0'); const next = changeDivision(doc, 4); assert.equal(next.facilities[0].origin.X, 3); assert.equal(next.facilities[0].cells.length, 20); assert.equal(facilityCells(next.facilities[0], 4).includes('10,12'), true); }
+function negativeShape(): void { const doc = createDocument(16, 16, 2), f = addFacility(doc, 3, 3); f.cells.push('-1,0'); const next = changeDivision(doc, 4); assert.equal(next.facilities[0].origin.X, 3); assert.equal(next.facilities[0].cells.length, 20); assert.equal(facilityCells(next.facilities[0], 4).includes('10,12'), true); }
 /** 接続選択は上下左右の同種セルだけを含める。@param なし @returns なし */
 function connection(): void { const doc = createDocument(); doc.paint['0,0'] = 'water'; doc.paint['1,0'] = 'water'; doc.paint['2,1'] = 'water'; doc.paint['0,1'] = 'road'; assert.deepEqual(connectedPaint(doc, '0,0'), ['0,0', '1,0']); }
 /** 保存・再読込と不正入力拒否を確認する。@param なし @returns なし */
 function persistence(): void {
-  const doc = createDocument(), f = addFacility(doc, 3, 4); f.cells.push('-1,0'); f.brushed = true;
+  const doc = createDocument(), f = addFacility(doc, 3, 4); f.cells.push('-1,0');
   doc.labels.push({ id: 'label', name: '<script>川</script>', cells: [key(3, 4)], label: center(['3,4'], 4), fontSize: 18 });
   assert.deepEqual(parseDocument(JSON.stringify(doc)), doc); const invalid = structuredClone(doc); invalid.facilities[0].origin.X = 5000; assert.throws(bad, /不正/);
   /** 範囲外の保存データを読む。@param なし @returns なし */

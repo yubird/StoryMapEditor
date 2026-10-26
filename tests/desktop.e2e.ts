@@ -186,3 +186,107 @@ test('製品版で地域・間取りのWorker画像生成',nativeRasterWorkflow)
 
 /** 入口へ移動した表示を座標指定の検証原点へ戻す。@param stage スクロール領域 @param margin 余白 @returns なし */
 function resetNativeView(stage:HTMLElement,margin:number):void{stage.scrollLeft=margin;stage.scrollTop=margin;}
+
+/** 製品版のダミーデータでマップの既存操作と間取りの統一操作を検証する。@param なし @returns 完了 */
+async function nativeInteractionParity(): Promise<void> {
+  const { rectangle, point } = await import('../src/utils/grid.ts');
+  const { makeObject } = await import('../src/features/placed-assets/objects.ts');
+  const { applyPalette } = await import('../src/features/palette/palette.ts');
+  const env: Record<string,string> = {}; for (const [name,value] of Object.entries(process.env)) if (name !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[name] = value;
+  const application = await _electron.launch({ executablePath: 'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor', env });
+  const directory = await mkdtemp(join(tmpdir(), 'storymap-interaction-')), path = join(directory, 'dummy.storymap');
+  try {
+    const page = await application.firstWindow(), doc = createDocument(32,32), facility = addFacility(doc,2,2);
+    doc.labels = [{ id:'dummy-label', name:'ダミー範囲', cells:rectangle({x:24,y:24},{x:31,y:31}), label:point(28,28,4), fontSize:20 }];
+    const plan = createFloorplan(doc,facility,false); facility.floorplan = plan; plan.entrances = []; plan.site = rectangle({x:0,y:0},{x:47,y:47}); plan.cols = 12; plan.rows = 12; plan.labels = [{ id: 'plan-dummy-label', name: '室内範囲', cells: rectangle({x:8,y:24},{x:15,y:31}), label: point(12,28,4), fontSize:20 }];
+    for (const value of rectangle({x:0,y:0},{x:23,y:47})) plan.floors[value] = 'wood';
+    for (const [kind,x] of [['furniture',2],['landscape',7]] as const) { const item = makeObject(kind,x,2,4); applyPalette(doc,'floorplan',item,doc.palettes.floorplan[0].id); plan.objects.push(item); }
+    await page.locator('#file').setInputFiles({name:'dummy.storymap',mimeType:'application/x-storymap',buffer:gzipSync(JSON.stringify(doc))});
+    await expect(page.locator('#status')).toContainText('読み込みました');
+    await application.evaluate(approveSave,path);
+    await page.locator('#stage').evaluate(resetNativeView,VIEW_MARGIN);
+    /** 分割セル座標で実ウィンドウをドラッグする。@param a 始点 @param b 終点 @returns 完了 */
+    async function dragNative(a:number[],b:number[]):Promise<void> { await page.locator('#stage').evaluate(resetNativeView,VIEW_MARGIN); const box=(await page.locator('#map-canvas').boundingBox())!; await page.mouse.move(box.x+32+a[0]*8,box.y+32+a[1]*8);await page.mouse.down();await page.mouse.move(box.x+32+b[0]*8,box.y+32+b[1]*8,{steps:8});await page.mouse.up(); }
+    /** 分割セル中央を実ウィンドウでクリックする。@param x 横 @param y 縦 @param shift 消去 @returns 完了 */
+    async function clickNative(x:number,y:number,shift=false):Promise<void>{await page.locator('#stage').evaluate(resetNativeView,VIEW_MARGIN);await page.locator('#map-canvas').click({position:{x:32+(x+.5)*8,y:32+(y+.5)*8},modifiers:shift?['Shift']:[]});}
+    /** ネイティブ保存後のダミー文書を読む。@param なし @returns 文書 */
+    async function snapshot():Promise<typeof doc>{await application.evaluate(invokeMenu,'save');await expect(page.locator('#map-name')).not.toContainText('•');return JSON.parse(gunzipSync(await readFile(path)).toString());}
+    await page.locator('#objects').selectOption(`facility:${facility.id}`);
+    await dragNative([12,12],[16,16]); expect((await snapshot()).facilities[0].cells).toHaveLength(81);
+    await dragNative([10,10],[14,10]); const moved = (await snapshot()).facilities[0]; expect(moved.origin.SX).toBe(0);expect(moved.origin.X).toBe(3);
+    await application.evaluate(invokeMenu,'undo'); expect((await snapshot()).facilities[0].origin.X).toBe(2);
+    await application.evaluate(invokeMenu,'redo'); expect((await snapshot()).facilities[0].origin.X).toBe(3);
+    await page.locator('#objects').selectOption(`facility:${facility.id}`); await page.getByRole('button',{name:'ブラシで形状を変更',exact:true}).click();
+    const beforeBrush=(await snapshot()).facilities[0].cells;
+    await clickNative(22,10); expect((await snapshot()).facilities[0].cells.length).toBeGreaterThan(beforeBrush.length);
+    await clickNative(22,10,true); expect((await snapshot()).facilities[0].cells).toEqual(beforeBrush);
+    await page.getByRole('button',{name:'形状編集を終了',exact:true}).click();
+    await dragNative([21,17],[22,18]); expect((await snapshot()).facilities[0].cells).toHaveLength(121);
+    await application.evaluate(invokeMenu,'undo'); expect((await snapshot()).facilities[0].cells).toHaveLength(81);
+    await page.locator('#objects').selectOption(`facility:${facility.id}`);
+    await page.getByRole('button',{name:'ブラシで形状を変更',exact:true}).click();
+    await page.locator('#brush-size').focus(); await page.keyboard.press('Home');
+    await clickNative(16,12,true); const holed = (await snapshot()).facilities[0].cells; expect(holed).toHaveLength(80);
+    await page.getByRole('button',{name:'形状編集を終了',exact:true}).click();
+    await dragNative([21,17],[22,18]); expect((await snapshot()).facilities[0].cells).toEqual(holed);
+    await page.locator('#objects').selectOption(`facility:${facility.id}`); await page.getByRole('button',{name:'ブラシで形状を変更',exact:true}).click();
+    await page.locator('#brush-size').focus(); await page.keyboard.press('Home'); await clickNative(16,12);
+    await page.getByRole('button',{name:'形状編集を終了',exact:true}).click();
+    await dragNative([21,17],[22,18]); expect((await snapshot()).facilities[0].cells).toHaveLength(121);
+    await application.evaluate(invokeMenu,'undo');
+    await page.locator('#objects').selectOption('label:dummy-label'); await dragNative([32,32],[34,34]);
+    const resizedLabel=(await snapshot()).labels[0];expect(resizedLabel.cells).toHaveLength(121);
+    await dragNative([26,26],[30,26]);expect((await snapshot()).labels[0].cells).toContain('28,24');
+    await page.locator('#map-canvas').click({position:{x:32+30*8,y:32+26*8},button:'right'});await page.locator('#context').getByRole('button',{name:'名称範囲を編集',exact:true}).click();
+    await clickNative(40,28);expect((await snapshot()).labels[0].cells).toContain('40,28');
+    await clickNative(40,28,true);expect((await snapshot()).labels[0].cells).not.toContain('40,28');
+    await page.getByRole('button',{name:'範囲編集を終了',exact:true}).click();
+    await page.screenshot({path:'test-results/native-map-interaction.png'});
+    const mapBeforePlan=await snapshot();
+    await page.locator('#objects').selectOption(`facility:${facility.id}`);await page.getByRole('button',{name:'間取りの編集',exact:true}).click();
+    await page.getByRole('dialog').getByRole('button',{name:'履歴を破棄して切り替える',exact:true}).click();
+    await expect(page.locator('#plan-tools')).toBeVisible();await page.locator('#stage').evaluate(resetNativeView,VIEW_MARGIN);
+    /** ダミー文書から対象設置物を取り出す。@param current 保存文書 @param id 設置物ID @returns 設置物 @throws 対象がなければ例外 */
+    function objectIn(current: typeof doc, id: string): typeof plan.objects[number] { for (const object of current.facilities[0].floorplan!.objects) if (object.id === id) return object; throw new Error('設置物がありません。'); }
+    for (const item of plan.objects) {
+      await page.locator('#objects').selectOption(`object:${item.id}`);await expect(page.locator('#selection-info')).toContainText('面積');
+      await page.getByRole('button',{name:'ブラシで形状を変更',exact:true}).click();await expect(page.locator('#selection-info')).toContainText('形状を編集中');
+      const x=item.kind==='furniture'?14:34, before=objectIn(await snapshot(),item.id).cells;
+      await clickNative(x,9);expect(objectIn(await snapshot(),item.id).cells.length).toBeGreaterThan(before.length);
+      await clickNative(x,9,true);expect(objectIn(await snapshot(),item.id).cells).toEqual(before);
+      await page.getByRole('button',{name:'形状編集を終了',exact:true}).click();
+      const left=item.kind==='furniture'?8:28;
+      await dragNative([left+4,12],[left+6,14]);expect(objectIn(await snapshot(),item.id).cells).toHaveLength(36);
+      await application.evaluate(invokeMenu,'undo');expect(objectIn(await snapshot(),item.id).cells).toHaveLength(16);
+    }
+    await page.locator('#map-canvas').click({position:{x:32+10*8,y:32+26*8},button:'right'});
+    await page.locator('#context').getByRole('button',{name:'名称範囲を編集',exact:true}).click();
+    await expect(page.getByRole('button',{name:'範囲編集を終了',exact:true})).toBeVisible();
+    await page.getByRole('button',{name:'範囲編集を終了',exact:true}).click();
+    const after=await snapshot();expect(after.labels).toEqual(mapBeforePlan.labels);expect(after.facilities[0].cells).toEqual(mapBeforePlan.facilities[0].cells);expect(after.facilities[0].origin).toEqual(mapBeforePlan.facilities[0].origin);
+    await page.screenshot({path:'test-results/native-plan-interaction.png'});
+  } finally { await application.evaluate(quitApp); await application.close(); }
+}
+test('製品版ダミー操作でマップ既存動作を維持し家具・景観の形状操作を統一', nativeInteractionParity);
+
+/** 選択一覧を削除した製品版で両モードのキャンバス選択を確認する。@param なし @returns 完了 */
+async function nativeWithoutSelectionList(): Promise<void> {
+  const env:Record<string,string>={};for(const [name,value] of Object.entries(process.env))if(name!=='ELECTRON_RUN_AS_NODE'&&value!==undefined)env[name]=value;
+  const application=await _electron.launch({executablePath:'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor',env});
+  try {
+    const page=await application.firstWindow(),doc=createDocument(32,32),facility=addFacility(doc,2,2);
+    facility.name='選択確認用施設';facility.floorplan=createFloorplan(doc,facility,true);facility.floorplan.entrances=[];
+    await page.locator('#file').setInputFiles({name:'no-selection-list.storymap',mimeType:'application/x-storymap',buffer:gzipSync(JSON.stringify(doc))});
+    await expect(page.locator('#status')).toContainText('読み込みました');await expect(page.locator('#objects')).toHaveCount(0);
+    await expect(page.getByText('施設・名称・行き先を選択',{exact:true})).toHaveCount(0);
+    await page.locator('#stage').evaluate(resetNativeView,VIEW_MARGIN);
+    await page.locator('#map-canvas').click({position:{x:112,y:112}});await expect(page.locator('#selection-info')).toContainText('選択確認用施設');
+    await page.getByRole('button',{name:'間取りの編集',exact:true}).click();
+    await expect(page.locator('#plan-tools')).toBeVisible();await expect(page.locator('#objects')).toHaveCount(0);
+    await page.locator('#stage').evaluate(resetNativeView,VIEW_MARGIN);
+    await page.getByRole('button',{name:'板張り',exact:true}).click();await page.locator('#map-canvas').click({position:{x:112,y:112}});
+    await page.locator('#plan-tools').getByRole('button',{name:'選択・編集',exact:true}).click();await page.locator('#map-canvas').click({position:{x:112,y:112}});
+    await expect(page.locator('#selection-info')).toContainText('床材');await expect(page.getByRole('button',{name:'ブラシで形状を変更',exact:true})).toBeVisible();
+  } finally {await application.evaluate(quitApp);await application.close();}
+}
+test('選択プルダウンを削除しても両モードのキャンバス選択は利用できる',nativeWithoutSelectionList);
