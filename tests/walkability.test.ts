@@ -16,7 +16,7 @@ function barriers(): void {
   for (const kind of ['wall', 'fence'] as const) for (const reverse of [false, true]) {
     const wall = { id: 'w', kind, start: point(5, reverse ? 6 : 4, 4), end: point(5, reverse ? 4 : 6, 4) }; plan.walls = [wall]; plan.fixtures = [];
     assert.equal(canWalkBetween(plan, a, b), false);
-    for (const fixtureKind of ['window', 'door', 'gate'] as const) {
+    for (const fixtureKind of ['window', 'door', 'door'] as const) {
       plan.fixtures = [makeFixture(wall, 4, fixtureKind, reverse ? 1 : 0, 1)];
       assert.equal(canWalkBetween(plan, a, b), fixtureKind !== 'window'); assert.equal(canWalkBetween(plan, b, a), fixtureKind !== 'window');
     }

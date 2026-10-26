@@ -1,3 +1,4 @@
+import { configureFixture } from './materials.ts';
 import { PLAN_INITIAL_SIZE, PLAN_MIN_SIZE, PLAN_MAX_SIZE, PLAN_SITE_MARGIN } from './limits.ts';
 import { objectCells } from '../placed-assets/objects.ts';
 import { allFloors } from './floors.ts';
@@ -54,7 +55,7 @@ export function fixtureOffsets(fixture: PlanFixture, n: number): { start: number
 export function makeFixture(wall: PlanWall, n: number, kind: PlanFixture['kind'], offset: number, length: number): PlanFixture {
   const a = position(wall.start, n), b = position(wall.end, n), dx = Math.sign(b.x - a.x), dy = Math.sign(b.y - a.y);
   const materialId = defaultMaterial(kind), material = FIXTURE_MATERIALS[materialId];
-  return { id: crypto.randomUUID(), parentId: wall.id, kind, start: point(dx * offset, dy * offset, n), end: point(dx * (offset + length), dy * (offset + length), n), materialId, material: material.name, transparency: material.transparency };
+  return configureFixture({ id: crypto.randomUUID(), parentId: wall.id, kind, start: point(dx * offset, dy * offset, n), end: point(dx * (offset + length), dy * (offset + length), n), materialId, material: material.name, transparency: material.transparency, fixtureVersion: 1 }, materialId);
 }
 /** セル状態を損失なく別の分割へ展開する。@param source セル状態 @param oldN 元分割 @param newN 新分割 @returns セル状態 @throws 混在 */
 function resample(source: Partial<Record<CellKey, string>>, oldN: number, newN: number): Partial<Record<CellKey, string>> {

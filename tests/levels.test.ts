@@ -163,7 +163,7 @@ function connectionMovement(): void {
   /** 内部壁への移動を試す。@param なし @returns なし */
   function wallCollision(): void { moveConnection(root, c.id, { x: 7, y: 6 }); }
   root.basement!.walls = [{ id: 'door-wall', kind: 'wall', start: point(28, 24, 4), end: point(32, 24, 4) }];
-  root.basement!.fixtures.push({ id: 'blocking-door', parentId: 'door-wall', kind: 'door', start: point(0, 0, 4), end: point(4, 0, 4), materialId: 'wood-door', material: '木戸', transparency: 0 });
+  root.basement!.fixtures.push({ id: 'blocking-door', parentId: 'door-wall', kind: 'door', start: point(0, 0, 4), end: point(4, 0, 4), materialId: 'wood-door', material: '木戸', transparency: 0, fixtureVersion: 1 });
   assert.throws(doorCollision, /戸/);
   /** 移動範囲の境界上の戸への移動を試す。@param なし @returns なし */
   function doorCollision(): void { moveConnection(root, c.id, { x: 7, y: 6 }); }

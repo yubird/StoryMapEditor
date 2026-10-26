@@ -211,30 +211,30 @@ async function nativeInteractionParity(): Promise<void> {
     async function clickNative(x:number,y:number,shift=false):Promise<void>{await page.locator('#stage').evaluate(resetNativeView,VIEW_MARGIN);await page.locator('#map-canvas').click({position:{x:32+(x+.5)*8,y:32+(y+.5)*8},modifiers:shift?['Shift']:[]});}
     /** ネイティブ保存後のダミー文書を読む。@param なし @returns 文書 */
     async function snapshot():Promise<typeof doc>{await application.evaluate(invokeMenu,'save');await expect(page.locator('#map-name')).not.toContainText('•');return JSON.parse(gunzipSync(await readFile(path)).toString());}
-    await page.locator('#objects').selectOption(`facility:${facility.id}`);
+    await clickNative(10,10);
     await dragNative([12,12],[16,16]); expect((await snapshot()).facilities[0].cells).toHaveLength(81);
     await dragNative([10,10],[14,10]); const moved = (await snapshot()).facilities[0]; expect(moved.origin.SX).toBe(0);expect(moved.origin.X).toBe(3);
     await application.evaluate(invokeMenu,'undo'); expect((await snapshot()).facilities[0].origin.X).toBe(2);
     await application.evaluate(invokeMenu,'redo'); expect((await snapshot()).facilities[0].origin.X).toBe(3);
-    await page.locator('#objects').selectOption(`facility:${facility.id}`); await page.getByRole('button',{name:'ブラシで形状を変更',exact:true}).click();
+    await clickNative(14,10); await page.getByRole('button',{name:'ブラシで形状を変更',exact:true}).click();
     const beforeBrush=(await snapshot()).facilities[0].cells;
     await clickNative(22,10); expect((await snapshot()).facilities[0].cells.length).toBeGreaterThan(beforeBrush.length);
     await clickNative(22,10,true); expect((await snapshot()).facilities[0].cells).toEqual(beforeBrush);
     await page.getByRole('button',{name:'形状編集を終了',exact:true}).click();
     await dragNative([21,17],[22,18]); expect((await snapshot()).facilities[0].cells).toHaveLength(121);
     await application.evaluate(invokeMenu,'undo'); expect((await snapshot()).facilities[0].cells).toHaveLength(81);
-    await page.locator('#objects').selectOption(`facility:${facility.id}`);
+    await clickNative(14,10);
     await page.getByRole('button',{name:'ブラシで形状を変更',exact:true}).click();
     await page.locator('#brush-size').focus(); await page.keyboard.press('Home');
     await clickNative(16,12,true); const holed = (await snapshot()).facilities[0].cells; expect(holed).toHaveLength(80);
     await page.getByRole('button',{name:'形状編集を終了',exact:true}).click();
     await dragNative([21,17],[22,18]); expect((await snapshot()).facilities[0].cells).toEqual(holed);
-    await page.locator('#objects').selectOption(`facility:${facility.id}`); await page.getByRole('button',{name:'ブラシで形状を変更',exact:true}).click();
+    await clickNative(14,10); await page.getByRole('button',{name:'ブラシで形状を変更',exact:true}).click();
     await page.locator('#brush-size').focus(); await page.keyboard.press('Home'); await clickNative(16,12);
     await page.getByRole('button',{name:'形状編集を終了',exact:true}).click();
     await dragNative([21,17],[22,18]); expect((await snapshot()).facilities[0].cells).toHaveLength(121);
     await application.evaluate(invokeMenu,'undo');
-    await page.locator('#objects').selectOption('label:dummy-label'); await dragNative([32,32],[34,34]);
+    await clickNative(26,26); await dragNative([32,32],[34,34]);
     const resizedLabel=(await snapshot()).labels[0];expect(resizedLabel.cells).toHaveLength(121);
     await dragNative([26,26],[30,26]);expect((await snapshot()).labels[0].cells).toContain('28,24');
     await page.locator('#map-canvas').click({position:{x:32+30*8,y:32+26*8},button:'right'});await page.locator('#context').getByRole('button',{name:'名称範囲を編集',exact:true}).click();
@@ -243,13 +243,13 @@ async function nativeInteractionParity(): Promise<void> {
     await page.getByRole('button',{name:'範囲編集を終了',exact:true}).click();
     await page.screenshot({path:'test-results/native-map-interaction.png'});
     const mapBeforePlan=await snapshot();
-    await page.locator('#objects').selectOption(`facility:${facility.id}`);await page.getByRole('button',{name:'間取りの編集',exact:true}).click();
+    await clickNative(14,10);await page.getByRole('button',{name:'間取りの編集',exact:true}).click();
     await page.getByRole('dialog').getByRole('button',{name:'履歴を破棄して切り替える',exact:true}).click();
     await expect(page.locator('#plan-tools')).toBeVisible();await page.locator('#stage').evaluate(resetNativeView,VIEW_MARGIN);
     /** ダミー文書から対象設置物を取り出す。@param current 保存文書 @param id 設置物ID @returns 設置物 @throws 対象がなければ例外 */
     function objectIn(current: typeof doc, id: string): typeof plan.objects[number] { for (const object of current.facilities[0].floorplan!.objects) if (object.id === id) return object; throw new Error('設置物がありません。'); }
     for (const item of plan.objects) {
-      await page.locator('#objects').selectOption(`object:${item.id}`);await expect(page.locator('#selection-info')).toContainText('面積');
+      await clickNative(item.kind==='furniture'?9:29,9);await expect(page.locator('#selection-info')).toContainText('面積');
       await page.getByRole('button',{name:'ブラシで形状を変更',exact:true}).click();await expect(page.locator('#selection-info')).toContainText('形状を編集中');
       const x=item.kind==='furniture'?14:34, before=objectIn(await snapshot(),item.id).cells;
       await clickNative(x,9);expect(objectIn(await snapshot(),item.id).cells.length).toBeGreaterThan(before.length);
@@ -290,3 +290,42 @@ async function nativeWithoutSelectionList(): Promise<void> {
   } finally {await application.evaluate(quitApp);await application.close();}
 }
 test('選択プルダウンを削除しても両モードのキャンバス選択は利用できる',nativeWithoutSelectionList);
+
+/** 新建具の標準設置・右ペイン設定・塀上の戸・保存復元を製品版で確認する。@param なし @returns 完了 */
+async function nativeFixtureSettings():Promise<void>{
+  const {point}=await import('../src/utils/grid.ts'),{makeFixture}=await import('../src/features/floorplan/document.ts');
+  const env:Record<string,string>={};for(const [name,value] of Object.entries(process.env))if(name!=='ELECTRON_RUN_AS_NODE'&&value!==undefined)env[name]=value;
+  const application=await _electron.launch({executablePath:'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor',env});
+  const directory=await mkdtemp(join(tmpdir(),'storymap-fixtures-')),path=join(directory,'fixtures.storymap');
+  try{
+    const page=await application.firstWindow(),doc=createDocument(32,32),facility=addFacility(doc,2,2),plan=createFloorplan(doc,facility,true);facility.floorplan=plan;plan.entrances=[];
+    plan.walls=[{id:'window-wall',kind:'wall',start:point(4,8,4),end:point(28,8,4)},{id:'door-wall',kind:'wall',start:point(4,16,4),end:point(28,16,4)},{id:'gate-fence',kind:'fence',start:point(4,24,4),end:point(28,24,4)}];
+    plan.fixtures=[makeFixture(plan.walls[2],4,'door',4,4)];
+    await page.locator('#file').setInputFiles({name:'current-fixtures.storymap',mimeType:'application/x-storymap',buffer:gzipSync(JSON.stringify(doc))});
+    await expect(page.locator('#status')).toContainText('読み込みました');await page.locator('#stage').evaluate(resetNativeView,VIEW_MARGIN);
+    await page.locator('#map-canvas').click({position:{x:112,y:112}});await page.getByRole('button',{name:'間取りの編集',exact:true}).click();await expect(page.locator('#plan-tools')).toBeVisible();await page.locator('#stage').evaluate(resetNativeView,VIEW_MARGIN);
+    await expect(page.locator('[data-plan-tool=gate]')).toHaveCount(0);await expect(page.locator('#fixture-material-menu')).toHaveCount(0);
+    /** 分割セル位置をクリックする。@param x 横 @param y 縦 @returns 完了 */
+    async function click(x:number,y:number):Promise<void>{await page.locator('#map-canvas').click({position:{x:32+x*8,y:32+y*8}});}
+    /** 分割セル位置間をドラッグする。@param a 始点 @param b 終点 @returns 完了 */
+    async function drag(a:number[],b:number[]):Promise<void>{const box=(await page.locator('#map-canvas').boundingBox())!;await page.mouse.move(box.x+32+a[0]*8,box.y+32+a[1]*8);await page.mouse.down();await page.mouse.move(box.x+32+b[0]*8,box.y+32+b[1]*8,{steps:8});await page.mouse.up();}
+    await page.getByRole('button',{name:'窓を置く',exact:true}).click();await drag([8,8],[12,8]);
+    await page.getByRole('button',{name:'戸を置く',exact:true}).click();await drag([8,16],[12,16]);await drag([16,24],[20,24]);
+    await page.locator('#plan-tools').getByRole('button',{name:'選択・編集',exact:true}).click();await click(10,8);
+    await expect(page.getByLabel('開口部の処理',{exact:true})).toHaveValue('lattice-window');
+    await expect(page.getByLabel('床からの高さ（開口下端）')).toHaveValue('80');await expect(page.getByLabel('開口高さ',{exact:true})).toHaveValue('60');await expect(page.getByLabel('雨戸あり')).toBeChecked();
+    await page.getByLabel('開口部の処理',{exact:true}).selectOption('musou-window');await page.getByLabel('開口高さ',{exact:true}).selectOption('120');await page.getByLabel('床からの高さ（開口下端）').selectOption('100');await expect(page.locator('#selection-actions')).toContainText('220cm');
+    await expect(page.getByLabel('床からの高さ（開口下端）').locator('option[value="120"]')).toHaveAttribute('disabled','');await page.getByLabel('雨戸あり').uncheck();
+    await click(10,16);await page.getByLabel('戸の種類',{exact:true}).selectOption('shoji-door');await page.getByLabel('腰板の高さ',{exact:true}).selectOption('70');
+    await expect(page.getByLabel('腰板の高さ',{exact:true})).toHaveValue('70');await page.getByLabel('戸の種類',{exact:true}).selectOption('wood-door');await expect(page.getByLabel('腰板の高さ',{exact:true})).toHaveCount(0);
+    await click(10,24);await expect(page.getByLabel('戸の種類',{exact:true})).toHaveValue('wood-door');await page.getByLabel('戸の種類',{exact:true}).selectOption('earth-door');
+    await application.evaluate(approveSave,path);await application.evaluate(invokeMenu,'save');await expect(page.locator('#map-name')).not.toContainText('•');
+    const saved=JSON.parse(gunzipSync(await readFile(path)).toString()),fixtures=saved.facilities[0].floorplan.fixtures;
+    expect(fixtures).toHaveLength(4);for(const item of fixtures)expect(item.fixtureVersion).toBe(1);expect(fixtures[0].kind).toBe('door');expect(fixtures[0].materialId).toBe('earth-door');expect(fixtures[1].sillHeightCm).toBe(100);expect(fixtures[1].openingHeightCm).toBe(120);expect(fixtures[1].shutters).toBe(false);
+    await page.screenshot({path:'test-results/native-fixture-details.png'});
+    await page.locator('#file').setInputFiles({name:'normalized.storymap',mimeType:'application/x-storymap',buffer:await readFile(path)});await expect(page.locator('#status')).toContainText('読み込みました');
+    await page.locator('#stage').evaluate(resetNativeView,VIEW_MARGIN);await page.locator('#map-canvas').click({position:{x:112,y:112}});await page.getByRole('button',{name:'間取りの編集',exact:true}).click();await page.locator('#stage').evaluate(resetNativeView,VIEW_MARGIN);
+    await click(10,8);await expect(page.getByLabel('開口部の処理',{exact:true})).toHaveValue('musou-window');await expect(page.getByLabel('雨戸あり')).not.toBeChecked();
+  }finally{await application.evaluate(quitApp);await application.close();}
+}
+test('新建具の戸窓統一・標準設置・右ペイン詳細・塀上の戸・保存復元',nativeFixtureSettings);

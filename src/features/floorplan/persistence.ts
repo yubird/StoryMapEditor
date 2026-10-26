@@ -1,3 +1,4 @@
+import { validateFixtureSettings } from './materials.ts';
 import { readRangeAppearance } from '../labels/appearance.ts';
 import { readWriting } from '../labels/writing.ts';
 import { PLAN_MIN_SIZE, PLAN_MAX_SIZE } from './limits.ts';
@@ -65,8 +66,13 @@ export function parseFloorplan(value: unknown, underground: boolean | number = f
   }
   const occupied = new Map<string, Array<{ start: number; end: number }>>();
   for (const item of array(raw.fixtures, 100000)) {
-    const f = object(item); if (f.kind !== 'door' && f.kind !== 'window' && f.kind !== 'gate') throw new Error('建具の種類が不正です。');
-    const fixture: PlanFixture = { id: text(f.id), parentId: text(f.parentId), kind: f.kind, start: readPoint(f.start, plan, true), end: readPoint(f.end, plan, true), materialId: text(f.materialId) as FixtureMaterialId, material: text(f.material), transparency: number(f.transparency, 0, 1) };
+    const f = object(item); if (f.kind !== 'door' && f.kind !== 'window') throw new Error('建具の種類が不正です。');
+    const fixture: PlanFixture = { id: text(f.id), parentId: text(f.parentId), kind: f.kind, start: readPoint(f.start, plan, true), end: readPoint(f.end, plan, true), materialId: text(f.materialId) as FixtureMaterialId, material: text(f.material), transparency: number(f.transparency, 0, 1), fixtureVersion: f.fixtureVersion as 1,
+      ...(f.waistHeightCm === undefined ? {} : { waistHeightCm: number(f.waistHeightCm, 0, 220) }),
+      ...(f.sillHeightCm === undefined ? {} : { sillHeightCm: number(f.sillHeightCm, 0, 220) }),
+      ...(f.openingHeightCm === undefined ? {} : { openingHeightCm: number(f.openingHeightCm, 0, 220) }),
+      ...(f.shutters === undefined ? {} : { shutters: f.shutters as boolean }) };
+    validateFixtureSettings(fixture);
     {
       if (typeof f.materialId !== 'string' || !Object.hasOwn(FIXTURE_MATERIALS, f.materialId)) throw new Error('建具の素材IDが不正です。');
       const id = f.materialId as FixtureMaterialId;
@@ -76,7 +82,7 @@ export function parseFloorplan(value: unknown, underground: boolean | number = f
     const wall = plan.walls.find(matchesParent);
     /** 親壁を探す。@param item 壁 @returns 一致 */
     function matchesParent(item: PlanWall): boolean { return item.id === fixture.parentId; }
-    if (!wall || ids.has(fixture.id) || (fixture.kind === 'gate' ? wall.kind !== 'fence' : wall.kind !== 'wall')) throw new Error('建具の親・IDが不正です。');
+    if (!wall || ids.has(fixture.id) || (fixture.kind === 'window' && wall.kind !== 'wall')) throw new Error('建具の親・IDが不正です。');
     const a = position(wall.start, plan.division), b = position(wall.end, plan.division), start = position(fixture.start, plan.division), end = position(fixture.end, plan.division), dx = Math.sign(b.x - a.x), dy = Math.sign(b.y - a.y), offsets = fixtureOffsets(fixture, plan.division);
     if (start.x !== dx * offsets.start || start.y !== dy * offsets.start || end.x !== dx * offsets.end || end.y !== dy * offsets.end || offsets.start >= offsets.end || offsets.end > wallLength(wall, plan.division)) throw new Error('建具が親壁の範囲外です。');
     const intervals = occupied.get(wall.id) ?? [];
