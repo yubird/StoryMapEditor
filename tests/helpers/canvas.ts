@@ -1,0 +1,70 @@
+import { expect, type Page } from '@playwright/test';
+import type { Cell, Facility } from '../../src/models/map.ts';
+import { cell, position } from '../../src/utils/grid.ts';
+import { CANVAS_METRICS, canvasOrigin, cellPixels } from '../../src/features/canvas/metrics.ts';
+
+/** 現在の倍率とスクロールを考慮したキャンバス内位置を返す。@param page 画面 @param at 基準セル座標 @returns CSS画素の位置 */
+export async function canvasPoint(page: Page, at: Cell): Promise<Cell> {
+  const zoom = Number((await page.locator('#zoom').innerText()).replace('%', '')) / 100;
+  const scroll = await page.locator('#stage').evaluate(
+    /** スクロール位置を読む。@param stage 表示領域 @returns 位置 */
+    stage => ({ x: stage.scrollLeft, y: stage.scrollTop })
+  ), origin = canvasOrigin(scroll), scale = cellPixels(zoom);
+  return { x: origin.x + at.x * scale, y: origin.y + at.y * scale };
+}
+/** 対象を選択ツールの右クリックで選び、画面位置を維持する。@param page 画面 @param at 対象の基準セル座標 @returns 完了 */
+export async function selectCanvasAt(page: Page, at: Cell): Promise<void> {
+  const stage = page.locator('#stage'), scroll = await stage.evaluate(
+    /** 元の表示位置を保持する。@param element 表示領域 @returns 位置 */
+    element => ({ x: element.scrollLeft, y: element.scrollTop })
+  ), zoom = Number((await page.locator('#zoom').innerText()).replace('%', '')) / 100;
+  await stage.evaluate(
+    /** 対象を表示中央へ移す。@param element 表示領域 @param target 対象と倍率 @returns なし */
+    (element, target) => element.scrollTo(target.inset + target.x * target.scale - element.clientWidth / 2, target.inset + target.y * target.scale - element.clientHeight / 2),
+    { x: at.x, y: at.y, scale: cellPixels(zoom), inset: CANVAS_METRICS.viewMarginPx + CANVAS_METRICS.rulerPx }
+  );
+  const point = await canvasPoint(page, at); await page.locator('#map-canvas').click({ position: point, button: 'right' });
+  await page.locator('#zoom').click();
+  await stage.evaluate(
+    /** 選択を維持して表示を戻す。@param element 表示領域 @param original 元の位置 @returns なし */
+    (element, original) => element.scrollTo(original.x, original.y), scroll
+  );
+}
+/** 地域マップの施設または駅を実形状の内側で選択する。@param page 画面 @param facility 対象 @param division 分割数 @returns 完了 */
+export async function selectFacility(page: Page, facility: Facility, division = 4): Promise<void> {
+  const origin = position(facility.origin, division), local = cell(facility.cells[0]);
+  await selectCanvasAt(page, { x: (origin.x + local.x + .5) / division, y: (origin.y + local.y + .5) / division });
+  await expect(page.locator('#selection-actions').locator('[data-action=object-name]')).toBeVisible();
+}
+/** 選択済み施設の間取りへ入り、履歴破棄の確認があれば承認する。@param page 画面 @returns 完了 */
+export async function enterFloorplan(page: Page): Promise<void> {
+  await requestFloorplan(page); await expect(page.locator('#plan-tools')).toBeVisible();
+}
+/** 地域へ戻り、履歴破棄の確認があれば承認する。@param page 画面 @returns 完了 */
+export async function returnToMap(page: Page): Promise<void> {
+  await page.locator('[data-action=map-back]').click(); await finishModeChange(page, '#map-tools');
+}
+/** 切替先か確認ダイアログを待ってモード切替を完了する。@param page 画面 @param target 切替先のツール @returns 完了 */
+async function finishModeChange(page: Page, target: string): Promise<void> {
+  const confirmation = page.getByRole('button', { name: '履歴を破棄して切り替える', exact: true });
+  await expect.poll(
+    /** 切替完了か確認待ちを調べる。@param なし @returns 次へ進めるか */
+    async () => await page.locator(target).isVisible() || await confirmation.isVisible()
+  ).toBe(true);
+  if (await confirmation.isVisible()) await confirmation.click(); await expect(page.locator(target)).toBeVisible();
+}
+
+/** 間取りの編集を要求し、モード変更確認を経て既存間取りまたは初回作成画面を開く。@param page 画面 @returns 完了 */
+export async function requestFloorplan(page: Page): Promise<void> {
+  await page.locator('#selection-actions').getByRole('button', { name: '間取りの編集', exact: true }).click();
+  const confirmation = page.getByRole('button', { name: '履歴を破棄して切り替える', exact: true }), creation = page.getByRole('dialog').locator('select[name=inherit]');
+  await expect.poll(
+    /** 切替先または確認・作成画面を待つ。@param なし @returns 開いたか */
+    async () => await page.locator('#plan-tools').isVisible() || await confirmation.isVisible() || await creation.isVisible()
+  ).toBe(true);
+  if (await confirmation.isVisible()) await confirmation.click();
+  await expect.poll(
+    /** モード確認後の画面を待つ。@param なし @returns 切替先か作成画面か */
+    async () => await page.locator('#plan-tools').isVisible() || await creation.isVisible()
+  ).toBe(true);
+}

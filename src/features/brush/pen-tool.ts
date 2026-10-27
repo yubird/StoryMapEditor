@@ -1,3 +1,4 @@
+import { CANVAS_METRICS } from '../canvas/metrics.ts';
 import type { Cell } from '../../models/map.ts';
 import { cell } from '../../utils/grid.ts';
 import { penFootprint, penHandle, type PenNode } from './pen-path.ts';
@@ -18,7 +19,7 @@ export class BrushPenTool {
  /** アンカー追加または始点との閉合を始める。@param event 押下 @param c 表示情報 @returns なし */
  down(event:PointerEvent,c:LineBrushContext):void{
   event.preventDefault();event.stopImmediatePropagation();this.canvas.focus();if(this.key!==c.key){this.cancel();this.key=c.key;}if(this.closed)return;
-  const p=this.at(event,c),first=this.nodes[0];if(first&&this.nodes.length>=2&&Math.hypot(p.x-first.at.x,p.y-first.at.y)*c.step<=10){this.closed=true;this.hover=null;this.changed();return;}
+  const p=this.at(event,c),first=this.nodes[0];if(first&&this.nodes.length>=2&&Math.hypot(p.x-first.at.x,p.y-first.at.y)*c.step<=CANVAS_METRICS.pen.closeHitRadiusPx){this.closed=true;this.hover=null;this.changed();return;}
   this.nodes.push({at:{x:Math.floor(p.x)+.5,y:Math.floor(p.y)+.5},handle:{x:0,y:0}});this.dragging=this.nodes.length-1;this.pointer=event.pointerId;this.hover=null;this.canvas.setPointerCapture(event.pointerId);this.changed();
  }
  /** ハンドルまたは次の区間のプレビューを動かす。@param event 移動 @returns 処理したか */
@@ -39,8 +40,8 @@ export class BrushPenTool {
  /** UIから取り消す。@param なし @returns なし */
  private abort():void{this.cancel();this.changed();}
  /** 塗り予定・アンカー・対称ハンドルを描く。@param ctx 描画先 @returns なし */
- draw(ctx:CanvasRenderingContext2D):void{const c=this.context();if(!this.active()||!c)return;if(c.key!==this.key){this.cancel();return;}const nodes=this.hover&&!this.closed?[...this.nodes,{at:this.hover,handle:{x:0,y:0}}]:this.nodes;ctx.save();ctx.beginPath();ctx.rect(32,32,this.canvas.clientWidth-32,this.canvas.clientHeight-32);ctx.clip();ctx.globalAlpha=.45;ctx.fillStyle=c.color;for(const value of penFootprint(nodes,this.closed,this.closed&&this.fill,c.size,c.cols,c.rows)){const p=cell(value);ctx.fillRect(c.ox+p.x*c.step,c.oy+p.y*c.step,c.step,c.step);}ctx.globalAlpha=1;ctx.strokeStyle='#157fc0';ctx.lineWidth=1.5;
-  for(let i=0;i<this.nodes.length;i++){const n=this.nodes[i],x=c.ox+n.at.x*c.step,y=c.oy+n.at.y*c.step,hx=n.handle.x*c.step,hy=n.handle.y*c.step;ctx.beginPath();ctx.moveTo(x-hx,y-hy);ctx.lineTo(x+hx,y+hy);ctx.stroke();ctx.fillStyle='#fff';ctx.fillRect(x-4,y-4,8,8);ctx.strokeRect(x-4,y-4,8,8);for(const sign of [-1,1]){ctx.beginPath();ctx.arc(x+sign*hx,y+sign*hy,2.5,0,Math.PI*2);ctx.stroke();}}
-  if(!this.closed&&this.hover&&this.nodes.length>=2){const first=this.nodes[0].at;if(Math.hypot(first.x-this.hover.x,first.y-this.hover.y)*c.step<=10){ctx.beginPath();ctx.arc(c.ox+first.x*c.step,c.oy+first.y*c.step,8,0,Math.PI*2);ctx.stroke();}}ctx.restore();
+ draw(ctx:CanvasRenderingContext2D):void{const c=this.context();if(!this.active()||!c)return;if(c.key!==this.key){this.cancel();return;}const nodes=this.hover&&!this.closed?[...this.nodes,{at:this.hover,handle:{x:0,y:0}}]:this.nodes;ctx.save();ctx.beginPath();ctx.rect(CANVAS_METRICS.rulerPx,CANVAS_METRICS.rulerPx,this.canvas.clientWidth-CANVAS_METRICS.rulerPx,this.canvas.clientHeight-CANVAS_METRICS.rulerPx);ctx.clip();ctx.globalAlpha=.45;ctx.fillStyle=c.color;for(const value of penFootprint(nodes,this.closed,this.closed&&this.fill,c.size,c.cols,c.rows)){const p=cell(value);ctx.fillRect(c.ox+p.x*c.step,c.oy+p.y*c.step,c.step,c.step);}ctx.globalAlpha=1;ctx.strokeStyle='#157fc0';ctx.lineWidth=CANVAS_METRICS.stroke.outlinePx;
+  for(let i=0;i<this.nodes.length;i++){const n=this.nodes[i],x=c.ox+n.at.x*c.step,y=c.oy+n.at.y*c.step,hx=n.handle.x*c.step,hy=n.handle.y*c.step;ctx.beginPath();ctx.moveTo(x-hx,y-hy);ctx.lineTo(x+hx,y+hy);ctx.stroke();ctx.fillStyle='#fff';ctx.fillRect(x-CANVAS_METRICS.pen.anchorSizePx/2,y-CANVAS_METRICS.pen.anchorSizePx/2,CANVAS_METRICS.pen.anchorSizePx,CANVAS_METRICS.pen.anchorSizePx);ctx.strokeRect(x-CANVAS_METRICS.pen.anchorSizePx/2,y-CANVAS_METRICS.pen.anchorSizePx/2,CANVAS_METRICS.pen.anchorSizePx,CANVAS_METRICS.pen.anchorSizePx);for(const sign of [-1,1]){ctx.beginPath();ctx.arc(x+sign*hx,y+sign*hy,CANVAS_METRICS.pen.handleRadiusPx,0,Math.PI*2);ctx.stroke();}}
+  if(!this.closed&&this.hover&&this.nodes.length>=2){const first=this.nodes[0].at;if(Math.hypot(first.x-this.hover.x,first.y-this.hover.y)*c.step<=CANVAS_METRICS.pen.closeHitRadiusPx){ctx.beginPath();ctx.arc(c.ox+first.x*c.step,c.oy+first.y*c.step,CANVAS_METRICS.pen.closeRadiusPx,0,Math.PI*2);ctx.stroke();}}ctx.restore();
  }
 }

@@ -1,9 +1,10 @@
+import { CANVAS_METRICS, directionMetrics, gridPixels } from '../canvas/metrics.ts';
 import type { Cell, CellKey, DirectionMarker, MapDocument } from '../../models/map.ts';
 import { cell, key, point, position } from '../../utils/grid.ts';
 import { facilityCells } from '../map/document.ts';
 
 /** 通常倍率の丸と輪郭を含む設置半径（基準セル単位）。 */
-export const DIRECTION_PLACEMENT_RADIUS = 6.75 / 32;
+export const DIRECTION_PLACEMENT_RADIUS = CANVAS_METRICS.direction.placementRadiusBasePx / CANVAS_METRICS.baseCellPx;
 
 /** 丸の表示範囲が重なる分割セルを左右対称に求める。@param at マーカー中心 @param division 分割数 @returns 円が重なるセル */
 export function directionFootprint(at: Cell, division: number): CellKey[] {
@@ -54,7 +55,7 @@ export function refreshDirectionWarnings(doc: MapDocument): void {
 export function directionAt(doc: MapDocument, at: Cell, scale: number): DirectionMarker | undefined {
   for (let i = doc.directions.length - 1; i >= 0; i--) {
     const marker = doc.directions[i], p = position(marker.position, doc.division);
-    if (Math.hypot(at.x - p.x, at.y - p.y) * scale / doc.division <= Math.max(6, 7 * scale / 32)) return marker;
+    if (Math.hypot(at.x - p.x, at.y - p.y) * gridPixels(scale, doc.division) <= directionMetrics(scale).hitRadiusPx) return marker;
   }
   return undefined;
 }

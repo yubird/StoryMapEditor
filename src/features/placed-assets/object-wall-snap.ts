@@ -1,3 +1,4 @@
+import { CANVAS_METRICS, wallMetrics } from '../canvas/metrics.ts';
 import { planWallGeometry } from '../floorplan/render-cache.ts';
 import type { Cell } from '../../models/map.ts';
 import type { Floorplan } from '../floorplan/model.ts';
@@ -6,7 +7,7 @@ import { shapeMembership } from '../canvas/shape-index.ts';
 import { objectBounds, objectPlacementError, type PlanObject } from './objects.ts';
 
 /** 壁・塀の図面上の厚さ（m）。描画倍率と独立して配置計算に使う。 */
-export const WALL_THICKNESS_METERS = 6 / 32;
+export const WALL_THICKNESS_METERS = CANVAS_METRICS.wall.thicknessMeters;
 const EPSILON = 1e-8;
 /** 家具と壁の実面積の重なりを調べる。開口部も家具の設置先にはしない。@param plan 間取り @param item 候補 @returns 重なるか */
 export function objectOverlapsWall(plan: Floorplan, item: PlanObject): boolean {
@@ -24,7 +25,7 @@ export function objectOverlapsWall(plan: Floorplan, item: PlanObject): boolean {
 }
 /** 外周の辺を近くの壁表面へ合わせる。角では二軸を同時に吸着し、不正な候補は使わない。@param plan 間取り @param item 候補 @param scale 1mの画素数 @returns 壁表面へ吸着した候補、候補がなければ入力 */
 export function snapObjectToWalls(plan: Floorplan, item: PlanObject, scale: number): PlanObject {
-  const n = plan.division, origin = position(item.origin, n), half = WALL_THICKNESS_METERS * n / 2, threshold = Math.max(half, Math.min(.25, 8 / scale) * n);
+  const n = plan.division, origin = position(item.origin, n), half = wallMetrics(scale, n).halfCells, threshold = wallMetrics(scale, n).snapCells;
   // セル境界へ丸めた家具を壁中心線から表面へ逃がす距離は、拡大時も必ず確保する。
   const xs = new Set<number>(), ys = new Set<number>(), occupied = shapeMembership(item.cells);
   for (const wall of plan.walls) {

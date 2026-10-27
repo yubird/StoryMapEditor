@@ -1,3 +1,4 @@
+import { selectFacility } from './helpers/canvas.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { gzipSync } from 'node:zlib';
 import { createDocument, addFacility } from '../src/features/map/document.ts';
@@ -49,7 +50,7 @@ async function historyBoundary({ page }: { page: Page }): Promise<void> {
   await page.getByRole('button', { name: '土', exact: true }).click();
   await page.locator('#map-canvas').click({ position: { x: 100, y: 100 } });
   await expect(page.locator('#undo')).toBeEnabled();
-  await page.locator('#objects').selectOption('facility:boundary');
+  await selectFacility(page, facility, doc.division);
   await page.locator('#selection-actions').getByRole('button', { name: '間取りの編集', exact: true }).click();
   await expect(page.getByRole('dialog')).toContainText('履歴は破棄されます');
   await page.getByRole('button', { name: 'キャンセル', exact: true }).click();
@@ -76,7 +77,7 @@ async function historyBoundary({ page }: { page: Page }): Promise<void> {
   await page.locator('#map-canvas').click({ position: { x: 200, y: 100 } });
   await expect(page.locator('#undo')).toBeEnabled(); await page.locator('#undo').click();
   await expect(page.locator('#undo')).toBeDisabled(); await expect(page.locator('#redo')).toBeEnabled();
-  await page.locator('#objects').selectOption('facility:boundary');
+  await selectFacility(page, facility, doc.division);
   await page.locator('#selection-actions').getByRole('button', { name: '間取りの編集', exact: true }).click();
   await page.getByRole('button', { name: '履歴を破棄して切り替える', exact: true }).click();
   await expect(page.locator('#undo')).toBeDisabled(); await expect(page.locator('#redo')).toBeDisabled();

@@ -1,3 +1,4 @@
+import { handleMetrics } from '../canvas/metrics.ts';
 import type { Cell, CellKey, NameRange } from '../../models/map.ts';
 import { bounds, center, rectangle } from '../../utils/grid.ts';
 
@@ -14,5 +15,5 @@ export function resizeNameRange(initial: NameRange, at: Cell, division: number):
 /** 四角形の右下アンカーを描く。@param ctx 描画先 @param cells 範囲 @param step 分割セル画素 @param ox 横原点 @param oy 縦原点 @returns なし */
 export function drawNameAnchor(ctx: CanvasRenderingContext2D, cells: CellKey[], step: number, ox: number, oy: number): void {
   if (!rectangularName(cells)) return;
-  const b = bounds(cells); ctx.fillStyle = '#2d7252'; ctx.fillRect(ox + (b.x + b.width) * step - 5, oy + (b.y + b.height) * step - 5, 10, 10);
+  const b = bounds(cells); ctx.fillStyle = '#2d7252'; ctx.fillRect(ox + (b.x + b.width) * step - handleMetrics().halfPx, oy + (b.y + b.height) * step - handleMetrics().halfPx, handleMetrics().sizePx, handleMetrics().sizePx);
 }

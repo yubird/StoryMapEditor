@@ -1,3 +1,4 @@
+import { selectFacility, selectCanvasAt, enterFloorplan } from './helpers/canvas.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { readFile } from 'node:fs/promises';
@@ -18,11 +19,11 @@ async function directions({page}:{page:Page}):Promise<void>{
   await page.getByRole('button',{name:'文字を変更',exact:true}).click();await page.getByRole('dialog').getByLabel('行き先',{exact:true}).fill('津山往来から遥かな城下町まで省略しない行き先');await page.getByRole('dialog').getByRole('button',{name:'確定',exact:true}).click();await toggle.check();
   await page.getByRole('button',{name:'文字サイズ · 20',exact:true}).click();await expect(page.getByRole('dialog').getByLabel('フォントサイズ（8〜72）')).toHaveValue('20');await page.getByRole('dialog').getByLabel('フォントサイズ（8〜72）').fill('28');await page.getByRole('dialog').getByRole('button',{name:'確定',exact:true}).click();
   for(const side of ['top','bottom','left','right'])await page.getByLabel('表示位置',{exact:true}).selectOption(side);
-  await expect(page.getByLabel('文字方向',{exact:true})).toHaveValue('horizontal');await page.getByLabel('文字方向',{exact:true}).selectOption('vertical');await page.locator('#undo').click();await page.locator('#objects').selectOption('direction:exit:west');await expect(page.getByLabel('文字方向',{exact:true})).toHaveValue('horizontal');await page.getByLabel('文字方向',{exact:true}).selectOption('vertical');
+  await expect(page.getByLabel('文字方向',{exact:true})).toHaveValue('horizontal');await page.getByLabel('文字方向',{exact:true}).selectOption('vertical');await page.locator('#undo').click();await selectCanvasAt(page, { x: 4.125, y: 4.125 });await expect(page.getByLabel('文字方向',{exact:true})).toHaveValue('horizontal');await page.getByLabel('文字方向',{exact:true}).selectOption('vertical');
   await page.getByLabel('表示位置',{exact:true}).selectOption('bottom');let result=await saved(page);expect(result.directions[0]).toMatchObject({showLabel:true,fontSize:28,labelSide:'bottom',writing:'vertical'});
   const box=(await canvas.boundingBox())!;await page.mouse.move(box.x+164,box.y+164);await page.mouse.down();await page.mouse.move(box.x+196,box.y+164,{steps:3});await page.mouse.up();await expect(page.locator('#selection-info')).toContainText('X=5 SX=0.5');
-  await page.locator('#undo').click();await page.locator('#objects').selectOption('direction:exit:west');await expect(page.locator('#selection-info')).toContainText('X=4 SX=0.5');
-  result=await saved(page);await page.reload();await page.locator('#file').setInputFiles({name:'roundtrip.storymap',mimeType:'application/x-storymap',buffer:gzipSync(JSON.stringify(result))});await expect(page.locator('#status')).toContainText('読み込みました');await page.locator('#objects').selectOption('direction:exit:west');await expect(toggle).toBeChecked();await expect(page.getByLabel('表示位置',{exact:true})).toHaveValue('bottom');
+  await page.locator('#undo').click();await selectCanvasAt(page, { x: 4.125, y: 4.125 });await expect(page.locator('#selection-info')).toContainText('X=4 SX=0.5');
+  result=await saved(page);await page.reload();await page.locator('#file').setInputFiles({name:'roundtrip.storymap',mimeType:'application/x-storymap',buffer:gzipSync(JSON.stringify(result))});await expect(page.locator('#status')).toContainText('読み込みました');await selectCanvasAt(page, { x: 4.125, y: 4.125 });await expect(toggle).toBeChecked();await expect(page.getByLabel('表示位置',{exact:true})).toHaveValue('bottom');
   await expect(page.getByLabel('文字方向',{exact:true})).toHaveValue('vertical');await page.screenshot({path:'test-results/direction-label-settings.png'});await page.getByRole('button',{name:'選択した対象を削除',exact:true}).click();expect((await saved(page)).directions).toEqual([]);await page.locator('#undo').click();expect((await saved(page)).directions).toEqual(result.directions);
 }
 /** 両モードで範囲の新しい初期値と補足の編集・保存・Undoを検証する。@param fixture 画面 @returns 完了 */
@@ -30,12 +31,12 @@ async function subtitles({page}:{page:Page}):Promise<void>{
   for(const floor of [false,true]){
     const doc=createDocument(16,16),facility=addFacility(doc,2,2);facility.floorplan=createFloorplan(doc,facility,false);facility.floorplan.entrances=[];
     await page.goto('/');await page.locator('#file').setInputFiles({name:'subtitle.storymap',mimeType:'application/x-storymap',buffer:gzipSync(JSON.stringify(doc))});await expect(page.locator('#status')).toContainText('読み込みました');
-    if(floor){await page.locator('#objects').selectOption(`facility:${facility.id}`);await page.getByRole('button',{name:'間取りの編集',exact:true}).click();}
+    if(floor){await selectFacility(page, facility, doc.division);await enterFloorplan(page);}
     await page.locator('#stage').evaluate(resetView,VIEW_MARGIN);await page.locator(floor?'[data-plan-tool=name]':'[data-tool=name]').click();const canvas=page.locator('#map-canvas'),box=(await canvas.boundingBox())!;
     await page.mouse.move(box.x+100,box.y+100);await page.mouse.down();await page.mouse.move(box.x+280,box.y+280,{steps:4});await page.mouse.up();await page.locator(floor?'[data-action=plan-make-name]':'[data-action=make-name]').click();
-    const dialog=page.getByRole('dialog');await expect(dialog.getByLabel('フォントサイズ（8〜72）')).toHaveValue('20');await expect(dialog.getByLabel('範囲を常に表示',{exact:true})).toBeChecked();await expect(dialog.getByLabel('半透明',{exact:true})).not.toBeChecked();await dialog.getByLabel('名称',{exact:true}).fill('信濃屋');await dialog.getByLabel('補足',{exact:true}).fill('神通具');await dialog.getByRole('button',{name:'確定',exact:true}).click();
-    let result=await saved(page),label=(floor?result.facilities[0].floorplan!.labels!:result.labels)[0];expect(label).toMatchObject({name:'信濃屋',subtitle:'神通具',fontSize:20,showRange:true,translucent:false});
-    await page.locator('#objects').selectOption(`label:${label.id}`);await page.getByRole('button',{name:'名称を設定',exact:true}).click();await dialog.getByLabel('補足',{exact:true}).fill('');await dialog.getByRole('button',{name:'確定',exact:true}).click();result=await saved(page);expect((floor?result.facilities[0].floorplan!.labels!:result.labels)[0].subtitle).toBe('');
+    const dialog=page.getByRole('dialog');await expect(dialog.getByLabel('フォントサイズ（8〜72）')).toHaveValue(floor ? '16' : '20');await expect(dialog.getByLabel('範囲を常に表示',{exact:true})).toBeChecked();await expect(dialog.getByLabel('半透明',{exact:true})).not.toBeChecked();await dialog.getByLabel('名称',{exact:true}).fill('信濃屋');await dialog.getByLabel('補足',{exact:true}).fill('神通具');await dialog.getByRole('button',{name:'確定',exact:true}).click();
+    let result=await saved(page),label=(floor?result.facilities[0].floorplan!.labels!:result.labels)[0];expect(label).toMatchObject({name:'信濃屋',subtitle:'神通具',fontSize:floor?16:20,showRange:true,translucent:false});
+    await selectCanvasAt(page, { x: label.label.X + label.label.SX / 4, y: label.label.Y + label.label.SY / 4 });await page.getByRole('button',{name:'名称を設定',exact:true}).click();await dialog.getByLabel('補足',{exact:true}).fill('');await dialog.getByRole('button',{name:'確定',exact:true}).click();result=await saved(page);expect((floor?result.facilities[0].floorplan!.labels!:result.labels)[0].subtitle).toBe('');
     await page.locator('#undo').click();result=await saved(page);expect((floor?result.facilities[0].floorplan!.labels!:result.labels)[0].subtitle).toBe('神通具');await page.screenshot({path:`test-results/subtitle-${floor?'plan':'map'}.png`});
   }
 }
@@ -52,8 +53,8 @@ async function drawText(){
   /** テキスト命令を記録する。@param text 文字 @param x 横 @param y 縦 @returns なし */
   function record(text:string,x:number,y:number):void{const at=ctx.getTransform().transformPoint({x,y});calls.push({text,font:ctx.font,x:at.x,y:at.y});original(text,x,y);}
   ctx.fillText=record;drawLabel(ctx,'信濃屋',{X:2,Y:2,SX:0,SY:0},20,{x:0,y:0,width:40,height:40},{division:4},32,0,0,'horizontal','神通具');const title=calls[0],subtitle=calls[1],fullName='遠く離れた街道を経てさらに先の城下まで省略しない行き先';
-  for(const side of ['top','bottom','left','right'] as const)drawDirectionName(ctx,{id:'marker',name:fullName,position:{X:0,Y:0,SX:0,SY:0},warning:false,showLabel:true,fontSize:20,labelSide:side},32,100,100,6);
-  const directions=calls.slice(2);calls.length=0;for(const side of ['top','bottom','left','right'] as const)drawDirectionName(ctx,{id:'vertical',name:'板倉宿へ',position:{X:0,Y:0,SX:0,SY:0},warning:false,showLabel:true,fontSize:20,labelSide:side,writing:'vertical'},32,100,100,6);
+  for(const side of ['top','bottom','left','right'] as const)drawDirectionName(ctx,{id:'marker',name:fullName,position:{X:0,Y:0,SX:0,SY:0},warning:false,showLabel:true,fontSize:20,labelSide:side},32,100,100);
+  const directions=calls.slice(2);calls.length=0;for(const side of ['top','bottom','left','right'] as const)drawDirectionName(ctx,{id:'vertical',name:'板倉宿へ',position:{X:0,Y:0,SX:0,SY:0},warning:false,showLabel:true,fontSize:20,labelSide:side,writing:'vertical'},32,100,100);
   return{title,subtitle,fullName,directions,vertical:calls};
 }
 test('行き先の選択と右ペイン表示設定・移動・保存・Undo',directions);
@@ -61,10 +62,10 @@ test('両モードの新規名称範囲の既定値・補足・保存・Undo',su
 test('名称20と次行補足12、行き先全文の四方向表示',drawing);
 /** 施設の補足入力・消去・Undo・保存を検証する。@param fixture 画面 @returns 完了 */
 async function facilitySubtitle({page}:{page:Page}):Promise<void>{
-  const doc=createDocument(16,16),facility=addFacility(doc,2,2);await page.goto('/');await page.locator('#file').setInputFiles({name:'facility.storymap',mimeType:'application/x-storymap',buffer:gzipSync(JSON.stringify(doc))});await expect(page.locator('#status')).toContainText('読み込みました');await page.locator('#objects').selectOption(`facility:${facility.id}`);
+  const doc=createDocument(16,16),facility=addFacility(doc,2,2);await page.goto('/');await page.locator('#file').setInputFiles({name:'facility.storymap',mimeType:'application/x-storymap',buffer:gzipSync(JSON.stringify(doc))});await expect(page.locator('#status')).toContainText('読み込みました');await selectFacility(page, facility, doc.division);
   await page.getByRole('button',{name:'名称を設定',exact:true}).click();let dialog=page.getByRole('dialog');await dialog.getByLabel('名称',{exact:true}).fill('信濃屋');await dialog.getByLabel('補足',{exact:true}).fill('神通具');await dialog.getByRole('button',{name:'確定',exact:true}).click();let result=await saved(page);expect(result.facilities[0]).toMatchObject({name:'信濃屋',subtitle:'神通具'});
   await page.getByRole('button',{name:'名称を設定',exact:true}).click();dialog=page.getByRole('dialog');await expect(dialog.getByLabel('補足',{exact:true})).toHaveValue('神通具');await dialog.getByLabel('補足',{exact:true}).fill('');await dialog.getByRole('button',{name:'確定',exact:true}).click();expect((await saved(page)).facilities[0].subtitle).toBe('');await page.locator('#undo').click();result=await saved(page);expect(result.facilities[0].subtitle).toBe('神通具');
-  await page.reload();await page.locator('#file').setInputFiles({name:'roundtrip.storymap',mimeType:'application/x-storymap',buffer:gzipSync(JSON.stringify(result))});await expect(page.locator('#status')).toContainText('読み込みました');await page.locator('#objects').selectOption(`facility:${facility.id}`);await page.getByRole('button',{name:'名称を設定',exact:true}).click();await expect(page.getByRole('dialog').getByLabel('補足',{exact:true})).toHaveValue('神通具');
+  await page.reload();await page.locator('#file').setInputFiles({name:'roundtrip.storymap',mimeType:'application/x-storymap',buffer:gzipSync(JSON.stringify(result))});await expect(page.locator('#status')).toContainText('読み込みました');await selectFacility(page, facility, doc.division);await page.getByRole('button',{name:'名称を設定',exact:true}).click();await expect(page.getByRole('dialog').getByLabel('補足',{exact:true})).toHaveValue('神通具');
 }
 test('施設の名称補足・消去・Undo・再読込',facilitySubtitle);
 /** 駅だけ全文表示し、横書き・縦書きの実形状重なりを確認する。@param fixture 画面 @returns 完了 */

@@ -1,3 +1,4 @@
+import { selectFacility } from './helpers/canvas.ts';
 import { parseDocument } from '../src/features/persistence/files.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { gzipSync, gunzipSync } from 'node:zlib';
@@ -19,7 +20,7 @@ async function resizeFacility({ page }: { page: Page }): Promise<void> {
   await page.goto('/');
   await page.locator('#file').setInputFiles({ name: 'resize.storymap', mimeType: 'application/x-storymap', buffer: gzipSync(JSON.stringify(doc)) });
   await expect(page.locator('#status')).toContainText('読み込みました');
-  await page.locator('#objects').selectOption(`facility:${facility.id}`);
+  await selectFacility(page, facility, doc.division);
   await page.locator('#stage').evaluate(
     /** 地域の原点を表示する。@param stage スクロール領域 @param margin 余白 @returns なし */
     (stage, margin) => { stage.scrollLeft = margin; stage.scrollTop = margin; }, VIEW_MARGIN);
@@ -45,7 +46,7 @@ async function editEntrances({ page }: { page: Page }): Promise<void> {
     await page.goto('/');
     await page.locator('#file').setInputFiles({ name: 'entrances.storymap', mimeType: 'application/x-storymap', buffer: gzipSync(JSON.stringify(doc)) });
     await expect(page.locator('#status')).toContainText('読み込みました');
-    await page.locator('#objects').selectOption(`facility:${facility.id}`);
+    await selectFacility(page, facility, doc.division);
     await page.getByRole('button', { name: '追加の出入り口を追加', exact: true }).click();
     expect((await saved(page)).facilities[0].entrances).toHaveLength(2);
     await page.getByRole('button', { name: '出入り口2を削除', exact: true }).click();
@@ -58,7 +59,7 @@ async function editEntrances({ page }: { page: Page }): Promise<void> {
     expect((await saved(page)).facilities[0].entrances).toEqual([]);
     await page.locator('#file').setInputFiles({ name: 'empty.storymap', mimeType: 'application/x-storymap', buffer: gzipSync(JSON.stringify(empty)) });
     await expect(page.locator('#status')).toContainText('読み込みました');
-    await page.locator('#objects').selectOption(`facility:${facility.id}`);
+    await selectFacility(page, facility, doc.division);
     await page.getByRole('button', { name: 'メインの出入り口を追加', exact: true }).click();
     expect((await saved(page)).facilities[0].entrances).toEqual(facility.entrances);
     await page.getByRole('button', { name: '追加の出入り口を追加', exact: true }).click();

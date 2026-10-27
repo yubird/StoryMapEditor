@@ -1,3 +1,4 @@
+import { CANVAS_METRICS, cellPixels, fontGridSize, canvasToGrid, canvasBufferSize, entranceMetrics, directionMetrics, handleMetrics, handleHit, exportScale } from '../features/canvas/metrics.ts';
 import { snapObjectToWalls, objectOverlapsWall } from '../features/placed-assets/object-wall-snap.ts';
 import { drawNameAnchor as drawFloorAnchor } from '../features/labels/resize.ts';
 import { deleteMapLines, mapLinesOccupied } from '../features/map/line-edit.ts';
@@ -238,7 +239,7 @@ class Editor {
     const shape = plan ? this.floorplan.editingObject ?? this.floorplan.editingStation ?? (this.floorplan.editingFloor ? 'floor' : null) : this.editingFacility;
     if (!(shape || isEnvironmentTool(tool) || ['stairs', 'stairs-erase', 'name-brush', 'site', 'site-erase', 'dig', 'fill', 'walkable'].includes(tool) || tool.startsWith('floor-'))) return null;
     const aligned = !plan && (tool === 'stairs' || tool === 'stairs-erase');
-    return { key: `${plan ? plan.id : 'map'}:${shape ? `shape:${shape}` : tool}`, size: aligned ? view.division : plan ? this.floorplan.brushSize : this.brushSize, cols: view.cols * view.division, rows: view.rows * view.division, step: this.scale() / view.division, ox: 32 + VIEW_MARGIN - this.stage.scrollLeft, oy: 32 + VIEW_MARGIN - this.stage.scrollTop, color: tool === 'erase' || tool.endsWith('-erase') || tool === 'fill' ? '#cf4e4e' : PAINTS[tool as keyof typeof PAINTS]?.color ?? '#479663', aligned, apply: shape || Object.hasOwn(PAINTS, tool) || ['track', 'track-double', 'site', 'walkable', 'name-brush'].includes(tool) || tool.startsWith('floor-') && tool !== 'floor-erase' ? this.applyPen.bind(this) : undefined, fill: shape || Object.hasOwn(PAINTS, tool) || ['track', 'track-double', 'site', 'walkable', 'name-brush'].includes(tool) || tool.startsWith('floor-') && tool !== 'floor-erase' ? this.fillBrush.bind(this) : undefined };
+    return { key: `${plan ? plan.id : 'map'}:${shape ? `shape:${shape}` : tool}`, size: aligned ? view.division : plan ? this.floorplan.brushSize : this.brushSize, cols: view.cols * view.division, rows: view.rows * view.division, step: this.scale() / view.division, ox: CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollLeft, oy: CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollTop, color: tool === 'erase' || tool.endsWith('-erase') || tool === 'fill' ? '#cf4e4e' : PAINTS[tool as keyof typeof PAINTS]?.color ?? '#479663', aligned, apply: shape || Object.hasOwn(PAINTS, tool) || ['track', 'track-double', 'site', 'walkable', 'name-brush'].includes(tool) || tool.startsWith('floor-') && tool !== 'floor-erase' ? this.applyPen.bind(this) : undefined, fill: shape || Object.hasOwn(PAINTS, tool) || ['track', 'track-double', 'site', 'walkable', 'name-brush'].includes(tool) || tool.startsWith('floor-') && tool !== 'floor-erase' ? this.fillBrush.bind(this) : undefined };
   }
   /** メニューとキー操作を共通の編集処理へ渡す。@param action 操作名 @returns なし */
   private menuAction(action: EditorCommand): void {
@@ -303,8 +304,8 @@ class Editor {
   private pastePlaced(event: PointerEvent): void {
     if (!this.canPaste() || !this.copied) { this.pastePending = false; return; }
     const plan = this.floorplan.plan(), view = plan ?? this.doc, rect = this.canvas.getBoundingClientRect(), step = this.scale() / view.division;
-    if (event.clientX - rect.left < 32 || event.clientY - rect.top < 32) return;
-    const at = { x: Math.floor((event.clientX - rect.left + this.stage.scrollLeft - VIEW_MARGIN - 32) / step), y: Math.floor((event.clientY - rect.top + this.stage.scrollTop - VIEW_MARGIN - 32) / step) }, snap = event.shiftKey ? 1 : view.division, origin = { x: Math.floor(at.x / snap) * snap, y: Math.floor(at.y / snap) * snap };
+    if (event.clientX - rect.left < CANVAS_METRICS.rulerPx || event.clientY - rect.top < CANVAS_METRICS.rulerPx) return;
+    const at = { x: Math.floor((event.clientX - rect.left + this.stage.scrollLeft - VIEW_MARGIN - CANVAS_METRICS.rulerPx) / step), y: Math.floor((event.clientY - rect.top + this.stage.scrollTop - VIEW_MARGIN - CANVAS_METRICS.rulerPx) / step) }, snap = event.shiftKey ? 1 : view.division, origin = { x: Math.floor(at.x / snap) * snap, y: Math.floor(at.y / snap) * snap };
     const before = structuredClone(this.doc);
     try {
       const item = duplicatePlaced(this.copied.item, this.copied.division, view.division, origin);
@@ -352,15 +353,15 @@ class Editor {
     reuseMapRendering(this.doc,doc); this.doc = doc;
   }
   /** 表示上のセルサイズを返す。@param なし @returns 基準セルの画素数 */
-  private scale(): number { return 32 * this.zoom; }
+  private scale(): number { return cellPixels(this.zoom); }
   /** イベント位置をサブガイドセルに変換する。@param event ポインタイベント @returns セル位置 */
   private at(event: MouseEvent): Cell {
     const p = this.pointerPosition(event); return { x: Math.floor(p.x), y: Math.floor(p.y) };
   }
   /** ポインタ位置を小数を保持したサブガイド座標へ変換する。@param event ポインタイベント @returns 位置 */
   private pointerPosition(event: MouseEvent): Cell {
-    const rect = this.canvas.getBoundingClientRect(), step = this.scale() / this.doc.division;
-    return { x: (event.clientX - rect.left + this.stage.scrollLeft - VIEW_MARGIN - 32) / step, y: (event.clientY - rect.top + this.stage.scrollTop - VIEW_MARGIN - 32) / step };
+    const rect = this.canvas.getBoundingClientRect();
+    return canvasToGrid({ x: event.clientX - rect.left, y: event.clientY - rect.top }, { x: this.stage.scrollLeft, y: this.stage.scrollTop }, this.scale(), this.doc.division);
   }
   /** セルがマップ内か判定する。@param p セル位置 @returns 内側ならtrue */
   private inside(p: Cell): boolean { return p.x >= 0 && p.y >= 0 && p.x < this.doc.cols * this.doc.division && p.y < this.doc.rows * this.doc.division; }
@@ -417,7 +418,7 @@ class Editor {
     const plan = this.floorplan.plan(); if (!plan) return;
     this.history.clear(); this.mapView = view; this.zoom = 1; this.update();
     for (const entrance of plan.entrances) if (entrance.number === 1 && entrance.x !== null && entrance.y !== null) {
-      this.stage.scrollTo(VIEW_MARGIN + 32 + entrance.x * this.scale() - this.stage.clientWidth / 2, VIEW_MARGIN + 32 + entrance.y * this.scale() - this.stage.clientHeight / 2); this.render(); return;
+      this.stage.scrollTo(VIEW_MARGIN + CANVAS_METRICS.rulerPx + entrance.x * this.scale() - this.stage.clientWidth / 2, VIEW_MARGIN + CANVAS_METRICS.rulerPx + entrance.y * this.scale() - this.stage.clientHeight / 2); this.render(); return;
     }
     this.resetView();
   }
@@ -440,9 +441,9 @@ class Editor {
   private eraseChange(event: Event): void { const input = event.target as HTMLInputElement, target = input.dataset.eraseTarget as EraseTarget; if (!target) return; const set = this.floorplan.plan() ? this.floorplan.eraseTargets : this.eraseTargets; if (input.checked) set.add(target); else set.delete(target); }
   /** ポインタを基準に倍率を変更する。@param next 新倍率 @param x 画面内横位置 @param y 画面内縦位置 @returns なし */
   private setZoom(next: number, x = this.stage.clientWidth / 2, y = this.stage.clientHeight / 2): void {
-    const zoom = Math.max(.002, Math.min(3, next)), ratio = zoom / this.zoom;
-    const left = (this.stage.scrollLeft + x - VIEW_MARGIN - 32) * ratio + VIEW_MARGIN + 32 - x;
-    const top = (this.stage.scrollTop + y - VIEW_MARGIN - 32) * ratio + VIEW_MARGIN + 32 - y;
+    const zoom = Math.max(CANVAS_METRICS.zoom.min, Math.min(CANVAS_METRICS.zoom.max, next)), ratio = zoom / this.zoom;
+    const left = (this.stage.scrollLeft + x - VIEW_MARGIN - CANVAS_METRICS.rulerPx) * ratio + VIEW_MARGIN + CANVAS_METRICS.rulerPx - x;
+    const top = (this.stage.scrollTop + y - VIEW_MARGIN - CANVAS_METRICS.rulerPx) * ratio + VIEW_MARGIN + CANVAS_METRICS.rulerPx - y;
     this.zoom = zoom; element('#zoom').textContent = `${Number((this.zoom * 100).toFixed(1))}%`;
     this.updateExtent(); this.stage.scrollTo(left, top); this.requestRender();
   }
@@ -450,8 +451,8 @@ class Editor {
   private fitView(): void {
     if (!this.created) return;
     const view = this.floorplan.plan() ?? this.doc;
-    this.setZoom(Math.min((this.stage.clientWidth - 80) / (32 * view.cols), (this.stage.clientHeight - 80) / (32 * view.rows), 3));
-    this.stage.scrollTo(Math.max(0, VIEW_MARGIN + 32 - (this.stage.clientWidth - view.cols * this.scale()) / 2), Math.max(0, VIEW_MARGIN + 32 - (this.stage.clientHeight - view.rows * this.scale()) / 2)); this.requestRender();
+    this.setZoom(Math.min((this.stage.clientWidth - 80) / (CANVAS_METRICS.baseCellPx * view.cols), (this.stage.clientHeight - 80) / (CANVAS_METRICS.baseCellPx * view.rows), CANVAS_METRICS.zoom.max));
+    this.stage.scrollTo(Math.max(0, VIEW_MARGIN + CANVAS_METRICS.rulerPx - (this.stage.clientWidth - view.cols * this.scale()) / 2), Math.max(0, VIEW_MARGIN + CANVAS_METRICS.rulerPx - (this.stage.clientHeight - view.rows * this.scale()) / 2)); this.requestRender();
   }
   /** Command＋ホイールで表示倍率を変更する。@param event ホイール入力 @returns なし */
   private wheel(event: WheelEvent): void {
@@ -578,8 +579,8 @@ class Editor {
   /** 倍率に応じたスクロール領域を先に確保する。文書や描画キャッシュは変更しない。@param なし @returns なし */
   private updateExtent(): void {
     const view = this.floorplan.plan() ?? this.doc;
-    this.extent.style.width = `${Math.max(view.cols * this.scale(), this.stage.clientWidth) + 64 + VIEW_MARGIN * 2}px`;
-    this.extent.style.height = `${Math.max(view.rows * this.scale(), this.stage.clientHeight) + 64 + VIEW_MARGIN * 2}px`;
+    this.extent.style.width = `${Math.max(view.cols * this.scale(), this.stage.clientWidth) + CANVAS_METRICS.rulerPx * 2 + VIEW_MARGIN * 2}px`;
+    this.extent.style.height = `${Math.max(view.rows * this.scale(), this.stage.clientHeight) + CANVAS_METRICS.rulerPx * 2 + VIEW_MARGIN * 2}px`;
   }
   /** 見えている領域だけのキャンバスを描く。@param なし @returns なし */
   private render(): void {
@@ -592,29 +593,29 @@ class Editor {
     const warnings = element('#site-warnings'); warnings.hidden = !!plan;
     const sizeLabel = element('#resize-size'); sizeLabel.hidden = true;
     if (plan) {
-      const dpr = window.devicePixelRatio || 1;
-      this.canvas.style.width = `${width}px`; this.canvas.style.height = `${height}px`; this.canvas.width = Math.round(width * dpr); this.canvas.height = Math.round(height * dpr);
+      const buffer = canvasBufferSize(width, height, window.devicePixelRatio), dpr = buffer.ratio;
+      this.canvas.style.width = `${width}px`; this.canvas.style.height = `${height}px`; this.canvas.width = buffer.width; this.canvas.height = buffer.height;
       const ctx = this.context; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#202328'; ctx.fillRect(0, 0, width, height);
-      drawFloorplan(ctx, plan, this.scale(), 32 + VIEW_MARGIN - this.stage.scrollLeft, 32 + VIEW_MARGIN - this.stage.scrollTop, true, this.floorplan.selection && 'id' in this.floorplan.selection ? this.floorplan.selection.id : undefined, this.floorplan.gesture?.wall, this.floorplan.gesture?.fixture, this.floorplan.tool === 'walkable', this.floorplan.connections(), this.floorplan.reference());
-      if (this.floorplan.gesture?.mode === 'connection-move') drawLevelConnections(ctx, [this.floorplan.gesture.connection!], this.scale(), 32 + VIEW_MARGIN - this.stage.scrollLeft, 32 + VIEW_MARGIN - this.stage.scrollTop, this.floorplan.isLowerSide(this.floorplan.gesture.connection!), true, !this.floorplan.gesture.notice);
-      if (this.floorplan.connectionPreview) drawLevelConnections(ctx, [this.floorplan.connectionPreview], this.scale(), 32 + VIEW_MARGIN - this.stage.scrollLeft, 32 + VIEW_MARGIN - this.stage.scrollTop, this.floorplan.isLowerSide(this.floorplan.connectionPreview), true, canPlaceConnection(this.floorplan.facility()!.floorplan!, this.floorplan.connectionPreview));
-      if (this.floorplan.nameCells.size) outline(ctx, [...this.floorplan.nameCells], this.scale() / plan.division, 32 + VIEW_MARGIN - this.stage.scrollLeft, 32 + VIEW_MARGIN - this.stage.scrollTop, '#4c8d61');
-      if (this.floorplan.gesture?.mode === 'name-range') outline(ctx, rectangle(this.floorplan.gesture.start, this.floorplan.gesture.last), this.scale() / plan.division, 32 + VIEW_MARGIN - this.stage.scrollLeft, 32 + VIEW_MARGIN - this.stage.scrollTop, '#447953');
-      if (this.floorplan.selection?.kind === 'terrain' || this.floorplan.selection?.kind === 'floor') outline(ctx, this.floorplan.selection.cells, this.scale() / plan.division, 32 + VIEW_MARGIN - this.stage.scrollLeft, 32 + VIEW_MARGIN - this.stage.scrollTop, '#2c7653');
-      if (this.floorplan.selection?.kind === 'floor') drawFloorAnchor(ctx, this.floorplan.selection.cells, this.scale() / plan.division, 32 + VIEW_MARGIN - this.stage.scrollLeft, 32 + VIEW_MARGIN - this.stage.scrollTop);
-      if (this.floorplan.roomRegionPreview) drawRoomRegion(ctx, this.floorplan.roomRegionPreview, this.scale(), plan.division, 32 + VIEW_MARGIN - this.stage.scrollLeft, 32 + VIEW_MARGIN - this.stage.scrollTop);
-      if (this.floorplan.roomPreview) drawRoomPreview(ctx, this.floorplan.roomPreview, this.scale(), 32 + VIEW_MARGIN - this.stage.scrollLeft, 32 + VIEW_MARGIN - this.stage.scrollTop);
-      if (this.floorplan.selection?.kind === 'multiple') for (const item of this.floorplan.selectedObjects()) outlineShape(ctx, item, plan.division, this.scale() / plan.division, 32 + VIEW_MARGIN - this.stage.scrollLeft, 32 + VIEW_MARGIN - this.stage.scrollTop, '#2c7653');
+      drawFloorplan(ctx, plan, this.scale(), CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollLeft, CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollTop, true, this.floorplan.selection && 'id' in this.floorplan.selection ? this.floorplan.selection.id : undefined, this.floorplan.gesture?.wall, this.floorplan.gesture?.fixture, this.floorplan.tool === 'walkable', this.floorplan.connections(), this.floorplan.reference());
+      if (this.floorplan.gesture?.mode === 'connection-move') drawLevelConnections(ctx, [this.floorplan.gesture.connection!], this.scale(), CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollLeft, CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollTop, this.floorplan.isLowerSide(this.floorplan.gesture.connection!), true, !this.floorplan.gesture.notice);
+      if (this.floorplan.connectionPreview) drawLevelConnections(ctx, [this.floorplan.connectionPreview], this.scale(), CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollLeft, CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollTop, this.floorplan.isLowerSide(this.floorplan.connectionPreview), true, canPlaceConnection(this.floorplan.facility()!.floorplan!, this.floorplan.connectionPreview));
+      if (this.floorplan.nameCells.size) outline(ctx, [...this.floorplan.nameCells], this.scale() / plan.division, CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollLeft, CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollTop, '#4c8d61');
+      if (this.floorplan.gesture?.mode === 'name-range') outline(ctx, rectangle(this.floorplan.gesture.start, this.floorplan.gesture.last), this.scale() / plan.division, CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollLeft, CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollTop, '#447953');
+      if (this.floorplan.selection?.kind === 'terrain' || this.floorplan.selection?.kind === 'floor') outline(ctx, this.floorplan.selection.cells, this.scale() / plan.division, CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollLeft, CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollTop, '#2c7653');
+      if (this.floorplan.selection?.kind === 'floor') drawFloorAnchor(ctx, this.floorplan.selection.cells, this.scale() / plan.division, CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollLeft, CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollTop);
+      if (this.floorplan.roomRegionPreview) drawRoomRegion(ctx, this.floorplan.roomRegionPreview, this.scale(), plan.division, CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollLeft, CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollTop);
+      if (this.floorplan.roomPreview) drawRoomPreview(ctx, this.floorplan.roomPreview, this.scale(), CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollLeft, CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollTop);
+      if (this.floorplan.selection?.kind === 'multiple') for (const item of this.floorplan.selectedObjects()) outlineShape(ctx, item, plan.division, this.scale() / plan.division, CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollLeft, CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollTop, '#2c7653');
       drawRulers(ctx, plan, this.scale(), this.stage.scrollLeft - VIEW_MARGIN, this.stage.scrollTop - VIEW_MARGIN, width, height);
-      const selection = this.floorplan.selection; if (selection?.kind === 'line') { ctx.fillStyle = '#39724c33'; if (selection.axis === 'x') ctx.fillRect(32 + VIEW_MARGIN + lineRange(selection).start * this.scale() - this.stage.scrollLeft, 0, lineRange(selection).count * this.scale(), height); else ctx.fillRect(0, 32 + VIEW_MARGIN + lineRange(selection).start * this.scale() - this.stage.scrollTop, width, lineRange(selection).count * this.scale()); }
+      const selection = this.floorplan.selection; if (selection?.kind === 'line') { ctx.fillStyle = '#39724c33'; if (selection.axis === 'x') ctx.fillRect(CANVAS_METRICS.rulerPx + VIEW_MARGIN + lineRange(selection).start * this.scale() - this.stage.scrollLeft, 0, lineRange(selection).count * this.scale(), height); else ctx.fillRect(0, CANVAS_METRICS.rulerPx + VIEW_MARGIN + lineRange(selection).start * this.scale() - this.stage.scrollTop, width, lineRange(selection).count * this.scale()); }
       if (selection?.kind === 'all') this.drawAllSelection(plan.cols, plan.rows, width, height);
-      showResizeSize(sizeLabel, this.floorplan.resizeBounds(), plan.division, this.scale(), 32 + VIEW_MARGIN - this.stage.scrollLeft, 32 + VIEW_MARGIN - this.stage.scrollTop, width, height);
+      showResizeSize(sizeLabel, this.floorplan.resizeBounds(), plan.division, this.scale(), CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollLeft, CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollTop, width, height);
       this.lineBrush.draw(ctx); return;
     }
-    const dpr = window.devicePixelRatio || 1;
-    this.canvas.style.width = `${width}px`; this.canvas.style.height = `${height}px`; this.canvas.width = Math.round(width * dpr); this.canvas.height = Math.round(height * dpr);
+    const buffer = canvasBufferSize(width, height, window.devicePixelRatio), dpr = buffer.ratio;
+    this.canvas.style.width = `${width}px`; this.canvas.style.height = `${height}px`; this.canvas.width = buffer.width; this.canvas.height = buffer.height;
     const ctx = this.context; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#202328'; ctx.fillRect(0, 0, width, height);
-    const ox = 32 + VIEW_MARGIN - this.stage.scrollLeft, oy = 32 + VIEW_MARGIN - this.stage.scrollTop, step = this.scale() / this.doc.division;
+    const ox = CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollLeft, oy = CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollTop, step = this.scale() / this.doc.division;
     renderSiteWarnings(warnings, this.doc, this.scale(), ox, oy, width, height);
     drawDocument(ctx, this.doc, this.scale(), ox, oy, true);
     if (this.tool === 'route') drawRoute(ctx, this.route.path, this.route.stops, step, ox, oy);
@@ -622,24 +623,24 @@ class Editor {
     if (this.nameCells.size) { ctx.fillStyle = '#538f6638'; for (const value of this.nameCells) { const p = cell(value); ctx.fillRect(ox + p.x * step, oy + p.y * step, step, step); } outline(ctx, [...this.nameCells], step, ox, oy, '#4c8d61'); }
     if (this.gesture?.mode === 'range') outline(ctx, rectangle(this.gesture.start, this.gesture.last), step, ox, oy, '#447953');
     const object = this.selected(), direction = this.selectedDirection();
-    if (direction) { const at = position(direction.position, this.doc.division); ctx.save(); ctx.strokeStyle = '#2c7653'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(ox + at.x * step, oy + at.y * step, Math.max(6, 8 * this.scale() / 32) + 3, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
+    if (direction) { const at = position(direction.position, this.doc.division); ctx.save(); ctx.strokeStyle = '#2c7653'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(ox + at.x * step, oy + at.y * step, directionMetrics(this.scale()).selectionRadiusPx, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
     if (this.selection?.kind === 'multiple') for (const item of this.paletteTargets()) outlineShape(ctx, item, this.doc.division, step, ox, oy, '#2c7653');
     if (object) {
       const cells = 'origin' in object ? facilityCells(object, this.doc.division) : object.cells;
       outlineShape(ctx, object, this.doc.division, step, ox, oy, '#2c7653');
       if (!('origin' in object) && this.tool === 'select') drawNameAnchor(ctx, cells, step, ox, oy);
-      if ('origin' in object && rectangularName(object.cells)) { const b = bounds(cells); ctx.fillStyle = '#2d7252'; ctx.fillRect(ox + (b.x + b.width) * step - 5, oy + (b.y + b.height) * step - 5, 10, 10); }
+      if ('origin' in object && rectangularName(object.cells)) { const b = bounds(cells); ctx.fillStyle = '#2d7252'; ctx.fillRect(ox + (b.x + b.width) * step - handleMetrics().halfPx, oy + (b.y + b.height) * step - handleMetrics().halfPx, handleMetrics().sizePx, handleMetrics().sizePx); }
     }
     drawRulers(ctx, this.doc, this.scale(), this.stage.scrollLeft - VIEW_MARGIN, this.stage.scrollTop - VIEW_MARGIN, width, height);
-    if (this.selection?.kind === 'line') { ctx.fillStyle = '#39724c33'; if (this.selection.axis === 'x') ctx.fillRect(32 + VIEW_MARGIN + lineRange(this.selection).start * this.scale() - this.stage.scrollLeft, 0, lineRange(this.selection).count * this.scale(), height); else ctx.fillRect(0, 32 + VIEW_MARGIN + lineRange(this.selection).start * this.scale() - this.stage.scrollTop, width, lineRange(this.selection).count * this.scale()); }
+    if (this.selection?.kind === 'line') { ctx.fillStyle = '#39724c33'; if (this.selection.axis === 'x') ctx.fillRect(CANVAS_METRICS.rulerPx + VIEW_MARGIN + lineRange(this.selection).start * this.scale() - this.stage.scrollLeft, 0, lineRange(this.selection).count * this.scale(), height); else ctx.fillRect(0, CANVAS_METRICS.rulerPx + VIEW_MARGIN + lineRange(this.selection).start * this.scale() - this.stage.scrollTop, width, lineRange(this.selection).count * this.scale()); }
     if (this.selection?.kind === 'all') this.drawAllSelection(this.doc.cols, this.doc.rows, width, height);
     this.lineBrush.draw(ctx);
     showResizeSize(sizeLabel, this.gesture?.mode === 'resize' && object && 'origin' in object ? bounds(facilityCells(object, this.doc.division)) : undefined, this.doc.division, this.scale(), ox, oy, width, height);
   }
   /** スクロール・ズームに追従する編集領域全体の選択を描く。@param cols 列数 @param rows 行数 @param width 表示幅 @param height 表示高さ @returns なし */
   private drawAllSelection(cols: number, rows: number, width: number, height: number): void {
-    const ctx = this.context, x = 32 + VIEW_MARGIN - this.stage.scrollLeft, y = 32 + VIEW_MARGIN - this.stage.scrollTop;
-    ctx.save(); ctx.beginPath(); ctx.rect(32, 32, width - 32, height - 32); ctx.clip();
+    const ctx = this.context, x = CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollLeft, y = CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollTop;
+    ctx.save(); ctx.beginPath(); ctx.rect(CANVAS_METRICS.rulerPx, CANVAS_METRICS.rulerPx, width - CANVAS_METRICS.rulerPx, height - CANVAS_METRICS.rulerPx); ctx.clip();
     ctx.fillStyle = '#39724c33'; ctx.fillRect(x, y, cols * this.scale(), rows * this.scale());
     ctx.strokeStyle = '#2c7653'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]); ctx.strokeRect(x + 1, y + 1, cols * this.scale() - 2, rows * this.scale() - 2); ctx.restore();
   }
@@ -783,7 +784,7 @@ class Editor {
   /** 地図を概観・詳細範囲・分割PNGに出力する。@param なし @returns 出力操作の完了 */
   private async exportPNG(): Promise<void> {
     const plan = this.floorplan.plan(), filename = `${this.doc.name}${plan ? `-${this.floorplan.facility()!.name}-${plan.level}` : ''}.png`; if (plan) {
-      const canvas = document.createElement('canvas'), footer = 48, scale = Math.min(32, 4096 / plan.cols, (4096 - footer) / plan.rows), height = Math.round(plan.rows * scale); canvas.width = Math.round(plan.cols * scale); canvas.height = height + footer;
+      const canvas = document.createElement('canvas'), footer = CANVAS_METRICS.export.footerPx, scale = exportScale(plan.cols, plan.rows), height = Math.round(plan.rows * scale); canvas.width = Math.round(plan.cols * scale); canvas.height = height + footer;
       const ctx = canvas.getContext('2d')!; drawFloorplan(ctx, plan, scale, 0, 0, false, undefined, undefined, undefined, false, this.floorplan.connections()); ctx.fillStyle = '#fffef9'; ctx.fillRect(0, height, canvas.width, footer); drawNorth(ctx, this.doc.north, 16, height + footer / 2); canvas.toBlob(this.pngReady.bind(this, filename), 'image/png'); return;
     }
     const values = await this.dialog.open('地域マップのPNG出力', [
@@ -802,7 +803,7 @@ class Editor {
       this.message(`詳細PNGを生成中：${files.length + 1} / ${Math.ceil(area.width / PNG_TILE_CELLS) * Math.ceil(area.height / PNG_TILE_CELLS)}`);
       const name = `map-col${tile.x + 1}-row${tile.y + 1}.png`, image = new Uint8Array(await (await mapPNG(snapshot, tile, true)).arrayBuffer());
       bytes += image.byteLength; if (bytes > 100 * 1024 * 1024) throw new Error('出力が100MBを超えました。指定範囲の詳細を使用してください。');
-      files.push({ name, bytes: image }); manifest.push({ file: name, ...tile, cellMeters: MAP_CELL_METERS, pixelsPerCell: 32 });
+      files.push({ name, bytes: image }); manifest.push({ file: name, ...tile, cellMeters: MAP_CELL_METERS, pixelsPerCell: CANVAS_METRICS.baseCellPx });
     }
     files.push({ name: 'positions.json', bytes: new TextEncoder().encode(JSON.stringify(manifest, null, 2)) });
     if (await download(pngArchive(files), `${snapshot.name}-詳細PNG.zip`)) this.message('詳細PNGと出力位置一覧をZIPへ書き出しました。');
@@ -887,7 +888,7 @@ class Editor {
     for (const f of this.doc.facilities) all.push({ kind: 'facility', object: f }); for (const l of this.doc.labels) all.push({ kind: 'label', object: l });
     for (const item of all.reverse()) {
       if ('kind' in item.object && item.object.kind === 'station') { if (stationLabelAt(item.object, this.doc.division, p)) return { kind: item.kind, id: item.object.id }; continue; }
-      const at = position(item.object.label, this.doc.division), vertical = item.object.writing === 'vertical', b = bounds(item.object.cells), size = item.object.fontSize * this.doc.division / 32, length = Array.from(item.object.name).length * size, width = vertical ? size : Math.min(b.width, length), height = vertical ? Math.min(b.height, length) : size;
+      const at = position(item.object.label, this.doc.division), vertical = item.object.writing === 'vertical', b = bounds(item.object.cells), size = fontGridSize(item.object.fontSize, this.doc.division), length = Array.from(item.object.name).length * size, width = vertical ? size : Math.min(b.width, length), height = vertical ? Math.min(b.height, length) : size;
       if (Math.abs(p.x - at.x) <= Math.max(.5, width / 2) && Math.abs(p.y - at.y) <= Math.max(.5, height / 2)) return { kind: item.kind, id: item.object.id };
     }
     return null;
@@ -904,7 +905,7 @@ class Editor {
   }
   /** ポインタが指す出入り口を表示上の大きさで探す。@param event ポインタイベント @returns 施設と出入り口番号 */
   private entranceAt(event: MouseEvent): { facility: Facility; index: number } | undefined {
-    const p = this.pointerPosition(event), n = this.doc.division, tolerance = 8 * this.zoom;
+    const p = this.pointerPosition(event), n = this.doc.division, tolerance = entranceMetrics(this.scale()).hitRadiusPx;
     for (let i = this.doc.facilities.length - 1; i >= 0; i--) {
       const facility = this.doc.facilities[i], origin = position(facility.origin, n); let nearest = tolerance, found: number | undefined;
       for (let index = facility.entrances.length - 1; index >= 0; index--) {
@@ -934,7 +935,7 @@ class Editor {
   /** 行き先名と警告理由をテキストとして表示する。@param event ポインタ @returns なし */
   private showDirectionTooltip(event: PointerEvent): void {
     const rect = this.canvas.getBoundingClientRect(), tooltip = element('#direction-tooltip');
-    const marker = event.clientX - rect.left >= 32 && event.clientY - rect.top >= 32 ? directionAt(this.doc, this.pointerPosition(event), this.scale()) : undefined;
+    const marker = event.clientX - rect.left >= CANVAS_METRICS.rulerPx && event.clientY - rect.top >= CANVAS_METRICS.rulerPx ? directionAt(this.doc, this.pointerPosition(event), this.scale()) : undefined;
     if (!marker || this.gesture) { tooltip.hidden = true; return; }
     tooltip.textContent = marker.name + (marker.warning ? ' — ⚠️ 行き先の設置箇所の塗りが変更されたか、施設が重なっています。選択・編集で有効な場所へ移動すると解除します。' : '');
     tooltip.style.left = `${Math.max(8, Math.min(event.clientX + 12, window.innerWidth - 300))}px`; tooltip.style.top = `${Math.min(event.clientY + 16, window.innerHeight - 100)}px`; tooltip.hidden = false;
@@ -948,13 +949,13 @@ class Editor {
     if (event.button !== 0) return; element('#context').hidden = true; this.canvas.focus();
     const p = this.at(event), rect = this.canvas.getBoundingClientRect(), localX = event.clientX - rect.left, localY = event.clientY - rect.top;
     this.hideDirectionTooltip();
-    if (this.tool === 'route') { if (localX >= 32 && localY >= 32 && this.inside(p)) this.route.click(this.doc, key(p.x,p.y), this.update.bind(this)); return; }
-    if (this.tool === 'select' && event.shiftKey && !event.metaKey && !event.ctrlKey && !this.editingFacility && localX >= 32 && localY >= 32 && this.inside(p)) {
+    if (this.tool === 'route') { if (localX >= CANVAS_METRICS.rulerPx && localY >= CANVAS_METRICS.rulerPx && this.inside(p)) this.route.click(this.doc, key(p.x,p.y), this.update.bind(this)); return; }
+    if (this.tool === 'select' && event.shiftKey && !event.metaKey && !event.ctrlKey && !this.editingFacility && localX >= CANVAS_METRICS.rulerPx && localY >= CANVAS_METRICS.rulerPx && this.inside(p)) {
       const facility = this.facilityAt(p), hit = this.labelAt(p) ?? (facility ? { kind: 'facility' as const, id: facility.id } : this.nameRangeAt(p));
       if (hit && 'id' in hit) { const ids = new Set(this.selection?.kind === 'multiple' ? this.selection.ids : this.selection && 'id' in this.selection && this.selection.kind !== 'direction' ? [this.selection.id] : []); if (ids.has(hit.id)) ids.delete(hit.id); else ids.add(hit.id); this.selectMultiple([...ids]); this.update(); return; }
     }
-    const marker = !this.editingFacility && localX >= 32 && localY >= 32 ? directionAt(this.doc, this.pointerPosition(event), this.scale()) : undefined;
-    if (!this.editingFacility && localX >= 32 && localY >= 32 && this.inside(p) && this.tool === 'direction') { void this.editDirection(this.pointerPosition(event), marker?.id).catch(this.saveError.bind(this)); return; }
+    const marker = !this.editingFacility && localX >= CANVAS_METRICS.rulerPx && localY >= CANVAS_METRICS.rulerPx ? directionAt(this.doc, this.pointerPosition(event), this.scale()) : undefined;
+    if (!this.editingFacility && localX >= CANVAS_METRICS.rulerPx && localY >= CANVAS_METRICS.rulerPx && this.inside(p) && this.tool === 'direction') { void this.editDirection(this.pointerPosition(event), marker?.id).catch(this.saveError.bind(this)); return; }
     if (marker && this.tool === 'select') {
       this.selection = { kind: 'direction', id: marker.id }; this.gesture = { mode: 'direction', start: p, last: p, before: editSnapshot(this.doc), target: marker.id, fine: true, erase: false };
       this.canvas.setPointerCapture(event.pointerId); this.update(); return;
@@ -966,8 +967,8 @@ class Editor {
       this.gesture = { mode: 'entrance', start: p, last: p, before: editSnapshot(this.doc), target: entrance.facility.id, entranceIndex: entrance.index, fine: true, erase: false };
       this.canvas.setPointerCapture(event.pointerId); this.update(); return;
     }
-    if (!isBrushReplay(event) && localY < 32 && localX > 32 && p.x >= 0 && p.x < this.doc.cols * this.doc.division) { this.selection = selectLine(this.selection?.kind === 'line' ? this.selection : null, 'x', Math.floor(p.x / this.doc.division), event.shiftKey); this.editingFacility = null; this.update(); return; }
-    if (!isBrushReplay(event) && localX < 32 && localY > 32 && p.y >= 0 && p.y < this.doc.rows * this.doc.division) { this.selection = selectLine(this.selection?.kind === 'line' ? this.selection : null, 'y', Math.floor(p.y / this.doc.division), event.shiftKey); this.editingFacility = null; this.update(); return; }
+    if (!isBrushReplay(event) && localY < CANVAS_METRICS.rulerPx && localX > CANVAS_METRICS.rulerPx && p.x >= 0 && p.x < this.doc.cols * this.doc.division) { this.selection = selectLine(this.selection?.kind === 'line' ? this.selection : null, 'x', Math.floor(p.x / this.doc.division), event.shiftKey); this.editingFacility = null; this.update(); return; }
+    if (!isBrushReplay(event) && localX < CANVAS_METRICS.rulerPx && localY > CANVAS_METRICS.rulerPx && p.y >= 0 && p.y < this.doc.rows * this.doc.division) { this.selection = selectLine(this.selection?.kind === 'line' ? this.selection : null, 'y', Math.floor(p.y / this.doc.division), event.shiftKey); this.editingFacility = null; this.update(); return; }
     if (!this.inside(p)) return;
     if (this.selection?.kind === 'all') this.selection = null;
     const before = this.tool === 'select' || this.editingFacility ? this.doc : editSnapshot(this.doc), n = this.doc.division;
@@ -985,11 +986,11 @@ class Editor {
       const selected = this.selected();
       if (selected && !('origin' in selected) && rectangularName(selected.cells) && !event.metaKey && !event.ctrlKey) {
         const b = bounds(selected.cells), at = this.pointerPosition(event), step = this.scale() / n;
-        if (Math.abs((at.x - b.x - b.width) * step) <= 10 && Math.abs((at.y - b.y - b.height) * step) <= 10) this.gesture = { mode: 'name-resize', start: p, last: p, before, initial: structuredClone(selected), fine: true, erase: false };
+        if (handleHit((at.x - b.x - b.width) * step, (at.y - b.y - b.height) * step)) this.gesture = { mode: 'name-resize', start: p, last: p, before, initial: structuredClone(selected), fine: true, erase: false };
       }
       if (selected && 'origin' in selected && rectangularName(selected.cells) && !event.metaKey && !event.ctrlKey) {
         const b = bounds(facilityCells(selected, n)), at = this.pointerPosition(event), step = this.scale() / n;
-        if (Math.abs((at.x - b.x - b.width) * step) <= 10 && Math.abs((at.y - b.y - b.height) * step) <= 10) this.gesture = { mode: 'resize', start: p, last: p, before, target: selected.id, initial: regionFacilitySnapshot(selected), fine: event.shiftKey, erase: false };
+        if (handleHit((at.x - b.x - b.width) * step, (at.y - b.y - b.height) * step)) this.gesture = { mode: 'resize', start: p, last: p, before, target: selected.id, initial: regionFacilitySnapshot(selected), fine: event.shiftKey, erase: false };
       }
       if (!this.gesture) {
         const facility = this.facilityAt(p), textLabel = this.labelAt(p), label = textLabel ?? this.nameRangeAt(p), modifying = event.metaKey || event.ctrlKey;
@@ -1134,8 +1135,8 @@ class Editor {
     if (!this.created) { event.preventDefault(); return; }
     if (this.floorplan.plan()) { this.floorplan.context(event); return; }
     event.preventDefault(); const rect = this.canvas.getBoundingClientRect(), p = this.at(event), menu = element('#context');
-    if (event.clientY - rect.top < 32) this.selection = selectLine(this.selection?.kind === 'line' ? this.selection : null, 'x', Math.floor(p.x / this.doc.division), event.shiftKey, true);
-    else if (event.clientX - rect.left < 32) this.selection = selectLine(this.selection?.kind === 'line' ? this.selection : null, 'y', Math.floor(p.y / this.doc.division), event.shiftKey, true);
+    if (event.clientY - rect.top < CANVAS_METRICS.rulerPx) this.selection = selectLine(this.selection?.kind === 'line' ? this.selection : null, 'x', Math.floor(p.x / this.doc.division), event.shiftKey, true);
+    else if (event.clientX - rect.left < CANVAS_METRICS.rulerPx) this.selection = selectLine(this.selection?.kind === 'line' ? this.selection : null, 'y', Math.floor(p.y / this.doc.division), event.shiftKey, true);
     else if (this.selection?.kind !== 'multiple' && !(this.selection?.kind === 'line' && lineContainsCell(this.selection, p, this.doc.division))) { const marker = directionAt(this.doc, this.pointerPosition(event), this.scale()), facility = this.entranceAt(event)?.facility ?? this.facilityAt(p); if (marker) this.selection = { kind: 'direction', id: marker.id }; else if (facility) this.selection = { kind: 'facility', id: facility.id }; else this.selection = this.labelAt(p) ?? this.nameRangeAt(p) ?? this.terrainAt(p); }
     this.update(); menu.replaceChildren();
     if (this.selection?.kind === 'line') this.actionButton(menu, 'delete', this.selection.axis === 'x' ? '列を削除' : '行を削除');

@@ -1,3 +1,4 @@
+import { CANVAS_METRICS } from '../canvas/metrics.ts';
 import { brushPointer } from './replay.ts';
 import { BrushPenTool } from './pen-tool.ts';
 import type { Cell, CellKey } from '../../models/map.ts';
@@ -103,7 +104,7 @@ export class BrushLineTool {
     if (this.replay || event.button !== 0 || event.altKey || event.metaKey || event.ctrlKey) return;
     const context = this.context(), rect = this.canvas.getBoundingClientRect();
     if (!context || !['line', 'fill', 'pen'].includes(this.modes.get(context.key) ?? 'free')) return;
-    if (event.clientX - rect.left < 32 || event.clientY - rect.top < 32) { if (this.pending || this.pen.active()) { event.preventDefault(); event.stopImmediatePropagation(); } return; }
+    if (event.clientX - rect.left < CANVAS_METRICS.rulerPx || event.clientY - rect.top < CANVAS_METRICS.rulerPx) { if (this.pending || this.pen.active()) { event.preventDefault(); event.stopImmediatePropagation(); } return; }
     const rawX = (event.clientX - rect.left - context.ox) / context.step, rawY = (event.clientY - rect.top - context.oy) / context.step;
     if (rawX < 0 || rawY < 0 || rawX >= context.cols || rawY >= context.rows) { if (this.pending || this.pen.active()) { event.preventDefault(); event.stopImmediatePropagation(); } return; }
     event.preventDefault(); event.stopImmediatePropagation(); this.canvas.focus();
@@ -139,7 +140,7 @@ export class BrushLineTool {
     this.pen.draw(ctx);
     if (!context || context.key !== this.pending?.key) { this.pending = null; return; }
     const pending = this.pending, size = pending.shift && !context.key.includes('shape:') && !context.key.endsWith(':name-brush') ? 1 : context.size;
-    ctx.save(); ctx.beginPath(); ctx.rect(32, 32, this.canvas.clientWidth - 32, this.canvas.clientHeight - 32); ctx.clip(); ctx.globalAlpha = .45; ctx.fillStyle = context.color;
+    ctx.save(); ctx.beginPath(); ctx.rect(CANVAS_METRICS.rulerPx, CANVAS_METRICS.rulerPx, this.canvas.clientWidth - CANVAS_METRICS.rulerPx, this.canvas.clientHeight - CANVAS_METRICS.rulerPx); ctx.clip(); ctx.globalAlpha = .45; ctx.fillStyle = context.color;
     for (const value of lineFootprint(pending.start, pending.end, size, context.cols, context.rows, context.aligned)) { const p = cell(value); ctx.fillRect(context.ox + p.x * context.step, context.oy + p.y * context.step, context.step, context.step); }
     ctx.restore();
   }

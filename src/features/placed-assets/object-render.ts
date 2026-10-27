@@ -1,3 +1,4 @@
+import { scaledPixels, handleMetrics, objectTextStroke } from '../canvas/metrics.ts';
 import { objectLabelPosition } from './objects.ts';
 import { rectangularName } from '../labels/resize.ts';
 import { facilityFillPath } from '../canvas/shape-paths.ts';
@@ -30,13 +31,13 @@ export function drawObjects(ctx: CanvasRenderingContext2D, plan: Floorplan, scal
     const cells = item.cells, origin = position(item.origin, plan.division), x = ox + origin.x * step, y = oy + origin.y * step; ctx.save(); ctx.fillStyle = item.color;
     ctx.save(); ctx.translate(x, y); ctx.scale(step, step); ctx.fill(facilityFillPath(cells, step)); ctx.restore();
     outline(ctx, cells, step, x, y, item.id === selected ? '#226e48' : '#4b4945');
-    if (grid && selected === item.id && rectangularName(item.cells)) { const b = shapeBounds(cells); ctx.fillStyle = '#226e48'; ctx.fillRect(x + (b.x + b.width) * step - 5, y + (b.y + b.height) * step - 5, 10, 10); }
+    if (grid && selected === item.id && rectangularName(item.cells)) { const b = shapeBounds(cells); ctx.fillStyle = '#226e48'; ctx.fillRect(x + (b.x + b.width) * step - handleMetrics().halfPx, y + (b.y + b.height) * step - handleMetrics().halfPx, handleMetrics().sizePx, handleMetrics().sizePx); }
     drawName(ctx, item, cells, plan.division, scale, ox, oy); ctx.restore();
   }
 }
 /** 名称の位置から形状内に収まる文字数を求めて描く。@param ctx 描画先 @param item 設置物 @param values 絶対占有セル @param division 分割数 @param scale 基準セル画素 @param ox 原点横 @param oy 原点縦 @returns なし */
 function drawName(ctx: CanvasRenderingContext2D, item: PlanObject, values: import('../../models/map.ts').CellKey[], division: number, scale: number, ox: number, oy: number): void {
-  const step = scale / division, size = item.fontSize * scale / 32, vertical = item.writing === 'vertical', cells = shapeMembership(values), at = objectLabelPosition(item, division), origin = position(item.origin, division), b = shapeBounds(values);
+  const step = scale / division, size = scaledPixels(item.fontSize, scale), vertical = item.writing === 'vertical', cells = shapeMembership(values), at = objectLabelPosition(item, division), origin = position(item.origin, division), b = shapeBounds(values);
   ctx.font = `${size}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   let available = (vertical ? b.height : b.width) * step;
   let name = fitObjectName(item.name, available, ctx, vertical, size);
@@ -45,6 +46,6 @@ function drawName(ctx: CanvasRenderingContext2D, item: PlanObject, values: impor
     if (fits(cells, at.x - origin.x, at.y - origin.y, width + .12, height + .12)) break;
     available -= step / 4; name = fitObjectName(item.name, available, ctx, vertical, size);
   }
-  ctx.fillStyle = '#202020'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(1, size / 8);
+  ctx.fillStyle = '#202020'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = objectTextStroke(size);
   drawNameText(ctx, name, ox + at.x * step, oy + at.y * step, size, item.writing);
 }

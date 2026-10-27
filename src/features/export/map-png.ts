@@ -1,3 +1,4 @@
+import { CANVAS_METRICS, exportScale } from '../canvas/metrics.ts';
 import type { Bounds, MapDocument } from '../../models/map.ts';
 import { drawDocument } from '../canvas/render.ts';
 import { drawNorth } from '../map/orientation.ts';
@@ -18,7 +19,7 @@ export function *exportTiles(area: Bounds): Generator<Bounds> {
 export async function mapPNG(doc: MapDocument, area: Bounds, detail: boolean): Promise<Blob> {
   validateExportArea(doc, area);
   if (detail && (area.width > PNG_TILE_CELLS || area.height > PNG_TILE_CELLS)) throw new Error(`詳細PNGは${PNG_TILE_CELLS}列・行以内で指定するか、分割出力を使用してください。`);
-  const footer = 48, scale = detail ? 32 : Math.min(32, 4096 / area.width, (4096 - footer) / area.height);
+  const footer = CANVAS_METRICS.export.footerPx, scale = exportScale(area.width, area.height, detail);
   const canvas = document.createElement('canvas'); canvas.width = Math.ceil(area.width * scale); canvas.height = Math.ceil(area.height * scale) + footer;
   const ctx = canvas.getContext('2d')!, height = canvas.height - footer;
   ctx.save(); ctx.beginPath(); ctx.rect(0, 0, canvas.width, height); ctx.clip(); drawDocument(ctx, doc, scale, -area.x * scale, -area.y * scale, false); ctx.restore();

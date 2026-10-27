@@ -1,3 +1,4 @@
+import { CANVAS_METRICS, scaledPixels, fontGridSize, canvasToGrid, gridPixels, wallMetrics, pixelsToGrid, entranceMetrics, handleHit } from '../canvas/metrics.ts';
 import { objectLabelInside, objectOverlapsWall, resizeObjectAtWalls, snapObjectToWalls } from '../placed-assets/object-wall-snap.ts';
 import { roomLabelPosition } from './room-label.ts';
 import { editFloor } from './floor-edit.ts';
@@ -280,11 +281,11 @@ ${formatRoomArea(this.editingFloor.cells.length, plan.division)}`; this.button(a
   /** 描画と同じ位置・文字寸法で部屋名を当たり判定する。@param at 分割セル位置 @returns 文字に重なる部屋、なければ未定義 */
   private roomNameAt(at: Cell): PlanRoom | undefined {
     const plan = this.plan(), ctx = element<HTMLCanvasElement>('#map-canvas').getContext('2d'); if (!plan || !ctx) return undefined;
-    const step = this.host.scale() / plan.division;
+    const step = gridPixels(this.host.scale(), plan.division);
     ctx.save();
     for (const room of [...plan.rooms].reverse()) {
       if (!room.cells.length || !room.name.trim()) continue;
-      const center = roomLabelPosition(room, plan.division), anchor = { x: center.x - .5, y: center.y - .5 }, vertical = room.writing === 'vertical', size = (room.fontSize ?? DEFAULT_FONT_SIZE.floorplan) * this.host.scale() / 32;
+      const center = roomLabelPosition(room, plan.division), anchor = { x: center.x - .5, y: center.y - .5 }, vertical = room.writing === 'vertical', size = scaledPixels(room.fontSize ?? DEFAULT_FONT_SIZE.floorplan, this.host.scale());
       ctx.font = `${size}px sans-serif`;
       const width = vertical ? size : ctx.measureText(room.name).width, height = vertical ? Array.from(room.name).length * size : size;
       if (Math.abs(at.x - anchor.x - .5) * step <= width / 2 && Math.abs(at.y - anchor.y - .5) * step <= height / 2) { ctx.restore(); return room; }
@@ -323,7 +324,7 @@ ${formatRoomArea(this.editingFloor.cells.length, plan.division)}`; this.button(a
   private toggleMultiple(at: Cell): boolean {
     const plan = this.plan()!, object = this.objectAt(at), station = this.stationAt(at); let hit: PlanObject | Facility | NameRange | undefined = object ?? station;
     if (!hit) for (const label of [...plan.labels ?? []].reverse()) {
-      const p = position(label.label, plan.division), b = bounds(label.cells), size = label.fontSize * plan.division / 32, length = Array.from(label.name).length * size, vertical = label.writing === 'vertical', width = vertical ? size : Math.min(b.width, length), height = vertical ? Math.min(b.height, length) : size;
+      const p = position(label.label, plan.division), b = bounds(label.cells), size = fontGridSize(label.fontSize, plan.division), length = Array.from(label.name).length * size, vertical = label.writing === 'vertical', width = vertical ? size : Math.min(b.width, length), height = vertical ? Math.min(b.height, length) : size;
       if (label.cells.includes(key(Math.floor(at.x), Math.floor(at.y))) || Math.abs(at.x - p.x) <= width / 2 && Math.abs(at.y - p.y) <= height / 2) { hit = label; break; }
     }
     if (!hit) return false;
@@ -550,20 +551,20 @@ ${formatRoomArea(this.editingFloor.cells.length, plan.division)}`; this.button(a
   private notSelected(item: { id: string }): boolean { return !this.matchesSelection(item); }
   /** 小数のポインタを間取り座標に換算する。@param event ポインタ @returns 小数位置 */
   private at(event: MouseEvent): Cell {
-    const canvas = element('#map-canvas'), stage = element('#stage'), rect = canvas.getBoundingClientRect(), step = this.host.scale() / this.plan()!.division;
-    return { x: (event.clientX - rect.left + stage.scrollLeft - VIEW_MARGIN - 32) / step, y: (event.clientY - rect.top + stage.scrollTop - VIEW_MARGIN - 32) / step };
+    const canvas = element('#map-canvas'), stage = element('#stage'), rect = canvas.getBoundingClientRect();
+    return canvasToGrid({ x: event.clientX - rect.left, y: event.clientY - rect.top }, { x: stage.scrollLeft, y: stage.scrollTop }, this.host.scale(), this.plan()!.division);
   }
   /** サブガイド交点へスナップする。@param at 小数位置 @returns 交点 */
   private snap(at: Cell): Cell { const p = this.plan()!; return { x: Math.max(0, Math.min(p.cols * p.division, Math.round(at.x))), y: Math.max(0, Math.min(p.rows * p.division, Math.round(at.y))) }; }
   /** クリック付近の壁を探す。@param at 小数位置 @returns 壁 */
   private wallAt(at: Cell): PlanWall | undefined {
     const plan = this.plan()!;
-    for (const wall of [...plan.walls].reverse()) if (projectWall(wall, at, plan.division).distance <= (7 * plan.division / this.host.scale()) ** 2) return wall;
+    for (const wall of [...plan.walls].reverse()) if (projectWall(wall, at, plan.division).distance <= pixelsToGrid(wallMetrics(this.host.scale(), plan.division).hitRadiusPx, this.host.scale(), plan.division) ** 2) return wall;
     return undefined;
   }
   /** 表示位置に最も近い出入り口を探す。@param at 分割座標 @returns 対象の出入り口 */
   private entranceAt(at: Cell): import('./model.ts').PlanEntrance | undefined {
-    const plan = this.plan()!; let best: import('./model.ts').PlanEntrance | undefined, nearest = 10 * this.host.scale() / 32;
+    const plan = this.plan()!; let best: import('./model.ts').PlanEntrance | undefined, nearest = entranceMetrics(this.host.scale()).hitRadiusPx;
     for (const entrance of plan.entrances) if (entrance.x !== null && entrance.y !== null) {
       const distance = Math.hypot(at.x / plan.division - entrance.x, at.y / plan.division - entrance.y) * this.host.scale();
       if (distance <= nearest) { best = entrance; nearest = distance; }
@@ -592,13 +593,13 @@ ${formatRoomArea(this.editingFloor.cells.length, plan.division)}`; this.button(a
     const plan = this.plan(); if (!plan || event.button !== 0) return;
     element('#context').hidden = true; element('#map-canvas').focus();
     const at = this.at(event), rect = element('#map-canvas').getBoundingClientRect(), localX = event.clientX - rect.left, localY = event.clientY - rect.top;
-    if (!isBrushReplay(event) && localY < 32 && at.x >= 0 && at.x < plan.cols * plan.division) { this.selection = selectLine(this.selection?.kind === 'line' ? this.selection : null, 'x', Math.floor(at.x / plan.division), event.shiftKey); this.host.refresh(); return; }
-    if (!isBrushReplay(event) && localX < 32 && at.y >= 0 && at.y < plan.rows * plan.division) { this.selection = selectLine(this.selection?.kind === 'line' ? this.selection : null, 'y', Math.floor(at.y / plan.division), event.shiftKey); this.host.refresh(); return; }
+    if (!isBrushReplay(event) && localY < CANVAS_METRICS.rulerPx && at.x >= 0 && at.x < plan.cols * plan.division) { this.selection = selectLine(this.selection?.kind === 'line' ? this.selection : null, 'x', Math.floor(at.x / plan.division), event.shiftKey); this.host.refresh(); return; }
+    if (!isBrushReplay(event) && localX < CANVAS_METRICS.rulerPx && at.y >= 0 && at.y < plan.rows * plan.division) { this.selection = selectLine(this.selection?.kind === 'line' ? this.selection : null, 'y', Math.floor(at.y / plan.division), event.shiftKey); this.host.refresh(); return; }
     if (at.x < 0 || at.y < 0 || at.x > plan.cols * plan.division || at.y > plan.rows * plan.division) return;
     if (this.tool === 'select' && event.shiftKey && !event.metaKey && !event.ctrlKey && !this.editingObject && !this.editingStation && this.toggleMultiple(at)) { this.host.refresh(); return; }
     if (this.tool === 'select' && this.selection?.kind === 'floor' && rectangularName(this.selection.cells) && !event.shiftKey && !event.metaKey && !event.ctrlKey) {
       const b = bounds(this.selection.cells);
-      if (Math.hypot(at.x - b.x - b.width, at.y - b.y - b.height) * this.host.scale() / plan.division <= 9) {
+      if (handleHit((at.x - b.x - b.width) * gridPixels(this.host.scale(), plan.division), (at.y - b.y - b.height) * gridPixels(this.host.scale(), plan.division))) {
         const start = { x: Math.floor(at.x), y: Math.floor(at.y) };
         this.gesture = { mode: 'floor-resize', floor: structuredClone(this.selection), before: editSnapshot(this.host.document(), this.activeId!), start, last: start, fine: true };
         (event.currentTarget as HTMLCanvasElement).setPointerCapture(event.pointerId); this.host.refresh(); return;
@@ -622,8 +623,8 @@ ${formatRoomArea(this.editingFloor.cells.length, plan.division)}`; this.button(a
     if (this.tool === 'select') {
       const selected = this.selected();
       if (selected && this.selection?.kind === 'label' && 'fontSize' in selected && !('origin' in selected) && rectangularName(selected.cells) && !event.metaKey && !event.ctrlKey) {
-        const b = bounds(selected.cells), step = this.host.scale() / plan.division;
-        if (Math.abs(at.x - b.x - b.width) * step <= 10 && Math.abs(at.y - b.y - b.height) * step <= 10) {
+        const b = bounds(selected.cells), step = gridPixels(this.host.scale(), plan.division);
+        if (handleHit((at.x - b.x - b.width) * step, (at.y - b.y - b.height) * step)) {
           const start = this.clampCell(at); this.gesture = { mode: 'name-resize', label: structuredClone(this.selectedNameRange()!), before: editSnapshot(this.host.document(), this.activeId!), start, last: start, fine: true };
           (event.currentTarget as HTMLCanvasElement).setPointerCapture(event.pointerId); this.host.refresh(); return;
         }
@@ -632,10 +633,10 @@ ${formatRoomArea(this.editingFloor.cells.length, plan.division)}`; this.button(a
     if (this.tool === 'select') {
       const selected = this.selected(), target = this.editingObject ? this.objectById(this.editingObject) : this.objectAt(at);
       let object = target, mode: Gesture['mode'] = this.editingObject ? 'object-shape' : event.metaKey || event.ctrlKey ? 'object-label' : 'object-move';
-      if (selected && 'color' in selected && rectangularName(selected.cells) && !event.metaKey && !event.ctrlKey) { const b = objectBounds(selected, plan.division); if (Math.hypot(at.x - b.x - b.width, at.y - b.y - b.height) * this.host.scale() / plan.division <= 10) { object = selected; mode = 'object-resize'; } }
+      if (selected && 'color' in selected && rectangularName(selected.cells) && !event.metaKey && !event.ctrlKey) { const b = objectBounds(selected, plan.division); if (handleHit((at.x - b.x - b.width) * gridPixels(this.host.scale(), plan.division), (at.y - b.y - b.height) * gridPixels(this.host.scale(), plan.division))) { object = selected; mode = 'object-resize'; } }
       if (object) { const start = { x: at.x, y: at.y }; this.selection = { kind: 'object', id: object.id }; this.gesture = { mode, object: structuredClone(object), before: editSnapshot(this.host.document(), this.activeId!), start, last: start, fine: event.shiftKey || event.metaKey || event.ctrlKey, erase: event.shiftKey }; if (mode === 'object-shape') this.objectStroke(at); (event.currentTarget as HTMLCanvasElement).setPointerCapture(event.pointerId); this.host.refresh(); return; }
     }
-    if (this.tool === 'select') for (const label of [...plan.labels ?? []].reverse()) { const p = position(label.label, plan.division), vertical = label.writing === 'vertical', size = label.fontSize * plan.division / 32, b = bounds(label.cells), length = Array.from(label.name).length * size, width = vertical ? size : Math.min(b.width, length), height = vertical ? Math.min(b.height, length) : size; if (!(event.shiftKey && (event.metaKey || event.ctrlKey)) && (Math.abs(at.x - p.x) <= width / 2 && Math.abs(at.y - p.y) <= height / 2 || label.cells.includes(key(Math.floor(at.x), Math.floor(at.y))) && (this.selection?.kind === 'label' && this.selection.id === label.id || !this.wallAt(at) && !this.stationAt(at) && !roomAt(plan, at)))) { this.selection = { kind: 'label', id: label.id }; this.gesture = { mode: event.metaKey || event.ctrlKey ? 'name-label' : 'name-move', label: structuredClone(label), before: editSnapshot(this.host.document(), this.activeId!), start: this.clampCell(at), last: this.clampCell(at), fine: event.metaKey || event.ctrlKey || event.shiftKey }; (event.currentTarget as HTMLCanvasElement).setPointerCapture(event.pointerId); this.host.refresh(); return; } }
+    if (this.tool === 'select') for (const label of [...plan.labels ?? []].reverse()) { const p = position(label.label, plan.division), vertical = label.writing === 'vertical', size = fontGridSize(label.fontSize, plan.division), b = bounds(label.cells), length = Array.from(label.name).length * size, width = vertical ? size : Math.min(b.width, length), height = vertical ? Math.min(b.height, length) : size; if (!(event.shiftKey && (event.metaKey || event.ctrlKey)) && (Math.abs(at.x - p.x) <= width / 2 && Math.abs(at.y - p.y) <= height / 2 || label.cells.includes(key(Math.floor(at.x), Math.floor(at.y))) && (this.selection?.kind === 'label' && this.selection.id === label.id || !this.wallAt(at) && !this.stationAt(at) && !roomAt(plan, at)))) { this.selection = { kind: 'label', id: label.id }; this.gesture = { mode: event.metaKey || event.ctrlKey ? 'name-label' : 'name-move', label: structuredClone(label), before: editSnapshot(this.host.document(), this.activeId!), start: this.clampCell(at), last: this.clampCell(at), fine: event.metaKey || event.ctrlKey || event.shiftKey }; (event.currentTarget as HTMLCanvasElement).setPointerCapture(event.pointerId); this.host.refresh(); return; } }
     const connection = this.connectionAt(at);
     if (connection && this.tool === 'select') {
       this.connectionPreview = null; this.selection = { kind: 'connection', id: connection.id };
@@ -662,7 +663,7 @@ ${formatRoomArea(this.editingFloor.cells.length, plan.division)}`; this.button(a
     if (this.tool === 'station') { this.placeStation(at); return; }
     if (this.tool === 'select' && selected && 'origin' in selected && !('color' in selected) && rectangularName(selected.cells) && !event.metaKey && !event.ctrlKey) {
       const b = bounds(facilityCells(selected, plan.division));
-      if (Math.hypot(at.x - b.x - b.width, at.y - b.y - b.height) * this.host.scale() / plan.division <= 10) {
+      if (handleHit((at.x - b.x - b.width) * gridPixels(this.host.scale(), plan.division), (at.y - b.y - b.height) * gridPixels(this.host.scale(), plan.division))) {
         this.gesture = { mode: 'station-resize', before, station: structuredClone(selected), start, last: start, fine: true }; this.gesture.placement = createPlacementCheck(landscape(plan), selected); (event.currentTarget as HTMLCanvasElement).setPointerCapture(event.pointerId); this.host.refresh(); return;
       }
     }
@@ -723,12 +724,12 @@ ${formatRoomArea(this.editingFloor.cells.length, plan.division)}`; this.button(a
         const parent = plan.walls.find(this.fixtureParent(selected))!, origin = position(parent.start, plan.division);
         for (const anchor of ['start', 'end'] as const) {
           const p = position(selected[anchor], plan.division);
-          if (Math.hypot(origin.x + p.x - at.x, origin.y + p.y - at.y) * this.host.scale() / plan.division <= 7) {
+          if (handleHit((origin.x + p.x - at.x) * gridPixels(this.host.scale(), plan.division), (origin.y + p.y - at.y) * gridPixels(this.host.scale(), plan.division), 'fixture')) {
             this.gesture = { mode: 'fixture-resize', before, start, last: start, fine: true, fixture: structuredClone(selected), anchor }; break;
           }
         }
       }
-      if (selected && 'start' in selected && !('parentId' in selected)) { const end = position(selected.end, plan.division); if (Math.hypot(end.x - at.x, end.y - at.y) * this.host.scale() / plan.division <= 9) this.gesture = { mode: 'resize', before, start: position(selected.start, plan.division), last: start, fine: true, wall: structuredClone(selected) }; }
+      if (selected && 'start' in selected && !('parentId' in selected)) { const end = position(selected.end, plan.division); if (handleHit((end.x - at.x) * gridPixels(this.host.scale(), plan.division), (end.y - at.y) * gridPixels(this.host.scale(), plan.division))) this.gesture = { mode: 'resize', before, start: position(selected.start, plan.division), last: start, fine: true, wall: structuredClone(selected) }; }
       if (!this.gesture) {
         const fixture = wall && this.fixtureAt(wall, at);
         this.selection = fixture ? { kind: 'fixture', id: fixture.id } : wall ? { kind: 'wall', id: wall.id } : this.floorAt(at) ?? selectTerrain(plan, at);
@@ -1061,12 +1062,12 @@ ${formatRoomArea(this.editingFloor.cells.length, plan.division)}`; this.button(a
   context(event: MouseEvent): void {
     event.preventDefault(); const plan = this.plan(); if (!plan) return;
     const at = this.at(event), rect = element('#map-canvas').getBoundingClientRect(), menu = element('#context');
-    if (this.selection?.kind === 'multiple' && event.clientX - rect.left >= 32 && event.clientY - rect.top >= 32) {
+    if (this.selection?.kind === 'multiple' && event.clientX - rect.left >= CANVAS_METRICS.rulerPx && event.clientY - rect.top >= CANVAS_METRICS.rulerPx) {
       menu.replaceChildren(); this.button(menu, 'bulk-font', '文字サイズを統一'); this.button(menu, 'palette-select', 'パレットから色を選択'); this.button(menu, 'plan-delete', '選択した対象を削除'); menu.hidden = false;
       menu.style.left = `${Math.max(0, Math.min(event.clientX, window.innerWidth - menu.offsetWidth))}px`; menu.style.top = `${Math.max(0, Math.min(event.clientY, window.innerHeight - menu.offsetHeight))}px`; return;
     }
-    if (event.clientY - rect.top < 32 && at.x >= 0 && at.x < plan.cols * plan.division) this.selection = selectLine(this.selection?.kind === 'line' ? this.selection : null, 'x', Math.floor(at.x / plan.division), event.shiftKey, true);
-    else if (event.clientX - rect.left < 32 && at.y >= 0 && at.y < plan.rows * plan.division) this.selection = selectLine(this.selection?.kind === 'line' ? this.selection : null, 'y', Math.floor(at.y / plan.division), event.shiftKey, true);
+    if (event.clientY - rect.top < CANVAS_METRICS.rulerPx && at.x >= 0 && at.x < plan.cols * plan.division) this.selection = selectLine(this.selection?.kind === 'line' ? this.selection : null, 'x', Math.floor(at.x / plan.division), event.shiftKey, true);
+    else if (event.clientX - rect.left < CANVAS_METRICS.rulerPx && at.y >= 0 && at.y < plan.rows * plan.division) this.selection = selectLine(this.selection?.kind === 'line' ? this.selection : null, 'y', Math.floor(at.y / plan.division), event.shiftKey, true);
     else if (this.selection?.kind !== 'line' || !lineContainsCell(this.selection, at, plan.division)) { const wall = this.wallAt(at), fixture = wall && this.fixtureAt(wall, at), station = this.stationAt(at); const room = this.roomNameAt(at); this.selection = room ? { kind: 'room', id: room.id } : station ? { kind: 'station', id: station.id } : fixture ? { kind: 'fixture', id: fixture.id } : wall ? { kind: 'wall', id: wall.id } : this.floorAt(at) ?? selectTerrain(plan, at); }
     const label = shapeAt(plan.labels ?? [], at, plan.division); if (label && !this.wallAt(at) && !this.roomNameAt(at)) this.selection = { kind: 'label', id: label.id };
     const item = this.objectAt(at); if (item) this.selection = { kind: 'object', id: item.id };

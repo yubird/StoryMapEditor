@@ -164,3 +164,18 @@ async function zoomedWallSnapping({ page }: { page: Page }): Promise<void> {
   }
 }
 test('300%表示でも家具・景観を壁へ再吸着し、壁沿い移動と離脱を修飾キーなしで行える', zoomedWallSnapping);
+
+/** 拡大した壁の中心から8px離れた描画内側を選択できる。@param fixture 画面 @returns 完了 */
+async function wallEdgeSelection({ page }: { page: Page }): Promise<void> {
+  const doc = documentWithPlan(), plan = doc.facilities[0].floorplan!;
+  plan.walls = [{ id: 'wall-edge', kind: 'wall', start: { X: 3, Y: 2, SX: 0, SY: 0 }, end: { X: 3, Y: 7, SX: 0, SY: 0 } }];
+  await open(page, doc); for (let i = 0; i < 5; i++) await page.getByRole('button', { name: '拡大', exact: true }).click(); await expect(page.locator('#zoom')).toHaveText('300%');
+  await page.locator('#stage').evaluate(
+    /** 対象の壁を表示領域に入れる。@param element スクロール領域 @returns なし */
+    element => element.scrollTo(480, 480)
+  );
+  await page.locator('#map-canvas').click({ position: { x: 32 + 3 * 96 + 8, y: 32 + 4 * 96 } });
+  await expect(page.locator('#selection-info')).toContainText('壁 · 5m');
+  await expect(page.getByRole('button', { name: '選択した対象を削除', exact: true })).toBeVisible();
+}
+test('300%の壁は中心から7pxを越える描画内側もクリックで選択できる', wallEdgeSelection);

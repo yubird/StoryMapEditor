@@ -1,4 +1,4 @@
-import { WALL_THICKNESS_METERS } from '../placed-assets/object-wall-snap.ts';
+import { CANVAS_METRICS, scaledPixels, gridPixels, wallMetrics, handleMetrics, subtitleStroke } from '../canvas/metrics.ts';
 import { roomLabelPosition } from './room-label.ts';
 import { rectangularName } from '../labels/resize.ts';
 import { DEFAULT_FONT_SIZE, SUBTITLE_SCALE } from '../labels/defaults.ts';
@@ -24,13 +24,13 @@ import { fixtureOffsets, wallLength } from './document.ts';
 
 /** 敷地・床・壁・建具・接続位置を描く。@param ctx 描画先 @param plan 間取り @param scale 1m画素 @param ox 横原点 @param oy 縦原点 @param grid 方眼 @param selected 選択ID @param preview 仮壁 @param fixturePreview 仮建具 @param showWalkable 通行ツール選択中か @param connections 施設の接続 @param reference 編集用の敷地境界・隣接階の壁 @returns なし */
 export function drawFloorplan(ctx: CanvasRenderingContext2D, plan: Floorplan, scale: number, ox: number, oy: number, grid: boolean, selected?: string, preview?: PlanWall, fixturePreview?: PlanFixture, showWalkable = false, connections: LevelConnection[] = plan.connections ?? [], reference: FloorplanReference = {}): void {
-  const n = plan.division, step = scale / n;
+  const n = plan.division, step = gridPixels(scale, n);
   ctx.fillStyle = plan.level === '地下1階' ? '#686158' : '#fffef9'; ctx.fillRect(ox, oy, plan.cols * scale, plan.rows * scale);
   if (grid) drawPlanTerrain(ctx, plan, scale, ox, oy);
   else {
-    ctx.fillStyle = '#e2efd9'; for (const value of plan.site) { const p = cell(value); ctx.fillRect(ox + p.x * step, oy + p.y * step, step + .25, step + .25); }
-    for (const [value, state] of Object.entries(plan.paint)) { const at = cell(value as CellKey); ctx.fillStyle = PAINTS[state!].color; ctx.fillRect(ox + at.x * step, oy + at.y * step, step + .25, step + .25); }
-    for (const [value, state] of Object.entries(plan.floors)) { const p = cell(value as CellKey); ctx.fillStyle = state === 'hole' ? '#22252b' : FLOOR_MATERIALS[state!].color; ctx.fillRect(ox + p.x * step, oy + p.y * step, step + .25, step + .25); }
+    ctx.fillStyle = '#e2efd9'; for (const value of plan.site) { const p = cell(value); ctx.fillRect(ox + p.x * step, oy + p.y * step, step + CANVAS_METRICS.stroke.cellBleedPx, step + CANVAS_METRICS.stroke.cellBleedPx); }
+    for (const [value, state] of Object.entries(plan.paint)) { const at = cell(value as CellKey); ctx.fillStyle = PAINTS[state!].color; ctx.fillRect(ox + at.x * step, oy + at.y * step, step + CANVAS_METRICS.stroke.cellBleedPx, step + CANVAS_METRICS.stroke.cellBleedPx); }
+    for (const [value, state] of Object.entries(plan.floors)) { const p = cell(value as CellKey); ctx.fillStyle = state === 'hole' ? '#22252b' : FLOOR_MATERIALS[state!].color; ctx.fillRect(ox + p.x * step, oy + p.y * step, step + CANVAS_METRICS.stroke.cellBleedPx, step + CANVAS_METRICS.stroke.cellBleedPx); }
   }
   drawNameRanges(ctx, plan.labels ?? [], n, scale, ox, oy);
   drawPlanOutline(ctx, plan.site, step, ox, oy, '#839877');
@@ -38,8 +38,8 @@ export function drawFloorplan(ctx: CanvasRenderingContext2D, plan: Floorplan, sc
   if (showWalkable) { ctx.fillStyle = '#20b5d875'; for (const value of plan.walkable) { const p = cell(value); ctx.fillRect(ox + p.x * step, oy + p.y * step, step, step); } }
   if (grid) {
     const width = ctx.canvas.width / (globalThis.devicePixelRatio || 1), height = ctx.canvas.height / (globalThis.devicePixelRatio || 1);
-    for (let x = Math.max(0, Math.floor(-ox / step)); x <= Math.min(plan.cols * n, Math.ceil((width - ox) / step)); x++) { ctx.strokeStyle = x % n ? '#aeb5a52a' : '#858b7b55'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(ox + x * step, oy); ctx.lineTo(ox + x * step, oy + plan.rows * scale); ctx.stroke(); }
-    for (let y = Math.max(0, Math.floor(-oy / step)); y <= Math.min(plan.rows * n, Math.ceil((height - oy) / step)); y++) { ctx.strokeStyle = y % n ? '#aeb5a52a' : '#858b7b55'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(ox, oy + y * step); ctx.lineTo(ox + plan.cols * scale, oy + y * step); ctx.stroke(); }
+    for (let x = Math.max(0, Math.floor(-ox / step)); x <= Math.min(plan.cols * n, Math.ceil((width - ox) / step)); x++) { ctx.strokeStyle = x % n ? '#aeb5a52a' : '#858b7b55'; ctx.lineWidth = CANVAS_METRICS.stroke.gridPx; ctx.beginPath(); ctx.moveTo(ox + x * step, oy); ctx.lineTo(ox + x * step, oy + plan.rows * scale); ctx.stroke(); }
+    for (let y = Math.max(0, Math.floor(-oy / step)); y <= Math.min(plan.rows * n, Math.ceil((height - oy) / step)); y++) { ctx.strokeStyle = y % n ? '#aeb5a52a' : '#858b7b55'; ctx.lineWidth = CANVAS_METRICS.stroke.gridPx; ctx.beginPath(); ctx.moveTo(ox, oy + y * step); ctx.lineTo(ox + plan.cols * scale, oy + y * step); ctx.stroke(); }
   }
   const view = canvasView(ctx, step, ox, oy), visibleObjects = [];
   for (const item of plan.objects) { const p = position(item.origin, n), b = planShape(item.cells).area; if (!grid || intersects({ ...b, x: b.x + p.x, y: b.y + p.y }, view)) visibleObjects.push(item); }
@@ -56,7 +56,7 @@ export function drawFloorplan(ctx: CanvasRenderingContext2D, plan: Floorplan, sc
   for (const label of plan.labels ?? []) { if (grid && selected === label.id) { outline(ctx, label.cells, scale / plan.division, ox, oy, '#347daa'); drawNameAnchor(ctx, label.cells, scale / plan.division, ox, oy); } drawLabel(ctx, label.name, label.label, label.fontSize, planShape(label.cells).area, plan, scale, ox, oy, label.writing, label.subtitle); }
   drawPlacedLabels(ctx, environment, scale, ox, oy);
   for (const station of plan.stations) if (grid && station.id === selected) {
-    outlineShape(ctx, station, n, step, ox, oy, '#2c7653'); if (rectangularName(station.cells)) { const b = bounds(facilityCells(station, n)); ctx.fillStyle = '#2c7653'; ctx.fillRect(ox + (b.x + b.width) * step - 5, oy + (b.y + b.height) * step - 5, 10, 10); }
+    outlineShape(ctx, station, n, step, ox, oy, '#2c7653'); if (rectangularName(station.cells)) { const b = bounds(facilityCells(station, n)); ctx.fillStyle = '#2c7653'; ctx.fillRect(ox + (b.x + b.width) * step - handleMetrics().halfPx, oy + (b.y + b.height) * step - handleMetrics().halfPx, handleMetrics().sizePx, handleMetrics().sizePx); }
   }
   for (const room of plan.rooms) {
     if (grid && room.id === selected) drawRoomRegion(ctx, room.cells, scale, n, ox, oy);
@@ -64,11 +64,9 @@ export function drawFloorplan(ctx: CanvasRenderingContext2D, plan: Floorplan, sc
   }
   for (const entrance of plan.entrances) if (entrance.x !== null && entrance.y !== null) drawEntranceMarker(ctx, ox + entrance.x * scale, oy + entrance.y * scale, entrance.side, entrance.number, scale);
 }
-/** 配置判定と共通の壁厚を画素へ換算する。@param scale 基準セル画素 @returns 描画幅画素 */
-function wallVisualWidth(scale: number): number { return WALL_THICKNESS_METERS * scale; }
 /** 黒輪郭を先に一括描画し、接続部の継ぎ目を出さず壁と塀を異なる色で塗る。@param ctx 描画先 @param walls 線一覧 @param fixtures 建具 @param n 分割 @param scale 基準セル画素 @param ox 原点X @param oy 原点Y @param grid 編集中 @param selected 選択ID @param fixturePreview 仮建具ID @returns なし */
 function drawWalls(ctx: CanvasRenderingContext2D, walls: PlanWall[], fixtures: PlanFixture[], n: number, scale: number, ox: number, oy: number, grid: boolean, selected?: string, fixturePreview?: string): void {
-  const step = scale / n, width = wallVisualWidth(scale), border = scale / 32, inside = width - border * 2;
+  const step = gridPixels(scale, n), metrics = wallMetrics(scale, n), width = metrics.widthPx, border = metrics.borderPx, inside = metrics.insidePx;
   const geometry = planWallGeometry(walls, n), view = canvasView(ctx, step, ox, oy, Math.max(32, width + 8)), visible: PlanWall[] = [], byParent = new Map<string, PlanFixture[]>();
   for (const wall of walls) { const g = geometry.get(wall)!; if (intersects({ x: Math.min(g.start.x,g.end.x), y: Math.min(g.start.y,g.end.y), width: Math.abs(g.end.x-g.start.x), height: Math.abs(g.end.y-g.start.y) }, view)) visible.push(wall); }
   for (const fixture of fixtures) { const group = byParent.get(fixture.parentId) ?? []; group.push(fixture); byParent.set(fixture.parentId, group); }
@@ -88,10 +86,10 @@ function drawWalls(ctx: CanvasRenderingContext2D, walls: PlanWall[], fixtures: P
       const s = position(fixture.start, n), e = position(fixture.end, n);
       ctx.strokeStyle = fixture.id === selected ? '#2c7653' : fixture.kind === 'window' ? '#b5e2f2' : '#fff1d6'; ctx.lineWidth = inside; ctx.lineCap = 'butt';
       ctx.beginPath(); ctx.moveTo(ox + (a.x + s.x) * step, oy + (a.y + s.y) * step); ctx.lineTo(ox + (a.x + e.x) * step, oy + (a.y + e.y) * step); ctx.stroke();
-      ctx.lineWidth = 1; ctx.strokeStyle = '#52564c'; ctx.beginPath(); ctx.moveTo(ox + (a.x + s.x) * step, oy + (a.y + s.y) * step); ctx.lineTo(ox + (a.x + e.x) * step, oy + (a.y + e.y) * step); ctx.stroke();
-      if (grid && (fixture.id === selected || fixture.id === fixturePreview)) { ctx.fillStyle = '#2c7653'; for (const p of [s, e]) ctx.fillRect(ox + (a.x + p.x) * step - 4, oy + (a.y + p.y) * step - 4, 8, 8); }
+      ctx.lineWidth = CANVAS_METRICS.stroke.gridPx; ctx.strokeStyle = '#52564c'; ctx.beginPath(); ctx.moveTo(ox + (a.x + s.x) * step, oy + (a.y + s.y) * step); ctx.lineTo(ox + (a.x + e.x) * step, oy + (a.y + e.y) * step); ctx.stroke();
+      if (grid && (fixture.id === selected || fixture.id === fixturePreview)) { ctx.fillStyle = '#2c7653'; for (const p of [s, e]) ctx.fillRect(ox + (a.x + p.x) * step - handleMetrics('fixture').halfPx, oy + (a.y + p.y) * step - handleMetrics('fixture').halfPx, handleMetrics('fixture').sizePx, handleMetrics('fixture').sizePx); }
     }
-    if (grid && wall.id === selected) { ctx.fillStyle = '#2c7653'; ctx.fillRect(ox + a.x * step - 3, oy + a.y * step - 3, 6, 6); ctx.fillRect(ox + b.x * step - 5, oy + b.y * step - 5, 10, 10); }
+    if (grid && wall.id === selected) { ctx.fillStyle = '#2c7653'; ctx.fillRect(ox + a.x * step - handleMetrics('wallStart').halfPx, oy + a.y * step - handleMetrics('wallStart').halfPx, handleMetrics('wallStart').sizePx, handleMetrics('wallStart').sizePx); ctx.fillRect(ox + b.x * step - handleMetrics().halfPx, oy + b.y * step - handleMetrics().halfPx, handleMetrics().sizePx, handleMetrics().sizePx); }
   }
   ctx.restore();
 }
@@ -104,7 +102,7 @@ function drawWallRect(ctx: CanvasRenderingContext2D, x1: number, y1: number, x2:
 }
 /** 移動中の部屋の床・壁・建具を半透明で重ねる。@param ctx 描画先 @param plan 移動内容 @param scale 1m画素 @param ox 横原点 @param oy 縦原点 @returns なし */
 export function drawRoomPreview(ctx: CanvasRenderingContext2D, plan: Floorplan, scale: number, ox: number, oy: number): void {
-  const n = plan.division, step = scale / n; ctx.save(); ctx.globalAlpha = .45;
+  const n = plan.division, step = gridPixels(scale, n); ctx.save(); ctx.globalAlpha = .45;
   for (const [value, state] of Object.entries(plan.floors)) { const p = cell(value as CellKey); ctx.fillStyle = state === 'hole' ? '#22252b' : FLOOR_MATERIALS[state!].color; ctx.fillRect(ox + p.x * step, oy + p.y * step, step, step); }
   drawObjects(ctx, plan, scale, ox, oy, false);
   drawWalls(ctx, plan.walls, plan.fixtures, n, scale, ox, oy, false);
@@ -120,11 +118,11 @@ export function drawRoomRegion(ctx: CanvasRenderingContext2D, cells: CellKey[], 
 /** 部屋名を範囲内で中心に近いセルへ表示する。@param ctx 描画先 @param room 部屋 @param step 分割セル画素 @param ox 横原点 @param oy 縦原点 @returns なし */
 function drawRoomName(ctx: CanvasRenderingContext2D, room: PlanRoom, step: number, ox: number, oy: number, scale: number): void {
   if (!room.cells.length) return;
-  const at = roomLabelPosition(room, scale / step), size = (room.fontSize ?? DEFAULT_FONT_SIZE.floorplan) * scale / 32;
-  ctx.save(); ctx.font = `${size}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 3; ctx.strokeStyle = '#fffef9'; ctx.fillStyle = '#343e31';
+  const at = roomLabelPosition(room, scale / step), size = scaledPixels(room.fontSize ?? DEFAULT_FONT_SIZE.floorplan, scale);
+  ctx.save(); ctx.font = `${size}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = CANVAS_METRICS.stroke.textPx; ctx.strokeStyle = '#fffef9'; ctx.fillStyle = '#343e31';
   drawNameText(ctx, room.name, ox + at.x * step, oy + at.y * step, size, room.writing);
   if (room.subtitle) {
-    const small = size * SUBTITLE_SCALE; ctx.font = `${small}px sans-serif`; ctx.lineWidth = Math.min(3, Math.max(1, small / 6));
+    const small = size * SUBTITLE_SCALE; ctx.font = `${small}px sans-serif`; ctx.lineWidth = subtitleStroke(small);
     drawNameText(ctx, room.subtitle, ox + at.x * step - (room.writing === 'vertical' ? size : 0), oy + at.y * step + (room.writing === 'vertical' ? 0 : size), small, room.writing);
   }
   ctx.restore();
@@ -138,7 +136,7 @@ export function drawLevelConnections(ctx: CanvasRenderingContext2D, connections:
     const reverse = lowerSide && connection.kind === 'stairs', offset = reverse ? count - 1 : 0;
     ctx.save(); ctx.translate(ox + (connection.origin.x + d.x * offset + cx) * scale, oy + (connection.origin.y + d.y * offset + cy) * scale); ctx.rotate(Math.atan2(reverse ? -d.y : d.y, reverse ? -d.x : d.x));
     if (preview) { ctx.globalAlpha = .65; ctx.fillStyle = valid ? '#22252b' : '#b63939'; ctx.fillRect(-scale / 2, -scale * width / 2, count * scale, scale * width); }
-    ctx.strokeStyle = preview && !valid ? '#ffaaaa' : lowerSide ? '#3d4549' : '#ece6d4'; ctx.lineWidth = Math.max(1, scale / 16);
+    ctx.strokeStyle = preview && !valid ? '#ffaaaa' : lowerSide ? '#3d4549' : '#ece6d4'; ctx.lineWidth = Math.max(CANVAS_METRICS.patterns.connectionMinLinePx, scaledPixels(CANVAS_METRICS.patterns.connectionLineBasePx, scale));
     const first = -scale * .32, last = (count - .68) * scale, half = scale * width * (connection.kind === 'ladder' ? .22 : .34);
     ctx.beginPath(); ctx.moveTo(first, -half); ctx.lineTo(last, -half); ctx.moveTo(first, half); ctx.lineTo(last, half);
     const steps = connection.kind === 'ladder' ? 4 : count * 4;
@@ -152,10 +150,10 @@ export function drawLevelConnections(ctx: CanvasRenderingContext2D, connections:
     // 行き先は表示中の階を基準に示す。文字は平面方向に回転させない。
     const end = count - .75, x = ox + (connection.origin.x + cx + d.x * end) * scale, y = oy + (connection.origin.y + cy + d.y * end) * scale;
     ctx.save(); if (preview) ctx.globalAlpha = .85;
-    const fontSize = Math.max(7, scale * Math.min(.34, width * .65));
+    const fontSize = Math.max(CANVAS_METRICS.patterns.connectionNumberMinPx, scale * Math.min(.34, width * .65));
     ctx.fillStyle = '#22252b'; ctx.fillRect(x - fontSize * .6, y - fontSize * .65, fontSize * 1.2, fontSize * 1.3);
     ctx.font = `bold ${fontSize}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.lineWidth = Math.max(2, scale / 14); ctx.strokeStyle = '#22252b'; ctx.fillStyle = preview && !valid ? '#ffaaaa' : '#f8c868';
+    ctx.lineWidth = Math.max(CANVAS_METRICS.patterns.connectionArrowMinPx, scaledPixels(CANVAS_METRICS.patterns.connectionArrowBasePx, scale)); ctx.strokeStyle = '#22252b'; ctx.fillStyle = preview && !valid ? '#ffaaaa' : '#f8c868';
     const destination = lowerSide ? '上' : '下'; ctx.strokeText(destination, x, y); ctx.fillText(destination, x, y); ctx.restore();
   }
 }

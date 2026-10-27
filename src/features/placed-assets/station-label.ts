@@ -1,3 +1,4 @@
+import { CANVAS_METRICS, fontGridSize } from '../canvas/metrics.ts';
 import type { Bounds, Cell, Facility } from '../../models/map.ts';
 import { cell, position } from '../../utils/grid.ts';
 import { SUBTITLE_SCALE } from '../labels/defaults.ts';
@@ -8,10 +9,10 @@ export function stationLabelBounds(station: Facility, division: number, at = pos
   const result: Bounds[] = [], vertical = station.writing === 'vertical';
   for (const [text, ratio] of [[station.name, 1], [station.subtitle ?? '', SUBTITLE_SCALE]] as const) {
     if (!text) continue;
-    const font = station.fontSize * ratio, size = font * division / 32;
+    const font = station.fontSize * ratio, size = fontGridSize(font, division);
     if (context) context.font = `500 ${font}px system-ui, sans-serif`;
-    const width = vertical ? size : (context ? context.measureText(text).width : Array.from(text).length * font) * division / 32, height = vertical ? Array.from(text).length * size : size;
-    const offset = ratio === 1 ? 0 : station.fontSize * division / 32;
+    const width = vertical ? size : (context ? context.measureText(text).width : Array.from(text).length * font) * division / CANVAS_METRICS.baseCellPx, height = vertical ? Array.from(text).length * size : size;
+    const offset = ratio === 1 ? 0 : fontGridSize(station.fontSize, division);
     result.push({x: at.x - width / 2 - (vertical ? offset : 0), y: at.y - height / 2 + (vertical ? 0 : offset), width, height});
   }
   return result;

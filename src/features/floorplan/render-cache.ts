@@ -1,3 +1,4 @@
+import { CANVAS_METRICS } from '../canvas/metrics.ts';
 import { retainImage, touchImage, forgetImage } from '../canvas/image-budget.ts';
 import { requestRaster } from '../canvas/raster.ts';
 import type { Bounds, Cell, CellKey } from '../../models/map.ts';
@@ -70,7 +71,7 @@ export function planShape(values: CellKey[]): Shape {
 
 /** キャッシュした輪郭のうち画面に近い辺だけ描く。@param ctx 描画先 @param values セル集合 @param step セル画素 @param ox 原点X @param oy 原点Y @param color 輪郭色 @returns なし */
 export function drawPlanOutline(ctx: CanvasRenderingContext2D, values: CellKey[], step: number, ox: number, oy: number, color: string): void {
-  ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.beginPath();
+  ctx.strokeStyle = color; ctx.lineWidth = CANVAS_METRICS.stroke.outlinePx; ctx.beginPath();
   const view = canvasView(ctx, step, ox, oy, 2);
   for (const [x, y, ex, ey] of planShape(values).edges) if (intersects({ x, y, width: ex - x, height: ey - y }, view)) { ctx.moveTo(ox + x * step, oy + y * step); ctx.lineTo(ox + ex * step, oy + ey * step); }
   ctx.stroke();
@@ -141,7 +142,7 @@ export function drawPlanTerrain(ctx: CanvasRenderingContext2D, plan: Floorplan, 
     let image = variants.get(imageKey);
     if (TILE_METERS * scale * ratio > 2048) {
       const step = scale / plan.division;
-      for (const run of runs) { ctx.fillStyle = run.color; ctx.fillRect(ox + run.x * step, oy + run.y * step, run.width * step + .25, step + .25); }
+      for (const run of runs) { ctx.fillStyle = run.color; ctx.fillRect(ox + run.x * step, oy + run.y * step, run.width * step + CANVAS_METRICS.stroke.cellBleedPx, step + CANVAS_METRICS.stroke.cellBleedPx); }
       continue;
     }
     if (!image) {
@@ -157,10 +158,10 @@ export function drawPlanTerrain(ctx: CanvasRenderingContext2D, plan: Floorplan, 
         }
         if (!requestRaster(ctx, token, { kind: 'runs', pixels, ratio, step, x: x * span, y: y * span, runs }, complete)) pending.delete(imageKey);
       }
-      if (waiting.has(imageKey)) { for (const run of runs) { ctx.fillStyle = run.color; ctx.fillRect(ox + run.x * step, oy + run.y * step, run.width * step + .25, step + .25); } continue; }
+      if (waiting.has(imageKey)) { for (const run of runs) { ctx.fillStyle = run.color; ctx.fillRect(ox + run.x * step, oy + run.y * step, run.width * step + CANVAS_METRICS.stroke.cellBleedPx, step + CANVAS_METRICS.stroke.cellBleedPx); } continue; }
       const canvas = document.createElement('canvas'); canvas.width = pixels; canvas.height = pixels;
       const tileContext = canvas.getContext('2d')!; tileContext.setTransform(ratio, 0, 0, ratio, 0, 0);
-      for (const run of runs) { tileContext.fillStyle = run.color; tileContext.fillRect((run.x - x * span) * step, (run.y - y * span) * step, run.width * step + .25, step + .25); }
+      for (const run of runs) { tileContext.fillStyle = run.color; tileContext.fillRect((run.x - x * span) * step, (run.y - y * span) * step, run.width * step + CANVAS_METRICS.stroke.cellBleedPx, step + CANVAS_METRICS.stroke.cellBleedPx); }
       image = { canvas, bytes: pixels * pixels * 4, key: imageKey, variants };
       variants.set(imageKey, image); rememberImage(image);
     } else touchImage(image);

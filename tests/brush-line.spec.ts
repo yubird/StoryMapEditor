@@ -1,3 +1,4 @@
+import { selectFacility, enterFloorplan } from './helpers/canvas.ts';
 import { parseDocument } from '../src/features/persistence/files.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { gzipSync, gunzipSync } from 'node:zlib';
@@ -10,7 +11,7 @@ import type { MapDocument } from '../src/models/map.ts';
 /** 保存文書を読む。@param page 画面 @returns 文書 */
 async function saved(page: Page): Promise<MapDocument> {
   const pending = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click();
-  return parseDocument(gunzipSync(await readFile((await (await pending).path())!)).toString());
+  const doc = parseDocument(gunzipSync(await readFile((await (await pending).path())!)).toString()); delete doc.viewport; return doc;
 }
 /** パレットの長押しで描き方を選ぶ。@param page 画面 @param mode 描き方 @returns 完了 */
 async function mode(page: Page, mode: string): Promise<void> {
@@ -24,7 +25,7 @@ async function lines({ page }: { page: Page }): Promise<void> {
     const doc = createDocument(), facility = addFacility(doc, 2, 2); facility.floorplan = createFloorplan(doc, facility, false);
     await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'line.storymap', mimeType: 'application/x-storymap', buffer: gzipSync(JSON.stringify(doc)) });
     await expect(page.locator('#status')).toContainText('読み込みました');
-    if (planMode) { await page.locator('#objects').selectOption(`facility:${facility.id}`); await page.getByRole('button', { name: '間取りの編集', exact: true }).click(); }
+    if (planMode) { await selectFacility(page, facility, doc.division); await enterFloorplan(page); }
     await page.getByRole('button', { name: '森林・林', exact: true }).click();
     await expect(page.locator('#map-canvas')).toHaveAttribute('data-brush-mode', 'free');
     await mode(page, '直線'); await page.locator('#brush-size').fill('1');

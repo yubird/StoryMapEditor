@@ -1,3 +1,4 @@
+import { CANVAS_METRICS, scaledPixels, directionMetrics } from '../canvas/metrics.ts';
 import type { DirectionMarker, Edge } from '../../models/map.ts';
 import { drawNameText, readWriting } from '../labels/writing.ts';
 import { DEFAULT_FONT_SIZE } from '../labels/defaults.ts';
@@ -11,12 +12,12 @@ export function readDirectionAppearance(raw: Record<string, unknown>): Direction
   if (raw.labelSide !== undefined) { if (!['top','bottom','left','right'].includes(raw.labelSide as string)) throw new Error('行き先の文字位置が不正です。'); result.labelSide = raw.labelSide as Edge; }
   return result;
 }
-/** 行き先の全文を、丸の指定側へ省略せず描く。@param ctx 描画先 @param marker 行き先 @param scale 基準セル画素 @param x 丸の中心横 @param y 丸の中心縦 @param radius 丸の半径 @returns なし */
-export function drawDirectionName(ctx: CanvasRenderingContext2D, marker: DirectionMarker, scale: number, x: number, y: number, radius: number): void {
+/** 行き先の全文を、丸の指定側へ省略せず描く。@param ctx 描画先 @param marker 行き先 @param scale 基準セル画素 @param x 丸の中心横 @param y 丸の中心縦 @returns なし */
+export function drawDirectionName(ctx: CanvasRenderingContext2D, marker: DirectionMarker, scale: number, x: number, y: number): void {
   if (!marker.showLabel) return;
-  const size = (marker.fontSize ?? DEFAULT_FONT_SIZE.map) * scale / 32, gap = radius + Math.max(4, 4 * scale / 32), side = marker.labelSide ?? 'right';
+  const size = scaledPixels(marker.fontSize ?? DEFAULT_FONT_SIZE.map, scale), gap = directionMetrics(scale).gapPx, side = marker.labelSide ?? 'right';
   ctx.save(); ctx.font = `500 ${size}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const vertical = marker.writing === 'vertical', width = vertical ? size : ctx.measureText(marker.name).width, height = vertical ? Array.from(marker.name).length * size : size;
   const px = x + (side === 'left' ? -gap - width / 2 : side === 'right' ? gap + width / 2 : 0), py = y + (side === 'top' ? -gap - height / 2 : side === 'bottom' ? gap + height / 2 : 0);
-  ctx.strokeStyle = '#ffffffcc'; ctx.lineWidth = 3; ctx.fillStyle = '#242722'; drawNameText(ctx, marker.name, px, py, size, marker.writing); ctx.restore();
+  ctx.strokeStyle = '#ffffffcc'; ctx.lineWidth = CANVAS_METRICS.stroke.textPx; ctx.fillStyle = '#242722'; drawNameText(ctx, marker.name, px, py, size, marker.writing); ctx.restore();
 }

@@ -1,3 +1,4 @@
+import { canvasPoint } from './helpers/canvas.ts';
 import { inheritPlanEntrances } from '../src/features/floorplan/entrances.ts';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { test, expect, type Page } from '@playwright/test';
@@ -12,7 +13,7 @@ async function saved(page: Page): Promise<MapDocument> {
 /** 出入り口のm座標をドラッグする。@param page 画面 @param a 始点 @param b 終点 @returns 完了 */
 async function drag(page: Page, a: { x: number; y: number }, b: { x: number; y: number }): Promise<void> {
   const box = (await page.locator('#map-canvas').boundingBox())!;
-  await page.mouse.move(box.x + 32 + a.x * 32, box.y + 32 + a.y * 32); await page.mouse.down(); await page.mouse.move(box.x + 32 + b.x * 32, box.y + 32 + b.y * 32, { steps: 8 }); await page.mouse.up();
+  const from = await canvasPoint(page, a), to = await canvasPoint(page, b); await page.mouse.move(box.x + from.x, box.y + from.y); await page.mouse.down(); await page.mouse.move(box.x + to.x, box.y + to.y, { steps: 8 }); await page.mouse.up();
 }
 /** 同方向移動・主・副指定消去・取消と再取得・Undo・敷地再配置を確認する。@param fixture 画面 @returns 完了 */
 async function workflow({ page }: { page: Page }): Promise<void> {
@@ -28,6 +29,7 @@ async function workflow({ page }: { page: Page }): Promise<void> {
   const first = initial.entrances[0]; await drag(page, { x: first.x!, y: first.y! }, { x: 2, y: 1 });
   let updated = await saved(page), plan = updated.facilities[0].floorplan!; expect(plan.entrances[0].side).toBe('bottom'); expect(plan.entrances[0].y).toBe(9); expect(plan.entrances[0].x).toBe(2); expect(updated.facilities[0].entrances).toEqual(originalMap);
   await page.getByRole('button', { name: '消しゴム', exact: true }).click();
+  await page.locator('#stage').evaluate(/** 原点へ表示を戻す。@param stage 表示領域 @returns なし */ stage => stage.scrollTo(480, 480));
   for (const box of await page.locator('[data-erase-target]').all()) await box.setChecked(await box.getAttribute('data-erase-target') === 'entrance-secondary');
   await expect(page.locator('[data-erase-target^=entrance-]')).toHaveCount(2);
   await expect(page.getByLabel('出入り口（主）', { exact: true })).toBeVisible(); await expect(page.getByLabel('出入り口（副）', { exact: true })).toBeVisible();

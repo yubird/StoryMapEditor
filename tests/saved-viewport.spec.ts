@@ -1,3 +1,4 @@
+import { selectFacility, enterFloorplan } from './helpers/canvas.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { readFile } from 'node:fs/promises';
@@ -16,7 +17,7 @@ async function savedViewport({ page }: { page: Page }): Promise<void> {
     await page.locator('#stage').evaluate(scroll, { left: VIEW_MARGIN + 500, top: VIEW_MARGIN + 300 });
     const viewport = { zoom: 1.25, ...await page.locator('#stage').evaluate(position) };
     if (floor) {
-      await page.locator('#objects').selectOption(`facility:${facility.id}`); await page.getByRole('button', { name: '間取りの編集', exact: true }).click();
+      await selectFacility(page, facility, doc.division); await enterFloorplan(page);
       await page.getByRole('button', { name: '縮小', exact: true }).click(); await page.locator('#stage').evaluate(scroll, { left: VIEW_MARGIN + 50, top: VIEW_MARGIN + 80 });
     }
     const pending = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const buffer = await readFile((await (await pending).path())!);

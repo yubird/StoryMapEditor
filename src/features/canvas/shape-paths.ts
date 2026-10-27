@@ -1,3 +1,4 @@
+import { CANVAS_METRICS } from './metrics.ts';
 import type { CellKey } from '../../models/map.ts';
 import { cell, key } from '../../utils/grid.ts';
 
@@ -30,7 +31,7 @@ function compareCoordinates(a: number, b: number): number { return a - b; }
 export function facilityFillPath(cells: CellKey[], step: number): Path2D {
   const paths = shapePaths(cells); let path = paths.padded.get(step);
   if (!path) {
-    path = new Path2D(); const pad = .25 / step;
+    path = new Path2D(); const pad = CANVAS_METRICS.stroke.cellBleedPx / step;
     for (const [x, y, width] of paths.runs) path.rect(x, y, width + pad, 1 + pad);
     paths.padded.set(step, path); if (paths.padded.size > 8) paths.padded.delete(paths.padded.keys().next().value!);
   }

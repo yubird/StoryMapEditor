@@ -1,3 +1,4 @@
+import { selectFacility, enterFloorplan } from './helpers/canvas.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { gzipSync } from 'node:zlib';
 import { createDocument, addFacility } from '../src/features/map/document.ts';
@@ -24,7 +25,7 @@ async function resize(page: Page, inclusive: boolean): Promise<void> {
 async function mapSizes({ page }: { page: Page }): Promise<void> {
   for (const kind of ['facility', 'station'] as const) {
     const doc = createDocument(); doc.tracks[key(8, 8)] = { kind: 'single' }; const facility = addFacility(doc, 2, 2, kind);
-    await load(page, doc); await page.locator('#objects').selectOption(`facility:${facility.id}`); await resize(page, true);
+    await load(page, doc); await selectFacility(page, facility, doc.division); await resize(page, true);
   }
 }
 test('施設・地域の駅のアンカー操作中に基準セルと分割セル数を表示', mapSizes);
@@ -37,7 +38,7 @@ async function planSizes({ page }: { page: Page }): Promise<void> {
       plan.tracks[key(8, 8)] = { kind: 'single' };
       const stationDoc = createDocument(); stationDoc.tracks[key(8, 8)] = { kind: 'single' }; plan.stations.push(addFacility(stationDoc, 2, 2, 'station'));
     } else plan.objects.push(makeObject(kind, 2, 2, 4));
-    await load(page, doc); await page.locator('#objects').selectOption(`facility:${facility.id}`); await page.getByRole('button', { name: '間取りの編集', exact: true }).click();
+    await load(page, doc); await selectFacility(page, facility, doc.division); await enterFloorplan(page);
     await page.locator('#map-canvas').click({ position: { x: 32 + 2.5 * 32, y: 32 + 2.5 * 32 } }); await resize(page, kind === 'station');
   }
 }
