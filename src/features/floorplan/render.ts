@@ -1,5 +1,7 @@
+import { WALL_THICKNESS_METERS } from '../placed-assets/object-wall-snap.ts';
+import { roomLabelPosition } from './room-label.ts';
 import { rectangularName } from '../labels/resize.ts';
-import { DEFAULT_FONT_SIZE } from '../labels/defaults.ts';
+import { DEFAULT_FONT_SIZE, SUBTITLE_SCALE } from '../labels/defaults.ts';
 import { drawPlanTerrain, drawPlanOutline, planShape, planWallGeometry, canvasView, intersects } from './render-cache.ts';
 import { drawNameRanges } from '../labels/appearance.ts';
 import { drawNameAnchor } from '../labels/resize.ts';
@@ -62,11 +64,11 @@ export function drawFloorplan(ctx: CanvasRenderingContext2D, plan: Floorplan, sc
   }
   for (const entrance of plan.entrances) if (entrance.x !== null && entrance.y !== null) drawEntranceMarker(ctx, ox + entrance.x * scale, oy + entrance.y * scale, entrance.side, entrance.number, scale);
 }
-/** 実寸属性ではない壁・塀の共通描画幅を求める。@param scale 基準セル画素 @returns 描画幅画素 */
-function wallVisualWidth(scale: number): number { return Math.max(3, 6 * scale / 32); }
+/** 配置判定と共通の壁厚を画素へ換算する。@param scale 基準セル画素 @returns 描画幅画素 */
+function wallVisualWidth(scale: number): number { return WALL_THICKNESS_METERS * scale; }
 /** 黒輪郭を先に一括描画し、接続部の継ぎ目を出さず壁と塀を異なる色で塗る。@param ctx 描画先 @param walls 線一覧 @param fixtures 建具 @param n 分割 @param scale 基準セル画素 @param ox 原点X @param oy 原点Y @param grid 編集中 @param selected 選択ID @param fixturePreview 仮建具ID @returns なし */
 function drawWalls(ctx: CanvasRenderingContext2D, walls: PlanWall[], fixtures: PlanFixture[], n: number, scale: number, ox: number, oy: number, grid: boolean, selected?: string, fixturePreview?: string): void {
-  const step = scale / n, width = wallVisualWidth(scale), border = Math.max(1, scale / 32), inside = Math.max(1, width - border * 2);
+  const step = scale / n, width = wallVisualWidth(scale), border = scale / 32, inside = width - border * 2;
   const geometry = planWallGeometry(walls, n), view = canvasView(ctx, step, ox, oy, Math.max(32, width + 8)), visible: PlanWall[] = [], byParent = new Map<string, PlanFixture[]>();
   for (const wall of walls) { const g = geometry.get(wall)!; if (intersects({ x: Math.min(g.start.x,g.end.x), y: Math.min(g.start.y,g.end.y), width: Math.abs(g.end.x-g.start.x), height: Math.abs(g.end.y-g.start.y) }, view)) visible.push(wall); }
   for (const fixture of fixtures) { const group = byParent.get(fixture.parentId) ?? []; group.push(fixture); byParent.set(fixture.parentId, group); }
@@ -118,9 +120,14 @@ export function drawRoomRegion(ctx: CanvasRenderingContext2D, cells: CellKey[], 
 /** 部屋名を範囲内で中心に近いセルへ表示する。@param ctx 描画先 @param room 部屋 @param step 分割セル画素 @param ox 横原点 @param oy 縦原点 @returns なし */
 function drawRoomName(ctx: CanvasRenderingContext2D, room: PlanRoom, step: number, ox: number, oy: number, scale: number): void {
   if (!room.cells.length) return;
-  const nearest = planShape(room.cells).anchor, size = DEFAULT_FONT_SIZE.floorplan * scale / 32;
+  const at = roomLabelPosition(room, scale / step), size = (room.fontSize ?? DEFAULT_FONT_SIZE.floorplan) * scale / 32;
   ctx.save(); ctx.font = `${size}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 3; ctx.strokeStyle = '#fffef9'; ctx.fillStyle = '#343e31';
-  drawNameText(ctx, room.name, ox + (nearest.x + .5) * step, oy + (nearest.y + .5) * step, size, room.writing); ctx.restore();
+  drawNameText(ctx, room.name, ox + at.x * step, oy + at.y * step, size, room.writing);
+  if (room.subtitle) {
+    const small = size * SUBTITLE_SCALE; ctx.font = `${small}px sans-serif`; ctx.lineWidth = Math.min(3, Math.max(1, small / 6));
+    drawNameText(ctx, room.subtitle, ox + at.x * step - (room.writing === 'vertical' ? size : 0), oy + at.y * step + (room.writing === 'vertical' ? 0 : size), small, room.writing);
+  }
+  ctx.restore();
 }
 
 /** 階段・梯子を取り付け方向に合わせて描く。接続の下側では上りとして描く。@param ctx 描画先 @param connections 接続 @param scale 1m画素 @param ox 横原点 @param oy 縦原点 @param lowerSide 接続の下側の階を表示するか @param preview プレビューか @param valid 配置可能か @returns なし */

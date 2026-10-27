@@ -1,3 +1,6 @@
+import { migrateLegacyObject } from '../placed-assets/object-legacy.ts';
+import { normalizeObject } from '../placed-assets/objects.ts';
+import { readSubtitle } from '../labels/subtitle.ts';
 import { validateFixtureSettings } from './materials.ts';
 import { readRangeAppearance } from '../labels/appearance.ts';
 import { readWriting } from '../labels/writing.ts';
@@ -91,7 +94,7 @@ export function parseFloorplan(value: unknown, underground: boolean | number = f
   }
   const roomCells = new Set<CellKey>();
   for (const item of array(raw.rooms, 100000)) {
-    const r = object(item), room = { ...readWriting(r.writing), id: text(r.id), name: text(r.name), cells: [] as CellKey[] };
+    const r = object(item), room = { ...(r.fontSize === undefined ? {} : { fontSize: integer(r.fontSize, 8, 72) }), ...(r.label === undefined ? {} : { label: readPoint(r.label, plan, false, true) }), ...readSubtitle(r.subtitle), ...readWriting(r.writing), id: text(r.id), name: text(r.name), cells: [] as CellKey[] };
     if (ids.has(room.id)) throw new Error('部屋IDが重複しています。'); ids.add(room.id);
     for (const value of array(r.cells, max)) { const at = readCell(value, plan); if (roomCells.has(at)) throw new Error('部屋範囲が重複しています。'); roomCells.add(at); room.cells.push(at); }
     if (!room.cells.length) throw new Error('部屋範囲が空です。'); plan.rooms.push(room);
@@ -103,14 +106,16 @@ export function parseFloorplan(value: unknown, underground: boolean | number = f
   for (const value of array(raw.objects, 100000)) {
     const item = object(value);
     if (item.kind !== 'furniture' && item.kind !== 'landscape' || item.writing !== 'horizontal' && item.writing !== 'vertical' || !validObjectColor(item.color)) throw new Error('設置物の設定が不正です。');
-    const origin = readPoint(item.origin, plan), cells: CellKey[] = [];
+    const local = item.labelSpace === 'local'; if (item.labelSpace !== undefined && !local) throw new Error('設置物の座標形式が不正です。');
+    const origin = readPoint(item.origin, plan, false, local), cells: CellKey[] = [];
     for (const value of array(item.cells, max)) {
       if (typeof value !== 'string' || !/^-?\d+,-?\d+$/.test(value)) throw new Error('設置物のセルが不正です。');
       const at = cell(value as CellKey); integer(at.x, -plan.cols * plan.division, plan.cols * plan.division); integer(at.y, -plan.rows * plan.division, plan.rows * plan.division); cells.push(value as CellKey);
     }
     const id = text(item.id); if (ids.has(id) || !cells.length || new Set(cells).size !== cells.length) throw new Error('設置物のID・形状が不正です。'); ids.add(id);
     if (item.paletteId !== undefined && (typeof item.paletteId !== 'string' || !item.paletteId)) throw new Error('家具のパレット参照が不正です。');
-    const result: PlanObject = { ...(typeof item.paletteId === 'string' ? { paletteId: item.paletteId } : {}), id, kind: item.kind, writing: item.writing, name: text(item.name), color: item.color, origin, cells, label: readPoint(item.label, plan, false, true), fontSize: integer(item.fontSize, 8, 72) };
+    const result: PlanObject = { ...(typeof item.paletteId === 'string' ? { paletteId: item.paletteId } : {}), id, kind: item.kind, writing: item.writing, name: text(item.name), color: item.color, origin, cells, label: readObjectLabel(item.label, plan, local), labelSpace: 'local', fontSize: integer(item.fontSize, 8, 72) };
+    if (local) normalizeObject(result, plan.division); else migrateLegacyObject(result, plan.division);
     plan.objects.push(result);
   }
   const issue = stationsError(landscape(plan)); if (issue) throw new Error(issue);
@@ -144,4 +149,12 @@ export function parseFloorplan(value: unknown, underground: boolean | number = f
   /** 地下接続か調べる。@param connection 接続 @returns 地下接続か */
   function linksBasement(connection: LevelConnection): boolean { return connectionLevels(connection).includes(0); }
   return plan;
+}
+
+/** 名前位置を新形式では符号付き相対座標、旧形式では絶対座標として検証する。@param value 保存値 @param plan 間取り @param local 相対形式か @returns 検証済み位置 */
+function readObjectLabel(value: unknown, plan: Floorplan, local: boolean): GridPoint {
+  if (!local) return readPoint(value, plan, false, true);
+  const p = object(value), n = plan.division;
+  const SX = number(p.SX, 0, n), SY = number(p.SY, 0, n); if (SX >= n || SY >= n) throw new Error('設置物の相対座標が不正です。');
+  return { X: integer(p.X, -plan.cols, plan.cols), Y: integer(p.Y, -plan.rows, plan.rows), SX, SY };
 }

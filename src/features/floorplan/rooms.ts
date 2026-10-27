@@ -25,10 +25,9 @@ function flood(seed: Cell, barriers: Map<string, Unit[]>, width: number, height:
   }
   return { cells: visited, closed: true };
 }
-/** クリックした閉塞範囲と、その壁の区間・共有部分を認識する。共有は登録済みの隣室との区切りのみ。床材は参照しない。建具は親の境界を維持する。@param plan 間取り @param at 室内セル @param sharing 登録済み隣室を共有判定するか @returns 部屋範囲、閉塞していなければnull */
-export function detectRoom(plan: Floorplan, at: Cell, sharing = true): RoomSelection | null {
-  const n = plan.division, width = plan.cols * n, height = plan.rows * n, barriers = new Map<string, Unit[]>();
-  if (at.x < 0 || at.y < 0 || at.x >= width || at.y >= height) return null;
+/** 壁の各区間からセル間の遮断境界を作る。@param plan 間取り @returns 境界と壁区間 */
+function wallBarriers(plan: Floorplan): Map<string, Unit[]> {
+  const n = plan.division, barriers = new Map<string, Unit[]>();
   for (const wall of plan.walls) {
     const a = position(wall.start, n), b = position(wall.end, n), dx = Math.sign(b.x - a.x), dy = Math.sign(b.y - a.y);
     for (let offset = 0; offset < wallLength(wall, n); offset++) {
@@ -36,15 +35,32 @@ export function detectRoom(plan: Floorplan, at: Cell, sharing = true): RoomSelec
       const units = barriers.get(value) ?? []; units.push({ wallId: wall.id, offset }); barriers.set(value, units);
     }
   }
-  const found = flood(at, barriers, width, height); if (!found.closed) return null;
+  return barriers;
+}
+/** クリックした一つの閉塞空間を認識する。床材や建具の種類は境界を変えない。@param plan 間取り @param at 室内セル @param sharing 他の登録部屋との共有壁を識別するか @returns 閉塞範囲、開放されていればnull */
+export function detectRoom(plan: Floorplan, at: Cell, sharing = true): RoomSelection | null {
+  const width = plan.cols * plan.division, height = plan.rows * plan.division;
+  if (at.x < 0 || at.y < 0 || at.x >= width || at.y >= height) return null;
+  const barriers = wallBarriers(plan), found = flood(at, barriers, width, height);
+  return found.closed ? analyzeRoomCells(plan, [...found.cells], sharing, barriers) : null;
+}
+/** 複数の閉塞空間から成る部屋を認識し、内部の仕切り壁も移動対象に含める。@param plan 間取り @param cells 部屋の全セル @param sharing 他の登録部屋との共有壁を識別するか @returns 部屋範囲、完全な閉塞空間の組合せでなければnull */
+export function selectRoomCells(plan: Floorplan, cells: CellKey[], sharing = true): RoomSelection | null {
+  return analyzeRoomCells(plan, cells, sharing, wallBarriers(plan));
+}
+/** セル集合の外周閉塞と内部・外周の壁区間を確認する。@param plan 間取り @param cells 部屋セル @param sharing 共有判定 @param barriers 壁境界 @returns 認識結果またはnull */
+function analyzeRoomCells(plan: Floorplan, cells: CellKey[], sharing: boolean, barriers: Map<string, Unit[]>): RoomSelection | null {
+  const saved = new Set(cells), width = plan.cols * plan.division, height = plan.rows * plan.division;
+  if (!cells.length || saved.size !== cells.length) return null;
+  for (const value of saved) { const p = cell(value); if (p.x < 0 || p.y < 0 || p.x >= width || p.y >= height) return null; }
   const registered = new Set<CellKey>(), ranges = new Map<string, Map<number, boolean>>();
   if (sharing) for (const room of plan.rooms) if (roomMatches(plan, room)) for (const value of room.cells) registered.add(value);
-  for (const value of found.cells) {
+  for (const value of saved) {
     const p = cell(value);
     for (const d of DIRECTIONS) {
-      const next = { x: p.x + d.x, y: p.y + d.y }, nextKey = key(next.x, next.y); if (found.cells.has(nextKey)) continue;
-      const units = barriers.get(edge(p, next)); if (!units) return null;
-      for (const unit of units) { const offsets = ranges.get(unit.wallId) ?? new Map<number, boolean>(); offsets.set(unit.offset, registered.has(nextKey)); ranges.set(unit.wallId, offsets); }
+      const next = { x: p.x + d.x, y: p.y + d.y }, nextKey = key(next.x, next.y);
+      const units = barriers.get(edge(p, next)); if (!units) { if (saved.has(nextKey)) continue; return null; }
+      for (const unit of units) { const offsets = ranges.get(unit.wallId) ?? new Map<number, boolean>(); offsets.set(unit.offset, !saved.has(nextKey) && registered.has(nextKey)); ranges.set(unit.wallId, offsets); }
     }
   }
   const portions: RoomPortion[] = [];
@@ -56,7 +72,7 @@ export function detectRoom(plan: Floorplan, at: Cell, sharing = true): RoomSelec
       else { portion = { wallId, start: offset, end: offset + 1, shared }; portions.push(portion); }
     }
   }
-  return { cells: [...found.cells], portions };
+  return { cells: [...saved], portions };
 }
 /** 数値を昇順に並べる。@param a 前値 @param b 後値 @returns 差 */
 function ascending(a: number, b: number): number { return a - b; }
@@ -72,7 +88,7 @@ export function roomContents(source: Floorplan, room: RoomSelection, delta: Cell
     const cells = objectCells(item, n); let inside = 0; for (const at of cells) if (roomCells.has(at)) inside++;
     if (inside && inside !== cells.length) throw new Error('部屋の境界をまたぐ設置物があります。先に形状を調整してください。');
     if (!inside || copyWhole) stationary.objects.push(structuredClone(item));
-    if (inside) { const moved = structuredClone(item), origin = position(item.origin, n), label = position(item.label, n); if (copyWhole) moved.id = crypto.randomUUID(); moved.origin = point(origin.x + delta.x, origin.y + delta.y, n); moved.label = point(label.x + delta.x, label.y + delta.y, n); moving.objects.push(moved); }
+    if (inside) { const moved = structuredClone(item), origin = position(item.origin, n); if (copyWhole) moved.id = crypto.randomUUID(); moved.origin = point(origin.x + delta.x, origin.y + delta.y, n); moving.objects.push(moved); }
   }
   for (const wall of source.walls) {
     const portions: RoomPortion[] = []; for (const portion of room.portions) if (portion.wallId === wall.id) portions.push(portion);
@@ -117,9 +133,7 @@ export function validateRoomPlacement(source: Floorplan, room: RoomSelection, de
 
 /** 保存した部屋範囲が現在も同じ閉塞領域か調べる。@param plan 間取り @param room 登録部屋 @returns 一致するか */
 export function roomMatches(plan: Floorplan, room: PlanRoom): boolean {
-  if (!room.cells.length) return false;
-  const found = detectRoom(plan, cell(room.cells[0]), false); if (!found || found.cells.length !== room.cells.length) return false;
-  const saved = new Set(room.cells); for (const value of found.cells) if (!saved.has(value)) return false; return true;
+  return selectRoomCells(plan, room.cells, false) !== null;
 }
 /** 登録済み部屋をセルから探す。@param plan 間取り @param at セル @returns 部屋、未登録ならundefined */
 export function roomAt(plan: Floorplan, at: Cell): PlanRoom | undefined {
@@ -128,12 +142,25 @@ export function roomAt(plan: Floorplan, at: Cell): PlanRoom | undefined {
 /** 閉塞範囲を床材によらず登録する。同じ範囲は名称更新、古い重複範囲は再設定。@param plan 間取り @param at セル @param name 部屋名 @returns 登録部屋 */
 export function registerRoom(plan: Floorplan, at: Cell, name: string): PlanRoom {
   const found = detectRoom(plan, at, false); if (!found) throw new Error('壁・塀で閉塞した領域をクリックしてください。');
+  return registerRoomCells(plan, found.cells, name);
+}
+/** 複数空間を一部屋として登録・更新する。他の有効な部屋との重複は拒否する。@param plan 間取り @param cells 部屋の全セル @param name 必須の部屋名 @param id 更新する部屋ID @param subtitle 任意の補足 @returns 登録部屋 */
+export function registerRoomCells(plan: Floorplan, cells: CellKey[], name: string, id?: string, subtitle?: string): PlanRoom {
+  const found = selectRoomCells(plan, cells, false); if (!found) throw new Error('壁・塀で閉塞した空間を選択してください。');
   name = name.trim(); if (!name || name.length > 300) throw new Error('部屋名を1〜300文字で入力してください。');
-  const values = new Set(found.cells); let current: PlanRoom | undefined; const retained: PlanRoom[] = [];
+  if (subtitle !== undefined && subtitle.length > 300) throw new Error('補足は300文字以内で入力してください。');
+  const values = new Set(found.cells), retained: PlanRoom[] = []; let current: PlanRoom | undefined;
   for (const room of plan.rooms) {
-    let overlap = false; for (const value of room.cells) if (values.has(value)) overlap = true;
+    if (room.id === id) { current = room; continue; }
+    let overlap = false; for (const value of room.cells) if (values.has(value)) { overlap = true; break; }
     if (!overlap) retained.push(room);
-    else if (roomMatches(plan, room)) { if (room.cells.length !== found.cells.length) throw new Error('登録済みの部屋範囲と重なります。'); current = room; }
+    else if (roomMatches(plan, room)) {
+      let identical = room.cells.length === found.cells.length; for (const value of room.cells) if (!values.has(value)) identical = false;
+      if (!id && identical) current = room;
+      else throw new Error('登録済みの部屋範囲と重なります。先に部屋の構成を変更するか設定を解除してください。');
+    }
   }
-  const room: PlanRoom = { id: current?.id ?? crypto.randomUUID(), name, cells: found.cells }; retained.push(room); plan.rooms = retained; return room;
+  if (id && !current) throw new Error('編集する部屋が見つかりません。');
+  const room: PlanRoom = { ...current, id: current?.id ?? crypto.randomUUID(), name, cells: found.cells, ...(subtitle === undefined ? {} : { subtitle: subtitle.trim() }) };
+  retained.push(room); plan.rooms = retained; return room;
 }

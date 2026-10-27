@@ -1,3 +1,4 @@
+import { snapObjectToWalls, objectOverlapsWall } from '../features/placed-assets/object-wall-snap.ts';
 import { drawNameAnchor as drawFloorAnchor } from '../features/labels/resize.ts';
 import { deleteMapLines, mapLinesOccupied } from '../features/map/line-edit.ts';
 import { selectLine, lineRange, lineContainsCell, lineSelectionText, type LineSelection } from '../features/canvas/line-selection.ts';
@@ -309,7 +310,7 @@ class Editor {
       const item = duplicatePlaced(this.copied.item, this.copied.division, view.division, origin);
       if (!duplicateInside(item, view)) throw new Error('描画領域内に貼り付けてください。');
       if (plan) {
-        if ('color' in item) { const issue = objectPlacementError(plan, item); if (issue) throw new Error(issue); plan.objects.push(item); if (!this.doc.objectNames[item.kind].includes(item.name)) this.doc.objectNames[item.kind].push(item.name); this.floorplan.selection = { kind: 'object', id: item.id }; }
+        if ('color' in item) { Object.assign(item, snapObjectToWalls(plan, item, this.scale())); const issue = objectPlacementError(plan, item) ?? (objectOverlapsWall(plan, item) ? '壁・塀と重なるため配置できません。' : null); if (issue) throw new Error(issue); plan.objects.push(item); if (!this.doc.objectNames[item.kind].includes(item.name)) this.doc.objectNames[item.kind].push(item.name); this.floorplan.selection = { kind: 'object', id: item.id }; }
         else { const issue = placementError(landscape(plan), item); if (issue) throw new Error(issue); plan.stations.push(item); this.floorplan.selection = { kind: 'station', id: item.id }; }
         validateLevels(this.floorplan.facility()!.floorplan!); this.floorplan.tool = 'select';
       } else {

@@ -1,3 +1,4 @@
+import { objectLabelPosition } from './objects.ts';
 import type { Cell, CellKey, Division, Facility } from '../../models/map.ts';
 import type { PlanObject } from './objects.ts';
 import { cell, point, position } from '../../utils/grid.ts';
@@ -19,13 +20,13 @@ export function duplicatePlaced<T extends Facility | PlanObject>(source: T, oldD
   const item = structuredClone(source), original = position(source.origin, oldDivision), label = position(source.label, oldDivision), shape: Partial<Record<CellKey, string>> = {};
   for (const at of source.cells) shape[at] = 'occupied'; item.cells = Object.keys(resample(shape, oldDivision, division)) as CellKey[];
   item.id = crypto.randomUUID(); item.origin = point(origin.x, origin.y, division);
-  item.label = point(origin.x + (label.x - original.x) * division / oldDivision, origin.y + (label.y - original.y) * division / oldDivision, division);
+  item.label = 'labelSpace' in item ? point(label.x * division / oldDivision, label.y * division / oldDivision, division) : point(origin.x + (label.x - original.x) * division / oldDivision, origin.y + (label.y - original.y) * division / oldDivision, division);
   if ('floorplan' in item) renewPlanIds(item);
   return item;
 }
 /** コピー候補の原点・占有範囲・名称位置が描画領域内か調べる。@param item 候補 @param view 貼付先 @returns 範囲内か */
 export function duplicateInside(item: Facility | PlanObject, view: { cols: number; rows: number; division: Division }): boolean {
-  const origin = position(item.origin, view.division), label = position(item.label, view.division);
+  const origin = position(item.origin, view.division), label = 'labelSpace' in item ? objectLabelPosition(item, view.division) : position(item.label, view.division);
   for (const at of [origin, label]) if (at.x < 0 || at.y < 0 || at.x >= view.cols * view.division || at.y >= view.rows * view.division) return false;
   for (const value of item.cells) { const at = cell(value); if (at.x + origin.x < 0 || at.y + origin.y < 0 || at.x + origin.x >= view.cols * view.division || at.y + origin.y >= view.rows * view.division) return false; }
   return true;

@@ -5,7 +5,7 @@ import { createFloorplan, changePlanDivision, addPlanEdge, deletePlanLine } from
 import { emptyFloor } from '../src/features/floorplan/floors.ts';
 import { canPlaceConnection, validateLevels } from '../src/features/floorplan/levels.ts';
 import { canWalkBetween } from '../src/features/floorplan/walkability.ts';
-import { makeObject, objectPlacementError, objectCells } from '../src/features/placed-assets/objects.ts';
+import { makeObject, objectPlacementError, objectCells, normalizeObject } from '../src/features/placed-assets/objects.ts';
 import { fitObjectName } from '../src/features/placed-assets/object-render.ts';
 import { parseDocument } from '../src/features/persistence/files.ts';
 import { History } from '../src/features/history/history.ts';
@@ -26,7 +26,7 @@ function placement(): void {
 test('家具は全階の床材、景観は敷地内の屋外で水域不可、下地破壊と重複拒否', placement);
 /** 保存往復・必須項目・不正値と旧形式の拒否を確認する。@param なし @returns なし */
 function persistence(): void {
-  const { doc, plan } = setup(), item = makeObject('furniture', 2, 2, 2); item.cells.push('-1,0'); plan.floors['3,4'] = 'wood'; item.writing = 'vertical'; item.name = '卓'; plan.objects.push(item); doc.objectNames.furniture.push('卓'); doc.objectColors = [];
+  const { doc, plan } = setup(), item = makeObject('furniture', 2, 2, 2); item.cells.push('-1,0'); plan.floors['3,4'] = 'wood'; normalizeObject(item, 2); item.writing = 'vertical'; item.name = '卓'; plan.objects.push(item); doc.objectNames.furniture.push('卓'); doc.objectColors = [];
   assert.deepEqual(parseDocument(JSON.stringify(doc)), doc);
   /** 破損データを読み込む。@param change 破損変更 @returns なし */
   function rejects(change: (raw: any) => void): void { const raw = structuredClone(doc); change(raw); assert.throws(/** 破損文書を読む。@param なし @returns 読込結果 */ () => parseDocument(JSON.stringify(raw))); }
@@ -71,7 +71,7 @@ async function roomObjects(): Promise<void> {
   const { plan } = setup(); for (const at of plan.site) delete plan.floors[at]; plan.walls = [];
   for (const [start, end] of [[[2, 2], [8, 2]], [[8, 2], [8, 8]], [[8, 8], [2, 8]], [[2, 8], [2, 2]]] as [number[], number[]][]) plan.walls.push({ id: crypto.randomUUID(), kind: 'wall', start: point(start[0], start[1], 2), end: point(end[0], end[1], 2) });
   for (const at of rectangle({ x: 2, y: 2 }, { x: 7, y: 7 })) plan.floors[at] = 'wood'; const room = registerRoom(plan, { x: 4, y: 4 }, '室'), item = makeObject('furniture', 2, 2, 2); plan.objects.push(item);
-  const moved = placeRegisteredRoom(plan, room.id, { x: 8, y: 0 }, false, true, false).plan; assert.equal(moved.objects.length, 1); assert.equal(moved.objects[0].origin.X, 6); assert.equal(moved.objects[0].label.X, item.label.X + 4); assert.equal(plan.objects[0].origin.X, 2);
+  const moved = placeRegisteredRoom(plan, room.id, { x: 8, y: 0 }, false, true, false).plan; assert.equal(moved.objects.length, 1); assert.equal(moved.objects[0].origin.X, 6); assert.equal(moved.objects[0].label.X, item.label.X); assert.equal(plan.objects[0].origin.X, 2);
   const copied = placeRegisteredRoom(plan, room.id, { x: 8, y: 0 }, true, true, false).plan; assert.equal(copied.objects.length, 2); assert.notEqual(copied.objects[0].id, copied.objects[1].id);
 }
 test('部屋を移動・コピーすると家具も一緒に移動・複製する', roomObjects);

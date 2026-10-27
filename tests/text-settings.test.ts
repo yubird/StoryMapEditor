@@ -9,8 +9,8 @@ import { parseDocument } from '../src/features/persistence/files.ts';
 import { point } from '../src/utils/grid.ts';
 /** 新規の既定値と、旧範囲の既存表示を独立して扱う。@param なし @returns なし */
 function defaults(): void {
-  const doc = createDocument(); assert.equal(DEFAULT_FONT_SIZE.map,20); assert.equal(DEFAULT_FONT_SIZE.floorplan,20);
-  assert.equal(addFacility(doc,2,2).fontSize,20); assert.equal(makeObject('furniture',2,2,4).fontSize,20);
+  const doc = createDocument(); assert.equal(DEFAULT_FONT_SIZE.map,20); assert.equal(DEFAULT_FONT_SIZE.floorplan,16);
+  assert.equal(addFacility(doc,2,2).fontSize,20); assert.equal(makeObject('furniture',2,2,4).fontSize,16);
   const fresh=rangeAppearanceFields(undefined,doc,'map'), old=rangeAppearanceFields({},doc,'map');
   assert.equal(fresh.find(show)?.value,'true');assert.equal(fresh.find(alpha)?.value,'false');assert.equal(old.find(show)?.value,'false');assert.equal(old.find(alpha)?.value,'true');
   assert.equal(rangeAppearanceValues({subtitle:' 神通具 ',paletteId:'standard',showRange:'true',translucent:'false'},doc,'map').subtitle,'神通具');
@@ -29,5 +29,5 @@ function persistence():void{
   const badFacility=structuredClone(doc);Object.assign(badFacility.facilities[0],{subtitle:12});assert.throws(parseBadFacility);/** 不正な施設補足を読む。@param なし @returns 文書 */function parseBadFacility(){return parseDocument(JSON.stringify(badFacility));}
   const bad=structuredClone(doc);Object.assign(bad.labels[0],{subtitle:12});assert.throws(parseBadSubtitle);/** 不正な補足を読む。@param なし @returns 文書 */function parseBadSubtitle(){return parseDocument(JSON.stringify(bad));}
 }
-test('新規文字サイズ20・範囲初期表示と既存設定の維持',defaults);
+test('新規文字サイズ（マップ20・間取り16）・範囲初期表示と既存設定の維持',defaults);
 test('行き先ラベルと両モードの名称補足の保存互換・検証',persistence);

@@ -1,0 +1,65 @@
+import { planWallGeometry } from '../floorplan/render-cache.ts';
+import type { Cell } from '../../models/map.ts';
+import type { Floorplan } from '../floorplan/model.ts';
+import { cell, key, point, position, rectangle } from '../../utils/grid.ts';
+import { shapeMembership } from '../canvas/shape-index.ts';
+import { objectBounds, objectPlacementError, type PlanObject } from './objects.ts';
+
+/** 壁・塀の図面上の厚さ（m）。描画倍率と独立して配置計算に使う。 */
+export const WALL_THICKNESS_METERS = 6 / 32;
+const EPSILON = 1e-8;
+/** 家具と壁の実面積の重なりを調べる。開口部も家具の設置先にはしない。@param plan 間取り @param item 候補 @returns 重なるか */
+export function objectOverlapsWall(plan: Floorplan, item: PlanObject): boolean {
+  const n = plan.division, origin = position(item.origin, n), half = WALL_THICKNESS_METERS * n / 2, geometry = planWallGeometry(plan.walls, n);
+  for (const wall of plan.walls) {
+    const g = geometry.get(wall)!, dx = Math.sign(g.end.x - g.start.x), dy = Math.sign(g.end.y - g.start.y);
+    const a = { x: g.start.x - dx * (g.junctionStart ? half : 0), y: g.start.y - dy * (g.junctionStart ? half : 0) }, b = { x: g.end.x + dx * (g.junctionEnd ? half : 0), y: g.end.y + dy * (g.junctionEnd ? half : 0) }, horizontal = a.y === b.y;
+    const left = horizontal ? Math.min(a.x, b.x) : a.x - half, right = horizontal ? Math.max(a.x, b.x) : a.x + half;
+    const top = horizontal ? a.y - half : Math.min(a.y, b.y), bottom = horizontal ? a.y + half : Math.max(a.y, b.y);
+    for (const value of item.cells) { const at = cell(value), x = origin.x + at.x, y = origin.y + at.y;
+      if (x < right - EPSILON && x + 1 > left + EPSILON && y < bottom - EPSILON && y + 1 > top + EPSILON) return true;
+    }
+  }
+  return false;
+}
+/** 外周の辺を近くの壁表面へ合わせる。角では二軸を同時に吸着し、不正な候補は使わない。@param plan 間取り @param item 候補 @param scale 1mの画素数 @returns 壁表面へ吸着した候補、候補がなければ入力 */
+export function snapObjectToWalls(plan: Floorplan, item: PlanObject, scale: number): PlanObject {
+  const n = plan.division, origin = position(item.origin, n), half = WALL_THICKNESS_METERS * n / 2, threshold = Math.max(half, Math.min(.25, 8 / scale) * n);
+  // セル境界へ丸めた家具を壁中心線から表面へ逃がす距離は、拡大時も必ず確保する。
+  const xs = new Set<number>(), ys = new Set<number>(), occupied = shapeMembership(item.cells);
+  for (const wall of plan.walls) {
+    const a = position(wall.start, n), b = position(wall.end, n), horizontal = a.y === b.y;
+    for (const value of item.cells) {
+      const at = cell(value), x = origin.x + at.x, y = origin.y + at.y;
+      for (const side of [-1, 1]) {
+        const neighbor = horizontal ? key(at.x, at.y + side) : key(at.x + side, at.y); if (occupied.has(neighbor)) continue;
+        const first = horizontal ? x : y, low = horizontal ? Math.min(a.x, b.x) : Math.min(a.y, b.y), high = horizontal ? Math.max(a.x, b.x) : Math.max(a.y, b.y);
+        if (first + 1 <= low + EPSILON || first >= high - EPSILON) continue;
+        const edge = (horizontal ? y : x) + (side > 0 ? 1 : 0), surface = (horizontal ? a.y : a.x) - side * half, delta = surface - edge;
+        if (Math.abs(delta) <= threshold + EPSILON) (horizontal ? ys : xs).add(delta);
+      }
+    }
+  }
+  let best = item, score = Infinity, axes = 0;
+  for (const dx of [0, ...xs]) for (const dy of [0, ...ys]) {
+    const snappedAxes = Number(xs.has(dx)) + Number(ys.has(dy)); if (!snappedAxes) continue;
+    const candidate = { ...item, origin: point(origin.x + dx, origin.y + dy, n) };
+    if (objectOverlapsWall(plan, candidate) || objectPlacementError(plan, candidate)) continue;
+    const distance = Math.hypot(dx, dy); if (snappedAxes > axes || snappedAxes === axes && distance < score) { best = candidate; score = distance; axes = snappedAxes; }
+  }
+  return best;
+}
+/** 名前の絶対座標が図面内にあるか調べる。@param plan 間取り @param at 名前の分割座標 @returns 範囲内か */
+export function objectLabelInside(plan: Floorplan, at: Cell): boolean { return at.x >= 0 && at.y >= 0 && at.x < plan.cols * plan.division && at.y < plan.rows * plan.division; }
+
+/** 矩形を分割刻みで伸縮する。右・下の壁に接していればその辺を固定し、名前も本体に追従する。@param plan 間取り @param item 元の矩形 @param width 新しい幅（分割セル数） @param height 新しい高さ（分割セル数） @returns サイズ変更候補 */
+export function resizeObjectAtWalls(plan: Floorplan, item: PlanObject, width: number, height: number): PlanObject {
+  const n = plan.division, b = objectBounds(item, n), origin = position(item.origin, n), half = WALL_THICKNESS_METERS * n / 2;
+  let right = false, bottom = false;
+  for (const wall of plan.walls) {
+    const a = position(wall.start, n), end = position(wall.end, n);
+    if (a.x === end.x && Math.abs(b.x + b.width - (a.x - half)) < EPSILON && b.y < Math.max(a.y, end.y) && b.y + b.height > Math.min(a.y, end.y)) right = true;
+    if (a.y === end.y && Math.abs(b.y + b.height - (a.y - half)) < EPSILON && b.x < Math.max(a.x, end.x) && b.x + b.width > Math.min(a.x, end.x)) bottom = true;
+  }
+  return { ...item, origin: point(origin.x + (right ? b.width - width : 0), origin.y + (bottom ? b.height - height : 0), n), cells: rectangle({ x: 0, y: 0 }, { x: width - 1, y: height - 1 }) };
+}

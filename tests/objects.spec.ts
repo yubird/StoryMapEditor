@@ -1,3 +1,4 @@
+import { VIEW_MARGIN } from '../src/features/canvas/viewport.ts';
 import { parseDocument } from '../src/features/persistence/files.ts';
 import { applyPalette } from '../src/features/palette/palette.ts';
 import { test, expect, type Page } from '@playwright/test';
@@ -16,7 +17,7 @@ async function open(page: Page, doc: MapDocument): Promise<void> { for (const it
 /** 基準セルをクリックする。@param page 画面 @param x 列 @param y 行 @returns 完了 */
 async function clickCell(page: Page, x: number, y: number): Promise<void> { await page.locator('#map-canvas').click({ position: { x: 32 + (x + .5) * 32, y: 32 + (y + .5) * 32 } }); }
 /** 文書を保存して読み取る。@param page 画面 @returns 文書 */
-async function saved(page: Page): Promise<MapDocument> { const wait = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const file = await wait; return parseDocument(gunzipSync(await readFile((await file.path())!)).toString('utf8')); }
+async function saved(page: Page): Promise<MapDocument> { const wait = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const file = await wait; const doc = parseDocument(gunzipSync(await readFile((await file.path())!)).toString('utf8')); delete doc.viewport; return doc; }
 /** 設置物を入力して確定する。@param page 画面 @param name 名称 @param color 色 @returns 完了 */
 async function configure(page: Page, name: string, color: string): Promise<void> { await page.getByLabel('名称', { exact: true }).fill(name); await page.getByRole('dialog').getByRole('button', { name: `テスト色${color}`, exact: true }).click(); await page.getByLabel('幅（m）', { exact: true }).fill('2'); await page.getByLabel('奥行き（m）', { exact: true }).fill('1'); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click(); }
 /** 家具・景観の配置、名称候補・色履歴、保存と履歴を検証する。@param fixture 画面 @returns 完了 */
@@ -88,7 +89,7 @@ test('家具・景観のコピーとペースト、独立ID・配置制約・取
 /** 施設は間取りも独立複製し、重複配置を拒否する。@param fixture 画面 @returns 完了 */
 async function copyingFacilities({ page }: { page: Page }): Promise<void> {
   const doc = documentWithPlan(); for (const item of doc.facilities[0].floorplan?.objects ?? []) { let id = doc.palettes.floorplan[0].id; for (const entry of doc.palettes.floorplan) if (entry.color === item.color) id = entry.id; applyPalette(doc, 'floorplan', item, id); } await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'copy.storymap', mimeType: 'application/x-storymap', buffer: gzipSync(JSON.stringify(doc)) }); await expect(page.locator('#status')).toContainText('読み込みました');
-  await page.locator('#objects').selectOption(`facility:${doc.facilities[0].id}`); await page.keyboard.press('Meta+c'); await page.keyboard.press('Meta+v'); await clickCell(page, 2, 2); await expect(page.locator('#toast')).toContainText('重ならない'); expect(await saved(page)).toEqual(doc); await clickCell(page, 6, 2);
+  await clickCell(page, 2, 2); await page.keyboard.press('Meta+c'); await page.keyboard.press('Meta+v'); await clickCell(page, 2, 2); await expect(page.locator('#toast')).toContainText('重ならない'); expect(await saved(page)).toEqual(doc); await clickCell(page, 6, 2);
   const result = await saved(page); expect(result.facilities).toHaveLength(2); expect(result.facilities[1].id).not.toBe(result.facilities[0].id); expect(result.facilities[1].floorplan!.id).not.toBe(result.facilities[0].floorplan!.id); expect(result.facilities[1].floorplan!.floors).toEqual(result.facilities[0].floorplan!.floors);
   await page.getByRole('button', { name: '戻す', exact: true }).click(); expect(await saved(page)).toEqual(doc);
 }
@@ -112,3 +113,54 @@ async function shapeBrushSizes({ page }: { page: Page }): Promise<void> {
   }
 }
 test('家具と景観の形状ブラシは基準セル標準・1／2／4サイズ・選択サイズ消去', shapeBrushSizes);
+
+/** 家具・景観を壁へ吸着させ、小数原点と相対名位置を保存・編集・履歴で維持する。@param fixture 画面 @returns 完了 */
+async function wallSnapping({ page }: { page: Page }): Promise<void> {
+  for (const kind of ['furniture', 'landscape'] as const) {
+    const doc = documentWithPlan(), plan = doc.facilities[0].floorplan!; if (kind === 'landscape') plan.floors = {};
+    const item = makeObject(kind, 4, 3, 4); item.name = kind === 'furniture' ? '机' : '植木'; plan.objects.push(item);
+    plan.walls = [{ id: 'snap-wall', kind: 'wall', start: { X: 3, Y: 2, SX: 0, SY: 0 }, end: { X: 3, Y: 6, SX: 0, SY: 0 } }];
+    await open(page, doc); await drag(page, [4.5, 3.5], [3.5, 3.5]); let loaded = await saved(page), snapped = loaded.facilities[0].floorplan!.objects[0];
+    expect(snapped.origin).toEqual({ X: 3, Y: 3, SX: .375, SY: 0 }); expect(snapped.label).toEqual(item.label); expect(snapped.cells).toEqual(item.cells);
+    await page.getByRole('button', { name: '戻す', exact: true }).click(); expect((await saved(page)).facilities[0].floorplan!.objects[0].origin).toEqual(item.origin);
+    await page.getByRole('button', { name: 'やり直す', exact: true }).click();
+    await page.keyboard.down('Meta'); await drag(page, [3.5, 3.5], [3.75, 3.75]); await page.keyboard.up('Meta');
+    const manualLabel = (await saved(page)).facilities[0].floorplan!.objects[0].label; expect(manualLabel).not.toEqual(item.label);
+    await drag(page, [4.09375, 4], [4.59375, 4.25]); snapped = (await saved(page)).facilities[0].floorplan!.objects[0];
+    expect(snapped.cells).toHaveLength(30); expect(snapped.label).toEqual(manualLabel); expect(snapped.origin.SX).toBe(.375);
+    await page.getByRole('button', { name: 'ブラシで形状を変更', exact: true }).click(); await page.locator('#brush-size').fill('1'); await page.locator('#brush-size').dispatchEvent('input'); await clickCell(page, 5, 3); await page.getByRole('button', { name: '形状編集を終了', exact: true }).click();
+    loaded = await saved(page); snapped = loaded.facilities[0].floorplan!.objects[0]; expect(snapped.label).toEqual(manualLabel); expect(snapped.cells.length).toBeGreaterThan(30);
+    for (const at of snapped.cells) expect(at).toMatch(/^\d+,\d+$/);
+    await open(page, loaded); expect((await saved(page)).facilities[0].floorplan!.objects[0]).toEqual(snapped);
+    await clickCell(page, 3, 3); await page.getByRole('button', { name: '名前を中央へ戻す', exact: true }).click(); expect((await saved(page)).facilities[0].floorplan!.objects[0].label).not.toEqual(manualLabel);
+    await page.locator('#map-canvas').screenshot({ path: `test-results/wall-snap-${kind}.png` });
+  }
+}
+test('家具・景観の壁表面スナップ・相対名位置・小数原点のサイズと形状編集・保存と履歴', wallSnapping);
+
+/** 指定倍率のキャンバスを基準セル座標でドラッグする。@param page 画面 @param scale 1mの画素数 @param a 開始基準セル座標 @param b 終了基準セル座標 @returns 完了 */
+async function scaledDrag(page: Page, scale: number, a: [number, number], b: [number, number]): Promise<void> {
+  const box = (await page.locator('#map-canvas').boundingBox())!, scroll = await page.locator('#stage').evaluate(
+    /** 現在の表示原点を求める。@param element スクロール領域 @returns スクロール位置 */
+    element => ({ x: element.scrollLeft, y: element.scrollTop })
+  ), ox = box.x + 32 + VIEW_MARGIN - scroll.x, oy = box.y + 32 + VIEW_MARGIN - scroll.y;
+  await page.mouse.move(ox + a[0] * scale, oy + a[1] * scale); await page.mouse.down(); await page.mouse.move(ox + b[0] * scale, oy + b[1] * scale, { steps: 8 }); await page.mouse.up();
+}
+/** 300%で一度動かしてから壁へ戻し、平行移動と再吸着がキャンセルされないことを確認する。@param fixture 画面 @returns 完了 */
+async function zoomedWallSnapping({ page }: { page: Page }): Promise<void> {
+  for (const kind of ['furniture', 'landscape'] as const) {
+    const doc = documentWithPlan(), plan = doc.facilities[0].floorplan!; if (kind === 'landscape') plan.floors = {};
+    const item = makeObject(kind, 4, 3, 4); item.name = kind === 'furniture' ? '机' : '植木'; plan.objects.push(item);
+    plan.walls = [{ id: 'wall', kind: 'wall', start: { X: 3, Y: 2, SX: 0, SY: 0 }, end: { X: 3, Y: 7, SX: 0, SY: 0 } }];
+    await open(page, doc); for (let i = 0; i < 5; i++) await page.getByRole('button', { name: '拡大', exact: true }).click(); await expect(page.locator('#zoom')).toHaveText('300%');
+    await page.locator('#stage').evaluate(
+      /** ズーム後も対象を画面内に保つ。@param element スクロール領域 @returns なし */
+      element => element.scrollTo(480, 480)
+    );
+    await scaledDrag(page, 96, [4.5, 3.5], [3.5, 3.5]); let result = (await saved(page)).facilities[0].floorplan!.objects[0]; expect(result.origin).toEqual({ X: 3, Y: 3, SX: .375, SY: 0 });
+    await scaledDrag(page, 96, [3.5, 3.5], [3.5, 4.5]); result = (await saved(page)).facilities[0].floorplan!.objects[0]; expect(result.origin).toEqual({ X: 3, Y: 4, SX: .375, SY: 0 });
+    await scaledDrag(page, 96, [3.5, 4.5], [4.5, 4.5]); result = (await saved(page)).facilities[0].floorplan!.objects[0]; expect(result.origin).toEqual({ X: 4, Y: 4, SX: 0, SY: 0 });
+    await scaledDrag(page, 96, [4.5, 4.5], [3.5, 4.5]); result = (await saved(page)).facilities[0].floorplan!.objects[0]; expect(result.origin).toEqual({ X: 3, Y: 4, SX: .375, SY: 0 }); expect(result.label).toEqual(item.label);
+  }
+}
+test('300%表示でも家具・景観を壁へ再吸着し、壁沿い移動と離脱を修飾キーなしで行える', zoomedWallSnapping);

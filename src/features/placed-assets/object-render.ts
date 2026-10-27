@@ -1,3 +1,4 @@
+import { objectLabelPosition } from './objects.ts';
 import { rectangularName } from '../labels/resize.ts';
 import { facilityFillPath } from '../canvas/shape-paths.ts';
 import { shapeBounds } from './shape-bounds.ts';
@@ -35,7 +36,7 @@ export function drawObjects(ctx: CanvasRenderingContext2D, plan: Floorplan, scal
 }
 /** 名称の位置から形状内に収まる文字数を求めて描く。@param ctx 描画先 @param item 設置物 @param values 絶対占有セル @param division 分割数 @param scale 基準セル画素 @param ox 原点横 @param oy 原点縦 @returns なし */
 function drawName(ctx: CanvasRenderingContext2D, item: PlanObject, values: import('../../models/map.ts').CellKey[], division: number, scale: number, ox: number, oy: number): void {
-  const step = scale / division, size = item.fontSize * scale / 32, vertical = item.writing === 'vertical', cells = shapeMembership(values), at = position(item.label, division), origin = position(item.origin, division), b = shapeBounds(values);
+  const step = scale / division, size = item.fontSize * scale / 32, vertical = item.writing === 'vertical', cells = shapeMembership(values), at = objectLabelPosition(item, division), origin = position(item.origin, division), b = shapeBounds(values);
   ctx.font = `${size}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   let available = (vertical ? b.height : b.width) * step;
   let name = fitObjectName(item.name, available, ctx, vertical, size);

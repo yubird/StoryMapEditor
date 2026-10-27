@@ -89,12 +89,12 @@ export function changePlanDivision(plan: Floorplan, n: Division): Floorplan {
     station.label = convertPoint(station.label, old, n, false); refreshEntrances(station, n);
   }
   for (const item of next.objects) {
-    const cells: Partial<Record<CellKey, string>> = {}; for (const at of objectCells(item, old)) cells[at] = 'object';
-    const absolute = Object.keys(resample(cells, old, n)) as CellKey[]; item.origin = convertPoint(item.origin, old, n, true); const origin = position(item.origin, n); item.cells = [];
-    for (const at of absolute) { const p = cell(at); item.cells.push(key(p.x - origin.x, p.y - origin.y)); }
-    item.label = convertPoint(item.label, old, n, false);
+    const cells: Partial<Record<CellKey, string>> = {}; for (const at of item.cells) cells[at] = 'object';
+    item.cells = Object.keys(resample(cells, old, n)) as CellKey[];
+    const origin = position(item.origin, old), label = position(item.label, old);
+    item.origin = point(origin.x * n / old, origin.y * n / old, n); item.label = point(label.x * n / old, label.y * n / old, n);
   }
-  for (const room of next.rooms) { const cells: Partial<Record<CellKey, string>> = {}; for (const value of room.cells) cells[value] = 'room'; room.cells = Object.keys(resample(cells, old, n)) as CellKey[]; }
+  for (const room of next.rooms) { const cells: Partial<Record<CellKey, string>> = {}; for (const value of room.cells) cells[value] = 'room'; room.cells = Object.keys(resample(cells, old, n)) as CellKey[]; if (room.label) room.label = convertPoint(room.label, old, n, false); }
   for (const item of [...next.walls, ...next.fixtures]) for (const field of ['start', 'end'] as const) {
     const at = position(item[field], old), x = at.x * n / old, y = at.y * n / old;
     if (!Number.isInteger(x) || !Number.isInteger(y)) throw new Error(`列${columnName(Math.max(0, item[field].X))}、行${Math.max(0, item[field].Y) + 1}に再配置不可のアセットがあります。`);
@@ -126,8 +126,9 @@ function shiftPlan(plan: Floorplan, axis: 'x' | 'y', threshold: number, delta: n
   for (const [value, state] of Object.entries(plan.paint)) { const at = cell(value as CellKey); if (at[axis] >= threshold * plan.division) at[axis] += delta * plan.division; paint[key(at.x, at.y)] = state; }
   for (const [value, state] of Object.entries(plan.tracks)) { const at = cell(value as CellKey); if (at[axis] >= threshold * plan.division) at[axis] += delta * plan.division; tracks[key(at.x, at.y)] = state; }
   plan.paint = paint; plan.tracks = tracks;
-  for (const station of [...plan.stations, ...plan.objects]) for (const field of ['origin', 'label'] as const) { const at = position(station[field], plan.division); if (at[axis] >= threshold * plan.division) at[axis] += delta * plan.division; station[field] = point(at.x, at.y, plan.division); }
-  for (const room of plan.rooms) { const shifted: CellKey[] = []; for (const value of room.cells) { const at = cell(value); if (at[axis] >= threshold * plan.division) at[axis] += delta * plan.division; shifted.push(key(at.x, at.y)); } room.cells = shifted; }
+  for (const station of plan.stations) for (const field of ['origin', 'label'] as const) { const at = position(station[field], plan.division); if (at[axis] >= threshold * plan.division) at[axis] += delta * plan.division; station[field] = point(at.x, at.y, plan.division); }
+  for (const item of plan.objects) { const at = position(item.origin, plan.division); if (at[axis] >= threshold * plan.division) at[axis] += delta * plan.division; item.origin = point(at.x, at.y, plan.division); }
+  for (const room of plan.rooms) { const shifted: CellKey[] = []; for (const value of room.cells) { const at = cell(value); if (at[axis] >= threshold * plan.division) at[axis] += delta * plan.division; shifted.push(key(at.x, at.y)); } room.cells = shifted; if (room.label) { const at = position(room.label, plan.division); if (at[axis] >= threshold * plan.division) at[axis] += delta * plan.division; room.label = point(at.x, at.y, plan.division); } }
   for (const wall of plan.walls) for (const field of ['start', 'end'] as const) { const at = position(wall[field], plan.division); if (at[axis] >= threshold * plan.division) at[axis] += delta * plan.division; wall[field] = point(at.x, at.y, plan.division); }
   for (const entrance of plan.entrances) if (entrance[axis] !== null && entrance[axis]! >= threshold) entrance[axis]! += delta;
 }
