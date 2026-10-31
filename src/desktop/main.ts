@@ -1,4 +1,4 @@
-import { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme } from 'electron';
+import { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, systemPreferences } from 'electron';
 import { writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,7 +10,7 @@ const appIcon = app.isPackaged ? join(process.resourcesPath, 'app-icon.png') : f
 /** アプリの編集ウィンドウを作成する。@param なし @returns なし */
 function createWindow(): void {
   const window = new BrowserWindow({
-    width: 1360, height: 900, minWidth: 960, minHeight: 640,
+    width: 1360, height: 900, minWidth: 960, minHeight: 640, fullscreenable: false,
     title: 'StoryMapEditor', backgroundColor: '#202328', icon: appIcon,
     webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, preload: fileURLToPath(new URL('./preload.cjs', import.meta.url)) },
   });
@@ -63,7 +63,7 @@ function ready(): void {
     { label: 'StoryMapEditor', submenu: [{ role: 'about' }, { type: 'separator' }, { role: 'quit' }] },
     { label: 'ファイル', submenu: [{ id: 'new', label: '新規マップ', accelerator: 'CmdOrCtrl+N', click: menuCommand.bind(null, 'new') }, { id: 'open', label: '開く', accelerator: 'CmdOrCtrl+O', click: menuCommand.bind(null, 'open') }, { id: 'save', label: '保存', enabled: false, accelerator: 'CmdOrCtrl+S', click: menuCommand.bind(null, 'save') }, { id: 'save-as', label: '名前を付けて保存', enabled: false, accelerator: 'CmdOrCtrl+Shift+S', click: menuCommand.bind(null, 'save-as') }, { type: 'separator' }, { id: 'export', label: 'PNG出力', enabled: false, accelerator: 'CmdOrCtrl+Shift+E', click: menuCommand.bind(null, 'export') }, { type: 'separator' }, { role: 'close' }] },
     { label: '編集', submenu: [{ id: 'undo', label: '戻す', enabled: false, accelerator: 'CmdOrCtrl+Z', click: menuCommand.bind(null, 'undo') }, { id: 'redo', label: 'やり直す', enabled: false, accelerator: 'CmdOrCtrl+Shift+Z', click: menuCommand.bind(null, 'redo') }, { id: 'palette', label: 'カラーパレット', enabled: false, click: menuCommand.bind(null, 'palette') }, { id: 'rename', label: 'マップ名を変更', enabled: false, click: menuCommand.bind(null, 'rename') }, { type: 'separator' }, { id: 'add-left', label: '左に列を追加', enabled: false, click: menuCommand.bind(null, 'add-left') }, { id: 'add-right', label: '右に列を追加', enabled: false, click: menuCommand.bind(null, 'add-right') }, { id: 'add-top', label: '上に行を追加', enabled: false, click: menuCommand.bind(null, 'add-top') }, { id: 'add-bottom', label: '下に行を追加', enabled: false, click: menuCommand.bind(null, 'add-bottom') }, { type: 'separator' }, { role: 'cut' }, { id: 'copy', label: 'コピー', enabled: false, accelerator: 'CmdOrCtrl+C', click: menuCommand.bind(null, 'copy') }, { id: 'paste', label: 'ペースト', enabled: false, accelerator: 'CmdOrCtrl+V', click: menuCommand.bind(null, 'paste') }, { id: 'select-all', label: 'すべて選択', enabled: false, accelerator: 'CmdOrCtrl+A', click: menuCommand.bind(null, 'select-all') }] },
-    { label: '表示', submenu: [{id:'adjacent-walls',label:'隣接階層の壁を透過表示',type:'checkbox',checked:true,enabled:false,click:menuCommand.bind(null,'adjacent-walls')},{id:'building-names',label:'建物名を表示',type:'checkbox',click:menuCommand.bind(null,'building-names')}, {type:'separator'}, { role: 'toggleDevTools' }, { role: 'togglefullscreen' }] },
+    { label: '表示', submenu: [{id:'adjacent-walls',label:'隣接階層の壁を透過表示',type:'checkbox',checked:true,enabled:false,click:menuCommand.bind(null,'adjacent-walls')},{id:'building-names',label:'建物名を表示',type:'checkbox',click:menuCommand.bind(null,'building-names')}] },
   ]));
   createWindow();
   app.on('activate', activate);
@@ -87,5 +87,6 @@ function activate(): void { if (BrowserWindow.getAllWindows().length === 0) crea
 /** 最後の編集ウィンドウを閉じたら、Macでもアプリを終了する。@param なし @returns なし */
 function closeAll(): void { app.quit(); }
 app.setName('StoryMapEditor');
+if (process.platform === 'darwin') systemPreferences.setUserDefault('NSFullScreenMenuItemEverywhere', 'boolean', false);
 void app.whenReady().then(ready);
 app.on('window-all-closed', closeAll);

@@ -105,7 +105,7 @@ document.querySelector('#app')!.innerHTML = `
     </aside>
   </main>
   <footer class="status"><span id="status">地域マップを作成して編集できます</span><span id="coordinates">左上原点 · X → / Y ↓</span></footer>
-</div><dialog id="loading-dialog" aria-labelledby="loading-message" aria-busy="true"><p id="loading-message" role="status">読み込んでいます…</p></dialog><div id="direction-tooltip" class="direction-tooltip" role="tooltip" hidden></div><div id="toast" class="toast" role="status" hidden></div><menu id="context" class="context" hidden></menu><input type="file" id="file" accept=".storymap" hidden />`;
+</div><dialog id="loading-dialog" aria-labelledby="loading-message" aria-describedby="loading-detail" aria-busy="true"><div class="loading-content"><div class="loading-spinner" aria-hidden="true"></div><div><p id="loading-message" role="status">読み込んでいます…</p><p id="loading-detail">マップを開く準備をしています</p></div></div></dialog><div id="direction-tooltip" class="direction-tooltip" role="tooltip" hidden></div><div id="toast" class="toast" role="status" hidden></div><menu id="context" class="context" hidden></menu><input type="file" id="file" accept=".storymap" hidden />`;
 
 type Selection = TerrainSelection | { kind: 'multiple'; ids: string[] } | { kind: 'facility' | 'label' | 'direction'; id: string } | LineSelection | { kind: 'all' } | null;
 type Gesture = { placement?: PlacementCheck; mode: 'paint' | 'range' | 'stairs-range' | 'move' | 'resize' | 'label' | 'name-move' | 'name-resize' | 'shape' | 'entrance' | 'direction'; start: Cell; last: Cell; before: MapDocument; target?: string; entranceIndex?: number; initial?: Facility | NameRange; invalid?: string; fine: boolean; erase: boolean };

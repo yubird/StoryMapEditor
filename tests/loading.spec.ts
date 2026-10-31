@@ -9,6 +9,8 @@ async function loadingFeedback({ page }: { page: Page }): Promise<void> {
   const file = { name: 'loading.storymap', mimeType: 'application/x-storymap', buffer: gzipSync(JSON.stringify(doc)) };
   await page.locator('#file').setInputFiles(file);
   const indicator = page.locator('#loading-dialog'); await expect(indicator).toBeVisible(); await expect(indicator).toContainText('読み込んでいます…'); await expect(page.locator('#status')).toHaveText('読み込んでいます…');
+  await expect(indicator.locator('.loading-spinner')).toBeVisible(); await expect(indicator.locator('#loading-detail')).toHaveText('マップを開く準備をしています');
+  await page.emulateMedia({ reducedMotion: 'reduce' }); await expect(indicator.locator('.loading-spinner')).toHaveCSS('animation-name', 'none'); await page.emulateMedia({ reducedMotion: 'no-preference' }); await expect(indicator.locator('.loading-spinner')).toHaveCSS('animation-name', 'loading-spin');
   await page.keyboard.press('Escape'); await expect(indicator).toBeVisible(); await page.screenshot({ path: 'test-results/loading-indicator.png' });
   await page.evaluate(releaseRead); await expect(page.locator('#status')).toHaveText('マップを読み込みました。'); await expect(indicator).not.toBeVisible();
   await page.locator('#file').setInputFiles({ name: 'broken.storymap', mimeType: 'application/x-storymap', buffer: Buffer.from('broken') });
