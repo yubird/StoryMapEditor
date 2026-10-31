@@ -32,7 +32,7 @@
 - 改善前：`gakusha-editing-diagnosis-20261030.json`
 - 改善後：`gakusha-editing-after-20261030.json`
 - 数値比較と局所検証件数：`gakusha-editing-comparison-20261030.json`
-- 実装方針：`docs/local-validation.md`
+- 実装方針：`docs/specs/local-validation.md`
 
 再計測：
 
