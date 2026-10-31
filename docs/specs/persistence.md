@@ -27,6 +27,6 @@ OSの「ファイル」から通常保存・別名保存・読み込みを行う
 
 全階の部屋の名称位置を確定し、小数位置を保持する。パレット参照のある要素は定義IDを保存し、表示色は読み込み時に展開する。旧使用色履歴 `objectColors` は保存しない。家具名一覧は実配置から重複なく作り直す。間取り駅の出入り口は空にする。個別仕様は[パレット](brush-fill-and-palettes.md)、[設置物](placed-objects.md)、[階層接続](connections.md)を参照する。
 
-読み込みだけで元ファイルを自動上書きしない。ファイルへの反映は利用者の保存操作で行う。今後の `formatVersion`／`subsetVersion` 案は[未実装の計画](../plans/roadmap.md#phase10以降セーブデータのバージョン管理見直し)であり、現行の保存形式ではない。
+読み込みだけで元ファイルを自動上書きしない。ファイルへの反映は利用者の保存操作で行う。今後の `formatVersion`／`subsetVersion` 案は[未実装の計画](../plans/roadmap.md#phase10以降セーブデータの改善)であり、現行の保存形式ではない。
 
 主な実装：`src/features/persistence/project-file.ts`、`files.ts`、`src/features/floorplan/persistence.ts`、`src/features/palette/palette.ts`。
