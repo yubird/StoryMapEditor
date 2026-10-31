@@ -1,3 +1,4 @@
+import { selectFacility, selectCanvasAt } from './helpers/canvas.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { readFile } from 'node:fs/promises';
@@ -17,7 +18,7 @@ async function conversion({ page }: { page: Page }): Promise<void> {
   const doc = createDocument(); doc.palettes.map.push({ id: 'shop', name: '店舗', color: '#123456' });
   const range = { id: 'range', name: 'こがね屋', subtitle: '団子屋', writing: 'vertical' as const, cells: ['9,9', '10,9', '9,10'] as `${number},${number}`[], label: point(9.5, 9.75, 4), fontSize: 24, paletteId: 'shop', fillColor: '#123456', translucent: true, showRange: false };
   doc.labels.push(range); await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'range.storymap', mimeType: 'application/x-storymap', buffer: gzipSync(paletteJSON(doc)) });
-  await expect(page.locator('#status')).toContainText('読み込みました'); await page.locator('#objects').selectOption('label:range');
+  await expect(page.locator('#status')).toContainText('読み込みました'); await selectCanvasAt(page, { x: 2.375, y: 2.4375 });
   await page.locator('#selection-actions').getByRole('button', { name: '施設に変換', exact: true }).click();
   const result = await saved(page), facility = result.facilities[0]; expect(result.labels).toEqual([]); expect(facilityCells(facility, 4)).toEqual(range.cells);
   expect(facility).toMatchObject({ name: range.name, subtitle: range.subtitle, writing: range.writing, label: range.label, fontSize: 24, paletteId: 'shop', fillColor: '#123456', appeared: false, entrances: [] });
@@ -25,7 +26,7 @@ async function conversion({ page }: { page: Page }): Promise<void> {
   await page.locator('#undo').click(); expect(await saved(page)).toEqual(parseDocument(paletteJSON(doc)));
   await page.getByRole('button', { name: 'やり直す', exact: true }).click(); expect(await saved(page)).toEqual(result);
   await page.reload(); await page.locator('#file').setInputFiles({ name: 'converted.storymap', mimeType: 'application/x-storymap', buffer: gzipSync(paletteJSON(result)) });
-  await expect(page.locator('#status')).toContainText('読み込みました'); await page.locator('#objects').selectOption(`facility:${facility.id}`);
+  await expect(page.locator('#status')).toContainText('読み込みました'); await selectFacility(page, facility);
   await page.getByRole('button', { name: 'メインの出入り口を追加', exact: true }).click(); expect((await saved(page)).facilities[0].entrances).toHaveLength(1);
 }
 test('名称範囲から未登場・出入り口なしの施設に変換し保存と履歴を維持', conversion);

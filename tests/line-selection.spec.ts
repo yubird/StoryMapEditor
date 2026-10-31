@@ -1,3 +1,4 @@
+import { selectFacility } from './helpers/canvas.ts';
 import {test,expect,type Page} from '@playwright/test';
 import {gzipSync,gunzipSync} from 'node:zlib';
 import {readFile} from 'node:fs/promises';
@@ -29,7 +30,7 @@ async function mapWorkflow({page}:{page:Page}):Promise<void>{
 /** 間取りでも基点・逆選択・軸切替・右クリック一括削除とUndoが動く。@param fixture 画面 @returns 完了。 */
 async function floorWorkflow({page}:{page:Page}):Promise<void>{
   const doc=createDocument(20,20),facility=addFacility(doc,2,2);facility.floorplan=createFloorplan(doc,facility,false);facility.floorplan.cols=20;facility.floorplan.rows=20;
-  await load(page,doc);await page.locator('#objects').selectOption(`facility:${facility.id}`);await page.getByRole('button',{name:'間取りの編集',exact:true}).click();await page.locator('#stage').evaluate(reset,VIEW_MARGIN);
+  await load(page,doc);await selectFacility(page, facility);await page.getByRole('button',{name:'間取りの編集',exact:true}).click();await page.locator('#stage').evaluate(reset,VIEW_MARGIN);
   await header(page,'x',5);await header(page,'x',3,true);await expect(page.locator('#selection-info')).toContainText('列4〜6（3列）');
   await header(page,'x',7,true);await expect(page.locator('#selection-info')).toContainText('列6〜8（3列）');
   await header(page,'y',4,true);await expect(page.locator('#selection-info')).toContainText('行5を選択');await header(page,'y',7,true);await expect(page.locator('#selection-info')).toContainText('行5〜8（4行）');

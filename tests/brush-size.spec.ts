@@ -1,3 +1,4 @@
+import { selectFacility } from './helpers/canvas.ts';
 import { parseDocument } from '../src/features/persistence/files.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { gzipSync, gunzipSync } from 'node:zlib';
@@ -21,7 +22,7 @@ async function brushSizes({ page }: { page: Page }): Promise<void> {
     await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'brush.storymap', mimeType: 'application/x-storymap', buffer: gzipSync(JSON.stringify(doc)) });
     await expect(page.locator('#status')).toContainText('読み込みました');
     if (floorplan) {
-      await page.locator('#objects').selectOption(`facility:${facility.id}`);
+      await selectFacility(page, facility);
       await page.getByRole('button', { name: '間取りの編集', exact: true }).click();
     }
     await page.getByRole('button', { name: '森林・林', exact: true }).click();

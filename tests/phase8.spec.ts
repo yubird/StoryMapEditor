@@ -157,3 +157,25 @@ async function renderOutputs(): Promise<{ marked: number; empty: number; station
   return { marked, empty, stationMarked, stationEmpty, directionPixels, overviewPixels, pngPixels };
 }
 test('ポイントのX模様・駅上表示・行き先の縮小表示とPNG出力', outputWorkflow);
+
+/** 両モードの段差ツールと間取りでの保存・履歴・消去を確認する。@param fixture 画面 @returns 完了 */
+async function terrainStepsWorkflow({ page }: { page: Page }): Promise<void> {
+  const doc = createDocument(16, 16), facility = addFacility(doc, 3, 3);
+  facility.floorplan = createFloorplan(doc, facility, false);
+  for (const at of rectangle({ x: 4, y: 4 }, { x: 7, y: 7 })) facility.floorplan.paint[at] = 'street';
+  await load(page, doc);
+  await expect(page.locator('#map-tools [data-tool="stairs"]')).toHaveAttribute('aria-label', '段差を上塗り');
+  await page.getByRole('button', { name: '選択・編集', exact: true }).click();
+  await page.locator('#map-canvas').click({ position: { x: 140, y: 140 }, button: 'right' });
+  await page.locator('#context').getByRole('button', { name: '間取りの編集', exact: true }).click();
+  await page.locator('#plan-tools [data-plan-tool="stairs"]').click();
+  await page.locator('#stairs-direction').selectOption('vertical'); await drag(page, [4, 4], [7, 7]);
+  let result = await saved(page); expect(Object.keys(result.facilities[0].floorplan!.stairs!)).toHaveLength(16);
+  expect(result.facilities[0].floorplan!.stairs!['5,5']).toBe('vertical');
+  await page.locator('#undo').click(); expect((await saved(page)).facilities[0].floorplan!.stairs ?? {}).toEqual({});
+  await page.locator('#redo').click(); expect((await saved(page)).facilities[0].floorplan!.stairs!['5,5']).toBe('vertical');
+  await eraser(page, ['stairs']); await clickCell(page, 5, 5);
+  result = await saved(page); expect(result.facilities[0].floorplan!.stairs!['5,5']).toBeUndefined();
+  expect(result.facilities[0].floorplan!.paint['5,5']).toBe('street');
+}
+test('間取りの段差の上塗り・履歴・個別消去', terrainStepsWorkflow);

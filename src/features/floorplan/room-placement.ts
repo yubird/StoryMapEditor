@@ -1,3 +1,4 @@
+import { validatePillars, pillarCells } from './pillars.ts';
 import { validateObjects } from '../placed-assets/objects.ts';
 import type { Cell, CellKey } from '../../models/map.ts';
 import { cell, key, point, position } from '../../utils/grid.ts';
@@ -11,7 +12,8 @@ export function placeRegisteredRoom(source: Floorplan, id: string, delta: Cell, 
   if (!room || !roomMatches(source, room)) throw new Error('部屋の境界が変更されています。「部屋を設定」で再設定してください。');
   const found = selectRoomCells(source, room.cells)!, contents = roomContents(source, found, delta, copyShared, copyWhole);
   validateRoomPlacement(source, found, delta, contents.stationary, contents.moving, merge);
-  const candidate = contents.stationary; candidate.walkable = [...new Set([...candidate.walkable, ...contents.moving.walkable])]; Object.assign(candidate.floors, contents.moving.floors); candidate.walls.push(...contents.moving.walls); candidate.fixtures.push(...contents.moving.fixtures); candidate.objects.push(...contents.moving.objects); validateObjects(candidate);
+  for (const pillar of contents.moving.pillars ?? []) for (const at of pillarCells(pillar, source.division)) if (contents.stationary.floors[at]) throw new Error('柱の移動先に床があります。');
+  const candidate = contents.stationary; candidate.walkable = [...new Set([...candidate.walkable, ...contents.moving.walkable])]; Object.assign(candidate.floors, contents.moving.floors); candidate.walls.push(...contents.moving.walls); candidate.fixtures.push(...contents.moving.fixtures); candidate.objects.push(...contents.moving.objects); if (source.pillars) candidate.pillars = [...candidate.pillars ?? [], ...contents.moving.pillars ?? []]; validateObjects(candidate); validatePillars(candidate);
   const ids = new Set<string>(); for (const wall of contents.moving.walls) ids.add(wall.id);
   const plan = merge ? mergeRoomWalls(candidate, ids) : candidate, retained: PlanRoom[] = [], released: string[] = [];
   for (const item of source.rooms) {
@@ -19,7 +21,7 @@ export function placeRegisteredRoom(source: Floorplan, id: string, delta: Cell, 
     if (roomMatches(source, item) && !roomMatches(plan, item)) released.push(item.name); else retained.push(structuredClone(item));
   }
   const cells: CellKey[] = []; for (const value of room.cells) { const at = cell(value); cells.push(key(at.x + delta.x, at.y + delta.y)); }
-  const placed = { ...room, id: copyWhole ? crypto.randomUUID() : room.id, name: copyWhole ? `${room.name.slice(0, 294)}（コピー）` : room.name, cells };
+  const placed = { ...room, id: copyWhole ? crypto.randomUUID() : room.id, name: room.name, cells };
   if (room.label) { const at = position(room.label, source.division), x = at.x + delta.x, y = at.y + delta.y; if (x < 0 || y < 0 || x >= plan.cols * plan.division || y >= plan.rows * plan.division) throw new Error('部屋の文字位置が描画領域外になります。'); placed.label = point(x, y, plan.division); }
   if (!roomMatches(plan, placed)) throw new Error('移動先で部屋の閉塞範囲を維持できません。');
   for (const item of retained) { const occupied = new Set(item.cells); for (const value of cells) if (occupied.has(value)) throw new Error('移動先が登録済み部屋と重なります。'); }

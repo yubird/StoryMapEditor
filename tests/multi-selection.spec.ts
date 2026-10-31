@@ -1,3 +1,4 @@
+import { selectFacility, enterFloorplan } from './helpers/canvas.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { readFile } from 'node:fs/promises';
@@ -12,7 +13,7 @@ import type { MapDocument, NameRange, Facility } from '../src/models/map.ts';
 import type { PlanObject } from '../src/features/placed-assets/objects.ts';
 
 /** 文書を保存して取得する。@param page 画面 @returns 文書 */
-async function saved(page: Page): Promise<MapDocument> { const pending = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); return parseDocument(gunzipSync(await readFile((await (await pending).path())!)).toString()); }
+async function saved(page: Page): Promise<MapDocument> { const pending = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const doc=parseDocument(gunzipSync(await readFile((await (await pending).path())!)).toString());delete doc.viewport;return doc; }
 /** 指定した分割セルをクリックする。@param page 画面 @param at セル位置 @param shift 追加選択か @returns 完了 */
 async function clickCell(page: Page, at: [number, number], shift = false): Promise<void> { await page.locator('#map-canvas').click({ position: { x: 32 + (at[0] + .5) * 8, y: 32 + (at[1] + .5) * 8 }, modifiers: shift ? ['Shift'] : [] }); }
 /** 選択後の文書から対象を取得する。@param doc 文書 @param floor 間取りか @returns 一括編集対象の候補 */
@@ -28,14 +29,14 @@ async function multiple({ page }: { page: Page }): Promise<void> {
     const first: [number, number] = mixed ? floor ? [18, 34] : [10, 10] : [18, 22], second: [number, number] = [34, 22];
     const firstId = mixed ? floor ? item.id : facility.id : a.id, secondId = b.id;
     await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'multiple.storymap', mimeType: 'application/x-storymap', buffer: gzipSync(JSON.stringify(doc)) }); await expect(page.locator('#status')).toContainText('読み込みました');
-    if (floor) { await page.locator('#objects').selectOption(`facility:${facility.id}`); await page.getByRole('button', { name: '間取りの編集', exact: true }).click(); }
+    if (floor) { await selectFacility(page,facility,doc.division); await enterFloorplan(page); }
     await page.locator('#stage').evaluate(/** 原点へ戻す。@param stage 領域 @param margin 余白 @returns なし */ (stage, margin) => { stage.scrollLeft = margin; stage.scrollTop = margin; }, VIEW_MARGIN);
     await clickCell(page, first); await clickCell(page, second, true); await expect(page.locator('#selection-info')).toHaveText('2件を選択'); expect(await saved(page)).toEqual(doc);
     await expect(page.locator('#selection-actions').getByRole('button', { name: '名称を設定', exact: true })).toHaveCount(0); await expect(page.locator('#selection-actions').getByRole('button', { name: '名称・色・文字方向・サイズ', exact: true })).toHaveCount(0); await expect(page.locator('#selection-actions').getByRole('button', { name: '名称範囲を編集', exact: true })).toHaveCount(0); await expect(page.locator('#selection-actions').getByRole('button', { name: 'ブラシで形状を変更', exact: true })).toHaveCount(0);
-    await page.getByRole('button', { name: '文字サイズを統一', exact: true }).click(); await page.getByLabel('フォントサイズ（8〜72）', { exact: true }).fill('24'); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
+    await page.getByRole('button', { name: '文字サイズを統一', exact: true }).click(); await page.getByLabel(`フォントサイズ（${floor ? 4 : 8}〜72）`, { exact: true }).fill(floor ? '4' : '24'); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
     await page.getByRole('button', { name: 'パレットから色を選択', exact: true }).click(); await page.getByRole('dialog').getByRole('button', { name: '一括色', exact: true }).click(); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
     const colored = await saved(page); let checked = 0;
-    for (const target of targets(colored, floor)) if (target.id === firstId || target.id === secondId) { expect(target.fontSize).toBe(24); expect(target.paletteId).toBe('bulk'); checked++; }
+    for (const target of targets(colored, floor)) if (target.id === firstId || target.id === secondId) { expect(target.fontSize).toBe(floor ? 4 : 24); expect(target.paletteId).toBe('bulk'); checked++; }
     expect(checked).toBe(2);
     for (const original of targets(doc, floor)) for (const current of targets(colored, floor)) if (original.id === current.id) { expect(current.cells).toEqual(original.cells); expect(current.label).toEqual(original.label); expect(current.name).toBe(original.name); }
     await clickCell(page, second, true); await expect(page.locator('#selection-info')).not.toContainText('2件を選択'); await clickCell(page, second, true); await expect(page.locator('#selection-info')).toHaveText('2件を選択');

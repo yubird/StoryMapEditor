@@ -1,3 +1,4 @@
+import { selectFacility } from './helpers/canvas.ts';
 import { SITE_LIMIT_MESSAGE } from '../src/features/floorplan/site-limits.ts';
 import { recenterFacility } from '../src/features/map/document.ts';
 import { rectangle } from '../src/utils/grid.ts';
@@ -39,7 +40,7 @@ async function broadPaint({ page }: { page: Page }): Promise<void> {
   /** 原点の描画色を読む。@param なし @returns RGB */
   function originColor(): number[] { const canvas = document.querySelector<HTMLCanvasElement>('#map-canvas')!, ratio = canvas.width / canvas.clientWidth; return Array.from(canvas.getContext('2d')!.getImageData(36 * ratio, 36 * ratio, 1, 1).data).slice(0, 3); }
   expect(await page.evaluate(originColor)).toEqual([180, 198, 231]); await page.getByRole('button', { name: '戻す', exact: true }).click(); expect(await page.evaluate(originColor)).toEqual([226, 239, 217]);
-  await page.getByRole('button', { name: 'やり直す', exact: true }).click(); expect(await page.evaluate(originColor)).toEqual([180, 198, 231]);
+  await page.getByRole('button', { name: 'やり直す', exact: true }).click(); await expect.poll(/** 再描画完了後の画素を確認する。@param なし @returns RGB */ async () => page.evaluate(originColor)).toEqual([180, 198, 231]);
   await page.getByRole('button', { name: '全体表示', exact: true }).click(); await page.getByRole('button', { name: '拡大', exact: true }).click(); await page.getByRole('button', { name: '縮小', exact: true }).click();
   await page.screenshot({ path: 'test-results/phase7-wide-paint.png' });
   /** スクロールを大きく移動して戻し、内容キャッシュの再利用を確認する。@param なし @returns なし */
@@ -71,21 +72,21 @@ async function siteLimitWorkflow({ page }: { page: Page }): Promise<void> {
   /** 通常の左上表示位置へ戻す。@param なし @returns なし */
   function resetScroll(): void { document.querySelector<HTMLElement>('#stage')!.scrollTo(480, 480); }
   await page.evaluate(resetScroll);
-  await page.locator('#objects').selectOption(`facility:${facility.id}`); await page.getByRole('button', { name: 'ブラシで形状を変更', exact: true }).click();
+  await selectFacility(page, facility); await page.getByRole('button', { name: 'ブラシで形状を変更', exact: true }).click();
   await page.locator('#brush-size').fill('1');
   const location = { x: 32 + (4 + 127.5) * 5.12, y: 32 + 4.5 * 5.12 };
   await page.locator('#map-canvas').click({ position: location }); await expect(page.locator('#toast')).toHaveText(SITE_LIMIT_MESSAGE);
   const marker = page.locator('.site-warning'); await expect(marker).toHaveCount(1); await marker.hover(); await expect(marker.getByRole('tooltip')).toBeVisible(); await expect(marker.getByRole('tooltip')).toHaveText(SITE_LIMIT_MESSAGE); await page.screenshot({ path: 'test-results/site-limit-warning.png' });
   await page.locator('#map-canvas').click({ position: location, modifiers: ['Shift'] }); await expect(marker).toHaveCount(0);
   await page.getByRole('button', { name: '戻す', exact: true }).click(); await expect(marker).toHaveCount(1);
-  await page.locator('#objects').selectOption(`facility:${facility.id}`); await page.getByRole('button', { name: '間取りの編集', exact: true }).click();
+  await selectFacility(page, facility); await page.getByRole('button', { name: '間取りの編集', exact: true }).click();
   await page.getByRole('button', { name: '履歴を破棄して切り替える', exact: true }).click();
   await expect(page.getByRole('dialog')).toContainText(SITE_LIMIT_MESSAGE);
   await expect(page.getByRole('dialog').locator('[name=inherit]')).toHaveValue('引き継がない');
   await expect(page.getByRole('dialog').locator('[name=inherit] option[value="引き継ぐ"]')).toHaveJSProperty('disabled', true);
   await confirm(page); await expect(page.locator('#map-info')).toContainText('16列 × 16行'); await expect(marker).toBeHidden();
   await page.locator('#map-name').getByRole('button', { name: doc.name, exact: true }).click(); await expect(marker).toBeVisible();
-  await page.locator('#objects').selectOption(`facility:${facility.id}`); await page.getByRole('button', { name: '間取りの編集', exact: true }).click();
+  await selectFacility(page, facility); await page.getByRole('button', { name: '間取りの編集', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0); await expect(page.locator('#map-info')).toContainText('16列 × 16行');
 }
 test('施設超過警告マーク・ホバー・上限内復帰・Undo・引き継ぎ選択不可', siteLimitWorkflow);

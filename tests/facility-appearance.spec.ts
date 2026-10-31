@@ -1,3 +1,4 @@
+import { selectFacility } from './helpers/canvas.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { readFile } from 'node:fs/promises';
@@ -16,11 +17,11 @@ async function appearance({ page }: { page: Page }): Promise<void> {
   legacy.appeared = true; colored.appeared = true; colored.paletteId = 'standard';
   await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'appearance.storymap', mimeType: 'application/x-storymap', buffer: gzipSync(paletteJSON(doc)) });
   await expect(page.locator('#status')).toContainText('読み込みました');
-  await page.locator('#objects').selectOption(`facility:${legacy.id}`); await expect(page.getByRole('button', { name: '未登場にする', exact: true })).toBeVisible();
-  await page.locator('#objects').selectOption(`facility:${colored.id}`); await page.getByRole('button', { name: '未登場にする', exact: true }).click();
+  await selectFacility(page, legacy); await expect(page.getByRole('button', { name: '未登場にする', exact: true })).toBeVisible();
+  await selectFacility(page, colored); await page.getByRole('button', { name: '未登場にする', exact: true }).click();
   let result = await saved(page); expect(result.facilities[1]).toMatchObject({ appeared: false, paletteId: 'standard' });
   await page.locator('#undo').click(); result = await saved(page); expect(result.facilities[1]).toMatchObject({ appeared: true, paletteId: 'standard' });
-  await page.locator('#objects').selectOption(`facility:${colored.id}`); await page.getByRole('button', { name: '未登場にする', exact: true }).click(); await page.getByRole('button', { name: '登場済みにする', exact: true }).click();
+  await selectFacility(page, colored); await page.getByRole('button', { name: '未登場にする', exact: true }).click(); await page.getByRole('button', { name: '登場済みにする', exact: true }).click();
   result = await saved(page); expect(result.facilities[0].appeared).toBe(true); expect(result.facilities[1]).toMatchObject({ appeared: true, paletteId: 'standard' }); expect(result.facilities[1].fillColor).toBeUndefined();
   await page.screenshot({ path: 'test-results/facility-appearance.png' });
 }

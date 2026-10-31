@@ -2,7 +2,7 @@ import type { Cell, CellKey } from '../../models/map.ts';
 import { key, position } from '../../utils/grid.ts';
 import type { Floorplan } from './model.ts';
 
-/** 壁・塀とクリック位置の塗りの切り替わりで止まる塗りつぶし範囲を求める。建具も親壁の境界を維持する。@param plan 間取り @param start 起点セル @param tool 塗るブラシ @param allowOpen 描画端で止めて範囲を返すか @returns 塗るセル、描画範囲外へ漏れる場合はnull */
+/** 壁・塀とクリック位置の塗りの切り替わりで止まる塗りつぶし範囲を求める。建具も親壁の境界を維持する。柱は下地の塗りを分断しない。@param plan 間取り @param start 起点セル @param tool 塗るブラシ @param allowOpen 描画端で止めて範囲を返すか @returns 塗るセル、描画範囲外へ漏れる場合はnull */
 export function floorplanFill(plan: Floorplan, start: Cell, tool: string, allowOpen = false): CellKey[] | null {
   const width = plan.cols * plan.division, height = plan.rows * plan.division, barriers = new Set<string>(), site = new Set(plan.site);
   if (start.x < 0 || start.y < 0 || start.x >= width || start.y >= height) return null;

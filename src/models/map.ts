@@ -74,5 +74,5 @@ export const PAINTS: Record<Paint, { name: string; color: string }> = {
   forest: { name: '森林・林', color: '#e2efd9' },
   earth: { name: '土', color: '#e1c0a9' },
   gravel: { name: '砂利', color: '#bcb8ae' },
-  stone: { name: '石垣', color: '#d8d8d8' },
+  stone: { name: '石垣', color: '#bfbfbf' },
 };

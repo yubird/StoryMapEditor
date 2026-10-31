@@ -199,7 +199,7 @@ function stairsWorkflow(): void {
   paintStairs(doc, '9,8', 'vertical'); assert.equal(doc.paint['9,8'], 'street');
   assert.deepEqual(parseDocument(JSON.stringify(doc)), doc);
   const legacy = JSON.parse(JSON.stringify(doc)); delete legacy.stairs; assert.throws(invalidBase);
-  legacy.stairs = { '11,8': 'horizontal' }; assert.throws(invalidBase, /階段/);
+  legacy.stairs = { '11,8': 'horizontal' }; assert.throws(invalidBase, /段差/);
   /** 水域上の階段を読み込む。@param なし @returns なし */
   function invalidBase(): void { parseDocument(JSON.stringify(legacy)); }
   const fine = changeDivision(doc, 4); assert.throws(coarsen, /再配置不可/);

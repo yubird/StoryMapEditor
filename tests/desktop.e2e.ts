@@ -1,3 +1,4 @@
+import { selectFacility, enterFloorplan } from './helpers/canvas.ts';
 import { VIEW_MARGIN } from '../src/features/canvas/viewport.ts';
 import { createDocument, addFacility } from '../src/features/map/document.ts';
 import { createFloorplan } from '../src/features/floorplan/document.ts';
@@ -173,7 +174,7 @@ async function nativeRasterWorkflow(): Promise<void> {
     const page = await application.firstWindow(), doc = createDocument(32,32), facility = addFacility(doc,2,2); doc.paint['0,0'] = 'water'; for(let x=0;x<=20;x++)doc.paint[`${x},4`]='street'; facility.floorplan = createFloorplan(doc, facility, false); facility.floorplan.paint['0,0'] = 'forest'; facility.floorplan.entrances = [];
     await page.evaluate(installRasterCounter); await page.locator('#file').setInputFiles({name:'native-worker.storymap',mimeType:'application/x-storymap',buffer:gzipSync(JSON.stringify(doc))}); await expect(page.locator('#status')).toContainText('読み込みました'); await expect.poll(mapImages).toBeGreaterThan(0);
     await page.getByRole('button',{name:'ルート探索',exact:true}).click(); await page.locator('#map-canvas').click({position:{x:36,y:68}}); await page.locator('#map-canvas').click({position:{x:196,y:68}}); await expect(page.locator('#selection-info')).toContainText('行程 40m'); await page.getByRole('button',{name:'ルート探索を解除',exact:true}).click();
-    await page.locator('#objects').selectOption(`facility:${facility.id}`); await page.getByRole('button',{name:'間取りの編集',exact:true}).click(); await expect.poll(runImages).toBeGreaterThan(0);
+    await selectFacility(page, facility, doc.division); await enterFloorplan(page); await expect.poll(runImages).toBeGreaterThan(0);
     /** 地域画像の完成を読む。@param なし @returns 完成数 */
     async function mapImages():Promise<number>{return page.evaluate(nativeRasterCount);}
     /** 間取り画像の完成を読む。@param なし @returns 完成数 */
@@ -313,19 +314,19 @@ async function nativeFixtureSettings():Promise<void>{
     await page.getByRole('button',{name:'戸を置く',exact:true}).click();await drag([8,16],[12,16]);await drag([16,24],[20,24]);
     await page.locator('#plan-tools').getByRole('button',{name:'選択・編集',exact:true}).click();await click(10,8);
     await expect(page.getByLabel('開口部の処理',{exact:true})).toHaveValue('lattice-window');
-    await expect(page.getByLabel('床からの高さ（開口下端）')).toHaveValue('80');await expect(page.getByLabel('開口高さ',{exact:true})).toHaveValue('60');await expect(page.getByLabel('雨戸あり')).toBeChecked();
+    await expect(page.getByLabel('床からの高さ（開口下端）')).toHaveValue('80');await expect(page.getByLabel('開口高さ',{exact:true})).toHaveValue('60');await expect(page.getByLabel('閉鎖用の板戸あり')).toBeChecked();
     await page.getByLabel('開口部の処理',{exact:true}).selectOption('musou-window');await page.getByLabel('開口高さ',{exact:true}).selectOption('120');await page.getByLabel('床からの高さ（開口下端）').selectOption('100');await expect(page.locator('#selection-actions')).toContainText('220cm');
-    await expect(page.getByLabel('床からの高さ（開口下端）').locator('option[value="120"]')).toHaveAttribute('disabled','');await page.getByLabel('雨戸あり').uncheck();
+    await expect(page.getByLabel('床からの高さ（開口下端）').locator('option[value="120"]')).toHaveAttribute('disabled','');await page.getByLabel('閉鎖用の板戸あり').uncheck();await page.getByLabel('開口部の処理',{exact:true}).selectOption('open-window');await expect(page.getByLabel('開口部の処理',{exact:true}).locator('option:checked')).toHaveText('なし');await page.getByLabel('閉鎖用の板戸あり').check();
     await click(10,16);await page.getByLabel('戸の種類',{exact:true}).selectOption('shoji-door');await page.getByLabel('腰板の高さ',{exact:true}).selectOption('70');
     await expect(page.getByLabel('腰板の高さ',{exact:true})).toHaveValue('70');await page.getByLabel('戸の種類',{exact:true}).selectOption('wood-door');await expect(page.getByLabel('腰板の高さ',{exact:true})).toHaveCount(0);
     await click(10,24);await expect(page.getByLabel('戸の種類',{exact:true})).toHaveValue('wood-door');await page.getByLabel('戸の種類',{exact:true}).selectOption('earth-door');
     await application.evaluate(approveSave,path);await application.evaluate(invokeMenu,'save');await expect(page.locator('#map-name')).not.toContainText('•');
     const saved=JSON.parse(gunzipSync(await readFile(path)).toString()),fixtures=saved.facilities[0].floorplan.fixtures;
-    expect(fixtures).toHaveLength(4);for(const item of fixtures)expect(item.fixtureVersion).toBe(1);expect(fixtures[0].kind).toBe('door');expect(fixtures[0].materialId).toBe('earth-door');expect(fixtures[1].sillHeightCm).toBe(100);expect(fixtures[1].openingHeightCm).toBe(120);expect(fixtures[1].shutters).toBe(false);
+    expect(fixtures).toHaveLength(4);for(const item of fixtures)expect(item.fixtureVersion).toBe(1);expect(fixtures[0].kind).toBe('door');expect(fixtures[0].materialId).toBe('earth-door');expect(fixtures[1].sillHeightCm).toBe(100);expect(fixtures[1].openingHeightCm).toBe(120);expect(fixtures[1].shutters).toBe(true);expect(fixtures[1].materialId).toBe('open-window');expect(fixtures[1].transparency).toBe(1);
     await page.screenshot({path:'test-results/native-fixture-details.png'});
     await page.locator('#file').setInputFiles({name:'normalized.storymap',mimeType:'application/x-storymap',buffer:await readFile(path)});await expect(page.locator('#status')).toContainText('読み込みました');
     await page.locator('#stage').evaluate(resetNativeView,VIEW_MARGIN);await page.locator('#map-canvas').click({position:{x:112,y:112}});await page.getByRole('button',{name:'間取りの編集',exact:true}).click();await page.locator('#stage').evaluate(resetNativeView,VIEW_MARGIN);
-    await click(10,8);await expect(page.getByLabel('開口部の処理',{exact:true})).toHaveValue('musou-window');await expect(page.getByLabel('雨戸あり')).not.toBeChecked();
+    await click(10,8);await expect(page.getByLabel('開口部の処理',{exact:true})).toHaveValue('open-window');await expect(page.getByLabel('閉鎖用の板戸あり')).toBeChecked();
   }finally{await application.evaluate(quitApp);await application.close();}
 }
 test('新建具の戸窓統一・標準設置・右ペイン詳細・塀上の戸・保存復元',nativeFixtureSettings);
@@ -362,11 +363,11 @@ async function nativeCompositeRoom():Promise<void>{
     await page.getByRole('textbox',{name:'部屋名',exact:true}).fill('寝室');await page.getByRole('textbox',{name:'補足',exact:true}).fill('押入れ付き');
     await page.getByRole('dialog').getByRole('button',{name:'確定',exact:true}).click();
     let current=await saved(),room=current.facilities[0].floorplan!.rooms[0];expect(room.cells).toHaveLength(144);expect(room.subtitle).toBe('押入れ付き');await expect(page.locator('#selection-info')).toContainText('押入れ付き');
-    await page.getByRole('button',{name:'文字サイズ · 20',exact:true}).click();await page.getByRole('dialog').locator('input[name=size]').fill('36');await page.getByRole('dialog').getByRole('button',{name:'確定',exact:true}).click();
+    await page.getByRole('button',{name:'文字サイズ · 16',exact:true}).click();await page.getByRole('dialog').locator('input[name=size]').fill('36');await page.getByRole('dialog').getByRole('button',{name:'確定',exact:true}).click();
     room=(await saved()).facilities[0].floorplan!.rooms[0];expect(room.fontSize).toBe(36);
     const originalCells=[...room.cells],textAnchor=roomLabelPosition(room,4),textBox=(await page.locator('#map-canvas').boundingBox())!;
     await page.keyboard.down('Meta');await page.mouse.move(textBox.x+32+textAnchor.x*8,textBox.y+32+textAnchor.y*8);await page.mouse.down();await page.mouse.move(textBox.x+32+(textAnchor.x+1.5)*8,textBox.y+32+(textAnchor.y+1)*8,{steps:5});await page.mouse.up();await page.keyboard.up('Meta');
-    room=(await saved()).facilities[0].floorplan!.rooms[0];expect(room.cells).toEqual(originalCells);expect(position(room.label!,4)).toEqual({x:textAnchor.x+1,y:textAnchor.y+1});
+    room=(await saved()).facilities[0].floorplan!.rooms[0];expect(room.cells).toEqual(originalCells);expect(position(room.label!,4)).toEqual({x:textAnchor.x+1.5,y:textAnchor.y+1});
     await application.evaluate(invokeMenu,'undo');expect(position((await saved()).facilities[0].floorplan!.rooms[0].label!,4)).toEqual(textAnchor);
     await application.evaluate(invokeMenu,'redo');room=(await saved()).facilities[0].floorplan!.rooms[0];expect(room.label).toBeDefined();
     const adjusted=position(room.label!,4);await page.locator('#map-canvas').click({position:{x:32+adjusted.x*8,y:32+adjusted.y*8}});
@@ -381,9 +382,21 @@ async function nativeCompositeRoom():Promise<void>{
     await page.locator('#map-canvas').click({position:{x:32+anchor.x*8,y:32+anchor.y*8+36}});await expect(page.getByRole('button',{name:'部屋の構成を変更',exact:true})).toBeVisible();
     await page.keyboard.down('Meta');await page.keyboard.down('Shift');const box=(await page.locator('#map-canvas').boundingBox())!;
     await page.mouse.move(box.x+32+6.5*8,box.y+32+10.5*8);await page.mouse.down();await page.mouse.move(box.x+32+6.5*8,box.y+32+26.5*8,{steps:8});await page.mouse.up();await page.keyboard.up('Shift');await page.keyboard.up('Meta');
-    await page.getByRole('dialog').locator('select[name=mode]').selectOption('部屋ごとコピー');await page.getByRole('button',{name:'配置を確定',exact:true}).click();
+    await page.getByRole('dialog').getByRole('combobox',{name:'操作',exact:true}).selectOption('コピー');await page.getByRole('button',{name:'配置を確定',exact:true}).click();
     current=await saved();expect(current.facilities[0].floorplan!.rooms).toHaveLength(2);expect(current.facilities[0].floorplan!.rooms[1].cells).toHaveLength(144);expect(current.facilities[0].floorplan!.rooms[1].subtitle).toBe('押入れ付き');expect(current.facilities[0].floorplan!.rooms[1].fontSize).toBe(36);expect(position(current.facilities[0].floorplan!.rooms[1].label!,4)).toEqual({x:anchor.x,y:anchor.y+16});expect(current.facilities[0].floorplan!.fixtures).toHaveLength(2);
     await page.locator('#file').setInputFiles({name:'composite-saved.storymap',mimeType:'application/x-storymap',buffer:await readFile(path)});await expect(page.locator('#status')).toContainText('読み込みました');
   }finally{await application.evaluate(quitApp);await application.close();}
 }
 test('部屋の複数空間選択・構成変更・補足・内部壁と建具を含むコピー',nativeCompositeRoom);
+
+/** 製品版で新階段・壁付属梯子のドラッグ配置と可変幅保存を検証する。@param なし @returns 完了 */
+async function nativeConnectionLayout():Promise<void>{
+ const{point,rectangle}=await import('../src/utils/grid.ts'),{selectFacility,enterFloorplan,canvasPoint}=await import('./helpers/canvas.ts'),env:Record<string,string>={};for(const[name,value]of Object.entries(process.env))if(name!=='ELECTRON_RUN_AS_NODE'&&value!==undefined)env[name]=value;
+ const application=await _electron.launch({executablePath:'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor',env}),directory=await mkdtemp(join(tmpdir(),'storymap-layout-')),path=join(directory,'layout.storymap');
+ try{const page=await application.firstWindow(),doc=createDocument(),facility=addFacility(doc,2,2),plan=createFloorplan(doc,facility,false);facility.floorplan=plan;plan.entrances=[];plan.site=rectangle({x:0,y:0},{x:63,y:63});for(const at of plan.site)plan.floors[at]='wood';plan.walls=[{id:'native-parent',kind:'wall',start:point(8,8,4),end:point(8,40,4)}];await page.locator('#file').setInputFiles({name:'layout.storymap',mimeType:'application/x-storymap',buffer:gzipSync(JSON.stringify(doc))});await expect(page.locator('#status')).toContainText('読み込みました');await selectFacility(page,facility,doc.division);await enterFloorplan(page);
+  /** 基準座標でドラッグする。@param a 始点 @param b 終点 @returns 完了 */
+  async function drag(a:number[],b:number[]):Promise<void>{const from=await canvasPoint(page,{x:a[0],y:a[1]}),to=await canvasPoint(page,{x:b[0],y:b[1]}),box=(await page.locator('#map-canvas').boundingBox())!;await page.mouse.move(box.x+from.x,box.y+from.y);await page.mouse.down();await page.mouse.move(box.x+to.x,box.y+to.y,{steps:8});await page.mouse.up();}
+  await page.getByRole('button',{name:'階段を置く',exact:true}).click();await page.getByRole('button',{name:'上層へ',exact:true}).click();await drag([4.25,5.25],[7.25,5.25]);await page.getByLabel('配置幅（m）',{exact:true}).selectOption('1.25');await page.getByRole('button',{name:'設置を確定',exact:true}).click();await page.getByRole('button',{name:'梯子を置く',exact:true}).click();await drag([2,3],[2.5,3]);await page.getByLabel('配置幅（m）',{exact:true}).selectOption('0.5');await page.getByRole('button',{name:'設置を確定',exact:true}).click();await application.evaluate(approveSave,path);await application.evaluate(invokeMenu,'save');await expect(page.locator('#map-name')).not.toContainText('•');const result=JSON.parse(gunzipSync(await readFile(path)).toString()).facilities[0].floorplan;expect(result.connections).toHaveLength(2);expect(result.connections[0]).toMatchObject({layoutVersion:2,width:1.25,stairKind:'standard',origin:{x:4.25,y:4.75}});expect(result.connections[1]).toMatchObject({layoutVersion:2,width:.5,parentWallId:'native-parent'});await page.screenshot({path:'test-results/native-connection-layout.png'});
+ }finally{await application.evaluate(quitApp);await application.close();}
+}
+test('製品版で階段と壁付属梯子をドラッグ設置して可変幅と親壁を保存する',nativeConnectionLayout);

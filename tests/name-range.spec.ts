@@ -1,3 +1,4 @@
+import { selectCanvasAt } from './helpers/canvas.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { readFile } from 'node:fs/promises';
@@ -24,10 +25,10 @@ async function workflow(page: Page, mode: 'map' | 'plan'): Promise<void> {
   else doc.labels = [label];
   await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'range.storymap', mimeType: 'application/x-storymap', buffer: gzipSync(JSON.stringify(doc)) }); await expect(page.locator('#status')).toContainText('読み込みました');
   if (mode === 'plan') { await page.locator('#map-canvas').click({ position: { x: 110, y: 110 }, button: 'right' }); await page.locator('#context').getByRole('button', { name: '間取りの編集', exact: true }).click(); }
-  await page.locator('#objects').selectOption('label:river'); await drag(page, [20, 32], [24.5, 36.5]);
+  await selectCanvasAt(page, { x: 3.5, y: 5 }); await drag(page, [20, 32], [24.5, 36.5]);
   let result = await saved(page); const resized = labels(result)[0]; expect(resized.cells).toHaveLength(17 * 29); expect(resized.writing).toBe('vertical');
   await page.locator('#undo').click(); expect(labels(await saved(page))[0].cells).toEqual(label.cells); await page.locator('#redo').click();
-  await page.locator('#objects').selectOption('label:river'); await page.getByRole('button', { name: '名称範囲を編集', exact: true }).click();
+  await selectCanvasAt(page, { x: 3.5, y: 5 }); await page.getByRole('button', { name: '名称範囲を編集', exact: true }).click();
   await page.getByRole('button', { name: 'ブラシで範囲を追加', exact: true }).click(); await page.locator('#map-canvas').click({ position: { x: 32 + 28.5 * 8, y: 32 + 20.5 * 8 } });
   result = await saved(page); expect(labels(result)).toHaveLength(1); expect(labels(result)[0].cells).toContain('28,20');
   await page.locator('#map-canvas').click({ position: { x: 32 + 28.5 * 8, y: 32 + 20.5 * 8 }, modifiers: ['Shift'] });
@@ -35,7 +36,7 @@ async function workflow(page: Page, mode: 'map' | 'plan'): Promise<void> {
   await page.getByRole('button', { name: '範囲編集を終了', exact: true }).click(); await expect(page.getByRole('button', { name: '範囲編集を終了', exact: true })).toHaveCount(0);
   await page.locator('#undo').click(); expect(labels(await saved(page))[0].cells).toContain('28,20'); await page.locator('#redo').click();
   // 再び編集して名称設定へ進んでも、同じIDを更新して重複させない。
-  await page.locator('#objects').selectOption('label:river'); await page.getByRole('button', { name: '名称範囲を編集', exact: true }).click();
+  await selectCanvasAt(page, { x: 3.5, y: 5 }); await page.getByRole('button', { name: '名称範囲を編集', exact: true }).click();
   await page.getByRole('button', { name: '範囲に名称を設定', exact: true }).click(); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
   result = await saved(page); expect(labels(result)).toHaveLength(1); expect(labels(result)[0].id).toBe('river'); expect(labels(result)[0].writing).toBe('vertical');
   await page.screenshot({ path: `test-results/name-range-${mode}.png` });

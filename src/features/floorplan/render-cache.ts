@@ -44,7 +44,7 @@ function rebuildBrushTile(plan: Floorplan, cached: Terrain, id: CellKey): void {
   for (let layer = 0; layer < 3; layer++) for (let y = p.y * span; y < Math.min((p.y + 1) * span, plan.rows * plan.division); y++) {
     let run: Run | undefined;
     for (let x = p.x * span; x < Math.min((p.x + 1) * span, plan.cols * plan.division); x++) {
-      const at = key(x,y), paint = plan.paint[at], floor = plan.floors[at], color = layer === 0 ? cached.site.has(at) ? '#e2efd9' : undefined : layer === 1 ? paint ? PAINTS[paint].color : undefined : floor ? floor === 'hole' ? '#22252b' : FLOOR_MATERIALS[floor].color : undefined;
+      const at = key(x,y), paint = plan.paint[at], floor = plan.floors[at], color = layer === 0 ? undefined : layer === 1 ? paint ? PAINTS[paint].color : undefined : floor ? floor === 'hole' ? '#22252b' : FLOOR_MATERIALS[floor].color : undefined;
       if (!color) { run = undefined; continue; }
       if (run && run.color === color) run.width++; else { run = {x,y,width:1,color}; tile.layers[layer].push(run); }
     }
@@ -111,7 +111,6 @@ function terrain(plan: Floorplan): Terrain {
   if (cached?.division === plan.division && cached.siteRef === plan.site && cached.paint === plan.paint && cached.floors === plan.floors) { for (const id of cached.dirty) rebuildBrushTile(plan,cached,id); cached.dirty.clear(); return cached; }
   if (cached) for (const tile of cached.tiles.values()) discardTileImages(tile);
   const span = TILE_METERS * plan.division, tiles = new Map<CellKey, Tile>(), layers: Array<Map<CellKey, string>> = [new Map(), new Map(), new Map()];
-  for (const at of plan.site) layers[0].set(at, '#e2efd9');
   for (const [at, paint] of Object.entries(plan.paint)) if (paint) layers[1].set(at as CellKey, PAINTS[paint].color);
   for (const [at, floor] of Object.entries(plan.floors)) if (floor) layers[2].set(at as CellKey, floor === 'hole' ? '#22252b' : FLOOR_MATERIALS[floor].color);
   for (let layer = 0; layer < layers.length; layer++) {

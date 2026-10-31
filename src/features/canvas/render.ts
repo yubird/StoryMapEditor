@@ -272,8 +272,13 @@ function drawFacilityLabel(ctx: CanvasRenderingContext2D, facility: Facility, do
 
 /** 登場済み施設に、外側へ広げず白い間隔を持つ二重縁取りを描く。@param ctx 描画先 @param facility 施設 @param step 分割セル画素 @param x 横原点 @param y 縦原点 @param overview 概観用の細線にするか @returns なし */
 function drawFacilityOutline(ctx: CanvasRenderingContext2D, facility: Facility, step: number, x: number, y: number, overview = false): void {
-  const paths = shapePaths(facility.cells), unit = Math.min(1, step / 8);
-  if (facility.kind !== 'station' && facility.appeared) {
+  drawShapeOutline(ctx, facility.cells, step, x, y, facility.kind !== 'station' && facility.appeared, overview);
+}
+
+/** セル集合の内側に施設と共通の単線・白間隔の二重枠線を描く。@param ctx 描画先 @param values セル集合 @param step セル画素 @param x 原点X @param y 原点Y @param double 二重枠か @param overview 概観用の細線か @returns なし */
+export function drawShapeOutline(ctx: CanvasRenderingContext2D, values: CellKey[], step: number, x: number, y: number, double = false, overview = false): void {
+  const paths = shapePaths(values), unit = Math.min(1, step / 8);
+  if (double) {
     ctx.save(); ctx.translate(x, y); ctx.scale(step, step); ctx.clip(paths.fill); ctx.lineJoin = 'miter';
     ctx.strokeStyle = '#60645b'; ctx.lineWidth = 12.5 * unit / step; ctx.stroke(paths.joinedEdge);
     ctx.strokeStyle = '#fff'; ctx.lineWidth = 6.5 * unit / step; ctx.stroke(paths.joinedEdge); ctx.restore();

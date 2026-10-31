@@ -73,13 +73,15 @@ function resample(source: Partial<Record<CellKey, string>>, oldN: number, newN: 
 }
 /** 間取りの分割を変更し、全形状・接続位置を保つ。@param plan 元間取り @param n 新分割 @returns 変更後の間取り */
 export function changePlanDivision(plan: Floorplan, n: Division): Floorplan {
-  if (n === 1) for (const connection of plan.connections ?? []) if (connection.width === 0.5) throw new Error('半幅の階段・梯子があるため分割1に変更できません。');
+  for (const connection of plan.connections ?? []) if (connection.length!==undefined&&!Number.isInteger(connection.length*n)) throw new Error('階段の長さが変更先の分割に合わないため変更できません。');
+  for (const connection of plan.connections ?? []) if (!Number.isInteger(connection.width*n)||!Number.isInteger(connection.origin.x*n)||!Number.isInteger(connection.origin.y*n)) throw new Error('半幅の階段・梯子があるため分割1に変更できません。');
   const next = structuredClone(plan), old = plan.division, site: Partial<Record<CellKey, string>> = {};
   for (const value of plan.site) site[value] = 'site';
   next.site = Object.keys(resample(site, old, n)) as CellKey[]; next.floors = resample(plan.floors, old, n) as Floorplan['floors'];
   const walkable: Partial<Record<CellKey, string>> = {}; for (const value of plan.walkable) walkable[value] = 'walkable';
   next.walkable = Object.keys(resample(walkable, old, n)) as CellKey[];
   next.paint = resampleEnvironment(plan.paint, old, n) as Floorplan['paint'];
+  if (plan.stairs) next.stairs = resampleEnvironment(plan.stairs, old, n) as NonNullable<Floorplan['stairs']>;
   const tracks: Partial<Record<CellKey, string>> = {}; for (const [value, state] of Object.entries(plan.tracks)) tracks[value as CellKey] = JSON.stringify(state);
   next.tracks = {}; for (const [value, state] of Object.entries(resampleEnvironment(tracks, old, n))) next.tracks[value as CellKey] = JSON.parse(state!) as Track;
   for (const station of next.stations) {
@@ -94,6 +96,7 @@ export function changePlanDivision(plan: Floorplan, n: Division): Floorplan {
     const origin = position(item.origin, old), label = position(item.label, old);
     item.origin = point(origin.x * n / old, origin.y * n / old, n); item.label = point(label.x * n / old, label.y * n / old, n);
   }
+  for (const pillar of next.pillars ?? []) { const at = position(pillar.origin, old), ratio = n / old; if (![at.x * ratio, at.y * ratio, pillar.width * ratio, pillar.height * ratio].every(/** 刻みが適合するか確認する。@param value 変換値 @returns 半セル刻みか */ value => Number.isInteger(value * 2))) throw new Error('柱を新しい分割へ再配置できません。'); pillar.origin = point(at.x * ratio, at.y * ratio, n); pillar.width *= ratio; pillar.height *= ratio; }
   for (const room of next.rooms) { const cells: Partial<Record<CellKey, string>> = {}; for (const value of room.cells) cells[value] = 'room'; room.cells = Object.keys(resample(cells, old, n)) as CellKey[]; if (room.label) room.label = convertPoint(room.label, old, n, false); }
   for (const item of [...next.walls, ...next.fixtures]) for (const field of ['start', 'end'] as const) {
     const at = position(item[field], old), x = at.x * n / old, y = at.y * n / old;
@@ -125,9 +128,12 @@ function shiftPlan(plan: Floorplan, axis: 'x' | 'y', threshold: number, delta: n
   const paint: Floorplan['paint'] = {}, tracks: Floorplan['tracks'] = {};
   for (const [value, state] of Object.entries(plan.paint)) { const at = cell(value as CellKey); if (at[axis] >= threshold * plan.division) at[axis] += delta * plan.division; paint[key(at.x, at.y)] = state; }
   for (const [value, state] of Object.entries(plan.tracks)) { const at = cell(value as CellKey); if (at[axis] >= threshold * plan.division) at[axis] += delta * plan.division; tracks[key(at.x, at.y)] = state; }
-  plan.paint = paint; plan.tracks = tracks;
+  const stairs: NonNullable<Floorplan['stairs']> = {};
+  for (const [value, state] of Object.entries(plan.stairs ?? {})) { const at = cell(value as CellKey); if (at[axis] >= threshold * plan.division) at[axis] += delta * plan.division; stairs[key(at.x, at.y)] = state; }
+  plan.paint = paint; plan.tracks = tracks; if (plan.stairs) plan.stairs = stairs;
   for (const station of plan.stations) for (const field of ['origin', 'label'] as const) { const at = position(station[field], plan.division); if (at[axis] >= threshold * plan.division) at[axis] += delta * plan.division; station[field] = point(at.x, at.y, plan.division); }
   for (const item of plan.objects) { const at = position(item.origin, plan.division); if (at[axis] >= threshold * plan.division) at[axis] += delta * plan.division; item.origin = point(at.x, at.y, plan.division); }
+  for (const pillar of plan.pillars ?? []) { const at = position(pillar.origin, plan.division); if (at[axis] >= threshold * plan.division) at[axis] += delta * plan.division; pillar.origin = point(at.x, at.y, plan.division); }
   for (const room of plan.rooms) { const shifted: CellKey[] = []; for (const value of room.cells) { const at = cell(value); if (at[axis] >= threshold * plan.division) at[axis] += delta * plan.division; shifted.push(key(at.x, at.y)); } room.cells = shifted; if (room.label) { const at = position(room.label, plan.division); if (at[axis] >= threshold * plan.division) at[axis] += delta * plan.division; room.label = point(at.x, at.y, plan.division); } }
   for (const wall of plan.walls) for (const field of ['start', 'end'] as const) { const at = position(wall[field], plan.division); if (at[axis] >= threshold * plan.division) at[axis] += delta * plan.division; wall[field] = point(at.x, at.y, plan.division); }
   for (const entrance of plan.entrances) if (entrance[axis] !== null && entrance[axis]! >= threshold) entrance[axis]! += delta;

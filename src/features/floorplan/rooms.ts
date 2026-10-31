@@ -1,6 +1,7 @@
+import { pillarCells, type PlanPillar } from './pillars.ts';
 import { objectCells } from '../placed-assets/objects.ts';
 import type { Cell, CellKey } from '../../models/map.ts';
-import { cell, key, point, position } from '../../utils/grid.ts';
+import { cell, key, point, position, center } from '../../utils/grid.ts';
 import { fixtureOffsets, wallLength } from './document.ts';
 import type { Floorplan, PlanFixture, PlanWall, PlanRoom } from './model.ts';
 import { lineInsideSite } from './site.ts';
@@ -54,7 +55,7 @@ function analyzeRoomCells(plan: Floorplan, cells: CellKey[], sharing: boolean, b
   if (!cells.length || saved.size !== cells.length) return null;
   for (const value of saved) { const p = cell(value); if (p.x < 0 || p.y < 0 || p.x >= width || p.y >= height) return null; }
   const registered = new Set<CellKey>(), ranges = new Map<string, Map<number, boolean>>();
-  if (sharing) for (const room of plan.rooms) if (roomMatches(plan, room)) for (const value of room.cells) registered.add(value);
+  if (sharing) for (const room of plan.rooms) if (analyzeRoomCells(plan, room.cells, false, barriers)) for (const value of room.cells) registered.add(value);
   for (const value of saved) {
     const p = cell(value);
     for (const d of DIRECTIONS) {
@@ -89,6 +90,21 @@ export function roomContents(source: Floorplan, room: RoomSelection, delta: Cell
     if (inside && inside !== cells.length) throw new Error('部屋の境界をまたぐ設置物があります。先に形状を調整してください。');
     if (!inside || copyWhole) stationary.objects.push(structuredClone(item));
     if (inside) { const moved = structuredClone(item), origin = position(item.origin, n); if (copyWhole) moved.id = crypto.randomUUID(); moved.origin = point(origin.x + delta.x, origin.y + delta.y, n); moving.objects.push(moved); }
+  }
+  if (source.pillars) {
+    stationary.pillars = []; moving.pillars = [];
+    const otherRoomCells = new Set<CellKey>();
+    for (const other of source.rooms) if (!other.cells.some(/** 選択部屋と重なるか調べる。@param at セル @returns 選択内か */ at => roomCells.has(at))) for (const value of other.cells) otherRoomCells.add(value);
+    for (const pillar of source.pillars) {
+      const occupied = pillarCells(pillar, n); let touches = false, shared = false;
+      for (const value of occupied) { if (roomCells.has(value)) touches = true; if (otherRoomCells.has(value)) shared = true; }
+      for (const value of occupied) { const p = cell(value); for (const d of DIRECTIONS) { const neighbor = key(p.x + d.x, p.y + d.y); if (roomCells.has(neighbor)) touches = true; if (otherRoomCells.has(neighbor)) shared = true; } }
+      const retained = !touches || copyWhole || shared && copyShared;
+      if (retained) stationary.pillars.push(structuredClone(pillar));
+      if (touches) { const at = position(pillar.origin, n), moved: PlanPillar = { ...pillar, id: retained ? crypto.randomUUID() : pillar.id, origin: point(at.x + delta.x, at.y + delta.y, n) }; moving.pillars.push(moved);
+        for (const value of occupied) { const p = cell(value), floor = source.floors[value]; if (floor) moving.floors[key(p.x + delta.x, p.y + delta.y)] = floor; if (!retained) delete stationary.floors[value]; }
+      }
+    }
   }
   for (const wall of source.walls) {
     const portions: RoomPortion[] = []; for (const portion of room.portions) if (portion.wallId === wall.id) portions.push(portion);

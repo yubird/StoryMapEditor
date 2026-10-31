@@ -316,7 +316,7 @@ async function partitionWorkflow({ page }: { page: Page }): Promise<void> {
     await expect(page.getByRole('dialog')).toContainText('共有壁は1区間');
     const copyWhole = operation === '部屋ごとコピー', copy = operation !== '共有壁を移動';
     if (!copy) { await page.getByRole('checkbox', { name: '共有する壁をコピーする' }).uncheck(); await expect(page.getByRole('dialog')).toContainText('「上の部屋」は境界が変わるため'); }
-    if (copyWhole) { await page.getByRole('dialog').locator('select[name=mode]').selectOption('部屋ごとコピー'); await expect(page.getByRole('checkbox', { name: '共有する壁をコピーする' })).toBeHidden(); }
+    if (copyWhole) { await page.getByRole('dialog').getByRole('combobox',{name:'操作',exact:true}).selectOption('コピー'); await expect(page.getByRole('checkbox', { name: '共有する壁をコピーする' })).toBeHidden(); }
     await page.getByRole('dialog').getByRole('button', { name: '配置を確定' }).click();
     const plan = (await saved(page)).facilities[0].floorplan!; expect(plan.floors['9,13']).toBe(copyWhole ? 'tatami' : undefined); expect(plan.floors['9,19']).toBe('tatami'); expect(plan.floors['9,9']).toBe('tatami'); expect(plan.floors['5,13']).toBe('wood'); expect(plan.fixtures).toHaveLength(copyWhole ? 4 : 2); expect(plan.rooms).toHaveLength(copyWhole ? 3 : copy ? 2 : 1);
     let hasPartition = false;
@@ -345,8 +345,9 @@ async function registrationWorkflow({ page }: { page: Page }): Promise<void> {
   await page.getByRole('button', { name: '部屋の設定を解除', exact: true }).click(); const released = (await saved(page)).facilities[0].floorplan!; expect(released.rooms).toHaveLength(0); expect(released.walls).toEqual(original.walls);
   await page.getByRole('button', { name: '戻す', exact: true }).click(); expect((await saved(page)).facilities[0].floorplan).toEqual(original);
   await page.keyboard.down('Meta'); await page.keyboard.down('Shift'); await drag(page, [9.5, 9.5], [17.5, 9.5]); await page.keyboard.up('Shift'); await page.keyboard.up('Meta');
-  await page.getByRole('dialog').locator('select[name=mode]').selectOption('部屋ごとコピー'); await page.getByRole('dialog').getByRole('button', { name: '配置を確定' }).click();
-  const doc = await saved(page), copied = doc.facilities[0].floorplan!; expect(copied.rooms).toHaveLength(2); expect(copied.rooms[0]).toEqual(original.rooms[0]); expect(copied.rooms[1].name).toBe('客間（コピー）'); expect(copied.rooms[1].id).not.toBe(copied.rooms[0].id); expect(copied.walls).toHaveLength(8);
+  await page.getByRole('dialog').getByRole('combobox',{name:'操作',exact:true}).selectOption('コピー'); await expect(page.getByRole('dialog').getByRole('checkbox',{name:'鏡面',exact:true})).toHaveCount(0);
+  await page.getByRole('dialog').getByRole('button', { name: '配置を確定' }).click();
+  const doc = await saved(page), copied = doc.facilities[0].floorplan!; expect(copied.rooms).toHaveLength(2); expect(copied.rooms[0]).toEqual(original.rooms[0]); expect(copied.rooms[1].name).toBe('客間'); expect(copied.rooms[1].id).not.toBe(copied.rooms[0].id); expect(copied.walls).toHaveLength(8);
   await page.locator('#file').setInputFiles({ name: 'rooms.storymap', mimeType: 'application/x-storymap', buffer: gzipSync(JSON.stringify(doc)) }); await expect(page.locator('#status')).toContainText('読み込みました'); await expect(page.locator('#loading-dialog')).toBeHidden(); expect(await saved(page)).toEqual(doc);
   await clickCell(page, 8, 8); await enterFloorplan(page); await expect(page.locator('#map-name')).toContainText('1階'); expect((await saved(page)).facilities[0].floorplan!.rooms).toEqual(copied.rooms);
 }

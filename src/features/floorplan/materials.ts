@@ -10,6 +10,7 @@ export const FIXTURE_MATERIALS = {
   'iron-door': { kind: 'door', name: '鉄板張り戸', transparency: 0, description: '木製の戸を鉄板で覆ったもの。堅牢さを重視する場所向きです。' },
   'earth-door': { kind: 'door', name: '土戸', transparency: 0, description: '土・漆喰で覆った戸。防火を重視する蔵などに向きます。' },
   opening: { kind: 'door', name: '扉なし', transparency: 1, description: '戸で塞がない開口部です。' },
+  'open-window': { kind: 'window', name: 'なし', transparency: 1, description: '格子や障子で塞がない開口部。札や荷の受け渡し窓口などに使います。閉鎖用の板戸を別途付けられます。' },
   'lattice-window': { kind: 'window', name: '格子', transparency: .5, description: '格子の隙間から明かりや風を通します。' },
   'shoji-window': { kind: 'window', name: '障子', transparency: .5, description: '柔らかく明かりを通し、視線を遮ります。' },
   'musou-window': { kind: 'window', name: '無双', transparency: .5, description: '板をずらして隙間を開閉し、明かりや風を調整する構造です。' },

@@ -18,13 +18,14 @@ function fixtureDocument() {
 }
 /** 全種類・標準値・属性切替・保存と不正値の拒否を検証する。@param なし @returns なし */
 function settings():void {
-  const {doc,plan}=fixtureDocument();assert.equal(materialIds('door').length,8);assert.equal(materialIds('window').length,3);
+  const {doc,plan}=fixtureDocument();assert.equal(materialIds('door').length,8);assert.equal(materialIds('window').length,4);
   assert.equal(plan.fixtures[0].materialId,'wood-door');assert.equal(plan.fixtures[1].sillHeightCm,80);assert.equal(plan.fixtures[1].openingHeightCm,60);assert.equal(plan.fixtures[1].shutters,true);
   for(const id of materialIds('door')) { plan.fixtures[2]=configureFixture(plan.fixtures[2],id);validateFixtureSettings(plan.fixtures[2]);assert.deepEqual(parseDocument(JSON.stringify(doc)),doc); }
   plan.fixtures[0]=configureFixture(plan.fixtures[0],'shoji-door');plan.fixtures[0].waistHeightCm=70;
   assert.deepEqual(parseDocument(JSON.stringify(doc)),doc);
   const wood=configureFixture(plan.fixtures[0],'wood-door');assert.equal(wood.waistHeightCm,undefined);
   for(const id of materialIds('window')) { plan.fixtures[1]=configureFixture(plan.fixtures[1],id);plan.fixtures[1].sillHeightCm=100;plan.fixtures[1].openingHeightCm=120;plan.fixtures[1].shutters=false;assert.deepEqual(parseDocument(JSON.stringify(doc)),doc); }
+  plan.fixtures[1]=configureFixture(plan.fixtures[1],'open-window');assert.equal(plan.fixtures[1].material,'なし');assert.equal(plan.fixtures[1].transparency,1);for(const shutters of [true,false]){plan.fixtures[1].shutters=shutters;assert.deepEqual(parseDocument(JSON.stringify(doc)),doc);}
   plan.fixtures[1].sillHeightCm=120;/** 不正な窓寸法を読み込む。@param なし @returns 検証文書、例外を想定 */
   function invalidWindow() { return parseDocument(JSON.stringify(doc)); }
   assert.throws(invalidWindow,/220cm/);
@@ -47,5 +48,5 @@ function currentFormatOnly():void {
   function oldGate() { return parseDocument(JSON.stringify(raw)); }
   assert.throws(oldGate,/建具の種類/);
 }
-test('戸8種類と窓3処理・高さ上限・設定切替・新形式保存',settings);
+test('戸8種類と窓4処理・高さ上限・設定切替・新形式保存',settings);
 test('新形式の建具詳細を保持し旧形式を変換せず拒否する',currentFormatOnly);

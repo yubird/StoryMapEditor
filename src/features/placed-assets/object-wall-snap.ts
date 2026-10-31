@@ -1,16 +1,18 @@
+import { pillarBounds, pillarOverlapsShape } from '../floorplan/pillars.ts';
 import { CANVAS_METRICS, wallMetrics } from '../canvas/metrics.ts';
 import { planWallGeometry } from '../floorplan/render-cache.ts';
 import type { Cell } from '../../models/map.ts';
 import type { Floorplan } from '../floorplan/model.ts';
 import { cell, key, point, position, rectangle } from '../../utils/grid.ts';
 import { shapeMembership } from '../canvas/shape-index.ts';
-import { objectBounds, objectPlacementError, type PlanObject } from './objects.ts';
+import { objectBounds, type PlanObject } from './objects.ts';
 
 /** 壁・塀の図面上の厚さ（m）。描画倍率と独立して配置計算に使う。 */
 export const WALL_THICKNESS_METERS = CANVAS_METRICS.wall.thicknessMeters;
 const EPSILON = 1e-8;
 /** 家具と壁の実面積の重なりを調べる。開口部も家具の設置先にはしない。@param plan 間取り @param item 候補 @returns 重なるか */
 export function objectOverlapsWall(plan: Floorplan, item: PlanObject): boolean {
+  for (const pillar of plan.pillars ?? []) if (pillarOverlapsShape(pillar, item, plan.division)) return true;
   const n = plan.division, origin = position(item.origin, n), half = WALL_THICKNESS_METERS * n / 2, geometry = planWallGeometry(plan.walls, n);
   for (const wall of plan.walls) {
     const g = geometry.get(wall)!, dx = Math.sign(g.end.x - g.start.x), dy = Math.sign(g.end.y - g.start.y);
@@ -23,8 +25,8 @@ export function objectOverlapsWall(plan: Floorplan, item: PlanObject): boolean {
   }
   return false;
 }
-/** 外周の辺を近くの壁表面へ合わせる。角では二軸を同時に吸着し、不正な候補は使わない。@param plan 間取り @param item 候補 @param scale 1mの画素数 @returns 壁表面へ吸着した候補、候補がなければ入力 */
-export function snapObjectToWalls(plan: Floorplan, item: PlanObject, scale: number): PlanObject {
+/** 外周の辺を壁表面へ合わせる補正候補を求める。@param plan 間取り @param item 候補 @param scale 1mの画素数 @returns 軸別の補正候補 */
+export function wallSnapOffsets(plan: Floorplan, item: PlanObject, scale: number): { xs: Set<number>; ys: Set<number> } {
   const n = plan.division, origin = position(item.origin, n), half = wallMetrics(scale, n).halfCells, threshold = wallMetrics(scale, n).snapCells;
   // セル境界へ丸めた家具を壁中心線から表面へ逃がす距離は、拡大時も必ず確保する。
   const xs = new Set<number>(), ys = new Set<number>(), occupied = shapeMembership(item.cells);
@@ -41,14 +43,19 @@ export function snapObjectToWalls(plan: Floorplan, item: PlanObject, scale: numb
       }
     }
   }
-  let best = item, score = Infinity, axes = 0;
-  for (const dx of [0, ...xs]) for (const dy of [0, ...ys]) {
-    const snappedAxes = Number(xs.has(dx)) + Number(ys.has(dy)); if (!snappedAxes) continue;
-    const candidate = { ...item, origin: point(origin.x + dx, origin.y + dy, n) };
-    if (objectOverlapsWall(plan, candidate) || objectPlacementError(plan, candidate)) continue;
-    const distance = Math.hypot(dx, dy); if (snappedAxes > axes || snappedAxes === axes && distance < score) { best = candidate; score = distance; axes = snappedAxes; }
+  const pillarThreshold = wallMetrics(scale, n).snapCells;
+  for (const pillar of plan.pillars ?? []) {
+    const b = pillarBounds(pillar, n);
+    for (const value of item.cells) { const at = cell(value), x = origin.x + at.x, y = origin.y + at.y;
+      for (const side of [-1, 1]) for (const axis of ['x', 'y'] as const) {
+        if (occupied.has(key(at.x + (axis === 'x' ? side : 0), at.y + (axis === 'y' ? side : 0)))) continue;
+        const start = axis === 'x' ? y : x, low = axis === 'x' ? b.y : b.x, high = low + (axis === 'x' ? b.height : b.width); if (start >= high || start + 1 <= low) continue;
+        const target = axis === 'x' ? side > 0 ? b.x : b.x + b.width : side > 0 ? b.y : b.y + b.height, current = (axis === 'x' ? x : y) + (side > 0 ? 1 : 0), delta = target - current;
+        if (Math.abs(delta) <= pillarThreshold + EPSILON) (axis === 'x' ? xs : ys).add(delta);
+      }
+    }
   }
-  return best;
+  return { xs, ys };
 }
 /** 名前の絶対座標が図面内にあるか調べる。@param plan 間取り @param at 名前の分割座標 @returns 範囲内か */
 export function objectLabelInside(plan: Floorplan, at: Cell): boolean { return at.x >= 0 && at.y >= 0 && at.x < plan.cols * plan.division && at.y < plan.rows * plan.division; }

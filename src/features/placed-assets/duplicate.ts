@@ -8,12 +8,14 @@ import { allFloors } from '../floorplan/floors.ts';
 /** 施設の間取りを独立したID群へ複製する。壁と建具の所属関係は維持する。@param item 複製済み施設 @returns なし */
 function renewPlanIds(item: Facility): void {
   if (!item.floorplan) return;
+  const allWalls=new Map<string,string>();
   for (const plan of allFloors(item.floorplan)) {
     plan.id = crypto.randomUUID(); const walls = new Map<string, string>();
-    for (const wall of plan.walls) { const id = crypto.randomUUID(); walls.set(wall.id, id); wall.id = id; }
+    for (const wall of plan.walls) { const id = crypto.randomUUID(); walls.set(wall.id, id); allWalls.set(wall.id,id); wall.id = id; }
     for (const fixture of plan.fixtures) { fixture.id = crypto.randomUUID(); fixture.parentId = walls.get(fixture.parentId)!; }
-    for (const collection of [plan.rooms, plan.entrances, plan.stations, plan.objects, plan.labels ?? [], plan.connections ?? []]) for (const value of collection) value.id = crypto.randomUUID();
+    for (const collection of [plan.rooms, plan.entrances, plan.stations, plan.objects, plan.labels ?? [], plan.connections ?? [], plan.pillars ?? []]) for (const value of collection) value.id = crypto.randomUUID();
   }
+  for(const c of item.floorplan.connections??[]){if(c.parentWallId)c.parentWallId=allWalls.get(c.parentWallId);if(c.generatedWallId)c.generatedWallId=allWalls.get(c.generatedWallId);}
 }
 /** 設置物・施設の形状と名称位置を保ち、新しい原点へ独立したコピーを作る。@param source コピー元 @param oldDivision コピー時の分割数 @param division 貼付先の分割数 @param origin 貼付先の原点（サブガイド） @returns コピー @throws 粗い刻みへ変換できない形状 */
 export function duplicatePlaced<T extends Facility | PlanObject>(source: T, oldDivision: Division, division: Division, origin: Cell): T {

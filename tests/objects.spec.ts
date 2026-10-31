@@ -179,3 +179,22 @@ async function wallEdgeSelection({ page }: { page: Page }): Promise<void> {
   await expect(page.getByRole('button', { name: '選択した対象を削除', exact: true })).toBeVisible();
 }
 test('300%の壁は中心から7pxを越える描画内側もクリックで選択できる', wallEdgeSelection);
+
+/** 同種の設置物を壁沿いに寄せ、コピー・保存・Undoでも接触と名前を維持する。@param fixture 画面 @returns 完了 */
+async function neighboringObjects({ page }: { page: Page }): Promise<void> {
+  for (const kind of ['furniture','landscape'] as const) for (const scale of [32,96]) {
+    const doc=documentWithPlan(),plan=doc.facilities[0].floorplan!;
+    for (const at of plan.site) { if(kind==='furniture')plan.floors[at]='wood';else delete plan.floors[at]; }
+    const target=makeObject(kind,3,3,4),item=makeObject(kind,6,3,4);target.name=kind==='furniture'?'姿見':'植木';item.name=kind==='furniture'?'箪笥':'庭石';
+    target.origin={X:3,Y:3,SX:.375,SY:.375};target.cells=[];for(let y=0;y<4;y++)for(let x=0;x<8;x++)target.cells.push(`${x},${y}`);item.origin={X:6,Y:3,SX:0,SY:.375};plan.objects.push(target,item);
+    plan.walls=[{id:'left',kind:'wall',start:{X:3,Y:2,SX:0,SY:0},end:{X:3,Y:6,SX:0,SY:0}},{id:'top',kind:'wall',start:{X:2,Y:3,SX:0,SY:0},end:{X:10,Y:3,SX:0,SY:0}}];
+    await open(page,doc);if(scale===96)for(let i=0;i<5;i++)await page.getByRole('button',{name:'拡大',exact:true}).click();
+    await page.locator('#stage').evaluate(/** 対象を表示する。@param stage 表示領域 @returns なし */ stage=>stage.scrollTo(480,480));
+    await scaledDrag(page,scale,[6.5,3.5],[5.5,3.5]);let result=await saved(page),snapped=result.facilities[0].floorplan!.objects[1];expect(snapped.origin).toEqual({X:5,Y:3,SX:.375,SY:.375});expect(snapped.label).toEqual(item.label);expect(snapped.cells).toEqual(item.cells);
+    await page.getByRole('button',{name:'戻す',exact:true}).click();expect((await saved(page)).facilities[0].floorplan!.objects[1].origin).toEqual(item.origin);await page.getByRole('button',{name:'やり直す',exact:true}).click();
+    await scaledDrag(page,scale,[5.5,3.5],[5.5,3.5]);await page.keyboard.press('Meta+c');await page.keyboard.press('Meta+v');await page.locator('#map-canvas').click({position:{x:32+6.5*scale,y:32+3.5*scale}});
+    result=await saved(page);expect(result.facilities[0].floorplan!.objects).toHaveLength(3);expect(result.facilities[0].floorplan!.objects[2].origin).toEqual({X:6,Y:3,SX:.375,SY:.375});expect(result.facilities[0].floorplan!.objects[2].label).toEqual(item.label);
+    await open(page,result);expect((await saved(page)).facilities[0].floorplan!.objects).toEqual(result.facilities[0].floorplan!.objects);
+  }
+}
+test('家具同士・景観同士を100%と300%で壁沿いに寄せ、コピー・保存・履歴を維持する',neighboringObjects);

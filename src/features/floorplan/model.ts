@@ -1,3 +1,4 @@
+import type { PlanPillar } from './pillars.ts';
 import type { PlanObject } from '../placed-assets/objects.ts';
 import type { FixtureMaterialId } from './materials.ts';
 import type { CellKey, Division, Edge, GridPoint, Facility, Paint, Track, NameRange } from '../../models/map.ts';
@@ -7,8 +8,16 @@ export interface LevelConnection {
   id: string;
   kind: 'ladder' | 'stairs';
   stairKind: 'standard' | 'steep';
-  /** 幅（m）。1mまたは0.5m。 */
-  width: 1 | 0.5;
+  /** 新形式階段の長さ（基準セル数）。省略時は従来の2または3。 */
+  length?: number;
+  /** 幅（m）。分割セル刻み、梯子は最大1m、階段は最大2m。 */
+  width: number;
+  /** 新しいドラッグ配置形式。省略は旧形式。 */
+  layoutVersion?: 2;
+  /** 梯子が所属する設置元の壁。 */
+  parentWallId?: string;
+  /** 接続先に自動作成した壁。 */
+  generatedWallId?: string;
   direction: Edge;
   target: number;
   /** 設置元の階番号。地下1階は0、地上階は1以上。 */
@@ -31,11 +40,14 @@ export interface Floorplan {
   walkable: CellKey[];
   paint: Partial<Record<CellKey, Paint>>;
   tracks: Partial<Record<CellKey, Track>>;
+  /** 地形に重ねた段差。旧データでは省略される。 */
+  stairs?: import('../../models/map.ts').MapDocument['stairs'];
   stations: Facility[];
   objects: PlanObject[];
   floors: Partial<Record<CellKey, FloorMaterial | 'hole'>>;
   rooms: PlanRoom[];
   walls: PlanWall[];
+  pillars?: PlanPillar[];
   fixtures: PlanFixture[];
   entrances: PlanEntrance[];
   inherited: boolean;
@@ -45,6 +57,6 @@ export interface Floorplan {
   connections?: LevelConnection[];
 }
 export const FLOOR_MATERIALS: Record<FloorMaterial, { name: string; color: string }> = {
-  wood: { name: '板張り', color: '#ddbc91' }, tatami: { name: '畳', color: '#d6dfa8' },
-  earth: { name: '土間', color: '#e1c0a9' }, stone: { name: '石敷き', color: '#d8d8d8' },
+  wood: { name: '板張り', color: '#b8733b' }, tatami: { name: '畳', color: '#d6dfa8' },
+  earth: { name: '土間', color: '#e2c6a9' }, stone: { name: '石敷き', color: '#d8d8d8' },
 };

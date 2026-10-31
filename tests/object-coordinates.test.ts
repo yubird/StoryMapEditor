@@ -1,10 +1,11 @@
+import { snapObject } from '../src/features/placed-assets/object-snap.ts';
 import { applyPalette } from '../src/features/palette/palette.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createDocument, addFacility } from '../src/features/map/document.ts';
 import { createFloorplan, changePlanDivision, addPlanEdge } from '../src/features/floorplan/document.ts';
 import { makeObject, normalizeObject, objectLabelPosition, objectBounds, objectContains, objectCells, objectPlacementError, objectsOverlap } from '../src/features/placed-assets/objects.ts';
-import { snapObjectToWalls, objectOverlapsWall, WALL_THICKNESS_METERS } from '../src/features/placed-assets/object-wall-snap.ts';
+import { objectOverlapsWall, WALL_THICKNESS_METERS } from '../src/features/placed-assets/object-wall-snap.ts';
 import { duplicatePlaced } from '../src/features/placed-assets/duplicate.ts';
 import { parseDocument } from '../src/features/persistence/files.ts';
 import { encodeProject, decodeProject } from '../src/features/persistence/project-file.ts';
@@ -38,13 +39,13 @@ function snapping(): void {
       const item = makeObject(kind, 3, 3, n), coordinate = (sign < 0 ? 3 : 4) * n;
       plan.walls = [{ id: 'wall', kind: 'wall', start: point(axis === 'x' ? coordinate : 2 * n, axis === 'y' ? coordinate : 2 * n, n), end: point(axis === 'x' ? coordinate : 5 * n, axis === 'y' ? coordinate : 5 * n, n) }];
       for (const scale of [16, 32, 64, 96]) {
-        const snapped = snapObjectToWalls(plan, item, scale), p = position(snapped.origin, n);
+        const snapped = snapObject(plan, item, scale), p = position(snapped.origin, n);
         assert.equal(p[axis], 3 * n - sign * WALL_THICKNESS_METERS * n / 2); assert.equal(objectOverlapsWall(plan, snapped), false); assert.deepEqual(snapped.label, item.label);
         assert.equal(objectPlacementError(plan, snapped), null);
       }
     }
     plan.walls = [{ id: 'top', kind: 'wall', start: point(2*n, 3*n, n), end: point(5*n, 3*n, n) }, { id: 'left', kind: 'wall', start: point(3*n, 2*n, n), end: point(3*n, 5*n, n) }];
-    const snapped = snapObjectToWalls(plan, makeObject(kind, 3, 3, n), 32), p = position(snapped.origin, n);
+    const snapped = snapObject(plan, makeObject(kind, 3, 3, n), 32), p = position(snapped.origin, n);
     assert.equal(p.x, 3*n + WALL_THICKNESS_METERS*n/2); assert.equal(p.y, p.x); assert.equal(objectOverlapsWall(plan, snapped), false);
   }
 }
@@ -58,7 +59,7 @@ function geometry(): void {
   other.origin = point(16.375, 12.375, 4); assert.equal(objectsOverlap(item, other, 4), false);
   other.origin = point(16.25, 12.375, 4); assert.equal(objectsOverlap(item, other, 4), true);
   plan.objects.push(item); assert.match(objectPlacementError(plan, other)!, /重なる/);
-  plan.walls = [{ id: 'far', kind: 'wall', start: point(20, 0, 4), end: point(20, 30, 4) }]; assert.deepEqual(snapObjectToWalls(plan, item, 32), item);
+  plan.walls = [{ id: 'far', kind: 'wall', start: point(20, 0, 4), end: point(20, 30, 4) }]; assert.deepEqual(snapObject(plan, item, 32), item);
 }
 test('小数配置の実形状選択・部分占有・境界接触と実面積衝突', geometry);
 
@@ -84,7 +85,7 @@ async function anchoredEditing(): Promise<void> {
   const label = objectLabelPosition(item, 4); item.cells = shapeStroke(item.cells, origin, { x: 12, y: 12 }, 4, 1, false, 16, 16); normalizeObject(item, 4);
   assert.deepEqual(objectLabelPosition(item, 4), label); assert.equal(position(item.origin, 4).x, 11.375); assert.ok(item.cells.includes('0,0'));
   const rect = makeObject('furniture', 3, 3, 4); plan.walls = [{ id: 'right', kind: 'wall', start: point(16, 8, 4), end: point(16, 24, 4) }, { id: 'bottom', kind: 'wall', start: point(8, 16, 4), end: point(24, 16, 4) }];
-  const snapped = snapObjectToWalls(plan, rect, 32), resized = resizeObjectAtWalls(plan, snapped, 6, 5), before = objectBounds(snapped, 4), after = objectBounds(resized, 4);
+  const snapped = snapObject(plan, rect, 32), resized = resizeObjectAtWalls(plan, snapped, 6, 5), before = objectBounds(snapped, 4), after = objectBounds(resized, 4);
   assert.equal(before.x + before.width, after.x + after.width); assert.equal(before.y + before.height, after.y + after.height); assert.deepEqual(resized.label, snapped.label); assert.equal(objectOverlapsWall(plan, resized), false);
 }
 test('小数位置の左上ブラシ拡張と右下の壁を固定したサイズ変更', anchoredEditing);

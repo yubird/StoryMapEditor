@@ -1,3 +1,4 @@
+import { pillarOverlapsShape } from '../floorplan/pillars.ts';
 import { shapeMembership } from '../canvas/shape-index.ts';
 import { DEFAULT_FONT_SIZE } from '../labels/defaults.ts';
 import type { Cell, CellKey, GridPoint } from '../../models/map.ts';
@@ -66,11 +67,12 @@ export function makeObject(kind: ObjectKind, x: number, y: number, division: num
 /** 下地・描画領域・他の設置物との重なりを検証する。@param plan 間取り @param item 候補（自分のIDを除外） @returns 問題、配置可能ならnull */
 export function objectPlacementError(plan: Floorplan, item: PlanObject): string | null {
   if (!item.cells.length) return '設置物の形状を空にはできません。';
+  for (const pillar of plan.pillars ?? []) if (pillarOverlapsShape(pillar, item, plan.division)) return '柱と重なるため配置できません。';
   const cells = objectCells(item, plan.division);
   for (const at of cells) {
     const p = cell(at);
     if (!Number.isInteger(p.x) || !Number.isInteger(p.y) || p.x < 0 || p.y < 0 || p.x >= plan.cols * plan.division || p.y >= plan.rows * plan.division) return '設置物が描画領域外です。';
-    if (!plan.site.includes(at)) return '設置物は敷地内に配置してください。';
+    if (!shapeMembership(plan.site).has(at)) return '設置物は敷地内に配置してください。';
     if (item.kind === 'furniture') { if (!plan.floors[at] || plan.floors[at] === 'hole') return '家具は床材のある領域に配置してください。'; }
     else if (plan.level !== '1階' || plan.floors[at] || plan.paint[at] === 'water') return '景観は1階の敷地内の屋外（水域・床材以外）に配置してください。';
   }

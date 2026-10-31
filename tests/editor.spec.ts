@@ -1,6 +1,8 @@
+import { selectFacility } from './helpers/canvas.ts';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { test, expect, type Page } from '@playwright/test';
 import { readFile, writeFile } from 'node:fs/promises';
+import { createDocument } from '../src/features/map/document.ts';
 import type { MapDocument } from '../src/models/map.ts';
 
 /** 共通消しゴムの対象を一つだけ選ぶ。@param page 画面 @param target 消去対象 @returns 設定完了 */
@@ -26,7 +28,7 @@ async function saved(page: Page): Promise<MapDocument> {
 async function gridWorkflow({ page }: { page: Page }): Promise<void> {
   await startMap(page); await page.getByRole('button', { name: '水域', exact: true }).click(); await clickCell(page, 4, 4, ['Shift']);
   await page.locator('#division').selectOption('2'); await expect(page.locator('#toast')).toContainText('再配置不可'); await expect(page.locator('#division')).toHaveValue('4');
-  await page.locator('#map-canvas').click({ position: { x: 80, y: 16 } }); await page.keyboard.press('Delete'); await expect(page.locator('#toast')).toContainText('削除できません');
+  await page.locator('#map-canvas').click({ position: { x: 80, y: 16 } }); await page.keyboard.press('Delete'); await expect(page.locator('#toast')).toContainText('マップの端まで選択');
   await page.getByRole('button', { name: '戻す', exact: true }).click(); await expect(page.locator('#map-info')).toContainText('128列');
   await page.locator('#map-canvas').click({ position: { x: 80, y: 16 } }); await page.keyboard.press('Delete'); await expect(page.locator('#map-info')).toContainText('127列');
   await page.locator('#browser-edit').click(); await page.getByRole('button', { name: '左に列を追加' }).click(); await page.getByRole('dialog').locator('input[name=count]').fill('2'); await confirm(page);
@@ -38,7 +40,7 @@ async function assetWorkflow({ page }: { page: Page }): Promise<void> {
   await page.getByRole('button', { name: '名称を設定', exact: true }).click(); await page.getByRole('dialog').locator('input[name=name]').fill('京橋'); await confirm(page);
   await page.getByRole('button', { name: '登場済みにする' }).click();
   await page.getByRole('button', { name: 'ブラシで形状を変更', exact: true }).click();
-  await expect(page.getByRole('slider', { name: 'ブラシサイズ' })).toBeVisible(); await expect(page.locator('#brush-size')).toHaveValue('4'); await clickCell(page, 7, 8); expect((await saved(page)).facilities[0].cells).toHaveLength(32); await page.getByRole('button', { name: '形状編集を終了' }).click();
+  await expect(page.getByRole('slider', { name: 'ブラシサイズ' })).toBeVisible(); await expect(page.locator('#brush-size')).toHaveValue('4'); await clickCell(page, 5, 9); expect((await saved(page)).facilities[0].cells).toHaveLength(32); await page.getByRole('button', { name: '形状編集を終了' }).click();
   await page.getByRole('button', { name: '四角形で範囲選択', exact: true }).click(); await clickCell(page, 8, 8);
   await page.getByRole('button', { name: 'ブラシで範囲を追加', exact: true }).click(); await clickCell(page, 8, 12, ['Shift']);
   await page.getByRole('button', { name: '範囲に名称を設定', exact: true }).click(); await page.getByRole('dialog').locator('input[name=name]').fill('旭川'); await confirm(page);
@@ -68,7 +70,7 @@ async function dragCells(page: Page, a: [number, number], b: [number, number], m
 /** アンカー拡張・施設移動・フォント維持を検証する。@param fixture 画面 @returns 検証完了 */
 async function transformWorkflow({ page }: { page: Page }): Promise<void> {
   await startMap(page); await page.getByRole('button', { name: '施設を置く／ドラッグ' }).click(); await clickCell(page, 8, 8);
-  await page.getByRole('button', { name: '文字サイズ · 14' }).click(); await page.getByRole('dialog').locator('input[name=size]').fill('22'); await confirm(page);
+  await page.getByRole('button', { name: '文字サイズ · 20' }).click(); await page.getByRole('dialog').locator('input[name=size]').fill('22'); await confirm(page);
   await dragCells(page, [12, 12], [19, 15]); const resized = await saved(page); expect(resized.facilities[0].cells.length).toBe(96); expect(resized.facilities[0].fontSize).toBe(22);
   await dragCells(page, [10, 10], [18, 14]); const moved = await saved(page); expect(moved.facilities[0].origin.X).toBe(4); expect(moved.facilities[0].origin.Y).toBe(3); expect(moved.facilities[0].cells).toEqual(resized.facilities[0].cells);
   expect(moved.facilities[0].label.X - resized.facilities[0].label.X).toBe(2);
@@ -82,21 +84,21 @@ test('アンカー拡張・施設移動・フォント維持', transformWorkflow
 async function brushWorkflow({ page }: { page: Page }): Promise<void> {
   await startMap(page); const slider = page.getByRole('slider', { name: 'ブラシサイズ' });
   await expect(slider).toBeHidden(); await page.getByRole('button', { name: '水域', exact: true }).click(); await clickCell(page, 5, 5);
-  await slider.focus(); await slider.press('ArrowRight'); await clickCell(page, 9, 9);
-  await slider.focus(); await slider.press('ArrowRight'); await clickCell(page, 12, 12);
-  await slider.focus(); await slider.press('Home'); await clickCell(page, 16, 16, ['Shift']);
+  await slider.fill('2'); await clickCell(page, 8, 8);
+  await slider.fill('1'); await clickCell(page, 12, 12);
+  await slider.fill('4'); await clickCell(page, 16, 16, ['Shift']);
   const painted = await saved(page); expect(Object.keys(painted.paint)).toHaveLength(22);
   expect(painted.paint['4,4']).toBe('water'); expect(painted.paint['7,7']).toBe('water');
   expect(painted.paint['8,8']).toBe('water'); expect(painted.paint['9,9']).toBe('water'); expect(painted.paint['10,10']).toBeUndefined();
   expect(painted.paint['12,12']).toBe('water'); expect(painted.paint['13,12']).toBeUndefined(); expect(painted.paint['17,16']).toBeUndefined();
-  await slider.focus(); await slider.press('ArrowRight'); await chooseErase(page, 'terrain'); await clickCell(page, 5, 5);
-  await page.getByRole('button', { name: 'ブラシで範囲を追加', exact: true }).click(); await clickCell(page, 21, 21); await clickCell(page, 24, 24, ['Shift']);
+  await slider.fill('2'); await chooseErase(page, 'terrain'); await clickCell(page, 4, 4);
+  await page.getByRole('button', { name: 'ブラシで範囲を追加', exact: true }).click(); await clickCell(page, 20, 20); await slider.fill('1'); await clickCell(page, 24, 24);
   await page.getByRole('button', { name: '範囲に名称を設定', exact: true }).click(); await page.getByRole('dialog').locator('input[name=name]').fill('範囲'); await confirm(page);
   const edited = await saved(page); expect(Object.keys(edited.paint)).toHaveLength(18); expect(edited.paint['4,4']).toBeUndefined(); expect(edited.paint['6,4']).toBe('water');
   expect(edited.labels[0].cells.sort()).toEqual(['20,20', '20,21', '21,20', '21,21', '24,24']);
   await startMap(page); await page.getByRole('button', { name: '水域', exact: true }).click(); await page.locator('#division').selectOption('2'); await slider.focus(); await slider.press('End');
-  await expect(slider).toHaveValue('1'); await expect(page.locator('#toast')).toContainText('分割設定を増やして');
-  await page.locator('#division').selectOption('1'); await expect(slider).toHaveValue('4');
+  await expect(slider).toHaveValue('8');
+  await page.locator('#division').selectOption('1'); await expect(slider).toHaveValue('1');
   await page.locator('#division').selectOption('4'); await expect(slider).toHaveValue('4');
 }
 test('ブラシ1・2・4分割、Shift優先、消去・名称範囲、刻み制限', brushWorkflow);
@@ -116,7 +118,7 @@ async function facilityMoveWorkflow({ page }: { page: Page }): Promise<void> {
   await dragCells(page, [22, 6], [23, 6], 'Meta'); const relabeledOutside = await saved(page);
   expect(relabeledOutside.facilities[0].origin).toEqual(moved.facilities[0].origin); expect(relabeledOutside.facilities[0].label.SX).toBe(3);
   await page.getByRole('button', { name: '戻す', exact: true }).click(); expect((await saved(page)).facilities[0]).toEqual(relabeled.facilities[0]);
-  await page.keyboard.down('Shift'); await dragCells(page, [13, 5], [14, 5]); await page.keyboard.up('Shift');
+  await dragCells(page, [13, 5], [14, 5]);
   const fine = await saved(page); expect(fine.facilities).toHaveLength(1); expect(fine.facilities[0].origin.SX).toBe(1); expect(fine.facilities[0].label.SX).toBe(3);
   expect(fine.facilities[0].entrances).toEqual(placed.facilities[0].entrances);
 
@@ -145,16 +147,16 @@ async function entranceWorkflow({ page }: { page: Page }): Promise<void> {
   const full = await saved(page); expect(full.facilities[0].entrances).toHaveLength(4); expect(full.facilities[0].origin.X).toBe(4);
   await page.locator('#map-canvas').click({ position: { x: 32 + 18.5 * 8, y: 32 + 14.5 * 8 }, button: 'right' });
   await expect(page.locator('#context').getByRole('button', { name: '追加の出入り口を追加' })).toBeDisabled(); await page.keyboard.press('Escape');
-  await page.locator('#objects').selectOption(`facility:${full.facilities[0].id}`);
+  await selectFacility(page, full.facilities[0]);
   await page.screenshot({ path: 'test-results/entrances.png' });
   const extra = full.facilities[0].entrances[1];
   await dragEntrance(page, [16 + extra.x * 4, 12 + extra.y * 4], [18, 16]);
   const movedExtra = await saved(page); expect(movedExtra.facilities[0].entrances[1]).toEqual({ x: .5, y: 1, side: 'bottom', automatic: false });
   const input = gzipSync(JSON.stringify(movedExtra)); await page.locator('#file').setInputFiles({ name: 'entrances.storymap', mimeType: 'application/x-storymap', buffer: input });
   await expect(page.locator('#status')).toContainText('読み込みました'); expect(await saved(page)).toEqual(movedExtra);
-  await page.locator('#objects').selectOption(`facility:${full.facilities[0].id}`); await page.getByRole('button', { name: '追加の出入り口を削除', exact: true }).click();
+  await selectFacility(page, full.facilities[0]); for (const number of [4, 3, 2]) await page.getByRole('button', { name: `出入り口${number}を削除`, exact: true }).click();
   const removed = await saved(page); expect(removed.facilities[0].entrances).toEqual([full.facilities[0].entrances[0]]);
-  await page.getByRole('button', { name: '戻す', exact: true }).click(); expect((await saved(page)).facilities[0].entrances).toHaveLength(4);
+  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: '戻す', exact: true }).click(); expect((await saved(page)).facilities[0].entrances).toHaveLength(4);
 }
 test('施設出入り口の全方向ドラッグ・追加3つ・一括削除・保存', entranceWorkflow);
 
@@ -174,16 +176,16 @@ async function railWorkflow({ page }: { page: Page }): Promise<void> {
   expect(rails.tracks['12,8']).toEqual({ kind: 'double' }); expect(rails.tracks['12,12']).toBeUndefined(); expect(rails.tracks['36,20']).toBeUndefined();
   await page.getByRole('button', { name: '駅を置く／ドラッグ' }).click(); await clickCell(page, 8, 8);
   await page.getByRole('button', { name: '名称を設定', exact: true }).click(); await page.getByRole('dialog').locator('input[name=name]').fill('京橋駅'); await confirm(page);
-  await dragCells(page, [10, 10], [18, 10]); const moved = await saved(page); expect(moved.facilities[0].kind).toBe('station'); expect(moved.facilities[0].origin.X).toBe(4);
+  await dragCells(page, [8, 8], [16, 8]); const moved = await saved(page); expect(moved.facilities[0].kind).toBe('station'); expect(moved.facilities[0].origin.X).toBe(4);
   await page.getByRole('button', { name: '施設を置く／ドラッグ' }).click(); await clickCell(page, 24, 8);
-  await dragCells(page, [18, 10], [26, 10]); await expect(page.locator('#toast')).toContainText('他の施設と重なる');
+  await selectFacility(page, moved.facilities[0]); await dragCells(page, [16, 8], [24, 8]); await expect(page.locator('#toast')).toContainText('他の施設と重なる');
   expect((await saved(page)).facilities[0]).toEqual(moved.facilities[0]);
-  await dragCells(page, [18, 10], [18, 18]); await expect(page.locator('#toast')).toContainText('軌道に一部でも重なる');
+  await dragCells(page, [16, 8], [16, 16]); await expect(page.locator('#toast')).toContainText('軌道に一部でも重なる');
   expect((await saved(page)).facilities[0]).toEqual(moved.facilities[0]);
   await page.getByRole('button', { name: 'ブラシで形状を変更', exact: true }).click();
   await clickCell(page, 15, 8); await page.getByRole('button', { name: '形状編集を終了' }).click();
   const shaped = await saved(page); expect(shaped.facilities[0].cells).toContain('-1,0'); expect(shaped.facilities[0].name).toBe('京橋駅');
-  await chooseErase(page, 'tracks'); await dragCells(page, [13, 9], [17, 9]);
+  await chooseErase(page, 'tracks'); await dragCells(page, [15, 8], [19, 8]);
   await expect(page.locator('#toast')).toContainText('軌道に一部でも重なる'); expect((await saved(page)).tracks).toEqual(shaped.tracks);
   const source = gzipSync(JSON.stringify(shaped)); await page.locator('#file').setInputFiles({ name: 'rails.storymap', mimeType: 'application/x-storymap', buffer: source });
   await expect(page.locator('#status')).toContainText('読み込みました'); expect(await saved(page)).toEqual(shaped);
@@ -216,31 +218,25 @@ async function orientationWorkflow({ page }: { page: Page }): Promise<void> {
 }
 test('方位4択・配置維持・Undo・再読込・PNG出力', orientationWorkflow);
 
-/** 階段の基準セル塗り・方向・下地維持・消去・保存・履歴を操作で検証する。@param fixture 画面 @returns 検証完了 */
+/** 段差の範囲指定・下地・向き・消去・履歴と保存を検証する。@param fixture 画面 @returns 検証完了 */
 async function stairsWorkflow({ page }: { page: Page }): Promise<void> {
-  await startMap(page);
-  for (const [x, terrain] of [[8, '街道'], [12, 'その他の道'], [16, '石垣'], [20, '水域']] as const) {
-    await page.getByRole('button', { name: terrain, exact: true }).click(); await clickCell(page, x, 8);
-  }
-  const base = await saved(page);
-  await page.getByRole('slider', { name: 'ブラシサイズ' }).fill('2');
-  await page.getByRole('button', { name: '階段を上塗り', exact: true }).click();
-  await clickCell(page, 8, 8); await clickCell(page, 12, 8); await clickCell(page, 16, 8); await clickCell(page, 20, 8); await clickCell(page, 24, 8);
-  let doc = await saved(page); expect(Object.keys(doc.stairs)).toHaveLength(48); expect(doc.stairs['11,11']).toBe('horizontal'); expect(doc.stairs['15,11']).toBe('horizontal'); expect(doc.stairs['19,11']).toBe('horizontal'); expect(doc.stairs['20,8']).toBeUndefined(); expect(doc.paint).toEqual(base.paint);
-  await page.locator('#stairs-direction').selectOption('vertical'); await clickCell(page, 12, 8);
+  const source = createDocument(16, 16, 4);
+  for (let y = 8; y <= 11; y++) for (let x = 8; x <= 23; x++) source.paint[`${x},${y}`] = x < 12 ? 'road' : x < 16 ? 'street' : x < 20 ? 'stone' : 'water';
+  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'steps.storymap', mimeType: 'application/x-storymap', buffer: gzipSync(JSON.stringify(source)) });
+  await expect(page.locator('#status')).toContainText('読み込みました');
+  await page.getByRole('button', { name: '段差を上塗り', exact: true }).click();
+  await dragCells(page, [8, 8], [23, 11]);
+  let doc = await saved(page); expect(Object.keys(doc.stairs)).toHaveLength(48); expect(doc.stairs['11,11']).toBe('horizontal'); expect(doc.stairs['19,11']).toBe('horizontal'); expect(doc.stairs['20,8']).toBeUndefined(); expect(doc.paint).toEqual(source.paint);
+  await page.locator('#stairs-direction').selectOption('vertical'); await dragCells(page, [15, 11], [12, 8]);
   doc = await saved(page); expect(doc.stairs['12,8']).toBe('vertical'); expect(doc.stairs['15,11']).toBe('vertical'); expect(doc.stairs['8,8']).toBe('horizontal');
-  await chooseErase(page, 'stairs'); await page.locator('#brush-size').fill('4'); await clickCell(page, 8, 8);
-  expect(Object.keys((await saved(page)).stairs)).toHaveLength(32); expect((await saved(page)).paint).toEqual(base.paint);
-  await page.getByRole('button', { name: '戻す', exact: true }).click(); expect((await saved(page)).stairs['8,8']).toBe('horizontal');
-  await clickCell(page, 8, 8, ['Shift']); expect(Object.keys((await saved(page)).stairs)).toHaveLength(47);
-  await page.getByRole('button', { name: '戻す', exact: true }).click();
-  await page.getByRole('button', { name: '水域', exact: true }).click(); await clickCell(page, 12, 8); expect((await saved(page)).stairs['12,8']).toBeUndefined();
-  await page.getByRole('button', { name: '戻す', exact: true }).click();
-  const restored = await saved(page); await page.locator('#file').setInputFiles({ name: 'stairs.storymap', mimeType: 'application/x-storymap', buffer: gzipSync(JSON.stringify(restored)) });
+  await page.getByRole('button', { name: '戻す', exact: true }).click(); expect((await saved(page)).stairs['12,8']).toBe('horizontal');
+  await page.getByRole('button', { name: 'やり直す', exact: true }).click(); expect((await saved(page)).stairs['12,8']).toBe('vertical');
+  await chooseErase(page, 'stairs'); await page.locator('#brush-size').fill('4'); await clickCell(page, 9, 9);
+  expect(Object.keys((await saved(page)).stairs)).toHaveLength(32);
+  const restored = await saved(page); await page.locator('#file').setInputFiles({ name: 'steps.storymap', mimeType: 'application/x-storymap', buffer: gzipSync(JSON.stringify(restored)) });
   await expect(page.locator('#status')).toContainText('読み込みました'); expect(await saved(page)).toEqual(restored);
-  await page.getByRole('button', { name: '拡大', exact: true }).click(); await page.screenshot({ path: 'test-results/stairs.png' });
 }
-test('階段の基準セル塗り・方向・下地維持・消去・保存・履歴', stairsWorkflow);
+test('段差の四角形指定・方向・下地・消去・保存・履歴', stairsWorkflow);
 
 /** 名称範囲の通常移動とCommandによる文字だけの移動・履歴を確認する。@param fixture 画面 @returns 完了 */
 async function nameRangeMove({ page }: { page: Page }): Promise<void> {

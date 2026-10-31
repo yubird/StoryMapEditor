@@ -1,3 +1,4 @@
+import { selectFacility, enterFloorplan, canvasPoint } from './helpers/canvas.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { gzipSync } from 'node:zlib';
 import { createDocument,addFacility } from '../src/features/map/document.ts';
@@ -9,7 +10,7 @@ async function brushCaches({page}: {page: Page}): Promise<void> {
   await page.goto('/'); const result = await page.evaluate(check);
   expect(result.mapReturn).toBe(0); expect(result.mapChanged).toBe(1); expect(result.mapOther).toBe(0); expect(result.mapOtherZoom).toBe(0);
   expect(result.planReturn).toBe(0); expect(result.planChanged).toBeGreaterThan(0); expect(result.planOther).toBe(0); expect(result.planOtherZoom).toBe(0);
-  expect(result.colors).toEqual([[180,198,231],[180,198,231]]); expect(result.historyReuse).toBe(0); expect(result.overviewReuse).toBe(0);expect(result.overviewChangedCopies).toBe(1);expect(result.siteRemoved).toBe(true);expect(result.siteRestored).toEqual([226,239,217]);
+  expect(result.colors).toEqual([[180,198,231],[180,198,231]]); expect(result.historyReuse).toBe(0); expect(result.overviewReuse).toBe(0);expect(result.overviewChangedCopies).toBe(1);expect(result.siteRemoved).toBe(true);expect(result.siteRestored).toEqual([0,0,0]);
   /** 実データの両側ブロックを描き、片側の変更が他側の倍率画像を捨てないことを検証する。@param なし @returns 再生成回数 */
   async function check(): Promise<{mapReturn:number;mapChanged:number;mapOther:number;mapOtherZoom:number;planReturn:number;planChanged:number;planOther:number;planOtherZoom:number;colors:number[][];historyReuse:number;overviewReuse:number;overviewChangedCopies:number;siteRemoved:boolean;siteRestored:number[]}> {
     const renderPath='/src/features/canvas/render.ts', blockPath='/src/features/canvas/map-blocks.ts', mapPath='/src/features/map/document.ts', planPath='/src/features/floorplan/document.ts', cachePath='/src/features/floorplan/render-cache.ts', historyPath='/src/features/history/history.ts';
@@ -48,11 +49,11 @@ test('ブラシ境界の部分更新・地域倍率画像・間取り履歴後�
 /** 実際のブラシ操作の確定まで部分更新が維持されることを検証する。@param fixture 画面 @returns 完了 */
 async function brushApplication({page}: {page:Page}):Promise<void>{
   const doc=createDocument(64,64),facility=addFacility(doc,4,4),plan=createFloorplan(doc,facility,false);facility.id='brush';facility.floorplan=plan;plan.cols=48;plan.rows=32;plan.site=rectangle({x:0,y:0},{x:191,y:127});plan.entrances=[];
-  await page.goto('/');await page.locator('#file').setInputFiles({name:'brush.storymap',mimeType:'application/x-storymap',buffer:gzipSync(JSON.stringify(doc))});await expect(page.locator('#status')).toContainText('読み込みました');await page.locator('#objects').selectOption('facility:brush');await page.locator('#selection-actions').getByRole('button',{name:'間取りの編集',exact:true}).click();await page.getByRole('button',{name:'土',exact:true}).click();
+  await page.goto('/');await page.locator('#file').setInputFiles({name:'brush.storymap',mimeType:'application/x-storymap',buffer:gzipSync(JSON.stringify(doc))});await expect(page.locator('#status')).toContainText('読み込みました');await selectFacility(page,facility,doc.division);await enterFloorplan(page);await page.getByRole('button',{name:'土',exact:true}).click();
   await page.evaluate(waitRaster); await page.evaluate(installCounter);
   try{
     for(const x of [15.875,16.125]){
-      await page.evaluate(resetCounter);await page.locator('#map-canvas').click({position:{x:32+x*32,y:32+2.125*32},modifiers:['Shift']});await page.evaluate(waitRaster); const {fills,images}=await page.evaluate(readCounter);expect(fills+images).toBeGreaterThan(0);expect(fills).toBeLessThanOrEqual(68);expect(images).toBeLessThanOrEqual(2);
+      await page.evaluate(resetCounter);await page.locator('#map-canvas').click({position:await canvasPoint(page,{x,y:2.125}),modifiers:['Shift']});await page.evaluate(waitRaster); const {fills,images}=await page.evaluate(readCounter);expect(fills+images).toBeGreaterThan(0);expect(fills).toBeLessThanOrEqual(68);expect(images).toBeLessThanOrEqual(2);
     }
     await page.locator('#undo').click();await page.locator('#redo').click();
   }finally{await page.evaluate(restoreCounter);}

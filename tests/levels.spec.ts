@@ -1,3 +1,6 @@
+import { parseDocument } from '../src/features/persistence/files.ts';
+import { selectFacility, enterFloorplan, canvasPoint } from './helpers/canvas.ts';
+import { CANVAS_METRICS } from '../src/features/canvas/metrics.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { readFile } from 'node:fs/promises';
@@ -11,27 +14,29 @@ import type { MapDocument } from '../src/models/map.ts';
 function documentWithPlan(built = true): MapDocument {
   const doc = createDocument(), facility = addFacility(doc, 2, 2), plan = createFloorplan(doc, facility, false); facility.floorplan = plan; plan.entrances = [];
   for (let y = 4; y < 48; y++) for (let x = 4; x < 48; x++) { plan.site.push(key(x, y)); if (built) plan.floors[key(x, y)] = x < 24 ? 'wood' : 'tatami'; }
-  return doc;
+  for(const x of [5,7])plan.walls.push({id:`attachment-${x}`,kind:'wall',start:point(x*4,4,4),end:point(x*4,48,4)});
+  return parseDocument(JSON.stringify(doc));
 }
 /** 文書を読み込んで施設の間取りを開く。@param page 画面 @param doc 文書 @returns 完了 */
 async function open(page: Page, doc: MapDocument): Promise<void> {
   await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'levels.storymap', mimeType: 'application/x-storymap', buffer: gzipSync(JSON.stringify(doc)) }); await expect(page.locator('#status')).toContainText('読み込みました');
-  await page.locator('#map-canvas').click({ position: { x: 110, y: 110 }, button: 'right' }); await page.locator('#context').getByRole('button', { name: '間取りの編集' }).click();
+  await selectFacility(page,doc.facilities[0],doc.division);await enterFloorplan(page);
+  await page.locator('#stage').evaluate(/** 基準座標の操作に合わせて表示原点へ戻す。@param stage 表示領域 @param margin 余白 @returns なし */(stage,margin)=>stage.scrollTo(margin,margin),CANVAS_METRICS.viewMarginPx);
 }
 /** 基準セルをクリックする。@param page 画面 @param x 基準列 @param y 基準行 @returns 完了 */
-async function clickCell(page: Page, x: number, y: number): Promise<void> { await page.locator('#map-canvas').click({ position: { x: 32 + (x + .5) * 32, y: 32 + (y + .5) * 32 } }); }
+async function clickCell(page: Page, x: number, y: number): Promise<void> { await page.locator('#map-canvas').click({ position: await canvasPoint(page, { x: x + .25, y: y + .25 }) }); }
 /** 基準交点間をドラッグする。@param page 画面 @param a 始点 @param b 終点 @returns 完了 */
 async function drag(page: Page, a: [number, number], b: [number, number]): Promise<void> { const box = (await page.locator('#map-canvas').boundingBox())!; await page.mouse.move(box.x + 32 + a[0] * 32, box.y + 32 + a[1] * 32); await page.mouse.down(); await page.mouse.move(box.x + 32 + b[0] * 32, box.y + 32 + b[1] * 32, { steps: 6 }); await page.mouse.up(); }
 /** 文書を保存して読み取る。@param page 画面 @returns 文書 */
 async function saved(page: Page): Promise<MapDocument> {
-  const wait = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const file = await wait; return JSON.parse(gunzipSync(await readFile((await file.path())!)).toString('utf8')) as MapDocument;
+  const wait = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const file = await wait; const doc=parseDocument(gunzipSync(await readFile((await file.path())!)).toString('utf8'));delete doc.viewport;return doc;
 }
 /** 消しゴムの対象を指定する。@param page 画面 @param target 対象 @returns 完了 */
 async function erase(page: Page, target: string): Promise<void> { await page.getByRole('button', { name: '消しゴム', exact: true }).click(); for (const item of await page.locator('[data-erase-target]').all()) await item.setChecked(await item.getAttribute('data-erase-target') === target); }
 /** 梯子・地下掘削・制限・保存・撤去・履歴を画面で確認する。@param fixture 画面 @returns 完了 */
 async function workflow({ page }: { page: Page }): Promise<void> {
   const initial = documentWithPlan(); await open(page, initial); await expect(page.getByRole('button', { name: '地下1階', exact: true })).toHaveCount(0);
-  await page.getByRole('button', { name: '梯子を置く' }).click(); await clickCell(page, 5, 5); await page.getByRole('button', { name: '→', exact: true }).click();
+  await page.getByRole('button', { name: '梯子を置く' }).click(); await drag(page,[5,5],[6,5]);
   await expect(page.locator('#selection-actions')).toContainText('設置できます'); expect(await saved(page)).toEqual(initial);
   await page.screenshot({ path: 'test-results/phase4-ladder-preview.png' });
   await page.getByRole('button', { name: '設置を確定' }).click(); const installed = await saved(page); const root = installed.facilities[0].floorplan!; expect(root.connections![0].direction).toBe('right'); expect(root.basement!.site).toHaveLength(16); expect(root.floors['20,20']).toBe('hole');
@@ -64,21 +69,21 @@ async function placement({ page }: { page: Page }): Promise<void> {
   await erase(page, 'floors'); await clickCell(page, 5, 5); await expect(page.getByRole('button', { name: '梯子を置く' })).toBeDisabled();
   await page.getByRole('button', { name: '戻す', exact: true }).click(); await expect(page.getByRole('button', { name: '梯子を置く' })).toBeEnabled();
   await page.getByRole('button', { name: 'やり直す', exact: true }).click(); await expect(page.getByRole('button', { name: '階段を置く', exact: true })).toBeDisabled();
-  const initial = documentWithPlan(); await open(page, initial); const stairs = page.getByRole('button', { name: '階段を置く', exact: true }); await stairs.hover(); await page.mouse.down(); await page.waitForTimeout(450); await page.mouse.up();
-  await page.getByRole('menuitemradio', { name: '急（2セル）・広（1m）' }).click(); await clickCell(page, 5, 5); await page.getByRole('button', { name: '→', exact: true }).click(); await page.screenshot({ path: 'test-results/phase4-stairs-preview.png' }); await page.getByRole('button', { name: '設置を確定' }).click();
-  const doc = await saved(page), root = doc.facilities[0].floorplan!; expect(root.connections![0].stairKind).toBe('steep'); expect(Object.values(root.floors).filter(isHole)).toHaveLength(32);
-  await stairs.click(); await clickCell(page, 11, 5); await page.getByRole('button', { name: '→', exact: true }).click(); await expect(page.getByRole('button', { name: '設置を確定' })).toBeDisabled(); expect(await saved(page)).toEqual(doc); await page.keyboard.press('Escape'); await expect(page.getByRole('button', { name: '設置を確定' })).toHaveCount(0);
+  const initial = documentWithPlan(); await open(page, initial); const stairs = page.getByRole('button', { name: '階段を置く', exact: true }); await stairs.click();
+  await drag(page,[5,5],[7,5]); await page.screenshot({path:'test-results/phase4-stairs-preview.png'});await page.getByRole('button',{name:'設置を確定'}).click();
+  const doc=await saved(page),root=doc.facilities[0].floorplan!;expect(root.connections![0].stairKind).toBe('steep');expect(Object.values(root.floors).filter(isHole)).toHaveLength(32);
+  await stairs.click();await drag(page,[11,5],[13,5]);await expect(page.getByRole('button',{name:'設置を確定'})).toBeDisabled();expect(await saved(page)).toEqual(doc);await page.keyboard.press('Escape');await expect(page.getByRole('button',{name:'設置を確定'})).toHaveCount(0);
   /** 穴のセルを数える。@param floor 床材 @returns 穴か */
   function isHole(floor: string | undefined): boolean { return floor === 'hole'; }
 }
 test('梯子から地下を解放・掘削と消去制約・保存・撤去・Undo／Redo', workflow);
-test('未建築と範囲外の接続拒否・長押しで急階段・キャンセル', placement);
+test('未建築と範囲外の接続拒否・ドラッグで2m階段・キャンセル', placement);
 
 /** 複数接続の一つだけを撤去し、地下側消しゴムの最後の撤去は確認する。@param fixture 画面 @returns 完了 */
 async function multipleConnections({ page }: { page: Page }): Promise<void> {
   await open(page, documentWithPlan()); await page.getByRole('button', { name: '梯子を置く' }).click();
-  await clickCell(page, 5, 5); await page.getByRole('button', { name: '↓', exact: true }).click(); await page.getByRole('button', { name: '設置を確定' }).click();
-  await clickCell(page, 7, 5); await page.getByRole('button', { name: '設置を確定' }).click(); const both = await saved(page);
+  await drag(page,[5,5],[6,5]); await page.getByRole('button', { name: '設置を確定' }).click();
+  await drag(page,[7,5],[8,5]); await page.getByRole('button', { name: '設置を確定' }).click(); const both = await saved(page);
   await page.getByRole('button', { name: '選択・編集', exact: true }).click(); await clickCell(page, 5, 5); await page.getByRole('button', { name: '接続を撤去' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0); const single = await saved(page); expect(single.facilities[0].floorplan!.connections).toHaveLength(1); expect(single.facilities[0].floorplan!.basement).toEqual(both.facilities[0].floorplan!.basement);
   await page.getByRole('button', { name: '地下1階', exact: true }).click(); await erase(page, 'connections'); await clickCell(page, 7, 5); await page.getByRole('dialog').getByRole('button', { name: 'キャンセル' }).click(); expect(await saved(page)).toEqual(single);
@@ -145,24 +150,20 @@ test('地下の敷地境界・1階壁の初期透過表示と切り替え・参�
 /** 半幅のメニュー、隣接する逆向き階段、梯子の保存と再読込を確認する。@param fixture 画面 @returns 完了 */
 async function halfWidthWorkflow({ page }: { page: Page }): Promise<void> {
   await open(page, documentWithPlan());
-  const stairs = page.getByRole('button', { name: '階段を置く', exact: true });
-  await stairs.focus(); await stairs.press('ArrowDown');
-  await page.getByRole('menuitemradio', { name: '標準（3セル）・半（0.5m）', exact: true }).click();
-  await clickCell(page, 5, 5); await page.getByRole('button', { name: '↓', exact: true }).click(); await page.getByRole('button', { name: '設置を確定' }).click();
-  await stairs.click(); await clickCell(page, 4.5, 7); await page.getByRole('button', { name: '↑', exact: true }).click(); await page.getByRole('button', { name: '設置を確定' }).click();
-  const ladder = page.getByRole('button', { name: '梯子を置く', exact: true }); await ladder.focus(); await ladder.press('ArrowDown');
-  await page.getByRole('menuitemradio', { name: '半（0.5m）', exact: true }).click(); await clickCell(page, 7, 5); await page.getByRole('button', { name: '設置を確定' }).click();
+  const stairs=page.getByRole('button',{name:'階段を置く',exact:true});await stairs.click();await page.getByLabel('配置幅（m）',{exact:true}).selectOption('0.5');await drag(page,[5.25,5],[5.25,8]);await page.getByRole('button',{name:'設置を確定'}).click();
+  await stairs.click();await drag(page,[4.75,7],[4.75,4]);await page.getByRole('button',{name:'設置を確定'}).click();
+  const ladder=page.getByRole('button',{name:'梯子を置く',exact:true});await ladder.click();await page.getByLabel('配置幅（m）',{exact:true}).selectOption('0.5');await drag(page,[7,5],[8,5]);await page.getByRole('button',{name:'設置を確定'}).click();
   const doc = await saved(page), root = doc.facilities[0].floorplan!;
   expect(root.connections).toHaveLength(3); for (const c of root.connections!) expect(c.width).toBe(0.5);
-  expect(Object.values(root.floors).filter(isHole)).toHaveLength(56);
+  expect(Object.values(root.floors).filter(isHole)).toHaveLength(52);
   /** 穴の床を数える。@param floor 床材 @returns 穴か */
   function isHole(floor: unknown): boolean { return floor === 'hole'; }
   await page.screenshot({ path: 'test-results/phase4-half-width.png' });
   await open(page, doc); expect(await saved(page)).toEqual(doc);
   for (const division of [1, 2] as const) {
     const initial = documentWithPlan(); initial.facilities[0].floorplan = changePlanDivision(initial.facilities[0].floorplan!, division); await open(page, initial);
-    await ladder.focus(); await ladder.press('ArrowDown'); const half = page.getByRole('menuitemradio', { name: '半（0.5m）', exact: true });
-    if (division === 1) await expect(half).toBeDisabled(); else await expect(half).toBeEnabled(); await page.keyboard.press('Escape');
+    await ladder.click();const options=page.getByLabel('配置幅（m）',{exact:true}).locator('option');await expect(options).toHaveCount(division);if(division===1)await expect(options).toHaveText(['1']);else await expect(options).toHaveText(['0.5','1']);
+
   }
 }
 test('半幅の逆向き階段を隣接配置・半幅梯子・保存と再読込', halfWidthWorkflow);

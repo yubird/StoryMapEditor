@@ -1,3 +1,4 @@
+import { selectFacility } from './helpers/canvas.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { readFile } from 'node:fs/promises';
@@ -12,7 +13,7 @@ import { key, point, position, rectangle } from '../src/utils/grid.ts';
 import type { MapDocument, NameRange } from '../src/models/map.ts';
 
 /** 保存結果を読む。@param page 画面 @returns 文書 */
-async function saved(page: Page): Promise<MapDocument> { const pending = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); return parseDocument(gunzipSync(await readFile((await (await pending).path())!)).toString()); }
+async function saved(page: Page): Promise<MapDocument> { const pending = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const doc = parseDocument(gunzipSync(await readFile((await (await pending).path())!)).toString()); delete doc.viewport; return doc; }
 /** Shiftを使わず1分割セルずつ移動でき、Undoできることを確認する。@param fixture 画面 @returns 完了 */
 async function moving({ page }: { page: Page }): Promise<void> {
   for (const mode of ['map-facility', 'map-station', 'map-label', 'plan-furniture', 'plan-landscape', 'plan-station', 'plan-label']) {
@@ -23,9 +24,9 @@ async function moving({ page }: { page: Page }): Promise<void> {
     if (mode === 'plan-station') { for (let y = 16; y < 24; y++) for (let x = 16; x < 24; x++) plan.tracks[key(x, y)] = { kind: 'single' }; addFacility(landscape(plan), 4, 4, 'station'); }
     if (mode === 'plan-furniture' || mode === 'plan-landscape') { const item = makeObject(mode === 'plan-furniture' ? 'furniture' : 'landscape', 4, 4, 4); applyPalette(doc, 'floorplan', item, 'standard'); plan.objects.push(item); if (item.kind === 'furniture') for (const value of plan.site) plan.floors[value] = 'wood'; }
     await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'move.storymap', mimeType: 'application/x-storymap', buffer: gzipSync(JSON.stringify(doc)) }); await expect(page.locator('#status')).toContainText('読み込みました');
-    if (floor) { await page.locator('#objects').selectOption(`facility:${facility.id}`); await page.getByRole('button', { name: '間取りの編集', exact: true }).click(); }
+    if (floor) { await selectFacility(page, facility); await page.getByRole('button', { name: '間取りの編集', exact: true }).click(); }
     await page.locator('#stage').evaluate(/** 原点へ戻す。@param stage 領域 @param margin 余白 @returns なし */ (stage, margin) => { stage.scrollLeft = margin; stage.scrollTop = margin; }, VIEW_MARGIN);
-    const box = (await page.locator('#map-canvas').boundingBox())!, start = floor || labelMode ? 18.5 : 10.5;
+    const box = (await page.locator('#map-canvas').boundingBox())!, start = labelMode ? 18.5 : floor ? 17.2 : 9.2;
     await page.mouse.move(box.x + 32 + start * 8, box.y + 32 + start * 8); await page.mouse.down(); await page.mouse.move(box.x + 32 + (start + 1) * 8, box.y + 32 + (start + 1) * 8, { steps: 4 }); await page.mouse.up();
     const result = await saved(page);
     if (labelMode) { const moved = floor ? result.facilities[0].floorplan!.labels![0] : result.labels[0]; expect(moved.cells).toContain('17,17'); expect(moved.cells).toContain('20,20'); expect(position(moved.label, 4)).toEqual({ x: 19, y: 19 }); }

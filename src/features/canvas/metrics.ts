@@ -6,7 +6,8 @@ export const CANVAS_METRICS = {
   zoom: { min: .002, max: 3 },
   stroke: { gridPx: 1, outlinePx: 1.5, textPx: 3, terrainMinPx: .5, cellBleedPx: .25 },
   text: { minVisiblePx: 7, paddingPx: 4, subtitleRatio: .6, subtitleStrokeMinPx: 1, subtitleStrokeMaxPx: 3, subtitleStrokeDivisor: 6, objectStrokeMinPx: 1, objectStrokeDivisor: 8 },
-  wall: { thicknessMeters: 6 / 32, borderBasePx: 1, minHitRadiusPx: 7, hitPaddingPx: 4, snapPx: 8, maxSnapMeters: .25 },
+  wall: { fillColor: '#6f9fc9', borderColor: '#171b20', thicknessMeters: 6 / 32, borderBasePx: 1, minHitRadiusPx: 7, hitPaddingPx: 4, snapPx: 8, maxSnapMeters: .25 },
+  objectSnap: { snapPx: 8, maxSnapMeters: .25, gridRoundingCells: .5 },
   handles: { resize: { sizePx: 10, paddingPx: 5 }, fixture: { sizePx: 8, paddingPx: 3 }, wallStart: { sizePx: 6, paddingPx: 0 } },
   entrance: { radiusBasePx: 8, numberBasePx: 8, minStrokePx: .75, minHitRadiusPx: 6, hitPaddingPx: 2 },
   direction: { radiusBasePx: 6, minRadiusPx: 3, placementRadiusBasePx: 6.75, minHitRadiusPx: 6, hitPaddingBasePx: 1, minStrokePx: 1.5, strokeBasePx: 32 / 24, selectionRadiusBasePx: 8, selectionMinRadiusPx: 6, selectionPaddingPx: 3, gapBasePx: 4, minGapPx: 4, warningBasePx: 13, warningMinPx: 10 },
@@ -64,4 +65,9 @@ export function canvasBufferSize(width: number, height: number, dpr: number) { c
 /** PNGを上限画素内へ収める。操作画面のズームとは独立する。@param cols 基準列数 @param rows 基準行数 @param detail 原寸詳細出力か @returns 基準セル当たりのPNG画素数 */
 export function exportScale(cols: number, rows: number, detail = false): number {
   const m = CANVAS_METRICS.export; return detail ? CANVAS_METRICS.baseCellPx : Math.min(CANVAS_METRICS.baseCellPx, m.maxImagePx / cols, (m.maxImagePx - m.footerPx) / rows);
+}
+
+/** 設置物同士の吸着距離を分割座標で求める。小数位置をグリッドへ丸める誤差を拡大時も補正できる。@param scale 1mのCSS画素数 @param division 分割数 @returns 分割セル単位の吸着距離 */
+export function objectSnapDistance(scale: number, division: number): number {
+  const m = CANVAS_METRICS.objectSnap; return Math.max(m.gridRoundingCells, Math.min(m.maxSnapMeters, m.snapPx / scale) * division);
 }

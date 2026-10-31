@@ -60,17 +60,17 @@ function rejection():void{
 test('寝室と押入れを一部屋として認識し内部壁・建具と補足を移動コピーする',composite);
 test('複合部屋の重複・不完全な選択・外周開放を検証する',rejection);
 
-/** 保存だけで端数を切り捨て、未調整位置は名称範囲と同じ中央を基準にする。@param なし @returns 検証完了 */
+/** 保存・表示とも小数位置を保持し、未調整位置は名称範囲と同じ中央を基準にする。@param なし @returns 検証完了 */
 async function normalizeLabels():Promise<void>{
   const {doc,plan,bedroom,closet}=setup(),room=registerRoomCells(plan,[...bedroom,...closet],'寝室');
   assert.deepEqual(roomLabelPosition(room,4),{x:10,y:10});
   room.label=point(10.75,11.25,4);room.fontSize=42;
   const before=structuredClone(doc),saved=await decodeProject(await encodeProject(doc));
-  assert.deepEqual(position(saved.facilities[0].floorplan!.rooms[0].label!,4),{x:10,y:11});
+  assert.deepEqual(position(saved.facilities[0].floorplan!.rooms[0].label!,4),{x:10.75,y:11.25});
   assert.equal(saved.facilities[0].floorplan!.rooms[0].fontSize,42);assert.deepEqual(doc,before);
   assert.deepEqual(await decodeProject(await encodeProject(saved)),saved);
   const nested=structuredClone(plan);nested.basement={...structuredClone(plan),level:'地下1階'};nested.upperFloors=[{...structuredClone(plan),level:'2階'}];
   const normalized=normalizeRoomLabels(nested);
-  for(const floor of [normalized,normalized.basement!,normalized.upperFloors![0]])assert.deepEqual(position(floor.rooms[0].label!,4),{x:10,y:11});
+  for(const floor of [normalized,normalized.basement!,normalized.upperFloors![0]])assert.deepEqual(position(floor.rooms[0].label!,4),{x:10.75,y:11.25});
 }
-test('部屋の文字位置は名称範囲と同じ中央算出を使い保存時に全階で端数切捨て',normalizeLabels);
+test('部屋の文字位置は名称範囲と同じ中央算出を使い表示・保存時に全階で小数位置を保持',normalizeLabels);

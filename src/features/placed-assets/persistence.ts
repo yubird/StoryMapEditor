@@ -1,3 +1,4 @@
+import { MIN_FONT_SIZE } from '../labels/defaults.ts';
 import { readSubtitle } from '../labels/subtitle.ts';
 import { readWriting } from '../labels/writing.ts';
 import type { CellKey, Edge, Facility, FacilityEntrance, GridPoint, MapDocument } from '../../models/map.ts';
@@ -46,13 +47,13 @@ function readEntrances(value: unknown, facility: Facility, n: number): FacilityE
   }
   return result;
 }
-/** 施設・駅の共通形状データを検証する。間取りの読み込みは呼び出し側が行う。@param value 保存値 @param doc 描画領域 @returns 配置アセット */
-export function parsePlacedAsset(value: unknown, doc: Pick<MapDocument, 'cols' | 'rows' | 'division'>): Facility {
+/** 施設・駅の共通形状データを検証する。間取りの読み込みは呼び出し側が行う。@param value 保存値 @param doc 描画領域 @param scope マップまたは間取りの文字サイズ制限 @returns 配置アセット */
+export function parsePlacedAsset(value: unknown, doc: Pick<MapDocument, 'cols' | 'rows' | 'division'>, scope:'map'|'floorplan'='map'): Facility {
   const f = object(value), origin = readPoint(f.origin, doc), cells = readCells(f.cells, doc, true);
   if (typeof f.appeared !== 'boolean') throw new Error('施設の状態が不正です。');
   if (f.kind !== 'facility' && f.kind !== 'station') throw new Error('施設の種類が不正です。');
   for (const value of cells) { const p = cell(value); integer(origin.X * doc.division + origin.SX + p.x, 0, doc.cols * doc.division - 1); integer(origin.Y * doc.division + origin.SY + p.y, 0, doc.rows * doc.division - 1); }
-  const facility: Facility = { ...readSubtitle(f.subtitle), ...readWriting(f.writing), id: text(f.id), kind: f.kind, name: text(f.name), origin, cells, appeared: f.appeared, label: readPoint(f.label, doc, true), fontSize: integer(f.fontSize, 8, 72), entrances: [] };
+  const facility: Facility = { ...readSubtitle(f.subtitle), ...readWriting(f.writing), id: text(f.id), kind: f.kind, name: text(f.name), origin, cells, appeared: f.appeared, label: readPoint(f.label, doc, true), fontSize: integer(f.fontSize, MIN_FONT_SIZE[scope], 72), entrances: [] };
   if (f.paletteId !== undefined) { if (typeof f.paletteId !== 'string' || !f.paletteId || typeof f.fillColor !== 'string' || !/^#[0-9a-f]{6}$/i.test(f.fillColor)) throw new Error('施設のパレット参照が不正です。'); facility.paletteId = f.paletteId; facility.fillColor = f.fillColor; }
   facility.entrances = readEntrances(f.entrances, facility, doc.division); return facility;
 }

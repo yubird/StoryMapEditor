@@ -30,10 +30,10 @@ export function fixtureInspector(parent: HTMLElement, fixture: PlanFixture, chan
     const openings: Array<[string,string,boolean]> = []; for (const cm of [30,60,120]) openings.push([String(cm),`${cm}cm`,cm+fixture.sillHeightCm!>220]);
     select('床からの高さ（開口下端）',String(fixture.sillHeightCm),heights,sill);
     select('開口高さ',String(fixture.openingHeightCm),openings,opening);
-    const label=document.createElement('label'),checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.checked=fixture.shutters!;checkbox.setAttribute('aria-label','雨戸あり');
-    /** 雨戸の有無を変える。@param なし @returns なし */
+    const label=document.createElement('label'),checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.checked=fixture.shutters!;checkbox.setAttribute('aria-label','閉鎖用の板戸あり');
+    /** 閉鎖用の板戸の有無を変える。@param なし @returns なし */
     function shutters():void { change({...fixture,shutters:checkbox.checked}); }
-    checkbox.addEventListener('change',shutters);label.append(checkbox,'雨戸あり');parent.append(label);
-    const hint=document.createElement('p');hint.className='hint';hint.textContent=`窓上端：床から${fixture.sillHeightCm!+fixture.openingHeightCm!}cm（上限220cm）。雨戸の開閉機構は管理しません。`;parent.append(hint);
+    checkbox.addEventListener('change',shutters);label.append(checkbox,'閉鎖用の板戸あり');parent.append(label);
+    const hint=document.createElement('p');hint.className='hint';hint.textContent=`窓上端：床から${fixture.sillHeightCm!+fixture.openingHeightCm!}cm（上限220cm）。板戸の開閉状態は管理しません。`;parent.append(hint);
   }
 }

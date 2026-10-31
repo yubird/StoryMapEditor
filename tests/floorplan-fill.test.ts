@@ -35,3 +35,14 @@ function boundaries(): void {
 
 }
 test('間取りの塗りつぶしは壁・塀とクリック位置の素材境界で止まる', boundaries);
+
+/** 整数・半セル柱の下も床材の連続範囲に含める。@param なし @returns なし */
+function pillarsDoNotSplit():void {
+ const doc=createDocument(),facility=addFacility(doc,2,2),plan=createFloorplan(doc,facility,false);plan.site=[];plan.floors={};plan.walls=[];
+ for(let y=8;y<24;y++)for(let x=8;x<10;x++){const at=`${x},${y}` as const;plan.site.push(at);plan.floors[at]='wood';}
+ for(const origin of [point(8,15,4),point(8.5,15.5,4)]){
+  plan.pillars=[{id:'pillar',origin,width:1,height:1}];
+  const expected=new Set(plan.site);assert.deepEqual(new Set(floorplanFill(plan,{x:8,y:10},'floor-wood',true)),expected);assert.deepEqual(new Set(floorplanFill(plan,{x:9,y:20},'floor-wood',true)),expected);assert.deepEqual(new Set(floorplanFill(plan,{x:8,y:15},'floor-wood',true)),expected);
+ }
+}
+test('柱は整数配置・半セル配置とも床材の選択と塗りつぶしを分断しない',pillarsDoNotSplit);

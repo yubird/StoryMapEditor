@@ -3,7 +3,7 @@ import { key, position } from '../../utils/grid.ts';
 import type { Floorplan, PlanWall } from './model.ts';
 
 /** 線の全区間が敷地内または境界上にあるか調べる。@param wall 壁・塀 @param division 分割数 @param site 敷地セル @returns 配置可能か */
-export function lineInsideSite(wall: PlanWall, division: number, site: Set<CellKey>): boolean {
+export function lineInsideSite(wall: PlanWall, division: number, site: ReadonlySet<CellKey>): boolean {
   const a = position(wall.start, division), b = position(wall.end, division);
   if (a.x !== b.x && a.y !== b.y) return false;
   if (a.y === b.y) {

@@ -1,10 +1,11 @@
+import { snapObject } from '../src/features/placed-assets/object-snap.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CANVAS_METRICS, cellPixels, scaledPixels, gridPixels, pixelsToGrid, fontGridSize, wallMetrics, handleMetrics, handleHit, entranceMetrics, directionMetrics, canvasOrigin, canvasToGrid, canvasBufferSize, exportScale } from '../src/features/canvas/metrics.ts';
 import { createDocument, addFacility } from '../src/features/map/document.ts';
 import { createFloorplan } from '../src/features/floorplan/document.ts';
 import { makeObject } from '../src/features/placed-assets/objects.ts';
-import { objectOverlapsWall, snapObjectToWalls } from '../src/features/placed-assets/object-wall-snap.ts';
+import { objectOverlapsWall } from '../src/features/placed-assets/object-wall-snap.ts';
 import { point, position, rectangle } from '../src/utils/grid.ts';
 
 /** 倍率・分割・DPRを変えても図面座標と文字の図面寸法が変わらない。@param なし @returns なし */
@@ -27,7 +28,7 @@ function wallInvariant(): void {
     const scale = cellPixels(zoom), m = wallMetrics(scale, n), doc = createDocument(), facility = addFacility(doc, 2, 2), plan = createFloorplan(doc, facility, false, n);
     plan.site = rectangle({ x: 0, y: 0 }, { x: 16*n-1, y: 16*n-1 }); for (const at of plan.site) plan.floors[at] = 'wood';
     plan.walls = [{ id: 'wall', kind: 'wall', start: point(3*n, 2*n, n), end: point(3*n, 6*n, n) }];
-    const snapped = snapObjectToWalls(plan, makeObject('furniture', 3, 3, n), scale);
+    const snapped = snapObject(plan, makeObject('furniture', 3, 3, n), scale);
     assert.ok(m.hitRadiusPx > m.widthPx / 2); assert.ok(m.snapCells >= m.halfCells); assert.ok(m.insidePx > 0);
     assert.equal(position(snapped.origin, n).x / n, 3 + CANVAS_METRICS.wall.thicknessMeters / 2); assert.equal(objectOverlapsWall(plan, snapped), false);
   }

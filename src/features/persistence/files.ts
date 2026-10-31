@@ -66,7 +66,7 @@ export function parseDocument(source: string): MapDocument {
   }
   for (const [value, direction] of Object.entries(object(raw.stairs))) {
     const at = readCells([value], doc)[0];
-    if ((direction !== 'horizontal' && direction !== 'vertical') || !supportsStairs(doc.paint[at])) throw new Error('階段の向き・下地が不正です。');
+    if ((direction !== 'horizontal' && direction !== 'vertical') || !supportsStairs(doc.paint[at])) throw new Error('段差の向き・下地が不正です。');
     doc.stairs[at] = direction;
   }
   if (!Array.isArray(raw.facilities) || !Array.isArray(raw.labels)) throw new Error('アセット一覧が不正です。');

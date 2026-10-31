@@ -1,3 +1,4 @@
+import { selectCanvasAt } from './helpers/canvas.ts';
 import { parseDocument } from '../src/features/persistence/files.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { gzipSync, gunzipSync } from 'node:zlib';
@@ -32,7 +33,7 @@ async function workflow(page: Page, mode: 'map' | 'plan'): Promise<void> {
   await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'appearance.storymap', mimeType: 'application/x-storymap', buffer: gzipSync(JSON.stringify(doc)) }); await expect(page.locator('#status')).toContainText('読み込みました');
   if (mode === 'plan') { await page.locator('#map-canvas').click({ position: { x: 110, y: 110 }, button: 'right' }); await page.locator('#context').getByRole('button', { name: '間取りの編集', exact: true }).click(); }
   const original = await pixel(page);
-  await page.locator('#objects').selectOption('label:district'); await page.getByRole('button', { name: '名称を設定', exact: true }).click();
+  await selectCanvasAt(page, { x: 4, y: 5 }); await page.getByRole('button', { name: '名称を設定', exact: true }).click();
   const nameInput = page.getByRole('dialog').getByLabel('名称', { exact: true });
   await page.getByRole('dialog').getByRole('button', { name: '赤', exact: true }).click(); await expect(nameInput).toHaveValue('鍛冶屋街');
   await nameInput.fill(''); await page.getByRole('dialog').getByRole('button', { name: '赤', exact: true }).click(); await expect(nameInput).toHaveValue('赤');
@@ -43,10 +44,10 @@ async function workflow(page: Page, mode: 'map' | 'plan'): Promise<void> {
   await page.getByLabel('範囲を常に表示', { exact: true }).check(); await page.getByRole('dialog').getByRole('button', { name: '赤', exact: true }).click(); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
   await page.getByRole('button', { name: '選択・編集', exact: true }).click(); const translucent = await pixel(page); expect(translucent[0]).toBe(255); expect(translucent[1]).toBeLessThan(original[1]); expect(translucent[1]).toBeGreaterThan(100);
   let result = await saved(page); expect(labels(result)[0]).toMatchObject({ showRange: true, fillColor: '#ff0000', translucent: true }); expect(result.objectColors).toEqual([]);
-  await page.locator('#objects').selectOption('label:district'); await page.getByRole('button', { name: '名称を設定', exact: true }).click(); await expect(page.getByRole('dialog').getByRole('button', { name: '赤', exact: true })).toBeVisible(); await page.getByLabel('半透明', { exact: true }).uncheck(); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
+  await selectCanvasAt(page, { x: 4, y: 5 }); await page.getByRole('button', { name: '名称を設定', exact: true }).click(); await expect(page.getByRole('dialog').getByRole('button', { name: '赤', exact: true })).toBeVisible(); await page.getByLabel('半透明', { exact: true }).uncheck(); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
   await page.getByRole('button', { name: '選択・編集', exact: true }).click(); expect(await pixel(page)).toEqual([255, 0, 0]);
   await page.locator('#undo').click(); expect(await pixel(page)).toEqual(translucent); await page.locator('#redo').click(); expect(await pixel(page)).toEqual([255, 0, 0]);
-  await page.locator('#objects').selectOption('label:district'); await page.getByRole('button', { name: '名称を設定', exact: true }).click(); await page.getByLabel('範囲を常に表示', { exact: true }).uncheck(); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
+  await selectCanvasAt(page, { x: 4, y: 5 }); await page.getByRole('button', { name: '名称を設定', exact: true }).click(); await page.getByLabel('範囲を常に表示', { exact: true }).uncheck(); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
   await page.getByRole('button', { name: '選択・編集', exact: true }).click(); expect(await pixel(page)).toEqual(original); await page.locator('#undo').click(); expect(await pixel(page)).toEqual([255, 0, 0]);
   result = await saved(page); await page.screenshot({ path: `test-results/range-appearance-${mode}.png` });
   const pending = page.waitForEvent('download'); await page.getByRole('button', { name: 'PNG出力', exact: true }).click();

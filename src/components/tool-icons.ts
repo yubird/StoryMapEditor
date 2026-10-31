@@ -6,7 +6,7 @@ const badges: Record<string, string> = { fill: '埋', road: '主', street: '副'
 const icons: Record<string, string> = {
   route: 'route', select: 'pointer', erase: 'eraser', room: 'square-dashed', cut: 'scissors', 'plan-connect': 'link',
   road: 'road', street: 'road', water: 'droplet', forest: 'trees', earth: 'grain', gravel: 'grain', furniture: 'layout-grid', landscape: 'plant', stone: 'wall',
-  direction: 'route', 'track-point': 'track', track: 'track', 'track-double': 'track', stairs: 'stairs', facility: 'building-community', station: 'train',
+  direction: 'route', 'track-point': 'track', track: 'track', 'track-double': 'track', stairs: 'terrain-step', facility: 'building-community', station: 'train',
   dig: 'shovel', fill: 'shovel', ladder: 'ladder', 'level-stairs': 'stairs', site: 'border-outer', 'floor-wood': 'texture', 'floor-tatami': 'border-all', 'floor-earth': 'grain', 'floor-stone': 'wall', walkable: 'walk',
   wall: 'border-outer', fence: 'fence', door: 'door', window: 'window',
   name: 'square-dashed', 'name-brush': 'brush', 'make-name': 'tag', 'clear-range': 'x', 'plan-make-name': 'tag', 'plan-clear-range': 'x',

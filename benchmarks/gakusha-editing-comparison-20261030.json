@@ -1,0 +1,74 @@
+{
+  "sameSource": true,
+  "sameTargets": true,
+  "sameCounts": true,
+  "rows": [
+    {
+      "name": "wall",
+      "phase": "down",
+      "beforeMs": 17.350000001490116,
+      "afterMs": 18.300000000745058,
+      "speedup": 0.9480874317368162
+    },
+    {
+      "name": "wall",
+      "phase": "move",
+      "beforeMs": 3.899999998509884,
+      "afterMs": 4.100000001490116,
+      "speedup": 0.951219511485965
+    },
+    {
+      "name": "wall",
+      "phase": "up",
+      "beforeMs": 1474.8500000014901,
+      "afterMs": 29.700000002980232,
+      "speedup": 49.6582491533164
+    },
+    {
+      "name": "furniture",
+      "phase": "down",
+      "beforeMs": 16.399999998509884,
+      "afterMs": 14.99999999627471,
+      "speedup": 1.0933333335055244
+    },
+    {
+      "name": "furniture",
+      "phase": "move",
+      "beforeMs": 8.200000002980232,
+      "afterMs": 6.100000001490116,
+      "speedup": 1.3442622952421517
+    },
+    {
+      "name": "furniture",
+      "phase": "up",
+      "beforeMs": 1037.9000000022352,
+      "afterMs": 32.30000000074506,
+      "speedup": 32.133126934312514
+    }
+  ],
+  "localValidation": {
+    "wall": {
+      "levels": [
+        1
+      ],
+      "objects": 0,
+      "pillars": 0,
+      "connections": 0,
+      "rooms": []
+    },
+    "furniture": {
+      "levels": [
+        1,
+        2
+      ],
+      "objects": 2,
+      "pillars": 1,
+      "connections": 1,
+      "rooms": [
+        "9a9c8a4c-6ec9-4499-bc4e-52000037765e",
+        "7636e432-ee74-401e-b645-1936bbb1bb25",
+        "129b4cce-82c3-48be-b29f-91eb1721c038"
+      ]
+    }
+  }
+}
