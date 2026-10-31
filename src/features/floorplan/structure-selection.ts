@@ -13,7 +13,7 @@ export interface StructureSelection {
   connections: string[];
   count: number;
 }
-/** 接続している壁・床材・階層接続を全階から認識する。@param root 1階 @param level クリックした階 @param at 分割セル位置 @param wallId クリックした壁ID @returns 構造選択、構造がなければnull */
+/** 塀を除き、接続している壁・床材・階層接続を全階から認識する。@param root 1階 @param level クリックした階 @param at 分割セル位置 @param wallId クリックした壁ID @returns 構造選択、構造がなければnull */
 export function selectStructure(root:Floorplan,level:number,at:Cell,wallId?:string,pillarId?:string):StructureSelection|null {
   const graph=new Map<string,Set<string>>(), n=root.division;
   /** グラフの節点を追加する。@param id 識別子 @returns なし */
@@ -32,6 +32,7 @@ export function selectStructure(root:Floorplan,level:number,at:Cell,wallId?:stri
       for(const [dx,dy]of [[1,0],[-1,0],[0,1],[0,-1]])linkCell(l,key(p.x+dx,p.y+dy),id);
     }
     for(const wall of plan.walls){
+      if(wall.kind==='fence')continue;
       const id=`${l}:w:${wall.id}`, a=position(wall.start,n), b=position(wall.end,n), dx=Math.sign(b.x-a.x),dy=Math.sign(b.y-a.y),length=Math.abs(b.x-a.x)+Math.abs(b.y-a.y);node(id);
       for(let i=0;i<=length;i++){const x=a.x+dx*i,y=a.y+dy*i,value=key(x,y),ids=vertices.get(value)??[];for(const other of ids)link(id,other);ids.push(id);vertices.set(value,ids);if(i===length)continue;
         const sides=dx?[key(Math.min(x,x+dx),y-1),key(Math.min(x,x+dx),y)]:[key(x-1,Math.min(y,y+dy)),key(x,Math.min(y,y+dy))];

@@ -1,5 +1,6 @@
+import {detectRoom} from '../src/features/floorplan/rooms.ts';
 import {createDocument,addFacility} from '../src/features/map/document.ts';
-import {createFloorplan} from '../src/features/floorplan/document.ts';
+import {createFloorplan,makeFixture} from '../src/features/floorplan/document.ts';
 import {point,rectangle} from '../src/utils/grid.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -49,3 +50,14 @@ function draftStructure():void {
  const next=placeStructure(root,selected,{x:32,y:32},false);assert.equal(next.walls.length,2);assert.equal(next.floors['40,40'],'wood');assert.equal(next.floors['48,40'],'tatami');assert.equal(next.floors['8,8'],undefined);assert.deepEqual(next.rooms,[]);
 }
 test('未閉塞・部屋未登録・異素材の床でも接続構造を選択して移動できる',draftStructure);
+
+/** 壁・床・柱に接する塀を経路にせず、移動削除でも塀と門を残す。@param なし @returns なし */
+function excludeFences():void{
+ const root=structureDocument().facilities[0].floorplan!,baseline=selectStructure(root,1,{x:10,y:10})!;
+ const fence={id:'bridge-fence',kind:'fence' as const,start:point(32,8,4),end:point(60,8,4)};root.walls.push(fence);root.fixtures.push(makeFixture(fence,4,'door',8,4));const gate=structuredClone(root.fixtures.at(-1)!);
+ for(const at of rectangle({x:44,y:7},{x:45,y:8}))root.floors[at]='wood';root.pillars!.push({id:'fence-pillar',origin:point(44,7,4),width:2,height:2});
+ const selected=selectStructure(root,1,{x:10,y:10})!;assert.deepEqual(selected,baseline);assert.equal(selectStructure(root,1,{x:44,y:8},fence.id),null);assert.equal(selectStructure(root,1,{x:62,y:10})!.levels[1].walls.includes('main-top'),false);
+ const moved=placeStructure(root,selected,{x:48,y:48},false),removed=deleteStructure(root,selected),copied=placeStructure(root,selected,{x:48,y:48},true);assert.equal(copied.walls.filter(/** 塀の複製数を数える。@param wall 壁・塀 @returns 塀か */wall=>wall.kind==='fence').length,1);assert.equal(copied.fixtures.filter(/** 塀上の戸を数える。@param fixture 建具 @returns 塀の戸か */fixture=>fixture.parentId===fence.id).length,1);for(const next of [moved,removed,copied]){assert.deepEqual(next.walls.find(/** 塀を探す。@param wall 壁・塀 @returns 対象か */wall=>wall.id===fence.id),fence);assert.deepEqual(next.fixtures.find(/** 門を探す。@param fixture 建具 @returns 対象か */fixture=>fixture.id===gate.id),gate);assert.equal(next.floors['60,8'],'stone');assert.ok(next.pillars!.some(/** 塀の柱が残るか見る。@param pillar 柱 @returns 対象か */pillar=>pillar.id==='fence-pillar'));}
+ const courtyard=structureDocument().facilities[0].floorplan!;for(const [id,a,b]of [['ft',[80,40],[88,40]],['fr',[88,40],[88,48]],['fb',[88,48],[80,48]],['fl',[80,48],[80,40]]]as[string,number[],number[]][])courtyard.walls.push({id,kind:'fence',start:point(a[0],a[1],4),end:point(b[0],b[1],4)});assert.equal(detectRoom(courtyard,{x:84,y:44})!.cells.length,64);
+}
+test('塀は壁・床・柱と接しても建物をつながず登録と移動削除に含めず部屋境界は維持する',excludeFences);

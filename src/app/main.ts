@@ -1,5 +1,6 @@
+import type {PlanPillar} from '../features/floorplan/pillars.ts';
 import { normalizeFurnitureNames } from '../features/placed-assets/name-history.ts';
-import { objectPasteCandidate, objectPasteIssue, drawObjectPasteGuide } from '../features/placed-assets/paste-preview.ts';
+import { objectPasteCandidate, objectPasteIssue, drawObjectPasteGuide, pillarPasteCandidate, pillarPasteIssue, drawPillarPasteGuide } from '../features/placed-assets/paste-preview.ts';
 import { drawBuildings } from '../features/floorplan/building-render.ts';
 import { reviewEditedBuildings } from '../features/floorplan/buildings.ts';
 import { floorAt, floorConnections, floorNumber } from '../features/floorplan/floors.ts';
@@ -124,10 +125,10 @@ class Editor {
   private history = new History();
   private floorplan = new FloorplanEditor({ document: this.document.bind(this), replace: this.replace.bind(this), commit: this.commit.bind(this), refresh: this.refreshFloorplan.bind(this), notify: this.message.bind(this), dialog: this.dialog, scale: this.scale.bind(this) });
   private lineBrush = new BrushLineTool(this.canvas, this.lineBrushContext.bind(this), this.lineBrushEligible.bind(this), this.render.bind(this));
-  private copied: { item: Facility | PlanObject; division: Division; meters: number; mode: 'map' | 'plan' } | null = null;
+  private copied: { item: Facility | PlanObject | PlanPillar; division: Division; meters: number; mode: 'map' | 'plan' } | null = null;
   private pastePending = false;
   private pasteGuidePointer:{clientX:number;clientY:number}|null=null;
-  private pastePreview:{item:PlanObject;issue:string|null}|null=null;
+  private pastePreview:{item:PlanObject|PlanPillar;issue:string|null}|null=null;
   private tool: Tool = 'select';
   private brushSize = 4;
   private selection: Selection = null;
@@ -316,24 +317,24 @@ class Editor {
       if (values) { const before = structuredClone(this.doc); this.doc.name = values.name; this.commit(before); }
     }
   }
-  /** 選択した家具・景観・施設・駅をコピー対象として取得する。@param なし @returns 対象 */
-  private copyTarget(): Facility | PlanObject | undefined {
+  /** 選択した家具・景観・施設・駅・柱をコピー対象として取得する。@param なし @returns 対象 */
+  private copyTarget(): Facility | PlanObject | PlanPillar | undefined {
     const plan = this.floorplan.plan(), selected = this.floorplan.selection;
-    if (plan) { if (selected?.kind === 'object') for (const item of plan.objects) { if (item.id === selected.id) return item; } if (selected?.kind === 'station') for (const item of plan.stations) { if (item.id === selected.id) return item; } return undefined; }
+    if (plan) { if(selected?.kind==='pillar')for(const item of plan.pillars??[])if(item.id===selected.id)return item; if (selected?.kind === 'object') for (const item of plan.objects) { if (item.id === selected.id) return item; } if (selected?.kind === 'station') for (const item of plan.stations) { if (item.id === selected.id) return item; } return undefined; }
     if (this.selection?.kind === 'facility') for (const item of this.doc.facilities) if (item.id === this.selection.id) return item; return undefined;
   }
   /** 対象を文書とは独立したアプリ内クリップボードへ保存する。@param なし @returns なし */
-  private copyPlaced(): void { this.cancelGesture(); const item = this.copyTarget(); if (!item) return; const plan = this.floorplan.plan(); this.copied = { item: structuredClone(item), division: plan?.division ?? this.doc.division, meters: plan ? 1 : this.doc.cellMeters, mode: plan ? 'plan' : 'map' }; this.message(`「${item.name}」をコピーしました。ペーストで配置先を指定できます。`); this.syncCommandState(); }
+  private copyPlaced(): void { this.cancelGesture(); const item = this.copyTarget(); if (!item) return; const plan = this.floorplan.plan(); this.copied = { item: structuredClone(item), division: plan?.division ?? this.doc.division, meters: plan ? 1 : this.doc.cellMeters, mode: plan ? 'plan' : 'map' }; this.message(`「${'name'in item?item.name:'柱'}」をコピーしました。ペーストで配置先を指定できます。`); this.syncCommandState(); }
   /** 現在のモードと縮尺でコピー内容を貼り付けられるか調べる。@param なし @returns 貼付可能か */
   private canPaste(): boolean { const plan = this.floorplan.plan(); return this.created && !!this.copied && this.copied.mode === (plan ? 'plan' : 'map') && this.copied.meters === (plan ? 1 : this.doc.cellMeters); }
   /** カーソル位置と同じ候補を作り配置可否を保持する。@param event 最新のポインタ、省略時は保持位置 @returns なし */
   private updatePastePreview(event?:MouseEvent):void{
     if(event)this.pasteGuidePointer={clientX:event.clientX,clientY:event.clientY};this.pastePreview=null;
     const pointer=this.pasteGuidePointer,plan=this.floorplan.plan(),source=this.copied;
-    if(!this.pastePending||!pointer||!plan||!source||!('color'in source.item)||!this.canPaste())return;
+    if(!this.pastePending||!pointer||!plan||!source||!('color'in source.item||'width'in source.item)||!this.canPaste())return;
     const rect=this.canvas.getBoundingClientRect(),x=pointer.clientX-rect.left,y=pointer.clientY-rect.top;if(x<CANVAS_METRICS.rulerPx||y<CANVAS_METRICS.rulerPx||x>=rect.width||y>=rect.height)return;
     const step=this.scale()/plan.division,at={x:(x+this.stage.scrollLeft-VIEW_MARGIN-CANVAS_METRICS.rulerPx)/step,y:(y+this.stage.scrollTop-VIEW_MARGIN-CANVAS_METRICS.rulerPx)/step};
-    try{const item=objectPasteCandidate(source.item,source.division,plan,at);this.pastePreview={item,issue:objectPasteIssue(this.floorplan.facility()!.floorplan!,plan,item)};}catch(error){this.message((error as Error).message,true);}
+    try{const root=this.floorplan.facility()!.floorplan!;if('width'in source.item){const item=pillarPasteCandidate(source.item,source.division,plan,at);this.pastePreview={item,issue:pillarPasteIssue(root,plan,item)};}else if('color'in source.item){const item=objectPasteCandidate(source.item,source.division,plan,at);this.pastePreview={item,issue:objectPasteIssue(root,plan,item)};}}catch(error){this.message((error as Error).message,true);}
   }
   /** キャンバスから離れたガイドを消す。@param なし @returns なし */
   private hidePasteGuide():void{this.pasteGuidePointer=null;this.pastePreview=null;element('#paste-guide-status').hidden=true;if(this.pastePending)this.requestRender();}
@@ -341,8 +342,8 @@ class Editor {
   private drawPasteGuide(ctx:CanvasRenderingContext2D):void{
     this.updatePastePreview();const preview=this.pastePreview,plan=this.floorplan.plan(),status=element('#paste-guide-status');
     status.hidden=!preview;if(!preview||!plan)return;
-    drawObjectPasteGuide(ctx,preview.item,plan.division,this.scale(),CANVAS_METRICS.rulerPx+VIEW_MARGIN-this.stage.scrollLeft,CANVAS_METRICS.rulerPx+VIEW_MARGIN-this.stage.scrollTop,!preview.issue);
-    const message=preview.issue?`${/重な|塞|柱|出口/.test(preview.issue)?'障害物があります。':'ここには配置できません。'}${preview.issue}`:'分割セル単位で配置 · クリックで確定 · Escapeでキャンセル';
+    if('width'in preview.item)drawPillarPasteGuide(ctx,preview.item,plan.division,this.scale(),CANVAS_METRICS.rulerPx+VIEW_MARGIN-this.stage.scrollLeft,CANVAS_METRICS.rulerPx+VIEW_MARGIN-this.stage.scrollTop,!preview.issue);else drawObjectPasteGuide(ctx,preview.item,plan.division,this.scale(),CANVAS_METRICS.rulerPx+VIEW_MARGIN-this.stage.scrollLeft,CANVAS_METRICS.rulerPx+VIEW_MARGIN-this.stage.scrollTop,!preview.issue);
+    const message=preview.issue?`${/重な|塞|柱|出口/.test(preview.issue)?'障害物があります。':'ここには配置できません。'}${preview.issue}`:`${'width'in preview.item?'半分割セル':'分割セル'}単位で配置 · クリックで確定 · Escapeでキャンセル`;
     if(status.textContent!==message)status.textContent=message;status.classList.toggle('invalid',!!preview.issue);status.dataset.valid=String(!preview.issue);const origin=position(preview.item.origin,plan.division);status.dataset.origin=`${origin.x},${origin.y}`;
   }
   /** 表示中の候補を同じ位置のまま確定する。@param event 配置クリック @returns なし */
@@ -350,12 +351,13 @@ class Editor {
     this.updatePastePreview(event);const preview=this.pastePreview,plan=this.floorplan.plan();if(!preview||!plan)return;
     if(preview.issue){this.message(`${/重な|塞|柱|出口/.test(preview.issue)?'障害物があります。':''}${preview.issue} 別の貼り付け先をクリックするか、Escapeで取り消してください。`,true);this.requestRender();return;}
     const before=structuredClone(this.doc),item=structuredClone(preview.item);
-    try{plan.objects.push(item);validateLevels(this.floorplan.facility()!.floorplan!);if(!this.doc.objectNames[item.kind].includes(item.name))this.doc.objectNames[item.kind].push(item.name);this.floorplan.selection={kind:'object',id:item.id};this.floorplan.tool='select';this.pastePending=false;this.pastePreview=null;this.canvas.focus();this.commit(before);this.message(`「${item.name}」を複製しました。`);}catch(error){this.doc=before;this.update();this.message((error as Error).message,true);}
+    try{if('width'in item){plan.pillars??=[];plan.pillars.push(item);this.floorplan.selection={kind:'pillar',id:item.id};}else{plan.objects.push(item);if(!this.doc.objectNames[item.kind].includes(item.name))this.doc.objectNames[item.kind].push(item.name);this.floorplan.selection={kind:'object',id:item.id};}validateLevels(this.floorplan.facility()!.floorplan!);this.floorplan.tool='select';this.pastePending=false;this.pastePreview=null;this.canvas.focus();this.commit(before);this.message(`「${'name'in item?item.name:'柱'}」を複製しました。`);}catch(error){this.doc=before;this.update();this.message((error as Error).message,true);}
   }
   /** クリックした原点へコピーを配置し、制約と履歴を確定する。@param event 配置クリック @returns なし */
   private pastePlaced(event: PointerEvent): void {
     if (!this.canPaste() || !this.copied) { this.pastePending = false; return; }
-    if(this.floorplan.plan()&&'color'in this.copied.item){this.pasteObjectPreview(event);return;}
+    if(this.floorplan.plan()&&('color'in this.copied.item||'width'in this.copied.item)){this.pasteObjectPreview(event);return;}
+    if('width'in this.copied.item)return;
     const plan = this.floorplan.plan(), view = plan ?? this.doc, rect = this.canvas.getBoundingClientRect(), step = this.scale() / view.division;
     if (event.clientX - rect.left < CANVAS_METRICS.rulerPx || event.clientY - rect.top < CANVAS_METRICS.rulerPx) return;
     const at = { x: Math.floor((event.clientX - rect.left + this.stage.scrollLeft - VIEW_MARGIN - CANVAS_METRICS.rulerPx) / step), y: Math.floor((event.clientY - rect.top + this.stage.scrollTop - VIEW_MARGIN - CANVAS_METRICS.rulerPx) / step) }, snap = event.shiftKey ? 1 : view.division, origin = { x: Math.floor(at.x / snap) * snap, y: Math.floor(at.y / snap) * snap };

@@ -115,7 +115,7 @@ function changedCells(old:Floorplan|undefined,next:Floorplan|undefined):Set<Cell
       for(const plan of [old,next]){if(!plan)continue;
         if(kind==='walls'||kind==='fixtures'){
           const source=kind==='walls'?id:plan.fixtures.find(/** 建具を照合する。@param item 建具 @returns 一致か */item=>item.id===id)?.parentId;
-          const wall=plan.walls.find(/** 壁を照合する。@param item 壁 @returns 一致か */item=>item.id===source);if(!wall)continue;
+          const wall=plan.walls.find(/** 壁を照合する。@param item 壁 @returns 一致か */item=>item.id===source);if(!wall||wall.kind==='fence')continue;
           const a=position(wall.start,plan.division),b=position(wall.end,plan.division),dx=Math.sign(b.x-a.x),dy=Math.sign(b.y-a.y),length=Math.abs(b.x-a.x)+Math.abs(b.y-a.y);
           for(let i=0;i<=length;i++){const x=a.x+dx*i,y=a.y+dy*i;for(const value of [key(x,y),key(x-1,y),key(x,y-1),key(x-1,y-1)])result.add(value);}
         }else if(kind==='pillars'){for(const item of plan.pillars??[])if(item.id===id)for(const value of pillarCells(item,plan.division))result.add(value);}

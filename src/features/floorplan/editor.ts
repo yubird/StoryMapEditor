@@ -1402,7 +1402,7 @@ ${formatRoomArea(this.editingFloor.cells.length, plan.division)}`; this.button(a
     if (this.selection.kind === 'station') { this.button(menu, 'plan-station-name', '名称を設定'); this.button(menu, 'plan-station-font', 'フォントサイズ'); this.button(menu, 'plan-station-shape', 'ブラシで形状を変更'); }
     if (this.selection.kind === 'label') this.button(menu, 'plan-edit-range', '名称範囲を編集');
     if (this.selection.kind === 'floor') this.button(menu, 'plan-floor-shape', 'ブラシで形状を変更');
-    if (this.selection.kind === 'object' || this.selection.kind === 'station') this.button(menu, 'copy', 'コピー');
+    if (this.selection.kind === 'object' || this.selection.kind === 'station' || this.selection.kind === 'pillar') this.button(menu, 'copy', 'コピー');
     this.button(menu, 'plan-delete', '削除'); menu.hidden = false;
     menu.style.left = `${Math.max(0, Math.min(event.clientX, window.innerWidth - menu.offsetWidth))}px`; menu.style.top = `${Math.max(0, Math.min(event.clientY, window.innerHeight - menu.offsetHeight))}px`;
   }
@@ -1504,6 +1504,6 @@ ${formatRoomArea(this.editingFloor.cells.length, plan.division)}`; this.button(a
     plan.pillars ??= []; const index = plan.pillars.findIndex(/** 編集元を探す。@param pillar 柱 @returns 同じ柱か */ pillar => pillar.id === g.pillar!.id); if (index < 0) plan.pillars.push(g.pillar!); else plan.pillars[index] = g.pillar!;
     try { validateLocalConstruction(this.facility()!.floorplan!,g.before.facilities.find(this.matchesActive.bind(this))!.floorplan!,floorNumber(plan),{pillars:[g.pillar!.id]}); } catch (error) { this.host.replace(g.before); this.host.refresh(); this.host.notify((error as Error).message, true); return; }
     if (!await this.confirmInvalidRooms(g.before)) return;
-    this.selection = { kind: 'pillar', id: g.pillar!.id }; if (g.mode === 'pillar-create') this.tool = 'select'; this.host.commit(g.before);
+    this.selection = { kind: 'pillar', id: g.pillar!.id }; this.host.commit(g.before);
   }
 }

@@ -7,7 +7,7 @@ import {deleteBuildingLevel,placeStructure,deleteStructure} from '../src/feature
 import {parseDocument} from '../src/features/persistence/files.ts';
 import {installConnection} from '../src/features/floorplan/levels.ts';
 import {floorAt} from '../src/features/floorplan/floors.ts';
-import {changePlanDivision,addPlanEdge,deletePlanLines} from '../src/features/floorplan/document.ts';
+import {changePlanDivision,addPlanEdge,deletePlanLines,makeFixture} from '../src/features/floorplan/document.ts';
 import {duplicatePlaced} from '../src/features/placed-assets/duplicate.ts';
 import {removeLayout} from '../src/features/floorplan/connection-layout.ts';
 import type {StructureSelection} from '../src/features/floorplan/structure-selection.ts';
@@ -83,3 +83,13 @@ function blankResizeReview():void{
  const expanded=structuredClone(after),axis=edge==='left'||edge==='right'?'x':'y',start=edge==='left'||edge==='top'?0:(axis==='x'?next.cols:next.rows)-2;deletePlanLines(next,axis,start,start+1);assert.equal(reviewEditedBuildings(expanded,after),false);assert.equal(next.buildings![0].needsReview,false);assert.equal(next.buildings![1].needsReview,true);assert.deepEqual(next.buildings![0],root.buildings![0]);}
 }
 test('空白の描画域を四辺で追加削除しても建物は要確認にならず既存の要確認も保持する',blankResizeReview);
+
+/** 塀とその戸だけの編集は接する建物を要確認にせず、壁への変更は検知する。@param なし @returns なし */
+function fenceReview():void{const before=structureDocument(),root=before.facilities[0].floorplan!;root.walls.push({id:'fence',kind:'fence',start:{X:8,Y:2,SX:0,SY:0},end:{X:15,Y:2,SX:0,SY:0}});register(root);for(const action of ['move','delete','gate']as const){const after=structuredClone(before),plan=after.facilities[0].floorplan!;if(action==='move')plan.walls.at(-1)!.end.X++;if(action==='delete')plan.walls.pop();if(action==='gate')plan.fixtures.push(makeFixture(plan.walls.at(-1)!,4,'door',1,4));assert.equal(reviewEditedBuildings(before,after),false);assert.equal(plan.buildings![0].needsReview,false);}const after=structuredClone(before);after.facilities[0].floorplan!.walls.at(-1)!.kind='wall';assert.equal(reviewEditedBuildings(before,after),true);}
+test('塀と塀上の戸の編集は建物を要確認にせず壁への変更は検知する',fenceReview);
+
+/** 塀でつながる登録建物同士を独立したまま再探索し保存する。@param なし @returns なし */
+function fenceRegistration():void{
+ const doc=structureDocument(),root=doc.facilities[0].floorplan!;root.walls.push({id:'bridge-fence',kind:'fence',start:{X:8,Y:2,SX:0,SY:0},end:{X:15,Y:2,SX:0,SY:0}});const first=register(root),second=register(root,'B',62,10);validateBuildingOverlap(root,second.selection,new Set([second.id]));const original=structuredClone(root.buildings);first.needsReview=true;second.needsReview=true;updateBuilding(root,'A');updateBuilding(root,'B');assert.deepEqual(root.buildings,original);assert.deepEqual(parseDocument(JSON.stringify(doc)).facilities[0].floorplan!.buildings,original);assert.equal(first.selection.levels[1].walls.includes('bridge-fence'),false);assert.equal(second.selection.levels[1].walls.includes('bridge-fence'),false);
+}
+test('塀だけで接続する二棟は登録・範囲更新で併合せず保存できる',fenceRegistration);
