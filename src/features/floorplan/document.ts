@@ -107,10 +107,16 @@ export function changePlanDivision(plan: Floorplan, n: Division): Floorplan {
   for (const label of next.labels ?? []) { const cells: Partial<Record<CellKey, string>> = {}; for (const at of label.cells) cells[at] = 'label'; label.cells = Object.keys(resampleEnvironment(cells, old, n)) as CellKey[]; label.label = convertPoint(label.label, old, n, false); }
   if (plan.upperFloors) { next.upperFloors = []; for (const floor of plan.upperFloors) next.upperFloors.push(changePlanDivision(floor, n)); }
   if (plan.basement) next.basement = changePlanDivision(plan.basement, n);
+  for(const building of next.buildings??[]){const ratio=n/old;building.anchor={x:building.anchor.x*ratio,y:building.anchor.y*ratio};building.label={x:building.label.x*ratio,y:building.label.y*ratio};building.needsReview=true;
+    for(const part of Object.values(building.selection.levels))for(const kind of ['floors','site'] as const){const source:Partial<Record<CellKey,string>>={};for(const at of part[kind])source[at]='registered';part[kind]=Object.keys(resampleEnvironment(source,old,n)) as CellKey[];}
+  }
   next.division = n; refreshPlanEntrances(next); return next;
 }
 /** 行列変更に合わせてセル・壁・接続位置を移す。@param plan 間取り @param axis 軸 @param threshold 移動開始m @param delta 移動量m @returns なし */
 function shiftPlan(plan: Floorplan, axis: 'x' | 'y', threshold: number, delta: number): void {
+  for(const building of plan.buildings??[]){for(const at of [building.anchor,building.label])if(at[axis]>=threshold*plan.division)at[axis]+=delta*plan.division;
+    for(const part of Object.values(building.selection.levels))for(const kind of ['floors','site'] as const){const values:CellKey[]=[];for(const value of part[kind]){const at=cell(value);if(at[axis]>=threshold*plan.division)at[axis]+=delta*plan.division;values.push(key(at.x,at.y));}part[kind]=values;}
+  }
   for (const floor of plan.upperFloors ?? []) shiftPlan(floor, axis, threshold, delta);
   for (const label of plan.labels ?? []) { const cells: CellKey[] = []; for (const value of label.cells) { const at = cell(value); if (at[axis] >= threshold * plan.division) at[axis] += delta * plan.division; cells.push(key(at.x, at.y)); } label.cells = cells; const at = position(label.label, plan.division); if (at[axis] >= threshold * plan.division) at[axis] += delta * plan.division; label.label = point(at.x, at.y, plan.division); }
   if (plan.basement) shiftPlan(plan.basement, axis, threshold, delta);

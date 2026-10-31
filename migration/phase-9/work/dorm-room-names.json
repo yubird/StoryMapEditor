@@ -1,0 +1,529 @@
+{
+  "source": "migration/phase-8/source/region-map-2026-10-13-coordinates.xlsx",
+  "target": "migration/phase-9/岡山城下.storymap",
+  "backup": "migration/phase-9/backup/岡山城下-before-dorm-room-names-20261031-202628-847969.storymap",
+  "backupSha256": "4e2f3940b4c849e523741e9ea358395440245fb13c1c3802f0afc6a5fd8fdb40",
+  "changedRooms": 40,
+  "changes": [
+    {
+      "level": 1,
+      "id": "fae10b66-98d9-4adf-a033-997b4729d051",
+      "sourceSheet": "岡山城下_神通意学舎間取り1F",
+      "sourceCell": "I114",
+      "sourceText": "水西・山の間",
+      "name": "水西・山の間",
+      "subtitle": "",
+      "position": [
+        18,
+        267
+      ]
+    },
+    {
+      "level": 1,
+      "id": "75f76430-f46f-45e4-84a8-0f614453ac28",
+      "sourceSheet": "岡山城下_神通意学舎間取り1F",
+      "sourceCell": "I124",
+      "sourceText": "水西・川の間",
+      "name": "水西・川の間",
+      "subtitle": "",
+      "position": [
+        18,
+        282
+      ]
+    },
+    {
+      "level": 1,
+      "id": "6c68cd6b-8d30-44b3-8267-376a53dd6368",
+      "sourceSheet": "岡山城下_神通意学舎間取り1F",
+      "sourceCell": "I134",
+      "sourceText": "水西・天の間",
+      "name": "水西・天の間",
+      "subtitle": "",
+      "position": [
+        18,
+        297
+      ]
+    },
+    {
+      "level": 1,
+      "id": "e82b6f1f-b3ef-498f-85da-0dde4123bd95",
+      "sourceSheet": "岡山城下_神通意学舎間取り1F",
+      "sourceCell": "I144",
+      "sourceText": "水西・風の間",
+      "name": "水西・風の間",
+      "subtitle": "",
+      "position": [
+        18,
+        312
+      ]
+    },
+    {
+      "level": 1,
+      "id": "c8f9355e-d8c0-4917-a6b8-f7861132de0d",
+      "sourceSheet": "岡山城下_神通意学舎間取り1F",
+      "sourceCell": "I154",
+      "sourceText": "水西・草の間",
+      "name": "水西・草の間",
+      "subtitle": "",
+      "position": [
+        18,
+        327
+      ]
+    },
+    {
+      "level": 1,
+      "id": "9a9c8a4c-6ec9-4499-bc4e-52000037765e",
+      "sourceSheet": "岡山城下_神通意学舎間取り1F",
+      "sourceCell": "V114",
+      "sourceText": "水東・山の間",
+      "name": "水東・山の間",
+      "subtitle": "",
+      "position": [
+        46,
+        267
+      ]
+    },
+    {
+      "level": 1,
+      "id": "898ceee7-3391-4716-9adf-847bcb26bd6d",
+      "sourceSheet": "岡山城下_神通意学舎間取り1F",
+      "sourceCell": "V124",
+      "sourceText": "水東・川の間",
+      "name": "水東・川の間",
+      "subtitle": "",
+      "position": [
+        46,
+        282
+      ]
+    },
+    {
+      "level": 1,
+      "id": "c8b07982-0c58-4901-bea5-30a579cc4db9",
+      "sourceSheet": "岡山城下_神通意学舎間取り1F",
+      "sourceCell": "V134",
+      "sourceText": "水東・天の間",
+      "name": "水東・天の間",
+      "subtitle": "",
+      "position": [
+        46,
+        297
+      ]
+    },
+    {
+      "level": 1,
+      "id": "36d18d29-bf5d-4b71-83b2-247839aeb290",
+      "sourceSheet": "岡山城下_神通意学舎間取り1F",
+      "sourceCell": "V144",
+      "sourceText": "水東・風の間",
+      "name": "水東・風の間",
+      "subtitle": "",
+      "position": [
+        46,
+        312
+      ]
+    },
+    {
+      "level": 1,
+      "id": "ff422e9c-8d7e-448c-bd32-066da6534c9a",
+      "sourceSheet": "岡山城下_神通意学舎間取り1F",
+      "sourceCell": "V154",
+      "sourceText": "水東・草の間\n（梅）",
+      "name": "水東・草の間",
+      "subtitle": "梅",
+      "position": [
+        46,
+        327
+      ]
+    },
+    {
+      "level": 1,
+      "id": "1bf1b45f-cdf6-4e1d-aa2b-4f18367d0cb8",
+      "sourceSheet": "岡山城下_神通意学舎間取り1F",
+      "sourceCell": "AS114",
+      "sourceText": "水西・山の間",
+      "name": "水西・山の間",
+      "subtitle": "",
+      "position": [
+        84,
+        267
+      ]
+    },
+    {
+      "level": 1,
+      "id": "103dba5e-f70c-4824-9599-019f1c6380a4",
+      "sourceSheet": "岡山城下_神通意学舎間取り1F",
+      "sourceCell": "AS124",
+      "sourceText": "水西・川の間",
+      "name": "水西・川の間",
+      "subtitle": "",
+      "position": [
+        84,
+        282
+      ]
+    },
+    {
+      "level": 1,
+      "id": "cdd89d03-bd49-4ff8-84f4-09baafdaa3ae",
+      "sourceSheet": "岡山城下_神通意学舎間取り1F",
+      "sourceCell": "AS134",
+      "sourceText": "水西・天の間",
+      "name": "水西・天の間",
+      "subtitle": "",
+      "position": [
+        84,
+        297
+      ]
+    },
+    {
+      "level": 1,
+      "id": "635c8396-2d1d-4fc2-aed3-c73228a1d4cc",
+      "sourceSheet": "岡山城下_神通意学舎間取り1F",
+      "sourceCell": "AS144",
+      "sourceText": "水西・風の間",
+      "name": "水西・風の間",
+      "subtitle": "",
+      "position": [
+        84,
+        312
+      ]
+    },
+    {
+      "level": 1,
+      "id": "49915ecd-d333-4750-9bf2-ba47272c2599",
+      "sourceSheet": "岡山城下_神通意学舎間取り1F",
+      "sourceCell": "AS154",
+      "sourceText": "水西・草の間",
+      "name": "水西・草の間",
+      "subtitle": "",
+      "position": [
+        84,
+        327
+      ]
+    },
+    {
+      "level": 1,
+      "id": "9d371266-c4bf-4d17-9772-8c9828919e3b",
+      "sourceSheet": "岡山城下_神通意学舎間取り1F",
+      "sourceCell": "BF114",
+      "sourceText": "水東・山の間",
+      "name": "水東・山の間",
+      "subtitle": "",
+      "position": [
+        112,
+        267
+      ]
+    },
+    {
+      "level": 1,
+      "id": "4c1729b5-a39d-4c69-8b6b-d4aee59067e8",
+      "sourceSheet": "岡山城下_神通意学舎間取り1F",
+      "sourceCell": "BF124",
+      "sourceText": "水東・川の間",
+      "name": "水東・川の間",
+      "subtitle": "",
+      "position": [
+        112,
+        282
+      ]
+    },
+    {
+      "level": 1,
+      "id": "2d36be4b-b210-42ea-ad9e-63021f324204",
+      "sourceSheet": "岡山城下_神通意学舎間取り1F",
+      "sourceCell": "BF134",
+      "sourceText": "水東・天の間",
+      "name": "水東・天の間",
+      "subtitle": "",
+      "position": [
+        112,
+        297
+      ]
+    },
+    {
+      "level": 1,
+      "id": "6d5102df-54fe-4895-b431-1d7216b7c427",
+      "sourceSheet": "岡山城下_神通意学舎間取り1F",
+      "sourceCell": "BF144",
+      "sourceText": "水東・風の間",
+      "name": "水東・風の間",
+      "subtitle": "",
+      "position": [
+        112,
+        312
+      ]
+    },
+    {
+      "level": 1,
+      "id": "c22df7b7-feb2-4c68-8386-36e997d1aefc",
+      "sourceSheet": "岡山城下_神通意学舎間取り1F",
+      "sourceCell": "BF154",
+      "sourceText": "水東・草の間",
+      "name": "水東・草の間",
+      "subtitle": "",
+      "position": [
+        112,
+        327
+      ]
+    },
+    {
+      "level": 2,
+      "id": "e8312cb5-4806-424e-94dd-d2baf496e0b0",
+      "sourceSheet": "岡山城下_神通意学舎間取り2F",
+      "sourceCell": "I97",
+      "sourceText": "日西・山の間",
+      "name": "日西・山の間",
+      "subtitle": "",
+      "position": [
+        18,
+        267
+      ]
+    },
+    {
+      "level": 2,
+      "id": "0da82257-05f8-4bb2-a9c4-9a690e6188ab",
+      "sourceSheet": "岡山城下_神通意学舎間取り2F",
+      "sourceCell": "I107",
+      "sourceText": "日西・川の間",
+      "name": "日西・川の間",
+      "subtitle": "",
+      "position": [
+        18,
+        282
+      ]
+    },
+    {
+      "level": 2,
+      "id": "a53ce569-0543-4479-b343-8f01e4e318de",
+      "sourceSheet": "岡山城下_神通意学舎間取り2F",
+      "sourceCell": "I117",
+      "sourceText": "日西・天の間\n（茜）",
+      "name": "日西・天の間",
+      "subtitle": "茜",
+      "position": [
+        18,
+        297
+      ]
+    },
+    {
+      "level": 2,
+      "id": "544876b4-1d51-4960-8605-b4f251182309",
+      "sourceSheet": "岡山城下_神通意学舎間取り2F",
+      "sourceCell": "I127",
+      "sourceText": "日西・風の間",
+      "name": "日西・風の間",
+      "subtitle": "",
+      "position": [
+        18,
+        312
+      ]
+    },
+    {
+      "level": 2,
+      "id": "e78dbfbf-ec69-4a30-b24f-1971afb16a5d",
+      "sourceSheet": "岡山城下_神通意学舎間取り2F",
+      "sourceCell": "I137",
+      "sourceText": "日西・草の間",
+      "name": "日西・草の間",
+      "subtitle": "",
+      "position": [
+        18,
+        327
+      ]
+    },
+    {
+      "level": 2,
+      "id": "a28c203f-b7fd-4a26-b345-61566352d0f4",
+      "sourceSheet": "岡山城下_神通意学舎間取り2F",
+      "sourceCell": "V97",
+      "sourceText": "日東・山の間",
+      "name": "日東・山の間",
+      "subtitle": "",
+      "position": [
+        46,
+        267
+      ]
+    },
+    {
+      "level": 2,
+      "id": "ad3eb6ef-828f-4d34-b84b-3afba4e01e11",
+      "sourceSheet": "岡山城下_神通意学舎間取り2F",
+      "sourceCell": "V107",
+      "sourceText": "日東・川の間\n（イナ・お初）",
+      "name": "日東・川の間",
+      "subtitle": "イナ・お初",
+      "position": [
+        46,
+        282
+      ]
+    },
+    {
+      "level": 2,
+      "id": "66676021-bdb5-45c7-8ad7-a5abf366f1fa",
+      "sourceSheet": "岡山城下_神通意学舎間取り2F",
+      "sourceCell": "V117",
+      "sourceText": "日東・天の間",
+      "name": "日東・天の間",
+      "subtitle": "",
+      "position": [
+        46,
+        297
+      ]
+    },
+    {
+      "level": 2,
+      "id": "c4ac29ad-d8a8-406c-b0cc-fac4fdfb7bfd",
+      "sourceSheet": "岡山城下_神通意学舎間取り2F",
+      "sourceCell": "V127",
+      "sourceText": "日東・風の間",
+      "name": "日東・風の間",
+      "subtitle": "",
+      "position": [
+        46,
+        312
+      ]
+    },
+    {
+      "level": 2,
+      "id": "3911b810-2267-4814-a934-c7b7d45dd7f2",
+      "sourceSheet": "岡山城下_神通意学舎間取り2F",
+      "sourceCell": "V137",
+      "sourceText": "日東・草の間",
+      "name": "日東・草の間",
+      "subtitle": "",
+      "position": [
+        46,
+        327
+      ]
+    },
+    {
+      "level": 2,
+      "id": "f67779ef-18c3-493b-9429-ec56626b90d5",
+      "sourceSheet": "岡山城下_神通意学舎間取り2F",
+      "sourceCell": "AS97",
+      "sourceText": "日西・山の間",
+      "name": "日西・山の間",
+      "subtitle": "",
+      "position": [
+        84,
+        267
+      ]
+    },
+    {
+      "level": 2,
+      "id": "ac2057d1-6a1d-46a2-a54f-9ecf322d0029",
+      "sourceSheet": "岡山城下_神通意学舎間取り2F",
+      "sourceCell": "AS107",
+      "sourceText": "日西・川の間",
+      "name": "日西・川の間",
+      "subtitle": "",
+      "position": [
+        84,
+        282
+      ]
+    },
+    {
+      "level": 2,
+      "id": "d81aaa72-c84c-499e-a205-907deac9e400",
+      "sourceSheet": "岡山城下_神通意学舎間取り2F",
+      "sourceCell": "AS117",
+      "sourceText": "日西・天の間",
+      "name": "日西・天の間",
+      "subtitle": "",
+      "position": [
+        84,
+        297
+      ]
+    },
+    {
+      "level": 2,
+      "id": "1d2b3ba3-482a-4e41-b085-af44f37a3739",
+      "sourceSheet": "岡山城下_神通意学舎間取り2F",
+      "sourceCell": "AS127",
+      "sourceText": "日西・風の間\n（喜次郎・立樹）",
+      "name": "日西・風の間",
+      "subtitle": "喜次郎・立樹",
+      "position": [
+        84,
+        312
+      ]
+    },
+    {
+      "level": 2,
+      "id": "7da43247-f433-49d8-801a-f1c18b3f7f78",
+      "sourceSheet": "岡山城下_神通意学舎間取り2F",
+      "sourceCell": "AS137",
+      "sourceText": "日西・草の間",
+      "name": "日西・草の間",
+      "subtitle": "",
+      "position": [
+        84,
+        327
+      ]
+    },
+    {
+      "level": 2,
+      "id": "bd40c532-9fc9-4c21-acdb-0dec0d8664cb",
+      "sourceSheet": "岡山城下_神通意学舎間取り2F",
+      "sourceCell": "BF97",
+      "sourceText": "日東・山の間",
+      "name": "日東・山の間",
+      "subtitle": "",
+      "position": [
+        112,
+        267
+      ]
+    },
+    {
+      "level": 2,
+      "id": "bfef0f3b-8f81-4ab4-88bd-231f4f909869",
+      "sourceSheet": "岡山城下_神通意学舎間取り2F",
+      "sourceCell": "BF107",
+      "sourceText": "日東・川の間",
+      "name": "日東・川の間",
+      "subtitle": "",
+      "position": [
+        112,
+        282
+      ]
+    },
+    {
+      "level": 2,
+      "id": "5ac8212b-336f-40cd-996a-317c133cad92",
+      "sourceSheet": "岡山城下_神通意学舎間取り2F",
+      "sourceCell": "BF117",
+      "sourceText": "日東・天の間",
+      "name": "日東・天の間",
+      "subtitle": "",
+      "position": [
+        112,
+        297
+      ]
+    },
+    {
+      "level": 2,
+      "id": "9226be2e-9ba9-471d-8bf5-083f02cf45af",
+      "sourceSheet": "岡山城下_神通意学舎間取り2F",
+      "sourceCell": "BF127",
+      "sourceText": "日東・風の間",
+      "name": "日東・風の間",
+      "subtitle": "",
+      "position": [
+        112,
+        312
+      ]
+    },
+    {
+      "level": 2,
+      "id": "7ae55a3e-f667-48ce-8f39-cf0030aafa75",
+      "sourceSheet": "岡山城下_神通意学舎間取り2F",
+      "sourceCell": "BF137",
+      "sourceText": "日東・草の間",
+      "name": "日東・草の間",
+      "subtitle": "",
+      "position": [
+        112,
+        327
+      ]
+    }
+  ]
+}

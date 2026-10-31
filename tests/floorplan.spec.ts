@@ -167,7 +167,7 @@ test('敷地外建築を拒否・敷地拡張・消去制限・門の始点終�
 async function eraseSegment(page: Page, x: number, y: number): Promise<void> {
   const at = await canvasPoint(page, { x: x / 4, y: y / 4 }); await page.locator('#map-canvas').click({ position: at, modifiers: ['Shift'] });
 }
-/** 旧データのはみ出し消去・建具位置維持・途中分割・確認取消と履歴を検証する。@param fixture 画面 @returns 検証完了 */
+/** 旧データのはみ出し消去・建具位置維持・途中分割・建具の即時削除と履歴を検証する。@param fixture 画面 @returns 検証完了 */
 async function eraseWorkflow({ page }: { page: Page }): Promise<void> {
   await begin(page); await confirm(page); const doc = await saved(page), plan = doc.facilities[0].floorplan!;
   plan.walls.push({ id: 'old-fence', kind: 'fence', start: { X: 0, SX: 3, Y: 1, SY: 0 }, end: { X: 6, SX: 1, Y: 1, SY: 0 } });
@@ -178,13 +178,12 @@ async function eraseWorkflow({ page }: { page: Page }): Promise<void> {
   let edited = (await saved(page)).facilities[0].floorplan!; expect(edited.walls[0].start).toEqual({ X: 1, SX: 0, Y: 1, SY: 0 }); expect(edited.fixtures[0].start).toEqual({ X: 1, SX: 0, Y: 0, SY: 0 });
   await eraseSegment(page, 24.5, 4); edited = (await saved(page)).facilities[0].floorplan!; expect(edited.walls[0].end).toEqual({ X: 6, SX: 0, Y: 1, SY: 0 });
   await eraseSegment(page, 6.5, 4); edited = (await saved(page)).facilities[0].floorplan!; expect(edited.walls).toHaveLength(2); expect(edited.fixtures[0].parentId).toBe(edited.walls[1].id); expect(edited.fixtures[0].start).toEqual({ X: 0, SX: 1, Y: 0, SY: 0 });
-  await eraseSegment(page, 8.5, 4); await expect(page.getByRole('dialog')).toContainText('1個の建具'); await page.getByRole('dialog').getByRole('button', { name: 'キャンセル', exact: true }).click(); expect((await saved(page)).facilities[0].floorplan).toEqual(edited);
-  await eraseSegment(page, 8.5, 4); await page.getByRole('dialog').getByRole('button', { name: '削除', exact: true }).click(); expect((await saved(page)).facilities[0].floorplan!.fixtures).toHaveLength(0);
+  await eraseSegment(page, 8.5, 4); await expect(page.getByRole('dialog')).toBeHidden(); expect((await saved(page)).facilities[0].floorplan!.fixtures).toHaveLength(0);
   await page.getByRole('button', { name: '戻す', exact: true }).click(); expect((await saved(page)).facilities[0].floorplan).toEqual(edited);
   await page.getByRole('button', { name: '戻す', exact: true }).click(); expect((await saved(page)).facilities[0].floorplan!.walls).toHaveLength(1);
   await page.getByRole('button', { name: 'やり直す', exact: true }).click(); expect((await saved(page)).facilities[0].floorplan).toEqual(edited);
 }
-test('Shiftクリックで塀・壁を1区間消去・建具位置保持・途中分割・確認・Undo／Redo', eraseWorkflow);
+test('Shiftクリックで塀・壁を1区間消去・建具位置保持・途中分割・建具の即時削除・Undo／Redo', eraseWorkflow);
 
 /** PNG出力を読み取る。@param page 画面 @returns PNGバイト列 */
 async function pngBytes(page: Page): Promise<Buffer> {

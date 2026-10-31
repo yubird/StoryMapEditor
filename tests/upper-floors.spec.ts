@@ -6,6 +6,7 @@ import { gzipSync, gunzipSync } from 'node:zlib';
 import { readFile } from 'node:fs/promises';
 import { createDocument, addFacility } from '../src/features/map/document.ts';
 import { createFloorplan, changePlanDivision } from '../src/features/floorplan/document.ts';
+import { selectStructure } from '../src/features/floorplan/structure-selection.ts';
 import { installConnection } from '../src/features/floorplan/levels.ts';
 import { key, point } from '../src/utils/grid.ts';
 import type { MapDocument } from '../src/models/map.ts';
@@ -37,7 +38,7 @@ async function erase(page: Page, target: string): Promise<void> { await page.get
 async function upperWorkflow({ page }: { page: Page }): Promise<void> {
   await open(page, documentWithPlan());
   for (let level = 1; level < 5; level++) {
-    if (level > 1) { await page.getByRole('button', { name: `${level}階`, exact: true }).click(); await expect(page.getByLabel(`${level - 1}階の壁を透過表示`)).toBeChecked(); await page.getByRole('button', { name: '板張り', exact: true }).click(); await clickCell(page, 3 + level, 5); }
+    if (level > 1) { await page.getByRole('button', { name: `${level}階`, exact: true }).click();  await page.getByRole('button', { name: '板張り', exact: true }).click(); await clickCell(page, 3 + level, 5); }
     await page.getByRole('button',{name:'壁を描く',exact:true}).click();await drag(page,[3+level,5],[3+level,6]);await page.getByRole('button',{name:'梯子を置く',exact:true}).click();await page.getByRole('button',{name:'上層へ',exact:true}).click();await drag(page,[3+level,5],[4+level,5]); await page.getByRole('button', { name: '設置を確定' }).click(); await expect(page.getByRole('button', { name: `${level + 1}階`, exact: true })).toBeVisible();
   }
   await page.getByRole('button', { name: '5階', exact: true }).click();
@@ -45,23 +46,25 @@ async function upperWorkflow({ page }: { page: Page }): Promise<void> {
   for (const name of ['敷地を塗る', '塀を描く', '門を置く', '掘る', '水域', '駅を置く／ドラッグ']) await expect(page.getByRole('button', { name, exact: true })).toBeHidden();
   await page.getByRole('button', { name: '板張り', exact: true }).click(); await clickCell(page, 10, 5); await page.getByRole('button', { name: '階段を置く', exact: true }).click(); await expect(page.getByRole('button', { name: '上層へ', exact: true })).toBeDisabled(); await expect(page.getByRole('button', { name: '下層へ', exact: true })).toBeEnabled(); await expect(page.getByRole('region', { name: '接続先', exact: true })).toBeVisible(); await page.screenshot({ path: 'test-results/phase5-connection-targets.png' });
   await page.getByRole('button',{name:'壁を描く',exact:true}).click();await drag(page,[10,5],[10,6]);await page.getByRole('button', { name: '梯子を置く', exact: true }).click(); await drag(page,[10,5],[11,5]); await page.getByRole('button', { name: '設置を確定' }).click(); const doc = await saved(page); expect(doc.facilities[0].floorplan!.upperFloors).toHaveLength(4); expect(doc.facilities[0].floorplan!.connections!.at(-1)!.target).toBe(4);
-  await page.getByLabel('4階の壁を透過表示').uncheck(); expect(await saved(page)).toEqual(doc); await page.screenshot({ path: 'test-results/phase5-upper.png' });
+   expect(await saved(page)).toEqual(doc); await page.screenshot({ path: 'test-results/phase5-upper.png' });
   const download = page.waitForEvent('download'); await page.getByRole('button', { name: 'PNG出力' }).click(); expect((await download).suggestedFilename()).toContain('5階.png'); await open(page, doc); await page.getByRole('button', { name: '5階', exact: true }).click(); expect(await saved(page)).toEqual(doc);
 }
 test('2〜5階の解放・上限の上り無効・下り接続・参考表示・保存PNG', upperWorkflow);
 
+/** 構造選択ダイアログから当該建物の階削除を選ぶ。@param page 画面 @param x 列 @param y 行 @returns 完了 */
+async function chooseBuildingLevelDeletion(page:Page,x:number,y:number):Promise<void>{const button=page.locator('#plan-tools [data-plan-tool=select]'),box=(await button.boundingBox())!;await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down();await expect(page.getByRole('menu',{name:'選択モード'})).toBeVisible();await page.mouse.up();await page.getByRole('menuitem',{name:'構造を選択',exact:true}).click();await clickCell(page,x,y);const dialog=page.getByRole('dialog');await dialog.getByRole('combobox',{name:'操作',exact:true}).selectOption('この階の構造を削除');await dialog.getByRole('button',{name:'操作を開始',exact:true}).click();}
 /** 複数上層の事故防止と一層の確認・取消・履歴を検証する。@param fixture 画面 @returns 完了 */
 async function deletionSafety({ page }: { page: Page }): Promise<void> {
   const doc = documentWithPlan(), root = doc.facilities[0].floorplan!;
   installConnection(root, { id: 'first', kind: 'ladder', stairKind: 'standard', direction: 'bottom', target: 2, sourceLevel: 1, width: 1, origin: { x: 5, y: 5 }, previousFloors: {} });
-  root.upperFloors![0].floors['24,20'] = 'wood'; installConnection(root, { id: 'second', kind: 'ladder', stairKind: 'standard', direction: 'bottom', sourceLevel: 2, target: 3, width: 1, origin: { x: 6, y: 5 }, previousFloors: {} }); await open(page, doc);
+  root.upperFloors![0].floors['24,20'] = 'wood'; installConnection(root, { id: 'second', kind: 'ladder', stairKind: 'standard', direction: 'bottom', sourceLevel: 2, target: 3, width: 1, origin: { x: 6, y: 5 }, previousFloors: {} }); root.buildings=[{id:'main',name:'本館',subtitle:'',anchor:{x:20,y:20},label:{x:20,y:20},fontSize:12,needsReview:false,selection:selectStructure(root,1,{x:20,y:20})!}]; await open(page, doc);
   await clickCell(page, 5, 5); await page.getByRole('button', { name: '接続を撤去' }).click(); await expect(page.locator('#toast')).toContainText('先に上の階を削除'); expect(await saved(page)).toEqual(doc); await expect(page.getByRole('dialog')).toHaveCount(0);
-  await page.getByRole('button', { name: '2階', exact: true }).click(); await page.getByRole('button', { name: 'この階を削除', exact: true }).click(); await expect(page.locator('#toast')).toContainText('先に上の階'); expect(await saved(page)).toEqual(doc);
-  await page.getByRole('button', { name: '3階', exact: true }).click(); await page.getByRole('button', { name: 'この階を削除', exact: true }).click(); await page.getByRole('dialog').getByRole('button', { name: 'この階を削除', exact: true }).click(); const twoFloors = await saved(page); expect(twoFloors.facilities[0].floorplan!.upperFloors).toHaveLength(1);
-  await page.getByRole('button', { name: '1階', exact: true }).click(); await clickCell(page, 5, 5); await page.getByRole('button', { name: '接続を撤去' }).click(); await expect(page.getByRole('dialog')).toContainText('2階に到達できなく'); await page.getByRole('dialog').getByRole('button', { name: 'キャンセル', exact: true }).click(); expect(await saved(page)).toEqual(twoFloors);
+  await page.getByRole('button', { name: '2階', exact: true }).click(); await chooseBuildingLevelDeletion(page,5,5); await expect(page.locator('#toast')).toContainText('先に上の階'); expect(await saved(page)).toEqual(doc);
+  await page.getByRole('button', { name: '3階', exact: true }).click(); await chooseBuildingLevelDeletion(page,6,5); await page.getByRole('dialog').getByRole('button', { name: 'この階の構造を削除', exact: true }).click(); const twoFloors = await saved(page); expect(twoFloors.facilities[0].floorplan!.upperFloors).toHaveLength(1);
+  await page.getByRole('button', { name: '1階', exact: true }).click(); await page.getByRole('button',{name:'選択・編集',exact:true}).click(); await clickCell(page, 5, 5); await page.getByRole('button', { name: '接続を撤去' }).click(); await expect(page.getByRole('dialog')).toContainText('2階への最後の接続'); await page.getByRole('dialog').getByRole('button', { name: 'キャンセル', exact: true }).click(); expect(await saved(page)).toEqual(twoFloors);
   await page.getByRole('button', { name: '接続を撤去' }).click(); await page.getByRole('dialog').getByRole('button', { name: '上層も削除', exact: true }).click(); expect((await saved(page)).facilities[0].floorplan!.upperFloors).toHaveLength(0); await page.getByRole('button', { name: '戻す', exact: true }).click(); expect(await saved(page)).toEqual(twoFloors);
-  // 消しゴムからの撤去も同じ保護を適用する。
-  await open(page, doc); await erase(page, 'connections'); await clickCell(page, 5, 5); await expect(page.locator('#toast')).toContainText('2階分以上'); expect(await saved(page)).toEqual(doc);
+  // 階段・梯子は消しゴムの対象に現れず、消去操作でも残る。
+  await open(page, doc); await erase(page, 'connections');await expect(page.locator('[data-erase-target=connections]')).toHaveCount(0); await clickCell(page, 5, 5); await expect(page.getByRole('dialog')).toBeHidden();expect(await saved(page)).toEqual(doc);
 }
 test('二層以上を巻き込む撤去を禁止・上から削除・一層は取消可能・消しゴム', deletionSafety);
 

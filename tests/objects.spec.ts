@@ -1,3 +1,5 @@
+import {canvasPoint} from './helpers/canvas.ts';
+import {position} from '../src/utils/grid.ts';
 import { VIEW_MARGIN } from '../src/features/canvas/viewport.ts';
 import { parseDocument } from '../src/features/persistence/files.ts';
 import { applyPalette } from '../src/features/palette/palette.ts';
@@ -77,7 +79,7 @@ test('水域・床なしを越える移動プレビュー、ドロップ判定�
 
 /** 家具・景観をコピーし、制約を守った独立複製と履歴を確認する。@param fixture 画面 @returns 完了 */
 async function copyingObjects({ page }: { page: Page }): Promise<void> {
-  const doc = documentWithPlan(), plan = doc.facilities[0].floorplan!, furniture = makeObject('furniture', 3, 3, 4), garden = makeObject('landscape', 8, 3, 4); furniture.name = '机'; furniture.writing = 'vertical'; garden.name = '庭石'; plan.objects.push(furniture, garden); await open(page, doc);
+  const doc = documentWithPlan(), plan = doc.facilities[0].floorplan!, furniture = makeObject('furniture', 3, 3, 4), garden = makeObject('landscape', 8, 3, 4); furniture.name = '机'; furniture.writing = 'vertical'; garden.name = '庭石'; plan.objects.push(furniture, garden); doc.objectNames.furniture=['机']; await open(page, doc);
   await clickCell(page, 3, 3); await page.keyboard.press('Meta+c'); await expect(page.locator('#status')).toContainText('コピーしました'); await page.keyboard.press('Meta+v'); await expect(page.locator('#status')).toContainText('貼り付け先'); await clickCell(page, 8, 5); await expect(page.locator('#toast')).toContainText('床材'); expect(await saved(page)).toEqual(doc);
   await clickCell(page, 5, 5); let result = await saved(page); expect(result.facilities[0].floorplan!.objects).toHaveLength(3); const copy = result.facilities[0].floorplan!.objects[2]; expect(copy.id).not.toBe(furniture.id); expect(copy.cells).toEqual(furniture.cells); expect(copy.writing).toBe('vertical'); expect(copy).not.toHaveProperty('brushed'); expect(copy.origin.X).toBe(5); expect(copy.name).toBe('机');
   await page.getByRole('button', { name: '戻す', exact: true }).click(); expect(await saved(page)).toEqual(doc); await page.getByRole('button', { name: 'やり直す', exact: true }).click(); expect(await saved(page)).toEqual(result);
@@ -192,9 +194,30 @@ async function neighboringObjects({ page }: { page: Page }): Promise<void> {
     await page.locator('#stage').evaluate(/** 対象を表示する。@param stage 表示領域 @returns なし */ stage=>stage.scrollTo(480,480));
     await scaledDrag(page,scale,[6.5,3.5],[5.5,3.5]);let result=await saved(page),snapped=result.facilities[0].floorplan!.objects[1];expect(snapped.origin).toEqual({X:5,Y:3,SX:.375,SY:.375});expect(snapped.label).toEqual(item.label);expect(snapped.cells).toEqual(item.cells);
     await page.getByRole('button',{name:'戻す',exact:true}).click();expect((await saved(page)).facilities[0].floorplan!.objects[1].origin).toEqual(item.origin);await page.getByRole('button',{name:'やり直す',exact:true}).click();
-    await scaledDrag(page,scale,[5.5,3.5],[5.5,3.5]);await page.keyboard.press('Meta+c');await page.keyboard.press('Meta+v');await page.locator('#map-canvas').click({position:{x:32+6.5*scale,y:32+3.5*scale}});
-    result=await saved(page);expect(result.facilities[0].floorplan!.objects).toHaveLength(3);expect(result.facilities[0].floorplan!.objects[2].origin).toEqual({X:6,Y:3,SX:.375,SY:.375});expect(result.facilities[0].floorplan!.objects[2].label).toEqual(item.label);
+    await scaledDrag(page,scale,[5.5,3.5],[5.5,3.5]);await page.keyboard.press('Meta+c');await page.keyboard.press('Meta+v');const canvas=page.locator('#map-canvas'),box=(await canvas.boundingBox())!,targetPosition={x:32+6.5*scale,y:32+3.5*scale};await page.mouse.move(box.x+targetPosition.x,box.y+targetPosition.y);await expect(page.locator('#paste-guide-status')).toHaveAttribute('data-origin','26,14');await canvas.click({position:targetPosition});
+    result=await saved(page);expect(result.facilities[0].floorplan!.objects).toHaveLength(3);expect(result.facilities[0].floorplan!.objects[2].origin).toEqual({X:6,Y:3,SX:2,SY:2});expect(result.facilities[0].floorplan!.objects[2].label).toEqual(item.label);
     await open(page,result);expect((await saved(page)).facilities[0].floorplan!.objects).toEqual(result.facilities[0].floorplan!.objects);
   }
 }
 test('家具同士・景観同士を100%と300%で壁沿いに寄せ、コピー・保存・履歴を維持する',neighboringObjects);
+
+/** 倍率とスクロールを考慮してペーストガイドの位置へ移動する。@param page 画面 @param x 基準列 @param y 基準行 @returns キャンバス内の位置 */
+async function hoverPaste(page:Page,x:number,y:number):Promise<{x:number;y:number}>{const at=await canvasPoint(page,{x,y}),box=(await page.locator('#map-canvas').boundingBox())!;await page.mouse.move(box.x+at.x,box.y+at.y);return at;}
+/** ガイド内部の色を取得する。@param page 画面 @param x 基準列 @param y 基準行 @returns RGB */
+async function guideColor(page:Page,x:number,y:number):Promise<number[]>{const at=await canvasPoint(page,{x,y});return page.locator('#map-canvas').evaluate(/** 描画バッファ上のガイドを採色する。@param canvas キャンバス @param at CSS座標 @returns RGB */(canvas:HTMLCanvasElement,at)=>{const ratio=canvas.width/canvas.getBoundingClientRect().width;return Array.from(canvas.getContext('2d')!.getImageData(Math.round(at.x*ratio),Math.round(at.y*ratio),1,1).data).slice(0,3);},at);}
+/** ガイドの色・障害物拒否と、Shiftで位置が変わらないことと倍率・スクロール後の実配置一致を検証する。@param fixture 画面 @returns 完了 */
+async function pasteGuideWorkflow({page}:{page:Page}):Promise<void>{
+ const doc=documentWithPlan(),plan=doc.facilities[0].floorplan!,furniture=makeObject('furniture',3,3,4),garden=makeObject('landscape',8,3,4);furniture.name='机';garden.name='庭石';plan.objects=[furniture,garden];await open(page,doc);await clickCell(page,3,3);await page.keyboard.press('Meta+c');await page.keyboard.press('Meta+v');const status=page.locator('#paste-guide-status');let at=await hoverPaste(page,3.5,3.5);await expect(status).toHaveAttribute('data-valid','false');await expect(status).toContainText('障害物があります');let rgb=await guideColor(page,3.125,3.125);expect(rgb[0]).toBeGreaterThan(rgb[1]);await page.locator('#map-canvas').click({position:at});expect((await saved(page)).facilities[0].floorplan!.objects).toHaveLength(2);
+ at=await hoverPaste(page,5.5,5.5);await expect(status).toHaveAttribute('data-valid','true');await expect(status).toHaveAttribute('data-origin','22,22');rgb=await guideColor(page,5.625,5.625);expect(rgb[1]).toBeGreaterThan(rgb[0]);const expected=(await status.getAttribute('data-origin'))!.split(',').map(Number);await page.locator('#map-canvas').click({position:at});let current=(await saved(page)).facilities[0].floorplan!,copy=current.objects.at(-1)!;expect(position(copy.origin,4)).toEqual({x:expected[0],y:expected[1]});expect(copy.cells).toEqual(furniture.cells);await expect(status).toBeHidden();
+ await page.keyboard.press('Meta+v');at=await hoverPaste(page,5.75,7.25);await expect(status).toHaveAttribute('data-origin','23,29');await page.keyboard.down('Shift');await expect(status).toHaveAttribute('data-origin','23,29');await page.locator('#map-canvas').click({position:at});await page.keyboard.up('Shift');current=(await saved(page)).facilities[0].floorplan!;expect(position(current.objects.at(-1)!.origin,4)).toEqual({x:23,y:29});
+ await page.keyboard.press('Meta+v');await page.getByRole('button',{name:'拡大',exact:true}).click();await page.locator('#stage').evaluate(/** 表示原点をずらす。@param stage スクロール領域 @param margin 基準余白 @returns なし */(stage,margin)=>stage.scrollTo(margin+32,margin+48),VIEW_MARGIN);at=await hoverPaste(page,3.25,9.25);await expect(status).toBeVisible();await expect(status).toHaveAttribute('data-valid','true');await expect(status).toHaveAttribute('data-origin','13,37');await page.locator('#map-canvas').click({position:at});current=(await saved(page)).facilities[0].floorplan!;expect(position(current.objects.at(-1)!.origin,4)).toEqual({x:13,y:37});
+ at=await hoverPaste(page,8.5,3.5);await page.locator('#map-canvas').click({position:at});await page.keyboard.press('Meta+c');await page.keyboard.press('Meta+v');at=await hoverPaste(page,8.5,7.5);await expect(status).toHaveAttribute('data-valid','true');await expect(status).toHaveAttribute('data-origin','34,30');await page.locator('#map-canvas').click({position:at});current=(await saved(page)).facilities[0].floorplan!;expect(current.objects.at(-1)!.kind).toBe('landscape');expect(position(current.objects.at(-1)!.origin,4)).toEqual({x:34,y:30});
+ await page.keyboard.press('Meta+v');await hoverPaste(page,8.5,9.5);await expect(status).toBeVisible();await page.keyboard.press('Escape');await expect(status).toBeHidden();expect((await saved(page)).facilities[0].floorplan!.objects).toEqual(current.objects);
+}
+test('家具と景観のペーストガイド・赤い障害物表示・Shift非依存と倍率スクロールの位置一致',pasteGuideWorkflow);
+
+/** 家具削除直後の名称候補とUndoを検証する。@param fixture 画面 @returns 完了 */
+async function deleteFurnitureHistory({page}:{page:Page}):Promise<void>{
+ const doc=documentWithPlan(),plan=doc.facilities[0].floorplan!,item=makeObject('furniture',3,3,4);item.name='削除する机';plan.objects=[item];doc.objectNames.furniture=[item.name];await open(page,doc);await clickCell(page,3,3);await page.keyboard.press('Delete');await page.getByRole('button',{name:'家具',exact:true}).click();await clickCell(page,5,5);await expect(page.getByRole('dialog').getByRole('button',{name:item.name,exact:true})).toHaveCount(0);await page.keyboard.press('Escape');await page.getByRole('button',{name:'戻す',exact:true}).click();await page.getByRole('button',{name:'家具',exact:true}).click();await clickCell(page,5,5);await expect(page.getByRole('dialog').getByRole('button',{name:item.name,exact:true})).toBeVisible();await page.keyboard.press('Escape');
+}
+test('家具削除で名称候補も消えUndoで復元する',deleteFurnitureHistory);

@@ -71,6 +71,7 @@ function persistenceConstraints(): void {
     if (issue === 'backup') invalid.connections![0].previousFloors['4,4'] = 'wood';
     if (issue === 'orphan') { invalid.connections = []; invalid.floors = {}; }
     if (issue === 'nested') invalid.basement!.basement = structuredClone(root.basement!);
+    if(issue==='orphan'){const restored=parseFloorplan(JSON.parse(JSON.stringify(invalid)));assert.deepEqual(restored.basement,invalid.basement);assert.deepEqual(restored.connections,[]);continue;}
     assert.throws(parse);
     /** 不整合な文書を読む。@param なし @returns なし */
     function parse(): void { parseFloorplan(JSON.parse(JSON.stringify(invalid))); }

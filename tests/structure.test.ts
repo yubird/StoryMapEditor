@@ -8,6 +8,7 @@ import { selectStructure } from '../src/features/floorplan/structure-selection.t
 import { placeStructure, deleteStructure } from '../src/features/floorplan/structure-edit.ts';
 import { floorAt } from '../src/features/floorplan/floors.ts';
 import { validateLevels } from '../src/features/floorplan/levels.ts';
+import { removeLayout } from '../src/features/floorplan/connection-layout.ts';
 import { parseDocument } from '../src/features/persistence/files.ts';
 import { position } from '../src/utils/grid.ts';
 /** 全階から同じ連続構造を認識し、別棟・地形を含めない。@param なし @returns なし */
@@ -30,6 +31,14 @@ test('構造は壁・異素材床・部屋・階層接続を全階でたどる',
 test('構造の移動は地下・上階・穴・建具・家具を同伴し配置先の地形だけ消す',move);
 test('構造コピーは部屋名を保持し親壁と階層接続のIDを独立させる',copy);
 test('構造の不正配置を無変更で拒否し削除は地形と別棟を保持する',removalAndFailures);
+
+/** 地下との接続撤去後、他の構造の削除で地下を残す。@param なし @returns なし */
+function detachedBasement():void {
+ const doc=structureDocument(),root=doc.facilities[0].floorplan!,connection=root.connections!.find(/** 地下への接続を探す。@param item 接続 @returns 地下接続か */item=>item.id==='down')!;
+ removeLayout(root,connection);const basement=structuredClone(root.basement),selected=selectStructure(root,1,{x:62,y:10})!,next=deleteStructure(root,selected);
+ assert.deepEqual(next.basement,basement);assert.equal(next.floors['60,8'],undefined);doc.facilities[0].floorplan=next;assert.deepEqual(parseDocument(JSON.stringify(doc)).facilities[0].floorplan!.basement,basement);
+}
+test('接続のない地下を残したまま別の構造を削除し保存できる',detachedBasement);
 
 /** 閉じていない壁と異素材の床だけでも構造として扱う。@param なし @returns なし */
 function draftStructure():void {

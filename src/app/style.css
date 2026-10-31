@@ -179,3 +179,13 @@ dialog input[type=color] { width: 100%; height: 38px; padding: 3px; }
 
 .room-axis-message { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); pointer-events: none; padding: 8px 14px; border: 1px solid #e9b949; border-radius: 6px; background: #262b32ef; color: #fff; font: 600 14px/1.5 system-ui; white-space: nowrap; z-index: 3; }
 .room-axis-message[hidden] { display: none; }
+
+/* 建物確認中のパレットは閲覧に専念できるよう無効状態を示す。 */
+#plan-tools.building-review-locked{opacity:.45;}
+
+/* 確認中は右ペインから通常情報を外して階層と確定操作を見やすくする。 */
+.inspector.building-review-active > .section:not(:has(#selection-info)){display:none;}
+
+/* ペースト候補の可否をガイド色と同じ色で案内する。 */
+.paste-guide-status{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);max-width:calc(100% - 32px);padding:10px 14px;border-radius:6px;background:#205f48ed;color:#fff;pointer-events:none;z-index:5;font-size:12px;}
+.paste-guide-status.invalid{background:#943333ed;}

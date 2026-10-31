@@ -10,7 +10,7 @@ import { readRangeAppearance } from '../labels/appearance.ts';
 import { readWriting } from '../labels/writing.ts';
 import { PLAN_MIN_SIZE, PLAN_MAX_SIZE } from './limits.ts';
 import { validObjectColor, type PlanObject } from '../placed-assets/objects.ts';
-import { MAX_FLOOR, connectionLevels, unreachableUpperFloors } from './floors.ts';
+import { MAX_FLOOR, connectionLevels } from './floors.ts';
 import { supportsWalkable } from './walkability.ts';
 import { validateLevels } from './levels.ts';
 import type { LevelConnection } from './model.ts';
@@ -154,9 +154,28 @@ export function parseFloorplan(value: unknown, underground: boolean | number = f
       if (ids.has(connection.id)) throw new Error('階層接続IDが重複しています。'); ids.add(connection.id); plan.connections.push(connection);
     }
   }
-  if (!underground) { if (plan.basement && !plan.connections?.some(linksBasement)) throw new Error('接続のない地下構造があります。'); validateLevels(plan); if (unreachableUpperFloors(plan).length) throw new Error('接続のない上層があります。'); }
-  /** 地下接続か調べる。@param connection 接続 @returns 地下接続か */
-  function linksBasement(connection: LevelConnection): boolean { return connectionLevels(connection).includes(0); }
+  if (!underground) { validateLevels(plan); }
+  if (!underground && raw.buildings !== undefined) {
+    plan.buildings = [];
+    const buildingIds = new Set<string>();
+    for (const value of array(raw.buildings, 10000)) {
+      const b = object(value), anchor = object(b.anchor), label = object(b.label), selection = object(b.selection), levels = object(selection.levels);
+      const id = text(b.id);
+      if (buildingIds.has(id) || typeof b.needsReview !== 'boolean' || typeof b.subtitle !== 'string' || b.subtitle.length > 300) throw new Error('建物の登録情報が不正です。');
+      buildingIds.add(id);
+      const parsed: import('./structure-selection.ts').StructureSelection = {levels:{},connections:[],count:integer(selection.count,0,100000000)};
+      for (const [level, value] of Object.entries(levels)) {
+        const floor = Number(level), contents = object(value);
+        if (!Number.isInteger(floor) || floor < 0 || floor > MAX_FLOOR) throw new Error('建物の階が不正です。');
+        const part: import('./structure-selection.ts').StructureSelection['levels'][number] = {floors:[],walls:[],objects:[],pillars:[],rooms:[],labels:[],site:[]};
+        for (const kind of ['floors','site'] as const) for (const at of array(contents[kind],max)) part[kind].push(readCell(at,plan));
+        for (const kind of ['walls','objects','pillars','rooms','labels'] as const) for (const element of array(contents[kind],100000)) part[kind].push(text(element));
+        parsed.levels[floor] = part;
+      }
+      for (const connection of array(selection.connections,100000)) parsed.connections.push(text(connection));
+      plan.buildings.push({id,name:text(b.name),subtitle:b.subtitle,needsReview:b.needsReview,anchor:{x:number(anchor.x,0,plan.cols*plan.division),y:number(anchor.y,0,plan.rows*plan.division)},...(b.anchorWallId===undefined?{}:{anchorWallId:text(b.anchorWallId)}),label:{x:number(label.x,0,plan.cols*plan.division),y:number(label.y,0,plan.rows*plan.division)},fontSize:number(b.fontSize,4,72),selection:parsed});
+    }
+  }
   restorePillarRoomRanges(plan);
   validatePillars(plan);
   return plan;

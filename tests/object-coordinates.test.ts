@@ -66,7 +66,7 @@ test('小数配置の実形状選択・部分占有・境界接触と実面積�
 /** 新形式保存・旧形式変換・行列と分割・履歴で相対名位置を維持する。@param なし @returns 完了 */
 async function persistence(): Promise<void> {
   const { doc, plan } = setup(), item = makeObject('furniture', 3, 3, 4); item.origin = point(12.375, 12.375, 4); item.label = point(-.5, 2.125, 4); applyPalette(doc, 'floorplan', item, 'standard'); plan.objects.push(item);
-  assert.deepEqual(parseDocument(JSON.stringify(doc)), doc); assert.deepEqual(await decodeProject(await encodeProject(doc)), doc);
+  assert.deepEqual(parseDocument(JSON.stringify(doc)), doc); const stored=await decodeProject(await encodeProject(doc));assert.deepEqual(stored,{...doc,objectNames:{...doc.objectNames,furniture:[item.name]}});assert.deepEqual(doc.objectNames.furniture,[]);
   const fine = changePlanDivision(plan, 2); const restored = changePlanDivision(fine, 4); assert.deepEqual(restored.objects[0].origin, item.origin); assert.deepEqual(restored.objects[0].label, item.label); assert.deepEqual(new Set(restored.objects[0].cells), new Set(item.cells));
   const relative = structuredClone(item.label), before = structuredClone(doc); addPlanEdge(plan, 'left', 1); assert.deepEqual(item.label, relative);
   const history = new History(); history.record(before, doc); assert.deepEqual(history.redo(history.undo(doc)), doc);

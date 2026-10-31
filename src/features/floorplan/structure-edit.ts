@@ -1,15 +1,17 @@
 import type { Cell, CellKey, GridPoint } from '../../models/map.ts';
 import type { Floorplan } from './model.ts';
 import type { StructureSelection } from './structure-selection.ts';
-import { allFloors, floorNumber, floorAt, unreachableUpperFloors } from './floors.ts';
+import { allFloors, floorNumber, floorAt, unreachableUpperFloors, emptyFloor, MAX_FLOOR } from './floors.ts';
 import { cell, key, point, position } from '../../utils/grid.ts';
-import { validateLevels } from './levels.ts';
+import { removeConnection, validateLevels } from './levels.ts';
 import { parseFloorplan } from './persistence.ts';
 import { lineInsideSite } from './site.ts';
 import { crossesWall, parallelTooClose } from './walls.ts';
 import { roomMatches } from './rooms.ts';
 import { objectCells } from '../placed-assets/objects.ts';
 import { pillarCells } from './pillars.ts';
+import { confirmedBuildingSelection, validateBuildingOverlap, connectsBuilding } from './buildings.ts';
+import { selectStructure } from './structure-selection.ts';
 
 /** 選択構造を元に残す内容と配置する内容に分離する。@param root 元1階 @param selection 選択内容 @param copy 元に残すか @returns 残置と配置内容 */
 export function structureContents(root:Floorplan,selection:StructureSelection,copy:boolean):{stationary:Floorplan;moving:Floorplan} {
@@ -31,9 +33,21 @@ export function structureContents(root:Floorplan,selection:StructureSelection,co
  return{stationary,moving};
 }
 /** 構造を全階一括で移動またはコピーする。@param root 1階 @param selection 選択構造 @param delta 分割座標の移動量 @param copy コピーか @param preview 検証を省いたプレビューだけか @returns 配置結果またはプレビュー */
-export function placeStructure(root:Floorplan,selection:StructureSelection,delta:Cell,copy:boolean,preview=false):Floorplan {
+export function placeStructure(root:Floorplan,selection:StructureSelection,delta:Cell,copy:boolean,preview=false,ground=false):Floorplan {
+ for(const building of root.buildings??[])if(connectsBuilding(selection,building))confirmedBuildingSelection(building);
  if(!Number.isInteger(delta.x)||!Number.isInteger(delta.y))throw new Error('構造は分割セル刻みで移動してください。');
- const {stationary,moving}=structureContents(root,selection,copy),n=root.division,ids=new Map<string,string>();
+ const contents=structureContents(root,selection,copy),stationary=contents.stationary,n=root.division,ids=new Map<string,string>();let moving=contents.moving;
+ if(ground){
+  const levels:number[]=[];for(const [level,part]of Object.entries(selection.levels))if(part.floors.length||part.walls.length||part.site.length||part.pillars.length)levels.push(Number(level));
+  const offset=1-Math.min(...levels),rebased=emptyFloor(root,1);rebased.connections=structuredClone(moving.connections??[]);
+  for(const c of rebased.connections){c.sourceLevel+=offset;c.target+=offset;}
+  for(const level of levels){const target=level+offset;if(target>MAX_FLOOR)throw new Error('移動先の階数上限を超えます。');const plan=structuredClone(floorAt(moving,level)!);delete plan.basement;delete plan.upperFloors;delete plan.buildings;delete plan.connections;plan.level=`${target}階`;plan.site=[...root.site];
+   if(target===1)Object.assign(rebased,plan);else{rebased.upperFloors??=[];rebased.upperFloors.push(plan);}
+   if(!floorAt(stationary,target)){stationary.upperFloors??=[];stationary.upperFloors.push(emptyFloor(root,target));}
+  }
+  moving=rebased;
+ }
+
  /** コピー用IDを割り当てる。@param id 元ID @returns 新IDまたは元ID */
  function remap(id:string):string {if(!copy)return id;if(!ids.has(id))ids.set(id,crypto.randomUUID());return ids.get(id)!;}
  /** セルを平行移動する。@param value セル @returns 移動先 */
@@ -65,7 +79,18 @@ export function placeStructure(root:Floorplan,selection:StructureSelection,delta
   for(const value of footprint){delete s.paint[value];if(s.stairs)delete s.stairs[value];}
   Object.assign(s.floors,m.floors);s.walkable=[...new Set([...s.walkable,...m.walkable])];s.walls.push(...m.walls);s.fixtures.push(...m.fixtures);s.objects.push(...m.objects);s.rooms.push(...m.rooms);if(m.labels?.length)s.labels=[...s.labels??[],...m.labels];if(m.pillars?.length)s.pillars=[...s.pillars??[],...m.pillars];
  }
- stationary.connections!.push(...moving.connections??[]);validateStructure(root,stationary);return stationary;
+ stationary.connections!.push(...moving.connections??[]);
+ const placed:StructureSelection={levels:{},connections:[],count:0},excluded=new Set<string>();
+ for(const plan of allFloors(moving))placed.levels[floorNumber(plan)]={floors:Object.keys(plan.floors) as CellKey[],walls:plan.walls.map(/** 配置壁IDを取る。@param item 壁 @returns ID */item=>item.id),pillars:(plan.pillars??[]).map(/** 配置柱IDを取る。@param item 柱 @returns ID */item=>item.id),objects:[],rooms:[],labels:[],site:floorNumber(plan)===0?plan.site:[]};
+ if(!copy)for(const building of root.buildings??[])if(connectsBuilding(selection,building))excluded.add(building.id);
+ validateBuildingOverlap(stationary,placed,excluded);
+
+ for(const building of root.buildings??[])if(connectsBuilding(selection,building)){
+  const target=structuredClone(building);target.anchor={x:target.anchor.x+delta.x,y:target.anchor.y+delta.y};target.label={x:target.label.x+delta.x,y:target.label.y+delta.y};if(target.anchorWallId)target.anchorWallId=remap(target.anchorWallId);
+  if(copy){target.id=crypto.randomUUID();target.name=target.name.slice(0,294)+'（コピー）';stationary.buildings??=[];stationary.buildings.push(target);}else{const index=stationary.buildings!.findIndex(/** 元登録を探す。@param item 建物 @returns 同じ登録か */item=>item.id===target.id);stationary.buildings![index]=target;}
+  const detected=selectStructure(stationary,1,target.anchor,target.anchorWallId);if(!detected)throw new Error('移動先で建物範囲を確定できません。');validateBuildingOverlap(stationary,detected,new Set([target.id]));target.selection=detected;target.needsReview=false;
+ }
+ validateStructure(root,stationary);return stationary;
 }
 /** 構造編集後の全階・残置部屋・保存形式を確認する。@param before 編集前 @param after 編集後 @returns なし */
 function validateStructure(before:Floorplan,after:Floorplan):void {
@@ -74,10 +99,25 @@ function validateStructure(before:Floorplan,after:Floorplan):void {
 }
 /** 選択した構造を全階から削除する。@param root 元1階 @param selection 選択構造 @returns 削除した1階 */
 export function deleteStructure(root:Floorplan,selection:StructureSelection):Floorplan {
+ for(const building of root.buildings??[])if(connectsBuilding(selection,building))confirmedBuildingSelection(building);
  const{stationary}=structureContents(root,selection,false),unreachable=unreachableUpperFloors(stationary);
- if(stationary.upperFloors)stationary.upperFloors=stationary.upperFloors.filter(/** 空で到達不能になった階を片付ける。@param plan 階 @returns 残すか */plan=>{if(!unreachable.includes(floorNumber(plan)))return true;if(Object.keys(plan.floors).length||plan.walls.length||plan.objects.length||plan.rooms.length||(plan.labels?.length??0)||(plan.pillars?.length??0))throw new Error('接続先に未選択の構造が残っています。');return false;});
+ if(stationary.buildings)stationary.buildings=stationary.buildings.filter(/** 削除対象の建物登録を外す。@param building 建物 @returns 残すか */building=>!connectsBuilding(selection,building));
+ if(stationary.upperFloors)stationary.upperFloors=stationary.upperFloors.filter(/** 空で到達不能になった階を片付ける。@param plan 階 @returns 残すか */plan=>{if(!unreachable.includes(floorNumber(plan)))return true;if(Object.keys(plan.floors).length||plan.walls.length||plan.objects.length||plan.rooms.length||(plan.labels?.length??0)||(plan.pillars?.length??0))return true;return false;});
  if(stationary.basement&&!(stationary.connections??[]).some(/** 地下接続が残るか確認する。@param c 接続 @returns 地下に接続するか */c=>c.sourceLevel===0||c.target===0)) {
-  const basement=stationary.basement;if(basement.site.length||Object.keys(basement.floors).length||basement.walls.length||basement.objects.length||basement.rooms.length||(basement.labels?.length??0)||(basement.pillars?.length??0))throw new Error('接続先に未選択の地下構造が残っています。');delete stationary.basement;
+  const basement=stationary.basement;if(!basement.site.length&&!Object.keys(basement.floors).length&&!basement.walls.length&&!basement.objects.length&&!basement.rooms.length&&!(basement.labels?.length??0)&&!(basement.pillars?.length??0))delete stationary.basement;
  }
  validateStructure(root,stationary);return stationary;
+}
+
+/** 建物の最上層だけを削除し残りの登録範囲を更新する。@param root 1階 @param id 建物ID @param level 削除階 @returns 更新した1階 */
+export function deleteBuildingLevel(root:Floorplan,id:string,level:number):Floorplan{
+ const building=root.buildings?.find(/** 対象登録を探す。@param item 建物 @returns 一致か */item=>item.id===id);
+ if(!building||building.needsReview)throw new Error('建物の範囲を更新してください。');
+ if(level<=1||!building.selection.levels[level])throw new Error('削除する上層構造がありません。');
+ for(const [number,part]of Object.entries(building.selection.levels))if(Number(number)>level&&(part.floors.length||part.walls.length||part.pillars.length))throw new Error('先に上の階の構造を削除してください。');
+ const candidate=structuredClone(root);
+ for(const connection of [...candidate.connections??[]])if(building.selection.connections.includes(connection.id)&&(connection.sourceLevel===level||connection.target===level))removeConnection(candidate,connection.id);
+ const selection:StructureSelection={levels:{[level]:structuredClone(building.selection.levels[level])},connections:[],count:building.selection.count},next=deleteStructure(candidate,selection);
+ next.buildings=structuredClone(root.buildings);const updated=next.buildings!.find(/** 残す登録を探す。@param item 建物 @returns 一致か */item=>item.id===id)!;
+ updated.selection=selectStructure(next,1,updated.anchor,updated.anchorWallId)!;if(!updated.selection)throw new Error('1階の基準位置を確認してください。');updated.needsReview=false;validateBuildingOverlap(next,updated.selection,new Set([id]));return next;
 }

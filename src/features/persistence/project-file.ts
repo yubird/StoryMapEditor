@@ -1,3 +1,5 @@
+import { allFloors } from '../floorplan/floors.ts';
+import { furnitureNames } from '../placed-assets/name-history.ts';
 import { normalizeRoomLabels } from '../floorplan/room-label.ts';
 import { paletteJSON } from '../palette/palette.ts';
 import type { MapDocument } from '../../models/map.ts';
@@ -10,7 +12,8 @@ const MAX_BYTES = 100 * 1024 * 1024;
 /** UTF-8のJSONをgzip圧縮してアプリ専用ファイルにする。@param doc 保存する文書 @returns 圧縮ファイル */
 export async function encodeProject(doc: MapDocument): Promise<Blob> {
   const facilities: MapDocument['facilities'] = []; for (const facility of doc.facilities) facilities.push(facility.floorplan ? { ...facility, floorplan: normalizeRoomLabels(facility.floorplan) } : facility);
-  const json = new Blob([paletteJSON({ ...doc, facilities })]); if (json.size > MAX_BYTES) throw new Error('保存データが100MBを超えています。');
+  for(const facility of facilities)if(facility.floorplan)for(const floor of allFloors(facility.floorplan)){const stations:typeof floor.stations=[];for(const station of floor.stations)stations.push({...station,entrances:[]});floor.stations=stations;}
+  const json = new Blob([paletteJSON({ ...doc, facilities, objectNames: {...doc.objectNames,furniture:furnitureNames(doc)} })]); if (json.size > MAX_BYTES) throw new Error('保存データが100MBを超えています。');
   const compressed = await new Response(json.stream().pipeThrough(new CompressionStream('gzip'))).blob();
   return new Blob([compressed], { type: PROJECT_MIME });
 }

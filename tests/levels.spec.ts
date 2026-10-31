@@ -56,11 +56,11 @@ async function workflow({ page }: { page: Page }): Promise<void> {
   await page.getByRole('button', { name: '戻す', exact: true }).click(); expect(await saved(page)).toEqual(doc);
   const download = page.waitForEvent('download'); await page.getByRole('button', { name: 'PNG出力' }).click(); expect((await download).suggestedFilename()).toContain('地下1階.png');
   await page.getByRole('button', { name: '1階', exact: true }).click(); await page.getByRole('button', { name: '選択・編集', exact: true }).click(); await clickCell(page, 5, 5); await page.getByRole('button', { name: '接続を撤去' }).click();
-  await expect(page.getByRole('dialog')).toContainText('地下構造をすべて削除'); await page.getByRole('dialog').getByRole('button', { name: 'キャンセル' }).click(); expect(await saved(page)).toEqual(doc);
-  await page.getByRole('button', { name: '接続を撤去' }).click(); await page.getByRole('dialog').getByRole('button', { name: '地下構造も削除' }).click();
-  let removed = await saved(page); expect(removed.facilities[0].floorplan!.floors).toEqual(initial.facilities[0].floorplan!.floors); expect(removed.facilities[0].floorplan!.basement).toBeUndefined();
+  await expect(page.getByRole('dialog')).toContainText('構造と掘った空間は残ります'); await page.getByRole('dialog').getByRole('button', { name: 'キャンセル' }).click(); expect(await saved(page)).toEqual(doc);
+  await page.getByRole('button', { name: '接続を撤去' }).click(); await page.getByRole('dialog').getByRole('button', { name: '接続を撤去' }).click();
+  let removed = await saved(page); expect(removed.facilities[0].floorplan!.floors).toEqual(initial.facilities[0].floorplan!.floors); expect(removed.facilities[0].floorplan!.basement).toEqual(doc.facilities[0].floorplan!.basement);
   await page.getByRole('button', { name: '戻す', exact: true }).click(); expect(await saved(page)).toEqual(doc); await page.getByRole('button', { name: 'やり直す', exact: true }).click(); expect(await saved(page)).toEqual(removed);
-  await open(page, doc); await page.getByRole('button', { name: '地下1階', exact: true }).click(); expect(await saved(page)).toEqual(doc);
+  await open(page, removed); await page.getByRole('button', { name: '地下1階', exact: true }).click(); expect(await saved(page)).toEqual(removed);
 }
 /** 未建築・範囲外を拒否し、長押し種別と向きプレビューを検証する。@param fixture 画面 @returns 完了 */
 async function placement({ page }: { page: Page }): Promise<void> {
@@ -79,18 +79,18 @@ async function placement({ page }: { page: Page }): Promise<void> {
 test('梯子から地下を解放・掘削と消去制約・保存・撤去・Undo／Redo', workflow);
 test('未建築と範囲外の接続拒否・ドラッグで2m階段・キャンセル', placement);
 
-/** 複数接続の一つだけを撤去し、地下側消しゴムの最後の撤去は確認する。@param fixture 画面 @returns 完了 */
+/** 複数接続の一部を撤去し、消しゴムで維持して地下側の選択撤去を確認する。@param fixture 画面 @returns 完了 */
 async function multipleConnections({ page }: { page: Page }): Promise<void> {
   await open(page, documentWithPlan()); await page.getByRole('button', { name: '梯子を置く' }).click();
   await drag(page,[5,5],[6,5]); await page.getByRole('button', { name: '設置を確定' }).click();
   await drag(page,[7,5],[8,5]); await page.getByRole('button', { name: '設置を確定' }).click(); const both = await saved(page);
   await page.getByRole('button', { name: '選択・編集', exact: true }).click(); await clickCell(page, 5, 5); await page.getByRole('button', { name: '接続を撤去' }).click();
-  await expect(page.getByRole('dialog')).toHaveCount(0); const single = await saved(page); expect(single.facilities[0].floorplan!.connections).toHaveLength(1); expect(single.facilities[0].floorplan!.basement).toEqual(both.facilities[0].floorplan!.basement);
-  await page.getByRole('button', { name: '地下1階', exact: true }).click(); await erase(page, 'connections'); await clickCell(page, 7, 5); await page.getByRole('dialog').getByRole('button', { name: 'キャンセル' }).click(); expect(await saved(page)).toEqual(single);
-  await clickCell(page, 7, 5); await page.getByRole('dialog').getByRole('button', { name: '地下構造も削除' }).click(); await expect(page.locator('#map-name')).toContainText('1階'); expect((await saved(page)).facilities[0].floorplan!.basement).toBeUndefined();
+  await expect(page.getByRole('dialog')).toContainText('構造が切り離されます');await page.getByRole('dialog').getByRole('button',{name:'接続を撤去',exact:true}).click(); const single = await saved(page); expect(single.facilities[0].floorplan!.connections).toHaveLength(1); expect(single.facilities[0].floorplan!.basement).toEqual(both.facilities[0].floorplan!.basement);
+  await page.getByRole('button', { name: '地下1階', exact: true }).click(); await erase(page, 'connections');await expect(page.locator('[data-erase-target=connections]')).toHaveCount(0); await clickCell(page, 7, 5);await expect(page.getByRole('dialog')).toBeHidden();expect(await saved(page)).toEqual(single);await page.getByRole('button',{name:'選択・編集',exact:true}).click();await clickCell(page,7,5);await page.getByRole('button',{name:'接続を撤去',exact:true}).click(); await page.getByRole('dialog').getByRole('button', { name: 'キャンセル' }).click(); expect(await saved(page)).toEqual(single);
+  await page.getByRole('button',{name:'接続を撤去',exact:true}).click(); await page.getByRole('dialog').getByRole('button', { name: '接続を撤去' }).click(); await expect(page.locator('#map-name')).toContainText('地下1階'); expect((await saved(page)).facilities[0].floorplan!.basement).toEqual(single.facilities[0].floorplan!.basement);
   await page.getByRole('button', { name: '戻す', exact: true }).click(); expect(await saved(page)).toEqual(single);
 }
-test('複数接続の一部撤去は地下を維持・地下側消しゴムの最終撤去と取消', multipleConnections);
+test('複数接続の一部撤去は地下を維持・消しゴム対象外・地下側選択撤去と取消', multipleConnections);
 
 /** 全方向・両階・半幅・プレビューで開始三角形と終端の行き先を確認する。@param fixture 画面 @returns 完了 */
 async function directionMarkers({ page }: { page: Page }): Promise<void> {
@@ -128,24 +128,19 @@ async function canvasPixel(page: Page, x: number, y: number): Promise<number[]> 
     /** 実際の編集キャンバスの画素を端末の解像度に合わせて読む。@param canvas 描画要素 @param at 基準座標 @returns RGBA */
     (canvas: HTMLCanvasElement, at: { x: number; y: number }) => { const ratio = canvas.width / canvas.getBoundingClientRect().width; return [...canvas.getContext('2d')!.getImageData(Math.round((32 + at.x * 32) * ratio), Math.round((32 + at.y * 32) * ratio), 1, 1).data]; }, { x, y });
 }
-/** Canvas再描画の採色を、アンチエイリアスの微差を許して比較する。@param actual 再描画色 @param expected 元の色 @returns なし */
-function expectSamePixel(actual: number[], expected: number[]): void { for (let i = 0; i < 4; i++) expect(Math.abs(actual[i] - expected[i])).toBeLessThanOrEqual(4); }
-/** 地下の敷地境界と参考壁の初期表示・切り替え・非編集性を確認する。@param fixture 画面 @returns 完了 */
+/** 地下の敷地境界と参考壁の初期表示・非編集性を確認する。@param fixture 画面 @returns 完了 */
 async function referenceOverlay({ page }: { page: Page }): Promise<void> {
   const doc = documentWithPlan(), root = doc.facilities[0].floorplan!;
   root.walls.push({ id: 'reference-wall', kind: 'wall', start: point(8, 12, 4), end: point(16, 12, 4) }, { id: 'reference-fence', kind: 'fence', start: point(8, 32, 4), end: point(16, 32, 4) });
   installConnection(root, { id: 'reference-ladder', kind: 'ladder', stairKind: 'standard', direction: 'bottom', target: 0, sourceLevel: 1, width: 1, origin: { x: 5, y: 5 }, previousFloors: {} });
-  await open(page, doc); await page.getByRole('button', { name: '地下1階', exact: true }).click(); const toggle = page.getByRole('checkbox', { name: '1階の壁を透過表示', exact: true }); await expect(toggle).toBeChecked();
-  const wallVisible = await canvasPixel(page, 3, 3), fenceVisible = await canvasPixel(page, 3, 8), boundaryVisible = await canvasPixel(page, 1, 2);
+  await open(page, doc); await page.getByRole('button', { name: '地下1階', exact: true }).click();
+  const wallVisible = await canvasPixel(page, 3, 3);
   await page.screenshot({ path: 'test-results/phase4-reference-overlay.png' });
   await clickCell(page, 3, 3); await expect(page.getByRole('button', { name: '選択した対象を削除' })).toHaveCount(0);
-  await toggle.click(); await expect(toggle).not.toBeChecked();
-  const wallHidden = await canvasPixel(page, 3, 3); expect(wallVisible).not.toEqual(wallHidden); expect(wallVisible[2]).toBeGreaterThan(wallHidden[2]);
-  expectSamePixel(await canvasPixel(page, 3, 8), fenceVisible); expectSamePixel(await canvasPixel(page, 1, 2), boundaryVisible); expect(boundaryVisible[2]).toBeGreaterThan(boundaryVisible[0]); expect(await saved(page)).toEqual(doc);
-  await page.getByRole('button', { name: '1階', exact: true }).click(); await page.getByRole('button', { name: '地下1階', exact: true }).click(); await expect(toggle).not.toBeChecked();
-  await toggle.click(); expectSamePixel(await canvasPixel(page, 3, 3), wallVisible); expect(await saved(page)).toEqual(doc);
+  expect(wallVisible[2]).toBeGreaterThan(wallVisible[0]);expect(await saved(page)).toEqual(doc);
+
 }
-test('地下の敷地境界・1階壁の初期透過表示と切り替え・参考壁は編集不可', referenceOverlay);
+test('地下の敷地境界・1階壁の初期透過表示・参考壁は編集不可', referenceOverlay);
 
 /** 半幅のメニュー、隣接する逆向き階段、梯子の保存と再読込を確認する。@param fixture 画面 @returns 完了 */
 async function halfWidthWorkflow({ page }: { page: Page }): Promise<void> {

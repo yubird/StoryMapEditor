@@ -24,10 +24,10 @@ function sharedBrushes(): void {
 /** 駅は敷地外でも軌道と部分重なりで設置し、衝突・軌道消去を拒否する。@param なし @returns なし */
 function stations(): void {
   const doc = createDocument(), f = addFacility(doc, 2, 2), plan = createFloorplan(doc, f, false); f.floorplan = plan;
-  paintEnvironment(plan, '28,8', 'track'); const station = addFacility(landscape(plan), 7, 2, 'station'); station.name = '庭前駅';
+  paintEnvironment(plan, '28,8', 'track'); const station = addFacility(landscape(plan), 7, 2, 'station', 'floorplan'); station.name = '庭前駅'; assert.deepEqual(station.entrances,[]);
   assert.equal(plan.site.length, 0); assert.equal(facilityCells(station, 4).length, 16); assert.equal(stationsError(landscape(plan)), undefined);
   assert.match(placementError(landscape(plan), { ...station, origin: point(32, 8, 4) })!, /軌道/);
-  paintEnvironment(plan, '36,8', 'track'); const other = addFacility(landscape(plan), 9, 2, 'station');
+  paintEnvironment(plan, '36,8', 'track'); const other = addFacility(landscape(plan), 9, 2, 'station', 'floorplan');
   assert.match(placementError(landscape(plan), { ...station, origin: other.origin })!, /重なる/);
   assert.deepEqual(parseDocument(JSON.stringify(doc)), doc);
   paintEnvironment(plan, '28,8', 'track-erase'); assert.match(stationsError(landscape(plan))!, /軌道/);
@@ -38,7 +38,7 @@ function stations(): void {
 /** 周辺地形・軌道・駅の行列と分割追従、粗分割拒否を確認する。@param なし @returns なし */
 function transforms(): void {
   const doc = createDocument(), f = addFacility(doc, 2, 2), plan = createFloorplan(doc, f, false);
-  paintEnvironment(plan, '28,8', 'road'); paintEnvironment(plan, '28,8', 'track'); addFacility(landscape(plan), 7, 2, 'station'); const snapshot = structuredClone(plan);
+  paintEnvironment(plan, '28,8', 'road'); paintEnvironment(plan, '28,8', 'track'); addFacility(landscape(plan), 7, 2, 'station', 'floorplan'); const snapshot = structuredClone(plan);
   addPlanEdge(plan, 'left', 1); addPlanEdge(plan, 'top', 1); assert.equal(plan.paint['32,12'], 'road'); assert.equal(plan.stations[0].origin.X, 8); assert.equal(stationsError(landscape(plan)), undefined);
   deletePlanLine(plan, 'x', 0); deletePlanLine(plan, 'y', 0); assert.deepEqual(plan, snapshot);
   /** 占有列を消す。@param なし @returns なし */
@@ -47,7 +47,7 @@ function transforms(): void {
   /** 異なる状態を粗くする。@param なし @returns なし */
   function coarse(): void { changePlanDivision(plan, 2); }
   assert.throws(coarse, /再配置不可/); const fine = changePlanDivision(plan, 4); assert.deepEqual(fine, snapshot);
-  const low = createFloorplan(doc, f, false, 2); paintEnvironment(low, '14,4', 'water'); paintEnvironment(low, '14,4', 'track'); addFacility(landscape(low), 7, 2, 'station');
+  const low = createFloorplan(doc, f, false, 2); paintEnvironment(low, '14,4', 'water'); paintEnvironment(low, '14,4', 'track'); addFacility(landscape(low), 7, 2, 'station', 'floorplan');
   assert.deepEqual(changePlanDivision(changePlanDivision(low, 4), 2), low);
 }
 /** 旧形式と地形・軌道・駅の不正値を検証する。@param なし @returns なし */

@@ -25,7 +25,7 @@ export function addFacility(doc: Landscape, x: number, y: number, kind: Facility
   const facility: Facility = { id: crypto.randomUUID(), kind, name: kind === 'station' ? '駅' : '施設', origin: point(x * n, y * n, n),
     cells: rectangle({ x: 0, y: 0 }, { x: n - 1, y: n - 1 }), appeared: false,
     label: point(x * n + Math.floor(n / 2), y * n + Math.floor(n / 2), n), fontSize: DEFAULT_FONT_SIZE[mode], entrances: [] };
-  facility.entrances.push(defaultEntrance(facility, n));
+  if(mode!=='floorplan'||kind!=='station')facility.entrances.push(defaultEntrance(facility, n));
   const error = placementError(doc, facility); if (error) throw new Error(error);
   doc.facilities.push(facility); recenterFacility(facility, n); return facility;
 }

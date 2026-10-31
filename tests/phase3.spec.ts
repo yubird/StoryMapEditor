@@ -66,19 +66,19 @@ async function eraserMap({ page }: { page: Page }): Promise<void> {
 }
 test('共通消しゴムの複数対象・対象保持・空選択・Shift消去とUndo', eraserMap);
 
-/** 間取りの消しゴムが建具削除を確認し、複合消去後の敷地制約を守る。@param fixture 画面 @returns 完了 */
+/** 間取りの消しゴムで建具を即時削除し、複合消去後の敷地制約を守る。@param fixture 画面 @returns 完了 */
 async function eraserPlan({ page }: { page: Page }): Promise<void> {
   const doc = createDocument(), facility = addFacility(doc, 2, 2), plan = createFloorplan(doc, facility, false); facility.floorplan = plan;
   for (let y = 4; y < 16; y++) for (let x = 4; x < 28; x++) plan.site.push(key(x, y));
   const wall = { id: 'reverse', kind: 'wall' as const, start: point(24, 4, 4), end: point(4, 4, 4) }; plan.walls = [wall]; plan.fixtures = [makeFixture(wall, 4, 'window', 10, 4)]; plan.floors['12,4'] = 'wood';
   refreshPlanEntrances(plan); await load(page, doc); await openPlan(page); await eraser(page, ['walls']); await page.locator('#map-canvas').click({ position: { x: 132, y: 68 }, modifiers: ['Shift'] });
-  await expect(page.getByRole('dialog')).toContainText('1個の建具'); await page.getByRole('dialog').getByRole('button', { name: 'キャンセル', exact: true }).click(); expect((await saved(page)).facilities[0].floorplan).toEqual(plan);
+  await expect(page.getByRole('dialog')).toBeHidden(); expect((await saved(page)).facilities[0].floorplan!.fixtures).toHaveLength(0);await page.getByRole('button',{name:'戻す',exact:true}).click();expect((await saved(page)).facilities[0].floorplan).toEqual(plan);
   await eraser(page, ['site']); await page.locator('#map-canvas').click({ position: { x: 132, y: 68 }, modifiers: ['Shift'] }); await expect(page.locator('#toast')).toContainText('消去範囲'); expect((await saved(page)).facilities[0].floorplan).toEqual(plan);
-  await eraser(page, ['site', 'floors', 'walls']); await page.locator('#map-canvas').click({ position: { x: 132, y: 68 }, modifiers: ['Shift'] }); await page.getByRole('dialog').getByRole('button', { name: '削除', exact: true }).click();
+  await eraser(page, ['site', 'floors', 'walls']); await page.locator('#map-canvas').click({ position: { x: 132, y: 68 }, modifiers: ['Shift'] }); await expect(page.getByRole('dialog')).toBeHidden();
   const result = (await saved(page)).facilities[0].floorplan!; expect(result.fixtures).toHaveLength(0); expect(result.walls).toHaveLength(2); expect(result.floors['12,4']).toBeUndefined(); expect(result.site).not.toContain('12,4');
   await page.getByRole('button', { name: '戻す', exact: true }).click(); expect((await saved(page)).facilities[0].floorplan).toEqual(plan); await page.screenshot({ path: 'test-results/phase3-eraser-plan.png' });
 }
-test('共通消しゴムの建具確認取消・敷地拒否・複合消去・一括Undo', eraserPlan);
+test('共通消しゴムの建具即時削除・敷地拒否・複合消去・一括Undo', eraserPlan);
 
 /** ホバーの即時表示・切替・離脱フェードとスクロール時の終了を確認する。@param fixture 画面 @returns 完了 */
 async function tooltipWorkflow({ page }: { page: Page }): Promise<void> {

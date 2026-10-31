@@ -1,0 +1,17 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {gunzipSync} from 'node:zlib';
+import {roomGroupDocument} from './helpers/room-group.ts';
+import {parseDocument} from '../src/features/persistence/files.ts';
+import {addFacility} from '../src/features/map/document.ts';
+import {landscape} from '../src/features/floorplan/environment.ts';
+import {defaultEntrance} from '../src/features/placed-assets/entrances.ts';
+import {encodeProject,decodeProject} from '../src/features/persistence/project-file.ts';
+/** 間取り駅の新規作成と旧データの読込・保存で出入り口を除き、地域の駅は保持する。@param なし @returns 完了 */
+async function stationEntrances():Promise<void>{
+ const doc=roomGroupDocument(),plan=doc.facilities[0].floorplan!;plan.tracks['48,48']={kind:'single'};const station=addFacility(landscape(plan),12,12,'station','floorplan');assert.deepEqual(station.entrances,[]);
+ doc.tracks['80,80']={kind:'single'};const region=addFacility(doc,20,20,'station');assert.equal(region.entrances.length,1);
+ station.entrances=[defaultEntrance(station,plan.division)];const read=parseDocument(JSON.stringify(doc));assert.deepEqual(read.facilities[0].floorplan!.stations[0].entrances,[]);assert.deepEqual(read.facilities[1].entrances,region.entrances);
+ const blob=await encodeProject(doc),raw=JSON.parse(gunzipSync(new Uint8Array(await blob.arrayBuffer())).toString());assert.deepEqual(raw.facilities[0].floorplan.stations[0].entrances,[]);assert.equal(station.entrances.length,1);assert.deepEqual((await decodeProject(blob)).facilities[0].floorplan!.stations[0].entrances,[]);
+}
+test('間取り駅の出入り口は作成せず既存データも読込保存で除去する',stationEntrances);

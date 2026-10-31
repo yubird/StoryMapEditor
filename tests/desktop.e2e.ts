@@ -3,8 +3,8 @@ import { VIEW_MARGIN } from '../src/features/canvas/viewport.ts';
 import { createDocument, addFacility } from '../src/features/map/document.ts';
 import { createFloorplan } from '../src/features/floorplan/document.ts';
 import { gzipSync, gunzipSync } from 'node:zlib';
-import { test, expect, _electron } from '@playwright/test';
-import { mkdtemp, readFile } from 'node:fs/promises';
+import { test, expect, _electron, type Page, type ElectronApplication } from '@playwright/test';
+import { mkdtemp, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
@@ -45,6 +45,14 @@ function invokeMenu({ Menu, BrowserWindow }: typeof import('electron'), id: stri
   const item = Menu.getApplicationMenu()?.getMenuItemById(id); if (!item?.enabled) throw new Error(`メニュー操作が無効です: ${id}`);
   item.click(undefined, BrowserWindow.getFocusedWindow(), undefined);
 }
+/** OS保存を実行し、更新済みgzipファイルを最後まで読めるまで待つ。@param application アプリ @param path 保存先 @param mode 保存操作 @returns 保存文書 */
+async function savedNativeDocument(application:ElectronApplication,path:string,mode='save'):Promise<import('../src/models/map.ts').MapDocument>{
+ let previous:bigint|undefined;try{previous=(await stat(path,{bigint:true})).mtimeNs;}catch{}
+ let result:import('../src/models/map.ts').MapDocument|null=null;await application.evaluate(invokeMenu,mode);
+ /** 更新と圧縮書込の完了を確認する。@param なし @returns 読込完了か */
+ async function written():Promise<boolean>{try{if((await stat(path,{bigint:true})).mtimeNs===previous)return false;result=JSON.parse(gunzipSync(await readFile(path)).toString());return true;}catch{return false;}}
+ await expect.poll(written).toBe(true);return result!;
+}
 /** メニュー構成と操作の有効状態を取り出す。@param electron Electron API @returns 操作状態 */
 function menuStatus({ Menu }: typeof import('electron')): { labels: string[]; save: boolean; undo: boolean; redo: boolean } {
   const menu = Menu.getApplicationMenu()!;
@@ -53,6 +61,8 @@ function menuStatus({ Menu }: typeof import('electron')): { labels: string[]; sa
     (item) => item.label
   ), save: menu.getMenuItemById('save')!.enabled, undo: menu.getMenuItemById('undo')!.enabled, redo: menu.getMenuItemById('redo')!.enabled };
 }
+/** 建物名表示のネイティブチェック状態を読む。@param electron Electron API @returns 表示中か */
+function buildingMenuState({Menu}:typeof import('electron')):boolean{return Menu.getApplicationMenu()?.getMenuItemById('building-names')?.checked??false;}
 /** 通常のウィンドウ終了と未保存確認を実行する。@param electron Electron API @param discard 破棄して終了するか @returns なし */
 function closeWindow({ BrowserWindow, dialog }: typeof import('electron'), discard: boolean): void {
   /** 未保存確認の内容を検証し、テストで指定した選択を返す。@param args 確認ダイアログの引数 @returns 選択番号 */
@@ -80,6 +90,10 @@ async function nativeWorkflow(): Promise<void> {
     await expect(page.locator('#map-canvas')).toBeHidden(); await application.evaluate(invokeMenu, 'new');
     const mapNameInput = page.getByRole('dialog').locator('input[name=name]'); await mapNameInput.fill('文字コピー確認'); await mapNameInput.press('Meta+a'); await application.evaluate(invokeMenu, 'copy'); await mapNameInput.fill(''); await application.evaluate(invokeMenu, 'paste'); await expect(mapNameInput).toHaveValue('文字コピー確認'); await mapNameInput.fill('新しい地域マップ');
     await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
+    /** 画面から反映された表示メニューの状態を読む。@param なし @returns チェック状態 */
+    async function readBuildingMenu():Promise<boolean>{return application.evaluate(buildingMenuState);}
+    await application.evaluate(invokeMenu,'building-names');await expect.poll(readBuildingMenu).toBe(true);
+    await application.evaluate(invokeMenu,'building-names');await expect.poll(readBuildingMenu).toBe(false);
     await page.evaluate(installRasterCounter);
     await page.getByRole('button', { name: '水域', exact: true }).click(); await page.locator('#map-canvas').click({ position: { x: 60, y: 60 } });
     await expect.poll(readNativeRaster).toBeGreaterThan(0);
@@ -172,6 +186,10 @@ async function nativeRasterWorkflow(): Promise<void> {
   const application = await _electron.launch({ executablePath: 'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor', env });
   try {
     const page = await application.firstWindow(), doc = createDocument(32,32), facility = addFacility(doc,2,2); doc.paint['0,0'] = 'water'; for(let x=0;x<=20;x++)doc.paint[`${x},4`]='street'; facility.floorplan = createFloorplan(doc, facility, false); facility.floorplan.paint['0,0'] = 'forest'; facility.floorplan.entrances = [];
+    /** 画面から反映された表示メニューの状態を読む。@param なし @returns チェック状態 */
+    async function readBuildingMenu():Promise<boolean>{return application.evaluate(buildingMenuState);}
+    await application.evaluate(invokeMenu,'building-names');await expect.poll(readBuildingMenu).toBe(true);
+    await application.evaluate(invokeMenu,'building-names');await expect.poll(readBuildingMenu).toBe(false);
     await page.evaluate(installRasterCounter); await page.locator('#file').setInputFiles({name:'native-worker.storymap',mimeType:'application/x-storymap',buffer:gzipSync(JSON.stringify(doc))}); await expect(page.locator('#status')).toContainText('読み込みました'); await expect.poll(mapImages).toBeGreaterThan(0);
     await page.getByRole('button',{name:'ルート探索',exact:true}).click(); await page.locator('#map-canvas').click({position:{x:36,y:68}}); await page.locator('#map-canvas').click({position:{x:196,y:68}}); await expect(page.locator('#selection-info')).toContainText('行程 40m'); await page.getByRole('button',{name:'ルート探索を解除',exact:true}).click();
     await selectFacility(page, facility, doc.division); await enterFloorplan(page); await expect.poll(runImages).toBeGreaterThan(0);
@@ -211,7 +229,7 @@ async function nativeInteractionParity(): Promise<void> {
     /** 分割セル中央を実ウィンドウでクリックする。@param x 横 @param y 縦 @param shift 消去 @returns 完了 */
     async function clickNative(x:number,y:number,shift=false):Promise<void>{await page.locator('#stage').evaluate(resetNativeView,VIEW_MARGIN);await page.locator('#map-canvas').click({position:{x:32+(x+.5)*8,y:32+(y+.5)*8},modifiers:shift?['Shift']:[]});}
     /** ネイティブ保存後のダミー文書を読む。@param なし @returns 文書 */
-    async function snapshot():Promise<typeof doc>{await application.evaluate(invokeMenu,'save');await expect(page.locator('#map-name')).not.toContainText('•');return JSON.parse(gunzipSync(await readFile(path)).toString());}
+    async function snapshot():Promise<typeof doc>{return savedNativeDocument(application,path);}
     await clickNative(10,10);
     await dragNative([12,12],[16,16]); expect((await snapshot()).facilities[0].cells).toHaveLength(81);
     await dragNative([10,10],[14,10]); const moved = (await snapshot()).facilities[0]; expect(moved.origin.SX).toBe(0);expect(moved.origin.X).toBe(3);
@@ -353,7 +371,7 @@ async function nativeCompositeRoom():Promise<void>{
     /** 分割セルの中心をクリックする。@param x 横 @param y 縦 @param shift 空間の追加除外 @returns 完了 */
     async function click(x:number,y:number,shift=false):Promise<void>{await page.locator('#map-canvas').click({position:{x:32+(x+.5)*8,y:32+(y+.5)*8},modifiers:shift?['Shift']:[]});}
     /** ネイティブ保存を読み取る。@param なし @returns 文書 */
-    async function saved():Promise<typeof doc>{await application.evaluate(invokeMenu,'save');await expect(page.locator('#status')).toContainText('保存ファイルを書き出しました');await expect(page.locator('#map-name')).not.toContainText('•');return JSON.parse(gunzipSync(await readFile(path)).toString());}
+    async function saved():Promise<typeof doc>{return savedNativeDocument(application,path);}
     await page.getByRole('button',{name:'部屋を設定',exact:true}).click();await click(6,10);
     await expect(page.getByRole('dialog')).toHaveCount(0);await expect(page.locator('#selection-info')).toContainText('6㎡');expect((await saved()).facilities[0].floorplan!.rooms).toHaveLength(0);
     await click(6,6,true);await expect(page.locator('#selection-info')).toContainText('9㎡');
@@ -400,3 +418,120 @@ async function nativeConnectionLayout():Promise<void>{
  }finally{await application.evaluate(quitApp);await application.close();}
 }
 test('製品版で階段と壁付属梯子をドラッグ設置して可変幅と親壁を保存する',nativeConnectionLayout);
+
+/** 建物確認中に編集メニューが無効になっているか読む。@param electron Electron API @returns 各メニューの有効状態 */
+function confirmationMenuState({Menu}:typeof import('electron')):Record<string,boolean>{const result:Record<string,boolean>={};for(const id of ['new','open','save','save-as','export','undo','redo','palette','rename','select-all','copy','paste','building-names'])result[id]=Menu.getApplicationMenu()?.getMenuItemById(id)?.enabled??false;return result;}
+/** 出力アプリでも確認モードのメニュー制限とEscape復帰を確認する。@param なし @returns 完了 */
+async function nativeBuildingConfirmation():Promise<void>{
+ const {structureDocument}=await import('./helpers/structure.ts'),{selectStructure}=await import('../src/features/floorplan/structure-selection.ts'),{canvasPoint}=await import('./helpers/canvas.ts');
+ const env:Record<string,string>={};for(const [name,value]of Object.entries(process.env))if(name!=='ELECTRON_RUN_AS_NODE'&&value!==undefined)env[name]=value;
+ const application=await _electron.launch({executablePath:'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor',env});
+ try{const page=await application.firstWindow(),doc=structureDocument(),root=doc.facilities[0].floorplan!;root.buildings=[{id:'confirmation',name:'本館',subtitle:'',fontSize:16,label:{x:20,y:20},anchor:{x:10,y:10},selection:selectStructure(root,1,{x:10,y:10})!,needsReview:true}];
+  await page.locator('#file').setInputFiles({name:'confirmation.storymap',mimeType:'application/x-storymap',buffer:gzipSync(JSON.stringify(doc))});await expect(page.locator('#status')).toContainText('読み込みました');await selectFacility(page,doc.facilities[0],doc.division);await enterFloorplan(page);
+  const button=page.locator('#plan-tools [data-plan-tool=select]');await button.click({delay:600});await expect(page.getByRole('menu',{name:'選択モード'})).toBeVisible();await page.getByRole('menuitem',{name:'構造を選択',exact:true}).click();await page.locator('#map-canvas').click({position:await canvasPoint(page,{x:2.5,y:2.5})});const dialog=page.getByRole('dialog');await dialog.getByRole('combobox',{name:'操作',exact:true}).selectOption('範囲を更新');await dialog.getByRole('button',{name:'操作を開始',exact:true}).click();await expect(page.getByRole('region',{name:'建物確認モード'})).toBeVisible();
+  /** 全編集メニューが無効か読む。@param なし @returns すべて無効か */
+  async function allLocked():Promise<boolean>{return Object.values(await application.evaluate(confirmationMenuState)).every(/** メニューが無効か判定する。@param enabled 有効状態 @returns 無効か */enabled=>!enabled);}
+  await expect.poll(allLocked).toBe(true);await expect(page.getByRole('button',{name:'この範囲で更新',exact:true})).toBeInViewport();await expect(page.getByRole('button',{name:'キャンセル（Escape）',exact:true})).toBeInViewport();await page.screenshot({path:'test-results/native-building-confirmation.png'});await page.keyboard.press('Escape');await expect(page.getByRole('region',{name:'建物確認モード'})).toHaveCount(0);
+  /** 確認取消後に通常のメニューへ戻ったか読む。@param なし @returns 基本操作が有効か */
+  async function restored():Promise<boolean>{const state=await application.evaluate(confirmationMenuState);return state.new&&state.open&&state.save&&state['building-names'];}
+  await expect.poll(restored).toBe(true);
+ }finally{await application.evaluate(quitApp);await application.close();}
+}
+test('製品版の建物確認モードは編集メニューを無効化してEscapeで復帰する',nativeBuildingConfirmation);
+
+/** 出力版でも家具のガイドと保存された配置位置を一致させる。@param なし @returns 完了 */
+async function nativeObjectPasteGuide():Promise<void>{
+ const {makeObject}=await import('../src/features/placed-assets/objects.ts'),{rectangle,position}=await import('../src/utils/grid.ts'),{canvasPoint}=await import('./helpers/canvas.ts');
+ const env:Record<string,string>={};for(const [name,value]of Object.entries(process.env))if(name!=='ELECTRON_RUN_AS_NODE'&&value!==undefined)env[name]=value;
+ const application=await _electron.launch({executablePath:'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor',env}),directory=await mkdtemp(join(tmpdir(),'storymap-paste-guide-')),path=join(directory,'paste.storymap');
+ try{const page=await application.firstWindow(),doc=createDocument(32,32),facility=addFacility(doc,2,2),plan=createFloorplan(doc,facility,false);facility.floorplan=plan;plan.entrances=[];plan.site=rectangle({x:0,y:0},{x:63,y:63});for(const at of plan.site)plan.floors[at]='wood';const source=makeObject('furniture',2,2,4);source.name='机';plan.objects=[source];
+  await page.locator('#file').setInputFiles({name:'paste-guide.storymap',mimeType:'application/x-storymap',buffer:gzipSync(JSON.stringify(doc))});await expect(page.locator('#status')).toContainText('読み込みました');await selectFacility(page,facility,doc.division);await enterFloorplan(page);const canvas=page.locator('#map-canvas');await canvas.click({position:await canvasPoint(page,{x:2.5,y:2.5})});await page.keyboard.press('Meta+c');await expect(page.locator('#status')).toContainText('コピーしました');await page.keyboard.press('Meta+v');const at=await canvasPoint(page,{x:4.5,y:4.5}),box=(await canvas.boundingBox())!;await page.mouse.move(box.x+at.x,box.y+at.y);const guide=page.locator('#paste-guide-status');await expect(guide).toBeVisible();await expect(guide).toHaveAttribute('data-valid','true');await expect(guide).toHaveAttribute('data-origin','18,18');await page.screenshot({path:'test-results/native-paste-guide.png'});await canvas.click({position:at});await expect(guide).toBeHidden();await application.evaluate(approveSave,path);await page.getByRole('button',{name:'保存',exact:true}).click();await expect(page.locator('#status')).toContainText('保存ファイルを書き出しました');const result=JSON.parse(gunzipSync(await readFile(path)).toString()).facilities[0].floorplan;expect(result.objects).toHaveLength(2);expect(position(result.objects[1].origin,4)).toEqual({x:18,y:18});
+ }finally{await application.evaluate(quitApp);await application.close();}
+}
+test('製品版で家具のペーストガイド位置に配置して保存する',nativeObjectPasteGuide);
+
+/** OS表示メニューだけで透過表示を切り替え、チェックと描画を同期する。@param なし @returns 完了 */
+async function nativeViewMenu():Promise<void>{
+ const {structureDocument}=await import('./helpers/structure.ts'),{point}=await import('../src/utils/grid.ts'),{canvasPoint}=await import('./helpers/canvas.ts');const env:Record<string,string>={};for(const [name,value]of Object.entries(process.env))if(name!=='ELECTRON_RUN_AS_NODE'&&value!==undefined)env[name]=value;
+ const application=await _electron.launch({executablePath:'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor',env});
+ try{const page=await application.firstWindow(),doc=structureDocument();doc.facilities[0].floorplan!.walls.push({id:'reference-only-wall',kind:'wall',start:point(40,40,4),end:point(48,40,4)},{id:'reference-only-fence',kind:'fence',start:point(40,56,4),end:point(48,56,4)});await page.locator('#file').setInputFiles({name:'view.storymap',mimeType:'application/x-storymap',buffer:gzipSync(JSON.stringify(doc))});await expect(page.locator('#status')).toContainText('読み込みました');await expect(page.getByRole('button',{name:'表示',exact:true})).toHaveCount(0);await selectFacility(page,doc.facilities[0],doc.division);await enterFloorplan(page);await page.getByRole('button',{name:'地下1階',exact:true}).click();
+ /** OSの透過表示チェックを読む。@param なし @returns チェック状態 */
+ async function checked():Promise<boolean>{return application.evaluate(/** OS表示メニューの状態を取得する。@param electron Electron API @returns チェック状態 */({Menu})=>Menu.getApplicationMenu()?.getMenuItemById('adjacent-walls')?.checked??false);}
+ /** キャンバスの描画結果を取得する。@param なし @returns 画像 */
+ async function picture():Promise<string>{return page.locator('#map-canvas').evaluate(/** 描画を画像化する。@param canvas キャンバス @returns 画像 */canvas=>(canvas as HTMLCanvasElement).toDataURL());}
+ /** 指定位置の描画色を読む。@param x 基準列 @param y 基準行 @returns RGBA */
+ async function pixel(x:number,y:number):Promise<number[]>{const at=await canvasPoint(page,{x,y});return page.locator('#map-canvas').evaluate(/** 画面座標で採色する。@param canvas キャンバス @param at CSS座標 @returns RGBA */(canvas,at)=>{const c=canvas as HTMLCanvasElement,ratio=c.width/c.getBoundingClientRect().width;return [...c.getContext('2d')!.getImageData(Math.round(at.x*ratio),Math.round(at.y*ratio),1,1).data];},at);}
+ /** 微小な描画差だけを許容する。@param actual 現在色 @param expected 元の色 @returns なし */
+ function samePixel(actual:number[],expected:number[]):void{for(let i=0;i<4;i++)expect(Math.abs(actual[i]-expected[i])).toBeLessThanOrEqual(4);}
+ await expect.poll(checked).toBe(true);const wallVisible=await pixel(11,10),fenceVisible=await pixel(11,14),boundaryVisible=await pixel(0,2);const visible=await picture();await application.evaluate(invokeMenu,'adjacent-walls');await expect.poll(checked).toBe(false);await expect.poll(picture).not.toBe(visible);expect(await pixel(11,10)).not.toEqual(wallVisible);samePixel(await pixel(11,14),fenceVisible);samePixel(await pixel(0,2),boundaryVisible);const hidden=await picture();await page.getByRole('button',{name:'1階',exact:true}).click();await page.getByRole('button',{name:'地下1階',exact:true}).click();await expect.poll(checked).toBe(false);await expect.poll(picture).toBe(hidden);await application.evaluate(invokeMenu,'adjacent-walls');await expect.poll(checked).toBe(true);await expect.poll(picture).toBe(visible);await application.evaluate(invokeMenu,'building-names');await expect.poll(/** 建物名表示チェックを読む。@param なし @returns チェック状態 */()=>application.evaluate(buildingMenuState)).toBe(true);
+ }finally{await application.evaluate(quitApp);await application.close();}
+}
+test('表示メニューはOSに統一し隣接階透過と建物名表示を操作できる',nativeViewMenu);
+
+/** OSメニューで建物名を表示し既存の建物操作を検証する。@param なし @returns 完了 */
+async function nativeBuildingReviewWorkflow():Promise<void>{
+ const {structureDocument}=await import('./helpers/structure.ts'),{canvasPoint}=await import('./helpers/canvas.ts');
+ const env:Record<string,string>={};for(const [name,value]of Object.entries(process.env))if(name!=='ELECTRON_RUN_AS_NODE'&&value!==undefined)env[name]=value;
+ const application=await _electron.launch({executablePath:'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor',env}),path=join(await mkdtemp(join(tmpdir(),'storymap-building-')),'building.storymap');
+/** 選択ツールを長押しして構造モードを選ぶ。@param page 画面 @returns 完了 */
+async function mode(page:Page):Promise<void>{await openModes(page);await page.getByRole('menuitem',{name:'構造を選択',exact:true}).click();}
+/** 選択モードのメニューを長押しで開く。@param page 画面 @returns 完了 */
+async function openModes(page:Page):Promise<void>{const button=page.locator('#plan-tools [data-plan-tool=select]');await button.click({delay:600});await expect(page.getByRole('menu',{name:'選択モード'})).toBeVisible();}
+/** 分割座標をクリックする。@param page 画面 @param x 列 @param y 行 @returns 完了 */
+async function click(page:Page,x:number,y:number):Promise<void>{await page.locator('#map-canvas').click({position:await canvasPoint(page,{x:x/4,y:y/4})});}
+/** 選択構造をドラッグする。@param page 画面 @param a 始点 @param b 終点 @returns 完了 */
+async function drag(page:Page,a:[number,number],b:[number,number]):Promise<void>{const box=(await page.locator('#map-canvas').boundingBox())!,start=await canvasPoint(page,{x:a[0]/4,y:a[1]/4}),end=await canvasPoint(page,{x:b[0]/4,y:b[1]/4});await page.mouse.move(box.x+start.x,box.y+start.y);await page.mouse.down();await page.mouse.move(box.x+end.x,box.y+end.y,{steps:5});await page.mouse.up();}
+/** 構造の説明ダイアログを確認して操作を開始する。@param page 画面 @param operation 操作 @returns 完了 */
+async function operation(page:Page,operation:'移動'|'コピー'|'削除'):Promise<void>{const dialog=page.getByRole('dialog');await expect(dialog).toContainText('地下・上層構造');await dialog.getByRole('combobox',{name:'操作',exact:true}).selectOption(operation);await dialog.getByRole('button',{name:'操作を開始',exact:true}).click();if(operation==='コピー')await page.getByRole('dialog').getByRole('button',{name:'確定',exact:true}).click();}
+/** 1階で建物名を登録する。@param page 画面 @returns 完了 */
+async function registerBuilding(page:Page,x=10,y=10,name='本館'):Promise<void>{await mode(page);await click(page,x,y);const dialog=page.getByRole('dialog');await dialog.getByRole('combobox',{name:'操作',exact:true}).selectOption('登録');await dialog.getByRole('button',{name:'操作を開始',exact:true}).click();await dialog.getByRole('textbox',{name:'建物名',exact:true}).fill(name);await dialog.getByRole('button',{name:'確定',exact:true}).click();}
+
+ /** 文書を読み込み間取りを開く。@param page 画面 @param doc 文書 @returns 完了 */
+ async function open(page:import('@playwright/test').Page,doc:import('../src/models/map.ts').MapDocument):Promise<void>{await page.locator('#file').setInputFiles({name:'structure.storymap',mimeType:'application/x-storymap',buffer:gzipSync(JSON.stringify(doc))});await expect(page.locator('#status')).toContainText('読み込みました');await selectFacility(page,doc.facilities[0],doc.division);await enterFloorplan(page);}
+ /** OSの別名保存で検証文書を取得する。@param page 画面 @returns 保存済み文書 */
+ async function saved(page:import('@playwright/test').Page):Promise<import('../src/models/map.ts').MapDocument>{await application.evaluate(approveSave,path);const doc=await savedNativeDocument(application,path,'save-as');delete doc.viewport;return doc;}
+ try{const page=await application.firstWindow();
+ await open(page,structureDocument());await registerBuilding(page);const registered=await saved(page);expect(registered.facilities[0].floorplan!.buildings![0].name).toBe('本館');
+ await application.evaluate(invokeMenu,'building-names');
+ const initialLabel=registered.facilities[0].floorplan!.buildings![0].label;await page.keyboard.down('Meta');await drag(page,[initialLabel.x,initialLabel.y],[initialLabel.x+4,initialLabel.y+4]);await page.keyboard.up('Meta');const named=await saved(page);expect(named.facilities[0].floorplan!.buildings![0].label.x).toBeCloseTo(initialLabel.x+4);expect(named.facilities[0].floorplan!.buildings![0].needsReview).toBe(false);
+ await page.getByRole('button',{name:'石敷き',exact:true}).click();await click(page,26,10);expect((await saved(page)).facilities[0].floorplan!.buildings![0].needsReview).toBe(true);
+ await mode(page);await click(page,10,10);await operation(page,'削除');await expect(page.locator('#toast')).toContainText('範囲を更新');expect((await saved(page)).facilities[0].floorplan!.buildings).toHaveLength(1);
+ await click(page,10,10);const dialog=page.getByRole('dialog');await dialog.getByRole('combobox',{name:'操作',exact:true}).selectOption('範囲を更新');await dialog.getByRole('button',{name:'操作を開始',exact:true}).click();await expect(dialog).toBeHidden();await expect(page.locator('#selection-info')).toContainText('1階の基準位置');await page.getByRole('button',{name:'この範囲で更新',exact:true}).click();const confirmed=await saved(page);expect(confirmed.facilities[0].floorplan!.buildings![0].needsReview).toBe(false);
+ await page.screenshot({path:'test-results/building-overlay.png'});await open(page,confirmed);expect((await saved(page)).facilities[0].floorplan!.buildings).toEqual(confirmed.facilities[0].floorplan!.buildings);
+ }finally{await application.evaluate(quitApp);await application.close();}
+}
+test('製品版で建物登録・名称位置調整・編集後削除禁止・範囲更新と保存',nativeBuildingReviewWorkflow);
+
+/** OSメニューで建物名を表示し既存の建物操作を検証する。@param なし @returns 完了 */
+async function nativeBuildingNameSelection():Promise<void>{
+ const {structureDocument}=await import('./helpers/structure.ts'),{canvasPoint}=await import('./helpers/canvas.ts');
+ const env:Record<string,string>={};for(const [name,value]of Object.entries(process.env))if(name!=='ELECTRON_RUN_AS_NODE'&&value!==undefined)env[name]=value;
+ const application=await _electron.launch({executablePath:'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor',env}),path=join(await mkdtemp(join(tmpdir(),'storymap-building-')),'building.storymap');
+/** 選択ツールを長押しして構造モードを選ぶ。@param page 画面 @returns 完了 */
+async function mode(page:Page):Promise<void>{await openModes(page);await page.getByRole('menuitem',{name:'構造を選択',exact:true}).click();}
+/** 選択モードのメニューを長押しで開く。@param page 画面 @returns 完了 */
+async function openModes(page:Page):Promise<void>{const button=page.locator('#plan-tools [data-plan-tool=select]');await button.click({delay:600});await expect(page.getByRole('menu',{name:'選択モード'})).toBeVisible();}
+/** 分割座標をクリックする。@param page 画面 @param x 列 @param y 行 @returns 完了 */
+async function click(page:Page,x:number,y:number):Promise<void>{await page.locator('#map-canvas').click({position:await canvasPoint(page,{x:x/4,y:y/4})});}
+/** 選択構造をドラッグする。@param page 画面 @param a 始点 @param b 終点 @returns 完了 */
+async function drag(page:Page,a:[number,number],b:[number,number]):Promise<void>{const box=(await page.locator('#map-canvas').boundingBox())!,start=await canvasPoint(page,{x:a[0]/4,y:a[1]/4}),end=await canvasPoint(page,{x:b[0]/4,y:b[1]/4});await page.mouse.move(box.x+start.x,box.y+start.y);await page.mouse.down();await page.mouse.move(box.x+end.x,box.y+end.y,{steps:5});await page.mouse.up();}
+/** 構造の説明ダイアログを確認して操作を開始する。@param page 画面 @param operation 操作 @returns 完了 */
+async function operation(page:Page,operation:'移動'|'コピー'|'削除'):Promise<void>{const dialog=page.getByRole('dialog');await expect(dialog).toContainText('地下・上層構造');await dialog.getByRole('combobox',{name:'操作',exact:true}).selectOption(operation);await dialog.getByRole('button',{name:'操作を開始',exact:true}).click();if(operation==='コピー')await page.getByRole('dialog').getByRole('button',{name:'確定',exact:true}).click();}
+/** 1階で建物名を登録する。@param page 画面 @returns 完了 */
+async function registerBuilding(page:Page,x=10,y=10,name='本館'):Promise<void>{await mode(page);await click(page,x,y);const dialog=page.getByRole('dialog');await dialog.getByRole('combobox',{name:'操作',exact:true}).selectOption('登録');await dialog.getByRole('button',{name:'操作を開始',exact:true}).click();await dialog.getByRole('textbox',{name:'建物名',exact:true}).fill(name);await dialog.getByRole('button',{name:'確定',exact:true}).click();}
+
+ /** 文書を読み込み間取りを開く。@param page 画面 @param doc 文書 @returns 完了 */
+ async function open(page:import('@playwright/test').Page,doc:import('../src/models/map.ts').MapDocument):Promise<void>{await page.locator('#file').setInputFiles({name:'structure.storymap',mimeType:'application/x-storymap',buffer:gzipSync(JSON.stringify(doc))});await expect(page.locator('#status')).toContainText('読み込みました');await selectFacility(page,doc.facilities[0],doc.division);await enterFloorplan(page);}
+ /** OSの別名保存で検証文書を取得する。@param page 画面 @returns 保存済み文書 */
+ async function saved(page:import('@playwright/test').Page):Promise<import('../src/models/map.ts').MapDocument>{await application.evaluate(approveSave,path);const doc=await savedNativeDocument(application,path,'save-as');delete doc.viewport;return doc;}
+ try{const page=await application.firstWindow();
+ await open(page,structureDocument());await registerBuilding(page);const registered=await saved(page),building=registered.facilities[0].floorplan!.buildings![0];expect(building.fontSize).toBe(16);expect(building.label).toEqual({x:20,y:20});expect(building.anchor).toEqual({x:10,y:10});
+ await page.locator('#plan-tools [data-plan-tool=select]').click();await application.evaluate(invokeMenu,'building-names');await click(page,building.label.x,building.label.y);await expect(page.locator('#selection-info')).toContainText('本館 · 建物');
+ await page.getByRole('button',{name:'建物名・補足を変更',exact:true}).click();const dialog=page.getByRole('dialog');await dialog.getByRole('textbox',{name:'建物名',exact:true}).fill('新本館');await dialog.getByRole('textbox',{name:'補足',exact:true}).fill('建物の補足');await dialog.getByRole('button',{name:'確定',exact:true}).click();await expect(page.locator('#selection-info')).toContainText('新本館');
+ await page.getByRole('button',{name:'文字サイズ · 16',exact:true}).click();await dialog.getByRole('spinbutton',{name:'文字サイズ（4〜72）',exact:true}).fill('24');await dialog.getByRole('button',{name:'確定',exact:true}).click();
+ await page.locator('#map-canvas').click({position:await canvasPoint(page,{x:building.label.x/4,y:building.label.y/4}),button:'right'});const menu=page.locator('#context');await expect(menu.getByRole('button',{name:'建物名・補足を変更',exact:true})).toBeVisible();await expect(menu.getByRole('button',{name:/ブラシ|削除|名称範囲を編集/})).toHaveCount(0);await expect(page.locator('#selection-info')).toContainText('新本館 · 建物');
+ await page.keyboard.press('Escape');await click(page,building.label.x,building.label.y);await page.keyboard.press('Delete');const savedDoc=await saved(page),current=savedDoc.facilities[0].floorplan!;expect(current.buildings![0].name).toBe('新本館');expect(current.buildings![0].fontSize).toBe(24);expect(current.buildings![0].needsReview).toBe(false);expect(current.floors).toEqual(registered.facilities[0].floorplan!.floors);expect(current.rooms).toEqual(registered.facilities[0].floorplan!.rooms);expect(current.objects).toEqual(registered.facilities[0].floorplan!.objects);
+ await page.keyboard.down('Meta');await drag(page,[20,20],[24,24]);await page.keyboard.up('Meta');await page.getByRole('button',{name:'名前を中央へ戻す',exact:true}).click();expect((await saved(page)).facilities[0].floorplan!.buildings![0].label).toEqual({x:20,y:20});
+ }finally{await application.evaluate(quitApp);await application.close();}
+}
+test('製品版の建物名は16で中央配置・名称編集・専用右クリック・誤削除防止',nativeBuildingNameSelection);

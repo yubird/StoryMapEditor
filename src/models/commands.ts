@@ -12,5 +12,5 @@ export const EDGE_COMMANDS = [
   { id: 'add-left', name: '左に列を追加' }, { id: 'add-right', name: '右に列を追加' },
   { id: 'add-top', name: '上に行を追加' }, { id: 'add-bottom', name: '下に行を追加' },
 ] as const;
-export type EditorCommand = typeof COMMANDS[number]['id'] | typeof EDGE_COMMANDS[number]['id'] | 'palette' | 'rename' | 'select-all' | 'copy' | 'paste';
-export type CommandState = { created: boolean; undo: boolean; redo: boolean; rename: boolean; selectAll: boolean; copy: boolean; paste: boolean; textEditing: boolean };
+export type EditorCommand = typeof COMMANDS[number]['id'] | typeof EDGE_COMMANDS[number]['id'] | 'adjacent-walls' | 'building-names' | 'palette' | 'rename' | 'select-all' | 'copy' | 'paste';
+export type CommandState = { created: boolean; undo: boolean; redo: boolean; rename: boolean; selectAll: boolean; copy: boolean; paste: boolean; textEditing: boolean; adjacentWalls?:boolean; floorplanActive?:boolean; buildingNames?:boolean; buildingReview?:boolean };
