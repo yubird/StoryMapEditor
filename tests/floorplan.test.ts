@@ -7,7 +7,7 @@ import { lineInsideSite, strandsConstruction } from '../src/features/floorplan/s
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createDocument, addFacility } from '../src/features/map/document.ts';
-import { addPlanEdge, deletePlanLine, changePlanDivision, createFloorplan, makeFixture } from '../src/features/floorplan/document.ts';
+import { addPlanEdge, deletePlanLine, createFloorplan, makeFixture } from '../src/features/floorplan/document.ts';
 import { parseDocument } from '../src/features/persistence/files.ts';
 import { key, point, position } from '../src/utils/grid.ts';
 import type { PlanWall } from '../src/features/floorplan/model.ts';
@@ -23,31 +23,28 @@ function inherit(): void {
 /** 刻みと実寸上限の失敗で元の文書を変えない。@param なし @returns なし */
 function rejected(): void {
   const doc = createDocument(), f = addFacility(doc, 2, 2);
-  assert.equal(createFloorplan(doc, f, true, 1).site.length, 64); assert.equal(createFloorplan(doc, f, true, 2).site.length, 256);
+  assert.equal(createFloorplan(doc, f, true).site.length, 1024);
   const originalEntrance = structuredClone(f.entrances[0]); f.entrances[0].x = .125;
-  assert.equal(createFloorplan(doc, f, true, 2).entrances[0].number, 1); f.entrances[0] = originalEntrance;
+  assert.equal(createFloorplan(doc, f, true).entrances[0].number, 1); f.entrances[0] = originalEntrance;
   f.cells = ['0,0']; f.entrances[0] = { x: .125, y: .25, side: 'bottom', automatic: false }; const snapshot = JSON.stringify(doc);
-  assert.equal(createFloorplan(doc, f, true, 2).site.length, 16); assert.equal(JSON.stringify(doc), snapshot); assert.equal(createFloorplan(doc, f, false, 1).site.length, 0);
+  assert.equal(createFloorplan(doc, f, true).site.length, 64); assert.equal(JSON.stringify(doc), snapshot); assert.equal(createFloorplan(doc, f, false).site.length, 0);
   f.cells = ['0,0', '205,0']; assert.throws(tooWide, /上限/);
   /** 上限を超える幅を引き継ぐ。@param なし @returns なし */
   function tooWide(): void { createFloorplan(doc, f, true); }
   f.cells = []; for (let x = 0; x < 80; x++) f.cells.push(key(x, 0)); const expanded = createFloorplan(doc, f, true); assert.equal(expanded.cols, 162);
 }
-/** 壁・建具・敷地・出入り口が分割と行列に追従する。@param なし @returns なし */
+/** 壁・建具・敷地・出入り口が行列に追従する。@param なし @returns なし */
 function transforms(): void {
-  const doc = createDocument(), f = addFacility(doc, 2, 2), plan = createFloorplan(doc, f, false, 1);
-  plan.site = ['2,2']; refreshPlanEntrances(plan); plan.walkable = ['2,2']; plan.floors['2,2'] = 'wood';
-  const wall: PlanWall = { id: 'wall', kind: 'wall', start: point(2, 2, 1), end: point(5, 2, 1) }; plan.walls.push(wall); plan.fixtures.push(makeFixture(wall, 1, 'door', 1, 1));
-  const fine = changePlanDivision(plan, 4); assert.equal(fine.site.length, 16); assert.deepEqual(changePlanDivision(fine, 1), plan);
-  addPlanEdge(fine, 'left', 1); addPlanEdge(fine, 'top', 1); assert.equal(fine.walls[0].start.X, 3); assert.equal(fine.fixtures[0].start.X, 1);
-  deletePlanLine(fine, 'x', 0); deletePlanLine(fine, 'y', 0); assert.deepEqual(changePlanDivision(fine, 1), plan);
+  const doc = createDocument(), f = addFacility(doc, 2, 2), plan = createFloorplan(doc, f, false);
+  plan.site = ['8,8']; refreshPlanEntrances(plan); plan.walkable = ['8,8']; plan.floors['8,8'] = 'wood';
+  const wall: PlanWall = { id: 'wall', kind: 'wall', start: point(8, 8, 4), end: point(20, 8, 4) }; plan.walls.push(wall); plan.fixtures.push(makeFixture(wall, 4, 'door', 4, 4));
+  const original = structuredClone(plan), shifted = structuredClone(plan);
+  addPlanEdge(shifted, 'left', 1); addPlanEdge(shifted, 'top', 1); assert.equal(shifted.walls[0].start.X, 3); assert.equal(shifted.fixtures[0].start.X, 1);
+  deletePlanLine(shifted, 'x', 0); deletePlanLine(shifted, 'y', 0); assert.deepEqual(shifted, original);
   assert.throws(occupied, /削除できません/);
   /** 境界上の壁の左隣の列を削る。@param なし @returns なし */
   function occupied(): void { deletePlanLine(plan, 'x', 1); }
-  fine.floors['8,8'] = 'tatami'; assert.throws(mixed, /再配置不可/);
-  /** 混在した床の刻みを粗くする。@param なし @returns なし */
-  function mixed(): void { changePlanDivision(fine, 1); }
-  f.floorplan = fine; assert.deepEqual(parseDocument(JSON.stringify(doc)), doc);
+  f.floorplan = shifted; assert.deepEqual(parseDocument(JSON.stringify(doc)), doc);
 }
 /** 壁から離れた建具・不適合な出入り口・対角壁などを拒否する。@param なし @returns なし */
 function validation(): void {
@@ -62,7 +59,7 @@ function validation(): void {
 }
 test('引き継ぎは凹凸・穴・負のセルと道路を維持し出入り口方向を取得', inherit);
 test('引き継ぎの刻み・上限を検証し、必要な領域を確保', rejected);
-test('間取りの分割・行列編集と占有拒否・親子相対座標', transforms);
+test('間取りの行列編集と占有拒否・親子相対座標', transforms);
 test('間取りを保存復元し不正な壁・建具・出入り口を拒否', validation);
 
 /** 敷地境界を許可し、穴や凹みを横切る線と床を残した敷地消去を拒否する。@param なし @returns なし */

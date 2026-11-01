@@ -27,7 +27,7 @@ async function saved(page: Page): Promise<MapDocument> {
 /** 塗り・拒否・履歴・行列移動を操作で検証する。@param fixture 画面 @returns 検証完了 */
 async function gridWorkflow({ page }: { page: Page }): Promise<void> {
   await startMap(page); await page.getByRole('button', { name: '水域', exact: true }).click(); await clickCell(page, 4, 4, ['Shift']);
-  await page.locator('#division').selectOption('2'); await expect(page.locator('#toast')).toContainText('再配置不可'); await expect(page.locator('#division')).toHaveValue('4');
+  await expect(page.locator('#division')).toHaveCount(0); expect((await saved(page)).division).toBe(4);
   await page.locator('#map-canvas').click({ position: { x: 80, y: 16 } }); await page.keyboard.press('Delete'); await expect(page.locator('#toast')).toContainText('マップの端まで選択');
   await page.getByRole('button', { name: '戻す', exact: true }).click(); await expect(page.locator('#map-info')).toContainText('128列');
   await page.locator('#map-canvas').click({ position: { x: 80, y: 16 } }); await page.keyboard.press('Delete'); await expect(page.locator('#map-info')).toContainText('127列');
@@ -58,6 +58,8 @@ async function fileWorkflow({ page }: { page: Page }): Promise<void> {
   await expect(page.locator('#map-info')).toContainText('128m × 128m');
   const waiting = page.waitForEvent('download'); await page.getByRole('button', { name: 'PNG出力' }).click(); await confirm(page); const download = await waiting;
   const buffer = await readFile((await download.path())!); expect(buffer.subarray(1, 4).toString()).toBe('PNG'); expect(buffer.readUInt32BE(16)).toBe(512);
+  const old = createDocument(16, 16, 2); await page.locator('#file').setInputFiles({ name: 'old.storymap', mimeType: 'application/x-storymap', buffer: gzipSync(JSON.stringify(old)) });
+  await expect(page.locator('#toast')).toContainText('分割数は4'); expect((await saved(page)).division).toBe(4);
 }
 /** キャンバス内の二点をドラッグする。@param page 画面 @param a 始点セル @param b 終点セル @param modifier 修飾キー @returns 操作完了 */
 async function dragCells(page: Page, a: [number, number], b: [number, number], modifier?: 'Meta'): Promise<void> {
@@ -75,7 +77,7 @@ async function transformWorkflow({ page }: { page: Page }): Promise<void> {
   await dragCells(page, [10, 10], [18, 14]); const moved = await saved(page); expect(moved.facilities[0].origin.X).toBe(4); expect(moved.facilities[0].origin.Y).toBe(3); expect(moved.facilities[0].cells).toEqual(resized.facilities[0].cells);
   expect(moved.facilities[0].label.X - resized.facilities[0].label.X).toBe(2);
 }
-test('塗り・分割拒否・削除・Undo・端追加', gridWorkflow);
+test('塗り・4分割固定・削除・Undo・端追加', gridWorkflow);
 test('施設形状・名称範囲の重なり・再読込', assetWorkflow);
 test('作成画面とPNG出力', fileWorkflow);
 test('アンカー拡張・施設移動・フォント維持', transformWorkflow);
@@ -96,12 +98,9 @@ async function brushWorkflow({ page }: { page: Page }): Promise<void> {
   await page.getByRole('button', { name: '範囲に名称を設定', exact: true }).click(); await page.getByRole('dialog').locator('input[name=name]').fill('範囲'); await confirm(page);
   const edited = await saved(page); expect(Object.keys(edited.paint)).toHaveLength(18); expect(edited.paint['4,4']).toBeUndefined(); expect(edited.paint['6,4']).toBe('water');
   expect(edited.labels[0].cells.sort()).toEqual(['20,20', '20,21', '21,20', '21,21', '24,24']);
-  await startMap(page); await page.getByRole('button', { name: '水域', exact: true }).click(); await page.locator('#division').selectOption('2'); await slider.focus(); await slider.press('End');
-  await expect(slider).toHaveValue('8');
-  await page.locator('#division').selectOption('1'); await expect(slider).toHaveValue('1');
-  await page.locator('#division').selectOption('4'); await expect(slider).toHaveValue('4');
+  await page.getByRole('button', { name: '水域', exact: true }).click(); await slider.focus(); await slider.press('End'); await expect(slider).toHaveValue('8');
 }
-test('ブラシ1・2・4分割、Shift優先、消去・名称範囲、刻み制限', brushWorkflow);
+test('ブラシ1・2・4分割、Shift優先、消去・名称範囲', brushWorkflow);
 
 /** パレットから置いた施設の移動で個数とIDが維持されることを検証する。@param fixture 画面 @returns 検証完了 */
 async function facilityMoveWorkflow({ page }: { page: Page }): Promise<void> {

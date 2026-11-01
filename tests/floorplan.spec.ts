@@ -21,13 +21,13 @@ async function confirm(page: Page): Promise<void> {
 }
 /** 分割グリッド交点をクリックする。@param page 画面 @param x 列 @param y 行 @param shift 細かい編集 @returns 完了 */
 async function clickCell(page: Page, x: number, y: number, shift = false): Promise<void> {
-  const division = Number(await page.locator('#division').inputValue()), at = await canvasPoint(page, { x: x / division, y: y / division });
+  const division = 4, at = await canvasPoint(page, { x: x / division, y: y / division });
   await page.locator('#map-canvas').click({ position: at, modifiers: shift ? ['Shift'] : [] });
 }
 /** グリッド交点間をドラッグする。@param page 画面 @param a 始点 @param b 終点 @returns 完了 */
 async function drag(page: Page, a: [number, number], b: [number, number]): Promise<void> {
   const box = (await page.locator('#map-canvas').boundingBox())!;
-  const division = Number(await page.locator('#division').inputValue()), from = await canvasPoint(page, { x: a[0] / division, y: a[1] / division }), to = await canvasPoint(page, { x: b[0] / division, y: b[1] / division });
+  const division = 4, from = await canvasPoint(page, { x: a[0] / division, y: a[1] / division }), to = await canvasPoint(page, { x: b[0] / division, y: b[1] / division });
   await page.mouse.move(box.x + from.x, box.y + from.y); await page.mouse.down(); await page.mouse.move(box.x + to.x, box.y + to.y, { steps: 8 }); await page.mouse.up();
 }
 /** プロジェクト全体を保存して読む。@param page 画面 @returns 保存文書 */
@@ -53,11 +53,11 @@ async function emptyWorkflow({ page }: { page: Page }): Promise<void> {
 }
 /** 初回引き継ぎ・壁と建具・縮小取消・保存・パンくず・方位を検証する。@param fixture 画面 @returns 検証完了 */
 async function planWorkflow({ page }: { page: Page }): Promise<void> {
-  await begin(page); await confirm(page);
+  await begin(page); await expect(page.getByRole('dialog').getByLabel(/分割数/)).toHaveCount(0); await confirm(page);
   await expect(page.locator('#map-name')).toContainText('新しい地域マップ > 施設 > 1階'); await expect(page.locator('#map-info')).toContainText('1m / 基準セル'); await expect(page.locator('#north')).toBeDisabled(); await expect(page.locator('#north')).toHaveValue('right');
   let doc = await saved(page), plan = doc.facilities[0].floorplan!; expect(plan.site).toHaveLength(1024); expect(plan.entrances[0].side).toBe('bottom'); expect(Object.values(plan.paint)).toContain('road'); expect(plan.division).toBe(4); expect(plan.cols).toBe(10); expect(plan.rows).toBe(10);
   await page.getByRole('button', { name: '板張り', exact: true }).click(); await clickCell(page, 8, 8, true);
-  await page.locator('#division').selectOption('2'); await expect(page.locator('#toast')).toContainText('再配置不可'); await expect(page.locator('#division')).toHaveValue('4');
+  await expect(page.locator('#division')).toHaveCount(0);
   await page.getByRole('button', { name: '壁を描く', exact: true }).click(); await drag(page, [8, 8], [24, 8]);
   doc = await saved(page); plan = doc.facilities[0].floorplan!; expect(plan.walls).toHaveLength(1); expect(plan.walls[0].end.X).toBe(6);
   await page.getByRole('button', { name: '戸を置く', exact: true }).click(); await drag(page, [14, 8], [18, 8]);

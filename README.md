@@ -58,4 +58,4 @@ UIテストはmacOSのGoogle Chromeを使用する。`npm run dev` は開発・U
 | [開発履歴](docs/history/README.md) | 当時のPhase計画・完了記録・性能調査 |
 | [移行資料](docs/migration/README.md) | データ移行の仕様・進捗・完了実績 |
 
-現在の作業はPhase.9で、Phase.8は完了済み。現行の編集用セーブは `migration/phase-9/`。Phase.8の `output/` は比較用に保持し、現行編集データとして上書きしない。学舎の間取り移行は利用者確認により完了しているが、Phase.9全体の完了とは区別する。過去のPhase文書の操作説明を現仕様として扱わない。
+Phase.8とPhase.9（間取りデータ移行）は完了済み。次のPhaseは未指定。現行の編集用セーブは `migration/phase-9/`。Phase.8の `output/` は比較用に保持し、現行編集データとして上書きしない。Phase.9は利用者の完了指定により完了した。過去のPhase文書の操作説明を現仕様として扱わない。

@@ -1,34 +1,31 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addEdge, addFacility, changeDivision, createDocument, deleteLine } from '../src/features/map/document.ts';
+import { addEdge, addFacility, createDocument, deleteLine } from '../src/features/map/document.ts';
 import { canPlaceDirection, directionAt, directionCell, moveDirection, refreshDirectionWarnings, snapDirection, directionFootprint } from '../src/features/directions/markers.ts';
 import { paintEnvironment } from '../src/features/brush/environment.ts';
 import { eraseTrackPoint } from '../src/features/brush/tracks.ts';
 import { paintTerrain } from '../src/features/brush/stairs.ts';
-import { createFloorplan, changePlanDivision } from '../src/features/floorplan/document.ts';
-import { parseDocument } from '../src/features/persistence/files.ts';
+import { createFloorplan } from '../src/features/floorplan/document.ts';
+import { parseDocument, validateFixedDivision } from '../src/features/persistence/files.ts';
 import { History } from '../src/features/history/history.ts';
 import { decodeProject, encodeProject } from '../src/features/persistence/project-file.ts';
 import { key, point, position, rectangle } from '../src/utils/grid.ts';
 import type { DirectionMarker } from '../src/models/map.ts';
 
-/** ポイントを線種から独立させ、両モードの保存・分割変更でも維持する。@param なし @returns 完了 */
+/** ポイントを線種から独立させ、両モードの保存でも維持する。@param なし @returns 完了 */
 function trackPoints(): void {
-  let doc = createDocument(16, 16, 1);
+  let doc = createDocument(16, 16);
   paintEnvironment(doc, '0,0', 'track-point'); assert.deepEqual(doc.tracks, {});
   paintEnvironment(doc, '0,0', 'track'); paintEnvironment(doc, '0,0', 'track-point');
   paintEnvironment(doc, '0,0', 'track-double'); assert.deepEqual(doc.tracks['0,0'], { kind: 'double', point: true });
   paintEnvironment(doc, '0,0', 'track'); assert.deepEqual(doc.tracks['0,0'], { kind: 'single', point: true });
-  doc = changeDivision(doc, 4); assert.equal(Object.keys(doc.tracks).length, 16);
-  doc = changeDivision(doc, 1); assert.deepEqual(doc.tracks['0,0'], { kind: 'single', point: true });
-  const facility = addFacility(doc, 2, 2), plan = createFloorplan(doc, facility, false, 1); facility.floorplan = plan;
+  const facility = addFacility(doc, 2, 2), plan = createFloorplan(doc, facility, false); facility.floorplan = plan;
   paintEnvironment(plan, '0,0', 'track'); paintEnvironment(plan, '0,0', 'track-double'); paintEnvironment(plan, '0,0', 'track-point');
-  assert.equal(Object.keys(changePlanDivision(plan, 4).tracks).length, 16);
   assert.deepEqual(parseDocument(JSON.stringify(doc)), doc);
   eraseTrackPoint(doc, '0,0'); assert.deepEqual(doc.tracks['0,0'], { kind: 'single' });
   paintEnvironment(doc, '0,0', 'track-point'); paintEnvironment(doc, '0,0', 'track-erase'); assert.deepEqual(doc.tracks, {});
 }
-test('軌道ポイントの下地制限・線種独立・両モードの保存と分割変更', trackPoints);
+test('軌道ポイントの下地制限・線種独立・両モードの保存', trackPoints);
 
 /** 行き先の設置条件、警告の持続、移動による解除を検証する。@param なし @returns 完了 */
 function directionWarnings(): void {
@@ -58,7 +55,7 @@ test('行き先の全塗り対応・水域施設拒否・下地変更警告・�
 
 /** 分割セル中心・辺中央・交差点へ吸着し、実際の設置先で制限と保存を判定する。@param なし @returns 完了 */
 function directionSnapping(): void {
-  for (const division of [1, 2, 4] as const) {
+  for (const division of [4] as const) {
     const doc = createDocument(16, 16, division);
     for (const at of rectangle({ x: 3, y: 3 }, { x: 6, y: 6 })) doc.paint[at] = 'road';
     const marker: DirectionMarker = { id: 'snap', name: '中央へ', position: point(0, 0, division), warning: false };
@@ -79,7 +76,7 @@ function directionSnapping(): void {
     paintTerrain(doc, '4,4', 'street'); assert.equal(marker.warning, true);
   }
 }
-test('行き先を全分割で中心・辺中央・交差点へスナップし、吸着先の下地を検証する', directionSnapping);
+test('行き先を4分割で中心・辺中央・交差点へスナップし、吸着先の下地を検証する', directionSnapping);
 
 /** 狭い道と左右上下のはみ出しを許し、有効な塗りへの重なりがない場合だけ拒否する。@param なし @returns 完了 */
 function directionBounds(): void {
@@ -99,19 +96,17 @@ function directionBounds(): void {
 }
 test('2m幅の街道・道と左右上下のはみ出しを許し、未塗装・水域・施設だけの重なりを拒否する', directionBounds);
 
-/** 行き先の実位置を分割・端追加・空白行削除で保持し、Undoと圧縮保存を往復する。@param なし @returns 完了 */
+/** 行き先の実位置を端追加・空白行削除で保持し、Undoと圧縮保存を往復する。@param なし @returns 完了 */
 async function directionPersistence(): Promise<void> {
-  let doc = createDocument(18, 18, 1); for (const at of rectangle({ x: 2, y: 2 }, { x: 3, y: 3 })) doc.paint[at] = 'earth';
-  const marker: DirectionMarker = { id: 'to', name: '西大寺へ', position: point(0, 0, 1), warning: false };
+  let doc = createDocument(18, 18); for (const at of rectangle({ x: 2, y: 2 }, { x: 3, y: 3 })) doc.paint[at] = 'earth';
+  const marker: DirectionMarker = { id: 'to', name: '西大寺へ', position: point(0, 0, 4), warning: false };
   moveDirection(doc, marker, { x: 2.5, y: 2.5 }); doc.directions.push(marker);
-  doc = changeDivision(doc, 4); assert.deepEqual(position(doc.directions[0].position, 4), { x: 10, y: 10 });
-  doc = changeDivision(doc, 1); assert.equal(doc.directions.length, 0); doc.directions.push(structuredClone(marker));
-  addEdge(doc, 'left', 2); addEdge(doc, 'top', 1); assert.equal(directionCell(doc.directions[0], 1), '4,3');
-  deleteLine(doc, 'x', 0); deleteLine(doc, 'y', 0); assert.equal(directionCell(doc.directions[0], 1), '3,2');
+  addEdge(doc, 'left', 2); addEdge(doc, 'top', 1); assert.equal(directionCell(doc.directions[0], 4), '10,6');
+  deleteLine(doc, 'x', 0); deleteLine(doc, 'y', 0); assert.equal(directionCell(doc.directions[0], 4), '6,2');
   /** 行き先を占有する列を削除する。@param なし @returns なし */
-  function deleteOccupied(): void { deleteLine(doc, 'x', 3); }
+  function deleteOccupied(): void { deleteLine(doc, 'x', 1); }
   assert.throws(deleteOccupied);
-  const before = structuredClone(doc), history = new History(); paintTerrain(doc, '3,2', 'water'); history.record(before, doc);
+  const before = structuredClone(doc), history = new History(); paintTerrain(doc, '6,2', 'water'); history.record(before, doc);
   assert.equal(doc.directions[0].warning, true); doc = history.undo(doc); assert.deepEqual(doc, before);
   doc = history.redo(doc); assert.equal(doc.directions[0].warning, true);
   assert.deepEqual(await decodeProject(await encodeProject(doc)), doc);
@@ -120,8 +115,23 @@ async function directionPersistence(): Promise<void> {
   /** 不正な警告属性を持つ保存データを読む。@param なし @returns なし */
   function readInvalid(): void { parseDocument(JSON.stringify(raw)); }
   assert.throws(readInvalid);
-  raw.directions = [{ ...doc.directions[0], position: point(1000, 0, 1) }]; assert.throws(readInvalid);
+  raw.directions = [{ ...doc.directions[0], position: point(1000, 0, 4) }]; assert.throws(readInvalid);
   raw.directions = [doc.directions[0], doc.directions[0]]; assert.throws(readInvalid);
   raw.directions = []; raw.tracks[key(0, 0)] = { kind: 'single', point: 'yes' }; assert.throws(readInvalid);
 }
-test('行き先の分割・行列追従・Undo/Redo・圧縮保存・旧データ読込と不正値拒否', directionPersistence);
+test('行き先の行列追従・Undo/Redo・圧縮保存・旧データ読込と不正値拒否', directionPersistence);
+
+/** 地域と各階で4以外の保存値を拒否する。@param なし @returns なし */
+function fixedDivision(): void {
+  const doc = createDocument(), facility = addFacility(doc, 2, 2); facility.floorplan = createFloorplan(doc, facility, false);
+  assert.doesNotThrow(/** 4分割を読み込む。@param なし @returns 文書 */ () => validateFixedDivision(parseDocument(JSON.stringify(doc))));
+  for (const division of [1, 2] as const) {
+    const map = structuredClone(doc); map.division = division;
+    assert.throws(/** 地域の旧分割を読み込む。@param なし @returns 文書 */ () => validateFixedDivision(map), /分割/);
+    const plan = structuredClone(doc); plan.facilities[0].floorplan!.division = division;
+    assert.throws(/** 間取りの旧分割を読み込む。@param なし @returns 文書 */ () => validateFixedDivision(plan), /分割/);
+    const upper = structuredClone(doc); upper.facilities[0].floorplan!.upperFloors = [{ ...structuredClone(upper.facilities[0].floorplan!), level: '2階', division }];
+    assert.throws(/** 上階の旧分割を読み込む。@param なし @returns なし */ () => validateFixedDivision(upper), /分割/);
+  }
+}
+test('地域と間取りの保存データは4分割のみ受理する', fixedDivision);

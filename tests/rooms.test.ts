@@ -1,5 +1,5 @@
 import { placeRegisteredRoom } from '../src/features/floorplan/room-placement.ts';
-import { addPlanEdge, changePlanDivision, deletePlanLine } from '../src/features/floorplan/document.ts';
+import { addPlanEdge, deletePlanLine } from '../src/features/floorplan/document.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createDocument, addFacility } from '../src/features/map/document.ts';
@@ -161,9 +161,9 @@ function registeredPlacement(): void {
   assert.deepEqual(source, original);
   const doc = createDocument(), f = addFacility(doc, 2, 2); f.floorplan = copied.plan; assert.deepEqual(parseDocument(JSON.stringify(doc)), JSON.parse(JSON.stringify(doc)));
 }
-/** 部屋範囲の保存検証・ID・重複・分割・行列変換を確認する。@param なし @returns なし */
+/** 部屋範囲の保存検証・ID・重複・行列変換を確認する。@param なし @returns なし */
 function roomPersistence(): void {
-  const plan = twoRooms(); plan.floors = {}; plan.fixtures = []; const original = structuredClone(plan), coarse = changePlanDivision(plan, 2), fine = changePlanDivision(coarse, 4); for (let i = 0; i < plan.rooms.length; i++) { assert.deepEqual(new Set(fine.rooms[i].cells), new Set(plan.rooms[i].cells)); assert.equal(roomMatches(coarse, coarse.rooms[i]), true); }
+  const plan = twoRooms(); plan.floors = {}; plan.fixtures = []; const original = structuredClone(plan); for (const room of plan.rooms) assert.equal(roomMatches(plan, room), true);
   addPlanEdge(plan, 'left', 1); addPlanEdge(plan, 'top', 1); for (const room of plan.rooms) assert.equal(roomMatches(plan, room), true);
   deletePlanLine(plan, 'x', 0); deletePlanLine(plan, 'y', 0); assert.deepEqual(plan, original);
   const doc = createDocument(), f = addFacility(doc, 2, 2); f.floorplan = plan;
@@ -177,7 +177,7 @@ function roomPersistence(): void {
 }
 test('部屋の明示登録は床材・床の有無によらず、境界変更時は再設定', registration);
 test('登録部屋の移動・共有壁による隣室解除・部屋全体コピー', registeredPlacement);
-test('部屋登録の保存検証・重複拒否・分割と行列追従', roomPersistence);
+test('部屋登録の保存検証・重複拒否・行列追従', roomPersistence);
 
 /** 部屋ごとのコピーでも設置先壁を統合し、元データを保持する。@param なし @returns なし */
 function registeredCopyMerge(): void {

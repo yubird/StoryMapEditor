@@ -3,12 +3,10 @@ import { PLAN_INITIAL_SIZE, PLAN_MIN_SIZE, PLAN_MAX_SIZE, PLAN_SITE_MARGIN } fro
 import { objectCells } from '../placed-assets/objects.ts';
 import { allFloors } from './floors.ts';
 import { inheritPlanEntrances, refreshPlanEntrances } from './entrances.ts';
-import { resample as resampleEnvironment, convertPoint, facilityCells } from '../map/document.ts';
-import { refreshEntrances } from '../placed-assets/entrances.ts';
-import type { Track } from '../../models/map.ts';
+import { facilityCells } from '../map/document.ts';
 import { defaultMaterial, FIXTURE_MATERIALS } from './materials.ts';
 import type { Cell, CellKey, Division, Edge, Facility, MapDocument } from '../../models/map.ts';
-import { bounds, cell, columnName, key, point, position } from '../../utils/grid.ts';
+import { bounds, cell, key, point, position } from '../../utils/grid.ts';
 import { roadPassable } from '../brush/tracks.ts';
 import type { Floorplan, PlanFixture, PlanWall } from './model.ts';
 
@@ -56,61 +54,6 @@ export function makeFixture(wall: PlanWall, n: number, kind: PlanFixture['kind']
   const a = position(wall.start, n), b = position(wall.end, n), dx = Math.sign(b.x - a.x), dy = Math.sign(b.y - a.y);
   const materialId = defaultMaterial(kind), material = FIXTURE_MATERIALS[materialId];
   return configureFixture({ id: crypto.randomUUID(), parentId: wall.id, kind, start: point(dx * offset, dy * offset, n), end: point(dx * (offset + length), dy * (offset + length), n), materialId, material: material.name, transparency: material.transparency, fixtureVersion: 1 }, materialId);
-}
-/** セル状態を損失なく別の分割へ展開する。@param source セル状態 @param oldN 元分割 @param newN 新分割 @returns セル状態 @throws 混在 */
-function resample(source: Partial<Record<CellKey, string>>, oldN: number, newN: number): Partial<Record<CellKey, string>> {
-  const result: Partial<Record<CellKey, string>> = {}, ratio = newN / oldN;
-  for (const [value, state] of Object.entries(source)) {
-    const p = cell(value as CellKey);
-    if (ratio >= 1) { for (let y = 0; y < ratio; y++) for (let x = 0; x < ratio; x++) result[key(p.x * ratio + x, p.y * ratio + y)] = state; }
-    else {
-      const size = oldN / newN, x = Math.floor(p.x / size), y = Math.floor(p.y / size);
-      for (let dy = 0; dy < size; dy++) for (let dx = 0; dx < size; dx++) if (source[key(x * size + dx, y * size + dy)] !== state) throw new Error(`列${columnName(Math.floor(p.x / oldN))}、行${Math.floor(p.y / oldN) + 1}に再配置不可のアセットがあります。`);
-      result[key(x, y)] = state;
-    }
-  }
-  return result;
-}
-/** 間取りの分割を変更し、全形状・接続位置を保つ。@param plan 元間取り @param n 新分割 @returns 変更後の間取り */
-export function changePlanDivision(plan: Floorplan, n: Division): Floorplan {
-  for (const connection of plan.connections ?? []) if (connection.length!==undefined&&!Number.isInteger(connection.length*n)) throw new Error('階段の長さが変更先の分割に合わないため変更できません。');
-  for (const connection of plan.connections ?? []) if (!Number.isInteger(connection.width*n)||!Number.isInteger(connection.origin.x*n)||!Number.isInteger(connection.origin.y*n)) throw new Error('半幅の階段・梯子があるため分割1に変更できません。');
-  const next = structuredClone(plan), old = plan.division, site: Partial<Record<CellKey, string>> = {};
-  for (const value of plan.site) site[value] = 'site';
-  next.site = Object.keys(resample(site, old, n)) as CellKey[]; next.floors = resample(plan.floors, old, n) as Floorplan['floors'];
-  const walkable: Partial<Record<CellKey, string>> = {}; for (const value of plan.walkable) walkable[value] = 'walkable';
-  next.walkable = Object.keys(resample(walkable, old, n)) as CellKey[];
-  next.paint = resampleEnvironment(plan.paint, old, n) as Floorplan['paint'];
-  if (plan.stairs) next.stairs = resampleEnvironment(plan.stairs, old, n) as NonNullable<Floorplan['stairs']>;
-  const tracks: Partial<Record<CellKey, string>> = {}; for (const [value, state] of Object.entries(plan.tracks)) tracks[value as CellKey] = JSON.stringify(state);
-  next.tracks = {}; for (const [value, state] of Object.entries(resampleEnvironment(tracks, old, n))) next.tracks[value as CellKey] = JSON.parse(state!) as Track;
-  for (const station of next.stations) {
-    const cells: Partial<Record<CellKey, string>> = {}; for (const value of facilityCells(station, old)) cells[value] = 'station';
-    const absolute = Object.keys(resampleEnvironment(cells, old, n)) as CellKey[]; station.origin = convertPoint(station.origin, old, n, true); const origin = position(station.origin, n); station.cells = [];
-    for (const value of absolute) { const at = cell(value); station.cells.push(key(at.x - origin.x, at.y - origin.y)); }
-    station.label = convertPoint(station.label, old, n, false); refreshEntrances(station, n);
-  }
-  for (const item of next.objects) {
-    const cells: Partial<Record<CellKey, string>> = {}; for (const at of item.cells) cells[at] = 'object';
-    item.cells = Object.keys(resample(cells, old, n)) as CellKey[];
-    const origin = position(item.origin, old), label = position(item.label, old);
-    item.origin = point(origin.x * n / old, origin.y * n / old, n); item.label = point(label.x * n / old, label.y * n / old, n);
-  }
-  for (const pillar of next.pillars ?? []) { const at = position(pillar.origin, old), ratio = n / old; if (![at.x * ratio, at.y * ratio, pillar.width * ratio, pillar.height * ratio].every(/** 刻みが適合するか確認する。@param value 変換値 @returns 半セル刻みか */ value => Number.isInteger(value * 2))) throw new Error('柱を新しい分割へ再配置できません。'); pillar.origin = point(at.x * ratio, at.y * ratio, n); pillar.width *= ratio; pillar.height *= ratio; }
-  for (const room of next.rooms) { const cells: Partial<Record<CellKey, string>> = {}; for (const value of room.cells) cells[value] = 'room'; room.cells = Object.keys(resample(cells, old, n)) as CellKey[]; if (room.label) room.label = convertPoint(room.label, old, n, false); }
-  for (const item of [...next.walls, ...next.fixtures]) for (const field of ['start', 'end'] as const) {
-    const at = position(item[field], old), x = at.x * n / old, y = at.y * n / old;
-    if (!Number.isInteger(x) || !Number.isInteger(y)) throw new Error(`列${columnName(Math.max(0, item[field].X))}、行${Math.max(0, item[field].Y) + 1}に再配置不可のアセットがあります。`);
-    item[field] = point(x, y, n);
-  }
-  for (const connection of next.connections ?? []) connection.previousFloors = resample(connection.previousFloors, old, n) as typeof connection.previousFloors;
-  for (const label of next.labels ?? []) { const cells: Partial<Record<CellKey, string>> = {}; for (const at of label.cells) cells[at] = 'label'; label.cells = Object.keys(resampleEnvironment(cells, old, n)) as CellKey[]; label.label = convertPoint(label.label, old, n, false); }
-  if (plan.upperFloors) { next.upperFloors = []; for (const floor of plan.upperFloors) next.upperFloors.push(changePlanDivision(floor, n)); }
-  if (plan.basement) next.basement = changePlanDivision(plan.basement, n);
-  for(const building of next.buildings??[]){const ratio=n/old;building.anchor={x:building.anchor.x*ratio,y:building.anchor.y*ratio};building.label={x:building.label.x*ratio,y:building.label.y*ratio};building.needsReview=true;
-    for(const part of Object.values(building.selection.levels))for(const kind of ['floors','site'] as const){const source:Partial<Record<CellKey,string>>={};for(const at of part[kind])source[at]='registered';part[kind]=Object.keys(resampleEnvironment(source,old,n)) as CellKey[];}
-  }
-  next.division = n; refreshPlanEntrances(next); return next;
 }
 /** 行列変更に合わせてセル・壁・接続位置を移す。@param plan 間取り @param axis 軸 @param threshold 移動開始m @param delta 移動量m @returns なし */
 function shiftPlan(plan: Floorplan, axis: 'x' | 'y', threshold: number, delta: number): void {

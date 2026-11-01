@@ -4,12 +4,13 @@ import { createDocument, addFacility } from '../src/features/map/document.ts';
 import { createFloorplan } from '../src/features/floorplan/document.ts';
 import { installConnection } from '../src/features/floorplan/levels.ts';
 import { parseDocument } from '../src/features/persistence/files.ts';
+import { rectangle } from '../src/utils/grid.ts';
 import { DOCUMENT_VERSION } from '../src/models/map.ts';
 
 /** 現形式の地下接続を往復保存し、旧バージョンと旧接続の補完を拒否する。@param なし @returns なし */
 function currentFormat(): void {
-  const doc = createDocument(), facility = addFacility(doc, 2, 2), plan = createFloorplan(doc, facility, false, 1); facility.floorplan = plan;
-  plan.entrances = []; plan.site = ['2,2']; plan.floors['2,2'] = 'wood';
+  const doc = createDocument(), facility = addFacility(doc, 2, 2), plan = createFloorplan(doc, facility, false); facility.floorplan = plan;
+  plan.entrances = []; plan.site = rectangle({ x: 8, y: 8 }, { x: 11, y: 11 }); plan.floors['8,8'] = 'wood';
   installConnection(plan, { id: 'ladder', kind: 'ladder', stairKind: 'standard', direction: 'bottom', sourceLevel: 1, target: 0, width: 1, origin: { x: 2, y: 2 }, previousFloors: {} });
   assert.equal(doc.version, DOCUMENT_VERSION); assert.deepEqual(parseDocument(JSON.stringify(doc)), doc);
   for (const field of ['version', 'target', 'sourceLevel', 'width']) {

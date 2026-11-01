@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createDocument, addFacility } from '../src/features/map/document.ts';
-import { createFloorplan, addPlanEdge, changePlanDivision } from '../src/features/floorplan/document.ts';
+import { createFloorplan, addPlanEdge } from '../src/features/floorplan/document.ts';
 import { inheritPlanEntrances, refreshPlanEntrances, movePlanEntrance, validatePlanEntrances } from '../src/features/floorplan/entrances.ts';
 import { parseFloorplan } from '../src/features/floorplan/persistence.ts';
 import { rectangle } from '../src/utils/grid.ts';
@@ -19,18 +19,18 @@ function initial(): void {
   const old = structuredClone(plan); facility.entrances.splice(1); assert.deepEqual(plan, old); assert.deepEqual(parseFloorplan(plan), plan);
   for (const side of ['top', 'bottom', 'left', 'right'] as const) { facility.entrances[0].side = side; const next = inheritPlanEntrances(plan, facility)[0]; assert.equal(next.side, side); }
 }
-/** 同方向と順序の移動制限、中央配置、分割・行列の追従を検証する。@param なし @returns なし */
+/** 同方向と順序の移動制限、中央配置、行列の追従を検証する。@param なし @returns なし */
 function movement(): void {
   const { facility, plan } = fixture(), original = structuredClone(facility);
   movePlanEntrance(plan, plan.entrances[0].id, { x: -100, y: -100 }); assert.equal(plan.entrances[0].side, 'bottom'); assert.ok(plan.entrances[0].x! > plan.entrances[1].x!); assert.equal(plan.entrances[0].y, 9);
   movePlanEntrance(plan, plan.entrances[1].id, { x: 4.03, y: 9 }); assert.ok(plan.entrances[1].x! < plan.entrances[0].x!); validatePlanEntrances(plan); assert.deepEqual(facility, original);
-  const fine = changePlanDivision(plan, 2); validatePlanEntrances(fine); const x = fine.entrances[0].x!; addPlanEdge(fine, 'left', 2); assert.equal(fine.entrances[0].x, x + 2); validatePlanEntrances(fine);
+  const fine = structuredClone(plan); validatePlanEntrances(fine); const x = fine.entrances[0].x!; addPlanEdge(fine, 'left', 2); assert.equal(fine.entrances[0].x, x + 2); validatePlanEntrances(fine);
 }
 /** 空白敷地の待機・敷地拡張・位置保持・配置不能の拒否を検証する。@param なし @returns なし */
 function siteChanges(): void {
-  const { doc, facility } = fixture(), plan = createFloorplan(doc, facility, false, 1); assert.equal(plan.entrances[0].x, null); assert.deepEqual(parseFloorplan(plan), plan);
+  const { doc, facility } = fixture(), plan = createFloorplan(doc, facility, false); assert.equal(plan.entrances[0].x, null); assert.deepEqual(parseFloorplan(plan), plan);
   plan.site = rectangle({ x: 2, y: 2 }, { x: 4, y: 4 }); refreshPlanEntrances(plan); validatePlanEntrances(plan);
-  const before = structuredClone(plan.entrances); plan.site = rectangle({ x: 2, y: 1 }, { x: 4, y: 4 }); refreshPlanEntrances(plan); assert.deepEqual(plan.entrances[0], before[0]); assert.equal(plan.entrances[2].y, 1);
+  const before = structuredClone(plan.entrances); plan.site = rectangle({ x: 2, y: 1 }, { x: 4, y: 4 }); refreshPlanEntrances(plan); assert.deepEqual(plan.entrances[0], before[0]); assert.equal(plan.entrances[2].y, .25);
   const moved = structuredClone(plan.entrances); plan.site = []; assert.throws(
     /** 敷地を全消去して再配置する。@param なし @returns なし */
     () => refreshPlanEntrances(plan), /配置できません/); assert.deepEqual(plan.entrances, moved);
@@ -63,7 +63,7 @@ function polygons(): void {
   plan.site = ['8,8', '9,8', '8,9', '16,8']; plan.entrances = inheritPlanEntrances(plan, facility); validatePlanEntrances(plan);
   movePlanEntrance(plan, plan.entrances[0].id, { x: 4, y: 2 }); validatePlanEntrances(plan); assert.equal(plan.entrances[0].side, 'bottom');
   for (const entry of facility.entrances) entry.side = 'bottom';
-  plan.division = 1; plan.site = ['0,0']; const before = structuredClone(plan);
+  plan.site = ['0,0']; const before = structuredClone(plan);
   assert.throws(
     /** 1セルの3候補へ同方向の4つを取得する。@param なし @returns 一覧 */
     () => inheritPlanEntrances(plan, facility), /配置できません/); assert.deepEqual(plan, before);

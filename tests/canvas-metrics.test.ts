@@ -11,7 +11,7 @@ import { point, position, rectangle } from '../src/utils/grid.ts';
 /** 倍率・分割・DPRを変えても図面座標と文字の図面寸法が変わらない。@param なし @returns なし */
 function coordinateInvariant(): void {
   const scroll = { x: 613, y: 579 }, origin = canvasOrigin(scroll), expected = { x: 12.375, y: 9.5 };
-  for (const zoom of [.002, .25, .5, 1, 2, 3]) for (const division of [1, 2, 4]) for (const dpr of [1, 1.5, 2, 3]) {
+  for (const zoom of [.002, .25, .5, 1, 2, 3]) for (const division of [4]) for (const dpr of [1, 1.5, 2, 3]) {
     const scale = cellPixels(zoom), step = gridPixels(scale, division), buffer = canvasBufferSize(800, 600, dpr);
     const at = canvasToGrid({ x: origin.x + expected.x * step, y: origin.y + expected.y * step }, scroll, scale, division);
     assert.ok(Math.abs(at.x - expected.x) < 1e-9); assert.ok(Math.abs(at.y - expected.y) < 1e-9);
@@ -20,11 +20,11 @@ function coordinateInvariant(): void {
   }
   assert.deepEqual(canvasBufferSize(800, 600, NaN), { width: 800, height: 600, ratio: 1 });
 }
-test('座標・文字高は0.2〜300%・全分割・DPR1〜3で図面上の値を維持', coordinateInvariant);
+test('座標・文字高は0.2〜300%・4分割・DPR1〜3で図面上の値を維持', coordinateInvariant);
 
 /** 壁の全幅がクリック可能で、吸着による表面補正が選択倍率に依存しない。@param なし @returns なし */
 function wallInvariant(): void {
-  for (const zoom of [.25, 1, 2, 3]) for (const n of [1, 2, 4] as const) {
+  for (const zoom of [.25, 1, 2, 3]) for (const n of [4] as const) {
     const scale = cellPixels(zoom), m = wallMetrics(scale, n), doc = createDocument(), facility = addFacility(doc, 2, 2), plan = createFloorplan(doc, facility, false, n);
     plan.site = rectangle({ x: 0, y: 0 }, { x: 16*n-1, y: 16*n-1 }); for (const at of plan.site) plan.floors[at] = 'wood';
     plan.walls = [{ id: 'wall', kind: 'wall', start: point(3*n, 2*n, n), end: point(3*n, 6*n, n) }];
@@ -33,7 +33,7 @@ function wallInvariant(): void {
     assert.equal(position(snapped.origin, n).x / n, 3 + CANVAS_METRICS.wall.thicknessMeters / 2); assert.equal(objectOverlapsWall(plan, snapped), false);
   }
 }
-test('全倍率・全分割で壁の描画幅と選択・吸着範囲が整合する', wallInvariant);
+test('全倍率・4分割で壁の描画幅と選択・吸着範囲が整合する', wallInvariant);
 
 /** ハンドルの角とマーカーの描画端を操作範囲が包含する。@param なし @returns なし */
 function hitInvariant(): void {

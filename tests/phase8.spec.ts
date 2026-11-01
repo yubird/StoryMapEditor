@@ -77,15 +77,10 @@ async function snapWorkflow({ page }: { page: Page }): Promise<void> {
   const intersection = { X: 3, Y: 3, SX: 0, SY: 0 }; expect((await saved(page)).directions[0].position).toEqual(intersection);
   await page.locator('#undo').click(); expect((await saved(page)).directions[0].position).toEqual(edge);
   await page.locator('#redo').click(); expect((await saved(page)).directions[0].position).toEqual(intersection);
-  await page.locator('#division').selectOption('2'); await expect(page.getByRole('dialog')).toContainText('1個の行き先マーカーをすべて削除');
-  await page.getByRole('button', { name: 'キャンセル', exact: true }).click(); await expect(page.locator('#division')).toHaveValue('4'); expect((await saved(page)).directions[0].position).toEqual(intersection);
-  await page.locator('#division').selectOption('2'); await page.getByRole('button', { name: '削除して変更', exact: true }).click();
-  const result = await saved(page); expect(result.division).toBe(2); expect(result.directions).toEqual([]);
-  await page.locator('#undo').click(); await expect(page.locator('#division')).toHaveValue('4'); expect((await saved(page)).directions[0].position).toEqual(intersection);
-  await page.locator('#redo').click(); expect((await saved(page)).directions).toEqual([]);
-  await load(page, result); expect((await saved(page)).directions).toEqual([]);
+  await expect(page.locator('#division')).toHaveCount(0);
+  const result = await saved(page); await load(page, result); expect((await saved(page)).directions[0].position).toEqual(intersection);
 }
-test('行き先を辺中央へ設置し交差点へドラッグ・Undo/Redo・分割変更と保存', snapWorkflow);
+test('行き先を辺中央へ設置し交差点へドラッグ・Undo/Redo・4分割と保存', snapWorkflow);
 
 /** 2m幅の街道と道に丸を重ね、左右へのはみ出しと保存を確認する。@param fixture 画面 @returns 完了 */
 async function narrowRoadWorkflow({ page }: { page: Page }): Promise<void> {
@@ -138,7 +133,7 @@ async function renderOutputs(): Promise<{ marked: number; empty: number; station
   const renderPath = '/src/features/canvas/render.ts', mapPath = '/src/features/map/document.ts', pngPath = '/src/features/export/map-png.ts';
   const { drawDocument } = await import(renderPath), { createDocument, addFacility } = await import(mapPath), { mapPNG } = await import(pngPath);
   const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 560; const ctx = canvas.getContext('2d')!;
-  const doc = createDocument(16, 16, 1); doc.tracks['2,2'] = { kind: 'single' };
+  const doc = createDocument(16, 16); doc.tracks['8,8'] = { kind: 'single' };
   /** 指定領域の暗い画素数を返す。@param x 横位置 @param y 縦位置 @param size 領域幅 @returns 暗い画素数 */
   function dark(x: number, y: number, size: number): number {
     const data = ctx.getImageData(x, y, size, size).data; let count = 0;
@@ -146,10 +141,10 @@ async function renderOutputs(): Promise<{ marked: number; empty: number; station
     return count;
   }
   drawDocument(ctx, doc, 32, 0, 0, false); const empty = dark(65, 65, 30);
-  doc.tracks = { '2,2': { kind: 'single', point: true } }; drawDocument(ctx, doc, 32, 0, 0, false); const marked = dark(65, 65, 30);
+  doc.tracks = { '8,8': { kind: 'single', point: true } }; drawDocument(ctx, doc, 32, 0, 0, false); const marked = dark(65, 65, 30);
   const station = addFacility(doc, 2, 2, 'station'); station.name = ''; drawDocument(ctx, doc, 32, 0, 0, false); const stationMarked = dark(67, 67, 26);
-  doc.tracks = { '2,2': { kind: 'single' } }; drawDocument(ctx, doc, 32, 0, 0, false); const stationEmpty = dark(67, 67, 26);
-  doc.paint['6,6'] = 'earth'; doc.directions.push({ id: 'to', name: '西大寺へ', position: { X: 6, Y: 6, SX: .5, SY: .5 }, warning: true });
+  doc.tracks = { '8,8': { kind: 'single' } }; drawDocument(ctx, doc, 32, 0, 0, false); const stationEmpty = dark(67, 67, 26);
+  doc.paint['24,24'] = 'earth'; doc.directions.push({ id: 'to', name: '西大寺へ', position: { X: 6, Y: 6, SX: 2, SY: 2 }, warning: true });
   drawDocument(ctx, doc, 32, 0, 0, false); const directionPixels = dark(200, 200, 16);
   ctx.clearRect(0, 0, canvas.width, canvas.height); drawDocument(ctx, doc, 1, 20, 20, true); const overviewPixels = dark(22, 22, 12);
   const bitmap = await createImageBitmap(await mapPNG(doc, { x: 0, y: 0, width: 16, height: 16 }, true));

@@ -1,3 +1,4 @@
+import { validateFixedDivision } from '../features/persistence/files.ts';
 import type {PlanPillar} from '../features/floorplan/pillars.ts';
 import { normalizeFurnitureNames } from '../features/placed-assets/name-history.ts';
 import { objectPasteCandidate, objectPasteIssue, drawObjectPasteGuide, pillarPasteCandidate, pillarPasteIssue, drawPillarPasteGuide } from '../features/placed-assets/paste-preview.ts';
@@ -60,7 +61,7 @@ import './style.css';
 import { InputDialog } from '../components/dialog.ts';
 import { PAINTS, type Cell, type CellKey, type Division, type Edge, type DirectionMarker, type Facility, type MapDocument, type NameRange, type Tool } from '../models/map.ts';
 import { bounds, cell, center, columnName, key, point, position, rectangle } from '../utils/grid.ts';
-import { addEdge, addFacility, changeDivision, connectedPaint, createDocument, facilityCells, recenterFacility } from '../features/map/document.ts';
+import { addEdge, addFacility, connectedPaint, createDocument, facilityCells, recenterFacility } from '../features/map/document.ts';
 import { History } from '../features/history/history.ts';
 import { drawDocument, drawRulers, outline, reuseMapRendering } from '../features/canvas/render.ts';
 import { encodeProject, decodeProject, PROJECT_EXTENSION } from '../features/persistence/project-file.ts';
@@ -77,7 +78,6 @@ document.querySelector('#app')!.innerHTML = `
 <div class="shell">
   <header class="header"><div class="header-actions" role="toolbar" aria-label="ファイル・編集操作"><div class="command-group" role="group" aria-label="ファイル操作"><button data-action="new">新規マップ</button><button data-action="open">開く</button><button data-action="save">保存</button><button data-action="export">PNG出力</button></div><span class="toolbar-separator" aria-hidden="true"></span><div class="command-group" role="group" aria-label="編集操作"><button data-action="undo" id="undo">戻す</button><button data-action="redo" id="redo">やり直す</button></div></div><button id="browser-edit" data-action="edit-menu" hidden>編集</button></header>
   <div class="toolbar"><nav class="map-name breadcrumbs" id="map-name" aria-label="編集中の場所"></nav>
-    <label>分割 <select id="division"><option>1</option><option>2</option><option selected>4</option></select></label>
     <button data-action="zoom-out" aria-label="縮小">−</button><span id="zoom">100%</span><button data-action="zoom-fit">全体表示</button><button data-action="zoom-in" aria-label="拡大">＋</button></div>
   <main class="workspace">
     <aside class="sidebar"><div id="map-tools"><div class="section"><h3>操作</h3><button class="tool active" data-tool="select">選択・編集</button><button class="tool" data-tool="erase">消しゴム</button><button class="tool" data-tool="route">ルート探索</button></div>
@@ -153,7 +153,7 @@ class Editor {
     const reviewing=!!this.floorplan.buildingReview,palette=element('#plan-tools');palette.inert=reviewing;palette.classList.toggle('building-review-locked',reviewing);if(reviewing)palette.setAttribute('aria-disabled','true');else palette.removeAttribute('aria-disabled');
     element('.inspector').classList.toggle('building-review-active',reviewing);element('#selection-info').previousElementSibling!.textContent=reviewing?'建物確認モード':'選択中';
     if(!reviewing)return;
-    for(const control of document.querySelectorAll<HTMLButtonElement|HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement>('button, #division, #plan-tools input, #plan-tools select, #plan-tools textarea')){
+    for(const control of document.querySelectorAll<HTMLButtonElement|HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement>('button, #plan-tools input, #plan-tools select, #plan-tools textarea')){
       if(control.closest('dialog'))continue;const action=control.dataset.action;
       if(action&&(action.startsWith('plan-level-')||['plan-building-review-confirm','plan-building-review-cancel','zoom-in','zoom-out','zoom-fit'].includes(action)))continue;
       this.reviewDisabledControls.set(control,control.disabled);control.disabled=true;
@@ -180,7 +180,6 @@ class Editor {
     element('#plan-landscape-palette').addEventListener('dragstart', this.dragStart.bind(this));
     element('#plan-station-palette').addEventListener('dragstart', this.dragStart.bind(this));
     element('#selection-actions').addEventListener('change', this.directionDisplayChange.bind(this));
-    element('#division').addEventListener('change', this.divisionChange.bind(this));
     element('#brush-size').addEventListener('input', this.brushSizeChange.bind(this));
     element('#north').addEventListener('change', this.northChange.bind(this));
     element('#map-name').addEventListener('contextmenu', this.breadcrumbMenu.bind(this));
@@ -452,11 +451,11 @@ class Editor {
     for (const button of document.querySelectorAll<HTMLButtonElement>('[data-tool], [data-plan-tool]')) button.disabled = !this.created;
     for (const button of document.querySelectorAll<HTMLButtonElement>('[data-action="save"], [data-action="save-as"], [data-action="export"], [data-action="zoom-in"], [data-action="zoom-out"], [data-action="zoom-fit"]')) button.disabled = !this.created;
     this.syncCommandState();
-    element<HTMLSelectElement>('#north').disabled = !this.created || !!plan; element<HTMLSelectElement>('#division').disabled = !this.created;
+    element<HTMLSelectElement>('#north').disabled = !this.created || !!plan;
     element('#map-info').textContent = this.created ? `${view.cols}列 × ${view.rows}行\n${view.cellMeters}m / 基準セル\n${view.cols * view.cellMeters}m × ${view.rows * view.cellMeters}m\n編集刻み ${view.cellMeters / view.division}m` : '「新規マップ」で地域マップを作成してください。';
     element('#map-info').style.whiteSpace = 'pre-line'; element('#map-info').previousElementSibling!.textContent = plan ? '間取り' : 'マップ';
     this.canvas.setAttribute('aria-label', plan ? '間取り編集キャンバス' : '地域マップ編集キャンバス');
-    element<HTMLSelectElement>('#division').value = String(view.division); element('#zoom').textContent = `${Number((this.zoom * 100).toFixed(1))}%`;
+    element('#zoom').textContent = `${Number((this.zoom * 100).toFixed(1))}%`;
     element<HTMLSelectElement>('#north').value = this.doc.north;
     element<HTMLButtonElement>('#undo').disabled = !this.created || !this.history.canUndo(); element<HTMLButtonElement>('#redo').disabled = !this.created || !this.history.canRedo();
     for (const button of document.querySelectorAll<HTMLElement>('[data-tool]')) button.classList.toggle('active', button.dataset.tool === this.tool && !this.editingFacility);
@@ -884,7 +883,7 @@ class Editor {
     try {
       indicator.showModal(); this.message('読み込んでいます…'); clearTimeout(this.toastTimer);
       await this.loadingPaint();
-      const next = await decodeProject(file);
+      const next = await decodeProject(file); validateFixedDivision(next);
       if (this.dirty) {
         indicator.close(); const values = await this.dialog.open('保存していない編集があります', [{ id: 'choice', label: '現在の編集', type: 'select', value: 'キャンセル', options: ['キャンセル', '破棄して開く'] }]);
         if (!values || values.choice === 'キャンセル') { this.message('読み込みをキャンセルしました。'); return; }
@@ -912,21 +911,6 @@ class Editor {
   }
   /** 処理中の表示をEscapeで閉じないようにする。@param event ダイアログ取消 @returns なし */
   private preventLoadingCancel(event: Event): void { event.preventDefault(); }
-  /** 分割数変更を検証して適用する。@param event 選択変更 @returns なし */
-  private async divisionChange(event: Event): Promise<void> {
-    if (!this.created) return;
-    try {
-      const division = Number((event.target as HTMLSelectElement).value) as Division;
-      if (this.floorplan.plan()) { this.floorplan.division(division); return; }
-      const before = structuredClone(this.doc), next = changeDivision(this.doc, division);
-      if (division < before.division && before.directions.length) {
-        const choice = await this.dialog.open('分割数を減らすと行き先マーカーを削除します', [], `${before.directions.length}個の行き先マーカーをすべて削除して、${division}分割へ変更します。続けますか？`, undefined, '削除して変更');
-        if (!choice) { this.update(); return; }
-      }
-      this.doc = next; this.brushSize = next.division; this.nameCells.clear(); this.commit(before);
-    }
-    catch (error) { this.update(); this.message((error as Error).message, true); }
-  }
   /** 未保存の編集を閉じる前に確認する。@param event 終了イベント @returns なし */
   private beforeUnload(event: BeforeUnloadEvent): void { if (this.dirty) { event.preventDefault(); event.returnValue = ''; } }
   /** ショートカットキーを処理する。@param event キー入力 @returns なし */

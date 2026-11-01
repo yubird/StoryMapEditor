@@ -93,6 +93,16 @@ export function parseDocument(source: string): MapDocument {
   const stationIssue = stationsError(doc); if (stationIssue) throw new Error(stationIssue);
   return doc;
 }
+/** 編集対象の地域と全階が4分割か検証する。@param doc 読み込んだ文書 @returns なし */
+export function validateFixedDivision(doc: MapDocument): void {
+  if (doc.division !== 4) throw new Error('地域マップの分割数は4である必要があります。');
+  for (const facility of doc.facilities) {
+    const plan = facility.floorplan; if (!plan) continue;
+    for (const floor of [plan, ...(plan.basement ? [plan.basement] : []), ...(plan.upperFloors ?? [])]) {
+      if (floor.division !== 4) throw new Error('間取りの全階の分割数は4である必要があります。');
+    }
+  }
+}
 /** Blobをファイルとして書き出す。@param blob ファイル内容 @param filename 保存名 @param project 文書の保存方式 @returns 保存完了、キャンセルならfalse */
 export async function download(blob: Blob, filename: string, project?: 'save' | 'save-as'): Promise<boolean> {
   if (window.desktop) {

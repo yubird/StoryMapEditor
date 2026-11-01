@@ -15,9 +15,9 @@ function setup(kind: 'furniture' | 'landscape', n: Division = 4) {
   const doc = createDocument(), facility = addFacility(doc, 2, 2), plan = createFloorplan(doc, facility, false, n); facility.floorplan = plan; plan.entrances = [];
   plan.site = rectangle({ x: 0, y: 0 }, { x: 16*n-1, y: 16*n-1 }); if (kind === 'furniture') for (const at of plan.site) plan.floors[at] = 'wood'; return { doc, plan };
 }
-/** 四方向の接触と端揃えが全分割・拡大率で成立する。@param なし @returns なし */
+/** 四方向の接触と端揃えが4分割・拡大率で成立する。@param なし @returns なし */
 function directions(): void {
-  for (const kind of ['furniture', 'landscape'] as const) for (const n of [1,2,4] as const) for (const scale of [8,32,96]) {
+  for (const kind of ['furniture', 'landscape'] as const) for (const n of [4] as const) for (const scale of [8,32,96]) {
     const { plan } = setup(kind,n), target = makeObject(kind,3,3,n), half = CANVAS_METRICS.wall.thicknessMeters*n/2; target.origin = point(3*n+half,3*n+half,n); plan.objects.push(target);
     for (const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
       const item = makeObject(kind,3+dx,3+dy,n), label = structuredClone(item.label), snapped = snapObject(plan,item,scale), p = position(snapped.origin,n);
@@ -25,7 +25,7 @@ function directions(): void {
     }
   }
 }
-test('家具・景観同士の四方向接触と端揃えを全分割・25〜300%で維持する',directions);
+test('家具・景観同士の四方向接触と端揃えを4分割・25〜300%で維持する',directions);
 
 /** 凹部の実外周へ入り、外接矩形だけの判定にならない。@param なし @returns なし */
 function polygon(): void {

@@ -62,9 +62,9 @@ import { crossesWall, parallelTooClose, translateWall } from './walls.ts';
 import { cutWall, eraseWallSegment, eraseWallsInCells } from './erase.ts';
 import { lineInsideSite, strandsConstruction } from './site.ts';
 import { InputDialog } from '../../components/dialog.ts';
-import type { Cell, CellKey, NameRange, Division, Edge, Facility, MapDocument } from '../../models/map.ts';
+import type { Cell, CellKey, NameRange, Edge, Facility, MapDocument } from '../../models/map.ts';
 import { cell, bounds, center, columnName, key, point, position, rectangle } from '../../utils/grid.ts';
-import { addPlanEdge, createFloorplan, deletePlanLines, fixtureOffsets, makeFixture, projectWall, wallLength, changePlanDivision } from './document.ts';
+import { addPlanEdge, createFloorplan, deletePlanLines, fixtureOffsets, makeFixture, projectWall, wallLength } from './document.ts';
 import { FLOOR_MATERIALS, type FloorMaterial, type Floorplan, type PlanFixture, type PlanRoom, type PlanWall } from './model.ts';
 
 interface Host {
@@ -336,10 +336,9 @@ export class FloorplanEditor {
       const oversized = exceedsSiteLimit(this.host.document(), facility);
       const values = await this.host.dialog.open('間取りを作成', [
         { id: 'inherit', label: '施設の形状・道への接続', type: 'select', value: oversized ? '引き継がない' : '引き継ぐ', options: ['引き継ぐ', '引き継がない'], disabledOptions: oversized ? ['引き継ぐ'] : [] },
-        { id: 'division', label: '分割数（基準セル1m固定）', type: 'select', value: '4', options: ['1', '2', '4'] },
       ], `${oversized ? SITE_LIMIT_MESSAGE + '\n' : ''}引き継ぐ場合は施設形状を敷地にし、外接範囲に上下左右${PLAN_SITE_MARGIN}mの余白を加えて描画領域を決定します。接続道路は余白内へ描きます。引き継ぎは初回のみで、後からマップ側の形状・道路接続を変更しても追従しません。引き継がない場合は空白の${PLAN_INITIAL_SIZE}m四方から開始します。出入り口の番号・方向・並び順はどちらでも取得し、敷地を描いた時に配置します。`);
       if (!values) return;
-      const plan = createFloorplan(this.host.document(), facility, values.inherit === '引き継ぐ', Number(values.division) as Division), before = editSnapshot(this.host.document(), this.activeId!);
+      const plan = createFloorplan(this.host.document(), facility, values.inherit === '引き継ぐ', 4), before = editSnapshot(this.host.document(), this.activeId!);
       facility.floorplan = plan; this.host.commit(before);
     }
     this.nameCells.clear(); this.editingLabel = null; this.activeId = facility.id; this.activeLevel = '1階'; this.brushSize = facility.floorplan!.division; this.connectionPreview = null; this.editingStation = null; this.editingObject = null; this.selection = null; this.tool = 'select'; this.host.refresh();
@@ -1486,8 +1485,6 @@ ${formatRoomArea(this.editingFloor.cells.length, plan.division)}`; this.button(a
     }
     g.last = target;
   }
-  /** 分割数の変更を検証して適用する。@param n 分割数 @returns なし */
-  division(n: Division): void { if(this.buildingReview)return; this.nameCells.clear(); this.editingLabel = null; const facility = this.facility()!; const next = changePlanDivision(facility.floorplan!, n), before = editSnapshot(this.host.document(), this.activeId!); facility.floorplan = next; this.brushSize = n; this.selection = null; this.host.commit(before); }
   /** 柱の座標を半分割セル刻みに丸める。@param at 分割座標 @returns 丸めた座標 */
   private snapPillar(at: Cell): Cell { return { x: Math.round(at.x * 2) / 2, y: Math.round(at.y * 2) / 2 }; }
   /** 柱の矩形・移動・右下サイズ変更の候補を更新する。@param at 分割座標 @param g 操作状態 @returns なし */

@@ -16,7 +16,7 @@ async function saved(page: Page): Promise<MapDocument> {
 }
 /** 大きなセルでもアンカー中央から施設を拡大でき、履歴に残ることを確認する。@param fixture 画面 @returns 完了 */
 async function resizeFacility({ page }: { page: Page }): Promise<void> {
-  const doc = createDocument(50, 50, 1), facility = addFacility(doc, 2, 2);
+  const doc = createDocument(50, 50), facility = addFacility(doc, 2, 2);
   await page.goto('/');
   await page.locator('#file').setInputFiles({ name: 'resize.storymap', mimeType: 'application/x-storymap', buffer: gzipSync(JSON.stringify(doc)) });
   await expect(page.locator('#status')).toContainText('読み込みました');
@@ -29,11 +29,11 @@ async function resizeFacility({ page }: { page: Page }): Promise<void> {
   await page.mouse.down();
   await page.mouse.move(box.x + 32 + 3.9 * 32, box.y + 32 + 3.9 * 32, { steps: 5 });
   await page.mouse.up();
-  expect((await saved(page)).facilities[0].cells).toHaveLength(4);
+  expect((await saved(page)).facilities[0].cells).toHaveLength(64);
   await page.getByRole('button', { name: '戻す', exact: true }).click();
   expect((await saved(page)).facilities[0].cells).toEqual(facility.cells);
   await page.getByRole('button', { name: 'やり直す', exact: true }).click();
-  expect((await saved(page)).facilities[0].cells).toHaveLength(4);
+  expect((await saved(page)).facilities[0].cells).toHaveLength(64);
 }
 test('施設アンカーの中央をつかんで拡大・Undo・Redo', resizeFacility);
 

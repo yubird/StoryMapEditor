@@ -5,7 +5,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { readFile } from 'node:fs/promises';
 import { createDocument, addFacility } from '../src/features/map/document.ts';
-import { createFloorplan, changePlanDivision } from '../src/features/floorplan/document.ts';
+import { createFloorplan } from '../src/features/floorplan/document.ts';
 import { selectStructure } from '../src/features/floorplan/structure-selection.ts';
 import { installConnection } from '../src/features/floorplan/levels.ts';
 import { key, point } from '../src/utils/grid.ts';

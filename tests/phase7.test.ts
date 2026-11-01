@@ -1,7 +1,7 @@
 import { exceedsSiteLimit, newlyExceedsSiteLimit } from '../src/features/floorplan/site-limits.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addEdge, addFacility, createDocument, changeDivision, recenterFacility } from '../src/features/map/document.ts';
+import { addEdge, addFacility, createDocument, recenterFacility } from '../src/features/map/document.ts';
 import { createFloorplan, addPlanEdge, deletePlanLine } from '../src/features/floorplan/document.ts';
 import { parseDocument } from '../src/features/persistence/files.ts';
 import { MapBlocks, mapBlocks } from '../src/features/canvas/map-blocks.ts';
@@ -12,9 +12,9 @@ import { exportTiles, validateExportArea } from '../src/features/export/map-png.
 import { pngArchive } from '../src/features/export/zip.ts';
 import { key, point, rectangle } from '../src/utils/grid.ts';
 
-/** 最大サイズ・全分割・モード固有の上限と現保存形式を検証する。@param なし @returns なし */
+/** 最大サイズ・4分割・モード固有の上限と現保存形式を検証する。@param なし @returns なし */
 function limits(): void {
-  for (const division of [1, 2, 4] as const) {
+  for (const division of [4] as const) {
     const doc = createDocument(2048, 2048, division); assert.equal(doc.cellMeters, 8); assert.equal(doc.cols * doc.cellMeters, 16384); assert.equal(Object.keys(doc.paint).length, 0);
     doc.paint[key(2048 * division - 1, 2048 * division - 1)] = 'gravel'; assert.deepEqual(parseDocument(JSON.stringify(doc)), doc);
     const plan = createFloorplan(doc, addFacility(doc, 0, 0), false, division);
@@ -35,9 +35,9 @@ function limits(): void {
 }
 test('Phase.7の8m固定・最大2048行列・間取り256上限・旧保存拒否', limits);
 
-/** 九通りの分割で凹凸・穴・負の相対位置を正確に実寸換算する。@param なし @returns なし */
+/** 4分割で凹凸・穴・負の相対位置を正確に実寸換算する。@param なし @returns なし */
 function inherit(): void {
-  for (const mapDivision of [1, 2, 4] as const) for (const planDivision of [1, 2, 4] as const) {
+  for (const mapDivision of [4] as const) for (const planDivision of [4] as const) {
     const doc = createDocument(50, 50, mapDivision), facility = addFacility(doc, 3, 3);
     facility.cells = ['-1,0', '0,0', '2,0', '0,1']; facility.entrances = [{ x: .5 / mapDivision, y: 2 / mapDivision, side: 'bottom', automatic: false }];
     const plan = createFloorplan(doc, facility, true, planDivision), ratio = 8 / mapDivision * planDivision;
@@ -47,7 +47,7 @@ function inherit(): void {
     assert.equal(plan.entrances[0].side, 'bottom');
   }
 }
-test('マップ・間取りの全9分割組合せで8m施設形状を保持', inherit);
+test('マップ・間取りの4分割で8m施設形状を保持', inherit);
 
 /** ブロック境界・セル変更・全体変更を索引へ反映し、画面外を列挙しない。@param なし @returns なし */
 function blockUpdates(): void {
@@ -59,7 +59,7 @@ function blockUpdates(): void {
   paintTerrain(doc, '127,0', 'water'); assert.equal(first.stairs['127,0'], undefined);
   const before = structuredClone(doc); paintTerrain(doc, '8191,8191'); assert.equal(index.blocks.size, 2);
   const ledger = new History(); ledger.record(before, doc); const undo = ledger.undo(doc); assert.equal([...mapBlocks(undo).visible({ x: 2047, y: 2047, width: 1, height: 1 })].length, 1);
-  const coarse = changeDivision(createDocument(2048, 2048), 1); assert.equal(mapBlocks(coarse).blocks.size, 0);
+  assert.equal(mapBlocks(createDocument(2048, 2048)).blocks.size, 0);
 }
 test('ブロックの直接取得・変更地形と軌道と階段・消去・Undo復元', blockUpdates);
 
@@ -120,9 +120,9 @@ function initialSizes(): void {
 }
 test('地域128・空白間取り16・引き継ぎ10と4・四辺余白を含む上限254m', initialSizes);
 
-/** 分割別の敷地上限と、超過状態への遷移だけを検出する。@param なし @returns なし */
+/** 4分割の敷地上限と、超過状態への遷移だけを検出する。@param なし @returns なし */
 function siteWarnings(): void {
-  for (const division of [1, 2, 4] as const) {
+  for (const division of [4] as const) {
     const doc = createDocument(128, 128, division), facility = addFacility(doc, 0, 0);
     const maximum = Math.floor(254 / (8 / division));
     facility.cells = rectangle({ x: -2, y: -1 }, { x: maximum - 3, y: -1 });
@@ -135,4 +135,4 @@ function siteWarnings(): void {
     assert.equal(exceedsSiteLimit(doc, facility), true);
   }
 }
-test('施設外接寸法の分割別上限・負座標・高さ超過・超過中は再通知なし', siteWarnings);
+test('施設外接寸法の上限・負座標・高さ超過・超過中は再通知なし', siteWarnings);

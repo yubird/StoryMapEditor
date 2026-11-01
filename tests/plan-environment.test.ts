@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PAINTS } from '../src/models/map.ts';
 import { createDocument, addFacility, facilityCells } from '../src/features/map/document.ts';
-import { createFloorplan, changePlanDivision, addPlanEdge, deletePlanLine } from '../src/features/floorplan/document.ts';
+import { createFloorplan, addPlanEdge, deletePlanLine } from '../src/features/floorplan/document.ts';
 import { landscape } from '../src/features/floorplan/environment.ts';
 import { paintEnvironment } from '../src/features/brush/environment.ts';
 import { placementError, stationsError, roadPassable } from '../src/features/brush/tracks.ts';
@@ -35,7 +35,7 @@ function stations(): void {
   function invalid(): void { parseDocument(JSON.stringify(doc)); }
   assert.throws(invalid, /軌道/);
 }
-/** 周辺地形・軌道・駅の行列と分割追従、粗分割拒否を確認する。@param なし @returns なし */
+/** 周辺地形・軌道・駅の行列追従を確認する。@param なし @returns なし */
 function transforms(): void {
   const doc = createDocument(), f = addFacility(doc, 2, 2), plan = createFloorplan(doc, f, false);
   paintEnvironment(plan, '28,8', 'road'); paintEnvironment(plan, '28,8', 'track'); addFacility(landscape(plan), 7, 2, 'station', 'floorplan'); const snapshot = structuredClone(plan);
@@ -44,11 +44,7 @@ function transforms(): void {
   /** 占有列を消す。@param なし @returns なし */
   function occupied(): void { deletePlanLine(plan, 'x', 7); }
   assert.throws(occupied, /地形・軌道・駅/);
-  /** 異なる状態を粗くする。@param なし @returns なし */
-  function coarse(): void { changePlanDivision(plan, 2); }
-  assert.throws(coarse, /再配置不可/); const fine = changePlanDivision(plan, 4); assert.deepEqual(fine, snapshot);
-  const low = createFloorplan(doc, f, false, 2); paintEnvironment(low, '14,4', 'water'); paintEnvironment(low, '14,4', 'track'); addFacility(landscape(low), 7, 2, 'station', 'floorplan');
-  assert.deepEqual(changePlanDivision(changePlanDivision(low, 4), 2), low);
+
 }
 /** 旧形式と地形・軌道・駅の不正値を検証する。@param なし @returns なし */
 function validation(): void {
@@ -67,5 +63,5 @@ function validation(): void {
 }
 test('地形と軌道ブラシをマップ・間取りで共有し土間と区別', sharedBrushes);
 test('間取りの駅は軌道に部分重なり・敷地外可・衝突と軌道消去を拒否', stations);
-test('間取りの地形・軌道・駅は行列と分割に追従し不適合を拒否', transforms);
+test('間取りの地形・軌道・駅は行列に追従し占有列の削除を拒否', transforms);
 test('間取りの周辺環境データの保存検証と不正値拒否', validation);

@@ -5,7 +5,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { readFile } from 'node:fs/promises';
 import { createDocument, addFacility } from '../src/features/map/document.ts';
-import { createFloorplan, changePlanDivision } from '../src/features/floorplan/document.ts';
+import { createFloorplan } from '../src/features/floorplan/document.ts';
 import { installConnection } from '../src/features/floorplan/levels.ts';
 import { key, point } from '../src/utils/grid.ts';
 import type { MapDocument } from '../src/models/map.ts';
@@ -155,11 +155,7 @@ async function halfWidthWorkflow({ page }: { page: Page }): Promise<void> {
   function isHole(floor: unknown): boolean { return floor === 'hole'; }
   await page.screenshot({ path: 'test-results/phase4-half-width.png' });
   await open(page, doc); expect(await saved(page)).toEqual(doc);
-  for (const division of [1, 2] as const) {
-    const initial = documentWithPlan(); initial.facilities[0].floorplan = changePlanDivision(initial.facilities[0].floorplan!, division); await open(page, initial);
-    await ladder.click();const options=page.getByLabel('配置幅（m）',{exact:true}).locator('option');await expect(options).toHaveCount(division);if(division===1)await expect(options).toHaveText(['1']);else await expect(options).toHaveText(['0.5','1']);
 
-  }
 }
 test('半幅の逆向き階段を隣接配置・半幅梯子・保存と再読込', halfWidthWorkflow);
 

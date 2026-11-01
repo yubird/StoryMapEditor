@@ -1,6 +1,6 @@
 # 今後の予定・検討項目
 
-完了済みの開発経緯は[開発記録](../history/roadmap.md#phase1)、データ移行の計画・実績は[移行記録](../migration/roadmap.md#phase8)を参照する。以下は未着手の計画・検討事項であり、現行仕様ではない。
+完了済みの開発経緯は[開発記録](../history/roadmap.md#phase1)、データ移行の計画・実績は[移行記録](../migration/roadmap.md#phase8)を参照する。Phase.8の地域マップ移行とPhase.9の間取り移行は完了済み。以下は未着手の計画・検討事項であり、現行仕様ではない。
 
 ## Phase.10以降：セーブデータの改善
 

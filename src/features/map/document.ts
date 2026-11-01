@@ -3,7 +3,7 @@ import { defaultPalettes } from '../palette/palette.ts';
 import { MAP_CELL_METERS, MAP_MIN_SIZE, MAP_MAX_SIZE, MAP_INITIAL_SIZE } from './limits.ts';
 import { DOCUMENT_VERSION } from '../../models/map.ts';
 import type { Landscape } from '../brush/environment.ts';
-import type { CellKey, Division, Edge, Facility, GridPoint, MapDocument, Paint, StairDirection, Track } from '../../models/map.ts';
+import type { CellKey, Division, Edge, Facility, GridPoint, MapDocument, Paint } from '../../models/map.ts';
 import { cell, center, columnName, key, point, position, rectangle } from '../../utils/grid.ts';
 import { defaultEntrance, refreshEntrances } from '../placed-assets/entrances.ts';
 import { placementError } from '../brush/tracks.ts';
@@ -98,7 +98,7 @@ export function connectedPaint(doc: Pick<MapDocument, 'paint'>, start: CellKey):
   }
   return queue;
 }
-/** 分割変更でセル状態を損失なく変換する。@param values セル状態 @param oldN 旧分割 @param newN 新分割 @returns 変換後 @throws 混在状態 */
+/** 複製時にセル状態を指定した刻みへ変換する。@param values セル状態 @param oldN 旧分割 @param newN 新分割 @returns 変換後 @throws 混在状態 */
 export function resample(values: Partial<Record<CellKey, string>>, oldN: number, newN: number): Partial<Record<CellKey, string>> {
   const result: Partial<Record<CellKey, string>> = {}, ratio = newN / oldN;
   if (ratio >= 1) {
@@ -118,37 +118,4 @@ export function resample(values: Partial<Record<CellKey, string>>, oldN: number,
     }
   }
   return result;
-}
-/** セル集合を状態辞書へ変換する。@param cells セル集合 @returns 状態辞書 */
-function occupancy(cells: CellKey[]): Partial<Record<CellKey, string>> {
-  const result: Partial<Record<CellKey, string>> = {}; for (const value of cells) result[value] = 'occupied'; return result;
-}
-/** グリッド位置を分割変更する。@param p 位置 @param oldN 旧分割 @param newN 新分割 @param strict 適合を要求するか @returns 換算位置 */
-export function convertPoint(p: GridPoint, oldN: number, newN: number, strict: boolean): GridPoint {
-  const at = position(p, oldN), x = at.x * newN / oldN, y = at.y * newN / oldN;
-  if (strict && (!Number.isInteger(x) || !Number.isInteger(y))) throw new Error(`列${columnName(p.X)}、行${p.Y + 1}に再配置不可のアセットがあります。`);
-  return point(x, y, newN);
-}
-/** 分割を変更し、不適合時は元の文書を保つ。@param doc 元文書 @param division 新分割 @returns 新文書 */
-export function changeDivision(doc: MapDocument, division: Division): MapDocument {
-  const next = structuredClone(doc), oldN = doc.division;
-  next.stairs = resample(doc.stairs, oldN, division) as Partial<Record<CellKey, StairDirection>>;
-  next.paint = resample(doc.paint, oldN, division) as Partial<Record<CellKey, Paint>>;
-  const states: Partial<Record<CellKey, string>> = {}; for (const [value, track] of Object.entries(doc.tracks)) states[value as CellKey] = JSON.stringify(track);
-  next.tracks = {}; for (const [value, state] of Object.entries(resample(states, oldN, division))) next.tracks[value as CellKey] = JSON.parse(state!) as Track;
-  for (const facility of next.facilities) {
-    const absolute = Object.keys(resample(occupancy(facilityCells(facility, oldN)), oldN, division)) as CellKey[];
-    facility.origin = convertPoint(facility.origin, oldN, division, true);
-    const p = position(facility.origin, division); facility.cells = [];
-    for (const value of absolute) { const a = cell(value); facility.cells.push(key(a.x - p.x, a.y - p.y)); }
-    facility.label = convertPoint(facility.label, oldN, division, false);
-    refreshEntrances(facility, division);
-  }
-  for (const label of next.labels) {
-    label.cells = Object.keys(resample(occupancy(label.cells), oldN, division)) as CellKey[];
-    label.label = convertPoint(label.label, oldN, division, false);
-  }
-  if (division < oldN) next.directions = [];
-  else for (const marker of next.directions) marker.position = convertPoint(marker.position, oldN, division, false);
-  next.division = division; return next;
 }

@@ -2,7 +2,7 @@ import { emptyFloor } from '../src/features/floorplan/floors.ts';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createDocument,addFacility} from '../src/features/map/document.ts';
-import {createFloorplan,changePlanDivision} from '../src/features/floorplan/document.ts';
+import {createFloorplan} from '../src/features/floorplan/document.ts';
 import {canPlaceConnection,installConnection,removeConnection,moveConnection,validateLevels} from '../src/features/floorplan/levels.ts';
 import {layoutCells,layoutBounds,syncWallLadders} from '../src/features/floorplan/connection-layout.ts';
 import {point,rectangle} from '../src/utils/grid.ts';
@@ -15,7 +15,7 @@ function setup(){const doc=createDocument(),facility=addFacility(doc,2,2),root=c
 function stairs():LevelConnection{return{id:'stairs',layoutVersion:2,kind:'stairs',stairKind:'steep',width:1,direction:'right',sourceLevel:1,target:2,origin:{x:2.25,y:3.25},previousFloors:{}};}
 /** 幅・方向・長さ・接続先出口・床材必須・保存を検証する。@param なし @returns なし */
 function staircase():void{for(const direction of ['right','left','top','bottom'] as const)for(const width of [.25,.5,.75,1,1.25,1.5,1.75,2]){const{doc,root}=setup(),c={...stairs(),direction,width,origin:{x:6.25,y:6.25}};root.rooms=[{id:'room',name:'室',cells:[...root.site]}];root.paint['25,25']='forest';assert.equal(canPlaceConnection(root,c),true);assert.equal(layoutCells(c,4).length,2*width*16);installConnection(root,c);const landing=layoutCells(c,4,true);assert.equal(landing.length,(width*4)**2);for(const at of landing)assert.equal(root.upperFloors![0].floors[at],'wood');validateLevels(root);assert.deepEqual(parseDocument(JSON.stringify(doc)),doc);removeConnection(root,c.id);for(const at of landing)assert.equal(root.upperFloors![0].floors[at],'wood');}
- const{root}=setup(),c=stairs();delete root.floors[layoutCells(c,4)[0]];assert.equal(canPlaceConnection(root,c),false);root.floors[layoutCells(c,4)[0]]='wood';root.walls=[{id:'cross',kind:'fence',start:point(12,8,4),end:point(12,24,4)}];assert.equal(canPlaceConnection(root,c),false);root.walls=[];installConnection(root,c);const moved=moveConnection(root,c.id,{x:2.5,y:4});assert.equal(moved.connections![0].origin.x,2.5);validateLevels(moved);assert.throws(/** .25幅を粗い分割へ変更できない。@param なし @returns 変換結果 */()=>changePlanDivision({...root,connections:[{...c,width:.25}]},2));}
+ const{root}=setup(),c=stairs();delete root.floors[layoutCells(c,4)[0]];assert.equal(canPlaceConnection(root,c),false);root.floors[layoutCells(c,4)[0]]='wood';root.walls=[{id:'cross',kind:'fence',start:point(12,8,4),end:point(12,24,4)}];assert.equal(canPlaceConnection(root,c),false);root.walls=[];installConnection(root,c);const moved=moveConnection(root,c.id,{x:2.5,y:4});assert.equal(moved.connections![0].origin.x,2.5);validateLevels(moved);}
 test('新階段は分割原点・可変幅・四方向・出口床・部屋と地形・保存と移動に対応',staircase);
 /** 地下の出口は幅と同じ正方形だけを初期掘削する。@param なし @returns なし */
 function basement():void{const{root}=setup(),c={...stairs(),target:0,width:.75};installConnection(root,c);assert.equal(root.basement!.site.length,9);assert.deepEqual(new Set(root.basement!.site),new Set(layoutCells(c,4,true)));assert.equal(Object.keys(root.basement!.floors).length,0);validateLevels(root);}
@@ -41,6 +41,6 @@ function fractionalLengths():void {
   installConnection(root,c);validateLevels(root);assert.deepEqual(parseDocument(JSON.stringify(doc)),doc);const moved=moveConnection(root,c.id,{x:6.25,y:6.25});assert.equal(moved.connections![0].length,length);validateLevels(moved);
  }
  const {root}=setup();for(const length of [1.75,3.25,2.1,NaN])assert.equal(canPlaceConnection(root,{...stairs(),length}),false);
- installConnection(root,{...stairs(),length:2.25});assert.throws(/** 長さを表せない分割への変更を拒否する。@param なし @returns 変更結果 */()=>changePlanDivision(root,2));
+ installConnection(root,{...stairs(),length:2.25});assert.equal(root.connections![0].length,2.25);
 }
 test('階段長さは2〜3基準セルの分割刻みで四方向・出口・保存・移動を維持する',fractionalLengths);

@@ -2,7 +2,7 @@ import { refreshPlanEntrances } from '../src/features/floorplan/entrances.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createDocument, addFacility } from '../src/features/map/document.ts';
-import { createFloorplan, makeFixture, changePlanDivision } from '../src/features/floorplan/document.ts';
+import { createFloorplan, makeFixture } from '../src/features/floorplan/document.ts';
 import { parseFloorplan } from '../src/features/floorplan/persistence.ts';
 import { canWalkBetween } from '../src/features/floorplan/walkability.ts';
 import { point } from '../src/utils/grid.ts';
@@ -26,27 +26,26 @@ function barriers(): void {
   assert.equal(canWalkBetween(plan, a, c), false); plan.fixtures = [makeFixture(plan.walls[0], 4, 'door', 1, 1)]; assert.equal(canWalkBetween(plan, a, c), true);
   plan.walkable.pop(); assert.equal(canWalkBetween(plan, a, c), false); plan.walkable = [...plan.site]; plan.site.pop(); assert.equal(canWalkBetween(plan, a, c), false);
 }
-/** 古い廊下の移行と、敷地制約・重複・分割変更を検証する。@param なし @returns なし */
+/** 古い廊下の移行と、敷地制約・重複を検証する。@param なし @returns なし */
 function persistence(): void {
-  const doc = createDocument(), plan = createFloorplan(doc, addFacility(doc, 1, 1), false, 1); plan.site = ['2,2']; plan.walkable = ['2,2']; plan.floors['2,2'] = 'stone';
-  refreshPlanEntrances(plan); assert.deepEqual(parseFloorplan(plan), plan); assert.deepEqual(changePlanDivision(changePlanDivision(plan, 4), 1), plan);
+  const doc = createDocument(), plan = createFloorplan(doc, addFacility(doc, 1, 1), false); plan.site = ['2,2']; plan.walkable = ['2,2']; plan.floors['2,2'] = 'stone';
+  refreshPlanEntrances(plan); assert.deepEqual(parseFloorplan(plan), plan);
   const legacy = { ...plan, floors: { '2,2': 'corridor' } }; assert.throws(oldCorridor);
   /** 廃止済み廊下形式を読む。@param なし @returns なし */
   function oldCorridor(): void { parseFloorplan(legacy); }
-  assert.throws(outside, /通行可能域/); assert.throws(duplicate, /重複/); assert.throws(mixed, /再配置不可/);
+  assert.throws(outside, /通行可能域/); assert.throws(duplicate, /重複/);
   /** 敷地外指定を読む。@param なし @returns なし */
   function outside(): void { parseFloorplan({ ...plan, walkable: ['3,2'] }); }
   /** 重複指定を読む。@param なし @returns なし */
   function duplicate(): void { parseFloorplan({ ...plan, walkable: ['2,2', '2,2'] }); }
-  /** 部分指定を粗くする。@param なし @returns なし */
-  function mixed(): void { const fine = changePlanDivision(plan, 4); fine.walkable.pop(); changePlanDivision(fine, 1); }
+
 }
 test('通行指定は床材に依存せず壁・塀・窓を越えず戸・門で接続', barriers);
-test('通行指定の保存・廃止形式拒否・敷地制約と損失のない分割変更', persistence);
+test('通行指定の保存・廃止形式拒否・敷地制約・重複', persistence);
 
 /** 上層の床なし・穴を通れず、床なし指定を拒否することを確認する。@param なし @returns なし */
 function upperFloorSupport(): void {
-  const doc = createDocument(), plan = createFloorplan(doc, addFacility(doc, 1, 1), false, 1); plan.level = '2階'; plan.entrances = []; plan.site = ['2,2', '3,2']; plan.walkable = [...plan.site]; plan.floors['2,2'] = 'wood';
+  const doc = createDocument(), plan = createFloorplan(doc, addFacility(doc, 1, 1), false); plan.level = '2階'; plan.entrances = []; plan.site = ['2,2', '3,2']; plan.walkable = [...plan.site]; plan.floors['2,2'] = 'wood';
   assert.equal(canWalkBetween(plan, { x: 2, y: 2 }, { x: 3, y: 2 }), false);
   assert.throws(invalidUpper, /通常床/);
   /** 床なしの上層通行指定を読む。@param なし @returns なし */

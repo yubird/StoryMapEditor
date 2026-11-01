@@ -36,14 +36,14 @@ async function outlineRendering({ page }: { page: Page }): Promise<void> {
 async function outlinePixels() {
   const path = '/src/features/canvas/render.ts', { drawPlacedAssets } = await import(path);
   const canvas = document.createElement('canvas'); canvas.width = 100; canvas.height = 100; const ctx = canvas.getContext('2d')!;
-  const facility = { kind: 'facility', origin: { X: 0, Y: 0, SX: 0, SY: 0 }, cells: ['0,0', '1,0', '0,1', '1,1'], appeared: true, fillColor: '#123456' };
+  const facility = { kind: 'facility', origin: { X: 0, Y: 0, SX: 0, SY: 0 }, cells: Array.from({ length: 64 }, /** セル座標を作る。@param _ 値 @param i 番号 @returns 座標 */ (_, i) => `${i % 8},${Math.floor(i / 8)}`), appeared: true, fillColor: '#123456' };
   /** 画素を読む。@param x 横座標 @returns RGBA */
   function pixel(x: number): number[] { return Array.from(ctx.getImageData(x, 30, 1, 1).data); }
-  drawPlacedAssets(ctx, { division: 1, facilities: [facility] }, 32, 10, 10);
+  drawPlacedAssets(ctx, { division: 4, facilities: [facility] }, 32, 10, 10);
   const fill = pixel(20), inner = pixel(14), gap = pixel(12), outside = pixel(8);
-  facility.appeared = false; ctx.clearRect(0, 0, 100, 100); drawPlacedAssets(ctx, { division: 1, facilities: [facility] }, 32, 10, 10); const unappeared = pixel(12);
-  facility.appeared = true; delete (facility as { fillColor?: string }).fillColor; ctx.clearRect(0, 0, 100, 100); drawPlacedAssets(ctx, { division: 1, facilities: [facility] }, 32, 10, 10);
-  const legacy = pixel(20); facility.cells = ['0,0', '1,0', '0,1']; ctx.clearRect(0, 0, 100, 100); drawPlacedAssets(ctx, { division: 1, facilities: [facility] }, 32, 10, 10);
+  facility.appeared = false; ctx.clearRect(0, 0, 100, 100); drawPlacedAssets(ctx, { division: 4, facilities: [facility] }, 32, 10, 10); const unappeared = pixel(12);
+  facility.appeared = true; delete (facility as { fillColor?: string }).fillColor; ctx.clearRect(0, 0, 100, 100); drawPlacedAssets(ctx, { division: 4, facilities: [facility] }, 32, 10, 10);
+  const legacy = pixel(20); facility.cells = facility.cells.filter(/** 右下を除く。@param value セル @returns 保持するか */ value => { const [x, y] = value.split(',').map(Number); return x < 4 || y < 4; }); ctx.clearRect(0, 0, 100, 100); drawPlacedAssets(ctx, { division: 4, facilities: [facility] }, 32, 10, 10);
   const concave = Array.from(ctx.getImageData(37, 37, 1, 1).data), convex = Array.from(ctx.getImageData(14, 14, 1, 1).data);
   return { fill, inner, gap, outside, unappeared, legacy, concave, convex };
 }

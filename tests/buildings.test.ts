@@ -7,7 +7,7 @@ import {deleteBuildingLevel,placeStructure,deleteStructure} from '../src/feature
 import {parseDocument} from '../src/features/persistence/files.ts';
 import {installConnection} from '../src/features/floorplan/levels.ts';
 import {floorAt} from '../src/features/floorplan/floors.ts';
-import {changePlanDivision,addPlanEdge,deletePlanLines,makeFixture} from '../src/features/floorplan/document.ts';
+import {addPlanEdge,deletePlanLines,makeFixture} from '../src/features/floorplan/document.ts';
 import {duplicatePlaced} from '../src/features/placed-assets/duplicate.ts';
 import {removeLayout} from '../src/features/floorplan/connection-layout.ts';
 import type {StructureSelection} from '../src/features/floorplan/structure-selection.ts';
