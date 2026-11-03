@@ -58,4 +58,4 @@ UIテストはmacOSのGoogle Chromeを使用する。`npm run dev` は開発・U
 | [開発履歴](docs/history/README.md) | 当時のPhase計画・完了記録・性能調査 |
 | [移行資料](docs/migration/README.md) | データ移行の仕様・進捗・完了実績 |
 
-Phase.8とPhase.9（間取りデータ移行）は完了済み。次のPhaseは未指定。現行の編集用セーブは `migration/phase-9/`。Phase.8の `output/` は比較用に保持し、現行編集データとして上書きしない。Phase.9は利用者の完了指定により完了した。過去のPhase文書の操作説明を現仕様として扱わない。
+Phase.8（地域マップ移行）・Phase.9（間取り移行）・Phase.10（セーブデータ形式と読み込み改善）は完了済み。Phase.11では閲覧専用ウィンドウ、計測ツール、柱・建具のコピーを計画中（[計画](docs/plans/roadmap.md#phase11閲覧専用ウィンドウ計測ツール柱と建具のコピー計画)）。現行の編集用セーブは `migration/phase-10/` の `.smepkg`。Phase.8の `output/` は比較用に保持し、現行編集データとして上書きしない。過去のPhase文書の操作説明を現仕様として扱わない。
