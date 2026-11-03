@@ -1,4 +1,4 @@
-import { restorePillarRoomRanges } from '../src/features/floorplan/pillar-room-compat.ts';
+import { parseFloorplan } from '../src/features/floorplan/persistence.ts';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createDocument,addFacility} from '../src/features/map/document.ts';
@@ -8,7 +8,7 @@ import {detectRoom,registerRoom,roomMatches} from '../src/features/floorplan/roo
 import {placeRegisteredRoom} from '../src/features/floorplan/room-placement.ts';
 import {canWalkBetween} from '../src/features/floorplan/walkability.ts';
 import {canPlaceConnection,validateLevels} from '../src/features/floorplan/levels.ts';
-import {parseDocument} from '../src/features/persistence/files.ts';
+import {parseMapModel} from '../src/features/persistence/files.ts';
 import {makeObject,objectPlacementError} from '../src/features/placed-assets/objects.ts';
 import {snapObject} from '../src/features/placed-assets/object-snap.ts';
 import {duplicatePlaced} from '../src/features/placed-assets/duplicate.ts';
@@ -42,15 +42,15 @@ function rooms():void{
  const moved=placeRegisteredRoom(plan,room.id,{x:32,y:0},false,true,false).plan;assert.equal(moved.pillars?.length,1);assert.equal(position(moved.pillars![0].origin,4).x,40);validatePillars(moved);
 
  plan.pillars!.push(rectangularPillar({x:16.5,y:16.5},{x:17,y:17},4,'inside'));assert.equal(roomMatches(plan,room),true);assert.equal(room.cells.length,256);validateLevels(plan);const internalCopy=placeRegisteredRoom(plan,room.id,{x:32,y:0},true,true,false).plan;assert.equal(internalCopy.pillars!.length,4);assert.equal(internalCopy.rooms[1].cells.length,256);
- const legacy=structuredClone(plan);legacy.rooms[0].cells=legacy.rooms[0].cells.filter(/** 旧実装の柱穴を再現する。@param at セル @returns 残すか */at=>!pillarCells(plan.pillars![1],4).includes(at));assert.equal(legacy.rooms[0].cells.length,255);restorePillarRoomRanges(legacy);assert.equal(legacy.rooms[0].cells.length,256);assert.equal(roomMatches(legacy,legacy.rooms[0]),true);
+ const legacy=structuredClone(plan);legacy.rooms[0].cells=legacy.rooms[0].cells.filter(/** 旧実装の柱穴を再現する。@param at セル @returns 残すか */at=>!pillarCells(plan.pillars![1],4).includes(at));assert.equal(legacy.rooms[0].cells.length,255);assert.equal(roomMatches(legacy,legacy.rooms[0]),false);const restored=parseFloorplan(legacy);assert.deepEqual(restored.rooms[0].cells,legacy.rooms[0].cells);assert.equal(roomMatches(restored,restored.rooms[0]),false);
 }
 test('柱を部屋範囲に含め、内部柱・境界柱を部屋と移動コピーする',rooms);
 /** 保存・旧データ・行列・施設コピーを検証する。@param なし @returns なし */
 function persistence():void{
- const{doc,plan,facility}=setup();assert.deepEqual(parseDocument(JSON.stringify(doc)),doc);plan.pillars=[rectangularPillar({x:8,y:8},{x:12,y:12},4,'pillar')];assert.deepEqual(parseDocument(JSON.stringify(doc)),doc);
+ const{doc,plan,facility}=setup();assert.deepEqual(parseMapModel(JSON.stringify(doc)),doc);plan.pillars=[rectangularPillar({x:8,y:8},{x:12,y:12},4,'pillar')];assert.deepEqual(parseMapModel(JSON.stringify(doc)),doc);
  const shifted=structuredClone(plan);addPlanEdge(shifted,'left',1);assert.equal(position(shifted.pillars![0].origin,4).x,12);
  const copy=duplicatePlaced(facility,4,4,{x:24,y:24});assert.notEqual(copy.floorplan!.pillars![0].id,plan.pillars[0].id);
- const invalid=JSON.parse(JSON.stringify(doc));invalid.facilities[0].floorplan.pillars[0].width=0;assert.throws(/** 不正な柱を拒否する。@param なし @returns 読込結果 */()=>parseDocument(JSON.stringify(invalid)));
+ const invalid=JSON.parse(JSON.stringify(doc));invalid.facilities[0].floorplan.pillars[0].width=0;assert.throws(/** 不正な柱を拒否する。@param なし @returns 読込結果 */()=>parseMapModel(JSON.stringify(invalid)));
 }
 test('柱の保存往復・省略された旧データ・行列・独立IDの複製',persistence);
 
@@ -59,6 +59,6 @@ function halfCells():void{
  const{doc,plan}=setup(),pillar=rectangularPillar({x:8.5,y:8.5},{x:10,y:10},4,'half');plan.pillars=[pillar];assert.equal(pillarPlacementError(plan,pillar),null);assert.deepEqual(pillarCells(pillar,4),['8,8','9,8','8,9','9,9']);
  delete plan.floors['8,8'];assert.match(pillarPlacementError(plan,pillar)!,/床材/);plan.floors['8,8']='wood';plan.walkable=[...plan.site];assert.equal(canWalkBetween(plan,{x:7,y:8},{x:8,y:8}),true);
  const item=makeObject('furniture',3,2,4);item.origin=point(10,8.5,4);assert.equal(objectPlacementError(plan,item),null);item.origin=point(9.5,8.5,4);assert.match(objectPlacementError(plan,item)!,/柱/);
- assert.deepEqual(parseDocument(JSON.stringify(doc)),doc);assert.match(pillarPlacementError(plan,{...pillar,origin:point(8.25,8.5,4)})!,/範囲/);
+ assert.deepEqual(parseMapModel(JSON.stringify(doc)),doc);assert.match(pillarPlacementError(plan,{...pillar,origin:point(8.25,8.5,4)})!,/範囲/);
 }
 test('柱は半分割セル刻みの原点と寸法を持ち、交差する全床セル・実形状・保存を検証する',halfCells);

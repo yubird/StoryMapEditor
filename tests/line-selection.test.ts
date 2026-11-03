@@ -4,7 +4,7 @@ import {lineRange,selectLine} from '../src/features/canvas/line-selection.ts';
 import {deleteMapLines,mapLinesOccupied} from '../src/features/map/line-edit.ts';
 import {createDocument,addFacility} from '../src/features/map/document.ts';
 import {createFloorplan,deletePlanLines} from '../src/features/floorplan/document.ts';
-import {parseDocument} from '../src/features/persistence/files.ts';
+import {parseMapModel} from '../src/features/persistence/files.ts';
 import {point} from '../src/utils/grid.ts';
 
 /** 逆方向のShift選択、基点維持、軸変更、右クリックを確認する。引数なし。@returns なし。 */
@@ -24,7 +24,7 @@ function cropLeft():void{
   assert.equal(mapLinesOccupied(doc,'x',0,3),true);deleteMapLines(doc,'x',0,3,true);
   assert.equal(doc.cols,20);assert.equal(doc.paint['0,0'],undefined);assert.equal(doc.paint['4,2'],'earth');assert.deepEqual(doc.tracks['7,3'],{kind:'single'});assert.equal(doc.stairs['5,4'],'horizontal');
   assert.equal(doc.facilities[0].origin.X,2);assert.deepEqual(doc.facilities[0].floorplan,plan);assert.deepEqual(doc.labels[0].cells,['0,0']);assert.equal(doc.directions.length,1);assert.equal(doc.directions[0].position.X,3);
-  parseDocument(JSON.stringify(doc));
+  parseMapModel(JSON.stringify(doc));
 }
 /** 削除拒否は全体が原子的で、途中だけ消えない。引数なし。@returns なし。 */
 function atomicMap():void{

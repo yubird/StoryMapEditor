@@ -1,7 +1,7 @@
 import { selectFacility, enterFloorplan } from './helpers/canvas.ts';
 import { CANVAS_METRICS } from '../src/features/canvas/metrics.ts';
 import { test, expect, type Page } from '@playwright/test';
-import { gzipSync } from 'node:zlib';
+import { encodeFixture } from './helpers/package-codec.ts';
 import { createDocument, addFacility } from '../src/features/map/document.ts';
 import { createFloorplan } from '../src/features/floorplan/document.ts';
 import { refreshPlanEntrances } from '../src/features/floorplan/entrances.ts';
@@ -57,7 +57,7 @@ async function applicationZoom({ page }: { page: Page }): Promise<void> {
   const doc = createDocument(32,32), facility = addFacility(doc,2,2), plan = createFloorplan(doc,facility,false); facility.id = 'zoom-test'; facility.floorplan = plan; plan.cols = 64; plan.rows = 64; plan.site = rectangle({x:0,y:0},{x:255,y:255});
   for (const at of plan.site) plan.floors[at] = 'wood';
   refreshPlanEntrances(plan);
-  await page.goto('/'); await page.locator('#file').setInputFiles({name:'zoom.storymap',mimeType:'application/x-storymap',buffer:gzipSync(JSON.stringify(doc))}); await expect(page.locator('#status')).toContainText('読み込みました');
+  await page.goto('/'); await page.locator('#file').setInputFiles({name:'zoom.smepkg',mimeType:'application/x-smepkg',buffer:encodeFixture(JSON.stringify(doc))}); await expect(page.locator('#status')).toContainText('読み込みました');
   await selectFacility(page, facility, doc.division); await enterFloorplan(page);
   await page.locator('#stage').evaluate(/** 下地が画面内に入る位置へ戻す。@param stage 表示領域 @param margin 余白 @returns なし */ (stage, margin) => stage.scrollTo(margin, margin), CANVAS_METRICS.viewMarginPx);
   const result = await page.evaluate(measureZoom);

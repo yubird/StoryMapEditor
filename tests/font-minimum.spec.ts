@@ -1,5 +1,5 @@
 import {test,expect,type Page} from '@playwright/test';
-import {gzipSync,gunzipSync} from 'node:zlib';
+import {encodeFixture,decodeFixture} from './helpers/package-codec.ts';
 import {readFile} from 'node:fs/promises';
 import {roomGroupDocument} from './helpers/room-group.ts';
 import {canvasPoint,selectFacility,selectCanvasAt,enterFloorplan} from './helpers/canvas.ts';
@@ -7,9 +7,9 @@ import {addFacility} from '../src/features/map/document.ts';
 import {landscape} from '../src/features/floorplan/environment.ts';
 import type {MapDocument} from '../src/models/map.ts';
 /** 間取りを開く。@param page 画面 @param doc 文書 @returns 完了 */
-async function open(page:Page,doc:MapDocument):Promise<void>{await page.goto('/');await page.locator('#file').setInputFiles({name:'font.storymap',mimeType:'application/x-storymap',buffer:gzipSync(JSON.stringify(doc))});await expect(page.locator('#status')).toContainText('読み込みました');await selectFacility(page,doc.facilities[0],doc.division);await enterFloorplan(page);}
+async function open(page:Page,doc:MapDocument):Promise<void>{await page.goto('/');await page.locator('#file').setInputFiles({name:'font.smepkg',mimeType:'application/x-smepkg',buffer:encodeFixture(JSON.stringify(doc))});await expect(page.locator('#status')).toContainText('読み込みました');await selectFacility(page,doc.facilities[0],doc.division);await enterFloorplan(page);}
 /** 保存結果を取得する。@param page 画面 @returns 文書 */
-async function saved(page:Page):Promise<MapDocument>{const wait=page.waitForEvent('download');await page.getByRole('button',{name:'保存',exact:true}).click();const file=await wait;return JSON.parse(gunzipSync(await readFile((await file.path())!)).toString());}
+async function saved(page:Page):Promise<MapDocument>{const wait=page.waitForEvent('download');await page.getByRole('button',{name:'保存',exact:true}).click();const file=await wait;return JSON.parse(decodeFixture(await readFile((await file.path())!)).toString());}
 /** 間取りの全種別で4を入力し、3を拒否して保存再読込する。@param fixture 画面 @returns 完了 */
 async function floorplanFonts({page}:{page:Page}):Promise<void>{
  const doc=roomGroupDocument(),plan=doc.facilities[0].floorplan!;plan.tracks['48,48']={kind:'single'};addFacility(landscape(plan),12,12,'station','floorplan');await open(page,doc);

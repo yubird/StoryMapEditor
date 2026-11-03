@@ -1,13 +1,13 @@
 import { chromium, expect } from '@playwright/test';
 import { readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
-import { decodeProject } from '../src/features/persistence/project-file.ts';
+import { readPackageModel } from './package-model.mts';
 import { objectPlacementError } from '../src/features/placed-assets/objects.ts';
 import { objectOverlapsWall } from '../src/features/placed-assets/object-wall-snap.ts';
 import { position, point, cell, key } from '../src/utils/grid.ts';
 import { canvasPoint, selectFacility, enterFloorplan } from '../tests/helpers/canvas.ts';
 const output=process.argv[3]??'benchmarks/gakusha-editing-diagnosis-20261030.json';
-const input=await readFile('migration/phase-9/岡山城下.storymap'),doc=await decodeProject(new Blob([input])),facility=doc.facilities.find(/** 学舎を取る。@param f 施設 @returns 対象か */f=>f.id==='okayama-gakusha'),plan=facility.floorplan,n=plan.division;
+const input=await readFile('migration/phase-10/岡山城下.smepkg'),doc=await readPackageModel(new Blob([input])),facility=doc.facilities.find(/** 学舎を取る。@param f 施設 @returns 対象か */f=>f.id==='okayama-gakusha'),plan=facility.floorplan,n=plan.division;
 let furniture;
 for(const item of plan.objects){if(item.kind!=='furniture')continue;const origin=position(item.origin,n);for(const [dx,dy]of [[2,0],[-2,0],[0,2],[0,-2]]){const candidate={...item,origin:point(origin.x+dx,origin.y+dy,n)};if(!objectPlacementError(plan,candidate)&&!objectOverlapsWall(plan,candidate)){const first=cell(item.cells[0]);furniture={id:item.id,start:{x:(origin.x+first.x+.5)/n,y:(origin.y+first.y+.5)/n},delta:{x:dx/n,y:dy/n}};break;}}if(furniture)break;}
 const site=new Set(plan.site);let wall;
@@ -17,7 +17,7 @@ const browser=await chromium.launch({executablePath:'/Applications/Google Chrome
 try{
  await page.goto(process.argv[2]??'http://127.0.0.1:5179');
  await page.evaluate(instrument);
- await page.locator('#file').setInputFiles({name:'performance.storymap',mimeType:'application/x-storymap',buffer:input});await expect(page.locator('#status')).toContainText('読み込みました');await expect(page.locator('#loading-dialog')).toBeHidden();await selectFacility(page,facility,doc.division);await enterFloorplan(page);
+ await page.locator('#file').setInputFiles({name:'performance.smepkg',mimeType:'application/x-smepkg',buffer:input});await expect(page.locator('#status')).toContainText('読み込みました');await expect(page.locator('#loading-dialog')).toBeHidden();await selectFacility(page,facility,doc.division);await enterFloorplan(page);
  const session=await page.context().newCDPSession(page);await session.send('Profiler.enable');await session.send('Profiler.start');
  for(const [name,target,tool]of [['wall',wall,'wall'],['furniture',furniture,'select']]){
   await page.locator(`#plan-tools [data-plan-tool="${tool}"]`).click();await page.locator('#stage').evaluate(center,target.start);
@@ -35,7 +35,7 @@ try{
  const parents=new Map(),nodes=new Map(profile.nodes.map(/** 節点を索引化する。@param node 節点 @returns IDと節点 */node=>[node.id,node])),self=new Map(),inclusive=new Map();for(const node of profile.nodes)for(const child of node.children??[])parents.set(child,node.id);
  for(let i=0;i<profile.samples.length;i++){let id=profile.samples[i],time=profile.timeDeltas[i];self.set(id,(self.get(id)??0)+time);while(id){inclusive.set(id,(inclusive.get(id)??0)+time);id=parents.get(id);}}
  const functions=[...inclusive].map(/** 集計する。@param entry IDと時間 @returns 表示行 */([id,time])=>{const f=nodes.get(id).callFrame;return{name:f.functionName,file:f.url.split('/').pop(),inclusiveMs:time/1000,selfMs:(self.get(id)??0)/1000};}).sort(/** 時間順にする。@param a 前値 @param b 後値 @returns 差 */(a,b)=>b.selfMs-a.selfMs).slice(0,35);
- const report={date:'2026-10-30',source:'migration/phase-9/岡山城下.storymap',sha256:createHash('sha256').update(input).digest('hex'),environment:'Chrome headless, 1600x1050, 100%, development source, isolated document copy; original save unchanged',counts:{site:plan.site.length,floors:Object.keys(plan.floors).length,walls:plan.walls.length,objects:plan.objects.length,rooms:plan.rooms.length},targets:{wall,furniture},results,functions};await writeFile(output,JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify({functions},null,2));
+ const report={date:'2026-10-30',source:'migration/phase-10/岡山城下.smepkg',sha256:createHash('sha256').update(input).digest('hex'),environment:'Chrome headless, 1600x1050, 100%, development source, isolated document copy; original save unchanged',counts:{site:plan.site.length,floors:Object.keys(plan.floors).length,walls:plan.walls.length,objects:plan.objects.length,rooms:plan.rooms.length},targets:{wall,furniture},results,functions};await writeFile(output,JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify({functions},null,2));
 }finally{await browser.close();}
 /** 計測用にメソッド時間を記録する。保存データや実装は変更しない。@param なし @returns 完了 */
 async function instrument(){

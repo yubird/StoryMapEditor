@@ -1,23 +1,24 @@
+import { enterFloorplan } from './helpers/canvas.ts';
 import { selectFacility } from './helpers/canvas.ts';
 import { test, expect, type Page } from '@playwright/test';
-import { gzipSync, gunzipSync } from 'node:zlib';
+import { encodeFixture, decodeFixture } from './helpers/package-codec.ts';
 import { readFile } from 'node:fs/promises';
 import { createDocument, addFacility } from '../src/features/map/document.ts';
 import { createFloorplan } from '../src/features/floorplan/document.ts';
 import { landscape } from '../src/features/floorplan/environment.ts';
-import { parseDocument } from '../src/features/persistence/files.ts';
+import { parseMapModel } from '../src/features/persistence/files.ts';
 import { VIEW_MARGIN } from '../src/features/canvas/viewport.ts';
 import type { MapDocument } from '../src/models/map.ts';
 /** 保存文書を読む。@param page 画面 @returns 文書 */
-async function saved(page: Page): Promise<MapDocument> { const waiting = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); return parseDocument(gunzipSync(await readFile((await (await waiting).path())!)).toString()); }
+async function saved(page: Page): Promise<MapDocument> { const waiting = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); return parseMapModel(decodeFixture(await readFile((await (await waiting).path())!)).toString()); }
 /** 新規作成手順に依存せず、両モードで駅のアンカーとブラシを検証する。@param fixture 画面 @returns 完了 */
 async function editStations({ page }: { page: Page }): Promise<void> {
   for (const floor of [false, true]) {
     const doc = createDocument(), parent = addFacility(doc, 2, 2), plan = createFloorplan(doc, parent, false); parent.floorplan = plan; plan.entrances = [];
     const surface = floor ? landscape(plan) : doc;
     surface.tracks['16,16'] = { kind: 'single' }; const station = addFacility(surface, 4, 4, 'station');
-    await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'station.storymap', mimeType: 'application/x-storymap', buffer: gzipSync(JSON.stringify(doc)) }); await expect(page.locator('#status')).toContainText('読み込みました');
-    if (floor) { await selectFacility(page, parent); await page.getByRole('button', { name: '間取りの編集', exact: true }).click(); }
+    await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'station.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(doc)) }); await expect(page.locator('#status')).toContainText('読み込みました');
+    if (floor) { await selectFacility(page, parent); await enterFloorplan(page); }
     await page.locator('#stage').evaluate(/** 原点を表示する。@param stage 領域 @param margin 余白 @returns なし */ (stage, margin) => { stage.scrollLeft = margin; stage.scrollTop = margin; }, VIEW_MARGIN);
     const canvas = page.locator('#map-canvas'), box = (await canvas.boundingBox())!;
     await canvas.click({ position: { x: 32 + 17.5 * 8, y: 32 + 17.5 * 8 } });

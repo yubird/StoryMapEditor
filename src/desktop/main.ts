@@ -1,6 +1,7 @@
 import { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, systemPreferences } from 'electron';
-import { writeFile } from 'node:fs/promises';
-import { basename, join } from 'node:path';
+import { writeFile, rename, unlink } from 'node:fs/promises';
+import { basename, dirname, join } from 'node:path';
+import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const projectPaths = new Map<number, string>();
@@ -29,19 +30,22 @@ function confirmClose(event: Electron.Event): void {
   if (result === 1) event.preventDefault();
 }
 /** ネイティブ保存ダイアログで選んだファイルへ保存する。@param event 要求元 @param payload 内容と保存名 @returns 保存結果 */
-async function saveFile(event: Electron.IpcMainInvokeEvent, payload: { content: string; filename: string; format: 'storymap' | 'png' | 'zip' | 'smepalette'; project?: 'save' | 'save-as' }): Promise<boolean> {
+async function saveFile(event: Electron.IpcMainInvokeEvent, payload: { content: string; filename: string; format: 'smepkg' | 'png' | 'zip' | 'smepalette'; project?: 'save' | 'save-as' }): Promise<boolean> {
   const window = BrowserWindow.fromWebContents(event.sender);
   if (!window || event.senderFrame !== event.sender.mainFrame || !event.senderFrame?.url.startsWith('file:')) throw new Error('保存の要求元が不正です。');
-  if (!payload || typeof payload.content !== 'string' || typeof payload.filename !== 'string' || payload.content.length > 150 * 1024 * 1024 || !['storymap', 'png', 'zip', 'smepalette'].includes(payload.format)) throw new Error('保存内容が不正です。');
+  if (!payload || typeof payload.content !== 'string' || typeof payload.filename !== 'string' || payload.content.length > 150 * 1024 * 1024 || !['smepkg', 'png', 'zip', 'smepalette'].includes(payload.format)) throw new Error('保存内容が不正です。');
   const current = projectPaths.get(event.sender.id);
-  let path = payload.format === 'storymap' && payload.project === 'save' ? current : undefined;
+  const document = payload.format === 'smepkg';
+  let path = document && payload.project === 'save' && current?.toLowerCase().endsWith(`.${payload.format}`) ? current : undefined;
   if (!path) {
-    const result = await dialog.showSaveDialog(window, { title: payload.project === 'save-as' ? '名前を付けて保存' : '保存先を選択', defaultPath: payload.project && current ? current : basename(payload.filename), filters: [{ name: payload.format === 'smepalette' ? 'StoryMapEditorパレット' : payload.format === 'storymap' ? 'StoryMapEditorデータ' : payload.format === 'zip' ? '詳細PNG（ZIP）' : 'PNG画像', extensions: [payload.format] }] });
+    const result = await dialog.showSaveDialog(window, { title: payload.project === 'save-as' ? '名前を付けて保存' : '保存先を選択', defaultPath: payload.project && current ? current : basename(payload.filename), filters: [{ name: payload.format === 'smepalette' ? 'StoryMapEditorパレット' : document ? 'StoryMapEditorデータ' : payload.format === 'zip' ? '詳細PNG（ZIP）' : 'PNG画像', extensions: [payload.format] }] });
     if (result.canceled || !result.filePath) return false;
     path = result.filePath;
   }
-  await writeFile(path, Buffer.from(payload.content, 'base64'));
-  if (payload.format === 'storymap' && payload.project) projectPaths.set(event.sender.id, path);
+  const temporary = join(dirname(path), `.${basename(path)}.${randomUUID()}.tmp`);
+  try { await writeFile(temporary, Buffer.from(payload.content, 'base64'), { flag: 'wx' }); await rename(temporary, path); }
+  finally { try { await unlink(temporary); } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; } }
+  if (document && payload.project) projectPaths.set(event.sender.id, path);
   return true;
 }
 /** 読み込み成功後のファイル、または新規文書の保存先を記憶する。@param event 要求元 @param path preloadが取得したファイルパス、新規ならnull @returns なし */

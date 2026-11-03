@@ -1,19 +1,19 @@
-import { selectFacility } from './helpers/canvas.ts';
+import { enterFloorplan, selectFacility } from './helpers/canvas.ts';
 import { test, expect, type Page } from '@playwright/test';
-import { gzipSync, gunzipSync } from 'node:zlib';
+import { encodeFixture, decodeFixture } from './helpers/package-codec.ts';
 import { readFile } from 'node:fs/promises';
 import { createDocument, addFacility } from '../src/features/map/document.ts';
 import { createFloorplan } from '../src/features/floorplan/document.ts';
 import { landscape } from '../src/features/floorplan/environment.ts';
 import { makeObject } from '../src/features/placed-assets/objects.ts';
 import { applyPalette } from '../src/features/palette/palette.ts';
-import { parseDocument } from '../src/features/persistence/files.ts';
+import { parseMapModel } from '../src/features/persistence/files.ts';
 import { VIEW_MARGIN } from '../src/features/canvas/viewport.ts';
 import { key, point, position, rectangle } from '../src/utils/grid.ts';
 import type { MapDocument, NameRange } from '../src/models/map.ts';
 
 /** 保存結果を読む。@param page 画面 @returns 文書 */
-async function saved(page: Page): Promise<MapDocument> { const pending = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const doc = parseDocument(gunzipSync(await readFile((await (await pending).path())!)).toString()); delete doc.viewport; return doc; }
+async function saved(page: Page): Promise<MapDocument> { const pending = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const doc = parseMapModel(decodeFixture(await readFile((await (await pending).path())!)).toString()); delete doc.viewport; return doc; }
 /** Shiftを使わず1分割セルずつ移動でき、Undoできることを確認する。@param fixture 画面 @returns 完了 */
 async function moving({ page }: { page: Page }): Promise<void> {
   for (const mode of ['map-facility', 'map-station', 'map-label', 'plan-furniture', 'plan-landscape', 'plan-station', 'plan-label']) {
@@ -23,8 +23,8 @@ async function moving({ page }: { page: Page }): Promise<void> {
     if (mode === 'map-station') { facility.kind = 'station'; for (let y = 8; y < 16; y++) for (let x = 8; x < 16; x++) doc.tracks[key(x, y)] = { kind: 'single' }; }
     if (mode === 'plan-station') { for (let y = 16; y < 24; y++) for (let x = 16; x < 24; x++) plan.tracks[key(x, y)] = { kind: 'single' }; addFacility(landscape(plan), 4, 4, 'station', 'floorplan'); }
     if (mode === 'plan-furniture' || mode === 'plan-landscape') { const item = makeObject(mode === 'plan-furniture' ? 'furniture' : 'landscape', 4, 4, 4); applyPalette(doc, 'floorplan', item, 'standard'); plan.objects.push(item); if(item.kind==='furniture')doc.objectNames.furniture=[item.name]; if (item.kind === 'furniture') for (const value of plan.site) plan.floors[value] = 'wood'; }
-    await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'move.storymap', mimeType: 'application/x-storymap', buffer: gzipSync(JSON.stringify(doc)) }); await expect(page.locator('#status')).toContainText('読み込みました');
-    if (floor) { await selectFacility(page, facility); await page.getByRole('button', { name: '間取りの編集', exact: true }).click(); }
+    await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'move.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(doc)) }); await expect(page.locator('#status')).toContainText('読み込みました');
+    if (floor) { await selectFacility(page, facility); await enterFloorplan(page); }
     await page.locator('#stage').evaluate(/** 原点へ戻す。@param stage 領域 @param margin 余白 @returns なし */ (stage, margin) => { stage.scrollLeft = margin; stage.scrollTop = margin; }, VIEW_MARGIN);
     const box = (await page.locator('#map-canvas').boundingBox())!, start = labelMode ? 18.5 : floor ? 17.2 : 9.2;
     await page.mouse.move(box.x + 32 + start * 8, box.y + 32 + start * 8); await page.mouse.down(); await page.mouse.move(box.x + 32 + (start + 1) * 8, box.y + 32 + (start + 1) * 8, { steps: 4 }); await page.mouse.up();

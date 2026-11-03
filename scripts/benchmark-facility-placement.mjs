@@ -1,12 +1,12 @@
 import { readFile, writeFile } from 'node:fs/promises';
-import { gunzipSync } from 'node:zlib';
+import { readPackageModel } from './package-model.mts';
 import { createHash } from 'node:crypto';
-import { parseDocument } from '../src/features/persistence/files.ts';
+import { parseMapModel } from '../src/features/persistence/files.ts';
 import { createPlacementCheck, placementError } from '../src/features/brush/tracks.ts';
 import { shapeStroke } from '../src/features/brush/shape.ts';
 import { recenterFacility } from '../src/features/map/document.ts';
 import { cell, position } from '../src/utils/grid.ts';
-const path = 'migration/phase-8/output/okayama/岡山城下.storymap', input = await readFile(path), doc = parseDocument(gunzipSync(input).toString());
+const path = 'migration/phase-10/岡山城下.smepkg', input = await readFile(path), doc = await readPackageModel(new Blob([input]));
 let target; for (const item of doc.facilities) if (item.name.includes('岡山城')) { target = item; break; }
 if (!target) throw new Error('岡山城がありません。');
 const origin = position(target.origin, doc.division), relative = cell(target.cells[0]), at = { x: origin.x + relative.x, y: origin.y + relative.y };

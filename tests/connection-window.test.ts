@@ -6,7 +6,7 @@ import {installConnection,removeConnection,canPlaceConnection,validateLevels} fr
 import {layoutBounds,layoutCells} from '../src/features/floorplan/connection-layout.ts';
 import {fixturesBlockCells} from '../src/features/floorplan/fixture-collision.ts';
 import {validateLocalConstruction} from '../src/features/floorplan/local-validation.ts';
-import {parseDocument} from '../src/features/persistence/files.ts';
+import {parseMapModel} from '../src/features/persistence/files.ts';
 import {makeObject} from '../src/features/placed-assets/objects.ts';
 import {point,rectangle} from '../src/utils/grid.ts';
 import type {LevelConnection,PlanWall} from '../src/features/floorplan/model.ts';
@@ -15,7 +15,7 @@ function outerWindows():void {
  for(const n of [4] as const)for(const direction of ['left','right','top','bottom']as const){
   const doc=createDocument(),facility=addFacility(doc,2,2),initial=createFloorplan(doc,facility,false);initial.entrances=[];initial.site=rectangle({x:0,y:0},{x:63,y:63});for(const value of initial.site)initial.floors[value]='wood';const root=initial;facility.floorplan=root;
   const c:LevelConnection={id:'stairs',kind:'stairs',layoutVersion:2,stairKind:'standard',length:3,width:1,direction,sourceLevel:1,target:2,origin:{x:6,y:6},previousFloors:{}};installConnection(root,c);const target=root.upperFloors![0],b=layoutBounds(c,true),vertical=direction==='left'||direction==='right',x=direction==='right'?b.x+b.width:b.x,y=direction==='bottom'?b.y+b.height:b.y,wall:PlanWall={id:'exit-wall',kind:'wall',start:point(x*n,y*n,n),end:point((x+(vertical?0:1))*n,(y+(vertical?1:0))*n,n)};target.walls.push(wall);const before=structuredClone(root);target.fixtures.push(makeFixture(wall,n,'window',0,n));
-  assert.doesNotThrow(/** 全体検証で外周窓を許す。@param なし @returns なし */()=>validateLevels(root));assert.doesNotThrow(/** 局所検証でも外周窓を許す。@param なし @returns 検証結果 */()=>validateLocalConstruction(root,before,2,{walls:[wall.id]}));assert.doesNotThrow(/** 保存再読込を許す。@param なし @returns 文書 */()=>parseDocument(JSON.stringify(doc)));assert.equal(fixturesBlockCells(target,new Set(layoutCells(c,n,true)),true),false);assert.equal(fixturesBlockCells(target,new Set(layoutCells(c,n,true)),false),true);
+  assert.doesNotThrow(/** 全体検証で外周窓を許す。@param なし @returns なし */()=>validateLevels(root));assert.doesNotThrow(/** 局所検証でも外周窓を許す。@param なし @returns 検証結果 */()=>validateLocalConstruction(root,before,2,{walls:[wall.id]}));assert.doesNotThrow(/** 保存再読込を許す。@param なし @returns 文書 */()=>parseMapModel(JSON.stringify(doc)));assert.equal(fixturesBlockCells(target,new Set(layoutCells(c,n,true)),true),false);assert.equal(fixturesBlockCells(target,new Set(layoutCells(c,n,true)),false),true);
   target.objects.push(makeObject('furniture',b.x,b.y,n));assert.throws(/** 出口の家具は拒否する。@param なし @returns なし */()=>validateLevels(root),/重な/);target.objects.pop();const ladder:LevelConnection={...c,id:'ladder',kind:'ladder',sourceLevel:2,target:3,parentWallId:wall.id,origin:{x,y},direction:direction==='left'?'right':direction==='right'?'left':direction==='top'?'bottom':'top'};delete ladder.length;assert.equal(canPlaceConnection(root,ladder),false);
   target.fixtures=[makeFixture(wall,n,'door',0,n)];assert.throws(/** 戸は従来どおり拒否する。@param なし @returns なし */()=>validateLevels(root),/重な/);target.fixtures=[makeFixture(wall,n,'window',0,n)];removeConnection(root,c.id);assert.equal(canPlaceConnection(root,c),true);installConnection(root,c);validateLevels(root);
  }

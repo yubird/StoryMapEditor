@@ -6,7 +6,7 @@ import { createDocument, addFacility } from '../src/features/map/document.ts';
 import { createFloorplan, makeFixture } from '../src/features/floorplan/document.ts';
 import { detectRoom, registerRoom, roomMatches, roomContents, validateRoomPlacement } from '../src/features/floorplan/rooms.ts';
 import { mergeRoomWalls } from '../src/features/floorplan/room-merge.ts';
-import { parseDocument } from '../src/features/persistence/files.ts';
+import { parseMapModel } from '../src/features/persistence/files.ts';
 import { key, point, position } from '../src/utils/grid.ts';
 import type { Floorplan, PlanWall } from '../src/features/floorplan/model.ts';
 /** サブガイド座標の壁を作る。@param id ID @param ax 始点X @param ay 始点Y @param bx 終点X @param by 終点Y @returns 壁 */
@@ -40,7 +40,7 @@ function sharedRoom(): void {
   const origin = position(parent.start, 4), offset = position(copy.start, 4); assert.deepEqual({ x: origin.x + offset.x, y: origin.y + offset.y }, { x: 24, y: 15 });
   assert.deepEqual(source, before);
   stationary.walls.push(...moving.walls); stationary.fixtures.push(...moving.fixtures); Object.assign(stationary.floors, moving.floors);
-  const doc = createDocument(), facility = addFacility(doc, 2, 2); facility.floorplan = stationary; assert.deepEqual(parseDocument(JSON.stringify(doc)), JSON.parse(JSON.stringify(doc)));
+  const doc = createDocument(), facility = addFacility(doc, 2, 2); facility.floorplan = stationary; assert.deepEqual(parseMapModel(JSON.stringify(doc)), JSON.parse(JSON.stringify(doc)));
   const noCopy = roomContents(source, room, delta, false); assert.equal(detectRoom(noCopy.stationary, { x: 9, y: 5 }), null); assert.equal(noCopy.moving.fixtures[0].id, source.fixtures[1].id);
 }
 /** 未閉塞と描画端で実際に閉塞した部屋を確認する。@param なし @returns なし */
@@ -59,7 +59,7 @@ function destinationMerge(): void {
   stationary.walls.push(...moving.walls); stationary.fixtures.push(...moving.fixtures); const ids = new Set<string>(); for (const w of moving.walls) ids.add(w.id);
   const result = mergeRoomWalls(stationary, ids); assert.equal(result.walls.length, stationary.walls.length - 1);
   let children = 0; for (const f of result.fixtures) if (f.parentId === 'destination') children++; assert.equal(children, 2);
-  const doc = createDocument(), f = addFacility(doc, 2, 2); f.floorplan = result; assert.deepEqual(parseDocument(JSON.stringify(doc)), JSON.parse(JSON.stringify(doc)));
+  const doc = createDocument(), f = addFacility(doc, 2, 2); f.floorplan = result; assert.deepEqual(parseMapModel(JSON.stringify(doc)), JSON.parse(JSON.stringify(doc)));
   const conflict = structuredClone(stationary); conflict.fixtures.push(makeFixture(source.walls[5], 4, 'window', 1, 2));
   /** 建具が競合する統合を試す。@param なし @returns なし */
   function overlapping(): void { mergeRoomWalls(conflict, ids); }
@@ -159,7 +159,7 @@ function registeredPlacement(): void {
   assert.deepEqual(copied.plan.walls.slice(0, source.walls.length), source.walls); assert.deepEqual(copied.plan.fixtures.slice(0, source.fixtures.length), source.fixtures); assert.deepEqual(copied.plan.rooms.slice(0, 2), source.rooms);
   assert.notEqual(copied.plan.rooms[2].id, id); for (const room of copied.plan.rooms) assert.equal(roomMatches(copied.plan, room), true);
   assert.deepEqual(source, original);
-  const doc = createDocument(), f = addFacility(doc, 2, 2); f.floorplan = copied.plan; assert.deepEqual(parseDocument(JSON.stringify(doc)), JSON.parse(JSON.stringify(doc)));
+  const doc = createDocument(), f = addFacility(doc, 2, 2); f.floorplan = copied.plan; assert.deepEqual(parseMapModel(JSON.stringify(doc)), JSON.parse(JSON.stringify(doc)));
 }
 /** 部屋範囲の保存検証・ID・重複・行列変換を確認する。@param なし @returns なし */
 function roomPersistence(): void {
@@ -169,10 +169,10 @@ function roomPersistence(): void {
   const doc = createDocument(), f = addFacility(doc, 2, 2); f.floorplan = plan;
   const raw = JSON.parse(JSON.stringify(doc)); delete raw.facilities[0].floorplan.rooms; assert.throws(missingRooms);
   /** 部屋配列のない間取りを読む。@param なし @returns なし */
-  function missingRooms(): void { parseDocument(JSON.stringify(raw)); }
+  function missingRooms(): void { parseMapModel(JSON.stringify(raw)); }
   const bad = structuredClone(doc); bad.facilities[0].floorplan!.rooms[1].cells.push('5,5');
   /** 重複部屋を読む。@param なし @returns なし */
-  function overlap(): void { parseDocument(JSON.stringify(bad)); }
+  function overlap(): void { parseMapModel(JSON.stringify(bad)); }
   assert.throws(overlap, /部屋範囲が重複/);
 }
 test('部屋の明示登録は床材・床の有無によらず、境界変更時は再設定', registration);
@@ -186,6 +186,6 @@ function registeredCopyMerge(): void {
   function noMerge(): void { placeRegisteredRoom(plan, plan.rooms[0].id, { x: 16, y: 8 }, true, false, false); }
   assert.throws(noMerge, /マージ/);
   const result = placeRegisteredRoom(plan, plan.rooms[0].id, { x: 16, y: 8 }, true, false, true); assert.equal(result.plan.rooms.length, 3); assert.equal(result.plan.walls.length, 9); assert.deepEqual(result.released, []); assert.deepEqual(plan, snapshot);
-  const doc = createDocument(), f = addFacility(doc, 2, 2); f.floorplan = result.plan; assert.deepEqual(parseDocument(JSON.stringify(doc)), JSON.parse(JSON.stringify(doc)));
+  const doc = createDocument(), f = addFacility(doc, 2, 2); f.floorplan = result.plan; assert.deepEqual(parseMapModel(JSON.stringify(doc)), JSON.parse(JSON.stringify(doc)));
 }
 test('部屋全体コピーの設置先マージ・元データ維持・保存', registeredCopyMerge);

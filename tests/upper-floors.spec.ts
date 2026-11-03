@@ -1,8 +1,8 @@
-import { parseDocument } from '../src/features/persistence/files.ts';
+import { parseMapModel } from '../src/features/persistence/files.ts';
 import { selectFacility, enterFloorplan, canvasPoint } from './helpers/canvas.ts';
 import { CANVAS_METRICS } from '../src/features/canvas/metrics.ts';
 import { test, expect, type Page } from '@playwright/test';
-import { gzipSync, gunzipSync } from 'node:zlib';
+import { encodeFixture, decodeFixture } from './helpers/package-codec.ts';
 import { readFile } from 'node:fs/promises';
 import { createDocument, addFacility } from '../src/features/map/document.ts';
 import { createFloorplan } from '../src/features/floorplan/document.ts';
@@ -19,7 +19,7 @@ function documentWithPlan(built = true): MapDocument {
 }
 /** 文書を読み込んで施設の間取りを開く。@param page 画面 @param doc 文書 @returns 完了 */
 async function open(page: Page, doc: MapDocument): Promise<void> {
-  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'levels.storymap', mimeType: 'application/x-storymap', buffer: gzipSync(JSON.stringify(doc)) }); await expect(page.locator('#status')).toContainText('読み込みました');
+  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'levels.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(doc)) }); await expect(page.locator('#status')).toContainText('読み込みました');
   await selectFacility(page,doc.facilities[0],doc.division);await enterFloorplan(page);
   await page.locator('#stage').evaluate(/** 基準座標の操作に合わせて表示原点へ戻す。@param stage 表示領域 @param margin 余白 @returns なし */(stage,margin)=>stage.scrollTo(margin,margin),CANVAS_METRICS.viewMarginPx);
 }
@@ -29,7 +29,7 @@ async function clickCell(page: Page, x: number, y: number): Promise<void> { awai
 async function drag(page: Page, a: [number, number], b: [number, number]): Promise<void> { const box = (await page.locator('#map-canvas').boundingBox())!; await page.mouse.move(box.x + 32 + a[0] * 32, box.y + 32 + a[1] * 32); await page.mouse.down(); await page.mouse.move(box.x + 32 + b[0] * 32, box.y + 32 + b[1] * 32, { steps: 6 }); await page.mouse.up(); }
 /** 文書を保存して読み取る。@param page 画面 @returns 文書 */
 async function saved(page: Page): Promise<MapDocument> {
-  const wait = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const file = await wait; const doc=parseDocument(gunzipSync(await readFile((await file.path())!)).toString('utf8'));delete doc.viewport;return doc;
+  const wait = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const file = await wait; const doc=parseMapModel(decodeFixture(await readFile((await file.path())!)).toString('utf8'));delete doc.viewport;return doc;
 }
 /** 消しゴムの対象を指定する。@param page 画面 @param target 対象 @returns 完了 */
 async function erase(page: Page, target: string): Promise<void> { await page.getByRole('button', { name: '消しゴム', exact: true }).click(); for (const item of await page.locator('[data-erase-target]').all()) await item.setChecked(await item.getAttribute('data-erase-target') === target); }

@@ -6,9 +6,10 @@ import { paintEnvironment } from '../src/features/brush/environment.ts';
 import { eraseTrackPoint } from '../src/features/brush/tracks.ts';
 import { paintTerrain } from '../src/features/brush/stairs.ts';
 import { createFloorplan } from '../src/features/floorplan/document.ts';
-import { parseDocument, validateFixedDivision } from '../src/features/persistence/files.ts';
+import { parseMapModel, validateFixedDivision } from '../src/features/persistence/files.ts';
 import { History } from '../src/features/history/history.ts';
-import { decodeProject, encodeProject } from '../src/features/persistence/project-file.ts';
+import { encodePackage } from '../src/features/persistence/package-file.ts';
+import { readPackageModel } from './helpers/package.ts';
 import { key, point, position, rectangle } from '../src/utils/grid.ts';
 import type { DirectionMarker } from '../src/models/map.ts';
 
@@ -21,7 +22,7 @@ function trackPoints(): void {
   paintEnvironment(doc, '0,0', 'track'); assert.deepEqual(doc.tracks['0,0'], { kind: 'single', point: true });
   const facility = addFacility(doc, 2, 2), plan = createFloorplan(doc, facility, false); facility.floorplan = plan;
   paintEnvironment(plan, '0,0', 'track'); paintEnvironment(plan, '0,0', 'track-double'); paintEnvironment(plan, '0,0', 'track-point');
-  assert.deepEqual(parseDocument(JSON.stringify(doc)), doc);
+  assert.deepEqual(parseMapModel(JSON.stringify(doc)), doc);
   eraseTrackPoint(doc, '0,0'); assert.deepEqual(doc.tracks['0,0'], { kind: 'single' });
   paintEnvironment(doc, '0,0', 'track-point'); paintEnvironment(doc, '0,0', 'track-erase'); assert.deepEqual(doc.tracks, {});
 }
@@ -69,7 +70,7 @@ function directionSnapping(): void {
       assert.deepEqual(snapDirection(input), expected);
       assert.equal(moveDirection(doc, marker, input), true);
       assert.deepEqual(position(marker.position, division), expected);
-      assert.deepEqual(parseDocument(JSON.stringify(doc)), doc);
+      assert.deepEqual(parseMapModel(JSON.stringify(doc)), doc);
     }
     for (const at of directionFootprint({ x: 5, y: 4 }, division)) doc.paint[at] = 'water'; const original = structuredClone(marker);
     assert.equal(moveDirection(doc, marker, { x: 4.9, y: 4.1 }), false); assert.deepEqual(marker, original);
@@ -109,11 +110,11 @@ async function directionPersistence(): Promise<void> {
   const before = structuredClone(doc), history = new History(); paintTerrain(doc, '6,2', 'water'); history.record(before, doc);
   assert.equal(doc.directions[0].warning, true); doc = history.undo(doc); assert.deepEqual(doc, before);
   doc = history.redo(doc); assert.equal(doc.directions[0].warning, true);
-  assert.deepEqual(await decodeProject(await encodeProject(doc)), doc);
-  const raw = JSON.parse(JSON.stringify(doc)); delete raw.directions; assert.deepEqual(parseDocument(JSON.stringify(raw)).directions, []);
+  assert.deepEqual(await readPackageModel(await encodePackage(doc, new Map())), doc);
+  const raw = JSON.parse(JSON.stringify(doc)); delete raw.directions; assert.deepEqual(parseMapModel(JSON.stringify(raw)).directions, []);
   raw.directions = [{ ...doc.directions[0], warning: 'yes' }];
   /** 不正な警告属性を持つ保存データを読む。@param なし @returns なし */
-  function readInvalid(): void { parseDocument(JSON.stringify(raw)); }
+  function readInvalid(): void { parseMapModel(JSON.stringify(raw)); }
   assert.throws(readInvalid);
   raw.directions = [{ ...doc.directions[0], position: point(1000, 0, 4) }]; assert.throws(readInvalid);
   raw.directions = [doc.directions[0], doc.directions[0]]; assert.throws(readInvalid);
@@ -124,7 +125,7 @@ test('行き先の行列追従・Undo/Redo・圧縮保存・旧データ読込�
 /** 地域と各階で4以外の保存値を拒否する。@param なし @returns なし */
 function fixedDivision(): void {
   const doc = createDocument(), facility = addFacility(doc, 2, 2); facility.floorplan = createFloorplan(doc, facility, false);
-  assert.doesNotThrow(/** 4分割を読み込む。@param なし @returns 文書 */ () => validateFixedDivision(parseDocument(JSON.stringify(doc))));
+  assert.doesNotThrow(/** 4分割を読み込む。@param なし @returns 文書 */ () => validateFixedDivision(parseMapModel(JSON.stringify(doc))));
   for (const division of [1, 2] as const) {
     const map = structuredClone(doc); map.division = division;
     assert.throws(/** 地域の旧分割を読み込む。@param なし @returns 文書 */ () => validateFixedDivision(map), /分割/);

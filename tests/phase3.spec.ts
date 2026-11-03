@@ -1,7 +1,8 @@
-import { parseDocument } from '../src/features/persistence/files.ts';
+import { enterFloorplan } from './helpers/canvas.ts';
+import { parseMapModel } from '../src/features/persistence/files.ts';
 import { CANVAS_METRICS } from '../src/features/canvas/metrics.ts';
 import { refreshPlanEntrances } from '../src/features/floorplan/entrances.ts';
-import { gunzipSync, gzipSync } from 'node:zlib';
+import { decodeFixture, encodeFixture } from './helpers/package-codec.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { createDocument, addFacility } from '../src/features/map/document.ts';
@@ -11,15 +12,15 @@ import type { MapDocument } from '../src/models/map.ts';
 
 /** 保存して文書を取得する。@param page 画面 @param withViewport 表示状態を含めるか @returns 保存文書 */
 async function saved(page: Page, withViewport = false): Promise<MapDocument> {
-  const wait = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const file = await wait; const doc = parseDocument(gunzipSync(await readFile((await file.path())!)).toString('utf8')); if (!withViewport) delete doc.viewport; return doc;
+  const wait = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const file = await wait; const doc = parseMapModel(decodeFixture(await readFile((await file.path())!)).toString('utf8')); if (!withViewport) delete doc.viewport; return doc;
 }
 /** 保存文書を画面へ読み込む。@param page 画面 @param doc 文書 @returns 完了 */
 async function load(page: Page, doc: MapDocument): Promise<void> {
-  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'phase3.storymap', mimeType: 'application/x-storymap', buffer: gzipSync(JSON.stringify(doc)) }); await expect(page.locator('#status')).toContainText('読み込みました');
+  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'phase3.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(doc)) }); await expect(page.locator('#status')).toContainText('読み込みました');
 }
 /** 対象の間取りを開く。@param page 画面 @returns 完了 */
 async function openPlan(page: Page): Promise<void> {
-  await page.locator('#map-canvas').click({ position: { x: 110, y: 110 }, button: 'right' }); await page.locator('#context').getByRole('button', { name: '間取りの編集' }).click();
+  await page.locator('#map-canvas').click({ position: { x: 110, y: 110 }, button: 'right' }); await enterFloorplan(page);
   await page.locator('#stage').evaluate(/** 固定座標を使う操作のため間取りの左上へ戻す。@param stage 表示領域 @param margin 余白 @returns なし */ (stage, margin) => stage.scrollTo(margin, margin), CANVAS_METRICS.viewMarginPx);
 }
 /** 消しゴムの対象を複数選択する。@param page 画面 @param targets 対象キー @returns 完了 */
@@ -141,15 +142,15 @@ async function wallPixel(page: Page, x: number, y: number): Promise<number[]> { 
 function readWallPixel(element: Element, at: { x: number; y: number }): number[] { return Array.from((element as HTMLCanvasElement).getContext('2d')!.getImageData(at.x * window.devicePixelRatio, at.y * window.devicePixelRatio, 1, 1).data); }
 test('壁と塀の色を区別・黒輪郭・接続角補完・未接続端・厚み設定なし', wallAppearance);
 
-/** gzipの独自拡張子で保存・再読込し、破損読込で現在の文書を失わない。@param fixture 画面 @returns 完了 */
+/** ZIPの独自拡張子で保存・再読込し、破損読込で現在の文書を失わない。@param fixture 画面 @returns 完了 */
 async function compressedWorkflow({ page }: { page: Page }): Promise<void> {
   const doc = createDocument(); doc.name = '旭川'; const facility = addFacility(doc, 2, 2); facility.floorplan = createFloorplan(doc, facility, true); facility.floorplan.floors['4,4'] = 'stone'; facility.floorplan.walkable = ['4,4'];
-  await load(page, doc); const wait = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const file = await wait; expect(file.suggestedFilename()).toBe('旭川.storymap'); const bytes = await readFile((await file.path())!); expect([...bytes.subarray(0, 2)]).toEqual([31, 139]); const restored = parseDocument(gunzipSync(bytes).toString('utf8')); expect(restored.viewport).toBeDefined(); delete restored.viewport; expect(restored).toEqual(doc);
-  await page.locator('#file').setInputFiles({ name: '旭川.storymap', mimeType: 'application/x-storymap', buffer: bytes }); await expect(page.locator('#status')).toContainText('読み込みました'); expect(await saved(page)).toEqual(doc);
-  await page.locator('#file').setInputFiles({ name: 'plain.storymap', mimeType: 'application/x-storymap', buffer: Buffer.from(JSON.stringify(doc)) }); await expect(page.locator('#toast')).toContainText('展開できません'); expect(await saved(page)).toEqual(doc);
-  await page.locator('#file').setInputFiles({ name: 'broken.storymap', mimeType: 'application/x-storymap', buffer: bytes.subarray(0, 10) }); await expect(page.locator('#toast')).toContainText('展開できません'); expect(await saved(page)).toEqual(doc);
+  await load(page, doc); const wait = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const file = await wait; expect(file.suggestedFilename()).toBe('旭川.smepkg'); const bytes = await readFile((await file.path())!); expect([...bytes.subarray(0, 2)]).toEqual([80, 75]); const restored = parseMapModel(decodeFixture(bytes).toString('utf8')); expect(restored.viewport).toBeDefined(); delete restored.viewport; expect(restored).toEqual(doc);
+  await page.locator('#file').setInputFiles({ name: '旭川.smepkg', mimeType: 'application/x-smepkg', buffer: bytes }); await expect(page.locator('#status')).toContainText('読み込みました'); expect(await saved(page)).toEqual(doc);
+  await page.locator('#file').setInputFiles({ name: 'plain.smepkg', mimeType: 'application/x-smepkg', buffer: Buffer.from(JSON.stringify(doc)) }); await expect(page.locator('#toast')).toContainText('ZIP の終端が不正'); expect(await saved(page)).toEqual(doc);
+  await page.locator('#file').setInputFiles({ name: 'broken.smepkg', mimeType: 'application/x-smepkg', buffer: bytes.subarray(0, 10) }); await expect(page.locator('#toast')).toContainText('パッケージのサイズが不正'); expect(await saved(page)).toEqual(doc);
 }
-test('gzipのstorymap拡張子・圧縮保存再読込・間取り保持・破損時の編集保持', compressedWorkflow);
+test('smepkg拡張子・圧縮保存再読込・間取り保持・破損時の編集保持', compressedWorkflow);
 
 /** ヘッダの配置・吹き出し・キー操作・改名・履歴の共通操作を確認する。@param fixture 画面 @returns 検証完了 */
 async function headerWorkflow({ page }: { page: Page }): Promise<void> {

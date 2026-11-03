@@ -4,7 +4,7 @@ import { addEdge, addFacility, connectedPaint, createDocument, deleteLine, facil
 import { addEntrance, entranceOnBoundary, nearestEntrance } from '../src/features/placed-assets/entrances.ts';
 import { placementError, roadPassable, stationError, stationsError } from '../src/features/brush/tracks.ts';
 import { paintStairs, paintTerrain } from '../src/features/brush/stairs.ts';
-import { parseDocument } from '../src/features/persistence/files.ts';
+import { parseMapModel } from '../src/features/persistence/files.ts';
 import { History } from '../src/features/history/history.ts';
 import { center, key, point } from '../src/utils/grid.ts';
 
@@ -44,16 +44,16 @@ function connection(): void { const doc = createDocument(); doc.paint['0,0'] = '
 function persistence(): void {
   const doc = createDocument(), f = addFacility(doc, 3, 4); f.cells.push('-1,0');
   doc.labels.push({ id: 'label', name: '<script>川</script>', cells: [key(3, 4)], label: center(['3,4'], 4), fontSize: 18 });
-  assert.deepEqual(parseDocument(JSON.stringify(doc)), doc); const invalid = structuredClone(doc); invalid.facilities[0].origin.X = 5000; assert.throws(bad, /不正/);
+  assert.deepEqual(parseMapModel(JSON.stringify(doc)), doc); const invalid = structuredClone(doc); invalid.facilities[0].origin.X = 5000; assert.throws(bad, /不正/);
   /** 範囲外の保存データを読む。@param なし @returns なし */
-  function bad(): void { parseDocument(JSON.stringify(invalid)); }
+  function bad(): void { parseMapModel(JSON.stringify(invalid)); }
 }
 /** UndoとRedoが独立した保存状態を返す。@param なし @returns なし */
 function history(): void { const history = new History(), doc = createDocument(); const before = structuredClone(doc); doc.paint['0,0'] = 'water'; history.record(before, doc); const undo = history.undo(doc); assert.equal(undo.paint['0,0'], undefined); const redo = history.redo(undo); assert.equal(redo.paint['0,0'], 'water'); }
 /** ラベル位置が保存で維持されることを確認する。@param なし @returns なし */
 function preserveLabelPosition(): void {
   const doc = createDocument(), f = addFacility(doc, 2, 2); f.label = point(9, 9, 4);
-  assert.deepEqual(parseDocument(JSON.stringify(doc)).facilities[0].label, f.label);
+  assert.deepEqual(parseMapModel(JSON.stringify(doc)).facilities[0].label, f.label);
 }
 test('全要素が左・上の追加に追従する', offsetAll);
 test('一部でも占有された行・列は削除できない', rejectOccupied);
@@ -80,12 +80,12 @@ function entrances(): void {
   for (const entrance of f.entrances) assert.equal(entranceOnBoundary(f, 4, entrance), true);
   f.entrances[0] = nearestEntrance(f, 4, { x: -1, y: .125 });
   const offsets = structuredClone(f.entrances); addEdge(doc, 'left', 2); deleteLine(doc, 'x', 0); assert.deepEqual(f.entrances, offsets);
-  assert.deepEqual(parseDocument(JSON.stringify(doc)), doc);
+  assert.deepEqual(parseMapModel(JSON.stringify(doc)), doc);
   const raw = JSON.parse(JSON.stringify(doc)); delete raw.facilities[0].entrances;
   assert.throws(badEntrance);
   raw.facilities[0].entrances = [{ side: 'bottom', x: .5, y: .5, automatic: false }]; assert.throws(badEntrance, /境界上/);
   /** 施設内部の出入り口を保存値として読み込む。@param なし @returns なし */
-  function badEntrance(): void { parseDocument(JSON.stringify(raw)); }
+  function badEntrance(): void { parseMapModel(JSON.stringify(raw)); }
 }
 test('施設出入り口の方向・上限・形状追従・保存検証', entrances);
 
@@ -106,7 +106,7 @@ function entranceSnap(): void {
     const raw = JSON.parse(JSON.stringify(doc)); raw.facilities[0].entrances[0].x = -1.37 / n;
     assert.throws(invalidSnap, /半刻み/);
     /** 刻み外の出入り口を読む。@param なし @returns なし */
-    function invalidSnap(): void { parseDocument(JSON.stringify(raw)); }
+    function invalidSnap(): void { parseMapModel(JSON.stringify(raw)); }
   }
 }
 test('出入り口は4分割の半刻みにスナップし奇数幅でも中央配置', entranceSnap);
@@ -119,7 +119,7 @@ function trackData(): void {
   /** 軌道のある列を削除する。@param なし @returns なし */
   function deleteTrackColumn(): void { deleteLine(doc, 'x', 1); }
   addEdge(doc, 'left', 1); addEdge(doc, 'top', 1); assert.equal(doc.tracks['8,8']!.kind, 'single');
-  const restored = parseDocument(JSON.stringify(doc)); assert.deepEqual(restored, doc);
+  const restored = parseMapModel(JSON.stringify(doc)); assert.deepEqual(restored, doc);
 }
 /** 駅の部分重なり・軌道外・施設衝突・形状編集の条件を検証する。@param なし @returns なし */
 function stationData(): void {
@@ -142,10 +142,10 @@ function trackPersistence(): void {
   const raw = JSON.parse(JSON.stringify(doc)); delete raw.tracks; delete raw.facilities[0].kind;
   assert.throws(badTrack); raw.facilities[0].kind = 'facility';
   raw.tracks = { '8,8': { kind: 'single', axis: 'y' } };
-  assert.deepEqual(parseDocument(JSON.stringify(raw)).tracks, { '8,8': { kind: 'single' } });
+  assert.deepEqual(parseMapModel(JSON.stringify(raw)).tracks, { '8,8': { kind: 'single' } });
   raw.tracks = { '8,8': { kind: 'triple' } }; assert.throws(badTrack, /軌道/);
   /** 不正な線路種別を読み込む。@param なし @returns なし */
-  function badTrack(): void { parseDocument(JSON.stringify(raw)); }
+  function badTrack(): void { parseMapModel(JSON.stringify(raw)); }
   raw.tracks = {}; raw.facilities[0].kind = 'station'; assert.throws(badTrack, /軌道/);
 }
 test('軌道は道を分断せず、現形式の読込・行列編集に対応', trackData);
@@ -157,13 +157,13 @@ function orientationData(): void {
   const doc = createDocument(); assert.equal(doc.north, 'top'); addFacility(doc, 3, 3);
   for (const value of ['4,4', '4,5', '5,4', '5,5'] as const) doc.paint[value] = 'water';
   for (const north of ['top', 'right', 'bottom', 'left'] as const) {
-    doc.north = north; assert.deepEqual(parseDocument(JSON.stringify(doc)), doc);
+    doc.north = north; assert.deepEqual(parseMapModel(JSON.stringify(doc)), doc);
     const extended = structuredClone(doc); addEdge(extended, 'left', 1); assert.equal(extended.north, north);
   }
   const raw = JSON.parse(JSON.stringify(doc)); delete raw.north; assert.throws(invalidNorth, /北の向き/);
   for (const value of ['north', 90, null]) { raw.north = value; assert.throws(invalidNorth, /北の向き/); }
   /** 不正な方位値を読み込む。@param なし @returns なし */
-  function invalidNorth(): void { parseDocument(JSON.stringify(raw)); }
+  function invalidNorth(): void { parseMapModel(JSON.stringify(raw)); }
 }
 test('北方向の4択保存・旧形式・不正値・行列編集での維持', orientationData);
 
@@ -175,11 +175,11 @@ function stairsWorkflow(): void {
   }
   paintStairs(doc, '12,8', 'vertical'); assert.deepEqual(Object.keys(doc.stairs), ['8,8', '9,8', '10,8']);
   paintStairs(doc, '9,8', 'vertical'); assert.equal(doc.paint['9,8'], 'street');
-  assert.deepEqual(parseDocument(JSON.stringify(doc)), doc);
+  assert.deepEqual(parseMapModel(JSON.stringify(doc)), doc);
   const legacy = JSON.parse(JSON.stringify(doc)); delete legacy.stairs; assert.throws(invalidBase);
   legacy.stairs = { '11,8': 'horizontal' }; assert.throws(invalidBase, /段差/);
   /** 水域上の階段を読み込む。@param なし @returns なし */
-  function invalidBase(): void { parseDocument(JSON.stringify(legacy)); }
+  function invalidBase(): void { parseMapModel(JSON.stringify(legacy)); }
   const expanded = structuredClone(doc); addEdge(expanded, 'left', 1); addEdge(expanded, 'top', 1);
   assert.equal(expanded.stairs['12,12'], 'horizontal'); deleteLine(expanded, 'x', 0); deleteLine(expanded, 'y', 0); assert.deepEqual(expanded.stairs, doc.stairs);
   paintTerrain(doc, '8,8', 'stone'); assert.equal(doc.stairs['8,8'], 'horizontal');

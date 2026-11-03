@@ -1,7 +1,7 @@
 import { selectFacility } from './helpers/canvas.ts';
-import { parseDocument } from '../src/features/persistence/files.ts';
+import { parseMapModel } from '../src/features/persistence/files.ts';
 import { test, expect, type Page } from '@playwright/test';
-import { gzipSync, gunzipSync } from 'node:zlib';
+import { encodeFixture, decodeFixture } from './helpers/package-codec.ts';
 import { readFile } from 'node:fs/promises';
 import { createDocument, addFacility } from '../src/features/map/document.ts';
 import { VIEW_MARGIN } from '../src/features/canvas/viewport.ts';
@@ -12,13 +12,13 @@ async function saved(page: Page): Promise<MapDocument> {
   const pending = page.waitForEvent('download');
   await page.getByRole('button', { name: '保存', exact: true }).click();
   const download = await pending;
-  return parseDocument(gunzipSync(await readFile((await download.path())!)).toString());
+  return parseMapModel(decodeFixture(await readFile((await download.path())!)).toString());
 }
 /** 大きなセルでもアンカー中央から施設を拡大でき、履歴に残ることを確認する。@param fixture 画面 @returns 完了 */
 async function resizeFacility({ page }: { page: Page }): Promise<void> {
   const doc = createDocument(50, 50), facility = addFacility(doc, 2, 2);
   await page.goto('/');
-  await page.locator('#file').setInputFiles({ name: 'resize.storymap', mimeType: 'application/x-storymap', buffer: gzipSync(JSON.stringify(doc)) });
+  await page.locator('#file').setInputFiles({ name: 'resize.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(doc)) });
   await expect(page.locator('#status')).toContainText('読み込みました');
   await selectFacility(page, facility, doc.division);
   await page.locator('#stage').evaluate(
@@ -44,7 +44,7 @@ async function editEntrances({ page }: { page: Page }): Promise<void> {
     if (kind === 'station') doc.tracks['8,8'] = { kind: 'single' };
     const facility = addFacility(doc, 2, 2, kind);
     await page.goto('/');
-    await page.locator('#file').setInputFiles({ name: 'entrances.storymap', mimeType: 'application/x-storymap', buffer: gzipSync(JSON.stringify(doc)) });
+    await page.locator('#file').setInputFiles({ name: 'entrances.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(doc)) });
     await expect(page.locator('#status')).toContainText('読み込みました');
     await selectFacility(page, facility, doc.division);
     await page.getByRole('button', { name: '追加の出入り口を追加', exact: true }).click();
@@ -57,7 +57,7 @@ async function editEntrances({ page }: { page: Page }): Promise<void> {
     expect((await saved(page)).facilities[0].entrances).toHaveLength(1);
     await page.getByRole('button', { name: 'やり直す', exact: true }).click();
     expect((await saved(page)).facilities[0].entrances).toEqual([]);
-    await page.locator('#file').setInputFiles({ name: 'empty.storymap', mimeType: 'application/x-storymap', buffer: gzipSync(JSON.stringify(empty)) });
+    await page.locator('#file').setInputFiles({ name: 'empty.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(empty)) });
     await expect(page.locator('#status')).toContainText('読み込みました');
     await selectFacility(page, facility, doc.division);
     await page.getByRole('button', { name: 'メインの出入り口を追加', exact: true }).click();

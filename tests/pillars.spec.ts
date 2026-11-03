@@ -1,9 +1,9 @@
 import {test,expect,type Page} from '@playwright/test';
-import {gzipSync,gunzipSync} from 'node:zlib';
+import {encodeFixture,decodeFixture} from './helpers/package-codec.ts';
 import {readFile} from 'node:fs/promises';
 import {createDocument,addFacility} from '../src/features/map/document.ts';
 import {createFloorplan} from '../src/features/floorplan/document.ts';
-import {parseDocument} from '../src/features/persistence/files.ts';
+import {parseMapModel} from '../src/features/persistence/files.ts';
 import {point,rectangle} from '../src/utils/grid.ts';
 import {selectFacility,enterFloorplan,canvasPoint} from './helpers/canvas.ts';
 import type {MapDocument} from '../src/models/map.ts';
@@ -11,9 +11,9 @@ import type {MapDocument} from '../src/models/map.ts';
 /** 柱の検証用に床のある間取りを作る。@param なし @returns 文書 */
 function documentWithFloor():MapDocument{const doc=createDocument(),facility=addFacility(doc,2,2),plan=createFloorplan(doc,facility,false);facility.floorplan=plan;plan.entrances=[];plan.site=rectangle({x:0,y:0},{x:63,y:63});for(const at of rectangle({x:8,y:8},{x:47,y:47}))plan.floors[at]='wood';return doc;}
 /** 文書を読み込んで既存間取りを開く。@param page 画面 @param doc 文書 @returns 完了 */
-async function open(page:Page,doc:MapDocument):Promise<void>{await page.goto('/');await page.locator('#file').setInputFiles({name:'pillars.storymap',mimeType:'application/x-storymap',buffer:gzipSync(JSON.stringify(doc))});await expect(page.locator('#loading-dialog')).toBeHidden();await expect(page.locator('#status')).toContainText('読み込みました');await selectFacility(page,doc.facilities[0],doc.division);await enterFloorplan(page);}
+async function open(page:Page,doc:MapDocument):Promise<void>{await page.goto('/');await page.locator('#file').setInputFiles({name:'pillars.smepkg',mimeType:'application/x-smepkg',buffer:encodeFixture(JSON.stringify(doc))});await expect(page.locator('#loading-dialog')).toBeHidden();await expect(page.locator('#status')).toContainText('読み込みました');await selectFacility(page,doc.facilities[0],doc.division);await enterFloorplan(page);}
 /** 保存した文書を取得する。@param page 画面 @returns 文書 */
-async function saved(page:Page):Promise<MapDocument>{const waiting=page.waitForEvent('download');await page.getByRole('button',{name:'保存',exact:true}).click();const file=await waiting;return parseDocument(gunzipSync(await readFile((await file.path())!)).toString());}
+async function saved(page:Page):Promise<MapDocument>{const waiting=page.waitForEvent('download');await page.getByRole('button',{name:'保存',exact:true}).click();const file=await waiting;return parseMapModel(decodeFixture(await readFile((await file.path())!)).toString());}
 /** 基準セル座標でドラッグする。@param page 画面 @param a 始点 @param b 終点 @returns 完了 */
 async function drag(page:Page,a:[number,number],b:[number,number]):Promise<void>{const from=await canvasPoint(page,{x:a[0],y:a[1]}),to=await canvasPoint(page,{x:b[0],y:b[1]}),box=(await page.locator('#map-canvas').boundingBox())!;await page.mouse.move(box.x+from.x,box.y+from.y);await page.mouse.down();await page.mouse.move(box.x+to.x,box.y+to.y,{steps:5});await page.mouse.up();}
 /** 長押しメニューから矩形柱を選ぶ。@param page 画面 @returns 完了 */
@@ -64,7 +64,7 @@ test('半セル柱で床材を分断せず柱の下を含めて一体で移動�
 async function roomWithPillar({page}:{page:Page}):Promise<void>{
  const doc=documentWithFloor(),plan=doc.facilities[0].floorplan!;plan.floors={};const cells=rectangle({x:8,y:8},{x:15,y:15});for(const at of cells)plan.floors[at]='wood';
  for(const [id,a,b]of [['top',[8,8],[16,8]],['right',[16,8],[16,16]],['bottom',[16,16],[8,16]],['left',[8,16],[8,8]]] as [string,number[],number[]][])plan.walls.push({id,kind:'wall',start:point(a[0],a[1],4),end:point(b[0],b[1],4)});
- plan.pillars=[{id:'inside',origin:point(11.5,11.5,4),width:.5,height:.5}];plan.rooms=[{id:'room',name:'柱のある室',cells:cells.filter(/** 旧柱穴を再現する。@param at セル @returns 残すか */at=>at!=='11,11')}];await open(page,doc);
+ plan.pillars=[{id:'inside',origin:point(11.5,11.5,4),width:.5,height:.5}];plan.rooms=[{id:'room',name:'柱のある室',cells:[...cells]}];await open(page,doc);
  expect((await saved(page)).facilities[0].floorplan!.rooms[0].cells).toHaveLength(64);
  for(const copy of [true,false]){
   await page.keyboard.down('Meta');await page.keyboard.down('Shift');await drag(page,[2.3,2.3],[6.3,2.3]);await page.keyboard.up('Shift');await page.keyboard.up('Meta');
@@ -74,7 +74,7 @@ async function roomWithPillar({page}:{page:Page}):Promise<void>{
  }
  const result=await saved(page);await open(page,result);expect((await saved(page)).facilities[0].floorplan!.rooms[0].cells).toHaveLength(64);
 }
-test('柱の下も部屋範囲に含め、旧柱穴の復元・部屋コピー・移動・保存を維持する',roomWithPillar);
+test('柱の下も部屋範囲に含め、部屋コピー・移動・保存を維持する',roomWithPillar);
 
 /** 柱ツールの連続配置と家具同様のガイド・独立コピー・拒否・履歴・取消を検証する。@param fixture 画面 @returns 完了 */
 async function pillarCopyPaste({page}:{page:Page}):Promise<void>{
@@ -82,7 +82,7 @@ async function pillarCopyPaste({page}:{page:Page}):Promise<void>{
  /** 候補位置へ移動する。@param x 基準列 @param y 基準行 @returns キャンバス内座標 */
  async function hover(x:number,y:number):Promise<{x:number;y:number}>{const at=await canvasPoint(page,{x,y}),box=(await canvas.boundingBox())!;await page.mouse.move(box.x+at.x,box.y+at.y);return at;}
  let at=await hover(4,2);await expect(status).toHaveAttribute('data-valid','false');await expect(status).toContainText('障害物があります');await canvas.click({position:at});expect((await saved(page)).facilities[0].floorplan!.pillars).toHaveLength(2);
- at=await hover(6.125,4.125);await expect(status).toHaveAttribute('data-valid','true');await expect(status).toHaveAttribute('data-origin','24.5,16.5');await page.keyboard.down('Shift');await expect(status).toHaveAttribute('data-origin','24.5,16.5');await canvas.click({position:at});await page.keyboard.up('Shift');doc=await saved(page);plan=doc.facilities[0].floorplan!;expect(plan.pillars).toHaveLength(3);expect(plan.pillars![2]).toMatchObject({origin:point(24.5,16.5,4),width:2,height:4});expect(plan.pillars![2].id).not.toBe(plan.pillars![0].id);await page.getByRole('button',{name:'戻す',exact:true}).click();expect((await saved(page)).facilities[0].floorplan!.pillars).toHaveLength(2);await page.getByRole('button',{name:'やり直す',exact:true}).click();expect((await saved(page)).facilities[0].floorplan!.pillars).toEqual(plan.pillars);
+ await page.keyboard.press('Meta+v');at=await hover(6.125,4.125);await expect(status).toHaveAttribute('data-valid','true');await expect(status).toHaveAttribute('data-origin','24.5,16.5');await page.keyboard.down('Shift');await expect(status).toHaveAttribute('data-origin','24.5,16.5');await canvas.click({position:at});await page.keyboard.up('Shift');doc=await saved(page);plan=doc.facilities[0].floorplan!;expect(plan.pillars).toHaveLength(3);expect(plan.pillars![2]).toMatchObject({origin:point(24.5,16.5,4),width:2,height:4});expect(plan.pillars![2].id).not.toBe(plan.pillars![0].id);await page.getByRole('button',{name:'戻す',exact:true}).click();expect((await saved(page)).facilities[0].floorplan!.pillars).toHaveLength(2);await page.getByRole('button',{name:'やり直す',exact:true}).click();expect((await saved(page)).facilities[0].floorplan!.pillars).toEqual(plan.pillars);
  await canvas.click({position:await canvasPoint(page,{x:6.25,y:4.5}),button:'right'});await page.locator('#context').getByRole('button',{name:'コピー',exact:true}).click();await page.keyboard.press('Meta+v');await page.getByRole('button',{name:'拡大',exact:true}).click();await page.locator('#stage').evaluate(/** 少しスクロールする。@param stage 表示領域 @returns なし */stage=>stage.scrollBy(20,20));at=await hover(9.125,4.125);await expect(status).toHaveAttribute('data-origin','36.5,16.5');await canvas.click({position:at});expect((await saved(page)).facilities[0].floorplan!.pillars![3]).toMatchObject({origin:point(36.5,16.5,4),width:2,height:4});await page.keyboard.press('Meta+v');await hover(10,6);await expect(status).toBeVisible();await page.keyboard.press('Escape');await expect(status).toBeHidden();expect((await saved(page)).facilities[0].floorplan!.pillars).toHaveLength(4);
 }
 test('柱を連続設置し半セルガイドでコピー・障害物拒否・Undo・倍率スクロール・取消する',pillarCopyPaste);

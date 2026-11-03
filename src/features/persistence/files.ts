@@ -6,7 +6,7 @@ import { readWriting } from '../labels/writing.ts';
 import { MAP_CELL_METERS, MAP_MIN_SIZE, MAP_MAX_SIZE } from '../map/limits.ts';
 import { parsePlacedAsset } from '../placed-assets/persistence.ts';
 import { parseFloorplan } from '../floorplan/persistence.ts';
-import { DOCUMENT_VERSION, PAINTS, type CellKey, type Edge, type Facility, type GridPoint, type MapDocument, type NameRange } from '../../models/map.ts';
+import { PAINTS, type CellKey, type Edge, type Facility, type GridPoint, type MapDocument, type NameRange } from '../../models/map.ts';
 import { cell } from '../../utils/grid.ts';
 import { supportsStairs } from '../brush/stairs.ts';
 import { refreshDirectionWarnings } from '../directions/markers.ts';
@@ -40,15 +40,15 @@ function readCells(value: unknown, doc: MapDocument, relative = false): CellKey[
   }
   return [...result];
 }
-/** JSONを検証して読み込む。@param source JSON文字列 @returns 検証済み地図 */
-export function parseDocument(source: string): MapDocument {
-  const raw = object(JSON.parse(source)); if (raw.version !== DOCUMENT_VERSION) throw new Error('対応していない保存形式です。');
+/** パッケージから復元した編集用モデルを検証する。@param source JSON文字列 @returns 検証済み地図 */
+export function parseMapModel(source: string): MapDocument {
+  const raw = object(JSON.parse(source)); if ('version' in raw) throw new Error('対応していない保存形式です。');
   const palettes = preparePalette(raw);
   const cols = integer(raw.cols, MAP_MIN_SIZE, MAP_MAX_SIZE), rows = integer(raw.rows, MAP_MIN_SIZE, MAP_MAX_SIZE);
   if (typeof raw.cellMeters !== 'number' || typeof raw.division !== 'number' || raw.cellMeters !== MAP_CELL_METERS || ![1, 2, 4].includes(raw.division)) throw new Error('縮尺・分割数が不正です。');
   const north = raw.north;
   if (typeof north !== 'string' || !['top', 'right', 'bottom', 'left'].includes(north)) throw new Error('北の向きが不正です。');
-  const doc: MapDocument = { palettes, version: DOCUMENT_VERSION, name: text(raw.name), cols, rows, cellMeters: raw.cellMeters as MapDocument['cellMeters'], division: raw.division as MapDocument['division'], north: north as Edge, paint: {}, stairs: {}, tracks: {}, facilities: [], labels: [], directions: [], objectNames: { furniture: [], landscape: [] }, objectColors: [] };
+  const doc: MapDocument = { palettes, name: text(raw.name), cols, rows, cellMeters: raw.cellMeters as MapDocument['cellMeters'], division: raw.division as MapDocument['division'], north: north as Edge, paint: {}, stairs: {}, tracks: {}, facilities: [], labels: [], directions: [], objectNames: { furniture: [], landscape: [] }, objectColors: [] };
   const names = object(raw.objectNames);
   for (const kind of ['furniture', 'landscape'] as const) {
     if (!Array.isArray(names[kind]) || names[kind].length > 100000) throw new Error('設置物の名称履歴が不正です。');
@@ -108,7 +108,7 @@ export async function download(blob: Blob, filename: string, project?: 'save' | 
   if (window.desktop) {
     const bytes = new Uint8Array(await blob.arrayBuffer()); let binary = '';
     for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
-    return window.desktop.saveFile(btoa(binary), filename, blob.type === 'application/x-storymap-palette' ? 'smepalette' : blob.type === 'image/png' ? 'png' : blob.type === 'application/zip' ? 'zip' : 'storymap', project);
+    return window.desktop.saveFile(btoa(binary), filename, blob.type === 'application/x-smepkg' ? 'smepkg' : blob.type === 'application/x-storymap-palette' ? 'smepalette' : blob.type === 'image/png' ? 'png' : blob.type === 'application/zip' ? 'zip' : unsupportedFormat(), project);
   }
   const url = URL.createObjectURL(blob), anchor = document.createElement('a'); anchor.href = url; anchor.download = filename; anchor.click();
   /** 一時URLを解放する。@param なし @returns なし */
@@ -116,3 +116,6 @@ export async function download(blob: Blob, filename: string, project?: 'save' | 
   setTimeout(release, 1000);
   return true;
 }
+
+/** 未対応の出力形式を拒否する。@param なし @returns 常に例外 */
+function unsupportedFormat(): never { throw new Error('未対応の保存形式です。'); }

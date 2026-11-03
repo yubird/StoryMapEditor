@@ -1,6 +1,6 @@
 import { selectFacility, enterFloorplan } from './helpers/canvas.ts';
 import { test, expect, type Page } from '@playwright/test';
-import { gzipSync, gunzipSync } from 'node:zlib';
+import { encodeFixture, decodeFixture } from './helpers/package-codec.ts';
 import { readFile } from 'node:fs/promises';
 import { createDocument, addFacility } from '../src/features/map/document.ts';
 import { createFloorplan } from '../src/features/floorplan/document.ts';
@@ -10,7 +10,7 @@ import { VIEW_MARGIN } from '../src/features/canvas/viewport.ts';
 async function savedViewport({ page }: { page: Page }): Promise<void> {
   const doc = createDocument(), facility = addFacility(doc, 2, 2); facility.floorplan = createFloorplan(doc, facility, false);
   for (const floor of [false, true]) {
-    await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'old.storymap', mimeType: 'application/x-storymap', buffer: gzipSync(JSON.stringify(doc)) });
+    await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'old.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(doc)) });
     await expect(page.locator('#status')).toContainText('読み込みました'); await expect(page.locator('#zoom')).toHaveText('100%');
     expect(await page.locator('#stage').evaluate(position)).toEqual({ left: VIEW_MARGIN, top: VIEW_MARGIN });
     await page.getByRole('button', { name: '拡大', exact: true }).click();
@@ -21,8 +21,8 @@ async function savedViewport({ page }: { page: Page }): Promise<void> {
       await page.getByRole('button', { name: '縮小', exact: true }).click(); await page.locator('#stage').evaluate(scroll, { left: VIEW_MARGIN + 50, top: VIEW_MARGIN + 80 });
     }
     const pending = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const buffer = await readFile((await (await pending).path())!);
-    expect(JSON.parse(gunzipSync(buffer).toString()).viewport).toEqual(viewport);
-    await page.reload(); await page.locator('#file').setInputFiles({ name: 'saved.storymap', mimeType: 'application/x-storymap', buffer });
+    expect(JSON.parse(decodeFixture(buffer).toString()).viewport).toEqual(viewport);
+    await page.reload(); await page.locator('#file').setInputFiles({ name: 'saved.smepkg', mimeType: 'application/x-smepkg', buffer });
     await expect(page.locator('#status')).toContainText('読み込みました'); await expect(page.locator('#zoom')).toHaveText('125%'); await expect(page.locator('#map-tools')).toBeVisible();
     expect(await page.locator('#stage').evaluate(position)).toEqual({ left: viewport.left, top: viewport.top });
   }

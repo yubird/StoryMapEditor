@@ -1,5 +1,5 @@
 import {test,expect,type Page} from '@playwright/test';
-import {gzipSync,gunzipSync} from 'node:zlib';
+import {encodeFixture,decodeFixture} from './helpers/package-codec.ts';
 import {readFile} from 'node:fs/promises';
 import {createDocument,addFacility} from '../src/features/map/document.ts';
 import {createFloorplan} from '../src/features/floorplan/document.ts';
@@ -7,9 +7,9 @@ import {point,rectangle,position} from '../src/utils/grid.ts';
 import {canvasPoint,selectFacility,enterFloorplan} from './helpers/canvas.ts';
 import type {MapDocument} from '../src/models/map.ts';
 /** 保存データを取得する。@param page 画面 @returns 文書 */
-async function saved(page:Page):Promise<MapDocument>{const wait=page.waitForEvent('download');await page.getByRole('button',{name:'保存',exact:true}).click();const file=await wait;return JSON.parse(gunzipSync(await readFile((await file.path())!)).toString());}
+async function saved(page:Page):Promise<MapDocument>{const wait=page.waitForEvent('download');await page.getByRole('button',{name:'保存',exact:true}).click();const file=await wait;return JSON.parse(decodeFixture(await readFile((await file.path())!)).toString());}
 /** 文書を読み込み間取りを開く。@param page 画面 @param doc 文書 @returns 完了 */
-async function open(page:Page,doc:MapDocument):Promise<void>{await page.goto('/');await page.locator('#file').setInputFiles({name:'room.storymap',mimeType:'application/x-storymap',buffer:gzipSync(JSON.stringify(doc))});await expect(page.locator('#status')).toContainText('読み込みました');await selectFacility(page,doc.facilities[0],doc.division);await enterFloorplan(page);}
+async function open(page:Page,doc:MapDocument):Promise<void>{await page.goto('/');await page.locator('#file').setInputFiles({name:'room.smepkg',mimeType:'application/x-smepkg',buffer:encodeFixture(JSON.stringify(doc))});await expect(page.locator('#status')).toContainText('読み込みました');await selectFacility(page,doc.facilities[0],doc.division);await enterFloorplan(page);}
 /** 分割セル未満の移動・保存・履歴と再読込を確認する。@param fixture 画面 @returns 完了 */
 async function fineLabel({page}:{page:Page}):Promise<void>{
  const doc=createDocument(),facility=addFacility(doc,2,2),plan=createFloorplan(doc,facility,false);facility.floorplan=plan;plan.entrances=[];plan.site=rectangle({x:0,y:0},{x:63,y:63});plan.rooms=[{id:'room',name:'室',cells:rectangle({x:8,y:8},{x:15,y:15}),label:point(12,12,4)}];

@@ -196,3 +196,7 @@ dialog input[type=color] { width: 100%; height: 38px; padding: 3px; }
 /* ペースト候補の可否をガイド色と同じ色で案内する。 */
 .paste-guide-status{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);max-width:calc(100% - 32px);padding:10px 14px;border-radius:6px;background:#205f48ed;color:#fff;pointer-events:none;z-index:5;font-size:12px;}
 .paste-guide-status.invalid{background:#943333ed;}
+
+.plan-validation-spinner { display: inline-block; width: 15px; height: 15px; border: 3px solid #c9d3dc; border-top-color: #28639a; border-radius: 50%; animation: plan-validation-spin .9s linear infinite; }
+@keyframes plan-validation-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .plan-validation-spinner { animation: none; } }

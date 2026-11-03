@@ -5,7 +5,7 @@ import { createFloorplan } from '../src/features/floorplan/document.ts';
 import { basementExitCells, installConnection, validateLevels } from '../src/features/floorplan/levels.ts';
 import { validateLocalConstruction } from '../src/features/floorplan/local-validation.ts';
 import { makeObject } from '../src/features/placed-assets/objects.ts';
-import { parseDocument } from '../src/features/persistence/files.ts';
+import { parseMapModel } from '../src/features/persistence/files.ts';
 import { bounds, point, rectangle } from '../src/utils/grid.ts';
 import type { LevelConnection, PlanWall } from '../src/features/floorplan/model.ts';
 
@@ -24,7 +24,7 @@ function exits(): void {
   /** 境界座標から壁を作る。@param id ID @param ax 始点X @param ay 始点Y @param bx 終点X @param by 終点Y @returns 壁 */
   const wall=(id:string,ax:number,ay:number,bx:number,by:number):PlanWall=>({id,kind:'wall',start:point(ax,ay,4),end:point(bx,by,4)});
   plan.walls=[wall('top',b.x,b.y,b.x+b.width,b.y),wall('bottom',b.x,b.y+b.height,b.x+b.width,b.y+b.height),wall('right',b.x+b.width,b.y,b.x+b.width,b.y+b.height)];
-  validateLevels(root); assert.deepEqual(parseDocument(JSON.stringify(doc)),doc);
+  validateLevels(root); assert.deepEqual(parseMapModel(JSON.stringify(doc)),doc);
   const before=structuredClone(root);plan.walls.push(wall('inside',b.x+1,b.y,b.x+1,b.y+b.height));
   assert.throws(/** 内部を横切る壁を拒否する。@param なし @returns なし */()=>validateLevels(root),/重な|出口内/);
   assert.throws(/** 局所検証でも内部の壁を拒否する。@param なし @returns 検証結果 */()=>validateLocalConstruction(root,before,0,{walls:['inside']}),/重な|出口内/);plan.walls.pop();

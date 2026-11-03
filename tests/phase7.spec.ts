@@ -1,9 +1,9 @@
-import { selectFacility } from './helpers/canvas.ts';
+import { returnToMap, enterFloorplan, selectFacility } from './helpers/canvas.ts';
 import { SITE_LIMIT_MESSAGE } from '../src/features/floorplan/site-limits.ts';
 import { recenterFacility } from '../src/features/map/document.ts';
 import { rectangle } from '../src/utils/grid.ts';
 import { test, expect, type Page } from '@playwright/test';
-import { gzipSync, gunzipSync } from 'node:zlib';
+import { encodeFixture, decodeFixture } from './helpers/package-codec.ts';
 import { readFile } from 'node:fs/promises';
 import { createDocument, addFacility } from '../src/features/map/document.ts';
 import { key } from '../src/utils/grid.ts';
@@ -12,7 +12,7 @@ import { key } from '../src/utils/grid.ts';
 async function confirm(page: Page): Promise<void> { await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click(); }
 /** 入力ファイルを開く。@param page 画面 @param doc 文書 @returns 完了 */
 async function load(page: Page, doc: ReturnType<typeof createDocument>): Promise<void> {
-  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'phase7.storymap', mimeType: 'application/x-storymap', buffer: gzipSync(JSON.stringify(doc)) }); await expect(page.locator('#status')).toContainText('読み込みました');
+  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'phase7.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(doc)) }); await expect(page.locator('#status')).toContainText('読み込みました');
 }
 /** 最大長方形を作成し、全体表示・実寸表示・保存を確認する。@param fixture 画面 @returns 完了 */
 async function maximum({ page }: { page: Page }): Promise<void> {
@@ -26,7 +26,7 @@ async function maximum({ page }: { page: Page }): Promise<void> {
   const zoom = Number((await page.locator('#zoom').innerText()).replace('%', '')); expect(zoom).toBeLessThan(2); expect(zoom).toBeGreaterThan(0);
   await page.screenshot({ path: 'test-results/phase7-maximum.png' });
   const waiting = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const file = await waiting;
-  const doc = JSON.parse(gunzipSync(await readFile((await file.path())!)).toString()); expect(doc.cols).toBe(2048); expect(doc.rows).toBe(1024); expect(doc.version).toBe(4); expect(doc.paint).toEqual({});
+  const doc = JSON.parse(decodeFixture(await readFile((await file.path())!)).toString()); expect(doc.cols).toBe(2048); expect(doc.rows).toBe(1024); expect(doc.version).toBeUndefined(); expect(doc.paint).toEqual({});
 }
 test('Phase.7最大長方形・8m固定・全体表示・保存', maximum);
 
@@ -85,8 +85,8 @@ async function siteLimitWorkflow({ page }: { page: Page }): Promise<void> {
   await expect(page.getByRole('dialog').locator('[name=inherit]')).toHaveValue('引き継がない');
   await expect(page.getByRole('dialog').locator('[name=inherit] option[value="引き継ぐ"]')).toHaveJSProperty('disabled', true);
   await confirm(page); await expect(page.locator('#map-info')).toContainText('16列 × 16行'); await expect(marker).toBeHidden();
-  await page.locator('#map-name').getByRole('button', { name: doc.name, exact: true }).click(); await expect(marker).toBeVisible();
-  await selectFacility(page, facility); await page.getByRole('button', { name: '間取りの編集', exact: true }).click();
+  await returnToMap(page); await expect(marker).toBeVisible();
+  await selectFacility(page, facility); await enterFloorplan(page);
   await expect(page.getByRole('dialog')).toHaveCount(0); await expect(page.locator('#map-info')).toContainText('16列 × 16行');
 }
 test('施設超過警告マーク・ホバー・上限内復帰・Undo・引き継ぎ選択不可', siteLimitWorkflow);

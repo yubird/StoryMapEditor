@@ -1,19 +1,19 @@
 import { selectFacility, enterFloorplan } from './helpers/canvas.ts';
 import { test, expect, type Page } from '@playwright/test';
-import { gzipSync, gunzipSync } from 'node:zlib';
+import { encodeFixture, decodeFixture } from './helpers/package-codec.ts';
 import { readFile } from 'node:fs/promises';
 import { createDocument, addFacility } from '../src/features/map/document.ts';
 import { createFloorplan } from '../src/features/floorplan/document.ts';
 import { makeObject } from '../src/features/placed-assets/objects.ts';
 import { applyPalette } from '../src/features/palette/palette.ts';
-import { parseDocument } from '../src/features/persistence/files.ts';
+import { parseMapModel } from '../src/features/persistence/files.ts';
 import { VIEW_MARGIN } from '../src/features/canvas/viewport.ts';
 import { rectangle, point } from '../src/utils/grid.ts';
 import type { MapDocument, NameRange, Facility } from '../src/models/map.ts';
 import type { PlanObject } from '../src/features/placed-assets/objects.ts';
 
 /** 文書を保存して取得する。@param page 画面 @returns 文書 */
-async function saved(page: Page): Promise<MapDocument> { const pending = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const doc=parseDocument(gunzipSync(await readFile((await (await pending).path())!)).toString());delete doc.viewport;return doc; }
+async function saved(page: Page): Promise<MapDocument> { const pending = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const doc=parseMapModel(decodeFixture(await readFile((await (await pending).path())!)).toString());delete doc.viewport;return doc; }
 /** 指定した分割セルをクリックする。@param page 画面 @param at セル位置 @param shift 追加選択か @returns 完了 */
 async function clickCell(page: Page, at: [number, number], shift = false): Promise<void> { await page.locator('#map-canvas').click({ position: { x: 32 + (at[0] + .5) * 8, y: 32 + (at[1] + .5) * 8 }, modifiers: shift ? ['Shift'] : [] }); }
 /** 選択後の文書から対象を取得する。@param doc 文書 @param floor 間取りか @returns 一括編集対象の候補 */
@@ -28,7 +28,7 @@ async function multiple({ page }: { page: Page }): Promise<void> {
     doc.palettes[floor ? 'floorplan' : 'map'].push({ id: 'bulk', name: '一括色', color: '#123456' });
     const first: [number, number] = mixed ? floor ? [18, 34] : [10, 10] : [18, 22], second: [number, number] = [34, 22];
     const firstId = mixed ? floor ? item.id : facility.id : a.id, secondId = b.id;
-    await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'multiple.storymap', mimeType: 'application/x-storymap', buffer: gzipSync(JSON.stringify(doc)) }); await expect(page.locator('#status')).toContainText('読み込みました');
+    await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'multiple.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(doc)) }); await expect(page.locator('#status')).toContainText('読み込みました');
     if (floor) { await selectFacility(page,facility,doc.division); await enterFloorplan(page); }
     await page.locator('#stage').evaluate(/** 原点へ戻す。@param stage 領域 @param margin 余白 @returns なし */ (stage, margin) => { stage.scrollLeft = margin; stage.scrollTop = margin; }, VIEW_MARGIN);
     await clickCell(page, first); await clickCell(page, second, true); await expect(page.locator('#selection-info')).toHaveText('2件を選択'); expect(await saved(page)).toEqual(doc);

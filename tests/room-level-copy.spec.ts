@@ -1,13 +1,13 @@
 import {test,expect,type Page} from '@playwright/test';
-import {gzipSync,gunzipSync} from 'node:zlib';
+import {encodeFixture,decodeFixture} from './helpers/package-codec.ts';
 import {readFile} from 'node:fs/promises';
 import {roomLevelCopyDocument} from './helpers/room-level-copy.ts';
 import {canvasPoint,selectFacility,enterFloorplan} from './helpers/canvas.ts';
 import type {MapDocument} from '../src/models/map.ts';
 /** 文書を読み込み間取りを開く。@param page 画面 @param doc 文書 @returns 完了 */
-async function open(page:Page,doc:MapDocument):Promise<void>{await page.goto('/');await page.locator('#file').setInputFiles({name:'level-copy.storymap',mimeType:'application/x-storymap',buffer:gzipSync(JSON.stringify(doc))});await expect(page.locator('#status')).toContainText('読み込みました');await selectFacility(page,doc.facilities[0],doc.division);await enterFloorplan(page);}
+async function open(page:Page,doc:MapDocument):Promise<void>{await page.goto('/');await page.locator('#file').setInputFiles({name:'level-copy.smepkg',mimeType:'application/x-smepkg',buffer:encodeFixture(JSON.stringify(doc))});await expect(page.locator('#status')).toContainText('読み込みました');await selectFacility(page,doc.facilities[0],doc.division);await enterFloorplan(page);}
 /** 保存文書を取得する。@param page 画面 @returns 文書 */
-async function saved(page:Page):Promise<MapDocument>{const wait=page.waitForEvent('download');await page.getByRole('button',{name:'保存',exact:true}).click();const file=await wait;const doc=JSON.parse(gunzipSync(await readFile((await file.path())!)).toString());delete doc.viewport;return doc;}
+async function saved(page:Page):Promise<MapDocument>{const wait=page.waitForEvent('download');await page.getByRole('button',{name:'保存',exact:true}).click();const file=await wait;const doc=JSON.parse(decodeFixture(await readFile((await file.path())!)).toString());delete doc.viewport;return doc;}
 /** 部屋群を選びコピーと移動を開く。@param page 画面 @returns 完了 */
 async function configure(page:Page):Promise<void>{await page.locator('#map-canvas').click({position:await canvasPoint(page,{x:3,y:3})});await page.locator('#map-canvas').click({position:await canvasPoint(page,{x:5,y:3}),modifiers:['Shift']});await page.getByRole('button',{name:'コピーと移動',exact:true}).click();}
 /** 隣接階候補・同座標コピー・取消・履歴・保存を確認する。@param fixture 画面 @returns 完了 */

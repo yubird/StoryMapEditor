@@ -346,15 +346,15 @@ export class FloorplanEditor {
   }
   /** 施設の全間取りデータを確認後に削除する。@param facility 所属施設 @returns 操作完了 */
   async removeData(facility: Facility): Promise<void> {
-    if (!facility.floorplan) return;
+    if (!facility.floorplan && !facility.floorplanId) return;
     const values = await this.host.dialog.open('間取りデータを削除', [], `「${facility.name}」の1階（1F）だけでなく、この施設の間取りデータをすべて削除します。\n施設自体は残ります。削除しますか？`, undefined, '間取りデータを削除');
     if (!values) return;
-    const before = editSnapshot(this.host.document(), this.activeId!); delete facility.floorplan;
+    const before = editSnapshot(this.host.document(), this.activeId!); delete facility.floorplan; delete facility.floorplanId; delete facility.floorplanFurnitureNames;
     if (this.activeId === facility.id) { this.activeId = null; this.selection = null; }
     this.host.commit(before); this.host.notify('施設の間取りデータをすべて削除しました。「戻す」で復元できます。');
   }
   /** マップに戻る。@param なし @returns なし */
-  close(): void { this.structureTools?.close();this.pillarTools?.close(); this.editingFloor = null; this.cancel(); this.editingStation = null; this.editingObject = null; this.nameCells.clear(); this.editingLabel = null; this.activeId = null; this.selection = null; this.tool = 'select'; this.host.refresh(); }
+  close(): void { this.structureTools?.close();this.pillarTools?.close(); this.editingFloor = null; this.cancel(); this.floorEditCells.clear(); this.editingStation = null; this.editingObject = null; this.nameCells.clear(); this.editingLabel = null; this.activeId = null; this.selection = null; this.tool = 'select'; this.host.refresh(); }
   /** 現在の選択が履歴で消えた場合に解除する。@param なし @returns なし */
   reconcile(): void {
     if (this.tool !== 'room') { this.roomDraftId = null; this.roomRegionPreview = null; }

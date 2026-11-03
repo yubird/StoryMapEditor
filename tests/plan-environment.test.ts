@@ -6,7 +6,7 @@ import { createFloorplan, addPlanEdge, deletePlanLine } from '../src/features/fl
 import { landscape } from '../src/features/floorplan/environment.ts';
 import { paintEnvironment } from '../src/features/brush/environment.ts';
 import { placementError, stationsError, roadPassable } from '../src/features/brush/tracks.ts';
-import { parseDocument } from '../src/features/persistence/files.ts';
+import { parseMapModel } from '../src/features/persistence/files.ts';
 import { point } from '../src/utils/grid.ts';
 
 /** 共通ブラシは両モードで同じ状態・交差設定を作り、土と土間を区別する。@param なし @returns なし */
@@ -19,7 +19,7 @@ function sharedBrushes(): void {
   paintEnvironment(plan, '29,8', 'track-double'); assert.equal(plan.tracks['29,8'], undefined);
   paintEnvironment(plan, '28,8', 'erase'); assert.equal(plan.paint['28,8'], undefined); assert.equal(plan.floors['28,8'], 'earth'); assert.ok(plan.tracks['28,8']);
   paintEnvironment(plan, '28,8', 'track-erase'); assert.equal(plan.tracks['28,8'], undefined); assert.equal(plan.site.length, 0);
-  assert.deepEqual(parseDocument(JSON.stringify(doc)), doc);
+  assert.deepEqual(parseMapModel(JSON.stringify(doc)), doc);
 }
 /** 駅は敷地外でも軌道と部分重なりで設置し、衝突・軌道消去を拒否する。@param なし @returns なし */
 function stations(): void {
@@ -29,10 +29,10 @@ function stations(): void {
   assert.match(placementError(landscape(plan), { ...station, origin: point(32, 8, 4) })!, /軌道/);
   paintEnvironment(plan, '36,8', 'track'); const other = addFacility(landscape(plan), 9, 2, 'station', 'floorplan');
   assert.match(placementError(landscape(plan), { ...station, origin: other.origin })!, /重なる/);
-  assert.deepEqual(parseDocument(JSON.stringify(doc)), doc);
+  assert.deepEqual(parseMapModel(JSON.stringify(doc)), doc);
   paintEnvironment(plan, '28,8', 'track-erase'); assert.match(stationsError(landscape(plan))!, /軌道/);
   /** 軌道を失った駅のファイルを読む。@param なし @returns なし */
-  function invalid(): void { parseDocument(JSON.stringify(doc)); }
+  function invalid(): void { parseMapModel(JSON.stringify(doc)); }
   assert.throws(invalid, /軌道/);
 }
 /** 周辺地形・軌道・駅の行列追従を確認する。@param なし @returns なし */
@@ -51,14 +51,14 @@ function validation(): void {
   const doc = createDocument(), f = addFacility(doc, 2, 2); f.floorplan = createFloorplan(doc, f, false); const raw = JSON.parse(JSON.stringify(doc));
   delete raw.facilities[0].floorplan.paint; delete raw.facilities[0].floorplan.tracks; delete raw.facilities[0].floorplan.stations; assert.throws(missingEnvironment);
   /** 周辺環境項目のない間取りを読む。@param なし @returns なし */
-  function missingEnvironment(): void { parseDocument(JSON.stringify(raw)); }
+  function missingEnvironment(): void { parseMapModel(JSON.stringify(raw)); }
   const invalid = JSON.parse(JSON.stringify(doc)); invalid.facilities[0].floorplan.paint['9999,0'] = 'water';
   /** 範囲外の地形を読む。@param なし @returns なし */
-  function badCell(): void { parseDocument(JSON.stringify(invalid)); }
+  function badCell(): void { parseMapModel(JSON.stringify(invalid)); }
   assert.throws(badCell, /不正/);
   invalid.facilities[0].floorplan.paint = {}; invalid.facilities[0].floorplan.tracks['28,8'] = { kind: 'triple' };
   /** 不正な軌道種別を読む。@param なし @returns なし */
-  function badTrack(): void { parseDocument(JSON.stringify(invalid)); }
+  function badTrack(): void { parseMapModel(JSON.stringify(invalid)); }
   assert.throws(badTrack, /軌道/);
 }
 test('地形と軌道ブラシをマップ・間取りで共有し土間と区別', sharedBrushes);

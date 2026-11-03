@@ -4,7 +4,7 @@ import { createDocument, addFacility } from '../src/features/map/document.ts';
 import { createFloorplan, makeFixture, addPlanEdge, deletePlanLine } from '../src/features/floorplan/document.ts';
 import { eraseWallsInCells } from '../src/features/floorplan/erase.ts';
 import { strandsConstruction } from '../src/features/floorplan/site.ts';
-import { parseDocument } from '../src/features/persistence/files.ts';
+import { parseMapModel } from '../src/features/persistence/files.ts';
 import { point, key, position, bounds } from '../src/utils/grid.ts';
 import type { CellKey, Edge } from '../src/models/map.ts';
 
@@ -19,7 +19,7 @@ function initialRoad(): void {
     const plan = createFloorplan(doc, facility, true), b = bounds(Object.keys(plan.paint) as CellKey[]);
     assert.equal(Object.keys(plan.paint).length, 128); assert.equal(b.width, side === 'top' || side === 'bottom' ? 32 : 4); assert.equal(b.height, side === 'top' || side === 'bottom' ? 4 : 32);
     for (const at of Object.keys(plan.paint) as CellKey[]) { assert.equal(plan.paint[at], kind); assert.ok(!plan.site.includes(at)); }
-    assert.equal(plan.site.length, 1024); assert.equal(plan.cols, 10); assert.equal(plan.rows, 10); facility.floorplan = plan; assert.deepEqual(parseDocument(JSON.stringify(doc)), doc);
+    assert.equal(plan.site.length, 1024); assert.equal(plan.cols, 10); assert.equal(plan.rows, 10); facility.floorplan = plan; assert.deepEqual(parseMapModel(JSON.stringify(doc)), doc);
     assert.deepEqual(createFloorplan(doc, facility, false).paint, {});
   }
   const doc = createDocument(), facility = addFacility(doc, 2, 2); assert.deepEqual(createFloorplan(doc, facility, true).paint, {});
@@ -52,7 +52,7 @@ function noFacilityEntrance(): void {
     assert.deepEqual(facility.floorplan.entrances, []);
     assert.deepEqual(facility.floorplan.paint, {});
     if (inherit) assert.ok(facility.floorplan.site.length > 0);
-    assert.deepEqual(parseDocument(JSON.stringify(doc)), doc);
+    assert.deepEqual(parseMapModel(JSON.stringify(doc)), doc);
   }
 }
 test('出入り口0個の施設から間取り作成・引き継ぎ・保存', noFacilityEntrance);

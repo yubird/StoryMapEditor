@@ -1,6 +1,7 @@
+import { enterFloorplan } from './helpers/canvas.ts';
 import { canvasPoint } from './helpers/canvas.ts';
 import { inheritPlanEntrances } from '../src/features/floorplan/entrances.ts';
-import { gunzipSync, gzipSync } from 'node:zlib';
+import { decodeFixture, encodeFixture } from './helpers/package-codec.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { createDocument, addFacility } from '../src/features/map/document.ts';
@@ -8,7 +9,7 @@ import { createFloorplan } from '../src/features/floorplan/document.ts';
 import type { MapDocument } from '../src/models/map.ts';
 /** 現在のプロジェクトを保存して取得する。@param page 画面 @returns 文書 */
 async function saved(page: Page): Promise<MapDocument> {
-  const wait = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const file = await wait; return JSON.parse(gunzipSync(await readFile((await file.path())!)).toString('utf8'));
+  const wait = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const file = await wait; return JSON.parse(decodeFixture(await readFile((await file.path())!)).toString('utf8'));
 }
 /** 出入り口のm座標をドラッグする。@param page 画面 @param a 始点 @param b 終点 @returns 完了 */
 async function drag(page: Page, a: { x: number; y: number }, b: { x: number; y: number }): Promise<void> {
@@ -22,8 +23,8 @@ async function workflow({ page }: { page: Page }): Promise<void> {
   const initial = structuredClone(facility.floorplan);
   facility.entrances[2] = { side: 'top', x: .5, y: 0, automatic: false };
   const originalMap = structuredClone(facility.entrances), resetPlan = { ...initial, entrances: inheritPlanEntrances(initial, facility) };
-  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'entrances.storymap', mimeType: 'application/x-storymap', buffer: gzipSync(JSON.stringify(doc)) }); await expect(page.locator('#status')).toContainText('読み込みました');
-  await page.locator('#map-canvas').click({ position: { x: 110, y: 110 }, button: 'right' }); await page.locator('#context').getByRole('button', { name: '間取りの編集' }).click();
+  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'entrances.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(doc)) }); await expect(page.locator('#status')).toContainText('読み込みました');
+  await page.locator('#map-canvas').click({ position: { x: 110, y: 110 }, button: 'right' }); await enterFloorplan(page);
   expect((await saved(page)).facilities[0].floorplan).toEqual(initial);
   await expect(page.getByRole('button', { name: '引き継いだ接続マークを削除' })).toHaveCount(0);
   const first = initial.entrances[0]; await drag(page, { x: first.x!, y: first.y! }, { x: 2, y: 1 });

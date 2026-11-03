@@ -12,7 +12,7 @@ async function compare(): Promise<void> {
     const app = await _electron.launch({ executablePath: `${root}/release/${name}-darwin-arm64/${name}.app/Contents/MacOS/${name}`, env });
     try {
       const page = await app.firstWindow(); await page.setViewportSize({ width: 1360, height: 900 });
-      const start = performance.now(); await page.locator('#file').setInputFiles('benchmarks/max-chaotic.storymap');
+      const start = performance.now(); await page.locator('#file').setInputFiles('benchmarks/max-chaotic.smepkg');
       await page.locator('#status').filter({ hasText: '読み込みました' }).waitFor({ timeout: 120000 });
       const loadMs = performance.now() - start;
       await page.getByRole('button', { name: '全体表示', exact: true }).click({ timeout: 120000 });

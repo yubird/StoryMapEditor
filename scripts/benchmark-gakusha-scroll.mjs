@@ -6,7 +6,7 @@ const env = { ...process.env }; delete env.ELECTRON_RUN_AS_NODE;
 const app = await _electron.launch({ executablePath: new URL('../release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor', import.meta.url).pathname, env });
 try {
   const page = await app.firstWindow(); await page.setViewportSize({ width: 1600, height: 1050 });
-  await page.locator('#file').setInputFiles(decodeURIComponent(new URL('../migration/phase-8/output/okayama/岡山城下.storymap', import.meta.url).pathname));
+  await page.locator('#file').setInputFiles(decodeURIComponent(new URL('../migration/phase-10/岡山城下.smepkg', import.meta.url).pathname));
   await expect(page.locator('#status')).toContainText('読み込みました');
   await page.locator('#objects').selectOption('facility:okayama-gakusha');
   await page.locator('#selection-actions').getByRole('button', { name: '間取りの編集', exact: true }).click();

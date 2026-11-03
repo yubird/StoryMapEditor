@@ -28,6 +28,8 @@ export function duplicatePlaced<T extends Facility | PlanObject>(source: T, oldD
   const item = structuredClone(source), original = position(source.origin, oldDivision), label = position(source.label, oldDivision), shape: Partial<Record<CellKey, string>> = {};
   for (const at of source.cells) shape[at] = 'occupied'; item.cells = Object.keys(resample(shape, oldDivision, division)) as CellKey[];
   item.id = crypto.randomUUID(); item.origin = point(origin.x, origin.y, division);
+  if ('floorplanId' in item) delete item.floorplanId;
+  if ('floorplanFurnitureNames' in item) delete item.floorplanFurnitureNames;
   item.label = 'labelSpace' in item ? point(label.x * division / oldDivision, label.y * division / oldDivision, division) : point(origin.x + (label.x - original.x) * division / oldDivision, origin.y + (label.y - original.y) * division / oldDivision, division);
   if ('floorplan' in item) renewPlanIds(item);
   return item;

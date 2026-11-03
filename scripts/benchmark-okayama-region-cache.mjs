@@ -5,7 +5,7 @@ const results = [];
 try {
   for (const dpr of [1, 2]) {
     const context = await browser.newContext({ viewport: { width: 1600, height: 1050 }, deviceScaleFactor: dpr }), page = await context.newPage();
-    await page.goto('http://127.0.0.1:5173'); await page.locator('#file').setInputFiles('/private/tmp/okayama-profile-input.storymap'); await expect(page.locator('#status')).toContainText('読み込みました');
+    await page.goto('http://127.0.0.1:5173'); await page.locator('#file').setInputFiles('/private/tmp/okayama-profile-input.smepkg'); await expect(page.locator('#status')).toContainText('読み込みました');
     results.push(await page.evaluate(measure)); await context.close();
   }
   await writeFile('/private/tmp/okayama-region-cache.json', JSON.stringify(results, null, 2)); console.log(JSON.stringify(results, null, 2));

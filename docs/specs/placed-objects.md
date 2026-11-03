@@ -24,4 +24,4 @@
 
 間取りの駅は出入り口情報を持たず、番号付き三角形も表示しない。既存データの駅に残る出入り口は読み込み時と保存時に除去する。敷地自体の出入り口、地域マップの施設・駅の出入り口は別の扱いとする。
 
-主な実装：`src/features/placed-assets/paste-preview.ts`、`name-history.ts`、`src/features/floorplan/editor.ts`、`src/features/persistence/project-file.ts`。
+主な実装：`src/features/placed-assets/paste-preview.ts`、`name-history.ts`、`src/features/floorplan/editor.ts`、`src/features/persistence/serialization.ts`。

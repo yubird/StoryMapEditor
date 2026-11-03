@@ -1,6 +1,6 @@
 import { returnToMap, enterFloorplan, requestFloorplan, canvasPoint } from './helpers/canvas.ts';
 import { planShape } from '../src/features/floorplan/render-cache.ts';
-import { gunzipSync, gzipSync } from 'node:zlib';
+import { decodeFixture, encodeFixture } from './helpers/package-codec.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { VIEW_MARGIN } from '../src/features/canvas/viewport.ts';
@@ -32,7 +32,7 @@ async function drag(page: Page, a: [number, number], b: [number, number]): Promi
 }
 /** プロジェクト全体を保存して読む。@param page 画面 @returns 保存文書 */
 async function saved(page: Page): Promise<MapDocument> {
-  const waiting = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const download = await waiting; const doc = JSON.parse(gunzipSync(await readFile((await download.path())!)).toString('utf8')) as MapDocument; delete doc.viewport; return doc;
+  const waiting = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const download = await waiting; const doc = JSON.parse(decodeFixture(await readFile((await download.path())!)).toString('utf8')) as MapDocument; delete doc.viewport; return doc;
 }
 /** 新規マップを作り施設から初回間取りダイアログを開く。@param page 画面 @returns 完了 */
 async function begin(page: Page): Promise<void> {
@@ -80,7 +80,7 @@ async function planWorkflow({ page }: { page: Page }): Promise<void> {
   await returnToMap(page); await expect(page.locator('#north')).toBeEnabled(); await page.locator('#north').selectOption('bottom');
   await page.getByRole('button', { name: '街道', exact: true }).click(); await clickCell(page, 12, 12); await page.getByRole('button', { name: '選択・編集', exact: true }).click(); await clickCell(page, 8, 8);
   await enterFloorplan(page); await expect(page.getByRole('dialog')).toHaveCount(0); await expect(page.locator('#north')).toHaveValue('bottom'); expect((await saved(page)).facilities[0].floorplan).toEqual(complete.facilities[0].floorplan);
-  const file = await saved(page); await page.locator('#file').setInputFiles({ name: 'project.storymap', mimeType: 'application/x-storymap', buffer: gzipSync(JSON.stringify(file)) }); await expect(page.locator('#status')).toContainText('読み込みました'); await expect(page.locator('#loading-dialog')).toBeHidden(); expect(await saved(page)).toEqual(file);
+  const file = await saved(page); await page.locator('#file').setInputFiles({ name: 'project.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(file)) }); await expect(page.locator('#status')).toContainText('読み込みました'); await expect(page.locator('#loading-dialog')).toBeHidden(); expect(await saved(page)).toEqual(file);
   await clickCell(page, 8, 8); await enterFloorplan(page); await expect(page.locator('#map-name')).toContainText('1階');
 }
 /** 空白作成・作成取消・不適合拒否と再試行を検証する。@param fixture 画面 @returns 検証完了 */
@@ -110,7 +110,7 @@ async function deletePlanWorkflow({ page }: { page: Page }): Promise<void> {
   await page.getByRole('button', { name: '畳', exact: true }).click(); await clickCell(page, 8, 8);
   const project = await saved(page), original = structuredClone(project.facilities[0]), other = structuredClone(original);
   other.id = 'other-facility'; other.name = '別の施設'; other.origin.X = 6; other.label.X = 6; other.floorplan!.id = 'other-plan'; project.facilities.push(other);
-  await page.locator('#file').setInputFiles({ name: 'two-plans.storymap', mimeType: 'application/x-storymap', buffer: gzipSync(JSON.stringify(project)) });
+  await page.locator('#file').setInputFiles({ name: 'two-plans.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(project)) });
   await expect(page.locator('#status')).toContainText('読み込みました'); await expect(page.locator('#loading-dialog')).toBeHidden();
   await facilityMenu(page); await page.locator('#context').getByRole('button', { name: '間取りデータを削除', exact: true }).click();
   await expect(page.getByRole('dialog')).toContainText('1階（1F）だけでなく、この施設の間取りデータをすべて削除します');
@@ -120,7 +120,7 @@ async function deletePlanWorkflow({ page }: { page: Page }): Promise<void> {
   const deleted = await saved(page); expect(deleted.facilities[0].floorplan).toBeUndefined(); expect(deleted.facilities[0].name).toBe(original.name); expect(deleted.facilities[0].cells).toEqual(original.cells); expect(deleted.facilities[1]).toEqual(other);
   await page.getByRole('button', { name: '戻す', exact: true }).click(); expect(await saved(page)).toEqual(project);
   await page.getByRole('button', { name: 'やり直す', exact: true }).click(); expect(await saved(page)).toEqual(deleted);
-  await page.locator('#file').setInputFiles({ name: 'deleted.storymap', mimeType: 'application/x-storymap', buffer: gzipSync(JSON.stringify(deleted)) }); await expect(page.locator('#status')).toContainText('読み込みました'); await expect(page.locator('#loading-dialog')).toBeHidden();
+  await page.locator('#file').setInputFiles({ name: 'deleted.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(deleted)) }); await expect(page.locator('#status')).toContainText('読み込みました'); await expect(page.locator('#loading-dialog')).toBeHidden();
   await facilityMenu(page); await expect(page.locator('#context').getByRole('button', { name: '間取りデータを削除', exact: true })).toHaveCount(0);
   await requestFloorplan(page); await expect(page.getByRole('dialog')).toContainText('施設の形状・道への接続'); await page.getByRole('dialog').locator('select[name=inherit]').selectOption('引き継がない'); await confirm(page);
   const recreated = await saved(page); expect(recreated.facilities[0].floorplan!.id).not.toBe(original.floorplan!.id); expect(recreated.facilities[0].floorplan!.site).toHaveLength(0); expect(recreated.facilities[1]).toEqual(other);
@@ -172,7 +172,7 @@ async function eraseWorkflow({ page }: { page: Page }): Promise<void> {
   await begin(page); await confirm(page); const doc = await saved(page), plan = doc.facilities[0].floorplan!;
   plan.walls.push({ id: 'old-fence', kind: 'fence', start: { X: 0, SX: 3, Y: 1, SY: 0 }, end: { X: 6, SX: 1, Y: 1, SY: 0 } });
   plan.fixtures.push({ id: 'door', parentId: 'old-fence', kind: 'door', start: { X: 1, SX: 1, Y: 0, SY: 0 }, end: { X: 2, SX: 1, Y: 0, SY: 0 }, materialId: 'wood-door', material: '木戸', transparency: 0, fixtureVersion: 1 });
-  await page.locator('#file').setInputFiles({ name: 'overhanging.storymap', mimeType: 'application/x-storymap', buffer: gzipSync(JSON.stringify(doc)) }); await expect(page.locator('#status')).toContainText('読み込みました'); await expect(page.locator('#loading-dialog')).toBeHidden();
+  await page.locator('#file').setInputFiles({ name: 'overhanging.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(doc)) }); await expect(page.locator('#status')).toContainText('読み込みました'); await expect(page.locator('#loading-dialog')).toBeHidden();
   await clickCell(page, 8, 8); await enterFloorplan(page);
   await page.getByRole('button', { name: '塀を描く', exact: true }).click(); await eraseSegment(page, 3.5, 4);
   let edited = (await saved(page)).facilities[0].floorplan!; expect(edited.walls[0].start).toEqual({ X: 1, SX: 0, Y: 1, SY: 0 }); expect(edited.fixtures[0].start).toEqual({ X: 1, SX: 0, Y: 0, SY: 0 });
@@ -261,7 +261,7 @@ async function wallEditingWorkflow({ page }: { page: Page }): Promise<void> {
   await page.locator('#map-canvas').click({ position: { x: 32 + 8 * 8, y: 32 + 14 * 8 } }); await page.getByRole('button', { name: '始点・終点を変更', exact: true }).click(); await confirm(page); await page.getByLabel('開口部の処理', { exact: true }).selectOption('lattice-window');
   plan = (await saved(page)).facilities[0].floorplan!; expect(plan.fixtures[1].materialId).toBe('lattice-window');
   await page.screenshot({ path: 'test-results/wall-move-cut.png' });
-  const file = await saved(page); await page.locator('#file').setInputFiles({ name: 'moved-cut.storymap', mimeType: 'application/x-storymap', buffer: gzipSync(JSON.stringify(file)) }); await expect(page.locator('#status')).toContainText('読み込みました'); await expect(page.locator('#loading-dialog')).toBeHidden(); expect(await saved(page)).toEqual(file);
+  const file = await saved(page); await page.locator('#file').setInputFiles({ name: 'moved-cut.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(file)) }); await expect(page.locator('#status')).toContainText('読み込みました'); await expect(page.locator('#loading-dialog')).toBeHidden(); expect(await saved(page)).toEqual(file);
 }
 test('壁・塀の通常ドラッグ移動・建具追従・交差取消・間隔制限・カット・素材選択・保存', wallEditingWorkflow);
 
@@ -347,7 +347,7 @@ async function registrationWorkflow({ page }: { page: Page }): Promise<void> {
   await page.getByRole('dialog').getByRole('combobox',{name:'操作',exact:true}).selectOption('コピー'); await expect(page.getByRole('dialog').getByRole('checkbox',{name:'鏡面',exact:true})).toHaveCount(0);
   await page.getByRole('dialog').getByRole('button', { name: '配置を確定' }).click();
   const doc = await saved(page), copied = doc.facilities[0].floorplan!; expect(copied.rooms).toHaveLength(2); expect(copied.rooms[0]).toEqual(original.rooms[0]); expect(copied.rooms[1].name).toBe('客間'); expect(copied.rooms[1].id).not.toBe(copied.rooms[0].id); expect(copied.walls).toHaveLength(8);
-  await page.locator('#file').setInputFiles({ name: 'rooms.storymap', mimeType: 'application/x-storymap', buffer: gzipSync(JSON.stringify(doc)) }); await expect(page.locator('#status')).toContainText('読み込みました'); await expect(page.locator('#loading-dialog')).toBeHidden(); expect(await saved(page)).toEqual(doc);
+  await page.locator('#file').setInputFiles({ name: 'rooms.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(doc)) }); await expect(page.locator('#status')).toContainText('読み込みました'); await expect(page.locator('#loading-dialog')).toBeHidden(); expect(await saved(page)).toEqual(doc);
   await clickCell(page, 8, 8); await enterFloorplan(page); await expect(page.locator('#map-name')).toContainText('1階'); expect((await saved(page)).facilities[0].floorplan!.rooms).toEqual(copied.rooms);
 }
 test('床なし部屋の登録取消・改名・解除・コピー・保存再読込', registrationWorkflow);
@@ -375,7 +375,7 @@ async function environmentWorkflow({ page }: { page: Page }): Promise<void> {
   await chooseErase(page, 'terrain'); await clickCell(page, 44, 8); expect((await saved(page)).facilities[0].floorplan!.paint['44,8']).toBeUndefined(); await page.getByRole('button', { name: '戻す', exact: true }).click(); expect((await saved(page)).facilities[0].floorplan).toEqual(beforeErase);
   await page.screenshot({ path: 'test-results/floorplan-environment.png' });
   const doc = await saved(page); expect(doc.paint).toEqual(parent.paint); expect(doc.tracks).toEqual(parent.tracks); expect(doc.facilities).toHaveLength(1);
-  await page.locator('#file').setInputFiles({ name: 'landscape.storymap', mimeType: 'application/x-storymap', buffer: gzipSync(JSON.stringify(doc)) }); await expect(page.locator('#status')).toContainText('読み込みました'); await expect(page.locator('#loading-dialog')).toBeHidden(); expect(await saved(page)).toEqual(doc);
+  await page.locator('#file').setInputFiles({ name: 'landscape.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(doc)) }); await expect(page.locator('#status')).toContainText('読み込みました'); await expect(page.locator('#loading-dialog')).toBeHidden(); expect(await saved(page)).toEqual(doc);
 }
 test('間取りの地形6種・敷地外・分割ブラシ・軌道と駅・編集と保存', environmentWorkflow);
 

@@ -2,7 +2,8 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 import { createDocument, addFacility, recenterFacility } from '../src/features/map/document.ts';
-import { encodeProject, decodeProject } from '../src/features/persistence/project-file.ts';
+import { encodePackage } from '../src/features/persistence/package-file.ts';
+import { readPackageModel } from './package-model.mts';
 import { MapBlocks } from '../src/features/canvas/map-blocks.ts';
 import { key, point, rectangle } from '../src/utils/grid.ts';
 import type { Paint } from '../src/models/map.ts';
@@ -55,13 +56,13 @@ async function generate(): Promise<void> {
     doc.labels.push({ id: `benchmark-label-${i}`, name: `試験地区 ${i + 1}`, cells, label: point(x + 16, y + 8, 4), fontSize: 18 });
   }
   const generateMs = performance.now() - started, jsonBytes = new TextEncoder().encode(JSON.stringify(doc)).length;
-  const saveStarted = performance.now(), file = await encodeProject(doc), saveMs = performance.now() - saveStarted;
-  const loadStarted = performance.now(), loaded = await decodeProject(file), loadMs = performance.now() - loadStarted;
+  const saveStarted = performance.now(), file = await encodePackage(doc, new Map()), saveMs = performance.now() - saveStarted;
+  const loadStarted = performance.now(), loaded = await readPackageModel(file), loadMs = performance.now() - loadStarted;
   const indexStarted = performance.now(), index = new MapBlocks(loaded), indexMs = performance.now() - indexStarted;
   const paintCount = Object.keys(loaded.paint).length, trackCount = Object.keys(loaded.tracks).length;
   if (loaded.cols !== 2048 || loaded.rows !== 2048 || loaded.facilities.length !== 4128 || index.blocks.size !== 4096) throw new Error('生成ファイルの復元・領域検証に失敗しました。');
-  const bytes = new Uint8Array(await file.arrayBuffer()), output = 'benchmarks/max-chaotic.storymap';
-  const report = { file: output, seed: SEED, canvas: { cols: 2048, rows: 2048, cellMeters: 8, division: 4, meters: 16384, totalSubcells: 8192 ** 2 }, paintedSubcells: paintCount, paintedCoveragePercent: paintCount / (8192 ** 2) * 100, trackSubcells: trackCount, facilities: 4096, stations: 32, labels: 64, nonemptyMacroblocks: index.blocks.size, macroblockBaseCells: 32, jsonBytes, gzipBytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex'), timingsMs: { generate: generateMs, save: saveMs, load: loadMs, buildIndex: indexMs } };
+  const bytes = new Uint8Array(await file.arrayBuffer()), output = 'benchmarks/max-chaotic.smepkg';
+  const report = { file: output, seed: SEED, canvas: { cols: 2048, rows: 2048, cellMeters: 8, division: 4, meters: 16384, totalSubcells: 8192 ** 2 }, paintedSubcells: paintCount, paintedCoveragePercent: paintCount / (8192 ** 2) * 100, trackSubcells: trackCount, facilities: 4096, stations: 32, labels: 64, nonemptyMacroblocks: index.blocks.size, macroblockBaseCells: 32, jsonBytes, packageBytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex'), timingsMs: { generate: generateMs, save: saveMs, load: loadMs, buildIndex: indexMs } };
   await mkdir('benchmarks', { recursive: true }); await writeFile(output, bytes); await writeFile('benchmarks/max-chaotic.json', JSON.stringify(report, null, 2) + '\n');
   console.log(JSON.stringify(report, null, 2));
 }

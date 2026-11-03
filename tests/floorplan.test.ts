@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createDocument, addFacility } from '../src/features/map/document.ts';
 import { addPlanEdge, deletePlanLine, createFloorplan, makeFixture } from '../src/features/floorplan/document.ts';
-import { parseDocument } from '../src/features/persistence/files.ts';
+import { parseMapModel } from '../src/features/persistence/files.ts';
 import { key, point, position } from '../src/utils/grid.ts';
 import type { PlanWall } from '../src/features/floorplan/model.ts';
 
@@ -18,7 +18,7 @@ function inherit(): void {
   const plan = createFloorplan(doc, f, true); assert.equal(plan.site.length, 256); assert.equal(plan.site.includes('12,4'), true); assert.equal(plan.site.includes('20,4'), false);
   assert.equal(plan.entrances[0].side, 'bottom'); assert.equal(plan.entrances[0].number, 1); assert.ok(Object.values(plan.paint).includes('road'));
   f.floorplan = plan; const initial = structuredClone(plan); f.cells.push('1,0'); f.entrances[0] = { side: 'right', x: .25, y: .375, automatic: false }; delete doc.paint['16,18']; assert.deepEqual(f.floorplan, initial);
-  assert.deepEqual(parseDocument(JSON.stringify(doc)), doc);
+  assert.deepEqual(parseMapModel(JSON.stringify(doc)), doc);
 }
 /** 刻みと実寸上限の失敗で元の文書を変えない。@param なし @returns なし */
 function rejected(): void {
@@ -44,18 +44,18 @@ function transforms(): void {
   assert.throws(occupied, /削除できません/);
   /** 境界上の壁の左隣の列を削る。@param なし @returns なし */
   function occupied(): void { deletePlanLine(plan, 'x', 1); }
-  f.floorplan = shifted; assert.deepEqual(parseDocument(JSON.stringify(doc)), doc);
+  f.floorplan = shifted; assert.deepEqual(parseMapModel(JSON.stringify(doc)), doc);
 }
 /** 壁から離れた建具・不適合な出入り口・対角壁などを拒否する。@param なし @returns なし */
 function validation(): void {
   const doc = createDocument(), f = addFacility(doc, 2, 2), plan = createFloorplan(doc, f, false); f.floorplan = plan;
   const w: PlanWall = { id: 'w', kind: 'wall', start: point(8, 8, 4), end: point(24, 8, 4) }; plan.walls.push(w); plan.fixtures.push(makeFixture(w, 4, 'window', 4, 4));
-  assert.deepEqual(parseDocument(JSON.stringify(doc)), doc);
+  assert.deepEqual(parseMapModel(JSON.stringify(doc)), doc);
   plan.fixtures[0].end = point(40, 0, 4); assert.throws(parse, /範囲外/); plan.fixtures = [];
   w.end = point(24, 9, 4); assert.throws(parse, /方向/); w.end = point(24, 8, 4);
   plan.entrances[0].x = .03; plan.entrances[0].y = 1; assert.throws(parse, /刻み/);
   /** 現在の文書を読む。@param なし @returns なし */
-  function parse(): void { parseDocument(JSON.stringify(doc)); }
+  function parse(): void { parseMapModel(JSON.stringify(doc)); }
 }
 test('引き継ぎは凹凸・穴・負のセルと道路を維持し出入り口方向を取得', inherit);
 test('引き継ぎの刻み・上限を検証し、必要な領域を確保', rejected);
@@ -102,7 +102,7 @@ function segmentErasure(): void {
         }
         assert.equal(fixture.material, original.material); assert.equal(fixture.transparency, original.transparency);
       }
-      f.floorplan = result.plan; assert.deepEqual(parseDocument(JSON.stringify(doc)), doc);
+      f.floorplan = result.plan; assert.deepEqual(parseMapModel(JSON.stringify(doc)), doc);
     }
     const overlapping = eraseWallSegment(plan, wall.id, 3); assert.equal(overlapping.removedFixtures, 1); assert.equal(overlapping.plan.fixtures[0].id, last.id); assert.deepEqual(plan, snapshot);
     plan.walls[0].end = point(24 + dx, 24 + dy, 4); plan.fixtures = []; assert.equal(eraseWallSegment(plan, wall.id, 1).plan.walls.length, 0);
@@ -127,7 +127,7 @@ function cutAndMove(): void {
     function inside(): void { cutWall(plan, wall.id, 11); }
     /** 壁の端点でカットする。@param なし @returns なし */
     function endpoint(): void { cutWall(plan, wall.id, 0); }
-    f.floorplan = cut; assert.deepEqual(parseDocument(JSON.stringify(doc)), doc);
+    f.floorplan = cut; assert.deepEqual(parseMapModel(JSON.stringify(doc)), doc);
   }
 }
 /** 間隔1セル・重複・端接続・内部交差の違いを検証する。@param なし @returns なし */
@@ -145,12 +145,12 @@ function materialValidation(): void {
   const doc = createDocument(), f = addFacility(doc, 2, 2), plan = createFloorplan(doc, f, false); f.floorplan = plan;
   const wall: PlanWall = { id: 'w', kind: 'wall', start: point(4, 4, 4), end: point(20, 4, 4) }; plan.walls.push(wall);
   const fixture = makeFixture(wall, 4, 'door', 2, 4); plan.fixtures.push(fixture); assert.equal(fixture.materialId, 'wood-door'); assert.equal(fixture.material, FIXTURE_MATERIALS['wood-door'].name);
-  assert.deepEqual(parseDocument(JSON.stringify(doc)), doc); fixture.materialId = 'lattice-window'; assert.throws(parse, /素材/);
+  assert.deepEqual(parseMapModel(JSON.stringify(doc)), doc); fixture.materialId = 'lattice-window'; assert.throws(parse, /素材/);
   fixture.materialId = 'wood-door'; const raw = JSON.parse(JSON.stringify(doc)); delete raw.facilities[0].floorplan.fixtures[0].materialId; assert.throws(missingMaterial);
   /** 素材IDのない建具を読む。@param なし @returns なし */
-  function missingMaterial(): void { parseDocument(JSON.stringify(raw)); }
+  function missingMaterial(): void { parseMapModel(JSON.stringify(raw)); }
   /** 素材付き文書を読む。@param なし @returns なし */
-  function parse(): void { parseDocument(JSON.stringify(doc)); }
+  function parse(): void { parseMapModel(JSON.stringify(doc)); }
 }
 test('カットは建具位置を維持し全方向で別々に移動でき、建具内部を拒否', cutAndMove);
 test('壁と塀の平行間隔・同一直線重複・交差と端接続', wallCollisions);
@@ -177,7 +177,7 @@ function explicitConnections(): void {
       const newHi = horizontal ? Math.max(origin.x + c.x, origin.x + d.x) : Math.max(origin.y + c.y, origin.y + d.y);
       assert.equal(newLo, oldLo); assert.equal(newHi, oldHi); assert.equal(fixture.id, old.id); assert.equal(fixture.materialId, old.materialId); assert.equal(fixture.transparency, old.transparency);
     }
-    assert.deepEqual(plan, original); assert.equal(connectWalls(result.plan).count, 0); f.floorplan = result.plan; assert.deepEqual(parseDocument(JSON.stringify(doc)), doc);
+    assert.deepEqual(plan, original); assert.equal(connectWalls(result.plan).count, 0); f.floorplan = result.plan; assert.deepEqual(parseMapModel(JSON.stringify(doc)), doc);
     original.walls[1].kind = 'fence'; assert.equal(connectWalls(original).count, 0);
   }
 }

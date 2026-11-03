@@ -1,5 +1,5 @@
 import { selectFacility } from './helpers/canvas.ts';
-import { gunzipSync, gzipSync } from 'node:zlib';
+import { decodeFixture, encodeFixture } from './helpers/package-codec.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { readFile, writeFile } from 'node:fs/promises';
 import { createDocument } from '../src/features/map/document.ts';
@@ -22,7 +22,7 @@ async function confirm(page: Page): Promise<void> { await page.getByRole('dialog
 /** 現在の保存ファイルを取り出す。@param page 画面 @returns 文書 */
 async function saved(page: Page): Promise<MapDocument> {
   const waiting = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const download = await waiting;
-  return JSON.parse(gunzipSync(await readFile((await download.path())!)).toString('utf8')) as MapDocument;
+  return JSON.parse(decodeFixture(await readFile((await download.path())!)).toString('utf8')) as MapDocument;
 }
 /** 塗り・拒否・履歴・行列移動を操作で検証する。@param fixture 画面 @returns 検証完了 */
 async function gridWorkflow({ page }: { page: Page }): Promise<void> {
@@ -48,7 +48,7 @@ async function assetWorkflow({ page }: { page: Page }): Promise<void> {
   await page.getByRole('button', { name: '範囲に名称を設定', exact: true }).click(); await page.getByRole('dialog').locator('input[name=name]').fill('橋の区間'); await confirm(page);
   const doc = await saved(page); expect(doc.facilities[0]).not.toHaveProperty('brushed'); expect(doc.facilities[0].origin.X).toBe(2); expect(doc.facilities[0].cells).toContain('-1,0'); expect(doc.facilities[0].appeared).toBe(true);
   expect(doc.labels).toHaveLength(2); expect(doc.labels[0].cells).toContain(doc.labels[1].cells[0]);
-  const file = gzipSync(JSON.stringify(doc)); await page.locator('#file').setInputFiles({ name: 'test.storymap', mimeType: 'application/x-storymap', buffer: file });
+  const file = encodeFixture(JSON.stringify(doc)); await page.locator('#file').setInputFiles({ name: 'test.smepkg', mimeType: 'application/x-smepkg', buffer: file });
   await expect(page.locator('#status')).toContainText('読み込みました'); const restored = await saved(page); expect(restored).toEqual(doc);
   await page.screenshot({ path: 'test-results/editor.png' });
 }
@@ -58,7 +58,7 @@ async function fileWorkflow({ page }: { page: Page }): Promise<void> {
   await expect(page.locator('#map-info')).toContainText('128m × 128m');
   const waiting = page.waitForEvent('download'); await page.getByRole('button', { name: 'PNG出力' }).click(); await confirm(page); const download = await waiting;
   const buffer = await readFile((await download.path())!); expect(buffer.subarray(1, 4).toString()).toBe('PNG'); expect(buffer.readUInt32BE(16)).toBe(512);
-  const old = createDocument(16, 16, 2); await page.locator('#file').setInputFiles({ name: 'old.storymap', mimeType: 'application/x-storymap', buffer: gzipSync(JSON.stringify(old)) });
+  const old = createDocument(16, 16, 2); await page.locator('#file').setInputFiles({ name: 'old.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(old)) });
   await expect(page.locator('#toast')).toContainText('分割数は4'); expect((await saved(page)).division).toBe(4);
 }
 /** キャンバス内の二点をドラッグする。@param page 画面 @param a 始点セル @param b 終点セル @param modifier 修飾キー @returns 操作完了 */
@@ -151,7 +151,7 @@ async function entranceWorkflow({ page }: { page: Page }): Promise<void> {
   const extra = full.facilities[0].entrances[1];
   await dragEntrance(page, [16 + extra.x * 4, 12 + extra.y * 4], [18, 16]);
   const movedExtra = await saved(page); expect(movedExtra.facilities[0].entrances[1]).toEqual({ x: .5, y: 1, side: 'bottom', automatic: false });
-  const input = gzipSync(JSON.stringify(movedExtra)); await page.locator('#file').setInputFiles({ name: 'entrances.storymap', mimeType: 'application/x-storymap', buffer: input });
+  const input = encodeFixture(JSON.stringify(movedExtra)); await page.locator('#file').setInputFiles({ name: 'entrances.smepkg', mimeType: 'application/x-smepkg', buffer: input });
   await expect(page.locator('#status')).toContainText('読み込みました'); expect(await saved(page)).toEqual(movedExtra);
   await selectFacility(page, full.facilities[0]); for (const number of [4, 3, 2]) await page.getByRole('button', { name: `出入り口${number}を削除`, exact: true }).click();
   const removed = await saved(page); expect(removed.facilities[0].entrances).toEqual([full.facilities[0].entrances[0]]);
@@ -186,7 +186,7 @@ async function railWorkflow({ page }: { page: Page }): Promise<void> {
   const shaped = await saved(page); expect(shaped.facilities[0].cells).toContain('-1,0'); expect(shaped.facilities[0].name).toBe('京橋駅');
   await chooseErase(page, 'tracks'); await dragCells(page, [15, 8], [19, 8]);
   await expect(page.locator('#toast')).toContainText('軌道に一部でも重なる'); expect((await saved(page)).tracks).toEqual(shaped.tracks);
-  const source = gzipSync(JSON.stringify(shaped)); await page.locator('#file').setInputFiles({ name: 'rails.storymap', mimeType: 'application/x-storymap', buffer: source });
+  const source = encodeFixture(JSON.stringify(shaped)); await page.locator('#file').setInputFiles({ name: 'rails.smepkg', mimeType: 'application/x-smepkg', buffer: source });
   await expect(page.locator('#status')).toContainText('読み込みました'); expect(await saved(page)).toEqual(shaped);
   await page.getByRole('button', { name: '単線を塗る', exact: true }).click(); await dragCells(page, [32, 8], [32, 20]);
   await page.getByRole('button', { name: '複線を上塗り', exact: true }).click(); await dragCells(page, [32, 8], [32, 20]);
@@ -208,7 +208,7 @@ async function orientationWorkflow({ page }: { page: Page }): Promise<void> {
   await page.getByRole('button', { name: '戻す', exact: true }).click(); await expect(north).toHaveValue('left');
   await page.getByRole('button', { name: 'やり直す', exact: true }).click(); await expect(north).toHaveValue('top');
   await north.selectOption('right'); const doc = await saved(page);
-  await page.locator('#file').setInputFiles({ name: 'north.storymap', mimeType: 'application/x-storymap', buffer: gzipSync(JSON.stringify(doc)) });
+  await page.locator('#file').setInputFiles({ name: 'north.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(doc)) });
   await expect(page.locator('#status')).toContainText('読み込みました'); await expect(north).toHaveValue('right'); expect(await saved(page)).toEqual(doc);
   await page.screenshot({ path: 'test-results/orientation.png' });
   const waiting = page.waitForEvent('download'); await page.getByRole('button', { name: 'PNG出力' }).click(); await confirm(page); const download = await waiting;
@@ -221,7 +221,7 @@ test('方位4択・配置維持・Undo・再読込・PNG出力', orientationWork
 async function stairsWorkflow({ page }: { page: Page }): Promise<void> {
   const source = createDocument(16, 16, 4);
   for (let y = 8; y <= 11; y++) for (let x = 8; x <= 23; x++) source.paint[`${x},${y}`] = x < 12 ? 'road' : x < 16 ? 'street' : x < 20 ? 'stone' : 'water';
-  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'steps.storymap', mimeType: 'application/x-storymap', buffer: gzipSync(JSON.stringify(source)) });
+  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'steps.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(source)) });
   await expect(page.locator('#status')).toContainText('読み込みました');
   await page.getByRole('button', { name: '段差を上塗り', exact: true }).click();
   await dragCells(page, [8, 8], [23, 11]);
@@ -232,7 +232,7 @@ async function stairsWorkflow({ page }: { page: Page }): Promise<void> {
   await page.getByRole('button', { name: 'やり直す', exact: true }).click(); expect((await saved(page)).stairs['12,8']).toBe('vertical');
   await chooseErase(page, 'stairs'); await page.locator('#brush-size').fill('4'); await clickCell(page, 9, 9);
   expect(Object.keys((await saved(page)).stairs)).toHaveLength(32);
-  const restored = await saved(page); await page.locator('#file').setInputFiles({ name: 'steps.storymap', mimeType: 'application/x-storymap', buffer: gzipSync(JSON.stringify(restored)) });
+  const restored = await saved(page); await page.locator('#file').setInputFiles({ name: 'steps.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(restored)) });
   await expect(page.locator('#status')).toContainText('読み込みました'); expect(await saved(page)).toEqual(restored);
 }
 test('段差の四角形指定・方向・下地・消去・保存・履歴', stairsWorkflow);

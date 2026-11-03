@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { addEdge, addFacility, createDocument, recenterFacility } from '../src/features/map/document.ts';
 import { createFloorplan, addPlanEdge, deletePlanLine } from '../src/features/floorplan/document.ts';
-import { parseDocument } from '../src/features/persistence/files.ts';
+import { parseMapModel } from '../src/features/persistence/files.ts';
 import { MapBlocks, mapBlocks } from '../src/features/canvas/map-blocks.ts';
 import { paintTerrain, paintStairs } from '../src/features/brush/stairs.ts';
 import { paintEnvironment } from '../src/features/brush/environment.ts';
@@ -16,7 +16,7 @@ import { key, point, rectangle } from '../src/utils/grid.ts';
 function limits(): void {
   for (const division of [4] as const) {
     const doc = createDocument(2048, 2048, division); assert.equal(doc.cellMeters, 8); assert.equal(doc.cols * doc.cellMeters, 16384); assert.equal(Object.keys(doc.paint).length, 0);
-    doc.paint[key(2048 * division - 1, 2048 * division - 1)] = 'gravel'; assert.deepEqual(parseDocument(JSON.stringify(doc)), doc);
+    doc.paint[key(2048 * division - 1, 2048 * division - 1)] = 'gravel'; assert.deepEqual(parseMapModel(JSON.stringify(doc)), doc);
     const plan = createFloorplan(doc, addFacility(doc, 0, 0), false, division);
     assert.equal(plan.cellMeters, 1);
     /** 間取りの上限を超える追加を拒否する。@param なし @returns なし */
@@ -29,7 +29,7 @@ function limits(): void {
   assert.throws(tooLargeMap, /追加数/);
   const raw = JSON.parse(JSON.stringify(doc)); raw.cellMeters = 5;
   /** 旧縮尺を拒否する。@param なし @returns なし */
-  function oldScale(): void { parseDocument(JSON.stringify(raw)); }
+  function oldScale(): void { parseMapModel(JSON.stringify(raw)); }
   assert.throws(oldScale, /縮尺/); raw.cellMeters = 8; raw.version = 3;
   assert.throws(oldScale, /保存形式/);
 }
@@ -105,7 +105,7 @@ function initialSizes(): void {
   assert.equal(inherited.cols, 10); assert.equal(inherited.rows, 10);
   facility.cells = ['0,0']; recenterFacility(facility, doc.division);
   const small = createFloorplan(doc, facility, true); assert.equal(small.cols, 4); assert.equal(small.rows, 4);
-  facility.floorplan = small; assert.deepEqual(parseDocument(JSON.stringify(doc)), doc);
+  facility.floorplan = small; assert.deepEqual(parseMapModel(JSON.stringify(doc)), doc);
   const blank = createFloorplan(doc, facility, false); assert.equal(blank.cols, 16); assert.equal(blank.rows, 16); assert.equal(blank.site.length, 0);
   while (blank.cols > 4) deletePlanLine(blank, 'x', blank.cols - 1);
   /** 最小基準セル数を下回る削除を拒否する。@param なし @returns なし */

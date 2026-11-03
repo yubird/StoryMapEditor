@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { gzipSync, gunzipSync } from 'node:zlib';
+import { encodeFixture, decodeFixture } from './helpers/package-codec.ts';
 import { readFile } from 'node:fs/promises';
 import { addFacility, createDocument } from '../src/features/map/document.ts';
 import { createFloorplan } from '../src/features/floorplan/document.ts';
@@ -8,13 +8,13 @@ import type { MapDocument } from '../src/models/map.ts';
 
 /** テスト用の圧縮文書を開く。@param page 画面 @param doc 文書 @returns 完了 */
 async function load(page: Page, doc: MapDocument): Promise<void> {
-  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'phase8.storymap', mimeType: 'application/x-storymap', buffer: gzipSync(JSON.stringify(doc)) });
+  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'phase8.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(doc)) });
   await expect(page.locator('#status')).toContainText('読み込みました');
 }
 /** 保存ファイルから実際の編集結果を読む。@param page 画面 @returns 文書 */
 async function saved(page: Page): Promise<MapDocument> {
   const pending = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click();
-  return JSON.parse(gunzipSync(await readFile((await (await pending).path())!)).toString('utf8')) as MapDocument;
+  return JSON.parse(decodeFixture(await readFile((await (await pending).path())!)).toString('utf8')) as MapDocument;
 }
 /** 消しゴムの対象を選ぶ。@param page 画面 @param targets 対象 @returns 完了 */
 async function eraser(page: Page, targets: string[]): Promise<void> {
@@ -117,6 +117,7 @@ async function pointWorkflow({ page }: { page: Page }): Promise<void> {
   await page.locator('#undo').click(); expect((await saved(page)).tracks['5,5']?.point).toBe(true); await page.locator('#redo').click();
   await page.getByRole('button', { name: '選択・編集', exact: true }).click(); await page.locator('#map-canvas').click({ position: { x: 140, y: 140 }, button: 'right' }); await page.locator('#context').getByRole('button', { name: '間取りの編集', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: '履歴を破棄して切り替える', exact: true }).click();
+  await expect(page.locator('#plan-tools')).toBeVisible();
   await page.getByRole('button', { name: 'ポイントを上塗り', exact: true }).click(); await clickCell(page, 5, 5); result = await saved(page); expect(result.facilities[1].floorplan!.tracks['5,5']).toEqual({ kind: 'single', point: true });
   await eraser(page, ['track-points']); await clickCell(page, 5, 5); expect((await saved(page)).facilities[1].floorplan!.tracks['5,5']).toEqual({ kind: 'single' });
 }

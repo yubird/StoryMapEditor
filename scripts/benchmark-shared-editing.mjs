@@ -1,13 +1,13 @@
 import { readFile, writeFile } from 'node:fs/promises';
-import { gunzipSync } from 'node:zlib';
+import { readPackageModel } from './package-model.mts';
 import { createHash } from 'node:crypto';
-import { parseDocument } from '../src/features/persistence/files.ts';
+import { parseMapModel } from '../src/features/persistence/files.ts';
 import { facilityCells } from '../src/features/map/document.ts';
 import { objectCells } from '../src/features/placed-assets/objects.ts';
 import { shapeAt } from '../src/features/canvas/shape-index.ts';
 import { editSnapshot } from '../src/features/history/edit-snapshot.ts';
 import { History } from '../src/features/history/history.ts';
-const input = await readFile('migration/phase-8/output/okayama/岡山城下.storymap'), source = parseDocument(gunzipSync(input).toString()), rows = [];
+const input = await readFile('migration/phase-10/岡山城下.smepkg'), source = await readPackageModel(new Blob([input])), rows = [];
 for (const multiplier of [1, 5]) {
   const doc = structuredClone(source);
   if (multiplier > 1) {

@@ -1,8 +1,8 @@
 import { chromium, expect } from '@playwright/test';
 import { readFile, writeFile } from 'node:fs/promises';
-import { gunzipSync } from 'node:zlib';
-const input = '/private/tmp/okayama-profile-input.storymap';
-const source = gunzipSync(await readFile(input)).toString();
+import { readPackageModel } from './package-model.mts';
+const input = '/private/tmp/okayama-profile-input.smepkg';
+const source = JSON.stringify(await readPackageModel(new Blob([await readFile(input)])));
 const browser = await chromium.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' });
 try {
   const page = await browser.newPage({ viewport: { width: 1600, height: 1050 }, deviceScaleFactor: 2 });
@@ -41,8 +41,8 @@ async function interactions() {
 }
 /** 同じ地図の表示要素を切り分けて描画コストを比較する。@param source JSON @returns 描画時間と描画数 */
 async function renderBench(source) {
-  const { parseDocument } = await import('/src/features/persistence/files.ts'); const { drawDocument } = await import('/src/features/canvas/render.ts'); const { mapBlocks } = await import('/src/features/canvas/map-blocks.ts');
-  const original = parseDocument(source), canvas = document.createElement('canvas'); canvas.width = 2400; canvas.height = 1600; const ctx = canvas.getContext('2d'); ctx.setTransform(2, 0, 0, 2, 0, 0);
+  const { parseMapModel } = await import('/src/features/persistence/files.ts'); const { drawDocument } = await import('/src/features/canvas/render.ts'); const { mapBlocks } = await import('/src/features/canvas/map-blocks.ts');
+  const original = parseMapModel(source), canvas = document.createElement('canvas'); canvas.width = 2400; canvas.height = 1600; const ctx = canvas.getContext('2d'); ctx.setTransform(2, 0, 0, 2, 0, 0);
   const result = [];
   for (const scale of [32, 8, 4, 2, 1]) {
     for (const variant of ['full', 'range-fill-off', 'labels-off', 'facilities-off', 'terrain-only', 'text-api-off']) {

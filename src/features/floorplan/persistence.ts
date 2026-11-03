@@ -1,8 +1,6 @@
 import { supportsStairs } from '../brush/stairs.ts';
 import { MIN_FONT_SIZE } from '../labels/defaults.ts';
-import { restorePillarRoomRanges } from './pillar-room-compat.ts';
 import { validatePillars } from './pillars.ts';
-import { migrateLegacyObject } from '../placed-assets/object-legacy.ts';
 import { normalizeObject } from '../placed-assets/objects.ts';
 import { readSubtitle } from '../labels/subtitle.ts';
 import { validateFixtureSettings } from './materials.ts';
@@ -46,8 +44,14 @@ function readPoint(value: unknown, plan: Floorplan, relative = false, floating =
   const result = { X: integer(p.X, relative ? -plan.cols : 0, plan.cols), Y: integer(p.Y, relative ? -plan.rows : 0, plan.rows), SX: floating ? number(p.SX, 0, n - Number.EPSILON) : integer(p.SX, 0, n - 1), SY: floating ? number(p.SY, 0, n - Number.EPSILON) : integer(p.SY, 0, n - 1) };
   const at = position(result, n); if (floating && (result.SX >= n || result.SY >= n || at.x >= plan.cols * n || at.y >= plan.rows * n)) throw new Error('名称の表示位置が範囲外です。'); if (at.x > plan.cols * n || at.y > plan.rows * n) throw new Error('間取りの点が範囲外です。'); return result;
 }
-/** 保存データを階ごとに検証する。@param value 保存値 @param underground 地下を読む真偽値、または上層の階番号 @returns 間取り */
-export function parseFloorplan(value: unknown, underground: boolean | number = false): Floorplan {
+/** 保存データの構造と配置の整合性を検証する。@param value 保存値 @param underground 地下または上層の階番号 @returns 検証済み間取り */
+export function parseFloorplan(value: unknown, underground: boolean | number = false): Floorplan { return buildFloorplan(value, underground, true); }
+
+/** 検証済みの保存データから編集モデルを構築する。配置の全体検証は繰り返さない。@param value 検証済み保存値 @returns 編集モデル */
+export function restoreFloorplan(value: unknown): Floorplan { return buildFloorplan(value, false, false); }
+
+/** 保存データを階ごとにモデル化する。@param value 保存値 @param underground 地下を読む真偽値、または上層の階番号 @param validate 配置の全体検証を行うか @returns 間取り */
+function buildFloorplan(value: unknown, underground: boolean | number, validate: boolean): Floorplan {
   const raw = object(value), expected = typeof underground === 'number' ? `${underground}階` : underground ? '地下1階' : '1階'; if (typeof underground === 'number' && (!Number.isInteger(underground) || underground < 2 || underground > MAX_FLOOR)) throw new Error('階数上限を超えています。'); if (raw.level !== expected || raw.cellMeters !== 1 || ![1, 2, 4].includes(raw.division as number) || typeof raw.inherited !== 'boolean') throw new Error('間取りの階層・縮尺・分割が不正です。');
   const plan: Floorplan = { id: text(raw.id), level: expected as Floorplan['level'], cellMeters: 1, cols: integer(raw.cols, PLAN_MIN_SIZE, PLAN_MAX_SIZE), rows: integer(raw.rows, PLAN_MIN_SIZE, PLAN_MAX_SIZE), division: raw.division as Division, site: [], walkable: [], paint: {}, tracks: {}, stations: [], objects: [], floors: {}, rooms: [], walls: [], fixtures: [], entrances: [], inherited: raw.inherited };
   const max = plan.cols * plan.rows * plan.division ** 2;
@@ -113,19 +117,19 @@ export function parseFloorplan(value: unknown, underground: boolean | number = f
   for (const value of array(raw.objects, 100000)) {
     const item = object(value);
     if (item.kind !== 'furniture' && item.kind !== 'landscape' || item.writing !== 'horizontal' && item.writing !== 'vertical' || !validObjectColor(item.color)) throw new Error('設置物の設定が不正です。');
-    const local = item.labelSpace === 'local'; if (item.labelSpace !== undefined && !local) throw new Error('設置物の座標形式が不正です。');
-    const origin = readPoint(item.origin, plan, false, local), cells: CellKey[] = [];
+    if (item.labelSpace !== 'local') throw new Error('設置物の座標形式が不正です。');
+    const origin = readPoint(item.origin, plan, false, true), cells: CellKey[] = [];
     for (const value of array(item.cells, max)) {
       if (typeof value !== 'string' || !/^-?\d+,-?\d+$/.test(value)) throw new Error('設置物のセルが不正です。');
       const at = cell(value as CellKey); integer(at.x, -plan.cols * plan.division, plan.cols * plan.division); integer(at.y, -plan.rows * plan.division, plan.rows * plan.division); cells.push(value as CellKey);
     }
     const id = text(item.id); if (ids.has(id) || !cells.length || new Set(cells).size !== cells.length) throw new Error('設置物のID・形状が不正です。'); ids.add(id);
     if (item.paletteId !== undefined && (typeof item.paletteId !== 'string' || !item.paletteId)) throw new Error('家具のパレット参照が不正です。');
-    const result: PlanObject = { ...(typeof item.paletteId === 'string' ? { paletteId: item.paletteId } : {}), id, kind: item.kind, writing: item.writing, name: text(item.name), color: item.color, origin, cells, label: readObjectLabel(item.label, plan, local), labelSpace: 'local', fontSize: integer(item.fontSize, MIN_FONT_SIZE.floorplan, 72) };
-    if (local) normalizeObject(result, plan.division); else migrateLegacyObject(result, plan.division);
+    const result: PlanObject = { ...(typeof item.paletteId === 'string' ? { paletteId: item.paletteId } : {}), id, kind: item.kind, writing: item.writing, name: text(item.name), color: item.color, origin, cells, label: readObjectLabel(item.label, plan), labelSpace: 'local', fontSize: integer(item.fontSize, MIN_FONT_SIZE.floorplan, 72) };
+    normalizeObject(result, plan.division);
     plan.objects.push(result);
   }
-  const issue = stationsError(landscape(plan)); if (issue) throw new Error(issue);
+  if (validate) { const issue = stationsError(landscape(plan)); if (issue) throw new Error(issue); }
   for (const item of array(raw.entrances, 4)) {
     const e = object(item);
     plan.entrances.push({ id: text(e.id), number: integer(e.number, 1, 4) as 1 | 2 | 3 | 4, side: e.side as Edge, order: integer(e.order, 0, 3), x: e.x === null ? null : number(e.x, 0, plan.cols), y: e.y === null ? null : number(e.y, 0, plan.rows) });
@@ -136,8 +140,8 @@ export function parseFloorplan(value: unknown, underground: boolean | number = f
     plan.labels = [];
     for (const value of array(raw.labels, 100000)) { const label = object(value), cells: CellKey[] = []; for (const at of array(label.cells, max)) cells.push(readCell(at, plan)); const id = text(label.id); if (!cells.length || new Set(cells).size !== cells.length || ids.has(id)) throw new Error('名称範囲が不正です。'); ids.add(id); plan.labels.push({ ...readRangeAppearance(label), ...readWriting(label.writing), id, name: text(label.name), cells, label: readPoint(label.label, plan, false, true), fontSize: integer(label.fontSize, MIN_FONT_SIZE.floorplan, 72) }); }
   }
-  if (raw.upperFloors !== undefined) { plan.upperFloors = []; for (const item of array(raw.upperFloors, MAX_FLOOR - 1)) { const floor = object(item); if (typeof floor.level !== 'string' || !/^[0-9]+階$/.test(floor.level)) throw new Error('上層が不正です。'); plan.upperFloors.push(parseFloorplan(item, Number.parseInt(floor.level, 10))); } }
-  if (raw.basement !== undefined) plan.basement = parseFloorplan(raw.basement, true);
+  if (raw.upperFloors !== undefined) { plan.upperFloors = []; for (const item of array(raw.upperFloors, MAX_FLOOR - 1)) { const floor = object(item); if (typeof floor.level !== 'string' || !/^[0-9]+階$/.test(floor.level)) throw new Error('上層が不正です。'); plan.upperFloors.push(buildFloorplan(item, Number.parseInt(floor.level, 10), validate)); } }
+  if (raw.basement !== undefined) plan.basement = buildFloorplan(raw.basement, true, validate);
   if (raw.connections !== undefined) {
     plan.connections = [];
     for (const item of array(raw.connections, 100000)) {
@@ -154,7 +158,7 @@ export function parseFloorplan(value: unknown, underground: boolean | number = f
       if (ids.has(connection.id)) throw new Error('階層接続IDが重複しています。'); ids.add(connection.id); plan.connections.push(connection);
     }
   }
-  if (!underground) { validateLevels(plan); }
+  if (validate && !underground) { validateLevels(plan); }
   if (!underground && raw.buildings !== undefined) {
     plan.buildings = [];
     const buildingIds = new Set<string>();
@@ -176,14 +180,12 @@ export function parseFloorplan(value: unknown, underground: boolean | number = f
       plan.buildings.push({id,name:text(b.name),subtitle:b.subtitle,needsReview:b.needsReview,anchor:{x:number(anchor.x,0,plan.cols*plan.division),y:number(anchor.y,0,plan.rows*plan.division)},...(b.anchorWallId===undefined?{}:{anchorWallId:text(b.anchorWallId)}),label:{x:number(label.x,0,plan.cols*plan.division),y:number(label.y,0,plan.rows*plan.division)},fontSize:number(b.fontSize,4,72),selection:parsed});
     }
   }
-  restorePillarRoomRanges(plan);
-  validatePillars(plan);
+  if (validate) validatePillars(plan);
   return plan;
 }
 
-/** 名前位置を新形式では符号付き相対座標、旧形式では絶対座標として検証する。@param value 保存値 @param plan 間取り @param local 相対形式か @returns 検証済み位置 */
-function readObjectLabel(value: unknown, plan: Floorplan, local: boolean): GridPoint {
-  if (!local) return readPoint(value, plan, false, true);
+/** 名前位置を符号付き相対座標として検証する。@param value 保存値 @param plan 間取り @returns 検証済み位置 */
+function readObjectLabel(value: unknown, plan: Floorplan): GridPoint {
   const p = object(value), n = plan.division;
   const SX = number(p.SX, 0, n), SY = number(p.SY, 0, n); if (SX >= n || SY >= n) throw new Error('設置物の相対座標が不正です。');
   return { X: integer(p.X, -plan.cols, plan.cols), Y: integer(p.Y, -plan.rows, plan.rows), SX, SY };

@@ -2,7 +2,7 @@
 
 当時の計画・完了実績・計測結果を保持する。現在の機能仕様は[仕様一覧](../specs/README.md)を参照する。
 
-Phase.8とPhase.9の間取り移行の計画・完了記録は[移行資料](../migration/roadmap.md#phase8)に置く。Phase.9は利用者の完了指定により完了した。
+Phase.8とPhase.9のデータ移行は[移行資料](../migration/roadmap.md)に記録する。Phase.10のセーブデータ形式・読み込み改善の実装実績は[開発フェーズ記録](roadmap.md)に追記した。Phase.8〜10は完了済み。
 
 [文書全体の入口](../README.md)
 

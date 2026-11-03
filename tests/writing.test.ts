@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createDocument, addFacility } from '../src/features/map/document.ts';
 import { createFloorplan } from '../src/features/floorplan/document.ts';
-import { parseDocument } from '../src/features/persistence/files.ts';
+import { parseMapModel } from '../src/features/persistence/files.ts';
 import { drawLabel } from '../src/features/canvas/render.ts';
 import { point } from '../src/utils/grid.ts';
 
@@ -12,13 +12,13 @@ function persistence(): void {
   doc.labels.push({ id: 'label', name: '街道', writing: 'vertical', fontSize: 18, label: point(4, 4, 4), cells: ['4,4'] });
   const plan = createFloorplan(doc, facility, false); facility.floorplan = plan; plan.entrances = [];
   plan.labels = structuredClone(doc.labels); plan.rooms.push({ id: 'room', name: '部屋', writing: 'vertical', cells: ['4,4'] });
-  assert.deepEqual(parseDocument(JSON.stringify(doc)), doc);
+  assert.deepEqual(parseMapModel(JSON.stringify(doc)), doc);
   for (const target of [facility, doc.labels[0], plan.labels[0], plan.rooms[0]]) {
     const before = target.writing;
     Object.assign(target, { writing: 'invalid' }); assert.throws(read); target.writing = before;
   }
   /** 現在の文書を検証する。@param なし @returns なし */
-  function read(): void { parseDocument(JSON.stringify(doc)); }
+  function read(): void { parseMapModel(JSON.stringify(doc)); }
 }
 test('名称の文字方向は地域・間取り・部屋で保存され、不正値を拒否', persistence);
 

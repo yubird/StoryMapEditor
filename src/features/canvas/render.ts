@@ -30,14 +30,23 @@ function ellipsis(ctx: CanvasRenderingContext2D, text: string, maxWidth: number)
   const chars = Array.from(text); while (chars.length && ctx.measureText(chars.join('') + '…').width > maxWidth) chars.pop();
   return chars.join('') + '…';
 }
-/** 中央基準のラベルを描く。@param ctx 描画先 @param name 名称 @param p 表示点 @param fontSize サイズ @param b 表示範囲 @param doc マップ @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @param writing 文字方向 @param subtitle 次行の補足 @param overflow 全文を範囲外へ表示するか @param fitSubtitle 補足が表示範囲内に収まる場合だけ描くか @returns なし */
-export function drawLabel(ctx: CanvasRenderingContext2D, name: string, p: GridPoint, fontSize: number, b: Bounds, doc: Pick<MapDocument, 'division'>, scale: number, ox: number, oy: number, writing?: Writing, subtitle?: string, overflow = false, fitSubtitle = false): void {
-  if (!name || scaledPixels(fontSize, scale) < CANVAS_METRICS.text.minVisiblePx) return;
-  const at = position(p, doc.division), step = scale / doc.division;
-  ctx.font = `500 ${scaledPixels(fontSize, scale)}px system-ui, sans-serif`;
-  const size = scaledPixels(fontSize, scale), available = Math.max(0, (writing === 'vertical' ? b.height : b.width) * step - CANVAS_METRICS.text.paddingPx);
+/** 名称本文の表示文字と画面上の範囲を求める。@param ctx 文字計測先 @param name 名称 @param p 表示点 @param fontSize 文字サイズ @param b 表示範囲 @param doc 分割数 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @param writing 文字方向 @param overflow 全文表示か @returns 表示範囲と描画設定、非表示ならnull */
+export function labelLayout(ctx: CanvasRenderingContext2D, name: string, p: GridPoint, fontSize: number, b: Bounds, doc: Pick<MapDocument, 'division'>, scale: number, ox: number, oy: number, writing?: Writing, overflow = false): { text: string; size: number; available: number; x: number; y: number; width: number; height: number } | null {
+  if (!name || scaledPixels(fontSize, scale) < CANVAS_METRICS.text.minVisiblePx) return null;
+  const at = position(p, doc.division), step = scale / doc.division, size = scaledPixels(fontSize, scale);
+  const available = Math.max(0, (writing === 'vertical' ? b.height : b.width) * step - CANVAS_METRICS.text.paddingPx);
+  ctx.save(); ctx.font = `500 ${size}px system-ui, sans-serif`;
   let text = overflow ? name : ellipsis(ctx, name, available);
   if (!overflow && writing === 'vertical') { const chars = Array.from(name), count = Math.floor(available / size); text = chars.length <= count ? name : count > 0 ? chars.slice(0, count - 1).join('') + '…' : ''; }
+  const width = writing === 'vertical' ? size : ctx.measureText(text).width, height = writing === 'vertical' ? Array.from(text).length * size : size;
+  ctx.restore();
+  return { text, size, available, x: ox + at.x * step, y: oy + at.y * step, width, height };
+}
+/** 中央基準のラベルを描く。@param ctx 描画先 @param name 名称 @param p 表示点 @param fontSize サイズ @param b 表示範囲 @param doc マップ @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @param writing 文字方向 @param subtitle 次行の補足 @param overflow 全文を範囲外へ表示するか @param fitSubtitle 補足が表示範囲内に収まる場合だけ描くか @returns なし */
+export function drawLabel(ctx: CanvasRenderingContext2D, name: string, p: GridPoint, fontSize: number, b: Bounds, doc: Pick<MapDocument, 'division'>, scale: number, ox: number, oy: number, writing?: Writing, subtitle?: string, overflow = false, fitSubtitle = false): void {
+  const layout = labelLayout(ctx, name, p, fontSize, b, doc, scale, ox, oy, writing, overflow); if (!layout) return;
+  const { text, size, available } = layout, at = position(p, doc.division), step = scale / doc.division;
+  ctx.font = `500 ${size}px system-ui, sans-serif`;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.lineWidth = CANVAS_METRICS.stroke.textPx; ctx.strokeStyle = '#ffffffcc'; ctx.fillStyle = '#242722';
   drawNameText(ctx, text, ox + at.x * step, oy + at.y * step, size, writing);

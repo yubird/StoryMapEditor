@@ -2,7 +2,8 @@ import { performance } from 'node:perf_hooks';
 import { createDocument, addFacility, addEdge, changeDivision } from '../src/features/map/document.ts';
 import { createFloorplan } from '../src/features/floorplan/document.ts';
 import { MapBlocks } from '../src/features/canvas/map-blocks.ts';
-import { encodeProject, decodeProject } from '../src/features/persistence/project-file.ts';
+import { encodePackage } from '../src/features/persistence/package-file.ts';
+import { readPackageModel } from './package-model.mts';
 import { History } from '../src/features/history/history.ts';
 import { key, point } from '../src/utils/grid.ts';
 
@@ -24,8 +25,8 @@ async function benchmark(): Promise<object> {
   start = performance.now(); const before = structuredClone(doc), snapshotMs = performance.now() - start, ledger = new History(); for (const at of ['0,0', '1,0', '0,1', '1,1'] as const) doc.paint[at] = 'gravel';
   start = performance.now(); ledger.record(before, doc); const recordMs = performance.now() - start;
   start = performance.now(); const undo = ledger.undo(doc), undoMs = performance.now() - start; start = performance.now(); ledger.redo(undo); const redoMs = performance.now() - start;
-  start = performance.now(); const file = await encodeProject(doc), saveMs = performance.now() - start;
-  start = performance.now(); const loaded = await decodeProject(file), loadMs = performance.now() - start;
+  start = performance.now(); const file = await encodePackage(doc, new Map()), saveMs = performance.now() - start;
+  start = performance.now(); const loaded = await readPackageModel(file), loadMs = performance.now() - start;
   start = performance.now(); const coarse = changeDivision(doc, 2), resampleMs = performance.now() - start;
   start = performance.now(); addEdge(coarse, 'left', 1); const addEdgeMs = performance.now() - start;
   if (loaded.paint['0,0'] !== 'gravel' || undo.paint['0,0'] !== 'forest') throw new Error('ベンチマークの復元検証が失敗しました。');

@@ -6,7 +6,7 @@ import { makeObject, objectsOverlap, objectPlacementError } from '../src/feature
 import { snapObject } from '../src/features/placed-assets/object-snap.ts';
 import { objectOverlapsWall } from '../src/features/placed-assets/object-wall-snap.ts';
 import { CANVAS_METRICS } from '../src/features/canvas/metrics.ts';
-import { parseDocument } from '../src/features/persistence/files.ts';
+import { parseMapModel } from '../src/features/persistence/files.ts';
 import { point, position, rectangle } from '../src/utils/grid.ts';
 import type { Division } from '../src/models/map.ts';
 
@@ -40,7 +40,7 @@ function wallsAndPersistence(): void {
   for (const kind of ['furniture','landscape'] as const) {
     const {doc,plan}=setup(kind),target=makeObject(kind,3,3,4);target.origin=point(12.375,12.375,4);plan.objects.push(target);
     plan.walls=[{id:'left',kind:'wall',start:point(12,8,4),end:point(12,24,4)},{id:'top',kind:'wall',start:point(8,12,4),end:point(28,12,4)}];
-    const item=makeObject(kind,4,3,4),snapped=snapObject(plan,item,96);assert.deepEqual(position(snapped.origin,4),{x:16.375,y:12.375});assert.equal(objectOverlapsWall(plan,snapped),false);plan.objects.push(snapped);assert.deepEqual(parseDocument(JSON.stringify(doc)),doc);
+    const item=makeObject(kind,4,3,4),snapped=snapObject(plan,item,96);assert.deepEqual(position(snapped.origin,4),{x:16.375,y:12.375});assert.equal(objectOverlapsWall(plan,snapped),false);plan.objects.push(snapped);assert.deepEqual(parseMapModel(JSON.stringify(doc)),doc);
   }
 }
 test('壁と設置物の同時吸着、配置条件、保存往復を維持する',wallsAndPersistence);

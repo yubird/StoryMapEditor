@@ -1,6 +1,6 @@
 import { selectFacility, enterFloorplan } from './helpers/canvas.ts';
 import { test, expect, type Page } from '@playwright/test';
-import { gzipSync } from 'node:zlib';
+import { encodeFixture } from './helpers/package-codec.ts';
 import { createDocument, addFacility } from '../src/features/map/document.ts';
 import { createFloorplan } from '../src/features/floorplan/document.ts';
 import { makeObject } from '../src/features/placed-assets/objects.ts';
@@ -9,7 +9,7 @@ import { key, rectangle } from '../src/utils/grid.ts';
 
 /** 文書を読み込む。@param page 画面 @param doc 文書 @returns 完了 */
 async function load(page: Page, doc: MapDocument): Promise<void> {
-  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'resize.storymap', mimeType: 'application/x-storymap', buffer: gzipSync(JSON.stringify(doc)) });
+  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'resize.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(doc)) });
   await expect(page.locator('#status')).toContainText('読み込みました');
 }
 /** アンカーを操作中に表示し、確定後に消えることを確認する。@param page 画面 @param inclusive セル中心まで広げる操作か @returns 完了 */

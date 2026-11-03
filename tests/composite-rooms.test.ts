@@ -1,12 +1,13 @@
 import { roomLabelPosition, normalizeRoomLabels } from '../src/features/floorplan/room-label.ts';
-import { encodeProject, decodeProject } from '../src/features/persistence/project-file.ts';
+import { encodePackage } from '../src/features/persistence/package-file.ts';
+import { readPackageModel } from './helpers/package.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createDocument, addFacility } from '../src/features/map/document.ts';
 import { createFloorplan, makeFixture, fixtureOffsets } from '../src/features/floorplan/document.ts';
 import { detectRoom, selectRoomCells, registerRoomCells, roomMatches } from '../src/features/floorplan/rooms.ts';
 import { placeRegisteredRoom } from '../src/features/floorplan/room-placement.ts';
-import { parseDocument } from '../src/features/persistence/files.ts';
+import { parseMapModel } from '../src/features/persistence/files.ts';
 import { point, position } from '../src/utils/grid.ts';
 
 /** 寝室と押入れ、独立した隣室を持つ間取りを作る。@param なし @returns 文書と各閉塞空間 */
@@ -41,10 +42,10 @@ function composite():void{
     assert.equal(result.plan.fixtures.length,copy?2:1);
     const fixture=result.plan.fixtures.at(-1)!;assert.deepEqual(fixtureOffsets(fixture,4),fixtureOffsets(plan.fixtures[0],4));
     let internal=false;for(const wall of result.plan.walls)if(fixture.parentId===wall.id){assert.equal(wall.start.Y,6);internal=true;}assert.ok(internal);
-    const next=structuredClone(doc);next.facilities[0].floorplan=result.plan;assert.deepEqual(parseDocument(JSON.stringify(next)),next);
+    const next=structuredClone(doc);next.facilities[0].floorplan=result.plan;assert.deepEqual(parseMapModel(JSON.stringify(next)),next);
   }
   const onlyBedroom=registerRoomCells(plan,bedroom,'寝室',room.id,'');assert.equal(onlyBedroom.id,room.id);assert.equal(onlyBedroom.subtitle,'');assert.equal(onlyBedroom.cells.length,96);
-  registerRoomCells(plan,[...bedroom,...closet],'寝室',room.id,'収納付き');assert.equal(plan.rooms.length,1);assert.deepEqual(parseDocument(JSON.stringify(doc)),doc);
+  registerRoomCells(plan,[...bedroom,...closet],'寝室',room.id,'収納付き');assert.equal(plan.rooms.length,1);assert.deepEqual(parseMapModel(JSON.stringify(doc)),doc);
 }
 /** 重複する別部屋、部分セル、開放範囲を拒否し、内部仕切りの撤去は許可する。@param なし @returns なし */
 function rejection():void{
@@ -65,10 +66,10 @@ async function normalizeLabels():Promise<void>{
   const {doc,plan,bedroom,closet}=setup(),room=registerRoomCells(plan,[...bedroom,...closet],'寝室');
   assert.deepEqual(roomLabelPosition(room,4),{x:10,y:10});
   room.label=point(10.75,11.25,4);room.fontSize=42;
-  const before=structuredClone(doc),saved=await decodeProject(await encodeProject(doc));
+  const before=structuredClone(doc),saved=await readPackageModel(await encodePackage(doc, new Map()));
   assert.deepEqual(position(saved.facilities[0].floorplan!.rooms[0].label!,4),{x:10.75,y:11.25});
   assert.equal(saved.facilities[0].floorplan!.rooms[0].fontSize,42);assert.deepEqual(doc,before);
-  assert.deepEqual(await decodeProject(await encodeProject(saved)),saved);
+  assert.deepEqual(await readPackageModel(await encodePackage(saved, new Map())),saved);
   const nested=structuredClone(plan);nested.basement={...structuredClone(plan),level:'地下1階'};nested.upperFloors=[{...structuredClone(plan),level:'2階'}];
   const normalized=normalizeRoomLabels(nested);
   for(const floor of [normalized,normalized.basement!,normalized.upperFloors![0]])assert.deepEqual(position(floor.rooms[0].label!,4),{x:10.75,y:11.25});

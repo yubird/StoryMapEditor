@@ -33,7 +33,7 @@ release/StoryMapEditor-darwin-arm64/StoryMapEditor.app
 
 ## 保存と出力
 
-再編集用ファイルは `.storymap`（UTF-8 JSONのgzip圧縮）。平文JSONはファイル読み込みの対象にしない。文書ルートの `version: 4` を受理する。同じ文書版内にはパレット・設置物の名称座標・柱を含む部屋・階層接続等の個別互換処理がある。旧建具の一時変換は撤去済み。対応範囲と保存時の正規化は[保存仕様](docs/specs/persistence.md)を参照する。
+再編集用ファイルは `.smepkg`（JSON群をZIPのDEFLATEで圧縮）。新規マップも同形式で保存する。旧 `.storymap v4` の読み込み・保存と変換ツールは廃止済み。形式番号・検証・保存時の正規化は[保存仕様](docs/specs/persistence.md)を参照する。
 
 PNGは再編集用データと分けて出力する。地域では全体・指定範囲・詳細分割ZIP、間取りでは表示中の階のPNGを扱う。表示倍率は図面上の寸法とは独立する。
 

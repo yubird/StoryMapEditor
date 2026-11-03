@@ -1,7 +1,7 @@
 import { installConnection } from '../src/features/floorplan/levels.ts';
-import { parseDocument } from '../src/features/persistence/files.ts';
+import { parseMapModel } from '../src/features/persistence/files.ts';
 import {test,expect,type Page} from '@playwright/test';
-import {gzipSync,gunzipSync} from 'node:zlib';
+import {encodeFixture,decodeFixture} from './helpers/package-codec.ts';
 import {readFile} from 'node:fs/promises';
 import {createDocument,addFacility} from '../src/features/map/document.ts';
 import {makeFixture,createFloorplan} from '../src/features/floorplan/document.ts';
@@ -11,9 +11,9 @@ import type {MapDocument} from '../src/models/map.ts';
 /** 全面床の検証データ。@param なし @returns 文書 */
 function documentWithFloor(){const doc=createDocument(),facility=addFacility(doc,2,2),plan=createFloorplan(doc,facility,false);facility.floorplan=plan;plan.entrances=[];plan.site=rectangle({x:0,y:0},{x:63,y:63});for(const at of plan.site)plan.floors[at]='wood';return doc;}
 /** 読み込み間取りを開く。@param page 画面 @param doc 文書 @returns 完了 */
-async function open(page:Page,doc:MapDocument):Promise<void>{await page.goto('/');await page.locator('#file').setInputFiles({name:'connection.storymap',mimeType:'application/x-storymap',buffer:gzipSync(JSON.stringify(doc))});await expect(page.locator('#status')).toContainText('読み込みました');await selectFacility(page,doc.facilities[0],doc.division);await enterFloorplan(page);}
+async function open(page:Page,doc:MapDocument):Promise<void>{await page.goto('/');await page.locator('#file').setInputFiles({name:'connection.smepkg',mimeType:'application/x-smepkg',buffer:encodeFixture(JSON.stringify(doc))});await expect(page.locator('#status')).toContainText('読み込みました');await selectFacility(page,doc.facilities[0],doc.division);await enterFloorplan(page);}
 /** 保存文書。@param page 画面 @returns 文書 */
-async function saved(page:Page):Promise<MapDocument>{const wait=page.waitForEvent('download');await page.getByRole('button',{name:'保存',exact:true}).click();const file=await wait;return JSON.parse(gunzipSync(await readFile((await file.path())!)).toString());}
+async function saved(page:Page):Promise<MapDocument>{const wait=page.waitForEvent('download');await page.getByRole('button',{name:'保存',exact:true}).click();const file=await wait;return JSON.parse(decodeFixture(await readFile((await file.path())!)).toString());}
 /** 基準セルでドラッグ。@param page 画面 @param a 始点 @param b 終点 @returns 完了 */
 async function drag(page:Page,a:number[],b:number[]):Promise<void>{const from=await canvasPoint(page,{x:a[0],y:a[1]}),to=await canvasPoint(page,{x:b[0],y:b[1]}),box=(await page.locator('#map-canvas').boundingBox())!;await page.mouse.move(box.x+from.x,box.y+from.y);await page.mouse.down();await page.mouse.move(box.x+to.x,box.y+to.y,{steps:8});await page.mouse.up();}
 /** 分割位置で階段をドラッグ配置し幅・踊り場・通常移動・保存を検証。@param fixture 画面 @returns 完了 */
@@ -24,7 +24,7 @@ async function ladders({page}:{page:Page}):Promise<void>{const doc=documentWithF
 test('梯子は壁面ドラッグで設置し壁沿い移動と親壁削除の取消・階層確認・Undoに対応',ladders);
 
 /** 旧階段入りデータを開き、新階段を追加して再保存できる。@param fixture 画面 @returns 完了 */
-async function legacyMixed({page}:{page:Page}):Promise<void>{const doc=documentWithFloor();installConnection(doc.facilities[0].floorplan!,{id:'old-stairs',kind:'stairs',stairKind:'standard',width:1,sourceLevel:1,target:0,direction:'right',origin:{x:8,y:8},previousFloors:{}});await open(page,doc);await page.getByRole('button',{name:'階段を置く',exact:true}).click();await page.getByRole('button',{name:'上層へ',exact:true}).click();await drag(page,[2.25,3.25],[4.25,3.25]);await page.getByRole('button',{name:'設置を確定',exact:true}).click();const result=await saved(page);expect(result.facilities[0].floorplan!.connections).toHaveLength(2);expect(parseDocument(JSON.stringify(result)).facilities[0].floorplan!.connections).toHaveLength(2);await open(page,result);expect((await saved(page)).facilities[0].floorplan!.connections).toHaveLength(2);}
+async function legacyMixed({page}:{page:Page}):Promise<void>{const doc=documentWithFloor();installConnection(doc.facilities[0].floorplan!,{id:'old-stairs',kind:'stairs',stairKind:'standard',width:1,sourceLevel:1,target:0,direction:'right',origin:{x:8,y:8},previousFloors:{}});await open(page,doc);await page.getByRole('button',{name:'階段を置く',exact:true}).click();await page.getByRole('button',{name:'上層へ',exact:true}).click();await drag(page,[2.25,3.25],[4.25,3.25]);await page.getByRole('button',{name:'設置を確定',exact:true}).click();const result=await saved(page);expect(result.facilities[0].floorplan!.connections).toHaveLength(2);expect(parseMapModel(JSON.stringify(result)).facilities[0].floorplan!.connections).toHaveLength(2);await open(page,result);expect((await saved(page)).facilities[0].floorplan!.connections).toHaveLength(2);}
 test('旧階段データは新階段と混在して開く・追加・保存・再読込ができる',legacyMixed);
 
 /** 左・上向きでもドラッグ開始を初期幅中央として保存する。@param fixture 画面 @returns 完了 */
@@ -52,7 +52,7 @@ async function basementExitEditing({page}:{page:Page}):Promise<void>{
  await page.getByRole('button',{name:'壁を描く',exact:true}).click();await drag(page,[6,4],[7,4]);await drag(page,[7,4],[7,5]);await drag(page,[6,5],[7,5]);result=await saved(page);expect(result.facilities[0].floorplan!.basement!.walls).toHaveLength(3);
  await drag(page,[6.5,4],[6.5,5]);await expect(page.locator('#toast')).toContainText('重な');expect((await saved(page)).facilities[0].floorplan!.basement!.walls).toHaveLength(3);
  await page.getByRole('button',{name:'戻す',exact:true}).click();expect((await saved(page)).facilities[0].floorplan!.basement!.walls).toHaveLength(2);await page.getByRole('button',{name:'やり直す',exact:true}).click();
- result=await saved(page);expect(parseDocument(JSON.stringify(result)).facilities[0].floorplan!.basement!.floors).toEqual(result.facilities[0].floorplan!.basement!.floors);await open(page,result);expect((await saved(page)).facilities[0].floorplan!.basement!.walls).toHaveLength(3);
+ result=await saved(page);expect(parseMapModel(JSON.stringify(result)).facilities[0].floorplan!.basement!.floors).toEqual(result.facilities[0].floorplan!.basement!.floors);await open(page,result);expect((await saved(page)).facilities[0].floorplan!.basement!.walls).toHaveLength(3);
 }
 test('地下階段出口に床と外周壁を配置し内部壁を拒否・保存と履歴',basementExitEditing);
 

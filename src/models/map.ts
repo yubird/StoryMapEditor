@@ -1,5 +1,3 @@
-/** 現在の保存形式。名前付きパレット追加前の同版データは旧色を破棄して読み込む。 */
-export const DOCUMENT_VERSION = 4;
 import type { Floorplan } from '../features/floorplan/model.ts';
 
 export type Division = 1 | 2 | 4;
@@ -17,6 +15,10 @@ export interface Facility {
   fillColor?: string;
   writing?: Writing;
   floorplan?: Floorplan;
+  /** パッケージ内の間取りへの参照。未表示の間取り本体は保持しない。 */
+  floorplanId?: string;
+  /** 未表示の間取り内の家具名。保存元の軽量索引から復元する。 */
+  floorplanFurnitureNames?: string[];
   id: string;
   kind: 'facility' | 'station';
   name: string;
@@ -45,7 +47,6 @@ export interface MapViewport { zoom: number; left: number; top: number }
 export interface MapDocument {
   viewport?: MapViewport;
   palettes: import('../features/palette/palette.ts').Palettes;
-  version: typeof DOCUMENT_VERSION;
   name: string;
   cols: number;
   rows: number;

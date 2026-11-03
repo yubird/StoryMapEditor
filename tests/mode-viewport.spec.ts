@@ -1,6 +1,6 @@
 import { selectFacility } from './helpers/canvas.ts';
 import { test, expect, type Page } from '@playwright/test';
-import { gzipSync } from 'node:zlib';
+import { encodeFixture } from './helpers/package-codec.ts';
 import { createDocument, addFacility } from '../src/features/map/document.ts';
 import { createFloorplan } from '../src/features/floorplan/document.ts';
 import { refreshPlanEntrances } from '../src/features/floorplan/entrances.ts';
@@ -25,7 +25,7 @@ async function roundtrip({ page }: { page: Page }): Promise<void> {
   facility.name = '長船屋'; facility.floorplan = plan; plan.cols = 128; plan.rows = 128;
   plan.site = rectangle({ x: 280, y: 280 }, { x: 399, y: 399 }); refreshPlanEntrances(plan);
   const entrance = plan.entrances[0]; expect(entrance.number).toBe(1); expect(entrance.x).not.toBeNull();
-  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'viewport.storymap', mimeType: 'application/x-storymap', buffer: gzipSync(JSON.stringify(doc)) }); await expect(page.locator('#status')).toContainText('読み込みました');
+  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'viewport.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(doc)) }); await expect(page.locator('#status')).toContainText('読み込みました');
   await page.getByRole('button', { name: '拡大', exact: true }).click(); await page.locator('#stage').evaluate(pan); const original = await scroll(page); await expect(page.locator('#zoom')).toHaveText('125%');
   for (let i = 0; i < 2; i++) {
     const x = VIEW_MARGIN + 32 + 20.5 * 40 - original.left, y = VIEW_MARGIN + 32 + 20.5 * 40 - original.top;
@@ -45,7 +45,7 @@ async function historyBoundary({ page }: { page: Page }): Promise<void> {
   facility.id = 'boundary'; facility.floorplan = createFloorplan(doc, facility, false); facility.floorplan.entrances = [];
   facility.floorplan.site = rectangle({ x: 0, y: 0 }, { x: 63, y: 63 });
   await page.goto('/');
-  await page.locator('#file').setInputFiles({ name: 'boundary.storymap', mimeType: 'application/x-storymap', buffer: gzipSync(JSON.stringify(doc)) });
+  await page.locator('#file').setInputFiles({ name: 'boundary.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(doc)) });
   await expect(page.locator('#status')).toContainText('読み込みました');
   await page.getByRole('button', { name: '土', exact: true }).click();
   await page.locator('#map-canvas').click({ position: { x: 100, y: 100 } });
@@ -66,12 +66,15 @@ async function historyBoundary({ page }: { page: Page }): Promise<void> {
   await expect(page.locator('#undo')).toBeDisabled(); await expect(page.locator('#redo')).toBeEnabled();
   // キーボードから追加でUndoしても地域の履歴には届かない。
   await page.keyboard.press('ControlOrMeta+z'); await expect(page.locator('#redo')).toBeEnabled();
+  // 未保存変更が残る状態で、戻る確認の取消と履歴境界を確認する。
+  await page.locator('#redo').click(); await expect(page.locator('#undo')).toBeEnabled();
   await page.locator('[data-action=map-back]').click();
-  await expect(page.getByRole('dialog')).toContainText('履歴は破棄されます');
+  await expect(page.getByRole('dialog')).toContainText('間取りの編集を保存しますか');
   await page.keyboard.press('Escape');
-  await expect(page.locator('#map-name')).toContainText('1階'); await expect(page.locator('#redo')).toBeEnabled();
+  await expect(page.locator('#map-name')).toContainText('1階'); await expect(page.locator('#undo')).toBeEnabled();
   await page.locator('[data-action=map-back]').click();
-  await page.getByRole('button', { name: '履歴を破棄して切り替える', exact: true }).click();
+  await page.getByRole('dialog').getByRole('combobox', { name: '地域マップへ戻る前の操作' }).selectOption('変更を破棄して戻る');
+  await page.getByRole('button', { name: '実行', exact: true }).click();
   await expect(page.locator('#undo')).toBeDisabled(); await expect(page.locator('#redo')).toBeDisabled();
   await page.getByRole('button', { name: '土', exact: true }).click();
   await page.locator('#map-canvas').click({ position: { x: 200, y: 100 } });

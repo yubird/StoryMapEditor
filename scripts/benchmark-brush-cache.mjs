@@ -1,8 +1,8 @@
 import {createServer} from 'vite';
 import {chromium} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
-import {gunzipSync} from 'node:zlib';
-const doc=JSON.parse(gunzipSync(await readFile(new URL('../migration/phase-8/output/okayama/岡山城下.storymap',import.meta.url))).toString());
+import { readPackageModel } from './package-model.mts';
+const doc=await readPackageModel(new Blob([await readFile(new URL('../migration/phase-10/岡山城下.smepkg',import.meta.url))]));
 let plan;for(const facility of doc.facilities)if(facility.id==='okayama-gakusha')plan=facility.floorplan;if(!plan)throw new Error('学舎1Fがありません。');
 const server=await createServer({server:{host:'127.0.0.1',port:5176,strictPort:true}});await server.listen();let browser;
 try{browser=await chromium.launch({executablePath:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'});const page=await browser.newPage();await page.goto('http://127.0.0.1:5176');console.log(JSON.stringify(await page.evaluate(measure,plan),null,2));}

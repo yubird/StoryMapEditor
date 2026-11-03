@@ -1,3 +1,5 @@
+import { PackageValidation, type ValidationState } from '../features/persistence/package-validation.ts';
+import { renderPlanValidation } from '../features/map/plan-validation.ts';
 import { validateFixedDivision } from '../features/persistence/files.ts';
 import type {PlanPillar} from '../features/floorplan/pillars.ts';
 import { normalizeFurnitureNames } from '../features/placed-assets/name-history.ts';
@@ -28,7 +30,7 @@ import { importPaletteSet } from '../features/palette/file.ts';
 import { PaletteEditor } from '../features/palette/editor.ts';
 import { enclosedFill, fillBoundary, filledShape, blankFillBoundary } from '../features/brush/fill.ts';
 import { renderPalette } from '../features/palette/panel.ts';
-import { applyPalette, replacePalette, paletteColor, paletteField, type ColoredItem } from '../features/palette/palette.ts';
+import { applyPalette, replacePalette, paletteColor, paletteField, syncPaletteColors, type ColoredItem } from '../features/palette/palette.ts';
 import { BrushLineTool, type LineBrushContext } from '../features/brush/line-tool.ts';
 import { rangeAppearanceFields, rangeAppearanceValues } from '../features/labels/appearance.ts';
 import { drawNameAnchor, rectangularName, resizeNameRange } from '../features/labels/resize.ts';
@@ -64,7 +66,8 @@ import { bounds, cell, center, columnName, key, point, position, rectangle } fro
 import { addEdge, addFacility, connectedPaint, createDocument, facilityCells, recenterFacility } from '../features/map/document.ts';
 import { History } from '../features/history/history.ts';
 import { drawDocument, drawRulers, outline, reuseMapRendering } from '../features/canvas/render.ts';
-import { encodeProject, decodeProject, PROJECT_EXTENSION } from '../features/persistence/project-file.ts';
+import { PackageStore } from '../features/persistence/package-store.ts';
+import { encodePackage, loadPackageFloorplan, packageFloorplanIds, packageMapDocument, unloadPackageFloorplan } from '../features/persistence/package-file.ts';
 import { download } from '../features/persistence/files.ts';
 import { addEntrance, nearestEntrance } from '../features/placed-assets/entrances.ts';
 import { paintStairs } from '../features/brush/stairs.ts';
@@ -105,7 +108,7 @@ document.querySelector('#app')!.innerHTML = `
     </aside>
   </main>
   <footer class="status"><span id="status">地域マップを作成して編集できます</span><span id="coordinates">左上原点 · X → / Y ↓</span></footer>
-</div><dialog id="loading-dialog" aria-labelledby="loading-message" aria-describedby="loading-detail" aria-busy="true"><div class="loading-content"><div class="loading-spinner" aria-hidden="true"></div><div><p id="loading-message" role="status">読み込んでいます…</p><p id="loading-detail">マップを開く準備をしています</p></div></div></dialog><div id="direction-tooltip" class="direction-tooltip" role="tooltip" hidden></div><div id="toast" class="toast" role="status" hidden></div><menu id="context" class="context" hidden></menu><input type="file" id="file" accept=".storymap" hidden />`;
+</div><dialog id="loading-dialog" aria-labelledby="loading-message" aria-describedby="loading-detail" aria-busy="true"><div class="loading-content"><div class="loading-spinner" aria-hidden="true"></div><div><p id="loading-message" role="status">読み込んでいます…</p><p id="loading-detail">マップを開く準備をしています</p></div></div></dialog><div id="direction-tooltip" class="direction-tooltip" role="tooltip" hidden></div><div id="toast" class="toast" role="status" hidden></div><menu id="context" class="context" hidden></menu><input type="file" id="file" accept=".smepkg" hidden />`;
 
 type Selection = TerrainSelection | { kind: 'multiple'; ids: string[] } | { kind: 'facility' | 'label' | 'direction'; id: string } | LineSelection | { kind: 'all' } | null;
 type Gesture = { placement?: PlacementCheck; mode: 'paint' | 'range' | 'stairs-range' | 'move' | 'resize' | 'label' | 'name-move' | 'name-resize' | 'shape' | 'entrance' | 'direction'; start: Cell; last: Cell; before: MapDocument; target?: string; entranceIndex?: number; initial?: Facility | NameRange; invalid?: string; fine: boolean; erase: boolean };
@@ -116,6 +119,13 @@ class Editor {
   private route = new RouteSession();
   private loading = false;
   private saving = false;
+  private packageStore: PackageStore | null = null;
+  private packageValidation = new Map<PackageStore, PackageValidation>();
+  private packageIds = new Map<string, string>();
+  private packageSources = new Map<string, PackageStore>();
+  private modeBaseline: string | null = null;
+  private modeBaselineDirty = false;
+  private switchingMode = false;
   private canvas = element<HTMLCanvasElement>('#map-canvas');
   private stage = element('#stage');
   private extent = element('#extent');
@@ -286,7 +296,7 @@ class Editor {
   private async runCommand(action: EditorCommand): Promise<void> {
     if(this.floorplan.buildingReview){this.syncCommandState();return;}
     if (this.tool === 'route' && ['undo','redo','paste','new','open'].includes(action)) this.endRoute();
-    if (this.saving && ['new','open','save','save-as'].includes(action)) return;
+    if (this.saving || this.loading || this.switchingMode) return;
     if (document.querySelector('dialog[open]')) return;
     if(action==='adjacent-walls'){if(this.floorplan.plan()){this.floorplan.showAdjacentWalls=!this.floorplan.showAdjacentWalls;this.update();}return;}
     if(action==='building-names'){this.floorplan.showBuildingNames=!this.floorplan.showBuildingNames;this.update();return;}
@@ -294,7 +304,7 @@ class Editor {
     if (action === 'open') { element<HTMLInputElement>('#file').value = ''; element('#file').click(); return; }
     if (!this.created) return;
     if (action === 'palette') { await this.editColorPalette(); return; }
-    if (action === 'copy') { this.copyPlaced(); return; }
+    if (action === 'copy') { await this.copyPlaced(); return; }
     if (action === 'paste') { if (!this.canPaste()) return; this.cancelGesture(); this.pastePending = true; this.canvas.focus(); this.message('貼り付け先をクリックしてください。Escapeで取消。'); this.syncCommandState();this.requestRender(); return; }
     if (action === 'select-all') {
       this.cancelGesture(); window.getSelection()?.removeAllRanges(); this.canvas.focus(); this.editingFacility = null; this.nameCells.clear(); this.selection = null;
@@ -322,8 +332,19 @@ class Editor {
     if (plan) { if(selected?.kind==='pillar')for(const item of plan.pillars??[])if(item.id===selected.id)return item; if (selected?.kind === 'object') for (const item of plan.objects) { if (item.id === selected.id) return item; } if (selected?.kind === 'station') for (const item of plan.stations) { if (item.id === selected.id) return item; } return undefined; }
     if (this.selection?.kind === 'facility') for (const item of this.doc.facilities) if (item.id === this.selection.id) return item; return undefined;
   }
-  /** 対象を文書とは独立したアプリ内クリップボードへ保存する。@param なし @returns なし */
-  private copyPlaced(): void { this.cancelGesture(); const item = this.copyTarget(); if (!item) return; const plan = this.floorplan.plan(); this.copied = { item: structuredClone(item), division: plan?.division ?? this.doc.division, meters: plan ? 1 : this.doc.cellMeters, mode: plan ? 'plan' : 'map' }; this.message(`「${'name'in item?item.name:'柱'}」をコピーしました。ペーストで配置先を指定できます。`); this.syncCommandState(); }
+  /** 対象を独立したクリップボードへ保存し、施設の間取りも必要時に取得する。@param なし @returns 完了 */
+  private async copyPlaced(): Promise<void> {
+    this.cancelGesture(); const item = this.copyTarget(); if (!item) return;
+    const plan = this.floorplan.plan(), copy = structuredClone(item);
+    if ('floorplanId' in copy && copy.floorplanId && !copy.floorplan && this.packageStore) {
+      if (!this.canOpenPackagePlan(copy)) return;
+      const indicator = this.beginLoading('間取りをコピーする準備をしています');
+      try { await this.loadingPaint(); copy.floorplan = await loadPackageFloorplan(this.doc, copy, this.packageSource(copy), true); }
+      finally { indicator.close(); this.loading = false; }
+    }
+    this.copied = { item: copy, division: plan?.division ?? this.doc.division, meters: plan ? 1 : this.doc.cellMeters, mode: plan ? 'plan' : 'map' };
+    this.message(`「${'name'in item?item.name:'柱'}」をコピーしました。ペーストで配置先を指定できます。`); this.syncCommandState();
+  }
   /** 現在のモードと縮尺でコピー内容を貼り付けられるか調べる。@param なし @returns 貼付可能か */
   private canPaste(): boolean { const plan = this.floorplan.plan(); return this.created && !!this.copied && this.copied.mode === (plan ? 'plan' : 'map') && this.copied.meters === (plan ? 1 : this.doc.cellMeters); }
   /** カーソル位置と同じ候補を作り配置可否を保持する。@param event 最新のポインタ、省略時は保持位置 @returns なし */
@@ -465,25 +486,111 @@ class Editor {
   private resetView(): void { this.stage.scrollTo(VIEW_MARGIN, VIEW_MARGIN); this.render(); }
   /** 地域の表示状態を保持して間取りを開き、主入口へ表示を合わせる。@param facility 開く施設 @returns 操作完了 */
   private async openFloorplan(facility: Facility): Promise<void> {
+    if (this.switchingMode || this.loading || this.saving) return;
+    if (!this.canOpenPackagePlan(facility)) return;
     if (!await this.confirmModeChange('間取り')) return;
+    this.switchingMode = true;
+    try {
+    this.cancelGesture();
     const view = { zoom: this.zoom, left: this.stage.scrollLeft, top: this.stage.scrollTop };
+    if (facility.floorplanId && !facility.floorplan) {
+      if (!this.packageStore) throw new Error('間取りの保存元がありません。');
+      const indicator = this.beginLoading('間取りを開く準備をしています');
+      try { await this.loadingPaint(); facility.floorplan = await loadPackageFloorplan(this.doc, facility, this.packageSource(facility), true); }
+      finally { indicator.close(); this.loading = false; }
+    }
+    this.modeBaselineDirty = this.dirty; this.modeBaseline = this.floorplanSnapshot(facility);
     this.editingFacility = null; await this.floorplan.open(facility);
-    const plan = this.floorplan.plan(); if (!plan) return;
-    this.history.clear(); this.mapView = view; this.zoom = 1; this.update();
+    const plan = this.floorplan.plan(); if (!plan) { this.modeBaseline = null; return; }
+    this.history.clear(); this.prunePackageSources(); this.mapView = view; this.zoom = 1; this.update();
     for (const entrance of plan.entrances) if (entrance.number === 1 && entrance.x !== null && entrance.y !== null) {
       this.stage.scrollTo(VIEW_MARGIN + CANVAS_METRICS.rulerPx + entrance.x * this.scale() - this.stage.clientWidth / 2, VIEW_MARGIN + CANVAS_METRICS.rulerPx + entrance.y * this.scale() - this.stage.clientHeight / 2); this.render(); return;
     }
     this.resetView();
+    } finally { this.switchingMode = false; }
   }
   /** 間取りを閉じ、移動元の地域の倍率とスクロールを復元する。@param なし @returns なし */
   private async returnToMap(): Promise<void> {
-    if (!this.floorplan.plan()) return;
-    if (!await this.confirmModeChange('地域マップ')) return;
+    if (!this.floorplan.plan() || this.switchingMode || this.loading || this.saving) return;
+    this.switchingMode = true;
+    try {
+    this.cancelGesture();
+    const facility = this.floorplan.facility()!;
+    if (this.modeBaseline !== null && this.floorplanSnapshot(facility) !== this.modeBaseline) {
+      const choice = await this.dialog.open('間取りの編集を保存しますか？', [{ id: 'choice', label: '地域マップへ戻る前の操作', type: 'select', value: '保存して戻る', options: ['保存して戻る', '変更を破棄して戻る'] }], '保存すると地域マップを含むファイル全体を保存します。破棄すると、この間取りを開いてからの未保存の編集とパレット・名称履歴の変更を取り消します。キャンセルすると間取りに残ります。', undefined, '実行');
+      if (!choice) return;
+      if (choice.choice === '保存して戻る') { if (!await this.save()) return; }
+      else this.restoreFloorplanSnapshot(facility);
+    } else if (this.modeBaseline !== null) this.dirty = this.modeBaselineDirty;
     const view = this.mapView; this.floorplan.close(); this.history.clear(); this.selection = null;
+    if (this.packageStore && facility.floorplanId) unloadPackageFloorplan(facility);
+    this.prunePackageSources();
+    this.modeBaseline = null; this.copied = null; this.pastePreview = null; this.hidePasteGuide(); invalidateFloorplanRendering();
     if (view) this.zoom = view.zoom;
     this.update();
     if (view) { this.stage.scrollTo(view.left, view.top); this.render(); } else this.resetView();
     this.mapView = null;
+    } finally { this.switchingMode = false; }
+  }
+  /** 間取りと共有編集項目を文字列で保持する。@param facility 対象施設 @returns 比較・復元用スナップショット */
+  private floorplanSnapshot(facility: Facility): string {
+    const colors: [string, string | null, string | null][] = [];
+    for (const item of [...this.doc.facilities, ...this.doc.labels]) colors.push([item.id, item.paletteId ?? null, item.fillColor ?? null]);
+    return JSON.stringify({ floorplan: facility.floorplan ?? null, palettes: this.doc.palettes, objectNames: this.doc.objectNames, objectColors: this.doc.objectColors, colors });
+  }
+  /** 今回の間取りの未保存変更を取り消す。@param facility 対象施設 @returns なし */
+  private restoreFloorplanSnapshot(facility: Facility): void {
+    if (!this.modeBaseline) return;
+    const saved = JSON.parse(this.modeBaseline); if (saved.floorplan) facility.floorplan = saved.floorplan; else delete facility.floorplan;
+    this.doc.palettes = saved.palettes; this.doc.objectNames = saved.objectNames; this.doc.objectColors = saved.objectColors;
+    const colors = new Map<string, [string, string | null, string | null]>(); for (const value of saved.colors) colors.set(value[0], value);
+    for (const item of [...this.doc.facilities, ...this.doc.labels]) {
+      const color = colors.get(item.id); if (!color) continue;
+      if (color[1] === null) delete item.paletteId; else item.paletteId = color[1];
+      if (color[2] === null) delete item.fillColor; else item.fillColor = color[2];
+    }
+    syncPaletteColors(this.doc);
+    this.dirty = this.modeBaselineDirty;
+  }
+  /** 保存元ごとの検証を開始し、参照のなくなったWorkerを停止する。@param なし @returns なし */
+  private refreshPackageValidation(): void {
+    const sources = new Set(this.packageSources.values());
+    for (const [source, validation] of this.packageValidation) if (!sources.has(source)) { validation.dispose(); this.packageValidation.delete(source); }
+    for (const source of sources) if (!this.packageValidation.has(source)) this.packageValidation.set(source, new PackageValidation(source, this.validationChanged.bind(this)));
+  }
+  /** Workerの結果をマップと操作欄へ反映する。@param なし @returns なし */
+  private validationChanged(): void { if (!this.floorplan.plan()) this.inspector(); this.requestRender(); }
+  /** 未表示の保存済み間取りの検証状態を返す。@param facility 施設 @returns 状態、検証不要ならnull */
+  private planValidation(facility: Facility): ValidationState | null {
+    if (!facility.floorplanId || facility.floorplan) return null;
+    const source = this.packageSources.get(facility.floorplanId);
+    return source ? this.packageValidation.get(source)?.state(facility.floorplanId) ?? { status: 'checking' } : { status: 'error', error: '間取りの保存元がありません。' };
+  }
+  /** 間取りが検証済みか確認し、未完了・失敗時は遷移を止める。@param facility 施設 @returns 開けるか */
+  private canOpenPackagePlan(facility: Facility): boolean {
+    const state = this.planValidation(facility);
+    if (!state || state.status === 'ready') return true;
+    this.message(state.status === 'checking' ? '間取りを検証中です。完了後に開けます。' : `間取りを開けません: ${state.error}`, true); return false;
+  }
+  /** 間取りボタンと検証状況を表示する。@param parent 操作欄 @param facility 施設 @returns なし */
+  private planAction(parent: HTMLElement, facility: Facility): void {
+    const state = this.planValidation(facility);
+    this.actionButton(parent, 'floorplan', '間取りの編集', !!state && state.status !== 'ready');
+    if (state && state.status !== 'ready') {
+      const hint = document.createElement('p'); hint.className = 'hint'; hint.setAttribute('role', 'status');
+      hint.textContent = state.status === 'checking' ? '間取りを検証中…' : `⚠ 間取りを開けません: ${state.error}`; parent.append(hint);
+    }
+  }
+  /** 間取りの保存元を取得する。削除のUndoに必要な旧保存元も利用する。@param facility 対象施設 @returns 保存元 */
+  private packageSource(facility: Facility): PackageStore {
+    const source = facility.floorplanId ? this.packageSources.get(facility.floorplanId) : undefined;
+    if (!source) throw new Error('間取りの保存元がありません。'); return source;
+  }
+  /** 履歴を破棄した境界で参照のなくなった保存元を解放する。@param なし @returns なし */
+  private prunePackageSources(): void {
+    const ids = new Set<string>(); for (const facility of this.doc.facilities) if (facility.floorplanId) ids.add(facility.floorplanId);
+    for (const id of this.packageSources.keys()) if (!ids.has(id)) this.packageSources.delete(id);
+    this.refreshPackageValidation();
   }
   /** 履歴が残るモード切替で破棄を確認する。@param destination 切替先の表示名 @returns 切替を続けるか */
   private async confirmModeChange(destination: string): Promise<boolean> {
@@ -609,7 +716,7 @@ class Editor {
     else if (object) {
       info.textContent = `${object.name}${'origin' in object && object.subtitle ? `（${object.subtitle}）` : ''}\n${formatShapeMeasurements(object.cells, this.doc.division, this.doc.cellMeters, 'origin' in object)}`; this.actionButton(actions, 'object-name', '名称を設定'); this.actionButton(actions, 'font', `文字サイズ · ${object.fontSize}`);
       if ('origin' in object) {
-        this.actionButton(actions, 'floorplan', '間取りの編集');
+        this.planAction(actions, object);
         this.actionButton(actions, 'shape', 'ブラシで形状を変更');
         if (object.kind !== 'station') this.actionButton(actions, 'color', object.appeared ? '未登場にする' : '登場済みにする');
         this.actionButton(actions, 'add-entrance', object.entrances.length ? '追加の出入り口を追加' : 'メインの出入り口を追加', object.entrances.length >= 4);
@@ -679,6 +786,7 @@ class Editor {
     const ox = CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollLeft, oy = CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollTop, step = this.scale() / this.doc.division;
     renderSiteWarnings(warnings, this.doc, this.scale(), ox, oy, width, height);
     drawDocument(ctx, this.doc, this.scale(), ox, oy, true);
+    renderPlanValidation(ctx, warnings, this.doc, this.planValidation.bind(this), this.scale(), ox, oy, width, height);
     if (this.tool === 'route') drawRoute(ctx, this.route.path, this.route.stops, step, ox, oy);
     if (this.selection?.kind === 'terrain') { ctx.fillStyle = '#538f6638'; for (const value of this.selection.cells) { const p = cell(value); ctx.fillRect(ox + p.x * step, oy + p.y * step, step, step); } outline(ctx, this.selection.cells, step, ox, oy, '#2c7653'); }
     if (this.nameCells.size) { ctx.fillStyle = '#538f6638'; for (const value of this.nameCells) { const p = cell(value); ctx.fillRect(ox + p.x * step, oy + p.y * step, step, step); } outline(ctx, [...this.nameCells], step, ox, oy, '#4c8d61'); }
@@ -765,6 +873,7 @@ class Editor {
     this.route.clear();
     await window.desktop?.setProjectFile(null);
     const next = createDocument(Number(values.cols), Number(values.rows)); next.name = values.name;
+    this.floorplan.close(); this.modeBaseline = null; this.packageStore = null; this.packageIds.clear(); this.packageSources.clear(); this.refreshPackageValidation();
     this.floorplan.activeId = null; this.mapView = null; this.created = true; this.zoom = 1; this.doc = next; this.brushSize = next.division;
     this.editingLabel = null; this.history.clear(); this.selection = null; this.nameCells.clear(); this.editingFacility = null; this.dirty = true; this.update(); this.resetView();
     this.message(`${this.doc.cols * this.doc.cellMeters}m × ${this.doc.rows * this.doc.cellMeters}mの地域マップを作成しました。`);
@@ -833,16 +942,30 @@ class Editor {
   }
   /** 選択されていない要素を判定する。@param item 対象 @returns 非選択ならtrue */
   private notSelected(item: { id: string }): boolean { return !this.matchesSelection(item); }
-  /** マップ全体をgzip圧縮した独自ファイルとして保存する。@param mode 通常保存または別名保存 @returns 保存操作の完了 */
-  private async save(mode: 'save' | 'save-as' = 'save'): Promise<void> {
-    if (this.saving) return; this.saving = true;
+  /** 地域と全間取りをパッケージへ書き出す。@param mode 通常保存または別名保存 @returns 保存成功か、取消ならfalse */
+  private async save(mode: 'save' | 'save-as' = 'save'): Promise<boolean> {
+    if (this.saving) return false; this.saving = true;
+    const indicator = this.beginLoading('保存する準備をしています', '保存しています…');
     try {
+    this.cancelGesture(); await this.loadingPaint();
     normalizeFurnitureNames(this.doc);
-    const snapshot = JSON.stringify(this.doc), filename = `${this.doc.name}.${PROJECT_EXTENSION}`;
+    const snapshot = JSON.stringify(this.doc), filename = `${this.doc.name}.smepkg`;
     const viewport = this.floorplan.plan() && this.mapView ? { ...this.mapView } : { zoom: this.zoom, left: this.stage.scrollLeft, top: this.stage.scrollTop };
-    const saved = await download(await encodeProject({ ...this.doc, viewport }), filename, mode);
-    if (!saved) return; if (JSON.stringify(this.doc) === snapshot) this.dirty = false; this.update(); this.message('保存ファイルを書き出しました。');
-    } finally { this.saving = false; }
+    const blob = await encodePackage({ ...this.doc, viewport }, this.packageIds, this.packageSources);
+    const nextStore = await PackageStore.open(blob);
+    const saved = await download(blob, filename, mode);
+    if (!saved) return false;
+    if (JSON.stringify(this.doc) === snapshot) this.dirty = false;
+    if (nextStore) {
+      this.packageStore = nextStore; this.packageIds = packageFloorplanIds(nextStore.region);
+      for (const id of this.packageIds.values()) this.packageSources.set(id, nextStore);
+      for (const facility of this.doc.facilities) { const id = this.packageIds.get(facility.id); if (id) { facility.floorplanId = id; facility.floorplanFurnitureNames = nextStore.namesFor(id); } }
+      this.doc.objectNames = packageMapDocument(nextStore).objectNames;
+      this.refreshPackageValidation();
+    }
+    const active = this.floorplan.facility(); if (active) { this.modeBaseline = this.floorplanSnapshot(active); this.modeBaselineDirty = this.dirty; }
+    this.update(); this.message('保存ファイルを書き出しました。'); return true;
+    } finally { indicator.close(); this.loading = false; this.saving = false; }
   }
   /** 地図を概観・詳細範囲・分割PNGに出力する。@param なし @returns 出力操作の完了 */
   private async exportPNG(): Promise<void> {
@@ -879,11 +1002,12 @@ class Editor {
   /** ファイルを検証して読み込む。@param event ファイル選択 @returns 操作完了 */
   private async load(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement, file = input.files?.[0]; if (!file || this.loading) return;
-    const indicator = element<HTMLDialogElement>('#loading-dialog'); this.loading = true;
+    const indicator = this.beginLoading('マップを開く準備をしています');
     try {
-      indicator.showModal(); this.message('読み込んでいます…'); clearTimeout(this.toastTimer);
       await this.loadingPaint();
-      const next = await decodeProject(file); validateFixedDivision(next);
+      if (!file.name.toLowerCase().endsWith('.smepkg')) throw new Error('開ける保存形式は .smepkg のみです。');
+      const store = await PackageStore.open(file);
+      const next = packageMapDocument(store); validateFixedDivision(next);
       if (this.dirty) {
         indicator.close(); const values = await this.dialog.open('保存していない編集があります', [{ id: 'choice', label: '現在の編集', type: 'select', value: 'キャンセル', options: ['キャンセル', '破棄して開く'] }]);
         if (!values || values.choice === 'キャンセル') { this.message('読み込みをキャンセルしました。'); return; }
@@ -891,11 +1015,21 @@ class Editor {
       }
       this.route.clear();
       await window.desktop?.setProjectFile(file);
+      this.floorplan.close(); this.modeBaseline = null; this.copied = null; this.pastePreview = null; invalidateFloorplanRendering();
+      this.packageStore = store; this.packageIds = store ? packageFloorplanIds(store.region) : new Map();
+      this.packageSources.clear(); this.refreshPackageValidation(); if (store) for (const id of this.packageIds.values()) this.packageSources.set(id, store);
       this.floorplan.activeId = null; this.mapView = null; this.created = true; this.zoom = 1; this.doc = next; this.brushSize = next.division; this.history.clear(); this.editingLabel = null; this.selection = null; this.editingFacility = null; this.nameCells.clear(); this.dirty = false; this.zoom = next.viewport?.zoom ?? 1; this.update();
       if (next.viewport) { this.stage.scrollTo(next.viewport.left, next.viewport.top); this.render(); } else this.resetView();
-      this.message('マップを読み込みました。');
+      this.refreshPackageValidation();
+      this.message('パッケージを読み込みました。');
     } catch (error) { this.message(error instanceof Error ? error.message : 'ファイルを開けませんでした。', true); }
     finally { indicator.close(); this.loading = false; input.value = ''; }
+  }
+  /** 読み込み・保存中の表示と操作抑止を開始する。@param detail 処理の説明 @param message 状態表示 @returns 表示中のダイアログ */
+  private beginLoading(detail: string, message = '読み込んでいます…'): HTMLDialogElement {
+    const indicator = element<HTMLDialogElement>('#loading-dialog'); this.loading = true;
+    element('#loading-detail').textContent = detail; element('#loading-message').textContent = message;
+    indicator.showModal(); this.message(message); clearTimeout(this.toastTimer); return indicator;
   }
   /** 重い展開・検証処理の前に読み込み表示を画面へ反映する。@param なし @returns 描画後の完了 */
   private loadingPaint(): Promise<void> {
@@ -1196,9 +1330,9 @@ class Editor {
     else if (this.selection?.kind === 'direction') { this.actionButton(menu, 'direction-name', '文字を変更'); if (this.selectedDirection()?.showLabel) this.actionButton(menu, 'direction-font', 'フォントサイズ'); this.actionButton(menu, 'delete', '削除'); }
     else if (this.selection?.kind === 'terrain') this.actionButton(menu, 'terrain-to-name', '名称範囲に変換');
     else if (this.selection) { this.actionButton(menu, 'object-name', '名称を設定'); this.actionButton(menu, 'font', 'フォントサイズ'); if (this.selection.kind === 'facility') {
-      this.actionButton(menu, 'floorplan', '間取りの編集');
+      const target = this.selected(); if (target && 'origin' in target) this.planAction(menu, target);
       this.actionButton(menu, 'shape', 'ブラシで形状を変更');
-      const object = this.selected(); if (object && 'origin' in object && object.floorplan) this.actionButton(menu, 'floorplan-delete', '間取りデータを削除');
+      const object = this.selected(); if (object && 'origin' in object && (object.floorplan || object.floorplanId)) this.actionButton(menu, 'floorplan-delete', '間取りデータを削除');
       if (object && 'origin' in object && object.kind !== 'station') this.actionButton(menu, 'color', '登場／未登場を切替');
       this.actionButton(menu, 'add-entrance', object && 'origin' in object && !object.entrances.length ? 'メインの出入り口を追加' : '追加の出入り口を追加', !!object && 'origin' in object && object.entrances.length >= 4);
     } else if (this.selection.kind === 'label') this.actionButton(menu, 'edit-range', '名称範囲を編集'); this.actionButton(menu, 'delete', '削除'); }

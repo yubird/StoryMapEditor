@@ -1,5 +1,7 @@
 # 最大地域の混在ベンチマーク
 
+現在の計測スクリプトは `.smepkg` を入力・出力に使う。本文中の `.storymap`、gzipサイズ、旧形式との内容一致の記録は当時の計測結果。新規の比較では旧セーブをアプリ本体以外のコードで解釈せず、新パッケージから対象施設を取得する。
+
 `max-chaotic.storymap`はアプリの「開く」から読み込める、現行バージョン4の実データです。
 
 | 項目 | 内容 |
@@ -34,3 +36,11 @@ node --experimental-strip-types scripts/preview-benchmark-save.mts
 ```
 
 実画面でも読み込み・初回描画（約11.1秒）、全体表示、ズーム、パンを確認済みです。画面の検証結果は`max-chaotic-preview.json`、全体画像は`max-chaotic-overview.png`へ出力します。種と生成内容は固定し、アプリ本体の挙動は変更していません。
+
+## パッケージ形式のメモリ比較
+
+2026-11-03、旧アプリ＋Phase.9の岡山城下と、新アプリ＋Phase.10の岡山城下を、地域・間取り表示・地域への復帰で比較した。[計測条件と結果](../docs/history/performance/shared-rendering-performance.md#パッケージ化後のメモリ比較2026-11-03)、[生データ](package-memory-20261103.json)を参照する。
+
+再現：`node --experimental-strip-types scripts/benchmark-package-memory.mts 3 benchmarks/package-memory-20261103.json 1`。引数は通常計測の反復数・出力先・別起動のGC診断回数。セーブデータは読み取りのみで使用する。
+
+読み込み待ち時間の内訳は[読み込み時間の記録](../docs/history/performance/shared-rendering-performance.md#パッケージの読み込み時間内訳2026-11-03)、[採取値](package-load-timing-20261103.json)を参照。再現は `node --experimental-strip-types scripts/benchmark-package-load.mts`。解凍だけの時間とCRC検証などを含む区間を分けている。

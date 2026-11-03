@@ -76,14 +76,13 @@ export function paletteJSON(doc: MapDocument): string {
   }
   return JSON.stringify(doc, replace);
 }
-/** 読み込み前に参照色を展開し、旧パレットと旧個別色を破棄する。@param raw JSON文書 @returns モード別パレット */
+/** 読み込み前に必須パレットを検証し、参照色を展開する。@param raw JSON文書 @returns モード別パレット */
 export function preparePalette(raw: Record<string, unknown>): Palettes {
-  const legacy = raw.palettes === undefined, palettes = legacy ? defaultPalettes() : readPalettes(raw.palettes);
+  const palettes = readPalettes(raw.palettes);
   /** 参照を検証し、表示用色を展開する。@param value 色付き要素 @param scope モード @param facility 既定色を持つ施設か @returns なし */
   function hydrate(value: unknown, scope: PaletteScope, facility = false): void {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return;
     const item = value as Record<string, unknown>;
-    if (legacy) { if (facility) { delete item.paletteId; delete item.fillColor; return; } item.paletteId = palettes[scope][0].id; }
     if (item.paletteId !== undefined) {
       if (typeof item.paletteId !== 'string') throw new Error('パレット参照が不正です。');
       const entry = paletteColor({ palettes }, scope, item.paletteId);

@@ -1,10 +1,15 @@
-import { selectFacility, enterFloorplan } from './helpers/canvas.ts';
+import { selectFacility, enterFloorplan, canvasPoint } from './helpers/canvas.ts';
 import { VIEW_MARGIN } from '../src/features/canvas/viewport.ts';
 import { createDocument, addFacility } from '../src/features/map/document.ts';
 import { createFloorplan } from '../src/features/floorplan/document.ts';
-import { gzipSync, gunzipSync } from 'node:zlib';
+import { encodeFixture, decodeFixture } from './helpers/package-codec.ts';
 import { test, expect, _electron, type Page, type ElectronApplication } from '@playwright/test';
-import { mkdtemp, readFile, stat } from 'node:fs/promises';
+import { mkdtemp, readFile, stat, writeFile } from 'node:fs/promises';
+import { encodePackage, packageFloorplanIds, packageMapDocument } from '../src/features/persistence/package-file.ts';
+import { joinPackage } from '../src/features/persistence/package-schema.ts';
+import { PackageStore } from '../src/features/persistence/package-store.ts';
+import { parseMapModel } from '../src/features/persistence/files.ts';
+import { packageFixture } from './helpers/package.ts';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
@@ -19,7 +24,7 @@ function approveSave({ dialog }: typeof import('electron'), path: string): void 
   /** 独自拡張子の保存設定を検証してテスト用保存先を返す。@param args ダイアログ引数 @returns 保存先 */
   async function approved(...args: unknown[]): Promise<Electron.SaveDialogReturnValue> {
     const options = args[args.length - 1] as Electron.SaveDialogOptions;
-    if (!options.defaultPath?.endsWith('.storymap') || options.filters?.[0].extensions[0] !== 'storymap') throw new Error('独自拡張子の保存ダイアログではありません。');
+    if (!options.defaultPath?.endsWith('.smepkg') || options.filters?.[0].extensions[0] !== 'smepkg') throw new Error('独自拡張子の保存ダイアログではありません。');
     return { canceled: false, filePath: path };
   }
   dialog.showSaveDialog = approved;
@@ -43,14 +48,15 @@ function approvePaletteSave({ dialog }: typeof import('electron'), path: string)
 /** ネイティブメニューから操作を実行する。@param electron Electron API @param id 操作ID @returns なし */
 function invokeMenu({ Menu, BrowserWindow }: typeof import('electron'), id: string): void {
   const item = Menu.getApplicationMenu()?.getMenuItemById(id); if (!item?.enabled) throw new Error(`メニュー操作が無効です: ${id}`);
-  item.click(undefined, BrowserWindow.getFocusedWindow(), undefined);
+  const window = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]; if (!window) throw new Error('メニュー操作の対象ウィンドウがありません。');
+  window.focus(); item.click(undefined, window, undefined);
 }
-/** OS保存を実行し、更新済みgzipファイルを最後まで読めるまで待つ。@param application アプリ @param path 保存先 @param mode 保存操作 @returns 保存文書 */
+/** OS保存を実行し、更新済みパッケージを最後まで読めるまで待つ。@param application アプリ @param path 保存先 @param mode 保存操作 @returns 保存文書 */
 async function savedNativeDocument(application:ElectronApplication,path:string,mode='save'):Promise<import('../src/models/map.ts').MapDocument>{
  let previous:bigint|undefined;try{previous=(await stat(path,{bigint:true})).mtimeNs;}catch{}
  let result:import('../src/models/map.ts').MapDocument|null=null;await application.evaluate(invokeMenu,mode);
  /** 更新と圧縮書込の完了を確認する。@param なし @returns 読込完了か */
- async function written():Promise<boolean>{try{if((await stat(path,{bigint:true})).mtimeNs===previous)return false;result=JSON.parse(gunzipSync(await readFile(path)).toString());return true;}catch{return false;}}
+ async function written():Promise<boolean>{try{if((await stat(path,{bigint:true})).mtimeNs===previous)return false;result=JSON.parse(decodeFixture(await readFile(path)).toString());return true;}catch{return false;}}
  await expect.poll(written).toBe(true);return result!;
 }
 /** メニュー構成と操作の有効状態を取り出す。@param electron Electron API @returns 操作状態 */
@@ -114,9 +120,9 @@ async function nativeWorkflow(): Promise<void> {
       () => window.getSelection()?.toString()
     )).toBe(''); await page.keyboard.press('Escape');
     await application.evaluate(cancelSave); await page.getByRole('button', { name: '保存', exact: true }).click(); await expect(page.locator('#map-name')).toContainText('•');
-    const directory = await mkdtemp(join(tmpdir(), 'storymap-editor-')), path = join(directory, 'native.storymap');
+    const directory = await mkdtemp(join(tmpdir(), 'storymap-editor-')), path = join(directory, 'native.smepkg');
     await application.evaluate(approveSave, path); await application.evaluate(invokeMenu, 'save'); await expect(page.locator('#status')).toContainText('保存ファイルを書き出しました');
-    const bytes = await readFile(path); expect([...bytes.subarray(0, 2)]).toEqual([31, 139]); const doc = JSON.parse(gunzipSync(bytes).toString('utf8'));  expect(Object.keys(doc.paint)).toHaveLength(16); await expect(page.locator('#map-name')).not.toContainText('•');
+    const bytes = await readFile(path); expect([...bytes.subarray(0, 2)]).toEqual([80, 75]); const doc = JSON.parse(decodeFixture(bytes).toString('utf8'));  expect(Object.keys(doc.paint)).toHaveLength(16); await expect(page.locator('#map-name')).not.toContainText('•');
     await application.evaluate(cancelSave); await application.evaluate(invokeMenu, 'save-as'); await page.waitForTimeout(100);
     await application.evaluate(rejectSaveDialog);
     await page.getByRole('button', { name: '施設を置く／ドラッグ', exact: true }).click(); await page.locator('#map-canvas').click({ position: { x: 120, y: 120 } });
@@ -128,8 +134,8 @@ async function nativeWorkflow(): Promise<void> {
     await application.evaluate(invokeMenu, 'undo'); await expect(page.locator('#map-info')).toContainText('10行');
     await page.getByRole('button', { name: '畳', exact: true }).click(); await page.locator('#map-canvas').click({ position: { x: 100, y: 100 } });
     await page.getByRole('button', { name: '保存', exact: true }).click(); await expect(page.locator('#map-name')).not.toContainText('•');
-    const project = JSON.parse(gunzipSync(await readFile(path)).toString('utf8')); expect(project.facilities[0].floorplan.site).toHaveLength(1024); expect(Object.keys(project.facilities[0].floorplan.floors)).toHaveLength(16);
-    const alternate = join(directory, 'alternate.storymap'); await application.evaluate(approveSave, alternate); await application.evaluate(invokeMenu, 'save-as'); await expect(page.locator('#status')).toContainText('保存ファイルを書き出しました'); await expect.poll(readAlternate).toBe(true);
+    const project = JSON.parse(decodeFixture(await readFile(path)).toString('utf8')); expect(project.facilities[0].floorplan.site).toHaveLength(1024); expect(Object.keys(project.facilities[0].floorplan.floors)).toHaveLength(16);
+    const alternate = join(directory, 'alternate.smepkg'); await application.evaluate(approveSave, alternate); await application.evaluate(invokeMenu, 'save-as'); await expect(page.locator('#status')).toContainText('保存ファイルを書き出しました'); await expect.poll(readAlternate).toBe(true);
     /** 別名保存の完了を確認する。@param なし @returns ファイルが読めるか */
     async function readAlternate(): Promise<boolean> { try { await readFile(alternate); return true; } catch { return false; } }
     await application.evaluate(rejectSaveDialog); await application.evaluate(invokeMenu, 'save'); await expect(page.locator('#status')).toContainText('保存ファイルを書き出しました');
@@ -190,7 +196,7 @@ async function nativeRasterWorkflow(): Promise<void> {
     async function readBuildingMenu():Promise<boolean>{return application.evaluate(buildingMenuState);}
     await application.evaluate(invokeMenu,'building-names');await expect.poll(readBuildingMenu).toBe(true);
     await application.evaluate(invokeMenu,'building-names');await expect.poll(readBuildingMenu).toBe(false);
-    await page.evaluate(installRasterCounter); await page.locator('#file').setInputFiles({name:'native-worker.storymap',mimeType:'application/x-storymap',buffer:gzipSync(JSON.stringify(doc))}); await expect(page.locator('#status')).toContainText('読み込みました'); await expect.poll(mapImages).toBeGreaterThan(0);
+    await page.evaluate(installRasterCounter); await page.locator('#file').setInputFiles({name:'native-worker.smepkg',mimeType:'application/x-smepkg',buffer:encodeFixture(JSON.stringify(doc))}); await expect(page.locator('#status')).toContainText('読み込みました'); await expect.poll(mapImages).toBeGreaterThan(0);
     await page.getByRole('button',{name:'ルート探索',exact:true}).click(); await page.locator('#map-canvas').click({position:{x:36,y:68}}); await page.locator('#map-canvas').click({position:{x:196,y:68}}); await expect(page.locator('#selection-info')).toContainText('行程 40m'); await page.getByRole('button',{name:'ルート探索を解除',exact:true}).click();
     await selectFacility(page, facility, doc.division); await enterFloorplan(page); await expect.poll(runImages).toBeGreaterThan(0);
     /** 地域画像の完成を読む。@param なし @returns 完成数 */
@@ -213,14 +219,14 @@ async function nativeInteractionParity(): Promise<void> {
   const { applyPalette } = await import('../src/features/palette/palette.ts');
   const env: Record<string,string> = {}; for (const [name,value] of Object.entries(process.env)) if (name !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[name] = value;
   const application = await _electron.launch({ executablePath: 'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor', env });
-  const directory = await mkdtemp(join(tmpdir(), 'storymap-interaction-')), path = join(directory, 'dummy.storymap');
+  const directory = await mkdtemp(join(tmpdir(), 'storymap-interaction-')), path = join(directory, 'dummy.smepkg');
   try {
     const page = await application.firstWindow(), doc = createDocument(32,32), facility = addFacility(doc,2,2);
     doc.labels = [{ id:'dummy-label', name:'ダミー範囲', cells:rectangle({x:24,y:24},{x:31,y:31}), label:point(28,28,4), fontSize:20 }];
     const plan = createFloorplan(doc,facility,false); facility.floorplan = plan; plan.entrances = []; plan.site = rectangle({x:0,y:0},{x:47,y:47}); plan.cols = 12; plan.rows = 12; plan.labels = [{ id: 'plan-dummy-label', name: '室内範囲', cells: rectangle({x:8,y:24},{x:15,y:31}), label: point(12,28,4), fontSize:20 }];
     for (const value of rectangle({x:0,y:0},{x:23,y:47})) plan.floors[value] = 'wood';
     for (const [kind,x] of [['furniture',2],['landscape',7]] as const) { const item = makeObject(kind,x,2,4); applyPalette(doc,'floorplan',item,doc.palettes.floorplan[0].id); plan.objects.push(item); }
-    await page.locator('#file').setInputFiles({name:'dummy.storymap',mimeType:'application/x-storymap',buffer:gzipSync(JSON.stringify(doc))});
+    await page.locator('#file').setInputFiles({name:'dummy.smepkg',mimeType:'application/x-smepkg',buffer:encodeFixture(JSON.stringify(doc))});
     await expect(page.locator('#status')).toContainText('読み込みました');
     await application.evaluate(approveSave,path);
     await page.locator('#stage').evaluate(resetNativeView,VIEW_MARGIN);
@@ -295,7 +301,7 @@ async function nativeWithoutSelectionList(): Promise<void> {
   try {
     const page=await application.firstWindow(),doc=createDocument(32,32),facility=addFacility(doc,2,2);
     facility.name='選択確認用施設';facility.floorplan=createFloorplan(doc,facility,true);facility.floorplan.entrances=[];
-    await page.locator('#file').setInputFiles({name:'no-selection-list.storymap',mimeType:'application/x-storymap',buffer:gzipSync(JSON.stringify(doc))});
+    await page.locator('#file').setInputFiles({name:'no-selection-list.smepkg',mimeType:'application/x-smepkg',buffer:encodeFixture(JSON.stringify(doc))});
     await expect(page.locator('#status')).toContainText('読み込みました');await expect(page.locator('#objects')).toHaveCount(0);
     await expect(page.getByText('施設・名称・行き先を選択',{exact:true})).toHaveCount(0);
     await page.locator('#stage').evaluate(resetNativeView,VIEW_MARGIN);
@@ -315,12 +321,12 @@ async function nativeFixtureSettings():Promise<void>{
   const {point}=await import('../src/utils/grid.ts'),{makeFixture}=await import('../src/features/floorplan/document.ts');
   const env:Record<string,string>={};for(const [name,value] of Object.entries(process.env))if(name!=='ELECTRON_RUN_AS_NODE'&&value!==undefined)env[name]=value;
   const application=await _electron.launch({executablePath:'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor',env});
-  const directory=await mkdtemp(join(tmpdir(),'storymap-fixtures-')),path=join(directory,'fixtures.storymap');
+  const directory=await mkdtemp(join(tmpdir(),'storymap-fixtures-')),path=join(directory,'fixtures.smepkg');
   try{
     const page=await application.firstWindow(),doc=createDocument(32,32),facility=addFacility(doc,2,2),plan=createFloorplan(doc,facility,true);facility.floorplan=plan;plan.entrances=[];
     plan.walls=[{id:'window-wall',kind:'wall',start:point(4,8,4),end:point(28,8,4)},{id:'door-wall',kind:'wall',start:point(4,16,4),end:point(28,16,4)},{id:'gate-fence',kind:'fence',start:point(4,24,4),end:point(28,24,4)}];
     plan.fixtures=[makeFixture(plan.walls[2],4,'door',4,4)];
-    await page.locator('#file').setInputFiles({name:'current-fixtures.storymap',mimeType:'application/x-storymap',buffer:gzipSync(JSON.stringify(doc))});
+    await page.locator('#file').setInputFiles({name:'current-fixtures.smepkg',mimeType:'application/x-smepkg',buffer:encodeFixture(JSON.stringify(doc))});
     await expect(page.locator('#status')).toContainText('読み込みました');await page.locator('#stage').evaluate(resetNativeView,VIEW_MARGIN);
     await page.locator('#map-canvas').click({position:{x:112,y:112}});await page.getByRole('button',{name:'間取りの編集',exact:true}).click();await expect(page.locator('#plan-tools')).toBeVisible();await page.locator('#stage').evaluate(resetNativeView,VIEW_MARGIN);
     await expect(page.locator('[data-plan-tool=gate]')).toHaveCount(0);await expect(page.locator('#fixture-material-menu')).toHaveCount(0);
@@ -339,10 +345,10 @@ async function nativeFixtureSettings():Promise<void>{
     await expect(page.getByLabel('腰板の高さ',{exact:true})).toHaveValue('70');await page.getByLabel('戸の種類',{exact:true}).selectOption('wood-door');await expect(page.getByLabel('腰板の高さ',{exact:true})).toHaveCount(0);
     await click(10,24);await expect(page.getByLabel('戸の種類',{exact:true})).toHaveValue('wood-door');await page.getByLabel('戸の種類',{exact:true}).selectOption('earth-door');
     await application.evaluate(approveSave,path);await application.evaluate(invokeMenu,'save');await expect(page.locator('#map-name')).not.toContainText('•');
-    const saved=JSON.parse(gunzipSync(await readFile(path)).toString()),fixtures=saved.facilities[0].floorplan.fixtures;
+    const saved=JSON.parse(decodeFixture(await readFile(path)).toString()),fixtures=saved.facilities[0].floorplan.fixtures;
     expect(fixtures).toHaveLength(4);for(const item of fixtures)expect(item.fixtureVersion).toBe(1);expect(fixtures[0].kind).toBe('door');expect(fixtures[0].materialId).toBe('earth-door');expect(fixtures[1].sillHeightCm).toBe(100);expect(fixtures[1].openingHeightCm).toBe(120);expect(fixtures[1].shutters).toBe(true);expect(fixtures[1].materialId).toBe('open-window');expect(fixtures[1].transparency).toBe(1);
     await page.screenshot({path:'test-results/native-fixture-details.png'});
-    await page.locator('#file').setInputFiles({name:'normalized.storymap',mimeType:'application/x-storymap',buffer:await readFile(path)});await expect(page.locator('#status')).toContainText('読み込みました');
+    await page.locator('#file').setInputFiles({name:'normalized.smepkg',mimeType:'application/x-smepkg',buffer:await readFile(path)});await expect(page.locator('#status')).toContainText('読み込みました');
     await page.locator('#stage').evaluate(resetNativeView,VIEW_MARGIN);await page.locator('#map-canvas').click({position:{x:112,y:112}});await page.getByRole('button',{name:'間取りの編集',exact:true}).click();await page.locator('#stage').evaluate(resetNativeView,VIEW_MARGIN);
     await click(10,8);await expect(page.getByLabel('開口部の処理',{exact:true})).toHaveValue('open-window');await expect(page.getByLabel('閉鎖用の板戸あり')).toBeChecked();
   }finally{await application.evaluate(quitApp);await application.close();}
@@ -354,7 +360,7 @@ async function nativeCompositeRoom():Promise<void>{
   const {point,position}=await import('../src/utils/grid.ts'),{makeFixture}=await import('../src/features/floorplan/document.ts'),{roomLabelPosition}=await import('../src/features/floorplan/room-label.ts');
   const env:Record<string,string>={};for(const [name,value]of Object.entries(process.env))if(name!=='ELECTRON_RUN_AS_NODE'&&value!==undefined)env[name]=value;
   const application=await _electron.launch({executablePath:'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor',env});
-  const directory=await mkdtemp(join(tmpdir(),'storymap-composite-')),path=join(directory,'composite.storymap');
+  const directory=await mkdtemp(join(tmpdir(),'storymap-composite-')),path=join(directory,'composite.smepkg');
   try{
     const page=await application.firstWindow(),doc=createDocument(32,32),facility=addFacility(doc,2,2),plan=createFloorplan(doc,facility,true);facility.floorplan=plan;plan.entrances=[];
     plan.walls=[
@@ -365,7 +371,7 @@ async function nativeCompositeRoom():Promise<void>{
       {id:'closet',kind:'wall',start:point(4,8,4),end:point(16,8,4)},
     ];plan.fixtures=[makeFixture(plan.walls[4],4,'door',2,4)];
     for(let y=4;y<16;y++)for(let x=4;x<16;x++)plan.floors[`${x},${y}`]=y<8?'wood':'tatami';
-    await page.locator('#file').setInputFiles({name:'composite.storymap',mimeType:'application/x-storymap',buffer:gzipSync(JSON.stringify(doc))});await expect(page.locator('#status')).toContainText('読み込みました');
+    await page.locator('#file').setInputFiles({name:'composite.smepkg',mimeType:'application/x-smepkg',buffer:encodeFixture(JSON.stringify(doc))});await expect(page.locator('#status')).toContainText('読み込みました');
     await page.locator('#stage').evaluate(resetNativeView,VIEW_MARGIN);await page.locator('#map-canvas').click({position:{x:112,y:112}});await page.getByRole('button',{name:'間取りの編集',exact:true}).click();
     await expect(page.locator('#plan-tools')).toBeVisible();await page.locator('#stage').evaluate(resetNativeView,VIEW_MARGIN);await application.evaluate(approveSave,path);
     /** 分割セルの中心をクリックする。@param x 横 @param y 縦 @param shift 空間の追加除外 @returns 完了 */
@@ -374,6 +380,8 @@ async function nativeCompositeRoom():Promise<void>{
     async function saved():Promise<typeof doc>{return savedNativeDocument(application,path);}
     await page.getByRole('button',{name:'部屋を設定',exact:true}).click();await click(6,10);
     await expect(page.getByRole('dialog')).toHaveCount(0);await expect(page.locator('#selection-info')).toContainText('6㎡');expect((await saved()).facilities[0].floorplan!.rooms).toHaveLength(0);
+    // 保存で未確定の範囲選択を終了するため、構成操作の基点を選び直す。
+    await click(6,10);await expect(page.locator('#selection-info')).toContainText('6㎡');
     await click(6,6,true);await expect(page.locator('#selection-info')).toContainText('9㎡');
     await click(6,6,true);await expect(page.locator('#selection-info')).toContainText('6㎡');
     await click(6,6,true);await page.getByRole('button',{name:'部屋として登録',exact:true}).click();
@@ -402,7 +410,7 @@ async function nativeCompositeRoom():Promise<void>{
     await page.mouse.move(box.x+32+6.5*8,box.y+32+10.5*8);await page.mouse.down();await page.mouse.move(box.x+32+6.5*8,box.y+32+26.5*8,{steps:8});await page.mouse.up();await page.keyboard.up('Shift');await page.keyboard.up('Meta');
     await page.getByRole('dialog').getByRole('combobox',{name:'操作',exact:true}).selectOption('コピー');await page.getByRole('button',{name:'配置を確定',exact:true}).click();
     current=await saved();expect(current.facilities[0].floorplan!.rooms).toHaveLength(2);expect(current.facilities[0].floorplan!.rooms[1].cells).toHaveLength(144);expect(current.facilities[0].floorplan!.rooms[1].subtitle).toBe('押入れ付き');expect(current.facilities[0].floorplan!.rooms[1].fontSize).toBe(36);expect(position(current.facilities[0].floorplan!.rooms[1].label!,4)).toEqual({x:anchor.x,y:anchor.y+16});expect(current.facilities[0].floorplan!.fixtures).toHaveLength(2);
-    await page.locator('#file').setInputFiles({name:'composite-saved.storymap',mimeType:'application/x-storymap',buffer:await readFile(path)});await expect(page.locator('#status')).toContainText('読み込みました');
+    await page.locator('#file').setInputFiles({name:'composite-saved.smepkg',mimeType:'application/x-smepkg',buffer:await readFile(path)});await expect(page.locator('#status')).toContainText('読み込みました');
   }finally{await application.evaluate(quitApp);await application.close();}
 }
 test('部屋の複数空間選択・構成変更・補足・内部壁と建具を含むコピー',nativeCompositeRoom);
@@ -410,11 +418,11 @@ test('部屋の複数空間選択・構成変更・補足・内部壁と建具�
 /** 製品版で新階段・壁付属梯子のドラッグ配置と可変幅保存を検証する。@param なし @returns 完了 */
 async function nativeConnectionLayout():Promise<void>{
  const{point,rectangle}=await import('../src/utils/grid.ts'),{selectFacility,enterFloorplan,canvasPoint}=await import('./helpers/canvas.ts'),env:Record<string,string>={};for(const[name,value]of Object.entries(process.env))if(name!=='ELECTRON_RUN_AS_NODE'&&value!==undefined)env[name]=value;
- const application=await _electron.launch({executablePath:'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor',env}),directory=await mkdtemp(join(tmpdir(),'storymap-layout-')),path=join(directory,'layout.storymap');
- try{const page=await application.firstWindow(),doc=createDocument(),facility=addFacility(doc,2,2),plan=createFloorplan(doc,facility,false);facility.floorplan=plan;plan.entrances=[];plan.site=rectangle({x:0,y:0},{x:63,y:63});for(const at of plan.site)plan.floors[at]='wood';plan.walls=[{id:'native-parent',kind:'wall',start:point(8,8,4),end:point(8,40,4)}];await page.locator('#file').setInputFiles({name:'layout.storymap',mimeType:'application/x-storymap',buffer:gzipSync(JSON.stringify(doc))});await expect(page.locator('#status')).toContainText('読み込みました');await selectFacility(page,facility,doc.division);await enterFloorplan(page);
+ const application=await _electron.launch({executablePath:'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor',env}),directory=await mkdtemp(join(tmpdir(),'storymap-layout-')),path=join(directory,'layout.smepkg');
+ try{const page=await application.firstWindow(),doc=createDocument(),facility=addFacility(doc,2,2),plan=createFloorplan(doc,facility,false);facility.floorplan=plan;plan.entrances=[];plan.site=rectangle({x:0,y:0},{x:63,y:63});for(const at of plan.site)plan.floors[at]='wood';plan.walls=[{id:'native-parent',kind:'wall',start:point(8,8,4),end:point(8,40,4)}];await page.locator('#file').setInputFiles({name:'layout.smepkg',mimeType:'application/x-smepkg',buffer:encodeFixture(JSON.stringify(doc))});await expect(page.locator('#status')).toContainText('読み込みました');await selectFacility(page,facility,doc.division);await enterFloorplan(page);
   /** 基準座標でドラッグする。@param a 始点 @param b 終点 @returns 完了 */
   async function drag(a:number[],b:number[]):Promise<void>{const from=await canvasPoint(page,{x:a[0],y:a[1]}),to=await canvasPoint(page,{x:b[0],y:b[1]}),box=(await page.locator('#map-canvas').boundingBox())!;await page.mouse.move(box.x+from.x,box.y+from.y);await page.mouse.down();await page.mouse.move(box.x+to.x,box.y+to.y,{steps:8});await page.mouse.up();}
-  await page.getByRole('button',{name:'階段を置く',exact:true}).click();await page.getByRole('button',{name:'上層へ',exact:true}).click();await drag([4.25,5.25],[7.25,5.25]);await page.getByLabel('配置幅（m）',{exact:true}).selectOption('1.25');await page.getByRole('button',{name:'設置を確定',exact:true}).click();await page.getByRole('button',{name:'梯子を置く',exact:true}).click();await drag([2,3],[2.5,3]);await page.getByLabel('配置幅（m）',{exact:true}).selectOption('0.5');await page.getByRole('button',{name:'設置を確定',exact:true}).click();await application.evaluate(approveSave,path);await application.evaluate(invokeMenu,'save');await expect(page.locator('#map-name')).not.toContainText('•');const result=JSON.parse(gunzipSync(await readFile(path)).toString()).facilities[0].floorplan;expect(result.connections).toHaveLength(2);expect(result.connections[0]).toMatchObject({layoutVersion:2,width:1.25,stairKind:'standard',origin:{x:4.25,y:4.75}});expect(result.connections[1]).toMatchObject({layoutVersion:2,width:.5,parentWallId:'native-parent'});await page.screenshot({path:'test-results/native-connection-layout.png'});
+  await page.getByRole('button',{name:'階段を置く',exact:true}).click();await page.getByRole('button',{name:'上層へ',exact:true}).click();await drag([4.25,5.25],[7.25,5.25]);await page.getByLabel('配置幅（m）',{exact:true}).selectOption('1.25');await page.getByRole('button',{name:'設置を確定',exact:true}).click();await page.getByRole('button',{name:'梯子を置く',exact:true}).click();await drag([2,3],[2.5,3]);await page.getByLabel('配置幅（m）',{exact:true}).selectOption('0.5');await page.getByRole('button',{name:'設置を確定',exact:true}).click();await application.evaluate(approveSave,path);await application.evaluate(invokeMenu,'save');await expect(page.locator('#map-name')).not.toContainText('•');const result=JSON.parse(decodeFixture(await readFile(path)).toString()).facilities[0].floorplan;expect(result.connections).toHaveLength(2);expect(result.connections[0]).toMatchObject({layoutVersion:2,width:1.25,stairKind:'standard',origin:{x:4.25,y:4.75}});expect(result.connections[1]).toMatchObject({layoutVersion:2,width:.5,parentWallId:'native-parent'});await page.screenshot({path:'test-results/native-connection-layout.png'});
  }finally{await application.evaluate(quitApp);await application.close();}
 }
 test('製品版で階段と壁付属梯子をドラッグ設置して可変幅と親壁を保存する',nativeConnectionLayout);
@@ -427,7 +435,7 @@ async function nativeBuildingConfirmation():Promise<void>{
  const env:Record<string,string>={};for(const [name,value]of Object.entries(process.env))if(name!=='ELECTRON_RUN_AS_NODE'&&value!==undefined)env[name]=value;
  const application=await _electron.launch({executablePath:'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor',env});
  try{const page=await application.firstWindow(),doc=structureDocument(),root=doc.facilities[0].floorplan!;root.buildings=[{id:'confirmation',name:'本館',subtitle:'',fontSize:16,label:{x:20,y:20},anchor:{x:10,y:10},selection:selectStructure(root,1,{x:10,y:10})!,needsReview:true}];
-  await page.locator('#file').setInputFiles({name:'confirmation.storymap',mimeType:'application/x-storymap',buffer:gzipSync(JSON.stringify(doc))});await expect(page.locator('#status')).toContainText('読み込みました');await selectFacility(page,doc.facilities[0],doc.division);await enterFloorplan(page);
+  await page.locator('#file').setInputFiles({name:'confirmation.smepkg',mimeType:'application/x-smepkg',buffer:encodeFixture(JSON.stringify(doc))});await expect(page.locator('#status')).toContainText('読み込みました');await selectFacility(page,doc.facilities[0],doc.division);await enterFloorplan(page);
   const button=page.locator('#plan-tools [data-plan-tool=select]');await button.click({delay:600});await expect(page.getByRole('menu',{name:'選択モード'})).toBeVisible();await page.getByRole('menuitem',{name:'構造を選択',exact:true}).click();await page.locator('#map-canvas').click({position:await canvasPoint(page,{x:2.5,y:2.5})});const dialog=page.getByRole('dialog');await dialog.getByRole('combobox',{name:'操作',exact:true}).selectOption('範囲を更新');await dialog.getByRole('button',{name:'操作を開始',exact:true}).click();await expect(page.getByRole('region',{name:'建物確認モード'})).toBeVisible();
   /** 全編集メニューが無効か読む。@param なし @returns すべて無効か */
   async function allLocked():Promise<boolean>{return Object.values(await application.evaluate(confirmationMenuState)).every(/** メニューが無効か判定する。@param enabled 有効状態 @returns 無効か */enabled=>!enabled);}
@@ -443,9 +451,9 @@ test('製品版の建物確認モードは編集メニューを無効化してEs
 async function nativeObjectPasteGuide():Promise<void>{
  const {makeObject}=await import('../src/features/placed-assets/objects.ts'),{rectangle,position,point}=await import('../src/utils/grid.ts'),{canvasPoint}=await import('./helpers/canvas.ts');
  const env:Record<string,string>={};for(const [name,value]of Object.entries(process.env))if(name!=='ELECTRON_RUN_AS_NODE'&&value!==undefined)env[name]=value;
- const application=await _electron.launch({executablePath:'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor',env}),directory=await mkdtemp(join(tmpdir(),'storymap-paste-guide-')),path=join(directory,'paste.storymap');
+ const application=await _electron.launch({executablePath:'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor',env}),directory=await mkdtemp(join(tmpdir(),'storymap-paste-guide-')),path=join(directory,'paste.smepkg');
  try{const page=await application.firstWindow(),doc=createDocument(32,32),facility=addFacility(doc,2,2),plan=createFloorplan(doc,facility,false);facility.floorplan=plan;plan.entrances=[];plan.site=rectangle({x:0,y:0},{x:63,y:63});for(const at of plan.site)plan.floors[at]='wood';const source=makeObject('furniture',2,2,4);source.name='机';plan.objects=[source];plan.pillars=[{id:'native-pillar',origin:point(40.5,40.5,4),width:1.5,height:2.5}];
-  await page.locator('#file').setInputFiles({name:'paste-guide.storymap',mimeType:'application/x-storymap',buffer:gzipSync(JSON.stringify(doc))});await expect(page.locator('#status')).toContainText('読み込みました');await selectFacility(page,facility,doc.division);await enterFloorplan(page);const canvas=page.locator('#map-canvas');await canvas.click({position:await canvasPoint(page,{x:2.5,y:2.5})});await page.keyboard.press('Meta+c');await expect(page.locator('#status')).toContainText('コピーしました');await page.keyboard.press('Meta+v');const at=await canvasPoint(page,{x:4.5,y:4.5}),box=(await canvas.boundingBox())!;await page.mouse.move(box.x+at.x,box.y+at.y);const guide=page.locator('#paste-guide-status');await expect(guide).toBeVisible();await expect(guide).toHaveAttribute('data-valid','true');await expect(guide).toHaveAttribute('data-origin','18,18');await page.screenshot({path:'test-results/native-paste-guide.png'});await canvas.click({position:at});await expect(guide).toBeHidden();await application.evaluate(approveSave,path);await page.getByRole('button',{name:'保存',exact:true}).click();await expect(page.locator('#status')).toContainText('保存ファイルを書き出しました');const result=JSON.parse(gunzipSync(await readFile(path)).toString()).facilities[0].floorplan;expect(result.objects).toHaveLength(2);expect(position(result.objects[1].origin,4)).toEqual({x:18,y:18});
+  await page.locator('#file').setInputFiles({name:'paste-guide.smepkg',mimeType:'application/x-smepkg',buffer:encodeFixture(JSON.stringify(doc))});await expect(page.locator('#status')).toContainText('読み込みました');await selectFacility(page,facility,doc.division);await enterFloorplan(page);const canvas=page.locator('#map-canvas');await canvas.click({position:await canvasPoint(page,{x:2.5,y:2.5})});await page.keyboard.press('Meta+c');await expect(page.locator('#status')).toContainText('コピーしました');await page.keyboard.press('Meta+v');const at=await canvasPoint(page,{x:4.5,y:4.5}),box=(await canvas.boundingBox())!;await page.mouse.move(box.x+at.x,box.y+at.y);const guide=page.locator('#paste-guide-status');await expect(guide).toBeVisible();await expect(guide).toHaveAttribute('data-valid','true');await expect(guide).toHaveAttribute('data-origin','18,18');await page.screenshot({path:'test-results/native-paste-guide.png'});await canvas.click({position:at});await expect(guide).toBeHidden();await application.evaluate(approveSave,path);await page.getByRole('button',{name:'保存',exact:true}).click();await expect(page.locator('#status')).toContainText('保存ファイルを書き出しました');const result=JSON.parse(decodeFixture(await readFile(path)).toString()).facilities[0].floorplan;expect(result.objects).toHaveLength(2);expect(position(result.objects[1].origin,4)).toEqual({x:18,y:18});
   await canvas.click({position:await canvasPoint(page,{x:10.25,y:10.375})});await application.evaluate(invokeMenu,'copy');await application.evaluate(invokeMenu,'paste');const pillarAt=await canvasPoint(page,{x:8.125,y:10.125});await page.mouse.move(box.x+pillarAt.x,box.y+pillarAt.y);await expect(guide).toHaveAttribute('data-origin','32.5,40.5');await expect(guide).toHaveAttribute('data-valid','true');await canvas.click({position:pillarAt});const copied=(await savedNativeDocument(application,path)).facilities[0].floorplan!.pillars!;expect(copied).toHaveLength(2);expect(copied[1]).toMatchObject({origin:point(32.5,40.5,4),width:1.5,height:2.5});expect(copied[1].id).not.toBe(copied[0].id);
  }finally{await application.evaluate(quitApp);await application.close();}
 }
@@ -458,7 +466,7 @@ async function nativeViewMenu():Promise<void>{
  try{
  const viewConfiguration=await application.evaluate(/** 表示メニューと全画面設定を読む。@param electron Electron API @returns 表示項目と全画面の可否 */({Menu,BrowserWindow,systemPreferences})=>({automaticFullscreenItem:systemPreferences.getUserDefault('NSFullScreenMenuItemEverywhere','boolean'),items:Menu.getApplicationMenu()!.items.find(/** 表示メニューを探す。@param item メニュー項目 @returns 表示メニューか */item=>item.label==='表示')!.submenu!.items.map(/** 項目名を読む。@param item メニュー項目 @returns 項目名 */item=>item.label),fullscreenable:BrowserWindow.getAllWindows()[0].isFullScreenable()}));
  expect(viewConfiguration.items).toEqual(['隣接階層の壁を透過表示','建物名を表示']);expect(viewConfiguration.fullscreenable).toBe(false);expect(viewConfiguration.automaticFullscreenItem).toBe(false);
- const page=await application.firstWindow(),doc=structureDocument();doc.facilities[0].floorplan!.walls.push({id:'reference-only-wall',kind:'wall',start:point(40,40,4),end:point(48,40,4)},{id:'reference-only-fence',kind:'fence',start:point(40,56,4),end:point(48,56,4)});await page.locator('#file').setInputFiles({name:'view.storymap',mimeType:'application/x-storymap',buffer:gzipSync(JSON.stringify(doc))});await expect(page.locator('#status')).toContainText('読み込みました');await expect(page.getByRole('button',{name:'表示',exact:true})).toHaveCount(0);await selectFacility(page,doc.facilities[0],doc.division);await enterFloorplan(page);await page.getByRole('button',{name:'地下1階',exact:true}).click();
+ const page=await application.firstWindow(),doc=structureDocument();doc.facilities[0].floorplan!.walls.push({id:'reference-only-wall',kind:'wall',start:point(40,40,4),end:point(48,40,4)},{id:'reference-only-fence',kind:'fence',start:point(40,56,4),end:point(48,56,4)});await page.locator('#file').setInputFiles({name:'view.smepkg',mimeType:'application/x-smepkg',buffer:encodeFixture(JSON.stringify(doc))});await expect(page.locator('#status')).toContainText('読み込みました');await expect(page.getByRole('button',{name:'表示',exact:true})).toHaveCount(0);await selectFacility(page,doc.facilities[0],doc.division);await enterFloorplan(page);await page.getByRole('button',{name:'地下1階',exact:true}).click();
  /** OSの透過表示チェックを読む。@param なし @returns チェック状態 */
  async function checked():Promise<boolean>{return application.evaluate(/** OS表示メニューの状態を取得する。@param electron Electron API @returns チェック状態 */({Menu})=>Menu.getApplicationMenu()?.getMenuItemById('adjacent-walls')?.checked??false);}
  /** キャンバスの描画結果を取得する。@param なし @returns 画像 */
@@ -476,7 +484,7 @@ test('表示メニューはOSに統一し隣接階透過と建物名表示を操
 async function nativeBuildingReviewWorkflow():Promise<void>{
  const {structureDocument}=await import('./helpers/structure.ts'),{canvasPoint}=await import('./helpers/canvas.ts');
  const env:Record<string,string>={};for(const [name,value]of Object.entries(process.env))if(name!=='ELECTRON_RUN_AS_NODE'&&value!==undefined)env[name]=value;
- const application=await _electron.launch({executablePath:'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor',env}),path=join(await mkdtemp(join(tmpdir(),'storymap-building-')),'building.storymap');
+ const application=await _electron.launch({executablePath:'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor',env}),path=join(await mkdtemp(join(tmpdir(),'storymap-building-')),'building.smepkg');
 /** 選択ツールを長押しして構造モードを選ぶ。@param page 画面 @returns 完了 */
 async function mode(page:Page):Promise<void>{await openModes(page);await page.getByRole('menuitem',{name:'構造を選択',exact:true}).click();}
 /** 選択モードのメニューを長押しで開く。@param page 画面 @returns 完了 */
@@ -491,7 +499,7 @@ async function operation(page:Page,operation:'移動'|'コピー'|'削除'):Prom
 async function registerBuilding(page:Page,x=10,y=10,name='本館'):Promise<void>{await mode(page);await click(page,x,y);const dialog=page.getByRole('dialog');await dialog.getByRole('combobox',{name:'操作',exact:true}).selectOption('登録');await dialog.getByRole('button',{name:'操作を開始',exact:true}).click();await dialog.getByRole('textbox',{name:'建物名',exact:true}).fill(name);await dialog.getByRole('button',{name:'確定',exact:true}).click();}
 
  /** 文書を読み込み間取りを開く。@param page 画面 @param doc 文書 @returns 完了 */
- async function open(page:import('@playwright/test').Page,doc:import('../src/models/map.ts').MapDocument):Promise<void>{await page.locator('#file').setInputFiles({name:'structure.storymap',mimeType:'application/x-storymap',buffer:gzipSync(JSON.stringify(doc))});await expect(page.locator('#status')).toContainText('読み込みました');await selectFacility(page,doc.facilities[0],doc.division);await enterFloorplan(page);}
+ async function open(page:import('@playwright/test').Page,doc:import('../src/models/map.ts').MapDocument):Promise<void>{await page.locator('#file').setInputFiles({name:'structure.smepkg',mimeType:'application/x-smepkg',buffer:encodeFixture(JSON.stringify(doc))});await expect(page.locator('#status')).toContainText('読み込みました');await selectFacility(page,doc.facilities[0],doc.division);await enterFloorplan(page);}
  /** OSの別名保存で検証文書を取得する。@param page 画面 @returns 保存済み文書 */
  async function saved(page:import('@playwright/test').Page):Promise<import('../src/models/map.ts').MapDocument>{await application.evaluate(approveSave,path);const doc=await savedNativeDocument(application,path,'save-as');delete doc.viewport;return doc;}
  try{const page=await application.firstWindow();
@@ -510,7 +518,7 @@ test('製品版で建物登録・名称位置調整・編集後削除禁止・�
 async function nativeBuildingNameSelection():Promise<void>{
  const {structureDocument}=await import('./helpers/structure.ts'),{canvasPoint}=await import('./helpers/canvas.ts');
  const env:Record<string,string>={};for(const [name,value]of Object.entries(process.env))if(name!=='ELECTRON_RUN_AS_NODE'&&value!==undefined)env[name]=value;
- const application=await _electron.launch({executablePath:'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor',env}),path=join(await mkdtemp(join(tmpdir(),'storymap-building-')),'building.storymap');
+ const application=await _electron.launch({executablePath:'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor',env}),path=join(await mkdtemp(join(tmpdir(),'storymap-building-')),'building.smepkg');
 /** 選択ツールを長押しして構造モードを選ぶ。@param page 画面 @returns 完了 */
 async function mode(page:Page):Promise<void>{await openModes(page);await page.getByRole('menuitem',{name:'構造を選択',exact:true}).click();}
 /** 選択モードのメニューを長押しで開く。@param page 画面 @returns 完了 */
@@ -525,7 +533,7 @@ async function operation(page:Page,operation:'移動'|'コピー'|'削除'):Prom
 async function registerBuilding(page:Page,x=10,y=10,name='本館'):Promise<void>{await mode(page);await click(page,x,y);const dialog=page.getByRole('dialog');await dialog.getByRole('combobox',{name:'操作',exact:true}).selectOption('登録');await dialog.getByRole('button',{name:'操作を開始',exact:true}).click();await dialog.getByRole('textbox',{name:'建物名',exact:true}).fill(name);await dialog.getByRole('button',{name:'確定',exact:true}).click();}
 
  /** 文書を読み込み間取りを開く。@param page 画面 @param doc 文書 @returns 完了 */
- async function open(page:import('@playwright/test').Page,doc:import('../src/models/map.ts').MapDocument):Promise<void>{await page.locator('#file').setInputFiles({name:'structure.storymap',mimeType:'application/x-storymap',buffer:gzipSync(JSON.stringify(doc))});await expect(page.locator('#status')).toContainText('読み込みました');await selectFacility(page,doc.facilities[0],doc.division);await enterFloorplan(page);}
+ async function open(page:import('@playwright/test').Page,doc:import('../src/models/map.ts').MapDocument):Promise<void>{await page.locator('#file').setInputFiles({name:'structure.smepkg',mimeType:'application/x-smepkg',buffer:encodeFixture(JSON.stringify(doc))});await expect(page.locator('#status')).toContainText('読み込みました');await selectFacility(page,doc.facilities[0],doc.division);await enterFloorplan(page);}
  /** OSの別名保存で検証文書を取得する。@param page 画面 @returns 保存済み文書 */
  async function saved(page:import('@playwright/test').Page):Promise<import('../src/models/map.ts').MapDocument>{await application.evaluate(approveSave,path);const doc=await savedNativeDocument(application,path,'save-as');delete doc.viewport;return doc;}
  try{const page=await application.firstWindow();
@@ -539,3 +547,88 @@ async function registerBuilding(page:Page,x=10,y=10,name='本館'):Promise<void>
  }finally{await application.evaluate(quitApp);await application.close();}
 }
 test('製品版の建物名は16で中央配置・名称編集・専用右クリック・誤削除防止',nativeBuildingNameSelection);
+
+/** パッケージ形式の別名保存先を指定する。@param electron Electron API @param path 保存先 @returns なし */
+function approvePackageSave({ dialog }: typeof import('electron'), path: string): void {
+  /** 保存形式を確認して選択結果を返す。@param args ダイアログ引数 @returns 保存先 */
+  async function approved(...args: unknown[]): Promise<Electron.SaveDialogReturnValue> {
+    const options = args.at(-1) as Electron.SaveDialogOptions;
+    if (!options.defaultPath?.endsWith('.smepkg') || options.filters?.[0].extensions[0] !== 'smepkg') throw new Error('パッケージ形式の保存設定ではありません。');
+    return { canceled: false, filePath: path };
+  }
+  dialog.showSaveDialog = approved;
+}
+/** 製品版でパッケージを編集し、保存・再読込・取消・別名保存を確認する。@param なし @returns 検証完了 */
+async function nativePackageOpen(): Promise<void> {
+  const doc = packageFixture(), facility = doc.facilities[0], directory = await mkdtemp(join(tmpdir(), 'smepkg-desktop-')), path = join(directory, 'test.smepkg');
+  const original = Buffer.from(await (await encodePackage(doc, new Map())).arrayBuffer()); await writeFile(path, original);
+  const originalStore = await PackageStore.open(new Blob([original])), ids = packageFloorplanIds(originalStore.region);
+  const env: Record<string, string> = {};
+  for (const [key, value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
+  const application = await _electron.launch({ executablePath: 'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor', env });
+  try {
+    const page = await application.firstWindow(); await page.locator('#file').setInputFiles(path);
+    await expect(page.locator('#status')).toContainText('パッケージを読み込みました'); await expect(page.locator('#map-name')).toContainText(doc.name);
+    await application.evaluate(rejectSaveDialog);
+    await selectFacility(page, facility); await enterFloorplan(page); await expect(page.locator('#map-name')).toContainText(facility.name);
+    await page.getByRole('button', { name: '敷地を塗る', exact: true }).click(); await page.locator('#map-canvas').click({ position: await canvasPoint(page, { x: 1.5, y: 1.5 }) });
+    await page.locator('[data-action=map-back]').click(); await expect(page.getByRole('dialog')).toContainText('間取りの編集を保存しますか'); await page.getByRole('dialog').getByRole('button', { name: '実行', exact: true }).click(); await expect(page.locator('#map-tools')).toBeVisible();
+    const stored = await PackageStore.open(new Blob([await readFile(path)])), saved = parseMapModel(JSON.stringify(joinPackage(await stored.allDocuments())));
+    expect(packageFloorplanIds(stored.region)).toEqual(ids); expect(saved.facilities[0].floorplan!.site.length).toBeGreaterThan(facility.floorplan!.site.length); expect(saved.facilities[1].floorplan!.objects[0].name).toBe('棚');
+    await selectFacility(page, facility); await enterFloorplan(page);
+    await page.getByRole('button', { name: '敷地を塗る', exact: true }).click(); await page.locator('#map-canvas').click({ position: await canvasPoint(page, { x: 3.5, y: 1.5 }) });
+    const beforeFailure = await readFile(path); await application.evaluate(approvePackageSave, join(directory, 'missing', 'failure.smepkg')); await application.evaluate(invokeMenu, 'save-as');
+    await expect(page.locator('#toast')).toContainText('ENOENT'); await expect(page.locator('#loading-dialog')).toBeHidden(); await expect(page.locator('#plan-tools')).toBeVisible(); await expect(page.locator('#undo')).toBeEnabled(); expect(await readFile(path)).toEqual(beforeFailure);
+    await page.evaluate(/** 次回保存で保存先の選択を必要にする。@param なし @returns 完了 */ async () => { await window.desktop!.setProjectFile(null); }); await application.evaluate(cancelSave);
+    await page.locator('[data-action=map-back]').click(); await page.getByRole('dialog').getByRole('button', { name: '実行', exact: true }).click(); await expect(page.locator('#loading-dialog')).toBeHidden(); await expect(page.locator('#plan-tools')).toBeVisible(); await expect(page.locator('#undo')).toBeEnabled();
+    const copied = join(directory, 'copy.smepkg'); await application.evaluate(approvePackageSave, copied);
+    await page.locator('[data-action=map-back]').click(); await page.getByRole('dialog').getByRole('button', { name: '実行', exact: true }).click(); await expect(page.locator('#map-tools')).toBeVisible();
+    const copyStore = await PackageStore.open(new Blob([await readFile(copied)])); expect(packageFloorplanIds(copyStore.region)).toEqual(ids);
+    const copyDoc = parseMapModel(JSON.stringify(joinPackage(await copyStore.allDocuments()))); expect(copyDoc.facilities[0].floorplan!.site.length).toBeGreaterThan(saved.facilities[0].floorplan!.site.length);
+    const another = join(directory, 'save-as.smepkg'); await application.evaluate(approvePackageSave, another); await application.evaluate(invokeMenu, 'save-as');
+    /** 別名保存したファイルの書き込み完了を待つ。@param なし @returns 完了したか */
+    async function savedAsReady(): Promise<boolean> { try { await PackageStore.open(new Blob([await readFile(another)])); return true; } catch { return false; } }
+    await expect.poll(savedAsReady).toBe(true); await expect(page.locator('#status')).toHaveText('保存ファイルを書き出しました。');
+    const anotherStore = await PackageStore.open(new Blob([await readFile(another)])); expect(packageFloorplanIds(anotherStore.region)).toEqual(ids);
+    expect(parseMapModel(JSON.stringify(joinPackage(await anotherStore.allDocuments())))).toEqual(copyDoc);
+    await page.locator('#file').setInputFiles(another); await expect(page.locator('#status')).toHaveText('パッケージを読み込みました。'); await selectFacility(page, doc.facilities[1]); await enterFloorplan(page); await expect(page.locator('#map-name')).toContainText('第二施設');
+    await page.locator('[data-action=map-back]').click(); await expect(page.locator('#map-tools')).toBeVisible(); await selectFacility(page, doc.facilities[1]);
+    await page.getByRole('button', { name: '選択した対象を削除', exact: true }).click(); await application.evaluate(rejectSaveDialog); await application.evaluate(invokeMenu, 'save');
+    /** 保存済みファイルの間取り数を取得する。@param なし @returns 間取り数、処理中なら負数 */
+    async function savedPlanCount(): Promise<number> { try { return packageFloorplanIds((await PackageStore.open(new Blob([await readFile(another)]))).region).size; } catch { return -1; } }
+    await expect.poll(savedPlanCount).toBe(1); await expect(page.locator('#loading-dialog')).toBeHidden();
+    await application.evaluate(invokeMenu, 'undo'); await application.evaluate(invokeMenu, 'save'); await expect.poll(savedPlanCount).toBe(2);
+    const restoredStore = await PackageStore.open(new Blob([await readFile(another)])), restored = parseMapModel(JSON.stringify(joinPackage(await restoredStore.allDocuments())));
+    expect(restored.facilities[1].floorplan).toEqual(copyDoc.facilities[1].floorplan);
+  } finally { await application.evaluate(quitApp); await application.close(); }
+}
+test('製品版でパッケージの保存・取消・アンロード後の再表示・別名保存を行う', nativePackageOpen);
+
+
+/** 移行済みの実データを製品版Workerで検証し、全施設の間取りと復帰を確認する。@param なし @returns 検証完了 */
+async function nativeMigratedPackage(): Promise<void> {
+  const path = 'migration/phase-10/岡山城下.smepkg', before = await readFile(path);
+  const store = await PackageStore.open(new Blob([before])), doc = packageMapDocument(store);
+  const env: Record<string, string> = {};
+  for (const [key, value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
+  const application = await _electron.launch({ executablePath: 'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor', env });
+  try {
+    const page = await application.firstWindow(); await page.locator('#file').setInputFiles(path);
+    await expect(page.locator('#status')).toHaveText('パッケージを読み込みました。');
+    await page.getByRole('button', { name: '全体表示', exact: true }).click();
+    // 最大倍率は厳密に3。丸めた表示倍率で小さな施設を取り違えない。
+    for (let count = 0; count < 20; count++) await page.getByRole('button', { name: '拡大', exact: true }).click();
+    await expect(page.locator('#zoom')).toHaveText('300%');
+    let visited = 0;
+    for (const facility of doc.facilities) if (facility.floorplanId) {
+      await selectFacility(page, facility, doc.division);
+      await expect(page.locator('#selection-info')).toContainText(facility.name);
+      await expect(page.locator('#selection-actions [data-action=floorplan]')).toBeEnabled({ timeout: 20000 });
+      await enterFloorplan(page); await expect(page.locator('#map-name')).toContainText(facility.name);
+      await page.locator('[data-action=map-back]').click(); await expect(page.locator('#map-tools')).toBeVisible(); visited++;
+    }
+    expect(visited).toBe(2); await expect(page.locator('.plan-validation')).toHaveCount(0);
+    expect(await readFile(path)).toEqual(before);
+  } finally { await application.evaluate(quitApp); await application.close(); }
+}
+test('製品版Workerでphase-10岡山城下の全間取りを検証して入退場する', nativeMigratedPackage);

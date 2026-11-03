@@ -4,7 +4,7 @@ import {structureDocument} from './helpers/structure.ts';
 import {buildingLabelCenter,buildingAt,confirmedBuildingSelection,detectBuilding,updateBuilding,validateBuildingOverlap,reviewEditedBuildings,type PlanBuilding} from '../src/features/floorplan/buildings.ts';
 import {selectStructure} from '../src/features/floorplan/structure-selection.ts';
 import {deleteBuildingLevel,placeStructure,deleteStructure} from '../src/features/floorplan/structure-edit.ts';
-import {parseDocument} from '../src/features/persistence/files.ts';
+import {parseMapModel} from '../src/features/persistence/files.ts';
 import {installConnection} from '../src/features/floorplan/levels.ts';
 import {floorAt} from '../src/features/floorplan/floors.ts';
 import {addPlanEdge,deletePlanLines,makeFixture} from '../src/features/floorplan/document.ts';
@@ -15,7 +15,7 @@ import type {Floorplan} from '../src/features/floorplan/model.ts';
 /** 1階の指定床から建物を登録する。@param root 1階 @param id 建物ID @param x 列 @param y 行 @returns 登録建物 */
 function register(root:Floorplan,id='A',x=10,y=10):PlanBuilding{const building:PlanBuilding={id,name:id,subtitle:'補足',anchor:{x,y},label:{x,y},selection:selectStructure(root,1,{x,y})!,needsReview:false,fontSize:12};root.buildings??=[];root.buildings.push(building);return building;}
 /** 保存情報と確認待ち状態を保持する。@param なし @returns なし */
-function persistence():void{const doc=structureDocument(),root=doc.facilities[0].floorplan!,building=register(root);building.needsReview=true;assert.deepEqual(parseDocument(JSON.stringify(doc)).facilities[0].floorplan!.buildings,root.buildings);assert.throws(/** 古い範囲を拒否する。@param なし @returns 範囲 */()=>confirmedBuildingSelection(building),/更新/);}
+function persistence():void{const doc=structureDocument(),root=doc.facilities[0].floorplan!,building=register(root);building.needsReview=true;assert.deepEqual(parseMapModel(JSON.stringify(doc)).facilities[0].floorplan!.buildings,root.buildings);assert.throws(/** 古い範囲を拒否する。@param なし @returns 範囲 */()=>confirmedBuildingSelection(building),/更新/);}
 test('建物名・補足・表示位置・確認待ちと範囲を保存往復する',persistence);
 /** 構造の変更だけを検知して通知を一度にする。@param なし @returns なし */
 function editing():void{const before=structureDocument(),root=before.facilities[0].floorplan!;register(root);register(root,'B',62,10);const after=structuredClone(before),next=after.facilities[0].floorplan!;next.floors['10,10']='stone';assert.equal(reviewEditedBuildings(before,after),true);assert.equal(next.buildings![0].needsReview,true);assert.equal(next.buildings![1].needsReview,false);assert.equal(reviewEditedBuildings(after,structuredClone(after)),false);assert.equal(root.buildings![0].needsReview,false);}
@@ -42,7 +42,7 @@ function buildingLevelDeletion():void{
 }
 test('一棟の最上層だけ削除して同じ階の別棟を保持する',buildingLevelDeletion);
 /** 分割・行列変更で基準位置と古い登録範囲を一緒に変換する。@param なし @returns なし */
-function gridChanges():void{const doc=structureDocument(),root=doc.facilities[0].floorplan!;register(root);addPlanEdge(root,'left',1);assert.equal(root.buildings![0].anchor.x,14);assert.equal(root.buildings![0].needsReview,false);assert.ok(root.buildings![0].selection.levels[1].floors.includes('14,10'));doc.facilities[0].floorplan=root;assert.doesNotThrow(/** 保存往復する。@param なし @returns 文書 */()=>parseDocument(JSON.stringify(doc)));}
+function gridChanges():void{const doc=structureDocument(),root=doc.facilities[0].floorplan!;register(root);addPlanEdge(root,'left',1);assert.equal(root.buildings![0].anchor.x,14);assert.equal(root.buildings![0].needsReview,false);assert.ok(root.buildings![0].selection.levels[1].floors.includes('14,10'));doc.facilities[0].floorplan=root;assert.doesNotThrow(/** 保存往復する。@param なし @returns 文書 */()=>parseMapModel(JSON.stringify(doc)));}
 test('行列追加は建物の基準位置・登録範囲・名称を追従して確認済みを維持する',gridChanges);
 
 /** 地域マップの施設コピーでも建物登録の参照を独立させる。@param なし @returns なし */
@@ -90,6 +90,6 @@ test('塀と塀上の戸の編集は建物を要確認にせず壁への変更�
 
 /** 塀でつながる登録建物同士を独立したまま再探索し保存する。@param なし @returns なし */
 function fenceRegistration():void{
- const doc=structureDocument(),root=doc.facilities[0].floorplan!;root.walls.push({id:'bridge-fence',kind:'fence',start:{X:8,Y:2,SX:0,SY:0},end:{X:15,Y:2,SX:0,SY:0}});const first=register(root),second=register(root,'B',62,10);validateBuildingOverlap(root,second.selection,new Set([second.id]));const original=structuredClone(root.buildings);first.needsReview=true;second.needsReview=true;updateBuilding(root,'A');updateBuilding(root,'B');assert.deepEqual(root.buildings,original);assert.deepEqual(parseDocument(JSON.stringify(doc)).facilities[0].floorplan!.buildings,original);assert.equal(first.selection.levels[1].walls.includes('bridge-fence'),false);assert.equal(second.selection.levels[1].walls.includes('bridge-fence'),false);
+ const doc=structureDocument(),root=doc.facilities[0].floorplan!;root.walls.push({id:'bridge-fence',kind:'fence',start:{X:8,Y:2,SX:0,SY:0},end:{X:15,Y:2,SX:0,SY:0}});const first=register(root),second=register(root,'B',62,10);validateBuildingOverlap(root,second.selection,new Set([second.id]));const original=structuredClone(root.buildings);first.needsReview=true;second.needsReview=true;updateBuilding(root,'A');updateBuilding(root,'B');assert.deepEqual(root.buildings,original);assert.deepEqual(parseMapModel(JSON.stringify(doc)).facilities[0].floorplan!.buildings,original);assert.equal(first.selection.levels[1].walls.includes('bridge-fence'),false);assert.equal(second.selection.levels[1].walls.includes('bridge-fence'),false);
 }
 test('塀だけで接続する二棟は登録・範囲更新で併合せず保存できる',fenceRegistration);

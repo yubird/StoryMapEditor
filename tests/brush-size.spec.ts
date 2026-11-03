@@ -1,7 +1,8 @@
+import { enterFloorplan } from './helpers/canvas.ts';
 import { selectFacility } from './helpers/canvas.ts';
-import { parseDocument } from '../src/features/persistence/files.ts';
+import { parseMapModel } from '../src/features/persistence/files.ts';
 import { test, expect, type Page } from '@playwright/test';
-import { gzipSync, gunzipSync } from 'node:zlib';
+import { encodeFixture, decodeFixture } from './helpers/package-codec.ts';
 import { readFile } from 'node:fs/promises';
 import { createDocument, addFacility } from '../src/features/map/document.ts';
 import { createFloorplan } from '../src/features/floorplan/document.ts';
@@ -12,18 +13,18 @@ import type { MapDocument } from '../src/models/map.ts';
 /** 文書を保存して取得する。@param page 画面 @returns 保存文書 */
 async function saved(page: Page): Promise<MapDocument> {
   const pending = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click();
-  return parseDocument(gunzipSync(await readFile((await (await pending).path())!)).toString());
+  return parseMapModel(decodeFixture(await readFile((await (await pending).path())!)).toString());
 }
 /** 地域と間取りで基準サイズと任意の分割セル数の塗りを検証する。@param fixture 画面 @returns 完了 */
 async function brushSizes({ page }: { page: Page }): Promise<void> {
   for (const floorplan of [false, true]) {
     const doc = createDocument(), facility = addFacility(doc, 2, 2);
     facility.floorplan = createFloorplan(doc, facility, false);
-    await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'brush.storymap', mimeType: 'application/x-storymap', buffer: gzipSync(JSON.stringify(doc)) });
+    await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'brush.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(doc)) });
     await expect(page.locator('#status')).toContainText('読み込みました');
     if (floorplan) {
       await selectFacility(page, facility);
-      await page.getByRole('button', { name: '間取りの編集', exact: true }).click();
+      await enterFloorplan(page);
     }
     await page.getByRole('button', { name: '森林・林', exact: true }).click();
     const slider = page.getByRole('slider', { name: 'ブラシサイズ' });
