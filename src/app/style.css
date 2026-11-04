@@ -201,3 +201,19 @@ dialog input[type=color] { width: 100%; height: 38px; padding: 3px; }
 .plan-validation-spinner { display: inline-block; width: 15px; height: 15px; border: 3px solid #c9d3dc; border-top-color: #28639a; border-radius: 50%; animation: plan-validation-spin .9s linear infinite; }
 @keyframes plan-validation-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .plan-validation-spinner { animation: none; } }
+
+/* 閲覧では少数のツールを図面上のパレットにまとめる。 */
+body.read-only .workspace { position:relative; grid-template-columns:minmax(0,1fr) 215px; }
+body.read-only .workspace:has(.inspector[hidden]) { grid-template-columns:minmax(0,1fr); }
+body.read-only .workspace > .map-area, body.read-only .workspace:has(> .inspector[hidden]) > .map-area { grid-column:1; }
+body.read-only .workspace > .inspector { grid-column:2; }
+body.read-only .workspace > .sidebar:not(.inspector) { position:absolute; z-index:6; top:calc(var(--viewer-ruler-size) + 12px); left:calc(var(--viewer-ruler-size) + 12px); width:auto; padding:8px; border:1px solid #59636d; border-radius:8px; box-shadow:0 4px 16px #0006; }
+body.read-only #map-tools .section, body.read-only #plan-tools .section { display:none; }
+body.read-only #map-tools .section:first-child, body.read-only #plan-tools .section:first-child { position:static; display:flex; gap:5px; margin:0; padding:0; }
+body.read-only #map-tools h3, body.read-only #plan-tools h3 { display:none; }
+body.read-only #map-tools .section:first-child button:not([data-tool=select]):not([data-tool=route]):not([data-action=measure]),
+body.read-only #plan-tools .section:first-child button:not([data-plan-tool=select]):not([data-action=measure]) { display:none; }
+body.read-only .workspace > .sidebar:not(.inspector) .icon-tool { width:36px; }
+body.read-only .header-actions [data-action]:not([data-action=new]):not([data-action=open]):not([data-action=open-readonly]),body.read-only .toolbar-separator,body.read-only #named-palette-panel { display:none; }
+body.standalone-viewer .header-actions [data-action]:not([data-action=open]),body.standalone-viewer .empty-map [data-action=new],body.standalone-viewer .empty-map [data-action=open-readonly] { display:none; }
+body.read-only .header::after { content:'閲覧専用'; margin-left:8px; color:#d8e7d7; font-weight:600; }

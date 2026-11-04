@@ -1,5 +1,6 @@
 import { selectFacility, enterFloorplan, canvasPoint } from './helpers/canvas.ts';
 import { VIEW_MARGIN } from '../src/features/canvas/viewport.ts';
+import { CANVAS_METRICS } from '../src/features/canvas/metrics.ts';
 import { createDocument, addFacility } from '../src/features/map/document.ts';
 import { createFloorplan } from '../src/features/floorplan/document.ts';
 import { encodeFixture, decodeFixture } from './helpers/package-codec.ts';
@@ -13,6 +14,17 @@ import { packageFixture } from './helpers/package.ts';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
+/** OSのファイル選択結果を検証用パスに固定する。@param electron Electron API @param path 選択パス @returns なし */
+function approveOpen({dialog}:typeof import('electron'),path:string):void{
+  /** ネイティブ選択の設定を確認してファイルを返す。@param args ダイアログ引数 @returns 選択結果 */
+  async function selected(...args:unknown[]):Promise<Electron.OpenDialogReturnValue>{const options=args[args.length-1] as Electron.OpenDialogOptions;if(options.filters?.[0].extensions[0]!=='smepkg')throw new Error('保存ファイルの選択画面ではありません。');return{canceled:false,filePaths:[path]};}
+  dialog.showOpenDialog=selected;
+}
+/** OSのファイル選択を取り消す。@param electron Electron API @returns なし */
+function cancelOpen({dialog}:typeof import('electron')):void{
+  /** 取消結果を返す。@param なし @returns 取消 */
+  async function cancelled():Promise<Electron.OpenDialogReturnValue>{return{canceled:true,filePaths:[]};}dialog.showOpenDialog=cancelled;
+}
 /** ネイティブ保存をキャンセルする。@param electron Electron API @returns なし */
 function cancelSave({ dialog }: typeof import('electron')): void {
   /** 保存キャンセル結果を返す。@param なし @returns キャンセル */
@@ -139,7 +151,7 @@ async function nativeWorkflow(): Promise<void> {
     /** 別名保存の完了を確認する。@param なし @returns ファイルが読めるか */
     async function readAlternate(): Promise<boolean> { try { await readFile(alternate); return true; } catch { return false; } }
     await application.evaluate(rejectSaveDialog); await application.evaluate(invokeMenu, 'save'); await expect(page.locator('#status')).toContainText('保存ファイルを書き出しました');
-    const chooser = page.waitForEvent('filechooser'); await application.evaluate(invokeMenu, 'open'); await (await chooser).setFiles(path); await expect(page.locator('#status')).toContainText('読み込みました');
+    await application.evaluate(approveOpen,path); await application.evaluate(invokeMenu, 'open'); await expect(page.locator('#status')).toContainText('読み込みました');
     await application.evaluate(invokeMenu, 'save'); await expect(page.locator('#status')).toContainText('保存ファイルを書き出しました');
     await page.locator('#map-canvas').click({ position: { x: 120, y: 120 }, button: 'right' }); await page.locator('#context').getByRole('button', { name: '間取りの編集', exact: true }).click(); await expect(page.locator('#map-name')).toContainText('施設 > 1階'); await page.locator('#stage').evaluate(resetNativeView, VIEW_MARGIN);
     await page.screenshot({ path: 'test-results/desktop.png' });
@@ -632,3 +644,73 @@ async function nativeMigratedPackage(): Promise<void> {
   } finally { await application.evaluate(quitApp); await application.close(); }
 }
 test('製品版Workerでphase-10岡山城下の全間取りを検証して入退場する', nativeMigratedPackage);
+
+/** アクティブウィンドウの閲覧用メニュー状態を読む。@param electron Electron API @returns 操作状態 */
+function viewerMenu({Menu}:typeof import('electron')):Record<string,boolean>{const menu=Menu.getApplicationMenu()!;const result:Record<string,boolean>={};for(const id of ['new','open','save','save-as','undo','redo','copy','paste','cut','select-all'])result[id]=!!menu.getMenuItemById(id)?.enabled;return result;}
+/** 指定した種類のネイティブウィンドウへフォーカスする。@param electron Electron API @param viewer 閲覧側か @returns なし */
+function focusView({BrowserWindow}:typeof import('electron'),viewer:boolean):void{const window=BrowserWindow.getAllWindows().find(/** URLから画面種類を照合する。@param item ウィンドウ @returns 一致か */item=>item.webContents.getURL().includes('view=readonly')===viewer);if(!window)throw new Error('対象ウィンドウがありません');window.show();window.focus();}
+/** 編集ウィンドウと閲覧ウィンドウの独立性と編集禁止を確認する。@param なし @returns 完了 */
+async function readOnlyWindow():Promise<void>{
+ const env:Record<string,string>={};for(const [key,value] of Object.entries(process.env))if(key!=='ELECTRON_RUN_AS_NODE'&&value!==undefined)env[key]=value;
+ const application=await _electron.launch({executablePath:'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor',env});
+ try{
+  const editor=await application.firstWindow(),doc=createDocument(32,32),facility=addFacility(doc,4,4);facility.floorplan=createFloorplan(doc,facility,false);facility.floorplan.entrances=[];addFacility(doc,10,10);for(let x=24;x<=36;x++)doc.paint[`${x},24`]='road';
+  await editor.locator('#file').setInputFiles({name:'editor.smepkg',mimeType:'application/x-smepkg',buffer:encodeFixture(JSON.stringify(doc))});await expect(editor.locator('#status')).toContainText('読み込みました');
+  const waiting=application.waitForEvent('window');await application.evaluate(invokeMenu,'new-viewer');const viewer=await waiting;await viewer.waitForLoadState('domcontentloaded');await expect(viewer.locator('body')).toHaveClass(/read-only/);
+  const workspace=(await viewer.locator('.workspace').boundingBox())!,empty=(await viewer.locator('#empty-map').boundingBox())!,heading=(await viewer.locator('#empty-map h2').boundingBox())!,openButton=(await viewer.locator('#empty-map [data-action=open]').boundingBox())!;
+  expect(Math.abs(empty.x-workspace.x)).toBeLessThanOrEqual(1);expect(Math.abs(empty.width-workspace.width)).toBeLessThanOrEqual(1);expect(Math.abs(heading.x+heading.width/2-(workspace.x+workspace.width/2))).toBeLessThanOrEqual(1);expect(Math.abs(openButton.x+openButton.width/2-(workspace.x+workspace.width/2))).toBeLessThanOrEqual(1);
+  await viewer.locator('#file').setInputFiles({name:'viewer.smepkg',mimeType:'application/x-smepkg',buffer:encodeFixture(JSON.stringify(doc))});await expect(viewer.locator('#status')).toContainText('読み込みました');
+  const palette=(await viewer.locator('.workspace > .sidebar:not(.inspector)').boundingBox())!,viewCanvas=(await viewer.locator('#map-canvas').boundingBox())!;expect(palette.x).toBeGreaterThanOrEqual(viewCanvas.x+CANVAS_METRICS.rulerPx);expect(palette.y).toBeGreaterThanOrEqual(viewCanvas.y+CANVAS_METRICS.rulerPx);
+  await expect(viewer.getByRole('button',{name:'選択・編集',exact:true})).toBeVisible();await expect(viewer.getByRole('button',{name:'計測',exact:true})).toBeVisible();await expect(viewer.getByRole('button',{name:'ルート探索',exact:true})).toBeVisible();await expect(viewer.getByRole('button',{name:'消しゴム',exact:true})).toBeHidden();
+  await expect.poll(async()=>application.evaluate(viewerMenu)).toMatchObject({new:false,open:true,save:false,'save-as':false,undo:false,redo:false,copy:false,paste:false,cut:false,'select-all':false});
+  await viewer.getByRole('button',{name:'ルート探索',exact:true}).click();await viewer.locator('#map-canvas').click({position:await canvasPoint(viewer,{x:6.125,y:6.125})});await viewer.locator('#map-canvas').click({position:await canvasPoint(viewer,{x:8.875,y:6.125})});await expect(viewer.locator('#selection-info')).toContainText('行程');
+  await viewer.getByRole('button',{name:'計測',exact:true}).click();const measureCanvas=viewer.locator('#map-canvas'),box=(await measureCanvas.boundingBox())!,a=await canvasPoint(viewer,{x:6,y:7}),b=await canvasPoint(viewer,{x:8,y:7});await viewer.mouse.move(box.x+a.x,box.y+a.y);await viewer.mouse.down();await viewer.mouse.move(box.x+b.x,box.y+b.y);await viewer.mouse.up();await expect(viewer.getByRole('button',{name:'計測',exact:true})).toHaveClass(/active/);
+  await viewer.getByRole('button',{name:'選択・編集',exact:true}).click();
+  await viewer.locator('#map-canvas').click({position:await canvasPoint(viewer,{x:10.5,y:10.5})});await expect(viewer.getByRole('button',{name:'間取りなし',exact:true})).toBeDisabled();
+  const canvas=viewer.locator('#map-canvas'),p=await canvasPoint(viewer,{x:4.5,y:4.5});await canvas.click({position:p});await expect(viewer.getByRole('button',{name:'間取りを閲覧',exact:true})).toBeVisible();
+  await viewer.keyboard.press('Delete');await viewer.keyboard.press('Meta+c');await viewer.keyboard.press('Meta+v');await expect(viewer.locator('#undo')).toBeDisabled();
+  await viewer.getByRole('button',{name:'間取りを閲覧',exact:true}).click();await expect(viewer.locator('#map-name')).toContainText('1階');await expect(viewer.getByRole('button',{name:'計測',exact:true})).toBeVisible();await expect(viewer.getByRole('button',{name:'壁を描く',exact:true})).toBeHidden();
+  await viewer.locator('[data-action=map-back]').click();await expect(viewer.locator('#map-name')).not.toContainText('1階');await expect(editor.locator('#map-name')).not.toContainText('1階');
+  await application.evaluate(focusView,false);await expect.poll(async()=>application.evaluate(viewerMenu)).toMatchObject({new:true,open:true,save:true});await editor.locator('#north').selectOption('right');await expect(viewer.locator('#north')).toHaveValue('top');await application.evaluate(focusView,true);await expect.poll(async()=>application.evaluate(viewerMenu)).toMatchObject({new:false,save:false});
+  await viewer.close();await expect(editor.locator('#map-canvas')).toBeVisible();
+ }finally{await application.evaluate(quitApp);await application.close();}
+}
+test('閲覧専用ウィンドウは独立して開き編集操作を禁止する',readOnlyWindow);
+
+/** 指定した操作でファイル選択を開き、テスト用パッケージを渡す。@param page 画面 @param target 操作ボタン @param doc 文書 @returns 完了 */
+async function chooseDocument(page:Page,target:import('@playwright/test').Locator,doc:import('../src/models/map.ts').MapDocument):Promise<void>{const chooser=page.waitForEvent('filechooser');await target.click();await (await chooser).setFiles({name:'mode.smepkg',mimeType:'application/x-smepkg',buffer:encodeFixture(JSON.stringify(doc))});}
+/** 親ウィンドウで閲覧・編集を切り替え、取消や未保存編集を保護する。@param なし @returns 完了 */
+async function mainReadOnlyWorkflow():Promise<void>{
+ const env:Record<string,string>={};for(const [key,value] of Object.entries(process.env))if(key!=='ELECTRON_RUN_AS_NODE'&&value!==undefined)env[key]=value;
+ const application=await _electron.launch({executablePath:'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor',env});
+ try{
+  const page=await application.firstWindow(),doc=createDocument(32,32);doc.name='閲覧用';const empty=page.locator('#empty-map'),directory=await mkdtemp(join(tmpdir(),'storymap-open-')),validPath=join(directory,'mode.smepkg'),invalidPath=join(directory,'broken.smepkg');await writeFile(validPath,encodeFixture(JSON.stringify(doc)));await writeFile(invalidPath,'invalid');
+  for(const name of ['新規作成','マップを開く','マップを閲覧専用で開く'])await expect(empty.getByRole('button',{name,exact:true})).toBeVisible();
+  for(const id of ['new','open','open-readonly'])await expect(page.locator(`.header-actions [data-action="${id}"]`)).toBeVisible();
+  await chooseDocument(page,empty.getByRole('button',{name:'マップを閲覧専用で開く',exact:true}),doc);await expect(page.locator('body')).toHaveClass(/read-only/);await expect(page.locator('#map-name')).toContainText('閲覧用');
+  await expect.poll(async()=>application.evaluate(viewerMenu)).toMatchObject({new:true,open:true,save:false,undo:false,copy:false,paste:false});
+  await page.keyboard.press('Meta+s');await expect(page.locator('#undo')).toBeDisabled();
+  await expect.poll(async()=>page.evaluate(async()=>{try{await window.desktop!.saveFile('','test.smepkg','smepkg','save');return false;}catch{return true;}})).toBe(true);
+  await application.evaluate(approveOpen,validPath);await application.evaluate(invokeMenu,'open');await expect(page.locator('body')).not.toHaveClass(/read-only/);await expect.poll(async()=>application.evaluate(viewerMenu)).toMatchObject({new:true,save:true});
+  await page.locator('#north').selectOption('right');await expect(page.locator('#map-name')).toContainText('•');
+  await application.evaluate(approveOpen,invalidPath);await application.evaluate(invokeMenu,'open-readonly');await expect(page.locator('#toast')).toContainText('不正');await expect(page.locator('body')).not.toHaveClass(/read-only/);await expect(page.locator('#north')).toHaveValue('right');
+  await chooseDocument(page,page.locator('.header-actions [data-action=open-readonly]'),doc);await expect(page.getByRole('dialog')).toContainText('保存していない編集があります');await page.keyboard.press('Escape');await expect(page.locator('body')).not.toHaveClass(/read-only/);await expect(page.locator('#north')).toHaveValue('right');await expect(page.locator('#map-name')).toContainText('•');
+  await application.evaluate(approveOpen,validPath);await application.evaluate(invokeMenu,'open-readonly');await page.getByRole('dialog').getByRole('combobox',{name:'現在の編集'}).selectOption('破棄して開く');await page.getByRole('dialog').getByRole('button',{name:'確定',exact:true}).click();await expect(page.locator('body')).toHaveClass(/read-only/);await expect(page.locator('#north')).toHaveValue('top');
+  await page.locator('.header-actions [data-action=new]').click();await expect(page.getByRole('dialog')).toBeVisible();await page.keyboard.press('Escape');await expect(page.locator('body')).toHaveClass(/read-only/);
+  await page.locator('.header-actions [data-action=new]').click();await page.getByRole('dialog').getByRole('button',{name:'確定',exact:true}).click();await expect(page.locator('body')).not.toHaveClass(/read-only/);await expect.poll(async()=>application.evaluate(viewerMenu)).toMatchObject({save:true});
+ }finally{await application.evaluate(quitApp);await application.close();}
+}
+test('親ウィンドウで閲覧・編集を切り替え未保存編集を保護する',mainReadOnlyWorkflow);
+
+/** OS選択の取消と読み込み後の通常保存を確認する。@param なし @returns 完了 */
+async function nativeOpenWorkflow():Promise<void>{
+ const env:Record<string,string>={};for(const [key,value] of Object.entries(process.env))if(key!=='ELECTRON_RUN_AS_NODE'&&value!==undefined)env[key]=value;
+ const application=await _electron.launch({executablePath:'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor',env});
+ try{
+  const page=await application.firstWindow(),directory=await mkdtemp(join(tmpdir(),'storymap-native-open-')),path=join(directory,'source.smepkg'),doc=createDocument(32,32);doc.name='選択された文書';await writeFile(path,encodeFixture(JSON.stringify(doc)));
+  await application.evaluate(cancelOpen);await application.evaluate(invokeMenu,'open');await expect(page.locator('#map-canvas')).toBeHidden();await expect(page.locator('body')).not.toHaveClass(/read-only/);
+  await application.evaluate(approveOpen,path);await application.evaluate(invokeMenu,'open');await expect(page.locator('#map-name')).toContainText('選択された文書');await expect(page.locator('#map-canvas')).toBeVisible();
+  await page.locator('#north').selectOption('right');await application.evaluate(rejectSaveDialog);const saved=await savedNativeDocument(application,path);expect(saved.north).toBe('right');
+ }finally{await application.evaluate(quitApp);await application.close();}
+}
+test('OSメニューのファイル選択・取消と選択元への通常保存',nativeOpenWorkflow);

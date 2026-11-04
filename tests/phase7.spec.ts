@@ -16,7 +16,7 @@ async function load(page: Page, doc: ReturnType<typeof createDocument>): Promise
 }
 /** 最大長方形を作成し、全体表示・実寸表示・保存を確認する。@param fixture 画面 @returns 完了 */
 async function maximum({ page }: { page: Page }): Promise<void> {
-  await page.goto('/'); await page.getByRole('button', { name: '新規マップ', exact: true }).click();
+  await page.goto('/'); await page.locator('.header-actions').getByRole('button', { name: '新規作成', exact: true }).click();
   await expect(page.getByRole('dialog').locator('[name=meters]')).toHaveCount(0);
   await expect(page.getByRole('dialog').locator('[name=cols]')).toHaveValue('128'); await expect(page.getByRole('dialog').locator('[name=rows]')).toHaveValue('128');
   await expect(page.getByRole('dialog')).toContainText('1024m × 1024m');

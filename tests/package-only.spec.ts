@@ -7,7 +7,7 @@ import { packageMapDocument } from '../src/features/persistence/package-file.ts'
 /** 新規保存と旧形式拒否で現行文書を維持することを確認する。@param fixture ブラウザ画面 @returns 検証完了 */
 async function packageOnly({ page }: { page: import('@playwright/test').Page }): Promise<void> {
   await page.goto('/'); await expect(page.locator('#file')).toHaveAttribute('accept', '.smepkg');
-  await page.getByRole('button', { name: '新規マップ', exact: true }).click();
+  await page.locator('.header-actions').getByRole('button', { name: '新規作成', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
   const pending = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click();
   const download = await pending; expect(download.suggestedFilename()).toMatch(/\.smepkg$/);

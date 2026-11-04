@@ -2,7 +2,7 @@ import {test,expect,type Page} from '@playwright/test';
 import {encodeFixture,decodeFixture} from './helpers/package-codec.ts';
 import {readFile} from 'node:fs/promises';
 import {createDocument,addFacility} from '../src/features/map/document.ts';
-import {createFloorplan} from '../src/features/floorplan/document.ts';
+import {createFloorplan,makeFixture} from '../src/features/floorplan/document.ts';
 import {parseMapModel} from '../src/features/persistence/files.ts';
 import {point,rectangle} from '../src/utils/grid.ts';
 import {selectFacility,enterFloorplan,canvasPoint} from './helpers/canvas.ts';
@@ -86,3 +86,19 @@ async function pillarCopyPaste({page}:{page:Page}):Promise<void>{
  await canvas.click({position:await canvasPoint(page,{x:6.25,y:4.5}),button:'right'});await page.locator('#context').getByRole('button',{name:'コピー',exact:true}).click();await page.keyboard.press('Meta+v');await page.getByRole('button',{name:'拡大',exact:true}).click();await page.locator('#stage').evaluate(/** 少しスクロールする。@param stage 表示領域 @returns なし */stage=>stage.scrollBy(20,20));at=await hover(9.125,4.125);await expect(status).toHaveAttribute('data-origin','36.5,16.5');await canvas.click({position:at});expect((await saved(page)).facilities[0].floorplan!.pillars![3]).toMatchObject({origin:point(36.5,16.5,4),width:2,height:4});await page.keyboard.press('Meta+v');await hover(10,6);await expect(status).toBeVisible();await page.keyboard.press('Escape');await expect(status).toBeHidden();expect((await saved(page)).facilities[0].floorplan!.pillars).toHaveLength(4);
 }
 test('柱を連続設置し半セルガイドでコピー・障害物拒否・Undo・倍率スクロール・取消する',pillarCopyPaste);
+
+/** 柱・戸・窓を複製し、配置制約とUndoを維持する。@param fixture 画面 @returns 完了 */
+async function copyConstruction({page}:{page:Page}):Promise<void>{
+ const doc=documentWithFloor(),plan=doc.facilities[0].floorplan!;
+ const wall={id:'wall-copy',kind:'wall' as const,start:point(8,16,4),end:point(40,16,4)}, parallel={id:'parallel',kind:'wall' as const,start:point(40,24,4),end:point(8,24,4)};
+ plan.walls=[wall,parallel,{id:'vertical',kind:'wall',start:point(44,8,4),end:point(44,32,4)}];plan.fixtures=[makeFixture(wall,4,'door',2,4),makeFixture(wall,4,'window',12,4)];plan.pillars=[{id:'p',origin:point(8,32,4),width:2,height:2}];
+ await open(page,doc);const canvas=page.locator('#map-canvas');
+ await canvas.click({position:await canvasPoint(page,{x:3,y:4})});await page.keyboard.press('Meta+c');await page.keyboard.press('Meta+v');
+ let pos=await canvasPoint(page,{x:3,y:4}),box=(await canvas.boundingBox())!;await page.mouse.move(box.x+pos.x,box.y+pos.y);await expect(page.locator('#paste-guide-status')).toHaveAttribute('data-valid','false');await canvas.click({position:pos});expect((await saved(page)).facilities[0].floorplan!.fixtures).toHaveLength(2);pos=await canvasPoint(page,{x:11,y:4});await page.mouse.move(box.x+pos.x,box.y+pos.y);await expect(page.locator('#paste-guide-status')).toHaveAttribute('data-valid','false');await page.keyboard.press('Escape');await expect(page.locator('#paste-guide-status')).toBeHidden();await page.keyboard.press('Meta+v');pos=await canvasPoint(page,{x:6,y:6});await page.mouse.move(box.x+pos.x,box.y+pos.y);await expect(page.locator('#paste-guide-status')).toHaveAttribute('data-valid','true');await canvas.click({position:pos});
+ let result=(await saved(page)).facilities[0].floorplan!;expect(result.fixtures).toHaveLength(3);expect(result.fixtures[2]).toMatchObject({kind:'door',parentId:'parallel',materialId:plan.fixtures[0].materialId});expect(result.fixtures[2].id).not.toBe(plan.fixtures[0].id);
+ await page.keyboard.down('Meta');await page.keyboard.down('Shift');await drag(page,[5.5,4],[8.5,6]);await page.keyboard.up('Shift');await page.keyboard.up('Meta');
+ result=(await saved(page)).facilities[0].floorplan!;expect(result.fixtures).toHaveLength(4);expect(result.fixtures[3]).toMatchObject({kind:'window',parentId:'parallel'});
+ await page.keyboard.down('Meta');await page.keyboard.down('Shift');await drag(page,[2.25,8.25],[4.25,8.25]);await page.keyboard.up('Shift');await page.keyboard.up('Meta');
+ result=(await saved(page)).facilities[0].floorplan!;expect(result.pillars).toHaveLength(2);expect(result.pillars![1].origin).toEqual(point(16,32,4));await page.getByRole('button',{name:'戻す',exact:true}).click();expect((await saved(page)).facilities[0].floorplan!.pillars).toHaveLength(1);
+}
+test('戸の貼付と窓・柱のドラッグ複製を保存・Undoする',copyConstruction);

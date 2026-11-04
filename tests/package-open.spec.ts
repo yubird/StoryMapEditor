@@ -24,11 +24,17 @@ function installSaveStub(): void {
   }
   /** ファイル選択の通知を受ける。@param なし @returns 完了 */
   async function setProjectFile(): Promise<void> {}
+  /** 閲覧状態の通知を受ける。@param なし @returns 完了 */
+  async function setReadOnly(): Promise<void> {}
+  /** ファイル選択のスタブ。@param なし @returns 取消 */
+  async function chooseProjectFile(): Promise<null> { return null; }
+  /** パス確定のスタブ。@param なし @returns 完了 */
+  async function acceptProjectPath(): Promise<void> {}
   /** 状態通知を受ける。@param なし @returns なし */
   function setCommandState(): void {}
   /** メニュー通知を受ける。@param なし @returns なし */
   function onAction(): void {}
-  window.desktop = { saveFile, setProjectFile, setCommandState, onAction };
+  window.desktop = { saveFile, setProjectFile, setReadOnly, chooseProjectFile, acceptProjectPath, setCommandState, onAction };
 }
 
 /** 試験用パッケージを開き、保存結果の制御を準備する。@param page 画面 @param doc 文書 @returns 完了 */

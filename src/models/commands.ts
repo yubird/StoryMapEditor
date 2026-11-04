@@ -1,7 +1,8 @@
 /** ツールバーのアイコン・ショートカットとメニューに対応する操作の定義。 */
 export const COMMANDS = [
-  { id: 'new', name: '新規マップ', icon: 'file-plus', shortcut: '⌘N', accelerator: 'CmdOrCtrl+N' },
-  { id: 'open', name: '開く', icon: 'folder-open', shortcut: '⌘O', accelerator: 'CmdOrCtrl+O' },
+  { id: 'new', name: '新規作成', icon: 'file-plus', shortcut: '⌘N', accelerator: 'CmdOrCtrl+N' },
+  { id: 'open', name: 'マップを開く', icon: 'folder-open', shortcut: '⌘O', accelerator: 'CmdOrCtrl+O' },
+  { id: 'open-readonly', name: 'マップを閲覧専用で開く', icon: 'eye', shortcut: '', accelerator: '' },
   { id: 'save', name: '保存', icon: 'device-floppy', shortcut: '⌘S', accelerator: 'CmdOrCtrl+S' },
   { id: 'save-as', name: '名前を付けて保存', icon: 'device-floppy', shortcut: '⌘⇧S', accelerator: 'CmdOrCtrl+Shift+S' },
   { id: 'export', name: 'PNG出力', icon: 'photo', shortcut: '⌘⇧E', accelerator: 'CmdOrCtrl+Shift+E' },

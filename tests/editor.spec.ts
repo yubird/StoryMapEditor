@@ -12,7 +12,7 @@ async function chooseErase(page: Page, target: string): Promise<void> {
 }
 
 /** 起動後に縮尺を選んで地域マップを作成する。@param page 画面 @returns 作成完了 */
-async function startMap(page: Page): Promise<void> { await page.goto('/'); await page.getByRole('button', { name: '新規マップ', exact: true }).click(); await confirm(page); }
+async function startMap(page: Page): Promise<void> { await page.goto('/'); await page.locator('.header-actions').getByRole('button', { name: '新規作成', exact: true }).click(); await confirm(page); }
 /** サブガイドセルをクリックする。@param page 画面 @param x 横セル @param y 縦セル @param modifiers 修飾キー @returns 操作完了 */
 async function clickCell(page: Page, x: number, y: number, modifiers: Array<'Shift' | 'Alt' | 'Meta'> = []): Promise<void> {
   await page.locator('#map-canvas').click({ position: { x: 32 + (x + .5) * 8, y: 32 + (y + .5) * 8 }, modifiers });
@@ -54,7 +54,7 @@ async function assetWorkflow({ page }: { page: Page }): Promise<void> {
 }
 /** 新規縮尺とPNG書き出しを検証する。@param fixture 画面 @returns 検証完了 */
 async function fileWorkflow({ page }: { page: Page }): Promise<void> {
-  await page.goto('/'); await page.getByRole('button', { name: '新規マップ', exact: true }).click(); await page.getByRole('dialog').locator('input[name=cols]').fill('16'); await page.getByRole('dialog').locator('input[name=rows]').fill('16'); await confirm(page);
+  await page.goto('/'); await page.locator('.header-actions').getByRole('button', { name: '新規作成', exact: true }).click(); await page.getByRole('dialog').locator('input[name=cols]').fill('16'); await page.getByRole('dialog').locator('input[name=rows]').fill('16'); await confirm(page);
   await expect(page.locator('#map-info')).toContainText('128m × 128m');
   const waiting = page.waitForEvent('download'); await page.getByRole('button', { name: 'PNG出力' }).click(); await confirm(page); const download = await waiting;
   const buffer = await readFile((await download.path())!); expect(buffer.subarray(1, 4).toString()).toBe('PNG'); expect(buffer.readUInt32BE(16)).toBe(512);
@@ -85,11 +85,11 @@ async function startupWorkflow({ page }: { page: Page }): Promise<void> {
   await page.goto('/');
   const empty = page.locator('#empty-map');
   await expect(empty).not.toContainText('8m基準');
-  await empty.getByRole('button', { name: '新規マップを作成' }).click();
+  await empty.getByRole('button', { name: '新規作成' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.keyboard.press('Escape');
   const chooser = page.waitForEvent('filechooser');
-  await empty.getByRole('button', { name: 'マップデータを開く' }).click();
+  await empty.getByRole('button', { name: 'マップを開く' }).click();
   await (await chooser).setFiles({ name: 'map.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(createDocument(16, 16, 4))) });
   await expect(page.locator('#status')).toContainText('読み込みました');
   await expect(empty).toBeHidden();

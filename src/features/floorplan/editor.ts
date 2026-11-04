@@ -82,7 +82,7 @@ interface Gesture { buildingLabel?:PlanBuilding; chooseRoomOperation?: boolean; 
 
 interface BuildingReview { root:Floorplan; buildingId:string; name:string; candidate:StructureSelection; merged: {id:string;name:string}[]; previousLevel:Floorplan['level'] }
 
-export const PLAN_PALETTE = `<div class="section"><h3>操作</h3><button class="tool" data-plan-tool="select">選択・編集</button><button class="tool" data-plan-tool="erase">消しゴム</button><button class="tool" data-plan-tool="room">部屋を設定</button><button class="tool" data-plan-tool="cut">カット</button><button class="side-action" data-action="plan-connect">塀・壁を接続</button><p class="hint">選択・編集で壁・塀の本体をドラッグすると建具ごと分割セル単位で移動。部屋名は必須。部屋名の文字をクリックして部屋を選択し、文字以外の床材をクリックして床材を選択。「部屋を設定」でクリックして範囲を選択、Shift＋クリックで閉塞空間を追加・除外し、右ペインで登録。選択ツールの長押しで「構造を選択」。壁・床材から階層をまたぐ接続構造を選べます。Shift＋部屋名クリックで複数選択。右ペインの「コピーと移動」から操作と鏡面を指定し、選択中の部屋名をドラッグ。鏡面では基準線を上下・左右にドラッグして選び、反転候補をドラッグ。カットは交点をクリックして2本に分割。</p></div>
+export const PLAN_PALETTE = `<div class="section"><h3>操作</h3><button class="tool" data-plan-tool="select">選択・編集</button><button class="tool" data-plan-tool="erase">消しゴム</button><button class="tool" data-plan-tool="room">部屋を設定</button><button class="tool" data-plan-tool="cut">カット</button><button class="tool" data-action="measure">計測</button><button class="side-action" data-action="plan-connect">塀・壁を接続</button><p class="hint">選択・編集で壁・塀の本体をドラッグすると建具ごと分割セル単位で移動。部屋名は必須。部屋名の文字をクリックして部屋を選択し、文字以外の床材をクリックして床材を選択。「部屋を設定」でクリックして範囲を選択、Shift＋クリックで閉塞空間を追加・除外し、右ペインで登録。選択ツールの長押しで「構造を選択」。壁・床材から階層をまたぐ接続構造を選べます。Shift＋部屋名クリックで複数選択。右ペインの「コピーと移動」から操作と鏡面を指定し、選択中の部屋名をドラッグ。鏡面では基準線を上下・左右にドラッグして選び、反転候補をドラッグ。カットは交点をクリックして2本に分割。</p></div>
 <div class="section"><h3>敷地</h3><button class="tool" data-plan-tool="site">敷地を塗る</button><p class="hint">床・建築は敷地内に配置。必要に応じて先に敷地を広げます。</p></div>
 <div class="section"><h3>設置物</h3><button class="tool" data-plan-tool="furniture" draggable="true" id="plan-furniture-palette">家具</button><button class="tool" data-plan-tool="landscape" draggable="true" id="plan-landscape-palette">景観</button><p class="hint">家具は床材の上、景観は1階の敷地内の屋外（水域以外）へ配置。選択後にサイズ・色・名称・文字方向を設定。形状はブラシでも編集できます。</p></div>
 <div class="section"><h3>床</h3>${Object.entries(FLOOR_MATERIALS).map(floorButton).join('')}</div>
@@ -687,6 +687,26 @@ ${formatRoomArea(this.editingFloor.cells.length, plan.division)}`; this.button(a
     if (!fixture) return; const before = editSnapshot(this.host.document(), this.activeId!);
     const index = plan.fixtures.indexOf(fixture); plan.fixtures[index] = candidate; this.host.commit(before);
   }
+  /** カーソル直下の柱または建具を取得する。@param at 分割座標 @returns 対象 */
+  copyItemAt(at: Cell): PlanPillar | PlanFixture | undefined {
+    const plan = this.plan(); if (!plan || this.tool !== 'select' || this.editingObject || this.editingStation || this.buildingReview) return undefined;
+    const pillar = pillarAt(plan, at); if (pillar) return pillar;
+    const wall = this.wallAt(at); return wall ? this.fixtureAt(wall, at) : undefined;
+  }
+  /** 同じ向きの壁へ建具の貼り付け候補を作る。@param source コピー元 @param horizontal 元の壁が水平か @param at カーソルの分割座標 @returns 候補と拒否理由 */
+  fixturePaste(source: PlanFixture, horizontal: boolean, at: Cell): {item: PlanFixture; issue: string | null} | null {
+    const plan = this.plan()!, wall = this.wallAt(at); if (!wall) return null;
+    const a = position(wall.start, plan.division), b = position(wall.end, plan.division);
+    if ((a.y === b.y) !== horizontal || source.kind === 'window' && wall.kind !== 'wall') return null;
+    const range = fixtureOffsets(source, plan.division), width = range.end - range.start, offset = Math.round(projectWall(wall, at, plan.division).offset - width / 2);
+    const geometry = makeFixture(wall, plan.division, source.kind, offset, width);
+    const item = { ...structuredClone(source), id: geometry.id, parentId: wall.id, start: geometry.start, end: geometry.end };
+    try {
+      this.validateFixture(wall, offset, width);
+      const root = structuredClone(this.facility()!.floorplan!), level = floorAt(root, floorNumber(plan))!; level.fixtures.push(item); validateLevels(root);
+      return {item, issue:null};
+    } catch (error) { return {item, issue:(error as Error).message}; }
+  }
   /** 建具が壁内に収まり他の建具と重ならないか確認する。@param wall 親 @param offset 始点距離 @param width 幅 @param exclude 自分のID @returns なし */
   private validateFixture(wall: PlanWall, offset: number, width: number, exclude?: string): void {
     const plan = this.plan()!;
@@ -847,6 +867,14 @@ ${formatRoomArea(this.editingFloor.cells.length, plan.division)}`; this.button(a
   }
   /** 表示階の占有範囲から接続を探す。@param at 分割セル位置 @returns 接続または未定義 */
   private connectionAt(at: Cell): LevelConnection | undefined { const plan = this.plan()!, value = key(Math.floor(at.x), Math.floor(at.y)); for (const connection of this.connections()) if ((connection.layoutVersion===2 ? layoutLevelCells(connection,floorNumber(plan),plan.division) : connectionCells(connection, plan.division)).includes(value)) return connection; return undefined; }
+  /** 編集を伴わずクリック位置の要素を選択する。@param event ポインタ @returns なし */
+  selectReadOnly(event: PointerEvent): void {
+    const plan=this.plan();if(!plan || event.button!==0)return;const at=this.at(event);
+    if(at.x<0||at.y<0||at.x>plan.cols*plan.division||at.y>plan.rows*plan.division)return;
+    const pillar=pillarAt(plan,at),object=this.objectAt(at),station=this.stationAt(at),room=this.roomNameAt(at),wall=this.wallAt(at),fixture=wall&&this.fixtureAt(wall,at),label=shapeAt(plan.labels??[],at,plan.division);
+    this.selection=pillar?{kind:'pillar',id:pillar.id}:object?{kind:'object',id:object.id}:station?{kind:'station',id:station.id}:room?{kind:'room',id:room.id}:fixture?{kind:'fixture',id:fixture.id}:wall?{kind:'wall',id:wall.id}:label?{kind:'label',id:label.id}:this.floorAt(at)??selectTerrain(plan,at);
+    this.host.refresh();
+  }
   /** ポインタ操作を開始する。@param event 開始 @returns 操作完了 */
   async down(event: PointerEvent): Promise<void> {
     if(this.buildingReview)return;
@@ -1401,7 +1429,7 @@ ${formatRoomArea(this.editingFloor.cells.length, plan.division)}`; this.button(a
     if (this.selection.kind === 'station') { this.button(menu, 'plan-station-name', '名称を設定'); this.button(menu, 'plan-station-font', 'フォントサイズ'); this.button(menu, 'plan-station-shape', 'ブラシで形状を変更'); }
     if (this.selection.kind === 'label') this.button(menu, 'plan-edit-range', '名称範囲を編集');
     if (this.selection.kind === 'floor') this.button(menu, 'plan-floor-shape', 'ブラシで形状を変更');
-    if (this.selection.kind === 'object' || this.selection.kind === 'station' || this.selection.kind === 'pillar') this.button(menu, 'copy', 'コピー');
+    if (this.selection.kind === 'object' || this.selection.kind === 'station' || this.selection.kind === 'pillar' || this.selection.kind === 'fixture') this.button(menu, 'copy', 'コピー');
     this.button(menu, 'plan-delete', '削除'); menu.hidden = false;
     menu.style.left = `${Math.max(0, Math.min(event.clientX, window.innerWidth - menu.offsetWidth))}px`; menu.style.top = `${Math.max(0, Math.min(event.clientY, window.innerHeight - menu.offsetHeight))}px`;
   }

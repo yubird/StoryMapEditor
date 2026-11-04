@@ -36,7 +36,7 @@ async function saved(page: Page): Promise<MapDocument> {
 }
 /** 新規マップを作り施設から初回間取りダイアログを開く。@param page 画面 @returns 完了 */
 async function begin(page: Page): Promise<void> {
-  await page.goto('/'); await page.getByRole('button', { name: '新規マップ', exact: true }).click(); await confirm(page);
+  await page.goto('/'); await page.locator('.header-actions').getByRole('button', { name: '新規作成', exact: true }).click(); await confirm(page);
   await page.locator('#north').selectOption('right');
   await page.getByRole('button', { name: '街道', exact: true }).click(); await clickCell(page, 8, 12);
   await page.getByRole('button', { name: '施設を置く／ドラッグ' }).click(); await clickCell(page, 8, 8);
@@ -47,8 +47,8 @@ async function begin(page: Page): Promise<void> {
 /** 未作成状態は編集できず、キャンセルでも領域を生成しない。@param fixture 画面 @returns 検証完了 */
 async function emptyWorkflow({ page }: { page: Page }): Promise<void> {
   await page.goto('/'); await expect(page.locator('#map-canvas')).toBeHidden(); await page.screenshot({ path: 'test-results/empty-map.png' }); await expect(page.getByRole('button', { name: '保存', exact: true })).toBeDisabled();
-  await page.getByRole('button', { name: '新規マップ', exact: true }).click(); await page.getByRole('dialog').getByRole('button', { name: 'キャンセル', exact: true }).click(); await expect(page.locator('#map-canvas')).toBeHidden();
-  await page.getByRole('button', { name: '新規マップを作成', exact: true }).click(); await confirm(page); await expect(page.locator('#map-info')).toContainText('8m / 基準セル'); await expect(page.locator('#map-canvas')).toBeVisible();
+  await page.locator('.header-actions').getByRole('button', { name: '新規作成', exact: true }).click(); await page.getByRole('dialog').getByRole('button', { name: 'キャンセル', exact: true }).click(); await expect(page.locator('#map-canvas')).toBeHidden();
+  await page.locator('#empty-map').getByRole('button', { name: '新規作成', exact: true }).click(); await confirm(page); await expect(page.locator('#map-info')).toContainText('8m / 基準セル'); await expect(page.locator('#map-canvas')).toBeVisible();
   await page.screenshot({ path: 'test-results/phase2-map.png' });
 }
 /** 初回引き継ぎ・壁と建具・縮小取消・保存・パンくず・方位を検証する。@param fixture 画面 @returns 検証完了 */
