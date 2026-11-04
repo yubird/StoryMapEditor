@@ -1,3 +1,4 @@
+import { shiftTrackLines, trackOccupiesAxis } from '../track/geometry.ts';
 import { configureFixture } from './materials.ts';
 import { PLAN_INITIAL_SIZE, PLAN_MIN_SIZE, PLAN_MAX_SIZE, PLAN_SITE_MARGIN } from './limits.ts';
 import { objectCells } from '../placed-assets/objects.ts';
@@ -23,7 +24,7 @@ function connectedRoad(doc: MapDocument, facility: Facility): 'road' | 'street' 
 }
 /** 施設から空白または実寸を保った間取りを作る。@param doc 地図 @param facility 施設 @param inherit 引き継ぐか @param division 分割数 @returns 新しい1階 @throws 刻みや寸法の不適合 */
 export function createFloorplan(doc: MapDocument, facility: Facility, inherit: boolean, division: Division = 4): Floorplan {
-  const plan: Floorplan = { id: crypto.randomUUID(), level: '1階', cellMeters: 1, cols: PLAN_INITIAL_SIZE, rows: PLAN_INITIAL_SIZE, division, site: [], walkable: [], paint: {}, tracks: {}, stations: [], objects: [], floors: {}, rooms: [], walls: [], fixtures: [], entrances: [], inherited: inherit };
+  const plan: Floorplan = { id: crypto.randomUUID(), level: '1階', cellMeters: 1, cols: PLAN_INITIAL_SIZE, rows: PLAN_INITIAL_SIZE, division, site: [], walkable: [], paint: {}, tracks: {}, trackLines: [], stations: [], objects: [], floors: {}, rooms: [], walls: [], fixtures: [], entrances: [], inherited: inherit };
   if (!inherit) { plan.entrances = inheritPlanEntrances(plan, facility); return plan; }
   const b = bounds(facility.cells), meters = doc.cellMeters / doc.division, ratio = meters * division;
   const width = b.width * meters, height = b.height * meters;
@@ -57,6 +58,7 @@ export function makeFixture(wall: PlanWall, n: number, kind: PlanFixture['kind']
 }
 /** 行列変更に合わせてセル・壁・接続位置を移す。@param plan 間取り @param axis 軸 @param threshold 移動開始m @param delta 移動量m @returns なし */
 function shiftPlan(plan: Floorplan, axis: 'x' | 'y', threshold: number, delta: number): void {
+  shiftTrackLines(plan, axis, threshold, delta);
   for(const building of plan.buildings??[]){for(const at of [building.anchor,building.label])if(at[axis]>=threshold*plan.division)at[axis]+=delta*plan.division;
     for(const part of Object.values(building.selection.levels))for(const kind of ['floors','site'] as const){const values:CellKey[]=[];for(const value of part[kind]){const at=cell(value);if(at[axis]>=threshold*plan.division)at[axis]+=delta*plan.division;values.push(key(at.x,at.y));}part[kind]=values;}
   }
@@ -101,6 +103,7 @@ export function deletePlanLine(plan: Floorplan, axis: 'x' | 'y', index: number):
   for (const current of allFloors(plan)) {
     const plan = current;
     for (const value of [...plan.site, ...plan.walkable, ...Object.keys(plan.floors)] as CellKey[]) if (Math.floor(cell(value)[axis] / n) === index) throw new Error('敷地・床があるため削除できません。');
+    if (trackOccupiesAxis(plan, axis, index)) throw new Error('軌道があるため削除できません。');
     const environment = [...Object.keys(plan.paint), ...Object.keys(plan.tracks)] as CellKey[]; for (const station of plan.stations) environment.push(...facilityCells(station, n));
     for (const item of plan.objects) environment.push(...objectCells(item, n));
     for (const value of environment) if (Math.floor(cell(value)[axis] / n) === index) throw new Error('地形・軌道・駅があるため削除できません。');

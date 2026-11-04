@@ -1,3 +1,4 @@
+import { parseTrackLines, validateTrackLines } from '../track/persistence.ts';
 import { readMapViewport } from './viewport.ts';
 import { readDirectionAppearance } from '../directions/appearance.ts';
 import { preparePalette } from '../palette/palette.ts';
@@ -49,6 +50,7 @@ export function parseMapModel(source: string): MapDocument {
   const north = raw.north;
   if (typeof north !== 'string' || !['top', 'right', 'bottom', 'left'].includes(north)) throw new Error('北の向きが不正です。');
   const doc: MapDocument = { palettes, name: text(raw.name), cols, rows, cellMeters: raw.cellMeters as MapDocument['cellMeters'], division: raw.division as MapDocument['division'], north: north as Edge, paint: {}, stairs: {}, tracks: {}, facilities: [], labels: [], directions: [], objectNames: { furniture: [], landscape: [] }, objectColors: [] };
+  doc.trackLines = parseTrackLines(raw.trackLines, doc);
   const names = object(raw.objectNames);
   for (const kind of ['furniture', 'landscape'] as const) {
     if (!Array.isArray(names[kind]) || names[kind].length > 100000) throw new Error('設置物の名称履歴が不正です。');
@@ -58,7 +60,7 @@ export function parseMapModel(source: string): MapDocument {
   for (const [value, material] of Object.entries(paint)) {
     const at = readCells([value], doc)[0]; if (typeof material !== 'string' || !Object.hasOwn(PAINTS, material)) throw new Error('塗りの種類が不正です。'); doc.paint[at] = material as keyof typeof PAINTS;
   }
-  for (const [value, state] of Object.entries(object(raw.tracks))) {
+  for (const [value, state] of Object.entries(object(raw.tracks ?? {}))) {
     const at = readCells([value], doc)[0], track = object(state);
     if ((track.kind !== 'single' && track.kind !== 'double')) throw new Error('軌道の設定が不正です。');
     if (track.point !== undefined && typeof track.point !== 'boolean') throw new Error('軌道ポイントの設定が不正です。');
@@ -90,6 +92,7 @@ export function parseMapModel(source: string): MapDocument {
   }
   const viewport = readMapViewport(raw.viewport); if (viewport) doc.viewport = viewport;
   refreshDirectionWarnings(doc);
+  validateTrackLines(doc);
   const stationIssue = stationsError(doc); if (stationIssue) throw new Error(stationIssue);
   return doc;
 }

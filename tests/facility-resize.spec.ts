@@ -4,6 +4,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { encodeFixture, decodeFixture } from './helpers/package-codec.ts';
 import { readFile } from 'node:fs/promises';
 import { createDocument, addFacility } from '../src/features/map/document.ts';
+import { defaultEntrance } from '../src/features/placed-assets/entrances.ts';
 import { VIEW_MARGIN } from '../src/features/canvas/viewport.ts';
 import type { MapDocument } from '../src/models/map.ts';
 
@@ -41,12 +42,13 @@ test('施設アンカーの中央をつかんで拡大・Undo・Redo', resizeFac
 async function editEntrances({ page }: { page: Page }): Promise<void> {
   for (const kind of ['facility', 'station'] as const) {
     const doc = createDocument();
-    if (kind === 'station') doc.tracks['8,8'] = { kind: 'single' };
     const facility = addFacility(doc, 2, 2, kind);
+    const mainEntrance = defaultEntrance(facility, doc.division);
     await page.goto('/');
     await page.locator('#file').setInputFiles({ name: 'entrances.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(doc)) });
     await expect(page.locator('#status')).toContainText('読み込みました');
     await selectFacility(page, facility, doc.division);
+    if (kind === 'station') { expect((await saved(page)).facilities[0].entrances).toEqual([]); await page.getByRole('button', { name: 'メインの出入り口を追加', exact: true }).click(); }
     await page.getByRole('button', { name: '追加の出入り口を追加', exact: true }).click();
     expect((await saved(page)).facilities[0].entrances).toHaveLength(2);
     await page.getByRole('button', { name: '出入り口2を削除', exact: true }).click();
@@ -61,7 +63,7 @@ async function editEntrances({ page }: { page: Page }): Promise<void> {
     await expect(page.locator('#status')).toContainText('読み込みました');
     await selectFacility(page, facility, doc.division);
     await page.getByRole('button', { name: 'メインの出入り口を追加', exact: true }).click();
-    expect((await saved(page)).facilities[0].entrances).toEqual(facility.entrances);
+    expect((await saved(page)).facilities[0].entrances).toEqual([mainEntrance]);
     await page.getByRole('button', { name: '追加の出入り口を追加', exact: true }).click();
     const pair = (await saved(page)).facilities[0].entrances;
     await page.getByRole('button', { name: 'メインの出入り口を削除', exact: true }).click();

@@ -18,11 +18,11 @@ function selection():void{
 /** 左端の内容削除で全座標が同じだけ詰まり、住居間取りは保持される。引数なし。@returns なし。 */
 function cropLeft():void{
   const doc=createDocument(24,24),f=addFacility(doc,6,4);f.floorplan=createFloorplan(doc,f,false);const plan=structuredClone(f.floorplan);
-  doc.paint['0,0']='water';doc.paint['20,2']='earth';doc.paint['21,4']='stone';doc.tracks['23,3']={kind:'single'};doc.stairs['21,4']='horizontal';
+  doc.paint['0,0']='water';doc.paint['20,2']='earth';doc.paint['21,4']='stone';doc.trackLines=[{id:'rail',start:point(23,3,4),end:point(24,3,4)}];doc.stairs['21,4']='horizontal';
   doc.labels.push({id:'name',name:'川',cells:['15,0','16,0'],label:point(16,0,4),fontSize:14});
   doc.directions.push({id:'gone',name:'外',position:point(4,2,4),warning:true},{id:'stay',name:'先',position:point(30,2,4),warning:true});
   assert.equal(mapLinesOccupied(doc,'x',0,3),true);deleteMapLines(doc,'x',0,3,true);
-  assert.equal(doc.cols,20);assert.equal(doc.paint['0,0'],undefined);assert.equal(doc.paint['4,2'],'earth');assert.deepEqual(doc.tracks['7,3'],{kind:'single'});assert.equal(doc.stairs['5,4'],'horizontal');
+  assert.equal(doc.cols,20);assert.equal(doc.paint['0,0'],undefined);assert.equal(doc.paint['4,2'],'earth');assert.deepEqual(doc.trackLines,[{id:'rail',start:point(7,3,4),end:point(8,3,4)}]);assert.equal(doc.stairs['5,4'],'horizontal');
   assert.equal(doc.facilities[0].origin.X,2);assert.deepEqual(doc.facilities[0].floorplan,plan);assert.deepEqual(doc.labels[0].cells,['0,0']);assert.equal(doc.directions.length,1);assert.equal(doc.directions[0].position.X,3);
   parseMapModel(JSON.stringify(doc));
 }

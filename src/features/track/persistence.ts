@@ -1,0 +1,48 @@
+import { position } from '../../utils/grid.ts';
+import type { GridPoint } from '../../models/map.ts';
+import type { TrackConnection, TrackSegment, TrackSurface } from './model.ts';
+import { activeTrackConnection, trackAssetBounds, trackSegmentError } from './geometry.ts';
+
+/** 軌道のオブジェクト値を検証する。@param value 入力 @returns オブジェクト */
+function object(value: unknown): Record<string, unknown> { if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('軌道データが不正です。'); return value as Record<string, unknown>; }
+/** 軌道IDを検証する。@param value 入力 @returns ID */
+function id(value: unknown): string { if (typeof value !== 'string' || !value || value.length > 300) throw new Error('軌道IDが不正です。'); return value; }
+/** セル中央を指定する端点座標を読む。@param value 入力 @param surface 編集面 @returns 端点 */
+function endpoint(value: unknown, surface: TrackSurface): GridPoint {
+  const p = object(value); if (Object.keys(p).length !== 4) throw new Error('軌道端点の項目が不正です。');
+  for (const k of ['X', 'Y', 'SX', 'SY']) if (typeof p[k] !== 'number' || !Number.isInteger(p[k])) throw new Error('軌道端点は分割セル座標で指定してください。');
+  const result = p as unknown as GridPoint;
+  if (result.SX < 0 || result.SY < 0 || result.SX >= surface.division || result.SY >= surface.division) throw new Error('軌道端点の分割座標が不正です。');
+  const at = position(result, surface.division); if (at.x < 0 || at.y < 0 || at.x >= surface.cols * surface.division || at.y >= surface.rows * surface.division) throw new Error('軌道端点が描画範囲外です。');
+  return { X: result.X, Y: result.Y, SX: result.SX, SY: result.SY };
+}
+/** 任意の端点接続を読む。@param value 入力 @returns 接続情報 */
+function connection(value: unknown): TrackConnection | undefined {
+  if (value === undefined) return undefined;
+  const raw = object(value);
+  if (Object.keys(raw).length === 1 && 'trackId' in raw) return { trackId: id(raw.trackId) };
+  if (Object.keys(raw).length === 1 && 'stationId' in raw) return { stationId: id(raw.stationId) };
+  if (Object.keys(raw).length === 1 && 'facilityId' in raw) return { facilityId: id(raw.facilityId) };
+  throw new Error('軌道の接続設定が不正です。');
+}
+/** 保存された線分を構造検証する。配置物の復元後に接続検証を行う。@param value 軌道配列 @param surface 編集面 @returns 軌道配列 */
+export function parseTrackLines(value: unknown, surface: TrackSurface): TrackSegment[] {
+  if (!Array.isArray(value) || value.length > 100000) throw new Error('軌道線分の一覧が不正です。');
+  const result: TrackSegment[] = [], ids = new Set<string>();
+  for (const item of value) {
+    const raw = object(item); if (Object.keys(raw).some(/** 未定義の軌道項目を拒否する。@param key 項目 @returns 未定義か */ key => !['id', 'start', 'end', 'startConnection', 'endConnection'].includes(key))) throw new Error('軌道の項目が不正です。');
+    const track: TrackSegment = { id: id(raw.id), start: endpoint(raw.start, surface), end: endpoint(raw.end, surface) };
+    if (ids.has(track.id)) throw new Error('軌道IDが重複しています。'); ids.add(track.id);
+    const start = connection(raw.startConnection), end = connection(raw.endConnection); if (start) track.startConnection = start; if (end) track.endConnection = end;
+    result.push(track);
+  }
+  return result;
+}
+/** 軌道の長さ・重なり・接続参照を検証する。@param surface 復元済みの編集面 @returns なし */
+export function validateTrackLines(surface: TrackSurface): void {
+  const bounds = trackAssetBounds(surface);
+  for (const line of surface.trackLines ?? []) {
+    for (const end of ['start', 'end'] as const) if (line[end === 'start' ? 'startConnection' : 'endConnection'] && !activeTrackConnection(surface, line, end)) throw new Error('軌道の接続先が存在しないか、接続位置が不正です。');
+    const issue = trackSegmentError(surface, line, bounds); if (issue) throw new Error(issue);
+  }
+}

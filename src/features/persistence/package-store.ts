@@ -29,7 +29,7 @@ export class PackageStore {
   /** 地域とパレットを展開し、旧試験データでは家具名索引を補う。@param file 保存ファイル @returns パッケージ */
   static async open(file: Blob): Promise<PackageStore> {
     const zip = await PackageZip.open(file), manifest = object(await readJson(zip, 'manifest.json')), info = object(manifest.fileInfo), format = object(info.format);
-    if (format.formatVersion !== 1 || format.subsetVersion !== 0 || manifest.region !== 'region.json' || manifest.palettes !== 'palettes.json' || !Array.isArray(manifest.floorplans)) throw new Error('対応していないパッケージ形式です。');
+    if (format.formatVersion !== 4 || format.subsetVersion !== 0 || manifest.region !== 'region.json' || manifest.palettes !== 'palettes.json' || !Array.isArray(manifest.floorplans)) throw new Error('対応していないパッケージ形式です。');
     const ids = new Set<string>();
     for (const id of manifest.floorplans) { if (typeof id !== 'string' || !uuid.test(id) || ids.has(id)) throw new Error('間取り ID が不正です。'); ids.add(id); }
     const expected = new Set(['manifest.json', 'region.json', 'palettes.json']);
@@ -38,6 +38,7 @@ export class PackageStore {
     /** 目録外ファイルかを確認する。@param name ZIP 内のファイル名 @returns 目録外なら true */
     function unexpected(name: string): boolean { return !expected.has(name); }
     const region = object(await readJson(zip, 'region.json')), palettes = await readJson(zip, 'palettes.json'), drawing = object(region.drawingData);
+    if ('tracks' in drawing) throw new Error('旧方式の軌道データには対応していません。');
     if (!Array.isArray(drawing.facilities)) throw new Error('施設一覧が不正です。');
     const references = new Set<string>();
     for (const value of drawing.facilities) {

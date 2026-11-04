@@ -1,3 +1,4 @@
+import { parseTrackLines, validateTrackLines } from '../track/persistence.ts';
 import { supportsStairs } from '../brush/stairs.ts';
 import { MIN_FONT_SIZE } from '../labels/defaults.ts';
 import { validatePillars } from './pillars.ts';
@@ -54,6 +55,7 @@ export function restoreFloorplan(value: unknown): Floorplan { return buildFloorp
 function buildFloorplan(value: unknown, underground: boolean | number, validate: boolean): Floorplan {
   const raw = object(value), expected = typeof underground === 'number' ? `${underground}階` : underground ? '地下1階' : '1階'; if (typeof underground === 'number' && (!Number.isInteger(underground) || underground < 2 || underground > MAX_FLOOR)) throw new Error('階数上限を超えています。'); if (raw.level !== expected || raw.cellMeters !== 1 || ![1, 2, 4].includes(raw.division as number) || typeof raw.inherited !== 'boolean') throw new Error('間取りの階層・縮尺・分割が不正です。');
   const plan: Floorplan = { id: text(raw.id), level: expected as Floorplan['level'], cellMeters: 1, cols: integer(raw.cols, PLAN_MIN_SIZE, PLAN_MAX_SIZE), rows: integer(raw.rows, PLAN_MIN_SIZE, PLAN_MAX_SIZE), division: raw.division as Division, site: [], walkable: [], paint: {}, tracks: {}, stations: [], objects: [], floors: {}, rooms: [], walls: [], fixtures: [], entrances: [], inherited: raw.inherited };
+  plan.trackLines = parseTrackLines(raw.trackLines, plan);
   const max = plan.cols * plan.rows * plan.division ** 2;
   for (const item of array(raw.site, max)) plan.site.push(readCell(item, plan));
   if (new Set(plan.site).size !== plan.site.length) throw new Error('敷地セルが重複しています。');
@@ -68,7 +70,7 @@ function buildFloorplan(value: unknown, underground: boolean | number, validate:
   for (const [value, paint] of Object.entries(object(raw.paint))) { if (typeof paint !== 'string' || !Object.hasOwn(PAINTS, paint)) throw new Error('地形が不正です。'); plan.paint[readCell(value, plan)] = paint as keyof typeof PAINTS; }
   if (raw.stairs !== undefined) plan.stairs = {};
   for (const [value, direction] of Object.entries(object(raw.stairs ?? {}))) { const at = readCell(value, plan); if ((direction !== 'horizontal' && direction !== 'vertical') || !supportsStairs(plan.paint[at]) || plan.level !== '1階') throw new Error('段差の向き・下地が不正です。'); plan.stairs![at] = direction; }
-  for (const [value, state] of Object.entries(object(raw.tracks))) { const track = object(state); if ((track.kind !== 'single' && track.kind !== 'double')) throw new Error('軌道の設定が不正です。'); if (track.point !== undefined && typeof track.point !== 'boolean') throw new Error('軌道ポイントの設定が不正です。'); plan.tracks[readCell(value, plan)] = { kind: track.kind, ...(track.point === undefined ? {} : { point: track.point }) }; }
+  for (const [value, state] of Object.entries(object(raw.tracks ?? {}))) { const track = object(state); if ((track.kind !== 'single' && track.kind !== 'double')) throw new Error('軌道の設定が不正です。'); if (track.point !== undefined && typeof track.point !== 'boolean') throw new Error('軌道ポイントの設定が不正です。'); plan.tracks[readCell(value, plan)] = { kind: track.kind, ...(track.point === undefined ? {} : { point: track.point }) }; }
   const ids = new Set<string>();
   for (const item of array(raw.walls, 100000)) {
     const w = object(item); if (w.kind !== 'wall' && w.kind !== 'fence') throw new Error('壁の種類が不正です。');
@@ -129,6 +131,7 @@ function buildFloorplan(value: unknown, underground: boolean | number, validate:
     normalizeObject(result, plan.division);
     plan.objects.push(result);
   }
+  validateTrackLines(plan);
   if (validate) { const issue = stationsError(landscape(plan)); if (issue) throw new Error(issue); }
   for (const item of array(raw.entrances, 4)) {
     const e = object(item);

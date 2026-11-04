@@ -1,3 +1,4 @@
+import { hasTrackCell } from '../track/geometry.ts';
 import { fixturesBlockCells } from './fixture-collision.ts';
 import { legacyConnectionCells } from './connection-compat.ts';
 import { layoutCells, layoutLevelCells, canInstallLayout, installLayout, removeLayout, validateLayouts, validLayout, attachedLadder } from './connection-layout.ts';
@@ -73,7 +74,7 @@ export function canPlaceConnection(root: Floorplan, connection: LevelConnection,
     const blocked = new Set(level === 0 ? landing : cells), ownSite = new Set(plan.site);
     if (wallsCrossCells(plan, blocked) || stationConflict(plan, blocked) || fixturesBlockCells(plan, blocked, connection.kind==='stairs')) return false;
     for (const at of cells) {
-      if (!ownSite.has(at) && level !== 0 || plan.floors[at] === 'hole' || plan.paint[at] || plan.tracks[at]) return false;
+      if (!ownSite.has(at) && level !== 0 || plan.floors[at] === 'hole' || plan.paint[at] || (plan.tracks[at] || hasTrackCell(plan, at))) return false;
       // 地下配置は床のある出口を避ける。移動では床材を許容する。
       if (level === 0 && !moving && plan.floors[at]) return false;
       for (const room of plan.rooms) if (room.cells.includes(at)) return false;
@@ -132,7 +133,7 @@ export function validateLevels(root: Floorplan): void {
     numbers.add(level); occupied.set(level, new Set()); holes.set(level, new Set());
     if (level !== 1) {
       for (const at of plan.site) if (!site.has(at)) throw new Error('地下または上層が1階の敷地外です。');
-      if (Object.keys(plan.paint).length || Object.keys(plan.tracks).length || plan.stations.length || plan.entrances.length) throw new Error('地下・上層では地形・軌道・駅・出入り口を使用できません。');
+      if (Object.keys(plan.paint).length || (Object.keys(plan.tracks).length || plan.trackLines?.length) || plan.stations.length || plan.entrances.length) throw new Error('地下・上層では地形・軌道・駅・出入り口を使用できません。');
       const ownSite = new Set(plan.site);
       for (const wall of plan.walls) if (wall.kind !== 'wall' || !lineInsideSite(wall, plan.division, ownSite)) throw new Error('地下・上層の壁が敷地外です。');
       for (const fixture of plan.fixtures) if (level === 0 && fixture.kind !== 'door') throw new Error('地下・上層の建具が不正です。');
@@ -158,7 +159,7 @@ export function validateLevels(root: Floorplan): void {
     const level = floorNumber(plan), taken = occupied.get(level)!;
     for (const [at, state] of Object.entries(plan.floors)) if (state === 'hole' && !holes.get(level)!.has(at as CellKey)) throw new Error('接続のない穴があります。');
     if (wallsCrossCells(plan, taken) || stationConflict(plan, taken)) throw new Error('階層接続と建築が重なっています。');
-    for (const at of taken) { if (plan.paint[at] || plan.tracks[at]) throw new Error('階層接続と要素が重なっています。'); for (const room of plan.rooms) if (room.cells.includes(at)) throw new Error('階層接続と部屋が重なっています。'); }
+    for (const at of taken) { if (plan.paint[at] || (plan.tracks[at] || hasTrackCell(plan, at))) throw new Error('階層接続と要素が重なっています。'); for (const room of plan.rooms) if (room.cells.includes(at)) throw new Error('階層接続と部屋が重なっています。'); }
   }
 }
 

@@ -103,56 +103,42 @@ async function narrowRoadWorkflow({ page }: { page: Page }): Promise<void> {
 }
 test('2m幅の街道・道への設置と左右にはみ出す移動・保存', narrowRoadWorkflow);
 
-/** 両モードでポイントを上塗り・単独消去し駅重なりと履歴を保つ。@param fixture 画面 @returns 完了 */
+/** 廃止した上塗り操作を表示せず、新しい軌道と駅を独立して扱う。@param fixture 画面 @returns 完了 */
 async function pointWorkflow({ page }: { page: Page }): Promise<void> {
-  const doc = createDocument(16, 16);
-  for (const at of rectangle({ x: 4, y: 4 }, { x: 7, y: 7 })) doc.tracks[at] = { kind: 'double' };
-  addFacility(doc, 1, 1, 'station'); const facility = addFacility(doc, 3, 3); facility.floorplan = createFloorplan(doc, facility, false);
-  for (const at of rectangle({ x: 4, y: 4 }, { x: 7, y: 7 })) facility.floorplan.tracks[at] = { kind: 'single' };
-  await load(page, doc);
-  await page.getByRole('button', { name: 'ポイントを上塗り', exact: true }).click(); await clickCell(page, 5, 5);
-  let result = await saved(page); expect(result.tracks['5,5']).toEqual({ kind: 'double', point: true });
-  await page.screenshot({ path: 'test-results/phase8-track-station.png' });
-  await eraser(page, ['track-points']); await clickCell(page, 5, 5); result = await saved(page); expect(result.tracks['5,5']).toEqual({ kind: 'double' }); expect(result.facilities[0].kind).toBe('station');
-  await page.locator('#undo').click(); expect((await saved(page)).tracks['5,5']?.point).toBe(true); await page.locator('#redo').click();
-  await page.getByRole('button', { name: '選択・編集', exact: true }).click(); await page.locator('#map-canvas').click({ position: { x: 140, y: 140 }, button: 'right' }); await page.locator('#context').getByRole('button', { name: '間取りの編集', exact: true }).click();
-  await page.getByRole('dialog').getByRole('button', { name: '履歴を破棄して切り替える', exact: true }).click();
-  await expect(page.locator('#plan-tools')).toBeVisible();
-  await page.getByRole('button', { name: 'ポイントを上塗り', exact: true }).click(); await clickCell(page, 5, 5); result = await saved(page); expect(result.facilities[1].floorplan!.tracks['5,5']).toEqual({ kind: 'single', point: true });
-  await eraser(page, ['track-points']); await clickCell(page, 5, 5); expect((await saved(page)).facilities[1].floorplan!.tracks['5,5']).toEqual({ kind: 'single' });
+  const doc = createDocument(16, 16); addFacility(doc, 1, 1, 'station');
+  await load(page, doc); await expect(page.getByRole('button', { name: 'ポイントを上塗り', exact: true })).toHaveCount(0); await expect(page.getByRole('button', { name: '複線を上塗り', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: '軌道を描く', exact: true }).click(); await clickCell(page, 12, 12); await clickCell(page, 24, 16); await page.keyboard.press('Enter');
+  const result = await saved(page); expect(result.trackLines).toHaveLength(1); expect(result.facilities[0].kind).toBe('station');
+  await eraser(page, ['tracks']); await clickCell(page, 12, 12); expect((await saved(page)).trackLines).toHaveLength(0);
 }
-test('地域と間取りのポイント上塗り・駅との重なり・ポイント単独消去', pointWorkflow);
+test('複線・ポイント上塗りを廃止し、軌道線を独立して消去する', pointWorkflow);
 
-/** ブラウザの実描画とPNG出力で追加要素を確認する。@param fixture 画面 @returns 完了 */
+/** ブラウザとPNGで軌道線・背景の描画を確認する。@param fixture 画面 @returns 完了 */
 async function outputWorkflow({ page }: { page: Page }): Promise<void> {
   await page.goto('/'); const result = await page.evaluate(renderOutputs);
-  expect(result.marked).toBeGreaterThan(result.empty); expect(result.stationMarked).toBeGreaterThan(result.stationEmpty);
-  expect(result.directionPixels).toBeGreaterThan(0); expect(result.overviewPixels).toBeGreaterThan(0); expect(result.pngPixels).toBeGreaterThan(0);
+  expect(result.line).toBeGreaterThan(0); expect(result.background).toBeGreaterThan(result.line); expect(result.pngLine).toBeGreaterThan(0); expect(result.directionPixels).toBeGreaterThan(0); expect(result.overviewPixels).toBeGreaterThan(0); expect(result.pngPixels).toBeGreaterThan(0);
 }
-/** 画面と共通の描画経路およびPNGを画素で比較する。@param なし @returns 描画結果 */
-async function renderOutputs(): Promise<{ marked: number; empty: number; stationMarked: number; stationEmpty: number; directionPixels: number; overviewPixels: number; pngPixels: number }> {
+/** 実描画とPNGの黄色い軌道画素を数える。@param なし @returns 描画結果 */
+async function renderOutputs(): Promise<{ line: number; background: number; pngLine: number; directionPixels: number; overviewPixels: number; pngPixels: number }> {
   const renderPath = '/src/features/canvas/render.ts', mapPath = '/src/features/map/document.ts', pngPath = '/src/features/export/map-png.ts';
-  const { drawDocument } = await import(renderPath), { createDocument, addFacility } = await import(mapPath), { mapPNG } = await import(pngPath);
+  const { drawDocument } = await import(renderPath), { createDocument } = await import(mapPath), { mapPNG } = await import(pngPath);
   const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 560; const ctx = canvas.getContext('2d')!;
-  const doc = createDocument(16, 16); doc.tracks['8,8'] = { kind: 'single' };
-  /** 指定領域の暗い画素数を返す。@param x 横位置 @param y 縦位置 @param size 領域幅 @returns 暗い画素数 */
-  function dark(x: number, y: number, size: number): number {
-    const data = ctx.getImageData(x, y, size, size).data; let count = 0;
-    for (let i = 0; i < data.length; i += 4) if (data[i] < 190 && data[i + 1] < 190 && data[i + 2] < 190 && data[i + 3]) count++;
-    return count;
+  const doc = createDocument(16, 16); doc.trackLines = [{ id: 'line', start: { X: 2, Y: 2, SX: 0, SY: 0 }, end: { X: 6, Y: 2, SX: 0, SY: 0 } }];
+  /** 指定範囲の軌道と背景の画素を数える。@param なし @returns 軌道・背景の数 */
+  function pixels(): { line: number; background: number } {
+    const data = ctx.getImageData(64, 64, 136, 8).data; let line = 0, background = 0;
+    for (let i = 0; i < data.length; i += 4) { if (data[i] > 200 && data[i + 1] > 140 && data[i + 1] < 210 && data[i + 2] < 120) line++; if (data[i] > 245 && data[i + 1] > 245) background++; }
+    return { line, background };
   }
-  drawDocument(ctx, doc, 32, 0, 0, false); const empty = dark(65, 65, 30);
-  doc.tracks = { '8,8': { kind: 'single', point: true } }; drawDocument(ctx, doc, 32, 0, 0, false); const marked = dark(65, 65, 30);
-  const station = addFacility(doc, 2, 2, 'station'); station.name = ''; drawDocument(ctx, doc, 32, 0, 0, false); const stationMarked = dark(67, 67, 26);
-  doc.tracks = { '8,8': { kind: 'single' } }; drawDocument(ctx, doc, 32, 0, 0, false); const stationEmpty = dark(67, 67, 26);
+  /** 指定範囲の暗い画素を数える。@param x 横位置 @param y 縦位置 @param size 幅 @returns 画素数 */
+  function dark(x: number, y: number, size: number): number { const data = ctx.getImageData(x, y, size, size).data; let count = 0; for (let i = 0; i < data.length; i += 4) if (data[i] < 190 && data[i + 1] < 190 && data[i + 2] < 190 && data[i + 3]) count++; return count; }
   doc.paint['24,24'] = 'earth'; doc.directions.push({ id: 'to', name: '西大寺へ', position: { X: 6, Y: 6, SX: 2, SY: 2 }, warning: true });
-  drawDocument(ctx, doc, 32, 0, 0, false); const directionPixels = dark(200, 200, 16);
-  ctx.clearRect(0, 0, canvas.width, canvas.height); drawDocument(ctx, doc, 1, 20, 20, true); const overviewPixels = dark(22, 22, 12);
-  const bitmap = await createImageBitmap(await mapPNG(doc, { x: 0, y: 0, width: 16, height: 16 }, true));
-  ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.drawImage(bitmap, 0, 0); bitmap.close(); const pngPixels = dark(200, 200, 16);
-  return { marked, empty, stationMarked, stationEmpty, directionPixels, overviewPixels, pngPixels };
+  drawDocument(ctx, doc, 32, 0, 0, false); const result = pixels(), directionPixels = dark(200, 200, 16);
+  ctx.clearRect(0, 0, 512, 560); drawDocument(ctx, doc, 1, 20, 20, true); const overviewPixels = dark(22, 22, 12);
+  const bitmap = await createImageBitmap(await mapPNG(doc, { x: 0, y: 0, width: 16, height: 16 }, true)); ctx.clearRect(0, 0, 512, 560); ctx.drawImage(bitmap, 0, 0); bitmap.close();
+  return { ...result, pngLine: pixels().line, directionPixels, overviewPixels, pngPixels: dark(200, 200, 16) };
 }
-test('ポイントのX模様・駅上表示・行き先の縮小表示とPNG出力', outputWorkflow);
+test('軌道の細い黄色線・背景の保持とPNG出力', outputWorkflow);
 
 /** 両モードの段差ツールと間取りでの保存・履歴・消去を確認する。@param fixture 画面 @returns 完了 */
 async function terrainStepsWorkflow({ page }: { page: Page }): Promise<void> {

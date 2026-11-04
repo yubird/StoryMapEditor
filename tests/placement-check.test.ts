@@ -6,7 +6,7 @@ import { point, rectangle } from '../src/utils/grid.ts';
 /** 有効な編集開始状態で、移動・拡縮候補の可否を従来検証と比較する。@param なし @returns なし */
 function equivalent(): void {
   const doc = createDocument(16, 16), building = addFacility(doc, 8, 8);
-  for (let x = 0; x < 64; x++) doc.tracks[`${x},12`] = { kind: 'single' };
+  doc.trackLines = [{ id: 'rail', start: point(0, 24, 4), end: point(63, 24, 4) }];
   const station = addFacility(doc, 3, 3, 'station'), second = addFacility(doc, 10, 3, 'station');
   assert.equal(stationsError(doc), undefined);
   for (const target of [building, station, second]) {

@@ -6,7 +6,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { encodeFixture, decodeFixture } from './helpers/package-codec.ts';
 import { readFile } from 'node:fs/promises';
 import { createDocument, addFacility } from '../src/features/map/document.ts';
-import { key } from '../src/utils/grid.ts';
+import { key, point } from '../src/utils/grid.ts';
 
 /** 表示中の入力を確定する。@param page 画面 @returns 完了 */
 async function confirm(page: Page): Promise<void> { await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click(); }
@@ -34,7 +34,7 @@ test('Phase.7最大長方形・8m固定・全体表示・保存', maximum);
 async function broadPaint({ page }: { page: Page }): Promise<void> {
   const doc = createDocument(2048, 2048);
   for (let y = 0; y < 512; y++) for (let x = 0; x < 512; x++) doc.paint[key(x, y)] = x < 256 ? 'forest' : 'water';
-  const facility = addFacility(doc, 1024, 1024); facility.name = '広域中央'; doc.tracks['8,8'] = { kind: 'double' }; doc.stairs['12,8'] = 'vertical'; doc.paint['12,8'] = 'road';
+  const facility = addFacility(doc, 1024, 1024); facility.name = '広域中央'; doc.trackLines = [{ id: 'wide-rail', start: point(8, 8, 4), end: point(12, 8, 4) }]; doc.stairs['12,8'] = 'vertical'; doc.paint['12,8'] = 'road';
   await load(page, doc);
   await page.getByRole('button', { name: '水域', exact: true }).click(); await page.locator('#map-canvas').click({ position: { x: 36, y: 36 }, modifiers: ['Shift'] });
   /** 原点の描画色を読む。@param なし @returns RGB */
@@ -47,6 +47,8 @@ async function broadPaint({ page }: { page: Page }): Promise<void> {
   function panRoundtrip(): void { const stage = document.querySelector<HTMLElement>('#stage')!; stage.scrollTo(10000, 10000); stage.scrollTo(480, 480); }
   await page.evaluate(panRoundtrip);
   await expect(page.locator('#map-canvas')).toBeVisible(); await expect(page.locator('#toast.error')).toHaveCount(0);
+  const waiting = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const saved = JSON.parse(decodeFixture(await readFile((await (await waiting).path())!)).toString());
+  expect(saved.trackLines).toEqual(doc.trackLines);
 }
 test('広域マップの26万セル塗り・施設・軌道・階段・全体表示とパン', broadPaint);
 

@@ -1,3 +1,4 @@
+import { trackOccupiesAxis, trackPath, cleanTrackConnections } from '../track/geometry.ts';
 import type { CellKey, MapDocument, GridPoint } from '../../models/map.ts';
 import { cell, center, key, point, position } from '../../utils/grid.ts';
 import { facilityCells } from './document.ts';
@@ -6,6 +7,7 @@ import { MAP_MIN_SIZE } from './limits.ts';
 /** 行列範囲に塗り・配置物・名称・行き先が存在するかを調べる。@param doc 文書 @param axis 軸 @param start 開始基準番号 @param end 終了基準番号 @returns 内容があるか。 */
 export function mapLinesOccupied(doc: MapDocument, axis: 'x' | 'y', start: number, end: number): boolean {
   const n = doc.division;
+  for (let index = start; index <= end; index++) if (trackOccupiesAxis(doc, axis, index)) return true;
   /** 選択範囲内のセルかを調べる。@param value セル @returns 範囲内か。 */
   function inside(value: CellKey): boolean { const index = Math.floor(cell(value)[axis] / n); return index >= start && index <= end; }
   for (const field of ['paint', 'tracks', 'stairs'] as const) for (const value of Object.keys(doc[field]) as CellKey[]) if (inside(value)) return true;
@@ -29,6 +31,15 @@ export function deleteMapLines(doc: MapDocument, axis: 'x' | 'y', start: number,
   /** 点を詰め、必要なら残る領域へ収める。@param value 点 @returns 移動後の点。 */
   function movePoint(value: GridPoint): GridPoint { const p = position(value, n); if (p[axis] >= high) p[axis] -= count * n; else if (p[axis] >= low) p[axis] = Math.min(low, (doc[field] - count) * n - .5); return point(p.x, p.y, n); }
   for (const kind of ['paint', 'stairs', 'tracks'] as const) { const values: Record<string, unknown> = {}; for (const [value, state] of Object.entries(doc[kind])) { const target = moveCell(value as CellKey); if (target) values[target] = state; } Object.assign(next, { [kind]: values }); }
+  next.trackLines = [];
+  for (const line of doc.trackLines ?? []) {
+    const coordinates = trackPath(doc, line).map(/** 経路の対象軸を取り出す。@param p 経路上の点 @returns 軸の座標 */ p => p[axis]), min = Math.min(...coordinates), max = Math.max(...coordinates);
+    if (max >= low && min < high) {
+      if (min < low || max >= high) throw new Error('軌道が削除範囲をまたいでいます。軌道全体を範囲に含めてください。');
+      continue;
+    }
+    next.trackLines.push({ ...structuredClone(line), start: movePoint(line.start), end: movePoint(line.end) });
+  }
   next.facilities = [];
   for (const facility of doc.facilities) {
     const original = facilityCells(facility, n), kept: CellKey[] = [];
@@ -45,5 +56,5 @@ export function deleteMapLines(doc: MapDocument, axis: 'x' | 'y', start: number,
   next.directions = [];
   for (const marker of doc.directions) { const p = position(marker.position, n)[axis]; if (p >= low && p < high) continue; next.directions.push({ ...structuredClone(marker), position: movePoint(marker.position) }); }
   next[field] -= count;
-  Object.assign(doc, next);
+  cleanTrackConnections(next); Object.assign(doc, next);
 }

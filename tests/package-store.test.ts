@@ -12,7 +12,7 @@ async function archive(files: Record<string, unknown>): Promise<Blob> {
 }
 
 test('地域と間取りを別々に読み取り、元データに復元する', /** 段階的な読み込みを確認する。@param なし @returns 検証完了 */ async () => {
-  const doc = { palettes: {}, name: '地域', cols: 16, rows: 16, cellMeters: 8, division: 4, north: 'top', paint: {}, stairs: {}, tracks: {}, facilities: [{ id: 'f', floorplan: { level: '1階', objects: [] } }], labels: [], directions: [], objectNames: {} };
+  const doc = { palettes: {}, name: '地域', cols: 16, rows: 16, cellMeters: 8, division: 4, north: 'top', paint: {}, stairs: {}, tracks: {}, trackLines: [], facilities: [{ id: 'f', floorplan: { level: '1階', tracks: {}, trackLines: [], objects: [] } }], labels: [], directions: [], objectNames: {} };
   const files = splitPackage(doc, '2026-11-03T00:00:00Z'), id = (files['manifest.json'] as { floorplans: string[] }).floorplans[0];
   const store = await PackageStore.open(await archive(files));
   deepStrictEqual(await store.floorplan(id, 'f'), files[`floorplans/${id}.json`]);
@@ -21,7 +21,7 @@ test('地域と間取りを別々に読み取り、元データに復元する',
 });
 
 test('PackageStoreは間取りを個別取得する際に施設ID不整合を検出する', /** 段階読み込みの境界を確認する。@param なし @returns 検証完了 */ async () => {
-  const id = '12345678-1234-4234-8234-123456789abc', files = { 'manifest.json': { fileInfo: { format: { formatVersion: 1, subsetVersion: 0 } }, region: 'region.json', palettes: 'palettes.json', floorplans: [id], furnitureNames: { [id]: [] } }, 'region.json': { drawingData: { facilities: [{ id: 'f', floorplanId: id }] } }, 'palettes.json': {}, [`floorplans/${id}.json`]: { id, facilityId: 'other' } };
+  const id = '12345678-1234-4234-8234-123456789abc', files = { 'manifest.json': { fileInfo: { format: { formatVersion: 4, subsetVersion: 0 } }, region: 'region.json', palettes: 'palettes.json', floorplans: [id], furnitureNames: { [id]: [] } }, 'region.json': { drawingData: { facilities: [{ id: 'f', floorplanId: id }] } }, 'palettes.json': {}, [`floorplans/${id}.json`]: { id, facilityId: 'other' } };
   const store = await PackageStore.open(await archive(files));
   await rejects(/** 間取りを取得して検証する。@param なし @returns 間取り */ () => store.floorplan(id, 'f'), /一致しません/);
 });

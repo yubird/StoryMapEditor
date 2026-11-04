@@ -5,7 +5,7 @@ import { createDocument, addFacility } from '../src/features/map/document.ts';
 import { createFloorplan } from '../src/features/floorplan/document.ts';
 import { makeObject } from '../src/features/placed-assets/objects.ts';
 import type { MapDocument } from '../src/models/map.ts';
-import { key, rectangle } from '../src/utils/grid.ts';
+import { rectangle } from '../src/utils/grid.ts';
 
 /** 文書を読み込む。@param page 画面 @param doc 文書 @returns 完了 */
 async function load(page: Page, doc: MapDocument): Promise<void> {
@@ -24,7 +24,7 @@ async function resize(page: Page, inclusive: boolean): Promise<void> {
 /** 地域の施設・駅のアンカー寸法を確認する。@param fixture 画面 @returns 完了 */
 async function mapSizes({ page }: { page: Page }): Promise<void> {
   for (const kind of ['facility', 'station'] as const) {
-    const doc = createDocument(); doc.tracks[key(8, 8)] = { kind: 'single' }; const facility = addFacility(doc, 2, 2, kind);
+    const doc = createDocument(); const facility = addFacility(doc, 2, 2, kind);
     await load(page, doc); await selectFacility(page, facility, doc.division); await resize(page, true);
   }
 }
@@ -35,8 +35,7 @@ async function planSizes({ page }: { page: Page }): Promise<void> {
     const doc = createDocument(), facility = addFacility(doc, 2, 2), plan = createFloorplan(doc, facility, false); facility.floorplan = plan; plan.entrances = [];
     plan.site = rectangle({ x: 0, y: 0 }, { x: 63, y: 63 }); if (kind === 'furniture') for (const cell of plan.site) plan.floors[cell] = 'wood';
     if (kind === 'station') {
-      plan.tracks[key(8, 8)] = { kind: 'single' };
-      const stationDoc = createDocument(); stationDoc.tracks[key(8, 8)] = { kind: 'single' }; plan.stations.push(addFacility(stationDoc, 2, 2, 'station'));
+      const stationDoc = createDocument(); plan.stations.push(addFacility(stationDoc, 2, 2, 'station'));
     } else plan.objects.push(makeObject(kind, 2, 2, 4));
     await load(page, doc); await selectFacility(page, facility, doc.division); await enterFloorplan(page);
     await page.locator('#map-canvas').click({ position: { x: 32 + 2.5 * 32, y: 32 + 2.5 * 32 } }); await resize(page, kind === 'station');

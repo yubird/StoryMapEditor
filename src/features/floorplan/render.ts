@@ -1,3 +1,4 @@
+import { drawTrackLines } from '../track/render.ts';
 import { connectionDisplayBounds } from './connection-display.ts';
 import { layoutBounds, layoutVector } from './connection-layout.ts';
 import { resizeWallFixtures } from './wall-resize.ts';
@@ -38,7 +39,7 @@ export function drawFloorplan(ctx: CanvasRenderingContext2D, plan: Floorplan, sc
   }
   drawStairs(ctx, { paint: plan.paint, stairs: plan.stairs ?? {}, division: n }, scale, ox, oy);
   drawNameRanges(ctx, plan.labels ?? [], n, scale, ox, oy);
-  const environment = landscape(plan); drawTracks(ctx, environment, scale, ox, oy); drawPlacedAssets(ctx, environment, scale, ox, oy);
+  const environment = landscape(plan); drawTracks(ctx, environment, scale, ox, oy); drawTrackLines(ctx, plan, scale, ox, oy); drawPlacedAssets(ctx, environment, scale, ox, oy);
   if (showWalkable) { ctx.fillStyle = '#20b5d875'; for (const value of plan.walkable) { const p = cell(value); ctx.fillRect(ox + p.x * step, oy + p.y * step, step, step); } }
   if (grid) {
     const width = ctx.canvas.width / (globalThis.devicePixelRatio || 1), height = ctx.canvas.height / (globalThis.devicePixelRatio || 1);

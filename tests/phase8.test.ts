@@ -2,8 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { addEdge, addFacility, createDocument, deleteLine } from '../src/features/map/document.ts';
 import { canPlaceDirection, directionAt, directionCell, moveDirection, refreshDirectionWarnings, snapDirection, directionFootprint } from '../src/features/directions/markers.ts';
-import { paintEnvironment } from '../src/features/brush/environment.ts';
-import { eraseTrackPoint } from '../src/features/brush/tracks.ts';
+import { eraseTrackCell } from '../src/features/track/geometry.ts';
 import { paintTerrain } from '../src/features/brush/stairs.ts';
 import { createFloorplan } from '../src/features/floorplan/document.ts';
 import { parseMapModel, validateFixedDivision } from '../src/features/persistence/files.ts';
@@ -13,20 +12,17 @@ import { readPackageModel } from './helpers/package.ts';
 import { key, point, position, rectangle } from '../src/utils/grid.ts';
 import type { DirectionMarker } from '../src/models/map.ts';
 
-/** ポイントを線種から独立させ、両モードの保存でも維持する。@param なし @returns 完了 */
-function trackPoints(): void {
-  let doc = createDocument(16, 16);
-  paintEnvironment(doc, '0,0', 'track-point'); assert.deepEqual(doc.tracks, {});
-  paintEnvironment(doc, '0,0', 'track'); paintEnvironment(doc, '0,0', 'track-point');
-  paintEnvironment(doc, '0,0', 'track-double'); assert.deepEqual(doc.tracks['0,0'], { kind: 'double', point: true });
-  paintEnvironment(doc, '0,0', 'track'); assert.deepEqual(doc.tracks['0,0'], { kind: 'single', point: true });
-  const facility = addFacility(doc, 2, 2), plan = createFloorplan(doc, facility, false); facility.floorplan = plan;
-  paintEnvironment(plan, '0,0', 'track'); paintEnvironment(plan, '0,0', 'track-double'); paintEnvironment(plan, '0,0', 'track-point');
-  assert.deepEqual(parseMapModel(JSON.stringify(doc)), doc);
-  eraseTrackPoint(doc, '0,0'); assert.deepEqual(doc.tracks['0,0'], { kind: 'single' });
-  paintEnvironment(doc, '0,0', 'track-point'); paintEnvironment(doc, '0,0', 'track-erase'); assert.deepEqual(doc.tracks, {});
+/** 分岐を線分で表し、両モードの保存と独立した消去を確認する。@param なし @returns 完了 */
+async function trackPoints(): Promise<void> {
+  const doc = createDocument(16, 16), facility = addFacility(doc, 2, 2), plan = createFloorplan(doc, facility, false); facility.floorplan = plan;
+  for (const surface of [doc, plan]) surface.trackLines = [
+    { id: 'main', start: point(4, 4, 4), end: point(20, 4, 4) },
+    { id: 'branch', start: point(12, 4, 4), end: point(12, 16, 4), startConnection: { trackId: 'main' } },
+  ];
+  assert.deepEqual(await readPackageModel(await encodePackage(doc, new Map())), doc);
+  eraseTrackCell(doc, { x: 6, y: 4 }); assert.equal(doc.trackLines!.length, 1); assert.equal(doc.trackLines![0].startConnection, undefined); assert.equal(plan.trackLines!.length, 2);
 }
-test('軌道ポイントの下地制限・線種独立・両モードの保存', trackPoints);
+test('分岐線の両モード保存と分岐元の消去・接続解除', trackPoints);
 
 /** 行き先の設置条件、警告の持続、移動による解除を検証する。@param なし @returns 完了 */
 function directionWarnings(): void {

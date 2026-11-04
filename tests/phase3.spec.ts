@@ -54,15 +54,16 @@ async function navigation({ page }: { page: Page }): Promise<void> {
 }
 test('アイコン・配置グループ・条件付き設定・両モードの範囲外パンとポインタ基準ズーム', navigation);
 
-/** 共通消しゴムの複数対象と保持・Undo・駅の軌道制約を確認する。@param fixture 画面 @returns 完了 */
+/** 共通消しゴムの複数対象と軌道線の消去・保持・Undoを確認する。@param fixture 画面 @returns 完了 */
 async function eraserMap({ page }: { page: Page }): Promise<void> {
-  const doc = createDocument(); for (let y = 8; y < 12; y++) for (let x = 8; x < 12; x++) { doc.paint[key(x, y)] = 'road'; doc.tracks[key(x, y)] = { kind: 'double' }; doc.stairs[key(x, y)] = 'horizontal'; }
+  const doc = createDocument(); for (let y = 8; y < 12; y++) for (let x = 8; x < 12; x++) { doc.paint[key(x, y)] = 'road'; doc.stairs[key(x, y)] = 'horizontal'; }
+  doc.trackLines = [{ id: 'line', start: { X: 2, Y: 2, SX: 0, SY: 0 }, end: { X: 2, Y: 2, SX: 3, SY: 0 } }];
   await load(page, doc); await eraser(page, ['tracks', 'stairs']); await page.locator('#map-canvas').click({ position: { x: 108, y: 108 } });
-  let result = await saved(page); expect(result.paint).toEqual(doc.paint); expect(result.tracks).toEqual({}); expect(result.stairs).toEqual({});
+  let result = await saved(page); expect(result.paint).toEqual(doc.paint); expect(result.trackLines).toEqual([]); expect(result.stairs).toEqual({});
   await page.getByRole('button', { name: '戻す', exact: true }).click(); expect(await saved(page)).toEqual(doc);
   await page.getByRole('button', { name: '選択・編集', exact: true }).click(); await page.getByRole('button', { name: '消しゴム', exact: true }).click(); await expect(page.locator('[data-erase-target=tracks]')).toBeChecked(); await expect(page.locator('[data-erase-target=terrain]')).not.toBeChecked();
   await eraser(page, []); await page.locator('#map-canvas').click({ position: { x: 100, y: 100 } }); expect(await saved(page)).toEqual(doc);
-  await eraser(page, ['road', 'tracks', 'stairs']); await page.locator('#map-canvas').click({ position: { x: 100, y: 100 }, modifiers: ['Shift'] }); result = await saved(page); expect(Object.keys(result.paint)).toHaveLength(15); expect(Object.keys(result.tracks)).toHaveLength(15); expect(Object.keys(result.stairs)).toHaveLength(15);
+  await eraser(page, ['road', 'tracks', 'stairs']); await page.locator('#map-canvas').click({ position: { x: 100, y: 100 }, modifiers: ['Shift'] }); result = await saved(page); expect(Object.keys(result.paint)).toHaveLength(15); expect(result.trackLines).toHaveLength(0); expect(Object.keys(result.stairs)).toHaveLength(15);
   await page.screenshot({ path: 'test-results/phase3-eraser-map.png' });
 }
 test('共通消しゴムの複数対象・対象保持・空選択・Shift消去とUndo', eraserMap);
@@ -87,7 +88,7 @@ async function tooltipWorkflow({ page }: { page: Page }): Promise<void> {
   const select = page.getByRole('button', { name: '選択・編集', exact: true }); await select.hover();
   await expect(tooltip).toHaveClass(/visible/); await expect(tooltip).toContainText('選択・編集');
   await load(page, createDocument());
-  for (const name of ['土', '石垣', '水域', '単線を塗る', '施設を置く／ドラッグ']) {
+  for (const name of ['土', '石垣', '水域', '軌道を描く', '施設を置く／ドラッグ']) {
     const button = page.getByRole('button', { name, exact: true }); await button.hover();
     await expect(button).not.toHaveAttribute('title'); await expect(tooltip).toHaveAttribute('aria-hidden', 'false'); await expect(tooltip.locator('strong')).toHaveText(name); await expect(tooltip).toHaveCSS('opacity', '1');
     await button.locator('svg').hover(); await expect(tooltip.locator('strong')).toHaveText(name);
@@ -176,14 +177,14 @@ test('左上のファイル編集アイコン・吹き出し・共通ショー�
 
 /** 全選択がUI文字を含まず、両モードの削除・復元と入力欄を区別するか確認する。@param fixture 画面 @returns 検証完了 */
 async function selectAllWorkflow({ page }: { page: Page }): Promise<void> {
-  const doc = createDocument(), facility = addFacility(doc, 2, 2); doc.paint['4,4'] = 'water'; doc.tracks['4,4'] = { kind: 'single' };
+  const doc = createDocument(), facility = addFacility(doc, 2, 2); doc.paint['4,4'] = 'water'; doc.trackLines = [{ id: 'line', start: { X: 1, Y: 1, SX: 0, SY: 0 }, end: { X: 1, Y: 1, SX: 2, SY: 0 } }];
   const plan = createFloorplan(doc, facility, true); facility.floorplan = plan; plan.floors['8,8'] = 'tatami'; plan.walkable = ['8,8'];
   await load(page, doc); await page.locator('#browser-edit').click(); await page.locator('#context').getByRole('button', { name: 'すべて選択', exact: true }).click();
   await expect(page.locator('#selection-info')).toHaveText('編集領域内をすべて選択'); expect(await page.evaluate(
     /** 文書テキストの選択を返す。@param なし @returns 選択文字列 */
     () => window.getSelection()?.toString()
   )).toBe(''); expect(await saved(page)).toEqual(doc);
-  await page.keyboard.press('Delete'); const cleared = await saved(page); expect(cleared.facilities).toEqual([]); expect(cleared.paint).toEqual({}); expect(cleared.tracks).toEqual({}); expect(cleared.cols).toBe(doc.cols);
+  await page.keyboard.press('Delete'); const cleared = await saved(page); expect(cleared.facilities).toEqual([]); expect(cleared.paint).toEqual({}); expect(cleared.trackLines).toEqual([]); expect(cleared.cols).toBe(doc.cols);
   await page.keyboard.press('Meta+z'); expect(await saved(page)).toEqual(doc);
   await page.locator('#map-canvas').focus(); await page.keyboard.press('Meta+a'); await page.keyboard.press('Escape'); await expect(page.locator('#selection-info')).not.toHaveText('編集領域内をすべて選択');
   await page.locator('#map-name button').click({ button: 'right' }); await page.locator('#context').getByRole('button', { name: '名前変更', exact: true }).click(); const input = page.getByRole('dialog').locator('input[name=name]'); await input.fill('名称の全選択'); await input.press('Meta+a'); expect(await input.evaluate(

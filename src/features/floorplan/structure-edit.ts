@@ -20,7 +20,7 @@ export function structureContents(root:Floorplan,selection:StructureSelection,co
   const l=floorNumber(s),m=floorAt(moving,l)!,sel=selection.levels[l],floorCells=new Set(sel?.floors??[]),siteCells=new Set(sel?.site??[]);
   m.floors={};for(const value of floorCells){m.floors[value]=s.floors[value];if(!copy)delete s.floors[value];}
   m.walkable=[];const keep:CellKey[]=[];for(const value of s.walkable){if(floorCells.has(value)||siteCells.has(value)){m.walkable.push(value);if(copy)keep.push(value);}else keep.push(value);}s.walkable=keep;
-  const walls=new Set(sel?.walls??[]);m.walls=[];m.fixtures=[];m.objects=[];m.rooms=[];m.labels=[];m.pillars=[];m.paint={};m.tracks={};m.stations=[];m.entrances=[];
+  const walls=new Set(sel?.walls??[]);m.walls=[];m.fixtures=[];m.objects=[];m.rooms=[];m.labels=[];m.pillars=[];m.paint={};m.tracks={};m.trackLines=[];m.stations=[];m.entrances=[];
   s.walls=s.walls.filter(/** 選択壁を抽出する。@param item 壁 @returns 残すか */item=>{if(!walls.has(item.id))return true;m.walls.push(structuredClone(item));return copy;});
   s.fixtures=s.fixtures.filter(/** 壁付属建具を抽出する。@param item 建具 @returns 残すか */item=>{if(!walls.has(item.parentId))return true;m.fixtures.push(structuredClone(item));return copy;});
   s.objects=s.objects.filter(/** 家具・景観を抽出する。@param item 設置物 @returns 残すか */item=>{if(!sel?.objects.includes(item.id))return true;m.objects.push(structuredClone(item));return copy;});

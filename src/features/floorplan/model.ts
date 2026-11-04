@@ -41,6 +41,7 @@ export interface Floorplan {
   walkable: CellKey[];
   paint: Partial<Record<CellKey, Paint>>;
   tracks: Partial<Record<CellKey, Track>>;
+  trackLines?: import('../track/model.ts').TrackSegment[];
   /** 地形に重ねた段差。旧データでは省略される。 */
   stairs?: import('../../models/map.ts').MapDocument['stairs'];
   stations: Facility[];

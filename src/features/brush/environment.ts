@@ -3,9 +3,9 @@ import { PAINTS, type CellKey, type MapDocument, type Paint } from '../../models
 import { paintTerrain } from './stairs.ts';
 
 export type EnvironmentTool = Paint | 'erase' | 'track' | 'track-double' | 'track-point' | 'track-erase';
-export type Landscape = Pick<MapDocument, 'cols' | 'rows' | 'division' | 'paint' | 'tracks' | 'facilities'>;
+export type Landscape = Pick<MapDocument, 'cols' | 'rows' | 'division' | 'paint' | 'tracks' | 'trackLines' | 'facilities'>;
 /** 地形・軌道の共通ツールか調べる。@param tool 操作 @returns 共通ブラシか */
-export function isEnvironmentTool(tool: string): tool is EnvironmentTool { return Object.hasOwn(PAINTS, tool) || ['erase', 'track', 'track-double', 'track-point', 'track-erase'].includes(tool); }
+export function isEnvironmentTool(tool: string): tool is EnvironmentTool { return Object.hasOwn(PAINTS, tool) || tool === 'erase'; }
 /** 同じ地形・軌道ブラシを両モードへ適用する。@param doc 塗り先 @param at セル @param tool 操作 @returns なし */
 export function paintEnvironment(doc: Pick<MapDocument, 'paint' | 'tracks'> & Partial<Pick<MapDocument, 'stairs' | 'directions' | 'division'>>, at: CellKey, tool: EnvironmentTool): void {
   if (tool === 'track') doc.tracks[at] = { ...doc.tracks[at], kind: 'single' };

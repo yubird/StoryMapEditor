@@ -3,8 +3,8 @@ import { deepStrictEqual, throws } from 'node:assert/strict';
 import { joinPackage, splitPackage } from '../src/features/persistence/package-schema.ts';
 
 test('地域と複数階の間取りを分割して復元し、外観と参照を保つ', /** 分割と復元を確認する。@param なし @returns なし */ () => {
-  const floor = { level: '1階', objects: [{ id: 'o', kind: 'furniture', name: '机', paletteId: 'p', cells: ['0,0'] }] };
-  const doc = { palettes: { map: [], floorplan: [] }, name: '地域', cols: 16, rows: 16, cellMeters: 8, division: 4, north: 'top', paint: {}, stairs: {}, tracks: {}, facilities: [{ id: 'f', floorplan: { ...floor, basement: { ...floor, level: '地下1階' }, upperFloors: [{ ...floor, level: '2階' }] } }, { id: 'g' }], labels: [], directions: [], objectNames: { furniture: [], landscape: [] } };
+  const floor = { level: '1階', tracks: {}, trackLines: [], objects: [{ id: 'o', kind: 'furniture', name: '机', paletteId: 'p', cells: ['0,0'] }] };
+  const doc = { palettes: { map: [], floorplan: [] }, name: '地域', cols: 16, rows: 16, cellMeters: 8, division: 4, north: 'top', paint: {}, stairs: {}, tracks: {}, trackLines: [], facilities: [{ id: 'f', floorplan: { ...floor, basement: { ...floor, level: '地下1階' }, upperFloors: [{ ...floor, level: '2階' }] } }, { id: 'g' }], labels: [], directions: [], objectNames: { furniture: [], landscape: [] } };
   const files = splitPackage(doc, '2026-11-03T00:00:00Z');
   const id = (files['manifest.json'] as { floorplans: string[] }).floorplans[0];
   const packed = files[`floorplans/${id}.json`] as { id: string; facilityId: string; floorplan: { floorId: number; basement: { floorId: number }; upperFloors: { floorId: number }[]; objects: { appearance: unknown }[] } };
@@ -15,7 +15,7 @@ test('地域と複数階の間取りを分割して復元し、外観と参照�
 });
 
 test('未知のバージョン・外観・間取り参照を拒否する', /** 不正なデータを確認する。@param なし @returns なし */ () => {
-  const doc = { palettes: {}, name: '地域', cols: 16, rows: 16, cellMeters: 8, division: 4, north: 'top', paint: {}, stairs: {}, tracks: {}, facilities: [{ id: 'f', floorplan: { level: '1階', objects: [{ paletteId: 'p' }] } }], labels: [], directions: [], objectNames: {} };
+  const doc = { palettes: {}, name: '地域', cols: 16, rows: 16, cellMeters: 8, division: 4, north: 'top', paint: {}, stairs: {}, tracks: {}, trackLines: [], facilities: [{ id: 'f', floorplan: { level: '1階', tracks: {}, trackLines: [], objects: [{ paletteId: 'p' }] } }], labels: [], directions: [], objectNames: {} };
   const files = splitPackage(doc, '2026-11-03T00:00:00Z');
   const id = (files['manifest.json'] as { floorplans: string[] }).floorplans[0];
   const badVersion = structuredClone(files) as any; badVersion['manifest.json'].fileInfo.format.subsetVersion = 1;

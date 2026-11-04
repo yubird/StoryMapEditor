@@ -1,3 +1,4 @@
+import { eraseTrackCell } from '../track/geometry.ts';
 import { buildingNameHit } from './building-render.ts';
 import { buildingLabelCenter, disconnectedSelection, buildingAt, confirmedBuildingSelection, validateBuildingOverlap, detectBuilding, connectsBuilding, updateBuilding, type PlanBuilding } from './buildings.ts';
 import { validateLocalConstruction, type ConstructionChange } from './local-validation.ts';
@@ -391,7 +392,7 @@ export class FloorplanEditor {
     for (const button of document.querySelectorAll<HTMLButtonElement>('[data-plan-tool]')) {
       const tool = button.dataset.planTool!;
       if (tool === 'level-stairs' || tool === 'ladder') button.disabled = !hasFloor;
-      button.hidden = upper ? ['landscape', 'site', 'fence', 'station', 'dig', 'fill', 'stairs'].includes(tool) || isEnvironmentTool(tool) && tool !== 'erase' : underground ? ['landscape', 'site', 'fence', 'window', 'station', 'level-stairs', 'ladder', 'stairs'].includes(tool) || isEnvironmentTool(tool) && tool !== 'erase' : tool === 'dig' || tool === 'fill';
+      button.hidden = upper ? ['landscape', 'site', 'fence', 'station', 'track', 'dig', 'fill', 'stairs'].includes(tool) || isEnvironmentTool(tool) && tool !== 'erase' : underground ? ['landscape', 'site', 'fence', 'window', 'station', 'track', 'level-stairs', 'ladder', 'stairs'].includes(tool) || isEnvironmentTool(tool) && tool !== 'erase' : tool === 'dig' || tool === 'fill';
     }
     for (const section of document.querySelectorAll<HTMLElement>('#plan-tools .section')) { let visible = false; for (const button of section.querySelectorAll<HTMLButtonElement>('button')) if (!button.hidden) visible = true; section.hidden = !visible; }
     if(this.buildingReview){this.buildingReviewControls(actions,info);return;}
@@ -791,7 +792,7 @@ ${formatRoomArea(this.editingFloor.cells.length, plan.division)}`; this.button(a
       plan.objects = plan.objects.filter(keep); plan.stations = plan.stations.filter(keep); if (plan.labels) plan.labels = plan.labels.filter(keep);
     }
     else if (this.selection.kind === 'connection') { removeConnection(this.facility()!.floorplan!, this.selection.id); }
-    else if (this.selection.kind === 'all') { for (const connection of this.connections()) removeConnection(this.facility()!.floorplan!, connection.id); if (plan.level === '1階' || plan.level === '地下1階') plan.site = []; plan.walkable = []; plan.paint = {}; plan.stairs = {}; plan.tracks = {}; plan.stations = []; plan.objects = []; if (plan.pillars) plan.pillars = []; plan.floors = {}; plan.rooms = []; if (plan.labels) plan.labels = []; plan.walls = []; plan.fixtures = []; plan.entrances = []; this.editingStation = null; this.editingObject = null;  }
+    else if (this.selection.kind === 'all') { for (const connection of this.connections()) removeConnection(this.facility()!.floorplan!, connection.id); if (plan.level === '1階' || plan.level === '地下1階') plan.site = []; plan.walkable = []; plan.paint = {}; plan.stairs = {}; plan.tracks = {}; plan.trackLines = []; plan.stations = []; plan.objects = []; if (plan.pillars) plan.pillars = []; plan.floors = {}; plan.rooms = []; if (plan.labels) plan.labels = []; plan.walls = []; plan.fixtures = []; plan.entrances = []; this.editingStation = null; this.editingObject = null;  }
     else if (this.selection.kind === 'line') { const range = lineRange(this.selection); deletePlanLines(this.facility()!.floorplan!, this.selection.axis, range.start, range.end); }
     else if (this.selection.kind === 'floor') { for (const value of this.selection.cells) delete plan.floors[value]; }
     else if (this.selection.kind === 'pillar') { plan.pillars = (plan.pillars ?? []).filter(this.notSelected.bind(this)); }
@@ -1144,7 +1145,7 @@ ${formatRoomArea(this.editingFloor.cells.length, plan.division)}`; this.button(a
         eraseEnvironment(plan, value, this.eraseTargets);
         if (this.eraseTargets.has('objects')) { const item = this.objectAt({ x, y }); if (item) { const index = plan.objects.indexOf(item); plan.objects.splice(index, 1); } }
         if (this.eraseTargets.has('stairs') && plan.stairs) delete plan.stairs[value];
-        if (this.eraseTargets.has('tracks')) delete plan.tracks[value];
+        if (this.eraseTargets.has('tracks')) { eraseTrackCell(plan, { x, y }); delete plan.tracks[value]; }
         if (this.eraseTargets.has('track-points')) eraseTrackPoint(plan, value);
         if (this.eraseTargets.has('walkable')) { const index = plan.walkable.indexOf(value); if (index >= 0) plan.walkable.splice(index, 1); }
         if (this.eraseTargets.has('floors') && plan.floors[value] !== 'hole') delete plan.floors[value];

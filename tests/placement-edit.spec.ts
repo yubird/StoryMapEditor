@@ -16,7 +16,7 @@ async function editStations({ page }: { page: Page }): Promise<void> {
   for (const floor of [false, true]) {
     const doc = createDocument(), parent = addFacility(doc, 2, 2), plan = createFloorplan(doc, parent, false); parent.floorplan = plan; plan.entrances = [];
     const surface = floor ? landscape(plan) : doc;
-    surface.tracks['16,16'] = { kind: 'single' }; const station = addFacility(surface, 4, 4, 'station');
+    const station = addFacility(surface, 4, 4, 'station');
     await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'station.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(doc)) }); await expect(page.locator('#status')).toContainText('読み込みました');
     if (floor) { await selectFacility(page, parent); await enterFloorplan(page); }
     await page.locator('#stage').evaluate(/** 原点を表示する。@param stage 領域 @param margin 余白 @returns なし */ (stage, margin) => { stage.scrollLeft = margin; stage.scrollTop = margin; }, VIEW_MARGIN);

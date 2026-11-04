@@ -9,7 +9,7 @@ import { makeObject } from '../src/features/placed-assets/objects.ts';
 import { applyPalette } from '../src/features/palette/palette.ts';
 import { parseMapModel } from '../src/features/persistence/files.ts';
 import { VIEW_MARGIN } from '../src/features/canvas/viewport.ts';
-import { key, point, position, rectangle } from '../src/utils/grid.ts';
+import { point, position, rectangle } from '../src/utils/grid.ts';
 import type { MapDocument, NameRange } from '../src/models/map.ts';
 
 /** 保存結果を読む。@param page 画面 @returns 文書 */
@@ -20,8 +20,8 @@ async function moving({ page }: { page: Page }): Promise<void> {
     const floor = mode.startsWith('plan'), labelMode = mode.endsWith('label'), doc = createDocument(), facility = addFacility(doc, 2, 2), plan = createFloorplan(doc, facility, false); facility.floorplan = plan; plan.entrances = []; plan.site = rectangle({ x: 0, y: 0 }, { x: 63, y: 63 });
     const label: NameRange = { id: 'label', name: '範囲', cells: rectangle({ x: 16, y: 16 }, { x: 19, y: 19 }), label: point(18, 18, 4), fontSize: 18 }; applyPalette(doc, floor ? 'floorplan' : 'map', label, 'standard');
     if (labelMode) { if (floor) plan.labels = [label]; else doc.labels = [label]; }
-    if (mode === 'map-station') { facility.kind = 'station'; for (let y = 8; y < 16; y++) for (let x = 8; x < 16; x++) doc.tracks[key(x, y)] = { kind: 'single' }; }
-    if (mode === 'plan-station') { for (let y = 16; y < 24; y++) for (let x = 16; x < 24; x++) plan.tracks[key(x, y)] = { kind: 'single' }; addFacility(landscape(plan), 4, 4, 'station', 'floorplan'); }
+    if (mode === 'map-station') facility.kind = 'station';
+    if (mode === 'plan-station') addFacility(landscape(plan), 4, 4, 'station', 'floorplan');
     if (mode === 'plan-furniture' || mode === 'plan-landscape') { const item = makeObject(mode === 'plan-furniture' ? 'furniture' : 'landscape', 4, 4, 4); applyPalette(doc, 'floorplan', item, 'standard'); plan.objects.push(item); if(item.kind==='furniture')doc.objectNames.furniture=[item.name]; if (item.kind === 'furniture') for (const value of plan.site) plan.floors[value] = 'wood'; }
     await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'move.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(doc)) }); await expect(page.locator('#status')).toContainText('読み込みました');
     if (floor) { await selectFacility(page, facility); await enterFloorplan(page); }

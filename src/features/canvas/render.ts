@@ -1,3 +1,4 @@
+import { drawTrackLines } from '../track/render.ts';
 import { CANVAS_METRICS, scaledPixels, entranceMetrics, directionMetrics, gridPixels, subtitleStroke } from './metrics.ts';
 import { drawDirectionName } from '../directions/appearance.ts';
 import { SUBTITLE_SCALE } from '../labels/defaults.ts';
@@ -83,12 +84,13 @@ export function drawEntranceMarker(ctx: CanvasRenderingContext2D, x: number, y: 
 export function drawDocument(ctx: CanvasRenderingContext2D, doc: MapDocument, scale: number, ox: number, oy: number, grid: boolean): void {
   const step = gridPixels(scale, doc.division);
   ctx.fillStyle = '#fffef9'; ctx.fillRect(ox, oy, doc.cols * scale, doc.rows * scale);
-  if (grid && scale < 2) { drawOverview(ctx, doc, scale, ox, oy); drawDirections(ctx, doc, scale, ox, oy); return; }
+  if (grid && scale < 2) { drawOverview(ctx, doc, scale, ox, oy); drawTrackLines(ctx, doc, scale, ox, oy); drawDirections(ctx, doc, scale, ox, oy); return; }
   const transform = ctx.getTransform(), width = ctx.canvas.width / Math.abs(transform.a || 1), height = ctx.canvas.height / Math.abs(transform.d || 1);
   const area = { x: -ox / scale - 1, y: -oy / scale - 1, width: width / scale + 2, height: height / scale + 2 };
   const index = mapBlocks(doc); index.sync(); const visible = index.view(area);
   for (const block of index.visible(area)) drawMapBlock(ctx, block, doc.division, index.size, scale, ox, oy);
   drawNameRanges(ctx, visible.labels, doc.division, scale, ox, oy);
+  drawTrackLines(ctx, doc, scale, ox, oy);
   drawPlacedAssets(ctx, visible, scale, ox, oy);
   if (grid && scale >= 6) {
     const gridStep = step >= 6 ? step : scale, gridDivision = step >= 6 ? doc.division : 1;

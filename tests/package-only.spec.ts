@@ -13,7 +13,7 @@ async function packageOnly({ page }: { page: import('@playwright/test').Page }):
   const download = await pending; expect(download.suggestedFilename()).toMatch(/\.smepkg$/);
   const bytes = await readFile((await download.path())!), store = await PackageStore.open(new Blob([bytes]));
   expect(packageMapDocument(store).name).toBe('新しい地域マップ');
-  expect((store.manifest as any).fileInfo.format).toEqual({ formatVersion: 1, subsetVersion: 0 });
+  expect((store.manifest as any).fileInfo.format).toEqual({ formatVersion: 4, subsetVersion: 0 });
   expect((store.region as any).version).toBeUndefined();
   const legacy = gzipSync(JSON.stringify({ version: 4, name: '旧データ' }));
   await page.locator('#file').setInputFiles({ name: 'legacy.storymap', mimeType: 'application/x-storymap', buffer: legacy });

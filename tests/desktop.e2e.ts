@@ -619,7 +619,7 @@ test('製品版でパッケージの保存・取消・アンロード後の再�
 
 /** 移行済みの実データを製品版Workerで検証し、全施設の間取りと復帰を確認する。@param なし @returns 検証完了 */
 async function nativeMigratedPackage(): Promise<void> {
-  const path = 'migration/phase-10/岡山城下.smepkg', before = await readFile(path);
+  const path = 'migration/phase-12/岡山城下.smepkg', before = await readFile(path);
   const store = await PackageStore.open(new Blob([before])), doc = packageMapDocument(store);
   const env: Record<string, string> = {};
   for (const [key, value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
@@ -643,7 +643,7 @@ async function nativeMigratedPackage(): Promise<void> {
     expect(await readFile(path)).toEqual(before);
   } finally { await application.evaluate(quitApp); await application.close(); }
 }
-test('製品版Workerでphase-10岡山城下の全間取りを検証して入退場する', nativeMigratedPackage);
+test('製品版Workerでphase-12岡山城下の全間取りを検証して入退場する', nativeMigratedPackage);
 
 /** アクティブウィンドウの閲覧用メニュー状態を読む。@param electron Electron API @returns 操作状態 */
 function viewerMenu({Menu}:typeof import('electron')):Record<string,boolean>{const menu=Menu.getApplicationMenu()!;const result:Record<string,boolean>={};for(const id of ['new','open','save','save-as','undo','redo','copy','paste','cut','select-all'])result[id]=!!menu.getMenuItemById(id)?.enabled;return result;}
@@ -714,3 +714,25 @@ async function nativeOpenWorkflow():Promise<void>{
  }finally{await application.evaluate(quitApp);await application.close();}
 }
 test('OSメニューのファイル選択・取消と選択元への通常保存',nativeOpenWorkflow);
+
+/** 製品アプリの両モードで軌道を描き、ネイティブ保存と実データ読み込みを確認する。@param なし @returns 完了 */
+async function nativeTracksWorkflow(): Promise<void> {
+  const env: Record<string, string> = {}; for (const [key, value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
+  const application = await _electron.launch({ executablePath: 'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor', env });
+  try {
+    const page = await application.firstWindow(), directory = await mkdtemp(join(tmpdir(), 'storymap-track-')), path = join(directory, 'tracks.smepkg'), doc = createDocument(32, 32), facility = addFacility(doc, 1, 1);
+    facility.floorplan = createFloorplan(doc, facility, false);
+    await page.locator('#file').setInputFiles({ name: 'tracks.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(doc)) }); await expect(page.locator('#status')).toContainText('読み込みました');
+    await page.getByRole('button', { name: '軌道を描く', exact: true }).click(); await draw();
+    await application.evaluate(approveSave, path); let saved = await savedNativeDocument(application, path, 'save-as'); expect(saved.trackLines).toHaveLength(2);
+    await selectFacility(page, facility); await enterFloorplan(page); await page.locator('#stage').evaluate(/** 左上へ表示する。@param stage 領域 @returns なし */ (stage, margin) => stage.scrollTo(margin, margin), VIEW_MARGIN);
+    await page.getByRole('button', { name: '軌道を描く', exact: true }).click(); await draw();
+    saved = await savedNativeDocument(application, path); expect(saved.facilities[0].floorplan!.trackLines).toHaveLength(2);
+    const store = await PackageStore.open(new Blob([await readFile(path)])); expect((store.manifest as any).fileInfo.format).toEqual({ formatVersion: 4, subsetVersion: 0 });
+    await page.screenshot({ path: 'test-results/desktop-tracks.png' });
+    await page.locator('#file').setInputFiles('migration/phase-12/岡山城下.smepkg'); await expect(page.locator('#map-name')).toContainText('岡山城下'); await expect(page.locator('#loading-dialog')).toBeHidden();
+    /** 現在の画面で連続する2区間を描く。@param なし @returns 完了 */
+    async function draw(): Promise<void> { for (const at of [{ x: 3.125, y: 3.125 }, { x: 7.125, y: 3.125 }, { x: 9.125, y: 5.125 }]) await page.locator('#map-canvas').click({ position: await canvasPoint(page, at) }); await page.keyboard.press('Enter'); }
+  } finally { await application.evaluate(quitApp); await application.close(); }
+}
+test('製品アプリの地域・間取りで軌道描画とネイティブ保存・Phase.12読込', nativeTracksWorkflow);

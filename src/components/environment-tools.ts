@@ -8,9 +8,9 @@ export function terrainPalette(attribute: 'tool' | 'plan-tool'): string {
 /** 両編集モードで共通の軌道パレットを作る。@param attribute 操作属性 @returns パレットHTML */
 export function railwayPalette(attribute: 'tool' | 'plan-tool'): string {
   return `<div class="section"><h3>軌道</h3>
-    <button class="tool" data-${attribute}="track"><span class="swatch" style="background:${TRACK_COLOR}"></span>単線を塗る</button>
-    <button class="tool" data-${attribute}="track-double"><span class="swatch track-double-swatch"></span>複線を上塗り</button>
-    <button class="tool" data-${attribute}="track-point"><span class="swatch track-point-swatch"></span>ポイントを上塗り</button></div>`;
+    <button class="tool" data-${attribute}="track" data-tooltip-detail="クリックで通過点を追加。Enterでまとめて確定、右クリックまたはEscapeで作成中の全区間をキャンセル。Shift＋クリックで選択、両端アンカーで伸縮。"><span class="swatch" style="background:${TRACK_COLOR}"></span>軌道を描く</button>
+    <button data-action="track-connect" data-tooltip-detail="同一直線上で端点が接する軌道をまとめます。">軌道を接続</button>
+    <p class="hint">クリックで通過点を追加。Enterで一括確定。右クリック・Escapeで作成中の全区間をキャンセル。Shift＋クリックで軌道を選択して両端を伸縮。</p></div>`;
 }
 /** ドラッグ配置要素を独立したグループにまとめる。@param attribute 操作属性 @param prefix 要素接頭辞 @returns 配置HTML */
 export function placementPalette(attribute: 'tool' | 'plan-tool', prefix = ''): string {

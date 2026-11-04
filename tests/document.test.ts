@@ -113,28 +113,27 @@ test('出入り口は4分割の半刻みにスナップし奇数幅でも中央�
 
 /** 道の上の軌道と分断設定・行列編集を検証する。@param なし @returns なし */
 function trackData(): void {
-  const doc = createDocument(20, 20); doc.paint['4,4'] = 'road'; doc.tracks['4,4'] = { kind: 'single' };
+  const doc = createDocument(20, 20); doc.paint['4,4'] = 'road'; doc.trackLines = [{ id: 'rail', start: point(4, 4, 4), end: point(5, 4, 4) }];
   assert.equal(roadPassable(doc, '4,4'), true);
   assert.equal(doc.paint['4,4'], 'road'); assert.throws(deleteTrackColumn, /削除できません/);
   /** 軌道のある列を削除する。@param なし @returns なし */
   function deleteTrackColumn(): void { deleteLine(doc, 'x', 1); }
-  addEdge(doc, 'left', 1); addEdge(doc, 'top', 1); assert.equal(doc.tracks['8,8']!.kind, 'single');
+  addEdge(doc, 'left', 1); addEdge(doc, 'top', 1); assert.deepEqual(doc.trackLines![0].start, point(8, 8, 4));
   const restored = parseMapModel(JSON.stringify(doc)); assert.deepEqual(restored, doc);
 }
-/** 駅の部分重なり・軌道外・施設衝突・形状編集の条件を検証する。@param なし @returns なし */
+/** 駅の自由配置と施設衝突・範囲外の制約を検証する。@param なし @returns なし */
 function stationData(): void {
-  const doc = createDocument(); doc.tracks['8,8'] = { kind: 'double' };
-  const station = addFacility(doc, 2, 2, 'station'); assert.equal(station.cells.length, 16); assert.equal(stationError(doc, station), undefined);
-  assert.match(placementError(doc, { ...station, origin: point(16, 8, 4) })!, /軌道/);
-  assert.throws(offTrack, /軌道/);
-  /** 軌道のない位置へ駅を置く。@param なし @returns なし */
-  function offTrack(): void { addFacility(doc, 4, 4, 'station'); }
-  const facility = addFacility(doc, 4, 2); doc.tracks['16,8'] = { kind: 'single' };
+  const doc = createDocument();
+  const station = addFacility(doc, 2, 2, 'station'); assert.equal(station.cells.length, 16); assert.deepEqual(station.entrances, []); assert.equal(stationError(doc, station), undefined);
+  assert.equal(placementError(doc, { ...station, origin: point(16, 8, 4) }), undefined);
+  const offTrack = addFacility(doc, 4, 4, 'station'); assert.equal(stationError(doc, offTrack), undefined);
+  const facility = addFacility(doc, 4, 2);
   assert.match(placementError(doc, { ...station, origin: facility.origin })!, /他の施設/);
   assert.match(placementError(doc, { ...facility, origin: station.origin })!, /他の施設/);
-  assert.match(placementError(doc, { ...station, cells: ['4,4'] })!, /軌道/);
+  assert.equal(placementError(doc, { ...station, cells: ['4,4'] }), undefined);
+  assert.match(placementError(doc, { ...station, origin: point(-1, 8, 4) })!, /範囲外/);
   station.cells.push('-1,0'); recenterFacility(station, 4); assert.equal(stationError(doc, station), undefined);
-  delete doc.tracks['8,8']; assert.match(stationsError(doc)!, /軌道/);
+  assert.equal(stationsError(doc), undefined);
 }
 /** 旧データの読み込みと軌道・駅の不正値拒否を検証する。@param なし @returns なし */
 function trackPersistence(): void {
@@ -146,10 +145,10 @@ function trackPersistence(): void {
   raw.tracks = { '8,8': { kind: 'triple' } }; assert.throws(badTrack, /軌道/);
   /** 不正な線路種別を読み込む。@param なし @returns なし */
   function badTrack(): void { parseMapModel(JSON.stringify(raw)); }
-  raw.tracks = {}; raw.facilities[0].kind = 'station'; assert.throws(badTrack, /軌道/);
+  raw.tracks = {}; raw.facilities[0].kind = 'station'; assert.equal(parseMapModel(JSON.stringify(raw)).facilities[0].kind, 'station');
 }
 test('軌道は道を分断せず、現形式の読込・行列編集に対応', trackData);
-test('駅は部分的な軌道重なりを許し軌道外と施設衝突を拒否', stationData);
+test('駅は軌道外に配置でき施設衝突と範囲外を拒否', stationData);
 test('軌道・駅の保存検証と項目省略の拒否', trackPersistence);
 
 /** 北方向の4択保存・項目省略の拒否・不正値を検証する。@param なし @returns なし */

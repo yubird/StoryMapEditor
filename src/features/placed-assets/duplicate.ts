@@ -13,6 +13,7 @@ function renewPlanIds(item: Facility): void {
   function renew(id:string):string{let value=ids.get(id);if(!value){value=crypto.randomUUID();ids.set(id,value);}return value;}
   for(const plan of allFloors(item.floorplan)){
     plan.id=renew(plan.id);
+    for(const line of plan.trackLines??[]){line.id=renew(line.id);for(const field of ['startConnection','endConnection'] as const){const c=line[field];if(c){if('trackId'in c)c.trackId=renew(c.trackId);else if('stationId'in c)c.stationId=renew(c.stationId);else c.facilityId=renew(c.facilityId);}}}
     for(const wall of plan.walls)wall.id=renew(wall.id);
     for(const fixture of plan.fixtures){fixture.id=renew(fixture.id);fixture.parentId=renew(fixture.parentId);}
     for(const collection of [plan.rooms,plan.entrances,plan.stations,plan.objects,plan.labels??[],plan.connections??[],plan.pillars??[]])for(const value of collection)value.id=renew(value.id);

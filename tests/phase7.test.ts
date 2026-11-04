@@ -6,7 +6,7 @@ import { createFloorplan, addPlanEdge, deletePlanLine } from '../src/features/fl
 import { parseMapModel } from '../src/features/persistence/files.ts';
 import { MapBlocks, mapBlocks } from '../src/features/canvas/map-blocks.ts';
 import { paintTerrain, paintStairs } from '../src/features/brush/stairs.ts';
-import { paintEnvironment } from '../src/features/brush/environment.ts';
+import { hasTrackCell } from '../src/features/track/geometry.ts';
 import { History } from '../src/features/history/history.ts';
 import { exportTiles, validateExportArea } from '../src/features/export/map-png.ts';
 import { pngArchive } from '../src/features/export/zip.ts';
@@ -54,8 +54,8 @@ function blockUpdates(): void {
   const doc = createDocument(2048, 2048, 4); doc.paint['127,0'] = 'road'; doc.paint['128,0'] = 'water'; doc.paint['8191,8191'] = 'forest';
   const index = mapBlocks(doc), area = { x: 0, y: 0, width: 31, height: 31 };
   assert.equal(index.blocks.size, 3); const first = [...index.visible(area)][0]; assert.equal(first.paint['127,0'], 'road'); assert.equal([...index.visible(area)].length, 1);
-  paintTerrain(doc, '127,0', 'stone'); paintStairs(doc, '127,0', 'horizontal'); paintEnvironment(doc, '127,0', 'track');
-  assert.equal(first.paint['127,0'], 'stone'); assert.equal(first.stairs['127,0'], 'horizontal'); assert.equal(first.tracks['127,0']?.kind, 'single');
+  paintTerrain(doc, '127,0', 'stone'); paintStairs(doc, '127,0', 'horizontal'); doc.trackLines = [{ id: 'rail', start: point(127, 0, 4), end: point(128, 0, 4) }];
+  assert.equal(first.paint['127,0'], 'stone'); assert.equal(first.stairs['127,0'], 'horizontal'); assert.equal(hasTrackCell(doc, '127,0'), true);
   paintTerrain(doc, '127,0', 'water'); assert.equal(first.stairs['127,0'], undefined);
   const before = structuredClone(doc); paintTerrain(doc, '8191,8191'); assert.equal(index.blocks.size, 2);
   const ledger = new History(); ledger.record(before, doc); const undo = ledger.undo(doc); assert.equal([...mapBlocks(undo).visible({ x: 2047, y: 2047, width: 1, height: 1 })].length, 1);

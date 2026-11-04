@@ -1,3 +1,4 @@
+import { shiftTrackLines, trackOccupiesAxis } from '../track/geometry.ts';
 import { DEFAULT_FONT_SIZE } from '../labels/defaults.ts';
 import { defaultPalettes } from '../palette/palette.ts';
 import { MAP_CELL_METERS, MAP_MIN_SIZE, MAP_MAX_SIZE, MAP_INITIAL_SIZE } from './limits.ts';
@@ -10,7 +11,7 @@ import { placementError } from '../brush/tracks.ts';
 /** 空の地域マップを作成する。@param cols 列数 @param rows 行数 @param division 分割数 @returns 地域マップ */
 export function createDocument(cols = MAP_INITIAL_SIZE, rows = MAP_INITIAL_SIZE, division: Division = 4): MapDocument {
   if (!Number.isInteger(cols) || !Number.isInteger(rows) || cols < MAP_MIN_SIZE || rows < MAP_MIN_SIZE || cols > MAP_MAX_SIZE || rows > MAP_MAX_SIZE) throw new Error(`列数・行数は${MAP_MIN_SIZE}〜${MAP_MAX_SIZE}の整数で入力してください。`);
-  return { palettes: defaultPalettes(), name: '新しい地域マップ', cols, rows, cellMeters: MAP_CELL_METERS, division, north: 'top', paint: {}, stairs: {}, tracks: {}, facilities: [], labels: [], directions: [], objectNames: { furniture: [], landscape: [] }, objectColors: [] };
+  return { palettes: defaultPalettes(), name: '新しい地域マップ', cols, rows, cellMeters: MAP_CELL_METERS, division, north: 'top', paint: {}, stairs: {}, tracks: {}, trackLines: [], facilities: [], labels: [], directions: [], objectNames: { furniture: [], landscape: [] }, objectColors: [] };
 }
 /** 施設の占有セルをキャンバス座標へ変換する。@param facility 施設 @param n 分割数 @returns 占有セル */
 export function facilityCells(facility: Facility, n: number): CellKey[] {
@@ -24,7 +25,7 @@ export function addFacility(doc: Landscape, x: number, y: number, kind: Facility
   const facility: Facility = { id: crypto.randomUUID(), kind, name: kind === 'station' ? '駅' : '施設', origin: point(x * n, y * n, n),
     cells: rectangle({ x: 0, y: 0 }, { x: n - 1, y: n - 1 }), appeared: false,
     label: point(x * n + Math.floor(n / 2), y * n + Math.floor(n / 2), n), fontSize: DEFAULT_FONT_SIZE[mode], entrances: [] };
-  if(mode!=='floorplan'||kind!=='station')facility.entrances.push(defaultEntrance(facility, n));
+  if (kind !== 'station') facility.entrances.push(defaultEntrance(facility, n));
   const error = placementError(doc, facility); if (error) throw new Error(error);
   doc.facilities.push(facility); recenterFacility(facility, n); return facility;
 }
@@ -47,7 +48,7 @@ function shiftDocument(doc: MapDocument, axis: 'x' | 'y', threshold: number, del
     const p = cell(value as CellKey); if (p[axis] >= threshold * doc.division) p[axis] += delta * doc.division;
     next[key(p.x, p.y)] = paint;
   }
-  doc.paint = next;
+  doc.paint = next; shiftTrackLines(doc, axis, threshold, delta);
   const tracks: MapDocument['tracks'] = {};
   for (const [value, state] of Object.entries(doc.tracks)) { const p = cell(value as CellKey); if (p[axis] >= threshold * doc.division) p[axis] += delta * doc.division; tracks[key(p.x, p.y)] = state; }
   doc.tracks = tracks;
@@ -73,6 +74,7 @@ export function deleteLine(doc: MapDocument, axis: 'x' | 'y', index: number): vo
   const field = axis === 'x' ? 'cols' : 'rows', n = doc.division;
   if (index < 0 || index >= doc[field]) throw new Error('削除対象がありません。');
   if (doc[field] <= 16) throw new Error('列数・行数は16未満にできません。');
+  if (trackOccupiesAxis(doc, axis, index)) throw new Error('軌道があるため削除できません。');
   const occupied = [...Object.keys(doc.paint), ...Object.keys(doc.tracks), ...Object.keys(doc.stairs)] as CellKey[];
   for (const facility of doc.facilities) occupied.push(...facilityCells(facility, n));
   for (const label of doc.labels) occupied.push(...label.cells);

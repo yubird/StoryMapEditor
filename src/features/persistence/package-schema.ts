@@ -21,7 +21,8 @@ function object(value: unknown): Record<string, unknown> {
 
 /** 設置物の色参照を外観に移す。@param plan 間取りの階 @returns 変換済みの階 */
 export function packFloor(plan: Record<string, unknown>): Record<string, unknown> {
-  const result: Record<string, unknown> = { ...plan, floorId: floorId(plan.level) };
+  const { tracks: _tracks, ...data } = plan;
+  const result: Record<string, unknown> = { ...data, trackLines: plan.trackLines ?? [], floorId: floorId(plan.level) };
   if (!Array.isArray(plan.objects)) throw new Error('間取りの設置物が不正です。');
   result.objects = plan.objects.map(packObject);
   if (plan.basement !== undefined) result.basement = packFloor(object(plan.basement));
@@ -49,7 +50,7 @@ function packObject(value: unknown): Record<string, unknown> {
 
 /** 編集モデルの保存用 JSON を地域・パレット・間取りのファイルへ分割する。@param raw 正規化済み文書 @param savedTimestamp 保存日時 @param existingIds 施設 ID ごとの既存間取り ID @returns パッケージ内ファイル */
 export function splitPackage(raw: Record<string, unknown>, savedTimestamp: string, existingIds: ReadonlyMap<string, string> = new Map()): PackageDocuments {
-  const { palettes, name, cols, rows, cellMeters, division, north, viewport, paint, stairs, tracks, facilities, labels, directions, objectNames, ...extra } = raw;
+  const { palettes, name, cols, rows, cellMeters, division, north, viewport, paint, stairs, tracks, trackLines, facilities, labels, directions, objectNames, ...extra } = raw;
   if (Object.keys(extra).length || !Array.isArray(facilities)) throw new Error('保存用の文書形式が不正です。');
   const files: PackageDocuments = {}, entries: string[] = [], regionFacilities: Record<string, unknown>[] = [], furnitureNames: Record<string, string[]> = {};
   for (const value of facilities) {
@@ -64,8 +65,8 @@ export function splitPackage(raw: Record<string, unknown>, savedTimestamp: strin
     furnitureNames[id] = floorplan !== undefined ? savedFurnitureNames(floorplan) : Array.isArray(floorplanFurnitureNames) ? floorplanFurnitureNames : [];
     if (floorplan !== undefined) files[path] = { id, facilityId: facility.id, floorplan: packFloor(object(floorplan)) };
   }
-  files['manifest.json'] = { fileInfo: { format: { formatVersion: 1, subsetVersion: 0 }, savedTimestamp }, region: 'region.json', palettes: 'palettes.json', floorplans: entries, furnitureNames };
-  files['region.json'] = { mapInfo: { name, cols, rows, cellMeters, division, north }, ...(viewport === undefined ? {} : { viewport }), objectNames, drawingData: { paint, stairs, tracks, facilities: regionFacilities, labels, directions } };
+  files['manifest.json'] = { fileInfo: { format: { formatVersion: 4, subsetVersion: 0 }, savedTimestamp }, region: 'region.json', palettes: 'palettes.json', floorplans: entries, furnitureNames };
+  files['region.json'] = { mapInfo: { name, cols, rows, cellMeters, division, north }, ...(viewport === undefined ? {} : { viewport }), objectNames, drawingData: { paint, stairs, trackLines: trackLines ?? [], facilities: regionFacilities, labels, directions } };
   files['palettes.json'] = palettes;
   return files;
 }
@@ -79,6 +80,8 @@ function unpackObject(value: unknown): Record<string, unknown> {
 /** 間取りの外観を内部モデル形式に戻す。@param value 保存用の階 @returns 内部モデル用の階 */
 export function unpackFloor(value: unknown): Record<string, unknown> {
   const plan = object(value), { floorId: savedFloorId, ...result } = plan;
+  if ('tracks' in plan) throw new Error('旧方式の軌道データには対応していません。');
+  result.tracks = {};
   if (savedFloorId !== floorId(plan.level)) throw new Error('間取りの階 ID が一致しません。');
   if (!Array.isArray(plan.objects)) throw new Error('間取りの設置物が不正です。');
   result.objects = plan.objects.map(unpackObject);
@@ -93,8 +96,9 @@ export function unpackFloor(value: unknown): Record<string, unknown> {
 /** パッケージの全 JSON を検証して編集用モデルへ戻す。@param files パッケージ内ファイル @returns 検証前の内部文書 */
 export function joinPackage(files: PackageDocuments): Record<string, unknown> {
   const manifest = object(files['manifest.json']), info = object(manifest.fileInfo), format = object(info.format);
-  if (format.formatVersion !== 1 || format.subsetVersion !== 0 || manifest.region !== 'region.json' || manifest.palettes !== 'palettes.json' || !Array.isArray(manifest.floorplans)) throw new Error('対応していないパッケージ形式です。');
+  if (format.formatVersion !== 4 || format.subsetVersion !== 0 || manifest.region !== 'region.json' || manifest.palettes !== 'palettes.json' || !Array.isArray(manifest.floorplans)) throw new Error('対応していないパッケージ形式です。');
   const region = object(files['region.json']), map = object(region.mapInfo), drawing = object(region.drawingData);
+  if ('tracks' in drawing) throw new Error('旧方式の軌道データには対応していません。');
   if (!Array.isArray(drawing.facilities)) throw new Error('施設一覧が不正です。');
   const plans = new Map<string, { facilityId: string; floorplan: Record<string, unknown> }>(), paths = new Set<string>();
   for (const value of manifest.floorplans) {
@@ -115,5 +119,5 @@ export function joinPackage(files: PackageDocuments): Record<string, unknown> {
   if (plans.size || Object.keys(files).some(unknownPath)) throw new Error('参照されないファイルがあります。');
   /** 定義外のパスを拒否する。@param path パッケージ内パス @returns 未知のパスか */
   function unknownPath(path: string): boolean { return !['manifest.json', 'region.json', 'palettes.json'].includes(path) && !paths.has(path); }
-  return { ...map, ...(region.viewport === undefined ? {} : { viewport: region.viewport }), palettes: files['palettes.json'], objectNames: region.objectNames, ...drawing, facilities };
+  return { ...map, ...(region.viewport === undefined ? {} : { viewport: region.viewport }), palettes: files['palettes.json'], objectNames: region.objectNames, ...drawing, tracks: {}, facilities };
 }

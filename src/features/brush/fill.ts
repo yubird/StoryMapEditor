@@ -1,3 +1,5 @@
+import { hasTrackCell } from '../track/geometry.ts';
+import type { TrackSurface } from '../track/model.ts';
 import type { Cell, CellKey, Paint, Track } from '../../models/map.ts';
 import { cell, key } from '../../utils/grid.ts';
 
@@ -29,8 +31,8 @@ export function fillBoundary(tool: string, view: { paint: Partial<Record<CellKey
 export function filledShape(original: CellKey[], origin: Cell, values: CellKey[]): CellKey[] { const result = new Set(original); for (const value of values) { const p = cell(value); result.add(key(p.x - origin.x, p.y - origin.y)); } return [...result]; }
 
 /** 空白の塗りつぶしで既存の地形・軌道・施設・名称範囲を境界として扱う。@param view 地形と軌道 @param occupied 施設や名称範囲などの占有セル @returns 境界判定 */
-export function blankFillBoundary(view: { paint: Partial<Record<CellKey, Paint>>; tracks: Partial<Record<CellKey, Track>> }, occupied: ReadonlySet<CellKey>): (at: CellKey) => boolean {
+export function blankFillBoundary(view: Partial<TrackSurface> & { paint: Partial<Record<CellKey, Paint>>; tracks: Partial<Record<CellKey, Track>> }, occupied: ReadonlySet<CellKey>): (at: CellKey) => boolean {
   /** 既存の内容があるか調べる。@param at セル @returns 塗り広げないセルか */
-  function blocked(at: CellKey): boolean { return view.paint[at] !== undefined || view.tracks[at] !== undefined || occupied.has(at); }
+  function blocked(at: CellKey): boolean { return view.paint[at] !== undefined || view.tracks[at] !== undefined || !!view.trackLines?.length && hasTrackCell({ ...view, cols: view.cols ?? 0, rows: view.rows ?? 0, division: view.division ?? 4 }, at) || occupied.has(at); }
   return blocked;
 }
