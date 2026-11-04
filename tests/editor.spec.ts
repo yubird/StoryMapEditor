@@ -80,6 +80,21 @@ async function transformWorkflow({ page }: { page: Page }): Promise<void> {
 test('塗り・4分割固定・削除・Undo・端追加', gridWorkflow);
 test('施設形状・名称範囲の重なり・再読込', assetWorkflow);
 test('作成画面とPNG出力', fileWorkflow);
+/** 起動画面の両方の入口を検証する。@param fixture 画面 @returns 検証完了 */
+async function startupWorkflow({ page }: { page: Page }): Promise<void> {
+  await page.goto('/');
+  const empty = page.locator('#empty-map');
+  await expect(empty).not.toContainText('8m基準');
+  await empty.getByRole('button', { name: '新規マップを作成' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  const chooser = page.waitForEvent('filechooser');
+  await empty.getByRole('button', { name: 'マップデータを開く' }).click();
+  await (await chooser).setFiles({ name: 'map.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(createDocument(16, 16, 4))) });
+  await expect(page.locator('#status')).toContainText('読み込みました');
+  await expect(empty).toBeHidden();
+}
+test('起動画面から新規作成またはデータを開く', startupWorkflow);
 test('アンカー拡張・施設移動・フォント維持', transformWorkflow);
 
 /** ブラシサイズ・Shift優先・消去と名称範囲への共通適用を検証する。@param fixture 画面 @returns 検証完了 */
