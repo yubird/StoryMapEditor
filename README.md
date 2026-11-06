@@ -17,7 +17,13 @@ npm start
 release/StoryMapEditor-darwin-arm64/StoryMapEditor.app
 ```
 
-アプリはOSの「ファイル」「編集」「表示」メニューを使う。左上にはファイル操作・Undo／Redoのアイコンがある。アプリ内の「表示」メニューと右下の常設「操作メモ」は廃止済み。ヘルプ画面は今後の予定。バージョン情報の開発段階表示は現在 `Alpha 7`。
+アプリはOSの「ファイル」「編集」「表示」などのメニューを使う。左上にはファイル操作・Undo／Redoのアイコンがある。アプリ内の「表示」メニューと右下の常設「操作メモ」は廃止済み。「ヘルプ」から操作ガイドとライセンスを別ウィンドウで開ける。「StoryMapEditorについて」でアプリバージョンと対応データフォーマットを確認できる。[Aboutの表示仕様](docs/specs/editing.md#storymapeditorについて)を参照する。
+
+アプリ番号は `package.json` を正本とする。採番と計画書の管理は[アプリバージョンの運用](docs/specs/editing.md#アプリバージョンと計画書の運用)を参照する。
+
+「ウィンドウ」末尾のマップ一覧で画面を切り替える。同名のマップには連番、閲覧専用には「（閲覧）」が付く。閲覧中のファイルは上部アイコンか「ファイル → マップを再読み込み」で更新できる。詳しくは[閲覧専用の表示](docs/specs/editing.md#閲覧専用の表示)を参照する。
+
+操作ガイドと本体の利用条件は `src/assets/help/` のHTML・CSSを直接編集する。[操作ガイド](src/assets/help/index.html)や[ライセンス](src/assets/help/licenses.html)をVS CodeのHTMLプレビューやブラウザで開けば、アプリの起動やビルドなしで本文を確認できる。画像やCSSは相対パスで参照する。ビルドで `dist/help/` へコピーし、第三者ライセンスはビルド・パッケージ時に元の配布物から収録するため、全文へのリンクは出力したアプリで確認する。
 
 ## 現在の編集機能
 
@@ -58,4 +64,4 @@ UIテストはmacOSのGoogle Chromeを使用する。`npm run dev` は開発・U
 | [開発履歴](docs/history/README.md) | 当時のPhase計画・完了記録・性能調査 |
 | [移行資料](docs/migration/README.md) | データ移行の仕様・進捗・完了実績 |
 
-Phase.8（地域マップ移行）・Phase.9（間取り移行）・Phase.10（セーブデータ形式と読み込み改善）・Phase.11（閲覧専用表示・計測・柱と建具のコピー）・Phase.12（地域マップ・間取りの軌道表現）は完了済み。Phase.13はメニュー改善を中心に計画中（[完了記録](docs/history/roadmap.md#phase12地域マップ間取りの軌道表現)、[Phase.13の計画](docs/plans/roadmap.md#phase13メニュー改善計画)）。現行セーブは利用者が編集した `migration/phase-12/` の `.smepkg`。`migration/phase-10/` は旧データと目視用PNGとして保持する。Phase.8の `output/` は比較用に保持し、現行編集データとして上書きしない。過去のPhase文書の操作説明を現仕様として扱わない。
+Phase.8（地域マップ移行）・Phase.9（間取り移行）・Phase.10（セーブデータ形式と読み込み改善）・Phase.11（閲覧専用表示・計測・柱と建具のコピー）・Phase.12（地域マップ・間取りの軌道表現）は完了済み。Phase.13（メニュー改善）も完了済み。次のPhaseは未指定（[完了記録](docs/history/roadmap.md#phase13メニュー改善)、[今後の検討](docs/plans/roadmap.md)）。現行セーブは利用者が編集した `migration/phase-12/` の `.smepkg`。`migration/phase-10/` は旧データと目視用PNGとして保持する。Phase.8の `output/` は比較用に保持し、現行編集データとして上書きしない。過去のPhase文書の操作説明を現仕様として扱わない。

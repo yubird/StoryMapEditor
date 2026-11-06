@@ -1,0 +1,32 @@
+import { packager } from '@electron/packager';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
+let runtimeNotices;
+
+/** 使用するElectron配布物から、その版のライセンス全文を取り出す。@param options 展開先と対象版 @returns 読み取り完了 */
+async function readRuntimeNotices({ buildPath, electronVersion }) {
+  runtimeNotices = {
+    version: electronVersion,
+    electron: await readFile(join(buildPath, 'LICENSE')),
+    chromium: await readFile(join(buildPath, 'LICENSES.chromium.html')),
+  };
+}
+
+/** アプリ単体で読めるようElectronと同梱依存物の通知をASAR内へ配置する。@param options アプリ内容のコピー先と対象版 @returns 配置完了 */
+async function includeRuntimeNotices({ buildPath, electronVersion }) {
+  if (!runtimeNotices || runtimeNotices.version !== electronVersion) throw new Error('対象Electronのライセンスを取得できませんでした。');
+  const destination = join(buildPath, 'dist', 'help', 'third-party');
+  await mkdir(destination, { recursive: true });
+  await writeFile(join(destination, 'electron.txt'), runtimeNotices.electron);
+  await writeFile(join(destination, 'LICENSES.chromium.html'), runtimeNotices.chromium);
+  await writeFile(join(destination, 'electron-version.txt'), `${electronVersion}\n`);
+}
+
+const paths = await packager({
+  dir: '.', name: 'StoryMapEditor', platform: 'darwin', arch: 'arm64', out: 'release', overwrite: true,
+  ignore: /^\/(src|tests|docs|release|scripts|benchmarks|migration|output)(\/|$)/,
+  appBundleId: 'jp.yubird.storymapeditor', icon: 'src/assets/app-icon.icns', extraResource: ['src/assets/app-icon.png'],
+  afterExtract: [readRuntimeNotices], afterCopy: [includeRuntimeNotices],
+});
+for (const path of paths) console.log(`アプリ出力: ${path}`);

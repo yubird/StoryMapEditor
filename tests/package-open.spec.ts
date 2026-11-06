@@ -23,18 +23,20 @@ function installSaveStub(): void {
     if (state.outcome === 'cancel') return false; state.contents.push(content); return true;
   }
   /** ファイル選択の通知を受ける。@param なし @returns 完了 */
-  async function setProjectFile(): Promise<void> {}
+  async function setProjectFile(): Promise<boolean> { return false; }
   /** 閲覧状態の通知を受ける。@param なし @returns 完了 */
   async function setReadOnly(): Promise<void> {}
   /** ファイル選択のスタブ。@param なし @returns 取消 */
   async function chooseProjectFile(): Promise<null> { return null; }
   /** パス確定のスタブ。@param なし @returns 完了 */
   async function acceptProjectPath(): Promise<void> {}
+  /** 閲覧ファイルを持たないスタブでは再読み込みを拒否する。@param なし @returns 失敗 */
+  async function reloadProjectFile(): Promise<never> { throw new Error('再読み込み元がありません。'); }
   /** 状態通知を受ける。@param なし @returns なし */
   function setCommandState(): void {}
   /** メニュー通知を受ける。@param なし @returns なし */
   function onAction(): void {}
-  window.desktop = { saveFile, setProjectFile, setReadOnly, chooseProjectFile, acceptProjectPath, setCommandState, onAction };
+  window.desktop = { saveFile, setProjectFile, setReadOnly, chooseProjectFile, acceptProjectPath, reloadProjectFile, setCommandState, onAction };
 }
 
 /** 試験用パッケージを開き、保存結果の制御を準備する。@param page 画面 @param doc 文書 @returns 完了 */

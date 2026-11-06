@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <meta name="description" content="物語執筆用の地域マップ・間取りエディタ、StoryMapEditorの操作ガイド。">
+  <title>操作ガイド | StoryMapEditor</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body id="top">
+  <a class="skip-link" href="#main">本文へ移動</a>
+  <header class="page-header">
+    <div class="header-inner">
+      <p class="app-name">StoryMapEditor</p>
+      <h1>操作ガイド</h1>
+      <p class="introduction">物語の舞台を、地域から建物の中まで。</p>
+    </div>
+  </header>
+  <div class="page-layout">
+    <nav class="contents" aria-labelledby="contents-title">
+      <h2 id="contents-title">目次</h2>
+      <ol>
+        <li><a href="#about">StoryMapEditorについて</a></li>
+        <li><a href="#getting-started">大まかな使い方</a></li>
+        <li><a href="#workspace">画面の見方</a></li>
+        <li><a href="#tools">ツール別の操作</a>
+          <ul>
+            <li><a href="#tools-selection">選択・移動・コピー</a></li>
+            <li><a href="#tools-terrain">地形・床・塗り</a></li>
+            <li><a href="#tools-paths">道・軌道・駅</a></li>
+            <li><a href="#tools-facilities">施設・敷地・建物</a></li>
+            <li><a href="#tools-structure">壁・柱・戸・窓</a></li>
+            <li><a href="#tools-rooms">部屋・家具・景観</a></li>
+            <li><a href="#tools-levels">階・階段・梯子</a></li>
+            <li><a href="#tools-labels">名称・文字・行き先</a></li>
+            <li><a href="#tools-inspection">計測・ルート探索</a></li>
+            <li><a href="#tools-eraser">消去・削除</a></li>
+          </ul>
+        </li>
+        <li><a href="#files">保存・PNG出力</a></li>
+        <li><a href="#viewing">閲覧専用で使う</a></li>
+      </ol>
+    </nav>
+    <main id="main">
+      <aside class="notice" aria-label="このガイドについて">
+        <strong>操作ガイドは準備中です</strong>
+        <p>現在は開発中のため、画面や操作方法が変わる場合があります。詳しい操作手順は順次掲載します。</p>
+      </aside>
+      <section id="about" aria-labelledby="about-title">
+        <p class="section-number">01 / はじめに</p>
+        <h2 id="about-title">StoryMapEditorについて</h2>
+        <p>StoryMapEditorは、物語を書くときに舞台の位置関係を考え、記録するためのmacOS用マップエディタです。方眼をもとに地域の地形や道、施設を描き、施設に属する間取りまで作成できます。</p>
+        <p>街の広がり、建物同士の距離、部屋の配置や階のつながりを整理し、執筆中に参照する用途を想定しています。</p>
+        <div class="overview">
+          <article><h3>地域を描く</h3><p>地形・道・軌道・駅・施設を配置し、舞台となる地域を組み立てます。</p></article>
+          <article><h3>間取りを描く</h3><p>施設の中に壁や部屋、家具を配置し、複数の階を含む間取りを作ります。</p></article>
+          <article><h3>舞台を参照する</h3><p>作成したマップを閲覧し、距離や位置関係を確かめたり、PNG画像として出力したりできます。</p></article>
+        </div>
+      </section>
+      <section id="getting-started" aria-labelledby="getting-started-title">
+        <p class="section-number">02 / 最初の一枚</p>
+        <h2 id="getting-started-title">大まかな使い方</h2>
+        <ol class="steps">
+          <li><h3>マップを用意する</h3><p>「新規作成」で地域マップを作成するか、「マップを開く」で保存済みのデータを開きます。</p></li>
+          <li><h3>地域の形を描く</h3><p>地形を塗り、道や施設を配置します。名称を付けて、場所の役割や位置関係を整理します。</p></li>
+          <li><h3>必要な施設の間取りを作る</h3><p>施設を選び、「間取りの編集」から建物の内部を編集します。地域に戻るときは、パンくずのマップ名を選びます。</p></li>
+          <li><h3>保存して、執筆に使う</h3><p>再編集用のマップファイルを保存します。閲覧専用で開いて参照したり、PNG画像を出力したりできます。</p></li>
+        </ol>
+        <p class="pending">各手順の詳しい操作説明は準備中です。</p>
+      </section>
+      <section id="workspace" aria-labelledby="workspace-title">
+        <p class="section-number">03 / 編集画面</p>
+        <h2 id="workspace-title">画面の見方</h2>
+        <dl class="workspace-list">
+          <div><dt>OSのメニュー</dt><dd>ファイル操作、編集、表示の切り替え、閲覧専用ウィンドウの作成などを行います。</dd></div>
+          <div><dt>上部のアイコン</dt><dd>ファイル操作や、編集の取り消し・やり直しを行います。</dd></div>
+          <div><dt>中央のキャンバス</dt><dd>マップや間取りを表示し、描画や選択を行います。</dd></div>
+          <div><dt>ツールと設定欄</dt><dd>使用するツールを選び、描画条件や選択した対象の設定を変更します。表示内容は編集画面や選択状態に応じて変わります。</dd></div>
+        </dl>
+        <p class="pending">画面例と詳しい説明は準備中です。</p>
+      </section>
+      <section id="tools" aria-labelledby="tools-title">
+        <p class="section-number">04 / ツール</p>
+        <h2 id="tools-title">ツール別の操作</h2>
+        <p>目的ごとに操作をまとめています。利用できるツールは地域マップ・間取り・表示中の階によって異なります。</p>
+        <div class="tool-list">
+          <article id="tools-selection"><h3>選択・移動・コピー</h3><p>対象の選択、移動、形状の変更、コピーや貼り付け、行・列の編集。</p><p class="pending">操作方法は準備中です。</p></article>
+          <article id="tools-terrain"><h3>地形・床・塗り</h3><p>ブラシ、形状描画、塗りつぶし、色やパレットの設定。</p><p class="pending">操作方法は準備中です。</p></article>
+          <article id="tools-paths"><h3>道・軌道・駅</h3><p>道や軌道の描画、軌道の分岐・接続、駅の配置。</p><p class="pending">操作方法は準備中です。</p></article>
+          <article id="tools-facilities"><h3>施設・敷地・建物</h3><p>地域への施設配置、間取りの作成、敷地や出入り口、建物の登録と範囲の確認。</p><p class="pending">操作方法は準備中です。</p></article>
+          <article id="tools-structure"><h3>壁・柱・戸・窓</h3><p>壁や塀の描画、柱の配置、戸や窓の取り付けと設定。</p><p class="pending">操作方法は準備中です。</p></article>
+          <article id="tools-rooms"><h3>部屋・家具・景観</h3><p>部屋の登録、部屋群の移動・コピー・鏡面、家具や景観の配置。</p><p class="pending">操作方法は準備中です。</p></article>
+          <article id="tools-levels"><h3>階・階段・梯子</h3><p>表示する階の切り替え、階段や梯子による階同士の接続。</p><p class="pending">操作方法は準備中です。</p></article>
+          <article id="tools-labels"><h3>名称・文字・行き先</h3><p>名称範囲や文字表示の設定、行き先の配置。</p><p class="pending">操作方法は準備中です。</p></article>
+          <article id="tools-inspection"><h3>計測・ルート探索</h3><p>地域や間取りでの距離の計測、地域でのルート探索。</p><p class="pending">操作方法は準備中です。</p></article>
+          <article id="tools-eraser"><h3>消去・削除</h3><p>消しゴムによる消去、選択した対象の削除、取り消しとやり直し。</p><p class="pending">操作方法は準備中です。</p></article>
+        </div>
+      </section>
+      <section id="files" aria-labelledby="files-title">
+        <p class="section-number">05 / ファイル</p>
+        <h2 id="files-title">保存・PNG出力</h2>
+        <p>編集したマップは、再編集用の <code>.smepkg</code> ファイルとして保存します。地域と、その施設に属する間取りを一つのファイルで管理します。</p>
+        <p>マップや間取りを画像として使う場合は、PNG出力を利用します。PNGから編集データを復元することはできないため、編集を続ける場合はマップファイルも保存してください。</p>
+        <p class="pending">保存と出力の詳しい操作説明は準備中です。</p>
+      </section>
+      <section id="viewing" aria-labelledby="viewing-title">
+        <p class="section-number">06 / 参照する</p>
+        <h2 id="viewing-title">閲覧専用で使う</h2>
+        <p>「マップを閲覧専用で開く」で、編集せずに地域や間取りを参照できます。「ウィンドウ」メニューの「閲覧専用ウィンドウを開く」から、別のウィンドウでマップを開くこともできます。</p>
+        <p>閲覧専用では、スクロールやズーム、計測などを利用できます。編集側で保存した変更を反映するには、上部の再読み込みアイコン、または「ファイル → マップを再読み込み」を選びます。</p>
+        <p>「ウィンドウ」メニューの末尾には、開いているマップの一覧があります。閲覧専用には「（閲覧）」、同名のマップには「（1）」「（2）」が付きます。選ぶと対象のウィンドウを前面に表示します。</p>
+        <p class="pending">閲覧時の詳しい操作説明は準備中です。</p>
+      </section>
+      <footer class="page-footer"><p>StoryMapEditor 操作ガイド</p><a href="#top">ページの先頭へ戻る ↑</a></footer>
+    </main>
+  </div>
+</body>
+</html>

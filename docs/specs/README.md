@@ -21,3 +21,5 @@
 | [戸・窓の配置と設定](fixtures.md) | `fixtures.md` |
 | [保存・読み込みと互換処理](persistence.md) | `persistence.md` |
 | [家具・景観と間取りの駅](placed-objects.md) | `placed-objects.md` |
+
+ネイティブメニュー・About・ヘルプ・閲覧専用操作と、[アプリバージョンと計画書の運用](editing.md#アプリバージョンと計画書の運用)は[編集画面と基本操作](editing.md)にまとめる。

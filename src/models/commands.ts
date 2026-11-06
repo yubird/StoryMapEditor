@@ -3,6 +3,7 @@ export const COMMANDS = [
   { id: 'new', name: '新規作成', icon: 'file-plus', shortcut: '⌘N', accelerator: 'CmdOrCtrl+N' },
   { id: 'open', name: 'マップを開く', icon: 'folder-open', shortcut: '⌘O', accelerator: 'CmdOrCtrl+O' },
   { id: 'open-readonly', name: 'マップを閲覧専用で開く', icon: 'eye', shortcut: '', accelerator: '' },
+  { id: 'reload', name: 'マップを再読み込み', icon: 'refresh', shortcut: '', accelerator: '' },
   { id: 'save', name: '保存', icon: 'device-floppy', shortcut: '⌘S', accelerator: 'CmdOrCtrl+S' },
   { id: 'save-as', name: '名前を付けて保存', icon: 'device-floppy', shortcut: '⌘⇧S', accelerator: 'CmdOrCtrl+Shift+S' },
   { id: 'export', name: 'PNG出力', icon: 'photo', shortcut: '⌘⇧E', accelerator: 'CmdOrCtrl+Shift+E' },
@@ -14,4 +15,4 @@ export const EDGE_COMMANDS = [
   { id: 'add-top', name: '上に行を追加' }, { id: 'add-bottom', name: '下に行を追加' },
 ] as const;
 export type EditorCommand = typeof COMMANDS[number]['id'] | typeof EDGE_COMMANDS[number]['id'] | 'adjacent-walls' | 'building-names' | 'palette' | 'rename' | 'select-all' | 'copy' | 'paste';
-export type CommandState = { created: boolean; undo: boolean; redo: boolean; rename: boolean; selectAll: boolean; copy: boolean; paste: boolean; textEditing: boolean; adjacentWalls?:boolean; floorplanActive?:boolean; buildingNames?:boolean; buildingReview?:boolean };
+export type CommandState = { created: boolean; undo: boolean; redo: boolean; rename: boolean; selectAll: boolean; copy: boolean; paste: boolean; textEditing: boolean; cut: boolean; adjacentWalls?:boolean; floorplanActive?:boolean; buildingNames?:boolean; buildingReview?:boolean; mapName: string | null; busy: boolean };

@@ -1,5 +1,13 @@
 # Third-party notices
 
+アプリ内の「ヘルプ → ライセンス」から、本体の利用条件と第三者ライセンスの全文をオフラインで参照できる。
+
+- Tabler Icons: 以下の通知および `src/assets/tabler/LICENSE`。ビルド時に本文をコピーする。
+- Electron: パッケージ時に使用するElectron配布物の `LICENSE` と `LICENSES.chromium.html` をアプリ内にも収録する。Electronと同梱依存物の通知はこの配布物を正本とする。
+- Vite: ビルド時に `node_modules/vite/LICENSE.md` を収録する。生成コードに含まれる読み込み補助処理と、同ファイルの第三者通知を含む。
+
+生成した第三者ライセンスは `dist/help/third-party/` 相当の場所に配置し、パッケージでは `.app` 内の `app.asar` に含める。
+
 ## Tabler Icons
 
 Source: https://github.com/tabler/tabler-icons

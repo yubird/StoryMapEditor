@@ -12,3 +12,5 @@
 | [操作設計書](interaction-design.md) | `interaction-design.md` |
 | [要件設計書](requirements.md) | `requirements.md` |
 | [今後の予定・検討項目](roadmap.md) | `roadmap.md` |
+
+アプリの採番と正式リリース後の計画書の管理は、[アプリバージョンと計画書の運用](../specs/editing.md#アプリバージョンと計画書の運用)を参照する。
