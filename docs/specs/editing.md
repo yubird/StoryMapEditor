@@ -28,6 +28,8 @@ macOSアプリ `StoryMapEditor.app` を利用対象とする。OSの「ファイ
 
 元HTML・CSSは `src/assets/help/` で管理し、ビルド時に `dist/help/` へコピーする。元HTMLはVS Codeのプレビューやブラウザで直接確認できる。Tabler IconsとViteのライセンス本文はビルド時に元ファイルからコピーし、Electronおよび同梱依存物のライセンス全文はパッケージ時に使用するElectron配布物からコピーする。すべて `.app` 内に収録し、ネットワークなしで表示できる。第三者ライセンスの各リンクは出力したアプリで確認する。
 
+macOSパッケージに含めるElectronの言語データは日本語と英語（地域・派生形式を含む）に限定する。
+
 ヘルプウィンドウはpreloadを持たず、Node.js連携を公開しない。同梱ヘルプ内のファイルだけを表示し、外部への通信・遷移と新規ウィンドウ作成を拒否する。主な実装は `src/desktop/help.ts`、`scripts/build-help.mjs`、`scripts/package.mjs`。
 
 ### 文書を開く

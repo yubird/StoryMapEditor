@@ -5,7 +5,7 @@ import { createDocument, addFacility } from '../src/features/map/document.ts';
 import { createFloorplan } from '../src/features/floorplan/document.ts';
 import { encodeFixture, decodeFixture } from './helpers/package-codec.ts';
 import { test, expect, _electron, type Page, type ElectronApplication } from '@playwright/test';
-import { mkdtemp, readFile, stat, writeFile, truncate } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, stat, writeFile, truncate } from 'node:fs/promises';
 import { encodePackage, packageFloorplanIds, packageMapDocument } from '../src/features/persistence/package-file.ts';
 import { joinPackage } from '../src/features/persistence/package-schema.ts';
 import { PackageStore } from '../src/features/persistence/package-store.ts';
@@ -831,6 +831,17 @@ async function nativeHelpWorkflow(): Promise<void> {
   } finally { await application.evaluate(quitApp); await application.close(); }
 }
 test('製品版のヘルプ・ライセンス表示と同梱通知・編集復帰', nativeHelpWorkflow);
+
+/** 配布物に日本語と英語の言語データだけが含まれることを確認する。@param なし @returns 完了 */
+async function packagedLocales(): Promise<void> {
+  const contents = 'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents';
+  for (const directory of [`${contents}/Resources`, `${contents}/Frameworks/Electron Framework.framework/Versions/A/Resources`]) {
+    const locales = (await readdir(directory)).filter(/** 言語ディレクトリを選ぶ。@param name 項目名 @returns 言語ディレクトリか */ (name) => name.endsWith('.lproj'));
+    expect(locales).toContain('ja.lproj'); expect(locales).toContain('en.lproj');
+    expect(locales.every(/** 対象言語かを確認する。@param name 項目名 @returns 日本語または英語か */ (name) => /^(ja|en)(_|\.)/.test(name))).toBe(true);
+  }
+}
+test('配布物の言語データは日本語と英語に限定される', packagedLocales);
 
 /** マップウィンドウ一覧の表示名・選択状態・対象IDを取得する。@param electron Electron API @returns 作成順の一覧 */
 function documentWindowMenu({ Menu }: typeof import('electron')): { id: string; label: string; checked: boolean }[] {
