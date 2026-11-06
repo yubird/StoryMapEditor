@@ -13,6 +13,6 @@ output/
 *.storymap
 *.smepalette
 *.smepkg
-*.png
+/migration/**/*.png
 *.zip
 *.app
