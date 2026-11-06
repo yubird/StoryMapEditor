@@ -4,6 +4,7 @@ dist-desktop/
 release/
 .DS_Store
 test-results/
+output/
 
 # 比較用worktreeで共有する依存のシンボリックリンク
 /node_modules
@@ -11,3 +12,7 @@ test-results/
 # アプリで編集するセーブ・パレット（実ファイルはローカルで保持）
 *.storymap
 *.smepalette
+*.smepkg
+*.png
+*.zip
+*.app
