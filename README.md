@@ -58,4 +58,4 @@ UIテストはmacOSのGoogle Chromeを使用する。`npm run dev` は開発・U
 | [開発履歴](docs/history/README.md) | 当時のPhase計画・完了記録・性能調査 |
 | [移行資料](docs/migration/README.md) | データ移行の仕様・進捗・完了実績 |
 
-Phase.8（地域マップ移行）・Phase.9（間取り移行）・Phase.10（セーブデータ形式と読み込み改善）・Phase.11（閲覧専用表示・計測・柱と建具のコピー）・Phase.12（地域マップ・間取りの軌道表現）は完了済み。次のPhaseは未指定（[完了記録](docs/history/roadmap.md#phase12地域マップ間取りの軌道表現)、[今後の検討](docs/plans/roadmap.md)）。現行セーブは利用者が編集した `migration/phase-12/` の `.smepkg`。`migration/phase-10/` は旧データと目視用PNGとして保持する。Phase.8の `output/` は比較用に保持し、現行編集データとして上書きしない。過去のPhase文書の操作説明を現仕様として扱わない。
+Phase.8（地域マップ移行）・Phase.9（間取り移行）・Phase.10（セーブデータ形式と読み込み改善）・Phase.11（閲覧専用表示・計測・柱と建具のコピー）・Phase.12（地域マップ・間取りの軌道表現）は完了済み。Phase.13はメニュー改善を中心に計画中（[完了記録](docs/history/roadmap.md#phase12地域マップ間取りの軌道表現)、[Phase.13の計画](docs/plans/roadmap.md#phase13メニュー改善計画)）。現行セーブは利用者が編集した `migration/phase-12/` の `.smepkg`。`migration/phase-10/` は旧データと目視用PNGとして保持する。Phase.8の `output/` は比較用に保持し、現行編集データとして上書きしない。過去のPhase文書の操作説明を現仕様として扱わない。
