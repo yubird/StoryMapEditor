@@ -1,4 +1,5 @@
 import { PackageZip } from './package-zip.ts';
+import { requirePackageFormat } from './package-format.ts';
 import { savedFurnitureNames, type PackageDocuments } from './package-schema.ts';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -26,10 +27,11 @@ export class PackageStore {
   /** パッケージと検証済みの参照を保持する。@param zip ZIP @param manifest 目録 @param region 地域 @param palettes 色 @param ids 間取り ID @param names 家具名索引 @returns なし */
   private constructor(zip: PackageZip, manifest: unknown, region: unknown, palettes: unknown, ids: Set<string>, names: Map<string, string[]>) { this.zip = zip; this.manifest = manifest; this.region = region; this.palettes = palettes; this.ids = ids; this.furnitureNames = names; }
 
-  /** 地域とパレットを展開し、旧試験データでは家具名索引を補う。@param file 保存ファイル @returns パッケージ */
+  /** 地域とパレットを展開し、必須の家具名索引を検証する。@param file 保存ファイル @returns パッケージ */
   static async open(file: Blob): Promise<PackageStore> {
     const zip = await PackageZip.open(file), manifest = object(await readJson(zip, 'manifest.json')), info = object(manifest.fileInfo), format = object(info.format);
-    if (format.formatVersion !== 4 || format.subsetVersion !== 0 || manifest.region !== 'region.json' || manifest.palettes !== 'palettes.json' || !Array.isArray(manifest.floorplans)) throw new Error('対応していないパッケージ形式です。');
+    requirePackageFormat(format);
+    if (manifest.region !== 'region.json' || manifest.palettes !== 'palettes.json' || !Array.isArray(manifest.floorplans)) throw new Error('対応していないパッケージ形式です。');
     const ids = new Set<string>();
     for (const id of manifest.floorplans) { if (typeof id !== 'string' || !uuid.test(id) || ids.has(id)) throw new Error('間取り ID が不正です。'); ids.add(id); }
     const expected = new Set(['manifest.json', 'region.json', 'palettes.json']);
@@ -49,18 +51,10 @@ export class PackageStore {
       references.add(id);
     }
     if (references.size !== ids.size) throw new Error('施設から参照されない間取りがあります。');
-    const namesIndex = manifest.furnitureNames === undefined ? null : object(manifest.furnitureNames), furnitureNames = new Map<string, string[]>();
-    if (namesIndex && Object.keys(namesIndex).length !== ids.size) throw new Error('家具名索引が不正です。');
+    const namesIndex = object(manifest.furnitureNames), furnitureNames = new Map<string, string[]>();
+    if (Object.keys(namesIndex).length !== ids.size) throw new Error('家具名索引が不正です。');
     for (const id of ids) {
-      let names: unknown;
-      if (namesIndex) names = namesIndex[id];
-      else {
-        try { names = savedFurnitureNames(object(await readJson(zip, `floorplans/${id}.json`)).floorplan); }
-        catch {
-          // 索引のない旧試験データでも、間取りの破損でマップを遮断しない。詳細はWorkerが検出する。
-          const history = object(region.objectNames).furniture; names = Array.isArray(history) ? history : [];
-        }
-      }
+      const names = namesIndex[id];
       if (!Array.isArray(names) || names.length > 100000 || new Set(names).size !== names.length) throw new Error('家具名索引が不正です。');
       const validated: string[] = []; for (const name of names) { if (typeof name !== 'string' || !name.trim() || name.length > 300) throw new Error('家具名索引が不正です。'); validated.push(name); }
       furnitureNames.set(id, validated);

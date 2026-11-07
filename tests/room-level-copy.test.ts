@@ -20,9 +20,9 @@ function collisions():void{
   const root=roomLevelCopyDocument().facilities[0].floorplan!,target=floorAt(root,2)!;
   if(obstacle==='floor')target.floors['10,10']='wood';
   if(obstacle==='wall')target.walls.push({id:'obstacle',kind:'wall',start:point(12,8,4),end:point(12,16,4)});
-  if(obstacle==='stairs'){for(const value of rectangle({x:10,y:10},{x:21,y:13}))target.floors[value]='wood';installConnection(root,{id:'overlap',kind:'stairs',layoutVersion:2,stairKind:'steep',width:1,direction:'right',sourceLevel:2,target:3,origin:{x:2.5,y:2.5},previousFloors:{}});}
-  if(obstacle==='exit'){for(const value of rectangle({x:0,y:10},{x:7,y:13}))root.floors[value]='wood';installConnection(root,{id:'exit-overlap',kind:'stairs',layoutVersion:2,stairKind:'steep',width:1,direction:'right',sourceLevel:1,target:2,origin:{x:0,y:2.5},previousFloors:{}});}
-  if(obstacle==='ladder'){for(const value of rectangle({x:16,y:10},{x:17,y:11}))target.floors[value]='wood';target.walls.push({id:'parent',kind:'wall',start:point(16,8,4),end:point(16,16,4)});installConnection(root,{id:'ladder-overlap',kind:'ladder',layoutVersion:2,stairKind:'steep',width:.5,direction:'right',parentWallId:'parent',sourceLevel:2,target:3,origin:{x:4,y:2.5},previousFloors:{}});}
+  if(obstacle==='stairs'){for(const value of rectangle({x:10,y:10},{x:21,y:13}))target.floors[value]='wood';installConnection(root,{id:'overlap',kind:'stairs',stairKind:'steep',width:1,direction:'right',sourceLevel:2,target:3,origin:{x:2.5,y:2.5},previousFloors:{}});}
+  if(obstacle==='exit'){for(const value of rectangle({x:0,y:10},{x:7,y:13}))root.floors[value]='wood';installConnection(root,{id:'exit-overlap',kind:'stairs',stairKind:'steep',width:1,direction:'right',sourceLevel:1,target:2,origin:{x:0,y:2.5},previousFloors:{}});}
+  if(obstacle==='ladder'){for(const value of rectangle({x:16,y:10},{x:17,y:11}))target.floors[value]='wood';target.walls.push({id:'parent',kind:'wall',start:point(16,8,4),end:point(16,16,4)});installConnection(root,{id:'ladder-overlap',kind:'ladder',stairKind:'steep',width:.5,direction:'right',parentWallId:'parent',sourceLevel:2,target:3,origin:{x:4,y:2.5},previousFloors:{}});}
   const before=structuredClone(root);assert.throws(/** 障害物との衝突を拒否する。@param なし @returns コピー結果 */()=>copyRoomsToLevel(root,1,2,root.rooms.map(/** IDを取る。@param room 部屋 @returns ID */room=>room.id)),/床材|内部|階段・梯子|通路|重な/);assert.deepEqual(root,before);
  }
 }

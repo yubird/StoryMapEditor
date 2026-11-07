@@ -31,17 +31,17 @@ function settings():void {
   assert.throws(invalidWindow,/220cm/);
 }
 // 変換処理撤去後は旧形式を受け付けない。
-/** 新形式の詳細を保存復元し、設定版のない旧建具と旧門を拒否する。@param なし @returns なし */
+/** 新形式の詳細を保存復元し、個別設定版を持つ旧建具と旧門を拒否する。@param なし @returns なし */
 function currentFormatOnly():void {
   const {doc,plan}=fixtureDocument();
   plan.fixtures[0]=configureFixture(plan.fixtures[0],'shoji-door');plan.fixtures[0].waistHeightCm=40;
   plan.fixtures[1].sillHeightCm=100;plan.fixtures[1].openingHeightCm=120;plan.fixtures[1].shutters=false;
   assert.deepEqual(parseMapModel(JSON.stringify(doc)),doc);
   for(const index of [0,1,2]) {
-    const raw=JSON.parse(JSON.stringify(doc));delete raw.facilities[0].floorplan.fixtures[index].fixtureVersion;
-    /** 設定版のない旧データを読む。@param なし @returns 文書、例外を想定 */
+    const raw=JSON.parse(JSON.stringify(doc));raw.facilities[0].floorplan.fixtures[index].fixtureVersion=1;
+    /** 個別設定版を持つ旧データを読む。@param なし @returns 文書、例外を想定 */
     function legacy() { return parseMapModel(JSON.stringify(raw)); }
-    assert.throws(legacy,/建具の設定形式/);
+    assert.throws(legacy,/fixtureVersion/);
   }
   const raw=JSON.parse(JSON.stringify(doc));raw.facilities[0].floorplan.fixtures[2].kind='gate';
   /** 旧門の種類を読む。@param なし @returns 文書、例外を想定 */

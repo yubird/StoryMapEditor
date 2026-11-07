@@ -39,7 +39,7 @@ function normalize(): void {
 /** 新形式の保存往復と破損端点・参照の拒否を検証する。@param なし @returns 検証完了 */
 async function persistence(): Promise<void> {
   const doc = createDocument(16, 16); doc.trackLines = [line('a', 4, 4, 20, 12)];
-  const blob = await encodePackage(doc, new Map()), store = await PackageStore.open(blob); assert.deepEqual((store.manifest as any).fileInfo.format, { formatVersion: 4, subsetVersion: 0 });
+  const blob = await encodePackage(doc, new Map()), store = await PackageStore.open(blob); assert.deepEqual((store.manifest as any).fileInfo.format, { formatVersion: 5, subsetVersion: 0 });
   const restored = packageMapDocument(store); assert.deepEqual(restored.trackLines, doc.trackLines); assert.equal('tracks' in (store.region as any).drawingData, false);
   assert.throws(/** 必須配列の欠落を読む。@param なし @returns 軌道 */ () => parseTrackLines(undefined, doc), /一覧/);
   assert.throws(/** 小数の分割座標を読む。@param なし @returns 軌道 */ () => parseTrackLines([{ ...doc.trackLines![0], start: { X: 1, Y: 1, SX: .5, SY: 0 } }], doc), /分割セル/);
@@ -53,11 +53,12 @@ test('軌道線分の新形式保存往復・不正値拒否', persistence);
 /** 旧形式と未知・不正な形式番号を通常・段階読み込みで拒否する。@param なし @returns 完了 */
 async function formatRejection(): Promise<void> {
   const store = await PackageStore.open(await encodePackage(createDocument(16, 16), new Map())), original = await store.allDocuments();
-  for (const format of [{ formatVersion: 1, subsetVersion: 0 }, { formatVersion: 2, subsetVersion: 0 }, { formatVersion: 3, subsetVersion: 0 }, { formatVersion: 3, subsetVersion: 1 }, { formatVersion: 4, subsetVersion: 1 }, { formatVersion: 5, subsetVersion: 0 }, { formatVersion: '3', subsetVersion: 0 }, { formatVersion: 3, subsetVersion: -1 }]) {
+  for (const format of [{ formatVersion: 1, subsetVersion: 0 }, { formatVersion: 2, subsetVersion: 0 }, { formatVersion: 3, subsetVersion: 0 }, { formatVersion: 3, subsetVersion: 1 }, { formatVersion: 4, subsetVersion: 1 }, { formatVersion: 4, subsetVersion: 0 }, { formatVersion: 5, subsetVersion: 1 }, { formatVersion: 6, subsetVersion: 0 }, { formatVersion: '3', subsetVersion: 0 }, { formatVersion: 3, subsetVersion: -1 }]) {
     const files = structuredClone(original); (files['manifest.json'] as any).fileInfo.format = format;
-    assert.throws(/** 一括読み込みで拒否する。@param なし @returns 文書 */ () => joinPackage(files), /対応していない/);
+    const message = typeof format.formatVersion !== 'number' || format.subsetVersion < 0 ? /番号が不正/ : /対応していない/;
+    assert.throws(/** 一括読み込みで拒否する。@param なし @returns 文書 */ () => joinPackage(files), message);
     const values = new Map<string, Uint8Array<ArrayBuffer>>(); for (const [name, value] of Object.entries(files)) values.set(name, new TextEncoder().encode(JSON.stringify(value)));
-    const blob = await createPackageZip(values); await assert.rejects(/** 段階読み込みで拒否する。@param なし @returns 保存元 */ () => PackageStore.open(blob), /対応していない/);
+    const blob = await createPackageZip(values); await assert.rejects(/** 段階読み込みで拒否する。@param なし @returns 保存元 */ () => PackageStore.open(blob), message);
   }
 }
 /** 施設コピーで線分と駅への接続IDを独立させる。@param なし @returns 完了 */

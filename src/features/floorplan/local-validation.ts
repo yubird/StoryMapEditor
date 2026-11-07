@@ -6,7 +6,7 @@ import { shapeBounds } from '../placed-assets/shape-bounds.ts';
 import { objectBounds, objectPlacementError } from '../placed-assets/objects.ts';
 import { pillarBounds, pillarPlacementError } from './pillars.ts';
 import { layoutLevelCells, validateLayouts } from './connection-layout.ts';
-import { connectionCells, initialExcavation, validateBasementExits, validateLevels } from './levels.ts';
+import { validateBasementExits, validateLevels } from './levels.ts';
 
 type Kind='wall'|'object'|'pillar'|'fixture'|'room'|'station';
 interface Entry { id:string; kind:Kind; box:Bounds; cells?:CellKey[]; blocks:string[] }
@@ -46,8 +46,8 @@ function changeAreas(before:Floorplan,after:Floorplan,change:ConstructionChange)
 export function validateLocalConstruction(root:Floorplan,before:Floorplan,level:number,change:ConstructionChange):LocalValidationResult {
  const result:LocalValidationResult={levels:[],objects:0,pillars:0,connections:0,rooms:new Set()},old=floorAt(before,level),plan=floorAt(root,level);if(!old||!plan){validateLevels(root);for(const floor of allFloors(before))for(const room of floor.rooms)result.rooms.add(room.id);return result;}
  const areas=changeAreas(old,plan,change),byLevel=new Map<number,Bounds[]>([[level,areas]]),affected=new Set<string>();
- for(const previous of [before,root])for(const c of previous.connections??[]){if(c.sourceLevel!==level&&c.target!==level)continue;const values=c.layoutVersion===2?layoutLevelCells(c,level,root.division):level===0?initialExcavation(c,root.division):connectionCells(c,root.division);if(!values.length)continue;const touches=(c.parentWallId&&change.walls?.includes(c.parentWallId))||(c.generatedWallId&&change.walls?.includes(c.generatedWallId))||areas.some(/** 接続の使用範囲に触れるか確認する。@param area 変更範囲 @returns 交わるか */area=>intersects(area,bounds(values)));if(!touches)continue;
-  if(c.layoutVersion!==2){validateLevels(root);for(const room of old.rooms)result.rooms.add(room.id);return{...result,levels:[level],connections:1};}affected.add(c.id);
+ for(const previous of [before,root])for(const c of previous.connections??[]){if(c.sourceLevel!==level&&c.target!==level)continue;const values=layoutLevelCells(c,level,root.division);if(!values.length)continue;const touches=(c.parentWallId&&change.walls?.includes(c.parentWallId))||(c.generatedWallId&&change.walls?.includes(c.generatedWallId))||areas.some(/** 接続の使用範囲に触れるか確認する。@param area 変更範囲 @returns 交わるか */area=>intersects(area,bounds(values)));if(!touches)continue;
+  affected.add(c.id);
   for(const end of [c.sourceLevel,c.target]){const list=byLevel.get(end)??[];list.push(expanded(bounds(layoutLevelCells(c,end,root.division))));byLevel.set(end,list);}
  }
  for(const [l,regions]of byLevel){const current=floorAt(root,l);if(!current)continue;const found=query(current,regions),objects=new Set<string>(),pillars=new Set<string>(),walls=new Set<string>(),fixtures=new Set<string>(),stations=new Set<string>();

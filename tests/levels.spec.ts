@@ -8,8 +8,19 @@ import { createDocument, addFacility } from '../src/features/map/document.ts';
 import { createFloorplan } from '../src/features/floorplan/document.ts';
 import { installConnection } from '../src/features/floorplan/levels.ts';
 import { key, point } from '../src/utils/grid.ts';
+import { floorAt } from '../src/features/floorplan/floors.ts';
+import { connectionCells } from '../src/features/floorplan/levels.ts';
+import type { Floorplan,LevelConnection } from '../src/features/floorplan/model.ts';
 import type { MapDocument } from '../src/models/map.ts';
 
+/** 現行配置の試験用梯子に親壁と接地床を用意して設置する。@param root 1階 @param c 梯子 @returns なし */
+function installLadder(root:Floorplan,c:LevelConnection):void{
+ const plan=floorAt(root,c.sourceLevel)!,n=root.division;
+ c.parentWallId='mount-'+c.id;
+ plan.walls.push({id:c.parentWallId,kind:'wall',start:point(4,c.origin.y*n,n),end:point(48,c.origin.y*n,n)});
+ for(const at of connectionCells(c,n))plan.floors[at]??='wood';
+ installConnection(root,c);
+}
 /** 地下接続を試す1階を作る。@param built 床を作るか @returns 文書 */
 function documentWithPlan(built = true): MapDocument {
   const doc = createDocument(), facility = addFacility(doc, 2, 2), plan = createFloorplan(doc, facility, false); facility.floorplan = plan; plan.entrances = [];
@@ -107,11 +118,12 @@ async function directionMarkers({ page }: { page: Page }): Promise<void> {
       ctx.fillText = function (text: string, x: number, y: number): void { const matrix = ctx.getTransform(); label = { text, x, y, a: matrix.a, b: matrix.b }; original(text, x, y); };
       for (const direction of ['top', 'bottom', 'left', 'right'] as const) for (const [kind, stairKind] of [['ladder', 'standard'], ['stairs', 'standard'], ['stairs', 'steep']] as const) for (const lower of [false, true]) for (const preview of [false, true]) for (const width of [1, .5] as const) {
         ctx.clearRect(0, 0, 600, 600);
-        drawLevelConnections(ctx, [{ id: 'test', kind, stairKind, direction, target: 0, width, origin: { x: 3, y: 3 }, previousFloors: {} }], 60, 0, 0, lower, preview);
+        drawLevelConnections(ctx, [{ id: 'test', sourceLevel:1, kind, stairKind, direction, target: 0, width, origin: { x: 3, y: 3 }, previousFloors: {} }], 60, 0, 0, lower, preview);
         const dx = direction === 'left' ? -1 : direction === 'right' ? 1 : 0, dy = direction === 'top' ? -1 : direction === 'bottom' ? 1 : 0;
-        const cx = 180 + (dx ? .5 : width / 2) * 60, cy = 180 + (dy ? .5 : width / 2) * 60, count = kind === 'ladder' ? 1 : stairKind === 'standard' ? 3 : 2;
-        // 底辺近くと頂点近くの中心を調べ、長方形の線から三角形へ変わったことも確認する。
-        results.push({ direction, kind, lower, preview, width, start: [...ctx.getImageData(Math.round(cx - dx * 28), Math.round(cy - dy * 28), 1, 1).data], apex: [...ctx.getImageData(Math.round(cx - dx * 21), Math.round(cy - dy * 21), 1, 1).data], label: { ...label }, endX: cx + dx * (count - .75) * 60, endY: cy + dy * (count - .75) * 60 });
+        const length=kind==='ladder'?width:stairKind==='standard'?3:2;
+        const sx=180+(dx?0:width/2*60),sy=180+(dy?0:width/2*60);
+        // 開始辺から少し内側の2点で青い三角形を検査する。
+        results.push({direction,kind,lower,preview,width,start:[...ctx.getImageData(Math.round(sx+dx*2),Math.round(sy+dy*2),1,1).data],apex:[...ctx.getImageData(Math.round(sx+dx*Math.min(.1,length*.15)*60),Math.round(sy+dy*Math.min(.1,length*.15)*60),1,1).data],label:{...label},endX:sx+dx*length*.8*60,endY:sy+dy*length*.8*60});
       }
       return results;
     });
@@ -134,7 +146,7 @@ async function canvasPixel(page: Page, x: number, y: number): Promise<number[]> 
 async function referenceOverlay({ page }: { page: Page }): Promise<void> {
   const doc = documentWithPlan(), root = doc.facilities[0].floorplan!;
   root.walls.push({ id: 'reference-wall', kind: 'wall', start: point(8, 12, 4), end: point(16, 12, 4) }, { id: 'reference-fence', kind: 'fence', start: point(8, 32, 4), end: point(16, 32, 4) });
-  installConnection(root, { id: 'reference-ladder', kind: 'ladder', stairKind: 'standard', direction: 'bottom', target: 0, sourceLevel: 1, width: 1, origin: { x: 5, y: 5 }, previousFloors: {} });
+  installLadder(root, { id: 'reference-ladder', kind: 'ladder', stairKind: 'standard', direction: 'bottom', target: 0, sourceLevel: 1, width: 1, origin: { x: 5, y: 5 }, previousFloors: {} });
   await open(page, doc); await page.getByRole('button', { name: '地下1階', exact: true }).click();
   const wallVisible = await canvasPixel(page, 3, 3);
   await page.screenshot({ path: 'test-results/phase4-reference-overlay.png' });
@@ -168,15 +180,15 @@ async function dragConnection(page: Page, a: [number, number], b: [number, numbe
 /** 両階からの接続移動・床保持・障害物による取消・履歴を確認する。@param fixture 画面 @returns 完了 */
 async function moveWorkflow({ page }: { page: Page }): Promise<void> {
   const doc = documentWithPlan(), root = doc.facilities[0].floorplan!;
-  for (const x of [5, 9]) installConnection(root, { id: `ladder-${x}`, sourceLevel: 1, width: 1, kind: 'ladder', stairKind: 'standard', direction: 'bottom', target: 0, origin: { x, y: 5 }, previousFloors: {} });
+  for (const x of [5, 9]) installLadder(root, { id: `ladder-${x}`, sourceLevel: 1, width: 1, kind: 'ladder', stairKind: 'standard', direction: 'bottom', target: 0, origin: { x, y: 5 }, previousFloors: {} });
   for (let y = 16; y < 32; y++) for (let x = 16; x < 44; x++) if (!root.basement!.site.includes(key(x, y))) root.basement!.site.push(key(x, y));
   root.basement!.walls.push({ id: 'obstacle', kind: 'wall', start: point(30, 20, 4), end: point(30, 24, 4) });
   for (let y = 20; y < 24; y++) for (const x of [24, 25, 26, 27, 32, 33, 34, 35]) root.basement!.floors[key(x, y)] = 'stone';
   await open(page, doc); await dragConnection(page, [5.5, 5.5], [6.5, 5.5]);
   const moved = await saved(page), plan = moved.facilities[0].floorplan!; expect(plan.connections![0].origin).toEqual({ x: 6, y: 5 }); expect(plan.floors['20,20']).toBe('wood'); expect(plan.floors['24,20']).toBe('hole'); expect(plan.basement!.floors).toEqual(root.basement!.floors);
   await page.getByRole('button', { name: '戻す', exact: true }).click(); expect(await saved(page)).toEqual(doc); await page.getByRole('button', { name: 'やり直す', exact: true }).click(); expect(await saved(page)).toEqual(moved);
-  await dragConnection(page, [6.5, 5.5], [7.5, 5.5]); await expect(page.locator('#toast')).toContainText('移動を取り消しました'); expect(await saved(page)).toEqual(moved);
-  await dragConnection(page, [6.5, 5.5], [9.5, 5.5]); await expect(page.locator('#toast')).toContainText('別の階段・梯子'); expect(await saved(page)).toEqual(moved);
+  await dragConnection(page, [6.5, 5.5], [7.5, 5.5]); await expect(page.locator('#toast')).toContainText('壁への取り付け・他の接続や建具との重なり'); expect(await saved(page)).toEqual(moved);
+  await dragConnection(page, [6.5, 5.5], [9.5, 5.5]); await expect(page.locator('#toast')).toContainText('重なり'); expect(await saved(page)).toEqual(moved);
   await page.getByRole('button', { name: '地下1階', exact: true }).click(); await dragConnection(page, [6.5, 5.5], [8.5, 5.5]);
   const undergroundMoved = await saved(page); expect(undergroundMoved.facilities[0].floorplan!.connections![0].origin).toEqual({ x: 8, y: 5 }); expect(undergroundMoved.facilities[0].floorplan!.basement!.floors).toEqual(root.basement!.floors);
   await open(page, undergroundMoved); expect(await saved(page)).toEqual(undergroundMoved);

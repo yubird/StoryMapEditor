@@ -12,8 +12,6 @@ export interface LevelConnection {
   length?: number;
   /** 幅（m）。分割セル刻み、梯子は最大1m、階段は最大2m。 */
   width: number;
-  /** 新しいドラッグ配置形式。省略は旧形式。 */
-  layoutVersion?: 2;
   /** 梯子が所属する設置元の壁。 */
   parentWallId?: string;
   /** 接続先に自動作成した壁。 */
@@ -26,7 +24,7 @@ export interface LevelConnection {
   previousFloors: Partial<Record<CellKey, FloorMaterial>>;
 }
 export interface PlanWall { id: string; kind: 'wall' | 'fence'; start: GridPoint; end: GridPoint }
-export interface PlanFixture { id: string; parentId: string; kind: 'door' | 'window'; start: GridPoint; end: GridPoint; material: string; materialId: FixtureMaterialId; transparency: number; fixtureVersion: 1; waistHeightCm?: number; sillHeightCm?: number; openingHeightCm?: number; shutters?: boolean }
+export interface PlanFixture { id: string; parentId: string; kind: 'door' | 'window'; start: GridPoint; end: GridPoint; material: string; materialId: FixtureMaterialId; transparency: number; waistHeightCm?: number; sillHeightCm?: number; openingHeightCm?: number; shutters?: boolean }
 export interface PlanRoom { fontSize?: number; label?: GridPoint; subtitle?: string; writing?: import('../labels/writing.ts').Writing; id: string; name: string; cells: CellKey[] }
 export interface PlanEntrance { id: string; number: 1 | 2 | 3 | 4; side: Edge; order: number; x: number | null; y: number | null }
 export interface Floorplan {

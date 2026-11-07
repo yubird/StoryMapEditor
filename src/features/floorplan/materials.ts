@@ -28,12 +28,12 @@ export function materialByName(kind: PlanFixture['kind'], name: string): Fixture
 export function configureFixture(fixture: PlanFixture, id: FixtureMaterialId): PlanFixture {
   const material = FIXTURE_MATERIALS[id]; if (material.kind !== fixture.kind) throw new Error('建具種類と素材が一致しません。');
   const { waistHeightCm, sillHeightCm, openingHeightCm, shutters, ...base } = fixture;
-  return { ...base, fixtureVersion: 1, materialId: id, material: material.name, transparency: material.transparency,
+  return { ...base, materialId: id, material: material.name, transparency: material.transparency,
     ...(fixture.kind === 'window' ? { sillHeightCm: sillHeightCm ?? 80, openingHeightCm: openingHeightCm ?? 60, shutters: shutters ?? true } : id === 'shoji-door' ? { waistHeightCm: waistHeightCm ?? 20 } : {}) };
 }
 /** 新形式の種類固有設定と窓上端を検証する。@param fixture 建具 @returns なし @throws 不正な寸法・属性の場合 */
 export function validateFixtureSettings(fixture: PlanFixture): void {
-  if (fixture.fixtureVersion !== 1) throw new Error('建具の設定形式が不正です。');
+  if ('fixtureVersion' in fixture) throw new Error('5.0ではfixtureVersionを含めることはできません。');
   if (fixture.kind === 'window') {
     if (!Number.isInteger(fixture.sillHeightCm) || fixture.sillHeightCm! < 0 || fixture.sillHeightCm! % 20 || ![30,60,120].includes(fixture.openingHeightCm!) || fixture.sillHeightCm! + fixture.openingHeightCm! > 220 || typeof fixture.shutters !== 'boolean' || fixture.waistHeightCm !== undefined) throw new Error('窓の高さ・開口高さは上端220cm以内に設定してください。');
   } else if (fixture.sillHeightCm !== undefined || fixture.openingHeightCm !== undefined || fixture.shutters !== undefined || (fixture.materialId === 'shoji-door' ? ![20,40,70].includes(fixture.waistHeightCm!) : fixture.waistHeightCm !== undefined)) throw new Error('戸の詳細設定が不正です。');

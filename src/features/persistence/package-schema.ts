@@ -1,3 +1,5 @@
+import { PACKAGE_FORMAT, requirePackageFormat } from './package-format.ts';
+
 /** パッケージ内の JSON ファイル群。間取りファイル名には生成した UUID を使用する。 */
 export type PackageDocuments = Record<string, unknown>;
 
@@ -65,7 +67,7 @@ export function splitPackage(raw: Record<string, unknown>, savedTimestamp: strin
     furnitureNames[id] = floorplan !== undefined ? savedFurnitureNames(floorplan) : Array.isArray(floorplanFurnitureNames) ? floorplanFurnitureNames : [];
     if (floorplan !== undefined) files[path] = { id, facilityId: facility.id, floorplan: packFloor(object(floorplan)) };
   }
-  files['manifest.json'] = { fileInfo: { format: { formatVersion: 4, subsetVersion: 0 }, savedTimestamp }, region: 'region.json', palettes: 'palettes.json', floorplans: entries, furnitureNames };
+  files['manifest.json'] = { fileInfo: { format: { ...PACKAGE_FORMAT }, savedTimestamp }, region: 'region.json', palettes: 'palettes.json', floorplans: entries, furnitureNames };
   files['region.json'] = { mapInfo: { name, cols, rows, cellMeters, division, north }, ...(viewport === undefined ? {} : { viewport }), objectNames, drawingData: { paint, stairs, trackLines: trackLines ?? [], facilities: regionFacilities, labels, directions } };
   files['palettes.json'] = palettes;
   return files;
@@ -96,7 +98,9 @@ export function unpackFloor(value: unknown): Record<string, unknown> {
 /** パッケージの全 JSON を検証して編集用モデルへ戻す。@param files パッケージ内ファイル @returns 検証前の内部文書 */
 export function joinPackage(files: PackageDocuments): Record<string, unknown> {
   const manifest = object(files['manifest.json']), info = object(manifest.fileInfo), format = object(info.format);
-  if (format.formatVersion !== 4 || format.subsetVersion !== 0 || manifest.region !== 'region.json' || manifest.palettes !== 'palettes.json' || !Array.isArray(manifest.floorplans)) throw new Error('対応していないパッケージ形式です。');
+  requirePackageFormat(format);
+  object(manifest.furnitureNames);
+  if (manifest.region !== 'region.json' || manifest.palettes !== 'palettes.json' || !Array.isArray(manifest.floorplans)) throw new Error('対応していないパッケージ形式です。');
   const region = object(files['region.json']), map = object(region.mapInfo), drawing = object(region.drawingData);
   if ('tracks' in drawing) throw new Error('旧方式の軌道データには対応していません。');
   if (!Array.isArray(drawing.facilities)) throw new Error('施設一覧が不正です。');

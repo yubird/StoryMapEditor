@@ -4,7 +4,6 @@ import { allFloors, floorNumber } from './floors.ts';
 import { cell, key, position } from '../../utils/grid.ts';
 import { objectCells } from '../placed-assets/objects.ts';
 import { pillarBounds, pillarCells } from './pillars.ts';
-import { connectionCells, initialExcavation } from './levels.ts';
 import { layoutLevelCells } from './connection-layout.ts';
 import { detectRoom } from './rooms.ts';
 
@@ -51,7 +50,7 @@ export function selectStructure(root:Floorplan,level:number,at:Cell,wallId?:stri
       }
     }
   }
-  for(const c of root.connections??[]){const id=`c:${c.id}`;node(id);for(const l of [c.sourceLevel,c.target]){const values=c.layoutVersion===2?layoutLevelCells(c,l,n):l===0?initialExcavation(c,n):connectionCells(c,n);for(const value of values)linkCell(l,value,id);}if(c.parentWallId)link(id,`${c.sourceLevel}:w:${c.parentWallId}`);if(c.generatedWallId)link(id,`${c.target}:w:${c.generatedWallId}`);}
+  for(const c of root.connections??[]){const id=`c:${c.id}`;node(id);for(const l of [c.sourceLevel,c.target]){const values=layoutLevelCells(c,l,n);for(const value of values)linkCell(l,value,id);}if(c.parentWallId)link(id,`${c.sourceLevel}:w:${c.parentWallId}`);if(c.generatedWallId)link(id,`${c.target}:w:${c.generatedWallId}`);}
   const seed=pillarId?`${level}:p:${pillarId}`:wallId?`${level}:w:${wallId}`:`${level}:f:${key(Math.floor(at.x),Math.floor(at.y))}`;
   const actualSeed=graph.has(seed)?seed:level===0&&graph.has(`${level}:s:${key(Math.floor(at.x),Math.floor(at.y))}`)?`${level}:s:${key(Math.floor(at.x),Math.floor(at.y))}`:seed;
   if(!graph.has(actualSeed))return null;

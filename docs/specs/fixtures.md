@@ -18,7 +18,7 @@
 
 窓・戸付き壁の削除は、それだけを理由に確認を出さない。長さが残る壁の短縮によって収まらなくなる建具には確認を出す。部屋解除や梯子の接続確認は独立して維持する。詳しくは[壁の基本操作](editing.md#壁部屋)を参照する。
 
-保存は `fixtureVersion: 1` を使用する。旧形式の自動変換は撤去済みで、未対応データは読み込みを拒否する。移行経緯は[建具移行記録](../migration/phase9-fixture-transition.md)を参照する。
+保存形式5/0では建具ごとの `fixtureVersion` を持たず、種類別の設定を検証する。個別版番号を含むデータは拒否する。4/0の `fixtureVersion: 1` は変換アプリで検証して除去する。移行経緯は[建具移行記録](../migration/phase9-fixture-transition.md)を参照する。
 
 主な実装：`src/features/floorplan/materials.ts`、`fixture-inspector.ts`、`document.ts`、`persistence.ts`。
 

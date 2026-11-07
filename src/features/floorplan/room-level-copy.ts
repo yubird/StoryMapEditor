@@ -4,7 +4,7 @@ import { floorAt, floorNumber } from './floors.ts';
 import { roomGroupContents } from './room-group.ts';
 import { roomMatches, validateRoomPlacement } from './rooms.ts';
 import { layoutBlocked, layoutLevelCells } from './connection-layout.ts';
-import { connectionCells, initialExcavation, validateLevels } from './levels.ts';
+import { validateLevels } from './levels.ts';
 import { objectCells } from '../placed-assets/objects.ts';
 import { pillarCells } from './pillars.ts';
 import { parseFloorplan } from './persistence.ts';
@@ -22,7 +22,7 @@ export function copyRoomsToLevel(root:Floorplan,sourceLevel:number,targetLevel:n
  const {moving,cells}=roomGroupContents({...source,connections:[]},ids,{x:0,y:0},null,true,true),n=root.division,occupied=new Set<CellKey>(cells);
  for(const value of Object.keys(moving.floors)as CellKey[])occupied.add(value);for(const item of moving.objects)for(const value of objectCells(item,n))occupied.add(value);for(const pillar of moving.pillars??[])for(const value of pillarCells(pillar,n))occupied.add(value);
  moving.stations=[];
- for(const level of [sourceLevel,targetLevel])for(const c of root.connections??[]){if(c.sourceLevel!==level&&c.target!==level)continue;const reserved=c.layoutVersion===2?layoutLevelCells(c,level,n):[...new Set([...connectionCells(c,n),...(level===0?initialExcavation(c,n):[])])];
+ for(const level of [sourceLevel,targetLevel])for(const c of root.connections??[]){if(c.sourceLevel!==level&&c.target!==level)continue;const reserved=layoutLevelCells(c,level,n);
   for(const value of reserved)if(occupied.has(value))throw new Error(`${level}階の階段・梯子の本体または出口と部屋が重なります。`);
   if(layoutBlocked(moving,reserved,c.kind==='stairs'))throw new Error(`${level}階の階段・梯子の通路を壁・建具・家具が塞ぎます。`);
  }

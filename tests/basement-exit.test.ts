@@ -9,17 +9,17 @@ import { parseMapModel } from '../src/features/persistence/files.ts';
 import { bounds, point, rectangle } from '../src/utils/grid.ts';
 import type { LevelConnection, PlanWall } from '../src/features/floorplan/model.ts';
 
-/** 地下につながる新旧の階段または梯子を設置する。@param kind 接続種類 @param legacy 旧形式か @returns 文書と1階 */
-function setup(kind: 'stairs' | 'ladder', legacy: boolean) {
+/** 地下につながる階段または梯子を設置する。@param kind 接続種類 @returns 文書と1階 */
+function setup(kind: 'stairs' | 'ladder') {
  const doc = createDocument(), facility = addFacility(doc, 2, 2), root = createFloorplan(doc, facility, false); facility.floorplan = root; root.entrances = []; root.site = rectangle({x:0,y:0},{x:63,y:63}); for(const at of root.site)root.floors[at]='wood';
- const c: LevelConnection = {id:'exit', kind, stairKind:'steep', width:1, direction:'right', sourceLevel:1, target:0, origin:{x:4,y:4}, previousFloors:{}, ...(legacy ? {} : {layoutVersion:2 as const}), ...(kind === 'ladder' && !legacy ? {parentWallId:'parent'} : {})};
- if(kind === 'ladder' && !legacy) root.walls.push({id:'parent',kind:'wall',start:point(16,16,4),end:point(16,20,4)});
+ const c: LevelConnection = {id:'exit', kind, stairKind:'steep', width:1, direction:'right', sourceLevel:1, target:0, origin:{x:4,y:4}, previousFloors:{}, ...(kind === 'ladder' ? {parentWallId:'parent'} : {})};
+ if(kind === 'ladder') root.walls.push({id:'parent',kind:'wall',start:point(16,16,4),end:point(16,20,4)});
  installConnection(root,c);return {doc,root,c};
 }
 /** 四辺の壁と床を許し、出口の内部に壁・家具・柱を置けないことを検証する。@param なし @returns なし */
 function exits(): void {
- for(const kind of ['stairs','ladder'] as const)for(const legacy of [false,true]){
-  const {doc,root,c}=setup(kind,legacy), plan=root.basement!, cells=basementExitCells(c,4), b=bounds(cells);
+ for(const kind of ['stairs','ladder'] as const){
+  const {doc,root,c}=setup(kind), plan=root.basement!, cells=basementExitCells(c,4), b=bounds(cells);
   for(const at of cells)plan.floors[at]='stone';
   /** 境界座標から壁を作る。@param id ID @param ax 始点X @param ay 始点Y @param bx 終点X @param by 終点Y @returns 壁 */
   const wall=(id:string,ax:number,ay:number,bx:number,by:number):PlanWall=>({id,kind:'wall',start:point(ax,ay,4),end:point(bx,by,4)});

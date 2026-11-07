@@ -82,11 +82,12 @@ function buildFloorplan(value: unknown, underground: boolean | number, validate:
   const occupied = new Map<string, Array<{ start: number; end: number }>>();
   for (const item of array(raw.fixtures, 100000)) {
     const f = object(item); if (f.kind !== 'door' && f.kind !== 'window') throw new Error('建具の種類が不正です。');
-    const fixture: PlanFixture = { id: text(f.id), parentId: text(f.parentId), kind: f.kind, start: readPoint(f.start, plan, true), end: readPoint(f.end, plan, true), materialId: text(f.materialId) as FixtureMaterialId, material: text(f.material), transparency: number(f.transparency, 0, 1), fixtureVersion: f.fixtureVersion as 1,
+    const fixture: PlanFixture = { id: text(f.id), parentId: text(f.parentId), kind: f.kind, start: readPoint(f.start, plan, true), end: readPoint(f.end, plan, true), materialId: text(f.materialId) as FixtureMaterialId, material: text(f.material), transparency: number(f.transparency, 0, 1),
       ...(f.waistHeightCm === undefined ? {} : { waistHeightCm: number(f.waistHeightCm, 0, 220) }),
       ...(f.sillHeightCm === undefined ? {} : { sillHeightCm: number(f.sillHeightCm, 0, 220) }),
       ...(f.openingHeightCm === undefined ? {} : { openingHeightCm: number(f.openingHeightCm, 0, 220) }),
       ...(f.shutters === undefined ? {} : { shutters: f.shutters as boolean }) };
+    if ('fixtureVersion' in f) throw new Error('5.0ではfixtureVersionを含めることはできません。');
     validateFixtureSettings(fixture);
     {
       if (typeof f.materialId !== 'string' || !Object.hasOwn(FIXTURE_MATERIALS, f.materialId)) throw new Error('建具の素材IDが不正です。');
@@ -150,10 +151,9 @@ function buildFloorplan(value: unknown, underground: boolean | number, validate:
     for (const item of array(raw.connections, 100000)) {
       const c = object(item), origin = object(c.origin);
       if (!['ladder', 'stairs'].includes(c.kind as string) || !['standard', 'steep'].includes(c.stairKind as string) || !['top', 'bottom', 'left', 'right'].includes(c.direction as string) || (typeof c.target !== 'number' || !Number.isInteger(c.target) || c.target < 0 || c.target > MAX_FLOOR)) throw new Error('階層接続が不正です。');
-      if (c.layoutVersion !== undefined && c.layoutVersion !== 2) throw new Error('未対応の階層接続形式です。');
-      if (c.length !== undefined && (c.layoutVersion !== 2 || c.kind !== 'stairs')) throw new Error('階段の長さが不正です。');
-      if (c.layoutVersion !== 2 && c.width !== 1 && c.width !== 0.5) throw new Error('接続幅が不正です。');
-      const connection: LevelConnection = { sourceLevel: integer(c.sourceLevel, 0, MAX_FLOOR), width: number(c.width, 1 / plan.division, 2), ...(c.layoutVersion === 2 ? {layoutVersion: 2 as const, ...(c.length === undefined ? {} : {length:number(c.length,2,3)}), ...(c.parentWallId === undefined ? {} : {parentWallId:text(c.parentWallId)}), ...(c.generatedWallId === undefined ? {} : {generatedWallId:text(c.generatedWallId)})} : {}), id: text(c.id), kind: c.kind as LevelConnection['kind'], stairKind: c.stairKind as LevelConnection['stairKind'], direction: c.direction as Edge, target: c.target as LevelConnection['target'], origin: { x: number(origin.x, 0, plan.cols), y: number(origin.y, 0, plan.rows) }, previousFloors: {} };
+      if ('layoutVersion' in c) throw new Error('5.0ではlayoutVersionを含めることはできません。');
+      if (c.length !== undefined && c.kind !== 'stairs') throw new Error('階段の長さが不正です。');
+      const connection: LevelConnection = { sourceLevel: integer(c.sourceLevel, 0, MAX_FLOOR), width: number(c.width, 1 / plan.division, 2), ...(c.length === undefined ? {} : {length:number(c.length,2,3)}), ...(c.parentWallId === undefined ? {} : {parentWallId:text(c.parentWallId)}), ...(c.generatedWallId === undefined ? {} : {generatedWallId:text(c.generatedWallId)}), id: text(c.id), kind: c.kind as LevelConnection['kind'], stairKind: c.stairKind as LevelConnection['stairKind'], direction: c.direction as Edge, target: c.target as LevelConnection['target'], origin: { x: number(origin.x, 0, plan.cols), y: number(origin.y, 0, plan.rows) }, previousFloors: {} };
       for (const [at, floor] of Object.entries(object(c.previousFloors))) {
         if (typeof floor !== 'string' || !Object.hasOwn(FLOOR_MATERIALS, floor)) throw new Error('退避した床素材が不正です。');
         connection.previousFloors[readCell(at, plan)] = floor as FloorMaterial;

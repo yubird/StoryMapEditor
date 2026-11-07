@@ -1,4 +1,4 @@
-status: Phase.14の変換アプリで出力・検証。本体対応は次の実装段階。
+status: 本体0.14.0と変換アプリで読み込み・検証する現行形式。
 purpose: 人が読む項目説明。refはこのファイル内のdefinitionsを参照し、JSON Schemaではない。
 format: {formatVersion: 5, subsetVersion: 0}
 notation:
@@ -233,7 +233,7 @@ definitions:
       origin: {type: object, required: true, fields: {x: 基準セルX座標, y: 基準セルY座標}, description: 設置原点}
       parentWallId: {type: string, required: false, description: 梯子が付く設置元の壁ID}
       generatedWallId: {type: string, required: false, description: 接続先に自動生成した壁ID}
-      previousFloors: {type: object, required: false, keys: cellKey, description: 接続削除時に復元する床。復元時は接続設置により再構成}
+      previousFloors: {type: object, required: true, keys: cellKey, description: 接続削除時に復元する床。接続本体の範囲内}
   building:
     fields:
       id: {type: string, required: true, description: 建物ID}

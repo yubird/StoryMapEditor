@@ -44,7 +44,7 @@ async function launch(): Promise<ElectronApplication> {
   const env: Record<string, string> = {};
   for (const [key, value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
   const packaged = test.info().project.name === 'packaged';
-  return _electron.launch({ executablePath: packaged ? 'release/StoryMapFormatConv-darwin-arm64/StoryMapFormatConv.app/Contents/MacOS/StoryMapFormatConv' : undefined, args: packaged ? [] : ['dist-format-conv'], env });
+  return _electron.launch({ executablePath: packaged ? 'release/StoryMapConv-darwin-arm64/StoryMapConv.app/Contents/MacOS/StoryMapConv' : undefined, args: packaged ? [] : ['dist-format-conv'], env });
 }
 
 /** 選択・変換・上書き拒否・取消・形式別表示を確認する。@param なし @returns 検証完了 */
@@ -122,9 +122,11 @@ async function nativeMenus(): Promise<void> {
   const application = await launch();
   try {
     const page = await application.firstWindow(); await expect(page.locator('#choose')).toBeVisible();
+    await expect(page).toHaveTitle('StoryMapConv'); await expect(page.getByRole('heading',{name:'StoryMapConv',exact:true})).toBeVisible();
+    expect(await application.evaluate(/** アプリ名を取得する。@param electron Electron API @returns アプリ名 */({app})=>app.getName())).toBe('StoryMapConv');
     const menu = await application.evaluate(/** メニュー構成を取得する。@param electron Electron API @returns メニューの表示内容 */ ({ Menu }) => Menu.getApplicationMenu()!.items.map(/** メニュー項目を列挙する。@param item メニュー @returns 表示名と子項目 */ item => ({ label: item.label, children: item.submenu?.items.map(/** 子項目の名前を返す。@param child 子項目 @returns 表示名 */ child => child.label) })));
-    expect(menu.map(/** 上位メニュー名を返す。@param item メニュー @returns 表示名 */ item => item.label)).toEqual(['StoryMapFormatConv', 'ファイル', 'ウィンドウ']);
-    expect(menu[0].children).toContain('StoryMapFormatConvを終了'); expect(menu[1].children).toEqual(['開く…']);
+    expect(menu.map(/** 上位メニュー名を返す。@param item メニュー @returns 表示名 */ item => item.label)).toEqual(['StoryMapConv', 'ファイル', 'ウィンドウ']);
+    expect(menu[0].children).toContain('StoryMapConvについて'); expect(menu[0].children).toContain('StoryMapConvを終了'); expect(menu[1].children).toEqual(['開く…']);
     expect(menu[2].children).toContain('最小化'); expect(menu[2].children).toContain('拡大／縮小'); expect(menu[2].children).toContain('すべてを手前に移動');
     expect(await application.evaluate(/** 開く操作のショートカットを返す。@param electron Electron API @returns キー割当 */ ({ Menu }) => Menu.getApplicationMenu()!.getMenuItemById('format-conv-open')!.accelerator)).toBe('CmdOrCtrl+O');
     await application.evaluate(cancelOpen); await application.evaluate(invokeOpen); await expect(page.getByRole('status')).toHaveText('選択を取り消しました。');

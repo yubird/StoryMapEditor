@@ -53,13 +53,11 @@ test('未表示の間取りのパレット削除と新規作成・削除・Undo�
   await rejects(/** 保存元なしで未表示の間取りを保存する。@param なし @returns パッケージ */ () => encodePackage(doc, ids), /保存元/);
 });
 
-test('家具名索引のない旧試験パッケージでも間取りを保持せず名称候補を補う', /** 旧パッケージの索引互換を確認する。@param なし @returns 検証完了 */ async () => {
+test('家具名索引の欠落は現行形式の必須条件違反として拒否する', /** 索引のない現行形式を拒否する。@param なし @returns 検証完了 */ async () => {
   const source = await PackageStore.open(await encodePackage(packageFixture(), new Map())), files = await source.allDocuments();
   delete (files['manifest.json'] as Record<string, unknown>).furnitureNames;
   const values = new Map<string, Uint8Array<ArrayBuffer>>(); for (const [path, value] of Object.entries(files)) values.set(path, new TextEncoder().encode(JSON.stringify(value)));
-  const old = await PackageStore.open(await createPackageZip(values)), doc = packageMapDocument(old);
-  for (const facility of doc.facilities) strictEqual(facility.floorplan, undefined);
-  doc.facilities.pop(); normalizeFurnitureNames(doc); deepStrictEqual(doc.objectNames.furniture, ['机']);
+  await rejects(PackageStore.open(await createPackageZip(values)), /JSON/);
 });
 
 test('検証失敗の未表示間取りを元JSONのまま保存し、別施設の編集を保持する', /** 配置不整合とJSON構造不正を保存で失わないことを確認する。@param なし @returns 検証完了 */ async () => {

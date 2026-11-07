@@ -16,7 +16,6 @@ import { drawObjects } from '../placed-assets/object-render.ts';
 import { floorNumber, connectionLevels } from './floors.ts';
 import { drawLabel } from '../canvas/render.ts';
 import type { FloorplanReference } from './level-reference.ts';
-import { connectionVector } from './levels.ts';
 import type { LevelConnection } from './model.ts';
 import { facilityCells } from '../map/document.ts';
 import { PAINTS } from '../../models/map.ts';
@@ -140,33 +139,7 @@ function drawRoomName(ctx: CanvasRenderingContext2D, room: PlanRoom, step: numbe
 
 /** 階段・梯子を取り付け方向に合わせて描く。接続の下側では上りとして描く。@param ctx 描画先 @param connections 接続 @param scale 1m画素 @param ox 横原点 @param oy 縦原点 @param lowerSide 接続の下側の階を表示するか @param preview プレビューか @param valid 配置可能か @param walls 表示階の壁 @param division 分割数 @returns なし */
 export function drawLevelConnections(ctx: CanvasRenderingContext2D, connections: LevelConnection[], scale: number, ox: number, oy: number, lowerSide = false, preview = false, valid = true, walls: PlanWall[] = [], division = 1): void {
-  for (const connection of connections) {
-    if(connection.layoutVersion===2){drawConnectionLayout(ctx,connection,scale,ox,oy,lowerSide,preview,valid,walls,division);continue;}
-    const d = connectionVector(connection.direction), count = connection.kind === 'ladder' ? 1 : connection.stairKind === 'standard' ? 3 : 2;
-    const width = connection.width, cx = d.x ? .5 : width / 2, cy = d.y ? .5 : width / 2;
-    const reverse = lowerSide && connection.kind === 'stairs', offset = reverse ? count - 1 : 0;
-    ctx.save(); ctx.translate(ox + (connection.origin.x + d.x * offset + cx) * scale, oy + (connection.origin.y + d.y * offset + cy) * scale); ctx.rotate(Math.atan2(reverse ? -d.y : d.y, reverse ? -d.x : d.x));
-    if (preview) { ctx.globalAlpha = .65; ctx.fillStyle = valid ? '#22252b' : '#b63939'; ctx.fillRect(-scale / 2, -scale * width / 2, count * scale, scale * width); }
-    ctx.strokeStyle = preview && !valid ? '#ffaaaa' : lowerSide ? '#3d4549' : '#ece6d4'; ctx.lineWidth = Math.max(CANVAS_METRICS.patterns.connectionMinLinePx, scaledPixels(CANVAS_METRICS.patterns.connectionLineBasePx, scale));
-    const first = -scale * .32, last = (count - .68) * scale, half = scale * width * (connection.kind === 'ladder' ? .22 : .34);
-    ctx.beginPath(); ctx.moveTo(first, -half); ctx.lineTo(last, -half); ctx.moveTo(first, half); ctx.lineTo(last, half);
-    const steps = connection.kind === 'ladder' ? 4 : count * 4;
-    for (let i = 0; i <= steps; i++) { const x = first + (last - first) * i / steps; ctx.moveTo(x, -half); ctx.lineTo(x, half); } ctx.stroke();
-    ctx.restore();
-    // 薄い三角形の底辺を開始面へ合わせ、頂点を設置方向へ向ける。
-    ctx.save(); ctx.translate(ox + (connection.origin.x + cx) * scale, oy + (connection.origin.y + cy) * scale); ctx.rotate(Math.atan2(d.y, d.x));
-    if (preview) ctx.globalAlpha = .85;
-    ctx.fillStyle = preview && !valid ? '#ffaaaa' : '#61c3f0';
-    ctx.beginPath(); ctx.moveTo(-scale * .5, -scale * width / 2); ctx.lineTo(-scale * .5, scale * width / 2); ctx.lineTo(-scale * .32, 0); ctx.closePath(); ctx.fill(); ctx.restore();
-    // 行き先は表示中の階を基準に示す。文字は平面方向に回転させない。
-    const end = count - .75, x = ox + (connection.origin.x + cx + d.x * end) * scale, y = oy + (connection.origin.y + cy + d.y * end) * scale;
-    ctx.save(); if (preview) ctx.globalAlpha = .85;
-    const fontSize = Math.max(CANVAS_METRICS.patterns.connectionNumberMinPx, scale * Math.min(.34, width * .65));
-    ctx.fillStyle = '#22252b'; ctx.fillRect(x - fontSize * .6, y - fontSize * .65, fontSize * 1.2, fontSize * 1.3);
-    ctx.font = `bold ${fontSize}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.lineWidth = Math.max(CANVAS_METRICS.patterns.connectionArrowMinPx, scaledPixels(CANVAS_METRICS.patterns.connectionArrowBasePx, scale)); ctx.strokeStyle = '#22252b'; ctx.fillStyle = preview && !valid ? '#ffaaaa' : '#f8c868';
-    const destination = lowerSide ? '上' : '下'; ctx.strokeText(destination, x, y); ctx.fillText(destination, x, y); ctx.restore();
-  }
+  for (const connection of connections) drawConnectionLayout(ctx, connection, scale, ox, oy, lowerSide, preview, valid, walls, division);
 }
 
 /** 建設可能な敷地境界と隣接階の壁を編集用に重ねる。現在階の壁より背面へ描く。@param ctx 描画先 @param reference 参考表示 @param scale 1m画素 @param ox 横原点 @param oy 縦原点 @returns なし */

@@ -87,7 +87,7 @@ function openFromMenu(): void {
 /** 画面を作成する。@param なし @returns なし */
 function createWindow(): void {
   if (window) { if (window.isMinimized()) window.restore(); window.show(); window.focus(); return; }
-  window = new BrowserWindow({ width: 640, height: 680, minWidth: 560, minHeight: 560, title: 'StoryMapFormatConv', backgroundColor: '#f6f5f1', webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, preload: fileURLToPath(new URL('./preload.cjs', import.meta.url)) } });
+  window = new BrowserWindow({ width: 640, height: 680, minWidth: 560, minHeight: 560, title: 'StoryMapConv', backgroundColor: '#f6f5f1', webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, preload: fileURLToPath(new URL('./preload.cjs', import.meta.url)) } });
   window.webContents.setWindowOpenHandler(rejectWindow); window.webContents.on('will-navigate', rejectNavigation);
   window.on('closed', closed);
   void window.loadFile(fileURLToPath(new URL('../../../ui/index.html', import.meta.url)));
@@ -96,10 +96,10 @@ function createWindow(): void {
 function closed(): void { window = null; selected = null; }
 /** アプリの準備完了時にメニューとIPCを登録する。@param なし @returns なし */
 function ready(): void {
-  app.setName('StoryMapFormatConv');
-  app.setAboutPanelOptions({ applicationName: 'StoryMapFormatConv', applicationVersion: `${CONVERTER_VERSION}\n対応する最新データフォーマット ${formatLabel(LATEST_FORMAT)}`, version: '' });
+  app.setName('StoryMapConv');
+  app.setAboutPanelOptions({ applicationName: 'StoryMapConv', applicationVersion: `${CONVERTER_VERSION}\n対応する最新データフォーマット ${formatLabel(LATEST_FORMAT)}`, version: '' });
   Menu.setApplicationMenu(Menu.buildFromTemplate([
-    { label: 'StoryMapFormatConv', submenu: [{ label: 'StoryMapFormatConvについて', click: about }, { type: 'separator' }, { role: 'quit', label: 'StoryMapFormatConvを終了' }] },
+    { label: 'StoryMapConv', submenu: [{ label: 'StoryMapConvについて', click: about }, { type: 'separator' }, { role: 'quit', label: 'StoryMapConvを終了' }] },
     { label: 'ファイル', submenu: [{ id: 'format-conv-open', label: '開く…', accelerator: 'CmdOrCtrl+O', click: openFromMenu }] },
     { label: 'ウィンドウ', submenu: [{ role: 'minimize', label: '最小化' }, { role: 'zoom', label: '拡大／縮小' }, { type: 'separator' }, { role: 'front', label: 'すべてを手前に移動' }] },
   ]));

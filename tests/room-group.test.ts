@@ -30,6 +30,6 @@ function disconnected():void {
  const {plan}=placeRoomGroup(source,[source.rooms[0].id,'remote'],{x:40,y:0},null,true,true,false);assert.equal(plan.rooms.length,5);assert.ok(plan.rooms[3].cells.includes('48,8'));assert.ok(plan.rooms[4].cells.includes('48,40'));assert.deepEqual(plan.rooms[1],source.rooms[1]);assert.doesNotThrow(/** 離れた部屋の保存を検証する。@param なし @returns 間取り */()=>parseFloorplan(JSON.parse(JSON.stringify(plan))));
 }
 /** 接続を含む部屋の一括処理は元を変更せず拒否する。@param なし @returns なし */
-function connectionRejection():void {const source=roomGroupDocument().facilities[0].floorplan!;source.connections=[{id:'stairs',kind:'stairs',stairKind:'steep',width:1,layoutVersion:2,direction:'right',sourceLevel:1,target:2,origin:{x:2.5,y:2.5},previousFloors:{}}];const before=structuredClone(source);assert.throws(/** 接続の同伴を拒否する。@param なし @returns 抽出内容 */()=>roomGroupContents(source,[source.rooms[0].id],{x:24,y:24},null,true,true),/階段・梯子/);assert.deepEqual(source,before);}
+function connectionRejection():void {const source=roomGroupDocument().facilities[0].floorplan!;source.connections=[{id:'stairs',kind:'stairs',stairKind:'steep',width:1,direction:'right',sourceLevel:1,target:2,origin:{x:2.5,y:2.5},previousFloors:{}}];const before=structuredClone(source);assert.throws(/** 接続の同伴を拒否する。@param なし @returns 抽出内容 */()=>roomGroupContents(source,[source.rooms[0].id],{x:24,y:24},null,true,true),/階段・梯子/);assert.deepEqual(source,before);}
 test('離れた部屋も相対位置と部屋登録を保持して一括コピーする',disconnected);
 test('階段・梯子を含む部屋群の処理を拒否する',connectionRejection);

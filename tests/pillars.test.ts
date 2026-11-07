@@ -28,8 +28,8 @@ test('柱は床のある矩形だけに設置でき、家具・他の柱・建�
 /** 柱は歩行・接続を遮断せず、家具は実外形へ吸着する。@param なし @returns なし */
 function collisions():void{
  const{plan}=setup(),pillar=rectangularPillar({x:12,y:8},{x:14,y:16},4,'pillar');plan.pillars=[pillar];plan.walkable=[...plan.site];assert.equal(canWalkBetween(plan,{x:11,y:10},{x:12,y:10}),true);assert.equal(canWalkBetween(plan,{x:10,y:10},{x:11,y:10}),true);
- const connection={id:'ladder',kind:'ladder' as const,stairKind:'standard' as const,width:1 as const,direction:'top' as const,origin:{x:3,y:2},sourceLevel:1,target:2,previousFloors:{}};assert.equal(canPlaceConnection(plan,connection),true);
- const item=makeObject('furniture',4,2,4);item.origin=point(14,8,4);assert.equal(objectPlacementError(plan,item),null);assert.deepEqual(position(snapObject(plan,item,96).origin,4),{x:14,y:8});
+ plan.walls.push({id:'mount',kind:'wall',start:point(12,8,4),end:point(16,8,4)}); const connection={id:'ladder',parentWallId:'mount',kind:'ladder' as const,stairKind:'standard' as const,width:1 as const,direction:'top' as const,origin:{x:3,y:2},sourceLevel:1,target:2,previousFloors:{}};assert.equal(canPlaceConnection(plan,connection),true);
+ plan.walls=[]; const item=makeObject('furniture',4,2,4);item.origin=point(14,8,4);assert.equal(objectPlacementError(plan,item),null);assert.deepEqual(position(snapObject(plan,item,96).origin,4),{x:14,y:8});
  delete plan.floors['12,8'];assert.throws(/** 柱の床削除を拒否する。@param なし @returns なし */()=>validateLevels(plan),/柱/);
 }
 test('独立柱は通行と接続の障害物にせず、家具が柱表面へ接触できる',collisions);

@@ -1,3 +1,5 @@
+import { readPackageModel } from './package-model.mts';
+import { encodePackage } from '../src/features/persistence/package-file.ts';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { inspectPackage, convertPackage, visitSavedFloors, jsonObject } from '../src/format-conv/conversion.ts';
@@ -15,6 +17,16 @@ async function managedFiles(): Promise<void> {
     const info = jsonObject(jsonObject(expected['manifest.json']).fileInfo); info.format = { formatVersion: 5, subsetVersion: 0 };
     info.savedTimestamp = jsonObject(jsonObject(result.documents['manifest.json']).fileInfo).savedTimestamp;
     assert.deepEqual(result.documents, expected); assert.deepEqual(await readFile(path), before);
+    const migratedPath = new URL(name.replace(/\.smepkg$/, '_v5.0.smepkg'), new URL('../migration/phase-14/',import.meta.url));
+    const migratedBytes=await readFile(migratedPath), migrated=new Blob([migratedBytes]);
+    const migratedInspection=await inspectPackage(migrated,name); assert.equal(migratedInspection.summary.status,'latest');
+    const comparison=structuredClone(expected);
+    jsonObject(jsonObject(comparison['manifest.json']).fileInfo).savedTimestamp=jsonObject(jsonObject(migratedInspection.documents['manifest.json']).fileInfo).savedTimestamp;
+    assert.deepEqual(migratedInspection.documents,comparison);
+    const model=await readPackageModel(migrated);
+    const roundtrip=await readPackageModel(await encodePackage(model,new Map()));
+    assert.deepEqual(roundtrip,model); assert.deepEqual(await readFile(migratedPath),migratedBytes);
+    console.log(`${name}: 変換内容、本体での全間取り読込と保存往復、移行元・出力ファイルの保全を確認`);
   }
   /** 合意済みの2項目だけを比較用データから除去する。@param floor 階 @returns なし */
   function removeMarkers(floor: Record<string, unknown>): void {

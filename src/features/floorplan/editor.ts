@@ -249,7 +249,7 @@ export class FloorplanEditor {
   /** 他階と接続する部屋の一括配置を拒否する。@param なし @returns なし */
   private validateRoomConnections(): void {
     const selectedCells=new Set<CellKey>();for(const room of this.plan()!.rooms)if(this.selectedRoomIds().includes(room.id))for(const value of room.cells)selectedCells.add(value);
-    for(const connection of this.connections())if((connection.layoutVersion===2?layoutLevelCells(connection,floorNumber(this.plan()!),this.plan()!.division):connectionCells(connection,this.plan()!.division)).some(/** 接続が選択範囲に触れるか調べる。@param value セル @returns 接触か */ value=>selectedCells.has(value)))throw new Error('階段・梯子を含む部屋群は移動・コピーできません。');
+    for(const connection of this.connections())if(layoutLevelCells(connection,floorNumber(this.plan()!),this.plan()!.division).some(/** 接続が選択範囲に触れるか調べる。@param value セル @returns 接触か */ value=>selectedCells.has(value)))throw new Error('階段・梯子を含む部屋群は移動・コピーできません。');
   }
   /** 部屋群のドラッグを開始する。@param event ポインタ @param at 開始位置 @returns なし */
   private startRoomGroup(event: PointerEvent, at: Cell): void {
@@ -604,7 +604,7 @@ ${formatRoomArea(this.editingFloor.cells.length, plan.division)}`; this.button(a
       if (action === 'plan-edit-range') { this.editingLabel = object.id; this.nameCells.clear(); this.tool = 'name'; this.host.notify('既存範囲を編集：四角形・ブラシで追加、Shiftで消去。変更は操作ごとに反映されます。'); this.host.refresh(); return; }
       if (action === 'plan-label-name' || action === 'plan-label-font') { const font = action === 'plan-label-font', values = await this.host.dialog.open(font ? 'フォントサイズ' : '名称設定', [{ id: 'value', label: font ? 'フォントサイズ（4〜72）' : '名称', type: font ? 'number' : 'text', value: String(font ? object.fontSize : object.name), min: MIN_FONT_SIZE.floorplan, max: 72 }, ...(font ? [] : [writingField(object.writing), ...rangeAppearanceFields(object, this.host.document(), 'floorplan', 'value')])]); if (values) { const before = editSnapshot(this.host.document(), this.activeId!); if (font) object.fontSize = Number(values.value); else { object.name = values.value; object.subtitle = values.subtitle.trim(); object.writing = selectedWriting(values.writing); Object.assign(object, rangeAppearanceValues(values, this.host.document(), 'floorplan')); } this.host.commit(before); } return; }
     }
-    if (action?.startsWith('plan-direction-') && this.connectionPreview) { this.connectionPreview.direction = action.slice(15) as Edge; this.alignConnectionOrigin(); this.host.refresh(); return; }
+    if (action?.startsWith('plan-direction-') && this.connectionPreview) { this.connectionPreview.direction = action.slice(15) as Edge;  this.host.refresh(); return; }
     if (action === 'plan-connection-cancel') { this.connectionPreview = null; this.host.refresh(); return; }
     if (action === 'plan-connection-confirm' && this.connectionPreview) {
       const before = editSnapshot(this.host.document(), this.activeId!); installConnection(this.facility()!.floorplan!, this.connectionPreview); this.connectionPreview = null; this.selection = null; this.host.commit(before); return;
@@ -848,8 +848,6 @@ ${formatRoomArea(this.editingFloor.cells.length, plan.division)}`; this.button(a
   }
   /** 幅を更新し、配置候補を再検証する。@param event 幅の変更 @returns なし */
   private changeConnectionWidth(event:Event):void{const width=Number((event.target as HTMLSelectElement).value);if(this.connectionPreview){const c=this.connectionPreview,plan=this.plan()!,wall=c.kind==='ladder'?plan.walls.find(/** 梯子の親壁を探す。@param item 壁 @returns 親か */item=>item.id===c.parentWallId):undefined;c.width=width;c.origin=centeredConnectionOrigin(this.connectionAnchor,width,c.direction,plan.division,wall);}if(this.tool==='ladder')this.ladderWidth=width;else this.stairWidth=width;this.host.refresh();}
-  /** 旧向き操作の原点を維持する。@param なし @returns なし */
-  private alignConnectionOrigin():void{if(this.connectionPreview?.layoutVersion!==2&&this.connectionPreview)this.connectionPreview.origin={...this.connectionAnchor};}
   /** ドラッグから長さ・方向と壁への接地位置を更新する。@param at 分割位置 @param g 配置操作 @returns なし */
   private updateConnectionDraft(at:Cell,g:Gesture):void{const c=this.connectionPreview;if(!c)return;const n=this.plan()!.division,dx=at.x-g.start.x,dy=at.y-g.start.y;if(c.kind==='stairs'){if(Math.abs(dx)+Math.abs(dy)>.01)c.direction=Math.abs(dx)>=Math.abs(dy)?dx<0?'left':'right':dy<0?'top':'bottom';c.length=Math.max(2,Math.min(3,Math.round(Math.max(Math.abs(dx),Math.abs(dy)))/n));c.stairKind=c.length>=2.5?'standard':'steep';}else if(g.wall){const a=position(g.wall.start,n),b=position(g.wall.end,n);c.direction=a.x===b.x?at.x<a.x?'left':'right':at.y<a.y?'top':'bottom';}c.origin=centeredConnectionOrigin({x:g.start.x/n,y:g.start.y/n},c.width,c.direction,n,g.wall);}
   /** 設置物の通常条件と地下出口との重なりを調べる。@param plan 編集階 @param item 設置候補 @returns 問題、なければnull */
@@ -867,7 +865,7 @@ ${formatRoomArea(this.editingFloor.cells.length, plan.division)}`; this.button(a
     return this.plan()!.level === '地下1階' && basementExitCells(connection, this.plan()!.division).includes(key(Math.floor(at.x), Math.floor(at.y)));
   }
   /** 表示階の占有範囲から接続を探す。@param at 分割セル位置 @returns 接続または未定義 */
-  private connectionAt(at: Cell): LevelConnection | undefined { const plan = this.plan()!, value = key(Math.floor(at.x), Math.floor(at.y)); for (const connection of this.connections()) if ((connection.layoutVersion===2 ? layoutLevelCells(connection,floorNumber(plan),plan.division) : connectionCells(connection, plan.division)).includes(value)) return connection; return undefined; }
+  private connectionAt(at: Cell): LevelConnection | undefined { const plan = this.plan()!, value = key(Math.floor(at.x), Math.floor(at.y)); for (const connection of this.connections()) if (layoutLevelCells(connection,floorNumber(plan),plan.division).includes(value)) return connection; return undefined; }
   /** 編集を伴わずクリック位置の要素を選択する。@param event ポインタ @returns なし */
   selectReadOnly(event: PointerEvent): void {
     const plan=this.plan();if(!plan || event.button!==0)return;const at=this.at(event);
@@ -947,7 +945,7 @@ ${formatRoomArea(this.editingFloor.cells.length, plan.division)}`; this.button(a
       const n=plan.division,width=this.tool==='ladder'?Math.min(1,Math.max(1/n,Math.round(this.ladderWidth*n)/n)):Math.min(2,Math.max(1/n,Math.round(this.stairWidth*n)/n)),wall=this.tool==='ladder'?this.wallAt(at):undefined;
       if(this.tool==='ladder'&&(!wall||wall.kind!=='wall'))throw new Error('梯子は壁から取り付けたい面へドラッグしてください。');
       this.connectionAnchor={x:at.x/n,y:at.y/n};
-      this.connectionPreview={layoutVersion:2,width,id:crypto.randomUUID(),kind:this.tool==='ladder'?'ladder':'stairs',stairKind:'steep',direction:'right',sourceLevel:level,target:level+(this.connectionTravel==='up'?1:-1),origin:{...this.connectionAnchor},previousFloors:{},...(wall?{parentWallId:wall.id}:{})};
+      this.connectionPreview={width,id:crypto.randomUUID(),kind:this.tool==='ladder'?'ladder':'stairs',stairKind:'steep',direction:'right',sourceLevel:level,target:level+(this.connectionTravel==='up'?1:-1),origin:{...this.connectionAnchor},previousFloors:{},...(wall?{parentWallId:wall.id}:{})};
       this.selection=null;this.gesture={mode:'connection-create',before:editSnapshot(this.host.document(),this.activeId!),start:at,last:at,fine:true,wall,connection:structuredClone(this.connectionPreview)};this.updateConnectionDraft(at,this.gesture);(event.currentTarget as HTMLCanvasElement).setPointerCapture(event.pointerId);this.host.refresh();return;
     }
     if (this.tool === 'stairs') { const start = this.clampCell(at); this.gesture = { mode: 'stairs-range', before: editSnapshot(this.host.document(), this.activeId!), start, last: start, fine: true }; (event.currentTarget as HTMLCanvasElement).setPointerCapture(event.pointerId); this.host.refresh(); return; }
@@ -1219,9 +1217,9 @@ ${formatRoomArea(this.editingFloor.cells.length, plan.division)}`; this.button(a
     else if (g.mode === 'name-label' && g.label) { const label = this.selected(); if (label && 'label' in label) { const start = position(g.label.label, plan.division), current = this.clampCell(at), x = Math.max(0, Math.min(plan.cols * plan.division - .5, start.x + current.x - g.start.x)), y = Math.max(0, Math.min(plan.rows * plan.division - .5, start.y + current.y - g.start.y)); label.label = point(x, y, plan.division); } }
     else if (g.mode === 'connection-move') {
       const root = g.before.facilities.find(this.matchesActive.bind(this))!.floorplan!, original = root.connections!.find(this.matchesMovingConnection.bind(this))!;
-      const snap = original.layoutVersion===2 ? plan.division : original.width === 0.5 ? 2 : 1;
+      const snap = plan.division;
       g.connection!.origin = { x: original.origin.x + Math.round((at.x - g.start.x) / plan.division * snap) / snap, y: original.origin.y + Math.round((at.y - g.start.y) / plan.division * snap) / snap };
-      if(original.layoutVersion===2&&original.kind==='ladder'){const d=layoutVector(original);if(d.x)g.connection!.origin.x=original.origin.x;else g.connection!.origin.y=original.origin.y;}
+      if(original.kind==='ladder'){const d=layoutVector(original);if(d.x)g.connection!.origin.x=original.origin.x;else g.connection!.origin.y=original.origin.y;}
       try { moveConnection(root, original.id, g.connection!.origin); g.notice = undefined; } catch (error) { g.notice = (error as Error).message; }
     }
     else if (g.mode === 'entrance') { movePlanEntrance(plan, g.entranceId!, { x: at.x / plan.division, y: at.y / plan.division }); }

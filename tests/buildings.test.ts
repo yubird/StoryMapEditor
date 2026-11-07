@@ -36,7 +36,7 @@ test('孤立した地下構造を1階の空いた敷地へ移動する',groundMo
 /** 複数棟がある同じ階から一棟だけ削除する。@param なし @returns なし */
 function buildingLevelDeletion():void{
  const root=structureDocument().facilities[0].floorplan!;register(root);
- installConnection(root,{id:'separate-up',layoutVersion:2,kind:'ladder',stairKind:'steep',width:.5,direction:'right',sourceLevel:1,target:2,origin:{x:15,y:3},parentWallId:'separate-left',previousFloors:{}});
+ installConnection(root,{id:'separate-up',kind:'ladder',stairKind:'steep',width:.5,direction:'right',sourceLevel:1,target:2,origin:{x:15,y:3},parentWallId:'separate-left',previousFloors:{}});
  const upper=floorAt(root,2)!;for(let y=8;y<16;y++)for(let x=60;x<68;x++)if(!upper.floors[`${x},${y}`])upper.floors[`${x},${y}`]='stone';register(root,'B',62,10);
  const other=structuredClone(root.buildings![1]),top=deleteBuildingLevel(root,'A',3),next=deleteBuildingLevel(top,'A',2);assert.equal(next.buildings!.length,2);assert.deepEqual(next.buildings![1],other);assert.equal(floorAt(next,2)!.floors['62,10'],'stone');assert.equal(floorAt(next,2)!.floors['10,10'],undefined);assert.equal(root.upperFloors!.length,2);
 }

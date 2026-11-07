@@ -54,7 +54,7 @@ export function fixtureOffsets(fixture: PlanFixture, n: number): { start: number
 export function makeFixture(wall: PlanWall, n: number, kind: PlanFixture['kind'], offset: number, length: number): PlanFixture {
   const a = position(wall.start, n), b = position(wall.end, n), dx = Math.sign(b.x - a.x), dy = Math.sign(b.y - a.y);
   const materialId = defaultMaterial(kind), material = FIXTURE_MATERIALS[materialId];
-  return configureFixture({ id: crypto.randomUUID(), parentId: wall.id, kind, start: point(dx * offset, dy * offset, n), end: point(dx * (offset + length), dy * (offset + length), n), materialId, material: material.name, transparency: material.transparency, fixtureVersion: 1 }, materialId);
+  return configureFixture({ id: crypto.randomUUID(), parentId: wall.id, kind, start: point(dx * offset, dy * offset, n), end: point(dx * (offset + length), dy * (offset + length), n), materialId, material: material.name, transparency: material.transparency }, materialId);
 }
 /** 行列変更に合わせてセル・壁・接続位置を移す。@param plan 間取り @param axis 軸 @param threshold 移動開始m @param delta 移動量m @returns なし */
 function shiftPlan(plan: Floorplan, axis: 'x' | 'y', threshold: number, delta: number): void {

@@ -9,8 +9,8 @@ import { rectangle } from '../src/utils/grid.ts';
 /** 現形式の地下接続を往復保存し、旧バージョンと旧接続の補完を拒否する。@param なし @returns なし */
 function currentFormat(): void {
   const doc = createDocument(), facility = addFacility(doc, 2, 2), plan = createFloorplan(doc, facility, false); facility.floorplan = plan;
-  plan.entrances = []; plan.site = rectangle({ x: 8, y: 8 }, { x: 11, y: 11 }); plan.floors['8,8'] = 'wood';
-  installConnection(plan, { id: 'ladder', kind: 'ladder', stairKind: 'standard', direction: 'bottom', sourceLevel: 1, target: 0, width: 1, origin: { x: 2, y: 2 }, previousFloors: {} });
+  plan.entrances = []; plan.site = rectangle({ x: 8, y: 8 }, { x: 11, y: 11 }); for (const at of plan.site) plan.floors[at] = 'wood'; plan.walls=[{id:'mount',kind:'wall',start:{X:2,Y:2,SX:0,SY:0},end:{X:3,Y:2,SX:0,SY:0}}];
+  installConnection(plan, { id: 'ladder', parentWallId:'mount', kind: 'ladder', stairKind: 'standard', direction: 'bottom', sourceLevel: 1, target: 0, width: 1, origin: { x: 2, y: 2 }, previousFloors: {} });
   assert.deepEqual(parseMapModel(JSON.stringify(doc)), doc);
   for (const field of ['target', 'sourceLevel', 'width']) {
     const raw = JSON.parse(JSON.stringify(doc));

@@ -374,7 +374,7 @@ async function nativeFixtureSettings():Promise<void>{
     await click(10,24);await expect(page.getByLabel('戸の種類',{exact:true})).toHaveValue('wood-door');await page.getByLabel('戸の種類',{exact:true}).selectOption('earth-door');
     await application.evaluate(approveSave,path);await application.evaluate(invokeMenu,'save');await expect(page.locator('#map-name')).not.toContainText('•');
     const saved=JSON.parse(decodeFixture(await readFile(path)).toString()),fixtures=saved.facilities[0].floorplan.fixtures;
-    expect(fixtures).toHaveLength(4);for(const item of fixtures)expect(item.fixtureVersion).toBe(1);expect(fixtures[0].kind).toBe('door');expect(fixtures[0].materialId).toBe('earth-door');expect(fixtures[1].sillHeightCm).toBe(100);expect(fixtures[1].openingHeightCm).toBe(120);expect(fixtures[1].shutters).toBe(true);expect(fixtures[1].materialId).toBe('open-window');expect(fixtures[1].transparency).toBe(1);
+    expect(fixtures).toHaveLength(4);for(const item of fixtures)expect(item).not.toHaveProperty('fixtureVersion');expect(fixtures[0].kind).toBe('door');expect(fixtures[0].materialId).toBe('earth-door');expect(fixtures[1].sillHeightCm).toBe(100);expect(fixtures[1].openingHeightCm).toBe(120);expect(fixtures[1].shutters).toBe(true);expect(fixtures[1].materialId).toBe('open-window');expect(fixtures[1].transparency).toBe(1);
     await page.screenshot({path:'test-results/native-fixture-details.png'});
     await page.locator('#file').setInputFiles({name:'normalized.smepkg',mimeType:'application/x-smepkg',buffer:await readFile(path)});await expect(page.locator('#status')).toContainText('読み込みました');
     await page.locator('#stage').evaluate(resetNativeView,VIEW_MARGIN);await page.locator('#map-canvas').click({position:{x:112,y:112}});await page.getByRole('button',{name:'間取りの編集',exact:true}).click();await page.locator('#stage').evaluate(resetNativeView,VIEW_MARGIN);
@@ -450,7 +450,7 @@ async function nativeConnectionLayout():Promise<void>{
  try{const page=await application.firstWindow(),doc=createDocument(),facility=addFacility(doc,2,2),plan=createFloorplan(doc,facility,false);facility.floorplan=plan;plan.entrances=[];plan.site=rectangle({x:0,y:0},{x:63,y:63});for(const at of plan.site)plan.floors[at]='wood';plan.walls=[{id:'native-parent',kind:'wall',start:point(8,8,4),end:point(8,40,4)}];await page.locator('#file').setInputFiles({name:'layout.smepkg',mimeType:'application/x-smepkg',buffer:encodeFixture(JSON.stringify(doc))});await expect(page.locator('#status')).toContainText('読み込みました');await selectFacility(page,facility,doc.division);await enterFloorplan(page);
   /** 基準座標でドラッグする。@param a 始点 @param b 終点 @returns 完了 */
   async function drag(a:number[],b:number[]):Promise<void>{const from=await canvasPoint(page,{x:a[0],y:a[1]}),to=await canvasPoint(page,{x:b[0],y:b[1]}),box=(await page.locator('#map-canvas').boundingBox())!;await page.mouse.move(box.x+from.x,box.y+from.y);await page.mouse.down();await page.mouse.move(box.x+to.x,box.y+to.y,{steps:8});await page.mouse.up();}
-  await page.getByRole('button',{name:'階段を置く',exact:true}).click();await page.getByRole('button',{name:'上層へ',exact:true}).click();await drag([4.25,5.25],[7.25,5.25]);await page.getByLabel('配置幅（m）',{exact:true}).selectOption('1.25');await page.getByRole('button',{name:'設置を確定',exact:true}).click();await page.getByRole('button',{name:'梯子を置く',exact:true}).click();await drag([2,3],[2.5,3]);await page.getByLabel('配置幅（m）',{exact:true}).selectOption('0.5');await page.getByRole('button',{name:'設置を確定',exact:true}).click();await application.evaluate(approveSave,path);await application.evaluate(invokeMenu,'save');await expect(page.locator('#map-name')).not.toContainText('•');const result=JSON.parse(decodeFixture(await readFile(path)).toString()).facilities[0].floorplan;expect(result.connections).toHaveLength(2);expect(result.connections[0]).toMatchObject({layoutVersion:2,width:1.25,stairKind:'standard',origin:{x:4.25,y:4.75}});expect(result.connections[1]).toMatchObject({layoutVersion:2,width:.5,parentWallId:'native-parent'});await page.screenshot({path:'test-results/native-connection-layout.png'});
+  await page.getByRole('button',{name:'階段を置く',exact:true}).click();await page.getByRole('button',{name:'上層へ',exact:true}).click();await drag([4.25,5.25],[7.25,5.25]);await page.getByLabel('配置幅（m）',{exact:true}).selectOption('1.25');await page.getByRole('button',{name:'設置を確定',exact:true}).click();await page.getByRole('button',{name:'梯子を置く',exact:true}).click();await drag([2,3],[2.5,3]);await page.getByLabel('配置幅（m）',{exact:true}).selectOption('0.5');await page.getByRole('button',{name:'設置を確定',exact:true}).click();await application.evaluate(approveSave,path);await application.evaluate(invokeMenu,'save');await expect(page.locator('#map-name')).not.toContainText('•');const result=JSON.parse(decodeFixture(await readFile(path)).toString()).facilities[0].floorplan;expect(result.connections).toHaveLength(2);expect(result.connections[0]).toMatchObject({width:1.25,stairKind:'standard',origin:{x:4.25,y:4.75}});expect(result.connections[1]).toMatchObject({width:.5,parentWallId:'native-parent'});await page.screenshot({path:'test-results/native-connection-layout.png'});
  }finally{await application.evaluate(quitApp);await application.close();}
 }
 test('製品版で階段と壁付属梯子をドラッグ設置して可変幅と親壁を保存する',nativeConnectionLayout);
@@ -635,7 +635,7 @@ test('製品版でパッケージの保存・取消・アンロード後の再�
 
 /** 移行済みの実データを製品版Workerで検証し、全施設の間取りと復帰を確認する。@param なし @returns 検証完了 */
 async function nativeMigratedPackage(): Promise<void> {
-  const path = 'migration/phase-12/岡山城下.smepkg', before = await readFile(path);
+  const path = 'migration/phase-14/岡山城下_v5.0.smepkg', before = await readFile(path);
   const store = await PackageStore.open(new Blob([before])), doc = packageMapDocument(store);
   const env: Record<string, string> = {};
   for (const [key, value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
@@ -656,10 +656,15 @@ async function nativeMigratedPackage(): Promise<void> {
       await page.locator('[data-action=map-back]').click(); await expect(page.locator('#map-tools')).toBeVisible(); visited++;
     }
     expect(visited).toBe(2); await expect(page.locator('.plan-validation')).toHaveCount(0);
+    const savedPath=join(await mkdtemp(join(tmpdir(),'storymap-migrated-')),'岡山城下_v5.0.smepkg');
+    await application.evaluate(approveSave,savedPath); await savedNativeDocument(application,savedPath,'save-as');
+    const saved=await PackageStore.open(new Blob([await readFile(savedPath)]));
+    expect((saved.manifest as any).fileInfo.format).toEqual({formatVersion:5,subsetVersion:0});
+    for(const facility of doc.facilities)if(facility.floorplanId)expect(await saved.floorplanBytes(facility.floorplanId)).toEqual(await store.floorplanBytes(facility.floorplanId));
     expect(await readFile(path)).toEqual(before);
   } finally { await application.evaluate(quitApp); await application.close(); }
 }
-test('製品版Workerでphase-12岡山城下の全間取りを検証して入退場する', nativeMigratedPackage);
+test('製品版Workerでphase-14岡山城下を検証し全間取りへの入退場と別名保存を行う', nativeMigratedPackage);
 
 /** アクティブウィンドウの閲覧用メニュー状態を読む。@param electron Electron API @returns 操作状態 */
 function viewerMenu({Menu}:typeof import('electron')):Record<string,boolean>{const menu=Menu.getApplicationMenu()!;const result:Record<string,boolean>={};for(const id of ['new','open','save','save-as','undo','redo','copy','paste','cut','select-all'])result[id]=!!menu.getMenuItemById(id)?.enabled;return result;}
@@ -744,14 +749,14 @@ async function nativeTracksWorkflow(): Promise<void> {
     await selectFacility(page, facility); await enterFloorplan(page); await page.locator('#stage').evaluate(/** 左上へ表示する。@param stage 領域 @returns なし */ (stage, margin) => stage.scrollTo(margin, margin), VIEW_MARGIN);
     await page.getByRole('button', { name: '軌道を描く', exact: true }).click(); await draw();
     saved = await savedNativeDocument(application, path); expect(saved.facilities[0].floorplan!.trackLines).toHaveLength(2);
-    const store = await PackageStore.open(new Blob([await readFile(path)])); expect((store.manifest as any).fileInfo.format).toEqual({ formatVersion: 4, subsetVersion: 0 });
+    const store = await PackageStore.open(new Blob([await readFile(path)])); expect((store.manifest as any).fileInfo.format).toEqual({ formatVersion: 5, subsetVersion: 0 });
     await page.screenshot({ path: 'test-results/desktop-tracks.png' });
-    await page.locator('#file').setInputFiles('migration/phase-12/岡山城下.smepkg'); await expect(page.locator('#map-name')).toContainText('岡山城下'); await expect(page.locator('#loading-dialog')).toBeHidden();
+    await page.locator('#file').setInputFiles('migration/phase-14/岡山城下_v5.0.smepkg'); await expect(page.locator('#map-name')).toContainText('岡山城下'); await expect(page.locator('#loading-dialog')).toBeHidden();
     /** 現在の画面で連続する2区間を描く。@param なし @returns 完了 */
     async function draw(): Promise<void> { for (const at of [{ x: 3.125, y: 3.125 }, { x: 7.125, y: 3.125 }, { x: 9.125, y: 5.125 }]) await page.locator('#map-canvas').click({ position: await canvasPoint(page, at) }); await page.keyboard.press('Enter'); }
   } finally { await application.evaluate(quitApp); await application.close(); }
 }
-test('製品アプリの地域・間取りで軌道描画とネイティブ保存・Phase.12読込', nativeTracksWorkflow);
+test('製品アプリの地域・間取りで軌道描画とネイティブ保存・Phase.14のv5.0読込', nativeTracksWorkflow);
 
 /** 指定画面を前面へ出す。@param application アプリ @param page 対象画面 @returns 完了 */
 async function focusPage(application: ElectronApplication, page: Page): Promise<void> {

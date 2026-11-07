@@ -1,3 +1,5 @@
+import { conversionPath, runConversionChain, type ConversionStep } from '../src/format-conv/pipeline.ts';
+import type { PackageDocuments } from '../src/features/persistence/package-schema.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir, mkdtemp, lstat, symlink } from 'node:fs/promises';
@@ -178,3 +180,42 @@ async function paletteAndVersion(): Promise<void> {
   const metadata = JSON.parse(await readFile(new URL('../src/format-conv/package.json', import.meta.url), 'utf8')) as { version: string }; assert.equal(metadata.version, CONVERTER_VERSION);
 }
 test('パレット雛形のインポートと変換アプリの版表示を確認する', paletteAndVersion);
+
+/** 架空の試験形式だけで直列変換・番号更新・元データ保護を確認する。@param なし @returns 検証完了 */
+async function sequentialSteps(): Promise<void> {
+  const source = { 'manifest.json': { fileInfo: { format: { formatVersion: 90, subsetVersion: 0 } } }, 'test.json': { value: 2 } }, before=structuredClone(source);
+  const trace:string[]=[], steps:ConversionStep[]=[
+    {from:{formatVersion:91,subsetVersion:0},to:{formatVersion:92,subsetVersion:0},convert:second},
+    {from:{formatVersion:90,subsetVersion:0},to:{formatVersion:91,subsetVersion:0},convert:first},
+  ];
+  const result=await runConversionChain(source,{formatVersion:92,subsetVersion:0},steps);
+  assert.deepEqual(trace,['first','second']); assert.equal(jsonObject(result['test.json']).value,9);
+  assert.deepEqual(readDataFormat(result['manifest.json']),{formatVersion:92,subsetVersion:0}); assert.deepEqual(source,before);
+  const unchanged=await runConversionChain(result,{formatVersion:92,subsetVersion:0},steps);
+  assert.deepEqual(unchanged,result);assert.notEqual(unchanged,result);assert.deepEqual(trace,['first','second']);
+  /** 1段目を実行する。@param files 作業用JSON @returns 完了 */
+  async function first(files:PackageDocuments):Promise<void>{assert.equal(readDataFormat(files['manifest.json']).formatVersion,90);trace.push('first');jsonObject(files['test.json']).value=(jsonObject(files['test.json']).value as number)+1;}
+  /** 2段目で1段目の結果と更新済み番号を使う。@param files 作業用JSON @returns なし */
+  function second(files:PackageDocuments):void{assert.equal(readDataFormat(files['manifest.json']).formatVersion,91);trace.push('second');jsonObject(files['test.json']).value=(jsonObject(files['test.json']).value as number)*3;}
+}
+test('試験専用の2段変換は登録順に依存せず順次実行し、元データを保持する',sequentialSteps);
+
+/** 途中失敗・経路欠落・不正な登録で後続処理を実行しないことを確認する。@param なし @returns 検証完了 */
+async function failedSteps():Promise<void>{
+  const source={'manifest.json':{fileInfo:{format:{formatVersion:90,subsetVersion:0}}},'test.json':{value:2}},before=structuredClone(source),trace:string[]=[];
+  const steps:ConversionStep[]=[
+    {from:{formatVersion:90,subsetVersion:0},to:{formatVersion:91,subsetVersion:0},convert:fail},
+    {from:{formatVersion:91,subsetVersion:0},to:{formatVersion:92,subsetVersion:0},convert:later},
+  ];
+  await assert.rejects(runConversionChain(source,{formatVersion:92,subsetVersion:0},steps),/v90.0 → v91.0.*試験エラー/);
+  assert.deepEqual(trace,['failed']);assert.deepEqual(source,before);trace.length=0;
+  await assert.rejects(runConversionChain(source,{formatVersion:93,subsetVersion:0},steps),/変換手順がありません/);assert.deepEqual(trace,[]);
+  assert.throws(/** 入力形式の分岐を拒否する。@param なし @returns 経路 */()=>conversionPath(steps[0].from,steps[1].to,[steps[0],steps[0]]),/重複/);
+  assert.throws(/** 後退する登録を拒否する。@param なし @returns 経路 */()=>conversionPath(steps[0].from,steps[1].to,[{...steps[0],to:steps[0].from}]),/新しい形式/);
+  assert.equal(conversionPath(steps[0].from,{formatVersion:90,subsetVersion:1},steps),null);
+  /** 作業用データ変更後に失敗する。@param files 作業用JSON @returns 完了 */
+  async function fail(files:PackageDocuments):Promise<void>{jsonObject(files['test.json']).value=99;trace.push('failed');throw new Error('試験エラー');}
+  /** 実行されてはいけない後続処理。@param files 作業用JSON @returns なし */
+  function later(files:PackageDocuments):void{trace.push('later');jsonObject(files['test.json']).value=100;}
+}
+test('変換途中の失敗・経路欠落・分岐・後退を拒否し、後続処理と元データを保護する',failedSteps);

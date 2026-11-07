@@ -9,7 +9,7 @@ import { projectJSON } from '../src/features/persistence/serialization.ts';
 import { splitPackage } from '../src/features/persistence/package-schema.ts';
 import { PackageZip } from '../src/features/persistence/package-zip.ts';
 import { encodePaletteSet } from '../src/features/palette/file.ts';
-import { inspectPackage, convertPackage, documentsBlob } from '../src/format-conv/conversion.ts';
+import { inspectPackage, convertPackage, documentsBlob, visitSavedFloors, jsonObject } from '../src/format-conv/conversion.ts';
 
 /** 実データと独立した、小さく再現可能な地域・間取りサンプルを作成する。@param なし @returns 保存用文書 */
 function sampleDocument() {
@@ -30,8 +30,8 @@ function sampleDocument() {
   const desk = makeObject('furniture', 2, 2, 4); desk.name = '机'; desk.paletteId = 'desk-brown'; plan.objects.push(desk);
   plan.pillars = [{ id: 'pillar', origin: point(28, 28, 4), width: 1, height: 1 }];
   registerRoom(plan, { x: 6, y: 6 }, '居間');
-  installConnection(plan, { id: 'up', kind: 'stairs', layoutVersion: 2, stairKind: 'steep', length: 2.5, width: 1, direction: 'right', sourceLevel: 1, target: 2, origin: { x: 4, y: 3 }, previousFloors: {} });
-  installConnection(plan, { id: 'down', kind: 'stairs', layoutVersion: 2, stairKind: 'steep', length: 2, width: .75, direction: 'right', sourceLevel: 1, target: 0, origin: { x: 4, y: 6 }, previousFloors: {} });
+  installConnection(plan, { id: 'up', kind: 'stairs', stairKind: 'steep', length: 2.5, width: 1, direction: 'right', sourceLevel: 1, target: 2, origin: { x: 4, y: 3 }, previousFloors: {} });
+  installConnection(plan, { id: 'down', kind: 'stairs', stairKind: 'steep', length: 2, width: .75, direction: 'right', sourceLevel: 1, target: 0, origin: { x: 4, y: 6 }, previousFloors: {} });
   const station = addFacility(doc, 10, 10, 'station'); station.name = '雛形駅';
   doc.trackLines = [{ id: 'track', start: point(42, 20, 4), end: point(46, 20, 4) }];
   doc.objectNames.furniture = ['机'];
@@ -64,6 +64,11 @@ async function writeSample(blob: Blob, version: string): Promise<void> {
 const doc = sampleDocument();
 const raw = stableIds(JSON.parse(projectJSON(doc))) as Record<string, unknown>;
 const files = splitPackage(raw, '2026-11-07T00:00:00.000Z', new Map([[(raw.facilities as { id: string }[])[0].id, '10000000-0000-4000-8000-000000000001']]));
+// 4.0の雛形は変換元の参照用に、旧識別項目を明示して作る。
+jsonObject(jsonObject(files['manifest.json']).fileInfo).format = { formatVersion: 4, subsetVersion: 0 };
+for (const [path, value] of Object.entries(files)) if (path.startsWith('floorplans/')) visitSavedFloors(jsonObject(value).floorplan, legacyMarkers);
+/** 雛形の4.0識別項目を付ける。@param floor 保存階 @returns なし */
+function legacyMarkers(floor: Record<string, unknown>): void { for (const value of floor.fixtures as unknown[]) jsonObject(value).fixtureVersion = 1; for (const value of floor.connections as unknown[] ?? []) jsonObject(value).layoutVersion = 2; }
 const v4 = await documentsBlob(files), inspected = await inspectPackage(v4, 'sample.smepkg');
 if (inspected.summary.status !== 'convertible') throw new Error(JSON.stringify(inspected.summary));
 const v5 = await convertPackage(inspected);

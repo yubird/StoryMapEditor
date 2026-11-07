@@ -9,8 +9,19 @@ import { createFloorplan } from '../src/features/floorplan/document.ts';
 import { selectStructure } from '../src/features/floorplan/structure-selection.ts';
 import { installConnection } from '../src/features/floorplan/levels.ts';
 import { key, point } from '../src/utils/grid.ts';
+import { floorAt } from '../src/features/floorplan/floors.ts';
+import { connectionCells } from '../src/features/floorplan/levels.ts';
+import type { Floorplan,LevelConnection } from '../src/features/floorplan/model.ts';
 import type { MapDocument } from '../src/models/map.ts';
 
+/** 現行配置の試験用梯子に親壁と接地床を用意して設置する。@param root 1階 @param c 梯子 @returns なし */
+function installLadder(root:Floorplan,c:LevelConnection):void{
+ const plan=floorAt(root,c.sourceLevel)!,n=root.division;
+ c.parentWallId='mount-'+c.id;
+ plan.walls.push({id:c.parentWallId,kind:'wall',start:point(c.origin.x*n,c.origin.y*n,n),end:point((c.origin.x+c.width)*n,c.origin.y*n,n)});
+ for(const at of connectionCells(c,n))plan.floors[at]??='wood';
+ installConnection(root,c);
+}
 /** 地下接続を試す1階を作る。@param built 床を作るか @returns 文書 */
 function documentWithPlan(built = true): MapDocument {
   const doc = createDocument(), facility = addFacility(doc, 2, 2), plan = createFloorplan(doc, facility, false); facility.floorplan = plan; plan.entrances = [];
@@ -56,8 +67,8 @@ async function chooseBuildingLevelDeletion(page:Page,x:number,y:number):Promise<
 /** 複数上層の事故防止と一層の確認・取消・履歴を検証する。@param fixture 画面 @returns 完了 */
 async function deletionSafety({ page }: { page: Page }): Promise<void> {
   const doc = documentWithPlan(), root = doc.facilities[0].floorplan!;
-  installConnection(root, { id: 'first', kind: 'ladder', stairKind: 'standard', direction: 'bottom', target: 2, sourceLevel: 1, width: 1, origin: { x: 5, y: 5 }, previousFloors: {} });
-  root.upperFloors![0].floors['24,20'] = 'wood'; installConnection(root, { id: 'second', kind: 'ladder', stairKind: 'standard', direction: 'bottom', sourceLevel: 2, target: 3, width: 1, origin: { x: 6, y: 5 }, previousFloors: {} }); root.buildings=[{id:'main',name:'本館',subtitle:'',anchor:{x:20,y:20},label:{x:20,y:20},fontSize:12,needsReview:false,selection:selectStructure(root,1,{x:20,y:20})!}]; await open(page, doc);
+  installLadder(root, { id: 'first', kind: 'ladder', stairKind: 'standard', direction: 'bottom', target: 2, sourceLevel: 1, width: 1, origin: { x: 5, y: 5 }, previousFloors: {} });
+  root.upperFloors![0].floors['24,20'] = 'wood'; installLadder(root, { id: 'second', kind: 'ladder', stairKind: 'standard', direction: 'bottom', sourceLevel: 2, target: 3, width: 1, origin: { x: 6, y: 5 }, previousFloors: {} }); root.buildings=[{id:'main',name:'本館',subtitle:'',anchor:{x:20,y:20},label:{x:20,y:20},fontSize:12,needsReview:false,selection:selectStructure(root,1,{x:20,y:20})!}]; await open(page, doc);
   await clickCell(page, 5, 5); await page.getByRole('button', { name: '接続を撤去' }).click(); await expect(page.locator('#toast')).toContainText('先に上の階を削除'); expect(await saved(page)).toEqual(doc); await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByRole('button', { name: '2階', exact: true }).click(); await chooseBuildingLevelDeletion(page,5,5); await expect(page.locator('#toast')).toContainText('先に上の階'); expect(await saved(page)).toEqual(doc);
   await page.getByRole('button', { name: '3階', exact: true }).click(); await chooseBuildingLevelDeletion(page,6,5); await page.getByRole('dialog').getByRole('button', { name: 'この階の構造を削除', exact: true }).click(); const twoFloors = await saved(page); expect(twoFloors.facilities[0].floorplan!.upperFloors).toHaveLength(1);
@@ -81,7 +92,7 @@ test('床なし間取りで名称範囲・ブラシ併用更新・上層独立�
 
 /** 上層建築・部屋解除時の名称保持と地下の床なし名称を確認する。@param fixture 画面 @returns 完了 */
 async function upperRoomsAndBasementNames({ page }: { page: Page }): Promise<void> {
-  const doc = documentWithPlan(), root = doc.facilities[0].floorplan!; installConnection(root, { id: 'upper', kind: 'ladder', stairKind: 'standard', direction: 'bottom', target: 2, sourceLevel: 1, width: 1, origin: { x: 8, y: 5 }, previousFloors: {} }); installConnection(root, { id: 'basement', kind: 'ladder', stairKind: 'standard', direction: 'bottom', target: 0, sourceLevel: 1, width: 1, origin: { x: 10, y: 5 }, previousFloors: {} }); await open(page, doc); await page.getByRole('button', { name: '2階', exact: true }).click();
+  const doc = documentWithPlan(), root = doc.facilities[0].floorplan!; installLadder(root, { id: 'upper', kind: 'ladder', stairKind: 'standard', direction: 'bottom', target: 2, sourceLevel: 1, width: 1, origin: { x: 8, y: 5 }, previousFloors: {} }); installLadder(root, { id: 'basement', kind: 'ladder', stairKind: 'standard', direction: 'bottom', target: 0, sourceLevel: 1, width: 1, origin: { x: 10, y: 5 }, previousFloors: {} }); await open(page, doc); await page.getByRole('button', { name: '2階', exact: true }).click();
   await expect(page.locator('[data-action^="plan-level-"]')).toHaveText(['2階', '1階', '地下1階']);
   await page.getByRole('button', { name: '壁を描く', exact: true }).click(); for (const [a, b] of [[[3, 3], [6, 3]], [[6, 3], [6, 6]], [[6, 6], [3, 6]], [[3, 6], [3, 3]]] as Array<[[number, number], [number, number]]>) await drag(page, a, b);
   await page.getByRole('button', { name: '窓を置く', exact: true }).click(); await drag(page, [3.5, 3], [4.5, 3]); await page.getByRole('button', { name: '部屋を設定', exact: true }).click(); await clickCell(page, 4, 4); await page.getByRole('button',{name:'部屋として登録',exact:true}).click(); await page.getByLabel('部屋名', { exact: true }).fill('上階の部屋'); await page.getByRole('dialog').getByRole('button', { name: '確定' }).click(); await expect(page.locator('#selection-info')).toContainText('9㎡'); await expect(page.locator('#selection-info')).toContainText('江戸間'); await expect(page.locator('#selection-info')).toContainText('京間');
@@ -95,8 +106,8 @@ test('上層の窓・床なし部屋の面積・壁削除の確認解除と注�
 async function walkableByLevel({ page }: { page: Page }): Promise<void> {
   const doc = documentWithPlan(false), root = doc.facilities[0].floorplan!;
   root.floors['32,20'] = 'wood'; root.floors['40,20'] = 'wood';
-  installConnection(root, { id: 'upper', kind: 'ladder', stairKind: 'standard', direction: 'bottom', target: 2, sourceLevel: 1, width: 1, origin: { x: 8, y: 5 }, previousFloors: {} });
-  installConnection(root, { id: 'basement', kind: 'ladder', stairKind: 'standard', direction: 'bottom', target: 0, sourceLevel: 1, width: 1, origin: { x: 10, y: 5 }, previousFloors: {} }); await open(page, doc);
+  installLadder(root, { id: 'upper', kind: 'ladder', stairKind: 'standard', direction: 'bottom', target: 2, sourceLevel: 1, width: 1, origin: { x: 8, y: 5 }, previousFloors: {} });
+  installLadder(root, { id: 'basement', kind: 'ladder', stairKind: 'standard', direction: 'bottom', target: 0, sourceLevel: 1, width: 1, origin: { x: 10, y: 5 }, previousFloors: {} }); await open(page, doc);
   await page.getByRole('button', { name: '通行可能域を設定', exact: true }).click(); await clickCell(page, 3, 3); await clickCell(page, 10, 5); let plan = (await saved(page)).facilities[0].floorplan!; expect(plan.walkable).toContain('12,12'); expect(plan.walkable).toContain('40,20'); expect(plan.floors['12,12']).toBeUndefined();
   await page.getByRole('button', { name: '地下1階', exact: true }).click(); await page.getByRole('button', { name: '通行可能域を設定', exact: true }).click(); await clickCell(page, 10, 5); await clickCell(page, 3, 3); plan = (await saved(page)).facilities[0].floorplan!; expect(plan.basement!.walkable).toHaveLength(16); expect(plan.basement!.floors).toEqual({}); expect(plan.basement!.walkable).not.toContain('12,12');
   await page.getByRole('button', { name: '2階', exact: true }).click(); await page.getByRole('button', { name: '通行可能域を設定', exact: true }).click(); await clickCell(page, 4, 4); await expect(page.locator('#toast')).toContainText('床材がある場所'); await clickCell(page, 8, 5); expect((await saved(page)).facilities[0].floorplan!.upperFloors![0].walkable).toEqual([]);

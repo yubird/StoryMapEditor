@@ -11,5 +11,5 @@ async function includeNotices({ buildPath }) {
   const path = join(buildPath, 'licenses'); await mkdir(path, { recursive: true });
   await writeFile(join(path, 'electron.txt'), notices.electron); await writeFile(join(path, 'chromium.html'), notices.chromium);
 }
-const paths = await packager({ dir: 'dist-format-conv', name: 'StoryMapFormatConv', platform: 'darwin', arch: 'arm64', out: 'release', overwrite: true, appBundleId: 'jp.yubird.storymapformatconv', icon: 'src/assets/app-icon.icns', afterExtract: [readNotices], afterCopy: [includeNotices] });
+const paths = await packager({ dir: 'dist-format-conv', name: 'StoryMapConv', platform: 'darwin', arch: 'arm64', out: 'release', overwrite: true, appBundleId: 'jp.yubird.storymapformatconv', icon: 'src/assets/app-icon.icns', afterExtract: [readNotices], afterCopy: [includeNotices] });
 for (const path of paths) console.log(`アプリ出力: ${path}`);
