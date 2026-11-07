@@ -64,4 +64,8 @@ UIテストはmacOSのGoogle Chromeを使用する。`npm run dev` は開発・U
 | [開発履歴](docs/history/README.md) | 当時のPhase計画・完了記録・性能調査 |
 | [移行資料](docs/migration/README.md) | データ移行の仕様・進捗・完了実績 |
 
-Phase.8（地域マップ移行）・Phase.9（間取り移行）・Phase.10（セーブデータ形式と読み込み改善）・Phase.11（閲覧専用表示・計測・柱と建具のコピー）・Phase.12（地域マップ・間取りの軌道表現）は完了済み。Phase.13（メニュー改善）も完了済み。Phase.14は保存形式の互換性と変換を計画中（[完了記録](docs/history/roadmap.md#phase13メニュー改善)、[計画](docs/plans/roadmap.md#phase14保存形式の互換性と変換計画中)）。現行セーブは利用者が編集した `migration/phase-12/` の `.smepkg`。`migration/phase-10/` は旧データと目視用PNGとして保持する。Phase.8の `output/` は比較用に保持し、現行編集データとして上書きしない。過去のPhase文書の操作説明を現仕様として扱わない。
+Phase.14の確認用変換アプリは `npm run format-conv:package` で `release/StoryMapFormatConv-darwin-arm64/StoryMapFormatConv.app` に出力する。開発起動は `npm run format-conv:start`。現段階では `4.0 → 5.0` の変換を確認できるが、本体はまだ `4.0` のみ対応する。実装範囲とエラー除去の単位は[保存・読み込み仕様](docs/specs/persistence.md#storymapformatconvphase14の確認用実装)を参照する。
+
+雛形は `formats/` に置く。`node --experimental-strip-types scripts/generate-format-samples.mts` で再生成する。変換の単体テストは `node --experimental-strip-types --test tests/format-conv.test.ts`、両ビルドの画面テストは変換アプリを出力した後に `npm run test:format-conv` で実行する。管理中5件の読み取り専用変換比較は `node --experimental-strip-types scripts/verify-format-conv-managed.mts` で実行する。
+
+Phase.8（地域マップ移行）・Phase.9（間取り移行）・Phase.10（セーブデータ形式と読み込み改善）・Phase.11（閲覧専用表示・計測・柱と建具のコピー）・Phase.12（地域マップ・間取りの軌道表現）は完了済み。Phase.13（メニュー改善）も完了済み。Phase.14は保存形式の互換性と変換を実装中（[完了記録](docs/history/roadmap.md#phase13メニュー改善)、[計画](docs/plans/roadmap.md#phase14保存形式の互換性と変換実装中)）。現行セーブは利用者が編集した `migration/phase-12/` の `.smepkg`。`migration/phase-10/` は旧データと目視用PNGとして保持する。Phase.8の `output/` は比較用に保持し、現行編集データとして上書きしない。過去のPhase文書の操作説明を現仕様として扱わない。

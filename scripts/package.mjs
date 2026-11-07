@@ -38,7 +38,7 @@ async function includeRuntimeNotices({ buildPath, electronVersion }) {
 
 const paths = await packager({
   dir: '.', name: 'StoryMapEditor', platform: 'darwin', arch: 'arm64', out: 'release', overwrite: true,
-  ignore: /^\/(src|tests|docs|release|scripts|benchmarks|migration|output)(\/|$)/,
+  ignore: /^\/(src|tests|docs|formats|dist-format-conv|release|scripts|benchmarks|migration|output)(\/|$)/,
   appBundleId: 'jp.yubird.storymapeditor', icon: 'src/assets/app-icon.icns', extraResource: ['src/assets/app-icon.png'],
   afterExtract: [readRuntimeNotices, trimRuntimeLocales], afterCopy: [includeRuntimeNotices],
 });

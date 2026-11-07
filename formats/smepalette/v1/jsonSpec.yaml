@@ -1,0 +1,22 @@
+purpose: 単独パレットファイルの人向け項目説明。JSON Schemaではない。
+container: UTF-8のJSON。ZIP圧縮しない。
+maxBytes: 131072
+fields:
+  format: {type: string, required: true, value: StoryMapEditorPalette, description: パレット専用ファイルの識別子}
+  version: {type: integer, required: true, value: 1, description: 単独パレットの形式番号。.smepkgの番号とは独立}
+  palettes:
+    required: true
+    fields:
+      map: {type: array, required: true, items: paletteColor, description: 地域用の1〜20色。先頭は標準色}
+      floorplan: {type: array, required: true, items: paletteColor, description: 間取り用の1〜20色。先頭は標準色}
+definitions:
+  paletteColor:
+    fields:
+      id: {type: string, required: true, description: 同モード内で一意の色ID。1〜100文字}
+      name: {type: string, required: true, description: 空白だけでない色名。300文字以下}
+      color: {type: string, required: true, example: '#86ab70', description: 6桁RGBの16進色}
+behavior:
+  import: 両モードのパレットを置換する。アプリの一覧画面で確定するまで仮変更とする。
+  export: セット名は保存せずファイル名で管理する。現在の一覧画面の未確定内容も含める。
+  futureCompatibility: 旧版対応は本体に実装する方針。現時点の受理はversion 1のみ。
+  sample: sample.smepaletteはそのままインポートできる開発用サンプル。

@@ -1,0 +1,261 @@
+status: Phase.14の変換アプリで出力・検証。本体対応は次の実装段階。
+purpose: 人が読む項目説明。refはこのファイル内のdefinitionsを参照し、JSON Schemaではない。
+format: {formatVersion: 5, subsetVersion: 0}
+notation:
+  required: trueは必須、falseは任意。条件付きはconditionを参照。
+  coordinates: 基準セルと分割セルを区別する。地域は1基準セル8m、間取りは1m、分割数は4。
+  validation: 型だけでなく範囲・参照・重複・配置条件も検証する。詳細な許容値は記載した実装を参照。
+files:
+  manifest.json:
+    description: パッケージの目録
+    fields:
+      fileInfo:
+        required: true
+        fields:
+          format:
+            required: true
+            fields:
+              formatVersion: {type: integer, required: true, description: 保存構造の世代, value: 5}
+              subsetVersion: {type: integer, required: true, description: 同じ世代内の追加要素の版, value: 0}
+          savedTimestamp: {type: string, required: false, description: 保存時に出力するISO形式の日時。現行読込では必須検証しない}
+      region: {type: string, required: true, value: region.json, description: 地域JSONへの参照}
+      palettes: {type: string, required: true, value: palettes.json, description: パレットJSONへの参照}
+      floorplans: {type: array, required: true, items: UUID v4文字列, description: 間取りID一覧。重複不可}
+      furnitureNames: {type: object, required: true, values: 家具名の重複しない文字列配列, description: 間取りUUIDから家具名索引への対応。全間取りの索引を必須とする}
+      floorplanPalettes: {type: object, required: false, values: palettes, description: 未表示の間取りが保存元で参照したパレットを間取りUUID別に保持}
+  region.json:
+    description: 地域マップ。施設に間取り本体を埋め込まない
+    fields:
+      mapInfo:
+        required: true
+        fields:
+          name: {type: string, required: true, description: 地域名}
+          cols: {type: integer, required: true, description: 基準セルの列数。範囲はsrc/features/map/limits.ts}
+          rows: {type: integer, required: true, description: 基準セルの行数。範囲はsrc/features/map/limits.ts}
+          cellMeters: {type: number, required: true, value: 8, description: 基準セル1辺のメートル数}
+          division: {type: integer, required: true, value: 4, description: 基準セル1辺の分割数}
+          north: {type: string, required: true, values: [top, right, bottom, left], description: 北の方向}
+      viewport:
+        required: false
+        description: 地域の表示位置。間取りの表示位置は保存しない
+        fields:
+          zoom: {type: number, description: 表示倍率}
+          left: {type: number, description: 左のスクロール位置}
+          top: {type: number, description: 上のスクロール位置}
+      objectNames:
+        required: true
+        fields:
+          furniture: {type: array, required: true, items: string, description: 家具名一覧}
+          landscape: {type: array, required: true, items: string, description: 景観名一覧}
+      drawingData:
+        required: true
+        fields:
+          paint: {type: object, required: true, keys: cellKey, values: paint, description: 分割セルごとの地形}
+          stairs: {type: object, required: true, keys: cellKey, values: [horizontal, vertical], description: 地形の上に描く段差}
+          trackLines: {type: array, required: true, items: track, description: 軌道線分}
+          facilities: {type: array, required: true, items: facility, description: 施設と駅}
+          labels: {type: array, required: true, items: nameRange, description: 名称範囲}
+          directions: {type: array, required: false, items: direction, description: 行き先}
+  palettes.json: {ref: palettes, required: true, description: 単独.smepaletteのformatやversionは含まない}
+  'floorplans/{UUID}.json':
+    condition: manifest.floorplansに列挙された各UUIDにつき1ファイル
+    fields:
+      id: {type: string, required: true, description: ファイル名と同一の間取りUUID}
+      facilityId: {type: string, required: true, description: 地域の所属施設ID}
+      floorplan: {ref: floor, required: true, description: 1階と子階層を含む間取り}
+definitions:
+  gridPoint:
+    description: 基準セル座標とセル内オフセット。適用先により負値・境界・小数の可否が異なる
+    fields:
+      X: {type: integer, required: true, description: 基準列}
+      Y: {type: integer, required: true, description: 基準行}
+      SX: {type: number, required: true, description: セル内の分割X座標。形状・軌道は整数、表示点は小数可}
+      SY: {type: number, required: true, description: セル内の分割Y座標。形状・軌道は整数、表示点は小数可}
+  cellKey: {type: string, example: '8,12', description: 分割セルのxとyをカンマで結ぶ。相対形状では負値も使用}
+  paint: {type: string, values: [road, street, water, forest, earth, stone, gravel], description: 地形素材}
+  palettes:
+    fields:
+      map: {type: array, required: true, items: paletteColor, description: 地域用。1〜20色、先頭は標準色}
+      floorplan: {type: array, required: true, items: paletteColor, description: 間取り用。1〜20色、先頭は標準色}
+  paletteColor:
+    fields:
+      id: {type: string, required: true, description: 同モード内で一意の色ID。1〜100文字}
+      name: {type: string, required: true, description: 空白だけでない色名。300文字以下}
+      color: {type: string, required: true, example: '#86ab70', description: 6桁RGBの16進色}
+  facility:
+    fields:
+      id: {type: string, required: true, description: 施設または駅のID}
+      kind: {type: string, required: true, values: [facility, station], description: 配置種類}
+      name: {type: string, required: true, description: 表示名}
+      subtitle: {type: string, required: false, description: 副題}
+      writing: {type: string, required: false, values: [horizontal, vertical], description: 文字方向}
+      origin: {ref: gridPoint, required: true, description: 形状の基準点}
+      cells: {type: array, required: true, items: cellKey, description: origin相対の占有形状}
+      appeared: {type: boolean, required: true, description: 登場済みの表示状態}
+      label: {ref: gridPoint, required: true, description: 名称の絶対位置}
+      fontSize: {type: integer, required: true, description: 名称文字サイズ}
+      paletteId: {type: string, required: false, description: 所属モードのパレットID}
+      entrances: {type: array, required: true, items: facilityEntrance, description: 0〜4個の出入り口。間取り駅は空に正規化}
+      floorplanId: {type: string, required: false, description: 地域施設からの間取りUUID参照。間取り駅は持たない}
+  facilityEntrance:
+    fields:
+      side: {type: string, required: true, values: [top, right, bottom, left], description: 施設の辺}
+      x: {type: number, required: true, description: 出入り口の基準セルX座標。境界上の半刻み}
+      y: {type: number, required: true, description: 出入り口の基準セルY座標。境界上の半刻み}
+      automatic: {type: boolean, required: true, description: 自動配置か。先頭だけtrueを許す}
+  track:
+    fields:
+      id: {type: string, required: true, description: 線分ID}
+      start: {ref: gridPoint, required: true, description: 始点の整数分割セル。描画はセル中央}
+      end: {ref: gridPoint, required: true, description: 終点の整数分割セル。描画はセル中央}
+      startConnection: {ref: trackConnection, required: false, description: 始点の接続先}
+      endConnection: {ref: trackConnection, required: false, description: 終点の接続先}
+  trackConnection: {type: object, description: trackId・stationId・facilityIdのいずれか一つに接続先IDを持つ}
+  nameRange:
+    fields:
+      id: {type: string, required: true, description: 名称範囲ID}
+      name: {type: string, required: true, description: 名称}
+      cells: {type: array, required: true, items: cellKey, description: 絶対分割セルの範囲}
+      label: {ref: gridPoint, required: true, description: 名称の表示位置}
+      fontSize: {type: integer, required: true, description: 文字サイズ}
+      subtitle: {type: string, required: false, description: 副題}
+      writing: {type: string, required: false, values: [horizontal, vertical], description: 文字方向}
+      paletteId: {type: string, required: false, description: パレット参照}
+      showRange: {type: boolean, required: false, description: 範囲を常時表示するか}
+      translucent: {type: boolean, required: false, description: 範囲を半透明表示するか}
+  direction:
+    fields:
+      id: {type: string, required: true, description: 行き先ID}
+      name: {type: string, required: true, description: 行き先名}
+      position: {ref: gridPoint, required: true, description: 表示位置}
+      warning: {type: boolean, required: true, description: 要確認状態。読み込み時に接続から更新}
+      showLabel: {type: boolean, required: false, description: 名称を常時表示するか}
+      fontSize: {type: integer, required: false, description: 名称文字サイズ}
+      labelSide: {type: string, required: false, values: [top, right, bottom, left], description: 名称の表示側}
+      writing: {type: string, required: false, values: [horizontal, vertical], description: 文字方向}
+  floor:
+    fields:
+      id: {type: string, required: true, description: 階モデルID。間取りファイルUUIDとは別}
+      floorId: {type: integer, required: true, description: 地下1階は0、地上階は階番号}
+      level: {type: string, required: true, example: 1階, description: 階名。floorIdと一致}
+      cellMeters: {type: number, required: true, value: 1, description: 基準セルの辺長m}
+      cols: {type: integer, required: true, description: 基準セルの列数。範囲はfloorplan/limits.ts}
+      rows: {type: integer, required: true, description: 基準セルの行数。範囲はfloorplan/limits.ts}
+      division: {type: integer, required: true, value: 4, description: 基準セル1辺の分割数}
+      inherited: {type: boolean, required: true, description: 階の継承状態}
+      site: {type: array, required: true, items: cellKey, description: 敷地範囲}
+      walkable: {type: array, required: true, items: cellKey, description: 通行可能範囲}
+      paint: {type: object, required: true, keys: cellKey, values: paint, description: 地形}
+      stairs: {type: object, required: false, keys: cellKey, values: [horizontal, vertical], description: 1階地形の段差。省略はなし}
+      trackLines: {type: array, required: true, items: track, description: 軌道線分}
+      floors: {type: object, required: true, keys: cellKey, values: [wood, tatami, earth, stone, hole], description: 通常床と階層接続の穴}
+      stations: {type: array, required: true, items: facility, description: 間取り内の駅}
+      objects: {type: array, required: true, items: placedObject, description: 家具と景観}
+      rooms: {type: array, required: true, items: room, description: 登録部屋}
+      walls: {type: array, required: true, items: wall, description: 壁と柵}
+      fixtures: {type: array, required: true, items: fixture, description: 戸と窓}
+      entrances: {type: array, required: true, items: planEntrance, description: 間取りの出入り口}
+      pillars: {type: array, required: false, items: pillar, description: 柱。省略はなし}
+      labels: {type: array, required: false, items: nameRange, description: 名称範囲。省略はなし}
+      connections: {type: array, required: false, items: levelConnection, description: 1階だけに全階の接続を保持}
+      basement: {ref: floor, required: false, description: 地下1階。1階だけに保持}
+      upperFloors: {type: array, required: false, items: floor, description: 上層階。1階だけに保持}
+      buildings: {type: array, required: false, items: building, description: 建物登録。1階だけに保持}
+  placedObject:
+    fields:
+      id: {type: string, required: true, description: 設置物ID}
+      kind: {type: string, required: true, values: [furniture, landscape], description: 家具または景観}
+      name: {type: string, required: true, description: 名称}
+      writing: {type: string, required: true, values: [horizontal, vertical], description: 文字方向}
+      origin: {ref: gridPoint, required: true, description: 絶対位置の原点}
+      cells: {type: array, required: true, items: cellKey, description: 原点相対の形状}
+      label: {ref: gridPoint, required: true, description: 原点相対の名称位置。符号付き座標}
+      labelSpace: {type: string, required: true, value: local, description: 名称座標の基準。世代番号ではなく意味を持つ属性}
+      fontSize: {type: integer, required: true, description: 文字サイズ}
+      appearance:
+        required: true
+        fields:
+          type: {type: string, required: true, value: cellShape, description: セル形状の外観}
+          paletteId: {type: string, required: true, description: 間取り用パレット参照}
+  wall:
+    fields:
+      id: {type: string, required: true, description: 壁ID}
+      kind: {type: string, required: true, values: [wall, fence], description: 壁または柵}
+      start: {ref: gridPoint, required: true, description: 始点の境界座標}
+      end: {ref: gridPoint, required: true, description: 終点の境界座標}
+  fixture:
+    fields:
+      id: {type: string, required: true, description: 建具ID}
+      parentId: {type: string, required: true, description: 親の壁ID}
+      kind: {type: string, required: true, values: [door, window], description: 戸または窓}
+      start: {ref: gridPoint, required: true, description: 親壁の始点からの相対始点}
+      end: {ref: gridPoint, required: true, description: 親壁の始点からの相対終点}
+      materialId: {type: string, required: true, description: 素材ID。floorplan/materials.tsの定義}
+      material: {type: string, required: true, description: 素材名}
+      transparency: {type: number, required: true, description: 透過設定。0〜1}
+      waistHeightCm: {type: number, required: false, description: 腰高cm。建具種類に応じた必須条件はmaterials.ts}
+      sillHeightCm: {type: number, required: false, description: 窓下端cm。種類別に検証}
+      openingHeightCm: {type: number, required: false, description: 開口高cm。種類別に検証}
+      shutters: {type: boolean, required: false, description: 雨戸。種類別に検証}
+  room:
+    fields:
+      id: {type: string, required: true, description: 部屋ID}
+      name: {type: string, required: true, description: 部屋名}
+      cells: {type: array, required: true, items: cellKey, description: 確定済み部屋範囲}
+      label: {ref: gridPoint, required: false, description: 名称位置。省略時は保存正規化で確定}
+      fontSize: {type: integer, required: false, description: 文字サイズ}
+      subtitle: {type: string, required: false, description: 副題}
+      writing: {type: string, required: false, values: [horizontal, vertical], description: 文字方向}
+  pillar:
+    fields:
+      id: {type: string, required: true, description: 柱ID}
+      origin: {ref: gridPoint, required: true, description: 柱の絶対原点}
+      width: {type: number, required: true, description: 横幅。分割セル単位}
+      height: {type: number, required: true, description: 縦幅。分割セル単位}
+  planEntrance:
+    fields:
+      id: {type: string, required: true, description: 間取り出入り口ID}
+      number: {type: integer, required: true, description: 出入り口番号1〜4}
+      side: {type: string, required: true, values: [top, right, bottom, left], description: 辺}
+      order: {type: integer, required: true, description: 辺に沿った順序0〜3}
+      x: {type: number|null, required: true, description: 基準セルのX座標。未配置はnull}
+      y: {type: number|null, required: true, description: 基準セルのY座標。未配置はnull}
+  levelConnection:
+    fields:
+      id: {type: string, required: true, description: 接続ID}
+      kind: {type: string, required: true, values: [stairs, ladder], description: 階段または梯子}
+      stairKind: {type: string, required: true, values: [standard, steep], description: 標準または急。長さ省略時の既定値にも使用}
+      length: {type: number, required: false, description: 階段の長さm。2〜3m。省略時は種類から2mまたは3m}
+      width: {type: number, required: true, description: 幅m。分割刻み。梯子最大1m、階段最大2m}
+      direction: {type: string, required: true, values: [top, right, bottom, left], description: 接続の向き}
+      sourceLevel: {type: integer, required: true, description: 設置元の階番号}
+      target: {type: integer, required: true, description: 隣接する設置先の階番号}
+      origin: {type: object, required: true, fields: {x: 基準セルX座標, y: 基準セルY座標}, description: 設置原点}
+      parentWallId: {type: string, required: false, description: 梯子が付く設置元の壁ID}
+      generatedWallId: {type: string, required: false, description: 接続先に自動生成した壁ID}
+      previousFloors: {type: object, required: false, keys: cellKey, description: 接続削除時に復元する床。復元時は接続設置により再構成}
+  building:
+    fields:
+      id: {type: string, required: true, description: 建物ID}
+      name: {type: string, required: true, description: 建物名}
+      subtitle: {type: string, required: true, description: 副題}
+      anchor: {type: object, required: true, fields: {x: 分割セルX座標, y: 分割セルY座標}, description: 1階の検出基準位置}
+      anchorWallId: {type: string, required: false, description: 基準壁ID}
+      label: {type: object, required: true, fields: {x: 分割セルX座標, y: 分割セルY座標}, description: 名称位置}
+      fontSize: {type: number, required: true, description: 文字サイズ4〜72}
+      needsReview: {type: boolean, required: true, description: 範囲の再確認が必要か}
+      selection:
+        required: true
+        fields:
+          count: {type: integer, required: true, description: 構造要素の数}
+          connections: {type: array, required: true, items: string, description: 接続ID一覧}
+          levels: {type: object, required: true, keys: 階番号, values: buildingLevel, description: 確認済みの階別範囲}
+  buildingLevel:
+    fields:
+      floors: {type: array, required: true, items: cellKey, description: 床範囲}
+      site: {type: array, required: true, items: cellKey, description: 敷地範囲}
+      walls: {type: array, required: true, items: string, description: 壁ID}
+      objects: {type: array, required: true, items: string, description: 家具・景観ID}
+      pillars: {type: array, required: true, items: string, description: 柱ID}
+      rooms: {type: array, required: true, items: string, description: 部屋ID}
+      labels: {type: array, required: true, items: string, description: 名称範囲ID}

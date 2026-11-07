@@ -58,9 +58,15 @@ export function packageMapDocument(store: PackageStore): MapDocument {
 /** 保存元の一つの間取りを展開・検証し、現在のパレットに合わせる。@param doc 地域文書 @param facility 所属施設 @param store 保存元 @param validated Workerによる全体検証が成功済みか @returns 全階を含む間取り */
 export async function loadPackageFloorplan(doc: MapDocument, facility: Facility, store: PackageStore, validated = false): Promise<Floorplan> {
   if (!facility.floorplanId) throw new Error('間取り ID がありません。');
-  const saved = object(await store.floorplan(facility.floorplanId, facility.id)), raw = unpackFloor(saved.floorplan);
+  const saved = object(await store.floorplan(facility.floorplanId, facility.id));
+  return restorePackageFloorplan(doc, saved.floorplan, store.palettesFor(facility.floorplanId), validated);
+}
+
+/** 保存済み間取りを、保存元パレットと現在の地域パレットを考慮して復元する。@param doc 地域文書 @param value 全階を含む保存間取り @param sourcePalettes 保存元パレット @param validated 配置検証を省略するか @returns 復元した全階の間取り */
+export function restorePackageFloorplan(doc: MapDocument, value: unknown, sourcePalettes: unknown, validated = false): Floorplan {
+  const raw = unpackFloor(structuredClone(value));
   const current = new Set<string>(); for (const entry of doc.palettes.floorplan) current.add(entry.id);
-  const source = object(store.palettesFor(facility.floorplanId)), original = new Set<string>();
+  const source = object(sourcePalettes), original = new Set<string>();
   if (!Array.isArray(source.floorplan)) throw new Error('保存元のパレットが不正です。');
   for (const entry of source.floorplan) { const color = object(entry); if (typeof color.id === 'string') original.add(color.id); }
   repairPalette(raw);

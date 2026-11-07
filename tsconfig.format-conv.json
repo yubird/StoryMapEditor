@@ -1,0 +1,10 @@
+{
+  "compilerOptions": {
+    "target": "ES2022", "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "NodeNext", "moduleResolution": "NodeNext", "strict": true,
+    "skipLibCheck": true, "rewriteRelativeImportExtensions": true,
+    "outDir": "dist-format-conv/code", "rootDir": "src",
+    "types": ["node", "vite/client"]
+  },
+  "include": ["src/format-conv/desktop", "src/app/env.d.ts"]
+}

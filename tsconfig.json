@@ -5,5 +5,5 @@
     "noEmit": true, "allowImportingTsExtensions": true, "skipLibCheck": true,
     "types": ["node", "vite/client"]
   },
-  "include": ["src/app", "src/features", "src/models", "src/utils", "tests"]
+  "include": ["src/app", "src/features", "src/models", "src/utils", "src/format-conv/*.ts", "tests"]
 }

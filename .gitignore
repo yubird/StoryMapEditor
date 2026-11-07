@@ -1,6 +1,7 @@
 node_modules/
 dist/
 dist-desktop/
+dist-format-conv/
 release/
 .DS_Store
 test-results/
@@ -16,3 +17,6 @@ output/
 /migration/**/*.png
 *.zip
 *.app
+
+# 版ごとの開発用雛形は管理対象とする
+!formats/**/*.smepalette
