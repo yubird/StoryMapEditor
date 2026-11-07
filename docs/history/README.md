@@ -1,13 +1,24 @@
-# 開発履歴・調査実績
+# 開発・移行履歴
 
-当時の計画・完了実績・計測結果を保持する。現在の機能仕様は[仕様一覧](../specs/README.md)を参照する。
+文書種別：開発・検討の履歴。当時の計画・判断、開発・移行・形式変換の完了実績、廃止した設計と性能調査の結論を保持する。本文の「現行」「今後」は各記録時点の意味であり、現在の仕様や着手指示として扱わない。現在の機能仕様は[仕様一覧](../specs/README.md)を参照する。
 
-Phase.8とPhase.9のデータ移行は[移行資料](../migration/roadmap.md)に記録する。Phase.10のセーブデータ形式・読み込み改善とPhase.11の閲覧専用表示・計測・コピーとPhase.12の軌道表現、Phase.13のメニュー改善とPhase.14の保存形式の互換性と変換の実装実績は[開発フェーズ記録](roadmap.md)に記録する。Phase.8〜14は完了済み。次のPhaseは未指定。
+今後の性能計測で生成するデータ・画像などは一時成果物としてリポジトリの `output/` に置き、不要になれば削除する。利用者のセーブを使う計測は必要なときに対象ファイルを受け取って行う。過去の計測生データ・画像と計測用スクリプトは削除済み。
+
+Phase.8とPhase.9のデータ移行は[移行資料](data-migration.md)に記録する。Phase.10のセーブデータ形式・読み込み改善とPhase.11の閲覧専用表示・計測・コピーとPhase.12の軌道表現、Phase.13のメニュー改善とPhase.14の保存形式の互換性と変換の実装実績は[開発フェーズ記録](roadmap.md)に記録する。Phase.8〜14は完了済み。次のPhaseは未指定。
 
 [文書全体の入口](../README.md)
 
+ユーザーが完了と判断した計画の詳細をここへ移し、当時の計画・決定経緯・結果を保持する。現在の操作仕様は `specs/` に集約し、計画と現仕様への案内は[ロードマップ](../plans/roadmap.md#完了した計画への案内)に残す。[移設・参照の運用](../../AGENTS.md#計画の作成から完了後の整理)に従う。履歴への保存だけで、未実装案を現在の要望や実施計画として再採用しない。
+
 | 文書 | 配置 |
 | --- | --- |
+| [アセット設計の検討履歴](assets-design.md) | `assets-design.md` |
+| [データ設計の検討履歴](data-design.md) | `data-design.md` |
+| [初期設計・将来構想の検討履歴](design-considerations.md) | `design-considerations.md` |
+| [操作設計の検討履歴](interaction-design.md) | `interaction-design.md` |
+| [データ移行・形式変換の完了記録](data-migration.md) | `data-migration.md` |
+| [Phase.8：地域マップ移行の方針・判断](phase-8-migration.md) | `phase-8-migration.md` |
+| [Phase.9：建具設定の移行完了記録](phase9-fixture-transition.md) | `phase9-fixture-transition.md` |
 | [縮小描画の比較版](performance/lod-comparison.md) | `performance/lod-comparison.md` |
 | [岡山城下のスクロール・ズーム負荷調査](performance/okayama-region-performance.md) | `performance/okayama-region-performance.md` |
 | [地域・間取りの共通性能改善](performance/shared-rendering-performance.md) | `performance/shared-rendering-performance.md` |

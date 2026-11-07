@@ -16,6 +16,8 @@ import { tmpdir } from 'node:os';
 import { extractFile } from '@electron/asar';
 import { emptyFloor } from '../src/features/floorplan/floors.ts';
 
+const OKAYAMA_FIXTURE = 'tests/fixtures/okayama.smepkg';
+
 /** OSのファイル選択結果を検証用パスに固定する。@param electron Electron API @param path 選択パス @returns なし */
 function approveOpen({dialog}:typeof import('electron'),path:string):void{
   /** ネイティブ選択の設定を確認してファイルを返す。@param args ダイアログ引数 @returns 選択結果 */
@@ -633,9 +635,9 @@ async function nativePackageOpen(): Promise<void> {
 test('製品版でパッケージの保存・取消・アンロード後の再表示・別名保存を行う', nativePackageOpen);
 
 
-/** 移行済みの実データを製品版Workerで検証し、全施設の間取りと復帰を確認する。@param なし @returns 検証完了 */
-async function nativeMigratedPackage(): Promise<void> {
-  const path = 'migration/phase-14/岡山城下_v5.0.smepkg', before = await readFile(path);
+/** 固定テスト用セーブを製品版Workerで検証し、全施設の間取りと復帰を確認する。@param なし @returns 検証完了 */
+async function nativeReferencePackage(): Promise<void> {
+  const path = OKAYAMA_FIXTURE, before = await readFile(path);
   const store = await PackageStore.open(new Blob([before])), doc = packageMapDocument(store);
   const env: Record<string, string> = {};
   for (const [key, value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
@@ -656,7 +658,7 @@ async function nativeMigratedPackage(): Promise<void> {
       await page.locator('[data-action=map-back]').click(); await expect(page.locator('#map-tools')).toBeVisible(); visited++;
     }
     expect(visited).toBe(2); await expect(page.locator('.plan-validation')).toHaveCount(0);
-    const savedPath=join(await mkdtemp(join(tmpdir(),'storymap-migrated-')),'岡山城下_v5.0.smepkg');
+    const savedPath=join(await mkdtemp(join(tmpdir(),'storymap-reference-')),'okayama.smepkg');
     await application.evaluate(approveSave,savedPath); await savedNativeDocument(application,savedPath,'save-as');
     const saved=await PackageStore.open(new Blob([await readFile(savedPath)]));
     expect((saved.manifest as any).fileInfo.format).toEqual({formatVersion:5,subsetVersion:0});
@@ -664,7 +666,7 @@ async function nativeMigratedPackage(): Promise<void> {
     expect(await readFile(path)).toEqual(before);
   } finally { await application.evaluate(quitApp); await application.close(); }
 }
-test('製品版Workerでphase-14岡山城下を検証し全間取りへの入退場と別名保存を行う', nativeMigratedPackage);
+test('製品版Workerで固定セーブの岡山城下を検証し全間取りへの入退場と別名保存を行う', nativeReferencePackage);
 
 /** アクティブウィンドウの閲覧用メニュー状態を読む。@param electron Electron API @returns 操作状態 */
 function viewerMenu({Menu}:typeof import('electron')):Record<string,boolean>{const menu=Menu.getApplicationMenu()!;const result:Record<string,boolean>={};for(const id of ['new','open','save','save-as','undo','redo','copy','paste','cut','select-all'])result[id]=!!menu.getMenuItemById(id)?.enabled;return result;}
@@ -751,12 +753,12 @@ async function nativeTracksWorkflow(): Promise<void> {
     saved = await savedNativeDocument(application, path); expect(saved.facilities[0].floorplan!.trackLines).toHaveLength(2);
     const store = await PackageStore.open(new Blob([await readFile(path)])); expect((store.manifest as any).fileInfo.format).toEqual({ formatVersion: 5, subsetVersion: 0 });
     await page.screenshot({ path: 'test-results/desktop-tracks.png' });
-    await page.locator('#file').setInputFiles('migration/phase-14/岡山城下_v5.0.smepkg'); await expect(page.locator('#map-name')).toContainText('岡山城下'); await expect(page.locator('#loading-dialog')).toBeHidden();
+    await page.locator('#file').setInputFiles(OKAYAMA_FIXTURE); await expect(page.locator('#map-name')).toContainText('岡山城下'); await expect(page.locator('#loading-dialog')).toBeHidden();
     /** 現在の画面で連続する2区間を描く。@param なし @returns 完了 */
     async function draw(): Promise<void> { for (const at of [{ x: 3.125, y: 3.125 }, { x: 7.125, y: 3.125 }, { x: 9.125, y: 5.125 }]) await page.locator('#map-canvas').click({ position: await canvasPoint(page, at) }); await page.keyboard.press('Enter'); }
   } finally { await application.evaluate(quitApp); await application.close(); }
 }
-test('製品アプリの地域・間取りで軌道描画とネイティブ保存・Phase.14のv5.0読込', nativeTracksWorkflow);
+test('製品アプリの地域・間取りで軌道描画とネイティブ保存・固定セーブの読込を行う', nativeTracksWorkflow);
 
 /** 指定画面を前面へ出す。@param application アプリ @param page 対象画面 @returns 完了 */
 async function focusPage(application: ElectronApplication, page: Page): Promise<void> {

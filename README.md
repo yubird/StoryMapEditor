@@ -53,7 +53,9 @@ npm run test:ui
 
 UIテストはmacOSのGoogle Chromeを使用する。`npm run dev` は開発・UI検証用であり、ブラウザ版の利用を製品要件にはしない。出力版の検証は `npm run package` の後に `npm run test:desktop` を実行する。
 
-## ドキュメントと移行データ
+実データ由来の固定テスト用セーブは `tests/fixtures/okayama.smepkg` の1件をGit管理する。利用者の編集用セーブとは独立させ、保存形式の改訂時にはこのデータの更新と読み込み・保存も検証する。[固定セーブの運用](docs/specs/persistence.md#形式変更の検証)を参照する。
+
+## ドキュメントとデータの管理
 
 [文書一覧](docs/README.md)から参照する。
 
@@ -61,11 +63,12 @@ UIテストはmacOSのGoogle Chromeを使用する。`npm run dev` は開発・U
 | --- | --- |
 | [機能別仕様](docs/specs/README.md) | 現在の操作・制約・実装方針 |
 | [予定・検討](docs/plans/README.md) | 未実装の予定、設計候補・背景 |
-| [開発履歴](docs/history/README.md) | 当時のPhase計画・完了記録・性能調査 |
-| [移行資料](docs/migration/README.md) | データ移行の仕様・進捗・完了実績 |
+| [開発・移行履歴](docs/history/README.md) | 当時の計画・判断、開発・移行・変換の完了記録・性能調査 |
 
 Phase.14の確認用変換アプリは `npm run format-conv:package` で `release/StoryMapConv-darwin-arm64/StoryMapConv.app` に出力する。開発起動は `npm run format-conv:start`。`4.0 → 5.0` を変換し、本体0.14.0では `5.0` を読み書きする。実装範囲とエラー除去の単位は[保存・読み込み仕様](docs/specs/persistence.md#storymapconv)を参照する。
 
-雛形は `formats/` に置く。`node --experimental-strip-types scripts/generate-format-samples.mts` で再生成する。変換の単体テストは `node --experimental-strip-types --test tests/format-conv.test.ts`、両ビルドの画面テストは変換アプリを出力した後に `npm run test:format-conv` で実行する。管理中5件の読み取り専用変換比較は `node --experimental-strip-types scripts/verify-format-conv-managed.mts` で実行する。
+雛形は `formats/` に置く。`node --experimental-strip-types scripts/generate-format-samples.mts` で再生成する。変換の単体テストは `node --experimental-strip-types --test tests/format-conv.test.ts`、両ビルドの画面テストは変換アプリを出力した後に `npm run test:format-conv` で実行する。移行時の実データ専用の変換比較スクリプトは撤去済み。
 
-Phase.8（地域マップ移行）・Phase.9（間取り移行）・Phase.10（セーブデータ形式と読み込み改善）・Phase.11（閲覧専用表示・計測・柱と建具のコピー）・Phase.12（地域マップ・間取りの軌道表現）は完了済み。Phase.13（メニュー改善）も完了済み。Phase.14（保存形式の互換性と変換）も完了済み。次のPhaseは未指定（[完了記録](docs/history/roadmap.md#phase14保存形式の互換性と変換)、[予定](docs/plans/roadmap.md#phase14保存形式の互換性と変換完了)）。利用者が編集した4/0の移行元セーブは `migration/phase-12/` に保持し、本体0.14.0で開く5/0の複製は `migration/phase-14/` の `*_v5.0.smepkg` に置く。`migration/phase-10/` は旧データと目視用PNGとして保持する。Phase.8の `output/` は比較用に保持し、現行編集データとして上書きしない。過去のPhase文書の操作説明を現仕様として扱わない。
+Phase.8〜14は完了済み。次のPhaseは未指定。[開発の完了記録](docs/history/roadmap.md)と[移行・形式変換の完了記録](docs/history/data-migration.md)を参照する。過去のPhase文書は現在の操作仕様として扱わない。
+
+移行作業領域 `migration/` は撤去済み。利用者用セーブ5件とカラーパレット1件は、指定された `Documents/StorymapEditor` へコピーし、内容一致を確認した。利用者のセーブはGit管理せず、必要な調査・計測時に対象ファイルを受け取る。一時的な生成データ・計測結果・画像はGit除外済みの `output/` に出力し、不要になれば削除する。
