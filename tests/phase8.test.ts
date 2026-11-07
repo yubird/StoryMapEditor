@@ -116,7 +116,7 @@ async function directionPersistence(): Promise<void> {
   raw.directions = [doc.directions[0], doc.directions[0]]; assert.throws(readInvalid);
   raw.directions = []; raw.tracks[key(0, 0)] = { kind: 'single', point: 'yes' }; assert.throws(readInvalid);
 }
-test('行き先の行列追従・Undo/Redo・圧縮保存・旧データ読込と不正値拒否', directionPersistence);
+test('行き先の行列追従・Undo/Redo・保存往復・省略時と不正値の検証', directionPersistence);
 
 /** 地域と各階で4以外の保存値を拒否する。@param なし @returns なし */
 function fixedDivision(): void {

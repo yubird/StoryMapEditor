@@ -135,7 +135,7 @@ function stationData(): void {
   station.cells.push('-1,0'); recenterFacility(station, 4); assert.equal(stationError(doc, station), undefined);
   assert.equal(stationsError(doc), undefined);
 }
-/** 旧データの読み込みと軌道・駅の不正値拒否を検証する。@param なし @returns なし */
+/** モデルの項目省略と軌道・駅の不正値拒否を検証する。@param なし @returns なし */
 function trackPersistence(): void {
   const doc = createDocument(); addFacility(doc, 2, 2);
   const raw = JSON.parse(JSON.stringify(doc)); delete raw.tracks; delete raw.facilities[0].kind;
@@ -164,7 +164,7 @@ function orientationData(): void {
   /** 不正な方位値を読み込む。@param なし @returns なし */
   function invalidNorth(): void { parseMapModel(JSON.stringify(raw)); }
 }
-test('北方向の4択保存・旧形式・不正値・行列編集での維持', orientationData);
+test('北方向の4択保存・項目省略と不正値の拒否・行列編集での維持', orientationData);
 
 /** 階段の下地制限・保存検証・行列追従を検証する。@param なし @returns なし */
 function stairsWorkflow(): void {

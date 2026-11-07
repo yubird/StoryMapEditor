@@ -2,7 +2,7 @@
 
 当時の計画・完了実績・計測結果を保持する。現在の機能仕様は[仕様一覧](../specs/README.md)を参照する。
 
-Phase.8とPhase.9のデータ移行は[移行資料](../migration/roadmap.md)に記録する。Phase.10のセーブデータ形式・読み込み改善とPhase.11の閲覧専用表示・計測・コピーとPhase.12の軌道表現、Phase.13のメニュー改善の実装実績は[開発フェーズ記録](roadmap.md)に記録する。Phase.8〜13は完了済み。次のPhaseは未指定。
+Phase.8とPhase.9のデータ移行は[移行資料](../migration/roadmap.md)に記録する。Phase.10のセーブデータ形式・読み込み改善とPhase.11の閲覧専用表示・計測・コピーとPhase.12の軌道表現、Phase.13のメニュー改善とPhase.14の保存形式の互換性と変換の実装実績は[開発フェーズ記録](roadmap.md)に記録する。Phase.8〜14は完了済み。次のPhaseは未指定。
 
 [文書全体の入口](../README.md)
 

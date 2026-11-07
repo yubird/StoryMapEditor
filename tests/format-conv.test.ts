@@ -219,3 +219,29 @@ async function failedSteps():Promise<void>{
   function later(files:PackageDocuments):void{trace.push('later');jsonObject(files['test.json']).value=100;}
 }
 test('変換途中の失敗・経路欠落・分岐・後退を拒否し、後続処理と元データを保護する',failedSteps);
+
+
+/** 除去可能と除去不能の問題が混在する場合も、入力を保持して処理を中止する。@param なし @returns 検証完了 */
+async function mixedRepairability(): Promise<void> {
+  const files = await sample(), id = (jsonObject(files['manifest.json']).floorplans as string[])[0], path = `floorplans/${id}.json`;
+  const floor = jsonObject(jsonObject(files[path]).floorplan), fixture = jsonObject((floor.fixtures as unknown[])[0]), objects = floor.objects as Record<string, unknown>[];
+  fixture.fixtureVersion = 9; objects.push({ ...structuredClone(objects[0]), id: 'overlapping-desk' });
+  const before = structuredClone(files), inspected = await inspectPackage(await documentsBlob(files), 'mixed.smepkg');
+  assert.equal(inspected.summary.status, 'damaged'); assert.ok(inspected.summary.issues.some(/** 除去可能か。@param issue 問題 @returns 除去可能か */ issue => issue.removable));
+  assert.ok(inspected.summary.issues.some(/** 除去不能か。@param issue 問題 @returns 除去不能か */ issue => !issue.removable));
+  const inspectedBefore = structuredClone(inspected.documents);
+  await assert.rejects(convertPackage(inspected, true), /除去/);
+  assert.deepEqual(inspected.documents, inspectedBefore); assert.deepEqual(files, before);
+}
+test('除去可能・除去不能が混在すると修復を中止し入力データを保持する', mixedRepairability);
+
+/** 5.0の接続に旧版番号が混入した場合は、推測や自動除去を行わない。@param なし @returns 検証完了 */
+async function forbiddenConnectionMarker(): Promise<void> {
+  const files = await sample('v5.0'), id = (jsonObject(files['manifest.json']).floorplans as string[])[0];
+  const floor = jsonObject(jsonObject(files[`floorplans/${id}.json`]).floorplan);
+  jsonObject((floor.connections as unknown[])[0]).layoutVersion = 2;
+  const before = structuredClone(files), inspected = await inspectPackage(await documentsBlob(files), 'old-marker.smepkg');
+  assert.equal(inspected.summary.status, 'damaged'); assert.ok(inspected.summary.issues.some(/** 自動除去不能な版番号のエラーか。@param issue 問題 @returns 対象か */ issue => !issue.removable && /layoutVersion/.test(issue.message)));
+  await assert.rejects(convertPackage(inspected, true), /除去/); assert.deepEqual(files, before);
+}
+test('5.0に残った旧接続版番号は推測して変換・修復しない', forbiddenConnectionMarker);

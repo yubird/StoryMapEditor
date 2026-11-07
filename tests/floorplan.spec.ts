@@ -167,7 +167,7 @@ test('敷地外建築を拒否・敷地拡張・消去制限・門の始点終�
 async function eraseSegment(page: Page, x: number, y: number): Promise<void> {
   const at = await canvasPoint(page, { x: x / 4, y: y / 4 }); await page.locator('#map-canvas').click({ position: at, modifiers: ['Shift'] });
 }
-/** 旧データのはみ出し消去・建具位置維持・途中分割・建具の即時削除と履歴を検証する。@param fixture 画面 @returns 検証完了 */
+/** はみ出した壁の消去・建具位置維持・途中分割・建具の即時削除と履歴を検証する。@param fixture 画面 @returns 検証完了 */
 async function eraseWorkflow({ page }: { page: Page }): Promise<void> {
   await begin(page); await confirm(page); const doc = await saved(page), plan = doc.facilities[0].floorplan!;
   plan.walls.push({ id: 'old-fence', kind: 'fence', start: { X: 0, SX: 3, Y: 1, SY: 0 }, end: { X: 6, SX: 1, Y: 1, SY: 0 } });

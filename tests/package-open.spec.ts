@@ -1,11 +1,13 @@
 import { test, expect, type Page } from '@playwright/test';
 import { addFacility } from '../src/features/map/document.ts';
-import { encodePackage } from '../src/features/persistence/package-file.ts';
+import { encodePackage, packageMapDocument } from '../src/features/persistence/package-file.ts';
 import { PackageStore } from '../src/features/persistence/package-store.ts';
 import { createPackageZip } from '../src/features/persistence/package-zip.ts';
 import { joinPackage } from '../src/features/persistence/package-schema.ts';
 import { parseMapModel } from '../src/features/persistence/files.ts';
 import { packageFixture } from './helpers/package.ts';
+import { formatSample } from './helpers/format-conv.ts';
+import { jsonObject } from '../src/format-conv/json.ts';
 import { enterFloorplan, requestFloorplan, selectFacility, canvasPoint } from './helpers/canvas.ts';
 import type { MapDocument } from '../src/models/map.ts';
 import { applyPalette } from '../src/features/palette/palette.ts';
@@ -212,4 +214,26 @@ test('検証エラーの施設だけをロックし、保存しても元の間�
   const saved = await PackageStore.open(new Blob([Buffer.from(content, 'base64')]));
   expect(Buffer.from(await saved.floorplanBytes(id))).toEqual(Buffer.from(files.get(path)!));
   await selectFacility(page, doc.facilities[1]); await enterFloorplan(page); await expect(page.locator('#map-name')).toContainText('第二施設');
+});
+
+
+test('5.0に残った個別版番号はWorkerが検出し、元の間取りを保持する', /** 廃止項目を含む間取りを隔離し、保存時に元JSONを保持する。@param fixture 画面 @returns 完了 */ async ({ page }) => {
+  for (const field of ['fixtureVersion', 'layoutVersion'] as const) {
+    const entries = await formatSample('v5.0'), id = (jsonObject(entries['manifest.json']).floorplans as string[])[0], path = `floorplans/${id}.json`;
+    const plan = jsonObject(jsonObject(entries[path]).floorplan);
+    const item = jsonObject((plan[field === 'fixtureVersion' ? 'fixtures' : 'connections'] as unknown[])[0]); item[field] = field === 'fixtureVersion' ? 1 : 2;
+    const files = new Map<string, Uint8Array<ArrayBuffer>>(); for (const [name, value] of Object.entries(entries)) files.set(name, new TextEncoder().encode(JSON.stringify(value)));
+    const blob = await createPackageZip(files), store = await PackageStore.open(blob), doc = packageMapDocument(store);
+    await page.goto('/'); await page.evaluate(installSaveStub);
+    await page.locator('#file').setInputFiles({ name: `${field}.smepkg`, mimeType: 'application/x-smepkg', buffer: Buffer.from(await blob.arrayBuffer()) });
+    await expect(page.locator('#status')).toHaveText('パッケージを読み込みました。');
+    await selectFacility(page, doc.facilities[0]);
+    await expect(page.locator('#selection-actions')).toContainText(field);
+    await expect(page.locator('#selection-actions [data-action=floorplan]')).toBeDisabled();
+    await expect(page.locator('.plan-validation[data-state=error]')).toHaveCount(1);
+    await page.locator('[data-action=save]').first().click(); await expect(page.locator('#status')).toHaveText('保存ファイルを書き出しました。');
+    const content = await page.evaluate(/** 保存結果を取得する。@param なし @returns Base64 */ () => window.packageSaveState!.contents.at(-1)!);
+    const saved = await PackageStore.open(new Blob([Buffer.from(content, 'base64')]));
+    expect(Buffer.from(await saved.floorplanBytes(id))).toEqual(Buffer.from(files.get(path)!));
+  }
 });

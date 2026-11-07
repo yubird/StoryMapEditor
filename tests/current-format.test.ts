@@ -21,4 +21,4 @@ function currentFormat(): void {
     function readOld(): void { parseMapModel(JSON.stringify(raw)); }
   }
 }
-test('現保存形式を往復し旧バージョン・旧地下文字列・接続幅と元階の省略を拒否', currentFormat);
+test('現モデルを往復し旧地下文字列・接続幅と元階の省略を拒否', currentFormat);

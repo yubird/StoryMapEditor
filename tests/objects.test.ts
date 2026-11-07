@@ -36,7 +36,7 @@ function persistence(): void {
   rejects(/** 色を不正にする。@param raw 文書 @returns なし */ (raw) => { raw.palettes.floorplan[0].color = 'red'; });
   rejects(/** 名称履歴を欠落させる。@param raw 文書 @returns なし */ (raw) => { delete raw.objectNames; });
 }
-test('家具・景観の保存形式4、名称色履歴、ブラシ形状、必須項目検証', persistence);
+test('家具・景観の現行モデル往復、名称色履歴、ブラシ形状、必須項目検証', persistence);
 /** 行列操作で寸法とラベル・負相対セルを維持する。@param なし @returns なし */
 function transforms(): void {
   const { plan } = setup(), item = makeObject('furniture', 2, 2, 4); plan.objects.push(item);

@@ -31,4 +31,4 @@ async function savedViewport({ page }: { page: Page }): Promise<void> {
 function position(stage: HTMLElement): { left: number; top: number } { return { left: stage.scrollLeft, top: stage.scrollTop }; }
 /** 指定位置へ移動する。@param stage スクロール領域 @param at 位置 @returns なし */
 function scroll(stage: HTMLElement, at: { left: number; top: number }): void { stage.scrollTo(at.left, at.top); }
-test('旧データは初期位置、保存後は地域位置とズームを両モードから復元', savedViewport);
+test('表示位置が省略されたデータは初期位置、保存後は地域位置とズームを復元', savedViewport);
