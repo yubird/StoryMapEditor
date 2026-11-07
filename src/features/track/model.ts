@@ -12,6 +12,8 @@ export interface TrackSegment {
 }
 /** 地域と間取りで共有する軌道編集面。 */
 export interface TrackSurface {
+  cellMeters?: number;
+  tunnels?: import('../tunnel/model.ts').Tunnel[];
   cols: number;
   rows: number;
   division: number;

@@ -12,6 +12,7 @@ export function editSnapshot(doc: MapDocument, floorplanId?: string, targetId?: 
     for (let i = 0; i < before.facilities.length; i++) if (before.facilities[i].id === floorplanId) before.facilities[i] = structuredClone(before.facilities[i]);
     before.objectNames = structuredClone(doc.objectNames); return before;
   }
+  if (doc.tunnels) before.tunnels = structuredClone(doc.tunnels);
   before.trackLines = structuredClone(doc.trackLines ?? []);
   before.facilities = []; for (const item of doc.facilities) before.facilities.push(!targetId || targetId === item.id ? regionFacilitySnapshot(item) : item);
   before.labels = []; for (const item of doc.labels) before.labels.push(!targetId || targetId === item.id ? structuredClone(item) : item);

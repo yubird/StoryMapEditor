@@ -28,6 +28,8 @@ export interface PlanFixture { id: string; parentId: string; kind: 'door' | 'win
 export interface PlanRoom { fontSize?: number; label?: GridPoint; subtitle?: string; writing?: import('../labels/writing.ts').Writing; id: string; name: string; cells: CellKey[] }
 export interface PlanEntrance { id: string; number: 1 | 2 | 3 | 4; side: Edge; order: number; x: number | null; y: number | null }
 export interface Floorplan {
+  /** 保存未対応の試用中隧道。 */
+  tunnels?: import('../tunnel/model.ts').Tunnel[];
   buildings?: import('./buildings.ts').PlanBuilding[];
   id: string;
   level: '地下1階' | `${number}階`;

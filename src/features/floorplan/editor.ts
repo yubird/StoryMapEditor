@@ -77,7 +77,7 @@ interface Host {
   dialog: InputDialog;
   scale(): number;
 }
-type PlanTool = 'structure' | ObjectKind | 'name' | 'name-brush' | 'dig' | 'fill' | 'level-stairs' | 'ladder' | 'walkable' | 'stairs' | 'room' | 'select' | 'cut' | 'site' | 'site-erase' | 'floor-erase' | `floor-${FloorMaterial}` | EnvironmentTool | 'station' | 'wall' | 'fence' | 'pillar' | PlanFixture['kind'];
+type PlanTool = 'tunnel' | 'structure' | ObjectKind | 'name' | 'name-brush' | 'dig' | 'fill' | 'level-stairs' | 'ladder' | 'walkable' | 'stairs' | 'room' | 'select' | 'cut' | 'site' | 'site-erase' | 'floor-erase' | `floor-${FloorMaterial}` | EnvironmentTool | 'station' | 'wall' | 'fence' | 'pillar' | PlanFixture['kind'];
 type Selection = {kind:'building';id:string} | {kind:'structure'} | { kind: 'rooms'; ids: string[] } | { kind: 'floor'; material: FloorMaterial; cells: CellKey[] } | TerrainSelection | { kind: 'multiple'; ids: string[] } | { kind: 'object' | 'label' | 'connection' | 'station' | 'room' | 'wall' | 'fixture' | 'pillar'; id: string } | LineSelection | { kind: 'all' } | null;
 interface Gesture { buildingLabel?:PlanBuilding; chooseRoomOperation?: boolean; roomIds?: string[]; pillar?: PlanPillar; originalPillar?: PlanPillar; roomLabel?: PlanRoom; floor?: Extract<Selection, { kind: 'floor' }>; placement?: PlacementCheck; erase?: boolean; object?: PlanObject; label?: NameRange; before: MapDocument; connection?: LevelConnection; entranceId?: string; station?: Facility; mode: 'building-label' | 'structure-move' | 'room-axis' | 'connection-create' | 'pillar-create' | 'pillar-move' | 'pillar-resize' | 'room-label' | 'floor-move' | 'floor-resize' | 'object-move' | 'object-resize' | 'object-shape' | 'object-label' | 'name-range' | 'stairs-range' | 'name-label' | 'name-move' | 'name-resize' | 'connection-move' | 'entrance' | 'station-move' | 'station-resize' | 'station-shape' | 'station-label' | 'room' | 'paint' | 'wall' | 'resize' | 'move' | 'fixture' | 'fixture-resize'; start: Cell; last: Cell; fine: boolean; wall?: PlanWall; fixture?: PlanFixture; anchor?: 'start' | 'end'; offset?: number; skipped?: boolean; delta?: Cell; notice?: string }
 
@@ -392,7 +392,7 @@ export class FloorplanEditor {
     for (const button of document.querySelectorAll<HTMLButtonElement>('[data-plan-tool]')) {
       const tool = button.dataset.planTool!;
       if (tool === 'level-stairs' || tool === 'ladder') button.disabled = !hasFloor;
-      button.hidden = upper ? ['landscape', 'site', 'fence', 'station', 'track', 'dig', 'fill', 'stairs'].includes(tool) || isEnvironmentTool(tool) && tool !== 'erase' : underground ? ['landscape', 'site', 'fence', 'window', 'station', 'track', 'level-stairs', 'ladder', 'stairs'].includes(tool) || isEnvironmentTool(tool) && tool !== 'erase' : tool === 'dig' || tool === 'fill';
+      button.hidden = upper ? ['landscape', 'site', 'fence', 'station', 'track', 'tunnel', 'dig', 'fill', 'stairs'].includes(tool) || isEnvironmentTool(tool) && tool !== 'erase' : underground ? ['landscape', 'site', 'fence', 'window', 'station', 'track', 'tunnel', 'level-stairs', 'ladder', 'stairs'].includes(tool) || isEnvironmentTool(tool) && tool !== 'erase' : tool === 'dig' || tool === 'fill';
     }
     for (const section of document.querySelectorAll<HTMLElement>('#plan-tools .section')) { let visible = false; for (const button of section.querySelectorAll<HTMLButtonElement>('button')) if (!button.hidden) visible = true; section.hidden = !visible; }
     if(this.buildingReview){this.buildingReviewControls(actions,info);return;}
