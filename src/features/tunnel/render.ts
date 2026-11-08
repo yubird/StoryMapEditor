@@ -45,10 +45,12 @@ export function drawTunnels(ctx: CanvasRenderingContext2D, surface: TunnelSurfac
     if (tunnel.name || tunnel.subtitle) {
       const p = tunnelLabelPosition(tunnel, step), x = ox + p.x * step, y = oy + p.y * step, size = tunnel.fontSize * scale / 32;
       ctx.save(); ctx.font = `${size}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.strokeStyle = '#fffef9'; ctx.fillStyle = '#242722'; ctx.lineWidth = 3;
-      drawNameText(ctx, tunnel.name, x, y, size, tunnel.writing); if (tunnel.subtitle) { ctx.font = `${size * .8}px sans-serif`; drawNameText(ctx, tunnel.subtitle, x, y + size * 1.1, size * .8, tunnel.writing); } ctx.restore();
+      drawNameText(ctx, tunnel.name, x, y, size, tunnel.writing); if (tunnel.subtitle) { const note = tunnelSubtitlePosition(tunnel, x, y, size); ctx.font = `${size * .8}px sans-serif`; drawNameText(ctx, tunnel.subtitle, note.x, note.y, size * .8, tunnel.writing); } ctx.restore();
     }
   }
 }
+/** 文字方向に合わせた補足の中心を返す。@param tunnel 隧道 @param x 名称の横位置 @param y 名称の縦位置 @param size 名称の文字高 @returns 補足の中心 */
+function tunnelSubtitlePosition(tunnel: Tunnel, x: number, y: number, size: number): Cell { return tunnel.writing === 'vertical' ? { x: x - size, y } : { x, y: y + size * 1.1 }; }
 /** 名称の中心を分割セル単位で返す。@param tunnel 隧道 @param step 分割セル当たりの画素 @returns 名称位置 */
 export function tunnelLabelPosition(tunnel: Tunnel, step: number): Cell {
   if (tunnel.label) return tunnel.label;
@@ -58,14 +60,14 @@ export function tunnelLabelPosition(tunnel: Tunnel, step: number): Cell {
 export function hitTunnelLabel(ctx: CanvasRenderingContext2D, tunnel: Tunnel, step: number, scale: number, ox: number, oy: number, at: Cell): boolean {
   const p = tunnelLabelPosition(tunnel, step), x = ox + p.x * step, y = oy + p.y * step, size = tunnel.fontSize * scale / 32;
   ctx.save();
-  /** 指定された文字列の描画範囲を調べる。@param text 文字列 @param cy 中心縦座標 @param fontSize 文字高 @returns 範囲内か */
-  function hit(text: string, cy: number, fontSize: number): boolean {
+  /** 指定された文字列の描画範囲を調べる。@param text 文字列 @param cx 中心横座標 @param cy 中心縦座標 @param fontSize 文字高 @returns 範囲内か */
+  function hit(text: string, cx: number, cy: number, fontSize: number): boolean {
     if (!text) return false;
     ctx.font = `${fontSize}px sans-serif`;
     const vertical = tunnel.writing === 'vertical', width = vertical ? fontSize : ctx.measureText(text).width, height = vertical ? Array.from(text).length * fontSize : fontSize;
-    return Math.abs(at.x - x) <= width / 2 + 3 && Math.abs(at.y - cy) <= height / 2 + 3;
+    return Math.abs(at.x - cx) <= width / 2 + 3 && Math.abs(at.y - cy) <= height / 2 + 3;
   }
-  const result = hit(tunnel.name, y, size) || hit(tunnel.subtitle, y + size * 1.1, size * .8); ctx.restore(); return result;
+  const note = tunnelSubtitlePosition(tunnel, x, y, size), result = hit(tunnel.name, x, y, size) || hit(tunnel.subtitle, note.x, note.y, size * .8); ctx.restore(); return result;
 }
 /** 経路の距離中央を求める。@param path 中央経路 @returns 中央位置 */
 function halfway(path: Cell[]): Cell { let remaining = pathLength(path) / 2; for (let i = 1; i < path.length; i++) { const length = distance(path[i - 1], path[i]); if (remaining <= length) return { x: path[i - 1].x + (path[i].x - path[i - 1].x) * remaining / length, y: path[i - 1].y + (path[i].y - path[i - 1].y) * remaining / length }; remaining -= length; } return path[0]; }

@@ -227,3 +227,18 @@ test('新規部屋と敷地内の道は同じ通行セルを追加し消去・�
   await page.getByRole('button',{name:'消しゴム',exact:true}).click();for(const box of await page.locator('[data-erase-target]').all())await box.setChecked(await box.getAttribute('data-erase-target')==='walkable');await page.locator('#brush-size').fill('1');await clickCell(page,5,5);await clickCell(page,12,5);result=await saved(page);expect(result.facilities[0].floorplan.walkable).not.toContain('5,5');expect(result.facilities[0].floorplan.walkable).not.toContain('12,5');expect(result.facilities[0].floorplan.paint['12,5']).toBe('road');
   await load(page,result);await selectFacility(page,facility);await enterFloorplan(page);result=await saved(page);expect(result.facilities[0].floorplan.walkable).not.toContain('5,5');expect(result.facilities[0].floorplan.walkable).not.toContain('12,5');
 });
+
+test('通行可能域で囲んだ範囲を壁なしで塗りつぶし履歴を戻せる', /** 既存の通行域を境界にした塗りつぶしを確認する。@param fixture 画面 @returns 完了 */ async ({page})=>{
+  const doc=createDocument(),facility=addFacility(doc,2,2),plan=createFloorplan(doc,facility,false);facility.floorplan=plan;plan.entrances=[];plan.site=rectangle({x:0,y:0},{x:47,y:47});
+  for(let i=16;i<=20;i++){plan.walkable.push(key(i,16),key(i,20));if(i>16&&i<20)plan.walkable.push(key(16,i),key(20,i));}
+  await load(page,doc);await selectFacility(page,facility);await enterFloorplan(page);const tool=page.getByRole('button',{name:'通行可能域を設定',exact:true});await tool.hover();await page.mouse.down();await expect(page.getByRole('menu',{name:'ブラシの描き方'})).toBeVisible();await page.mouse.up();await page.getByRole('menuitemradio',{name:'塗りつぶし'}).click();await reset(page);
+  await clickCell(page,18,18);const filled=(await saved(page)).facilities[0].floorplan.walkable;expect(new Set(filled)).toEqual(new Set(rectangle({x:16,y:16},{x:20,y:20})));
+  await page.locator('#undo').click();expect(new Set((await saved(page)).facilities[0].floorplan.walkable)).toEqual(new Set(plan.walkable));await page.locator('#redo').click();expect(new Set((await saved(page)).facilities[0].floorplan.walkable)).toEqual(new Set(filled));
+});
+
+test('敷地と既存の道の重なりやその他の道で通行可能域が追加される', /** 道の種類と敷地の内外を確認する。@param fixture 画面 @returns 完了 */ async ({page})=>{
+  const doc=createDocument(),facility=addFacility(doc,2,2),plan=createFloorplan(doc,facility,false);facility.floorplan=plan;plan.entrances=[];plan.site=rectangle({x:0,y:0},{x:7,y:7});plan.paint['10,5']='road';plan.paint['11,5']='street';
+  await load(page,doc);await selectFacility(page,facility);await enterFloorplan(page);await reset(page);await page.getByRole('button',{name:'敷地を塗る',exact:true}).click();await page.locator('#brush-size').fill('1');await clickCell(page,10,5);await clickCell(page,11,5);
+  let result=await saved(page);expect(result.facilities[0].floorplan.walkable).toEqual(expect.arrayContaining(['10,5','11,5']));
+  await page.getByRole('button',{name:'その他の道',exact:true}).click();await clickCell(page,5,5);await clickCell(page,20,5);result=await saved(page);expect(result.facilities[0].floorplan.walkable).toContain('5,5');expect(result.facilities[0].floorplan.walkable).not.toContain('20,5');expect(result.facilities[0].floorplan.paint['20,5']).toBe('street');
+});

@@ -5,7 +5,7 @@ import { activeTrackConnection, trackEndpoint } from '../track/geometry.ts';
 import { distance, isRoad, projectPath, trackSignature } from './geometry.ts';
 import type { TunnelSurface } from './model.ts';
 
-/** 文書内に試用中の隧道があるか調べる。@param doc 地域文書 @returns 隧道があればtrue */
+/** 文書内に隧道があるか調べる。@param doc 地域文書 @returns 隧道があればtrue */
 export function hasTunnels(doc: MapDocument): boolean { if (doc.tunnels?.length) return true; for (const facility of doc.facilities) if (facility.floorplan) for (const floor of allFloors(facility.floorplan)) if (floor.tunnels?.length) return true; return false; }
 /** 道・軌道の消去で隧道を外し、隧道内への分岐追加を拒否する。@param before 編集前 @param after 編集後 @returns 操作を拒否する理由、問題なければundefined */
 export function reconcileTunnels(before: TunnelSurface, after: TunnelSurface): string | undefined {

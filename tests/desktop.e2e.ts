@@ -6,7 +6,7 @@ import { createFloorplan } from '../src/features/floorplan/document.ts';
 import { encodeFixture, decodeFixture } from './helpers/package-codec.ts';
 import { test, expect, _electron, type Page, type ElectronApplication } from '@playwright/test';
 import { mkdir, mkdtemp, readFile, readdir, stat, writeFile, truncate } from 'node:fs/promises';
-import { encodePackage, packageFloorplanIds, packageMapDocument } from '../src/features/persistence/package-file.ts';
+import { encodePackage, packageFloorplanIds, packageMapDocument, loadPackageFloorplan } from '../src/features/persistence/package-file.ts';
 import { joinPackage } from '../src/features/persistence/package-schema.ts';
 import { PackageStore } from '../src/features/persistence/package-store.ts';
 import { parseMapModel } from '../src/features/persistence/files.ts';
@@ -639,6 +639,11 @@ test('製品版でパッケージの保存・取消・アンロード後の再�
 async function nativeReferencePackage(): Promise<void> {
   const path = OKAYAMA_FIXTURE, before = await readFile(path);
   const store = await PackageStore.open(new Blob([before])), doc = packageMapDocument(store);
+  expect(doc.tunnels).toEqual(expect.arrayContaining([expect.objectContaining({kind:'road',name:'古京隧道',subtitle:'補足テキスト',writing:'vertical'}),expect.objectContaining({kind:'track',name:'軌道隧道',subtitle:'補足'})]));
+  const referenceFacility=doc.facilities.find(/** 隧道を持つ施設を探す。@param facility 施設 @returns 一致するか */facility=>facility.name==='備前神通意学舎');
+  expect(referenceFacility).toBeDefined();
+  const referenceFloor=await loadPackageFloorplan(doc,referenceFacility!,store);
+  expect(referenceFloor.tunnels).toEqual(expect.arrayContaining([expect.objectContaining({kind:'road',name:'敷地内隧道'})]));
   const env: Record<string, string> = {};
   for (const [key, value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
   const application = await _electron.launch({ executablePath: 'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor', env });
@@ -662,6 +667,7 @@ async function nativeReferencePackage(): Promise<void> {
     await application.evaluate(approveSave,savedPath); await savedNativeDocument(application,savedPath,'save-as');
     const saved=await PackageStore.open(new Blob([await readFile(savedPath)]));
     expect((saved.manifest as any).fileInfo.format).toEqual({formatVersion:5,subsetVersion:1});
+    expect(packageMapDocument(saved).tunnels).toEqual(doc.tunnels);
     for(const facility of doc.facilities)if(facility.floorplanId)expect(await saved.floorplanBytes(facility.floorplanId)).toEqual(await store.floorplanBytes(facility.floorplanId));
     expect(await readFile(path)).toEqual(before);
   } finally { await application.evaluate(quitApp); await application.close(); }
@@ -1016,7 +1022,7 @@ async function nativeAboutWorkflow(): Promise<void> {
 test('Aboutのアプリ番号と対応データフォーマットは配布物・保存処理に一致する', nativeAboutWorkflow);
 
 
-/** パッケージ版で隧道を試用し、保存で元ファイルが変わらないことを確認する。@param なし @returns 完了 */
+/** パッケージ版で隧道の保存と削除後の保存を確認する。@param なし @returns 完了 */
 async function nativeTunnel():Promise<void>{
   const {point}=await import('../src/utils/grid.ts');
   const doc=createDocument(32,32);for(let x=8;x<=48;x++)for(let y=12;y<=16;y++)doc.paint[`${x},${y}`]='road';
