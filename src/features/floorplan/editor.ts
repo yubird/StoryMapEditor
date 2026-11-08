@@ -39,7 +39,7 @@ import { exceedsSiteLimit, SITE_LIMIT_MESSAGE } from './site-limits.ts';
 import { PLAN_INITIAL_SIZE, PLAN_MAX_SIZE, PLAN_SITE_MARGIN } from './limits.ts';
 import { OBJECT_NAMES, makeObject, objectCells, objectBounds, objectContains, objectLabelPosition, normalizeObject, objectPlacementError, recenterObject, type ObjectKind, type PlanObject } from '../placed-assets/objects.ts';
 import { moveNameRange } from '../labels/move.ts';
-import { supportsWalkable } from './walkability.ts';
+import { supportsWalkable, addWalkable } from './walkability.ts';
 import { MAX_FLOOR, floorAt, floorNumber, floorConnections, connectionLevels, unreachableUpperFloors, syncUpperSites } from './floors.ts';
 import { formatRoomArea } from './room-area.ts';
 import { type FloorplanReference } from './level-reference.ts';
@@ -79,7 +79,7 @@ interface Host {
 }
 type PlanTool = 'tunnel' | 'structure' | ObjectKind | 'name' | 'name-brush' | 'dig' | 'fill' | 'level-stairs' | 'ladder' | 'walkable' | 'stairs' | 'room' | 'select' | 'cut' | 'site' | 'site-erase' | 'floor-erase' | `floor-${FloorMaterial}` | EnvironmentTool | 'station' | 'wall' | 'fence' | 'pillar' | PlanFixture['kind'];
 type Selection = {kind:'building';id:string} | {kind:'structure'} | { kind: 'rooms'; ids: string[] } | { kind: 'floor'; material: FloorMaterial; cells: CellKey[] } | TerrainSelection | { kind: 'multiple'; ids: string[] } | { kind: 'object' | 'label' | 'connection' | 'station' | 'room' | 'wall' | 'fixture' | 'pillar'; id: string } | LineSelection | { kind: 'all' } | null;
-interface Gesture { buildingLabel?:PlanBuilding; chooseRoomOperation?: boolean; roomIds?: string[]; pillar?: PlanPillar; originalPillar?: PlanPillar; roomLabel?: PlanRoom; floor?: Extract<Selection, { kind: 'floor' }>; placement?: PlacementCheck; erase?: boolean; object?: PlanObject; label?: NameRange; before: MapDocument; connection?: LevelConnection; entranceId?: string; station?: Facility; mode: 'building-label' | 'structure-move' | 'room-axis' | 'connection-create' | 'pillar-create' | 'pillar-move' | 'pillar-resize' | 'room-label' | 'floor-move' | 'floor-resize' | 'object-move' | 'object-resize' | 'object-shape' | 'object-label' | 'name-range' | 'stairs-range' | 'name-label' | 'name-move' | 'name-resize' | 'connection-move' | 'entrance' | 'station-move' | 'station-resize' | 'station-shape' | 'station-label' | 'room' | 'paint' | 'wall' | 'resize' | 'move' | 'fixture' | 'fixture-resize'; start: Cell; last: Cell; fine: boolean; wall?: PlanWall; fixture?: PlanFixture; anchor?: 'start' | 'end'; offset?: number; skipped?: boolean; delta?: Cell; notice?: string }
+interface Gesture { walkableSet?: Set<CellKey>; buildingLabel?:PlanBuilding; chooseRoomOperation?: boolean; roomIds?: string[]; pillar?: PlanPillar; originalPillar?: PlanPillar; roomLabel?: PlanRoom; floor?: Extract<Selection, { kind: 'floor' }>; placement?: PlacementCheck; erase?: boolean; object?: PlanObject; label?: NameRange; before: MapDocument; connection?: LevelConnection; entranceId?: string; station?: Facility; mode: 'building-label' | 'structure-move' | 'room-axis' | 'connection-create' | 'pillar-create' | 'pillar-move' | 'pillar-resize' | 'room-label' | 'floor-move' | 'floor-resize' | 'object-move' | 'object-resize' | 'object-shape' | 'object-label' | 'name-range' | 'stairs-range' | 'name-label' | 'name-move' | 'name-resize' | 'connection-move' | 'entrance' | 'station-move' | 'station-resize' | 'station-shape' | 'station-label' | 'room' | 'paint' | 'wall' | 'resize' | 'move' | 'fixture' | 'fixture-resize'; start: Cell; last: Cell; fine: boolean; wall?: PlanWall; fixture?: PlanFixture; anchor?: 'start' | 'end'; offset?: number; skipped?: boolean; delta?: Cell; notice?: string }
 
 interface BuildingReview { root:Floorplan; buildingId:string; name:string; candidate:StructureSelection; merged: {id:string;name:string}[]; previousLevel:Floorplan['level'] }
 
@@ -661,7 +661,7 @@ ${formatRoomArea(this.editingFloor.cells.length, plan.division)}`; this.button(a
     if (!values) return;
     const before = editSnapshot(this.host.document(), this.activeId!), candidate = structuredClone(plan);
     const room = registerRoomCells(candidate, cells, values.name, this.roomDraftId ?? undefined, values.subtitle);
-    room.writing = selectedWriting(values.writing); this.replacePlan(candidate);
+    room.writing = selectedWriting(values.writing); const prior = new Set(existing?.cells ?? []); addWalkable(candidate, room.cells.filter(/** 新たに部屋へ追加したセルを選ぶ。@param at セル @returns 新規か */ at => !prior.has(at))); this.replacePlan(candidate);
     this.roomRegionPreview = null; this.roomDraftId = null; this.selection = { kind: 'room', id: room.id }; this.tool = 'select'; this.host.commit(before);
   }
   /** 建具の位置・幅・素材を編集する。@param fixture 建具 @returns 操作完了 */
@@ -1082,7 +1082,7 @@ ${formatRoomArea(this.editingFloor.cells.length, plan.division)}`; this.button(a
       else if (this.tool === 'site') source = new Set(plan.site);
       else if (this.tool === 'walkable') source = new Set(plan.walkable);
       else if (this.tool === 'name-brush') { if (this.editingLabel && !this.nameCells.size) for (const label of plan.labels ?? []) if (label.id === this.editingLabel) this.nameCells = new Set(label.cells); source = this.nameCells; }
-      const cells = preset ?? (!source && (this.tool.startsWith('floor-') || isEnvironmentTool(this.tool)) ? floorplanFill(plan, at, this.tool) : enclosedFill(at, plan.cols * plan.division, plan.rows * plan.division, fillBoundary(this.tool, plan, source)));
+      const cells = preset ?? (this.tool === 'walkable' ? detectRoom(plan, at, false)?.cells ?? enclosedFill(at, plan.cols * plan.division, plan.rows * plan.division, fillBoundary(this.tool, plan, source)) : !source && (this.tool.startsWith('floor-') || isEnvironmentTool(this.tool)) ? floorplanFill(plan, at, this.tool) : enclosedFill(at, plan.cols * plan.division, plan.rows * plan.division, fillBoundary(this.tool, plan, source)));
       if (!cells) throw new Error('壁・塀や塗りの境界で閉じた範囲の内側をクリックしてください。'); if (!cells.length) return;
       if (object || station) {
         const item = object ?? station!, origin = position(item.origin, plan.division), gridOrigin = object ? { x: Math.floor(origin.x), y: Math.floor(origin.y) } : origin, candidate = { ...item, cells: filledShape(item.cells, gridOrigin, cells) };
@@ -1101,6 +1101,8 @@ ${formatRoomArea(this.editingFloor.cells.length, plan.division)}`; this.button(a
       else if (this.tool.startsWith('floor-')) {
         const site = new Set(plan.site); for (const value of cells) { if (!site.has(value) || plan.floors[value] === 'hole' || !this.floorAllowedAt(cell(value))) throw new Error('床材を塗れない敷地外・穴・階層接続が含まれています。'); plan.floors[value] = this.tool.slice(6) as FloorMaterial; }
       } else if (isEnvironmentTool(this.tool)) for (const value of cells) paintEnvironment(plan, value, this.tool);
+      if (this.tool === 'road' || this.tool === 'street') addWalkable(plan, cells);
+      else if (this.tool === 'site') addWalkable(plan, cells.filter(/** 敷地内の道路を選ぶ。@param at セル @returns 道路か */ at => plan.paint[at] === 'road' || plan.paint[at] === 'street'));
       syncUpperSites(this.facility()!.floorplan!); validateLevels(this.facility()!.floorplan!); const issue = stationsError(landscape(plan)); if (issue) throw new Error(issue);
       if (JSON.stringify(before) !== JSON.stringify(this.host.document())) this.host.commit(before); else this.host.refresh();
     } catch (error) { this.nameCells = oldNames; this.host.replace(before); this.host.refresh(); this.host.notify((error as Error).message, true); }
@@ -1150,14 +1152,15 @@ ${formatRoomArea(this.editingFloor.cells.length, plan.division)}`; this.button(a
         if (this.eraseTargets.has('site') || this.eraseTargets.has('excavation')) site.delete(value);
       }
       else if (isEnvironmentTool(this.tool)) paintEnvironment(plan, value, this.tool);
-      else if (this.tool === 'walkable') { if (!site.has(value)) this.gesture!.skipped = true; else if (supportsWalkable(plan, value)) { if (!plan.walkable.includes(value)) plan.walkable.push(value); } else this.gesture!.notice = '上層の通行可能域は床材がある場所にだけ設定できます。'; }
+      else if (this.tool === 'walkable') { if (!site.has(value)) this.gesture!.skipped = true; else if (supportsWalkable(plan, value)) { const walkable = this.gesture!.walkableSet ??= new Set(plan.walkable); if (!walkable.has(value)) { walkable.add(value); plan.walkable.push(value); } } else this.gesture!.notice = '上層の通行可能域は床材がある場所にだけ設定できます。'; }
       else if (this.tool === 'floor-erase') delete plan.floors[value]; else if (this.tool.startsWith('floor-') && Object.hasOwn(FLOOR_MATERIALS, this.tool.slice(6))) { if (site.has(value) && plan.floors[value] !== 'hole' && this.floorAllowedAt({ x, y })) plan.floors[value] = this.tool.slice(6) as FloorMaterial; else this.gesture!.skipped = true; }
+      if ((this.tool === 'road' || this.tool === 'street' || this.tool === 'site' && !oldSite && (plan.paint[value] === 'road' || plan.paint[value] === 'street')) && site.has(value)) { const walkable = this.gesture!.walkableSet ??= new Set(plan.walkable); if (!walkable.has(value)) { walkable.add(value); plan.walkable.push(value); } }
       if (partial && (oldPaint !== plan.paint[value] || oldFloor !== plan.floors[value] || oldSite !== site.has(value))) changed.push(value);
     }
     if (this.editingFloor && selectedFloor) { this.editingFloor.cells = [...selectedFloor]; this.selection = this.editingFloor; }
     if (!partial || changesSite) plan.site = [...site];
     if (partial) invalidateFloorplanBrush(plan, changed, site);
-    plan.walkable = plan.walkable.filter(
+    if (this.tool !== 'walkable') plan.walkable = plan.walkable.filter(
       /** 床を消した上層の通行指定を解除する。@param value セル @returns 下地があるか */
       (value) => supportsWalkable(plan, value));
     if (this.tool === 'erase') plan.entrances = plan.entrances.filter(
@@ -1286,6 +1289,7 @@ ${formatRoomArea(this.editingFloor.cells.length, plan.division)}`; this.button(a
     if (g.mode === 'object-move') { this.moveObject(this.at(event), g); g.notice ??= this.objectPlacementIssue(plan, this.objectById(g.object!.id)!) ?? (objectOverlapsWall(plan, this.objectById(g.object!.id)!) ? '壁・塀と重なるため配置できません。' : undefined); }
     this.gesture = null; const canvas = element<HTMLCanvasElement>('#map-canvas'); canvas.style.cursor = ''; if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
     if (g.pillar) { await this.finishPillar(g); return; }
+    if (g.mode === 'paint' && this.tool === 'walkable') { if (g.notice) this.host.notify(g.notice, true); if (g.skipped) this.host.notify('敷地外は塗れません。先に敷地を広げてください。', true); this.host.commit(g.before, true); return; }
     if (g.floor && g.notice) { this.host.replace(g.before); this.selection = g.floor; this.host.refresh(); this.host.notify(g.notice, true); return; }
     if (g.mode === 'move' && !g.delta!.x && !g.delta!.y) { if (g.notice) this.host.notify(g.notice, true); this.host.refresh(); return; }
     if (g.object && g.notice) { this.host.replace(g.before); this.host.refresh(); this.host.notify(g.notice, true); return; }

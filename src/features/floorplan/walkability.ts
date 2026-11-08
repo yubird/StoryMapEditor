@@ -7,6 +7,13 @@ import type { Floorplan } from './model.ts';
 /** 階に応じて通行指定の下地が成立するか調べる。1階・地下は床不要、上層は通常床が必要。@param plan 間取り @param at セル @returns 下地が成立するか */
 export function supportsWalkable(plan: Floorplan, at: CellKey): boolean { return floorNumber(plan) <= 1 || plan.floors[at] !== undefined && plan.floors[at] !== 'hole'; }
 
+/** 敷地と下地の条件を満たすセルを既存の通行指定へ追加する。@param plan 間取り @param cells 自動設定するセル @returns なし */
+export function addWalkable(plan: Floorplan, cells: Iterable<CellKey>): void {
+  const site = new Set(plan.site), walkable = new Set(plan.walkable);
+  for (const at of cells) if (site.has(at) && supportsWalkable(plan, at)) walkable.add(at);
+  plan.walkable = [...walkable];
+}
+
 /** 隣接する通行指定セルを結ぶ境界が通れるか調べる。階ごとの下地条件を確認し、窓・壁・塀は遮断し、戸・門の開口だけ通す。@param plan 間取り @param a 出発セル @param b 隣接セル @returns 両方が敷地内の通行可能域で、境界を通れるか */
 export function canWalkBetween(plan: Floorplan, a: Cell, b: Cell): boolean {
   if (Math.abs(a.x - b.x) + Math.abs(a.y - b.y) !== 1) return false;
