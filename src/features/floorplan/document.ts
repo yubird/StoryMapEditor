@@ -1,3 +1,4 @@
+import { shiftTunnels, tunnelIntersectsRange } from '../tunnel/grid.ts';
 import { shiftTrackLines, trackOccupiesAxis } from '../track/geometry.ts';
 import { configureFixture } from './materials.ts';
 import { PLAN_INITIAL_SIZE, PLAN_MIN_SIZE, PLAN_MAX_SIZE, PLAN_SITE_MARGIN } from './limits.ts';
@@ -58,7 +59,7 @@ export function makeFixture(wall: PlanWall, n: number, kind: PlanFixture['kind']
 }
 /** 行列変更に合わせてセル・壁・接続位置を移す。@param plan 間取り @param axis 軸 @param threshold 移動開始m @param delta 移動量m @returns なし */
 function shiftPlan(plan: Floorplan, axis: 'x' | 'y', threshold: number, delta: number): void {
-  shiftTrackLines(plan, axis, threshold, delta);
+  shiftTrackLines(plan, axis, threshold, delta); shiftTunnels(plan, axis, threshold * plan.division, delta * plan.division);
   for(const building of plan.buildings??[]){for(const at of [building.anchor,building.label])if(at[axis]>=threshold*plan.division)at[axis]+=delta*plan.division;
     for(const part of Object.values(building.selection.levels))for(const kind of ['floors','site'] as const){const values:CellKey[]=[];for(const value of part[kind]){const at=cell(value);if(at[axis]>=threshold*plan.division)at[axis]+=delta*plan.division;values.push(key(at.x,at.y));}part[kind]=values;}
   }
@@ -103,6 +104,7 @@ export function deletePlanLine(plan: Floorplan, axis: 'x' | 'y', index: number):
   for (const current of allFloors(plan)) {
     const plan = current;
     for (const value of [...plan.site, ...plan.walkable, ...Object.keys(plan.floors)] as CellKey[]) if (Math.floor(cell(value)[axis] / n) === index) throw new Error('敷地・床があるため削除できません。');
+    if (plan.tunnels?.some(/** 隧道が対象にかかるか調べる。@param tunnel 隧道 @returns かかるか */ tunnel => tunnelIntersectsRange(tunnel, axis, index * n, (index + 1) * n))) throw new Error('隧道があるため削除できません。');
     if (trackOccupiesAxis(plan, axis, index)) throw new Error('軌道があるため削除できません。');
     const environment = [...Object.keys(plan.paint), ...Object.keys(plan.tracks)] as CellKey[]; for (const station of plan.stations) environment.push(...facilityCells(station, n));
     for (const item of plan.objects) environment.push(...objectCells(item, n));

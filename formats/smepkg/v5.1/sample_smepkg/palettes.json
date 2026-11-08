@@ -1,0 +1,26 @@
+{
+  "map": [
+    {
+      "id": "standard",
+      "name": "標準色",
+      "color": "#86ab70"
+    },
+    {
+      "id": "water-blue",
+      "name": "水色",
+      "color": "#7faac4"
+    }
+  ],
+  "floorplan": [
+    {
+      "id": "standard",
+      "name": "標準色",
+      "color": "#86ab70"
+    },
+    {
+      "id": "desk-brown",
+      "name": "家具色",
+      "color": "#99704e"
+    }
+  ]
+}

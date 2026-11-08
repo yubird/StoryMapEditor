@@ -36,9 +36,11 @@ export function drawTunnels(ctx: CanvasRenderingContext2D, surface: TunnelSurfac
   for (const tunnel of surface.tunnels ?? []) {
     if (tunnel.id === hiddenId) continue;
     if (tunnel.kind === 'road') drawRoadDots(ctx, tunnel, surface, scale, ox, oy);
-    ctx.save(); ctx.translate(ox, oy); ctx.scale(step, step); ctx.strokeStyle = tunnel.kind === 'track' ? TRACK_COLOR : PAINTS.road.color; ctx.lineCap = 'round';
+    ctx.save(); ctx.translate(ox, oy); ctx.scale(step, step); ctx.lineCap = 'round';
     for (const end of [0, 1] as const) { const portal = tunnelPortal(tunnel, end, step);
-      ctx.lineWidth = portal.lineWidth; ctx.beginPath(); ctx.moveTo(portal.start.x, portal.start.y); ctx.quadraticCurveTo(portal.control.x, portal.control.y, portal.end.x, portal.end.y); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(portal.start.x, portal.start.y); ctx.quadraticCurveTo(portal.control.x, portal.control.y, portal.end.x, portal.end.y);
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = portal.lineWidth + 4 / step; ctx.stroke();
+      ctx.strokeStyle = tunnel.kind === 'track' ? TRACK_COLOR : PAINTS.road.color; ctx.lineWidth = portal.lineWidth; ctx.stroke();
     } ctx.restore();
     if (tunnel.name || tunnel.subtitle) {
       const p = tunnelLabelPosition(tunnel, step), x = ox + p.x * step, y = oy + p.y * step, size = tunnel.fontSize * scale / 32;

@@ -1,3 +1,4 @@
+import { parseTunnels } from '../tunnel/persistence.ts';
 import { parseTrackLines, validateTrackLines } from '../track/persistence.ts';
 import { supportsStairs } from '../brush/stairs.ts';
 import { MIN_FONT_SIZE } from '../labels/defaults.ts';
@@ -183,6 +184,8 @@ function buildFloorplan(value: unknown, underground: boolean | number, validate:
       plan.buildings.push({id,name:text(b.name),subtitle:b.subtitle,needsReview:b.needsReview,anchor:{x:number(anchor.x,0,plan.cols*plan.division),y:number(anchor.y,0,plan.rows*plan.division)},...(b.anchorWallId===undefined?{}:{anchorWallId:text(b.anchorWallId)}),label:{x:number(label.x,0,plan.cols*plan.division),y:number(label.y,0,plan.rows*plan.division)},fontSize:number(b.fontSize,4,72),selection:parsed});
     }
   }
+  if (raw.tunnels !== undefined && plan.level !== '1階') throw new Error('隧道は1階に限ります。');
+  plan.tunnels = parseTunnels(raw.tunnels, plan); if (plan.tunnels === undefined) delete plan.tunnels;
   if (validate) validatePillars(plan);
   return plan;
 }

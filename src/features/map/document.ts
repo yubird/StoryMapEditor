@@ -1,3 +1,4 @@
+import { shiftTunnels, tunnelIntersectsRange } from '../tunnel/grid.ts';
 import { shiftTrackLines, trackOccupiesAxis } from '../track/geometry.ts';
 import { DEFAULT_FONT_SIZE } from '../labels/defaults.ts';
 import { defaultPalettes } from '../palette/palette.ts';
@@ -48,7 +49,7 @@ function shiftDocument(doc: MapDocument, axis: 'x' | 'y', threshold: number, del
     const p = cell(value as CellKey); if (p[axis] >= threshold * doc.division) p[axis] += delta * doc.division;
     next[key(p.x, p.y)] = paint;
   }
-  doc.paint = next; shiftTrackLines(doc, axis, threshold, delta);
+  doc.paint = next; shiftTrackLines(doc, axis, threshold, delta); shiftTunnels(doc, axis, threshold * doc.division, delta * doc.division);
   const tracks: MapDocument['tracks'] = {};
   for (const [value, state] of Object.entries(doc.tracks)) { const p = cell(value as CellKey); if (p[axis] >= threshold * doc.division) p[axis] += delta * doc.division; tracks[key(p.x, p.y)] = state; }
   doc.tracks = tracks;
@@ -74,6 +75,7 @@ export function deleteLine(doc: MapDocument, axis: 'x' | 'y', index: number): vo
   const field = axis === 'x' ? 'cols' : 'rows', n = doc.division;
   if (index < 0 || index >= doc[field]) throw new Error('削除対象がありません。');
   if (doc[field] <= 16) throw new Error('列数・行数は16未満にできません。');
+  if (doc.tunnels?.some(/** 隧道が対象にかかるか調べる。@param tunnel 隧道 @returns かかるか */ tunnel => tunnelIntersectsRange(tunnel, axis, index * n, (index + 1) * n))) throw new Error('隧道があるため削除できません。');
   if (trackOccupiesAxis(doc, axis, index)) throw new Error('軌道があるため削除できません。');
   const occupied = [...Object.keys(doc.paint), ...Object.keys(doc.tracks), ...Object.keys(doc.stairs)] as CellKey[];
   for (const facility of doc.facilities) occupied.push(...facilityCells(facility, n));

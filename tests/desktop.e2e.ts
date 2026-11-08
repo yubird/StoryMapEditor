@@ -661,7 +661,7 @@ async function nativeReferencePackage(): Promise<void> {
     const savedPath=join(await mkdtemp(join(tmpdir(),'storymap-reference-')),'okayama.smepkg');
     await application.evaluate(approveSave,savedPath); await savedNativeDocument(application,savedPath,'save-as');
     const saved=await PackageStore.open(new Blob([await readFile(savedPath)]));
-    expect((saved.manifest as any).fileInfo.format).toEqual({formatVersion:5,subsetVersion:0});
+    expect((saved.manifest as any).fileInfo.format).toEqual({formatVersion:5,subsetVersion:1});
     for(const facility of doc.facilities)if(facility.floorplanId)expect(await saved.floorplanBytes(facility.floorplanId)).toEqual(await store.floorplanBytes(facility.floorplanId));
     expect(await readFile(path)).toEqual(before);
   } finally { await application.evaluate(quitApp); await application.close(); }
@@ -751,7 +751,7 @@ async function nativeTracksWorkflow(): Promise<void> {
     await selectFacility(page, facility); await enterFloorplan(page); await page.locator('#stage').evaluate(/** 左上へ表示する。@param stage 領域 @returns なし */ (stage, margin) => stage.scrollTo(margin, margin), VIEW_MARGIN);
     await page.getByRole('button', { name: '軌道を描く', exact: true }).click(); await draw();
     saved = await savedNativeDocument(application, path); expect(saved.facilities[0].floorplan!.trackLines).toHaveLength(2);
-    const store = await PackageStore.open(new Blob([await readFile(path)])); expect((store.manifest as any).fileInfo.format).toEqual({ formatVersion: 5, subsetVersion: 0 });
+    const store = await PackageStore.open(new Blob([await readFile(path)])); expect((store.manifest as any).fileInfo.format).toEqual({ formatVersion: 5, subsetVersion: 1 });
     await page.screenshot({ path: 'test-results/desktop-tracks.png' });
     await page.locator('#file').setInputFiles(OKAYAMA_FIXTURE); await expect(page.locator('#map-name')).toContainText('岡山城下'); await expect(page.locator('#loading-dialog')).toBeHidden();
     /** 現在の画面で連続する2区間を描く。@param なし @returns 完了 */
@@ -1032,13 +1032,13 @@ async function nativeTunnel():Promise<void>{
     const beforeGuide=await page.locator('#map-canvas').evaluate(/** 変更前のキャンバス画像を取得する。@param canvas 描画先 @returns 画像 */canvas=>(canvas as HTMLCanvasElement).toDataURL());
     const guide=await canvasPoint(page,{x:28.5/4,y:14.5/4});await page.mouse.move(box.x+guide.x,box.y+guide.y+6);await page.mouse.down();await page.mouse.move(box.x+guide.x,box.y+guide.y+8,{steps:4});await page.mouse.up();
     await expect.poll(/** ガイド操作後の画像を確認する。@param なし @returns 画像 */()=>page.locator('#map-canvas').evaluate(/** キャンバス画像を取得する。@param canvas 描画先 @returns 画像 */canvas=>(canvas as HTMLCanvasElement).toDataURL())).not.toBe(beforeGuide);
-    await expect(page.getByRole('button',{name:'ガイドを確定',exact:true})).toBeEnabled();await page.getByRole('button',{name:'ガイドを確定',exact:true}).click();await expect(page.locator('#selection-info')).toContainText('隧道 · 道路');await application.evaluate(invokeMenu,'save');await expect(page.locator('#toast')).toContainText('隧道を保存できません');expect(await readFile(path)).toEqual(bytes);
+    await expect(page.getByRole('button',{name:'ガイドを確定',exact:true})).toBeEnabled();await page.getByRole('button',{name:'ガイドを確定',exact:true}).click();await expect(page.locator('#selection-info')).toContainText('隧道 · 道路');await expect.poll(/** 保存メニューの同期を待つ。@param なし @returns 有効か */()=>application.evaluate(/** 保存メニューの状態を返す。@param electron Electron API @returns 有効か */({Menu})=>!!Menu.getApplicationMenu()?.getMenuItemById('save')?.enabled)).toBe(true);await application.evaluate(invokeMenu,'save');await expect(page.locator('#status')).toContainText('保存ファイルを書き出しました');await mkdir('output/tunnel-preview',{recursive:true});await writeFile('output/tunnel-preview/compat-v5.1.smepkg',await readFile(path));const savedTunnel=packageMapDocument(await PackageStore.open(new Blob([await readFile(path)])));expect(savedTunnel.tunnels).toHaveLength(1);
     await mkdir('output/tunnel-preview',{recursive:true});await page.screenshot({path:'output/tunnel-preview/native.png'});
     await page.getByRole('button',{name:'隧道を削除',exact:true}).click();
     await page.getByRole('button',{name:'隧道を設置',exact:true}).click();for(const x of [12,44])await page.locator('#map-canvas').click({position:await canvasPoint(page,{x:(x+.5)/4,y:26.5/4})});
     await page.getByRole('button',{name:'選択・編集',exact:true}).click();const portal=await canvasPoint(page,{x:44.5/4,y:26.5/4});await page.locator('#map-canvas').click({position:{x:portal.x,y:portal.y+7}});await expect(page.locator('#selection-info')).toContainText('隧道 · 軌道');await page.keyboard.press('Delete');
     await application.evaluate(invokeMenu,'save');await expect(page.locator('#status')).toContainText('保存ファイルを書き出しました');
-    const store=await PackageStore.open(new Blob([await readFile(path)]));expect((store.manifest as {fileInfo:{format:unknown}}).fileInfo.format).toEqual({formatVersion:5,subsetVersion:0});
+    const store=await PackageStore.open(new Blob([await readFile(path)]));expect((store.manifest as {fileInfo:{format:unknown}}).fileInfo.format).toEqual({formatVersion:5,subsetVersion:1});
   }finally{await application.evaluate(quitApp);await application.close();}
 }
-test('製品版で隧道を試用し保存制限と削除後の通常保存を確認する',nativeTunnel);
+test('製品版で隧道を保存し削除後も通常保存できる',nativeTunnel);

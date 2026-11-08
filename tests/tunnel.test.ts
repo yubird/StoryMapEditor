@@ -14,10 +14,10 @@ import { History } from '../src/features/history/history.ts';
 /** 幅3セルの道路を持つ地域を作る。@param なし @returns 地域 */
 function roadFixture() { const doc = createDocument(16,16); for (let x=4;x<=40;x++) for(let y=8;y<=10;y++)doc.paint[`${x},${y}`]='road'; return doc; }
 
-test('道路の両端幅と中央経路、試用中の保存禁止と削除Undo', /** 道路の隧道を検証する。@param なし @returns なし */ () => {
+test('道路の両端幅と中央経路、保存と削除Undo', /** 道路の隧道を検証する。@param なし @returns なし */ () => {
   const doc=roadFixture(), tunnel=roadTunnel(doc,{x:8.5,y:9.5},{x:32.5,y:9.5});ok(tunnel);ok(tunnel.widths.every(/** 幅が元の道路と一致するか確認する。@param width 幅 @returns 一致するか */width=>width>2.7&&width<3.2));
   equal(tunnel.cells.includes('20,9'),true);equal(tunnel.cells.includes('4,9'),false);equal(tunnel.cells.includes('36,9'),false);
-  const before=structuredClone(doc);doc.tunnels=[tunnel];const history=new History();history.record(before,doc);throws(/** 保存を試みる。@param なし @returns JSON */()=>projectJSON(doc),/隧道を保存できません/);equal(history.undo(doc).tunnels,undefined);equal(history.redo(before).tunnels?.length,1);
+  const before=structuredClone(doc);doc.tunnels=[tunnel];const history=new History();history.record(before,doc);deepStrictEqual(JSON.parse(projectJSON(doc)).tunnels, [tunnel]);equal(history.undo(doc).tunnels,undefined);equal(history.redo(before).tunnels?.length,1);
 });
 test('道路を消すと隧道が外れ、内部への道の追加は拒否する', /** 自動削除と分岐保護を確認する。@param なし @returns なし */()=>{
   const before=roadFixture();before.tunnels=[roadTunnel(before,{x:8.5,y:9.5},{x:32.5,y:9.5})!];const erased=structuredClone(before);delete erased.paint['20,9'];equal(reconcileTunnels(before,erased),undefined);equal(erased.tunnels,undefined);
@@ -74,3 +74,42 @@ test('幅のある道路の坑口は中心から離れた弧も選択できる',
   const doc=roadFixture(),tunnel=roadTunnel(doc,{x:8.5,y:9.5},{x:32.5,y:9.5})!;tunnel.widths=[20,20];doc.tunnels=[tunnel];const portal=tunnelPortal(tunnel,0,8),at={x:(portal.start.x+2*portal.control.x+portal.end.x)/4,y:(portal.start.y+2*portal.control.y+portal.end.y)/4};equal(new TunnelEditor().select(doc,at,.2,8),true);
 });
 
+
+test('隧道をv5.1で保存・復元し、不正な経路や参照を拒否する', /** 隧道の保存往復と検証を確認する。@param なし @returns 検証完了 */ async () => {
+  const { encodePackage, packageMapDocument } = await import('../src/features/persistence/package-file.ts');
+  const { PackageStore } = await import('../src/features/persistence/package-store.ts');
+  const { parseMapModel } = await import('../src/features/persistence/files.ts');
+  const doc = roadFixture(), tunnel = roadTunnel(doc,{x:8.5,y:9.5},{x:32.5,y:9.5})!; tunnel.name='保存した隧道'; tunnel.label={x:15.25,y:5.75}; doc.tunnels=[tunnel];
+  const store=await PackageStore.open(await encodePackage(doc,new Map()));deepStrictEqual((store.manifest as {fileInfo:{format:unknown}}).fileInfo.format,{formatVersion:5,subsetVersion:1});deepStrictEqual(packageMapDocument(store).tunnels,[tunnel]);
+  const invalid=structuredClone(doc);invalid.tunnels![0].cells=['0,0'];throws(/** 道のないセルを拒否する。@param なし @returns 読み込み結果 */()=>parseMapModel(JSON.stringify(invalid)),/隧道/);
+  invalid.tunnels![0]=structuredClone(tunnel);invalid.tunnels![0].path=[];throws(/** 空の経路を拒否する。@param なし @returns 読み込み結果 */()=>parseMapModel(JSON.stringify(invalid)),/隧道/);
+});
+
+test('軌道の隧道は保存しても参照を保持する', /** 軌道のプロパティ順序が変わっても復元できることを確認する。@param なし @returns 検証完了 */ async () => {
+  const { encodePackage, packageMapDocument }=await import('../src/features/persistence/package-file.ts');const { PackageStore }=await import('../src/features/persistence/package-store.ts');
+  const doc=createDocument(16,16), start=point(4,4,4), end=point(36,4,4);doc.trackLines=[{start,end,id:'line'}];const tunnel=trackTunnel(doc,{id:'line',point:{x:8.5,y:4.5}},{id:'line',point:{x:32.5,y:4.5}})!;doc.tunnels=[tunnel];
+  const store=await PackageStore.open(await encodePackage(doc,new Map()));deepStrictEqual(packageMapDocument(store).tunnels,[tunnel]);
+});
+
+test('隧道のある間取りを複製すると軌道参照も複製先に対応する', /** 間取りの独立したIDと保存検証を確認する。@param なし @returns 検証完了 */ async () => {
+  const { addFacility }=await import('../src/features/map/document.ts');const { createFloorplan }=await import('../src/features/floorplan/document.ts');const { duplicatePlaced }=await import('../src/features/placed-assets/duplicate.ts');const { parseFloorplan }=await import('../src/features/floorplan/persistence.ts');
+  const doc=createDocument(16,16),facility=addFacility(doc,1,1),plan=createFloorplan(doc,facility,false);facility.floorplan=plan;plan.trackLines=[{id:'line',start:point(4,4,4),end:point(36,4,4)}];plan.tunnels=[trackTunnel(plan,{id:'line',point:{x:8.5,y:4.5}},{id:'line',point:{x:32.5,y:4.5}})!];
+  const copied=duplicatePlaced(facility,4,4,{x:30,y:30}).floorplan!;ok(copied.tunnels![0].id!==plan.tunnels[0].id);equal(copied.tunnels![0].tracks[0].id,copied.trackLines![0].id);deepStrictEqual(parseFloorplan(copied).tunnels,copied.tunnels);
+});
+
+test('地域の行列編集は隧道の形・名前・軌道参照を平行移動する', /** 地域の四辺追加、空白削除、切り詰めと保存を検証する。@param なし @returns 検証完了 */ async () => {
+  const {addEdge,deleteLine}=await import('../src/features/map/document.ts');const {deleteMapLines}=await import('../src/features/map/line-edit.ts');const {parseMapModel}=await import('../src/features/persistence/files.ts');
+  const doc=roadFixture();doc.cols=24;doc.rows=24;const road=roadTunnel(doc,{x:8.5,y:9.5},{x:32.5,y:9.5})!;road.label={x:2,y:5};doc.trackLines=[{id:'line',start:point(4,20,4),end:point(40,20,4)}];const track=trackTunnel(doc,{id:'line',point:{x:8.5,y:20.5}},{id:'line',point:{x:32.5,y:20.5}})!;doc.tunnels=[road,track];const original=structuredClone(doc.tunnels);
+  addEdge(doc,'left',2);addEdge(doc,'top',1);addEdge(doc,'right',1);addEdge(doc,'bottom',1);
+  for(let i=0;i<2;i++){deepStrictEqual(doc.tunnels[i].path,original[i].path.map(/** 経路を平行移動する。@param p 元の点 @returns 移動後 */p=>({x:p.x+8,y:p.y+4})));}deepStrictEqual(doc.tunnels[0].label,{x:10,y:9});deepStrictEqual(parseMapModel(JSON.stringify(doc)).tunnels,doc.tunnels);
+  deleteLine(doc,'x',0);deleteMapLines(doc,'y',0,0);for(let i=0;i<2;i++)deepStrictEqual(doc.tunnels![i].path,original[i].path.map(/** 経路の差分を確認する。@param p 元の点 @returns 移動後 */p=>({x:p.x+4,y:p.y})));deepStrictEqual(parseMapModel(JSON.stringify(doc)).tunnels,doc.tunnels);
+  const before=structuredClone(doc);throws(/** 隧道を横切る中間列を拒否する。@param なし @returns なし */()=>deleteMapLines(doc,'x',4,4),/削除できません/);deepStrictEqual(doc,before);
+  deleteMapLines(doc,'y',0,2,true);equal(doc.tunnels?.length,1);equal(doc.tunnels![0].kind,'track');deepStrictEqual(parseMapModel(JSON.stringify(doc)).tunnels,doc.tunnels);
+});
+
+test('間取りの行列編集は隧道の形と軌道参照を保持する', /** 間取りの追加・削除・保存と占有拒否を検証する。@param なし @returns 完了 */ async () => {
+  const {addFacility}=await import('../src/features/map/document.ts');const {createFloorplan,addPlanEdge,deletePlanLines}=await import('../src/features/floorplan/document.ts');const {parseFloorplan}=await import('../src/features/floorplan/persistence.ts');
+  const doc=createDocument(24,24),facility=addFacility(doc,1,1),plan=createFloorplan(doc,facility,false);plan.cols=24;plan.rows=24;for(let x=8;x<=40;x++)for(let y=8;y<=10;y++)plan.paint[`${x},${y}`]='road';const road=roadTunnel(plan,{x:8.5,y:9.5},{x:32.5,y:9.5})!;road.label={x:2,y:5};plan.trackLines=[{id:'line',start:point(4,20,4),end:point(40,20,4)}];const rail=trackTunnel(plan,{id:'line',point:{x:8.5,y:20.5}},{id:'line',point:{x:32.5,y:20.5}})!;plan.tunnels=[road,rail];const original=structuredClone(plan.tunnels);
+  addPlanEdge(plan,'left',2);addPlanEdge(plan,'top',1);deepStrictEqual(plan.tunnels[0].label,{x:10,y:9});deepStrictEqual(parseFloorplan(plan).tunnels,plan.tunnels);deletePlanLines(plan,'x',0,1);deletePlanLines(plan,'y',0,0);deepStrictEqual(plan.tunnels,original);deepStrictEqual(parseFloorplan(plan).tunnels,original);
+  const before=structuredClone(plan);throws(/** 隧道を横切る列を拒否する。@param なし @returns なし */()=>deletePlanLines(plan,'x',4,4),/削除できません/);deepStrictEqual(plan,before);
+});

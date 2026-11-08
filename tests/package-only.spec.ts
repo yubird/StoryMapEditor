@@ -14,13 +14,13 @@ async function packageOnly({ page }: { page: import('@playwright/test').Page }):
   const download = await pending; expect(download.suggestedFilename()).toMatch(/\.smepkg$/);
   const bytes = await readFile((await download.path())!), store = await PackageStore.open(new Blob([bytes]));
   expect(packageMapDocument(store).name).toBe('新しい地域マップ');
-  expect((store.manifest as any).fileInfo.format).toEqual({ formatVersion: 5, subsetVersion: 0 });
+  expect((store.manifest as any).fileInfo.format).toEqual({ formatVersion: 5, subsetVersion: 1 });
   expect((store.region as any).version).toBeUndefined();
   const documents=await store.allDocuments();
   for(const [format,message] of [
     [{formatVersion:4,subsetVersion:0},'StoryMapConvでv5.0へ変換'],
     [{formatVersion:6,subsetVersion:0},'新しいStoryMapEditorへ更新'],
-    [{formatVersion:5,subsetVersion:1},'この版では安全な保存を保証できないため開けません'],
+    [{formatVersion:5,subsetVersion:2},'この版では安全な保存を保証できないため開けません'],
     [{formatVersion:5,subsetVersion:-1},'番号が不正'],
   ] as const){
     (documents['manifest.json'] as {fileInfo:{format:unknown}}).fileInfo.format=format;
@@ -43,4 +43,4 @@ async function packageOnly({ page }: { page: import('@playwright/test').Page }):
   await page.locator('#file').setInputFiles({ name: download.suggestedFilename(), mimeType: 'application/x-smepkg', buffer: bytes });
   await expect(page.locator('#status')).toHaveText('パッケージを読み込みました。');
 }
-test('v5.0で保存し、未対応形式の案内と旧形式拒否で編集中のデータを保持する', packageOnly);
+test('v5.1で保存し、未対応形式の案内と旧形式拒否で編集中のデータを保持する', packageOnly);

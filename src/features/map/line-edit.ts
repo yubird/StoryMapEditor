@@ -1,3 +1,4 @@
+import { removeTunnelsInRange, shiftTunnels, tunnelIntersectsRange } from '../tunnel/grid.ts';
 import { trackOccupiesAxis, trackPath, cleanTrackConnections } from '../track/geometry.ts';
 import type { CellKey, MapDocument, GridPoint } from '../../models/map.ts';
 import { cell, center, key, point, position } from '../../utils/grid.ts';
@@ -7,6 +8,7 @@ import { MAP_MIN_SIZE } from './limits.ts';
 /** 行列範囲に塗り・配置物・名称・行き先が存在するかを調べる。@param doc 文書 @param axis 軸 @param start 開始基準番号 @param end 終了基準番号 @returns 内容があるか。 */
 export function mapLinesOccupied(doc: MapDocument, axis: 'x' | 'y', start: number, end: number): boolean {
   const n = doc.division;
+  if (doc.tunnels?.some(/** 隧道が範囲にかかるか調べる。@param tunnel 隧道 @returns かかるか */ tunnel => tunnelIntersectsRange(tunnel, axis, start * n, (end + 1) * n))) return true;
   for (let index = start; index <= end; index++) if (trackOccupiesAxis(doc, axis, index)) return true;
   /** 選択範囲内のセルかを調べる。@param value セル @returns 範囲内か。 */
   function inside(value: CellKey): boolean { const index = Math.floor(cell(value)[axis] / n); return index >= start && index <= end; }
@@ -56,5 +58,5 @@ export function deleteMapLines(doc: MapDocument, axis: 'x' | 'y', start: number,
   next.directions = [];
   for (const marker of doc.directions) { const p = position(marker.position, n)[axis]; if (p >= low && p < high) continue; next.directions.push({ ...structuredClone(marker), position: movePoint(marker.position) }); }
   next[field] -= count;
-  cleanTrackConnections(next); Object.assign(doc, next);
+  cleanTrackConnections(next); removeTunnelsInRange(next, axis, low, high); shiftTunnels(next, axis, high, -count * n); Object.assign(doc, next);
 }

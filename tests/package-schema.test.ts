@@ -18,7 +18,7 @@ test('未知のバージョン・外観・間取り参照を拒否する', /** �
   const doc = { palettes: {}, name: '地域', cols: 16, rows: 16, cellMeters: 8, division: 4, north: 'top', paint: {}, stairs: {}, tracks: {}, trackLines: [], facilities: [{ id: 'f', floorplan: { level: '1階', tracks: {}, trackLines: [], objects: [{ paletteId: 'p' }] } }], labels: [], directions: [], objectNames: {} };
   const files = splitPackage(doc, '2026-11-03T00:00:00Z');
   const id = (files['manifest.json'] as { floorplans: string[] }).floorplans[0];
-  const badVersion = structuredClone(files) as any; badVersion['manifest.json'].fileInfo.format.subsetVersion = 1;
+  const badVersion = structuredClone(files) as any; badVersion['manifest.json'].fileInfo.format.subsetVersion = 2;
   throws(/** バージョンの検証を呼ぶ。@param なし @returns 文書 */ () => joinPackage(badVersion), /対応していない/);
   const badAppearance = structuredClone(files) as any; badAppearance[`floorplans/${id}.json`].floorplan.objects[0].appearance.type = 'svg';
   throws(/** 外観の検証を呼ぶ。@param なし @returns 文書 */ () => joinPackage(badAppearance), /未対応/);

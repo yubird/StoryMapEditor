@@ -20,7 +20,7 @@ export function projectPath(path: readonly Cell[], p: Cell): { point: Cell; dist
 /** 道路か判定する。@param surface 編集面 @param value セル @returns 道路ならtrue */
 export function isRoad(surface: TunnelSurface, value: CellKey): boolean { return surface.paint[value] === 'road' || surface.paint[value] === 'street'; }
 /** 軌道の形と接続を比較する署名を返す。@param line 軌道 @returns 比較文字列 */
-export function trackSignature(line: TrackSegment): string { return JSON.stringify(line); }
+export function trackSignature(line: TrackSegment): string { return JSON.stringify({ id: line.id, start: line.start, end: line.end, ...(line.startConnection ? { startConnection: line.startConnection } : {}), ...(line.endConnection ? { endConnection: line.endConnection } : {}) }); }
 /** クリック位置に最も近い軌道上の位置を取得する。@param surface 編集面 @param at ポインタ @param tolerance 許容距離 @returns 軌道上の点とID */
 export function tunnelTrackPoint(surface: TunnelSurface, at: Cell, tolerance: number): { point: Cell; id: string } | undefined {
   let best = tolerance, result: { point: Cell; id: string } | undefined;

@@ -2,7 +2,7 @@ import type { Cell, CellKey, Paint } from '../../models/map.ts';
 import type { TrackSurface } from '../track/model.ts';
 import type { Writing } from '../labels/writing.ts';
 
-/** 保存対応前の編集用隧道。座標と幅は分割セル単位。 */
+/** 編集用隧道。座標と幅は分割セル単位。 */
 export interface Tunnel {
   id: string;
   kind: 'road' | 'track';

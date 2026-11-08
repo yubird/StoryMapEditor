@@ -52,7 +52,7 @@ function packObject(value: unknown): Record<string, unknown> {
 
 /** 編集モデルの保存用 JSON を地域・パレット・間取りのファイルへ分割する。@param raw 正規化済み文書 @param savedTimestamp 保存日時 @param existingIds 施設 ID ごとの既存間取り ID @returns パッケージ内ファイル */
 export function splitPackage(raw: Record<string, unknown>, savedTimestamp: string, existingIds: ReadonlyMap<string, string> = new Map()): PackageDocuments {
-  const { palettes, name, cols, rows, cellMeters, division, north, viewport, paint, stairs, tracks, trackLines, facilities, labels, directions, objectNames, ...extra } = raw;
+  const { palettes, name, cols, rows, cellMeters, division, north, viewport, paint, stairs, tracks, trackLines, facilities, labels, directions, objectNames, tunnels, ...extra } = raw;
   if (Object.keys(extra).length || !Array.isArray(facilities)) throw new Error('保存用の文書形式が不正です。');
   const files: PackageDocuments = {}, entries: string[] = [], regionFacilities: Record<string, unknown>[] = [], furnitureNames: Record<string, string[]> = {};
   for (const value of facilities) {
@@ -68,7 +68,7 @@ export function splitPackage(raw: Record<string, unknown>, savedTimestamp: strin
     if (floorplan !== undefined) files[path] = { id, facilityId: facility.id, floorplan: packFloor(object(floorplan)) };
   }
   files['manifest.json'] = { fileInfo: { format: { ...PACKAGE_FORMAT }, savedTimestamp }, region: 'region.json', palettes: 'palettes.json', floorplans: entries, furnitureNames };
-  files['region.json'] = { mapInfo: { name, cols, rows, cellMeters, division, north }, ...(viewport === undefined ? {} : { viewport }), objectNames, drawingData: { paint, stairs, trackLines: trackLines ?? [], facilities: regionFacilities, labels, directions } };
+  files['region.json'] = { mapInfo: { name, cols, rows, cellMeters, division, north }, ...(viewport === undefined ? {} : { viewport }), objectNames, drawingData: { paint, stairs, trackLines: trackLines ?? [], facilities: regionFacilities, labels, directions, ...(tunnels === undefined ? {} : { tunnels }) } };
   files['palettes.json'] = palettes;
   return files;
 }

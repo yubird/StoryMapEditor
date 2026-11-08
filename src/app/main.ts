@@ -1,6 +1,6 @@
 import { TunnelEditor } from '../features/tunnel/editor.ts';
 import { hitTunnelLabel, tunnelLabelPosition } from '../features/tunnel/render.ts';
-import { hasTunnels, reconcileTunnels } from '../features/tunnel/editing.ts';
+import { reconcileTunnels } from '../features/tunnel/editing.ts';
 import type { TunnelSurface } from '../features/tunnel/model.ts';
 import { validateTrackLines } from '../features/track/persistence.ts';
 import { TrackEditor } from '../features/track/editor.ts';
@@ -550,13 +550,13 @@ class Editor {
     this.cancelGesture();
     const facility = this.floorplan.facility()!;
     if (this.modeBaseline !== null && this.floorplanSnapshot(facility) !== this.modeBaseline) {
-      const choice = await this.dialog.open('間取りの編集を保存しますか？', [{ id: 'choice', label: '地域マップへ戻る前の操作', type: 'select', value: hasTunnels(this.doc) ? '保存せず地域へ戻る' : '保存して戻る', options: hasTunnels(this.doc) ? ['保存せず地域へ戻る', '変更を破棄して戻る'] : ['保存して戻る', '変更を破棄して戻る'] }], '保存すると地域マップを含むファイル全体を保存します。破棄すると、この間取りを開いてからの未保存の編集とパレット・名称履歴の変更を取り消します。キャンセルすると間取りに残ります。', undefined, '実行');
+      const choice = await this.dialog.open('間取りの編集を保存しますか？', [{ id: 'choice', label: '地域マップへ戻る前の操作', type: 'select', value: '保存して戻る', options: ['保存して戻る', '変更を破棄して戻る'] }], '保存すると地域マップを含むファイル全体を保存します。破棄すると、この間取りを開いてからの未保存の編集とパレット・名称履歴の変更を取り消します。キャンセルすると間取りに残ります。', undefined, '実行');
       if (!choice) return;
       if (choice.choice === '保存して戻る') { if (!await this.save()) return; }
       else if (choice.choice === '変更を破棄して戻る') this.restoreFloorplanSnapshot(facility);
     } else if (this.modeBaseline !== null) this.dirty = this.modeBaselineDirty;
-    const view = this.mapView; this.floorplan.close(); this.history.clear(); this.selection = null;
-    if (this.packageStore && facility.floorplanId && !hasTunnels(this.doc)) unloadPackageFloorplan(facility);
+    const view = this.mapView; this.tunnelEditor.reset(); this.floorplan.close(); this.history.clear(); this.selection = null;
+    if (this.packageStore && facility.floorplanId) unloadPackageFloorplan(facility);
     this.prunePackageSources();
     this.modeBaseline = null; this.copied = null; this.pastePreview = null; this.hidePasteGuide(); invalidateFloorplanRendering();
     if (view) this.zoom = view.zoom;
@@ -914,7 +914,7 @@ class Editor {
       if (tunnel) { this.actionButton(actions, 'tunnel-settings', '隧道の設定'); this.actionButton(actions, 'tunnel-delete', '隧道を削除'); }
       else { const label = document.createElement('label'), select = document.createElement('select'); label.textContent = '隧道の対象'; select.setAttribute('aria-label','隧道の対象'); for (const [value, name] of [['auto','自動（軌道優先）'],['road','道路'],['track','軌道']]) { const option = document.createElement('option'); option.value = value; option.textContent = name; select.append(option); } select.value = this.tunnelEditor.target; select.addEventListener('change', this.tunnelTargetChange.bind(this)); label.append(select); actions.append(label); }
     }
-    const note = document.createElement('p'); note.textContent = '試用中の隧道は保存できません。道路の●は地域8m・間取り2m間隔。'; actions.append(note);
+    const note = document.createElement('p'); note.textContent = '道路の●は地域8m・間取り2m間隔。'; actions.append(note);
   }
   /** 調整済みガイドを一操作として確定する。@param なし @returns なし */
   private confirmTunnel(): void {
@@ -1148,7 +1148,6 @@ class Editor {
   /** 地域と全間取りをパッケージへ書き出す。@param mode 通常保存または別名保存 @returns 保存成功か、取消ならfalse */
   private async save(mode: 'save' | 'save-as' = 'save'): Promise<boolean> {
     if (this.tunnelEditor.confirming()) { this.message('隧道のガイドを確定するかキャンセルしてください。', true); return false; }
-    if (hasTunnels(this.doc)) { this.message('この試用版では隧道を保存できません。隧道を削除してから保存してください。', true); return false; }
     if (this.saving) return false; this.saving = true;
     const indicator = this.beginLoading('保存する準備をしています', '保存しています…');
     try {

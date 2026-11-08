@@ -10,7 +10,7 @@ export function hasTunnels(doc: MapDocument): boolean { if (doc.tunnels?.length)
 /** 道・軌道の消去で隧道を外し、隧道内への分岐追加を拒否する。@param before 編集前 @param after 編集後 @returns 操作を拒否する理由、問題なければundefined */
 export function reconcileTunnels(before: TunnelSurface, after: TunnelSurface): string | undefined {
   if (!before.tunnels?.length) return;
-  if (before.cols !== after.cols || before.rows !== after.rows) return '隧道の試用中は行列を変更できません。先に隧道を削除してください。';
+  if (before.cols !== after.cols || before.rows !== after.rows) return;
   const keep = new Set<string>();
   for (const tunnel of before.tunnels) {
     if (!after.tunnels?.some(/** 明示的に削除した隧道を除く。@param item 隧道 @returns 同じIDか */ item => item.id === tunnel.id)) continue;

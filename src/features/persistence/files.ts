@@ -1,3 +1,4 @@
+import { parseTunnels } from '../tunnel/persistence.ts';
 import { parseTrackLines, validateTrackLines } from '../track/persistence.ts';
 import { readMapViewport } from './viewport.ts';
 import { readDirectionAppearance } from '../directions/appearance.ts';
@@ -91,6 +92,7 @@ export function parseMapModel(source: string): MapDocument {
     }
   }
   const viewport = readMapViewport(raw.viewport); if (viewport) doc.viewport = viewport;
+  doc.tunnels = parseTunnels(raw.tunnels, doc); if (doc.tunnels === undefined) delete doc.tunnels;
   refreshDirectionWarnings(doc);
   validateTrackLines(doc);
   const stationIssue = stationsError(doc); if (stationIssue) throw new Error(stationIssue);
