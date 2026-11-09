@@ -4,15 +4,11 @@
 
 ## 具体的な実施計画
 
-現在指定された進行中のPhaseはない。Phase.15は完了済み。
-
-旧版修正ブランチ `fix/0.14-1-subset-compat` は、参照用に残す。
-
-採番と計画書作成の規則は[アプリバージョンと計画書の運用](../specs/editing.md#アプリバージョンと計画書の運用)を参照する。
+現在、具体的な実施計画はない。次のPhaseは未指定。
 
 ## 完了した計画への案内
 
-Phase.8〜15は完了済み。以下は完了した計画の参照先であり、残作業の一覧ではない。計画・判断経緯・実績は履歴、現在の操作・制約は正式仕様を参照する。
+Phase.8〜16は完了済み。以下は完了した計画の参照先であり、残作業の一覧ではない。計画・判断経緯・実績は履歴、現在の操作・制約は正式仕様を参照する。
 
 | 完了した計画・概要 | 計画・実績の履歴 | 対応する現行仕様 |
 | --- | --- | --- |
@@ -25,6 +21,7 @@ Phase.8〜15は完了済み。以下は完了した計画の参照先であり�
 | Phase.13：メニュー・About・ヘルプ等を整備 | [開発記録](../history/roadmap.md#phase13メニュー改善) | [実行環境とメニュー](../specs/editing.md#実行環境とメニュー)・[About](../specs/editing.md#storymapeditorについて)・[ヘルプ](../specs/editing.md#ヘルプとライセンス) |
 | Phase.14：保存形式と独立した変換アプリを整備 | [開発記録](../history/roadmap.md#phase14保存形式の互換性と変換)・[実データの変換確認](../history/data-migration.md#phase14の変換確認用データ) | [保存形式・受理範囲](../specs/persistence.md)・[StoryMapConv](../specs/persistence.md#storymapconv) |
 | Phase.15：隧道と通行可能域の改善 | [開発記録](../history/roadmap.md#phase15隧道ツールと通行可能域の改善) | [隧道](../specs/editing.md#隧道)・[通行可能域](../specs/editing.md#床材と通行可能域)・[保存形式](../specs/persistence.md) |
+| Phase.16：macOSのファイル関連付けとアイコン | [開発記録](../history/roadmap.md#phase16macosのファイル関連付けとアイコン) | [文書を開く](../specs/editing.md#文書を開く) |
 
 ## 将来の検討項目（実施Phase未定）
 

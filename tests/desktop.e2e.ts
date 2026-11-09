@@ -731,6 +731,36 @@ async function mainReadOnlyWorkflow():Promise<void>{
 }
 test('親ウィンドウで閲覧・編集を切り替え未保存編集を保護する',mainReadOnlyWorkflow);
 
+/** Finderのファイル指定をOSイベントとして送る。@param electron Electron API @param paths 指定パス @returns なし */
+function sendExternalFiles({app}:typeof import('electron'),paths:string[]):void {
+  for (const path of paths) app.emit('open-file', { preventDefault() {} } as Electron.Event, path);
+}
+/** 複数指定の通知を記録してネイティブダイアログを閉じる。@param electron Electron API @returns なし */
+function captureExternalNotice({dialog}:typeof import('electron')):void {
+  /** 通知内容を保存して応答する。@param args ダイアログ引数 @returns 応答 */
+  async function capture(...args:unknown[]):Promise<Electron.MessageBoxReturnValue> { const options=args[args.length-1] as Electron.MessageBoxOptions; (dialog as typeof dialog & {externalNotice?:string}).externalNotice=options.message; return {response:0,checkboxChecked:false}; }
+  dialog.showMessageBox=capture as typeof dialog.showMessageBox;
+}
+/** 記録された複数指定の通知を読む。@param electron Electron API @returns メッセージ */
+function externalNotice({dialog}:typeof import('electron')):string|undefined { return (dialog as typeof dialog & {externalNotice?:string}).externalNotice; }
+/** Finderからの読込・未保存保護・保存先を検証する。@param なし @returns 完了 */
+async function externalOpenWorkflow():Promise<void> {
+  const env:Record<string,string>={}; for(const [key,value] of Object.entries(process.env)) if(key!=='ELECTRON_RUN_AS_NODE'&&value!==undefined) env[key]=value;
+  const application=await _electron.launch({executablePath:'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor',env});
+  try {
+    const page=await application.firstWindow(), directory=await mkdtemp(join(tmpdir(),'storymap-finder-')), path=join(directory,'finder.smepkg'), broken=join(directory,'broken.smepkg');
+    const doc=createDocument(32,32); doc.name='Finder文書'; await writeFile(path,encodeFixture(JSON.stringify(doc))); await writeFile(broken,'invalid');
+    await application.evaluate(sendExternalFiles,[path]); await expect(page.locator('#map-name')).toContainText('Finder文書'); await expect(page.locator('body')).not.toHaveClass(/read-only/);
+    await page.locator('#north').selectOption('right'); await expect(page.locator('#map-name')).toContainText('•');
+    await application.evaluate(sendExternalFiles,[broken]); await expect(page.locator('#toast')).toContainText('不正'); await expect(page.locator('#north')).toHaveValue('right');
+    await application.evaluate(sendExternalFiles,[path]); await expect(page.getByRole('dialog')).toContainText('保存していない編集があります'); await page.keyboard.press('Escape'); await expect(page.locator('#north')).toHaveValue('right');
+    await application.evaluate(rejectSaveDialog); await savedNativeDocument(application,path); expect(JSON.parse(decodeFixture(await readFile(path)).toString()).north).toBe('right');
+    await application.evaluate(captureExternalNotice); await application.evaluate(sendExternalFiles,[path,broken]);
+    await expect.poll(/** 複数指定の通知を待つ。@param なし @returns 通知内容 */ async()=>application.evaluate(externalNotice)).toContain('一度に1件'); await expect(page.locator('#map-name')).toContainText('Finder文書');
+  } finally { await application.evaluate(quitApp); await application.close(); }
+}
+test('Finderの単一ファイルを編集用に開き未保存変更と保存先を守る',externalOpenWorkflow);
+
 /** OS選択の取消と読み込み後の通常保存を確認する。@param なし @returns 完了 */
 async function nativeOpenWorkflow():Promise<void>{
  const env:Record<string,string>={};for(const [key,value] of Object.entries(process.env))if(key!=='ELECTRON_RUN_AS_NODE'&&value!==undefined)env[key]=value;

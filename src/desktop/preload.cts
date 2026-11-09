@@ -22,4 +22,12 @@ function chooseProjectFile():Promise<{name:string;content:string;path:string}|nu
 function acceptProjectPath(path:string):Promise<void>{return ipcRenderer.invoke('accept-project-path',path);}
 /** 登録済みの閲覧ファイルを読み直す。@param なし @returns 最新内容または読み取りエラー */
 function reloadProjectFile(): Promise<{ name: string; content: string } | { error: string }> { return ipcRenderer.invoke('reload-project-file'); }
-contextBridge.exposeInMainWorld('desktop', { saveFile, setProjectFile, setReadOnly, chooseProjectFile, acceptProjectPath, reloadProjectFile, onAction, setCommandState });
+/** Finderからの単一ファイル要求を編集画面へ接続する。@param callback 要求の受け手 @returns なし */
+function onExternalOpen(callback: () => Promise<void>): void {
+  /** 要求の処理が終わったことをメインへ知らせる。@param なし @returns 完了 */
+  async function receive(): Promise<void> { try { await callback(); } finally { ipcRenderer.send('external-open-finished'); } }
+  ipcRenderer.on('external-open', receive); ipcRenderer.send('external-editor-ready');
+}
+/** Finderで指定されたファイルを読み取る。@param なし @returns ファイルまたはエラー */
+function takeExternalFile(): Promise<{name:string;content:string;path:string}|{error:string}> { return ipcRenderer.invoke('take-external-file'); }
+contextBridge.exposeInMainWorld('desktop', { saveFile, setProjectFile, setReadOnly, chooseProjectFile, acceptProjectPath, reloadProjectFile, onAction, setCommandState, onExternalOpen, takeExternalFile });

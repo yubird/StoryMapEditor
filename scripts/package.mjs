@@ -40,6 +40,10 @@ const paths = await packager({
   dir: '.', name: 'StoryMapEditor', platform: 'darwin', arch: 'arm64', out: 'release', overwrite: true,
   ignore: /^\/(src|tests|docs|formats|dist-format-conv|release|scripts|benchmarks|migration|output)(\/|$)/,
   appBundleId: 'jp.yubird.storymapeditor', icon: 'src/assets/app-icon.icns', extraResource: ['src/assets/app-icon.png'],
+  extendInfo: {
+    CFBundleDocumentTypes: [{ CFBundleTypeName: 'StoryMapEditorデータ', CFBundleTypeRole: 'Editor', LSHandlerRank: 'Alternate', LSItemContentTypes: ['jp.yubird.storymapeditor.package'] }],
+    UTExportedTypeDeclarations: [{ UTTypeIdentifier: 'jp.yubird.storymapeditor.package', UTTypeDescription: 'StoryMapEditorデータ', UTTypeConformsTo: ['public.data'], UTTypeTagSpecification: { 'public.filename-extension': ['smepkg'] } }],
+  },
   afterExtract: [readRuntimeNotices, trimRuntimeLocales], afterCopy: [includeRuntimeNotices],
 });
 for (const path of paths) console.log(`アプリ出力: ${path}`);

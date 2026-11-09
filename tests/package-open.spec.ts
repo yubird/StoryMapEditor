@@ -38,7 +38,11 @@ function installSaveStub(): void {
   function setCommandState(): void {}
   /** メニュー通知を受ける。@param なし @returns なし */
   function onAction(): void {}
-  window.desktop = { saveFile, setProjectFile, setReadOnly, chooseProjectFile, acceptProjectPath, reloadProjectFile, setCommandState, onAction };
+  /** Finder通知を受けるスタブ。@param なし @returns なし */
+  function onExternalOpen(): void {}
+  /** Finderのファイルを持たないスタブ。@param なし @returns エラー */
+  async function takeExternalFile(): Promise<{error:string}> { return {error:'ファイルがありません。'}; }
+  window.desktop = { saveFile, setProjectFile, setReadOnly, chooseProjectFile, acceptProjectPath, reloadProjectFile, setCommandState, onAction, onExternalOpen, takeExternalFile };
 }
 
 /** 試験用パッケージを開き、保存結果の制御を準備する。@param page 画面 @param doc 文書 @returns 完了 */

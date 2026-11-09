@@ -220,6 +220,18 @@ class Editor {
     window.desktop?.onAction(this.menuAction.bind(this));
     element('#browser-edit').hidden = !!window.desktop;
     this.update();
+    window.desktop?.onExternalOpen(this.openExternal.bind(this));
+  }
+  /** Finderから指定されたファイルを編集用に開く。@param なし @returns 操作完了 */
+  private async openExternal(): Promise<void> {
+    while (this.saving || this.loading || this.switchingMode || this.choosingNativeFile || this.floorplan.buildingReview || document.querySelector('dialog[open]')) await new Promise<void>(/** 現在の操作が終わるまで待つ。@param resolve 待機完了の通知 @returns なし */ (resolve) => setTimeout(resolve, 100));
+    this.choosingNativeFile = true; this.syncCommandState();
+    try {
+      const selected = await window.desktop!.takeExternalFile(); if ('error' in selected) { this.message(selected.error, true); return; }
+      const raw = atob(selected.content), bytes = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+      this.pendingOpenReadOnly = false; await this.loadFile(new File([bytes], selected.name, {type:'application/x-smepkg'}), selected.path);
+    } catch (error) { this.message(error instanceof Error ? error.message : 'ファイルを開けませんでした。', true); }
+    finally { this.choosingNativeFile = false; this.syncCommandState(); }
   }
   /** 色を適用できる選択対象を取得する。@param なし @returns 名称範囲・家具・施設、未選択ならundefined */
   private paletteTarget(): ColoredItem | undefined {

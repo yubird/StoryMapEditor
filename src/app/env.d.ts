@@ -11,6 +11,8 @@ interface Window {
     reloadProjectFile(): Promise<{ name: string; content: string } | { error: string }>;
     setCommandState(state: CommandState): void;
     onAction(callback: (action: EditorCommand) => void): void;
+    onExternalOpen(callback: () => Promise<void>): void;
+    takeExternalFile(): Promise<{name:string;content:string;path:string}|{error:string}>;
   };
 }
 

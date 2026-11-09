@@ -14,6 +14,12 @@ const viewerWindows = new Set<number>();
 const readOnlyWindows = new Set<number>();
 const states = new Map<number, Record<string, unknown>>();
 const documentWindows = new Map<number, BrowserWindow>();
+let externalPath: string | undefined;
+let externalBatch: string[] = [];
+let externalTimer: ReturnType<typeof setTimeout> | undefined;
+let initialized = false;
+const externalReady = new Set<number>();
+let externalTarget: number | undefined;
 let windowTitles: DocumentWindowTitle[] = [];
 const appIcon = app.isPackaged ? join(process.resourcesPath, 'app-icon.png') : fileURLToPath(new URL('../src/assets/app-icon.png', import.meta.url));
 
@@ -36,7 +42,36 @@ function createWindow(readOnly = false): void {
   refreshDocumentWindows();
 }
 /** 終了した画面の管理情報を破棄する。@param id WebContents ID @returns なし */
-function cleanupWindow(id: number): void { documentWindows.delete(id); viewerWindows.delete(id); readOnlyWindows.delete(id); states.delete(id); projectPaths.delete(id); selectedPaths.delete(id); textEditors.delete(id); refreshDocumentWindows(); }
+function cleanupWindow(id: number): void { documentWindows.delete(id); viewerWindows.delete(id); readOnlyWindows.delete(id); states.delete(id); projectPaths.delete(id); selectedPaths.delete(id); textEditors.delete(id); externalReady.delete(id); if (externalTarget === id) externalTarget = undefined; refreshDocumentWindows(); dispatchExternal(); }
+/** Finderからの要求を編集画面の準備完了まで保持する。@param event OSイベント @param path 指定ファイル @returns なし */
+function externalOpen(event: Electron.Event, path: string): void { event.preventDefault(); externalBatch.push(path); if (externalTimer) clearTimeout(externalTimer); externalTimer = setTimeout(resolveExternalBatch, 200); }
+/** 近接して届いた複数指定を拒否し、単一指定だけを受け付ける。@param なし @returns なし */
+function resolveExternalBatch(): void {
+  if (!initialized) { externalTimer = undefined; return; }
+  const batch = externalBatch; externalBatch = []; externalTimer = undefined;
+  if (batch.length !== 1 || externalPath !== undefined) { void dialog.showMessageBox({type:'info', message:'Finderから開けるファイルは一度に1件です。', detail:'現在の操作が終わってから、ファイルを1件ずつ開いてください。'}); return; }
+  externalPath = batch[0]; dispatchExternal();
+}
+/** 待機中の要求を編集画面へ一件ずつ通知する。@param なし @returns なし */
+function dispatchExternal(): void {
+  if (!externalPath || externalTarget !== undefined || !initialized) return;
+  const focused = BrowserWindow.getFocusedWindow()?.webContents.id;
+  const id = focused !== undefined && documentWindows.has(focused) && !viewerWindows.has(focused) ? focused : [...documentWindows.keys()].find((/** 編集ウィンドウか調べる。@param candidate WebContents ID @returns 対象か */ candidate) => !viewerWindows.has(candidate));
+  if (id === undefined) { createWindow(); return; }
+  if (!externalReady.has(id)) return;
+  externalTarget = id; activateDocumentWindow(id); documentWindows.get(id)?.webContents.send('external-open');
+}
+/** 指定ファイルを読み、検証成功時だけ保存先にできるようにする。@param event 要求元 @returns ファイル内容またはエラー */
+async function takeExternal(event: Electron.IpcMainInvokeEvent): Promise<{name:string;content:string;path:string} | {error:string}> {
+  if (externalTarget !== event.sender.id || event.senderFrame !== event.sender.mainFrame || !event.senderFrame?.url.startsWith('file:')) throw new Error('ファイルの要求元が不正です。');
+  const path = externalPath; if (!path) throw new Error('指定ファイルがありません。');
+  try { const info = await stat(path); if (!path.toLowerCase().endsWith('.smepkg') || !info.isFile() || info.size > 150 * 1024 * 1024) throw new Error('ファイルのサイズまたは種類が不正です。'); const content = await readFile(path); if (content.length > 150 * 1024 * 1024) throw new Error('ファイルのサイズが上限を超えています。'); selectedPaths.set(event.sender.id, path); return {name:basename(path),content:content.toString('base64'),path}; }
+  catch { return {error:'ファイルを開けませんでした。ファイルの状態とアクセス権を確認してください。'}; }
+}
+/** 外部要求の完了を受けて次の要求へ進む。@param event 要求元 @returns なし */
+function finishExternal(event: Electron.IpcMainEvent): void { if (externalTarget !== event.sender.id || event.senderFrame !== event.sender.mainFrame) return; externalPath = undefined; selectedPaths.delete(event.sender.id); externalTarget = undefined; }
+/** 編集画面の初期化完了を記録する。@param event 通知元 @returns なし */
+function externalEditorReady(event: Electron.IpcMainEvent): void { if (!documentWindows.has(event.sender.id) || event.senderFrame !== event.sender.mainFrame || !event.senderFrame?.url.startsWith('file:')) return; externalReady.add(event.sender.id); dispatchExternal(); }
 /** マップウィンドウのタイトルをメイン側で管理する。@param event ページのタイトル変更 @returns なし */
 function preventPageTitle(event: Electron.Event): void { event.preventDefault(); }
 /** 同名番号・閲覧状態をタイトルとウィンドウ一覧へ反映する。@param なし @returns なし */
@@ -149,9 +184,13 @@ function ready(): void {
   ipcMain.handle('accept-project-path', acceptProjectPath);
   ipcMain.handle('set-read-only', setReadOnly);
   ipcMain.handle('reload-project-file', reloadProjectFile);
+  ipcMain.handle('take-external-file', takeExternal);
+  ipcMain.on('external-editor-ready', externalEditorReady);
+  ipcMain.on('external-open-finished', finishExternal);
   ipcMain.on('editor-state', commandState);
   installMenu();
   createWindow();
+  initialized = true; if (externalBatch.length) { if (externalTimer) clearTimeout(externalTimer); externalTimer = setTimeout(resolveExternalBatch, 200); } else dispatchExternal();
   app.on('activate', activate);
 }
 /** 固定メニューと最新のマップウィンドウ一覧を構築する。@param なし @returns なし */
@@ -192,6 +231,7 @@ function activate(): void { if (BrowserWindow.getAllWindows().length === 0) crea
 /** 最後の編集ウィンドウを閉じたら、Macでもアプリを終了する。@param なし @returns なし */
 function closeAll(): void { app.quit(); }
 app.setName('StoryMapEditor');
+app.on('open-file', externalOpen);
 if (process.platform === 'darwin') systemPreferences.setUserDefault('NSFullScreenMenuItemEverywhere', 'boolean', false);
 void app.whenReady().then(ready);
 app.on('window-all-closed', closeAll);
