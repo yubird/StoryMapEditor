@@ -1,4 +1,4 @@
-# storyMapEditor
+# StoryMapEditor
 
 物語執筆用の、方眼ベースの地域マップ・間取りエディタ。macOSアプリ `StoryMapEditor.app` として使用する。地形・道路・軌道・施設と、施設に属する間取りを編集し、再編集用のマップファイルやPNGを出力できる。
 
