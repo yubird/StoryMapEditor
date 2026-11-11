@@ -1,4 +1,6 @@
 import { TunnelEditor } from '../features/tunnel/editor.ts';
+import { createWorldDialog } from '../features/world/creation.ts';
+import { showWorld } from '../features/world/view.ts';
 import { hitTunnelLabel, tunnelLabelPosition } from '../features/tunnel/render.ts';
 import { reconcileTunnels } from '../features/tunnel/editing.ts';
 import type { TunnelSurface } from '../features/tunnel/model.ts';
@@ -53,7 +55,7 @@ import { renderSiteWarnings } from '../features/map/site-warnings.ts';
 import { mapPNG, exportTiles, validateExportArea, PNG_TILE_CELLS } from '../features/export/map-png.ts';
 import { pngArchive, type ZipFile } from '../features/export/zip.ts';
 import { invalidateMapCell } from '../features/canvas/map-blocks.ts';
-import { MAP_CELL_METERS, MAP_MIN_SIZE, MAP_MAX_SIZE, MAP_INITIAL_SIZE } from '../features/map/limits.ts';
+import { MAP_CELL_METERS, MAP_MAX_SIZE } from '../features/map/limits.ts';
 import { landscape } from '../features/floorplan/environment.ts';
 import { duplicatePlaced, duplicateInside } from '../features/placed-assets/duplicate.ts';
 import { type PlanObject } from '../features/placed-assets/objects.ts';
@@ -106,7 +108,7 @@ document.querySelector('#app')!.innerHTML = `
         <div class="brush-size-guide" aria-hidden="true"></div><p class="hint" id="brush-size-info"></p></div>
         <label id="stairs-controls" hidden>ドラッグで四角形の範囲を指定<br>段差の向き<select id="stairs-direction"><option value="horizontal">横向き（縦線）</option><option value="vertical">縦向き（横線）</option></select></label>
         <fieldset id="erase-controls" hidden><legend>消去対象</legend><div id="erase-targets"></div></fieldset></div>
-      <div class="empty-map" id="empty-map"><h2>地域マップを始める</h2><p>新規作成するか、マップデータを開いてください。</p><div class="empty-map-actions"><button class="primary" data-action="new">新規作成</button><button data-action="open">マップを開く</button><button data-action="open-readonly">マップを閲覧専用で開く</button></div></div><div class="stage" id="stage"><div class="extent" id="extent"><canvas id="map-canvas" aria-label="地域マップ編集キャンバス" tabindex="0"></canvas></div></div><div id="site-warnings" class="site-warnings"></div><div id="room-axis-message" class="room-axis-message" role="status" hidden>基準線をドラッグで選択して下さい</div><div id="resize-size" class="resize-size" role="status" hidden></div><div id="paste-guide-status" class="paste-guide-status" role="status" hidden></div>
+      <div class="empty-map" id="empty-map"><h2>ワールドを始める</h2><p>ワールドを新規作成するか、マップデータを開いてください。</p><div class="empty-map-actions"><button class="primary" data-action="new">新規作成</button><button data-action="open">マップを開く</button><button data-action="open-readonly">マップを閲覧専用で開く</button></div></div><div class="stage" id="stage"><div class="extent" id="extent"><canvas id="map-canvas" aria-label="地域マップ編集キャンバス" tabindex="0"></canvas></div></div><div id="site-warnings" class="site-warnings"></div><div id="room-axis-message" class="room-axis-message" role="status" hidden>基準線をドラッグで選択して下さい</div><div id="resize-size" class="resize-size" role="status" hidden></div><div id="paste-guide-status" class="paste-guide-status" role="status" hidden></div>
     </section>
     <aside class="sidebar inspector" hidden><div class="section"><h3>マップ</h3><div class="info" id="map-info"></div>
       <label>北の向き<select id="north"><option value="top">上 ↑</option><option value="right">右 →</option><option value="bottom">下 ↓</option><option value="left">左 ←</option></select></label>
@@ -116,7 +118,7 @@ document.querySelector('#app')!.innerHTML = `
       <div id="named-palette-panel" class="section"></div>
     </aside>
   </main>
-  <footer class="status"><span id="status">地域マップを作成して編集できます</span><span id="coordinates">左上原点 · X → / Y ↓</span></footer>
+  <footer class="status"><span id="status">ワールドを新規作成できます</span><span id="coordinates">左上原点 · X → / Y ↓</span></footer>
 </div><dialog id="loading-dialog" aria-labelledby="loading-message" aria-describedby="loading-detail" aria-busy="true"><div class="loading-content"><div class="loading-spinner" aria-hidden="true"></div><div><p id="loading-message" role="status">読み込んでいます…</p><p id="loading-detail">マップを開く準備をしています</p></div></div></dialog><div id="direction-tooltip" class="direction-tooltip" role="tooltip" hidden></div><div id="toast" class="toast" role="status" hidden></div><menu id="context" class="context" hidden></menu><input type="file" id="file" accept=".smepkg" hidden />`;
 
 type Selection = TerrainSelection | { kind: 'multiple'; ids: string[] } | { kind: 'facility' | 'label' | 'direction'; id: string } | LineSelection | { kind: 'all' } | null;
@@ -130,6 +132,7 @@ class Editor {
   private choosingNativeFile = false;
   private hasProjectFile = false;
   private created = false;
+  private worldActive = false;
   private route = new RouteSession();
   private loading = false;
   private saving = false;
@@ -224,7 +227,7 @@ class Editor {
   }
   /** Finderから指定されたファイルを編集用に開く。@param なし @returns 操作完了 */
   private async openExternal(): Promise<void> {
-    while (this.saving || this.loading || this.switchingMode || this.choosingNativeFile || this.floorplan.buildingReview || document.querySelector('dialog[open]')) await new Promise<void>(/** 現在の操作が終わるまで待つ。@param resolve 待機完了の通知 @returns なし */ (resolve) => setTimeout(resolve, 100));
+    while (this.worldActive || this.saving || this.loading || this.switchingMode || this.choosingNativeFile || this.floorplan.buildingReview || document.querySelector('dialog[open]')) await new Promise<void>(/** 現在の操作が終わるまで待つ。@param resolve 待機完了の通知 @returns なし */ (resolve) => setTimeout(resolve, 100));
     this.choosingNativeFile = true; this.syncCommandState();
     try {
       const selected = await window.desktop!.takeExternalFile(); if ('error' in selected) { this.message(selected.error, true); return; }
@@ -310,6 +313,7 @@ class Editor {
   }
   /** メニューとキー操作を共通の編集処理へ渡す。@param action 操作名 @returns なし */
   private menuAction(action: EditorCommand): void {
+    if (this.worldActive) return;
     const focused = document.activeElement;
     if ((action === 'copy' || action === 'paste') && this.textFocused()) { document.execCommand(action); return; }
     if (action === 'select-all' && this.textFocused()) { document.execCommand('selectAll'); return; }
@@ -323,6 +327,7 @@ class Editor {
   }
   /** 履歴と入力欄のフォーカスに合わせてMacメニューを更新する。@param なし @returns なし */
   private syncCommandState(): void {
+    if (this.worldActive) return;
     const text = this.textFocused(), reviewing=!!this.floorplan.buildingReview, focused=document.activeElement;
     const cut = text && (!(focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement) || !focused.readOnly && !focused.disabled);
     const reload = element<HTMLButtonElement>('.header-actions [data-action=reload]'); reload.hidden = !this.readOnly; reload.disabled = !this.readOnly || !this.created || !this.hasProjectFile || this.loading || this.saving || this.switchingMode || this.choosingNativeFile;
@@ -1079,27 +1084,17 @@ class Editor {
   /** 新規マップの入力を受け付ける。@param なし @returns 操作完了 */
   private async newMap(): Promise<void> {
     if (this.dirty) { const choice = await this.dialog.open('新しいマップを作成', [{ id: 'choice', label: '保存していない編集があります', value: 'キャンセル', type: 'select', options: ['キャンセル', '編集を破棄して作成'] }]); if (!choice || choice.choice === 'キャンセル') return; }
-    const values = await this.dialog.open('地域マップを作成', [
-      { id: 'name', label: 'マップ名', value: '新しい地域マップ' },
-      { id: 'cols', label: '列数（16〜2048）', value: String(MAP_INITIAL_SIZE), type: 'number', min: MAP_MIN_SIZE, max: MAP_MAX_SIZE },
-      { id: 'rows', label: '行数（16〜2048）', value: String(MAP_INITIAL_SIZE), type: 'number', min: MAP_MIN_SIZE, max: MAP_MAX_SIZE },
-    ], '', this.creationNote);
-    if (!values) return;
-    this.route.clear();
-    await this.setViewMode(false);
-    await window.desktop?.setProjectFile(null); this.hasProjectFile = false;
-    const next = createDocument(Number(values.cols), Number(values.rows)); next.name = values.name;
-    this.tunnelEditor.reset(); this.floorplan.close(); this.modeBaseline = null; this.packageStore = null; this.packageIds.clear(); this.packageSources.clear(); this.refreshPackageValidation();
-    this.floorplan.activeId = null; this.mapView = null; this.created = true; this.zoom = 1; this.doc = next; this.brushSize = next.division;
-    this.editingLabel = null; this.history.clear(); this.selection = null; this.nameCells.clear(); this.editingFacility = null; this.dirty = true; this.update(); this.resetView();
-    this.message(`${this.doc.cols * this.doc.cellMeters}m × ${this.doc.rows * this.doc.cellMeters}mの地域マップを作成しました。`);
+    const world = await createWorldDialog(); if (!world) return;
+    await this.setViewMode(false); await window.desktop?.setProjectFile(null); this.hasProjectFile = false;
+    this.route.clear(); this.tunnelEditor.reset(); this.floorplan.close(); this.floorplan.activeId = null;
+    this.packageStore = null; this.packageIds.clear(); this.packageSources.clear(); this.refreshPackageValidation();
+    this.doc = createDocument(); this.created = false; this.dirty = false; this.modeBaseline = null; this.mapView = null;
+    this.history.clear(); this.selection = null; this.nameCells.clear(); this.editingLabel = null; this.editingFacility = null; this.update();
+    this.worldActive = true; document.title = `${world.name} — StoryMapEditor`;
+    showWorld(world, this.closeWorld.bind(this));
   }
-  /** 作成画面に実際の描画範囲を表示する。@param values 入力値 @returns 説明文 */
-  private creationNote(values: Record<string, string>): string {
-    const cols = Number(values.cols), rows = Number(values.rows), meters = MAP_CELL_METERS;
-    const range = Number.isInteger(cols) && Number.isInteger(rows) && cols >= 16 && rows >= 16 && cols <= MAP_MAX_SIZE && rows <= MAP_MAX_SIZE ? `描画範囲：${cols * meters}m × ${rows * meters}m` : '列数・行数は16〜2048の整数で入力してください。';
-    return `${range}\n基準セルは8m固定。256セル＝2.048km、512セル＝4.096km、2048セル＝16.384km。\n基準セルの縮尺は作成後に変更できません。`;
-  }
+  /** 一時ワールドを閉じて元の画面に戻す。@param なし @returns なし */
+  private closeWorld(): void { this.worldActive = false; this.update(); }
   /** 端への追加数を入力する。@param edge 追加側 @returns 操作完了 */
   private async add(edge: Edge): Promise<void> {
     const max = MAP_MAX_SIZE - (edge === 'left' || edge === 'right' ? this.doc.cols : this.doc.rows); if (!max) throw new Error('上限2048に達しているため追加できません。');
@@ -1320,9 +1315,10 @@ class Editor {
   /** 処理中の表示をEscapeで閉じないようにする。@param event ダイアログ取消 @returns なし */
   private preventLoadingCancel(event: Event): void { event.preventDefault(); }
   /** 未保存の編集を閉じる前に確認する。@param event 終了イベント @returns なし */
-  private beforeUnload(event: BeforeUnloadEvent): void { if (this.dirty) { event.preventDefault(); event.returnValue = ''; } }
+  private beforeUnload(event: BeforeUnloadEvent): void { if (this.dirty || this.worldActive) { event.preventDefault(); event.returnValue = ''; } }
   /** ショートカットキーを処理する。@param event キー入力 @returns なし */
   private keyboard(event: KeyboardEvent): void {
+    if (this.worldActive) return;
     if(this.floorplan.buildingReview&&!document.querySelector('dialog[open]')){if(event.key==='Escape'){event.preventDefault();this.floorplan.cancelBuildingReview();}else if(event.metaKey||event.ctrlKey||event.key==='Delete'||event.key==='Backspace')event.preventDefault();return;}
     if (document.querySelector('dialog[open]')) { if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'a' && !this.textFocused()) event.preventDefault(); return; }
     if (event.metaKey || event.ctrlKey) {

@@ -1,0 +1,13 @@
+export interface WorldDocument { name: string; cols: number; rows: number; cellKilometers: 2 | 4 | 8 | 16; wideWorldApproved: boolean; north: 'top' | 'right' | 'bottom' | 'left' }
+export const WORLD_MIN = 64;
+export const WORLD_STANDARD_MAX = 2048;
+export const WORLD_MAX = 4096;
+
+/** ワールド作成時の入力を検証する。@param name 作品名 @param cols 列数 @param rows 行数 @param kilometers 縮尺 @param wide 広域承認 @returns 問題、なければ空文字 */
+export function worldCreationError(name: string, cols: number, rows: number, kilometers: number, wide: boolean): string {
+  if (!name.trim()) return '作品名を入力してください。';
+  if (![2, 4, 8, 16].includes(kilometers)) return '縮尺を選択してください。';
+  const max = wide ? WORLD_MAX : WORLD_STANDARD_MAX;
+  if (![cols, rows].every(/** 各辺が許容範囲の整数か調べる。@param size セル数 @returns 許容される場合true */ size => Number.isInteger(size) && size >= WORLD_MIN && size <= max) || cols * rows > WORLD_MAX ** 2) return `縦横はそれぞれ${WORLD_MIN}〜${max}の整数で入力してください。`;
+  return '';
+}

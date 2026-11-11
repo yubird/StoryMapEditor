@@ -1,0 +1,30 @@
+import { test, expect } from '@playwright/test';
+
+test('ワールドの設定、広域制限、表示と破棄', /** 新規作成の操作を確認する。@param page ブラウザ画面 @returns 完了 */ async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#empty-map').getByRole('button', { name: '新規作成', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByLabel('作品名')).toHaveValue('');
+  await expect(dialog.getByLabel('1セルの縮尺').locator('option')).toHaveText(['2 km（地域間を細かく描く）', '4 km（複数地域を描く）', '8 km（広い範囲を描く）', '16 km（大陸規模を大まかに描く）']);
+  await expect(dialog.getByText('描画範囲：512 km × 512 km')).toBeVisible();
+  await dialog.getByLabel('作品名').fill('試験ワールド');
+  await dialog.getByLabel('1セルの縮尺').selectOption('4');
+  await expect(dialog.getByText('描画範囲：1024 km × 1024 km')).toBeVisible();
+  await expect(dialog.getByRole('row', { name: /騎乗.*10 km\/h.*24分/ })).toBeVisible();
+  await expect(dialog.getByLabel('列数')).toHaveAttribute('max', '2048');
+  await dialog.getByLabel('広域ワールドを許可（最大4096セル）').check();
+  await expect(dialog.getByLabel('列数')).toHaveAttribute('max', '4096');
+  await dialog.getByLabel('列数').fill('2049');
+  await dialog.getByLabel('広域ワールドを許可（最大4096セル）').uncheck();
+  await dialog.getByRole('button', { name: '作成' }).click();
+  await expect(dialog).toBeVisible();
+  await dialog.getByLabel('広域ワールドを許可（最大4096セル）').check();
+  await dialog.getByRole('button', { name: '作成' }).click();
+  await expect(page.getByText('試験ワールド', { exact: true })).toBeVisible();
+  await expect(page.getByText('2049列 × 256行', { exact: false })).toBeVisible();
+  await expect(page.getByLabel('ワールド表示キャンバス')).toBeVisible();
+  await page.getByRole('button', { name: '全体表示' }).click();
+  page.once('dialog', /** 破棄確認を許可する。@param prompt 確認ダイアログ @returns 完了 */ async prompt => { expect(prompt.message()).toContain('保存できません'); await prompt.accept(); });
+  await page.getByRole('button', { name: 'ワールドを閉じる' }).click();
+  await expect(page.locator('#empty-map')).toBeVisible();
+});

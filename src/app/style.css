@@ -9,6 +9,19 @@ button.active, button.primary { background: #466b50; color: white; border-color:
 input, select { border: 1px solid #505862; background: #22262c; color: #e4e8ed; border-radius: 5px; padding: 7px; min-width: 0; }
 input:focus, select:focus, button:focus-visible { outline: 2px solid #a3c39c; outline-offset: 2px; }
 .shell { height: 100vh; display: grid; grid-template-rows: 48px 44px minmax(0, 1fr) 30px; }
+.world-create { max-height: calc(100vh - 32px); max-width: calc(100vw - 32px); overflow: auto; }
+.world-create h3 { font-size: 13px; margin-top: 16px; }
+.world-travel { width: 100%; border-collapse: collapse; text-align: left; }
+.world-travel th, .world-travel td { padding: 4px 8px; border-bottom: 1px solid #454c55; }
+.world-error { color: #ffaf9f; }
+.world-view { height: 100vh; display: grid; grid-template-rows: 48px 44px minmax(0, 1fr); }
+.world-header, .world-toolbar { display: flex; align-items: center; gap: 10px; padding: 6px 16px; background: #282c32; border-bottom: 1px solid #41474f; }
+.world-name { margin-right: auto; }
+.world-main { min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 215px; }
+.world-stage { overflow: auto; position: relative; }
+.world-extent { position: relative; }
+.world-info { padding: 18px 14px; background: #282c32; border-left: 1px solid #41474f; }
+.world-info p { white-space: pre-line; line-height: 1.8; }
 .header { display: flex; align-items: center; justify-content: flex-start; gap: 8px; padding: 6px 14px; border-bottom: 1px solid #41474f; background: #282c32; }
 .header-actions, .toolbar, .buttons { display: flex; align-items: center; gap: 8px; }
 .toolbar { padding: 5px 20px; border-bottom: 1px solid #41474f; background: #2c3037; }

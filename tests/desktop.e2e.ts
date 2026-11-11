@@ -18,6 +18,20 @@ import { emptyFloor } from '../src/features/floorplan/floors.ts';
 
 const OKAYAMA_FIXTURE = 'tests/fixtures/okayama.smepkg';
 
+test('パッケージ版でワールドを作成して表示する', /** 出力アプリの新規作成を検証する。@param なし @returns 完了 */ async () => {
+  const env: Record<string, string> = {};
+  for (const [key, value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
+  const application = await _electron.launch({ executablePath: 'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor', env });
+  try {
+    const page = await application.firstWindow(); await application.evaluate(invokeMenu, 'new');
+    const dialog = page.getByRole('dialog'); await dialog.getByLabel('作品名').fill('世界');
+    await dialog.getByRole('button', { name: '作成' }).click();
+    await expect(page.getByLabel('ワールド表示キャンバス')).toBeVisible();
+    await expect(page.getByText('世界', { exact: true })).toBeVisible();
+    await expect.poll(/** 保存メニューが無効か確認する。@param なし @returns メニュー状態 */ async () => (await application.evaluate(menuStatus)).save).toBe(false);
+  } finally { await application.evaluate(quitApp); }
+});
+
 /** OSのファイル選択結果を検証用パスに固定する。@param electron Electron API @param path 選択パス @returns なし */
 function approveOpen({dialog}:typeof import('electron'),path:string):void{
   /** ネイティブ選択の設定を確認してファイルを返す。@param args ダイアログ引数 @returns 選択結果 */

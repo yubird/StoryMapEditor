@@ -4,12 +4,16 @@ import { gzipSync } from 'node:zlib';
 import { PackageStore } from '../src/features/persistence/package-store.ts';
 import { createPackageZip } from '../src/features/persistence/package-zip.ts';
 import { packageMapDocument } from '../src/features/persistence/package-file.ts';
+import { encodePackage } from '../src/features/persistence/package-file.ts';
+import { createDocument } from '../src/features/map/document.ts';
 
 /** 新規保存と旧形式拒否で現行文書を維持することを確認する。@param fixture ブラウザ画面 @returns 検証完了 */
 async function packageOnly({ page }: { page: import('@playwright/test').Page }): Promise<void> {
   await page.goto('/'); await expect(page.locator('#file')).toHaveAttribute('accept', '.smepkg');
-  await page.locator('.header-actions').getByRole('button', { name: '新規作成', exact: true }).click();
-  await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
+  const fixture = createDocument(); fixture.name = '新しい地域マップ';
+  const initial = Buffer.from(await (await encodePackage(fixture, new Map())).arrayBuffer());
+  await page.locator('#file').setInputFiles({ name: 'region.smepkg', mimeType: 'application/x-smepkg', buffer: initial });
+  await expect(page.locator('#status')).toHaveText('パッケージを読み込みました。');
   const pending = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click();
   const download = await pending; expect(download.suggestedFilename()).toMatch(/\.smepkg$/);
   const bytes = await readFile((await download.path())!), store = await PackageStore.open(new Blob([bytes]));
