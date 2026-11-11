@@ -14,10 +14,10 @@ input:focus, select:focus, button:focus-visible { outline: 2px solid #a3c39c; ou
 .world-travel { width: 100%; border-collapse: collapse; text-align: left; }
 .world-travel th, .world-travel td { padding: 4px 8px; border-bottom: 1px solid #454c55; }
 .world-error { color: #ffaf9f; }
-.world-view { height: 100vh; display: grid; grid-template-rows: 48px 44px minmax(0, 1fr); }
+.world-view { height: 100vh; display: grid; grid-template-rows: 48px 44px minmax(0, 1fr) 30px; }
 .world-header, .world-toolbar { display: flex; align-items: center; gap: 10px; padding: 6px 16px; background: #282c32; border-bottom: 1px solid #41474f; }
 .world-name { margin-right: auto; }
-.world-main { min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 215px; }
+.world-main { min-height: 0; display: grid; grid-template-columns: 142px minmax(0, 1fr) 215px; }
 .world-stage { overflow: auto; position: relative; }
 .world-extent { position: relative; }
 .world-info { padding: 18px 14px; background: #282c32; border-left: 1px solid #41474f; }
@@ -84,10 +84,10 @@ dialog .checkbox-field input { width: auto; accent-color: #77ad86; }
 /* Phase.3: compact tool groups and contextual brush controls. */
 .workspace { grid-template-columns: 142px minmax(0,1fr) 215px; }
 .sidebar:not(.inspector) { padding: 12px 10px; }
-#map-tools .section, #plan-tools .section { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 5px; margin-bottom: 12px; }
-#map-tools h3, #plan-tools h3 { grid-column: 1 / -1; margin: 0 0 3px; }
-#map-tools .hint, #plan-tools .hint { display: none; }
-#map-tools .section:first-child, #plan-tools .section:first-child { position: sticky; top: -12px; z-index: 3; background: #282c32; padding: 10px 0; }
+#map-tools .section, #plan-tools .section, .world-tools .section { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 5px; margin-bottom: 12px; }
+#map-tools h3, #plan-tools h3, .world-tools h3 { grid-column: 1 / -1; margin: 0 0 3px; }
+#map-tools .hint, #plan-tools .hint, .world-tools .hint { display: none; }
+#map-tools .section:first-child, #plan-tools .section:first-child, .world-tools .section:first-child { position: sticky; top: -12px; z-index: 3; background: #282c32; padding: 10px 0; }
 .icon-tool { position: relative; display: flex; justify-content: center; align-items: center; width: 100%; height: 36px; margin: 0; padding: 6px; }
 .icon-tool svg { width: 23px; height: 23px; flex-shrink: 0; }
 .icon-tool .swatch { position: absolute; width: 8px; height: 8px; right: 2px; bottom: 2px; border: 1px solid #1118; }
@@ -230,3 +230,17 @@ body.read-only .workspace > .sidebar:not(.inspector) .icon-tool { width:36px; }
 body.read-only .header-actions [data-action]:not([data-action=new]):not([data-action=open]):not([data-action=open-readonly]):not([data-action=reload]),body.read-only .toolbar-separator,body.read-only #named-palette-panel { display:none; }
 body.standalone-viewer .header-actions [data-action]:not([data-action=open]):not([data-action=reload]),body.standalone-viewer .empty-map [data-action=new],body.standalone-viewer .empty-map [data-action=open-readonly] { display:none; }
 body.read-only .header::after { content:'閲覧専用'; margin-left:8px; color:#d8e7d7; font-weight:600; }
+
+.world-tools { overflow: auto; padding: 12px 10px; background: #282c32; }
+.world-info button { display: block; width: 100%; text-align: left; margin-bottom: 5px; }
+.world-erase-targets { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+.world-erase-targets label { display: flex; align-items: center; gap: 4px; }
+.world-erase-targets input { margin: 0; accent-color: #77ad86; }
+.world-info { overflow: auto; }
+.world-info select { width: 100%; margin: 8px 0 18px; }
+.world-status { padding: 6px 16px; font-size: 11px; background: #282c32; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.floating-controls[hidden], .world-erase-controls[hidden] { display: none; }
+@media (max-width: 1050px) { .world-main { grid-template-columns: 132px minmax(0, 1fr) 185px; } }
+.world-palette { width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; }
+.world-palette input[type=color] { width: 48px; padding: 2px; flex-shrink: 0; }

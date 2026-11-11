@@ -6,11 +6,12 @@ import { cell } from '../../utils/grid.ts';
 import { lineFootprint } from './line.ts';
 
 export interface LineBrushContext {
-  key: string; size: number; cols: number; rows: number; step: number; ox: number; oy: number; color: string; aligned: boolean; fill?: (at: Cell) => void; apply?: (cells: CellKey[]) => void;
+  label?: HTMLElement; key: string; size: number; cols: number; rows: number; step: number; ox: number; oy: number; color: string; aligned: boolean; fill?: (at: Cell) => void; apply?: (cells: CellKey[]) => void;
 }
 
 /** パレット長押しの描き方選択と直線・ペン曲線・塗りつぶしを管理する。 */
 export class BrushLineTool {
+  private events = new AbortController();
   private pen: BrushPenTool;
   private modes = new Map<string, 'free' | 'line' | 'fill' | 'pen'>();
   private pending: { key: string; start: Cell; end: Cell; shift: boolean } | null = null;
@@ -25,19 +26,21 @@ export class BrushLineTool {
   constructor(private canvas: HTMLCanvasElement, private context: () => LineBrushContext | null, private eligible: (button: HTMLButtonElement) => boolean, private refresh: () => void) {
     this.pen = new BrushPenTool(canvas, context, refresh);
     this.menu = document.createElement('div'); this.menu.className = 'brush-mode-menu'; this.menu.setAttribute('role', 'menu'); this.menu.setAttribute('aria-label', 'ブラシの描き方'); this.menu.hidden = true; document.body.append(this.menu);
-    document.addEventListener('pointerdown', this.hold.bind(this), true);
-    document.addEventListener('pointerup', this.release.bind(this), true);
-    document.addEventListener('pointercancel', this.cancelHold.bind(this), true);
-    document.addEventListener('pointermove', this.holdMove.bind(this), true);
-    document.addEventListener('click', this.click.bind(this), true);
-    document.addEventListener('keydown', this.keyboard.bind(this), true);
-    document.addEventListener('keyup', this.modifier.bind(this), true);
-    canvas.addEventListener('pointerdown', this.down.bind(this), true);
-    canvas.addEventListener('pointermove', this.move.bind(this), true);
-    canvas.addEventListener('pointerup', this.up.bind(this), true);
-    canvas.addEventListener('pointercancel', this.cancel.bind(this));
-    canvas.addEventListener('contextmenu', this.contextMenu.bind(this), true);
+    document.addEventListener('pointerdown', this.hold.bind(this), { capture: true, signal: this.events.signal });
+    document.addEventListener('pointerup', this.release.bind(this), { capture: true, signal: this.events.signal });
+    document.addEventListener('pointercancel', this.cancelHold.bind(this), { capture: true, signal: this.events.signal });
+    document.addEventListener('pointermove', this.holdMove.bind(this), { capture: true, signal: this.events.signal });
+    document.addEventListener('click', this.click.bind(this), { capture: true, signal: this.events.signal });
+    document.addEventListener('keydown', this.keyboard.bind(this), { capture: true, signal: this.events.signal });
+    document.addEventListener('keyup', this.modifier.bind(this), { capture: true, signal: this.events.signal });
+    canvas.addEventListener('pointerdown', this.down.bind(this), { capture: true, signal: this.events.signal });
+    canvas.addEventListener('pointermove', this.move.bind(this), { capture: true, signal: this.events.signal });
+    canvas.addEventListener('pointerup', this.up.bind(this), { capture: true, signal: this.events.signal });
+    canvas.addEventListener('pointercancel', this.cancel.bind(this), { signal: this.events.signal });
+    canvas.addEventListener('contextmenu', this.contextMenu.bind(this), { capture: true, signal: this.events.signal });
   }
+  /** メニューとイベントを解放する。@param なし @returns なし */
+  dispose(): void { this.cancel(); this.events.abort(); this.menu.remove(); }
   /** 未確定の線を取り消す。@param なし @returns なし */
   cancel(): void { this.panPointer = null; const active = this.pen.active(); this.pen.cancel(); if (active) document.dispatchEvent(new Event('pen-brush-change')); this.pending = null; this.menu.hidden = true; this.cancelHold(); }
   /** 長押し候補のボタンを記録する。@param event 押下 @returns なし */
@@ -72,16 +75,16 @@ export class BrushLineTool {
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button');
     if (button && button === this.suppressed) { this.suppressed = null; event.preventDefault(); event.stopImmediatePropagation(); return; }
     this.suppressed = null;
-    if (button?.dataset.brushMode) {
+    if (button?.dataset.brushMode && this.menu.contains(button)) {
       const context = this.context(); if (context) this.modes.set(context.key, button.dataset.brushMode as 'free' | 'line' | 'fill' | 'pen');
       this.pen.cancel(); document.dispatchEvent(new Event('pen-brush-change')); this.pending = null; this.menu.hidden = true; event.stopImmediatePropagation(); this.refresh(); return;
     }
     if (!this.menu.contains(event.target as Node)) this.menu.hidden = true;
-    if (button && (button.dataset.tool || button.dataset.planTool || button.dataset.action && !button.dataset.action.startsWith('zoom-') && !['save', 'save-as', 'export'].includes(button.dataset.action))) { this.pen.cancel(); document.dispatchEvent(new Event('pen-brush-change')); this.pending = null; this.refresh(); }
+    if (button && (button.dataset.tool || button.dataset.planTool || button.dataset.worldTool || button.dataset.action && !button.dataset.action.startsWith('zoom-') && !['save', 'save-as', 'export'].includes(button.dataset.action))) { this.pen.cancel(); document.dispatchEvent(new Event('pen-brush-change')); this.pending = null; this.refresh(); }
   }
   /** Escapeで未確定の線だけを取り消す。@param event キー入力 @returns なし */
   private keyboard(event: KeyboardEvent): void {
-    if (document.querySelector('dialog[open]')) return;
+    if (document.querySelector('dialog[open]') || !this.context()) return;
     this.pen.modifier(event);
     if (event.key === 'Enter' && this.pen.active() && !(event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement || event.target instanceof HTMLTextAreaElement)) { event.preventDefault(); event.stopImmediatePropagation(); this.pen.confirm(); return; }
     if (event.key === 'Escape' && (this.pen.active() || this.pending || !this.menu.hidden)) { this.cancel(); event.preventDefault(); event.stopImmediatePropagation(); this.refresh(); }
@@ -136,7 +139,7 @@ export class BrushLineTool {
   draw(ctx: CanvasRenderingContext2D): void {
     const context = this.context();
     const mode = context ? this.modes.get(context.key) ?? 'free' : 'free'; this.canvas.dataset.brushMode = mode;
-    const label = document.querySelector<HTMLElement>('#active-tool-name'); if (label) label.textContent = `${label.textContent?.replace(/ · (フリー|直線|塗りつぶし|ペン曲線)$/, '') ?? ''}${context ? ` · ${mode === 'line' ? '直線' : mode === 'fill' ? '塗りつぶし' : mode === 'pen' ? 'ペン曲線' : 'フリー'}` : ''}`;
+    const label = context?.label ?? document.querySelector<HTMLElement>('#active-tool-name'); if (label) label.textContent = `${label.textContent?.replace(/ · (フリー|直線|塗りつぶし|ペン曲線)$/, '') ?? ''}${context ? ` · ${mode === 'line' ? '直線' : mode === 'fill' ? '塗りつぶし' : mode === 'pen' ? 'ペン曲線' : 'フリー'}` : ''}`;
     this.pen.draw(ctx);
     if (!context || context.key !== this.pending?.key) { this.pending = null; return; }
     const pending = this.pending, size = pending.shift && !context.key.includes('shape:') && !context.key.endsWith(':name-brush') ? 1 : context.size;

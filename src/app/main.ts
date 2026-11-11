@@ -1,6 +1,7 @@
 import { TunnelEditor } from '../features/tunnel/editor.ts';
 import { createWorldDialog } from '../features/world/creation.ts';
 import { showWorld } from '../features/world/view.ts';
+import type { WorldEditor } from '../features/world/editor.ts';
 import { hitTunnelLabel, tunnelLabelPosition } from '../features/tunnel/render.ts';
 import { reconcileTunnels } from '../features/tunnel/editing.ts';
 import type { TunnelSurface } from '../features/tunnel/model.ts';
@@ -28,7 +29,7 @@ import { selectLine, lineRange, lineContainsCell, lineSelectionText, type LineSe
 import { convertNameRangeToFacility } from '../features/placed-assets/convert-name-range.ts';
 import { isBrushReplay } from '../features/brush/replay.ts';
 import { selectTerrain, type TerrainSelection } from '../features/brush/terrain-selection.ts';
-import { RouteSession } from '../features/routing/session.ts';
+import { RegionRoute } from '../features/map/route.ts';
 import { drawRoute } from '../features/routing/render.ts';
 import { formatShapeMeasurements } from '../features/canvas/area.ts';
 import { stationLabelAt, stationLabelOverlaps } from '../features/placed-assets/station-label.ts';
@@ -133,7 +134,8 @@ class Editor {
   private hasProjectFile = false;
   private created = false;
   private worldActive = false;
-  private route = new RouteSession();
+  private worldEditor: WorldEditor | null = null;
+  private route = new RegionRoute();
   private loading = false;
   private saving = false;
   private packageStore: PackageStore | null = null;
@@ -294,7 +296,7 @@ class Editor {
     } catch (error) { this.message((error as Error).message, true); }
   }
   /** ペン操作の右ペインとプレビューを更新する。@param なし @returns なし */
-  private refreshPen(): void { this.update(); }
+  private refreshPen(): void { if (!this.worldActive) this.update(); }
   /** ペンの確定セルを現在のブラシへまとめて反映する。@param cells 塗り範囲 @returns なし */
   private applyPen(cells: CellKey[]): void { this.fillBrush({x:0,y:0}, cells); }
   /** ブラシ系のパレットボタンか判定する。@param button ボタン @returns 長押しの対象か */
@@ -304,7 +306,7 @@ class Editor {
   }
   /** 直線ブラシの対象とキャンバス表示情報を返す。@param なし @returns ブラシ情報、対象外ならnull */
   private lineBrushContext(): LineBrushContext | null {
-    if (!this.created || this.pastePending || document.querySelector('dialog[open]')) return null;
+    if (this.worldActive || !this.created || this.pastePending || document.querySelector('dialog[open]')) return null;
     const plan = this.floorplan.plan(), view = plan ?? this.doc, tool = plan ? this.floorplan.tool : this.tool;
     const shape = plan ? this.floorplan.editingObject ?? this.floorplan.editingStation ?? (this.floorplan.editingFloor ? 'floor' : null) : this.editingFacility;
     if (!(shape || isEnvironmentTool(tool) || ['stairs-erase', 'name-brush', 'site', 'site-erase', 'dig', 'fill', 'walkable'].includes(tool) || tool.startsWith('floor-'))) return null;
@@ -313,11 +315,11 @@ class Editor {
   }
   /** メニューとキー操作を共通の編集処理へ渡す。@param action 操作名 @returns なし */
   private menuAction(action: EditorCommand): void {
-    if (this.worldActive) return;
     const focused = document.activeElement;
     if ((action === 'copy' || action === 'paste') && this.textFocused()) { document.execCommand(action); return; }
     if (action === 'select-all' && this.textFocused()) { document.execCommand('selectAll'); return; }
     if ((action === 'undo' || action === 'redo') && (focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement)) { document.execCommand(action); return; }
+    if (this.worldActive) { void this.worldEditor?.command(action); return; }
     if (!document.querySelector('dialog[open]')) { if(window.desktop && (action==='open'||action==='open-readonly')) void this.openNative(action).catch(this.saveError.bind(this)); else void this.runCommand(action).catch(this.saveError.bind(this)); }
   }
   /** 文字編集のフォーカスか判定する。@param なし @returns 文字の選択・編集を優先するか */
@@ -327,7 +329,7 @@ class Editor {
   }
   /** 履歴と入力欄のフォーカスに合わせてMacメニューを更新する。@param なし @returns なし */
   private syncCommandState(): void {
-    if (this.worldActive) return;
+    if (this.worldActive) { this.worldEditor?.syncCommands(); return; }
     const text = this.textFocused(), reviewing=!!this.floorplan.buildingReview, focused=document.activeElement;
     const cut = text && (!(focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement) || !focused.readOnly && !focused.disabled);
     const reload = element<HTMLButtonElement>('.header-actions [data-action=reload]'); reload.hidden = !this.readOnly; reload.disabled = !this.readOnly || !this.created || !this.hasProjectFile || this.loading || this.saving || this.switchingMode || this.choosingNativeFile;
@@ -1090,11 +1092,11 @@ class Editor {
     this.packageStore = null; this.packageIds.clear(); this.packageSources.clear(); this.refreshPackageValidation();
     this.doc = createDocument(); this.created = false; this.dirty = false; this.modeBaseline = null; this.mapView = null;
     this.history.clear(); this.selection = null; this.nameCells.clear(); this.editingLabel = null; this.editingFacility = null; this.update();
-    this.worldActive = true; document.title = `${world.name} — StoryMapEditor`;
-    showWorld(world, this.closeWorld.bind(this));
+    this.lineBrush.cancel(); this.worldActive = true; document.title = `${world.name} — StoryMapEditor`;
+    this.worldEditor = showWorld(world, this.closeWorld.bind(this));
   }
   /** 一時ワールドを閉じて元の画面に戻す。@param なし @returns なし */
-  private closeWorld(): void { this.worldActive = false; this.update(); }
+  private closeWorld(): void { this.worldEditor = null; this.worldActive = false; this.update(); }
   /** 端への追加数を入力する。@param edge 追加側 @returns 操作完了 */
   private async add(edge: Edge): Promise<void> {
     const max = MAP_MAX_SIZE - (edge === 'left' || edge === 'right' ? this.doc.cols : this.doc.rows); if (!max) throw new Error('上限2048に達しているため追加できません。');

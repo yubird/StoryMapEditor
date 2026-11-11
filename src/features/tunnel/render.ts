@@ -10,7 +10,7 @@ import { distance, pathLength } from './geometry.ts';
 type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 /** 中央経路に沿って、非表示区間を囲む四角形を生成する。@param tunnel 隧道 @param surface 編集面 @param halfWidth 半幅 @returns 空き部分の四角形 */
 export function tunnelGaps(tunnel: Tunnel, surface: Pick<TunnelSurface, 'cellMeters' | 'division'>, halfWidth: number): Cell[][] {
-  const dash = (surface.cellMeters === 8 ? 2 : .5) * surface.division / surface.cellMeters, result: Cell[][] = []; let along = 0;
+  const dash = surface.cellMeters >= 2000 ? .25 * surface.division : (surface.cellMeters === 8 ? 2 : .5) * surface.division / surface.cellMeters, result: Cell[][] = []; let along = 0;
   for (let i = 1; i < tunnel.path.length; i++) {
     const a = tunnel.path[i - 1], b = tunnel.path[i], length = distance(a, b); if (length < 1e-8) continue;
     const dx = (b.x - a.x) / length, dy = (b.y - a.y) / length; let at = 0;

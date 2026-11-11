@@ -219,12 +219,12 @@ function commandState(event: Electron.IpcMainEvent, state: unknown): void {
 /** アクティブな画面の種類と状態をネイティブメニューへ反映する。@param id WebContents ID @param state 画面状態 @returns なし */
 function applyCommandState(id:number,state?:Record<string,unknown>):void {
   const values=state??{},standalone=viewerWindows.has(id),help=isHelpWindow(id),viewer=help||standalone||readOnlyWindows.has(id),menu=Menu.getApplicationMenu();
-  for(const name of ['new','open','open-readonly','building-names']){const item=menu?.getMenuItemById(name);if(item)item.enabled=!help && values.buildingReview!==true && (!standalone || (name!=='new' && name!=='open-readonly'));}
+  for(const name of ['new','open','open-readonly','building-names']){const item=menu?.getMenuItemById(name);if(item)item.enabled=!help && values.worldActive!==true && values.buildingReview!==true && (!standalone || (name!=='new' && name!=='open-readonly'));}
   const adjacent=menu?.getMenuItemById('adjacent-walls');if(adjacent){adjacent.enabled=values.floorplanActive===true;if(typeof values.adjacentWalls==='boolean')adjacent.checked=values.adjacentWalls;}
   const building=menu?.getMenuItemById('building-names');if(building&&typeof values.buildingNames==='boolean')building.checked=values.buildingNames;
   const reload=menu?.getMenuItemById('reload');if(reload)reload.enabled=!help && viewer && values.created===true && values.busy!==true && projectPaths.has(id);
   const cut=menu?.getMenuItemById('cut');if(cut)cut.enabled=!viewer && values.cut===true;
-  for(const name of ['palette','save','save-as','export','undo','redo','rename','add-left','add-right','add-top','add-bottom','select-all','copy','paste']){const item=menu?.getMenuItemById(name);if(item)item.enabled=!viewer && !!(name==='palette'||name==='save'||name==='save-as'||name==='export'||name.startsWith('add-')?values.created:name==='select-all'?values.selectAll:values[name]);}
+  for(const name of ['palette','save','save-as','export','undo','redo','rename','add-left','add-right','add-top','add-bottom','select-all','copy','paste']){const item=menu?.getMenuItemById(name);if(item)item.enabled=!viewer && !(values.worldActive && ['save','save-as','export'].includes(name)) && !!(name==='palette'||name==='save'||name==='save-as'||name==='export'||name.startsWith('add-')?values.created:name==='select-all'?values.selectAll:values[name]);}
 }
 /** Dockから再起動された画面を復元する。@param なし @returns なし */
 function activate(): void { if (BrowserWindow.getAllWindows().length === 0) createWindow(); }

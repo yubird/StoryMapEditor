@@ -26,7 +26,7 @@ export function roadTunnelDots(tunnel: Tunnel, surface: TunnelSurface): RoadDot[
   } return dots;
 }
 /** 道路の点の間隔を分割セル単位で返す。@param surface 編集面 @returns 点の間隔 */
-export function roadDotSpacing(surface: Pick<TunnelSurface, 'cellMeters' | 'division'>): number { return (surface.cellMeters === 8 ? 8 : 2) * surface.division / surface.cellMeters; }
+export function roadDotSpacing(surface: Pick<TunnelSurface, 'cellMeters' | 'division'>): number { return surface.cellMeters >= 2000 ? surface.division : (surface.cellMeters === 8 ? 8 : 2) * surface.division / surface.cellMeters; }
 /** ガイド上の位置を操作点として挿入し、変形前の距離を保つ。@param path 元の中央経路 @param dot 挿入する経路上の点 @param originalDistances 変形前の頂点別距離 @returns 操作点を含む経路・距離と添字 */
 export function insertRoadGuideAnchor(path: readonly Cell[], dot: Pick<RoadDot, 'point' | 'segment'>, originalDistances?: readonly number[]): { path: Cell[]; index: number; distances: number[] } {
   const result = path.map(/** 点を複製する。@param point 元の点 @returns 複製した点 */ point => ({ ...point })), segment = dot.segment, distances: number[] = [];

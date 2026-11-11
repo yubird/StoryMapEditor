@@ -1,8 +1,8 @@
-import { PAINTS, TRACK_COLOR, STATION_COLOR } from '../models/map.ts';
+import { PAINTS, TRACK_COLOR, STATION_COLOR, type Paint } from '../models/map.ts';
 
-/** 両編集モードで共通の地形パレットを作る。@param attribute 操作属性 @returns パレットHTML */
-export function terrainPalette(attribute: 'tool' | 'plan-tool'): string {
-  let buttons = ''; for (const [kind, info] of Object.entries(PAINTS)) buttons += `<button class="tool" data-${attribute}="${kind}"><span class="swatch" style="background:${info.color}"></span>${info.name}</button>`;
+/** 地域・間取り・ワールドで共通の地形パレットを作る。@param attribute 操作属性 @param excluded 表示しない地形 @returns パレットHTML */
+export function terrainPalette(attribute: 'tool' | 'plan-tool' | 'world-tool', excluded: readonly Paint[] = []): string {
+  let buttons = ''; for (const [kind, info] of Object.entries(PAINTS)) { if (excluded.includes(kind as Paint)) continue; buttons += `<button class="tool" data-${attribute}="${kind}"><span class="swatch" style="background:${info.color}"></span>${info.name}</button>`; }
   return `<div class="section"><h3>地形ブラシ</h3>${buttons}</div>`;
 }
 /** 両編集モードで共通の軌道パレットを作る。@param attribute 操作属性 @returns パレットHTML */

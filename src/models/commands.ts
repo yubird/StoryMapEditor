@@ -15,4 +15,4 @@ export const EDGE_COMMANDS = [
   { id: 'add-top', name: '上に行を追加' }, { id: 'add-bottom', name: '下に行を追加' },
 ] as const;
 export type EditorCommand = typeof COMMANDS[number]['id'] | typeof EDGE_COMMANDS[number]['id'] | 'adjacent-walls' | 'building-names' | 'palette' | 'rename' | 'select-all' | 'copy' | 'paste';
-export type CommandState = { created: boolean; undo: boolean; redo: boolean; rename: boolean; selectAll: boolean; copy: boolean; paste: boolean; textEditing: boolean; cut: boolean; adjacentWalls?:boolean; floorplanActive?:boolean; buildingNames?:boolean; buildingReview?:boolean; mapName: string | null; busy: boolean };
+export type CommandState = { worldActive?: boolean; created: boolean; undo: boolean; redo: boolean; rename: boolean; selectAll: boolean; copy: boolean; paste: boolean; textEditing: boolean; cut: boolean; adjacentWalls?:boolean; floorplanActive?:boolean; buildingNames?:boolean; buildingReview?:boolean; mapName: string | null; busy: boolean };

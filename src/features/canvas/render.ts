@@ -13,7 +13,7 @@ import { drawNameRanges } from '../labels/appearance.ts';
 import { drawNameText, type Writing } from '../labels/writing.ts';
 import { mapBlocks, reuseMapBlocks, type MapBlock } from './map-blocks.ts';
 import type { Landscape } from '../brush/environment.ts';
-import { PAINTS, STATION_COLOR, type Bounds, type Division, type CellKey, type Facility, type GridPoint, type MapDocument } from '../../models/map.ts';
+import { PAINTS, STATION_COLOR, type Bounds, type Division, type CellKey, type Facility, type GridPoint, type MapDrawing } from '../../models/map.ts';
 import { cell, columnName, key, position } from '../../utils/grid.ts';
 import { facilityCells } from '../map/document.ts';
 
@@ -33,7 +33,7 @@ function ellipsis(ctx: CanvasRenderingContext2D, text: string, maxWidth: number)
   return chars.join('') + '…';
 }
 /** 名称本文の表示文字と画面上の範囲を求める。@param ctx 文字計測先 @param name 名称 @param p 表示点 @param fontSize 文字サイズ @param b 表示範囲 @param doc 分割数 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @param writing 文字方向 @param overflow 全文表示か @returns 表示範囲と描画設定、非表示ならnull */
-export function labelLayout(ctx: CanvasRenderingContext2D, name: string, p: GridPoint, fontSize: number, b: Bounds, doc: Pick<MapDocument, 'division'>, scale: number, ox: number, oy: number, writing?: Writing, overflow = false): { text: string; size: number; available: number; x: number; y: number; width: number; height: number } | null {
+export function labelLayout(ctx: CanvasRenderingContext2D, name: string, p: GridPoint, fontSize: number, b: Bounds, doc: Pick<MapDrawing, 'division'>, scale: number, ox: number, oy: number, writing?: Writing, overflow = false): { text: string; size: number; available: number; x: number; y: number; width: number; height: number } | null {
   if (!name || scaledPixels(fontSize, scale) < CANVAS_METRICS.text.minVisiblePx) return null;
   const at = position(p, doc.division), step = scale / doc.division, size = scaledPixels(fontSize, scale);
   const available = Math.max(0, (writing === 'vertical' ? b.height : b.width) * step - CANVAS_METRICS.text.paddingPx);
@@ -45,7 +45,7 @@ export function labelLayout(ctx: CanvasRenderingContext2D, name: string, p: Grid
   return { text, size, available, x: ox + at.x * step, y: oy + at.y * step, width, height };
 }
 /** 中央基準のラベルを描く。@param ctx 描画先 @param name 名称 @param p 表示点 @param fontSize サイズ @param b 表示範囲 @param doc マップ @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @param writing 文字方向 @param subtitle 次行の補足 @param overflow 全文を範囲外へ表示するか @param fitSubtitle 補足が表示範囲内に収まる場合だけ描くか @returns なし */
-export function drawLabel(ctx: CanvasRenderingContext2D, name: string, p: GridPoint, fontSize: number, b: Bounds, doc: Pick<MapDocument, 'division'>, scale: number, ox: number, oy: number, writing?: Writing, subtitle?: string, overflow = false, fitSubtitle = false): void {
+export function drawLabel(ctx: CanvasRenderingContext2D, name: string, p: GridPoint, fontSize: number, b: Bounds, doc: Pick<MapDrawing, 'division'>, scale: number, ox: number, oy: number, writing?: Writing, subtitle?: string, overflow = false, fitSubtitle = false): void {
   const layout = labelLayout(ctx, name, p, fontSize, b, doc, scale, ox, oy, writing, overflow); if (!layout) return;
   const { text, size, available } = layout, at = position(p, doc.division), step = scale / doc.division;
   ctx.font = `500 ${size}px system-ui, sans-serif`;
@@ -65,7 +65,7 @@ export function drawLabel(ctx: CanvasRenderingContext2D, name: string, p: GridPo
   }
 }
 /** 施設境界の出入り口を外向きの塗り・抜き三角で描く。@param ctx 描画先 @param facility 施設 @param doc マップ @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @returns なし */
-function drawEntrances(ctx: CanvasRenderingContext2D, facility: Facility, doc: Pick<MapDocument, 'division'>, scale: number, ox: number, oy: number): void {
+function drawEntrances(ctx: CanvasRenderingContext2D, facility: Facility, doc: Pick<MapDrawing, 'division'>, scale: number, ox: number, oy: number): void {
   const origin = position(facility.origin, doc.division);
   for (let index = 0; index < facility.entrances.length; index++) {
     const entrance = facility.entrances[index];
@@ -82,7 +82,7 @@ export function drawEntranceMarker(ctx: CanvasRenderingContext2D, x: number, y: 
   ctx.fillText(String(number), x - dx * r / 3, y - dy * r / 3); ctx.restore();
 }
 /** 地図だけを描画する。@param ctx 描画先 @param doc 地図 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @param grid 方眼の有無 @param hiddenTunnelId 編集中に非表示の隧道ID @returns なし */
-export function drawDocument(ctx: CanvasRenderingContext2D, doc: MapDocument, scale: number, ox: number, oy: number, grid: boolean, hiddenTunnelId?: string): void {
+export function drawDocument(ctx: CanvasRenderingContext2D, doc: MapDrawing, scale: number, ox: number, oy: number, grid: boolean, hiddenTunnelId?: string): void {
   const step = gridPixels(scale, doc.division);
   ctx.fillStyle = '#fffef9'; ctx.fillRect(ox, oy, doc.cols * scale, doc.rows * scale);
   if (grid && scale < 2) { drawOverview(ctx, doc, scale, ox, oy); drawTunnels(ctx, doc, scale, ox, oy, hiddenTunnelId); drawTrackLines(ctx, doc, scale, ox, oy); drawDirections(ctx, doc, scale, ox, oy); return; }
@@ -107,7 +107,7 @@ export function drawDocument(ctx: CanvasRenderingContext2D, doc: MapDocument, sc
   drawDirections(ctx, doc, scale, ox, oy);
 }
 /** 行き先の丸と警告を施設より手前に描き、縮小時も目印を残す。@param ctx 描画先 @param doc 地図 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @returns なし */
-export function drawDirections(ctx: CanvasRenderingContext2D, doc: MapDocument, scale: number, ox: number, oy: number): void {
+export function drawDirections(ctx: CanvasRenderingContext2D, doc: MapDrawing, scale: number, ox: number, oy: number): void {
   const step = gridPixels(scale, doc.division), metrics = directionMetrics(scale), radius = metrics.radiusPx;
   ctx.save();
   for (const marker of doc.directions) {
@@ -124,7 +124,7 @@ export function drawDirections(ctx: CanvasRenderingContext2D, doc: MapDocument, 
   ctx.restore();
 }
 /** 行列見出しを描く。@param ctx 描画先 @param doc 地図 @param scale 基準画素 @param scrollX 横スクロール @param scrollY 縦スクロール @param width 画面幅 @param height 画面高 @returns なし */
-export function drawRulers(ctx: CanvasRenderingContext2D, doc: Pick<MapDocument, 'cols' | 'rows'>, scale: number, scrollX: number, scrollY: number, width: number, height: number): void {
+export function drawRulers(ctx: CanvasRenderingContext2D, doc: Pick<MapDrawing, 'cols' | 'rows'>, scale: number, scrollX: number, scrollY: number, width: number, height: number): void {
   ctx.fillStyle = '#282c32'; ctx.fillRect(0, 0, width, CANVAS_METRICS.rulerPx); ctx.fillRect(0, 0, CANVAS_METRICS.rulerPx, height);
   ctx.fillStyle = '#b8c0c8'; ctx.font = '11px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const stride = Math.max(1, Math.ceil(48 / scale));
@@ -141,7 +141,7 @@ export function drawPlacedAssets(ctx: CanvasRenderingContext2D, doc: Pick<Landsc
     ctx.fill(facilityFillPath(facility.cells, step));
     ctx.restore();
     if (facility.kind === 'station' && doc.tracks) {
-      const tracks: MapDocument['tracks'] = {}; for (const at of facilityCells(facility, doc.division)) if (doc.tracks[at]?.point) tracks[at] = doc.tracks[at];
+      const tracks: MapDrawing['tracks'] = {}; for (const at of facilityCells(facility, doc.division)) if (doc.tracks[at]?.point) tracks[at] = doc.tracks[at];
       drawTracks(ctx, { division: doc.division, tracks, paint: doc.paint ?? {} }, scale, ox, oy, true);
     }
     drawFacilityOutline(ctx, facility, step, ox + origin.x * step, oy + origin.y * step);
@@ -160,14 +160,14 @@ const blockImages = new WeakMap<MapBlock, { revision: number; variants: Map<numb
 interface OverviewImage {
   canvas: HTMLCanvasElement; cols: number; rows: number; division: number;
   blocks: Map<MapBlock, number>; assets: string; shapes: Facility['cells'][];
-  paint: MapDocument['paint']; tracks: MapDocument['tracks']; stairs: MapDocument['stairs'];
+  paint: MapDrawing['paint']; tracks: MapDrawing['tracks']; stairs: MapDrawing['stairs'];
 }
 /** 文書ごとの縮小画像。最大2048²画素（16MiB）で、文書解放時に破棄する。 */
-const overviews = new WeakMap<MapDocument, OverviewImage>();
+const overviews = new WeakMap<MapDrawing, OverviewImage>();
 /** 間取りだけの変更で地域のブロック・概観画像を引き継ぐ。@param before 変更前 @param after 変更後 @returns 引き継げるか */
-export function reuseMapRendering(before: MapDocument, after: MapDocument): boolean { if (!reuseMapBlocks(before,after)) return false; const overview = overviews.get(before); if (overview) overviews.set(after,overview); return true; }
+export function reuseMapRendering(before: MapDrawing, after: MapDrawing): boolean { if (!reuseMapBlocks(before,after)) return false; const overview = overviews.get(before); if (overview) overviews.set(after,overview); return true; }
 /** 低倍率では地形と施設の外接矩形を一枚の画像へまとめ、パンとズームで再利用する。@param ctx 描画先 @param doc 文書 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @returns なし */
-function drawOverview(ctx: CanvasRenderingContext2D, doc: MapDocument, scale: number, ox: number, oy: number): void {
+function drawOverview(ctx: CanvasRenderingContext2D, doc: MapDrawing, scale: number, ox: number, oy: number): void {
   const index = mapBlocks(doc); index.sync();
   let assets = '';
   for (const facility of doc.facilities) {
@@ -278,7 +278,7 @@ function patchBlockImage(block: MapBlock, division: Division, size: number, prev
 }
 
 /** 施設の絶対範囲内に収まる補足だけを描く。駅は全文を表示する。@param ctx 描画先 @param facility 施設 @param doc 分割設定 @param scale セル画素 @param ox 横原点 @param oy 縦原点 @returns なし */
-function drawFacilityLabel(ctx: CanvasRenderingContext2D, facility: Facility, doc: Pick<MapDocument, 'division'>, scale: number, ox: number, oy: number): void {
+function drawFacilityLabel(ctx: CanvasRenderingContext2D, facility: Facility, doc: Pick<MapDrawing, 'division'>, scale: number, ox: number, oy: number): void {
   const area = shapeBounds(facility.cells), origin = position(facility.origin, doc.division);
   drawLabel(ctx, facility.name, facility.label, facility.fontSize, { ...area, x: area.x + origin.x, y: area.y + origin.y }, doc, scale, ox, oy, facility.writing, facility.subtitle, facility.kind === 'station', facility.kind !== 'station');
 }

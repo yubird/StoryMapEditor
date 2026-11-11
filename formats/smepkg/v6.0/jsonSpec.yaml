@@ -40,11 +40,20 @@ files:
       drawingData:
         required: true
         fields:
-          paint: {type: object, required: true, keys: 'x,y', values: paint, description: 整数の基準セル座標をキーとする地形。範囲外不可}
-          roads: {type: array, required: true, description: 街道。地域を基に形式・検証を設計する仮項目。サンプルでは空}
-          trackLines: {type: array, required: true, description: 軌道。地域を基に形式・検証を設計する。サンプルでは空}
-          tunnels: {type: array, required: true, description: 隧道。地域を基に形式・検証を設計する。サンプルでは空}
-          labels: {type: array, required: true, description: 名称範囲。地域を基に形式・検証を設計する。サンプルでは空}
+          paint: {type: object, required: true, keys: 'x,y', values: paint, description: 整数の基準セル座標をキーとする地形・街道・その他の道。範囲外不可}
+          trackLines: {type: array, required: true, description: 軌道。v5.1のtrackを踏襲し、端点のSX・SYは0。範囲内・非零長・重複と接続整合性を検証する}
+          tunnels: {type: array, required: true, description: 隧道。v5.1のtunnelを踏襲し経路・幅は基準セル単位。道・軌道上の坑口と経路・参照を検証する}
+          labels: {type: array, required: true, description: 名称範囲。v5.1のnameRangeを踏襲しcellsは基準セルのキー。labelはSX・SYが0のGridPoint。範囲内とIDの一意性を検証する}
+          landmarks:
+            type: array
+            required: true
+            description: ワールド上の目印。施設・地域とは別の要素。同じ基準セルに目印は一つ。初期状態は空。
+            items:
+              id: {type: string, required: true, description: 目印UUID v4。重複不可}
+              name: {type: string, required: true, description: 空白のみでない名称。300文字以内}
+              subtitle: {type: string, required: true, description: 補足。空文字可、単一行300文字以内}
+              paletteId: {type: string, required: true, description: ワールド用パレット内の色ID。名称ではなくIDで参照する}
+              position: {type: gridPoint, required: true, description: 範囲内の基準セル。SX・SYは0。行・列追加に追従する}
           regionPoints:
             type: array
             required: true

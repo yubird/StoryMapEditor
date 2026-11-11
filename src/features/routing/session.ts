@@ -1,6 +1,10 @@
-import type { CellKey, MapDocument } from '../../models/map.ts';
-/** 保存・履歴から独立した一時的な道路探索。 */
-export class RouteSession {
+import type { CellKey, MapDrawing } from '../../models/map.ts';
+/** モード別の探索を支える一時表示・経由地・時間表示の共通基盤。 */
+export abstract class RouteSession {
+  /** モード専用の探索Workerを作る。@param なし @returns Worker */
+  protected abstract createWorker(): Worker;
+  /** モードの接続条件に沿った距離を求める。@param path 経路 @returns セル単位の行程 */
+  protected abstract distanceInCells(path: readonly CellKey[]): number;
   stops: CellKey[] = [];
   path: CellKey[] = [];
   busy = false;
@@ -12,8 +16,8 @@ export class RouteSession {
   clear(): void { this.worker?.terminate(); this.worker = null; this.stops = []; this.path = []; this.busy = false; this.warning = ''; this.retryIndex = null; this.addingWaypoint = false; }
   /** 次の道路クリックで経由地を一つ追加する状態にする。@param なし @returns なし */
   beginWaypoint(): void { if (!this.busy && this.path.length && this.stops.length < 12) { this.addingWaypoint = true; this.warning = ''; } }
-  /** 出発・到着または任意の道路上の経由地を追加する。@param doc 地域 @param at 選択セル @param changed 画面更新 @returns なし */
-  click(doc: MapDocument, at: CellKey, changed: () => void): void {
+  /** 出発・到着または任意の道路上の経由地を追加する。@param doc 道路を持つ編集面 @param at 選択セル @param changed 画面更新 @returns なし */
+  click(doc: Pick<MapDrawing, 'paint'>, at: CellKey, changed: () => void): void {
     if (this.busy) return;
     if (this.stops.length >= 2 && this.retryIndex === null && !this.addingWaypoint) return;
     if (doc.paint[at] !== 'road' && doc.paint[at] !== 'street') { this.path = []; this.warning = '街道またはその他の道をクリックしてください。'; changed(); return; }
@@ -28,7 +32,7 @@ export class RouteSession {
     }
     this.retryIndex = null; this.addingWaypoint = false;
     this.warning = ''; this.busy = true; this.path = []; changed();
-    this.worker?.terminate(); this.worker = new Worker(new URL('./route.worker.ts', import.meta.url), {type:'module'});
+    this.worker?.terminate(); this.worker = this.createWorker();
     this.worker.onmessage = completed; this.worker.onerror = failed;
     const roads: CellKey[] = []; for (const [key, value] of Object.entries(doc.paint)) if (value === 'road' || value === 'street') roads.push(key as CellKey);
     this.worker.postMessage({roads, stops:this.stops}); const session = this;
@@ -37,12 +41,12 @@ export class RouteSession {
     /** 探索失敗を通知する。@param なし @returns なし */
     function failed(): void { session.busy = false; session.retryIndex = editedIndex; session.warning = 'ルート探索に失敗しました。'; session.worker?.terminate(); session.worker = null; changed(); }
   }
-  /** 距離と3種類の徒歩時間を表示する。@param doc 地域 @returns 右ペイン説明 */
-  description(doc: MapDocument): string {
+  /** 距離と3種類の徒歩時間を表示する。@param doc 道路を持つ編集面 @returns 右ペイン説明 */
+  description(doc: Pick<MapDrawing, 'cellMeters' | 'division'>): string {
     const lines = ['ルート探索', !this.stops.length ? '道路上の出発点をクリック' : this.stops.length === 1 ? '道路上の到着点をクリック' : `出発 → 経由地${this.stops.length - 2}か所 → 到着`];
     if (this.busy) lines.push('探索中…');
     if (this.path.length) {
-      const meters = (this.path.length - 1) * doc.cellMeters / doc.division;
+      const meters = this.distanceInCells(this.path) * doc.cellMeters / doc.division;
       lines.push(`行程 ${meters.toLocaleString('ja-JP')}m`);
       for (const [name, speed] of [['ゆっくり目',3],['普通',4],['早足',5]] as const) lines.push(`${name}：約${Math.max(1, Math.ceil(meters / (speed * 1000 / 60)))}分（${speed}km/h）`);
       lines.push(this.addingWaypoint ? '経由地にする道路上の点をクリックしてください。' : '「経由地を追加」で次の経由地を指定（クリック順・最大10か所）');

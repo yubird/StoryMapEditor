@@ -29,6 +29,31 @@ test('パッケージ版でワールドを作成して表示する', /** 出力�
     await expect(page.getByLabel('ワールド表示キャンバス')).toBeVisible();
     await expect(page.getByText('世界', { exact: true })).toBeVisible();
     await expect.poll(/** 保存メニューが無効か確認する。@param なし @returns メニュー状態 */ async () => (await application.evaluate(menuStatus)).save).toBe(false);
+    await page.getByRole('button', { name: '森林・林', exact: true }).click();
+    const canvas = page.getByLabel('ワールド表示キャンバス'); await canvas.click({ position: { x: 96, y: 96 } });
+    await page.getByRole('button', { name: '選択・編集', exact: true }).click(); await canvas.click({ position: { x: 96, y: 96 } });
+    await expect(page.locator('.world-selection')).toHaveText('森林・林');
+    await application.evaluate(invokeMenu, 'undo'); await canvas.click({ position: { x: 96, y: 96 } }); await expect(page.locator('.world-selection')).toHaveText('選択なし');
+    await application.evaluate(invokeMenu, 'redo'); await canvas.click({ position: { x: 96, y: 96 } }); await expect(page.locator('.world-selection')).toHaveText('森林・林');
+    await page.getByRole('button', { name: '森林・林', exact: true }).click(); await expect(page.locator('.world-brush-controls')).toBeVisible();
+    await expect(page.locator('.world-tools').getByRole('button', { name: '森林・林', exact: true }).locator('svg')).toHaveCount(1);
+    await page.getByRole('button', { name: '森林・林', exact: true }).hover(); await page.mouse.down(); await expect(page.getByRole('menu', { name: 'ブラシの描き方' })).toBeVisible(); await page.mouse.up();
+    await page.getByRole('menuitemradio', { name: '直線', exact: true }).click(); await canvas.click({ position: { x: 96, y: 256 } }); await canvas.click({ position: { x: 160, y: 256 } });
+    await page.getByRole('button', { name: '選択・編集', exact: true }).click(); await canvas.click({ position: { x: 128, y: 256 } }); await expect(page.locator('.world-selection')).toHaveText('森林・林');
+    await page.getByRole('button', { name: '街道', exact: true }).click(); const canvasBox = (await canvas.boundingBox())!;
+    await page.mouse.move(canvasBox.x + 96, canvasBox.y + 160); await page.mouse.down(); await page.mouse.move(canvasBox.x + 224, canvasBox.y + 160, { steps: 12 }); await page.mouse.up();
+    await page.getByRole('button', { name: 'ルート探索', exact: true }).click(); await canvas.click({ position: { x: 96, y: 160 } }); await canvas.click({ position: { x: 224, y: 160 } });
+    await expect(page.locator('.world-selection')).toContainText('行程 16,000m'); await expect(page.locator('.world-selection')).toContainText('普通：約240分');
+    await page.getByRole('button', { name: 'その他の道', exact: true }).click();
+    await page.mouse.move(canvasBox.x + 256, canvasBox.y + 160); await page.mouse.down(); await page.mouse.move(canvasBox.x + 320, canvasBox.y + 224, { steps: 8 }); await page.mouse.up();
+    await page.getByRole('button', { name: 'ルート探索', exact: true }).click(); await canvas.click({ position: { x: 256, y: 160 } }); await canvas.click({ position: { x: 320, y: 224 } });
+    await expect(page.locator('.world-selection')).toContainText(`行程 ${(4 * Math.SQRT2 * 2000).toLocaleString('ja-JP')}m`);
+    await page.getByRole('button', { name: '目印を置く', exact: true }).click(); await canvas.click({ position: { x: 256, y: 288 } });
+    await page.getByRole('dialog').getByLabel('名称', { exact: true }).fill('関所'); await page.getByRole('dialog').getByLabel('補足', { exact: true }).fill('街道の目印'); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
+    await expect(page.locator('.world-selection')).toContainText('目印：関所');
+    await application.evaluate(invokeMenu, 'palette'); await expect(page.getByRole('dialog').getByRole('heading')).toHaveText('カラーパレット — ワールド');
+    await page.screenshot({ path: 'test-results/world-palette-desktop.png' }); await page.getByRole('dialog').getByRole('button', { name: 'キャンセル', exact: true }).click();
+    await page.screenshot({ path: 'test-results/world-step3-desktop.png' });
   } finally { await application.evaluate(quitApp); }
 });
 

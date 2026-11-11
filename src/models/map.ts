@@ -44,15 +44,15 @@ export interface NameRange {
 }
 /** 地域マップの表示倍率とスクロール位置。間取りの表示は保存しない。 */
 export interface MapViewport { zoom: number; left: number; top: number }
-export interface MapDocument {
+/** 地域とワールドの描画・操作で共有する編集面。 */
+export interface MapDrawing {
   /** 保存未対応の試用中隧道。 */
   tunnels?: import('../features/tunnel/model.ts').Tunnel[];
   viewport?: MapViewport;
-  palettes: import('../features/palette/palette.ts').Palettes;
   name: string;
   cols: number;
   rows: number;
-  cellMeters: 8;
+  cellMeters: number;
   division: Division;
   north: Edge;
   paint: Partial<Record<CellKey, Paint>>;
@@ -62,6 +62,11 @@ export interface MapDocument {
   facilities: Facility[];
   labels: NameRange[];
   directions: DirectionMarker[];
+}
+/** 地域文書は基準セル8mに固定する。 */
+export interface MapDocument extends MapDrawing {
+  cellMeters: 8;
+  palettes: import('../features/palette/palette.ts').Palettes;
   objectNames: { furniture: string[]; landscape: string[] };
   objectColors: string[];
 }

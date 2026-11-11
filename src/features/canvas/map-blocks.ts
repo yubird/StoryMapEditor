@@ -1,5 +1,5 @@
 import { stationLabelBounds } from '../placed-assets/station-label.ts';
-import type { Bounds, CellKey, Facility, MapDocument, NameRange } from '../../models/map.ts';
+import type { Bounds, CellKey, Facility, MapDrawing, NameRange } from '../../models/map.ts';
 import { bounds, cell, key, position } from '../../utils/grid.ts';
 
 /** 基準セルでのブロック辺長。分割数とは独立。 */
@@ -7,24 +7,24 @@ export const MAP_BLOCK_SIZE = 32;
 export interface MapBlock {
   x: number; y: number; revision: number; count: number;
   changes: Map<CellKey, number>;
-  paint: MapDocument['paint']; stairs: MapDocument['stairs']; tracks: MapDocument['tracks'];
+  paint: MapDrawing['paint']; stairs: MapDrawing['stairs']; tracks: MapDrawing['tracks'];
 }
 interface AssetEntry { textStyle: string; item: Facility | NameRange; cells: CellKey[]; length: number; x: number; y: number; labelX: number; labelY: number; area: Bounds }
 const indexes = new WeakMap<object, MapBlocks>();
 
 /** 画面内のブロックを直接取得し、変更セルだけ索引に反映する。 */
 export class MapBlocks {
-  doc: MapDocument;
+  doc: MapDrawing;
   readonly size: number;
   readonly blocks = new Map<CellKey, MapBlock>();
   private assets = new Map<CellKey, Set<Facility | NameRange>>();
   private entries = new Map<string, AssetEntry>();
-  private paint: MapDocument['paint'];
-  private stairs: MapDocument['stairs'];
-  private tracks: MapDocument['tracks'];
+  private paint: MapDrawing['paint'];
+  private stairs: MapDrawing['stairs'];
+  private tracks: MapDrawing['tracks'];
   private division: number;
   /** 文書の塗りセルを一度だけブロックへ所属させる。@param doc 文書 @param size 基準セルでの辺長 @returns 索引 */
-  constructor(doc: MapDocument, size = MAP_BLOCK_SIZE) {
+  constructor(doc: MapDrawing, size = MAP_BLOCK_SIZE) {
     this.doc = doc; this.size = size;
     this.paint = doc.paint; this.stairs = doc.stairs; this.tracks = doc.tracks; this.division = doc.division;
     this.rebuild();
@@ -89,7 +89,7 @@ export class MapBlocks {
     for (const id of this.assetBlocks(entry.area)) { const list = this.assets.get(id); list?.delete(entry.item); if (!list?.size) this.assets.delete(id); }
   }
   /** ブロックを跨ぐ対象を重複なく取得する。@param area 基準セルの表示範囲 @returns 表示対象の文書 */
-  view(area: Bounds): MapDocument {
+  view(area: Bounds): MapDrawing {
     this.syncAssets(); const visible = new Set<Facility | NameRange>();
     for (const id of this.assetBlocks(area)) for (const item of this.assets.get(id) ?? []) visible.add(item);
     const facilities: Facility[] = [], labels: NameRange[] = [];
@@ -99,11 +99,11 @@ export class MapBlocks {
   }
 }
 /** 文書の描画索引を取得する。@param doc 文書 @returns 文書専用索引 */
-export function mapBlocks(doc: MapDocument): MapBlocks {
+export function mapBlocks(doc: MapDrawing): MapBlocks {
   let index = indexes.get(doc); if (!index) { index = new MapBlocks(doc); indexes.set(doc, index); } index.doc = doc; return index;
 }
 /** 間取りだけの履歴復元で地域索引を引き継ぐ。比較は地域の参照と施設の地域属性に限定する。@param before 変更前 @param after 変更後 @returns 地域表示が同じか */
-export function reuseMapBlocks(before: MapDocument, after: MapDocument): boolean {
+export function reuseMapBlocks(before: MapDrawing, after: MapDrawing): boolean {
   for (const field of ['cols','rows','division','cellMeters','north','paint','stairs','tracks','labels','directions'] as const) if (before[field] !== after[field]) return false;
   if (before.facilities.length !== after.facilities.length) return false;
   for (let i = 0; i < before.facilities.length; i++) {

@@ -1,6 +1,6 @@
 import type { CellKey } from '../../models/map.ts';
 /** 道路上の指定点を順番に結ぶ最短経路を求める。角を抜けない上下左右の接続を用いる。@param roads 通行可能セル @param stops 出発・経由・到着点 @returns 経路、到達不可ならnull */
-export function findRoute(roads: Set<CellKey>, stops: CellKey[]): CellKey[] | null {
+export function findRegionRoute(roads: Set<CellKey>, stops: CellKey[]): CellKey[] | null {
   const route: CellKey[] = [];
   for (let i = 1; i < stops.length; i++) {
     const start = stops[i - 1], end = stops[i]; if (!roads.has(start) || !roads.has(end)) return null;

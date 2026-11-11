@@ -24,18 +24,18 @@ function restore(value: Value, delta: Delta, side: 'before' | 'after'): Value {
   return result;
 }
 
-export class History {
+export class History<T = MapDocument> {
   private past: Delta[] = [];
   private future: Delta[] = [];
   /** 編集前後の差分を履歴に積む。@param before 編集前文書 @param after 編集後文書 @returns 変更を記録したか */
-  record(before: MapDocument, after: MapDocument): boolean {
+  record(before: T, after: T): boolean {
     const delta = difference(before, after); if (!delta) return false;
     this.past.push(delta); if (this.past.length > 40) this.past.shift(); this.future = []; return true;
   }
   /** 一つ前の状態へ戻す。@param doc 現在文書 @returns 復元文書 */
-  undo(doc: MapDocument): MapDocument { const previous = this.past.pop(); if (!previous) return doc; this.future.push(previous); return restore(doc, previous, 'before') as MapDocument; }
+  undo(doc: T): T { const previous = this.past.pop(); if (!previous) return doc; this.future.push(previous); return restore(doc, previous, 'before') as T; }
   /** 取り消した編集を戻す。@param doc 現在文書 @returns 復元文書 */
-  redo(doc: MapDocument): MapDocument { const next = this.future.pop(); if (!next) return doc; this.past.push(next); return restore(doc, next, 'after') as MapDocument; }
+  redo(doc: T): T { const next = this.future.pop(); if (!next) return doc; this.past.push(next); return restore(doc, next, 'after') as T; }
   /** 履歴を初期化する。@param なし @returns なし */
   clear(): void { this.past = []; this.future = []; }
   /** Undoが可能かを返す。@param なし @returns 可否 */

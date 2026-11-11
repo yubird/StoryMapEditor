@@ -1,0 +1,44 @@
+import type { CellKey, Edge, MapDrawing, Paint } from '../../models/map.ts';
+import { cell, key } from '../../utils/grid.ts';
+import { shiftTrackLines } from '../track/geometry.ts';
+import { shiftTunnels } from '../tunnel/grid.ts';
+import type { WorldLandmark } from './landmarks.ts';
+import { defaultWorldPalette } from './palette.ts';
+import type { PaletteColor } from '../palette/palette.ts';
+import { WORLD_MAX, WORLD_STANDARD_MAX, type WorldDocument } from './model.ts';
+
+export interface WorldState { info: WorldDocument; drawing: MapDrawing; landmarks: WorldLandmark[]; palette: PaletteColor[] }
+
+/** 設定から空のワールド編集モデルを作る。@param info 作成設定 @returns 編集モデル */
+export function worldState(info: WorldDocument): WorldState {
+  return { info: { ...info }, landmarks: [], palette: defaultWorldPalette(), drawing: { name: info.name, cols: info.cols, rows: info.rows, north: info.north, cellMeters: info.cellKilometers * 1000, division: 1, paint: {}, stairs: {}, tracks: {}, trackLines: [], facilities: [], labels: [], directions: [] } };
+}
+
+/** 拡張の上限と広域承認の要否を調べる。@param state ワールド @param edge 拡張辺 @param count 追加数 @returns 広域承認が必要ならtrue @throws 追加数が不正な場合 */
+export function needsWideApproval(state: WorldState, edge: Edge, count: number): boolean {
+  const size = state.info[edge === 'left' || edge === 'right' ? 'cols' : 'rows'] + count;
+  if (!Number.isInteger(count) || count < 1 || size > WORLD_MAX) throw new Error(`追加後の縦横は各${WORLD_MAX}セル以内にしてください。`);
+  return size > WORLD_STANDARD_MAX && !state.info.wideWorldApproved;
+}
+
+/** 端に空白セルを追加し、既存の地形・軌道・隧道・名称を追従させる。@param state ワールド @param edge 追加辺 @param count 追加数 @param approved 今回の広域承認 @returns なし */
+export function extendWorld(state: WorldState, edge: Edge, count: number, approved = false): void {
+  if (needsWideApproval(state, edge, count) && !approved) throw new Error('広域ワールドの承認が必要です。');
+  const horizontal = edge === 'left' || edge === 'right', field = horizontal ? 'cols' : 'rows', axis = horizontal ? 'x' : 'y', pointAxis = horizontal ? 'X' : 'Y';
+  if (edge === 'left' || edge === 'top') {
+    const paint: Partial<Record<CellKey, Paint>> = {};
+    for (const [at, material] of Object.entries(state.drawing.paint)) { const p = cell(at as CellKey); p[axis] += count; paint[key(p.x, p.y)] = material; }
+    state.drawing.paint = paint;
+    shiftTrackLines(state.drawing, axis, 0, count); shiftTunnels(state.drawing, axis, 0, count);
+    for (const landmark of state.landmarks) landmark.position[pointAxis] += count;
+    for (const label of state.drawing.labels) {
+      label.cells = label.cells.map(/** セルを追加した分だけ移す。@param at セルキー @returns 移動後 */ at => { const p = cell(at); p[axis] += count; return key(p.x, p.y); });
+      label.label[pointAxis] += count;
+    }
+  }
+  state.info[field] += count; state.drawing[field] = state.info[field];
+  state.info.wideWorldApproved ||= approved;
+}
+
+/** 連続ブラシの通過セルは地域・間取りと同じ計算を使う。 */
+export { brushLine as worldStroke } from '../brush/line.ts';
