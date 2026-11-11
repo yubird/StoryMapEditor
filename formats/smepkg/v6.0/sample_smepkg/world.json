@@ -1,0 +1,47 @@
+{
+  "worldInfo": {
+    "name": "形式参照用の作品",
+    "cols": 256,
+    "rows": 256,
+    "cellKilometers": 4,
+    "north": "right",
+    "wideWorldApproved": false
+  },
+  "drawingData": {
+    "paint": {
+      "2,3": "forest"
+    },
+    "roads": [],
+    "trackLines": [],
+    "tunnels": [],
+    "labels": [],
+    "regionPoints": [
+      {
+        "regionId": "20000000-0000-4000-8000-000000000001",
+        "position": {
+          "X": 8,
+          "Y": 12,
+          "SX": 0,
+          "SY": 0
+        }
+      }
+    ]
+  },
+  "scenarioLayers": [
+    {
+      "name": "章",
+      "type": "integer"
+    },
+    {
+      "name": "話",
+      "type": "integer"
+    }
+  ],
+  "indexes": {
+    "furnitureNames": {
+      "10000000-0000-4000-8000-000000000001": [
+        "机"
+      ]
+    }
+  }
+}

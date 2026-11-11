@@ -1,0 +1,68 @@
+{
+  "scenarioItems": [
+    {
+      "id": "30000000-0000-4000-8000-000000000001",
+      "parentId": null,
+      "value": 1,
+      "order": 0
+    },
+    {
+      "id": "30000000-0000-4000-8000-000000000002",
+      "parentId": "30000000-0000-4000-8000-000000000001",
+      "value": 2,
+      "order": 0
+    }
+  ],
+  "comments": [
+    {
+      "commentId": "40000000-0000-4000-8000-000000000001",
+      "commentTarget": "world",
+      "position": {
+        "X": 8,
+        "Y": 12,
+        "SX": 0,
+        "SY": 0
+      },
+      "scenarioItemId": "30000000-0000-4000-8000-000000000002",
+      "order": 0,
+      "memo": "地域を訪れる。",
+      "fileName": "chapter1/002.txt",
+      "createdTimestamp": "2026-11-11T00:00:00.000Z",
+      "updatedTimestamp": "2026-11-11T00:00:00.000Z"
+    },
+    {
+      "commentId": "40000000-0000-4000-8000-000000000002",
+      "commentTarget": "floorplan",
+      "regionId": "20000000-0000-4000-8000-000000000001",
+      "floorplanId": "10000000-0000-4000-8000-000000000001",
+      "floorId": 1,
+      "position": {
+        "X": 2,
+        "Y": 3,
+        "SX": 0,
+        "SY": 0
+      },
+      "scenarioItemId": "30000000-0000-4000-8000-000000000002",
+      "order": 1,
+      "memo": "家の中の場面。",
+      "createdTimestamp": "2026-11-11T00:00:00.000Z",
+      "updatedTimestamp": "2026-11-11T00:00:00.000Z"
+    },
+    {
+      "commentId": "40000000-0000-4000-8000-000000000003",
+      "commentTarget": "region",
+      "regionId": "20000000-0000-4000-8000-000000000001",
+      "position": {
+        "X": 2,
+        "Y": 12,
+        "SX": 0,
+        "SY": 1
+      },
+      "scenarioItemId": "30000000-0000-4000-8000-000000000001",
+      "order": 0,
+      "memo": "章全体に関わる場所。",
+      "createdTimestamp": "2026-11-11T00:00:00.000Z",
+      "updatedTimestamp": "2026-11-11T00:00:00.000Z"
+    }
+  ]
+}
