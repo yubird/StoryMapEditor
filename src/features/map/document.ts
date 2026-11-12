@@ -1,3 +1,4 @@
+import { shiftComments } from '../comments/grid.ts';
 import { shiftTunnels, tunnelIntersectsRange } from '../tunnel/grid.ts';
 import { shiftTrackLines, trackOccupiesAxis } from '../track/geometry.ts';
 import { DEFAULT_FONT_SIZE } from '../labels/defaults.ts';
@@ -44,6 +45,7 @@ function shiftPoint(p: GridPoint, axis: 'x' | 'y', threshold: number, delta: num
 }
 /** 行列変更に合わせて占有範囲と表示位置を更新する。@param doc マップ @param axis 対象軸 @param threshold 開始基準位置 @param delta 基準セル移動量 @returns なし */
 function shiftDocument(doc: MapDocument, axis: 'x' | 'y', threshold: number, delta: number): void {
+  shiftComments(doc, undefined, axis, threshold, delta);
   const next: MapDocument['paint'] = {};
   for (const [value, paint] of Object.entries(doc.paint)) {
     const p = cell(value as CellKey); if (p[axis] >= threshold * doc.division) p[axis] += delta * doc.division;
@@ -84,6 +86,7 @@ export function deleteLine(doc: MapDocument, axis: 'x' | 'y', index: number): vo
   for (const value of occupied) {
     if (Math.floor(cell(value)[axis] / n) === index) throw new Error('アセット・塗り・名称範囲があるため削除できません。対象を削除してから、もう一度試してください。');
   }
+  const pointAxis = axis === 'x' ? 'X' : 'Y'; if (doc.workComments?.data.comments.some(/** 削除行列のコメントを調べる。@param item コメント @returns 存在か */ item => item.commentTarget === 'region' && item.regionId === doc.workComments!.regionId && item.position[pointAxis] === index)) throw new Error('コメントがあるため削除できません。');
   shiftDocument(doc, axis, index + 1, -1); doc[field]--;
   for (const facility of doc.facilities) { facility.label.X = Math.min(facility.label.X, doc.cols - 1); facility.label.Y = Math.min(facility.label.Y, doc.rows - 1); }
   for (const label of doc.labels) { label.label.X = Math.min(label.label.X, doc.cols - 1); label.label.Y = Math.min(label.label.Y, doc.rows - 1); }

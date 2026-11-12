@@ -1,5 +1,5 @@
 import { paletteList } from '../features/palette/list.ts';
-export interface Field { required?: boolean; id: string; label: string; value: string; type?: 'text' | 'number' | 'select' | 'checkbox' | 'color' | 'palette'; palette?: import('../features/palette/palette.ts').PaletteColor[]; paletteNameTarget?: string; options?: string[]; disabledOptions?: string[]; suggestions?: string[]; colors?: string[]; min?: number; max?: number; step?: number; showWhen?: { id: string; value: string } }
+export interface Field { required?: boolean; id: string; label: string; value: string; type?: 'text' | 'textarea' | 'number' | 'select' | 'checkbox' | 'color' | 'palette'; palette?: import('../features/palette/palette.ts').PaletteColor[]; paletteNameTarget?: string; options?: string[]; disabledOptions?: string[]; suggestions?: string[]; colors?: string[]; min?: number; max?: number; step?: number; rows?: number; showWhen?: { id: string; value: string } }
 
 export class InputDialog {
   private element = document.createElement('dialog');
@@ -13,13 +13,14 @@ export class InputDialog {
     this.element.replaceChildren(); const form = document.createElement('form'), heading = document.createElement('h2'); heading.textContent = title; form.append(heading);
     for (const field of fields) {
       const label = document.createElement('label'); label.textContent = field.label; if (field.showWhen) { label.dataset.showField = field.showWhen.id; label.dataset.showValue = field.showWhen.value; }
-      const input = field.type === 'select' ? document.createElement('select') : document.createElement('input'); input.name = field.id; input.setAttribute('aria-label', field.label); input.required = field.required ?? true;
+      const input = field.type === 'select' ? document.createElement('select') : field.type === 'textarea' ? document.createElement('textarea') : document.createElement('input'); input.name = field.id; input.setAttribute('aria-label', field.label); input.required = field.required ?? true;
       if (input instanceof HTMLSelectElement) {
         for (const value of field.options ?? []) { const option = document.createElement('option'); option.value = value; option.textContent = value; option.disabled = field.disabledOptions?.includes(value) ?? false; input.append(option); }
-      } else {
+      } else if (input instanceof HTMLInputElement) {
         input.type = field.type === 'palette' ? 'hidden' : field.type ?? 'text'; if (input.type === 'text') input.maxLength = 300;
         if (field.min !== undefined) input.min = String(field.min); if (field.max !== undefined) input.max = String(field.max); input.step = String(field.step ?? 1);
       }
+      if (input instanceof HTMLTextAreaElement && field.rows !== undefined) input.rows = field.rows;
       input.value = field.value; if (input instanceof HTMLInputElement && input.type === 'checkbox') { input.checked = field.value === 'true'; input.required = false; input.value = 'true'; label.className = 'checkbox-field'; } label.append(input); form.append(label);
       if (input instanceof HTMLInputElement && field.suggestions) {
         const list = document.createElement('datalist'); list.id = `dialog-suggestions-${field.id}`; input.setAttribute('list', list.id);
@@ -58,7 +59,7 @@ export class InputDialog {
   private updateNote(): void {
     const form = this.element.querySelector('form')!;
     for (const label of form.querySelectorAll<HTMLElement>('[data-show-field]')) {
-      const control = form.elements.namedItem(label.dataset.showField!) as HTMLInputElement | HTMLSelectElement, shown = control.value === label.dataset.showValue;
+      const control = form.elements.namedItem(label.dataset.showField!) as HTMLInputElement | HTMLSelectElement, shown = (control instanceof HTMLInputElement && control.type === 'checkbox' ? String(control.checked) : control.value) === label.dataset.showValue;
       label.style.display = shown ? '' : 'none'; (label.querySelector('input,select') as HTMLInputElement).disabled = !shown;
     }
     if (!this.noteGenerator) return; const values = this.values(form);

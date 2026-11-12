@@ -1,3 +1,4 @@
+import { shiftComments } from '../comments/grid.ts';
 import { eraseTrackCell } from '../track/geometry.ts';
 import { selectionLabel } from '../../components/selection-label.ts';
 import { buildingNameHit } from './building-render.ts';
@@ -547,7 +548,7 @@ ${formatRoomArea(this.editingFloor.cells.length, plan.division)}`; this.button(a
     const max = PLAN_MAX_SIZE - (edge === 'left' || edge === 'right' ? plan.cols : plan.rows);
     if (!max) throw new Error(`上限${PLAN_MAX_SIZE}に達しています。`);
     const values = await this.host.dialog.open('空白の行・列を追加', [{ id: 'count', label: `追加数（最大${max}）`, value: '1', type: 'number', min: 1, max }]);
-    if (values) { const before = editSnapshot(this.host.document(), this.activeId!); addPlanEdge(this.facility()!.floorplan!, edge, Number(values.count)); this.nameCells.clear(); this.editingLabel = null; this.selection = null; this.host.commit(before); }
+    if (values) { const before = editSnapshot(this.host.document(), this.activeId!); addPlanEdge(this.facility()!.floorplan!, edge, Number(values.count)); if (edge === 'left' || edge === 'top') shiftComments(this.host.document(), this.facility()!.floorplanId ?? null, edge === 'left' ? 'x' : 'y', 0, Number(values.count)); this.nameCells.clear(); this.editingLabel = null; this.selection = null; this.host.commit(before); }
   }
   /** 現在階が指定接続の下側か確認する。@param connection 接続 @returns 下側か */
   isLowerSide(connection: LevelConnection): boolean { return floorNumber(this.plan()!) === Math.min(...connectionLevels(connection)); }
@@ -794,7 +795,7 @@ ${formatRoomArea(this.editingFloor.cells.length, plan.division)}`; this.button(a
     }
     else if (this.selection.kind === 'connection') { removeConnection(this.facility()!.floorplan!, this.selection.id); }
     else if (this.selection.kind === 'all') { for (const connection of this.connections()) removeConnection(this.facility()!.floorplan!, connection.id); if (plan.level === '1階' || plan.level === '地下1階') plan.site = []; plan.walkable = []; plan.paint = {}; plan.stairs = {}; plan.tracks = {}; plan.trackLines = []; plan.stations = []; plan.objects = []; if (plan.pillars) plan.pillars = []; plan.floors = {}; plan.rooms = []; if (plan.labels) plan.labels = []; plan.walls = []; plan.fixtures = []; plan.entrances = []; this.editingStation = null; this.editingObject = null;  }
-    else if (this.selection.kind === 'line') { const range = lineRange(this.selection); deletePlanLines(this.facility()!.floorplan!, this.selection.axis, range.start, range.end); }
+    else if (this.selection.kind === 'line') { const range = lineRange(this.selection); const probe = structuredClone(this.host.document()); shiftComments(probe, this.facility()!.floorplanId ?? null, this.selection.axis, range.start, -(range.end - range.start + 1)); deletePlanLines(this.facility()!.floorplan!, this.selection.axis, range.start, range.end); this.host.document().workComments = probe.workComments; }
     else if (this.selection.kind === 'floor') { for (const value of this.selection.cells) delete plan.floors[value]; }
     else if (this.selection.kind === 'pillar') { plan.pillars = (plan.pillars ?? []).filter(this.notSelected.bind(this)); }
     else if (this.selection.kind === 'wall') { plan.walls = plan.walls.filter(this.notSelected.bind(this)); plan.fixtures = plan.fixtures.filter(this.notChild.bind(this)); }

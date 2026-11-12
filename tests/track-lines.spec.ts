@@ -46,7 +46,7 @@ async function stationConnection(page: Page, mode: 'map' | 'plan'): Promise<void
   const edge = await canvasPoint(page, { x: 32 / 4, y: 33.5 / 4 }); await page.locator('#map-canvas').click({ position: edge }); await page.keyboard.press('Enter');
   let result = await saved(page), surface = mode === 'map' ? result : result.facilities[0].floorplan!;
   expect(surface.trackLines![0].endConnection).toEqual({ stationId: station.id });
-  await page.getByRole('button', { name: '選択・編集', exact: true }).click(); await click(page, 34, 34); await page.keyboard.press('Delete');
+  await page.getByRole('button', { name: '選択', exact: true }).click(); await click(page, 34, 34); await page.keyboard.press('Delete');
   result = await saved(page); surface = mode === 'map' ? result : result.facilities[0].floorplan!; expect(surface.trackLines![0].endConnection).toBeUndefined();
 }
 test('地域の駅外周へ接続し駅削除で接続を解除する', /** 地域の駅接続を確認する。@param fixture 画面 @returns 完了 */ async ({ page }) => stationConnection(page, 'map'));
@@ -99,7 +99,7 @@ async function stationRestrictions(page: Page, mode: 'map' | 'plan'): Promise<vo
   result = await saved(page); surface = mode === 'map' ? result : result.facilities[0].floorplan!; const connected = structuredClone(surface.trackLines![0]); expect(connected.endConnection).toEqual({ stationId: station.id });
   await click(page, 24, 33, true); await drag({ x: 32, y: 33.5 }, { x: 34.5, y: 33.5 }); await expect(page.locator('#toast')).toContainText('駅');
   result = await saved(page); surface = mode === 'map' ? result : result.facilities[0].floorplan!; expect(surface.trackLines![0]).toEqual(connected);
-  await page.getByRole('button', { name: '選択・編集', exact: true }).click(); await drag({ x: 34.5, y: 32.5 }, { x: 26.5, y: 32.5 }); await expect(page.locator('#toast')).toContainText('駅');
+  await page.getByRole('button', { name: '選択', exact: true }).click(); await drag({ x: 34.5, y: 32.5 }, { x: 26.5, y: 32.5 }); await expect(page.locator('#toast')).toContainText('駅');
   result = await saved(page); expect(mode === 'map' ? result.facilities[1].origin : result.facilities[0].floorplan!.stations[0].origin).toEqual(station.origin);
   /** 分割セル座標で2点間をドラッグする。@param from 始点 @param to 終点 @returns 完了 */
   async function drag(from: { x: number; y: number }, to: { x: number; y: number }): Promise<void> { const box = (await page.locator('#map-canvas').boundingBox())!, a = await canvasPoint(page, { x: from.x / 4, y: from.y / 4 }), b = await canvasPoint(page, { x: to.x / 4, y: to.y / 4 }); await page.mouse.move(box.x + a.x, box.y + a.y); await page.mouse.down(); await page.mouse.move(box.x + b.x, box.y + b.y, { steps: 8 }); await page.mouse.up(); }
@@ -116,7 +116,7 @@ async function movedStationDisconnect(page: Page, mode: 'map' | 'plan'): Promise
   await page.getByRole('button', { name: '軌道を描く', exact: true }).click(); await click(page, 20, 33); await click(page, 31, 33); await page.keyboard.press('Enter');
   let result = await saved(page), surface = mode === 'map' ? result : result.facilities[0].floorplan!;
   expect(surface.trackLines![0].end).toEqual({ X: 7, Y: 8, SX: 3, SY: 1 }); expect(surface.trackLines![0].endConnection).toEqual({ stationId: station.id });
-  await page.getByRole('button', { name: '選択・編集', exact: true }).click();
+  await page.getByRole('button', { name: '選択', exact: true }).click();
   const box = (await page.locator('#map-canvas').boundingBox())!, from = await canvasPoint(page, { x: 34.5 / 4, y: 32.5 / 4 }), to = await canvasPoint(page, { x: 34.5 / 4, y: 33.5 / 4 });
   await page.mouse.move(box.x + from.x, box.y + from.y); await page.mouse.down(); await page.mouse.move(box.x + to.x, box.y + to.y, { steps: 8 }); await page.mouse.up();
   result = await saved(page); surface = mode === 'map' ? result : result.facilities[0].floorplan!;
@@ -135,7 +135,7 @@ async function stationApproach(page: Page, mode: 'map' | 'plan', operation: 'mov
   const surface = mode === 'map' ? doc : plan; surface.trackLines = [{ id: 'approach', start: { X: 5, Y: 8, SX: 0, SY: 1 }, end: { X: 7, Y: 8, SX: 3, SY: 1 } }];
   await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'approach.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(doc)) }); await expect(page.locator('#status')).toContainText('読み込みました');
   if (mode === 'plan') { await selectFacility(page, facility); await enterFloorplan(page); await page.locator('#stage').evaluate(/** 左上を表示する。@param stage 領域 @param margin 余白 @returns なし */ (stage, margin) => stage.scrollTo(margin, margin), VIEW_MARGIN); }
-  await page.getByRole('button', { name: '選択・編集', exact: true }).click();
+  await page.getByRole('button', { name: '選択', exact: true }).click();
   if (operation === 'move') await drag(38.5, 32.5, 34.5, 32.5);
   else {
     await click(page, 35, 32); await page.getByRole('button', { name: 'ブラシで形状を変更', exact: true }).click(); await page.locator('#brush-size').fill('1'); await click(page, 32, 33); await page.getByRole('button', { name: '形状編集を終了', exact: true }).click();

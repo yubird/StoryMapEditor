@@ -38,7 +38,7 @@ test('上階から構造を移動し地下から全階削除・取消・Undo',mo
 test('構造の衝突は無変更で取消でき通常選択へ復帰する',failure);
 
 /** 親ツールとメニューの選択状態を区別しモードを一つだけ強調する。@param fixture 画面 @returns 完了 */
-async function singleActiveMode({page}:{page:Page}):Promise<void>{await open(page,structureDocument());await mode(page);await openModes(page);const menu=page.getByRole('menu',{name:'選択モード'});await expect(menu.locator('.active')).toHaveCount(1);await expect(menu.getByRole('menuitem',{name:'構造を選択',exact:true})).toHaveClass(/active/);await expect(page.locator('#plan-tools [data-plan-tool=select]')).toHaveClass(/active/);await menu.getByRole('menuitem',{name:'選択・編集',exact:true}).click();await openModes(page);await expect(menu.locator('.active')).toHaveCount(1);await expect(menu.getByRole('menuitem',{name:'選択・編集',exact:true})).toHaveClass(/active/);await expect(menu.getByRole('menuitem',{name:'構造を選択',exact:true})).not.toHaveClass(/active/);}
+async function singleActiveMode({page}:{page:Page}):Promise<void>{await open(page,structureDocument());await mode(page);await openModes(page);const menu=page.getByRole('menu',{name:'選択モード'});await expect(menu.locator('.active')).toHaveCount(1);await expect(menu.getByRole('menuitem',{name:'構造を選択',exact:true})).toHaveClass(/active/);await expect(page.locator('#plan-tools [data-plan-tool=select]')).toHaveClass(/active/);await menu.getByRole('menuitem',{name:'選択',exact:true}).click();await openModes(page);await expect(menu.locator('.active')).toHaveCount(1);await expect(menu.getByRole('menuitem',{name:'選択',exact:true})).toHaveClass(/active/);await expect(menu.getByRole('menuitem',{name:'構造を選択',exact:true})).not.toHaveClass(/active/);}
 test('選択モードのメニューは現在の一項目だけを強調する',singleActiveMode);
 
 /** 二棟をつなぎ、選んだ建物を併合先にする。@param fixture 画面 @returns 完了 */

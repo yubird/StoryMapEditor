@@ -34,9 +34,10 @@ async function navigation({ page }: { page: Page }): Promise<void> {
   await load(page, doc); await expect(page.locator('#brush-controls')).toBeHidden();
   const palette = page.locator('#map-tools'); await expect(palette.locator('button')).toHaveCount(await palette.locator('button svg').count());
   await expect(page.getByRole('button', { name: '土', exact: true })).toHaveAttribute('data-tooltip', '土');
-  await expect(palette.locator('h3').filter({ hasText: '配置' }).locator('..').locator('[draggable=true]')).toHaveCount(2);
+  await expect(palette.locator('h3').filter({ hasText: '設置物' }).locator('..').locator('[data-tool=facility][draggable=true]')).toHaveCount(1);
+  await expect(palette.locator('h3').filter({ hasText: '通行' }).locator('..').locator('[data-tool=station][draggable=true]')).toHaveCount(1);
   for (const mode of ['map', 'plan']) {
-    if (mode === 'plan') { await load(page, doc); await page.getByRole('button', { name: '選択・編集', exact: true }).click(); await openPlan(page); await expect(page.getByRole('button', { name: '段差を上塗り', exact: true })).toBeVisible(); await eraser(page, ['terrain']); await expect(page.locator('[data-erase-target=stairs]')).toHaveCount(1); } else await expect(page.getByRole('button', { name: '段差を上塗り', exact: true })).toBeVisible();
+    if (mode === 'plan') { await load(page, doc); await page.getByRole('button', { name: '選択', exact: true }).click(); await openPlan(page); await expect(page.getByRole('button', { name: '段差', exact: true })).toBeVisible(); await eraser(page, ['terrain']); await expect(page.locator('[data-erase-target=stairs]')).toHaveCount(1); } else await expect(page.getByRole('button', { name: '段差', exact: true })).toBeVisible();
     const baseline = await saved(page, true), box = (await page.locator('#map-canvas').boundingBox())!;
     await page.getByRole('button', { name: '水域', exact: true }).click(); await expect(page.locator('#brush-controls')).toBeVisible();
     await page.keyboard.down('Alt'); await page.mouse.move(box.x + 200, box.y + 200); await page.mouse.down(); await page.mouse.move(box.x + 320, box.y + 300, { steps: 5 }); await page.mouse.up(); await page.keyboard.up('Alt');
@@ -48,7 +49,7 @@ async function navigation({ page }: { page: Page }): Promise<void> {
     await page.keyboard.down('Meta'); await page.mouse.wheel(0, -100); await page.keyboard.up('Meta'); await expect(page.locator('#zoom')).not.toHaveText('100%');
     await page.mouse.move(coords.x + 1, coords.y); await page.mouse.move(coords.x, coords.y); await expect(page.locator('#coordinates')).toHaveText(before!);
     await page.mouse.click(coords.x, coords.y); const edited = await saved(page), paint = mode === 'map' ? edited.paint : edited.facilities[0].floorplan!.paint; expect(paint['4,4']).toBe('water');
-    await page.getByRole('button', { name: '選択・編集', exact: true }).click(); await expect(page.locator('#brush-controls')).toBeHidden();
+    await page.getByRole('button', { name: '選択', exact: true }).click(); await expect(page.locator('#brush-controls')).toBeHidden();
   }
   await page.screenshot({ path: 'test-results/phase3-navigation.png' });
 }
@@ -61,7 +62,7 @@ async function eraserMap({ page }: { page: Page }): Promise<void> {
   await load(page, doc); await eraser(page, ['tracks', 'stairs']); await page.locator('#map-canvas').click({ position: { x: 108, y: 108 } });
   let result = await saved(page); expect(result.paint).toEqual(doc.paint); expect(result.trackLines).toEqual([]); expect(result.stairs).toEqual({});
   await page.getByRole('button', { name: '戻す', exact: true }).click(); expect(await saved(page)).toEqual(doc);
-  await page.getByRole('button', { name: '選択・編集', exact: true }).click(); await page.getByRole('button', { name: '消しゴム', exact: true }).click(); await expect(page.locator('[data-erase-target=tracks]')).toBeChecked(); await expect(page.locator('[data-erase-target=terrain]')).not.toBeChecked();
+  await page.getByRole('button', { name: '選択', exact: true }).click(); await page.getByRole('button', { name: '消しゴム', exact: true }).click(); await expect(page.locator('[data-erase-target=tracks]')).toBeChecked(); await expect(page.locator('[data-erase-target=terrain]')).not.toBeChecked();
   await eraser(page, []); await page.locator('#map-canvas').click({ position: { x: 100, y: 100 } }); expect(await saved(page)).toEqual(doc);
   await eraser(page, ['road', 'tracks', 'stairs']); await page.locator('#map-canvas').click({ position: { x: 100, y: 100 }, modifiers: ['Shift'] }); result = await saved(page); expect(Object.keys(result.paint)).toHaveLength(15); expect(result.trackLines).toHaveLength(0); expect(Object.keys(result.stairs)).toHaveLength(15);
   await page.screenshot({ path: 'test-results/phase3-eraser-map.png' });
@@ -85,10 +86,10 @@ test('共通消しゴムの建具即時削除・敷地拒否・複合消去・�
 /** ホバーの即時表示・切替・離脱フェードとスクロール時の終了を確認する。@param fixture 画面 @returns 完了 */
 async function tooltipWorkflow({ page }: { page: Page }): Promise<void> {
   await page.goto('/'); const tooltip = page.locator('#tool-tooltip');
-  const select = page.getByRole('button', { name: '選択・編集', exact: true }); await select.hover();
-  await expect(tooltip).toHaveClass(/visible/); await expect(tooltip).toContainText('選択・編集');
+  const select = page.getByRole('button', { name: '選択', exact: true }); await select.hover();
+  await expect(tooltip).toHaveClass(/visible/); await expect(tooltip).toContainText('選択');
   await load(page, createDocument());
-  for (const name of ['土', '石垣', '水域', '軌道を描く', '施設を置く／ドラッグ']) {
+  for (const name of ['土', '石垣', '水域', '軌道を描く', '施設']) {
     const button = page.getByRole('button', { name, exact: true }); await button.hover();
     await expect(button).not.toHaveAttribute('title'); await expect(tooltip).toHaveAttribute('aria-hidden', 'false'); await expect(tooltip.locator('strong')).toHaveText(name); await expect(tooltip).toHaveCSS('opacity', '1');
     await button.locator('svg').hover(); await expect(tooltip.locator('strong')).toHaveText(name);

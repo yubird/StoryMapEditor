@@ -43,13 +43,13 @@ async function workflow(page: Page, mode: 'map' | 'plan'): Promise<void> {
   await expect(page.getByLabel('範囲を常に表示', { exact: true })).not.toBeChecked(); await expect(page.getByLabel('半透明', { exact: true })).toBeChecked();
   await expect(page.getByRole('dialog').getByRole('button', { name: '赤', exact: true })).toBeVisible();
   await page.getByLabel('範囲を常に表示', { exact: true }).check(); await page.getByRole('dialog').getByRole('button', { name: '赤', exact: true }).click(); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
-  await page.getByRole('button', { name: '選択・編集', exact: true }).click(); const translucent = await pixel(page); expect(translucent[0]).toBe(255); expect(translucent[1]).toBeLessThan(original[1]); expect(translucent[1]).toBeGreaterThan(100);
+  await page.getByRole('button', { name: '選択', exact: true }).click(); const translucent = await pixel(page); expect(translucent[0]).toBe(255); expect(translucent[1]).toBeLessThan(original[1]); expect(translucent[1]).toBeGreaterThan(100);
   let result = await saved(page); expect(labels(result)[0]).toMatchObject({ showRange: true, fillColor: '#ff0000', translucent: true }); expect(result.objectColors).toEqual([]);
   await selectCanvasAt(page, { x: 4, y: 5 }); await page.getByRole('button', { name: '名称を設定', exact: true }).click(); await expect(page.getByRole('dialog').getByRole('button', { name: '赤', exact: true })).toBeVisible(); await page.getByLabel('半透明', { exact: true }).uncheck(); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
-  await page.getByRole('button', { name: '選択・編集', exact: true }).click(); expect(await pixel(page)).toEqual([255, 0, 0]);
+  await page.getByRole('button', { name: '選択', exact: true }).click(); expect(await pixel(page)).toEqual([255, 0, 0]);
   await page.locator('#undo').click(); expect(await pixel(page)).toEqual(translucent); await page.locator('#redo').click(); expect(await pixel(page)).toEqual([255, 0, 0]);
   await selectCanvasAt(page, { x: 4, y: 5 }); await page.getByRole('button', { name: '名称を設定', exact: true }).click(); await page.getByLabel('範囲を常に表示', { exact: true }).uncheck(); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
-  await page.getByRole('button', { name: '選択・編集', exact: true }).click(); expect(await pixel(page)).toEqual(original); await page.locator('#undo').click(); expect(await pixel(page)).toEqual([255, 0, 0]);
+  await page.getByRole('button', { name: '選択', exact: true }).click(); expect(await pixel(page)).toEqual(original); await page.locator('#undo').click(); expect(await pixel(page)).toEqual([255, 0, 0]);
   result = await saved(page); await page.screenshot({ path: `test-results/range-appearance-${mode}.png` });
   const pending = page.waitForEvent('download'); await page.getByRole('button', { name: 'PNG出力', exact: true }).click();
   if (mode === 'map') await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();

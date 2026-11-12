@@ -3,7 +3,7 @@ export class StructureTools {
   private menu=document.createElement('menu');private timer:ReturnType<typeof setTimeout>|undefined;private suppressed=false;
   /** 選択ボタンへ長押し操作を登録する。@param なし @returns メニュー管理 */
   constructor(){const button=document.querySelector<HTMLButtonElement>('[data-plan-tool=select]')!;this.menu.className='context';this.menu.hidden=true;this.menu.setAttribute('role','menu');this.menu.setAttribute('aria-label','選択モード');document.body.append(this.menu);
-    for(const [tool,name]of [['select','選択・編集'],['structure','構造を選択']]){const option=document.createElement('button');option.textContent=name;option.dataset.planTool=tool;option.setAttribute('role','menuitem');this.menu.append(option);}
+    for(const [tool,name]of [['select','選択'],['structure','構造を選択']]){const option=document.createElement('button');option.textContent=name;option.dataset.planTool=tool;option.setAttribute('role','menuitem');this.menu.append(option);}
     button.addEventListener('pointerdown',this.down.bind(this));button.addEventListener('pointerleave',this.release.bind(this));document.addEventListener('pointerup',this.release.bind(this));document.addEventListener('pointercancel',this.release.bind(this));document.addEventListener('click',this.click.bind(this),true);document.addEventListener('keydown',this.key.bind(this));
   }
   /** 長押しを開始する。@param event 押下 @returns なし */

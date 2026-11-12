@@ -6,7 +6,7 @@ export function regionFacilitySnapshot(facility: Facility): Facility {
 }
 /** 操作するモードだけ複製し、無関係な地域・間取りの走査を履歴から省く。操作中は対象モード以外を変更しないこと。@param doc 文書 @param floorplanId 間取り編集中の施設ID、省略時は地域 @param targetId 地域の単一形状編集対象、省略時は地域全体 @returns 編集前のスナップショット */
 export function editSnapshot(doc: MapDocument, floorplanId?: string, targetId?: string): MapDocument {
-  const before = { ...doc, directions: structuredClone(doc.directions) };
+  const before = { ...doc, workComments: structuredClone(doc.workComments), directions: structuredClone(doc.directions) };
   if (floorplanId) {
     before.facilities = doc.facilities.slice();
     for (let i = 0; i < before.facilities.length; i++) if (before.facilities[i].id === floorplanId) before.facilities[i] = structuredClone(before.facilities[i]);

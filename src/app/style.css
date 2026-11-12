@@ -247,3 +247,7 @@ body.read-only .header::after { content:'閲覧専用'; margin-left:8px; color:#
 
 .floating-controls[hidden], .world-erase-controls[hidden] { display: none; }
 @media (max-width: 1050px) { .world-main { grid-template-columns: 132px minmax(0, 1fr) 185px; } }
+
+.world-comment-preview { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; white-space: normal; }
+
+.comment-list { padding: 20px; overflow:auto; height:100vh; } .comment-list details { margin: 10px 0 10px 16px; } .comment-list-row { display:flex; gap:8px; padding:8px 0; } .comment-list-row > button:first-child { flex:1; text-align:left; white-space:pre-wrap; overflow-wrap:anywhere; }

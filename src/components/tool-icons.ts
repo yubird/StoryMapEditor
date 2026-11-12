@@ -3,14 +3,14 @@ import { ToolTooltip } from './tool-tooltip.ts';
 
 let sharedTooltip: ToolTooltip | undefined;
 const assets = { ...import.meta.glob<string>('../assets/tabler/*.svg', { query: '?raw', import: 'default', eager: true }), ...import.meta.glob<string>('../assets/*.svg', { query: '?raw', import: 'default', eager: true }) };
-const badges: Record<string, string> = { fill: '埋', road: '主', street: '副', 'track-double': '2', 'track-point': '×', direction: '◯' };
+const badges: Record<string, string> = { fill: '埋', road: '主', street: '副', 'track-double': '2', 'track-point': '×',  };
 const icons: Record<string, string> = {
-  region: 'map', landmark: 'landmark', tunnel: 'building-arch', measure: 'ruler-2', route: 'route', select: 'pointer', erase: 'eraser', room: 'square-dashed', cut: 'scissors', 'plan-connect': 'link', 'track-connect': 'link',
-  road: 'road', street: 'road', water: 'droplet', forest: 'trees', earth: 'grain', gravel: 'grain', furniture: 'layout-grid', landscape: 'plant', stone: 'wall',
-  direction: 'route', 'track-point': 'track', track: 'track', 'track-double': 'track', stairs: 'terrain-step', facility: 'building-community', station: 'train',
-  dig: 'shovel', fill: 'shovel', ladder: 'ladder', 'level-stairs': 'stairs', site: 'border-outer', 'floor-wood': 'texture', 'floor-tatami': 'border-all', 'floor-earth': 'grain', 'floor-stone': 'wall', walkable: 'walk',
-  wall: 'border-outer', fence: 'fence', door: 'door', window: 'window',
-  name: 'square-dashed', 'name-brush': 'brush', 'name-make': 'tag', 'name-clear': 'x', 'make-name': 'tag', 'clear-range': 'x', 'plan-make-name': 'tag', 'plan-clear-range': 'x',
+  region: 'map', landmark: 'flag-2', tunnel: 'building-tunnel', comment: 'message-circle', 'comment-tool': 'message-circle', measure: 'ruler-2', route: 'route', select: 'pointer', erase: 'eraser', room: 'home-check', cut: 'scissors', 'plan-connect': 'topology-ring-3', 'track-connect': 'ai-gateway',
+  road: 'road', street: 'road', water: 'droplet', forest: 'trees', earth: 'grain', gravel: 'grain', furniture: 'sofa', landscape: 'plant', stone: 'border-outer',
+  direction: 'arrow-move-up', 'track-point': 'track', track: 'track', 'track-double': 'track', stairs: 'baseline-density-small', facility: 'building', station: 'train',
+  dig: 'squares', fill: 'squares-selected', ladder: 'ladder', 'level-stairs': 'stairs', site: 'box-margin', 'floor-wood': 'background', 'floor-tatami': 'layout-grid', 'floor-earth': 'grain', 'floor-stone': 'grid-4x4', walkable: 'walk',
+  wall: 'wall', fence: 'fence', door: 'door', window: 'window',
+  name: 'square-dashed', 'name-brush': 'brush', 'name-make': 'tag', 'name-clear': 'square-dashed-x', 'make-name': 'tag', 'clear-range': 'square-dashed-x', 'plan-make-name': 'tag', 'plan-clear-range': 'square-dashed-x',
 };
 /** パレットのボタンを名称付きのTablerアイコンへ置き換える。@param なし @returns なし */
 export function decorateTools(): void {
@@ -31,8 +31,9 @@ export function decorateToolPalette(root: ParentNode): void {
     if (button.dataset.iconReady) continue;
     const name = button.textContent!.trim(), tool = button.dataset.tool ?? button.dataset.planTool ?? button.dataset.worldTool ?? button.dataset.worldCommand ?? button.dataset.action ?? '', iconName = icons[tool] ?? 'square', icon = assets[`../assets/${iconName}.svg`] ?? assets[`../assets/tabler/${iconName}.svg`];
     const swatch = button.querySelector('.swatch')?.cloneNode(true);
-    button.setAttribute('aria-label', name); button.dataset.tooltip = name; tooltip.attach(button);
+    button.dataset.icon = iconName; button.setAttribute('aria-label', name); button.dataset.tooltip = name; tooltip.attach(button);
     button.replaceChildren(); if (icon) button.innerHTML = icon;
+    if (tool === 'gravel') button.querySelector('svg')?.setAttribute('stroke-width', '1');
     if (swatch) button.append(swatch);
     if (badges[tool]) { const badge = document.createElement('span'); badge.className = 'tool-badge'; badge.textContent = badges[tool]; if (tool === 'road' || tool === 'street') badge.classList.add('road-badge'); badge.setAttribute('aria-hidden', 'true'); button.append(badge); button.classList.add('has-tool-badge'); }
     button.classList.add('icon-tool'); button.dataset.iconReady = 'true';

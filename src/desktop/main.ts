@@ -18,11 +18,26 @@ let externalPath: string | undefined;
 let externalBatch: string[] = [];
 let externalTimer: ReturnType<typeof setTimeout> | undefined;
 let initialized = false;
+let quitting = false;
 const externalReady = new Set<number>();
 let externalTarget: number | undefined;
 let windowTitles: DocumentWindowTitle[] = [];
 const appIcon = app.isPackaged ? join(process.resourcesPath, 'app-icon.png') : fileURLToPath(new URL('../src/assets/app-icon.png', import.meta.url));
 
+const commentWindows = new Map<number, BrowserWindow>();
+/** コメント一覧を親の子ウィンドウとして開く。@param event 親からの要求 @param key 通信キー @returns なし */
+function openComments(event: Electron.IpcMainEvent, key: unknown): void {
+  const parent = documentWindows.get(event.sender.id); if (!parent || event.senderFrame !== event.sender.mainFrame || typeof key !== 'string' || !/^[0-9a-f-]{36}$/.test(key)) return;
+  const existing = commentWindows.get(event.sender.id); if (existing && !existing.isDestroyed()) { existing.show(); existing.focus(); return; }
+  const child = new BrowserWindow({ parent, width: 540, height: 720, minWidth: 320, title: 'コメント一覧', backgroundColor: '#202328', webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, preload: fileURLToPath(new URL('./preload.cjs', import.meta.url)) } });
+  commentWindows.set(event.sender.id, child); child.webContents.setWindowOpenHandler(rejectWindow); child.webContents.on('will-navigate', rejectNavigation);
+  /** 一覧の参照を破棄する。@param なし @returns なし */
+  function closed(): void { commentWindows.delete(event.sender.id); }
+  child.on('closed', closed); void child.loadFile(fileURLToPath(new URL('../dist/index.html', import.meta.url)), { query: { comments: key } });
+}
+/** 編集画面に一覧表示を要求する。@param なし @returns なし */
+function showComments(): void { const focused = BrowserWindow.getFocusedWindow(); const parent = focused && (documentWindows.get(focused.webContents.id) ?? focused.getParentWindow()); parent?.webContents.send('comments-show'); }
+ipcMain.on('comments-open', openComments);
 /** アプリの編集または閲覧ウィンドウを作成する。@param readOnly 閲覧専用か @returns なし */
 function createWindow(readOnly = false): void {
   const window = new BrowserWindow({
@@ -42,7 +57,7 @@ function createWindow(readOnly = false): void {
   refreshDocumentWindows();
 }
 /** 終了した画面の管理情報を破棄する。@param id WebContents ID @returns なし */
-function cleanupWindow(id: number): void { documentWindows.delete(id); viewerWindows.delete(id); readOnlyWindows.delete(id); states.delete(id); projectPaths.delete(id); selectedPaths.delete(id); textEditors.delete(id); externalReady.delete(id); if (externalTarget === id) externalTarget = undefined; refreshDocumentWindows(); dispatchExternal(); }
+function cleanupWindow(id: number): void { commentWindows.get(id)?.destroy(); commentWindows.delete(id); documentWindows.delete(id); viewerWindows.delete(id); readOnlyWindows.delete(id); states.delete(id); projectPaths.delete(id); selectedPaths.delete(id); textEditors.delete(id); externalReady.delete(id); if (externalTarget === id) externalTarget = undefined; if (!quitting) { refreshDocumentWindows(); dispatchExternal(); } }
 /** Finderからの要求を編集画面の準備完了まで保持する。@param event OSイベント @param path 指定ファイル @returns なし */
 function externalOpen(event: Electron.Event, path: string): void { event.preventDefault(); externalBatch.push(path); if (externalTimer) clearTimeout(externalTimer); externalTimer = setTimeout(resolveExternalBatch, 200); }
 /** 近接して届いた複数指定を拒否し、単一指定だけを受け付ける。@param なし @returns なし */
@@ -76,6 +91,7 @@ function externalEditorReady(event: Electron.IpcMainEvent): void { if (!document
 function preventPageTitle(event: Electron.Event): void { event.preventDefault(); }
 /** 同名番号・閲覧状態をタイトルとウィンドウ一覧へ反映する。@param なし @returns なし */
 function refreshDocumentWindows(): void {
+  if (quitting) return;
   const entries = [];
   for (const id of documentWindows.keys()) entries.push({ id, name: states.get(id)?.mapName as string | null ?? null, readOnly: viewerWindows.has(id) || readOnlyWindows.has(id) });
   const next = documentWindowTitles(entries);
@@ -103,7 +119,7 @@ function showLicenses(): void { openHelpPage('licenses.html', refreshWindowMenu,
 /** アプリと保存形式のバージョン情報を表示する。@param なし @returns なし */
 function showAbout(): void { void showAboutPanel(appIcon); }
 /** フォーカスされた画面の状態をOSメニューへ戻す。@param id WebContents ID @returns なし */
-function refreshWindowMenu(id:number): void { applyCommandState(id,states.get(id)); updateWindowChecks(); }
+function refreshWindowMenu(id:number): void { if (quitting) return; applyCommandState(id,states.get(id)); updateWindowChecks(); }
 /** 外部ウィンドウを開かせない。@param なし @returns 拒否の指示 */
 function rejectWindow(): { action: 'deny' } { return { action: 'deny' }; }
 /** 編集画面からのページ遷移を拒否する。@param event 遷移イベント @returns なし */
@@ -111,7 +127,7 @@ function rejectNavigation(event: Electron.Event): void { event.preventDefault();
 /** 未保存の終了を確認する。@param event 終了阻止イベント @returns なし */
 function confirmClose(event: Electron.Event): void {
   const result = dialog.showMessageBoxSync({ type: 'question', buttons: ['編集に戻る', '保存せず終了'], defaultId: 0, cancelId: 0, message: '保存していない編集があります。' });
-  if (result === 1) event.preventDefault();
+  if (result === 1) event.preventDefault(); else quitting = false;
 }
 /** ネイティブ保存ダイアログで選んだファイルへ保存する。@param event 要求元 @param payload 内容と保存名 @returns 保存結果 */
 async function saveFile(event: Electron.IpcMainInvokeEvent, payload: { content: string; filename: string; format: 'smepkg' | 'png' | 'zip' | 'smepalette'; project?: 'save' | 'save-as' }): Promise<boolean> {
@@ -195,11 +211,12 @@ function ready(): void {
 }
 /** 固定メニューと最新のマップウィンドウ一覧を構築する。@param なし @returns なし */
 function installMenu(): void {
+  if (quitting) return;
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     { label: 'StoryMapEditor', submenu: [{ id: 'about', label: 'StoryMapEditorについて', click: showAbout }, { type: 'separator' }, { role: 'quit', label: 'StoryMapEditorを終了' }] },
     { label: 'ファイル', submenu: [{ id: 'new', label: '新規作成', accelerator: 'CmdOrCtrl+N', click: menuCommand.bind(null, 'new') }, { id: 'open-work', label: '作品を開く（実装中）', enabled: false }, { id: 'open', label: '旧形式の地域を開く', accelerator: 'CmdOrCtrl+O', click: menuCommand.bind(null, 'open') }, { id: 'open-readonly', label: '旧形式の地域を閲覧専用で開く', click: menuCommand.bind(null, 'open-readonly') }, { id: 'reload', label: 'マップを再読み込み', enabled: false, click: menuCommand.bind(null, 'reload') }, { id: 'save', label: '保存', enabled: false, accelerator: 'CmdOrCtrl+S', click: menuCommand.bind(null, 'save') }, { id: 'save-as', label: '名前を付けて保存', enabled: false, accelerator: 'CmdOrCtrl+Shift+S', click: menuCommand.bind(null, 'save-as') }, { type: 'separator' }, { id: 'export', label: 'PNG出力', enabled: false, accelerator: 'CmdOrCtrl+Shift+E', click: menuCommand.bind(null, 'export') }, { type: 'separator' }, { role: 'close', label: 'ウィンドウを閉じる' }] },
     { label: '編集', submenu: [{ id: 'undo', label: '戻す', enabled: false, accelerator: 'CmdOrCtrl+Z', click: menuCommand.bind(null, 'undo') }, { id: 'redo', label: 'やり直す', enabled: false, accelerator: 'CmdOrCtrl+Shift+Z', click: menuCommand.bind(null, 'redo') }, { id: 'palette', label: 'カラーパレット', enabled: false, click: menuCommand.bind(null, 'palette') }, { id: 'rename', label: 'マップ名を変更', enabled: false, click: menuCommand.bind(null, 'rename') }, { type: 'separator' }, { id: 'add-left', label: '左に列を追加', enabled: false, click: menuCommand.bind(null, 'add-left') }, { id: 'add-right', label: '右に列を追加', enabled: false, click: menuCommand.bind(null, 'add-right') }, { id: 'add-top', label: '上に行を追加', enabled: false, click: menuCommand.bind(null, 'add-top') }, { id: 'add-bottom', label: '下に行を追加', enabled: false, click: menuCommand.bind(null, 'add-bottom') }, { type: 'separator' }, { id: 'cut', role: 'cut', label: 'カット', enabled: false }, { id: 'copy', label: 'コピー', enabled: false, accelerator: 'CmdOrCtrl+C', click: menuCommand.bind(null, 'copy') }, { id: 'paste', label: 'ペースト', enabled: false, accelerator: 'CmdOrCtrl+V', click: menuCommand.bind(null, 'paste') }, { id: 'select-all', label: 'すべて選択', enabled: false, accelerator: 'CmdOrCtrl+A', click: menuCommand.bind(null, 'select-all') }] },
-    { label: 'ウィンドウ', submenu: [{ id: 'new-viewer', label: '閲覧専用ウィンドウを開く', click: createViewer }, { type: 'separator' }, { role: 'minimize', label: '最小化' }, { role: 'front', label: 'すべてを手前に移動' }, { type: 'separator' }, ...windowTitles.map(/** マップウィンドウを切り替える項目を作る。@param item ウィンドウの表示情報 @returns メニュー項目 */ (item): Electron.MenuItemConstructorOptions => ({ id: `window-${item.id}`, label: item.title, type: 'checkbox', click: activateDocumentWindow.bind(null, item.id) }))] },
+    { label: 'ウィンドウ', submenu: [{ id: 'comments-list', label: 'コメント一覧', click: showComments }, { id: 'new-viewer', label: '閲覧専用ウィンドウを開く', click: createViewer }, { type: 'separator' }, { role: 'minimize', label: '最小化' }, { role: 'front', label: 'すべてを手前に移動' }, { type: 'separator' }, ...windowTitles.map(/** マップウィンドウを切り替える項目を作る。@param item ウィンドウの表示情報 @returns メニュー項目 */ (item): Electron.MenuItemConstructorOptions => ({ id: `window-${item.id}`, label: item.title, type: 'checkbox', click: activateDocumentWindow.bind(null, item.id) }))] },
     { label: '表示', submenu: [{id:'adjacent-walls',label:'隣接階層の壁を透過表示',type:'checkbox',checked:true,enabled:false,click:menuCommand.bind(null,'adjacent-walls')},{id:'building-names',label:'建物名を表示',type:'checkbox',click:menuCommand.bind(null,'building-names')}] },
     { label: 'ヘルプ', role: 'help', submenu: [{ id: 'help-guide', label: '操作ガイド', click: showGuide }, { id: 'help-licenses', label: 'ライセンス', click: showLicenses }] },
   ]));
@@ -218,6 +235,7 @@ function commandState(event: Electron.IpcMainEvent, state: unknown): void {
 }
 /** アクティブな画面の種類と状態をネイティブメニューへ反映する。@param id WebContents ID @param state 画面状態 @returns なし */
 function applyCommandState(id:number,state?:Record<string,unknown>):void {
+  if (quitting) return;
   const values=state??{},standalone=viewerWindows.has(id),help=isHelpWindow(id),viewer=help||standalone||readOnlyWindows.has(id),menu=Menu.getApplicationMenu();
   for(const name of ['new','open','open-readonly','building-names']){const item=menu?.getMenuItemById(name);if(item)item.enabled=!help && values.worldActive!==true && values.buildingReview!==true && (!standalone || (name!=='new' && name!=='open-readonly'));}
   const adjacent=menu?.getMenuItemById('adjacent-walls');if(adjacent){adjacent.enabled=values.floorplanActive===true;if(typeof values.adjacentWalls==='boolean')adjacent.checked=values.adjacentWalls;}
@@ -229,9 +247,12 @@ function applyCommandState(id:number,state?:Record<string,unknown>):void {
 /** Dockから再起動された画面を復元する。@param なし @returns なし */
 function activate(): void { if (BrowserWindow.getAllWindows().length === 0) createWindow(); }
 /** 最後の編集ウィンドウを閉じたら、Macでもアプリを終了する。@param なし @returns なし */
-function closeAll(): void { app.quit(); }
+function closeAll(): void { if (!quitting) app.quit(); }
 app.setName('StoryMapEditor');
 app.on('open-file', externalOpen);
 if (process.platform === 'darwin') systemPreferences.setUserDefault('NSFullScreenMenuItemEverywhere', 'boolean', false);
 void app.whenReady().then(ready);
 app.on('window-all-closed', closeAll);
+/** 終了中のフォーカス変更によるメニュー再構築を止める。@param なし @returns なし */
+function beginQuit(): void { quitting = true; }
+app.on('before-quit', beginQuit);

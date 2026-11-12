@@ -2,6 +2,7 @@ import { createPackageZip, PackageZip } from './package-zip.ts';
 import { readPackageFormat } from './package-format.ts';
 import { parseWorldRegions, type WorldRegion } from '../world/regions.ts';
 import { worldCreationError } from '../world/model.ts';
+import { parseCommentData, type CommentData, type ScenarioLayer } from '../comments/model.ts';
 import type { WorldState } from '../world/editing.ts';
 import { defaultPalettes } from '../palette/palette.ts';
 import { validateWorldPalette } from '../world/palette.ts';
@@ -39,9 +40,9 @@ export async function encodeNewWork(state: WorldState, savedTimestamp: string): 
   parseLandmarks(state.landmarks, info.cols, info.rows, new Set(palette.map(/** 色IDを取り出す。@param entry 色 @returns ID */ entry => entry.id)));
   const drawing = state.drawing, documents: Record<string, unknown> = {
     'manifest.json': { fileInfo: { format: { ...WORK_FORMAT }, savedTimestamp }, regions: [] },
-    'world.json': { worldInfo: info, drawingData: { paint: drawing.paint, trackLines: drawing.trackLines ?? [], tunnels: drawing.tunnels ?? [], labels: drawing.labels, regionPoints: [], landmarks: state.landmarks }, scenarioLayers: [], indexes: { furnitureNames: {} } },
+    'world.json': { worldInfo: info, drawingData: { paint: drawing.paint, trackLines: drawing.trackLines ?? [], tunnels: drawing.tunnels ?? [], labels: drawing.labels, regionPoints: [], landmarks: state.landmarks }, scenarioLayers: state.scenarioLayers, indexes: { furnitureNames: {} } },
     'palettes.json': { world: state.palette, ...defaultPalettes() },
-    'comments.json': { scenarioItems: [], comments: [] }
+    'comments.json': state.commentData
   };
   const files = new Map<string, Uint8Array<ArrayBuffer>>(), encoder = new TextEncoder();
   for (const [path, value] of Object.entries(documents)) files.set(path, encoder.encode(JSON.stringify(value)));
@@ -79,8 +80,9 @@ export class WorkPackage {
   readonly floorplans: ReadonlyMap<string, readonly string[]>;
   readonly palette: PaletteColor[];
   readonly landmarks: WorldLandmark[];
-  /** 目録と作品を保持する。@param zip 保存元 @param world ワールドJSON @param regions 地域ポイント @param floorplans 地域ごとの間取りID @param palette ワールド用パレット @param landmarks 目印 @returns なし */
-  private constructor(zip: PackageZip, world: Record<string, unknown>, regions: WorldRegion[], floorplans: ReadonlyMap<string, readonly string[]>, palette: PaletteColor[], landmarks: WorldLandmark[]) { this.zip = zip; this.world = world; this.regions = regions; this.floorplans = floorplans; this.palette = palette; this.landmarks = landmarks; }
+  readonly commentData: CommentData;
+  /** 目録と作品を保持する。@param zip 保存元 @param world ワールドJSON @param regions 地域ポイント @param floorplans 地域ごとの間取りID @param palette ワールド用パレット @param landmarks 目印 @param commentData コメント @returns なし */
+  private constructor(zip: PackageZip, world: Record<string, unknown>, regions: WorldRegion[], floorplans: ReadonlyMap<string, readonly string[]>, palette: PaletteColor[], landmarks: WorldLandmark[], commentData: CommentData) { this.commentData = commentData; this.zip = zip; this.world = world; this.regions = regions; this.floorplans = floorplans; this.palette = palette; this.landmarks = landmarks; }
 
   /** 作品の構造と目録・地域ポイントの対応を検証する。@param file パッケージ @returns 未展開の地域を保持する作品 */
   static async open(file: Blob): Promise<WorkPackage> {
@@ -116,8 +118,8 @@ export class WorkPackage {
     workPalette(palettes.map); workPalette(palettes.floorplan);
     const landmarks = parseLandmarks(drawing.landmarks, info.cols, info.rows, colors);
     const comments = object(await readJson(zip, 'comments.json'));
-    if (!Array.isArray(comments.scenarioItems) || !Array.isArray(comments.comments) || !Array.isArray(world.scenarioLayers) || world.scenarioLayers.length > 3) throw new Error('コメントまたはScenarioの構成が不正です。');
-    return new WorkPackage(zip, world, regions, floorplans, palette, landmarks);
+    const parsed = parseCommentData(world.scenarioLayers, comments, floorplans, info.cols, info.rows);
+    return new WorkPackage(zip, world, regions, floorplans, palette, landmarks, parsed.data);
   }
 
   /** 目録にある地域ファイルを展開する。@param id 地域ID @returns 地域JSONのバイト列 */
@@ -150,7 +152,19 @@ export class WorkPackage {
   /** 作品内の地域を40色上限で検証し編集用に復元する。@param id 地域ID @returns 地域モデルと未表示の間取りの保存元 */
   async loadRegion(id: string): Promise<{ document: MapDocument; store: PackageStore }> {
     const store = await this.regionStore(id);
-    return { document: packageMapDocument(store, 40), store };
+    const document = packageMapDocument(store, 40);
+    for (const comment of this.commentData.comments) if (comment.regionId === id) {
+      let bounds = document;
+      if (comment.commentTarget === 'floorplan') {
+        const saved = object(await store.floorplan(comment.floorplanId!, document.facilities.find(/** 所属施設を探す。@param item 施設 @returns 一致か */ item => item.floorplanId === comment.floorplanId)?.id ?? ''));
+        const root = object(saved.floorplan), floors = [root, ...(root.basement ? [object(root.basement)] : []), ...((root.upperFloors ?? []) as unknown[]).map(object)];
+        const floor = floors.find(/** 階を探す。@param item 階 @returns 一致か */ item => item.floorId === comment.floorId);
+        if (!floor) throw new Error('コメントの階がありません。'); bounds = floor as unknown as MapDocument;
+      }
+      const p = comment.position;
+      if (p.X >= bounds.cols || p.Y >= bounds.rows || p.SX >= bounds.division || p.SY >= bounds.division) throw new Error('コメントの座標が図面の範囲外です。');
+    }
+    return { document, store };
   }
 
   /** 地域ポイントの表示に必要な名称と基準セル寸法を読む。@param id 地域ID @returns 地域の概要 */
@@ -190,7 +204,8 @@ export class WorkPackage {
     const previous = this.floorplans.get(id) ?? [];
     if (!this.floorplans.has(id) && (!state || !uuid.test(id) || !state.regions.some(/** 追加対象を探す。@param region 地域ポイント @returns 一致するか */ region => region.id === id))) throw new Error('指定された地域がありません。');
     const comments = object(await readJson(this.zip, 'comments.json'));
-    if (!Array.isArray(comments.comments) || comments.comments.some(/** 対象地域のコメントを調べる。@param raw コメント @returns 対象地域ならtrue */ raw => object(raw).regionId === id)) throw new Error('コメントのある地域の保存にはまだ対応していません。');
+    if (!Array.isArray(comments.comments)) throw new Error('コメント一覧が不正です。');
+    if (doc.workComments) { if (doc.workComments.regionId !== id) throw new Error('コメントの地域が一致しません。'); Object.assign(comments, structuredClone(doc.workComments.data)); }
     const palettes = object(await readJson(this.zip, 'palettes.json'));
     for (const scope of ['map', 'floorplan'] as const) {
       const original = workPalette(palettes[scope]), next = workPalette(doc.palettes[scope]);
@@ -211,6 +226,8 @@ export class WorkPackage {
     else for (const raw of regions) { const region = object(raw); if (region.regionId === id) region.floorplans = plans; }
     object(manifest.fileInfo).savedTimestamp = savedTimestamp; object(manifest.fileInfo).format = { ...WORK_FORMAT };
     const world = structuredClone(this.world), names = object(object(world.indexes).furnitureNames), newNames = object(regionManifest.furnitureNames);
+    if (doc.workComments) world.scenarioLayers = structuredClone(doc.workComments.layers);
+    files.set('comments.json', encoder.encode(JSON.stringify(comments)));
     for (const plan of previous) delete names[plan];
     for (const plan of plans) names[plan] = newNames[plan];
     if (state) {
@@ -229,20 +246,15 @@ export class WorkPackage {
   async encodeWorld(state: WorldState, savedTimestamp: string, archived: ReadonlyMap<string, WorkPackage> = new Map()): Promise<Blob> {
     const expected = new Set(state.regions.map(/** 地域IDを取り出す。@param region 地域ポイント @returns ID */ region => region.id));
     for (const id of expected) if (!this.floorplans.has(id) && !archived.has(id)) throw new Error('地域の保存元がありません。');
-    const originalInfo = object(this.world.worldInfo);
-    if (state.info.cols !== originalInfo.cols || state.info.rows !== originalInfo.rows) {
-      const comments = object(await readJson(this.zip, 'comments.json'));
-      if (!Array.isArray(comments.comments) || comments.comments.some(/** ワールドのコメントの有無を確認する。@param raw コメント @returns ワールド対象ならtrue */ raw => object(raw).commentTarget === 'world')) throw new Error('ワールドのコメントがある作品は、範囲変更後に保存できません。');
-    }
     for (const id of expected) await (this.floorplans.has(id) ? this : archived.get(id)!).thumbnailBytes(id);
     const files = await this.copyFiles(), encoder = new TextEncoder();
     const manifest = object(JSON.parse(decoder.decode(files.get('manifest.json')!))), info = object(manifest.fileInfo);
     info.savedTimestamp = savedTimestamp; info.format = { ...WORK_FORMAT };
     const world = structuredClone(this.world), drawing = object(world.drawingData), palettes = object(JSON.parse(decoder.decode(files.get('palettes.json')!)));
     const index = object(object(world.indexes).furnitureNames), entries: { regionId: string; floorplans: readonly string[] }[] = [];
-    const comments = object(JSON.parse(decoder.decode(files.get('comments.json')!)));
+    const comments = structuredClone(state.commentData) as unknown as Record<string, unknown>;
     if (!Array.isArray(comments.comments)) throw new Error('コメント一覧が不正です。');
-    let commentsChanged = false;
+    let commentsChanged = JSON.stringify(comments) !== JSON.stringify(this.commentData);
     for (const [id, plans] of this.floorplans) if (!expected.has(id)) {
       commentsChanged = true;
       comments.comments = (comments.comments as unknown[]).filter(/** 削除対象以外のコメントを残す。@param raw コメント @returns 残すか */ raw => object(raw).regionId !== id);
@@ -258,7 +270,8 @@ export class WorkPackage {
         for (const plan of plans) { files.set(`regions/${id}/floorplans/${plan}.json`, await origin.floorplanBytes(id, plan)); index[plan] = oldNames[plan]; }
         const oldComments = object(await readJson(origin.zip, 'comments.json'));
         if (!Array.isArray(oldComments.comments)) throw new Error('コメント一覧が不正です。');
-        (comments.comments as unknown[]).push(...oldComments.comments.filter(/** 復元地域のコメントを探す。@param raw コメント @returns 対象地域か */ raw => object(raw).regionId === id));
+        const existingIds = new Set((comments.comments as unknown[]).map(/** 現在のコメントIDを取得する。@param raw コメント @returns ID */ raw => object(raw).commentId));
+        (comments.comments as unknown[]).push(...oldComments.comments.filter(/** 未復元の地域コメントを探す。@param raw コメント @returns 復元が必要か */ raw => object(raw).regionId === id && !existingIds.has(object(raw).commentId)));
       }
       entries.push({ regionId: id, floorplans: plans });
       const region = state.regions.find(/** 対象地域を探す。@param entry 地域 @returns 一致するか */ entry => entry.id === id);
@@ -266,7 +279,7 @@ export class WorkPackage {
     }
     manifest.regions = entries;
     if (commentsChanged) files.set('comments.json', encoder.encode(JSON.stringify(comments)));
-    world.worldInfo = state.info;
+    world.worldInfo = state.info; world.scenarioLayers = state.scenarioLayers;
     Object.assign(drawing, { paint: state.drawing.paint, trackLines: state.drawing.trackLines ?? [], tunnels: state.drawing.tunnels ?? [], labels: state.drawing.labels, regionPoints: state.regions.map(savedRegionPoint), landmarks: state.landmarks });
     palettes.world = state.palette;
     files.set('manifest.json', encoder.encode(JSON.stringify(manifest))); files.set('world.json', encoder.encode(JSON.stringify(world))); files.set('palettes.json', encoder.encode(JSON.stringify(palettes)));
@@ -304,6 +317,7 @@ export class WorkPackage {
       if (appearance.paletteId && !this.palette.some(/** 色参照を確認する。@param entry 色 @returns 一致するか */ entry => entry.id === appearance.paletteId)) throw new Error('名称範囲のパレット参照が不正です。');
       ids.add(label.id); state.drawing.labels.push({ ...appearance, ...readWriting(label.writing), id: label.id, name: label.name, cells: [...cells], label: { X: position.X as number, Y: position.Y as number, SX: 0, SY: 0 }, fontSize: label.fontSize });
     }
+    state.scenarioLayers = structuredClone(this.world.scenarioLayers as ScenarioLayer[]); state.commentData = structuredClone(this.commentData);
     state.palette = structuredClone(this.palette); state.landmarks = structuredClone(this.landmarks); state.regions = structuredClone(this.regions);
     return state;
   }

@@ -37,14 +37,14 @@ async function gridWorkflow({ page }: { page: Page }): Promise<void> {
 /** 施設の編集と名称範囲の重なりを検証する。@param fixture 画面 @returns 検証完了 */
 async function assetWorkflow({ page }: { page: Page }): Promise<void> {
   await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'region.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(createDocument())) }); await expect(page.locator('#status')).toContainText('読み込みました');
-  await page.getByRole('button', { name: '施設を置く／ドラッグ' }).click(); await clickCell(page, 8, 8);
+  await page.getByRole('button', { name: '施設', exact: true }).click(); await clickCell(page, 8, 8);
   await page.getByRole('button', { name: '名称を設定', exact: true }).click(); await page.getByRole('dialog').locator('input[name=name]').fill('京橋'); await page.getByRole('dialog').getByLabel('補足', { exact: true }).fill('橋の補足'); await confirm(page);
   await expect(page.locator('#selection-info')).toContainText('施設：京橋（橋の補足）');
   await page.getByRole('button', { name: '登場済みにする' }).click();
   await page.getByRole('button', { name: 'ブラシで形状を変更', exact: true }).click();
   await expect(page.getByRole('slider', { name: 'ブラシサイズ' })).toBeVisible(); await expect(page.locator('#brush-size')).toHaveValue('4'); await clickCell(page, 5, 9); expect((await saved(page)).facilities[0].cells).toHaveLength(32); await page.getByRole('button', { name: '形状編集を終了' }).click();
   await page.getByRole('button', { name: '四角形で範囲選択', exact: true }).click(); await clickCell(page, 8, 8);
-  await page.getByRole('button', { name: 'ブラシで範囲を追加', exact: true }).click(); await clickCell(page, 8, 12, ['Shift']);
+  await page.getByRole('button', { name: 'ブラシで範囲選択', exact: true }).click(); await clickCell(page, 8, 12, ['Shift']);
   await page.getByRole('button', { name: '範囲に名称を設定', exact: true }).click(); await page.getByRole('dialog').locator('input[name=name]').fill('旭川'); await confirm(page);
   await page.getByRole('button', { name: '四角形で範囲選択', exact: true }).click(); await clickCell(page, 8, 8);
   await page.getByRole('button', { name: '範囲に名称を設定', exact: true }).click(); await page.getByRole('dialog').locator('input[name=name]').fill('橋の区間'); await confirm(page);
@@ -73,7 +73,7 @@ async function dragCells(page: Page, a: [number, number], b: [number, number], m
 }
 /** アンカー拡張・施設移動・フォント維持を検証する。@param fixture 画面 @returns 検証完了 */
 async function transformWorkflow({ page }: { page: Page }): Promise<void> {
-  await startMap(page); await page.getByRole('button', { name: '施設を置く／ドラッグ' }).click(); await clickCell(page, 8, 8);
+  await startMap(page); await page.getByRole('button', { name: '施設', exact: true }).click(); await clickCell(page, 8, 8);
   await page.getByRole('button', { name: '文字サイズ · 20' }).click(); await page.getByRole('dialog').locator('input[name=size]').fill('22'); await confirm(page);
   await dragCells(page, [12, 12], [19, 15]); const resized = await saved(page); expect(resized.facilities[0].cells.length).toBe(96); expect(resized.facilities[0].fontSize).toBe(22);
   await dragCells(page, [10, 10], [18, 14]); const moved = await saved(page); expect(moved.facilities[0].origin.X).toBe(4); expect(moved.facilities[0].origin.Y).toBe(3); expect(moved.facilities[0].cells).toEqual(resized.facilities[0].cells);
@@ -111,7 +111,7 @@ async function brushWorkflow({ page }: { page: Page }): Promise<void> {
   expect(painted.paint['8,8']).toBe('water'); expect(painted.paint['9,9']).toBe('water'); expect(painted.paint['10,10']).toBeUndefined();
   expect(painted.paint['12,12']).toBe('water'); expect(painted.paint['13,12']).toBeUndefined(); expect(painted.paint['17,16']).toBeUndefined();
   await slider.fill('2'); await chooseErase(page, 'terrain'); await clickCell(page, 4, 4);
-  await page.getByRole('button', { name: 'ブラシで範囲を追加', exact: true }).click(); await clickCell(page, 20, 20); await slider.fill('1'); await clickCell(page, 24, 24);
+  await page.getByRole('button', { name: 'ブラシで範囲選択', exact: true }).click(); await clickCell(page, 20, 20); await slider.fill('1'); await clickCell(page, 24, 24);
   await page.getByRole('button', { name: '範囲に名称を設定', exact: true }).click(); await page.getByRole('dialog').locator('input[name=name]').fill('範囲'); await confirm(page);
   const edited = await saved(page); expect(Object.keys(edited.paint)).toHaveLength(18); expect(edited.paint['4,4']).toBeUndefined(); expect(edited.paint['6,4']).toBe('water');
   expect(edited.labels[0].cells.sort()).toEqual(['20,20', '20,21', '21,20', '21,21', '24,24']);
@@ -149,7 +149,7 @@ async function dragEntrance(page: Page, a: [number, number], b: [number, number]
 }
 /** 出入り口の全方向移動・追加上限・一括削除・履歴と保存を検証する。@param fixture 画面 @returns 検証完了 */
 async function entranceWorkflow({ page }: { page: Page }): Promise<void> {
-  await startMap(page); await page.getByRole('button', { name: '施設を置く／ドラッグ' }).click(); await clickCell(page, 8, 8);
+  await startMap(page); await page.getByRole('button', { name: '施設', exact: true }).click(); await clickCell(page, 8, 8);
   expect((await saved(page)).facilities[0].entrances).toEqual([{ x: .5, y: 1, side: 'bottom', automatic: true }]);
   await dragEntrance(page, [10, 12], [12.1, 9.6]); expect((await saved(page)).facilities[0].entrances[0]).toEqual({ x: 1, y: .375, side: 'right', automatic: false });
   await dragEntrance(page, [12, 9.5], [12.1, 10.1]); expect((await saved(page)).facilities[0].entrances[0]).toEqual({ x: 1, y: .5, side: 'right', automatic: false });
@@ -178,7 +178,7 @@ test('施設出入り口の全方向ドラッグ・追加3つ・一括削除・�
 
 /** 軌道線と駅の自由配置・移動・形状・保存を検証する。@param fixture 画面 @returns 検証完了 */
 async function railWorkflow({ page }: { page: Page }): Promise<void> {
-  await startMap(page); await page.getByRole('button', { name: '駅を置く／ドラッグ' }).click(); await clickCell(page, 8, 8);
+  await startMap(page); await page.getByRole('button', { name: '駅を置く' }).click(); await clickCell(page, 8, 8);
   expect((await saved(page)).facilities[0].entrances).toEqual([]);
   await page.getByRole('button', { name: 'メインの出入り口を追加', exact: true }).click();
   expect((await saved(page)).facilities[0].entrances).toEqual([{ x: .5, y: 1, side: 'bottom', automatic: true }]);
@@ -186,7 +186,7 @@ async function railWorkflow({ page }: { page: Page }): Promise<void> {
   expect((await saved(page)).facilities[0].entrances).toEqual([]);
   await page.getByRole('button', { name: '名称を設定', exact: true }).click(); await page.getByRole('dialog').locator('input[name=name]').fill('京橋駅'); await confirm(page);
   await dragCells(page, [8, 8], [16, 8]); const moved = await saved(page); expect(moved.facilities[0].kind).toBe('station'); expect(moved.facilities[0].origin.X).toBe(4);
-  await page.getByRole('button', { name: '施設を置く／ドラッグ' }).click(); await clickCell(page, 24, 8);
+  await page.getByRole('button', { name: '施設', exact: true }).click(); await clickCell(page, 24, 8);
   await selectFacility(page, moved.facilities[0]); await dragCells(page, [16, 8], [24, 8]); await expect(page.locator('#toast')).toContainText('他の施設と重なる');
   expect((await saved(page)).facilities[0]).toEqual(moved.facilities[0]);
   await page.getByRole('button', { name: 'ブラシで形状を変更', exact: true }).click(); await clickCell(page, 15, 8); await page.getByRole('button', { name: '形状編集を終了' }).click();
@@ -203,7 +203,7 @@ test('軌道線と駅の自由配置・衝突拒否・形状・消去・保存',
 async function orientationWorkflow({ page }: { page: Page }): Promise<void> {
   await startMap(page); const north = page.getByRole('combobox', { name: '北の向き', exact: true }); await expect(north).toHaveValue('top');
   await page.getByRole('button', { name: '水域', exact: true }).click(); await clickCell(page, 4, 4);
-  await page.getByRole('button', { name: '施設を置く／ドラッグ' }).click(); await clickCell(page, 8, 8);
+  await page.getByRole('button', { name: '施設', exact: true }).click(); await clickCell(page, 8, 8);
   const baseline = await saved(page);
   for (const direction of ['right', 'bottom', 'left', 'top']) {
     await north.selectOption(direction); await expect(north).toHaveValue(direction);
@@ -227,7 +227,7 @@ async function stairsWorkflow({ page }: { page: Page }): Promise<void> {
   for (let y = 8; y <= 11; y++) for (let x = 8; x <= 23; x++) source.paint[`${x},${y}`] = x < 12 ? 'road' : x < 16 ? 'street' : x < 20 ? 'stone' : 'water';
   await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'steps.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(source)) });
   await expect(page.locator('#status')).toContainText('読み込みました');
-  await page.getByRole('button', { name: '段差を上塗り', exact: true }).click();
+  await page.getByRole('button', { name: '段差', exact: true }).click();
   await dragCells(page, [8, 8], [23, 11]);
   let doc = await saved(page); expect(Object.keys(doc.stairs)).toHaveLength(48); expect(doc.stairs['11,11']).toBe('horizontal'); expect(doc.stairs['19,11']).toBe('horizontal'); expect(doc.stairs['20,8']).toBeUndefined(); expect(doc.paint).toEqual(source.paint);
   await page.locator('#stairs-direction').selectOption('vertical'); await dragCells(page, [15, 11], [12, 8]);

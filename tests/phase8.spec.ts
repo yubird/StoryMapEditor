@@ -42,14 +42,14 @@ async function directionWorkflow({ page }: { page: Page }): Promise<void> {
   await clickCell(page, 8, 8); await page.getByRole('dialog').locator('input[name=name]').fill('西大寺へ'); await page.getByRole('button', { name: '確定', exact: true }).click();
   await page.getByRole('button', { name: 'その他の道', exact: true }).click(); await clickCell(page, 8, 8); expect((await saved(page)).directions[0].warning).toBe(true);
   await page.locator('#undo').click(); expect((await saved(page)).directions[0].warning).toBe(false); await page.locator('#redo').click();
-  await page.getByRole('button', { name: '選択・編集', exact: true }).click();
+  await page.getByRole('button', { name: '選択', exact: true }).click();
   const canvas = page.locator('#map-canvas'); await canvas.hover({ position: { x: 100, y: 100 } }); await expect(page.locator('#direction-tooltip')).toContainText('西大寺へ'); await expect(page.locator('#direction-tooltip')).toContainText('⚠️');
   await drag(page, [8, 8], [20, 20]); result = await saved(page); expect(result.directions[0].warning).toBe(true); expect(result.directions[0].position.X).toBe(2);
   await drag(page, [8, 8], [12, 12]); result = await saved(page); expect(result.directions[0].warning).toBe(false); expect(result.directions[0].position).toEqual({ X: 3, Y: 3, SX: .5, SY: .5 });
   await drag(page, [12, 12], [8, 12]); result = await saved(page); expect(result.directions[0].position.X).toBe(2);
   await load(page, result); expect((await saved(page)).directions).toEqual(result.directions);
   await page.screenshot({ path: 'test-results/phase8-directions.png' });
-  await page.getByRole('button', { name: '施設を置く／ドラッグ', exact: true }).click(); await clickCell(page, 8, 12);
+  await page.getByRole('button', { name: '施設', exact: true }).click(); await clickCell(page, 8, 12);
   const covered = await saved(page); expect(covered.directions[0].warning).toBe(false); expect(covered.directions[0].position).toEqual(result.directions[0].position);
   await page.locator('#undo').click(); expect((await saved(page)).directions).toEqual(result.directions);
   await eraser(page, ['directions']); await clickCell(page, 8, 12); expect((await saved(page)).directions).toEqual([]);
@@ -70,7 +70,7 @@ async function snapWorkflow({ page }: { page: Page }): Promise<void> {
   await page.locator('#map-canvas').click({ position: { x: 32 + 8.07 * 8, y: 32 + 8.48 * 8 } });
   await page.getByRole('dialog').locator('input[name=name]').fill('中央へ'); await page.getByRole('button', { name: '確定', exact: true }).click();
   const edge = { X: 2, Y: 2, SX: 0, SY: .5 }; expect((await saved(page)).directions[0].position).toEqual(edge);
-  await page.getByRole('button', { name: '選択・編集', exact: true }).click();
+  await page.getByRole('button', { name: '選択', exact: true }).click();
   const box = (await page.locator('#map-canvas').boundingBox())!;
   await page.mouse.move(box.x + 32 + 8 * 8, box.y + 32 + 8.5 * 8); await page.mouse.down();
   await page.mouse.move(box.x + 32 + 12.05 * 8, box.y + 32 + 12.03 * 8, { steps: 5 }); await page.mouse.up();
@@ -90,7 +90,7 @@ async function narrowRoadWorkflow({ page }: { page: Page }): Promise<void> {
   await load(page, doc); await page.getByRole('button', { name: '行き先を置く・名称変更', exact: true }).click();
   await clickCell(page, 8, 8); await page.getByRole('dialog').locator('input[name=name]').fill('細い街道'); await page.getByRole('button', { name: '確定', exact: true }).click();
   await clickCell(page, 12, 24); await page.getByRole('dialog').locator('input[name=name]').fill('細い道'); await page.getByRole('button', { name: '確定', exact: true }).click();
-  await page.getByRole('button', { name: '選択・編集', exact: true }).click();
+  await page.getByRole('button', { name: '選択', exact: true }).click();
   const box = (await page.locator('#map-canvas').boundingBox())!;
   for (const [from, to] of [[[8.5, 8.5], [9, 12]], [[9, 12], [8, 16]]]) {
     await page.mouse.move(box.x + 32 + from[0] * 8, box.y + 32 + from[1] * 8); await page.mouse.down();
@@ -146,8 +146,8 @@ async function terrainStepsWorkflow({ page }: { page: Page }): Promise<void> {
   facility.floorplan = createFloorplan(doc, facility, false);
   for (const at of rectangle({ x: 4, y: 4 }, { x: 7, y: 7 })) facility.floorplan.paint[at] = 'street';
   await load(page, doc);
-  await expect(page.locator('#map-tools [data-tool="stairs"]')).toHaveAttribute('aria-label', '段差を上塗り');
-  await page.getByRole('button', { name: '選択・編集', exact: true }).click();
+  await expect(page.locator('#map-tools [data-tool="stairs"]')).toHaveAttribute('aria-label', '段差');
+  await page.getByRole('button', { name: '選択', exact: true }).click();
   await page.locator('#map-canvas').click({ position: { x: 140, y: 140 }, button: 'right' });
   await page.locator('#context').getByRole('button', { name: '間取りの編集', exact: true }).click();
   await page.locator('#plan-tools [data-plan-tool="stairs"]').click();

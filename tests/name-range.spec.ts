@@ -30,7 +30,7 @@ async function workflow(page: Page, mode: 'map' | 'plan'): Promise<void> {
   let result = await saved(page); const resized = labels(result)[0]; expect(resized.cells).toHaveLength(17 * 29); expect(resized.writing).toBe('vertical');
   await page.locator('#undo').click(); expect(labels(await saved(page))[0].cells).toEqual(label.cells); await page.locator('#redo').click();
   await selectCanvasAt(page, { x: 3.5, y: 5 }); await page.getByRole('button', { name: '名称範囲を編集', exact: true }).click();
-  await page.getByRole('button', { name: 'ブラシで範囲を追加', exact: true }).click(); await page.locator('#map-canvas').click({ position: { x: 32 + 28.5 * 8, y: 32 + 20.5 * 8 } });
+  await page.getByRole('button', { name: 'ブラシで範囲選択', exact: true }).click(); await page.locator('#map-canvas').click({ position: { x: 32 + 28.5 * 8, y: 32 + 20.5 * 8 } });
   result = await saved(page); expect(labels(result)).toHaveLength(1); expect(labels(result)[0].cells).toContain('28,20');
   await page.locator('#map-canvas').click({ position: { x: 32 + 28.5 * 8, y: 32 + 20.5 * 8 }, modifiers: ['Shift'] });
   result = await saved(page); expect(labels(result)[0].cells).not.toContain('28,20'); expect(labels(result)[0].cells).toHaveLength(resized.cells.length);

@@ -119,7 +119,8 @@ test('作品目録と地域ポイントの対応を確認し、未展開の地�
   assert.deepEqual(await work.regionSummary(regionId), { name: '形式参照用の地域', cols: 16, rows: 16 });
   const loadedRegion = await work.loadRegion(regionId), regionStore = loadedRegion.store, regionDoc = loadedRegion.document;
   assert.equal(regionDoc.name, '形式参照用の地域');
-  await assert.rejects(work.encodeRegion(regionId, regionDoc, new Map(), new Map(), files.get(`regions/${regionId}/thumbnail.png`)!, '2026-11-12T00:00:00.000Z'), /コメント/);
+  const withComments = await WorkPackage.open(await work.encodeRegion(regionId, regionDoc, new Map(), new Map([[planId, regionStore]]), files.get(`regions/${regionId}/thumbnail.png`)!, '2026-11-12T00:00:00.000Z'));
+  assert.deepEqual(withComments.commentData, work.commentData);
   const withoutComments = new Map(files), commentData = JSON.parse(new TextDecoder().decode(files.get('comments.json')));
   commentData.comments = commentData.comments.filter(/** 対象地域以外のコメントを残す。@param comment コメント @returns 残すか */ (comment: { regionId?: string }) => comment.regionId !== regionId);
   withoutComments.set('comments.json', new TextEncoder().encode(JSON.stringify(commentData)));
@@ -172,7 +173,9 @@ test('作品目録と地域ポイントの対応を確認し、未展開の地�
   assert.deepEqual(await recovered.floorplanBytes(regionId, planId), await work.floorplanBytes(regionId, planId));
   assert.equal(JSON.parse(new TextDecoder().decode((await recovered.copyFiles()).get('comments.json'))).comments.length, 3);
   const expanded = structuredClone(restored); extendWorld(expanded, 'left', 1);
-  await assert.rejects(work.encodeWorld(expanded, '2026-11-12T00:00:00.000Z'), /コメント/);
+  const expandedWork = await WorkPackage.open(await work.encodeWorld(expanded, '2026-11-12T00:00:00.000Z'));
+  assert.equal(expandedWork.drawingBase().commentData.comments[0].position.X, restored.commentData.comments[0].position.X + 1);
+  assert.deepEqual(expandedWork.drawingBase().commentData.comments.slice(1), restored.commentData.comments.slice(1));
   const copy = await work.copyFiles();
   const badComments = new Map(copy); badComments.set('comments.json', new TextEncoder().encode('{'));
   await assert.rejects(WorkPackage.open(await createPackageZip(badComments)), /comments.json/);
@@ -258,4 +261,17 @@ test('ワールド用パレットは標準色固定で40色まで', /** 上限�
   assert.throws(/** 上限を超える色を検証する。@param なし @returns 検証済み配列 */ () => validateWorldPalette([...entries, { id: 'over', name: '超過', color: '#112233' }]), /40/);
   assert.throws(/** 標準色の変更を検証する。@param なし @returns 検証済み配列 */ () => validateWorldPalette([{ id: 'standard', name: '標準色', color: '#123456' }]), /変更/);
   assert.throws(/** 重複IDを検証する。@param なし @returns 検証済み配列 */ () => validateWorldPalette([...defaultWorldPalette(), ...defaultWorldPalette()]), /ID/);
+});
+
+test('ワールドコメントとScenarioは保存往復し、範囲拡張に追従する', /** 作品の保存と座標追従を確認する。@param なし @returns 完了 */ async () => {
+  const state = fixture();
+  state.scenarioLayers = [{ name: '章', type: 'integer' }];
+  state.commentData.scenarioItems = [{ id: '30000000-0000-4000-8000-000000000001', parentId: null, value: 1, order: 0 }];
+  state.commentData.comments = [{ commentId: '40000000-0000-4000-8000-000000000001', commentTarget: 'world', position: { X: 3, Y: 4, SX: 0, SY: 0 }, scenarioItemId: state.commentData.scenarioItems[0].id, order: 0, memo: '最初\n次', createdTimestamp: '2026-11-12T00:00:00.000Z', updatedTimestamp: '2026-11-12T00:00:00.000Z' }];
+  const first = await WorkPackage.open(await encodeNewWork(state, '2026-11-12T00:00:00.000Z'));
+  const restored = first.drawingBase(); assert.deepEqual(restored.commentData, state.commentData); assert.deepEqual(restored.scenarioLayers, state.scenarioLayers);
+  extendWorld(restored, 'left', 2); extendWorld(restored, 'top', 1);
+  const second = await WorkPackage.open(await first.encodeWorld(restored, '2026-11-12T01:00:00.000Z'));
+  assert.deepEqual(second.drawingBase().commentData.comments[0].position, { X: 5, Y: 5, SX: 0, SY: 0 });
+  assert.equal(second.drawingBase().commentData.comments[0].updatedTimestamp, '2026-11-12T00:00:00.000Z');
 });

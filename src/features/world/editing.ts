@@ -1,3 +1,4 @@
+import type { CommentData, ScenarioLayer } from '../comments/model.ts';
 import type { CellKey, Edge, MapDrawing, Paint } from '../../models/map.ts';
 import { cell, key } from '../../utils/grid.ts';
 import { shiftTrackLines } from '../track/geometry.ts';
@@ -8,11 +9,11 @@ import { defaultWorldPalette } from './palette.ts';
 import type { PaletteColor } from '../palette/palette.ts';
 import { WORLD_MAX, WORLD_STANDARD_MAX, type WorldDocument } from './model.ts';
 
-export interface WorldState { info: WorldDocument; drawing: MapDrawing; landmarks: WorldLandmark[]; regions: WorldRegion[]; palette: PaletteColor[] }
+export interface WorldState { info: WorldDocument; drawing: MapDrawing; landmarks: WorldLandmark[]; regions: WorldRegion[]; palette: PaletteColor[]; scenarioLayers: ScenarioLayer[]; commentData: CommentData }
 
 /** 設定から空のワールド編集モデルを作る。@param info 作成設定 @returns 編集モデル */
 export function worldState(info: WorldDocument): WorldState {
-  return { info: { ...info }, landmarks: [], regions: [], palette: defaultWorldPalette(), drawing: { name: info.name, cols: info.cols, rows: info.rows, north: info.north, cellMeters: info.cellKilometers * 1000, division: 1, paint: {}, stairs: {}, tracks: {}, trackLines: [], facilities: [], labels: [], directions: [] } };
+  return { info: { ...info }, scenarioLayers: [], commentData: { scenarioItems: [], comments: [] }, landmarks: [], regions: [], palette: defaultWorldPalette(), drawing: { name: info.name, cols: info.cols, rows: info.rows, north: info.north, cellMeters: info.cellKilometers * 1000, division: 1, paint: {}, stairs: {}, tracks: {}, trackLines: [], facilities: [], labels: [], directions: [] } };
 }
 
 /** 拡張の上限と広域承認の要否を調べる。@param state ワールド @param edge 拡張辺 @param count 追加数 @returns 広域承認が必要ならtrue @throws 追加数が不正な場合 */
@@ -31,6 +32,7 @@ export function extendWorld(state: WorldState, edge: Edge, count: number, approv
     for (const [at, material] of Object.entries(state.drawing.paint)) { const p = cell(at as CellKey); p[axis] += count; paint[key(p.x, p.y)] = material; }
     state.drawing.paint = paint;
     shiftTrackLines(state.drawing, axis, 0, count); shiftTunnels(state.drawing, axis, 0, count);
+    for (const comment of state.commentData.comments) if (comment.commentTarget === 'world') comment.position[pointAxis] += count;
     for (const landmark of state.landmarks) landmark.position[pointAxis] += count;
     for (const region of state.regions) region.position[pointAxis] += count;
     for (const label of state.drawing.labels) {

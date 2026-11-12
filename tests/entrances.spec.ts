@@ -46,6 +46,6 @@ async function workflow({ page }: { page: Page }): Promise<void> {
   await drag(page, { x: secondaryA.x!, y: secondaryA.y! }, { x: secondaryB.x!, y: secondaryB.y! });
   const erased = (await saved(page)).facilities[0].floorplan!; expect(erased.entrances).toEqual([resetPlan.entrances[0]]); expect(erased.site).toEqual(resetPlan.site);
   await page.getByRole('button', { name: '戻す', exact: true }).click(); expect((await saved(page)).facilities[0].floorplan).toEqual(resetPlan);
-  await page.getByRole('button', { name: '選択・編集', exact: true }).click(); await page.screenshot({ path: 'test-results/entrances-numbered.png' });
+  await page.getByRole('button', { name: '選択', exact: true }).click(); await page.screenshot({ path: 'test-results/entrances-numbered.png' });
 }
 test('間取り出入り口の移動・主副の消去・複数副の消去とUndo・再取得・番号表示', workflow);

@@ -30,4 +30,8 @@ function onExternalOpen(callback: () => Promise<void>): void {
 }
 /** Finderで指定されたファイルを読み取る。@param なし @returns ファイルまたはエラー */
 function takeExternalFile(): Promise<{name:string;content:string;path:string}|{error:string}> { return ipcRenderer.invoke('take-external-file'); }
-contextBridge.exposeInMainWorld('desktop', { saveFile, setProjectFile, setReadOnly, chooseProjectFile, acceptProjectPath, reloadProjectFile, onAction, setCommandState, onExternalOpen, takeExternalFile });
+/** コメント子ウィンドウを表示する。@param key 通信キー @returns なし */
+function openComments(key: string): void { ipcRenderer.send('comments-open', key); }
+/** 一覧を開くメニューを受け取る。@param callback 開く処理 @returns なし */
+function onCommentsOpen(callback: () => void): void { ipcRenderer.on('comments-show', callback); }
+contextBridge.exposeInMainWorld('desktop', { openComments, onCommentsOpen, saveFile, setProjectFile, setReadOnly, chooseProjectFile, acceptProjectPath, reloadProjectFile, onAction, setCommandState, onExternalOpen, takeExternalFile });
