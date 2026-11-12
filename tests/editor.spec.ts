@@ -36,8 +36,10 @@ async function gridWorkflow({ page }: { page: Page }): Promise<void> {
 }
 /** 施設の編集と名称範囲の重なりを検証する。@param fixture 画面 @returns 検証完了 */
 async function assetWorkflow({ page }: { page: Page }): Promise<void> {
-  await startMap(page); await page.getByRole('button', { name: '施設を置く／ドラッグ' }).click(); await clickCell(page, 8, 8);
-  await page.getByRole('button', { name: '名称を設定', exact: true }).click(); await page.getByRole('dialog').locator('input[name=name]').fill('京橋'); await confirm(page);
+  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'region.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(createDocument())) }); await expect(page.locator('#status')).toContainText('読み込みました');
+  await page.getByRole('button', { name: '施設を置く／ドラッグ' }).click(); await clickCell(page, 8, 8);
+  await page.getByRole('button', { name: '名称を設定', exact: true }).click(); await page.getByRole('dialog').locator('input[name=name]').fill('京橋'); await page.getByRole('dialog').getByLabel('補足', { exact: true }).fill('橋の補足'); await confirm(page);
+  await expect(page.locator('#selection-info')).toContainText('施設：京橋（橋の補足）');
   await page.getByRole('button', { name: '登場済みにする' }).click();
   await page.getByRole('button', { name: 'ブラシで形状を変更', exact: true }).click();
   await expect(page.getByRole('slider', { name: 'ブラシサイズ' })).toBeVisible(); await expect(page.locator('#brush-size')).toHaveValue('4'); await clickCell(page, 5, 9); expect((await saved(page)).facilities[0].cells).toHaveLength(32); await page.getByRole('button', { name: '形状編集を終了' }).click();
@@ -89,7 +91,7 @@ async function startupWorkflow({ page }: { page: Page }): Promise<void> {
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.keyboard.press('Escape');
   const chooser = page.waitForEvent('filechooser');
-  await empty.getByRole('button', { name: 'マップを開く' }).click();
+  await empty.getByRole('button', { name: '旧形式の地域を開く', exact: true }).click();
   await (await chooser).setFiles({ name: 'map.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(createDocument(16, 16, 4))) });
   await expect(page.locator('#status')).toContainText('読み込みました');
   await expect(empty).toBeHidden();

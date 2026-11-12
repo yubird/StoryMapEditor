@@ -1,0 +1,310 @@
+import { createPackageZip, PackageZip } from './package-zip.ts';
+import { readPackageFormat } from './package-format.ts';
+import { parseWorldRegions, type WorldRegion } from '../world/regions.ts';
+import { worldCreationError } from '../world/model.ts';
+import type { WorldState } from '../world/editing.ts';
+import { defaultPalettes } from '../palette/palette.ts';
+import { validateWorldPalette } from '../world/palette.ts';
+import { parseLandmarks, type WorldLandmark } from '../world/landmarks.ts';
+import type { PaletteColor } from '../palette/palette.ts';
+import { worldState } from '../world/editing.ts';
+import type { WorldDocument } from '../world/model.ts';
+import type { CellKey, Paint } from '../../models/map.ts';
+import { parseTrackLines, validateTrackLines } from '../track/persistence.ts';
+import { parseTunnels } from '../tunnel/persistence.ts';
+import { readRangeAppearance } from '../labels/appearance.ts';
+import { readWriting } from '../labels/writing.ts';
+import { MAP_MIN_SIZE, MAP_MAX_SIZE } from '../map/limits.ts';
+import { PackageStore } from './package-store.ts';
+import { encodePackage, packageMapDocument } from './package-file.ts';
+import type { MapDocument } from '../../models/map.ts';
+
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const decoder = new TextDecoder('utf-8', { fatal: true });
+/** 開発中の作品パッケージが読み書きする形式番号。 */
+export const WORK_FORMAT = { formatVersion: 6, subsetVersion: 0 } as const;
+
+/** 地域ポイントの表示設定を作品形式に変換する。@param region 編集中の地域 @returns 保存データ */
+function savedRegionPoint(region: WorldRegion): Record<string, unknown> {
+  const { id, position, fontSize, labelSide, writing } = region;
+  return { regionId: id, position, ...(fontSize === undefined ? {} : { fontSize }), ...(labelSide === undefined ? {} : { labelSide }), ...(writing === undefined ? {} : { writing }) };
+}
+
+/** 地域のない新規作品を保存用ZIPへ変換する。@param state ワールド編集状態 @param savedTimestamp 保存日時 @returns 作品パッケージ */
+export async function encodeNewWork(state: WorldState, savedTimestamp: string): Promise<Blob> {
+  if (state.regions.length) throw new Error('地域を含む作品の保存には地域データが必要です。');
+  const info = state.info, error = worldCreationError(info.name, info.cols, info.rows, info.cellKilometers, info.wideWorldApproved);
+  if (error) throw new Error(error);
+  const palette = validateWorldPalette(state.palette);
+  parseLandmarks(state.landmarks, info.cols, info.rows, new Set(palette.map(/** 色IDを取り出す。@param entry 色 @returns ID */ entry => entry.id)));
+  const drawing = state.drawing, documents: Record<string, unknown> = {
+    'manifest.json': { fileInfo: { format: { ...WORK_FORMAT }, savedTimestamp }, regions: [] },
+    'world.json': { worldInfo: info, drawingData: { paint: drawing.paint, trackLines: drawing.trackLines ?? [], tunnels: drawing.tunnels ?? [], labels: drawing.labels, regionPoints: [], landmarks: state.landmarks }, scenarioLayers: [], indexes: { furnitureNames: {} } },
+    'palettes.json': { world: state.palette, ...defaultPalettes() },
+    'comments.json': { scenarioItems: [], comments: [] }
+  };
+  const files = new Map<string, Uint8Array<ArrayBuffer>>(), encoder = new TextEncoder();
+  for (const [path, value] of Object.entries(documents)) files.set(path, encoder.encode(JSON.stringify(value)));
+  const blob = await createPackageZip(files);
+  const restored = await WorkPackage.open(blob);
+  restored.drawingBase();
+  return blob;
+}
+
+/** 保存データのオブジェクトを検証する。@param value 入力値 @returns オブジェクト */
+function object(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('作品パッケージのJSONが不正です。');
+  return value as Record<string, unknown>;
+}
+
+/** 作品のパレットを標準色と40色上限で検証する。@param value 保存値 @returns 検証済みの色 */
+function workPalette(value: unknown): PaletteColor[] {
+  if (!Array.isArray(value)) throw new Error('作品のパレットが不正です。');
+  const entries: PaletteColor[] = [];
+  for (const raw of value) { const item = object(raw); if (typeof item.id !== 'string' || typeof item.name !== 'string' || typeof item.color !== 'string') throw new Error('作品のパレットが不正です。'); entries.push({ id: item.id, name: item.name, color: item.color }); }
+  return validateWorldPalette(entries);
+}
+
+/** ZIP内のJSONを読み取る。@param zip 保存元 @param path ファイル名 @returns JSONの値 */
+async function readJson(zip: PackageZip, path: string): Promise<unknown> {
+  try { return JSON.parse(decoder.decode(await zip.read(path))); }
+  catch (error) { throw new Error(`${path} を読み込めません: ${error instanceof Error ? error.message : '形式が不正です。'}`); }
+}
+
+/** 地域の参照と未展開ファイルを保持する作品パッケージ。地域や間取りの内容は個別検証が必要。 */
+export class WorkPackage {
+  private readonly zip: PackageZip;
+  readonly world: Record<string, unknown>;
+  readonly regions: WorldRegion[];
+  readonly floorplans: ReadonlyMap<string, readonly string[]>;
+  readonly palette: PaletteColor[];
+  readonly landmarks: WorldLandmark[];
+  /** 目録と作品を保持する。@param zip 保存元 @param world ワールドJSON @param regions 地域ポイント @param floorplans 地域ごとの間取りID @param palette ワールド用パレット @param landmarks 目印 @returns なし */
+  private constructor(zip: PackageZip, world: Record<string, unknown>, regions: WorldRegion[], floorplans: ReadonlyMap<string, readonly string[]>, palette: PaletteColor[], landmarks: WorldLandmark[]) { this.zip = zip; this.world = world; this.regions = regions; this.floorplans = floorplans; this.palette = palette; this.landmarks = landmarks; }
+
+  /** 作品の構造と目録・地域ポイントの対応を検証する。@param file パッケージ @returns 未展開の地域を保持する作品 */
+  static async open(file: Blob): Promise<WorkPackage> {
+    const zip = await PackageZip.open(file), manifest = object(await readJson(zip, 'manifest.json')), fileInfo = object(manifest.fileInfo);
+    const format = readPackageFormat(fileInfo.format), timestamp = fileInfo.savedTimestamp;
+    if (format.formatVersion !== WORK_FORMAT.formatVersion || format.subsetVersion !== WORK_FORMAT.subsetVersion) throw new Error('対応していない作品の保存形式です。');
+    if (typeof timestamp !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(timestamp) || !Number.isFinite(Date.parse(timestamp)) || new Date(timestamp).toISOString() !== timestamp.replace(/Z$/, timestamp.includes('.') ? 'Z' : '.000Z')) throw new Error('作品の保存日時が不正です。');
+    if (!Array.isArray(manifest.regions)) throw new Error('地域目録が不正です。');
+    const expected = new Set(['manifest.json', 'world.json', 'palettes.json', 'comments.json']), floorplans = new Map<string, readonly string[]>(), planIds = new Set<string>();
+    for (const raw of manifest.regions) {
+      const region = object(raw), id = region.regionId;
+      if (typeof id !== 'string' || !uuid.test(id) || floorplans.has(id) || !Array.isArray(region.floorplans)) throw new Error('地域目録のIDが不正または重複しています。');
+      const plans: string[] = [];
+      for (const plan of region.floorplans) {
+        if (typeof plan !== 'string' || !uuid.test(plan) || planIds.has(plan)) throw new Error('間取り目録のIDが不正または重複しています。');
+        plans.push(plan); planIds.add(plan); expected.add(`regions/${id}/floorplans/${plan}.json`);
+      }
+      floorplans.set(id, plans); expected.add(`regions/${id}/region.json`); expected.add(`regions/${id}/thumbnail.png`);
+    }
+    const names = zip.names();
+    if (names.length !== expected.size || names.some(/** 想定外の項目を調べる。@param name ファイル名 @returns 目録外ならtrue */ name => !expected.has(name))) throw new Error('作品パッケージのファイル一覧が不正です。');
+    const world = object(await readJson(zip, 'world.json')), info = object(world.worldInfo), drawing = object(world.drawingData);
+    if (typeof info.name !== 'string' || typeof info.cols !== 'number' || typeof info.rows !== 'number' || typeof info.cellKilometers !== 'number' || typeof info.wideWorldApproved !== 'boolean' || worldCreationError(info.name, info.cols, info.rows, info.cellKilometers, info.wideWorldApproved) || !['top', 'right', 'bottom', 'left'].includes(String(info.north))) throw new Error('ワールドの設定が不正です。');
+    const regions = parseWorldRegions(drawing.regionPoints, info.cols, info.rows);
+    if (regions.length !== floorplans.size || regions.some(/** 目録にない地域を調べる。@param region 地域ポイント @returns 目録外ならtrue */ region => !floorplans.has(region.id))) throw new Error('地域ポイントと地域目録が一致しません。');
+    const furnitureNames = object(object(world.indexes).furnitureNames);
+    if (Object.keys(furnitureNames).length !== planIds.size) throw new Error('家具名索引と間取り目録が一致しません。');
+    for (const [id, names] of Object.entries(furnitureNames)) {
+      if (!planIds.has(id) || !Array.isArray(names) || names.length > 100000 || new Set(names).size !== names.length || names.some(/** 家具名を検査する。@param name 名称 @returns 不正か */ name => typeof name !== 'string' || !name.trim() || name.length > 300)) throw new Error('家具名索引が不正です。');
+    }
+    const palettes = object(await readJson(zip, 'palettes.json'));
+    const palette = workPalette(palettes.world), colors = new Set(palette.map(/** パレットのIDを取り出す。@param entry 色 @returns 色ID */ entry => entry.id));
+    workPalette(palettes.map); workPalette(palettes.floorplan);
+    const landmarks = parseLandmarks(drawing.landmarks, info.cols, info.rows, colors);
+    const comments = object(await readJson(zip, 'comments.json'));
+    if (!Array.isArray(comments.scenarioItems) || !Array.isArray(comments.comments) || !Array.isArray(world.scenarioLayers) || world.scenarioLayers.length > 3) throw new Error('コメントまたはScenarioの構成が不正です。');
+    return new WorkPackage(zip, world, regions, floorplans, palette, landmarks);
+  }
+
+  /** 目録にある地域ファイルを展開する。@param id 地域ID @returns 地域JSONのバイト列 */
+  async regionBytes(id: string): Promise<Uint8Array<ArrayBuffer>> {
+    if (!this.floorplans.has(id)) throw new Error('指定された地域がありません。');
+    return this.zip.read(`regions/${id}/region.json`);
+  }
+  /** 検証Workerへ渡す固定済みパッケージを返す。@param なし @returns 保存元Blob */
+  sourceBlob(): Blob { return this.zip.file; }
+
+  /** 地域と間取りで共有するパレットを返す。@param なし @returns 共有パレット */
+  async sharedPalettes(): Promise<MapDocument['palettes']> {
+    const palettes = object(await readJson(this.zip, 'palettes.json'));
+    return { map: workPalette(palettes.map), floorplan: workPalette(palettes.floorplan) };
+  }
+
+  /** 作品内の地域を既存の地域・間取り読込処理へ接続する保存元を作る。@param id 地域ID @returns 地域の保存元 */
+  async regionStore(id: string): Promise<PackageStore> {
+    const plans = this.floorplans.get(id); if (!plans) throw new Error('指定された地域がありません。');
+    const palettes = object(await readJson(this.zip, 'palettes.json')), indexes = object(this.world.indexes), names = object(indexes.furnitureNames), furnitureNames: Record<string, unknown> = {};
+    for (const plan of plans) { if (!Array.isArray(names[plan])) throw new Error('間取りの家具名索引がありません。'); furnitureNames[plan] = names[plan]; }
+    const encoder = new TextEncoder(), files = new Map<string, Uint8Array<ArrayBuffer>>();
+    files.set('manifest.json', encoder.encode(JSON.stringify({ fileInfo: { format: { formatVersion: 5, subsetVersion: 1 } }, region: 'region.json', palettes: 'palettes.json', floorplans: plans, furnitureNames })));
+    files.set('region.json', await this.regionBytes(id));
+    files.set('palettes.json', encoder.encode(JSON.stringify({ map: palettes.map, floorplan: palettes.floorplan })));
+    for (const plan of plans) files.set(`floorplans/${plan}.json`, await this.floorplanBytes(id, plan));
+    return PackageStore.open(await createPackageZip(files));
+  }
+
+  /** 作品内の地域を40色上限で検証し編集用に復元する。@param id 地域ID @returns 地域モデルと未表示の間取りの保存元 */
+  async loadRegion(id: string): Promise<{ document: MapDocument; store: PackageStore }> {
+    const store = await this.regionStore(id);
+    return { document: packageMapDocument(store, 40), store };
+  }
+
+  /** 地域ポイントの表示に必要な名称と基準セル寸法を読む。@param id 地域ID @returns 地域の概要 */
+  async regionSummary(id: string): Promise<{ name: string; cols: number; rows: number }> {
+    if (!this.floorplans.has(id)) throw new Error('指定された地域がありません。');
+    const region = object(await readJson(this.zip, `regions/${id}/region.json`)), info = object(region.mapInfo);
+    if (typeof info.name !== 'string' || !info.name.trim() || info.name.length > 300 || typeof info.cols !== 'number' || typeof info.rows !== 'number' || !Number.isInteger(info.cols) || !Number.isInteger(info.rows) || info.cols < MAP_MIN_SIZE || info.rows < MAP_MIN_SIZE || info.cols > MAP_MAX_SIZE || info.rows > MAP_MAX_SIZE) throw new Error('地域の名称または寸法が不正です。');
+    return { name: info.name, cols: info.cols, rows: info.rows };
+  }
+
+  /** 地域と寸法が一致するPNGサムネイルを展開する。@param id 地域ID @returns PNGのバイト列 */
+  async thumbnailBytes(id: string): Promise<Uint8Array<ArrayBuffer>> {
+    if (!this.floorplans.has(id)) throw new Error('指定された地域がありません。');
+    const bytes = await this.zip.read(`regions/${id}/thumbnail.png`), info = await this.regionSummary(id);
+    const signature = [137, 80, 78, 71, 13, 10, 26, 10];
+    if (bytes.length < 33 || signature.some(/** PNG署名を確認する。@param byte 期待値 @param index 位置 @returns 不一致か */ (byte, index) => bytes[index] !== byte)) throw new Error('地域サムネイルのPNG形式が不正です。');
+    const header = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    if (header.getUint32(8) !== 13 || String.fromCharCode(...bytes.subarray(12, 16)) !== 'IHDR' || header.getUint32(16) !== info.cols || header.getUint32(20) !== info.rows) throw new Error('地域サムネイルの寸法が地域と一致しません。');
+    return bytes;
+  }
+
+  /** 目録にある間取りファイルを展開する。@param regionId 地域ID @param planId 間取りID @returns 間取りJSONのバイト列 */
+  async floorplanBytes(regionId: string, planId: string): Promise<Uint8Array<ArrayBuffer>> {
+    if (!this.floorplans.get(regionId)?.includes(planId)) throw new Error('指定された間取りがありません。');
+    return this.zip.read(`regions/${regionId}/floorplans/${planId}.json`);
+  }
+
+  /** 保存元の全ファイルを展開し、破損時は保存を中止できるようにする。@param なし @returns ファイル名と検証済みバイト列 */
+  async copyFiles(): Promise<Map<string, Uint8Array<ArrayBuffer>>> {
+    const files = new Map<string, Uint8Array<ArrayBuffer>>();
+    for (const name of this.zip.names()) files.set(name, await this.zip.read(name));
+    return files;
+  }
+
+  /** 編集した地域と間取りを作品へ書き戻す。@param id 地域ID @param doc 編集文書 @param ids 施設と間取りの対応 @param sources 未展開の間取りの保存元 @param thumbnail 地域と同寸法のPNG @param savedTimestamp 保存日時 @param state 新規地域を含むワールド状態（追加時のみ） @returns 検証済み作品パッケージ */
+  async encodeRegion(id: string, doc: MapDocument, ids: ReadonlyMap<string, string>, sources: ReadonlyMap<string, PackageStore>, thumbnail: Uint8Array<ArrayBuffer>, savedTimestamp: string, state?: WorldState): Promise<Blob> {
+    const previous = this.floorplans.get(id) ?? [];
+    if (!this.floorplans.has(id) && (!state || !uuid.test(id) || !state.regions.some(/** 追加対象を探す。@param region 地域ポイント @returns 一致するか */ region => region.id === id))) throw new Error('指定された地域がありません。');
+    const comments = object(await readJson(this.zip, 'comments.json'));
+    if (!Array.isArray(comments.comments) || comments.comments.some(/** 対象地域のコメントを調べる。@param raw コメント @returns 対象地域ならtrue */ raw => object(raw).regionId === id)) throw new Error('コメントのある地域の保存にはまだ対応していません。');
+    const palettes = object(await readJson(this.zip, 'palettes.json'));
+    for (const scope of ['map', 'floorplan'] as const) {
+      const original = workPalette(palettes[scope]), next = workPalette(doc.palettes[scope]);
+      if (original.some(/** 削除された色を調べる。@param color 変更前の色 @returns 削除されたか */ color => !next.some(/** 同じIDを探す。@param item 変更後の色 @returns 一致するか */ item => item.id === color.id))) throw new Error('共有パレットの色削除を含む保存にはまだ対応していません。');
+      palettes[scope] = next;
+    }
+    const regionZip = await PackageZip.open(await encodePackage(doc, ids, sources));
+    const regionManifest = object(await readJson(regionZip, 'manifest.json'));
+    if (!Array.isArray(regionManifest.floorplans)) throw new Error('間取り目録が不正です。');
+    const plans = regionManifest.floorplans as string[], otherPlans = new Set([...this.floorplans].filter(/** 他地域を選ぶ。@param entry 地域と間取り @returns 他地域ならtrue */ entry => entry[0] !== id).flatMap(/** 間取りIDを取り出す。@param entry 地域と間取り @returns ID一覧 */ entry => [...entry[1]]));
+    if (plans.some(/** 他地域との重複を調べる。@param plan 間取りID @returns 重複するか */ plan => otherPlans.has(plan))) throw new Error('他の地域と間取りIDが重複しています。');
+    const files = await this.copyFiles(), encoder = new TextEncoder();
+    for (const plan of previous) files.delete(`regions/${id}/floorplans/${plan}.json`);
+    files.set(`regions/${id}/region.json`, await regionZip.read('region.json')); files.set(`regions/${id}/thumbnail.png`, thumbnail);
+    for (const plan of plans) files.set(`regions/${id}/floorplans/${plan}.json`, await regionZip.read(`floorplans/${plan}.json`));
+    const manifest = object(JSON.parse(decoder.decode(files.get('manifest.json')!))), regions = manifest.regions as unknown[];
+    if (!this.floorplans.has(id)) regions.push({ regionId: id, floorplans: plans });
+    else for (const raw of regions) { const region = object(raw); if (region.regionId === id) region.floorplans = plans; }
+    object(manifest.fileInfo).savedTimestamp = savedTimestamp; object(manifest.fileInfo).format = { ...WORK_FORMAT };
+    const world = structuredClone(this.world), names = object(object(world.indexes).furnitureNames), newNames = object(regionManifest.furnitureNames);
+    for (const plan of previous) delete names[plan];
+    for (const plan of plans) names[plan] = newNames[plan];
+    if (state) {
+      world.worldInfo = state.info;
+      const drawing = object(world.drawingData);
+      Object.assign(drawing, { paint: state.drawing.paint, trackLines: state.drawing.trackLines ?? [], tunnels: state.drawing.tunnels ?? [], labels: state.drawing.labels, regionPoints: state.regions.map(savedRegionPoint), landmarks: state.landmarks });
+      palettes.world = state.palette;
+    }
+    files.set('manifest.json', encoder.encode(JSON.stringify(manifest))); files.set('world.json', encoder.encode(JSON.stringify(world))); files.set('palettes.json', encoder.encode(JSON.stringify(palettes)));
+    const blob = await createPackageZip(files), restored = await WorkPackage.open(blob);
+    await restored.thumbnailBytes(id); await restored.loadRegion(id);
+    return blob;
+  }
+
+  /** ワールドの編集を既存作品へ反映する。@param state 編集状態 @param savedTimestamp 保存日時 @param archived Undo用の地域保存元 @returns 検証済み作品パッケージ */
+  async encodeWorld(state: WorldState, savedTimestamp: string, archived: ReadonlyMap<string, WorkPackage> = new Map()): Promise<Blob> {
+    const expected = new Set(state.regions.map(/** 地域IDを取り出す。@param region 地域ポイント @returns ID */ region => region.id));
+    for (const id of expected) if (!this.floorplans.has(id) && !archived.has(id)) throw new Error('地域の保存元がありません。');
+    const originalInfo = object(this.world.worldInfo);
+    if (state.info.cols !== originalInfo.cols || state.info.rows !== originalInfo.rows) {
+      const comments = object(await readJson(this.zip, 'comments.json'));
+      if (!Array.isArray(comments.comments) || comments.comments.some(/** ワールドのコメントの有無を確認する。@param raw コメント @returns ワールド対象ならtrue */ raw => object(raw).commentTarget === 'world')) throw new Error('ワールドのコメントがある作品は、範囲変更後に保存できません。');
+    }
+    for (const id of expected) await (this.floorplans.has(id) ? this : archived.get(id)!).thumbnailBytes(id);
+    const files = await this.copyFiles(), encoder = new TextEncoder();
+    const manifest = object(JSON.parse(decoder.decode(files.get('manifest.json')!))), info = object(manifest.fileInfo);
+    info.savedTimestamp = savedTimestamp; info.format = { ...WORK_FORMAT };
+    const world = structuredClone(this.world), drawing = object(world.drawingData), palettes = object(JSON.parse(decoder.decode(files.get('palettes.json')!)));
+    const index = object(object(world.indexes).furnitureNames), entries: { regionId: string; floorplans: readonly string[] }[] = [];
+    const comments = object(JSON.parse(decoder.decode(files.get('comments.json')!)));
+    if (!Array.isArray(comments.comments)) throw new Error('コメント一覧が不正です。');
+    let commentsChanged = false;
+    for (const [id, plans] of this.floorplans) if (!expected.has(id)) {
+      commentsChanged = true;
+      comments.comments = (comments.comments as unknown[]).filter(/** 削除対象以外のコメントを残す。@param raw コメント @returns 残すか */ raw => object(raw).regionId !== id);
+      files.delete(`regions/${id}/region.json`); files.delete(`regions/${id}/thumbnail.png`);
+      for (const plan of plans) { files.delete(`regions/${id}/floorplans/${plan}.json`); delete index[plan]; }
+    }
+    for (const id of expected) {
+      const origin = this.floorplans.has(id) ? this : archived.get(id)!, plans = origin.floorplans.get(id)!;
+      if (origin !== this) {
+        commentsChanged = true;
+        files.set(`regions/${id}/region.json`, await origin.regionBytes(id)); files.set(`regions/${id}/thumbnail.png`, await origin.thumbnailBytes(id));
+        const oldNames = object(object(origin.world.indexes).furnitureNames);
+        for (const plan of plans) { files.set(`regions/${id}/floorplans/${plan}.json`, await origin.floorplanBytes(id, plan)); index[plan] = oldNames[plan]; }
+        const oldComments = object(await readJson(origin.zip, 'comments.json'));
+        if (!Array.isArray(oldComments.comments)) throw new Error('コメント一覧が不正です。');
+        (comments.comments as unknown[]).push(...oldComments.comments.filter(/** 復元地域のコメントを探す。@param raw コメント @returns 対象地域か */ raw => object(raw).regionId === id));
+      }
+      entries.push({ regionId: id, floorplans: plans });
+      const region = state.regions.find(/** 対象地域を探す。@param entry 地域 @returns 一致するか */ entry => entry.id === id);
+      if (region?.name !== undefined) { const data = object(JSON.parse(decoder.decode(files.get(`regions/${id}/region.json`)!))); object(data.mapInfo).name = region.name; files.set(`regions/${id}/region.json`, encoder.encode(JSON.stringify(data))); }
+    }
+    manifest.regions = entries;
+    if (commentsChanged) files.set('comments.json', encoder.encode(JSON.stringify(comments)));
+    world.worldInfo = state.info;
+    Object.assign(drawing, { paint: state.drawing.paint, trackLines: state.drawing.trackLines ?? [], tunnels: state.drawing.tunnels ?? [], labels: state.drawing.labels, regionPoints: state.regions.map(savedRegionPoint), landmarks: state.landmarks });
+    palettes.world = state.palette;
+    files.set('manifest.json', encoder.encode(JSON.stringify(manifest))); files.set('world.json', encoder.encode(JSON.stringify(world))); files.set('palettes.json', encoder.encode(JSON.stringify(palettes)));
+    const blob = await createPackageZip(files), restored = await WorkPackage.open(blob);
+    restored.drawingBase();
+    return blob;
+  }
+
+  /** 保存されたワールドの地形と軌道を検証する。@param なし @returns 編集状態の基礎 */
+  drawingBase(): WorldState {
+    const state = worldState(this.world.worldInfo as unknown as WorldDocument), raw = object(this.world.drawingData), paint = object(raw.paint);
+    for (const [key, value] of Object.entries(paint)) {
+      const match = /^(0|[1-9]\d*),(0|[1-9]\d*)$/.exec(key);
+      if (!match || Number(match[1]) >= state.info.cols || Number(match[2]) >= state.info.rows || typeof value !== 'string' || !['road', 'street', 'water', 'forest', 'earth', 'gravel'].includes(value)) throw new Error('ワールドの地形が不正です。');
+      state.drawing.paint[key as CellKey] = value as Paint;
+    }
+    state.drawing.trackLines = parseTrackLines(raw.trackLines, state.drawing);
+    validateTrackLines(state.drawing);
+    if (!Array.isArray(raw.tunnels)) throw new Error('隧道一覧が不正です。');
+    state.drawing.tunnels = parseTunnels(raw.tunnels, state.drawing);
+    if (!Array.isArray(raw.labels)) throw new Error('名称範囲一覧が不正です。');
+    const ids = new Set<string>();
+    for (const item of raw.labels) {
+      const label = object(item), position = object(label.label);
+      if (typeof label.id !== 'string' || !label.id || ids.has(label.id) || typeof label.name !== 'string' || label.name.length > 300 || typeof label.fontSize !== 'number' || !Number.isInteger(label.fontSize) || label.fontSize < 8 || label.fontSize > 72 || !Array.isArray(label.cells) || !label.cells.length) throw new Error('名称範囲が不正です。');
+      if (!Number.isInteger(position.X) || !Number.isInteger(position.Y) || (position.X as number) < 0 || (position.Y as number) < 0 || (position.X as number) >= state.info.cols || (position.Y as number) >= state.info.rows || position.SX !== 0 || position.SY !== 0) throw new Error('名称範囲の表示位置が不正です。');
+      const cells = new Set<CellKey>();
+      for (const cell of label.cells) {
+        if (typeof cell !== 'string') throw new Error('名称範囲のセルが不正です。');
+        const match = /^(0|[1-9]\d*),(0|[1-9]\d*)$/.exec(cell);
+        if (!match || Number(match[1]) >= state.info.cols || Number(match[2]) >= state.info.rows || cells.has(cell as CellKey)) throw new Error('名称範囲のセルが不正です。');
+        cells.add(cell as CellKey);
+      }
+      const appearance = readRangeAppearance(label);
+      if (appearance.paletteId && !this.palette.some(/** 色参照を確認する。@param entry 色 @returns 一致するか */ entry => entry.id === appearance.paletteId)) throw new Error('名称範囲のパレット参照が不正です。');
+      ids.add(label.id); state.drawing.labels.push({ ...appearance, ...readWriting(label.writing), id: label.id, name: label.name, cells: [...cells], label: { X: position.X as number, Y: position.Y as number, SX: 0, SY: 0 }, fontSize: label.fontSize });
+    }
+    state.palette = structuredClone(this.palette); state.landmarks = structuredClone(this.landmarks); state.regions = structuredClone(this.regions);
+    return state;
+  }
+}

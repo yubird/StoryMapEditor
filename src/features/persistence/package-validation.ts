@@ -7,11 +7,11 @@ export type ValidationState = { status: 'checking' } | { status: 'ready' } | { s
 export class PackageValidation {
   private worker: Worker | null = null;
   private states = new Map<string, ValidationState>();
-  /** 対象施設を登録し、Workerの検証を開始する。@param store 固定済み保存元 @param changed 結果更新時の通知 @returns なし */
-  constructor(store: PackageStore, changed: () => void) {
+  /** 対象施設を登録し、未検証ならWorkerを開始する。@param store 固定済み保存元 @param changed 結果更新時の通知 @param verified 検証済みの間取りID @returns なし */
+  constructor(store: PackageStore, changed: () => void, verified?: ReadonlySet<string>) {
     const facilities = (store.region as { drawingData: { facilities: { id: string; floorplanId?: string }[] } }).drawingData.facilities;
     const targets: ValidationRequest['facilities'] = [];
-    for (const facility of facilities) if (facility.floorplanId) { targets.push({ id: facility.id, floorplanId: facility.floorplanId }); this.states.set(facility.floorplanId, { status: 'checking' }); }
+    for (const facility of facilities) if (facility.floorplanId) { if (verified?.has(facility.floorplanId)) this.states.set(facility.floorplanId, { status: 'ready' }); else { targets.push({ id: facility.id, floorplanId: facility.floorplanId }); this.states.set(facility.floorplanId, { status: 'checking' }); } }
     if (!targets.length) return;
     try {
       const worker = new Worker(new URL('./package-validation.worker.ts', import.meta.url), { type: 'module' }); this.worker = worker;

@@ -3,15 +3,16 @@ import { cell, key } from '../../utils/grid.ts';
 import { shiftTrackLines } from '../track/geometry.ts';
 import { shiftTunnels } from '../tunnel/grid.ts';
 import type { WorldLandmark } from './landmarks.ts';
+import type { WorldRegion } from './regions.ts';
 import { defaultWorldPalette } from './palette.ts';
 import type { PaletteColor } from '../palette/palette.ts';
 import { WORLD_MAX, WORLD_STANDARD_MAX, type WorldDocument } from './model.ts';
 
-export interface WorldState { info: WorldDocument; drawing: MapDrawing; landmarks: WorldLandmark[]; palette: PaletteColor[] }
+export interface WorldState { info: WorldDocument; drawing: MapDrawing; landmarks: WorldLandmark[]; regions: WorldRegion[]; palette: PaletteColor[] }
 
 /** 設定から空のワールド編集モデルを作る。@param info 作成設定 @returns 編集モデル */
 export function worldState(info: WorldDocument): WorldState {
-  return { info: { ...info }, landmarks: [], palette: defaultWorldPalette(), drawing: { name: info.name, cols: info.cols, rows: info.rows, north: info.north, cellMeters: info.cellKilometers * 1000, division: 1, paint: {}, stairs: {}, tracks: {}, trackLines: [], facilities: [], labels: [], directions: [] } };
+  return { info: { ...info }, landmarks: [], regions: [], palette: defaultWorldPalette(), drawing: { name: info.name, cols: info.cols, rows: info.rows, north: info.north, cellMeters: info.cellKilometers * 1000, division: 1, paint: {}, stairs: {}, tracks: {}, trackLines: [], facilities: [], labels: [], directions: [] } };
 }
 
 /** 拡張の上限と広域承認の要否を調べる。@param state ワールド @param edge 拡張辺 @param count 追加数 @returns 広域承認が必要ならtrue @throws 追加数が不正な場合 */
@@ -31,6 +32,7 @@ export function extendWorld(state: WorldState, edge: Edge, count: number, approv
     state.drawing.paint = paint;
     shiftTrackLines(state.drawing, axis, 0, count); shiftTunnels(state.drawing, axis, 0, count);
     for (const landmark of state.landmarks) landmark.position[pointAxis] += count;
+    for (const region of state.regions) region.position[pointAxis] += count;
     for (const label of state.drawing.labels) {
       label.cells = label.cells.map(/** セルを追加した分だけ移す。@param at セルキー @returns 移動後 */ at => { const p = cell(at); p[axis] += count; return key(p.x, p.y); });
       label.label[pointAxis] += count;

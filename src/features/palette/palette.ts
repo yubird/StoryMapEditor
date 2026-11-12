@@ -10,13 +10,17 @@ export type ColoredItem = { paletteId?: string; fillColor?: string; color?: stri
 
 /** 初期の名前付きパレットを作る。@param なし @returns モード別パレット */
 export function defaultPalettes(): Palettes { return { map: [{ id: 'standard', name: '標準色', color: '#86ab70' }], floorplan: [{ id: 'standard', name: '標準色', color: '#86ab70' }] }; }
-/** 名前付きパレットを検証する。@param value 保存値 @returns 検証済みパレット */
-export function readPalettes(value: unknown): Palettes {
+/** 名前付きパレットを検証する。@param value 保存値 @param maximum 標準色を含む上限 @returns 検証済みパレット */
+export function readPalettes(value: unknown, maximum: 20 | 40 = 20): Palettes {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('パレットの形式が不正です。');
   const result = defaultPalettes();
   for (const scope of ['map', 'floorplan'] as const) {
     const entries = (value as Record<string, unknown>)[scope];
-    if (!Array.isArray(entries) || entries.length < 1 || entries.length > 20) throw new Error('パレットは1〜20色で設定してください。');
+    if (!Array.isArray(entries) || entries.length < 1 || entries.length > maximum) throw new Error(`パレットは1〜${maximum}色で設定してください。`);
+    if (maximum === 40) {
+      const standard = entries[0];
+      if (!standard || typeof standard !== 'object' || standard.id !== 'standard' || standard.name !== '標準色' || typeof standard.color !== 'string' || standard.color.toLowerCase() !== '#86ab70') throw new Error('標準色の名称・色は変更できません。');
+    }
     result[scope] = []; const ids = new Set<string>();
     for (const entry of entries) {
       if (!entry || typeof entry !== 'object' || typeof entry.id !== 'string' || !entry.id || entry.id.length > 100 || ids.has(entry.id) || typeof entry.name !== 'string' || !entry.name.trim() || entry.name.length > 300 || typeof entry.color !== 'string' || !/^#[0-9a-f]{6}$/i.test(entry.color)) throw new Error('パレットの色・名前・IDが不正です。');
@@ -33,7 +37,7 @@ export function paletteColor(doc: Pick<MapDocument, 'palettes'>, scope: PaletteS
   throw new Error('参照しているパレットの色がありません。');
 }
 /** 色選択欄を作る。@param doc 文書 @param scope モード @param id 選択色ID @returns 入力欄 */
-export function paletteField(doc: MapDocument, scope: PaletteScope, id?: string): Field { return { id: 'paletteId', label: 'パレットの色', type: 'palette', value: paletteColor(doc, scope, id).id, palette: doc.palettes[scope] }; }
+export function paletteField(doc: Pick<MapDocument, 'palettes'>, scope: PaletteScope, id?: string): Field { return { id: 'paletteId', label: 'パレットの色', type: 'palette', value: paletteColor(doc, scope, id).id, palette: doc.palettes[scope] }; }
 /** 名称範囲・家具・施設へ色参照と表示用の色を設定する。@param doc 文書 @param scope モード @param item 対象 @param id 色ID @returns なし */
 export function applyPalette(doc: MapDocument, scope: PaletteScope, item: ColoredItem, id?: string): void { const entry = paletteColor(doc, scope, id); item.paletteId = entry.id; if ('color' in item) item.color = entry.color; else item.fillColor = entry.color; }
 /** 文書内の色付き要素をモードとともに列挙する。@param doc 文書 @returns 対象一覧 */
@@ -45,16 +49,18 @@ export function coloredItems(doc: MapDocument): { scope: PaletteScope; item: Nam
 }
 /** パレット参照から表示用色を更新する。@param doc 文書 @returns なし */
 export function syncPaletteColors(doc: MapDocument): void { for (const { scope, item } of coloredItems(doc)) if (item.paletteId) applyPalette(doc, scope, item, item.paletteId); }
-/** 色の定義を追加または変更する。@param doc 文書 @param scope モード @param entry 名前と色 @param id 変更対象、省略時は追加 @returns 色ID */
-export function editPalette(doc: MapDocument, scope: PaletteScope, entry: Pick<PaletteColor, 'name' | 'color'>, id?: string): string {
-  const entries = doc.palettes[scope]; if (!id && entries.length >= 20) throw new Error('パレットの色は最大20色です。');
-  const candidate = { id: id ?? crypto.randomUUID(), name: id === entries[0].id ? '標準色' : entry.name.trim(), color: entry.color }; readPalettes({ map: [candidate], floorplan: [candidate] }); readPalettes({ ...doc.palettes, [scope]: id ? entries : [...entries, candidate] });
+/** 色の定義を追加または変更する。@param doc 文書 @param scope モード @param entry 名前と色 @param id 変更対象、省略時は追加 @param maximum 標準色を含む上限 @returns 色ID */
+export function editPalette(doc: MapDocument, scope: PaletteScope, entry: Pick<PaletteColor, 'name' | 'color'>, id?: string, maximum: 20 | 40 = 20): string {
+  const entries = doc.palettes[scope]; if (!id && entries.length >= maximum) throw new Error(`パレットの色は最大${maximum}色です。`);
+  const candidate = { id: id ?? crypto.randomUUID(), name: id === entries[0].id ? '標準色' : entry.name.trim(), color: entry.color }; readPalettes({ map: [candidate], floorplan: [candidate] });
+  const proposed = id ? entries.map(/** 変更後の色一覧を検証用に作る。@param item 色 @returns 候補または既存色 */ item => item.id === id ? candidate : item) : [...entries, candidate];
+  readPalettes({ ...doc.palettes, [scope]: proposed }, maximum);
   if (id) Object.assign(paletteColor(doc, scope, id), candidate); else entries.push(candidate);
   syncPaletteColors(doc); return candidate.id;
 }
-/** パレット一覧を確定し、削除色の使用箇所を同モードの標準色へ戻す。@param doc 文書 @param scope 編集モード @param entries 確定する色一覧 @returns なし */
-export function replacePalette(doc: MapDocument, scope: PaletteScope, entries: PaletteColor[]): void {
-  const validated = readPalettes({ ...doc.palettes, [scope]: entries });
+/** パレット一覧を確定し、削除色の使用箇所を同モードの標準色へ戻す。@param doc 文書 @param scope 編集モード @param entries 確定する色一覧 @param maximum 標準色を含む上限 @returns なし */
+export function replacePalette(doc: MapDocument, scope: PaletteScope, entries: PaletteColor[], maximum: 20 | 40 = 20): void {
+  const validated = readPalettes({ ...doc.palettes, [scope]: entries }, maximum);
   if (validated[scope][0].id !== doc.palettes[scope][0].id) throw new Error('標準色は削除できません。');
   const ids = new Set<string>(); for (const entry of validated[scope]) ids.add(entry.id);
   doc.palettes[scope] = validated[scope];
@@ -76,9 +82,9 @@ export function paletteJSON(doc: MapDocument): string {
   }
   return JSON.stringify(doc, replace);
 }
-/** 読み込み前に必須パレットを検証し、参照色を展開する。@param raw JSON文書 @returns モード別パレット */
-export function preparePalette(raw: Record<string, unknown>): Palettes {
-  const palettes = readPalettes(raw.palettes);
+/** 読み込み前に必須パレットを検証し、参照色を展開する。@param raw JSON文書 @param maximum 標準色を含む上限 @returns モード別パレット */
+export function preparePalette(raw: Record<string, unknown>, maximum: 20 | 40 = 20): Palettes {
+  const palettes = readPalettes(raw.palettes, maximum);
   /** 参照を検証し、表示用色を展開する。@param value 色付き要素 @param scope モード @param facility 既定色を持つ施設か @returns なし */
   function hydrate(value: unknown, scope: PaletteScope, facility = false): void {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return;

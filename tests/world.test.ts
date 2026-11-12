@@ -53,8 +53,196 @@ test('ブラシの通過セルとワールドの隧道描画間隔を確認す�
   assert.ok(state.drawing.tunnels[0].cells.every(/** 移動後に負座標がないか確認する。@param at セル @returns 有効か */ at => Number(at.split(',')[1]) >= 3));
 });
 
-import { landmarkAt } from '../src/features/world/landmarks.ts';
+import { landmarkAt, parseLandmarks } from '../src/features/world/landmarks.ts';
+import { hitRegionPoint, moveRegion, parseWorldRegions, regionAt } from '../src/features/world/regions.ts';
+import { encodeNewWork, WorkPackage } from '../src/features/persistence/work-package.ts';
+import { selectionLabel } from '../src/components/selection-label.ts';
+import { applyNameRangeCells, nameRangeCenter, transformNameRange, updateNameRangeCells } from '../src/features/labels/editor.ts';
+
+test('選択対象の名称と任意の補足を共通形式で表示する', /** 名称と補足の有無を確認する。@param なし @returns なし */ () => {
+  assert.equal(selectionLabel('目印', '関所', '北門'), '目印：関所（北門）');
+  assert.equal(selectionLabel('部屋', '居間', ''), '部屋：居間');
+  assert.equal(selectionLabel('隧道', '', '山中'), '隧道（山中）');
+  assert.equal(selectionLabel('施設', '施設', '  '), '施設：施設');
+});
+
+test('名称範囲の共通操作はモードごとの座標を維持する', /** セル追加・全消去拒否・中心と表示位置を検証する。@param なし @returns なし */ () => {
+  const cells = new Set<`${number},${number}`>(['2,2', '3,2']); updateNameRangeCells(cells, ['4,2'], false); updateNameRangeCells(cells, ['3,2'], true);
+  const label = { id: 'label', name: '範囲', cells: ['2,2'] as `${number},${number}`[], fontSize: 20, label: point(2, 2, 1) };
+  assert.equal(applyNameRangeCells(label, new Set(), 1, 'world'), false); assert.deepEqual(label.cells, ['2,2']);
+  assert.equal(applyNameRangeCells(label, cells, 1, 'world'), true); assert.equal(label.label.SX, 0); assert.equal(label.label.SY, 0);
+  assert.equal(nameRangeCenter(['2,2'], 4, 'map').SX, 2.5);
+  assert.deepEqual(transformNameRange(label, 'label', { x: 4, y: 2 }, { x: 2, y: 2 }, { cols: 16, rows: 16, division: 1 }, 'world').label, point(label.label.X + 2, label.label.Y, 1));
+});
+import { createPackageZip } from '../src/features/persistence/package-zip.ts';
+import { readFile } from 'node:fs/promises';
+import { loadPackageFloorplan } from '../src/features/persistence/package-file.ts';
+
+test('地域ポイントは基準セルで検索し、左上への拡張に追従する', /** 地域ポイントの座標を検証する。@param なし @returns なし */ () => {
+  const state = fixture();
+  state.regions.push({ id: 'region', position: { X: 4, Y: 5, SX: 0, SY: 0 } });
+  extendWorld(state, 'left', 2); extendWorld(state, 'top', 3);
+  assert.deepEqual(state.regions[0].position, { X: 6, Y: 8, SX: 0, SY: 0 });
+  assert.equal(regionAt(state.regions, { x: 6, y: 8 })?.id, 'region');
+  assert.equal(regionAt(state.regions, { x: 6, y: 8 }, 'region'), undefined);
+  assert.equal(hitRegionPoint(state.regions, { x: 7, y: 8.5 }, 4)?.id, 'region');
+  assert.equal(hitRegionPoint(state.regions, { x: 10, y: 8.5 }, 4), undefined);
+  const nearby = [...state.regions, { id: 'front', position: { X: 7, Y: 8, SX: 0, SY: 0 } }];
+  assert.equal(hitRegionPoint(nearby, { x: 7, y: 8.5 }, 4)?.id, 'front');
+  const beforeMove = structuredClone(state), history = new History<typeof state>();
+  assert.equal(moveRegion(state.regions, 'region', { x: 12, y: 13 }, state.info.cols, state.info.rows), true);
+  assert.equal(moveRegion(state.regions, 'region', { x: -1, y: 13 }, state.info.cols, state.info.rows), false);
+  assert.equal(moveRegion(nearby, 'region', { x: 7, y: 8 }, state.info.cols, state.info.rows), false);
+  history.record(beforeMove, state); assert.deepEqual(history.undo(state), beforeMove);
+});
+test('地域ポイントの保存データはIDと座標の重複や範囲外を拒否する', /** 有効な座標と不正データを検証する。@param なし @returns なし */ () => {
+  const a = { regionId: '20000000-0000-4000-8000-000000000001', position: { X: 0, Y: 63, SX: 0, SY: 0 } };
+  const b = { regionId: '20000000-0000-4000-8000-000000000002', position: { X: 1, Y: 1, SX: 0, SY: 0 } };
+  assert.equal(parseWorldRegions([a, b], 64, 64).length, 2);
+  for (const data of [[a, a], [a, { ...b, position: a.position }], [{ ...a, position: { ...a.position, SX: 1 } }], [{ ...a, position: { ...a.position, Y: 64 } }], [{ ...a, regionId: 'invalid' }]]) {
+    assert.throws(/** 不正な一覧を読み込む。@param なし @returns 検証結果 */ () => parseWorldRegions(data, 64, 64));
+  }
+});
+
+test('作品目録と地域ポイントの対応を確認し、未展開の地域と間取りを取得する', /** 作品サンプルと不正な参照を検証する。@param なし @returns 完了 */ async () => {
+  const root = new URL('../formats/smepkg/v6.0/sample_smepkg/', import.meta.url), regionId = '20000000-0000-4000-8000-000000000001', planId = '10000000-0000-4000-8000-000000000001';
+  const paths = ['manifest.json', 'world.json', 'palettes.json', 'comments.json', `regions/${regionId}/region.json`, `regions/${regionId}/thumbnail.png`, `regions/${regionId}/floorplans/${planId}.json`];
+  const files = new Map<string, Uint8Array<ArrayBuffer>>();
+  for (const path of paths) files.set(path, new Uint8Array(await readFile(new URL(path, root))));
+  const work = await WorkPackage.open(await createPackageZip(files));
+  const invalidVersion = new Map(files), manifestData = JSON.parse(new TextDecoder().decode(files.get('manifest.json')));
+  for (const format of [{ formatVersion: 6, subsetVersion: 1 }, { formatVersion: 6, subsetVersion: 2 }, { formatVersion: 7, subsetVersion: 0 }, { formatVersion: 6, subsetVersion: -1 }, { formatVersion: 6 }]) {
+    manifestData.fileInfo.format = format; invalidVersion.set('manifest.json', new TextEncoder().encode(JSON.stringify(manifestData)));
+    await assert.rejects(WorkPackage.open(await createPackageZip(invalidVersion)), /保存形式|番号が不正/);
+  }
+  assert.equal(work.regions[0].id, regionId); assert.ok((await work.regionBytes(regionId)).length > 0); assert.ok((await work.floorplanBytes(regionId, planId)).length > 0);
+  assert.deepEqual(await work.regionSummary(regionId), { name: '形式参照用の地域', cols: 16, rows: 16 });
+  const loadedRegion = await work.loadRegion(regionId), regionStore = loadedRegion.store, regionDoc = loadedRegion.document;
+  assert.equal(regionDoc.name, '形式参照用の地域');
+  await assert.rejects(work.encodeRegion(regionId, regionDoc, new Map(), new Map(), files.get(`regions/${regionId}/thumbnail.png`)!, '2026-11-12T00:00:00.000Z'), /コメント/);
+  const withoutComments = new Map(files), commentData = JSON.parse(new TextDecoder().decode(files.get('comments.json')));
+  commentData.comments = commentData.comments.filter(/** 対象地域以外のコメントを残す。@param comment コメント @returns 残すか */ (comment: { regionId?: string }) => comment.regionId !== regionId);
+  withoutComments.set('comments.json', new TextEncoder().encode(JSON.stringify(commentData)));
+  const editableWork = await WorkPackage.open(await createPackageZip(withoutComments)), edited = await editableWork.loadRegion(regionId);
+  edited.document.name = '編集した地域';
+  const planSources = new Map([[planId, edited.store]]);
+  const savedWork = await WorkPackage.open(await editableWork.encodeRegion(regionId, edited.document, new Map(), planSources, files.get(`regions/${regionId}/thumbnail.png`)!, '2026-11-12T00:00:00.000Z'));
+  const savedManifest = JSON.parse(new TextDecoder().decode((await savedWork.copyFiles()).get('manifest.json'))); assert.deepEqual(savedManifest.fileInfo.format, { formatVersion: 6, subsetVersion: 0 });
+  assert.equal((await savedWork.loadRegion(regionId)).document.name, '編集した地域');
+  assert.deepEqual(await savedWork.floorplanBytes(regionId, planId), await work.floorplanBytes(regionId, planId));
+  assert.deepEqual((await savedWork.copyFiles()).get('comments.json'), withoutComments.get('comments.json'));
+  const changedPalette = structuredClone(edited.document); changedPalette.palettes.map = changedPalette.palettes.map.slice(0, 1);
+  await assert.rejects(editableWork.encodeRegion(regionId, changedPalette, new Map(), planSources, files.get(`regions/${regionId}/thumbnail.png`)!, '2026-11-12T00:00:00.000Z'), /パレット/);
+  const facility = regionDoc.facilities.find(/** 間取りを持つ施設を探す。@param item 施設 @returns 間取り参照があるか */ item => !!item.floorplanId); assert.ok(facility);
+  assert.ok(await loadPackageFloorplan(regionDoc, facility, regionStore));
+  const widePaletteDoc = structuredClone(regionDoc);
+  for (let i = widePaletteDoc.palettes.floorplan.length; i < 40; i++) widePaletteDoc.palettes.floorplan.push({ id: `extra${i}`, name: `色${i}`, color: '#123456' });
+  assert.ok(await loadPackageFloorplan(widePaletteDoc, facility, regionStore, false, 40));
+  await assert.rejects(loadPackageFloorplan(widePaletteDoc, facility, regionStore), /20/);
+  widePaletteDoc.palettes.floorplan.push({ id: 'over', name: '超過', color: '#123456' });
+  await assert.rejects(loadPackageFloorplan(widePaletteDoc, facility, regionStore, false, 40), /40/);
+  await assert.rejects(work.regionSummary('missing'), /地域/);
+  assert.deepEqual(await work.thumbnailBytes(regionId), files.get(`regions/${regionId}/thumbnail.png`));
+  await assert.rejects(work.thumbnailBytes('missing'), /地域/);
+  const wrongThumbnail = new Map(files), thumbnailPath = `regions/${regionId}/thumbnail.png`, thumbnail = new Uint8Array(files.get(thumbnailPath)!);
+  thumbnail[19] = 17; wrongThumbnail.set(thumbnailPath, thumbnail);
+  const wrongWork = await WorkPackage.open(await createPackageZip(wrongThumbnail));
+  await assert.rejects(wrongWork.thumbnailBytes(regionId), /寸法/);
+  await assert.rejects(wrongWork.encodeWorld(wrongWork.drawingBase(), '2026-11-12T00:00:00.000Z'), /寸法/);
+  const invalidRegion = new Map(files), regionPath = `regions/${regionId}/region.json`, rawRegion = JSON.parse(new TextDecoder().decode(invalidRegion.get(regionPath)));
+  rawRegion.mapInfo.cols = 15; invalidRegion.set(regionPath, new TextEncoder().encode(JSON.stringify(rawRegion)));
+  const invalidWork = await WorkPackage.open(await createPackageZip(invalidRegion));
+  await assert.rejects(invalidWork.thumbnailBytes(regionId), /寸法/);
+  assert.equal(work.landmarks[0].name, '関所'); assert.equal(work.palette[0].id, 'standard');
+  const restored = work.drawingBase();
+  restored.regions[0].fontSize = 28; restored.regions[0].labelSide = 'top'; restored.regions[0].writing = 'vertical';
+  assert.equal(restored.info.name, '形式参照用の作品'); assert.equal(restored.drawing.paint['2,3'], 'forest');
+  assert.equal(restored.regions[0].id, regionId); assert.equal(restored.landmarks[0].name, '関所');
+  restored.info.name = restored.drawing.name = '変更後'; restored.drawing.paint['3,3'] = 'road';
+  const updated = await WorkPackage.open(await work.encodeWorld(restored, '2026-11-12T00:00:00.000Z'));
+  assert.deepEqual(updated.regions[0], { id: regionId, position: restored.regions[0].position, fontSize: 28, labelSide: 'top', writing: 'vertical' });
+  const updatedManifest = JSON.parse(new TextDecoder().decode((await updated.copyFiles()).get('manifest.json'))); assert.deepEqual(updatedManifest.fileInfo.format, { formatVersion: 6, subsetVersion: 0 });
+  assert.equal(updated.drawingBase().info.name, '変更後'); assert.equal(updated.drawingBase().drawing.paint['3,3'], 'road');
+  const updatedFiles = await updated.copyFiles();
+  for (const path of paths.filter(/** 編集しないファイルを選ぶ。@param item ファイル名 @returns 保存時に保持するか */ item => item.startsWith('regions/') || item === 'comments.json')) assert.deepEqual(updatedFiles.get(path), files.get(path));
+  const withoutRegion = structuredClone(restored); withoutRegion.regions = [];
+  const removed = await WorkPackage.open(await work.encodeWorld(withoutRegion, '2026-11-12T00:00:00.000Z'));
+  assert.equal(removed.regions.length, 0);
+  const recovered = await WorkPackage.open(await removed.encodeWorld(restored, '2026-11-12T00:00:00.000Z', new Map([[regionId, work]])));
+  assert.deepEqual(await recovered.floorplanBytes(regionId, planId), await work.floorplanBytes(regionId, planId));
+  assert.equal(JSON.parse(new TextDecoder().decode((await recovered.copyFiles()).get('comments.json'))).comments.length, 3);
+  const expanded = structuredClone(restored); extendWorld(expanded, 'left', 1);
+  await assert.rejects(work.encodeWorld(expanded, '2026-11-12T00:00:00.000Z'), /コメント/);
+  const copy = await work.copyFiles();
+  const badComments = new Map(copy); badComments.set('comments.json', new TextEncoder().encode('{'));
+  await assert.rejects(WorkPackage.open(await createPackageZip(badComments)), /comments.json/);
+  badComments.set('comments.json', new TextEncoder().encode(JSON.stringify({ comments: [] })));
+  await assert.rejects(WorkPackage.open(await createPackageZip(badComments)), /コメント/);
+  assert.deepEqual([...copy.keys()], paths);
+  for (const path of paths) assert.deepEqual(copy.get(path), files.get(path));
+  const reopened = await WorkPackage.open(await createPackageZip(copy));
+  assert.deepEqual(await reopened.floorplanBytes(regionId, planId), files.get(`regions/${regionId}/floorplans/${planId}.json`));
+  await assert.rejects(work.floorplanBytes(regionId, 'missing'), /間取り/);
+  const world = JSON.parse(new TextDecoder().decode(files.get('world.json'))); world.drawingData.regionPoints = [];
+  const badIndexFiles = new Map(files), badIndexWorld = JSON.parse(new TextDecoder().decode(files.get('world.json')));
+  badIndexWorld.drawingData.regionPoints[0].fontSize = 73; badIndexFiles.set('world.json', new TextEncoder().encode(JSON.stringify(badIndexWorld)));
+  await assert.rejects(WorkPackage.open(await createPackageZip(badIndexFiles)), /文字サイズ/);
+  delete badIndexWorld.drawingData.regionPoints[0].fontSize;
+  badIndexWorld.indexes.furnitureNames = {}; badIndexFiles.set('world.json', new TextEncoder().encode(JSON.stringify(badIndexWorld)));
+  await assert.rejects(WorkPackage.open(await createPackageZip(badIndexFiles)), /索引/);
+  badIndexWorld.indexes.furnitureNames = { missing: [] }; badIndexFiles.set('world.json', new TextEncoder().encode(JSON.stringify(badIndexWorld)));
+  await assert.rejects(WorkPackage.open(await createPackageZip(badIndexFiles)), /索引/);
+  files.set('world.json', new TextEncoder().encode(JSON.stringify(world)));
+  await assert.rejects(WorkPackage.open(await createPackageZip(files)), /一致/);
+  files.delete('comments.json');
+  await assert.rejects(WorkPackage.open(await createPackageZip(files)), /ファイル一覧/);
+});
+
+test('地域のない新規作品を形式6のパッケージに出力する', /** ワールドの塗りと目印を出力して読み戻す。@param なし @returns 完了 */ async () => {
+  const state = fixture(); state.drawing.paint['2,3'] = 'road';
+  for (let x = 3; x <= 8; x++) state.drawing.paint[`${x},3`] = 'road';
+  const tunnel = roadTunnel(state.drawing, { x: 2.5, y: 3.5 }, { x: 8.5, y: 3.5 }); assert.ok(tunnel); state.drawing.tunnels = [tunnel];
+  state.landmarks.push({ id: '50000000-0000-4000-8000-000000000001', name: '関所', subtitle: '', paletteId: 'standard', position: point(4, 5, 1) });
+  state.drawing.labels.push({ id: 'label', name: '北国', cells: ['4,5', '5,5'], label: point(4, 5, 1), fontSize: 20, paletteId: 'standard', fillColor: '#86ab70', showRange: true, translucent: true });
+  const work = await WorkPackage.open(await encodeNewWork(state, '2026-11-11T00:00:00.000Z'));
+  const drawing = work.world.drawingData as { paint: Record<string, string>; landmarks: { name: string }[] };
+  assert.equal(drawing.paint['2,3'], 'road'); assert.equal(drawing.landmarks[0].name, '関所'); assert.equal(work.regions.length, 0);
+  assert.equal(work.drawingBase().drawing.paint['2,3'], 'road');
+  assert.deepEqual(work.drawingBase().drawing.tunnels, [tunnel]);
+  assert.deepEqual(work.drawingBase().drawing.labels, state.drawing.labels);
+  assert.equal(work.landmarks[0].name, '関所');
+  await assert.rejects(encodeNewWork(state, '2026-02-30T00:00:00.000Z'), /保存日時/);
+  await assert.rejects(encodeNewWork(state, 'invalid'), /保存日時/);
+  const paletteFiles = await work.copyFiles(), workColors = JSON.parse(new TextDecoder().decode(paletteFiles.get('palettes.json')));
+  for (let i = 1; i < 40; i++) workColors.map.push({ id: `color${i}`, name: `色${i}`, color: '#123456' });
+  paletteFiles.set('palettes.json', new TextEncoder().encode(JSON.stringify(workColors))); await WorkPackage.open(await createPackageZip(paletteFiles));
+  workColors.map.push({ id: 'over', name: '超過', color: '#123456' }); paletteFiles.set('palettes.json', new TextEncoder().encode(JSON.stringify(workColors)));
+  await assert.rejects(WorkPackage.open(await createPackageZip(paletteFiles)), /40/);
+  const corrupted = await work.copyFiles(), rawWorld = JSON.parse(new TextDecoder().decode(corrupted.get('world.json')));
+  rawWorld.drawingData.landmarks[0].paletteId = 'missing'; corrupted.set('world.json', new TextEncoder().encode(JSON.stringify(rawWorld)));
+  await assert.rejects(WorkPackage.open(await createPackageZip(corrupted)), /目印/);
+  rawWorld.drawingData.landmarks[0].paletteId = 'standard'; rawWorld.drawingData.paint['256,0'] = 'road'; corrupted.set('world.json', new TextEncoder().encode(JSON.stringify(rawWorld)));
+  const badPaint = await WorkPackage.open(await createPackageZip(corrupted));
+  assert.throws(/** 範囲外の地形を復元する。@param なし @returns 編集状態 */ () => badPaint.drawingBase(), /地形/);
+  delete rawWorld.drawingData.paint['256,0']; rawWorld.drawingData.labels[0].paletteId = 'missing'; corrupted.set('world.json', new TextEncoder().encode(JSON.stringify(rawWorld)));
+  const badLabel = await WorkPackage.open(await createPackageZip(corrupted));
+  assert.throws(/** 不正な色参照を復元する。@param なし @returns 編集状態 */ () => badLabel.drawingBase(), /パレット/);
+  state.landmarks[0].paletteId = 'missing';
+  await assert.rejects(encodeNewWork(state, '2026-11-11T00:00:00.000Z'), /目印/);
+  state.landmarks[0].paletteId = 'standard';
+  state.drawing.labels[0].paletteId = 'missing';
+  await assert.rejects(encodeNewWork(state, '2026-11-11T00:00:00.000Z'), /パレット/);
+  state.drawing.labels[0].paletteId = 'standard';
+  state.regions.push({ id: '20000000-0000-4000-8000-000000000001', position: point(1, 1, 1) });
+  await assert.rejects(encodeNewWork(state, '2026-11-11T00:00:00.000Z'), /地域データ/);
+});
 import { defaultWorldPalette, validateWorldPalette } from '../src/features/world/palette.ts';
+
+test('保存された目印の色参照・座標・重複を検証する', /** 有効な目印と不正な値を確認する。@param なし @returns なし */ () => {
+  const item = { id: '50000000-0000-4000-8000-000000000001', name: '関所', subtitle: '', paletteId: 'standard', position: { X: 0, Y: 63, SX: 0, SY: 0 } }, colors = new Set(['standard']);
+  assert.deepEqual(parseLandmarks([item], 64, 64, colors), [item]);
+  for (const values of [[item, item], [{ ...item, paletteId: 'missing' }], [{ ...item, subtitle: 'a\nb' }], [{ ...item, position: { ...item.position, Y: 64 } }], [{ ...item, position: { ...item.position, SX: 1 } }]]) assert.throws(/** 不正な保存値を読む。@param なし @returns 復元結果 */ () => parseLandmarks(values, 64, 64, colors));
+});
 
 test('目印の位置・色IDと拡張・Undoを扱い、施設や間取りを作らない', /** 独立した目印モデルを検証する。@param なし @returns なし */ () => {
   const state = fixture(); state.landmarks.push({ id: 'marker', name: '関所', subtitle: '国境', paletteId: 'standard', position: point(5, 6, 1) });

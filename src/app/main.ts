@@ -1,6 +1,9 @@
 import { TunnelEditor } from '../features/tunnel/editor.ts';
 import { createWorldDialog } from '../features/world/creation.ts';
 import { showWorld } from '../features/world/view.ts';
+import { WorkPackage } from '../features/persistence/work-package.ts';
+import { PackageZip } from '../features/persistence/package-zip.ts';
+import { readPackageFormat } from '../features/persistence/package-format.ts';
 import type { WorldEditor } from '../features/world/editor.ts';
 import { hitTunnelLabel, tunnelLabelPosition } from '../features/tunnel/render.ts';
 import { reconcileTunnels } from '../features/tunnel/editing.ts';
@@ -44,8 +47,8 @@ import { enclosedFill, fillBoundary, filledShape, blankFillBoundary } from '../f
 import { renderPalette } from '../features/palette/panel.ts';
 import { applyPalette, replacePalette, paletteColor, paletteField, syncPaletteColors, type ColoredItem } from '../features/palette/palette.ts';
 import { BrushLineTool, type LineBrushContext } from '../features/brush/line-tool.ts';
-import { rangeAppearanceFields, rangeAppearanceValues } from '../features/labels/appearance.ts';
-import { drawNameAnchor, rectangularName, resizeNameRange } from '../features/labels/resize.ts';
+import { applyNameRangeCells, editNameRange, editNameRangeFont, nameRangeCenter, transformNameRange, updateNameRangeCells } from '../features/labels/editor.ts';
+import { drawNameAnchor, rectangularName } from '../features/labels/resize.ts';
 import { invalidateFloorplanRendering } from '../features/floorplan/render-cache.ts';
 import { writingField, selectedWriting } from '../features/labels/writing.ts';
 import { canPlaceDirection, directionAt, directionCell, moveDirection, refreshDirectionWarnings, snapDirection } from '../features/directions/markers.ts';
@@ -61,7 +64,6 @@ import { landscape } from '../features/floorplan/environment.ts';
 import { duplicatePlaced, duplicateInside } from '../features/placed-assets/duplicate.ts';
 import { type PlanObject } from '../features/placed-assets/objects.ts';
 import { validateLevels } from '../features/floorplan/levels.ts';
-import { moveNameRange } from '../features/labels/move.ts';
 import { canPlaceConnection } from '../features/floorplan/levels.ts';
 import { COMMANDS, EDGE_COMMANDS, type EditorCommand } from '../models/commands.ts';
 import { decorateTools } from '../components/tool-icons.ts';
@@ -75,6 +77,7 @@ import './style.css';
 import { InputDialog } from '../components/dialog.ts';
 import { PAINTS, type Cell, type CellKey, type Division, type Edge, type DirectionMarker, type Facility, type MapDocument, type NameRange, type Tool } from '../models/map.ts';
 import { bounds, cell, center, columnName, key, point, position, rectangle } from '../utils/grid.ts';
+import { selectionLabel } from '../components/selection-label.ts';
 import { addEdge, addFacility, connectedPaint, createDocument, facilityCells, recenterFacility } from '../features/map/document.ts';
 import { History } from '../features/history/history.ts';
 import { drawDocument, drawRulers, outline, reuseMapRendering } from '../features/canvas/render.ts';
@@ -91,7 +94,7 @@ function element<T extends HTMLElement>(selector: string): T { const result = do
 
 document.querySelector('#app')!.innerHTML = `
 <div class="shell">
-  <header class="header"><div class="header-actions" role="toolbar" aria-label="ファイル・編集操作"><div class="command-group" role="group" aria-label="ファイル操作"><button data-action="new">新規マップ</button><button data-action="open">マップを開く</button><button data-action="open-readonly">マップを閲覧専用で開く</button><button data-action="reload" hidden>マップを再読み込み</button><button data-action="save">保存</button><button data-action="export">PNG出力</button></div><span class="toolbar-separator" aria-hidden="true"></span><div class="command-group" role="group" aria-label="編集操作"><button data-action="undo" id="undo">戻す</button><button data-action="redo" id="redo">やり直す</button></div></div><button id="browser-edit" data-action="edit-menu" hidden>編集</button></header>
+  <header class="header"><div class="header-actions" role="toolbar" aria-label="ファイル・編集操作"><div class="command-group" role="group" aria-label="ファイル操作"><button data-action="new">新規マップ</button><button data-action="open">マップを開く</button><button data-action="open-readonly">マップを閲覧専用で開く</button><button data-action="reload" hidden>マップを再読み込み</button><button data-action="save">保存</button><button data-action="export">PNG出力</button></div><span class="toolbar-separator" aria-hidden="true"></span><div class="command-group" role="group" aria-label="編集操作"><button data-action="undo" id="undo">戻す</button><button data-action="redo" id="redo">やり直す</button></div></div><button data-action="palette" class="header-palette">カラーパレット</button><button id="browser-edit" data-action="edit-menu" hidden>編集</button></header>
   <div class="toolbar"><nav class="map-name breadcrumbs" id="map-name" aria-label="編集中の場所"></nav>
     <button data-action="zoom-out" aria-label="縮小">−</button><span id="zoom">100%</span><button data-action="zoom-fit">全体表示</button><button data-action="zoom-in" aria-label="拡大">＋</button></div>
   <main class="workspace">
@@ -109,7 +112,7 @@ document.querySelector('#app')!.innerHTML = `
         <div class="brush-size-guide" aria-hidden="true"></div><p class="hint" id="brush-size-info"></p></div>
         <label id="stairs-controls" hidden>ドラッグで四角形の範囲を指定<br>段差の向き<select id="stairs-direction"><option value="horizontal">横向き（縦線）</option><option value="vertical">縦向き（横線）</option></select></label>
         <fieldset id="erase-controls" hidden><legend>消去対象</legend><div id="erase-targets"></div></fieldset></div>
-      <div class="empty-map" id="empty-map"><h2>ワールドを始める</h2><p>ワールドを新規作成するか、マップデータを開いてください。</p><div class="empty-map-actions"><button class="primary" data-action="new">新規作成</button><button data-action="open">マップを開く</button><button data-action="open-readonly">マップを閲覧専用で開く</button></div></div><div class="stage" id="stage"><div class="extent" id="extent"><canvas id="map-canvas" aria-label="地域マップ編集キャンバス" tabindex="0"></canvas></div></div><div id="site-warnings" class="site-warnings"></div><div id="room-axis-message" class="room-axis-message" role="status" hidden>基準線をドラッグで選択して下さい</div><div id="resize-size" class="resize-size" role="status" hidden></div><div id="paste-guide-status" class="paste-guide-status" role="status" hidden></div>
+      <div class="empty-map" id="empty-map"><h2>ワールドを始める</h2><p>ワールドを新規作成するか、保存データを開いてください。</p><div class="empty-map-actions"><button class="primary" data-action="new">新規作成</button><button data-action="open">作品を開く</button><button data-action="open">旧形式の地域を開く</button><button data-action="open-readonly">旧形式の地域を閲覧専用で開く</button></div></div><div class="stage" id="stage"><div class="extent" id="extent"><canvas id="map-canvas" aria-label="地域マップ編集キャンバス" tabindex="0"></canvas></div></div><div id="site-warnings" class="site-warnings"></div><div id="room-axis-message" class="room-axis-message" role="status" hidden>基準線をドラッグで選択して下さい</div><div id="resize-size" class="resize-size" role="status" hidden></div><div id="paste-guide-status" class="paste-guide-status" role="status" hidden></div>
     </section>
     <aside class="sidebar inspector" hidden><div class="section"><h3>マップ</h3><div class="info" id="map-info"></div>
       <label>北の向き<select id="north"><option value="top">上 ↑</option><option value="right">右 →</option><option value="bottom">下 ↓</option><option value="left">左 ←</option></select></label>
@@ -135,6 +138,7 @@ class Editor {
   private created = false;
   private worldActive = false;
   private worldEditor: WorldEditor | null = null;
+  private workRegion: { id: string; worldName: string } | null = null;
   private route = new RegionRoute();
   private loading = false;
   private saving = false;
@@ -229,7 +233,7 @@ class Editor {
   }
   /** Finderから指定されたファイルを編集用に開く。@param なし @returns 操作完了 */
   private async openExternal(): Promise<void> {
-    while (this.worldActive || this.saving || this.loading || this.switchingMode || this.choosingNativeFile || this.floorplan.buildingReview || document.querySelector('dialog[open]')) await new Promise<void>(/** 現在の操作が終わるまで待つ。@param resolve 待機完了の通知 @returns なし */ (resolve) => setTimeout(resolve, 100));
+    while (this.worldActive || this.workRegion || this.saving || this.loading || this.switchingMode || this.choosingNativeFile || this.floorplan.buildingReview || document.querySelector('dialog[open]')) await new Promise<void>(/** 現在の操作が終わるまで待つ。@param resolve 待機完了の通知 @returns なし */ (resolve) => setTimeout(resolve, 100));
     this.choosingNativeFile = true; this.syncCommandState();
     try {
       const selected = await window.desktop!.takeExternalFile(); if ('error' in selected) { this.message(selected.error, true); return; }
@@ -266,8 +270,10 @@ class Editor {
   /** 編集メニューと右ペインから同じパレット一覧を開く。@param なし @returns 操作完了 */
   private async editColorPalette(): Promise<void> {
     const scope = this.floorplan.plan() ? 'floorplan' : 'map';
-    const result = await this.paletteEditor.open(this.doc.palettes, scope); if (!result) return;
-    const before = structuredClone(this.doc); if (result.imported) importPaletteSet(this.doc, result.palettes); else replacePalette(this.doc, scope, result.palettes[scope]); this.commit(before);
+    const world = this.workRegion && this.worldEditor ? { entries: this.worldEditor.worldPalette() } : undefined;
+    const result = await this.paletteEditor.open(this.doc.palettes, scope, this.workRegion ? 40 : 20, world); if (!result) return;
+    if (this.workRegion && (['map', 'floorplan'] as const).some(/** 作品全体への参照置換が必要な色削除を調べる。@param kind パレット区分 @returns 削除があるか */ kind => this.doc.palettes[kind].some(/** 変更前の色を確認する。@param color 色 @returns 削除されたか */ color => !result.palettes[kind].some(/** 同じIDを探す。@param item 変更後の色 @returns 一致するか */ item => item.id === color.id)))) { this.message('作品共有パレットの色削除は現在利用できません。色の追加・変更は保存できます。', true); return; }
+    const before = structuredClone(this.doc); if (result.imported) importPaletteSet(this.doc, result.palettes, this.workRegion ? 40 : 20); else replacePalette(this.doc, scope, result.palettes[scope], this.workRegion ? 40 : 20); this.commit(before);
   }
   /** 選択ブラシの閉塞範囲を一操作で塗る。@param at 内側のセル @param preset ペンから渡す確定セル集合 @returns なし */
   private fillBrush(at: Cell, preset?: CellKey[]): void {
@@ -289,7 +295,7 @@ class Editor {
       if (object) {
         const candidate = { ...object, cells: filledShape(object.cells, position(object.origin, this.doc.division), cells) }, issue = placementError(this.doc, candidate); if (issue) throw new Error(issue);
         object.cells = candidate.cells; recenterFacility(object, this.doc.division);
-      } else if (this.tool === 'name-brush') { for (const value of cells) this.nameCells.add(value); if (this.editingLabel) this.finishNameEdit(); }
+      } else if (this.tool === 'name-brush') { updateNameRangeCells(this.nameCells, cells, false); if (this.editingLabel) this.finishNameEdit(); }
       else if (isEnvironmentTool(this.tool)) for (const value of cells) paintEnvironment(this.doc, value, this.tool);
       const issue = stationsError(this.doc); if (issue) { this.doc = before; throw new Error(issue); }
       if (JSON.stringify(before) !== JSON.stringify(this.doc)) this.commit(before); else this.update();
@@ -338,6 +344,7 @@ class Editor {
   }
   /** ファイル・編集の操作を一箇所で実行する。@param action 操作名 @returns 完了 */
   private async runCommand(action: EditorCommand): Promise<void> {
+    if (this.workRegion && ['new', 'open', 'open-readonly', 'reload'].includes(action)) { this.message('作品を切り替えるにはワールドへ戻ってください。'); return; }
     if(this.readOnly && !['new','open','open-readonly','reload','adjacent-walls','building-names'].includes(action))return;
     if(this.standaloneViewer && ['new','open-readonly'].includes(action))return;
     if(this.floorplan.buildingReview){this.syncCommandState();return;}
@@ -515,6 +522,7 @@ class Editor {
     this.hideDirectionTooltip();
     this.floorplan.reconcile();
     const plan = this.floorplan.plan(), view = plan ?? this.doc, crumbs = element('#map-name'); crumbs.replaceChildren();
+    if (this.workRegion) { const world = document.createElement('button'); world.dataset.action = 'world-back'; world.textContent = this.workRegion.worldName; crumbs.append(world, ' > '); }
     const mapButton = document.createElement('button'); mapButton.dataset.action = 'map-back'; mapButton.textContent = this.created ? this.doc.name : 'マップ未作成'; mapButton.disabled = !this.created; crumbs.append(mapButton);
     if (plan) { const facility = document.createElement('span'); facility.textContent = ` > ${this.floorplan.facility()!.name} > ${plan.level}`; crumbs.append(facility); }
     if (this.dirty) crumbs.append(' •');
@@ -523,6 +531,7 @@ class Editor {
     element('.inspector').hidden = !this.created;
     for (const button of document.querySelectorAll<HTMLButtonElement>('[data-tool], [data-plan-tool]')) button.disabled = !this.created;
     for (const button of document.querySelectorAll<HTMLButtonElement>('[data-action="save"], [data-action="save-as"], [data-action="export"], [data-action="zoom-in"], [data-action="zoom-out"], [data-action="zoom-fit"]')) button.disabled = !this.created;
+    element<HTMLButtonElement>('.header-palette').disabled = !this.created;
     this.syncCommandState();
     element<HTMLSelectElement>('#north').disabled = !this.created || !!plan;
     element('#map-info').textContent = this.created ? `${view.cols}列 × ${view.rows}行\n${view.cellMeters}m / 基準セル\n${view.cols * view.cellMeters}m × ${view.rows * view.cellMeters}m\n編集刻み ${view.cellMeters / view.division}m` : '「新規マップ」で地域マップを作成してください。';
@@ -549,7 +558,7 @@ class Editor {
     if (facility.floorplanId && !facility.floorplan) {
       if (!this.packageStore) throw new Error('間取りの保存元がありません。');
       const indicator = this.beginLoading('間取りを開く準備をしています');
-      try { await this.loadingPaint(); facility.floorplan = await loadPackageFloorplan(this.doc, facility, this.packageSource(facility), true); }
+      try { await this.loadingPaint(); facility.floorplan = await loadPackageFloorplan(this.doc, facility, this.packageSource(facility), true, this.workRegion ? 40 : 20); }
       finally { indicator.close(); this.loading = false; this.syncCommandState(); }
     }
     this.modeBaselineDirty = this.dirty; this.modeBaseline = this.floorplanSnapshot(facility);
@@ -738,7 +747,7 @@ class Editor {
   private directionInspector(info: HTMLElement, actions: HTMLElement): void {
     const marker = this.selectedDirection(); if (!marker) { info.textContent = '選択なし'; return; }
     const at = position(marker.position, this.doc.division), p = marker.position;
-    info.textContent = `行き先 · ${marker.name}\n列${columnName(p.X)} · 行${p.Y + 1}\nX=${p.X} SX=${p.SX} / Y=${p.Y} SY=${p.SY}\n分割セル座標 (${at.x}, ${at.y})`;
+    info.textContent = `${selectionLabel('行き先', marker.name)}\n列${columnName(p.X)} · 行${p.Y + 1}\nX=${p.X} SX=${p.SX} / Y=${p.Y} SY=${p.SY}\n分割セル座標 (${at.x}, ${at.y})`;
     this.actionButton(actions, 'direction-name', '文字を変更');
     const label = document.createElement('label'), checkbox = document.createElement('input'); checkbox.type = 'checkbox'; checkbox.checked = marker.showLabel ?? false; checkbox.dataset.directionSetting = 'showLabel'; label.append(checkbox, '行き先を常に表示する'); actions.append(label);
     if (marker.showLabel) {
@@ -780,7 +789,7 @@ class Editor {
     else if (this.selection?.kind === 'line') { info.textContent = lineSelectionText(this.selection); this.actionButton(actions, 'delete', '選択行・列を削除'); }
     else if (this.selection?.kind === 'direction') this.directionInspector(info, actions);
     else if (object) {
-      info.textContent = `${object.name}${'origin' in object && object.subtitle ? `（${object.subtitle}）` : ''}\n${formatShapeMeasurements(object.cells, this.doc.division, this.doc.cellMeters, 'origin' in object)}`; this.actionButton(actions, 'object-name', '名称を設定'); this.actionButton(actions, 'font', `文字サイズ · ${object.fontSize}`);
+      info.textContent = `${selectionLabel('origin' in object ? object.kind === 'station' ? '駅' : '施設' : '名称範囲', object.name, object.subtitle)}\n${formatShapeMeasurements(object.cells, this.doc.division, this.doc.cellMeters, 'origin' in object)}`; this.actionButton(actions, 'object-name', '名称を設定'); this.actionButton(actions, 'font', `文字サイズ · ${object.fontSize}`);
       if ('origin' in object) {
         this.planAction(actions, object);
         this.actionButton(actions, 'shape', 'ブラシで形状を変更');
@@ -930,7 +939,7 @@ class Editor {
       const valid = this.tunnelEditor.valid(surface); element('#selection-info').textContent = valid ? '●またはガイド線をドラッグして調整し、確定してください。' : '赤い●が道の上に来るようガイドを調整してください。';
       this.actionButton(actions, 'tunnel-confirm', 'ガイドを確定'); (actions.lastElementChild as HTMLButtonElement).disabled = !valid; this.actionButton(actions, 'tunnel-cancel', 'ガイドをキャンセル');
     } else {
-      element('#selection-info').textContent = tunnel ? `${tunnel.name || '隧道'} · ${tunnel.kind === 'road' ? '道路' : '軌道'}${tunnel.kind === 'road' ? ' · ●またはガイド線をドラッグして調整' : ''}` : this.tunnelEditor.pending() ? '出口を指定してください。右クリック・Escapeで取消。' : '道・軌道上で入口をクリックしてください。';
+      element('#selection-info').textContent = tunnel ? `${selectionLabel('隧道', tunnel.name, tunnel.subtitle)}\n${tunnel.kind === 'road' ? '道路' : '軌道'}${tunnel.kind === 'road' ? ' · ●またはガイド線をドラッグして調整' : ''}` : this.tunnelEditor.pending() ? '出口を指定してください。右クリック・Escapeで取消。' : '道・軌道上で入口をクリックしてください。';
       if (tunnel) { this.actionButton(actions, 'tunnel-settings', '隧道の設定'); this.actionButton(actions, 'tunnel-delete', '隧道を削除'); }
       else { const label = document.createElement('label'), select = document.createElement('select'); label.textContent = '隧道の対象'; select.setAttribute('aria-label','隧道の対象'); for (const [value, name] of [['auto','自動（軌道優先）'],['road','道路'],['track','軌道']]) { const option = document.createElement('option'); option.value = value; option.textContent = name; select.append(option); } select.value = this.tunnelEditor.target; select.addEventListener('change', this.tunnelTargetChange.bind(this)); label.append(select); actions.append(label); }
     }
@@ -1028,6 +1037,7 @@ class Editor {
   private async click(event: MouseEvent): Promise<void> {
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button'); element('#context').hidden = true; if (!button || button.disabled) return;
     try {
+      if (button.dataset.action === 'world-back') { await this.returnToWorld(); return; }
       if(this.readOnly){const action=button.dataset.action,tool=button.dataset.tool,planTool=button.dataset.planTool;if(!(action==='new'||action==='open'||action==='open-readonly'||action==='reload'||action==='measure'||action==='map-back'||action==='floorplan'||action==='zoom-in'||action==='zoom-out'||action==='zoom-fit'||action==='route-waypoint'||action==='route-clear'||action?.startsWith('plan-level-')||tool==='select'||tool==='route'||planTool==='select'))return;}
       if(this.floorplan.buildingReview){const action=button.dataset.action;if(!action||!(action.startsWith('plan-level-')||['plan-building-review-confirm','plan-building-review-cancel','zoom-in','zoom-out','zoom-fit'].includes(action)))return;}
       if (button.dataset.action === 'track-connect' && this.created) { const before = editSnapshot(this.doc, this.floorplan.activeId ?? undefined), count = connectTracks(this.trackSurface()); this.trackEditor.reset(); this.commit(before); this.message(`軌道を接続しました（${count}区間を統合）。`); return; }
@@ -1093,10 +1103,26 @@ class Editor {
     this.doc = createDocument(); this.created = false; this.dirty = false; this.modeBaseline = null; this.mapView = null;
     this.history.clear(); this.selection = null; this.nameCells.clear(); this.editingLabel = null; this.editingFacility = null; this.update();
     this.lineBrush.cancel(); this.worldActive = true; document.title = `${world.name} — StoryMapEditor`;
-    this.worldEditor = showWorld(world, this.closeWorld.bind(this));
+    this.worldEditor = showWorld(world, this.closeWorld.bind(this), undefined, this.openWorkRegion.bind(this), this.menuAction.bind(this), this.paletteEditor);
   }
   /** 一時ワールドを閉じて元の画面に戻す。@param なし @returns なし */
   private closeWorld(): void { this.worldEditor = null; this.worldActive = false; this.update(); }
+  /** 作品内の地域を通常の編集画面へ読み込む。@param id 地域ID @param source 作品の保存元 @param worldName 作品名 @param verified 検証済み間取りID @returns 完了 */
+  private async openWorkRegion(id: string, source: WorkPackage, worldName: string, verified: readonly string[]): Promise<void> {
+    const loaded = await source.loadRegion(id);
+    this.worldEditor!.suspend(); this.worldActive = false; this.workRegion = { id, worldName };
+    this.installLoadedPackage(loaded.document, loaded.store); this.packageValidation.set(loaded.store, new PackageValidation(loaded.store, this.validationChanged.bind(this), new Set(verified))); document.querySelector<HTMLElement>('.shell')!.style.display = ''; this.update(); this.resetView();
+  }
+  /** 地域の未保存変更を確認しワールド表示へ戻る。@param なし @returns 完了 */
+  private async returnToWorld(): Promise<void> {
+    if (!this.workRegion || !this.worldEditor) return;
+    if (this.dirty) {
+      const choice = await this.dialog.open('ワールドへ戻る', [{ id: 'choice', label: '地域の変更', type: 'select', value: '保存して戻る', options: ['保存して戻る', '変更を破棄して戻る'] }], '保存すると作品全体を保存します。キャンセルすると地域に残ります。', undefined, '実行');
+      if (!choice || choice.choice === '保存して戻る' && !await this.save()) return;
+    }
+    this.route.clear(); this.floorplan.close(); this.floorplan.activeId = null; this.history.clear(); this.packageStore = null; this.packageSources.clear(); this.packageIds.clear(); this.refreshPackageValidation();
+    this.doc = createDocument(); this.created = false; this.dirty = false; this.workRegion = null; this.worldActive = true; this.worldEditor.resume();
+  }
   /** 端への追加数を入力する。@param edge 追加側 @returns 操作完了 */
   private async add(edge: Edge): Promise<void> {
     const max = MAP_MAX_SIZE - (edge === 'left' || edge === 'right' ? this.doc.cols : this.doc.rows); if (!max) throw new Error('上限2048に達しているため追加できません。');
@@ -1110,18 +1136,18 @@ class Editor {
     let existing: NameRange | undefined; for (const label of this.doc.labels) if (!terrain && label.id === this.editingLabel) existing = label;
     if (!this.nameCells.size && existing) this.nameCells = new Set(existing.cells);
     if (!terrain && !this.nameCells.size) throw new Error('まず名称の範囲を選択・ブラシ描画してください。');
-    const values = await this.dialog.open(terrain ? '地形を名称範囲に変換' : existing ? '名称範囲を更新' : '名称範囲を設定', [{ id: 'name', label: '名称', value: existing?.name ?? '' }, writingField(existing?.writing), ...rangeAppearanceFields(existing, this.doc, 'map'), { id: 'size', label: 'フォントサイズ（8〜72）', value: String(existing?.fontSize ?? DEFAULT_FONT_SIZE.map), type: 'number', min: 8, max: 72 }]);
-    if (!values) return; const before = structuredClone(this.doc), cells = terrain ? [...terrain.cells] : [...this.nameCells];
+    const cells = terrain ? [...terrain.cells] : [...this.nameCells], label = await editNameRange(this.dialog, 'map', this.doc.palettes.map, cells, this.doc.division, existing, terrain ? '地形を名称範囲に変換' : existing ? '名称範囲を更新' : '名称範囲を設定');
+    if (!label) return; const before = structuredClone(this.doc); label.label = nameRangeCenter(cells, this.doc.division, 'map');
     if (terrain) { this.doc.paint = {...this.doc.paint}; for (const at of cells) { delete this.doc.paint[at]; delete this.doc.stairs[at]; } }
-    const label: NameRange = { ...rangeAppearanceValues(values, this.doc, 'map'), writing: selectedWriting(values.writing), id: existing?.id ?? crypto.randomUUID(), name: values.name, cells, fontSize: Number(values.size), label: center(cells, this.doc.division) };
     if (existing) this.doc.labels[this.doc.labels.indexOf(existing)] = label; else this.doc.labels.push(label);
     this.nameCells.clear(); this.editingLabel = null; this.selection = { kind: 'label', id: label.id }; this.tool = 'select'; this.commit(before);
   }
   /** 名称またはサイズを変更する。@param action 操作種別 @returns 操作完了 */
   private async editObject(action: string): Promise<void> {
     const object = this.selected(); if (!object) return;
-    const values = await this.dialog.open(action === 'font' ? 'フォントサイズ' : '名称設定', action === 'font' ? [{ id: 'size', label: 'フォントサイズ（8〜72）', value: String(object.fontSize), type: 'number', min: 8, max: 72 }] : [{ id: 'name', label: '名称', value: object.name }, writingField(object.writing), ...('origin' in object ? [subtitleField(object.subtitle)] : rangeAppearanceFields(object, this.doc, 'map'))]);
-    if (!values) return; const before = structuredClone(this.doc); if (action === 'font') object.fontSize = Number(values.size); else { object.name = values.name; object.subtitle = values.subtitle.trim(); object.writing = selectedWriting(values.writing); if (!('origin' in object)) { Object.assign(object, rangeAppearanceValues(values, this.doc, 'map')); } } this.commit(before);
+    if (!('origin' in object)) { if (action === 'font') { const size = await editNameRangeFont(this.dialog, 'map', object); if (size !== null) { const before = structuredClone(this.doc); object.fontSize = size; this.commit(before); } } else { const edited = await editNameRange(this.dialog, 'map', this.doc.palettes.map, object.cells, this.doc.division, object, '名称設定'); if (edited) { const before = structuredClone(this.doc); Object.assign(object, edited); this.commit(before); } } return; }
+    const values = await this.dialog.open(action === 'font' ? 'フォントサイズ' : '名称設定', action === 'font' ? [{ id: 'size', label: 'フォントサイズ（8〜72）', value: String(object.fontSize), type: 'number', min: 8, max: 72 }] : [{ id: 'name', label: '名称', value: object.name }, writingField(object.writing), subtitleField(object.subtitle)]);
+    if (!values) return; const before = structuredClone(this.doc); if (action === 'font') object.fontSize = Number(values.size); else { object.name = values.name; object.subtitle = values.subtitle.trim(); object.writing = selectedWriting(values.writing); } this.commit(before);
   }
   /** 多角形編集へ切り替える。@param なし @returns 操作完了 */
   private async beginShape(): Promise<void> {
@@ -1165,10 +1191,16 @@ class Editor {
     normalizeFurnitureNames(this.doc);
     const snapshot = JSON.stringify(this.doc), filename = `${this.doc.name}.smepkg`;
     const viewport = this.floorplan.plan() && this.mapView ? { ...this.mapView } : { zoom: this.zoom, left: this.stage.scrollLeft, top: this.stage.scrollTop };
-    const blob = await encodePackage({ ...this.doc, viewport }, this.packageIds, this.packageSources);
-    const nextStore = await PackageStore.open(blob);
-    const saved = await download(blob, filename, mode);
-    if (!saved) return false;
+    let nextStore: PackageStore;
+    if (this.workRegion && this.worldEditor) {
+      const work = await this.worldEditor.saveRegion(this.workRegion.id, { ...this.doc, viewport }, this.packageIds, this.packageSources, mode);
+      if (!work) return false;
+      nextStore = await work.regionStore(this.workRegion.id);
+    } else {
+      const blob = await encodePackage({ ...this.doc, viewport }, this.packageIds, this.packageSources);
+      nextStore = await PackageStore.open(blob);
+      if (!await download(blob, filename, mode)) return false;
+    }
     if (window.desktop) this.hasProjectFile = true;
     if (JSON.stringify(this.doc) === snapshot) this.dirty = false;
     if (nextStore) {
@@ -1216,6 +1248,7 @@ class Editor {
   }
   /** OSメニューの操作をネイティブ選択画面へ接続する。@param action 開き方 @returns 完了 */
   private async openNative(action:'open'|'open-readonly'):Promise<void>{
+    if (this.workRegion) { this.message('作品を切り替えるにはワールドへ戻ってください。'); return; }
     if(this.saving||this.loading||this.switchingMode||this.floorplan.buildingReview||this.choosingNativeFile||this.standaloneViewer&&action==='open-readonly')return;
     this.choosingNativeFile=true;this.syncCommandState();try {
       const selected=await window.desktop!.chooseProjectFile();if(!selected)return;
@@ -1272,6 +1305,22 @@ class Editor {
     try {
       await this.loadingPaint();
       if (!file.name.toLowerCase().endsWith('.smepkg')) throw new Error('開ける保存形式は .smepkg のみです。');
+      const zip = await PackageZip.open(file), manifest = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await zip.read('manifest.json')));
+      const format = readPackageFormat(manifest?.fileInfo?.format);
+      if (format.formatVersion === 6) {
+        if (this.pendingOpenReadOnly) throw new Error('作品の閲覧専用表示はまだ対応していません。');
+        const work = await WorkPackage.open(file), world = work.drawingBase();
+        if (this.dirty) {
+          indicator.close(); const values = await this.dialog.open('保存していない編集があります', [{ id: 'choice', label: '現在の編集', type: 'select', value: 'キャンセル', options: ['キャンセル', '破棄して開く'] }]);
+          if (!values || values.choice === 'キャンセル') return;
+          indicator.showModal(); await this.loadingPaint();
+        }
+        this.route.clear(); this.tunnelEditor.reset(); this.floorplan.close(); this.history.clear(); this.lineBrush.cancel();
+        await this.setViewMode(false);
+        if (nativePath) { await window.desktop?.acceptProjectPath(nativePath); this.hasProjectFile = true; } else this.hasProjectFile = await window.desktop?.setProjectFile(file) ?? false;
+        this.created = false; this.dirty = false; this.worldActive = true; this.worldEditor = showWorld(world, this.closeWorld.bind(this), work, this.openWorkRegion.bind(this), this.menuAction.bind(this), this.paletteEditor);
+        return;
+      }
       const store = await PackageStore.open(file);
       const next = packageMapDocument(store); validateFixedDivision(next);
       if (this.dirty) {
@@ -1317,7 +1366,7 @@ class Editor {
   /** 処理中の表示をEscapeで閉じないようにする。@param event ダイアログ取消 @returns なし */
   private preventLoadingCancel(event: Event): void { event.preventDefault(); }
   /** 未保存の編集を閉じる前に確認する。@param event 終了イベント @returns なし */
-  private beforeUnload(event: BeforeUnloadEvent): void { if (this.dirty || this.worldActive) { event.preventDefault(); event.returnValue = ''; } }
+  private beforeUnload(event: BeforeUnloadEvent): void { if (this.dirty || this.worldEditor?.hasUnsavedChanges()) { event.preventDefault(); event.returnValue = ''; } }
   /** ショートカットキーを処理する。@param event キー入力 @returns なし */
   private keyboard(event: KeyboardEvent): void {
     if (this.worldActive) return;
@@ -1455,7 +1504,7 @@ class Editor {
     else if (this.tool === 'stairs') this.gesture = { mode: 'stairs-range', start: p, last: p, before, fine: true, erase: false };
     else if (this.tool === 'name' || this.tool === 'name-brush') {
       for (const label of this.doc.labels) if (label.id === this.editingLabel) this.nameCells = new Set(label.cells);
-      if (event.altKey) { for (const value of connectedPaint(this.doc, key(p.x, p.y))) this.nameCells.add(value); this.update(); return; }
+      if (event.altKey) { updateNameRangeCells(this.nameCells, connectedPaint(this.doc, key(p.x, p.y)), false); this.update(); return; }
       this.gesture = { mode: this.tool === 'name' ? 'range' : 'paint', start: p, last: p, before, fine: false, erase: event.shiftKey };
     } else if (this.tool !== 'select') this.gesture = { mode: 'paint', start: p, last: p, before, fine: event.shiftKey, erase: false };
     else {
@@ -1543,11 +1592,11 @@ class Editor {
         g.invalid = g.placement!({ ...facility, cells }); if (!g.invalid) { facility.cells = cells; recenterFacility(facility, this.doc.division); }
       }
     } else if (g.mode === 'name-resize' && g.initial && !('origin' in g.initial)) {
-      const target = this.selected(); if (target && !('origin' in target)) Object.assign(target, resizeNameRange(g.initial, p, this.doc.division));
+      const target = this.selected(); if (target && !('origin' in target)) Object.assign(target, transformNameRange(g.initial, 'resize', p, g.start, this.doc, 'map'));
     } else if (g.mode === 'name-move' && g.initial && !('origin' in g.initial)) {
-      const target = this.selected(); if (target && !('origin' in target)) { try { Object.assign(target, moveNameRange(g.initial, { x: p.x - g.start.x, y: p.y - g.start.y }, this.doc, true)); g.invalid = undefined; } catch (error) { g.invalid = (error as Error).message; } }
+      const target = this.selected(); if (target && !('origin' in target)) { try { Object.assign(target, transformNameRange(g.initial, 'move', p, g.start, this.doc, 'map')); g.invalid = undefined; } catch (error) { g.invalid = (error as Error).message; } }
     } else if (g.mode === 'label' && g.initial) {
-      const object = this.selected(); if (object) { const at = position(g.initial.label, this.doc.division); const target = this.clamp({ x: at.x + p.x - g.start.x, y: at.y + p.y - g.start.y }); if (!('kind' in object) || object.kind !== 'station' || stationLabelOverlaps(object, this.doc.division, target)) object.label = point(target.x, target.y, this.doc.division); }
+      const object = this.selected(); if (object) { if (!('origin' in object) && !('origin' in g.initial)) Object.assign(object, transformNameRange(g.initial, 'label', p, g.start, this.doc, 'map')); else { const at = position(g.initial.label, this.doc.division); const target = this.clamp({ x: at.x + p.x - g.start.x, y: at.y + p.y - g.start.y }); if (!('kind' in object) || object.kind !== 'station' || stationLabelOverlaps(object, this.doc.division, target)) object.label = point(target.x, target.y, this.doc.division); } }
     }
     g.last = p; this.render();
   }
@@ -1570,7 +1619,7 @@ class Editor {
     for (let dy = 0; dy < size; dy++) for (let dx = 0; dx < size; dx++) {
       if (!this.inside({ x: start.x + dx, y: start.y + dy })) continue;
       const value = key(start.x + dx, start.y + dy);
-      if (this.tool === 'name-brush') { if (g.erase) this.nameCells.delete(value); else this.nameCells.add(value); }
+      if (this.tool === 'name-brush') updateNameRangeCells(this.nameCells, [value], g.erase);
       else if (this.tool === 'erase') {
         eraseEnvironment(this.doc, value, this.eraseTargets);
         if (this.eraseTargets.has('tracks')) eraseTrackCell(this.doc, cell(value));
@@ -1593,8 +1642,7 @@ class Editor {
   /** 既存名称の範囲編集を反映し、一時表示を解消する。@param なし @returns なし */
   private finishNameEdit(): void {
     for (const label of this.doc.labels) if (label.id === this.editingLabel) {
-      if (this.nameCells.size) { label.cells = [...this.nameCells]; label.label = center(label.cells, this.doc.division); }
-      else this.message('名称範囲をすべて消去することはできません。削除は対象の削除操作を使用してください。', true);
+      if (!applyNameRangeCells(label, this.nameCells, this.doc.division, 'map')) this.message('名称範囲をすべて消去することはできません。削除は対象の削除操作を使用してください。', true);
     }
     this.nameCells.clear();
   }
@@ -1619,7 +1667,7 @@ class Editor {
     if (this.dragCopy) { this.finishCopyDrag(event); return; }
     if (this.measuring && this.measurement?.dragging) { const at = this.measurePoint(event, true); if (at) this.measurement.end = at; this.measurement.dragging = false; if (this.canvas.hasPointerCapture(event.pointerId)) this.canvas.releasePointerCapture(event.pointerId); this.requestRender(); return; }
     if (this.pan) { const moved = this.pan.moved; this.pan = null; this.canvas.style.cursor = ''; if (this.canvas.hasPointerCapture(event.pointerId)) this.canvas.releasePointerCapture(event.pointerId);
-      if (!moved && !this.floorplan.plan() && (this.tool === 'name' || this.tool === 'name-brush')) { const p = this.at(event); if (this.inside(p)) for (const value of connectedPaint(this.doc, key(p.x, p.y))) this.nameCells.add(value); this.update(); } return; }
+      if (!moved && !this.floorplan.plan() && (this.tool === 'name' || this.tool === 'name-brush')) { const p = this.at(event); if (this.inside(p)) updateNameRangeCells(this.nameCells, connectedPaint(this.doc, key(p.x, p.y)), false); this.update(); } return; }
     if (this.readOnly) return;
     if (this.tunnelLabelDrag) { const drag = this.tunnelLabelDrag; this.tunnelLabelDrag = null; if (this.canvas.hasPointerCapture(event.pointerId)) this.canvas.releasePointerCapture(event.pointerId); if (drag.moved) this.commit(drag.before); else this.update(); return; }
     if (this.tunnelEditor.endGuideDrag()) { if (this.canvas.hasPointerCapture(event.pointerId)) this.canvas.releasePointerCapture(event.pointerId); this.update(); return; }
@@ -1627,7 +1675,7 @@ class Editor {
     if (this.floorplan.plan()) { void this.floorplan.up(event).catch(this.saveError.bind(this)); return; }
     if (!this.gesture) return; const g = this.gesture;
     if (g.mode === 'stairs-range') for (const value of rectangle(g.start, this.clamp(this.at(event)))) paintStairs(this.doc, value, element<HTMLSelectElement>('#stairs-direction').value === 'vertical' ? 'vertical' : 'horizontal');
-    if (g.mode === 'range') for (const value of rectangle(g.start, this.clamp(this.at(event)))) { if (g.erase) this.nameCells.delete(value); else this.nameCells.add(value); }
+    if (g.mode === 'range') updateNameRangeCells(this.nameCells, rectangle(g.start, this.clamp(this.at(event))), g.erase);
     if ((g.mode === 'range' || g.mode === 'paint' && this.tool === 'name-brush') && this.editingLabel) this.finishNameEdit();
     this.gesture = null; if (this.canvas.hasPointerCapture(event.pointerId)) this.canvas.releasePointerCapture(event.pointerId);
     const invalid = g.invalid ?? stationsError(this.doc);

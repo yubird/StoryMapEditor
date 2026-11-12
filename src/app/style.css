@@ -21,7 +21,12 @@ input:focus, select:focus, button:focus-visible { outline: 2px solid #a3c39c; ou
 .world-stage { overflow: auto; position: relative; }
 .world-extent { position: relative; }
 .world-info { padding: 18px 14px; background: #282c32; border-left: 1px solid #41474f; }
+.world-info { overflow: auto; }
+.world-display-settings label { display: block; margin-bottom: 10px; color: #bdc6d0; font-size: 11px; }
+.world-display-settings select { display: block; width: 100%; margin-top: 5px; }
 .world-info p { white-space: pre-line; line-height: 1.8; }
+.world-region-thumbnail { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; object-position: center; background: #1f2328; }
+.world-region-thumbnail[hidden] { display: none; }
 .header { display: flex; align-items: center; justify-content: flex-start; gap: 8px; padding: 6px 14px; border-bottom: 1px solid #41474f; background: #282c32; }
 .header-actions, .toolbar, .buttons { display: flex; align-items: center; gap: 8px; }
 .toolbar { padding: 5px 20px; border-bottom: 1px solid #41474f; background: #2c3037; }
@@ -242,5 +247,3 @@ body.read-only .header::after { content:'閲覧専用'; margin-left:8px; color:#
 
 .floating-controls[hidden], .world-erase-controls[hidden] { display: none; }
 @media (max-width: 1050px) { .world-main { grid-template-columns: 132px minmax(0, 1fr) 185px; } }
-.world-palette { width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; }
-.world-palette input[type=color] { width: 48px; padding: 2px; flex-shrink: 0; }

@@ -17,7 +17,7 @@ files:
             fields:
               formatVersion: {type: integer, required: true, value: 6}
               subsetVersion: {type: integer, required: true, value: 0}
-          savedTimestamp: {type: string, required: true, description: ISO 8601形式の保存日時。必須化は仮案}
+          savedTimestamp: {type: string, required: true, description: UTCのISO 8601形式。YYYY-MM-DDTHH:mm:ssZまたはYYYY-MM-DDTHH:mm:ss.SSSZ。実在する日時に限る}
       regions:
         type: array
         required: true
@@ -54,6 +54,9 @@ files:
               subtitle: {type: string, required: true, description: 補足。空文字可、単一行300文字以内}
               paletteId: {type: string, required: true, description: ワールド用パレット内の色ID。名称ではなくIDで参照する}
               position: {type: gridPoint, required: true, description: 範囲内の基準セル。SX・SYは0。行・列追加に追従する}
+              fontSize: {type: integer, required: false, min: 8, max: 72, description: 名称の文字サイズ}
+              labelSide: {type: string, required: false, values: [top, bottom, left, right], description: 名称の表示位置}
+              writing: {type: string, required: false, values: [horizontal, vertical], description: 名称の文字方向}
           regionPoints:
             type: array
             required: true
@@ -61,6 +64,9 @@ files:
             items:
               regionId: {type: string, required: true, description: 地域UUID}
               position: {type: gridPoint, required: true, description: ワールド上の基準セル。SXとSYは0}
+              fontSize: {type: integer, required: false, min: 8, max: 72, description: 地域名の文字サイズ}
+              labelSide: {type: string, required: false, values: [top, bottom, left, right], description: 地域名の表示位置}
+              writing: {type: string, required: false, values: [horizontal, vertical], description: 地域名の文字方向}
       scenarioLayers:
         type: array
         required: true

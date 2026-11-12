@@ -42,10 +42,10 @@ function readCells(value: unknown, doc: MapDocument, relative = false): CellKey[
   }
   return [...result];
 }
-/** パッケージから復元した編集用モデルを検証する。@param source JSON文字列 @returns 検証済み地図 */
-export function parseMapModel(source: string): MapDocument {
+/** パッケージから復元した編集用モデルを検証する。@param source JSON文字列 @param paletteMaximum 標準色を含む上限 @returns 検証済み地図 */
+export function parseMapModel(source: string, paletteMaximum: 20 | 40 = 20): MapDocument {
   const raw = object(JSON.parse(source)); if ('version' in raw) throw new Error('対応していない保存形式です。');
-  const palettes = preparePalette(raw);
+  const palettes = preparePalette(raw, paletteMaximum);
   const cols = integer(raw.cols, MAP_MIN_SIZE, MAP_MAX_SIZE), rows = integer(raw.rows, MAP_MIN_SIZE, MAP_MAX_SIZE);
   if (typeof raw.cellMeters !== 'number' || typeof raw.division !== 'number' || raw.cellMeters !== MAP_CELL_METERS || ![1, 2, 4].includes(raw.division)) throw new Error('縮尺・分割数が不正です。');
   const north = raw.north;

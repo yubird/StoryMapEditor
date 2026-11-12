@@ -154,7 +154,7 @@ test('間取りへの入場とアンロード後の再入場で読み込み表�
 test('間取りでのパレット取り込みを破棄すると地域の色も戻り、入場前の地域編集は残る', /** 共有項目の破棄範囲を確認する。@param fixture 画面 @returns 完了 */ async ({ page }) => {
   const doc = packageFixture(), facility = doc.facilities[0]; applyPalette(doc, 'map', facility, 'standard'); await openPackage(page, doc);
   await page.locator('#north').selectOption('right'); await selectFacility(page, facility); await enterFloorplan(page);
-  await page.getByRole('button', { name: 'カラーパレットを表示', exact: true }).click(); const editor = page.locator('.palette-editor'); await editor.getByRole('button', { name: 'インポート', exact: true }).click();
+  await page.getByRole('button', { name: 'カラーパレット', exact: true }).click(); const editor = page.locator('.palette-editor'); await editor.getByRole('button', { name: 'インポート', exact: true }).click();
   const chooser = page.waitForEvent('filechooser'); await page.getByRole('button', { name: 'ファイルを選んで取り込む', exact: true }).click();
   const incoming = { format: 'StoryMapEditorPalette', version: 1, palettes: { map: [{ id: 'new-map', name: '標準色', color: '#abcdef' }], floorplan: [{ id: 'new-floor', name: '標準色', color: '#fedcba' }] } };
   await (await chooser).setFiles({ name: 'test.smepalette', mimeType: 'application/x-storymap-palette', buffer: Buffer.from(JSON.stringify(incoming)) }); await editor.getByRole('button', { name: '確定', exact: true }).click();

@@ -1,4 +1,5 @@
 import { eraseTrackCell } from '../track/geometry.ts';
+import { selectionLabel } from '../../components/selection-label.ts';
 import { buildingNameHit } from './building-render.ts';
 import { buildingLabelCenter, disconnectedSelection, buildingAt, confirmedBuildingSelection, validateBuildingOverlap, detectBuilding, connectsBuilding, updateBuilding, type PlanBuilding } from './buildings.ts';
 import { validateLocalConstruction, type ConstructionChange } from './local-validation.ts';
@@ -31,14 +32,13 @@ import { shapeAt, shapeMembership } from '../canvas/shape-index.ts';
 import { enclosedFill, fillBoundary, filledShape } from '../brush/fill.ts';
 import { applyPalette, paletteField, paletteColor } from '../palette/palette.ts';
 import { floorplanSite, invalidateFloorplanBrush } from './render-cache.ts';
-import { rangeAppearanceFields, rangeAppearanceValues } from '../labels/appearance.ts';
-import { rectangularName, resizeNameRange } from '../labels/resize.ts';
+import { applyNameRangeCells, editNameRange, editNameRangeFont, nameRangeCenter, transformNameRange, updateNameRangeCells } from '../labels/editor.ts';
+import { rectangularName } from '../labels/resize.ts';
 import { writingField, selectedWriting } from '../labels/writing.ts';
 import { shapeStroke } from '../brush/shape.ts';
 import { exceedsSiteLimit, SITE_LIMIT_MESSAGE } from './site-limits.ts';
 import { PLAN_INITIAL_SIZE, PLAN_MAX_SIZE, PLAN_SITE_MARGIN } from './limits.ts';
 import { OBJECT_NAMES, makeObject, objectCells, objectBounds, objectContains, objectLabelPosition, normalizeObject, objectPlacementError, recenterObject, type ObjectKind, type PlanObject } from '../placed-assets/objects.ts';
-import { moveNameRange } from '../labels/move.ts';
 import { supportsWalkable, addWalkable } from './walkability.ts';
 import { MAX_FLOOR, floorAt, floorNumber, floorConnections, connectionLevels, unreachableUpperFloors, syncUpperSites } from './floors.ts';
 import { formatRoomArea } from './room-area.ts';
@@ -422,7 +422,7 @@ export class FloorplanEditor {
       info.textContent = '階層間の接続\n通常ドラッグで分割セル単位の移動。梯子は親壁に沿って移動。'; this.button(actions, 'plan-delete', '接続を撤去'); return;
     }
     if(this.selection?.kind==='building'){
-      const building=this.selectedBuilding();if(building){info.textContent=`${building.name} · 建物${building.subtitle?`\n${building.subtitle}`:''}${building.needsReview?'\n範囲の確認が必要です。':''}`;info.style.whiteSpace='pre-line';this.buildingNameControls(actions,building);return;}
+      const building=this.selectedBuilding();if(building){info.textContent=`${selectionLabel('建物',building.name,building.subtitle)}${building.needsReview?'\n範囲の確認が必要です。':''}`;info.style.whiteSpace='pre-line';this.buildingNameControls(actions,building);return;}
     }
     const object = this.selected();
     if (this.selectedRoomIds().length) this.roomControls(actions);
@@ -434,7 +434,7 @@ ${this.roomRegionPreview?.length ? formatRoomArea(this.roomRegionPreview.length,
       if (this.roomRegionPreview?.length) this.button(actions, 'plan-room-save', this.roomDraftId ? '部屋の構成を確定' : '部屋として登録');
       this.button(actions, 'plan-room-cancel', '部屋の範囲選択を取消'); info.style.whiteSpace = 'pre-line'; return;
     }
-    if (this.editingObject && object && 'color' in object) { info.textContent = `${object.name} · ${OBJECT_NAMES[object.kind]}の形状を編集中
+    if (this.editingObject && object && 'color' in object) { info.textContent = `${selectionLabel(OBJECT_NAMES[object.kind], object.name)} · 形状を編集中
 ${formatShapeMeasurements(object.cells, plan.division, 1)}`; this.button(actions, 'plan-object-finish', '形状編集を終了'); info.style.whiteSpace = 'pre-line'; return; }
     if (this.editingFloor) { info.textContent = `${FLOOR_MATERIALS[this.editingFloor.material].name} · 床材の形状を編集中
 ${formatRoomArea(this.editingFloor.cells.length, plan.division)}`; this.button(actions, 'plan-floor-finish', '形状編集を終了'); info.style.whiteSpace = 'pre-line'; return; }
@@ -449,14 +449,14 @@ ${formatRoomArea(this.editingFloor.cells.length, plan.division)}`; this.button(a
       info.textContent = `${object.kind === 'wall' ? '壁' : '塀'} · ${wallLength(object, plan.division) / plan.division}m`;
  this.button(actions, 'plan-delete', '選択した対象を削除');
     } else if (object && 'color' in object) {
-      info.textContent = `${object.name} · ${OBJECT_NAMES[object.kind]}\n${formatShapeMeasurements(object.cells, plan.division, 1)}`; this.button(actions, 'plan-object-settings', '名称・色・文字方向・サイズ'); this.button(actions, 'plan-object-center-name', '名前を中央へ戻す'); this.button(actions, this.editingObject ? 'plan-object-finish' : 'plan-object-shape', this.editingObject ? '形状編集を終了' : 'ブラシで形状を変更'); this.button(actions, 'plan-delete', '選択した対象を削除');
+      info.textContent = `${selectionLabel(OBJECT_NAMES[object.kind], object.name)}\n${formatShapeMeasurements(object.cells, plan.division, 1)}`; this.button(actions, 'plan-object-settings', '名称・色・文字方向・サイズ'); this.button(actions, 'plan-object-center-name', '名前を中央へ戻す'); this.button(actions, this.editingObject ? 'plan-object-finish' : 'plan-object-shape', this.editingObject ? '形状編集を終了' : 'ブラシで形状を変更'); this.button(actions, 'plan-delete', '選択した対象を削除');
     } else if (object && 'origin' in object) {
-      info.textContent = `${object.name} · 駅\n${formatShapeMeasurements(object.cells, plan.division, 1, true)}`; this.button(actions, 'plan-station-name', '名称を設定'); this.button(actions, 'plan-station-font', 'フォントサイズ');
+      info.textContent = `${selectionLabel('駅', object.name, object.subtitle)}\n${formatShapeMeasurements(object.cells, plan.division, 1, true)}`; this.button(actions, 'plan-station-name', '名称を設定'); this.button(actions, 'plan-station-font', 'フォントサイズ');
       this.button(actions, this.editingStation ? 'plan-station-finish' : 'plan-station-shape', this.editingStation ? '形状編集を終了' : 'ブラシで形状を変更'); this.button(actions, 'plan-delete', '選択した対象を削除');
     } else if (object && this.selection?.kind === 'label' && 'cells' in object) {
-      info.textContent = `${object.name} · 名称範囲\n${formatShapeMeasurements(object.cells, plan.division, 1)}`; this.button(actions, 'plan-label-name', '名称を設定'); this.button(actions, 'plan-label-font', 'フォントサイズ'); this.button(actions, 'plan-edit-range', '名称範囲を編集'); this.button(actions, 'plan-delete', '選択した対象を削除');
+      info.textContent = `${selectionLabel('名称範囲', object.name, object.subtitle)}\n${formatShapeMeasurements(object.cells, plan.division, 1)}`; this.button(actions, 'plan-label-name', '名称を設定'); this.button(actions, 'plan-label-font', 'フォントサイズ'); this.button(actions, 'plan-edit-range', '名称範囲を編集'); this.button(actions, 'plan-delete', '選択した対象を削除');
     } else if (object && 'cells' in object) {
-      info.textContent = `${object.name}${object.subtitle ? `（${object.subtitle}）` : ''}\n${formatRoomArea(object.cells.length, plan.division)}`; this.button(actions, 'plan-room-name', '部屋名・補足を変更'); this.button(actions, 'plan-room-font', `文字サイズ · ${object.fontSize ?? DEFAULT_FONT_SIZE.floorplan}`); this.button(actions, 'plan-room-center-name', '名前を中央へ戻す'); this.button(actions, 'plan-room-compose', '部屋の構成を変更'); this.button(actions, 'plan-delete', '部屋の設定を解除');
+      info.textContent = `${selectionLabel('部屋', object.name, object.subtitle)}\n${formatRoomArea(object.cells.length, plan.division)}`; this.button(actions, 'plan-room-name', '部屋名・補足を変更'); this.button(actions, 'plan-room-font', `文字サイズ · ${object.fontSize ?? DEFAULT_FONT_SIZE.floorplan}`); this.button(actions, 'plan-room-center-name', '名前を中央へ戻す'); this.button(actions, 'plan-room-compose', '部屋の構成を変更'); this.button(actions, 'plan-delete', '部屋の設定を解除');
     } else if (object) {
       const offsets = fixtureOffsets(object, plan.division); info.textContent = `${object.kind === 'window' ? '窓' : '戸'} · ${object.material}\n幅 ${(offsets.end - offsets.start) / plan.division}m`;
       fixtureInspector(actions, object, this.changeFixtureSettings.bind(this)); this.button(actions, 'plan-fixture', '始点・終点を変更'); this.button(actions, 'plan-delete', '選択した対象を削除');
@@ -563,8 +563,8 @@ ${formatRoomArea(this.editingFloor.cells.length, plan.division)}`; this.button(a
     const plan = this.plan()!; let existing: NameRange | undefined; for (const label of plan.labels ?? []) if (!terrain && label.id === this.editingLabel) existing = label;
     if (!this.nameCells.size && existing) this.nameCells = new Set(existing.cells);
     if (!terrain && !this.nameCells.size) throw new Error('まず名称の範囲を選択・ブラシ描画してください。');
-    const values = await this.host.dialog.open(terrain ? '地形を名称範囲に変換' : existing ? '名称範囲を更新' : '名称範囲を設定', [{ id: 'name', label: '名称', value: existing?.name ?? '' }, writingField(existing?.writing), ...rangeAppearanceFields(existing, this.host.document(), 'floorplan'), { id: 'size', label: 'フォントサイズ（4〜72）', type: 'number', value: String(existing?.fontSize ?? DEFAULT_FONT_SIZE.floorplan), min: MIN_FONT_SIZE.floorplan, max: 72 }]); if (!values) return;
-    if (!values.name.trim()) throw new Error('名称を入力してください。'); const before = editSnapshot(this.host.document(), this.activeId!), cells = terrain ? [...terrain.cells] : [...this.nameCells], label: NameRange = { ...rangeAppearanceValues(values, this.host.document(), 'floorplan'), writing: selectedWriting(values.writing), id: existing?.id ?? crypto.randomUUID(), name: values.name.trim(), cells, fontSize: Number(values.size), label: center(cells, plan.division) }; if (terrain) { plan.paint = {...plan.paint}; for (const at of cells) { delete plan.paint[at]; if (plan.stairs) delete plan.stairs[at]; } } plan.labels ??= []; if (existing) plan.labels[plan.labels.indexOf(existing)] = label; else plan.labels.push(label);
+    const cells = terrain ? [...terrain.cells] : [...this.nameCells], label = await editNameRange(this.host.dialog, 'floorplan', this.host.document().palettes.floorplan, cells, plan.division, existing, terrain ? '地形を名称範囲に変換' : existing ? '名称範囲を更新' : '名称範囲を設定'); if (!label) return;
+    const before = editSnapshot(this.host.document(), this.activeId!); label.label = nameRangeCenter(cells, plan.division, 'floorplan'); if (terrain) { plan.paint = {...plan.paint}; for (const at of cells) { delete plan.paint[at]; if (plan.stairs) delete plan.stairs[at]; } } plan.labels ??= []; if (existing) plan.labels[plan.labels.indexOf(existing)] = label; else plan.labels.push(label);
     this.nameCells.clear(); this.editingLabel = null; this.selection = { kind: 'label', id: label.id }; this.tool = 'select'; this.host.commit(before);
   }
   /** クリック操作を処理する。@param button ボタン @returns 操作完了 */
@@ -602,7 +602,8 @@ ${formatRoomArea(this.editingFloor.cells.length, plan.division)}`; this.button(a
     if (action === 'plan-make-name') { await this.makeName(); return; }
     if (object && 'fontSize' in object && !('origin' in object)) {
       if (action === 'plan-edit-range') { this.editingLabel = object.id; this.nameCells.clear(); this.tool = 'name'; this.host.notify('既存範囲を編集：四角形・ブラシで追加、Shiftで消去。変更は操作ごとに反映されます。'); this.host.refresh(); return; }
-      if (action === 'plan-label-name' || action === 'plan-label-font') { const font = action === 'plan-label-font', values = await this.host.dialog.open(font ? 'フォントサイズ' : '名称設定', [{ id: 'value', label: font ? 'フォントサイズ（4〜72）' : '名称', type: font ? 'number' : 'text', value: String(font ? object.fontSize : object.name), min: MIN_FONT_SIZE.floorplan, max: 72 }, ...(font ? [] : [writingField(object.writing), ...rangeAppearanceFields(object, this.host.document(), 'floorplan', 'value')])]); if (values) { const before = editSnapshot(this.host.document(), this.activeId!); if (font) object.fontSize = Number(values.value); else { object.name = values.value; object.subtitle = values.subtitle.trim(); object.writing = selectedWriting(values.writing); Object.assign(object, rangeAppearanceValues(values, this.host.document(), 'floorplan')); } this.host.commit(before); } return; }
+      if (action === 'plan-label-name') { const target = this.selectedNameRange(); if (!target) return; const edited = await editNameRange(this.host.dialog, 'floorplan', this.host.document().palettes.floorplan, target.cells, plan.division, target, '名称設定'); if (edited) { const before = editSnapshot(this.host.document(), this.activeId!); Object.assign(target, edited); this.host.commit(before); } return; }
+      if (action === 'plan-label-font') { const target = this.selectedNameRange(); if (!target) return; const size = await editNameRangeFont(this.host.dialog, 'floorplan', target); if (size !== null) { const before = editSnapshot(this.host.document(), this.activeId!); target.fontSize = size; this.host.commit(before); } return; }
     }
     if (action?.startsWith('plan-direction-') && this.connectionPreview) { this.connectionPreview.direction = action.slice(15) as Edge;  this.host.refresh(); return; }
     if (action === 'plan-connection-cancel') { this.connectionPreview = null; this.host.refresh(); return; }
@@ -1089,8 +1090,8 @@ ${formatRoomArea(this.editingFloor.cells.length, plan.division)}`; this.button(a
         const issue = object ? this.objectPlacementIssue(plan, candidate as PlanObject) ?? (objectOverlapsWall(plan, candidate as PlanObject) ? '壁・塀と重なるため配置できません。' : null) : placementError(landscape(plan), candidate as Facility); if (issue) throw new Error(issue);
         item.cells = candidate.cells; if (object) normalizeObject(object, plan.division); else recenterFacility(station!, plan.division);
       } else if (this.tool === 'name-brush') {
-        for (const value of cells) this.nameCells.add(value);
-        if (this.editingLabel) for (const label of plan.labels ?? []) if (label.id === this.editingLabel) { label.cells = [...this.nameCells]; label.label = center(label.cells, plan.division); }
+        updateNameRangeCells(this.nameCells, cells, false);
+        if (this.editingLabel) for (const label of plan.labels ?? []) if (label.id === this.editingLabel) applyNameRangeCells(label, this.nameCells, plan.division, 'floorplan');
       } else if (this.tool === 'site') { const site = new Set(plan.site); for (const value of cells) site.add(value); plan.site = [...site]; }
       else if (this.tool === 'walkable') { const walkable = new Set(plan.walkable), site = new Set(plan.site); for (const value of cells) { if (!site.has(value) || !supportsWalkable(plan, value)) throw new Error('通行可能域を設定できない下地が含まれています。'); walkable.add(value); } plan.walkable = [...walkable]; }
       else if (this.editingFloor) {
@@ -1138,7 +1139,7 @@ ${formatRoomArea(this.editingFloor.cells.length, plan.division)}`; this.button(a
         if (this.gesture!.erase) { if (selected.has(value) && plan.floors[value] === this.editingFloor.material) { delete plan.floors[value]; selected.delete(value); } }
         else if (site.has(value) && this.floorAllowedAt({ x, y }) && (plan.floors[value] === undefined || selected.has(value))) { plan.floors[value] = this.editingFloor.material; selected.add(value); this.floorEditCells.add(value); }
       }
-      else if (this.tool === 'name-brush') { if (this.gesture!.erase) this.nameCells.delete(value); else this.nameCells.add(value); }
+      else if (this.tool === 'name-brush') updateNameRangeCells(this.nameCells, [value], !!this.gesture!.erase);
       else if (this.tool === 'dig') { if (this.facility()!.floorplan!.site.includes(value)) site.add(value); else this.gesture!.skipped = true; }
       else if (this.tool === 'site') site.add(value); else if (this.tool === 'site-erase') site.delete(value);
       else if (this.tool === 'erase') {
@@ -1215,9 +1216,7 @@ ${formatRoomArea(this.editingFloor.cells.length, plan.division)}`; this.button(a
       } catch (error) { g.notice = (error as Error).message; }
     }
     else if (g.mode === 'name-range' || g.mode === 'stairs-range') { g.last = this.clampCell(at); }
-    else if (g.mode === 'name-resize' && g.label) { const label = this.selected(); if (label && 'fontSize' in label && !('origin' in label)) Object.assign(label, resizeNameRange(g.label, this.clampCell(at), plan.division)); }
-    else if (g.mode === 'name-move' && g.label) { const label = this.selected(); if (label && 'label' in label) { const current = this.clampCell(at); try { Object.assign(label, moveNameRange(g.label, { x: current.x - g.start.x, y: current.y - g.start.y }, plan, true)); g.notice = undefined; } catch (error) { g.notice = (error as Error).message; } } }
-    else if (g.mode === 'name-label' && g.label) { const label = this.selected(); if (label && 'label' in label) { const start = position(g.label.label, plan.division), current = this.clampCell(at), x = Math.max(0, Math.min(plan.cols * plan.division - .5, start.x + current.x - g.start.x)), y = Math.max(0, Math.min(plan.rows * plan.division - .5, start.y + current.y - g.start.y)); label.label = point(x, y, plan.division); } }
+    else if (g.label && (g.mode === 'name-resize' || g.mode === 'name-move' || g.mode === 'name-label')) { const label = this.selected(); if (label && 'label' in label && !('origin' in label)) { try { Object.assign(label, transformNameRange(g.label, g.mode === 'name-resize' ? 'resize' : g.mode === 'name-move' ? 'move' : 'label', this.clampCell(at), g.start, plan, 'floorplan')); g.notice = undefined; } catch (error) { g.notice = (error as Error).message; } } }
     else if (g.mode === 'connection-move') {
       const root = g.before.facilities.find(this.matchesActive.bind(this))!.floorplan!, original = root.connections!.find(this.matchesMovingConnection.bind(this))!;
       const snap = plan.division;
@@ -1295,12 +1294,11 @@ ${formatRoomArea(this.editingFloor.cells.length, plan.division)}`; this.button(a
     if (g.object && g.notice) { this.host.replace(g.before); this.host.refresh(); this.host.notify(g.notice, true); return; }
     if (g.mode === 'name-move' && g.notice) { this.host.replace(g.before); this.host.refresh(); throw new Error(g.notice); }
     if (g.mode === 'stairs-range') { plan.stairs ??= {}; for (const at of rectangle(g.start, this.clampCell(this.at(event)))) paintStairs({ paint: plan.paint, stairs: plan.stairs }, at, element<HTMLSelectElement>('#stairs-direction').value === 'vertical' ? 'vertical' : 'horizontal'); this.host.commit(g.before); return; }
-    if (g.mode === 'name-range') { for (const at of rectangle(g.start, this.clampCell(this.at(event)))) { if (g.erase) this.nameCells.delete(at); else this.nameCells.add(at); } }
+    if (g.mode === 'name-range') updateNameRangeCells(this.nameCells, rectangle(g.start, this.clampCell(this.at(event))), !!g.erase);
     if (g.mode === 'name-range' || g.mode === 'paint' && this.tool === 'name-brush') {
       if (this.editingLabel) {
         for (const label of plan.labels ?? []) if (label.id === this.editingLabel) {
-          if (this.nameCells.size) { label.cells = [...this.nameCells]; label.label = center(label.cells, plan.division); }
-          else this.host.notify('名称範囲をすべて消去することはできません。削除は対象の削除操作を使用してください。', true);
+          if (!applyNameRangeCells(label, this.nameCells, plan.division, 'floorplan')) this.host.notify('名称範囲をすべて消去することはできません。削除は対象の削除操作を使用してください。', true);
         }
         this.nameCells.clear(); this.host.commit(g.before, g.mode === 'paint' && this.partialBrush()); return;
       }

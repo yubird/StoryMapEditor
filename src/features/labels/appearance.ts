@@ -8,7 +8,7 @@ import { outline } from '../canvas/render.ts';
 
 export type RangeAppearance = Pick<NameRange, 'paletteId' | 'showRange' | 'fillColor' | 'translucent' | 'subtitle'>;
 /** 名称範囲の表示と名前付き色を選択する。@param label 現在の範囲 @param doc 文書 @param scope モード @param nameField 空欄時にパレット名を補う名称欄 @returns 入力欄 */
-export function rangeAppearanceFields(label: RangeAppearance | undefined, doc: MapDocument, scope: PaletteScope, nameField = 'name'): Field[] {
+export function rangeAppearanceFields(label: RangeAppearance | undefined, doc: Pick<MapDocument, 'palettes'>, scope: PaletteScope, nameField = 'name'): Field[] {
   return [
     subtitleField(label?.subtitle),
     { id: 'showRange', label: '範囲を常に表示', type: 'checkbox', value: String(label ? label.showRange ?? false : true) },
@@ -17,7 +17,7 @@ export function rangeAppearanceFields(label: RangeAppearance | undefined, doc: M
   ];
 }
 /** 選択パレットから範囲の表示設定を取得する。@param values 入力値 @param doc 文書 @param scope モード @returns 表示設定 */
-export function rangeAppearanceValues(values: Record<string, string>, doc: MapDocument, scope: PaletteScope): RangeAppearance {
+export function rangeAppearanceValues(values: Record<string, string>, doc: Pick<MapDocument, 'palettes'>, scope: PaletteScope): RangeAppearance {
   const entry = paletteColor(doc, scope, values.paletteId);
   return { subtitle: values.subtitle?.trim() ?? '', paletteId: entry.id, showRange: values.showRange === 'true', fillColor: entry.color, translucent: values.translucent === 'true' };
 }

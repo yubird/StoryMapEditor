@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import { createDocument, addFacility } from '../src/features/map/document.ts';
 import { createFloorplan } from '../src/features/floorplan/document.ts';
 import { makeObject } from '../src/features/placed-assets/objects.ts';
-import { applyPalette, editPalette, paletteJSON } from '../src/features/palette/palette.ts';
+import { applyPalette, editPalette, paletteJSON, replacePalette } from '../src/features/palette/palette.ts';
 import { parseMapModel } from '../src/features/persistence/files.ts';
 import { rectangle } from '../src/utils/grid.ts';
+import { encodePaletteSet, decodePaletteSet } from '../src/features/palette/file.ts';
 
 /** モード別の参照、全使用箇所への変更、上限、必須パレット検証と保存を検証する。@param なし @returns なし */
 function palettes(): void {
@@ -24,3 +25,24 @@ function palettes(): void {
   assert.throws(/** 不正参照を読む。@param なし @returns 文書 */ () => parseMapModel(JSON.stringify(invalid)), /パレット/);
 }
 test('名前付きパレットのモード分離・連動・20色・参照保存・必須パレット検証', palettes);
+
+test('作品の地域読込で40色上限を指定できる', /** 地域用の40色と旧上限を検証する。@param なし @returns なし */ () => {
+  const doc = createDocument(16, 16);
+  for (let i = 1; i < 40; i++) doc.palettes.map.push({ id: `color${i}`, name: `色${i}`, color: '#123456' });
+  const saved = paletteJSON(doc); assert.equal(parseMapModel(saved, 40).palettes.map.length, 40);
+  replacePalette(doc, 'map', doc.palettes.map, 40);
+  assert.throws(/** 標準色の変更を試す。@param なし @returns 色ID */ () => editPalette(doc, 'map', { name: '標準色', color: '#123456' }, 'standard', 40), /変更/);
+  assert.equal(doc.palettes.map[0].color, '#86ab70');
+  editPalette(doc, 'map', { name: '変更後', color: '#abcdef' }, 'color39', 40); assert.equal(doc.palettes.map[39].name, '変更後');
+  assert.throws(/** 40色を超えて追加する。@param なし @returns 色ID */ () => editPalette(doc, 'map', { name: '追加', color: '#123456' }, undefined, 40), /40/);
+  assert.throws(/** 旧上限で読み込む。@param なし @returns 文書 */ () => parseMapModel(saved), /20/);
+  doc.palettes.map.push({ id: 'over', name: '超過', color: '#123456' });
+  assert.throws(/** 作品の上限を超えて読み込む。@param なし @returns 文書 */ () => parseMapModel(paletteJSON(doc), 40), /40/);
+});
+
+test('40色のパレットファイルを往復する', /** 色の上限と書き出しを確認する。@param なし @returns 完了 */ async () => {
+  const doc = createDocument(16, 16);
+  for (let i = 1; i < 40; i++) doc.palettes.map.push({ id: `color${i}`, name: `色${i}`, color: '#123456' });
+  const blob = encodePaletteSet(doc.palettes, 40); assert.deepEqual(await decodePaletteSet(blob, 40), doc.palettes);
+  await assert.rejects(decodePaletteSet(blob), /20/);
+});
