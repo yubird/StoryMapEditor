@@ -36,3 +36,4 @@ export function blankFillBoundary(view: Partial<TrackSurface> & { paint: Partial
   function blocked(at: CellKey): boolean { return view.paint[at] !== undefined || view.tracks[at] !== undefined || !!view.trackLines?.length && hasTrackCell({ ...view, cols: view.cols ?? 0, rows: view.rows ?? 0, division: view.division ?? 4 }, at) || occupied.has(at); }
   return blocked;
 }
+export { floorplanFill } from './floorplan-fill.ts';

@@ -74,6 +74,7 @@ files:
         items:
           name: {type: string, required: true, description: 層の呼び名。長さ・重複の制約は未決定}
           type: {type: string, required: true, values: [integer, string]}
+          optional: {type: boolean, required: 第2・3層で必須, description: コメント入力を省略可能か。第1層には指定しない。任意層より下位はすべて任意}
       indexes:
         required: true
         description: 索引の配置・範囲は仮案。使用箇所索引は未設計。

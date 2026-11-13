@@ -37,8 +37,7 @@ export class PaletteEditor {
     const heading = document.createElement('h2'); heading.textContent = `カラーパレット — ${this.scopeName(scope)}`;
     heading.id = 'palette-editor-title';
     const header = document.createElement('div'); header.className = 'palette-window-header';
-    const close = document.createElement('button'); close.type = 'button'; close.textContent = '×'; close.setAttribute('aria-label', 'カラーパレットを閉じる'); close.addEventListener('click', this.cancel.bind(this));
-    header.append(heading, close); header.addEventListener('pointerdown', this.startDrag.bind(this)); header.addEventListener('pointermove', this.moveDrag.bind(this)); header.addEventListener('pointerup', this.endDrag.bind(this)); header.addEventListener('pointercancel', this.endDrag.bind(this));
+    header.append(heading); header.addEventListener('pointerdown', this.startDrag.bind(this)); header.addEventListener('pointermove', this.moveDrag.bind(this)); header.addEventListener('pointerup', this.endDrag.bind(this)); header.addEventListener('pointercancel', this.endDrag.bind(this));
     const tabs = document.createElement('div'); tabs.className = 'palette-tabs'; tabs.setAttribute('role', 'tablist'); tabs.setAttribute('aria-label', 'パレットのモード');
     const modes: [EditorScope, string][] = world ? [['world', 'ワールド'], ['map', '地域'], ['floorplan', '間取り']] : [['map', '地域'], ['floorplan', '間取り']];
     for (const [mode, label] of modes) {

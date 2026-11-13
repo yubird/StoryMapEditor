@@ -22,6 +22,16 @@ export function decorateTools(): void {
     button.dataset.tooltip = command.name; button.dataset.tooltipDetail = command.shortcut; button.classList.add('icon-tool'); tooltip.attach(button);
   }
   decorateToolPalette(document);
+  decorateHeaderTools(document.querySelector('.shell .header')!);
+}
+
+/** 画面上部の共通操作をアイコンと説明付きにする。@param root 対象ヘッダー @returns なし */
+export function decorateHeaderTools(root: ParentNode): void {
+  const tooltip = sharedTooltip ??= new ToolTooltip();
+  for (const [selector, icon] of [['[data-action=palette], [data-world-command=palette]', 'palette'], ['[data-action=scenario-settings], [data-world-command=scenario]', 'book'], ['[data-action=comments-list], [data-world-command=comments-list]', 'message']]) {
+    const button = root.querySelector<HTMLButtonElement>(selector); if (!button || button.dataset.iconReady) continue;
+    const name = button.textContent!.trim(); button.dataset.icon = icon; button.dataset.iconReady = 'true'; button.dataset.tooltip = name; button.setAttribute('aria-label', name); button.innerHTML = assets[`../assets/tabler/${icon}.svg`]; button.classList.add('icon-tool'); tooltip.attach(button);
+  }
 }
 
 /** 地域・間取り・ワールドのツールを共通アイコンと説明にする。@param root ツールを含む画面 @returns なし */

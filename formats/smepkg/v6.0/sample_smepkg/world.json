@@ -47,7 +47,8 @@
     },
     {
       "name": "話",
-      "type": "integer"
+      "type": "integer",
+      "optional": false
     }
   ],
   "indexes": {

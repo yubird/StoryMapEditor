@@ -1,7 +1,7 @@
+import { WORLD_MAX, WORLD_MIN, WORLD_STANDARD_MAX } from '../../modes/world/config.ts';
+
 export interface WorldDocument { name: string; cols: number; rows: number; cellKilometers: 2 | 4 | 8 | 16; wideWorldApproved: boolean; north: 'top' | 'right' | 'bottom' | 'left' }
-export const WORLD_MIN = 64;
-export const WORLD_STANDARD_MAX = 2048;
-export const WORLD_MAX = 4096;
+export { WORLD_MAX, WORLD_MIN, WORLD_STANDARD_MAX };
 
 /** ワールド作成時の入力を検証する。@param name 作品名 @param cols 列数 @param rows 行数 @param kilometers 縮尺 @param wide 広域承認 @returns 問題、なければ空文字 */
 export function worldCreationError(name: string, cols: number, rows: number, kilometers: number, wide: boolean): string {

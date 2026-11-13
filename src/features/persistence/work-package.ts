@@ -11,8 +11,6 @@ import type { PaletteColor } from '../palette/palette.ts';
 import { worldState } from '../world/editing.ts';
 import type { WorldDocument } from '../world/model.ts';
 import type { CellKey, Paint } from '../../models/map.ts';
-import { parseTrackLines, validateTrackLines } from '../track/persistence.ts';
-import { parseTunnels } from '../tunnel/persistence.ts';
 import { readRangeAppearance } from '../labels/appearance.ts';
 import { readWriting } from '../labels/writing.ts';
 import { MAP_MIN_SIZE, MAP_MAX_SIZE } from '../map/limits.ts';
@@ -23,7 +21,15 @@ import type { MapDocument } from '../../models/map.ts';
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const decoder = new TextDecoder('utf-8', { fatal: true });
 /** 開発中の作品パッケージが読み書きする形式番号。 */
-export const WORK_FORMAT = { formatVersion: 6, subsetVersion: 0 } as const;
+export const WORK_FORMAT = { formatVersion: 6, subsetVersion: 1 } as const;
+
+/** ワールドの任意表示位置を検証する。@param value 保存値 @returns 有効な表示位置または未設定 */
+function worldViewport(value: unknown): import('../../models/map.ts').MapViewport | undefined {
+  if (value === undefined) return undefined;
+  const data = object(value), { zoom, left, top } = data;
+  if (typeof zoom !== 'number' || !Number.isFinite(zoom) || zoom < .05 / 16 || zoom > 4 || typeof left !== 'number' || !Number.isFinite(left) || left < 0 || left > Number.MAX_SAFE_INTEGER || typeof top !== 'number' || !Number.isFinite(top) || top < 0 || top > Number.MAX_SAFE_INTEGER) throw new Error('ワールドの表示位置が不正です。');
+  return { zoom, left, top };
+}
 
 /** 地域ポイントの表示設定を作品形式に変換する。@param region 編集中の地域 @returns 保存データ */
 function savedRegionPoint(region: WorldRegion): Record<string, unknown> {
@@ -40,7 +46,7 @@ export async function encodeNewWork(state: WorldState, savedTimestamp: string): 
   parseLandmarks(state.landmarks, info.cols, info.rows, new Set(palette.map(/** 色IDを取り出す。@param entry 色 @returns ID */ entry => entry.id)));
   const drawing = state.drawing, documents: Record<string, unknown> = {
     'manifest.json': { fileInfo: { format: { ...WORK_FORMAT }, savedTimestamp }, regions: [] },
-    'world.json': { worldInfo: info, drawingData: { paint: drawing.paint, trackLines: drawing.trackLines ?? [], tunnels: drawing.tunnels ?? [], labels: drawing.labels, regionPoints: [], landmarks: state.landmarks }, scenarioLayers: state.scenarioLayers, indexes: { furnitureNames: {} } },
+    'world.json': { worldInfo: info, ...(state.viewport === undefined ? {} : { viewport: worldViewport(state.viewport) }), drawingData: { paint: drawing.paint, labels: drawing.labels, regionPoints: [], landmarks: state.landmarks }, scenarioLayers: state.scenarioLayers, indexes: { furnitureNames: {} } },
     'palettes.json': { world: state.palette, ...defaultPalettes() },
     'comments.json': state.commentData
   };
@@ -88,7 +94,7 @@ export class WorkPackage {
   static async open(file: Blob): Promise<WorkPackage> {
     const zip = await PackageZip.open(file), manifest = object(await readJson(zip, 'manifest.json')), fileInfo = object(manifest.fileInfo);
     const format = readPackageFormat(fileInfo.format), timestamp = fileInfo.savedTimestamp;
-    if (format.formatVersion !== WORK_FORMAT.formatVersion || format.subsetVersion !== WORK_FORMAT.subsetVersion) throw new Error('対応していない作品の保存形式です。');
+    if (format.formatVersion !== WORK_FORMAT.formatVersion || ![0, 1].includes(format.subsetVersion)) throw new Error('対応していない作品の保存形式です。');
     if (typeof timestamp !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(timestamp) || !Number.isFinite(Date.parse(timestamp)) || new Date(timestamp).toISOString() !== timestamp.replace(/Z$/, timestamp.includes('.') ? 'Z' : '.000Z')) throw new Error('作品の保存日時が不正です。');
     if (!Array.isArray(manifest.regions)) throw new Error('地域目録が不正です。');
     const expected = new Set(['manifest.json', 'world.json', 'palettes.json', 'comments.json']), floorplans = new Map<string, readonly string[]>(), planIds = new Set<string>();
@@ -105,6 +111,8 @@ export class WorkPackage {
     const names = zip.names();
     if (names.length !== expected.size || names.some(/** 想定外の項目を調べる。@param name ファイル名 @returns 目録外ならtrue */ name => !expected.has(name))) throw new Error('作品パッケージのファイル一覧が不正です。');
     const world = object(await readJson(zip, 'world.json')), info = object(world.worldInfo), drawing = object(world.drawingData);
+    if (format.subsetVersion === 0 && world.viewport !== undefined) throw new Error('対応していない作品の表示位置です。');
+    worldViewport(world.viewport);
     if (typeof info.name !== 'string' || typeof info.cols !== 'number' || typeof info.rows !== 'number' || typeof info.cellKilometers !== 'number' || typeof info.wideWorldApproved !== 'boolean' || worldCreationError(info.name, info.cols, info.rows, info.cellKilometers, info.wideWorldApproved) || !['top', 'right', 'bottom', 'left'].includes(String(info.north))) throw new Error('ワールドの設定が不正です。');
     const regions = parseWorldRegions(drawing.regionPoints, info.cols, info.rows);
     if (regions.length !== floorplans.size || regions.some(/** 目録にない地域を調べる。@param region 地域ポイント @returns 目録外ならtrue */ region => !floorplans.has(region.id))) throw new Error('地域ポイントと地域目録が一致しません。');
@@ -232,8 +240,9 @@ export class WorkPackage {
     for (const plan of plans) names[plan] = newNames[plan];
     if (state) {
       world.worldInfo = state.info;
+      if (state.viewport === undefined) delete world.viewport; else world.viewport = worldViewport(state.viewport);
       const drawing = object(world.drawingData);
-      Object.assign(drawing, { paint: state.drawing.paint, trackLines: state.drawing.trackLines ?? [], tunnels: state.drawing.tunnels ?? [], labels: state.drawing.labels, regionPoints: state.regions.map(savedRegionPoint), landmarks: state.landmarks });
+      delete drawing.trackLines; delete drawing.tunnels; Object.assign(drawing, { paint: state.drawing.paint, labels: state.drawing.labels, regionPoints: state.regions.map(savedRegionPoint), landmarks: state.landmarks });
       palettes.world = state.palette;
     }
     files.set('manifest.json', encoder.encode(JSON.stringify(manifest))); files.set('world.json', encoder.encode(JSON.stringify(world))); files.set('palettes.json', encoder.encode(JSON.stringify(palettes)));
@@ -279,8 +288,8 @@ export class WorkPackage {
     }
     manifest.regions = entries;
     if (commentsChanged) files.set('comments.json', encoder.encode(JSON.stringify(comments)));
-    world.worldInfo = state.info; world.scenarioLayers = state.scenarioLayers;
-    Object.assign(drawing, { paint: state.drawing.paint, trackLines: state.drawing.trackLines ?? [], tunnels: state.drawing.tunnels ?? [], labels: state.drawing.labels, regionPoints: state.regions.map(savedRegionPoint), landmarks: state.landmarks });
+    world.worldInfo = state.info; world.scenarioLayers = state.scenarioLayers; if (state.viewport === undefined) delete world.viewport; else world.viewport = worldViewport(state.viewport);
+    delete drawing.trackLines; delete drawing.tunnels; Object.assign(drawing, { paint: state.drawing.paint, labels: state.drawing.labels, regionPoints: state.regions.map(savedRegionPoint), landmarks: state.landmarks });
     palettes.world = state.palette;
     files.set('manifest.json', encoder.encode(JSON.stringify(manifest))); files.set('world.json', encoder.encode(JSON.stringify(world))); files.set('palettes.json', encoder.encode(JSON.stringify(palettes)));
     const blob = await createPackageZip(files), restored = await WorkPackage.open(blob);
@@ -293,13 +302,9 @@ export class WorkPackage {
     const state = worldState(this.world.worldInfo as unknown as WorldDocument), raw = object(this.world.drawingData), paint = object(raw.paint);
     for (const [key, value] of Object.entries(paint)) {
       const match = /^(0|[1-9]\d*),(0|[1-9]\d*)$/.exec(key);
-      if (!match || Number(match[1]) >= state.info.cols || Number(match[2]) >= state.info.rows || typeof value !== 'string' || !['road', 'street', 'water', 'forest', 'earth', 'gravel'].includes(value)) throw new Error('ワールドの地形が不正です。');
+      if (!match || Number(match[1]) >= state.info.cols || Number(match[2]) >= state.info.rows || typeof value !== 'string' || !['water', 'forest', 'earth', 'gravel'].includes(value)) throw new Error('ワールドの地形が不正です。');
       state.drawing.paint[key as CellKey] = value as Paint;
     }
-    state.drawing.trackLines = parseTrackLines(raw.trackLines, state.drawing);
-    validateTrackLines(state.drawing);
-    if (!Array.isArray(raw.tunnels)) throw new Error('隧道一覧が不正です。');
-    state.drawing.tunnels = parseTunnels(raw.tunnels, state.drawing);
     if (!Array.isArray(raw.labels)) throw new Error('名称範囲一覧が不正です。');
     const ids = new Set<string>();
     for (const item of raw.labels) {
@@ -317,7 +322,7 @@ export class WorkPackage {
       if (appearance.paletteId && !this.palette.some(/** 色参照を確認する。@param entry 色 @returns 一致するか */ entry => entry.id === appearance.paletteId)) throw new Error('名称範囲のパレット参照が不正です。');
       ids.add(label.id); state.drawing.labels.push({ ...appearance, ...readWriting(label.writing), id: label.id, name: label.name, cells: [...cells], label: { X: position.X as number, Y: position.Y as number, SX: 0, SY: 0 }, fontSize: label.fontSize });
     }
-    state.scenarioLayers = structuredClone(this.world.scenarioLayers as ScenarioLayer[]); state.commentData = structuredClone(this.commentData);
+    state.scenarioLayers = structuredClone(this.world.scenarioLayers as ScenarioLayer[]); state.commentData = structuredClone(this.commentData); const viewport = worldViewport(this.world.viewport); if (viewport) state.viewport = viewport;
     state.palette = structuredClone(this.palette); state.landmarks = structuredClone(this.landmarks); state.regions = structuredClone(this.regions);
     return state;
   }

@@ -1,5 +1,5 @@
 /** Scenarioの一層を表す。 */
-export interface ScenarioLayer { name: string; type: 'integer' | 'string' }
+export interface ScenarioLayer { name: string; type: 'integer' | 'string'; optional?: boolean }
 /** Scenarioツリーの項目を表す。 */
 export interface ScenarioItem { id: string; parentId: string | null; value: number | string; order: number }
 /** コメントの保存先座標を表す。 */
@@ -56,7 +56,8 @@ export function parseCommentData(layersValue: unknown, dataValue: unknown, regio
   function record(value: unknown): Record<string, unknown> { if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('コメントまたはScenarioが不正です。'); return value as Record<string, unknown>; }
   const fail = 'コメントまたはScenarioが不正です。';
   if (!Array.isArray(layersValue) || layersValue.length > 3) throw new Error(fail);
-  const layers = layersValue.map(/** 層の名称と型を確認する。@param value 保存値 @returns 層 */ value => { const layer = record(value); if (typeof layer.name !== 'string' || !layer.name.trim() || layer.name.length > 300 || (layer.type !== 'integer' && layer.type !== 'string')) throw new Error(fail); return { name: layer.name, type: layer.type } as ScenarioLayer; });
+  const layers = layersValue.map(/** 層の名称と型を確認する。@param value 保存値 @param index 層番号 @returns 層 */ (value, index) => { const layer = record(value); if (typeof layer.name !== 'string' || !layer.name.trim() || layer.name.length > 300 || (layer.type !== 'integer' && layer.type !== 'string') || (index === 0 ? layer.optional !== undefined : typeof layer.optional !== 'boolean')) throw new Error(fail); return { name: layer.name, type: layer.type, ...(index === 0 ? {} : { optional: layer.optional as boolean }) } as ScenarioLayer; });
+  if (layers[0]?.optional || layers.some(/** 任意層の後の必須層を確認する。@param layer 層 @param index 層番号 @returns 不正か */ (layer, index) => index > 0 && !!layers[index - 1].optional && !layer.optional)) throw new Error(fail);
   const raw = record(dataValue); if (!Array.isArray(raw.scenarioItems) || !Array.isArray(raw.comments)) throw new Error(fail);
   const pattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
   const items = new Map<string, ScenarioItem>();

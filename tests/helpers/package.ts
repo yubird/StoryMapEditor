@@ -1,4 +1,7 @@
 import { PackageStore } from '../../src/features/persistence/package-store.ts';
+import { PackageZip } from '../../src/features/persistence/package-zip.ts';
+import { readPackageFormat } from '../../src/features/persistence/package-format.ts';
+import { WorkPackage } from '../../src/features/persistence/work-package.ts';
 import { packageMapDocument, loadPackageFloorplan } from '../../src/features/persistence/package-file.ts';
 import { createDocument, addFacility } from '../../src/features/map/document.ts';
 import { createFloorplan } from '../../src/features/floorplan/document.ts';
@@ -20,12 +23,22 @@ export function packageFixture(): MapDocument {
   doc.objectNames.furniture = ['机', '棚']; return doc;
 }
 
-/** 全階を含むパッケージを比較用モデルに復元する。@param blob 保存パッケージ @returns 復元した編集モデル */
+/** 全階を含むパッケージ（v6.0作品またはv5.1地域）を比較用モデルに復元する。@param blob 保存パッケージ @returns 復元した編集モデル */
 export async function readPackageModel(blob: Blob): Promise<MapDocument> {
-  const store = await PackageStore.open(blob);
-  const doc = packageMapDocument(store);
+  const zip = await PackageZip.open(blob);
+  const manifest = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await zip.read('manifest.json')));
+  const format = readPackageFormat(manifest?.fileInfo?.format);
+  let doc: MapDocument, store: PackageStore, maxPaletteColors: 20 | 40 = 20;
+  if (format.formatVersion === 6) {
+    const work = await WorkPackage.open(blob);
+    const loaded = await work.loadRegion(work.regions[0].id);
+    doc = loaded.document; store = loaded.store; maxPaletteColors = 40;
+  } else {
+    store = await PackageStore.open(blob);
+    doc = packageMapDocument(store);
+  }
   for (const facility of doc.facilities) if (facility.floorplanId) {
-    facility.floorplan = await loadPackageFloorplan(doc, facility, store);
+    facility.floorplan = await loadPackageFloorplan(doc, facility, store, false, maxPaletteColors);
     delete facility.floorplanId; delete facility.floorplanFurnitureNames;
   }
   return doc;

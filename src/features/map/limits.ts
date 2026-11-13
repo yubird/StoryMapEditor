@@ -1,8 +1,1 @@
-/** 地域マップの基準セル寸法（m）。 */
-export const MAP_CELL_METERS = 8;
-/** 地域マップの基準行列数の下限。 */
-export const MAP_MIN_SIZE = 16;
-/** 地域マップの基準行列数の上限。間取りの上限とは独立。 */
-export const MAP_MAX_SIZE = 2048;
-/** 新規地域マップの基準行列数。 */
-export const MAP_INITIAL_SIZE = 128;
+export { MAP_CELL_METERS, MAP_INITIAL_SIZE, MAP_MAX_SIZE, MAP_MIN_SIZE } from '../../modes/region/config.ts';

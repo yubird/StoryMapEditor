@@ -1,15 +1,13 @@
 import type { CommentData, ScenarioLayer } from '../comments/model.ts';
-import type { CellKey, Edge, MapDrawing, Paint } from '../../models/map.ts';
+import type { CellKey, Edge, MapDrawing, MapViewport, Paint } from '../../models/map.ts';
 import { cell, key } from '../../utils/grid.ts';
-import { shiftTrackLines } from '../track/geometry.ts';
-import { shiftTunnels } from '../tunnel/grid.ts';
 import type { WorldLandmark } from './landmarks.ts';
 import type { WorldRegion } from './regions.ts';
 import { defaultWorldPalette } from './palette.ts';
 import type { PaletteColor } from '../palette/palette.ts';
 import { WORLD_MAX, WORLD_STANDARD_MAX, type WorldDocument } from './model.ts';
 
-export interface WorldState { info: WorldDocument; drawing: MapDrawing; landmarks: WorldLandmark[]; regions: WorldRegion[]; palette: PaletteColor[]; scenarioLayers: ScenarioLayer[]; commentData: CommentData }
+export interface WorldState { info: WorldDocument; drawing: MapDrawing; landmarks: WorldLandmark[]; regions: WorldRegion[]; palette: PaletteColor[]; scenarioLayers: ScenarioLayer[]; commentData: CommentData; viewport?: MapViewport }
 
 /** 設定から空のワールド編集モデルを作る。@param info 作成設定 @returns 編集モデル */
 export function worldState(info: WorldDocument): WorldState {
@@ -23,7 +21,7 @@ export function needsWideApproval(state: WorldState, edge: Edge, count: number):
   return size > WORLD_STANDARD_MAX && !state.info.wideWorldApproved;
 }
 
-/** 端に空白セルを追加し、既存の地形・軌道・隧道・名称を追従させる。@param state ワールド @param edge 追加辺 @param count 追加数 @param approved 今回の広域承認 @returns なし */
+/** 端に空白セルを追加し、既存の地形・名称を追従させる。@param state ワールド @param edge 追加辺 @param count 追加数 @param approved 今回の広域承認 @returns なし */
 export function extendWorld(state: WorldState, edge: Edge, count: number, approved = false): void {
   if (needsWideApproval(state, edge, count) && !approved) throw new Error('広域ワールドの承認が必要です。');
   const horizontal = edge === 'left' || edge === 'right', field = horizontal ? 'cols' : 'rows', axis = horizontal ? 'x' : 'y', pointAxis = horizontal ? 'X' : 'Y';
@@ -31,7 +29,6 @@ export function extendWorld(state: WorldState, edge: Edge, count: number, approv
     const paint: Partial<Record<CellKey, Paint>> = {};
     for (const [at, material] of Object.entries(state.drawing.paint)) { const p = cell(at as CellKey); p[axis] += count; paint[key(p.x, p.y)] = material; }
     state.drawing.paint = paint;
-    shiftTrackLines(state.drawing, axis, 0, count); shiftTunnels(state.drawing, axis, 0, count);
     for (const comment of state.commentData.comments) if (comment.commentTarget === 'world') comment.position[pointAxis] += count;
     for (const landmark of state.landmarks) landmark.position[pointAxis] += count;
     for (const region of state.regions) region.position[pointAxis] += count;

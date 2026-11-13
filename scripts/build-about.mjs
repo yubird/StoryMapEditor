@@ -1,12 +1,14 @@
 import { mkdir, writeFile } from 'node:fs/promises';
-import { createDocument } from '../src/features/map/document.ts';
-import { encodePackage } from '../src/features/persistence/package-file.ts';
-import { PackageStore } from '../src/features/persistence/package-store.ts';
+import { PackageZip } from '../src/features/persistence/package-zip.ts';
+import { encodeNewWork } from '../src/features/persistence/work-package.ts';
+import { worldState } from '../src/features/world/editing.ts';
+import { WORLD_MIN } from '../src/features/world/model.ts';
 
 /** 現在の読み書き処理で扱う保存形式番号をAbout用の同梱情報へ出力する。@param なし @returns 出力完了 */
 async function buildAbout() {
-  const store = await PackageStore.open(await encodePackage(createDocument(), new Map()));
-  const { fileInfo: { format } } = store.manifest;
+  const state = worldState({ name: 'about', cols: WORLD_MIN, rows: WORLD_MIN, cellKilometers: 2, wideWorldApproved: false, north: 'top' });
+  const zip = await PackageZip.open(await encodeNewWork(state, new Date().toISOString()));
+  const { fileInfo: { format } } = JSON.parse(new TextDecoder().decode(await zip.read('manifest.json')));
   await mkdir(new URL('../dist/', import.meta.url), { recursive: true });
   await writeFile(new URL('../dist/about.json', import.meta.url), `${JSON.stringify({ dataFormat: format }, null, 2)}\n`);
 }

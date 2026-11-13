@@ -1,4 +1,5 @@
 import { editComment, type CommentData, type WorkComment } from './model.ts';
+import type { CommentListAction } from './list.ts';
 
 /** 指定したScenarioへの経路を返す。@param data コメントデータ @param id 項目ID @returns 上位からの値 */
 export function scenarioPath(data: CommentData, id: string): (string | number)[] {
@@ -28,4 +29,28 @@ export function retainCommentOrder(previous: CommentData | undefined, restored: 
   if (!previous || !restored) return;
   for (const item of restored.scenarioItems) { const old = previous.scenarioItems.find(/** 同じ項目を探す。@param entry 項目 @returns 一致か */ entry => entry.id === item.id); if (old) item.order = old.order; }
   for (const item of restored.comments) { const old = previous.comments.find(/** 同じコメントを探す。@param entry コメント @returns 一致か */ entry => entry.commentId === item.commentId); if (old) item.order = old.order; }
+}
+/** 右ペインのコメントメモを最大2行・各行1行省略で表示する要素を返す。@param memo メモ本文 @returns 表示要素、空ならnull */
+export function commentPreviewElement(memo: string): HTMLSpanElement | null {
+  const trimmed = memo.trim();
+  if (!trimmed) return null;
+  const preview = document.createElement('span');
+  preview.className = 'world-comment-preview';
+  for (const line of trimmed.split(/\r?\n/).slice(0, 2)) {
+    const row = document.createElement('span');
+    row.className = 'world-comment-preview-line';
+    row.textContent = line;
+    preview.append(row);
+  }
+  return preview;
+}
+
+/** 同じ親の項目またはコメントを並べ替える。@param data コメント一覧 @param action 操作 @returns 変更したか */
+export function reorderCommentList(data: CommentData, action: CommentListAction): boolean {
+  const item = data.scenarioItems.find(/** 移動対象を探す。@param item 項目 @returns 一致か */ item => item.id === action.id), target = data.scenarioItems.find(/** 移動先を探す。@param item 項目 @returns 一致か */ item => item.id === action.target);
+  const comment = data.comments.find(/** 移動対象を探す。@param item コメント @returns 一致か */ item => item.commentId === action.id), destination = data.comments.find(/** 移動先を探す。@param item コメント @returns 一致か */ item => item.commentId === action.target);
+  const entries: ({ order: number; id?: string; commentId?: string })[] | null = item && target && item.parentId === target.parentId ? data.scenarioItems.filter(/** 兄弟を選ぶ。@param entry 項目 @returns 兄弟か */ entry => entry.parentId === item.parentId) : comment && destination && comment.scenarioItemId === destination.scenarioItemId ? data.comments.filter(/** 同じ項目を選ぶ。@param entry コメント @returns 同じか */ entry => entry.scenarioItemId === comment.scenarioItemId) : null;
+  if (!entries || action.id === action.target) return false; entries.sort(/** 順番を取る。@param a 項目 @param b 項目 @returns 順序 */ (a,b) => a.order-b.order);
+  const from = entries.findIndex(/** 移動元を探す。@param entry 項目 @returns 一致か */ entry => ('id' in entry ? entry.id : entry.commentId) === action.id), to = entries.findIndex(/** 移動先を探す。@param entry 項目 @returns 一致か */ entry => ('id' in entry ? entry.id : entry.commentId) === action.target);
+  entries.splice(to,0,entries.splice(from,1)[0]); entries.forEach(/** 順番を確定する。@param entry 項目 @param index 順番 @returns なし */ (entry,index) => { entry.order=index; }); return true;
 }

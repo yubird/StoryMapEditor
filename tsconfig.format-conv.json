@@ -6,5 +6,5 @@
     "outDir": "dist-format-conv/code", "rootDir": "src",
     "types": ["node", "vite/client"]
   },
-  "include": ["src/format-conv/desktop", "src/app/env.d.ts"]
+  "include": ["src/tools/format-conv/desktop", "src/app/env.d.ts"]
 }

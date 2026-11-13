@@ -1,14 +1,50 @@
-import { crc32, inflateRawSync } from 'node:zlib';
+import { crc32, deflateSync, inflateRawSync } from 'node:zlib';
 import { splitPackage, joinPackage } from '../../src/features/persistence/package-schema.ts';
 import { paletteJSON } from '../../src/features/palette/palette.ts';
 import type { MapDocument } from '../../src/models/map.ts';
 
-/** UI試験の編集モデルJSONを標準ZIPパッケージへ格納する。@param source 編集モデルJSON @returns パッケージのバイト列 */
+const TEST_REGION_ID = '20000000-0000-4000-8000-000000000001';
+
+/** 指定寸法の単色PNGバイト列を同期生成する。@param width 横幅 @param height 縦幅 @returns PNGバイト列 */
+function solidPng(width: number, height: number): Buffer {
+  /** PNGチャンクを作成する。@param type 種別 @param data 本体 @returns チャンク */
+  function chunk(type: string, data: Buffer): Buffer {
+    const body = Buffer.concat([Buffer.from(type), data]), out = Buffer.alloc(12 + data.length);
+    out.writeUInt32BE(data.length, 0); body.copy(out, 4); out.writeUInt32BE(crc32(body) >>> 0, 8 + data.length); return out;
+  }
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(width, 0); ihdr.writeUInt32BE(height, 4); ihdr[8] = 8; ihdr[9] = 2;
+  const row = Buffer.alloc(1 + width * 3, 255); row[0] = 0;
+  const raw = Buffer.concat(Array.from({ length: height }, () => row));
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
+}
+
+/** UI試験の編集モデルJSONをv6.0作品ZIPパッケージへ格納する。@param source 編集モデルJSON @returns パッケージのバイト列 */
 export function encodeFixture(source: string | Uint8Array): Buffer {
-  const raw = JSON.parse(typeof source === 'string' ? source : Buffer.from(source).toString()), files = splitPackage(JSON.parse(paletteJSON(raw as MapDocument)), '2026-11-03T00:00:00Z');
+  const raw = JSON.parse(typeof source === 'string' ? source : Buffer.from(source).toString()) as MapDocument;
+  const files = splitPackage(JSON.parse(paletteJSON(raw)), '2026-11-03T00:00:00Z');
+  const regionManifest = files['manifest.json'] as { floorplans: string[]; furnitureNames: Record<string, string[]> };
+  const palettes = files['palettes.json'] as { map: unknown[]; floorplan: unknown[] };
+  const entries = new Map<string, Buffer>();
+  entries.set('manifest.json', Buffer.from(JSON.stringify({
+    fileInfo: { format: { formatVersion: 6, subsetVersion: 0 }, savedTimestamp: '2026-11-03T00:00:00Z' },
+    regions: [{ regionId: TEST_REGION_ID, floorplans: regionManifest.floorplans }],
+  })));
+  entries.set('world.json', Buffer.from(JSON.stringify({
+    worldInfo: { name: '試験ワールド', cols: 256, rows: 256, cellKilometers: 2, north: 'top', wideWorldApproved: false },
+    drawingData: { paint: {}, trackLines: [], tunnels: [], labels: [], regionPoints: [{ regionId: TEST_REGION_ID, position: { X: 2, Y: 2, SX: 0, SY: 0 } }], landmarks: [] },
+    scenarioLayers: [],
+    indexes: { furnitureNames: regionManifest.furnitureNames },
+  })));
+  entries.set('palettes.json', Buffer.from(JSON.stringify({ world: palettes.map, map: palettes.map, floorplan: palettes.floorplan })));
+  entries.set('comments.json', Buffer.from(JSON.stringify({ scenarioItems: [], comments: [] })));
+  entries.set(`regions/${TEST_REGION_ID}/region.json`, Buffer.from(JSON.stringify(files['region.json'])));
+  entries.set(`regions/${TEST_REGION_ID}/thumbnail.png`, solidPng(raw.cols, raw.rows));
+  for (const planId of regionManifest.floorplans) {
+    entries.set(`regions/${TEST_REGION_ID}/floorplans/${planId}.json`, Buffer.from(JSON.stringify(files[`floorplans/${planId}.json`])));
+  }
   const local: Buffer[] = [], directory: Buffer[] = []; let offset = 0, size = 0;
-  for (const [path, value] of Object.entries(files)) {
-    const name = Buffer.from(path), bytes = Buffer.from(JSON.stringify(value)), crc = crc32(bytes), header = Buffer.alloc(30 + name.length);
+  for (const [path, bytes] of entries) {
+    const name = Buffer.from(path), crc = crc32(bytes), header = Buffer.alloc(30 + name.length);
     header.writeUInt32LE(0x04034b50); header.writeUInt16LE(20, 4); header.writeUInt16LE(0x800, 6); header.writeUInt32LE(crc, 14); header.writeUInt32LE(bytes.length, 18); header.writeUInt32LE(bytes.length, 22); header.writeUInt16LE(name.length, 26); name.copy(header, 30);
     const record = Buffer.alloc(46 + name.length); record.writeUInt32LE(0x02014b50); record.writeUInt16LE(20, 4); record.writeUInt16LE(20, 6); record.writeUInt16LE(0x800, 8); record.writeUInt32LE(crc, 16); record.writeUInt32LE(bytes.length, 20); record.writeUInt32LE(bytes.length, 24); record.writeUInt16LE(name.length, 28); record.writeUInt32LE(offset, 42); name.copy(record, 46);
     local.push(header, bytes); directory.push(record); offset += header.length + bytes.length; size += record.length;
@@ -21,7 +57,7 @@ export function encodeFixture(source: string | Uint8Array): Buffer {
 export function decodeFixture(source: Uint8Array): Buffer {
   const bytes = Buffer.from(source), end = bytes.length - 22;
   if (end < 0 || bytes.readUInt32LE(end) !== 0x06054b50) throw new Error('ZIP終端が不正です。');
-  const files: Record<string, unknown> = {}; let cursor = bytes.readUInt32LE(end + 16);
+  const rawFiles: Record<string, Buffer> = {}; let cursor = bytes.readUInt32LE(end + 16);
   for (let i = 0; i < bytes.readUInt16LE(end + 10); i++) {
     if (bytes.readUInt32LE(cursor) !== 0x02014b50) throw new Error('ZIP目録が不正です。');
     const method = bytes.readUInt16LE(cursor + 10), length = bytes.readUInt32LE(cursor + 20), local = bytes.readUInt32LE(cursor + 42), nameLength = bytes.readUInt16LE(cursor + 28), name = bytes.subarray(cursor + 46, cursor + 46 + nameLength).toString();
@@ -29,7 +65,26 @@ export function decodeFixture(source: Uint8Array): Buffer {
     if (method !== 0 && method !== 8) throw new Error('ZIP圧縮方式が不正です。');
     const value = method === 8 ? inflateRawSync(packed) : packed;
     if (crc32(value) !== bytes.readUInt32LE(cursor + 16)) throw new Error('ZIP CRCが不正です。');
-    files[name] = JSON.parse(value.toString()); cursor += 46 + nameLength + bytes.readUInt16LE(cursor + 30) + bytes.readUInt16LE(cursor + 32);
+    rawFiles[name] = value; cursor += 46 + nameLength + bytes.readUInt16LE(cursor + 30) + bytes.readUInt16LE(cursor + 32);
   }
-  return Buffer.from(JSON.stringify(joinPackage(files)));
+  const manifest = JSON.parse(rawFiles['manifest.json'].toString()) as { fileInfo: { format: { formatVersion: number }; savedTimestamp: string }; regions?: { regionId: string; floorplans: string[] }[] };
+  if (manifest.fileInfo.format.formatVersion !== 6) {
+    const legacy: Record<string, unknown> = {};
+    for (const [name, value] of Object.entries(rawFiles)) if (name.endsWith('.json')) legacy[name] = JSON.parse(value.toString());
+    return Buffer.from(JSON.stringify(joinPackage(legacy)));
+  }
+  const regionEntry = manifest.regions![0], id = regionEntry.regionId;
+  const world = JSON.parse(rawFiles['world.json'].toString()) as { indexes: { furnitureNames: Record<string, string[]> } };
+  const palettes = JSON.parse(rawFiles['palettes.json'].toString()) as { map: unknown[]; floorplan: unknown[] };
+  const furnitureNames: Record<string, string[]> = {};
+  for (const planId of regionEntry.floorplans) furnitureNames[planId] = world.indexes.furnitureNames[planId] ?? [];
+  const regionFiles: Record<string, unknown> = {
+    'manifest.json': { fileInfo: { format: { formatVersion: 5, subsetVersion: 1 }, savedTimestamp: manifest.fileInfo.savedTimestamp }, region: 'region.json', palettes: 'palettes.json', floorplans: regionEntry.floorplans, furnitureNames },
+    'region.json': JSON.parse(rawFiles[`regions/${id}/region.json`].toString()),
+    'palettes.json': { map: palettes.map, floorplan: palettes.floorplan },
+  };
+  for (const planId of regionEntry.floorplans) {
+    regionFiles[`floorplans/${planId}.json`] = JSON.parse(rawFiles[`regions/${id}/floorplans/${planId}.json`].toString());
+  }
+  return Buffer.from(JSON.stringify(joinPackage(regionFiles)));
 }

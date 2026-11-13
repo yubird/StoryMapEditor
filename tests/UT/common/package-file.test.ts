@@ -1,0 +1,94 @@
+import { parseFloorplan, restoreFloorplan } from '../../../src/features/floorplan/persistence.ts';
+import { test } from 'node:test';
+import { deepStrictEqual, strictEqual, rejects, throws } from 'node:assert/strict';
+import { createDocument, addFacility } from '../../../src/features/map/document.ts';
+import { createFloorplan } from '../../../src/features/floorplan/document.ts';
+import { encodePackage, packageFloorplanIds, packageMapDocument, loadPackageFloorplan, unloadPackageFloorplan } from '../../../src/features/persistence/package-file.ts';
+import { PackageStore } from '../../../src/features/persistence/package-store.ts';
+import { joinPackage } from '../../../src/features/persistence/package-schema.ts';
+import { parseMapModel } from '../../../src/features/persistence/files.ts';
+import { packageFixture } from '../../helpers/package.ts';
+import { normalizeFurnitureNames } from '../../../src/features/placed-assets/name-history.ts';
+import { replacePalette } from '../../../src/features/palette/palette.ts';
+import { createPackageZip } from '../../../src/features/persistence/package-zip.ts';
+
+test('パッケージの保存往復で間取り ID と施設の内容を維持する', /** 保存と再読み込みを検証する。@param なし @returns 検証完了 */ async () => {
+  const doc = createDocument(16, 16), facility = addFacility(doc, 2, 2); facility.floorplan = createFloorplan(doc, facility, true);
+  const id = '12345678-1234-4234-8234-123456789abc', store = await PackageStore.open(await encodePackage(doc, new Map([[facility.id, id]])));
+  strictEqual(packageFloorplanIds(store.region).get(facility.id), id);
+  const restored = parseMapModel(JSON.stringify(joinPackage(await store.allDocuments())));
+  deepStrictEqual(restored.facilities, doc.facilities);
+});
+
+test('地域だけを開き、一つの間取りを編集・保存・アンロードして再取得できる', /** 未表示の間取りを含む保存と解放を検証する。@param なし @returns 検証完了 */ async () => {
+  const source = await PackageStore.open(await encodePackage(packageFixture(), new Map())), doc = packageMapDocument(source), ids = packageFloorplanIds(source.region);
+  for (const facility of doc.facilities) strictEqual(facility.floorplan, undefined);
+  const facility = doc.facilities[0]; facility.floorplan = await loadPackageFloorplan(doc, facility, source);
+  strictEqual(doc.facilities[1].floorplan, undefined);
+  facility.floorplan.objects[0].name = '改名した机'; normalizeFurnitureNames(doc);
+  const next = await PackageStore.open(await encodePackage(doc, ids, source)), reloaded = packageMapDocument(next);
+  deepStrictEqual(reloaded.objectNames.furniture, ['棚', '改名した机']);
+  strictEqual(packageFloorplanIds(next.region).get(facility.id), ids.get(facility.id));
+  unloadPackageFloorplan(facility); strictEqual(facility.floorplan, undefined);
+  facility.floorplan = await loadPackageFloorplan(doc, facility, next); strictEqual(facility.floorplan.objects[0].name, '改名した机');
+  const other = reloaded.facilities[1]; other.floorplan = await loadPackageFloorplan(reloaded, other, next);
+  strictEqual(other.floorplan.objects[0].name, '棚'); strictEqual(other.floorplan.objects[0].color, '#123456');
+  facility.floorplan.objects = []; normalizeFurnitureNames(doc); deepStrictEqual(doc.objectNames.furniture, ['棚']);
+});
+
+test('未表示の間取りのパレット削除と新規作成・削除・Undo用保存元を扱う', /** 参照とパレットの変更を検証する。@param なし @returns 検証完了 */ async () => {
+  const source = await PackageStore.open(await encodePackage(packageFixture(), new Map())), doc = packageMapDocument(source), ids = packageFloorplanIds(source.region);
+  replacePalette(doc, 'floorplan', [doc.palettes.floorplan[0]]);
+  const removed = doc.facilities.pop()!, sources = new Map<string, PackageStore>(); for (const id of ids.values()) sources.set(id, source);
+  const added = addFacility(doc, 12, 12); added.floorplan = createFloorplan(doc, added, false); added.floorplan.entrances = [];
+  const saved = await PackageStore.open(await encodePackage(doc, ids, sources));
+  strictEqual(packageFloorplanIds(saved.region).has(removed.id), false);
+  strictEqual(packageFloorplanIds(saved.region).has(added.id), true);
+  const loaded = packageMapDocument(saved), plan = await loadPackageFloorplan(loaded, loaded.facilities[0], saved);
+  strictEqual(plan.objects[0].paletteId, doc.palettes.floorplan[0].id); strictEqual(plan.objects[0].color, doc.palettes.floorplan[0].color);
+  // 保存後に削除をUndoした場合も、旧保存元から戻せる。
+  for (const id of packageFloorplanIds(saved.region).values()) sources.set(id, saved);
+  doc.facilities.push(removed);
+  const restored = await PackageStore.open(await encodePackage(doc, ids, sources)); strictEqual(packageFloorplanIds(restored.region).get(removed.id), removed.floorplanId);
+  await rejects(/** 保存元なしで未表示の間取りを保存する。@param なし @returns パッケージ */ () => encodePackage(doc, ids), /保存元/);
+});
+
+test('家具名索引の欠落は現行形式の必須条件違反として拒否する', /** 索引のない現行形式を拒否する。@param なし @returns 検証完了 */ async () => {
+  const source = await PackageStore.open(await encodePackage(packageFixture(), new Map())), files = await source.allDocuments();
+  delete (files['manifest.json'] as Record<string, unknown>).furnitureNames;
+  const values = new Map<string, Uint8Array<ArrayBuffer>>(); for (const [path, value] of Object.entries(files)) values.set(path, new TextEncoder().encode(JSON.stringify(value)));
+  await rejects(PackageStore.open(await createPackageZip(values)), /JSON/);
+});
+
+test('検証失敗の未表示間取りを元JSONのまま保存し、別施設の編集を保持する', /** 配置不整合とJSON構造不正を保存で失わないことを確認する。@param なし @returns 検証完了 */ async () => {
+  const initial = await PackageStore.open(await encodePackage(packageFixture(), new Map())), entries = await initial.allDocuments();
+  const id = packageFloorplanIds(initial.region).values().next().value!, path = `floorplans/${id}.json`;
+  (entries[path] as { floorplan: { objects: unknown } }).floorplan.objects = null;
+  const files = new Map<string, Uint8Array<ArrayBuffer>>(); for (const [name, value] of Object.entries(entries)) files.set(name, new TextEncoder().encode(JSON.stringify(value)));
+  const source = await PackageStore.open(await createPackageZip(files)), doc = packageMapDocument(source);
+  await rejects(/** 壊れた間取りを検証する。@param なし @returns 検証 */ () => loadPackageFloorplan(doc, doc.facilities[0], source));
+  doc.facilities[1].name = '変更した施設';
+  const next = await PackageStore.open(await encodePackage(doc, packageFloorplanIds(source.region), source));
+  deepStrictEqual(await next.floorplanBytes(id), await source.floorplanBytes(id));
+  strictEqual(packageMapDocument(next).facilities[1].name, '変更した施設');
+});
+
+
+test('検証済み間取りのモデル復元は全体配置検証を繰り返さない', /** 構築結果の一致と検証経路の分離を確認する。@param なし @returns なし */ () => {
+  const plan = packageFixture().facilities[0].floorplan!;
+  deepStrictEqual(restoreFloorplan(plan), parseFloorplan(plan));
+  plan.floors = {};
+  throws(/** 家具の床がない配置を検証する。@param なし @returns モデル */ () => parseFloorplan(plan), /家具/);
+  strictEqual(restoreFloorplan(plan).objects.length, plan.objects.length);
+});
+
+test('JSONとして読めない間取りもマップ保存で元のバイト列を保持する', /** 内容の解釈に失敗しても保存で削除・置換しないことを確認する。@param なし @returns 完了 */ async () => {
+  const initial = await PackageStore.open(await encodePackage(packageFixture(), new Map())), entries = await initial.allDocuments();
+  const id = packageFloorplanIds(initial.region).values().next().value!, path = `floorplans/${id}.json`;
+  const files = new Map<string, Uint8Array<ArrayBuffer>>(); for (const [name, value] of Object.entries(entries)) files.set(name, new TextEncoder().encode(JSON.stringify(value)));
+  files.set(path, new TextEncoder().encode('{ invalid JSON'));
+  const source = await PackageStore.open(await createPackageZip(files)), doc = packageMapDocument(source);
+  await rejects(/** JSON構文エラーを確認する。@param なし @returns 検証 */ () => loadPackageFloorplan(doc, doc.facilities[0], source));
+  const saved = await PackageStore.open(await encodePackage(doc, packageFloorplanIds(source.region), source));
+  deepStrictEqual(await saved.floorplanBytes(id), files.get(path));
+});
