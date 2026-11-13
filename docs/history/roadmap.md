@@ -14,7 +14,7 @@ Phase.1〜7・Phase.10〜16の当時の計画と完了実績、およびPhase.17
 
 検証実績：`npm run check`、ワールド単体テスト14件、ワールドUIテスト23件、作品保存のパッケージ版デスクトップテスト1件が成功し、アプリ出力と保存マニフェストの `6/0` を確認した。形式 `6/1` は受理しない。アプリ確認待ちと記載していたStep 4の指摘対応もユーザー確認済み。
 
-Step 4時点では、コメントを含む地域の編集保存などコメント追従は未対応。広域ワールドの包括的な性能確認はStep 7、既存地域データの移植はStep 8の対象として残す。現行の操作・保存仕様は[ワールド作品](../specs/persistence.md#smepkg-内部ファイル目録)、[名称範囲](../specs/text-and-direction-labels.md#名称範囲)、[カラーパレット](../specs/brush-fill-and-palettes.md#カラーパレット)を参照する。
+Step 4時点では、コメントを含む地域の編集保存などコメント追従は未対応。広域ワールドの包括的な性能確認はStep 7、既存地域データの移植はStep 8の対象として残す（当時の予定。現在の順序は[Phase.17計画](../plans/roadmap.md#実装確認ステップ)を参照）。現行の操作・保存仕様は[ワールド作品](../specs/persistence.md#smepkg-内部ファイル目録)、[名称範囲](../specs/text-and-direction-labels.md#名称範囲)、[カラーパレット](../specs/brush-fill-and-palettes.md#カラーパレット)を参照する。
 
 ## Phase.16：macOSのファイル関連付けとアイコン
 
