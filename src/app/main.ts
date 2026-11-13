@@ -342,8 +342,9 @@ class Editor {
     if ((action === 'copy' || action === 'paste') && this.textFocused()) { document.execCommand(action); return; }
     if (action === 'select-all' && this.textFocused()) { document.execCommand('selectAll'); return; }
     if ((action === 'undo' || action === 'redo') && (focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement)) { document.execCommand(action); return; }
+    if (action === 'open' || action === 'open-readonly') { if (document.querySelector('dialog[open]')) return; if (window.desktop) void this.openNative(action).catch(this.saveError.bind(this)); else void this.runCommand(action).catch(this.saveError.bind(this)); return; }
     if (this.worldActive && action !== 'reload') { void this.worldEditor?.command(action); return; }
-    if (!document.querySelector('dialog[open]')) { if(window.desktop && (action==='open'||action==='open-readonly')) void this.openNative(action).catch(this.saveError.bind(this)); else void this.runCommand(action).catch(this.saveError.bind(this)); }
+    if (!document.querySelector('dialog[open]')) void this.runCommand(action).catch(this.saveError.bind(this));
   }
   /** 文字編集のフォーカスか判定する。@param なし @returns 文字の選択・編集を優先するか */
   private textFocused(): boolean {
@@ -362,7 +363,7 @@ class Editor {
   /** ファイル・編集の操作を一箇所で実行する。@param action 操作名 @returns 完了 */
   private async runCommand(action: EditorCommand): Promise<void> {
     if (this.workRegion && action === 'new') { this.message('作品を切り替えるにはワールドへ戻ってください。'); return; }
-    if(this.readOnly && !['new','open','open-readonly','reload','adjacent-walls','building-names'].includes(action))return;
+    if(this.readOnly && !['new','open','open-readonly','close-work','reload','adjacent-walls','building-names'].includes(action))return;
     if(this.standaloneViewer && ['new','open-readonly'].includes(action))return;
     if(this.floorplan.buildingReview){this.syncCommandState();return;}
     if (this.tool === 'route' && ['undo','redo','paste','new','open'].includes(action)) this.endRoute();
@@ -371,7 +372,8 @@ class Editor {
     if(action==='adjacent-walls'){if(this.floorplan.plan()){this.floorplan.showAdjacentWalls=!this.floorplan.showAdjacentWalls;this.update();}return;}
     if(action==='building-names'){this.floorplan.showBuildingNames=!this.floorplan.showBuildingNames;this.update();return;}
     if (action === 'new') { await this.newMap(); return; }
-    if (action === 'open' || action === 'open-readonly') { this.pendingOpenReadOnly = this.standaloneViewer || action === 'open-readonly'; element<HTMLInputElement>('#file').value = ''; element('#file').click(); return; }
+    if (action === 'close-work') { await this.closeWork(); return; }
+    if (action === 'open' || action === 'open-readonly') { if (window.desktop) { await this.openNative(action); return; } this.pendingOpenReadOnly = this.standaloneViewer || action === 'open-readonly'; element<HTMLInputElement>('#file').value = ''; element('#file').click(); return; }
     if (action === 'reload') { await this.reloadMap(); return; }
     if (!this.created) return;
     if (action === 'palette') { await this.editColorPalette(); return; }
@@ -522,7 +524,7 @@ class Editor {
   /** エラーまたは通知を表示する。@param message 内容 @param error エラー状態 @returns なし */
   private message(message: string, error = false): void {
     if (error && this.worldActive) this.worldEditor?.notify(message);
-    const toast = element('#toast'); delete toast.dataset.loading; toast.textContent = message; toast.className = error ? 'toast error' : 'toast'; toast.hidden = false;
+    const toast = element('#toast'); toast.textContent = message; toast.className = error ? 'toast error' : 'toast'; toast.hidden = false;
     clearTimeout(this.toastTimer); this.toastTimer = setTimeout(this.hideMessage.bind(this), error ? 7000 : 4000);
     element('#status').textContent = message;
   }
@@ -1192,15 +1194,28 @@ class Editor {
     this.worldEditor = showWorld(world, this.closeWorld.bind(this), undefined, this.openWorkRegion.bind(this), this.menuAction.bind(this), this.paletteEditor);
   }
   /** 一時ワールドを閉じて元の画面に戻す。@param なし @returns なし */
-  private closeWorld(): void { this.worldEditor = null; this.worldActive = false; this.update(); }
-  /** 作品内の地域を通常の編集画面へ読み込む。@param id 地域ID @param source 作品の保存元 @param worldName 作品名 @param verified 検証済み間取りID @returns 完了 */
-  private async openWorkRegion(id: string, source: WorkPackage, worldName: string, verified: readonly string[]): Promise<void> {
-    const loaded = await source.loadRegion(id);
+  private closeWorld(): void { this.worldEditor = null; this.worldActive = false; this.hasProjectFile = false; void window.desktop?.setProjectFile(null); this.update(); }
+  /** 地域・間取りの未保存編集を確認して作品を閉じる。@param なし @returns 完了 */
+  private async closeWork(): Promise<void> {
+    if (!this.worldEditor || !this.workRegion || this.loading || this.saving || this.switchingMode) return;
+    if (!this.readOnly && (this.dirty || this.worldEditor.hasUnsavedChanges())) {
+      const values = await this.dialog.open('作品の編集を保存しますか？', [{ id: 'choice', label: '閉じる前の操作', type: 'select', value: '保存して閉じる', options: ['保存して閉じる', '変更を破棄して閉じる'] }], 'キャンセルすると編集中の画面に残ります。', undefined, '実行');
+      if (!values || values.choice === '保存して閉じる' && !await this.save()) return;
+    }
+    this.route.clear(); this.floorplan.close(); this.floorplan.activeId = null; this.history.clear(); this.packageStore = null; this.packageSources.clear(); this.packageIds.clear(); this.refreshPackageValidation();
+    this.doc = createDocument(); this.created = false; this.dirty = false; this.workRegion = null; this.worldEditor.dispose(); this.closeWorld();
+  }
+  /** 作品内の地域を通常の編集画面へ読み込む。@param id 地域ID @param prepareSource 作品の保存元を準備する処理 @param worldName 作品名 @param verified 検証済み間取りID @returns 完了 */
+  private async openWorkRegion(id: string, prepareSource: () => Promise<WorkPackage>, worldName: string, verified: readonly string[]): Promise<void> {
+    const previousStatus = element('#status').textContent, indicator = this.beginLoading('地域を開く準備をしています');
+    try {
+    await this.loadingPaint(); const source = await prepareSource(), loaded = await source.loadRegion(id);
     this.worldEditor!.suspend(); this.worldActive = false; this.workRegion = { id, worldName };
     loaded.document.workComments = { regionId: id, layers: source.drawingBase().scenarioLayers, data: structuredClone(source.commentData) };
     this.commentTool = false; this.selectedComment = null;
     this.installLoadedPackage(loaded.document, loaded.store); this.packageValidation.set(loaded.store, new PackageValidation(loaded.store, this.validationChanged.bind(this), new Set(verified))); document.querySelector<HTMLElement>('.shell')!.style.display = ''; this.update();
     if (loaded.document.viewport) { this.stage.scrollTo(loaded.document.viewport.left, loaded.document.viewport.top); this.render(); } else this.resetView();
+    } finally { this.finishLoading(indicator); if (!element('#status').textContent) element('#status').textContent = previousStatus; }
   }
   /** 地域の未保存変更を確認しワールド表示へ戻る。@param なし @returns 完了 */
   private async returnToWorld(): Promise<void> {
@@ -1415,12 +1430,11 @@ class Editor {
   private beginLoading(detail: string, message = '読み込んでいます…'): HTMLDialogElement {
     const indicator = element<HTMLDialogElement>('#loading-dialog'); this.loading = true;
     element('#loading-detail').textContent = detail; element('#loading-message').textContent = message;
-    indicator.showModal(); this.syncCommandState(); this.message(message); clearTimeout(this.toastTimer); element('#toast').dataset.loading = 'true'; return indicator;
+    clearTimeout(this.toastTimer); this.hideMessage(); indicator.showModal(); this.syncCommandState(); return indicator;
   }
   /** 処理中の表示を終了し、後から出た通知は保持する。@param indicator 対象ダイアログ @returns なし */
   private finishLoading(indicator: HTMLDialogElement): void {
     indicator.close(); this.loading = false;
-    const toast = element('#toast'); if (toast.dataset.loading === 'true') { if (element('#status').textContent === toast.textContent) element('#status').textContent = ''; delete toast.dataset.loading; this.hideMessage(); }
     this.syncCommandState();
   }
   /** 重い展開・検証処理の前に読み込み表示を画面へ反映する。@param なし @returns 描画後の完了 */

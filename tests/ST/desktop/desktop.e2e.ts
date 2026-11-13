@@ -41,6 +41,32 @@ test('製品版の作品読込状態と閲覧専用ワールドのフロート�
   }
 });
 
+
+test('作品を維持したまま開く選択を取り消し、作品を閉じる', /** 選択先と未保存保護、作品メニューの動作を確認する。@param なし @returns 完了 */ async () => {
+  const env: Record<string, string> = {}; for (const [key, value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
+  const directory = await mkdtemp(join(tmpdir(), 'storymap-open-close-')), path = join(directory, 'work.smepkg');
+  await writeFile(path, encodeFixture(JSON.stringify(createDocument())));
+  const application = await _electron.launch({ executablePath: 'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor', env });
+  try {
+    const page = await application.firstWindow(); await expect(page.locator('#empty-map')).toBeVisible(); await application.evaluate(approveOpen, path); await application.evaluate(invokeMenu, 'open'); await expect(page.locator('.world-name')).toBeVisible();
+    await application.evaluate(/** 選択画面の初期位置を記録して取り消す。@param electron Electron API @returns なし */ ({ dialog }) => {
+      dialog.showOpenDialog = /** 初期値を記録して取消を返す。@param args 選択画面の引数 @returns 取消 */ async (...args: unknown[]) => { (dialog as typeof dialog & { initialPath?: string }).initialPath = (args[args.length - 1] as Electron.OpenDialogOptions).defaultPath; return { canceled: true, filePaths: [] }; };
+    });
+    await page.locator('.world-header [data-world-command=open]').click(); await expect(page.locator('.world-name')).toBeVisible();
+    await expect.poll(/** 選択画面の初期位置を取得する。@param なし @returns 初期フォルダ */ async () => application.evaluate(/** 記録した初期フォルダを返す。@param electron Electron API @returns 初期フォルダ */ ({ dialog }) => (dialog as typeof dialog & { initialPath?: string }).initialPath)).toBe(directory);
+    await page.locator('.world-toolbar [data-world-command=rename]').click(); await page.getByRole('dialog').getByLabel('作品名').fill('未保存'); await page.getByRole('dialog').getByRole('button', { name: '確定' }).click();
+    await application.evaluate(invokeMenu, 'open'); await expect(page.locator('.world-name')).toHaveText('未保存');
+    await expect.poll(/** 閉じる項目を取得する。@param なし @returns 名称とショートカット */ async () => application.evaluate(/** 閉じる項目の状態を返す。@param electron Electron API @returns 名称とキー */ ({ Menu }) => { const item = Menu.getApplicationMenu()!.getMenuItemById('close-work')!; return [item.label, item.accelerator]; })).toEqual(['作品を閉じる', 'CmdOrCtrl+W']);
+    await application.evaluate(invokeMenu, 'close-work'); await expect(page.getByRole('dialog').getByLabel('閉じる前の操作')).toBeVisible(); await page.getByRole('dialog').getByRole('button', { name: 'キャンセル' }).click(); await expect(page.locator('.world-name')).toHaveText('未保存');
+    await application.evaluate(invokeMenu, 'close-work'); await page.getByRole('dialog').getByLabel('閉じる前の操作').selectOption('変更を破棄して閉じる'); await page.getByRole('dialog').getByRole('button', { name: '実行' }).click(); await expect(page.locator('#empty-map')).toBeVisible();
+    await expect.poll(/** 未読込時の項目名を取得する。@param なし @returns 項目名 */ async () => application.evaluate(/** 閉じる項目の名称を返す。@param electron Electron API @returns 名称 */ ({ Menu }) => Menu.getApplicationMenu()!.getMenuItemById('close-work')!.label)).toBe('ウィンドウを閉じる');
+    await application.evaluate(approveOpen, path); await application.evaluate(invokeMenu, 'open'); await enterRegionFromWorld(page); await page.locator('#north').selectOption('right');
+    await application.evaluate(invokeMenu, 'close-work'); await expect(page.getByRole('dialog').getByLabel('閉じる前の操作')).toBeVisible(); await page.getByRole('dialog').getByRole('button', { name: 'キャンセル' }).click(); await expect(page.locator('#north')).toHaveValue('right');
+    await application.evaluate(invokeMenu, 'close-work'); await page.getByRole('dialog').getByLabel('閉じる前の操作').selectOption('変更を破棄して閉じる'); await page.getByRole('dialog').getByRole('button', { name: '実行' }).click(); await expect(page.locator('#empty-map')).toBeVisible();
+
+  } finally { await application.evaluate(quitApp); await application.close(); }
+});
+
 test('パッケージ版で地域を作成して作品へ保存する', /** 実アプリの地域作成と保存を確認する。@param なし @returns 完了 */ async () => {
   const env: Record<string, string> = {}; for (const [key, value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
   const directory = await mkdtemp(join(tmpdir(), 'storymap-work-')), path = join(directory, 'work.smepkg');
@@ -201,7 +227,7 @@ async function nativeWorkflow(): Promise<void> {
     const page = await application.firstWindow(); await expect(page.locator('.brand')).toHaveCount(0); const initialMenus = await application.evaluate(menuStatus); expect(initialMenus.labels).toContain('ファイル'); expect(initialMenus.labels).toContain('編集'); expect(initialMenus.save).toBe(false);
     expect(initialMenus.labels).toEqual(['StoryMapEditor', 'ファイル', '編集', 'ウィンドウ', '表示', 'ヘルプ']);
     expect(initialMenus.about).toBe('StoryMapEditorについて');
-    expect(initialMenus.roleLabels).toMatchObject({ quit: 'StoryMapEditorを終了', close: 'ウィンドウを閉じる', cut: 'カット', minimize: '最小化', front: 'すべてを手前に移動' });
+    expect(initialMenus.roleLabels).toMatchObject({ quit: 'StoryMapEditorを終了', cut: 'カット', minimize: '最小化', front: 'すべてを手前に移動' });
     expect((await application.evaluate(viewerMenu)).cut).toBe(false);
     await expect(page.locator('#map-canvas')).toBeHidden(); await application.evaluate(invokeMenu, 'new');
     const mapNameInput = page.getByRole('dialog').locator('input[name=name]'); await mapNameInput.fill('文字コピー確認'); await mapNameInput.press('Meta+a'); await application.evaluate(invokeMenu, 'copy'); await mapNameInput.fill(''); await application.evaluate(invokeMenu, 'paste'); await expect(mapNameInput).toHaveValue('文字コピー確認');
@@ -256,6 +282,7 @@ async function nativeWorkflow(): Promise<void> {
     /** 別名保存の完了を確認する。@param なし @returns ファイルが読めるか */
     async function readAlternate(): Promise<boolean> { try { await readFile(alternate); return true; } catch { return false; } }
     await application.evaluate(rejectSaveDialog); await application.evaluate(invokeMenu, 'save'); await expect(page.locator('#status')).toContainText('保存ファイルを書き出しました');
+    await expect.poll(/** 保存後に開く操作が可能になるまで待つ。@param なし @returns メニューが有効か */ async () => application.evaluate(/** 開く項目の状態を取る。@param electron Electron API @returns 有効か */ ({ Menu }) => !!Menu.getApplicationMenu()?.getMenuItemById('open')?.enabled)).toBe(true);
     await application.evaluate(approveOpen,path); await application.evaluate(invokeMenu, 'open'); await expect(page.locator('#status')).toContainText('読み込みました');
     await page.getByLabel('ワールド表示キャンバス').click({ position: { x: 104, y: 104 } }); await expect(page.getByRole('button', { name: '地域を編集', exact: true })).toBeEnabled(); await page.getByRole('button', { name: '地域を編集', exact: true }).click(); await expect(page.locator('#map-canvas')).toBeVisible();
     await application.evaluate(invokeMenu, 'save'); await expect(page.locator('#status')).toContainText('保存ファイルを書き出しました');
@@ -809,7 +836,7 @@ async function readOnlyWindow():Promise<void>{
 test('閲覧専用ウィンドウは独立して開き編集操作を禁止する',readOnlyWindow);
 
 /** 指定した操作でファイル選択を開き、テスト用パッケージを渡す。@param page 画面 @param target 操作ボタン @param doc 文書 @returns 完了 */
-async function chooseDocument(page:Page,target:import('@playwright/test').Locator,doc:import('../../../src/models/map.ts').MapDocument):Promise<void>{const chooser=page.waitForEvent('filechooser');await target.click();await (await chooser).setFiles({name:'mode.smepkg',mimeType:'application/x-smepkg',buffer:encodeFixture(JSON.stringify(doc))});}
+async function chooseDocument(application:ElectronApplication,target:import('@playwright/test').Locator,doc:import('../../../src/models/map.ts').MapDocument):Promise<void>{const directory=await mkdtemp(join(tmpdir(),'storymap-choose-')),path=join(directory,'mode.smepkg');await writeFile(path,encodeFixture(JSON.stringify(doc)));await application.evaluate(approveOpen,path);await target.click();}
 /** 親ウィンドウで閲覧・編集を切り替え、取消や未保存編集を保護する。@param なし @returns 完了 */
 async function mainReadOnlyWorkflow():Promise<void>{
  const env:Record<string,string>={};for(const [key,value] of Object.entries(process.env))if(key!=='ELECTRON_RUN_AS_NODE'&&value!==undefined)env[key]=value;
@@ -819,14 +846,14 @@ async function mainReadOnlyWorkflow():Promise<void>{
   for(const name of ['新規作成','作品を開く','作品を閲覧専用で開く'])await expect(empty.getByRole('button',{name,exact:true})).toBeVisible();
   await expect(empty.getByRole('button',{name:'作品を開く',exact:true})).toBeEnabled();
   for(const id of ['new','open','open-readonly'])await expect(page.locator(`.header-actions [data-action="${id}"]`)).toBeVisible();
-  await chooseDocument(page,empty.getByRole('button',{name:'作品を閲覧専用で開く',exact:true}),doc);await expect(page.locator('body')).toHaveClass(/read-only/);await enterRegionFromWorld(page,true);await expect(page.locator('#map-name')).toContainText('閲覧用');
+  await chooseDocument(application,empty.getByRole('button',{name:'作品を閲覧専用で開く',exact:true}),doc);await expect(page.locator('body')).toHaveClass(/read-only/);await enterRegionFromWorld(page,true);await expect(page.locator('#map-name')).toContainText('閲覧用');
   await expect.poll(async()=>application.evaluate(viewerMenu)).toMatchObject({new:true,open:true,save:false,undo:false,copy:false,paste:false});
   await page.keyboard.press('Meta+s');await expect(page.locator('#undo')).toBeDisabled();
   await expect.poll(async()=>page.evaluate(async()=>{try{await window.desktop!.saveFile('','test.smepkg','smepkg','save');return false;}catch{return true;}})).toBe(true);
   await application.evaluate(approveOpen,validPath);await application.evaluate(invokeMenu,'open');await expect(page.locator('body')).not.toHaveClass(/read-only/);await enterRegionFromWorld(page);await expect.poll(async()=>application.evaluate(viewerMenu)).toMatchObject({new:true,save:true});
   await page.locator('#north').selectOption('right');await expect(page.locator('#map-name')).toContainText('•');
   await application.evaluate(approveOpen,invalidPath);await application.evaluate(invokeMenu,'open-readonly');await expect(page.locator('#toast')).toContainText('不正');await expect(page.locator('body')).not.toHaveClass(/read-only/);await expect(page.locator('#north')).toHaveValue('right');
-  await chooseDocument(page,page.locator('.header-actions [data-action=open-readonly]'),doc);await expect(page.getByRole('dialog')).toContainText('保存していない編集があります');await page.keyboard.press('Escape');await expect(page.locator('body')).not.toHaveClass(/read-only/);await expect(page.locator('#north')).toHaveValue('right');await expect(page.locator('#map-name')).toContainText('•');
+  await chooseDocument(application,page.locator('.header-actions [data-action=open-readonly]'),doc);await expect(page.getByRole('dialog')).toContainText('保存していない編集があります');await page.keyboard.press('Escape');await expect(page.locator('body')).not.toHaveClass(/read-only/);await expect(page.locator('#north')).toHaveValue('right');await expect(page.locator('#map-name')).toContainText('•');
   await application.evaluate(approveOpen,validPath);await application.evaluate(invokeMenu,'open-readonly');await page.getByRole('dialog').getByRole('combobox',{name:'現在の編集'}).selectOption('破棄して開く');await page.getByRole('dialog').getByRole('button',{name:'確定',exact:true}).click();await expect(page.locator('body')).toHaveClass(/read-only/);await enterRegionFromWorld(page,true);await expect(page.locator('#north')).toHaveValue('top');
   await page.locator('[data-action=world-back]').click();await page.locator('.world-header [data-world-command=new]').click();await expect(page.getByRole('dialog')).toBeVisible();await page.keyboard.press('Escape');await expect(page.locator('body')).toHaveClass(/read-only/);
   await page.locator('#empty-map [data-action=new]').click();await page.getByRole('dialog').getByLabel('作品名').fill('新しい作品');await page.getByRole('dialog').getByRole('button',{name:'作成',exact:true}).click();await expect(page.locator('body')).not.toHaveClass(/read-only/);await expect.poll(async()=>application.evaluate(viewerMenu)).toMatchObject({save:true});
