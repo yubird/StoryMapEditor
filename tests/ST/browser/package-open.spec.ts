@@ -96,6 +96,25 @@ test('間取りから戻る際のキャンセル・保存取消・保存失敗�
   await page.locator('[data-action=map-back]').click(); await expect(page.locator('#map-tools')).toBeVisible();
 });
 
+test('共有パレット削除の保存取消・失敗では編集と履歴を保持する', /** 削除確定時の保存失敗を確認する。@param fixture 画面 @returns 完了 */ async ({ page }) => {
+  const doc = packageFixture(), facility = doc.facilities[0]; doc.palettes.map.push({ id: 'used', name: '使用色', color: '#123456' }); applyPalette(doc, 'map', facility, 'used');
+  await openPackage(page, doc); await page.getByRole('button', { name: '水域', exact: true }).click();
+  await page.locator('#map-canvas').click({ position: await canvasPoint(page, { x: 1.5, y: 1.5 }) }); await expect(page.locator('#undo')).toBeEnabled();
+  for (const outcome of ['cancel', 'fail'] as const) {
+    await page.evaluate(/** 保存結果を設定する。@param value 保存結果 @returns なし */ value => { window.packageSaveState!.outcome = value; }, outcome);
+    await page.getByRole('button', { name: 'カラーパレット', exact: true }).click();
+    await page.locator('.palette-editor').getByRole('button', { name: '使用色を削除', exact: true }).click();
+    await page.getByRole('dialog').filter({ hasText: '使用中の色を削除' }).getByRole('button', { name: '削除', exact: true }).click();
+    await page.locator('.palette-editor').getByRole('button', { name: '確定', exact: true }).click();
+    await page.getByRole('dialog').filter({ hasText: '色の削除を保存' }).getByRole('button', { name: '保存する', exact: true }).click();
+    await expect(page.locator('#loading-dialog')).toBeHidden(); await expect(page.locator('#undo')).toBeEnabled();
+    if (outcome === 'fail') await expect(page.locator('#toast')).toContainText('テスト用の保存失敗');
+    await page.getByRole('button', { name: 'カラーパレット', exact: true }).click(); await expect(page.locator('.palette-editor input[name=name]').nth(1)).toHaveValue('使用色');
+    await page.locator('.palette-editor').getByRole('button', { name: 'キャンセル', exact: true }).click();
+  }
+  expect(await page.evaluate(/** 保存回数を返す。@param なし @returns 保存回数 */ () => window.packageSaveState!.contents.length)).toBe(0);
+});
+
 test('保存して戻る・再編集の破棄・未表示の間取りを含む地域保存', /** 保存後のアンロードと再取得を確認する。@param fixture 画面 @returns 完了 */ async ({ page }) => {
   const doc = packageFixture(), facility = doc.facilities[0]; await openPackage(page, doc);
   await selectFacility(page, facility); await enterFloorplan(page); await editSite(page);

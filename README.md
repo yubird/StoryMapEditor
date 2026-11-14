@@ -86,6 +86,6 @@ Phase.14の確認用変換アプリは `npm run format-conv:package` で `releas
 
 雛形は `formats/` に置く。`node --experimental-strip-types scripts/generate-format-samples.mts` で再生成する。変換の単体テストは `node --experimental-strip-types --test tests/UT/converter/format-conv.test.ts`、両ビルドの画面テストは変換アプリを出力した後に `npm run test:format-conv` で実行する。移行時の実データ専用の変換比較スクリプトは撤去済み。
 
-Phase.8〜16は完了済み。[Phase.17（ワールドモードとコメント）](docs/plans/roadmap.md#phase17ワールドモードとコメント)はStep 1〜8が完了済みで、Step 9以降は継続中。[開発の完了記録](docs/history/roadmap.md)と[移行・形式変換の完了記録](docs/history/data-migration.md)を参照する。過去のPhase文書は現在の操作仕様として扱わない。
+Phase.8〜17は完了済み。[Phase.17の開発記録](docs/history/roadmap.md#phase17ワールドモードとコメント)を参照する。[開発の完了記録](docs/history/roadmap.md)と[移行・形式変換の完了記録](docs/history/data-migration.md)を参照する。過去のPhase文書は現在の操作仕様として扱わない。
 
 移行作業領域 `migration/` は撤去済み。利用者用セーブ5件とカラーパレット1件は、指定された `Documents/StorymapEditor` へコピーし、内容一致を確認した。利用者のセーブはGit管理せず、必要な調査・計測時に対象ファイルを受け取る。一時的な生成データ・計測結果・画像はGit除外済みの `output/` に出力し、不要になれば削除する。

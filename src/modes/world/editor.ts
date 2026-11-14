@@ -413,6 +413,12 @@ export class WorldEditor {
   /** 編集中のワールドパレットを返す。@param なし @returns 独立した色一覧 */
   worldPalette(): import('../../features/palette/palette.ts').PaletteColor[] { return structuredClone(this.state.palette); }
 
+  /** 編集中以外の地域の色使用箇所を調べる。@param scope パレット区分 @param id 色ID @param regionId 編集中の地域ID @returns 使用箇所 */
+  async sharedPaletteUsages(scope: 'map' | 'floorplan', id: string, regionId: string): Promise<string[]> {
+    const issue = this.paletteDeletionIssue(); if (issue) throw new Error(issue);
+    return this.source ? this.source.paletteUsages(scope, id, regionId) : [];
+  }
+
   /** Scenarioの層を追加または名称変更する。@param なし @returns 完了 */
   private async configureScenario(): Promise<void> {
     const layers = this.state.scenarioLayers;
@@ -630,8 +636,11 @@ export class WorldEditor {
     if (!await this.confirmDeletedRegions()) return null;
     this.saving = true;
     try {
-      const timestamp = new Date().toISOString(), base = await WorkPackage.open(await this.source.encodeWorld(this.stateWithViewport(), timestamp, this.regionArchive));
-      const blob = await base.encodeRegion(id, doc, ids, sources, await regionThumbnail(doc), timestamp);
+      const timestamp = new Date().toISOString(); let base = await WorkPackage.open(await this.source.encodeWorld(this.stateWithViewport(), timestamp, this.regionArchive));
+      const original = await base.sharedPalettes(), removed = { map: new Set<string>(), floorplan: new Set<string>() };
+      for (const scope of ['map', 'floorplan'] as const) for (const entry of original[scope]) if (!doc.palettes[scope].some(/** 色IDを比較する。@param item 現在の色 @returns 一致するか */ item => item.id === entry.id)) removed[scope].add(entry.id);
+      if (removed.map.size || removed.floorplan.size) base = await base.replaceSharedPalettes(doc.palettes, regionThumbnail);
+      const blob = await base.encodeRegion(id, doc, ids, sources, await regionThumbnail(doc), timestamp, undefined, removed.floorplan);
       const source = await WorkPackage.open(blob), store = await source.regionStore(id);
       onBeforeDownload?.();
       if (!await download(blob, `${this.state.info.name}.smepkg`, mode)) return null;

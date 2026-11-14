@@ -7,7 +7,7 @@ import { validateWorldPalette } from '../world/palette.ts';
 
 type EditorScope = PaletteScope | 'world';
 export interface PaletteEditResult { palettes: Palettes; world?: PaletteColor[]; imported: boolean }
-export interface WorldPaletteOptions { entries: PaletteColor[]; usages?: (id: string) => string[]; confirm?: (names: string[]) => Promise<boolean>; deletionIssue?: () => string | null }
+export interface WorldPaletteOptions { entries: PaletteColor[]; usages?: (id: string) => string[]; confirm?: (names: string[]) => Promise<boolean>; deletionIssue?: () => string | null; sharedUsages?: (scope: PaletteScope, id: string) => Promise<string[]> }
 
 /** 両モードを確認し、現在のモードのパレットを編集するダイアログ。 */
 export class PaletteEditor {
@@ -151,6 +151,14 @@ export class PaletteEditor {
       try { if (names.length && !await this.worldOptions.confirm?.(names)) return; const changed = this.worldOptions.deletionIssue?.(); if (changed) { this.status.textContent = changed; return; } }
       finally { this.busy = false; }
     }
+    if (this.scope !== 'world' && this.worldOptions?.sharedUsages) {
+      this.busy = true;
+      try {
+        const names = await this.worldOptions.sharedUsages(this.scope, button.dataset.paletteRemove!);
+        if (names.length && !await this.confirmation.open('使用中の色を削除', [], `以下の使用箇所を標準色へ置き換えます。\n${names.join('\n')}`, undefined, '削除')) return;
+      } catch (error) { this.status.textContent = (error as Error).message; return; }
+      finally { this.busy = false; }
+    }
     const remaining: PaletteColor[] = []; for (const entry of this.entries) if (entry.id !== button.dataset.paletteRemove) remaining.push(entry); this.entries = remaining;
     this.renderList();
     this.dialog.querySelector<HTMLButtonElement>('[data-palette-add]')!.disabled = this.entries.length >= this.maximum;
@@ -180,7 +188,18 @@ export class PaletteEditor {
     const file = this.input.files?.[0]; if (!file || this.busy) return;
     this.busy = true;
     try {
-      const palettes = await decodePaletteSet(file, this.maximum); this.palettes = { ...palettes, world: this.palettes.world }; this.entries = this.palettes[this.scope]; this.imported = true;
+      const palettes = await decodePaletteSet(file, this.maximum);
+      if (this.worldOptions?.sharedUsages && this.scope !== 'world') {
+        const current = { ...this.palettes, [this.scope]: this.values() }, names: string[] = [];
+        for (const scope of ['map', 'floorplan'] as const) for (const entry of current[scope]) {
+          if (!palettes[scope].some(/** 同じ色を探す。@param item 色 @returns 同じIDか */ item => item.id === entry.id)) {
+            const usages = await this.worldOptions.sharedUsages(scope, entry.id);
+            for (const usage of usages) names.push(`${entry.name}：${usage}`);
+          }
+        }
+        if (names.length && !await this.confirmation.open('使用中の色を置き換え', [], `以下の使用箇所を標準色へ置き換えます。\n${names.join('\n')}`, undefined, '取り込む')) return;
+      }
+      this.palettes = { ...palettes, world: this.palettes.world }; this.entries = this.palettes[this.scope]; this.imported = true;
       this.renderList();
       this.status.textContent = `${file.name}を取り込みました。地域用・間取り用の両方を「確定」で反映します。`;
     } catch (error) { this.status.textContent = (error as Error).message; }

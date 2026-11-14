@@ -88,15 +88,36 @@ async function deleteColors({ page }: { page: Page }): Promise<void> {
     await page.getByRole('button', { name: 'カラーパレット', exact: true }).click();
     const dialog = page.getByRole('dialog'); await expect(dialog.locator('.palette-row').first().locator('[data-palette-remove]')).toHaveCount(0);
     await dialog.getByRole('button', { name: '色を追加', exact: true }).click(); await dialog.getByRole('button', { name: '色3を削除', exact: true }).click(); await expect(dialog.locator('.palette-row')).toHaveCount(2);
-    await dialog.getByRole('button', { name: '使用色を削除', exact: true }).click(); await expect(dialog.locator('.palette-row')).toHaveCount(1);
+    await dialog.getByRole('button', { name: '使用色を削除', exact: true }).click(); await page.getByRole('dialog').filter({ hasText: '使用中の色を削除' }).getByRole('button', { name: '削除', exact: true }).click(); await expect(dialog.locator('.palette-row')).toHaveCount(1);
     await dialog.getByRole('button', { name: 'キャンセル', exact: true }).click(); expect(parseMapModel(JSON.stringify(await saved(page)))).toEqual(doc);
-    await page.getByRole('button', { name: 'カラーパレット', exact: true }).click(); await dialog.getByRole('button', { name: '使用色を削除', exact: true }).click(); await dialog.getByRole('button', { name: '確定', exact: true }).click();
-    await expect(page.locator('#toast')).toContainText('作品共有パレットの色削除は現在利用できません');
+    await page.getByRole('button', { name: 'カラーパレット', exact: true }).click(); await dialog.getByRole('button', { name: '使用色を削除', exact: true }).click(); await page.getByRole('dialog').filter({ hasText: '使用中の色を削除' }).getByRole('button', { name: '削除', exact: true }).click(); await dialog.getByRole('button', { name: '確定', exact: true }).click();
+    const saveConfirmation = page.getByRole('dialog').filter({ hasText: '色の削除を保存' }); await expect(saveConfirmation).toContainText('Undo'); await saveConfirmation.getByRole('button', { name: 'キャンセル', exact: true }).click();
     const result = parseMapModel(JSON.stringify(await saved(page))); expect(result.palettes[scope]).toHaveLength(2);
     expect(result).toEqual(doc);
+    await page.getByRole('button', { name: 'カラーパレット', exact: true }).click();
+    await dialog.getByRole('button', { name: '使用色を削除', exact: true }).click();
+    await page.getByRole('dialog').filter({ hasText: '使用中の色を削除' }).getByRole('button', { name: '削除', exact: true }).click();
+    await dialog.getByRole('button', { name: '確定', exact: true }).click();
+    const download = page.waitForEvent('download'); await page.getByRole('dialog').filter({ hasText: '色の削除を保存' }).getByRole('button', { name: '保存する', exact: true }).click();
+    const savedDoc = parseMapModel(decodeFixture(await readFile((await (await download).path())!)).toString());
+    expect(savedDoc.palettes[scope]).toHaveLength(1);
+    expect(scope === 'map' ? savedDoc.facilities[0].paletteId : savedDoc.facilities[0].floorplan!.objects[0].paletteId).toBe('standard');
+    await expect(page.locator('#undo')).toBeDisabled();
   }
 }
 test('パレットの×削除・追加色取消・使用色の標準化・モード分離・Undo／Redo', deleteColors);
+
+test('使用中の色を除くパレットの取込は使用箇所を確認し取消できる', /** 取込による削除の確認と取消を確認する。@param fixture 画面 @returns 完了 */ async ({ page }) => {
+  const doc = createDocument(), facility = addFacility(doc, 2, 2);
+  facility.name = '対象施設'; doc.palettes.map.push({ id: 'used', name: '使用色', color: '#123456' }); applyPalette(doc, 'map', facility, 'used');
+  await load(page, doc); await page.getByRole('button', { name: 'カラーパレット', exact: true }).click();
+  const editor = page.locator('.palette-editor'); await editor.getByRole('button', { name: 'インポート', exact: true }).click();
+  const chooser = page.waitForEvent('filechooser'); await page.getByRole('button', { name: 'ファイルを選んで取り込む', exact: true }).click();
+  await (await chooser).setFiles({ name: 'empty.smepalette', mimeType: 'application/x-storymap-palette', buffer: Buffer.from(JSON.stringify({ format: 'StoryMapEditorPalette', version: 1, palettes: { map: [doc.palettes.map[0]], floorplan: doc.palettes.floorplan } })) });
+  const confirmation = page.getByRole('dialog').filter({ hasText: '使用中の色を置き換え' }); await expect(confirmation).toContainText('対象施設');
+  await confirmation.getByRole('button', { name: 'キャンセル', exact: true }).click(); await expect(editor.locator('.palette-row')).toHaveCount(2);
+  await editor.getByRole('button', { name: 'キャンセル', exact: true }).click(); expect(parseMapModel(JSON.stringify(await saved(page)))).toEqual(doc);
+});
 
 /** 両モードの単独保存、警告取消、仮取り込み・取消・確定・Undoを確認する。@param fixture 画面 @returns 完了 */
 async function paletteFiles({ page }: { page: Page }): Promise<void> {

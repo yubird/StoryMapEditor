@@ -1,10 +1,9 @@
-status: Phase.17 Step 1でいったんレビュー了承済みの仮案。実装・検証に応じて更新する。
-purpose: 人が読む項目説明。JSON Schemaではない。未決事項はpackage.mdを参照。
+status: 作品パッケージの形式定義。
+purpose: 人が読む項目説明。JSON Schemaではない。ファイル構成はpackage.mdを参照。
 format: {formatVersion: 6, subsetVersion: 1}
 notation:
   required: trueは必須、falseは任意。条件付きの項目はconditionを参照。
-  inherited: 地域と間取りの内部項目は、下記の変更を除きv5.1/jsonSpec.yamlを仮に参照する。
-  provisional: 仮の項目名・表現を含む。仕様決定前のデータを将来読み込めるとは限らない。
+  inherited: 地域と間取りの内部項目は、下記の変更を除きv5.1/jsonSpec.yamlを参照する。
 files:
   manifest.json:
     required: true
@@ -31,7 +30,7 @@ files:
       worldInfo:
         required: true
         fields:
-          name: {type: string, required: true, description: 空白のみでない作品名。長さの上限は未決定}
+          name: {type: string, required: true, description: 空白のみでない作品名。新規作成の入力は300文字以内}
           cols: {type: integer, required: true, min: 64, max: 4096}
           rows: {type: integer, required: true, min: 64, max: 4096}
           cellKilometers: {type: integer, required: true, values: [2, 4, 8, 16], description: 基準セル1辺の距離。作成後変更不可}
@@ -71,14 +70,14 @@ files:
         required: true
         description: 未設定時は空。設定時は1〜3層を上位から順に並べ、第1層は必須。既存層の型は変更できない。
         items:
-          name: {type: string, required: true, description: 層の呼び名。長さ・重複の制約は未決定}
+          name: {type: string, required: true, description: 空白のみでない層の呼び名。300文字以内}
           type: {type: string, required: true, values: [integer, string]}
           optional: {type: boolean, required: 第2・3層で必須, description: コメント入力を省略可能か。第1層には指定しない。任意層より下位はすべて任意}
       indexes:
         required: true
-        description: 索引の配置・範囲は仮案。使用箇所索引は未設計。
+        description: 作品全体の家具名索引。
         fields:
-          furnitureNames: {type: object, required: true, description: 間取りUUIDごとの家具名配列。各間取りを網羅し実データと一致させる案}
+          furnitureNames: {type: object, required: true, description: 間取りUUIDごとの家具名配列。各間取りを網羅し実データと一致させる}
   palettes.json:
     required: true
     description: ワールド用world・地域用map・間取り用floorplanを別管理する。worldはワールド内のみで使用し、地域や間取りから参照しない。地域用と間取り用はそれぞれ作品内で共有。
@@ -92,16 +91,16 @@ files:
       scenarioItems:
         type: array
         required: true
-        description: 新規作品では空。項目IDと親参照によるツリー表現は仮案。
+        description: 新規作品では空。項目IDと親参照によるツリー。
         items:
           id: {type: string, required: true, description: 項目UUID v4。重複不可}
           parentId: {type: 'string | null', required: true, description: 親項目ID。最上位はnull}
-          value: {type: 'integer | string', required: true, description: 対応する層の型に一致。同じ親の下で重複しない案}
-          order: {type: integer, required: true, description: 同じ親の下の0から始まる連番という仮案}
+          value: {type: 'integer | string', required: true, description: 対応する層の型に一致。文字列は空文字不可、整数は安全な整数}
+          order: {type: integer, required: true, description: 同じ親の下の順序を表す0以上の整数}
       comments:
         type: array
         required: true
-        description: 新規作品では空。対象に不要なIDの拒否は仮案。
+        description: 新規作品では空。対象に不要なIDは拒否する。
         items:
           commentId: {type: string, required: true, description: コメントUUID v4。重複不可}
           commentTarget: {type: string, required: true, values: [world, region, floorplan]}
@@ -110,20 +109,20 @@ files:
           floorId: {type: integer, condition: 'floorplanで必須。他では指定しない', description: 存在する階。地下1階は0、地上は階番号}
           position: {type: gridPoint, required: true, description: '対象の図面座標。worldはX・Yが基準セルでSX・SYは0。region・floorplanはX・Yと整数の分割座標SX・SYを使う。行・列の追加・削除に追従する'}
           scenarioItemId: {type: string, required: true, description: '定義済みのいずれかの層の所属項目ID。層追加後も既存の参照を維持し、別項目へ移動できる'}
-          order: {type: integer, required: true, description: 同一Scenario内の0から始まる連番という仮案}
+          order: {type: integer, required: true, description: 同じ項目内の順序を表す0以上の整数}
           memo: {type: string, required: true, description: '0〜1024文字。複数行可、改行はLFに統一して保存。バイト数やJSONエスケープ後の長さでは測らない'}
           fileName: {type: string, required: false, description: '省略または0〜64文字の単一行。バイト数やJSONエスケープ後の長さでは測らず、存在確認しない'}
           createdTimestamp: {type: string, required: true, description: 設置時のISO 8601日時}
           updatedTimestamp: {type: string, required: true, description: Scenario・メモ・ファイル名の更新日時。位置移動では更新しない}
   'regions/{regionId}/region.json':
     condition: 目録にある地域ごとに必須
-    description: 内部はv5.1のregion.jsonを仮に踏襲。施設のfloorplanIdは同じ地域の目録に対応する。
+    description: 内部はv5.1のregion.jsonを踏襲。施設のfloorplanIdは同じ地域の目録に対応する。
   'regions/{regionId}/thumbnail.png':
     condition: 目録にある地域ごとに必須
     description: PNG。地域の基準セル1つを1ピクセルとし、幅・高さは地域のcols・rowsに一致する。施設名や名称範囲の名称などの文字列は描画しない。表示は画面に応じた正方形枠の中央へ縦横比を保って縮尺する。サンプルの単色画像は配置例であり地域の描画結果ではない。
   'regions/{regionId}/floorplans/{floorplanId}.json':
     condition: 地域目録の間取りごとに必須
-    description: 内部はv5.1を仮に踏襲。idはファイル名、facilityIdは所属地域の施設IDと一致する。
+    description: 内部はv5.1を踏襲。idはファイル名、facilityIdは所属地域の施設IDと一致する。
 definitions:
   gridPoint:
     description: 既存のGridPointと共通の座標表現。図面左上を原点とする。
@@ -132,10 +131,10 @@ definitions:
       Y: {type: integer, required: true, description: 基準セルの行}
       SX: {type: number, required: true, description: 基準セル内のX方向の分割座標。worldでは0}
       SY: {type: number, required: true, description: 基準セル内のY方向の分割座標。worldでは0}
-  paint: {type: string, values: [road, street, water, forest, earth, stone, gravel], description: v5.1からの仮採用。ワールド向け素材は未決定}
-  paletteColor: {description: v5.1のpaletteColorを仮に踏襲。id・name・colorを必須とする}
+  paint: {type: string, values: [road, street, water, forest, earth, stone, gravel], description: 地域・間取りの素材。ワールドの地形はdrawingData.paintを参照}
+  paletteColor: {description: v5.1のpaletteColorを踏襲。id・name・colorを必須とする}
 validation:
-  package: 目録・地域ポイント・ファイル・施設の参照は一致させ、欠落・重複・目録外を拒否する案。
-  limits: colsとrowsの積は16777216以下。ZIPと展開後のサイズ制限は未決定。
-  timestamps: ISO 8601の具体的な受理範囲と日時の前後関係は未決定。
-  unknown: 目録外ファイルは受理しない案。未知項目の扱いは現行の保存仕様と形式番号の受理範囲を踏まえて実装時に確認する。
+  package: 目録・地域ポイント・ファイル・施設の参照は一致させ、欠落・重複・目録外を拒否する。
+  limits: colsとrowsの積は16777216以下。ZIPと展開後の合計は各100MiB以下。
+  timestamps: 保存日時はUTC形式を検証する。コメントの日時は日時として解釈可能な文字列を要求し、前後関係は検証しない。
+  unknown: 目録外ファイルは拒否する。未知項目は項目ごとに検証し、一律には拒否しない。

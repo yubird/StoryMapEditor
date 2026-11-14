@@ -48,6 +48,7 @@ import { editSnapshot, regionFacilitySnapshot } from '../features/history/edit-s
 import { outlineShape } from '../features/canvas/render.ts';
 import { shapeAt } from '../features/canvas/shape-index.ts';
 import { importPaletteSet } from '../features/palette/file.ts';
+import { savedPaletteReferences } from '../features/palette/saved-references.ts';
 import { PaletteEditor } from '../features/palette/editor.ts';
 import { enclosedFill, fillBoundary, filledShape, blankFillBoundary } from '../features/brush/fill.ts';
 import { renderPalette } from '../features/palette/panel.ts';
@@ -287,10 +288,37 @@ class Editor {
   /** 編集メニューと右ペインから同じパレット一覧を開く。@param なし @returns 操作完了 */
   private async editColorPalette(): Promise<void> {
     const scope = this.floorplan.plan() ? 'floorplan' : 'map';
-    const world = this.workRegion && this.worldEditor ? { entries: this.worldEditor.worldPalette() } : undefined;
+    const world = this.workRegion && this.worldEditor ? { entries: this.worldEditor.worldPalette(), sharedUsages: this.sharedPaletteUsages.bind(this) } : undefined;
     const result = await this.paletteEditor.open(this.doc.palettes, scope, this.workRegion ? 40 : 20, world); if (!result) return;
-    if (this.workRegion && (['map', 'floorplan'] as const).some(/** 作品全体への参照置換が必要な色削除を調べる。@param kind パレット区分 @returns 削除があるか */ kind => this.doc.palettes[kind].some(/** 変更前の色を確認する。@param color 色 @returns 削除されたか */ color => !result.palettes[kind].some(/** 同じIDを探す。@param item 変更後の色 @returns 一致するか */ item => item.id === color.id)))) { this.message('作品共有パレットの色削除は現在利用できません。色の追加・変更は保存できます。', true); return; }
+    const removed = !!this.workRegion && (['map', 'floorplan'] as const).some(/** 削除色を調べる。@param kind パレット区分 @returns 削除があるか */ kind => this.doc.palettes[kind].some(/** 元の色を調べる。@param color 元の色 @returns 削除されたか */ color => !result.palettes[kind].some(/** IDを比較する。@param item 新しい色 @returns 一致するか */ item => item.id === color.id)));
+    if (removed) {
+      if (!await this.dialog.open('色の削除を保存', [], '作品全体を保存し、現在のUndo／Redo履歴を消去します。保存後は色の削除を取り消せません。', undefined, '保存する')) return;
+      const before = this.doc, candidate = structuredClone(this.doc), wasDirty = this.dirty;
+      if (result.imported) importPaletteSet(candidate, result.palettes, 40); else replacePalette(candidate, scope, result.palettes[scope], 40);
+      this.doc = candidate;
+      let saved = false;
+      try { saved = await this.save(); }
+      finally { if (!saved) { this.doc = before; this.dirty = wasDirty; this.update(); } }
+      if (saved) { this.history.clear(); this.update(); }
+      return;
+    }
     const before = structuredClone(this.doc); if (result.imported) importPaletteSet(this.doc, result.palettes, this.workRegion ? 40 : 20); else replacePalette(this.doc, scope, result.palettes[scope], this.workRegion ? 40 : 20); this.commit(before);
+  }
+  /** 作品全体の指定色の使用箇所を取得する。@param scope パレット区分 @param id 色ID @returns 地域・施設と要素の名称 */
+  private async sharedPaletteUsages(scope: 'map' | 'floorplan', id: string): Promise<string[]> {
+    if (!this.workRegion || !this.worldEditor) return [];
+    const names = await this.worldEditor.sharedPaletteUsages(scope, id, this.workRegion.id);
+    if (scope === 'map') {
+      for (const item of [...this.doc.facilities, ...this.doc.labels]) if (item.paletteId === id) names.push(`${this.doc.name}：${item.name}`);
+    } else {
+      for (const facility of this.doc.facilities) {
+        const status = this.planValidation(facility); if (status && status.status !== 'ready') throw new Error('間取りの検証完了後に色を削除してください。');
+        let plan: unknown = facility.floorplan;
+        if (!plan && facility.floorplanId) { const source = this.packageSources.get(facility.floorplanId); if (!source) throw new Error('間取りの保存元がありません。'); plan = (await source.floorplan(facility.floorplanId, facility.id) as { floorplan: unknown }).floorplan; }
+        if (plan) for (const item of savedPaletteReferences(plan, true)) if (item.paletteId === id) names.push(`${this.doc.name} ＞ ${facility.name}：${item.name}`);
+      }
+    }
+    return names;
   }
   /** 選択ブラシの閉塞範囲を一操作で塗る。@param at 内側のセル @param preset ペンから渡す確定セル集合 @returns なし */
   private fillBrush(at: Cell, preset?: CellKey[]): void {
@@ -1285,7 +1313,7 @@ class Editor {
       this.packageStore = nextStore; this.packageIds = packageFloorplanIds(nextStore.region);
       for (const id of this.packageIds.values()) this.packageSources.set(id, nextStore);
       for (const facility of this.doc.facilities) { const id = this.packageIds.get(facility.id); if (id) { facility.floorplanId = id; facility.floorplanFurnitureNames = nextStore.namesFor(id); } }
-      this.doc.objectNames = packageMapDocument(nextStore).objectNames;
+      this.doc.objectNames = packageMapDocument(nextStore, 40).objectNames;
       this.refreshPackageValidation();
     }
     const active = this.floorplan.facility(); if (active) { this.modeBaseline = this.floorplanSnapshot(active); this.modeBaselineDirty = this.dirty; }

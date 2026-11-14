@@ -152,6 +152,32 @@ async function sampleWorkFiles(): Promise<{ region: string; paths: string[]; fil
   return { region, paths, files };
 }
 
+test('地域Aの編集保存後も未表示の地域Bと間取りを保持する', /** 複数地域の保存と再読込を確認する。@param fixture 画面 @returns 完了 */ async ({ page }) => {
+  const { region, files } = await sampleWorkFiles(), plan = '10000000-0000-4000-8000-000000000001';
+  const regionB = '20000000-0000-4000-8000-000000000002', planB = '10000000-0000-4000-8000-000000000002';
+  const encoder = new TextEncoder(), decoder = new TextDecoder(), manifest = JSON.parse(decoder.decode(files.get('manifest.json'))), world = JSON.parse(decoder.decode(files.get('world.json')));
+  manifest.regions.push({ regionId: regionB, floorplans: [planB] }); world.drawingData.regionPoints.push({ regionId: regionB, position: { X: 12, Y: 12, SX: 0, SY: 0 } });
+  world.indexes.furnitureNames[planB] = world.indexes.furnitureNames[plan];
+  const regionData = JSON.parse(decoder.decode(files.get(`regions/${region}/region.json`))), floor = JSON.parse(decoder.decode(files.get(`regions/${region}/floorplans/${plan}.json`)));
+  regionData.mapInfo.name = '地域B'; for (const facility of regionData.drawingData.facilities) if (facility.floorplanId === plan) facility.floorplanId = planB; floor.id = planB;
+  files.set('manifest.json', encoder.encode(JSON.stringify(manifest))); files.set('world.json', encoder.encode(JSON.stringify(world)));
+  const regionPath = `regions/${regionB}/region.json`, floorPath = `regions/${regionB}/floorplans/${planB}.json`, thumbnailPath = `regions/${regionB}/thumbnail.png`;
+  files.set(regionPath, encoder.encode(JSON.stringify(regionData))); files.set(floorPath, encoder.encode(JSON.stringify(floor))); files.set(thumbnailPath, files.get(`regions/${region}/thumbnail.png`)!);
+  const original = await createPackageZip(files); await page.goto('/');
+  await page.locator('#file').setInputFiles({ name: 'two-regions.smepkg', mimeType: 'application/x-smepkg', buffer: Buffer.from(await original.arrayBuffer()) });
+  await clickWorld(page, 8, 12); await expect(page.getByRole('button', { name: '地域を編集', exact: true })).toBeEnabled(); await page.getByRole('button', { name: '地域を編集', exact: true }).click();
+  await expect(page.locator('#map-canvas')).toBeVisible(); await page.getByRole('button', { name: '水域', exact: true }).click(); await page.locator('#map-canvas').click({ position: await canvasPoint(page, { x: 10.125, y: 10.125 }) }); await expect(page.locator('#undo')).toBeEnabled();
+  await page.locator('[data-action=world-back]').click(); const download = page.waitForEvent('download'); await page.getByRole('dialog').getByRole('button', { name: '実行', exact: true }).click();
+  const bytes = await readFile((await (await download).path())!), saved = await WorkPackage.open(new Blob([bytes])), savedFiles = await saved.copyFiles();
+  for (const path of [regionPath, floorPath, thumbnailPath]) expect(savedFiles.get(path)).toEqual(files.get(path));
+  const savedManifest = JSON.parse(decoder.decode(savedFiles.get('manifest.json'))); expect(savedManifest.regions).toContainEqual({ regionId: regionB, floorplans: [planB] });
+  expect((await saved.loadRegion(region)).document.paint).not.toEqual((await (await WorkPackage.open(original)).loadRegion(region)).document.paint);
+  await page.locator('#file').setInputFiles({ name: 'saved.smepkg', mimeType: 'application/x-smepkg', buffer: bytes });
+  await clickWorld(page, 12, 12); await expect(page.getByRole('button', { name: '地域を編集', exact: true })).toBeEnabled(); await page.getByRole('button', { name: '地域を編集', exact: true }).click();
+  await expect(page.locator('#map-name')).toContainText('地域B'); const loadedB = await saved.loadRegion(regionB), facility = loadedB.document.facilities.find(/** 間取りのある施設を選ぶ。@param item 施設 @returns 間取りがあるか */ item => !!item.floorplanId)!;
+  await selectFacility(page, facility); await enterFloorplan(page); await expect(page.locator('#plan-tools')).toBeVisible();
+});
+
 for (const readOnly of [false, true]) {
   test(`作品読込後の状態表示と${readOnly ? '閲覧用のフロート操作' : '編集用パレット'}を確認する`, /** 作品から地域に移るまでの画面を確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
     const { files } = await sampleWorkFiles(), blob = await createPackageZip(files); await page.goto('/');
@@ -320,13 +346,17 @@ test('地域の検証状態と遷移中の読み込みを表示する', /** 検�
   expect(await marker.evaluate(/** スクロール後もアニメーションが維持されるか調べる。@param element 表示要素 @returns 同一か */ element => { const target = window as unknown as { regionMarker: Element; regionAnimation: Animation }; return element === target.regionMarker && element.getAnimations({ subtree: true })[0] === target.regionAnimation; })).toBe(true);
   await page.evaluate(/** 地域検証を開始する。@param なし @returns なし */ () => (window as unknown as { releaseRegion: () => void }).releaseRegion());
   await expect(marker).toHaveCount(0); await expect(page.getByRole('button', { name: '地域を編集' })).toBeEnabled();
-  await page.evaluate(/** 地域読込を保留して表示を確認可能にする。@param なし @returns 完了 */ async () => {
-    const path = '/src/features/persistence/work-package.ts'; const { WorkPackage } = await import(path); const original = WorkPackage.prototype.loadRegion;
-    WorkPackage.prototype.loadRegion = /** 読込を保留する。@param id 地域ID @returns 地域 */ async function (id: string) { await new Promise<void>(/** 再開処理を保持する。@param resolve 再開 @returns なし */ resolve => { (window as unknown as { releaseLoad: () => void }).releaseLoad = resolve; }); return original.call(this, id); };
+  await page.evaluate(/** 読込表示の描画フレームを保留する。@param なし @returns なし */ () => {
+    const original = window.requestAnimationFrame;
+    window.requestAnimationFrame = /** 次の描画を保留する。@param callback 描画処理 @returns フレームID */ function (callback: FrameRequestCallback): number {
+      window.requestAnimationFrame = original;
+      (window as unknown as { releaseLoad: () => void }).releaseLoad = /** 保留した描画を再開する。@param なし @returns なし */ () => { original.call(window, callback); };
+      return 0;
+    };
   });
   await page.getByRole('button', { name: '地域を編集' }).click(); await expect(page.locator('#loading-dialog')).toBeVisible(); await expect(page.locator('#loading-message')).toHaveText('読み込んでいます…'); await expect(page.locator('#toast')).toBeHidden();
-  await expect.poll(/** 読込が保留状態になるまで待つ。@param なし @returns 再開可能か */ async () => page.evaluate(/** 再開処理の有無を調べる。@param なし @returns 準備済みか */ () => typeof (window as unknown as { releaseLoad?: () => void }).releaseLoad === 'function')).toBe(true);
-  await page.evaluate(/** 保留した読込を再開する。@param なし @returns なし */ () => (window as unknown as { releaseLoad: () => void }).releaseLoad());
+  await expect.poll(/** 描画が保留されたか調べる。@param なし @returns 再開可能か */ async () => page.evaluate(/** 再開処理の有無を調べる。@param なし @returns 準備済みか */ () => typeof (window as unknown as { releaseLoad?: () => void }).releaseLoad === 'function')).toBe(true);
+  await page.evaluate(/** 保留した描画を再開する。@param なし @returns なし */ () => (window as unknown as { releaseLoad: () => void }).releaseLoad());
   await expect(page.locator('#loading-dialog')).toBeHidden(); await expect(page.locator('#map-canvas')).toBeVisible();
 });
 
