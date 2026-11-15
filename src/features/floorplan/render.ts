@@ -28,8 +28,8 @@ import { outline, outlineShape, drawShapeOutline } from '../canvas/render.ts';
 import { FLOOR_MATERIALS, type Floorplan, type PlanFixture, type PlanWall, type PlanRoom } from './model.ts';
 import { fixtureOffsets, wallLength } from './document.ts';
 
-/** 敷地・床・壁・建具・接続位置を描く。@param ctx 描画先 @param plan 間取り @param scale 1m画素 @param ox 横原点 @param oy 縦原点 @param grid 方眼 @param selected 選択ID @param preview 仮壁 @param fixturePreview 仮建具 @param showWalkable 通行ツール選択中か @param connections 施設の接続 @param reference 編集用の敷地境界・隣接階の壁 @param pillarPreview 操作中の柱 @param hiddenTunnelId 編集中に非表示の隧道ID @returns なし */
-export function drawFloorplan(ctx: CanvasRenderingContext2D, plan: Floorplan, scale: number, ox: number, oy: number, grid: boolean, selected?: string, preview?: PlanWall, fixturePreview?: PlanFixture, showWalkable = false, connections: LevelConnection[] = plan.connections ?? [], reference: FloorplanReference = {}, pillarPreview?: PlanPillar, hiddenTunnelId?: string): void {
+/** 敷地・床・壁・建具・接続位置を描く。@param ctx 描画先 @param plan 間取り @param scale 1m画素 @param ox 横原点 @param oy 縦原点 @param grid 方眼 @param selected 選択ID @param preview 仮壁 @param fixturePreview 仮建具 @param showWalkable 通行ツール選択中か @param connections 施設の接続 @param reference 編集用の敷地境界・隣接階の壁 @param pillarPreview 操作中の柱 @param hiddenTunnelId 編集中に非表示の隧道ID @param selectedFixtures 複数選択中の建具ID @returns なし */
+export function drawFloorplan(ctx: CanvasRenderingContext2D, plan: Floorplan, scale: number, ox: number, oy: number, grid: boolean, selected?: string, preview?: PlanWall, fixturePreview?: PlanFixture, showWalkable = false, connections: LevelConnection[] = plan.connections ?? [], reference: FloorplanReference = {}, pillarPreview?: PlanPillar, hiddenTunnelId?: string, selectedFixtures?: ReadonlySet<string>): void {
   const n = plan.division, step = gridPixels(scale, n);
   ctx.fillStyle = plan.level === '地下1階' ? '#686158' : '#fffef9'; ctx.fillRect(ox, oy, plan.cols * scale, plan.rows * scale);
   if (grid) drawPlanTerrain(ctx, plan, scale, ox, oy);
@@ -58,7 +58,7 @@ export function drawFloorplan(ctx: CanvasRenderingContext2D, plan: Floorplan, sc
   /** 仮編集中の建具を除く。@param fixture 建具 @returns 他の建具か */
   function notFixturePreview(fixture: PlanFixture): boolean { return fixture.id !== fixturePreview?.id; }
   if (grid) drawFloorplanReference(ctx, reference, scale, ox, oy);
-  drawWalls(ctx, walls, fixtures, n, scale, ox, oy, grid, selected, fixturePreview?.id);
+  drawWalls(ctx, walls, fixtures, n, scale, ox, oy, grid, selected, fixturePreview?.id, selectedFixtures);
   drawPillars(ctx, plan, scale, ox, oy, grid ? selected : undefined, pillarPreview);
   drawShapeOutline(ctx, plan.site, step, ox, oy, true);
   for (const connection of connections) { const levels = connectionLevels(connection); if (levels.includes(floorNumber(plan))) drawLevelConnections(ctx, [connection], scale, ox, oy, floorNumber(plan) === Math.min(...levels), false, true, walls, n); }
@@ -74,8 +74,8 @@ export function drawFloorplan(ctx: CanvasRenderingContext2D, plan: Floorplan, sc
   }
   for (const entrance of plan.entrances) if (entrance.x !== null && entrance.y !== null) drawEntranceMarker(ctx, ox + entrance.x * scale, oy + entrance.y * scale, entrance.side, entrance.number, scale);
 }
-/** 黒輪郭を先に一括描画し、接続部の継ぎ目を出さず壁と塀を異なる色で塗る。@param ctx 描画先 @param walls 線一覧 @param fixtures 建具 @param n 分割 @param scale 基準セル画素 @param ox 原点X @param oy 原点Y @param grid 編集中 @param selected 選択ID @param fixturePreview 仮建具ID @returns なし */
-function drawWalls(ctx: CanvasRenderingContext2D, walls: PlanWall[], fixtures: PlanFixture[], n: number, scale: number, ox: number, oy: number, grid: boolean, selected?: string, fixturePreview?: string): void {
+/** 黒輪郭を先に一括描画し、接続部の継ぎ目を出さず壁と塀を異なる色で塗る。@param ctx 描画先 @param walls 線一覧 @param fixtures 建具 @param n 分割 @param scale 基準セル画素 @param ox 原点X @param oy 原点Y @param grid 編集中 @param selected 選択ID @param fixturePreview 仮建具ID @param selectedFixtures 複数選択中の建具ID @returns なし */
+function drawWalls(ctx: CanvasRenderingContext2D, walls: PlanWall[], fixtures: PlanFixture[], n: number, scale: number, ox: number, oy: number, grid: boolean, selected?: string, fixturePreview?: string, selectedFixtures?: ReadonlySet<string>): void {
   const step = gridPixels(scale, n), metrics = wallMetrics(scale, n), width = metrics.widthPx, border = metrics.borderPx, inside = metrics.insidePx;
   const geometry = planWallGeometry(walls, n), view = canvasView(ctx, step, ox, oy, Math.max(32, width + 8)), visible: PlanWall[] = [], byParent = new Map<string, PlanFixture[]>();
   for (const wall of walls) { const g = geometry.get(wall)!; if (intersects({ x: Math.min(g.start.x,g.end.x), y: Math.min(g.start.y,g.end.y), width: Math.abs(g.end.x-g.start.x), height: Math.abs(g.end.y-g.start.y) }, view)) visible.push(wall); }
@@ -94,7 +94,7 @@ function drawWalls(ctx: CanvasRenderingContext2D, walls: PlanWall[], fixtures: P
     for (const fixture of byParent.get(wall.id) ?? []) {
       if (fixture.parentId !== wall.id || fixtureOffsets(fixture, n).end > wallLength(wall, n)) continue;
       const s = position(fixture.start, n), e = position(fixture.end, n);
-      ctx.strokeStyle = fixture.id === selected ? '#2c7653' : fixture.kind === 'window' ? '#b5e2f2' : '#fff1d6'; ctx.lineWidth = inside; ctx.lineCap = 'butt';
+      ctx.strokeStyle = grid && (fixture.id === selected || selectedFixtures?.has(fixture.id)) ? '#2c7653' : fixture.kind === 'window' ? '#b5e2f2' : '#fff1d6'; ctx.lineWidth = inside; ctx.lineCap = 'butt';
       ctx.beginPath(); ctx.moveTo(ox + (a.x + s.x) * step, oy + (a.y + s.y) * step); ctx.lineTo(ox + (a.x + e.x) * step, oy + (a.y + e.y) * step); ctx.stroke();
       ctx.lineWidth = CANVAS_METRICS.stroke.gridPx; ctx.strokeStyle = '#52564c'; ctx.beginPath(); ctx.moveTo(ox + (a.x + s.x) * step, oy + (a.y + s.y) * step); ctx.lineTo(ox + (a.x + e.x) * step, oy + (a.y + e.y) * step); ctx.stroke();
       if (grid && (fixture.id === selected || fixture.id === fixturePreview)) { ctx.fillStyle = '#2c7653'; for (const p of [s, e]) ctx.fillRect(ox + (a.x + p.x) * step - handleMetrics('fixture').halfPx, oy + (a.y + p.y) * step - handleMetrics('fixture').halfPx, handleMetrics('fixture').sizePx, handleMetrics('fixture').sizePx); }

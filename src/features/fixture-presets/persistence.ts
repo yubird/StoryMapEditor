@@ -1,0 +1,48 @@
+import { defaultPresets, validateConfiguration, validatePresetName, type Configuration, type FixtureKind, type Preset, type PresetCollection } from './model.ts';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+/** JSON値からオブジェクトを取得する。@param value 保存値 @returns 検証済みオブジェクト */
+function object(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('建具プリセットの形式が不正です。');
+  return value as Record<string, unknown>;
+}
+
+/** 保存した建具設定を検証し、独立した編集用データにする。@param kind 戸または窓 @param value 保存値 @returns 検証済み設定 */
+export function parseConfiguration(kind: FixtureKind, value: unknown): Configuration {
+  const raw = object(value);
+  if (typeof raw.sillHeightCm !== 'number' || typeof raw.openingHeightCm !== 'number') throw new Error('開口部の高さが不正です。');
+  let config: Configuration;
+  if (raw.treatment === 'opening') {
+    if ('segments' in raw) throw new Error('素材なしの開口に素材は指定できません。');
+    config = { sillHeightCm: raw.sillHeightCm, openingHeightCm: raw.openingHeightCm, treatment: 'opening' };
+  } else if (raw.treatment === 'materials' && Array.isArray(raw.segments)) {
+    const segments = raw.segments.map(/** 素材の型を検査する。@param value 素材 @returns 素材設定 */ value => {
+      const segment = object(value);
+      if (typeof segment.materialId !== 'string' || typeof segment.heightCm !== 'number') throw new Error('素材または高さが不正です。');
+      return { materialId: segment.materialId as import('./model.ts').MaterialId, heightCm: segment.heightCm };
+    });
+    config = { sillHeightCm: raw.sillHeightCm, openingHeightCm: raw.openingHeightCm, treatment: 'materials', segments };
+  } else throw new Error('開口部の処理が不正です。');
+  validateConfiguration(kind, config); return config;
+}
+
+/** 保存した一覧を検証し、固定初期値と作品内IDの一意性を確認する。@param value 保存値 @returns 検証済み一覧 */
+export function parsePresets(value: unknown): PresetCollection {
+  const raw = object(value), defaults = defaultPresets(), ids = new Set<string>();
+  /** 一種類の一覧を検証する。@param list 保存一覧 @param kind 建具種類 @param initial 固定初期値 @returns 検証済み一覧 */
+  function parseList(list: unknown, kind: FixtureKind, initial: Preset): Preset[] {
+    if (!Array.isArray(list) || !list.length) throw new Error('建具プリセットの一覧が不正です。');
+    const result: Preset[] = [], names: string[] = [];
+    for (const [index, value] of list.entries()) {
+      const item = object(value);
+      if (typeof item.id !== 'string' || (index === 0 ? item.id !== initial.id : !UUID.test(item.id)) || ids.has(item.id) || typeof item.name !== 'string') throw new Error('建具プリセットのIDまたは名称が不正です。');
+      validatePresetName(item.name, names);
+      const preset = { id: item.id, name: item.name, configuration: parseConfiguration(kind, item.configuration) };
+      if (index === 0 && (preset.name !== initial.name || JSON.stringify(preset.configuration) !== JSON.stringify(initial.configuration))) throw new Error('初期プリセットを変更することはできません。');
+      ids.add(item.id); names.push(item.name); result.push(preset);
+    }
+    return result;
+  }
+  return { doors: parseList(raw.doors, 'door', defaults.doors[0]), windows: parseList(raw.windows, 'window', defaults.windows[0]) };
+}

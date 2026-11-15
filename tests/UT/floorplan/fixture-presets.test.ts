@@ -1,0 +1,138 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { defaultPresets, MATERIALS, validateConfiguration, validatePresetName, type Configuration } from '../../../src/features/fixture-presets/model.ts';
+import { parsePresets } from '../../../src/features/fixture-presets/persistence.ts';
+import { readFileSync } from 'node:fs';
+import { moveSegment, removeSegment, resizeBoundary, resizeOpening, splitSegment } from '../../../src/features/fixture-presets/editing.ts';
+import { deletePreset, movePreset, savePreset } from '../../../src/features/fixture-presets/collection.ts';
+import { applyPreset, parseFixtureSettings, type PresetFixture } from '../../../src/features/fixture-presets/fixture.ts';
+
+/** 初期値と素材定義が戸・窓の制約に合い、呼び出し間で独立することを確認する。@param なし @returns なし */
+function defaults(): void {
+  const presets = defaultPresets(); validateConfiguration('door', presets.doors[0].configuration); validateConfiguration('window', presets.windows[0].configuration);
+  assert.equal(Object.keys(MATERIALS).length, 15); presets.doors[0].name = '変更'; assert.equal(defaultPresets().doors[0].name, '木戸');
+}
+
+/** 高さと素材分割の境界および素材の種類制約を確認する。@param なし @returns なし */
+function configuration(): void {
+  validateConfiguration('window', { sillHeightCm: 0, openingHeightCm: 30, treatment: 'opening' });
+  validateConfiguration('door', { sillHeightCm: 0, openingHeightCm: 60, treatment: 'materials', segments: [{ materialId: 'wood', heightCm: 10 }, { materialId: 'open', heightCm: 50 }] });
+  const invalid: Array<['door' | 'window', Configuration]> = [
+    ['window', { sillHeightCm: 80, openingHeightCm: 110, treatment: 'opening' }],
+    ['door', { sillHeightCm: 10, openingHeightCm: 60, treatment: 'opening' }],
+    ['window', { sillHeightCm: 0, openingHeightCm: 50, treatment: 'materials', segments: [{ materialId: 'wood', heightCm: 20 }, { materialId: 'open', heightCm: 30 }] }],
+    ['window', { sillHeightCm: 0, openingHeightCm: 60, treatment: 'materials', segments: [{ materialId: 'komai', heightCm: 30 }, { materialId: 'open', heightCm: 30 }] }],
+    ['door', { sillHeightCm: 0, openingHeightCm: 60, treatment: 'materials', segments: [{ materialId: 'komai', heightCm: 60 }] }],
+    ['door', { sillHeightCm: 0, openingHeightCm: 60, treatment: 'materials', segments: [{ materialId: 'wood', heightCm: 50 }] }],
+  ];
+  for (const [kind, value] of invalid) {
+    /** 不正な設定の検証を実行する。@param なし @returns なし */
+    function check(): void { validateConfiguration(kind, value); }
+    assert.throws(check);
+  }
+}
+
+/** 名前の長さ・空白・重複と許可文字を確認する。@param なし @returns なし */
+function names(): void {
+  validatePresetName('😀'.repeat(256), []); validatePresetName('"\\\n', []); validatePresetName('同名', []);
+  for (const name of ['', ' 　', '😀'.repeat(257), '既存']) {
+    /** 不正な名前の検証を実行する。@param なし @returns なし */
+    function check(): void { validatePresetName(name, ['既存']); }
+    assert.throws(check);
+  }
+}
+
+/** サンプルの読み込みと不正な保存値の拒否を確認する。@param なし @returns なし */
+function persistence(): void {
+  const sample = JSON.parse(readFileSync(new URL('../../../formats/smepkg/v7.0/sample_smepkg/fixture-presets.json', import.meta.url), 'utf8'));
+  assert.deepEqual(parsePresets(sample), defaultPresets());
+  const custom = structuredClone(sample); custom.doors.push({ id: '12345678-1234-4123-8123-123456789abc', name: '格子窓', configuration: { sillHeightCm: 0, openingHeightCm: 180, treatment: 'opening' } });
+  assert.deepEqual(parsePresets(custom), custom);
+  for (const mutate of [
+    /** 固定初期値を変える。@param data 保存値 @returns なし */ (data: typeof sample) => { data.doors[0].name = '別名'; },
+    /** 固定初期値を欠落させる。@param data 保存値 @returns なし */ (data: typeof sample) => { data.windows = []; },
+    /** 不適切な素材を指定する。@param data 保存値 @returns なし */ (data: typeof sample) => { data.windows[0].configuration.segments[0].materialId = 'unknown'; },
+    /** 素材なしの設定に余分な素材を付ける。@param data 保存値 @returns なし */ (data: typeof sample) => { data.doors[0].configuration.treatment = 'opening'; },
+    /** 同種の名称を重複させる。@param data 保存値 @returns なし */ (data: typeof sample) => { data.doors.push({ ...data.doors[0], id: '12345678-1234-4123-8123-123456789abc' }); },
+  ]) {
+    const value = structuredClone(sample); mutate(value);
+    /** 不正な一覧を読み込む。@param なし @returns なし */
+    function read(): void { parsePresets(value); }
+    assert.throws(read);
+  }
+}
+
+/** 素材の分割・寸法・順序を変更し、元データと制約を保つことを確認する。@param なし @returns なし */
+function editing(): void {
+  const original = defaultPresets().doors[0].configuration;
+  const split = splitSegment('door', original, 0, 'open', 40, false);
+  assert.deepEqual(original, defaultPresets().doors[0].configuration);
+  const resized = resizeBoundary('door', split, 0, 100);
+  assert.equal(resized.treatment, 'materials'); if (resized.treatment !== 'materials') return;
+  assert.deepEqual(resized.segments.map(/** 高さを取り出す。@param item 要素 @returns 高さ */ item => item.heightCm), [100, 80]);
+  const removed = removeSegment('door', resized, 0); assert.equal(removed.treatment, 'materials'); if (removed.treatment !== 'materials') return;
+  assert.deepEqual(removed.segments, [{ materialId: 'open', heightCm: 180 }]);
+  assert.deepEqual(removeSegment('door', removed, 0), { sillHeightCm: 0, openingHeightCm: 180, treatment: 'opening' });
+  const moved = moveSegment('door', resized, 1, 0);
+  assert.equal(moved.treatment, 'materials'); if (moved.treatment !== 'materials') return;
+  assert.deepEqual(moved.segments.map(/** 素材IDを取り出す。@param item 要素 @returns ID */ item => item.materialId), ['open', 'wood']);
+  const smaller = resizeOpening('door', moved, 0, 60);
+  assert.equal(smaller.treatment, 'materials'); if (smaller.treatment !== 'materials') return;
+  assert.deepEqual(smaller.segments.map(/** 高さを取り出す。@param item 要素 @returns 高さ */ item => item.heightCm), [50, 10]);
+  /** 最小高さより小さい境界を試す。@param なし @returns なし */
+  function invalidBoundary(): void { resizeBoundary('door', split, 0, 0); }
+  /** 分割条件を満たさない開口を試す。@param なし @returns なし */
+  function invalidOpening(): void { resizeOpening('door', split, 0, 50); }
+  /** 分割できない素材の挿入を試す。@param なし @returns なし */
+  function invalidSplit(): void { splitSegment('door', original, 0, 'plaster', 30, true); }
+  assert.throws(invalidBoundary); assert.throws(invalidOpening); assert.throws(invalidSplit);
+}
+
+/** 一覧の追加・更新・並び替え・削除と固定初期値の保護を確認する。@param なし @returns なし */
+function collection(): void {
+  const base = defaultPresets(), first = { id: '12345678-1234-4123-8123-123456789abc', name: '格子窓', configuration: structuredClone(base.doors[0].configuration) };
+  const second = { ...first, id: '12345678-1234-4123-8123-123456789abd', name: '追加' };
+  const one = savePreset(base, 'door', first), two = savePreset(one, 'door', second);
+  assert.equal(base.doors.length, 1); assert.equal(two.doors.length, 3);
+  first.name = '外部変更'; assert.equal(two.doors[1].name, '格子窓');
+  const moved = movePreset(two, 'door', second.id, -1); assert.equal(moved.doors[1].id, second.id);
+  const updated = savePreset(moved, 'door', { ...second, name: '変更後' }); assert.equal(updated.doors[1].name, '変更後');
+  assert.equal(deletePreset(updated, 'door', second.id).doors.length, 2);
+  /** 初期プリセットの削除を試す。@param なし @returns なし */
+  function deleteDefault(): void { deletePreset(base, 'door', 'default-door'); }
+  /** 初期プリセットより前への移動を試す。@param なし @returns なし */
+  function moveAboveDefault(): void { movePreset(one, 'door', one.doors[1].id, -1); }
+  /** 同じ種類で名称の重複を試す。@param なし @returns なし */
+  function duplicate(): void { savePreset(one, 'door', { ...second, name: '格子窓' }); }
+  /** 別種類のIDの重複を試す。@param なし @returns なし */
+  function duplicateId(): void { savePreset(one, 'window', { ...second, id: one.doors[1].id }); }
+  /** 標準プリセットの表示名と同じ名前の追加を試す。@param なし @returns なし */
+  function duplicateDisplayName(): void { savePreset(base, 'door', { ...second, name: '標準的な木戸' }); }
+  assert.throws(deleteDefault); assert.throws(moveAboveDefault); assert.throws(duplicate); assert.throws(duplicateId); assert.throws(duplicateDisplayName);
+}
+
+/** 建具の開閉状態とプリセット適用時のコピーを確認する。@param なし @returns なし */
+function placedFixture(): void {
+  const defaults = defaultPresets(), point = { X: 0, Y: 0, SX: 0, SY: 0 };
+  const fixture: PresetFixture = { id: 'window', parentId: 'wall', kind: 'window', start: point, end: { ...point, SX: 2 }, configuration: defaults.windows[0].configuration, bodyState: 'open', shutters: true, shutterState: 'closed' };
+  assert.deepEqual(parseFixtureSettings(fixture), { kind: 'window', configuration: defaults.windows[0].configuration, bodyState: 'open', shutters: true, shutterState: 'closed' });
+  assert.equal(parseFixtureSettings({ ...fixture, shutters: false, shutterState: null }).shutterState, null);
+  const preset = structuredClone(defaults.windows[0]); preset.configuration = { sillHeightCm: 0, openingHeightCm: 30, treatment: 'opening' };
+  const result = applyPreset(fixture, 'window', preset); assert.equal(result.kind, 'window'); if (result.kind !== 'window') throw new Error('建具の種類が変わりました。');
+  assert.equal(result.shutters, true); assert.equal(result.shutterState, 'closed'); assert.equal(result.bodyState, 'open'); assert.deepEqual(result.end, fixture.end);
+  preset.configuration.sillHeightCm = 10; assert.equal(result.configuration.sillHeightCm, 0); assert.equal(fixture.configuration.sillHeightCm, 80);
+  /** 種類違いの適用を試す。@param なし @returns なし */
+  function mismatch(): void { applyPreset(fixture, 'door', defaults.doors[0]); }
+  /** 雨戸なしに開状態を指定する。@param なし @returns なし */
+  function invalidShutter(): void { parseFixtureSettings({ ...fixture, shutters: false, shutterState: 'open' }); }
+  /** 戸に雨戸の項目を指定する。@param なし @returns なし */
+  function doorShutter(): void { parseFixtureSettings({ ...fixture, kind: 'door', configuration: defaults.doors[0].configuration }); }
+  assert.throws(mismatch); assert.throws(invalidShutter); assert.throws(doorShutter);
+}
+test('建具プリセットの固定初期値と素材', defaults);
+test('建具プリセットの開口と素材分割の制約', configuration);
+test('建具プリセット名の制約', names);
+test('建具プリセットの保存値を検証する', persistence);
+test('建具プリセットの素材と開口を編集する', editing);
+test('建具プリセット一覧の変更と初期値の保護', collection);
+test('配置済み建具の状態とプリセット適用', placedFixture);

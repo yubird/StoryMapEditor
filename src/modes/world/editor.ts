@@ -15,6 +15,9 @@ import { createDocument } from '../../features/map/document.ts';
 import type { MapDocument } from '../../models/map.ts';
 import type { PackageStore } from '../../features/persistence/package-store.ts';
 import { PaletteEditor } from '../../features/palette/editor.ts';
+import { FixturePresetEditor } from '../../features/fixture-presets/editor.ts';
+import type { PresetCollection } from '../../features/fixture-presets/model.ts';
+import { defaultPresets } from '../../features/fixture-presets/model.ts';
 import { defaultPalettes } from '../../features/palette/palette.ts';
 import { InputDialog } from '../../components/dialog.ts';
 import { PAINTS, type Cell, type CellKey, type Edge, type NameRange, type Paint } from '../../models/map.ts';
@@ -52,6 +55,7 @@ export class WorldEditor {
   private ctx: CanvasRenderingContext2D;
   private dialog = new InputDialog();
   private paletteEditor: PaletteEditor;
+  private fixturePresetEditor = new FixturePresetEditor();
   private brush: BrushLineTool;
   private penListener = this.refreshBrush.bind(this);
   private history = new History<WorldState>();
@@ -88,7 +92,7 @@ export class WorldEditor {
     this.paletteEditor = paletteEditor ?? new PaletteEditor();
     this.state = 'drawing' in info ? structuredClone(info) : worldState(info); this.root.className = readOnly ? 'world-view world-read-only' : 'world-view';
     if (source) { this.savedSnapshot = JSON.stringify(this.state); for (const region of source.regions) this.regionArchive.set(region.id, source); }
-    this.root.innerHTML = `<header class="world-header header"><button type="button" data-world-command="palette">カラーパレット</button><button type="button" data-world-command="scenario">シナリオ構成</button><button type="button" data-world-command="comments-list">コメント一覧</button></header>
+    this.root.innerHTML = `<header class="world-header header"><button type="button" data-world-command="palette">カラーパレット</button><button type="button" data-world-command="fixture-presets">建具設定</button><button type="button" data-world-command="scenario">シナリオ構成</button><button type="button" data-world-command="comments-list">コメント一覧</button></header>
       <div class="world-toolbar"><button type="button" data-world-command="rename" class="world-name"></button><button type="button" data-world-command="zoom-out" aria-label="縮小">−</button><span class="world-zoom"></span><button type="button" data-world-command="zoom-in" aria-label="拡大">＋</button><button type="button" data-world-command="zoom-fit">全体表示</button></div>
       <main class="world-main"><aside class="world-tools"><div class="section"><h3>操作</h3><button class="tool" data-world-tool="select">選択・編集</button><button class="tool" data-world-tool="erase">消しゴム</button><button class="tool" data-world-tool="measure">計測</button></div>
       ${terrainPalette('world-tool', ['stone', 'road', 'street'])}
@@ -184,6 +188,7 @@ export class WorldEditor {
       if (action === 'comments-list') { window.dispatchEvent(new Event('comments-open')); return; }
       if (action === 'scenario') { await this.configureScenario(); return; }
       if (action === 'palette') { await this.editPalette(); return; }
+      if (action === 'fixture-presets') { this.editFixturePresets(); return; }
       if (action === 'settings') { await this.settings(); return; }
       if (action === 'name-edit' && this.selectedLabel) { this.editingLabel = this.selectedLabel; this.nameCells.clear(); this.selectedLabel = null; this.tool = 'name'; this.update(); return; }
       if (action === 'name-font' && this.selectedLabel) { const label = this.state.drawing.labels.find(/** 対象を探す。@param item 名称範囲 @returns 一致するか */ item => item.id === this.selectedLabel); if (label) { const size = await editNameRangeFont(this.dialog, 'world', label); if (size !== null) { const before = structuredClone(this.state); label.fontSize = size; this.commit(before); } } return; }
@@ -630,8 +635,27 @@ export class WorldEditor {
     if (!blob) throw new Error('PNGを生成できません。');
     if (await download(blob, `${this.state.info.name}.png`)) this.notify('PNGを書き出しました。');
   }
-  /** 地域から作品全体を保存し、成功した保存元を引き継ぐ。@param id 地域ID @param doc 編集文書 @param ids 施設と間取りの対応 @param sources 間取りの保存元 @param mode 保存方法 @param onBeforeDownload 保存ダイアログ直前の通知 @returns 保存後の作品と地域保存元、取消時はnull */
-  async saveRegion(id: string, doc: MapDocument, ids: ReadonlyMap<string, string>, sources: ReadonlyMap<string, PackageStore>, mode: 'save' | 'save-as', onBeforeDownload?: () => void): Promise<{ work: WorkPackage; store: PackageStore } | null> {
+  /** 作品の建具プリセットを編集する。@param なし @returns なし */
+  private editFixturePresets(): void {
+    if (this.source && !this.source.fixturePresets) { this.notify('建具プリセットはv7.0作品で使用できます。'); return; }
+    this.fixturePresetEditor.open(this.source?.fixturePresets ?? defaultPresets(), this.saveFixturePresets.bind(this));
+  }
+  /** 現在の作品の共有建具プリセットを返す。@param なし @returns 一覧、未対応なら未定義 */
+  fixturePresets(): PresetCollection | undefined { return this.source?.fixturePresets ? structuredClone(this.source.fixturePresets) : undefined; }
+  /** ワールドの編集と共有プリセットをまとめて作品に保存する。@param presets 確定する一覧 @returns 保存できたか */
+  private async saveFixturePresets(presets: PresetCollection): Promise<boolean> {
+    if (this.saving || !await this.confirmDeletedRegions()) return false;
+    this.cancelGesture(); this.saving = true;
+    try {
+      const snapshot = this.stateWithViewport(), timestamp = new Date().toISOString();
+      const base = await WorkPackage.open(this.source ? await this.source.encodeWorld(snapshot, timestamp, this.regionArchive) : await encodeNewWork(snapshot, timestamp));
+      const blob = await base.replaceFixturePresets(presets), source = await WorkPackage.open(blob);
+      if (!await download(blob, `${snapshot.info.name}.smepkg`, 'save')) return false;
+      this.source = source; this.savedSnapshot = JSON.stringify(this.state); this.notify('作品を保存しました。'); return true;
+    } finally { this.saving = false; }
+  }
+  /** 地域から作品全体を保存し、成功した保存元を引き継ぐ。@param id 地域ID @param doc 編集文書 @param ids 施設と間取りの対応 @param sources 間取りの保存元 @param mode 保存方法 @param onBeforeDownload 保存ダイアログ直前の通知 @param presets 保存する共有建具プリセット @returns 保存後の作品と地域保存元、取消時はnull */
+  async saveRegion(id: string, doc: MapDocument, ids: ReadonlyMap<string, string>, sources: ReadonlyMap<string, PackageStore>, mode: 'save' | 'save-as', onBeforeDownload?: () => void, presets?: PresetCollection): Promise<{ work: WorkPackage; store: PackageStore } | null> {
     if (!this.source || this.saving) return null;
     if (!await this.confirmDeletedRegions()) return null;
     this.saving = true;
@@ -640,7 +664,8 @@ export class WorldEditor {
       const original = await base.sharedPalettes(), removed = { map: new Set<string>(), floorplan: new Set<string>() };
       for (const scope of ['map', 'floorplan'] as const) for (const entry of original[scope]) if (!doc.palettes[scope].some(/** 色IDを比較する。@param item 現在の色 @returns 一致するか */ item => item.id === entry.id)) removed[scope].add(entry.id);
       if (removed.map.size || removed.floorplan.size) base = await base.replaceSharedPalettes(doc.palettes, regionThumbnail);
-      const blob = await base.encodeRegion(id, doc, ids, sources, await regionThumbnail(doc), timestamp, undefined, removed.floorplan);
+      let blob = await base.encodeRegion(id, doc, ids, sources, await regionThumbnail(doc), timestamp, undefined, removed.floorplan);
+      if (presets) blob = await (await WorkPackage.open(blob)).replaceFixturePresets(presets);
       const source = await WorkPackage.open(blob), store = await source.regionStore(id);
       onBeforeDownload?.();
       if (!await download(blob, `${this.state.info.name}.smepkg`, mode)) return null;

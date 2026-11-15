@@ -50,6 +50,8 @@ import { shapeAt } from '../features/canvas/shape-index.ts';
 import { importPaletteSet } from '../features/palette/file.ts';
 import { savedPaletteReferences } from '../features/palette/saved-references.ts';
 import { PaletteEditor } from '../features/palette/editor.ts';
+import { FixturePresetEditor } from '../features/fixture-presets/editor.ts';
+import type { PresetCollection } from '../features/fixture-presets/model.ts';
 import { enclosedFill, fillBoundary, filledShape, blankFillBoundary } from '../features/brush/fill.ts';
 import { renderPalette } from '../features/palette/panel.ts';
 import { applyPalette, replacePalette, paletteColor, paletteField, syncPaletteColors, type ColoredItem } from '../features/palette/palette.ts';
@@ -102,7 +104,7 @@ function element<T extends HTMLElement>(selector: string): T { const result = do
 
 document.querySelector('#app')!.innerHTML = `
 <div class="shell">
-  <header class="header"><div class="header-actions" role="toolbar" aria-label="ファイル・編集操作"><div class="command-group" role="group" aria-label="ファイル操作"><button data-action="new">新規作成</button><button data-action="open">作品を開く</button><button data-action="open-readonly">作品を閲覧専用で開く</button><button data-action="reload" hidden>マップを再読み込み</button><button data-action="save">保存</button><button data-action="export">PNG出力</button></div><span class="toolbar-separator" aria-hidden="true"></span><div class="command-group" role="group" aria-label="編集操作"><button data-action="undo" id="undo">戻す</button><button data-action="redo" id="redo">やり直す</button></div></div><button data-action="palette" class="header-palette">カラーパレット</button><button id="browser-edit" data-action="edit-menu" hidden>編集</button></header>
+  <header class="header"><div class="header-actions" role="toolbar" aria-label="ファイル・編集操作"><div class="command-group" role="group" aria-label="ファイル操作"><button data-action="new">新規作成</button><button data-action="open">作品を開く</button><button data-action="open-readonly">作品を閲覧専用で開く</button><button data-action="reload" hidden>マップを再読み込み</button><button data-action="save">保存</button><button data-action="export">PNG出力</button></div><span class="toolbar-separator" aria-hidden="true"></span><div class="command-group" role="group" aria-label="編集操作"><button data-action="undo" id="undo">戻す</button><button data-action="redo" id="redo">やり直す</button></div></div><button data-action="palette" class="header-palette">カラーパレット</button><button data-action="fixture-presets">建具設定</button><button id="browser-edit" data-action="edit-menu" hidden>編集</button></header>
   <div class="toolbar"><nav class="map-name breadcrumbs" id="map-name" aria-label="編集中の場所"></nav>
     <button data-action="zoom-out" aria-label="縮小">−</button><span id="zoom">100%</span><button data-action="zoom-fit">全体表示</button><button data-action="zoom-in" aria-label="拡大">＋</button></div>
   <main class="workspace">
@@ -167,8 +169,9 @@ class Editor {
   private context = this.canvas.getContext('2d')!;
   private dialog = new InputDialog();
   private paletteEditor = new PaletteEditor();
+  private fixturePresetEditor = new FixturePresetEditor();
   private history = new History();
-  private floorplan = new FloorplanEditor({ document: this.document.bind(this), replace: this.replace.bind(this), commit: this.commit.bind(this), refresh: this.refreshFloorplan.bind(this), notify: this.message.bind(this), dialog: this.dialog, scale: this.scale.bind(this) });
+  private floorplan = new FloorplanEditor({ document: this.document.bind(this), replace: this.replace.bind(this), commit: this.commit.bind(this), refresh: this.refreshFloorplan.bind(this), notify: this.message.bind(this), dialog: this.dialog, scale: this.scale.bind(this), fixturePresets: this.currentFixturePresets.bind(this) });
   private region = new RegionEditor(this.createRegionHost());
   private lineBrush = new BrushLineTool(this.canvas, this.lineBrushContext.bind(this), this.lineBrushEligible.bind(this), this.render.bind(this));
   private copied: { item: Facility | PlanObject | PlanPillar | PlanFixture; horizontal?: boolean; division: Division; meters: number; mode: 'map' | 'plan' } | null = null;
@@ -580,6 +583,7 @@ class Editor {
     for (const button of document.querySelectorAll<HTMLButtonElement>('[data-tool], [data-plan-tool]')) button.disabled = !this.created;
     for (const button of document.querySelectorAll<HTMLButtonElement>('[data-action="save"], [data-action="save-as"], [data-action="export"], [data-action="zoom-in"], [data-action="zoom-out"], [data-action="zoom-fit"]')) button.disabled = !this.created;
     element<HTMLButtonElement>('.header-palette').disabled = !this.created;
+    element<HTMLButtonElement>('.shell .header [data-action=fixture-presets]').disabled = !this.created;
     this.syncCommandState();
     element<HTMLSelectElement>('#north').disabled = !this.created || !!plan;
     element('#map-info').textContent = this.created ? `${view.cols}列 × ${view.rows}行\n${view.cellMeters}m / 基準セル\n${view.cols * view.cellMeters}m × ${view.rows * view.cellMeters}m\n編集刻み ${view.cellMeters / view.division}m` : '「新規マップ」で地域マップを作成してください。';
@@ -948,7 +952,7 @@ class Editor {
       const buffer = canvasBufferSize(width, height, window.devicePixelRatio), dpr = buffer.ratio;
       this.canvas.style.width = `${width}px`; this.canvas.style.height = `${height}px`; this.canvas.width = buffer.width; this.canvas.height = buffer.height;
       const ctx = this.context; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#202328'; ctx.fillRect(0, 0, width, height);
-      drawFloorplan(ctx, plan, this.scale(), CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollLeft, CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollTop, true, this.floorplan.selection && 'id' in this.floorplan.selection ? this.floorplan.selection.id : undefined, this.floorplan.gesture?.wall, this.floorplan.gesture?.fixture, (this.floorplan.tool === 'walkable' || this.floorplan.tool === 'erase' && this.floorplan.eraseTargets.has('walkable')), this.floorplan.connections(), this.floorplan.reference(), this.floorplan.gesture?.pillar, this.tunnelEditor.hiddenId());
+      drawFloorplan(ctx, plan, this.scale(), CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollLeft, CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollTop, true, this.floorplan.selection && 'id' in this.floorplan.selection ? this.floorplan.selection.id : undefined, this.floorplan.gesture?.wall, this.floorplan.gesture?.fixture, (this.floorplan.tool === 'walkable' || this.floorplan.tool === 'erase' && this.floorplan.eraseTargets.has('walkable')), this.floorplan.connections(), this.floorplan.reference(), this.floorplan.gesture?.pillar, this.tunnelEditor.hiddenId(), this.floorplan.selection?.kind === 'multiple' ? new Set(this.floorplan.selection.ids) : undefined);
       if (this.floorplan.gesture?.mode === 'connection-move') drawLevelConnections(ctx, [this.floorplan.gesture.connection!], this.scale(), CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollLeft, CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollTop, this.floorplan.isLowerSide(this.floorplan.gesture.connection!), true, !this.floorplan.gesture.notice, plan.walls, plan.division);
       if (this.floorplan.connectionPreview) drawLevelConnections(ctx, [this.floorplan.connectionPreview], this.scale(), CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollLeft, CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollTop, this.floorplan.isLowerSide(this.floorplan.connectionPreview), true, canPlaceConnection(this.floorplan.facility()!.floorplan!, this.floorplan.connectionPreview), plan.walls, plan.division);
       if (this.floorplan.nameCells.size) outline(ctx, [...this.floorplan.nameCells], this.scale() / plan.division, CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollLeft, CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollTop, '#4c8d61');
@@ -1172,6 +1176,11 @@ class Editor {
       if (button.dataset.action === 'map-back') { await this.returnToMap(); return; }
       if (button.dataset.action === 'edit-menu') { this.browserEditMenu(button); return; }
       if (!this.created && button.dataset.action !== 'new' && button.dataset.action !== 'open' && button.dataset.action !== 'open-readonly') return;
+      if (button.dataset.action === 'fixture-presets') {
+        const presets = this.worldEditor?.fixturePresets();
+        if (!presets) { this.message('建具プリセットはv7.0作品で使用できます。', true); return; }
+        this.fixturePresetEditor.open(presets, this.saveFixturePresets.bind(this)); return;
+      }
       if (this.floorplan.plan() && (button.dataset.planTool || button.dataset.action?.startsWith('plan-'))) { await this.floorplan.action(button); return; }
       if (button.dataset.action === 'floorplan-delete') { const facility = this.selected(); if (facility && 'origin' in facility) await this.floorplan.removeData(facility); return; }
       if (button.dataset.action === 'floorplan') { const facility = this.selected(); if (facility && 'origin' in facility) { await this.openFloorplan(facility); } return; }
@@ -1293,8 +1302,12 @@ class Editor {
   }
   /** 選択されていない要素を判定する。@param item 対象 @returns 非選択ならtrue */
   private notSelected(item: { id: string }): boolean { return !this.matchesSelection(item); }
-  /** 地域と全間取りをパッケージへ書き出す。@param mode 通常保存または別名保存 @returns 保存成功か、取消ならfalse */
-  private async save(mode: 'save' | 'save-as' = 'save'): Promise<boolean> {
+  /** 編集中の作品の建具プリセットを得る。@param なし @returns 一覧または未対応 */
+  private currentFixturePresets(): PresetCollection | undefined { return this.worldEditor?.fixturePresets(); }
+  /** 建具プリセットと地域・間取りを作品全体へ保存する。@param presets 更新する一覧 @returns 保存成功か */
+  private async saveFixturePresets(presets: PresetCollection): Promise<boolean> { return this.save('save', presets); }
+  /** 地域と全間取りをパッケージへ書き出す。@param mode 通常保存または別名保存 @param presets 更新する建具プリセット @returns 保存成功か、取消ならfalse */
+  private async save(mode: 'save' | 'save-as' = 'save', presets?: PresetCollection): Promise<boolean> {
     if (this.tunnelEditor.confirming()) { this.message('隧道のガイドを確定するかキャンセルしてください。', true); return false; }
     if (this.saving) return false; this.saving = true;
     const indicator = this.beginLoading('保存する準備をしています', '保存しています…');
@@ -1304,7 +1317,7 @@ class Editor {
     const snapshot = JSON.stringify(this.doc), filename = `${this.doc.name}.smepkg`;
     const viewport = this.floorplan.plan() && this.mapView ? { ...this.mapView } : { zoom: this.zoom, left: this.stage.scrollLeft, top: this.stage.scrollTop };
     if (!this.workRegion || !this.worldEditor) throw new Error('地域単体の保存は廃止されました。ワールドから作品として保存してください。');
-    const saved = await this.worldEditor.saveRegion(this.workRegion.id, { ...this.doc, viewport }, this.packageIds, this.packageSources, mode, () => { indicator.close(); this.loading = false; });
+    const saved = await this.worldEditor.saveRegion(this.workRegion.id, { ...this.doc, viewport }, this.packageIds, this.packageSources, mode, () => { indicator.close(); this.loading = false; }, presets);
     if (!saved) return false;
     const nextStore = saved.store;
     if (window.desktop) this.hasProjectFile = true;
@@ -1389,8 +1402,8 @@ class Editor {
       const blob = new Blob([bytes]), zip = await PackageZip.open(blob);
       const manifest = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await zip.read('manifest.json')));
       const format = readPackageFormat(manifest?.fileInfo?.format);
-      if (format.formatVersion > 6) throw new Error(`対応していないデータフォーマット v${format.formatVersion}.${format.subsetVersion} です。対応する新しいStoryMapEditorへ更新してください。`);
-      if (format.formatVersion !== 6) throw new Error(`地域単体形式（v${format.formatVersion}.${format.subsetVersion}）は廃止されました。StoryMapConvまたは作品パッケージ（v6.0）をご利用ください。`);
+      if (format.formatVersion > 7) throw new Error(`対応していないデータフォーマット v${format.formatVersion}.${format.subsetVersion} です。対応する新しいStoryMapEditorへ更新してください。`);
+      if (format.formatVersion !== 6 && format.formatVersion !== 7) throw new Error(`地域単体形式（v${format.formatVersion}.${format.subsetVersion}）は廃止されました。StoryMapConvまたは作品パッケージをご利用ください。`);
       const work = await WorkPackage.open(blob), world = work.drawingBase();
       const loaded = regionId && world.regions.some(/** 同じ地域が残っているか調べる。@param region 地域 @returns 一致するか */ region => region.id === regionId) ? await work.loadRegion(regionId) : null;
       const next = loaded?.document, store = loaded?.store;
@@ -1429,8 +1442,8 @@ class Editor {
       if (!file.name.toLowerCase().endsWith('.smepkg')) throw new Error('開ける保存形式は .smepkg のみです。');
       const zip = await PackageZip.open(file), manifest = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await zip.read('manifest.json')));
       const format = readPackageFormat(manifest?.fileInfo?.format);
-      if (format.formatVersion > 6) throw new Error(`対応していないデータフォーマット v${format.formatVersion}.${format.subsetVersion} です。対応する新しいStoryMapEditorへ更新してください。`);
-      if (format.formatVersion !== 6) throw new Error(`地域単体形式（v${format.formatVersion}.${format.subsetVersion}）は廃止されました。StoryMapConvまたは作品パッケージ（v6.0）をご利用ください。`);
+      if (format.formatVersion > 7) throw new Error(`対応していないデータフォーマット v${format.formatVersion}.${format.subsetVersion} です。対応する新しいStoryMapEditorへ更新してください。`);
+      if (format.formatVersion !== 6 && format.formatVersion !== 7) throw new Error(`地域単体形式（v${format.formatVersion}.${format.subsetVersion}）は廃止されました。StoryMapConvまたは作品パッケージをご利用ください。`);
       const work = await WorkPackage.open(file), world = work.drawingBase();
       if (!this.readOnly && (this.dirty || !!this.worldEditor?.hasUnsavedChanges())) {
         this.finishLoading(indicator); const values = await this.dialog.open('保存していない編集があります', [{ id: 'choice', label: '現在の編集', type: 'select', value: 'キャンセル', options: this.worldEditor ? ['キャンセル', '保存して開く', '破棄して開く'] : ['キャンセル', '破棄して開く'] }]);

@@ -24,7 +24,7 @@ export interface LevelConnection {
   previousFloors: Partial<Record<CellKey, FloorMaterial>>;
 }
 export interface PlanWall { id: string; kind: 'wall' | 'fence'; start: GridPoint; end: GridPoint }
-export interface PlanFixture { id: string; parentId: string; kind: 'door' | 'window'; start: GridPoint; end: GridPoint; material: string; materialId: FixtureMaterialId; transparency: number; waistHeightCm?: number; sillHeightCm?: number; openingHeightCm?: number; shutters?: boolean }
+export interface PlanFixture { id: string; parentId: string; kind: 'door' | 'window'; start: GridPoint; end: GridPoint; material: string; materialId: FixtureMaterialId; transparency: number; waistHeightCm?: number; sillHeightCm?: number; openingHeightCm?: number; shutters?: boolean; configuration?: import('../fixture-presets/model.ts').Configuration; bodyState?: 'open' | 'closed'; shutterState?: 'open' | 'closed' | null }
 export interface PlanRoom { fontSize?: number; label?: GridPoint; subtitle?: string; writing?: import('../labels/writing.ts').Writing; id: string; name: string; cells: CellKey[] }
 export interface PlanEntrance { id: string; number: 1 | 2 | 3 | 4; side: Edge; order: number; x: number | null; y: number | null }
 export interface Floorplan {

@@ -24,6 +24,8 @@ import type { CellKey, Division, Edge, GridPoint } from '../../models/map.ts';
 import { cell, position } from '../../utils/grid.ts';
 import { fixtureOffsets, wallLength } from './document.ts';
 import { FLOOR_MATERIALS, type FloorMaterial, type Floorplan, type PlanFixture, type PlanWall } from './model.ts';
+import { parseFixtureSettings } from '../fixture-presets/fixture.ts';
+import { parseFloorFixtures } from '../fixture-presets/floorplan.ts';
 
 /** 保存オブジェクトを検証する。@param value 値 @returns オブジェクト */
 function object(value: unknown): Record<string, unknown> { if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('間取りデータが不正です。'); return value as Record<string, unknown>; }
@@ -81,18 +83,19 @@ function buildFloorplan(value: unknown, underground: boolean | number, validate:
     ids.add(wall.id); plan.walls.push(wall);
   }
   const occupied = new Map<string, Array<{ start: number; end: number }>>();
+  if (Array.isArray(raw.fixtures) && raw.fixtures.some(/** v7.0建具を検出する。@param value 建具 @returns 設定を持つか */ value => !!value && typeof value === 'object' && 'configuration' in value)) parseFloorFixtures(raw.fixtures, plan);
   for (const item of array(raw.fixtures, 100000)) {
     const f = object(item); if (f.kind !== 'door' && f.kind !== 'window') throw new Error('建具の種類が不正です。');
-    const fixture: PlanFixture = { id: text(f.id), parentId: text(f.parentId), kind: f.kind, start: readPoint(f.start, plan, true), end: readPoint(f.end, plan, true), materialId: text(f.materialId) as FixtureMaterialId, material: text(f.material), transparency: number(f.transparency, 0, 1),
+    const settings = f.configuration === undefined ? undefined : parseFixtureSettings(f);
+    const fixture: PlanFixture = { id: text(f.id), parentId: text(f.parentId), kind: f.kind, start: readPoint(f.start, plan, true), end: readPoint(f.end, plan, true), materialId: settings ? (f.kind === 'door' ? 'wood-door' : 'lattice-window') : text(f.materialId) as FixtureMaterialId, material: settings ? (f.kind === 'door' ? '木戸' : '格子') : text(f.material), transparency: settings ? (f.kind === 'door' ? 0 : .5) : number(f.transparency, 0, 1),
       ...(f.waistHeightCm === undefined ? {} : { waistHeightCm: number(f.waistHeightCm, 0, 220) }),
-      ...(f.sillHeightCm === undefined ? {} : { sillHeightCm: number(f.sillHeightCm, 0, 220) }),
-      ...(f.openingHeightCm === undefined ? {} : { openingHeightCm: number(f.openingHeightCm, 0, 220) }),
-      ...(f.shutters === undefined ? {} : { shutters: f.shutters as boolean }) };
+      ...(settings && f.kind === 'window' ? { sillHeightCm: 80, openingHeightCm: 60 } : { ...(f.sillHeightCm === undefined ? {} : { sillHeightCm: number(f.sillHeightCm, 0, 220) }), ...(f.openingHeightCm === undefined ? {} : { openingHeightCm: number(f.openingHeightCm, 0, 220) }) }),
+      ...(f.shutters === undefined ? {} : { shutters: f.shutters as boolean }), ...(settings ? { configuration: settings.configuration, bodyState: settings.bodyState, ...(settings.kind === 'window' ? { shutterState: settings.shutterState } : {}) } : {}) };
     if ('fixtureVersion' in f) throw new Error('5.0ではfixtureVersionを含めることはできません。');
     validateFixtureSettings(fixture);
     {
-      if (typeof f.materialId !== 'string' || !Object.hasOwn(FIXTURE_MATERIALS, f.materialId)) throw new Error('建具の素材IDが不正です。');
-      const id = f.materialId as FixtureMaterialId;
+      if (!Object.hasOwn(FIXTURE_MATERIALS, fixture.materialId)) throw new Error('建具の素材IDが不正です。');
+      const id = fixture.materialId;
       if (FIXTURE_MATERIALS[id].kind !== fixture.kind || FIXTURE_MATERIALS[id].name !== fixture.material) throw new Error('建具種類と素材が一致しません。');
       fixture.materialId = id;
     }

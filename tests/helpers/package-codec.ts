@@ -68,7 +68,7 @@ export function decodeFixture(source: Uint8Array): Buffer {
     rawFiles[name] = value; cursor += 46 + nameLength + bytes.readUInt16LE(cursor + 30) + bytes.readUInt16LE(cursor + 32);
   }
   const manifest = JSON.parse(rawFiles['manifest.json'].toString()) as { fileInfo: { format: { formatVersion: number }; savedTimestamp: string }; regions?: { regionId: string; floorplans: string[] }[] };
-  if (manifest.fileInfo.format.formatVersion !== 6) {
+  if (manifest.fileInfo.format.formatVersion !== 6 && manifest.fileInfo.format.formatVersion !== 7) {
     const legacy: Record<string, unknown> = {};
     for (const [name, value] of Object.entries(rawFiles)) if (name.endsWith('.json')) legacy[name] = JSON.parse(value.toString());
     return Buffer.from(JSON.stringify(joinPackage(legacy)));

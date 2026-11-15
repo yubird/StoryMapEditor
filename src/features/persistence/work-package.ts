@@ -18,11 +18,15 @@ import { MAP_MIN_SIZE, MAP_MAX_SIZE } from '../map/limits.ts';
 import { PackageStore } from './package-store.ts';
 import { encodePackage, packageMapDocument } from './package-file.ts';
 import type { MapDocument } from '../../models/map.ts';
+import { parsePresets } from '../fixture-presets/persistence.ts';
+import type { PresetCollection } from '../fixture-presets/model.ts';
+import { defaultPresets } from '../fixture-presets/model.ts';
+import { serializeV7Floorplan } from '../fixture-presets/serialization.ts';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const decoder = new TextDecoder('utf-8', { fatal: true });
 /** 開発中の作品パッケージが読み書きする形式番号。 */
-export const WORK_FORMAT = { formatVersion: 6, subsetVersion: 1 } as const;
+export const WORK_FORMAT = { formatVersion: 7, subsetVersion: 0 } as const;
 
 /** ワールドの任意表示位置を検証する。@param value 保存値 @returns 有効な表示位置または未設定 */
 function worldViewport(value: unknown): import('../../models/map.ts').MapViewport | undefined {
@@ -49,6 +53,7 @@ export async function encodeNewWork(state: WorldState, savedTimestamp: string): 
     'manifest.json': { fileInfo: { format: { ...WORK_FORMAT }, savedTimestamp }, regions: [] },
     'world.json': { worldInfo: info, ...(state.viewport === undefined ? {} : { viewport: worldViewport(state.viewport) }), drawingData: { paint: drawing.paint, labels: drawing.labels, regionPoints: [], landmarks: state.landmarks }, scenarioLayers: state.scenarioLayers, indexes: { furnitureNames: {} } },
     'palettes.json': { world: state.palette, ...defaultPalettes() },
+    'fixture-presets.json': defaultPresets(),
     'comments.json': state.commentData
   };
   const files = new Map<string, Uint8Array<ArrayBuffer>>(), encoder = new TextEncoder();
@@ -88,17 +93,20 @@ export class WorkPackage {
   readonly palette: PaletteColor[];
   readonly landmarks: WorldLandmark[];
   readonly commentData: CommentData;
-  /** 目録と作品を保持する。@param zip 保存元 @param world ワールドJSON @param regions 地域ポイント @param floorplans 地域ごとの間取りID @param palette ワールド用パレット @param landmarks 目印 @param commentData コメント @returns なし */
-  private constructor(zip: PackageZip, world: Record<string, unknown>, regions: WorldRegion[], floorplans: ReadonlyMap<string, readonly string[]>, palette: PaletteColor[], landmarks: WorldLandmark[], commentData: CommentData) { this.commentData = commentData; this.zip = zip; this.world = world; this.regions = regions; this.floorplans = floorplans; this.palette = palette; this.landmarks = landmarks; }
+  readonly fixturePresets?: PresetCollection;
+  /** 目録と作品を保持する。@param zip 保存元 @param world ワールドJSON @param regions 地域ポイント @param floorplans 地域ごとの間取りID @param palette ワールド用パレット @param landmarks 目印 @param commentData コメント @param fixturePresets v7.0の共有プリセット @returns なし */
+  private constructor(zip: PackageZip, world: Record<string, unknown>, regions: WorldRegion[], floorplans: ReadonlyMap<string, readonly string[]>, palette: PaletteColor[], landmarks: WorldLandmark[], commentData: CommentData, fixturePresets?: PresetCollection) { this.commentData = commentData; this.zip = zip; this.world = world; this.regions = regions; this.floorplans = floorplans; this.palette = palette; this.landmarks = landmarks; this.fixturePresets = fixturePresets; }
 
   /** 作品の構造と目録・地域ポイントの対応を検証する。@param file パッケージ @returns 未展開の地域を保持する作品 */
   static async open(file: Blob): Promise<WorkPackage> {
     const zip = await PackageZip.open(file), manifest = object(await readJson(zip, 'manifest.json')), fileInfo = object(manifest.fileInfo);
     const format = readPackageFormat(fileInfo.format), timestamp = fileInfo.savedTimestamp;
-    if (format.formatVersion !== WORK_FORMAT.formatVersion || ![0, 1].includes(format.subsetVersion)) throw new Error('対応していない作品の保存形式です。');
+    const v7 = format.formatVersion === 7 && format.subsetVersion === 0;
+    if (!v7 && (format.formatVersion !== 6 || ![0, 1].includes(format.subsetVersion))) throw new Error('対応していない作品の保存形式です。');
     if (typeof timestamp !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(timestamp) || !Number.isFinite(Date.parse(timestamp)) || new Date(timestamp).toISOString() !== timestamp.replace(/Z$/, timestamp.includes('.') ? 'Z' : '.000Z')) throw new Error('作品の保存日時が不正です。');
     if (!Array.isArray(manifest.regions)) throw new Error('地域目録が不正です。');
     const expected = new Set(['manifest.json', 'world.json', 'palettes.json', 'comments.json']), floorplans = new Map<string, readonly string[]>(), planIds = new Set<string>();
+    if (v7) expected.add('fixture-presets.json');
     for (const raw of manifest.regions) {
       const region = object(raw), id = region.regionId;
       if (typeof id !== 'string' || !uuid.test(id) || floorplans.has(id) || !Array.isArray(region.floorplans)) throw new Error('地域目録のIDが不正または重複しています。');
@@ -112,7 +120,7 @@ export class WorkPackage {
     const names = zip.names();
     if (names.length !== expected.size || names.some(/** 想定外の項目を調べる。@param name ファイル名 @returns 目録外ならtrue */ name => !expected.has(name))) throw new Error('作品パッケージのファイル一覧が不正です。');
     const world = object(await readJson(zip, 'world.json')), info = object(world.worldInfo), drawing = object(world.drawingData);
-    if (format.subsetVersion === 0 && world.viewport !== undefined) throw new Error('対応していない作品の表示位置です。');
+    if (format.formatVersion === 6 && format.subsetVersion === 0 && world.viewport !== undefined) throw new Error('対応していない作品の表示位置です。');
     worldViewport(world.viewport);
     if (typeof info.name !== 'string' || typeof info.cols !== 'number' || typeof info.rows !== 'number' || typeof info.cellKilometers !== 'number' || typeof info.wideWorldApproved !== 'boolean' || worldCreationError(info.name, info.cols, info.rows, info.cellKilometers, info.wideWorldApproved) || !['top', 'right', 'bottom', 'left'].includes(String(info.north))) throw new Error('ワールドの設定が不正です。');
     const regions = parseWorldRegions(drawing.regionPoints, info.cols, info.rows);
@@ -128,7 +136,8 @@ export class WorkPackage {
     const landmarks = parseLandmarks(drawing.landmarks, info.cols, info.rows, colors);
     const comments = object(await readJson(zip, 'comments.json'));
     const parsed = parseCommentData(world.scenarioLayers, comments, floorplans, info.cols, info.rows);
-    return new WorkPackage(zip, world, regions, floorplans, palette, landmarks, parsed.data);
+    const fixturePresets = v7 ? parsePresets(await readJson(zip, 'fixture-presets.json')) : undefined;
+    return new WorkPackage(zip, world, regions, floorplans, palette, landmarks, parsed.data, fixturePresets);
   }
 
   /** 目録にある地域ファイルを展開する。@param id 地域ID @returns 地域JSONのバイト列 */
@@ -143,6 +152,14 @@ export class WorkPackage {
   async sharedPalettes(): Promise<MapDocument['palettes']> {
     const palettes = object(await readJson(this.zip, 'palettes.json'));
     return { map: workPalette(palettes.map), floorplan: workPalette(palettes.floorplan) };
+  }
+
+  /** v7.0作品の共有プリセットを検証して置き換えた新しいパッケージを作る。@param presets 保存する一覧 @returns 元ファイルを変更しない作品 */
+  async replaceFixturePresets(presets: PresetCollection): Promise<Blob> {
+    if (!this.fixturePresets) throw new Error('この作品は建具プリセットに対応していません。');
+    const validated = parsePresets(presets), files = await this.copyFiles();
+    files.set('fixture-presets.json', new TextEncoder().encode(JSON.stringify(validated)));
+    const blob = await createPackageZip(files); await WorkPackage.open(blob); return blob;
   }
 
   /** 保存済み作品の削除色参照を置換した一時パッケージを作る。@param next 確定するパレット @param thumbnail 地域のサムネイル生成処理 @returns 元ファイルを変更しない一時作品 */
@@ -279,13 +296,18 @@ export class WorkPackage {
     files.set(`regions/${id}/region.json`, await regionZip.read('region.json')); files.set(`regions/${id}/thumbnail.png`, thumbnail);
     for (const plan of plans) {
       const path = `regions/${id}/floorplans/${plan}.json`, bytes = await regionZip.read(`floorplans/${plan}.json`);
-      if (removedFloorplan.size) { const data = object(JSON.parse(decoder.decode(bytes))); replaceSavedPaletteReferences(object(data.floorplan), true, removedFloorplan, doc.palettes.floorplan[0].id); files.set(path, encoder.encode(JSON.stringify(data))); }
+      if (this.fixturePresets) {
+        const original = JSON.parse(decoder.decode(bytes)), data = serializeV7Floorplan(original);
+        const changedPalette = removedFloorplan.size > 0 && replaceSavedPaletteReferences(object(data.floorplan), true, removedFloorplan, doc.palettes.floorplan[0].id);
+        files.set(path, !changedPalette && JSON.stringify(original) === JSON.stringify(data) ? bytes : encoder.encode(JSON.stringify(data)));
+      }
+      else if (removedFloorplan.size) { const data = object(JSON.parse(decoder.decode(bytes))); replaceSavedPaletteReferences(object(data.floorplan), true, removedFloorplan, doc.palettes.floorplan[0].id); files.set(path, encoder.encode(JSON.stringify(data))); }
       else files.set(path, bytes);
     }
     const manifest = object(JSON.parse(decoder.decode(files.get('manifest.json')!))), regions = manifest.regions as unknown[];
     if (!this.floorplans.has(id)) regions.push({ regionId: id, floorplans: plans });
     else for (const raw of regions) { const region = object(raw); if (region.regionId === id) region.floorplans = plans; }
-    object(manifest.fileInfo).savedTimestamp = savedTimestamp; object(manifest.fileInfo).format = { ...WORK_FORMAT };
+    object(manifest.fileInfo).savedTimestamp = savedTimestamp; object(manifest.fileInfo).format = this.fixturePresets ? { ...WORK_FORMAT } : { formatVersion: 6, subsetVersion: 1 };
     const world = structuredClone(this.world), names = object(object(world.indexes).furnitureNames), newNames = object(regionManifest.furnitureNames);
     if (doc.workComments) world.scenarioLayers = structuredClone(doc.workComments.layers);
     files.set('comments.json', encoder.encode(JSON.stringify(comments)));
@@ -311,7 +333,7 @@ export class WorkPackage {
     for (const id of expected) await (this.floorplans.has(id) ? this : archived.get(id)!).thumbnailBytes(id);
     const files = await this.copyFiles(), encoder = new TextEncoder();
     const manifest = object(JSON.parse(decoder.decode(files.get('manifest.json')!))), info = object(manifest.fileInfo);
-    info.savedTimestamp = savedTimestamp; info.format = { ...WORK_FORMAT };
+    info.savedTimestamp = savedTimestamp; info.format = this.fixturePresets ? { ...WORK_FORMAT } : { formatVersion: 6, subsetVersion: 1 };
     const world = structuredClone(this.world), drawing = object(world.drawingData), palettes = object(JSON.parse(decoder.decode(files.get('palettes.json')!)));
     const index = object(object(world.indexes).furnitureNames), entries: { regionId: string; floorplans: readonly string[] }[] = [];
     const comments = structuredClone(state.commentData) as unknown as Record<string, unknown>;
