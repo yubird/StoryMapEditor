@@ -80,6 +80,7 @@ interface Host {
   dialog: InputDialog;
   scale(): number;
   fixturePresets(): import('../../features/fixture-presets/model.ts').PresetCollection | undefined;
+  readOnly(): boolean;
 }
 type PlanTool = 'tunnel' | 'structure' | ObjectKind | 'name' | 'name-brush' | 'dig' | 'fill' | 'level-stairs' | 'ladder' | 'walkable' | 'stairs' | 'room' | 'select' | 'cut' | 'site' | 'site-erase' | 'floor-erase' | `floor-${FloorMaterial}` | EnvironmentTool | 'station' | 'wall' | 'fence' | 'pillar' | PlanFixture['kind'];
 type Selection = {kind:'building';id:string} | {kind:'structure'} | { kind: 'rooms'; ids: string[] } | { kind: 'floor'; material: FloorMaterial; cells: CellKey[] } | TerrainSelection | { kind: 'multiple'; ids: string[] } | { kind: 'object' | 'label' | 'connection' | 'station' | 'room' | 'wall' | 'fixture' | 'pillar'; id: string } | LineSelection | { kind: 'all' } | null;
@@ -744,7 +745,7 @@ ${formatRoomArea(this.editingFloor.cells.length, plan.division)}`; this.button(a
     const kind = fixtures[0].kind; if (fixtures.some(/** 種類を確認する。@param item 建具 @returns 異なるか */ item => item.kind !== kind || !item.configuration)) return;
     const choices = kind === 'door' ? collection.doors : collection.windows;
     const division = this.plan()!.division;
-    const values = await this.fixtureConfirmation.open(kind, fixtures.map(/** 確認画面へ渡す値を作る。@param item 建具 @returns 確認用設定 */ item => { const range = fixtureOffsets(item, division); return { configuration: item.configuration!, widthMeters: (range.end - range.start) / division, ...(item.kind === 'window' ? { shutters: item.shutters } : {}) }; }), choices);
+    const values = await this.fixtureConfirmation.open(kind, fixtures.map(/** 確認画面へ渡す値を作る。@param item 建具 @returns 確認用設定 */ item => { const range = fixtureOffsets(item, division); return { configuration: item.configuration!, widthMeters: (range.end - range.start) / division, ...(item.kind === 'window' ? { shutters: item.shutters } : {}) }; }), choices, this.host.readOnly());
     if (!values) return;
     const changed = fixtures.some(/** 変更の有無を調べる。@param item 建具 @returns 異なるか */ item => (values.configuration !== undefined && JSON.stringify(values.configuration) !== JSON.stringify(item.configuration)) || (kind === 'window' && values.shutters !== undefined && values.shutters !== item.shutters));
     if (!changed) return;

@@ -46,6 +46,13 @@ function validateFloor(value: unknown): void {
   parseFloorFixtures(floor.fixtures, { cols: cols as number, rows: rows as number, division: 4, walls });
 }
 
+/** 保存された間取りの全階でv7建具を検証する。@param value 間取りJSON @returns なし */
+export function validateWorkFloorFixtures(value: unknown): void {
+  const floor = object(object(value).floorplan); validateFloor(floor);
+  if (floor.basement !== undefined) validateFloor(floor.basement);
+  if (floor.upperFloors !== undefined) { if (!Array.isArray(floor.upperFloors)) throw new Error('上層階が不正です。'); for (const upper of floor.upperFloors) validateFloor(upper); }
+}
+
 /** v7建具を別途検証した後、既存の間取り全体検証に用いる一時データを作る。元データは変更しない。@param value 保存された全階 @returns 検証用データ */
 function validationFloor(value: unknown): Record<string, unknown> {
   const floor = object(structuredClone(value));
@@ -83,9 +90,7 @@ export async function validateWorkFixturesV7(file: Blob): Promise<PresetCollecti
       plans.add(planId);
       const saved = object(await readJson(zip, `regions/${id}/floorplans/${planId}.json`));
       if (saved.id !== planId) throw new Error('間取りIDが一致しません。');
-      const floor = object(saved.floorplan); validateFloor(floor);
-      if (floor.basement !== undefined) validateFloor(floor.basement);
-      if (floor.upperFloors !== undefined) { if (!Array.isArray(floor.upperFloors)) throw new Error('上層階が不正です。'); for (const upper of floor.upperFloors) validateFloor(upper); }
+      const floor = object(saved.floorplan); validateWorkFloorFixtures(saved);
       const raw = validationFloor(floor);
       preparePalette({ palettes: { map: palettes.map, floorplan: palettes.floorplan }, facilities: [{ floorplan: raw }] }, 40);
       parseFloorplan(raw);

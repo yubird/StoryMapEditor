@@ -2,6 +2,7 @@ import { crc32, deflateSync, inflateRawSync } from 'node:zlib';
 import { splitPackage, joinPackage } from '../../src/features/persistence/package-schema.ts';
 import { paletteJSON } from '../../src/features/palette/palette.ts';
 import type { MapDocument } from '../../src/models/map.ts';
+import { defaultPresets } from '../../src/features/fixture-presets/model.ts';
 
 const TEST_REGION_ID = '20000000-0000-4000-8000-000000000001';
 
@@ -18,7 +19,7 @@ function solidPng(width: number, height: number): Buffer {
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
 }
 
-/** UI試験の編集モデルJSONをv6.0作品ZIPパッケージへ格納する。@param source 編集モデルJSON @returns パッケージのバイト列 */
+/** UI試験の編集モデルJSONをv7.0作品ZIPパッケージへ格納する。@param source 編集モデルJSON @returns パッケージのバイト列 */
 export function encodeFixture(source: string | Uint8Array): Buffer {
   const raw = JSON.parse(typeof source === 'string' ? source : Buffer.from(source).toString()) as MapDocument;
   const files = splitPackage(JSON.parse(paletteJSON(raw)), '2026-11-03T00:00:00Z');
@@ -26,7 +27,7 @@ export function encodeFixture(source: string | Uint8Array): Buffer {
   const palettes = files['palettes.json'] as { map: unknown[]; floorplan: unknown[] };
   const entries = new Map<string, Buffer>();
   entries.set('manifest.json', Buffer.from(JSON.stringify({
-    fileInfo: { format: { formatVersion: 6, subsetVersion: 0 }, savedTimestamp: '2026-11-03T00:00:00Z' },
+    fileInfo: { format: { formatVersion: 7, subsetVersion: 0 }, savedTimestamp: '2026-11-03T00:00:00Z' },
     regions: [{ regionId: TEST_REGION_ID, floorplans: regionManifest.floorplans }],
   })));
   entries.set('world.json', Buffer.from(JSON.stringify({
@@ -37,10 +38,22 @@ export function encodeFixture(source: string | Uint8Array): Buffer {
   })));
   entries.set('palettes.json', Buffer.from(JSON.stringify({ world: palettes.map, map: palettes.map, floorplan: palettes.floorplan })));
   entries.set('comments.json', Buffer.from(JSON.stringify({ scenarioItems: [], comments: [] })));
+  entries.set('fixture-presets.json', Buffer.from(JSON.stringify(defaultPresets())));
   entries.set(`regions/${TEST_REGION_ID}/region.json`, Buffer.from(JSON.stringify(files['region.json'])));
   entries.set(`regions/${TEST_REGION_ID}/thumbnail.png`, solidPng(raw.cols, raw.rows));
   for (const planId of regionManifest.floorplans) {
-    entries.set(`regions/${TEST_REGION_ID}/floorplans/${planId}.json`, Buffer.from(JSON.stringify(files[`floorplans/${planId}.json`])));
+    const saved = files[`floorplans/${planId}.json`] as { floorplan: Record<string, unknown> };
+    /** 試験用の建具を各階でv7.0の固定初期値へ移行する。@param floor 階 @returns なし */
+    function convert(floor: Record<string, unknown>): void {
+      floor.fixtures = (floor.fixtures as Record<string, unknown>[]).map(/** 試験用建具を変換する。@param fixture 建具 @returns v7建具 */ fixture => {
+        const window = fixture.kind === 'window', configuration = fixture.configuration ?? (window ? defaultPresets().windows[0].configuration : defaultPresets().doors[0].configuration);
+        const result = { id: fixture.id, parentId: fixture.parentId, kind: fixture.kind, start: fixture.start, end: fixture.end, configuration, bodyState: fixture.bodyState ?? 'closed' };
+        return window ? { ...result, shutters: fixture.shutters === true, shutterState: fixture.shutters === true ? fixture.shutterState ?? 'open' : null } : result;
+      });
+      if (floor.basement) convert(floor.basement as Record<string, unknown>);
+      if (Array.isArray(floor.upperFloors)) for (const upper of floor.upperFloors) convert(upper as Record<string, unknown>);
+    }
+    convert(saved.floorplan); entries.set(`regions/${TEST_REGION_ID}/floorplans/${planId}.json`, Buffer.from(JSON.stringify(saved)));
   }
   const local: Buffer[] = [], directory: Buffer[] = []; let offset = 0, size = 0;
   for (const [path, bytes] of entries) {

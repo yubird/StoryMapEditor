@@ -637,11 +637,10 @@ export class WorldEditor {
   }
   /** 作品の建具プリセットを編集する。@param なし @returns なし */
   private editFixturePresets(): void {
-    if (this.source && !this.source.fixturePresets) { this.notify('建具プリセットはv7.0作品で使用できます。'); return; }
     this.fixturePresetEditor.open(this.source?.fixturePresets ?? defaultPresets(), this.saveFixturePresets.bind(this));
   }
-  /** 現在の作品の共有建具プリセットを返す。@param なし @returns 一覧、未対応なら未定義 */
-  fixturePresets(): PresetCollection | undefined { return this.source?.fixturePresets ? structuredClone(this.source.fixturePresets) : undefined; }
+  /** 現在の作品の共有建具プリセットを返す。@param なし @returns 独立した一覧 */
+  fixturePresets(): PresetCollection { return structuredClone(this.source?.fixturePresets ?? defaultPresets()); }
   /** ワールドの編集と共有プリセットをまとめて作品に保存する。@param presets 確定する一覧 @returns 保存できたか */
   private async saveFixturePresets(presets: PresetCollection): Promise<boolean> {
     if (this.saving || !await this.confirmDeletedRegions()) return false;

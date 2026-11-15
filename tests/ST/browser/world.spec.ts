@@ -145,8 +145,8 @@ test('作品用パレット編集は標準色込み40色で追加を止める', 
 
 /** 作品サンプルのファイルを読み込む。@param なし @returns 地域IDとファイル一覧 */
 async function sampleWorkFiles(): Promise<{ region: string; paths: string[]; files: Map<string, Uint8Array<ArrayBuffer>> }> {
-  const root = new URL('../../../formats/smepkg/v6.0/sample_smepkg/', import.meta.url), region = '20000000-0000-4000-8000-000000000001', plan = '10000000-0000-4000-8000-000000000001';
-  const paths = ['manifest.json', 'world.json', 'palettes.json', 'comments.json', `regions/${region}/region.json`, `regions/${region}/thumbnail.png`, `regions/${region}/floorplans/${plan}.json`];
+  const root = new URL('../../../formats/smepkg/v7.0/sample_smepkg/', import.meta.url), region = '20000000-0000-4000-8000-000000000001', plan = '10000000-0000-4000-8000-000000000001';
+  const paths = ['manifest.json', 'world.json', 'palettes.json', 'comments.json', 'fixture-presets.json', `regions/${region}/region.json`, `regions/${region}/thumbnail.png`, `regions/${region}/floorplans/${plan}.json`];
   const files = new Map<string, Uint8Array<ArrayBuffer>>();
   for (const path of paths) files.set(path, new Uint8Array(await readFile(new URL(path, root))));
   return { region, paths, files };
@@ -172,7 +172,9 @@ test('地域Aの編集保存後も未表示の地域Bと間取りを保持する
   for (const path of [regionPath, floorPath, thumbnailPath]) expect(savedFiles.get(path)).toEqual(files.get(path));
   const savedManifest = JSON.parse(decoder.decode(savedFiles.get('manifest.json'))); expect(savedManifest.regions).toContainEqual({ regionId: regionB, floorplans: [planB] });
   expect((await saved.loadRegion(region)).document.paint).not.toEqual((await (await WorkPackage.open(original)).loadRegion(region)).document.paint);
+  const previousWorld = await page.locator('.world-header').elementHandle();
   await page.locator('#file').setInputFiles({ name: 'saved.smepkg', mimeType: 'application/x-smepkg', buffer: bytes });
+  await page.waitForFunction(/** 前のワールド画面が破棄されたか確認する。@param header 前のヘッダー @returns 破棄されたか */ header => !header.isConnected, previousWorld); await expect(page.locator('#loading-dialog')).toBeHidden();
   await clickWorld(page, 12, 12); await expect(page.getByRole('button', { name: '地域を編集', exact: true })).toBeEnabled(); await page.getByRole('button', { name: '地域を編集', exact: true }).click();
   await expect(page.locator('#map-name')).toContainText('地域B'); const loadedB = await saved.loadRegion(regionB), facility = loadedB.document.facilities.find(/** 間取りのある施設を選ぶ。@param item 施設 @returns 間取りがあるか */ item => !!item.floorplanId)!;
   await selectFacility(page, facility); await enterFloorplan(page); await expect(page.locator('#plan-tools')).toBeVisible();
@@ -388,6 +390,15 @@ test('配下の間取りが不正な地域への遷移をワールドで止め�
   const raw = JSON.parse(new TextDecoder().decode(files.get(path))); raw.floorplan.division = 3; files.set(path, new TextEncoder().encode(JSON.stringify(raw)));
   await page.goto('/'); const chooser = page.waitForEvent('filechooser'); await page.locator('#empty-map').getByRole('button', { name: '作品を開く', exact: true }).click();
   await (await chooser).setFiles({ name: 'broken-floor.smepkg', mimeType: 'application/x-smepkg', buffer: Buffer.from(await (await createPackageZip(files)).arrayBuffer()) });
+  await expect(page.locator('.world-name')).toHaveText('形式参照用の作品'); await clickWorld(page, 8, 12);
+  await expect(page.locator('.world-selection')).toContainText('検証失敗'); await expect(page.getByRole('button', { name: '地域を編集', exact: true })).toBeDisabled();
+});
+
+test('建具設定が欠けたv7地域への遷移をWorkerで止める', /** 建具の必須設定の欠落を検出する。@param page 画面 @returns 完了 */ async ({ page }) => {
+  const { files, paths } = await sampleWorkFiles(), path = paths.find(/** 間取りファイルを選ぶ。@param value パス @returns 間取りか */ value => value.includes('/floorplans/'))!;
+  const raw = JSON.parse(new TextDecoder().decode(files.get(path))); for (const fixture of raw.floorplan.fixtures) delete fixture.configuration;
+  files.set(path, new TextEncoder().encode(JSON.stringify(raw))); await page.goto('/');
+  await page.locator('#file').setInputFiles({ name: 'missing-settings.smepkg', mimeType: 'application/x-smepkg', buffer: Buffer.from(await (await createPackageZip(files)).arrayBuffer()) });
   await expect(page.locator('.world-name')).toHaveText('形式参照用の作品'); await clickWorld(page, 8, 12);
   await expect(page.locator('.world-selection')).toContainText('検証失敗'); await expect(page.getByRole('button', { name: '地域を編集', exact: true })).toBeDisabled();
 });

@@ -15,6 +15,7 @@ export class FixtureConfirmation {
   private selectedId: string | null = null;
   private configuration?: Configuration;
   private shutters?: boolean;
+  private readOnly = false;
   private resolver: ((result: FixtureConfirmationResult | null) => void) | null = null;
 
   /** モーダルを用意する。@param なし @returns なし */
@@ -23,10 +24,10 @@ export class FixtureConfirmation {
     this.dialog.addEventListener('cancel', this.cancel.bind(this)); document.body.append(this.dialog);
   }
 
-  /** 選択中の建具を確認し、確定された変更を返す。@param kind 建具種類 @param fixtures 確認する建具 @param presets 同種のプリセット一覧 @returns 変更内容、キャンセルならnull */
-  open(kind: FixtureKind, fixtures: FixtureConfirmationItem[], presets: Preset[]): Promise<FixtureConfirmationResult | null> {
+  /** 選択中の建具を確認し、確定された変更を返す。@param kind 建具種類 @param fixtures 確認する建具 @param presets 同種のプリセット一覧 @param readOnly 閲覧専用か @returns 変更内容、キャンセルならnull */
+  open(kind: FixtureKind, fixtures: FixtureConfirmationItem[], presets: Preset[], readOnly = false): Promise<FixtureConfirmationResult | null> {
     if (this.dialog.open || !fixtures.length) return Promise.resolve(null);
-    this.kind = kind; this.fixtures = structuredClone(fixtures); this.presets = structuredClone(presets); this.selectedId = null; this.configuration = undefined; this.shutters = undefined;
+    this.kind = kind; this.fixtures = structuredClone(fixtures); this.presets = structuredClone(presets); this.selectedId = null; this.configuration = undefined; this.shutters = undefined; this.readOnly = readOnly; this.dialog.classList.toggle('fixture-confirmation-readonly', readOnly);
     this.render(); this.dialog.showModal(); return new Promise(this.capture.bind(this));
   }
 
@@ -61,15 +62,16 @@ export class FixtureConfirmation {
       candidate.append(candidateTitle, fixturePreview(this.kind, selected.configuration), details); previews.append(candidate);
     }
     detail.append(previews);
-    if (this.kind === 'window') {
+    if (this.kind === 'window' && this.readOnly) { const note = document.createElement('p'); note.textContent = this.fixtures[0].shutters ? '雨戸機構あり' : '雨戸機構なし'; detail.append(note); }
+    else if (this.kind === 'window') {
       const label = document.createElement('label'), checkbox = document.createElement('input'), first = this.fixtures[0].shutters === true;
       label.className = 'checkbox-field'; label.textContent = '雨戸機構あり';
       checkbox.type = 'checkbox'; checkbox.setAttribute('aria-label', '雨戸機構あり'); checkbox.checked = this.shutters ?? first;
       checkbox.indeterminate = this.shutters === undefined && this.fixtures.some(/** 雨戸の有無が異なるか調べる。@param item 窓 @returns 異なるか */ item => (item.shutters === true) !== first);
       checkbox.addEventListener('change', this.changeShutters.bind(this)); label.append(checkbox); detail.append(label);
     }
-    detail.append(this.button('プリセットを適用', this.apply.bind(this), !selected)); layout.append(list, detail);
-    const footer = document.createElement('div'); footer.className = 'dialog-actions'; footer.append(this.button('キャンセル', this.cancel.bind(this)), this.button('確定', this.confirm.bind(this)));
+    if (!this.readOnly) { detail.append(this.button('プリセットを適用', this.apply.bind(this), !selected)); layout.append(list); } layout.append(detail);
+    const footer = document.createElement('div'); footer.className = 'dialog-actions'; if (this.readOnly) footer.append(this.button('閉じる', this.cancel.bind(this))); else footer.append(this.button('キャンセル', this.cancel.bind(this)), this.button('確定', this.confirm.bind(this)));
     this.dialog.replaceChildren(title, layout, footer);
   }
   /** 一覧で選んだプリセットをプレビューする。@param id プリセットID @returns なし */

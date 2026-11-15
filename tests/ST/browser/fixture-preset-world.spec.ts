@@ -20,6 +20,48 @@ async function sample(custom = false): Promise<Buffer> {
   return Buffer.from(await (await createPackageZip(files)).arrayBuffer());
 }
 
+/** 旧作品形式を画面から拒否し、元の開始画面を保つ。@param context テスト環境 @returns なし */
+async function rejectOldWork({ page }: { page: Page }): Promise<void> {
+  const work = await WorkPackage.open(new Blob([new Uint8Array(await sample())])), original = await work.copyFiles(); await page.goto('/');
+  for (const subsetVersion of [0, 1]) {
+    const files = new Map(original), manifest = JSON.parse(new TextDecoder().decode(files.get('manifest.json')!));
+    manifest.fileInfo.format = { formatVersion: 6, subsetVersion }; files.set('manifest.json', new TextEncoder().encode(JSON.stringify(manifest)));
+    await page.locator('#file').setInputFiles({ name: `old-${subsetVersion}.smepkg`, mimeType: 'application/x-smepkg', buffer: Buffer.from(await (await createPackageZip(files)).arrayBuffer()) });
+    await expect(page.locator('#status')).toContainText('対応していないデータフォーマット'); await expect(page.locator('#empty-map')).toBeVisible();
+  }
+}
+test('旧作品形式は画面から開けない', rejectOldWork);
+
+/** 閲覧専用で戸・窓の設定を表示し、変更操作を出さないことを確認する。@param context テスト環境 @returns なし */
+async function readOnlyFixture({ page }: { page: Page }): Promise<void> {
+  const original = await WorkPackage.open(new Blob([new Uint8Array(await sample())]));
+  for (const kind of ['window', 'door'] as const) {
+    const files = await original.copyFiles(), path = 'regions/20000000-0000-4000-8000-000000000001/floorplans/10000000-0000-4000-8000-000000000001.json';
+    const data = JSON.parse(new TextDecoder().decode(files.get(path)!));
+    if (kind === 'door') { const fixture = data.floorplan.fixtures[0]; fixture.kind = 'door'; fixture.configuration = original.fixturePresets.doors[0].configuration; delete fixture.shutters; delete fixture.shutterState; }
+    files.set(path, new TextEncoder().encode(JSON.stringify(data))); await page.goto('/');
+    const chooser = page.waitForEvent('filechooser'); await page.locator('#empty-map').getByRole('button', { name: '作品を閲覧専用で開く', exact: true }).click();
+    await (await chooser).setFiles({ name: 'readonly.smepkg', mimeType: 'application/x-smepkg', buffer: Buffer.from(await (await createPackageZip(files)).arrayBuffer()) });
+    const canvas = page.getByLabel('ワールド表示キャンバス'); await expect(canvas).toBeVisible();
+    await page.locator('.world-stage').evaluate(/** 左上を表示する。@param node ステージ @param margin スクロール位置 @returns なし */ (node, margin) => node.scrollTo(margin, margin), VIEW_MARGIN);
+    const box = (await canvas.boundingBox())!, zoom = Number((await page.locator('.world-zoom').innerText()).replace('%', '')) / 100;
+    await page.mouse.click(box.x + CANVAS_METRICS.rulerPx + 8.5 * 16 * zoom, box.y + CANVAS_METRICS.rulerPx + 12.5 * 16 * zoom);
+    const open = page.getByRole('button', { name: '地域を閲覧', exact: true }); await expect(open).toBeEnabled({ timeout: 30000 }); await open.click(); await expect(page.locator('#map-canvas')).toBeVisible();
+    await page.locator('#stage').evaluate(/** 施設を表示中央に移す。@param node ステージ @param inset 描画余白 @returns なし */ (node, inset) => node.scrollTo(inset + 2.5 * 32 - node.clientWidth / 2, inset + 2.5 * 32 - node.clientHeight / 2), VIEW_MARGIN + CANVAS_METRICS.rulerPx);
+    let map = (await page.locator('#map-canvas').boundingBox())!, point = await canvasPoint(page, { x: 2.5, y: 2.5 }); await page.mouse.click(map.x + point.x, map.y + point.y);
+    await expect(page.locator('#selection-info')).toContainText('雛形の家');
+    await page.getByRole('button', { name: '間取りを閲覧', exact: true }).click(); await expect(page.locator('#plan-tools')).toBeVisible();
+    await page.locator('#stage').evaluate(/** 建具を表示中央に移す。@param node ステージ @param inset 描画余白 @returns なし */ (node, inset) => node.scrollTo(inset + 2 * 32 - node.clientWidth / 2, inset + 1 * 32 - node.clientHeight / 2), VIEW_MARGIN + CANVAS_METRICS.rulerPx);
+    map = (await page.locator('#map-canvas').boundingBox())!; point = await canvasPoint(page, { x: 2, y: 1 }); await page.mouse.click(map.x + point.x, map.y + point.y); await page.getByRole('button', { name: '建具を確認', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: '建具を確認' }); await expect(dialog.getByRole('img', { name: kind === 'window' ? '窓の正面図' : '戸の正面図' })).toBeVisible();
+    await expect(dialog.locator('.fixture-confirmation-preview p')).toContainText(kind === 'window' ? '開口下端 80cm・高さ 60cm' : '開口下端 0cm・高さ 180cm');
+    if (kind === 'window') await expect(dialog.getByText('雨戸機構あり', { exact: true })).toBeVisible();
+    await expect(dialog.getByLabel('プリセット一覧')).toHaveCount(0); await expect(dialog.getByRole('checkbox')).toHaveCount(0); await expect(dialog.getByRole('button')).toHaveText(['閉じる']);
+    await dialog.getByRole('button', { name: '閉じる' }).click(); await expect(dialog).toBeHidden(); await expect(page.locator('#undo')).toBeDisabled();
+  }
+}
+test('閲覧専用で戸と窓を変更せず確認する', readOnlyFixture);
+
 /** ワールドからプリセットを追加して作品全体を保存し、保存結果を再確認する。@param context テスト環境 @returns なし */
 async function worldEditor({ page }: { page: Page }): Promise<void> {
   await page.goto('/'); await expect(page.locator('.shell .header').getByRole('button', { name: '建具設定' })).toBeDisabled();

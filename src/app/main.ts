@@ -171,7 +171,7 @@ class Editor {
   private paletteEditor = new PaletteEditor();
   private fixturePresetEditor = new FixturePresetEditor();
   private history = new History();
-  private floorplan = new FloorplanEditor({ document: this.document.bind(this), replace: this.replace.bind(this), commit: this.commit.bind(this), refresh: this.refreshFloorplan.bind(this), notify: this.message.bind(this), dialog: this.dialog, scale: this.scale.bind(this), fixturePresets: this.currentFixturePresets.bind(this) });
+  private floorplan = new FloorplanEditor({ document: this.document.bind(this), replace: this.replace.bind(this), commit: this.commit.bind(this), refresh: this.refreshFloorplan.bind(this), notify: this.message.bind(this), dialog: this.dialog, scale: this.scale.bind(this), fixturePresets: this.currentFixturePresets.bind(this), readOnly: this.isReadOnly.bind(this) });
   private region = new RegionEditor(this.createRegionHost());
   private lineBrush = new BrushLineTool(this.canvas, this.lineBrushContext.bind(this), this.lineBrushEligible.bind(this), this.render.bind(this));
   private copied: { item: Facility | PlanObject | PlanPillar | PlanFixture; horizontal?: boolean; division: Division; meters: number; mode: 'map' | 'plan' } | null = null;
@@ -707,7 +707,7 @@ class Editor {
     const openPlan=element('#selection-actions').querySelector<HTMLButtonElement>('[data-action=floorplan]');if(openPlan){const facility=this.selected();const available=!!facility && 'origin' in facility && !!(facility.floorplan || facility.floorplanId);openPlan.textContent=available?'間取りを閲覧':'間取りなし';if(!available)openPlan.disabled=true;}
     for(const control of element('#selection-actions').querySelectorAll<HTMLElement>('button, input, select, textarea, p, section')) {
       if(control instanceof HTMLParagraphElement && control.getAttribute('role')==='status')continue;
-      if(control instanceof HTMLButtonElement && (control.dataset.action==='floorplan' || control.dataset.action?.startsWith('plan-level-') || control.dataset.action==='route-waypoint' || control.dataset.action==='route-clear'))continue;
+      if(control instanceof HTMLButtonElement && (control.dataset.action==='floorplan' || control.dataset.action==='plan-fixture-confirm' || control.dataset.action?.startsWith('plan-level-') || control.dataset.action==='route-waypoint' || control.dataset.action==='route-clear'))continue;
       control.hidden=true;
     }
   }
@@ -1158,7 +1158,7 @@ class Editor {
       if (button.dataset.action === 'comment-delete') { const before = structuredClone(this.doc); this.doc.workComments!.data.comments = this.doc.workComments!.data.comments.filter(/** 選択外を残す。@param item コメント @returns 残すか */ item => item.commentId !== this.selectedComment); this.selectedComment = null; this.commit(before); return; }
       if (button.dataset.tool || button.dataset.planTool || button.dataset.action === 'map-back' || button.dataset.action === 'floorplan' || button.dataset.action?.startsWith('plan-level-')) { this.commentTool = false; this.selectedComment = null; }
       if (button.dataset.action === 'world-back') { await this.returnToWorld(); return; }
-      if(this.readOnly){const action=button.dataset.action,tool=button.dataset.tool,planTool=button.dataset.planTool;if(!(action==='new'||action==='open'||action==='open-readonly'||action==='reload'||action==='measure'||action==='map-back'||action==='floorplan'||action==='zoom-in'||action==='zoom-out'||action==='zoom-fit'||action==='route-waypoint'||action==='route-clear'||action?.startsWith('plan-level-')||tool==='select'||tool==='route'||planTool==='select'))return;}
+      if(this.readOnly){const action=button.dataset.action,tool=button.dataset.tool,planTool=button.dataset.planTool;if(!(action==='new'||action==='open'||action==='open-readonly'||action==='reload'||action==='measure'||action==='map-back'||action==='floorplan'||action==='plan-fixture-confirm'||action==='zoom-in'||action==='zoom-out'||action==='zoom-fit'||action==='route-waypoint'||action==='route-clear'||action?.startsWith('plan-level-')||tool==='select'||tool==='route'||planTool==='select'))return;}
       if(this.floorplan.buildingReview){const action=button.dataset.action;if(!action||!(action.startsWith('plan-level-')||['plan-building-review-confirm','plan-building-review-cancel','zoom-in','zoom-out','zoom-fit'].includes(action)))return;}
       if (button.dataset.action === 'track-connect' && this.created) { const before = editSnapshot(this.doc, this.floorplan.activeId ?? undefined), count = connectTracks(this.trackSurface()); this.trackEditor.reset(); this.commit(before); this.message(`軌道を接続しました（${count}区間を統合）。`); return; }
       if (button.dataset.action === 'tunnel-delete') { this.deleteTunnel(); return; }
@@ -1304,6 +1304,8 @@ class Editor {
   private notSelected(item: { id: string }): boolean { return !this.matchesSelection(item); }
   /** 編集中の作品の建具プリセットを得る。@param なし @returns 一覧または未対応 */
   private currentFixturePresets(): PresetCollection | undefined { return this.worldEditor?.fixturePresets(); }
+  /** 現在の画面が閲覧専用か返す。@param なし @returns 閲覧専用か */
+  private isReadOnly(): boolean { return this.readOnly; }
   /** 建具プリセットと地域・間取りを作品全体へ保存する。@param presets 更新する一覧 @returns 保存成功か */
   private async saveFixturePresets(presets: PresetCollection): Promise<boolean> { return this.save('save', presets); }
   /** 地域と全間取りをパッケージへ書き出す。@param mode 通常保存または別名保存 @param presets 更新する建具プリセット @returns 保存成功か、取消ならfalse */
@@ -1403,7 +1405,7 @@ class Editor {
       const manifest = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await zip.read('manifest.json')));
       const format = readPackageFormat(manifest?.fileInfo?.format);
       if (format.formatVersion > 7) throw new Error(`対応していないデータフォーマット v${format.formatVersion}.${format.subsetVersion} です。対応する新しいStoryMapEditorへ更新してください。`);
-      if (format.formatVersion !== 6 && format.formatVersion !== 7) throw new Error(`地域単体形式（v${format.formatVersion}.${format.subsetVersion}）は廃止されました。StoryMapConvまたは作品パッケージをご利用ください。`);
+      if (format.formatVersion !== 7 || format.subsetVersion !== 0) throw new Error(`対応していないデータフォーマット v${format.formatVersion}.${format.subsetVersion} です。v7.0の作品を開いてください。`);
       const work = await WorkPackage.open(blob), world = work.drawingBase();
       const loaded = regionId && world.regions.some(/** 同じ地域が残っているか調べる。@param region 地域 @returns 一致するか */ region => region.id === regionId) ? await work.loadRegion(regionId) : null;
       const next = loaded?.document, store = loaded?.store;
@@ -1443,7 +1445,7 @@ class Editor {
       const zip = await PackageZip.open(file), manifest = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await zip.read('manifest.json')));
       const format = readPackageFormat(manifest?.fileInfo?.format);
       if (format.formatVersion > 7) throw new Error(`対応していないデータフォーマット v${format.formatVersion}.${format.subsetVersion} です。対応する新しいStoryMapEditorへ更新してください。`);
-      if (format.formatVersion !== 6 && format.formatVersion !== 7) throw new Error(`地域単体形式（v${format.formatVersion}.${format.subsetVersion}）は廃止されました。StoryMapConvまたは作品パッケージをご利用ください。`);
+      if (format.formatVersion !== 7 || format.subsetVersion !== 0) throw new Error(`対応していないデータフォーマット v${format.formatVersion}.${format.subsetVersion} です。v7.0の作品を開いてください。`);
       const work = await WorkPackage.open(file), world = work.drawingBase();
       if (!this.readOnly && (this.dirty || !!this.worldEditor?.hasUnsavedChanges())) {
         this.finishLoading(indicator); const values = await this.dialog.open('保存していない編集があります', [{ id: 'choice', label: '現在の編集', type: 'select', value: 'キャンセル', options: this.worldEditor ? ['キャンセル', '保存して開く', '破棄して開く'] : ['キャンセル', '破棄して開く'] }]);
