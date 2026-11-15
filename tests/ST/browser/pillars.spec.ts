@@ -1,8 +1,9 @@
+import { makeTestFixture as makeFixture } from '../../helpers/package-codec.ts';
 import {test,expect,type Page} from '@playwright/test';
 import {encodeFixture,decodeFixture} from '../../helpers/package-codec.ts';
 import {readFile} from 'node:fs/promises';
 import {createDocument,addFacility} from '../../../src/features/map/document.ts';
-import {createFloorplan,makeFixture} from '../../../src/features/floorplan/document.ts';
+import {createFloorplan} from '../../../src/features/floorplan/document.ts';
 import {parseMapModel} from '../../../src/features/persistence/files.ts';
 import {point,rectangle} from '../../../src/utils/grid.ts';
 import { selectFacility,enterFloorplan,canvasPoint, enterRegionFromWorld } from '../../helpers/canvas.ts';

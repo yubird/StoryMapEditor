@@ -1,10 +1,11 @@
+import { makeTestFixture as makeFixture } from '../../helpers/package-codec.ts';
 import { installConnection } from '../../../src/features/floorplan/levels.ts';
 import { parseMapModel } from '../../../src/features/persistence/files.ts';
 import {test,expect,type Page} from '@playwright/test';
 import {encodeFixture,decodeFixture} from '../../helpers/package-codec.ts';
 import {readFile} from 'node:fs/promises';
 import {createDocument,addFacility} from '../../../src/features/map/document.ts';
-import {makeFixture,createFloorplan} from '../../../src/features/floorplan/document.ts';
+import {createFloorplan} from '../../../src/features/floorplan/document.ts';
 import {point,rectangle} from '../../../src/utils/grid.ts';
 import { selectFacility,enterFloorplan,canvasPoint,selectCanvasAt, enterRegionFromWorld } from '../../helpers/canvas.ts';
 import type {MapDocument} from '../../../src/models/map.ts';
@@ -57,7 +58,7 @@ async function basementExitEditing({page}:{page:Page}):Promise<void>{
 test('地下階段出口に床と外周壁を配置し内部壁を拒否・保存と履歴',basementExitEditing);
 
 /** 建具付き壁は即時削除し、梯子の親壁は消しゴムから保護する。@param fixture 画面 @returns 完了 */
-async function wallDeletionRules({page}:{page:Page}):Promise<void>{const doc=documentWithFloor(),root=doc.facilities[0].floorplan!,wall={id:'fixtures',kind:'wall' as const,start:point(8,8,4),end:point(32,8,4)};root.walls=[wall];root.fixtures=[makeFixture(wall,4,'door',2,4),makeFixture(wall,4,'window',10,4)];await open(page,doc);await selectCanvasAt(page,{x:7,y:2});await page.keyboard.press('Delete');await expect(page.getByRole('dialog')).toBeHidden();let current=(await saved(page)).facilities[0].floorplan!;expect(current.walls).toHaveLength(0);expect(current.fixtures).toHaveLength(0);await page.getByRole('button',{name:'戻す',exact:true}).click();current=(await saved(page)).facilities[0].floorplan!;expect(current.walls).toEqual(root.walls);expect(current.fixtures).toEqual(root.fixtures);
+async function wallDeletionRules({page}:{page:Page}):Promise<void>{const doc=documentWithFloor(),root=doc.facilities[0].floorplan!,wall={id:'fixtures',kind:'wall' as const,start:point(8,8,4),end:point(32,8,4)};root.walls=[wall];root.fixtures=[makeFixture(wall,4,'door',2,4),makeFixture(wall,4,'window',10,4)];await open(page,doc);const originalFixtures=(await saved(page)).facilities[0].floorplan!.fixtures;await selectCanvasAt(page,{x:7,y:2});await page.keyboard.press('Delete');await expect(page.getByRole('dialog')).toBeHidden();let current=(await saved(page)).facilities[0].floorplan!;expect(current.walls).toHaveLength(0);expect(current.fixtures).toHaveLength(0);await page.getByRole('button',{name:'戻す',exact:true}).click();current=(await saved(page)).facilities[0].floorplan!;expect(current.walls).toEqual(root.walls);expect(current.fixtures).toEqual(originalFixtures);
  const ladderDoc=documentWithFloor(),ladderRoot=ladderDoc.facilities[0].floorplan!;ladderRoot.walls=[{id:'parent',kind:'wall',start:point(8,4,4),end:point(8,32,4)}];installConnection(ladderRoot,{id:'ladder',kind:'ladder',stairKind:'steep',width:.5,direction:'right',sourceLevel:1,target:2,origin:{x:2,y:2},parentWallId:'parent',previousFloors:{}});await open(page,ladderDoc);await page.getByRole('button',{name:'消しゴム',exact:true}).click();await expect(page.locator('[data-erase-target=connections]')).toHaveCount(0);for(const box of await page.locator('[data-erase-target]').all())await box.setChecked(await box.getAttribute('data-erase-target')==='walls');await page.locator('#map-canvas').click({position:await canvasPoint(page,{x:2.25,y:2.25})});await expect(page.locator('#toast')).toContainText('消しゴムでは削除できません');current=(await saved(page)).facilities[0].floorplan!;expect(current.connections).toEqual(ladderRoot.connections);expect(current.walls).toEqual(ladderRoot.walls);
 }
 test('建具付き壁は確認なしで削除とUndo・消しゴムで梯子の親壁を消せない',wallDeletionRules);

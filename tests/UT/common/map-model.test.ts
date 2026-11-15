@@ -7,7 +7,7 @@ import { parseMapModel } from '../../../src/features/persistence/files.ts';
 import { rectangle } from '../../../src/utils/grid.ts';
 
 /** 現形式の地下接続を往復保存し、旧バージョンと旧接続の補完を拒否する。@param なし @returns なし */
-function currentFormat(): void {
+function mapModelRoundtrip(): void {
   const doc = createDocument(), facility = addFacility(doc, 2, 2), plan = createFloorplan(doc, facility, false); facility.floorplan = plan;
   plan.entrances = []; plan.site = rectangle({ x: 8, y: 8 }, { x: 11, y: 11 }); for (const at of plan.site) plan.floors[at] = 'wood'; plan.walls=[{id:'mount',kind:'wall',start:{X:2,Y:2,SX:0,SY:0},end:{X:3,Y:2,SX:0,SY:0}}];
   installConnection(plan, { id: 'ladder', parentWallId:'mount', kind: 'ladder', stairKind: 'standard', direction: 'bottom', sourceLevel: 1, target: 0, width: 1, origin: { x: 2, y: 2 }, previousFloors: {} });
@@ -21,4 +21,4 @@ function currentFormat(): void {
     function readOld(): void { parseMapModel(JSON.stringify(raw)); }
   }
 }
-test('現モデルを往復し旧地下文字列・接続幅と元階の省略を拒否', currentFormat);
+test('現モデルを往復し旧地下文字列・接続幅と元階の省略を拒否', mapModelRoundtrip);

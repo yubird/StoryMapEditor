@@ -1,5 +1,6 @@
+import { makeTestFixture as makeFixture } from './package-codec.ts';
 import { createDocument, addFacility } from '../../src/features/map/document.ts';
-import { createFloorplan, makeFixture } from '../../src/features/floorplan/document.ts';
+import { createFloorplan } from '../../src/features/floorplan/document.ts';
 import { registerRoom } from '../../src/features/floorplan/rooms.ts';
 import { key, point, rectangle } from '../../src/utils/grid.ts';
 /** 共有壁と非対称家具を持つ2室を作る。@param なし @returns 検証文書 */

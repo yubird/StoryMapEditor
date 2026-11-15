@@ -26,16 +26,14 @@ export interface PresetCollection { doors: Preset[]; windows: Preset[] }
 
 /** 固定プリセットには表示用の名称を返す。@param preset プリセット @returns 表示名 */
 export function presetDisplayName(preset: Preset): string {
-  if (preset.id === 'default-door') return '標準的な木戸';
-  if (preset.id === 'default-window') return '標準的な格子窓';
   return preset.name;
 }
 
 /** 固定初期プリセットを新しい独立したデータとして返す。@param なし @returns 初期一覧 */
 export function defaultPresets(): PresetCollection {
   return {
-    doors: [{ id: 'default-door', name: '木戸', configuration: { sillHeightCm: 0, openingHeightCm: 180, treatment: 'materials', segments: [{ materialId: 'wood', heightCm: 180 }] } }],
-    windows: [{ id: 'default-window', name: '格子窓', configuration: { sillHeightCm: 80, openingHeightCm: 60, treatment: 'materials', segments: [{ materialId: 'lattice', heightCm: 60 }] } }],
+    doors: [{ id: 'default-door', name: '標準的な木戸', configuration: { sillHeightCm: 0, openingHeightCm: 180, treatment: 'materials', segments: [{ materialId: 'wood', heightCm: 180 }] } }],
+    windows: [{ id: 'default-window', name: '標準的な格子窓', configuration: { sillHeightCm: 80, openingHeightCm: 60, treatment: 'materials', segments: [{ materialId: 'lattice', heightCm: 60 }] } }],
   };
 }
 

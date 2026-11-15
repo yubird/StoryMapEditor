@@ -6,8 +6,8 @@ function object(value: unknown): Record<string, unknown> {
   return value as Record<string, unknown>;
 }
 
-/** 間取りの全階から編集モデル用の旧表示属性を除き、v7.0建具として保存できる形にする。@param value パッケージの間取りJSON @returns 保存用の独立したJSON */
-export function serializeV7Floorplan(value: unknown): Record<string, unknown> {
+/** 間取りの全階から編集モデル用の旧表示属性を除き、建具を保存できる形にする。@param value パッケージの間取りJSON @returns 保存用の独立したJSON */
+export function serializeFixtureFloorplan(value: unknown): Record<string, unknown> {
   const saved = object(structuredClone(value));
   /** 各階の建具を保存形式にする。@param value 階 @returns なし */
   function visit(value: unknown): void {

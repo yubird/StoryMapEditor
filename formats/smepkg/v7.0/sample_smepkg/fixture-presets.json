@@ -1,36 +1,4 @@
 {
-  "doors": [
-    {
-      "id": "default-door",
-      "name": "木戸",
-      "configuration": {
-        "sillHeightCm": 0,
-        "openingHeightCm": 180,
-        "treatment": "materials",
-        "segments": [
-          {
-            "materialId": "wood",
-            "heightCm": 180
-          }
-        ]
-      }
-    }
-  ],
-  "windows": [
-    {
-      "id": "default-window",
-      "name": "格子窓",
-      "configuration": {
-        "sillHeightCm": 80,
-        "openingHeightCm": 60,
-        "treatment": "materials",
-        "segments": [
-          {
-            "materialId": "lattice",
-            "heightCm": 60
-          }
-        ]
-      }
-    }
-  ]
+  "doors": [],
+  "windows": []
 }

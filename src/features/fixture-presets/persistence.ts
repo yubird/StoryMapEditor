@@ -27,22 +27,29 @@ export function parseConfiguration(kind: FixtureKind, value: unknown): Configura
   validateConfiguration(kind, config); return config;
 }
 
-/** 保存した一覧を検証し、固定初期値と作品内IDの一意性を確認する。@param value 保存値 @returns 検証済み一覧 */
+/** 保存したユーザープリセットを検証し、アプリの標準設定と結合する。@param value 保存値 @returns 標準設定を含む一覧 */
 export function parsePresets(value: unknown): PresetCollection {
   const raw = object(value), defaults = defaultPresets(), ids = new Set<string>();
   /** 一種類の一覧を検証する。@param list 保存一覧 @param kind 建具種類 @param initial 固定初期値 @returns 検証済み一覧 */
   function parseList(list: unknown, kind: FixtureKind, initial: Preset): Preset[] {
-    if (!Array.isArray(list) || !list.length) throw new Error('建具プリセットの一覧が不正です。');
-    const result: Preset[] = [], names: string[] = [];
-    for (const [index, value] of list.entries()) {
+    if (!Array.isArray(list)) throw new Error('建具プリセットの一覧が不正です。');
+    const result: Preset[] = [initial], names: string[] = [initial.name];
+    for (const value of list) {
       const item = object(value);
-      if (typeof item.id !== 'string' || (index === 0 ? item.id !== initial.id : !UUID.test(item.id)) || ids.has(item.id) || typeof item.name !== 'string') throw new Error('建具プリセットのIDまたは名称が不正です。');
+      if (typeof item.id !== 'string' || !UUID.test(item.id) || ids.has(item.id) || typeof item.name !== 'string') throw new Error('建具プリセットのIDまたは名称が不正です。');
       validatePresetName(item.name, names);
       const preset = { id: item.id, name: item.name, configuration: parseConfiguration(kind, item.configuration) };
-      if (index === 0 && (preset.name !== initial.name || JSON.stringify(preset.configuration) !== JSON.stringify(initial.configuration))) throw new Error('初期プリセットを変更することはできません。');
       ids.add(item.id); names.push(item.name); result.push(preset);
     }
     return result;
   }
   return { doors: parseList(raw.doors, 'door', defaults.doors[0]), windows: parseList(raw.windows, 'window', defaults.windows[0]) };
+}
+
+/** 編集用一覧からユーザープリセットだけを検証して保存用に取り出す。@param presets 標準設定を含む一覧 @returns 保存するユーザープリセット */
+export function serializePresets(presets: PresetCollection): PresetCollection {
+  const defaults = defaultPresets();
+  if (JSON.stringify(presets.doors[0]) !== JSON.stringify(defaults.doors[0]) || JSON.stringify(presets.windows[0]) !== JSON.stringify(defaults.windows[0])) throw new Error('標準プリセットを変更することはできません。');
+  const saved = { doors: presets.doors.slice(1), windows: presets.windows.slice(1) };
+  parsePresets(saved); return saved;
 }

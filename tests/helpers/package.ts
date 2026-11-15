@@ -23,13 +23,13 @@ export function packageFixture(): MapDocument {
   doc.objectNames.furniture = ['机', '棚']; return doc;
 }
 
-/** 全階を含むパッケージ（v6.0作品またはv5.1地域）を比較用モデルに復元する。@param blob 保存パッケージ @returns 復元した編集モデル */
+/** 全階を含む作品または内部地域パッケージを比較用モデルに復元する。@param blob 保存パッケージ @returns 復元した編集モデル */
 export async function readPackageModel(blob: Blob): Promise<MapDocument> {
   const zip = await PackageZip.open(blob);
   const manifest = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await zip.read('manifest.json')));
   const format = readPackageFormat(manifest?.fileInfo?.format);
   let doc: MapDocument, store: PackageStore, maxPaletteColors: 20 | 40 = 20;
-  if (format.formatVersion === 6) {
+  if (format.formatVersion === 7) {
     const work = await WorkPackage.open(blob);
     const loaded = await work.loadRegion(work.regions[0].id);
     doc = loaded.document; store = loaded.store; maxPaletteColors = 40;

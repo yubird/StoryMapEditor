@@ -7,6 +7,7 @@ import type { GridPoint } from '../../models/map.ts';
 import { unpackFloor } from './package-schema.ts';
 import { parseFloorplan } from '../floorplan/persistence.ts';
 import { preparePalette } from '../palette/palette.ts';
+import { WORK_FORMAT } from './work-package.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const decoder = new TextDecoder('utf-8', { fatal: true });
@@ -46,14 +47,14 @@ function validateFloor(value: unknown): void {
   parseFloorFixtures(floor.fixtures, { cols: cols as number, rows: rows as number, division: 4, walls });
 }
 
-/** 保存された間取りの全階でv7建具を検証する。@param value 間取りJSON @returns なし */
+/** 保存された間取りの全階で建具を検証する。@param value 間取りJSON @returns なし */
 export function validateWorkFloorFixtures(value: unknown): void {
   const floor = object(object(value).floorplan); validateFloor(floor);
   if (floor.basement !== undefined) validateFloor(floor.basement);
   if (floor.upperFloors !== undefined) { if (!Array.isArray(floor.upperFloors)) throw new Error('上層階が不正です。'); for (const upper of floor.upperFloors) validateFloor(upper); }
 }
 
-/** v7建具を別途検証した後、既存の間取り全体検証に用いる一時データを作る。元データは変更しない。@param value 保存された全階 @returns 検証用データ */
+/** 建具を別途検証した後、既存の間取り全体検証に用いる一時データを作る。元データは変更しない。@param value 保存された全階 @returns 検証用データ */
 function validationFloor(value: unknown): Record<string, unknown> {
   const floor = object(structuredClone(value));
   /** 各階の建具を、既存の位置・階層検証用の仮値に置き換える。@param current 階 @returns なし */
@@ -73,10 +74,10 @@ function validationFloor(value: unknown): Record<string, unknown> {
   replaceFixtures(floor); return unpackFloor(floor);
 }
 
-/** v7.0作品のプリセットと全階の建具を検証する。作品全体の検証は別途必要。@param file 作品パッケージ @returns 共有プリセット */
-export async function validateWorkFixturesV7(file: Blob): Promise<PresetCollection> {
+/** 作品のプリセットと全階の建具を検証する。作品全体の検証は別途必要。@param file 作品パッケージ @returns 共有プリセット */
+export async function validateWorkFixtures(file: Blob): Promise<PresetCollection> {
   const zip = await PackageZip.open(file), manifest = object(await readJson(zip, 'manifest.json')), format = object(object(manifest.fileInfo).format);
-  if (format.formatVersion !== 7 || format.subsetVersion !== 0) throw new Error('対応していない作品の保存形式です。');
+  if (format.formatVersion !== WORK_FORMAT.formatVersion || format.subsetVersion !== WORK_FORMAT.subsetVersion) throw new Error('対応していない作品の保存形式です。');
   const presets = parsePresets(await readJson(zip, 'fixture-presets.json'));
   const palettes = object(await readJson(zip, 'palettes.json'));
   if (!Array.isArray(manifest.regions)) throw new Error('地域目録が不正です。');

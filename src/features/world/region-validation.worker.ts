@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
 import { WorkPackage } from '../persistence/work-package.ts';
 import { loadPackageFloorplan } from '../persistence/package-file.ts';
-import { validateWorkFloorFixtures } from '../persistence/work-fixtures-v7.ts';
+import { validateWorkFloorFixtures } from '../persistence/work-fixtures.ts';
 
 /** 作品の地域を順番に検証して結果を返す。@param event 保存元パッケージ @returns 完了 */
 async function validate(event: MessageEvent<Blob>): Promise<void> {

@@ -1,3 +1,4 @@
+import { makeTestFixture as makeFixture } from '../../helpers/package-codec.ts';
 import { enterFloorplan, enterRegionFromWorld } from '../../helpers/canvas.ts';
 import { parseMapModel } from '../../../src/features/persistence/files.ts';
 import { CANVAS_METRICS } from '../../../src/features/canvas/metrics.ts';
@@ -6,7 +7,7 @@ import { decodeFixture, encodeFixture } from '../../helpers/package-codec.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { createDocument, addFacility } from '../../../src/features/map/document.ts';
-import { createFloorplan, makeFixture } from '../../../src/features/floorplan/document.ts';
+import { createFloorplan } from '../../../src/features/floorplan/document.ts';
 import { point, key } from '../../../src/utils/grid.ts';
 import type { MapDocument } from '../../../src/models/map.ts';
 
@@ -74,12 +75,12 @@ async function eraserPlan({ page }: { page: Page }): Promise<void> {
   const doc = createDocument(), facility = addFacility(doc, 2, 2), plan = createFloorplan(doc, facility, false); facility.floorplan = plan;
   for (let y = 4; y < 16; y++) for (let x = 4; x < 28; x++) plan.site.push(key(x, y));
   const wall = { id: 'reverse', kind: 'wall' as const, start: point(24, 4, 4), end: point(4, 4, 4) }; plan.walls = [wall]; plan.fixtures = [makeFixture(wall, 4, 'window', 10, 4)]; plan.floors['12,4'] = 'wood';
-  refreshPlanEntrances(plan); await load(page, doc); await openPlan(page); await eraser(page, ['walls']); await page.locator('#map-canvas').click({ position: { x: 132, y: 68 }, modifiers: ['Shift'] });
-  await expect(page.getByRole('dialog')).toBeHidden(); expect((await saved(page)).facilities[0].floorplan!.fixtures).toHaveLength(0);await page.getByRole('button',{name:'戻す',exact:true}).click();expect((await saved(page)).facilities[0].floorplan).toEqual(plan);
-  await eraser(page, ['site']); await page.locator('#map-canvas').click({ position: { x: 132, y: 68 }, modifiers: ['Shift'] }); await expect(page.locator('#toast')).toContainText('消去範囲'); expect((await saved(page)).facilities[0].floorplan).toEqual(plan);
+  refreshPlanEntrances(plan); await load(page, doc); await openPlan(page); const original = (await saved(page)).facilities[0].floorplan!; await eraser(page, ['walls']); await page.locator('#map-canvas').click({ position: { x: 132, y: 68 }, modifiers: ['Shift'] });
+  await expect(page.getByRole('dialog')).toBeHidden(); expect((await saved(page)).facilities[0].floorplan!.fixtures).toHaveLength(0);await page.getByRole('button',{name:'戻す',exact:true}).click();expect((await saved(page)).facilities[0].floorplan).toEqual(original);
+  await eraser(page, ['site']); await page.locator('#map-canvas').click({ position: { x: 132, y: 68 }, modifiers: ['Shift'] }); await expect(page.locator('#toast')).toContainText('消去範囲'); expect((await saved(page)).facilities[0].floorplan).toEqual(original);
   await eraser(page, ['site', 'floors', 'walls']); await page.locator('#map-canvas').click({ position: { x: 132, y: 68 }, modifiers: ['Shift'] }); await expect(page.getByRole('dialog')).toBeHidden();
   const result = (await saved(page)).facilities[0].floorplan!; expect(result.fixtures).toHaveLength(0); expect(result.walls).toHaveLength(2); expect(result.floors['12,4']).toBeUndefined(); expect(result.site).not.toContain('12,4');
-  await page.getByRole('button', { name: '戻す', exact: true }).click(); expect((await saved(page)).facilities[0].floorplan).toEqual(plan); await page.screenshot({ path: 'test-results/phase3-eraser-plan.png' });
+  await page.getByRole('button', { name: '戻す', exact: true }).click(); expect((await saved(page)).facilities[0].floorplan).toEqual(original); await page.screenshot({ path: 'test-results/phase3-eraser-plan.png' });
 }
 test('共通消しゴムの建具即時削除・敷地拒否・複合消去・一括Undo', eraserPlan);
 

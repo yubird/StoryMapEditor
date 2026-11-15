@@ -35,6 +35,18 @@ async function drag(page: Page, a: [number, number], b: [number, number]): Promi
 async function saved(page: Page): Promise<MapDocument> {
   const waiting = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const download = await waiting; const doc = JSON.parse(decodeFixture(await readFile((await download.path())!)).toString('utf8')) as MapDocument; delete doc.viewport; return doc;
 }
+/** 開口部のプリセットを用意し、選択した建具へ適用する。@param page 画面 @param kind 戸または窓 @returns 完了 */
+async function applyOpeningPreset(page: Page, kind: 'door' | 'window'): Promise<void> {
+  await page.locator('.shell .header').getByRole('button', { name: '建具設定' }).click();
+  const editor = page.getByRole('dialog', { name: '建具設定' }); if (kind === 'window') await editor.getByRole('tab', { name: '窓' }).click();
+  if (!await editor.getByRole('button', { name: '試験用開口', exact: true }).count()) {
+    await editor.getByRole('button', { name: '追加する' }).click(); await editor.getByRole('textbox', { name: 'プリセット名' }).fill('試験用開口');
+    await editor.getByRole('button', { name: '開口部を設ける' }).click(); await editor.getByRole('button', { name: '保存', exact: true }).click();
+  }
+  const download = page.waitForEvent('download'); await editor.getByRole('button', { name: '確定', exact: true }).click(); await download;
+  await page.getByRole('button', { name: '建具を確認', exact: true }).click(); const dialog = page.getByRole('dialog', { name: '建具を確認' });
+  await dialog.getByRole('button', { name: '試験用開口', exact: true }).click(); await dialog.getByRole('button', { name: 'プリセットを適用' }).click(); await dialog.getByRole('button', { name: '確定', exact: true }).click();
+}
 /** 新規マップを作り施設から初回間取りダイアログを開く。@param page 画面 @returns 完了 */
 async function begin(page: Page): Promise<void> {
   await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'region.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(createDocument())) });
@@ -71,8 +83,8 @@ async function planWorkflow({ page }: { page: Page }): Promise<void> {
   await page.getByRole('button', { name: '戸を置く', exact: true }).click(); await drag(page, [14, 8], [18, 8]);
   plan = (await saved(page)).facilities[0].floorplan!; expect(plan.fixtures).toHaveLength(1); expect(plan.fixtures[0].parentId).toBe(plan.walls[0].id);
   await page.getByRole('button', { name: '始点・終点を変更', exact: true }).click();
-  await page.getByRole('dialog').locator('input[name=start]').fill('1.25'); await page.getByRole('dialog').locator('input[name=end]').fill('1.75'); await confirm(page); await page.getByLabel('戸の種類', { exact: true }).selectOption('fusuma');
-  plan = (await saved(page)).facilities[0].floorplan!; expect(plan.fixtures[0].material).toBe('襖'); expect(plan.fixtures[0].end.SX).toBe(3);
+  await page.getByRole('dialog').locator('input[name=start]').fill('1.25'); await page.getByRole('dialog').locator('input[name=end]').fill('1.75'); await confirm(page); await applyOpeningPreset(page, 'door');
+  plan = (await saved(page)).facilities[0].floorplan!; expect(plan.fixtures[0].configuration?.treatment).toBe('opening'); expect(plan.fixtures[0].end.SX).toBe(3);
   await page.getByRole('button', { name: '窓を置く', exact: true }).click(); await drag(page, [19, 8], [23, 8]);
   expect((await saved(page)).facilities[0].floorplan!.fixtures).toHaveLength(2);
   await page.locator('#plan-tools').getByRole('button', { name: '選択', exact: true }).click(); await page.locator('#map-canvas').click({ position: { x: 32 + 9 * 8, y: 32 + 8 * 8 } }); await drag(page, [24, 8], [12, 8]);
@@ -179,7 +191,7 @@ async function eraseSegment(page: Page, x: number, y: number): Promise<void> {
 async function eraseWorkflow({ page }: { page: Page }): Promise<void> {
   await begin(page); await confirm(page); const doc = await saved(page), plan = doc.facilities[0].floorplan!;
   plan.walls.push({ id: 'old-fence', kind: 'fence', start: { X: 0, SX: 3, Y: 1, SY: 0 }, end: { X: 6, SX: 1, Y: 1, SY: 0 } });
-  plan.fixtures.push({ id: 'door', parentId: 'old-fence', kind: 'door', start: { X: 1, SX: 1, Y: 0, SY: 0 }, end: { X: 2, SX: 1, Y: 0, SY: 0 }, materialId: 'wood-door', material: '木戸', transparency: 0 });
+  plan.fixtures.push({ id: 'door', parentId: 'old-fence', kind: 'door', start: { X: 1, SX: 1, Y: 0, SY: 0 }, end: { X: 2, SX: 1, Y: 0, SY: 0 }, materialId: 'wood-door', material: '木戸', transparency: 0, configuration: { sillHeightCm: 0, openingHeightCm: 180, treatment: 'materials', segments: [{ materialId: 'wood', heightCm: 180 }] }, bodyState: 'closed' });
   await page.locator('#file').setInputFiles({ name: 'overhanging.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page); await expect(page.locator('#loading-dialog')).toBeHidden();
   await clickCell(page, 8, 8); await enterFloorplan(page);
   await page.getByRole('button', { name: '塀を描く', exact: true }).click(); await eraseSegment(page, 3.5, 4);
@@ -259,15 +271,15 @@ async function wallEditingWorkflow({ page }: { page: Page }): Promise<void> {
   await page.getByRole('button', { name: '塀を描く', exact: true }).click(); await drag(page, [6, 17], [10, 17]); await expect(page.locator('#toast')).toContainText('1セル'); expect((await saved(page)).facilities[0].floorplan).toEqual(plan);
   await page.locator('#plan-tools').getByRole('button', { name: '選択', exact: true }).click();
   await page.locator('#map-canvas').click({ position: { x: 32 + 8 * 8, y: 32 + 17 * 8 } }); await page.getByRole('button', { name: '始点・終点を変更', exact: true }).click();
-  await expect(page.getByRole('dialog').locator('input[name=material]')).toHaveCount(0); await confirm(page); await page.getByLabel('戸の種類', { exact: true }).selectOption('fusuma');
-  plan = (await saved(page)).facilities[0].floorplan!; expect(plan.fixtures[0].materialId).toBe('fusuma');
+  await expect(page.getByRole('dialog').locator('input[name=material]')).toHaveCount(0); await confirm(page); await applyOpeningPreset(page, 'door');
+  plan = (await saved(page)).facilities[0].floorplan!; expect(plan.fixtures[0].configuration?.treatment).toBe('opening');
   await page.getByRole('button', { name: 'カット', exact: true }).click(); await page.locator('#map-canvas').click({ position: { x: 32 + 8 * 8, y: 32 + 17 * 8 } }); await expect(page.locator('#toast')).toContainText('建具の途中');
   await page.locator('#map-canvas').click({ position: { x: 32 + 12 * 8, y: 32 + 17 * 8 } }); plan = (await saved(page)).facilities[0].floorplan!; expect(plan.walls).toHaveLength(3);
   const right = plan.walls[2], cutWindow = plan.fixtures[1]; expect(cutWindow.parentId).toBe(right.id); expect(cutWindow.start.SX).toBe(2);
   await page.locator('#plan-tools').getByRole('button', { name: '選択', exact: true }).click(); await moveWall(page, [16, 17], [16, 14]); plan = (await saved(page)).facilities[0].floorplan!; expect(plan.walls[2].start.Y).toBe(3); expect(plan.walls[2].start.SY).toBe(2); expect(plan.fixtures[1]).toEqual(cutWindow); expect(plan.walls[1].start.SY).toBe(1);
   await moveWall(page, [16, 14], [8, 14]); plan = (await saved(page)).facilities[0].floorplan!; expect(plan.walls[2].start.X).toBe(1); expect(plan.fixtures[1]).toEqual(cutWindow); await expect(page.getByRole('dialog')).toHaveCount(0);
-  await page.locator('#map-canvas').click({ position: { x: 32 + 8 * 8, y: 32 + 14 * 8 } }); await page.getByRole('button', { name: '始点・終点を変更', exact: true }).click(); await confirm(page); await page.getByLabel('開口部の処理', { exact: true }).selectOption('lattice-window');
-  plan = (await saved(page)).facilities[0].floorplan!; expect(plan.fixtures[1].materialId).toBe('lattice-window');
+  await page.locator('#map-canvas').click({ position: { x: 32 + 8 * 8, y: 32 + 14 * 8 } }); await page.getByRole('button', { name: '始点・終点を変更', exact: true }).click(); await confirm(page); await applyOpeningPreset(page, 'window');
+  plan = (await saved(page)).facilities[0].floorplan!; expect(plan.fixtures[1].configuration?.treatment).toBe('opening');
   await page.screenshot({ path: 'test-results/wall-move-cut.png' });
   const file = await saved(page); await page.locator('#file').setInputFiles({ name: 'moved-cut.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(file)) }); await enterRegionFromWorld(page); await expect(page.locator('#loading-dialog')).toBeHidden(); expect(await saved(page)).toEqual(file);
 }
@@ -417,13 +429,13 @@ async function fixtureSubtools({ page }: { page: Page }): Promise<void> {
   await page.getByRole('button', { name: '戸を置く', exact: true }).click();
   await drag(page,[6,8],[10,8]); await drag(page,[6,20],[10,20]);
   let plan=(await saved(page)).facilities[0].floorplan!; expect(plan.fixtures).toHaveLength(2);
-  for (const fixture of plan.fixtures) { expect(fixture.kind).toBe('door'); expect(fixture.materialId).toBe('wood-door'); }
+  for (const fixture of plan.fixtures) { expect(fixture.kind).toBe('door'); expect(fixture.configuration?.treatment).toBe('materials'); }
   await page.locator('#plan-tools').getByRole('button',{name:'選択',exact:true}).click();
   await page.locator('#map-canvas').click({position:{x:32+8*8,y:32+8*8}});
-  await page.getByLabel('戸の種類',{exact:true}).selectOption('shoji-door'); await page.getByLabel('腰板の高さ',{exact:true}).selectOption('40');
-  plan=(await saved(page)).facilities[0].floorplan!; expect(plan.fixtures[0].waistHeightCm).toBe(40);expect(plan.fixtures[1].materialId).toBe('wood-door');
+  await applyOpeningPreset(page, 'door');
+  plan=(await saved(page)).facilities[0].floorplan!; expect(plan.fixtures[0].configuration?.treatment).toBe('opening');expect(plan.fixtures[1].configuration?.treatment).toBe('materials');
 }
-test('戸は壁・塀へ標準設置し右ペインで詳細を変更、長押しメニューと門ツールは廃止', fixtureSubtools);
+test('戸は壁・塀へ標準設置し確認画面からプリセットを適用する', fixtureSubtools);
 
 /** 壁の全削除・部分削除・消しゴムで崩れた部屋を確認解除し、取消と履歴を確認する。@param fixture 画面 @returns 検証完了 */
 async function invalidRoomWorkflow({ page }: { page: Page }): Promise<void> {

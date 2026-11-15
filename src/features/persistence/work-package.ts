@@ -18,10 +18,9 @@ import { MAP_MIN_SIZE, MAP_MAX_SIZE } from '../map/limits.ts';
 import { PackageStore } from './package-store.ts';
 import { encodePackage, packageMapDocument } from './package-file.ts';
 import type { MapDocument } from '../../models/map.ts';
-import { parsePresets } from '../fixture-presets/persistence.ts';
+import { parsePresets, serializePresets } from '../fixture-presets/persistence.ts';
 import type { PresetCollection } from '../fixture-presets/model.ts';
-import { defaultPresets } from '../fixture-presets/model.ts';
-import { serializeV7Floorplan } from '../fixture-presets/serialization.ts';
+import { serializeFixtureFloorplan } from '../fixture-presets/serialization.ts';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const decoder = new TextDecoder('utf-8', { fatal: true });
@@ -53,7 +52,7 @@ export async function encodeNewWork(state: WorldState, savedTimestamp: string): 
     'manifest.json': { fileInfo: { format: { ...WORK_FORMAT }, savedTimestamp }, regions: [] },
     'world.json': { worldInfo: info, ...(state.viewport === undefined ? {} : { viewport: worldViewport(state.viewport) }), drawingData: { paint: drawing.paint, labels: drawing.labels, regionPoints: [], landmarks: state.landmarks }, scenarioLayers: state.scenarioLayers, indexes: { furnitureNames: {} } },
     'palettes.json': { world: state.palette, ...defaultPalettes() },
-    'fixture-presets.json': defaultPresets(),
+    'fixture-presets.json': { doors: [], windows: [] },
     'comments.json': state.commentData
   };
   const files = new Map<string, Uint8Array<ArrayBuffer>>(), encoder = new TextEncoder();
@@ -154,7 +153,7 @@ export class WorkPackage {
 
   /** v7.0作品の共有プリセットを検証して置き換えた新しいパッケージを作る。@param presets 保存する一覧 @returns 元ファイルを変更しない作品 */
   async replaceFixturePresets(presets: PresetCollection): Promise<Blob> {
-    const validated = parsePresets(presets), files = await this.copyFiles();
+    const validated = serializePresets(presets), files = await this.copyFiles();
     files.set('fixture-presets.json', new TextEncoder().encode(JSON.stringify(validated)));
     const blob = await createPackageZip(files); await WorkPackage.open(blob); return blob;
   }
@@ -293,7 +292,7 @@ export class WorkPackage {
     files.set(`regions/${id}/region.json`, await regionZip.read('region.json')); files.set(`regions/${id}/thumbnail.png`, thumbnail);
     for (const plan of plans) {
       const path = `regions/${id}/floorplans/${plan}.json`, bytes = await regionZip.read(`floorplans/${plan}.json`);
-      const original = JSON.parse(decoder.decode(bytes)), data = serializeV7Floorplan(original);
+      const original = JSON.parse(decoder.decode(bytes)), data = serializeFixtureFloorplan(original);
       const changedPalette = removedFloorplan.size > 0 && replaceSavedPaletteReferences(object(data.floorplan), true, removedFloorplan, doc.palettes.floorplan[0].id);
       files.set(path, !changedPalette && JSON.stringify(original) === JSON.stringify(data) ? bytes : encoder.encode(JSON.stringify(data)));
     }

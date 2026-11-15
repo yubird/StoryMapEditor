@@ -3,8 +3,19 @@ import { splitPackage, joinPackage } from '../../src/features/persistence/packag
 import { paletteJSON } from '../../src/features/palette/palette.ts';
 import type { MapDocument } from '../../src/models/map.ts';
 import { defaultPresets } from '../../src/features/fixture-presets/model.ts';
+import { parseFixtureSettings } from '../../src/features/fixture-presets/fixture.ts';
+import { makeFixture } from '../../src/features/floorplan/document.ts';
+import type { PlanFixture, PlanWall } from '../../src/features/floorplan/model.ts';
 
 const TEST_REGION_ID = '20000000-0000-4000-8000-000000000001';
+
+/** 標準構成を明示したテスト用建具を作る。@param wall 親壁 @param division 分割数 @param kind 種類 @param offset 始点 @param length 長さ @returns 建具 */
+export function makeTestFixture(wall: PlanWall, division: number, kind: PlanFixture['kind'], offset: number, length: number): PlanFixture {
+  const fixture = makeFixture(wall, division, kind, offset, length), defaults = defaultPresets();
+  fixture.configuration = structuredClone((kind === 'door' ? defaults.doors : defaults.windows)[0].configuration); fixture.bodyState = 'closed';
+  if (kind === 'window') { fixture.shutters = true; fixture.shutterState = 'open'; }
+  return fixture;
+}
 
 /** 指定寸法の単色PNGバイト列を同期生成する。@param width 横幅 @param height 縦幅 @returns PNGバイト列 */
 function solidPng(width: number, height: number): Buffer {
@@ -19,7 +30,7 @@ function solidPng(width: number, height: number): Buffer {
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
 }
 
-/** UI試験の編集モデルJSONをv7.0作品ZIPパッケージへ格納する。@param source 編集モデルJSON @returns パッケージのバイト列 */
+/** UI試験の編集モデルJSONを作品ZIPパッケージへ格納する。@param source 編集モデルJSON @returns パッケージのバイト列 */
 export function encodeFixture(source: string | Uint8Array): Buffer {
   const raw = JSON.parse(typeof source === 'string' ? source : Buffer.from(source).toString()) as MapDocument;
   const files = splitPackage(JSON.parse(paletteJSON(raw)), '2026-11-03T00:00:00Z');
@@ -38,17 +49,16 @@ export function encodeFixture(source: string | Uint8Array): Buffer {
   })));
   entries.set('palettes.json', Buffer.from(JSON.stringify({ world: palettes.map, map: palettes.map, floorplan: palettes.floorplan })));
   entries.set('comments.json', Buffer.from(JSON.stringify({ scenarioItems: [], comments: [] })));
-  entries.set('fixture-presets.json', Buffer.from(JSON.stringify(defaultPresets())));
+  entries.set('fixture-presets.json', Buffer.from(JSON.stringify({ doors: [], windows: [] })));
   entries.set(`regions/${TEST_REGION_ID}/region.json`, Buffer.from(JSON.stringify(files['region.json'])));
   entries.set(`regions/${TEST_REGION_ID}/thumbnail.png`, solidPng(raw.cols, raw.rows));
   for (const planId of regionManifest.floorplans) {
     const saved = files[`floorplans/${planId}.json`] as { floorplan: Record<string, unknown> };
-    /** 試験用の建具を各階でv7.0の固定初期値へ移行する。@param floor 階 @returns なし */
+    /** 各階の試験用建具を検証し保存形式に変換する。@param floor 階 @returns なし */
     function convert(floor: Record<string, unknown>): void {
-      floor.fixtures = (floor.fixtures as Record<string, unknown>[]).map(/** 試験用建具を変換する。@param fixture 建具 @returns v7建具 */ fixture => {
-        const window = fixture.kind === 'window', configuration = fixture.configuration ?? (window ? defaultPresets().windows[0].configuration : defaultPresets().doors[0].configuration);
-        const result = { id: fixture.id, parentId: fixture.parentId, kind: fixture.kind, start: fixture.start, end: fixture.end, configuration, bodyState: fixture.bodyState ?? 'closed' };
-        return window ? { ...result, shutters: fixture.shutters === true, shutterState: fixture.shutters === true ? fixture.shutterState ?? 'open' : null } : result;
+      floor.fixtures = (floor.fixtures as Record<string, unknown>[]).map(/** 試験用建具を変換する。@param fixture 建具 @returns 保存用建具 */ fixture => {
+        const settings = parseFixtureSettings(fixture), result = { id: fixture.id, parentId: fixture.parentId, kind: settings.kind, start: fixture.start, end: fixture.end, configuration: settings.configuration, bodyState: settings.bodyState };
+        return settings.kind === 'window' ? { ...result, shutters: settings.shutters, shutterState: settings.shutterState } : result;
       });
       if (floor.basement) convert(floor.basement as Record<string, unknown>);
       if (Array.isArray(floor.upperFloors)) for (const upper of floor.upperFloors) convert(upper as Record<string, unknown>);

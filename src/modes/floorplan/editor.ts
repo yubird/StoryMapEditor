@@ -1,5 +1,4 @@
 import { shiftComments } from '../../features/comments/grid.ts';
-import { presetDisplayName } from '../../features/fixture-presets/model.ts';
 import { eraseTrackCell } from '../../features/track/geometry.ts';
 import { selectionLabel } from '../../components/selection-label.ts';
 import { buildingNameHit } from '../../features/floorplan/building-render.ts';
@@ -95,7 +94,7 @@ export const PLAN_PALETTE = `<div class="section"><h3>操作</h3><button class="
 <div class="section"><h3>通行</h3><button class="tool" data-plan-tool="walkable">通行可能域を設定</button><p class="hint">1階は敷地内、地下は掘削済みの範囲、上層は床材がある場所に設定。選択中だけ色で表示。壁・塀は越えず、戸・門の開口で接続します。</p></div>
 <div class="section"><h3>建築</h3><button class="tool" data-plan-tool="wall">壁を描く</button><button class="tool" data-plan-tool="fence">塀を描く</button><p class="hint">ドラッグで水平・垂直に描画。連続する同種の線は「塀・壁を接続」でまとめられます。選択した線の両端アンカーで長さを変更。Shift＋クリックでサブガイド1区間を削除。</p></div>
 <div class="section"><h3>階層</h3><button class="tool" data-plan-tool="level-stairs">階段を置く</button><button class="tool" data-plan-tool="ladder">梯子を置く</button><button class="tool" data-plan-tool="dig">掘る</button><button class="tool" data-plan-tool="fill">埋める</button></div>
-<div class="section"><h3>建具</h3><button class="tool" data-plan-tool="door">戸を置く</button><button class="tool" data-plan-tool="window">窓を置く</button><p class="hint">戸は壁・塀、窓は壁の上で始点から終点へドラッグ。標準設定で設置し、選択後に右ペインで種類や高さを変更できます。</p></div>
+<div class="section"><h3>建具</h3><button class="tool" data-plan-tool="door">戸を置く</button><button class="tool" data-plan-tool="window">窓を置く</button><p class="hint">戸は壁・塀、窓は壁の上で始点から終点へドラッグ。標準設定で設置し、選択後に「建具を確認」からプリセットを適用できます。</p></div>
 <div class="section"><h3>名称範囲</h3><button class="tool" data-plan-tool="name">四角形で範囲選択</button><button class="tool" data-plan-tool="name-brush">ブラシで範囲を追加</button><button class="side-action" data-action="plan-make-name">範囲に名称を設定</button><button class="side-action" data-action="plan-clear-range">範囲選択をクリア</button></div>
 <div class="section"><h3>段差</h3><button class="tool" data-plan-tool="stairs">段差を上塗り</button></div>${terrainPalette('plan-tool')}${railwayPalette('plan-tool')}${placementPalette('plan-tool', 'plan-')}`;
 /** 床ブラシのボタンを作る。@param entry 床の種類と表示 @returns ボタンHTML */
@@ -107,9 +106,7 @@ export class FloorplanEditor {
   activeId: string | null = null;
   tool: PlanTool = 'select';
   activeLevel: Floorplan['level'] = '1階';
-  private fixturePresetIds: Record<'door' | 'window', string> = { door: 'default-door', window: 'default-window' };
   private fixtureConfirmation = new FixtureConfirmation();
-  private newWindowShutters = true;
   showAdjacentWalls = true;
   connectionTravel: 'up' | 'down' = 'down';
   nameCells = new Set<CellKey>();
@@ -395,7 +392,6 @@ export class FloorplanEditor {
     if (!hasFloor) { if (this.tool === 'level-stairs' || this.tool === 'ladder') { this.tool = 'select'; this.connectionPreview = null; } }
     element('#map-canvas').style.cursor = this.choosingRoomAxis ? 'default' : '';
     const actions = element('#selection-actions'), info = element('#selection-info'); actions.replaceChildren();
-    if ((this.tool === 'door' || this.tool === 'window') && this.host.fixturePresets()) this.fixturePlacementControls(actions, this.tool);
     for (const button of document.querySelectorAll<HTMLElement>('[data-plan-tool]')) button.classList.toggle('active', (button.dataset.planTool === this.tool || !!button.closest('#plan-tools') && (this.tool === 'pillar' && button.dataset.planTool === 'wall' || this.tool === 'structure' && button.dataset.planTool === 'select')));
     const underground = plan.level === '地下1階', upper = floorNumber(plan) > 1;
     for (const button of document.querySelectorAll<HTMLButtonElement>('[data-plan-tool]')) {
@@ -531,20 +527,6 @@ ${formatRoomArea(this.editingFloor.cells.length, plan.division)}`; this.button(a
   private buildingNameControls(actions:HTMLElement,building:PlanBuilding):void{this.button(actions,'plan-building-name','建物名・補足を変更');this.button(actions,'plan-building-font',`文字サイズ · ${building.fontSize}`);this.button(actions,'plan-building-center','名前を中央へ戻す');}
   /** 選択中の名称範囲を型とIDで取得する。@param なし @returns 名称範囲、その他は未定義 */
   private selectedNameRange(): NameRange | undefined { if (this.selection?.kind !== 'label') return undefined; for (const label of this.plan()?.labels ?? []) if (label.id === this.selection.id) return label; return undefined; }
-  /** 建具配置時のプリセットと雨戸の選択を表示する。@param parent 操作欄 @param kind 戸または窓 @returns なし */
-  private fixturePlacementControls(parent: HTMLElement, kind: 'door' | 'window'): void {
-    const collection = this.host.fixturePresets(); if (!collection) return;
-    const presets = kind === 'door' ? collection.doors : collection.windows, label = document.createElement('label'), select = document.createElement('select');
-    label.textContent = '配置するプリセット'; select.setAttribute('aria-label', '配置するプリセット');
-    for (const preset of presets) { const option = new Option(presetDisplayName(preset), preset.id); select.append(option); }
-    if (!presets.some(/** 選択IDが残っているか調べる。@param preset プリセット @returns 一致するか */ preset => preset.id === this.fixturePresetIds[kind])) this.fixturePresetIds[kind] = presets[0].id;
-    select.value = this.fixturePresetIds[kind]; select.addEventListener('change', this.choosePlacementPreset.bind(this, kind)); label.append(select); parent.append(label);
-    if (kind === 'window') { const field = document.createElement('label'), input = document.createElement('input'); input.type = 'checkbox'; input.checked = this.newWindowShutters; input.setAttribute('aria-label', '雨戸機構あり'); input.addEventListener('change', this.chooseWindowShutters.bind(this)); field.append(input, '雨戸機構あり'); parent.append(field); }
-  }
-  /** 配置するプリセットIDを記録する。@param kind 建具種類 @param event 選択操作 @returns なし */
-  private choosePlacementPreset(kind: 'door' | 'window', event: Event): void { this.fixturePresetIds[kind] = (event.currentTarget as HTMLSelectElement).value; }
-  /** 新規窓に雨戸を付けるか記録する。@param event 選択操作 @returns なし */
-  private chooseWindowShutters(event: Event): void { this.newWindowShutters = (event.currentTarget as HTMLInputElement).checked; }
   /** 現在選択された建具を取得する。@param なし @returns 建具一覧 */
   private selectedFixtures(): PlanFixture[] {
     const plan = this.plan(); if (!plan || !this.selection) return [];
@@ -1404,9 +1386,9 @@ ${formatRoomArea(this.editingFloor.cells.length, plan.division)}`; this.button(a
         const presets = this.host.fixturePresets();
         if (presets) {
           const list = g.fixture.kind === 'door' ? presets.doors : presets.windows;
-          const preset = list.find(/** 配置時の選択を探す。@param item プリセット @returns 一致するか */ item => item.id === this.fixturePresetIds[g.fixture!.kind]) ?? list[0];
+          const preset = list[0];
           g.fixture.configuration = structuredClone(preset.configuration); g.fixture.bodyState = 'closed';
-          if (g.fixture.kind === 'window') { g.fixture.shutters = this.newWindowShutters; g.fixture.shutterState = this.newWindowShutters ? 'open' : null; }
+          if (g.fixture.kind === 'window') { g.fixture.shutters = true; g.fixture.shutterState = 'open'; }
         }
       }
       plan.fixtures = plan.fixtures.filter(otherFixture);

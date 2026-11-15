@@ -3,7 +3,7 @@ import { VIEW_MARGIN } from '../../../src/features/canvas/viewport.ts';
 import { CANVAS_METRICS } from '../../../src/features/canvas/metrics.ts';
 import { createDocument, addFacility } from '../../../src/features/map/document.ts';
 import { createFloorplan } from '../../../src/features/floorplan/document.ts';
-import { encodeFixture, decodeFixture } from '../../helpers/package-codec.ts';
+import { encodeFixture, decodeFixture, makeTestFixture as makeFixture } from '../../helpers/package-codec.ts';
 import { test, expect, _electron, type Page, type ElectronApplication } from '@playwright/test';
 import { mkdir, mkdtemp, readFile, readdir, stat, writeFile, truncate } from 'node:fs/promises';
 import { packageFloorplanIds, packageMapDocument, loadPackageFloorplan } from '../../../src/features/persistence/package-file.ts';
@@ -468,7 +468,7 @@ test('選択プルダウンを削除しても両モードのキャンバス選�
 
 /** 新建具の標準設置・右ペイン設定・塀上の戸・保存復元を製品版で確認する。@param なし @returns 完了 */
 async function nativeFixtureSettings():Promise<void>{
-  const {point}=await import('../../../src/utils/grid.ts'),{makeFixture}=await import('../../../src/features/floorplan/document.ts');
+  const {point}=await import('../../../src/utils/grid.ts');
   const env:Record<string,string>={};for(const [name,value] of Object.entries(process.env))if(name!=='ELECTRON_RUN_AS_NODE'&&value!==undefined)env[name]=value;
   const application=await _electron.launch({executablePath:'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor',env});
   const directory=await mkdtemp(join(tmpdir(),'storymap-fixtures-')),path=join(directory,'fixtures.smepkg');
@@ -487,27 +487,26 @@ async function nativeFixtureSettings():Promise<void>{
     await page.getByRole('button',{name:'窓を置く',exact:true}).click();await drag([8,8],[12,8]);
     await page.getByRole('button',{name:'戸を置く',exact:true}).click();await drag([8,16],[12,16]);await drag([16,24],[20,24]);
     await page.locator('#plan-tools').getByRole('button',{name:'選択',exact:true}).click();await click(10,8);
-    await expect(page.getByLabel('開口部の処理',{exact:true})).toHaveValue('lattice-window');
-    await expect(page.getByLabel('床からの高さ（開口下端）')).toHaveValue('80');await expect(page.getByLabel('開口高さ',{exact:true})).toHaveValue('60');await expect(page.getByLabel('閉鎖用の板戸あり')).toBeChecked();
-    await page.getByLabel('開口部の処理',{exact:true}).selectOption('musou-window');await page.getByLabel('開口高さ',{exact:true}).selectOption('120');await page.getByLabel('床からの高さ（開口下端）').selectOption('100');await expect(page.locator('#selection-actions')).toContainText('220cm');
-    await expect(page.getByLabel('床からの高さ（開口下端）').locator('option[value="120"]')).toHaveAttribute('disabled','');await page.getByLabel('閉鎖用の板戸あり').uncheck();await page.getByLabel('開口部の処理',{exact:true}).selectOption('open-window');await expect(page.getByLabel('開口部の処理',{exact:true}).locator('option:checked')).toHaveText('なし');await page.getByLabel('閉鎖用の板戸あり').check();
-    await click(10,16);await page.getByLabel('戸の種類',{exact:true}).selectOption('shoji-door');await page.getByLabel('腰板の高さ',{exact:true}).selectOption('70');
-    await expect(page.getByLabel('腰板の高さ',{exact:true})).toHaveValue('70');await page.getByLabel('戸の種類',{exact:true}).selectOption('wood-door');await expect(page.getByLabel('腰板の高さ',{exact:true})).toHaveCount(0);
-    await click(10,24);await expect(page.getByLabel('戸の種類',{exact:true})).toHaveValue('wood-door');await page.getByLabel('戸の種類',{exact:true}).selectOption('earth-door');
+    await page.getByRole('button',{name:'建具を確認',exact:true}).click();let dialog=page.getByRole('dialog',{name:'建具を確認'});
+    await expect(dialog.getByRole('img',{name:'窓の正面図'})).toBeVisible();await expect(dialog.getByLabel('雨戸機構あり')).toBeChecked();
+    await dialog.getByLabel('雨戸機構あり').uncheck();await dialog.getByRole('button',{name:'確定',exact:true}).click();
+    await click(10,16);await page.getByRole('button',{name:'建具を確認',exact:true}).click();dialog=page.getByRole('dialog',{name:'建具を確認'});
+    await expect(dialog.getByRole('img',{name:'戸の正面図'})).toBeVisible();await dialog.getByRole('button',{name:'標準的な木戸',exact:true}).click();await dialog.getByRole('button',{name:'プリセットを適用'}).click();await dialog.getByRole('button',{name:'確定',exact:true}).click();
     await application.evaluate(approveSave,path);await application.evaluate(invokeMenu,'save');await expect(page.locator('#map-name')).not.toContainText('•');
     const saved=JSON.parse(decodeFixture(await readFile(path)).toString()),fixtures=saved.facilities[0].floorplan.fixtures;
-    expect(fixtures).toHaveLength(4);for(const item of fixtures)expect(item).not.toHaveProperty('fixtureVersion');expect(fixtures[0].kind).toBe('door');expect(fixtures[0].materialId).toBe('earth-door');expect(fixtures[1].sillHeightCm).toBe(100);expect(fixtures[1].openingHeightCm).toBe(120);expect(fixtures[1].shutters).toBe(true);expect(fixtures[1].materialId).toBe('open-window');expect(fixtures[1].transparency).toBe(1);
-    await page.screenshot({path:'test-results/native-fixture-details.png'});
+    expect(fixtures).toHaveLength(4);for(const item of fixtures)expect(item).not.toHaveProperty('fixtureVersion');
+    expect(fixtures[1].kind).toBe('window');expect(fixtures[1].configuration).toMatchObject({sillHeightCm:80,openingHeightCm:60,treatment:'materials'});expect(fixtures[1].shutters).toBe(false);expect(fixtures[1].shutterState).toBeNull();
+    expect(fixtures[2].configuration).toMatchObject({sillHeightCm:0,openingHeightCm:180,treatment:'materials'});
     await page.locator('#file').setInputFiles({name:'normalized.smepkg',mimeType:'application/x-smepkg',buffer:await readFile(path)});await expect(page.locator('#status')).toContainText('読み込みました');await enterRegionFromWorld(page);
     await page.locator('#stage').evaluate(resetNativeView,VIEW_MARGIN);await page.locator('#map-canvas').click({position:{x:112,y:112}});await page.getByRole('button',{name:'間取りの編集',exact:true}).click();await page.locator('#stage').evaluate(resetNativeView,VIEW_MARGIN);
-    await click(10,8);await expect(page.getByLabel('開口部の処理',{exact:true})).toHaveValue('open-window');await expect(page.getByLabel('閉鎖用の板戸あり')).toBeChecked();
+    await click(10,8);await page.getByRole('button',{name:'建具を確認',exact:true}).click();dialog=page.getByRole('dialog',{name:'建具を確認'});await expect(dialog.getByLabel('雨戸機構あり')).not.toBeChecked();await dialog.getByRole('button',{name:'キャンセル',exact:true}).click();
   }finally{await application.evaluate(quitApp);await application.close();}
 }
-test('新建具の戸窓統一・標準設置・右ペイン詳細・塀上の戸・保存復元',nativeFixtureSettings);
+test('標準建具の配置・確認画面での変更・保存復元',nativeFixtureSettings);
 
 /** 押入れを含む部屋の選択・構成変更・補足・コピーを製品版で検証する。@param なし @returns 完了 */
 async function nativeCompositeRoom():Promise<void>{
-  const {point,position}=await import('../../../src/utils/grid.ts'),{makeFixture}=await import('../../../src/features/floorplan/document.ts'),{roomLabelPosition}=await import('../../../src/features/floorplan/room-label.ts');
+  const {point,position}=await import('../../../src/utils/grid.ts'),{roomLabelPosition}=await import('../../../src/features/floorplan/room-label.ts');
   const env:Record<string,string>={};for(const [name,value]of Object.entries(process.env))if(name!=='ELECTRON_RUN_AS_NODE'&&value!==undefined)env[name]=value;
   const application=await _electron.launch({executablePath:'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor',env});
   const directory=await mkdtemp(join(tmpdir(),'storymap-composite-')),path=join(directory,'composite.smepkg');

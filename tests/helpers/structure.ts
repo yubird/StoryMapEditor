@@ -1,5 +1,6 @@
+import { makeTestFixture as makeFixture } from './package-codec.ts';
 import { createDocument, addFacility } from '../../src/features/map/document.ts';
-import { createFloorplan, makeFixture } from '../../src/features/floorplan/document.ts';
+import { createFloorplan } from '../../src/features/floorplan/document.ts';
 import { installConnection } from '../../src/features/floorplan/levels.ts';
 import { registerRoom } from '../../src/features/floorplan/rooms.ts';
 import { point, rectangle } from '../../src/utils/grid.ts';

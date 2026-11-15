@@ -1,4 +1,4 @@
-status: ユーザー確認済みのv7.0作品パッケージ形式定義。実装中。
+status: ユーザー確認済みの現行v7.0作品パッケージ形式定義。
 purpose: 人が読む項目説明。JSON Schemaではない。ファイル構成はpackage.mdを参照。
 format: {formatVersion: 7, subsetVersion: 0}
 notation:
@@ -87,15 +87,15 @@ files:
       floorplan: {type: array, required: true, items: paletteColor, description: 標準色を含め1〜40色}
   fixture-presets.json:
     required: true
-    description: 作品全体で共有する建具プリセット。両配列の先頭はそれぞれ固定初期プリセット。
+    description: 作品全体で共有するユーザー作成の建具プリセット。標準プリセットはアプリが管理し、保存しない。各配列は空でもよい。
     fields:
       doors:
         type: array
         required: true
         description: 戸の一覧。順序を保持する。
         items:
-          id: {type: string, required: true, description: 固定初期IDまたはUUID v4。作品内で一意}
-          name: {type: string, required: true, description: 256文字以内。半角・全角の空白のみは不可。戸の一覧内で重複不可。その他の文字制約はなくJSONエスケープを適切に扱う}
+          id: {type: string, required: true, description: UUID v4。作品内で一意}
+          name: {type: string, required: true, description: 256文字以内。半角・全角の空白のみは不可。戸の一覧およびアプリの標準プリセット名との重複不可。その他の文字制約はなくJSONエスケープを適切に扱う}
           configuration:
             required: true
             description: 開口と素材の設定。配置時はプリセットからコピーする。
@@ -115,8 +115,8 @@ files:
         required: true
         description: 窓の一覧。順序を保持する。
         items:
-          id: {type: string, required: true, description: 固定初期IDまたはUUID v4。作品内で一意}
-          name: {type: string, required: true, description: 256文字以内。半角・全角の空白のみは不可。窓の一覧内で重複不可。その他の文字制約はなくJSONエスケープを適切に扱う}
+          id: {type: string, required: true, description: UUID v4。作品内で一意}
+          name: {type: string, required: true, description: 256文字以内。半角・全角の空白のみは不可。窓の一覧およびアプリの標準プリセット名との重複不可。その他の文字制約はなくJSONエスケープを適切に扱う}
           configuration:
             required: true
             description: 開口と素材の設定。配置時はプリセットからコピーする。
