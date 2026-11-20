@@ -5,6 +5,9 @@ import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { isHelpWindow, openHelpPage } from './help.js';
 import { documentWindowTitles, type DocumentWindowTitle } from './window-list.js';
+import { tmpdir } from 'node:os';
+import { Workspace } from './workspace.js';
+import { installWorkspaceIPC } from './workspace-ipc.js';
 import { showAboutPanel } from './about.js';
 
 const projectPaths = new Map<number, string>();
@@ -23,6 +26,18 @@ const externalReady = new Set<number>();
 let externalTarget: number | undefined;
 let windowTitles: DocumentWindowTitle[] = [];
 const appIcon = app.isPackaged ? join(process.resourcesPath, 'app-icon.png') : fileURLToPath(new URL('../src/assets/app-icon.png', import.meta.url));
+
+const workspace = new Workspace(join(tmpdir(), 'jp.yubird.storymapeditor-workspace'));
+const editorUrl = new URL('../dist/index.html', import.meta.url);
+
+/** 文書ウィンドウか判定する。@param id WebContents ID @returns 文書ウィンドウならtrue */
+function isDocumentWindow(id: number): boolean { return documentWindows.has(id); }
+
+/** 終了時に今回の作業領域を整理する。@param なし @returns なし */
+function closeWorkspace(): void {
+  try { workspace.close(); }
+  catch (error) { console.error('作業領域の整理に失敗しました。', error); }
+}
 
 const commentWindows = new Map<number, BrowserWindow>();
 /** 編集画面に対応する独立したコメント一覧を開く。@param event 編集画面からの要求 @param key 通信キー @returns なし */
@@ -57,7 +72,7 @@ function createWindow(readOnly = false): void {
   refreshDocumentWindows();
 }
 /** 終了した画面の管理情報を破棄する。@param id WebContents ID @returns なし */
-function cleanupWindow(id: number): void { commentWindows.get(id)?.destroy(); commentWindows.delete(id); documentWindows.delete(id); viewerWindows.delete(id); readOnlyWindows.delete(id); states.delete(id); projectPaths.delete(id); selectedPaths.delete(id); textEditors.delete(id); externalReady.delete(id); if (externalTarget === id) externalTarget = undefined; if (!quitting) { refreshDocumentWindows(); dispatchExternal(); } }
+function cleanupWindow(id: number): void { workspace.releaseOwner(id); commentWindows.get(id)?.destroy(); commentWindows.delete(id); documentWindows.delete(id); viewerWindows.delete(id); readOnlyWindows.delete(id); states.delete(id); projectPaths.delete(id); selectedPaths.delete(id); textEditors.delete(id); externalReady.delete(id); if (externalTarget === id) externalTarget = undefined; if (!quitting) { refreshDocumentWindows(); dispatchExternal(); } }
 /** Finderからの要求を編集画面の準備完了まで保持する。@param event OSイベント @param path 指定ファイル @returns なし */
 function externalOpen(event: Electron.Event, path: string): void { event.preventDefault(); externalBatch.push(path); if (externalTimer) clearTimeout(externalTimer); externalTimer = setTimeout(resolveExternalBatch, 200); }
 /** 近接して届いた複数指定を拒否し、単一指定だけを受け付ける。@param なし @returns なし */
@@ -192,6 +207,9 @@ function setReadOnly(event:Electron.IpcMainInvokeEvent,value:unknown):void {
 }
 /** 起動時にメニューと画面を用意する。@param なし @returns なし */
 function ready(): void {
+  try { workspace.sweep(); }
+  catch (error) { console.error('残存した作業領域の整理に失敗しました。', error); }
+  installWorkspaceIPC(workspace, editorUrl.href, isDocumentWindow);
   nativeTheme.themeSource = 'dark';
   app.dock?.setIcon(appIcon);
   ipcMain.handle('save-file', saveFile);
@@ -263,3 +281,4 @@ app.on('window-all-closed', closeAll);
 /** 終了中のフォーカス変更によるメニュー再構築を止める。@param なし @returns なし */
 function beginQuit(): void { quitting = true; }
 app.on('before-quit', beginQuit);
+app.on('will-quit', closeWorkspace);

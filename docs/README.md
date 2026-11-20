@@ -1,6 +1,6 @@
 # ドキュメント一覧
 
-**Phase.8〜18は完了済み。次のPhaseは未指定。** [Phase.18の開発記録](history/roadmap.md#phase18建具プリセット)、移行・形式変換の実績は[移行完了記録](history/data-migration.md)、アプリ開発の実績は[開発フェーズの記録](history/roadmap.md)を参照する。
+**Phase.8〜19は完了済み。** [Phase.19の開発記録](history/roadmap.md#phase19編集状態保存履歴の見直し)、移行・形式変換の実績は[移行完了記録](history/data-migration.md)、アプリ開発の実績は[開発フェーズの記録](history/roadmap.md)を参照する。
 
 現在の正式仕様、今後の計画・候補、完了済みの開発・移行記録を区別する。移行は完了しており、独立した進行中の分類としては管理しない。
 

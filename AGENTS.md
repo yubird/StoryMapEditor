@@ -114,7 +114,7 @@ src/
 
 ### Phaseと進捗の記載
 
-- Phase.8〜18は完了済み。次のPhaseはユーザーの指定を待つ。今後の計画は[予定・検討](docs/plans/roadmap.md)、開発の完了実績は[開発履歴](docs/history/roadmap.md)、移行・変換の完了実績は[移行履歴](docs/history/data-migration.md)に記録し、入口のREADMEにも現在のPhaseを示す。
+- Phase.8〜19は完了済み。今後の計画は[予定・検討](docs/plans/roadmap.md)、開発の完了実績は[開発履歴](docs/history/roadmap.md)、移行・変換の完了実績は[移行履歴](docs/history/data-migration.md)に記録し、入口のREADMEにも現在のPhaseを示す。
 - Phaseの開始・移行・全体の完了はユーザーの指定・判断を根拠にする。古い文書名、作業フォルダ名、アプリのAlpha表示、機能が実装された事実だけから、現在のPhaseや全体完了を推測しない。
 - 既にユーザーが明示した現在のPhaseは引き継ぎ、改修のたびに再確認しない。Phaseを特定できない場合や記録が矛盾する場合は、推測で文書へ書かずユーザーに確認する。Phaseの確定を必要としない調査・実装・テストは進めてよい。
 - 個別施設・機能・移行対象の完了と、Phase全体の完了を区別する。ユーザーから次のPhaseや完了の指定を受けたら、記録先と案内・この節の現在Phaseをまとめて更新する。

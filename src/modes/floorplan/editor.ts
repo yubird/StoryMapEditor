@@ -348,7 +348,6 @@ export class FloorplanEditor {
       facility.floorplan = plan; this.host.commit(before);
     }
     this.nameCells.clear(); this.editingLabel = null; this.activeId = facility.id; this.activeLevel = '1階'; this.brushSize = facility.floorplan!.division; this.connectionPreview = null; this.editingStation = null; this.editingObject = null; this.selection = null; this.tool = 'select'; this.host.refresh();
-    this.host.notify(`${facility.name}の1階を編集します。`);
   }
   /** 施設の全間取りデータを確認後に削除する。@param facility 所属施設 @returns 操作完了 */
   async removeData(facility: Facility): Promise<void> {

@@ -11,6 +11,11 @@ import { parseMapModel, validateFixedDivision } from './files.ts';
 
 /** 文書を保存用に正規化し、未表示の間取りも引き継ぐ。@param doc 保存文書 @param ids 施設 ID と間取り ID の対応 @param source 未展開の間取りを持つ保存元、または ID 別の保存元 @returns 圧縮パッケージ */
 export async function encodePackage(doc: MapDocument, ids: ReadonlyMap<string, string>, source?: PackageStore | ReadonlyMap<string, PackageStore>): Promise<Blob> {
+  return createPackageZip(await encodePackageFiles(doc, ids, source));
+}
+
+/** 地域の保存用ファイルを生成し、未展開の間取りも引き継ぐ。@param doc 保存文書 @param ids 施設と間取りの対応 @param source 未展開の間取りの保存元 @returns 地域のファイル一覧 */
+export async function encodePackageFiles(doc: MapDocument, ids: ReadonlyMap<string, string>, source?: PackageStore | ReadonlyMap<string, PackageStore>): Promise<Map<string, Uint8Array<ArrayBuffer>>> {
   const canonical = JSON.parse(projectJSON(doc)) as Record<string, unknown>;
   const documents = splitPackage(canonical, new Date().toISOString(), ids), files = new Map<string, Uint8Array<ArrayBuffer>>(), encoder = new TextEncoder();
   const manifest = object(documents['manifest.json']), namesIndex = object(manifest.furnitureNames);
@@ -32,7 +37,7 @@ export async function encodePackage(doc: MapDocument, ids: ReadonlyMap<string, s
   const names = new Set<string>(); for (const name of doc.objectNames.furniture) if (usedNames.has(name)) names.add(name); for (const name of usedNames) names.add(name);
   const region = object(documents['region.json']); region.objectNames = { ...doc.objectNames, furniture: [...names] };
   for (const [name, value] of Object.entries(documents)) files.set(name, encoder.encode(JSON.stringify(value)));
-  return createPackageZip(files);
+  return files;
 }
 
 /** 保存元への参照を残して間取りの全階オブジェクトを解放する。@param facility 対象施設 @returns なし */

@@ -2,6 +2,30 @@ import { scenarioPath } from './editing.ts';
 import type { InputDialog } from '../../components/dialog.ts';
 import type { ScenarioLayer } from './model.ts';
 
+/** 登録済みのシナリオ構成を表示する。@param layers 作品の層 @returns なし */
+export function showScenario(layers: readonly ScenarioLayer[]): void {
+  const dialog = document.createElement('dialog');
+  dialog.setAttribute('aria-label', 'シナリオ構成');
+  const form = document.createElement('form'); form.method = 'dialog';
+  const heading = document.createElement('h2'); heading.textContent = 'シナリオ構成'; form.append(heading);
+  if (layers.length) {
+    const list = document.createElement('ol');
+    for (const layer of layers) {
+      const row = document.createElement('li');
+      row.textContent = `${layer.name}（${layer.type === 'integer' ? '整数' : '文字列'}・${layer.optional ? '任意' : '必須'}）`;
+      list.append(row);
+    }
+    form.append(list);
+  } else {
+    const empty = document.createElement('p'); empty.textContent = 'シナリオ構成は未設定です。'; form.append(empty);
+  }
+  const footer = document.createElement('div'); footer.className = 'dialog-actions';
+  const close = document.createElement('button'); close.textContent = '閉じる';
+  footer.append(close); form.append(footer); dialog.append(form);
+  dialog.addEventListener('close', dialog.remove.bind(dialog), { once: true });
+  document.body.append(dialog); dialog.showModal();
+}
+
 /** Scenario構成を入力する。@param dialog 入力ダイアログ @param current 現在の層 @param notify 入力エラー通知 @param data コメントの使用状況 @returns 更新された層、取消または不正ならnull */
 export async function scenarioDialog(dialog: InputDialog, current: ScenarioLayer[], notify: (message: string) => void, data?: import('./model.ts').CommentData): Promise<ScenarioLayer[] | null> {
   const layers = structuredClone(current);
