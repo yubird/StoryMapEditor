@@ -44,6 +44,23 @@ async function expectHeaderIcons(page: Page, selector: string): Promise<void> {
   }
 }
 
+/** ファイル操作と履歴のボタンを順にホバーして説明を確認する。@param page 画面 @param selector 対象ヘッダー @returns 完了 */
+async function expectFileCommandTooltips(page: Page, selector: string): Promise<void> {
+  const header = page.locator(selector);
+  const tooltip = page.getByRole('tooltip');
+  for (const [name, shortcut] of [
+    ['新規作成', '⌘N'], ['作品を開く', '⌘O'], ['作品を閲覧専用で開く', ''],
+    ['保存', '⌘S'], ['PNG出力', '⌘⇧E'], ['戻す', '⌘Z'], ['やり直す', '⌘⇧Z'],
+  ]) {
+    const button = header.getByRole('button', { name, exact: true });
+    await button.hover();
+    await expect(tooltip.locator('.tool-tooltip-name')).toHaveText(name);
+    if (shortcut) await expect(tooltip.locator('.tool-tooltip-detail')).toHaveText(shortcut);
+  }
+  await header.locator('.toolbar-separator').hover();
+  await expect(tooltip).toHaveCount(0);
+}
+
 test('三つのモードで共通パレットを開き現在のタブだけ編集する', /** モードごとのタブと実際の共有色を確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
   const { region, files } = await sampleWorkFiles(), blob = await createPackageZip(files), work = await WorkPackage.open(blob), document = (await work.loadRegion(region)).document;
   const facility = document.facilities.find(/** 間取りを持つ施設を選ぶ。@param item 施設 @returns 間取りがあるか */ item => !!item.floorplanId)!;
@@ -178,6 +195,16 @@ test('地域Aの編集保存後も未表示の地域Bと間取りを保持する
   await clickWorld(page, 12, 12); await expect(page.getByRole('button', { name: '地域を編集', exact: true })).toBeEnabled(); await page.getByRole('button', { name: '地域を編集', exact: true }).click();
   await expect(page.locator('#map-name')).toContainText('地域B'); const loadedB = await saved.loadRegion(regionB), facility = loadedB.document.facilities.find(/** 間取りのある施設を選ぶ。@param item 施設 @returns 間取りがあるか */ item => !!item.floorplanId)!;
   await selectFacility(page, facility); await enterFloorplan(page); await expect(page.locator('#plan-tools')).toBeVisible();
+  await expect(page.locator('#map-name')).toContainText(`${facility.name} > 1階`);
+  await expect(page.locator('#status')).toHaveText('作品を読み込みました。');
+  await page.locator('[data-action=map-back]').click();
+  await expect(page.locator('#map-name')).toHaveText(/地域B$/);
+  await expect(page.locator('#status')).toHaveText('作品を読み込みました。');
+  await page.locator('[data-action=world-back]').click();
+  await clickWorld(page, 8, 12);
+  await page.getByRole('button', { name: '地域を編集', exact: true }).click();
+  await expect(page.locator('#map-name')).toHaveText(/形式参照用の地域$/);
+  await expect(page.locator('#status')).toHaveText('作品を読み込みました。');
 });
 
 for (const readOnly of [false, true]) {
@@ -195,12 +222,54 @@ for (const readOnly of [false, true]) {
       for (const name of ['選択', '計測']) await expect(tools.getByRole('button', { name, exact: true })).toBeVisible();
       await tools.getByRole('button', { name: '計測', exact: true }).click(); await expect(tools.getByRole('button', { name: '計測', exact: true })).toHaveClass(/active/);
       await tools.getByRole('button', { name: '選択', exact: true }).click();
-    } else { await expect(tools).toHaveCSS('position', 'static'); const mainBox = (await main.boundingBox())!, mapBox = (await map.boundingBox())!; expect(mapBox.x).toBeGreaterThan(mainBox.x); }
+    } else {
+      await expect(tools).toHaveCSS('position', 'static'); const mainBox = (await main.boundingBox())!, mapBox = (await map.boundingBox())!; expect(mapBox.x).toBeGreaterThan(mainBox.x);
+      const header = page.locator('.world-header');
+      await expect(header.getByRole('button', { name: '戻す', exact: true })).toBeDisabled();
+      await expect(header.getByRole('button', { name: 'やり直す', exact: true })).toBeDisabled();
+      await expectFileCommandTooltips(page, '.world-header');
+    }
     await clickWorld(page, 8, 12); const open = page.getByRole('button', { name: readOnly ? '地域を閲覧' : '地域を編集', exact: true }); await expect(open).toBeEnabled(); await open.click();
-    await expect(page.locator('#map-tools')).toBeVisible(); await expect(page.locator('#status')).toHaveText('作品を読み込みました。'); await expect(page.locator('#toast')).toBeHidden();
-    if (!readOnly) { const work = await WorkPackage.open(blob), facility = (await work.loadRegion(work.regions[0].id)).document.facilities.find(/** 間取り付き施設を探す。@param item 施設 @returns 間取りがあるか */ item => !!item.floorplanId)!; await selectFacility(page, facility); await enterFloorplan(page); await expect(page.locator('#toast')).toBeHidden(); await expect(page.locator('#status')).not.toHaveText('読み込んでいます…'); }
+    const status = page.locator('#status');
+    await expect(page.locator('#map-tools')).toBeVisible(); await expect(status).toHaveText('作品を読み込みました。'); await expect(page.locator('#toast')).toBeHidden();
+    if (!readOnly) await expectFileCommandTooltips(page, '.shell .header');
+    const work = await WorkPackage.open(blob), facility = (await work.loadRegion(work.regions[0].id)).document.facilities.find(/** 間取り付き施設を探す。@param item 施設 @returns 間取りがあるか */ item => !!item.floorplanId)!;
+    await page.locator('#map-canvas').click({ position: await canvasPoint(page, { x: 2.5, y: 2.5 }) });
+    await page.getByRole('button', { name: readOnly ? '間取りを閲覧' : '間取りの編集', exact: true }).click();
+    await expect(page.locator('#plan-tools')).toBeVisible();
+    if (!readOnly) await expectFileCommandTooltips(page, '.shell .header');
+    await expect(page.locator('#map-name')).toContainText(`${facility.name} > 1階`);
+    await expect(status).toHaveText('作品を読み込みました。');
+    await expect(page.locator('#toast')).toBeHidden();
+    await page.locator('[data-action=plan-level-2]').click();
+    await expect(page.locator('#map-name')).toContainText(`${facility.name} > 2階`);
+    await expect(status).toHaveText('作品を読み込みました。');
+    await page.locator('[data-action=map-back]').click();
+    await expect(page.locator('#map-tools')).toBeVisible();
+    await expect(page.locator('#map-name')).toHaveText(/形式参照用の地域$/);
+    await expect(status).toHaveText('作品を読み込みました。');
+    await expect(page.locator('#toast')).toBeHidden();
   });
 }
+
+test('閲覧専用で未設定のシナリオ構成を確認する', /** 未設定の構成で入力を生成せず閉じられることを確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
+  const { files } = await sampleWorkFiles(), encoder = new TextEncoder();
+  const world = JSON.parse(new TextDecoder().decode(files.get('world.json')));
+  world.scenarioLayers = [];
+  files.set('world.json', encoder.encode(JSON.stringify(world)));
+  files.set('comments.json', encoder.encode(JSON.stringify({ scenarioItems: [], comments: [] })));
+  const blob = await createPackageZip(files);
+  await page.goto('/');
+  const chooser = page.waitForEvent('filechooser');
+  await page.locator('#empty-map').getByRole('button', { name: '作品を閲覧専用で開く', exact: true }).click();
+  await (await chooser).setFiles({ name: 'work.smepkg', mimeType: 'application/x-smepkg', buffer: Buffer.from(await blob.arrayBuffer()) });
+  await page.locator('.world-header').getByRole('button', { name: 'シナリオ構成', exact: true }).click();
+  const scenario = page.getByRole('dialog', { name: 'シナリオ構成' });
+  await expect(scenario.getByText('シナリオ構成は未設定です。')).toBeVisible();
+  await expect(scenario.locator('input, select')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(scenario).toHaveCount(0);
+});
 
 /** 各階のコメントを含む試験作品を開く。@param page 画面 @param twoPlans 間取りを二つ用意するか @returns 対象地域と間取りの情報 */
 async function openCommentFixture(page: import('@playwright/test').Page, twoPlans = false): Promise<{ region: string; plan: string; facility: import('../../../src/models/map.ts').Facility }> {
@@ -260,6 +329,12 @@ test('間取りの各階のコメント移動は階IDを変えず、2階削除�
     await page.mouse.move(box.x + from.x, box.y + from.y); await page.mouse.down(); await page.mouse.move(box.x + to.x, box.y + to.y, { steps: 3 }); await page.mouse.up();
     const work = await saveCommentFixture(page), comment = work.commentData.comments.find(/** 対象の階を探す。@param item コメント @returns 一致するか */ item => item.floorId === floor)!;
     expect(comment).toMatchObject({ regionId: region, floorplanId: plan, floorId: floor, position: { X: 2, Y: 3, SX: 2, SY: 2 } });
+    await page.locator('#undo').click();
+    const undone = await saveCommentFixture(page);
+    expect(undone.commentData.comments.find(/** 対象の階を探す。@param item コメント @returns 一致するか */ item => item.floorId === floor)).toMatchObject({ position: { X: 2, Y: 3, SX: 0, SY: 0 } });
+    await page.locator('#redo').click();
+    const redone = await saveCommentFixture(page);
+    expect(redone.commentData.comments.find(/** 対象の階を探す。@param item コメント @returns 一致するか */ item => item.floorId === floor)).toMatchObject({ position: { X: 2, Y: 3, SX: 2, SY: 2 } });
   }
   await page.locator('#plan-tools [data-plan-tool=select]').click(); await page.getByRole('button', { name: '1階', exact: true }).click();
   const select = page.locator('#plan-tools [data-plan-tool=select]'), box = (await select.boundingBox())!; await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.down(); await expect(page.getByRole('menu', { name: '選択モード' })).toBeVisible(); await page.mouse.up(); await page.getByRole('menuitem', { name: '構造を選択', exact: true }).click();
@@ -329,7 +404,7 @@ test('地域の検証状態と遷移中の読み込みを表示する', /** 検�
   await page.addInitScript(/** 地域検証Workerの開始を制御する。@param なし @returns なし */ () => {
     const original = Worker.prototype.postMessage;
     Worker.prototype.postMessage = /** 地域検証の開始を保留する。@param message 送信内容 @param options 送信設定 @returns なし */ function (message: unknown, options?: StructuredSerializeOptions | Transferable[]): void {
-      if (message instanceof Blob) { (window as unknown as { releaseRegion: () => void }).releaseRegion = /** 保留した検証を開始する。@param なし @returns なし */ () => original.call(this, message); return; }
+      if (message && typeof message === 'object' && 'blob' in message && message.blob instanceof Blob) { (window as unknown as { releaseRegion: () => void }).releaseRegion = /** 保留した検証を開始する。@param なし @returns なし */ () => original.call(this, message); return; }
       Reflect.apply(original, this, options === undefined ? [message] : [message, options]);
     };
   });
@@ -362,6 +437,33 @@ test('地域の検証状態と遷移中の読み込みを表示する', /** 検�
   await expect(page.locator('#loading-dialog')).toBeHidden(); await expect(page.locator('#map-canvas')).toBeVisible();
 });
 
+test('地域の検証Worker停止後に届いた結果では入場を許可しない', /** 停止後の通知と遅延結果を確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
+  await page.addInitScript(/** 地域の検証開始を止め、停止前のWorkerを保持する。@param なし @returns なし */ () => {
+    const original = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = /** 地域検証の開始を保留する。@param message 検証要求 @param options 送信設定 @returns なし */ function (message: unknown, options?: StructuredSerializeOptions | Transferable[]): void {
+      if (message && typeof message === 'object' && 'blob' in message && message.blob instanceof Blob) {
+        (window as Window & { stoppedRegionWorker?: Worker }).stoppedRegionWorker = this;
+        return;
+      }
+      Reflect.apply(original, this, options === undefined ? [message] : [message, options]);
+    };
+  });
+  const { region, files } = await sampleWorkFiles();
+  const blob = await createPackageZip(files);
+  await page.goto('/');
+  await page.locator('#file').setInputFiles({ name: 'stopped-worker.smepkg', mimeType: 'application/x-smepkg', buffer: Buffer.from(await blob.arrayBuffer()) });
+  await clickWorld(page, 8, 12);
+  const open = page.getByRole('button', { name: '地域を編集', exact: true });
+  await expect(open).toBeDisabled();
+  await page.evaluate(/** 検証停止と遅れて届く成功を送る。@param id 地域ID @returns なし */ id => {
+    const worker = (window as Window & { stoppedRegionWorker?: Worker }).stoppedRegionWorker!;
+    worker.dispatchEvent(new ErrorEvent('error', { message: '検証Workerテスト停止' }));
+    worker.dispatchEvent(new MessageEvent('message', { data: { id, status: 'ready', plans: [] } }));
+  }, region);
+  await expect(page.locator('.world-selection')).toContainText('検証Workerテスト停止');
+  await expect(open).toBeDisabled();
+});
+
 test('地域の検証失敗を表示しパレット削除を拒否する', /** 不正な地域を開いた際の制限を確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
   const { region, files } = await sampleWorkFiles(), decoder = new TextDecoder(), encoder = new TextEncoder(), path = `regions/${region}/region.json`;
   const raw = JSON.parse(decoder.decode(files.get(path))); raw.drawingData.paint['0,0'] = 'invalid'; files.set(path, encoder.encode(JSON.stringify(raw)));
@@ -376,13 +478,23 @@ test('地域の検証失敗を表示しパレット削除を拒否する', /** �
   await expect(dialog.getByRole('status')).toContainText('検証に失敗した地域'); await expect(dialog.locator('.palette-row')).toHaveCount(2);
 });
 
-test('画像本体が壊れた地域サムネイルを検証で拒否する', /** PNGヘッダー以外の破損を検出する。@param page 画面 @returns 完了 */ async ({ page }) => {
+for (const headerBroken of [false, true]) test(`壊れた地域サムネイルを検証で拒否しワールド保存では引き継ぐ（${headerBroken ? 'ヘッダー' : '画像本体'}）`, /** 検証での拒否と未変更バイト列の保持を確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
   const { region, files } = await sampleWorkFiles(), path = `regions/${region}/thumbnail.png`;
-  files.set(path, files.get(path)!.slice(0, 33));
+  const thumbnail = files.get(path)!.slice(0, 33);
+  if (headerBroken) thumbnail[0] = 0;
+  files.set(path, thumbnail);
   await page.goto('/'); const chooser = page.waitForEvent('filechooser'); await page.locator('#empty-map').getByRole('button', { name: '作品を開く', exact: true }).click();
   await (await chooser).setFiles({ name: 'broken-thumbnail.smepkg', mimeType: 'application/x-smepkg', buffer: Buffer.from(await (await createPackageZip(files)).arrayBuffer()) });
   await expect(page.locator('.world-name')).toHaveText('形式参照用の作品'); await clickWorld(page, 8, 12);
   await expect(page.locator('.world-selection')).toContainText('検証失敗'); await expect(page.getByRole('img', { name: '地域のサムネイル' })).toBeHidden();
+  await page.locator('[data-world-command=rename]').click();
+  await page.getByRole('dialog').getByLabel('作品名').fill('保存後の作品');
+  await page.getByRole('dialog').getByRole('button', { name: '確定' }).click();
+  const download = page.waitForEvent('download');
+  await page.locator('.world-header [data-world-command=save]').click();
+  const saved = await WorkPackage.open(new Blob([await readFile((await (await download).path())!)]));
+  expect(saved.drawingBase().info.name).toBe('保存後の作品');
+  expect((await saved.copyFiles()).get(path)).toEqual(thumbnail);
 });
 
 test('配下の間取りが不正な地域への遷移をワールドで止める', /** 間取りの検証が地域への遷移前に実行されることを確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
@@ -817,6 +929,17 @@ test('ワールドでScenarioとコメントを作成し保存して読み直す
   await page.getByRole('dialog').getByLabel('ファイル名').fill('chapter/3.txt');
   await page.getByRole('dialog').getByRole('button', { name: '確定' }).click();
   await page.getByRole('button', { name: '選択', exact: true }).click(); await clickWorld(page, 4, 5);
+  await expect(page.locator('.world-selection')).toContainText('一行目');
+  await page.locator('.world-header [data-world-command=undo]').click();
+  await clickWorld(page, 4, 5);
+  await expect(page.locator('.world-selection')).not.toContainText('一行目');
+  await page.locator('.world-header [data-world-command=undo]').click();
+  await page.getByRole('button', { name: 'シナリオ構成' }).click();
+  await expect(page.getByRole('dialog').getByLabel('第1層の名称')).toHaveValue('');
+  await page.getByRole('dialog').getByRole('button', { name: 'キャンセル' }).click();
+  await page.locator('.world-header [data-world-command=redo]').click();
+  await page.locator('.world-header [data-world-command=redo]').click();
+  await clickWorld(page, 4, 5);
   await expect(page.locator('.world-selection')).toContainText('一行目');
   const pending = page.waitForEvent('download'); await page.locator('.world-header').getByRole('button', { name: '保存', exact: true }).click();
   const saved = await pending, bytes = await readFile((await saved.path())!);

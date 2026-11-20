@@ -264,3 +264,26 @@ test('敷地と既存の道の重なりやその他の道で通行可能域が�
   let result=await saved(page);expect(result.facilities[0].floorplan.walkable).toEqual(expect.arrayContaining(['10,5','11,5']));
   await page.getByRole('button',{name:'その他の道',exact:true}).click();await clickCell(page,5,5);await clickCell(page,20,5);result=await saved(page);expect(result.facilities[0].floorplan.walkable).toContain('5,5');expect(result.facilities[0].floorplan.walkable).not.toContain('20,5');expect(result.facilities[0].floorplan.paint['20,5']).toBe('street');
 });
+
+test('パレット削除の影響調査中を表示し、5件以上は件数でまとめる', /** 非同期調査の案内と使用箇所の表示境界を確認する。@param fixture ブラウザ画面 @returns 完了 */ async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(/** 調査完了を画面から制御できるパレットを開く。@param なし @returns なし */ async () => {
+    const { PaletteEditor } = await import(/* @vite-ignore */ String('/src/features/palette/editor.ts'));
+    const { defaultPalettes } = await import(/* @vite-ignore */ String('/src/features/palette/palette.ts'));
+    const palettes = defaultPalettes(); palettes.map.push({ id: 'used', name: '試験色', color: '#123456' });
+    const options = { entries: palettes.map, sharedUsages: /** 外部から調査結果を返す。@param scope 対象 @param id 色ID @returns 調査結果 */ async (scope: string, id: string) => { void scope; void id; return new Promise<string[]>(/** 調査結果の受け手を公開する。@param resolve 結果の受け手 @returns なし */ (resolve) => { (window as unknown as { finishUsage: (names: string[]) => void }).finishUsage = resolve; }); } };
+    void new PaletteEditor().open(palettes, 'map', 40, options);
+  });
+  const palette = page.locator('.palette-editor[open]');
+  for (const count of [4, 5]) {
+    await palette.getByRole('button', { name: '試験色を削除', exact: true }).click();
+    await expect(palette).toContainText('影響する箇所を調査しています');
+    await page.waitForFunction(/** 調査の開始を待つ。@param なし @returns 開始済みか */ () => typeof (window as unknown as { finishUsage?: unknown }).finishUsage === 'function');
+    await page.evaluate(/** 保留中の調査を完了する。@param count 使用件数 @returns なし */ (count) => (window as unknown as { finishUsage: (names: string[]) => void }).finishUsage(Array.from({ length: count }, /** 使用箇所名を作る。@param value 未使用 @param index 番号 @returns 使用箇所 */ (value, index) => { void value; return `地域：施設${index}`; })), count);
+    const dialog = page.getByRole('dialog').filter({ hasText: '使用中の色を削除' });
+    if (count === 4) await expect(dialog).toContainText('地域：施設3');
+    else { await expect(dialog).toContainText('複数の箇所（5件）'); await expect(dialog).not.toContainText('地域：施設0'); }
+    await dialog.getByRole('button', { name: 'キャンセル' }).click();
+    await page.evaluate(/** 次の調査開始を待てるよう受け手を消す。@param なし @returns なし */ () => { delete (window as unknown as { finishUsage?: unknown }).finishUsage; });
+  }
+});

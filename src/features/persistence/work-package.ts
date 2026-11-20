@@ -16,11 +16,19 @@ import { readRangeAppearance } from '../labels/appearance.ts';
 import { readWriting } from '../labels/writing.ts';
 import { MAP_MIN_SIZE, MAP_MAX_SIZE } from '../map/limits.ts';
 import { PackageStore } from './package-store.ts';
-import { encodePackage, packageMapDocument } from './package-file.ts';
+import { encodePackageFiles, packageMapDocument } from './package-file.ts';
 import type { MapDocument } from '../../models/map.ts';
 import { parsePresets, serializePresets } from '../fixture-presets/persistence.ts';
 import type { PresetCollection } from '../fixture-presets/model.ts';
 import { serializeFixtureFloorplan } from '../fixture-presets/serialization.ts';
+
+export type WorkRegionUpdate = {
+  id: string;
+  doc: MapDocument;
+  ids: ReadonlyMap<string, string>;
+  sources: ReadonlyMap<string, PackageStore>;
+  thumbnail: Uint8Array<ArrayBuffer>;
+};
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const decoder = new TextDecoder('utf-8', { fatal: true });
@@ -269,38 +277,62 @@ export class WorkPackage {
     return files;
   }
 
-  /** 編集した地域と間取りを作品へ書き戻す。@param id 地域ID @param doc 編集文書 @param ids 施設と間取りの対応 @param sources 未展開の間取りの保存元 @param thumbnail 地域と同寸法のPNG @param savedTimestamp 保存日時 @param state 新規地域を含むワールド状態（追加時のみ） @returns 検証済み作品パッケージ */
+  /** 編集した地域と間取りを作品へ書き戻す。@param id 地域ID @param doc 編集文書 @param ids 施設と間取りの対応 @param sources 未展開間取りの保存元 @param thumbnail 地域と同寸法のPNG @param savedTimestamp 保存日時 @param state 新規地域を含むワールド状態 @param removedFloorplan 削除色のID @returns 検証済み作品 */
   async encodeRegion(id: string, doc: MapDocument, ids: ReadonlyMap<string, string>, sources: ReadonlyMap<string, PackageStore>, thumbnail: Uint8Array<ArrayBuffer>, savedTimestamp: string, state?: WorldState, removedFloorplan: ReadonlySet<string> = new Set()): Promise<Blob> {
-    const previous = this.floorplans.get(id) ?? [];
-    if (!this.floorplans.has(id) && (!state || !uuid.test(id) || !state.regions.some(/** 追加対象を探す。@param region 地域ポイント @returns 一致するか */ region => region.id === id))) throw new Error('指定された地域がありません。');
-    const comments = object(await readJson(this.zip, 'comments.json'));
+    return this.encodeRegions([{ id, doc, ids, sources, thumbnail }], savedTimestamp, removedFloorplan, state);
+  }
+
+  /** 複数地域の変更を一つの作品に組み立てる。@param updates 地域の更新一覧 @param savedTimestamp 保存日時 @param removedFloorplan 削除色のID @param state 新規地域を含むワールド状態 @returns 検証済み作品 */
+  async encodeRegions(updates: Iterable<WorkRegionUpdate> | AsyncIterable<WorkRegionUpdate>, savedTimestamp: string, removedFloorplan: ReadonlySet<string> = new Set(), state?: WorldState): Promise<Blob> {
+    let files: Map<string, Uint8Array<ArrayBuffer>> | undefined;
+    const changed = new Set<string>();
+    for await (const update of updates) {
+      files ??= await this.copyFiles();
+      await this.writeRegionFiles(files, update, savedTimestamp, removedFloorplan, state);
+      changed.add(update.id);
+    }
+    if (!files) return this.sourceBlob();
+    const blob = await createPackageZip(files), restored = await WorkPackage.open(blob);
+    for (const id of changed) { await restored.thumbnailBytes(id); await restored.loadRegion(id); }
+    return blob;
+  }
+
+  /** 一地域分のファイルと目録を組み立て中の作品へ反映する。@param files 作品のファイル一覧 @param update 地域の更新 @param savedTimestamp 保存日時 @param removedFloorplan 削除色のID @param state 新規地域を含むワールド状態 @returns 完了 */
+  private async writeRegionFiles(files: Map<string, Uint8Array<ArrayBuffer>>, { id, doc, ids, sources, thumbnail }: WorkRegionUpdate, savedTimestamp: string, removedFloorplan: ReadonlySet<string>, state?: WorldState): Promise<void> {
+    const manifest = object(JSON.parse(decoder.decode(files.get('manifest.json')!)));
+    const regions = (manifest.regions as unknown[]).map(object);
+    const entry = regions.find(/** 目録の更新対象を探す。@param region 地域目録 @returns 一致ならtrue */ (region) => region.regionId === id);
+    const previous = (entry?.floorplans ?? []) as string[];
+    if (!entry && (!state || !uuid.test(id) || !state.regions.some(/** 追加対象を探す。@param region 地域ポイント @returns 一致するか */ region => region.id === id))) throw new Error('指定された地域がありません。');
+    const comments = object(JSON.parse(decoder.decode(files.get('comments.json')!)));
     if (!Array.isArray(comments.comments)) throw new Error('コメント一覧が不正です。');
     if (doc.workComments) { if (doc.workComments.regionId !== id) throw new Error('コメントの地域が一致しません。'); Object.assign(comments, structuredClone(doc.workComments.data)); }
-    const palettes = object(await readJson(this.zip, 'palettes.json'));
+    const palettes = object(JSON.parse(decoder.decode(files.get('palettes.json')!)));
     for (const scope of ['map', 'floorplan'] as const) {
       const original = workPalette(palettes[scope]), next = workPalette(doc.palettes[scope]);
       if (original.some(/** 削除された色を調べる。@param color 変更前の色 @returns 削除されたか */ color => !next.some(/** 同じIDを探す。@param item 変更後の色 @returns 一致するか */ item => item.id === color.id))) throw new Error('共有パレットの色削除を含む保存にはまだ対応していません。');
       palettes[scope] = next;
     }
-    const regionZip = await PackageZip.open(await encodePackage(doc, ids, sources));
-    const regionManifest = object(await readJson(regionZip, 'manifest.json'));
+    const regionFiles = await encodePackageFiles(doc, ids, sources);
+    const regionManifest = object(JSON.parse(decoder.decode(regionFiles.get('manifest.json')!)));
     if (!Array.isArray(regionManifest.floorplans)) throw new Error('間取り目録が不正です。');
-    const plans = regionManifest.floorplans as string[], otherPlans = new Set([...this.floorplans].filter(/** 他地域を選ぶ。@param entry 地域と間取り @returns 他地域ならtrue */ entry => entry[0] !== id).flatMap(/** 間取りIDを取り出す。@param entry 地域と間取り @returns ID一覧 */ entry => [...entry[1]]));
+    const plans = regionManifest.floorplans as string[];
+    const otherPlans = new Set<string>();
+    for (const region of regions) if (region !== entry) for (const plan of region.floorplans as string[]) otherPlans.add(plan);
     if (plans.some(/** 他地域との重複を調べる。@param plan 間取りID @returns 重複するか */ plan => otherPlans.has(plan))) throw new Error('他の地域と間取りIDが重複しています。');
-    const files = await this.copyFiles(), encoder = new TextEncoder();
+    const encoder = new TextEncoder();
     for (const plan of previous) files.delete(`regions/${id}/floorplans/${plan}.json`);
-    files.set(`regions/${id}/region.json`, await regionZip.read('region.json')); files.set(`regions/${id}/thumbnail.png`, thumbnail);
+    files.set(`regions/${id}/region.json`, regionFiles.get('region.json')!); files.set(`regions/${id}/thumbnail.png`, thumbnail);
     for (const plan of plans) {
-      const path = `regions/${id}/floorplans/${plan}.json`, bytes = await regionZip.read(`floorplans/${plan}.json`);
+      const path = `regions/${id}/floorplans/${plan}.json`, bytes = regionFiles.get(`floorplans/${plan}.json`)!;
       const original = JSON.parse(decoder.decode(bytes)), data = serializeFixtureFloorplan(original);
       const changedPalette = removedFloorplan.size > 0 && replaceSavedPaletteReferences(object(data.floorplan), true, removedFloorplan, doc.palettes.floorplan[0].id);
       files.set(path, !changedPalette && JSON.stringify(original) === JSON.stringify(data) ? bytes : encoder.encode(JSON.stringify(data)));
     }
-    const manifest = object(JSON.parse(decoder.decode(files.get('manifest.json')!))), regions = manifest.regions as unknown[];
-    if (!this.floorplans.has(id)) regions.push({ regionId: id, floorplans: plans });
-    else for (const raw of regions) { const region = object(raw); if (region.regionId === id) region.floorplans = plans; }
+    if (entry) entry.floorplans = plans;
+    else (manifest.regions as unknown[]).push({ regionId: id, floorplans: plans });
     object(manifest.fileInfo).savedTimestamp = savedTimestamp; object(manifest.fileInfo).format = { ...WORK_FORMAT };
-    const world = structuredClone(this.world), names = object(object(world.indexes).furnitureNames), newNames = object(regionManifest.furnitureNames);
+    const world = object(JSON.parse(decoder.decode(files.get('world.json')!))), names = object(object(world.indexes).furnitureNames), newNames = object(regionManifest.furnitureNames);
     if (doc.workComments) world.scenarioLayers = structuredClone(doc.workComments.layers);
     files.set('comments.json', encoder.encode(JSON.stringify(comments)));
     for (const plan of previous) delete names[plan];
@@ -313,16 +345,12 @@ export class WorkPackage {
       palettes.world = state.palette;
     }
     files.set('manifest.json', encoder.encode(JSON.stringify(manifest))); files.set('world.json', encoder.encode(JSON.stringify(world))); files.set('palettes.json', encoder.encode(JSON.stringify(palettes)));
-    const blob = await createPackageZip(files), restored = await WorkPackage.open(blob);
-    await restored.thumbnailBytes(id); await restored.loadRegion(id);
-    return blob;
   }
 
   /** ワールドの編集を既存作品へ反映する。@param state 編集状態 @param savedTimestamp 保存日時 @param archived Undo用の地域保存元 @returns 検証済み作品パッケージ */
   async encodeWorld(state: WorldState, savedTimestamp: string, archived: ReadonlyMap<string, WorkPackage> = new Map()): Promise<Blob> {
     const expected = new Set(state.regions.map(/** 地域IDを取り出す。@param region 地域ポイント @returns ID */ region => region.id));
     for (const id of expected) if (!this.floorplans.has(id) && !archived.has(id)) throw new Error('地域の保存元がありません。');
-    for (const id of expected) await (this.floorplans.has(id) ? this : archived.get(id)!).thumbnailBytes(id);
     const files = await this.copyFiles(), encoder = new TextEncoder();
     const manifest = object(JSON.parse(decoder.decode(files.get('manifest.json')!))), info = object(manifest.fileInfo);
     info.savedTimestamp = savedTimestamp; info.format = { ...WORK_FORMAT };
@@ -341,7 +369,8 @@ export class WorkPackage {
       const origin = this.floorplans.has(id) ? this : archived.get(id)!, plans = origin.floorplans.get(id)!;
       if (origin !== this) {
         commentsChanged = true;
-        files.set(`regions/${id}/region.json`, await origin.regionBytes(id)); files.set(`regions/${id}/thumbnail.png`, await origin.thumbnailBytes(id));
+        const thumbnailPath = `regions/${id}/thumbnail.png`;
+        files.set(`regions/${id}/region.json`, await origin.regionBytes(id)); files.set(thumbnailPath, await origin.zip.read(thumbnailPath));
         const oldNames = object(object(origin.world.indexes).furnitureNames);
         for (const plan of plans) { files.set(`regions/${id}/floorplans/${plan}.json`, await origin.floorplanBytes(id, plan)); index[plan] = oldNames[plan]; }
         const oldComments = object(await readJson(origin.zip, 'comments.json'));

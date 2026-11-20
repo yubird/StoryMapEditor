@@ -67,6 +67,22 @@ async function desktopWorkflow(): Promise<void> {
     await dialog.getByLabel('開口部の処理').selectOption('materials'); await dialog.getByRole('button', { name: '木板', exact: true }).click();
     await dialog.getByRole('button', { name: '木板を削除', exact: true }).click(); await expect(dialog.locator('svg.fixture-preset-preview image')).toHaveCount(0);
     await dialog.getByRole('button', { name: 'キャンセル', exact: true }).click(); await dialog.getByRole('button', { name: 'キャンセル', exact: true }).click();
+    const before = await readFile(path);
+    await page.locator('.world-header').getByRole('button', { name: '建具設定' }).click();
+    await dialog.getByRole('button', { name: '追加する' }).click();
+    await dialog.getByLabel('プリセット名').fill('作業中の木戸');
+    await dialog.getByRole('button', { name: '開口部を設ける' }).click();
+    await dialog.getByRole('button', { name: '保存', exact: true }).click();
+    await dialog.getByRole('button', { name: '確定', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    expect(await readFile(path)).toEqual(before);
+    await page.locator('[data-world-command=undo]').click();
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole('button', { name: '作業中の木戸', exact: true })).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'キャンセル', exact: true }).click();
+    await page.locator('[data-world-command=redo]').click();
+    await expect(dialog.getByRole('button', { name: '作業中の木戸', exact: true })).toBeVisible();
+    await dialog.getByRole('button', { name: 'キャンセル', exact: true }).click();
     const canvas = page.getByLabel('ワールド表示キャンバス'), stage = page.locator('.world-stage');
     const zoom = Number((await page.locator('.world-zoom').innerText()).replace('%', '')) / 100, scale = 16 * zoom;
     const open = page.getByRole('button', { name: '地域を編集', exact: true });
@@ -80,7 +96,13 @@ async function desktopWorkflow(): Promise<void> {
     await open.click();
     await expect(page.locator('#map-canvas')).toBeVisible({ timeout: 30000 });
     await page.locator('.shell .header').getByRole('button', { name: '建具設定' }).click(); await expect(dialog).toBeVisible();
-  } finally { await application.close(); }
+    await expect(dialog.getByRole('button', { name: '作業中の木戸', exact: true })).toBeVisible();
+    await dialog.getByRole('button', { name: 'キャンセル', exact: true }).click();
+    await page.locator('.shell .header [data-action=save]').click();
+    await expect(page.locator('#status')).toHaveText('保存ファイルを書き出しました。');
+    const saved = await WorkPackage.open(new Blob([await readFile(path)]));
+    expect(saved.fixturePresets.doors).toEqual(expect.arrayContaining([expect.objectContaining({ name: '作業中の木戸' })]));
+  } finally { await application.evaluate(quitWithoutSaving); await application.close(); }
 }
 test.setTimeout(180000);
 test('v7.0作品を配布アプリで開いて建具設定と地域を表示する', desktopWorkflow);
@@ -91,7 +113,9 @@ async function desktopFixtureSelection(): Promise<void> {
   const env: Record<string, string> = {}; for (const [key, value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
   const application = await _electron.launch({ executablePath: resolve('release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor'), env });
   try {
-    const page = await application.firstWindow(); await application.evaluate(chooseWork, path); await application.evaluate(openWork); const canvas = page.getByLabel('ワールド表示キャンバス'); await expect(canvas).toBeVisible();
+    const page = await application.firstWindow();
+    await expect(page.locator('#empty-map')).toBeVisible();
+    await application.evaluate(chooseWork, path); await application.evaluate(openWork); const canvas = page.getByLabel('ワールド表示キャンバス'); await expect(canvas).toBeVisible();
     const stage = page.locator('.world-stage'); await stage.evaluate(/** 地域ポイントのある範囲を表示する。@param node ステージ @param margin 余白 @returns なし */ (node, margin) => node.scrollTo(margin, margin), VIEW_MARGIN);
     const box = (await canvas.boundingBox())!, scale = 16 * Number((await page.locator('.world-zoom').innerText()).replace('%', '')) / 100;
     await page.mouse.click(box.x + CANVAS_METRICS.rulerPx + (region.position.X + .5) * scale, box.y + CANVAS_METRICS.rulerPx + (region.position.Y + .5) * scale);
@@ -112,3 +136,92 @@ async function desktopFixtureSelection(): Promise<void> {
   } finally { await application.evaluate(quitWithoutSaving); await application.close(); }
 }
 test('配布アプリで窓をShift複数選択する', desktopFixtureSelection);
+
+/** 閲覧用ヘッダーから共有設定を開き、参照操作だけが可能なことを確認する。@param page 画面 @param header ヘッダーのセレクター @param initialTab 初期表示するパレット @returns 完了 */
+async function expectReadOnlySettings(page: Page, header: string, initialTab: string): Promise<void> {
+  const toolbar = page.locator(header);
+  await toolbar.getByRole('button', { name: 'カラーパレット', exact: true }).click();
+  const palette = page.locator('.palette-editor');
+  await expect(palette.getByRole('tab', { name: initialTab, exact: true })).toHaveAttribute('aria-selected', 'true');
+  for (const [name, color] of [['ワールド', '#86ab70'], ['地域', '#7faac4'], ['間取り', '#99704e']]) {
+    await palette.getByRole('tab', { name, exact: true }).click();
+    await expect(palette.getByText(color, { exact: true })).toBeVisible();
+    await expect(palette.locator('input, [data-palette-remove], [data-palette-move]')).toHaveCount(0);
+  }
+  await expect(palette.getByRole('button')).toHaveText(['閉じる']);
+  await palette.getByRole('button', { name: '閉じる' }).click();
+
+  await toolbar.getByRole('button', { name: '建具設定', exact: true }).click();
+  const fixtures = page.getByRole('dialog', { name: '建具設定' });
+  await fixtures.getByRole('button', { name: '閲覧用の戸', exact: true }).click();
+  await expect(fixtures.getByRole('img', { name: '戸の正面図' })).toBeVisible();
+  await expect(fixtures.getByText('開口高さ 170 cm', { exact: true })).toBeVisible();
+  await expect(fixtures.getByRole('button')).toHaveText(['標準的な木戸', '閲覧用の戸', '閉じる']);
+  await fixtures.getByRole('tab', { name: '窓' }).click();
+  await expect(fixtures.getByRole('img', { name: '窓の正面図' })).toBeVisible();
+  await expect(fixtures.getByText('開口下端 80 cm・高さ 60 cm', { exact: true })).toBeVisible();
+  await fixtures.getByRole('button', { name: '閉じる' }).click();
+
+  await toolbar.getByRole('button', { name: 'シナリオ構成', exact: true }).click();
+  const scenario = page.getByRole('dialog', { name: 'シナリオ構成' });
+  await expect(scenario.getByRole('listitem')).toHaveText(['章（整数・必須）', '話（整数・任意）']);
+  await expect(scenario.locator('input, select')).toHaveCount(0);
+  await expect(scenario.getByRole('button')).toHaveText(['閉じる']);
+  await scenario.getByRole('button', { name: '閉じる' }).click();
+}
+
+for (const standalone of [false, true]) {
+  test(`配布アプリの${standalone ? '独立ウィンドウ' : '通常ウィンドウ'}で閲覧専用の上部ボタンを使う`, /** 3画面の設定参照とコメントジャンプを確認する。@param なし @returns 完了 */ async () => {
+    const { path, work } = await testWork(false), files = await work.copyFiles(), encoder = new TextEncoder();
+    const world = JSON.parse(new TextDecoder().decode(files.get('world.json')));
+    world.scenarioLayers[1].optional = true;
+    files.set('world.json', encoder.encode(JSON.stringify(world)));
+    files.set('fixture-presets.json', encoder.encode(JSON.stringify({
+      doors: [{ id: '4ae18a84-47e9-4cce-b0a7-96ad8c294cf7', name: '閲覧用の戸', configuration: { sillHeightCm: 0, openingHeightCm: 170, treatment: 'opening' } }], windows: [],
+    })));
+    const original = Buffer.from(await (await createPackageZip(files)).arrayBuffer());
+    await writeFile(path, original);
+    const env: Record<string, string> = {};
+    for (const [key, value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
+    const application = await _electron.launch({ executablePath: resolve('release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor'), env });
+    try {
+      let page = await application.firstWindow();
+      if (standalone) {
+        const opened = application.waitForEvent('window');
+        await application.evaluate(/** 閲覧専用ウィンドウを開く。@param electron Electron API @returns なし */ ({ BrowserWindow, Menu }) => {
+          const item = Menu.getApplicationMenu()!.getMenuItemById('new-viewer')!;
+          item.click(undefined, BrowserWindow.getAllWindows()[0], undefined);
+        });
+        page = await opened;
+      }
+      await application.evaluate(chooseWork, path);
+      await page.locator('#empty-map').getByRole('button', { name: standalone ? '作品を開く' : '作品を閲覧専用で開く', exact: true }).click();
+      await expect(page.locator('.world-view')).toHaveClass(/world-read-only/);
+      await expectReadOnlySettings(page, '.world-header', 'ワールド');
+
+      const opened = application.waitForEvent('window');
+      await page.locator('.world-header').getByRole('button', { name: 'コメント一覧', exact: true }).click();
+      const comments = await opened;
+      const rows = comments.locator('.comment-list-row');
+      await expect(rows).toHaveCount(3);
+      await expect(comments.locator('summary[draggable=true], .comment-list-row[draggable=true]')).toHaveCount(0);
+      const worldMemo = comments.locator('[data-id="40000000-0000-4000-8000-000000000001"] .comment-list-memo');
+      await expect(worldMemo.locator('.comment-list-text')).toHaveText('地域を訪れる。');
+      await worldMemo.click();
+      await expect(worldMemo).toHaveAttribute('aria-expanded', 'true');
+      await expect(comments.getByText('chapter1/002.txt', { exact: true })).toBeVisible();
+
+      for (const [id, tools, tab] of [
+        ['40000000-0000-4000-8000-000000000003', '#map-tools', '地域'],
+        ['40000000-0000-4000-8000-000000000002', '#plan-tools', '間取り'],
+      ]) {
+        await comments.locator(`[data-id="${id}"]`).getByRole('button', { name: '位置に移動' }).click();
+        await expect(page.locator(tools)).toBeVisible();
+        await expectReadOnlySettings(page, '.shell .header', tab);
+        await page.locator('.shell .header').getByRole('button', { name: 'コメント一覧', exact: true }).click();
+        await expect(rows).toHaveCount(3);
+      }
+      expect(await readFile(path)).toEqual(original);
+    } finally { await application.evaluate(quitWithoutSaving); await application.close(); }
+  });
+}

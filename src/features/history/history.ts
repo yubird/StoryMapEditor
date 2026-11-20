@@ -1,9 +1,9 @@
 import type { MapDocument } from '../../models/map.ts';
 
 type Value = unknown;
-type Delta = { before: Value; after: Value } | { children: Record<string, Delta> };
+export type Delta = { before: Value; after: Value } | { children: Record<string, Delta> };
 /** 値の変更箇所だけ保存する。配列の長さ変更は一括交換する。@param before 編集前 @param after 編集後 @returns 差分、同じなら未定義 */
-function difference(before: Value, after: Value): Delta | undefined {
+export function difference(before: Value, after: Value): Delta | undefined {
   if (Object.is(before, after)) return undefined;
   if (before && after && typeof before === 'object' && typeof after === 'object' && Array.isArray(before) === Array.isArray(after) && (!Array.isArray(before) || before.length === (after as unknown[]).length)) {
     const left = before as Record<string, Value>, right = after as Record<string, Value>, children: Record<string, Delta> = {};
@@ -14,8 +14,8 @@ function difference(before: Value, after: Value): Delta | undefined {
   return { before: structuredClone(before), after: structuredClone(after) };
 }
 /** 変更がある枝だけ複製して履歴を適用する。@param value 現在値 @param delta 差分 @param side 復元側 @returns 復元値 */
-function restore(value: Value, delta: Delta, side: 'before' | 'after'): Value {
-  if ('before' in delta) return structuredClone(delta[side]);
+export function restore(value: Value, delta: Delta, side: 'before' | 'after'): Value {
+  if (!('children' in delta)) return structuredClone(delta[side]);
   const result = Array.isArray(value) ? value.slice() : { ...(value as object) };
   const target = result as Record<string, Value>;
   for (const [name, change] of Object.entries(delta.children)) {

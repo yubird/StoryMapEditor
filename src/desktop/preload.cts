@@ -34,4 +34,16 @@ function takeExternalFile(): Promise<{name:string;content:string;path:string}|{e
 function openComments(key: string): void { ipcRenderer.send('comments-open', key); }
 /** 一覧を開くメニューを受け取る。@param callback 開く処理 @returns なし */
 function onCommentsOpen(callback: () => void): void { ipcRenderer.on('comments-show', callback); }
-contextBridge.exposeInMainWorld('desktop', { openComments, onCommentsOpen, saveFile, setProjectFile, setReadOnly, chooseProjectFile, acceptProjectPath, reloadProjectFile, onAction, setCommandState, onExternalOpen, takeExternalFile });
+const workspace = {
+  /** 空の作業セッションを作る。@param なし @returns セッションID */
+  create(): Promise<string> { return ipcRenderer.invoke('workspace-create'); },
+  /** 確定済み作業データを読む。@param id セッションID @param key 論理キー @returns 作業データまたはnull */
+  read(id: string, key: string): Promise<{ generation: number; content: string } | null> { return ipcRenderer.invoke('workspace-read', id, key); },
+  /** 作業データを確定する。@param id セッションID @param key 論理キー @param expected 確定前の世代 @param content 作業データ @returns 確定後の世代 */
+  write(id: string, key: string, expected: number, content: string): Promise<number> { return ipcRenderer.invoke('workspace-write', id, key, expected, content); },
+  /** 不要な作業ファイルを削除する。@param id セッションID @param key 論理キー @returns 完了 */
+  discard(id: string, key: string): Promise<void> { return ipcRenderer.invoke('workspace-discard', id, key); },
+  /** 作業セッションを破棄する。@param id セッションID @returns 完了 */
+  release(id: string): Promise<void> { return ipcRenderer.invoke('workspace-release', id); },
+};
+contextBridge.exposeInMainWorld('desktop', { workspace, openComments, onCommentsOpen, saveFile, setProjectFile, setReadOnly, chooseProjectFile, acceptProjectPath, reloadProjectFile, onAction, setCommandState, onExternalOpen, takeExternalFile });

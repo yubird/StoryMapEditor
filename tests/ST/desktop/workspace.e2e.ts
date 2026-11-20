@@ -1,0 +1,80 @@
+import { test, expect, _electron } from '@playwright/test';
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+test('製品版の作業領域をIPCで読み書きし、終了時に整理する', /** パッケージ版の作業領域を検証する。@param なし @returns 完了 */ async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'storymap-workspace-desktop-'));
+  const env = { ...process.env, TMPDIR: directory };
+  delete (env as NodeJS.ProcessEnv).ELECTRON_RUN_AS_NODE;
+  try {
+    const application = await _electron.launch({ executablePath: 'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor', env });
+    const root = join(directory, 'jp.yubird.storymapeditor-workspace');
+    try {
+      const page = await application.firstWindow();
+      const result = await page.evaluate(/** 文書画面から正規のIPCを利用する。@param なし @returns 読み戻した値 */ async () => {
+        const workspace = window.desktop!.workspace!;
+        const first = await workspace.create();
+        const second = await workspace.create();
+        await workspace.write(first, 'world', 0, '作業中');
+        await workspace.release(second);
+        return { session: first, data: await workspace.read(first, 'world') };
+      });
+      expect(result.data).toEqual({ generation: 1, content: '作業中' });
+      const opened = application.waitForEvent('window');
+      await application.evaluate(/** 閲覧ウィンドウを標準メニューから開く。@param electron Electron API @returns なし */ ({ Menu, BrowserWindow }) => {
+        const target = BrowserWindow.getAllWindows()[0];
+        Menu.getApplicationMenu()!.getMenuItemById('new-viewer')!.click(undefined, target, undefined);
+      });
+      const viewer = await opened;
+      await expect(viewer.locator('body')).toHaveClass(/read-only/);
+      const isolated = viewer.evaluate(/** 別ウィンドウに属するセッションの読み込みを試す。@param id 先に開いた画面のセッション @returns 読み込み結果 */ (id) => window.desktop!.workspace!.read(id, 'world'), result.session);
+      await expect(isolated).rejects.toThrow('作業セッションが無効です。');
+      const original = await page.evaluate(/** 元ウィンドウのデータを再確認する。@param id セッションID @returns 作業データ */ (id) => window.desktop!.workspace!.read(id, 'world'), result.session);
+      expect(original).toEqual(result.data);
+      expect(await readdir(root)).toHaveLength(1);
+    } finally {
+      await application.close();
+    }
+    expect(await readdir(root)).toEqual([]);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('作業領域の初期化に失敗した地域は入場できず、作品を開き直すと再試行できる', /** 元作品を保護して起動済みアプリ内で再試行する。@param なし @returns 完了 */ async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'storymap-workspace-retry-'));
+  const path = 'tests/fixtures/okayama.smepkg';
+  const before = await readFile(path);
+  const root = join(directory, 'jp.yubird.storymapeditor-workspace');
+  await writeFile(root, '作業ディレクトリ作成を妨げるファイル');
+  const env = { ...process.env, TMPDIR: directory };
+  delete (env as NodeJS.ProcessEnv).ELECTRON_RUN_AS_NODE;
+  try {
+    const application = await _electron.launch({ executablePath: 'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor', env });
+    try {
+      const page = await application.firstWindow();
+      const canvas = page.getByLabel('ワールド表示キャンバス');
+      const openRegion = page.getByRole('button', { name: '地域を編集', exact: true });
+      /** 固定セーブの地域点を選ぶ。@param なし @returns 完了 */
+      async function selectRegion(): Promise<void> {
+        await canvas.click({ position: { x: 72, y: 72 } });
+      }
+      await page.locator('#file').setInputFiles(path);
+      await selectRegion();
+      await expect(page.locator('.world-selection')).toContainText('検証済みデータを作業領域へ保存できません', { timeout: 30000 });
+      await expect(openRegion).toBeDisabled();
+      await rm(root);
+      const previousCanvas = await canvas.elementHandle();
+      await page.locator('#file').setInputFiles(path);
+      await previousCanvas!.waitForElementState('hidden');
+      await selectRegion();
+      await expect(openRegion).toBeEnabled({ timeout: 30000 });
+      expect(await readFile(path)).toEqual(before);
+    } finally {
+      await application.close();
+    }
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});

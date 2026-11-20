@@ -166,7 +166,9 @@ test('作品目録と地域ポイントの対応を確認し、未展開の地�
   thumbnail[19] = 17; wrongThumbnail.set(thumbnailPath, thumbnail);
   const wrongWork = await WorkPackage.open(await createPackageZip(wrongThumbnail));
   await assert.rejects(wrongWork.thumbnailBytes(regionId), /寸法/);
-  await assert.rejects(wrongWork.encodeWorld(wrongWork.drawingBase(), '2026-11-12T00:00:00.000Z'), /寸法/);
+  const carried = await WorkPackage.open(await wrongWork.encodeWorld(wrongWork.drawingBase(), '2026-11-12T00:00:00.000Z'));
+  assert.deepEqual((await carried.copyFiles()).get(thumbnailPath), thumbnail);
+  await assert.rejects(carried.thumbnailBytes(regionId), /寸法/);
   const invalidRegion = new Map(files), regionPath = `regions/${regionId}/region.json`, rawRegion = JSON.parse(new TextDecoder().decode(invalidRegion.get(regionPath)));
   rawRegion.mapInfo.cols = 15; invalidRegion.set(regionPath, new TextEncoder().encode(JSON.stringify(rawRegion)));
   const invalidWork = await WorkPackage.open(await createPackageZip(invalidRegion));

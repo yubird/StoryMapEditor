@@ -14,13 +14,6 @@ const icons: Record<string, string> = {
 };
 /** パレットのボタンを名称付きのTablerアイコンへ置き換える。@param なし @returns なし */
 export function decorateTools(): void {
-  const tooltip = sharedTooltip ??= new ToolTooltip();
-  for (const command of COMMANDS) {
-    const button = document.querySelector<HTMLButtonElement>(`.header-actions [data-action="${command.id}"]`);
-    if (!button) continue;
-    button.innerHTML = assets[`../assets/tabler/${command.icon}.svg`]; button.setAttribute('aria-label', command.name);
-    button.dataset.tooltip = command.name; button.dataset.tooltipDetail = command.shortcut; button.classList.add('icon-tool'); tooltip.attach(button);
-  }
   decorateToolPalette(document);
   decorateHeaderTools(document.querySelector('.shell .header')!);
 }
@@ -28,6 +21,12 @@ export function decorateTools(): void {
 /** 画面上部の共通操作をアイコンと説明付きにする。@param root 対象ヘッダー @returns なし */
 export function decorateHeaderTools(root: ParentNode): void {
   const tooltip = sharedTooltip ??= new ToolTooltip();
+  for (const command of COMMANDS) {
+    const button = root.querySelector<HTMLButtonElement>(`.header-actions [data-action="${command.id}"], .header-actions [data-world-command="${command.id}"]`);
+    if (!button) continue;
+    button.innerHTML = assets[`../assets/tabler/${command.icon}.svg`]; button.setAttribute('aria-label', command.name);
+    button.dataset.tooltip = command.name; button.dataset.tooltipDetail = command.shortcut; button.classList.add('icon-tool'); tooltip.attach(button);
+  }
   for (const [selector, icon] of [['[data-action=palette], [data-world-command=palette]', 'palette'], ['[data-action=fixture-presets], [data-world-command=fixture-presets]', 'home-2'], ['[data-action=scenario-settings], [data-world-command=scenario]', 'book'], ['[data-action=comments-list], [data-world-command=comments-list]', 'message']]) {
     const button = root.querySelector<HTMLButtonElement>(selector); if (!button || button.dataset.iconReady) continue;
     const name = button.textContent!.trim(); button.dataset.icon = icon; button.dataset.iconReady = 'true'; button.dataset.tooltip = name; button.setAttribute('aria-label', name); button.innerHTML = assets[`../assets/tabler/${icon}.svg`]; button.classList.add('icon-tool'); tooltip.attach(button);

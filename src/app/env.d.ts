@@ -3,6 +3,13 @@ import type { EditorCommand, CommandState } from '../models/commands.ts';
 declare global {
 interface Window {
   desktop?: {
+    workspace?: {
+      create(): Promise<string>;
+      read(id: string, key: string): Promise<{ generation: number; content: string } | null>;
+      write(id: string, key: string, expected: number, content: string): Promise<number>;
+      discard(id: string, key: string): Promise<void>;
+      release(id: string): Promise<void>;
+    };
     openComments?(key: string): void;
     onCommentsOpen?(callback: () => void): void;
     saveFile(content: string, filename: string, format: 'smepkg' | 'png' | 'zip' | 'smepalette', project?: 'save' | 'save-as'): Promise<boolean>;
