@@ -257,14 +257,14 @@ function commandState(event: Electron.IpcMainEvent, state: unknown): void {
 /** アクティブな画面の種類と状態をネイティブメニューへ反映する。@param id WebContents ID @param state 画面状態 @returns なし */
 function applyCommandState(id:number,state?:Record<string,unknown>):void {
   if (quitting) return;
-  const values=state??{},standalone=viewerWindows.has(id),help=isHelpWindow(id),viewer=help||standalone||readOnlyWindows.has(id),menu=Menu.getApplicationMenu();
-  for(const name of ['new','open','open-readonly','building-names']){const item=menu?.getMenuItemById(name);if(item)item.enabled=!help && values.busy!==true && values.buildingReview!==true && (!standalone || (name!=='new' && name!=='open-readonly'));}
-  const close = menu?.getMenuItemById('close-work'); if (close) { close.label = !help && values.created === true ? '作品を閉じる' : 'ウィンドウを閉じる'; close.enabled = values.busy !== true && values.buildingReview !== true; }
-  const adjacent=menu?.getMenuItemById('adjacent-walls');if(adjacent){adjacent.enabled=values.floorplanActive===true;if(typeof values.adjacentWalls==='boolean')adjacent.checked=values.adjacentWalls;}
+  const values=state??{},busy=values.busy===true,standalone=viewerWindows.has(id),help=isHelpWindow(id),viewer=help||standalone||readOnlyWindows.has(id),menu=Menu.getApplicationMenu();
+  for(const name of ['new','open','open-readonly','building-names']){const item=menu?.getMenuItemById(name);if(item)item.enabled=!help && !busy && values.buildingReview!==true && (!standalone || (name!=='new' && name!=='open-readonly'));}
+  const close = menu?.getMenuItemById('close-work'); if (close) { close.label = !help && values.created === true ? '作品を閉じる' : 'ウィンドウを閉じる'; close.enabled = !busy && values.buildingReview !== true; }
+  const adjacent=menu?.getMenuItemById('adjacent-walls');if(adjacent){adjacent.enabled=!busy && values.floorplanActive===true;if(typeof values.adjacentWalls==='boolean')adjacent.checked=values.adjacentWalls;}
   const building=menu?.getMenuItemById('building-names');if(building&&typeof values.buildingNames==='boolean')building.checked=values.buildingNames;
-  const reload=menu?.getMenuItemById('reload');if(reload)reload.enabled=!help && viewer && values.created===true && values.busy!==true && projectPaths.has(id);
-  const cut=menu?.getMenuItemById('cut');if(cut)cut.enabled=!viewer && values.cut===true;
-  for(const name of ['save','save-as','export','undo','redo','rename','add-left','add-right','add-top','add-bottom','select-all','copy','paste']){const item=menu?.getMenuItemById(name);if(item)item.enabled=!viewer && !(values.worldActive && name==='export') && !!(name==='save'||name==='save-as'||name==='export'||name.startsWith('add-')?values.created:name==='select-all'?values.selectAll:values[name]);}
+  const reload=menu?.getMenuItemById('reload');if(reload)reload.enabled=!help && viewer && values.created===true && !busy && projectPaths.has(id);
+  const cut=menu?.getMenuItemById('cut');if(cut)cut.enabled=!busy && !viewer && values.cut===true;
+  for(const name of ['save','save-as','export','undo','redo','rename','add-left','add-right','add-top','add-bottom','select-all','copy','paste']){const item=menu?.getMenuItemById(name);if(item)item.enabled=!busy && !viewer && !(values.worldActive && name==='export') && !!(name==='save'||name==='save-as'||name==='export'||name.startsWith('add-')?values.created:name==='select-all'?values.selectAll:values[name]);}
 }
 /** 作品が開いていれば閉じ、空画面や補助ウィンドウは閉じる。@param _item メニュー項目 @param focusedWindow 対象ウィンドウ @returns なし */
 function closeWorkOrWindow(_item: Electron.MenuItem, focusedWindow?: Electron.BaseWindow): void {

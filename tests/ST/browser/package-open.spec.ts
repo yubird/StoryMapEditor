@@ -9,7 +9,7 @@ import { enterFloorplan, enterRegionFromWorld, requestFloorplan, selectFacility,
 import type { MapDocument } from '../../../src/models/map.ts';
 import { applyPalette } from '../../../src/features/palette/palette.ts';
 
-interface SaveState { outcome: 'save' | 'cancel' | 'fail'; contents: Uint8Array[] }
+interface SaveState { outcome: 'save' | 'cancel' | 'fail'; contents: Uint8Array[]; pause?: boolean; release?: () => void }
 declare global { interface Window { packageSaveState?: SaveState; releasePackageRead?: () => void } }
 
 /** 保存の成功・取消・失敗を画面から再現する。@param なし @returns なし */
@@ -18,7 +18,9 @@ function installSaveStub(): void {
   /** 保存内容を保持し、指定された結果を返す。@param content 内容 @param filename 保存名 @param format 形式 @returns 保存結果 */
   async function saveFile(content: string | Uint8Array, filename: string, format: string): Promise<boolean> {
     void filename; if (format !== 'smepkg' || !(content instanceof Uint8Array)) throw new Error('作品パッケージのバイト列が必要です。');
-    const state = window.packageSaveState!; if (state.outcome === 'fail') throw new Error('テスト用の保存失敗');
+    const state = window.packageSaveState!;
+    if (state.pause) await new Promise<void>(/** IPCの応答をテストから制御する。@param resolve 保存再開 @returns なし */ resolve => { state.release = resolve; });
+    if (state.outcome === 'fail') throw new Error('テスト用の保存失敗');
     if (state.outcome === 'cancel') return false; state.contents.push(content); return true;
   }
   /** ファイル選択の通知を受ける。@param なし @returns 完了 */
@@ -42,12 +44,12 @@ function installSaveStub(): void {
   window.desktop = { saveFile, setProjectFile, setReadOnly, chooseProjectFile, acceptProjectPath, reloadProjectFile, setCommandState, onAction, onExternalOpen, takeExternalFile };
 }
 
-/** 試験用作品パッケージを開き、保存結果の制御と地域画面への遷移を準備する。@param page 画面 @param doc 地域文書 @returns 完了 */
-async function openPackage(page: Page, doc: MapDocument): Promise<void> {
+/** 試験用作品パッケージを開き、保存結果の制御と地域画面への遷移を準備する。@param page 画面 @param doc 地域文書 @param enter 地域まで入るか @returns 完了 */
+async function openPackage(page: Page, doc: MapDocument, enter = true): Promise<void> {
   const bytes = encodeFixture(JSON.stringify(doc));
   await page.goto('/'); await page.evaluate(installSaveStub);
   await page.locator('#file').setInputFiles({ name: 'test.smepkg', mimeType: 'application/x-smepkg', buffer: bytes });
-  await enterRegionFromWorld(page);
+  if (enter) await enterRegionFromWorld(page);
 }
 
 /** 敷地を一箇所追加して未保存変更を作る。@param page 画面 @param x 基準セル X @returns 完了 */
@@ -251,3 +253,52 @@ test('検証エラーの地域をロックし、ワールド保存しても元�
   const savedWork = await WorkPackage.open(new Blob([Buffer.from(content)])), savedStore = await savedWork.regionStore(regionId);
   expect(Buffer.from(await savedStore.floorplanBytes(id))).toEqual(Buffer.from(entries.get(path)!));
 });
+
+for (const mode of ['world', 'region', 'floorplan'] as const) {
+  test(`${mode}の保存表示は書き込み中の編集を抑止し成功時に共通の完了通知を出す`, /** 各モードの操作と保存表示の解除を確認する。@param fixture 画面 @returns 完了 */ async ({ page }) => {
+    const doc = packageFixture();
+    await openPackage(page, doc, mode !== 'world');
+    if (mode === 'floorplan') {
+      await selectFacility(page, doc.facilities[0]);
+      await enterFloorplan(page);
+    }
+    const toolbar = page.locator(mode === 'world' ? '.world-header' : '.shell .header');
+    const save = toolbar.getByRole('button', { name: '保存', exact: true });
+    const settings = toolbar.getByRole('button', { name: 'カラーパレット', exact: true });
+    const progress = page.locator('#loading-dialog');
+    await page.evaluate(/** 保存結果を保留する。@param なし @returns なし */ () => {
+      const state = window.packageSaveState!;
+      state.pause = true;
+      state.outcome = 'fail';
+    });
+    await save.click();
+    await expect(progress).toHaveAccessibleName('保存しています…');
+    await expect.poll(/** 書き込みの応答待ちになったか調べる。@param なし @returns 応答待ちならtrue */ () => page.evaluate(
+      /** 保存保留中か確認する。@param なし @returns 応答待ちならtrue */ () => !!window.packageSaveState?.release
+    )).toBe(true);
+    await page.keyboard.press('Escape');
+    const position = (await settings.boundingBox())!;
+    await page.mouse.click(position.x + position.width / 2, position.y + position.height / 2);
+    await expect(progress).toBeVisible();
+    await expect(page.locator('.palette-editor[open]')).toHaveCount(0);
+
+    await page.evaluate(/** 保留した保存結果を返す。@param なし @returns なし */ () => window.packageSaveState!.release!());
+    await expect(progress).toBeHidden();
+    await expect(page.locator(mode === 'world' ? '.world-status' : '#toast')).toContainText('テスト用の保存失敗');
+    await settings.click();
+    const palette = page.locator('.palette-editor[open]');
+    await expect(palette).toBeVisible();
+    await palette.getByRole('button', { name: 'キャンセル', exact: true }).click();
+    await page.evaluate(/** 次の保存を成功させる。@param なし @returns なし */ () => {
+      const state = window.packageSaveState!;
+      state.pause = false;
+      state.outcome = 'save';
+    });
+    await save.click();
+    const toast = page.locator('#toast');
+    await expect(toast).toHaveText('保存ファイルを書き出しました。');
+    await expect(toast).toBeVisible();
+    await expect(toast).not.toHaveClass(/error/);
+    await expect(progress).toBeHidden();
+  });
+}
