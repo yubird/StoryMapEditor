@@ -80,12 +80,23 @@ OSの「編集」から端に空白の行・列を追加する。見出しクリ
 
 地下の構造は接続撤去だけでは自動削除しない。上層の削除は建物登録の状態によって異なるため、[階段・梯子](editor.connections.md)を参照する。
 
-主な実装：`src/app/main.ts`、`src/desktop/main.ts`、`src/features/floorplan/editor.ts`、`src/features/floorplan/document.ts`。
+主な実装：`src/app/main.ts`、`src/desktop/main.ts`、`src/modes/floorplan/editor.ts`、`src/features/floorplan/document.ts`。
 
 ## 関連実装・テスト
 
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
-| 実装 | Editor / FloorplanEditor | 地域と間取りのツール操作を処理する | [editor.ts](../../../src/modes/floorplan/editor.ts) |
+| 実装 | `Editor / FloorplanEditor` | 地域と間取りのツール操作を処理する | [main.ts](../../../src/app/main.ts)、[editor.ts](../../../src/modes/floorplan/editor.ts) |
+| 実装 | `inheritPlanEntrances / movePlanEntrance` | 間取りへの出入り口の継承と境界上への移動を扱う | [entrances.ts](../../../src/features/floorplan/entrances.ts) |
+| 実装 | `detectRoom / registerRoom` | 壁・塀で閉じた範囲を調べて部屋を登録する | [rooms.ts](../../../src/features/floorplan/rooms.ts) |
 | テスト | 施設の初回引き継ぎ・壁と建具・縮小確認・保存・方位・パンくず | 施設形状の引き継ぎと間取り編集を確認する | [editor.floorplan-editing.spec.ts](../../../tests/ST/L5/browser/editor.floorplan-editing.spec.ts) |
 | テスト | 塗り・4分割固定・削除・Undo・端追加 | 地域の基本操作を確認する | [editor.region-document.spec.ts](../../../tests/ST/L5/browser/editor.region-document.spec.ts) |
+| テスト | 方位4択・配置維持・Undo・再読込・PNG出力 | 地域の方位の切替、Undo、保存とPNGへの反映を確認する | [editor.region-document.spec.ts](../../../tests/ST/L5/browser/editor.region-document.spec.ts) |
+| テスト | 施設の通常移動・Shiftスナップ・Command名称移動とUndo | 施設の通常移動やShiftでのスナップ、名称だけの移動を確認する | [editor.region-facilities.spec.ts](../../../tests/ST/L5/browser/editor.region-facilities.spec.ts) |
+| テスト | 間取り出入り口の移動・主副の消去・複数副の消去とUndo・再取得・番号表示 | 間取り出入り口の移動、主・副出入り口の削除とUndo、番号表示を確認する | [editor.entrances.spec.ts](../../../tests/ST/L5/browser/editor.entrances.spec.ts) |
+| テスト | 地域と間取りで交点間を計測する | 地域と間取りの分割線交点に合わせた計測を確認する | [editor.measurement.spec.ts](../../../tests/ST/L5/browser/editor.measurement.spec.ts) |
+| テスト | 壁の削除で共有する部屋を確認解除・影響のない部屋と床を保持・取消とUndo／Redo | 壁削除時の部屋登録解除・取消と、他の部屋と床の保持を確認する | [editor.walls.spec.ts](../../../tests/ST/L5/browser/editor.walls.spec.ts) |
+| テスト | 床材を壁越しに移動・右下アンカーで拡縮し既存床材との重複を拒否 | 床材の移動・拡縮と既存床材との重複拒否を確認する | [editor.floor-materials.spec.ts](../../../tests/ST/L5/browser/editor.floor-materials.spec.ts) |
+| テスト | 石敷き・通行ツール選択中だけ色表示・床材独立・敷地外拒否・消去と保存 | 床材から独立した通行可能域の表示と編集を確認する | [editor.walkability.spec.ts](../../../tests/ST/L5/browser/editor.walkability.spec.ts) |
+| テスト | 共通消しゴムの建具即時削除・敷地拒否・複合消去・一括Undo | 消しゴムの対象指定と複合消去のUndoを確認する | [editor.erase-and-roads.spec.ts](../../../tests/ST/L5/browser/editor.erase-and-roads.spec.ts) |
+| テスト | 2〜5階の解放・上限の上り無効・下り接続・参考表示・保存PNG | 階の解放と上限、隣接階の参考表示、保存とPNGを確認する | [editor.upper-floors.spec.ts](../../../tests/ST/L5/browser/editor.upper-floors.spec.ts) |

@@ -1,7 +1,5 @@
 # 文字表示と行き先の設定
 
-文書種別：現在の正式仕様。
-
 ## 共通の文字設定
 
 新規作成時の文字サイズは、地域20、間取り16とする。モード別の値は `src/features/labels/defaults.ts` で独立して定義する。保存済み要素の文字サイズは変更しない。設定可能な文字サイズは地域8〜72、間取り4〜72の整数。建物名の新規サイズも16とする。文字方向は利用者が横書き・縦書きから選び、収まり具合に応じて自動で方向を切り替えない。
@@ -29,11 +27,17 @@
 
 常時表示を有効にしない場合は、ホバーで名称と警告を確認する。丸・警告と常時表示に設定した名称はPNGにも描く。設置・改名・移動・警告・削除は保存とUndo／Redoに対応し、行列編集にも追従する。分割数の変更UIは[基本操作](editor.floorplan-editing.md#描画域と編集刻み)のとおり設けない。
 
-主な実装：`src/features/directions/markers.ts`、`appearance.ts`、`src/features/labels/appearance.ts`、`move.ts`、`resize.ts`、`src/app/main.ts`、`src/features/floorplan/editor.ts`。
+主な実装：`src/features/directions/markers.ts`、`appearance.ts`、`src/features/labels/appearance.ts`、`move.ts`、`resize.ts`、`src/app/main.ts`、`src/modes/floorplan/editor.ts`。
 
 ## 関連実装・テスト
 
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
 | 実装 | `refreshDirectionWarnings` | 施設などの配置変更後に行き先の配置警告を更新する | [markers.ts](../../../src/features/directions/markers.ts) |
+| 実装 | `applyNameRangeCells / transformNameRange` | 名前範囲のセル集合と名称位置を編集する | [editor.ts](../../../src/features/labels/editor.ts) |
+| 実装 | `rangeAppearanceValues / drawNameRanges` | 名称範囲の表示設定を反映し描画する | [appearance.ts](../../../src/features/labels/appearance.ts) |
 | テスト | 行き先の選択と右ペイン表示設定・移動・保存・Undo | 右ペインでの行き先の設定・移動と保存結果を確認する | [editor.text-settings.spec.ts](../../../tests/ST/L5/browser/editor.text-settings.spec.ts) |
+| テスト | 地域の名称範囲：常時表示・名前付き色・半透明・Undo・PNG・保存 | 名称範囲の色・透過・常時表示と保存・PNGへの反映を確認する | [editor.range-appearance.spec.ts](../../../tests/ST/L5/browser/editor.range-appearance.spec.ts) |
+| テスト | 間取りだけ部屋・家具・名称・駅の文字を4に変更して保存できる | 間取りの文字サイズ下限で対象を編集し保存できることを確認する | [ui.text-settings.minimum.spec.ts](../../../tests/ST/L4/browser/ui.text-settings.minimum.spec.ts) |
+| テスト | 間取りの名称範囲：アンカー・Shift消去・即時反映・Undo・同一ID | 名称範囲を伸縮・消去してもIDを保ち、Undoできることを確認する | [editor.name-range.spec.ts](../../../tests/ST/L5/browser/editor.name-range.spec.ts) |
+| テスト | 行き先の設置・改名・警告・ドラッグ・拒否・消しゴム・保存とUndo/Redo | 行き先の配置・移動と警告、禁止位置と保存往復を確認する | [editor.directions-and-stairs.spec.ts](../../../tests/ST/L5/browser/editor.directions-and-stairs.spec.ts) |

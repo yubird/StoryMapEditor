@@ -25,5 +25,12 @@
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
 | 実装 | convertPackage | 入力を検証し、対応する変換経路で変換する | [conversion.ts](../../../src/tools/format-conv/conversion.ts) |
+| 実装 | `conversionPath / runConversionChain` | 直列の変換経路を決め、各段の結果を次へ渡す | [pipeline.ts](../../../src/tools/format-conv/pipeline.ts) |
+| 実装 | `writeNewPackage` | 既存ファイルを上書きせず変換結果を公開する | [output.ts](../../../src/tools/format-conv/desktop/output.ts) |
 | テスト | 4.0から5.0へ変換し、識別項目以外の値と全階を保持する | 変換経路と変換結果を確認する | [io.format-conv.test.ts](../../../tests/UT/L1/io.format-conv.test.ts) |
 | テスト | 変換アプリで形式表示・保存・上書き拒否・最新形式・更新案内を操作する | 実画面の形式表示・保存と上書き拒否を確認する | [io.format-conv.e2e.ts](../../../tests/ST/L1/converter/io.format-conv.e2e.ts) |
+| テスト | 変換途中の失敗・経路欠落・分岐・後退を拒否し、後続処理と元データを保護する | 変換経路と各段の失敗を検証し、後続処理と入力の保護を確認する | [io.format-conv.test.ts](../../../tests/UT/L1/io.format-conv.test.ts) |
+| テスト | 変換先を排他的に作成し、既存データと同時保存の競合を保護する | 保存先に既存ファイルがある場合と並行保存時の保護を確認する | [io.format-conv.test.ts](../../../tests/UT/L1/io.format-conv.test.ts) |
+| テスト | 除去可能・除去不能が混在すると修復を中止し入力データを保持する | 除去不能な問題が混在すると修復を中止し入力を保持することを確認する | [io.format-conv.test.ts](../../../tests/UT/L1/io.format-conv.test.ts) |
+| テスト | 警告と除去範囲を表示して明示的な除去操作から別ファイルへ保存する | 除去範囲の表示と利用者による確定から別ファイルへの保存までを確認する | [io.format-conv.e2e.ts](../../../tests/ST/L1/converter/io.format-conv.e2e.ts) |
+| テスト | 日本語メニューの開く・取消・ウィンドウ再作成を操作する | ネイティブのファイル選択の取消と、ウィンドウ再作成を確認する | [io.format-conv.e2e.ts](../../../tests/ST/L1/converter/io.format-conv.e2e.ts) |

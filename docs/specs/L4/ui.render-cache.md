@@ -62,4 +62,11 @@
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
 | 実装 | `drawDocument` | 表示範囲に応じた詳細画像・概観画像を生成し、描画に再利用する | [render.ts](../../../src/features/canvas/render.ts) |
+| 実装 | `retainImage / forgetImage` | 共通の画像容量を管理し、追い出すCanvasとImageBitmapを解放する | [image-budget.ts](../../../src/features/canvas/image-budget.ts) |
+| 実装 | `requestRaster / cancelRasterWork` | 描画Workerへ画像生成を依頼し、離脱時などに生成を取り消す | [raster.ts](../../../src/features/canvas/raster.ts) |
+| 実装 | `drawPlanTerrain / invalidateFloorplanBrush` | 間取りの下地を描画し、変更ブロックだけを無効化する | [render-cache.ts](../../../src/features/floorplan/render-cache.ts) |
 | テスト | 地域と間取りでWorker画像生成・旧世代破棄・再利用・障害時の同期復帰 | Worker画像の世代管理、再利用、同期描画への切り替えを確認する | [ui.render-cache.worker.spec.ts](../../../tests/ST/L4/browser/ui.render-cache.worker.spec.ts) |
+| テスト | ブラシ境界の部分更新・地域倍率画像・間取り履歴後の地域画像を再利用する | 境界をまたぐ部分更新と倍率往復、間取り履歴適用後の地域画像の再利用を確認する | [ui.render-cache.brush.spec.ts](../../../tests/ST/L4/browser/ui.render-cache.brush.spec.ts) |
+| テスト | 間取りの下地ブロックは画面移動・再利用・編集・高DPI・PNG出力を保つ | 間取り下地が表示の移動、再利用、高DPIやPNG出力に対応することを確認する | [ui.render-cache.floorplan.spec.ts](../../../tests/ST/L4/browser/ui.render-cache.floorplan.spec.ts) |
+| テスト | 縮小画像の再利用・セル更新・辞書差替え・施設変更・出力詳細経路 | 概観画像の再利用と下地・施設変更後の更新を確認する | [ui.render-cache.overview.spec.ts](../../../tests/ST/L4/browser/ui.render-cache.overview.spec.ts) |
+| テスト | 地域の離脱で生成中・待機中の画像を破棄し再訪時に描き直す | 離脱時に生成中・待機中の描画を破棄し再訪時に再生成することを確認する | [ui.render-cache.worker.spec.ts](../../../tests/ST/L4/browser/ui.render-cache.worker.spec.ts) |

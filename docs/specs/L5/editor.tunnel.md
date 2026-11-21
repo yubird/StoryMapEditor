@@ -17,4 +17,10 @@
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
 | 実装 | Editor.tunnelDown | 画面上の隧道の選択、ガイド、設置を処理する | [main.ts](../../../src/app/main.ts) |
+| 実装 | `reconcileTunnels` | 道路・軌道の編集後に隧道や坑口との整合を検証する | [editing.ts](../../../src/features/tunnel/editing.ts) |
+| 実装 | `roadTunnelPath` | 道路でつながる坑口間の経路を算出する | [road-path.ts](../../../src/features/tunnel/road-path.ts) |
 | テスト | 地域で隧道ガイドを調整・設定・選択削除してUndoする | 隧道の編集操作を確認する | [editor.tunnel.spec.ts](../../../tests/ST/L5/browser/editor.tunnel.spec.ts) |
+| テスト | 間取りのカーブ・斜め道路に点を配置し消去に追従する | 間取りの道路に沿った配置と道路消去への追従を確認する | [editor.tunnel.spec.ts](../../../tests/ST/L5/browser/editor.tunnel.spec.ts) |
+| テスト | 地域で隧道を空白列の削除とUndo・Redoに追従する | 行列変更による位置の追従とUndo／Redoを確認する | [editor.tunnel.spec.ts](../../../tests/ST/L5/browser/editor.tunnel.spec.ts) |
+| テスト | 道路・軌道の坑口は暗い背景でも白い縁が見える | 道路・軌道の坑口の縁が暗い背景でも見えることを確認する | [editor.tunnel.spec.ts](../../../tests/ST/L5/browser/editor.tunnel.spec.ts) |
+| テスト | 製品版で隧道を保存し削除後も通常保存できる | 隧道の保存、および削除後の通常保存を確認する | [editor.tunnel.e2e.ts](../../../tests/ST/L5/desktop/editor.tunnel.e2e.ts) |

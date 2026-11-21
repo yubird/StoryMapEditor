@@ -49,4 +49,15 @@ OSの「表示」メニューの「建物名を表示」を切り替えます。
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
 | 実装 | `reviewEditedBuildings` | 登録範囲周辺の編集を調べ、影響した建物を要確認にする | [buildings.ts](../../../src/features/floorplan/buildings.ts) |
+| 実装 | `detectBuilding / updateBuilding` | 基準位置から建物範囲を再探索し、更新または指定された建物との併合を確定する | [buildings.ts](../../../src/features/floorplan/buildings.ts) |
+| 実装 | `selectStructure` | 壁・床・柱と階層接続から登録対象を探索する | [structure-selection.ts](../../../src/features/floorplan/structure-selection.ts) |
+| テスト | 編集範囲に関係する建物だけ確認待ちにする | 床材の変更が影響した建物だけを要確認にすることと、差分のない再判定では新たな要確認が発生しないことを確認する | [model.buildings.test.ts](../../../tests/UT/L3/model.buildings.test.ts) |
+| テスト | 製品版で建物登録・名称位置調整・編集後削除禁止・範囲更新と保存 | 名称位置の変更では確認済みを維持し、床材を編集すると要確認になること、削除を拒否し、範囲更新で要確認が解除されることを確認する | [editor.structure-selection.e2e.ts](../../../tests/ST/L5/desktop/editor.structure-selection.e2e.ts) |
 | テスト | 構造を選択の長押し・説明取消・全階コピー・地形・Undoと保存 | 構造選択による全階コピー、取消、Undoと保存結果を確認する | [editor.structure.spec.ts](../../../tests/ST/L5/browser/editor.structure.spec.ts) |
+| テスト | 空白の描画域を四辺で追加削除しても建物は要確認にならず既存の要確認も保持する | 空白行・列を追加・削除しても確認状態を維持することを確認する | [model.buildings.test.ts](../../../tests/UT/L3/model.buildings.test.ts) |
+| テスト | 塀と塀上の戸の編集は建物を要確認にせず壁への変更は検知する | 塀とその戸の変更は確認状態を維持し、壁への変更は検知することを確認する | [model.buildings.test.ts](../../../tests/UT/L3/model.buildings.test.ts) |
+| テスト | 建物確認モードは階層と倍率を変更できパレットと編集を止めEscapeで取消する | 確認モードで階層と倍率を変更できること、編集・保存を抑止しEscapeで戻れることを確認する | [editor.structure.spec.ts](../../../tests/ST/L5/browser/editor.structure.spec.ts) |
+| テスト | 接続した二棟の範囲更新で選択中の建物へ併合しUndoできる | 接続した二棟を明示操作で併合しUndoできることを確認する | [editor.structure.spec.ts](../../../tests/ST/L5/browser/editor.structure.spec.ts) |
+| テスト | 範囲なしの地下を含め全階を確認し取消と確定とUndoができる | 全階の候補範囲の確認と、取消・確定・Undoによる登録状態の復元を確認する | [editor.structure.spec.ts](../../../tests/ST/L5/browser/editor.structure.spec.ts) |
+| テスト | 製品版の建物名は16で中央配置・名称編集・専用右クリック・誤削除防止 | 名称の初期配置と、名称だけの編集・右クリック・誤削除防止を確認する | [editor.structure-selection.e2e.ts](../../../tests/ST/L5/desktop/editor.structure-selection.e2e.ts) |
+| テスト | 二層以上を巻き込む撤去を禁止・上から削除・一層は取消可能・消しゴム | 複数階を切り離す撤去を拒否し、単層の削除を取り消せることを確認する | [editor.upper-floors.spec.ts](../../../tests/ST/L5/browser/editor.upper-floors.spec.ts) |

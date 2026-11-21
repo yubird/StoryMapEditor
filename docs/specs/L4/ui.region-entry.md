@@ -15,7 +15,12 @@
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
 | 実装 | Editor.openWorkRegion / openFloorplan | 準備状態を確認して対象の図面を開く | [main.ts](../../../src/app/main.ts) |
-| テスト | 検証中はワールドパレットを削除できない | 検証と地域の入場・パレット操作の制限を確認する | [ui.region-entry.spec.ts](../../../tests/ST/L4/browser/ui.region-entry.spec.ts) |
+| 実装 | `validate` | 地域と配下の間取りやサムネイルを検証し、その結果を通知する | [region-validation.worker.ts](../../../src/features/world/region-validation.worker.ts) |
+| 実装 | `Editor.withSaveProgress` | 進行表示を開き、操作を抑止し、成功時に保存完了通知を表示する | [main.ts](../../../src/app/main.ts) |
+| テスト | 検証中はワールドパレットを削除できない | 地域の検証中にワールドパレットの削除を拒否し、色を保持することを確認する | [ui.region-entry.spec.ts](../../../tests/ST/L4/browser/ui.region-entry.spec.ts) |
 | テスト | 間取りの参照エラーはWorkerで検出し、ワールド画面で遷移をロックする | 間取りの検証状態と入場時の表示を確認する | [ui.floorplan-entry.spec.ts](../../../tests/ST/L4/browser/ui.floorplan-entry.spec.ts) |
-| テスト | 3モードの保存表示と完了通知 | 保存中の操作抑止・失敗時の復帰・成功通知を確認する | [ui.save-progress.spec.ts](../../../tests/ST/L4/browser/ui.save-progress.spec.ts) |
+| テスト | `${mode}の保存表示は書き込み中の編集を抑止し成功時に共通の完了通知を出す` | ワールド・地域・間取りで保存中の操作抑止、失敗時の復帰、成功時の通知を確認する | [ui.save-progress.spec.ts](../../../tests/ST/L4/browser/ui.save-progress.spec.ts) |
 | テスト | ワールドの別名保存中は共通表示を出しOSメニューを止め成功時に完了通知を出す | 保存先選択中の操作抑止、取消と書き込み後の通知を確認する | [ui.save-progress.e2e.ts](../../../tests/ST/L4/desktop/ui.save-progress.e2e.ts) |
+| テスト | 地域の検証状態と遷移中の読み込みを表示する | 検証待ちと地域への移行中の表示および入場の制限を確認する | [ui.region-entry.spec.ts](../../../tests/ST/L4/browser/ui.region-entry.spec.ts) |
+| テスト | 地域の検証Worker停止後に届いた結果では入場を許可しない | 終了したWorkerの古い結果で入場可能にならないことを確認する | [ui.region-entry.spec.ts](../../../tests/ST/L4/browser/ui.region-entry.spec.ts) |
+| テスト | 間取りへの入場とアンロード後の再入場で読み込み表示を出す | 間取りへの初回入場と再入場で読み込み表示が出ることを確認する | [ui.floorplan-entry.spec.ts](../../../tests/ST/L4/browser/ui.floorplan-entry.spec.ts) |

@@ -27,5 +27,10 @@ OSの「ウィンドウ」末尾に、地域マップを扱うウィンドウを
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
 | 実装 | Editor.reloadMap | 閲覧専用の状態を維持して登録済みのファイルを読み直す | [main.ts](../../../src/app/main.ts) |
-| テスト | 製品版の作品読込状態と閲覧専用ワールドのフロート表示 | 閲覧専用ウィンドウの編集制限と再読み込みを確認する | [ui.read-only.e2e.ts](../../../tests/ST/L4/desktop/ui.read-only.e2e.ts) |
+| 実装 | `documentWindowTitles` | 編集・閲覧をまたぐ同名ウィンドウの表示名を組み立てる | [window-list.ts](../../../src/desktop/window-list.ts) |
+| 実装 | `reloadProjectFile` | 登録済みの元ファイルを閲覧専用ウィンドウから読み直す | [main.ts](../../../src/desktop/main.ts) |
+| テスト | 製品版の作品読込状態と閲覧専用ワールドのフロート表示 | 通常・閲覧専用での作品読込、ワールドの配置、地域への遷移、操作ボタンのツールチップを確認する | [ui.read-only.e2e.ts](../../../tests/ST/L4/desktop/ui.read-only.e2e.ts) |
 | テスト | ウィンドウ一覧の空集合・未読込・固有名 | ウィンドウ一覧の名称を確認する | [ui.window-list.test.ts](../../../tests/UT/L4/ui.window-list.test.ts) |
+| テスト | 閲覧専用ウィンドウは独立して開き編集操作を禁止する | 閲覧専用ウィンドウを独立して開き編集・保存操作が制限されることを確認する | [ui.read-only.e2e.ts](../../../tests/ST/L4/desktop/ui.read-only.e2e.ts) |
+| テスト | 閲覧専用の再読み込みは最新保存を反映し表示位置と失敗時の内容を保持する | 外部保存の反映、表示位置の維持、再読み込みに失敗した際の内容の保持を確認する | [ui.read-only.e2e.ts](../../../tests/ST/L4/desktop/ui.read-only.e2e.ts) |
+| テスト | ウィンドウ一覧の同名連番・改名・最小化復元・終了追従 | 同名連番・改名・最小化からの復元・終了時の一覧更新を確認する | [ui.application-menu.e2e.ts](../../../tests/ST/L4/desktop/ui.application-menu.e2e.ts) |

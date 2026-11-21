@@ -37,4 +37,7 @@
 | --- | --- | --- | --- |
 | 実装 | MapDocument / Facility | 地域の描画と施設の編集データを定義する | [map.ts](../../../src/models/map.ts) |
 | 実装 | Floorplan | 間取りの各階と配置要素を定義する | [model.ts](../../../src/features/floorplan/model.ts) |
+| 実装 | `point / position` | 分割セル座標と基準セル・分割オフセットを相互変換する | [grid.ts](../../../src/utils/grid.ts) |
 | テスト | 現モデルを往復し旧地下文字列・接続幅と元階の省略を拒否 | 地域モデルのデータを確認する | [model.map-model.test.ts](../../../tests/UT/L3/model.map-model.test.ts) |
+| テスト | 相対名と小数原点の保存往復・座標基準省略の拒否・行列・履歴 | 相対名称座標と小数位置の保存往復、および座標基準を省略した場合の拒否を確認する | [model.object-coordinates.test.ts](../../../tests/UT/L3/model.object-coordinates.test.ts) |
+| テスト | 施設の複製でも建物IDと登録範囲の参照を独立させる | 施設複製時に建物IDと登録範囲の参照を独立させることを確認する | [model.buildings.test.ts](../../../tests/UT/L3/model.buildings.test.ts) |

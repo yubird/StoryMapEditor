@@ -27,4 +27,9 @@
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
 | 実装 | `FloorplanEditor.finishPillar` | ドラッグ後の柱の配置・移動・寸法変更を確定する | [editor.ts](../../../src/modes/floorplan/editor.ts) |
+| 実装 | `rectangularPillar / pillarPlacementError` | 矩形柱を作り、床や家具・建具との配置条件を検証する | [pillars.ts](../../../src/features/floorplan/pillars.ts) |
 | テスト | 壁長押しから矩形柱を配置・移動・拡縮・削除し、床・保存・履歴を保持する | 柱の配置・移動・拡縮と床の保持を確認する | [editor.pillars.spec.ts](../../../tests/ST/L5/browser/editor.pillars.spec.ts) |
+| テスト | 柱を分割セル中心から半セル刻みで作成・移動・サイズ変更し保存する | 半セル刻みの位置と寸法で柱を編集・保存できることを確認する | [editor.pillars.spec.ts](../../../tests/ST/L5/browser/editor.pillars.spec.ts) |
+| テスト | 柱を連続設置し半セルガイドでコピー・障害物拒否・Undo・倍率スクロール・取消する | 半セル刻みのガイドを使ったコピーと配置拒否・取消を確認する | [editor.pillars.spec.ts](../../../tests/ST/L5/browser/editor.pillars.spec.ts) |
+| テスト | 柱の保存往復・省略された旧データ・行列・独立IDの複製 | 柱の保存往復、旧データでの省略、行列変更、複製IDの独立を確認する | [model.pillars.test.ts](../../../tests/UT/L3/model.pillars.test.ts) |
+| テスト | 製品版で家具と柱をOSメニューからガイド位置へペーストして保存する | OSメニューを使った柱のペーストと保存を確認する | [editor.placed-objects.e2e.ts](../../../tests/ST/L5/desktop/editor.placed-objects.e2e.ts) |

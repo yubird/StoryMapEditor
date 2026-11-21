@@ -11,4 +11,5 @@
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
 | 実装 | `RegionEditor.makeNameRange / FloorplanEditor.makeName` | 連続した地形を選択して名称範囲へ置き換える | [地域 editor.ts](../../../src/modes/region/editor.ts)・[間取り editor.ts](../../../src/modes/floorplan/editor.ts) |
+| 実装 | `selectTerrain` | 起点につながる同種の地形を探索する | [terrain-selection.ts](../../../src/features/brush/terrain-selection.ts) |
 | テスト | 地形の連続範囲を選択し名称範囲へ変換・取消・Undo | 変換の確定・取消とUndo後の地形、名称範囲を確認する | [editor.terrain-conversion.spec.ts](../../../tests/ST/L5/browser/editor.terrain-conversion.spec.ts) |

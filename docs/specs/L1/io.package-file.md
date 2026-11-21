@@ -82,6 +82,17 @@ StoryMapConvは `4/0 → 5/0` の変換結果、表示・保存・取消・既�
 | 実装 | WorkPackage.open / loadRegion | 作品を解析し、地域ごとに編集用データを復元する | [work-package.ts](../../../src/features/persistence/work-package.ts) |
 | 実装 | readPackageFormat | マニフェストの形式番号が有効な整数か検証する | [package-format.ts](../../../src/features/persistence/package-format.ts) |
 | 実装 | saveFile | 一時ファイルの書き込み完了後に保存先を置き換える | [main.ts](../../../src/desktop/main.ts) |
+| 実装 | `encodeNewWork / encodeWorld / encodeRegions` | 新規作品の作成と、既存の作品・地域をまとめた書き出しを処理する | [work-package.ts](../../../src/features/persistence/work-package.ts) |
+| 実装 | `PackageZip / createPackageZip` | ZIPの読み書きと、エントリ名・サイズ・破損の検証を行う | [package-zip.ts](../../../src/features/persistence/package-zip.ts) |
+| 実装 | `encodePackageFiles / loadPackageFloorplan` | 間取りの保存元を引き継ぎ、必要な間取りを編集モデルへ復元する | [package-file.ts](../../../src/features/persistence/package-file.ts) |
+| 実装 | `parseTrackLines / validateTrackLines` | 軌道端点と接続の保存値を検証する | [persistence.ts](../../../src/features/track/persistence.ts) |
 | テスト | パッケージの保存往復で間取り ID と施設の内容を維持する | 保存往復で施設と間取りの参照を維持する | [io.package-file.test.ts](../../../tests/UT/L1/io.package-file.test.ts) |
 | テスト | 製品版Workerで固定セーブの岡山城下を検証し全間取りへの入退場と別名保存を行う | 固定セーブの地域・間取りと別名保存を確認する | [editor.region-document.e2e.ts](../../../tests/ST/L5/desktop/editor.region-document.e2e.ts) |
 | テスト | 作品の通常読込は不正な形式番号と未対応の番号の組を拒否する | 通常読み込みで不正な番号と未対応の組を区別して拒否することを確認する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
+| テスト | 破損データと安全でないパスを拒否する | 壊れたZIPや不正なエントリ名の拒否を確認する | [io.package-zip.test.ts](../../../tests/UT/L1/io.package-zip.test.ts) |
+| テスト | JSONとして読めない間取りもマップ保存で元のバイト列を保持する | 未表示の間取りが不正な場合に元のバイト列を保持することを確認する | [io.package-file.test.ts](../../../tests/UT/L1/io.package-file.test.ts) |
+| テスト | 家具名索引の欠落は現行形式の必須条件違反として拒否する | 必須の家具名索引を欠いたデータの拒否を確認する | [io.package-file.test.ts](../../../tests/UT/L1/io.package-file.test.ts) |
+| テスト | 地域と複数階の間取りを分割して復元し、外観と参照を保つ | 地域・複数階の分割と、外観・参照の保存往復を確認する | [io.package-schema.test.ts](../../../tests/UT/L1/io.package-schema.test.ts) |
+| テスト | 作品のプリセット・形式・各階の建具の不正を拒否する | 必須ファイル、形式番号と全階の建具設定の異常を拒否することを確認する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
+| テスト | 製品アプリの地域・間取りで軌道描画とネイティブ保存・固定セーブの読込を行う | 地域・間取りの軌道の描画とパッケージ保存、固定セーブの読み込みを確認する | [editor.track-lines.e2e.ts](../../../tests/ST/L5/desktop/editor.track-lines.e2e.ts) |
+| テスト | smepkg拡張子・圧縮保存再読込・間取り保持・破損時の編集保持 | 圧縮保存と読み込みの往復、および破損ファイルを開いたときの編集状態の保持を確認する | [editor.region-document.package.spec.ts](../../../tests/ST/L5/browser/editor.region-document.package.spec.ts) |

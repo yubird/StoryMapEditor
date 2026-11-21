@@ -19,4 +19,9 @@ OSの「ファイル」から通常保存・別名保存・読み込みを行う
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
 | 実装 | Editor.loadFile | 作品を検証し、切替前に未保存の編集内容を確認する | [main.ts](../../../src/app/main.ts) |
+| 実装 | `Editor.openNative / Editor.openExternal` | ファイルダイアログとFinderからの読み込み要求を編集画面へ渡す | [main.ts](../../../src/app/main.ts) |
 | テスト | 作品を維持したまま開く選択を取り消し、作品を閉じる | 作品の選択取消と閉じる操作の保護を確認する | [ui.document-open.e2e.ts](../../../tests/ST/L4/desktop/ui.document-open.e2e.ts) |
+| テスト | OSメニューのファイル選択・取消と選択元への通常保存 | ネイティブのファイル選択を取り消せることと選択元への上書き保存を確認する | [ui.document-open.e2e.ts](../../../tests/ST/L4/desktop/ui.document-open.e2e.ts) |
+| テスト | Finderで開いた作品の編集中に別ファイルを指定しても未保存変更と保存先を守る | Finderで別ファイルを指定したときに未保存編集と保存先を保護することを確認する | [ui.document-open.e2e.ts](../../../tests/ST/L4/desktop/ui.document-open.e2e.ts) |
+| テスト | 未保存のワールドを閉じる際に取消と保存を選べる | 閉じる操作を取り消せることと保存して閉じられることを確認する | [ui.document-open.spec.ts](../../../tests/ST/L4/browser/ui.document-open.spec.ts) |
+| テスト | 読込中表示・Escape抑止・成功と破損と未保存取消後の復帰 | 読み込み中の操作抑止、および成功・破損・未保存編集の取消後の復帰を確認する | [ui.loading.spec.ts](../../../tests/ST/L4/browser/ui.loading.spec.ts) |

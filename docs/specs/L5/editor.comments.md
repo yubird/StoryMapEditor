@@ -25,4 +25,13 @@
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
 | 実装 | Editor.editLocalComment | 地域と間取りのコメントを編集する | [main.ts](../../../src/app/main.ts) |
+| 実装 | `normalizeCommentText / parseCommentData` | コメントの文字列を正規化し、所属と座標などの保存値を検証する | [model.ts](../../../src/features/comments/model.ts) |
+| 実装 | `CommentList / mountCommentList` | コメント一覧のウィンドウを開き、編集画面と一覧の状態を同期する | [list.ts](../../../src/features/comments/list.ts) |
 | テスト | 間取りの各階のコメント移動は階IDを変えず、2階削除時はその階だけ消える | コメントの位置と所属、削除後の保存を確認する | [editor.comments.spec.ts](../../../tests/ST/L5/browser/editor.comments.spec.ts) |
+| テスト | コメントの文字数はUnicode文字で数え、改行を正規化する | 文字数の数え方と改行の正規化を確認する | [model.comments.test.ts](../../../tests/UT/L3/model.comments.test.ts) |
+| テスト | コメント内容の変更だけが更新日時を変える | 内容編集で更新日時が変わり、位置移動では保持されることを確認する | [model.comments.test.ts](../../../tests/UT/L3/model.comments.test.ts) |
+| テスト | 任意層の飛ばし入力と任意層の後の必須設定を拒否する | Scenario層の入力順と必須・任意の制約を確認する | [model.comments.test.ts](../../../tests/UT/L3/model.comments.test.ts) |
+| テスト | 一覧の並べ替えは同じ親の中だけで順序を更新する | 一覧の並べ替えが同じ親の順序だけに影響することを確認する | [model.comments.test.ts](../../../tests/UT/L3/model.comments.test.ts) |
+| テスト | 地域と間取りで初回シナリオ構成・コメント保存・一覧ジャンプを行う | 3モードのコメントの所属、一覧からの位置移動と保存往復を確認する | [editor.comments.spec.ts](../../../tests/ST/L5/browser/editor.comments.spec.ts) |
+| テスト | コメント一覧でも検証失敗した地域と間取りへのジャンプを止める | 検証に失敗した地域・間取りへ一覧から移動できないことを確認する | [ui.comments.spec.ts](../../../tests/ST/L4/browser/ui.comments.spec.ts) |
+| テスト | 製品版のコメント一覧子ウィンドウを開いて更新する | 独立ウィンドウにコメント操作の結果が反映されることを確認する | [editor.comments.e2e.ts](../../../tests/ST/L5/desktop/editor.comments.e2e.ts) |

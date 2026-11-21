@@ -22,3 +22,9 @@
 | --- | --- | --- | --- |
 | 実装 | Editor.openWorkRegion / returnToWorld | ワールドと地域の間で編集状態を保持して移動する | [main.ts](../../../src/app/main.ts) |
 | テスト | ワールドの設定、広域制限、表示と破棄 | ワールドの作成・編集を確認する | [editor.world.spec.ts](../../../tests/ST/L5/browser/editor.world.spec.ts) |
+| テスト | 地域ポイントを選択して移動しUndoする | 地域ポイントの重複拒否と移動・Undoを確認する | [editor.world.spec.ts](../../../tests/ST/L5/browser/editor.world.spec.ts) |
+| テスト | 目印の配置・名称補足・ワールド色・移動・拡張・削除Undo | 目印の色、名称、移動、拡張への追従と削除Undoを確認する | [editor.world.spec.ts](../../../tests/ST/L5/browser/editor.world.spec.ts) |
+| テスト | 2049セルへの拡張は初回のみ明示承認を要求する | 通常上限を超える初回拡張では承認が必要であることを確認する | [editor.world.spec.ts](../../../tests/ST/L5/browser/editor.world.spec.ts) |
+| テスト | 間取りは主入口を表示し、地域へ戻るたびに元のズームとスクロールを復元する | 間取りの表示位置と、地域に戻ったときのズーム・スクロールの復元を確認する | [ui.mode-navigation.spec.ts](../../../tests/ST/L4/browser/ui.mode-navigation.spec.ts) |
+| テスト | 地域Aの編集保存後も未表示の地域Bと間取りを保持する | 編集中の地域を保存しても未表示の地域と間取りが保持されることを確認する | [editor.world.spec.ts](../../../tests/ST/L5/browser/editor.world.spec.ts) |
+| テスト | 間取りから戻る際のキャンセル・保存取消・保存失敗・破棄と再読込 | 保存や取消・失敗・破棄による間取りからの遷移と再読み込みを確認する | [editor.package-open.spec.ts](../../../tests/ST/L5/browser/editor.package-open.spec.ts) |

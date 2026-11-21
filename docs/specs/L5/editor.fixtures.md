@@ -67,4 +67,12 @@ Shift＋クリックで同じ種類の戸同士または窓同士を複数選択
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
 | 実装 | `FloorplanEditor.editFixture` | 配置済み建具の確認画面を開き、変更を適用する | [editor.ts](../../../src/modes/floorplan/editor.ts) |
+| 実装 | `FixturePresetEditor` | 建具プリセット一覧の選択・確認と変更を扱う | [editor.ts](../../../src/features/fixture-presets/editor.ts) |
 | テスト | 標準建具の配置・確認画面での変更・保存復元 | 標準建具の配置と設定変更を保存後に復元する | [editor.fixture-settings.e2e.ts](../../../tests/ST/L5/desktop/editor.fixture-settings.e2e.ts) |
+| テスト | 戸は壁・塀へ標準設置し確認画面からプリセットを適用する | 壁と塀への標準配置、および配置済み建具へのプリセット適用を確認する | [editor.fixture-settings.spec.ts](../../../tests/ST/L5/browser/editor.fixture-settings.spec.ts) |
+| テスト | 建具プリセットの開口と素材分割の制約 | 開口寸法と素材の分割条件が検証されることを確認する | [model.fixture-presets.test.ts](../../../tests/UT/L3/model.fixture-presets.test.ts) |
+| テスト | v7.0建具の不正な開口・状態と旧識別子を拒否する | 開口寸法や開閉状態の不正値と廃止済み識別子を拒否することを確認する | [model.fixture-settings.test.ts](../../../tests/UT/L3/model.fixture-settings.test.ts) |
+| テスト | 建具プリセット編集は保存失敗後も入力を保持する | プリセット保存失敗後も入力が残ることを確認する | [editor.fixture-preset-editor.spec.ts](../../../tests/ST/L5/browser/editor.fixture-preset-editor.spec.ts) |
+| テスト | 建具の正面図に開口と素材を表示する | 建具の正面図に開口と素材が表示されることを確認する | [ui.fixture-presets.preview.spec.ts](../../../tests/ST/L4/browser/ui.fixture-presets.preview.spec.ts) |
+| テスト | 壁・塀の通常ドラッグ移動・建具追従・交差取消・間隔制限・カット・素材選択・保存 | 壁の移動に建具が追従し、壁操作後も設定を保存できることを確認する | [editor.walls.spec.ts](../../../tests/ST/L5/browser/editor.walls.spec.ts) |
+| テスト | 戸の貼付と窓・柱のドラッグ複製を保存・Undoする | 戸のペーストと窓のドラッグ複製を保存してUndoできることを確認する | [editor.pillars.spec.ts](../../../tests/ST/L5/browser/editor.pillars.spec.ts) |

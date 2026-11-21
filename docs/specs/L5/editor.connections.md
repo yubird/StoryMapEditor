@@ -45,4 +45,10 @@ B1F〜5Fの隣接階を接続する。設置元は床材が必要で、部屋登
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
 | 実装 | `FloorplanEditor` | 階層接続の設置、ドラッグ移動と撤去を処理する | [editor.ts](../../../src/modes/floorplan/editor.ts) |
+| 実装 | `installLayout / removeLayout / validateLayouts` | 階層接続の配置と検証、撤去時の床の復元を扱う | [connection-layout.ts](../../../src/features/floorplan/connection-layout.ts) |
+| 実装 | `centeredConnectionOrigin` | ドラッグ開始位置から配置幅の中央を基準に設置位置を求める | [connection-placement.ts](../../../src/features/floorplan/connection-placement.ts) |
 | テスト | 新階段はドラッグで3m・分割始点・可変幅を決め出口床と通常移動を保存する | 可変幅と出口の床を持つ階段の配置・保存を確認する | [editor.connection-layout.spec.ts](../../../tests/ST/L5/browser/editor.connection-layout.spec.ts) |
+| テスト | 梯子は壁面ドラッグで設置し壁沿い移動と親壁削除の取消・階層確認・Undoに対応 | 親壁に付く梯子の設置、移動と親壁削除の取消・Undoを確認する | [editor.connection-layout.spec.ts](../../../tests/ST/L5/browser/editor.connection-layout.spec.ts) |
+| テスト | 長さ省略の階段を保持して階段の追加・保存・再読込ができる | 長さを持たない既存階段を保持し、新しい階段と一緒に保存・再読込できることを確認する | [editor.connection-layout.spec.ts](../../../tests/ST/L5/browser/editor.connection-layout.spec.ts) |
+| テスト | Commandドラッグで両階から接続移動・床保持・遮蔽物と他接続は警告取消・Undo／Redo | 両階からの移動、床の保持、競合時の取消とUndo／Redoを確認する | [editor.levels.spec.ts](../../../tests/ST/L5/browser/editor.levels.spec.ts) |
+| テスト | 階段と角の梯子は壁を覆わず配置範囲内に収まり画面・PNG・高DPIで一致する | 壁に接した接続を、画面・高DPI・PNGで同じ範囲内に描けることを確認する | [ui.connections.display.spec.ts](../../../tests/ST/L4/browser/ui.connections.display.spec.ts) |

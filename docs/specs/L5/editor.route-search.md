@@ -13,4 +13,6 @@ Escapeまたは右ペインの「ルート探索を解除」で選択ツール�
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
 | 実装 | `RegionRoute` | Workerで地域の道路を探索し、経路の長さをセル数で求める | [route.ts](../../../src/features/map/route.ts) |
+| 実装 | `findRegionRoute` | 指定順に経由点を通る道路経路を探索する | [route-path.ts](../../../src/features/map/route-path.ts) |
 | テスト | 道路ルートの距離・経由上限・到達不可・一時表示 | 経由地点の上限、到達不能時の案内、経路の一時表示を確認する | [editor.route-search.spec.ts](../../../tests/ST/L5/browser/editor.route-search.spec.ts) |
+| テスト | 道路の最短経路・順序付き経由・到達不可 | 最短経路と経由点の順序、到達できない場合の判定を確認する | [model.route-search.test.ts](../../../tests/UT/L3/model.route-search.test.ts) |

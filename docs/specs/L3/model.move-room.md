@@ -13,3 +13,6 @@
 | 実装 | roomGroupContents / placeRoomGroup | 部屋と付随要素を収集し、配置可能な場合は結果を返す | [room-group.ts](../../../src/features/floorplan/room-group.ts) |
 | テスト | 部屋群の通常移動と不正配置の原子性 | 不正な配置で元の間取りが維持されることを確認する | [model.move-room.test.ts](../../../tests/UT/L3/model.move-room.test.ts) |
 | テスト | 検証済みの作業ファイルを読み戻して部屋を移動する | L2から読み戻した間取りで部屋を移動し、作業ファイルの内容が保たれることを確認する | [model.move-room.test.ts](../../../tests/ST/L3/model.move-room.test.ts) |
+| テスト | 左右鏡面コピーは部屋群と付随情報を保持して再読込できる | 鏡面コピー後の部屋と付随要素を保存し、再読み込みできることを確認する | [model.move-room.test.ts](../../../tests/UT/L3/model.move-room.test.ts) |
+| テスト | 上下鏡面移動はIDを維持して元の内容を撤去する | 反転移動で部屋IDを維持し、元の位置から部屋を除くことを確認する | [model.move-room.test.ts](../../../tests/UT/L3/model.move-room.test.ts) |
+| テスト | 階段・梯子を含む部屋群の処理を拒否する | 階層接続を含む場合に操作を拒否することを確認する | [model.move-room.test.ts](../../../tests/UT/L3/model.move-room.test.ts) |

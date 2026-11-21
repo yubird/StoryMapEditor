@@ -33,4 +33,14 @@
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
 | 実装 | `applyPalette` | 選択したパレットIDと色を配置要素に適用する | [palette.ts](../../../src/features/palette/palette.ts) |
+| 実装 | `enclosedFill / blankFillBoundary` | 閉塞したセル集合を求め、空白地形では地形や軌道などを境界にする | [fill.ts](../../../src/features/brush/fill.ts) |
+| 実装 | `floorplanFill` | 間取りの壁・塀や描画対象に応じた塗りつぶし範囲を求める | [floorplan-fill.ts](../../../src/features/brush/floorplan-fill.ts) |
+| 実装 | `PaletteEditor` | モード別の一覧、確定・取消、セット入出力を扱う | [editor.ts](../../../src/features/palette/editor.ts) |
 | テスト | 地域・間取りで同じブラシの閉塞内を塗りつぶし、開放拒否とUndo／Redo | 閉塞範囲の塗りつぶしと開放範囲の拒否を確認する | [editor.fill-palette.spec.ts](../../../tests/ST/L5/browser/editor.fill-palette.spec.ts) |
+| テスト | パレットセットのエクスポート・警告・両モード仮インポート・取消・確定・Undo | パレットセットを両モードへ取り込み、取消・確定とUndoを確認する | [editor.fill-palette.spec.ts](../../../tests/ST/L5/browser/editor.fill-palette.spec.ts) |
+| テスト | パレット削除の影響調査中を表示し、5件以上は件数でまとめる | 色削除時の使用箇所調査と件数表示を確認する | [editor.fill-palette.spec.ts](../../../tests/ST/L5/browser/editor.fill-palette.spec.ts) |
+| テスト | 三つのモードで共通パレットを開き現在のタブだけ編集する | 現在モードのタブだけ編集できることを確認する | [ui.palette.spec.ts](../../../tests/ST/L4/browser/ui.palette.spec.ts) |
+| テスト | 作品用パレット編集は標準色込み40色で追加を止める | 標準色を含む登録数の上限を確認する | [editor.palette.spec.ts](../../../tests/ST/L5/browser/editor.palette.spec.ts) |
+| テスト | 共有の間取り色を削除して保存しても他地域の参照をUndoで戻せる | 共有色の削除を保存した後も他地域と未展開間取りの色参照をUndoで戻せることを確認する | [editor.palette.e2e.ts](../../../tests/ST/L5/desktop/editor.palette.e2e.ts) |
+| テスト | 名称範囲・施設・景観のShift複数選択と一括文字サイズ・パレット・削除・Undo | 異なる種類を複数選択し、一括の文字サイズ・色・削除とUndoを確認する | [editor.multi-selection.spec.ts](../../../tests/ST/L5/browser/editor.multi-selection.spec.ts) |
+| テスト | Shiftなしで施設・駅・家具・景観・名称範囲を1分割セル移動・Undo | 選択した配置要素や名称範囲の通常ドラッグが1分割セル刻みで動くことを確認する | [editor.movement-step.spec.ts](../../../tests/ST/L5/browser/editor.movement-step.spec.ts) |

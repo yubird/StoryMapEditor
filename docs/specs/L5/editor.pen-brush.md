@@ -18,4 +18,7 @@
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
 | 実装 | `BrushPenTool` | 制御点とハンドルの編集、閉合、確定・取消を処理する | [pen-tool.ts](../../../src/features/brush/pen-tool.ts) |
+| 実装 | `penHandle / flattenPen / penFootprint` | ハンドルの角度補正、曲線の展開、描画対象セルの算出を行う | [pen-path.ts](../../../src/features/brush/pen-path.ts) |
 | テスト | ペン曲線のハンドル・閉合・輪郭と内部・確定取消を両モードで操作 | 地域・間取りで開いたパスと閉じたパスを操作する | [editor.pen-brush.spec.ts](../../../tests/ST/L5/browser/editor.pen-brush.spec.ts) |
+| テスト | ペンの三次曲線・途切れない閉塞と偶奇塗り | 三次曲線の展開、閉じた輪郭と内側の塗りを確認する | [model.pen-brush.test.ts](../../../tests/UT/L3/model.pen-brush.test.ts) |
+| テスト | Shiftハンドルの45度刻みと長さ保持 | Shiftでハンドル角度を45度刻みにして長さを維持することを確認する | [model.pen-brush.test.ts](../../../tests/UT/L3/model.pen-brush.test.ts) |

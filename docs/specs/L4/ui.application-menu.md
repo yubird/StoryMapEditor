@@ -38,5 +38,11 @@ macOSパッケージに含めるElectronの言語データは日本語と英語�
 | --- | --- | --- | --- |
 | 実装 | showAboutPanel | 実行時のアプリ番号・対応形式を表示する | [about.ts](../../../src/desktop/about.ts) |
 | 実装 | openHelpPage | アプリ同梱の操作ガイドとライセンスを表示する | [help.ts](../../../src/desktop/help.ts) |
+| 実装 | `ToolTooltip` | ツールの操作名・補足をホバーやフォーカスで表示する | [tool-tooltip.ts](../../../src/components/tool-tooltip.ts) |
+| 実装 | `applyCommandState` | 編集・閲覧モードと処理中の状態に合わせてOSメニューを切り替える | [main.ts](../../../src/desktop/main.ts) |
 | テスト | Aboutのアプリ番号と対応データフォーマットは配布物・保存処理に一致する | About・配布物の番号と対応保存形式の一致を確認する | [ui.application-menu.e2e.ts](../../../tests/ST/L4/desktop/ui.application-menu.e2e.ts) |
 | テスト | 左上のファイル編集アイコン・吹き出し・共通ショートカット・パンくず改名 | 共通メニュー操作と画面コマンドを確認する | [ui.application-menu.spec.ts](../../../tests/ST/L4/browser/ui.application-menu.spec.ts) |
+| テスト | 製品版のヘルプ・ライセンス表示と同梱通知・編集復帰 | 同梱ヘルプの表示と、文書へ戻った際の編集メニュー復帰を確認する | [ui.application-menu.e2e.ts](../../../tests/ST/L4/desktop/ui.application-menu.e2e.ts) |
+| テスト | 配布物の言語データは日本語と英語に限定される | パッケージに日本語と英語の言語データだけが含まれることを確認する | [ui.application-menu.e2e.ts](../../../tests/ST/L4/desktop/ui.application-menu.e2e.ts) |
+| テスト | 表示メニューはOSに統一し隣接階透過と建物名表示を操作できる | ネイティブメニューで階層透過と建物名の表示を切り替えられることを確認する | [ui.application-menu.e2e.ts](../../../tests/ST/L4/desktop/ui.application-menu.e2e.ts) |
+| テスト | ツール吹き出しの全対象即時表示・SVGホバー・フェード・フォーカス・スクロール | アイコンのホバー・フォーカス・スクロールによる吹き出しの表示と解除を確認する | [ui.application-menu.spec.ts](../../../tests/ST/L4/browser/ui.application-menu.spec.ts) |

@@ -24,11 +24,17 @@
 
 地域マップの駅は出入り口がない状態で新規配置し、必要に応じてメインの出入り口を追加できる。地域の通常施設は従来どおりメインの出入り口を初期配置する。間取りの駅は出入り口情報を持たず、番号付き三角形も表示しない。既存データの間取りの駅に残る出入り口は読み込み時と保存時に除去する。敷地自体の出入り口は別の扱いとする。
 
-主な実装：`src/features/placed-assets/paste-preview.ts`、`name-history.ts`、`src/features/floorplan/editor.ts`、`src/features/persistence/serialization.ts`。
+主な実装：`src/features/placed-assets/paste-preview.ts`、`name-history.ts`、`src/modes/floorplan/editor.ts`、`src/features/persistence/serialization.ts`。
 
 ## 関連実装・テスト
 
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
 | 実装 | `FloorplanEditor` | 家具・景観・間取り駅の選択、形状変更と配置を処理する | [editor.ts](../../../src/modes/floorplan/editor.ts) |
+| 実装 | `objectPasteCandidate / objectPasteIssue` | ペーストの候補位置を調整し、配置できるか検証する | [paste-preview.ts](../../../src/features/placed-assets/paste-preview.ts) |
+| 実装 | `furnitureNames / normalizeFurnitureNames` | 配置済みの家具名を集約し、候補から不要な名称を除く | [name-history.ts](../../../src/features/placed-assets/name-history.ts) |
 | テスト | 家具・景観のサイズ名称色・名称タグ候補・縦書き・保存PNG・Undo／Redo | 家具・景観の名称、色、形状と保存・出力結果を確認する | [editor.objects.spec.ts](../../../tests/ST/L5/browser/editor.objects.spec.ts) |
+| テスト | 家具・景観の壁表面スナップ・相対名位置・小数原点のサイズと形状編集・保存と履歴 | 壁への吸着・原点と名称位置の座標・編集履歴を確認する | [editor.objects.spec.ts](../../../tests/ST/L5/browser/editor.objects.spec.ts) |
+| テスト | 家具と景観のペーストガイド・赤い障害物表示・Shift非依存と倍率スクロールの位置一致 | 倍率やスクロール後もガイドと配置位置が一致し、障害物が表示されることを確認する | [editor.objects.spec.ts](../../../tests/ST/L5/browser/editor.objects.spec.ts) |
+| テスト | 家具名は全階・全施設の使用名だけを保持し、保存時に重複と削除済み履歴を正規化する | 全階・全施設の実使用名から一覧を作り、重複と削除済み名称を除くことを確認する | [model.name-history.test.ts](../../../tests/UT/L3/model.name-history.test.ts) |
+| テスト | 間取り駅の出入り口は作成せず既存データも読込保存で除去する | 間取りの駅には出入り口を作成せず、保存と読み込みでも除かれることを確認する | [model.plan-station-entrances.test.ts](../../../tests/UT/L3/model.plan-station-entrances.test.ts) |

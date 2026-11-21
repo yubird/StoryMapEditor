@@ -25,6 +25,9 @@
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
 | 実装 | FloorplanEditor | 部屋群のプレビュー・確認・配置を処理する | [editor.ts](../../../src/modes/floorplan/editor.ts) |
+| 実装 | `adjacentRoomCopyLevels / copyRoomsToLevel` | 隣接階の候補を判定し同じ座標へコピーする | [room-level-copy.ts](../../../src/features/floorplan/room-level-copy.ts) |
 | テスト | 複数部屋の事前指定・鏡面コピー・プレビュー操作・取消・Undo・保存 | 鏡面プレビューと取消・保存を画面で検証する | [editor.move-room.spec.ts](../../../tests/ST/L5/browser/editor.move-room.spec.ts) |
 | テスト | 部屋群を隣の地上階の同じ位置へコピーし取消・Undo・保存できる | 隣接階でのコピー確定と階移動を画面で検証する | [editor.copy-room-between-levels.spec.ts](../../../tests/ST/L5/browser/editor.copy-room-between-levels.spec.ts) |
 | テスト | 閉塞部屋の移動・共有壁コピー・移動先マージ・取消と履歴 | 共有壁を扱う移動の確認・取消・履歴を検証する | [editor.move-room.wall-boundaries.spec.ts](../../../tests/ST/L5/browser/editor.move-room.wall-boundaries.spec.ts) |
+| テスト | Command＋Shiftドラッグは後から移動・コピーを選び鏡面を選べない | ショートカットではドラッグ後に移動・コピーを選ぶことを確認する | [editor.move-room.spec.ts](../../../tests/ST/L5/browser/editor.move-room.spec.ts) |
+| テスト | 階層コピー先の障害物を説明して選択を拒否する | 障害物がある候補階を理由付きで選択不可にすることを確認する | [editor.copy-room-between-levels.spec.ts](../../../tests/ST/L5/browser/editor.copy-room-between-levels.spec.ts) |
