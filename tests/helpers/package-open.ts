@@ -5,7 +5,7 @@ import { encodeFixture } from './package-codec.ts';
 import { enterRegionFromWorld } from './canvas.ts';
 import type { MapDocument } from '../../src/models/map.ts';
 
-export interface SaveState { outcome: 'save' | 'cancel' | 'fail'; contents: Uint8Array[] }
+export interface SaveState { outcome: 'save' | 'cancel' | 'fail'; contents: Uint8Array[]; pause?: boolean; release?: () => void }
 
 declare global { interface Window { packageSaveState?: SaveState; releasePackageRead?: () => void } }
 
@@ -15,7 +15,9 @@ export function installSaveStub(): void {
   /** 保存内容を保持し、指定された結果を返す。@param content 内容 @param filename 保存名 @param format 形式 @returns 保存結果 */
   async function saveFile(content: string | Uint8Array, filename: string, format: string): Promise<boolean> {
     void filename; if (format !== 'smepkg' || !(content instanceof Uint8Array)) throw new Error('作品パッケージのバイト列が必要です。');
-    const state = window.packageSaveState!; if (state.outcome === 'fail') throw new Error('テスト用の保存失敗');
+    const state = window.packageSaveState!;
+    if (state.pause) await new Promise<void>(/** IPCの応答をテストから制御する。@param resolve 保存再開 @returns なし */ resolve => { state.release = resolve; });
+    if (state.outcome === 'fail') throw new Error('テスト用の保存失敗');
     if (state.outcome === 'cancel') return false; state.contents.push(content); return true;
   }
   /** ファイル選択の通知を受ける。@param なし @returns 完了 */
@@ -39,12 +41,12 @@ export function installSaveStub(): void {
   window.desktop = { saveFile, setProjectFile, setReadOnly, chooseProjectFile, acceptProjectPath, reloadProjectFile, setCommandState, onAction, onExternalOpen, takeExternalFile };
 }
 
-/** 試験用作品パッケージを開き、保存結果の制御と地域画面への遷移を準備する。@param page 画面 @param doc 地域文書 @returns 完了 */
-export async function openPackage(page: Page, doc: MapDocument): Promise<void> {
+/** 試験用作品パッケージを開き、保存結果の制御と地域画面への遷移を準備する。@param page 画面 @param doc 地域文書 @param enter 地域まで入るか @returns 完了 */
+export async function openPackage(page: Page, doc: MapDocument, enter = true): Promise<void> {
   const bytes = encodeFixture(JSON.stringify(doc));
   await page.goto('/'); await page.evaluate(installSaveStub);
   await page.locator('#file').setInputFiles({ name: 'test.smepkg', mimeType: 'application/x-smepkg', buffer: bytes });
-  await enterRegionFromWorld(page);
+  if (enter) await enterRegionFromWorld(page);
 }
 
 /** v6.0作品パッケージ内の全エントリを展開して編集用に返す。@param bytes 作品パッケージバイト列 @returns パスとバイト列の対応、地域ID、間取りID */

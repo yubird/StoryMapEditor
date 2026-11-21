@@ -188,7 +188,12 @@ async function nativeWorkflow(): Promise<void> {
       /** ペイン文字が選択されていないか確認する。@param なし @returns 選択文字 */
       () => window.getSelection()?.toString()
     )).toBe(''); await page.keyboard.press('Escape');
-    await application.evaluate(cancelSave); await page.getByRole('button', { name: '保存', exact: true }).click(); await expect(page.locator('#map-name')).toContainText('•');
+    await application.evaluate(cancelSave); await page.getByRole('button', { name: '保存', exact: true }).click();
+    await expect(page.locator('#loading-dialog')).toBeHidden();
+    await expect(page.locator('#map-name')).toContainText('•');
+    /** 取消後にネイティブの保存操作が復帰したか確認する。@param なし @returns 保存できるか */
+    async function saveEnabled(): Promise<boolean> { return (await application.evaluate(menuStatus)).save; }
+    await expect.poll(saveEnabled).toBe(true);
     const directory = await mkdtemp(join(tmpdir(), 'storymap-editor-')), path = join(directory, 'native.smepkg');
     await application.evaluate(approveSave, path); await application.evaluate(invokeMenu, 'save'); await expect(page.locator('#status')).toContainText('保存ファイルを書き出しました');
     const bytes = await readFile(path); expect([...bytes.subarray(0, 2)]).toEqual([80, 75]); const doc = JSON.parse(decodeFixture(bytes).toString('utf8'));  expect(Object.keys(doc.paint)).toHaveLength(16); await expect(page.locator('#map-name')).not.toContainText('•');
