@@ -92,10 +92,10 @@ function dispatchExternal(): void {
   externalTarget = id; activateDocumentWindow(id); documentWindows.get(id)?.webContents.send('external-open');
 }
 /** 指定ファイルを読み、検証成功時だけ保存先にできるようにする。@param event 要求元 @returns ファイル内容またはエラー */
-async function takeExternal(event: Electron.IpcMainInvokeEvent): Promise<{name:string;content:string;path:string} | {error:string}> {
+async function takeExternal(event: Electron.IpcMainInvokeEvent): Promise<{name:string;content:Uint8Array;path:string} | {error:string}> {
   if (externalTarget !== event.sender.id || event.senderFrame !== event.sender.mainFrame || !event.senderFrame?.url.startsWith('file:')) throw new Error('ファイルの要求元が不正です。');
   const path = externalPath; if (!path) throw new Error('指定ファイルがありません。');
-  try { const info = await stat(path); if (!path.toLowerCase().endsWith('.smepkg') || !info.isFile() || info.size > 150 * 1024 * 1024) throw new Error('ファイルのサイズまたは種類が不正です。'); const content = await readFile(path); if (content.length > 150 * 1024 * 1024) throw new Error('ファイルのサイズが上限を超えています。'); selectedPaths.set(event.sender.id, path); return {name:basename(path),content:content.toString('base64'),path}; }
+  try { const info = await stat(path); if (!path.toLowerCase().endsWith('.smepkg') || !info.isFile() || info.size > 150 * 1024 * 1024) throw new Error('ファイルのサイズまたは種類が不正です。'); const content = await readFile(path); if (content.length > 150 * 1024 * 1024) throw new Error('ファイルのサイズが上限を超えています。'); selectedPaths.set(event.sender.id, path); return {name:basename(path),content:new Uint8Array(content.buffer,content.byteOffset,content.byteLength),path}; }
   catch { return {error:'ファイルを開けませんでした。ファイルの状態とアクセス権を確認してください。'}; }
 }
 /** 外部要求の完了を受けて次の要求へ進む。@param event 要求元 @returns なし */
@@ -145,11 +145,14 @@ function confirmClose(event: Electron.Event): void {
   if (result === 1) event.preventDefault(); else quitting = false;
 }
 /** ネイティブ保存ダイアログで選んだファイルへ保存する。@param event 要求元 @param payload 内容と保存名 @returns 保存結果 */
-async function saveFile(event: Electron.IpcMainInvokeEvent, payload: { content: string; filename: string; format: 'smepkg' | 'png' | 'zip' | 'smepalette'; project?: 'save' | 'save-as' }): Promise<boolean> {
+async function saveFile(event: Electron.IpcMainInvokeEvent, payload: { content: string | Uint8Array; filename: string; format: 'smepkg' | 'png' | 'zip' | 'smepalette'; project?: 'save' | 'save-as' }): Promise<boolean> {
   const window = BrowserWindow.fromWebContents(event.sender);
   if (!window || event.senderFrame !== event.sender.mainFrame || !event.senderFrame?.url.startsWith('file:')) throw new Error('保存の要求元が不正です。');
   if ((viewerWindows.has(event.sender.id) || readOnlyWindows.has(event.sender.id))) throw new Error('閲覧専用ウィンドウからは保存できません。');
-  if (!payload || typeof payload.content !== 'string' || typeof payload.filename !== 'string' || payload.content.length > 150 * 1024 * 1024 || !['smepkg', 'png', 'zip', 'smepalette'].includes(payload.format)) throw new Error('保存内容が不正です。');
+  const isBinary = payload?.content instanceof Uint8Array;
+  if (!payload || (!isBinary && typeof payload.content !== 'string') || typeof payload.filename !== 'string' || !['smepkg', 'png', 'zip', 'smepalette'].includes(payload.format)) throw new Error('保存内容が不正です。');
+  const data = isBinary ? Buffer.from((payload.content as Uint8Array).buffer, (payload.content as Uint8Array).byteOffset, (payload.content as Uint8Array).byteLength) : Buffer.from(payload.content as string, 'base64');
+  if (data.byteLength > 150 * 1024 * 1024) throw new Error('保存内容が不正です。');
   const current = projectPaths.get(event.sender.id);
   const document = payload.format === 'smepkg';
   let path = document && payload.project === 'save' && current?.toLowerCase().endsWith(`.${payload.format}`) ? current : undefined;
@@ -159,7 +162,7 @@ async function saveFile(event: Electron.IpcMainInvokeEvent, payload: { content: 
     path = result.filePath;
   }
   const temporary = join(dirname(path), `.${basename(path)}.${randomUUID()}.tmp`);
-  try { await writeFile(temporary, Buffer.from(payload.content, 'base64'), { flag: 'wx' }); await rename(temporary, path); }
+  try { await writeFile(temporary, data, { flag: 'wx' }); await rename(temporary, path); }
   finally { try { await unlink(temporary); } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; } }
   if (document && payload.project) projectPaths.set(event.sender.id, path);
   return true;
@@ -173,24 +176,24 @@ function setProjectFile(event: Electron.IpcMainInvokeEvent, path: string | null)
   return projectPaths.has(event.sender.id);
 }
 /** 閲覧中の登録済みファイルだけを選択画面なしで読み直す。@param event 要求元 @returns 最新内容または利用者向けの読み取りエラー */
-async function reloadProjectFile(event: Electron.IpcMainInvokeEvent): Promise<{ name: string; content: string } | { error: string }> {
+async function reloadProjectFile(event: Electron.IpcMainInvokeEvent): Promise<{ name: string; content: Uint8Array } | { error: string }> {
   if (!documentWindows.has(event.sender.id) || event.senderFrame !== event.sender.mainFrame || !event.senderFrame?.url.startsWith('file:') || !(viewerWindows.has(event.sender.id) || readOnlyWindows.has(event.sender.id))) throw new Error('閲覧専用ウィンドウからのみ再読み込みできます。');
   const path = projectPaths.get(event.sender.id); if (!path) throw new Error('再読み込みするファイルがありません。');
   try {
     const info = await stat(path); if (!info.isFile() || info.size > 150 * 1024 * 1024) return { error: 'ファイルのサイズまたは種類が不正です。' };
     const content = await readFile(path); if (content.length > 150 * 1024 * 1024) return { error: 'ファイルのサイズが上限を超えています。' };
-    return { name: basename(path), content: content.toString('base64') };
+    return { name: basename(path), content: new Uint8Array(content.buffer, content.byteOffset, content.byteLength) };
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
     return { error: code === 'ENOENT' ? '再読み込み元のファイルが見つかりません。移動・削除されていないか確認してください。' : code === 'EACCES' || code === 'EPERM' ? '再読み込み元のファイルを開く権限がありません。アクセス権を確認してください。' : 'ファイルを再読み込みできませんでした。元ファイルの状態を確認してください。' };
   }
 }
 /** OSのファイル選択を開き、選ばれたデータを画面へ渡す。@param event 要求元 @returns ファイル内容とパス、取消時はnull */
-async function chooseProjectFile(event:Electron.IpcMainInvokeEvent):Promise<{name:string;content:string;path:string}|null>{
+async function chooseProjectFile(event:Electron.IpcMainInvokeEvent):Promise<{name:string;content:Uint8Array;path:string}|null>{
   const window=BrowserWindow.fromWebContents(event.sender);if(!window||event.senderFrame!==event.sender.mainFrame||!event.senderFrame?.url.startsWith('file:'))throw new Error('ファイルの要求元が不正です。');
   selectedPaths.delete(event.sender.id);const current = projectPaths.get(event.sender.id); const result=await dialog.showOpenDialog(window,{title:'マップを開く',defaultPath: current ? dirname(current) : undefined,properties:['openFile'],filters:[{name:'StoryMapEditorデータ',extensions:['smepkg']}]});
   if(result.canceled||!result.filePaths[0])return null;const path=result.filePaths[0],info=await stat(path);if(!info.isFile()||info.size>150*1024*1024)throw new Error('ファイルのサイズまたは種類が不正です。');
-  const content=await readFile(path);selectedPaths.set(event.sender.id,path);return{name:basename(path),content:content.toString('base64'),path};
+  const content=await readFile(path);selectedPaths.set(event.sender.id,path);return{name:basename(path),content:new Uint8Array(content.buffer,content.byteOffset,content.byteLength),path};
 }
 /** 選択済みのファイルを読み込み成功後に保存先として登録する。@param event 要求元 @param path 選択したパス @returns なし */
 function acceptProjectPath(event:Electron.IpcMainInvokeEvent,path:unknown):void {

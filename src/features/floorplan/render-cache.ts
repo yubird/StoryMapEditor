@@ -1,5 +1,5 @@
 import { CANVAS_METRICS } from '../canvas/metrics.ts';
-import { retainImage, touchImage, forgetImage } from '../canvas/image-budget.ts';
+import { retainImage, touchImage, forgetImage, releaseCanvasSurface } from '../canvas/image-budget.ts';
 import { requestRaster } from '../canvas/raster.ts';
 import type { Bounds, Cell, CellKey } from '../../models/map.ts';
 import { bounds, cell, key, position } from '../../utils/grid.ts';
@@ -172,5 +172,5 @@ export function drawPlanTerrain(ctx: CanvasRenderingContext2D, plan: Floorplan, 
 function rememberImage(image: Image): void {
   images.add(image); retainImage(image, image.bytes, dispose);
   /** 所属と転送画像を解放する。@param なし @returns なし */
-  function dispose(): void { images.delete(image); image.variants.delete(image.key); if (image.canvas instanceof ImageBitmap) image.canvas.close(); }
+  function dispose(): void { images.delete(image); image.variants.delete(image.key); releaseCanvasSurface(image.canvas); }
 }

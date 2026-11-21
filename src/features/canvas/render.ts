@@ -3,7 +3,7 @@ import { drawTrackLines } from '../track/render.ts';
 import { CANVAS_METRICS, scaledPixels, entranceMetrics, directionMetrics, gridPixels, subtitleStroke } from './metrics.ts';
 import { drawDirectionName } from '../directions/appearance.ts';
 import { SUBTITLE_SCALE } from '../labels/defaults.ts';
-import { retainImage, touchImage, forgetImage } from './image-budget.ts';
+import { retainImage, touchImage, forgetImage, clearImageBudget, releaseCanvasSurface } from './image-budget.ts';
 import { requestRaster } from './raster.ts';
 import { drawStairs, drawTracks } from './terrain-paint.ts';
 export { drawStairs, drawTracks } from './terrain-paint.ts';
@@ -153,7 +153,7 @@ export function drawPlacedLabels(ctx: CanvasRenderingContext2D, doc: Pick<Landsc
   for (const facility of doc.facilities) drawEntrances(ctx, facility, doc, scale, ox, oy);
 }
 
-interface BlockImage { canvas: HTMLCanvasElement | ImageBitmap; pixels: number; variants: Map<number, BlockImage> }
+interface BlockImage { canvas: HTMLCanvasElement | ImageBitmap; pixels: number; variants: Map<number, BlockImage>; reused?: boolean }
 /** 地域・間取り共通の256MiB予算で保持する倍率別画像。 */
 const blockImages = new WeakMap<MapBlock, { revision: number; variants: Map<number, BlockImage>; pending: Map<number, object> }>();
 
@@ -163,9 +163,19 @@ interface OverviewImage {
   paint: MapDrawing['paint']; tracks: MapDrawing['tracks']; stairs: MapDrawing['stairs'];
 }
 /** 文書ごとの縮小画像。最大2048²画素（16MiB）で、文書解放時に破棄する。 */
-const overviews = new WeakMap<MapDrawing, OverviewImage>();
+let overviews = new WeakMap<MapDrawing, OverviewImage>();
 /** 間取りだけの変更で地域のブロック・概観画像を引き継ぐ。@param before 変更前 @param after 変更後 @returns 引き継げるか */
 export function reuseMapRendering(before: MapDrawing, after: MapDrawing): boolean { if (!reuseMapBlocks(before,after)) return false; const overview = overviews.get(before); if (overview) overviews.set(after,overview); return true; }
+/** 地域・作品から抜ける際に保持中の描画画像と概観キャッシュを解放する。@param doc 対象文書 @returns なし */
+export function invalidateMapRendering(doc?: MapDrawing): void {
+  if (doc) {
+    const overview = overviews.get(doc);
+    if (overview) { releaseCanvasSurface(overview.canvas); overviews.delete(doc); }
+  } else {
+    overviews = new WeakMap();
+  }
+  clearImageBudget();
+}
 /** 低倍率では地形と施設の外接矩形を一枚の画像へまとめ、パンとズームで再利用する。@param ctx 描画先 @param doc 文書 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @returns なし */
 function drawOverview(ctx: CanvasRenderingContext2D, doc: MapDrawing, scale: number, ox: number, oy: number): void {
   const index = mapBlocks(doc); index.sync();
@@ -216,7 +226,8 @@ function drawMapBlock(ctx: CanvasRenderingContext2D, block: MapBlock, division: 
     if (previous) for (const [value, revision] of block.changes) if (revision > group.revision) changed.push(value);
     // 現在倍率の画像は品質を落とさず変更セルだけ補修し、他倍率は次回生成する。
     const patched = previous && changed.length ? patchBlockImage(block, division, size, previous, changed) : undefined;
-    for (const old of group.variants.values()) forgetImage(old); group.variants.clear(); group.pending.clear(); group.revision = block.revision;
+    for (const old of group.variants.values()) { if (patched && old.canvas === patched.canvas) old.reused = true; forgetImage(old); }
+    group.variants.clear(); group.pending.clear(); group.revision = block.revision;
     if (patched) { group.variants.set(pixels, patched); rememberBlock(patched); }
   }
   let image = group.variants.get(pixels);
@@ -246,7 +257,7 @@ function drawMapBlock(ctx: CanvasRenderingContext2D, block: MapBlock, division: 
 function rememberBlock(image: BlockImage): void {
   retainImage(image, image.pixels ** 2 * 4, dispose);
   /** 所属と転送画像を解放する。@param なし @returns なし */
-  function dispose(): void { image.variants.delete(image.pixels); if (image.canvas instanceof ImageBitmap) image.canvas.close(); }
+  function dispose(): void { image.variants.delete(image.pixels); if (!image.reused) releaseCanvasSurface(image.canvas); }
 }
 /** 指定解像度の画像を生成する。初回の仮画像と同期PNGに共用する。@param block ブロック @param division 分割数 @param size ブロック辺長 @param pixels 解像度 @param variants 所属先 @returns 画像 */
 function createBlockImage(block: MapBlock, division: Division, size: number, pixels: number, variants: Map<number, BlockImage>): BlockImage {

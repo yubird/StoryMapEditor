@@ -92,7 +92,7 @@ import { addEdge, addFacility, connectedPaint, createDocument, facilityCells, re
 import type { PaletteReferenceChange } from '../features/palette/history-references.ts';
 import type { HistoryDirection, WorkEdit, WorkPosition } from '../features/history/work-history.ts';
 import { History, restore } from '../features/history/history.ts';
-import { drawDocument, drawRulers, outline, reuseMapRendering } from '../features/canvas/render.ts';
+import { drawDocument, drawRulers, invalidateMapRendering, outline, reuseMapRendering } from '../features/canvas/render.ts';
 import { PackageStore } from '../features/persistence/package-store.ts';
 import type { PreparedRegion } from '../features/persistence/prepared-work.ts';
 import { encodePackage, loadPackageFloorplan, packageFloorplanIds, packageMapDocument, unloadPackageFloorplan } from '../features/persistence/package-file.ts';
@@ -104,6 +104,13 @@ import { drawNorth, NORTH_DIRECTIONS } from '../features/map/orientation.ts';
 
 /** 必須の画面要素を取得する。@param selector CSSセレクタ @returns 要素 */
 function element<T extends HTMLElement>(selector: string): T { const result = document.querySelector<T>(selector); if (!result) throw new Error(`画面要素がありません: ${selector}`); return result; }
+/** IPCから受け取ったバイナリまたはBase64文字列をバイト列へ変換する。@param value 受信データ @returns バイト列 */
+function decodeBinary(value: string | Uint8Array): Uint8Array<ArrayBuffer> {
+  if (value instanceof Uint8Array) return value.buffer instanceof ArrayBuffer ? value as Uint8Array<ArrayBuffer> : new Uint8Array(value);
+  const raw = atob(value), bytes = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+  return bytes;
+}
 
 document.querySelector('#app')!.innerHTML = `
 <div class="shell">
@@ -266,8 +273,8 @@ class Editor {
     this.choosingNativeFile = true; this.syncCommandState();
     try {
       const selected = await window.desktop!.takeExternalFile(); if ('error' in selected) { this.message(selected.error, true); return; }
-      const raw = atob(selected.content), bytes = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
-      this.pendingOpenReadOnly = false; await this.loadFile(new File([bytes], selected.name, {type:'application/x-smepkg'}), selected.path);
+      const bytes = decodeBinary(selected.content);
+      this.pendingOpenReadOnly = false; await this.loadFile(new Blob([bytes], { type: 'application/x-smepkg' }), selected.path, selected.name);
     } catch (error) { this.message(error instanceof Error ? error.message : 'ファイルを開けませんでした。', true); }
     finally { this.choosingNativeFile = false; this.syncCommandState(); }
   }
@@ -571,7 +578,7 @@ class Editor {
     }
     if (action === 'rename' && !this.floorplan.plan()) {
       const values = await this.dialog.open('マップ名', [{ id: 'name', label: '名前', value: this.doc.name }]);
-      if (values) { const before = structuredClone(this.doc); this.doc.name = values.name; this.commit(before); }
+      if (values) { const before = editSnapshot(this.doc); this.doc.name = values.name; this.commit(before); }
     }
   }
   /** 選択した家具・景観・施設・駅・柱をコピー対象として取得する。@param なし @returns 対象 */
@@ -774,14 +781,14 @@ class Editor {
     if ((this.floorplan.plan() ? this.floorplan.tool : this.tool) !== 'select') return false;
     this.selectedComment = selected?.commentId ?? null;
     if (!selected) return false;
-    this.selection = null; this.floorplan.selection = null; this.commentDrag = { before: structuredClone(this.doc), id: selected.commentId }; this.canvas.setPointerCapture(event.pointerId); this.update(); return true;
+    this.selection = null; this.floorplan.selection = null; this.commentDrag = { before: editSnapshot(this.doc, this.floorplan.activeId ?? undefined), id: selected.commentId }; this.canvas.setPointerCapture(event.pointerId); this.update(); return true;
   }
   /** 地域または間取りのコメントを編集する。@param at 新規のセル、省略時は選択対象 @returns 完了 */
   private async editLocalComment(at?: Cell): Promise<void> {
     const work = this.doc.workComments; if (!work) return;
     const original = at ? undefined : work.data.comments.find(/** 編集対象を探す。@param item コメント @returns 一致か */ item => item.commentId === this.selectedComment);
     const input = await commentDialog(this.dialog, work.layers, work.data, original); if (!input) return;
-    const before = structuredClone(this.doc), plan = this.floorplan.plan(), facility = this.floorplan.facility();
+    const before = editSnapshot(this.doc, this.floorplan.activeId ?? undefined), plan = this.floorplan.plan(), facility = this.floorplan.facility();
     if (plan && facility && !facility.floorplanId) facility.floorplanId = crypto.randomUUID();
     const result = applyComment(work.data, input, original ?? { commentTarget: plan ? 'floorplan' : 'region', regionId: work.regionId, ...(plan ? { floorplanId: facility!.floorplanId, floorId: floorNumber(plan) } : {}), position: point(at!.x, at!.y, (plan ?? this.doc).division) }, original);
     this.selectedComment = result.commentId; this.commit(before);
@@ -966,7 +973,7 @@ class Editor {
   private northChange(event: Event): void {
     if (!this.created || this.floorplan.plan()) return;
     const north = (event.target as HTMLSelectElement).value as Edge; if (north === this.doc.north) return;
-    const before = structuredClone(this.doc); this.doc.north = north; this.commit(before);
+    const before = editSnapshot(this.doc); this.doc.north = north; this.commit(before);
     this.message(`北の向きを${NORTH_DIRECTIONS[north].name}に設定しました。`);
   }
   /** 通常ブラシの分割サイズを切り替える。@param event スライダー入力 @returns なし */
@@ -1316,13 +1323,13 @@ class Editor {
         const work = this.doc.workComments;
         if (this.readOnly) { showScenario(work.layers); return; }
         const layers = await scenarioDialog(this.dialog, work.layers, this.message.bind(this), work.data);
-        if (layers) { const before = structuredClone(this.doc); work.layers = layers; trimScenarioItems(work.data, layers.length); this.commit(before); }
+        if (layers) { const before = editSnapshot(this.doc, this.floorplan.activeId ?? undefined); work.layers = layers; trimScenarioItems(work.data, layers.length); this.commit(before); }
         return;
       }
       if (button.dataset.action === 'comments-list') { this.openCommentList(); return; }
-      if (button.dataset.action === 'comment-tool') { if (!this.doc.workComments) return; if (!this.doc.workComments.layers.length) { const layers = await scenarioDialog(this.dialog, [], this.message.bind(this)); if (!layers) return; const before = structuredClone(this.doc); this.doc.workComments.layers = layers; this.commit(before); } this.commentTool = true; this.selectedComment = null; this.measuring = false; this.editingFacility = null; this.editingLabel = null; this.nameCells.clear(); this.floorplan.editingObject = null; this.floorplan.editingStation = null; this.floorplan.editingFloor = null; this.trackEditor.reset(); this.tunnelEditor.reset(); this.update(); return; }
+      if (button.dataset.action === 'comment-tool') { if (!this.doc.workComments) return; if (!this.doc.workComments.layers.length) { const layers = await scenarioDialog(this.dialog, [], this.message.bind(this)); if (!layers) return; const before = editSnapshot(this.doc, this.floorplan.activeId ?? undefined); this.doc.workComments.layers = layers; this.commit(before); } this.commentTool = true; this.selectedComment = null; this.measuring = false; this.editingFacility = null; this.editingLabel = null; this.nameCells.clear(); this.floorplan.editingObject = null; this.floorplan.editingStation = null; this.floorplan.editingFloor = null; this.trackEditor.reset(); this.tunnelEditor.reset(); this.update(); return; }
       if (button.dataset.action === 'comment-edit') { await this.editLocalComment(); return; }
-      if (button.dataset.action === 'comment-delete') { const before = structuredClone(this.doc); this.doc.workComments!.data.comments = this.doc.workComments!.data.comments.filter(/** 選択外を残す。@param item コメント @returns 残すか */ item => item.commentId !== this.selectedComment); this.selectedComment = null; this.commit(before); return; }
+      if (button.dataset.action === 'comment-delete') { const before = editSnapshot(this.doc, this.floorplan.activeId ?? undefined); this.doc.workComments!.data.comments = this.doc.workComments!.data.comments.filter(/** 選択外を残す。@param item コメント @returns 残すか */ item => item.commentId !== this.selectedComment); this.selectedComment = null; this.commit(before); return; }
       if (button.dataset.tool || button.dataset.planTool || button.dataset.action === 'map-back' || button.dataset.action === 'floorplan' || button.dataset.action?.startsWith('plan-level-')) { this.commentTool = false; this.selectedComment = null; }
       if (button.dataset.action === 'world-back') { await this.returnToWorld(); return; }
       if(this.readOnly){const action=button.dataset.action,tool=button.dataset.tool,planTool=button.dataset.planTool;if(!(action==='new'||action==='open'||action==='open-readonly'||action==='reload'||action==='measure'||action==='map-back'||action==='floorplan'||action==='plan-fixture-confirm'||action==='zoom-in'||action==='zoom-out'||action==='zoom-fit'||action==='route-waypoint'||action==='route-clear'||action==='palette'||action==='fixture-presets'||action?.startsWith('plan-level-')||tool==='select'||tool==='route'||planTool==='select'))return;}
@@ -1364,7 +1371,7 @@ class Editor {
       if (action === 'finish-range') { const id = this.editingLabel; this.editingLabel = null; this.nameCells.clear(); this.selection = id ? { kind: 'label', id } : null; this.tool = 'select'; this.update(); }
       if (action === 'clear-range') { this.editingLabel = null; this.nameCells.clear(); this.update(); }
       if (action === 'name-to-facility' && this.selection?.kind === 'label') {
-        const before = structuredClone(this.doc), facility = convertNameRangeToFacility(this.doc, this.selection.id);
+        const before = editSnapshot(this.doc), facility = convertNameRangeToFacility(this.doc, this.selection.id);
         this.nameCells.clear(); this.editingLabel = null; this.editingFacility = null; this.tool = 'select'; this.selection = { kind: 'facility', id: facility.id }; this.commit(before); return;
       }
       if (action === 'terrain-to-name') { await this.makeName(true); return; }
@@ -1372,12 +1379,12 @@ class Editor {
       if (action === 'delete') await this.removeSelected();
       if (action === 'direction-name' || action === 'direction-font') await this.editSelectedDirection(action);
       if (action === 'object-name' || action === 'font') await this.editObject(action);
-      if (action === 'color') { const object = this.selected(); if (object && 'appeared' in object) { const before = structuredClone(this.doc); object.appeared = !object.appeared; this.commit(before); } }
+      if (action === 'color') { const object = this.selected(); if (object && 'appeared' in object) { const before = editSnapshot(this.doc, undefined, object.id); object.appeared = !object.appeared; this.commit(before); } }
       if (action === 'shape') await this.beginShape();
       if (action === 'finish-shape') { this.editingFacility = null; this.update(); }
       if (action === 'add-entrance' || action?.startsWith('remove-entrance:')) {
         const object = this.selected(); if (object && 'origin' in object) {
-          const before = structuredClone(this.doc);
+          const before = editSnapshot(this.doc, undefined, object.id);
           if (action === 'add-entrance') addEntrance(object, this.doc.division); else object.entrances.splice(Number(action!.split(':')[1]), 1);
           this.commit(before);
         }
@@ -1397,6 +1404,7 @@ class Editor {
     this.worldEditor?.dispose(); this.worldEditor = null; this.workRegion = null; this.preparedFloorplans = undefined;
     this.route.clear(); this.tunnelEditor.reset(); this.floorplan.close(); this.floorplan.activeId = null;
     this.packageStore = null; this.packageIds.clear(); this.packageSources.clear(); this.refreshPackageValidation();
+    invalidateMapRendering(this.doc);
     this.doc = createDocument(); this.created = false; this.dirty = false; this.modeBaseline = null; this.mapView = null;
     this.history.clear(); this.selection = null; this.nameCells.clear(); this.editingLabel = null; this.editingFacility = null; this.update();
     this.lineBrush.cancel(); this.worldActive = true; document.title = `${world.name} — StoryMapEditor`;
@@ -1412,6 +1420,7 @@ class Editor {
       if (!values || values.choice === '保存して閉じる' && !await this.save()) return;
     }
     this.route.clear(); this.floorplan.close(); this.floorplan.activeId = null; this.history.clear(); this.preparedFloorplans = undefined; this.packageStore = null; this.packageSources.clear(); this.packageIds.clear(); this.refreshPackageValidation();
+    invalidateMapRendering(this.doc);
     this.doc = createDocument(); this.created = false; this.dirty = false; this.workRegion = null; this.worldEditor.dispose(); this.closeWorld();
   }
   /** 作品内の地域を通常の編集画面へ読み込む。@param id 地域ID @param prepareSource 作品の保存元を準備する処理 @param worldName 作品名 @param verified 検証済み間取りID @param prepared 確定済み編集モデル @returns 完了 */
@@ -1477,6 +1486,7 @@ class Editor {
       }
       if (prepare) await prepare();
       this.route.clear(); this.floorplan.close(); this.floorplan.activeId = null; this.history.clear(); this.preparedFloorplans = undefined; this.packageStore = null; this.packageSources.clear(); this.packageIds.clear(); this.refreshPackageValidation();
+      invalidateMapRendering(this.doc);
       this.doc = createDocument(); this.created = false; this.dirty = false; this.workRegion = null; this.worldActive = true; this.worldEditor.resume();
     } finally { this.switchingMode = false; this.syncCommandState(); }
   }
@@ -1555,7 +1565,7 @@ class Editor {
   private async exportPNG(): Promise<void> {
     const plan = this.floorplan.plan(), filename = `${this.doc.name}${plan ? `-${this.floorplan.facility()!.name}-${plan.level}` : ''}.png`; if (plan) {
       const canvas = document.createElement('canvas'), footer = CANVAS_METRICS.export.footerPx, scale = exportScale(plan.cols, plan.rows), height = Math.round(plan.rows * scale); canvas.width = Math.round(plan.cols * scale); canvas.height = height + footer;
-      const ctx = canvas.getContext('2d')!; drawFloorplan(ctx, plan, scale, 0, 0, false, undefined, undefined, undefined, false, this.floorplan.connections()); ctx.fillStyle = '#fffef9'; ctx.fillRect(0, height, canvas.width, footer); drawNorth(ctx, this.doc.north, 16, height + footer / 2); canvas.toBlob(this.pngReady.bind(this, filename), 'image/png'); return;
+      const ctx = canvas.getContext('2d')!; drawFloorplan(ctx, plan, scale, 0, 0, false, undefined, undefined, undefined, false, this.floorplan.connections()); ctx.fillStyle = '#fffef9'; ctx.fillRect(0, height, canvas.width, footer); drawNorth(ctx, this.doc.north, 16, height + footer / 2); canvas.toBlob(/** 一時キャンバスを解放して保存処理を呼ぶ。@param blob PNGデータ @returns なし */ (blob) => { canvas.width = 0; canvas.height = 0; void this.pngReady(filename, blob); }, 'image/png'); return;
     }
     const values = await this.dialog.open('地域マップのPNG出力', [
       { id: 'mode', label: '出力方法', type: 'select', value: '全体の概観', options: ['全体の概観', '指定範囲の詳細', '全体を詳細PNGに分割（ZIP）'] },
@@ -1565,7 +1575,7 @@ class Editor {
       { id: 'height', label: '出力行数', type: 'number', value: String(Math.min(PNG_TILE_CELLS, this.doc.rows)), min: 1, max: PNG_TILE_CELLS, showWhen: { id: 'mode', value: '指定範囲の詳細' } },
     ], '概観は最大4096px。詳細は基準セル32px（4分割でも8px）を保持します。分割出力は120列×120行ごとのPNGと位置一覧をZIPにまとめます。');
     if (!values) return;
-    const snapshot = structuredClone(this.doc), area = values.mode === '指定範囲の詳細' ? { x: Number(values.x) - 1, y: Number(values.y) - 1, width: Number(values.width), height: Number(values.height) } : { x: 0, y: 0, width: snapshot.cols, height: snapshot.rows };
+    const snapshot = editSnapshot(this.doc), area = values.mode === '指定範囲の詳細' ? { x: Number(values.x) - 1, y: Number(values.y) - 1, width: Number(values.width), height: Number(values.height) } : { x: 0, y: 0, width: snapshot.cols, height: snapshot.rows };
     validateExportArea(snapshot, area);
     if (values.mode !== '全体を詳細PNGに分割（ZIP）') { await this.pngReady(filename, await mapPNG(snapshot, area, values.mode === '指定範囲の詳細')); return; }
     const files: ZipFile[] = [], manifest = []; let bytes = 0;
@@ -1588,8 +1598,8 @@ class Editor {
     if(this.saving||this.worldEditor?.isSaving()||this.loading||this.switchingMode||this.floorplan.buildingReview||this.choosingNativeFile||this.standaloneViewer&&action==='open-readonly')return;
     this.choosingNativeFile=true;this.syncCommandState();try {
       const selected=await window.desktop!.chooseProjectFile();if(!selected)return;
-      const raw=atob(selected.content),bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
-      this.pendingOpenReadOnly=this.standaloneViewer||action==='open-readonly';await this.loadFile(new File([bytes],selected.name,{type:'application/x-smepkg'}),selected.path);
+      const bytes=decodeBinary(selected.content);
+      this.pendingOpenReadOnly=this.standaloneViewer||action==='open-readonly';await this.loadFile(new Blob([bytes],{type:'application/x-smepkg'}),selected.path,selected.name);
     } finally { this.choosingNativeFile=false; this.syncCommandState(); }
   }
   /** ファイルを検証して読み込む。@param event ファイル選択 @returns 操作完了 */
@@ -1600,7 +1610,7 @@ class Editor {
   /** 検証済みパッケージへ編集状態を切り替える。@param next 次の地域モデル @param store 次の保存元 @returns なし */
   private installLoadedPackage(next: MapDocument, store: PackageStore): void {
     this.tunnelEditor.reset();
-    this.floorplan.close(); this.modeBaseline = null; this.copied = null; this.pastePreview = null; this.hidePasteGuide(); invalidateFloorplanRendering();
+    this.floorplan.close(); this.modeBaseline = null; this.copied = null; this.pastePreview = null; this.hidePasteGuide(); invalidateFloorplanRendering(); invalidateMapRendering(this.doc);
     this.preparedFloorplans = undefined; this.packageStore = store; this.packageIds = packageFloorplanIds(store.region); this.packageSources.clear();
     for (const id of this.packageIds.values()) this.packageSources.set(id, store);
     this.floorplan.activeId = null; this.mapView = null; this.created = true; this.doc = next; this.brushSize = next.division;
@@ -1615,8 +1625,7 @@ class Editor {
     try {
       await this.loadingPaint();
       const file = await window.desktop.reloadProjectFile(); if ('error' in file) { this.message(file.error, true); return; }
-      const raw = atob(file.content), bytes = new Uint8Array(raw.length);
-      for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+      const bytes = decodeBinary(file.content);
       const blob = new Blob([bytes]), zip = await PackageZip.open(blob);
       const manifest = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await zip.read('manifest.json')));
       const format = readPackageFormat(manifest?.fileInfo?.format);
@@ -1651,13 +1660,14 @@ class Editor {
     } catch (error) { this.message(error instanceof Error ? error.message : '作品を再読み込みできませんでした。', true); }
     finally { this.finishLoading(indicator); }
   }
-  /** 指定ファイルを検証して読み込み、成功時だけ保存先を切り替える。@param file 選択ファイル @param nativePath OS選択時のパス @returns 操作完了 */
-  private async loadFile(file:File,nativePath?:string):Promise<void> {
+  /** 指定ファイルを検証して読み込み、成功時だけ保存先を切り替える。@param file 選択ファイル @param nativePath OS選択時のパス @param fileName Blob時のファイル名 @returns 操作完了 */
+  private async loadFile(file:Blob,nativePath?:string,fileName?:string):Promise<void> {
     if(this.loading)return;
     const indicator = this.beginLoading('マップを開く準備をしています');
     try {
       await this.loadingPaint();
-      if (!file.name.toLowerCase().endsWith('.smepkg')) throw new Error('開ける保存形式は .smepkg のみです。');
+      const name = fileName ?? (file instanceof File ? file.name : '');
+      if (!name.toLowerCase().endsWith('.smepkg')) throw new Error('開ける保存形式は .smepkg のみです。');
       const zip = await PackageZip.open(file), manifest = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await zip.read('manifest.json')));
       const format = readPackageFormat(manifest?.fileInfo?.format);
       if (format.formatVersion > 7) throw new Error(`対応していないデータフォーマット v${format.formatVersion}.${format.subsetVersion} です。対応する新しいStoryMapEditorへ更新してください。`);
@@ -1670,9 +1680,9 @@ class Editor {
         this.loading = true; indicator.showModal(); this.syncCommandState(); await this.loadingPaint();
       }
       this.worldEditor?.dispose(); this.worldEditor = null; this.workRegion = null;
-      this.route.clear(); this.tunnelEditor.reset(); this.floorplan.close(); this.history.clear(); this.lineBrush.cancel();
+      this.route.clear(); this.tunnelEditor.reset(); this.floorplan.close(); invalidateMapRendering(this.doc); this.history.clear(); this.lineBrush.cancel();
       await this.setViewMode(this.pendingOpenReadOnly);
-      if (nativePath) { await window.desktop?.acceptProjectPath(nativePath); this.hasProjectFile = true; } else this.hasProjectFile = await window.desktop?.setProjectFile(file) ?? false;
+      if (nativePath) { await window.desktop?.acceptProjectPath(nativePath); this.hasProjectFile = true; } else this.hasProjectFile = await window.desktop?.setProjectFile(file instanceof File ? file : null) ?? false;
       this.created = false; this.dirty = false; this.worldActive = true; this.worldEditor = showWorld(world, this.closeWorld.bind(this), work, this.openWorkRegion.bind(this), this.menuAction.bind(this), this.paletteEditor, this.pendingOpenReadOnly, this.hasProjectFile);
       element('#status').textContent = '作品を読み込みました。';
     } catch (error) { this.message(error instanceof Error ? error.message : 'ファイルを開けませんでした。', true); }
@@ -2039,7 +2049,7 @@ class Editor {
   private drop(event: DragEvent): void { if(this.readOnly){event.preventDefault();return;}
     if(this.floorplan.buildingReview){event.preventDefault();return;}
     event.preventDefault(); if (!this.created) return; if (this.floorplan.plan()) { void this.floorplan.drop(event).catch(this.saveError.bind(this)); return; } const data = event.dataTransfer?.getData('text/plain'); if (data !== 'storymap:facility' && data !== 'storymap:station') return;
-    const p = this.at(event); if (!this.inside(p)) return; const before = structuredClone(this.doc);
+    const p = this.at(event); if (!this.inside(p)) return; const before = editSnapshot(this.doc);
     try { const facility = addFacility(this.doc, Math.floor(p.x / this.doc.division), Math.floor(p.y / this.doc.division), data === 'storymap:station' ? 'station' : 'facility');
       this.selection = { kind: 'facility', id: facility.id }; this.tool = 'select'; this.commit(before);
     } catch (error) { this.message((error as Error).message, true); }

@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 
 /** ユーザ指定の保存先へファイルを書き出す。@param content 内容 @param filename 保存名 @param format 形式 @param project 文書の保存方式 @returns 保存完了か、キャンセルならfalse */
-function saveFile(content: string, filename: string, format: 'smepkg' | 'png' | 'zip' | 'smepalette', project?: 'save' | 'save-as'): Promise<boolean> {
+function saveFile(content: string | Uint8Array, filename: string, format: 'smepkg' | 'png' | 'zip' | 'smepalette', project?: 'save' | 'save-as'): Promise<boolean> {
   return ipcRenderer.invoke('save-file', { content, filename, format, project });
 }
 /** ネイティブメニューの操作を編集画面へ届ける。@param callback 操作の受け手 @returns なし */
@@ -17,11 +17,11 @@ function setProjectFile(file: File | null): Promise<boolean> { return ipcRendere
 /** ウィンドウの閲覧状態をメインプロセスに反映する。@param value 閲覧専用か @returns 反映完了 */
 function setReadOnly(value: boolean): Promise<void> { return ipcRenderer.invoke('set-read-only', value); }
 /** ネイティブでファイルを選択する。@param なし @returns 選択した内容またはnull */
-function chooseProjectFile():Promise<{name:string;content:string;path:string}|null>{return ipcRenderer.invoke('choose-project-file');}
+function chooseProjectFile():Promise<{name:string;content:string|Uint8Array;path:string}|null>{return ipcRenderer.invoke('choose-project-file');}
 /** 選択済みのファイルを保存先に確定する。@param path 選択されたパス @returns 反映完了 */
 function acceptProjectPath(path:string):Promise<void>{return ipcRenderer.invoke('accept-project-path',path);}
 /** 登録済みの閲覧ファイルを読み直す。@param なし @returns 最新内容または読み取りエラー */
-function reloadProjectFile(): Promise<{ name: string; content: string } | { error: string }> { return ipcRenderer.invoke('reload-project-file'); }
+function reloadProjectFile(): Promise<{ name: string; content: string | Uint8Array } | { error: string }> { return ipcRenderer.invoke('reload-project-file'); }
 /** Finderからの単一ファイル要求を編集画面へ接続する。@param callback 要求の受け手 @returns なし */
 function onExternalOpen(callback: () => Promise<void>): void {
   /** 要求の処理が終わったことをメインへ知らせる。@param なし @returns 完了 */
@@ -29,7 +29,7 @@ function onExternalOpen(callback: () => Promise<void>): void {
   ipcRenderer.on('external-open', receive); ipcRenderer.send('external-editor-ready');
 }
 /** Finderで指定されたファイルを読み取る。@param なし @returns ファイルまたはエラー */
-function takeExternalFile(): Promise<{name:string;content:string;path:string}|{error:string}> { return ipcRenderer.invoke('take-external-file'); }
+function takeExternalFile(): Promise<{name:string;content:string|Uint8Array;path:string}|{error:string}> { return ipcRenderer.invoke('take-external-file'); }
 /** コメント子ウィンドウを表示する。@param key 通信キー @returns なし */
 function openComments(key: string): void { ipcRenderer.send('comments-open', key); }
 /** 一覧を開くメニューを受け取る。@param callback 開く処理 @returns なし */
