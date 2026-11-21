@@ -24,7 +24,7 @@ import { defaultPalettes, replacePalette } from '../../features/palette/palette.
 import { InputDialog } from '../../components/dialog.ts';
 import { PAINTS, type Cell, type CellKey, type Edge, type NameRange, type Paint } from '../../models/map.ts';
 import { bounds, key, point, rectangle } from '../../utils/grid.ts';
-import { drawDocument, drawRulers, labelLayout, outline, reuseMapRendering } from '../../features/canvas/render.ts';
+import { drawDocument, drawRulers, invalidateMapRendering, labelLayout, outline, reuseMapRendering } from '../../features/canvas/render.ts';
 import { invalidateMapCell } from '../../features/canvas/map-blocks.ts';
 import { BrushLineTool, type LineBrushContext } from '../../features/brush/line-tool.ts';
 import { lineFootprint } from '../../features/brush/line.ts';
@@ -1157,6 +1157,7 @@ export class WorldEditor {
     void this.disposeDrafts().catch(/** 作業領域の整理失敗を記録する。@param error 整理エラー @returns なし */ (error) => console.error(error));
     this.preparedRegions.clear();
     this.closed = true; for (const url of this.regionThumbnails.values()) URL.revokeObjectURL(url); this.regionThumbnails.clear(); document.removeEventListener('pen-brush-change', this.penListener); this.brush.dispose(); this.resize.disconnect(); window.removeEventListener('keydown', this.keyListener); window.removeEventListener('render-cache-ready', this.cacheListener); if (this.frame !== null) cancelAnimationFrame(this.frame);
+    invalidateMapRendering(this.state.drawing);
     this.root.remove();
   }
 }

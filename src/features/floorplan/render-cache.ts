@@ -1,5 +1,5 @@
 import { CANVAS_METRICS } from '../canvas/metrics.ts';
-import { retainImage, touchImage, forgetImage } from '../canvas/image-budget.ts';
+import { retainImage, touchImage, forgetImage, releaseCanvasSurface } from '../canvas/image-budget.ts';
 import { requestRaster } from '../canvas/raster.ts';
 import type { Bounds, Cell, CellKey } from '../../models/map.ts';
 import { bounds, cell, key, position } from '../../utils/grid.ts';
@@ -128,7 +128,7 @@ function terrain(plan: Floorplan): Terrain {
 /** セルを列順にする。@param a セル @param b セル @returns 比較値 */
 function compareX(a: { x: number }, b: { x: number }): number { return a.x - b.x; }
 
-/** 画面内の下地ブロックを描く。画像は地域と共通の256MiB予算で再利用する。@param ctx 描画先 @param plan 間取り @param scale 1m画素 @param ox 原点X @param oy 原点Y @returns なし */
+/** 画面内の下地ブロックを描く。画像は共通の予算で再利用する。@param ctx 描画先 @param plan 間取り @param scale 1m画素 @param ox 原点X @param oy 原点Y @returns なし */
 export function drawPlanTerrain(ctx: CanvasRenderingContext2D, plan: Floorplan, scale: number, ox: number, oy: number): void {
   const blocks = terrain(plan), span = TILE_METERS * plan.division, view = canvasView(ctx, scale / plan.division, ox, oy, 2), ratio = Math.abs(ctx.getTransform().a) || 1;
   const left = Math.max(0, Math.floor(view.x / span)), top = Math.max(0, Math.floor(view.y / span)), right = Math.min(Math.ceil(plan.cols / TILE_METERS) - 1, Math.floor((view.x + view.width) / span)), bottom = Math.min(Math.ceil(plan.rows / TILE_METERS) - 1, Math.floor((view.y + view.height) / span));
@@ -172,5 +172,5 @@ export function drawPlanTerrain(ctx: CanvasRenderingContext2D, plan: Floorplan, 
 function rememberImage(image: Image): void {
   images.add(image); retainImage(image, image.bytes, dispose);
   /** 所属と転送画像を解放する。@param なし @returns なし */
-  function dispose(): void { images.delete(image); image.variants.delete(image.key); if (image.canvas instanceof ImageBitmap) image.canvas.close(); }
+  function dispose(): void { images.delete(image); image.variants.delete(image.key); releaseCanvasSurface(image.canvas); }
 }

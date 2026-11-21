@@ -29,3 +29,32 @@ async function checkRaster() {
   } finally { window.removeEventListener('render-cache-ready', completed); canvas.remove(); }
 }
 test('地域と間取りでWorker画像生成・旧世代破棄・再利用・障害時の同期復帰', workerCase);
+
+/** 地域を離れた直後の生成結果を破棄し、再訪時にWorkerで描画し直す。@param なし @returns 離脱後と再訪後の通知数および再訪時の画素 */
+async function checkRegionExit() {
+  const renderPath = '/src/features/canvas/render.ts', mapPath = '/src/features/map/document.ts', rasterPath = '/src/features/canvas/raster.ts';
+  const { drawDocument, invalidateMapRendering } = await import(renderPath), { createDocument } = await import(mapPath), { rasterIdle } = await import(rasterPath);
+  const canvas = document.createElement('canvas'); canvas.id = 'map-canvas'; canvas.width = 128; canvas.height = 128; document.body.append(canvas);
+  const ctx = canvas.getContext('2d')!, doc = createDocument(64, 64);
+  doc.paint['0,0'] = 'water'; doc.paint['128,0'] = 'forest';
+  let completed = 0;
+  /** 画像の完成通知を数える。@param なし @returns なし */
+  function count(): void { completed++; }
+  window.addEventListener('render-cache-ready', count);
+  try {
+    drawDocument(ctx, doc, 32, 0, 0, true);
+    drawDocument(ctx, doc, 32, -1024, 0, true);
+    invalidateMapRendering(doc);
+    await rasterIdle();
+    const afterExit = completed;
+    drawDocument(ctx, doc, 32, 0, 0, true);
+    await rasterIdle();
+    drawDocument(ctx, doc, 32, 0, 0, true);
+    return { afterExit, afterReturn: completed, pixel: Array.from(ctx.getImageData(4, 4, 1, 1).data).slice(0, 3) };
+  } finally { window.removeEventListener('render-cache-ready', count); canvas.remove(); }
+}
+
+test('地域の離脱で生成中・待機中の画像を破棄し再訪時に描き直す', /** Workerの取消と再起動を実Canvasで確認する。@param fixture 画面 @returns 完了 */ async ({ page }) => {
+  await page.goto('/');
+  expect(await page.evaluate(checkRegionExit)).toEqual({ afterExit: 0, afterReturn: 1, pixel: [180, 198, 231] });
+});

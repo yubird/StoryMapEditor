@@ -9,15 +9,15 @@ import { enterFloorplan, enterRegionFromWorld, requestFloorplan, selectFacility,
 import type { MapDocument } from '../../../src/models/map.ts';
 import { applyPalette } from '../../../src/features/palette/palette.ts';
 
-interface SaveState { outcome: 'save' | 'cancel' | 'fail'; contents: string[] }
+interface SaveState { outcome: 'save' | 'cancel' | 'fail'; contents: Uint8Array[] }
 declare global { interface Window { packageSaveState?: SaveState; releasePackageRead?: () => void } }
 
 /** 保存の成功・取消・失敗を画面から再現する。@param なし @returns なし */
 function installSaveStub(): void {
   window.packageSaveState = { outcome: 'save', contents: [] };
   /** 保存内容を保持し、指定された結果を返す。@param content 内容 @param filename 保存名 @param format 形式 @returns 保存結果 */
-  async function saveFile(content: string, filename: string, format: string): Promise<boolean> {
-    void filename; if (format !== 'smepkg') throw new Error('パッケージ以外の保存です。');
+  async function saveFile(content: string | Uint8Array, filename: string, format: string): Promise<boolean> {
+    void filename; if (format !== 'smepkg' || !(content instanceof Uint8Array)) throw new Error('作品パッケージのバイト列が必要です。');
     const state = window.packageSaveState!; if (state.outcome === 'fail') throw new Error('テスト用の保存失敗');
     if (state.outcome === 'cancel') return false; state.contents.push(content); return true;
   }
@@ -66,8 +66,8 @@ async function leaveChoice(page: Page, choice: '保存して戻る' | '変更を
 
 /** 画面から保存したファイルを再読込する。@param page 画面 @returns 最後に保存した地域文書 */
 async function savedDocument(page: Page): Promise<MapDocument> {
-  const content = await page.evaluate(/** 最後の保存内容を取得する。@param なし @returns Base64 */ () => window.packageSaveState!.contents.at(-1)!);
-  return parseMapModel(decodeFixture(Buffer.from(content, 'base64')).toString());
+  const content = await page.evaluate(/** 最後の保存内容を取得する。@param なし @returns バイト列 */ () => Array.from(window.packageSaveState!.contents.at(-1)!));
+  return parseMapModel(decodeFixture(Buffer.from(content)).toString());
 }
 
 /** v6.0作品パッケージ内の全エントリを展開して編集用に返す。@param bytes 作品パッケージバイト列 @returns パスとバイト列の対応、地域ID、間取りID */
@@ -247,7 +247,7 @@ test('検証エラーの地域をロックし、ワールド保存しても元�
   await expect(page.locator('.world-selection')).toContainText('検証失敗');
   await expect(page.getByRole('button', { name: '地域を編集', exact: true })).toBeDisabled();
   await page.locator('.world-header [data-world-command=save]').click(); await expect(page.locator('.world-status')).toContainText('作品を保存しました');
-  const content = await page.evaluate(/** 保存結果を取得する。@param なし @returns Base64 */ () => window.packageSaveState!.contents.at(-1)!);
-  const savedWork = await WorkPackage.open(new Blob([Buffer.from(content, 'base64')])), savedStore = await savedWork.regionStore(regionId);
+  const content = await page.evaluate(/** 保存結果を取得する。@param なし @returns バイト列 */ () => Array.from(window.packageSaveState!.contents.at(-1)!));
+  const savedWork = await WorkPackage.open(new Blob([Buffer.from(content)])), savedStore = await savedWork.regionStore(regionId);
   expect(Buffer.from(await savedStore.floorplanBytes(id))).toEqual(Buffer.from(entries.get(path)!));
 });

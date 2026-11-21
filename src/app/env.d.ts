@@ -12,16 +12,16 @@ interface Window {
     };
     openComments?(key: string): void;
     onCommentsOpen?(callback: () => void): void;
-    saveFile(content: string, filename: string, format: 'smepkg' | 'png' | 'zip' | 'smepalette', project?: 'save' | 'save-as'): Promise<boolean>;
+    saveFile(content: string | Uint8Array, filename: string, format: 'smepkg' | 'png' | 'zip' | 'smepalette', project?: 'save' | 'save-as'): Promise<boolean>;
     setProjectFile(file: File | null): Promise<boolean>;
     setReadOnly(value: boolean): Promise<void>;
-    chooseProjectFile(): Promise<{name:string;content:string;path:string}|null>;
+    chooseProjectFile(): Promise<{name:string;content:string|Uint8Array;path:string}|null>;
     acceptProjectPath(path:string): Promise<void>;
-    reloadProjectFile(): Promise<{ name: string; content: string } | { error: string }>;
+    reloadProjectFile(): Promise<{ name: string; content: string | Uint8Array } | { error: string }>;
     setCommandState(state: CommandState): void;
     onAction(callback: (action: EditorCommand) => void): void;
     onExternalOpen(callback: () => Promise<void>): void;
-    takeExternalFile(): Promise<{name:string;content:string;path:string}|{error:string}>;
+    takeExternalFile(): Promise<{name:string;content:string|Uint8Array;path:string}|{error:string}>;
   };
 }
 
