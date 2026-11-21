@@ -397,7 +397,7 @@ class Editor {
   }
   /** メニューとキー操作を共通の編集処理へ渡す。@param action 操作名 @returns なし */
   private menuAction(action: EditorCommand): void {
-    if (this.applyingWorkHistory) return;
+    if (this.applyingWorkHistory || this.saving) return;
     const focused = document.activeElement;
     if ((action === 'copy' || action === 'paste') && this.textFocused()) { document.execCommand(action); return; }
     if (action === 'select-all' && this.textFocused()) { document.execCommand('selectAll'); return; }
@@ -1408,7 +1408,7 @@ class Editor {
     this.doc = createDocument(); this.created = false; this.dirty = false; this.modeBaseline = null; this.mapView = null;
     this.history.clear(); this.selection = null; this.nameCells.clear(); this.editingLabel = null; this.editingFacility = null; this.update();
     this.lineBrush.cancel(); this.worldActive = true; document.title = `${world.name} — StoryMapEditor`;
-    this.worldEditor = showWorld(world, this.closeWorld.bind(this), undefined, this.openWorkRegion.bind(this), this.menuAction.bind(this), this.paletteEditor);
+    this.worldEditor = showWorld(world, this.closeWorld.bind(this), this.withSaveProgress.bind(this), undefined, this.openWorkRegion.bind(this), this.menuAction.bind(this), this.paletteEditor);
   }
   /** 一時ワールドを閉じて元の画面に戻す。@param なし @returns なし */
   private closeWorld(): void { this.worldEditor = null; this.worldActive = false; this.hasProjectFile = false; void window.desktop?.setProjectFile(null); this.update(); }
@@ -1537,15 +1537,16 @@ class Editor {
   /** 地域と全間取りをパッケージへ書き出す。@param mode 通常保存または別名保存 @param presets 更新する建具プリセット @returns 保存成功か、取消ならfalse */
   private async save(mode: 'save' | 'save-as' = 'save', presets?: PresetCollection): Promise<boolean> {
     if (this.tunnelEditor.confirming()) { this.message('隧道のガイドを確定するかキャンセルしてください。', true); return false; }
-    if (this.saving) return false; this.saving = true;
-    const indicator = this.beginLoading('保存する準備をしています', '保存しています…');
-    try {
-    this.cancelGesture(); await this.loadingPaint();
+    return this.withSaveProgress(this.writeRegion.bind(this, mode, presets));
+  }
+  /** 編集中の地域と間取りを作品として保存する。@param mode 保存方法 @param presets 更新する建具プリセット @returns 保存成功か */
+  private async writeRegion(mode: 'save' | 'save-as', presets?: PresetCollection): Promise<boolean> {
+    this.cancelGesture();
     normalizeFurnitureNames(this.doc);
-    const snapshot = JSON.stringify(this.doc), filename = `${this.doc.name}.smepkg`;
+    const snapshot = JSON.stringify(this.doc);
     const viewport = this.floorplan.plan() && this.mapView ? { ...this.mapView } : { zoom: this.zoom, left: this.stage.scrollLeft, top: this.stage.scrollTop };
     if (!this.workRegion || !this.worldEditor) throw new Error('地域単体の保存は廃止されました。ワールドから作品として保存してください。');
-    const saved = await this.worldEditor.saveRegion(this.workRegion.id, { ...this.doc, viewport }, this.packageIds, this.packageSources, mode, () => { indicator.close(); this.loading = false; }, presets);
+    const saved = await this.worldEditor.saveRegion(this.workRegion.id, { ...this.doc, viewport }, this.packageIds, this.packageSources, mode, presets);
     if (!saved) return false;
     const nextStore = saved.store;
     if (window.desktop) this.hasProjectFile = true;
@@ -1558,8 +1559,23 @@ class Editor {
       this.refreshPackageValidation();
     }
     const active = this.floorplan.facility(); if (active) { this.modeBaseline = this.floorplanSnapshot(active); this.modeBaselineDirty = this.dirty; }
-    this.update(); this.message('保存ファイルを書き出しました。'); return true;
-    } finally { this.saving = false; this.finishLoading(indicator); }
+    this.update(); return true;
+  }
+  /** 全モードの保存で処理中の表示を出し、保存の結果が返るまで編集を抑止する。@param save 保存処理 @returns 保存成功か */
+  private async withSaveProgress(save: () => Promise<boolean>): Promise<boolean> {
+    if (this.saving || this.loading) return false;
+    this.saving = true;
+    const indicator = this.beginLoading('保存する準備をしています', '保存しています…');
+    let saved: boolean;
+    try {
+      await this.loadingPaint();
+      saved = await save();
+    } finally {
+      this.saving = false;
+      this.finishLoading(indicator);
+    }
+    if (saved) this.message('保存ファイルを書き出しました。');
+    return saved;
   }
   /** 地図を概観・詳細範囲・分割PNGに出力する。@param なし @returns 出力操作の完了 */
   private async exportPNG(): Promise<void> {
@@ -1638,7 +1654,7 @@ class Editor {
       if (next && store && facility?.floorplanId) facility.floorplan = await loadPackageFloorplan(next, facility, store, true, 40);
       await this.setViewMode(true);
       this.worldEditor?.dispose();
-      this.worldEditor = showWorld(world, this.closeWorld.bind(this), work, this.openWorkRegion.bind(this), this.menuAction.bind(this), this.paletteEditor, true, this.hasProjectFile);
+      this.worldEditor = showWorld(world, this.closeWorld.bind(this), this.withSaveProgress.bind(this), work, this.openWorkRegion.bind(this), this.menuAction.bind(this), this.paletteEditor, true, this.hasProjectFile);
       if (regionId && next && store) {
         this.worldEditor.suspend(); this.worldActive = false; this.workRegion = { id: regionId, worldName: world.info.name };
         next.workComments = { regionId, layers: world.scenarioLayers, data: structuredClone(work.commentData) };
@@ -1689,7 +1705,7 @@ class Editor {
       invalidateFloorplanRendering();
       this.doc = createDocument(); this.modeBaseline = null; this.mapView = null;
       this.packageStore = null; this.preparedFloorplans = undefined; this.packageIds.clear(); this.packageSources.clear(); this.refreshPackageValidation();
-      this.created = false; this.dirty = false; this.worldActive = true; this.worldEditor = showWorld(world, this.closeWorld.bind(this), work, this.openWorkRegion.bind(this), this.menuAction.bind(this), this.paletteEditor, this.pendingOpenReadOnly, this.hasProjectFile);
+      this.created = false; this.dirty = false; this.worldActive = true; this.worldEditor = showWorld(world, this.closeWorld.bind(this), this.withSaveProgress.bind(this), work, this.openWorkRegion.bind(this), this.menuAction.bind(this), this.paletteEditor, this.pendingOpenReadOnly, this.hasProjectFile);
       element('#status').textContent = '作品を読み込みました。';
     } catch (error) { this.message(error instanceof Error ? error.message : 'ファイルを開けませんでした。', true); }
     finally { this.finishLoading(indicator); }

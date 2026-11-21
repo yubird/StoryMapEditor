@@ -101,8 +101,8 @@ export class WorldEditor {
   private keyListener = this.keyboard.bind(this);
   private cacheListener = this.requestRender.bind(this);
 
-  /** ワールドのツール・画面・イベントを作成する。@param info 新規設定または復元済み状態 @param onClose 閉じた後の処理 @param source 作品の保存元 @param onRegion 地域編集へ移る処理 @param onGlobal ファイル操作 @param paletteEditor 共通パレット画面 @param readOnly 閲覧専用で開くか @param hasProjectFile 再読込可能なファイルパスがあるか @returns 編集画面 */
-  constructor(info: WorldDocument | WorldState, private onClose: () => void, private source?: WorkPackage, private onRegion?: OpenWorkRegion, private onGlobal?: (action: EditorCommand) => void, paletteEditor?: PaletteEditor, private readOnly = false, private hasProjectFile = false) {
+  /** ワールドのツール・画面・イベントを作成する。@param info 新規設定または復元済み状態 @param onClose 閉じた後の処理 @param withSaveProgress 共通の保存中表示 @param source 作品の保存元 @param onRegion 地域編集へ移る処理 @param onGlobal ファイル操作 @param paletteEditor 共通パレット画面 @param readOnly 閲覧専用で開くか @param hasProjectFile 再読込可能なファイルパスがあるか @returns 編集画面 */
+  constructor(info: WorldDocument | WorldState, private onClose: () => void, private withSaveProgress: (save: () => Promise<boolean>) => Promise<boolean>, private source?: WorkPackage, private onRegion?: OpenWorkRegion, private onGlobal?: (action: EditorCommand) => void, paletteEditor?: PaletteEditor, private readOnly = false, private hasProjectFile = false) {
     this.paletteEditor = paletteEditor ?? new PaletteEditor();
     if (this.drafts && !this.readOnly) this.workHistory = new WorkHistory(!!source, this.drafts.stage.bind(this.drafts, 'history'), undefined, this.pruneHistorySources.bind(this));
     this.state = 'drawing' in info ? structuredClone(info) : worldState(info); this.root.className = readOnly ? 'world-view world-read-only' : 'world-view';
@@ -971,18 +971,18 @@ export class WorldEditor {
       this.update();
       return true;
     }
-    if (this.saving || !await this.confirmDeletedRegions()) return false;
-    this.cancelGesture(); this.saving = true;
-    try {
-      const snapshot = this.stateWithViewport(), timestamp = new Date().toISOString();
-      const base = await WorkPackage.open(this.source ? await this.source.encodeWorld(snapshot, timestamp, this.regionArchive) : await encodeNewWork(snapshot, timestamp));
-      const blob = await base.replaceFixturePresets(presets), source = await WorkPackage.open(blob);
-      if (!await download(blob, `${snapshot.info.name}.smepkg`, 'save')) return false;
-      this.source = source; this.savedSnapshot = JSON.stringify(this.state); this.notify('作品を保存しました。'); return true;
-    } finally { this.saving = false; }
+    return this.saveWithProgress(this.writeFixturePresets.bind(this, presets));
   }
-  /** 地域から作品全体を保存し、成功した保存元を引き継ぐ。@param id 地域ID @param doc 編集文書 @param ids 施設と間取りの対応 @param sources 間取りの保存元 @param mode 保存方法 @param onBeforeDownload 保存ダイアログ直前の通知 @param presets 保存する共有建具プリセット @returns 保存後の作品と地域保存元、取消時はnull */
-  async saveRegion(id: string, doc: MapDocument, ids: ReadonlyMap<string, string>, sources: ReadonlyMap<string, PackageStore>, mode: 'save' | 'save-as', onBeforeDownload?: () => void, presets?: PresetCollection): Promise<{ work: WorkPackage; store: PackageStore } | null> {
+  /** ディスクに保存する共有プリセットを作品へ反映する。@param presets 保存する一覧 @returns 保存成功か */
+  private async writeFixturePresets(presets: PresetCollection): Promise<boolean> {
+    const snapshot = this.stateWithViewport(), timestamp = new Date().toISOString();
+    const base = await WorkPackage.open(this.source ? await this.source.encodeWorld(snapshot, timestamp, this.regionArchive) : await encodeNewWork(snapshot, timestamp));
+    const blob = await base.replaceFixturePresets(presets), source = await WorkPackage.open(blob);
+    if (!await download(blob, `${snapshot.info.name}.smepkg`, 'save')) return false;
+    this.source = source; this.savedSnapshot = JSON.stringify(this.state); this.notify('作品を保存しました。'); return true;
+  }
+  /** 地域から作品全体を保存し、成功した保存元を引き継ぐ。@param id 地域ID @param doc 編集文書 @param ids 施設と間取りの対応 @param sources 間取りの保存元 @param mode 保存方法 @param presets 保存する共有建具プリセット @returns 保存後の作品と地域保存元、取消時はnull */
+  async saveRegion(id: string, doc: MapDocument, ids: ReadonlyMap<string, string>, sources: ReadonlyMap<string, PackageStore>, mode: 'save' | 'save-as', presets?: PresetCollection): Promise<{ work: WorkPackage; store: PackageStore } | null> {
     if (!this.source || this.saving) return null;
     if (!await this.confirmDeletedRegions()) return null;
     this.saving = true;
@@ -996,7 +996,6 @@ export class WorldEditor {
       const pendingPresets = presets ?? this.draftPresets;
       if (pendingPresets) blob = await (await WorkPackage.open(blob)).replaceFixturePresets(pendingPresets);
       const source = await WorkPackage.open(blob), store = await source.regionStore(id);
-      onBeforeDownload?.();
       if (!await download(blob, `${this.state.info.name}.smepkg`, mode)) return null;
       this.state.commentData = structuredClone(source.commentData); this.state.scenarioLayers = source.drawingBase().scenarioLayers;
       this.source = source; this.acceptDrafts(source); this.regionArchive.set(id, source); const region = this.state.regions.find(/** 保存地域を探す。@param entry 地域 @returns 一致するか */ entry => entry.id === id); if (region) delete region.name; this.savedSnapshot = JSON.stringify(this.state); this.workHistory?.markSaved();
@@ -1008,22 +1007,37 @@ export class WorldEditor {
   }
   /** 作品の全体を検証して保存する。@param mode 保存方法 @returns 保存できたか */
   async save(mode: 'save' | 'save-as'): Promise<boolean> {
-    if (this.saving || !await this.confirmDeletedRegions()) return false;
-    this.cancelGesture(); this.brush.cancel(); this.saving = true; this.syncCommands();
+    return this.saveWithProgress(this.writeWorld.bind(this, mode));
+  }
+  /** 削除を確認し、共通表示を使ってワールドの保存処理を実行する。@param save 保存処理 @returns 保存成功か */
+  private async saveWithProgress(save: () => Promise<boolean>): Promise<boolean> {
+    if (this.saving) return false;
+    this.saving = true;
+    this.syncCommands();
     try {
-      await this.workHistory?.sync();
-      const snapshot = this.stateWithViewport(), timestamp = new Date().toISOString();
-      let blob = this.source ? await this.source.encodeWorld(this.snapshotBeforeDrafts(snapshot), timestamp, this.regionArchive) : await encodeNewWork(snapshot, timestamp);
-      let base = await WorkPackage.open(blob);
-      const removed = this.draftPalettes && await this.removedPaletteIds(base, this.draftPalettes);
-      const activeDraft = base.regions.some(/** 保存対象に退避地域があるか確認する。@param region 地域 @returns 退避済みならtrue */ (region) => this.regionDrafts.has(region.id));
-      if (this.draftPalettes && removed && (removed.map.size || removed.floorplan.size || !activeDraft)) base = await base.replaceSharedPalettes(this.draftPalettes, regionThumbnail);
-      blob = await base.encodeRegions(this.regionUpdates(base), timestamp, removed?.floorplan);
-      if (this.draftPresets) blob = await (await WorkPackage.open(blob)).replaceFixturePresets(this.draftPresets);
-      const source = await WorkPackage.open(blob);
-      if (!await download(blob, `${snapshot.info.name}.smepkg`, mode)) return false;
-      this.source = source; this.state.commentData = structuredClone(source.commentData); this.acceptDrafts(source); this.savedSnapshot = JSON.stringify(this.state); this.workHistory?.markSaved(); this.update(); this.notify('作品を保存しました。'); return true;
-    } finally { this.saving = false; this.syncCommands(); }
+      if (!await this.confirmDeletedRegions()) return false;
+      this.cancelGesture();
+      this.brush.cancel();
+      return await this.withSaveProgress(save);
+    } finally {
+      this.saving = false;
+      this.syncCommands();
+    }
+  }
+  /** ワールドから作品全体をパッケージへ書き出す。@param mode 保存方法 @returns 保存成功か */
+  private async writeWorld(mode: 'save' | 'save-as'): Promise<boolean> {
+    await this.workHistory?.sync();
+    const snapshot = this.stateWithViewport(), timestamp = new Date().toISOString();
+    let blob = this.source ? await this.source.encodeWorld(this.snapshotBeforeDrafts(snapshot), timestamp, this.regionArchive) : await encodeNewWork(snapshot, timestamp);
+    let base = await WorkPackage.open(blob);
+    const removed = this.draftPalettes && await this.removedPaletteIds(base, this.draftPalettes);
+    const activeDraft = base.regions.some(/** 保存対象に退避地域があるか確認する。@param region 地域 @returns 退避済みならtrue */ (region) => this.regionDrafts.has(region.id));
+    if (this.draftPalettes && removed && (removed.map.size || removed.floorplan.size || !activeDraft)) base = await base.replaceSharedPalettes(this.draftPalettes, regionThumbnail);
+    blob = await base.encodeRegions(this.regionUpdates(base), timestamp, removed?.floorplan);
+    if (this.draftPresets) blob = await (await WorkPackage.open(blob)).replaceFixturePresets(this.draftPresets);
+    const source = await WorkPackage.open(blob);
+    if (!await download(blob, `${snapshot.info.name}.smepkg`, mode)) return false;
+    this.source = source; this.state.commentData = structuredClone(source.commentData); this.acceptDrafts(source); this.savedSnapshot = JSON.stringify(this.state); this.workHistory?.markSaved(); this.update(); this.notify('作品を保存しました。'); return true;
   }
   /** 作品を保存中か確認する。@param なし @returns 保存中ならtrue */
   isSaving(): boolean { return this.saving; }
