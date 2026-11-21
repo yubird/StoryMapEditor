@@ -111,9 +111,8 @@ export function validateFixedDivision(doc: MapDocument): void {
 /** Blobをファイルとして書き出す。@param blob ファイル内容 @param filename 保存名 @param project 文書の保存方式 @returns 保存完了、キャンセルならfalse */
 export async function download(blob: Blob, filename: string, project?: 'save' | 'save-as'): Promise<boolean> {
   if (window.desktop) {
-    const bytes = new Uint8Array(await blob.arrayBuffer()); let binary = '';
-    for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
-    return window.desktop.saveFile(btoa(binary), filename, blob.type === 'application/x-smepkg' ? 'smepkg' : blob.type === 'application/x-storymap-palette' ? 'smepalette' : blob.type === 'image/png' ? 'png' : blob.type === 'application/zip' ? 'zip' : unsupportedFormat(), project);
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    return window.desktop.saveFile(bytes, filename, blob.type === 'application/x-smepkg' ? 'smepkg' : blob.type === 'application/x-storymap-palette' ? 'smepalette' : blob.type === 'image/png' ? 'png' : blob.type === 'application/zip' ? 'zip' : unsupportedFormat(), project);
   }
   const url = URL.createObjectURL(blob), anchor = document.createElement('a'); anchor.href = url; anchor.download = filename; anchor.click();
   /** 一時URLを解放する。@param なし @returns なし */

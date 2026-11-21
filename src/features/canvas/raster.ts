@@ -14,8 +14,14 @@ function pump(): void {
 }
 /** Worker障害時は同期描画へ戻し、待機状態を解消する。@param なし @returns なし */
 function fail(): void {
-  disabled = true; worker?.terminate(); worker = undefined; active?.complete(); active = undefined;
-  const waiting = [...pending.values()]; pending.clear(); for (const work of waiting) work.complete(); redraw(); pump();
+  disabled = true; cancelRasterWork(); redraw();
+}
+/** 画面を離れたときに生成中・待機中の画像を破棄する。@param なし @returns なし */
+export function cancelRasterWork(): void {
+  worker?.terminate(); worker = undefined;
+  active?.complete(); active = undefined;
+  for (const work of pending.values()) work.complete();
+  pending.clear(); pump();
 }
 /** 完成画像を所有者へ渡し、次の画像を生成する。@param event 結果 @returns なし */
 function received(event: MessageEvent<RasterResult>): void {

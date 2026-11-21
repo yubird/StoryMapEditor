@@ -3,8 +3,8 @@ import { drawTrackLines } from '../track/render.ts';
 import { CANVAS_METRICS, scaledPixels, entranceMetrics, directionMetrics, gridPixels, subtitleStroke } from './metrics.ts';
 import { drawDirectionName } from '../directions/appearance.ts';
 import { SUBTITLE_SCALE } from '../labels/defaults.ts';
-import { retainImage, touchImage, forgetImage } from './image-budget.ts';
-import { requestRaster } from './raster.ts';
+import { retainImage, touchImage, forgetImage, clearImageBudget, releaseCanvasSurface } from './image-budget.ts';
+import { cancelRasterWork, requestRaster } from './raster.ts';
 import { drawStairs, drawTracks } from './terrain-paint.ts';
 export { drawStairs, drawTracks } from './terrain-paint.ts';
 import { shapePaths, facilityFillPath } from './shape-paths.ts';
@@ -154,11 +154,11 @@ export function drawPlacedLabels(ctx: CanvasRenderingContext2D, doc: Pick<Landsc
 }
 
 interface BlockImage { canvas: HTMLCanvasElement | ImageBitmap; pixels: number; variants: Map<number, BlockImage> }
-/** 地域・間取り共通の256MiB予算で保持する倍率別画像。 */
+/** 共通の画像予算で保持する倍率別画像。 */
 const blockImages = new WeakMap<MapBlock, { revision: number; variants: Map<number, BlockImage>; pending: Map<number, object> }>();
 
 interface OverviewImage {
-  canvas: HTMLCanvasElement; cols: number; rows: number; division: number;
+  canvas: HTMLCanvasElement; division: number;
   blocks: Map<MapBlock, number>; assets: string; shapes: Facility['cells'][];
   paint: MapDrawing['paint']; tracks: MapDrawing['tracks']; stairs: MapDrawing['stairs'];
 }
@@ -166,6 +166,13 @@ interface OverviewImage {
 const overviews = new WeakMap<MapDrawing, OverviewImage>();
 /** 間取りだけの変更で地域のブロック・概観画像を引き継ぐ。@param before 変更前 @param after 変更後 @returns 引き継げるか */
 export function reuseMapRendering(before: MapDrawing, after: MapDrawing): boolean { if (!reuseMapBlocks(before,after)) return false; const overview = overviews.get(before); if (overview) overviews.set(after,overview); return true; }
+/** 地域・作品から抜ける際に保持中の描画画像と概観キャッシュを解放する。@param doc 対象文書 @returns なし */
+export function invalidateMapRendering(doc: MapDrawing): void {
+  cancelRasterWork();
+  const overview = overviews.get(doc);
+  if (overview) { releaseCanvasSurface(overview.canvas); overviews.delete(doc); }
+  clearImageBudget();
+}
 /** 低倍率では地形と施設の外接矩形を一枚の画像へまとめ、パンとズームで再利用する。@param ctx 描画先 @param doc 文書 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @returns なし */
 function drawOverview(ctx: CanvasRenderingContext2D, doc: MapDrawing, scale: number, ox: number, oy: number): void {
   const index = mapBlocks(doc); index.sync();
@@ -177,7 +184,7 @@ function drawOverview(ctx: CanvasRenderingContext2D, doc: MapDrawing, scale: num
   for (const label of doc.labels) assets += `${label.id}:${label.showRange}:${label.fillColor}:${label.translucent};`;
   const allShapes = [...doc.facilities, ...doc.labels];
   let image = overviews.get(doc);
-  let full = !image || image.cols !== doc.cols || image.rows !== doc.rows || image.division !== doc.division || image.assets !== assets || image.shapes.length !== allShapes.length || image.paint !== doc.paint || image.tracks !== doc.tracks || image.stairs !== doc.stairs;
+  let full = !image || image.canvas.width !== doc.cols || image.canvas.height !== doc.rows || image.division !== doc.division || image.assets !== assets || image.shapes.length !== allShapes.length || image.paint !== doc.paint || image.tracks !== doc.tracks || image.stairs !== doc.stairs;
   const changed = new Set<MapBlock>();
   if (image) {
     for (const block of index.blocks.values()) if (image.blocks.get(block) !== block.revision) changed.add(block);
@@ -202,7 +209,7 @@ function drawOverview(ctx: CanvasRenderingContext2D, doc: MapDrawing, scale: num
     }
     for (const label of doc.labels) shapes.push(label.cells);
     tile.restore();
-    image = { canvas, cols: doc.cols, rows: doc.rows, division: doc.division, blocks, assets, shapes, paint: doc.paint, tracks: doc.tracks, stairs: doc.stairs }; overviews.set(doc, image);
+    image = { canvas, division: doc.division, blocks, assets, shapes, paint: doc.paint, tracks: doc.tracks, stairs: doc.stairs }; overviews.set(doc, image);
   }
   ctx.drawImage(image!.canvas, ox, oy, doc.cols * scale, doc.rows * scale);
 }
@@ -216,8 +223,9 @@ function drawMapBlock(ctx: CanvasRenderingContext2D, block: MapBlock, division: 
     if (previous) for (const [value, revision] of block.changes) if (revision > group.revision) changed.push(value);
     // 現在倍率の画像は品質を落とさず変更セルだけ補修し、他倍率は次回生成する。
     const patched = previous && changed.length ? patchBlockImage(block, division, size, previous, changed) : undefined;
-    for (const old of group.variants.values()) forgetImage(old); group.variants.clear(); group.pending.clear(); group.revision = block.revision;
-    if (patched) { group.variants.set(pixels, patched); rememberBlock(patched); }
+    for (const old of group.variants.values()) if (old !== patched) forgetImage(old);
+    group.pending.clear(); group.revision = block.revision;
+    if (patched && patched !== previous) { group.variants.set(pixels, patched); rememberBlock(patched); }
   }
   let image = group.variants.get(pixels);
   if (!image) {
@@ -246,7 +254,7 @@ function drawMapBlock(ctx: CanvasRenderingContext2D, block: MapBlock, division: 
 function rememberBlock(image: BlockImage): void {
   retainImage(image, image.pixels ** 2 * 4, dispose);
   /** 所属と転送画像を解放する。@param なし @returns なし */
-  function dispose(): void { image.variants.delete(image.pixels); if (image.canvas instanceof ImageBitmap) image.canvas.close(); }
+  function dispose(): void { image.variants.delete(image.pixels); releaseCanvasSurface(image.canvas); }
 }
 /** 指定解像度の画像を生成する。初回の仮画像と同期PNGに共用する。@param block ブロック @param division 分割数 @param size ブロック辺長 @param pixels 解像度 @param variants 所属先 @returns 画像 */
 function createBlockImage(block: MapBlock, division: Division, size: number, pixels: number, variants: Map<number, BlockImage>): BlockImage {
@@ -274,7 +282,7 @@ function patchBlockImage(block: MapBlock, division: Division, size: number, prev
     ctx.rect(left, top, Math.ceil(x + step) + 1 - left, Math.ceil(y + step) + 1 - top);
   }
   ctx.clip(); ctx.clearRect(0, 0, pixels, pixels); paintBlock(ctx, block, division, size, pixels); ctx.restore();
-  return { canvas, pixels, variants: previous.variants };
+  return canvas === previous.canvas ? previous : { canvas, pixels, variants: previous.variants };
 }
 
 /** 施設の絶対範囲内に収まる補足だけを描く。駅は全文を表示する。@param ctx 描画先 @param facility 施設 @param doc 分割設定 @param scale セル画素 @param ox 横原点 @param oy 縦原点 @returns なし */
