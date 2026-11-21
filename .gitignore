@@ -3,6 +3,7 @@ dist/
 dist-desktop/
 dist-format-conv/
 release/
+src-tauri/target/
 .DS_Store
 test-results/
 output/

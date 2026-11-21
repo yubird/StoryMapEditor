@@ -1,3 +1,4 @@
+import '../desktop/tauri-bridge.ts';
 import { groupTools } from '../components/tool-groups.ts';
 import { CommentList, mountCommentList, reorderCommentList, type CommentListAction, type CommentListState } from '../features/comments/list.ts';
 import { commentDialog } from '../features/comments/dialog.ts';
