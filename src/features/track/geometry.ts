@@ -1,6 +1,7 @@
 import { point, position, cell, key } from '../../utils/grid.ts';
 import type { Cell, Facility } from '../../models/map.ts';
 import type { TrackSegment, TrackConnection, TrackSurface } from './model.ts';
+import { shapeMembership } from '../canvas/shape-index.ts';
 import { closestTrackPoint, trackLinesOverlap, validTrackLine } from './line-geometry.ts';
 
 /** 編集面の接続対象を返す。@param surface 編集面 @returns 施設と駅 */
@@ -34,7 +35,7 @@ function trackCellInterval(a: Cell, b: Cell, at: Cell): { start: number; end: nu
 export function trackInCell(a: Cell, b: Cell, at: Cell): boolean { return trackCellInterval(a, b, at) !== undefined; }
 /** 端点に隣接する駅面から進入方向に最も正対する面を返す。@param station 駅 @param at 端点のセル位置 @param other 線の反対端 @param n 分割数 @returns 面の中央、隣接面がなければundefined */
 function nearestStationFace(station: Facility, at: Cell, other: Cell, n: number): Cell | undefined {
-  const origin = position(station.origin, n), cells = new Set(station.cells), local = { x: at.x - origin.x, y: at.y - origin.y };
+  const origin = position(station.origin, n), cells = shapeMembership(station.cells), local = { x: at.x - origin.x, y: at.y - origin.y };
   if (cells.has(key(local.x, local.y))) return undefined;
   let result: Cell | undefined, best = -Infinity;
   for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
@@ -168,10 +169,12 @@ export function stationTrackError(surface: TrackSurface, station: Facility): str
   const stations = trackStations(surface).filter(/** 元の駅を候補へ置き換える。@param item 駅 @returns 他の駅か */ item => item.id !== station.id);
   stations.push(station); const view = { ...surface, stations };
   const bounds = assetBounds(station, surface.division);
+  let connectedTrackBounds: Map<string, AssetBounds> | undefined;
   for (const line of surface.trackLines ?? []) {
     const issue = trackStationContactError(view, line, station, bounds); if (issue) return issue;
     if ([line.startConnection, line.endConnection].some(/** この駅に接続する端点を調べる。@param connection 接続情報 @returns この駅への接続か */ connection => matchesAsset(connection, station))) {
-      const changed = trackSegmentError(view, line); if (changed) return changed;
+      connectedTrackBounds ??= trackAssetBounds(view);
+      const changed = trackSegmentError(view, line, connectedTrackBounds); if (changed) return changed;
     }
   }
   return undefined;

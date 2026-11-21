@@ -8,7 +8,7 @@ import type { Landscape } from '../brush/environment.ts';
 import type { CellKey, Division, Edge, Facility, GridPoint, MapDocument, Paint } from '../../models/map.ts';
 import { cell, center, columnName, key, point, position, rectangle } from '../../utils/grid.ts';
 import { defaultEntrance, refreshEntrances } from '../placed-assets/entrances.ts';
-import { placementError } from '../brush/tracks.ts';
+import { createPlacementCheck } from '../brush/tracks.ts';
 
 /** 空の地域マップを作成する。@param cols 列数 @param rows 行数 @param division 分割数 @returns 地域マップ */
 export function createDocument(cols = MAP_INITIAL_SIZE, rows = MAP_INITIAL_SIZE, division: Division = 4): MapDocument {
@@ -28,7 +28,7 @@ export function addFacility(doc: Landscape, x: number, y: number, kind: Facility
     cells: rectangle({ x: 0, y: 0 }, { x: n - 1, y: n - 1 }), appeared: false,
     label: point(x * n + Math.floor(n / 2), y * n + Math.floor(n / 2), n), fontSize: DEFAULT_FONT_SIZE[mode], entrances: [] };
   if (kind !== 'station') facility.entrances.push(defaultEntrance(facility, n));
-  const error = placementError(doc, facility); if (error) throw new Error(error);
+  const error = createPlacementCheck(doc, facility)(facility); if (error) throw new Error(error);
   doc.facilities.push(facility); recenterFacility(facility, n); return facility;
 }
 /** 施設名称を現在の形状の中央へ戻す。@param facility 施設 @param n 分割数 @returns なし */
