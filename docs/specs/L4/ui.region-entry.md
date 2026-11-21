@@ -6,7 +6,7 @@
 
 ワールドでの検証中に地域または配下の間取りが不適合と判明した場合は、その地域への遷移を止める。地域表示中の未検証間取りが不適合なら、その施設の間取りをロックする。
 
-作品の読み込み、地域・間取りへの遷移、ワールド・地域・間取りでの作品保存では操作を抑止するダイアログに回転表示を出し、同じ処理中メッセージをトーストに重ねない。全体の処理量は取得できないため、進捗率は表示しない。通常保存と別名保存では、ファイル書き込みの完了・取消・失敗まで編集操作を抑止する。保存に成功すると、3モード共通で画面下部に「保存ファイルを書き出しました。」と表示する。動きを減らす設定では回転を停止する。保存の取消・失敗では編集内容と履歴を維持する。
+作品・地域の読み込み、未展開の間取りの取得、ワールド・地域・間取りでの作品保存では、操作を抑止するダイアログに回転表示を出す。同じ処理中メッセージをトーストに重ねず、進捗率は表示しない。通常保存と別名保存では、ファイル書き込みの完了・取消・失敗まで編集操作を抑止する。保存に成功すると、3モード共通で画面下部に「保存ファイルを書き出しました。」と表示する。動きを減らす設定では回転を停止する。保存の取消・失敗では編集内容と履歴を維持する。
 
 モデルの準備・再利用は[作品の作業領域](../L2/io.workspace.md#作品の作業領域と読み込み)を参照する。
 
@@ -14,13 +14,13 @@
 
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
-| 実装 | Editor.openWorkRegion / openFloorplan | 準備状態を確認して対象の図面を開く | [main.ts](../../../src/app/main.ts) |
+| 実装 | Editor.openWorkRegion / openFloorplan | 準備状態を確認して対象の図面を開く | [editor.ts](../../../src/app/editor.ts) |
 | 実装 | `validate` | 地域と配下の間取りやサムネイルを検証し、その結果を通知する | [region-validation.worker.ts](../../../src/features/world/region-validation.worker.ts) |
-| 実装 | `Editor.withSaveProgress` | 進行表示を開き、操作を抑止し、成功時に保存完了通知を表示する | [main.ts](../../../src/app/main.ts) |
+| 実装 | `EditorFeedback.withSaveProgress` | 進行表示を開き、操作を抑止し、成功時に保存完了通知を表示する | [editor-feedback.ts](../../../src/app/editor-feedback.ts) |
 | テスト | 検証中はワールドパレットを削除できない | 地域の検証中にワールドパレットの削除を拒否し、色を保持することを確認する | [ui.region-entry.spec.ts](../../../tests/ST/L4/browser/ui.region-entry.spec.ts) |
-| テスト | 間取りの参照エラーはWorkerで検出し、ワールド画面で遷移をロックする | 間取りの検証状態と入場時の表示を確認する | [ui.floorplan-entry.spec.ts](../../../tests/ST/L4/browser/ui.floorplan-entry.spec.ts) |
+| テスト | 間取りの参照エラーはWorkerで検出し、ワールド画面で遷移をロックする | 間取りの参照エラーがある地域をワールドから開けないことを確認する | [ui.floorplan-entry.spec.ts](../../../tests/ST/L4/browser/ui.floorplan-entry.spec.ts) |
 | テスト | `${mode}の保存表示は書き込み中の編集を抑止し成功時に共通の完了通知を出す` | ワールド・地域・間取りで保存中の操作抑止、失敗時の復帰、成功時の通知を確認する | [ui.save-progress.spec.ts](../../../tests/ST/L4/browser/ui.save-progress.spec.ts) |
 | テスト | ワールドの別名保存中は共通表示を出しOSメニューを止め成功時に完了通知を出す | 保存先選択中の操作抑止、取消と書き込み後の通知を確認する | [ui.save-progress.e2e.ts](../../../tests/ST/L4/desktop/ui.save-progress.e2e.ts) |
 | テスト | 地域の検証状態と遷移中の読み込みを表示する | 検証待ちと地域への移行中の表示および入場の制限を確認する | [ui.region-entry.spec.ts](../../../tests/ST/L4/browser/ui.region-entry.spec.ts) |
 | テスト | 地域の検証Worker停止後に届いた結果では入場を許可しない | 終了したWorkerの古い結果で入場可能にならないことを確認する | [ui.region-entry.spec.ts](../../../tests/ST/L4/browser/ui.region-entry.spec.ts) |
-| テスト | 間取りへの入場とアンロード後の再入場で読み込み表示を出す | 間取りへの初回入場と再入場で読み込み表示が出ることを確認する | [ui.floorplan-entry.spec.ts](../../../tests/ST/L4/browser/ui.floorplan-entry.spec.ts) |
+| テスト | 間取りへの入場とアンロード後の再入場で読み込み表示を出す | 保存元から取得する間取りの初回入場・再入場で表示が出て、Escapeでも取得中は閉じないことを確認する | [ui.floorplan-entry.spec.ts](../../../tests/ST/L4/browser/ui.floorplan-entry.spec.ts) |

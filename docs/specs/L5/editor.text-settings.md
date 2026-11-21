@@ -27,7 +27,7 @@
 
 常時表示を有効にしない場合は、ホバーで名称と警告を確認する。丸・警告と常時表示に設定した名称はPNGにも描く。設置・改名・移動・警告・削除は保存とUndo／Redoに対応し、行列編集にも追従する。分割数の変更UIは[基本操作](editor.floorplan-editing.md#描画域と編集刻み)のとおり設けない。
 
-主な実装：`src/features/directions/markers.ts`、`appearance.ts`、`src/features/labels/appearance.ts`、`move.ts`、`resize.ts`、`src/app/main.ts`、`src/modes/floorplan/editor.ts`。
+主な実装：`src/features/directions/markers.ts`、`appearance.ts`、`src/features/labels/appearance.ts`、`move.ts`、`resize.ts`、`src/app/editor.ts`、`src/modes/floorplan/editor.ts`。
 
 ## 関連実装・テスト
 

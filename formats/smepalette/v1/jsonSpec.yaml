@@ -7,8 +7,8 @@ fields:
   palettes:
     required: true
     fields:
-      map: {type: array, required: true, items: paletteColor, description: 地域用の1〜20色。先頭は標準色}
-      floorplan: {type: array, required: true, items: paletteColor, description: 間取り用の1〜20色。先頭は標準色}
+      map: {type: array, required: true, items: paletteColor, description: 地域用。色数と標準色の検証条件はパレットセットの形式を参照}
+      floorplan: {type: array, required: true, items: paletteColor, description: 間取り用。色数と標準色の検証条件はパレットセットの形式を参照}
 definitions:
   paletteColor:
     fields:
@@ -16,6 +16,7 @@ definitions:
       name: {type: string, required: true, description: 空白だけでない色名。300文字以下}
       color: {type: string, required: true, example: '#86ab70', description: 6桁RGBの16進色}
 behavior:
+  validation: ../../../docs/specs/L1/io.palette-file.md#パレットセットの形式
   import: 両モードのパレットを置換する。アプリの一覧画面で確定するまで仮変更とする。
   export: セット名は保存せずファイル名で管理する。現在の一覧画面の未確定内容も含める。
   futureCompatibility: 旧版対応は本体に実装する方針。現時点の受理はversion 1のみ。

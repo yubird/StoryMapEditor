@@ -18,8 +18,9 @@ OSの「ファイル」から通常保存・別名保存・読み込みを行う
 
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
-| 実装 | Editor.loadFile | 作品を検証し、切替前に未保存の編集内容を確認する | [main.ts](../../../src/app/main.ts) |
-| 実装 | `Editor.openNative / Editor.openExternal` | ファイルダイアログとFinderからの読み込み要求を編集画面へ渡す | [main.ts](../../../src/app/main.ts) |
+| 実装 | Editor.loadFile | 作品を検証し、切替前に未保存の編集内容を確認する | [editor.ts](../../../src/app/editor.ts) |
+| 実装 | `ProjectFiles.openNative / openExternal` | ファイルダイアログとFinderからの読み込み要求を編集画面へ渡す | [project-files.ts](../../../src/app/project-files.ts) |
+| 実装 | `readProject` | 保存形式を検証して作品を読み込む | [project-files.ts](../../../src/app/project-files.ts) |
 | テスト | 作品を維持したまま開く選択を取り消し、作品を閉じる | 作品の選択取消と閉じる操作の保護を確認する | [ui.document-open.e2e.ts](../../../tests/ST/L4/desktop/ui.document-open.e2e.ts) |
 | テスト | OSメニューのファイル選択・取消と選択元への通常保存 | ネイティブのファイル選択を取り消せることと選択元への上書き保存を確認する | [ui.document-open.e2e.ts](../../../tests/ST/L4/desktop/ui.document-open.e2e.ts) |
 | テスト | Finderで開いた作品の編集中に別ファイルを指定しても未保存変更と保存先を守る | Finderで別ファイルを指定したときに未保存編集と保存先を保護することを確認する | [ui.document-open.e2e.ts](../../../tests/ST/L4/desktop/ui.document-open.e2e.ts) |

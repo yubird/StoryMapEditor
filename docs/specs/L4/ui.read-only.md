@@ -26,7 +26,7 @@ OSの「ウィンドウ」末尾に、地域マップを扱うウィンドウを
 
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
-| 実装 | Editor.reloadMap | 閲覧専用の状態を維持して登録済みのファイルを読み直す | [main.ts](../../../src/app/main.ts) |
+| 実装 | Editor.reloadMap | 閲覧専用の状態を維持して登録済みのファイルを読み直す | [editor.ts](../../../src/app/editor.ts) |
 | 実装 | `documentWindowTitles` | 編集・閲覧をまたぐ同名ウィンドウの表示名を組み立てる | [window-list.ts](../../../src/desktop/window-list.ts) |
 | 実装 | `reloadProjectFile` | 登録済みの元ファイルを閲覧専用ウィンドウから読み直す | [main.ts](../../../src/desktop/main.ts) |
 | テスト | 製品版の作品読込状態と閲覧専用ワールドのフロート表示 | 通常・閲覧専用での作品読込、ワールドの配置、地域への遷移、操作ボタンのツールチップを確認する | [ui.read-only.e2e.ts](../../../tests/ST/L4/desktop/ui.read-only.e2e.ts) |

@@ -3,8 +3,7 @@
 ## コメントとシナリオ構成
 
 - 新規ワールドの `comments.json` は空とし、コメントやScenario項目を作成したときに記録する。Scenario構成はワールド作成後に設定でき、設定時は第1層を必須、2・3層を任意とする。最大3層を一覧で設定し、追加する各層の名称は必須とする。型（整数・文字列）をワールドに定義し、「話」だけの使用も許容する。未設定時にコメントツールを選ぶとシナリオ構成を開き、設定後にコメントを配置できる。
-- 設定後も層の呼び方は変更できる（例：シーズンから章へ変更）。型の変更は整数から文字列を含め一律に許可しない。
-- 層は最大3層まで末尾に追加でき、既存コメントは元の項目に紐づいたままとする。途中の層は削除できず、第2・3層の末端層はそこに紐づくコメントがない場合に限り削除できる。第1層は必須とする。既存の層名を変更できるが、既存層の型は変更しない。
+- 層は最大3層まで末尾に追加でき、既存コメントは元の項目に紐づいたままとする。途中の層は削除できず、第2・3層の末端層はそこに紐づくコメントがない場合に限り削除できる。第1層は必須とする。既存層の名前は変更できる。型は固定する。
 - コメントの作成・編集時、第1層は必須とし、第2・3層は構成設定でそれぞれ任意入力にできる（初期値は必須）。任意層の下位に必須層は置けず、入力を省略した層の下位にも入力できない。コメントは入力した最下層の項目に所属する。整数層は数値入力、文字列層はテキスト入力とする。後から層を追加しても既存コメントの所属は変わらない。既存コメントを別のScenario項目に移すこともできる。メモ欄は初期表示を5行とする。選択中の表示は「コメント：」に続けて所属するScenarioの値を `/` 区切りで示し、メモは前後の空白と改行を除いて最大2行で省略表示する。任意設定のない旧途中データへの互換処理は設けない。
 - 間取りのコメントは配置時に表示している階に属する。階が削除されると、その階のコメントも削除される。各コメントは `commentId`（UUID）、`commentTarget`（world / region / floorplan）、`regionId`（region・floorplanで必須）、`floorplanId` と `floorId`（floorplanで必須）、対象の座標、Scenario、層内の表示順 `order`、複数行のメモ、任意のファイル名、`createdTimestamp`、`updatedTimestamp` を持つ。描画範囲の拡張時には座標の追従に注意する。
 - コメント座標は `GridPoint` を用い、ワールドでは基準セルの `X, Y` と `SX: 0, SY: 0`、地域・間取りでは基準セルと分割セルの `X, Y, SX, SY` を使う。各対象の行・列の追加・削除に伴い、コメントの位置も対象の図面に追従させる。
@@ -24,7 +23,7 @@
 
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
-| 実装 | Editor.editLocalComment | 地域と間取りのコメントを編集する | [main.ts](../../../src/app/main.ts) |
+| 実装 | Editor.editLocalComment | 地域と間取りのコメントを編集する | [editor.ts](../../../src/app/editor.ts) |
 | 実装 | `normalizeCommentText / parseCommentData` | コメントの文字列を正規化し、所属と座標などの保存値を検証する | [model.ts](../../../src/features/comments/model.ts) |
 | 実装 | `CommentList / mountCommentList` | コメント一覧のウィンドウを開き、編集画面と一覧の状態を同期する | [list.ts](../../../src/features/comments/list.ts) |
 | テスト | 間取りの各階のコメント移動は階IDを変えず、2階削除時はその階だけ消える | コメントの位置と所属、削除後の保存を確認する | [editor.comments.spec.ts](../../../tests/ST/L5/browser/editor.comments.spec.ts) |
@@ -32,6 +31,7 @@
 | テスト | コメント内容の変更だけが更新日時を変える | 内容編集で更新日時が変わり、位置移動では保持されることを確認する | [model.comments.test.ts](../../../tests/UT/L3/model.comments.test.ts) |
 | テスト | 任意層の飛ばし入力と任意層の後の必須設定を拒否する | Scenario層の入力順と必須・任意の制約を確認する | [model.comments.test.ts](../../../tests/UT/L3/model.comments.test.ts) |
 | テスト | 一覧の並べ替えは同じ親の中だけで順序を更新する | 一覧の並べ替えが同じ親の順序だけに影響することを確認する | [model.comments.test.ts](../../../tests/UT/L3/model.comments.test.ts) |
-| テスト | 地域と間取りで初回シナリオ構成・コメント保存・一覧ジャンプを行う | 3モードのコメントの所属、一覧からの位置移動と保存往復を確認する | [editor.comments.spec.ts](../../../tests/ST/L5/browser/editor.comments.spec.ts) |
+| テスト | ワールドでScenarioとコメントを作成し保存して読み直す | ワールドのコメントの所属・位置と保存データを確認する | [editor.comments.spec.ts](../../../tests/ST/L5/browser/editor.comments.spec.ts) |
+| テスト | 地域と間取りで初回シナリオ構成・コメント保存・一覧ジャンプを行う | 地域・間取りでのコメントの所属、一覧からの位置移動と保存往復を確認する | [editor.comments.spec.ts](../../../tests/ST/L5/browser/editor.comments.spec.ts) |
 | テスト | コメント一覧でも検証失敗した地域と間取りへのジャンプを止める | 検証に失敗した地域・間取りへ一覧から移動できないことを確認する | [ui.comments.spec.ts](../../../tests/ST/L4/browser/ui.comments.spec.ts) |
 | テスト | 製品版のコメント一覧子ウィンドウを開いて更新する | 独立ウィンドウにコメント操作の結果が反映されることを確認する | [editor.comments.e2e.ts](../../../tests/ST/L5/desktop/editor.comments.e2e.ts) |

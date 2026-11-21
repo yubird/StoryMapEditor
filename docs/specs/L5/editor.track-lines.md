@@ -50,6 +50,7 @@ Enterによる一括確定は全区間を1回のUndo／Redoで戻せる。伸縮
 | --- | --- | --- | --- |
 | 実装 | syncStationConnections | 軌道と駅の接続を更新する | [geometry.ts](../../../src/features/track/geometry.ts) |
 | 実装 | `TrackEditor` | 線分の入力、一括確定・取消と選択・編集を処理する | [editor.ts](../../../src/features/track/editor.ts) |
+| 実装 | `RailTools.trackDown / applyTrackCandidates` | 地域と間取りで軌道の入力を受け、確定した線分を適用する | [rail-tools.ts](../../../src/app/rail-tools.ts) |
 | 実装 | `trackSegmentError / stationTrackError` | 駅や施設への侵入や不正な重複などを検証する | [geometry.ts](../../../src/features/track/geometry.ts) |
 | テスト | 地域で軌道を連続描画・分岐・伸縮・削除Undo・保存往復 | 画面上の軌道配置と編集の結果を確認する | [editor.track-lines.spec.ts](../../../tests/ST/L5/browser/editor.track-lines.spec.ts) |
 | テスト | 間取りで軌道を連続描画・分岐・伸縮・削除Undo・保存往復 | 間取りの線分の入力・分岐・伸縮と保存往復を確認する | [editor.track-lines.spec.ts](../../../tests/ST/L5/browser/editor.track-lines.spec.ts) |

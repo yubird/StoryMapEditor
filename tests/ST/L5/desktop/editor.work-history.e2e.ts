@@ -3,9 +3,8 @@ import { encodeFixture } from '../../../helpers/package-codec.ts';
 import { test, expect, _electron } from '@playwright/test';
 import { mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { packageFixture } from '../../../helpers/package.ts';
-import { basename, join } from 'node:path';
+import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { extractFile } from '@electron/asar';
 import { emptyFloor } from '../../../../src/features/floorplan/floors.ts';
 import { WorkPackage } from '../../../../src/features/persistence/work-package.ts';
 import { replayNativeHistory, savedNativeDocument, quitApp, focusPage } from '../../../helpers/desktop-editor.ts';
@@ -108,7 +107,8 @@ test('UndoとRedoはワールドと地域をまたぎ保存時点に戻る', /**
   }
 });
 
-test('履歴上限を3件にしてワールドと施設削除をまたぐUndo・Redoを確認する', /** 実画面で上限と分岐後の保存結果を確認する。@param なし @returns 完了 */ async () => {
+test('本体の履歴上限40件とワールド・施設削除をまたぐUndo・Redoを確認する', /** 実画面で上限と分岐後の保存結果を確認する。@param なし @returns 完了 */ async () => {
+  test.setTimeout(90_000);
   const directory = await mkdtemp(join(tmpdir(), 'storymap-history-limit-')), path = join(directory, 'work.smepkg');
   const fixture = packageFixture(), facility = fixture.facilities[0];
   await writeFile(path, encodeFixture(JSON.stringify(fixture)));
@@ -117,24 +117,16 @@ test('履歴上限を3件にしてワールドと施設削除をまたぐUndo・
   const application = await _electron.launch({ executablePath: 'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor', env });
   try {
     const page = await application.firstWindow();
-    let patched = false;
-    await page.route('**/assets/*.js', /** 読み込むアプリの履歴上限だけをテスト中に変更する。@param route 読み込み要求 @returns 完了 */ async route => {
-      const asset = join('dist/assets', basename(new URL(route.request().url()).pathname));
-      const source = extractFile('release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/Resources/app.asar', asset).toString('utf8');
-      const changed = source.replace(/([,;])([A-Za-z_$][\w$]*)=40,([A-Za-z_$][\w$]*)=16777216,/,
-        /** 件数制限を3へ差し替える。@param match 一致箇所 @param separator 区切り @param count 件数定数 @param bytes 容量定数 @returns 置換後 */ (match, separator: string, count: string, bytes: string) => {
-          patched = true;
-          return `${separator}${count}=3,${bytes}=16777216,`;
-        });
-      await route.fulfill({ contentType: 'text/javascript', body: changed });
-    });
-    await page.reload();
-    expect(patched).toBe(true);
     await page.locator('#file').setInputFiles(path);
     const canvas = page.getByLabel('ワールド表示キャンバス');
     await expect(canvas).toBeVisible();
     await page.locator('[data-world-tool=water]').click();
     await canvas.click({ position: { x: 120, y: 120 } });
+    // 最古の塗りと、地域へ移る直前の塗りの間に37件を積む。
+    const intermediateEdits = 37;
+    for (let index = 0; index < intermediateEdits; index++) {
+      await canvas.click({ position: { x: 88 + 16 * (index % 10), y: 152 + 16 * Math.floor(index / 10) } });
+    }
     await canvas.click({ position: { x: 136, y: 120 } });
     await page.locator('[data-world-tool=select]').click();
     await enterRegionFromWorld(page);
@@ -153,10 +145,12 @@ test('履歴上限を3件にしてワールドと施設削除をまたぐUndo・
     await selectFacility(page, facility);
     await page.locator('#undo').click();
     await expect(canvas).toBeVisible();
-    await expect(page.locator('[data-world-command=undo]')).toBeDisabled();
-    await page.locator('[data-world-command=redo]').click();
-    await expect(page.locator('[data-world-command=redo]')).toBeEnabled();
-    await page.locator('[data-world-command=redo]').click();
+    const worldUndo = page.locator('[data-world-command=undo]'), worldRedo = page.locator('[data-world-command=redo]');
+    for (let index = 0; index < intermediateEdits; index++) await worldUndo.click();
+    await expect(worldUndo).toBeDisabled();
+    for (let index = 0; index <= intermediateEdits; index++) await worldRedo.click();
+    await expect(worldRedo).toBeEnabled();
+    await worldRedo.click();
     await expect(page.locator('#map-tools')).toBeVisible();
     await page.locator('#north').selectOption('left');
     await expect(page.locator('#redo')).toBeDisabled();

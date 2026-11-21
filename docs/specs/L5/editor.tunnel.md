@@ -16,7 +16,7 @@
 
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
-| 実装 | Editor.tunnelDown | 画面上の隧道の選択、ガイド、設置を処理する | [main.ts](../../../src/app/main.ts) |
+| 実装 | RailTools.tunnelDown | 画面上の隧道の選択、ガイド、設置を処理する | [rail-tools.ts](../../../src/app/rail-tools.ts) |
 | 実装 | `reconcileTunnels` | 道路・軌道の編集後に隧道や坑口との整合を検証する | [editing.ts](../../../src/features/tunnel/editing.ts) |
 | 実装 | `roadTunnelPath` | 道路でつながる坑口間の経路を算出する | [road-path.ts](../../../src/features/tunnel/road-path.ts) |
 | テスト | 地域で隧道ガイドを調整・設定・選択削除してUndoする | 隧道の編集操作を確認する | [editor.tunnel.spec.ts](../../../tests/ST/L5/browser/editor.tunnel.spec.ts) |
