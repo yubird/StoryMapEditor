@@ -4,7 +4,7 @@
 
 ## Phase.20 テスト実装とドキュメント整理
 
-状態は計画中。作業ブランチは `phase/20`。正式仕様とテストを同じレイヤーと機能名から探せるようにし、仕様の記述とテストの検証範囲を現行実装と照合する。
+状態はユーザー確認待ち。作業ブランチは `phase/20`。正式仕様とテストを同じレイヤーと機能名から探せるようにし、仕様の記述とテストの検証範囲を現行実装と照合する。
 
 ### レイヤーの定義
 
@@ -58,7 +58,7 @@
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
 | 実装 | `placeRoomGroup` | 部屋群と付随する要素を移動先へ配置する | [room-group.ts](../../src/features/floorplan/room-group.ts) |
-| テスト | 部屋群の通常移動と不正配置の原子性 | 通常移動の結果と、不正配置時に元の間取りが保たれることを確認する | [room-group.test.ts](../../tests/UT/floorplan/room-group.test.ts) |
+| テスト | 部屋群の通常移動と不正配置の原子性 | 通常移動の結果と、不正配置時に元の間取りが保たれることを確認する | [room-group.test.ts](../../tests/UT/L3/model.move-room.test.ts) |
 
 ### レイヤーごとのfixtureとUT・STの分担
 
@@ -91,6 +91,15 @@
 
 計画範囲は文書とテストの整理・検証の補強。保存構造や保存値の意味を扱う変更は含まないため、保存形式番号を維持し、既存セーブは現行の受理条件に従う。
 
+### 実装・検証状況
+
+- 仕様とテストをL1〜L5に再配置した。[仕様の索引](../specs/README.md)から各仕様の「関連実装・テスト」を参照できる。[仕様とテストの作成・更新ルール](../test-and-specification.md)へREADMEとAGENTS.mdからつないだ。
+- 保存パッケージ、作業領域、編集モデル、入場制限と操作手順を分割した。照合により、作品の家具名索引の格納先を `world.json` の `indexes.furnitureNames` と明記し、地域の内部パッケージのマニフェストとは区別した。
+- 既存640件のケース名を移行前後で照合した。実ファイルを使う作業領域の1件をUTからL2のSTへ移し、作品読込の形式番号検証と作業領域から復元した間取りの部屋移動を各1件追加した。
+- 型チェック、UT 320件、画面なしのST 2件、変換アプリの画面ST 6件が通過した。レイヤーの指定と、無効・空のレイヤー指定時のエラーを確認した。ブラウザ266件のうち初回にタイムアウトした4件は2並列での再検証で通過した。
+- 本体Electronの全48件を実行した。全件実行中に失敗したケースは個別再検証で通過した。吹き出しのホバーとネイティブ保存・新規作成のフォーカス、終了待ちを見直した4件は各2回とも通過した。
+- 本体と変換アプリを `0.20.0` で出力した。作品ファイルは引き続き `v7.0` を受理する。変換アプリの変換対象は `v4.0 → v5.0` を維持する。
+
 ## Phase.20以降への申し送り
 
 ### テストの実行環境の整理
@@ -109,19 +118,19 @@ Phase.8〜19は完了済み。以下は完了した計画の参照先であり�
 
 | 完了した計画・概要 | 計画・実績の履歴 | 対応する現行仕様 |
 | --- | --- | --- |
-| Phase.1〜7：地域・間取りの基本編集、階層、設置物、広域描画 | [開発記録](../history/roadmap.md#phase1)・[Phase別資料の索引](../history/README.md) | [基本操作](../specs/editing.md)・[機能別仕様の索引](../specs/README.md) |
-| Phase.8：Excel等から地域マップを移行 | [移行完了記録](../history/data-migration.md#phase8完了)・[当時の詳細方針](../history/phase-8-migration.md) | [地域の描画域と編集](../specs/editing.md#描画域と編集刻み)・[名称範囲と行き先](../specs/text-and-direction-labels.md) |
-| Phase.9：間取りを移行し、建具設定等を整備 | [間取り移行の完了記録](../history/data-migration.md#phase9完了)・[建具移行記録](../history/phase9-fixture-transition.md) | [間取りの基本操作](../specs/editing.md#壁部屋)・[建具](../specs/fixtures.md)・[階層接続](../specs/connections.md) |
-| Phase.10：パッケージ保存と読み込みを改善 | [開発記録](../history/roadmap.md#phase10セーブデータ形式と読み込み改善) | [保存・読み込みと編集モデル](../specs/persistence.md) |
-| Phase.11：閲覧専用表示・計測・柱と建具のコピー | [開発記録](../history/roadmap.md#phase11閲覧専用表示計測柱と建具のコピー) | [閲覧専用](../specs/editing.md#閲覧専用の表示)・[計測](../specs/editing.md#計測)・[柱のコピー](../specs/pillars.md)・[建具のコピー](../specs/fixtures.md#コピーとペースト) |
-| Phase.12：地域・間取りの軌道を線分で表現 | [開発記録](../history/roadmap.md#phase12地域マップ間取りの軌道表現) | [軌道の操作・制約](../specs/editing.md#軌道)・[軌道の保存](../specs/persistence.md#軌道の保存) |
-| Phase.13：メニュー・About・ヘルプ等を整備 | [開発記録](../history/roadmap.md#phase13メニュー改善) | [実行環境とメニュー](../specs/editing.md#実行環境とメニュー)・[About](../specs/editing.md#storymapeditorについて)・[ヘルプ](../specs/editing.md#ヘルプとライセンス) |
-| Phase.14：保存形式と独立した変換アプリを整備 | [開発記録](../history/roadmap.md#phase14保存形式の互換性と変換)・[実データの変換確認](../history/data-migration.md#phase14の変換確認用データ) | [保存形式・受理範囲](../specs/persistence.md)・[StoryMapConv](../specs/persistence.md#storymapconv) |
-| Phase.15：隧道と通行可能域の改善 | [開発記録](../history/roadmap.md#phase15隧道ツールと通行可能域の改善) | [隧道](../specs/editing.md#隧道)・[通行可能域](../specs/editing.md#床材と通行可能域)・[保存形式](../specs/persistence.md) |
-| Phase.16：macOSのファイル関連付けとアイコン | [開発記録](../history/roadmap.md#phase16macosのファイル関連付けとアイコン) | [文書を開く](../specs/editing.md#文書を開く) |
-| Phase.17：ワールド作品・コメントと複数地域 | [計画と開発記録](../history/roadmap.md#phase17ワールドモードとコメント)・[移植記録](../history/data-migration.md#phase17-step-7既存地域の作品への移植) | [ワールドと地域](../specs/editing.md#ワールドと地域の編集)・[コメント](../specs/editing.md#コメントとシナリオ構成)・[保存形式](../specs/persistence.md#smepkg-内部ファイル目録) |
-| Phase.18：建具プリセット | [開発記録](../history/roadmap.md#phase18建具プリセット)・[移行記録](../history/data-migration.md#phase18建具プリセット形式への移行) | [建具](../specs/fixtures.md)・[保存形式](../specs/persistence.md#smepkg-内部ファイル目録) |
-| Phase.19：作業領域、モードをまたぐ編集・保存とUndo／Redo、閲覧専用の見直し | [開発記録](../history/roadmap.md#phase19編集状態保存履歴の見直し) | [編集と履歴](../specs/editing.md#モードの移動と保存)・[作業領域](../specs/persistence.md#作品の作業領域と読み込み)・[閲覧専用](../specs/editing.md#閲覧専用の表示) |
+| Phase.1〜7：地域・間取りの基本編集、階層、設置物、広域描画 | [開発記録](../history/roadmap.md#phase1)・[Phase別資料の索引](../history/README.md) | [基本操作](../specs/L5/editor.floorplan-editing.md)・[機能別仕様の索引](../specs/README.md) |
+| Phase.8：Excel等から地域マップを移行 | [移行完了記録](../history/data-migration.md#phase8完了)・[当時の詳細方針](../history/phase-8-migration.md) | [地域の描画域と編集](../specs/L5/editor.floorplan-editing.md#描画域と編集刻み)・[名称範囲と行き先](../specs/L5/editor.text-settings.md) |
+| Phase.9：間取りを移行し、建具設定等を整備 | [間取り移行の完了記録](../history/data-migration.md#phase9完了)・[建具移行記録](../history/phase9-fixture-transition.md) | [間取りの基本操作](../specs/L5/editor.floorplan-editing.md#壁部屋)・[建具](../specs/L5/editor.fixtures.md)・[階層接続](../specs/L5/editor.connections.md) |
+| Phase.10：パッケージ保存と読み込みを改善 | [開発記録](../history/roadmap.md#phase10セーブデータ形式と読み込み改善) | [保存・読み込みと編集モデル](../specs/L1/io.package-file.md) |
+| Phase.11：閲覧専用表示・計測・柱と建具のコピー | [開発記録](../history/roadmap.md#phase11閲覧専用表示計測柱と建具のコピー) | [閲覧専用](../specs/L4/ui.read-only.md#閲覧専用の表示)・[計測](../specs/L5/editor.floorplan-editing.md#計測)・[柱のコピー](../specs/L5/editor.pillars.md)・[建具のコピー](../specs/L5/editor.fixtures.md#コピーとペースト) |
+| Phase.12：地域・間取りの軌道を線分で表現 | [開発記録](../history/roadmap.md#phase12地域マップ間取りの軌道表現) | [軌道の操作・制約](../specs/L5/editor.track-lines.md#軌道)・[軌道の保存](../specs/L1/io.package-file.md#軌道の保存) |
+| Phase.13：メニュー・About・ヘルプ等を整備 | [開発記録](../history/roadmap.md#phase13メニュー改善) | [実行環境とメニュー](../specs/L4/ui.application-menu.md#実行環境とメニュー)・[About](../specs/L4/ui.application-menu.md#storymapeditorについて)・[ヘルプ](../specs/L4/ui.application-menu.md#ヘルプとライセンス) |
+| Phase.14：保存形式と独立した変換アプリを整備 | [開発記録](../history/roadmap.md#phase14保存形式の互換性と変換)・[実データの変換確認](../history/data-migration.md#phase14の変換確認用データ) | [保存形式・受理範囲](../specs/L1/io.package-file.md)・[StoryMapConv](../specs/L1/io.format-conv.md#storymapconv) |
+| Phase.15：隧道と通行可能域の改善 | [開発記録](../history/roadmap.md#phase15隧道ツールと通行可能域の改善) | [隧道](../specs/L5/editor.tunnel.md#隧道)・[通行可能域](../specs/L5/editor.floorplan-editing.md#床材と通行可能域)・[保存形式](../specs/L1/io.package-file.md) |
+| Phase.16：macOSのファイル関連付けとアイコン | [開発記録](../history/roadmap.md#phase16macosのファイル関連付けとアイコン) | [文書を開く](../specs/L4/ui.document-open.md#文書を開く) |
+| Phase.17：ワールド作品・コメントと複数地域 | [計画と開発記録](../history/roadmap.md#phase17ワールドモードとコメント)・[移植記録](../history/data-migration.md#phase17-step-7既存地域の作品への移植) | [ワールドと地域](../specs/L5/editor.world.md#ワールドと地域の編集)・[コメント](../specs/L5/editor.comments.md#コメントとシナリオ構成)・[保存形式](../specs/L1/io.package-file.md#smepkg-内部ファイル目録) |
+| Phase.18：建具プリセット | [開発記録](../history/roadmap.md#phase18建具プリセット)・[移行記録](../history/data-migration.md#phase18建具プリセット形式への移行) | [建具](../specs/L5/editor.fixtures.md)・[保存形式](../specs/L1/io.package-file.md#smepkg-内部ファイル目録) |
+| Phase.19：作業領域、モードをまたぐ編集・保存とUndo／Redo、閲覧専用の見直し | [開発記録](../history/roadmap.md#phase19編集状態保存履歴の見直し) | [編集と履歴](../specs/L5/editor.world.md#モードの移動と保存)・[作業領域](../specs/L2/io.workspace.md#作品の作業領域と読み込み)・[閲覧専用](../specs/L4/ui.read-only.md#閲覧専用の表示) |
 
 ## 将来の検討項目（実施Phase未定）
 
@@ -135,7 +144,7 @@ Phase.8〜19は完了済み。以下は完了した計画の参照先であり�
 
 - 単独の `.smepalette` について、ワールド用を含めるか、色数・標準色の条件、形式番号、既存ファイルの受理・移行と旧アプリとの互換性を検討する。現在のversion 1では地域・間取りのみを入出力し、作品内での受理条件は各40色と固定の標準色である。方式・採否・実施時期は未定。
 
-ZIPパッケージ、間取りの部分読み込みとモデル解放、Worker検証、原子的保存は実装済み。[保存仕様](../specs/persistence.md)を正本とし、ここでは未実施の候補だけを扱う。
+ZIPパッケージ、間取りの部分読み込みとモデル解放、Worker検証、原子的保存は実装済み。[保存仕様](../specs/L1/io.package-file.md)を正本とし、ここでは未実施の候補だけを扱う。
 
 - 地域全体の概観PNGを保存ファイルに同梱する案。Quick Lookなどでの利用を想定し、解像度・保存時の更新・容量と処理時間・画像生成失敗時の扱い・画像を持たない既存ファイルへの対応を検討する。PNG同梱は未確定。
 - パレットや、将来インポートするSVGなどの素材を文書とともに持ち運ぶ拡張。SVGの対応範囲・格納方法・安全な取り扱いは未確定。
@@ -143,14 +152,14 @@ ZIPパッケージ、間取りの部分読み込みとモデル解放、Worker�
 
 ### 形式改訂時の作業
 
-形式番号の意味・更新条件・受理範囲と改訂時の検証は[保存仕様](../specs/persistence.md)に従う。将来の形式間変換や属性撤去は、その改訂の対象が決まったときに扱う。具体的なデータ属性と版判別用の項目を区別し、既存値の意味を確認して判断する。
+形式番号の意味・更新条件・受理範囲と改訂時の検証は[保存仕様](../specs/L1/io.package-file.md)に従う。将来の形式間変換や属性撤去は、その改訂の対象が決まったときに扱う。具体的なデータ属性と版判別用の項目を区別し、既存値の意味を確認して判断する。
 
 ### 今後の形式改訂と配布
 
-- 同一format内のsubset互換の検討経緯は[Phase.15の開発記録](../history/roadmap.md#phase15隧道ツールと通行可能域の改善)を参照する。現在の受理範囲は[保存仕様](../specs/persistence.md)を参照する。
-- 実データのsubset更新と複数段の形式変換は、その対象が生じたときに実装・検証する。直列変換基盤と現在の対応経路は[StoryMapConv仕様](../specs/persistence.md#storymapconv)を参照する。
+- 同一format内のsubset互換の検討経緯は[Phase.15の開発記録](../history/roadmap.md#phase15隧道ツールと通行可能域の改善)を参照する。現在の受理範囲は[保存仕様](../specs/L1/io.package-file.md)を参照する。
+- 実データのsubset更新と複数段の形式変換は、その対象が生じたときに実装・検証する。直列変換基盤と現在の対応経路は[StoryMapConv仕様](../specs/L1/io.format-conv.md#storymapconv)を参照する。
 - 本体・変換アプリの案内と配布、対応OS、更新単位、配布サイト、Major切り替え時の配布および過去Majorの最新版の入手方法は未定。[配布サイトの保留項目](#配布サイトと公式版改変版の区別保留)も参照する。
-- ソースコードの公開を検討する際は、アプリに組み込まれたライセンス表示を含め、本体の利用・改変・再配布条件と第三者ライセンスの扱いを見直す。公開の採否・時期や採用するライセンスは未定とし、現行の条件は[ヘルプとライセンス](../specs/editing.md#ヘルプとライセンス)を参照する。
+- ソースコードの公開を検討する際は、アプリに組み込まれたライセンス表示を含め、本体の利用・改変・再配布条件と第三者ライセンスの扱いを見直す。公開の採否・時期や採用するライセンスは未定とし、現行の条件は[ヘルプとライセンス](../specs/L4/ui.application-menu.md#ヘルプとライセンス)を参照する。
 
 ### 配布サイトと公式版・改変版の区別（保留）
 
@@ -158,7 +167,7 @@ ZIPパッケージ、間取りの部分読み込みとモデル解放、Worker�
 - 主な目的は、第三者の改造アプリを公式版と誤認され、PCの故障やデータ損失などについて作者に責任を求められるリスクを減らすこと。改造の技術的な阻止だけを目的としない。
 - 公式配布先と公式版の定義、未承認の改変版に作者が関与しない旨、保証・サポートの対象範囲、第三者の改変に起因する問題と作者自身に原因のある問題の区別を、配布サイトの説明と利用条件でどう示すか検討する。法令上免責できない責任まで一律に免除する表現は採用しない。条項の具体的な文面は未決定。
 - 公式版を識別する手段として、配布した版・公開日・ハッシュ値の記録、コード署名、ASARの改変検知などを候補とする。採用する対策と費用・運用は未決定とし、規約や技術対策によって苦情・請求や改変を完全に防げるとは扱わない。
-- 改変版の配布禁止や公式版を装う行為の禁止を明記するかも、この検討で決める。現行の本体再配布禁止と、第三者ライセンスに基づく権利の扱いは[現仕様](../specs/editing.md#ヘルプとライセンス)を参照する。
+- 改変版の配布禁止や公式版を装う行為の禁止を明記するかも、この検討で決める。現行の本体再配布禁止と、第三者ライセンスに基づく権利の扱いは[現仕様](../specs/L4/ui.application-menu.md#ヘルプとライセンス)を参照する。
 
 ### Quick Look
 
@@ -166,7 +175,7 @@ ZIPパッケージ、間取りの部分読み込みとモデル解放、Worker�
 
 ### 配布用パッケージ
 
-ワールド作品には複数の地域を格納する。[現行仕様](../specs/editing.md#ワールドと地域の編集)を参照する。配布用パッケージの要否・収録範囲・閲覧方法は別途検討する。
+ワールド作品には複数の地域を格納する。[現行仕様](../specs/L5/editor.world.md#ワールドと地域の編集)を参照する。配布用パッケージの要否・収録範囲・閲覧方法は別途検討する。
 
 ### AIからのマップ参照・MCP連携（正式1.0以降の構想）
 
@@ -174,7 +183,7 @@ ZIPパッケージ、間取りの部分読み込みとモデル解放、Worker�
 
 ### 軌道の表現と進路の接続・進入制約
 
-- 現行の線分描画・分岐は[軌道仕様](../specs/editing.md#軌道)を参照する。単線・複線・副単線の区別や進路の制約を追加で表す方式は将来検討する。
+- 現行の線分描画・分岐は[軌道仕様](../specs/L5/editor.track-lines.md#軌道)を参照する。単線・複線・副単線の区別や進路の制約を追加で表す方式は将来検討する。
 - 模様による種別表示だけでなく、進入方向ごとにどの軌道へ進めるかを表せる方式を検討する。例えば「西から東へ進む場合、副単線の南側軌道へは進入できない」という接続・進路の制約を、単なる一方通行と混同せず記録・表示できることを検討条件とする。
 - ポイントの接続先と、交差しているだけで転線できない箇所を区別し、将来の経路計算に利用できるデータの持ち方を検討する。経路計算そのものの実装時期は未定とする。
 - 現在の軌道の占有幅と地域マップの縮尺、編集の手軽さを尊重する。鉄道ゲームのような詳細な構内配線・信号・運行シミュレーションを必須にしない。進路制約の具体的な記号と編集操作は検討時に決める。

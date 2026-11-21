@@ -1,6 +1,6 @@
 # .smepkg v5.1
 
-`formatVersion: 5`・`subsetVersion: 1` の開発用リファレンス。現在の本体の保存仕様は [保存・読み込み仕様](../../../docs/specs/persistence.md)を参照する。
+`formatVersion: 5`・`subsetVersion: 1` の開発用リファレンス。現在の本体の保存仕様は [保存・読み込み仕様](../../../docs/specs/L1/io.package-file.md)を参照する。
 
 | パッケージ内のパス | 内容 |
 | --- | --- |

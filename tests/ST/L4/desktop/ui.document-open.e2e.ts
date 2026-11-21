@@ -1,0 +1,170 @@
+import { selectFacility, enterFloorplan, enterRegionFromWorld, canvasPoint } from '../../../helpers/canvas.ts';
+import { createDocument, addFacility } from '../../../../src/features/map/document.ts';
+import { createFloorplan } from '../../../../src/features/floorplan/document.ts';
+import { encodeFixture, decodeFixture } from '../../../helpers/package-codec.ts';
+import { test, expect, _electron } from '@playwright/test';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { packageFixture } from '../../../helpers/package.ts';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { WorkPackage } from '../../../../src/features/persistence/work-package.ts';
+import { createPackageZip } from '../../../../src/features/persistence/package-zip.ts';
+import { OKAYAMA_FIXTURE, approveOpen, rejectSaveDialog, invokeMenu, savedNativeDocument, quitApp, focusPage } from '../../../helpers/desktop-editor.ts';
+
+test('作品を維持したまま開く選択を取り消し、作品を閉じる', /** 選択先と未保存保護、作品メニューの動作を確認する。@param なし @returns 完了 */ async () => {
+  const env: Record<string, string> = {}; for (const [key, value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
+  const directory = await mkdtemp(join(tmpdir(), 'storymap-open-close-')), path = join(directory, 'work.smepkg');
+  await writeFile(path, encodeFixture(JSON.stringify(createDocument())));
+  const application = await _electron.launch({ executablePath: 'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor', env });
+  try {
+    const page = await application.firstWindow(); await expect(page.locator('#empty-map')).toBeVisible(); await application.evaluate(approveOpen, path); await application.evaluate(invokeMenu, 'open'); await expect(page.locator('.world-name')).toBeVisible();
+    await application.evaluate(/** 選択画面の初期位置を記録して取り消す。@param electron Electron API @returns なし */ ({ dialog }) => {
+      dialog.showOpenDialog = /** 初期値を記録して取消を返す。@param args 選択画面の引数 @returns 取消 */ async (...args: unknown[]) => { (dialog as typeof dialog & { initialPath?: string }).initialPath = (args[args.length - 1] as Electron.OpenDialogOptions).defaultPath; return { canceled: true, filePaths: [] }; };
+    });
+    await page.locator('.world-header [data-world-command=open]').click(); await expect(page.locator('.world-name')).toBeVisible();
+    await expect.poll(/** 選択画面の初期位置を取得する。@param なし @returns 初期フォルダ */ async () => application.evaluate(/** 記録した初期フォルダを返す。@param electron Electron API @returns 初期フォルダ */ ({ dialog }) => (dialog as typeof dialog & { initialPath?: string }).initialPath)).toBe(directory);
+    await page.locator('.world-toolbar [data-world-command=rename]').click(); await page.getByRole('dialog').getByLabel('作品名').fill('未保存'); await page.getByRole('dialog').getByRole('button', { name: '確定' }).click();
+    await application.evaluate(invokeMenu, 'open'); await expect(page.locator('.world-name')).toHaveText('未保存');
+    await expect.poll(/** 閉じる項目を取得する。@param なし @returns 名称とショートカット */ async () => application.evaluate(/** 閉じる項目の状態を返す。@param electron Electron API @returns 名称とキー */ ({ Menu }) => { const item = Menu.getApplicationMenu()!.getMenuItemById('close-work')!; return [item.label, item.accelerator]; })).toEqual(['作品を閉じる', 'CmdOrCtrl+W']);
+    await application.evaluate(invokeMenu, 'close-work'); await expect(page.getByRole('dialog').getByLabel('閉じる前の操作')).toBeVisible(); await page.getByRole('dialog').getByRole('button', { name: 'キャンセル' }).click(); await expect(page.locator('.world-name')).toHaveText('未保存');
+    await application.evaluate(invokeMenu, 'close-work'); await page.getByRole('dialog').getByLabel('閉じる前の操作').selectOption('変更を破棄して閉じる'); await page.getByRole('dialog').getByRole('button', { name: '実行' }).click(); await expect(page.locator('#empty-map')).toBeVisible();
+    await expect.poll(/** 未読込時の項目名を取得する。@param なし @returns 項目名 */ async () => application.evaluate(/** 閉じる項目の名称を返す。@param electron Electron API @returns 名称 */ ({ Menu }) => Menu.getApplicationMenu()!.getMenuItemById('close-work')!.label)).toBe('ウィンドウを閉じる');
+    await application.evaluate(approveOpen, path); await application.evaluate(invokeMenu, 'open'); await enterRegionFromWorld(page); await page.locator('#north').selectOption('right');
+    await application.evaluate(invokeMenu, 'close-work'); await expect(page.getByRole('dialog').getByLabel('閉じる前の操作')).toBeVisible(); await page.getByRole('dialog').getByRole('button', { name: 'キャンセル' }).click(); await expect(page.locator('#north')).toHaveValue('right');
+    await application.evaluate(invokeMenu, 'close-work'); await page.getByRole('dialog').getByLabel('閉じる前の操作').selectOption('変更を破棄して閉じる'); await page.getByRole('dialog').getByRole('button', { name: '実行' }).click(); await expect(page.locator('#empty-map')).toBeVisible();
+
+  } finally { await application.evaluate(quitApp); await application.close(); }
+});
+
+/** OSのファイル選択を取り消す。@param electron Electron API @returns なし */
+function cancelOpen({dialog}:typeof import('electron')):void{
+  /** 取消結果を返す。@param なし @returns 取消 */
+  async function cancelled():Promise<Electron.OpenDialogReturnValue>{return{canceled:true,filePaths:[]};}dialog.showOpenDialog=cancelled;
+}
+
+test('地域から新規作品の作成を取り消し、編集を保存して作成する', /** 地域の編集保護と新規作成を確認する。@param なし @returns 完了 */ async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'storymap-new-region-')), path = join(directory, 'work.smepkg');
+  await writeFile(path, encodeFixture(JSON.stringify(packageFixture())));
+  const env: Record<string, string> = {};
+  for (const [key, value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
+  const application = await _electron.launch({ executablePath: 'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor', env });
+  try {
+    const page = await application.firstWindow(); await page.locator('#file').setInputFiles(path); await enterRegionFromWorld(page);
+    await page.locator('#north').selectOption('right');
+    await page.locator('.header-actions [data-action=new]').click();
+    const confirm = page.getByRole('dialog'); await confirm.getByRole('button', { name: 'キャンセル' }).click();
+    await expect(page.locator('#north')).toHaveValue('right');
+    await page.locator('.header-actions [data-action=new]').click();
+    await confirm.getByLabel('現在の編集').selectOption('保存して作成');
+    await confirm.getByRole('button', { name: '確定' }).click();
+    await page.getByRole('dialog').getByLabel('作品名').fill('新しい作品');
+    await page.getByRole('dialog').getByRole('button', { name: '作成' }).click();
+    await expect(page.locator('.world-name')).toHaveText('新しい作品');
+    const saved = await WorkPackage.open(new Blob([await readFile(path)]));
+    expect((await saved.loadRegion(saved.regions[0].id)).document.north).toBe('right');
+  } finally { await application.evaluate(quitApp); await application.close(); await rm(directory, { recursive: true, force: true }); }
+});
+
+/** Finderのファイル指定をOSイベントとして送る。@param electron Electron API @param paths 指定パス @returns なし */
+function sendExternalFiles({app}:typeof import('electron'),paths:string[]):void {
+  for (const path of paths) app.emit('open-file', { preventDefault() {} } as Electron.Event, path);
+}
+
+/** 複数指定の通知を記録してネイティブダイアログを閉じる。@param electron Electron API @returns なし */
+function captureExternalNotice({dialog}:typeof import('electron')):void {
+  /** 通知内容を保存して応答する。@param args ダイアログ引数 @returns 応答 */
+  async function capture(...args:unknown[]):Promise<Electron.MessageBoxReturnValue> { const options=args[args.length-1] as Electron.MessageBoxOptions; (dialog as typeof dialog & {externalNotice?:string}).externalNotice=options.message; return {response:0,checkboxChecked:false}; }
+  dialog.showMessageBox=capture as typeof dialog.showMessageBox;
+}
+
+/** 記録された複数指定の通知を読む。@param electron Electron API @returns メッセージ */
+function externalNotice({dialog}:typeof import('electron')):string|undefined { return (dialog as typeof dialog & {externalNotice?:string}).externalNotice; }
+
+test('Finder指定で固定セーブを開き地域と間取りを表示する', /** 実データ由来の作品をFinder指定で読み込む。@param なし @returns 完了 */ async () => {
+  test.setTimeout(120000);
+  const before = await readFile(OKAYAMA_FIXTURE), work = await WorkPackage.open(new Blob([before])), region = await work.loadRegion(work.regions[0].id);
+  const env: Record<string, string> = {}; for (const [key, value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
+  const application = await _electron.launch({ executablePath: 'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor', env });
+  try {
+    const page = await application.firstWindow(); await application.evaluate(sendExternalFiles, [OKAYAMA_FIXTURE]); await expect(page.getByLabel('ワールド表示キャンバス')).toBeVisible();
+    await enterRegionFromWorld(page); await expect(page.locator('#map-name')).toContainText(region.document.name);
+    const facility = region.document.facilities.find(/** 間取りのある施設を選ぶ。@param item 施設 @returns 間取りがあるか */ item => !!item.floorplanId); expect(facility).toBeDefined();
+    await page.getByRole('button', { name: '全体表示', exact: true }).click(); for (let count = 0; count < 20; count++) await page.getByRole('button', { name: '拡大', exact: true }).click();
+    await selectFacility(page, facility!, region.document.division); await enterFloorplan(page); await expect(page.locator('#map-name')).toContainText(facility!.name);
+    expect(await readFile(OKAYAMA_FIXTURE)).toEqual(before);
+  } finally { await application.evaluate(quitApp); await application.close(); }
+});
+
+test('ワールドの未保存編集をFinderからの切替時に取消または保存できる', /** 別作品を開く前の取消と保存先の保持を検証する。@param なし @returns 完了 */ async () => {
+  const env: Record<string, string> = {}; for (const [key, value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
+  const directory = await mkdtemp(join(tmpdir(), 'storymap-finder-world-')), original = join(directory, 'original.smepkg'), next = join(directory, 'next.smepkg'), broken = join(directory, 'broken.smepkg');
+  const initial = await WorkPackage.open(new Blob([new Uint8Array(encodeFixture(JSON.stringify(createDocument())))])), files = await initial.copyFiles(), world = JSON.parse(new TextDecoder().decode(files.get('world.json')));
+  await writeFile(original, new Uint8Array(await (await createPackageZip(files)).arrayBuffer())); world.worldInfo.name = '切替先'; files.set('world.json', new TextEncoder().encode(JSON.stringify(world))); await writeFile(next, new Uint8Array(await (await createPackageZip(files)).arrayBuffer())); await writeFile(broken, 'invalid');
+  const application = await _electron.launch({ executablePath: 'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor', env });
+  try {
+    const page = await application.firstWindow(); await application.evaluate(sendExternalFiles, [original]); await expect(page.locator('.world-name')).toHaveText('試験ワールド');
+    await page.getByRole('button', { name: '森林・林', exact: true }).click(); await page.getByLabel('ワールド表示キャンバス').click({ position: { x: 160, y: 160 } });
+    await application.evaluate(sendExternalFiles, [broken]); await expect(page.locator('.world-status')).toContainText('不正'); await expect(page.locator('.world-name')).toHaveText('試験ワールド');
+    await application.evaluate(sendExternalFiles, [next]); const dialog = page.getByRole('dialog'); await expect(dialog).toContainText('保存していない編集があります'); await page.keyboard.press('Escape'); await expect(page.locator('.world-name')).toHaveText('試験ワールド');
+    await application.evaluate(rejectSaveDialog); await application.evaluate(sendExternalFiles, [next]); await dialog.getByLabel('現在の編集').selectOption('保存して開く'); await dialog.getByRole('button', { name: '確定', exact: true }).click(); await expect(page.locator('.world-name')).toHaveText('切替先');
+    const saved = await WorkPackage.open(new Blob([await readFile(original)])); expect(Object.values(saved.drawingBase().drawing.paint)).toContain('forest');
+  } finally { await application.evaluate(quitApp); await application.close(); }
+});
+
+test('間取りの未保存編集をFinderからの切替時に取消または保存できる', /** 間取りの変更と作品の切替を検証する。@param なし @returns 完了 */ async () => {
+  const env: Record<string, string> = {}; for (const [key, value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
+  const directory = await mkdtemp(join(tmpdir(), 'storymap-finder-plan-')), original = join(directory, 'original.smepkg'), next = join(directory, 'next.smepkg');
+  const doc = createDocument(), facility = addFacility(doc, 2, 2); facility.floorplan = createFloorplan(doc, facility, true); facility.floorplan.entrances = [];
+  const bytes = encodeFixture(JSON.stringify(doc)), initial = await WorkPackage.open(new Blob([new Uint8Array(bytes)])), files = await initial.copyFiles(), world = JSON.parse(new TextDecoder().decode(files.get('world.json')));
+  await writeFile(original, bytes); world.worldInfo.name = '切替先'; files.set('world.json', new TextEncoder().encode(JSON.stringify(world))); await writeFile(next, new Uint8Array(await (await createPackageZip(files)).arrayBuffer()));
+  const application = await _electron.launch({ executablePath: 'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor', env });
+  try {
+    const page = await application.firstWindow(); await application.evaluate(sendExternalFiles, [original]); await enterRegionFromWorld(page); await selectFacility(page, facility, doc.division); await enterFloorplan(page);
+    await page.getByRole('button', { name: '板張り', exact: true }).click(); await page.locator('#map-canvas').click({ position: await canvasPoint(page, { x: 1.125, y: 1.125 }) }); await expect(page.locator('#map-name')).toContainText('•');
+    await application.evaluate(sendExternalFiles, [next]); const dialog = page.getByRole('dialog'); await expect(dialog).toContainText('保存していない編集があります'); await page.keyboard.press('Escape'); await expect(page.locator('#plan-tools')).toBeVisible(); await expect(page.locator('#map-name')).toContainText('•');
+    await application.evaluate(rejectSaveDialog); await application.evaluate(sendExternalFiles, [next]); await dialog.getByLabel('現在の編集').selectOption('保存して開く'); await dialog.getByRole('button', { name: '確定', exact: true }).click(); await expect(page.locator('.world-name')).toHaveText('切替先');
+    const saved = JSON.parse(decodeFixture(await readFile(original)).toString()); expect(Object.values(saved.facilities[0].floorplan.floors)).toContain('wood');
+  } finally { await application.evaluate(quitApp); await application.close(); }
+});
+
+/** Finderからの読込・未保存保護・保存先を検証する。@param なし @returns 完了 */
+async function externalOpenWorkflow():Promise<void> {
+  const env:Record<string,string>={}; for(const [key,value] of Object.entries(process.env)) if(key!=='ELECTRON_RUN_AS_NODE'&&value!==undefined) env[key]=value;
+  const application=await _electron.launch({executablePath:'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor',env});
+  try {
+    const page=await application.firstWindow(), directory=await mkdtemp(join(tmpdir(),'storymap-finder-')), path=join(directory,'finder.smepkg'), broken=join(directory,'broken.smepkg');
+    const doc=createDocument(32,32); doc.name='Finder文書'; await writeFile(path,encodeFixture(JSON.stringify(doc))); await writeFile(broken,'invalid');
+    await application.evaluate(sendExternalFiles,[path]); await enterRegionFromWorld(page); await expect(page.locator('#map-name')).toContainText('Finder文書'); await expect(page.locator('body')).not.toHaveClass(/read-only/);
+    await page.locator('#north').selectOption('right'); await expect(page.locator('#map-name')).toContainText('•');
+    await application.evaluate(sendExternalFiles,[broken]); await expect(page.locator('#toast')).toContainText('不正'); await expect(page.locator('#north')).toHaveValue('right');
+    await application.evaluate(sendExternalFiles,[path]); await expect(page.getByRole('dialog')).toContainText('保存していない編集があります'); await page.keyboard.press('Escape'); await expect(page.locator('#north')).toHaveValue('right');
+    await application.evaluate(rejectSaveDialog); await savedNativeDocument(application,path); expect(JSON.parse(decodeFixture(await readFile(path)).toString()).north).toBe('right');
+    await application.evaluate(captureExternalNotice); await application.evaluate(sendExternalFiles,[path,broken]);
+    await expect.poll(/** 複数指定の通知を待つ。@param なし @returns 通知内容 */ async()=>application.evaluate(externalNotice)).toContain('一度に1件'); await expect(page.locator('#map-name')).toContainText('Finder文書');
+  } finally { await application.evaluate(quitApp); await application.close(); }
+}
+
+test('Finderで開いた作品の編集中に別ファイルを指定しても未保存変更と保存先を守る',externalOpenWorkflow);
+
+/** OS選択の取消と読み込み後の通常保存を確認する。@param なし @returns 完了 */
+async function nativeOpenWorkflow():Promise<void>{
+ const env:Record<string,string>={};for(const [key,value] of Object.entries(process.env))if(key!=='ELECTRON_RUN_AS_NODE'&&value!==undefined)env[key]=value;
+ const application=await _electron.launch({executablePath:'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor',env});
+ try{
+  const page=await application.firstWindow(),directory=await mkdtemp(join(tmpdir(),'storymap-native-open-')),path=join(directory,'source.smepkg'),doc=createDocument(32,32);doc.name='選択された文書';await writeFile(path,encodeFixture(JSON.stringify(doc)));
+  await application.evaluate(cancelOpen);await application.evaluate(invokeMenu,'open');await expect(page.locator('#map-canvas')).toBeHidden();await expect(page.locator('body')).not.toHaveClass(/read-only/);
+  await application.evaluate(approveOpen,path);await application.evaluate(invokeMenu,'open');await enterRegionFromWorld(page);await expect(page.locator('#map-name')).toContainText('選択された文書');await expect(page.locator('#map-canvas')).toBeVisible();
+  await page.locator('#north').selectOption('right');await application.evaluate(rejectSaveDialog);await focusPage(application,page);const saved=await savedNativeDocument(application,path);expect(saved.north).toBe('right');
+ }finally{await application.evaluate(quitApp);await application.close();}
+}
+
+test('OSメニューのファイル選択・取消と選択元への通常保存',nativeOpenWorkflow);
+
+test('製品版は未保存確認後も終了コード0で通常終了する', /** ウィンドウ復元警告の原因になる異常終了を検出する。@param なし @returns 完了 */ async () => {
+  const env: Record<string,string> = {}; for (const [key,value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key]=value;
+  const application = await _electron.launch({ executablePath: 'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor', env });
+  const page = await application.firstWindow(); await page.locator('#empty-map').getByRole('button', { name:'新規作成', exact:true }).click(); await page.getByRole('dialog').getByLabel('作品名').fill('正常終了試験'); await page.getByRole('dialog').getByRole('button', {name:'作成'}).click();
+  const exited = new Promise<{ code:number|null; signal:NodeJS.Signals|null }>(/** 終了コードを記録する。@param resolve 完了通知 @returns なし */ resolve => application.process().once('exit', /** 終了を通知する。@param code 終了値 @param signal シグナル @returns なし */ (code,signal) => resolve({code,signal})));
+  await application.evaluate(/** 未保存の破棄を選び、応答後に通常終了する。@param electron Electron API @returns なし */ ({app,dialog}) => { /** 破棄を選択する。@param なし @returns 選択番号 */ function discard():number{return 1;} dialog.showMessageBoxSync=discard; /** 終了を要求する。@param なし @returns なし */ function quit():void{app.quit();} setTimeout(quit,0); });
+  expect(await exited).toEqual({code:0,signal:null});
+});

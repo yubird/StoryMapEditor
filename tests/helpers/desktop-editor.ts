@@ -1,0 +1,117 @@
+import { decodeFixture } from './package-codec.ts';
+import { expect, type Page, type ElectronApplication } from '@playwright/test';
+import { readFile, stat } from 'node:fs/promises';
+import { PackageStore } from '../../src/features/persistence/package-store.ts';
+import { WorkPackage } from '../../src/features/persistence/work-package.ts';
+
+export const OKAYAMA_FIXTURE = 'tests/fixtures/okayama.smepkg';
+
+/** OSのファイル選択結果を検証用パスに固定する。@param electron Electron API @param path 選択パス @returns なし */
+export function approveOpen({dialog}:typeof import('electron'),path:string):void{
+  /** ネイティブ選択の設定を確認してファイルを返す。@param args ダイアログ引数 @returns 選択結果 */
+  async function selected(...args:unknown[]):Promise<Electron.OpenDialogReturnValue>{const options=args[args.length-1] as Electron.OpenDialogOptions;if(options.filters?.[0].extensions[0]!=='smepkg')throw new Error('保存ファイルの選択画面ではありません。');return{canceled:false,filePaths:[path]};}
+  dialog.showOpenDialog=selected;
+}
+
+/** ネイティブ保存先を検証用の一時ファイルに指定する。@param electron Electron API @param path 保存先 @returns なし */
+export function approveSave({ dialog }: typeof import('electron'), path: string): void {
+  /** 独自拡張子の保存設定を検証してテスト用保存先を返す。@param args ダイアログ引数 @returns 保存先 */
+  async function approved(...args: unknown[]): Promise<Electron.SaveDialogReturnValue> {
+    const options = args[args.length - 1] as Electron.SaveDialogOptions;
+    if (!options.defaultPath?.endsWith('.smepkg') || options.filters?.[0].extensions[0] !== 'smepkg') throw new Error('独自拡張子の保存ダイアログではありません。');
+    return { canceled: false, filePath: path };
+  }
+  dialog.showSaveDialog = approved;
+}
+
+/** 通常保存がダイアログを開いたら失敗させる。@param electron Electron API @returns なし */
+export function rejectSaveDialog({ dialog }: typeof import('electron')): void {
+  /** 予期しないダイアログを検出する。@param なし @returns 失敗 */
+  async function unexpected(): Promise<Electron.SaveDialogReturnValue> { throw new Error('上書き保存でダイアログが開きました。'); }
+  dialog.showSaveDialog = unexpected;
+}
+
+/** ネイティブメニューから操作を実行する。@param electron Electron API @param id 操作ID @returns なし */
+export function invokeMenu({ Menu, BrowserWindow }: typeof import('electron'), id: string): void {
+  const item = Menu.getApplicationMenu()?.getMenuItemById(id); if (!item?.enabled) throw new Error(`メニュー操作が無効です: ${id}`);
+  const window = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]; if (!window) throw new Error('メニュー操作の対象ウィンドウがありません。');
+  window.focus(); item.click(undefined, window, undefined);
+}
+
+/** ネイティブ履歴を実行して画面の操作が再開できるまで待つ。@param application アプリ @param page 編集画面 @param direction 履歴の方向 @returns 完了 */
+export async function replayNativeHistory(application: ElectronApplication, page: import('@playwright/test').Page, direction: 'undo' | 'redo'): Promise<void> {
+  const shell = page.locator('.shell');
+  await expect(shell).not.toHaveAttribute('inert', '');
+  await shell.evaluate(/** 履歴適用後の操作再開を監視する。@param element 編集画面 @returns なし */ (element) => {
+    element.removeAttribute('data-test-history-done');
+    const observer = new MutationObserver(/** 履歴適用後に完了を記録する。@param changes 属性の変更 @returns なし */ (changes) => {
+      if (element.hasAttribute('inert') || !changes.some(/** 操作ロックが解除された変更を得る。@param change 属性の変更 @returns 解除されたか */ (change) => change.oldValue !== null)) return;
+      observer.disconnect();
+      element.setAttribute('data-test-history-done', '');
+    });
+    observer.observe(element, { attributes: true, attributeFilter: ['inert'], attributeOldValue: true });
+  });
+  await application.evaluate(invokeMenu, direction);
+  await expect(shell).toHaveAttribute('data-test-history-done', '');
+}
+
+/** OS保存を実行し、更新済みパッケージを最後まで読めるまで待つ。@param application アプリ @param path 保存先 @param mode 保存操作 @returns 保存文書 */
+export async function savedNativeDocument(application:ElectronApplication,path:string,mode='save'):Promise<import('../../src/models/map.ts').MapDocument>{
+ let previous:bigint|undefined;try{previous=(await stat(path,{bigint:true})).mtimeNs;}catch{}
+ let result:import('../../src/models/map.ts').MapDocument|null=null;
+ await expect.poll(/** 非同期のメニュー状態反映を待つ。@param なし @returns 保存操作が有効か */ async () => application.evaluate(/** 保存メニューの状態を取得する。@param electron Electron API @param id メニューID @returns 有効か */ ({Menu},id) => !!Menu.getApplicationMenu()?.getMenuItemById(id)?.enabled,mode)).toBe(true);
+ await application.evaluate(invokeMenu,mode);
+ /** 更新と圧縮書込の完了を確認する。@param なし @returns 読込完了か */
+ async function written():Promise<boolean>{try{if((await stat(path,{bigint:true})).mtimeNs===previous)return false;result=JSON.parse(decodeFixture(await readFile(path)).toString());return true;}catch{return false;}}
+ await expect.poll(written,{timeout:30000}).toBe(true);return result!;
+}
+
+/** メニュー構成と操作の有効状態を取り出す。@param electron Electron API @returns 操作状態 */
+export function menuStatus({ Menu }: typeof import('electron')): { labels: string[]; about: string; roleLabels: Record<string, string>; save: boolean; undo: boolean; redo: boolean } {
+  const menu = Menu.getApplicationMenu()!;
+  const roleLabels: Record<string, string> = {};
+  for (const top of menu.items) for (const item of top.submenu?.items ?? []) if (item.role) roleLabels[item.role] = item.label;
+  return { labels: menu.items.map(
+    /** メニュー名を読む。@param item メニュー @returns 名称 */
+    (item) => item.label
+  ), about: menu.getMenuItemById('about')!.label, roleLabels, save: menu.getMenuItemById('save')!.enabled, undo: menu.getMenuItemById('undo')!.enabled, redo: menu.getMenuItemById('redo')!.enabled };
+}
+
+/** 建物名表示のネイティブチェック状態を読む。@param electron Electron API @returns 表示中か */
+export function buildingMenuState({Menu}:typeof import('electron')):boolean{return Menu.getApplicationMenu()?.getMenuItemById('building-names')?.checked??false;}
+
+/** 起動したアプリを検証後に終了する。@param electron Electron API @returns なし */
+export function quitApp({ app, BrowserWindow }: typeof import('electron')): void {
+  /** テストで作成した未保存状態を破棄して通常終了する。@param event 終了阻止イベント @returns なし */
+  function allowUnload(event: Electron.Event): void { event.preventDefault(); }
+  for (const window of BrowserWindow.getAllWindows()) { window.webContents.removeAllListeners('will-prevent-unload'); window.webContents.on('will-prevent-unload', allowUnload); } app.quit();
+}
+
+/** パッケージ版のWorker完了を記録する。@param なし @returns なし */
+export function installRasterCounter():void{const win=window as Window & {nativeRasterImages?:number};win.nativeRasterImages=0;(window as Window & {nativeRasterRuns?:number}).nativeRasterRuns=0;window.addEventListener('render-cache-ready',completed);/** 地域の画像完成を数える。@param event 完成通知 @returns なし */function completed(event:Event):void{if((event as CustomEvent).detail?.kind==='map')win.nativeRasterImages!++;if((event as CustomEvent).detail?.kind==='runs')(window as Window & {nativeRasterRuns?:number}).nativeRasterRuns!++;}}
+
+/** Workerで完成した画像の数を読む。@param なし @returns 完成数 */
+export function nativeRasterCount():number{return(window as Window & {nativeRasterImages?:number}).nativeRasterImages??0;}
+
+/** 入口へ移動した表示を座標指定の検証原点へ戻す。@param stage スクロール領域 @param margin 余白 @returns なし */
+export function resetNativeView(stage:HTMLElement,margin:number):void{stage.scrollLeft=margin;stage.scrollTop=margin;}
+
+/** 作品パッケージの最初の地域を検証用ストアとして開く。@param file 作品データ @returns 地域ストア */
+export async function workRegionStore(file: Blob): Promise<PackageStore> { const work = await WorkPackage.open(file); return work.regionStore(work.regions[0].id); }
+
+/** アクティブウィンドウの閲覧用メニュー状態を読む。@param electron Electron API @returns 操作状態 */
+export function viewerMenu({Menu}:typeof import('electron')):Record<string,boolean>{const menu=Menu.getApplicationMenu()!;const result:Record<string,boolean>={};for(const id of ['new','open','save','save-as','undo','redo','copy','paste','cut','select-all'])result[id]=!!menu.getMenuItemById(id)?.enabled;return result;}
+
+/** 指定画面を前面へ出す。@param application アプリ @param page 対象画面 @returns 完了 */
+export async function focusPage(application: ElectronApplication, page: Page): Promise<void> {
+  const window = await application.browserWindow(page);
+  await application.evaluate(/** OS上でアプリを前面に戻す。@param electron Electron API @returns なし */ ({ app }) => app.focus({ steal: true }));
+  await window.evaluate(/** 画面へフォーカスする。@param target 対象ウィンドウ @returns なし */ (target) => target.focus());
+  await expect.poll(/** OSの非同期なフォーカス移動を待つ。@param なし @returns フォーカス済みか */ async () => window.evaluate(/** 対象のフォーカス状態を読む。@param target ウィンドウ @returns フォーカス中か */ (target) => target.isFocused())).toBe(true);
+}
+
+/** マップウィンドウ一覧の表示名・選択状態・対象IDを取得する。@param electron Electron API @returns 作成順の一覧 */
+export function documentWindowMenu({ Menu }: typeof import('electron')): { id: string; label: string; checked: boolean }[] {
+  const menu = Menu.getApplicationMenu()!.items.find(/** ウィンドウメニューを探す。@param item メニュー @returns 該当するか */ (item) => item.label === 'ウィンドウ')!.submenu!;
+  return menu.items.filter(/** 動的なマップ項目だけを残す。@param item メニュー項目 @returns 一覧項目か */ (item) => item.id?.startsWith('window-') ?? false).map(/** 一覧を検証用に取り出す。@param item 項目 @returns 表示状態 */ (item) => ({ id: item.id, label: item.label, checked: item.checked }));
+}

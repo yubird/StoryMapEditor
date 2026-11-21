@@ -1,0 +1,70 @@
+import { canvasPoint, enterRegionFromWorld } from './canvas.ts';
+import { decodeFixture, encodeFixture } from './package-codec.ts';
+import { type Page } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+import { VIEW_MARGIN } from '../../src/features/canvas/viewport.ts';
+import { createDocument } from '../../src/features/map/document.ts';
+import type { MapDocument } from '../../src/models/map.ts';
+
+/** 共通消しゴムの対象を一つだけ選ぶ。@param page 画面 @param target 消去対象 @returns 設定完了 */
+export async function chooseErase(page: Page, target: string): Promise<void> {
+  await page.getByRole('button', { name: '消しゴム', exact: true }).click();
+  for (const input of await page.locator('[data-erase-target]').all()) await input.setChecked((await input.getAttribute('data-erase-target')) === target);
+}
+
+/** 入力を確定する。@param page 画面 @returns 完了 */
+export async function confirm(page: Page): Promise<void> {
+  await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
+  if (await page.locator('#plan-tools').isVisible()) await page.locator('#stage').evaluate(
+    /** 座標指定の操作に合わせて間取りの左上を表示する。@param stage スクロール領域 @param margin 表示余白 @returns なし */
+    (stage, margin) => { stage.scrollTo(margin, margin); }, VIEW_MARGIN);
+}
+
+/** 分割グリッド交点をクリックする。@param page 画面 @param x 列 @param y 行 @param shift 細かい編集 @returns 完了 */
+export async function clickCell(page: Page, x: number, y: number, shift = false): Promise<void> {
+  const division = 4, at = await canvasPoint(page, { x: x / division, y: y / division });
+  await page.locator('#map-canvas').click({ position: at, modifiers: shift ? ['Shift'] : [] });
+}
+
+/** グリッド交点間をドラッグする。@param page 画面 @param a 始点 @param b 終点 @returns 完了 */
+export async function drag(page: Page, a: [number, number], b: [number, number]): Promise<void> {
+  const box = (await page.locator('#map-canvas').boundingBox())!;
+  const division = 4, from = await canvasPoint(page, { x: a[0] / division, y: a[1] / division }), to = await canvasPoint(page, { x: b[0] / division, y: b[1] / division });
+  await page.mouse.move(box.x + from.x, box.y + from.y); await page.mouse.down(); await page.mouse.move(box.x + to.x, box.y + to.y, { steps: 8 }); await page.mouse.up();
+}
+
+/** プロジェクト全体を保存して読む。@param page 画面 @returns 保存文書 */
+export async function saved(page: Page): Promise<MapDocument> {
+  const waiting = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const download = await waiting; const doc = JSON.parse(decodeFixture(await readFile((await download.path())!)).toString('utf8')) as MapDocument; delete doc.viewport; return doc;
+}
+
+/** 開口部のプリセットを用意し、選択した建具へ適用する。@param page 画面 @param kind 戸または窓 @returns 完了 */
+export async function applyOpeningPreset(page: Page, kind: 'door' | 'window'): Promise<void> {
+  await page.locator('.shell .header').getByRole('button', { name: '建具設定' }).click();
+  const editor = page.getByRole('dialog', { name: '建具設定' }); if (kind === 'window') await editor.getByRole('tab', { name: '窓' }).click();
+  if (!await editor.getByRole('button', { name: '試験用開口', exact: true }).count()) {
+    await editor.getByRole('button', { name: '追加する' }).click(); await editor.getByRole('textbox', { name: 'プリセット名' }).fill('試験用開口');
+    await editor.getByRole('button', { name: '開口部を設ける' }).click(); await editor.getByRole('button', { name: '保存', exact: true }).click();
+  }
+  const download = page.waitForEvent('download'); await editor.getByRole('button', { name: '確定', exact: true }).click(); await download;
+  await page.getByRole('button', { name: '建具を確認', exact: true }).click(); const dialog = page.getByRole('dialog', { name: '建具を確認' });
+  await dialog.getByRole('button', { name: '試験用開口', exact: true }).click(); await dialog.getByRole('button', { name: 'プリセットを適用' }).click(); await dialog.getByRole('button', { name: '確定', exact: true }).click();
+}
+
+/** 新規マップを作り施設から初回間取りダイアログを開く。@param page 画面 @returns 完了 */
+export async function begin(page: Page): Promise<void> {
+  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'region.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(createDocument())) });
+  await enterRegionFromWorld(page);
+  await page.locator('#north').selectOption('right');
+  await page.getByRole('button', { name: '街道', exact: true }).click(); await clickCell(page, 8, 12);
+  await page.getByRole('button', { name: '施設', exact: true }).click(); await clickCell(page, 8, 8);
+  await page.locator('#map-canvas').click({ position: { x: 32 + 10 * 8, y: 32 + 10 * 8 }, button: 'right' });
+  await page.locator('#context').getByRole('button', { name: '間取りの編集', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: '履歴を破棄して切り替える', exact: true }).click();
+}
+
+/** 閉塞した領域を部屋として登録する。@param page 画面 @param x セルX @param y セルY @param name 部屋名 @returns 完了 */
+export async function setRoom(page: Page, x: number, y: number, name: string): Promise<void> {
+  await page.getByRole('button', { name: '部屋を設定', exact: true }).click(); await clickCell(page, x, y); await page.getByRole('button', { name: '部屋として登録', exact: true }).click();
+  await page.getByRole('dialog').locator('input[name=name]').fill(name); await confirm(page);
+}

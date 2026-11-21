@@ -17,11 +17,11 @@ npm start
 release/StoryMapEditor-darwin-arm64/StoryMapEditor.app
 ```
 
-アプリはOSの「ファイル」「編集」「表示」などのメニューを使う。左上にはファイル操作・Undo／Redoのアイコンがある。アプリ内の「表示」メニューと右下の常設「操作メモ」は廃止済み。「ヘルプ」から操作ガイドとライセンスを別ウィンドウで開ける。「StoryMapEditorについて」でアプリバージョンと対応データフォーマットを確認できる。[Aboutの表示仕様](docs/specs/editing.md#storymapeditorについて)を参照する。
+アプリはOSの「ファイル」「編集」「表示」などのメニューを使う。左上にはファイル操作・Undo／Redoのアイコンがある。アプリ内の「表示」メニューと右下の常設「操作メモ」は廃止済み。「ヘルプ」から操作ガイドとライセンスを別ウィンドウで開ける。「StoryMapEditorについて」でアプリバージョンと対応データフォーマットを確認できる。[Aboutの表示仕様](docs/specs/L4/ui.application-menu.md#storymapeditorについて)を参照する。
 
-アプリ番号は `package.json` を正本とする。採番と計画書の管理は[アプリバージョンの運用](docs/specs/editing.md#アプリバージョンと計画書の運用)を参照する。
+アプリ番号は `package.json` を正本とする。採番と計画書の管理は[アプリバージョンの運用](docs/specs/application-version.md#アプリバージョンと計画書の運用)を参照する。
 
-「ウィンドウ」末尾のマップ一覧で画面を切り替える。同名のマップには連番、閲覧専用には「（閲覧）」が付く。閲覧中のファイルは上部アイコンか「ファイル → マップを再読み込み」で更新できる。詳しくは[閲覧専用の表示](docs/specs/editing.md#閲覧専用の表示)を参照する。
+「ウィンドウ」末尾のマップ一覧で画面を切り替える。同名のマップには連番、閲覧専用には「（閲覧）」が付く。閲覧中のファイルは上部アイコンか「ファイル → マップを再読み込み」で更新できる。詳しくは[閲覧専用の表示](docs/specs/L4/ui.read-only.md#閲覧専用の表示)を参照する。
 
 操作ガイドと本体の利用条件は `src/assets/help/` のHTML・CSSを直接編集する。[操作ガイド](src/assets/help/index.html)や[ライセンス](src/assets/help/licenses.html)をVS CodeのHTMLプレビューやブラウザで開けば、アプリの起動やビルドなしで本文を確認できる。画像やCSSは相対パスで参照する。ビルドで `dist/help/` へコピーし、第三者ライセンスはビルド・パッケージ時に元の配布物から収録するため、全文へのリンクは出力したアプリで確認する。
 
@@ -35,11 +35,11 @@ release/StoryMapEditor-darwin-arm64/StoryMapEditor.app
 - 家具・景観のペーストは配置ガイドと同じ分割セル位置に確定する。家具名候補は実配置に追従し、保存時にも全施設・全階の使用名から整理する。
 - 間取りの駅は敷地の出入り口とは関係せず、駅自身の出入り口を持たない。
 
-詳細は[基本操作](docs/specs/editing.md)、[建物と構造選択](docs/specs/structure-selection.md)、[階層接続](docs/specs/connections.md)、[設置物](docs/specs/placed-objects.md)を参照する。
+詳細は[基本操作](docs/specs/L5/editor.floorplan-editing.md)、[建物と構造選択](docs/specs/L5/editor.structure-selection.md)、[階層接続](docs/specs/L5/editor.connections.md)、[設置物](docs/specs/L5/editor.placed-objects.md)を参照する。
 
 ## 保存と出力
 
-再編集用ファイルは `.smepkg`（JSON群をZIPのDEFLATEで圧縮）。新規マップも同形式で保存する。旧 `.storymap v4` の読み込み・保存と変換ツールは廃止済み。形式番号・検証・保存時の正規化は[保存仕様](docs/specs/persistence.md)を参照する。
+再編集用ファイルは `.smepkg`（JSON群をZIPのDEFLATEで圧縮）。新規マップも同形式で保存する。旧 `.storymap v4` の読み込み・保存と変換ツールは廃止済み。形式番号・検証・保存時の正規化は[保存仕様](docs/specs/L1/io.package-file.md)を参照する。
 
 PNGは再編集用データと分けて出力する。地域では全体・指定範囲・詳細分割ZIP、間取りでは表示中の階のPNGを扱う。表示倍率は図面上の寸法とは独立する。
 
@@ -48,29 +48,22 @@ PNGは再編集用データと分けて出力する。地域では全体・指�
 ```sh
 npm run check
 npm test
+npm test -- --layer L3
+npm run test:system
 npm run test:ui
+npm run package
+npm run test:desktop
+npm run format-conv:package
+npm run test:format-conv
 ```
 
-UIテストはmacOSのGoogle Chromeを使用する。`npm run dev` は開発・UI検証用であり、ブラウザ版の利用を製品要件にはしない。出力版の検証は `npm run package` の後に `npm run test:desktop` を実行する。
+`npm test` は全レイヤーのUT、`npm run test:system` は画面なしのSTを実行する。たとえば `npm run test:system -- --layer L2` で作業領域のSTを実行できる。画面テストの探索結果は、各コマンドへ `-- --list` を追加して確認できる。
 
-テストの配置は次の区分とする。UTは処理・判定・保存データ等の単体検証、STは画面操作やアプリ間連携を含むシステム検証を置く。単体テストは `.test.ts`、ブラウザ画面テストは `.spec.ts`、アプリの画面テストは `.e2e.ts` とする。
+ブラウザテストはmacOSのGoogle Chromeを使用する。`npm run dev` は開発・UI検証用。本体と変換アプリの画面テストは、対応するアプリを出力してから実行する。
 
-| フォルダ | 対象 |
-| --- | --- |
-| `tests/UT/common/` | 複数モードに共通する処理、コメント、パレット、保存形式など |
-| `tests/UT/world/` | ワールド固有の処理 |
-| `tests/UT/region/` | 地域固有の処理 |
-| `tests/UT/floorplan/` | 間取り・階・部屋・建具などの処理 |
-| `tests/UT/converter/` | 形式変換アプリの処理 |
-| `tests/ST/browser/` | ブラウザ上の画面操作。複数モードにまたがる操作を含む |
-| `tests/ST/desktop/` | 本体アプリとOS・ネイティブ機能の連携 |
-| `tests/ST/converter/` | 形式変換アプリの画面操作 |
-| `tests/helpers/` | テストから共通利用する補助処理 |
-| `tests/fixtures/` | Git管理する固定テストデータ |
+レイヤー、ファイル名、fixture、実装・テストへのリンクの付け方は[仕様とテストの作成・更新ルール](docs/test-and-specification.md)を参照する。
 
-複数の領域を扱うUTは、主に検証する処理が一つのモードに固有ならそのモード、共通処理や作品全体なら `common` に置く。STは操作するモードより実行環境で分類する。ファイルの分割・移動時は、実行設定と参照先を更新し、移動前後のテスト一覧・結果を照合する。
-
-実データ由来の固定テスト用セーブは `tests/fixtures/okayama.smepkg` の1件をGit管理する。利用者の編集用セーブとは独立させ、保存形式の改訂時にはこのデータの更新と読み込み・保存も検証する。[固定セーブの運用](docs/specs/persistence.md#形式変更の検証)を参照する。
+実データ由来の固定テスト用セーブは `tests/fixtures/okayama.smepkg` の1件をGit管理する。利用者の編集用セーブとは独立させ、保存形式の改訂時にはこのデータの更新と読み込み・保存も検証する。[固定セーブの運用](docs/specs/L1/io.package-file.md#形式変更の検証)を参照する。
 
 ## ドキュメントとデータの管理
 
@@ -82,10 +75,10 @@ UIテストはmacOSのGoogle Chromeを使用する。`npm run dev` は開発・U
 | [予定・検討](docs/plans/README.md) | 未実装の予定、設計候補・背景 |
 | [開発・移行履歴](docs/history/README.md) | 当時の計画・判断、開発・移行・変換の完了記録・性能調査 |
 
-Phase.14の確認用変換アプリは `npm run format-conv:package` で `release/StoryMapConv-darwin-arm64/StoryMapConv.app` に出力する。開発起動は `npm run format-conv:start`。`4.0 → 5.0` を変換し、本体0.14.0では `5.0` を読み書きする。実装範囲とエラー除去の単位は[保存・読み込み仕様](docs/specs/persistence.md#storymapconv)を参照する。
+保存形式変換アプリは `npm run format-conv:package` で `release/StoryMapConv-darwin-arm64/StoryMapConv.app` に出力する。開発起動は `npm run format-conv:start`。`4.0 → 5.0` を変換し、現在の本体の受理範囲は[作品の保存形式](docs/specs/L1/io.package-file.md#smepkg-内部ファイル目録)を参照する。実装範囲とエラー除去の単位は[保存・読み込み仕様](docs/specs/L1/io.format-conv.md#storymapconv)を参照する。
 
-雛形は `formats/` に置く。`node --experimental-strip-types scripts/generate-format-samples.mts` で再生成する。変換の単体テストは `node --experimental-strip-types --test tests/UT/converter/format-conv.test.ts`、両ビルドの画面テストは変換アプリを出力した後に `npm run test:format-conv` で実行する。移行時の実データ専用の変換比較スクリプトは撤去済み。
+雛形は `formats/` に置く。`node --experimental-strip-types scripts/generate-format-samples.mts` で再生成する。変換の単体テストは `node --experimental-strip-types --test tests/UT/L1/io.format-conv.test.ts`、両ビルドの画面テストは変換アプリを出力した後に `npm run test:format-conv` で実行する。移行時の実データ専用の変換比較スクリプトは撤去済み。
 
-[Phase.20 テスト実装とドキュメント整理](docs/plans/roadmap.md#phase20-テスト実装とドキュメント整理)は計画中。Phase.8〜19は完了済み。[開発の完了記録](docs/history/roadmap.md)と[移行・形式変換の完了記録](docs/history/data-migration.md)を参照する。過去のPhase文書は現在の操作仕様として扱わない。
+[Phase.20 テスト実装とドキュメント整理](docs/plans/roadmap.md#phase20-テスト実装とドキュメント整理)はユーザー確認待ち。Phase.8〜19は完了済み。[開発の完了記録](docs/history/roadmap.md)と[移行・形式変換の完了記録](docs/history/data-migration.md)を参照する。過去のPhase文書は現在の操作仕様として扱わない。
 
 移行作業領域 `migration/` は撤去済み。利用者用セーブ5件とカラーパレット1件は、指定された `Documents/StorymapEditor` へコピーし、内容一致を確認した。利用者のセーブはGit管理せず、必要な調査・計測時に対象ファイルを受け取る。一時的な生成データ・計測結果・画像はGit除外済みの `output/` に出力し、不要になれば削除する。
