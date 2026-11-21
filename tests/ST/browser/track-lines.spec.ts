@@ -64,6 +64,47 @@ async function facilityConnection({ page }: { page: Page }): Promise<void> {
 }
 test('地域の施設外周へ軌道を接続し保存・再読込する', facilityConnection);
 
+/** 施設配置の制約と、軌道に重なる地形編集・軌道消去の履歴を確認する。@param fixture 画面 @returns 完了 */
+async function placeAndPaintNearTracks({ page }: { page: Page }): Promise<void> {
+  const doc = createDocument(32, 32);
+  addFacility(doc, 11, 8, 'station');
+  doc.trackLines = [{ id: 'approach', start: { X: 5, Y: 8, SX: 0, SY: 1 }, end: { X: 7, Y: 8, SX: 3, SY: 1 } }];
+  await page.goto('/');
+  await page.locator('#file').setInputFiles({ name: 'placement.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(doc)) });
+  await enterRegionFromWorld(page);
+
+  const undo = page.getByRole('button', { name: '戻す', exact: true });
+  await page.getByRole('button', { name: '施設', exact: true }).click();
+  await click(page, 24, 33);
+  await expect(page.locator('#toast')).toContainText('軌道は施設・駅の内部');
+  await click(page, 44, 34);
+  await expect(page.locator('#toast')).toContainText('駅が他の施設と重なる');
+  await expect(undo).toBeDisabled();
+  await click(page, 32, 34);
+  const placed = await saved(page);
+  expect(placed.facilities).toHaveLength(2);
+  expect(placed.trackLines![0].endConnection).toEqual({ facilityId: placed.facilities[1].id });
+
+  await page.getByRole('button', { name: '森林・林', exact: true }).click();
+  await page.locator('#brush-size').fill('1');
+  await click(page, 24, 33);
+  const painted = await saved(page);
+  expect(painted.paint['24,33']).toBe('forest');
+  expect(painted.trackLines).toEqual(placed.trackLines);
+  await undo.click();
+  const unpainted = await saved(page);
+  expect(unpainted.paint['24,33']).toBeUndefined();
+  expect(unpainted.trackLines).toEqual(placed.trackLines);
+
+  await page.getByRole('button', { name: '消しゴム', exact: true }).click();
+  for (const option of await page.locator('[data-erase-target]').all()) await option.setChecked((await option.getAttribute('data-erase-target')) === 'tracks');
+  await click(page, 24, 33);
+  expect((await saved(page)).trackLines).toEqual([]);
+  await undo.click();
+  expect((await saved(page)).trackLines).toEqual(placed.trackLines);
+}
+test('地域の新規施設は駅・軌道への重なりを拒否し、地形の塗りや軌道消去を個別に戻せる', placeAndPaintNearTracks);
+
 /** Enterの一括確定と右クリック・Escapeによる作成中の全区間取消を確認する。@param page 画面 @param mode モード @returns 完了 */
 async function rightClickCancel(page: Page, mode: 'map' | 'plan'): Promise<void> {
   const doc = createDocument(32, 32), facility = addFacility(doc, 1, 1); facility.floorplan = createFloorplan(doc, facility, false);

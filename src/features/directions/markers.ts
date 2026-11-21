@@ -1,7 +1,7 @@
 import { CANVAS_METRICS, directionMetrics, gridPixels } from '../canvas/metrics.ts';
+import { shapeAt } from '../canvas/shape-index.ts';
 import type { Cell, CellKey, DirectionMarker, MapDocument } from '../../models/map.ts';
 import { cell, key, point, position } from '../../utils/grid.ts';
-import { facilityCells } from '../map/document.ts';
 
 /** 通常倍率の丸と輪郭を含む設置半径（基準セル単位）。 */
 export const DIRECTION_PLACEMENT_RADIUS = CANVAS_METRICS.direction.placementRadiusBasePx / CANVAS_METRICS.baseCellPx;
@@ -25,13 +25,11 @@ export function directionCell(marker: DirectionMarker, division: number): CellKe
 export function canPlaceDirection(doc: MapDocument, at: Cell): boolean {
   if (!Number.isFinite(at.x) || !Number.isFinite(at.y)) return false;
   if (at.x < 0 || at.y < 0 || at.x >= doc.cols * doc.division || at.y >= doc.rows * doc.division) return false;
-  const eligible = new Set<CellKey>();
   for (const value of directionFootprint(at, doc.division)) {
-    const { x, y } = cell(value), paint = doc.paint[value];
-    if (x >= 0 && y >= 0 && x < doc.cols * doc.division && y < doc.rows * doc.division && paint && paint !== 'water') eligible.add(value);
+    const candidate = cell(value), { x, y } = candidate, paint = doc.paint[value];
+    if (x >= 0 && y >= 0 && x < doc.cols * doc.division && y < doc.rows * doc.division && paint && paint !== 'water' && !shapeAt(doc.facilities, candidate, doc.division)) return true;
   }
-  for (const facility of doc.facilities) for (const value of facilityCells(facility, doc.division)) eligible.delete(value);
-  return eligible.size > 0;
+  return false;
 }
 /** 分割セルの半刻みで、中心・辺中央・交差点へ吸着する。@param at 分割セル単位のポインタ位置 @returns 最も近い設置位置 */
 export function snapDirection(at: Cell): Cell {

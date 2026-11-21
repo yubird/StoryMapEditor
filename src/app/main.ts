@@ -367,7 +367,6 @@ class Editor {
         object.cells = candidate.cells; recenterFacility(object, this.doc.division);
       } else if (this.tool === 'name-brush') { updateNameRangeCells(this.nameCells, cells, false); if (this.editingLabel) this.finishNameEdit(); }
       else if (isEnvironmentTool(this.tool)) for (const value of cells) paintEnvironment(this.doc, value, this.tool);
-      const issue = stationsError(this.doc); if (issue) { this.doc = before; throw new Error(issue); }
       if (JSON.stringify(before) !== JSON.stringify(this.doc)) this.commit(before); else this.update();
     } catch (error) { this.message((error as Error).message, true); }
   }
@@ -1996,7 +1995,9 @@ class Editor {
     if (g.mode === 'range') updateNameRangeCells(this.nameCells, rectangle(g.start, this.clamp(this.at(event))), g.erase);
     if ((g.mode === 'range' || g.mode === 'paint' && this.tool === 'name-brush') && this.editingLabel) this.finishNameEdit();
     this.gesture = null; if (this.canvas.hasPointerCapture(event.pointerId)) this.canvas.releasePointerCapture(event.pointerId);
-    const invalid = g.invalid ?? stationsError(this.doc);
+    // 通常の塗りは施設や軌道の配置に触れない。軌道を消した場合は残った線分も検証する。
+    const needsPlacementCheck = g.mode !== 'paint' || (this.doc.trackLines?.length ?? 0) !== (g.before.trackLines?.length ?? 0);
+    const invalid = g.invalid ?? (needsPlacementCheck ? stationsError(this.doc) : undefined);
     if (invalid) { this.doc = g.before; this.update(); this.message(invalid, true); return; }
     this.commit(g.before);
   }
