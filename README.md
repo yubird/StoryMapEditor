@@ -36,6 +36,7 @@ npm run check
 npm test
 npm test -- --layer L3
 npm run test:system
+npx playwright install chromium
 npm run test:ui
 npm run package
 npm run test:desktop
@@ -45,7 +46,7 @@ npm run test:format-conv
 
 `npm test` は全レイヤーのUT、`npm run test:system` は画面なしのSTを実行する。たとえば `npm run test:system -- --layer L2` で作業領域のSTを実行できる。画面テストの探索結果は、各コマンドへ `-- --list` を追加して確認できる。
 
-ブラウザテストはmacOSのGoogle Chromeを使用する。`npm run dev` は開発・UI検証用。本体と変換アプリの画面テストは、対応するアプリを出力してから実行する。
+ブラウザテストは Playwright が管理する Chromium をヘッドレスで実行する。初回と Playwright の更新時に `npx playwright install chromium` を実行する。`npm run dev` は開発・UI検証用。本体と変換アプリの画面テストは、対応するアプリを出力してから実行する。
 
 レイヤー、ファイル名、fixture、実装・テストへのリンクの付け方は[仕様とテストの作成・更新ルール](docs/test-and-specification.md)を参照する。
 
@@ -59,6 +60,6 @@ npm run test:format-conv
 
 雛形は `formats/` に置く。`node --experimental-strip-types scripts/generate-format-samples.mts` で再生成する。変換の単体テストは `node --experimental-strip-types --test tests/UT/L1/io.format-conv.test.ts`、両ビルドの画面テストは変換アプリを出力した後に `npm run test:format-conv` で実行する。
 
-Phase.21は完了済み。[コメント一覧と補足の改善](docs/history/roadmap.md#phase21-コメント一覧と補足の改善)を参照する。
+Phase.22は完了済み。[テストの外部ブラウザ依存](docs/history/roadmap.md#phase22-テストの外部ブラウザ依存)を参照する。
 
 利用者データと一時出力の扱いは[文書一覧の更新方針](docs/README.md#読み方と更新)、移行の実績は[移行履歴](docs/history/data-migration.md)を参照する。
