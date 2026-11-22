@@ -70,7 +70,7 @@ export class EditorFeedback {
   async withSaveProgress(save: () => Promise<boolean>): Promise<boolean> {
     if (this.saving || this.loading) return false;
     this.saving = true;
-    const indicator = this.beginLoading('保存する準備をしています', '保存しています…');
+    const indicator = this.beginLoading('完了までしばらくお待ちください', '保存しています…');
     let saved: boolean;
     try {
       await this.loadingPaint();

@@ -25,6 +25,7 @@ for (const mode of ['world', 'region', 'floorplan'] as const) {
     await expect.poll(/** 書き込みの応答待ちになったか調べる。@param なし @returns 応答待ちならtrue */ () => page.evaluate(
       /** 保存保留中か確認する。@param なし @returns 応答待ちならtrue */ () => !!window.packageSaveState?.release
     )).toBe(true);
+    await expect(progress).toHaveAccessibleDescription('完了までしばらくお待ちください');
     await page.keyboard.press('Escape');
     const position = (await settings.boundingBox())!;
     await page.mouse.click(position.x + position.width / 2, position.y + position.height / 2);
