@@ -1,0 +1,38 @@
+import { enterRegionFromWorld } from './canvas.ts';
+import { decodeFixture, encodeFixture } from './package-codec.ts';
+import { type Page } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+import { createDocument } from '../../src/features/map/document.ts';
+import type { MapDocument } from '../../src/models/map.ts';
+
+/** 共通消しゴムの対象を一つだけ選ぶ。@param page 画面 @param target 消去対象 @returns 設定完了 */
+export async function chooseErase(page: Page, target: string): Promise<void> {
+  await page.getByRole('button', { name: '消しゴム', exact: true }).click();
+  for (const input of await page.locator('[data-erase-target]').all()) await input.setChecked((await input.getAttribute('data-erase-target')) === target);
+}
+
+/** 起動後に縮尺を選んで地域マップを作成する。@param page 画面 @returns 作成完了 */
+export async function startMap(page: Page): Promise<void> { await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'region.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(createDocument())) }); await enterRegionFromWorld(page); }
+
+/** サブガイドセルをクリックする。@param page 画面 @param x 横セル @param y 縦セル @param modifiers 修飾キー @returns 操作完了 */
+export async function clickCell(page: Page, x: number, y: number, modifiers: Array<'Shift' | 'Alt' | 'Meta'> = []): Promise<void> {
+  await page.locator('#map-canvas').click({ position: { x: 32 + (x + .5) * 8, y: 32 + (y + .5) * 8 }, modifiers });
+}
+
+/** ダイアログを確定する。@param page 画面 @returns 操作完了 */
+export async function confirm(page: Page): Promise<void> { await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click(); }
+
+/** 現在の保存ファイルを取り出す。@param page 画面 @returns 文書 */
+export async function saved(page: Page): Promise<MapDocument> {
+  const waiting = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const download = await waiting;
+  return JSON.parse(decodeFixture(await readFile((await download.path())!)).toString('utf8')) as MapDocument;
+}
+
+/** キャンバス内の二点をドラッグする。@param page 画面 @param a 始点セル @param b 終点セル @param modifier 修飾キー @returns 操作完了 */
+export async function dragCells(page: Page, a: [number, number], b: [number, number], modifier?: 'Meta'): Promise<void> {
+  const box = (await page.locator('#map-canvas').boundingBox())!;
+  if (modifier) await page.keyboard.down(modifier);
+  await page.mouse.move(box.x + 32 + (a[0] + .5) * 8, box.y + 32 + (a[1] + .5) * 8); await page.mouse.down();
+  await page.mouse.move(box.x + 32 + (b[0] + .5) * 8, box.y + 32 + (b[1] + .5) * 8, { steps: 8 }); await page.mouse.up();
+  if (modifier) await page.keyboard.up(modifier);
+}

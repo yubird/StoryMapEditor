@@ -1,0 +1,514 @@
+import { selectFacility, enterFloorplan, enterRegionFromWorld, canvasPoint } from '../../../helpers/canvas.ts';
+import { VIEW_MARGIN } from '../../../../src/features/canvas/viewport.ts';
+import { createDocument, addFacility } from '../../../../src/features/map/document.ts';
+import { createFloorplan } from '../../../../src/features/floorplan/document.ts';
+import { encodeFixture, decodeFixture } from '../../../helpers/package-codec.ts';
+import { test, expect, _electron } from '@playwright/test';
+import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { packageFloorplanIds, packageMapDocument, loadPackageFloorplan } from '../../../../src/features/persistence/package-file.ts';
+import { joinPackage } from '../../../../src/features/persistence/package-schema.ts';
+import { parseMapModel } from '../../../../src/features/persistence/files.ts';
+import { packageFixture } from '../../../helpers/package.ts';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { WorkPackage } from '../../../../src/features/persistence/work-package.ts';
+import { OKAYAMA_FIXTURE, approveOpen, approveSave, rejectSaveDialog, invokeMenu, replayNativeHistory, savedNativeDocument, menuStatus, buildingMenuState, quitApp, installRasterCounter, nativeRasterCount, resetNativeView, workRegionStore, viewerMenu, focusPage } from '../../../helpers/desktop-editor.ts';
+
+test('パッケージ版で地域を作成して作品へ保存する', /** 実アプリの地域作成と保存を確認する。@param なし @returns 完了 */ async () => {
+  const env: Record<string, string> = {}; for (const [key, value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
+  const directory = await mkdtemp(join(tmpdir(), 'storymap-work-')), path = join(directory, 'work.smepkg');
+  env.TMPDIR = directory;
+  const application = await _electron.launch({ executablePath: 'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor', env });
+  try {
+    const page = await application.firstWindow(); await expect(page.locator('#empty-map')).toBeVisible(); await application.evaluate(approveSave, path); await application.evaluate(invokeMenu, 'new');
+    await page.getByRole('dialog').getByLabel('作品名').fill('作品'); await page.getByRole('dialog').getByRole('button', { name: '作成' }).click();
+    await page.getByRole('button', { name: '四角形で範囲選択' }).click(); const worldCanvas = (await page.getByLabel('ワールド表示キャンバス').boundingBox())!;
+    await page.mouse.move(worldCanvas.x + 168, worldCanvas.y + 168); await page.mouse.down(); await page.mouse.move(worldCanvas.x + 216, worldCanvas.y + 216, { steps: 4 }); await page.mouse.up();
+    await page.getByRole('button', { name: '範囲に名称を設定' }).click(); await page.getByRole('dialog').getByLabel('名称', { exact: true }).fill('北方'); await page.getByRole('dialog').getByLabel('文字方向').selectOption('縦書き'); await page.getByRole('dialog').getByLabel('半透明').check(); await page.getByRole('dialog').getByRole('button', { name: '確定' }).click();
+    await page.getByRole('button', { name: '地域', exact: true }).click(); await page.getByLabel('ワールド表示キャンバス').click({ position: { x: 104, y: 104 } });
+    await page.getByRole('dialog').getByLabel('地域名').fill('地域'); await page.getByRole('dialog').getByRole('button', { name: '確定' }).click();
+    const enterAt = performance.now();
+    await page.getByRole('button', { name: '地域を編集', exact: true }).click();
+    await expect(page.locator('#map-tools')).toBeVisible();
+    const enterMs = Math.round(performance.now() - enterAt);
+    await page.locator('.shell .header').getByRole('button', { name: 'カラーパレット' }).click();
+    const palette = page.locator('.palette-editor:visible'); await expect(palette.getByRole('tab', { name: '地域', exact: true })).toHaveAttribute('aria-selected', 'true');
+    await palette.getByRole('tab', { name: 'ワールド' }).click(); await expect(palette.getByRole('button', { name: '色を追加' })).toBeDisabled(); await palette.getByRole('button', { name: 'キャンセル' }).click();
+    await page.locator('#north').selectOption('right');
+    const root = join(directory, 'jp.yubird.storymapeditor-workspace');
+    const [run] = await readdir(root), [session] = await readdir(join(root, run));
+    const working = join(root, run, session);
+    const worldFile = JSON.parse(await readFile(join(working, 'world.json'), 'utf8'));
+    const firstId = JSON.parse(worldFile.content).regions[0].id;
+    const blocked = join(working, `region-${firstId}.json`);
+    await mkdir(blocked);
+    await page.locator('[data-action=world-back]').click();
+    await expect(page.locator('#toast')).toContainText('EISDIR');
+    await expect(page.locator('#north')).toHaveValue('right');
+    await expect(page.locator('#undo')).toBeEnabled();
+    await rm(blocked, { recursive: true });
+    await page.locator('[data-action=world-back]').click();
+    await expect(page.locator('.world-name')).toBeVisible(); await expect(page.locator('.world-name')).toHaveText('作品');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(readFile(path)).rejects.toMatchObject({ code: 'ENOENT' });
+    await page.getByRole('button', { name: '地域', exact: true }).click();
+    await page.getByLabel('ワールド表示キャンバス').click({ position: { x: 136, y: 104 } });
+    await page.getByRole('dialog').getByLabel('地域名').fill('第二地域');
+    await page.getByRole('dialog').getByRole('button', { name: '確定' }).click();
+    await page.getByRole('button', { name: '地域を編集', exact: true }).click();
+    await page.locator('#north').selectOption('left');
+    await page.locator('[data-action=world-back]').click();
+    await expect(page.locator('.world-name')).toBeVisible();
+    await page.getByLabel('ワールド表示キャンバス').click({ position: { x: 104, y: 104 } });
+    await page.getByRole('button', { name: '地域を編集', exact: true }).click();
+    await expect(page.locator('#north')).toHaveValue('right');
+    await page.locator('[data-action=world-back]').click();
+    await expect(page.locator('.world-name')).toBeVisible();
+    let bytes = 0;
+    for (const filename of await readdir(working)) bytes += (await stat(join(working, filename))).size;
+    const saveAt = performance.now();
+    await page.locator('.world-header [data-world-command=save]').click();
+    await expect(page.locator('.world-status')).toHaveText('作品を保存しました。');
+    if (process.env.STORYMAP_PHASE19_MEASURE === '1') console.info('[Phase.19 Step 3]', JSON.stringify({ enterMs, saveMs: Math.round(performance.now() - saveAt), bytes }));
+    const work = await WorkPackage.open(new Blob([new Uint8Array(await readFile(path))]));
+    const manifest = JSON.parse(new TextDecoder().decode((await work.copyFiles()).get('manifest.json'))); expect(manifest.fileInfo.format).toEqual({ formatVersion: 7, subsetVersion: 0 });
+    expect(work.regions).toHaveLength(2); expect((await work.loadRegion(work.regions[1].id)).document.north).toBe('left'); expect((await work.loadRegion(work.regions[0].id)).document.north).toBe('right'); expect(work.drawingBase().drawing.labels[0]).toMatchObject({ name: '北方', writing: 'vertical', translucent: true });
+  } finally { await application.evaluate(quitApp); await application.close(); }
+});
+
+test('パッケージ版でワールドを作成して表示する', /** 出力アプリの新規作成を検証する。@param なし @returns 完了 */ async () => {
+  const env: Record<string, string> = {};
+  for (const [key, value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
+  const application = await _electron.launch({ executablePath: 'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor', env });
+  try {
+    const page = await application.firstWindow();
+    await focusPage(application, page);
+    await application.evaluate(invokeMenu, 'new');
+    const dialog = page.getByRole('dialog'); await dialog.getByLabel('作品名').fill('世界');
+    await dialog.getByRole('button', { name: '作成' }).click();
+    await expect(page.getByLabel('ワールド表示キャンバス')).toBeVisible();
+    await expect(page.getByText('世界', { exact: true })).toBeVisible();
+    await expect.poll(/** 保存メニューが有効か確認する。@param なし @returns メニュー状態 */ async () => (await application.evaluate(menuStatus)).save).toBe(true);
+    await page.getByRole('button', { name: '森林・林', exact: true }).click();
+    await expect(page.locator('.world-info').getByText('範囲拡張')).toHaveCount(0);
+    for (const command of ['add-left', 'add-right', 'add-top', 'add-bottom']) { await application.evaluate(invokeMenu, command); await expect(page.getByRole('dialog').getByLabel('追加数')).toBeVisible(); await page.getByRole('dialog').getByRole('button', { name: 'キャンセル' }).click(); }
+    const canvas = page.getByLabel('ワールド表示キャンバス'); await canvas.click({ position: { x: 96, y: 96 } });
+    await page.getByRole('button', { name: '選択', exact: true }).click(); await canvas.click({ position: { x: 96, y: 96 } });
+    await expect(page.locator('.world-selection')).toHaveText('森林・林');
+    await application.evaluate(invokeMenu, 'undo'); await canvas.click({ position: { x: 96, y: 96 } }); await expect(page.locator('.world-selection')).toHaveText('選択なし');
+    await application.evaluate(invokeMenu, 'redo'); await canvas.click({ position: { x: 96, y: 96 } }); await expect(page.locator('.world-selection')).toHaveText('森林・林');
+    await page.getByRole('button', { name: '森林・林', exact: true }).click(); await expect(page.locator('.world-brush-controls')).toBeVisible();
+    await expect(page.locator('.world-tools').getByRole('button', { name: '森林・林', exact: true }).locator('svg')).toHaveCount(1);
+    await page.screenshot({ path: 'test-results/world-brush-desktop.png' });
+    await focusPage(application, page); await page.getByRole('button', { name: '森林・林', exact: true }).hover(); await page.mouse.down(); await expect(page.getByRole('menu', { name: 'ブラシの描き方' })).toBeVisible(); await page.mouse.up();
+    await page.getByRole('menuitemradio', { name: '直線', exact: true }).click(); await canvas.click({ position: { x: 96, y: 256 } }); await canvas.click({ position: { x: 160, y: 256 } });
+    await page.getByRole('button', { name: '選択', exact: true }).click(); await canvas.click({ position: { x: 128, y: 256 } }); await expect(page.locator('.world-selection')).toHaveText('森林・林');
+    for (const name of ['街道', 'その他の道', '軌道を描く', '隧道を設置', '軌道を再接続', 'ルート探索']) await expect(page.locator('.world-tools').getByRole('button', { name, exact: true })).toHaveCount(0);
+    await page.getByRole('button', { name: '目印', exact: true }).click(); await canvas.click({ position: { x: 256, y: 288 } });
+    await page.getByRole('dialog').getByLabel('名称', { exact: true }).fill('関所'); await page.getByRole('dialog').getByLabel('補足', { exact: true }).fill('北の目印'); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
+    await expect(page.locator('.world-selection')).toContainText('目印：関所');
+    await page.locator('.world-header').getByRole('button', { name: 'カラーパレット', exact: true }).click(); await expect(page.getByRole('dialog').getByRole('heading')).toHaveText('カラーパレット — ワールド');
+    await expect(page.getByRole('dialog').getByRole('tab', { name: 'ワールド' })).toHaveAttribute('aria-selected', 'true'); await expect(page.getByRole('dialog').getByRole('tab')).toHaveCount(3);
+    await page.screenshot({ path: 'test-results/world-palette-desktop.png' }); await page.getByRole('dialog').getByRole('button', { name: 'キャンセル', exact: true }).click();
+    await page.screenshot({ path: 'test-results/world-step3-desktop.png' });
+  } finally { await application.evaluate(quitApp); await application.close(); }
+});
+
+/** ネイティブ保存をキャンセルする。@param electron Electron API @returns なし */
+function cancelSave({ dialog }: typeof import('electron')): void {
+  /** 保存キャンセル結果を返す。@param なし @returns キャンセル */
+  async function cancelled(): Promise<Electron.SaveDialogReturnValue> { return { canceled: true, filePath: '' }; }
+  dialog.showSaveDialog = cancelled;
+}
+
+/** 通常のウィンドウ終了と未保存確認を実行する。@param electron Electron API @param discard 破棄して終了するか @returns なし */
+function closeWindow({ BrowserWindow, dialog }: typeof import('electron'), discard: boolean): void {
+  /** 未保存確認の内容を検証し、テストで指定した選択を返す。@param args 確認ダイアログの引数 @returns 選択番号 */
+  function choose(...args: unknown[]): number {
+    const options = args[args.length - 1] as Electron.MessageBoxSyncOptions;
+    if (options.message !== '保存していない編集があります。') throw new Error('未保存の終了確認がありません。');
+    (dialog as typeof dialog & { closePrompts: number }).closePrompts = ((dialog as typeof dialog & { closePrompts?: number }).closePrompts ?? 0) + 1;
+    return discard ? 1 : 0;
+  }
+  dialog.showMessageBoxSync = choose;
+  BrowserWindow.getFocusedWindow()!.close();
+}
+
+/** パッケージ版の起動・preload・保存を検証する。@param なし @returns 検証完了 */
+async function nativeWorkflow(): Promise<void> {
+  test.setTimeout(120000);
+  const env: Record<string, string> = {};
+  for (const [key, value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
+  const application = await _electron.launch({ executablePath: 'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor', env });
+  const nativeProcess = application.process();
+  try {
+    const page = await application.firstWindow(); await expect(page.locator('.brand')).toHaveCount(0); const initialMenus = await application.evaluate(menuStatus); expect(initialMenus.labels).toContain('ファイル'); expect(initialMenus.labels).toContain('編集'); expect(initialMenus.save).toBe(false);
+    expect(initialMenus.labels).toEqual(['StoryMapEditor', 'ファイル', '編集', 'ウィンドウ', '表示', 'ヘルプ']);
+    expect(initialMenus.about).toBe('StoryMapEditorについて');
+    expect(initialMenus.roleLabels).toMatchObject({ quit: 'StoryMapEditorを終了', cut: 'カット', minimize: '最小化', front: 'すべてを手前に移動' });
+    expect((await application.evaluate(viewerMenu)).cut).toBe(false);
+    await expect(page.locator('#map-canvas')).toBeHidden(); await application.evaluate(invokeMenu, 'new');
+    const mapNameInput = page.getByRole('dialog').locator('input[name=name]'); await mapNameInput.fill('文字コピー確認'); await mapNameInput.press('Meta+a'); await application.evaluate(invokeMenu, 'copy'); await mapNameInput.fill(''); await application.evaluate(invokeMenu, 'paste'); await expect(mapNameInput).toHaveValue('文字コピー確認');
+    /** カットの有効状態を取得する。@param なし @returns 文字入力中ならtrue */
+    async function cutEnabled(): Promise<boolean> { return (await application.evaluate(viewerMenu)).cut; }
+    await expect.poll(cutEnabled).toBe(true); await mapNameInput.press('Meta+a'); await mapNameInput.press('Meta+x'); await expect(mapNameInput).toHaveValue('');
+    await application.evaluate(invokeMenu, 'paste'); await expect(mapNameInput).toHaveValue('文字コピー確認'); await mapNameInput.fill('新しい地域マップ');
+    await page.getByRole('dialog').getByRole('button', { name: '作成', exact: true }).click();
+    await page.getByRole('button', { name: '地域', exact: true }).click(); await page.getByLabel('ワールド表示キャンバス').click({ position: { x: 104, y: 104 } });
+    await page.getByRole('dialog').getByLabel('地域名').fill('新しい地域マップ'); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click(); await page.getByRole('button', { name: '地域を編集', exact: true }).click(); await expect(page.locator('#map-canvas')).toBeVisible();
+    await expect.poll(cutEnabled).toBe(false);
+    /** 画面から反映された表示メニューの状態を読む。@param なし @returns チェック状態 */
+    async function readBuildingMenu():Promise<boolean>{return application.evaluate(buildingMenuState);}
+    await application.evaluate(invokeMenu,'building-names');await expect.poll(readBuildingMenu).toBe(true);
+    await application.evaluate(invokeMenu,'building-names');await expect.poll(readBuildingMenu).toBe(false);
+    await page.evaluate(installRasterCounter);
+    await page.getByRole('button', { name: '水域', exact: true }).click(); await page.locator('#map-canvas').click({ position: { x: 60, y: 60 } });
+    await expect.poll(readNativeRaster).toBeGreaterThan(0);
+    /** パッケージ版のWorkerによる実画像生成数を取得する。@param なし @returns 完成数 */
+    async function readNativeRaster(): Promise<number> { return page.evaluate(nativeRasterCount); }
+    await application.evaluate(invokeMenu, 'undo'); await expect(page.locator('#redo')).toBeEnabled();
+    await expect(page.locator('#map-tools')).toBeVisible(); await expect(page.locator('#undo')).toBeEnabled();
+    await application.evaluate(invokeMenu, 'undo'); await expect(page.locator('.world-view')).toBeVisible();
+    await expect(page.locator('[data-world-command=undo]')).toBeDisabled();
+    await expect(page.locator('[data-world-command=open-region]')).toBeHidden();
+    await application.evaluate(invokeMenu, 'redo'); await expect(page.locator('[data-world-command=undo]')).toBeEnabled();
+    await page.locator('.world-header [data-world-command=redo]').click();
+    await expect(page.locator('#map-tools')).toBeVisible(); await expect(page.locator('#undo')).toBeEnabled();
+    await expect(page.locator('[data-edge], .edge-bar')).toHaveCount(0); await expect(page.locator('#browser-edit')).toBeHidden();
+    for (const id of ['add-left', 'add-right', 'add-top', 'add-bottom']) {
+      await application.evaluate(invokeMenu, id); await page.getByRole('dialog').locator('input[name=count]').fill('2'); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
+    }
+    await expect(page.locator('#map-info')).toContainText('132列 × 132行');
+    for (const size of ['132列 × 130行', '132列 × 128行', '130列 × 128行', '128列 × 128行']) {
+      await replayNativeHistory(application, page, 'undo');
+      await expect(page.locator('#map-info')).toContainText(size);
+    }
+    await application.evaluate(invokeMenu, 'select-all'); await expect(page.locator('#selection-info')).toHaveText('編集領域内をすべて選択');
+    expect(await page.evaluate(
+      /** ペイン文字が選択されていないか確認する。@param なし @returns 選択文字 */
+      () => window.getSelection()?.toString()
+    )).toBe(''); await page.keyboard.press('Escape');
+    await application.evaluate(cancelSave); await page.getByRole('button', { name: '保存', exact: true }).click();
+    await expect(page.locator('#loading-dialog')).toBeHidden();
+    await expect(page.locator('#map-name')).toContainText('•');
+    /** 取消後にネイティブの保存操作が復帰したか確認する。@param なし @returns 保存できるか */
+    async function saveEnabled(): Promise<boolean> { return (await application.evaluate(menuStatus)).save; }
+    await expect.poll(saveEnabled).toBe(true);
+    const directory = await mkdtemp(join(tmpdir(), 'storymap-editor-')), path = join(directory, 'native.smepkg');
+    await application.evaluate(approveSave, path); await application.evaluate(invokeMenu, 'save'); await expect(page.locator('#status')).toContainText('保存ファイルを書き出しました');
+    const bytes = await readFile(path); expect([...bytes.subarray(0, 2)]).toEqual([80, 75]); const doc = JSON.parse(decodeFixture(bytes).toString('utf8'));  expect(Object.keys(doc.paint)).toHaveLength(16); await expect(page.locator('#map-name')).not.toContainText('•');
+    await application.evaluate(cancelSave); await application.evaluate(invokeMenu, 'save-as'); await page.waitForTimeout(100);
+    await application.evaluate(rejectSaveDialog);
+    await page.getByRole('button', { name: '施設', exact: true }).click(); await page.locator('#map-canvas').click({ position: { x: 120, y: 120 } });
+    await application.evaluate(invokeMenu, 'copy'); await expect(page.locator('#status')).toContainText('コピーしました'); await application.evaluate(invokeMenu, 'paste'); await expect(page.locator('#status')).toContainText('貼り付け先'); await page.locator('#map-canvas').click({ position: { x: 240, y: 120 } }); await expect(page.locator('#status')).toContainText('複製しました'); await replayNativeHistory(application, page, 'undo');
+    await page.locator('#map-canvas').click({ position: { x: 120, y: 120 } });
+    await page.getByRole('button', { name: '間取りの編集', exact: true }).click(); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
+    await expect(page.locator('#map-name')).toContainText('施設 > 1階'); await page.locator('#stage').evaluate(resetNativeView, VIEW_MARGIN);
+    await application.evaluate(invokeMenu, 'add-bottom'); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click(); await expect(page.locator('#map-info')).toContainText('11行');
+    await replayNativeHistory(application, page, 'undo'); await expect(page.locator('#map-info')).toContainText('10行');
+    await page.getByRole('button', { name: '畳', exact: true }).click(); await page.locator('#map-canvas').click({ position: { x: 100, y: 100 } });
+    await page.getByRole('button', { name: '保存', exact: true }).click(); await expect(page.locator('#map-name')).not.toContainText('•');
+    const project = JSON.parse(decodeFixture(await readFile(path)).toString('utf8')); expect(project.facilities[0].floorplan.site).toHaveLength(1024); expect(Object.keys(project.facilities[0].floorplan.floors)).toHaveLength(16);
+    const alternate = join(directory, 'alternate.smepkg'); await application.evaluate(approveSave, alternate); await application.evaluate(invokeMenu, 'save-as'); await expect(page.locator('#status')).toContainText('保存ファイルを書き出しました'); await expect.poll(readAlternate).toBe(true);
+    /** 別名保存の完了を確認する。@param なし @returns ファイルが読めるか */
+    async function readAlternate(): Promise<boolean> { try { await readFile(alternate); return true; } catch { return false; } }
+    await application.evaluate(rejectSaveDialog); await application.evaluate(invokeMenu, 'save'); await expect(page.locator('#status')).toContainText('保存ファイルを書き出しました');
+    await expect.poll(/** 保存後に開く操作が可能になるまで待つ。@param なし @returns メニューが有効か */ async () => application.evaluate(/** 開く項目の状態を取る。@param electron Electron API @returns 有効か */ ({ Menu }) => !!Menu.getApplicationMenu()?.getMenuItemById('open')?.enabled)).toBe(true);
+    await application.evaluate(approveOpen,path); await application.evaluate(invokeMenu, 'open'); await expect(page.locator('#status')).toContainText('読み込みました');
+    await page.getByLabel('ワールド表示キャンバス').click({ position: { x: 104, y: 104 } }); await expect(page.getByRole('button', { name: '地域を編集', exact: true })).toBeEnabled(); await page.getByRole('button', { name: '地域を編集', exact: true }).click(); await expect(page.locator('#map-canvas')).toBeVisible();
+    await application.evaluate(invokeMenu, 'save'); await expect(page.locator('#status')).toContainText('保存ファイルを書き出しました');
+    await page.locator('#map-canvas').click({ position: { x: 120, y: 120 }, button: 'right' }); await page.locator('#context').getByRole('button', { name: '間取りの編集', exact: true }).click(); await expect(page.locator('#map-name')).toContainText('施設 > 1階'); await page.locator('#stage').evaluate(resetNativeView, VIEW_MARGIN);
+    await page.screenshot({ path: 'test-results/desktop.png' });
+    await page.getByRole('button', { name: '畳', exact: true }).click(); await page.locator('#map-canvas').click({ position: { x: 132, y: 100 } }); await expect(page.locator('#map-name')).toContainText('•');
+    await application.evaluate(closeWindow, false);
+    await expect.poll(
+      /** 未保存確認のキャンセルが処理されるまで待つ。@param なし @returns 確認回数 */
+      async () => application.evaluate(
+        /** テスト用の確認回数を返す。@param electron Electron API @returns 確認回数 */
+        ({ dialog }) => (dialog as typeof dialog & { closePrompts?: number }).closePrompts ?? 0
+      )
+    ).toBe(1);
+    await expect(page.locator('#map-canvas')).toBeVisible();
+    const exited = application.waitForEvent('close', { timeout: 5000 }); await application.evaluate(closeWindow, true); await exited; expect(nativeProcess.exitCode).toBe(0);
+  } finally { if (nativeProcess.exitCode === null) { await application.evaluate(quitApp); await application.close(); } }
+}
+
+test('StoryMapEditor.appの起動とネイティブ保存', nativeWorkflow);
+
+/** 製品版のダミーデータでマップの既存操作と間取りの統一操作を検証する。@param なし @returns 完了 */
+async function nativeInteractionParity(): Promise<void> {
+  const { rectangle, point } = await import('../../../../src/utils/grid.ts');
+  const { makeObject } = await import('../../../../src/features/placed-assets/objects.ts');
+  const { applyPalette } = await import('../../../../src/features/palette/palette.ts');
+  const env: Record<string,string> = {}; for (const [name,value] of Object.entries(process.env)) if (name !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[name] = value;
+  const application = await _electron.launch({ executablePath: 'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor', env });
+  const directory = await mkdtemp(join(tmpdir(), 'storymap-interaction-')), path = join(directory, 'dummy.smepkg');
+  try {
+    const page = await application.firstWindow(), doc = createDocument(32,32), facility = addFacility(doc,2,2);
+    doc.labels = [{ id:'dummy-label', name:'ダミー範囲', cells:rectangle({x:24,y:24},{x:31,y:31}), label:point(28,28,4), fontSize:20 }];
+    const plan = createFloorplan(doc,facility,false); facility.floorplan = plan; plan.entrances = []; plan.site = rectangle({x:0,y:0},{x:47,y:47}); plan.cols = 12; plan.rows = 12; plan.labels = [{ id: 'plan-dummy-label', name: '室内範囲', cells: rectangle({x:8,y:24},{x:15,y:31}), label: point(12,28,4), fontSize:20 }];
+    for (const value of rectangle({x:0,y:0},{x:23,y:47})) plan.floors[value] = 'wood';
+    for (const [kind,x] of [['furniture',2],['landscape',7]] as const) { const item = makeObject(kind,x,2,4); applyPalette(doc,'floorplan',item,doc.palettes.floorplan[0].id); plan.objects.push(item); }
+    await page.locator('#file').setInputFiles({name:'dummy.smepkg',mimeType:'application/x-smepkg',buffer:encodeFixture(JSON.stringify(doc))});
+    await expect(page.locator('#status')).toContainText('読み込みました');
+    await enterRegionFromWorld(page);
+    await application.evaluate(approveSave,path);
+    await page.locator('#stage').evaluate(resetNativeView,VIEW_MARGIN);
+    /** 分割セル座標で実ウィンドウをドラッグする。@param a 始点 @param b 終点 @returns 完了 */
+    async function dragNative(a:number[],b:number[]):Promise<void> { await page.locator('#stage').evaluate(resetNativeView,VIEW_MARGIN); const box=(await page.locator('#map-canvas').boundingBox())!; await page.mouse.move(box.x+32+a[0]*8,box.y+32+a[1]*8);await page.mouse.down();await page.mouse.move(box.x+32+b[0]*8,box.y+32+b[1]*8,{steps:8});await page.mouse.up(); }
+    /** 分割セル中央を実ウィンドウでクリックする。@param x 横 @param y 縦 @param shift 消去 @returns 完了 */
+    async function clickNative(x:number,y:number,shift=false):Promise<void>{await page.locator('#stage').evaluate(resetNativeView,VIEW_MARGIN);await page.locator('#map-canvas').click({position:{x:32+(x+.5)*8,y:32+(y+.5)*8},modifiers:shift?['Shift']:[]});}
+    /** ネイティブ保存後のダミー文書を読む。@param なし @returns 文書 */
+    async function snapshot():Promise<typeof doc>{return savedNativeDocument(application,path);}
+    await clickNative(10,10);
+    await dragNative([12,12],[16,16]); expect((await snapshot()).facilities[0].cells).toHaveLength(81);
+    await dragNative([10,10],[14,10]); const moved = (await snapshot()).facilities[0]; expect(moved.origin.SX).toBe(0);expect(moved.origin.X).toBe(3);
+    await replayNativeHistory(application,page,'undo'); expect((await snapshot()).facilities[0].origin.X).toBe(2);
+    await replayNativeHistory(application,page,'redo'); expect((await snapshot()).facilities[0].origin.X).toBe(3);
+    await clickNative(14,10); await page.getByRole('button',{name:'ブラシで形状を変更',exact:true}).click();
+    const beforeBrush=(await snapshot()).facilities[0].cells;
+    await clickNative(22,10); expect((await snapshot()).facilities[0].cells.length).toBeGreaterThan(beforeBrush.length);
+    await clickNative(22,10,true); expect((await snapshot()).facilities[0].cells).toEqual(beforeBrush);
+    await page.getByRole('button',{name:'形状編集を終了',exact:true}).click();
+    await dragNative([21,17],[22,18]); expect((await snapshot()).facilities[0].cells).toHaveLength(121);
+    await replayNativeHistory(application,page,'undo'); expect((await snapshot()).facilities[0].cells).toHaveLength(81);
+    await clickNative(14,10);
+    await page.getByRole('button',{name:'ブラシで形状を変更',exact:true}).click();
+    await page.locator('#brush-size').focus(); await page.keyboard.press('Home');
+    await clickNative(16,12,true); const holed = (await snapshot()).facilities[0].cells; expect(holed).toHaveLength(80);
+    await page.getByRole('button',{name:'形状編集を終了',exact:true}).click();
+    await dragNative([21,17],[22,18]); expect((await snapshot()).facilities[0].cells).toEqual(holed);
+    await clickNative(14,10); await page.getByRole('button',{name:'ブラシで形状を変更',exact:true}).click();
+    await page.locator('#brush-size').focus(); await page.keyboard.press('Home'); await clickNative(16,12);
+    await page.getByRole('button',{name:'形状編集を終了',exact:true}).click();
+    await dragNative([21,17],[22,18]); expect((await snapshot()).facilities[0].cells).toHaveLength(121);
+    await replayNativeHistory(application,page,'undo');
+    await clickNative(26,26); await dragNative([32,32],[34,34]);
+    const resizedLabel=(await snapshot()).labels[0];expect(resizedLabel.cells).toHaveLength(121);
+    await dragNative([26,26],[30,26]);expect((await snapshot()).labels[0].cells).toContain('28,24');
+    await page.locator('#map-canvas').click({position:{x:32+30*8,y:32+26*8},button:'right'});await page.locator('#context').getByRole('button',{name:'名称範囲を編集',exact:true}).click();
+    await clickNative(40,28);expect((await snapshot()).labels[0].cells).toContain('40,28');
+    await clickNative(40,28,true);expect((await snapshot()).labels[0].cells).not.toContain('40,28');
+    await page.getByRole('button',{name:'範囲編集を終了',exact:true}).click();
+    await page.screenshot({path:'test-results/native-map-interaction.png'});
+    const mapBeforePlan=await snapshot();
+    await clickNative(14,10);await page.getByRole('button',{name:'間取りの編集',exact:true}).click();
+
+    await expect(page.locator('#plan-tools')).toBeVisible();await page.locator('#stage').evaluate(resetNativeView,VIEW_MARGIN);
+    /** ダミー文書から対象設置物を取り出す。@param current 保存文書 @param id 設置物ID @returns 設置物 @throws 対象がなければ例外 */
+    function objectIn(current: typeof doc, id: string): typeof plan.objects[number] { for (const object of current.facilities[0].floorplan!.objects) if (object.id === id) return object; throw new Error('設置物がありません。'); }
+    for (const item of plan.objects) {
+      await clickNative(item.kind==='furniture'?9:29,9);await expect(page.locator('#selection-info')).toContainText('面積');
+      await page.getByRole('button',{name:'ブラシで形状を変更',exact:true}).click();await expect(page.locator('#selection-info')).toContainText('形状を編集中');
+      const x=item.kind==='furniture'?14:34, before=objectIn(await snapshot(),item.id).cells;
+      await clickNative(x,9);expect(objectIn(await snapshot(),item.id).cells.length).toBeGreaterThan(before.length);
+      await clickNative(x,9,true);expect(objectIn(await snapshot(),item.id).cells).toEqual(before);
+      await page.getByRole('button',{name:'形状編集を終了',exact:true}).click();
+      const left=item.kind==='furniture'?8:28;
+      await dragNative([left+4,12],[left+6,14]);expect(objectIn(await snapshot(),item.id).cells).toHaveLength(36);
+      await replayNativeHistory(application,page,'undo');expect(objectIn(await snapshot(),item.id).cells).toHaveLength(16);
+    }
+    await page.locator('#map-canvas').click({position:{x:32+10*8,y:32+26*8},button:'right'});
+    await page.locator('#context').getByRole('button',{name:'名称範囲を編集',exact:true}).click();
+    await expect(page.getByRole('button',{name:'範囲編集を終了',exact:true})).toBeVisible();
+    await page.getByRole('button',{name:'範囲編集を終了',exact:true}).click();
+    const after=await snapshot();expect(after.labels).toEqual(mapBeforePlan.labels);expect(after.facilities[0].cells).toEqual(mapBeforePlan.facilities[0].cells);expect(after.facilities[0].origin).toEqual(mapBeforePlan.facilities[0].origin);
+    await page.screenshot({path:'test-results/native-plan-interaction.png'});
+  } finally { await application.evaluate(quitApp); await application.close(); }
+}
+
+test('製品版ダミー操作でマップ既存動作を維持し家具・景観の形状操作を統一', nativeInteractionParity);
+
+/** 選択一覧を削除した製品版で両モードのキャンバス選択を確認する。@param なし @returns 完了 */
+async function nativeWithoutSelectionList(): Promise<void> {
+  const env:Record<string,string>={};for(const [name,value] of Object.entries(process.env))if(name!=='ELECTRON_RUN_AS_NODE'&&value!==undefined)env[name]=value;
+  const application=await _electron.launch({executablePath:'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor',env});
+  try {
+    const page=await application.firstWindow(),doc=createDocument(32,32),facility=addFacility(doc,2,2);
+    facility.name='選択確認用施設';facility.floorplan=createFloorplan(doc,facility,true);facility.floorplan.entrances=[];
+    await page.locator('#file').setInputFiles({name:'no-selection-list.smepkg',mimeType:'application/x-smepkg',buffer:encodeFixture(JSON.stringify(doc))});
+    await expect(page.locator('#status')).toContainText('読み込みました');await expect(page.locator('#objects')).toHaveCount(0);
+    await enterRegionFromWorld(page);
+    await expect(page.getByText('施設・名称・行き先を選択',{exact:true})).toHaveCount(0);
+    await page.locator('#stage').evaluate(resetNativeView,VIEW_MARGIN);
+    await page.locator('#map-canvas').click({position:{x:112,y:112}});await expect(page.locator('#selection-info')).toContainText('選択確認用施設');
+    await page.getByRole('button',{name:'間取りの編集',exact:true}).click();
+    await expect(page.locator('#plan-tools')).toBeVisible();await expect(page.locator('#objects')).toHaveCount(0);
+    await page.locator('#stage').evaluate(resetNativeView,VIEW_MARGIN);
+    await page.getByRole('button',{name:'板張り',exact:true}).click();await page.locator('#map-canvas').click({position:{x:112,y:112}});
+    await page.locator('#plan-tools').getByRole('button',{name:'選択',exact:true}).click();await page.locator('#map-canvas').click({position:{x:112,y:112}});
+    await expect(page.locator('#selection-info')).toContainText('床材');await expect(page.getByRole('button',{name:'ブラシで形状を変更',exact:true})).toBeVisible();
+  } finally {await application.evaluate(quitApp);await application.close();}
+}
+
+test('選択プルダウンを削除しても両モードのキャンバス選択は利用できる',nativeWithoutSelectionList);
+
+/** パッケージ形式の別名保存先を指定する。@param electron Electron API @param path 保存先 @returns なし */
+function approvePackageSave({ dialog }: typeof import('electron'), path: string): void {
+  /** 保存形式を確認して選択結果を返す。@param args ダイアログ引数 @returns 保存先 */
+  async function approved(...args: unknown[]): Promise<Electron.SaveDialogReturnValue> {
+    const options = args.at(-1) as Electron.SaveDialogOptions;
+    if (!options.defaultPath?.endsWith('.smepkg') || options.filters?.[0].extensions[0] !== 'smepkg') throw new Error('パッケージ形式の保存設定ではありません。');
+    return { canceled: false, filePath: path };
+  }
+  dialog.showSaveDialog = approved;
+}
+
+/** 製品版でパッケージを編集し、保存・再読込・取消・別名保存を確認する。@param なし @returns 検証完了 */
+async function nativePackageOpen(): Promise<void> {
+  const doc = packageFixture(), facility = doc.facilities[0], directory = await mkdtemp(join(tmpdir(), 'smepkg-desktop-')), path = join(directory, 'test.smepkg');
+  const original = encodeFixture(JSON.stringify(doc)); await writeFile(path, original);
+  const originalStore = await workRegionStore(new Blob([new Uint8Array(original)])), ids = packageFloorplanIds(originalStore.region);
+  const env: Record<string, string> = {};
+  for (const [key, value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
+  const application = await _electron.launch({ executablePath: 'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor', env });
+  try {
+    const page = await application.firstWindow(); await page.locator('#file').setInputFiles(path);
+    await expect(page.locator('#status')).toContainText('作品を読み込みました'); await enterRegionFromWorld(page); await expect(page.locator('#map-name')).toContainText(doc.name);
+    await application.evaluate(rejectSaveDialog);
+    await selectFacility(page, facility); await enterFloorplan(page); await expect(page.locator('#map-name')).toContainText(facility.name);
+    await page.getByRole('button', { name: '敷地を塗る', exact: true }).click(); await page.locator('#map-canvas').click({ position: await canvasPoint(page, { x: 1.5, y: 1.5 }) });
+    await page.locator('[data-action=map-back]').click();
+
+    await expect(page.locator('#map-tools')).toBeVisible(); await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.locator('#status')).toHaveText('作品を読み込みました。');
+    expect(await readFile(path)).toEqual(Buffer.from(original));
+    await selectFacility(page, facility); await enterFloorplan(page); await expect(page.locator('#map-name')).toContainText(facility.name);
+    await page.locator('[data-action=map-back]').click(); await expect(page.locator('#map-tools')).toBeVisible();
+    await application.evaluate(invokeMenu, 'save'); await expect(page.locator('#status')).toHaveText('保存ファイルを書き出しました。');
+    const stored = await workRegionStore(new Blob([await readFile(path)])), saved = parseMapModel(JSON.stringify(joinPackage(await stored.allDocuments())));
+    expect(packageFloorplanIds(stored.region)).toEqual(ids); expect(saved.facilities[0].floorplan!.site.length).toBeGreaterThan(facility.floorplan!.site.length); expect(saved.facilities[1].floorplan!.objects[0].name).toBe('棚');
+    await selectFacility(page, facility); await enterFloorplan(page);
+    await page.getByRole('button', { name: '敷地を塗る', exact: true }).click(); await page.locator('#map-canvas').click({ position: await canvasPoint(page, { x: 3.5, y: 1.5 }) });
+    const beforeFailure = await readFile(path); await application.evaluate(approvePackageSave, join(directory, 'missing', 'failure.smepkg')); await application.evaluate(invokeMenu, 'save-as');
+    await expect(page.locator('#toast')).toContainText('ENOENT'); await expect(page.locator('#loading-dialog')).toBeHidden(); await expect(page.locator('#plan-tools')).toBeVisible(); await expect(page.locator('#undo')).toBeEnabled(); expect(await readFile(path)).toEqual(beforeFailure);
+    await page.evaluate(/** 次回保存で保存先の選択を必要にする。@param なし @returns 完了 */ async () => { await window.desktop!.setProjectFile(null); }); await application.evaluate(cancelSave);
+    await application.evaluate(invokeMenu, 'save-as'); await expect(page.locator('#loading-dialog')).toBeHidden(); await expect(page.locator('#plan-tools')).toBeVisible(); await expect(page.locator('#undo')).toBeEnabled();
+    const copied = join(directory, 'copy.smepkg'); await application.evaluate(approvePackageSave, copied);
+    await application.evaluate(invokeMenu, 'save-as'); await expect(page.locator('#status')).toHaveText('保存ファイルを書き出しました。');
+    await page.locator('[data-action=map-back]').click(); await expect(page.locator('#map-tools')).toBeVisible();
+    await expect(page.locator('#status')).toHaveText('保存ファイルを書き出しました。');
+    const copyStore = await workRegionStore(new Blob([await readFile(copied)])); expect(packageFloorplanIds(copyStore.region)).toEqual(ids);
+    const copyDoc = parseMapModel(JSON.stringify(joinPackage(await copyStore.allDocuments()))); expect(copyDoc.facilities[0].floorplan!.site.length).toBeGreaterThan(saved.facilities[0].floorplan!.site.length);
+    const another = join(directory, 'save-as.smepkg'); await application.evaluate(approvePackageSave, another); await application.evaluate(invokeMenu, 'save-as');
+    /** 別名保存したファイルの書き込み完了を待つ。@param なし @returns 完了したか */
+    async function savedAsReady(): Promise<boolean> { try { await workRegionStore(new Blob([await readFile(another)])); return true; } catch { return false; } }
+    await expect.poll(savedAsReady).toBe(true); await expect(page.locator('#status')).toHaveText('保存ファイルを書き出しました。');
+    const anotherStore = await workRegionStore(new Blob([await readFile(another)])); expect(packageFloorplanIds(anotherStore.region)).toEqual(ids);
+    expect(parseMapModel(JSON.stringify(joinPackage(await anotherStore.allDocuments())))).toEqual(copyDoc);
+    await page.locator('#file').setInputFiles(another); await expect(page.locator('#status')).toHaveText('作品を読み込みました。'); await enterRegionFromWorld(page); await selectFacility(page, doc.facilities[1]); await enterFloorplan(page); await expect(page.locator('#map-name')).toContainText('第二施設');
+    await page.locator('[data-action=map-back]').click(); await expect(page.locator('#map-tools')).toBeVisible(); await selectFacility(page, doc.facilities[1]);
+    await page.getByRole('button', { name: '選択した対象を削除', exact: true }).click(); await application.evaluate(rejectSaveDialog); await application.evaluate(invokeMenu, 'save');
+    /** 保存済みファイルの間取り数を取得する。@param なし @returns 間取り数、処理中なら負数 */
+    async function savedPlanCount(): Promise<number> { try { return packageFloorplanIds((await workRegionStore(new Blob([await readFile(another)]))).region).size; } catch { return -1; } }
+    await expect.poll(savedPlanCount).toBe(1); await expect(page.locator('#loading-dialog')).toBeHidden();
+    await application.evaluate(invokeMenu, 'undo');
+    await expect(page.locator('#redo')).toBeEnabled();
+    await application.evaluate(invokeMenu, 'save'); await expect.poll(savedPlanCount).toBe(2);
+    const restoredStore = await workRegionStore(new Blob([await readFile(another)])), restored = parseMapModel(JSON.stringify(joinPackage(await restoredStore.allDocuments())));
+    expect(restored.facilities[1].floorplan).toEqual(copyDoc.facilities[1].floorplan);
+  } finally { await application.evaluate(quitApp); await application.close(); }
+}
+
+test('製品版でパッケージの保存・取消・アンロード後の再表示・別名保存を行う', nativePackageOpen);
+
+/** 固定テスト用セーブを製品版Workerで検証し、全施設の間取りと復帰を確認する。@param なし @returns 検証完了 */
+async function nativeReferencePackage(): Promise<void> {
+  test.setTimeout(120000);
+  const path = OKAYAMA_FIXTURE, before = await readFile(path);
+  const work = await WorkPackage.open(new Blob([before])), regionId = work.regions[0].id, store = await work.regionStore(regionId), doc = packageMapDocument(store);
+  expect(doc.tunnels).toEqual(expect.arrayContaining([expect.objectContaining({kind:'road',name:'古京隧道',subtitle:'補足テキスト',writing:'vertical'}),expect.objectContaining({kind:'track',name:'軌道隧道',subtitle:'補足'})]));
+  const referenceFacility=doc.facilities.find(/** 隧道を持つ施設を探す。@param facility 施設 @returns 一致するか */facility=>facility.name==='備前神通意学舎');
+  expect(referenceFacility).toBeDefined();
+  const referenceFloor=await loadPackageFloorplan(doc,referenceFacility!,store);
+  expect(referenceFloor.tunnels).toEqual(expect.arrayContaining([expect.objectContaining({kind:'road',name:'敷地内隧道'})]));
+  const env: Record<string, string> = {};
+  for (const [key, value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
+  const temporary = await mkdtemp(join(tmpdir(), 'storymap-reference-workspace-'));
+  env.TMPDIR = temporary;
+  const application = await _electron.launch({ executablePath: 'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor', env });
+  try {
+    const page = await application.firstWindow();
+    const started = performance.now();
+    await page.locator('#file').setInputFiles(path);
+    await expect(page.getByLabel('ワールド表示キャンバス')).toBeVisible();
+    const worldAt = performance.now();
+    await expect(page.locator('#status')).toHaveText('作品を読み込みました。');
+    const canvas = (await page.getByLabel('ワールド表示キャンバス').boundingBox())!; await page.mouse.click(canvas.x + 32 + 2.5 * 16, canvas.y + 32 + 2.5 * 16);
+    await expect(page.locator('.world-selection')).not.toContainText('地域を検証中', { timeout: 30000 }); await expect(page.locator('.world-selection')).not.toContainText('検証失敗');
+    await expect(page.getByRole('button', { name: '地域を編集', exact: true })).toBeEnabled({ timeout: 30000 }); const readyAt = performance.now();
+    await page.getByRole('button', { name: '地域を編集', exact: true }).click();
+    await expect(page.locator('#map-tools')).toBeVisible({ timeout: 30000 });
+    const regionAt = performance.now();
+    const root = join(temporary, 'jp.yubird.storymapeditor-workspace');
+    const [run] = await readdir(root), runDirectory = join(root, run);
+    let working: string | undefined;
+    for (const session of await readdir(runDirectory)) {
+      const candidate = join(runDirectory, session);
+      if ((await readdir(candidate)).includes(`floorplan-${referenceFacility!.floorplanId}.json`)) working = candidate;
+    }
+    expect(working).toBeDefined();
+    const savedRegion = JSON.parse(await readFile(join(working!, `region-${regionId}.json`), 'utf8'));
+    expect(savedRegion.generation).toBe(1);
+    expect(JSON.parse(savedRegion.content)).toEqual(JSON.parse(JSON.stringify(doc)));
+    const savedPlan = JSON.parse(await readFile(join(working!, `floorplan-${referenceFacility!.floorplanId}.json`), 'utf8'));
+    expect(savedPlan.generation).toBe(1);
+    expect(JSON.parse(savedPlan.content)).toEqual(JSON.parse(JSON.stringify(referenceFloor)));
+    await page.getByRole('button', { name: '全体表示', exact: true }).click();
+    // 最大倍率は厳密に3。丸めた表示倍率で小さな施設を取り違えない。
+    for (let count = 0; count < 20; count++) await page.getByRole('button', { name: '拡大', exact: true }).click();
+    await expect(page.locator('#zoom')).toHaveText('300%');
+    let visited = 0;
+    const floorplanTimes: number[] = [];
+    for (const facility of doc.facilities) if (facility.floorplanId) {
+      await selectFacility(page, facility, doc.division);
+      await expect(page.locator('#selection-info')).toContainText(facility.name);
+      await expect(page.locator('#selection-actions [data-action=floorplan]')).toBeEnabled({ timeout: 20000 });
+      const floorplanAt = performance.now();
+      await enterFloorplan(page); await expect(page.locator('#map-name')).toContainText(facility.name);
+      floorplanTimes.push(Math.round(performance.now() - floorplanAt));
+      await page.locator('[data-action=map-back]').click(); await expect(page.locator('#map-tools')).toBeVisible(); visited++;
+    }
+    if (process.env.STORYMAP_PHASE19_MEASURE === '1') {
+      let bytes = 0;
+      for (const filename of await readdir(working!)) bytes += (await stat(join(working!, filename))).size;
+      const memory = await application.evaluate(/** Electronのプロセス別メモリを読む。@param electron Electron API @returns プロセス別メモリ */ ({ app }) => app.getAppMetrics());
+      console.info('[Phase.19 Step 2]', JSON.stringify({ worldMs: Math.round(worldAt - started), readyMs: Math.round(readyAt - worldAt), regionMs: Math.round(regionAt - readyAt), floorplanMs: floorplanTimes, bytes, memory }));
+    }
+    expect(visited).toBe(2); await expect(page.locator('.plan-validation')).toHaveCount(0);
+    const savedPath=join(await mkdtemp(join(tmpdir(),'storymap-reference-')),'okayama.smepkg');
+    await focusPage(application,page); await application.evaluate(approveSave,savedPath); await savedNativeDocument(application,savedPath,'save-as');
+    const savedWork=await WorkPackage.open(new Blob([await readFile(savedPath)])), saved=await savedWork.regionStore(regionId);
+    const savedFiles=await savedWork.copyFiles(), manifest=JSON.parse(new TextDecoder().decode(savedFiles.get('manifest.json')));
+    expect(manifest.fileInfo.format).toEqual({formatVersion:7,subsetVersion:0});
+    expect(packageMapDocument(saved).tunnels).toEqual(doc.tunnels);
+    for(const facility of doc.facilities)if(facility.floorplanId)expect(await saved.floorplanBytes(facility.floorplanId)).toEqual(await store.floorplanBytes(facility.floorplanId));
+    await page.locator('[data-action=world-back]').click();
+    const worldCanvas = page.getByLabel('ワールド表示キャンバス');
+    await expect(worldCanvas).toBeVisible();
+    const worldBox = (await worldCanvas.boundingBox())!;
+    await page.mouse.click(worldBox.x + 32 + 2.5 * 16, worldBox.y + 32 + 2.5 * 16);
+    const removeRegion = page.locator('.world-info [data-world-command=delete]');
+    await expect(removeRegion).toBeEnabled();
+    await removeRegion.click();
+    await page.getByRole('dialog').getByRole('button', { name: '地域を削除', exact: true }).click();
+    await expect(removeRegion).toBeDisabled();
+    const restoreAt = performance.now();
+    await page.locator('[data-world-command=undo]').click();
+    await expect(page.locator('[data-world-command=redo]')).toBeEnabled();
+    const restoreMs = Math.round(performance.now() - restoreAt);
+    const regionButton = page.getByRole('button', { name: '地域を編集', exact: true });
+    await page.mouse.click(worldBox.x + 32 + 2.5 * 16, worldBox.y + 32 + 2.5 * 16);
+    await expect(regionButton).toBeEnabled();
+    await regionButton.click();
+    await expect(page.locator('#map-tools')).toBeVisible({ timeout: 30000 });
+    const reenteredMs = Math.round(performance.now() - restoreAt);
+    if (process.env.STORYMAP_PHASE19_MEASURE === '1') console.info('[Phase.19 地域削除のUndo]', JSON.stringify({ restoreMs, reenteredMs }));
+    expect(await readFile(path)).toEqual(before);
+  } finally {
+    await application.evaluate(quitApp); await application.close();
+    await rm(temporary, { recursive: true, force: true });
+  }
+}
+
+test('製品版Workerで固定セーブの岡山城下を検証し全間取りへの入退場と別名保存を行う', nativeReferencePackage);

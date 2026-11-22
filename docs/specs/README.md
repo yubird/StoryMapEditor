@@ -1,25 +1,51 @@
 # 仕様・実装方針
 
-機能別の操作・制約と実装方針を置く。構想段階の設計書や過去の作業記録は別分類とする。現行データの責務・ID・座標表現は[保存仕様の編集モデル](persistence.md#編集モデルの責務と識別)を参照する。
+このフォルダは現行の正式仕様をまとめる。機能の操作・制約と実装方針を、保証する動作に対応するレイヤーから参照できる。各仕様の「関連実装・テスト」に検証箇所を示す。
 
-[文書全体の入口](../README.md)
+[文書全体の入口](../README.md)・[アプリの版番号とGit運用](application-version.md)・[仕様とテストの作成・更新ルール](../test-and-specification.md)
 
-| 文書 | 配置 |
-| --- | --- |
-| [ブラシの塗りつぶしと名前付きパレット](brush-fill-and-palettes.md) | `brush-fill-and-palettes.md` |
-| [階段・梯子の配置](connections.md) | `connections.md` |
-| [間取りの局所検証](local-validation.md) | `local-validation.md` |
-| [ブラシのペン曲線モード](pen-brush.md) | `pen-brush.md` |
-| [間取りの柱](pillars.md) | `pillars.md` |
-| [地域・間取りの描画キャッシュ](render-cache-policy.md) | `render-cache-policy.md` |
-| [部屋群の移動・コピー・鏡面](room-groups.md) | `room-groups.md` |
-| [地域のルート探索](route-search.md) | `route-search.md` |
-| [建物の登録と構造選択](structure-selection.md) | `structure-selection.md` |
-| [地形の連続範囲から名称範囲への変換](terrain-to-name-range.md) | `terrain-to-name-range.md` |
-| [文字表示と行き先の設定](text-and-direction-labels.md) | `text-and-direction-labels.md` |
-| [編集画面と基本操作](editing.md) | `editing.md` |
-| [戸・窓の配置と設定](fixtures.md) | `fixtures.md` |
-| [保存・読み込みと互換処理](persistence.md) | `persistence.md` |
-| [家具・景観と間取りの駅](placed-objects.md) | `placed-objects.md` |
+## L1 セーブファイルの保存と読み込み
 
-ネイティブメニュー・About・ヘルプ・閲覧専用操作と、[アプリバージョンと計画書の運用](editing.md#アプリバージョンと計画書の運用)は[編集画面と基本操作](editing.md)にまとめる。
+- [保存形式変換](L1/io.format-conv.md)
+- [保存・読み込みと互換処理](L1/io.package-file.md)
+- [パレットの保存形式](L1/io.palette-file.md)
+
+## L2 展開済み一時フォルダからの読み書き
+
+- [作品の作業領域](L2/io.workspace.md)
+
+## L3 メモリ上の編集用オブジェクト操作
+
+- [隣接階への部屋コピーの判定](L3/model.copy-room-between-levels.md)
+- [編集モデル](L3/model.document.md)
+- [間取りの局所検証](L3/model.local-validation.md)
+- [部屋群の配置判定とモデル更新](L3/model.move-room.md)
+- [作品の編集差分と履歴](L3/model.work-history.md)
+
+## L4 アプリUI制御
+
+- [アプリの画面とメニュー](L4/ui.application-menu.md)
+- [作品を開く・閉じる](L4/ui.document-open.md)
+- [閲覧専用モード](L4/ui.read-only.md)
+- [地域と間取りの入場制限](L4/ui.region-entry.md)
+- [地域・間取りの描画キャッシュ](L4/ui.render-cache.md)
+
+## L5 アプリ上での編集操作
+
+- [ブラシの塗りつぶしと名前付きパレット](L5/editor.brush-fill-and-palettes.md)
+- [コメントと一覧の操作](L5/editor.comments.md)
+- [階段・梯子の配置](L5/editor.connections.md)
+- [戸・窓の配置と設定](L5/editor.fixtures.md)
+- [地域・間取りの基本編集](L5/editor.floorplan-editing.md)
+- [部屋群の移動・コピー・鏡面](L5/editor.move-room.md)
+- [ブラシのペン曲線モード](L5/editor.pen-brush.md)
+- [間取りの柱](L5/editor.pillars.md)
+- [家具・景観と間取りの駅](L5/editor.placed-objects.md)
+- [地域のルート探索](L5/editor.route-search.md)
+- [建物の登録と構造選択](L5/editor.structure-selection.md)
+- [地形の連続範囲から名称範囲への変換](L5/editor.terrain-to-name-range.md)
+- [文字表示と行き先の設定](L5/editor.text-settings.md)
+- [地域・間取りの軌道編集](L5/editor.track-lines.md)
+- [地域・間取りの隧道編集](L5/editor.tunnel.md)
+- [作品内の履歴操作](L5/editor.work-history.md)
+- [ワールドと地域の操作](L5/editor.world.md)

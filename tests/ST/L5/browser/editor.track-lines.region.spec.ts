@@ -1,0 +1,28 @@
+import { selectFacility, enterRegionFromWorld } from '../../../helpers/canvas.ts';
+import { encodeFixture } from '../../../helpers/package-codec.ts';
+import { test, expect, type Page } from '@playwright/test';
+import { chooseErase, startMap, clickCell, confirm, saved, dragCells } from '../../../helpers/region-editor.ts';
+
+/** 軌道線と駅の自由配置・移動・形状・保存を検証する。@param fixture 画面 @returns 検証完了 */
+async function railWorkflow({ page }: { page: Page }): Promise<void> {
+  await startMap(page); await page.getByRole('button', { name: '駅を置く' }).click(); await clickCell(page, 8, 8);
+  expect((await saved(page)).facilities[0].entrances).toEqual([]);
+  await page.getByRole('button', { name: 'メインの出入り口を追加', exact: true }).click();
+  expect((await saved(page)).facilities[0].entrances).toEqual([{ x: .5, y: 1, side: 'bottom', automatic: true }]);
+  await page.getByRole('button', { name: 'メインの出入り口を削除', exact: true }).click();
+  expect((await saved(page)).facilities[0].entrances).toEqual([]);
+  await page.getByRole('button', { name: '名称を設定', exact: true }).click(); await page.getByRole('dialog').locator('input[name=name]').fill('京橋駅'); await confirm(page);
+  await dragCells(page, [8, 8], [16, 8]); const moved = await saved(page); expect(moved.facilities[0].kind).toBe('station'); expect(moved.facilities[0].origin.X).toBe(4);
+  await page.getByRole('button', { name: '施設', exact: true }).click(); await clickCell(page, 24, 8);
+  await selectFacility(page, moved.facilities[0]); await dragCells(page, [16, 8], [24, 8]); await expect(page.locator('#toast')).toContainText('他の施設と重なる');
+  expect((await saved(page)).facilities[0]).toEqual(moved.facilities[0]);
+  await page.getByRole('button', { name: 'ブラシで形状を変更', exact: true }).click(); await clickCell(page, 15, 8); await page.getByRole('button', { name: '形状編集を終了' }).click();
+  const shaped = await saved(page); expect(shaped.facilities[0].cells).toContain('-1,0');
+  await page.getByRole('button', { name: '軌道を描く', exact: true }).click(); await clickCell(page, 8, 20); await clickCell(page, 28, 20); await page.keyboard.press('Enter');
+  const rails = await saved(page); expect(rails.trackLines).toHaveLength(1); expect(rails.facilities[0].name).toBe('京橋駅');
+  await chooseErase(page, 'tracks'); await clickCell(page, 20, 20); const erased = await saved(page); expect(erased.trackLines).toHaveLength(0); expect(erased.facilities).toEqual(rails.facilities);
+  await page.locator('#file').setInputFiles({ name: 'rails.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(erased)) });
+  await enterRegionFromWorld(page); expect(await saved(page)).toEqual(erased);
+}
+
+test('軌道線と駅の自由配置・衝突拒否・形状・消去・保存', railWorkflow);

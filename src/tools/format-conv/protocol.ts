@@ -1,5 +1,5 @@
 /** 変換アプリ自身の版と、対応する最新データ形式。 */
-export const CONVERTER_VERSION = '0.14.2';
+export const CONVERTER_VERSION = '0.20.0';
 export const LATEST_FORMAT = { formatVersion: 5, subsetVersion: 0 } as const;
 export interface DataFormat { formatVersion: number; subsetVersion: number }
 export interface RemovalTarget { floorPath: (string | number)[]; collection: 'fixtures' | 'objects'; id: string }

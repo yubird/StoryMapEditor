@@ -1,0 +1,337 @@
+import { test, expect } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+import { createPackageZip } from '../../../../src/features/persistence/package-zip.ts';
+import { WorkPackage } from '../../../../src/features/persistence/work-package.ts';
+import type { Page } from '@playwright/test';
+import { selectFacility, enterFloorplan } from '../../../helpers/canvas.ts';
+import { canvasPoint } from '../../../helpers/canvas.ts';
+import { sampleWorkFiles, beginWorld, worldCell, clickWorld, dragWorld } from '../../../helpers/world-editor.ts';
+
+test('ワールドの設定、広域制限、表示と破棄', /** 新規作成の操作を確認する。@param page ブラウザ画面 @returns 完了 */ async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#empty-map').getByRole('button', { name: '新規作成', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByLabel('作品名')).toHaveValue('');
+  await expect(dialog.getByLabel('1セルの縮尺').locator('option')).toHaveText(['2 km（地域間を細かく描く）', '4 km（複数地域を描く）', '8 km（広い範囲を描く）', '16 km（大陸規模を大まかに描く）']);
+  await expect(dialog.getByText('描画範囲：512 km × 512 km')).toBeVisible();
+  await dialog.getByLabel('作品名').fill('試験ワールド');
+  await dialog.getByLabel('1セルの縮尺').selectOption('4');
+  await expect(dialog.getByText('描画範囲：1024 km × 1024 km')).toBeVisible();
+  await expect(dialog.getByRole('row', { name: /騎乗.*10 km\/h.*24分/ })).toBeVisible();
+  await expect(dialog.getByLabel('列数')).toHaveAttribute('max', '2048');
+  await dialog.getByLabel('広域ワールドを許可（最大4096セル）').check();
+  await expect(dialog.getByLabel('列数')).toHaveAttribute('max', '4096');
+  await dialog.getByLabel('列数').fill('2049');
+  await dialog.getByLabel('広域ワールドを許可（最大4096セル）').uncheck();
+  await dialog.getByRole('button', { name: '作成' }).click();
+  await expect(dialog).toBeVisible();
+  await dialog.getByLabel('広域ワールドを許可（最大4096セル）').check();
+  await dialog.getByRole('button', { name: '作成' }).click();
+  await expect(page.getByText('試験ワールド', { exact: true })).toBeVisible();
+  await expect(page.getByText('2049列 × 256行', { exact: false })).toBeVisible();
+  await expect(page.getByLabel('ワールド表示キャンバス')).toBeVisible();
+  await page.getByRole('button', { name: '全体表示' }).click();
+  await page.locator('.world-header').getByRole('button', { name: '新規作成' }).click();
+  await page.getByRole('dialog').getByLabel('閉じる前の操作').selectOption('変更を破棄して閉じる'); await page.getByRole('dialog').getByRole('button', { name: '実行' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'キャンセル' }).click();
+  await expect(page.locator('#empty-map')).toBeVisible();
+});
+
+test('新規ワールドから地域を作り編集して作品を保存し再読込する', /** 地域作成から保存・再読込まで確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
+  await page.addInitScript(/** キャンバスに描かれた名称を記録する。@param なし @returns なし */ () => {
+    const original = CanvasRenderingContext2D.prototype.fillText, names: string[] = []; (window as unknown as { drawnNames: string[] }).drawnNames = names;
+    CanvasRenderingContext2D.prototype.fillText = /** 描画文字を記録して元の描画を行う。@param text 文字列 @param x 横位置 @param y 縦位置 @param maxWidth 最大幅 @returns なし */ function (text: string, x: number, y: number, maxWidth?: number): void { names.push(text); if (maxWidth === undefined) original.call(this, text, x, y); else original.call(this, text, x, y, maxWidth); };
+  });
+  await page.goto('/'); await page.locator('#empty-map').getByRole('button', { name: '新規作成', exact: true }).click();
+  await page.getByRole('dialog').getByLabel('作品名').fill('保存試験'); await page.getByRole('dialog').getByRole('button', { name: '作成' }).click();
+  await expect(page.locator('.world-header').getByRole('button', { name: '保存', exact: true })).toBeVisible();
+  await expect(page.locator('.world-header').getByRole('button', { name: '新規作成', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '地域', exact: true }).click(); await clickWorld(page, 3, 3);
+  await expect(page.getByRole('dialog').getByLabel('列数')).toHaveValue('128'); await expect(page.getByRole('dialog').getByLabel('行数')).toHaveValue('128');
+  await page.getByRole('dialog').getByLabel('地域名').fill('最初の地域'); await page.getByRole('dialog').getByRole('button', { name: '確定' }).click();
+  await expect(page.locator('.world-selection')).toContainText('最初の地域');
+  await expect.poll(/** 地域名がキャンバスに描かれたか調べる。@param なし @returns 描画済みか */ async () => page.evaluate(/** 描画された名称を返す。@param なし @returns 名称一覧 */ () => (window as unknown as { drawnNames: string[] }).drawnNames.includes('最初の地域'))).toBe(true);
+  await page.locator('[data-world-command=settings]').click(); await page.getByRole('dialog').getByLabel('名称').fill('変更した地域'); await page.getByRole('dialog').getByRole('button', { name: '確定' }).click();
+  await page.getByLabel('表示位置').selectOption('top'); await page.getByLabel('文字方向').selectOption('vertical');
+  await page.locator('[data-world-command=label-font]').click(); await page.getByRole('dialog').getByLabel('フォントサイズ（8〜72）').fill('28'); await page.getByRole('dialog').getByRole('button', { name: '確定' }).click();
+  await page.getByRole('button', { name: '地域を編集', exact: true }).click(); await expect(page.locator('#map-name')).toContainText('変更した地域');
+  await page.locator('#north').selectOption('right'); await page.locator('[data-action=world-back]').click();
+  const pending = page.waitForEvent('download'); await page.getByRole('dialog').getByRole('button', { name: '実行' }).click();
+  const saved = await pending, savedPath = await saved.path(); expect(savedPath).not.toBeNull();
+  const work = await WorkPackage.open(new Blob([new Uint8Array(await readFile(savedPath!))]));
+  const savedManifest = JSON.parse(new TextDecoder().decode((await work.copyFiles()).get('manifest.json'))); expect(savedManifest.fileInfo.format).toEqual({ formatVersion: 7, subsetVersion: 0 });
+  expect(work.regions).toHaveLength(1); expect((await work.loadRegion(work.regions[0].id)).document.north).toBe('right'); expect((await work.loadRegion(work.regions[0].id)).document.name).toBe('変更した地域');
+  expect(work.regions[0]).toMatchObject({ fontSize: 28, labelSide: 'top', writing: 'vertical' });
+  await expect(page.locator('.world-name')).toHaveText('保存試験');
+  const previousWorld = await page.locator('.world-view').elementHandle(); const chooser = page.waitForEvent('filechooser'); await page.locator('.world-header').getByRole('button', { name: '作品を開く' }).click();
+  await (await chooser).setFiles({ name: 'saved.smepkg', mimeType: 'application/x-smepkg', buffer: await readFile(savedPath!) }); await expect.poll(/** 新しいワールドに切り替わるまで待つ。@param なし @returns 旧画面が残るか */ async () => previousWorld!.evaluate(/** 旧画面の接続状態を調べる。@param element 旧画面 @returns 接続中か */ element => element.isConnected)).toBe(false); await expect(page.getByLabel('ワールド表示キャンバス')).toBeVisible(); await clickWorld(page, 3, 3);
+  await expect(page.locator('.world-selection')).toContainText('変更した地域');
+  const point = await worldCell(page, 3, 3); await page.mouse.click(point.x, point.y, { button: 'right' });
+  await expect(page.locator('.world-context').getByRole('button', { name: '名称を設定' })).toBeVisible(); await page.locator('.world-context').getByRole('button', { name: '地域を編集' }).click();
+  await expect(page.locator('#north')).toHaveValue('right');
+  await page.locator('#map-name [data-action=map-back]').click({ button: 'right' }); await page.locator('#context').getByRole('button', { name: '名前変更' }).click();
+  await page.getByRole('dialog').getByLabel('名前').fill('地域側で変更'); await page.getByRole('dialog').getByRole('button', { name: '確定' }).click();
+  const renameDownload = page.waitForEvent('download'); await page.locator('[data-action=world-back]').click(); await page.getByRole('dialog').getByRole('button', { name: '実行' }).click(); await renameDownload;
+  await clickWorld(page, 3, 3); await expect(page.locator('.world-selection')).toContainText('地域側で変更');
+  await page.getByRole('button', { name: '選択した対象を削除' }).click(); await page.getByRole('dialog').getByRole('button', { name: '地域を削除' }).click();
+  await page.locator('.world-header').getByRole('button', { name: '戻す', exact: true }).click(); await clickWorld(page, 3, 3);
+  await expect(page.locator('.world-selection')).toContainText('地域側で変更');
+  await page.getByRole('button', { name: '選択した対象を削除' }).click(); await page.getByRole('dialog').getByRole('button', { name: '地域を削除' }).click();
+  const deletedDownload = page.waitForEvent('download'); await page.locator('.world-header').getByRole('button', { name: '保存', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: '削除して保存' }).click();
+  const deletedPath = await (await deletedDownload).path(); expect((await WorkPackage.open(new Blob([new Uint8Array(await readFile(deletedPath!))]))).regions).toHaveLength(0);
+  await page.locator('.world-header').getByRole('button', { name: '戻す', exact: true }).click();
+  const restoredDownload = page.waitForEvent('download'); await page.locator('.world-header').getByRole('button', { name: '保存', exact: true }).click();
+  const restoredPath = await (await restoredDownload).path(); expect((await WorkPackage.open(new Blob([new Uint8Array(await readFile(restoredPath!))]))).regions).toHaveLength(1);
+});
+
+test('地域Aの編集保存後も未表示の地域Bと間取りを保持する', /** 複数地域の保存と再読込を確認する。@param fixture 画面 @returns 完了 */ async ({ page }) => {
+  const { region, files } = await sampleWorkFiles(), plan = '10000000-0000-4000-8000-000000000001';
+  const regionB = '20000000-0000-4000-8000-000000000002', planB = '10000000-0000-4000-8000-000000000002';
+  const encoder = new TextEncoder(), decoder = new TextDecoder(), manifest = JSON.parse(decoder.decode(files.get('manifest.json'))), world = JSON.parse(decoder.decode(files.get('world.json')));
+  manifest.regions.push({ regionId: regionB, floorplans: [planB] }); world.drawingData.regionPoints.push({ regionId: regionB, position: { X: 12, Y: 12, SX: 0, SY: 0 } });
+  world.indexes.furnitureNames[planB] = world.indexes.furnitureNames[plan];
+  const regionData = JSON.parse(decoder.decode(files.get(`regions/${region}/region.json`))), floor = JSON.parse(decoder.decode(files.get(`regions/${region}/floorplans/${plan}.json`)));
+  regionData.mapInfo.name = '地域B'; for (const facility of regionData.drawingData.facilities) if (facility.floorplanId === plan) facility.floorplanId = planB; floor.id = planB;
+  files.set('manifest.json', encoder.encode(JSON.stringify(manifest))); files.set('world.json', encoder.encode(JSON.stringify(world)));
+  const regionPath = `regions/${regionB}/region.json`, floorPath = `regions/${regionB}/floorplans/${planB}.json`, thumbnailPath = `regions/${regionB}/thumbnail.png`;
+  files.set(regionPath, encoder.encode(JSON.stringify(regionData))); files.set(floorPath, encoder.encode(JSON.stringify(floor))); files.set(thumbnailPath, files.get(`regions/${region}/thumbnail.png`)!);
+  const original = await createPackageZip(files); await page.goto('/');
+  await page.locator('#file').setInputFiles({ name: 'two-regions.smepkg', mimeType: 'application/x-smepkg', buffer: Buffer.from(await original.arrayBuffer()) });
+  await clickWorld(page, 8, 12); await expect(page.getByRole('button', { name: '地域を編集', exact: true })).toBeEnabled(); await page.getByRole('button', { name: '地域を編集', exact: true }).click();
+  await expect(page.locator('#map-canvas')).toBeVisible(); await page.getByRole('button', { name: '水域', exact: true }).click(); await page.locator('#map-canvas').click({ position: await canvasPoint(page, { x: 10.125, y: 10.125 }) }); await expect(page.locator('#undo')).toBeEnabled();
+  await page.locator('[data-action=world-back]').click(); const download = page.waitForEvent('download'); await page.getByRole('dialog').getByRole('button', { name: '実行', exact: true }).click();
+  const bytes = await readFile((await (await download).path())!), saved = await WorkPackage.open(new Blob([bytes])), savedFiles = await saved.copyFiles();
+  for (const path of [regionPath, floorPath, thumbnailPath]) expect(savedFiles.get(path)).toEqual(files.get(path));
+  const savedManifest = JSON.parse(decoder.decode(savedFiles.get('manifest.json'))); expect(savedManifest.regions).toContainEqual({ regionId: regionB, floorplans: [planB] });
+  expect((await saved.loadRegion(region)).document.paint).not.toEqual((await (await WorkPackage.open(original)).loadRegion(region)).document.paint);
+  const previousWorld = await page.locator('.world-header').elementHandle();
+  await page.locator('#file').setInputFiles({ name: 'saved.smepkg', mimeType: 'application/x-smepkg', buffer: bytes });
+  await page.waitForFunction(/** 前のワールド画面が破棄されたか確認する。@param header 前のヘッダー @returns 破棄されたか */ header => !header.isConnected, previousWorld); await expect(page.locator('#loading-dialog')).toBeHidden();
+  await clickWorld(page, 12, 12); await expect(page.getByRole('button', { name: '地域を編集', exact: true })).toBeEnabled(); await page.getByRole('button', { name: '地域を編集', exact: true }).click();
+  await expect(page.locator('#map-name')).toContainText('地域B'); const loadedB = await saved.loadRegion(regionB), facility = loadedB.document.facilities.find(/** 間取りのある施設を選ぶ。@param item 施設 @returns 間取りがあるか */ item => !!item.floorplanId)!;
+  await selectFacility(page, facility); await enterFloorplan(page); await expect(page.locator('#plan-tools')).toBeVisible();
+  await expect(page.locator('#map-name')).toContainText(`${facility.name} > 1階`);
+  await expect(page.locator('#status')).toHaveText('作品を読み込みました。');
+  await page.locator('[data-action=map-back]').click();
+  await expect(page.locator('#map-name')).toHaveText(/地域B$/);
+  await expect(page.locator('#status')).toHaveText('作品を読み込みました。');
+  await page.locator('[data-action=world-back]').click();
+  await clickWorld(page, 8, 12);
+  await page.getByRole('button', { name: '地域を編集', exact: true }).click();
+  await expect(page.locator('#map-name')).toHaveText(/形式参照用の地域$/);
+  await expect(page.locator('#status')).toHaveText('作品を読み込みました。');
+});
+
+test('ワールドを保存して開き直す', /** ワールドの地形を保存して復元する。@param page 画面 @returns 完了 */ async ({ page }) => {
+  await beginWorld(page); await page.getByRole('button', { name: '森林・林', exact: true }).click(); await clickWorld(page, 2, 2);
+  const pending = page.waitForEvent('download'); await page.locator('.world-header').getByRole('button', { name: '保存', exact: true }).click();
+  const saved = await pending, path = await saved.path(); expect(path).not.toBeNull();
+  const chooser = page.waitForEvent('filechooser'); await page.locator('.world-header').getByRole('button', { name: '作品を開く' }).click();
+  await (await chooser).setFiles({ name: 'work.smepkg', mimeType: 'application/x-smepkg', buffer: await readFile(path!) });
+  await expect(page.locator('.world-name')).toHaveText('編集テスト');
+  await page.getByRole('button', { name: '選択', exact: true }).click(); await clickWorld(page, 2, 2); await expect(page.locator('.world-selection')).toHaveText('森林・林');
+});
+
+test('新規ワールドはルーラーに接して表示し余白へのパンもできる', /** 描画とスクロールおよび先頭セルの操作を確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
+  await beginWorld(page, 64); const stage = page.locator('.world-stage'), canvas = page.getByLabel('ワールド表示キャンバス');
+  await expect.poll(/** 初期のスクロールを調べる。@param なし @returns 座標 */ () => stage.evaluate(/** 左上を取得する。@param node 表示枠 @returns 座標 */ node => [node.scrollLeft, node.scrollTop])).toEqual([480, 480]);
+  await expect.poll(/** ルーラー直下の図面を確認する。@param なし @returns 画素 */ () => canvas.evaluate(/** 画素の色を取る。@param node 描画面 @returns RGBA */ node => { const c = node as HTMLCanvasElement, r = c.width / c.clientWidth; return Array.from(c.getContext('2d')!.getImageData(40 * r, 40 * r, 1, 1).data); })).toEqual([255, 254, 249, 255]);
+  await page.getByRole('button', { name: '森林・林', exact: true }).click(); await clickWorld(page, 0, 0); await page.getByRole('button', { name: '選択', exact: true }).click(); await clickWorld(page, 0, 0); await expect(page.locator('.world-selection')).toHaveText('森林・林');
+  await stage.evaluate(/** 余白を表示する。@param node 表示枠 @returns なし */ node => node.scrollTo(0, 0)); await expect.poll(/** 余白へパンできるか調べる。@param なし @returns 座標 */ () => stage.evaluate(/** 左上を取得する。@param node 表示枠 @returns 座標 */ node => [node.scrollLeft, node.scrollTop])).toEqual([0, 0]);
+});
+
+test('ワールドは四辺の外へ地域と同じ余白を表示し端のセルを編集できる', /** 余白と描画・クリック座標の一致を確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
+  await beginWorld(page, 64); const stage = page.locator('.world-stage');
+  await stage.evaluate(/** 左上の余白へ移動する。@param node 表示枠 @returns なし */ node => node.scrollTo(0, 0));
+  await expect.poll(/** スクロール位置を読む。@param なし @returns 座標 */ () => stage.evaluate(/** 位置を読む。@param node 表示枠 @returns 座標 */ node => [node.scrollLeft, node.scrollTop])).toEqual([0, 0]);
+  await page.getByRole('button', { name: '森林・林', exact: true }).click(); await clickWorld(page, 0, 0);
+  await stage.evaluate(/** 右下の余白へ移動する。@param node 表示枠 @returns なし */ node => node.scrollTo(node.scrollWidth, node.scrollHeight));
+  const limits = await stage.evaluate(/** 右下のスクロール上限を読む。@param node 表示枠 @returns 各寸法 */ node => ({ x: node.scrollLeft, y: node.scrollTop, width: node.clientWidth, height: node.clientHeight }));
+  expect(limits.x + limits.width - (512 + 64 * 16)).toBeGreaterThanOrEqual(480); expect(limits.y + limits.height - (512 + 256 * 16)).toBeGreaterThanOrEqual(480);
+  await stage.evaluate(/** 末尾のセルを画面内へ戻す。@param node 表示枠 @returns なし */ node => node.scrollBy(-480, -480)); await clickWorld(page, 63, 255);
+  const pending = page.waitForEvent('download'); await page.locator('.world-header [data-world-command=save]').click();
+  const work = await WorkPackage.open(new Blob([new Uint8Array(await readFile((await (await pending).path())!))])); expect(work.drawingBase().drawing.paint['0,0']).toBe('forest'); expect(work.drawingBase().drawing.paint['63,255']).toBe('forest');
+});
+
+test('ワールドの表示位置は保存して開き直せ、Option移動中に手のカーソルになる', /** 倍率とスクロールの保存往復を確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
+  await beginWorld(page); const canvas = page.getByLabel('ワールド表示キャンバス'), stage = page.locator('.world-stage');
+  await page.locator('.world-toolbar').getByRole('button', { name: '拡大' }).click(); await stage.evaluate(/** 表示位置を変える。@param node 表示枠 @returns なし */ node => node.scrollTo(200, 300));
+  const box = (await canvas.boundingBox())!; await page.keyboard.down('Alt'); await page.mouse.move(box.x + 300, box.y + 200); await expect(canvas).toHaveCSS('cursor', 'grab'); await page.mouse.down(); await expect(canvas).toHaveCSS('cursor', 'grabbing'); await page.mouse.move(box.x + 280, box.y + 180); await page.mouse.up(); await page.keyboard.up('Alt');
+  const view = await stage.evaluate(/** スクロールを取る。@param node 表示枠 @returns 座標 */ node => ({ left: node.scrollLeft, top: node.scrollTop })); const pending = page.waitForEvent('download'); await page.locator('.world-header [data-world-command=save]').click(); const bytes = await readFile((await (await pending).path())!);
+  const work = await WorkPackage.open(new Blob([new Uint8Array(bytes)])); expect(work.drawingBase().viewport).toEqual({ zoom: 1.25, ...view });
+  await page.locator('#file').setInputFiles({ name: 'view.smepkg', mimeType: 'application/x-smepkg', buffer: bytes }); await expect(page.locator('.world-zoom')).toHaveText('125%'); await expect.poll(/** 復元されたスクロールを取る。@param なし @returns 座標 */ () => stage.evaluate(/** 左上を取得する。@param node 表示枠 @returns 座標 */ node => ({ left: node.scrollLeft, top: node.scrollTop }))).toEqual(view);
+});
+
+/** 表示倍率と端末倍率を考慮してセル中央の色を読む。@param page 画面 @param x 列 @param y 行 @returns RGBA */
+async function worldPixel(page: Page, x: number, y: number): Promise<number[]> {
+  return page.getByLabel('ワールド表示キャンバス').evaluate(/** Canvasの実画素を読む。@param canvas 描画面 @param at セル位置 @returns RGBA */ (canvas, at) => {
+    const target = canvas as HTMLCanvasElement, ratio = target.width / target.getBoundingClientRect().width;
+    const stage = target.closest<HTMLElement>('.world-stage')!;
+    return Array.from(target.getContext('2d')!.getImageData(Math.floor((512 + (at.x + .5) * 16 - stage.scrollLeft) * ratio), Math.floor((512 + (at.y + .5) * 16 - stage.scrollTop) * ratio), 1, 1).data);
+  }, { x, y });
+}
+
+test('地域ポイントを選択して移動しUndoする', /** 地域の重なりを拒否し移動とUndoを検証する。@param page 画面 @returns 完了 */ async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(/** 地域を含む編集状態を画面に開く。@param なし @returns 完了 */ async () => {
+    const editingPath = '/src/features/world/editing.ts', viewPath = '/src/modes/world/view.ts';
+    const editing = await import(/* @vite-ignore */ editingPath), view = await import(/* @vite-ignore */ viewPath);
+    const state = editing.worldState({ name: '地域テスト', cols: 64, rows: 64, cellKilometers: 2, north: 'top', wideWorldApproved: false });
+    state.regions.push({ id: 'a', position: { X: 2, Y: 2, SX: 0, SY: 0 } }, { id: 'b', position: { X: 5, Y: 2, SX: 0, SY: 0 } });
+    state.landmarks.push({ id: 'marker', name: '目印', subtitle: '', paletteId: 'standard', position: { X: 2, Y: 2, SX: 0, SY: 0 } });
+    view.showWorld(state, /** 画面を閉じる通知。@param なし @returns なし */ () => {});
+  });
+  await expect(page.getByLabel('ワールド表示キャンバス')).toBeVisible();
+  await clickWorld(page, 2, 2); await expect(page.locator('.world-selection')).toHaveText('地域');
+  const origin = await worldCell(page, 2, 2), cancelTarget = await worldCell(page, 4, 4);
+  await page.mouse.move(origin.x, origin.y); await page.mouse.down(); await page.mouse.move(cancelTarget.x, cancelTarget.y); await page.keyboard.press('Escape'); await page.mouse.up();
+  await clickWorld(page, 2, 2); await expect(page.locator('.world-selection')).toHaveText('地域');
+  await dragWorld(page, [2, 2], [3, 4]); await expect(page.locator('.world-selection')).toHaveText('地域');
+  await clickWorld(page, 2, 2); await expect(page.locator('.world-selection')).toContainText('目印：目印');
+  await clickWorld(page, 3, 4); await expect(page.locator('.world-selection')).toHaveText('地域');
+  const start = await worldCell(page, 3, 4), occupied = await worldCell(page, 5, 2);
+  await page.mouse.move(start.x, start.y); await page.mouse.down(); await page.mouse.move(occupied.x, occupied.y); await page.mouse.up();
+  await clickWorld(page, 3, 4); await expect(page.locator('.world-selection')).toHaveText('地域');
+  await page.getByRole('button', { name: '戻す', exact: true }).click();
+  await clickWorld(page, 2, 2); await expect(page.locator('.world-selection')).toHaveText('地域');
+});
+
+test('ワールドのブラシ・履歴・計測・名称範囲と拡張の座標追従', /** 編集手順と結果を検証する。@param page 画面 @returns 完了 */ async ({ page }) => {
+  await beginWorld(page);
+  await page.getByRole('button', { name: '森林・林', exact: true }).click(); await clickWorld(page, 2, 2);
+  await expect.poll(/** ブラシが画面へ反映されるまで待つ。@param なし @returns RGBA */ () => worldPixel(page, 2, 2)).toEqual([226, 239, 217, 255]);
+  await page.getByRole('button', { name: '選択', exact: true }).click(); await clickWorld(page, 2, 2); await expect(page.locator('.world-selection')).toHaveText('森林・林');
+  await page.getByRole('button', { name: '戻す', exact: true }).click(); await clickWorld(page, 2, 2); await expect(page.locator('.world-selection')).toHaveText('選択なし');
+  await expect.poll(/** Undo後の描画を確認する。@param なし @returns RGBA */ () => worldPixel(page, 2, 2)).toEqual([255, 254, 249, 255]);
+  await page.getByRole('button', { name: 'やり直す', exact: true }).click(); await clickWorld(page, 2, 2); await expect(page.locator('.world-selection')).toHaveText('森林・林');
+  await page.getByRole('button', { name: '計測', exact: true }).click(); await dragWorld(page, [2, 4], [5, 8]); await expect(page.locator('.world-status')).toHaveText('距離：5 セル / 10 km'); await expect(page.locator('.world-selection')).toHaveText('5 セル / 10 km');
+  await page.screenshot({ path: 'test-results/world-measurement.png' });
+  await page.getByLabel('ワールド表示キャンバス').press('Escape');
+  await expect(page.locator('[data-world-tool=select]')).toHaveClass(/active/); await expect(page.locator('[data-world-tool=measure]')).not.toHaveClass(/active/);
+  await expect(page.locator('.world-selection')).toHaveText('選択なし'); await expect(page.locator('.world-status')).toHaveText('計測を解除しました。');
+  await page.getByRole('button', { name: '四角形で範囲選択', exact: true }).click(); await dragWorld(page, [2, 10], [6, 12]); await page.getByRole('button', { name: '範囲に名称を設定', exact: true }).click();
+  await page.getByRole('dialog').getByLabel('名称', { exact: true }).fill('北の国'); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
+  await page.getByRole('button', { name: '選択', exact: true }).click(); await dragWorld(page, [3, 11], [5, 12]); await expect(page.locator('.world-selection')).toHaveText('名称範囲：北の国');
+  await clickWorld(page, 2, 10); await expect(page.locator('.world-selection')).toHaveText('選択なし');
+  await clickWorld(page, 5, 12); await expect(page.locator('.world-selection')).toHaveText('名称範囲：北の国');
+  await page.locator('.world-header').getByRole('button', { name: '編集', exact: true }).click(); await page.getByRole('menuitem', { name: '左に列を追加', exact: true }).click(); await page.getByRole('dialog').getByLabel('追加数').fill('2'); await page.getByRole('dialog').getByRole('button', { name: '確定' }).click();
+  await expect(page.locator('.world-dimensions')).toContainText('258列 × 256行'); await clickWorld(page, 4, 2); await expect(page.locator('.world-selection')).toHaveText('森林・林');
+  await page.locator('.world-stage').evaluate(/** 描画と選択のスクロール追従を検証する。@param stage 表示枠 @returns なし */ stage => { stage.scrollLeft = 32; stage.scrollTop = 16; });
+  await clickWorld(page, 4, 2); await expect(page.locator('.world-selection')).toHaveText('森林・林');
+  await page.getByRole('button', { name: '消しゴム', exact: true }).click(); await clickWorld(page, 4, 2);
+  await page.getByRole('button', { name: '選択', exact: true }).click(); await clickWorld(page, 4, 2); await expect(page.locator('.world-selection')).toHaveText('選択なし');
+  await page.locator('.world-view').getByLabel('北の向き', { exact: true }).selectOption('right'); await expect(page.locator('.world-view').getByLabel('北の向き', { exact: true })).toHaveValue('right');
+  await page.getByRole('button', { name: '全体表示', exact: true }).click(); await expect(page.locator('.world-zoom')).not.toHaveText('100%');
+});
+
+test('ワールドの名称範囲を共通設定で編集し保存して戻す', /** 表示設定・文字移動・ブラシ編集と保存を検証する。@param page 画面 @returns 完了 */ async ({ page }) => {
+  await beginWorld(page); await page.getByRole('button', { name: '四角形で範囲選択', exact: true }).click(); await dragWorld(page, [3, 3], [6, 6]); await page.getByRole('button', { name: '範囲に名称を設定', exact: true }).click();
+  let dialog = page.getByRole('dialog'); await dialog.getByLabel('名称', { exact: true }).fill('北方'); await dialog.getByLabel('補足', { exact: true }).fill('山地');
+  await dialog.getByLabel('文字方向').selectOption('縦書き'); await dialog.getByLabel('半透明').check(); await dialog.getByLabel('フォントサイズ（8〜72）').fill('24'); await dialog.getByRole('button', { name: '確定' }).click();
+  await expect(page.locator('.world-selection')).toContainText('名称範囲：北方（山地）');
+  await page.locator('[data-world-command=settings]').click(); dialog = page.getByRole('dialog'); await expect(dialog.getByLabel('半透明')).toBeChecked(); await expect(dialog.getByLabel('文字方向')).toHaveValue('縦書き'); await dialog.getByRole('button', { name: 'キャンセル' }).click();
+  const from = await worldCell(page, 4, 4), to = await worldCell(page, 5, 4); await page.keyboard.down('Meta'); await page.mouse.move(from.x, from.y); await page.mouse.down(); await page.mouse.move(to.x, to.y, { steps: 4 }); await page.mouse.up(); await page.keyboard.up('Meta');
+  let pending = page.waitForEvent('download'); await page.locator('.world-header').getByRole('button', { name: '保存', exact: true }).click(); let path = await (await pending).path();
+  let work = await WorkPackage.open(new Blob([new Uint8Array(await readFile(path!))])), label = work.drawingBase().drawing.labels[0];
+  expect(label).toMatchObject({ name: '北方', subtitle: '山地', writing: 'vertical', translucent: true, fontSize: 24, label: { X: 6, Y: 5, SX: 0, SY: 0 } }); expect(label.cells).toHaveLength(16);
+  await page.getByRole('button', { name: '名称範囲を編集' }).click(); await page.getByRole('button', { name: 'ブラシで範囲選択' }).click(); await clickWorld(page, 7, 5); await page.getByRole('button', { name: '範囲編集を終了' }).click();
+  pending = page.waitForEvent('download'); await page.locator('.world-header').getByRole('button', { name: '保存', exact: true }).click(); path = await (await pending).path(); work = await WorkPackage.open(new Blob([new Uint8Array(await readFile(path!))])); label = work.drawingBase().drawing.labels[0]; expect(label.cells).toContain('7,5');
+  await page.locator('.world-header').getByRole('button', { name: '戻す', exact: true }).click(); pending = page.waitForEvent('download'); await page.locator('.world-header').getByRole('button', { name: '保存', exact: true }).click(); path = await (await pending).path(); work = await WorkPackage.open(new Blob([new Uint8Array(await readFile(path!))])); expect(work.drawingBase().drawing.labels[0].cells).not.toContain('7,5');
+  await clickWorld(page, 4, 4); const anchor = await worldCell(page, 7, 7), end = await worldCell(page, 8, 8); await page.mouse.move(anchor.x - 8, anchor.y - 8); await page.mouse.down(); await page.mouse.move(end.x, end.y, { steps: 4 }); await page.mouse.up();
+  pending = page.waitForEvent('download'); await page.locator('.world-header').getByRole('button', { name: '保存', exact: true }).click(); path = await (await pending).path(); work = await WorkPackage.open(new Blob([new Uint8Array(await readFile(path!))])); expect(work.drawingBase().drawing.labels[0].cells).toHaveLength(36);
+  await page.getByRole('button', { name: '名称範囲を編集' }).click(); await page.getByRole('button', { name: 'ブラシで範囲選択' }).click();
+  const erase = await worldCell(page, 8, 8); await page.keyboard.down('Shift'); await page.mouse.click(erase.x, erase.y); await page.keyboard.up('Shift'); await page.getByRole('button', { name: '範囲編集を終了' }).click();
+  pending = page.waitForEvent('download'); await page.locator('.world-header').getByRole('button', { name: '保存', exact: true }).click(); path = await (await pending).path(); work = await WorkPackage.open(new Blob([new Uint8Array(await readFile(path!))])); expect(work.drawingBase().drawing.labels[0].cells).not.toContain('8,8'); expect(work.drawingBase().drawing.labels[0].cells).toHaveLength(35);
+});
+
+test('2049セルへの拡張は初回のみ明示承認を要求する', /** 承認取消・上限・Undo後の承認を確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
+  await beginWorld(page, 2048);
+  await page.locator('.world-header').getByRole('button', { name: '編集', exact: true }).click(); await page.getByRole('menuitem', { name: '右に列を追加', exact: true }).click(); await page.getByRole('dialog').getByRole('button', { name: '確定' }).click();
+  await expect(page.getByRole('dialog').getByRole('heading')).toHaveText('広域ワールドへの拡張'); await page.getByRole('dialog').getByRole('button', { name: '拡張', exact: true }).click();
+  await expect(page.locator('.world-dimensions')).toContainText('2048列');
+  await page.locator('.world-header').getByRole('button', { name: '編集', exact: true }).click(); await page.getByRole('menuitem', { name: '右に列を追加', exact: true }).click(); await page.getByRole('dialog').getByRole('button', { name: '確定' }).click();
+  await page.getByRole('dialog').getByRole('checkbox').check(); await page.getByRole('dialog').getByRole('button', { name: '拡張', exact: true }).click();
+  await expect(page.locator('.world-dimensions')).toContainText('2049列'); await page.getByRole('button', { name: '戻す', exact: true }).click();
+  await page.locator('.world-header').getByRole('button', { name: '編集', exact: true }).click(); await page.getByRole('menuitem', { name: '右に列を追加', exact: true }).click(); await page.getByRole('dialog').getByRole('button', { name: '確定' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0); await expect(page.locator('.world-dimensions')).toContainText('2049列');
+});
+
+/** 共通の長押しメニューから描き方を選ぶ。@param page 画面 @param tool ブラシ名 @param mode 描き方 @returns 完了 */
+async function worldBrushMode(page: Page, tool: string, mode: string): Promise<void> {
+  await page.locator('.world-tools').getByRole('button', { name: tool, exact: true }).hover(); await page.mouse.down();
+  await expect(page.getByRole('menu', { name: 'ブラシの描き方' })).toBeVisible(); await page.mouse.up();
+  await page.getByRole('menuitemradio', { name: mode, exact: true }).click();
+  await expect(page.getByLabel('ワールド表示キャンバス')).toHaveAttribute('data-brush-mode', mode === '直線' ? 'line' : mode === 'ペン曲線' ? 'pen' : mode === '塗りつぶし' ? 'fill' : 'free');
+}
+
+test('ワールドの共通ブラシで直線・ペン曲線・閉塞塗りつぶしとUndoを使う', /** 確定前の一時状態、確定と取消を検証する。@param page 画面 @returns 完了 */ async ({ page }) => {
+  await beginWorld(page);
+  await worldBrushMode(page, '森林・林', '直線'); await clickWorld(page, 2, 2); await clickWorld(page, 8, 2);
+  await expect.poll(/** 直線の途中セルの描画を待つ。@param なし @returns RGBA */ () => worldPixel(page, 5, 2)).toEqual([226, 239, 217, 255]);
+  await page.getByRole('button', { name: '戻す', exact: true }).click();
+  await expect.poll(/** 一操作のUndoで線が消えるか確認する。@param なし @returns RGBA */ () => worldPixel(page, 5, 2)).toEqual([255, 254, 249, 255]);
+  await clickWorld(page, 2, 4); await page.getByLabel('ワールド表示キャンバス').press('Escape');
+  await expect.poll(/** 取消で塗りが残らないか確認する。@param なし @returns RGBA */ () => worldPixel(page, 2, 4)).toEqual([255, 254, 249, 255]);
+  await worldBrushMode(page, '森林・林', 'ペン曲線');
+  await clickWorld(page, 2, 8); await clickWorld(page, 6, 8); await clickWorld(page, 6, 12); await clickWorld(page, 2, 12); await clickWorld(page, 2, 8);
+  await expect(page.locator('.world-pen-actions .pen-controls')).toContainText('閉じたパス');
+  await page.getByLabel('閉じたパスの描画', { exact: true }).selectOption('fill'); await page.locator('.world-pen-actions').getByRole('button', { name: '確定', exact: true }).click();
+  await expect.poll(/** ペンの内部を含む確定を確認する。@param なし @returns RGBA */ () => worldPixel(page, 4, 10)).toEqual([226, 239, 217, 255]);
+  await page.getByRole('button', { name: '戻す', exact: true }).click();
+  await expect.poll(/** ペン全体のUndoを確認する。@param なし @returns RGBA */ () => worldPixel(page, 4, 10)).toEqual([255, 254, 249, 255]);
+  await worldBrushMode(page, '森林・林', 'フリー');
+  await dragWorld(page, [12, 6], [18, 6]); await dragWorld(page, [18, 6], [18, 12]); await dragWorld(page, [18, 12], [12, 12]); await dragWorld(page, [12, 12], [12, 6]);
+  await worldBrushMode(page, '森林・林', '塗りつぶし'); await clickWorld(page, 15, 9);
+  await expect.poll(/** 閉じた内側の塗りを確認する。@param なし @returns RGBA */ () => worldPixel(page, 15, 9)).toEqual([226, 239, 217, 255]);
+  await page.getByRole('button', { name: '戻す', exact: true }).click();
+  await expect.poll(/** 境界を残して内部の塗りだけ戻す。@param なし @returns RGBA */ () => worldPixel(page, 15, 9)).toEqual([255, 254, 249, 255]);
+  await clickWorld(page, 1, 20); await expect(page.locator('.world-status')).toContainText('閉じた範囲の内側');
+  await page.locator('.world-header').getByRole('button', { name: '新規作成' }).click(); await page.getByRole('dialog').getByLabel('閉じる前の操作').selectOption('変更を破棄して閉じる'); await page.getByRole('dialog').getByRole('button', { name: '実行' }).click();
+  await page.getByRole('dialog').getByLabel('作品名').fill('次のワールド'); await page.getByRole('dialog').getByRole('button', { name: '作成' }).click();
+  await worldBrushMode(page, '森林・林', '直線'); await clickWorld(page, 2, 2); await clickWorld(page, 4, 2);
+  await expect.poll(/** 再作成後も以前のイベントに妨げられず塗れるか確認する。@param なし @returns RGBA */ () => worldPixel(page, 3, 2)).toEqual([226, 239, 217, 255]);
+});
+
+test('計測はEscapeで表示を消し、地域と同じく直前のツールに戻る', /** ブラシからの計測とドラッグ途中の取消を確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
+  await beginWorld(page); await page.getByRole('button', { name: '森林・林', exact: true }).click(); await page.getByRole('button', { name: '計測', exact: true }).click();
+  const start = await worldCell(page, 2, 4), end = await worldCell(page, 5, 8);
+  await page.mouse.move(start.x, start.y); await page.mouse.down(); await page.mouse.move(end.x, end.y, { steps: 5 }); await expect(page.locator('.world-selection')).toHaveText('5 セル / 10 km');
+  await page.keyboard.press('Escape'); await page.mouse.up();
+  await expect(page.locator('[data-world-tool=forest]')).toHaveClass(/active/); await expect(page.locator('[data-world-tool=measure]')).not.toHaveClass(/active/);
+  await expect(page.locator('.world-selection')).not.toContainText(' km'); await expect(page.locator('.world-brush-controls')).toBeVisible();
+});
+
+test('目印の配置・名称補足・ワールド色・移動・拡張・削除Undo', /** 地域を作らずに目印を操作する。@param page 画面 @returns 完了 */ async ({ page }) => {
+  await page.addInitScript(/** 描画した文字を記録する。@param なし @returns なし */ () => {
+    const draw = CanvasRenderingContext2D.prototype.fillText, rendered: string[] = []; (window as unknown as { landmarkText: string[] }).landmarkText = rendered;
+    CanvasRenderingContext2D.prototype.fillText = /** 描画文字を記録し元の描画を行う。@param text 文字列 @param x 横位置 @param y 縦位置 @param maxWidth 最大幅 @returns なし */ function (text: string, x: number, y: number, maxWidth?: number): void { rendered.push(text); if (maxWidth === undefined) draw.call(this, text, x, y); else draw.call(this, text, x, y, maxWidth); };
+  });
+  await beginWorld(page); await page.getByRole('button', { name: 'カラーパレット', exact: true }).click();
+  let palette = page.getByRole('dialog');
+  await expect(palette.getByRole('heading')).toHaveText('カラーパレット — ワールド');
+  await expect(palette.locator('.palette-row').first().locator('[name=color]')).toBeDisabled(); await expect(palette.locator('.palette-row').first().locator('[name=name]')).toHaveAttribute('readonly', '');
+  await palette.getByRole('button', { name: '色を追加', exact: true }).click(); await palette.locator('.palette-row').last().locator('[name=name]').fill('関所色'); await palette.locator('.palette-row').last().locator('[name=color]').fill('#c74635'); await palette.getByRole('button', { name: '確定', exact: true }).click();
+  await page.getByRole('button', { name: '目印', exact: true }).click(); await expect(page.locator('.world-brush-controls')).toBeHidden(); await clickWorld(page, 5, 5);
+  let settings = page.getByRole('dialog'); await settings.getByLabel('名称', { exact: true }).fill('関所'); await settings.getByLabel('補足', { exact: true }).fill('国境の検問'); await settings.getByRole('button', { name: '関所色', exact: true }).click(); await settings.getByRole('button', { name: '確定', exact: true }).click();
+  await expect(page.locator('.world-selection')).toHaveText('目印：関所（国境の検問）\n色：関所色');
+  await expect.poll(/** 目印名が描画されるか調べる。@param なし @returns 描画済みか */ async () => page.evaluate(/** 記録された文字を確認する。@param なし @returns 名称の有無 */ () => (window as unknown as { landmarkText: string[] }).landmarkText.includes('関所'))).toBe(true);
+  expect(await page.evaluate(/** 補足が描画されたか確認する。@param なし @returns 補足の有無 */ () => (window as unknown as { landmarkText: string[] }).landmarkText.includes('国境の検問'))).toBe(false);
+  await page.screenshot({ path: 'test-results/world-landmark.png' });
+  await page.getByRole('button', { name: '選択', exact: true }).click(); await dragWorld(page, [5, 5], [7, 6]);
+  await clickWorld(page, 5, 5); await expect(page.locator('.world-selection')).toHaveText('選択なし'); await clickWorld(page, 7, 6); await expect(page.locator('.world-selection')).toContainText('目印：関所');
+  await page.getByRole('button', { name: '設定を編集', exact: true }).click(); settings = page.getByRole('dialog'); await expect(settings.getByLabel('補足', { exact: true })).toHaveValue('国境の検問'); await settings.getByLabel('補足', { exact: true }).fill('北門'); await settings.getByRole('button', { name: '確定', exact: true }).click(); await expect(page.locator('.world-selection')).toContainText('北門');
+  await page.locator('.world-header').getByRole('button', { name: '編集', exact: true }).click(); await page.getByRole('menuitem', { name: '左に列を追加', exact: true }).click(); await page.getByRole('dialog').getByLabel('追加数').fill('2'); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
+  await clickWorld(page, 7, 6); await expect(page.locator('.world-selection')).toHaveText('選択なし'); await clickWorld(page, 9, 6); await expect(page.locator('.world-selection')).toContainText('目印：関所');
+  await page.getByRole('button', { name: '選択した対象を削除', exact: true }).click(); await clickWorld(page, 9, 6); await expect(page.locator('.world-selection')).toHaveText('選択なし'); await page.getByRole('button', { name: '戻す', exact: true }).click(); await clickWorld(page, 9, 6); await expect(page.locator('.world-selection')).toContainText('目印：関所');
+  await page.getByRole('button', { name: 'カラーパレット', exact: true }).click(); palette = page.getByRole('dialog'); await palette.locator('.palette-row').last().locator('[name=name]').fill('赤色'); await palette.getByRole('button', { name: '確定', exact: true }).click(); await expect(page.locator('.world-selection')).toHaveText('目印：関所（北門）\n色：赤色');
+  await page.getByRole('button', { name: 'カラーパレット', exact: true }).click(); await page.getByRole('dialog').getByRole('button', { name: '赤色を削除', exact: true }).click();
+  const confirmation = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: '使用中の色を削除', exact: true }) });
+  await expect(confirmation).toContainText('目印：関所'); await confirmation.getByRole('button', { name: '削除', exact: true }).click(); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click(); await expect(page.locator('.world-selection')).toContainText('色：標準色');
+  await page.getByRole('button', { name: '戻す', exact: true }).click(); await clickWorld(page, 9, 6); await expect(page.locator('.world-selection')).toContainText('色：赤色');
+  await page.getByLabel('表示位置').selectOption('left'); await page.getByLabel('文字方向').selectOption('vertical');
+  await page.locator('[data-world-command=label-font]').click(); await page.getByRole('dialog').getByLabel('フォントサイズ（8〜72）').fill('24'); await page.getByRole('dialog').getByRole('button', { name: '確定' }).click();
+  const pending = page.waitForEvent('download'); await page.locator('.world-header').getByRole('button', { name: '保存', exact: true }).click();
+  const savedPath = await (await pending).path(), saved = await WorkPackage.open(new Blob([new Uint8Array(await readFile(savedPath!))]));
+  expect(saved.landmarks[0]).toMatchObject({ name: '関所', subtitle: '北門', fontSize: 24, labelSide: 'left', writing: 'vertical' });
+});

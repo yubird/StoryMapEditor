@@ -1,0 +1,17 @@
+import { test, expect } from '@playwright/test';
+
+test('作品用パレット編集は標準色込み40色で追加を止める', /** 40色の編集と確定を確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(/** 作品用の上限で編集画面を開く。@param なし @returns 完了 */ async () => {
+    const path = '/src/features/palette/editor.ts', module = await import(/* @vite-ignore */ path);
+    const map = [{ id: 'standard', name: '標準色', color: '#86ab70' }];
+    for (let i = 1; i < 40; i++) map.push({ id: `color${i}`, name: `色${i}`, color: '#123456' });
+    void new module.PaletteEditor().open({ map, floorplan: [map[0]] }, 'map', 40);
+  });
+  const dialog = page.locator('.palette-editor').last(); await expect(dialog.locator('.palette-row')).toHaveCount(40); await expect(dialog.getByRole('button', { name: '色を追加' })).toBeDisabled();
+  await expect(dialog.locator('.palette-row').first().locator('[name=color]')).toBeDisabled();
+  await dialog.locator('.palette-row').last().locator('[data-palette-remove]').click(); await expect(dialog.getByRole('button', { name: '色を追加' })).toBeEnabled();
+  await dialog.getByRole('button', { name: '色を追加' }).click(); await expect(dialog.locator('.palette-row')).toHaveCount(40);
+  await expect(dialog.locator('.palette-row').first().locator('[name=color]')).toBeDisabled();
+  await dialog.getByRole('button', { name: '確定', exact: true }).click(); await expect(dialog).not.toBeVisible();
+});

@@ -1,0 +1,46 @@
+import { test, expect, type Page } from '@playwright/test';
+import { createDocument } from '../../../../src/features/map/document.ts';
+import { load } from '../../../helpers/editor-workspace.ts';
+
+/** ホバーの即時表示・切替・離脱フェードとスクロール時の終了を確認する。@param fixture 画面 @returns 完了 */
+async function tooltipWorkflow({ page }: { page: Page }): Promise<void> {
+  await page.goto('/'); const tooltip = page.locator('#tool-tooltip');
+  const select = page.getByRole('button', { name: '選択', exact: true }); await select.hover();
+  await expect(tooltip).toHaveClass(/visible/); await expect(tooltip).toContainText('選択');
+  await load(page, createDocument());
+  for (const name of ['土', '石垣', '水域', '軌道を描く', '施設']) {
+    const button = page.getByRole('button', { name, exact: true }); await button.hover();
+    await expect(button).not.toHaveAttribute('title'); await expect(tooltip).toHaveAttribute('aria-hidden', 'false'); await expect(tooltip.locator('strong')).toHaveText(name); await expect(tooltip).toHaveCSS('opacity', '1');
+    await button.locator('svg').hover(); await expect(tooltip.locator('strong')).toHaveText(name);
+  }
+  await expect(tooltip).toContainText('ドラッグで配置'); await page.screenshot({ path: 'test-results/phase3-tooltip.png' });
+  await page.mouse.move(600, 500); await expect(tooltip).not.toHaveClass(/visible/); await expect(tooltip).toHaveCSS('opacity', '0'); await expect(tooltip).toHaveCSS('visibility', 'hidden');
+  await page.getByRole('button', { name: '土', exact: true }).focus(); await expect(tooltip.locator('strong')).toHaveText('土'); await expect(tooltip).toHaveClass(/visible/);
+  await page.locator('#stage').hover(); await page.mouse.wheel(0, 150); await expect(tooltip).not.toHaveClass(/visible/);
+}
+
+test('ツール吹き出しの全対象即時表示・SVGホバー・フェード・フォーカス・スクロール', tooltipWorkflow);
+
+/** ヘッダの配置・吹き出し・キー操作・改名・履歴の共通操作を確認する。@param fixture 画面 @returns 検証完了 */
+async function headerWorkflow({ page }: { page: Page }): Promise<void> {
+  await page.goto('/'); await expect(page.locator('.brand')).toHaveCount(0); await expect(page.locator('.inspector')).toBeHidden();
+  const actions = page.locator('.header-actions button'); expect(await actions.evaluateAll(
+    /** ツールバーの操作順を取り出す。@param buttons ボタン @returns 操作ID */
+    (buttons) => buttons.map(
+      /** 操作名を読む。@param button ボタン @returns ID */
+      (button) => (button as HTMLButtonElement).dataset.action
+    )
+  )).toEqual(['new', 'open', 'open-readonly', 'reload', 'save', 'export', 'undo', 'redo']);
+  await expect(page.locator('.header-actions svg')).toHaveCount(8); await expect(page.locator('.header-actions [data-action=reload]')).toBeHidden(); await expect(page.locator('.header [data-action=new]')).toHaveAttribute('aria-label', '新規作成');
+  await page.locator('.header [data-action=new]').hover(); const tooltip = page.getByRole('tooltip'); await expect(tooltip).toContainText('新規作成'); await expect(tooltip).toContainText('⌘N'); await expect(tooltip).toHaveClass(/opens-below/);
+  await page.keyboard.press('Meta+n'); await expect(page.getByRole('dialog')).toBeVisible(); await page.keyboard.press('Meta+n'); await expect(page.getByRole('dialog')).toHaveCount(1);
+  await page.getByRole('dialog').getByRole('button', { name: 'キャンセル', exact: true }).click();
+  await load(page, createDocument()); await expect(page.locator('.inspector')).toBeVisible(); await expect(page.locator('#undo')).toBeDisabled();
+  await page.locator('#map-name [data-action=map-back]').click({ button: 'right' }); await page.locator('#context').getByRole('button', { name: '名前変更', exact: true }).click(); await page.getByRole('dialog').locator('input[name=name]').fill('旭川周辺'); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
+  await expect(page.locator('#map-name')).toContainText('旭川周辺'); await page.locator('#undo').click(); await expect(page.locator('#map-name')).toContainText('新しい地域マップ'); await expect(page.locator('#redo')).toBeEnabled();
+  await page.keyboard.press('Meta+Shift+z'); await expect(page.locator('#map-name')).toContainText('旭川周辺');
+  const waiting = page.waitForEvent('download'); await page.keyboard.press('Meta+Shift+e'); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click(); expect((await waiting).suggestedFilename()).toBe('旭川周辺.png');
+  await page.mouse.move(800, 500); await page.screenshot({ path: 'test-results/header-toolbar.png' });
+}
+
+test('左上のファイル編集アイコン・吹き出し・共通ショートカット・パンくず改名', headerWorkflow);

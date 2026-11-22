@@ -1,0 +1,232 @@
+import { selectFacility, enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
+import { createDocument } from '../../../../src/features/map/document.ts';
+import { encodeFixture } from '../../../helpers/package-codec.ts';
+import { test, expect, _electron, type Page } from '@playwright/test';
+import { readFile, readdir } from 'node:fs/promises';
+import { extractFile } from '@electron/asar';
+import { WorkPackage } from '../../../../src/features/persistence/work-package.ts';
+import { createPackageZip } from '../../../../src/features/persistence/package-zip.ts';
+import { invokeMenu, menuStatus, buildingMenuState, quitApp, focusPage, documentWindowMenu } from '../../../helpers/desktop-editor.ts';
+
+/** OS表示メニューだけで透過表示を切り替え、チェックと描画を同期する。@param なし @returns 完了 */
+async function nativeViewMenu():Promise<void>{
+ const {structureDocument}=await import('../../../helpers/structure.ts'),{point}=await import('../../../../src/utils/grid.ts'),{canvasPoint}=await import('../../../helpers/canvas.ts');const env:Record<string,string>={};for(const [name,value]of Object.entries(process.env))if(name!=='ELECTRON_RUN_AS_NODE'&&value!==undefined)env[name]=value;
+ const application=await _electron.launch({executablePath:'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor',env});
+ try{
+ const viewConfiguration=await application.evaluate(/** 表示メニューと全画面設定を読む。@param electron Electron API @returns 表示項目と全画面の可否 */({Menu,BrowserWindow,systemPreferences})=>({automaticFullscreenItem:systemPreferences.getUserDefault('NSFullScreenMenuItemEverywhere','boolean'),items:Menu.getApplicationMenu()!.items.find(/** 表示メニューを探す。@param item メニュー項目 @returns 表示メニューか */item=>item.label==='表示')!.submenu!.items.map(/** 項目名を読む。@param item メニュー項目 @returns 項目名 */item=>item.label),fullscreenable:BrowserWindow.getAllWindows()[0].isFullScreenable()}));
+ expect(viewConfiguration.items).toEqual(['隣接階層の壁を透過表示','建物名を表示']);expect(viewConfiguration.fullscreenable).toBe(false);expect(viewConfiguration.automaticFullscreenItem).toBe(false);
+ const page=await application.firstWindow(),doc=structureDocument();doc.facilities[0].floorplan!.walls.push({id:'reference-only-wall',kind:'wall',start:point(40,40,4),end:point(48,40,4)},{id:'reference-only-fence',kind:'fence',start:point(40,56,4),end:point(48,56,4)});await page.locator('#file').setInputFiles({name:'view.smepkg',mimeType:'application/x-smepkg',buffer:encodeFixture(JSON.stringify(doc))});await expect(page.locator('#status')).toContainText('読み込みました');await expect(page.getByRole('button',{name:'表示',exact:true})).toHaveCount(0);await enterRegionFromWorld(page);await selectFacility(page,doc.facilities[0],doc.division);await enterFloorplan(page);await page.getByRole('button',{name:'地下1階',exact:true}).click();
+ /** OSの透過表示チェックを読む。@param なし @returns チェック状態 */
+ async function checked():Promise<boolean>{return application.evaluate(/** OS表示メニューの状態を取得する。@param electron Electron API @returns チェック状態 */({Menu})=>Menu.getApplicationMenu()?.getMenuItemById('adjacent-walls')?.checked??false);}
+ /** 階層切替後に透過表示メニューが有効になったか読む。@param なし @returns 有効か */
+ async function adjacentEnabled():Promise<boolean>{return application.evaluate(/** 表示メニューの有効状態を取得する。@param electron Electron API @returns 有効か */({Menu})=>Menu.getApplicationMenu()?.getMenuItemById('adjacent-walls')?.enabled??false);}
+ /** キャンバスの描画結果を取得する。@param なし @returns 画像 */
+ async function picture():Promise<string>{return page.locator('#map-canvas').evaluate(/** 描画を画像化する。@param canvas キャンバス @returns 画像 */canvas=>(canvas as HTMLCanvasElement).toDataURL());}
+ /** 指定位置の描画色を読む。@param x 基準列 @param y 基準行 @returns RGBA */
+ async function pixel(x:number,y:number):Promise<number[]>{const at=await canvasPoint(page,{x,y});return page.locator('#map-canvas').evaluate(/** 画面座標で採色する。@param canvas キャンバス @param at CSS座標 @returns RGBA */(canvas,at)=>{const c=canvas as HTMLCanvasElement,ratio=c.width/c.getBoundingClientRect().width;return [...c.getContext('2d')!.getImageData(Math.round(at.x*ratio),Math.round(at.y*ratio),1,1).data];},at);}
+ /** 微小な描画差だけを許容する。@param actual 現在色 @param expected 元の色 @returns なし */
+ function samePixel(actual:number[],expected:number[]):void{for(let i=0;i<4;i++)expect(Math.abs(actual[i]-expected[i])).toBeLessThanOrEqual(4);}
+ await expect.poll(adjacentEnabled).toBe(true);await expect.poll(checked).toBe(true);const wallVisible=await pixel(11,10),fenceVisible=await pixel(11,14),boundaryVisible=await pixel(0,2);const visible=await picture();await application.evaluate(invokeMenu,'adjacent-walls');await expect.poll(checked).toBe(false);await expect.poll(picture).not.toBe(visible);expect(await pixel(11,10)).not.toEqual(wallVisible);samePixel(await pixel(11,14),fenceVisible);samePixel(await pixel(0,2),boundaryVisible);const hidden=await picture();await page.getByRole('button',{name:'1階',exact:true}).click();await page.getByRole('button',{name:'地下1階',exact:true}).click();await expect.poll(adjacentEnabled).toBe(true);await expect.poll(checked).toBe(false);await expect.poll(picture).toBe(hidden);await application.evaluate(invokeMenu,'adjacent-walls');await expect.poll(checked).toBe(true);await expect.poll(picture).toBe(visible);await application.evaluate(invokeMenu,'building-names');await expect.poll(/** 建物名表示チェックを読む。@param なし @returns チェック状態 */()=>application.evaluate(buildingMenuState)).toBe(true);
+ }finally{await application.evaluate(quitApp);await application.close();}
+}
+
+test('表示メニューはOSに統一し隣接階透過と建物名表示を操作できる',nativeViewMenu);
+
+/** 製品版のヘルプとライセンスをオフラインで開き、編集との独立性を確認する。@param なし @returns 完了 */
+async function nativeHelpWorkflow(): Promise<void> {
+  const root = 'release/StoryMapEditor-darwin-arm64', archive = `${root}/StoryMapEditor.app/Contents/Resources/app.asar`;
+  for (const [source, packed] of [['LICENSE', 'electron.txt'], ['LICENSES.chromium.html', 'LICENSES.chromium.html']]) {
+    expect(extractFile(archive, `dist/help/third-party/${packed}`)).toEqual(await readFile(`${root}/${source}`));
+  }
+  expect(extractFile(archive, 'dist/help/third-party/tabler.txt')).toEqual(await readFile('src/assets/tabler/LICENSE'));
+  expect(extractFile(archive, 'dist/help/third-party/vite.txt')).toEqual(await readFile('node_modules/vite/LICENSE.md'));
+  const env: Record<string, string> = {};
+  for (const [key, value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
+  const application = await _electron.launch({ executablePath: `${root}/StoryMapEditor.app/Contents/MacOS/StoryMapEditor`, env });
+  const networkRequests: string[] = [];
+  /** ヘルプ画面からの外部通信を記録する。@param request 通信要求 @returns なし */
+  function recordRequest(request: import('@playwright/test').Request): void { if (/^https?:/.test(request.url())) networkRequests.push(request.url()); }
+  /** 現在の全画面数を読む。@param なし @returns 画面数 */
+  function windowCount(): number { return application.windows().length; }
+  /** 編集メニュー状態を読む。@param なし @returns 操作状態 */
+  async function status(): Promise<ReturnType<typeof menuStatus>> { return application.evaluate(menuStatus); }
+  try {
+    const editor = await application.firstWindow(); await expect(editor.locator('#empty-map')).toBeVisible();
+    await application.evaluate(invokeMenu, 'new'); await editor.getByRole('dialog').getByLabel('作品名').fill('ヘルプ検証'); await editor.getByRole('dialog').getByRole('button', { name: '作成', exact: true }).click();
+    await editor.getByRole('button', { name: '地域', exact: true }).click(); await editor.getByLabel('ワールド表示キャンバス').click({ position: { x: 104, y: 104 } }); await editor.getByRole('dialog').getByLabel('地域名').fill('地域'); await editor.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click(); await editor.getByRole('button', { name: '地域を編集', exact: true }).click(); await expect(editor.locator('#map-canvas')).toBeVisible();
+    await editor.locator('#north').selectOption('right'); await expect(editor.locator('#map-name')).toContainText('•');
+    expect((await status()).labels).toContain('ヘルプ');
+    const guideOpened = application.waitForEvent('window'); await application.evaluate(invokeMenu, 'help-guide'); const guide = await guideOpened;
+    guide.on('request', recordRequest); await focusPage(application, guide);
+    await expect(guide.getByRole('heading', { name: '操作ガイド', exact: true })).toBeVisible();
+    expect(guide.url()).toContain('/dist/help/index.html');
+    expect(await guide.evaluate(/** preloadがヘルプにないことを確認する。@param なし @returns 公開された接続の有無 */ () => 'desktop' in window)).toBe(false);
+    await expect.poll(status).toMatchObject({ save: false, undo: false });
+    const guideWindow = await application.browserWindow(guide);
+    expect(await guide.evaluate(/** ヘルプから別画面を作れないことを確認する。@param なし @returns 拒否されたか */ () => window.open('./licenses.html') === null)).toBe(true);
+    await expect.poll(windowCount).toBe(2);
+    const outsideError = await guideWindow.evaluate(/** 同梱ヘルプ外の実ファイルを読み込めないことを確認する。@param target ヘルプ画面 @returns 読み込みエラー */ async (target) => {
+      try { await target.webContents.loadURL(new URL('../../package.json', target.webContents.getURL()).href); return ''; }
+      catch (error) { return error instanceof Error ? error.message : String(error); }
+    });
+    expect(outsideError).toContain('ERR_BLOCKED_BY_CLIENT');
+    await application.evaluate(invokeMenu, 'help-guide'); await expect(guide.getByRole('heading', { name: '操作ガイド', exact: true })).toBeVisible();
+    const contents = guide.locator('nav a'); expect(await contents.count()).toBe(16);
+    for (const link of await contents.all()) { await link.click(); await expect(guide.locator((await link.getAttribute('href'))!)).toBeInViewport(); }
+    await guide.setViewportSize({ width: 640, height: 700 });
+    expect(await guide.evaluate(/** 横方向のはみ出しを確認する。@param なし @returns はみ出しているか */ () => document.documentElement.scrollWidth > innerWidth)).toBe(false);
+    await guideWindow.evaluate(/** ヘルプを最小化する。@param target 対象 @returns なし */ (target) => target.minimize());
+    await focusPage(application, editor); await application.evaluate(invokeMenu, 'help-guide'); await expect.poll(windowCount).toBe(2);
+    await expect.poll(/** 再選択で既存ヘルプが復元されるか調べる。@param なし @returns 復元とフォーカス */ async () => guideWindow.evaluate(/** OS状態を読む。@param target 対象 @returns 前面に復元済みか */ (target) => !target.isMinimized() && target.isFocused())).toBe(true);
+    const licenseOpened = application.waitForEvent('window'); await application.evaluate(invokeMenu, 'help-licenses'); const licenses = await licenseOpened;
+    licenses.on('request', recordRequest); await focusPage(application, licenses);
+    await expect(licenses.getByRole('heading', { name: 'ライセンス', exact: true })).toBeVisible();
+    await expect(licenses.locator('#application')).toContainText('非商用・商用');
+    await expect(licenses.locator('#commercial')).toContainText('公開・配布・販売できます');
+    await expect(licenses.locator('#responsibility')).toContainText('利用者の責任');
+    await expect(licenses.locator('#responsibility')).toContainText('法令上免責できない責任には適用しません');
+    await expect(licenses.locator('#redistribution')).toContainText('本体の再配布を禁止');
+    for (const [path, text] of [['tabler.txt', 'Paweł Kuna'], ['electron.txt', 'Electron contributors'], ['vite.txt', 'MIT License']]) {
+      await licenses.locator(`a[href="./third-party/${path}"]`).click(); await expect(licenses.locator('body')).toContainText(text);
+      await application.evaluate(invokeMenu, 'help-licenses'); await expect(licenses.getByRole('heading', { name: 'ライセンス', exact: true })).toBeVisible();
+    }
+    await licenses.getByRole('link', { name: '収録ライセンス全文を読む', exact: true }).click();
+    await expect(licenses.getByRole('heading', { name: '同梱ソフトウェアのライセンス', exact: true })).toBeVisible();
+    await expect(licenses.frameLocator('iframe').locator('body')).toContainText('Chromium software');
+    await licenses.getByRole('link', { name: '← ライセンスに戻る', exact: true }).click();
+    await expect(licenses.getByRole('heading', { name: '第三者ライセンス', exact: true })).toBeInViewport();
+    await licenses.screenshot({ path: 'test-results/desktop-licenses.png', fullPage: true });
+    expect(networkRequests).toEqual([]);
+    await guide.close(); await licenses.close(); await focusPage(application, editor);
+    await expect.poll(status).toMatchObject({ save: true, undo: true });
+    await expect(editor.locator('#north')).toHaveValue('right'); await expect(editor.locator('#map-name')).toContainText('•');
+    await application.evaluate(invokeMenu, 'undo'); await expect(editor.locator('#north')).toHaveValue('top');
+  } finally { await application.evaluate(quitApp); await application.close(); }
+}
+
+test('製品版のヘルプ・ライセンス表示と同梱通知・編集復帰', nativeHelpWorkflow);
+
+/** 配布物に日本語と英語の言語データだけが含まれることを確認する。@param なし @returns 完了 */
+async function packagedLocales(): Promise<void> {
+  const contents = 'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents';
+  for (const directory of [`${contents}/Resources`, `${contents}/Frameworks/Electron Framework.framework/Versions/A/Resources`]) {
+    const locales = (await readdir(directory)).filter(/** 言語ディレクトリを選ぶ。@param name 項目名 @returns 言語ディレクトリか */ (name) => name.endsWith('.lproj'));
+    expect(locales).toContain('ja.lproj'); expect(locales).toContain('en.lproj');
+    expect(locales.every(/** 対象言語かを確認する。@param name 項目名 @returns 日本語または英語か */ (name) => /^(ja|en)(_|\.)/.test(name))).toBe(true);
+  }
+}
+
+test('配布物の言語データは日本語と英語に限定される', packagedLocales);
+
+/** マップ一覧の重複名・改名・復元・閉じた後の更新を確認する。@param なし @returns 完了 */
+async function nativeWindowListWorkflow(): Promise<void> {
+  const env: Record<string, string> = {}; for (const [key, value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
+  const application = await _electron.launch({ executablePath: 'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor', env });
+  /** メニューの表示名を読む。@param なし @returns 作成順の名称 */
+  async function labels(): Promise<string[]> { return (await application.evaluate(documentWindowMenu)).map(/** 名前だけを読む。@param item 項目 @returns 名称 */ (item) => item.label); }
+  try {
+    const editor = await application.firstWindow(); await expect.poll(labels).toEqual(['マップ未作成']);
+    await application.evaluate(invokeMenu, 'new'); await editor.getByRole('dialog').locator('input[name=name]').fill('同名'); await editor.getByRole('dialog').getByRole('button', { name: '作成', exact: true }).click();
+    const viewers: Page[] = [];
+    for (let i = 0; i < 2; i++) { const opened = application.waitForEvent('window'); await application.evaluate(invokeMenu, 'new-viewer'); const viewer = await opened; await viewer.waitForLoadState('domcontentloaded'); viewers.push(viewer); }
+    await expect.poll(labels).toEqual(['同名', 'マップ未作成（1）（閲覧）', 'マップ未作成（2）（閲覧）']);
+    const doc = createDocument(32, 32); doc.name = '同名'; const work = await WorkPackage.open(new Blob([new Uint8Array(encodeFixture(JSON.stringify(doc)))])), files = await work.copyFiles(), world = JSON.parse(new TextDecoder().decode(files.get('world.json'))); world.worldInfo.name = '同名'; files.set('world.json', new TextEncoder().encode(JSON.stringify(world))); const bytes = Buffer.from(await (await createPackageZip(files)).arrayBuffer());
+    for (const viewer of viewers) { await viewer.locator('#file').setInputFiles({ name: 'same.smepkg', mimeType: 'application/x-smepkg', buffer: bytes }); await expect(viewer.locator('#status')).toContainText('読み込みました'); await expect(viewer.getByRole('button', { name: 'マップを再読み込み', exact: true })).toBeDisabled(); }
+    await expect.poll(labels).toEqual(['同名（1）', '同名（2）（閲覧）', '同名（3）（閲覧）']);
+    const editorWindow = await application.browserWindow(editor);
+    expect(await editorWindow.evaluate(/** OSタイトルを取得する。@param target ウィンドウ @returns タイトル */ (target) => target.getTitle())).toBe('同名（1）');
+    await focusPage(application, editor); await editor.locator('.world-name').click(); await editor.getByRole('dialog').locator('input[name=name]').fill('別名'); await editor.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
+    await expect.poll(labels).toEqual(['別名', '同名（1）（閲覧）', '同名（2）（閲覧）']);
+    const target = await application.browserWindow(viewers[0]);
+    await target.evaluate(/** 対象を最小化する。@param window ウィンドウ @returns なし */ (window) => window.minimize());
+    await focusPage(application, editor);
+    const item = (await application.evaluate(documentWindowMenu))[1]; await application.evaluate(invokeMenu, item.id);
+    await expect.poll(/** 最小化からの復元とフォーカスを調べる。@param なし @returns 対象が前面か */ async () => target.evaluate(/** OS状態を読む。@param window ウィンドウ @returns 復元済みでフォーカス中か */ (window) => !window.isMinimized() && window.isFocused())).toBe(true);
+    expect((await application.evaluate(documentWindowMenu)).filter(/** チェック対象を残す。@param entry 項目 @returns チェックされているか */ (entry) => entry.checked)).toEqual([{ ...item, checked: true }]);
+    await viewers[1].close(); await expect.poll(labels).toEqual(['別名', '同名（閲覧）']);
+    expect(await target.evaluate(/** OSタイトルを取得する。@param window ウィンドウ @returns タイトル */ (window) => window.getTitle())).toBe('同名（閲覧）');
+    const opened = application.waitForEvent('window'); await application.evaluate(invokeMenu, 'help-guide'); const guide = await opened;
+    await expect(guide.getByRole('heading', { name: '操作ガイド', exact: true })).toBeVisible(); await expect.poll(labels).toEqual(['別名', '同名（閲覧）']);
+    await application.evaluate(invokeMenu, (await application.evaluate(documentWindowMenu))[0].id); await expect(editor.locator('.world-name')).toContainText('別名');
+    await expect(editor.getByRole('button', { name: 'マップを再読み込み', exact: true })).toBeHidden();
+  } finally { await application.evaluate(quitApp); await application.close(); }
+}
+
+test('ウィンドウ一覧の同名連番・改名・最小化復元・終了追従', nativeWindowListWorkflow);
+
+interface NativeAboutState { options: Electron.AboutPanelOptionsOptions | null; shown: number }
+
+interface AboutFailureState { errors: { title: string; message: string }[]; restore: () => void }
+
+/** Aboutのメタデータ読み込みだけを失敗させ、実ファイルを変更せずエラーを記録する。@param electron Electron API @returns 注入完了 */
+async function failAboutRead({ app, dialog }: typeof import('electron')): Promise<void> {
+  const fs = process.getBuiltinModule('fs/promises') as typeof import('node:fs/promises'), { syncBuiltinESMExports } = process.getBuiltinModule('module') as typeof import('node:module');
+  const originalRead = fs.readFile, originalError = dialog.showErrorBox;
+  const errors: AboutFailureState['errors'] = [];
+  /** バージョン情報の読み込みだけを失敗させる。@param target 元処理 @param receiver 呼出元 @param args 読み込み引数 @returns 読込結果または拒否 */
+  function intercepted(target: typeof originalRead, receiver: unknown, args: unknown[]): unknown {
+    if (String(args[0]).endsWith('/dist/about.json')) return Promise.reject(new Error('テスト用の読み込み失敗'));
+    return Reflect.apply(target, receiver, args);
+  }
+  /** OSエラー画面の内容を記録する。@param title 見出し @param message 本文 @returns なし */
+  function captured(title: string, message: string): void { errors.push({ title, message }); }
+  /** 注入した読み込み処理とダイアログを戻す。@param なし @returns なし */
+  function restore(): void { fs.readFile = originalRead; syncBuiltinESMExports(); dialog.showErrorBox = originalError; }
+  fs.readFile = new Proxy(originalRead, { apply: intercepted }); syncBuiltinESMExports(); dialog.showErrorBox = captured;
+  (app as typeof app & { aboutFailure: AboutFailureState }).aboutFailure = { errors, restore };
+}
+
+/** About読み込み失敗時の表示を取得する。@param electron Electron API @returns エラー一覧 */
+function aboutErrors({ app }: typeof import('electron')): AboutFailureState['errors'] { return (app as typeof app & { aboutFailure: AboutFailureState }).aboutFailure.errors; }
+
+/** About読み込み失敗の注入を解除する。@param electron Electron API @returns なし */
+function restoreAboutRead({ app }: typeof import('electron')): void { (app as typeof app & { aboutFailure: AboutFailureState }).aboutFailure.restore(); }
+
+/** OS標準About画面へ渡す表示内容を記録する。@param electron Electron API @returns なし */
+function captureAboutPanel({ app }: typeof import('electron')): void {
+  const target = app as typeof app & { aboutTestState: NativeAboutState }; target.aboutTestState = { options: null, shown: 0 };
+  /** ネイティブ画面へ設定する内容を保持する。@param options 表示内容 @returns なし */
+  function configured(options: Electron.AboutPanelOptionsOptions): void { target.aboutTestState.options = options; }
+  /** ネイティブ画面の表示要求を数える。@param なし @returns なし */
+  function shown(): void { target.aboutTestState.shown++; }
+  app.setAboutPanelOptions = configured; app.showAboutPanel = shown;
+}
+
+/** About画面への表示要求と実行中のアプリ番号を取得する。@param electron Electron API @returns 表示要求と実行版 */
+function aboutPanelState({ app }: typeof import('electron')): NativeAboutState & { version: string } {
+  return { ...(app as typeof app & { aboutTestState: NativeAboutState }).aboutTestState, version: app.getVersion() };
+}
+
+/** ソース・配布パッケージ・Aboutと実際の保存形式の一致を確認する。@param なし @returns 完了 */
+async function nativeAboutWorkflow(): Promise<void> {
+  const bundle = 'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app', archive = `${bundle}/Contents/Resources/app.asar`;
+  const source = JSON.parse(await readFile('package.json', 'utf8')), packed = JSON.parse(extractFile(archive, 'package.json').toString());
+  expect(packed.version).toBe(source.version);
+  const plist = await readFile(`${bundle}/Contents/Info.plist`, 'utf8');
+  expect(plist.match(/<key>CFBundleShortVersionString<\/key>\s*<string>([^<]+)<\/string>/)?.[1]).toBe(source.version);
+  const format = { formatVersion: 7, subsetVersion: 0 };
+  expect(JSON.parse(extractFile(archive, 'dist/about.json').toString()).dataFormat).toEqual(format);
+  const env: Record<string, string> = {}; for (const [key, value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
+  const application = await _electron.launch({ executablePath: `${bundle}/Contents/MacOS/StoryMapEditor`, env });
+  /** ネイティブ表示の内容と呼び出し回数を読む。@param なし @returns 表示状態 */
+  async function state(): Promise<NativeAboutState & { version: string }> { return application.evaluate(aboutPanelState); }
+  try {
+    const editor = await application.firstWindow(); await application.evaluate(captureAboutPanel);
+    await application.evaluate(invokeMenu, 'about');
+    const expected = { version: source.version, options: { applicationName: 'StoryMapEditor', applicationVersion: `${source.version}\nデータフォーマット v${format.formatVersion}.${format.subsetVersion}`, version: '', credits: '' } };
+    await expect.poll(state).toMatchObject({ ...expected, shown: 1 });
+    await expect(editor.locator('#map-canvas')).toBeHidden();
+    const opened = application.waitForEvent('window'); await application.evaluate(invokeMenu, 'new-viewer'); const viewer = await opened; await expect(viewer.locator('body')).toHaveClass(/read-only/);
+    await focusPage(application, viewer); await application.evaluate(invokeMenu, 'about'); await expect.poll(state).toMatchObject({ ...expected, shown: 2 });
+    await expect(viewer.locator('body')).toHaveClass(/read-only/);
+    await application.evaluate(failAboutRead);
+    try {
+      await application.evaluate(invokeMenu, 'about');
+      await expect.poll(/** 読み込み失敗の通知を待つ。@param なし @returns 通知 */ async () => application.evaluate(aboutErrors)).toEqual([{ title: 'バージョン情報を表示できません', message: 'アプリのバージョン情報を読み込めませんでした。アプリを入れ直してから、もう一度お試しください。' }]);
+      expect(await state()).toMatchObject({ ...expected, shown: 2 });
+    } finally { await application.evaluate(restoreAboutRead); }
+    await application.evaluate(invokeMenu, 'about'); await expect.poll(state).toMatchObject({ ...expected, shown: 3 });
+  } finally { await application.evaluate(quitApp); await application.close(); }
+}
+
+test('Aboutのアプリ番号と対応データフォーマットは配布物・保存処理に一致する', nativeAboutWorkflow);
