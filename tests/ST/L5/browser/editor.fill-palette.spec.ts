@@ -175,7 +175,7 @@ async function reorderColors({page}:{page:Page}):Promise<void>{
   function paletteId(entry:{id:string}):string{return entry.id;}
 }
 test('両モードのパレットを↑↓で並べ替え、標準色と割り当てを維持',reorderColors);
-/** パレット小窓の非モーダル表示・移動・ズーム・キャンセルを確認する。@param fixture 画面 @returns 完了 */
+/** パレットの埋め込み表示・ズーム・キャンセルを確認する。@param fixture 画面 @returns 完了 */
 async function paletteWindow({ page }: { page: Page }): Promise<void> {
   const doc = createDocument(); addFacility(doc, 2, 2); await load(page, doc);
   await page.getByRole('button', { name: 'カラーパレット', exact: true }).click();
@@ -183,17 +183,16 @@ async function paletteWindow({ page }: { page: Page }): Promise<void> {
   await expect(editor.getByRole('button', { name: 'カラーパレットを閉じる', exact: true })).toHaveCount(0);
   expect(await editor.evaluate(isModal)).toBe(false);
   await editor.getByRole('button', { name: '色を追加', exact: true }).click();
-  const before = (await editor.boundingBox())!, header = (await editor.locator('h2').boundingBox())!;
-  await page.mouse.move(header.x + 30, header.y + 10); await page.mouse.down(); await page.mouse.move(header.x - 150, header.y + 40); await page.mouse.up();
-  const after = (await editor.boundingBox())!; expect(after.x).toBeLessThan(before.x - 100);
+  const inspector = (await page.locator('.inspector').boundingBox())!;
+  const panel = (await editor.boundingBox())!;
+  expect(panel.x).toBeGreaterThanOrEqual(inspector.x + inspector.width);
   const zoom = await page.locator('#zoom').textContent(); await page.getByRole('button', { name: '拡大', exact: true }).click(); expect(await page.locator('#zoom').textContent()).not.toBe(zoom);
-  await page.screenshot({ path: 'test-results/palette-tool-window.png' });
   await editor.getByRole('button', { name: 'キャンセル', exact: true }).click(); await expect(editor).not.toBeVisible();
   expect(parseMapModel(JSON.stringify(await saved(page)))).toEqual(doc);
-  /** モーダル状態を調べる。@param dialog 小窓 @returns モーダルか */
+  /** モーダル状態を調べる。@param dialog パレット @returns モーダルか */
   function isModal(dialog: Element): boolean { return dialog.matches(':modal'); }
 }
-test('パレットは背景を暗くしない移動可能な小窓でキャンセルできる', paletteWindow);
+test('パレットを右ペインの外に埋め込み、ズームとキャンセルができる', paletteWindow);
 
 /** 両方向の色コピーと標準色・別モードの貼り付け禁止を確認する。@param fixture 画面 @returns 完了 */
 async function copyPaletteColor({ page }: { page: Page }): Promise<void> {

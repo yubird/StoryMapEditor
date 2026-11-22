@@ -28,12 +28,19 @@ export class PackageValidation {
       };
       worker.postMessage({ blob: store.sourceBlob(), facilities: targets } satisfies ValidationRequest);
     } catch {
-      for (const id of this.states.keys()) this.states.set(id, { status: 'error', error: '間取りの検証処理を開始できませんでした。' });
+      this.worker?.terminate(); this.worker = null;
+      for (const [id, state] of this.states) if (state.status === 'checking') this.states.set(id, { status: 'error', error: '間取りの検証処理を開始できませんでした。' });
       queueMicrotask(changed);
     }
   }
   /** 間取りの検証状態を返す。@param id 間取りID @returns 状態 */
   state(id: string): ValidationState { return this.states.get(id) ?? { status: 'error', error: '検証対象の間取りがありません。' }; }
+  /** 同じ保存元を再び使うときに引き継げる検証済みIDを返す。@param なし @returns 検証済み間取りIDの集合 */
+  verifiedIds(): ReadonlySet<string> {
+    const ids = new Set<string>();
+    for (const [id, state] of this.states) if (state.status === 'ready') ids.add(id);
+    return ids;
+  }
   /** 不要になったWorkerと結果を解放する。@param なし @returns なし */
   dispose(): void { this.worker?.terminate(); this.worker = null; this.states.clear(); }
 }

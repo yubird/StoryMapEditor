@@ -19,7 +19,7 @@ export class ProjectFiles {
 
   /** Finderから指定されたファイルを編集用に開く。@param なし @returns 操作完了 */
   async openExternal(): Promise<void> {
-    while (this.host.busy() || this.choosing || document.querySelector('dialog[open]')) {
+    while (this.host.busy() || this.choosing || document.querySelector('dialog[open]:not(.embedded-panel)')) {
       await new Promise<void>(/** 操作中は待機する。@param resolve 待機完了の通知 @returns なし */ (resolve) => setTimeout(resolve, 100));
     }
     this.choosing = true;

@@ -1,7 +1,7 @@
 import type { PaletteColor } from './palette.ts';
 
 /** 色と名称を併記する共通一覧を作る。@param entries 色定義 @param selected 選択中のID @param mode 一覧で提供する操作 @returns 一覧 */
-export function paletteList(entries: PaletteColor[], selected?: string, mode: 'select' | 'edit' | 'view' = 'select'): HTMLElement {
+export function paletteList(entries: PaletteColor[], selected?: string, mode: 'select' | 'edit' = 'select'): HTMLElement {
   const list = document.createElement('div'); list.className = 'palette-list'; list.setAttribute('aria-label', 'カラーパレット一覧');
   for (const entry of entries) {
     const row = document.createElement(mode === 'select' ? 'button' : 'div'); row.className = 'palette-row'; row.dataset.paletteId = entry.id;

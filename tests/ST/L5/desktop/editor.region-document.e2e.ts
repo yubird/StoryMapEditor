@@ -31,7 +31,7 @@ test('パッケージ版で地域を作成して作品へ保存する', /** 実�
     await page.getByRole('button', { name: '地域を編集', exact: true }).click();
     await expect(page.locator('#map-tools')).toBeVisible();
     const enterMs = Math.round(performance.now() - enterAt);
-    await page.locator('.shell .header').getByRole('button', { name: 'カラーパレット' }).click();
+    await page.locator('.extension-panel-rail').getByRole('button', { name: 'カラーパレット' }).click();
     const palette = page.locator('.palette-editor:visible'); await expect(palette.getByRole('tab', { name: '地域', exact: true })).toHaveAttribute('aria-selected', 'true');
     await palette.getByRole('tab', { name: 'ワールド' }).click(); await expect(palette.getByRole('button', { name: '色を追加' })).toBeDisabled(); await palette.getByRole('button', { name: 'キャンセル' }).click();
     await page.locator('#north').selectOption('right');
@@ -107,7 +107,7 @@ test('パッケージ版でワールドを作成して表示する', /** 出力�
     await page.getByRole('button', { name: '目印', exact: true }).click(); await canvas.click({ position: { x: 256, y: 288 } });
     await page.getByRole('dialog').getByLabel('名称', { exact: true }).fill('関所'); await page.getByRole('dialog').getByLabel('補足', { exact: true }).fill('北の目印'); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
     await expect(page.locator('.world-selection')).toContainText('目印：関所');
-    await page.locator('.world-header').getByRole('button', { name: 'カラーパレット', exact: true }).click(); await expect(page.getByRole('dialog').getByRole('heading')).toHaveText('カラーパレット — ワールド');
+    await page.locator('.extension-panel-rail').getByRole('button', { name: 'カラーパレット', exact: true }).click(); await expect(page.getByRole('dialog').getByRole('heading')).toHaveText('カラーパレット — ワールド');
     await expect(page.getByRole('dialog').getByRole('tab', { name: 'ワールド' })).toHaveAttribute('aria-selected', 'true'); await expect(page.getByRole('dialog').getByRole('tab')).toHaveCount(3);
     await page.screenshot({ path: 'test-results/world-palette-desktop.png' }); await page.getByRole('dialog').getByRole('button', { name: 'キャンセル', exact: true }).click();
     await page.screenshot({ path: 'test-results/world-step3-desktop.png' });

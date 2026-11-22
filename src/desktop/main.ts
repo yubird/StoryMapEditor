@@ -39,20 +39,6 @@ function closeWorkspace(): void {
   catch (error) { console.error('作業領域の整理に失敗しました。', error); }
 }
 
-const commentWindows = new Map<number, BrowserWindow>();
-/** 編集画面に対応する独立したコメント一覧を開く。@param event 編集画面からの要求 @param key 通信キー @returns なし */
-function openComments(event: Electron.IpcMainEvent, key: unknown): void {
-  const parent = documentWindows.get(event.sender.id); if (!parent || event.senderFrame !== event.sender.mainFrame || typeof key !== 'string' || !/^[0-9a-f-]{36}$/.test(key)) return;
-  const existing = commentWindows.get(event.sender.id); if (existing && !existing.isDestroyed()) { existing.show(); existing.focus(); return; }
-  const child = new BrowserWindow({ width: 540, height: 720, minWidth: 320, title: 'コメント一覧', backgroundColor: '#202328', webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, preload: fileURLToPath(new URL('./preload.cjs', import.meta.url)) } });
-  commentWindows.set(event.sender.id, child); child.webContents.setWindowOpenHandler(rejectWindow); child.webContents.on('will-navigate', rejectNavigation);
-  /** 一覧の参照を破棄する。@param なし @returns なし */
-  function closed(): void { commentWindows.delete(event.sender.id); }
-  child.on('closed', closed); void child.loadFile(fileURLToPath(new URL('../dist/index.html', import.meta.url)), { query: { comments: key } });
-}
-/** 編集画面に一覧表示を要求する。@param なし @returns なし */
-function showComments(): void { const focused = BrowserWindow.getFocusedWindow(); if (!focused) return; let parent = documentWindows.get(focused.webContents.id); if (!parent) for (const [id, child] of commentWindows) if (child === focused) { parent = documentWindows.get(id); break; } parent?.webContents.send('comments-show'); }
-ipcMain.on('comments-open', openComments);
 /** アプリの編集または閲覧ウィンドウを作成する。@param readOnly 閲覧専用か @returns なし */
 function createWindow(readOnly = false): void {
   const window = new BrowserWindow({
@@ -72,7 +58,7 @@ function createWindow(readOnly = false): void {
   refreshDocumentWindows();
 }
 /** 終了した画面の管理情報を破棄する。@param id WebContents ID @returns なし */
-function cleanupWindow(id: number): void { workspace.releaseOwner(id); commentWindows.get(id)?.destroy(); commentWindows.delete(id); documentWindows.delete(id); viewerWindows.delete(id); readOnlyWindows.delete(id); states.delete(id); projectPaths.delete(id); selectedPaths.delete(id); textEditors.delete(id); externalReady.delete(id); if (externalTarget === id) externalTarget = undefined; if (!quitting) { refreshDocumentWindows(); dispatchExternal(); } }
+function cleanupWindow(id: number): void { workspace.releaseOwner(id); documentWindows.delete(id); viewerWindows.delete(id); readOnlyWindows.delete(id); states.delete(id); projectPaths.delete(id); selectedPaths.delete(id); textEditors.delete(id); externalReady.delete(id); if (externalTarget === id) externalTarget = undefined; if (!quitting) { refreshDocumentWindows(); dispatchExternal(); } }
 /** Finderからの要求を編集画面の準備完了まで保持する。@param event OSイベント @param path 指定ファイル @returns なし */
 function externalOpen(event: Electron.Event, path: string): void { event.preventDefault(); externalBatch.push(path); if (externalTimer) clearTimeout(externalTimer); externalTimer = setTimeout(resolveExternalBatch, 200); }
 /** 近接して届いた複数指定を拒否し、単一指定だけを受け付ける。@param なし @returns なし */
@@ -237,7 +223,7 @@ function installMenu(): void {
     { label: 'StoryMapEditor', submenu: [{ id: 'about', label: 'StoryMapEditorについて', click: showAbout }, { type: 'separator' }, { role: 'quit', label: 'StoryMapEditorを終了' }] },
     { label: 'ファイル', submenu: [{ id: 'new', label: '新規作成', accelerator: 'CmdOrCtrl+N', click: menuCommand.bind(null, 'new') }, { id: 'open', label: '作品を開く', accelerator: 'CmdOrCtrl+O', click: menuCommand.bind(null, 'open') }, { id: 'open-readonly', label: '作品を閲覧専用で開く', click: menuCommand.bind(null, 'open-readonly') }, { id: 'reload', label: 'マップを再読み込み', enabled: false, click: menuCommand.bind(null, 'reload') }, { id: 'save', label: '保存', enabled: false, accelerator: 'CmdOrCtrl+S', click: menuCommand.bind(null, 'save') }, { id: 'save-as', label: '名前を付けて保存', enabled: false, accelerator: 'CmdOrCtrl+Shift+S', click: menuCommand.bind(null, 'save-as') }, { type: 'separator' }, { id: 'export', label: 'PNG出力', enabled: false, accelerator: 'CmdOrCtrl+Shift+E', click: menuCommand.bind(null, 'export') }, { type: 'separator' }, { id: 'close-work', label: 'ウィンドウを閉じる', accelerator: 'CmdOrCtrl+W', click: closeWorkOrWindow }] },
     { label: '編集', submenu: [{ id: 'undo', label: '戻す', enabled: false, accelerator: 'CmdOrCtrl+Z', click: menuCommand.bind(null, 'undo') }, { id: 'redo', label: 'やり直す', enabled: false, accelerator: 'CmdOrCtrl+Shift+Z', click: menuCommand.bind(null, 'redo') }, { id: 'rename', label: 'マップ名を変更', enabled: false, click: menuCommand.bind(null, 'rename') }, { type: 'separator' }, { id: 'add-left', label: '左に列を追加', enabled: false, click: menuCommand.bind(null, 'add-left') }, { id: 'add-right', label: '右に列を追加', enabled: false, click: menuCommand.bind(null, 'add-right') }, { id: 'add-top', label: '上に行を追加', enabled: false, click: menuCommand.bind(null, 'add-top') }, { id: 'add-bottom', label: '下に行を追加', enabled: false, click: menuCommand.bind(null, 'add-bottom') }, { type: 'separator' }, { id: 'cut', role: 'cut', label: 'カット', enabled: false }, { id: 'copy', label: 'コピー', enabled: false, accelerator: 'CmdOrCtrl+C', click: menuCommand.bind(null, 'copy') }, { id: 'paste', label: 'ペースト', enabled: false, accelerator: 'CmdOrCtrl+V', click: menuCommand.bind(null, 'paste') }, { id: 'select-all', label: 'すべて選択', enabled: false, accelerator: 'CmdOrCtrl+A', click: menuCommand.bind(null, 'select-all') }] },
-    { label: 'ウィンドウ', submenu: [{ id: 'comments-list', label: 'コメント一覧', click: showComments }, { id: 'new-viewer', label: '閲覧専用ウィンドウを開く', click: createViewer }, { type: 'separator' }, { role: 'minimize', label: '最小化' }, { role: 'front', label: 'すべてを手前に移動' }, { type: 'separator' }, ...windowTitles.map(/** マップウィンドウを切り替える項目を作る。@param item ウィンドウの表示情報 @returns メニュー項目 */ (item): Electron.MenuItemConstructorOptions => ({ id: `window-${item.id}`, label: item.title, type: 'checkbox', click: activateDocumentWindow.bind(null, item.id) }))] },
+    { label: 'ウィンドウ', submenu: [{ id: 'new-viewer', label: '閲覧専用ウィンドウを開く', click: createViewer }, { type: 'separator' }, { role: 'minimize', label: '最小化' }, { role: 'front', label: 'すべてを手前に移動' }, { type: 'separator' }, ...windowTitles.map(/** マップウィンドウを切り替える項目を作る。@param item ウィンドウの表示情報 @returns メニュー項目 */ (item): Electron.MenuItemConstructorOptions => ({ id: `window-${item.id}`, label: item.title, type: 'checkbox', click: activateDocumentWindow.bind(null, item.id) }))] },
     { label: '表示', submenu: [{id:'adjacent-walls',label:'隣接階層の壁を透過表示',type:'checkbox',checked:true,enabled:false,click:menuCommand.bind(null,'adjacent-walls')},{id:'building-names',label:'建物名を表示',type:'checkbox',click:menuCommand.bind(null,'building-names')}] },
     { label: 'ヘルプ', role: 'help', submenu: [{ id: 'help-guide', label: '操作ガイド', click: showGuide }, { id: 'help-licenses', label: 'ライセンス', click: showLicenses }] },
   ]));

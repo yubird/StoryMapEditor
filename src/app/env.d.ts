@@ -10,8 +10,6 @@ interface Window {
       discard(id: string, key: string): Promise<void>;
       release(id: string): Promise<void>;
     };
-    openComments?(key: string): void;
-    onCommentsOpen?(callback: () => void): void;
     saveFile(content: string | Uint8Array, filename: string, format: 'smepkg' | 'png' | 'zip' | 'smepalette', project?: 'save' | 'save-as'): Promise<boolean>;
     setProjectFile(file: File | null): Promise<boolean>;
     setReadOnly(value: boolean): Promise<void>;

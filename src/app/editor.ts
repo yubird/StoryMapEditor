@@ -1,3 +1,4 @@
+import { ExtensionPanels, type MountPanel, type PanelId } from './extension-panels.ts';
 import { WorkHistoryController } from './work-history.ts';
 import { RailTools } from './rail-tools.ts';
 import { drawFloorplanViewport } from '../modes/floorplan/viewport.ts';
@@ -8,7 +9,7 @@ import { element } from '../utils/element.ts';
 import { groupTools } from '../components/tool-groups.ts';
 import { CommentList, reorderCommentList, type CommentListAction, type CommentListState } from '../features/comments/list.ts';
 import { commentDialog } from '../features/comments/dialog.ts';
-import { scenarioDialog, showScenario } from '../features/comments/scenario-dialog.ts';
+import { scenarioDialog } from '../features/comments/scenario-dialog.ts';
 import { applyComment, commentPreviewElement, scenarioPath, trimScenarioItems, retainCommentOrder } from '../features/comments/editing.ts';
 import { pruneUnusedScenarioItems, type WorkComment } from '../features/comments/model.ts';
 import { createWorldDialog } from '../features/world/creation.ts';
@@ -99,6 +100,7 @@ export class Editor {
   private created = false;
   private worldActive = false;
   private worldEditor: WorldEditor | null = null;
+  private panels = new ExtensionPanels(this.togglePanel.bind(this));
   private commentList = new CommentList(this.commentListState.bind(this), this.commentListAction.bind(this));
   private commentTool = false;
   private selectedComment: string | null = null;
@@ -117,6 +119,7 @@ export class Editor {
   });
   private packageStore: PackageStore | null = null;
   private packageValidation = new Map<PackageStore, PackageValidation>();
+  private readonly verifiedPackagePlans = new WeakMap<PackageStore, ReadonlySet<string>>();
   private packageIds = new Map<string, string>();
   private packageSources = new Map<string, PackageStore>();
   private modeBaseline: string | null = null;
@@ -174,11 +177,8 @@ export class Editor {
   }
   /** 画面のイベントと初期表示を用意する。@param なし @returns 編集画面 */
   constructor() {
-    window.desktop?.onCommentsOpen?.(this.openCommentList.bind(this));
     window.addEventListener('work-history', this.onWorkHistory.bind(this));
-    window.addEventListener('comments-open', this.openCommentList.bind(this));
     window.addEventListener('work-comments-change', this.commentList.update.bind(this.commentList));
-    const scenarioButton = document.createElement('button'); scenarioButton.type = 'button'; scenarioButton.dataset.action = 'scenario-settings'; scenarioButton.textContent = 'シナリオ構成'; element('.header').append(scenarioButton); const commentsButton = document.createElement('button'); commentsButton.type = 'button'; commentsButton.dataset.action = 'comments-list'; commentsButton.textContent = 'コメント一覧'; element('.header').append(commentsButton);
     element<HTMLDialogElement>('#loading-dialog').addEventListener('cancel', this.feedback.preventLoadingCancel);
     document.addEventListener('pen-brush-change', this.refreshPen.bind(this));
     document.addEventListener('focusin', this.syncCommandState.bind(this)); document.addEventListener('focusout', this.syncCommandState.bind(this));
@@ -242,15 +242,18 @@ export class Editor {
     const values = await this.dialog.open('パレットから色を選択', [paletteField(this.doc, scope, this.paletteTarget()?.paletteId)]); if (!values) return;
     const before = structuredClone(this.doc); for (const target of targets) applyPalette(this.doc, scope, target, values.paletteId); this.commit(before);
   }
-  /** 編集メニューと右ペインから同じパレット一覧を開く。@param なし @returns 操作完了 */
-  private async editColorPalette(): Promise<void> {
-    if (!this.readOnly && this.workRegion && this.worldEditor?.validatingRegions()) {
+  /** 編集メニューや履歴から同じパレット一覧を開く。@param なし @returns 操作完了 */
+  private editColorPalette(): Promise<void> { return this.panels.open('palette', this.editPalettePanel.bind(this)); }
+
+  /** 現在のモードのパレット編集を処理する。@param mount 埋め込み先 @param restoring 遷移先で表示を継続するか @returns 編集完了 */
+  private async editPalettePanel(mount: MountPanel, restoring = false): Promise<void> {
+    if (!restoring && !this.readOnly && this.workRegion && this.worldEditor?.validatingRegions()) {
       this.message('地域・間取りを検証中のため、共有パレットは検証が終わってから編集してください。', true);
       return;
     }
     const scope = this.floorplan.plan() ? 'floorplan' : 'map';
     const world = this.workRegion && this.worldEditor ? { entries: this.worldEditor.worldPalette(), sharedUsages: this.sharedPaletteUsages.bind(this) } : undefined;
-    const result = await this.paletteEditor.open(this.doc.palettes, scope, this.workRegion ? 40 : 20, world, this.readOnly); if (!result) return;
+    const result = await this.paletteEditor.open(this.doc.palettes, scope, this.workRegion ? 40 : 20, world, this.readOnly, mount); if (!result) return;
     const removed = !!this.workRegion && (['map', 'floorplan'] as const).some(/** 削除色を調べる。@param kind パレット区分 @returns 削除があるか */ kind => this.doc.palettes[kind].some(/** 元の色を調べる。@param color 元の色 @returns 削除されたか */ color => !result.palettes[kind].some(/** IDを比較する。@param item 新しい色 @returns 一致するか */ item => item.id === color.id)));
     if (removed && !this.worldEditor?.usesDrafts()) {
       if (!await this.dialog.open('色の削除を保存', [], '作品全体を保存し、現在のUndo／Redo履歴を消去します。保存後は色の削除を取り消せません。', undefined, '保存する')) return;
@@ -327,7 +330,7 @@ export class Editor {
   }
   /** 直線ブラシの対象とキャンバス表示情報を返す。@param なし @returns ブラシ情報、対象外ならnull */
   private lineBrushContext(): LineBrushContext | null {
-    if (this.worldActive || !this.created || this.readOnly || this.measuring || this.commentTool || this.pastePending || !!this.floorplan.buildingReview || document.querySelector('dialog[open]')) return null;
+    if (this.worldActive || !this.created || this.readOnly || this.measuring || this.commentTool || this.pastePending || !!this.floorplan.buildingReview || document.querySelector('dialog[open]:not(.embedded-panel)')) return null;
     const plan = this.floorplan.plan(), view = plan ?? this.doc, tool = plan ? this.floorplan.tool : this.tool;
     const shape = plan ? this.floorplan.editingObject ?? this.floorplan.editingStation ?? (this.floorplan.editingFloor ? 'floor' : null) : this.editingFacility;
     if (!(shape || isEnvironmentTool(tool) || ['stairs-erase', 'name-brush', 'site', 'site-erase', 'dig', 'fill', 'walkable'].includes(tool) || tool.startsWith('floor-'))) return null;
@@ -341,9 +344,9 @@ export class Editor {
     if ((action === 'copy' || action === 'paste') && this.textFocused()) { document.execCommand(action); return; }
     if (action === 'select-all' && this.textFocused()) { document.execCommand('selectAll'); return; }
     if ((action === 'undo' || action === 'redo') && (focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement)) { document.execCommand(action); return; }
-    if (action === 'open' || action === 'open-readonly') { if (document.querySelector('dialog[open]')) return; if (window.desktop) void this.files.openNative(action).catch(this.saveError.bind(this)); else void this.runCommand(action).catch(this.saveError.bind(this)); return; }
+    if (action === 'open' || action === 'open-readonly') { if (document.querySelector('dialog[open]:not(.embedded-panel)')) return; if (window.desktop) void this.files.openNative(action).catch(this.saveError.bind(this)); else void this.runCommand(action).catch(this.saveError.bind(this)); return; }
     if (this.worldActive && action !== 'reload') { void this.worldEditor?.command(action); return; }
-    if (!document.querySelector('dialog[open]')) void this.runCommand(action).catch(this.saveError.bind(this));
+    if (!document.querySelector('dialog[open]:not(.embedded-panel)')) void this.runCommand(action).catch(this.saveError.bind(this));
   }
   /** ワールドの履歴操作を作品の編集順へ接続する。@param event 操作方向の通知 @returns なし */
   private onWorkHistory(event: Event): void {
@@ -396,7 +399,7 @@ export class Editor {
       cancelGesture: this.cancelGesture.bind(this), stageCurrentRegion: this.stageCurrentRegion.bind(this),
       refreshPackageValidation: this.refreshPackageValidation.bind(this), returnToWorld: this.returnToWorld.bind(this),
       update: this.update.bind(this), syncCommandState: this.syncCommandState.bind(this),
-      saveError: this.saveError.bind(this), editColorPalette: this.editColorPalette.bind(this),
+      saveError: this.saveError.bind(this), editColorPalette: this.editColorPalette.bind(this), refreshPanel: this.refreshPanel.bind(this),
       /** 履歴適用前の選択と範囲編集を解除する。@param なし @returns なし */
       clearEditingSelection() {
         editor.selection = null; editor.editingLabel = null; editor.editingFacility = null; editor.nameCells.clear();
@@ -430,7 +433,7 @@ export class Editor {
     if(this.floorplan.buildingReview){this.syncCommandState();return;}
     if (this.tool === 'route' && ['undo','redo','paste','new','open'].includes(action)) this.endRoute();
     if (this.feedback.saving || this.feedback.loading || this.switchingMode) return;
-    if (document.querySelector('dialog[open]')) return;
+    if (document.querySelector('dialog[open]:not(.embedded-panel)')) return;
     if(action==='adjacent-walls'){if(this.floorplan.plan()){this.floorplan.showAdjacentWalls=!this.floorplan.showAdjacentWalls;this.update();}return;}
     if(action==='building-names'){this.floorplan.showBuildingNames=!this.floorplan.showBuildingNames;this.update();return;}
     if (action === 'new') { await this.newMap(); return; }
@@ -439,6 +442,7 @@ export class Editor {
     if (action === 'reload') { await this.reloadMap(); return; }
     if (!this.created) return;
     if (action === 'palette') { await this.editColorPalette(); return; }
+    if ((action === 'undo' || action === 'redo') && this.panels.blocksModelReplacement()) return;
     if (action === 'copy') { await this.copyPlaced(); return; }
     if (action === 'paste') { if (!this.canPaste()) return; this.measuring = false; this.measurement = null; this.cancelGesture(); this.pastePending = true; this.canvas.focus(); this.message('貼り付け先をクリックしてください。Escapeで取消。'); this.syncCommandState();this.requestRender(); return; }
     if (action === 'select-all') {
@@ -457,6 +461,7 @@ export class Editor {
     if ((action === 'undo' && this.canReplay('undo')) || (action === 'redo' && this.canReplay('redo'))) {
       this.cancelGesture(); this.floorplan.nameCells.clear(); this.floorplan.selection = null; const before = this.doc; this.doc = action === 'undo' ? this.history.undo(this.doc) : this.history.redo(this.doc); retainCommentOrder(before.workComments?.data, this.doc.workComments?.data); reuseMapRendering(before,this.doc); this.editingLabel = null; this.selection = null; this.editingFacility = null; this.nameCells.clear(); this.dirty = true; this.update(); if (newlyExceedsSiteLimit(before, this.doc)) this.message(SITE_LIMIT_MESSAGE, true);
     }
+    if (action === 'undo' || action === 'redo') await this.refreshPanel();
     if (action === 'rename' && !this.floorplan.plan()) {
       const values = await this.dialog.open('マップ名', [{ id: 'name', label: '名前', value: this.doc.name }]);
       if (values) { const before = editSnapshot(this.doc); this.doc.name = values.name; this.commit(before); }
@@ -614,8 +619,7 @@ export class Editor {
     element('.inspector').hidden = !this.created;
     for (const button of document.querySelectorAll<HTMLButtonElement>('[data-tool], [data-plan-tool]')) button.disabled = !this.created;
     for (const button of document.querySelectorAll<HTMLButtonElement>('[data-action="save"], [data-action="save-as"], [data-action="export"], [data-action="zoom-in"], [data-action="zoom-out"], [data-action="zoom-fit"]')) button.disabled = !this.created;
-    element<HTMLButtonElement>('.header-palette').disabled = !this.created;
-    element<HTMLButtonElement>('.shell .header [data-action=fixture-presets]').disabled = !this.created;
+    if (!this.worldActive) this.panels.attach(element('.workspace'), this.panelAvailable.bind(this));
     this.syncCommandState();
     element<HTMLSelectElement>('#north').disabled = !this.created || !!plan;
     element('#map-info').textContent = this.created ? `${view.cols}列 × ${view.rows}行\n${view.cellMeters}m / 基準セル\n${view.cols * view.cellMeters}m × ${view.rows * view.cellMeters}m\n編集刻み ${view.cellMeters / view.division}m` : '「新規マップ」で地域マップを作成してください。';
@@ -627,13 +631,65 @@ export class Editor {
     for (const button of document.querySelectorAll<HTMLElement>('[data-tool]')) button.classList.toggle('active', button.dataset.tool === this.tool && !this.editingFacility && !this.commentTool);
     this.rails.trackEditor.view(this.measureView()); if (plan) this.floorplan.update(); else this.inspector(); this.rails.trackInspector(); this.rails.tunnelInspector(); this.updateBrushControls(); this.lineBrush.controls(element('#selection-actions')); renderPalette(element('#named-palette-panel'), this.doc, plan ? 'floorplan' : 'map', this.paletteTarget());this.commentInspector(); this.lockReviewControls(); if(this.readOnly)this.updateReadOnly(); this.render();
   }
-  /** コメント一覧を開く。@param なし @returns なし */
-  private openCommentList(): void { this.commentList.open(); }
+  /** 地域・間取りで各パネルを利用できるか確認する。@param id パネル @returns 利用できるか */
+  private panelAvailable(id: PanelId): boolean {
+    if (!this.created) return false;
+    if (id === 'palette') return true;
+    return id === 'fixture-presets' ? !!this.worldEditor : !!this.doc.workComments;
+  }
+
+  /** 右端ボタンからパネルを開閉する。@param id パネル @returns なし */
+  private togglePanel(id: PanelId): void {
+    if (!this.panelInteractionAllowed()) return;
+    void this.openPanel(id, true).catch(this.saveError.bind(this));
+  }
+
+  /** 現在の図面に対応するパネルを開く。@param id パネル @param toggle 同じボタンで閉じるか @param restoring 図面遷移後の再表示か @returns パネルの処理完了 */
+  private async openPanel(id: PanelId, toggle = false, restoring = false): Promise<void> {
+    if (!this.worldActive && !this.panelAvailable(id)) return;
+    if (id === 'comments-list') return this.panels.open(id, this.commentList.open.bind(this.commentList), toggle);
+    if (this.worldActive) return this.worldEditor?.openPanel(id, toggle);
+    const start = id === 'fixture-presets' ? this.editFixturePresets : this.editScenario;
+    return this.panels.open(id, id === 'palette'
+      ? /** 移動先のパレットを表示する。@param mount 埋め込み先 @returns パネルの処理完了 */ mount => this.editPalettePanel(mount, restoring)
+      : start.bind(this), toggle);
+  }
+
+  /** 展開中のパネルに現在の図面のデータを反映する。@param なし @returns パネルが開いていたか */
+  private refreshPanel(): Promise<boolean> { return this.panels.refresh(this.reopenPanel.bind(this)); }
+
+  /** 図面遷移後のパネル表示を開始する。@param id パネル @returns なし */
+  private reopenPanel(id: PanelId): void { void this.openPanel(id, false, true).catch(this.saveError.bind(this)); }
+
+  /** 画面遷移やモーダルの表示中か確認する。@param なし @returns パネルを操作できるか */
+  private panelInteractionAllowed(): boolean {
+    return !this.feedback.loading && !this.feedback.saving && !this.switchingMode && !this.floorplan.buildingReview &&
+      !this.workHistory.applyingWorkHistory && !this.worldEditor?.isSaving() && !document.querySelector('dialog[open]:modal');
+  }
+
+  /** 作品の建具プリセットを開く。@param mount 埋め込み先 @returns 編集完了 */
+  private async editFixturePresets(mount: MountPanel): Promise<void> {
+    const presets = this.worldEditor?.fixturePresets();
+    if (presets) await this.fixturePresetEditor.open(presets, this.readOnly ? undefined : this.saveFixturePresets.bind(this), mount);
+  }
+
+  /** シナリオ構成を開き、確定結果を図面へ反映する。@param mount 埋め込み先 @returns 編集完了 */
+  private async editScenario(mount: MountPanel): Promise<void> {
+    const work = this.doc.workComments;
+    if (!work) return;
+    const layers = await scenarioDialog(new InputDialog(), work.layers, this.message.bind(this), work.data, mount, this.readOnly);
+    const current = this.doc.workComments;
+    if (!layers || !current) return;
+    const before = editSnapshot(this.doc, this.floorplan.activeId ?? undefined);
+    current.layers = layers;
+    trimScenarioItems(current.data, layers.length);
+    this.commit(before);
+  }
   /** 編集中の作品から一覧状態を作る。@param なし @returns 一覧の状態 */
   private commentListState(): CommentListState { const state = this.worldEditor?.commentsState() ?? { layers: [], data: { scenarioItems: [], comments: [] }, locked: [] }; if (!this.worldActive && this.doc.workComments) { state.layers = this.doc.workComments.layers; state.data = this.doc.workComments.data; state.locked = state.locked.filter(/** 現在の地域は個別に検証する。@param id コメントID @returns ロックか */ id => state.data.comments.find(/** コメントを探す。@param item コメント @returns 一致か */ item => item.commentId === id)?.regionId !== this.workRegion?.id); for (const item of state.data.comments) if (item.regionId === this.workRegion?.id && item.commentTarget === 'floorplan') { const facility = this.doc.facilities.find(/** 間取りの施設を探す。@param entry 施設 @returns 一致か */ entry => entry.floorplanId === item.floorplanId); if (!facility || this.planValidation(facility) && this.planValidation(facility)!.status !== 'ready') state.locked.push(item.commentId); } } return { ...state, readOnly: this.readOnly }; }
   /** 一覧の並べ替えと位置への移動を処理する。@param action 操作 @returns 完了 */
   private async commentListAction(action: CommentListAction): Promise<void> {
-    if (document.querySelector('dialog[open]') || this.feedback.loading || this.feedback.saving || this.switchingMode || this.floorplan.buildingReview) return;
+    if (document.querySelector('dialog[open]:not(.embedded-panel)') || this.feedback.loading || this.feedback.saving || this.switchingMode || this.floorplan.buildingReview) return;
     const state = this.commentListState();
     if (action.kind === 'reorder') { if (this.readOnly || !reorderCommentList(state.data, action)) return; this.worldEditor?.workHistory?.markOtherChange(); if (this.worldActive) this.worldEditor?.setCommentOrder(state.data); else { this.doc.workComments!.data = state.data; this.dirty = true; this.update(); } return; }
     const comment = state.data.comments.find(/** 対象を探す。@param item コメント @returns 一致か */ item => item.commentId === action.id); if (!comment || state.locked.includes(comment.commentId)) return;
@@ -673,7 +729,6 @@ export class Editor {
   /** コメントのパレットと選択情報を表示する。@param なし @returns なし */
   private commentInspector(): void {
     this.commentList.update();
-    element<HTMLButtonElement>('[data-action=scenario-settings]').hidden = !this.doc.workComments;
     for (const id of ['map-tools', 'plan-tools']) { let button = document.querySelector<HTMLButtonElement>(`#${id} [data-action=comment-tool]`); if (!button) { button = document.createElement('button'); button.type = 'button'; button.className = 'tool'; button.dataset.action = 'comment-tool'; button.textContent = 'コメントを置く'; element(`#${id}`).append(button); } button.hidden = !this.doc.workComments; button.disabled = this.readOnly; button.classList.toggle('active', this.commentTool); }
     if (this.commentTool) for (const button of document.querySelectorAll<HTMLElement>('[data-tool], [data-plan-tool]')) button.classList.remove('active');
     const comment = this.localComments().find(/** 選択を探す。@param item コメント @returns 一致か */ item => item.commentId === this.selectedComment); if (!comment) return;
@@ -689,8 +744,8 @@ export class Editor {
     if (this.switchingMode || this.feedback.loading || this.feedback.saving) return;
     if (this.readOnly && !facility.floorplan && !facility.floorplanId) { this.message('この施設に間取りはありません。',true); return; }
     if (!this.canOpenPackagePlan(facility)) return;
-    if (!await this.confirmModeChange('間取り')) return;
-    this.switchingMode = true;
+    if (!await this.panels.allowModeChange() || !await this.confirmModeChange('間取り')) return;
+    this.switchingMode = true; this.panels.setInert(true);
     try {
     this.cancelGesture();
     const view = { zoom: this.zoom, left: this.stage.scrollLeft, top: this.stage.scrollTop };
@@ -711,16 +766,18 @@ export class Editor {
     this.editingFacility = null; await this.floorplan.open(facility);
     const plan = this.floorplan.plan(); if (!plan) { this.modeBaseline = null; return; }
     this.history.clear(); this.prunePackageSources(); this.mapView = view; this.zoom = 1; this.update();
+    await this.refreshPanel();
     for (const entrance of plan.entrances) if (entrance.number === 1 && entrance.x !== null && entrance.y !== null) {
       this.stage.scrollTo(VIEW_MARGIN + CANVAS_METRICS.rulerPx + entrance.x * this.scale() - this.stage.clientWidth / 2, VIEW_MARGIN + CANVAS_METRICS.rulerPx + entrance.y * this.scale() - this.stage.clientHeight / 2); this.render(); return;
     }
     this.resetView();
-    } finally { this.switchingMode = false; this.syncCommandState(); }
+    } finally { this.switchingMode = false; this.panels.setInert(false); this.syncCommandState(); }
   }
   /** 間取りを閉じ、移動元の地域の倍率とスクロールを復元する。@param なし @returns なし */
   private async returnToMap(): Promise<void> {
     if (!this.floorplan.plan() || this.switchingMode || this.feedback.loading || this.feedback.saving) return;
-    this.switchingMode = true;
+    if (!await this.panels.allowModeChange()) return;
+    this.switchingMode = true; this.panels.setInert(true);
     try {
     this.cancelGesture();
     const facility = this.floorplan.facility()!;
@@ -741,9 +798,10 @@ export class Editor {
     this.modeBaseline = null; this.copied = null; this.pastePreview = null; this.hidePasteGuide(); invalidateFloorplanRendering();
     if (view) this.zoom = view.zoom;
     this.update();
+    await this.refreshPanel();
     if (view) { this.stage.scrollTo(view.left, view.top); this.render(); } else this.resetView();
     this.mapView = null;
-    } finally { this.switchingMode = false; this.syncCommandState(); }
+    } finally { this.switchingMode = false; this.panels.setInert(false); this.syncCommandState(); }
   }
   /** 閲覧に必要な選択情報と階切替だけを残す。@param なし @returns なし */
   private updateReadOnly(): void {
@@ -776,14 +834,28 @@ export class Editor {
     syncPaletteColors(this.doc);
     this.dirty = this.modeBaselineDirty;
   }
-  /** 保存元ごとの検証を開始し、参照のなくなったWorkerを停止する。@param なし @returns なし */
-  private refreshPackageValidation(): void {
+  /** 間取りの実際の保存元ごとに検証結果を引き継ぎ、不要なWorkerを停止する。@param verified ワールドで検証済みの保存元と間取りID @returns なし */
+  private refreshPackageValidation(verified?: { source: PackageStore; plans: readonly string[] }): void {
+    if (verified) this.verifiedPackagePlans.set(verified.source, new Set(verified.plans));
     const sources = new Set(this.packageSources.values());
-    for (const [source, validation] of this.packageValidation) if (!sources.has(source)) { validation.dispose(); this.packageValidation.delete(source); }
-    for (const source of sources) if (!this.packageValidation.has(source)) this.packageValidation.set(source, new PackageValidation(source, this.validationChanged.bind(this)));
+    for (const [source, validation] of this.packageValidation) {
+      if (sources.has(source)) continue;
+      this.verifiedPackagePlans.set(source, validation.verifiedIds());
+      validation.dispose();
+      this.packageValidation.delete(source);
+    }
+    for (const source of sources) {
+      if (!this.packageValidation.has(source)) {
+        this.packageValidation.set(source, new PackageValidation(source, this.validationChanged.bind(this), this.verifiedPackagePlans.get(source)));
+      }
+    }
   }
-  /** Workerの結果をマップと操作欄へ反映する。@param なし @returns なし */
-  private validationChanged(): void { if (!this.floorplan.plan()) this.inspector(); this.requestRender(); }
+  /** Workerの結果をマップ・施設の操作欄・コメント一覧へ反映する。@param なし @returns なし */
+  private validationChanged(): void {
+    if (!this.floorplan.plan() && !this.selectedComment) this.inspector();
+    this.commentList.update();
+    this.requestRender();
+  }
   /** 未表示の保存済み間取りの検証状態を返す。@param facility 施設 @returns 状態、検証不要ならnull */
   private planValidation(facility: Facility): ValidationState | null {
     if (!facility.floorplanId || facility.floorplan) return null;
@@ -1079,22 +1151,21 @@ export class Editor {
   }
   /** クリックされた操作を実行する。@param event クリック @returns 非同期操作の完了 */
   private async click(event: MouseEvent): Promise<void> {
-    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button'); element('#context').hidden = true; if (!button || button.disabled) return;
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button'); element('#context').hidden = true; if (!button || button.disabled || button.closest('.extension-panel, .extension-panel-rail')) return;
     try {
-      if (button.dataset.action === 'scenario-settings' && this.doc.workComments) {
-        const work = this.doc.workComments;
-        if (this.readOnly) { showScenario(work.layers); return; }
-        const layers = await scenarioDialog(this.dialog, work.layers, this.message.bind(this), work.data);
-        if (layers) { const before = editSnapshot(this.doc, this.floorplan.activeId ?? undefined); work.layers = layers; trimScenarioItems(work.data, layers.length); this.commit(before); }
-        return;
+      if (button.dataset.action === 'comment-tool' && !this.readOnly) {
+        if (!this.doc.workComments) return;
+        if (!this.doc.workComments.layers.length) {
+          await this.panels.open('scenario-settings', this.editScenario.bind(this));
+          if (!this.doc.workComments?.layers.length) return;
+        }
+        this.commentTool = true; this.selectedComment = null; this.measuring = false; this.editingFacility = null; this.editingLabel = null; this.nameCells.clear(); this.floorplan.editingObject = null; this.floorplan.editingStation = null; this.floorplan.editingFloor = null; this.rails.trackEditor.reset(); this.rails.tunnelEditor.reset(); this.update(); return;
       }
-      if (button.dataset.action === 'comments-list') { this.openCommentList(); return; }
-      if (button.dataset.action === 'comment-tool') { if (!this.doc.workComments) return; if (!this.doc.workComments.layers.length) { const layers = await scenarioDialog(this.dialog, [], this.message.bind(this)); if (!layers) return; const before = editSnapshot(this.doc, this.floorplan.activeId ?? undefined); this.doc.workComments.layers = layers; this.commit(before); } this.commentTool = true; this.selectedComment = null; this.measuring = false; this.editingFacility = null; this.editingLabel = null; this.nameCells.clear(); this.floorplan.editingObject = null; this.floorplan.editingStation = null; this.floorplan.editingFloor = null; this.rails.trackEditor.reset(); this.rails.tunnelEditor.reset(); this.update(); return; }
       if (button.dataset.action === 'comment-edit') { await this.editLocalComment(); return; }
       if (button.dataset.action === 'comment-delete') { const before = editSnapshot(this.doc, this.floorplan.activeId ?? undefined); this.doc.workComments!.data.comments = this.doc.workComments!.data.comments.filter(/** 選択外を残す。@param item コメント @returns 残すか */ item => item.commentId !== this.selectedComment); this.selectedComment = null; this.commit(before); return; }
       if (button.dataset.tool || button.dataset.planTool || button.dataset.action === 'map-back' || button.dataset.action === 'floorplan' || button.dataset.action?.startsWith('plan-level-')) { this.commentTool = false; this.selectedComment = null; }
       if (button.dataset.action === 'world-back') { await this.returnToWorld(); return; }
-      if(this.readOnly){const action=button.dataset.action,tool=button.dataset.tool,planTool=button.dataset.planTool;if(!(action==='new'||action==='open'||action==='open-readonly'||action==='reload'||action==='measure'||action==='map-back'||action==='floorplan'||action==='plan-fixture-confirm'||action==='zoom-in'||action==='zoom-out'||action==='zoom-fit'||action==='route-waypoint'||action==='route-clear'||action==='palette'||action==='fixture-presets'||action?.startsWith('plan-level-')||tool==='select'||tool==='route'||planTool==='select'))return;}
+      if(this.readOnly){const action=button.dataset.action,tool=button.dataset.tool,planTool=button.dataset.planTool;if(!(action==='new'||action==='open'||action==='open-readonly'||action==='reload'||action==='measure'||action==='map-back'||action==='floorplan'||action==='plan-fixture-confirm'||action==='zoom-in'||action==='zoom-out'||action==='zoom-fit'||action==='route-waypoint'||action==='route-clear'||action==='palette'||action?.startsWith('plan-level-')||tool==='select'||tool==='route'||planTool==='select'))return;}
       if(this.floorplan.buildingReview){const action=button.dataset.action;if(!action||!(action.startsWith('plan-level-')||['plan-building-review-confirm','plan-building-review-cancel','zoom-in','zoom-out','zoom-fit'].includes(action)))return;}
       if (button.dataset.action === 'track-connect' && this.created) { const before = editSnapshot(this.doc, this.floorplan.activeId ?? undefined), count = connectTracks(this.rails.trackSurface()); this.rails.trackEditor.reset(); this.commit(before); this.message(`軌道を接続しました（${count}区間を統合）。`); return; }
       if (button.dataset.action === 'tunnel-delete') { this.rails.deleteTunnel(); return; }
@@ -1112,11 +1183,6 @@ export class Editor {
       if (button.dataset.action === 'map-back') { await this.returnToMap(); return; }
       if (button.dataset.action === 'edit-menu') { this.browserEditMenu(button); return; }
       if (!this.created && button.dataset.action !== 'new' && button.dataset.action !== 'open' && button.dataset.action !== 'open-readonly') return;
-      if (button.dataset.action === 'fixture-presets') {
-        const presets = this.worldEditor?.fixturePresets();
-        if (!presets) { this.message('建具プリセットは作品ファイルで使用できます。', true); return; }
-        this.fixturePresetEditor.open(presets, this.readOnly ? undefined : this.saveFixturePresets.bind(this)); return;
-      }
       if (this.floorplan.plan() && (button.dataset.planTool || button.dataset.action?.startsWith('plan-'))) { await this.floorplan.action(button); return; }
       if (button.dataset.action === 'floorplan-delete') { const facility = this.selected(); if (facility && 'origin' in facility) await this.floorplan.removeData(facility); return; }
       if (button.dataset.action === 'floorplan') { const facility = this.selected(); if (facility && 'origin' in facility) { await this.openFloorplan(facility); } return; }
@@ -1156,6 +1222,7 @@ export class Editor {
   }
   /** 新規マップの入力を受け付ける。@param なし @returns 操作完了 */
   private async newMap(): Promise<void> {
+    if (!await this.panels.dismiss()) return;
     if (this.hasUnsavedWork()) {
       const choice = await this.dialog.open('新しい作品を作成', [{ id: 'choice', label: '現在の編集', value: 'キャンセル', type: 'select', options: ['キャンセル', '保存して作成', '編集を破棄して作成'] }]);
       if (!choice || choice.choice === 'キャンセル') return;
@@ -1170,13 +1237,14 @@ export class Editor {
     this.doc = createDocument(); this.created = false; this.dirty = false; this.modeBaseline = null; this.mapView = null;
     this.history.clear(); this.selection = null; this.nameCells.clear(); this.editingLabel = null; this.editingFacility = null; this.update();
     this.lineBrush.cancel(); this.worldActive = true; document.title = `${world.name} — StoryMapEditor`;
-    this.worldEditor = showWorld(world, this.closeWorld.bind(this), this.feedback.withSaveProgress.bind(this.feedback), undefined, this.openWorkRegion.bind(this), this.menuAction.bind(this), this.paletteEditor);
+    this.worldEditor = showWorld(world, this.closeWorld.bind(this), this.feedback.withSaveProgress.bind(this.feedback), undefined, this.openWorkRegion.bind(this), this.menuAction.bind(this), this.paletteEditor, false, false, this.panels);
   }
   /** 一時ワールドを閉じて元の画面に戻す。@param なし @returns なし */
   private closeWorld(): void { this.worldEditor = null; this.worldActive = false; this.hasProjectFile = false; void window.desktop?.setProjectFile(null); this.update(); }
   /** 地域・間取りの未保存編集を確認して作品を閉じる。@param なし @returns 完了 */
   private async closeWork(): Promise<void> {
     if (!this.worldEditor || !this.workRegion || this.feedback.loading || this.feedback.saving || this.switchingMode) return;
+    if (!await this.panels.dismiss()) return;
     if (!this.readOnly && (this.hasUnsavedWork())) {
       const values = await this.dialog.open('作品の編集を保存しますか？', [{ id: 'choice', label: '閉じる前の操作', type: 'select', value: '保存して閉じる', options: ['保存して閉じる', '変更を破棄して閉じる'] }], 'キャンセルすると編集中の画面に残ります。', undefined, '実行');
       if (!values || values.choice === '保存して閉じる' && !await this.save()) return;
@@ -1187,6 +1255,7 @@ export class Editor {
   }
   /** 作品内の地域を通常の編集画面へ読み込む。@param id 地域ID @param prepareSource 作品の保存元を準備する処理 @param worldName 作品名 @param verified 検証済み間取りID @param prepared 確定済み編集モデル @returns 完了 */
   private async openWorkRegion(id: string, prepareSource: () => Promise<WorkPackage>, worldName: string, verified: readonly string[], prepared?: PreparedRegion): Promise<void> {
+    if (!await this.panels.allowModeChange()) return;
     const indicator = this.feedback.beginLoading('地域を開く準備をしています');
     try {
     await this.feedback.loadingPaint();
@@ -1222,8 +1291,9 @@ export class Editor {
     const retained = editor.historySources(id);
     if (retained) for (const [planId, original] of retained) if (!this.packageSources.has(planId)) this.packageSources.set(planId, original);
     editor.rememberHistorySources(id, this.packageSources);
-    this.packageValidation.set(loaded.store, new PackageValidation(loaded.store, this.validationChanged.bind(this), new Set(verified)));
+    this.refreshPackageValidation({ source: loaded.store, plans: verified });
     document.querySelector<HTMLElement>('.shell')!.style.display = ''; this.update();
+    if (!this.workHistory.applyingWorkHistory) await this.refreshPanel();
     if (loaded.document.viewport) { this.stage.scrollTo(loaded.document.viewport.left, loaded.document.viewport.top); this.render(); } else this.resetView();
     } finally { this.feedback.finishLoading(indicator); }
   }
@@ -1237,7 +1307,8 @@ export class Editor {
   /** 地域の変更を退避し、ワールド表示へ戻る。@param prepare 遷移確定前に必要な処理、省略可能 @returns 完了 */
   private async returnToWorld(prepare?: () => Promise<void>): Promise<void> {
     if (!this.workRegion || !this.worldEditor || this.switchingMode || this.feedback.loading || this.feedback.saving) return;
-    this.switchingMode = true;
+    if (!await this.panels.allowModeChange()) return;
+    this.switchingMode = true; this.panels.setInert(true);
     try {
       if (this.worldEditor.usesDrafts()) {
         this.cancelGesture();
@@ -1250,7 +1321,8 @@ export class Editor {
       this.route.clear(); this.floorplan.close(); this.floorplan.activeId = null; this.history.clear(); this.preparedFloorplans = undefined; this.packageStore = null; this.packageSources.clear(); this.packageIds.clear(); this.refreshPackageValidation();
       invalidateMapRendering(this.doc);
       this.doc = createDocument(); this.created = false; this.dirty = false; this.workRegion = null; this.worldActive = true; this.worldEditor.resume();
-    } finally { this.switchingMode = false; this.syncCommandState(); }
+      if (!this.workHistory.applyingWorkHistory) await this.refreshPanel();
+    } finally { this.switchingMode = false; this.panels.setInert(false); this.syncCommandState(); }
   }
   /** 端への追加数を入力する。@param edge 追加側 @returns 操作完了 */
   private async add(edge: Edge): Promise<void> { await this.region.addEdgeDialog(edge); }
@@ -1339,6 +1411,7 @@ export class Editor {
     const activeId = this.floorplan.activeId, activeLevel = this.floorplan.activeLevel;
     const indicator = this.feedback.beginLoading('閲覧中のファイルを再読み込みしています');
     try {
+      if (!await this.panels.dismiss()) return;
       await this.feedback.loadingPaint();
       const file = await window.desktop.reloadProjectFile(); if ('error' in file) { this.message(file.error, true); return; }
       const bytes = decodeBinary(file.content);
@@ -1349,7 +1422,7 @@ export class Editor {
       if (next && store && facility?.floorplanId) facility.floorplan = await loadPackageFloorplan(next, facility, store, true, 40);
       await this.setViewMode(true);
       this.worldEditor?.dispose();
-      this.worldEditor = showWorld(world, this.closeWorld.bind(this), this.feedback.withSaveProgress.bind(this.feedback), work, this.openWorkRegion.bind(this), this.menuAction.bind(this), this.paletteEditor, true, this.hasProjectFile);
+      this.worldEditor = showWorld(world, this.closeWorld.bind(this), this.feedback.withSaveProgress.bind(this.feedback), work, this.openWorkRegion.bind(this), this.menuAction.bind(this), this.paletteEditor, true, this.hasProjectFile, this.panels);
       if (regionId && next && store) {
         this.worldEditor.suspend(); this.worldActive = false; this.workRegion = { id: regionId, worldName: world.info.name };
         next.workComments = { regionId, layers: world.scenarioLayers, data: structuredClone(work.commentData) };
@@ -1377,7 +1450,7 @@ export class Editor {
   /** 指定ファイルを検証して読み込み、成功時だけ保存先を切り替える。@param file 選択ファイル @param readOnly ファイル選択時に指定したモード @param nativePath OS選択時のパス @param fileName Blob時のファイル名 @returns 操作完了 */
   private async loadFile(file: Blob, readOnly?: boolean, nativePath?: string, fileName?: string): Promise<void> {
     if (readOnly !== undefined) this.pendingOpenReadOnly = readOnly;
-    if (this.feedback.loading) return;
+    if (this.feedback.loading || !await this.panels.dismiss()) return;
     const indicator = this.feedback.beginLoading('マップを開く準備をしています');
     try {
       await this.feedback.loadingPaint();
@@ -1397,7 +1470,7 @@ export class Editor {
       invalidateFloorplanRendering();
       this.doc = createDocument(); this.modeBaseline = null; this.mapView = null;
       this.packageStore = null; this.preparedFloorplans = undefined; this.packageIds.clear(); this.packageSources.clear(); this.refreshPackageValidation();
-      this.created = false; this.dirty = false; this.worldActive = true; this.worldEditor = showWorld(world, this.closeWorld.bind(this), this.feedback.withSaveProgress.bind(this.feedback), work, this.openWorkRegion.bind(this), this.menuAction.bind(this), this.paletteEditor, this.pendingOpenReadOnly, this.hasProjectFile);
+      this.created = false; this.dirty = false; this.worldActive = true; this.worldEditor = showWorld(world, this.closeWorld.bind(this), this.feedback.withSaveProgress.bind(this.feedback), work, this.openWorkRegion.bind(this), this.menuAction.bind(this), this.paletteEditor, this.pendingOpenReadOnly, this.hasProjectFile, this.panels);
       element('#status').textContent = '作品を読み込みました。';
     } catch (error) { this.message(error instanceof Error ? error.message : 'ファイルを開けませんでした。', true); }
     finally { this.feedback.finishLoading(indicator); }
@@ -1419,8 +1492,8 @@ export class Editor {
   /** ショートカットキーを処理する。@param event キー入力 @returns なし */
   private keyboard(event: KeyboardEvent): void {
     if (this.worldActive) return;
-    if(this.floorplan.buildingReview&&!document.querySelector('dialog[open]')){if(event.key==='Escape'){event.preventDefault();this.floorplan.cancelBuildingReview();}else if(event.metaKey||event.ctrlKey||event.key==='Delete'||event.key==='Backspace')event.preventDefault();return;}
-    if (document.querySelector('dialog[open]')) { if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'a' && !this.textFocused()) event.preventDefault(); return; }
+    if(this.floorplan.buildingReview&&!document.querySelector('dialog[open]:not(.embedded-panel)')){if(event.key==='Escape'){event.preventDefault();this.floorplan.cancelBuildingReview();}else if(event.metaKey||event.ctrlKey||event.key==='Delete'||event.key==='Backspace')event.preventDefault();return;}
+    if (document.querySelector('dialog[open]:not(.embedded-panel)')) { if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'a' && !this.textFocused()) event.preventDefault(); return; }
     if (event.metaKey || event.ctrlKey) {
       const key = event.key.toLowerCase(); if ((key === 'c' || key === 'v') && this.textFocused()) return; const action = key === 'n' ? 'new' : key === 'o' ? 'open' : key === 's' ? event.shiftKey ? 'save-as' : 'save' : key === 'e' && event.shiftKey ? 'export' : key === 'z' ? event.shiftKey ? 'redo' : 'undo' : key === 'a' ? 'select-all' : key === 'c' ? 'copy' : key === 'v' ? 'paste' : undefined;
       if (action) { event.preventDefault(); this.menuAction(action); return; }

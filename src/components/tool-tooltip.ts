@@ -1,10 +1,14 @@
 /** パレットの名称を即時表示し、離れた時にフェードアウトする吹き出し。 */
 export class ToolTooltip {
+  private static instance: ToolTooltip | undefined;
   private bubble = document.createElement('div');
   private owner: HTMLButtonElement | null = null;
 
+  /** 画面内の各ツールで使う共通の吹き出しを返す。@param なし @returns 吹き出し制御 */
+  static shared(): ToolTooltip { return this.instance ??= new ToolTooltip(); }
+
   /** 画面最前面の吹き出しと終了イベントを用意する。@param なし @returns 吹き出し制御 */
-  constructor() {
+  private constructor() {
     this.bubble.id = 'tool-tooltip'; this.bubble.className = 'tool-tooltip'; this.bubble.setAttribute('role', 'tooltip'); this.bubble.setAttribute('aria-hidden', 'true');
     document.body.append(this.bubble);
     document.addEventListener('scroll', this.hide.bind(this), true);

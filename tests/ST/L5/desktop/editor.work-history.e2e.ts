@@ -30,6 +30,13 @@ test('UndoとRedoはワールドと地域をまたぎ保存時点に戻る', /**
     await enterRegionFromWorld(page);
     await page.getByRole('button', { name: '水域', exact: true }).click();
     await page.locator('#map-canvas').click({ position: await canvasPoint(page, { x: 1.5, y: 1.5 }) });
+    await page.locator('[data-action=world-back]').click();
+    await expect(canvas).toBeVisible();
+    await enterRegionFromWorld(page);
+    await page.locator('#map-tools [data-tool=select]').click();
+    await selectFacility(page, facility);
+    await expect(page.locator('#selection-actions [data-action=floorplan]')).toBeEnabled();
+    await expect(page.locator('.plan-validation[data-state=checking]')).toHaveCount(0);
     await page.locator('#undo').click();
     await expect(page.locator('#map-tools')).toBeVisible();
     const undoAt = performance.now();

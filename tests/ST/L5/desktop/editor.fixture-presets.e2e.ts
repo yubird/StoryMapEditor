@@ -58,9 +58,9 @@ async function desktopWorkflow(): Promise<void> {
   for (const [key, value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
   const application: ElectronApplication = await _electron.launch({ executablePath: resolve('release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor'), env });
   try {
-    const page = await application.firstWindow(); await expect(page.locator('.shell .header').getByRole('button', { name: '建具設定' })).toBeDisabled(); await application.evaluate(chooseWork, path); await application.evaluate(openWork);
+    const page = await application.firstWindow(); await expect(page.locator('.extension-panel-rail').getByRole('button', { name: '建具設定' })).toBeDisabled(); await application.evaluate(chooseWork, path); await application.evaluate(openWork);
     await expect(page.getByLabel('ワールド表示キャンバス')).toBeVisible({ timeout: 30000 });
-    await page.locator('.world-header').getByRole('button', { name: '建具設定' }).click(); const dialog = page.getByRole('dialog', { name: '建具設定' });
+    await page.locator('.extension-panel-rail').getByRole('button', { name: '建具設定' }).click(); const dialog = page.getByRole('dialog', { name: '建具設定' });
     await expect(dialog.getByRole('button', { name: '標準的な木戸', exact: true })).toBeVisible();
     await expect(dialog.locator('svg.fixture-preset-preview rect').nth(1)).toHaveAttribute('width', '120'); await expect(dialog.locator('svg.fixture-preset-preview text')).toHaveText(['天井', '床']);
     await dialog.getByRole('button', { name: '追加する' }).click(); await dialog.getByRole('button', { name: '開口部を設ける' }).click();
@@ -68,7 +68,7 @@ async function desktopWorkflow(): Promise<void> {
     await dialog.getByRole('button', { name: '木板を削除', exact: true }).click(); await expect(dialog.locator('svg.fixture-preset-preview image')).toHaveCount(0);
     await dialog.getByRole('button', { name: 'キャンセル', exact: true }).click(); await dialog.getByRole('button', { name: 'キャンセル', exact: true }).click();
     const before = await readFile(path);
-    await page.locator('.world-header').getByRole('button', { name: '建具設定' }).click();
+    await page.locator('.extension-panel-rail').getByRole('button', { name: '建具設定' }).click();
     await dialog.getByRole('button', { name: '追加する' }).click();
     await dialog.getByLabel('プリセット名').fill('作業中の木戸');
     await dialog.getByRole('button', { name: '開口部を設ける' }).click();
@@ -95,7 +95,7 @@ async function desktopWorkflow(): Promise<void> {
     }
     await open.click();
     await expect(page.locator('#map-canvas')).toBeVisible({ timeout: 30000 });
-    await page.locator('.shell .header').getByRole('button', { name: '建具設定' }).click(); await expect(dialog).toBeVisible();
+    await page.locator('.extension-panel-rail').getByRole('button', { name: '建具設定' }).click(); await expect(dialog).toBeVisible();
     await expect(dialog.getByRole('button', { name: '作業中の木戸', exact: true })).toBeVisible();
     await dialog.getByRole('button', { name: 'キャンセル', exact: true }).click();
     await page.locator('.shell .header [data-action=save]').click();
@@ -137,18 +137,31 @@ async function desktopFixtureSelection(): Promise<void> {
 }
 test('配布アプリで窓をShift複数選択する', desktopFixtureSelection);
 
-/** 閲覧用ヘッダーから共有設定を開き、参照操作だけが可能なことを確認する。@param page 画面 @param header ヘッダーのセレクター @param initialTab 初期表示するパレット @returns 完了 */
-async function expectReadOnlySettings(page: Page, header: string, initialTab: string): Promise<void> {
-  const toolbar = page.locator(header);
+/** 閲覧用の右端ボタン列から共有設定を開き、参照操作だけが可能なことを確認する。@param page 画面 @param initialTab 初期表示するパレット @returns 完了 */
+async function expectReadOnlySettings(page: Page, initialTab: string): Promise<void> {
+  const toolbar = page.locator('.extension-panel-rail');
   await toolbar.getByRole('button', { name: 'カラーパレット', exact: true }).click();
   const palette = page.locator('.palette-editor');
   await expect(palette.getByRole('tab', { name: initialTab, exact: true })).toHaveAttribute('aria-selected', 'true');
-  for (const [name, color] of [['ワールド', '#86ab70'], ['地域', '#7faac4'], ['間取り', '#99704e']]) {
-    await palette.getByRole('tab', { name, exact: true }).click();
-    await expect(palette.getByText(color, { exact: true })).toBeVisible();
-    await expect(palette.locator('input, [data-palette-remove], [data-palette-move]')).toHaveCount(0);
+  for (const [tab, name, color] of [['ワールド', '標準色', '#86ab70'], ['地域', '水色', '#7faac4'], ['間取り', '家具色', '#99704e']]) {
+    await palette.getByRole('tab', { name: tab, exact: true }).click();
+    const row = palette.locator('.palette-row').last();
+    await expect(row.getByLabel(`色 ${name}`)).toBeVisible();
+    await expect(row.getByLabel(`色 ${name}`)).toHaveValue(color);
+    await expect(row.getByLabel(`色 ${name}`)).toBeDisabled();
+    await expect(row.getByLabel(`名称 ${name}`)).toHaveValue(name);
+    await expect(row.getByLabel(`名称 ${name}`)).toBeDisabled();
+    if (tab !== 'ワールド') {
+      await expect(row.locator('[data-palette-move=up]')).toBeDisabled();
+      await expect(row.locator('[data-palette-move=down]')).toBeDisabled();
+      await expect(row.locator('[data-palette-remove]')).toBeDisabled();
+    }
   }
-  await expect(palette.getByRole('button')).toHaveText(['閉じる']);
+  for (const name of ['色を追加', 'インポート', 'エクスポート', '確定']) {
+    const button = palette.getByRole('button', { name, exact: true });
+    await expect(button).toBeVisible();
+    await expect(button).toBeDisabled();
+  }
   await palette.getByRole('button', { name: '閉じる' }).click();
 
   await toolbar.getByRole('button', { name: '建具設定', exact: true }).click();
@@ -164,14 +177,18 @@ async function expectReadOnlySettings(page: Page, header: string, initialTab: st
 
   await toolbar.getByRole('button', { name: 'シナリオ構成', exact: true }).click();
   const scenario = page.getByRole('dialog', { name: 'シナリオ構成' });
-  await expect(scenario.getByRole('listitem')).toHaveText(['章（整数・必須）', '話（整数・任意）']);
-  await expect(scenario.locator('input, select')).toHaveCount(0);
-  await expect(scenario.getByRole('button')).toHaveText(['閉じる']);
+  await expect(scenario.getByLabel('第1層の名称')).toHaveValue('章');
+  await expect(scenario.getByLabel('第2層の名称')).toHaveValue('話');
+  await expect(scenario.getByLabel('第1層の型（変更不可）')).toHaveValue('整数');
+  await expect(scenario.getByLabel('第2層の型（変更不可）')).toHaveValue('整数');
+  await expect(scenario.getByLabel('第2層は任意入力')).toBeChecked();
+  for (const field of await scenario.locator('input:visible, select:visible').all()) await expect(field).toBeDisabled();
+  await expect(scenario.getByRole('button', { name: '確定' })).toBeDisabled();
   await scenario.getByRole('button', { name: '閉じる' }).click();
 }
 
 for (const standalone of [false, true]) {
-  test(`配布アプリの${standalone ? '独立ウィンドウ' : '通常ウィンドウ'}で閲覧専用の上部ボタンを使う`, /** 3画面の設定参照とコメントジャンプを確認する。@param なし @returns 完了 */ async () => {
+  test(`配布アプリの${standalone ? '独立ウィンドウ' : '通常ウィンドウ'}で閲覧専用の拡張パネルを使う`, /** 3画面の設定参照とコメントジャンプを確認する。@param なし @returns 完了 */ async () => {
     const { path, work } = await testWork(false), files = await work.copyFiles(), encoder = new TextEncoder();
     const world = JSON.parse(new TextDecoder().decode(files.get('world.json')));
     world.scenarioLayers[1].optional = true;
@@ -197,11 +214,10 @@ for (const standalone of [false, true]) {
       await application.evaluate(chooseWork, path);
       await page.locator('#empty-map').getByRole('button', { name: standalone ? '作品を開く' : '作品を閲覧専用で開く', exact: true }).click();
       await expect(page.locator('.world-view')).toHaveClass(/world-read-only/);
-      await expectReadOnlySettings(page, '.world-header', 'ワールド');
+      await expectReadOnlySettings(page, 'ワールド');
 
-      const opened = application.waitForEvent('window');
-      await page.locator('.world-header').getByRole('button', { name: 'コメント一覧', exact: true }).click();
-      const comments = await opened;
+      await page.getByRole('button', { name: 'コメント一覧', exact: true }).click();
+      const comments = page.locator('.comment-list');
       const rows = comments.locator('.comment-list-row');
       await expect(rows).toHaveCount(3);
       await expect(comments.locator('summary[draggable=true], .comment-list-row[draggable=true]')).toHaveCount(0);
@@ -217,10 +233,13 @@ for (const standalone of [false, true]) {
       ]) {
         await comments.locator(`[data-id="${id}"]`).getByRole('button', { name: '位置に移動' }).click();
         await expect(page.locator(tools)).toBeVisible();
-        await expectReadOnlySettings(page, '.shell .header', tab);
-        await page.locator('.shell .header').getByRole('button', { name: 'コメント一覧', exact: true }).click();
+        await expect(comments).toBeVisible();
+        await expectReadOnlySettings(page, tab);
+        await page.locator('.extension-panel-rail').getByRole('button', { name: 'コメント一覧', exact: true }).click();
         await expect(rows).toHaveCount(3);
       }
+      await comments.getByRole('button', { name: '閉じる', exact: true }).click();
+      await expect(comments).toBeHidden();
       expect(await readFile(path)).toEqual(original);
     } finally { await application.evaluate(quitWithoutSaving); await application.close(); }
   });
