@@ -7,8 +7,8 @@ export class InputDialog {
   private noteGenerator: ((values: Record<string, string>) => string) | null = null;
   /** 入力ダイアログを初期化する。@param なし @returns ダイアログ */
   constructor() { document.body.append(this.element); this.element.addEventListener('cancel', this.cancel.bind(this)); }
-  /** 入力項目を表示する。@param title 見出し @param fields 項目 @param note 補足 @param liveNote 入力に応じた説明 @param submitLabel 実行ボタンの表示文 @returns 確定値、キャンセルならnull */
-  open(title: string, fields: Field[], note = '', liveNote?: (values: Record<string, string>) => string, submitLabel = '確定'): Promise<Record<string, string> | null> {
+  /** 入力項目を表示する。@param title 見出し @param fields 項目 @param note 補足 @param liveNote 入力に応じた説明 @param submitLabel 実行ボタンの表示文 @param extraFields 機能固有の入力欄の生成処理 @returns 確定値、キャンセルならnull */
+  open(title: string, fields: Field[], note = '', liveNote?: (values: Record<string, string>) => string, submitLabel = '確定', extraFields?: () => HTMLElement): Promise<Record<string, string> | null> {
     this.noteGenerator = liveNote ?? null;
     this.element.replaceChildren(); const form = document.createElement('form'), heading = document.createElement('h2'); heading.textContent = title; form.append(heading);
     for (const field of fields) {
@@ -40,6 +40,7 @@ export class InputDialog {
         form.append(palette);
       }
     }
+    if (extraFields) form.append(extraFields());
     const help = document.createElement('p'); help.className = 'dialog-note'; help.textContent = note; form.append(help);
     const footer = document.createElement('div'); footer.className = 'dialog-actions';
     const cancel = document.createElement('button'); cancel.type = 'button'; cancel.textContent = 'キャンセル'; cancel.addEventListener('click', this.cancel.bind(this));

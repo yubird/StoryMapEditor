@@ -18,7 +18,7 @@ function configuration(): void {
   validateConfiguration('window', { sillHeightCm: 0, openingHeightCm: 30, treatment: 'opening' });
   validateConfiguration('door', { sillHeightCm: 0, openingHeightCm: 60, treatment: 'materials', segments: [{ materialId: 'wood', heightCm: 10 }, { materialId: 'open', heightCm: 50 }] });
   const invalid: Array<['door' | 'window', Configuration]> = [
-    ['window', { sillHeightCm: 80, openingHeightCm: 110, treatment: 'opening' }],
+    ['window', { sillHeightCm: 200, openingHeightCm: 30, treatment: 'opening' }],
     ['door', { sillHeightCm: 10, openingHeightCm: 60, treatment: 'opening' }],
     ['window', { sillHeightCm: 0, openingHeightCm: 50, treatment: 'materials', segments: [{ materialId: 'wood', heightCm: 20 }, { materialId: 'open', heightCm: 30 }] }],
     ['window', { sillHeightCm: 0, openingHeightCm: 60, treatment: 'materials', segments: [{ materialId: 'komai', heightCm: 30 }, { materialId: 'open', heightCm: 30 }] }],
@@ -119,10 +119,10 @@ function placedFixture(): void {
   const fixture: PresetFixture = { id: 'window', parentId: 'wall', kind: 'window', start: point, end: { ...point, SX: 2 }, configuration: defaults.windows[0].configuration, bodyState: 'open', shutters: true, shutterState: 'closed' };
   assert.deepEqual(parseFixtureSettings(fixture), { kind: 'window', configuration: defaults.windows[0].configuration, bodyState: 'open', shutters: true, shutterState: 'closed' });
   assert.equal(parseFixtureSettings({ ...fixture, shutters: false, shutterState: null }).shutterState, null);
-  const preset = structuredClone(defaults.windows[0]); preset.configuration = { sillHeightCm: 0, openingHeightCm: 30, treatment: 'opening' };
+  const preset = structuredClone(defaults.windows[0]); preset.configuration = { sillHeightCm: 190, openingHeightCm: 30, treatment: 'opening' };
   const result = applyPreset(fixture, 'window', preset); assert.equal(result.kind, 'window'); if (result.kind !== 'window') throw new Error('建具の種類が変わりました。');
   assert.equal(result.shutters, true); assert.equal(result.shutterState, 'closed'); assert.equal(result.bodyState, 'open'); assert.deepEqual(result.end, fixture.end);
-  preset.configuration.sillHeightCm = 10; assert.equal(result.configuration.sillHeightCm, 0); assert.equal(fixture.configuration.sillHeightCm, 80);
+  preset.configuration.sillHeightCm = 10; assert.equal(result.configuration.sillHeightCm, 190); assert.equal(fixture.configuration.sillHeightCm, 80);
   /** 種類違いの適用を試す。@param なし @returns なし */
   function mismatch(): void { applyPreset(fixture, 'door', defaults.doors[0]); }
   /** 雨戸なしに開状態を指定する。@param なし @returns なし */

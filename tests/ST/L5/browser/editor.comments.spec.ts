@@ -170,7 +170,15 @@ test('ワールドでScenarioとコメントを作成し保存して読み直す
   await clickWorld(page, 4, 5);
   await page.getByRole('dialog').getByLabel('章（整数）').fill('3');
   await page.getByRole('dialog').getByLabel('メモ').fill('一行目\n二行目');
-  await page.getByRole('dialog').getByLabel('ファイル名').fill('chapter/3.txt');
+  const editor = page.getByRole('dialog'), supplements = editor.getByRole('group', { name: '補足', exact: true });
+  await expect(supplements).toBeVisible();
+  const add = supplements.getByRole('button', { name: '補足を追加' });
+  for (const [index, value] of ['chapter/3.txt', '第12話でも言及', '削除する', '扉の近く', '人物の反応'].entries()) {
+    await add.click(); await editor.getByRole('textbox', { name: `補足 ${index + 1}`, exact: true }).fill(value);
+  }
+  await expect(add).toBeDisabled();
+  await editor.getByRole('button', { name: '補足 3を削除' }).click();
+  await expect(add).toBeEnabled();
   await page.getByRole('dialog').getByRole('button', { name: '確定' }).click();
   await page.getByRole('button', { name: '選択', exact: true }).click(); await clickWorld(page, 4, 5);
   await expect(page.locator('.world-selection')).toContainText('一行目');
@@ -185,11 +193,25 @@ test('ワールドでScenarioとコメントを作成し保存して読み直す
   await page.locator('.world-header [data-world-command=redo]').click();
   await clickWorld(page, 4, 5);
   await expect(page.locator('.world-selection')).toContainText('一行目');
+  const opened = page.waitForEvent('popup');
+  await page.locator('.world-header').getByRole('button', { name: 'コメント一覧', exact: true }).click();
+  const popup = await opened, chapter = popup.locator('summary').filter({ hasText: '章：3' });
+  await expect(chapter).toBeVisible();
+  await clickWorld(page, 4, 5);
+  await page.locator('.world-info [data-world-command=delete]').click();
+  await expect(chapter).toHaveCount(0);
+  await page.locator('.world-header [data-world-command=undo]').click();
+  await expect(chapter).toBeVisible();
+  await page.locator('.world-header [data-world-command=redo]').click();
+  await expect(chapter).toHaveCount(0);
+  await page.locator('.world-header [data-world-command=undo]').click();
+  await expect(chapter).toBeVisible();
+  await popup.close();
   const pending = page.waitForEvent('download'); await page.locator('.world-header').getByRole('button', { name: '保存', exact: true }).click();
   const saved = await pending, bytes = await readFile((await saved.path())!);
   const work = await WorkPackage.open(new Blob([new Uint8Array(bytes)]));
   expect(work.drawingBase().scenarioLayers).toEqual([{ name: '章', type: 'integer' }]);
-  expect(work.drawingBase().commentData.comments[0]).toMatchObject({ commentTarget: 'world', position: { X: 4, Y: 5, SX: 0, SY: 0 }, memo: '一行目\n二行目', fileName: 'chapter/3.txt' });
+  expect(work.drawingBase().commentData.comments[0]).toMatchObject({ commentTarget: 'world', position: { X: 4, Y: 5, SX: 0, SY: 0 }, memo: '一行目\n二行目', tags: ['chapter/3.txt', '第12話でも言及', '扉の近く', '人物の反応'] });
 });
 
 test('地域と間取りで初回シナリオ構成・コメント保存・一覧ジャンプを行う', /** 三モードの所属と保存往復を確認する。@param page 画面 @returns 完了 */ async ({ page }) => {

@@ -1,4 +1,4 @@
-status: ユーザー確認済みの現行v7.0作品パッケージ形式定義。
+status: Phase.18〜20のv7.0作品パッケージ形式定義。現行アプリは読み込みに対応する。
 purpose: 人が読む項目説明。JSON Schemaではない。ファイル構成はpackage.mdを参照。
 format: {formatVersion: 7, subsetVersion: 0}
 notation:

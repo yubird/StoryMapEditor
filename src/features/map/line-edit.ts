@@ -1,4 +1,5 @@
 import { shiftComments } from '../comments/grid.ts';
+import { pruneUnusedScenarioItems } from '../comments/model.ts';
 import { removeTunnelsInRange, shiftTunnels, tunnelIntersectsRange } from '../tunnel/grid.ts';
 import { trackOccupiesAxis, trackPath, cleanTrackConnections } from '../track/geometry.ts';
 import type { CellKey, MapDocument, GridPoint } from '../../models/map.ts';
@@ -30,7 +31,11 @@ export function deleteMapLines(doc: MapDocument, axis: 'x' | 'y', start: number,
   if (occupied && !removeContents) throw new Error('アセット・塗り・名称範囲があるため削除できません。対象を削除してから、もう一度試してください。');
   if (occupied && start !== 0 && end !== doc[field] - 1) throw new Error('内容を含む行・列の削除は、マップの端まで選択してください。');
   const next = structuredClone(doc);
-  if (removeContents && next.workComments) { const pointAxis = axis === 'x' ? 'X' : 'Y'; next.workComments.data.comments = next.workComments.data.comments.filter(/** 確認済みの削除範囲以外を残す。@param item コメント @returns 残すか */ item => item.commentTarget !== 'region' || item.regionId !== next.workComments!.regionId || item.position[pointAxis] < start || item.position[pointAxis] > end); }
+  if (removeContents && next.workComments) {
+    const { data, regionId } = next.workComments, pointAxis = axis === 'x' ? 'X' : 'Y';
+    const comments = data.comments.filter(/** 確認済みの削除範囲以外を残す。@param item コメント @returns 残すか */ item => item.commentTarget !== 'region' || item.regionId !== regionId || item.position[pointAxis] < start || item.position[pointAxis] > end);
+    if (comments.length < data.comments.length) { data.comments = comments; pruneUnusedScenarioItems(data); }
+  }
   shiftComments(next, undefined, axis, start, -count);
   /** 削除範囲の外のセルを移す。@param value 元セル @returns 移動後、範囲内ならnull。 */
   function moveCell(value: CellKey): CellKey | null { const p = cell(value); if (p[axis] >= low && p[axis] < high) return null; if (p[axis] >= high) p[axis] -= count * n; return key(p.x, p.y); }

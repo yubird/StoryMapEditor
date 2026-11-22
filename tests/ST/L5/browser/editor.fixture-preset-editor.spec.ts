@@ -59,6 +59,33 @@ async function editorTest({ page }: { page: Page }): Promise<void> {
 }
 test('建具プリセット編集は保存失敗後も入力を保持する', editorTest);
 
+test('窓の開口を数値入力とドラッグで天井まで設定できる', /** 窓の上端220cmと数値の境界を確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
+  await openEditor(page);
+  const dialog = page.getByRole('dialog', { name: '建具設定' });
+  await dialog.getByRole('tab', { name: '窓' }).click();
+  await dialog.getByRole('button', { name: '追加する' }).click();
+  await dialog.getByRole('textbox', { name: 'プリセット名' }).fill('通気窓');
+  await dialog.getByRole('button', { name: '開口部を設ける' }).click();
+  const height = dialog.getByLabel('開口高さ（cm）'), sill = dialog.getByLabel('開口下端（cm）');
+  await height.fill('30'); await height.blur();
+  await sill.fill('190'); await sill.blur();
+  const top = dialog.locator('[data-handle=top]');
+  await expect(top).toHaveAttribute('y', '-4');
+  await sill.fill('200'); await sill.blur();
+  await expect(dialog.getByRole('status')).toContainText('開口部の高さが不正');
+  await expect(sill).toHaveValue('190');
+  await sill.fill('180'); await sill.blur();
+  const bounds = (await top.boundingBox())!;
+  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2 - 10 * bounds.height / 8);
+  await page.mouse.up();
+  await expect(height).toHaveValue('40');
+  await expect(top).toHaveAttribute('y', '-4');
+  await dialog.getByRole('button', { name: '保存', exact: true }).click();
+  await expect(dialog.getByRole('button', { name: '通気窓', exact: true })).toBeVisible();
+});
+
 /** 一覧の追加・編集・並べ替え・削除をキャンセルした場合に保存しないことを確認する。@param context テスト環境 @returns なし */
 async function cancelChanges({ page }: { page: Page }): Promise<void> {
   await openEditor(page); const dialog = page.getByRole('dialog', { name: '建具設定' });

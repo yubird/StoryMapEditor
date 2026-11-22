@@ -8,8 +8,8 @@ function object(value: unknown): Record<string, unknown> {
   return value as Record<string, unknown>;
 }
 
-/** 保存した建具設定を検証し、独立した編集用データにする。@param kind 戸または窓 @param value 保存値 @returns 検証済み設定 */
-export function parseConfiguration(kind: FixtureKind, value: unknown): Configuration {
+/** 保存した建具設定を検証し、独立した編集用データにする。@param kind 戸または窓 @param value 保存値 @param windowTopLimit 保存形式に応じた窓上端の上限 @returns 検証済み設定 */
+export function parseConfiguration(kind: FixtureKind, value: unknown, windowTopLimit?: number): Configuration {
   const raw = object(value);
   if (typeof raw.sillHeightCm !== 'number' || typeof raw.openingHeightCm !== 'number') throw new Error('開口部の高さが不正です。');
   let config: Configuration;
@@ -24,11 +24,11 @@ export function parseConfiguration(kind: FixtureKind, value: unknown): Configura
     });
     config = { sillHeightCm: raw.sillHeightCm, openingHeightCm: raw.openingHeightCm, treatment: 'materials', segments };
   } else throw new Error('開口部の処理が不正です。');
-  validateConfiguration(kind, config); return config;
+  validateConfiguration(kind, config, windowTopLimit); return config;
 }
 
-/** 保存したユーザープリセットを検証し、アプリの標準設定と結合する。@param value 保存値 @returns 標準設定を含む一覧 */
-export function parsePresets(value: unknown): PresetCollection {
+/** 保存したユーザープリセットを検証し、アプリの標準設定と結合する。@param value 保存値 @param windowTopLimit 保存形式に応じた窓上端の上限 @returns 標準設定を含む一覧 */
+export function parsePresets(value: unknown, windowTopLimit?: number): PresetCollection {
   const raw = object(value), defaults = defaultPresets(), ids = new Set<string>();
   /** 一種類の一覧を検証する。@param list 保存一覧 @param kind 建具種類 @param initial 固定初期値 @returns 検証済み一覧 */
   function parseList(list: unknown, kind: FixtureKind, initial: Preset): Preset[] {
@@ -38,7 +38,7 @@ export function parsePresets(value: unknown): PresetCollection {
       const item = object(value);
       if (typeof item.id !== 'string' || !UUID.test(item.id) || ids.has(item.id) || typeof item.name !== 'string') throw new Error('建具プリセットのIDまたは名称が不正です。');
       validatePresetName(item.name, names);
-      const preset = { id: item.id, name: item.name, configuration: parseConfiguration(kind, item.configuration) };
+      const preset = { id: item.id, name: item.name, configuration: parseConfiguration(kind, item.configuration, windowTopLimit) };
       ids.add(item.id); names.push(item.name); result.push(preset);
     }
     return result;

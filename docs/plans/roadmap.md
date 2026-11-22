@@ -16,7 +16,7 @@ Phase.19から申し送る。Phase.20以降に実施し、具体的な時期は�
 
 ## 完了した計画への案内
 
-Phase.8〜20は完了済み。計画・判断経緯・実績は履歴、現在の操作・制約は正式仕様を参照する。
+Phase.8〜21は完了済み。計画・判断経緯・実績は履歴、現在の操作・制約は正式仕様を参照する。
 
 | 完了した計画・概要 | 計画・実績の履歴 | 対応する現行仕様 |
 | --- | --- | --- |
@@ -34,6 +34,7 @@ Phase.8〜20は完了済み。計画・判断経緯・実績は履歴、現在�
 | Phase.18：建具プリセット | [開発記録](../history/roadmap.md#phase18建具プリセット)・[移行記録](../history/data-migration.md#phase18建具プリセット形式への移行) | [建具](../specs/L5/editor.fixtures.md)・[保存形式](../specs/L1/io.package-file.md#smepkg-内部ファイル目録) |
 | Phase.19：作業領域、モードをまたぐ編集・保存とUndo／Redo、閲覧専用の見直し | [開発記録](../history/roadmap.md#phase19編集状態保存履歴の見直し) | [編集と履歴](../specs/L5/editor.world.md#モードの移動と保存)・[作業領域](../specs/L2/io.workspace.md#作品の作業領域と読み込み)・[閲覧専用](../specs/L4/ui.read-only.md#閲覧専用の表示) |
 | Phase.20：仕様とテストのレイヤー別整理 | [計画・照合・検証の記録](../history/roadmap.md#phase20-テスト実装とドキュメント整理) | [正式仕様の索引](../specs/README.md)・[仕様とテストの運用](../test-and-specification.md) |
+| Phase.21：コメント一覧・補足・窓の開口上端を改善 | [計画・判断・実績](../history/roadmap.md#phase21-コメント一覧と補足の改善) | [コメント](../specs/L5/editor.comments.md#コメントとシナリオ構成)・[保存形式と移行](../specs/L1/io.package-file.md#コメントの保存と移行)・[建具](../specs/L5/editor.fixtures.md#開口と素材の編集) |
 
 ## 将来の検討項目（実施Phase未定）
 

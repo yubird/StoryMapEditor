@@ -1,5 +1,3 @@
-import { PackageZip } from '../features/persistence/package-zip.ts';
-import { readPackageFormat } from '../features/persistence/package-format.ts';
 import { WorkPackage } from '../features/persistence/work-package.ts';
 
 type Load = (file: Blob, readOnly?: boolean, nativePath?: string, fileName?: string) => Promise<void>;
@@ -73,10 +71,5 @@ export function decodeBinary(value: string | Uint8Array): Uint8Array<ArrayBuffer
 
 /** 対応する作品形式か確認して作品を開く。@param file 作品ファイル @returns 検証済みの作品 */
 export async function readProject(file: Blob): Promise<WorkPackage> {
-  const zip = await PackageZip.open(file);
-  const manifest = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await zip.read('manifest.json')));
-  const format = readPackageFormat(manifest?.fileInfo?.format);
-  if (format.formatVersion > 7) throw new Error(`対応していないデータフォーマット v${format.formatVersion}.${format.subsetVersion} です。対応する新しいStoryMapEditorへ更新してください。`);
-  if (format.formatVersion !== 7 || format.subsetVersion !== 0) throw new Error(`対応していないデータフォーマット v${format.formatVersion}.${format.subsetVersion} です。v7.0の作品を開いてください。`);
   return WorkPackage.open(file);
 }
