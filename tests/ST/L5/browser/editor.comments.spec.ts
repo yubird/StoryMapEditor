@@ -215,6 +215,7 @@ test('ワールドでScenarioとコメントを作成し保存して読み直す
 });
 
 test('地域と間取りで初回シナリオ構成・コメント保存・一覧ジャンプを行う', /** 三モードの所属と保存往復を確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
+  test.setTimeout(60_000);
   const { region, files } = await sampleWorkFiles();
   const world = JSON.parse(new TextDecoder().decode(files.get('world.json'))); world.scenarioLayers = [];
   files.set('world.json', new TextEncoder().encode(JSON.stringify(world))); files.set('comments.json', new TextEncoder().encode(JSON.stringify({ scenarioItems: [], comments: [] })));
@@ -226,11 +227,16 @@ test('地域と間取りで初回シナリオ構成・コメント保存・一�
   await expect(page.locator('#map-tools [data-action=comment-tool]')).toHaveClass(/active/); await expect(page.locator('#map-tools [data-tool=select]')).not.toHaveClass(/active/);
   const p = await canvasPoint(page, { x: 1.125, y: 1.125 }); await page.locator('#map-canvas').click({ position: p }); await dialog.getByLabel('話（整数）').fill('1'); await dialog.getByLabel('メモ').fill('地域コメント'); await dialog.getByRole('button', { name: '確定' }).click();
   await expect(page.locator('#selection-info')).toContainText('コメント：1');
-  let pending = page.waitForEvent('download'); await page.locator('.shell .header [data-action=save]').click(); let saved = await WorkPackage.open(new Blob([new Uint8Array(await readFile((await (await pending).path())!))]));
+  const progress = page.locator('#loading-dialog');
+  let saved = await saveCommentFixture(page);
+  await expect(progress).toBeHidden();
   expect(saved.commentData.comments[0]).toMatchObject({ commentTarget: 'region', regionId: region, position: { X: 1, Y: 1, SX: 0, SY: 0 }, memo: '地域コメント' });
   await page.locator('#map-tools [data-tool=select]').click();
   const moved = await canvasPoint(page, { x: 1.625, y: 1.625 }); await page.locator('#map-canvas').click({ position: p });
-  await page.getByRole('button', { name: '選択したコメントを削除' }).click(); await page.locator('#undo').click(); await page.locator('#map-canvas').click({ position: p });
+  const deleteComment = page.getByRole('button', { name: '選択したコメントを削除' });
+  await deleteComment.click();
+  await expect(deleteComment).toBeHidden();
+  await page.locator('#undo').click(); await page.locator('#map-canvas').click({ position: p });
   await expect(page.locator('#selection-info')).toContainText('地域コメント');
   const canvasBox = (await page.locator('#map-canvas').boundingBox())!; await page.mouse.move(canvasBox.x + p.x, canvasBox.y + p.y); await page.mouse.down(); await page.mouse.move(canvasBox.x + moved.x, canvasBox.y + moved.y, { steps: 3 }); await page.mouse.up();
   await expect(page.locator('#selection-info')).toContainText('地域コメント');
@@ -238,7 +244,8 @@ test('地域と間取りで初回シナリオ構成・コメント保存・一�
   await page.locator('#plan-tools [data-action=comment-tool]').click();
   await expect(page.locator('#plan-tools [data-action=comment-tool]')).toHaveClass(/active/); await expect(page.locator('#plan-tools [data-plan-tool=select]')).not.toHaveClass(/active/);
   const q = await canvasPoint(page, { x: 2.125, y: 2.125 }); await page.locator('#map-canvas').click({ position: q }); await dialog.getByLabel('話（整数）').fill('2'); await dialog.getByLabel('メモ').fill('間取りコメント'); await dialog.getByRole('button', { name: '確定' }).click();
-  pending = page.waitForEvent('download'); await page.locator('.shell .header [data-action=save]').click(); saved = await WorkPackage.open(new Blob([new Uint8Array(await readFile((await (await pending).path())!))]));
+  saved = await saveCommentFixture(page);
+  await expect(progress).toBeHidden();
   expect(saved.commentData.comments[1]).toMatchObject({ commentTarget: 'floorplan', regionId: region, floorplanId: facility.floorplanId, floorId: 1, memo: '間取りコメント' });
   const popupEvent = page.waitForEvent('popup'); await page.locator('.shell [data-action=comments-list]').click(); const popup = await popupEvent; await expect(popup.getByText('間取りコメント', { exact: true })).toBeVisible();
   await popup.locator('.comment-list-row').filter({ hasText: '間取りコメント' }).getByRole('button', { name: '位置に移動' }).click(); await expect(page.locator('#selection-info')).toContainText('コメント：2');

@@ -12,7 +12,7 @@ import { packageFixture } from '../../../helpers/package.ts';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { WorkPackage } from '../../../../src/features/persistence/work-package.ts';
-import { OKAYAMA_FIXTURE, approveOpen, approveSave, rejectSaveDialog, invokeMenu, replayNativeHistory, savedNativeDocument, menuStatus, buildingMenuState, quitApp, installRasterCounter, nativeRasterCount, resetNativeView, workRegionStore, viewerMenu, focusPage } from '../../../helpers/desktop-editor.ts';
+import { OKAYAMA_FIXTURE, approveOpen, approveSave, rejectSaveDialog, invokeMenu, waitForNativeMenu, replayNativeHistory, savedNativeDocument, menuStatus, buildingMenuState, quitApp, installRasterCounter, nativeRasterCount, resetNativeView, workRegionStore, viewerMenu, focusPage } from '../../../helpers/desktop-editor.ts';
 
 test('パッケージ版で地域を作成して作品へ保存する', /** 実アプリの地域作成と保存を確認する。@param なし @returns 完了 */ async () => {
   const env: Record<string, string> = {}; for (const [key, value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
@@ -116,8 +116,13 @@ test('パッケージ版でワールドを作成して表示する', /** 出力�
 
 /** ネイティブ保存をキャンセルする。@param electron Electron API @returns なし */
 function cancelSave({ dialog }: typeof import('electron')): void {
+  const tracked = dialog as typeof dialog & { saveCancelled: boolean };
+  tracked.saveCancelled = false;
   /** 保存キャンセル結果を返す。@param なし @returns キャンセル */
-  async function cancelled(): Promise<Electron.SaveDialogReturnValue> { return { canceled: true, filePath: '' }; }
+  async function cancelled(): Promise<Electron.SaveDialogReturnValue> {
+    tracked.saveCancelled = true;
+    return { canceled: true, filePath: '' };
+  }
   dialog.showSaveDialog = cancelled;
 }
 
@@ -252,17 +257,35 @@ async function nativeInteractionParity(): Promise<void> {
     await page.locator('#file').setInputFiles({name:'dummy.smepkg',mimeType:'application/x-smepkg',buffer:encodeFixture(JSON.stringify(doc))});
     await expect(page.locator('#status')).toContainText('読み込みました');
     await enterRegionFromWorld(page);
+    await focusPage(application, page);
     await application.evaluate(approveSave,path);
     await page.locator('#stage').evaluate(resetNativeView,VIEW_MARGIN);
-    /** 分割セル座標で実ウィンドウをドラッグする。@param a 始点 @param b 終点 @returns 完了 */
-    async function dragNative(a:number[],b:number[]):Promise<void> { await page.locator('#stage').evaluate(resetNativeView,VIEW_MARGIN); const box=(await page.locator('#map-canvas').boundingBox())!; await page.mouse.move(box.x+32+a[0]*8,box.y+32+a[1]*8);await page.mouse.down();await page.mouse.move(box.x+32+b[0]*8,box.y+32+b[1]*8,{steps:8});await page.mouse.up(); }
+    /** 分割セル座標で実ウィンドウをドラッグする。@param a 始点 @param b 終点 @param confirmRegionPoint 地域の座標表示で終点への到達を待つか @returns 完了 */
+    async function dragNative(a: number[], b: number[], confirmRegionPoint = false): Promise<void> {
+      await page.locator('#stage').evaluate(resetNativeView, VIEW_MARGIN);
+      const box = (await page.locator('#map-canvas').boundingBox())!;
+      const start = await canvasPoint(page, { x: a[0] / doc.division, y: a[1] / doc.division });
+      const end = await canvasPoint(page, { x: b[0] / doc.division, y: b[1] / doc.division });
+      await page.mouse.move(box.x + start.x, box.y + start.y);
+      await page.mouse.down();
+      try {
+        await page.mouse.move(box.x + end.x, box.y + end.y, { steps: 8 });
+        if (confirmRegionPoint) {
+          const target = point(Math.floor(b[0]), Math.floor(b[1]), doc.division);
+          await expect(page.locator('#coordinates')).toContainText(`X=${target.X} SX=${target.SX} Y=${target.Y} SY=${target.SY}`);
+        }
+      } finally {
+        await page.mouse.up();
+      }
+    }
     /** 分割セル中央を実ウィンドウでクリックする。@param x 横 @param y 縦 @param shift 消去 @returns 完了 */
     async function clickNative(x:number,y:number,shift=false):Promise<void>{await page.locator('#stage').evaluate(resetNativeView,VIEW_MARGIN);await page.locator('#map-canvas').click({position:{x:32+(x+.5)*8,y:32+(y+.5)*8},modifiers:shift?['Shift']:[]});}
     /** ネイティブ保存後のダミー文書を読む。@param なし @returns 文書 */
     async function snapshot():Promise<typeof doc>{return savedNativeDocument(application,path);}
     await clickNative(10,10);
     await dragNative([12,12],[16,16]); expect((await snapshot()).facilities[0].cells).toHaveLength(81);
-    await dragNative([10,10],[14,10]); const moved = (await snapshot()).facilities[0]; expect(moved.origin.SX).toBe(0);expect(moved.origin.X).toBe(3);
+    await dragNative([10.5, 10.5], [14.5, 10.5], true);
+    const moved = (await snapshot()).facilities[0]; expect(moved.origin.SX).toBe(0);expect(moved.origin.X).toBe(3);
     await replayNativeHistory(application,page,'undo'); expect((await snapshot()).facilities[0].origin.X).toBe(2);
     await replayNativeHistory(application,page,'redo'); expect((await snapshot()).facilities[0].origin.X).toBe(3);
     await clickNative(14,10); await page.getByRole('button',{name:'ブラシで形状を変更',exact:true}).click();
@@ -364,6 +387,11 @@ async function nativePackageOpen(): Promise<void> {
   const application = await _electron.launch({ executablePath: 'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor', env });
   try {
     const page = await application.firstWindow(); await page.locator('#file').setInputFiles(path);
+    /** 保存メニューが使えるようになってから一度だけ実行する。@param mode 保存方法 @returns 起動完了 */
+    async function invokeSave(mode: 'save' | 'save-as'): Promise<void> {
+      await waitForNativeMenu(application, mode);
+      await application.evaluate(invokeMenu, mode);
+    }
     await expect(page.locator('#status')).toContainText('作品を読み込みました'); await enterRegionFromWorld(page); await expect(page.locator('#map-name')).toContainText(doc.name);
     await application.evaluate(rejectSaveDialog);
     await selectFacility(page, facility); await enterFloorplan(page); await expect(page.locator('#map-name')).toContainText(facility.name);
@@ -375,22 +403,30 @@ async function nativePackageOpen(): Promise<void> {
     expect(await readFile(path)).toEqual(Buffer.from(original));
     await selectFacility(page, facility); await enterFloorplan(page); await expect(page.locator('#map-name')).toContainText(facility.name);
     await page.locator('[data-action=map-back]').click(); await expect(page.locator('#map-tools')).toBeVisible();
-    await application.evaluate(invokeMenu, 'save'); await expect(page.locator('#status')).toHaveText('保存ファイルを書き出しました。');
+    await invokeSave('save'); await expect(page.locator('#status')).toHaveText('保存ファイルを書き出しました。');
     const stored = await workRegionStore(new Blob([await readFile(path)])), saved = parseMapModel(JSON.stringify(joinPackage(await stored.allDocuments())));
     expect(packageFloorplanIds(stored.region)).toEqual(ids); expect(saved.facilities[0].floorplan!.site.length).toBeGreaterThan(facility.floorplan!.site.length); expect(saved.facilities[1].floorplan!.objects[0].name).toBe('棚');
     await selectFacility(page, facility); await enterFloorplan(page);
     await page.getByRole('button', { name: '敷地を塗る', exact: true }).click(); await page.locator('#map-canvas').click({ position: await canvasPoint(page, { x: 3.5, y: 1.5 }) });
-    const beforeFailure = await readFile(path); await application.evaluate(approvePackageSave, join(directory, 'missing', 'failure.smepkg')); await application.evaluate(invokeMenu, 'save-as');
+    const beforeFailure = await readFile(path); await application.evaluate(approvePackageSave, join(directory, 'missing', 'failure.smepkg')); await invokeSave('save-as');
     await expect(page.locator('#toast')).toContainText('ENOENT'); await expect(page.locator('#loading-dialog')).toBeHidden(); await expect(page.locator('#plan-tools')).toBeVisible(); await expect(page.locator('#undo')).toBeEnabled(); expect(await readFile(path)).toEqual(beforeFailure);
     await page.evaluate(/** 次回保存で保存先の選択を必要にする。@param なし @returns 完了 */ async () => { await window.desktop!.setProjectFile(null); }); await application.evaluate(cancelSave);
-    await application.evaluate(invokeMenu, 'save-as'); await expect(page.locator('#loading-dialog')).toBeHidden(); await expect(page.locator('#plan-tools')).toBeVisible(); await expect(page.locator('#undo')).toBeEnabled();
+    await invokeSave('save-as');
+    await expect.poll(
+      /** 保存ダイアログが実際に取り消されたか調べる。@param なし @returns 取消済みか */
+      () => application.evaluate(
+        /** ダイアログの取消結果を読む。@param electron Electron API @returns 取消済みか */
+        ({ dialog }) => (dialog as typeof dialog & { saveCancelled: boolean }).saveCancelled
+      )
+    ).toBe(true);
+    await expect(page.locator('#loading-dialog')).toBeHidden(); await expect(page.locator('#plan-tools')).toBeVisible(); await expect(page.locator('#undo')).toBeEnabled();
     const copied = join(directory, 'copy.smepkg'); await application.evaluate(approvePackageSave, copied);
-    await application.evaluate(invokeMenu, 'save-as'); await expect(page.locator('#status')).toHaveText('保存ファイルを書き出しました。');
+    await invokeSave('save-as'); await expect(page.locator('#status')).toHaveText('保存ファイルを書き出しました。');
     await page.locator('[data-action=map-back]').click(); await expect(page.locator('#map-tools')).toBeVisible();
     await expect(page.locator('#status')).toHaveText('保存ファイルを書き出しました。');
     const copyStore = await workRegionStore(new Blob([await readFile(copied)])); expect(packageFloorplanIds(copyStore.region)).toEqual(ids);
     const copyDoc = parseMapModel(JSON.stringify(joinPackage(await copyStore.allDocuments()))); expect(copyDoc.facilities[0].floorplan!.site.length).toBeGreaterThan(saved.facilities[0].floorplan!.site.length);
-    const another = join(directory, 'save-as.smepkg'); await application.evaluate(approvePackageSave, another); await application.evaluate(invokeMenu, 'save-as');
+    const another = join(directory, 'save-as.smepkg'); await application.evaluate(approvePackageSave, another); await invokeSave('save-as');
     /** 別名保存したファイルの書き込み完了を待つ。@param なし @returns 完了したか */
     async function savedAsReady(): Promise<boolean> { try { await workRegionStore(new Blob([await readFile(another)])); return true; } catch { return false; } }
     await expect.poll(savedAsReady).toBe(true); await expect(page.locator('#status')).toHaveText('保存ファイルを書き出しました。');
@@ -398,13 +434,13 @@ async function nativePackageOpen(): Promise<void> {
     expect(parseMapModel(JSON.stringify(joinPackage(await anotherStore.allDocuments())))).toEqual(copyDoc);
     await page.locator('#file').setInputFiles(another); await expect(page.locator('#status')).toHaveText('作品を読み込みました。'); await enterRegionFromWorld(page); await selectFacility(page, doc.facilities[1]); await enterFloorplan(page); await expect(page.locator('#map-name')).toContainText('第二施設');
     await page.locator('[data-action=map-back]').click(); await expect(page.locator('#map-tools')).toBeVisible(); await selectFacility(page, doc.facilities[1]);
-    await page.getByRole('button', { name: '選択した対象を削除', exact: true }).click(); await application.evaluate(rejectSaveDialog); await application.evaluate(invokeMenu, 'save');
+    await page.getByRole('button', { name: '選択した対象を削除', exact: true }).click(); await application.evaluate(rejectSaveDialog); await invokeSave('save');
     /** 保存済みファイルの間取り数を取得する。@param なし @returns 間取り数、処理中なら負数 */
     async function savedPlanCount(): Promise<number> { try { return packageFloorplanIds((await workRegionStore(new Blob([await readFile(another)]))).region).size; } catch { return -1; } }
     await expect.poll(savedPlanCount).toBe(1); await expect(page.locator('#loading-dialog')).toBeHidden();
     await application.evaluate(invokeMenu, 'undo');
     await expect(page.locator('#redo')).toBeEnabled();
-    await application.evaluate(invokeMenu, 'save'); await expect.poll(savedPlanCount).toBe(2);
+    await invokeSave('save'); await expect.poll(savedPlanCount).toBe(2);
     const restoredStore = await workRegionStore(new Blob([await readFile(another)])), restored = parseMapModel(JSON.stringify(joinPackage(await restoredStore.allDocuments())));
     expect(restored.facilities[1].floorplan).toEqual(copyDoc.facilities[1].floorplan);
   } finally { await application.evaluate(quitApp); await application.close(); }

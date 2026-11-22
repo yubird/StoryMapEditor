@@ -4,7 +4,9 @@
 
 今後の性能計測で生成するデータ・画像などは一時成果物としてリポジトリの `output/` に置き、不要になれば削除する。利用者のセーブを使う計測は必要なときに対象ファイルを受け取って行う。過去の計測生データ・画像と計測用スクリプトは削除済み。
 
-Phase.8とPhase.9のデータ移行は[移行資料](data-migration.md)に記録する。Phase.10のセーブデータ形式・読み込み改善とPhase.11の閲覧専用表示・計測・コピーとPhase.12の軌道表現、Phase.13のメニュー改善とPhase.14の保存形式の互換性と変換の実装実績は[開発フェーズ記録](roadmap.md)に記録する。Phase.8〜21は完了済み。[Phase.21のコメント一覧と補足の改善](roadmap.md#phase21-コメント一覧と補足の改善)を参照する。[Phase.20のテスト実装とドキュメント整理](roadmap.md#phase20-テスト実装とドキュメント整理)を参照する。[Phase.19の編集状態・保存・履歴の見直し](roadmap.md#phase19編集状態保存履歴の見直し)を参照する。Phase.18の建具プリセットは[開発記録](roadmap.md#phase18建具プリセット)・[移行記録](data-migration.md#phase18建具プリセット形式への移行)を参照する。Phase.15の隧道と通行可能域、Phase.16のファイル関連付けの実績も[開発フェーズ記録](roadmap.md)を参照する。Phase.17の開発は[開発フェーズ記録](roadmap.md#phase17ワールドモードとコメント)、Step 7の地域移植は[移行記録](data-migration.md#phase17-step-7既存地域の作品への移植)を参照する。
+Phase.8とPhase.9のデータ移行は[移行資料](data-migration.md)に記録する。Phase.10のセーブデータ形式・読み込み改善とPhase.11の閲覧専用表示・計測・コピーとPhase.12の軌道表現、Phase.13のメニュー改善とPhase.14の保存形式の互換性と変換の実装実績は[開発フェーズ記録](roadmap.md)に記録する。Phase.8〜22は完了済み。[Phase.22のテストの外部ブラウザ依存](roadmap.md#phase22-テストの外部ブラウザ依存)を参照する。[Phase.21のコメント一覧と補足の改善](roadmap.md#phase21-コメント一覧と補足の改善)を参照する。[Phase.20のテスト実装とドキュメント整理](roadmap.md#phase20-テスト実装とドキュメント整理)を参照する。[Phase.19の編集状態・保存・履歴の見直し](roadmap.md#phase19編集状態保存履歴の見直し)を参照する。Phase.18の建具プリセットは[開発記録](roadmap.md#phase18建具プリセット)・[移行記録](data-migration.md#phase18建具プリセット形式への移行)を参照する。Phase.15の隧道と通行可能域、Phase.16のファイル関連付けの実績も[開発フェーズ記録](roadmap.md)を参照する。Phase.17の開発は[開発フェーズ記録](roadmap.md#phase17ワールドモードとコメント)、Step 7の地域移植は[移行記録](data-migration.md#phase17-step-7既存地域の作品への移植)を参照する。
+
+[Phase.20以降への申し送りの取り下げ](roadmap.md#phase20以降への申し送りの取り下げ)に、テスト実行環境の追加整理を取り下げた経緯を記録する。
 
 [文書全体の入口](../README.md)
 

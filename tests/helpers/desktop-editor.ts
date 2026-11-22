@@ -38,6 +38,18 @@ export function invokeMenu({ Menu, BrowserWindow }: typeof import('electron'), i
   window.focus(); item.click(undefined, window, undefined);
 }
 
+/** Electron側にメニューの有効状態が反映されるまで待つ。@param application アプリ @param id メニューID @returns 完了 */
+export async function waitForNativeMenu(application: ElectronApplication, id: string): Promise<void> {
+  await expect.poll(
+    /** メインプロセスのメニュー状態を読む。@param なし @returns 操作できるか */
+    () => application.evaluate(
+      /** 対象メニューの有効状態を返す。@param electron Electron API @param menuId メニューID @returns 有効か */
+      ({ Menu }, menuId) => !!Menu.getApplicationMenu()?.getMenuItemById(menuId)?.enabled,
+      id
+    )
+  ).toBe(true);
+}
+
 /** ネイティブ履歴を実行して画面の操作が再開できるまで待つ。@param application アプリ @param page 編集画面 @param direction 履歴の方向 @returns 完了 */
 export async function replayNativeHistory(application: ElectronApplication, page: import('@playwright/test').Page, direction: 'undo' | 'redo'): Promise<void> {
   const shell = page.locator('.shell');
@@ -59,7 +71,7 @@ export async function replayNativeHistory(application: ElectronApplication, page
 export async function savedNativeDocument(application:ElectronApplication,path:string,mode='save'):Promise<import('../../src/models/map.ts').MapDocument>{
  let previous:bigint|undefined;try{previous=(await stat(path,{bigint:true})).mtimeNs;}catch{}
  let result:import('../../src/models/map.ts').MapDocument|null=null;
- await expect.poll(/** 非同期のメニュー状態反映を待つ。@param なし @returns 保存操作が有効か */ async () => application.evaluate(/** 保存メニューの状態を取得する。@param electron Electron API @param id メニューID @returns 有効か */ ({Menu},id) => !!Menu.getApplicationMenu()?.getMenuItemById(id)?.enabled,mode)).toBe(true);
+ await waitForNativeMenu(application, mode);
  await application.evaluate(invokeMenu,mode);
  /** 更新と圧縮書込の完了を確認する。@param なし @returns 読込完了か */
  async function written():Promise<boolean>{try{if((await stat(path,{bigint:true})).mtimeNs===previous)return false;result=JSON.parse(decodeFixture(await readFile(path)).toString());return true;}catch{return false;}}

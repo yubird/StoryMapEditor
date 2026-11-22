@@ -14,7 +14,16 @@ async function nativeBuildingReviewWorkflow():Promise<void>{
 /** 選択ツールを長押しして構造モードを選ぶ。@param page 画面 @returns 完了 */
 async function mode(page:Page):Promise<void>{await openModes(page);await page.getByRole('menuitem',{name:'構造を選択',exact:true}).click();}
 /** 選択モードのメニューを長押しで開く。@param page 画面 @returns 完了 */
-async function openModes(page:Page):Promise<void>{await focusPage(application,page);const button=page.locator('#plan-tools [data-plan-tool=select]');await button.click({delay:600});await expect(page.getByRole('menu',{name:'選択モード'})).toBeVisible();}
+async function openModes(page: Page): Promise<void> {
+  await focusPage(application, page);
+  await page.locator('#plan-tools [data-plan-tool=select]').hover();
+  await page.mouse.down();
+  try {
+    await expect(page.getByRole('menu', { name: '選択モード' })).toBeVisible();
+  } finally {
+    await page.mouse.up();
+  }
+}
 /** 分割座標をクリックする。@param page 画面 @param x 列 @param y 行 @returns 完了 */
 async function click(page:Page,x:number,y:number):Promise<void>{await page.locator('#map-canvas').click({position:await canvasPoint(page,{x:x/4,y:y/4})});}
 /** 選択構造をドラッグする。@param page 画面 @param a 始点 @param b 終点 @returns 完了 */
