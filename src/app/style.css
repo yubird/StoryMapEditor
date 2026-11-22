@@ -303,12 +303,25 @@ body.standalone-viewer .world-view.world-read-only .world-header [data-world-com
 .world-comment-preview { display: block; }
 .world-comment-preview-line { display: block; min-height: 1lh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .comment-list { padding: 20px; overflow:auto; height:100vh; }
-.comment-list details { margin: 10px 0 10px 16px; }
-.comment-list summary { font-size: 14px; }
-.comment-list-row { display:flex; align-items: flex-start; gap:8px; padding:8px 0; }
+.comment-list [role=tree] { overflow-anchor: none; }
+.comment-list details { margin: 8px 0; }
+.comment-list details > details { margin-left: 16px; }
+.comment-list summary { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 8px; border-radius:6px; font-size:14px; font-weight:600; cursor:pointer; }
+.comment-list summary::-webkit-details-marker { display:none; }
+.comment-list summary::after { content:''; flex:none; width:8px; height:8px; margin-right:4px; border:solid currentColor; border-width:0 1px 1px 0; transform:translateY(-2px) rotate(45deg); }
+.comment-list details[open] > summary::after { transform:translateY(2px) rotate(225deg); }
+.comment-list-row { display:flex; align-items:flex-start; gap:8px; margin-left:16px; padding:6px 8px; border-radius:6px; }
+.comment-list summary:hover, .comment-list-row:hover { background:rgb(255 255 255 / 8%); }
+.comment-list .comment-list-drag-source { opacity:.45; background:transparent; }
+.comment-list-drop-gap { margin:4px 0; border:1px dashed #9dbfa8; border-radius:6px; background:rgb(157 191 168 / 9%); }
+.comment-list details > .comment-list-drop-gap { margin-left:16px; }
 .comment-list-row .comment-list-memo { flex:1; min-width:0; text-align:left; }
 .comment-list-text { display:block; white-space:pre-wrap; overflow-wrap:anywhere; }
 .comment-list-text.comment-list-preview { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.comment-list-file { display:block; border-top:1px solid #738577; margin-top:8px; padding-top:8px; white-space:pre-wrap; overflow-wrap:anywhere; }
-.comment-list-file[hidden] { display:none; }
+.comment-list-tags { display:flex; flex-wrap:wrap; gap:4px 6px; border-top:1px solid #738577; margin-top:8px; padding-top:8px; }
+.comment-list-tags[hidden] { display:none; }
+.comment-list-tag { min-width:0; max-width:100%; padding:2px 6px; border:1px solid #738577; border-radius:4px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .comment-list-row .comment-list-jump { flex:0 0 36px; width:36px; }
+.comment-tag-fields { min-width:0; margin:0; padding:8px; border:1px solid #626b65; border-radius:6px; }
+.comment-tag-field { display:flex; gap:6px; margin-bottom:6px; }
+.comment-tag-field input { flex:1; min-width:0; }

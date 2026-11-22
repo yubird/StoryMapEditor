@@ -1,6 +1,6 @@
 import { groupTools } from '../../components/tool-groups.ts';
-import { commentPreviewElement, retainCommentOrder, trimScenarioItems } from '../../features/comments/editing.ts';
-import { editComment, type WorkComment } from '../../features/comments/model.ts';
+import { applyComment, commentPreviewElement, retainCommentOrder, trimScenarioItems } from '../../features/comments/editing.ts';
+import { pruneUnusedScenarioItems, type WorkComment } from '../../features/comments/model.ts';
 import { commentDialog } from '../../features/comments/dialog.ts';
 import { scenarioDialog, showScenario } from '../../features/comments/scenario-dialog.ts';
 import { decorateHeaderTools, decorateToolPalette } from '../../components/tool-icons.ts';
@@ -482,12 +482,8 @@ export class WorldEditor {
     if (!layers.length) { await this.configureScenario(); if (!this.state.scenarioLayers.length) return; return this.editWorldComment(original, at); }
     try {
       const input = await commentDialog(this.dialog, layers, data, original); if (!input) return;
-      const { path: parsed, ...text } = input;
-      const before = structuredClone(this.state); let parent: string | null = null;
-      for (const value of parsed) { let found = data.scenarioItems.find(/** 同じ親と値の項目を探す。@param entry 項目 @returns 一致するか */ entry => entry.parentId === parent && entry.value === value); if (!found) { found = { id: crypto.randomUUID(), parentId: parent, value, order: data.scenarioItems.filter(/** 兄弟項目を数える。@param entry 項目 @returns 同じ親か */ entry => entry.parentId === parent).length }; data.scenarioItems.push(found); } parent = found.id; }
-      const timestamp = new Date().toISOString();
-      if (original) Object.assign(original, editComment(original, parent!, text.memo, text.fileName, timestamp));
-      else data.comments.push({ commentId: crypto.randomUUID(), commentTarget: 'world', position: point(at!.x, at!.y, 1), scenarioItemId: parent!, order: data.comments.filter(/** 同じ項目のコメントを数える。@param entry コメント @returns 同じ項目か */ entry => entry.scenarioItemId === parent).length, ...text, createdTimestamp: timestamp, updatedTimestamp: timestamp });
+      const before = structuredClone(this.state);
+      applyComment(data, input, original ?? { commentTarget: 'world', position: point(at!.x, at!.y, 1) }, original);
       this.commit(before);
     } catch (error) { this.notify(error instanceof Error ? error.message : 'コメントを作成できません。'); }
   }
@@ -529,6 +525,7 @@ export class WorldEditor {
     } else if (this.selectedLandmark) this.state.landmarks = this.state.landmarks.filter(/** 選択中の目印を除く。@param item 目印 @returns 残すか */ item => item.id !== this.selectedLandmark);
     else if (this.selectedLabel) doc.labels = doc.labels.filter(/** 選択中を除く。@param item 名称範囲 @returns 残すか */ item => item.id !== this.selectedLabel);
     else if (this.selectedCell) { const at = key(this.selectedCell.x, this.selectedCell.y); delete doc.paint[at]; invalidateMapCell(doc, at); }
+    if (this.state.commentData.comments.length < before.commentData.comments.length) pruneUnusedScenarioItems(this.state.commentData);
     this.selectedLandmark = null; this.selectedLabel = null; this.selectedCell = null; this.commit(before);
   }
   /** 拡張数と必要な広域承認を入力する。@param edge 拡張辺 @returns 完了 */

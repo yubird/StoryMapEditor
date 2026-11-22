@@ -2,7 +2,7 @@ import { createPackageZip, PackageZip } from './package-zip.ts';
 import { readPackageFormat } from './package-format.ts';
 import { parseWorldRegions, type WorldRegion } from '../world/regions.ts';
 import { worldCreationError } from '../world/model.ts';
-import { parseCommentData, type CommentData, type ScenarioLayer } from '../comments/model.ts';
+import { parseCommentData, pruneUnusedScenarioItems, type CommentData, type ScenarioLayer } from '../comments/model.ts';
 import type { WorldState } from '../world/editing.ts';
 import { defaultPalettes } from '../palette/palette.ts';
 import { validateWorldPalette } from '../world/palette.ts';
@@ -19,7 +19,7 @@ import { PackageStore } from './package-store.ts';
 import { encodePackageFiles, packageMapDocument } from './package-file.ts';
 import type { MapDocument } from '../../models/map.ts';
 import { parsePresets, serializePresets } from '../fixture-presets/persistence.ts';
-import type { PresetCollection } from '../fixture-presets/model.ts';
+import { LEGACY_WINDOW_TOP_LIMIT_CM, type PresetCollection } from '../fixture-presets/model.ts';
 import { serializeFixtureFloorplan } from '../fixture-presets/serialization.ts';
 
 export type WorkRegionUpdate = {
@@ -32,8 +32,16 @@ export type WorkRegionUpdate = {
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const decoder = new TextDecoder('utf-8', { fatal: true });
-/** 開発中の作品パッケージが読み書きする形式番号。 */
-export const WORK_FORMAT = { formatVersion: 7, subsetVersion: 0 } as const;
+/** 作品パッケージの書き出し形式番号。 */
+export const WORK_FORMAT = { formatVersion: 7, subsetVersion: 1 } as const;
+
+/** 作品の受理範囲を検証する。@param value マニフェストの形式番号 @returns 受理したサブセット番号 */
+export function requireWorkSubset(value: unknown): 0 | 1 {
+  const format = readPackageFormat(value), label = `v${format.formatVersion}.${format.subsetVersion}`;
+  if (format.formatVersion === WORK_FORMAT.formatVersion && (format.subsetVersion === 0 || format.subsetVersion === WORK_FORMAT.subsetVersion)) return format.subsetVersion;
+  const guidance = format.formatVersion >= WORK_FORMAT.formatVersion ? '対応する新しいStoryMapEditorへ更新してください。' : 'v7.0またはv7.1の作品を開いてください。';
+  throw new Error(`対応していない作品の保存形式 ${label} です。${guidance}`);
+}
 
 /** ワールドの任意表示位置を検証する。@param value 保存値 @returns 有効な表示位置または未設定 */
 function worldViewport(value: unknown): import('../../models/map.ts').MapViewport | undefined {
@@ -56,12 +64,14 @@ export async function encodeNewWork(state: WorldState, savedTimestamp: string): 
   if (error) throw new Error(error);
   const palette = validateWorldPalette(state.palette);
   parseLandmarks(state.landmarks, info.cols, info.rows, new Set(palette.map(/** 色IDを取り出す。@param entry 色 @returns ID */ entry => entry.id)));
+  const commentData = { ...state.commentData };
+  pruneUnusedScenarioItems(commentData);
   const drawing = state.drawing, documents: Record<string, unknown> = {
     'manifest.json': { fileInfo: { format: { ...WORK_FORMAT }, savedTimestamp }, regions: [] },
     'world.json': { worldInfo: info, ...(state.viewport === undefined ? {} : { viewport: worldViewport(state.viewport) }), drawingData: { paint: drawing.paint, labels: drawing.labels, regionPoints: [], landmarks: state.landmarks }, scenarioLayers: state.scenarioLayers, indexes: { furnitureNames: {} } },
     'palettes.json': { world: state.palette, ...defaultPalettes() },
     'fixture-presets.json': { doors: [], windows: [] },
-    'comments.json': state.commentData
+    'comments.json': commentData
   };
   const files = new Map<string, Uint8Array<ArrayBuffer>>(), encoder = new TextEncoder();
   for (const [path, value] of Object.entries(documents)) files.set(path, encoder.encode(JSON.stringify(value)));
@@ -101,14 +111,18 @@ export class WorkPackage {
   readonly landmarks: WorldLandmark[];
   readonly commentData: CommentData;
   readonly fixturePresets: PresetCollection;
-  /** 目録と作品を保持する。@param zip 保存元 @param world ワールドJSON @param regions 地域ポイント @param floorplans 地域ごとの間取りID @param palette ワールド用パレット @param landmarks 目印 @param commentData コメント @param fixturePresets v7.0の共有プリセット @returns なし */
-  private constructor(zip: PackageZip, world: Record<string, unknown>, regions: WorldRegion[], floorplans: ReadonlyMap<string, readonly string[]>, palette: PaletteColor[], landmarks: WorldLandmark[], commentData: CommentData, fixturePresets: PresetCollection) { this.commentData = commentData; this.zip = zip; this.world = world; this.regions = regions; this.floorplans = floorplans; this.palette = palette; this.landmarks = landmarks; this.fixturePresets = fixturePresets; }
+  readonly subsetVersion: 0 | 1;
+  private readonly removedUnusedScenarioItems: boolean;
+  /** 目録と作品を保持する。@param zip 保存元 @param world ワールドJSON @param regions 地域ポイント @param floorplans 地域ごとの間取りID @param palette ワールド用パレット @param landmarks 目印 @param commentData コメント @param fixturePresets 共有プリセット @param subsetVersion 読み込んだサブセット番号 @returns なし */
+  private constructor(zip: PackageZip, world: Record<string, unknown>, regions: WorldRegion[], floorplans: ReadonlyMap<string, readonly string[]>, palette: PaletteColor[], landmarks: WorldLandmark[], commentData: CommentData, fixturePresets: PresetCollection, subsetVersion: 0 | 1) {
+    this.removedUnusedScenarioItems = pruneUnusedScenarioItems(commentData);
+    this.commentData = commentData; this.zip = zip; this.world = world; this.regions = regions; this.floorplans = floorplans; this.palette = palette; this.landmarks = landmarks; this.fixturePresets = fixturePresets; this.subsetVersion = subsetVersion;
+  }
 
   /** 作品の構造と目録・地域ポイントの対応を検証する。@param file パッケージ @returns 未展開の地域を保持する作品 */
   static async open(file: Blob): Promise<WorkPackage> {
     const zip = await PackageZip.open(file), manifest = object(await readJson(zip, 'manifest.json')), fileInfo = object(manifest.fileInfo);
-    const format = readPackageFormat(fileInfo.format), timestamp = fileInfo.savedTimestamp;
-    if (format.formatVersion !== 7 || format.subsetVersion !== 0) throw new Error('対応していない作品の保存形式です。');
+    const subset = requireWorkSubset(fileInfo.format), timestamp = fileInfo.savedTimestamp;
     if (typeof timestamp !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(timestamp) || !Number.isFinite(Date.parse(timestamp)) || new Date(timestamp).toISOString() !== timestamp.replace(/Z$/, timestamp.includes('.') ? 'Z' : '.000Z')) throw new Error('作品の保存日時が不正です。');
     if (!Array.isArray(manifest.regions)) throw new Error('地域目録が不正です。');
     const expected = new Set(['manifest.json', 'world.json', 'palettes.json', 'comments.json']), floorplans = new Map<string, readonly string[]>(), planIds = new Set<string>();
@@ -140,9 +154,9 @@ export class WorkPackage {
     workPalette(palettes.map); workPalette(palettes.floorplan);
     const landmarks = parseLandmarks(drawing.landmarks, info.cols, info.rows, colors);
     const comments = object(await readJson(zip, 'comments.json'));
-    const parsed = parseCommentData(world.scenarioLayers, comments, floorplans, info.cols, info.rows);
-    const fixturePresets = parsePresets(await readJson(zip, 'fixture-presets.json'));
-    return new WorkPackage(zip, world, regions, floorplans, palette, landmarks, parsed.data, fixturePresets);
+    const parsed = parseCommentData(world.scenarioLayers, comments, floorplans, info.cols, info.rows, subset === 0);
+    const fixturePresets = parsePresets(await readJson(zip, 'fixture-presets.json'), subset === 0 ? LEGACY_WINDOW_TOP_LIMIT_CM : undefined);
+    return new WorkPackage(zip, world, regions, floorplans, palette, landmarks, parsed.data, fixturePresets, subset);
   }
 
   /** 目録にある地域ファイルを展開する。@param id 地域ID @returns 地域JSONのバイト列 */
@@ -159,9 +173,9 @@ export class WorkPackage {
     return { map: workPalette(palettes.map), floorplan: workPalette(palettes.floorplan) };
   }
 
-  /** v7.0作品の共有プリセットを検証して置き換えた新しいパッケージを作る。@param presets 保存する一覧 @returns 元ファイルを変更しない作品 */
+  /** 共有プリセットを検証して置き換えた新しいパッケージを作る。@param presets 保存する一覧 @returns 元ファイルを変更しない作品 */
   async replaceFixturePresets(presets: PresetCollection): Promise<Blob> {
-    const validated = serializePresets(presets), files = await this.copyFiles();
+    const validated = serializePresets(presets), files = await this.copyFilesForSave();
     files.set('fixture-presets.json', new TextEncoder().encode(JSON.stringify(validated)));
     const blob = await createPackageZip(files); await WorkPackage.open(blob); return blob;
   }
@@ -277,6 +291,18 @@ export class WorkPackage {
     return files;
   }
 
+  /** 読み込み時の形式移行と空の構成の整理を保存用のコピーに反映する。@param なし @returns 保存用ファイル一覧 */
+  private async copyFilesForSave(): Promise<Map<string, Uint8Array<ArrayBuffer>>> {
+    const files = await this.copyFiles(), encoder = new TextEncoder();
+    if (this.subsetVersion === 0) {
+      const manifest = object(JSON.parse(decoder.decode(files.get('manifest.json')!)));
+      object(manifest.fileInfo).format = { ...WORK_FORMAT };
+      files.set('manifest.json', encoder.encode(JSON.stringify(manifest)));
+    }
+    if (this.subsetVersion === 0 || this.removedUnusedScenarioItems) files.set('comments.json', encoder.encode(JSON.stringify(this.commentData)));
+    return files;
+  }
+
   /** 編集した地域と間取りを作品へ書き戻す。@param id 地域ID @param doc 編集文書 @param ids 施設と間取りの対応 @param sources 未展開間取りの保存元 @param thumbnail 地域と同寸法のPNG @param savedTimestamp 保存日時 @param state 新規地域を含むワールド状態 @param removedFloorplan 削除色のID @returns 検証済み作品 */
   async encodeRegion(id: string, doc: MapDocument, ids: ReadonlyMap<string, string>, sources: ReadonlyMap<string, PackageStore>, thumbnail: Uint8Array<ArrayBuffer>, savedTimestamp: string, state?: WorldState, removedFloorplan: ReadonlySet<string> = new Set()): Promise<Blob> {
     return this.encodeRegions([{ id, doc, ids, sources, thumbnail }], savedTimestamp, removedFloorplan, state);
@@ -287,7 +313,7 @@ export class WorkPackage {
     let files: Map<string, Uint8Array<ArrayBuffer>> | undefined;
     const changed = new Set<string>();
     for await (const update of updates) {
-      files ??= await this.copyFiles();
+      files ??= await this.copyFilesForSave();
       await this.writeRegionFiles(files, update, savedTimestamp, removedFloorplan, state);
       changed.add(update.id);
     }
@@ -304,8 +330,7 @@ export class WorkPackage {
     const entry = regions.find(/** 目録の更新対象を探す。@param region 地域目録 @returns 一致ならtrue */ (region) => region.regionId === id);
     const previous = (entry?.floorplans ?? []) as string[];
     if (!entry && (!state || !uuid.test(id) || !state.regions.some(/** 追加対象を探す。@param region 地域ポイント @returns 一致するか */ region => region.id === id))) throw new Error('指定された地域がありません。');
-    const comments = object(JSON.parse(decoder.decode(files.get('comments.json')!)));
-    if (!Array.isArray(comments.comments)) throw new Error('コメント一覧が不正です。');
+    const comments = JSON.parse(decoder.decode(files.get('comments.json')!)) as CommentData;
     if (doc.workComments) { if (doc.workComments.regionId !== id) throw new Error('コメントの地域が一致しません。'); Object.assign(comments, structuredClone(doc.workComments.data)); }
     const palettes = object(JSON.parse(decoder.decode(files.get('palettes.json')!)));
     for (const scope of ['map', 'floorplan'] as const) {
@@ -334,6 +359,7 @@ export class WorkPackage {
     object(manifest.fileInfo).savedTimestamp = savedTimestamp; object(manifest.fileInfo).format = { ...WORK_FORMAT };
     const world = object(JSON.parse(decoder.decode(files.get('world.json')!))), names = object(object(world.indexes).furnitureNames), newNames = object(regionManifest.furnitureNames);
     if (doc.workComments) world.scenarioLayers = structuredClone(doc.workComments.layers);
+    pruneUnusedScenarioItems(comments);
     files.set('comments.json', encoder.encode(JSON.stringify(comments)));
     for (const plan of previous) delete names[plan];
     for (const plan of plans) names[plan] = newNames[plan];
@@ -351,17 +377,16 @@ export class WorkPackage {
   async encodeWorld(state: WorldState, savedTimestamp: string, archived: ReadonlyMap<string, WorkPackage> = new Map()): Promise<Blob> {
     const expected = new Set(state.regions.map(/** 地域IDを取り出す。@param region 地域ポイント @returns ID */ region => region.id));
     for (const id of expected) if (!this.floorplans.has(id) && !archived.has(id)) throw new Error('地域の保存元がありません。');
-    const files = await this.copyFiles(), encoder = new TextEncoder();
+    const files = await this.copyFilesForSave(), encoder = new TextEncoder();
     const manifest = object(JSON.parse(decoder.decode(files.get('manifest.json')!))), info = object(manifest.fileInfo);
     info.savedTimestamp = savedTimestamp; info.format = { ...WORK_FORMAT };
     const world = structuredClone(this.world), drawing = object(world.drawingData), palettes = object(JSON.parse(decoder.decode(files.get('palettes.json')!)));
     const index = object(object(world.indexes).furnitureNames), entries: { regionId: string; floorplans: readonly string[] }[] = [];
-    const comments = structuredClone(state.commentData) as unknown as Record<string, unknown>;
-    if (!Array.isArray(comments.comments)) throw new Error('コメント一覧が不正です。');
+    const comments = structuredClone(state.commentData);
     let commentsChanged = JSON.stringify(comments) !== JSON.stringify(this.commentData);
     for (const [id, plans] of this.floorplans) if (!expected.has(id)) {
       commentsChanged = true;
-      comments.comments = (comments.comments as unknown[]).filter(/** 削除対象以外のコメントを残す。@param raw コメント @returns 残すか */ raw => object(raw).regionId !== id);
+      comments.comments = comments.comments.filter(/** 削除対象以外のコメントを残す。@param comment コメント @returns 残すか */ comment => comment.regionId !== id);
       files.delete(`regions/${id}/region.json`); files.delete(`regions/${id}/thumbnail.png`);
       for (const plan of plans) { files.delete(`regions/${id}/floorplans/${plan}.json`); delete index[plan]; }
     }
@@ -373,17 +398,15 @@ export class WorkPackage {
         files.set(`regions/${id}/region.json`, await origin.regionBytes(id)); files.set(thumbnailPath, await origin.zip.read(thumbnailPath));
         const oldNames = object(object(origin.world.indexes).furnitureNames);
         for (const plan of plans) { files.set(`regions/${id}/floorplans/${plan}.json`, await origin.floorplanBytes(id, plan)); index[plan] = oldNames[plan]; }
-        const oldComments = object(await readJson(origin.zip, 'comments.json'));
-        if (!Array.isArray(oldComments.comments)) throw new Error('コメント一覧が不正です。');
-        const existingIds = new Set((comments.comments as unknown[]).map(/** 現在のコメントIDを取得する。@param raw コメント @returns ID */ raw => object(raw).commentId));
-        (comments.comments as unknown[]).push(...oldComments.comments.filter(/** 未復元の地域コメントを探す。@param raw コメント @returns 復元が必要か */ raw => object(raw).regionId === id && !existingIds.has(object(raw).commentId)));
+        const existingIds = new Set(comments.comments.map(/** 現在のコメントIDを取得する。@param comment コメント @returns ID */ comment => comment.commentId));
+        comments.comments.push(...origin.commentData.comments.filter(/** 未復元の地域コメントを探す。@param comment コメント @returns 復元が必要か */ comment => comment.regionId === id && !existingIds.has(comment.commentId)));
       }
       entries.push({ regionId: id, floorplans: plans });
       const region = state.regions.find(/** 対象地域を探す。@param entry 地域 @returns 一致するか */ entry => entry.id === id);
       if (region?.name !== undefined) { const data = object(JSON.parse(decoder.decode(files.get(`regions/${id}/region.json`)!))); object(data.mapInfo).name = region.name; files.set(`regions/${id}/region.json`, encoder.encode(JSON.stringify(data))); }
     }
     manifest.regions = entries;
-    if (commentsChanged) files.set('comments.json', encoder.encode(JSON.stringify(comments)));
+    if (pruneUnusedScenarioItems(comments) || commentsChanged) files.set('comments.json', encoder.encode(JSON.stringify(comments)));
     world.worldInfo = state.info; world.scenarioLayers = state.scenarioLayers; if (state.viewport === undefined) delete world.viewport; else world.viewport = worldViewport(state.viewport);
     delete drawing.trackLines; delete drawing.tunnels; Object.assign(drawing, { paint: state.drawing.paint, labels: state.drawing.labels, regionPoints: state.regions.map(savedRegionPoint), landmarks: state.landmarks });
     palettes.world = state.palette;

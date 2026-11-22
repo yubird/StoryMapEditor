@@ -37,10 +37,13 @@ export function defaultPresets(): PresetCollection {
   };
 }
 
-/** 開口と素材の組み合わせが建具種類の制約に合うか検証する。@param kind 戸または窓 @param config 設定 @returns なし */
-export function validateConfiguration(kind: FixtureKind, config: Configuration): void {
+export const FIXTURE_CEILING_HEIGHT_CM = 220;
+export const LEGACY_WINDOW_TOP_LIMIT_CM = 180;
+
+/** 開口と素材の組み合わせが建具種類の制約に合うか検証する。@param kind 戸または窓 @param config 設定 @param windowTopLimit 保存形式に応じた窓上端の上限 @returns なし */
+export function validateConfiguration(kind: FixtureKind, config: Configuration, windowTopLimit = FIXTURE_CEILING_HEIGHT_CM): void {
   const { sillHeightCm: sill, openingHeightCm: height } = config;
-  if (!Number.isInteger(sill) || !Number.isInteger(height) || sill < 0 || sill % 10 || height % 10 || height < (kind === 'door' ? 60 : 30) || (kind === 'door' && sill !== 0) || sill + height > (kind === 'door' ? 220 : 180)) throw new Error('開口部の高さが不正です。');
+  if (!Number.isInteger(sill) || !Number.isInteger(height) || sill < 0 || sill % 10 || height % 10 || height < (kind === 'door' ? 60 : 30) || (kind === 'door' && sill !== 0) || sill + height > (kind === 'door' ? FIXTURE_CEILING_HEIGHT_CM : windowTopLimit)) throw new Error('開口部の高さが不正です。');
   if (config.treatment === 'opening') { if ('segments' in config) throw new Error('素材なしの開口に素材は指定できません。'); return; }
   if (config.treatment !== 'materials' || !Array.isArray(config.segments) || config.segments.length < 1 || config.segments.length > 3 || (config.segments.length > 1 && height < config.segments.length * 30)) throw new Error('素材の分割数が不正です。');
   let total = 0;

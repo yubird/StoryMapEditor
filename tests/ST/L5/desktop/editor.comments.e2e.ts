@@ -1,3 +1,4 @@
+import { writeFile } from 'node:fs/promises';
 import { selectFacility, enterFloorplan, enterRegionFromWorld, canvasPoint } from '../../../helpers/canvas.ts';
 import { encodeFixture } from '../../../helpers/package-codec.ts';
 import { test, expect, _electron } from '@playwright/test';
@@ -80,10 +81,9 @@ test('階段撤去で上階とコメントが消えUndo／Redoで一覧も追従
   } finally { await application.evaluate(quitApp); await application.close(); }
 });
 
-test('製品版のコメント一覧子ウィンドウを開いて更新する', /** ネイティブ子ウィンドウと作品間の通信を確認する。@param なし @returns 完了 */ async ({}, testInfo) => {
+test('製品版のコメント一覧子ウィンドウを開いて更新する', /** ネイティブ子ウィンドウと作品間の通信を確認する。@param fixtures 未使用のテスト環境 @param testInfo テストの実行情報 @returns 完了 */ async ({}, testInfo) => {
   testInfo.setTimeout(60000);
   const env: Record<string, string> = {}; for (const [key, value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
-  console.log('[コメント一覧診断] アプリを起動');
   const application = await _electron.launch({ executablePath: 'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor', env, timeout: 15000 });
   let stage = '作品とコメントの作成';
   try {
@@ -111,11 +111,11 @@ test('製品版のコメント一覧子ウィンドウを開いて更新する',
     await expect(worldUndo).toBeEnabled();
     await worldRedo.click();
     await expect(worldRedo).toBeDisabled();
-    stage = '編集画面へのフォーカスと一覧表示'; console.log(`[コメント一覧診断] ${stage}`);
+    stage = '編集画面へのフォーカスと一覧表示';
     await focusPage(application, page); const childEvent = application.waitForEvent('window', { timeout: 10000 }); await application.evaluate(invokeMenu, 'comments-list'); const child = await childEvent;
-    stage = '一覧表示とジャンプ'; console.log(`[コメント一覧診断] ${stage}`);
+    stage = '一覧表示とジャンプ';
     await expect(child.getByText('実アプリのコメント', { exact: true })).toBeVisible(); await child.getByRole('button', { name: '位置に移動' }).click(); await expect(page.locator('.world-selection')).toContainText('コメント：1');
-    stage = '一覧の移動と編集画面との位置関係'; console.log(`[コメント一覧診断] ${stage}`);
+    stage = '一覧の移動と編集画面との位置関係';
     const windowState = await application.evaluate(/** 一覧を表示可能な別位置へ移動し親子関係を調べる。@param electron Electron API @returns ウィンドウと表示先の状態 */ ({ BrowserWindow, screen }) => {
       const list = BrowserWindow.getAllWindows().find(/** コメント一覧を探す。@param item ウィンドウ @returns 一覧か */ item => item.webContents.getURL().includes('comments='))!, editor = BrowserWindow.getAllWindows().find(/** 編集画面を探す。@param item ウィンドウ @returns 編集画面か */ item => item !== list)!;
       const displays = screen.getAllDisplays(), current = screen.getDisplayMatching(editor.getBounds()), target = displays.find(/** 他のディスプレイを選ぶ。@param display 画面 @returns 別の画面か */ display => display.id !== current.id) ?? current;
@@ -125,16 +125,16 @@ test('製品版のコメント一覧子ウィンドウを開いて更新する',
     expect(listBounds.visible).toBe(true); if (windowState.separateDisplay) expect(listBounds.display).toBe(windowState.target);
     await application.evaluate(/** 編集画面を移動する。@param electron Electron API @returns なし */ ({ BrowserWindow }) => { const editor = BrowserWindow.getAllWindows().find(/** 編集画面を探す。@param item ウィンドウ @returns 編集画面か */ item => !item.webContents.getURL().includes('comments='))!, bounds = editor.getBounds(); editor.setPosition(bounds.x + 30, bounds.y + 30); });
     await expect.poll(/** 一覧が編集画面の移動に追従しないことを確認する。@param なし @returns 一覧の位置 */ async () => application.evaluate(/** 一覧の位置を取得する。@param electron Electron API @returns 位置 */ ({ BrowserWindow }) => BrowserWindow.getAllWindows().find(/** 一覧を探す。@param item ウィンドウ @returns 一覧か */ item => item.webContents.getURL().includes('comments='))!.getBounds())).toEqual(listBounds.bounds);
-    stage = '一覧へのフォーカスと再表示'; console.log(`[コメント一覧診断] ${stage}`);
+    stage = '一覧へのフォーカスと再表示';
     await focusPage(application, child); await application.evaluate(invokeMenu, 'comments-list'); expect(await application.windows()).toHaveLength(2);
-    stage = '一覧を閉じる'; console.log(`[コメント一覧診断] ${stage}`);
+    stage = '一覧を閉じる';
     await child.close();
   } catch (error) {
-    console.error(`[コメント一覧診断] 失敗した段階: ${stage}`);
+    let diagnostic: unknown;
     try {
-      const state = await application.evaluate(/** エラー時の画面とディスプレイの状態を取得する。@param electron Electron API @returns 診断情報 */ ({ BrowserWindow, screen }) => ({ windows: BrowserWindow.getAllWindows().map(/** 各ウィンドウの状態を取得する。@param item ウィンドウ @returns 状態 */ item => ({ id: item.id, url: item.webContents.getURL(), bounds: item.getBounds(), focused: item.isFocused(), visible: item.isVisible(), parentId: item.getParentWindow()?.id ?? null })), displays: screen.getAllDisplays().map(/** 各ディスプレイの状態を取得する。@param display ディスプレイ @returns 状態 */ display => ({ id: display.id, bounds: display.bounds, workArea: display.workArea })) }));
-      console.error('[コメント一覧診断] 状態:', JSON.stringify(state));
-    } catch (diagnosticError) { console.error('[コメント一覧診断] 状態取得に失敗:', diagnosticError); }
+      diagnostic = await application.evaluate(/** エラー時の画面とディスプレイの状態を取得する。@param electron Electron API @returns 診断情報 */ ({ BrowserWindow, screen }) => ({ windows: BrowserWindow.getAllWindows().map(/** 各ウィンドウの状態を取得する。@param item ウィンドウ @returns 状態 */ item => ({ id: item.id, url: item.webContents.getURL(), bounds: item.getBounds(), focused: item.isFocused(), visible: item.isVisible(), parentId: item.getParentWindow()?.id ?? null })), displays: screen.getAllDisplays().map(/** 各ディスプレイの状態を取得する。@param display ディスプレイ @returns 状態 */ display => ({ id: display.id, bounds: display.bounds, workArea: display.workArea })) }));
+    } catch (diagnosticError) { diagnostic = { error: String(diagnosticError) }; }
+    await writeFile(testInfo.outputPath('comment-list-diagnostic.json'), JSON.stringify({ stage, diagnostic }, null, 2), 'utf8');
     throw error;
-  } finally { console.log('[コメント一覧診断] アプリを終了'); await application.evaluate(quitApp); await application.close(); }
+  } finally { await application.evaluate(quitApp); await application.close(); }
 });

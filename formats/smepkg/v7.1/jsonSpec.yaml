@@ -1,4 +1,4 @@
-status: Phase.21で採用予定のv7.1作品パッケージ形式定義。
+status: ユーザー確認済みの現行v7.1作品パッケージ形式定義。
 purpose: 人が読む項目説明。JSON Schemaではない。ファイル構成はpackage.mdを参照。
 format: {formatVersion: 7, subsetVersion: 1}
 notation:
@@ -160,7 +160,7 @@ files:
           tags:
             type: array
             required: false
-            description: 補足タグの配列。最大5件。
+            description: 補足の配列。最大5件。
             items: {type: string, description: '1〜64 Unicodeコードポイントの単一行。空白のみの値は不可。'}
           createdTimestamp: {type: string, required: true, description: 設置時のISO 8601日時}
           updatedTimestamp: {type: string, required: true, description: Scenario・メモ・ファイル名の更新日時。位置移動では更新しない}

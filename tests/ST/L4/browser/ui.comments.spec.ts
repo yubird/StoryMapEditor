@@ -20,21 +20,83 @@ test('Scenario未設定でコメントツールを選ぶと設定画面を開く
   await expect(dialog.getByLabel('章（整数）')).toBeVisible();
 });
 
-test('コメント一覧は先頭行を省略し展開で全文とファイル名を表示する', /** コメント一覧の折り返しとアイコンを確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
+test('コメント一覧は先頭行を省略し展開で全文と補足を表示する', /** コメント一覧の折り返しとアイコンを確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
   const { files } = await sampleWorkFiles(), data = JSON.parse(new TextDecoder().decode(files.get('comments.json'))), original = `${'長い行'.repeat(80)}\n二行目\n三行目`;
-  data.comments[0].memo = original; data.comments[0].fileName = 'chapter/001.txt'; data.comments[1].fileName = undefined;
+  const manifest = JSON.parse(new TextDecoder().decode(files.get('manifest.json')));
+  manifest.fileInfo.format.subsetVersion = 1;
+  files.set('manifest.json', new TextEncoder().encode(JSON.stringify(manifest)));
+  const longTag = '補足'.repeat(32);
+  data.comments[0].memo = original; delete data.comments[0].fileName;
+  data.comments[0].tags = ['chapter/001.txt', longTag];
   files.set('comments.json', new TextEncoder().encode(JSON.stringify(data))); const blob = await createPackageZip(files);
   await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'list.smepkg', mimeType: 'application/x-smepkg', buffer: Buffer.from(await blob.arrayBuffer()) }); await expect(page.getByLabel('ワールド表示キャンバス')).toBeVisible();
   const pending = page.waitForEvent('popup'); await page.locator('.world-header').getByRole('button', { name: 'コメント一覧', exact: true }).click(); const popup = await pending;
   await expect(popup).toHaveTitle('コメント一覧'); await expect(popup.getByRole('heading', { name: 'コメント一覧' })).toHaveCount(0);
-  const row = popup.locator(`[data-id="${data.comments[0].commentId}"]`), memo = row.locator('.comment-list-memo'), text = row.locator('.comment-list-text'), file = row.locator('.comment-list-file'), jump = row.getByRole('button', { name: '位置に移動' });
+  const row = popup.locator(`[data-id="${data.comments[0].commentId}"]`), memo = row.locator('.comment-list-memo'), text = row.locator('.comment-list-text'), tags = row.locator('.comment-list-tags'), jump = row.getByRole('button', { name: '位置に移動' });
   await expect(text).toHaveText(original.split('\n')[0]); await expect(text).toHaveCSS('text-overflow', 'ellipsis'); await expect(text).toHaveCSS('white-space', 'nowrap');
-  expect(await text.evaluate(/** 先頭行が表示幅を超えるか調べる。@param node 表示行 @returns はみ出すか */ node => node.scrollWidth > node.clientWidth)).toBe(true); const collapsedHeight = await text.evaluate(/** 折りたたみ時の高さを取る。@param node 表示行 @returns 高さ */ node => node.getBoundingClientRect().height); await expect(file).toBeHidden();
+  expect(await text.evaluate(/** 先頭行が表示幅を超えるか調べる。@param node 表示行 @returns はみ出すか */ node => node.scrollWidth > node.clientWidth)).toBe(true); const collapsedHeight = await text.evaluate(/** 折りたたみ時の高さを取る。@param node 表示行 @returns 高さ */ node => node.getBoundingClientRect().height); await expect(tags).toBeHidden();
   await expect(jump).toHaveAttribute('data-icon', 'arrow-forward-up'); await expect(jump.locator('svg')).toBeVisible(); await expect(jump).toHaveCSS('width', '36px'); await expect(jump).toHaveCSS('height', '36px'); await jump.hover(); await expect(popup.getByRole('tooltip')).toContainText('位置に移動');
-  await memo.click(); await expect(memo).toHaveAttribute('aria-expanded', 'true'); await expect(text).toHaveText(original); await expect(text).toHaveCSS('white-space', 'pre-wrap'); await expect(file).toHaveText('chapter/001.txt'); await expect(file).toBeVisible(); await expect(file).toHaveCSS('border-top-style', 'solid');
+  await memo.click(); await expect(memo).toHaveAttribute('aria-expanded', 'true'); await expect(text).toHaveText(original); await expect(text).toHaveCSS('white-space', 'pre-wrap'); await expect(tags.locator('.comment-list-tag')).toHaveText(['chapter/001.txt', longTag]); await expect(tags).toBeVisible(); await expect(tags).toHaveCSS('border-top-style', 'solid');
+  const truncated = tags.locator('.comment-list-tag').last();
+  await expect(truncated).toHaveAttribute('title', longTag);
+  await expect(truncated).toHaveCSS('text-overflow', 'ellipsis');
+  expect(await truncated.evaluate(/** 表示幅を確認する。@param node タグ @returns 幅を超えるか */ node => node.scrollWidth > node.clientWidth)).toBe(true);
   const expandedHeight = await text.evaluate(/** 全文の折り返し高さを調べる。@param node 表示欄 @returns 高さ */ node => node.getBoundingClientRect().height); expect(expandedHeight).toBeGreaterThan(collapsedHeight * 3);
-  await memo.click(); await expect(file).toBeHidden(); await expect(text).toHaveText(original.split('\n')[0]);
-  const noFile = popup.locator(`[data-id="${data.comments[1].commentId}"]`); await noFile.locator('.comment-list-memo').click(); await expect(noFile.locator('.comment-list-file')).toHaveCount(0); await popup.close();
+  await memo.click(); await expect(tags).toBeHidden(); await expect(text).toHaveText(original.split('\n')[0]);
+  const noTags = popup.locator(`[data-id="${data.comments[1].commentId}"]`); await noTags.locator('.comment-list-memo').click(); await expect(noTags.locator('.comment-list-tags')).toHaveCount(0); await popup.close();
+});
+
+test('コメントと章のドラッグは差し込みを予告し章を末尾へ移動できる', /** 一覧の並べ替え、折りたたみ、取消を確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
+  const { files } = await sampleWorkFiles(), data = JSON.parse(new TextDecoder().decode(files.get('comments.json')));
+  const first = data.scenarioItems[0].id, last = '30000000-0000-4000-8000-000000000003';
+  data.scenarioItems.push({ id: last, parentId: null, value: 2, order: 1 });
+  data.comments.push({ ...data.comments[0], commentId: '40000000-0000-4000-8000-000000000004', scenarioItemId: last, position: { X: 9, Y: 12, SX: 0, SY: 0 } });
+  files.set('comments.json', new TextEncoder().encode(JSON.stringify(data)));
+  const bytes = Buffer.from(await (await createPackageZip(files)).arrayBuffer());
+  await page.goto('/');
+  await page.locator('#file').setInputFiles({ name: 'drag.smepkg', mimeType: 'application/x-smepkg', buffer: bytes });
+  await expect(page.getByLabel('ワールド表示キャンバス')).toBeVisible();
+  const pending = page.waitForEvent('popup');
+  await page.locator('.world-header').getByRole('button', { name: 'コメント一覧', exact: true }).click();
+  const popup = await pending, tree = popup.getByRole('tree'), gap = popup.locator('.comment-list-drop-gap');
+  const chapters = tree.locator(':scope > details'), source = tree.locator(`details[data-id="${first}"]`), lastGroup = tree.locator(`details[data-id="${last}"]`);
+  const chapter = source.locator(':scope > summary'), target = lastGroup.locator(':scope > summary');
+  const scene = source.locator(':scope > details'), comments = scene.locator(':scope > .comment-list-row');
+  await expect(chapters).toHaveCount(2); await expect(source).toHaveAttribute('open', '');
+  await chapter.hover(); await expect(chapter).toHaveCSS('background-color', 'rgba(255, 255, 255, 0.08)');
+  const b = scene.locator(`.comment-list-row[data-id="${data.comments[1].commentId}"]`);
+  const aRow = scene.locator(`.comment-list-row[data-id="${data.comments[0].commentId}"]`);
+
+  /** ドラッグを開始し、移動先の行の下側へポインターを置く。@param from 移動元 @param to 移動先 @returns ドロップ直前までの完了 */
+  async function previewAfter(from: import('@playwright/test').Locator, to: import('@playwright/test').Locator): Promise<void> {
+    await from.hover({ position: { x: 6, y: 8 } }); await popup.mouse.down();
+    const fromBox = (await from.boundingBox())!;
+    await popup.mouse.move(fromBox.x + 18, fromBox.y + 8, { steps: 3 });
+    const toBox = (await to.boundingBox())!;
+    await popup.mouse.move(toBox.x + 18, toBox.y + toBox.height - 5, { steps: 4 });
+    await popup.mouse.move(toBox.x + 19, toBox.y + toBox.height - 5);
+  }
+
+  await previewAfter(aRow, b);
+  await expect(aRow).toHaveClass(/comment-list-drag-source/);
+  await expect(gap).toHaveCSS('border-top-style', 'dashed');
+  await expect(scene.locator('.comment-list-row + .comment-list-drop-gap')).toHaveCount(1);
+  await popup.mouse.up();
+  await expect(comments.first()).toHaveAttribute('data-id', data.comments[1].commentId);
+  await expect(gap).toHaveCount(0);
+
+  await target.click(); await expect(lastGroup).not.toHaveAttribute('open', '');
+  await previewAfter(chapter, target);
+  await expect(source).not.toHaveAttribute('open', ''); await expect(chapter).toHaveClass(/comment-list-drag-source/);
+  await expect(tree.locator(':scope > details:last-of-type + .comment-list-drop-gap')).toHaveCount(1);
+  await popup.mouse.move(1, 1); await popup.mouse.up();
+  await expect(chapters.first()).toHaveAttribute('data-id', first); await expect(source).toHaveAttribute('open', '');
+  await expect(gap).toHaveCount(0);
+
+  await previewAfter(chapter, target); await expect(gap).toBeVisible(); await popup.mouse.up();
+  await expect(chapters.last()).toHaveAttribute('data-id', first);
+  await expect(source).toHaveAttribute('open', ''); await expect(lastGroup).not.toHaveAttribute('open', '');
+  await popup.close();
 });
 
 test('間取りから初めてコメントを設定するとシナリオ構成を開く', /** 間取りでの初回設定と取消を確認する。@param page 画面 @returns 完了 */ async ({ page }) => {

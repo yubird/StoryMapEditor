@@ -86,7 +86,9 @@ test('作品パッケージを開いて地域ポイントを表示する', /** �
     };
   });
   const { paths, files } = await sampleWorkFiles();
-  const bytes = Buffer.from(await (await createPackageZip(files)).arrayBuffer());
+  const blob = await createPackageZip(files), original = await WorkPackage.open(blob);
+  expect(original.subsetVersion).toBe(0);
+  const bytes = Buffer.from(await blob.arrayBuffer());
   await page.goto('/'); const chooser = page.waitForEvent('filechooser');
   await page.locator('#empty-map').getByRole('button', { name: '作品を開く', exact: true }).click();
   await (await chooser).setFiles({ name: 'work.smepkg', mimeType: 'application/x-smepkg', buffer: bytes });
@@ -104,7 +106,12 @@ test('作品パッケージを開いて地域ポイントを表示する', /** �
   const updated = await WorkPackage.open(new Blob([new Uint8Array(await readFile(savedPath!))]));
   assertRegionPosition(updated.regions[0].position, 9, 12);
   const copied = await updated.copyFiles();
-  for (const path of paths.filter(/** 未編集ファイルを選ぶ。@param item パス @returns 元の内容を維持するか */ item => item.startsWith('regions/') || item === 'comments.json')) expect(copied.get(path)).toEqual(files.get(path));
+  for (const path of paths.filter(/** 未編集の地域ファイルを選ぶ。@param item パス @returns 元の内容を維持するか */ item => item.startsWith('regions/'))) expect(copied.get(path)).toEqual(files.get(path));
+  const persistedComments = JSON.parse(new TextDecoder().decode(copied.get('comments.json')));
+  expect(updated.subsetVersion).toBe(1);
+  expect(persistedComments).toEqual(original.commentData);
+  expect(persistedComments.comments[0].tags).toEqual(['chapter1/002.txt']);
+  expect(persistedComments.comments[0]).not.toHaveProperty('fileName');
   await page.getByRole('button', { name: '地域を編集', exact: true }).click();
   await expect(page.locator('#map-name')).toContainText('形式参照用の作品 > 形式参照用の地域');
   await expect(page.locator('#map-canvas')).toBeVisible(); await expect(page.locator('body')).not.toHaveClass(/read-only/); await expect(page.locator('#north')).toBeEnabled();

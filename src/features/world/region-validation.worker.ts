@@ -2,6 +2,7 @@
 import { WorkPackage } from '../persistence/work-package.ts';
 import { loadPackageFloorplan } from '../persistence/package-file.ts';
 import { validateWorkFloorFixtures } from '../persistence/work-fixtures.ts';
+import { LEGACY_WINDOW_TOP_LIMIT_CM } from '../fixture-presets/model.ts';
 
 export type RegionValidationResult =
   | { status: 'floorplan'; id: string; planId: string; content: string }
@@ -27,7 +28,7 @@ async function validate(event: MessageEvent<{ blob: Blob; prepare: boolean }>): 
         const loaded = await work.loadRegion(region.id), plans: string[] = [];
         name = loaded.document.name;
         for (const facility of loaded.document.facilities) if (facility.floorplanId) {
-          validateWorkFloorFixtures(await loaded.store.floorplan(facility.floorplanId, facility.id));
+          validateWorkFloorFixtures(await loaded.store.floorplan(facility.floorplanId, facility.id), work.subsetVersion === 0 ? LEGACY_WINDOW_TOP_LIMIT_CM : undefined);
           const plan = await loadPackageFloorplan(loaded.document, facility, loaded.store, false, 40);
           if (event.data.prepare) await deliver({ status: 'floorplan', id: region.id, planId: facility.floorplanId, content: JSON.stringify(plan) });
           plans.push(facility.floorplanId);

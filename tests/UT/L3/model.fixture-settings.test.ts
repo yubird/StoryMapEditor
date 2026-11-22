@@ -31,7 +31,7 @@ function settings(): void {
 function invalid(): void {
   const { doc } = fixtureDocument();
   for (const mutate of [
-    /** 窓の上端を制限外にする。@param fixture 建具 @returns なし */ (fixture: any) => { fixture.configuration.sillHeightCm = 130; },
+    /** 窓の上端を天井より上にする。@param fixture 建具 @returns なし */ (fixture: any) => { fixture.configuration.sillHeightCm = 170; },
     /** 雨戸なしに開状態を指定する。@param fixture 建具 @returns なし */ (fixture: any) => { fixture.shutters = false; },
     /** 旧形式の個別版を追加する。@param fixture 建具 @returns なし */ (fixture: any) => { fixture.fixtureVersion = 1; },
     /** 廃止された門の種類を指定する。@param fixture 建具 @returns なし */ (fixture: any) => { fixture.kind = 'gate'; },
