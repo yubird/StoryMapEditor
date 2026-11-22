@@ -1,3 +1,4 @@
+import type { MountPanel } from '../app/extension-panels.ts';
 import { paletteList } from '../features/palette/list.ts';
 export interface Field { required?: boolean; inlineWithPrevious?: boolean; id: string; label: string; value: string; type?: 'text' | 'textarea' | 'number' | 'select' | 'checkbox' | 'color' | 'palette'; palette?: import('../features/palette/palette.ts').PaletteColor[]; paletteNameTarget?: string; options?: string[]; disabledOptions?: string[]; suggestions?: string[]; colors?: string[]; min?: number; max?: number; step?: number; rows?: number; showWhen?: { id: string; value: string } }
 
@@ -7,9 +8,11 @@ export class InputDialog {
   private noteGenerator: ((values: Record<string, string>) => string) | null = null;
   /** 入力ダイアログを初期化する。@param なし @returns ダイアログ */
   constructor() { document.body.append(this.element); this.element.addEventListener('cancel', this.cancel.bind(this)); }
-  /** 入力項目を表示する。@param title 見出し @param fields 項目 @param note 補足 @param liveNote 入力に応じた説明 @param submitLabel 実行ボタンの表示文 @param extraFields 機能固有の入力欄の生成処理 @returns 確定値、キャンセルならnull */
-  open(title: string, fields: Field[], note = '', liveNote?: (values: Record<string, string>) => string, submitLabel = '確定', extraFields?: () => HTMLElement): Promise<Record<string, string> | null> {
+  /** 入力項目を表示する。@param title 見出し @param fields 項目 @param note 補足 @param liveNote 入力に応じた説明 @param submitLabel 実行ボタンの表示文 @param extraFields 機能固有の入力欄の生成処理 @param mount 埋め込み先、省略時はモーダル @param readOnly 入力を閲覧専用にするか @returns 確定値、キャンセルまたは閲覧専用ならnull */
+  open(title: string, fields: Field[], note = '', liveNote?: (values: Record<string, string>) => string, submitLabel = '確定', extraFields?: () => HTMLElement, mount?: MountPanel, readOnly = false): Promise<Record<string, string> | null> {
     this.noteGenerator = liveNote ?? null;
+    if (mount) this.element.setAttribute('aria-label', title);
+    this.element.toggleAttribute('data-read-only', readOnly);
     this.element.replaceChildren(); const form = document.createElement('form'), heading = document.createElement('h2'); heading.textContent = title; form.append(heading);
     for (const field of fields) {
       const label = document.createElement('label'); label.textContent = field.label; if (field.showWhen) { label.dataset.showField = field.showWhen.id; label.dataset.showValue = field.showWhen.value; }
@@ -43,9 +46,23 @@ export class InputDialog {
     if (extraFields) form.append(extraFields());
     const help = document.createElement('p'); help.className = 'dialog-note'; help.textContent = note; form.append(help);
     const footer = document.createElement('div'); footer.className = 'dialog-actions';
-    const cancel = document.createElement('button'); cancel.type = 'button'; cancel.textContent = 'キャンセル'; cancel.addEventListener('click', this.cancel.bind(this));
+    const cancel = document.createElement('button'); cancel.type = 'button'; cancel.textContent = readOnly ? '閉じる' : 'キャンセル'; cancel.addEventListener('click', this.cancel.bind(this));
     const submit = document.createElement('button'); submit.type = 'submit'; submit.className = 'primary'; submit.textContent = submitLabel; footer.append(cancel, submit); form.append(footer);
-    form.addEventListener('submit', this.submit.bind(this)); form.addEventListener('input', this.updateNote.bind(this)); this.element.append(form); this.element.showModal(); this.updateNote();
+    form.addEventListener('submit', this.submit.bind(this, readOnly));
+    if (!readOnly) form.addEventListener('input', this.updateNote.bind(this));
+    this.element.append(form); this.updateNote();
+    if (readOnly) {
+      for (const control of form.querySelectorAll<HTMLInputElement | HTMLButtonElement | HTMLSelectElement | HTMLTextAreaElement>('input, button, select, textarea')) {
+        control.disabled = control !== cancel;
+      }
+    }
+    if (mount) {
+      const initial = JSON.stringify(this.values(form));
+      mount({ element: this.element, dirty: /** 初期値と比較する。@param なし @returns 変更があるか */ () => !readOnly && JSON.stringify(this.values(form)) !== initial, discard: this.finish.bind(this, null) });
+      this.element.show();
+    } else {
+      this.element.showModal();
+    }
     return new Promise(this.capture.bind(this));
   }
   /** パレットの参照を選び、選択枠を更新する。@param event 色ボタン @returns なし */
@@ -75,12 +92,14 @@ export class InputDialog {
   }
   /** Promiseの解決処理を保持する。@param resolve 結果コールバック @returns なし */
   private capture(resolve: (result: Record<string, string> | null) => void): void { this.resolver = resolve; }
-  /** 入力値を返して閉じる。@param event フォームイベント @returns なし */
-  private submit(event: SubmitEvent): void {
-    event.preventDefault(); const form = event.target as HTMLFormElement; if (!form.reportValidity()) return;
+  /** 編集モードで入力値を返して閉じる。@param readOnly 閲覧専用か @param event フォームイベント @returns なし */
+  private submit(readOnly: boolean, event: SubmitEvent): void {
+    event.preventDefault(); const form = event.target as HTMLFormElement; if (readOnly || !form.reportValidity()) return;
     const values = this.values(form);
-    this.element.close(); this.resolver?.(values); this.resolver = null;
+    this.finish(values);
   }
   /** 入力を取り消す。@param event キャンセルイベント @returns なし */
-  private cancel(event: Event): void { event.preventDefault(); this.element.close(); this.resolver?.(null); this.resolver = null; }
+  private cancel(event: Event): void { event.preventDefault(); this.finish(null); }
+  /** 入力を終了して結果を返す。@param result 入力値、取消時はnull @returns なし */
+  private finish(result: Record<string, string> | null): void { this.element.close(); this.resolver?.(result); this.resolver = null; }
 }

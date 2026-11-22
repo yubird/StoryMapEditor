@@ -1,29 +1,63 @@
+import type { MountPanel } from '../../app/extension-panels.ts';
 import type { CommentData, ScenarioLayer } from './model.ts';
 import { compareCommentOrder } from './editing.ts';
 import { ToolTooltip } from '../../components/tool-tooltip.ts';
 import jumpIcon from '../../assets/tabler/arrow-forward-up.svg?raw';
 export interface CommentListState { layers: ScenarioLayer[]; data: CommentData; locked: string[]; readOnly: boolean }
 export type CommentListAction = { kind: 'jump'; id: string } | { kind: 'reorder'; id: string; target: string; placement: 'before' | 'after' };
-/** 作品に属するコメント一覧子ウィンドウと通信する。 */
+const commentListMarkup = '<h2>コメント一覧</h2><p role="status"></p><div role="tree" aria-label="コメント一覧"></div><div class="dialog-actions"><button type="button">閉じる</button></div>';
+
+/** 作品のコメントを拡張パネルに表示し、図面上の操作に接続する。 */
 export class CommentList {
-  private key = crypto.randomUUID();
-  private channel = new BroadcastChannel(this.key);
-  private popup: Window | null = null;
-  private state: () => CommentListState;
-  private action: (action: CommentListAction) => Promise<void>;
-  /** 一覧と操作を接続する。@param state 最新状態 @param action 操作の受け手 @returns インスタンス */
-  constructor(state: () => CommentListState, action: (action: CommentListAction) => Promise<void>) { this.state = state; this.action = action; this.channel.onmessage = this.receive.bind(this); }
-  /** 子ウィンドウを表示する。@param なし @returns なし */
-  open(): void { if (window.desktop) window.desktop.openComments?.(this.key); else { if (!this.popup || this.popup.closed) this.popup = window.open(`${location.pathname}?comments=${this.key}`, `comments-${this.key}`, 'width=520,height=700'); else this.popup.focus(); } }
-  /** 最新の一覧を反映する。@param なし @returns なし */
-  update(): void { this.channel.postMessage({ state: this.state() }); }
-  /** 子からの操作を処理する。@param event メッセージ @returns 完了 */
-  private async receive(event: MessageEvent): Promise<void> { if (event.data?.request) { this.update(); return; } const action = event.data?.action; if (!action || !['jump', 'reorder'].includes(action.kind) || typeof action.id !== 'string') return; try { await this.action(action); } catch (error) { this.channel.postMessage({ error: error instanceof Error ? error.message : '操作できませんでした。' }); } finally { this.update(); } }
+  private readonly element = document.createElement('section');
+  private readonly render: (state: CommentListState) => void;
+  private lastState = '';
+  private finish: (() => void) | null = null;
+
+  /** 一覧と操作を接続する。@param state 最新状態 @param action 操作の受け手 @returns 一覧 */
+  constructor(private state: () => CommentListState, private action: (action: CommentListAction) => Promise<void>) {
+    this.element.className = 'comment-list';
+    this.element.innerHTML = commentListMarkup;
+    this.element.querySelector('button')!.addEventListener('click', this.close.bind(this));
+    this.render = createCommentTree(this.element, this.dispatch.bind(this));
+  }
+
+  /** 一覧を右のパネルへ表示する。@param mount 埋め込み先 @returns 表示終了 */
+  open(mount: MountPanel): Promise<void> {
+    return new Promise(/** 一覧を取り付けて閉じる操作に接続する。@param resolve 完了通知 @returns なし */ resolve => {
+      this.finish = resolve;
+      mount({ element: this.element, dirty: Boolean.bind(null, false), discard: this.close.bind(this) });
+      this.update();
+    });
+  }
+
+  /** 表示中の一覧へ最新状態を反映する。@param なし @returns なし */
+  update(): void {
+    if (!this.finish) return;
+    const state = this.state(), next = JSON.stringify(state);
+    if (next === this.lastState) return;
+    this.lastState = next;
+    this.render(state);
+  }
+
+  /** 一覧の表示を終了する。@param なし @returns なし */
+  private close(): void {
+    const finish = this.finish;
+    this.finish = null;
+    finish?.();
+  }
+
+  /** 一覧で選んだ操作を実行し、結果を反映する。@param action 一覧の操作 @returns 完了 */
+  private async dispatch(action: CommentListAction): Promise<void> {
+    try { await this.action(action); }
+    catch (error) { this.element.querySelector('[role=status]')!.textContent = error instanceof Error ? error.message : '操作できませんでした。'; }
+    finally { this.update(); }
+  }
 }
-/** 子ウィンドウに階層一覧を表示する。@param key 通信キー @returns なし */
-export function mountCommentList(key: string): void {
-  document.title = 'コメント一覧'; document.body.innerHTML = '<main class="comment-list"><p role="status">作品を読み込んでいます…</p><div role="tree"></div></main>';
-  const tooltip = new ToolTooltip(), channel = new BroadcastChannel(key), tree = document.querySelector<HTMLElement>('[role=tree]')!, status = document.querySelector<HTMLElement>('[role=status]')!;
+
+/** コメントの階層表示とドラッグ操作を準備する。@param element 一覧の表示先 @param dispatch 図面側の操作 @returns 状態更新処理 */
+function createCommentTree(element: HTMLElement, dispatch: (action: CommentListAction) => Promise<void>): (state: CommentListState) => void {
+  const tooltip = ToolTooltip.shared(), tree = element.querySelector<HTMLElement>('[role=tree]')!, status = element.querySelector<HTMLElement>('[role=status]')!;
   const expanded = new Set<string>(), collapsed = new Set<string>();
   const gap = document.createElement('div'); gap.className = 'comment-list-drop-gap'; gap.setAttribute('aria-hidden', 'true');
   let drag: { entry: HTMLElement; row: HTMLElement; wasOpen: boolean } | null = null;
@@ -38,8 +72,8 @@ export function mountCommentList(key: string): void {
     if (!drag || !candidate) return;
     event.preventDefault();
     const action: CommentListAction = { kind: 'reorder', id: drag.entry.dataset.id!, target: candidate.entry.dataset.id!, placement: candidate.placement };
-    channel.postMessage({ action });
     dragEnd();
+    void dispatch(action);
   }
   /** 同じ階層の差し込み位置に、ドラッグ行と同じ高さの隙間を開ける。@param event 操作 @returns なし */
   function dragOver(event: DragEvent): void {
@@ -87,12 +121,8 @@ export function mountCommentList(key: string): void {
     if (pendingState) { const state = pendingState; pendingState = undefined; render(state); }
   }
   tree.addEventListener('dragstart', dragStart); tree.addEventListener('dragend', dragEnd); tree.addEventListener('dragover', dragOver); tree.addEventListener('dragleave', dragLeave); tree.addEventListener('drop', drop);
-  /** 最新状態を受け取り、ドラッグ中は表示更新を保留する。@param event 通信メッセージ @returns なし */
-  function receive(event: MessageEvent): void {
-    if (event.data?.error) { status.textContent = String(event.data.error); return; }
-    const state = event.data?.state as CommentListState | undefined;
-    if (state) { if (drag) pendingState = state; else render(state); }
-  }
+  /** ドラッグ中は最新状態の描画を保留する。@param state 最新状態 @returns なし */
+  function update(state: CommentListState): void { if (drag) pendingState = state; else render(state); }
   /** 状態を階層表示へ反映する。@param state 最新状態 @returns なし */
   function render(state: CommentListState): void {
     tree.replaceChildren(); status.textContent = state.data.comments.length ? '' : 'コメントはありません。';
@@ -119,7 +149,7 @@ export function mountCommentList(key: string): void {
           function toggle(): void { if (expanded.has(comment.commentId)) expanded.delete(comment.commentId); else expanded.add(comment.commentId); updateMemo(); }
           updateMemo(); memo.addEventListener('click', toggle); jump.type = 'button'; jump.className = 'icon-tool comment-list-jump'; jump.dataset.icon = 'arrow-forward-up'; jump.dataset.tooltip = '位置に移動'; jump.setAttribute('aria-label', '位置に移動'); jump.innerHTML = jumpIcon; jump.disabled = state.locked.includes(comment.commentId); if (jump.disabled) jump.title = '対象の検証が完了していません。'; else tooltip.attach(jump);
           /** 配置先への移動を要求する。@param なし @returns なし */
-          function navigate(): void { channel.postMessage({ action: { kind: 'jump', id: comment.commentId } }); }
+          function navigate(): void { void dispatch({ kind: 'jump', id: comment.commentId }); }
           jump.addEventListener('click', navigate); row.append(memo, jump); group.append(row);
         }
         branch(item.id, group, depth + 1);
@@ -127,6 +157,6 @@ export function mountCommentList(key: string): void {
     }
     branch(null, tree, 0);
   }
-  channel.onmessage = receive; channel.postMessage({ request: true });
+  return update;
 }
 export { reorderCommentList } from './editing.ts';

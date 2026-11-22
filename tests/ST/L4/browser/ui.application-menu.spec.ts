@@ -5,6 +5,7 @@ import { load } from '../../../helpers/editor-workspace.ts';
 /** ホバーの即時表示・切替・離脱フェードとスクロール時の終了を確認する。@param fixture 画面 @returns 完了 */
 async function tooltipWorkflow({ page }: { page: Page }): Promise<void> {
   await page.goto('/'); const tooltip = page.locator('#tool-tooltip');
+  await expect(tooltip).toHaveCount(1);
   const select = page.getByRole('button', { name: '選択', exact: true }); await select.hover();
   await expect(tooltip).toHaveClass(/visible/); await expect(tooltip).toContainText('選択');
   await load(page, createDocument());
@@ -14,6 +15,11 @@ async function tooltipWorkflow({ page }: { page: Page }): Promise<void> {
     await button.locator('svg').hover(); await expect(tooltip.locator('strong')).toHaveText(name);
   }
   await expect(tooltip).toContainText('ドラッグで配置'); await page.screenshot({ path: 'test-results/phase3-tooltip.png' });
+  const palette = page.locator('.extension-panel-rail [data-panel=palette]');
+  await palette.locator('svg').hover();
+  await expect(tooltip.locator('strong')).toHaveText('カラーパレット');
+  await expect(tooltip).toHaveClass(/opens-left/);
+  await expect(palette).toHaveAttribute('aria-describedby', 'tool-tooltip');
   await page.mouse.move(600, 500); await expect(tooltip).not.toHaveClass(/visible/); await expect(tooltip).toHaveCSS('opacity', '0'); await expect(tooltip).toHaveCSS('visibility', 'hidden');
   await page.getByRole('button', { name: '土', exact: true }).focus(); await expect(tooltip.locator('strong')).toHaveText('土'); await expect(tooltip).toHaveClass(/visible/);
   await page.locator('#stage').hover(); await page.mouse.wheel(0, 150); await expect(tooltip).not.toHaveClass(/visible/);

@@ -32,6 +32,7 @@ interface WorkHistoryHost {
   syncCommandState(): void;
   saveError(error: Error): void;
   editColorPalette(): Promise<void>;
+  refreshPanel(): Promise<boolean>;
   clearEditingSelection(): void;
   selectFacility(id: string): void;
   clearFloorplanBaseline(): void;
@@ -47,7 +48,7 @@ export class WorkHistoryController {
   /** 必要な図面を準備してから作品履歴を適用する。@param direction 操作方向 @returns 完了 */
   async replayWorkHistory(direction: HistoryDirection): Promise<void> {
     const editor = this.host.worldEditor, history = editor?.workHistory, edit = history?.peek(direction);
-    if (!editor || !history || !edit || this.applyingWorkHistory || this.host.feedback.loading || this.host.feedback.saving || this.host.switchingMode || editor.isSaving() || document.querySelector('dialog[open]')) return;
+    if (!editor || !history || !edit || this.applyingWorkHistory || this.host.feedback.loading || this.host.feedback.saving || this.host.switchingMode || editor.isSaving() || document.querySelector('dialog[open]:not(.embedded-panel)')) return;
     this.applyingWorkHistory = true;
     editor.setHistoryBusy(true);
     const shell = document.querySelector<HTMLElement>('.shell')!;
@@ -113,9 +114,10 @@ export class WorkHistoryController {
       shell.inert = false;
       this.host.syncCommandState();
     }
+    if (await this.host.refreshPanel()) return;
     if (target.kind === 'world' && target.palette) void editor.showHistoryPalette().catch(this.host.saveError);
     if (target.kind === 'region' && target.palette) void this.host.editColorPalette().catch(this.host.saveError);
-    if (target.kind === 'presets') editor.showFixturePresets();
+    if (target.kind === 'presets') void editor.showFixturePresets().catch(this.host.saveError);
   }
 
   /** 地域を切り替える前に履歴の読み込みと書き込みを完了する。@param current 地域モデル @param sources 間取りの保存元 @param edit 適用する履歴 @param direction 操作方向 @returns 復元した地域モデル */

@@ -83,11 +83,11 @@ test('閲覧専用で戸と窓を変更せず確認する', readOnlyFixture);
 
 /** ワールドからプリセットを追加して作品全体を保存し、保存結果を再確認する。@param context テスト環境 @returns なし */
 async function worldEditor({ page }: { page: Page }): Promise<void> {
-  await page.goto('/'); await expect(page.locator('.shell .header').getByRole('button', { name: '建具設定' })).toBeDisabled();
+  await page.goto('/'); await expect(page.locator('.extension-panel-rail').getByRole('button', { name: '建具設定' })).toBeDisabled();
   await page.locator('#file').setInputFiles({ name: 'v7.smepkg', mimeType: 'application/x-smepkg', buffer: await sample() });
   await expect(page.getByLabel('ワールド表示キャンバス')).toBeVisible();
-  await expect(page.locator('.world-header').getByRole('button', { name: '建具設定' })).toBeEnabled();
-  await page.locator('.world-header').getByRole('button', { name: '建具設定' }).click();
+  await expect(page.locator('.extension-panel-rail').getByRole('button', { name: '建具設定' })).toBeEnabled();
+  await page.locator('.extension-panel-rail').getByRole('button', { name: '建具設定' }).click();
   const dialog = page.getByRole('dialog', { name: '建具設定' }); await dialog.getByRole('button', { name: '追加する' }).click();
   await dialog.getByRole('textbox', { name: 'プリセット名' }).fill('試験用の戸');
   await dialog.getByRole('button', { name: '開口部を設ける' }).click();
@@ -106,8 +106,8 @@ async function regionEditor({ page }: { page: Page }): Promise<void> {
   const box = (await canvas.boundingBox())!, zoom = Number((await page.locator('.world-zoom').innerText()).replace('%', '')) / 100, scale = 16 * zoom;
   await page.mouse.click(box.x + CANVAS_METRICS.rulerPx + 8.5 * scale, box.y + CANVAS_METRICS.rulerPx + 12.5 * scale);
   const open = page.getByRole('button', { name: '地域を編集', exact: true }); await expect(open).toBeEnabled({ timeout: 30000 }); await open.click(); await expect(page.locator('#map-canvas')).toBeVisible({ timeout: 30000 });
-  await expect(page.locator('.shell .header').getByRole('button', { name: '建具設定' })).toBeEnabled();
-  await page.locator('.shell .header').getByRole('button', { name: '建具設定' }).click();
+  await expect(page.locator('.extension-panel-rail').getByRole('button', { name: '建具設定' })).toBeEnabled();
+  await page.locator('.extension-panel-rail').getByRole('button', { name: '建具設定' }).click();
   const dialog = page.getByRole('dialog', { name: '建具設定' }); await dialog.getByRole('button', { name: '追加する' }).click(); await dialog.getByRole('textbox', { name: 'プリセット名' }).fill('地域の戸');
   await dialog.getByRole('button', { name: '開口部を設ける' }).click();
   await dialog.getByRole('button', { name: '保存', exact: true }).click();

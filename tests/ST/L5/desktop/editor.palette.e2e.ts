@@ -30,14 +30,14 @@ async function nativePalette(): Promise<void> {
     const page = await application.firstWindow();
     await page.locator('#file').setInputFiles({ name: 'palette.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(createDocument())) }); await enterRegionFromWorld(page);
     expect(await application.evaluate(/** 編集メニューに廃止した項目がないことを調べる。@param electron Electron API @returns 存在するか */ ({ Menu }) => !!Menu.getApplicationMenu()?.getMenuItemById('palette'))).toBe(false);
-    await page.locator('.shell .header').getByRole('button', { name: 'カラーパレット', exact: true }).click(); await expect(page.getByRole('dialog').getByRole('heading')).toHaveText('カラーパレット — 地域');
+    await page.locator('.extension-panel-rail').getByRole('button', { name: 'カラーパレット', exact: true }).click(); await expect(page.getByRole('dialog').getByRole('heading')).toHaveText('カラーパレット — 地域');
     await expect(page.getByRole('dialog').locator('.palette-row')).toHaveCount(1);
     await page.getByRole('dialog').locator('input[readonly]').focus();
     await expect.poll(/** 読み取り専用の名称欄ではカットを禁止する。@param なし @returns 有効状態 */ async () => (await application.evaluate(viewerMenu)).cut).toBe(false);
     await page.getByRole('dialog').getByRole('button', { name: '色を追加', exact: true }).click();
     await page.getByRole('dialog').locator('.palette-row').last().locator('[name=name]').fill('ネイティブ色');
     await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
-    await page.locator('.shell .header').getByRole('button', { name: 'カラーパレット', exact: true }).click(); await expect(page.getByRole('dialog').locator('.palette-row').last().locator('[name=name]')).toHaveValue('ネイティブ色');
+    await page.locator('.extension-panel-rail').getByRole('button', { name: 'カラーパレット', exact: true }).click(); await expect(page.getByRole('dialog').locator('.palette-row').last().locator('[name=name]')).toHaveValue('ネイティブ色');
     const directory = await mkdtemp(join(tmpdir(), 'storymap-palette-')), palettePath = join(directory, '共有色.smepalette'); await application.evaluate(approvePaletteSave, palettePath);
     await page.getByRole('dialog').getByRole('button', { name: 'エクスポート', exact: true }).click(); await expect(page.getByRole('dialog').getByRole('status')).toContainText('エクスポートしました');
     const exported = JSON.parse(await readFile(palettePath, 'utf8')); expect(exported.palettes.map[1].name).toBe('ネイティブ色'); expect(exported.palettes.floorplan).toHaveLength(1);
@@ -46,7 +46,7 @@ async function nativePalette(): Promise<void> {
   } finally { await application.evaluate(quitApp); await application.close(); }
 }
 
-test('アプリ上部のカラーパレット一覧・追加・再表示とネイティブメニューの廃止', nativePalette);
+test('右端のカラーパレット一覧・追加・再表示とネイティブメニューの廃止', nativePalette);
 
 test('共有色の削除は作品への明示保存で反映する', /** 作業状態の色削除と同一作品への保存を確認する。@param なし @returns 完了 */ async () => {
   const directory = await mkdtemp(join(tmpdir(), 'smepkg-desktop-palette-'));
@@ -203,19 +203,19 @@ test('未保存の共有色をワールドで参照でき、プリセットUndo�
     const page = await app.firstWindow();
     await page.locator('#file').setInputFiles(path);
     await enterRegionFromWorld(page);
-    await page.locator('.shell .header [data-action=palette]').click();
+    await page.locator('.extension-panel-rail [data-panel=palette]').click();
     const palette = page.locator('.palette-editor');
     await palette.getByRole('button', { name: '色を追加' }).click();
     await palette.locator('.palette-row').last().locator('[name=name]').fill('未保存の地域色');
     await palette.getByRole('button', { name: '確定', exact: true }).click();
     await page.locator('[data-action=world-back]').click();
     await expect(page.locator('.world-view')).toBeVisible();
-    await page.locator('.world-header [data-world-command=palette]').click();
+    await page.locator('.extension-panel-rail [data-panel=palette]').click();
     await palette.getByRole('tab', { name: '地域', exact: true }).click();
     await expect(palette.locator('input[name=name]').last()).toHaveValue('未保存の地域色');
     await palette.getByRole('button', { name: 'キャンセル' }).click();
 
-    await page.locator('.world-header [data-world-command=fixture-presets]').click();
+    await page.locator('.extension-panel-rail [data-panel=fixture-presets]').click();
     const fixtures = page.getByRole('dialog', { name: '建具設定' });
     await fixtures.getByRole('button', { name: '追加する' }).click();
     await fixtures.getByLabel('プリセット名').fill('失敗検証用プリセット');
@@ -224,7 +224,7 @@ test('未保存の共有色をワールドで参照でき、プリセットUndo�
     await fixtures.getByRole('button', { name: '確定', exact: true }).click();
     await expect(fixtures).toBeHidden();
     await enterRegionFromWorld(page);
-    await page.locator('.shell .header [data-action=palette]').click();
+    await page.locator('.extension-panel-rail [data-panel=palette]').click();
     await expect(palette.locator('input[name=name]').last()).toHaveValue('未保存の地域色');
     await palette.getByRole('button', { name: 'キャンセル' }).click();
 

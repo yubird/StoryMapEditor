@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { createPackageZip } from '../../../../src/features/persistence/package-zip.ts';
 import { sampleWorkFiles } from '../../../helpers/world-editor.ts';
 
-test('閲覧専用で未設定のシナリオ構成を確認する', /** 未設定の構成で入力を生成せず閉じられることを確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
+test('閲覧専用で未設定のシナリオ構成を確認する', /** 未設定でも編集画面と同じ項目を表示し、閲覧だけできることを確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
   const { files } = await sampleWorkFiles(), encoder = new TextEncoder();
   const world = JSON.parse(new TextDecoder().decode(files.get('world.json')));
   world.scenarioLayers = [];
@@ -13,10 +13,18 @@ test('閲覧専用で未設定のシナリオ構成を確認する', /** 未設�
   const chooser = page.waitForEvent('filechooser');
   await page.locator('#empty-map').getByRole('button', { name: '作品を閲覧専用で開く', exact: true }).click();
   await (await chooser).setFiles({ name: 'work.smepkg', mimeType: 'application/x-smepkg', buffer: Buffer.from(await blob.arrayBuffer()) });
-  await page.locator('.world-header').getByRole('button', { name: 'シナリオ構成', exact: true }).click();
+  await page.locator('.extension-panel-rail').getByRole('button', { name: 'シナリオ構成', exact: true }).click();
   const scenario = page.getByRole('dialog', { name: 'シナリオ構成' });
-  await expect(scenario.getByText('シナリオ構成は未設定です。')).toBeVisible();
-  await expect(scenario.locator('input, select')).toHaveCount(0);
+  await expect(scenario.locator('.dialog-note')).toContainText('シナリオ構成は未設定です。');
+  const name = scenario.getByLabel('第1層の名称');
+  await expect(name).toBeVisible();
+  await expect(name).toHaveValue('');
+  await expect(name).toBeDisabled();
+  await expect(scenario.getByLabel('第1層の型', { exact: true })).toBeDisabled();
+  await expect(scenario.getByLabel('第2層を追加')).toBeDisabled();
+  await expect(scenario.getByLabel('第3層を追加')).toBeDisabled();
+  await expect(scenario.getByLabel('第2層の名称')).toBeHidden();
+  await expect(scenario.getByRole('button', { name: '確定' })).toBeDisabled();
   await page.keyboard.press('Escape');
   await expect(scenario).toHaveCount(0);
 });

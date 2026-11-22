@@ -1,3 +1,4 @@
+import type { MountPanel } from '../../app/extension-panels.ts';
 import { deletePreset, movePreset, savePreset } from './collection.ts';
 import { moveSegment, removeSegment, resizeBoundary, resizeOpening, splitSegment } from './editing.ts';
 import { MATERIALS, presetDisplayName, type Configuration, type FixtureKind, type MaterialId, type Preset, type PresetCollection } from './model.ts';
@@ -9,6 +10,8 @@ import windowIcon from '../../assets/tabler/window.svg?raw';
 export class FixturePresetEditor {
   private readonly dialog = document.createElement('dialog');
   private collection!: PresetCollection;
+  private initial = '';
+  private finish?: () => void;
   private kind: FixtureKind = 'door';
   private selected = 0;
   private draft: Preset | null = null;
@@ -27,12 +30,26 @@ export class FixturePresetEditor {
     this.dialog.addEventListener('cancel', this.cancel.bind(this)); document.body.append(this.dialog);
   }
 
-  /** 一覧を開く。確定後の保存に失敗した場合は画面と変更内容を保持する。@param collection 現在の一覧 @param save 作品全体を保存する処理、省略時は参照専用 @returns なし */
-  open(collection: PresetCollection, save?: (collection: PresetCollection) => Promise<boolean>): void {
+  /** 一覧を開く。確定後の保存に失敗した場合は画面と変更内容を保持する。@param collection 現在の一覧 @param save 作品全体を保存する処理、省略時は参照専用 @param mount 埋め込み先 @returns 編集完了 */
+  async open(collection: PresetCollection, save?: (collection: PresetCollection) => Promise<boolean>, mount?: MountPanel): Promise<void> {
     if (this.dialog.open) return;
-    this.collection = structuredClone(collection); this.kind = 'door'; this.selected = 0; this.draft = null; this.fresh = false; this.pendingMaterial = false; this.openingDefined = true; this.message = ''; this.save = save;
-    this.render(); this.dialog.showModal();
+    this.collection = structuredClone(collection); this.initial = JSON.stringify(this.collection); this.kind = 'door'; this.selected = 0; this.draft = null; this.fresh = false; this.pendingMaterial = false; this.openingDefined = true; this.message = ''; this.save = save;
+    this.render();
+    mount?.({ element: this.dialog, dirty: this.hasDraft.bind(this), discard: this.close.bind(this), busy: this.isBusy.bind(this) });
+    if (mount) this.dialog.show(); else this.dialog.showModal();
+    return new Promise(this.capture.bind(this));
   }
+
+  /** 新規入力、既存プリセットの仮編集、一覧の差分を調べる。@param なし @returns 未確定の編集があるか */
+  private hasDraft(): boolean {
+    return !!this.save && (this.fresh || this.pendingMaterial ||
+      !!this.draft && JSON.stringify(this.draft) !== JSON.stringify(this.list()[this.selected]) ||
+      JSON.stringify(this.collection) !== this.initial);
+  }
+  /** 作品への書き込み中か返す。@param なし @returns 処理中か */
+  private isBusy(): boolean { return this.busy; }
+  /** 画面を閉じたときの通知を保持する。@param resolve 完了通知 @returns なし */
+  private capture(resolve: () => void): void { this.finish = resolve; }
 
   /** 表示中の種類の一覧を得る。@param なし @returns プリセット一覧 */
   private list(): Preset[] { return this.kind === 'door' ? this.collection.doors : this.collection.windows; }
@@ -313,5 +330,5 @@ export class FixturePresetEditor {
   /** Escapeでは編集中の変更だけを破棄する。@param event キャンセルイベント @returns なし */
   private cancel(event: Event): void { event.preventDefault(); if (this.busy) return; if (this.draft) this.cancelDraft(); else this.close(); }
   /** 編集画面を閉じる。@param なし @returns なし */
-  private close(): void { if (!this.busy) this.dialog.close(); }
+  private close(): void { if (!this.busy) { this.dialog.close(); this.finish?.(); this.finish = undefined; } }
 }

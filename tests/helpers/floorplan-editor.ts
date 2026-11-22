@@ -40,7 +40,7 @@ export async function saved(page: Page): Promise<MapDocument> {
 
 /** 開口部のプリセットを用意し、選択した建具へ適用する。@param page 画面 @param kind 戸または窓 @returns 完了 */
 export async function applyOpeningPreset(page: Page, kind: 'door' | 'window'): Promise<void> {
-  await page.locator('.shell .header').getByRole('button', { name: '建具設定' }).click();
+  await page.locator('.extension-panel-rail').getByRole('button', { name: '建具設定' }).click();
   const editor = page.getByRole('dialog', { name: '建具設定' }); if (kind === 'window') await editor.getByRole('tab', { name: '窓' }).click();
   if (!await editor.getByRole('button', { name: '試験用開口', exact: true }).count()) {
     await editor.getByRole('button', { name: '追加する' }).click(); await editor.getByRole('textbox', { name: 'プリセット名' }).fill('試験用開口');

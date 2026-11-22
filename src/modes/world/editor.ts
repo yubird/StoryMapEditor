@@ -1,8 +1,9 @@
+import { ExtensionPanels, type MountPanel, type PanelId } from '../../app/extension-panels.ts';
 import { groupTools } from '../../components/tool-groups.ts';
 import { applyComment, commentPreviewElement, retainCommentOrder, trimScenarioItems } from '../../features/comments/editing.ts';
 import { pruneUnusedScenarioItems, type WorkComment } from '../../features/comments/model.ts';
 import { commentDialog } from '../../features/comments/dialog.ts';
-import { scenarioDialog, showScenario } from '../../features/comments/scenario-dialog.ts';
+import { scenarioDialog } from '../../features/comments/scenario-dialog.ts';
 import { decorateHeaderTools, decorateToolPalette } from '../../components/tool-icons.ts';
 import { selectionLabel } from '../../components/selection-label.ts';
 import { terrainPalette } from '../../components/environment-tools.ts';
@@ -59,6 +60,7 @@ export class WorldEditor {
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
   private dialog = new InputDialog();
+  private panels: ExtensionPanels;
   private paletteEditor: PaletteEditor;
   private fixturePresetEditor = new FixturePresetEditor();
   private brush: BrushLineTool;
@@ -101,13 +103,14 @@ export class WorldEditor {
   private keyListener = this.keyboard.bind(this);
   private cacheListener = this.requestRender.bind(this);
 
-  /** ワールドのツール・画面・イベントを作成する。@param info 新規設定または復元済み状態 @param onClose 閉じた後の処理 @param withSaveProgress 共通の保存中表示 @param source 作品の保存元 @param onRegion 地域編集へ移る処理 @param onGlobal ファイル操作 @param paletteEditor 共通パレット画面 @param readOnly 閲覧専用で開くか @param hasProjectFile 再読込可能なファイルパスがあるか @returns 編集画面 */
-  constructor(info: WorldDocument | WorldState, private onClose: () => void, private withSaveProgress: (save: () => Promise<boolean>) => Promise<boolean>, private source?: WorkPackage, private onRegion?: OpenWorkRegion, private onGlobal?: (action: EditorCommand) => void, paletteEditor?: PaletteEditor, private readOnly = false, private hasProjectFile = false) {
+  /** ワールドのツール・画面・イベントを作成する。@param info 新規設定または復元済み状態 @param onClose 閉じた後の処理 @param withSaveProgress 共通の保存中表示 @param source 作品の保存元 @param onRegion 地域編集へ移る処理 @param onGlobal ファイル操作 @param paletteEditor 共通パレット画面 @param readOnly 閲覧専用で開くか @param hasProjectFile 再読込可能なファイルパスがあるか @param panels 共通の拡張パネル @returns 編集画面 */
+  constructor(info: WorldDocument | WorldState, private onClose: () => void, private withSaveProgress: (save: () => Promise<boolean>) => Promise<boolean>, private source?: WorkPackage, private onRegion?: OpenWorkRegion, private onGlobal?: (action: EditorCommand) => void, paletteEditor?: PaletteEditor, private readOnly = false, private hasProjectFile = false, panels?: ExtensionPanels) {
+    this.panels = panels ?? new ExtensionPanels(this.toggleStandalonePanel.bind(this));
     this.paletteEditor = paletteEditor ?? new PaletteEditor();
     if (this.drafts && !this.readOnly) this.workHistory = new WorkHistory(!!source, this.drafts.stage.bind(this.drafts, 'history'), undefined, this.pruneHistorySources.bind(this));
     this.state = 'drawing' in info ? structuredClone(info) : worldState(info); this.root.className = readOnly ? 'world-view world-read-only' : 'world-view';
     if (source) { this.savedSnapshot = JSON.stringify(this.state); for (const region of source.regions) this.regionArchive.set(region.id, source); }
-    this.root.innerHTML = `<header class="world-header header"><button type="button" data-world-command="palette">カラーパレット</button><button type="button" data-world-command="fixture-presets">建具設定</button><button type="button" data-world-command="scenario">シナリオ構成</button><button type="button" data-world-command="comments-list">コメント一覧</button></header>
+    this.root.innerHTML = `<header class="world-header header"></header>
       <div class="world-toolbar"><button type="button" data-world-command="rename" class="world-name"></button><span class="world-modified" aria-label="未保存の編集" hidden>•</span><button type="button" data-world-command="zoom-out" aria-label="縮小">−</button><span class="world-zoom"></span><button type="button" data-world-command="zoom-in" aria-label="拡大">＋</button><button type="button" data-world-command="zoom-fit">全体表示</button></div>
       <main class="world-main"><aside class="world-tools"><div class="section"><h3>操作</h3><button class="tool" data-world-tool="select">選択・編集</button><button class="tool" data-world-tool="erase">消しゴム</button><button class="tool" data-world-tool="measure">計測</button></div>
       ${terrainPalette('world-tool', ['stone', 'road', 'street'])}
@@ -132,7 +135,7 @@ export class WorldEditor {
       for (const [edge, title] of [['left', '左に列を追加'], ['right', '右に列を追加'], ['top', '上に行を追加'], ['bottom', '下に行を追加']]) { const button = document.createElement('button'); button.type = 'button'; button.dataset.worldCommand = `add-${edge}`; button.textContent = title; button.setAttribute('role', 'menuitem'); menu.append(button); }
       this.root.querySelector('.world-header')!.append(edit); this.root.append(menu);
     }
-    document.querySelector<HTMLElement>('.shell')!.style.display = 'none'; document.body.append(this.root); decorateToolPalette(this.root); decorateHeaderTools(this.root.querySelector('.world-header')!);
+    document.querySelector<HTMLElement>('.shell')!.style.display = 'none'; document.body.append(this.root); this.attachPanels(); decorateToolPalette(this.root); decorateHeaderTools(this.root.querySelector('.world-header')!);
     const thumbnail = document.createElement('img'); thumbnail.className = 'world-region-thumbnail'; thumbnail.alt = '地域のサムネイル'; thumbnail.hidden = true; this.root.querySelector('.world-selection')!.after(thumbnail);
     const openRegion = document.createElement('button'); openRegion.type = 'button'; openRegion.dataset.worldCommand = 'open-region'; openRegion.textContent = '地域を編集'; thumbnail.after(openRegion);
     this.stage = this.root.querySelector('.world-stage')!; this.extent = this.root.querySelector('.world-extent')!; this.canvas = this.root.querySelector('canvas')!; this.ctx = this.canvas.getContext('2d')!;
@@ -150,7 +153,7 @@ export class WorldEditor {
   /** 編集画面のボタン操作を処理する。@param event クリック @returns 完了 */
   private async click(event: MouseEvent): Promise<void> {
     if (this.saving) return;
-    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button'); if (!button || button.disabled || document.querySelector('dialog[open]:modal')) return;
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button'); if (!button || button.disabled || button.closest('.extension-panel, .extension-panel-rail') || document.querySelector('dialog[open]:modal')) return;
     const editMenu = this.root.querySelector<HTMLElement>('.world-edit-menu');
     if (button.dataset.worldCommand === 'edit-menu' && editMenu) { const rect = button.getBoundingClientRect(); editMenu.hidden = !editMenu.hidden; editMenu.style.left = `${rect.left}px`; editMenu.style.top = `${rect.bottom + 4}px`; return; }
     if (editMenu) editMenu.hidden = true;
@@ -201,8 +204,7 @@ export class WorldEditor {
   /** UIやネイティブメニューから操作を実行する。@param action 操作ID @returns 完了 */
   async command(action: string): Promise<void> {
     if (this.saving || document.querySelector('dialog[open]:modal')) return;
-    if (this.readOnly && !['new', 'open', 'open-readonly', 'reload', 'zoom-in', 'zoom-out', 'zoom-fit', 'open-region', 'palette', 'fixture-presets', 'scenario', 'comments-list', 'close', 'close-work'].includes(action)) return;
-    if (document.querySelector('.palette-editor[open]') && ['new', 'open', 'open-readonly', 'open-region', 'save', 'save-as', 'close', 'close-work', 'undo', 'redo'].includes(action)) { this.notify('パレットを確定またはキャンセルしてから操作してください。'); return; }
+    if (this.readOnly && !['new', 'open', 'open-readonly', 'reload', 'zoom-in', 'zoom-out', 'zoom-fit', 'open-region', 'palette', 'fixture-presets', 'scenario', 'close', 'close-work'].includes(action)) return;
     try {
       if (action === 'reload') { this.onGlobal?.('reload'); return; }
       if (action === 'open' || action === 'open-readonly') { this.onGlobal?.(action); return; }
@@ -212,18 +214,18 @@ export class WorldEditor {
       if (action === 'close' || action === 'close-work') { await this.close(); return; }
       if (action.startsWith('zoom-')) { this.zoom(action); return; }
       if (action === 'undo' || action === 'redo') {
+        if (this.panels.blocksModelReplacement()) return;
         if (this.workHistory) { this.root.dispatchEvent(new CustomEvent<HistoryDirection>('work-history', { detail: action, bubbles: true })); return; }
-        this.applyWorldHistory(action); this.update(); return;
+        this.applyWorldHistory(action); this.update(); await this.panels.refresh(this.toggleStandalonePanel.bind(this)); return;
       }
       if (action.startsWith('add-')) { await this.extend(action.slice(4) as Edge); return; }
       if (action === 'rename') {
         const values = await this.dialog.open('作品名を変更', [{ id: 'name', label: '作品名', value: this.state.info.name }]);
         if (values?.name.trim()) { const before = structuredClone(this.state); this.state.info.name = this.state.drawing.name = values.name.trim(); this.commit(before); } return;
       }
-      if (action === 'comments-list') { window.dispatchEvent(new Event('comments-open')); return; }
       if (action === 'scenario') { await this.configureScenario(); return; }
-      if (action === 'palette') { await this.editPalette(); return; }
-      if (action === 'fixture-presets') { this.showFixturePresets(); return; }
+      if (action === 'palette') { await this.showHistoryPalette(); return; }
+      if (action === 'fixture-presets') { await this.showFixturePresets(); return; }
       if (action === 'settings') { await this.settings(); return; }
       if (action === 'name-edit' && this.selectedLabel) { this.editingLabel = this.selectedLabel; this.nameCells.clear(); this.selectedLabel = null; this.tool = 'name'; this.update(); return; }
       if (action === 'name-font' && this.selectedLabel) { const label = this.state.drawing.labels.find(/** 対象を探す。@param item 名称範囲 @returns 一致するか */ item => item.id === this.selectedLabel); if (label) { const size = await editNameRangeFont(this.dialog, 'world', label); if (size !== null) { const before = structuredClone(this.state); label.fontSize = size; this.commit(before); } } return; }
@@ -374,7 +376,7 @@ export class WorldEditor {
 
   /** 共通ブラシへ現在の寸法・表示座標・適用処理を渡す。@param なし @returns 操作情報、対象外ならnull */
   private brushContext(): LineBrushContext | null {
-    if (this.closed || document.querySelector('dialog[open]') || !(Object.hasOwn(PAINTS, this.tool) || this.tool === 'erase' || this.tool === 'name-brush')) return null;
+    if (this.closed || document.querySelector('dialog[open]:not(.embedded-panel)') || !(Object.hasOwn(PAINTS, this.tool) || this.tool === 'erase' || this.tool === 'name-brush')) return null;
     const drawing = this.state.drawing, paint = Object.hasOwn(PAINTS, this.tool) || this.tool === 'name-brush';
     return { key: `world:${this.tool}`, label: this.root.querySelector<HTMLElement>('.world-active-tool')!, size: this.brushSize(), cols: drawing.cols, rows: drawing.rows, step: this.scale, ox: CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollLeft, oy: CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollTop, color: this.tool === 'name-brush' ? '#479663' : paint ? PAINTS[this.tool as Paint].color : '#cf4e4e', aligned: false, apply: paint ? this.applyPen.bind(this) : undefined, fill: paint ? this.fillBrush.bind(this) : undefined };
   }
@@ -434,16 +436,16 @@ export class WorldEditor {
   }
 
   /** 履歴で復元したワールドパレットを開く。@param なし @returns 完了 */
-  showHistoryPalette(): Promise<void> { return this.editPalette(); }
+  showHistoryPalette(): Promise<void> { return this.openPanel('palette'); }
 
   /** 履歴遷移中のポインタ入力を止める。@param value 遷移中か @returns なし */
   setHistoryBusy(value: boolean): void { this.root.inert = value; }
 
-  /** 共通パレットを開き、編集の確定時にワールドの参照先へ反映する。@param なし @returns 完了 */
-  private async editPalette(): Promise<void> {
+  /** 共通パレットを開き、編集の確定時にワールドの参照先へ反映する。@param mount 埋め込み先 @returns 完了 */
+  private async editPalette(mount: MountPanel): Promise<void> {
     this.brush.cancel();
     const shared = this.draftPalettes ?? (this.source ? await this.source.sharedPalettes() : defaultPalettes());
-    const result = await this.paletteEditor.open(shared, 'world', 40, { entries: this.state.palette, usages: this.paletteUsages.bind(this), confirm: this.confirmPaletteRemoval.bind(this), deletionIssue: this.paletteDeletionIssue.bind(this) }, this.readOnly);
+    const result = await this.paletteEditor.open(shared, 'world', 40, { entries: this.state.palette, usages: this.paletteUsages.bind(this), confirm: this.confirmPaletteRemoval.bind(this), deletionIssue: this.paletteDeletionIssue.bind(this) }, this.readOnly, mount);
     const entries = result?.world; if (!entries) return;
     const before = structuredClone(this.state), colors = new Map(entries.map(/** 色IDの対応を作る。@param item 色 @returns IDと定義 */ item => [item.id, item])); this.state.palette = entries;
     for (const item of this.state.landmarks) if (!colors.has(item.paletteId)) item.paletteId = entries[0].id;
@@ -467,11 +469,29 @@ export class WorldEditor {
     return this.source ? this.source.paletteUsages(scope, id, regionId) : [];
   }
 
-  /** Scenarioの構成を開く。@param なし @returns 完了 */
-  private async configureScenario(): Promise<void> {
+  /** ワールドの右端へボタン列を取り付ける。@param なし @returns なし */
+  private attachPanels(): void {
+    this.panels.attach(this.root.querySelector<HTMLElement>('.world-main')!, /** ワールドでは4機能を表示する。@param なし @returns 利用できるか */ () => true);
+  }
+
+  /** ワールド単体の右端ボタンからパネルを開閉する。@param id パネル @returns なし */
+  private toggleStandalonePanel(id: PanelId): void {
+    if (id !== 'comments-list') void this.openPanel(id, true).catch(/** エラーを画面に表示する。@param error エラー @returns なし */ error => this.notify(String(error)));
+  }
+
+  /** ワールド側の拡張パネルを開く。@param id パネル @param toggle 同じパネルを閉じるか @returns 表示完了 */
+  openPanel(id: Exclude<PanelId, 'comments-list'>, toggle = false): Promise<void> {
+    const start = id === 'palette' ? this.editPalette : id === 'fixture-presets' ? this.editFixturePresets : this.editScenario;
+    return this.panels.open(id, start.bind(this), toggle);
+  }
+
+  /** コメント操作に先立ってシナリオ構成を開く。@param なし @returns 編集完了 */
+  private configureScenario(): Promise<void> { return this.openPanel('scenario-settings'); }
+
+  /** シナリオ構成の編集を処理する。@param mount 埋め込み先 @returns 編集完了 */
+  private async editScenario(mount: MountPanel): Promise<void> {
     const layers = this.state.scenarioLayers;
-    if (this.readOnly) { showScenario(layers); return; }
-    const result = await scenarioDialog(this.dialog, layers, this.notify.bind(this), this.state.commentData); if (!result) return;
+    const result = await scenarioDialog(new InputDialog(), layers, this.notify.bind(this), this.state.commentData, mount, this.readOnly); if (!result) return;
     const before = structuredClone(this.state); this.state.scenarioLayers = result; trimScenarioItems(this.state.commentData, result.length);
     this.commit(before);
   }
@@ -944,9 +964,12 @@ export class WorldEditor {
     if (!blob) throw new Error('PNGを生成できません。');
     if (await download(blob, `${this.state.info.name}.png`)) this.notify('PNGを書き出しました。');
   }
-  /** 作品の建具プリセットを開く。@param なし @returns なし */
-  showFixturePresets(): void {
-    this.fixturePresetEditor.open(this.fixturePresets(), this.readOnly ? undefined : this.saveFixturePresets.bind(this));
+  /** 履歴から建具プリセットのパネルを開く。@param なし @returns 表示完了 */
+  showFixturePresets(): Promise<void> { return this.openPanel('fixture-presets'); }
+
+  /** 建具プリセットを編集する。@param mount 埋め込み先 @returns 編集完了 */
+  private editFixturePresets(mount: MountPanel): Promise<void> {
+    return this.fixturePresetEditor.open(this.fixturePresets(), this.readOnly ? undefined : this.saveFixturePresets.bind(this), mount);
   }
   /** 現在の作品の共有建具プリセットを返す。@param なし @returns 独立した一覧 */
   fixturePresets(): PresetCollection { return structuredClone(this.draftPresets ?? this.source?.fixturePresets ?? defaultPresets()); }
@@ -1065,7 +1088,7 @@ export class WorldEditor {
   /** 地域への遷移中はワールドを保持して操作を休止する。@param なし @returns なし */
   suspend(): void { this.cancelGesture(); this.brush.cancel(); this.suspendedViewport = { zoom: this.scale / 16, left: this.stage.scrollLeft, top: this.stage.scrollTop }; this.suspended = true; this.root.style.display = 'none'; this.root.querySelector('.world-display-settings')?.replaceChildren(); window.removeEventListener('keydown', this.keyListener); document.removeEventListener('pen-brush-change', this.penListener); this.resize.disconnect(); if (this.frame !== null) cancelAnimationFrame(this.frame); this.frame = null; }
   /** 保持していたワールドの表示と操作を再開する。@param なし @returns なし */
-  resume(): void { this.suspended = false; this.root.style.display = ''; document.querySelector<HTMLElement>('.shell')!.style.display = 'none'; if (this.suspendedViewport) this.stage.scrollTo(this.suspendedViewport.left, this.suspendedViewport.top); this.suspendedViewport = null; window.addEventListener('keydown', this.keyListener); document.addEventListener('pen-brush-change', this.penListener); this.resize.observe(this.stage); this.update(); if (this.regionDrafts.size) this.notify('未保存の編集を作業領域に保持しています。'); }
+  resume(): void { this.attachPanels(); this.suspended = false; this.root.style.display = ''; document.querySelector<HTMLElement>('.shell')!.style.display = 'none'; if (this.suspendedViewport) this.stage.scrollTo(this.suspendedViewport.left, this.suspendedViewport.top); this.suspendedViewport = null; window.addEventListener('keydown', this.keyListener); document.addEventListener('pen-brush-change', this.penListener); this.resize.observe(this.stage); this.update(); if (this.regionDrafts.size) this.notify('未保存の編集を作業領域に保持しています。'); }
   /** 表示範囲と共有ブロックキャッシュを使いワールドを描画する。@param なし @returns なし */
   private render(): void {
     this.frame = null; const width = this.stage.clientWidth, height = this.stage.clientHeight, ratio = Math.min(2, window.devicePixelRatio || 1); if (!width || !height) return;
@@ -1132,7 +1155,7 @@ export class WorldEditor {
   private wheel(event: WheelEvent): void { if (event.ctrlKey || event.metaKey) { event.preventDefault(); this.zoom(event.deltaY < 0 ? 'zoom-in' : 'zoom-out'); } }
   /** 編集用ショートカットを処理する。@param event キー入力 @returns なし */
   private keyboard(event: KeyboardEvent): void {
-    if (this.saving || document.querySelector('dialog[open]') || event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return;
+    if (this.saving || document.querySelector('dialog[open]:not(.embedded-panel)') || event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return;
     if (event.key === 'Escape') {
       { this.cancelGesture(); if (this.tool === 'measure') { this.measure = null; this.tool = this.measurementTool; this.notify('計測を解除しました。'); } this.update(); }
       return;
@@ -1145,6 +1168,7 @@ export class WorldEditor {
   }
   /** 破棄を確認してワールド画面を閉じる。@param なし @returns 完了 */
   private async close(): Promise<void> {
+    if (!await this.panels.dismiss()) return;
     this.cancelGesture();
     if (this.hasUnsavedChanges()) {
       const values = await this.dialog.open('ワールドの編集を保存しますか？', [{ id: 'choice', label: '閉じる前の操作', type: 'select', value: '保存して閉じる', options: ['保存して閉じる', '変更を破棄して閉じる'] }], '保存すると作品全体を保存します。キャンセルするとワールドに残ります。', undefined, '実行');

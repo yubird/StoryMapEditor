@@ -13,7 +13,7 @@ for (const mode of ['world', 'region', 'floorplan'] as const) {
     }
     const toolbar = page.locator(mode === 'world' ? '.world-header' : '.shell .header');
     const save = toolbar.getByRole('button', { name: '保存', exact: true });
-    const settings = toolbar.getByRole('button', { name: 'カラーパレット', exact: true });
+    const settings = page.locator('.extension-panel-rail').getByRole('button', { name: 'カラーパレット', exact: true });
     const progress = page.locator('#loading-dialog');
     await page.evaluate(/** 保存結果を保留する。@param なし @returns なし */ () => {
       const state = window.packageSaveState!;
