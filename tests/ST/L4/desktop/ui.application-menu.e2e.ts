@@ -125,7 +125,9 @@ async function nativeWindowListWorkflow(): Promise<void> {
   /** メニューの表示名を読む。@param なし @returns 作成順の名称 */
   async function labels(): Promise<string[]> { return (await application.evaluate(documentWindowMenu)).map(/** 名前だけを読む。@param item 項目 @returns 名称 */ (item) => item.label); }
   try {
-    const editor = await application.firstWindow(); await expect.poll(labels).toEqual(['マップ未作成']);
+    const editor = await application.firstWindow();
+    await expect(editor.locator('#empty-map').getByRole('button', { name: '新規作成', exact: true })).toBeVisible({ timeout: 10_000 });
+    await expect.poll(labels).toEqual(['マップ未作成']);
     await application.evaluate(invokeMenu, 'new'); await editor.getByRole('dialog').locator('input[name=name]').fill('同名'); await editor.getByRole('dialog').getByRole('button', { name: '作成', exact: true }).click();
     const viewers: Page[] = [];
     for (let i = 0; i < 2; i++) { const opened = application.waitForEvent('window'); await application.evaluate(invokeMenu, 'new-viewer'); const viewer = await opened; await viewer.waitForLoadState('domcontentloaded'); viewers.push(viewer); }
