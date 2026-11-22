@@ -59,6 +59,6 @@ npm run test:format-conv
 
 雛形は `formats/` に置く。`node --experimental-strip-types scripts/generate-format-samples.mts` で再生成する。変換の単体テストは `node --experimental-strip-types --test tests/UT/L1/io.format-conv.test.ts`、両ビルドの画面テストは変換アプリを出力した後に `npm run test:format-conv` で実行する。
 
-Phase.20は完了済み。[開発記録](docs/history/roadmap.md#phase20-テスト実装とドキュメント整理)を参照する。
+Phase.21は計画中。[コメント一覧と補足タグの改善](docs/plans/roadmap.md#phase21-コメント一覧と補足タグの改善)を参照する。
 
 利用者データと一時出力の扱いは[文書一覧の更新方針](docs/README.md#読み方と更新)、移行の実績は[移行履歴](docs/history/data-migration.md)を参照する。
