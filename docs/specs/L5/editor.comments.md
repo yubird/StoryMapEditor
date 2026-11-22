@@ -18,11 +18,10 @@
 
 ## コメント一覧と位置への移動
 
-- 編集しながら開いておける一覧ウィンドウとし、画面上部の「コメント一覧」またはOSのウィンドウメニューから開く。
+- 編集しながら開いておける[拡張パネル](../L4/ui.application-menu.md#拡張パネル)として、右端の「コメント一覧」から開く。下部の「閉じる」でも閉じられる。
 - 構成項目の見出しは左、山形の開閉アイコンは右端に置く。折りたたみ時は下向き、展開時は上向きとなる。展開すると見出し直下にコメントと子項目を字下げして表示し、後続の見出しを下へ送る。ポインターを重ねた見出し行とコメント行は、行全体の背景が少し明るくなる。
 - コメントは先頭行を1行で表示し、表示幅を超えた部分を省略する。クリックで折り返し可能な全文表示に切り替えると、補足がある場合は区切り線の下に個別のラベルで表示する。表示幅を超える補足は `…` で省略し、ホバーで全文を表示する。位置に移動する操作はアイコンとツールチップで示す。
 - コメント位置への移動ボタンで対象のワールド・地域・間取りの位置にジャンプする。移動時は通常のモード移動と同様に未保存の編集を保持する。対象の地域・間取りが未検証または検証中の場合、検証が完了するまでコメント一覧からのジャンプもロックし、検証失敗時も遷移できない。
-- アプリ版のコメント一覧は編集画面と対応する独立ウィンドウとして表示し、別ディスプレイにも移動できる。同じ編集画面からは一覧を一つ開き、編集画面を閉じると対応する一覧も閉じる。
 
 ### ドラッグによる並べ替え
 
@@ -36,7 +35,7 @@
 | 実装 | Editor.editLocalComment | 地域と間取りのコメントを編集する | [editor.ts](../../../src/app/editor.ts) |
 | 実装 | `normalizeCommentText / parseCommentData` | コメントの文字列を正規化し、所属と座標などの保存値を検証する | [model.ts](../../../src/features/comments/model.ts) |
 | 実装 | `applyComment / pruneUnusedScenarioItems` | 構成への割り当てとコメントがなくなった枝の整理を行う | [editing.ts](../../../src/features/comments/editing.ts)・[model.ts](../../../src/features/comments/model.ts) |
-| 実装 | `CommentList / mountCommentList` | コメント一覧のウィンドウを開き、編集画面と一覧の状態を同期する | [list.ts](../../../src/features/comments/list.ts) |
+| 実装 | `CommentList` | コメント一覧パネルを表示し、編集画面と一覧の状態を同期する | [list.ts](../../../src/features/comments/list.ts) |
 | テスト | 間取りの各階のコメント移動は階IDを変えず、2階削除時はその階だけ消える | コメントの位置と所属、削除後の保存を確認する | [editor.comments.spec.ts](../../../tests/ST/L5/browser/editor.comments.spec.ts) |
 | テスト | コメントの文字数はUnicode文字で数え、改行を正規化する | 文字数の数え方と改行の正規化を確認する | [model.comments.test.ts](../../../tests/UT/L3/model.comments.test.ts) |
 | テスト | コメント内容の変更だけが更新日時を変える | 内容編集で更新日時が変わり、位置移動では保持されることを確認する | [model.comments.test.ts](../../../tests/UT/L3/model.comments.test.ts) |
@@ -48,4 +47,4 @@
 | テスト | コメントと章のドラッグは差し込みを予告し章を末尾へ移動できる | ホバー、破線枠、自動折りたたみ、取り消しと末尾への移動を確認する | [ui.comments.spec.ts](../../../tests/ST/L4/browser/ui.comments.spec.ts) |
 | テスト | 地域と間取りで初回シナリオ構成・コメント保存・一覧ジャンプを行う | 地域・間取りでのコメントの所属、一覧からの位置移動と保存往復を確認する | [editor.comments.spec.ts](../../../tests/ST/L5/browser/editor.comments.spec.ts) |
 | テスト | コメント一覧でも検証失敗した地域と間取りへのジャンプを止める | 検証に失敗した地域・間取りへ一覧から移動できないことを確認する | [ui.comments.spec.ts](../../../tests/ST/L4/browser/ui.comments.spec.ts) |
-| テスト | 製品版のコメント一覧子ウィンドウを開いて更新する | 独立ウィンドウにコメント操作の結果が反映されることを確認する | [editor.comments.e2e.ts](../../../tests/ST/L5/desktop/editor.comments.e2e.ts) |
+| テスト | 製品版は右端のボタンでコメント一覧を開く | メニュー項目の廃止と右端からの開閉・移動を確認する | [editor.comments.e2e.ts](../../../tests/ST/L5/desktop/editor.comments.e2e.ts) |
