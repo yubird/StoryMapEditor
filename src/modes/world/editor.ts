@@ -27,6 +27,7 @@ import { PAINTS, type Cell, type CellKey, type Edge, type NameRange, type Paint 
 import { bounds, key, point, rectangle } from '../../utils/grid.ts';
 import { drawDocument, drawRulers, invalidateMapRendering, labelLayout, outline, reuseMapRendering } from '../../features/canvas/render.ts';
 import { invalidateMapCell } from '../../features/canvas/map-blocks.ts';
+import { paintTerrain } from '../../features/brush/stairs.ts';
 import { BrushLineTool, type LineBrushContext } from '../../features/brush/line-tool.ts';
 import { lineFootprint } from '../../features/brush/line.ts';
 import { isBrushReplay } from '../../features/brush/replay.ts';
@@ -36,8 +37,9 @@ import { WorkHistory, type HistoryDirection, type WorkEdit } from '../../feature
 import { History, restore } from '../../features/history/history.ts';
 import { applyNameRangeCells, editNameRange, editNameRangeFont, transformNameRange, updateNameRangeCells } from '../../features/labels/editor.ts';
 import { drawNameAnchor, rectangularName } from '../../features/labels/resize.ts';
-import { CANVAS_METRICS, handleHit } from '../../features/canvas/metrics.ts';
-import { VIEW_MARGIN } from '../../features/canvas/viewport.ts';
+import { CANVAS_METRICS, canvasToGrid, handleHit } from '../../features/canvas/metrics.ts';
+import { drawMeasurementOverlay, formatMeasurement } from '../../features/canvas/measurement.ts';
+import { canvasScrollAt, VIEW_MARGIN } from '../../features/canvas/viewport.ts';
 import { extendWorld, needsWideApproval, worldState, type WorldState } from '../../features/world/editing.ts';
 import { WORLD_MAX, type WorldDocument } from '../../features/world/model.ts';
 import { encodeNewWork, WorkPackage, type WorkRegionUpdate } from '../../features/persistence/work-package.ts';
@@ -252,7 +254,10 @@ export class WorldEditor {
   /** ブラシの辺長を取得する。@param なし @returns 基準セル数 */
   private brushSize(): number { return Number(this.root.querySelector<HTMLInputElement>('input[type=range]')!.value); }
   /** 画面位置をワールドのセル座標へ変換する。@param event ポインタ @returns 基準セル位置 */
-  private at(event: MouseEvent): Cell { const rect = this.canvas.getBoundingClientRect(); return { x: (event.clientX - rect.left + this.stage.scrollLeft - (CANVAS_METRICS.rulerPx + VIEW_MARGIN)) / this.scale, y: (event.clientY - rect.top + this.stage.scrollTop - (CANVAS_METRICS.rulerPx + VIEW_MARGIN)) / this.scale }; }
+  private at(event: MouseEvent): Cell {
+    const rect = this.canvas.getBoundingClientRect();
+    return canvasToGrid({ x: event.clientX - rect.left, y: event.clientY - rect.top }, { x: this.stage.scrollLeft, y: this.stage.scrollTop }, this.scale, 1);
+  }
   /** セルがワールド内か確認する。@param p 座標 @returns 内側ならtrue */
   private inside(p: Cell): boolean { return p.x >= 0 && p.y >= 0 && p.x < this.state.info.cols && p.y < this.state.info.rows; }
   /** 基準セルの整数座標を返す。@param p 座標 @returns セル */
@@ -361,13 +366,15 @@ export class WorldEditor {
     for (const input of this.root.querySelectorAll<HTMLInputElement>('[data-world-erase]:checked')) erased.add(input.dataset.worldErase!);
     for (const at of cells) {
       const { x, y } = cell(at); if (!this.inside({ x, y })) continue;
-      if (this.tool === 'name-brush') updateNameRangeCells(this.nameCells, [at], !!this.gesture?.erase);
-      else if (this.tool !== 'erase') doc.paint[at] = this.tool as Paint;
+      if (this.tool === 'name-brush') {
+        updateNameRangeCells(this.nameCells, [at], !!this.gesture?.erase);
+        invalidateMapCell(doc, at);
+      } else if (this.tool !== 'erase') paintTerrain(doc, at, this.tool as Paint);
       else {
-        const current = doc.paint[at]; if (current && erased.has('terrain')) delete doc.paint[at];
+        if (erased.has('terrain')) paintTerrain(doc, at);
+        else invalidateMapCell(doc, at);
         if (erased.has('landmark')) this.state.landmarks = this.state.landmarks.filter(/** ブラシに含まれる目印を除く。@param item 目印 @returns 残すか */ item => item.position.X !== x || item.position.Y !== y);
       }
-      invalidateMapCell(doc, at);
     }
   }
 
@@ -544,7 +551,7 @@ export class WorldEditor {
       this.state.commentData.comments = this.state.commentData.comments.filter(/** 対象地域のコメントを除く。@param comment コメント @returns 残すか */ comment => comment.regionId !== id); this.selectedRegion = null;
     } else if (this.selectedLandmark) this.state.landmarks = this.state.landmarks.filter(/** 選択中の目印を除く。@param item 目印 @returns 残すか */ item => item.id !== this.selectedLandmark);
     else if (this.selectedLabel) doc.labels = doc.labels.filter(/** 選択中を除く。@param item 名称範囲 @returns 残すか */ item => item.id !== this.selectedLabel);
-    else if (this.selectedCell) { const at = key(this.selectedCell.x, this.selectedCell.y); delete doc.paint[at]; invalidateMapCell(doc, at); }
+    else if (this.selectedCell) paintTerrain(doc, key(this.selectedCell.x, this.selectedCell.y));
     if (this.state.commentData.comments.length < before.commentData.comments.length) pruneUnusedScenarioItems(this.state.commentData);
     this.selectedLandmark = null; this.selectedLabel = null; this.selectedCell = null; this.commit(before);
   }
@@ -1126,30 +1133,29 @@ export class WorldEditor {
 
   /** 計測値をセル数とkmで表示する。@param なし @returns 計測結果 */
   private measurementLabel(): string {
-    if (!this.measure) return '';
-    const cells = Math.hypot(this.measure.end.x - this.measure.start.x, this.measure.end.y - this.measure.start.y);
-    return `${Number(cells.toFixed(2))} セル / ${Number((cells * this.state.info.cellKilometers).toFixed(2))} km`;
+    return this.measure ? formatMeasurement(this.measure, 'セル', this.state.info.cellKilometers, 'km') : '';
   }
 
   /** 計測線・両端・距離ラベルを表示位置に合わせて描く。@param ox 横原点 @param oy 縦原点 @returns なし */
   private drawMeasurement(ox: number, oy: number): void {
     if (this.tool !== 'measure' || !this.measure) return;
-    const ctx = this.ctx, start = this.measure.start, end = this.measure.end;
-    const x = ox + start.x * this.scale, y = oy + start.y * this.scale, ex = ox + end.x * this.scale, ey = oy + end.y * this.scale;
-    ctx.save(); ctx.strokeStyle = '#df5f35'; ctx.fillStyle = '#df5f35'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(ex, ey); ctx.stroke();
-    for (const p of [start, end]) { ctx.beginPath(); ctx.arc(ox + p.x * this.scale, oy + p.y * this.scale, 4, 0, Math.PI * 2); ctx.fill(); }
-    ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
-    const text = this.measurementLabel(), half = ctx.measureText(text).width / 2;
-    const tx = Math.max(36 + half, Math.min(this.stage.clientWidth - half - 4, (x + ex) / 2)), ty = Math.max(50, Math.min(this.stage.clientHeight - 4, (y + ey) / 2 - 10));
-    ctx.lineWidth = 4; ctx.strokeStyle = '#fffef9'; ctx.strokeText(text, tx, ty); ctx.fillText(text, tx, ty); ctx.restore();
+    drawMeasurementOverlay(this.ctx, this.measure, { x: ox, y: oy }, this.scale, this.measurementLabel(), {
+      color: '#df5f35', outline: '#fffef9', viewport: { width: this.stage.clientWidth, height: this.stage.clientHeight },
+    });
   }
 
   /** 中央の位置を保ちながら倍率を変える。@param action 倍率操作 @returns なし */
   private zoom(action: string): void {
-    const old = this.scale, center = { x: (this.stage.scrollLeft + this.stage.clientWidth / 2 - CANVAS_METRICS.rulerPx - VIEW_MARGIN) / old, y: (this.stage.scrollTop + this.stage.clientHeight / 2 - CANVAS_METRICS.rulerPx - VIEW_MARGIN) / old };
-    if (action === 'zoom-fit') this.scale = Math.max(.05, Math.min(32, (this.stage.clientWidth - 80) / this.state.info.cols, (this.stage.clientHeight - 80) / this.state.info.rows));
-    else this.scale = Math.max(.05, Math.min(64, old * (action === 'zoom-in' ? 1.25 : .8)));
-    this.render(); this.stage.scrollLeft = action === 'zoom-fit' ? Math.max(0, VIEW_MARGIN + CANVAS_METRICS.rulerPx - (this.stage.clientWidth - this.state.info.cols * this.scale) / 2) : center.x * this.scale + CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.clientWidth / 2; this.stage.scrollTop = action === 'zoom-fit' ? Math.max(0, VIEW_MARGIN + CANVAS_METRICS.rulerPx - (this.stage.clientHeight - this.state.info.rows * this.scale) / 2) : center.y * this.scale + CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.clientHeight / 2;
+    const fit = action === 'zoom-fit', { cols, rows } = this.state.info;
+    const center = fit ? { x: cols / 2, y: rows / 2 } : canvasToGrid(
+      { x: this.stage.clientWidth / 2, y: this.stage.clientHeight / 2 }, { x: this.stage.scrollLeft, y: this.stage.scrollTop }, this.scale, 1,
+    );
+    if (fit) this.scale = Math.max(.05, Math.min(32, (this.stage.clientWidth - 80) / cols, (this.stage.clientHeight - 80) / rows));
+    else this.scale = Math.max(.05, Math.min(64, this.scale * (action === 'zoom-in' ? 1.25 : .8)));
+    this.render();
+    const scroll = canvasScrollAt(center, { x: this.stage.clientWidth / 2, y: this.stage.clientHeight / 2 }, this.scale);
+    this.stage.scrollLeft = fit ? Math.max(0, scroll.x) : scroll.x;
+    this.stage.scrollTop = fit ? Math.max(0, scroll.y) : scroll.y;
   }
   /** 修飾キー付きホイールで拡大縮小する。@param event ホイール @returns なし */
   private wheel(event: WheelEvent): void { if (event.ctrlKey || event.metaKey) { event.preventDefault(); this.zoom(event.deltaY < 0 ? 'zoom-in' : 'zoom-out'); } }

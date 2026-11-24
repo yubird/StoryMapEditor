@@ -1,4 +1,5 @@
 import type { Field } from '../../components/dialog.ts';
+import type { Cell } from '../../models/map.ts';
 export type Writing = 'horizontal' | 'vertical';
 /** 文字方向の選択項目を作る。@param writing 現在の方向（省略時は横書き） @returns ダイアログ項目 */
 export function writingField(writing?: Writing): Field { return { id: 'writing', label: '文字方向', type: 'select', value: writing === 'vertical' ? '縦書き' : '横書き', options: ['横書き', '縦書き'] }; }
@@ -9,6 +10,10 @@ export function readWriting(value: unknown): { writing?: Writing } {
   if (value === undefined) return {};
   if (value !== 'horizontal' && value !== 'vertical') throw new Error('文字方向が不正です。');
   return { writing: value };
+}
+/** 縦書きでは本文の左、横書きでは本文の下に補足を置く。@param center 本文の中心 @param size 本文の文字高 @param writing 文字方向 @returns 補足の中心 */
+export function subtitlePosition(center: Cell, size: number, writing?: Writing): Cell {
+  return writing === 'vertical' ? { x: center.x - size, y: center.y } : { x: center.x, y: center.y + size };
 }
 /** 中央を基準に名称を描く。縦書きの長音・括弧類を回転する。@param ctx 描画先 @param name 表示名 @param x 中心横 @param y 中心縦 @param size 文字高 @param writing 方向 @returns なし */
 export function drawNameText(ctx: CanvasRenderingContext2D, name: string, x: number, y: number, size: number, writing?: Writing): void {

@@ -26,7 +26,8 @@ import { normalizeFurnitureNames } from '../features/placed-assets/name-history.
 import { objectPasteCandidate, objectPasteIssue, drawObjectPasteGuide, pillarPasteCandidate, pillarPasteIssue, drawPillarPasteGuide, drawFixturePasteGuide } from '../features/placed-assets/paste-preview.ts';
 import { reviewEditedBuildings } from '../features/floorplan/buildings.ts';
 import { allFloors, floorAt, floorNumber } from '../features/floorplan/floors.ts';
-import { CANVAS_METRICS, cellPixels, fontGridSize, canvasToGrid, canvasBufferSize, entranceMetrics, directionMetrics, handleMetrics, handleHit } from '../features/canvas/metrics.ts';
+import { CANVAS_METRICS, cellPixels, fontGridSize, canvasToGrid, canvasBufferSize, canvasOrigin, gridPixels, entranceMetrics, directionMetrics, handleMetrics, handleHit } from '../features/canvas/metrics.ts';
+import { drawMeasurementOverlay, formatMeasurement } from '../features/canvas/measurement.ts';
 import { objectOverlapsWall } from '../features/placed-assets/object-wall-snap.ts';
 import { deleteMapLines, mapLinesOccupied } from '../features/map/line-edit.ts';
 import { selectLine, lineRange, lineContainsCell, lineSelectionText, type LineSelection } from '../features/canvas/line-selection.ts';
@@ -67,7 +68,7 @@ import { validateLevels } from '../features/floorplan/levels.ts';
 import { COMMANDS, EDGE_COMMANDS, type EditorCommand } from '../models/commands.ts';
 import { decorateTools } from '../components/tool-icons.ts';
 import { eraserControls, type EraseTarget } from '../components/eraser-controls.ts';
-import { VIEW_MARGIN } from '../features/canvas/viewport.ts';
+import { canvasScrollAt, VIEW_MARGIN } from '../features/canvas/viewport.ts';
 import { eraseEnvironment, isEnvironmentTool, paintEnvironment } from '../features/brush/environment.ts';
 import { FloorplanEditor } from '../modes/floorplan/editor.ts';
 import { RegionEditor, type RegionHost } from '../modes/region/editor.ts';
@@ -323,19 +324,24 @@ export class Editor {
   private refreshPen(): void { if (!this.worldActive) this.update(); }
   /** ペンの確定セルを現在のブラシへまとめて反映する。@param cells 塗り範囲 @returns なし */
   private applyPen(cells: CellKey[]): void { this.fillBrush({x:0,y:0}, cells); }
+  /** 地域・間取りで描き方を切り替えられるブラシか調べる。@param tool ブラシ名 @returns 対象か */
+  private supportsLineBrush(tool: string): boolean {
+    return isEnvironmentTool(tool) || ['stairs-erase', 'name-brush', 'site', 'site-erase', 'dig', 'fill', 'walkable'].includes(tool) || tool.startsWith('floor-');
+  }
   /** ブラシ系のパレットボタンか判定する。@param button ボタン @returns 長押しの対象か */
   private lineBrushEligible(button: HTMLButtonElement): boolean {
     const tool = button.dataset.planTool ?? button.dataset.tool;
-    return !!tool && (isEnvironmentTool(tool) || ['stairs-erase', 'name-brush', 'site', 'site-erase', 'dig', 'fill', 'walkable'].includes(tool) || tool.startsWith('floor-') || tool === 'select' && !!(this.editingFacility || this.floorplan.editingObject || this.floorplan.editingStation));
+    return !!tool && (this.supportsLineBrush(tool) || tool === 'select' && !!(this.editingFacility || this.floorplan.editingObject || this.floorplan.editingStation));
   }
   /** 直線ブラシの対象とキャンバス表示情報を返す。@param なし @returns ブラシ情報、対象外ならnull */
   private lineBrushContext(): LineBrushContext | null {
     if (this.worldActive || !this.created || this.readOnly || this.measuring || this.commentTool || this.pastePending || !!this.floorplan.buildingReview || document.querySelector('dialog[open]:not(.embedded-panel)')) return null;
     const plan = this.floorplan.plan(), view = plan ?? this.doc, tool = plan ? this.floorplan.tool : this.tool;
     const shape = plan ? this.floorplan.editingObject ?? this.floorplan.editingStation ?? (this.floorplan.editingFloor ? 'floor' : null) : this.editingFacility;
-    if (!(shape || isEnvironmentTool(tool) || ['stairs-erase', 'name-brush', 'site', 'site-erase', 'dig', 'fill', 'walkable'].includes(tool) || tool.startsWith('floor-'))) return null;
+    if (!shape && !this.supportsLineBrush(tool)) return null;
     const aligned = tool === 'stairs' || tool === 'stairs-erase';
-    return { key: `${plan ? plan.id : 'map'}:${shape ? `shape:${shape}` : tool}`, size: aligned ? view.division : plan ? this.floorplan.brushSize : this.brushSize, cols: view.cols * view.division, rows: view.rows * view.division, step: this.scale() / view.division, ox: CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollLeft, oy: CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollTop, color: tool === 'erase' || tool.endsWith('-erase') || tool === 'fill' ? '#cf4e4e' : PAINTS[tool as keyof typeof PAINTS]?.color ?? '#479663', aligned, apply: shape || Object.hasOwn(PAINTS, tool) || ['track', 'track-double', 'site', 'walkable', 'name-brush'].includes(tool) || tool.startsWith('floor-') && tool !== 'floor-erase' ? this.applyPen.bind(this) : undefined, fill: shape || Object.hasOwn(PAINTS, tool) || ['track', 'track-double', 'site', 'walkable', 'name-brush'].includes(tool) || tool.startsWith('floor-') && tool !== 'floor-erase' ? this.fillBrush.bind(this) : undefined };
+    const supportsCellSets = shape || Object.hasOwn(PAINTS, tool) || ['track', 'track-double', 'site', 'walkable', 'name-brush'].includes(tool) || tool.startsWith('floor-') && tool !== 'floor-erase';
+    return { key: `${plan ? plan.id : 'map'}:${shape ? `shape:${shape}` : tool}`, size: aligned ? view.division : plan ? this.floorplan.brushSize : this.brushSize, cols: view.cols * view.division, rows: view.rows * view.division, step: gridPixels(this.scale(), view.division), ox: CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollLeft, oy: CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollTop, color: tool === 'erase' || tool.endsWith('-erase') || tool === 'fill' ? '#cf4e4e' : PAINTS[tool as keyof typeof PAINTS]?.color ?? '#479663', aligned, apply: supportsCellSets ? this.applyPen.bind(this) : undefined, fill: supportsCellSets ? this.fillBrush.bind(this) : undefined };
   }
   /** メニューとキー操作を共通の編集処理へ渡す。@param action 操作名 @returns なし */
   private menuAction(action: EditorCommand): void {
@@ -898,18 +904,19 @@ export class Editor {
   private eraseChange(event: Event): void { const input = event.target as HTMLInputElement, target = input.dataset.eraseTarget as EraseTarget; if (!target) return; const set = this.floorplan.plan() ? this.floorplan.eraseTargets : this.eraseTargets; if (input.checked) set.add(target); else set.delete(target); if (this.floorplan.plan() && this.floorplan.tool === 'erase' && target === 'walkable') this.requestRender(); }
   /** ポインタを基準に倍率を変更する。@param next 新倍率 @param x 画面内横位置 @param y 画面内縦位置 @returns なし */
   private setZoom(next: number, x = this.stage.clientWidth / 2, y = this.stage.clientHeight / 2): void {
-    const zoom = Math.max(CANVAS_METRICS.zoom.min, Math.min(CANVAS_METRICS.zoom.max, next)), ratio = zoom / this.zoom;
-    const left = (this.stage.scrollLeft + x - VIEW_MARGIN - CANVAS_METRICS.rulerPx) * ratio + VIEW_MARGIN + CANVAS_METRICS.rulerPx - x;
-    const top = (this.stage.scrollTop + y - VIEW_MARGIN - CANVAS_METRICS.rulerPx) * ratio + VIEW_MARGIN + CANVAS_METRICS.rulerPx - y;
+    const zoom = Math.max(CANVAS_METRICS.zoom.min, Math.min(CANVAS_METRICS.zoom.max, next)), anchor = { x, y };
+    const point = canvasToGrid(anchor, { x: this.stage.scrollLeft, y: this.stage.scrollTop }, this.scale(), 1);
+    const scroll = canvasScrollAt(point, anchor, cellPixels(zoom));
     this.zoom = zoom; element('#zoom').textContent = `${Number((this.zoom * 100).toFixed(1))}%`;
-    this.updateExtent(); this.stage.scrollTo(left, top); this.requestRender();
+    this.updateExtent(); this.stage.scrollTo(scroll.x, scroll.y); this.requestRender();
   }
   /** 編集領域全体を表示する。@param なし @returns なし */
   private fitView(): void {
     if (!this.created) return;
     const view = this.floorplan.plan() ?? this.doc;
     this.setZoom(Math.min((this.stage.clientWidth - 80) / (CANVAS_METRICS.baseCellPx * view.cols), (this.stage.clientHeight - 80) / (CANVAS_METRICS.baseCellPx * view.rows), CANVAS_METRICS.zoom.max));
-    this.stage.scrollTo(Math.max(0, VIEW_MARGIN + CANVAS_METRICS.rulerPx - (this.stage.clientWidth - view.cols * this.scale()) / 2), Math.max(0, VIEW_MARGIN + CANVAS_METRICS.rulerPx - (this.stage.clientHeight - view.rows * this.scale()) / 2)); this.requestRender();
+    const scroll = canvasScrollAt({ x: view.cols / 2, y: view.rows / 2 }, { x: this.stage.clientWidth / 2, y: this.stage.clientHeight / 2 }, this.scale());
+    this.stage.scrollTo(Math.max(0, scroll.x), Math.max(0, scroll.y)); this.requestRender();
   }
   /** Command＋ホイールで表示倍率を変更する。@param event ホイール入力 @returns なし */
   private wheel(event: WheelEvent): void {
@@ -1136,11 +1143,12 @@ export class Editor {
   }
   /** 計測線と直線距離を表示する。@param ctx 描画先 @returns なし */
   private drawMeasurement(ctx: CanvasRenderingContext2D): void {
-    const m=this.measurement, view=this.floorplan.plan() ?? this.doc; if (!this.measuring || !m || m.view !== this.measureView()) return;
-    const step=this.scale()/view.division, ox=CANVAS_METRICS.rulerPx+VIEW_MARGIN-this.stage.scrollLeft, oy=CANVAS_METRICS.rulerPx+VIEW_MARGIN-this.stage.scrollTop;
-    const x=ox+m.start.x*step,y=oy+m.start.y*step,ex=ox+m.end.x*step,ey=oy+m.end.y*step, cells=Math.hypot(m.end.x-m.start.x,m.end.y-m.start.y), meters=cells*view.cellMeters/view.division;
-    const label=`${Number(cells.toFixed(2))} 分割セル / ${Number(meters.toFixed(2))} m`;
-    ctx.save();ctx.strokeStyle='#e55229';ctx.fillStyle='#e55229';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(ex,ey);ctx.stroke();for(const p of [m.start,m.end]){ctx.beginPath();ctx.arc(ox+p.x*step,oy+p.y*step,4,0,Math.PI*2);ctx.fill();}ctx.font='bold 13px sans-serif';const tx=(x+ex)/2,ty=(y+ey)/2-10;ctx.lineWidth=4;ctx.strokeStyle='#fff';ctx.strokeText(label,tx,ty);ctx.fillText(label,tx,ty);ctx.restore();
+    const measurement = this.measurement;
+    if (!this.measuring || !measurement || measurement.view !== this.measureView()) return;
+    const view = this.floorplan.plan() ?? this.doc;
+    const origin = canvasOrigin({ x: this.stage.scrollLeft, y: this.stage.scrollTop });
+    const label = formatMeasurement(measurement, '分割セル', view.cellMeters / view.division, 'm');
+    drawMeasurementOverlay(ctx, measurement, origin, gridPixels(this.scale(), view.division), label, { color: '#e55229', outline: '#fff' });
   }
   /** スクロール・ズームに追従する編集領域全体の選択を描く。@param cols 列数 @param rows 行数 @param width 表示幅 @param height 表示高さ @returns なし */
   private drawAllSelection(cols: number, rows: number, width: number, height: number): void {

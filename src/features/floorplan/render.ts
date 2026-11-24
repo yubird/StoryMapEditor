@@ -12,14 +12,14 @@ import { DEFAULT_FONT_SIZE, SUBTITLE_SCALE } from '../labels/defaults.ts';
 import { drawPlanTerrain, drawPlanOutline, planShape, planWallGeometry, canvasView, intersects } from './render-cache.ts';
 import { drawNameRanges } from '../labels/appearance.ts';
 import { drawNameAnchor } from '../labels/resize.ts';
-import { drawNameText } from '../labels/writing.ts';
+import { drawNameText, subtitlePosition } from '../labels/writing.ts';
 import { drawObjects } from '../placed-assets/object-render.ts';
 import { floorNumber, connectionLevels } from './floors.ts';
 import { drawLabel } from '../canvas/render.ts';
 import type { FloorplanReference } from './level-reference.ts';
 import type { LevelConnection } from './model.ts';
 import { facilityCells } from '../map/document.ts';
-import { PAINTS } from '../../models/map.ts';
+import { drawTerrainCells } from '../canvas/terrain-paint.ts';
 import { landscape } from './environment.ts';
 import { drawEntranceMarker, drawStairs, drawTracks, drawPlacedAssets, drawPlacedLabels } from '../canvas/render.ts';
 import type { CellKey } from '../../models/map.ts';
@@ -34,7 +34,7 @@ export function drawFloorplan(ctx: CanvasRenderingContext2D, plan: Floorplan, sc
   ctx.fillStyle = plan.level === '地下1階' ? '#686158' : '#fffef9'; ctx.fillRect(ox, oy, plan.cols * scale, plan.rows * scale);
   if (grid) drawPlanTerrain(ctx, plan, scale, ox, oy);
   else {
-    for (const [value, state] of Object.entries(plan.paint)) { const at = cell(value as CellKey); ctx.fillStyle = PAINTS[state!].color; ctx.fillRect(ox + at.x * step, oy + at.y * step, step + CANVAS_METRICS.stroke.cellBleedPx, step + CANVAS_METRICS.stroke.cellBleedPx); }
+    drawTerrainCells(ctx, plan.paint, n, scale, ox, oy, CANVAS_METRICS.stroke.cellBleedPx);
     for (const [value, state] of Object.entries(plan.floors)) { const p = cell(value as CellKey); ctx.fillStyle = state === 'hole' ? '#22252b' : FLOOR_MATERIALS[state!].color; ctx.fillRect(ox + p.x * step, oy + p.y * step, step + CANVAS_METRICS.stroke.cellBleedPx, step + CANVAS_METRICS.stroke.cellBleedPx); }
   }
   drawStairs(ctx, { paint: plan.paint, stairs: plan.stairs ?? {}, division: n }, scale, ox, oy);
@@ -130,11 +130,13 @@ export function drawRoomRegion(ctx: CanvasRenderingContext2D, cells: CellKey[], 
 function drawRoomName(ctx: CanvasRenderingContext2D, room: PlanRoom, step: number, ox: number, oy: number, scale: number): void {
   if (!room.cells.length) return;
   const at = roomLabelPosition(room, scale / step), size = scaledPixels(room.fontSize ?? DEFAULT_FONT_SIZE.floorplan, scale);
+  const center = { x: ox + at.x * step, y: oy + at.y * step };
   ctx.save(); ctx.font = `${size}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = CANVAS_METRICS.stroke.textPx; ctx.strokeStyle = '#fffef9'; ctx.fillStyle = '#343e31';
-  drawNameText(ctx, room.name, ox + at.x * step, oy + at.y * step, size, room.writing);
+  drawNameText(ctx, room.name, center.x, center.y, size, room.writing);
   if (room.subtitle) {
     const small = size * SUBTITLE_SCALE; ctx.font = `${small}px sans-serif`; ctx.lineWidth = subtitleStroke(small);
-    drawNameText(ctx, room.subtitle, ox + at.x * step - (room.writing === 'vertical' ? size : 0), oy + at.y * step + (room.writing === 'vertical' ? 0 : size), small, room.writing);
+    const note = subtitlePosition(center, size, room.writing);
+    drawNameText(ctx, room.subtitle, note.x, note.y, small, room.writing);
   }
   ctx.restore();
 }
