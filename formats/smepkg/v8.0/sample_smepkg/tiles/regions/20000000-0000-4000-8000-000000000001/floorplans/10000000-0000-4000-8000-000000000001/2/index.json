@@ -1,0 +1,67 @@
+{
+  "origin": {
+    "x": 0,
+    "y": 0
+  },
+  "width": 64,
+  "height": 64,
+  "pixelsPerBaseCell": 4,
+  "maxTileSize": 128,
+  "layers": {
+    "terrain": {
+      "palette": [
+        null,
+        "road",
+        "street",
+        "water",
+        "forest",
+        "earth",
+        "stone",
+        "gravel"
+      ],
+      "tiles": []
+    },
+    "stairs": {
+      "palette": [
+        null,
+        "horizontal",
+        "vertical"
+      ],
+      "tiles": []
+    },
+    "floors": {
+      "palette": [
+        null,
+        "wood",
+        "tatami",
+        "earth",
+        "stone",
+        "hole"
+      ],
+      "tiles": [
+        {
+          "tileId": 1,
+          "x": 0,
+          "y": 0,
+          "width": 64,
+          "height": 64
+        }
+      ]
+    },
+    "site": {
+      "tiles": [
+        {
+          "tileId": 1,
+          "x": 0,
+          "y": 0,
+          "width": 64,
+          "height": 64
+        }
+      ]
+    },
+    "walkable": {
+      "tiles": []
+    }
+  },
+  "labelMasks": {}
+}
