@@ -1,24 +1,20 @@
 {
   "name": "story-map-editor",
-  "version": "0.23.5",
+  "version": "0.24.0",
   "private": true,
   "description": "物語執筆用の地域マップ編集アプリ",
   "type": "module",
   "main": "dist-desktop/main.js",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
-    "check": "tsc --noEmit && tsc -p tsconfig.desktop.json --noEmit && tsc -p tsconfig.format-conv.json --noEmit",
+    "check": "tsc --noEmit && tsc -p tsconfig.desktop.json --noEmit",
     "test": "node scripts/run-node-tests.mjs UT",
     "test:system": "node scripts/run-node-tests.mjs ST",
     "test:ui": "playwright test",
     "test:desktop": "playwright test --config playwright.desktop.config.ts",
     "build": "npm run check && vite build && node scripts/build-help.mjs && node --experimental-strip-types scripts/build-about.mjs && tsc -p tsconfig.desktop.json",
     "start": "npm run build && node src/desktop/start.mjs",
-    "package": "npm run build && node scripts/package.mjs",
-    "format-conv:build": "vite build --config vite.format-conv.config.ts && tsc -p tsconfig.format-conv.json && node scripts/build-format-conv.mjs",
-    "format-conv:start": "npm run format-conv:build && node scripts/start-format-conv.mjs",
-    "format-conv:package": "npm run format-conv:build && node scripts/package-format-conv.mjs",
-    "test:format-conv": "playwright test --config playwright.format-conv.config.ts"
+    "package": "npm run build && node scripts/package.mjs"
   },
   "devDependencies": {
     "@electron/packager": "20.3.0",

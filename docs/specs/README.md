@@ -6,7 +6,6 @@
 
 ## L1 セーブファイルの保存と読み込み
 
-- [保存形式変換](L1/io.format-conv.md)
 - [保存・読み込みと互換処理](L1/io.package-file.md)
 - [パレットの保存形式](L1/io.palette-file.md)
 

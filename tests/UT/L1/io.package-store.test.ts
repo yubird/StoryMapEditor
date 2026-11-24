@@ -25,3 +25,10 @@ test('PackageStoreは間取りを個別取得する際に施設ID不整合を検
   const store = await PackageStore.open(await archive(files));
   await rejects(/** 間取りを取得して検証する。@param なし @returns 間取り */ () => store.floorplan(id, 'f'), /一致しません/);
 });
+
+test('旧地域形式を拒否し、廃止した変換アプリを案内しない', /** 未対応形式のエラーを確認する。@param なし @returns 検証完了 */ async () => {
+  const source = await archive({ 'manifest.json': { fileInfo: { format: { formatVersion: 4, subsetVersion: 0 } } } });
+  await rejects(/** 旧地域を開く。@param なし @returns 読み込み結果 */ () => PackageStore.open(source), {
+    message: '対応していないデータフォーマット v4.0 です。',
+  });
+});
