@@ -7,7 +7,7 @@ import { projectJSON } from './serialization.ts';
 import { splitPackage, unpackFloor, savedFurnitureNames } from './package-schema.ts';
 import { createPackageZip } from './package-zip.ts';
 import { PackageStore } from './package-store.ts';
-import { parseMapModel, validateFixedDivision } from './files.ts';
+import { parseMapModelValue, validateFixedDivision } from './files.ts';
 
 /** 文書を保存用に正規化し、未表示の間取りも引き継ぐ。@param doc 保存文書 @param ids 施設 ID と間取り ID の対応 @param source 未展開の間取りを持つ保存元、または ID 別の保存元 @returns 圧縮パッケージ */
 export async function encodePackage(doc: MapDocument, ids: ReadonlyMap<string, string>, source?: PackageStore | ReadonlyMap<string, PackageStore>): Promise<Blob> {
@@ -55,9 +55,20 @@ function object(value: unknown): Record<string, unknown> {
 /** 間取りを展開せず、地域の文書だけを検証して作る。@param store 保存元パッケージ @param paletteMaximum 標準色を含む上限 @returns 地域文書 */
 export function packageMapDocument(store: PackageStore, paletteMaximum: 20 | 40 = 20): MapDocument {
   const region = object(store.region), info = object(region.mapInfo), drawing = object(region.drawingData);
-  const doc = parseMapModel(JSON.stringify({ ...info, ...drawing, palettes: store.palettes, objectNames: region.objectNames, viewport: region.viewport }), paletteMaximum);
+  const doc = parseMapModelValue({
+    ...info, ...drawing,
+    facilities: cloneForPalette(drawing.facilities), labels: cloneForPalette(drawing.labels),
+    palettes: store.palettes, objectNames: region.objectNames, viewport: region.viewport,
+  }, paletteMaximum);
   const ids = packageFloorplanIds(region); for (const facility of doc.facilities) { const id = ids.get(facility.id); if (id) { facility.floorplanId = id; facility.floorplanFurnitureNames = store.namesFor(id); } }
   validateFixedDivision(doc); return doc;
+}
+
+/** 表示色を書き込む要素だけを複製し、保存元の地形やセル集合は読み取り専用で共有する。@param value 展開済みの施設または名称範囲 @returns 表示色の展開に使う値 */
+function cloneForPalette(value: unknown): unknown {
+  if (!Array.isArray(value)) return value;
+  return value.map(/** オブジェクトだけを複製し、不正な値は後段の検証に渡す。@param item 保存値 @returns 復元用の要素 */ (item: unknown) =>
+    item && typeof item === 'object' && !Array.isArray(item) ? { ...item } : item);
 }
 
 /** 保存元の一つの間取りを展開・検証し、現在のパレットに合わせる。@param doc 地域文書 @param facility 所属施設 @param store 保存元 @param validated Workerによる全体検証が成功済みか @param paletteMaximum 標準色を含む上限 @returns 全階を含む間取り */

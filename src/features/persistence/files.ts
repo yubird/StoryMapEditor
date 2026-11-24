@@ -12,7 +12,7 @@ import { PAINTS, type CellKey, type Edge, type Facility, type GridPoint, type Ma
 import { cell } from '../../utils/grid.ts';
 import { supportsStairs } from '../brush/stairs.ts';
 import { refreshDirectionWarnings } from '../directions/markers.ts';
-import { stationsError } from '../brush/tracks.ts';
+import { stationOccupancyError } from '../brush/tracks.ts';
 
 /** 値を整数範囲で検証する。@param value 値 @param min 下限 @param max 上限 @returns 整数 */
 function integer(value: unknown, min: number, max: number): number {
@@ -44,7 +44,12 @@ function readCells(value: unknown, doc: MapDocument, relative = false): CellKey[
 }
 /** パッケージから復元した編集用モデルを検証する。@param source JSON文字列 @param paletteMaximum 標準色を含む上限 @returns 検証済み地図 */
 export function parseMapModel(source: string, paletteMaximum: 20 | 40 = 20): MapDocument {
-  const raw = object(JSON.parse(source)); if ('version' in raw) throw new Error('対応していない保存形式です。');
+  return parseMapModelValue(JSON.parse(source), paletteMaximum);
+}
+
+/** 展開済みの保存値を検証して地図を復元する。パレット参照先の表示色は入力へ補う。@param source 展開済みの保存値 @param paletteMaximum 標準色を含む上限 @returns 検証済み地図 */
+export function parseMapModelValue(source: unknown, paletteMaximum: 20 | 40 = 20): MapDocument {
+  const raw = object(source); if ('version' in raw) throw new Error('対応していない保存形式です。');
   const palettes = preparePalette(raw, paletteMaximum);
   const cols = integer(raw.cols, MAP_MIN_SIZE, MAP_MAX_SIZE), rows = integer(raw.rows, MAP_MIN_SIZE, MAP_MAX_SIZE);
   if (typeof raw.cellMeters !== 'number' || typeof raw.division !== 'number' || raw.cellMeters !== MAP_CELL_METERS || ![1, 2, 4].includes(raw.division)) throw new Error('縮尺・分割数が不正です。');
@@ -95,7 +100,7 @@ export function parseMapModel(source: string, paletteMaximum: 20 | 40 = 20): Map
   doc.tunnels = parseTunnels(raw.tunnels, doc); if (doc.tunnels === undefined) delete doc.tunnels;
   refreshDirectionWarnings(doc);
   validateTrackLines(doc);
-  const stationIssue = stationsError(doc); if (stationIssue) throw new Error(stationIssue);
+  const stationIssue = stationOccupancyError(doc); if (stationIssue) throw new Error(stationIssue);
   return doc;
 }
 /** 編集対象の地域と全階が4分割か検証する。@param doc 読み込んだ文書 @returns なし */
