@@ -1,55 +1,22 @@
 import { InputDialog } from '../../components/dialog.ts';
-import { selectionLabel } from '../../components/selection-label.ts';
-import { formatShapeMeasurements } from '../../features/canvas/area.ts';
-import { CANVAS_METRICS, directionMetrics, entranceMetrics, fontGridSize, handleMetrics } from '../../features/canvas/metrics.ts';
-import { lineRange, lineSelectionText, type LineSelection } from '../../features/canvas/line-selection.ts';
-import { drawDocument, drawRulers, outline, outlineShape } from '../../features/canvas/render.ts';
-import { showResizeSize } from '../../features/canvas/resize-size.ts';
+import { entranceMetrics, fontGridSize } from '../../features/canvas/metrics.ts';
+import { type LineSelection } from '../../features/canvas/line-selection.ts';
 import { shapeAt } from '../../features/canvas/shape-index.ts';
-import { VIEW_MARGIN } from '../../features/canvas/viewport.ts';
-import { canPlaceDirection, directionAt, moveDirection, snapDirection } from '../../features/directions/markers.ts';
+import { canPlaceDirection, moveDirection, snapDirection } from '../../features/directions/markers.ts';
 import { editSnapshot } from '../../features/history/edit-snapshot.ts';
 import { DEFAULT_FONT_SIZE } from '../../features/labels/defaults.ts';
-import { editNameRange, editNameRangeFont, nameRangeCenter, updateNameRangeCells } from '../../features/labels/editor.ts';
-import { drawNameAnchor, rectangularName } from '../../features/labels/resize.ts';
+import { editNameRange, editNameRangeFont, nameRangeCenter } from '../../features/labels/editor.ts';
 import { subtitleField } from '../../features/labels/subtitle.ts';
 import { selectedWriting, writingField } from '../../features/labels/writing.ts';
-import { addEdge, facilityCells } from '../../features/map/document.ts';
-import { renderPlanValidation } from '../../features/map/plan-validation.ts';
+import { addEdge } from '../../features/map/document.ts';
 import type { RegionRoute } from '../../features/map/route.ts';
-import { renderSiteWarnings } from '../../features/map/site-warnings.ts';
-import type { ValidationState } from '../../features/persistence/package-validation.ts';
 import { stationLabelAt } from '../../features/placed-assets/station-label.ts';
-import { drawRoute } from '../../features/routing/render.ts';
 import { selectTerrain, type TerrainSelection } from '../../features/brush/terrain-selection.ts';
-import { PAINTS, type Cell, type CellKey, type DirectionMarker, type Edge, type Facility, type MapDocument, type NameRange, type Tool } from '../../models/map.ts';
-import { bounds, cell, columnName, point, position, rectangle } from '../../utils/grid.ts';
+import { type Cell, type CellKey, type DirectionMarker, type Edge, type Facility, type MapDocument, type NameRange, type Tool } from '../../models/map.ts';
+import { bounds, point, position } from '../../utils/grid.ts';
 import { MAP_MAX_SIZE } from './config.ts';
 
 export type RegionSelection = TerrainSelection | { kind: 'multiple'; ids: string[] } | { kind: 'facility' | 'label' | 'direction'; id: string } | LineSelection | { kind: 'all' } | null;
-
-export interface RegionRenderState {
-  doc: MapDocument;
-  scale: number;
-  scrollLeft: number;
-  scrollTop: number;
-  width: number;
-  height: number;
-  dpr: number;
-  tool: Tool;
-  selection: RegionSelection;
-  nameCells: ReadonlySet<CellKey>;
-  gestureRange?: { start: Cell; last: Cell };
-  resizingFacilityBounds?: ReturnType<typeof bounds>;
-  selected: Facility | NameRange | undefined;
-  selectedDirection: DirectionMarker | undefined;
-  paletteTargets: (Facility | NameRange)[];
-  route: RegionRoute;
-  tunnelHiddenId: string | undefined;
-  planValidation: (facility: Facility) => ValidationState | null;
-  drawExtra: (ctx: CanvasRenderingContext2D, ox: number, oy: number) => void;
-  drawAllSelection: (cols: number, rows: number, width: number, height: number) => void;
-}
 
 export interface RegionHost {
   doc(): MapDocument;
@@ -78,121 +45,6 @@ export interface RegionHost {
 export class RegionEditor {
   /** 地域マップホストへ接続する。@param host 親エディタからの接続窓口 @returns 地域マップ編集制御 */
   constructor(private host: RegionHost) {}
-
-  /** 地域マップのキャンバス全体を描画する。@param ctx 描画先 @param canvas 対象キャンバス @param warnings 敷地警告要素 @param sizeLabel リサイズ寸法要素 @param s 描画状態 @returns なし */
-  render(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, warnings: HTMLElement, sizeLabel: HTMLElement, s: RegionRenderState): void {
-    canvas.style.width = `${s.width}px`;
-    canvas.style.height = `${s.height}px`;
-    canvas.width = Math.round(s.width * s.dpr);
-    canvas.height = Math.round(s.height * s.dpr);
-    ctx.setTransform(s.dpr, 0, 0, s.dpr, 0, 0);
-    ctx.fillStyle = '#202328';
-    ctx.fillRect(0, 0, s.width, s.height);
-    const ox = CANVAS_METRICS.rulerPx + VIEW_MARGIN - s.scrollLeft;
-    const oy = CANVAS_METRICS.rulerPx + VIEW_MARGIN - s.scrollTop;
-    const step = s.scale / s.doc.division;
-    renderSiteWarnings(warnings, s.doc, s.scale, ox, oy, s.width, s.height);
-    drawDocument(ctx, s.doc, s.scale, ox, oy, true, s.tunnelHiddenId);
-    renderPlanValidation(ctx, warnings, s.doc, s.planValidation, s.scale, ox, oy, s.width, s.height);
-    if (s.tool === 'route') drawRoute(ctx, s.route.path, s.route.stops, step, ox, oy);
-    if (s.selection?.kind === 'terrain') {
-      ctx.fillStyle = '#538f6638';
-      for (const value of s.selection.cells) { const p = cell(value); ctx.fillRect(ox + p.x * step, oy + p.y * step, step, step); }
-      outline(ctx, s.selection.cells, step, ox, oy, '#2c7653');
-    }
-    if (s.nameCells.size) {
-      ctx.fillStyle = '#538f6638';
-      for (const value of s.nameCells) { const p = cell(value); ctx.fillRect(ox + p.x * step, oy + p.y * step, step, step); }
-      outline(ctx, [...s.nameCells], step, ox, oy, '#4c8d61');
-    }
-    if (s.gestureRange) outline(ctx, rectangle(s.gestureRange.start, s.gestureRange.last), step, ox, oy, '#447953');
-    if (s.selectedDirection) {
-      const at = position(s.selectedDirection.position, s.doc.division);
-      ctx.save(); ctx.strokeStyle = '#2c7653'; ctx.lineWidth = 2; ctx.beginPath();
-      ctx.arc(ox + at.x * step, oy + at.y * step, directionMetrics(s.scale).selectionRadiusPx, 0, Math.PI * 2);
-      ctx.stroke(); ctx.restore();
-    }
-    if (s.selection?.kind === 'multiple') for (const item of s.paletteTargets) outlineShape(ctx, item, s.doc.division, step, ox, oy, '#2c7653');
-    if (s.selected) {
-      const cells = 'origin' in s.selected ? facilityCells(s.selected, s.doc.division) : s.selected.cells;
-      outlineShape(ctx, s.selected, s.doc.division, step, ox, oy, '#2c7653');
-      if (!('origin' in s.selected) && s.tool === 'select') drawNameAnchor(ctx, cells, step, ox, oy);
-      if ('origin' in s.selected && rectangularName(s.selected.cells)) {
-        const b = bounds(cells); ctx.fillStyle = '#2d7252';
-        ctx.fillRect(ox + (b.x + b.width) * step - handleMetrics().halfPx, oy + (b.y + b.height) * step - handleMetrics().halfPx, handleMetrics().sizePx, handleMetrics().sizePx);
-      }
-    }
-    drawRulers(ctx, s.doc, s.scale, s.scrollLeft - VIEW_MARGIN, s.scrollTop - VIEW_MARGIN, s.width, s.height);
-    if (s.selection?.kind === 'line') {
-      ctx.fillStyle = '#39724c33';
-      if (s.selection.axis === 'x') ctx.fillRect(CANVAS_METRICS.rulerPx + VIEW_MARGIN + lineRange(s.selection).start * s.scale - s.scrollLeft, 0, lineRange(s.selection).count * s.scale, s.height);
-      else ctx.fillRect(0, CANVAS_METRICS.rulerPx + VIEW_MARGIN + lineRange(s.selection).start * s.scale - s.scrollTop, s.width, lineRange(s.selection).count * s.scale);
-    }
-    if (s.selection?.kind === 'all') s.drawAllSelection(s.doc.cols, s.doc.rows, s.width, s.height);
-    s.drawExtra(ctx, ox, oy);
-    showResizeSize(sizeLabel, s.resizingFacilityBounds, s.doc.division, s.scale, ox, oy, s.width, s.height);
-  }
-
-  /** 右側の選択情報・操作パネルを地域マップ用に更新する。@param info 情報欄 @param actions 操作欄 @returns なし */
-  inspector(info: HTMLElement, actions: HTMLElement): void {
-    const doc = this.host.doc(), object = this.host.selected(), selection = this.host.selection(), tool = this.host.tool(), route = this.host.route();
-    actions.replaceChildren();
-    if (tool === 'route') {
-      info.textContent = route.description(doc); info.style.whiteSpace = 'pre-line';
-      if (route.path.length) this.host.actionButton(actions, 'route-waypoint', route.addingWaypoint ? '経由地を選択中' : '経由地を追加', route.busy || route.addingWaypoint || route.stops.length >= 12);
-      this.host.actionButton(actions, 'route-clear', 'ルート探索を解除'); return;
-    }
-    if (this.host.editingFacility()) { info.textContent = '施設の形状をブラシ編集中\nShiftで形状を削る'; this.host.actionButton(actions, 'finish-shape', '形状編集を終了'); }
-    else if (this.host.editingLabel() && (tool === 'name' || tool === 'name-brush')) { info.textContent = '名称範囲を編集中\n追加・Shift消去は操作ごとに反映されます'; this.host.actionButton(actions, 'finish-range', '範囲編集を終了'); }
-    else if (selection?.kind === 'terrain') { info.textContent = `${PAINTS[selection.paint].name} · 連続範囲\n${formatShapeMeasurements(selection.cells, doc.division, doc.cellMeters)}`; this.host.actionButton(actions, 'terrain-to-name', '名称範囲に変換'); }
-    else if (selection?.kind === 'multiple') { info.textContent = `${selection.ids.length}件を選択`; this.host.actionButton(actions, 'bulk-font', '文字サイズを統一'); this.host.actionButton(actions, 'delete', '選択した対象を削除'); }
-    else if (selection?.kind === 'all') { info.textContent = '編集領域内をすべて選択'; this.host.actionButton(actions, 'delete', '選択した対象を削除'); }
-    else if (selection?.kind === 'line') { info.textContent = lineSelectionText(selection); this.host.actionButton(actions, 'delete', '選択行・列を削除'); }
-    else if (selection?.kind === 'direction') this.directionInspector(info, actions);
-    else if (object) {
-      info.textContent = `${selectionLabel('origin' in object ? object.kind === 'station' ? '駅' : '施設' : '名称範囲', object.name, object.subtitle)}\n${formatShapeMeasurements(object.cells, doc.division, doc.cellMeters, 'origin' in object)}`;
-      this.host.actionButton(actions, 'object-name', '名称を設定'); this.host.actionButton(actions, 'font', `文字サイズ · ${object.fontSize}`);
-      if ('origin' in object) {
-        this.host.planAction(actions, object);
-        this.host.actionButton(actions, 'shape', 'ブラシで形状を変更');
-        if (object.kind !== 'station') this.host.actionButton(actions, 'color', object.appeared ? '未登場にする' : '登場済みにする');
-        this.host.actionButton(actions, 'add-entrance', object.entrances.length ? '追加の出入り口を追加' : 'メインの出入り口を追加', object.entrances.length >= 4);
-        for (let index = 0; index < object.entrances.length; index++) this.host.actionButton(actions, `remove-entrance:${index}`, index === 0 ? 'メインの出入り口を削除' : `出入り口${index + 1}を削除`);
-        const hint = document.createElement('p'); hint.className = 'hint'; hint.textContent = `出入り口：${object.entrances.length}/4。先頭がメインです。削除すると残った順に番号を振り直します。三角をドラッグして位置と向きを変更できます。`; actions.append(hint);
-      } else {
-        this.host.actionButton(actions, 'edit-range', '名称範囲を編集'); this.host.actionButton(actions, 'name-to-facility', '施設に変換');
-      }
-      this.host.actionButton(actions, 'delete', '選択した対象を削除');
-    } else {
-      const count = this.host.nameCells().size;
-      info.textContent = count ? `${count}サブガイドセルを名称範囲に選択` : '選択なし';
-    }
-    info.style.whiteSpace = 'pre-line';
-  }
-
-  /** 行き先の座標・名称と表示設定を右ペインへ構成する。@param info 情報欄 @param actions 操作欄 @returns なし */
-  private directionInspector(info: HTMLElement, actions: HTMLElement): void {
-    const doc = this.host.doc(), marker = this.host.selectedDirection();
-    if (!marker) { info.textContent = '選択なし'; return; }
-    const at = position(marker.position, doc.division), p = marker.position;
-    info.textContent = `${selectionLabel('行き先', marker.name)}\n列${columnName(p.X)} · 行${p.Y + 1}\nX=${p.X} SX=${p.SX} / Y=${p.Y} SY=${p.SY}\n分割セル座標 (${at.x}, ${at.y})`;
-    this.host.actionButton(actions, 'direction-name', '文字を変更');
-    const label = document.createElement('label'), checkbox = document.createElement('input');
-    checkbox.type = 'checkbox'; checkbox.checked = marker.showLabel ?? false; checkbox.dataset.directionSetting = 'showLabel';
-    label.append(checkbox, '行き先を常に表示する'); actions.append(label);
-    if (marker.showLabel) {
-      this.host.actionButton(actions, 'direction-font', `文字サイズ · ${marker.fontSize ?? DEFAULT_FONT_SIZE.map}`);
-      const placement = document.createElement('label'), select = document.createElement('select');
-      placement.append('表示位置', select); select.dataset.directionSetting = 'labelSide'; select.setAttribute('aria-label', '表示位置');
-      for (const [value, name] of [['top', '上'], ['bottom', '下'], ['left', '左'], ['right', '右']]) select.add(new Option(name, value));
-      select.value = marker.labelSide ?? 'right'; actions.append(placement);
-      const writingLabel = document.createElement('label'), writingSelect = document.createElement('select');
-      writingLabel.append('文字方向', writingSelect); writingSelect.dataset.directionSetting = 'writing'; writingSelect.setAttribute('aria-label', '文字方向');
-      writingSelect.add(new Option('横書き', 'horizontal')); writingSelect.add(new Option('縦書き', 'vertical'));
-      writingSelect.value = marker.writing ?? 'horizontal'; actions.append(writingLabel);
-    }
-    this.host.actionButton(actions, 'delete', '選択した対象を削除');
-  }
 
   /** 端への空白行・列追加ダイアログを実行する。@param edge 追加側 @returns 操作完了 */
   async addEdgeDialog(edge: Edge): Promise<void> {

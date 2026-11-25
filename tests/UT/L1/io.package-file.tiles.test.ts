@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createPackageZip, PackageZip } from '../../../src/features/persistence/package-zip.ts';
-import { WorkPackage } from '../../../src/features/persistence/work-package.ts';
+import { encodeNewWork, WorkPackage } from '../../../src/features/persistence/work-package.ts';
 import { loadPackageFloorplan } from '../../../src/features/persistence/package-file.ts';
+import { worldState } from '../../../src/features/world/editing.ts';
 
 const fixture = new URL('../../../formats/smepkg/v8.0/sample_smepkg/', import.meta.url);
 
@@ -68,4 +69,43 @@ test('v8.0の地域は目録にあるタイルの欠落と重なりを拒否す�
   files.set(tilePath, damaged);
   const corrupt = await WorkPackage.open(await createPackageZip(files, true));
   await assert.rejects(corrupt.loadRegion(id), /CRCが一致しません/);
+});
+
+
+test('v8.0の保存は残ったタイルIDとPNGを維持し、未使用PNGを除く', /** 削除・追加後の目録と保存元の保持を確認する。@param なし @returns 完了 */ async () => {
+  const sample = await WorkPackage.open(await createPackageZip(await sampleFiles(), true));
+  const state = worldState(sample.drawingBase().info), date = '2026-11-25T00:00:00Z';
+  state.drawing.paint = { '1,1': 'water', '129,1': 'forest', '1,129': 'earth' };
+  const original = await WorkPackage.open(await encodeNewWork(state, date));
+  const priorFiles = await original.copyFiles(), originalState = original.drawingBase();
+  const current = original.drawingBase();
+  delete current.drawing.paint['129,1'];
+  current.drawing.paint['129,129'] = 'gravel';
+  const saved = await WorkPackage.open(await original.encodeWorld(current, date));
+  const files = await saved.copyFiles(), index = JSON.parse(new TextDecoder().decode(files.get('tiles/world/index.json')));
+  const ids = index.layers.terrain.tiles.map(/** タイルIDを得る。@param tile タイル @returns ID */ (tile: { tileId: number }) => tile.tileId);
+  assert.deepEqual(ids, [1, 3, 4]);
+  assert.equal(files.has('tiles/world/terrain/2.png'), false);
+  for (const id of [1, 3]) assert.deepEqual(files.get('tiles/world/terrain/' + id + '.png'), priorFiles.get('tiles/world/terrain/' + id + '.png'));
+  assert.deepEqual(saved.drawingBase().drawing.paint, current.drawing.paint);
+  assert.deepEqual(original.drawingBase().drawing.paint, originalState.drawing.paint);
+  assert.ok((await original.copyFiles()).has('tiles/world/terrain/2.png'));
+});
+
+test('v8.0の保存は任意座標の既存タイルを維持し、隣接する新規セルを重ねずに収録する', /** 任意位置のタイルと周辺の空き領域に保存する。@param なし @returns 完了 */ async () => {
+  const sample = await WorkPackage.open(await createPackageZip(await sampleFiles(), true));
+  const state = worldState(sample.drawingBase().info), date = '2026-11-25T00:00:00Z';
+  state.drawing.paint = { '129,1': 'forest' };
+  const initial = await WorkPackage.open(await encodeNewWork(state, date)), files = await initial.copyFiles();
+  const path = 'tiles/world/index.json', index = JSON.parse(new TextDecoder().decode(files.get(path)));
+  index.layers.terrain.tiles[0].x = 110;
+  files.set(path, new TextEncoder().encode(JSON.stringify(index)));
+  const shifted = await WorkPackage.open(await createPackageZip(files, true)), current = shifted.drawingBase();
+  current.drawing.paint['109,1'] = 'water';
+  current.drawing.paint['112,1'] = 'gravel';
+  const saved = await WorkPackage.open(await shifted.encodeWorld(current, date)), savedFiles = await saved.copyFiles();
+  assert.deepEqual(saved.drawingBase().drawing.paint, { '109,1': 'water', '111,1': 'forest', '112,1': 'gravel' });
+  assert.deepEqual(savedFiles.get('tiles/world/terrain/1.png'), files.get('tiles/world/terrain/1.png'));
+  const savedIndex = JSON.parse(new TextDecoder().decode(savedFiles.get(path)));
+  assert.deepEqual(savedIndex.layers.terrain.tiles[0], index.layers.terrain.tiles[0]);
 });

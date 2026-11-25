@@ -2,7 +2,7 @@ import { selectFacility, enterFloorplan, enterRegionFromWorld, canvasPoint } fro
 import { VIEW_MARGIN } from '../../../../src/features/canvas/viewport.ts';
 import { createDocument, addFacility } from '../../../../src/features/map/document.ts';
 import { createFloorplan } from '../../../../src/features/floorplan/document.ts';
-import { encodeFixture, decodeFixture } from '../../../helpers/package-codec.ts';
+import { encodeFixture } from '../../../helpers/package-codec.ts';
 import { test, expect, _electron } from '@playwright/test';
 import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { packageFloorplanIds, packageMapDocument, loadPackageFloorplan } from '../../../../src/features/persistence/package-file.ts';
@@ -202,7 +202,9 @@ async function nativeWorkflow(): Promise<void> {
     await expect.poll(saveEnabled).toBe(true);
     const directory = await mkdtemp(join(tmpdir(), 'storymap-editor-')), path = join(directory, 'native.smepkg');
     await application.evaluate(approveSave, path); await application.evaluate(invokeMenu, 'save'); await expect(page.locator('#status')).toContainText('保存ファイルを書き出しました');
-    const bytes = await readFile(path); expect([...bytes.subarray(0, 2)]).toEqual([80, 75]); const doc = JSON.parse(decodeFixture(bytes).toString('utf8'));  expect(Object.keys(doc.paint)).toHaveLength(16); await expect(page.locator('#map-name')).not.toContainText('•');
+    const bytes = await readFile(path); expect([...bytes.subarray(0, 2)]).toEqual([80, 75]);
+    const doc = packageMapDocument(await workRegionStore(new Blob([bytes])), 40);
+    expect(Object.keys(doc.paint)).toHaveLength(16); await expect(page.locator('#map-name')).not.toContainText('•');
     await application.evaluate(cancelSave); await application.evaluate(invokeMenu, 'save-as'); await page.waitForTimeout(100);
     await application.evaluate(rejectSaveDialog);
     await page.getByRole('button', { name: '施設', exact: true }).click(); await page.locator('#map-canvas').click({ position: { x: 120, y: 120 } });
@@ -214,7 +216,9 @@ async function nativeWorkflow(): Promise<void> {
     await replayNativeHistory(application, page, 'undo'); await expect(page.locator('#map-info')).toContainText('10行');
     await page.getByRole('button', { name: '畳', exact: true }).click(); await page.locator('#map-canvas').click({ position: { x: 100, y: 100 } });
     await page.getByRole('button', { name: '保存', exact: true }).click(); await expect(page.locator('#map-name')).not.toContainText('•');
-    const project = JSON.parse(decodeFixture(await readFile(path)).toString('utf8')); expect(project.facilities[0].floorplan.site).toHaveLength(1024); expect(Object.keys(project.facilities[0].floorplan.floors)).toHaveLength(16);
+    const savedStore = await workRegionStore(new Blob([await readFile(path)])), savedRegion = packageMapDocument(savedStore, 40);
+    const savedPlan = await loadPackageFloorplan(savedRegion, savedRegion.facilities[0], savedStore, false, 40);
+    expect(savedPlan.site).toHaveLength(1024); expect(Object.keys(savedPlan.floors)).toHaveLength(16);
     const alternate = join(directory, 'alternate.smepkg'); await application.evaluate(approveSave, alternate); await application.evaluate(invokeMenu, 'save-as'); await expect(page.locator('#status')).toContainText('保存ファイルを書き出しました'); await expect.poll(readAlternate).toBe(true);
     /** 別名保存の完了を確認する。@param なし @returns ファイルが読めるか */
     async function readAlternate(): Promise<boolean> { try { await readFile(alternate); return true; } catch { return false; } }

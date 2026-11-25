@@ -124,49 +124,125 @@ export async function restoreDrawingTiles(read: ReadTileFile, path: string, draw
   }
 }
 
-/** 編集モデルのセルをレイヤーのタイルへ書き出す。@param files 出力ファイル @param path レイヤーパス @param index 図面目録 @param data セルデータ @param colors 素材色、省略時はマスク @returns レイヤー目録 */
-async function saveLayer(files: TileFiles, path: string, index: Index, data: unknown, colors?: Record<string, string>): Promise<Layer> {
-  const palette = colors ? [null, ...Object.keys(colors)] : undefined;
-  const rgb = colors && ['#000000', ...Object.values(colors)];
+type Rectangle = Omit<Tile, 'tileId'>;
+type TilePixels = { tile: Tile; pixels?: Uint8Array<ArrayBuffer>; original?: Tile };
+
+/** 矩形から重なる範囲を除く。@param area 元の矩形 @param cut 除く矩形 @returns 重ならない残りの矩形 */
+function subtractRectangle(area: Rectangle, cut: Rectangle): Rectangle[] {
+  const right = area.x + area.width, bottom = area.y + area.height;
+  const x = Math.max(area.x, cut.x), y = Math.max(area.y, cut.y);
+  const endX = Math.min(right, cut.x + cut.width), endY = Math.min(bottom, cut.y + cut.height);
+  if (x >= endX || y >= endY) return [area];
+  const remaining: Rectangle[] = [];
+  if (area.y < y) remaining.push({ x: area.x, y: area.y, width: area.width, height: y - area.y });
+  if (endY < bottom) remaining.push({ x: area.x, y: endY, width: area.width, height: bottom - endY });
+  if (area.x < x) remaining.push({ x: area.x, y, width: x - area.x, height: endY - y });
+  if (endX < right) remaining.push({ x: endX, y, width: right - endX, height: endY - y });
+  return remaining;
+}
+
+/** 矩形にセルが含まれるか判定する。@param rect 矩形 @param x 列 @param y 行 @returns 含まれるか */
+function contains(rect: Rectangle, x: number, y: number): boolean {
+  return rect.x <= x && x < rect.x + rect.width && rect.y <= y && y < rect.y + rect.height;
+}
+
+/** 編集したレイヤーを前回のタイルIDと領域を使って保存する。@param source 前回のファイル @param output 新しいファイル @param path レイヤーのパス @param index 図面目録 @param data セルデータ @param colors 素材色、省略時はマスク @param previous 前回のレイヤー目録 @returns 保存したレイヤー目録 */
+async function saveLayer(source: TileFiles, output: TileFiles, path: string, index: Index, data: unknown, colors?: Record<string, string>, previous?: Layer): Promise<Layer> {
   const cells = colors ? Object.entries(object(data)) : (data as string[]).map(/** マスクのセルを値に変換する。@param cell セル @returns セルと値 */ cell => [cell, 255] as const);
-  const blocks = new Map<string, { tile: Tile; pixels: Uint8Array<ArrayBuffer> }>();
+  const palette = colors ? [...(previous?.palette ?? [null, ...Object.keys(colors)])] : undefined;
+  if (palette && colors) {
+    for (const [, material] of cells) {
+      if (typeof material === 'string' && Object.hasOwn(colors, material) && !palette.includes(material)) palette.push(material);
+    }
+  }
+  const rgb = palette && colors && palette.map(/** 素材の表示色を得る。@param material 素材ID @returns RGB */ material => material === null ? '#000000' : colors[material]);
+  const reserved = new Set<number>(), existing = new Map<string, TilePixels[]>(), free = new Map<string, Rectangle[]>();
+  const used = new Set<TilePixels>(), created = new Map<Rectangle, TilePixels>();
+  let highestId = 0;
+  for (const original of previous?.tiles ?? []) {
+    reserved.add(original.tileId);
+    highestId = Math.max(highestId, original.tileId);
+    const tile = { ...original, width: Math.min(original.width, index.width - original.x), height: Math.min(original.height, index.height - original.y) };
+    if (tile.width < 1 || tile.height < 1) continue;
+    const entry = { tile, original };
+    for (let y = Math.floor(tile.y / tileSize); y <= Math.floor((tile.y + tile.height - 1) / tileSize); y++) {
+      for (let x = Math.floor(tile.x / tileSize); x <= Math.floor((tile.x + tile.width - 1) / tileSize); x++) {
+        const key = x + ',' + y, entries = existing.get(key) ?? [];
+        entries.push(entry);
+        existing.set(key, entries);
+      }
+    }
+  }
+  let nextId = highestId < Number.MAX_SAFE_INTEGER ? highestId + 1 : 1;
   for (const [key, material] of cells) {
     const [x, y] = key.split(',').map(Number);
     const value = palette ? palette.indexOf(material as string) : 255;
     if (!Number.isSafeInteger(x) || !Number.isSafeInteger(y) || x < 0 || y < 0 || x >= index.width || y >= index.height || key !== x + ',' + y || value < 1) throw new Error('タイルへ保存するセルが不正です。');
-    const left = x - x % tileSize, top = y - y % tileSize, block = left + ',' + top;
-    let entry = blocks.get(block);
+    const col = Math.floor(x / tileSize), row = Math.floor(y / tileSize), block = col + ',' + row;
+    const old = existing.get(block) ?? [];
+    let entry = old.find(/** セルを含む既存タイルを選ぶ。@param candidate タイル @returns セルを含むか */ candidate => contains(candidate.tile, x, y));
     if (!entry) {
-      const width = Math.min(tileSize, index.width - left), height = Math.min(tileSize, index.height - top);
-      entry = { tile: { tileId: blocks.size + 1, x: left, y: top, width, height }, pixels: new Uint8Array(width * height) };
-      blocks.set(block, entry);
+      let available = free.get(block);
+      if (!available) {
+        const left = col * tileSize, top = row * tileSize;
+        available = [{ x: left, y: top, width: Math.min(tileSize, index.width - left), height: Math.min(tileSize, index.height - top) }];
+        for (const { tile } of old) available = available.flatMap(/** 既存タイルの場所を除く。@param area 空き領域 @returns 残った空き領域 */ area => subtractRectangle(area, tile));
+        free.set(block, available);
+      }
+      const area = available.find(/** セルを含む空き領域を選ぶ。@param candidate 領域 @returns セルを含むか */ candidate => contains(candidate, x, y))!;
+      entry = created.get(area);
+      if (!entry) {
+        while (reserved.has(nextId)) nextId = nextId === Number.MAX_SAFE_INTEGER ? 1 : nextId + 1;
+        entry = { tile: { ...area, tileId: nextId } };
+        reserved.add(nextId);
+        created.set(area, entry);
+      }
     }
-    entry.pixels[(y - top) * entry.tile.width + x - left] = value;
+    const { tile } = entry;
+    entry.pixels ??= new Uint8Array(tile.width * tile.height);
+    entry.pixels[(y - tile.y) * tile.width + x - tile.x] = value;
+    used.add(entry);
   }
   const tiles: Tile[] = [];
-  for (const { tile, pixels } of blocks.values()) {
-    files.set(path + '/' + tile.tileId + '.png', await encodeTilePng(tile.width, tile.height, pixels, rgb));
+  for (const { tile, pixels, original } of used) {
+    const name = path + '/' + tile.tileId + '.png', old = source.get(name);
+    let bytes: Uint8Array<ArrayBuffer> | undefined;
+    if (old && original?.width === tile.width && original.height === tile.height && previous?.palette?.length === palette?.length) {
+      const prior = await decodeTilePng(old, tile.width, tile.height, palette?.length ?? 0);
+      if (prior.every(/** 画素の変更を確認する。@param value 元の画素 @param i 位置 @returns 一致するか */ (value, i) => value === pixels![i])) bytes = old;
+    }
+    output.set(name, bytes ?? await encodeTilePng(tile.width, tile.height, pixels!, rgb));
     tiles.push(tile);
   }
+  tiles.sort(/** 目録をID順に並べる。@param a 左項 @param b 右項 @returns 順序 */ (a, b) => a.tileId - b.tileId);
   return palette ? { tiles, palette } : { tiles };
 }
 
-/** 図面のセルをメタデータからタイルへ分離する。@param files 出力ファイル @param path 図面パス @param drawing 編集用図面 @param dimensions 図面寸法 @param kind 図面の種類 @returns 完了 */
+/** 図面のセルをメタデータから分離し、確定目録にないPNGを保存対象から除く。@param files 出力ファイル @param path 図面パス @param drawing 編集用図面 @param dimensions 図面寸法 @param kind 図面の種類 @returns 完了 */
 export async function saveDrawingTiles(files: TileFiles, path: string, drawing: Document, dimensions: Document, kind: Kind): Promise<void> {
-  const base = 'tiles/' + path + '/', index = drawingIndex(dimensions, kind), maskIds = new Set<string>();
+  const base = 'tiles/' + path + '/', indexPath = base + 'index.json', index = drawingIndex(dimensions, kind), maskIds = new Set<string>();
+  const previousBytes = files.get(indexPath);
+  const previous = previousBytes ? JSON.parse(decoder.decode(previousBytes)) as Index : undefined;
+  const output: TileFiles = new Map();
   for (const { path: layerPath, field, colors } of definitions(kind)) {
-    index.layers[layerPath] = await saveLayer(files, base + layerPath, index, drawing[field] ?? (colors ? {} : []), colors);
+    const old = previous && checkedLayer(previous.layers[layerPath], previous, colors, layerPath);
+    index.layers[layerPath] = await saveLayer(files, output, base + layerPath, index, drawing[field] ?? (colors ? {} : []), colors, old);
     delete drawing[field];
   }
   for (const range of labels(drawing)) {
     const maskId = typeof range.maskId === 'string' && maskUuid.test(range.maskId) ? range.maskId : crypto.randomUUID();
     if (maskIds.has(maskId)) throw new Error('名称範囲のマスクIDが重複しています。');
     maskIds.add(maskId);
-    index.labelMasks[maskId] = await saveLayer(files, base + 'labels/' + maskId, index, range.cells);
+    const old = previous && Object.hasOwn(previous.labelMasks, maskId) ? checkedLayer(previous.labelMasks[maskId], previous, undefined, 'labels') : undefined;
+    index.labelMasks[maskId] = await saveLayer(files, output, base + 'labels/' + maskId, index, range.cells, undefined, old);
     range.maskId = maskId;
     delete range.cells;
   }
-  files.set(base + 'index.json', encoder.encode(JSON.stringify(index)));
+  for (const name of files.keys()) {
+    if (name.startsWith(base) && name.endsWith('.png') && !name.startsWith(base + 'floorplans/') && !output.has(name)) files.delete(name);
+  }
+  for (const [name, bytes] of output) files.set(name, bytes);
+  files.set(indexPath, encoder.encode(JSON.stringify(index)));
 }
 
 /** 保存された間取りの各階を取得する。@param plan 間取りJSON @returns 階番号と階データ */

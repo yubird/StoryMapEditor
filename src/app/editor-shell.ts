@@ -1,5 +1,5 @@
 import { placementPalette, railwayPalette, terrainPalette } from '../components/environment-tools.ts';
-import { PLAN_PALETTE } from '../modes/floorplan/editor.ts';
+import { PLAN_PALETTE } from '../modes/floorplan/tool-palette.ts';
 import { element } from '../utils/element.ts';
 
 /** アプリの共通編集画面を取り付ける。@param なし @returns なし */

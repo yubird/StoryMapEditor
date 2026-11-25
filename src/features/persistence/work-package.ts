@@ -113,7 +113,9 @@ function removeTiles(files: TileFiles, path: string): void {
 /** 保存用の間取りを各階のメタデータとタイルに分ける。@param files ファイル一覧 @param path 間取りパス @param plan 保存する間取り @param previous 前回の間取り @returns 完了 */
 async function writeTiledPlan(files: TileFiles, path: string, plan: unknown, previous?: unknown): Promise<void> {
   const prior = previous === undefined ? undefined : floorDrawings(previous);
-  for (const [id, floor] of floorDrawings(plan)) {
+  const floors = floorDrawings(plan);
+  for (const id of prior?.keys() ?? []) if (!floors.has(id)) removeTiles(files, `${path}/${id}`);
+  for (const [id, floor] of floors) {
     const old = prior?.get(id);
     if (old) retainMaskIds(floor, old);
     await saveDrawingTiles(files, `${path}/${id}`, floor, floor, 'floor');
@@ -382,6 +384,7 @@ export class WorkPackage {
     for (const plan of previous) {
       const path = `${regionPath}/floorplans/${plan}.json`, original = files.get(path);
       if (tiled && original) previousFiles.set(plan, original);
+      if (tiled && (!plans.includes(plan) || copiedPlans.has(plan))) removeTiles(files, path.slice(0, -5));
       files.delete(path);
     }
     const regionName = regionPath + '/region.json';
@@ -389,7 +392,6 @@ export class WorkPackage {
     if (tiled) {
       const data = object(JSON.parse(decoder.decode(regionBytes))), drawing = object(data.drawingData), original = files.get(regionName);
       if (original) retainMaskIds(drawing, object(object(JSON.parse(decoder.decode(original))).drawingData));
-      removeTiles(files, regionPath);
       await saveDrawingTiles(files, regionPath, drawing, object(data.mapInfo), 'region');
       regionBytes = encoder.encode(JSON.stringify(data));
       for (const [name, bytes] of inheritedTiles) files.set(name, bytes);
@@ -422,7 +424,6 @@ export class WorkPackage {
       if (tiled) {
         drawing.labels = structuredClone(state.drawing.labels);
         retainMaskIds(drawing, object(this.world.drawingData));
-        removeTiles(files, 'world');
         await saveDrawingTiles(files, 'world', drawing, object(world.worldInfo), 'world');
       }
       palettes.world = state.palette;
@@ -471,7 +472,6 @@ export class WorkPackage {
     if (this.tiles) {
       drawing.labels = structuredClone(state.drawing.labels);
       retainMaskIds(drawing, object(this.world.drawingData));
-      removeTiles(files, 'world');
       await saveDrawingTiles(files, 'world', drawing, object(world.worldInfo), 'world');
     }
     palettes.world = state.palette;
