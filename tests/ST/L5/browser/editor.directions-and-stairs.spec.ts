@@ -9,13 +9,13 @@ import type { MapDocument } from '../../../../src/models/map.ts';
 
 /** テスト用の圧縮文書を開く。@param page 画面 @param doc 文書 @returns 完了 */
 async function load(page: Page, doc: MapDocument): Promise<void> {
-  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'phase8.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(doc)) });
+  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'phase8.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) });
   await enterRegionFromWorld(page);
 }
 /** 保存ファイルから実際の編集結果を読む。@param page 画面 @returns 文書 */
 async function saved(page: Page): Promise<MapDocument> {
   const pending = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click();
-  return JSON.parse(decodeFixture(await readFile((await (await pending).path())!)).toString('utf8')) as MapDocument;
+  return JSON.parse((await decodeFixture(await readFile((await (await pending).path())!))).toString('utf8')) as MapDocument;
 }
 /** 消しゴムの対象を選ぶ。@param page 画面 @param targets 対象 @returns 完了 */
 async function eraser(page: Page, targets: string[]): Promise<void> {
@@ -158,7 +158,7 @@ async function terrainStepsWorkflow({ page }: { page: Page }): Promise<void> {
   await page.locator('#undo').click(); expect((await saved(page)).facilities[0].floorplan!.stairs ?? {}).toEqual({});
   await page.locator('#redo').click(); expect((await saved(page)).facilities[0].floorplan!.stairs!['5,5']).toBe('vertical');
   await eraser(page, ['stairs']); await clickCell(page, 5, 5);
-  result = await saved(page); expect(result.facilities[0].floorplan!.stairs!['5,5']).toBeUndefined();
+  result = await saved(page); expect(result.facilities[0].floorplan!.stairs?.['5,5']).toBeUndefined();
   expect(result.facilities[0].floorplan!.paint['5,5']).toBe('street');
 }
 test('間取りの段差の上塗り・履歴・個別消去', terrainStepsWorkflow);

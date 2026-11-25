@@ -10,13 +10,13 @@ import { readRangeAppearance } from '../labels/appearance.ts';
 import { readWriting } from '../labels/writing.ts';
 import { PLAN_MIN_SIZE, PLAN_MAX_SIZE } from './limits.ts';
 import { validObjectColor, type PlanObject } from '../placed-assets/objects.ts';
-import { MAX_FLOOR, connectionLevels } from './floors.ts';
+import { MAX_FLOOR } from './floors.ts';
 import { supportsWalkable } from './walkability.ts';
 import { validateLevels } from './levels.ts';
 import type { LevelConnection } from './model.ts';
 import { validatePlanEntrances } from './entrances.ts';
 import { parsePlacedAsset } from '../placed-assets/persistence.ts';
-import { stationsError } from '../brush/tracks.ts';
+import { stationOccupancyError } from '../brush/tracks.ts';
 import { landscape } from './environment.ts';
 import { PAINTS } from '../../models/map.ts';
 import { FIXTURE_MATERIALS, type FixtureMaterialId } from './materials.ts';
@@ -137,7 +137,7 @@ function buildFloorplan(value: unknown, underground: boolean | number, validate:
     plan.objects.push(result);
   }
   validateTrackLines(plan);
-  if (validate) { const issue = stationsError(landscape(plan)); if (issue) throw new Error(issue); }
+  if (validate) { const issue = stationOccupancyError(landscape(plan)); if (issue) throw new Error(issue); }
   for (const item of array(raw.entrances, 4)) {
     const e = object(item);
     plan.entrances.push({ id: text(e.id), number: integer(e.number, 1, 4) as 1 | 2 | 3 | 4, side: e.side as Edge, order: integer(e.order, 0, 3), x: e.x === null ? null : number(e.x, 0, plan.cols), y: e.y === null ? null : number(e.y, 0, plan.rows) });

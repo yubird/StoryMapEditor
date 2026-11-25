@@ -7,7 +7,7 @@ import { serializeFixtureFloorplan } from '../../../src/features/fixture-presets
 import { parseMapModel } from '../../../src/features/persistence/files.ts';
 import { point } from '../../../src/utils/grid.ts';
 
-/** v7.0設定を持つ戸と窓を配置した文書を作る。@param なし @returns 検証文書 */
+/** 標準設定を持つ戸と窓を配置した文書を作る。@param なし @returns 検証文書 */
 function fixtureDocument() {
   const doc = createDocument(), facility = addFacility(doc, 2, 2), plan = createFloorplan(doc, facility, true), presets = defaultPresets(); facility.floorplan = plan;
   plan.walls = [{ id: 'wall', kind: 'wall', start: point(4, 8, 4), end: point(28, 8, 4) }, { id: 'fence', kind: 'fence', start: point(4, 16, 4), end: point(28, 16, 4) }];
@@ -17,7 +17,7 @@ function fixtureDocument() {
   plan.fixtures = [door, window, gate]; return { doc, plan };
 }
 
-/** v7.0建具の構成・状態を編集モデルから保存用形式へ保持する。@param なし @returns なし */
+/** 建具の構成・状態を編集モデルから保存用形式へ保持する。@param なし @returns なし */
 function settings(): void {
   const { doc, plan } = fixtureDocument(), restored = parseMapModel(JSON.stringify(doc));
   assert.deepEqual(restored.facilities[0].floorplan!.fixtures, plan.fixtures);
@@ -40,5 +40,5 @@ function invalid(): void {
     assert.throws(/** 不正な文書を検証する。@param なし @returns 検証結果 */ () => parseMapModel(JSON.stringify(raw)));
   }
 }
-test('v7.0建具の標準設定と保存形式を保持する', settings);
-test('v7.0建具の不正な開口・状態と旧識別子を拒否する', invalid);
+test('建具の標準設定と開閉状態を保存用データに保持する', settings);
+test('建具の不正な開口・状態と旧識別子を拒否する', invalid);

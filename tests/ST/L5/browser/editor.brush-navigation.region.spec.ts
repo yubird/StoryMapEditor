@@ -29,7 +29,7 @@ test('ブラシ1・2・4分割、Shift無効、消去・名称範囲', brushWork
 async function stairsWorkflow({ page }: { page: Page }): Promise<void> {
   const source = createDocument(16, 16, 4);
   for (let y = 8; y <= 11; y++) for (let x = 8; x <= 23; x++) source.paint[`${x},${y}`] = x < 12 ? 'road' : x < 16 ? 'street' : x < 20 ? 'stone' : 'water';
-  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'steps.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(source)) });
+  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'steps.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(source)) });
   await enterRegionFromWorld(page);
   await page.getByRole('button', { name: '段差', exact: true }).click();
   await dragCells(page, [8, 8], [23, 11]);
@@ -40,7 +40,7 @@ async function stairsWorkflow({ page }: { page: Page }): Promise<void> {
   await page.getByRole('button', { name: 'やり直す', exact: true }).click(); expect((await saved(page)).stairs['12,8']).toBe('vertical');
   await chooseErase(page, 'stairs'); await page.locator('#brush-size').fill('4'); await clickCell(page, 9, 9);
   expect(Object.keys((await saved(page)).stairs)).toHaveLength(32);
-  const restored = await saved(page); await page.locator('#file').setInputFiles({ name: 'steps.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(restored)) });
+  const restored = await saved(page); await page.locator('#file').setInputFiles({ name: 'steps.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(restored)) });
   await enterRegionFromWorld(page); expect(await saved(page)).toEqual(restored);
 }
 

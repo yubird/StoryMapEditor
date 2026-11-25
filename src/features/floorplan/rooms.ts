@@ -1,7 +1,7 @@
 import { pillarCells, type PlanPillar } from './pillars.ts';
 import { objectCells } from '../placed-assets/objects.ts';
 import type { Cell, CellKey } from '../../models/map.ts';
-import { cell, key, point, position, center } from '../../utils/grid.ts';
+import { cell, key, point, position } from '../../utils/grid.ts';
 import { fixtureOffsets, wallLength } from './document.ts';
 import type { Floorplan, PlanFixture, PlanWall, PlanRoom } from './model.ts';
 import { lineInsideSite } from './site.ts';

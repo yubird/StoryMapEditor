@@ -7,7 +7,7 @@ import { createDocument } from '../../../../src/features/map/document.ts';
 async function loadingFeedback({ page }: { page: Page }): Promise<void> {
   await page.goto('/'); await page.evaluate(delayRead);
   const doc = createDocument(16, 16); doc.name = '読み込み確認';
-  const file = { name: 'loading.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(doc)) };
+  const file = { name: 'loading.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) };
   await page.locator('#file').setInputFiles(file);
   const indicator = page.locator('#loading-dialog'); await expect(indicator).toBeVisible(); await expect(indicator).toContainText('読み込んでいます…'); await expect(page.locator('#status')).not.toHaveText('読み込んでいます…'); await expect(page.locator('#toast')).toBeHidden();
   await expect(indicator.locator('.loading-spinner')).toBeVisible(); await expect(indicator.locator('#loading-detail')).toHaveText('マップを開く準備をしています');

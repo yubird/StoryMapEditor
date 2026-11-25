@@ -19,7 +19,7 @@ async function nativeFixtureSettings():Promise<void>{
     const page=await application.firstWindow(),doc=createDocument(32,32),facility=addFacility(doc,2,2),plan=createFloorplan(doc,facility,true);facility.floorplan=plan;plan.entrances=[];
     plan.walls=[{id:'window-wall',kind:'wall',start:point(4,8,4),end:point(28,8,4)},{id:'door-wall',kind:'wall',start:point(4,16,4),end:point(28,16,4)},{id:'gate-fence',kind:'fence',start:point(4,24,4),end:point(28,24,4)}];
     plan.fixtures=[makeFixture(plan.walls[2],4,'door',4,4)];
-    await page.locator('#file').setInputFiles({name:'current-fixtures.smepkg',mimeType:'application/x-smepkg',buffer:encodeFixture(JSON.stringify(doc))});
+    await page.locator('#file').setInputFiles({name:'current-fixtures.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(doc))});
     await expect(page.locator('#status')).toContainText('読み込みました');await enterRegionFromWorld(page);await page.locator('#stage').evaluate(resetNativeView,VIEW_MARGIN);
     await page.locator('#map-canvas').click({position:{x:112,y:112}});await page.getByRole('button',{name:'間取りの編集',exact:true}).click();await expect(page.locator('#plan-tools')).toBeVisible();await page.locator('#stage').evaluate(resetNativeView,VIEW_MARGIN);
     await expect(page.locator('[data-plan-tool=gate]')).toHaveCount(0);await expect(page.locator('#fixture-material-menu')).toHaveCount(0);
@@ -36,7 +36,7 @@ async function nativeFixtureSettings():Promise<void>{
     await click(10,16);await page.getByRole('button',{name:'建具を確認',exact:true}).click();dialog=page.getByRole('dialog',{name:'建具を確認'});
     await expect(dialog.getByRole('img',{name:'戸の正面図'})).toBeVisible();await dialog.getByRole('button',{name:'標準的な木戸',exact:true}).click();await dialog.getByRole('button',{name:'プリセットを適用'}).click();await dialog.getByRole('button',{name:'確定',exact:true}).click();
     await application.evaluate(approveSave,path);await application.evaluate(invokeMenu,'save');await expect(page.locator('#map-name')).not.toContainText('•');
-    const saved=JSON.parse(decodeFixture(await readFile(path)).toString()),fixtures=saved.facilities[0].floorplan.fixtures;
+    const saved=JSON.parse((await decodeFixture(await readFile(path))).toString()),fixtures=saved.facilities[0].floorplan.fixtures;
     expect(fixtures).toHaveLength(4);for(const item of fixtures)expect(item).not.toHaveProperty('fixtureVersion');
     expect(fixtures[1].kind).toBe('window');expect(fixtures[1].configuration).toMatchObject({sillHeightCm:80,openingHeightCm:60,treatment:'materials'});expect(fixtures[1].shutters).toBe(false);expect(fixtures[1].shutterState).toBeNull();
     expect(fixtures[2].configuration).toMatchObject({sillHeightCm:0,openingHeightCm:180,treatment:'materials'});

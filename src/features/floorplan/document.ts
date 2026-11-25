@@ -1,10 +1,11 @@
+import { editDrawingGrid, extendDrawingGrid } from '../canvas/drawing-grid.ts';
 import { shiftTunnels, tunnelIntersectsRange } from '../tunnel/grid.ts';
 import { shiftTrackLines, trackOccupiesAxis } from '../track/geometry.ts';
 import { configureFixture } from './materials.ts';
 import { PLAN_INITIAL_SIZE, PLAN_MIN_SIZE, PLAN_MAX_SIZE, PLAN_SITE_MARGIN } from './limits.ts';
 import { objectCells } from '../placed-assets/objects.ts';
 import { allFloors } from './floors.ts';
-import { inheritPlanEntrances, refreshPlanEntrances } from './entrances.ts';
+import { inheritPlanEntrances } from './entrances.ts';
 import { facilityCells } from '../map/document.ts';
 import { defaultMaterial, FIXTURE_MATERIALS } from './materials.ts';
 import type { Cell, CellKey, Division, Edge, Facility, MapDocument } from '../../models/map.ts';
@@ -95,10 +96,16 @@ export function addPlanEdge(plan: Floorplan, edge: Edge, count: number): void {
   const field = edge === 'left' || edge === 'right' ? 'cols' : 'rows';
   if (!Number.isInteger(count) || count < 1 || plan[field] + count > PLAN_MAX_SIZE) throw new Error(`行・列の上限は${PLAN_MAX_SIZE}です。`);
   if (edge === 'left' || edge === 'top') shiftPlan(plan, edge === 'left' ? 'x' : 'y', 0, count);
+  extendDrawingGrid(plan, edge, count);
   for (const floor of allFloors(plan)) floor[field] += count;
 }
 /** 何も属していない行列を削除する。@param plan 間取り @param axis 軸 @param index 基準番号 @returns なし */
 export function deletePlanLine(plan: Floorplan, axis: 'x' | 'y', index: number): void {
+  removePlanLine(plan, axis, index, true);
+}
+
+/** 行列の内容を検証して消す。@param plan 間取り @param axis 軸 @param index 基準番号 @param trackGrid 座標の対応も更新するか @returns なし */
+function removePlanLine(plan: Floorplan, axis: 'x' | 'y', index: number, trackGrid: boolean): void {
   const field = axis === 'x' ? 'cols' : 'rows', n = plan.division;
   if (index < 0 || index >= plan[field] || plan[field] <= PLAN_MIN_SIZE) throw new Error(`列数・行数は${PLAN_MIN_SIZE}未満にできません。`);
   for (const current of allFloors(plan)) {
@@ -117,7 +124,9 @@ export function deletePlanLine(plan: Floorplan, axis: 'x' | 'y', index: number):
     for (const entrance of plan.entrances) if (entrance[axis] !== null && entrance[axis]! >= index && entrance[axis]! <= index + 1) throw new Error('出入り口があるため削除できません。');
     for (const label of plan.labels ?? []) { for (const value of label.cells) if (Math.floor(cell(value)[axis] / n) === index) throw new Error('名称範囲があるため削除できません。'); if (Math.floor(position(label.label, n)[axis] / n) === index) throw new Error('名称の表示位置があるため削除できません。'); }
   }
-  shiftPlan(plan, axis, index + 1, -1); for (const floor of allFloors(plan)) floor[field]--;
+  shiftPlan(plan, axis, index + 1, -1);
+  if (trackGrid) editDrawingGrid(plan, axis, index, 1);
+  for (const floor of allFloors(plan)) floor[field]--;
 }
 /** 空白の連続行列を原子的に削除する。どの階にも内容がない場合だけ適用する。@param plan 1階の間取り @param axis 軸 @param start 開始基準番号 @param end 終了基準番号 @returns なし。 */
 export function deletePlanLines(plan: Floorplan, axis: 'x' | 'y', start: number, end: number): void {
@@ -125,7 +134,8 @@ export function deletePlanLines(plan: Floorplan, axis: 'x' | 'y', start: number,
   if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end < start || end >= plan[field]) throw new Error('削除対象がありません。');
   if (plan[field] - (end - start + 1) < PLAN_MIN_SIZE) throw new Error(`列数・行数は${PLAN_MIN_SIZE}未満にできません。`);
   const next = structuredClone(plan);
-  for (let index = end; index >= start; index--) deletePlanLine(next, axis, index);
+  editDrawingGrid(next, axis, start, end - start + 1);
+  for (let index = end; index >= start; index--) removePlanLine(next, axis, index, false);
   Object.assign(plan, next);
 }
 /** 壁への最近点と距離を求める。@param wall 壁 @param at 位置 @param n 分割数 @returns 最近点、始点からの距離、距離の二乗 */

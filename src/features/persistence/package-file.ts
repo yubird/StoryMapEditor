@@ -4,18 +4,18 @@ import { allFloors } from '../floorplan/floors.ts';
 import { parseFloorplan, restoreFloorplan } from '../floorplan/persistence.ts';
 import { preparePalette } from '../palette/palette.ts';
 import { projectJSON } from './serialization.ts';
-import { splitPackage, unpackFloor, savedFurnitureNames } from './package-schema.ts';
+import { splitPackage, unpackFloor } from './package-schema.ts';
 import { createPackageZip } from './package-zip.ts';
 import { PackageStore } from './package-store.ts';
-import { parseMapModel, validateFixedDivision } from './files.ts';
+import { parseMapModelValue, validateFixedDivision } from './files.ts';
 
 /** 文書を保存用に正規化し、未表示の間取りも引き継ぐ。@param doc 保存文書 @param ids 施設 ID と間取り ID の対応 @param source 未展開の間取りを持つ保存元、または ID 別の保存元 @returns 圧縮パッケージ */
 export async function encodePackage(doc: MapDocument, ids: ReadonlyMap<string, string>, source?: PackageStore | ReadonlyMap<string, PackageStore>): Promise<Blob> {
   return createPackageZip(await encodePackageFiles(doc, ids, source));
 }
 
-/** 地域の保存用ファイルを生成し、未展開の間取りも引き継ぐ。@param doc 保存文書 @param ids 施設と間取りの対応 @param source 未展開の間取りの保存元 @returns 地域のファイル一覧 */
-export async function encodePackageFiles(doc: MapDocument, ids: ReadonlyMap<string, string>, source?: PackageStore | ReadonlyMap<string, PackageStore>): Promise<Map<string, Uint8Array<ArrayBuffer>>> {
+/** 地域の保存用ファイルを生成し、未展開の間取りも引き継ぐ。@param doc 保存文書 @param ids 施設と間取りの対応 @param source 未展開の間取りの保存元 @param copy 未展開間取りの専用コピー処理 @returns 地域のファイル一覧 */
+export async function encodePackageFiles(doc: MapDocument, ids: ReadonlyMap<string, string>, source?: PackageStore | ReadonlyMap<string, PackageStore>, copy?: (id: string, store: PackageStore) => Promise<Uint8Array<ArrayBuffer> | undefined>): Promise<Map<string, Uint8Array<ArrayBuffer>>> {
   const canonical = JSON.parse(projectJSON(doc)) as Record<string, unknown>;
   const documents = splitPackage(canonical, new Date().toISOString(), ids), files = new Map<string, Uint8Array<ArrayBuffer>>(), encoder = new TextEncoder();
   const manifest = object(documents['manifest.json']), namesIndex = object(manifest.furnitureNames);
@@ -28,7 +28,7 @@ export async function encodePackageFiles(doc: MapDocument, ids: ReadonlyMap<stri
       for (const name of origin.namesFor(facility.floorplanId)) usedNames.add(name);
       const path = `floorplans/${facility.floorplanId}.json`;
       namesIndex[facility.floorplanId] = origin.namesFor(facility.floorplanId);
-      files.set(path, await origin.floorplanBytes(facility.floorplanId));
+      files.set(path, await copy?.(facility.floorplanId, origin) ?? await origin.floorplanBytes(facility.floorplanId));
       const inherited = object(manifest.floorplanPalettes ?? {});
       inherited[facility.floorplanId] = origin.palettesFor(facility.floorplanId);
       manifest.floorplanPalettes = inherited;
@@ -55,16 +55,32 @@ function object(value: unknown): Record<string, unknown> {
 /** 間取りを展開せず、地域の文書だけを検証して作る。@param store 保存元パッケージ @param paletteMaximum 標準色を含む上限 @returns 地域文書 */
 export function packageMapDocument(store: PackageStore, paletteMaximum: 20 | 40 = 20): MapDocument {
   const region = object(store.region), info = object(region.mapInfo), drawing = object(region.drawingData);
-  const doc = parseMapModel(JSON.stringify({ ...info, ...drawing, palettes: store.palettes, objectNames: region.objectNames, viewport: region.viewport }), paletteMaximum);
+  const doc = parseMapModelValue({
+    ...info, ...drawing,
+    facilities: cloneForPalette(drawing.facilities), labels: cloneForPalette(drawing.labels),
+    palettes: store.palettes, objectNames: region.objectNames, viewport: region.viewport,
+  }, paletteMaximum);
   const ids = packageFloorplanIds(region); for (const facility of doc.facilities) { const id = ids.get(facility.id); if (id) { facility.floorplanId = id; facility.floorplanFurnitureNames = store.namesFor(id); } }
+  const grid = store.editGrid();
+  if (grid) doc.editGrid = grid;
   validateFixedDivision(doc); return doc;
+}
+
+/** 表示色を書き込む要素だけを複製し、保存元の地形やセル集合は読み取り専用で共有する。@param value 展開済みの施設または名称範囲 @returns 表示色の展開に使う値 */
+function cloneForPalette(value: unknown): unknown {
+  if (!Array.isArray(value)) return value;
+  return value.map(/** オブジェクトだけを複製し、不正な値は後段の検証に渡す。@param item 保存値 @returns 復元用の要素 */ (item: unknown) =>
+    item && typeof item === 'object' && !Array.isArray(item) ? { ...item } : item);
 }
 
 /** 保存元の一つの間取りを展開・検証し、現在のパレットに合わせる。@param doc 地域文書 @param facility 所属施設 @param store 保存元 @param validated Workerによる全体検証が成功済みか @param paletteMaximum 標準色を含む上限 @returns 全階を含む間取り */
 export async function loadPackageFloorplan(doc: MapDocument, facility: Facility, store: PackageStore, validated = false, paletteMaximum: 20 | 40 = 20): Promise<Floorplan> {
   if (!facility.floorplanId) throw new Error('間取り ID がありません。');
   const saved = object(await store.floorplan(facility.floorplanId, facility.id));
-  return restorePackageFloorplan(doc, saved.floorplan, store.palettesFor(facility.floorplanId), validated, paletteMaximum);
+  const floorplan = restorePackageFloorplan(doc, saved.floorplan, store.palettesFor(facility.floorplanId), validated, paletteMaximum);
+  const grid = store.editGrid(facility.floorplanId);
+  if (grid) floorplan.editGrid = grid;
+  return floorplan;
 }
 
 /** 保存済み間取りを、保存元パレットと現在の地域パレットを考慮して復元する。@param doc 地域文書 @param value 全階を含む保存間取り @param sourcePalettes 保存元パレット @param validated 配置検証を省略するか @param paletteMaximum 標準色を含む上限 @returns 復元した全階の間取り */

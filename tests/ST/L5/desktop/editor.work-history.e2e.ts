@@ -13,7 +13,7 @@ test('UndoとRedoはワールドと地域をまたぎ保存時点に戻る', /**
   const directory = await mkdtemp(join(tmpdir(), 'storymap-history-desktop-')), path = join(directory, 'work.smepkg');
   const fixture = packageFixture(), facility = fixture.facilities[0];
   facility.floorplan!.upperFloors = [emptyFloor(facility.floorplan!, 2)];
-  const original = Buffer.from(encodeFixture(JSON.stringify(fixture)));
+  const original = Buffer.from(await encodeFixture(JSON.stringify(fixture)));
   await writeFile(path, original);
   const env: Record<string, string> = {};
   for (const [key, value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
@@ -118,7 +118,7 @@ test('本体の履歴上限40件とワールド・施設削除をまたぐUndo�
   test.setTimeout(90_000);
   const directory = await mkdtemp(join(tmpdir(), 'storymap-history-limit-')), path = join(directory, 'work.smepkg');
   const fixture = packageFixture(), facility = fixture.facilities[0];
-  await writeFile(path, encodeFixture(JSON.stringify(fixture)));
+  await writeFile(path, await encodeFixture(JSON.stringify(fixture)));
   const env: Record<string, string> = {};
   for (const [key, value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
   const application = await _electron.launch({ executablePath: 'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor', env });

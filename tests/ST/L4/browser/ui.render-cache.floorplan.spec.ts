@@ -57,7 +57,7 @@ async function applicationZoom({ page }: { page: Page }): Promise<void> {
   const doc = createDocument(32,32), facility = addFacility(doc,2,2), plan = createFloorplan(doc,facility,false); facility.id = 'zoom-test'; facility.floorplan = plan; plan.cols = 64; plan.rows = 64; plan.site = rectangle({x:0,y:0},{x:255,y:255});
   for (const at of plan.site) plan.floors[at] = 'wood';
   refreshPlanEntrances(plan);
-  await page.goto('/'); await page.locator('#file').setInputFiles({name:'zoom.smepkg',mimeType:'application/x-smepkg',buffer:encodeFixture(JSON.stringify(doc))}); await enterRegionFromWorld(page);
+  await page.goto('/'); await page.locator('#file').setInputFiles({name:'zoom.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(doc))}); await enterRegionFromWorld(page);
   await selectFacility(page, facility, doc.division); await enterFloorplan(page);
   await page.locator('#stage').evaluate(/** 下地が画面内に入る位置へ戻す。@param stage 表示領域 @param margin 余白 @returns なし */ (stage, margin) => stage.scrollTo(margin, margin), CANVAS_METRICS.viewMarginPx);
   const result = await page.evaluate(measureZoom);

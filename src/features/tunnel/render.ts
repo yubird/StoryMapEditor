@@ -2,7 +2,6 @@ import { roadTunnelDots } from './road-guide.ts';
 import { tunnelPortal } from './portal.ts';
 import type { Cell } from '../../models/map.ts';
 import { PAINTS, TRACK_COLOR } from '../../models/map.ts';
-import { cell } from '../../utils/grid.ts';
 import { drawNameText } from '../labels/writing.ts';
 import type { Tunnel, TunnelSurface } from './model.ts';
 import { distance, pathLength } from './geometry.ts';

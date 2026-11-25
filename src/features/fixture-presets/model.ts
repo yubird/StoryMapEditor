@@ -38,7 +38,6 @@ export function defaultPresets(): PresetCollection {
 }
 
 export const FIXTURE_CEILING_HEIGHT_CM = 220;
-export const LEGACY_WINDOW_TOP_LIMIT_CM = 180;
 
 /** 開口と素材の組み合わせが建具種類の制約に合うか検証する。@param kind 戸または窓 @param config 設定 @param windowTopLimit 保存形式に応じた窓上端の上限 @returns なし */
 export function validateConfiguration(kind: FixtureKind, config: Configuration, windowTopLimit = FIXTURE_CEILING_HEIGHT_CM): void {

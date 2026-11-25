@@ -7,9 +7,9 @@ import {addFacility} from '../../../../src/features/map/document.ts';
 import {landscape} from '../../../../src/features/floorplan/environment.ts';
 import type {MapDocument} from '../../../../src/models/map.ts';
 /** 間取りを開く。@param page 画面 @param doc 文書 @returns 完了 */
-async function open(page:Page,doc:MapDocument):Promise<void>{await page.goto('/');await page.locator('#file').setInputFiles({name:'font.smepkg',mimeType:'application/x-smepkg',buffer:encodeFixture(JSON.stringify(doc))});await enterRegionFromWorld(page);await selectFacility(page,doc.facilities[0],doc.division);await enterFloorplan(page);}
+async function open(page:Page,doc:MapDocument):Promise<void>{await page.goto('/');await page.locator('#file').setInputFiles({name:'font.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(doc))});await enterRegionFromWorld(page);await selectFacility(page,doc.facilities[0],doc.division);await enterFloorplan(page);}
 /** 保存結果を取得する。@param page 画面 @returns 文書 */
-async function saved(page:Page):Promise<MapDocument>{const wait=page.waitForEvent('download');await page.getByRole('button',{name:'保存',exact:true}).click();const file=await wait;return JSON.parse(decodeFixture(await readFile((await file.path())!)).toString());}
+async function saved(page:Page):Promise<MapDocument>{const wait=page.waitForEvent('download');await page.getByRole('button',{name:'保存',exact:true}).click();const file=await wait;return JSON.parse((await decodeFixture(await readFile((await file.path())!))).toString());}
 /** 間取りの全種別で4を入力し、3を拒否して保存再読込する。@param fixture 画面 @returns 完了 */
 async function floorplanFonts({page}:{page:Page}):Promise<void>{
  const doc=roomGroupDocument(),plan=doc.facilities[0].floorplan!;addFacility(landscape(plan),12,12,'station','floorplan');await open(page,doc);

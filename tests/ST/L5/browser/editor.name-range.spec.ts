@@ -11,7 +11,7 @@ import type { MapDocument, NameRange } from '../../../../src/models/map.ts';
 /** 保存データを取得する。@param page 画面 @returns 文書 */
 async function saved(page: Page): Promise<MapDocument> {
   const pending = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click();
-  return JSON.parse(decodeFixture(await readFile((await (await pending).path())!)).toString());
+  return JSON.parse((await decodeFixture(await readFile((await (await pending).path())!))).toString());
 }
 /** 分割セルをドラッグする。@param page 画面 @param from 元位置 @param to 終点 @returns 完了 */
 async function drag(page: Page, from: number[], to: number[]): Promise<void> {
@@ -24,7 +24,7 @@ async function workflow(page: Page, mode: 'map' | 'plan'): Promise<void> {
   const doc = createDocument(16, 16), label: NameRange = { id: 'river', name: '吉井川', writing: 'vertical', cells: rectangle({ x: 8, y: 8 }, { x: 19, y: 31 }), label: point(14, 20, 4), fontSize: 18 };
   if (mode === 'plan') { const f = addFacility(doc, 2, 2), plan = createFloorplan(doc, f, false); f.floorplan = plan; plan.entrances = []; plan.labels = [label]; }
   else doc.labels = [label];
-  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'range.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page);
+  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'range.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page);
   if (mode === 'plan') { await page.locator('#map-canvas').click({ position: { x: 110, y: 110 }, button: 'right' }); await enterFloorplan(page); }
   await selectCanvasAt(page, { x: 3.5, y: 5 }); await drag(page, [20, 32], [24.5, 36.5]);
   let result = await saved(page); const resized = labels(result)[0]; expect(resized.cells).toHaveLength(17 * 29); expect(resized.writing).toBe('vertical');

@@ -1,3 +1,4 @@
+import { editDrawingGrid, extendDrawingGrid } from '../canvas/drawing-grid.ts';
 import { shiftComments } from '../comments/grid.ts';
 import { shiftTunnels, tunnelIntersectsRange } from '../tunnel/grid.ts';
 import { shiftTrackLines, trackOccupiesAxis } from '../track/geometry.ts';
@@ -5,7 +6,7 @@ import { DEFAULT_FONT_SIZE } from '../labels/defaults.ts';
 import { defaultPalettes } from '../palette/palette.ts';
 import { MAP_CELL_METERS, MAP_MIN_SIZE, MAP_MAX_SIZE, MAP_INITIAL_SIZE } from './limits.ts';
 import type { Landscape } from '../brush/environment.ts';
-import type { CellKey, Division, Edge, Facility, GridPoint, MapDocument, Paint } from '../../models/map.ts';
+import type { CellKey, Division, Edge, Facility, GridPoint, MapDocument } from '../../models/map.ts';
 import { cell, center, columnName, key, point, position, rectangle } from '../../utils/grid.ts';
 import { defaultEntrance, refreshEntrances } from '../placed-assets/entrances.ts';
 import { createPlacementCheck } from '../brush/tracks.ts';
@@ -70,6 +71,7 @@ export function addEdge(doc: MapDocument, edge: Edge, count: number): void {
   const horizontal = edge === 'left' || edge === 'right', field = horizontal ? 'cols' : 'rows';
   if (!Number.isInteger(count) || count < 1 || doc[field] + count > MAP_MAX_SIZE) throw new Error(`追加数は1〜${MAP_MAX_SIZE - doc[field]}の整数で入力してください。`);
   if (edge === 'left' || edge === 'top') shiftDocument(doc, horizontal ? 'x' : 'y', 0, count);
+  extendDrawingGrid(doc, edge, count);
   doc[field] += count;
 }
 /** 空白の行または列だけ削除する。@param doc マップ @param axis 対象軸 @param index 基準セル番号 @returns なし */
@@ -87,7 +89,7 @@ export function deleteLine(doc: MapDocument, axis: 'x' | 'y', index: number): vo
     if (Math.floor(cell(value)[axis] / n) === index) throw new Error('アセット・塗り・名称範囲があるため削除できません。対象を削除してから、もう一度試してください。');
   }
   const pointAxis = axis === 'x' ? 'X' : 'Y'; if (doc.workComments?.data.comments.some(/** 削除行列のコメントを調べる。@param item コメント @returns 存在か */ item => item.commentTarget === 'region' && item.regionId === doc.workComments!.regionId && item.position[pointAxis] === index)) throw new Error('コメントがあるため削除できません。');
-  shiftDocument(doc, axis, index + 1, -1); doc[field]--;
+  shiftDocument(doc, axis, index + 1, -1); editDrawingGrid(doc, axis, index, 1); doc[field]--;
   for (const facility of doc.facilities) { facility.label.X = Math.min(facility.label.X, doc.cols - 1); facility.label.Y = Math.min(facility.label.Y, doc.rows - 1); }
   for (const label of doc.labels) { label.label.X = Math.min(label.label.X, doc.cols - 1); label.label.Y = Math.min(label.label.Y, doc.rows - 1); }
 }

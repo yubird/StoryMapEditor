@@ -1,13 +1,21 @@
+import { sortFixtureMasks } from '../../../helpers/package-codec.ts';
 import { CANVAS_METRICS } from '../../../../src/features/canvas/metrics.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { createDocument, addFacility } from '../../../../src/features/map/document.ts';
 import { createFloorplan } from '../../../../src/features/floorplan/document.ts';
-import { saved, load } from '../../../helpers/editor-workspace.ts';
+import { saved as saveDocument, load } from '../../../helpers/editor-workspace.ts';
+
+/** 保存結果のマスクを比較順にそろえる。@param page 画面 @returns 保存済みモデル */
+async function saved(page: Page): ReturnType<typeof saveDocument> {
+  const doc = await saveDocument(page);
+  for (const facility of doc.facilities) if (facility.floorplan) sortFixtureMasks(facility.floorplan);
+  return doc;
+}
 
 /** 全選択がUI文字を含まず、両モードの削除・復元と入力欄を区別するか確認する。@param fixture 画面 @returns 検証完了 */
 async function selectAllWorkflow({ page }: { page: Page }): Promise<void> {
   const doc = createDocument(), facility = addFacility(doc, 2, 2); doc.paint['4,4'] = 'water'; doc.trackLines = [{ id: 'line', start: { X: 1, Y: 1, SX: 0, SY: 0 }, end: { X: 1, Y: 1, SX: 2, SY: 0 } }];
-  const plan = createFloorplan(doc, facility, true); facility.floorplan = plan; plan.floors['8,8'] = 'tatami'; plan.walkable = ['8,8'];
+  const plan = createFloorplan(doc, facility, true); facility.floorplan = plan; plan.floors['8,8'] = 'tatami'; plan.walkable = ['8,8']; sortFixtureMasks(plan);
   await load(page, doc); await page.locator('#browser-edit').click(); await page.locator('#context').getByRole('button', { name: 'すべて選択', exact: true }).click();
   await expect(page.locator('#selection-info')).toHaveText('編集領域内をすべて選択'); expect(await page.evaluate(
     /** 文書テキストの選択を返す。@param なし @returns 選択文字列 */

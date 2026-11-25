@@ -6,7 +6,7 @@ import { selectFacility } from '../../../helpers/canvas.ts';
 import { openPackage, unpackWorkEntries } from '../../../helpers/package-open.ts';
 
 test('間取りの参照エラーはWorkerで検出し、ワールド画面で遷移をロックする', /** 間取り単位の読み込み失敗をワールド検証で検出することを確認する。@param fixture 画面 @returns 完了 */ async ({ page }) => {
-  const doc = packageFixture(), { entries, regionId, floorplanIds } = await unpackWorkEntries(new Uint8Array(encodeFixture(JSON.stringify(doc))));
+  const doc = packageFixture(), { entries, regionId, floorplanIds } = await unpackWorkEntries(new Uint8Array(await encodeFixture(JSON.stringify(doc))));
   const path = `regions/${regionId}/floorplans/${floorplanIds[0]}.json`;
   const parsed = JSON.parse(new TextDecoder().decode(entries.get(path)!)) as { facilityId: string };
   parsed.facilityId = 'wrong';

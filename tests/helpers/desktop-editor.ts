@@ -1,4 +1,4 @@
-import { decodeFixture } from './package-codec.ts';
+import { joinPackage } from '../../src/features/persistence/package-schema.ts';
 import { expect, type Page, type ElectronApplication } from '@playwright/test';
 import { readFile, stat } from 'node:fs/promises';
 import { PackageStore } from '../../src/features/persistence/package-store.ts';
@@ -54,6 +54,7 @@ export async function waitForNativeMenu(application: ElectronApplication, id: st
 export async function replayNativeHistory(application: ElectronApplication, page: import('@playwright/test').Page, direction: 'undo' | 'redo'): Promise<void> {
   const shell = page.locator('.shell');
   await expect(shell).not.toHaveAttribute('inert', '');
+  await waitForNativeMenu(application, direction);
   await shell.evaluate(/** 履歴適用後の操作再開を監視する。@param element 編集画面 @returns なし */ (element) => {
     element.removeAttribute('data-test-history-done');
     const observer = new MutationObserver(/** 履歴適用後に完了を記録する。@param changes 属性の変更 @returns なし */ (changes) => {
@@ -74,7 +75,7 @@ export async function savedNativeDocument(application:ElectronApplication,path:s
  await waitForNativeMenu(application, mode);
  await application.evaluate(invokeMenu,mode);
  /** 更新と圧縮書込の完了を確認する。@param なし @returns 読込完了か */
- async function written():Promise<boolean>{try{if((await stat(path,{bigint:true})).mtimeNs===previous)return false;result=JSON.parse(decodeFixture(await readFile(path)).toString());return true;}catch{return false;}}
+ async function written():Promise<boolean>{try{if((await stat(path,{bigint:true})).mtimeNs===previous)return false;const store=await workRegionStore(new Blob([await readFile(path)]));result=joinPackage(await store.allDocuments()) as unknown as typeof result;return true;}catch{return false;}}
  await expect.poll(written,{timeout:30000}).toBe(true);return result!;
 }
 

@@ -1,3 +1,4 @@
+import { sortFixtureMasks } from '../../../helpers/package-codec.ts';
 import { parseMapModel } from '../../../../src/features/persistence/files.ts';
 import { selectFacility, enterFloorplan, canvasPoint, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { CANVAS_METRICS } from '../../../../src/features/canvas/metrics.ts';
@@ -30,7 +31,7 @@ function documentWithPlan(built = true): MapDocument {
 }
 /** 文書を読み込んで施設の間取りを開く。@param page 画面 @param doc 文書 @returns 完了 */
 async function open(page: Page, doc: MapDocument): Promise<void> {
-  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'levels.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page);
+  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'levels.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page);
   await selectFacility(page,doc.facilities[0],doc.division);await enterFloorplan(page);
   await page.locator('#stage').evaluate(/** 基準座標の操作に合わせて表示原点へ戻す。@param stage 表示領域 @param margin 余白 @returns なし */(stage,margin)=>stage.scrollTo(margin,margin),CANVAS_METRICS.viewMarginPx);
 }
@@ -40,7 +41,7 @@ async function clickCell(page: Page, x: number, y: number): Promise<void> { awai
 async function drag(page: Page, a: [number, number], b: [number, number]): Promise<void> { const box = (await page.locator('#map-canvas').boundingBox())!; await page.mouse.move(box.x + 32 + a[0] * 32, box.y + 32 + a[1] * 32); await page.mouse.down(); await page.mouse.move(box.x + 32 + b[0] * 32, box.y + 32 + b[1] * 32, { steps: 6 }); await page.mouse.up(); }
 /** 文書を保存して読み取る。@param page 画面 @returns 文書 */
 async function saved(page: Page): Promise<MapDocument> {
-  const wait = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const file = await wait; const doc=parseMapModel(decodeFixture(await readFile((await file.path())!)).toString('utf8'));delete doc.viewport;return doc;
+  const wait = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const file = await wait; const doc=parseMapModel((await decodeFixture(await readFile((await file.path())!))).toString('utf8'));delete doc.viewport;return doc;
 }
 /** 消しゴムの対象を指定する。@param page 画面 @param target 対象 @returns 完了 */
 async function erase(page: Page, target: string): Promise<void> { await page.getByRole('button', { name: '消しゴム', exact: true }).click(); for (const item of await page.locator('[data-erase-target]').all()) await item.setChecked(await item.getAttribute('data-erase-target') === target); }
@@ -186,7 +187,11 @@ async function moveWorkflow({ page }: { page: Page }): Promise<void> {
   for (let y = 20; y < 24; y++) for (const x of [24, 25, 26, 27, 32, 33, 34, 35]) root.basement!.floors[key(x, y)] = 'stone';
   await open(page, doc); await dragConnection(page, [5.5, 5.5], [6.5, 5.5]);
   const moved = await saved(page), plan = moved.facilities[0].floorplan!; expect(plan.connections![0].origin).toEqual({ x: 6, y: 5 }); expect(plan.floors['20,20']).toBe('wood'); expect(plan.floors['24,20']).toBe('hole'); expect(plan.basement!.floors).toEqual(root.basement!.floors);
-  await page.getByRole('button', { name: '戻す', exact: true }).click(); expect(await saved(page)).toEqual(doc); await page.getByRole('button', { name: 'やり直す', exact: true }).click(); expect(await saved(page)).toEqual(moved);
+  await page.getByRole('button', { name: '戻す', exact: true }).click();
+  const undone = await saved(page);
+  sortFixtureMasks(undone.facilities[0].floorplan!); sortFixtureMasks(root);
+  expect(undone).toEqual(doc);
+  await page.getByRole('button', { name: 'やり直す', exact: true }).click(); expect(await saved(page)).toEqual(moved);
   await dragConnection(page, [6.5, 5.5], [7.5, 5.5]); await expect(page.locator('#toast')).toContainText('壁への取り付け・他の接続や建具との重なり'); expect(await saved(page)).toEqual(moved);
   await dragConnection(page, [6.5, 5.5], [9.5, 5.5]); await expect(page.locator('#toast')).toContainText('重なり'); expect(await saved(page)).toEqual(moved);
   await page.getByRole('button', { name: '地下1階', exact: true }).click(); await dragConnection(page, [6.5, 5.5], [8.5, 5.5]);

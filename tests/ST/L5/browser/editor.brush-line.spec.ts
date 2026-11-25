@@ -11,7 +11,7 @@ import type { MapDocument } from '../../../../src/models/map.ts';
 /** 保存文書を読む。@param page 画面 @returns 文書 */
 async function saved(page: Page): Promise<MapDocument> {
   const pending = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click();
-  const doc = parseMapModel(decodeFixture(await readFile((await (await pending).path())!)).toString()); delete doc.viewport; return doc;
+  const doc = parseMapModel((await decodeFixture(await readFile((await (await pending).path())!))).toString()); delete doc.viewport; return doc;
 }
 /** パレットの長押しで描き方を選ぶ。@param page 画面 @param mode 描き方 @returns 完了 */
 async function mode(page: Page, mode: string): Promise<void> {
@@ -23,7 +23,7 @@ async function mode(page: Page, mode: string): Promise<void> {
 async function lines({ page }: { page: Page }): Promise<void> {
   for (const planMode of [false, true]) {
     const doc = createDocument(), facility = addFacility(doc, 2, 2); facility.floorplan = createFloorplan(doc, facility, false);
-    await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'line.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(doc)) });
+    await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'line.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) });
     await enterRegionFromWorld(page);
     if (planMode) { await selectFacility(page, facility, doc.division); await enterFloorplan(page); }
     await page.getByRole('button', { name: '森林・林', exact: true }).click();

@@ -1,18 +1,20 @@
+import { frameSize, isRegionJson, keepCompressedEntry, packEntry, unpackEntry, unpackedSize } from './work-compression.ts';
+
 /** ZIP 内の単一ファイルの情報。 */
-interface ZipEntry { name: string; offset: number; compressed: number; size: number; crc: number; method: number; flags: number }
+interface ZipEntry { name: string; offset: number; compressed: number; size: number; crc: number; method: number; flags: number; unpacked?: number }
 const LIMIT = 100 * 1024 * 1024;
 const encoder = new TextEncoder();
 const decoder = new TextDecoder('utf-8', { fatal: true });
 
 /** CRC-32 を計算する。@param bytes 対象データ @returns CRC */
-function crc32(bytes: Uint8Array): number {
+export function crc32(bytes: Uint8Array): number {
   let crc = 0xffffffff;
   for (const value of bytes) { crc ^= value; for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0); }
   return (crc ^ 0xffffffff) >>> 0;
 }
 
 /** ストリームを上限付きで読み取る。@param stream バイト列 @param limit 展開後上限 @returns 読み取り結果 */
-async function readStream(stream: ReadableStream<Uint8Array>, limit: number): Promise<Uint8Array<ArrayBuffer>> {
+export async function readStream(stream: ReadableStream<Uint8Array>, limit: number): Promise<Uint8Array<ArrayBuffer>> {
   const reader = stream.getReader(), chunks: Uint8Array<ArrayBuffer>[] = []; let size = 0;
   try {
     while (true) {
@@ -65,7 +67,24 @@ export class PackageZip {
       cursor = next;
     }
     if (cursor !== size) throw new Error('ZIP の目録が不正です。');
+    if ([...entries.keys()].some(isFrame)) {
+      const logical = new Map<string, ZipEntry>();
+      for (const [name, entry] of entries) {
+        const packed = isFrame(name), path = packed ? name.slice(0, -4) : name;
+        if (entry.method !== 0 || isRegionJson(path) !== packed || logical.has(path)) throw new Error('Zstandard作品のZIP構成が不正です。');
+        if (packed) {
+          const start = await dataOffset(file, entry, offset);
+          entry.unpacked = frameSize(new Uint8Array(await file.slice(start, start + Math.min(entry.size, 14)).arrayBuffer())).size;
+          total += entry.unpacked - entry.size;
+        }
+        logical.set(path, entry);
+      }
+      if (total > LIMIT) throw new Error('パッケージの展開サイズが上限を超えました。');
+      return new PackageZip(file, logical, offset);
+    }
     return new PackageZip(file, entries, offset);
+    /** 対象JSONのZstandard項目かを確認する。@param name ZIP内の名前 @returns 対象ならtrue */
+    function isFrame(name: string): boolean { return name.endsWith('.zst') && isRegionJson(name.slice(0, -4)); }
   }
 
   /** ファイル名一覧を返す。@param なし @returns ZIP 内のファイル名 */
@@ -73,35 +92,52 @@ export class PackageZip {
 
   /** 指定したファイルのみ展開し、サイズと CRC を検証する。@param name ZIP 内パス @returns ファイル内容 */
   async read(name: string): Promise<Uint8Array<ArrayBuffer>> {
+    return unpackEntry(await this.readForSave(name));
+  }
+
+  /** CRCを検証し、Zstandard項目は圧縮済みのまま保存処理へ渡す。@param name 展開後の項目名 @returns 検証済みのバイト列 */
+  async readForSave(name: string): Promise<Uint8Array<ArrayBuffer>> {
     const entry = this.entries.get(name); if (!entry) throw new Error(`パッケージにファイルがありません: ${name}`);
-    const headerBytes = new Uint8Array(await this.file.slice(entry.offset, entry.offset + 30).arrayBuffer());
-    if (headerBytes.length !== 30) throw new Error('ZIP のヘッダーが不正です。');
-    const h = new DataView(headerBytes.buffer);
-    if (h.getUint32(0, true) !== 0x04034b50 || h.getUint16(6, true) !== entry.flags || h.getUint16(8, true) !== entry.method) throw new Error('ZIP のヘッダーが不正です。');
-    const nameLength = h.getUint16(26, true), extraLength = h.getUint16(28, true), start = entry.offset + 30 + nameLength + extraLength;
-    if (start + entry.compressed > this.directoryOffset) throw new Error('ZIP のファイル範囲が不正です。');
-    const localName = decoder.decode(await this.file.slice(entry.offset + 30, entry.offset + 30 + nameLength).arrayBuffer());
-    if (localName !== entry.name) throw new Error('ZIP のファイル名が一致しません。');
+    const start = await dataOffset(this.file, entry, this.directoryOffset);
     const compressed = this.file.slice(start, start + entry.compressed);
-    const stream = entry.method === 8 ? compressed.stream().pipeThrough(new DecompressionStream('deflate-raw')) : compressed.stream();
-    const bytes = await readStream(stream, entry.size);
+    const bytes = entry.method === 8
+      ? await readStream(compressed.stream().pipeThrough(new DecompressionStream('deflate-raw')), entry.size)
+      : new Uint8Array(await compressed.arrayBuffer());
     if (bytes.length !== entry.size || crc32(bytes) !== entry.crc) throw new Error('ZIP のファイルが破損しています。');
-    return bytes;
+    return entry.unpacked === undefined ? bytes : keepCompressedEntry(bytes, entry.unpacked);
   }
 }
 
-/** ファイル群を DEFLATE 圧縮した ZIP にまとめる。@param files パスと内容 @returns パッケージ */
-export async function createPackageZip(files: Map<string, Uint8Array<ArrayBuffer>>): Promise<Blob> {
+/** ローカルヘッダーを照合して項目の開始位置を返す。@param file ZIP @param entry 項目 @param directoryOffset 中央目録の先頭 @returns 項目の開始位置 */
+async function dataOffset(file: Blob, entry: ZipEntry, directoryOffset: number): Promise<number> {
+  if (entry.method === 0 && entry.size !== entry.compressed) throw new Error('ZIPの項目サイズが不正です。');
+  const headerBytes = new Uint8Array(await file.slice(entry.offset, entry.offset + 30).arrayBuffer());
+  if (headerBytes.length !== 30) throw new Error('ZIP のヘッダーが不正です。');
+  const h = new DataView(headerBytes.buffer);
+  if (h.getUint32(0, true) !== 0x04034b50 || h.getUint16(6, true) !== entry.flags || h.getUint16(8, true) !== entry.method) throw new Error('ZIP のヘッダーが不正です。');
+  const nameLength = h.getUint16(26, true), extraLength = h.getUint16(28, true), start = entry.offset + 30 + nameLength + extraLength;
+  if (start + entry.compressed > directoryOffset) throw new Error('ZIP のファイル範囲が不正です。');
+  const localName = decoder.decode(await file.slice(entry.offset + 30, entry.offset + 30 + nameLength).arrayBuffer());
+  if (localName !== entry.name) throw new Error('ZIP のファイル名が一致しません。');
+  return start;
+}
+
+/** ファイル群を ZIP にまとめる。@param files パスと内容 @param storePng PNGを再圧縮せずに格納するか @param regionZstd 地域JSONをZstandardにして全項目をSTOREするか @returns パッケージ */
+export async function createPackageZip(files: Map<string, Uint8Array<ArrayBuffer>>, storePng = false, regionZstd = false): Promise<Blob> {
   if (files.size >= 0xffff) throw new Error('パッケージ内のファイル数が多すぎます。');
   const local: BlobPart[] = [], central: BlobPart[] = []; let offset = 0, centralSize = 0, total = 0;
-  for (const [path, bytes] of files) {
-    const name = encoder.encode(path); total += bytes.length;
+  for (const [logicalPath, input] of files) {
+    const packed = regionZstd && isRegionJson(logicalPath);
+    const path = packed ? logicalPath + '.zst' : logicalPath;
+    const name = encoder.encode(path); total += unpackedSize(input);
     if (!safeName(path) || name.length > 0xffff || total > LIMIT) throw new Error('パッケージの内容が不正です。');
-    const compressed = await readStream(new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw')), LIMIT);
+    const bytes = packed ? await packEntry(input) : input;
+    const method = regionZstd || storePng && path.endsWith('.png') ? 0 : 8;
+    const compressed = method === 0 ? bytes : await readStream(new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw')), LIMIT);
     const crc = crc32(bytes), header = new Uint8Array(30 + name.length), h = new DataView(header.buffer);
-    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x800, true); h.setUint16(8, 8, true); h.setUint32(14, crc, true); h.setUint32(18, compressed.length, true); h.setUint32(22, bytes.length, true); h.setUint16(26, name.length, true); header.set(name, 30); local.push(header, compressed);
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x800, true); h.setUint16(8, method, true); h.setUint32(14, crc, true); h.setUint32(18, compressed.length, true); h.setUint32(22, bytes.length, true); h.setUint16(26, name.length, true); header.set(name, 30); local.push(header, compressed);
     const record = new Uint8Array(46 + name.length), c = new DataView(record.buffer);
-    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x800, true); c.setUint16(10, 8, true); c.setUint32(16, crc, true); c.setUint32(20, compressed.length, true); c.setUint32(24, bytes.length, true); c.setUint16(28, name.length, true); c.setUint32(42, offset, true); record.set(name, 46); central.push(record);
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x800, true); c.setUint16(10, method, true); c.setUint32(16, crc, true); c.setUint32(20, compressed.length, true); c.setUint32(24, bytes.length, true); c.setUint16(28, name.length, true); c.setUint32(42, offset, true); record.set(name, 46); central.push(record);
     offset += header.length + compressed.length; centralSize += record.length;
     if (offset + centralSize + 22 > LIMIT) throw new Error('パッケージのサイズが上限を超えました。');
   }

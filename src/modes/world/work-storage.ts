@@ -1,0 +1,375 @@
+import { regionThumbnail } from '../../features/world/thumbnail.ts';
+import type { MapDocument } from '../../models/map.ts';
+import type { PackageStore } from '../../features/persistence/package-store.ts';
+import type { PresetCollection } from '../../features/fixture-presets/model.ts';
+import { defaultPresets } from '../../features/fixture-presets/model.ts';
+import { applyPaletteHistory, paletteTargets, type PaletteReferenceChange } from '../../features/palette/history-references.ts';
+import { loadPackageFloorplan, packageFloorplanIds } from '../../features/persistence/package-file.ts';
+import { replacePalette } from '../../features/palette/palette.ts';
+import { InputDialog } from '../../components/dialog.ts';
+import { BrushLineTool } from '../../features/brush/line-tool.ts';
+import { WorkHistory, type HistoryDirection, type WorkEdit } from '../../features/history/work-history.ts';
+import { restore } from '../../features/history/history.ts';
+import { type WorldState } from '../../features/world/editing.ts';
+import { encodeNewWork, WorkPackage, type WorkRegionUpdate } from '../../features/persistence/work-package.ts';
+import { PreparedWork } from '../../features/persistence/prepared-work.ts';
+import { WorldRegionValidation } from './region-validation.ts';
+import { download } from '../../features/persistence/files.ts';
+
+
+interface WorldStorageHost {
+  readonly state: WorldState;
+  readonly workHistory: WorkHistory | undefined;
+  readonly readOnly: boolean;
+  readonly validation: WorldRegionValidation;
+  readonly dialog: InputDialog;
+  readonly brush: BrushLineTool;
+  readonly regionSummaries: Map<string, { name: string; cols: number; rows: number } | null>;
+  readonly regionThumbnails: Map<string, string>;
+  withSaveProgress(save: () => Promise<boolean>): Promise<boolean>;
+  stateWithViewport(): WorldState;
+  loadRegionSummary(id: string): Promise<void>;
+  update(): void;
+  notify(text: string): void;
+  syncCommands(): void;
+  cancelGesture(): void;
+}
+
+/** ワールドの作品保存、地域の退避、履歴が参照する保存元を管理する。 */
+export class WorldWorkStorage {
+  readonly drafts = window.desktop?.workspace ? new PreparedWork(window.desktop.workspace) : undefined;
+  private readonly historicalSources = new Map<string, Map<string, PackageStore>>();
+  private readonly paletteStageIds = new Map<string, string>();
+  private readonly regionDrafts = new Map<string, { fileId?: string; ids: Map<string, string>; sources: Map<string, PackageStore> }>();
+  draftPalettes?: MapDocument['palettes'];
+  private draftPresets?: PresetCollection;
+  regionArchive = new Map<string, WorkPackage>();
+  saving = false;
+  savedSnapshot: string | null = null;
+
+  /** 作品の保存元と画面の状態を受け取る。@param host 画面との接続 @param source 初期の作品 @returns なし */
+  constructor(private readonly host: WorldStorageHost, public source?: WorkPackage) {
+    if (source) {
+      this.savedSnapshot = JSON.stringify(host.state);
+      for (const region of source.regions) this.regionArchive.set(region.id, source);
+    }
+  }
+
+  /** デスクトップの作業領域でモード移動できるか返す。@param なし @returns 作業領域を使うならtrue */
+  usesDrafts(): boolean { return !!this.drafts && !this.host.readOnly; }
+
+  /** 地域を退避し、確定後に作品の共有編集情報を更新する。@param id 地域ID @param doc 地域と編集中の間取り @param ids 間取りID @param sources 未展開間取りの保存元 @param leavingRegion ワールドへ戻るか @returns 完了 */
+  async stageRegion(id: string, doc: MapDocument, ids: ReadonlyMap<string, string>, sources: ReadonlyMap<string, PackageStore>, leavingRegion: boolean): Promise<void> {
+    if (!this.drafts) throw new Error('作品の作業領域がありません。');
+    await this.host.workHistory?.sync();
+    await this.drafts.stage(`region-${id}`, JSON.stringify(doc));
+    this.regionDrafts.set(id, { ids: new Map(ids), sources: new Map(sources) });
+    if (!leavingRegion) return;
+    this.draftPalettes = structuredClone(doc.palettes);
+    if (doc.workComments) {
+      this.host.state.commentData = structuredClone(doc.workComments.data);
+      this.host.state.scenarioLayers = structuredClone(doc.workComments.layers);
+    }
+    const region = this.host.state.regions.find(/** 編集した地域を探す。@param item 地域 @returns 対象ならtrue */ (item) => item.id === id);
+    if (region) region.name = doc.name;
+  }
+
+  /** 履歴が参照する未展開間取りの元データを保持する。@param regionId 地域ID @param sources 間取りの保存元 @returns なし */
+  rememberHistorySources(regionId: string, sources: ReadonlyMap<string, PackageStore>): void {
+    if (!this.host.workHistory) return;
+    const retained = this.historicalSources.get(regionId) ?? new Map<string, PackageStore>();
+    for (const [id, source] of sources) if (!retained.has(id)) retained.set(id, source);
+    this.historicalSources.set(regionId, retained);
+  }
+
+  /** 現在の保存元にない間取りを履歴から復元するときに使用する。@param regionId 地域ID @returns 元データの対応 */
+  historySources(regionId: string): ReadonlyMap<string, PackageStore> | undefined { return this.historicalSources.get(regionId); }
+
+  /** 現在の作品にもUndo・Redoにも不要な保存元を解放する。@param なし @returns なし */
+  pruneHistorySources(): void {
+    if (!this.host.workHistory) return;
+    const activeRegions = new Set(this.host.state.regions.map(/** 現在の地域IDを得る。@param region 地域 @returns ID */ region => region.id));
+    const candidates = new Set<string>();
+    for (const id of this.regionArchive.keys()) if (!activeRegions.has(id)) candidates.add(id);
+    for (const sources of this.historicalSources.values()) for (const id of sources.keys()) candidates.add(id);
+    const unused = this.host.workHistory.unreferenced(candidates);
+    for (const [regionId, sources] of this.historicalSources) {
+      for (const id of sources.keys()) if (unused.has(id)) sources.delete(id);
+      if (!sources.size) this.historicalSources.delete(regionId);
+    }
+    for (const id of this.regionArchive.keys()) if (unused.has(id)) {
+      this.regionArchive.delete(id);
+      this.host.validation.forget(id);
+      this.host.regionSummaries.delete(id);
+      const thumbnail = this.host.regionThumbnails.get(id);
+      if (thumbnail) URL.revokeObjectURL(thumbnail);
+      this.host.regionThumbnails.delete(id);
+      this.discardRegionDraft(id);
+    }
+  }
+
+  /** 作品へ反映済みまたは参照されなくなった地域の退避を消す。@param id 地域ID @returns なし */
+  private discardRegionDraft(id: string): void {
+    this.regionDrafts.delete(id);
+    this.drafts?.discard(`region-${id}`);
+    const alternate = this.paletteStageIds.get(id);
+    if (alternate) this.drafts?.discard(`region-${alternate}`);
+    this.paletteStageIds.delete(id);
+  }
+
+  /** 編集用の地域と参照先を取得する。@param id 地域ID @returns 退避した地域と参照先 */
+  async stagedRegion(id: string): Promise<{ document: MapDocument; ids: Map<string, string>; sources: Map<string, PackageStore> } | undefined> {
+    const references = this.regionDrafts.get(id);
+    if (!references || !this.drafts) return undefined;
+    return { ...references, document: await this.drafts.draftRegion(references.fileId ?? id) };
+  }
+
+  /** 地域の現在のモデルと未展開間取りの保存元を得る。@param id 地域ID @returns 地域の編集データ */
+  private async paletteRegion(id: string): Promise<{ document: MapDocument; ids: Map<string, string>; sources: Map<string, PackageStore> }> {
+    const draft = await this.stagedRegion(id);
+    if (draft) return draft;
+    const source = this.source?.floorplans.has(id) ? this.source : this.regionArchive.get(id);
+    if (!source) throw new Error('地域の保存元がありません。');
+    const loaded = await source.loadRegion(id), ids = packageFloorplanIds(loaded.store.region), sources = new Map<string, PackageStore>();
+    for (const planId of ids.values()) sources.set(planId, loaded.store);
+    return { document: loaded.document, ids, sources };
+  }
+
+  /** 対象となる未展開間取りだけを読み込む。@param doc 地域文書 @param sources 間取りの保存元 @param facilities 対象施設、省略時は全施設 @returns 完了 */
+  private async loadPalettePlans(doc: MapDocument, sources: ReadonlyMap<string, PackageStore>, facilities?: ReadonlySet<string>): Promise<void> {
+    for (const facility of doc.facilities) {
+      if (facility.floorplan || !facility.floorplanId || facilities && !facilities.has(facility.id)) continue;
+      const source = sources.get(facility.floorplanId);
+      if (!source) throw new Error('間取りの保存元がありません。');
+      facility.floorplan = await loadPackageFloorplan(doc, facility, source, true, 40);
+    }
+  }
+
+  /** 削除直前の使用箇所を現在の退避データも含めて記録する。@param regionId 編集中の地域 @param current 編集中の文書 @param sources 間取りの保存元 @param next 確定するパレット @returns 削除される色の使用箇所 */
+  async paletteRemovalReferences(regionId: string, current: MapDocument, sources: ReadonlyMap<string, PackageStore>, next: MapDocument['palettes']): Promise<PaletteReferenceChange[]> {
+    const removed = { map: new Set<string>(), floorplan: new Set<string>() };
+    for (const scope of ['map', 'floorplan'] as const) for (const color of current.palettes[scope]) {
+      if (!next[scope].some(/** 確定後にも色があるか調べる。@param entry 色 @returns 一致するか */ (entry) => entry.id === color.id)) removed[scope].add(color.id);
+    }
+    if (!removed.map.size && !removed.floorplan.size) return [];
+    const result: PaletteReferenceChange[] = [];
+    for (const { id } of this.host.state.regions) {
+      const active = id === regionId;
+      const region = active ? { document: structuredClone(current), sources } : await this.paletteRegion(id);
+      if (removed.floorplan.size) await this.loadPalettePlans(region.document, region.sources);
+      for (const { facilityId, key, item } of paletteTargets(region.document)) {
+        const scope = facilityId ? 'floorplan' : 'map';
+        if (item.paletteId && removed[scope].has(item.paletteId)) result.push({ regionId: id, facilityId, key, before: item.paletteId, after: next[scope][0].id });
+      }
+    }
+    return result;
+  }
+
+  /** 色参照を拾い直し、成功した地域をまとめて退避先に登録する。@param regionId 表示中の地域 @param current 復元候補 @param sources 間取りの保存元 @param changes 作品全体の色参照差分 @param side 復元する側 @returns 完了 */
+  async replayPaletteReferences(regionId: string, current: MapDocument, sources: ReadonlyMap<string, PackageStore>, changes: readonly PaletteReferenceChange[], side: 'before' | 'after'): Promise<void> {
+    const grouped = new Map<string, PaletteReferenceChange[]>();
+    for (const change of changes) {
+      const group = grouped.get(change.regionId) ?? [];
+      group.push(change);
+      grouped.set(change.regionId, group);
+    }
+    const pending = new Map<string, { fileId: string; ids: Map<string, string>; sources: Map<string, PackageStore> }>();
+    for (const [id, references] of grouped) {
+      const facilities = new Set<string>();
+      for (const change of references) if (change.facilityId) facilities.add(change.facilityId);
+      if (id === regionId) {
+        await this.loadPalettePlans(current, sources, facilities);
+        applyPaletteHistory(current, references, side);
+        continue;
+      }
+      const region = await this.paletteRegion(id);
+      for (const scope of ['map', 'floorplan'] as const) replacePalette(region.document, scope, current.palettes[scope], 40);
+      await this.loadPalettePlans(region.document, region.sources, facilities);
+      applyPaletteHistory(region.document, references, side);
+      const alternate = this.paletteStageIds.get(id) ?? crypto.randomUUID();
+      this.paletteStageIds.set(id, alternate);
+      const fileId = this.regionDrafts.get(id)?.fileId === alternate ? id : alternate;
+      await this.drafts!.stage(`region-${fileId}`, JSON.stringify(region.document));
+      pending.set(id, { fileId, ids: region.ids, sources: region.sources });
+    }
+    for (const [id, draft] of pending) this.regionDrafts.set(id, draft);
+    this.draftPalettes = structuredClone(current.palettes);
+  }
+
+  /** 地域名の上書き値を取得する。@param id 地域ID @returns 編集中の地域名 */
+  regionName(id: string): string | undefined {
+    return this.host.state.regions.find(/** 対象の地域を探す。@param region 地域 @returns 対象ならtrue */ (region) => region.id === id)?.name;
+  }
+
+  /** 編集中の共有パレットを地域に反映する。@param doc 地域モデル @returns なし */
+  applyDraftPalettes(doc: MapDocument): void {
+    if (this.draftPalettes) {
+      for (const scope of ['map', 'floorplan'] as const) replacePalette(doc, scope, this.draftPalettes[scope], 40);
+    }
+  }
+
+  /** 図面の更新前に有効なコメントだけでワールドの保存候補を作る。@param snapshot ワールドの編集状態 @returns 保存候補のワールド状態 */
+  snapshotBeforeDrafts(snapshot: WorldState): WorldState {
+    snapshot.commentData.comments = snapshot.commentData.comments.filter(/** 退避地域のコメントを図面と同じ段階で反映する。@param comment コメント @returns ワールドの段階で保存するならtrue */ (comment) => !comment.regionId || !this.regionDrafts.has(comment.regionId));
+    return snapshot;
+  }
+
+  /** 保存元に存在して確定後に消える共有色を調べる。@param base 保存元 @param next 確定する共有色 @returns スコープごとの削除ID */
+  private async removedPaletteIds(base: WorkPackage, next: MapDocument['palettes']): Promise<{ map: Set<string>; floorplan: Set<string> }> {
+    const original = await base.sharedPalettes(), removed = { map: new Set<string>(), floorplan: new Set<string>() };
+    for (const scope of ['map', 'floorplan'] as const) {
+      const ids = new Set(next[scope].map(/** 現在の色IDを取得する。@param color 色 @returns 色ID */ (color) => color.id));
+      for (const entry of original[scope]) if (!ids.has(entry.id)) removed[scope].add(entry.id);
+    }
+    return removed;
+  }
+
+  /** 退避地域を保存順に読み込み、最後に表示中の地域を渡す。@param base 保存候補 @param active 表示中の地域の更新 @returns 地域の更新一覧 */
+  private async *regionUpdates(base: WorkPackage, active?: WorkRegionUpdate): AsyncGenerator<WorkRegionUpdate> {
+    let comments = base.commentData.comments;
+    for (const id of this.regionDrafts.keys()) {
+      if (id === active?.id || !base.floorplans.has(id)) continue;
+      const draft = (await this.stagedRegion(id))!;
+      const doc = draft.document;
+      if (active) {
+        for (const scope of ['map', 'floorplan'] as const) replacePalette(doc, scope, active.doc.palettes[scope], 40);
+      } else this.applyDraftPalettes(doc);
+      doc.name = this.regionName(id) ?? doc.name;
+      const shared = active?.doc.workComments ?? { layers: this.host.state.scenarioLayers, data: this.host.state.commentData };
+      comments = comments.filter(/** 今回書き換える地域以外を残す。@param comment コメント @returns 残すならtrue */ (comment) => comment.regionId !== id);
+      comments.push(...shared.data.comments.filter(/** 今回書き換える地域のコメントを得る。@param comment コメント @returns 対象ならtrue */ (comment) => comment.regionId === id));
+      doc.workComments = { regionId: id, layers: shared.layers, data: { ...shared.data, comments } };
+      yield { id, doc, ids: draft.ids, sources: draft.sources, thumbnail: await regionThumbnail(doc) };
+    }
+    if (active) yield active;
+  }
+
+  /** 保存に成功した作品を基準にし、使用済みの未保存情報を整理する。@param source 保存した作品 @returns なし */
+  private acceptDrafts(source: WorkPackage): void {
+    for (const id of this.regionDrafts.keys()) if (source.floorplans.has(id)) {
+      this.regionArchive.set(id, source);
+      this.host.validation.verifiedPlans.set(id, [...(source.floorplans.get(id) ?? [])]);
+      this.host.validation.states.set(id, { status: 'ready' });
+      const url = this.host.regionThumbnails.get(id);
+      if (url) URL.revokeObjectURL(url);
+      this.host.regionThumbnails.delete(id); this.host.regionSummaries.delete(id);
+      void this.host.loadRegionSummary(id);
+    }
+    for (const id of source.floorplans.keys()) this.discardRegionDraft(id);
+    this.pruneHistorySources();
+    this.draftPalettes = undefined;
+    this.draftPresets = undefined;
+  }
+
+  /** 保存によって確定する地域削除を確認する。@param なし @returns 保存を続けるか */
+  private async confirmDeletedRegions(): Promise<boolean> {
+    if (!this.savedSnapshot) return true;
+    const saved = JSON.parse(this.savedSnapshot) as WorldState, current = new Set(this.host.state.regions.map(/** 地域IDを得る。@param region 地域 @returns ID */ region => region.id));
+    const deleted = saved.regions.filter(/** 削除された地域を得る。@param region 地域 @returns 削除されたか */ region => !current.has(region.id));
+    if (!deleted.length) return true;
+    const names = deleted.map(/** 削除対象の名称を得る。@param region 地域 @returns 地域名 */ region => this.host.regionSummaries.get(region.id)?.name ?? region.id);
+    return !!await this.host.dialog.open('地域の削除を保存', [], `次の地域と配下の間取り・コメントを作品から削除します。\n${names.join('\n')}`, undefined, '削除して保存');
+  }
+
+  /** 現在の作品の共有建具プリセットを返す。@param なし @returns 独立した一覧 */
+  fixturePresets(): PresetCollection { return structuredClone(this.draftPresets ?? this.source?.fixturePresets ?? defaultPresets()); }
+  /** 履歴から建具プリセットを復元して作業領域へ確定する。@param edit 履歴 @param direction 操作方向 @returns 完了 */
+  async applyPresetHistory(edit: WorkEdit, direction: HistoryDirection): Promise<void> {
+    const presets = restore(this.fixturePresets(), edit.delta, direction === 'undo' ? 'before' : 'after') as PresetCollection;
+    await this.drafts!.stage('shared', JSON.stringify(presets));
+    this.draftPresets = presets;
+  }
+
+  /** 編集中の作品へ共有プリセットを確定する。@param presets 確定する一覧 @returns 確定できたか */
+  async saveFixturePresets(presets: PresetCollection): Promise<boolean> {
+    if (this.usesDrafts()) {
+      const previous = this.fixturePresets();
+      await this.drafts!.stage('shared', JSON.stringify(presets));
+      this.host.workHistory?.record({ kind: 'presets' }, previous, presets);
+      this.draftPresets = structuredClone(presets);
+      this.host.notify('建具プリセットを更新しました。');
+      this.host.update();
+      return true;
+    }
+    return this.saveWithProgress(this.writeFixturePresets.bind(this, presets));
+  }
+  /** ディスクに保存する共有プリセットを作品へ反映する。@param presets 保存する一覧 @returns 保存成功か */
+  private async writeFixturePresets(presets: PresetCollection): Promise<boolean> {
+    const snapshot = this.host.stateWithViewport(), timestamp = new Date().toISOString();
+    const base = await WorkPackage.open(this.source ? await this.source.encodeWorld(snapshot, timestamp, this.regionArchive) : await encodeNewWork(snapshot, timestamp));
+    const blob = await base.replaceFixturePresets(presets), source = await WorkPackage.open(blob);
+    if (!await download(blob, `${snapshot.info.name}.smepkg`, 'save')) return false;
+    this.source = source; this.savedSnapshot = JSON.stringify(this.host.state); this.host.notify('作品を保存しました。'); return true;
+  }
+  /** 地域から作品全体を保存し、成功した保存元を引き継ぐ。@param id 地域ID @param doc 編集文書 @param ids 施設と間取りの対応 @param sources 間取りの保存元 @param mode 保存方法 @param presets 保存する共有建具プリセット @returns 保存後の作品と地域保存元、取消時はnull */
+  async saveRegion(id: string, doc: MapDocument, ids: ReadonlyMap<string, string>, sources: ReadonlyMap<string, PackageStore>, mode: 'save' | 'save-as', presets?: PresetCollection): Promise<{ work: WorkPackage; store: PackageStore } | null> {
+    if (!this.source || this.saving) return null;
+    if (!await this.confirmDeletedRegions()) return null;
+    this.saving = true;
+    try {
+      await this.host.workHistory?.sync();
+      const timestamp = new Date().toISOString(); let base = await WorkPackage.open(await this.source.encodeWorld(this.snapshotBeforeDrafts(this.host.stateWithViewport()), timestamp, this.regionArchive));
+      const removed = await this.removedPaletteIds(base, doc.palettes);
+      if (removed.map.size || removed.floorplan.size) base = await base.replaceSharedPalettes(doc.palettes, regionThumbnail);
+      const active = { id, doc, ids, sources, thumbnail: await regionThumbnail(doc) };
+      let blob = await base.encodeRegions(this.regionUpdates(base, active), timestamp, removed.floorplan);
+      const pendingPresets = presets ?? this.draftPresets;
+      if (pendingPresets) blob = await (await WorkPackage.open(blob)).replaceFixturePresets(pendingPresets);
+      const source = await WorkPackage.open(blob), store = await source.regionStore(id);
+      if (!await download(blob, `${this.host.state.info.name}.smepkg`, mode)) return null;
+      this.host.state.commentData = structuredClone(source.commentData); this.host.state.scenarioLayers = source.drawingBase().scenarioLayers;
+      this.source = source; this.acceptDrafts(source); this.regionArchive.set(id, source); const region = this.host.state.regions.find(/** 保存地域を探す。@param entry 地域 @returns 一致するか */ entry => entry.id === id); if (region) delete region.name; this.savedSnapshot = JSON.stringify(this.host.state); this.host.workHistory?.markSaved();
+      const url = this.host.regionThumbnails.get(id); if (url) URL.revokeObjectURL(url);
+      this.host.regionThumbnails.delete(id); this.host.regionSummaries.delete(id); void this.host.loadRegionSummary(id);
+      this.host.validation.verifiedPlans.set(id, [...(source.floorplans.get(id) ?? [])]); this.host.validation.states.set(id, { status: 'ready' });
+      return { work: source, store };
+    } finally { this.saving = false; }
+  }
+  /** 作品の全体を検証して保存する。@param mode 保存方法 @returns 保存できたか */
+  async save(mode: 'save' | 'save-as'): Promise<boolean> {
+    return this.saveWithProgress(this.writeWorld.bind(this, mode));
+  }
+  /** 削除を確認し、共通表示を使ってワールドの保存処理を実行する。@param save 保存処理 @returns 保存成功か */
+  private async saveWithProgress(save: () => Promise<boolean>): Promise<boolean> {
+    if (this.saving) return false;
+    this.saving = true;
+    this.host.syncCommands();
+    try {
+      if (!await this.confirmDeletedRegions()) return false;
+      this.host.cancelGesture();
+      this.host.brush.cancel();
+      return await this.host.withSaveProgress(save);
+    } finally {
+      this.saving = false;
+      this.host.syncCommands();
+    }
+  }
+  /** ワールドから作品全体をパッケージへ書き出す。@param mode 保存方法 @returns 保存成功か */
+  private async writeWorld(mode: 'save' | 'save-as'): Promise<boolean> {
+    await this.host.workHistory?.sync();
+    const snapshot = this.host.stateWithViewport(), timestamp = new Date().toISOString();
+    let blob = this.source ? await this.source.encodeWorld(this.snapshotBeforeDrafts(snapshot), timestamp, this.regionArchive) : await encodeNewWork(snapshot, timestamp);
+    let base = await WorkPackage.open(blob);
+    const removed = this.draftPalettes && await this.removedPaletteIds(base, this.draftPalettes);
+    const activeDraft = base.regions.some(/** 保存対象に退避地域があるか確認する。@param region 地域 @returns 退避済みならtrue */ (region) => this.regionDrafts.has(region.id));
+    if (this.draftPalettes && removed && (removed.map.size || removed.floorplan.size || !activeDraft)) base = await base.replaceSharedPalettes(this.draftPalettes, regionThumbnail);
+    blob = await base.encodeRegions(this.regionUpdates(base), timestamp, removed?.floorplan);
+    if (this.draftPresets) blob = await (await WorkPackage.open(blob)).replaceFixturePresets(this.draftPresets);
+    const source = await WorkPackage.open(blob);
+    if (!await download(blob, `${snapshot.info.name}.smepkg`, mode)) return false;
+    this.source = source; this.host.state.commentData = structuredClone(source.commentData); this.acceptDrafts(source); this.savedSnapshot = JSON.stringify(this.host.state); this.host.workHistory?.markSaved(); this.host.update(); this.host.notify('作品を保存しました。'); return true;
+  }
+  /** 作品を保存中か確認する。@param なし @returns 保存中ならtrue */
+  isSaving(): boolean { return this.saving; }
+  /** 最後に保存した状態との差分を調べる。@param なし @returns 未保存の変更があるか */
+  hasUnsavedChanges(): boolean { return !this.host.readOnly && (this.host.workHistory?.unsaved() ?? (this.savedSnapshot === null || this.savedSnapshot !== JSON.stringify(this.host.state))); }
+
+  /** 履歴の書き込みを止めてから編集用セッションを解放する。@param なし @returns 完了 */
+  async dispose(): Promise<void> {
+    await this.host.workHistory?.dispose();
+    await this.drafts?.dispose();
+  }
+
+  /** 退避中の地域があるか返す。@param なし @returns 退避地域があるか */
+  hasRegionDrafts(): boolean { return this.regionDrafts.size > 0; }
+}

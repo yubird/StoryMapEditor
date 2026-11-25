@@ -49,7 +49,7 @@ test('ブラシ境界の部分更新・地域倍率画像・間取り履歴後�
 /** 実際のブラシ操作の確定まで部分更新が維持されることを検証する。@param fixture 画面 @returns 完了 */
 async function brushApplication({page}: {page:Page}):Promise<void>{
   const doc=createDocument(64,64),facility=addFacility(doc,4,4),plan=createFloorplan(doc,facility,false);facility.id='brush';facility.floorplan=plan;plan.cols=48;plan.rows=32;plan.site=rectangle({x:0,y:0},{x:191,y:127});plan.entrances=[];
-  await page.goto('/');await page.locator('#file').setInputFiles({name:'brush.smepkg',mimeType:'application/x-smepkg',buffer:encodeFixture(JSON.stringify(doc))});await enterRegionFromWorld(page);await selectFacility(page,facility,doc.division);await enterFloorplan(page);await page.getByRole('button',{name:'土',exact:true}).click();
+  await page.goto('/');await page.locator('#file').setInputFiles({name:'brush.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(doc))});await enterRegionFromWorld(page);await selectFacility(page,facility,doc.division);await enterFloorplan(page);await page.getByRole('button',{name:'土',exact:true}).click();
   await page.evaluate(waitRaster); await page.evaluate(installCounter);
   try{
     for(const x of [15.875,16.125]){

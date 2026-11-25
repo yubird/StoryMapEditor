@@ -1,6 +1,6 @@
 import { test, expect, _electron, type ElectronApplication, type Page } from '@playwright/test';
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
-import { readdirSync, readFileSync } from 'node:fs';
+import { sampleWorkFiles } from '../../../helpers/world-editor.ts';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createPackageZip } from '../../../../src/features/persistence/package-zip.ts';
@@ -9,17 +9,15 @@ import { VIEW_MARGIN } from '../../../../src/features/canvas/viewport.ts';
 import { CANVAS_METRICS } from '../../../../src/features/canvas/metrics.ts';
 import { canvasPoint, enterFloorplan, selectFacility } from '../../../helpers/canvas.ts';
 
-/** 環境で指定した検証作品、またはv7.0サンプルのコピーを用意する。@param useConfigured 指定作品を使用するか @returns 一時ファイルのパスと作品 */
+/** 環境で指定した検証作品、またはv8.0サンプルのコピーを用意する。@param useConfigured 指定作品を使用するか @returns 一時ファイルのパスと作品 */
 async function testWork(useConfigured = true): Promise<{ path: string; work: WorkPackage }> {
   let bytes: Uint8Array;
   if (useConfigured && process.env.PHASE18_WORK) bytes = new Uint8Array(await readFile(process.env.PHASE18_WORK));
   else {
-    const root = new URL('../../../../formats/smepkg/v7.0/sample_smepkg/', import.meta.url), files = new Map<string, Uint8Array<ArrayBuffer>>();
-    /** サンプルを再帰して収集する。@param path 相対ディレクトリ @returns なし */
-    function visit(path: string): void { for (const item of readdirSync(new URL(path, root), { withFileTypes: true })) { const name = path + item.name; if (item.isDirectory()) visit(`${name}/`); else files.set(name, new Uint8Array(readFileSync(new URL(name, root)))); } }
-    visit(''); bytes = new Uint8Array(await (await createPackageZip(files)).arrayBuffer());
+    const { files } = await sampleWorkFiles();
+    bytes = new Uint8Array(await (await createPackageZip(files, true)).arrayBuffer());
   }
-  const path = join(await mkdtemp(join(tmpdir(), 'storymap-v7-check-')), 'work.smepkg'); await writeFile(path, bytes);
+  const path = join(await mkdtemp(join(tmpdir(), 'storymap-v8-check-')), 'work.smepkg'); await writeFile(path, bytes);
   return { path, work: await WorkPackage.open(new Blob([new Uint8Array(bytes)])) };
 }
 
@@ -105,7 +103,7 @@ async function desktopWorkflow(): Promise<void> {
   } finally { await application.evaluate(quitWithoutSaving); await application.close(); }
 }
 test.setTimeout(180000);
-test('v7.0作品を配布アプリで開いて建具設定と地域を表示する', desktopWorkflow);
+test('v8.0作品を配布アプリで開いて建具設定と地域を表示する', desktopWorkflow);
 
 /** 配布アプリで窓を追加し、通常クリックとShiftクリックで同種建具を複数選択する。@param なし @returns 完了 */
 async function desktopFixtureSelection(): Promise<void> {

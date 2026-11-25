@@ -43,7 +43,7 @@ export function installSaveStub(): void {
 
 /** 試験用作品パッケージを開き、保存結果の制御と地域画面への遷移を準備する。@param page 画面 @param doc 地域文書 @param enter 地域まで入るか @returns 完了 */
 export async function openPackage(page: Page, doc: MapDocument, enter = true): Promise<void> {
-  const bytes = encodeFixture(JSON.stringify(doc));
+  const bytes = await encodeFixture(JSON.stringify(doc));
   await page.goto('/'); await page.evaluate(installSaveStub);
   await page.locator('#file').setInputFiles({ name: 'test.smepkg', mimeType: 'application/x-smepkg', buffer: bytes });
   if (enter) await enterRegionFromWorld(page);

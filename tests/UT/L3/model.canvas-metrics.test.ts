@@ -2,6 +2,7 @@ import { snapObject } from '../../../src/features/placed-assets/object-snap.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CANVAS_METRICS, cellPixels, scaledPixels, gridPixels, pixelsToGrid, fontGridSize, wallMetrics, handleMetrics, handleHit, entranceMetrics, directionMetrics, canvasOrigin, canvasToGrid, canvasBufferSize, exportScale } from '../../../src/features/canvas/metrics.ts';
+import { canvasScrollAt } from '../../../src/features/canvas/viewport.ts';
 import { createDocument, addFacility } from '../../../src/features/map/document.ts';
 import { createFloorplan } from '../../../src/features/floorplan/document.ts';
 import { makeObject } from '../../../src/features/placed-assets/objects.ts';
@@ -21,6 +22,22 @@ function coordinateInvariant(): void {
   assert.deepEqual(canvasBufferSize(800, 600, NaN), { width: 800, height: 600, ratio: 1 });
 }
 test('座標・文字高は0.2〜300%・4分割・DPR1〜3で図面上の値を維持', coordinateInvariant);
+
+test('ズーム時に画面中央またはポインターの図面座標を維持する', /** スクロール済みの図面で拡大・縮小後の座標を照合する。@param なし @returns なし */ () => {
+  const scroll = { x: 613, y: 579 };
+  for (const anchor of [{ x: 400, y: 300 }, { x: 137.5, y: 221.25 }]) {
+    for (const [oldScale, newScale] of [[16, 20], [32, 25.6], [96, 32]]) {
+      const point = canvasToGrid(anchor, scroll, oldScale, 1);
+      const next = canvasScrollAt(point, anchor, newScale);
+      for (const division of [1, 4]) {
+        const before = canvasToGrid(anchor, scroll, oldScale, division);
+        const after = canvasToGrid(anchor, next, newScale, division);
+        assert.ok(Math.abs(after.x - before.x) < 1e-9);
+        assert.ok(Math.abs(after.y - before.y) < 1e-9);
+      }
+    }
+  }
+});
 
 /** 壁の全幅がクリック可能で、吸着による表面補正が選択倍率に依存しない。@param なし @returns なし */
 function wallInvariant(): void {

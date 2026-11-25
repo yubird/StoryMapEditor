@@ -28,7 +28,7 @@ async function nativePalette(): Promise<void> {
   const application = await _electron.launch({ executablePath: 'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor', env: environment });
   try {
     const page = await application.firstWindow();
-    await page.locator('#file').setInputFiles({ name: 'palette.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(createDocument())) }); await enterRegionFromWorld(page);
+    await page.locator('#file').setInputFiles({ name: 'palette.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(createDocument())) }); await enterRegionFromWorld(page);
     expect(await application.evaluate(/** 編集メニューに廃止した項目がないことを調べる。@param electron Electron API @returns 存在するか */ ({ Menu }) => !!Menu.getApplicationMenu()?.getMenuItemById('palette'))).toBe(false);
     await page.locator('.extension-panel-rail').getByRole('button', { name: 'カラーパレット', exact: true }).click(); await expect(page.getByRole('dialog').getByRole('heading')).toHaveText('カラーパレット — 地域');
     await expect(page.getByRole('dialog').locator('.palette-row')).toHaveCount(1);
@@ -54,7 +54,7 @@ test('共有色の削除は作品への明示保存で反映する', /** 作業�
   const doc = packageFixture(), facility = doc.facilities[0];
   doc.palettes.map.push({ id: 'used', name: '使用色', color: '#123456' });
   facility.paletteId = 'used'; facility.fillColor = '#123456';
-  const original = Buffer.from(encodeFixture(JSON.stringify(doc)));
+  const original = Buffer.from(await encodeFixture(JSON.stringify(doc)));
   await writeFile(path, original);
   const env: Record<string, string> = {};
   for (const [key, value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
@@ -83,7 +83,7 @@ test('共有色の削除は作品への明示保存で反映する', /** 作業�
 
 test('共有の間取り色を削除して保存しても他地域の参照をUndoで戻せる', /** 複数地域と未展開間取りの共有色を保存往復で確認する。@param なし @returns 完了 */ async () => {
   const directory = await mkdtemp(join(tmpdir(), 'smepkg-palette-history-')), path = join(directory, 'work.smepkg');
-  const doc = packageFixture(), work = await WorkPackage.open(new Blob([new Uint8Array(encodeFixture(JSON.stringify(doc)))]));
+  const doc = packageFixture(), work = await WorkPackage.open(new Blob([new Uint8Array(await encodeFixture(JSON.stringify(doc)))]));
   const firstId = work.regions[0].id, secondId = crypto.randomUUID(), world = work.drawingBase();
   world.regions.push({ id: secondId, position: { X: 4, Y: 4, SX: 0, SY: 0 } });
   doc.name = '第二地域';
@@ -195,7 +195,7 @@ test('共有の間取り色を削除して保存しても他地域の参照をUn
 test('未保存の共有色をワールドで参照でき、プリセットUndo失敗時は地域に残る', /** 保存前の共有設定と失敗後の画面維持を確認する。@param なし @returns 完了 */ async () => {
   const directory = await mkdtemp(join(tmpdir(), 'storymap-phase19-audit-'));
   const path = join(directory, 'test.smepkg');
-  await writeFile(path, encodeFixture(JSON.stringify(packageFixture())));
+  await writeFile(path, await encodeFixture(JSON.stringify(packageFixture())));
   const env: Record<string, string> = { TMPDIR: directory };
   for (const [name, value] of Object.entries(process.env)) if (name !== 'TMPDIR' && name !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[name] = value;
   const app = await _electron.launch({ executablePath: 'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor', env });

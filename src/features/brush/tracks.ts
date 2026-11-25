@@ -21,11 +21,11 @@ function footprint(facility: Facility, n: number): CellKey[] {
 /** 駅の配置が施設・マップ範囲の条件を満たすか検証する。@param doc マップ @param station 検証対象 @returns 問題があれば説明 */
 export function stationError(doc: Landscape, station: Facility): string | undefined {
   if (station.kind !== 'station') return stationTrackError(doc, station);
-  const origin = position(station.origin, doc.division); if (origin.x < 0 || origin.y < 0 || origin.x >= doc.cols * doc.division || origin.y >= doc.rows * doc.division) return '駅の原点が描画範囲外に出るため、操作を取り消しました。';
+  const origin = position(station.origin, doc.division); if (outside(doc, origin.x, origin.y)) return '駅の原点が描画範囲外に出るため、操作を取り消しました。';
   const cells = footprint(station, doc.division), occupied = new Set(cells);
   for (const value of cells) {
     const p = cell(value);
-    if (p.x < 0 || p.y < 0 || p.x >= doc.cols * doc.division || p.y >= doc.rows * doc.division) return '駅がマップの範囲外に出るため、操作を取り消しました。';
+    if (outside(doc, p.x, p.y)) return '駅がマップの範囲外に出るため、操作を取り消しました。';
   }
   for (const other of doc.facilities) {
     if (other.id === station.id) continue;
@@ -38,6 +38,42 @@ export function stationError(doc: Landscape, station: Facility): string | undefi
 export function stationsError(doc: Landscape): string | undefined {
   for (const facility of doc.facilities) { const error = stationError(doc, facility); if (error) return error; }
   return undefined;
+}
+
+/** 軌道検証済みの図面で、駅の範囲と施設・駅の重なりを確認する。@param doc 軌道検証済みの図面 @returns 最初の配置エラー */
+export function stationOccupancyError(doc: Landscape): string | undefined {
+  const stations = doc.facilities.filter(/** 駅だけを抽出する。@param facility 配置物 @returns 駅か */ facility => facility.kind === 'station');
+  if (!stations.length) return undefined;
+  const owners = new Map<CellKey, string | null>();
+  for (const station of stations) for (const at of footprint(station, doc.division)) {
+    const owner = owners.get(at);
+    if (owner === undefined) owners.set(at, station.id);
+    else if (owner !== station.id) owners.set(at, null);
+  }
+  for (const facility of doc.facilities) {
+    if (facility.kind === 'station') continue;
+    for (const at of footprint(facility, doc.division)) {
+      const owner = owners.get(at);
+      if (typeof owner === 'string' && owner !== facility.id) owners.set(at, null);
+    }
+  }
+  for (const station of stations) {
+    const origin = position(station.origin, doc.division);
+    if (outside(doc, origin.x, origin.y)) return '駅の原点が描画範囲外に出るため、操作を取り消しました。';
+    let overlaps = false;
+    for (const value of station.cells) {
+      const offset = cell(value), x = origin.x + offset.x, y = origin.y + offset.y;
+      if (outside(doc, x, y)) return '駅がマップの範囲外に出るため、操作を取り消しました。';
+      if (owners.get(key(x, y)) === null) overlaps = true;
+    }
+    if (overlaps) return '駅が他の施設と重なるため、操作を取り消しました。';
+  }
+  return undefined;
+}
+
+/** 分割セルが編集面の外にあるか調べる。@param doc 編集面 @param x 横座標 @param y 縦座標 @returns 範囲外か */
+function outside(doc: Landscape, x: number, y: number): boolean {
+  return x < 0 || y < 0 || x >= doc.cols * doc.division || y >= doc.rows * doc.division;
 }
 
 /** 配置変更が既存の駅にも矛盾を生まないか検証する。@param doc マップ @param candidate 変更後の施設 @returns 配置エラー */

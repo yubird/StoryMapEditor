@@ -10,11 +10,11 @@ import type { MapDocument } from '../../../../src/models/map.ts';
 /** セル中央をクリックする。@param page 画面 @param x 分割列 @param y 分割行 @param shift 選択するか @returns 完了 */
 async function click(page: Page, x: number, y: number, shift = false): Promise<void> { const p = await canvasPoint(page, { x: (x + .5) / 4, y: (y + .5) / 4 }); await page.locator('#map-canvas').click({ position: p, modifiers: shift ? ['Shift'] : [] }); }
 /** 保存結果を編集モデルへ戻す。@param page 画面 @returns 文書 */
-async function saved(page: Page): Promise<MapDocument> { return test.step('軌道データを保存して取得', /** 保存結果を待つ。@param なし @returns 文書 */ async () => { const waiting = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const download = await waiting; return JSON.parse(decodeFixture(await readFile((await download.path())!)).toString()); }); }
+async function saved(page: Page): Promise<MapDocument> { return test.step('軌道データを保存して取得', /** 保存結果を待つ。@param なし @returns 文書 */ async () => { const waiting = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const download = await waiting; return JSON.parse((await decodeFixture(await readFile((await download.path())!))).toString()); }); }
 /** 地域・間取りで共通の連続描画・分岐・伸縮・削除・再読込を確認する。@param page 画面 @param mode 編集モード @returns 完了 */
 async function workflow(page: Page, mode: 'map' | 'plan'): Promise<void> {
   const doc = createDocument(32, 32), facility = addFacility(doc, 1, 1); facility.floorplan = createFloorplan(doc, facility, false);
-  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'tracks.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page);
+  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'tracks.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page);
   if (mode === 'plan') { await selectFacility(page, facility); await enterFloorplan(page); await page.locator('#stage').evaluate(/** 左上へ表示する。@param stage 領域 @returns なし */ (stage, margin) => stage.scrollTo(margin, margin), VIEW_MARGIN); }
   await page.getByRole('button', { name: '軌道を描く', exact: true }).click();
   await click(page, 12, 12); await click(page, 12, 12); await expect(page.locator('#toast')).toContainText('別の分割セル');
@@ -30,7 +30,7 @@ async function workflow(page: Page, mode: 'map' | 'plan'): Promise<void> {
   await click(page, 24, 12, true); await page.keyboard.press('Delete'); await page.getByRole('button', { name: '戻す', exact: true }).click();
   result = await saved(page); surface = mode === 'map' ? result : result.facilities[0].floorplan!; expect(surface.trackLines).toHaveLength(4);
   await page.screenshot({ path: `test-results/track-lines-${mode}.png` });
-  await page.locator('#file').setInputFiles({ name: 'roundtrip.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(result)) }); await enterRegionFromWorld(page);
+  await page.locator('#file').setInputFiles({ name: 'roundtrip.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(result)) }); await enterRegionFromWorld(page);
   const restored = await saved(page); expect(restored.trackLines).toEqual(result.trackLines); expect(restored.facilities[0].floorplan!.trackLines).toEqual(result.facilities[0].floorplan!.trackLines);
 }
 test('地域で軌道を連続描画・分岐・伸縮・削除Undo・保存往復', /** 地域の操作を検証する。@param fixture 画面 @returns 完了 */ async ({ page }) => workflow(page, 'map'));
@@ -40,7 +40,7 @@ test('間取りで軌道を連続描画・分岐・伸縮・削除Undo・保存�
 async function stationConnection(page: Page, mode: 'map' | 'plan'): Promise<void> {
   const doc = createDocument(32, 32), facility = addFacility(doc, 1, 1); facility.floorplan = createFloorplan(doc, facility, false);
   const plan = facility.floorplan, station = mode === 'map' ? addFacility(doc, 8, 8, 'station') : addFacility({ ...plan, facilities: plan.stations }, 8, 8, 'station', 'floorplan');
-  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'station.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page);
+  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'station.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page);
   if (mode === 'plan') { await selectFacility(page, facility); await enterFloorplan(page); await page.locator('#stage').evaluate(/** 左上を表示する。@param stage 領域 @returns なし */ (stage, margin) => stage.scrollTo(margin, margin), VIEW_MARGIN); }
   await page.getByRole('button', { name: '軌道を描く', exact: true }).click(); await click(page, 20, 33);
   const edge = await canvasPoint(page, { x: 32 / 4, y: 33.5 / 4 }); await page.locator('#map-canvas').click({ position: edge }); await page.keyboard.press('Enter');
@@ -55,11 +55,11 @@ test('間取りの駅外周へ接続し駅削除で接続を解除する', /** �
 /** 地域の施設へ接続し、保存・再読込で参照を保持する。@param fixture 画面 @returns 完了 */
 async function facilityConnection({ page }: { page: Page }): Promise<void> {
   const doc = createDocument(32, 32), facility = addFacility(doc, 8, 8);
-  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'facility.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page);
+  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'facility.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page);
   await page.getByRole('button', { name: '軌道を描く', exact: true }).click(); await click(page, 20, 33);
   const edge = await canvasPoint(page, { x: 32 / 4, y: 33.5 / 4 }); await page.locator('#map-canvas').click({ position: edge }); await page.keyboard.press('Enter');
   const result = await saved(page); expect(result.trackLines![0].endConnection).toEqual({ facilityId: facility.id });
-  await page.locator('#file').setInputFiles({ name: 'facility-roundtrip.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(result)) }); await enterRegionFromWorld(page);
+  await page.locator('#file').setInputFiles({ name: 'facility-roundtrip.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(result)) }); await enterRegionFromWorld(page);
   expect((await saved(page)).trackLines).toEqual(result.trackLines);
 }
 test('地域の施設外周へ軌道を接続し保存・再読込する', facilityConnection);
@@ -70,7 +70,7 @@ async function placeAndPaintNearTracks({ page }: { page: Page }): Promise<void> 
   addFacility(doc, 11, 8, 'station');
   doc.trackLines = [{ id: 'approach', start: { X: 5, Y: 8, SX: 0, SY: 1 }, end: { X: 7, Y: 8, SX: 3, SY: 1 } }];
   await page.goto('/');
-  await page.locator('#file').setInputFiles({ name: 'placement.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(doc)) });
+  await page.locator('#file').setInputFiles({ name: 'placement.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) });
   await enterRegionFromWorld(page);
 
   const undo = page.getByRole('button', { name: '戻す', exact: true });
@@ -108,7 +108,7 @@ test('地域の新規施設は駅・軌道への重なりを拒否し、地形�
 /** Enterの一括確定と右クリック・Escapeによる作成中の全区間取消を確認する。@param page 画面 @param mode モード @returns 完了 */
 async function rightClickCancel(page: Page, mode: 'map' | 'plan'): Promise<void> {
   const doc = createDocument(32, 32), facility = addFacility(doc, 1, 1); facility.floorplan = createFloorplan(doc, facility, false);
-  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'cancel.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page);
+  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'cancel.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page);
   if (mode === 'plan') { await selectFacility(page, facility); await enterFloorplan(page); await page.locator('#stage').evaluate(/** 左上を表示する。@param stage 領域 @returns なし */ (stage, margin) => stage.scrollTo(margin, margin), VIEW_MARGIN); }
   const tool = page.getByRole('button', { name: '軌道を描く', exact: true }); await tool.click();
   await click(page, 12, 12); await cancelAt(20, 20);
@@ -129,7 +129,7 @@ test('間取りの軌道をEnterで一括確定し右クリック・Escapeで作
 async function stationRestrictions(page: Page, mode: 'map' | 'plan'): Promise<void> {
   const doc = createDocument(32, 32), facility = addFacility(doc, 1, 1); facility.floorplan = createFloorplan(doc, facility, false);
   const plan = facility.floorplan, station = mode === 'map' ? addFacility(doc, 8, 8, 'station') : addFacility({ ...plan, facilities: plan.stations }, 8, 8, 'station', 'floorplan');
-  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'station-limits.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page);
+  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'station-limits.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page);
   if (mode === 'plan') { await selectFacility(page, facility); await enterFloorplan(page); await page.locator('#stage').evaluate(/** 左上を表示する。@param stage 領域 @param margin 余白 @returns なし */ (stage, margin) => stage.scrollTo(margin, margin), VIEW_MARGIN); }
   await page.getByRole('button', { name: '軌道を描く', exact: true }).click();
   for (const [start, end] of [[[20, 33], [34, 33]], [[20, 33], [40, 33]], [[34, 33], [20, 33]]] as const) {
@@ -152,7 +152,7 @@ test('間取りの駅内部への軌道作成・貫通・伸縮と駅の重ね�
 async function movedStationDisconnect(page: Page, mode: 'map' | 'plan'): Promise<void> {
   const doc = createDocument(32, 32), facility = addFacility(doc, 1, 1); facility.floorplan = createFloorplan(doc, facility, false);
   const plan = facility.floorplan, station = mode === 'map' ? addFacility(doc, 8, 8, 'station') : addFacility({ ...plan, facilities: plan.stations }, 8, 8, 'station', 'floorplan');
-  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'station-move.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page);
+  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'station-move.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page);
   if (mode === 'plan') { await selectFacility(page, facility); await enterFloorplan(page); await page.locator('#stage').evaluate(/** 左上を表示する。@param stage 領域 @param margin 余白 @returns なし */ (stage, margin) => stage.scrollTo(margin, margin), VIEW_MARGIN); }
   await page.getByRole('button', { name: '軌道を描く', exact: true }).click(); await click(page, 20, 33); await click(page, 31, 33); await page.keyboard.press('Enter');
   let result = await saved(page), surface = mode === 'map' ? result : result.facilities[0].floorplan!;
@@ -174,7 +174,7 @@ async function stationApproach(page: Page, mode: 'map' | 'plan', operation: 'mov
   const plan = facility.floorplan, station = mode === 'map' ? addFacility(doc, operation === 'move' ? 9 : 8, 8, 'station') : addFacility({ ...plan, facilities: plan.stations }, operation === 'move' ? 9 : 8, 8, 'station', 'floorplan');
   if (operation === 'shape') { station.origin.SX = 1; station.label.SX += 1; }
   const surface = mode === 'map' ? doc : plan; surface.trackLines = [{ id: 'approach', start: { X: 5, Y: 8, SX: 0, SY: 1 }, end: { X: 7, Y: 8, SX: 3, SY: 1 } }];
-  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'approach.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page);
+  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'approach.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page);
   if (mode === 'plan') { await selectFacility(page, facility); await enterFloorplan(page); await page.locator('#stage').evaluate(/** 左上を表示する。@param stage 領域 @param margin 余白 @returns なし */ (stage, margin) => stage.scrollTo(margin, margin), VIEW_MARGIN); }
   await page.getByRole('button', { name: '選択', exact: true }).click();
   if (operation === 'move') await drag(38.5, 32.5, 34.5, 32.5);

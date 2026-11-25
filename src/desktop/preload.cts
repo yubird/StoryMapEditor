@@ -37,6 +37,10 @@ const workspace = {
   read(id: string, key: string): Promise<{ generation: number; content: string } | null> { return ipcRenderer.invoke('workspace-read', id, key); },
   /** 作業データを確定する。@param id セッションID @param key 論理キー @param expected 確定前の世代 @param content 作業データ @returns 確定後の世代 */
   write(id: string, key: string, expected: number, content: string): Promise<number> { return ipcRenderer.invoke('workspace-write', id, key, expected, content); },
+  /** 検証済みの編集項目とタイルを確定する。@param id セッションID @param key 論理キー @param content 編集項目 @param files タイルと目録 @returns 完了 */
+  writePrepared(id: string, key: string, content: string, files: [string, Uint8Array][]): Promise<void> { return ipcRenderer.invoke('workspace-write-prepared', id, key, content, files); },
+  /** 確定した編集項目とタイルを取得する。@param id セッションID @param key 論理キー @returns 検証済みの一組 */
+  readPrepared(id: string, key: string): Promise<{ content: string; files: [string, Uint8Array][] }> { return ipcRenderer.invoke('workspace-read-prepared', id, key); },
   /** 不要な作業ファイルを削除する。@param id セッションID @param key 論理キー @returns 完了 */
   discard(id: string, key: string): Promise<void> { return ipcRenderer.invoke('workspace-discard', id, key); },
   /** 作業セッションを破棄する。@param id セッションID @returns 完了 */

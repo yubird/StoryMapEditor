@@ -1,6 +1,6 @@
 import type { Bounds, CellKey } from '../../models/map.ts';
 import type { Floorplan, PlanWall } from './model.ts';
-import { allFloors, floorAt, floorNumber } from './floors.ts';
+import { allFloors, floorAt } from './floors.ts';
 import { position, key, bounds } from '../../utils/grid.ts';
 import { shapeBounds } from '../placed-assets/shape-bounds.ts';
 import { objectBounds, objectPlacementError } from '../placed-assets/objects.ts';

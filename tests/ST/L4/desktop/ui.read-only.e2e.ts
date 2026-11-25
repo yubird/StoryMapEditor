@@ -24,7 +24,7 @@ async function expectCommandTooltip(page: Page, button: Locator, command: string
 
 test('製品版の作品読込状態と閲覧専用ワールドのフロート表示', /** ネイティブの通常・閲覧専用読込を確認する。@param なし @returns 完了 */ async () => {
   const env: Record<string, string> = {}; for (const [key, value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
-  const directory = await mkdtemp(join(tmpdir(), 'storymap-view-layout-')), path = join(directory, 'work.smepkg'), initial = await WorkPackage.open(new Blob([new Uint8Array(encodeFixture(JSON.stringify(createDocument())))])), files = await initial.copyFiles();
+  const directory = await mkdtemp(join(tmpdir(), 'storymap-view-layout-')), path = join(directory, 'work.smepkg'), initial = await WorkPackage.open(new Blob([new Uint8Array(await encodeFixture(JSON.stringify(createDocument())))])), files = await initial.copyFiles();
   const regionName = (await initial.regionSummary(initial.regions[0].id)).name;
   const world = JSON.parse(new TextDecoder().decode(files.get('world.json'))); world.drawingData.regionPoints[0].position = { X: 20, Y: 20, SX: 0, SY: 0 }; files.set('world.json', new TextEncoder().encode(JSON.stringify(world))); await writeFile(path, new Uint8Array(await (await createPackageZip(files)).arrayBuffer()));
   const nextPath = join(directory, 'next.smepkg'); world.worldInfo.name = '次の作品'; files.set('world.json', new TextEncoder().encode(JSON.stringify(world))); await writeFile(nextPath, new Uint8Array(await (await createPackageZip(files)).arrayBuffer()));
@@ -59,11 +59,11 @@ async function readOnlyWindow():Promise<void>{
  const application=await _electron.launch({executablePath:'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor',env});
  try{
   const editor=await application.firstWindow(),doc=createDocument(32,32),facility=addFacility(doc,4,4);facility.floorplan=createFloorplan(doc,facility,false);facility.floorplan.entrances=[];addFacility(doc,10,10);for(let x=24;x<=36;x++)doc.paint[`${x},24`]='road';
-  await editor.locator('#file').setInputFiles({name:'editor.smepkg',mimeType:'application/x-smepkg',buffer:encodeFixture(JSON.stringify(doc))});await expect(editor.locator('#status')).toContainText('読み込みました');await enterRegionFromWorld(editor);
+  await editor.locator('#file').setInputFiles({name:'editor.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(doc))});await expect(editor.locator('#status')).toContainText('読み込みました');await enterRegionFromWorld(editor);
   const waiting=application.waitForEvent('window');await application.evaluate(invokeMenu,'new-viewer');const viewer=await waiting;await viewer.waitForLoadState('domcontentloaded');await expect(viewer.locator('body')).toHaveClass(/read-only/);
   const workspace=(await viewer.locator('.workspace').boundingBox())!,empty=(await viewer.locator('#empty-map').boundingBox())!,heading=(await viewer.locator('#empty-map h2').boundingBox())!,openButton=(await viewer.locator('#empty-map [data-action=open]').boundingBox())!;
   expect(Math.abs(empty.x-workspace.x)).toBeLessThanOrEqual(1);expect(Math.abs(empty.width-workspace.width)).toBeLessThanOrEqual(1);expect(Math.abs(heading.x+heading.width/2-(workspace.x+workspace.width/2))).toBeLessThanOrEqual(1);expect(Math.abs(openButton.x+openButton.width/2-(workspace.x+workspace.width/2))).toBeLessThanOrEqual(1);
-  await viewer.locator('#file').setInputFiles({name:'viewer.smepkg',mimeType:'application/x-smepkg',buffer:encodeFixture(JSON.stringify(doc))});await expect(viewer.locator('#status')).toContainText('読み込みました');await enterRegionFromWorld(viewer,true);
+  await viewer.locator('#file').setInputFiles({name:'viewer.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(doc))});await expect(viewer.locator('#status')).toContainText('読み込みました');await enterRegionFromWorld(viewer,true);
   const palette=(await viewer.locator('.workspace > .sidebar:not(.inspector)').boundingBox())!,viewCanvas=(await viewer.locator('#map-canvas').boundingBox())!;expect(palette.x).toBeGreaterThanOrEqual(viewCanvas.x+CANVAS_METRICS.rulerPx);expect(palette.y).toBeGreaterThanOrEqual(viewCanvas.y+CANVAS_METRICS.rulerPx);
   await expect(viewer.getByRole('button',{name:'選択',exact:true})).toBeVisible();await expect(viewer.getByRole('button',{name:'計測',exact:true})).toBeVisible();await expect(viewer.getByRole('button',{name:'ルート探索',exact:true})).toBeVisible();await expect(viewer.getByRole('button',{name:'消しゴム',exact:true})).toBeHidden();
   await expect.poll(async()=>application.evaluate(viewerMenu)).toMatchObject({new:false,open:true,save:false,'save-as':false,undo:false,redo:false,copy:false,paste:false,cut:false,'select-all':false});
@@ -83,14 +83,14 @@ async function readOnlyWindow():Promise<void>{
 test('閲覧専用ウィンドウは独立して開き編集操作を禁止する',readOnlyWindow);
 
 /** 指定した操作でファイル選択を開き、テスト用パッケージを渡す。@param page 画面 @param target 操作ボタン @param doc 文書 @returns 完了 */
-async function chooseDocument(application:ElectronApplication,target:import('@playwright/test').Locator,doc:import('../../../../src/models/map.ts').MapDocument):Promise<void>{const directory=await mkdtemp(join(tmpdir(),'storymap-choose-')),path=join(directory,'mode.smepkg');await writeFile(path,encodeFixture(JSON.stringify(doc)));await application.evaluate(approveOpen,path);await target.click();}
+async function chooseDocument(application:ElectronApplication,target:import('@playwright/test').Locator,doc:import('../../../../src/models/map.ts').MapDocument):Promise<void>{const directory=await mkdtemp(join(tmpdir(),'storymap-choose-')),path=join(directory,'mode.smepkg');await writeFile(path,await encodeFixture(JSON.stringify(doc)));await application.evaluate(approveOpen,path);await target.click();}
 
 /** 親ウィンドウで閲覧・編集を切り替え、取消や未保存編集を保護する。@param なし @returns 完了 */
 async function mainReadOnlyWorkflow():Promise<void>{
  const env:Record<string,string>={};for(const [key,value] of Object.entries(process.env))if(key!=='ELECTRON_RUN_AS_NODE'&&value!==undefined)env[key]=value;
  const application=await _electron.launch({executablePath:'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor',env});
  try{
-  const page=await application.firstWindow(),doc=createDocument(32,32);doc.name='閲覧用';const empty=page.locator('#empty-map'),directory=await mkdtemp(join(tmpdir(),'storymap-open-')),validPath=join(directory,'mode.smepkg'),invalidPath=join(directory,'broken.smepkg');await writeFile(validPath,encodeFixture(JSON.stringify(doc)));await writeFile(invalidPath,'invalid');
+  const page=await application.firstWindow(),doc=createDocument(32,32);doc.name='閲覧用';const empty=page.locator('#empty-map'),directory=await mkdtemp(join(tmpdir(),'storymap-open-')),validPath=join(directory,'mode.smepkg'),invalidPath=join(directory,'broken.smepkg');await writeFile(validPath,await encodeFixture(JSON.stringify(doc)));await writeFile(invalidPath,'invalid');
   for(const name of ['新規作成','作品を開く','作品を閲覧専用で開く'])await expect(empty.getByRole('button',{name,exact:true})).toBeVisible();
   await expect(empty.getByRole('button',{name:'作品を開く',exact:true})).toBeEnabled();
   for(const id of ['new','open','open-readonly'])await expect(page.locator(`.header-actions [data-action="${id}"]`)).toBeVisible();
@@ -119,7 +119,7 @@ async function nativeReloadWorkflow(): Promise<void> {
     const directory = await mkdtemp(join(tmpdir(), 'storymap-reload-')), path = join(directory, 'source.smepkg');
     const doc = createDocument(64, 64); doc.name = '再読み込み前'; const facility = addFacility(doc, 4, 4); facility.name = '閲覧施設';
     facility.floorplan = createFloorplan(doc, facility, false); facility.floorplan.entrances = []; facility.floorplan.upperFloors = [emptyFloor(facility.floorplan, 2)];
-    await writeFile(path, encodeFixture(JSON.stringify(doc)));
+    await writeFile(path, await encodeFixture(JSON.stringify(doc)));
     const editor = await application.firstWindow();
     await expect(editor.locator('#empty-map')).toBeVisible(); await focusPage(application, editor);
     await application.evaluate(approveOpen, path); await application.evaluate(invokeMenu, 'open'); await enterRegionFromWorld(editor); await expect(editor.locator('#map-name')).toContainText(doc.name);
@@ -140,24 +140,24 @@ async function nativeReloadWorkflow(): Promise<void> {
     await viewer.locator('[data-action=plan-level-2]').click(); await expect(viewer.locator('#map-name')).toContainText('2階');
     await expect(viewer.locator('#status')).toHaveText('作品を再読み込みしました。');
     await viewer.getByRole('button', { name: '拡大', exact: true }).click(); const planViewport = await viewport();
-    saved.name = '再読み込み後'; saved.facilities[0].name = '更新施設'; await writeFile(path, encodeFixture(JSON.stringify(saved)));
+    saved.name = '再読み込み後'; saved.facilities[0].name = '更新施設'; await writeFile(path, await encodeFixture(JSON.stringify(saved)));
     await application.evaluate(invokeMenu, 'reload'); await expect(viewer.locator('#map-name')).toContainText('再読み込み後 > 更新施設 > 2階'); expect(await viewport()).toEqual(planViewport); await expect(reload).toBeEnabled();
     await writeFile(path, 'invalid'); await reload.click(); await expect(viewer.locator('#toast')).toContainText('不正'); await expect(reload).toBeEnabled(); await expect(viewer.locator('#map-name')).toContainText('更新施設 > 2階'); expect(await viewport()).toEqual(planViewport);
     await expect(viewer.locator('#status')).toContainText('不正');
-    saved.name = '不正間取りの地域'; saved.facilities[0].floorplan!.rows = 1; await writeFile(path, encodeFixture(JSON.stringify(saved))); await reload.click(); await expect(viewer.locator('#loading-dialog')).toBeHidden(); await expect(viewer.locator('#map-name')).toContainText('再読み込み後'); await expect(viewer.locator('#map-canvas')).toBeVisible(); await expect(reload).toBeEnabled(); expect(await viewport()).toEqual(planViewport); await expect(viewer.locator('#toast')).toBeVisible();
-    saved.facilities[0].floorplan!.rows = facility.floorplan.rows; saved.name = '階を削除後'; saved.facilities[0].floorplan!.upperFloors = []; await writeFile(path, encodeFixture(JSON.stringify(saved))); await reload.click(); await expect(viewer.locator('#map-name')).toContainText('階を削除後 > 更新施設 > 1階');
+    saved.name = '不正間取りの地域'; saved.facilities[0].floorplan!.rows = 1; await writeFile(path, await encodeFixture(JSON.stringify(saved))); await reload.click(); await expect(viewer.locator('#loading-dialog')).toBeHidden(); await expect(viewer.locator('#map-name')).toContainText('再読み込み後'); await expect(viewer.locator('#map-canvas')).toBeVisible(); await expect(reload).toBeEnabled(); expect(await viewport()).toEqual(planViewport); await expect(viewer.locator('#toast')).toBeVisible();
+    saved.facilities[0].floorplan!.rows = facility.floorplan.rows; saved.name = '階を削除後'; saved.facilities[0].floorplan!.upperFloors = []; await writeFile(path, await encodeFixture(JSON.stringify(saved))); await reload.click(); await expect(viewer.locator('#map-name')).toContainText('階を削除後 > 更新施設 > 1階');
     const restoredPlan = saved.facilities[0].floorplan!;
-    delete saved.facilities[0].floorplan; saved.name = '間取りを削除後'; await writeFile(path, encodeFixture(JSON.stringify(saved))); await reload.click();
+    delete saved.facilities[0].floorplan; saved.name = '間取りを削除後'; await writeFile(path, await encodeFixture(JSON.stringify(saved))); await reload.click();
     await expect(viewer.locator('#map-name')).toHaveText('試験ワールド > 間取りを削除後'); await expect(viewer.locator('#map-tools')).toBeVisible(); expect(await viewport()).toEqual(mapViewport);
-    saved.facilities[0].floorplan = restoredPlan; await writeFile(path, encodeFixture(JSON.stringify(saved))); await reload.click(); await expect(reload).toBeEnabled();
+    saved.facilities[0].floorplan = restoredPlan; await writeFile(path, await encodeFixture(JSON.stringify(saved))); await reload.click(); await expect(reload).toBeEnabled();
     await viewer.locator('#map-canvas').click({ position: await canvasPoint(viewer, { x: 4.5, y: 4.5 }) }); await viewer.getByRole('button', { name: '間取りを閲覧', exact: true }).click(); await expect(viewer.locator('#map-name')).toContainText('更新施設 > 1階');
-    saved.facilities = []; saved.name = '施設を削除後'; await writeFile(path, encodeFixture(JSON.stringify(saved))); await reload.click(); await expect(viewer.locator('#map-name')).toHaveText('試験ワールド > 施設を削除後'); await expect(viewer.locator('#map-tools')).toBeVisible(); expect(await viewport()).toEqual(mapViewport);
+    saved.facilities = []; saved.name = '施設を削除後'; await writeFile(path, await encodeFixture(JSON.stringify(saved))); await reload.click(); await expect(viewer.locator('#map-name')).toHaveText('試験ワールド > 施設を削除後'); await expect(viewer.locator('#map-tools')).toBeVisible(); expect(await viewport()).toEqual(mapViewport);
     await viewer.screenshot({ path: 'test-results/desktop-reload.png' });
     const { rename } = await import('node:fs/promises'); await rename(path, `${path}.moved`); await reload.click(); await expect(viewer.locator('#toast')).toContainText('再読み込み元のファイルが見つかりません'); await expect(viewer.locator('#map-name')).toHaveText('試験ワールド > 施設を削除後'); await expect(reload).toBeEnabled(); await rename(`${path}.moved`, path);
     await truncate(path, 150 * 1024 * 1024 + 1); await reload.click(); await expect(viewer.locator('#toast')).toContainText('ファイルのサイズまたは種類が不正'); await expect(reload).toBeEnabled(); await expect(viewer.locator('#map-name')).toHaveText('試験ワールド > 施設を削除後');
-    saved.name = '再試行で回復'; await writeFile(path, encodeFixture(JSON.stringify(saved))); await reload.click(); await expect(viewer.locator('#map-name')).toHaveText('試験ワールド > 再試行で回復'); expect(await viewport()).toEqual(mapViewport);
+    saved.name = '再試行で回復'; await writeFile(path, await encodeFixture(JSON.stringify(saved))); await reload.click(); await expect(viewer.locator('#map-name')).toHaveText('試験ワールド > 再試行で回復'); expect(await viewport()).toEqual(mapViewport);
     await focusPage(application, editor); await application.evaluate(approveOpen, path); await application.evaluate(invokeMenu, 'open-readonly'); await enterRegionFromWorld(editor, true); const parentReload = editor.getByRole('button', { name: 'マップを再読み込み', exact: true }); await expect(parentReload).toBeEnabled();
-    saved.name = '親の閲覧更新'; await writeFile(path, encodeFixture(JSON.stringify(saved))); await parentReload.click(); await expect(editor.locator('#map-name')).toHaveText('試験ワールド > 親の閲覧更新'); await expect(viewer.locator('#map-name')).toHaveText('試験ワールド > 再試行で回復');
+    saved.name = '親の閲覧更新'; await writeFile(path, await encodeFixture(JSON.stringify(saved))); await parentReload.click(); await expect(editor.locator('#map-name')).toHaveText('試験ワールド > 親の閲覧更新'); await expect(viewer.locator('#map-name')).toHaveText('試験ワールド > 再試行で回復');
     expect((await application.evaluate(documentWindowMenu)).map(/** モード変更後の一覧名を読む。@param item 項目 @returns 名前 */ (item) => item.label)).toEqual(['親の閲覧更新（閲覧）', '再試行で回復（閲覧）']);
     await application.evaluate(invokeMenu, 'open'); await expect(editor.locator('body')).not.toHaveClass(/read-only/); await expect(parentReload).toBeHidden();
     await expect.poll(/** 編集へ戻った後の一覧を読む。@param なし @returns 一覧名 */ async () => (await application.evaluate(documentWindowMenu)).map(/** 表示名を読む。@param item 項目 @returns 名前 */ (item) => item.label)).toEqual(['試験ワールド', '再試行で回復（閲覧）']);

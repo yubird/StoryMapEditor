@@ -9,6 +9,7 @@ export async function buildHelp() {
   await mkdir(notices, { recursive: true });
   await cp(new URL('../src/assets/tabler/LICENSE', import.meta.url), new URL('tabler.txt', notices));
   await cp(new URL('../node_modules/vite/LICENSE.md', import.meta.url), new URL('vite.txt', notices));
+  await cp(new URL('../node_modules/@hpcc-js/wasm-zstd/LICENSE', import.meta.url), new URL('wasm-zstd.txt', notices));
 }
 
 await buildHelp();

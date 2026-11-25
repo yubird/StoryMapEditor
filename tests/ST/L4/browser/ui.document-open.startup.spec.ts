@@ -12,7 +12,7 @@ async function startupWorkflow({ page }: { page: Page }): Promise<void> {
   await page.keyboard.press('Escape');
   const chooser = page.waitForEvent('filechooser');
   await empty.getByRole('button', { name: '作品を開く', exact: true }).click();
-  await (await chooser).setFiles({ name: 'map.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(createDocument(16, 16, 4))) });
+  await (await chooser).setFiles({ name: 'map.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(createDocument(16, 16, 4))) });
   await expect(page.getByLabel('ワールド表示キャンバス')).toBeVisible();
   await expect(empty).toBeHidden();
 }

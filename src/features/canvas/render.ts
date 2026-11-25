@@ -5,15 +5,15 @@ import { drawDirectionName } from '../directions/appearance.ts';
 import { SUBTITLE_SCALE } from '../labels/defaults.ts';
 import { retainImage, touchImage, forgetImage, clearImageBudget, releaseCanvasSurface } from './image-budget.ts';
 import { cancelRasterWork, requestRaster } from './raster.ts';
-import { drawStairs, drawTracks } from './terrain-paint.ts';
+import { drawStairs, drawTerrainCells, drawTracks } from './terrain-paint.ts';
 export { drawStairs, drawTracks } from './terrain-paint.ts';
 import { shapePaths, facilityFillPath } from './shape-paths.ts';
 import { shapeBounds } from '../placed-assets/shape-bounds.ts';
 import { drawNameRanges } from '../labels/appearance.ts';
-import { drawNameText, type Writing } from '../labels/writing.ts';
+import { drawNameText, subtitlePosition, type Writing } from '../labels/writing.ts';
 import { mapBlocks, reuseMapBlocks, type MapBlock } from './map-blocks.ts';
 import type { Landscape } from '../brush/environment.ts';
-import { PAINTS, STATION_COLOR, type Bounds, type Division, type CellKey, type Facility, type GridPoint, type MapDrawing } from '../../models/map.ts';
+import { STATION_COLOR, type Bounds, type Division, type CellKey, type Facility, type GridPoint, type MapDrawing } from '../../models/map.ts';
 import { cell, columnName, key, position } from '../../utils/grid.ts';
 import { facilityCells } from '../map/document.ts';
 
@@ -32,14 +32,19 @@ function ellipsis(ctx: CanvasRenderingContext2D, text: string, maxWidth: number)
   const chars = Array.from(text); while (chars.length && ctx.measureText(chars.join('') + '…').width > maxWidth) chars.pop();
   return chars.join('') + '…';
 }
+/** 縦書き・横書きの名称を表示幅に収める。@param ctx 文字計測先 @param name 名称 @param available 表示幅 @param size 文字高 @param writing 文字方向 @returns 省略後の名称 */
+function fitLabelText(ctx: CanvasRenderingContext2D, name: string, available: number, size: number, writing?: Writing): string {
+  if (writing !== 'vertical') return ellipsis(ctx, name, available);
+  const chars = Array.from(name), count = Math.floor(available / size);
+  return chars.length <= count ? name : count > 0 ? chars.slice(0, count - 1).join('') + '…' : '';
+}
 /** 名称本文の表示文字と画面上の範囲を求める。@param ctx 文字計測先 @param name 名称 @param p 表示点 @param fontSize 文字サイズ @param b 表示範囲 @param doc 分割数 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @param writing 文字方向 @param overflow 全文表示か @returns 表示範囲と描画設定、非表示ならnull */
 export function labelLayout(ctx: CanvasRenderingContext2D, name: string, p: GridPoint, fontSize: number, b: Bounds, doc: Pick<MapDrawing, 'division'>, scale: number, ox: number, oy: number, writing?: Writing, overflow = false): { text: string; size: number; available: number; x: number; y: number; width: number; height: number } | null {
   if (!name || scaledPixels(fontSize, scale) < CANVAS_METRICS.text.minVisiblePx) return null;
   const at = position(p, doc.division), step = scale / doc.division, size = scaledPixels(fontSize, scale);
   const available = Math.max(0, (writing === 'vertical' ? b.height : b.width) * step - CANVAS_METRICS.text.paddingPx);
   ctx.save(); ctx.font = `500 ${size}px system-ui, sans-serif`;
-  let text = overflow ? name : ellipsis(ctx, name, available);
-  if (!overflow && writing === 'vertical') { const chars = Array.from(name), count = Math.floor(available / size); text = chars.length <= count ? name : count > 0 ? chars.slice(0, count - 1).join('') + '…' : ''; }
+  const text = overflow ? name : fitLabelText(ctx, name, available, size, writing);
   const width = writing === 'vertical' ? size : ctx.measureText(text).width, height = writing === 'vertical' ? Array.from(text).length * size : size;
   ctx.restore();
   return { text, size, available, x: ox + at.x * step, y: oy + at.y * step, width, height };
@@ -47,21 +52,21 @@ export function labelLayout(ctx: CanvasRenderingContext2D, name: string, p: Grid
 /** 中央基準のラベルを描く。@param ctx 描画先 @param name 名称 @param p 表示点 @param fontSize サイズ @param b 表示範囲 @param doc マップ @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @param writing 文字方向 @param subtitle 次行の補足 @param overflow 全文を範囲外へ表示するか @param fitSubtitle 補足が表示範囲内に収まる場合だけ描くか @returns なし */
 export function drawLabel(ctx: CanvasRenderingContext2D, name: string, p: GridPoint, fontSize: number, b: Bounds, doc: Pick<MapDrawing, 'division'>, scale: number, ox: number, oy: number, writing?: Writing, subtitle?: string, overflow = false, fitSubtitle = false): void {
   const layout = labelLayout(ctx, name, p, fontSize, b, doc, scale, ox, oy, writing, overflow); if (!layout) return;
-  const { text, size, available } = layout, at = position(p, doc.division), step = scale / doc.division;
+  const { text, size, available, x, y } = layout, step = scale / doc.division;
   ctx.font = `500 ${size}px system-ui, sans-serif`;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.lineWidth = CANVAS_METRICS.stroke.textPx; ctx.strokeStyle = '#ffffffcc'; ctx.fillStyle = '#242722';
-  drawNameText(ctx, text, ox + at.x * step, oy + at.y * step, size, writing);
+  drawNameText(ctx, text, x, y, size, writing);
   if (subtitle) {
     const small = size * SUBTITLE_SCALE; ctx.font = `500 ${small}px system-ui, sans-serif`; ctx.lineWidth = subtitleStroke(small);
+    const notePosition = subtitlePosition({ x, y }, size, writing);
     if (fitSubtitle) {
       const vertical = writing === 'vertical', width = vertical ? small : ctx.measureText(subtitle).width, height = vertical ? Array.from(subtitle).length * small : small;
-      const x = at.x * step - (vertical ? size : 0), y = at.y * step + (vertical ? 0 : size), margin = ctx.lineWidth / 2;
-      if (x - width / 2 - margin < b.x * step || x + width / 2 + margin > (b.x + b.width) * step || y - height / 2 - margin < b.y * step || y + height / 2 + margin > (b.y + b.height) * step) return;
+      const noteX = notePosition.x - ox, noteY = notePosition.y - oy, margin = ctx.lineWidth / 2;
+      if (noteX - width / 2 - margin < b.x * step || noteX + width / 2 + margin > (b.x + b.width) * step || noteY - height / 2 - margin < b.y * step || noteY + height / 2 + margin > (b.y + b.height) * step) return;
     }
-    let note = fitSubtitle || overflow ? subtitle : ellipsis(ctx, subtitle, available);
-    if (!fitSubtitle && !overflow && writing === 'vertical') { const chars = Array.from(subtitle), count = Math.floor(available / small); note = chars.length <= count ? subtitle : count > 0 ? chars.slice(0, count - 1).join('') + '…' : ''; }
-    drawNameText(ctx, note, ox + at.x * step - (writing === 'vertical' ? size : 0), oy + at.y * step + (writing === 'vertical' ? 0 : size), small, writing);
+    const note = fitSubtitle || overflow ? subtitle : fitLabelText(ctx, subtitle, available, small, writing);
+    drawNameText(ctx, note, notePosition.x, notePosition.y, small, writing);
   }
 }
 /** 施設境界の出入り口を外向きの塗り・抜き三角で描く。@param ctx 描画先 @param facility 施設 @param doc マップ @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @returns なし */
@@ -266,8 +271,8 @@ function createBlockImage(block: MapBlock, division: Division, size: number, pix
 
 /** ブロックの全レイヤーを同じ画素座標で描く。部分更新時は呼び出し元のクリップを使う。@param ctx 描画先 @param block ブロック @param division 分割数 @param size ブロック辺長 @param pixels 解像度 @returns なし */
 function paintBlock(ctx: CanvasRenderingContext2D, block: MapBlock, division: Division, size: number, pixels: number): void {
-  const scale = pixels / size, step = scale / division, x = -block.x * pixels, y = -block.y * pixels;
-  for (const value in block.paint) { const p = cell(value as CellKey); ctx.fillStyle = PAINTS[block.paint[value as CellKey]!].color; ctx.fillRect(x + p.x * step, y + p.y * step, step + .01, step + .01); }
+  const scale = pixels / size, x = -block.x * pixels, y = -block.y * pixels;
+  drawTerrainCells(ctx, block.paint, division, scale, x, y, .01);
   const terrain = { ...block, division }; drawStairs(ctx, terrain, scale, x, y); drawTracks(ctx, terrain, scale, x, y);
 }
 /** 精細画像の変更箇所だけを補修し、隣接範囲を仮解像度へ戻さない。@param block 編集済みブロック @param division 分割数 @param size ブロック辺長 @param previous 現在倍率の旧画像 @param changed 旧画像以降の変更セル @returns 補修済み画像 */

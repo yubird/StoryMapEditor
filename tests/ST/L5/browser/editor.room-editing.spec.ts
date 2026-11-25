@@ -20,7 +20,7 @@ async function registrationWorkflow({ page }: { page: Page }): Promise<void> {
   await page.getByRole('dialog').getByRole('combobox',{name:'操作',exact:true}).selectOption('コピー'); await expect(page.getByRole('dialog').getByRole('checkbox',{name:'鏡面',exact:true})).toHaveCount(0);
   await page.getByRole('dialog').getByRole('button', { name: '配置を確定' }).click();
   const doc = await saved(page), copied = doc.facilities[0].floorplan!; expect(copied.rooms).toHaveLength(2); expect(copied.rooms[0]).toEqual(original.rooms[0]); expect(copied.rooms[1].name).toBe('客間'); expect(copied.rooms[1].id).not.toBe(copied.rooms[0].id); expect(copied.walls).toHaveLength(8);
-  await page.locator('#file').setInputFiles({ name: 'rooms.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page); await expect(page.locator('#loading-dialog')).toBeHidden(); expect(await saved(page)).toEqual(doc);
+  await page.locator('#file').setInputFiles({ name: 'rooms.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page); await expect(page.locator('#loading-dialog')).toBeHidden(); expect(await saved(page)).toEqual(doc);
   await clickCell(page, 8, 8); await enterFloorplan(page); await expect(page.locator('#map-name')).toContainText('1階'); expect((await saved(page)).facilities[0].floorplan!.rooms).toEqual(copied.rooms);
 }
 

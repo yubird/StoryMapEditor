@@ -1,8 +1,0 @@
-{
-  "name": "story-map-conv",
-  "version": "0.23.0",
-  "private": true,
-  "type": "module",
-  "main": "code/tools/format-conv/desktop/main.js",
-  "description": "StoryMapEditorデータ形式変換アプリ"
-}

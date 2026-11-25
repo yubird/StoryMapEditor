@@ -2,7 +2,7 @@ import { point, position, cell, key } from '../../utils/grid.ts';
 import type { Cell, Facility } from '../../models/map.ts';
 import type { TrackSegment, TrackConnection, TrackSurface } from './model.ts';
 import { shapeMembership } from '../canvas/shape-index.ts';
-import { closestTrackPoint, trackLinesOverlap, validTrackLine } from './line-geometry.ts';
+import { closestTrackPoint, trackLinesOverlap, validTrackLine, type TrackLine } from './line-geometry.ts';
 
 /** 編集面の接続対象を返す。@param surface 編集面 @returns 施設と駅 */
 export function trackStations(surface: TrackSurface): Facility[] { return surface.stations ?? surface.facilities ?? []; }
@@ -18,7 +18,7 @@ function assetBounds(asset: Facility, n: number): AssetBounds {
   return result;
 }
 /** 軌道検証中に利用する施設範囲を作る。@param surface 編集面 @returns 配置物ID別の範囲 */
-export function trackAssetBounds(surface: TrackSurface): Map<string, AssetBounds> { const result = new Map<string, AssetBounds>(); for (const asset of trackStations(surface)) result.set(asset.id, assetBounds(asset, surface.division)); return result; }
+function trackAssetBounds(surface: TrackSurface): Map<string, AssetBounds> { const result = new Map<string, AssetBounds>(); for (const asset of trackStations(surface)) result.set(asset.id, assetBounds(asset, surface.division)); return result; }
 /** 保存された端点を描画用のセル中央へ変換する。@param segment 軌道 @param end 端点 @param n 分割数 @returns セル中央 */
 export function trackCenter(segment: TrackSegment, end: 'start' | 'end', n: number): Cell { const p = position(segment[end], n); return { x: p.x + .5, y: p.y + .5 }; }
 /** 線分が閉じたセル範囲と接するパラメータ区間を求める。@param a 始点 @param b 終点 @param at セル位置 @returns 接する区間、接しない場合undefined */
@@ -146,16 +146,23 @@ export function snapTrackEndpoint(surface: TrackSurface, at: Cell, tolerance: nu
   const x = Math.max(0, Math.min(surface.cols * n - 1, Math.floor(at.x))), y = Math.max(0, Math.min(surface.rows * n - 1, Math.floor(at.y)));
   return { point: point(x, y, n), ...(hit && trackInCell(trackCenter(hit, 'start', n), trackCenter(hit, 'end', n), { x, y }) ? { connection: { trackId: hit.id } } : {}) };
 }
-/** 軌道と駅の接触が、明示された端点の外周接続だけか調べる。@param surface 編集面 @param line 軌道 @param station 施設または駅 @param bounds 配置物の外接範囲 @returns 不正な接触の説明 */
-function trackStationContactError(surface: TrackSurface, line: TrackSegment, station: Facility, bounds?: AssetBounds): string | undefined {
-  const parts = trackParts(surface, line), origin = position(station.origin, surface.division);
-  const boxes = parts.map(/** 線分の外接範囲を求める。@param part 線分 @returns 範囲 */ part => ({ minX: Math.min(part.start.x, part.end.x), maxX: Math.max(part.start.x, part.end.x), minY: Math.min(part.start.y, part.end.y), maxY: Math.max(part.start.y, part.end.y) }));
-  if (bounds && !boxes.some(/** 配置物の範囲に線分が接し得るか判定する。@param box 線分の範囲 @returns 接し得るか */ box => box.maxX >= bounds.minX && box.minX <= bounds.maxX && box.maxY >= bounds.minY && box.minY <= bounds.maxY)) return undefined;
+/** 接触・重なりの検証で使う線分と外接範囲を求める。@param surface 編集面 @param line 軌道 @returns 外接範囲付きの線分 */
+function boundedTrackParts(surface: TrackSurface, line: TrackSegment): (TrackLine & AssetBounds)[] {
+  return trackParts(surface, line).map(/** 線分に外接範囲を付ける。@param part 線分 @returns 外接範囲付きの線分 */ part => ({
+    ...part, minX: Math.min(part.start.x, part.end.x), maxX: Math.max(part.start.x, part.end.x),
+    minY: Math.min(part.start.y, part.end.y), maxY: Math.max(part.start.y, part.end.y),
+  }));
+}
+
+/** 軌道と駅の接触が、明示された端点の外周接続だけか調べる。@param surface 編集面 @param line 軌道 @param parts 外接範囲付きの線分 @param station 施設または駅 @param bounds 配置物の外接範囲 @returns 不正な接触の説明 */
+function trackStationContactError(surface: TrackSurface, line: TrackSegment, parts: readonly (TrackLine & AssetBounds)[], station: Facility, bounds?: AssetBounds): string | undefined {
+  if (bounds && !parts.some(/** 配置物の範囲に線分が接し得るか判定する。@param part 線分 @returns 接し得るか */ part => part.maxX >= bounds.minX && part.minX <= bounds.maxX && part.maxY >= bounds.minY && part.minY <= bounds.maxY)) return undefined;
+  const origin = position(station.origin, surface.division);
   const start = activeTrackConnection(surface, line, 'start'), end = activeTrackConnection(surface, line, 'end');
   const startsHere = matchesAsset(start, station), endsHere = matchesAsset(end, station);
   for (const value of station.cells) {
     const local = cell(value), at = { x: origin.x + local.x, y: origin.y + local.y };
-    for (let i = 0; i < parts.length; i++) { const box = boxes[i]; if (at.x > box.maxX || at.x + 1 < box.minX || at.y > box.maxY || at.y + 1 < box.minY) continue; const interval = trackCellInterval(parts[i].start, parts[i].end, at);
+    for (let i = 0; i < parts.length; i++) { const part = parts[i]; if (at.x > part.maxX || at.x + 1 < part.minX || at.y > part.maxY || at.y + 1 < part.minY) continue; const interval = trackCellInterval(part.start, part.end, at);
     if (!interval) continue;
     if (interval.end - interval.start > 1e-9) return '軌道は施設・駅の内部や外周に沿って重ねられません。外側から外周の辺中央へ接続してください。';
     if (i === 0 && interval.end <= 1e-9 && startsHere || i === parts.length - 1 && interval.start >= 1 - 1e-9 && endsHere) continue;
@@ -171,7 +178,7 @@ export function stationTrackError(surface: TrackSurface, station: Facility): str
   const bounds = assetBounds(station, surface.division);
   let connectedTrackBounds: Map<string, AssetBounds> | undefined;
   for (const line of surface.trackLines ?? []) {
-    const issue = trackStationContactError(view, line, station, bounds); if (issue) return issue;
+    const issue = trackStationContactError(view, line, boundedTrackParts(view, line), station, bounds); if (issue) return issue;
     if ([line.startConnection, line.endConnection].some(/** この駅に接続する端点を調べる。@param connection 接続情報 @returns この駅への接続か */ connection => matchesAsset(connection, station))) {
       connectedTrackBounds ??= trackAssetBounds(view);
       const changed = trackSegmentError(view, line, connectedTrackBounds); if (changed) return changed;
@@ -181,15 +188,39 @@ export function stationTrackError(surface: TrackSurface, station: Facility): str
 }
 /** 新規または伸縮後の線分を検証する。@param surface 編集面 @param candidate 候補 @param bounds 配置物の外接範囲 @returns 問題の説明、正常ならundefined */
 export function trackSegmentError(surface: TrackSurface, candidate: TrackSegment, bounds?: Map<string, AssetBounds>): string | undefined {
-  const a = position(candidate.start, surface.division), b = position(candidate.end, surface.division);
-  if (a.x === b.x && a.y === b.y) return '始点と終点は別の分割セルを選んでください。';
-  for (const p of [a, b]) if (!Number.isInteger(p.x) || !Number.isInteger(p.y) || p.x < 0 || p.y < 0 || p.x >= surface.cols * surface.division || p.y >= surface.rows * surface.division) return '軌道の端点が描画範囲外です。';
   const view = { ...surface, trackLines: [...(surface.trackLines ?? []).filter(/** 元の線を候補へ置き換える。@param line 軌道 @returns 他の線か */ line => line.id !== candidate.id), candidate] };
-  const parts = trackParts(view, candidate);
-  if (!parts.length) return '軌道の長さがありません。';
-  for (const station of trackStations(view)) { const issue = trackStationContactError(view, candidate, station, bounds?.get(station.id)); if (issue) return issue; }
-  for (const line of surface.trackLines ?? []) if (line.id !== candidate.id) for (const a of parts) for (const b of trackParts(view, line)) if (trackLinesOverlap(a, b)) return '既存の軌道に線を重ねることはできません。';
-  return undefined;
+  return trackSegmentValidator(view, bounds)(candidate);
+}
+
+/** 形状が変わらない一回の検証で、軌道ごとの線分と外接範囲を再利用する。@param surface 検証中に変更しない編集面 @param bounds 既に求めた配置物の外接範囲 @returns 線分の検証処理 */
+export function trackSegmentValidator(surface: TrackSurface, bounds: Map<string, AssetBounds> = trackAssetBounds(surface)): (candidate: TrackSegment) => string | undefined {
+  const shapes = new Map<TrackSegment, (TrackLine & AssetBounds)[]>();
+  const stations = trackStations(surface);
+  /** 線分を必要になった時に求める。@param line 軌道 @returns 外接範囲付きの線分 */
+  function partsFor(line: TrackSegment): (TrackLine & AssetBounds)[] {
+    let parts = shapes.get(line);
+    if (!parts) { parts = boundedTrackParts(surface, line); shapes.set(line, parts); }
+    return parts;
+  }
+  /** 軌道の端点・接触・重なりを検証する。@param candidate 対象軌道 @returns 最初の配置エラー */
+  function validate(candidate: TrackSegment): string | undefined {
+    const a = position(candidate.start, surface.division), b = position(candidate.end, surface.division);
+    if (a.x === b.x && a.y === b.y) return '始点と終点は別の分割セルを選んでください。';
+    for (const p of [a, b]) if (!Number.isInteger(p.x) || !Number.isInteger(p.y) || p.x < 0 || p.y < 0 || p.x >= surface.cols * surface.division || p.y >= surface.rows * surface.division) return '軌道の端点が描画範囲外です。';
+    const parts = partsFor(candidate);
+    if (!parts.length) return '軌道の長さがありません。';
+    for (const station of stations) {
+      const issue = trackStationContactError(surface, candidate, parts, station, bounds.get(station.id));
+      if (issue) return issue;
+    }
+    for (const line of surface.trackLines ?? []) {
+      if (line.id === candidate.id) continue;
+      const otherParts = partsFor(line);
+      for (const a of parts) for (const b of otherParts) if (trackLinesOverlap(a, b)) return '既存の軌道に線を重ねることはできません。';
+    }
+    return undefined;
+  }
+  return validate;
 }
 /** 軌道が通る行列を求める。@param surface 編集面 @param axis 軸 @param index 基準セル番号 @returns 軌道がある場合true */
 export function trackOccupiesAxis(surface: TrackSurface, axis: 'x' | 'y', index: number): boolean {

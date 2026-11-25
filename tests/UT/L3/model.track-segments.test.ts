@@ -109,6 +109,22 @@ async function rejectStationIntrusion(): Promise<void> {
 test('軌道と駅は外側から端点の辺中央へだけ接続し、駅の重ね配置も拒否', stationBoundaries);
 test('駅内部への侵入を読込で拒否し、正しい駅間の端点接続を保存する', rejectStationIntrusion);
 
+test('軌道のない地域でも駅と他の配置物の重なりを読み込み時に拒否する', /** 一般施設同士・施設と駅・駅同士の重なりを検証する。@param なし @returns 完了 */ async () => {
+  const doc = createDocument(16, 16);
+  addFacility(doc, 4, 4);
+  addFacility(doc, 4, 4);
+  addFacility(doc, 8, 8, 'station');
+  const valid = await PackageStore.open(await encodePackage(doc, new Map()));
+  assert.equal(packageMapDocument(valid).facilities.length, 3);
+  const extra = addFacility(doc, 12, 12, 'station');
+  extra.origin = point(16, 16, 4);
+  const overlappingFacility = await PackageStore.open(await encodePackage(doc, new Map()));
+  assert.throws(/** 施設と駅が重なる地域を復元する。@param なし @returns 地域 */ () => packageMapDocument(overlappingFacility), /駅が他の施設と重なる/);
+  extra.origin = point(32, 32, 4);
+  const overlappingStation = await PackageStore.open(await encodePackage(doc, new Map()));
+  assert.throws(/** 駅同士が重なる地域を復元する。@param なし @returns 地域 */ () => packageMapDocument(overlappingStation), /駅が他の施設と重なる/);
+});
+
 /** 隣接セルからのみ駅面へ接続し、駅の移動で隣接しなくなれば参照を解除する。@param なし @returns なし */
 function stationAdjacency(): void {
   const doc = createDocument(16, 16), station = addFacility(doc, 8, 8, 'station');

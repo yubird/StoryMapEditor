@@ -10,10 +10,10 @@ export function readPackageFormat(value: unknown): PackageFormat {
   return { formatVersion: data.formatVersion as number, subsetVersion: data.subsetVersion as number };
 }
 
-/** 本体の対応番号を確認し、形式に応じて変換または更新を案内する。@param value マニフェストの形式番号 @returns 対応する形式番号 */
+/** 本体の対応番号を確認し、新しい形式にはアプリの更新を案内する。@param value マニフェストの形式番号 @returns 対応する形式番号 */
 export function requirePackageFormat(value: unknown): PackageFormat {
   const format = readPackageFormat(value), label = `v${format.formatVersion}.${format.subsetVersion}`;
-  if (format.formatVersion < PACKAGE_FORMAT.formatVersion) throw new Error(`対応していないデータフォーマット ${label} です。StoryMapConvでv5.0へ変換してください。`);
+  if (format.formatVersion < PACKAGE_FORMAT.formatVersion) throw new Error(`対応していないデータフォーマット ${label} です。`);
   if (format.formatVersion > PACKAGE_FORMAT.formatVersion) throw new Error(`対応していないデータフォーマット ${label} です。対応する新しいStoryMapEditorへ更新してください。`);
   if (format.subsetVersion > PACKAGE_FORMAT.subsetVersion) throw new Error(`対応していない新しいサブセット ${label} です。一部の機能が制限される可能性があり、この版では安全な保存を保証できないため開けません。新しいStoryMapEditorへ更新してください。`);
   return format;

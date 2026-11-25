@@ -15,7 +15,7 @@ test('階段撤去で上階とコメントが消えUndo／Redoで一覧も追従
   const application = await _electron.launch({ executablePath: 'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor', env });
   try {
     const page = await application.firstWindow();
-    await page.locator('#file').setInputFiles({ name: 'floors.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(doc)) });
+    await page.locator('#file').setInputFiles({ name: 'floors.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) });
     await enterRegionFromWorld(page);
     await selectFacility(page, facility);
     await enterFloorplan(page);

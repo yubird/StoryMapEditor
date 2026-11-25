@@ -29,7 +29,13 @@
 
 階層接続の `origin` と間取り出入り口の `x, y` は、`GridPoint` ではなく間取りのメートル単位で保持する。間取り出入り口は `id`・`number`・`side`・`order` を持ち、敷地未作成の待機状態は `x: null, y: null` とする。配置後は分割セルの半刻み、同方向の境界と並び順を検証する。[出入り口の操作](../L5/editor.floorplan-editing.md#施設と間取りの出入り口)を参照する。
 
-主な型・変換：`src/models/map.ts`、`src/features/floorplan/model.ts`、`src/features/floorplan/floors.ts`、`src/features/placed-assets/objects.ts`、`src/utils/grid.ts`、`src/features/persistence/package-schema.ts`。
+### 家具・景観の座標
+
+`origin` は形状の外接矩形左上で、分割セル未満の位置を許す。`cells` は原点相対の分割セル集合で、各軸の最小値を0に正規化する。形状によっては左上のセルを含まない。`label` は同じ原点からの相対位置で、負の値や小数を許す。保存時は `labelSpace: 'local'` を必須とする。[保存時の項目処理](../L1/io.package-file.md#パッケージ内の項目とモデル復元)
+
+外接範囲・点の命中・名称の図面座標は `objectBounds`、`objectContains`、`objectLabelPosition` で求める。`objectCells` は実形状と面積を持って交わる整数セルを求め、下地・通行・部屋所属に使う。設置物同士や駅との衝突は `objectsOverlap` が実形状を判定し、境界の接触を許す。
+
+本体移動では名称の相対位置を維持する。形状の外接矩形が変わるときは `normalizeObject` で本体と名称の図面上の位置を保ちながら原点を更新する。明示的な中央化操作では `recenterObject` を使う。サイズと吸着の操作は[設置・移動](../L5/editor.placed-objects.md#設置移動)を参照する。
 
 ## 関連実装・テスト
 
@@ -38,6 +44,7 @@
 | 実装 | MapDocument / Facility | 地域の描画と施設の編集データを定義する | [map.ts](../../../src/models/map.ts) |
 | 実装 | Floorplan | 間取りの各階と配置要素を定義する | [model.ts](../../../src/features/floorplan/model.ts) |
 | 実装 | `point / position` | 分割セル座標と基準セル・分割オフセットを相互変換する | [grid.ts](../../../src/utils/grid.ts) |
+| 実装 | `objectCells / objectsOverlap / normalizeObject` | 整数セルへの投影、実形状の衝突判定、原点の正規化 | [objects.ts](../../../src/features/placed-assets/objects.ts) |
 | テスト | 現モデルを往復し旧地下文字列・接続幅と元階の省略を拒否 | 地域モデルのデータを確認する | [model.map-model.test.ts](../../../tests/UT/L3/model.map-model.test.ts) |
 | テスト | 相対名と小数原点の保存往復・座標基準省略の拒否・行列・履歴 | 相対名称座標と小数位置の保存往復、および座標基準を省略した場合の拒否を確認する | [model.object-coordinates.test.ts](../../../tests/UT/L3/model.object-coordinates.test.ts) |
 | テスト | 施設の複製でも建物IDと登録範囲の参照を独立させる | 施設複製時に建物IDと登録範囲の参照を独立させることを確認する | [model.buildings.test.ts](../../../tests/UT/L3/model.buildings.test.ts) |

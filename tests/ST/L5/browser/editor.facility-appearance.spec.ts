@@ -9,13 +9,13 @@ import type { MapDocument } from '../../../../src/models/map.ts';
 /** 保存内容を読み出す。@param page 画面 @returns 保存文書 */
 async function saved(page: Page): Promise<MapDocument> {
   const pending = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click();
-  return JSON.parse(decodeFixture(await readFile((await (await pending).path())!)).toString());
+  return JSON.parse((await decodeFixture(await readFile((await (await pending).path())!))).toString());
 }
 /** 旧施設の登場状態とパレット色が独立し、保存と履歴で維持されることを確認する。@param fixture 画面 @returns 完了 */
 async function appearance({ page }: { page: Page }): Promise<void> {
   const doc = createDocument(), legacy = addFacility(doc, 2, 2), colored = addFacility(doc, 4, 2);
   legacy.appeared = true; colored.appeared = true; colored.paletteId = 'standard';
-  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'appearance.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(paletteJSON(doc)) });
+  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'appearance.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(paletteJSON(doc)) });
   await enterRegionFromWorld(page);
   await selectFacility(page, legacy); await expect(page.getByRole('button', { name: '未登場にする', exact: true })).toBeVisible();
   await selectFacility(page, colored); await page.getByRole('button', { name: '未登場にする', exact: true }).click();

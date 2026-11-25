@@ -1,19 +1,16 @@
 import { test, expect, type Page } from '@playwright/test';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { createPackageZip } from '../../../../src/features/persistence/package-zip.ts';
 import { WorkPackage } from '../../../../src/features/persistence/work-package.ts';
 import { VIEW_MARGIN } from '../../../../src/features/canvas/viewport.ts';
 import { CANVAS_METRICS } from '../../../../src/features/canvas/metrics.ts';
 import { canvasPoint, enterFloorplan, selectCanvasAt, selectFacility } from '../../../helpers/canvas.ts';
-import { clickWorld } from '../../../helpers/world-editor.ts';
+import { clickWorld, sampleWorkFiles } from '../../../helpers/world-editor.ts';
 
-/** v7.0サンプルを作品ZIPにする。@param なし @returns 圧縮データ */
+/** v8.0サンプルを作品ZIPにする。@param なし @returns 圧縮データ */
 async function sample(custom = false): Promise<Buffer> {
-  const root = new URL('../../../../formats/smepkg/v7.0/sample_smepkg/', import.meta.url), files = new Map<string, Uint8Array<ArrayBuffer>>();
-  /** ファイルを再帰して収集する。@param path 相対ディレクトリ @returns なし */
-  function visit(path: string): void { for (const item of readdirSync(new URL(path, root), { withFileTypes: true })) { const name = path + item.name; if (item.isDirectory()) visit(`${name}/`); else files.set(name, new Uint8Array(readFileSync(new URL(name, root)))); } }
-  visit('');
+  const { files } = await sampleWorkFiles();
   if (custom) {
     const presets = JSON.parse(new TextDecoder().decode(files.get('fixture-presets.json')!)); presets.doors.push({ id: '12345678-1234-4123-8123-123456789abc', name: '開口の戸', configuration: { sillHeightCm: 0, openingHeightCm: 180, treatment: 'opening' } }); files.set('fixture-presets.json', new TextEncoder().encode(JSON.stringify(presets)));
     const path = 'regions/20000000-0000-4000-8000-000000000001/floorplans/10000000-0000-4000-8000-000000000001.json', plan = JSON.parse(new TextDecoder().decode(files.get(path)!)); plan.floorplan.fixtures[0].shutterState = 'closed'; files.set(path, new TextEncoder().encode(JSON.stringify(plan)));
@@ -26,20 +23,27 @@ async function rejectOldWork({ page }: { page: Page }): Promise<void> {
   const work = await WorkPackage.open(new Blob([new Uint8Array(await sample())])), original = await work.copyFiles(); await page.goto('/');
   for (const subsetVersion of [0, 1]) {
     const files = new Map(original), manifest = JSON.parse(new TextDecoder().decode(files.get('manifest.json')!));
-    manifest.fileInfo.format = { formatVersion: 6, subsetVersion }; files.set('manifest.json', new TextEncoder().encode(JSON.stringify(manifest)));
-    await page.locator('#file').setInputFiles({ name: `old-${subsetVersion}.smepkg`, mimeType: 'application/x-smepkg', buffer: Buffer.from(await (await createPackageZip(files)).arrayBuffer()) });
-    await expect(page.locator('#status')).toContainText(`対応していない作品の保存形式 v6.${subsetVersion}`); await expect(page.locator('#empty-map')).toBeVisible();
+    manifest.fileInfo.format = { formatVersion: 7, subsetVersion }; files.set('manifest.json', new TextEncoder().encode(JSON.stringify(manifest)));
+    const bytes = Buffer.from(await (await createPackageZip(files)).arrayBuffer()), message = `対応していない作品の保存形式 v7.${subsetVersion}`;
+    await page.locator('#file').setInputFiles({ name: `old-${subsetVersion}.smepkg`, mimeType: 'application/x-smepkg', buffer: bytes });
+    await expect(page.locator('#status')).toContainText(message); await expect(page.locator('#empty-map')).toBeVisible();
+    const result = await page.evaluate(/** 作品検証Workerに旧形式を直接渡す。@param data パッケージのバイト列 @returns 最初の検証結果 */ data => {
+      const worker = new Worker('/src/features/world/region-validation.worker.ts', { type: 'module' });
+      return new Promise<{ status: string; error: string }>(/** 最初の結果を取得して終了する。@param resolve 検証結果 @returns なし */ resolve => {
+        worker.addEventListener('message', /** 検証結果を渡す。@param event Workerからの応答 @returns なし */ event => { worker.terminate(); resolve(event.data); });
+        worker.postMessage({ blob: new Blob([new Uint8Array(data)]), prepare: false });
+      });
+    }, [...bytes]);
+    expect(result).toMatchObject({ status: 'error', error: expect.stringContaining(message) });
   }
 }
-test('旧作品形式は画面から開けない', rejectOldWork);
+test('旧作品形式は画面と地域検証Workerで拒否する', rejectOldWork);
 
-test('地域検証Workerはv7.1の天井に届く窓を許可し、上限超過を拒否する', /** 保存形式に応じた窓の上端を実際の入場判定で確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
+test('地域検証Workerはv8.0の天井に届く窓を許可し、上限超過を拒否する', /** 保存形式に応じた窓の上端を実際の入場判定で確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
   const source = await WorkPackage.open(new Blob([new Uint8Array(await sample())]));
   const region = source.regions[0].id, plan = source.floorplans.get(region)![0], path = `regions/${region}/floorplans/${plan}.json`;
-  const timestamp = '2026-11-22T00:00:00.000Z';
-  const latest = await WorkPackage.open(await source.encodeWorld(source.drawingBase(), timestamp));
-  for (const [work, sill, accepted] of [[latest, 190, true], [latest, 200, false], [source, 190, false]] as const) {
-    const files = await work.copyFiles(), saved = JSON.parse(new TextDecoder().decode(files.get(path)!));
+  for (const [sill, accepted] of [[190, true], [200, false]] as const) {
+    const files = await source.copyFiles(), saved = JSON.parse(new TextDecoder().decode(files.get(path)!));
     saved.floorplan.fixtures[0].configuration = { sillHeightCm: sill, openingHeightCm: 30, treatment: 'opening' };
     files.set(path, new TextEncoder().encode(JSON.stringify(saved)));
     await page.goto('/');
@@ -136,7 +140,7 @@ async function expectShutterLayout(page: Page): Promise<void> {
   expect(geometry.width).toBeLessThan(25); expect(geometry.textLeft - geometry.right).toBeGreaterThanOrEqual(0); expect(geometry.textLeft - geometry.right).toBeLessThanOrEqual(16); expect(Math.abs(geometry.centerY - geometry.textCenterY)).toBeLessThanOrEqual(3);
 }
 
-/** v7.0間取りに戸を配置して保存し、初期設定を復元する。@param context テスト環境 @returns なし */
+/** v8.0間取りに戸を配置して保存し、初期設定を復元する。@param context テスト環境 @returns なし */
 async function placeFixture({ page }: { page: Page }): Promise<void> {
   await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'v7.smepkg', mimeType: 'application/x-smepkg', buffer: await sample(true) });
   const canvas = page.getByLabel('ワールド表示キャンバス'); await expect(canvas).toBeVisible();
@@ -144,7 +148,7 @@ async function placeFixture({ page }: { page: Page }): Promise<void> {
   const box = (await canvas.boundingBox())!, scale = 16 * Number((await page.locator('.world-zoom').innerText()).replace('%', '')) / 100;
   await page.mouse.click(box.x + CANVAS_METRICS.rulerPx + 8.5 * scale, box.y + CANVAS_METRICS.rulerPx + 12.5 * scale);
   const open = page.getByRole('button', { name: '地域を編集', exact: true }); await expect(open).toBeEnabled({ timeout: 30000 }); await open.click(); await expect(page.locator('#map-canvas')).toBeVisible({ timeout: 30000 });
-  const region = JSON.parse(readFileSync(new URL('../../../../formats/smepkg/v7.0/sample_smepkg/regions/20000000-0000-4000-8000-000000000001/region.json', import.meta.url), 'utf8'));
+  const region = JSON.parse(readFileSync(new URL('../../../../formats/smepkg/v8.0/sample_smepkg/regions/20000000-0000-4000-8000-000000000001/region.json', import.meta.url), 'utf8'));
   await selectFacility(page, region.drawingData.facilities[0]); await enterFloorplan(page);
   await page.locator('#stage').evaluate(/** 間取り左上を表示する。@param node ステージ @param margin スクロール値 @returns なし */ (node, margin) => node.scrollTo(margin, margin), VIEW_MARGIN);
   await page.getByRole('button', { name: '戸を置く', exact: true }).click();
@@ -217,4 +221,4 @@ async function placeFixture({ page }: { page: Page }): Promise<void> {
   const plan = JSON.parse(new TextDecoder().decode(await work.floorplanBytes(regionId, planId))).floorplan;
   expect(plan.fixtures).toHaveLength(4); expect(plan.fixtures[1].configuration).toEqual(work.fixturePresets!.doors[0].configuration); expect(plan.fixtures[2].configuration).toEqual(work.fixturePresets!.doors[0].configuration); expect(plan.fixtures[1].bodyState).toBe('closed'); expect(plan.fixtures[0].shutters).toBe(false); expect(plan.fixtures[0].shutterState).toBeNull(); expect(plan.fixtures[3].shutters).toBe(false); expect(plan.fixtures[3].shutterState).toBeNull();
 }
-test('v7.0間取りに配置した戸は初期設定を保存する', placeFixture);
+test('v8.0間取りに配置した戸は初期設定を保存する', placeFixture);

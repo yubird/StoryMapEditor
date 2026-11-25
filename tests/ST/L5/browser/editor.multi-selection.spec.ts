@@ -13,7 +13,7 @@ import type { MapDocument, NameRange, Facility } from '../../../../src/models/ma
 import type { PlanObject } from '../../../../src/features/placed-assets/objects.ts';
 
 /** 文書を保存して取得する。@param page 画面 @returns 文書 */
-async function saved(page: Page): Promise<MapDocument> { const pending = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const doc=parseMapModel(decodeFixture(await readFile((await (await pending).path())!)).toString());delete doc.viewport;return doc; }
+async function saved(page: Page): Promise<MapDocument> { const pending = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const doc=parseMapModel((await decodeFixture(await readFile((await (await pending).path())!))).toString());delete doc.viewport;return doc; }
 /** 指定した分割セルをクリックする。@param page 画面 @param at セル位置 @param shift 追加選択か @returns 完了 */
 async function clickCell(page: Page, at: [number, number], shift = false): Promise<void> { await page.locator('#map-canvas').click({ position: { x: 32 + (at[0] + .5) * 8, y: 32 + (at[1] + .5) * 8 }, modifiers: shift ? ['Shift'] : [] }); }
 /** 選択後の文書から対象を取得する。@param doc 文書 @param floor 間取りか @returns 一括編集対象の候補 */
@@ -28,7 +28,7 @@ async function multiple({ page }: { page: Page }): Promise<void> {
     doc.palettes[floor ? 'floorplan' : 'map'].push({ id: 'bulk', name: '一括色', color: '#123456' });
     const first: [number, number] = mixed ? floor ? [18, 34] : [10, 10] : [18, 22], second: [number, number] = [34, 22];
     const firstId = mixed ? floor ? item.id : facility.id : a.id, secondId = b.id;
-    await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'multiple.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page);
+    await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'multiple.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page);
     if (floor) { await selectFacility(page,facility,doc.division); await enterFloorplan(page); }
     await page.locator('#stage').evaluate(/** 原点へ戻す。@param stage 領域 @param margin 余白 @returns なし */ (stage, margin) => { stage.scrollLeft = margin; stage.scrollTop = margin; }, VIEW_MARGIN);
     await clickCell(page, first); await clickCell(page, second, true); await expect(page.locator('#selection-info')).toHaveText('2件を選択'); expect(await saved(page)).toEqual(doc);

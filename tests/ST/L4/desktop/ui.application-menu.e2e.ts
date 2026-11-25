@@ -15,7 +15,7 @@ async function nativeViewMenu():Promise<void>{
  try{
  const viewConfiguration=await application.evaluate(/** 表示メニューと全画面設定を読む。@param electron Electron API @returns 表示項目と全画面の可否 */({Menu,BrowserWindow,systemPreferences})=>({automaticFullscreenItem:systemPreferences.getUserDefault('NSFullScreenMenuItemEverywhere','boolean'),items:Menu.getApplicationMenu()!.items.find(/** 表示メニューを探す。@param item メニュー項目 @returns 表示メニューか */item=>item.label==='表示')!.submenu!.items.map(/** 項目名を読む。@param item メニュー項目 @returns 項目名 */item=>item.label),fullscreenable:BrowserWindow.getAllWindows()[0].isFullScreenable()}));
  expect(viewConfiguration.items).toEqual(['隣接階層の壁を透過表示','建物名を表示']);expect(viewConfiguration.fullscreenable).toBe(false);expect(viewConfiguration.automaticFullscreenItem).toBe(false);
- const page=await application.firstWindow(),doc=structureDocument();doc.facilities[0].floorplan!.walls.push({id:'reference-only-wall',kind:'wall',start:point(40,40,4),end:point(48,40,4)},{id:'reference-only-fence',kind:'fence',start:point(40,56,4),end:point(48,56,4)});await page.locator('#file').setInputFiles({name:'view.smepkg',mimeType:'application/x-smepkg',buffer:encodeFixture(JSON.stringify(doc))});await expect(page.locator('#status')).toContainText('読み込みました');await expect(page.getByRole('button',{name:'表示',exact:true})).toHaveCount(0);await enterRegionFromWorld(page);await selectFacility(page,doc.facilities[0],doc.division);await enterFloorplan(page);await page.getByRole('button',{name:'地下1階',exact:true}).click();
+ const page=await application.firstWindow(),doc=structureDocument();doc.facilities[0].floorplan!.walls.push({id:'reference-only-wall',kind:'wall',start:point(40,40,4),end:point(48,40,4)},{id:'reference-only-fence',kind:'fence',start:point(40,56,4),end:point(48,56,4)});await page.locator('#file').setInputFiles({name:'view.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(doc))});await expect(page.locator('#status')).toContainText('読み込みました');await expect(page.getByRole('button',{name:'表示',exact:true})).toHaveCount(0);await enterRegionFromWorld(page);await selectFacility(page,doc.facilities[0],doc.division);await enterFloorplan(page);await page.getByRole('button',{name:'地下1階',exact:true}).click();
  /** OSの透過表示チェックを読む。@param なし @returns チェック状態 */
  async function checked():Promise<boolean>{return application.evaluate(/** OS表示メニューの状態を取得する。@param electron Electron API @returns チェック状態 */({Menu})=>Menu.getApplicationMenu()?.getMenuItemById('adjacent-walls')?.checked??false);}
  /** 階層切替後に透過表示メニューが有効になったか読む。@param なし @returns 有効か */
@@ -132,7 +132,7 @@ async function nativeWindowListWorkflow(): Promise<void> {
     const viewers: Page[] = [];
     for (let i = 0; i < 2; i++) { const opened = application.waitForEvent('window'); await application.evaluate(invokeMenu, 'new-viewer'); const viewer = await opened; await viewer.waitForLoadState('domcontentloaded'); viewers.push(viewer); }
     await expect.poll(labels).toEqual(['同名', 'マップ未作成（1）（閲覧）', 'マップ未作成（2）（閲覧）']);
-    const doc = createDocument(32, 32); doc.name = '同名'; const work = await WorkPackage.open(new Blob([new Uint8Array(encodeFixture(JSON.stringify(doc)))])), files = await work.copyFiles(), world = JSON.parse(new TextDecoder().decode(files.get('world.json'))); world.worldInfo.name = '同名'; files.set('world.json', new TextEncoder().encode(JSON.stringify(world))); const bytes = Buffer.from(await (await createPackageZip(files)).arrayBuffer());
+    const doc = createDocument(32, 32); doc.name = '同名'; const work = await WorkPackage.open(new Blob([new Uint8Array(await encodeFixture(JSON.stringify(doc)))])), files = await work.copyFiles(), world = JSON.parse(new TextDecoder().decode(files.get('world.json'))); world.worldInfo.name = '同名'; files.set('world.json', new TextEncoder().encode(JSON.stringify(world))); const bytes = Buffer.from(await (await createPackageZip(files)).arrayBuffer());
     for (const viewer of viewers) { await viewer.locator('#file').setInputFiles({ name: 'same.smepkg', mimeType: 'application/x-smepkg', buffer: bytes }); await expect(viewer.locator('#status')).toContainText('読み込みました'); await expect(viewer.getByRole('button', { name: 'マップを再読み込み', exact: true })).toBeDisabled(); }
     await expect.poll(labels).toEqual(['同名（1）', '同名（2）（閲覧）', '同名（3）（閲覧）']);
     const editorWindow = await application.browserWindow(editor);
@@ -206,7 +206,7 @@ async function nativeAboutWorkflow(): Promise<void> {
   expect(packed.version).toBe(source.version);
   const plist = await readFile(`${bundle}/Contents/Info.plist`, 'utf8');
   expect(plist.match(/<key>CFBundleShortVersionString<\/key>\s*<string>([^<]+)<\/string>/)?.[1]).toBe(source.version);
-  const format = { formatVersion: 7, subsetVersion: 1 };
+  const format = { formatVersion: 8, subsetVersion: 0 };
   expect(JSON.parse(extractFile(archive, 'dist/about.json').toString()).dataFormat).toEqual(format);
   const env: Record<string, string> = {}; for (const [key, value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
   const application = await _electron.launch({ executablePath: `${bundle}/Contents/MacOS/StoryMapEditor`, env });

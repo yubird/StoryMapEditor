@@ -36,6 +36,23 @@ test('地域だけを開き、一つの間取りを編集・保存・アンロ�
   facility.floorplan.objects = []; normalizeFurnitureNames(doc); deepStrictEqual(doc.objectNames.furniture, ['棚']);
 });
 
+test('地域の施設と名称範囲の色を復元し、保存元と別の読み込み結果を保持する', /** パレット展開と編集による保存元への影響を確認する。@param なし @returns 検証完了 */ async () => {
+  const doc = packageFixture(), facility = doc.facilities[0];
+  doc.palettes.map.push({ id: 'custom', name: '試験色', color: '#123456' });
+  facility.paletteId = 'custom';
+  doc.labels.push({ id: 'range', name: '範囲', cells: ['0,0'], label: { X: 0, Y: 0, SX: 0, SY: 0 }, fontSize: 12, paletteId: 'custom' });
+  const store = await PackageStore.open(await encodePackage(doc, new Map()));
+  const original = structuredClone(store.region), first = packageMapDocument(store);
+  strictEqual(first.facilities[0].fillColor, '#123456');
+  strictEqual(first.labels[0].fillColor, '#123456');
+  first.facilities[0].name = '編集中';
+  first.labels[0].cells.push('1,0');
+  deepStrictEqual(store.region, original);
+  const second = packageMapDocument(store);
+  strictEqual(second.facilities[0].name, facility.name);
+  deepStrictEqual(second.labels[0].cells, ['0,0']);
+});
+
 test('未表示の間取りのパレット削除と新規作成・削除・Undo用保存元を扱う', /** 参照とパレットの変更を検証する。@param なし @returns 検証完了 */ async () => {
   const source = await PackageStore.open(await encodePackage(packageFixture(), new Map())), doc = packageMapDocument(source), ids = packageFloorplanIds(source.region);
   replacePalette(doc, 'floorplan', [doc.palettes.floorplan[0]]);

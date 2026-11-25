@@ -1,3 +1,4 @@
+import { extendDrawingGrid } from '../canvas/drawing-grid.ts';
 import type { CommentData, ScenarioLayer } from '../comments/model.ts';
 import type { CellKey, Edge, MapDrawing, MapViewport, Paint } from '../../models/map.ts';
 import { cell, key } from '../../utils/grid.ts';
@@ -37,6 +38,7 @@ export function extendWorld(state: WorldState, edge: Edge, count: number, approv
       label.label[pointAxis] += count;
     }
   }
+  extendDrawingGrid(state.drawing, edge, count);
   state.info[field] += count; state.drawing[field] = state.info[field];
   state.info.wideWorldApproved ||= approved;
 }

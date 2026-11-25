@@ -4,7 +4,7 @@
 
 ## 完了した計画への案内
 
-Phase.8〜23は完了済み。計画・判断経緯・実績は履歴、現在の操作・制約は正式仕様を参照する。
+Phase.8〜24は完了済み。計画・判断経緯・実績は履歴、現在の操作・制約は正式仕様を参照する。
 
 | 完了した計画・概要 | 計画・実績の履歴 | 対応する現行仕様 |
 | --- | --- | --- |
@@ -15,7 +15,7 @@ Phase.8〜23は完了済み。計画・判断経緯・実績は履歴、現在�
 | Phase.11：閲覧専用表示・計測・柱と建具のコピー | [開発記録](../history/roadmap.md#phase11閲覧専用表示計測柱と建具のコピー) | [閲覧専用](../specs/L4/ui.read-only.md#閲覧専用の表示)・[計測](../specs/L5/editor.floorplan-editing.md#計測)・[柱のコピー](../specs/L5/editor.pillars.md)・[建具のコピー](../specs/L5/editor.fixtures.md#コピーとペースト) |
 | Phase.12：地域・間取りの軌道を線分で表現 | [開発記録](../history/roadmap.md#phase12地域マップ間取りの軌道表現) | [軌道の操作・制約](../specs/L5/editor.track-lines.md#軌道)・[軌道の保存](../specs/L1/io.package-file.md#軌道の保存) |
 | Phase.13：メニュー・About・ヘルプ等を整備 | [開発記録](../history/roadmap.md#phase13メニュー改善) | [実行環境とメニュー](../specs/L4/ui.application-menu.md#実行環境とメニュー)・[About](../specs/L4/ui.application-menu.md#storymapeditorについて)・[ヘルプ](../specs/L4/ui.application-menu.md#ヘルプとライセンス) |
-| Phase.14：保存形式と独立した変換アプリを整備 | [開発記録](../history/roadmap.md#phase14保存形式の互換性と変換)・[実データの変換確認](../history/data-migration.md#phase14の変換確認用データ) | [保存形式・受理範囲](../specs/L1/io.package-file.md)・[StoryMapConv](../specs/L1/io.format-conv.md#storymapconv) |
+| Phase.14：保存形式と独立した変換アプリを整備 | [開発記録](../history/roadmap.md#phase14保存形式の互換性と変換)・[実データの変換確認](../history/data-migration.md#phase14の変換確認用データ) | [保存形式・受理範囲](../specs/L1/io.package-file.md) |
 | Phase.15：隧道と通行可能域の改善 | [開発記録](../history/roadmap.md#phase15隧道ツールと通行可能域の改善) | [隧道](../specs/L5/editor.tunnel.md#隧道)・[通行可能域](../specs/L5/editor.floorplan-editing.md#床材と通行可能域)・[保存形式](../specs/L1/io.package-file.md) |
 | Phase.16：macOSのファイル関連付けとアイコン | [開発記録](../history/roadmap.md#phase16macosのファイル関連付けとアイコン) | [文書を開く](../specs/L4/ui.document-open.md#文書を開く) |
 | Phase.17：ワールド作品・コメントと複数地域 | [計画と開発記録](../history/roadmap.md#phase17ワールドモードとコメント)・[移植記録](../history/data-migration.md#phase17-step-7既存地域の作品への移植) | [ワールドと地域](../specs/L5/editor.world.md#ワールドと地域の編集)・[コメント](../specs/L5/editor.comments.md#コメントとシナリオ構成)・[保存形式](../specs/L1/io.package-file.md#smepkg-内部ファイル目録) |
@@ -25,6 +25,7 @@ Phase.8〜23は完了済み。計画・判断経緯・実績は履歴、現在�
 | Phase.21：コメント一覧・補足・窓の開口上端を改善 | [計画・判断・実績](../history/roadmap.md#phase21-コメント一覧と補足の改善) | [コメント](../specs/L5/editor.comments.md#コメントとシナリオ構成)・[保存形式と移行](../specs/L1/io.package-file.md#コメントの保存と移行)・[建具](../specs/L5/editor.fixtures.md#開口と素材の編集) |
 | Phase.23：拡張パネルと地域再入場時の検証表示 | [計画・実績](../history/roadmap.md#phase23-拡張パネル) | [拡張パネル](../specs/L4/ui.application-menu.md#拡張パネル)・[地域への入場](../specs/L4/ui.region-entry.md) |
 | Phase.22：ブラウザテスト環境の切り替えとデスクトップテストの安定化 | [判断・検証結果](../history/roadmap.md#phase22-テストの外部ブラウザ依存) | [検証手順](../../README.md#検証) |
+| Phase.24：モード間処理の共通化、PNGタイルとZstandardによる保存・読み込みの改善 | [計画・判断・実績](../history/roadmap.md#phase24-コードのリファクタリングと性能の見直し)・[セーブ移行](../history/data-migration.md#phase24-v80へのセーブ移行) | [保存仕様](../specs/L1/io.package-file.md)・[作業領域](../specs/L2/io.workspace.md)・[描画仕様](../specs/L4/ui.render-cache.md) |
 
 ## 将来の検討項目（実施Phase未定）
 
@@ -51,8 +52,8 @@ ZIPパッケージ、間取りの部分読み込みとモデル解放、Worker�
 ### 今後の形式改訂と配布
 
 - 同一format内のsubset互換の検討経緯は[Phase.15の開発記録](../history/roadmap.md#phase15隧道ツールと通行可能域の改善)を参照する。現在の受理範囲は[保存仕様](../specs/L1/io.package-file.md)を参照する。
-- 実データのsubset更新と複数段の形式変換は、その対象が生じたときに実装・検証する。直列変換基盤と現在の対応経路は[StoryMapConv仕様](../specs/L1/io.format-conv.md#storymapconv)を参照する。
-- 本体・変換アプリの案内と配布、対応OS、更新単位、配布サイト、Major切り替え時の配布および過去Majorの最新版の入手方法は未定。[配布サイトの保留項目](#配布サイトと公式版改変版の区別保留)も参照する。
+- 実データのsubset更新と複数段の形式変換は、その対象が生じたときに実装・検証する。
+- 本体の案内と配布、対応OS、更新単位、配布サイト、Major切り替え時の配布および過去Majorの最新版の入手方法は未定。[配布サイトの保留項目](#配布サイトと公式版改変版の区別保留)も参照する。
 - ソースコードの公開を検討する際は、アプリに組み込まれたライセンス表示を含め、本体の利用・改変・再配布条件と第三者ライセンスの扱いを見直す。公開の採否・時期や採用するライセンスは未定とし、現行の条件は[ヘルプとライセンス](../specs/L4/ui.application-menu.md#ヘルプとライセンス)を参照する。
 
 ### 配布サイトと公式版・改変版の区別（保留）

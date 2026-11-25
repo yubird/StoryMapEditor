@@ -1,6 +1,6 @@
 import { Editor } from './editor.ts';
 import { mountEditorShell } from './editor-shell.ts';
-import './style.css';
+import '../assets/editor.css';
 
 mountEditorShell();
 new Editor();

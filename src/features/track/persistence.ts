@@ -1,7 +1,7 @@
 import { position } from '../../utils/grid.ts';
 import type { GridPoint } from '../../models/map.ts';
 import type { TrackConnection, TrackSegment, TrackSurface } from './model.ts';
-import { activeTrackConnection, trackAssetBounds, trackSegmentError } from './geometry.ts';
+import { activeTrackConnection, trackSegmentValidator } from './geometry.ts';
 
 /** 軌道のオブジェクト値を検証する。@param value 入力 @returns オブジェクト */
 function object(value: unknown): Record<string, unknown> { if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('軌道データが不正です。'); return value as Record<string, unknown>; }
@@ -40,9 +40,10 @@ export function parseTrackLines(value: unknown, surface: TrackSurface): TrackSeg
 }
 /** 軌道の長さ・重なり・接続参照を検証する。@param surface 復元済みの編集面 @returns なし */
 export function validateTrackLines(surface: TrackSurface): void {
-  const bounds = trackAssetBounds(surface);
+  if (!surface.trackLines?.length) return;
+  const validateSegment = trackSegmentValidator(surface);
   for (const line of surface.trackLines ?? []) {
     for (const end of ['start', 'end'] as const) if (line[end === 'start' ? 'startConnection' : 'endConnection'] && !activeTrackConnection(surface, line, end)) throw new Error('軌道の接続先が存在しないか、接続位置が不正です。');
-    const issue = trackSegmentError(surface, line, bounds); if (issue) throw new Error(issue);
+    const issue = validateSegment(line); if (issue) throw new Error(issue);
   }
 }

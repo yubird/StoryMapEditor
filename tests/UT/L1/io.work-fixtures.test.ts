@@ -7,7 +7,8 @@ import { defaultPresets } from '../../../src/features/fixture-presets/model.ts';
 import { unpackFloor } from '../../../src/features/persistence/package-schema.ts';
 import { preparePalette } from '../../../src/features/palette/palette.ts';
 import { parseFloorplan } from '../../../src/features/floorplan/persistence.ts';
-import { WorkPackage, WORK_FORMAT } from '../../../src/features/persistence/work-package.ts';
+import { WorkPackage } from '../../../src/features/persistence/work-package.ts';
+const WORK_FORMAT = { formatVersion: 8, subsetVersion: 0 } as const;
 import { loadPackageFloorplan } from '../../../src/features/persistence/package-file.ts';
 import { decodeFixture, encodeFixture } from '../../helpers/package-codec.ts';
 
@@ -34,11 +35,13 @@ async function changedZip(path: string, mutate: (data: any) => void): Promise<Bl
 async function sample(): Promise<void> { assert.deepEqual(await validateWorkFixtures(await createPackageZip(sampleFiles())), defaultPresets()); }
 
 /** 建具を間取りモデルに復元して設定と開閉状態を保持する。@param なし @returns なし */
-function loadFloor(): void {
+async function loadFloor(): Promise<void> {
   const files = sampleFiles(), decoder = new TextDecoder();
   const path = 'regions/20000000-0000-4000-8000-000000000001/floorplans/10000000-0000-4000-8000-000000000001.json';
   const saved = JSON.parse(decoder.decode(files.get(path)!)), palettes = JSON.parse(decoder.decode(files.get('palettes.json')!));
-  const raw = unpackFloor(saved.floorplan); preparePalette({ palettes, facilities: [{ floorplan: raw }] }, 40);
+  const work = await WorkPackage.open(await createPackageZip(files)), store = await work.regionStore(work.regions[0].id);
+  const hydrated = await store.floorplan(saved.id, saved.facilityId) as typeof saved;
+  const raw = unpackFloor(hydrated.floorplan); preparePalette({ palettes, facilities: [{ floorplan: raw }] }, 40);
   const fixture = parseFloorplan(raw).fixtures[0];
   assert.deepEqual(fixture.configuration, defaultPresets().windows[0].configuration); assert.equal(fixture.bodyState, 'closed'); assert.equal(fixture.shutters, true); assert.equal(fixture.shutterState, 'open');
 }
@@ -64,9 +67,9 @@ async function workRoundtrip(): Promise<void> {
   facility.floorplan = floor;
   const testDocument = structuredClone(loaded.document), testFixture = testDocument.facilities.find(/** 対象施設を探す。@param item 施設 @returns 一致するか */ item => item.id === facility.id)!.floorplan!.fixtures[0];
   testFixture.configuration = { sillHeightCm: 50, openingHeightCm: 110, treatment: 'opening' }; testFixture.bodyState = 'open'; testFixture.shutterState = 'closed';
-  const testRoundtrip = JSON.parse(decodeFixture(encodeFixture(JSON.stringify(testDocument))).toString()), savedFixture = testRoundtrip.facilities.find(/** 対象施設を探す。@param item 施設 @returns 一致するか */ (item: { id: string }) => item.id === facility.id).floorplan.fixtures[0];
+  const testRoundtrip = JSON.parse((await decodeFixture(await encodeFixture(JSON.stringify(testDocument)))).toString()), savedFixture = testRoundtrip.facilities.find(/** 対象施設を探す。@param item 施設 @returns 一致するか */ (item: { id: string }) => item.id === facility.id).floorplan.fixtures[0];
   assert.deepEqual(savedFixture.configuration, testFixture.configuration); assert.equal(savedFixture.bodyState, 'open'); assert.equal(savedFixture.shutterState, 'closed');
-  delete testFixture.configuration; assert.throws(/** 設定が欠けた試験入力を拒否する。@param なし @returns なし */ () => encodeFixture(JSON.stringify(testDocument)));
+  delete testFixture.configuration; await assert.rejects(encodeFixture(JSON.stringify(testDocument)));
   const sources = new Map<string, typeof loaded.store>(); for (const item of loaded.document.facilities) if (item.floorplanId) sources.set(item.floorplanId, loaded.store);
   const blob = await work.encodeRegion(regionId, loaded.document, new Map(), sources, await work.thumbnailBytes(regionId), '2026-11-15T00:00:00.000Z');
   const restored = await WorkPackage.open(blob), again = await restored.loadRegion(regionId), restoredFacility = again.document.facilities.find(/** 同一施設を探す。@param item 施設 @returns 一致するか */ item => item.id === facility.id)!;
@@ -77,7 +80,7 @@ async function workRoundtrip(): Promise<void> {
 /** 必須ファイル、形式番号、各階建具の異常を拒否する。@param なし @returns なし */
 async function invalid(): Promise<void> {
   const files = sampleFiles(); files.delete('fixture-presets.json');
-  await assert.rejects(validateWorkFixtures(await createPackageZip(files)), /fixture-presets/);
+  await assert.rejects(validateWorkFixtures(await createPackageZip(files)), /ファイル一覧/);
   const legacyDefaults = await changedZip('fixture-presets.json', /** 修正前の標準プリセットを含める。@param data 保存一覧 @returns なし */ data => { Object.assign(data, defaultPresets()); });
   await assert.rejects(validateWorkFixtures(legacyDefaults), /IDまたは名称/);
   const badFormat = await changedZip('manifest.json', /** 不正な番号にする。@param data マニフェスト @returns なし */ data => { data.fileInfo.format.subsetVersion = WORK_FORMAT.subsetVersion + 1; });
@@ -90,38 +93,24 @@ async function invalid(): Promise<void> {
   assert.throws(/** 設定が欠けた建具を検証する。@param なし @returns なし */ () => validateWorkFloorFixtures(noConfiguration));
   const badUpper = await changedZip(plan, /** 上層階の建具に不正な親を指定する。@param data 間取り @returns なし */ data => { data.floorplan.upperFloors[0].fixtures.push({ ...data.floorplan.fixtures[0], parentId: 'missing' }); });
   await assert.rejects(validateWorkFixtures(badUpper), /親が不正/);
-  const badFloor = await changedZip(plan, /** 建具以外の敷地セルを不正にする。@param data 間取り @returns なし */ data => { data.floorplan.site.push('999999,999999'); });
-  await assert.rejects(validateWorkFixtures(badFloor), /間取り/);
+  const badFloor = await changedZip(plan, /** 建具以外の敷地セルを不正にする。@param data 間取り @returns なし */ data => { data.floorplan.site = ['999999,999999']; });
+  await assert.rejects(validateWorkFixtures(badFloor), /タイル対象のセルデータ/);
 }
 test('作品サンプルのプリセットと建具を検証する', sample);
 test('間取りの建具設定を編集モデルに読み込む', loadFloor);
 test('作品の通常読込とワールド保存で建具を保持する', workRoundtrip);
 test('作品のプリセット・形式・各階の建具の不正を拒否する', invalid);
 
-test('7/0のファイル名をトリムして補足へ移行し、7/1で保存する', /** 旧作品・保存結果・タグの不正値を検証する。@param なし @returns 完了 */ async () => {
-  const files = sampleFiles(0), decoder = new TextDecoder(), encoder = new TextEncoder();
-  const comments = JSON.parse(decoder.decode(files.get('comments.json')));
-  const longTag = '𠮷'.repeat(64);
-  comments.comments[0].fileName = '　chapter1/002.txt  ';
-  comments.comments[1].fileName = '　 '; comments.comments[2].fileName = '';
-  comments.comments.push({ ...comments.comments[0], commentId: '40000000-0000-4000-8000-000000000004', fileName: longTag });
-  comments.comments.push({ ...comments.comments[0], commentId: '40000000-0000-4000-8000-000000000005', fileName: undefined });
-  files.set('comments.json', encoder.encode(JSON.stringify(comments)));
-  const work = await WorkPackage.open(await createPackageZip(files));
-  assert.equal(work.subsetVersion, 0);
-  assert.deepEqual(work.commentData.comments.map(/** タグを得る。@param comment コメント @returns タグ */ comment => comment.tags), [['chapter1/002.txt'], undefined, undefined, [longTag], undefined]);
-  assert.deepEqual((await work.copyFiles()).get('comments.json'), files.get('comments.json'));
-  const saved = await WorkPackage.open(await work.encodeWorld(work.drawingBase(), '2026-11-22T00:00:00.000Z'));
-  assert.equal(saved.subsetVersion, 1); assert.deepEqual(saved.commentData, work.commentData);
-  const persisted = JSON.parse(decoder.decode((await saved.copyFiles()).get('comments.json')));
-  for (const comment of persisted.comments) assert.equal('fileName' in comment, false);
+test('v8.0で旧コメント項目と不正な補足を拒否する', /** 旧コメント項目と不正な配列を拒否する。@param なし @returns 完了 */ async () => {
+  const old = await changedZip('comments.json', /** 廃止済みのファイル名を設定する。@param value コメントJSON @returns なし */ value => { value.comments[0].fileName = 'chapter1/002.txt'; });
+  await assert.rejects(WorkPackage.open(old), /コメント/);
   for (const tags of [null, 'タグ', [null], ['　'], ['改\n行'], Array(6).fill('タグ')]) {
     const invalid = await changedZip('comments.json', /** タグに不正値を設定する。@param value コメントJSON @returns なし */ value => { value.comments[0].tags = tags; });
     await assert.rejects(WorkPackage.open(invalid), /補足|コメント/);
   }
 });
 
-test('7/1で天井に届く窓プリセットと配置済みの窓を保存できる', /** 220cmと天井を超えるケースを検証する。@param なし @returns 完了 */ async () => {
+test('v8.0で天井に届く窓プリセットと配置済みの窓を保存できる', /** 220cmと天井を超えるケースを検証する。@param なし @returns 完了 */ async () => {
   const path = 'regions/20000000-0000-4000-8000-000000000001/floorplans/10000000-0000-4000-8000-000000000001.json';
   const configuration = { sillHeightCm: 190, openingHeightCm: 30, treatment: 'opening' } as const;
   const blob = await changedZip(path, /** 窓を天井へ移す。@param value 間取り @returns なし */ value => { value.floorplan.fixtures[0].configuration = configuration; });
@@ -157,7 +146,7 @@ test('作品の通常読込は不正な形式番号と未対応の番号の組�
     { formatVersion: 7, subsetVersion: -1 },
     { formatVersion: 7, subsetVersion: Number.MAX_SAFE_INTEGER + 1 },
   ];
-  const unsupported = [{ formatVersion: 6, subsetVersion: 1 }, { formatVersion: 7, subsetVersion: 2 }, { formatVersion: 8, subsetVersion: 0 }];
+  const unsupported = [{ formatVersion: 6, subsetVersion: 1 }, { formatVersion: 7, subsetVersion: 0 }, { formatVersion: 7, subsetVersion: 1 }, { formatVersion: 8, subsetVersion: 1 }];
   for (const [formats, reason] of [[invalidFormats, /番号が不正/], [unsupported, /対応していない作品の保存形式/]] as const) {
     for (const format of formats) {
       const blob = await changedZip('manifest.json', /** 形式番号を試験値へ差し替える。@param manifest マニフェスト @returns なし */ manifest => { manifest.fileInfo.format = format; });

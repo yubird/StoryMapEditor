@@ -12,7 +12,7 @@ import type { MapDocument, NameRange } from '../../../../src/models/map.ts';
 /** 保存データを読む。@param page 画面 @returns 文書 */
 async function saved(page: Page): Promise<MapDocument> {
   const pending = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click();
-  return parseMapModel(decodeFixture(await readFile((await (await pending).path())!)).toString());
+  return parseMapModel((await decodeFixture(await readFile((await (await pending).path())!))).toString());
 }
 /** 範囲の内側の画素を読む。@param page 画面 @returns RGB */
 async function pixel(page: Page): Promise<number[]> { return page.locator('#map-canvas').evaluate(readPixel); }
@@ -31,7 +31,7 @@ async function workflow(page: Page, mode: 'map' | 'plan'): Promise<void> {
   const doc = createDocument(16, 16), label: NameRange = { id: 'district', name: '鍛冶屋街', cells: rectangle({ x: 8, y: 8 }, { x: 23, y: 31 }), label: point(16, 20, 4), fontSize: 18 }; doc.palettes[mode === 'map' ? 'map' : 'floorplan'].push({ id: 'red', name: '赤', color: '#ff0000' });
   if (mode === 'map') doc.labels = [label];
   else { const f = addFacility(doc, 2, 2), plan = createFloorplan(doc, f, false); f.floorplan = plan; plan.entrances = []; plan.labels = [label]; }
-  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'appearance.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page);
+  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'appearance.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page);
   if (mode === 'plan') { await page.locator('#map-canvas').click({ position: { x: 110, y: 110 }, button: 'right' }); await enterFloorplan(page); }
   const original = await pixel(page);
   await selectCanvasAt(page, { x: 4, y: 5 }); await page.getByRole('button', { name: '名称を設定', exact: true }).click();
@@ -54,7 +54,7 @@ async function workflow(page: Page, mode: 'map' | 'plan'): Promise<void> {
   const pending = page.waitForEvent('download'); await page.getByRole('button', { name: 'PNG出力', exact: true }).click();
   if (mode === 'map') await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
   const png = await readFile((await (await pending).path())!); expect(png.subarray(1, 4).toString()).toBe('PNG'); expect(await page.evaluate(pngPixel, png.toString('base64'))).toEqual([255, 0, 0]);
-  await page.reload(); await page.locator('#file').setInputFiles({ name: 'roundtrip.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(result)) }); await enterRegionFromWorld(page); expect(await saved(page)).toEqual(result);
+  await page.reload(); await page.locator('#file').setInputFiles({ name: 'roundtrip.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(result)) }); await enterRegionFromWorld(page); expect(await saved(page)).toEqual(result);
   /** モードに対応する名称を返す。@param current 文書 @returns 名称一覧 */
   function labels(current: MapDocument): NameRange[] { return mode === 'map' ? current.labels : current.facilities[0].floorplan!.labels!; }
 }

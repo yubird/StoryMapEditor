@@ -10,14 +10,14 @@ import { parseMapModel } from '../../../../src/features/persistence/files.ts';
 import { VIEW_MARGIN } from '../../../../src/features/canvas/viewport.ts';
 import type { MapDocument } from '../../../../src/models/map.ts';
 /** 保存文書を読む。@param page 画面 @returns 文書 */
-async function saved(page: Page): Promise<MapDocument> { const waiting = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); return parseMapModel(decodeFixture(await readFile((await (await waiting).path())!)).toString()); }
+async function saved(page: Page): Promise<MapDocument> { const waiting = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); return parseMapModel((await decodeFixture(await readFile((await (await waiting).path())!))).toString()); }
 /** 新規作成手順に依存せず、両モードで駅のアンカーとブラシを検証する。@param fixture 画面 @returns 完了 */
 async function editStations({ page }: { page: Page }): Promise<void> {
   for (const floor of [false, true]) {
     const doc = createDocument(), parent = addFacility(doc, 2, 2), plan = createFloorplan(doc, parent, false); parent.floorplan = plan; plan.entrances = [];
     const surface = floor ? landscape(plan) : doc;
     const station = addFacility(surface, 4, 4, 'station');
-    await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'station.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page);
+    await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'station.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page);
     if (floor) { await selectFacility(page, parent); await enterFloorplan(page); }
     await page.locator('#stage').evaluate(/** 原点を表示する。@param stage 領域 @param margin 余白 @returns なし */ (stage, margin) => { stage.scrollLeft = margin; stage.scrollTop = margin; }, VIEW_MARGIN);
     const canvas = page.locator('#map-canvas'), box = (await canvas.boundingBox())!;

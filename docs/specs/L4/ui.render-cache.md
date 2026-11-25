@@ -38,6 +38,24 @@
 
 間取り操作の取消では、スナップショットから間取りと家具・景観の名称一覧と色設定を復元し、未変更の地域の参照を保持する。新規読込へ地域キャッシュを流用する処理ではない。
 
+## 描画寸法と操作判定
+
+描画や操作に共通する寸法とズーム換算は `canvas/metrics.ts` に置く。通常描画、PNG出力、Worker、選択・吸着判定で同じ計算を使う。
+
+| 単位 | 用途 |
+| --- | --- |
+| `Meters` | 間取り上の実寸。壁厚や吸着の最大実距離 |
+| `BasePx` | 基準セル32 CSS pxを基準にした描画寸法。文字、マーカー、模様などを `scaledPixels` で現在のCSS画素に換算する。ワールドのズーム表示は基準セル16 CSS pxを100%とする |
+| `Px` | 現在のCSS画素。ハンドル、選択余白、最低表示幅などの画面上の寸法 |
+| 分割座標 | `gridPixels` と `pixelsToGrid` でCSS画素と相互に換算する。基準セルの実寸はモードごとの[描画域と編集刻み](../L5/editor.floorplan-editing.md#描画域と編集刻み)に従う |
+| デバイス画素 | DPRは `canvasBufferSize` に渡して描画バッファの寸法を求める。ポインター座標と操作余白はCSS画素で計算する |
+
+壁には `wallMetrics`、ハンドルには `handleMetrics` と `handleHit`、出入り口と行き先には `entranceMetrics` と `directionMetrics` を使う。操作範囲は描画寸法に余白を加えて求め、壁の吸着範囲は中心線から表面までの距離を含める。名称の文字高は `scaledPixels` と `fontGridSize` で換算し、画面座標は定規・余白・スクロールを含めて `canvasOrigin` と `canvasToGrid` で処理する。PNGの倍率は `exportScale` で別に求める。
+
+## 表示の重なり順
+
+ワールドでは地図の上に目印、コメント、地域ポイントをこの順に重ねる。地域の詳細表示と間取りでは、地形と名称範囲の塗りの上に軌道を重ね、施設・駅の形状を軌道の手前に描く。地域の低倍率概観では、施設・名称範囲と下地を合成した画像の上に隧道・軌道・行き先を描く。間取りの名称範囲は、塗りを壁・塀・柱より奥、文字を手前に描く。部屋名は家具・景観より手前に描く。
+
 ## 検証
 
 実Canvasと実画面で次を検証する。
@@ -61,7 +79,10 @@
 
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
+| 実装 | `CANVAS_METRICS / canvasToGrid / exportScale` | 描画、入力判定、PNG出力に共通する寸法と換算 | [metrics.ts](../../../src/features/canvas/metrics.ts) |
+| テスト | 描画寸法と操作判定の整合 | 倍率・分割数・DPRでの座標換算、壁の吸着、マーカーとハンドルの範囲、PNG出力を確認する | [model.canvas-metrics.test.ts](../../../tests/UT/L3/model.canvas-metrics.test.ts) |
 | 実装 | `drawDocument` | 表示範囲に応じた詳細画像・概観画像を生成し、描画に再利用する | [render.ts](../../../src/features/canvas/render.ts) |
+| 実装 | `renderWorldViewport / drawFloorplan` | 目印・地域ポイントや間取り各要素を順に合成する | [viewport.ts](../../../src/modes/world/viewport.ts)・[render.ts](../../../src/features/floorplan/render.ts) |
 | 実装 | `retainImage / forgetImage` | 共通の画像容量を管理し、追い出すCanvasとImageBitmapを解放する | [image-budget.ts](../../../src/features/canvas/image-budget.ts) |
 | 実装 | `requestRaster / cancelRasterWork` | 描画Workerへ画像生成を依頼し、離脱時などに生成を取り消す | [raster.ts](../../../src/features/canvas/raster.ts) |
 | 実装 | `drawPlanTerrain / invalidateFloorplanBrush` | 間取りの下地を描画し、変更ブロックだけを無効化する | [render-cache.ts](../../../src/features/floorplan/render-cache.ts) |

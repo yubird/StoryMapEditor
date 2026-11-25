@@ -25,7 +25,7 @@ async function nativeCompositeRoom():Promise<void>{
       {id:'closet',kind:'wall',start:point(4,8,4),end:point(16,8,4)},
     ];plan.fixtures=[makeFixture(plan.walls[4],4,'door',2,4)];
     for(let y=4;y<16;y++)for(let x=4;x<16;x++)plan.floors[`${x},${y}`]=y<8?'wood':'tatami';
-    await page.locator('#file').setInputFiles({name:'composite.smepkg',mimeType:'application/x-smepkg',buffer:encodeFixture(JSON.stringify(doc))});await expect(page.locator('#status')).toContainText('読み込みました');await enterRegionFromWorld(page);
+    await page.locator('#file').setInputFiles({name:'composite.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(doc))});await expect(page.locator('#status')).toContainText('読み込みました');await enterRegionFromWorld(page);
     await page.locator('#stage').evaluate(resetNativeView,VIEW_MARGIN);await page.locator('#map-canvas').click({position:{x:112,y:112}});await page.getByRole('button',{name:'間取りの編集',exact:true}).click();
     await expect(page.locator('#plan-tools')).toBeVisible();await page.locator('#stage').evaluate(resetNativeView,VIEW_MARGIN);await application.evaluate(approveSave,path);
     /** 分割セルの中心をクリックする。@param x 横 @param y 縦 @param shift 空間の追加除外 @returns 完了 */

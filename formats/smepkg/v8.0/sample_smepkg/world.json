@@ -1,0 +1,61 @@
+{
+  "worldInfo": {
+    "name": "形式参照用の作品",
+    "cols": 130,
+    "rows": 256,
+    "cellKilometers": 4,
+    "north": "right",
+    "wideWorldApproved": false
+  },
+  "drawingData": {
+    "labels": [],
+    "regionPoints": [
+      {
+        "regionId": "20000000-0000-4000-8000-000000000001",
+        "position": {
+          "X": 8,
+          "Y": 12,
+          "SX": 0,
+          "SY": 0
+        }
+      }
+    ],
+    "landmarks": [
+      {
+        "id": "50000000-0000-4000-8000-000000000001",
+        "name": "関所",
+        "subtitle": "北方への入口",
+        "paletteId": "standard",
+        "position": {
+          "X": 12,
+          "Y": 8,
+          "SX": 0,
+          "SY": 0
+        }
+      }
+    ]
+  },
+  "viewport": {
+    "zoom": 1,
+    "left": 480,
+    "top": 480
+  },
+  "scenarioLayers": [
+    {
+      "name": "章",
+      "type": "integer"
+    },
+    {
+      "name": "話",
+      "type": "integer",
+      "optional": false
+    }
+  ],
+  "indexes": {
+    "furnitureNames": {
+      "10000000-0000-4000-8000-000000000001": [
+        "机"
+      ]
+    }
+  }
+}

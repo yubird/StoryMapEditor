@@ -65,7 +65,7 @@ test('名称範囲の共通操作はモードごとの座標を維持する', /*
   assert.deepEqual(transformNameRange(label, 'label', { x: 4, y: 2 }, { x: 2, y: 2 }, { cols: 16, rows: 16, division: 1 }, 'world').label, point(label.label.X + 2, label.label.Y, 1));
 });
 import { createPackageZip } from '../../../src/features/persistence/package-zip.ts';
-import { readFile } from 'node:fs/promises';
+import { sampleWorkFiles } from '../../helpers/world-editor.ts';
 import { loadPackageFloorplan } from '../../../src/features/persistence/package-file.ts';
 
 test('地域ポイントは基準セルで検索し、左上への拡張に追従する', /** 地域ポイントの座標を検証する。@param なし @returns なし */ () => {
@@ -95,10 +95,7 @@ test('地域ポイントの保存データはIDと座標の重複や範囲外を
 });
 
 test('作品目録と地域ポイントの対応を確認し、未展開の地域と間取りを取得する', /** 作品サンプルと不正な参照を検証する。@param なし @returns 完了 */ async () => {
-  const root = new URL('../../../formats/smepkg/v7.0/sample_smepkg/', import.meta.url), regionId = '20000000-0000-4000-8000-000000000001', planId = '10000000-0000-4000-8000-000000000001';
-  const paths = ['manifest.json', 'world.json', 'palettes.json', 'comments.json', 'fixture-presets.json', `regions/${regionId}/region.json`, `regions/${regionId}/thumbnail.png`, `regions/${regionId}/floorplans/${planId}.json`];
-  const files = new Map<string, Uint8Array<ArrayBuffer>>();
-  for (const path of paths) files.set(path, new Uint8Array(await readFile(new URL(path, root))));
+  const { files, paths, region: regionId } = await sampleWorkFiles(), planId = '10000000-0000-4000-8000-000000000001';
   const work = await WorkPackage.open(await createPackageZip(files));
   assert.deepEqual(await work.paletteUsages('floorplan', 'desk-brown'), ['形式参照用の地域 ＞ 雛形の家：机']);
   assert.deepEqual(await work.paletteUsages('floorplan', 'desk-brown', regionId), []);
@@ -114,6 +111,11 @@ test('作品目録と地域ポイントの対応を確認し、未展開の地�
   multi.set('manifest.json', encoder.encode(JSON.stringify(manifestMulti))); multi.set('world.json', encoder.encode(JSON.stringify(worldMulti)));
   multi.set(`regions/${secondRegion}/region.json`, encoder.encode(JSON.stringify(secondData))); multi.set(`regions/${secondRegion}/floorplans/${secondPlan}.json`, encoder.encode(JSON.stringify(secondFloor)));
   multi.set(`regions/${secondRegion}/thumbnail.png`, files.get(`regions/${regionId}/thumbnail.png`)!);
+  const tiles = `tiles/regions/${regionId}/`;
+  for (const [path, bytes] of files) if (path.startsWith(tiles)) {
+    const destination = path.slice(tiles.length).replace(`floorplans/${planId}/`, `floorplans/${secondPlan}/`);
+    multi.set(`tiles/regions/${secondRegion}/` + destination, bytes);
+  }
   const multiWork = await WorkPackage.open(await createPackageZip(multi));
   const multiPalette = await multiWork.sharedPalettes(); multiPalette.floorplan = multiPalette.floorplan.filter(/** 削除色を除く。@param entry 色 @returns 残すか */ entry => entry.id !== 'desk-brown');
   const multiReplaced = await multiWork.replaceSharedPalettes(multiPalette, /** 既存の試験画像を返す。@param なし @returns PNG */ async () => files.get(`regions/${regionId}/thumbnail.png`)!);
@@ -145,7 +147,7 @@ test('作品目録と地域ポイントの対応を確認し、未展開の地�
   edited.document.name = '編集した地域';
   const planSources = new Map([[planId, edited.store]]);
   const savedWork = await WorkPackage.open(await editableWork.encodeRegion(regionId, edited.document, new Map(), planSources, files.get(`regions/${regionId}/thumbnail.png`)!, '2026-11-12T00:00:00.000Z'));
-  const savedManifest = JSON.parse(new TextDecoder().decode((await savedWork.copyFiles()).get('manifest.json'))); assert.deepEqual(savedManifest.fileInfo.format, { formatVersion: 7, subsetVersion: 1 });
+  const savedManifest = JSON.parse(new TextDecoder().decode((await savedWork.copyFiles()).get('manifest.json'))); assert.deepEqual(savedManifest.fileInfo.format, { formatVersion: 8, subsetVersion: 0 });
   assert.equal((await savedWork.loadRegion(regionId)).document.name, '編集した地域');
   assert.deepEqual(await savedWork.floorplanBytes(regionId, planId), await work.floorplanBytes(regionId, planId));
   assert.deepEqual(savedWork.commentData, editableWork.commentData);
@@ -181,12 +183,12 @@ test('作品目録と地域ポイントの対応を確認し、未展開の地�
   restored.info.name = restored.drawing.name = '変更後'; restored.drawing.paint['3,3'] = 'forest';
   const updated = await WorkPackage.open(await work.encodeWorld(restored, '2026-11-12T00:00:00.000Z'));
   assert.deepEqual(updated.regions[0], { id: regionId, position: restored.regions[0].position, fontSize: 28, labelSide: 'top', writing: 'vertical' });
-  const updatedManifest = JSON.parse(new TextDecoder().decode((await updated.copyFiles()).get('manifest.json'))); assert.deepEqual(updatedManifest.fileInfo.format, { formatVersion: 7, subsetVersion: 1 });
+  const updatedManifest = JSON.parse(new TextDecoder().decode((await updated.copyFiles()).get('manifest.json'))); assert.deepEqual(updatedManifest.fileInfo.format, { formatVersion: 8, subsetVersion: 0 });
   assert.equal(updated.drawingBase().info.name, '変更後'); assert.equal(updated.drawingBase().drawing.paint['3,3'], 'forest');
   const updatedFiles = await updated.copyFiles();
   for (const path of paths.filter(/** 編集しないファイルを選ぶ。@param item ファイル名 @returns 保存時に保持するか */ item => item.startsWith('regions/'))) assert.deepEqual(updatedFiles.get(path), files.get(path));
   assert.deepEqual(updated.commentData, work.commentData);
-  assert.deepEqual(updated.commentData.comments[0].tags, ['chapter1/002.txt']);
+  assert.deepEqual(updated.commentData.comments[0].tags, ['chapter1/002.txt', '第12話でも言及']);
   const withoutRegion = structuredClone(restored); withoutRegion.regions = [];
   const removed = await WorkPackage.open(await work.encodeWorld(withoutRegion, '2026-11-12T00:00:00.000Z'));
   assert.equal(removed.regions.length, 0);
@@ -222,7 +224,7 @@ test('作品目録と地域ポイントの対応を確認し、未展開の地�
   await assert.rejects(WorkPackage.open(await createPackageZip(files)), /ファイル一覧/);
 });
 
-test('地域のない新規作品を形式7のパッケージに出力する', /** ワールドの塗りと目印を出力して読み戻す。@param なし @returns 完了 */ async () => {
+test('地域のない新規作品をv8.0のタイル形式に出力する', /** ワールドの塗りと目印を出力して読み戻す。@param なし @returns 完了 */ async () => {
   const state = fixture(); state.drawing.paint['2,3'] = 'forest';
   state.landmarks.push({ id: '50000000-0000-4000-8000-000000000001', name: '関所', subtitle: '', paletteId: 'standard', position: point(4, 5, 1) });
   state.drawing.labels.push({ id: 'label', name: '北国', cells: ['4,5', '5,5'], label: point(4, 5, 1), fontSize: 20, paletteId: 'standard', fillColor: '#86ab70', showRange: true, translucent: true });
@@ -243,10 +245,14 @@ test('地域のない新規作品を形式7のパッケージに出力する', /
   const corrupted = await work.copyFiles(), rawWorld = JSON.parse(new TextDecoder().decode(corrupted.get('world.json')));
   rawWorld.drawingData.landmarks[0].paletteId = 'missing'; corrupted.set('world.json', new TextEncoder().encode(JSON.stringify(rawWorld)));
   await assert.rejects(WorkPackage.open(await createPackageZip(corrupted)), /目印/);
-  rawWorld.drawingData.landmarks[0].paletteId = 'standard'; rawWorld.drawingData.paint['256,0'] = 'forest'; corrupted.set('world.json', new TextEncoder().encode(JSON.stringify(rawWorld)));
-  const badPaint = await WorkPackage.open(await createPackageZip(corrupted));
-  assert.throws(/** 範囲外の地形を復元する。@param なし @returns 編集状態 */ () => badPaint.drawingBase(), /地形/);
-  delete rawWorld.drawingData.paint['256,0']; rawWorld.drawingData.labels[0].paletteId = 'missing'; corrupted.set('world.json', new TextEncoder().encode(JSON.stringify(rawWorld)));
+  rawWorld.drawingData.landmarks[0].paletteId = 'standard'; corrupted.set('world.json', new TextEncoder().encode(JSON.stringify(rawWorld)));
+  const indexPath = 'tiles/world/index.json', originalIndex = corrupted.get(indexPath)!;
+  const index = JSON.parse(new TextDecoder().decode(originalIndex));
+  index.layers.terrain.tiles[0].x = index.width;
+  corrupted.set(indexPath, new TextEncoder().encode(JSON.stringify(index)));
+  await assert.rejects(WorkPackage.open(await createPackageZip(corrupted)), /位置・寸法/);
+  corrupted.set(indexPath, originalIndex);
+  rawWorld.drawingData.labels[0].paletteId = 'missing'; corrupted.set('world.json', new TextEncoder().encode(JSON.stringify(rawWorld)));
   const badLabel = await WorkPackage.open(await createPackageZip(corrupted));
   assert.throws(/** 不正な色参照を復元する。@param なし @returns 編集状態 */ () => badLabel.drawingBase(), /パレット/);
   state.landmarks[0].paletteId = 'missing';
@@ -295,10 +301,10 @@ test('ワールドコメントとScenarioは保存往復し、範囲拡張に追
   assert.equal(second.drawingBase().commentData.comments[0].updatedTimestamp, '2026-11-12T00:00:00.000Z');
 });
 
-test('作品形式7.1の表示位置は保存往復し旧形式と不正値を拒否する', /** 任意の表示位置と形式番号を検証する。@param なし @returns 完了 */ async () => {
+test('作品形式v8.0の表示位置は保存往復し旧形式と不正値を拒否する', /** 任意の表示位置と形式番号を検証する。@param なし @returns 完了 */ async () => {
   const state = fixture(); state.viewport = { zoom: 1.25, left: 140, top: 220 };
   const blob = await encodeNewWork(state, '2026-11-12T00:00:00.000Z'), work = await WorkPackage.open(blob); assert.deepEqual(work.drawingBase().viewport, state.viewport);
-  const original = await work.copyFiles(), manifest = JSON.parse(new TextDecoder().decode(original.get('manifest.json'))); assert.deepEqual(manifest.fileInfo.format, { formatVersion: 7, subsetVersion: 1 });
+  const original = await work.copyFiles(), manifest = JSON.parse(new TextDecoder().decode(original.get('manifest.json'))); assert.deepEqual(manifest.fileInfo.format, { formatVersion: 8, subsetVersion: 0 });
   for (const viewport of [null, {}, { zoom: 0, left: 1, top: 1 }, { zoom: 5, left: 1, top: 1 }, { zoom: 1, left: -1, top: 0 }, { zoom: 1, left: 0 }]) {
     const files = new Map(original), world = JSON.parse(new TextDecoder().decode(files.get('world.json'))); world.viewport = viewport; files.set('world.json', new TextEncoder().encode(JSON.stringify(world)));
     await assert.rejects(WorkPackage.open(await createPackageZip(files)), /不正/);
