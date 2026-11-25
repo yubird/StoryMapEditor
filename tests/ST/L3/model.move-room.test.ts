@@ -12,7 +12,7 @@ test('検証済みの作業ファイルを読み戻して部屋を移動する',
   const root = await mkdtemp(join(tmpdir(), 'storymap-move-room-'));
   const workspace = new Workspace(root);
   const owner = 1;
-  const prepared = new PreparedWork({ create, read: workspace.read.bind(workspace, owner), write: workspace.write.bind(workspace, owner), discard, release });
+  const prepared = new PreparedWork({ create, read: workspace.read.bind(workspace, owner), write: workspace.write.bind(workspace, owner), readPrepared: workspace.readPrepared.bind(workspace, owner), writePrepared: workspace.writePrepared.bind(workspace, owner), discard, release });
 
   /** テスト用の作品の作業領域を確保する。@param なし @returns セッションID */
   async function create(): Promise<string> { return workspace.create(owner); }

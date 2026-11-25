@@ -7,7 +7,8 @@ import { defaultPresets } from '../../../src/features/fixture-presets/model.ts';
 import { unpackFloor } from '../../../src/features/persistence/package-schema.ts';
 import { preparePalette } from '../../../src/features/palette/palette.ts';
 import { parseFloorplan } from '../../../src/features/floorplan/persistence.ts';
-import { WorkPackage, WORK_FORMAT } from '../../../src/features/persistence/work-package.ts';
+import { WorkPackage } from '../../../src/features/persistence/work-package.ts';
+const WORK_FORMAT = { formatVersion: 7, subsetVersion: 1 } as const;
 import { loadPackageFloorplan } from '../../../src/features/persistence/package-file.ts';
 import { decodeFixture, encodeFixture } from '../../helpers/package-codec.ts';
 
@@ -157,7 +158,7 @@ test('作品の通常読込は不正な形式番号と未対応の番号の組�
     { formatVersion: 7, subsetVersion: -1 },
     { formatVersion: 7, subsetVersion: Number.MAX_SAFE_INTEGER + 1 },
   ];
-  const unsupported = [{ formatVersion: 6, subsetVersion: 1 }, { formatVersion: 7, subsetVersion: 2 }, { formatVersion: 8, subsetVersion: 0 }];
+  const unsupported = [{ formatVersion: 6, subsetVersion: 1 }, { formatVersion: 7, subsetVersion: 2 }, { formatVersion: 8, subsetVersion: 1 }];
   for (const [formats, reason] of [[invalidFormats, /番号が不正/], [unsupported, /対応していない作品の保存形式/]] as const) {
     for (const format of formats) {
       const blob = await changedZip('manifest.json', /** 形式番号を試験値へ差し替える。@param manifest マニフェスト @returns なし */ manifest => { manifest.fileInfo.format = format; });

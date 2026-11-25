@@ -26,7 +26,7 @@ export class PackageValidation {
         for (const [id, state] of this.states) if (state.status === 'checking') this.states.set(id, { status: 'error', error: '間取りの検証処理が停止しました。ファイルを開き直してください。' });
         worker.terminate(); this.worker = null; changed();
       };
-      worker.postMessage({ blob: store.sourceBlob(), facilities: targets } satisfies ValidationRequest);
+      worker.postMessage({ ...store.validationSource(), facilities: targets } satisfies ValidationRequest);
     } catch {
       this.worker?.terminate(); this.worker = null;
       for (const [id, state] of this.states) if (state.status === 'checking') this.states.set(id, { status: 'error', error: '間取りの検証処理を開始できませんでした。' });

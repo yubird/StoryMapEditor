@@ -172,7 +172,7 @@ export class WorldEditor {
     const original = this.preparedRegions.get(id);
     const prepared = original && this.preparedWork && this.regionArchive.get(id) === original &&
       (source === original || JSON.stringify(await source.sharedPalettes()) === JSON.stringify(await original.sharedPalettes()))
-      ? await this.preparedWork.region(id) : undefined;
+      ? await this.preparedWork.region(id, !!original.tiles) : undefined;
     if (this.closed || this.source !== source || !this.state.regions.some(/** 移動先の地域が残っているか調べる。@param region 地域 @returns 対象ならtrue */ (region) => region.id === id)) return;
     const name = this.state.regions.find(/** 地域の編集中の名称を探す。@param region 地域 @returns 対象ならtrue */ (region) => region.id === id)?.name;
     if (prepared && name !== undefined) prepared.document.name = name;
@@ -689,10 +689,10 @@ export class WorldEditor {
         try {
           if (this.regionArchive.get(result.id) !== source || failed.has(result.id)) return;
           if (result.status === 'floorplan') {
-            await prepared?.write(`floorplan-${result.planId}`, result.content);
+            await prepared?.write(`floorplan-${result.planId}`, result.content, result.files);
             return;
           }
-          if (prepared && result.content) await prepared.write(`region-${result.id}`, result.content);
+          if (prepared && result.content) await prepared.write(`region-${result.id}`, result.content, result.files);
           if (this.validationWorker !== worker || this.regionArchive.get(result.id) !== source) return;
           if (prepared && result.content) this.preparedRegions.set(result.id, source);
           this.verifiedPlans.set(result.id, result.plans);

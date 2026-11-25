@@ -14,8 +14,8 @@ export async function encodePackage(doc: MapDocument, ids: ReadonlyMap<string, s
   return createPackageZip(await encodePackageFiles(doc, ids, source));
 }
 
-/** 地域の保存用ファイルを生成し、未展開の間取りも引き継ぐ。@param doc 保存文書 @param ids 施設と間取りの対応 @param source 未展開の間取りの保存元 @returns 地域のファイル一覧 */
-export async function encodePackageFiles(doc: MapDocument, ids: ReadonlyMap<string, string>, source?: PackageStore | ReadonlyMap<string, PackageStore>): Promise<Map<string, Uint8Array<ArrayBuffer>>> {
+/** 地域の保存用ファイルを生成し、未展開の間取りも引き継ぐ。@param doc 保存文書 @param ids 施設と間取りの対応 @param source 未展開の間取りの保存元 @param copy 未展開間取りの専用コピー処理 @returns 地域のファイル一覧 */
+export async function encodePackageFiles(doc: MapDocument, ids: ReadonlyMap<string, string>, source?: PackageStore | ReadonlyMap<string, PackageStore>, copy?: (id: string, store: PackageStore) => Promise<Uint8Array<ArrayBuffer> | undefined>): Promise<Map<string, Uint8Array<ArrayBuffer>>> {
   const canonical = JSON.parse(projectJSON(doc)) as Record<string, unknown>;
   const documents = splitPackage(canonical, new Date().toISOString(), ids), files = new Map<string, Uint8Array<ArrayBuffer>>(), encoder = new TextEncoder();
   const manifest = object(documents['manifest.json']), namesIndex = object(manifest.furnitureNames);
@@ -28,7 +28,7 @@ export async function encodePackageFiles(doc: MapDocument, ids: ReadonlyMap<stri
       for (const name of origin.namesFor(facility.floorplanId)) usedNames.add(name);
       const path = `floorplans/${facility.floorplanId}.json`;
       namesIndex[facility.floorplanId] = origin.namesFor(facility.floorplanId);
-      files.set(path, await origin.floorplanBytes(facility.floorplanId));
+      files.set(path, await copy?.(facility.floorplanId, origin) ?? await origin.floorplanBytes(facility.floorplanId));
       const inherited = object(manifest.floorplanPalettes ?? {});
       inherited[facility.floorplanId] = origin.palettesFor(facility.floorplanId);
       manifest.floorplanPalettes = inherited;

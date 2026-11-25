@@ -5,14 +5,14 @@ const encoder = new TextEncoder();
 const decoder = new TextDecoder('utf-8', { fatal: true });
 
 /** CRC-32 を計算する。@param bytes 対象データ @returns CRC */
-function crc32(bytes: Uint8Array): number {
+export function crc32(bytes: Uint8Array): number {
   let crc = 0xffffffff;
   for (const value of bytes) { crc ^= value; for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0); }
   return (crc ^ 0xffffffff) >>> 0;
 }
 
 /** ストリームを上限付きで読み取る。@param stream バイト列 @param limit 展開後上限 @returns 読み取り結果 */
-async function readStream(stream: ReadableStream<Uint8Array>, limit: number): Promise<Uint8Array<ArrayBuffer>> {
+export async function readStream(stream: ReadableStream<Uint8Array>, limit: number): Promise<Uint8Array<ArrayBuffer>> {
   const reader = stream.getReader(), chunks: Uint8Array<ArrayBuffer>[] = []; let size = 0;
   try {
     while (true) {
@@ -90,18 +90,19 @@ export class PackageZip {
   }
 }
 
-/** ファイル群を DEFLATE 圧縮した ZIP にまとめる。@param files パスと内容 @returns パッケージ */
-export async function createPackageZip(files: Map<string, Uint8Array<ArrayBuffer>>): Promise<Blob> {
+/** ファイル群を ZIP にまとめる。@param files パスと内容 @param storePng PNGを再圧縮せずに格納するか @returns パッケージ */
+export async function createPackageZip(files: Map<string, Uint8Array<ArrayBuffer>>, storePng = false): Promise<Blob> {
   if (files.size >= 0xffff) throw new Error('パッケージ内のファイル数が多すぎます。');
   const local: BlobPart[] = [], central: BlobPart[] = []; let offset = 0, centralSize = 0, total = 0;
   for (const [path, bytes] of files) {
     const name = encoder.encode(path); total += bytes.length;
     if (!safeName(path) || name.length > 0xffff || total > LIMIT) throw new Error('パッケージの内容が不正です。');
-    const compressed = await readStream(new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw')), LIMIT);
+    const method = storePng && path.endsWith('.png') ? 0 : 8;
+    const compressed = method === 0 ? bytes : await readStream(new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw')), LIMIT);
     const crc = crc32(bytes), header = new Uint8Array(30 + name.length), h = new DataView(header.buffer);
-    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x800, true); h.setUint16(8, 8, true); h.setUint32(14, crc, true); h.setUint32(18, compressed.length, true); h.setUint32(22, bytes.length, true); h.setUint16(26, name.length, true); header.set(name, 30); local.push(header, compressed);
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x800, true); h.setUint16(8, method, true); h.setUint32(14, crc, true); h.setUint32(18, compressed.length, true); h.setUint32(22, bytes.length, true); h.setUint16(26, name.length, true); header.set(name, 30); local.push(header, compressed);
     const record = new Uint8Array(46 + name.length), c = new DataView(record.buffer);
-    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x800, true); c.setUint16(10, 8, true); c.setUint32(16, crc, true); c.setUint32(20, compressed.length, true); c.setUint32(24, bytes.length, true); c.setUint16(28, name.length, true); c.setUint32(42, offset, true); record.set(name, 46); central.push(record);
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x800, true); c.setUint16(10, method, true); c.setUint32(16, crc, true); c.setUint32(20, compressed.length, true); c.setUint32(24, bytes.length, true); c.setUint16(28, name.length, true); c.setUint32(42, offset, true); record.set(name, 46); central.push(record);
     offset += header.length + compressed.length; centralSize += record.length;
     if (offset + centralSize + 22 > LIMIT) throw new Error('パッケージのサイズが上限を超えました。');
   }

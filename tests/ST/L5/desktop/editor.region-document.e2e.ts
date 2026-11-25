@@ -11,6 +11,7 @@ import { parseMapModel } from '../../../../src/features/persistence/files.ts';
 import { packageFixture } from '../../../helpers/package.ts';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { execFileSync } from 'node:child_process';
 import { WorkPackage } from '../../../../src/features/persistence/work-package.ts';
 import { OKAYAMA_FIXTURE, approveOpen, approveSave, rejectSaveDialog, invokeMenu, waitForNativeMenu, replayNativeHistory, savedNativeDocument, menuStatus, buildingMenuState, quitApp, installRasterCounter, nativeRasterCount, resetNativeView, workRegionStore, viewerMenu, focusPage } from '../../../helpers/desktop-editor.ts';
 
@@ -71,7 +72,7 @@ test('パッケージ版で地域を作成して作品へ保存する', /** 実�
     await expect(page.locator('.world-status')).toHaveText('作品を保存しました。');
     if (process.env.STORYMAP_PHASE19_MEASURE === '1') console.info('[Phase.19 Step 3]', JSON.stringify({ enterMs, saveMs: Math.round(performance.now() - saveAt), bytes }));
     const work = await WorkPackage.open(new Blob([new Uint8Array(await readFile(path))]));
-    const manifest = JSON.parse(new TextDecoder().decode((await work.copyFiles()).get('manifest.json'))); expect(manifest.fileInfo.format).toEqual({ formatVersion: 7, subsetVersion: 1 });
+    const manifest = JSON.parse(new TextDecoder().decode((await work.copyFiles()).get('manifest.json'))); expect(manifest.fileInfo.format).toEqual({ formatVersion: 8, subsetVersion: 0 });
     expect(work.regions).toHaveLength(2); expect((await work.loadRegion(work.regions[1].id)).document.north).toBe('left'); expect((await work.loadRegion(work.regions[0].id)).document.north).toBe('right'); expect(work.drawingBase().drawing.labels[0]).toMatchObject({ name: '北方', writing: 'vertical', translucent: true });
   } finally { await application.evaluate(quitApp); await application.close(); }
 });
@@ -448,10 +449,10 @@ async function nativePackageOpen(): Promise<void> {
 
 test('製品版でパッケージの保存・取消・アンロード後の再表示・別名保存を行う', nativePackageOpen);
 
-/** 固定テスト用セーブを製品版Workerで検証し、全施設の間取りと復帰を確認する。@param なし @returns 検証完了 */
-async function nativeReferencePackage(): Promise<void> {
+/** 固定テスト用セーブを製品版Workerで検証し、全施設の間取りと復帰を確認する。@param path 検証する作品 @param tiled タイル形式か @returns 検証完了 */
+async function nativeReferencePackage(path: string, tiled = false): Promise<void> {
   test.setTimeout(120000);
-  const path = OKAYAMA_FIXTURE, before = await readFile(path);
+  const before = await readFile(path);
   const work = await WorkPackage.open(new Blob([before])), regionId = work.regions[0].id, store = await work.regionStore(regionId), doc = packageMapDocument(store);
   expect(doc.tunnels).toEqual(expect.arrayContaining([expect.objectContaining({kind:'road',name:'古京隧道',subtitle:'補足テキスト',writing:'vertical'}),expect.objectContaining({kind:'track',name:'軌道隧道',subtitle:'補足'})]));
   const referenceFacility=doc.facilities.find(/** 隧道を持つ施設を探す。@param facility 施設 @returns 一致するか */facility=>facility.name==='備前神通意学舎');
@@ -481,15 +482,29 @@ async function nativeReferencePackage(): Promise<void> {
     let working: string | undefined;
     for (const session of await readdir(runDirectory)) {
       const candidate = join(runDirectory, session);
-      if ((await readdir(candidate)).includes(`floorplan-${referenceFacility!.floorplanId}.json`)) working = candidate;
+      const key = `floorplan-${referenceFacility!.floorplanId}`;
+      if ((await readdir(candidate)).includes(tiled ? 'prepared-' + key : key + '.json')) working = candidate;
     }
     expect(working).toBeDefined();
-    const savedRegion = JSON.parse(await readFile(join(working!, `region-${regionId}.json`), 'utf8'));
-    expect(savedRegion.generation).toBe(1);
-    expect(JSON.parse(savedRegion.content)).toEqual(JSON.parse(JSON.stringify(doc)));
-    const savedPlan = JSON.parse(await readFile(join(working!, `floorplan-${referenceFacility!.floorplanId}.json`), 'utf8'));
-    expect(savedPlan.generation).toBe(1);
-    expect(JSON.parse(savedPlan.content)).toEqual(JSON.parse(JSON.stringify(referenceFloor)));
+    if (tiled) {
+      const regionDirectory = join(working!, `prepared-region-${regionId}`), planDirectory = join(working!, `prepared-floorplan-${referenceFacility!.floorplanId}`);
+      const savedRegion = JSON.parse(await readFile(join(regionDirectory, 'model.json'), 'utf8'));
+      const savedPlan = JSON.parse(await readFile(join(planDirectory, 'model.json'), 'utf8'));
+      expect(JSON.parse(savedRegion.content)).not.toHaveProperty('paint');
+      expect(JSON.parse(savedPlan.content)).not.toHaveProperty('floors');
+      const files = await work.copyFiles();
+      for (const [directory, names] of [[regionDirectory, savedRegion.names], [planDirectory, savedPlan.names]] as [string, string[]][]) {
+        expect(names.some(/** 目録のパスを探す。@param name パス @returns 目録か */ name => name.endsWith('/index.json'))).toBe(true);
+        for (const name of names) expect(new Uint8Array(await readFile(join(directory, name)))).toEqual(files.get(name));
+      }
+    } else {
+      const savedRegion = JSON.parse(await readFile(join(working!, `region-${regionId}.json`), 'utf8'));
+      expect(savedRegion.generation).toBe(1);
+      expect(JSON.parse(savedRegion.content)).toEqual(JSON.parse(JSON.stringify(doc)));
+      const savedPlan = JSON.parse(await readFile(join(working!, `floorplan-${referenceFacility!.floorplanId}.json`), 'utf8'));
+      expect(savedPlan.generation).toBe(1);
+      expect(JSON.parse(savedPlan.content)).toEqual(JSON.parse(JSON.stringify(referenceFloor)));
+    }
     await page.getByRole('button', { name: '全体表示', exact: true }).click();
     // 最大倍率は厳密に3。丸めた表示倍率で小さな施設を取り違えない。
     for (let count = 0; count < 20; count++) await page.getByRole('button', { name: '拡大', exact: true }).click();
@@ -507,7 +522,7 @@ async function nativeReferencePackage(): Promise<void> {
     }
     if (process.env.STORYMAP_PHASE19_MEASURE === '1') {
       let bytes = 0;
-      for (const filename of await readdir(working!)) bytes += (await stat(join(working!, filename))).size;
+      for (const file of await readdir(working!, { recursive: true, withFileTypes: true })) if (file.isFile()) bytes += (await stat(join(file.parentPath, file.name))).size;
       const memory = await application.evaluate(/** Electronのプロセス別メモリを読む。@param electron Electron API @returns プロセス別メモリ */ ({ app }) => app.getAppMetrics());
       console.info('[Phase.19 Step 2]', JSON.stringify({ worldMs: Math.round(worldAt - started), readyMs: Math.round(readyAt - worldAt), regionMs: Math.round(regionAt - readyAt), floorplanMs: floorplanTimes, bytes, memory }));
     }
@@ -516,7 +531,7 @@ async function nativeReferencePackage(): Promise<void> {
     await focusPage(application,page); await application.evaluate(approveSave,savedPath); await savedNativeDocument(application,savedPath,'save-as');
     const savedWork=await WorkPackage.open(new Blob([await readFile(savedPath)])), saved=await savedWork.regionStore(regionId);
     const savedFiles=await savedWork.copyFiles(), manifest=JSON.parse(new TextDecoder().decode(savedFiles.get('manifest.json')));
-    expect(manifest.fileInfo.format).toEqual({formatVersion:7,subsetVersion:1});
+    expect(manifest.fileInfo.format).toEqual(tiled ? {formatVersion:8,subsetVersion:0} : {formatVersion:7,subsetVersion:1});
     expect(packageMapDocument(saved).tunnels).toEqual(doc.tunnels);
     for(const facility of doc.facilities)if(facility.floorplanId)expect(await saved.floorplanBytes(facility.floorplanId)).toEqual(await store.floorplanBytes(facility.floorplanId));
     await page.locator('[data-action=world-back]').click();
@@ -547,4 +562,15 @@ async function nativeReferencePackage(): Promise<void> {
   }
 }
 
-test('製品版Workerで固定セーブの岡山城下を検証し全間取りへの入退場と別名保存を行う', nativeReferencePackage);
+test('製品版Workerで固定セーブの岡山城下を検証し全間取りへの入退場と別名保存を行う', /** 固定セーブで入退場を検証する。@param なし @returns 完了 */ () => nativeReferencePackage(OKAYAMA_FIXTURE));
+
+test('製品版Workerでv8.0の目録とタイルを確定して地域・間取りへ入り別名保存する', /** 移行した固定セーブを製品版で検証する。@param なし @returns 完了 */ async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'storymap-v8-reference-')), path = join(directory, 'okayama-v8.smepkg');
+  try {
+    test.setTimeout(120000);
+    const reference = await WorkPackage.open(new Blob([await readFile(OKAYAMA_FIXTURE)])), intermediate = join(directory, 'okayama-v7.1.smepkg');
+    await writeFile(intermediate, new Uint8Array(await (await reference.encodeWorld(reference.drawingBase(), new Date().toISOString())).arrayBuffer()));
+    execFileSync(process.execPath, ['scripts/migrate-smepkg-v8.mts', intermediate, path]);
+    await nativeReferencePackage(path, true);
+  } finally { await rm(directory, { recursive: true, force: true }); }
+});

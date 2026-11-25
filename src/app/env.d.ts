@@ -7,6 +7,8 @@ interface Window {
       create(): Promise<string>;
       read(id: string, key: string): Promise<{ generation: number; content: string } | null>;
       write(id: string, key: string, expected: number, content: string): Promise<number>;
+      writePrepared(id: string, key: string, content: string, files: [string, Uint8Array<ArrayBuffer>][]): Promise<void>;
+      readPrepared(id: string, key: string): Promise<{ content: string; files: [string, Uint8Array<ArrayBuffer>][] }>;
       discard(id: string, key: string): Promise<void>;
       release(id: string): Promise<void>;
     };

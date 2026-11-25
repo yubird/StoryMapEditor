@@ -1271,7 +1271,7 @@ export class Editor {
     const editor = this.worldEditor!;
     const draft = await editor.stagedRegion(id);
     const model = draft?.document ?? prepared?.document;
-    const loaded = model ? { document: model, store: await source.regionStore(id) } : await source.loadRegion(id);
+    const loaded = model ? { document: model, store: await source.regionStore(id, undefined, false) } : await source.loadRegion(id);
     const originalPalette = JSON.stringify(loaded.document.palettes.floorplan);
     if (editor.usesDrafts()) {
       const shared = editor.commentsState();

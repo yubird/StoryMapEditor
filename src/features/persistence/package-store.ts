@@ -1,9 +1,11 @@
 import { PackageZip } from './package-zip.ts';
-import { requirePackageFormat } from './package-format.ts';
+import { PACKAGE_FORMAT, requirePackageFormat } from './package-format.ts';
 import { savedFurnitureNames, type PackageDocuments } from './package-schema.ts';
+import type { TileFiles, WorkTileArchive } from './work-tiles.ts';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const decoder = new TextDecoder('utf-8', { fatal: true });
+export type PackageSource = { blob: Blob; regionId?: string };
 
 /** JSON のオブジェクトを検証する。@param value 入力値 @returns オブジェクト */
 function object(value: unknown): Record<string, unknown> {
@@ -22,10 +24,12 @@ export class PackageStore {
   readonly palettes: unknown;
   readonly manifest: unknown;
   private readonly zip: PackageZip;
+  private readonly regionId?: string;
+  private workTiles?: WorkTileArchive;
   private readonly ids: Set<string>;
   private readonly furnitureNames: Map<string, string[]>;
-  /** パッケージと検証済みの参照を保持する。@param zip ZIP @param manifest 目録 @param region 地域 @param palettes 色 @param ids 間取り ID @param names 家具名索引 @returns なし */
-  private constructor(zip: PackageZip, manifest: unknown, region: unknown, palettes: unknown, ids: Set<string>, names: Map<string, string[]>) { this.zip = zip; this.manifest = manifest; this.region = region; this.palettes = palettes; this.ids = ids; this.furnitureNames = names; }
+  /** パッケージと検証済みの参照を保持する。@param zip ZIP @param manifest 目録 @param region 地域 @param palettes 色 @param ids 間取り ID @param names 家具名索引 @param regionId 作品内の地域ID @returns なし */
+  private constructor(zip: PackageZip, manifest: unknown, region: unknown, palettes: unknown, ids: Set<string>, names: Map<string, string[]>, regionId?: string) { this.zip = zip; this.manifest = manifest; this.region = region; this.palettes = palettes; this.ids = ids; this.furnitureNames = names; this.regionId = regionId; }
 
   /** 地域とパレットを展開し、必須の家具名索引を検証する。@param file 保存ファイル @returns パッケージ */
   static async open(file: Blob): Promise<PackageStore> {
@@ -39,7 +43,20 @@ export class PackageStore {
     const names = zip.names(); if (names.length !== expected.size || names.some(unexpected)) throw new Error('パッケージのファイル一覧が不正です。');
     /** 目録外ファイルかを確認する。@param name ZIP 内のファイル名 @returns 目録外なら true */
     function unexpected(name: string): boolean { return !expected.has(name); }
-    const region = object(await readJson(zip, 'region.json')), palettes = await readJson(zip, 'palettes.json'), drawing = object(region.drawingData);
+    return PackageStore.fromDocuments(zip, manifest, await readJson(zip, 'region.json'), await readJson(zip, 'palettes.json'), ids);
+  }
+
+  /** 作品ZIPを保存元として地域を開く。@param zip 作品ZIP @param regionId 地域ID @param region 地域JSON @param palettes 共有色 @param plans 検証済み間取りID @param furnitureNames 家具名索引 @param tiles 作品内のタイル @returns 地域の保存元 */
+  static fromWork(zip: PackageZip, regionId: string, region: unknown, palettes: unknown, plans: readonly string[], furnitureNames: Record<string, unknown>, tiles?: WorkTileArchive): PackageStore {
+    const manifest = { fileInfo: { format: { ...PACKAGE_FORMAT } }, region: 'region.json', palettes: 'palettes.json', floorplans: plans, furnitureNames };
+    const store = PackageStore.fromDocuments(zip, manifest, region, palettes, new Set(plans), regionId);
+    store.workTiles = tiles;
+    return store;
+  }
+
+  /** 地域と索引の参照を検証する。@param zip 元のZIP @param manifest 目録 @param value 地域JSON @param palettes 色 @param ids 間取りID @param regionId 作品内の地域ID @returns 地域の保存元 */
+  private static fromDocuments(zip: PackageZip, manifest: Record<string, unknown>, value: unknown, palettes: unknown, ids: Set<string>, regionId?: string): PackageStore {
+    const region = object(value), drawing = object(region.drawingData);
     if ('tracks' in drawing) throw new Error('旧方式の軌道データには対応していません。');
     if (!Array.isArray(drawing.facilities)) throw new Error('施設一覧が不正です。');
     const references = new Set<string>();
@@ -59,16 +76,32 @@ export class PackageStore {
       const validated: string[] = []; for (const name of names) { if (typeof name !== 'string' || !name.trim() || name.length > 300) throw new Error('家具名索引が不正です。'); validated.push(name); }
       furnitureNames.set(id, validated);
     }
-    return new PackageStore(zip, manifest, region, palettes, ids, furnitureNames);
+    return new PackageStore(zip, manifest, region, palettes, ids, furnitureNames, regionId);
   }
 
-  /** 固定済みの圧縮データをWorkerへ渡す。@param なし @returns 圧縮Blob */
-  sourceBlob(): Blob { return this.zip.file; }
+  /** Workerに元のZIPと作品内の地域IDを渡す。@param なし @returns 固定済み保存元 */
+  validationSource(): PackageSource { return { blob: this.zip.file, regionId: this.regionId }; }
+
+  /** 元のZIP内の間取りパスを返す。@param id 間取りID @returns 元ファイルパス */
+  private floorplanPath(id: string): string { return `${this.regionId === undefined ? '' : `regions/${this.regionId}/`}floorplans/${id}.json`; }
 
   /** 未編集の間取りを内容を変更せず保存する。読めない場合は保存全体を中止する。@param id 間取りID @returns 元JSONのバイト列 */
   async floorplanBytes(id: string): Promise<Uint8Array<ArrayBuffer>> {
     if (!this.ids.has(id)) throw new Error('指定された間取りがありません。');
-    return this.zip.read(`floorplans/${id}.json`);
+    if (this.workTiles) {
+      const plan = await this.readFloorplan(id);
+      return new TextEncoder().encode(JSON.stringify(plan));
+    }
+    return this.zip.read(this.floorplanPath(id));
+  }
+
+  /** 未編集のタイル付き間取りを保存先へコピーする。@param id 間取りID @param path 保存先の間取りパス @param files 保存先ファイル一覧 @returns タイル付きの場合は元の間取りJSON */
+  async copyTiledFloorplan(id: string, path: string, files: TileFiles): Promise<Uint8Array<ArrayBuffer> | undefined> {
+    if (!this.workTiles || !this.ids.has(id)) return undefined;
+    const original = this.floorplanPath(id), source = original.slice(0, -5), copied: TileFiles = new Map();
+    await this.workTiles.copy(copied, source);
+    for (const [name, bytes] of copied) files.set('tiles/' + path + name.slice('tiles/'.length + source.length), bytes);
+    return this.zip.read(original);
   }
 
   /** 元の間取りが参照していたパレットを取得する。@param id 間取りID @returns 元パレット */
@@ -77,15 +110,22 @@ export class PackageStore {
     return index === undefined ? this.palettes : object(index)[id] ?? this.palettes;
   }
 
-  /** 間取りを指定して展開する。@param id 間取り ID @param facilityId 所属する施設の ID @returns 間取り JSON */
-  async floorplan(id: string, facilityId: string): Promise<unknown> {
+  /** 間取りを指定して展開する。@param id 間取り ID @param facilityId 所属する施設の ID @param capture 検証したタイルの取得先 @returns 間取り JSON */
+  async floorplan(id: string, facilityId: string, capture?: TileFiles): Promise<unknown> {
     if (!this.ids.has(id)) throw new Error('指定された間取りがありません。');
-    const plan = object(await readJson(this.zip, `floorplans/${id}.json`));
+    const plan = await this.readFloorplan(id, capture);
     if (plan.id !== id || plan.facilityId !== facilityId) throw new Error('間取りと施設の ID が一致しません。');
     const actual = savedFurnitureNames(plan.floorplan), expected = new Set(this.namesFor(id));
     if (actual.length !== expected.size || actual.some(unknownName)) throw new Error('間取りと家具名索引が一致しません。');
     /** 索引にない名称か調べる。@param name 家具名 @returns 不一致なら true */
     function unknownName(name: string): boolean { return !expected.has(name); }
+    return plan;
+  }
+
+  /** 元の間取りJSONと各階のタイルを展開する。@param id 間取りID @param capture 検証したタイルの取得先 @returns 復元済み間取り */
+  private async readFloorplan(id: string, capture?: TileFiles): Promise<Record<string, unknown>> {
+    const path = this.floorplanPath(id), plan = object(await readJson(this.zip, path));
+    await this.workTiles?.restorePlan(path.slice(0, -5), plan, capture);
     return plan;
   }
 
@@ -95,7 +135,7 @@ export class PackageStore {
   /** 全ファイルを展開し、変換・検証用の一覧を返す。@param なし @returns パッケージ内 JSON */
   async allDocuments(): Promise<PackageDocuments> {
     const result: PackageDocuments = { 'manifest.json': this.manifest, 'region.json': this.region, 'palettes.json': this.palettes };
-    for (const id of this.ids) result[`floorplans/${id}.json`] = await readJson(this.zip, `floorplans/${id}.json`);
+    for (const id of this.ids) result[`floorplans/${id}.json`] = await this.readFloorplan(id);
     return result;
   }
 }

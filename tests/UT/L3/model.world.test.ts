@@ -222,7 +222,7 @@ test('作品目録と地域ポイントの対応を確認し、未展開の地�
   await assert.rejects(WorkPackage.open(await createPackageZip(files)), /ファイル一覧/);
 });
 
-test('地域のない新規作品を形式7のパッケージに出力する', /** ワールドの塗りと目印を出力して読み戻す。@param なし @returns 完了 */ async () => {
+test('地域のない新規作品をv8.0のタイル形式に出力する', /** ワールドの塗りと目印を出力して読み戻す。@param なし @returns 完了 */ async () => {
   const state = fixture(); state.drawing.paint['2,3'] = 'forest';
   state.landmarks.push({ id: '50000000-0000-4000-8000-000000000001', name: '関所', subtitle: '', paletteId: 'standard', position: point(4, 5, 1) });
   state.drawing.labels.push({ id: 'label', name: '北国', cells: ['4,5', '5,5'], label: point(4, 5, 1), fontSize: 20, paletteId: 'standard', fillColor: '#86ab70', showRange: true, translucent: true });
@@ -243,10 +243,14 @@ test('地域のない新規作品を形式7のパッケージに出力する', /
   const corrupted = await work.copyFiles(), rawWorld = JSON.parse(new TextDecoder().decode(corrupted.get('world.json')));
   rawWorld.drawingData.landmarks[0].paletteId = 'missing'; corrupted.set('world.json', new TextEncoder().encode(JSON.stringify(rawWorld)));
   await assert.rejects(WorkPackage.open(await createPackageZip(corrupted)), /目印/);
-  rawWorld.drawingData.landmarks[0].paletteId = 'standard'; rawWorld.drawingData.paint['256,0'] = 'forest'; corrupted.set('world.json', new TextEncoder().encode(JSON.stringify(rawWorld)));
-  const badPaint = await WorkPackage.open(await createPackageZip(corrupted));
-  assert.throws(/** 範囲外の地形を復元する。@param なし @returns 編集状態 */ () => badPaint.drawingBase(), /地形/);
-  delete rawWorld.drawingData.paint['256,0']; rawWorld.drawingData.labels[0].paletteId = 'missing'; corrupted.set('world.json', new TextEncoder().encode(JSON.stringify(rawWorld)));
+  rawWorld.drawingData.landmarks[0].paletteId = 'standard'; corrupted.set('world.json', new TextEncoder().encode(JSON.stringify(rawWorld)));
+  const indexPath = 'tiles/world/index.json', originalIndex = corrupted.get(indexPath)!;
+  const index = JSON.parse(new TextDecoder().decode(originalIndex));
+  index.layers.terrain.tiles[0].x = index.width;
+  corrupted.set(indexPath, new TextEncoder().encode(JSON.stringify(index)));
+  await assert.rejects(WorkPackage.open(await createPackageZip(corrupted)), /位置・寸法/);
+  corrupted.set(indexPath, originalIndex);
+  rawWorld.drawingData.labels[0].paletteId = 'missing'; corrupted.set('world.json', new TextEncoder().encode(JSON.stringify(rawWorld)));
   const badLabel = await WorkPackage.open(await createPackageZip(corrupted));
   assert.throws(/** 不正な色参照を復元する。@param なし @returns 編集状態 */ () => badLabel.drawingBase(), /パレット/);
   state.landmarks[0].paletteId = 'missing';
@@ -295,10 +299,10 @@ test('ワールドコメントとScenarioは保存往復し、範囲拡張に追
   assert.equal(second.drawingBase().commentData.comments[0].updatedTimestamp, '2026-11-12T00:00:00.000Z');
 });
 
-test('作品形式7.1の表示位置は保存往復し旧形式と不正値を拒否する', /** 任意の表示位置と形式番号を検証する。@param なし @returns 完了 */ async () => {
+test('作品形式v8.0の表示位置は保存往復し旧形式と不正値を拒否する', /** 任意の表示位置と形式番号を検証する。@param なし @returns 完了 */ async () => {
   const state = fixture(); state.viewport = { zoom: 1.25, left: 140, top: 220 };
   const blob = await encodeNewWork(state, '2026-11-12T00:00:00.000Z'), work = await WorkPackage.open(blob); assert.deepEqual(work.drawingBase().viewport, state.viewport);
-  const original = await work.copyFiles(), manifest = JSON.parse(new TextDecoder().decode(original.get('manifest.json'))); assert.deepEqual(manifest.fileInfo.format, { formatVersion: 7, subsetVersion: 1 });
+  const original = await work.copyFiles(), manifest = JSON.parse(new TextDecoder().decode(original.get('manifest.json'))); assert.deepEqual(manifest.fileInfo.format, { formatVersion: 8, subsetVersion: 0 });
   for (const viewport of [null, {}, { zoom: 0, left: 1, top: 1 }, { zoom: 5, left: 1, top: 1 }, { zoom: 1, left: -1, top: 0 }, { zoom: 1, left: 0 }]) {
     const files = new Map(original), world = JSON.parse(new TextDecoder().decode(files.get('world.json'))); world.viewport = viewport; files.set('world.json', new TextEncoder().encode(JSON.stringify(world)));
     await assert.rejects(WorkPackage.open(await createPackageZip(files)), /不正/);

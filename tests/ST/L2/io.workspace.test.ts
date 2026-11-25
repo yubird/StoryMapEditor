@@ -63,3 +63,22 @@ test('作業セッションの世代、所有者、書き込み失敗と終了�
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test('検証済みの目録とタイルを一組として確定し、バイト列のまま読み戻す', /** 一時領域のタイルIPCに対応する操作を確認する。@param なし @returns 完了 */ async () => {
+  const root = await mkdtemp(join(tmpdir(), 'storymap-workspace-tiles-')), workspace = new Workspace(root);
+  try {
+    const session = workspace.create(1), region = '12345678-1234-4234-8234-123456789abc', key = 'region-' + region;
+    const prefix = 'tiles/regions/' + region + '/', bytes = new Uint8Array([128, 0, 255]);
+    await assert.rejects(workspace.readPrepared(1, session, key), { code: 'ENOENT' });
+    await assert.rejects(workspace.writePrepared(1, session, key, '{}', [['../outside.json', bytes]]), /タイルが不正/);
+    await workspace.writePrepared(1, session, key, '{}', [[prefix + 'index.json', bytes], [prefix + 'terrain/1.png', bytes]]);
+    const prepared = await workspace.readPrepared(1, session, key);
+    assert.equal(prepared.content, '{}');
+    assert.deepEqual(prepared.files.map(/** ファイル名を取り出す。@param entry ファイル @returns パス */ ([name]) => name), [prefix + 'index.json', prefix + 'terrain/1.png']);
+    for (const [, content] of prepared.files) assert.deepEqual(new Uint8Array(content), bytes);
+    await assert.rejects(workspace.readPrepared(2, session, key), /セッション/);
+  } finally {
+    workspace.close();
+    await rm(root, { recursive: true, force: true });
+  }
+});

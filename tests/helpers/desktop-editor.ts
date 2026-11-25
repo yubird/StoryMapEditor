@@ -1,4 +1,4 @@
-import { decodeFixture } from './package-codec.ts';
+import { joinPackage } from '../../src/features/persistence/package-schema.ts';
 import { expect, type Page, type ElectronApplication } from '@playwright/test';
 import { readFile, stat } from 'node:fs/promises';
 import { PackageStore } from '../../src/features/persistence/package-store.ts';
@@ -74,7 +74,7 @@ export async function savedNativeDocument(application:ElectronApplication,path:s
  await waitForNativeMenu(application, mode);
  await application.evaluate(invokeMenu,mode);
  /** 更新と圧縮書込の完了を確認する。@param なし @returns 読込完了か */
- async function written():Promise<boolean>{try{if((await stat(path,{bigint:true})).mtimeNs===previous)return false;result=JSON.parse(decodeFixture(await readFile(path)).toString());return true;}catch{return false;}}
+ async function written():Promise<boolean>{try{if((await stat(path,{bigint:true})).mtimeNs===previous)return false;const store=await workRegionStore(new Blob([await readFile(path)]));result=joinPackage(await store.allDocuments()) as unknown as typeof result;return true;}catch{return false;}}
  await expect.poll(written,{timeout:30000}).toBe(true);return result!;
 }
 

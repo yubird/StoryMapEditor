@@ -1,21 +1,36 @@
 /// <reference lib="webworker" />
 import { WorkPackage } from '../persistence/work-package.ts';
-import { loadPackageFloorplan } from '../persistence/package-file.ts';
+import { restorePackageFloorplan } from '../persistence/package-file.ts';
 import { validateWorkFloorFixtures } from '../persistence/work-fixtures.ts';
 import { LEGACY_WINDOW_TOP_LIMIT_CM } from '../fixture-presets/model.ts';
+import { compactDrawing, floorDrawings, modelFloors, type TileFiles } from '../persistence/work-tiles.ts';
+import type { PreparedTileFiles } from '../persistence/prepared-work.ts';
 
 export type RegionValidationResult =
-  | { status: 'floorplan'; id: string; planId: string; content: string }
-  | { status: 'ready'; id: string; name: string; plans: string[]; content?: string }
+  | { status: 'floorplan'; id: string; planId: string; content: string; files?: PreparedTileFiles }
+  | { status: 'ready'; id: string; name: string; plans: string[]; content?: string; files?: PreparedTileFiles }
   | { status: 'error'; id?: string; name?: string; error: string }
   | { status: 'complete' };
 
-/** 確定側が一単位を受け取るまで次のモデルを展開しない。@param result 地域または間取りの検証結果 @returns 受信側の応答 */
-function deliver(result: RegionValidationResult): Promise<void> {
+/** 確定側が一単位を受け取るまで次のモデルを展開しない。@param result 地域または間取りの検証結果 @param tiles 検証したタイル @returns 受信側の応答 */
+function deliver(result: Extract<RegionValidationResult, { status: 'floorplan' | 'ready' }>, tiles?: TileFiles): Promise<void> {
   return new Promise<void>(/** 応答を受ける準備をして結果を届ける。@param resolve 完了通知 @returns なし */ (resolve) => {
     self.addEventListener('message', /** 受信確認で次の単位へ進める。@param なし @returns なし */ () => resolve(), { once: true });
-    postMessage(result);
+    if (!tiles) { postMessage(result); return; }
+    const files = [...tiles];
+    const transfer = files.map(/** 転送するバッファを取得する。@param file ファイル名とバイト列 @returns バッファ */ ([, bytes]) => bytes.buffer);
+    postMessage({ ...result, files }, { transfer });
   });
+}
+
+/** 検証済み間取りの各階から、タイルで復元できるセルを取り除く。@param model 編集モデル @param saved 保存用間取り @returns メタデータだけの間取り */
+function compactPlan(model: Record<string, unknown>, saved: unknown): Record<string, unknown> {
+  const original = floorDrawings(saved), packed = new Map<number, Record<string, unknown>>();
+  for (const [id, floor] of modelFloors(model)) packed.set(id, compactDrawing(floor, original.get(id)!, 'floor'));
+  const root = packed.get(1)!;
+  if (packed.has(0)) root.basement = packed.get(0);
+  if (Array.isArray(model.upperFloors)) root.upperFloors = [...packed].filter(/** 上階だけに絞る。@param entry 階番号と図面 @returns 上階か */ ([id]) => id > 1).map(/** 図面を取り出す。@param entry 階番号と図面 @returns 図面 */ ([, floor]) => floor);
+  return root;
 }
 
 /** 作品の地域を順番に検証して結果を返す。@param event 保存元パッケージ @returns 完了 */
@@ -25,18 +40,28 @@ async function validate(event: MessageEvent<{ blob: Blob; prepare: boolean }>): 
     for (const region of work.regions) {
       let name: string | undefined;
       try {
-        const loaded = await work.loadRegion(region.id), plans: string[] = [];
+        const tiles: TileFiles | undefined = work.tiles && event.data.prepare ? new Map() : undefined;
+        const loaded = await work.loadRegion(region.id, tiles), plans: string[] = [];
         name = loaded.document.name;
         for (const facility of loaded.document.facilities) if (facility.floorplanId) {
-          validateWorkFloorFixtures(await loaded.store.floorplan(facility.floorplanId, facility.id), work.subsetVersion === 0 ? LEGACY_WINDOW_TOP_LIMIT_CM : undefined);
-          const plan = await loadPackageFloorplan(loaded.document, facility, loaded.store, false, 40);
-          if (event.data.prepare) await deliver({ status: 'floorplan', id: region.id, planId: facility.floorplanId, content: JSON.stringify(plan) });
+          const planTiles: TileFiles | undefined = tiles && new Map();
+          const saved = await loaded.store.floorplan(facility.floorplanId, facility.id, planTiles) as { floorplan: unknown };
+          validateWorkFloorFixtures(saved, !work.tiles && work.subsetVersion === 0 ? LEGACY_WINDOW_TOP_LIMIT_CM : undefined);
+          const plan = restorePackageFloorplan(loaded.document, saved.floorplan, loaded.store.palettesFor(facility.floorplanId), false, 40);
+          if (event.data.prepare) {
+            const content = JSON.stringify(planTiles ? compactPlan(plan as unknown as Record<string, unknown>, saved) : plan);
+            await deliver({ status: 'floorplan', id: region.id, planId: facility.floorplanId, content }, planTiles);
+          }
           plans.push(facility.floorplanId);
         }
         const bytes = await work.thumbnailBytes(region.id), image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
         image.close();
         const result = { id: region.id, name, status: 'ready', plans } as const;
-        if (event.data.prepare) await deliver({ ...result, content: JSON.stringify(loaded.document) });
+        if (event.data.prepare) {
+          const saved = loaded.store.region as { drawingData: Record<string, unknown> };
+          const content = JSON.stringify(tiles ? compactDrawing(loaded.document as unknown as Record<string, unknown>, saved.drawingData, 'region') : loaded.document);
+          await deliver({ ...result, content }, tiles);
+        }
         else postMessage(result satisfies RegionValidationResult);
       } catch (error) {
         if (name === undefined) {
