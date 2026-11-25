@@ -10,7 +10,7 @@ import { readRangeAppearance } from '../labels/appearance.ts';
 import { readWriting } from '../labels/writing.ts';
 import { PLAN_MIN_SIZE, PLAN_MAX_SIZE } from './limits.ts';
 import { validObjectColor, type PlanObject } from '../placed-assets/objects.ts';
-import { MAX_FLOOR, connectionLevels } from './floors.ts';
+import { MAX_FLOOR } from './floors.ts';
 import { supportsWalkable } from './walkability.ts';
 import { validateLevels } from './levels.ts';
 import type { LevelConnection } from './model.ts';

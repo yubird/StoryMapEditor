@@ -31,14 +31,21 @@ test('コメント一覧は先頭行を省略し展開で全文と補足を表�
   const list = page.locator('.comment-list');
   await expect(list.getByRole('heading', { name: 'コメント一覧' })).toBeVisible();
   const row = list.locator(`[data-id="${data.comments[0].commentId}"]`), memo = row.locator('.comment-list-memo'), text = row.locator('.comment-list-text'), tags = row.locator('.comment-list-tags'), jump = row.getByRole('button', { name: '位置に移動' });
+  /** 表示の計測が可能になり、文字が表示幅を超えるまで待つ。@param field 表示欄 @returns 完了 */
+  async function expectOverflow(field: typeof text): Promise<void> {
+    await expect.poll(
+      /** スクロール幅と表示幅を比較する。@param なし @returns はみ出すか */
+      () => field.evaluate(/** レイアウトが確定した表示欄を測る。@param node 表示欄 @returns はみ出すか */ node => node.clientWidth > 0 && node.scrollWidth > node.clientWidth)
+    ).toBe(true);
+  }
   await expect(text).toHaveText(original.split('\n')[0]); await expect(text).toHaveCSS('text-overflow', 'ellipsis'); await expect(text).toHaveCSS('white-space', 'nowrap');
-  expect(await text.evaluate(/** 先頭行が表示幅を超えるか調べる。@param node 表示行 @returns はみ出すか */ node => node.scrollWidth > node.clientWidth)).toBe(true); const collapsedHeight = await text.evaluate(/** 折りたたみ時の高さを取る。@param node 表示行 @returns 高さ */ node => node.getBoundingClientRect().height); await expect(tags).toBeHidden();
+  await expectOverflow(text); const collapsedHeight = await text.evaluate(/** 折りたたみ時の高さを取る。@param node 表示行 @returns 高さ */ node => node.getBoundingClientRect().height); await expect(tags).toBeHidden();
   await expect(jump).toHaveAttribute('data-icon', 'arrow-forward-up'); await expect(jump.locator('svg')).toBeVisible(); await expect(jump).toHaveCSS('width', '36px'); await expect(jump).toHaveCSS('height', '36px'); await jump.hover(); await expect(page.getByRole('tooltip')).toContainText('位置に移動');
   await memo.click(); await expect(memo).toHaveAttribute('aria-expanded', 'true'); await expect(text).toHaveText(original); await expect(text).toHaveCSS('white-space', 'pre-wrap'); await expect(tags.locator('.comment-list-tag')).toHaveText(['chapter/001.txt', longTag]); await expect(tags).toBeVisible(); await expect(tags).toHaveCSS('border-top-style', 'solid');
   const truncated = tags.locator('.comment-list-tag').last();
   await expect(truncated).toHaveAttribute('title', longTag);
   await expect(truncated).toHaveCSS('text-overflow', 'ellipsis');
-  expect(await truncated.evaluate(/** 表示幅を確認する。@param node タグ @returns 幅を超えるか */ node => node.scrollWidth > node.clientWidth)).toBe(true);
+  await expectOverflow(truncated);
   const expandedHeight = await text.evaluate(/** 全文の折り返し高さを調べる。@param node 表示欄 @returns 高さ */ node => node.getBoundingClientRect().height); expect(expandedHeight).toBeGreaterThan(collapsedHeight * 3);
   const close = list.getByRole('button', { name: '閉じる', exact: true });
   await expect(close).toBeInViewport({ ratio: 1 });

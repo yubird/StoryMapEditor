@@ -6,7 +6,7 @@ import { DEFAULT_FONT_SIZE } from '../labels/defaults.ts';
 import { defaultPalettes } from '../palette/palette.ts';
 import { MAP_CELL_METERS, MAP_MIN_SIZE, MAP_MAX_SIZE, MAP_INITIAL_SIZE } from './limits.ts';
 import type { Landscape } from '../brush/environment.ts';
-import type { CellKey, Division, Edge, Facility, GridPoint, MapDocument, Paint } from '../../models/map.ts';
+import type { CellKey, Division, Edge, Facility, GridPoint, MapDocument } from '../../models/map.ts';
 import { cell, center, columnName, key, point, position, rectangle } from '../../utils/grid.ts';
 import { defaultEntrance, refreshEntrances } from '../placed-assets/entrances.ts';
 import { createPlacementCheck } from '../brush/tracks.ts';

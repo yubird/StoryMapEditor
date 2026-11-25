@@ -71,6 +71,12 @@ test('Zstandardの地域項目を含むv8.0は混在した格納方式と壊れ�
   const name = [...payloads.keys()].find(/** 破損させる地域JSONを選ぶ。@param path 項目のパス @returns 地域JSONか */ path => path.endsWith('/region.json.zst'))!;
   const original = payloads.get(name)!;
   await assert.rejects(PackageZip.open(await createPackageZip(payloads, true)), /ZIP構成/);
+  const excessive = original.slice();
+  // 単一セグメントと4バイトの展開後サイズを宣言し、ZIP自体は小さい入力を作る。
+  excessive[4] = 0xa0;
+  new DataView(excessive.buffer).setUint32(5, 100 * 1024 * 1024 + 1, true);
+  payloads.set(name, excessive);
+  await assert.rejects(PackageZip.open(await createPackageZip(payloads, true, true)), /展開サイズが上限/);
   payloads.set(name, original.slice(0, original.length - 1));
   const broken = await PackageZip.open(await createPackageZip(payloads, true, true));
   await assert.rejects(broken.read(name.slice(0, -4)), /Zstandardのフレームの終端/);

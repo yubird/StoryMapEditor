@@ -27,7 +27,7 @@
 - [作品を開く・閉じる](L4/ui.document-open.md)
 - [閲覧専用モード](L4/ui.read-only.md)
 - [地域と間取りの入場制限](L4/ui.region-entry.md)
-- [地域・間取りの描画キャッシュ](L4/ui.render-cache.md)
+- [描画キャッシュ・共通寸法・表示順](L4/ui.render-cache.md)
 
 ## L5 アプリ上での編集操作
 

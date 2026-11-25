@@ -8,7 +8,7 @@ import { readWriting } from '../labels/writing.ts';
 import { MAP_CELL_METERS, MAP_MIN_SIZE, MAP_MAX_SIZE } from '../map/limits.ts';
 import { parsePlacedAsset } from '../placed-assets/persistence.ts';
 import { parseFloorplan } from '../floorplan/persistence.ts';
-import { PAINTS, type CellKey, type Edge, type Facility, type GridPoint, type MapDocument, type NameRange } from '../../models/map.ts';
+import { PAINTS, type CellKey, type Edge, type GridPoint, type MapDocument, type NameRange } from '../../models/map.ts';
 import { cell } from '../../utils/grid.ts';
 import { supportsStairs } from '../brush/stairs.ts';
 import { refreshDirectionWarnings } from '../directions/markers.ts';

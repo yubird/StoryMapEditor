@@ -56,6 +56,6 @@ npm run test:desktop
 
 保存形式の定義と参照用の雛形は `formats/` に置く。
 
-Phase.24は実装中。[コードのリファクタリングと性能の見直し](docs/plans/roadmap.md#phase24-コードのリファクタリングと性能の見直し)を参照する。
+Phase.24は完了済み。[コードのリファクタリングと性能の見直し](docs/history/roadmap.md#phase24-コードのリファクタリングと性能の見直し)を参照する。
 
 利用者データと一時出力の扱いは[文書一覧の更新方針](docs/README.md#読み方と更新)、移行の実績は[移行履歴](docs/history/data-migration.md)を参照する。

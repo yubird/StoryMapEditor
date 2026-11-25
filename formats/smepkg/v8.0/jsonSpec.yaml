@@ -1,4 +1,4 @@
-status: Phase.24のv8.0形式案。
+status: v8.0の形式定義。
 purpose: 人が読む項目説明。JSON Schemaではない。パスはZstandard展開後の名前。保存時の圧縮対象とファイル構成はpackage.mdを参照。
 format: {formatVersion: 8, subsetVersion: 0}
 notation:

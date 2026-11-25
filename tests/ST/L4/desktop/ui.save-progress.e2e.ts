@@ -50,6 +50,7 @@ test('ワールドの別名保存中は共通表示を出しOSメニューを止
       (app as typeof app & { cancelWorldSave: () => void }).cancelWorldSave();
     });
     await expect(progress).toBeHidden();
+    await focusPage(application, page);
     await expect.poll(commands).toEqual(enabled);
     await expect(page.locator('.world-name')).toContainText('保存中の操作を検証');
     const toast = page.locator('#toast');

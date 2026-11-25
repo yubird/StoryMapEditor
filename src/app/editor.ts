@@ -25,7 +25,6 @@ import { drawMeasurementOverlay, formatMeasurement } from '../features/canvas/me
 import { deleteMapLines, mapLinesOccupied } from '../features/map/line-edit.ts';
 import { lineRange, lineSelectionText } from '../features/canvas/line-selection.ts';
 import { convertNameRangeToFacility } from '../features/placed-assets/convert-name-range.ts';
-import { type TerrainSelection } from '../features/brush/terrain-selection.ts';
 import { RegionRoute } from '../features/map/route.ts';
 import { MIN_FONT_SIZE } from '../features/labels/defaults.ts';
 import { editSnapshot } from '../features/history/edit-snapshot.ts';

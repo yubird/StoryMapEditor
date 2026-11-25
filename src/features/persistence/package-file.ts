@@ -4,7 +4,7 @@ import { allFloors } from '../floorplan/floors.ts';
 import { parseFloorplan, restoreFloorplan } from '../floorplan/persistence.ts';
 import { preparePalette } from '../palette/palette.ts';
 import { projectJSON } from './serialization.ts';
-import { splitPackage, unpackFloor, savedFurnitureNames } from './package-schema.ts';
+import { splitPackage, unpackFloor } from './package-schema.ts';
 import { createPackageZip } from './package-zip.ts';
 import { PackageStore } from './package-store.ts';
 import { parseMapModelValue, validateFixedDivision } from './files.ts';

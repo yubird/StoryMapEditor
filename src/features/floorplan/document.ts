@@ -5,7 +5,7 @@ import { configureFixture } from './materials.ts';
 import { PLAN_INITIAL_SIZE, PLAN_MIN_SIZE, PLAN_MAX_SIZE, PLAN_SITE_MARGIN } from './limits.ts';
 import { objectCells } from '../placed-assets/objects.ts';
 import { allFloors } from './floors.ts';
-import { inheritPlanEntrances, refreshPlanEntrances } from './entrances.ts';
+import { inheritPlanEntrances } from './entrances.ts';
 import { facilityCells } from '../map/document.ts';
 import { defaultMaterial, FIXTURE_MATERIALS } from './materials.ts';
 import type { Cell, CellKey, Division, Edge, Facility, MapDocument } from '../../models/map.ts';

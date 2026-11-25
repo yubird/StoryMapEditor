@@ -7,7 +7,9 @@ import { enterFloorplan, selectFacility } from '../../../helpers/canvas.ts';
 import { installSaveStub, unpackWorkEntries } from '../../../helpers/package-open.ts';
 
 test('Workerの検証中は地域をロックし、検証完了後に開ける', /** Worker開始を保留して検証中の操作と表示を確認する。@param fixture 画面 @returns 完了 */ async ({ page }) => {
-  const doc = packageFixture(); await page.goto('/');
+  const doc = packageFixture(), { entries } = await unpackWorkEntries(await encodeFixture(JSON.stringify(doc)));
+  const blob = await createPackageZip(entries, true, true);
+  await page.goto('/');
   await page.evaluate(/** Workerへの要求を一時保留する。@param なし @returns なし */ () => {
     const Original = window.Worker;
     window.Worker = class extends Original {
@@ -19,7 +21,7 @@ test('Workerの検証中は地域をロックし、検証完了後に開ける',
       }
     };
   });
-  await page.locator('#file').setInputFiles({ name: 'wait.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) });
+  await page.locator('#file').setInputFiles({ name: 'wait.smepkg', mimeType: 'application/x-smepkg', buffer: Buffer.from(await blob.arrayBuffer()) });
   const canvas = page.getByLabel('ワールド表示キャンバス'); await expect(canvas).toBeVisible();
   const box = (await canvas.boundingBox())!; await page.mouse.click(box.x + 32 + 2.5 * 16, box.y + 32 + 2.5 * 16);
   await expect(page.getByRole('button', { name: '地域を編集', exact: true })).toBeDisabled();
@@ -37,7 +39,7 @@ test('検証エラーの地域をロックし、ワールド保存しても元�
   const parsed = JSON.parse(new TextDecoder().decode(entries.get(path)!)) as { floorplan: { objects: unknown } };
   parsed.floorplan.objects = null;
   entries.set(path, new TextEncoder().encode(JSON.stringify(parsed)));
-  const blob = await createPackageZip(entries);
+  const blob = await createPackageZip(entries, true, true);
   await page.goto('/'); await page.evaluate(installSaveStub);
   await page.locator('#file').setInputFiles({ name: 'broken-plan.smepkg', mimeType: 'application/x-smepkg', buffer: Buffer.from(await blob.arrayBuffer()) });
   const canvas = page.getByLabel('ワールド表示キャンバス'); await expect(canvas).toBeVisible();
