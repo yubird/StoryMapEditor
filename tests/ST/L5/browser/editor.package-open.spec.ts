@@ -25,7 +25,7 @@ async function leaveChoice(page: Page, choice: '保存して戻る' | '変更を
 /** 画面から保存したファイルを再読込する。@param page 画面 @returns 最後に保存した地域文書 */
 async function savedDocument(page: Page): Promise<MapDocument> {
   const content = await page.evaluate(/** 最後の保存内容を取得する。@param なし @returns バイト列 */ () => Array.from(window.packageSaveState!.contents.at(-1)!));
-  return parseMapModel(decodeFixture(Buffer.from(content)).toString());
+  return parseMapModel((await decodeFixture(Buffer.from(content))).toString());
 }
 
 test('間取りから戻る際のキャンセル・保存取消・保存失敗・破棄と再読込', /** 戻る処理の各分岐を確認する。@param fixture 画面 @returns 完了 */ async ({ page }) => {
@@ -111,6 +111,6 @@ test('間取りの変更を全てUndoすると戻る確認と未保存状態を�
   const doc = packageFixture(); await openPackage(page, doc); await selectFacility(page, doc.facilities[0]); await enterFloorplan(page); await editSite(page); await page.locator('#undo').click();
   await page.locator('[data-action=map-back]').click(); await expect(page.locator('#map-tools')).toBeVisible();
   await page.locator('[data-action=world-back]').click(); await expect(page.locator('.world-view')).toBeVisible();
-  await page.locator('#file').setInputFiles({ name: 'again.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(doc)) });
+  await page.locator('#file').setInputFiles({ name: 'again.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) });
   await expect(page.locator('.world-view')).toBeVisible(); await expect(page.getByRole('dialog')).toHaveCount(0);
 });

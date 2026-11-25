@@ -1,3 +1,4 @@
+import { loadPackageFloorplan } from '../../../../src/features/persistence/package-file.ts';
 import {test,expect,type Page} from '@playwright/test';
 import {encodeFixture,decodeFixture} from '../../../helpers/package-codec.ts';
 import {readFile} from 'node:fs/promises';
@@ -7,9 +8,9 @@ import { canvasPoint,selectFacility,enterFloorplan, enterRegionFromWorld } from 
 import type {MapDocument} from '../../../../src/models/map.ts';
 import { WorkPackage } from '../../../../src/features/persistence/work-package.ts';
 /** 検証用文書を読み込む。@param page 画面 @param doc 文書 @returns 完了 */
-async function open(page:Page,doc:MapDocument):Promise<void>{await page.goto('/');await page.locator('#file').setInputFiles({name:'structure.smepkg',mimeType:'application/x-smepkg',buffer:encodeFixture(JSON.stringify(doc))});await enterRegionFromWorld(page);await selectFacility(page,doc.facilities[0],doc.division);await enterFloorplan(page);}
+async function open(page:Page,doc:MapDocument):Promise<void>{await page.goto('/');await page.locator('#file').setInputFiles({name:'structure.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(doc))});await enterRegionFromWorld(page);await selectFacility(page,doc.facilities[0],doc.division);await enterFloorplan(page);}
 /** 保存文書を取得する。@param page 画面 @returns 文書 */
-async function saved(page:Page):Promise<MapDocument>{const wait=page.waitForEvent('download');await page.getByRole('button',{name:'保存',exact:true}).click();const file=await wait;const doc=JSON.parse(decodeFixture(await readFile((await file.path())!)).toString());delete doc.viewport;return doc;}
+async function saved(page:Page):Promise<MapDocument>{const wait=page.waitForEvent('download');await page.getByRole('button',{name:'保存',exact:true}).click();const file=await wait;const doc=JSON.parse((await decodeFixture(await readFile((await file.path())!))).toString());delete doc.viewport;return doc;}
 /** 選択ツールを長押しして構造モードを選ぶ。@param page 画面 @returns 完了 */
 async function mode(page:Page):Promise<void>{await openModes(page);await page.getByRole('menuitem',{name:'構造を選択',exact:true}).click();}
 /** 選択モードのメニューを長押しで開く。@param page 画面 @returns 完了 */
@@ -43,8 +44,11 @@ test('別の2階構造が残る場合は削除した構造の位置にコメン�
  await click(page,12,12);await dialog.getByLabel('話（整数）').fill('1');await dialog.getByLabel('メモ').fill('削除する構造のコメント');await dialog.getByRole('button',{name:'確定',exact:true}).click();
  await page.locator('#plan-tools [data-plan-tool=select]').click();await mode(page);await click(page,10,10);await operation(page,'削除');await dialog.getByRole('button',{name:'削除',exact:true}).click();
  const wait=page.waitForEvent('download');await page.getByRole('button',{name:'保存',exact:true}).click();const work=await WorkPackage.open(new Blob([new Uint8Array(await readFile((await (await wait).path())!))]));
- const region=work.regions[0].id,plan=work.floorplans.get(region)![0],floor=JSON.parse(new TextDecoder().decode(await work.floorplanBytes(region,plan))).floorplan.upperFloors.find(/** 2階を探す。@param item 階 @returns 2階か */ (item:{floorId:number})=>item.floorId===2);
- expect(floor).toBeDefined();expect(floor.floors['12,12']).toBeUndefined();expect(floor.floors['60,60']).toBeDefined();
+ const region=work.regions[0].id,{ document, store }=await work.loadRegion(region);
+ const facility=document.facilities[0],plan=facility.floorplanId!;
+ const restored=await loadPackageFloorplan(document,facility,store);
+ const floor=restored.upperFloors?.find(/** 2階を探す。@param item 階 @returns 2階か */ item=>item.level==='2階');
+ expect(floor).toBeDefined();expect(floor!.floors['12,12']).toBeUndefined();expect(floor!.floors['60,60']).toBeDefined();
  expect(work.commentData.comments).toHaveLength(1);expect(work.commentData.comments[0]).toMatchObject({commentTarget:'floorplan',regionId:region,floorplanId:plan,floorId:2,position:{X:3,Y:3,SX:0,SY:0},memo:'削除する構造のコメント'});
 });
 test('構造の衝突は無変更で取消でき通常選択へ復帰する',failure);

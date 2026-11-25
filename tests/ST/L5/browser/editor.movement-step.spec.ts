@@ -13,7 +13,7 @@ import { point, position, rectangle } from '../../../../src/utils/grid.ts';
 import type { MapDocument, NameRange } from '../../../../src/models/map.ts';
 
 /** 保存結果を読む。@param page 画面 @returns 文書 */
-async function saved(page: Page): Promise<MapDocument> { const pending = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const doc = parseMapModel(decodeFixture(await readFile((await (await pending).path())!)).toString()); delete doc.viewport; return doc; }
+async function saved(page: Page): Promise<MapDocument> { const pending = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const doc = parseMapModel((await decodeFixture(await readFile((await (await pending).path())!))).toString()); delete doc.viewport; return doc; }
 /** Shiftを使わず1分割セルずつ移動でき、Undoできることを確認する。@param fixture 画面 @returns 完了 */
 async function moving({ page }: { page: Page }): Promise<void> {
   for (const mode of ['map-facility', 'map-station', 'map-label', 'plan-furniture', 'plan-landscape', 'plan-station', 'plan-label']) {
@@ -23,7 +23,7 @@ async function moving({ page }: { page: Page }): Promise<void> {
     if (mode === 'map-station') facility.kind = 'station';
     if (mode === 'plan-station') addFacility(landscape(plan), 4, 4, 'station', 'floorplan');
     if (mode === 'plan-furniture' || mode === 'plan-landscape') { const item = makeObject(mode === 'plan-furniture' ? 'furniture' : 'landscape', 4, 4, 4); applyPalette(doc, 'floorplan', item, 'standard'); plan.objects.push(item); if(item.kind==='furniture')doc.objectNames.furniture=[item.name]; if (item.kind === 'furniture') for (const value of plan.site) plan.floors[value] = 'wood'; }
-    await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'move.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page);
+    await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'move.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page);
     if (floor) { await selectFacility(page, facility); await enterFloorplan(page); }
     await page.locator('#stage').evaluate(/** 原点へ戻す。@param stage 領域 @param margin 余白 @returns なし */ (stage, margin) => { stage.scrollLeft = margin; stage.scrollTop = margin; }, VIEW_MARGIN);
     const box = (await page.locator('#map-canvas').boundingBox())!, start = labelMode ? 18.5 : floor ? 17.2 : 9.2;

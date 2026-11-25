@@ -9,13 +9,13 @@ import type { MapDocument } from '../../../../src/models/map.ts';
 
 /** 圧縮文書を読み込む。@param page 画面 @param doc 文書 @returns 完了 */
 async function load(page: Page, doc: MapDocument): Promise<void> {
-  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'writing.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(doc)) });
+  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'writing.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) });
   await enterRegionFromWorld(page);
 }
 /** 保存した実データを取得する。@param page 画面 @returns 保存文書 */
 async function saved(page: Page): Promise<MapDocument> {
   const pending = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click();
-  return JSON.parse(decodeFixture(await readFile((await (await pending).path())!)).toString());
+  return JSON.parse((await decodeFixture(await readFile((await (await pending).path())!))).toString());
 }
 /** 名称ダイアログで縦書きを選ぶ。@param page 画面 @returns 完了 */
 async function vertical(page: Page): Promise<void> {

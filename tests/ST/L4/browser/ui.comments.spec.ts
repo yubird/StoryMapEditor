@@ -22,9 +22,6 @@ test('Scenario未設定でコメントツールを選ぶと設定画面を開く
 
 test('コメント一覧は先頭行を省略し展開で全文と補足を表示する', /** コメント一覧の折り返しとアイコンを確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
   const { files } = await sampleWorkFiles(), data = JSON.parse(new TextDecoder().decode(files.get('comments.json'))), original = `${'長い行'.repeat(80)}\n二行目\n三行目`;
-  const manifest = JSON.parse(new TextDecoder().decode(files.get('manifest.json')));
-  manifest.fileInfo.format.subsetVersion = 1;
-  files.set('manifest.json', new TextEncoder().encode(JSON.stringify(manifest)));
   const longTag = '補足'.repeat(32);
   data.comments[0].memo = original; delete data.comments[0].fileName;
   data.comments[0].tags = ['chapter/001.txt', longTag];
@@ -124,7 +121,7 @@ test('間取りから初めてコメントを設定するとシナリオ構成�
 });
 
 test('コメント一覧でも検証失敗した地域と間取りへのジャンプを止める', /** 検証失敗が一覧へ反映されることを確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
-  const { files, paths } = await sampleWorkFiles(), path = paths.find(/** 間取りを選ぶ。@param value パス @returns 対象か */ value => value.includes('/floorplans/'))!, raw = JSON.parse(new TextDecoder().decode(files.get(path))); raw.floorplan.division = 3; files.set(path, new TextEncoder().encode(JSON.stringify(raw)));
+  const { files, paths } = await sampleWorkFiles(), path = paths.find(/** 間取りを選ぶ。@param value パス @returns 対象か */ value => value.startsWith('regions/') && value.includes('/floorplans/'))!, raw = JSON.parse(new TextDecoder().decode(files.get(path))); raw.floorplan.division = 3; files.set(path, new TextEncoder().encode(JSON.stringify(raw)));
   await page.goto('/'); const chooser = page.waitForEvent('filechooser'); await page.locator('#empty-map').getByRole('button', { name: '作品を開く', exact: true }).click(); await (await chooser).setFiles({ name: 'broken.smepkg', mimeType: 'application/x-smepkg', buffer: Buffer.from(await (await createPackageZip(files)).arrayBuffer()) });
   await clickWorld(page, 8, 12); await expect(page.locator('.world-selection')).toContainText('検証失敗');
   await page.locator('.extension-panel-rail').getByRole('button', { name: 'コメント一覧', exact: true }).click();

@@ -1,3 +1,4 @@
+import { allFloors } from '../../src/features/floorplan/floors.ts';
 import { PackageStore } from '../../src/features/persistence/package-store.ts';
 import { PackageZip } from '../../src/features/persistence/package-zip.ts';
 import { readPackageFormat } from '../../src/features/persistence/package-format.ts';
@@ -29,7 +30,7 @@ export async function readPackageModel(blob: Blob): Promise<MapDocument> {
   const manifest = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await zip.read('manifest.json')));
   const format = readPackageFormat(manifest?.fileInfo?.format);
   let doc: MapDocument, store: PackageStore, maxPaletteColors: 20 | 40 = 20;
-  if (format.formatVersion === 7) {
+  if (format.formatVersion === 8) {
     const work = await WorkPackage.open(blob);
     const loaded = await work.loadRegion(work.regions[0].id);
     doc = loaded.document; store = loaded.store; maxPaletteColors = 40;
@@ -39,6 +40,7 @@ export async function readPackageModel(blob: Blob): Promise<MapDocument> {
   }
   for (const facility of doc.facilities) if (facility.floorplanId) {
     facility.floorplan = await loadPackageFloorplan(doc, facility, store, false, maxPaletteColors);
+    for (const floor of allFloors(facility.floorplan)) if (floor.stairs && !Object.keys(floor.stairs).length) delete floor.stairs;
     delete facility.floorplanId; delete facility.floorplanFurnitureNames;
   }
   return doc;

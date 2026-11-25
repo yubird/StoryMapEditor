@@ -13,13 +13,13 @@ async function saved(page: Page): Promise<MapDocument> {
   const pending = page.waitForEvent('download');
   await page.getByRole('button', { name: '保存', exact: true }).click();
   const download = await pending;
-  return parseMapModel(decodeFixture(await readFile((await download.path())!)).toString());
+  return parseMapModel((await decodeFixture(await readFile((await download.path())!))).toString());
 }
 /** 大きなセルでもアンカー中央から施設を拡大でき、履歴に残ることを確認する。@param fixture 画面 @returns 完了 */
 async function resizeFacility({ page }: { page: Page }): Promise<void> {
   const doc = createDocument(50, 50), facility = addFacility(doc, 2, 2);
   await page.goto('/');
-  await page.locator('#file').setInputFiles({ name: 'resize.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(doc)) });
+  await page.locator('#file').setInputFiles({ name: 'resize.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) });
   await enterRegionFromWorld(page);
   await selectFacility(page, facility, doc.division);
   await page.locator('#stage').evaluate(
@@ -45,7 +45,7 @@ async function editEntrances({ page }: { page: Page }): Promise<void> {
     const facility = addFacility(doc, 2, 2, kind);
     const mainEntrance = defaultEntrance(facility, doc.division);
     await page.goto('/');
-    await page.locator('#file').setInputFiles({ name: 'entrances.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(doc)) });
+    await page.locator('#file').setInputFiles({ name: 'entrances.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) });
     await enterRegionFromWorld(page);
     await selectFacility(page, facility, doc.division);
     if (kind === 'station') { expect((await saved(page)).facilities[0].entrances).toEqual([]); await page.getByRole('button', { name: 'メインの出入り口を追加', exact: true }).click(); }
@@ -59,7 +59,7 @@ async function editEntrances({ page }: { page: Page }): Promise<void> {
     expect((await saved(page)).facilities[0].entrances).toHaveLength(1);
     await page.getByRole('button', { name: 'やり直す', exact: true }).click();
     expect((await saved(page)).facilities[0].entrances).toEqual([]);
-    await page.locator('#file').setInputFiles({ name: 'empty.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(empty)) });
+    await page.locator('#file').setInputFiles({ name: 'empty.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(empty)) });
     await enterRegionFromWorld(page);
     await selectFacility(page, facility, doc.division);
     await page.getByRole('button', { name: 'メインの出入り口を追加', exact: true }).click();

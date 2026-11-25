@@ -5,13 +5,13 @@ import { roomGroupDocument } from '../../../helpers/room-group.ts';
 import { canvasPoint, selectFacility, enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import type { MapDocument } from '../../../../src/models/map.ts';
 /** 保存して文書を取得する。@param page 画面 @returns 文書 */
-async function saved(page:Page):Promise<MapDocument>{const wait=page.waitForEvent('download');await page.getByRole('button',{name:'保存',exact:true}).click();const file=await wait;const doc=JSON.parse(decodeFixture(await readFile((await file.path())!)).toString());delete doc.viewport;return doc;}
+async function saved(page:Page):Promise<MapDocument>{const wait=page.waitForEvent('download');await page.getByRole('button',{name:'保存',exact:true}).click();const file=await wait;const doc=JSON.parse((await decodeFixture(await readFile((await file.path())!))).toString());delete doc.viewport;return doc;}
 /** 分割座標をクリックする。@param page 画面 @param x 列 @param y 行 @param shift 追加選択 @returns 完了 */
 async function click(page:Page,x:number,y:number,shift=false):Promise<void>{await page.locator('#map-canvas').click({position:await canvasPoint(page,{x:x/4,y:y/4}),modifiers:shift?['Shift']:[]});}
 /** 分割座標をドラッグする。@param page 画面 @param a 始点 @param b 終点 @returns 完了 */
 async function drag(page:Page,a:[number,number],b:[number,number]):Promise<void>{const box=(await page.locator('#map-canvas').boundingBox())!,start=await canvasPoint(page,{x:a[0]/4,y:a[1]/4}),end=await canvasPoint(page,{x:b[0]/4,y:b[1]/4});await page.mouse.move(box.x+start.x,box.y+start.y);await page.mouse.down();await page.mouse.move(box.x+end.x,box.y+end.y,{steps:5});await page.mouse.up();}
 /** 文書を読み込み間取りを開く。@param page 画面 @param doc 文書 @returns 完了 */
-async function open(page:Page,doc:MapDocument):Promise<void>{await page.goto('/');await page.locator('#file').setInputFiles({name:'group.smepkg',mimeType:'application/x-smepkg',buffer:encodeFixture(JSON.stringify(doc))});await enterRegionFromWorld(page);await selectFacility(page,doc.facilities[0],doc.division);await enterFloorplan(page);}
+async function open(page:Page,doc:MapDocument):Promise<void>{await page.goto('/');await page.locator('#file').setInputFiles({name:'group.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(doc))});await enterRegionFromWorld(page);await selectFacility(page,doc.facilities[0],doc.division);await enterFloorplan(page);}
 /** 複数選択から反転候補をドラッグし取消・確定・履歴・再読込を確認する。@param fixture 画面 @returns 完了 */
 async function mirrorWorkflow({page}:{page:Page}):Promise<void>{
  const doc=roomGroupDocument();await open(page,doc);const original=await saved(page);

@@ -9,11 +9,11 @@ import {VIEW_MARGIN} from '../../../../src/features/canvas/viewport.ts';
 import type {MapDocument} from '../../../../src/models/map.ts';
 
 /** 文書を読み込み、スクロールを原点に合わせる。@param page 画面 @param doc 文書 @returns 完了。 */
-async function load(page:Page,doc:MapDocument):Promise<void>{await page.goto('/');await page.locator('#file').setInputFiles({name:'range.smepkg',mimeType:'application/x-smepkg',buffer:encodeFixture(JSON.stringify(doc))});await enterRegionFromWorld(page);await page.locator('#stage').evaluate(reset,VIEW_MARGIN);}
+async function load(page:Page,doc:MapDocument):Promise<void>{await page.goto('/');await page.locator('#file').setInputFiles({name:'range.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(doc))});await enterRegionFromWorld(page);await page.locator('#stage').evaluate(reset,VIEW_MARGIN);}
 /** 見出し位置をクリックする。@param page 画面 @param axis 軸 @param index 基準位置 @param shift Shiftを押すか @param right 右クリックか @returns 完了。 */
 async function header(page:Page,axis:'x'|'y',index:number,shift=false,right=false):Promise<void>{const scale=Number.parseFloat((await page.locator('#zoom').textContent())!)/100*32;await page.locator('#map-canvas').click({position:{x:axis==='x'?32+(index+.5)*scale:16,y:axis==='y'?32+(index+.5)*scale:16},modifiers:shift?['Shift']:[],button:right?'right':'left'});}
 /** 作業用の文書をダウンロードして読む。@param page 画面 @returns 文書。 */
-async function saved(page:Page):Promise<MapDocument>{const pending=page.waitForEvent('download');await page.getByRole('button',{name:'保存',exact:true}).click();return JSON.parse(decodeFixture(await readFile((await(await pending).path())!)).toString());}
+async function saved(page:Page):Promise<MapDocument>{const pending=page.waitForEvent('download');await page.getByRole('button',{name:'保存',exact:true}).click();return JSON.parse((await decodeFixture(await readFile((await(await pending).path())!))).toString());}
 /** 原点を表示する。@param el ステージ @param margin 余白 @returns なし。 */
 function reset(el:HTMLElement,margin:number):void{el.scrollLeft=margin;el.scrollTop=margin;}
 /** 外周の地形を含む複数列選択・確認キャンセル・削除・Undo/Redoを検証する。@param fixture 画面 @returns 完了。 */

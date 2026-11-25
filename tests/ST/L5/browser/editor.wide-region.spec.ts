@@ -13,7 +13,7 @@ import { key, point } from '../../../../src/utils/grid.ts';
 async function confirm(page: Page): Promise<void> { await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click(); }
 /** 入力ファイルを開く。@param page 画面 @param doc 文書 @returns 完了 */
 async function load(page: Page, doc: ReturnType<typeof createDocument>): Promise<void> {
-  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'phase7.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page);
+  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'phase7.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page);
 }
 /** 最大長方形を作成し、全体表示・実寸表示・保存を確認する。@param fixture 画面 @returns 完了 */
 async function maximum({ page }: { page: Page }): Promise<void> {
@@ -56,7 +56,7 @@ async function broadPaint({ page }: { page: Page }): Promise<void> {
   function panRoundtrip(): void { const stage = document.querySelector<HTMLElement>('#stage')!; stage.scrollTo(10000, 10000); stage.scrollTo(480, 480); }
   await page.evaluate(panRoundtrip);
   await expect(page.locator('#map-canvas')).toBeVisible(); await expect(page.locator('#toast.error')).toHaveCount(0);
-  const waiting = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const saved = JSON.parse(decodeFixture(await readFile((await (await waiting).path())!)).toString());
+  const waiting = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const saved = JSON.parse((await decodeFixture(await readFile((await (await waiting).path())!))).toString());
   expect(saved.trackLines).toEqual(doc.trackLines);
 }
 test('広域マップの26万セル塗り・施設・軌道・階段・全体表示とパン', broadPaint);

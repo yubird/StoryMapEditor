@@ -19,7 +19,7 @@ import type { MapDocument } from '../../../../src/models/map.ts';
 /** 保存された生のJSONから、別テストで検証する表示位置を除いて読む。@param page 画面 @returns JSON文書 */
 async function saved(page: Page): Promise<any> { const pending = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const doc = JSON.parse(projectJSON(await readPackageModel(new Blob([await readFile((await (await pending).path())!)])))); delete doc.viewport; return doc; }
 /** 文書を読み込む。@param page 画面 @param doc 文書 @returns 完了 */
-async function load(page: Page, doc: MapDocument): Promise<void> { await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'test.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page); }
+async function load(page: Page, doc: MapDocument): Promise<void> { await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'test.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page); }
 /** 先頭を表示する。@param page 画面 @returns 完了 */
 async function reset(page: Page): Promise<void> { await page.locator('#stage').evaluate(/** 原点へ戻す。@param stage 領域 @param margin 余白 @returns なし */ (stage, margin) => { stage.scrollLeft = margin; stage.scrollTop = margin; }, VIEW_MARGIN); }
 /** 分割セルをクリックする。@param page 画面 @param x 列 @param y 行 @returns 完了 */
@@ -100,7 +100,7 @@ async function deleteColors({ page }: { page: Page }): Promise<void> {
     await page.getByRole('dialog').filter({ hasText: '使用中の色を削除' }).getByRole('button', { name: '削除', exact: true }).click();
     await dialog.getByRole('button', { name: '確定', exact: true }).click();
     const download = page.waitForEvent('download'); await page.getByRole('dialog').filter({ hasText: '色の削除を保存' }).getByRole('button', { name: '保存する', exact: true }).click();
-    const savedDoc = parseMapModel(decodeFixture(await readFile((await (await download).path())!)).toString());
+    const savedDoc = parseMapModel((await decodeFixture(await readFile((await (await download).path())!))).toString());
     expect(savedDoc.palettes[scope]).toHaveLength(1);
     expect(scope === 'map' ? savedDoc.facilities[0].paletteId : savedDoc.facilities[0].floorplan!.objects[0].paletteId).toBe('standard');
     await expect(page.locator('#undo')).toBeDisabled();

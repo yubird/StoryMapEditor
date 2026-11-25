@@ -21,7 +21,7 @@ async function railWorkflow({ page }: { page: Page }): Promise<void> {
   await page.getByRole('button', { name: '軌道を描く', exact: true }).click(); await clickCell(page, 8, 20); await clickCell(page, 28, 20); await page.keyboard.press('Enter');
   const rails = await saved(page); expect(rails.trackLines).toHaveLength(1); expect(rails.facilities[0].name).toBe('京橋駅');
   await chooseErase(page, 'tracks'); await clickCell(page, 20, 20); const erased = await saved(page); expect(erased.trackLines).toHaveLength(0); expect(erased.facilities).toEqual(rails.facilities);
-  await page.locator('#file').setInputFiles({ name: 'rails.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(erased)) });
+  await page.locator('#file').setInputFiles({ name: 'rails.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(erased)) });
   await enterRegionFromWorld(page); expect(await saved(page)).toEqual(erased);
 }
 

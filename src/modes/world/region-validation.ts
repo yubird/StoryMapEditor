@@ -36,9 +36,9 @@ export class WorldRegionValidation {
             await prepared?.write(`floorplan-${result.planId}`, result.content, result.files);
             return;
           }
-          if (prepared && result.content) await prepared.write(`region-${result.id}`, result.content, result.files);
+          if (prepared && result.content && result.files) await prepared.write(`region-${result.id}`, result.content, result.files);
           if (this.worker !== worker || archive.get(result.id) !== source) return;
-          if (prepared && result.content) this.preparedRegions.set(result.id, source);
+          if (prepared && result.content && result.files) this.preparedRegions.set(result.id, source);
           this.verifiedPlans.set(result.id, result.plans);
           this.states.set(result.id, { status: 'ready' });
         } catch (error) {
@@ -73,7 +73,7 @@ export class WorldRegionValidation {
     const original = this.preparedRegions.get(id);
     if (!original || !this.preparedWork || original !== archived) return;
     if (source !== original && JSON.stringify(await source.sharedPalettes()) !== JSON.stringify(await original.sharedPalettes())) return;
-    return this.preparedWork.region(id, !!original.tiles);
+    return this.preparedWork.region(id);
   }
 
   /** 検証Workerの稼働状況を返す。@param なし @returns 検証中か */

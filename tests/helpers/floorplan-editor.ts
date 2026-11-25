@@ -35,7 +35,7 @@ export async function drag(page: Page, a: [number, number], b: [number, number])
 
 /** プロジェクト全体を保存して読む。@param page 画面 @returns 保存文書 */
 export async function saved(page: Page): Promise<MapDocument> {
-  const waiting = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const download = await waiting; const doc = JSON.parse(decodeFixture(await readFile((await download.path())!)).toString('utf8')) as MapDocument; delete doc.viewport; return doc;
+  const waiting = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const download = await waiting; const doc = JSON.parse((await decodeFixture(await readFile((await download.path())!))).toString('utf8')) as MapDocument; delete doc.viewport; return doc;
 }
 
 /** 開口部のプリセットを用意し、選択した建具へ適用する。@param page 画面 @param kind 戸または窓 @returns 完了 */
@@ -53,7 +53,7 @@ export async function applyOpeningPreset(page: Page, kind: 'door' | 'window'): P
 
 /** 新規マップを作り施設から初回間取りダイアログを開く。@param page 画面 @returns 完了 */
 export async function begin(page: Page): Promise<void> {
-  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'region.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(createDocument())) });
+  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'region.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(createDocument())) });
   await enterRegionFromWorld(page);
   await page.locator('#north').selectOption('right');
   await page.getByRole('button', { name: '街道', exact: true }).click(); await clickCell(page, 8, 12);

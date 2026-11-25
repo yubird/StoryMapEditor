@@ -1,9 +1,13 @@
-import { crc32, deflateSync, inflateRawSync } from 'node:zlib';
+import { crc32, deflateSync } from 'node:zlib';
 import { splitPackage, joinPackage } from '../../src/features/persistence/package-schema.ts';
+import { createPackageZip, PackageZip } from '../../src/features/persistence/package-zip.ts';
+import { floorDrawings, saveDrawingTiles, TILED_WORK_FORMAT, type TileFiles } from '../../src/features/persistence/work-tiles.ts';
+import { WorkPackage } from '../../src/features/persistence/work-package.ts';
 import { paletteJSON } from '../../src/features/palette/palette.ts';
 import type { MapDocument } from '../../src/models/map.ts';
 import { defaultPresets } from '../../src/features/fixture-presets/model.ts';
 import { parseFixtureSettings } from '../../src/features/fixture-presets/fixture.ts';
+import { allFloors } from '../../src/features/floorplan/floors.ts';
 import { makeFixture } from '../../src/features/floorplan/document.ts';
 import type { PlanFixture, PlanWall } from '../../src/features/floorplan/model.ts';
 
@@ -31,31 +35,42 @@ function solidPng(width: number, height: number): Buffer {
 }
 
 /** UI試験の編集モデルJSONを作品ZIPパッケージへ格納する。@param source 編集モデルJSON @returns パッケージのバイト列 */
-export function encodeFixture(source: string | Uint8Array): Buffer {
+export async function encodeFixture(source: string | Uint8Array): Promise<Buffer<ArrayBuffer>> {
   const raw = JSON.parse(typeof source === 'string' ? source : Buffer.from(source).toString()) as MapDocument;
+  delete raw.editGrid;
   const files = splitPackage(JSON.parse(paletteJSON(raw)), '2026-11-03T00:00:00Z');
   const regionManifest = files['manifest.json'] as { floorplans: string[]; furnitureNames: Record<string, string[]> };
   const palettes = files['palettes.json'] as { map: unknown[]; floorplan: unknown[] };
-  const entries = new Map<string, Buffer>();
-  entries.set('manifest.json', Buffer.from(JSON.stringify({
-    fileInfo: { format: { formatVersion: 7, subsetVersion: 0 }, savedTimestamp: '2026-11-03T00:00:00Z' },
+  const entries: TileFiles = new Map(), encoder = new TextEncoder();
+  /** JSONを作品内の指定パスへ格納する。@param path 保存パス @param value 保存値 @returns なし */
+  function write(path: string, value: unknown): void {
+    entries.set(path, encoder.encode(JSON.stringify(value)));
+  }
+  write('manifest.json', {
+    fileInfo: { format: TILED_WORK_FORMAT, savedTimestamp: '2026-11-03T00:00:00Z' },
     regions: [{ regionId: TEST_REGION_ID, floorplans: regionManifest.floorplans }],
-  })));
-  entries.set('world.json', Buffer.from(JSON.stringify({
+  });
+  const world = {
     worldInfo: { name: '試験ワールド', cols: 256, rows: 256, cellKilometers: 2, north: 'top', wideWorldApproved: false },
     drawingData: { paint: {}, trackLines: [], tunnels: [], labels: [], regionPoints: [{ regionId: TEST_REGION_ID, position: { X: 2, Y: 2, SX: 0, SY: 0 } }], landmarks: [] },
     scenarioLayers: [],
     indexes: { furnitureNames: regionManifest.furnitureNames },
-  })));
-  entries.set('palettes.json', Buffer.from(JSON.stringify({ world: palettes.map, map: palettes.map, floorplan: palettes.floorplan })));
-  entries.set('comments.json', Buffer.from(JSON.stringify({ scenarioItems: [], comments: [] })));
-  entries.set('fixture-presets.json', Buffer.from(JSON.stringify({ doors: [], windows: [] })));
-  entries.set(`regions/${TEST_REGION_ID}/region.json`, Buffer.from(JSON.stringify(files['region.json'])));
-  entries.set(`regions/${TEST_REGION_ID}/thumbnail.png`, solidPng(raw.cols, raw.rows));
+  };
+  await saveDrawingTiles(entries, 'world', world.drawingData, world.worldInfo, 'world');
+  write('world.json', world);
+  write('palettes.json', { world: palettes.map, map: palettes.map, floorplan: palettes.floorplan });
+  write('comments.json', { scenarioItems: [], comments: [] });
+  write('fixture-presets.json', { doors: [], windows: [] });
+  const regionPath = `regions/${TEST_REGION_ID}`;
+  const region = files['region.json'] as { mapInfo: Record<string, unknown>; drawingData: Record<string, unknown> };
+  await saveDrawingTiles(entries, regionPath, region.drawingData, region.mapInfo, 'region');
+  write(regionPath + '/region.json', region);
+  entries.set(regionPath + '/thumbnail.png', new Uint8Array(solidPng(raw.cols, raw.rows)));
   for (const planId of regionManifest.floorplans) {
     const saved = files[`floorplans/${planId}.json`] as { floorplan: Record<string, unknown> };
     /** 各階の試験用建具を検証し保存形式に変換する。@param floor 階 @returns なし */
     function convert(floor: Record<string, unknown>): void {
+      delete floor.editGrid;
       floor.fixtures = (floor.fixtures as Record<string, unknown>[]).map(/** 試験用建具を変換する。@param fixture 建具 @returns 保存用建具 */ fixture => {
         const settings = parseFixtureSettings(fixture), result = { id: fixture.id, parentId: fixture.parentId, kind: settings.kind, start: fixture.start, end: fixture.end, configuration: settings.configuration, bodyState: settings.bodyState };
         return settings.kind === 'window' ? { ...result, shutters: settings.shutters, shutterState: settings.shutterState } : result;
@@ -63,51 +78,39 @@ export function encodeFixture(source: string | Uint8Array): Buffer {
       if (floor.basement) convert(floor.basement as Record<string, unknown>);
       if (Array.isArray(floor.upperFloors)) for (const upper of floor.upperFloors) convert(upper as Record<string, unknown>);
     }
-    convert(saved.floorplan); entries.set(`regions/${TEST_REGION_ID}/floorplans/${planId}.json`, Buffer.from(JSON.stringify(saved)));
+    convert(saved.floorplan);
+    const path = `${regionPath}/floorplans/${planId}`;
+    for (const [floorId, floor] of floorDrawings(saved)) await saveDrawingTiles(entries, path + '/' + floorId, floor, floor, 'floor');
+    write(path + '.json', saved);
   }
-  const local: Buffer[] = [], directory: Buffer[] = []; let offset = 0, size = 0;
-  for (const [path, bytes] of entries) {
-    const name = Buffer.from(path), crc = crc32(bytes), header = Buffer.alloc(30 + name.length);
-    header.writeUInt32LE(0x04034b50); header.writeUInt16LE(20, 4); header.writeUInt16LE(0x800, 6); header.writeUInt32LE(crc, 14); header.writeUInt32LE(bytes.length, 18); header.writeUInt32LE(bytes.length, 22); header.writeUInt16LE(name.length, 26); name.copy(header, 30);
-    const record = Buffer.alloc(46 + name.length); record.writeUInt32LE(0x02014b50); record.writeUInt16LE(20, 4); record.writeUInt16LE(20, 6); record.writeUInt16LE(0x800, 8); record.writeUInt32LE(crc, 16); record.writeUInt32LE(bytes.length, 20); record.writeUInt32LE(bytes.length, 24); record.writeUInt16LE(name.length, 28); record.writeUInt32LE(offset, 42); name.copy(record, 46);
-    local.push(header, bytes); directory.push(record); offset += header.length + bytes.length; size += record.length;
-  }
-  const end = Buffer.alloc(22); end.writeUInt32LE(0x06054b50); end.writeUInt16LE(directory.length, 8); end.writeUInt16LE(directory.length, 10); end.writeUInt32LE(size, 12); end.writeUInt32LE(offset, 16);
-  return Buffer.concat([...local, ...directory, end]);
+  return Buffer.from(await (await createPackageZip(entries, true)).arrayBuffer());
 }
 
-/** UI試験の保存結果から全JSONを復元し、比較用の編集モデルJSONを返す。@param source パッケージ @returns 編集モデルJSON */
-export function decodeFixture(source: Uint8Array): Buffer {
-  const bytes = Buffer.from(source), end = bytes.length - 22;
-  if (end < 0 || bytes.readUInt32LE(end) !== 0x06054b50) throw new Error('ZIP終端が不正です。');
-  const rawFiles: Record<string, Buffer> = {}; let cursor = bytes.readUInt32LE(end + 16);
-  for (let i = 0; i < bytes.readUInt16LE(end + 10); i++) {
-    if (bytes.readUInt32LE(cursor) !== 0x02014b50) throw new Error('ZIP目録が不正です。');
-    const method = bytes.readUInt16LE(cursor + 10), length = bytes.readUInt32LE(cursor + 20), local = bytes.readUInt32LE(cursor + 42), nameLength = bytes.readUInt16LE(cursor + 28), name = bytes.subarray(cursor + 46, cursor + 46 + nameLength).toString();
-    const start = local + 30 + bytes.readUInt16LE(local + 26) + bytes.readUInt16LE(local + 28), packed = bytes.subarray(start, start + length);
-    if (method !== 0 && method !== 8) throw new Error('ZIP圧縮方式が不正です。');
-    const value = method === 8 ? inflateRawSync(packed) : packed;
-    if (crc32(value) !== bytes.readUInt32LE(cursor + 16)) throw new Error('ZIP CRCが不正です。');
-    rawFiles[name] = value; cursor += 46 + nameLength + bytes.readUInt16LE(cursor + 30) + bytes.readUInt16LE(cursor + 32);
+/** テストで保存した作品または地域のZIPから比較用の編集モデルを得る。@param source パッケージ @returns 編集モデルJSON */
+export async function decodeFixture(source: Uint8Array): Promise<Buffer> {
+  const blob = new Blob([new Uint8Array(source)]), zip = await PackageZip.open(blob), decoder = new TextDecoder();
+  if (zip.names().includes('world.json')) {
+    const work = await WorkPackage.open(blob), store = await work.regionStore(work.regions[0].id);
+    const documents = await store.allDocuments(), joined = joinPackage(documents) as unknown as MapDocument;
+    for (const label of joined.labels) delete (label as unknown as Record<string, unknown>).maskId;
+    for (const facility of joined.facilities) {
+      if (facility.floorplan) cleanFloor(facility.floorplan);
+    }
+    return Buffer.from(JSON.stringify(joined));
+    /** 保存用マスクIDと空の任意レイヤーを比較用のモデルから外す。@param floor 編集用の階 @returns なし */
+    function cleanFloor(floor: import('../../src/features/floorplan/model.ts').Floorplan): void {
+      for (const label of floor.labels ?? []) delete (label as unknown as Record<string, unknown>).maskId;
+      if (floor.stairs && !Object.keys(floor.stairs).length) delete floor.stairs;
+      if (floor.basement) cleanFloor(floor.basement);
+      for (const upper of floor.upperFloors ?? []) cleanFloor(upper);
+    }
   }
-  const manifest = JSON.parse(rawFiles['manifest.json'].toString()) as { fileInfo: { format: { formatVersion: number }; savedTimestamp: string }; regions?: { regionId: string; floorplans: string[] }[] };
-  if (manifest.fileInfo.format.formatVersion !== 6 && manifest.fileInfo.format.formatVersion !== 7) {
-    const legacy: Record<string, unknown> = {};
-    for (const [name, value] of Object.entries(rawFiles)) if (name.endsWith('.json')) legacy[name] = JSON.parse(value.toString());
-    return Buffer.from(JSON.stringify(joinPackage(legacy)));
-  }
-  const regionEntry = manifest.regions![0], id = regionEntry.regionId;
-  const world = JSON.parse(rawFiles['world.json'].toString()) as { indexes: { furnitureNames: Record<string, string[]> } };
-  const palettes = JSON.parse(rawFiles['palettes.json'].toString()) as { map: unknown[]; floorplan: unknown[] };
-  const furnitureNames: Record<string, string[]> = {};
-  for (const planId of regionEntry.floorplans) furnitureNames[planId] = world.indexes.furnitureNames[planId] ?? [];
-  const regionFiles: Record<string, unknown> = {
-    'manifest.json': { fileInfo: { format: { formatVersion: 5, subsetVersion: 1 }, savedTimestamp: manifest.fileInfo.savedTimestamp }, region: 'region.json', palettes: 'palettes.json', floorplans: regionEntry.floorplans, furnitureNames },
-    'region.json': JSON.parse(rawFiles[`regions/${id}/region.json`].toString()),
-    'palettes.json': { map: palettes.map, floorplan: palettes.floorplan },
-  };
-  for (const planId of regionEntry.floorplans) {
-    regionFiles[`floorplans/${planId}.json`] = JSON.parse(rawFiles[`regions/${id}/floorplans/${planId}.json`].toString());
-  }
-  return Buffer.from(JSON.stringify(joinPackage(regionFiles)));
+  const documents: Record<string, unknown> = {};
+  for (const name of zip.names()) if (name.endsWith('.json')) documents[name] = JSON.parse(decoder.decode(await zip.read(name)));
+  return Buffer.from(JSON.stringify(joinPackage(documents)));
+}
+
+/** 敷地と通行範囲をセル所属として比較できるようにする。@param root 比較する間取り @returns なし */
+export function sortFixtureMasks(root: import('../../src/features/floorplan/model.ts').Floorplan): void {
+  for (const floor of allFloors(root)) { floor.site.sort(); floor.walkable.sort(); }
 }

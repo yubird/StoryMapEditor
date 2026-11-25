@@ -11,7 +11,6 @@ import { parseMapModel } from '../../../../src/features/persistence/files.ts';
 import { packageFixture } from '../../../helpers/package.ts';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { execFileSync } from 'node:child_process';
 import { WorkPackage } from '../../../../src/features/persistence/work-package.ts';
 import { OKAYAMA_FIXTURE, approveOpen, approveSave, rejectSaveDialog, invokeMenu, waitForNativeMenu, replayNativeHistory, savedNativeDocument, menuStatus, buildingMenuState, quitApp, installRasterCounter, nativeRasterCount, resetNativeView, workRegionStore, viewerMenu, focusPage } from '../../../helpers/desktop-editor.ts';
 
@@ -259,7 +258,7 @@ async function nativeInteractionParity(): Promise<void> {
     const plan = createFloorplan(doc,facility,false); facility.floorplan = plan; plan.entrances = []; plan.site = rectangle({x:0,y:0},{x:47,y:47}); plan.cols = 12; plan.rows = 12; plan.labels = [{ id: 'plan-dummy-label', name: '室内範囲', cells: rectangle({x:8,y:24},{x:15,y:31}), label: point(12,28,4), fontSize:20 }];
     for (const value of rectangle({x:0,y:0},{x:23,y:47})) plan.floors[value] = 'wood';
     for (const [kind,x] of [['furniture',2],['landscape',7]] as const) { const item = makeObject(kind,x,2,4); applyPalette(doc,'floorplan',item,doc.palettes.floorplan[0].id); plan.objects.push(item); }
-    await page.locator('#file').setInputFiles({name:'dummy.smepkg',mimeType:'application/x-smepkg',buffer:encodeFixture(JSON.stringify(doc))});
+    await page.locator('#file').setInputFiles({name:'dummy.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(doc))});
     await expect(page.locator('#status')).toContainText('読み込みました');
     await enterRegionFromWorld(page);
     await focusPage(application, page);
@@ -354,7 +353,7 @@ async function nativeWithoutSelectionList(): Promise<void> {
   try {
     const page=await application.firstWindow(),doc=createDocument(32,32),facility=addFacility(doc,2,2);
     facility.name='選択確認用施設';facility.floorplan=createFloorplan(doc,facility,true);facility.floorplan.entrances=[];
-    await page.locator('#file').setInputFiles({name:'no-selection-list.smepkg',mimeType:'application/x-smepkg',buffer:encodeFixture(JSON.stringify(doc))});
+    await page.locator('#file').setInputFiles({name:'no-selection-list.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(doc))});
     await expect(page.locator('#status')).toContainText('読み込みました');await expect(page.locator('#objects')).toHaveCount(0);
     await enterRegionFromWorld(page);
     await expect(page.getByText('施設・名称・行き先を選択',{exact:true})).toHaveCount(0);
@@ -385,7 +384,7 @@ function approvePackageSave({ dialog }: typeof import('electron'), path: string)
 /** 製品版でパッケージを編集し、保存・再読込・取消・別名保存を確認する。@param なし @returns 検証完了 */
 async function nativePackageOpen(): Promise<void> {
   const doc = packageFixture(), facility = doc.facilities[0], directory = await mkdtemp(join(tmpdir(), 'smepkg-desktop-')), path = join(directory, 'test.smepkg');
-  const original = encodeFixture(JSON.stringify(doc)); await writeFile(path, original);
+  const original = await encodeFixture(JSON.stringify(doc)); await writeFile(path, original);
   const originalStore = await workRegionStore(new Blob([new Uint8Array(original)])), ids = packageFloorplanIds(originalStore.region);
   const env: Record<string, string> = {};
   for (const [key, value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
@@ -453,8 +452,8 @@ async function nativePackageOpen(): Promise<void> {
 
 test('製品版でパッケージの保存・取消・アンロード後の再表示・別名保存を行う', nativePackageOpen);
 
-/** 固定テスト用セーブを製品版Workerで検証し、全施設の間取りと復帰を確認する。@param path 検証する作品 @param tiled タイル形式か @returns 検証完了 */
-async function nativeReferencePackage(path: string, tiled = false): Promise<void> {
+/** 固定テスト用セーブを製品版Workerで検証し、全施設の間取りと復帰を確認する。@param path 検証する作品 @returns 検証完了 */
+async function nativeReferencePackage(path: string): Promise<void> {
   test.setTimeout(120000);
   const before = await readFile(path);
   const work = await WorkPackage.open(new Blob([before])), regionId = work.regions[0].id, store = await work.regionStore(regionId), doc = packageMapDocument(store);
@@ -487,27 +486,18 @@ async function nativeReferencePackage(path: string, tiled = false): Promise<void
     for (const session of await readdir(runDirectory)) {
       const candidate = join(runDirectory, session);
       const key = `floorplan-${referenceFacility!.floorplanId}`;
-      if ((await readdir(candidate)).includes(tiled ? 'prepared-' + key : key + '.json')) working = candidate;
+      if ((await readdir(candidate)).includes('prepared-' + key)) working = candidate;
     }
     expect(working).toBeDefined();
-    if (tiled) {
-      const regionDirectory = join(working!, `prepared-region-${regionId}`), planDirectory = join(working!, `prepared-floorplan-${referenceFacility!.floorplanId}`);
-      const savedRegion = JSON.parse(await readFile(join(regionDirectory, 'model.json'), 'utf8'));
-      const savedPlan = JSON.parse(await readFile(join(planDirectory, 'model.json'), 'utf8'));
-      expect(JSON.parse(savedRegion.content)).not.toHaveProperty('paint');
-      expect(JSON.parse(savedPlan.content)).not.toHaveProperty('floors');
-      const files = await work.copyFiles();
-      for (const [directory, names] of [[regionDirectory, savedRegion.names], [planDirectory, savedPlan.names]] as [string, string[]][]) {
-        expect(names.some(/** 目録のパスを探す。@param name パス @returns 目録か */ name => name.endsWith('/index.json'))).toBe(true);
-        for (const name of names) expect(new Uint8Array(await readFile(join(directory, name)))).toEqual(files.get(name));
-      }
-    } else {
-      const savedRegion = JSON.parse(await readFile(join(working!, `region-${regionId}.json`), 'utf8'));
-      expect(savedRegion.generation).toBe(1);
-      expect(JSON.parse(savedRegion.content)).toEqual(JSON.parse(JSON.stringify(doc)));
-      const savedPlan = JSON.parse(await readFile(join(working!, `floorplan-${referenceFacility!.floorplanId}.json`), 'utf8'));
-      expect(savedPlan.generation).toBe(1);
-      expect(JSON.parse(savedPlan.content)).toEqual(JSON.parse(JSON.stringify(referenceFloor)));
+    const regionDirectory = join(working!, `prepared-region-${regionId}`), planDirectory = join(working!, `prepared-floorplan-${referenceFacility!.floorplanId}`);
+    const savedRegion = JSON.parse(await readFile(join(regionDirectory, 'model.json'), 'utf8'));
+    const savedPlan = JSON.parse(await readFile(join(planDirectory, 'model.json'), 'utf8'));
+    expect(JSON.parse(savedRegion.content)).not.toHaveProperty('paint');
+    expect(JSON.parse(savedPlan.content)).not.toHaveProperty('floors');
+    const originalFiles = await work.copyFiles();
+    for (const [directory, names] of [[regionDirectory, savedRegion.names], [planDirectory, savedPlan.names]] as [string, string[]][]) {
+      expect(names.some(/** 目録のパスを探す。@param name パス @returns 目録か */ name => name.endsWith('/index.json'))).toBe(true);
+      for (const name of names) expect(new Uint8Array(await readFile(join(directory, name)))).toEqual(originalFiles.get(name));
     }
     await page.getByRole('button', { name: '全体表示', exact: true }).click();
     // 最大倍率は厳密に3。丸めた表示倍率で小さな施設を取り違えない。
@@ -535,29 +525,27 @@ async function nativeReferencePackage(path: string, tiled = false): Promise<void
     await focusPage(application,page); await application.evaluate(approveSave,savedPath); await savedNativeDocument(application,savedPath,'save-as');
     const savedWork=await WorkPackage.open(new Blob([await readFile(savedPath)])), saved=await savedWork.regionStore(regionId);
     const savedFiles=await savedWork.copyFiles(), manifest=JSON.parse(new TextDecoder().decode(savedFiles.get('manifest.json')));
-    expect(manifest.fileInfo.format).toEqual(tiled ? {formatVersion:8,subsetVersion:0} : {formatVersion:7,subsetVersion:1});
+    expect(manifest.fileInfo.format).toEqual({formatVersion:8,subsetVersion:0});
     expect(packageMapDocument(saved).tunnels).toEqual(doc.tunnels);
     for(const facility of doc.facilities)if(facility.floorplanId)expect(await saved.floorplanBytes(facility.floorplanId)).toEqual(await store.floorplanBytes(facility.floorplanId));
-    if (tiled) {
-      await application.evaluate(invokeMenu, 'add-left');
-      await page.getByRole('dialog').locator('input[name=count]').fill('1');
-      await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
-      await expect(page.locator('#map-info')).toContainText(`${doc.cols + 1}列`);
-      const shiftedPath = join(temporary, 'shifted.smepkg');
-      await application.evaluate(approveSave, shiftedPath); await savedNativeDocument(application, shiftedPath, 'save-as');
-      const shifted = await WorkPackage.open(new Blob([await readFile(shiftedPath)])), files = await shifted.copyFiles();
-      const prefix = `tiles/regions/${regionId}/`;
-      const indexPath = prefix + 'index.json', decoder = new TextDecoder();
-      const before = JSON.parse(decoder.decode(savedFiles.get(indexPath))).layers.terrain.tiles;
-      const after = JSON.parse(decoder.decode(files.get(indexPath))).layers.terrain.tiles;
-      expect(after).toEqual(before.map(/** 追加列の分だけタイルを移動する。@param tile タイル @returns 編集後のタイル */ (tile: { x: number }) => ({ ...tile, x: tile.x + 4 })));
-      for (const tile of before) {
-        const name = prefix + 'terrain/' + tile.tileId + '.png';
-        expect(Buffer.compare(Buffer.from(savedFiles.get(name)!), Buffer.from(files.get(name)!))).toBe(0);
-      }
-      await replayNativeHistory(application, page, 'undo');
-      await expect(page.locator('#map-info')).toContainText(`${doc.cols}列`);
+    await application.evaluate(invokeMenu, 'add-left');
+    await page.getByRole('dialog').locator('input[name=count]').fill('1');
+    await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
+    await expect(page.locator('#map-info')).toContainText(`${doc.cols + 1}列`);
+    const shiftedPath = join(temporary, 'shifted.smepkg');
+    await application.evaluate(approveSave, shiftedPath); await savedNativeDocument(application, shiftedPath, 'save-as');
+    const shifted = await WorkPackage.open(new Blob([await readFile(shiftedPath)])), files = await shifted.copyFiles();
+    const prefix = `tiles/regions/${regionId}/`;
+    const indexPath = prefix + 'index.json', decoder = new TextDecoder();
+    const originalTiles = JSON.parse(decoder.decode(savedFiles.get(indexPath))).layers.terrain.tiles;
+    const after = JSON.parse(decoder.decode(files.get(indexPath))).layers.terrain.tiles;
+    expect(after).toEqual(originalTiles.map(/** 追加列の分だけタイルを移動する。@param tile タイル @returns 編集後のタイル */ (tile: { x: number }) => ({ ...tile, x: tile.x + 4 })));
+    for (const tile of originalTiles) {
+      const name = prefix + 'terrain/' + tile.tileId + '.png';
+      expect(Buffer.compare(Buffer.from(savedFiles.get(name)!), Buffer.from(files.get(name)!))).toBe(0);
     }
+    await replayNativeHistory(application, page, 'undo');
+    await expect(page.locator('#map-info')).toContainText(`${doc.cols}列`);
     await page.locator('[data-action=world-back]').click();
     const worldCanvas = page.getByLabel('ワールド表示キャンバス');
     await expect(worldCanvas).toBeVisible();
@@ -587,14 +575,3 @@ async function nativeReferencePackage(path: string, tiled = false): Promise<void
 }
 
 test('製品版Workerで固定セーブの岡山城下を検証し全間取りへの入退場と別名保存を行う', /** 固定セーブで入退場を検証する。@param なし @returns 完了 */ () => nativeReferencePackage(OKAYAMA_FIXTURE));
-
-test('製品版Workerでv8.0の目録とタイルを確定して地域・間取りへ入り別名保存する', /** 移行した固定セーブを製品版で検証する。@param なし @returns 完了 */ async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'storymap-v8-reference-')), path = join(directory, 'okayama-v8.smepkg');
-  try {
-    test.setTimeout(120000);
-    const reference = await WorkPackage.open(new Blob([await readFile(OKAYAMA_FIXTURE)])), intermediate = join(directory, 'okayama-v7.1.smepkg');
-    await writeFile(intermediate, new Uint8Array(await (await reference.encodeWorld(reference.drawingBase(), new Date().toISOString())).arrayBuffer()));
-    execFileSync(process.execPath, ['scripts/migrate-smepkg-v8.mts', intermediate, path]);
-    await nativeReferencePackage(path, true);
-  } finally { await rm(directory, { recursive: true, force: true }); }
-});

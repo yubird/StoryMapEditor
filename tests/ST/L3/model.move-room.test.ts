@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { Workspace } from '../../../src/desktop/workspace.ts';
 import { placeRoomGroup } from '../../../src/features/floorplan/room-group.ts';
+import { saveDrawingTiles, type TileFiles } from '../../../src/features/persistence/work-tiles.ts';
 import { PreparedWork } from '../../../src/features/persistence/prepared-work.ts';
 import { roomGroupDocument } from '../../helpers/room-group.ts';
 
@@ -25,11 +26,17 @@ test('検証済みの作業ファイルを読み戻して部屋を移動する',
     const doc = roomGroupDocument();
     const source = doc.facilities[0].floorplan!;
     delete doc.facilities[0].floorplan;
-    doc.facilities[0].floorplanId = 'test-floorplan';
-    await prepared.write('region-test-region', JSON.stringify(doc));
-    await prepared.write('floorplan-test-floorplan', JSON.stringify(source));
+    const regionId = '20000000-0000-4000-8000-000000000001', planId = '10000000-0000-4000-8000-000000000001';
+    doc.facilities[0].floorplanId = planId;
+    const regionFiles: TileFiles = new Map(), planFiles: TileFiles = new Map();
+    const regionModel = structuredClone(doc) as unknown as Record<string, unknown>;
+    const floorModel = structuredClone(source) as unknown as Record<string, unknown>;
+    await saveDrawingTiles(regionFiles, `regions/${regionId}`, regionModel, regionModel, 'region');
+    await saveDrawingTiles(planFiles, `regions/${regionId}/floorplans/${planId}/1`, floorModel, floorModel, 'floor');
+    await prepared.write(`region-${regionId}`, JSON.stringify(regionModel), [...regionFiles]);
+    await prepared.write(`floorplan-${planId}`, JSON.stringify(floorModel), [...planFiles]);
 
-    const region = await prepared.region('test-region');
+    const region = await prepared.region(regionId);
     const loaded = await region.readFloorplan(region.document.facilities[0].floorplanId!);
     const ids = loaded.rooms.map(/** 移動対象の登録部屋を指定する。@param room 部屋 @returns 部屋ID */ room => room.id);
     const { plan } = placeRoomGroup(loaded, ids, { x: 24, y: 24 }, null, false, true, false);
@@ -37,7 +44,9 @@ test('検証済みの作業ファイルを読み戻して部屋を移動する',
     assert.deepEqual(plan.rooms.map(/** 移動後の部屋IDを取得する。@param room 部屋 @returns 部屋ID */ room => room.id), ids);
     assert.equal(plan.floors['32,32'], 'tatami');
     assert.equal(plan.floors['8,8'], undefined);
-    assert.deepEqual(await region.readFloorplan('test-floorplan'), source);
+    const unchanged = await region.readFloorplan(planId);
+    for (const label of unchanged.labels ?? []) delete (label as unknown as Record<string, unknown>).maskId;
+    assert.deepEqual(unchanged, { ...source, stairs: {} });
   } finally {
     try { await prepared.dispose(); }
     finally { workspace.close(); await rm(root, { recursive: true, force: true }); }

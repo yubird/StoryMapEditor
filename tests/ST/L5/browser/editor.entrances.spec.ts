@@ -1,7 +1,7 @@
 import { enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { canvasPoint } from '../../../helpers/canvas.ts';
 import { inheritPlanEntrances } from '../../../../src/features/floorplan/entrances.ts';
-import { decodeFixture, encodeFixture } from '../../../helpers/package-codec.ts';
+import { sortFixtureMasks, decodeFixture, encodeFixture } from '../../../helpers/package-codec.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { createDocument, addFacility } from '../../../../src/features/map/document.ts';
@@ -9,7 +9,7 @@ import { createFloorplan } from '../../../../src/features/floorplan/document.ts'
 import type { MapDocument } from '../../../../src/models/map.ts';
 /** 現在のプロジェクトを保存して取得する。@param page 画面 @returns 文書 */
 async function saved(page: Page): Promise<MapDocument> {
-  const wait = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const file = await wait; return JSON.parse(decodeFixture(await readFile((await file.path())!)).toString('utf8'));
+  const wait = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const file = await wait; const doc: MapDocument = JSON.parse((await decodeFixture(await readFile((await file.path())!))).toString('utf8')); sortFixtureMasks(doc.facilities[0].floorplan!); return doc;
 }
 /** 出入り口のm座標をドラッグする。@param page 画面 @param a 始点 @param b 終点 @returns 完了 */
 async function drag(page: Page, a: { x: number; y: number }, b: { x: number; y: number }): Promise<void> {
@@ -20,10 +20,10 @@ async function drag(page: Page, a: { x: number; y: number }, b: { x: number; y: 
 async function workflow({ page }: { page: Page }): Promise<void> {
   const doc = createDocument(), facility = addFacility(doc, 2, 2);
   facility.entrances.push({ side: 'bottom', x: .875, y: 1, automatic: false }, { side: 'right', x: 1, y: .5, automatic: false }); facility.floorplan = createFloorplan(doc, facility, true);
-  const initial = structuredClone(facility.floorplan);
+  const initial = structuredClone(facility.floorplan); sortFixtureMasks(initial);
   facility.entrances[2] = { side: 'top', x: .5, y: 0, automatic: false };
   const originalMap = structuredClone(facility.entrances), resetPlan = { ...initial, entrances: inheritPlanEntrances(initial, facility) };
-  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'entrances.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page);
+  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'entrances.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page);
   await page.locator('#map-canvas').click({ position: { x: 110, y: 110 }, button: 'right' }); await enterFloorplan(page);
   expect((await saved(page)).facilities[0].floorplan).toEqual(initial);
   await expect(page.getByRole('button', { name: '引き継いだ接続マークを削除' })).toHaveCount(0);

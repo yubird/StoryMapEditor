@@ -87,7 +87,6 @@ test('作品パッケージを開いて地域ポイントを表示する', /** �
   });
   const { paths, files } = await sampleWorkFiles();
   const blob = await createPackageZip(files), original = await WorkPackage.open(blob);
-  expect(original.subsetVersion).toBe(0);
   const bytes = Buffer.from(await blob.arrayBuffer());
   await page.goto('/'); const chooser = page.waitForEvent('filechooser');
   await page.locator('#empty-map').getByRole('button', { name: '作品を開く', exact: true }).click();
@@ -108,9 +107,8 @@ test('作品パッケージを開いて地域ポイントを表示する', /** �
   const copied = await updated.copyFiles();
   for (const path of paths.filter(/** 未編集の地域ファイルを選ぶ。@param item パス @returns 元の内容を維持するか */ item => item.startsWith('regions/'))) expect(copied.get(path)).toEqual(files.get(path));
   const persistedComments = JSON.parse(new TextDecoder().decode(copied.get('comments.json')));
-  expect(updated.subsetVersion).toBe(1);
   expect(persistedComments).toEqual(original.commentData);
-  expect(persistedComments.comments[0].tags).toEqual(['chapter1/002.txt']);
+  expect(persistedComments.comments[0].tags).toEqual(['chapter1/002.txt', '第12話でも言及']);
   expect(persistedComments.comments[0]).not.toHaveProperty('fileName');
   await page.getByRole('button', { name: '地域を編集', exact: true }).click();
   await expect(page.locator('#map-name')).toContainText('形式参照用の作品 > 形式参照用の地域');
@@ -192,7 +190,7 @@ test('地域の検証Worker停止後に届いた結果では入場を許可し�
 
 test('地域の検証失敗を表示しパレット削除を拒否する', /** 不正な地域を開いた際の制限を確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
   const { region, files } = await sampleWorkFiles(), decoder = new TextDecoder(), encoder = new TextEncoder(), path = `regions/${region}/region.json`;
-  const raw = JSON.parse(decoder.decode(files.get(path))); raw.drawingData.paint['0,0'] = 'invalid'; files.set(path, encoder.encode(JSON.stringify(raw)));
+  const raw = JSON.parse(decoder.decode(files.get(path))); raw.drawingData.paint = { '0,0': 'invalid' }; files.set(path, encoder.encode(JSON.stringify(raw)));
   const colors = JSON.parse(decoder.decode(files.get('palettes.json'))); colors.world.push({ id: 'extra', name: '追加色', color: '#123456' }); files.set('palettes.json', encoder.encode(JSON.stringify(colors)));
   await page.goto('/'); const chooser = page.waitForEvent('filechooser'); await page.locator('#empty-map').getByRole('button', { name: '作品を開く', exact: true }).click();
   await (await chooser).setFiles({ name: 'broken-region.smepkg', mimeType: 'application/x-smepkg', buffer: Buffer.from(await (await createPackageZip(files)).arrayBuffer()) });
@@ -224,7 +222,7 @@ for (const headerBroken of [false, true]) test(`壊れた地域サムネイル�
 });
 
 test('配下の間取りが不正な地域への遷移をワールドで止める', /** 間取りの検証が地域への遷移前に実行されることを確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
-  const { files, paths } = await sampleWorkFiles(), path = paths.find(/** 間取りファイルを選ぶ。@param value パス @returns 間取りか */ value => value.includes('/floorplans/'))!;
+  const { files, paths } = await sampleWorkFiles(), path = paths.find(/** 間取りファイルを選ぶ。@param value パス @returns 間取りか */ value => value.startsWith('regions/') && value.includes('/floorplans/'))!;
   const raw = JSON.parse(new TextDecoder().decode(files.get(path))); raw.floorplan.division = 3; files.set(path, new TextEncoder().encode(JSON.stringify(raw)));
   await page.goto('/'); const chooser = page.waitForEvent('filechooser'); await page.locator('#empty-map').getByRole('button', { name: '作品を開く', exact: true }).click();
   await (await chooser).setFiles({ name: 'broken-floor.smepkg', mimeType: 'application/x-smepkg', buffer: Buffer.from(await (await createPackageZip(files)).arrayBuffer()) });
@@ -232,8 +230,8 @@ test('配下の間取りが不正な地域への遷移をワールドで止め�
   await expect(page.locator('.world-selection')).toContainText('検証失敗'); await expect(page.getByRole('button', { name: '地域を編集', exact: true })).toBeDisabled();
 });
 
-test('建具設定が欠けたv7地域への遷移をWorkerで止める', /** 建具の必須設定の欠落を検出する。@param page 画面 @returns 完了 */ async ({ page }) => {
-  const { files, paths } = await sampleWorkFiles(), path = paths.find(/** 間取りファイルを選ぶ。@param value パス @returns 間取りか */ value => value.includes('/floorplans/'))!;
+test('建具設定が欠けたv8.0地域への遷移をWorkerで止める', /** 建具の必須設定の欠落を検出する。@param page 画面 @returns 完了 */ async ({ page }) => {
+  const { files, paths } = await sampleWorkFiles(), path = paths.find(/** 間取りファイルを選ぶ。@param value パス @returns 間取りか */ value => value.startsWith('regions/') && value.includes('/floorplans/'))!;
   const raw = JSON.parse(new TextDecoder().decode(files.get(path))); for (const fixture of raw.floorplan.fixtures) delete fixture.configuration;
   files.set(path, new TextEncoder().encode(JSON.stringify(raw))); await page.goto('/');
   await page.locator('#file').setInputFiles({ name: 'missing-settings.smepkg', mimeType: 'application/x-smepkg', buffer: Buffer.from(await (await createPackageZip(files)).arrayBuffer()) });

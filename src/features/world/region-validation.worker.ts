@@ -2,21 +2,19 @@
 import { WorkPackage } from '../persistence/work-package.ts';
 import { restorePackageFloorplan } from '../persistence/package-file.ts';
 import { validateWorkFloorFixtures } from '../persistence/work-fixtures.ts';
-import { LEGACY_WINDOW_TOP_LIMIT_CM } from '../fixture-presets/model.ts';
 import { compactDrawing, floorDrawings, modelFloors, type TileFiles } from '../persistence/work-tiles.ts';
 import type { PreparedTileFiles } from '../persistence/prepared-work.ts';
 
 export type RegionValidationResult =
-  | { status: 'floorplan'; id: string; planId: string; content: string; files?: PreparedTileFiles }
+  | { status: 'floorplan'; id: string; planId: string; content: string; files: PreparedTileFiles }
   | { status: 'ready'; id: string; name: string; plans: string[]; content?: string; files?: PreparedTileFiles }
   | { status: 'error'; id?: string; name?: string; error: string }
   | { status: 'complete' };
 
 /** 確定側が一単位を受け取るまで次のモデルを展開しない。@param result 地域または間取りの検証結果 @param tiles 検証したタイル @returns 受信側の応答 */
-function deliver(result: Extract<RegionValidationResult, { status: 'floorplan' | 'ready' }>, tiles?: TileFiles): Promise<void> {
+function deliver(result: Omit<Extract<RegionValidationResult, { status: 'floorplan' }>, 'files'> | Omit<Extract<RegionValidationResult, { status: 'ready' }>, 'files'>, tiles: TileFiles): Promise<void> {
   return new Promise<void>(/** 応答を受ける準備をして結果を届ける。@param resolve 完了通知 @returns なし */ (resolve) => {
     self.addEventListener('message', /** 受信確認で次の単位へ進める。@param なし @returns なし */ () => resolve(), { once: true });
-    if (!tiles) { postMessage(result); return; }
     const files = [...tiles];
     const transfer = files.map(/** 転送するバッファを取得する。@param file ファイル名とバイト列 @returns バッファ */ ([, bytes]) => bytes.buffer);
     postMessage({ ...result, files }, { transfer });
@@ -40,16 +38,16 @@ async function validate(event: MessageEvent<{ blob: Blob; prepare: boolean }>): 
     for (const region of work.regions) {
       let name: string | undefined;
       try {
-        const tiles: TileFiles | undefined = work.tiles && event.data.prepare ? new Map() : undefined;
+        const tiles: TileFiles | undefined = event.data.prepare ? new Map() : undefined;
         const loaded = await work.loadRegion(region.id, tiles), plans: string[] = [];
         name = loaded.document.name;
         for (const facility of loaded.document.facilities) if (facility.floorplanId) {
           const planTiles: TileFiles | undefined = tiles && new Map();
           const saved = await loaded.store.floorplan(facility.floorplanId, facility.id, planTiles) as { floorplan: unknown };
-          validateWorkFloorFixtures(saved, !work.tiles && work.subsetVersion === 0 ? LEGACY_WINDOW_TOP_LIMIT_CM : undefined);
+          validateWorkFloorFixtures(saved);
           const plan = restorePackageFloorplan(loaded.document, saved.floorplan, loaded.store.palettesFor(facility.floorplanId), false, 40);
-          if (event.data.prepare) {
-            const content = JSON.stringify(planTiles ? compactPlan(plan as unknown as Record<string, unknown>, saved) : plan);
+          if (planTiles) {
+            const content = JSON.stringify(compactPlan(plan as unknown as Record<string, unknown>, saved));
             await deliver({ status: 'floorplan', id: region.id, planId: facility.floorplanId, content }, planTiles);
           }
           plans.push(facility.floorplanId);
@@ -57,9 +55,9 @@ async function validate(event: MessageEvent<{ blob: Blob; prepare: boolean }>): 
         const bytes = await work.thumbnailBytes(region.id), image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
         image.close();
         const result = { id: region.id, name, status: 'ready', plans } as const;
-        if (event.data.prepare) {
+        if (tiles) {
           const saved = loaded.store.region as { drawingData: Record<string, unknown> };
-          const content = JSON.stringify(tiles ? compactDrawing(loaded.document as unknown as Record<string, unknown>, saved.drawingData, 'region') : loaded.document);
+          const content = JSON.stringify(compactDrawing(loaded.document as unknown as Record<string, unknown>, saved.drawingData, 'region'));
           await deliver({ ...result, content }, tiles);
         }
         else postMessage(result satisfies RegionValidationResult);

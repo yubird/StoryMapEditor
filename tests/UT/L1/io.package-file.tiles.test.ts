@@ -166,13 +166,29 @@ test('地域の外周と空白列、間取りの空白列の削除で横切る�
   }
   const start = await WorkPackage.open(await root.encodeRegion(id, doc, new Map(), new Map(), await thumbnail(doc), date, state));
   const originalFiles = await start.copyFiles(), loaded = await start.loadRegion(id);
+  const regionPath = 'regions/' + id, floorPath = regionPath + '/floorplans/' + planId + '/1';
+  const aligned = structuredClone(loaded.document);
+  deleteMapLines(aligned, 'x', 0, 31, true);
+  const alignedSave = await WorkPackage.open(await start.encodeRegion(id, aligned, new Map(), new Map([[planId, loaded.store]]), await thumbnail(aligned), date));
+  const alignedFiles = await alignedSave.copyFiles();
+  assert.deepEqual(terrainTiles(alignedFiles, regionPath), [
+    { tileId: 2, x: 0, y: 0, width: 128, height: 128 },
+    { tileId: 3, x: 128, y: 0, width: 128, height: 128 },
+  ]);
+  for (const tileId of [2, 3]) {
+    const path = `tiles/${regionPath}/terrain/${tileId}.png`;
+    assert.deepEqual(alignedFiles.get(path), originalFiles.get(path));
+  }
+  assert.equal(alignedFiles.has(`tiles/${regionPath}/terrain/1.png`), false);
+  assert.deepEqual((await alignedSave.loadRegion(id)).document.paint, { '2,1': 'water', '132,1': 'earth' });
+
   addEdge(loaded.document, 'top', 1); deleteMapLines(loaded.document, 'x', 0, 0, true); deleteMapLines(loaded.document, 'x', 40, 40);
   const target = loaded.document.facilities[0];
   target.floorplan = await loadPackageFloorplan(loaded.document, target, loaded.store, false, 40);
   addPlanEdge(target.floorplan, 'left', 1);
   deletePlanLines(target.floorplan, 'x', 41, 41);
   const saved = await WorkPackage.open(await start.encodeRegion(id, loaded.document, new Map(), new Map(), await thumbnail(loaded.document), date));
-  const after = await saved.copyFiles(), regionPath = 'regions/' + id, floorPath = regionPath + '/floorplans/' + planId + '/1';
+  const after = await saved.copyFiles();
   const regionTiles = terrainTiles(after, regionPath), floorTiles = terrainTiles(after, floorPath);
   assert.deepEqual(regionTiles.map(/** 目録で使う位置と幅を抜き出す。@param tile タイル @returns IDと位置・幅 */ tile => [tile.tileId,tile.x,tile.y,tile.width]), [[2,124,4,124],[3,248,4,128]]);
   assert.deepEqual(floorTiles.map(/** 目録で使う位置と幅を抜き出す。@param tile タイル @returns IDと位置・幅 */ tile => [tile.tileId,tile.x,tile.y,tile.width]), [[1,132,0,124],[2,256,0,128]]);

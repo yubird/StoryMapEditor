@@ -13,14 +13,14 @@ import type { MapDocument } from '../../../../src/models/map.ts';
 /** 文書を保存して取得する。@param page 画面 @returns 保存文書 */
 async function saved(page: Page): Promise<MapDocument> {
   const pending = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click();
-  return parseMapModel(decodeFixture(await readFile((await (await pending).path())!)).toString());
+  return parseMapModel((await decodeFixture(await readFile((await (await pending).path())!))).toString());
 }
 /** 地域と間取りで基準サイズと任意の分割セル数の塗りを検証する。@param fixture 画面 @returns 完了 */
 async function brushSizes({ page }: { page: Page }): Promise<void> {
   for (const floorplan of [false, true]) {
     const doc = createDocument(), facility = addFacility(doc, 2, 2);
     facility.floorplan = createFloorplan(doc, facility, false);
-    await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'brush.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(doc)) });
+    await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'brush.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) });
     await enterRegionFromWorld(page);
     if (floorplan) {
       await selectFacility(page, facility);

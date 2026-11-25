@@ -9,7 +9,7 @@ import { rectangle } from '../../../../src/utils/grid.ts';
 
 /** 文書を読み込む。@param page 画面 @param doc 文書 @returns 完了 */
 async function load(page: Page, doc: MapDocument): Promise<void> {
-  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'resize.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(doc)) });
+  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'resize.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) });
   await enterRegionFromWorld(page);
 }
 /** アンカーを操作中に表示し、確定後に消えることを確認する。@param page 画面 @param inclusive セル中心まで広げる操作か @returns 完了 */

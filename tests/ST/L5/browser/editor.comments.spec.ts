@@ -17,6 +17,8 @@ async function openCommentFixture(page: import('@playwright/test').Page, twoPlan
     const manifest = JSON.parse(new TextDecoder().decode(files.get('manifest.json'))), world = JSON.parse(new TextDecoder().decode(files.get('world.json'))), map = JSON.parse(new TextDecoder().decode(files.get(regionPath))), floor = JSON.parse(new TextDecoder().decode(files.get(planPath)));
     const facility = structuredClone(map.drawingData.facilities[0]); facility.id = otherFacility; facility.floorplanId = otherPlan; facility.origin.X = 10; facility.label.X = 10; map.drawingData.facilities.push(facility);
     floor.id = otherPlan; floor.facilityId = otherFacility; manifest.regions[0].floorplans.push(otherPlan); world.indexes.furnitureNames[otherPlan] = world.indexes.furnitureNames[plan];
+    const tiles = `tiles/regions/${region}/floorplans/`;
+    for (const [path, bytes] of files) if (path.startsWith(tiles + plan + '/')) files.set(tiles + otherPlan + path.slice(tiles.length + plan.length), bytes);
     comments.comments.push({ ...comments.comments[1], commentId: '40000000-0000-4000-8000-000000000005', floorplanId: otherPlan, memo: '別の間取り', order: 3 });
     for (const [path, value] of [['manifest.json', manifest], ['world.json', world], [regionPath, map], [`regions/${region}/floorplans/${otherPlan}.json`, floor]] as const) files.set(path, new TextEncoder().encode(JSON.stringify(value)));
   }

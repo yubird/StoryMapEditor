@@ -19,10 +19,9 @@ export class PreparedWork {
   constructor(private readonly workspace: Workspace) {}
 
   /** 検証済みモデルを確定する。@param key 地域・間取りの論理キー @param content Workerで直列化した編集項目 @param files 検証済みのタイルと目録 @returns 完了 */
-  async write(key: string, content: string, files?: PreparedTileFiles): Promise<void> {
+  async write(key: string, content: string, files: PreparedTileFiles): Promise<void> {
     this.session ??= this.workspace.create();
-    if (files) await this.workspace.writePrepared(await this.session, key, content, files);
-    else await this.workspace.write(await this.session, key, 0, content);
+    await this.workspace.writePrepared(await this.session, key, content, files);
   }
 
   /** 編集途中のモデルを前の世代から更新する。@param key 論理キー @param content 編集モデル @returns 完了 */
@@ -50,18 +49,21 @@ export class PreparedWork {
   }
 
   /** 編集途中の地域を読み戻す。@param id 地域ID @returns 編集モデル */
-  draftRegion(id: string): Promise<MapDocument> { return this.read<MapDocument>(`region-${id}`, true); }
-
-  /** 確定済み地域と間取りの読込口を返す。@param id 地域ID @param tiled 目録からタイルを配置するか @returns 編集用地域 */
-  async region(id: string, tiled = false): Promise<PreparedRegion> {
-    const document = tiled ? await this.readTiled(`region-${id}`, id) as unknown as MapDocument : await this.read<MapDocument>(`region-${id}`);
-    return { document, readFloorplan: this.floorplan.bind(this, id, tiled) };
+  async draftRegion(id: string): Promise<MapDocument> {
+    const data = this.session && await this.workspace.read(await this.session, `region-${id}`);
+    if (!data) throw new Error('編集途中の地域を読み込めません。');
+    return JSON.parse(data.content) as MapDocument;
   }
 
-  /** 間取りを読み込む。@param regionId 地域ID @param tiled タイル形式か @param id 間取りID @returns 編集用間取り */
-  private async floorplan(regionId: string, tiled: boolean, id: string): Promise<Floorplan> {
-    const key = `floorplan-${id}`;
-    return tiled ? await this.readTiled(key, regionId, id) as unknown as Floorplan : this.read<Floorplan>(key);
+  /** 確定済み地域と間取りの読込口を返す。@param id 地域ID @returns 編集用地域 */
+  async region(id: string): Promise<PreparedRegion> {
+    const document = await this.readTiled(`region-${id}`, id) as unknown as MapDocument;
+    return { document, readFloorplan: this.floorplan.bind(this, id) };
+  }
+
+  /** 間取りを読み込む。@param regionId 地域ID @param id 間取りID @returns 編集用間取り */
+  private async floorplan(regionId: string, id: string): Promise<Floorplan> {
+    return await this.readTiled(`floorplan-${id}`, regionId, id) as unknown as Floorplan;
   }
 
   /** 同じ検証済み目録の座標でタイルを展開し、編集項目に合成する。@param key 作業領域の論理キー @param regionId 地域ID @param planId 間取りID @returns 編集モデル */
@@ -79,13 +81,6 @@ export class PreparedWork {
       if (!bytes) throw new Error('検証済みのタイルを作業領域から読み込めません。');
       return bytes;
     }
-  }
-
-  /** 確定済みモデルを読む。@param key 論理キー @param draft 編集中の世代を許すか @returns 編集モデル */
-  private async read<Model>(key: string, draft = false): Promise<Model> {
-    const data = this.session && await this.workspace.read(await this.session, key);
-    if (!data || !draft && data.generation !== 1) throw new Error('検証済みの作業データを読み込めません。');
-    return JSON.parse(data.content) as Model;
   }
 
   /** 作品の作業領域を破棄する。@param なし @returns 完了 */

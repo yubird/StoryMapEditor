@@ -1,5 +1,3 @@
-import { PackageZip } from './package-zip.ts';
-import { parsePresets } from '../fixture-presets/persistence.ts';
 import { parseFloorFixtures } from '../fixture-presets/floorplan.ts';
 import type { PresetCollection } from '../fixture-presets/model.ts';
 import type { PlanWall } from '../floorplan/model.ts';
@@ -7,22 +5,12 @@ import type { GridPoint } from '../../models/map.ts';
 import { unpackFloor } from './package-schema.ts';
 import { parseFloorplan } from '../floorplan/persistence.ts';
 import { preparePalette } from '../palette/palette.ts';
-import { requireWorkSubset } from './work-package.ts';
-import { LEGACY_WINDOW_TOP_LIMIT_CM } from '../fixture-presets/model.ts';
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-const decoder = new TextDecoder('utf-8', { fatal: true });
+import { WorkPackage } from './work-package.ts';
 
 /** 作品内のJSONオブジェクトを取得する。@param value JSON値 @returns オブジェクト */
 function object(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('作品の建具データが不正です。');
   return value as Record<string, unknown>;
-}
-
-/** 作品内のJSONを読み込む。@param zip 保存元 @param path ファイル名 @returns JSON値 */
-async function readJson(zip: PackageZip, path: string): Promise<unknown> {
-  try { return JSON.parse(decoder.decode(await zip.read(path))); }
-  catch (error) { throw new Error(`${path} を読み込めません: ${error instanceof Error ? error.message : '形式が不正です。'}`); }
 }
 
 /** 親壁の端点を検証する。@param value 座標 @param cols 列数 @param rows 行数 @returns 境界座標 */
@@ -77,26 +65,20 @@ function validationFloor(value: unknown): Record<string, unknown> {
 
 /** 作品のプリセットと全階の建具を検証する。作品全体の検証は別途必要。@param file 作品パッケージ @returns 共有プリセット */
 export async function validateWorkFixtures(file: Blob): Promise<PresetCollection> {
-  const zip = await PackageZip.open(file), manifest = object(await readJson(zip, 'manifest.json')), subset = requireWorkSubset(object(manifest.fileInfo).format);
-  const windowTopLimit = subset === 0 ? LEGACY_WINDOW_TOP_LIMIT_CM : undefined;
-  const presets = parsePresets(await readJson(zip, 'fixture-presets.json'), windowTopLimit);
-  const palettes = object(await readJson(zip, 'palettes.json'));
-  if (!Array.isArray(manifest.regions)) throw new Error('地域目録が不正です。');
-  const regions = new Set<string>(), plans = new Set<string>();
-  for (const item of manifest.regions) {
-    const region = object(item), id = region.regionId;
-    if (typeof id !== 'string' || !UUID.test(id) || regions.has(id) || !Array.isArray(region.floorplans)) throw new Error('地域目録が不正です。');
-    regions.add(id);
-    for (const planId of region.floorplans) {
-      if (typeof planId !== 'string' || !UUID.test(planId) || plans.has(planId)) throw new Error('間取り目録が不正です。');
-      plans.add(planId);
-      const saved = object(await readJson(zip, `regions/${id}/floorplans/${planId}.json`));
-      if (saved.id !== planId) throw new Error('間取りIDが一致しません。');
-      const floor = object(saved.floorplan); validateWorkFloorFixtures(saved, windowTopLimit);
-      const raw = validationFloor(floor);
-      preparePalette({ palettes: { map: palettes.map, floorplan: palettes.floorplan }, facilities: [{ floorplan: raw }] }, 40);
+  const work = await WorkPackage.open(file);
+  for (const region of work.regions) {
+    const store = await work.regionStore(region.id, undefined, false);
+    const drawing = object(object(store.region).drawingData);
+    if (!Array.isArray(drawing.facilities)) throw new Error('施設の一覧が不正です。');
+    for (const value of drawing.facilities) {
+      const facility = object(value);
+      if (typeof facility.floorplanId !== 'string' || typeof facility.id !== 'string') continue;
+      const saved = object(await store.floorplan(facility.floorplanId, facility.id));
+      validateWorkFloorFixtures(saved);
+      const raw = validationFloor(saved.floorplan);
+      preparePalette({ palettes: store.palettesFor(facility.floorplanId), facilities: [{ floorplan: raw }] }, 40);
       parseFloorplan(raw);
     }
   }
-  return presets;
+  return work.fixturePresets;
 }

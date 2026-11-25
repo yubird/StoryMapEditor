@@ -21,7 +21,7 @@ async function drag(page: Page, from: {x:number;y:number}, to: {x:number;y:numbe
 async function measure({page}: {page:Page}): Promise<void> {
   const doc=createDocument(32,32), facility=addFacility(doc,4,4); facility.floorplan=createFloorplan(doc,facility,false);
   await page.addInitScript(captureLabels); await page.goto('/');
-  await page.locator('#file').setInputFiles({name:'measure.smepkg',mimeType:'application/x-smepkg',buffer:encodeFixture(JSON.stringify(doc))});
+  await page.locator('#file').setInputFiles({name:'measure.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(doc))});
   await enterRegionFromWorld(page);
   await expect(page.locator('#map-tools .section').filter({has:page.getByRole('heading',{name:'操作',exact:true})}).getByRole('button',{name:'計測',exact:true})).toBeVisible();
   await expect(page.getByRole('button',{name:'計測',exact:true}).locator('svg path[d="M17 3l4 4l-14 14l-4 -4l14 -14"]')).toHaveCount(1);

@@ -72,8 +72,8 @@ export function moveComment(comment: WorkComment, position: CommentPosition): Wo
   return { ...comment, position: { ...position } };
 }
 
-/** Scenarioとコメントの構造および作品目録への参照を検証する。@param layersValue 保存された層 @param dataValue 保存されたコメント @param regions 地域と間取りの目録 @param cols ワールド列数 @param rows ワールド行数 @param legacy 7/0のファイル名から移行するか @returns 検証済みデータ */
-export function parseCommentData(layersValue: unknown, dataValue: unknown, regions: ReadonlyMap<string, readonly string[]>, cols: number, rows: number, legacy = false): { layers: ScenarioLayer[]; data: CommentData } {
+/** Scenarioとコメントの構造および作品目録への参照を検証する。@param layersValue 保存された層 @param dataValue 保存されたコメント @param regions 地域と間取りの目録 @param cols ワールド列数 @param rows ワールド行数 @returns 検証済みデータ */
+export function parseCommentData(layersValue: unknown, dataValue: unknown, regions: ReadonlyMap<string, readonly string[]>, cols: number, rows: number): { layers: ScenarioLayer[]; data: CommentData } {
   /** JSONオブジェクトを確認する。@param value 入力値 @returns オブジェクト */
   function record(value: unknown): Record<string, unknown> { if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('コメントまたはScenarioが不正です。'); return value as Record<string, unknown>; }
   const fail = 'コメントまたはScenarioが不正です。';
@@ -90,11 +90,7 @@ export function parseCommentData(layersValue: unknown, dataValue: unknown, regio
     const comment = record(value), position = record(comment.position);
     if (typeof comment.commentId !== 'string' || !pattern.test(comment.commentId) || ids.has(comment.commentId) || typeof comment.scenarioItemId !== 'string' || !items.has(comment.scenarioItemId) || !Number.isInteger(comment.order) || (comment.order as number) < 0 || typeof comment.memo !== 'string') throw new Error(fail);
     const { fileName, ...fields } = comment;
-    if (legacy) {
-      if (fields.tags !== undefined || (fileName !== undefined && (typeof fileName !== 'string' || /[\r\n]/.test(fileName) || [...fileName].length > 64))) throw new Error(fail);
-      const tag = typeof fileName === 'string' ? [...fileName.trim()].slice(0, COMMENT_TAG_LENGTH).join('') : '';
-      if (tag) fields.tags = [tag];
-    } else if (fileName !== undefined) throw new Error(fail);
+    if (fileName !== undefined) throw new Error(fail);
     const tags = fields.tags ?? [];
     if (fields.tags === null || !Array.isArray(tags)) throw new Error(fail);
     normalizeCommentText(comment.memo, tags);

@@ -25,7 +25,7 @@ async function roundtrip({ page }: { page: Page }): Promise<void> {
   facility.name = '長船屋'; facility.floorplan = plan; plan.cols = 128; plan.rows = 128;
   plan.site = rectangle({ x: 280, y: 280 }, { x: 399, y: 399 }); refreshPlanEntrances(plan);
   const entrance = plan.entrances[0]; expect(entrance.number).toBe(1); expect(entrance.x).not.toBeNull();
-  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'viewport.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page);
+  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'viewport.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page);
   await page.getByRole('button', { name: '拡大', exact: true }).click(); await page.locator('#stage').evaluate(pan); const original = await scroll(page); await expect(page.locator('#zoom')).toHaveText('125%');
   for (let i = 0; i < 2; i++) {
     const x = VIEW_MARGIN + 32 + 20.5 * 40 - original.left, y = VIEW_MARGIN + 32 + 20.5 * 40 - original.top;
@@ -45,7 +45,7 @@ async function historyBoundary({ page }: { page: Page }): Promise<void> {
   facility.id = 'boundary'; facility.floorplan = createFloorplan(doc, facility, false); facility.floorplan.entrances = [];
   facility.floorplan.site = rectangle({ x: 0, y: 0 }, { x: 63, y: 63 });
   await page.goto('/');
-  await page.locator('#file').setInputFiles({ name: 'boundary.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(doc)) });
+  await page.locator('#file').setInputFiles({ name: 'boundary.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) });
   await enterRegionFromWorld(page);
   await page.getByRole('button', { name: '土', exact: true }).click();
   await page.locator('#map-canvas').click({ position: { x: 100, y: 100 } });

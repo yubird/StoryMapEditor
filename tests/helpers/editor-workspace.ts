@@ -8,12 +8,12 @@ import type { MapDocument } from '../../src/models/map.ts';
 
 /** 保存して文書を取得する。@param page 画面 @param withViewport 表示状態を含めるか @returns 保存文書 */
 export async function saved(page: Page, withViewport = false): Promise<MapDocument> {
-  const wait = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const file = await wait; const doc = parseMapModel(decodeFixture(await readFile((await file.path())!)).toString('utf8')); if (!withViewport) delete doc.viewport; return doc;
+  const wait = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const file = await wait; const doc = parseMapModel((await decodeFixture(await readFile((await file.path())!))).toString('utf8')); if (!withViewport) delete doc.viewport; return doc;
 }
 
 /** 保存文書を画面へ読み込む。@param page 画面 @param doc 文書 @returns 完了 */
 export async function load(page: Page, doc: MapDocument): Promise<void> {
-  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'phase3.smepkg', mimeType: 'application/x-smepkg', buffer: encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page);
+  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'phase3.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page);
 }
 
 /** 対象の間取りを開く。@param page 画面 @returns 完了 */

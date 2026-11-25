@@ -1,4 +1,4 @@
-import { PackageStore, type PackageSource } from './package-store.ts';
+import type { PackageSource } from './package-store.ts';
 import { WorkPackage } from './work-package.ts';
 import { packageMapDocument, loadPackageFloorplan } from './package-file.ts';
 
@@ -11,7 +11,8 @@ export interface ValidationResult { id: string; error?: string }
 async function validate(event: MessageEvent<ValidationRequest>): Promise<void> {
   const { blob, regionId, facilities } = event.data;
   try {
-    const store = regionId === undefined ? await PackageStore.open(blob) : await (await WorkPackage.open(blob)).regionStore(regionId);
+    if (regionId === undefined) throw new Error('検証対象の地域IDがありません。');
+    const store = await (await WorkPackage.open(blob)).regionStore(regionId);
     const doc = packageMapDocument(store);
     for (const item of facilities) {
       try {
