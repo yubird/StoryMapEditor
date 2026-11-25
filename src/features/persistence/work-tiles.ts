@@ -1,3 +1,4 @@
+import { unpackEntry } from './work-compression.ts';
 import { PAINTS } from '../../models/map.ts';
 import { mapDrawingGrid, type DrawingGrid, type PixelMapping } from '../canvas/drawing-grid.ts';
 import { decodeTilePng, encodeTilePng } from './tile-png.ts';
@@ -238,7 +239,7 @@ async function saveLayer(source: TileFiles, output: TileFiles, path: string, ind
 /** 図面のセルをメタデータから分離し、確定目録にないPNGを保存対象から除く。@param files 出力ファイル @param path 図面パス @param drawing 編集用図面 @param dimensions 図面寸法 @param kind 図面の種類 @param grid 保存元と編集中の座標の対応 @returns 完了 */
 export async function saveDrawingTiles(files: TileFiles, path: string, drawing: Document, dimensions: Document, kind: Kind, grid?: { source?: DrawingGrid; target?: DrawingGrid }): Promise<void> {
   const base = 'tiles/' + path + '/', indexPath = base + 'index.json', index = drawingIndex(dimensions, kind), maskIds = new Set<string>();
-  const previousBytes = files.get(indexPath);
+  const previousBytes = await unpackEntry(files.get(indexPath));
   const previous = previousBytes ? JSON.parse(decoder.decode(previousBytes)) as Index : undefined;
   const mapping = previous && grid ? mapDrawingGrid(grid.source, grid.target, previous, index, index.pixelsPerBaseCell) : {};
   const output: TileFiles = new Map();
@@ -350,10 +351,10 @@ export class WorkTileArchive {
     for (const [id, floor] of floors) await this.restore(prefix + id, floor, floor, 'floor', capture);
   }
 
-  /** 間取りや地域を未編集のまま引き継ぐ際のタイルを取得する。@param files 出力先 @param prefix 図面のパス、子階を含む @returns 完了 */
-  async copy(files: TileFiles, prefix: string): Promise<void> {
+  /** 間取りや地域を未編集のまま引き継ぐ際のタイルを取得する。@param files 出力先 @param prefix 図面のパス、子階を含む @param read 項目の読み出し処理 @returns 完了 */
+  async copy(files: TileFiles, prefix: string, read = this.read): Promise<void> {
     for (const [path, names] of this.entries) if (path === prefix || path.startsWith(prefix + '/')) {
-      for (const name of names) files.set(name, await this.read(name));
+      for (const name of names) files.set(name, await read(name));
     }
   }
 }

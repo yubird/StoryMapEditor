@@ -109,9 +109,9 @@ export class PackageStore {
   async copyTiledFloorplan(id: string, path: string, files: TileFiles): Promise<Uint8Array<ArrayBuffer> | undefined> {
     if (!this.workTiles || !this.ids.has(id)) return undefined;
     const original = this.floorplanPath(id), source = original.slice(0, -5), copied: TileFiles = new Map();
-    await this.workTiles.copy(copied, source);
+    await this.workTiles.copy(copied, source, this.zip.readForSave.bind(this.zip));
     for (const [name, bytes] of copied) files.set('tiles/' + path + name.slice('tiles/'.length + source.length), bytes);
-    return this.zip.read(original);
+    return this.zip.readForSave(original);
   }
 
   /** 元の間取りが参照していたパレットを取得する。@param id 間取りID @returns 元パレット */

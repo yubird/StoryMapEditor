@@ -1,5 +1,5 @@
-status: Phase.24 ステップ4のv8.0比較試作用。
-purpose: 人が読む項目説明。JSON Schemaではない。ファイル構成はpackage.mdを参照。
+status: Phase.24のv8.0形式案。
+purpose: 人が読む項目説明。JSON Schemaではない。パスはZstandard展開後の名前。保存時の圧縮対象とファイル構成はpackage.mdを参照。
 format: {formatVersion: 8, subsetVersion: 0}
 notation:
   required: trueは必須、falseは任意。条件付きの項目はconditionを参照。

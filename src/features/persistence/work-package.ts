@@ -1,3 +1,4 @@
+import { isCompressedEntry, unpackEntry } from './work-compression.ts';
 import type { DrawingGrid } from '../canvas/drawing-grid.ts';
 import { createPackageZip, PackageZip } from './package-zip.ts';
 import { readPackageFormat } from './package-format.ts';
@@ -36,7 +37,7 @@ const gridsByPackage = new WeakMap<Blob, ReadonlyMap<string, DrawingGrid>>();
 
 /** ZIPのバイト列と同じセッション内で、編集用の座標対応を保持する。@param files 出力ファイル @param grids 図面ごとの座標の対応 @returns 作品パッケージ */
 async function zipWithGrids(files: TileFiles, grids: ReadonlyMap<string, DrawingGrid>): Promise<Blob> {
-  const blob = await createPackageZip(files, true);
+  const blob = await createPackageZip(files, true, true);
   if (grids.size) gridsByPackage.set(blob, grids);
   return blob;
 }
@@ -231,12 +232,12 @@ export class WorkPackage {
       const validated = workPalette(next[scope]), ids = new Set(validated.map(/** 色IDを得る。@param entry 色 @returns 色ID */ entry => entry.id));
       for (const entry of original[scope]) if (!ids.has(entry.id)) removed[scope].add(entry.id);
     }
-    const files = await this.copyFiles(), encoder = new TextEncoder();
+    const files = await this.copyFilesForSave(), encoder = new TextEncoder();
     for (const region of this.regions) {
-      const regionPath = `regions/${region.id}/region.json`, data = object(JSON.parse(decoder.decode(files.get(regionPath)!)));
+      const regionPath = `regions/${region.id}/region.json`, data = object(JSON.parse(decoder.decode(await unpackEntry(files.get(regionPath)!))));
       if (replaceSavedPaletteReferences(object(data.drawingData), false, removed.map, next.map[0].id)) files.set(regionPath, encoder.encode(JSON.stringify(data)));
       for (const planId of this.floorplans.get(region.id) ?? []) {
-        const path = `regions/${region.id}/floorplans/${planId}.json`, plan = object(JSON.parse(decoder.decode(files.get(path)!)));
+        const path = `regions/${region.id}/floorplans/${planId}.json`, plan = object(JSON.parse(decoder.decode(await unpackEntry(files.get(path)!))));
         if (replaceSavedPaletteReferences(object(plan.floorplan), true, removed.floorplan, next.floorplan[0].id)) files.set(path, encoder.encode(JSON.stringify(plan)));
       }
     }
@@ -334,7 +335,8 @@ export class WorkPackage {
 
   /** 空のシナリオ構成の整理を保存用のコピーに反映する。@param なし @returns 保存用ファイル一覧 */
   private async copyFilesForSave(): Promise<Map<string, Uint8Array<ArrayBuffer>>> {
-    const files = await this.copyFiles();
+    const files: TileFiles = new Map();
+    for (const name of this.zip.names()) files.set(name, await this.zip.readForSave(name));
     if (this.removedUnusedScenarioItems) files.set('comments.json', new TextEncoder().encode(JSON.stringify(this.commentData)));
     return files;
   }
@@ -406,7 +408,7 @@ export class WorkPackage {
       const planId = savedPlanIds.get(facility.id);
       if (planId && facility.floorplan) editedPlans.set(planId, facility.floorplan.editGrid);
     }
-    if (original) retainMaskIds(drawing, object(object(JSON.parse(decoder.decode(original))).drawingData));
+    if (original) retainMaskIds(drawing, object(object(JSON.parse(decoder.decode(await unpackEntry(original)))).drawingData));
     await saveDrawingTiles(files, regionPath, drawing, object(data.mapInfo), 'region', { source: grids.get(regionPath), target: doc.editGrid });
     retainGrid(grids, regionPath, doc.editGrid);
     regionBytes = encoder.encode(JSON.stringify(data));
@@ -414,13 +416,18 @@ export class WorkPackage {
     files.set(regionName, regionBytes); files.set(regionPath + '/thumbnail.png', thumbnail);
     for (const plan of plans) {
       const path = `regions/${id}/floorplans/${plan}.json`, bytes = regionFiles.get(`floorplans/${plan}.json`)!;
-      const original = JSON.parse(decoder.decode(bytes)), data = serializeFixtureFloorplan(original);
-      const changedPalette = removedFloorplan.size > 0 && replaceSavedPaletteReferences(object(data.floorplan), true, removedFloorplan, doc.palettes.floorplan[0].id);
       const planPath = path.slice(0, -5);
       const grid = editedPlans.has(plan) ? editedPlans.get(plan) : sources.get(plan)?.editGrid(plan);
+      if (copiedPlans.has(plan) && isCompressedEntry(bytes) && !removedFloorplan.size) {
+        retainGrid(grids, planPath, grid);
+        files.set(path, bytes);
+        continue;
+      }
+      const original = JSON.parse(decoder.decode(await unpackEntry(bytes))), data = serializeFixtureFloorplan(original);
+      const changedPalette = removedFloorplan.size > 0 && replaceSavedPaletteReferences(object(data.floorplan), true, removedFloorplan, doc.palettes.floorplan[0].id);
       if (!copiedPlans.has(plan)) {
         const prior = previousFiles.get(plan);
-        await writeTiledPlan(files, planPath, data, prior && JSON.parse(decoder.decode(prior)), { source: grids.get(planPath), target: grid });
+        await writeTiledPlan(files, planPath, data, prior && JSON.parse(decoder.decode(await unpackEntry(prior))), { source: grids.get(planPath), target: grid });
       }
       retainGrid(grids, planPath, grid);
       files.set(path, !changedPalette && JSON.stringify(original) === JSON.stringify(data) ? bytes : encoder.encode(JSON.stringify(data)));
@@ -473,10 +480,10 @@ export class WorkPackage {
       if (origin !== this) {
         commentsChanged = true;
         const thumbnailPath = `regions/${id}/thumbnail.png`;
-        files.set(`regions/${id}/region.json`, await origin.regionBytes(id)); files.set(thumbnailPath, await origin.zip.read(thumbnailPath));
+        files.set(`regions/${id}/region.json`, await origin.zip.readForSave(`regions/${id}/region.json`)); files.set(thumbnailPath, await origin.zip.read(thumbnailPath));
         const oldNames = object(object(origin.world.indexes).furnitureNames);
-        for (const plan of plans) { files.set(`regions/${id}/floorplans/${plan}.json`, await origin.floorplanBytes(id, plan)); index[plan] = oldNames[plan]; }
-        await origin.tiles.copy(files, `regions/${id}`);
+        for (const plan of plans) { files.set(`regions/${id}/floorplans/${plan}.json`, await origin.zip.readForSave(`regions/${id}/floorplans/${plan}.json`)); index[plan] = oldNames[plan]; }
+        await origin.tiles.copy(files, `regions/${id}`, origin.zip.readForSave.bind(origin.zip));
         retainGrid(grids, `regions/${id}`, origin.grids.get(`regions/${id}`));
         for (const plan of plans) {
           const path = `regions/${id}/floorplans/${plan}`;
@@ -487,7 +494,7 @@ export class WorkPackage {
       }
       entries.push({ regionId: id, floorplans: plans });
       const region = state.regions.find(/** 対象地域を探す。@param entry 地域 @returns 一致するか */ entry => entry.id === id);
-      if (region?.name !== undefined) { const data = object(JSON.parse(decoder.decode(files.get(`regions/${id}/region.json`)!))); object(data.mapInfo).name = region.name; files.set(`regions/${id}/region.json`, encoder.encode(JSON.stringify(data))); }
+      if (region?.name !== undefined) { const data = object(JSON.parse(decoder.decode(await unpackEntry(files.get(`regions/${id}/region.json`))))); object(data.mapInfo).name = region.name; files.set(`regions/${id}/region.json`, encoder.encode(JSON.stringify(data))); }
     }
     manifest.regions = entries;
     if (pruneUnusedScenarioItems(comments) || commentsChanged) files.set('comments.json', encoder.encode(JSON.stringify(comments)));

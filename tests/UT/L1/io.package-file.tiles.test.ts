@@ -26,6 +26,56 @@ async function sampleFiles(): Promise<Map<string, Uint8Array<ArrayBuffer>>> {
   return files;
 }
 
+/** ZIPの中央ディレクトリとローカルヘッダーから実際に格納された項目を読む。@param blob 作品ZIP @returns 項目名ごとの圧縮メソッドと格納データ */
+async function storedEntries(blob: Blob): Promise<Map<string, { method: number; bytes: Uint8Array<ArrayBuffer> }>> {
+  const buffer = await blob.arrayBuffer(), view = new DataView(buffer), decoder = new TextDecoder();
+  const u16 = view.getUint16.bind(view), u32 = view.getUint32.bind(view);
+  const end = buffer.byteLength - 22, entries = new Map<string, { method: number; bytes: Uint8Array<ArrayBuffer> }>();
+  let offset = u32(end + 16, true);
+  for (let i = 0; i < u16(end + 10, true); i++) {
+    const nameSize = u16(offset + 28, true), local = u32(offset + 42, true);
+    const payload = local + 30 + u16(local + 26, true) + u16(local + 28, true);
+    const name = decoder.decode(new Uint8Array(buffer, offset + 46, nameSize));
+    entries.set(name, { method: u16(offset + 10, true), bytes: new Uint8Array(buffer, payload, u32(offset + 20, true)).slice() });
+    offset += 46 + nameSize + u16(offset + 30, true) + u16(offset + 32, true);
+  }
+  return entries;
+}
+
+test('v8.0は地域・間取りのJSONと目録をZstandardにし、全項目をSTOREで保存する', /** 格納方式、展開結果、未編集項目の引き継ぎを確認する。@param なし @returns 完了 */ async () => {
+  const files = await sampleFiles(), archive = await createPackageZip(files, true, true);
+  const work = await WorkPackage.open(archive), original = await storedEntries(archive);
+  const resaved = await work.encodeWorld(work.drawingBase(), '2026-11-25T00:00:00Z');
+  const after = await storedEntries(resaved);
+  assert.deepEqual(await work.copyFiles(), files);
+  for (const [name, bytes] of files) {
+    const packed = name.endsWith('.json') && (name.startsWith('regions/') || name.startsWith('tiles/regions/'));
+    const path = packed ? name + '.zst' : name;
+    const stored = original.get(path)!;
+    assert.equal(stored.method, 0, path);
+    assert.equal(after.get(path)?.method, 0, path);
+    if (packed) {
+      assert.deepEqual(stored.bytes.slice(0, 4), Uint8Array.of(0x28, 0xb5, 0x2f, 0xfd));
+      assert.equal(original.has(name), false, name);
+      assert.deepEqual(after.get(path)?.bytes, stored.bytes, path);
+    } else {
+      assert.deepEqual(stored.bytes, bytes, path);
+    }
+  }
+});
+
+test('Zstandardの地域項目を含むv8.0は混在した格納方式と壊れたフレームを拒否する', /** 不正な圧縮データを通常の読み込み口で検証する。@param なし @returns 完了 */ async () => {
+  const files = await storedEntries(await createPackageZip(await sampleFiles(), true, true));
+  const payloads = new Map<string, Uint8Array<ArrayBuffer>>();
+  for (const [name, { bytes }] of files) payloads.set(name, bytes);
+  const name = [...payloads.keys()].find(/** 破損させる地域JSONを選ぶ。@param path 項目のパス @returns 地域JSONか */ path => path.endsWith('/region.json.zst'))!;
+  const original = payloads.get(name)!;
+  await assert.rejects(PackageZip.open(await createPackageZip(payloads, true)), /ZIP構成/);
+  payloads.set(name, original.slice(0, original.length - 1));
+  const broken = await PackageZip.open(await createPackageZip(payloads, true, true));
+  await assert.rejects(broken.read(name.slice(0, -4)), /Zstandardのフレームの終端/);
+});
+
 test('v8.0は端のタイルと重なる名称範囲を復元し、未編集間取りのタイルを保存で引き継ぐ', /** ワールド・地域・間取りの保存往復を確認する。@param なし @returns 完了 */ async () => {
   const files = await sampleFiles(), source = await createPackageZip(files, true), work = await WorkPackage.open(source);
   assert.equal(work.drawingBase().drawing.paint['129,3'], 'water');

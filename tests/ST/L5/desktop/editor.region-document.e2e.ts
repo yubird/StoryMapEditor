@@ -310,7 +310,7 @@ async function nativeInteractionParity(): Promise<void> {
     await page.getByRole('button',{name:'形状編集を終了',exact:true}).click();
     await dragNative([21,17],[22,18]); expect((await snapshot()).facilities[0].cells).toHaveLength(121);
     await replayNativeHistory(application,page,'undo');
-    await clickNative(26,26); await dragNative([32,32],[34,34]);
+    await clickNative(26,26); await dragNative([32,32],[34.5,34.5],true);
     const resizedLabel=(await snapshot()).labels[0];expect(resizedLabel.cells).toHaveLength(121);
     await dragNative([26,26],[30,26]);expect((await snapshot()).labels[0].cells).toContain('28,24');
     await page.locator('#map-canvas').click({position:{x:32+30*8,y:32+26*8},button:'right'});await page.locator('#context').getByRole('button',{name:'名称範囲を編集',exact:true}).click();
@@ -528,6 +528,7 @@ async function nativeReferencePackage(path: string): Promise<void> {
     expect(manifest.fileInfo.format).toEqual({formatVersion:8,subsetVersion:0});
     expect(packageMapDocument(saved).tunnels).toEqual(doc.tunnels);
     for(const facility of doc.facilities)if(facility.floorplanId)expect(await saved.floorplanBytes(facility.floorplanId)).toEqual(await store.floorplanBytes(facility.floorplanId));
+    await waitForNativeMenu(application, 'add-left');
     await application.evaluate(invokeMenu, 'add-left');
     await page.getByRole('dialog').locator('input[name=count]').fill('1');
     await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
