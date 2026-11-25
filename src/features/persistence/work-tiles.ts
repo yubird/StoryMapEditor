@@ -1,4 +1,5 @@
 import { PAINTS } from '../../models/map.ts';
+import { mapDrawingGrid, type DrawingGrid, type PixelMapping } from '../canvas/drawing-grid.ts';
 import { decodeTilePng, encodeTilePng } from './tile-png.ts';
 
 const tileSize = 128;
@@ -146,8 +147,22 @@ function contains(rect: Rectangle, x: number, y: number): boolean {
   return rect.x <= x && x < rect.x + rect.width && rect.y <= y && y < rect.y + rect.height;
 }
 
-/** 編集したレイヤーを前回のタイルIDと領域を使って保存する。@param source 前回のファイル @param output 新しいファイル @param path レイヤーのパス @param index 図面目録 @param data セルデータ @param colors 素材色、省略時はマスク @param previous 前回のレイヤー目録 @returns 保存したレイヤー目録 */
-async function saveLayer(source: TileFiles, output: TileFiles, path: string, index: Index, data: unknown, colors?: Record<string, string>, previous?: Layer): Promise<Layer> {
+/** 元の区間を新しい座標へ写す。削除された基準セルは飛ばす。@param start 区間の始点 @param size 長さ @param limit 現在の図面寸法 @param division 分割数 @param mapping 基準セルの対応 @returns 保存できる区間 */
+function moveInterval(start: number, size: number, limit: number, division: number, mapping?: Int32Array): { start: number; size: number } | undefined {
+  if (!mapping) return start < limit ? { start, size: Math.min(size, limit - start) } : undefined;
+  let first = limit, last = -1;
+  for (let pixel = start; pixel < start + size; pixel++) {
+    const cell = mapping[Math.floor(pixel / division)];
+    if (cell < 0) continue;
+    const next = cell * division + pixel % division;
+    first = Math.min(first, next); last = Math.max(last, next);
+  }
+  const length = last - first + 1;
+  return length > 0 && length <= tileSize ? { start: first, size: length } : undefined;
+}
+
+/** 編集したレイヤーを前回のタイルIDと領域を使って保存する。@param source 前回のファイル @param output 新しいファイル @param path レイヤーのパス @param index 図面目録 @param data セルデータ @param mapping 行・列編集後の位置対応 @param colors 素材色、省略時はマスク @param previous 前回のレイヤー目録 @returns 保存したレイヤー目録 */
+async function saveLayer(source: TileFiles, output: TileFiles, path: string, index: Index, data: unknown, mapping: PixelMapping, colors?: Record<string, string>, previous?: Layer): Promise<Layer> {
   const cells = colors ? Object.entries(object(data)) : (data as string[]).map(/** マスクのセルを値に変換する。@param cell セル @returns セルと値 */ cell => [cell, 255] as const);
   const palette = colors ? [...(previous?.palette ?? [null, ...Object.keys(colors)])] : undefined;
   if (palette && colors) {
@@ -162,8 +177,10 @@ async function saveLayer(source: TileFiles, output: TileFiles, path: string, ind
   for (const original of previous?.tiles ?? []) {
     reserved.add(original.tileId);
     highestId = Math.max(highestId, original.tileId);
-    const tile = { ...original, width: Math.min(original.width, index.width - original.x), height: Math.min(original.height, index.height - original.y) };
-    if (tile.width < 1 || tile.height < 1) continue;
+    const cols = moveInterval(original.x, original.width, index.width, index.pixelsPerBaseCell, mapping.x);
+    const rows = moveInterval(original.y, original.height, index.height, index.pixelsPerBaseCell, mapping.y);
+    if (!cols || !rows) continue;
+    const tile = { tileId: original.tileId, x: cols.start, y: rows.start, width: cols.size, height: rows.size };
     const entry = { tile, original };
     for (let y = Math.floor(tile.y / tileSize); y <= Math.floor((tile.y + tile.height - 1) / tileSize); y++) {
       for (let x = Math.floor(tile.x / tileSize); x <= Math.floor((tile.x + tile.width - 1) / tileSize); x++) {
@@ -218,15 +235,16 @@ async function saveLayer(source: TileFiles, output: TileFiles, path: string, ind
   return palette ? { tiles, palette } : { tiles };
 }
 
-/** 図面のセルをメタデータから分離し、確定目録にないPNGを保存対象から除く。@param files 出力ファイル @param path 図面パス @param drawing 編集用図面 @param dimensions 図面寸法 @param kind 図面の種類 @returns 完了 */
-export async function saveDrawingTiles(files: TileFiles, path: string, drawing: Document, dimensions: Document, kind: Kind): Promise<void> {
+/** 図面のセルをメタデータから分離し、確定目録にないPNGを保存対象から除く。@param files 出力ファイル @param path 図面パス @param drawing 編集用図面 @param dimensions 図面寸法 @param kind 図面の種類 @param grid 保存元と編集中の座標の対応 @returns 完了 */
+export async function saveDrawingTiles(files: TileFiles, path: string, drawing: Document, dimensions: Document, kind: Kind, grid?: { source?: DrawingGrid; target?: DrawingGrid }): Promise<void> {
   const base = 'tiles/' + path + '/', indexPath = base + 'index.json', index = drawingIndex(dimensions, kind), maskIds = new Set<string>();
   const previousBytes = files.get(indexPath);
   const previous = previousBytes ? JSON.parse(decoder.decode(previousBytes)) as Index : undefined;
+  const mapping = previous && grid ? mapDrawingGrid(grid.source, grid.target, previous, index, index.pixelsPerBaseCell) : {};
   const output: TileFiles = new Map();
   for (const { path: layerPath, field, colors } of definitions(kind)) {
     const old = previous && checkedLayer(previous.layers[layerPath], previous, colors, layerPath);
-    index.layers[layerPath] = await saveLayer(files, output, base + layerPath, index, drawing[field] ?? (colors ? {} : []), colors, old);
+    index.layers[layerPath] = await saveLayer(files, output, base + layerPath, index, drawing[field] ?? (colors ? {} : []), mapping, colors, old);
     delete drawing[field];
   }
   for (const range of labels(drawing)) {
@@ -234,7 +252,7 @@ export async function saveDrawingTiles(files: TileFiles, path: string, drawing: 
     if (maskIds.has(maskId)) throw new Error('名称範囲のマスクIDが重複しています。');
     maskIds.add(maskId);
     const old = previous && Object.hasOwn(previous.labelMasks, maskId) ? checkedLayer(previous.labelMasks[maskId], previous, undefined, 'labels') : undefined;
-    index.labelMasks[maskId] = await saveLayer(files, output, base + 'labels/' + maskId, index, range.cells, undefined, old);
+    index.labelMasks[maskId] = await saveLayer(files, output, base + 'labels/' + maskId, index, range.cells, mapping, undefined, old);
     range.maskId = maskId;
     delete range.cells;
   }

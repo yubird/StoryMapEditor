@@ -61,6 +61,8 @@ export function packageMapDocument(store: PackageStore, paletteMaximum: 20 | 40 
     palettes: store.palettes, objectNames: region.objectNames, viewport: region.viewport,
   }, paletteMaximum);
   const ids = packageFloorplanIds(region); for (const facility of doc.facilities) { const id = ids.get(facility.id); if (id) { facility.floorplanId = id; facility.floorplanFurnitureNames = store.namesFor(id); } }
+  const grid = store.editGrid();
+  if (grid) doc.editGrid = grid;
   validateFixedDivision(doc); return doc;
 }
 
@@ -75,7 +77,10 @@ function cloneForPalette(value: unknown): unknown {
 export async function loadPackageFloorplan(doc: MapDocument, facility: Facility, store: PackageStore, validated = false, paletteMaximum: 20 | 40 = 20): Promise<Floorplan> {
   if (!facility.floorplanId) throw new Error('間取り ID がありません。');
   const saved = object(await store.floorplan(facility.floorplanId, facility.id));
-  return restorePackageFloorplan(doc, saved.floorplan, store.palettesFor(facility.floorplanId), validated, paletteMaximum);
+  const floorplan = restorePackageFloorplan(doc, saved.floorplan, store.palettesFor(facility.floorplanId), validated, paletteMaximum);
+  const grid = store.editGrid(facility.floorplanId);
+  if (grid) floorplan.editGrid = grid;
+  return floorplan;
 }
 
 /** 保存済み間取りを、保存元パレットと現在の地域パレットを考慮して復元する。@param doc 地域文書 @param value 全階を含む保存間取り @param sourcePalettes 保存元パレット @param validated 配置検証を省略するか @param paletteMaximum 標準色を含む上限 @returns 復元した全階の間取り */

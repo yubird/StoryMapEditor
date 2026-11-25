@@ -98,6 +98,7 @@ export class WorldEditor {
     this.panels = panels ?? new ExtensionPanels(this.toggleStandalonePanel.bind(this));
     this.paletteEditor = paletteEditor ?? new PaletteEditor();
     this.state = 'drawing' in info ? structuredClone(info) : worldState(info);
+    if (!source) this.state.drawing.editGrid ??= {};
     const editor = this;
     this.storage = new WorldWorkStorage({
       /** 表示中のワールドを取得する。@param なし @returns ワールドの編集状態 */

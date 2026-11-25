@@ -227,6 +227,7 @@ export class FloorplanEditor {
       ], `${oversized ? SITE_LIMIT_MESSAGE + '\n' : ''}引き継ぐ場合は施設形状を敷地にし、外接範囲に上下左右${PLAN_SITE_MARGIN}mの余白を加えて描画領域を決定します。接続道路は余白内へ描きます。引き継ぎは初回のみで、後からマップ側の形状・道路接続を変更しても追従しません。引き継がない場合は空白の${PLAN_INITIAL_SIZE}m四方から開始します。出入り口の番号・方向・並び順はどちらでも取得し、敷地を描いた時に配置します。`);
       if (!values) return;
       const plan = createFloorplan(this.host.document(), facility, values.inherit === '引き継ぐ', 4), before = editSnapshot(this.host.document(), this.activeId!);
+      if (this.host.document().editGrid) plan.editGrid = {};
       facility.floorplan = plan; this.host.commit(before);
     }
     this.nameCells.clear(); this.editingLabel = null; this.activeId = facility.id; this.activeLevel = '1階'; this.brushSize = facility.floorplan!.division; this.connectionPreview = null; this.editingStation = null; this.editingObject = null; this.selection = null; this.tool = 'select'; this.host.refresh();

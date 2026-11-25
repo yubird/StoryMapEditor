@@ -129,6 +129,10 @@ export class EditorDocumentSession {
     const draft = await editor.stagedRegion(id);
     const model = draft?.document ?? prepared?.document;
     const loaded = model ? { document: model, store: await source.regionStore(id, undefined, false) } : await source.loadRegion(id);
+    if (prepared && !draft) {
+      const grid = loaded.store.editGrid();
+      if (grid) loaded.document.editGrid = grid;
+    }
     const originalPalette = JSON.stringify(loaded.document.palettes.floorplan);
     if (editor.usesDrafts()) {
       const shared = editor.commentsState();

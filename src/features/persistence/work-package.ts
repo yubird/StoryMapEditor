@@ -1,3 +1,4 @@
+import type { DrawingGrid } from '../canvas/drawing-grid.ts';
 import { createPackageZip, PackageZip } from './package-zip.ts';
 import { readPackageFormat } from './package-format.ts';
 import { parseWorldRegions, type WorldRegion } from '../world/regions.ts';
@@ -16,7 +17,7 @@ import { readRangeAppearance } from '../labels/appearance.ts';
 import { readWriting } from '../labels/writing.ts';
 import { MAP_MIN_SIZE, MAP_MAX_SIZE } from '../map/limits.ts';
 import { PackageStore } from './package-store.ts';
-import { encodePackageFiles, packageMapDocument } from './package-file.ts';
+import { encodePackageFiles, packageFloorplanIds, packageMapDocument } from './package-file.ts';
 import type { MapDocument } from '../../models/map.ts';
 import { parsePresets, serializePresets } from '../fixture-presets/persistence.ts';
 import { LEGACY_WINDOW_TOP_LIMIT_CM, type PresetCollection } from '../fixture-presets/model.ts';
@@ -30,6 +31,21 @@ export type WorkRegionUpdate = {
   sources: ReadonlyMap<string, PackageStore>;
   thumbnail: Uint8Array<ArrayBuffer>;
 };
+
+const gridsByPackage = new WeakMap<Blob, ReadonlyMap<string, DrawingGrid>>();
+
+/** ZIPのバイト列と同じセッション内で、編集用の座標対応を保持する。@param files 出力ファイル @param grids 図面ごとの座標の対応 @param tiled タイル形式か @returns 作品パッケージ */
+async function zipWithGrids(files: TileFiles, grids: ReadonlyMap<string, DrawingGrid>, tiled: boolean): Promise<Blob> {
+  const blob = await createPackageZip(files, tiled);
+  if (tiled && grids.size) gridsByPackage.set(blob, grids);
+  return blob;
+}
+
+/** 保存後の図面座標を記録する。@param grids 図面の対応表 @param path 図面パス @param grid 編集後の座標 @returns なし */
+function retainGrid(grids: Map<string, DrawingGrid>, path: string, grid?: DrawingGrid): void {
+  if (grid) grids.set(path, grid);
+  else grids.delete(path);
+}
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const decoder = new TextDecoder('utf-8', { fatal: true });
@@ -78,7 +94,8 @@ export async function encodeNewWork(state: WorldState, savedTimestamp: string): 
     'comments.json': commentData
   };
   for (const [path, value] of Object.entries(documents)) files.set(path, encoder.encode(JSON.stringify(value)));
-  const blob = await createPackageZip(files, true);
+  const grids = new Map<string, DrawingGrid>(); retainGrid(grids, 'world', state.drawing.editGrid);
+  const blob = await zipWithGrids(files, grids, true);
   const restored = await WorkPackage.open(blob);
   restored.drawingBase();
   return blob;
@@ -110,15 +127,15 @@ function removeTiles(files: TileFiles, path: string): void {
   for (const name of files.keys()) if (name.startsWith(prefix)) files.delete(name);
 }
 
-/** 保存用の間取りを各階のメタデータとタイルに分ける。@param files ファイル一覧 @param path 間取りパス @param plan 保存する間取り @param previous 前回の間取り @returns 完了 */
-async function writeTiledPlan(files: TileFiles, path: string, plan: unknown, previous?: unknown): Promise<void> {
+/** 保存用の間取りを各階のメタデータとタイルに分ける。@param files ファイル一覧 @param path 間取りパス @param plan 保存する間取り @param previous 前回の間取り @param grids 保存元と編集中の座標の対応 @returns 完了 */
+async function writeTiledPlan(files: TileFiles, path: string, plan: unknown, previous: unknown, grids: { source?: DrawingGrid; target?: DrawingGrid }): Promise<void> {
   const prior = previous === undefined ? undefined : floorDrawings(previous);
   const floors = floorDrawings(plan);
   for (const id of prior?.keys() ?? []) if (!floors.has(id)) removeTiles(files, `${path}/${id}`);
   for (const [id, floor] of floors) {
     const old = prior?.get(id);
     if (old) retainMaskIds(floor, old);
-    await saveDrawingTiles(files, `${path}/${id}`, floor, floor, 'floor');
+    await saveDrawingTiles(files, `${path}/${id}`, floor, floor, 'floor', grids);
   }
 }
 
@@ -134,11 +151,12 @@ export class WorkPackage {
   readonly fixturePresets: PresetCollection;
   readonly subsetVersion: 0 | 1;
   readonly tiles?: WorkTileArchive;
+  private readonly grids: ReadonlyMap<string, DrawingGrid>;
   private readonly removedUnusedScenarioItems: boolean;
-  /** 目録と作品を保持する。@param zip 保存元 @param world ワールドJSON @param regions 地域ポイント @param floorplans 地域ごとの間取りID @param palette ワールド用パレット @param landmarks 目印 @param commentData コメント @param fixturePresets 共有プリセット @param subsetVersion 読み込んだサブセット番号 @param tiles タイルの保存元 @returns なし */
-  private constructor(zip: PackageZip, world: Record<string, unknown>, regions: WorldRegion[], floorplans: ReadonlyMap<string, readonly string[]>, palette: PaletteColor[], landmarks: WorldLandmark[], commentData: CommentData, fixturePresets: PresetCollection, subsetVersion: 0 | 1, tiles?: WorkTileArchive) {
+  /** 目録と作品を保持する。@param zip 保存元 @param world ワールドJSON @param regions 地域ポイント @param floorplans 地域ごとの間取りID @param palette ワールド用パレット @param landmarks 目印 @param commentData コメント @param fixturePresets 共有プリセット @param subsetVersion 読み込んだサブセット番号 @param tiles タイルの保存元 @param grids 編集座標の対応 @returns なし */
+  private constructor(zip: PackageZip, world: Record<string, unknown>, regions: WorldRegion[], floorplans: ReadonlyMap<string, readonly string[]>, palette: PaletteColor[], landmarks: WorldLandmark[], commentData: CommentData, fixturePresets: PresetCollection, subsetVersion: 0 | 1, tiles: WorkTileArchive | undefined, grids: ReadonlyMap<string, DrawingGrid>) {
     this.removedUnusedScenarioItems = pruneUnusedScenarioItems(commentData);
-    this.commentData = commentData; this.zip = zip; this.world = world; this.regions = regions; this.floorplans = floorplans; this.palette = palette; this.landmarks = landmarks; this.fixturePresets = fixturePresets; this.subsetVersion = subsetVersion; this.tiles = tiles;
+    this.commentData = commentData; this.zip = zip; this.world = world; this.regions = regions; this.floorplans = floorplans; this.palette = palette; this.landmarks = landmarks; this.fixturePresets = fixturePresets; this.subsetVersion = subsetVersion; this.tiles = tiles; this.grids = grids;
   }
 
   /** 作品の構造と目録・地域ポイントの対応を検証する。@param file パッケージ @returns 未展開の地域を保持する作品 */
@@ -186,7 +204,7 @@ export class WorkPackage {
     const parsed = parseCommentData(world.scenarioLayers, comments, floorplans, info.cols, info.rows, legacy);
     const fixturePresets = parsePresets(await readJson(zip, 'fixture-presets.json'), legacy ? LEGACY_WINDOW_TOP_LIMIT_CM : undefined);
     await tiles?.restore('world', drawing, info, 'world');
-    return new WorkPackage(zip, world, regions, floorplans, palette, landmarks, parsed.data, fixturePresets, subset, tiles);
+    return new WorkPackage(zip, world, regions, floorplans, palette, landmarks, parsed.data, fixturePresets, subset, tiles, gridsByPackage.get(file) ?? new Map());
   }
 
   /** 目録にある地域ファイルを展開する。@param id 地域ID @returns 地域JSONのバイト列 */
@@ -207,7 +225,7 @@ export class WorkPackage {
   async replaceFixturePresets(presets: PresetCollection): Promise<Blob> {
     const validated = serializePresets(presets), files = await this.copyFilesForSave();
     files.set('fixture-presets.json', new TextEncoder().encode(JSON.stringify(validated)));
-    const blob = await createPackageZip(files, !!this.tiles); await WorkPackage.open(blob); return blob;
+    const blob = await zipWithGrids(files, this.grids, !!this.tiles); await WorkPackage.open(blob); return blob;
   }
 
   /** 保存済み作品の削除色参照を置換した一時パッケージを作る。@param next 確定するパレット @param thumbnail 地域のサムネイル生成処理 @returns 元ファイルを変更しない一時作品 */
@@ -228,12 +246,12 @@ export class WorkPackage {
     }
     const palettes = object(JSON.parse(decoder.decode(files.get('palettes.json')!))); palettes.map = next.map; palettes.floorplan = next.floorplan;
     files.set('palettes.json', encoder.encode(JSON.stringify(palettes)));
-    const temporary = await WorkPackage.open(await createPackageZip(files, !!this.tiles));
+    const temporary = await WorkPackage.open(await zipWithGrids(files, this.grids, !!this.tiles));
     for (const region of temporary.regions) {
       const loaded = await temporary.loadRegion(region.id);
       files.set(`regions/${region.id}/thumbnail.png`, await thumbnail(loaded.document));
     }
-    return WorkPackage.open(await createPackageZip(files, !!this.tiles));
+    return WorkPackage.open(await zipWithGrids(files, this.grids, !!this.tiles));
   }
 
   /** 保存済み作品に含まれる指定色の使用箇所を列挙する。@param scope 地域または間取り @param paletteId 色ID @param excludeRegion 編集中の地域ID、省略時は全地域 @returns 地域名と施設名を含む使用箇所 */
@@ -265,7 +283,7 @@ export class WorkPackage {
     for (const plan of plans) { if (!Array.isArray(names[plan])) throw new Error('間取りの家具名索引がありません。'); furnitureNames[plan] = names[plan]; }
     const path = `regions/${id}`, region = object(await readJson(this.zip, path + '/region.json'));
     if (hydrate) await this.tiles?.restore(path, object(region.drawingData), object(region.mapInfo), 'region', capture);
-    return PackageStore.fromWork(this.zip, id, region, { map: palettes.map, floorplan: palettes.floorplan }, plans, furnitureNames, this.tiles);
+    return PackageStore.fromWork(this.zip, id, region, { map: palettes.map, floorplan: palettes.floorplan }, plans, furnitureNames, this.tiles, this.grids);
   }
 
   /** 作品内の地域を40色上限で検証し編集用に復元する。@param id 地域ID @param capture 検証したタイルの取得先 @returns 地域モデルと未表示の間取りの保存元 */
@@ -338,20 +356,20 @@ export class WorkPackage {
   /** 複数地域の変更を一つの作品に組み立てる。@param updates 地域の更新一覧 @param savedTimestamp 保存日時 @param removedFloorplan 削除色のID @param state 新規地域を含むワールド状態 @returns 検証済み作品 */
   async encodeRegions(updates: Iterable<WorkRegionUpdate> | AsyncIterable<WorkRegionUpdate>, savedTimestamp: string, removedFloorplan: ReadonlySet<string> = new Set(), state?: WorldState): Promise<Blob> {
     let files: Map<string, Uint8Array<ArrayBuffer>> | undefined;
-    const changed = new Set<string>();
+    const changed = new Set<string>(), grids = new Map(this.grids);
     for await (const update of updates) {
       files ??= await this.copyFilesForSave();
-      await this.writeRegionFiles(files, update, savedTimestamp, removedFloorplan, state);
+      await this.writeRegionFiles(files, grids, update, savedTimestamp, removedFloorplan, state);
       changed.add(update.id);
     }
     if (!files) return this.sourceBlob();
-    const blob = await createPackageZip(files, !!this.tiles), restored = await WorkPackage.open(blob);
+    const blob = await zipWithGrids(files, grids, !!this.tiles), restored = await WorkPackage.open(blob);
     for (const id of changed) { await restored.thumbnailBytes(id); await restored.loadRegion(id); }
     return blob;
   }
 
-  /** 一地域分のファイルと目録を組み立て中の作品へ反映する。@param files 作品のファイル一覧 @param update 地域の更新 @param savedTimestamp 保存日時 @param removedFloorplan 削除色のID @param state 新規地域を含むワールド状態 @returns 完了 */
-  private async writeRegionFiles(files: Map<string, Uint8Array<ArrayBuffer>>, { id, doc, ids, sources, thumbnail }: WorkRegionUpdate, savedTimestamp: string, removedFloorplan: ReadonlySet<string>, state?: WorldState): Promise<void> {
+  /** 一地域分のファイルと目録を組み立て中の作品へ反映する。@param files 作品のファイル一覧 @param grids 図面ごとの座標の対応 @param update 地域の更新 @param savedTimestamp 保存日時 @param removedFloorplan 削除色のID @param state 新規地域を含むワールド状態 @returns 完了 */
+  private async writeRegionFiles(files: TileFiles, grids: Map<string, DrawingGrid>, { id, doc, ids, sources, thumbnail }: WorkRegionUpdate, savedTimestamp: string, removedFloorplan: ReadonlySet<string>, state?: WorldState): Promise<void> {
     const manifest = object(JSON.parse(decoder.decode(files.get('manifest.json')!)));
     const regions = (manifest.regions as unknown[]).map(object);
     const entry = regions.find(/** 目録の更新対象を探す。@param region 地域目録 @returns 一致ならtrue */ (region) => region.regionId === id);
@@ -385,14 +403,22 @@ export class WorkPackage {
       const path = `${regionPath}/floorplans/${plan}.json`, original = files.get(path);
       if (tiled && original) previousFiles.set(plan, original);
       if (tiled && (!plans.includes(plan) || copiedPlans.has(plan))) removeTiles(files, path.slice(0, -5));
+      if (!plans.includes(plan)) grids.delete(path.slice(0, -5));
       files.delete(path);
     }
+    const editedPlans = new Map<string, DrawingGrid | undefined>();
     const regionName = regionPath + '/region.json';
     let regionBytes = regionFiles.get('region.json')!;
     if (tiled) {
       const data = object(JSON.parse(decoder.decode(regionBytes))), drawing = object(data.drawingData), original = files.get(regionName);
+      const savedPlanIds = packageFloorplanIds(data);
+      for (const facility of doc.facilities) {
+        const planId = savedPlanIds.get(facility.id);
+        if (planId && facility.floorplan) editedPlans.set(planId, facility.floorplan.editGrid);
+      }
       if (original) retainMaskIds(drawing, object(object(JSON.parse(decoder.decode(original))).drawingData));
-      await saveDrawingTiles(files, regionPath, drawing, object(data.mapInfo), 'region');
+      await saveDrawingTiles(files, regionPath, drawing, object(data.mapInfo), 'region', { source: grids.get(regionPath), target: doc.editGrid });
+      retainGrid(grids, regionPath, doc.editGrid);
       regionBytes = encoder.encode(JSON.stringify(data));
       for (const [name, bytes] of inheritedTiles) files.set(name, bytes);
     }
@@ -401,9 +427,14 @@ export class WorkPackage {
       const path = `regions/${id}/floorplans/${plan}.json`, bytes = regionFiles.get(`floorplans/${plan}.json`)!;
       const original = JSON.parse(decoder.decode(bytes)), data = serializeFixtureFloorplan(original);
       const changedPalette = removedFloorplan.size > 0 && replaceSavedPaletteReferences(object(data.floorplan), true, removedFloorplan, doc.palettes.floorplan[0].id);
-      if (tiled && !copiedPlans.has(plan)) {
-        const prior = previousFiles.get(plan);
-        await writeTiledPlan(files, path.slice(0, -5), data, prior && JSON.parse(decoder.decode(prior)));
+      if (tiled) {
+        const planPath = path.slice(0, -5);
+        const grid = editedPlans.has(plan) ? editedPlans.get(plan) : sources.get(plan)?.editGrid(plan);
+        if (!copiedPlans.has(plan)) {
+          const prior = previousFiles.get(plan);
+          await writeTiledPlan(files, planPath, data, prior && JSON.parse(decoder.decode(prior)), { source: grids.get(planPath), target: grid });
+        }
+        retainGrid(grids, planPath, grid);
       }
       files.set(path, !changedPalette && JSON.stringify(original) === JSON.stringify(data) ? bytes : encoder.encode(JSON.stringify(data)));
     }
@@ -424,7 +455,8 @@ export class WorkPackage {
       if (tiled) {
         drawing.labels = structuredClone(state.drawing.labels);
         retainMaskIds(drawing, object(this.world.drawingData));
-        await saveDrawingTiles(files, 'world', drawing, object(world.worldInfo), 'world');
+        await saveDrawingTiles(files, 'world', drawing, object(world.worldInfo), 'world', { source: grids.get('world'), target: state.drawing.editGrid });
+        retainGrid(grids, 'world', state.drawing.editGrid);
       }
       palettes.world = state.palette;
     }
@@ -435,7 +467,7 @@ export class WorkPackage {
   async encodeWorld(state: WorldState, savedTimestamp: string, archived: ReadonlyMap<string, WorkPackage> = new Map()): Promise<Blob> {
     const expected = new Set(state.regions.map(/** 地域IDを取り出す。@param region 地域ポイント @returns ID */ region => region.id));
     for (const id of expected) if (!this.floorplans.has(id) && !archived.has(id)) throw new Error('地域の保存元がありません。');
-    const files = await this.copyFilesForSave(), encoder = new TextEncoder();
+    const files = await this.copyFilesForSave(), encoder = new TextEncoder(), grids = new Map(this.grids);
     const manifest = object(JSON.parse(decoder.decode(files.get('manifest.json')!))), info = object(manifest.fileInfo);
     info.savedTimestamp = savedTimestamp; info.format = { ...(this.tiles ? TILED_WORK_FORMAT : LEGACY_WORK_FORMAT) };
     const world = structuredClone(this.world), drawing = object(world.drawingData), palettes = object(JSON.parse(decoder.decode(files.get('palettes.json')!)));
@@ -447,6 +479,8 @@ export class WorkPackage {
       comments.comments = comments.comments.filter(/** 削除対象以外のコメントを残す。@param comment コメント @returns 残すか */ comment => comment.regionId !== id);
       files.delete(`regions/${id}/region.json`); files.delete(`regions/${id}/thumbnail.png`);
       if (this.tiles) removeTiles(files, `regions/${id}`);
+      grids.delete(`regions/${id}`);
+      for (const plan of plans) grids.delete(`regions/${id}/floorplans/${plan}`);
       for (const plan of plans) { files.delete(`regions/${id}/floorplans/${plan}.json`); delete index[plan]; }
     }
     for (const id of expected) {
@@ -458,6 +492,11 @@ export class WorkPackage {
         const oldNames = object(object(origin.world.indexes).furnitureNames);
         for (const plan of plans) { files.set(`regions/${id}/floorplans/${plan}.json`, await origin.floorplanBytes(id, plan)); index[plan] = oldNames[plan]; }
         if (this.tiles) await origin.tiles?.copy(files, `regions/${id}`);
+        retainGrid(grids, `regions/${id}`, origin.grids.get(`regions/${id}`));
+        for (const plan of plans) {
+          const path = `regions/${id}/floorplans/${plan}`;
+          retainGrid(grids, path, origin.grids.get(path));
+        }
         const existingIds = new Set(comments.comments.map(/** 現在のコメントIDを取得する。@param comment コメント @returns ID */ comment => comment.commentId));
         comments.comments.push(...origin.commentData.comments.filter(/** 未復元の地域コメントを探す。@param comment コメント @returns 復元が必要か */ comment => comment.regionId === id && !existingIds.has(comment.commentId)));
       }
@@ -472,11 +511,12 @@ export class WorkPackage {
     if (this.tiles) {
       drawing.labels = structuredClone(state.drawing.labels);
       retainMaskIds(drawing, object(this.world.drawingData));
-      await saveDrawingTiles(files, 'world', drawing, object(world.worldInfo), 'world');
+      await saveDrawingTiles(files, 'world', drawing, object(world.worldInfo), 'world', { source: grids.get('world'), target: state.drawing.editGrid });
+      retainGrid(grids, 'world', state.drawing.editGrid);
     }
     palettes.world = state.palette;
     files.set('manifest.json', encoder.encode(JSON.stringify(manifest))); files.set('world.json', encoder.encode(JSON.stringify(world))); files.set('palettes.json', encoder.encode(JSON.stringify(palettes)));
-    const blob = await createPackageZip(files, !!this.tiles), restored = await WorkPackage.open(blob);
+    const blob = await zipWithGrids(files, grids, !!this.tiles), restored = await WorkPackage.open(blob);
     restored.drawingBase();
     return blob;
   }
@@ -507,6 +547,7 @@ export class WorkPackage {
       ids.add(label.id); state.drawing.labels.push({ ...appearance, ...readWriting(label.writing), id: label.id, name: label.name, cells: [...cells], label: { X: position.X as number, Y: position.Y as number, SX: 0, SY: 0 }, fontSize: label.fontSize });
     }
     state.scenarioLayers = structuredClone(this.world.scenarioLayers as ScenarioLayer[]); state.commentData = structuredClone(this.commentData); const viewport = worldViewport(this.world.viewport); if (viewport) state.viewport = viewport;
+    if (this.tiles) state.drawing.editGrid = this.grids.get('world') ?? {};
     state.palette = structuredClone(this.palette); state.landmarks = structuredClone(this.landmarks); state.regions = structuredClone(this.regions);
     return state;
   }

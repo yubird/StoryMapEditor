@@ -2,6 +2,7 @@ import { PackageZip } from './package-zip.ts';
 import { PACKAGE_FORMAT, requirePackageFormat } from './package-format.ts';
 import { savedFurnitureNames, type PackageDocuments } from './package-schema.ts';
 import type { TileFiles, WorkTileArchive } from './work-tiles.ts';
+import type { DrawingGrid } from '../canvas/drawing-grid.ts';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const decoder = new TextDecoder('utf-8', { fatal: true });
@@ -26,6 +27,7 @@ export class PackageStore {
   private readonly zip: PackageZip;
   private readonly regionId?: string;
   private workTiles?: WorkTileArchive;
+  private workGrids?: ReadonlyMap<string, DrawingGrid>;
   private readonly ids: Set<string>;
   private readonly furnitureNames: Map<string, string[]>;
   /** パッケージと検証済みの参照を保持する。@param zip ZIP @param manifest 目録 @param region 地域 @param palettes 色 @param ids 間取り ID @param names 家具名索引 @param regionId 作品内の地域ID @returns なし */
@@ -46,12 +48,20 @@ export class PackageStore {
     return PackageStore.fromDocuments(zip, manifest, await readJson(zip, 'region.json'), await readJson(zip, 'palettes.json'), ids);
   }
 
-  /** 作品ZIPを保存元として地域を開く。@param zip 作品ZIP @param regionId 地域ID @param region 地域JSON @param palettes 共有色 @param plans 検証済み間取りID @param furnitureNames 家具名索引 @param tiles 作品内のタイル @returns 地域の保存元 */
-  static fromWork(zip: PackageZip, regionId: string, region: unknown, palettes: unknown, plans: readonly string[], furnitureNames: Record<string, unknown>, tiles?: WorkTileArchive): PackageStore {
+  /** 作品ZIPを保存元として地域を開く。@param zip 作品ZIP @param regionId 地域ID @param region 地域JSON @param palettes 共有色 @param plans 検証済み間取りID @param furnitureNames 家具名索引 @param tiles 作品内のタイル @param grids セッション内で保持する行・列の対応 @returns 地域の保存元 */
+  static fromWork(zip: PackageZip, regionId: string, region: unknown, palettes: unknown, plans: readonly string[], furnitureNames: Record<string, unknown>, tiles?: WorkTileArchive, grids?: ReadonlyMap<string, DrawingGrid>): PackageStore {
     const manifest = { fileInfo: { format: { ...PACKAGE_FORMAT } }, region: 'region.json', palettes: 'palettes.json', floorplans: plans, furnitureNames };
     const store = PackageStore.fromDocuments(zip, manifest, region, palettes, new Set(plans), regionId);
     store.workTiles = tiles;
+    store.workGrids = grids;
     return store;
+  }
+
+  /** 保存元の行・列の対応を返す。@param id 間取りID、省略時は地域 @returns セッション内の座標の対応 */
+  editGrid(id?: string): DrawingGrid | undefined {
+    if (!this.regionId || !this.workTiles) return undefined;
+    const path = id === undefined ? `regions/${this.regionId}` : this.floorplanPath(id).slice(0, -5);
+    return this.workGrids?.get(path) ?? {};
   }
 
   /** 地域と索引の参照を検証する。@param zip 元のZIP @param manifest 目録 @param value 地域JSON @param palettes 色 @param ids 間取りID @param regionId 作品内の地域ID @returns 地域の保存元 */

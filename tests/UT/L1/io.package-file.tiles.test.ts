@@ -5,7 +5,12 @@ import { join } from 'node:path';
 import { createPackageZip, PackageZip } from '../../../src/features/persistence/package-zip.ts';
 import { encodeNewWork, WorkPackage } from '../../../src/features/persistence/work-package.ts';
 import { loadPackageFloorplan } from '../../../src/features/persistence/package-file.ts';
-import { worldState } from '../../../src/features/world/editing.ts';
+import { extendWorld, worldState } from '../../../src/features/world/editing.ts';
+
+import { addEdge, addFacility, createDocument } from '../../../src/features/map/document.ts';
+import { deleteMapLines } from '../../../src/features/map/line-edit.ts';
+import { addPlanEdge, createFloorplan, deletePlanLines } from '../../../src/features/floorplan/document.ts';
+import { encodeTilePng } from '../../../src/features/persistence/tile-png.ts';
 
 const fixture = new URL('../../../formats/smepkg/v8.0/sample_smepkg/', import.meta.url);
 
@@ -108,4 +113,77 @@ test('v8.0の保存は任意座標の既存タイルを維持し、隣接する�
   assert.deepEqual(savedFiles.get('tiles/world/terrain/1.png'), files.get('tiles/world/terrain/1.png'));
   const savedIndex = JSON.parse(new TextDecoder().decode(savedFiles.get(path)));
   assert.deepEqual(savedIndex.layers.terrain.tiles[0], index.layers.terrain.tiles[0]);
+});
+
+
+const date = '2026-11-25T00:00:00Z';
+
+/** 目録の指定レイヤーからタイルを取得する。@param files 保存先ZIPのファイル @param drawing 図面パス @returns タイルの配列 */
+function terrainTiles(files: ReadonlyMap<string, Uint8Array>, drawing: string): { tileId: number; x: number; y: number; width: number; height: number }[] {
+  return JSON.parse(new TextDecoder().decode(files.get('tiles/' + drawing + '/index.json'))).layers.terrain.tiles;
+}
+
+test('ワールドの四辺追加と保存後のUndoでタイルのID・PNG・座標を維持する', /** ワールドの出力を目録・PNG・編集状態で照合する。@param なし @returns 完了 */ async () => {
+  const sample = await WorkPackage.open(await createPackageZip(await sampleFiles(), true));
+  const state = worldState(sample.drawingBase().info);
+  state.drawing.paint = { '127,2': 'forest', '129,3': 'water' };
+  const original = await WorkPackage.open(await encodeNewWork(state, date)), before = await original.copyFiles();
+  const edited = original.drawingBase();
+  extendWorld(edited, 'left', 3); extendWorld(edited, 'top', 2);
+  extendWorld(edited, 'right', 7); extendWorld(edited, 'bottom', 4);
+  const shiftedPackage = await original.encodeWorld(edited, date), shifted = await WorkPackage.open(shiftedPackage), after = await shifted.copyFiles();
+  const tiles = terrainTiles(before, 'world');
+  for (const tile of tiles) {
+    const path = 'tiles/world/terrain/' + tile.tileId + '.png';
+    assert.deepEqual(after.get(path), before.get(path));
+  }
+  assert.deepEqual(terrainTiles(after, 'world'), tiles.map(/** 目録の期待座標を求める。@param tile 元のタイル @returns 移動後のタイル */ tile => ({ ...tile, x: tile.x + 3, y: tile.y + 2 })));
+  assert.deepEqual(shifted.drawingBase().drawing.paint, { '130,4': 'forest', '132,5': 'water' });
+  const external = await WorkPackage.open(new Blob([await shiftedPackage.arrayBuffer()]));
+  assert.deepEqual(external.drawingBase().drawing.editGrid, {});
+  assert.deepEqual(external.drawingBase().drawing.paint, shifted.drawingBase().drawing.paint);
+  const undone = await WorkPackage.open(await shifted.encodeWorld(original.drawingBase(), date)), restored = await undone.copyFiles();
+  assert.deepEqual(terrainTiles(restored, 'world'), tiles);
+  for (const tile of tiles) {
+    const path = 'tiles/world/terrain/' + tile.tileId + '.png';
+    assert.deepEqual(restored.get(path), before.get(path));
+  }
+});
+
+test('地域の外周と空白列、間取りの空白列の削除で横切るタイルだけを再生成する', /** 地域・間取りの同時保存と再読み込みを検証する。@param なし @returns 完了 */ async () => {
+  const sample = await WorkPackage.open(await createPackageZip(await sampleFiles(), true));
+  const state = worldState(sample.drawingBase().info), root = await WorkPackage.open(await encodeNewWork(state, date));
+  const id = sample.regions[0].id, doc = createDocument(96, 64);
+  state.regions = [sample.regions[0]];
+  doc.paint = { '1,1': 'forest', '130,1': 'water', '260,1': 'earth' };
+  const facility = addFacility(doc, 60, 18), planId = crypto.randomUUID(), plan = createFloorplan(doc, facility, false);
+  facility.floorplan = plan; facility.floorplanId = planId;
+  plan.cols = 96; plan.rows = 64;
+  plan.paint = { '130,1': 'water', '260,1': 'earth' };
+  /** 地域と同寸法の確認用PNGを作る。@param region 地域 @returns PNGのバイト列 */
+  function thumbnail(region: { cols: number; rows: number }): Promise<Uint8Array<ArrayBuffer>> {
+    return encodeTilePng(region.cols, region.rows, new Uint8Array(region.cols * region.rows));
+  }
+  const start = await WorkPackage.open(await root.encodeRegion(id, doc, new Map(), new Map(), await thumbnail(doc), date, state));
+  const originalFiles = await start.copyFiles(), loaded = await start.loadRegion(id);
+  addEdge(loaded.document, 'top', 1); deleteMapLines(loaded.document, 'x', 0, 0, true); deleteMapLines(loaded.document, 'x', 40, 40);
+  const target = loaded.document.facilities[0];
+  target.floorplan = await loadPackageFloorplan(loaded.document, target, loaded.store, false, 40);
+  addPlanEdge(target.floorplan, 'left', 1);
+  deletePlanLines(target.floorplan, 'x', 41, 41);
+  const saved = await WorkPackage.open(await start.encodeRegion(id, loaded.document, new Map(), new Map(), await thumbnail(loaded.document), date));
+  const after = await saved.copyFiles(), regionPath = 'regions/' + id, floorPath = regionPath + '/floorplans/' + planId + '/1';
+  const regionTiles = terrainTiles(after, regionPath), floorTiles = terrainTiles(after, floorPath);
+  assert.deepEqual(regionTiles.map(/** 目録で使う位置と幅を抜き出す。@param tile タイル @returns IDと位置・幅 */ tile => [tile.tileId,tile.x,tile.y,tile.width]), [[2,124,4,124],[3,248,4,128]]);
+  assert.deepEqual(floorTiles.map(/** 目録で使う位置と幅を抜き出す。@param tile タイル @returns IDと位置・幅 */ tile => [tile.tileId,tile.x,tile.y,tile.width]), [[1,132,0,124],[2,256,0,128]]);
+  assert.equal(after.has('tiles/' + regionPath + '/terrain/1.png'), false);
+  for (const path of ['tiles/' + regionPath + '/terrain/3.png', 'tiles/' + floorPath + '/terrain/2.png']) assert.deepEqual(after.get(path), originalFiles.get(path));
+  for (const path of ['tiles/' + regionPath + '/terrain/2.png', 'tiles/' + floorPath + '/terrain/1.png']) assert.notDeepEqual(after.get(path), originalFiles.get(path));
+  const restored = await saved.loadRegion(id), restoredPlan = await loadPackageFloorplan(restored.document, restored.document.facilities[0], restored.store, false, 40);
+  assert.deepEqual(restored.document.paint, loaded.document.paint);
+  assert.deepEqual(restoredPlan.paint, target.floorplan.paint);
+  assert.deepEqual(restoredPlan.editGrid, target.floorplan.editGrid);
+  assert.deepEqual(restored.document.editGrid, loaded.document.editGrid);
+  assert.equal(new TextDecoder().decode(after.get(regionPath + '/region.json')).includes('editGrid'), false);
+  assert.equal(new TextDecoder().decode(after.get(regionPath + '/floorplans/' + planId + '.json')).includes('editGrid'), false);
 });

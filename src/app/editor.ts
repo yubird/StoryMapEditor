@@ -783,9 +783,12 @@ export class Editor {
       try {
         await this.feedback.loadingPaint();
         const store = this.packageSource(facility), prepared = this.session.preparedFloorplans;
-        facility.floorplan = prepared?.store === store && prepared.palette === JSON.stringify(this.doc.palettes.floorplan)
-          ? await prepared.region.readFloorplan(facility.floorplanId)
-          : await loadPackageFloorplan(this.doc, facility, store, true, this.session.workRegion ? 40 : 20);
+        if (prepared?.store === store && prepared.palette === JSON.stringify(this.doc.palettes.floorplan)) {
+          const plan = await prepared.region.readFloorplan(facility.floorplanId);
+          const grid = store.editGrid(facility.floorplanId);
+          if (grid) plan.editGrid = grid;
+          facility.floorplan = plan;
+        } else facility.floorplan = await loadPackageFloorplan(this.doc, facility, store, true, this.session.workRegion ? 40 : 20);
       }
       finally { this.feedback.finishLoading(indicator); }
     }

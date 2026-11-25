@@ -1,3 +1,4 @@
+import { editDrawingGrid } from '../canvas/drawing-grid.ts';
 import { shiftComments } from '../comments/grid.ts';
 import { pruneUnusedScenarioItems } from '../comments/model.ts';
 import { removeTunnelsInRange, shiftTunnels, tunnelIntersectsRange } from '../tunnel/grid.ts';
@@ -66,6 +67,7 @@ export function deleteMapLines(doc: MapDocument, axis: 'x' | 'y', start: number,
   for (const label of doc.labels) { const cells: CellKey[] = []; for (const value of label.cells) { const target = moveCell(value); if (target) cells.push(target); } if (cells.length) next.labels.push({ ...structuredClone(label), cells, label: cells.length === label.cells.length ? movePoint(label.label) : center(cells, n) }); }
   next.directions = [];
   for (const marker of doc.directions) { const p = position(marker.position, n)[axis]; if (p >= low && p < high) continue; next.directions.push({ ...structuredClone(marker), position: movePoint(marker.position) }); }
+  editDrawingGrid(next, axis, start, count);
   next[field] -= count;
   cleanTrackConnections(next); removeTunnelsInRange(next, axis, low, high); shiftTunnels(next, axis, high, -count * n); Object.assign(doc, next);
 }

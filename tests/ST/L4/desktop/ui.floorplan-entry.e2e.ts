@@ -1,7 +1,7 @@
 import { selectFacility, enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { encodeFixture } from '../../../helpers/package-codec.ts';
 import { test, expect, _electron } from '@playwright/test';
-import { quitApp } from '../../../helpers/desktop-editor.ts';
+import { focusPage, quitApp } from '../../../helpers/desktop-editor.ts';
 
 /** 建物確認中に編集メニューが無効になっているか読む。@param electron Electron API @returns 各メニューの有効状態 */
 function confirmationMenuState({Menu}:typeof import('electron')):Record<string,boolean>{const result:Record<string,boolean>={};for(const id of ['new','open','save','save-as','export','undo','redo','palette','rename','select-all','copy','paste','building-names'])result[id]=Menu.getApplicationMenu()?.getMenuItemById(id)?.enabled??false;return result;}
@@ -14,9 +14,17 @@ async function nativeBuildingConfirmation():Promise<void>{
  try{const page=await application.firstWindow(),doc=structureDocument(),root=doc.facilities[0].floorplan!;root.buildings=[{id:'confirmation',name:'本館',subtitle:'',fontSize:16,label:{x:20,y:20},anchor:{x:10,y:10},selection:selectStructure(root,1,{x:10,y:10})!,needsReview:true}];
   await page.locator('#file').setInputFiles({name:'confirmation.smepkg',mimeType:'application/x-smepkg',buffer:encodeFixture(JSON.stringify(doc))});await expect(page.locator('#status')).toContainText('読み込みました');await enterRegionFromWorld(page);await selectFacility(page,doc.facilities[0],doc.division);await enterFloorplan(page);
   const button=page.locator('#plan-tools [data-plan-tool=select]'),box=(await button.boundingBox())!;await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down();await expect(page.getByRole('menu',{name:'選択モード'})).toBeVisible();await page.mouse.up();await page.getByRole('menuitem',{name:'構造を選択',exact:true}).click();await page.locator('#map-canvas').click({position:await canvasPoint(page,{x:2.5,y:2.5})});const dialog=page.getByRole('dialog');await dialog.getByRole('combobox',{name:'操作',exact:true}).selectOption('範囲を更新');await dialog.getByRole('button',{name:'操作を開始',exact:true}).click();await expect(page.getByRole('region',{name:'建物確認モード'})).toBeVisible();
-  /** 全編集メニューが無効か読む。@param なし @returns すべて無効か */
-  async function allLocked():Promise<boolean>{return Object.values(await application.evaluate(confirmationMenuState)).every(/** メニューが無効か判定する。@param enabled 有効状態 @returns 無効か */enabled=>!enabled);}
-  await expect.poll(allLocked).toBe(true);await expect(page.getByRole('button',{name:'この範囲で更新',exact:true})).toBeInViewport();await expect(page.getByRole('button',{name:'キャンセル（Escape）',exact:true})).toBeInViewport();await page.screenshot({path:'test-results/native-building-confirmation.png'});await page.keyboard.press('Escape');await expect(page.getByRole('region',{name:'建物確認モード'})).toHaveCount(0);
+  await focusPage(application,page);
+  const window=await application.browserWindow(page);
+  /** 現在も有効なメニューとOS上のフォーカスを取得する。@param なし @returns メニューとフォーカスの状態 */
+  async function lockedMenus():Promise<{enabled:string[];focused:boolean}>{
+    const enabled:string[]=[];
+    for(const [id,active] of Object.entries(await application.evaluate(confirmationMenuState)))if(active)enabled.push(id);
+    const focused=await window.evaluate(/** OS上のフォーカスを確認する。@param target 対象ウィンドウ @returns フォーカス中か */ target=>target.isFocused());
+    return {enabled,focused};
+  }
+  await expect.poll(lockedMenus).toEqual({enabled:[],focused:true});
+  await expect(page.getByRole('button',{name:'この範囲で更新',exact:true})).toBeInViewport();await expect(page.getByRole('button',{name:'キャンセル（Escape）',exact:true})).toBeInViewport();await page.screenshot({path:'test-results/native-building-confirmation.png'});await page.keyboard.press('Escape');await expect(page.getByRole('region',{name:'建物確認モード'})).toHaveCount(0);
   /** 確認取消後に通常のメニューへ戻ったか読む。@param なし @returns 基本操作が有効か */
   async function restored():Promise<boolean>{const state=await application.evaluate(confirmationMenuState);return state.new&&state.open&&state.save&&state['building-names'];}
   await expect.poll(restored).toBe(true);

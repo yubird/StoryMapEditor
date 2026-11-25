@@ -538,6 +538,26 @@ async function nativeReferencePackage(path: string, tiled = false): Promise<void
     expect(manifest.fileInfo.format).toEqual(tiled ? {formatVersion:8,subsetVersion:0} : {formatVersion:7,subsetVersion:1});
     expect(packageMapDocument(saved).tunnels).toEqual(doc.tunnels);
     for(const facility of doc.facilities)if(facility.floorplanId)expect(await saved.floorplanBytes(facility.floorplanId)).toEqual(await store.floorplanBytes(facility.floorplanId));
+    if (tiled) {
+      await application.evaluate(invokeMenu, 'add-left');
+      await page.getByRole('dialog').locator('input[name=count]').fill('1');
+      await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
+      await expect(page.locator('#map-info')).toContainText(`${doc.cols + 1}列`);
+      const shiftedPath = join(temporary, 'shifted.smepkg');
+      await application.evaluate(approveSave, shiftedPath); await savedNativeDocument(application, shiftedPath, 'save-as');
+      const shifted = await WorkPackage.open(new Blob([await readFile(shiftedPath)])), files = await shifted.copyFiles();
+      const prefix = `tiles/regions/${regionId}/`;
+      const indexPath = prefix + 'index.json', decoder = new TextDecoder();
+      const before = JSON.parse(decoder.decode(savedFiles.get(indexPath))).layers.terrain.tiles;
+      const after = JSON.parse(decoder.decode(files.get(indexPath))).layers.terrain.tiles;
+      expect(after).toEqual(before.map(/** 追加列の分だけタイルを移動する。@param tile タイル @returns 編集後のタイル */ (tile: { x: number }) => ({ ...tile, x: tile.x + 4 })));
+      for (const tile of before) {
+        const name = prefix + 'terrain/' + tile.tileId + '.png';
+        expect(Buffer.compare(Buffer.from(savedFiles.get(name)!), Buffer.from(files.get(name)!))).toBe(0);
+      }
+      await replayNativeHistory(application, page, 'undo');
+      await expect(page.locator('#map-info')).toContainText(`${doc.cols}列`);
+    }
     await page.locator('[data-action=world-back]').click();
     const worldCanvas = page.getByLabel('ワールド表示キャンバス');
     await expect(worldCanvas).toBeVisible();
