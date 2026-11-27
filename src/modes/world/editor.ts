@@ -63,6 +63,7 @@ export class WorldEditor {
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
   private dialog = new InputDialog();
+  private renameDialog = new InputDialog(true);
   private panels: ExtensionPanels;
   private paletteEditor: PaletteEditor;
   private fixturePresetEditor = new FixturePresetEditor();
@@ -114,14 +115,14 @@ export class WorldEditor {
     const drafts = this.storage.drafts;
     if (drafts && !this.readOnly) this.workHistory = new WorkHistory(!!source, drafts.stage.bind(drafts, 'history'), undefined, this.storage.pruneHistorySources.bind(this.storage));
     this.root.className = readOnly ? 'world-view world-read-only' : 'world-view';
-    this.root.innerHTML = `<header class="world-header header"></header>
-      <div class="world-toolbar"><button type="button" data-world-command="rename" class="world-name"></button><span class="world-modified" aria-label="未保存の編集" hidden>•</span><button type="button" data-world-command="zoom-out" aria-label="縮小">−</button><span class="world-zoom"></span><button type="button" data-world-command="zoom-in" aria-label="拡大">＋</button><button type="button" data-world-command="zoom-fit">全体表示</button></div>
-      <main class="world-main"><aside class="world-tools"><div class="section"><h3>操作</h3><button class="tool" data-world-tool="select">選択・編集</button><button class="tool" data-world-tool="erase">消しゴム</button><button class="tool" data-world-tool="measure">計測</button></div>
+    this.root.innerHTML = `<header class="world-header header ui-surface ui-divider"></header>
+      <div class="world-toolbar ui-surface ui-divider"><button type="button" data-world-command="rename" class="world-name"></button><span class="world-modified" aria-label="未保存の編集" hidden>•</span><button type="button" data-world-command="zoom-out" aria-label="縮小">−</button><span class="world-zoom"></span><button type="button" data-world-command="zoom-in" aria-label="拡大">＋</button><button type="button" data-world-command="zoom-fit">全体表示</button></div>
+      <main class="world-main"><aside class="world-tools ui-surface"><div class="section"><h3>操作</h3><button class="tool" data-world-tool="select">選択・編集</button><button class="tool" data-world-tool="erase">消しゴム</button><button class="tool" data-world-tool="measure">計測</button></div>
       ${terrainPalette('world-tool', ['stone', 'road', 'street'])}
       <div class="section"><h3>コメント</h3><button class="tool" data-world-tool="comment">コメントを置く</button></div><div class="section"><h3>地域</h3><button class="tool" data-world-tool="region" data-tooltip-detail="クリックしたセルに地域を作成します。">地域を置く</button></div><div class="section"><h3>目印</h3><button class="tool" data-world-tool="landmark" data-tooltip-detail="関所などの目印を置きます。選択・編集で移動し、名称・補足・色を設定できます。">目印を置く</button></div><div class="section"><h3>名称範囲</h3><button class="tool" data-world-tool="name" data-tooltip-detail="ドラッグで四角形の範囲を作成。選択・編集で移動できます。">名称範囲</button></div></aside>
-      <section class="map-area world-map-area"><div class="floating-controls world-brush-controls" hidden><strong class="world-active-tool"></strong><label>ブラシサイズ<input class="brush-size" type="range" aria-label="ブラシサイズ" min="1" max="8" value="1"></label><div class="brush-size-guide" aria-hidden="true"></div><output class="world-brush-size">1セル</output><p class="hint world-brush-info"></p><fieldset class="world-erase-controls" hidden><legend>消去対象</legend><div class="world-erase-targets"></div></fieldset></div>
+      <section class="map-area world-map-area ui-canvas-background"><div class="floating-controls world-brush-controls" hidden><strong class="world-active-tool"></strong><label>ブラシサイズ<input class="brush-size" type="range" aria-label="ブラシサイズ" min="1" max="8" value="1"></label><div class="brush-size-guide" aria-hidden="true"></div><output class="world-brush-size">1セル</output><p class="hint world-brush-info"></p><fieldset class="world-erase-controls" hidden><legend>消去対象</legend><div class="world-erase-targets"></div></fieldset></div>
       <div class="world-stage"><div class="world-extent"><canvas aria-label="ワールド表示キャンバス" tabindex="0"></canvas></div></div><div class="world-region-validation-layer"></div></section>
-      <aside class="world-info"><h3>ワールド</h3><p class="world-dimensions"></p><label>北の向き<select aria-label="北の向き"><option value="top">上 ↑</option><option value="right">右 →</option><option value="bottom">下 ↓</option><option value="left">左 ←</option></select></label><h3>選択中</h3><div class="world-pen-actions"></div><p class="world-selection">選択なし</p><div class="world-display-settings"></div><button type="button" data-world-command="settings">名称を編集</button><button type="button" data-world-command="delete">選択した対象を削除</button><p class="hint">地域を配置し、選択して編集できます。</p></aside></main><footer class="world-status" role="status"></footer>`;
+      <aside class="world-info ui-surface ui-divider"><h3>ワールド</h3><p class="world-dimensions"></p><label>北の向き<select aria-label="北の向き"><option value="top">上 ↑</option><option value="right">右 →</option><option value="bottom">下 ↓</option><option value="left">左 ←</option></select></label><h3>選択中</h3><div class="world-pen-actions"></div><p class="world-selection">選択なし</p><div class="world-display-settings"></div><button type="button" data-world-command="settings">名称を編集</button><button type="button" data-world-command="delete">選択した対象を削除</button><p class="hint">地域を配置し、選択して編集できます。</p></aside></main><footer class="world-status ui-surface" role="status"></footer>`;
     const commands = document.querySelector<HTMLElement>('.shell .header-actions')!.cloneNode(true) as HTMLElement;
     for (const button of commands.querySelectorAll<HTMLButtonElement>('button')) {
       button.removeAttribute('id'); button.removeAttribute('aria-describedby');
@@ -221,7 +222,7 @@ export class WorldEditor {
       }
       if (action.startsWith('add-')) { await this.extend(action.slice(4) as Edge); return; }
       if (action === 'rename') {
-        const values = await this.dialog.open('作品名を変更', [{ id: 'name', label: '作品名', value: this.state.info.name }]);
+        const values = await this.renameDialog.open('作品名を変更', [{ id: 'name', label: '作品名', value: this.state.info.name }]);
         if (values?.name.trim()) { const before = structuredClone(this.state); this.state.info.name = this.state.drawing.name = values.name.trim(); this.commit(before); } return;
       }
       if (action === 'scenario') { await this.configureScenario(); return; }
@@ -451,8 +452,17 @@ export class WorldEditor {
   private async editPalette(mount: MountPanel): Promise<void> {
     this.brush.cancel();
     const shared = this.storage.draftPalettes ?? (this.storage.source ? await this.storage.source.sharedPalettes() : defaultPalettes());
-    const result = await this.paletteEditor.open(shared, 'world', 40, { entries: this.state.palette, usages: this.paletteUsages.bind(this), confirm: this.confirmPaletteRemoval.bind(this), deletionIssue: this.paletteDeletionIssue.bind(this) }, this.readOnly, mount);
-    const entries = result?.world; if (!entries) return;
+    await this.paletteEditor.open(shared, 'world', 40, {
+      entries: this.state.palette,
+      usages: this.paletteUsages.bind(this),
+      confirm: this.confirmPaletteRemoval.bind(this),
+      deletionIssue: this.paletteDeletionIssue.bind(this),
+      panel: { apply: this.applyWorldPalette.bind(this), close: this.panels.dismiss.bind(this.panels) },
+    }, this.readOnly, mount);
+  }
+
+  /** パレットをワールドの参照先へ反映する。@param entries 確定した色一覧 @returns なし */
+  private applyWorldPalette(entries: WorldState['palette']): void {
     const before = structuredClone(this.state), colors = new Map(entries.map(/** 色IDの対応を作る。@param item 色 @returns IDと定義 */ item => [item.id, item])); this.state.palette = entries;
     for (const item of this.state.landmarks) if (!colors.has(item.paletteId)) item.paletteId = entries[0].id;
     for (const item of this.state.drawing.labels) { const color = colors.get(item.paletteId ?? 'standard') ?? entries[0]; item.paletteId = color.id; item.fillColor = color.color; }
@@ -607,7 +617,11 @@ export class WorldEditor {
     this.root.querySelector<HTMLButtonElement>('[data-world-command=rename]')!.disabled = this.readOnly;
     this.root.querySelector('.world-dimensions')!.textContent = `${info.cols}列 × ${info.rows}行\n${info.cellKilometers} km / 基準セル\n${info.cols * info.cellKilometers} km × ${info.rows * info.cellKilometers} km`;
     const northSelect = this.root.querySelector<HTMLSelectElement>('select')!; northSelect.value = info.north; northSelect.disabled = this.readOnly;
-    for (const button of this.root.querySelectorAll<HTMLButtonElement>('[data-world-tool]')) button.classList.toggle('active', button.dataset.worldTool === this.tool);
+    for (const button of this.root.querySelectorAll<HTMLButtonElement>('[data-world-tool]')) {
+      const selected = button.dataset.worldTool === this.tool;
+      button.classList.toggle('active', selected);
+      button.setAttribute('aria-pressed', String(selected));
+    }
     const brush = Object.hasOwn(PAINTS, this.tool) || this.tool === 'erase' || this.tool === 'name-brush';
     this.root.querySelector<HTMLElement>('.world-brush-controls')!.hidden = !brush;
     this.root.querySelector<HTMLElement>('.world-erase-controls')!.hidden = this.tool !== 'erase';

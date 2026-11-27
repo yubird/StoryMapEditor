@@ -155,12 +155,18 @@ async function expectReadOnlySettings(page: Page, initialTab: string): Promise<v
       await expect(row.locator('[data-palette-remove]')).toBeDisabled();
     }
   }
-  for (const name of ['色を追加', 'インポート', 'エクスポート', '確定']) {
+  await expect(palette.getByRole('button', { name: '色を追加', exact: true })).toBeDisabled();
+  for (const name of ['インポート', 'エクスポート', '確定']) {
     const button = palette.getByRole('button', { name, exact: true });
-    await expect(button).toBeVisible();
-    await expect(button).toBeDisabled();
+    if (initialTab === 'ワールド') await expect(button).toHaveCount(0);
+    else {
+      await expect(button).toBeVisible();
+      await expect(button).toBeDisabled();
+    }
   }
-  await palette.getByRole('button', { name: '閉じる' }).click();
+  const close = palette.getByRole('button', { name: '閉じる', exact: true });
+  if (initialTab === 'ワールド') await expect(palette.locator('.palette-window-header wa-button').getByRole('button', { name: '閉じる', exact: true })).toBeVisible();
+  await close.click();
 
   await toolbar.getByRole('button', { name: '建具設定', exact: true }).click();
   const fixtures = page.getByRole('dialog', { name: '建具設定' });

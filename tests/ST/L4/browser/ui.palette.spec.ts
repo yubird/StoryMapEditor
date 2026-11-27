@@ -18,6 +18,8 @@ test('三つのモードで共通パレットを開き現在のタブだけ編�
   await page.goto('/'); const chooser = page.waitForEvent('filechooser'); await page.locator('#empty-map').getByRole('button', { name: '作品を開く', exact: true }).click();
   await (await chooser).setFiles({ name: 'work.smepkg', mimeType: 'application/x-smepkg', buffer: Buffer.from(await blob.arrayBuffer()) });
   await expect(page.locator('.world-header').getByRole('button', { name: 'ワールドを閉じる' })).toHaveCount(0);
+  await expect(page.locator('.world-header')).toHaveCSS('background-color', 'rgb(40, 44, 50)');
+  await expect(page.locator('.world-toolbar')).toHaveCSS('background-color', 'rgb(40, 44, 50)');
   await expectPanelIcons(page, '.world-main .extension-panel-rail');
   await page.locator('.extension-panel-rail').getByRole('button', { name: 'カラーパレット' }).click();
   let dialog = page.locator('.palette-editor:visible'); await expect(dialog.getByRole('tab', { name: 'ワールド' })).toHaveAttribute('aria-selected', 'true');
@@ -27,16 +29,117 @@ test('三つのモードで共通パレットを開き現在のタブだけ編�
   await dialog.getByRole('button', { name: '色を追加' }).click(); await dialog.locator('.palette-row').last().locator('[name=name]').fill('ワールド色');
   await dialog.getByRole('tab', { name: '地域', exact: true }).click(); await expect(dialog.getByRole('button', { name: '色を追加' })).toBeDisabled(); await expect(dialog.locator('.palette-row')).toHaveCount(2);
   await dialog.getByRole('tab', { name: '間取り', exact: true }).click(); await expect(dialog.getByRole('button', { name: '色を追加' })).toBeDisabled(); await dialog.getByRole('button', { name: '確定' }).click();
+  await expect(dialog.getByRole('status')).toHaveText('カラーパレットを反映しました。');
+  await expect(dialog).toBeVisible();
   await clickWorld(page, 8, 12); await expect(page.getByRole('button', { name: '地域を編集' })).toBeEnabled(); await page.getByRole('button', { name: '地域を編集' }).click();
   await expect(page.locator('#map-tools .section h3')).toHaveText(['操作','地形','通行','設置物','名称範囲']); await expect(page.locator('#map-tools [data-action=comment-tool]')).toHaveAttribute('data-icon','message-circle');
   await expectPanelIcons(page, '.workspace .extension-panel-rail');
+  await expect(page.locator('.shell .toolbar')).toHaveCSS('background-color', 'rgb(40, 44, 50)');
+  await expect(page.locator('.sidebar:has(#map-tools)')).toHaveCSS('background-color', 'rgb(40, 44, 50)');
+  await expect(page.locator('#map-tools button.active').first()).toHaveCSS('background-color', 'rgb(53, 77, 61)');
   await expect(page.locator('#named-palette-panel').getByRole('button', { name: 'カラーパレットを表示' })).toHaveCount(0);
-  await page.locator('.extension-panel-rail').getByRole('button', { name: 'カラーパレット' }).click(); dialog = page.locator('.palette-editor:visible');
+  dialog = page.locator('.palette-editor:visible');
   await expect(dialog.getByRole('tab', { name: '地域', exact: true })).toHaveAttribute('aria-selected', 'true'); await expect(dialog.getByRole('button', { name: '色を追加' })).toBeEnabled();
   await dialog.getByRole('tab', { name: 'ワールド' }).click(); await expect(dialog.locator('.palette-row').last().locator('[name=name]')).toHaveValue('ワールド色'); await expect(dialog.getByRole('button', { name: '色を追加' })).toBeDisabled(); await dialog.getByRole('button', { name: 'キャンセル' }).click();
   await selectFacility(page, facility); await enterFloorplan(page); await expect(page.locator('#plan-tools .section h3')).toHaveText(['操作','地形','通行','建築','床材','設置物','名称範囲']); await expect(page.locator('#plan-tools [data-action=comment-tool]')).toHaveAttribute('data-icon','message-circle'); await expectPanelIcons(page, '.workspace .extension-panel-rail'); await page.locator('.extension-panel-rail').getByRole('button', { name: 'カラーパレット' }).click(); dialog = page.locator('.palette-editor:visible');
+  await expect(page.locator('.sidebar:has(#plan-tools)')).toHaveCSS('background-color', 'rgb(40, 44, 50)');
+  await expect(page.locator('#plan-tools button.active').first()).toHaveCSS('background-color', 'rgb(53, 77, 61)');
   await expect(dialog.getByRole('tab', { name: '間取り', exact: true })).toHaveAttribute('aria-selected', 'true'); await expect(dialog.getByRole('button', { name: '色を追加' })).toBeEnabled();
   await dialog.getByRole('tab', { name: 'ワールド' }).click(); await expect(dialog.locator('.palette-row').last().locator('[name=name]')).toHaveValue('ワールド色'); await expect(dialog.getByRole('button', { name: '色を追加' })).toBeDisabled(); await dialog.getByRole('button', { name: 'キャンセル' }).click();
+});
+
+test('ワールドの共通テーマで選択・無効・フォーカスを区別し、見出しとEscapeで閉じる', /** 代表モーダルと拡張パネルのテーマおよび閉じる操作を狭いウィンドウで確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
+  await page.setViewportSize({ width: 760, height: 720 });
+  await beginWorld(page);
+  const undo = page.locator('.world-header [data-world-command=undo]');
+  const normal = page.getByRole('button', { name: '計測', exact: true });
+  const selected = page.getByRole('button', { name: '選択', exact: true });
+  await expect(undo).toBeDisabled();
+  await expect(undo).toHaveCSS('opacity', '0.5');
+  await expect(selected).toHaveAttribute('aria-pressed', 'true');
+  await expect(normal).toHaveAttribute('aria-pressed', 'false');
+  const selectedColor = 'rgb(53, 77, 61)', normalColor = 'rgb(48, 53, 60)', focusColor = 'rgb(163, 195, 156)';
+  await expect(selected).toHaveCSS('background-color', selectedColor);
+  await expect(selected).toHaveCSS('box-shadow', 'none');
+  await expect(normal).toHaveCSS('background-color', normalColor);
+  await expect(page.locator('.world-tools')).toHaveCSS('background-color', 'rgb(40, 44, 50)');
+  await expect(page.locator('.world-info')).toHaveCSS('background-color', 'rgb(40, 44, 50)');
+
+  const rename = page.locator('.world-name');
+  await rename.click();
+  const modal = page.getByRole('dialog', { name: '作品名を変更' });
+  const modalClose = modal.getByRole('button', { name: '閉じる', exact: true });
+  const input = modal.getByLabel('作品名');
+  await expect(input).toBeFocused();
+  await expect(input).toHaveCSS('outline-color', focusColor);
+  await expect(modalClose).toBeInViewport();
+  const primary = modal.getByRole('button', { name: '確定' });
+  await expect(modal.locator('wa-button.themed-primary')).toBeVisible();
+  await expect(primary).toHaveCSS('background-color', 'rgb(70, 107, 80)');
+  await page.keyboard.press('Tab');
+  await expect(primary).toBeFocused();
+  await expect(primary).toHaveCSS('outline-color', focusColor);
+  await input.fill('仮の作品名');
+  await modalClose.click();
+  const warning = page.locator('dialog:modal').filter({ hasText: '未確定の編集を破棄しますか？' });
+  await warning.getByRole('button', { name: 'キャンセル' }).click();
+  await expect(input).toHaveValue('仮の作品名');
+  await page.keyboard.press('Escape');
+  await warning.getByRole('button', { name: '破棄' }).click();
+  await expect(modal).toBeHidden();
+  await expect(rename).toBeFocused();
+  await rename.press('Enter');
+  await input.fill('確定した作品名');
+  await input.press('Enter');
+  await expect(rename).toHaveText('確定した作品名');
+  await expect(rename).toBeFocused();
+  await expect(undo).toBeEnabled();
+
+  const toggle = page.getByRole('button', { name: 'カラーパレット', exact: true });
+  await toggle.click();
+  await page.mouse.move(350, 120);
+  await expect(toggle).toHaveCSS('background-color', selectedColor);
+  const palette = page.locator('.palette-editor:visible');
+  const panelClose = palette.getByRole('button', { name: '閉じる', exact: true });
+  await expect(panelClose).toBeInViewport();
+  await expect(palette.locator('wa-button[data-palette-add]')).toBeVisible();
+  await expect(palette.getByRole('button', { name: '色を追加' })).toHaveCSS('background-color', normalColor);
+  await expect(palette.getByRole('tab', { name: 'ワールド' })).toHaveCSS('background-color', selectedColor);
+  await palette.getByRole('button', { name: '色を追加' }).click();
+  const name = palette.locator('.palette-row').last().locator('[name=name]');
+  await name.fill('仮の色');
+  await name.press('Escape');
+  await warning.getByRole('button', { name: 'キャンセル' }).click();
+  await expect(name).toHaveValue('仮の色');
+  await panelClose.click();
+  await warning.getByRole('button', { name: '破棄' }).click();
+  await expect(palette).toBeHidden();
+  await expect(toggle).toBeFocused();
+
+  const fixtureToggle = page.getByRole('button', { name: '建具設定', exact: true });
+  await fixtureToggle.press('Enter');
+  await expect(fixtureToggle).toHaveCSS('background-color', selectedColor);
+  const fixture = page.getByRole('dialog', { name: '建具設定' });
+  const fixtureTab = fixture.getByRole('tab', { name: '戸' });
+  await expect(fixtureTab).toHaveCSS('background-color', selectedColor);
+  await fixtureTab.press('Tab');
+  await page.keyboard.press('Tab');
+  const fixtureRow = fixture.locator('.fixture-preset-name[aria-pressed=true]');
+  await expect(fixtureRow).toBeFocused();
+  await expect(fixtureRow).toHaveCSS('background-color', selectedColor);
+  await expect(fixtureRow).toHaveCSS('box-shadow', 'none');
+  await expect(fixtureRow).toHaveCSS('border-color', 'rgb(144, 174, 148)');
+  await expect(fixtureRow).toHaveCSS('outline-color', focusColor);
+  await expect(fixture.locator('wa-button.themed-primary').getByRole('button', { name: '確定', exact: true })).toBeVisible();
+  await toggle.press('Enter');
+  await palette.getByRole('button', { name: '色を追加' }).click();
+  await name.fill('確定した色');
+  await name.press('Enter');
+  await expect(palette.getByRole('status')).toHaveText('カラーパレットを反映しました。');
+  await expect(palette.getByRole('button', { name: '確定', exact: true })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(palette).toBeHidden();
+  await expect(toggle).toBeFocused();
 });
 
 test('ワールドの共通アイコンパレットと描画域右上のブラシ操作', /** 選択ツールと表示位置の関係を確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
@@ -77,7 +180,7 @@ test('拡張パネルを右端で開閉し、未確定の編集は切替・閉�
   const warning = page.locator('dialog:modal').filter({ hasText: '未確定の編集を破棄しますか？' });
   const canvas = page.locator('.world-map-area'), inspector = page.locator('.world-info');
   const width = (await canvas.boundingBox())!.width, right = (await inspector.boundingBox())!.width;
-  const normalColor = await palette.evaluate(/** 通常のアイコン色を取得する。@param button ボタン @returns アイコン色 */ button => getComputedStyle(button).color);
+  const normalColor = await palette.evaluate(/** 通常の背景色を取得する。@param button ボタン @returns 背景色 */ button => getComputedStyle(button).backgroundColor);
 
   await expect(rail.getByRole('button')).toHaveCount(4);
   for (const [index, button] of [palette, fixtures, scenario, comments].entries()) {
@@ -86,7 +189,7 @@ test('拡張パネルを右端で開閉し、未確定の編集は切替・閉�
   }
   await palette.click();
   await expect(palette).toHaveAttribute('aria-pressed', 'true');
-  await expect(palette).not.toHaveCSS('color', normalColor);
+  await expect(palette).not.toHaveCSS('background-color', normalColor);
   const bounds = (await panel.boundingBox())!, inspectorBox = (await inspector.boundingBox())!;
   expect(inspectorBox.width).toBe(right);
   expect(bounds.x).toBe(inspectorBox.x + right);

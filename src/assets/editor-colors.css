@@ -1,0 +1,72 @@
+@import '@awesome.me/webawesome/dist/styles/themes/default.css';
+
+:root {
+  --editor-canvas-background: #202328;
+  --editor-divider: #41474f;
+  --editor-divider-strong: #535d68;
+  --editor-field-border: #505862;
+  --editor-text-muted: #b4bec9;
+  --wa-color-surface-default: #282c32;
+  --wa-color-surface-raised: var(--wa-color-surface-default);
+  --wa-color-surface-lowered: #22262c;
+  --wa-color-text-normal: #e4e8ed;
+  --wa-color-neutral-fill-normal: #30353c;
+  --wa-color-neutral-border-normal: #56606a;
+  --wa-color-neutral-on-normal: var(--wa-color-text-normal);
+  --wa-color-brand-fill-normal: #354d3d;
+  --wa-color-brand-border-normal: #90ae94;
+  --wa-color-brand-on-normal: #fff;
+  --wa-color-brand-fill-loud: #466b50;
+  --wa-color-brand-on-loud: #fff;
+  --wa-color-focus: #a3c39c;
+  --wa-color-mix-hover: white 8%;
+  --wa-color-mix-active: black 12%;
+  --wa-focus-ring-width: 2px;
+  --wa-focus-ring-offset: 2px;
+  --wa-form-control-border-radius: 6px;
+  --wa-font-weight-action: 400;
+}
+
+/* 背景、文字、境界の役割は画面をまたいで共用する。 */
+:root { color: var(--wa-color-text-normal); background-color: var(--editor-canvas-background); }
+.ui-surface, dialog { background-color: var(--wa-color-surface-default); }
+.ui-surface-inset, input, select { background-color: var(--wa-color-surface-lowered); }
+.ui-canvas-background { background-color: var(--editor-canvas-background); }
+.ui-text-muted { color: var(--editor-text-muted); }
+.ui-divider { border-color: var(--editor-divider); }
+.ui-divider-strong { border-color: var(--editor-divider-strong); }
+input, select, dialog { color: var(--wa-color-text-normal); border-color: var(--editor-field-border); }
+
+/* ネイティブの操作ボタンも Web Awesome の filled-outlined と同じテーマ値で描画する。 */
+button {
+  --button-fill: var(--wa-color-neutral-fill-normal);
+  --button-border: var(--wa-color-neutral-border-normal);
+  --button-text: var(--wa-color-neutral-on-normal);
+
+  background-color: var(--button-fill);
+  border-color: var(--button-border);
+  color: var(--button-text);
+}
+
+button:is(.active, [aria-pressed=true], [aria-selected=true], [aria-checked=true]) {
+  --button-fill: var(--wa-color-brand-fill-normal);
+  --button-border: var(--wa-color-brand-border-normal);
+  --button-text: var(--wa-color-brand-on-normal);
+}
+
+button.primary {
+  --button-fill: var(--wa-color-brand-fill-loud);
+  --button-border: transparent;
+  --button-text: var(--wa-color-brand-on-loud);
+}
+
+@media (hover: hover) {
+  button:enabled:hover { background-color: color-mix(in oklab, var(--button-fill), var(--wa-color-mix-hover)); }
+}
+button:enabled:active { background-color: color-mix(in oklab, var(--button-fill), var(--wa-color-mix-active)); }
+button:disabled { opacity: .5; }
+
+:is(button:focus-visible, input:focus, select:focus, textarea:focus) {
+  outline: var(--wa-focus-ring);
+  outline-offset: var(--wa-focus-ring-offset);
+}

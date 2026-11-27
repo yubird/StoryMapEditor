@@ -1,5 +1,6 @@
 import type { MountPanel } from '../../app/extension-panels.ts';
 import { InputDialog } from '../../components/dialog.ts';
+import { themedButton, themedCloseButton } from '../../components/themed-button.ts';
 import { download } from '../persistence/files.ts';
 import { decodePaletteSet, encodePaletteSet, PALETTE_EXTENSION } from './file.ts';
 import { paletteList } from './list.ts';
@@ -7,8 +8,9 @@ import { readPalettes, type PaletteColor, type PaletteScope, type Palettes } fro
 import { validateWorldPalette } from '../world/palette.ts';
 
 type EditorScope = PaletteScope | 'world';
+type PaletteAddButton = HTMLButtonElement | ReturnType<typeof themedButton>;
 export interface PaletteEditResult { palettes: Palettes; world?: PaletteColor[]; imported: boolean }
-export interface WorldPaletteOptions { entries: PaletteColor[]; usages?: (id: string) => string[]; confirm?: (names: string[]) => Promise<boolean>; deletionIssue?: () => string | null; sharedUsages?: (scope: PaletteScope, id: string) => Promise<string[]> }
+export interface WorldPaletteOptions { entries: PaletteColor[]; usages?: (id: string) => string[]; confirm?: (names: string[]) => Promise<boolean>; deletionIssue?: () => string | null; sharedUsages?: (scope: PaletteScope, id: string) => Promise<string[]>; panel?: { apply: (entries: PaletteColor[]) => void; close: () => Promise<boolean> } }
 
 /** 色の使用箇所を件数に応じて簡潔に示す。@param names 使用箇所 @returns 確認文 */
 export function paletteUsageDescription(names: readonly string[]): string {
@@ -40,12 +42,18 @@ export class PaletteEditor {
   open(palettes: Palettes, scope: EditorScope, maximum: 20 | 40 = 20, world?: WorldPaletteOptions, readOnly = false, mount?: MountPanel): Promise<PaletteEditResult | null> {
     if (this.dialog.open) { this.dialog.focus(); return Promise.resolve(null); }
     this.maximum = maximum; this.readOnly = readOnly;
+    const themed = !!world?.panel;
+    this.dialog.classList.toggle('themed-palette', themed);
     this.dialog.toggleAttribute('data-read-only', readOnly);
     this.worldOptions = world; this.palettes = { ...structuredClone(palettes), world: structuredClone(world?.entries ?? []) }; this.initial = this.snapshot(this.palettes); this.scope = scope; this.activeScope = scope; this.imported = false; this.entries = this.palettes[scope]; this.status.textContent = ''; this.dialog.replaceChildren();
     const heading = document.createElement('h2'); heading.textContent = `カラーパレット — ${this.scopeName(scope)}`;
     heading.id = 'palette-editor-title';
     const header = document.createElement('div'); header.className = 'palette-window-header';
     header.append(heading);
+    if (themed) {
+      header.classList.add('themed-dialog-header');
+      header.append(themedCloseButton(this.requestClose.bind(this)));
+    }
     const tabs = document.createElement('div'); tabs.className = 'palette-tabs'; tabs.setAttribute('role', 'tablist'); tabs.setAttribute('aria-label', 'パレットのモード');
     const modes: [EditorScope, string][] = world ? [['world', 'ワールド'], ['map', '地域'], ['floorplan', '間取り']] : [['map', '地域'], ['floorplan', '間取り']];
     for (const [mode, label] of modes) {
@@ -53,14 +61,30 @@ export class PaletteEditor {
     }
     const form = document.createElement('form'); form.append(header, tabs, paletteList(this.entries, undefined, 'edit'));
     const note = document.createElement('p'); note.dataset.paletteNote = ''; note.textContent = `標準色の名称は固定です。その他の名称と各色を編集できます。変更はこのモードで使用中の要素すべてに反映されます。標準色の位置は固定です。追加した色は↑↓で並べ替え、×で削除でき、使用箇所は標準色へ戻ります。最大${this.maximum}色。色を右クリックするとコピーでき、標準色以外へペーストできます。`; form.append(note);
-    const add = document.createElement('button'); add.type = 'button'; add.dataset.paletteAdd = ''; add.textContent = '色を追加'; add.disabled = this.entries.length >= this.maximum; add.addEventListener('click', this.add.bind(this)); form.append(add);
+    const add = themed ? themedButton('色を追加', this.add.bind(this)) : document.createElement('button');
+    if (add instanceof HTMLButtonElement) {
+      add.type = 'button';
+      add.textContent = '色を追加';
+      add.addEventListener('click', this.add.bind(this));
+    }
+    add.dataset.paletteAdd = ''; add.disabled = this.entries.length >= this.maximum; form.append(add);
     const footer = document.createElement('div'); footer.className = 'dialog-actions palette-file-actions';
     const load = document.createElement('button'); load.type = 'button'; load.textContent = 'インポート'; load.dataset.paletteImport = ''; load.disabled = readOnly || scope === 'world'; load.addEventListener('click', this.chooseImport.bind(this));
     const save = document.createElement('button'); save.type = 'button'; save.textContent = 'エクスポート'; save.dataset.paletteExport = ''; save.disabled = readOnly || scope === 'world'; save.addEventListener('click', this.exportFile.bind(this));
     if (scope === 'world') { load.title = '地域・間取り用のパレットセットは地域または間取りモードで扱います。'; save.title = load.title; }
-    const spacer = document.createElement('span'); spacer.className = 'palette-file-spacer'; footer.append(load, save, spacer);
-    const cancel = document.createElement('button'); cancel.type = 'button'; cancel.textContent = readOnly ? '閉じる' : 'キャンセル'; cancel.addEventListener('click', this.cancel.bind(this));
-    const submit = document.createElement('button'); submit.type = 'submit'; submit.textContent = '確定'; submit.disabled = readOnly; footer.append(cancel, submit); form.append(footer); form.addEventListener('submit', this.submit.bind(this));
+    if (!themed || !readOnly) footer.append(load, save);
+    if (!themed) {
+      const spacer = document.createElement('span'); spacer.className = 'palette-file-spacer'; footer.append(spacer);
+      const cancel = document.createElement('button'); cancel.type = 'button'; cancel.textContent = readOnly ? '閉じる' : 'キャンセル'; cancel.addEventListener('click', this.cancel.bind(this));
+      footer.append(cancel);
+    }
+    const submit = document.createElement('button'); submit.type = 'submit'; submit.textContent = '確定'; submit.disabled = readOnly;
+    if (themed) {
+      submit.hidden = true;
+      if (!readOnly) footer.append(themedButton('確定', form.requestSubmit.bind(form), true));
+    }
+    if (!themed || !readOnly) { footer.append(submit); form.append(footer); }
+    form.addEventListener('submit', this.submit.bind(this));
     this.status.setAttribute('role', 'status'); form.append(this.status, this.input);
     if (this.maximum === 40) note.textContent = note.textContent!.replace('標準色の名称は固定です。その他の名称と各色を編集できます。', '標準色の名称と色は固定です。その他の名称と色を編集できます。');
     this.dialog.append(form, this.colorMenu); this.renderList(); this.show(mount); return new Promise(this.capture.bind(this));
@@ -129,13 +153,24 @@ export class PaletteEditor {
     this.dialog.querySelector('h2')!.textContent = `カラーパレット — ${this.scopeName(this.scope)}`;
     if (this.maximum === 40) list.querySelector<HTMLInputElement>('[name=color]')!.disabled = true;
     if (!editable) for (const input of list.querySelectorAll<HTMLInputElement | HTMLButtonElement>('input, button')) input.disabled = true;
-    this.dialog.querySelector<HTMLButtonElement>('[data-palette-add]')!.disabled = !editable || this.entries.length >= this.maximum;
+    this.dialog.querySelector<PaletteAddButton>('[data-palette-add]')!.disabled = !editable || this.entries.length >= this.maximum;
     const note = this.dialog.querySelector<HTMLElement>('[data-palette-note]')!;
     if (!note.dataset.editableText) note.dataset.editableText = note.textContent!;
     note.textContent = this.readOnly ? `各タブの色と名称を確認できます。最大${this.maximum}色。` : editable ? note.dataset.editableText : 'このモードのパレットは参照専用です。色・名称の変更や追加・削除・並べ替えは、操作画面をこのモードに切り替えてから行えます。色を右クリックするとコピーできます。インポート・エクスポートは地域用・間取り用の両方が対象です。';
   }
-  /** ツール内のキーをマップへ渡さず、Escapeで変更を破棄する。@param event キー入力 @returns なし */
-  private keyboard(event: KeyboardEvent): void { event.stopPropagation(); if (event.key === 'Escape') { if (this.colorMenu.matches(':popover-open')) { event.preventDefault(); this.colorMenu.hidePopover(); } else this.cancel(event); } }
+  /** ツール内のキーを図面へ渡さず、Escapeで内側のメニューまたはパネルを閉じる。@param event キー入力 @returns なし */
+  private keyboard(event: KeyboardEvent): void {
+    event.stopPropagation();
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    if (this.colorMenu.matches(':popover-open')) this.colorMenu.hidePopover();
+    else this.requestClose();
+  }
+  /** パネル共通の破棄確認を経由して閉じる。@param なし @returns なし */
+  private requestClose(): void {
+    if (this.worldOptions?.panel) void this.worldOptions.panel.close();
+    else this.cancel();
+  }
   /** 結果の受け手を保存する。@param resolve 結果の受け手 @returns なし */
   private capture(resolve: (entries: PaletteEditResult | null) => void): void { this.resolver = resolve; }
   /** 一覧の入力値を取得する。@param なし @returns 色一覧 */
@@ -150,7 +185,7 @@ export class PaletteEditor {
     this.entries = this.values(); if (this.entries.length >= this.maximum) return;
     this.entries.push({ id: crypto.randomUUID(), name: `色${this.entries.length + 1}`, color: '#86ab70' });
     this.renderList();
-    this.dialog.querySelector<HTMLButtonElement>('[data-palette-add]')!.disabled = this.entries.length >= this.maximum;
+    this.dialog.querySelector<PaletteAddButton>('[data-palette-add]')!.disabled = this.entries.length >= this.maximum;
     this.dialog.querySelector<HTMLInputElement>('.palette-row:last-child [name=name]')!.focus();
   }
   /** 入力中の値を保持して指定色を一覧から削除する。標準色は残す。@param event 削除ボタン @returns なし */
@@ -176,7 +211,7 @@ export class PaletteEditor {
     }
     const remaining: PaletteColor[] = []; for (const entry of this.entries) if (entry.id !== button.dataset.paletteRemove) remaining.push(entry); this.entries = remaining;
     this.renderList();
-    this.dialog.querySelector<HTMLButtonElement>('[data-palette-add]')!.disabled = this.entries.length >= this.maximum;
+    this.dialog.querySelector<PaletteAddButton>('[data-palette-add]')!.disabled = this.entries.length >= this.maximum;
   }
   /** 標準色を固定し、入力値とIDを保ったまま隣の行と入れ替える。@param event 移動ボタン @returns なし */
   private move(event: MouseEvent): void {
@@ -238,7 +273,25 @@ export class PaletteEditor {
     event.preventDefault(); if (this.readOnly || this.busy) return;
     const form = event.target as HTMLFormElement;
     for (const input of form.querySelectorAll<HTMLInputElement>('[name=name]')) { input.setCustomValidity(input.value.trim() ? '' : '色の名称を入力してください。'); if (!input.reportValidity()) { input.setCustomValidity(''); return; } }
-    this.palettes[this.scope] = this.values(); const palettes = readPalettes(this.palettes, this.maximum), world = this.worldOptions ? validateWorldPalette(this.palettes.world) : undefined; this.colorMenu.hidePopover(); this.dialog.close(); this.resolver?.({ palettes, world, imported: this.imported }); this.resolver = null;
+    this.palettes[this.scope] = this.values();
+    try {
+      const palettes = readPalettes(this.palettes, this.maximum), world = this.worldOptions ? validateWorldPalette(this.palettes.world) : undefined;
+      this.colorMenu.hidePopover();
+      if (this.worldOptions?.panel && world) {
+        if (this.hasDraft()) {
+          this.worldOptions.panel.apply(world);
+          const restoreFocus = form.querySelector('.palette-list')!.contains(document.activeElement);
+          this.palettes.world = world;
+          this.entries = this.palettes[this.scope];
+          this.renderList();
+          if (restoreFocus) form.querySelector<HTMLElement>('.themed-primary')!.focus();
+        }
+        this.initial = this.snapshot(this.palettes);
+        this.status.textContent = 'カラーパレットを反映しました。';
+        return;
+      }
+      this.dialog.close(); this.resolver?.({ palettes, world, imported: this.imported }); this.resolver = null;
+    } catch (error) { this.status.textContent = (error as Error).message; }
   }
   /** 変更を適用せずに閉じる。@param event 取消イベント、省略可能 @returns なし */
   private cancel(event?: Event): void { event?.preventDefault(); if (this.busy) return; if (this.colorMenu.matches(':popover-open')) this.colorMenu.hidePopover(); this.dialog.close(); this.resolver?.(null); this.resolver = null; }

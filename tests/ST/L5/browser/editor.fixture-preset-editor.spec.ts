@@ -20,7 +20,10 @@ async function editorTest({ page }: { page: Page }): Promise<void> {
   await openEditor(page);
   const dialog = page.getByRole('dialog', { name: '建具設定' });
   await expect(dialog).toBeVisible(); await expect(dialog.getByRole('button', { name: '編集', exact: true })).toBeDisabled();
-  await expect(dialog.getByRole('button', { name: '標準的な木戸', exact: true })).toHaveCSS('box-shadow', /inset/);
+  const selectedDoor = dialog.getByRole('button', { name: '標準的な木戸', exact: true });
+  await expect(selectedDoor).toHaveAttribute('aria-pressed', 'true');
+  await expect(selectedDoor).toHaveCSS('background-color', 'rgb(53, 77, 61)');
+  await expect(selectedDoor).toHaveCSS('border-color', 'rgb(144, 174, 148)');
   await expect(dialog.getByRole('textbox', { name: 'プリセット名' })).toHaveValue('標準的な木戸');
   await dialog.getByRole('tab', { name: '窓' }).click(); await expect(dialog.getByRole('button', { name: '標準的な格子窓', exact: true })).toBeVisible();
   await expect(dialog.getByRole('textbox', { name: 'プリセット名' })).toHaveValue('標準的な格子窓'); await dialog.getByRole('tab', { name: '戸' }).click();

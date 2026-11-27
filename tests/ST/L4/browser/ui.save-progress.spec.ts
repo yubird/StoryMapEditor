@@ -38,7 +38,7 @@ for (const mode of ['world', 'region', 'floorplan'] as const) {
     await settings.click();
     const palette = page.locator('.palette-editor[open]');
     await expect(palette).toBeVisible();
-    await palette.getByRole('button', { name: 'キャンセル', exact: true }).click();
+    await palette.getByRole('button', { name: mode === 'world' ? '閉じる' : 'キャンセル', exact: true }).click();
     await page.evaluate(/** 次の保存を成功させる。@param なし @returns なし */ () => {
       const state = window.packageSaveState!;
       state.pause = false;

@@ -213,7 +213,7 @@ test('未保存の共有色をワールドで参照でき、プリセットUndo�
     await page.locator('.extension-panel-rail [data-panel=palette]').click();
     await palette.getByRole('tab', { name: '地域', exact: true }).click();
     await expect(palette.locator('input[name=name]').last()).toHaveValue('未保存の地域色');
-    await palette.getByRole('button', { name: 'キャンセル' }).click();
+    await palette.getByRole('button', { name: '閉じる', exact: true }).click();
 
     await page.locator('.extension-panel-rail [data-panel=fixture-presets]').click();
     const fixtures = page.getByRole('dialog', { name: '建具設定' });

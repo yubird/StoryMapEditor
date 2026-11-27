@@ -317,6 +317,7 @@ test('目印の配置・名称補足・ワールド色・移動・拡張・削�
   await expect(palette.getByRole('heading')).toHaveText('カラーパレット — ワールド');
   await expect(palette.locator('.palette-row').first().locator('[name=color]')).toBeDisabled(); await expect(palette.locator('.palette-row').first().locator('[name=name]')).toHaveAttribute('readonly', '');
   await palette.getByRole('button', { name: '色を追加', exact: true }).click(); await palette.locator('.palette-row').last().locator('[name=name]').fill('関所色'); await palette.locator('.palette-row').last().locator('[name=color]').fill('#c74635'); await palette.getByRole('button', { name: '確定', exact: true }).click();
+  await palette.getByRole('button', { name: '閉じる', exact: true }).click();
   await page.getByRole('button', { name: '目印', exact: true }).click(); await expect(page.locator('.world-brush-controls')).toBeHidden(); await clickWorld(page, 5, 5);
   let settings = page.getByRole('dialog'); await settings.getByLabel('名称', { exact: true }).fill('関所'); await settings.getByLabel('補足', { exact: true }).fill('国境の検問'); await settings.getByRole('button', { name: '関所色', exact: true }).click(); await settings.getByRole('button', { name: '確定', exact: true }).click();
   await expect(page.locator('.world-selection')).toHaveText('目印：関所（国境の検問）\n色：関所色');
@@ -330,10 +331,12 @@ test('目印の配置・名称補足・ワールド色・移動・拡張・削�
   await clickWorld(page, 7, 6); await expect(page.locator('.world-selection')).toHaveText('選択なし'); await clickWorld(page, 9, 6); await expect(page.locator('.world-selection')).toContainText('目印：関所');
   await page.getByRole('button', { name: '選択した対象を削除', exact: true }).click(); await clickWorld(page, 9, 6); await expect(page.locator('.world-selection')).toHaveText('選択なし'); await page.getByRole('button', { name: '戻す', exact: true }).click(); await clickWorld(page, 9, 6); await expect(page.locator('.world-selection')).toContainText('目印：関所');
   await page.getByRole('button', { name: 'カラーパレット', exact: true }).click(); palette = page.getByRole('dialog'); await palette.locator('.palette-row').last().locator('[name=name]').fill('赤色'); await palette.getByRole('button', { name: '確定', exact: true }).click(); await expect(page.locator('.world-selection')).toHaveText('目印：関所（北門）\n色：赤色');
-  await page.getByRole('button', { name: 'カラーパレット', exact: true }).click(); await page.getByRole('dialog').getByRole('button', { name: '赤色を削除', exact: true }).click();
+  await palette.getByRole('button', { name: '赤色を削除', exact: true }).click();
   const confirmation = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: '使用中の色を削除', exact: true }) });
   await expect(confirmation).toContainText('目印：関所'); await confirmation.getByRole('button', { name: '削除', exact: true }).click(); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click(); await expect(page.locator('.world-selection')).toContainText('色：標準色');
   await page.getByRole('button', { name: '戻す', exact: true }).click(); await clickWorld(page, 9, 6); await expect(page.locator('.world-selection')).toContainText('色：赤色');
+  await expect(palette.locator('.palette-row').last().locator('[name=name]')).toHaveValue('赤色');
+  await palette.getByRole('button', { name: '閉じる', exact: true }).click();
   await page.getByLabel('表示位置').selectOption('left'); await page.getByLabel('文字方向').selectOption('vertical');
   await page.locator('[data-world-command=label-font]').click(); await page.getByRole('dialog').getByLabel('フォントサイズ（8〜72）').fill('24'); await page.getByRole('dialog').getByRole('button', { name: '確定' }).click();
   const pending = page.waitForEvent('download'); await page.locator('.world-header').getByRole('button', { name: '保存', exact: true }).click();

@@ -30,10 +30,10 @@ export class ExtensionPanels {
   constructor(toggle: (id: PanelId) => void) {
     const tooltip = ToolTooltip.shared();
     this.host.id = 'extension-panel';
-    this.host.className = 'extension-panel';
+    this.host.className = 'extension-panel ui-surface ui-divider-strong';
     this.host.hidden = true;
     this.host.addEventListener('keydown', this.handlePanelKey.bind(this));
-    this.rail.className = 'extension-panel-rail';
+    this.rail.className = 'extension-panel-rail ui-surface-inset ui-divider';
     this.rail.setAttribute('role', 'group');
     this.rail.setAttribute('aria-label', '拡張パネル');
     for (const [id, name, icon, svg] of panels) {
@@ -80,11 +80,13 @@ export class ExtensionPanels {
     if (!session) return true;
     const view = session.view;
     if (this.confirming || !view || view.busy?.() || view.element instanceof HTMLDialogElement && !view.element.open) return false;
+    const restoreFocus = this.host.contains(document.activeElement);
     this.confirming = true;
     try {
       if (view.dirty() && !await this.confirmation.open('未確定の編集を破棄しますか？', [], 'この拡張パネルには未確定の編集があります。', undefined, '破棄')) return false;
       view.discard();
       await session.done;
+      if (restoreFocus && !this.active) this.buttons.get(session.id)!.focus();
       return true;
     } finally {
       this.confirming = false;

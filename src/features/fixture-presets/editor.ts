@@ -1,4 +1,5 @@
 import type { MountPanel } from '../../app/extension-panels.ts';
+import { themedButton } from '../../components/themed-button.ts';
 import { deletePreset, movePreset, savePreset } from './collection.ts';
 import { moveSegment, removeSegment, resizeBoundary, resizeOpening, splitSegment } from './editing.ts';
 import { MATERIALS, presetDisplayName, type Configuration, type FixtureKind, type MaterialId, type Preset, type PresetCollection } from './model.ts';
@@ -82,7 +83,11 @@ export class FixturePresetEditor {
       }
       list.append(row);
     });
-    if (this.save) list.append(this.button('追加する', this.add.bind(this), !!this.draft));
+    if (this.save) {
+      const add = themedButton('追加する', this.add.bind(this));
+      add.disabled = !!this.draft || this.busy;
+      list.append(add);
+    }
     const detail = document.createElement('section'); detail.className = 'fixture-preset-detail';
     const current = this.draft ?? this.list()[this.selected];
     const preview = fixturePreview(this.kind, current.configuration, !!this.draft && !this.openingDefined);
@@ -96,7 +101,11 @@ export class FixturePresetEditor {
     const name = document.createElement('input'); name.value = presetDisplayName(current); name.disabled = !this.draft || this.busy; name.setAttribute('aria-label', 'プリセット名'); name.addEventListener('input', this.nameChanged.bind(this)); nameLabel.append(name); detail.append(nameLabel);
     if (this.draft && !this.openingDefined) detail.append(this.button('開口部を設ける', this.defineOpening.bind(this)));
     else if (this.draft) this.renderControls(detail, this.draft.configuration);
-    else if (this.save) detail.append(this.button('編集', this.edit.bind(this), this.selected === 0));
+    else if (this.save) {
+      const edit = themedButton('編集', this.edit.bind(this));
+      edit.disabled = this.selected === 0 || this.busy;
+      detail.append(edit);
+    }
     else {
       const dimensions = document.createElement('p');
       const { sillHeightCm, openingHeightCm } = current.configuration;
@@ -107,14 +116,18 @@ export class FixturePresetEditor {
     const status = document.createElement('p'); status.setAttribute('role', 'status'); status.textContent = this.message;
     const footer = document.createElement('div'); footer.className = 'dialog-actions';
     if (!this.save) footer.append(this.button('閉じる', this.close.bind(this)));
-    else if (this.draft) { footer.append(this.button('キャンセル', this.cancelDraft.bind(this)), this.button('保存', this.commitDraft.bind(this))); }
-    else footer.append(this.button('キャンセル', this.close.bind(this)), this.button('確定', this.commitAll.bind(this)));
+    else {
+      const apply = this.draft ? this.commitDraft : this.commitAll;
+      const primary = themedButton(this.draft ? '保存' : '確定', apply.bind(this), true);
+      primary.disabled = this.busy;
+      footer.append(this.button('キャンセル', this.draft ? this.cancelDraft.bind(this) : this.close.bind(this)), primary);
+    }
     this.dialog.replaceChildren(heading, tabs, layout, status, footer);
   }
   /** 建具種類を切り替える。@param kind 切り替え先 @returns なし */
-  private switchKind(kind: FixtureKind): void { this.kind = kind; this.selected = 0; this.message = ''; this.render(); }
+  private switchKind(kind: FixtureKind): void { this.kind = kind; this.selected = 0; this.message = ''; this.render(); this.dialog.querySelector<HTMLButtonElement>('.fixture-preset-tabs [aria-selected=true]')?.focus(); }
   /** 一覧の選択を変更する。@param index 選択位置 @returns なし */
-  private select(index: number): void { this.selected = index; this.message = ''; this.render(); }
+  private select(index: number): void { this.selected = index; this.message = ''; this.render(); this.dialog.querySelector<HTMLButtonElement>('.fixture-preset-name[aria-pressed=true]')?.focus(); }
   /** 新しい空の編集対象を作る。@param なし @returns なし */
   private add(): void {
     this.fresh = true; this.openingDefined = false; this.draft = { id: crypto.randomUUID(), name: '', configuration: { sillHeightCm: this.kind === 'door' ? 0 : 80, openingHeightCm: this.kind === 'door' ? 180 : 60, treatment: 'opening' } }; this.message = ''; this.render();

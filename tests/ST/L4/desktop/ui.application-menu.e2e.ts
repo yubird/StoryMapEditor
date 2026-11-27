@@ -3,7 +3,7 @@ import { createDocument } from '../../../../src/features/map/document.ts';
 import { encodeFixture } from '../../../helpers/package-codec.ts';
 import { test, expect, _electron, type Page } from '@playwright/test';
 import { readFile, readdir } from 'node:fs/promises';
-import { extractFile } from '@electron/asar';
+import { extractFile, listPackage } from '@electron/asar';
 import { WorkPackage } from '../../../../src/features/persistence/work-package.ts';
 import { createPackageZip } from '../../../../src/features/persistence/package-zip.ts';
 import { invokeMenu, menuStatus, buildingMenuState, quitApp, focusPage, documentWindowMenu } from '../../../helpers/desktop-editor.ts';
@@ -35,10 +35,12 @@ test('表示メニューはOSに統一し隣接階透過と建物名表示を操
 /** 製品版のヘルプとライセンスをオフラインで開き、編集との独立性を確認する。@param なし @returns 完了 */
 async function nativeHelpWorkflow(): Promise<void> {
   const root = 'release/StoryMapEditor-darwin-arm64', archive = `${root}/StoryMapEditor.app/Contents/Resources/app.asar`;
+  expect(listPackage(archive, { isPack: false }).join('\n')).not.toMatch(/^\/node_modules\/(?:\.vite(?:-temp)?|@awesome\.me\/webawesome)(?:\/|$)/m);
   for (const [source, packed] of [['LICENSE', 'electron.txt'], ['LICENSES.chromium.html', 'LICENSES.chromium.html']]) {
     expect(extractFile(archive, `dist/help/third-party/${packed}`)).toEqual(await readFile(`${root}/${source}`));
   }
   expect(extractFile(archive, 'dist/help/third-party/tabler.txt')).toEqual(await readFile('src/assets/tabler/LICENSE'));
+  expect(extractFile(archive, 'dist/help/third-party/webawesome.txt')).toEqual(await readFile('node_modules/@awesome.me/webawesome/LICENSE.md'));
   expect(extractFile(archive, 'dist/help/third-party/vite.txt')).toEqual(await readFile('node_modules/vite/LICENSE.md'));
   const env: Record<string, string> = {};
   for (const [key, value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
@@ -52,7 +54,38 @@ async function nativeHelpWorkflow(): Promise<void> {
   async function status(): Promise<ReturnType<typeof menuStatus>> { return application.evaluate(menuStatus); }
   try {
     const editor = await application.firstWindow(); await expect(editor.locator('#empty-map')).toBeVisible();
+    editor.on('request', recordRequest);
     await application.evaluate(invokeMenu, 'new'); await editor.getByRole('dialog').getByLabel('作品名').fill('ヘルプ検証'); await editor.getByRole('dialog').getByRole('button', { name: '作成', exact: true }).click();
+    const rename = editor.locator('.world-name');
+    await rename.click();
+    const renameDialog = editor.getByRole('dialog', { name: '作品名を変更' });
+    await expect(renameDialog.getByRole('button', { name: '閉じる' })).toBeVisible();
+    await expect(renameDialog.locator('wa-button svg')).toBeVisible();
+    await expect(renameDialog.locator('wa-button.themed-primary').getByRole('button', { name: '確定' })).toHaveCSS('background-color', 'rgb(70, 107, 80)');
+    await editor.screenshot({ path: test.info().outputPath('world-rename.png') });
+    await renameDialog.getByLabel('作品名').press('Escape');
+    await expect(rename).toBeFocused();
+    const paletteToggle = editor.getByRole('button', { name: 'カラーパレット', exact: true });
+    await paletteToggle.click();
+    await editor.mouse.move(600, 160);
+    await expect(paletteToggle).toHaveCSS('background-color', 'rgb(53, 77, 61)');
+    await editor.screenshot({ path: test.info().outputPath('world-palette.png'), animations: 'disabled' });
+    await editor.locator('.palette-editor').getByRole('button', { name: '閉じる', exact: true }).click();
+    await expect(paletteToggle).toBeFocused();
+    const fixtureToggle = editor.getByRole('button', { name: '建具設定', exact: true });
+    await fixtureToggle.click();
+    const fixtureDialog = editor.getByRole('dialog', { name: '建具設定' });
+    const selectedFixture = fixtureDialog.getByRole('button', { name: '標準的な木戸', exact: true });
+    await expect(selectedFixture).toHaveCSS('background-color', 'rgb(53, 77, 61)');
+    await expect(selectedFixture).toHaveCSS('box-shadow', 'none');
+    await fixtureDialog.getByRole('tab', { name: '戸', exact: true }).press('Tab');
+    await editor.keyboard.press('Tab');
+    await expect(selectedFixture).toBeFocused();
+    await expect(selectedFixture).toHaveCSS('outline-color', 'rgb(163, 195, 156)');
+    await editor.mouse.move(600, 160);
+    await editor.screenshot({ path: test.info().outputPath('world-fixture.png'), animations: 'disabled' });
+    await selectedFixture.press('Escape');
+    await expect(fixtureDialog).toBeHidden();
     await editor.getByRole('button', { name: '地域', exact: true }).click(); await editor.getByLabel('ワールド表示キャンバス').click({ position: { x: 104, y: 104 } }); await editor.getByRole('dialog').getByLabel('地域名').fill('地域'); await editor.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click(); await editor.getByRole('button', { name: '地域を編集', exact: true }).click(); await expect(editor.locator('#map-canvas')).toBeVisible();
     await editor.locator('#north').selectOption('right'); await expect(editor.locator('#map-name')).toContainText('•');
     expect((await status()).labels).toContain('ヘルプ');
@@ -86,7 +119,7 @@ async function nativeHelpWorkflow(): Promise<void> {
     await expect(licenses.locator('#responsibility')).toContainText('利用者の責任');
     await expect(licenses.locator('#responsibility')).toContainText('法令上免責できない責任には適用しません');
     await expect(licenses.locator('#redistribution')).toContainText('本体の再配布を禁止');
-    for (const [path, text] of [['tabler.txt', 'Paweł Kuna'], ['electron.txt', 'Electron contributors'], ['vite.txt', 'MIT License']]) {
+    for (const [path, text] of [['tabler.txt', 'Paweł Kuna'], ['webawesome.txt', 'Fonticons'], ['electron.txt', 'Electron contributors'], ['vite.txt', 'MIT License']]) {
       await licenses.locator(`a[href="./third-party/${path}"]`).click(); await expect(licenses.locator('body')).toContainText(text);
       await application.evaluate(invokeMenu, 'help-licenses'); await expect(licenses.getByRole('heading', { name: 'ライセンス', exact: true })).toBeVisible();
     }

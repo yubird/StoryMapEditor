@@ -13,5 +13,6 @@ export function groupTools(root: HTMLElement, mode: 'world' | 'map' | 'plan'): v
   ];
   const sections: HTMLElement[] = [];
   for (const [title, entries] of groups) { const section = document.createElement('div'), heading = document.createElement('h3'); section.className = 'section'; heading.textContent = title; section.append(heading); for (const [attribute, id, label] of entries) { const button = root.querySelector<HTMLButtonElement>(`[data-${attribute}="${id}"]`); if (!button) continue; if (label) button.textContent = label; section.append(button); } if (section.querySelector('button')) sections.push(section); }
+  sections[0]?.classList.add('ui-surface');
   root.replaceChildren(...sections);
 }
