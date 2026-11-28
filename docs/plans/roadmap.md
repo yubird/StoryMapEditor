@@ -4,11 +4,11 @@
 
 ## 進行中の計画
 
-[Phase.25 デザインと操作の統一](phase-25.md)はステップ1〜5が完了した。ステップ6は設計・実装・テストと配布アプリの検証を終え、差分レビュー待ち。
+現在、進行中の計画はありません。
 
 ## 完了した計画への案内
 
-Phase.8〜24は完了済み。計画・判断経緯・実績は履歴、現在の操作・制約は正式仕様を参照する。
+Phase.25まで完了済み。計画・判断経緯・実績は履歴、現在の操作・制約は正式仕様を参照する。
 
 | 完了した計画・概要 | 計画・実績の履歴 | 対応する現行仕様 |
 | --- | --- | --- |
@@ -30,8 +30,7 @@ Phase.8〜24は完了済み。計画・判断経緯・実績は履歴、現在�
 | Phase.23：拡張パネルと地域再入場時の検証表示 | [計画・実績](../history/roadmap.md#phase23-拡張パネル) | [拡張パネル](../specs/L4/ui.application-menu.md#拡張パネル)・[地域への入場](../specs/L4/ui.region-entry.md) |
 | Phase.22：ブラウザテスト環境の切り替えとデスクトップテストの安定化 | [判断・検証結果](../history/roadmap.md#phase22-テストの外部ブラウザ依存) | [検証手順](../../README.md#検証) |
 | Phase.24：モード間処理の共通化、PNGタイルとZstandardによる保存・読み込みの改善 | [計画・判断・実績](../history/roadmap.md#phase24-コードのリファクタリングと性能の見直し)・[セーブ移行](../history/data-migration.md#phase24-v80へのセーブ移行) | [保存仕様](../specs/L1/io.package-file.md)・[作業領域](../specs/L2/io.workspace.md)・[描画仕様](../specs/L4/ui.render-cache.md) |
-| Phase.25 ステップ1〜3：共通配色・画面構成・操作部品の統一 | [実施内容と確認版](../history/roadmap.md#phase25-デザインと操作の統一ステップ13) | [デザイン基準](../../DESIGN.md)・[アプリの画面とメニュー](../specs/L4/ui.application-menu.md) |
-| Phase.25 ステップ4・5：配置・形状変更、ブラシ、閲覧時の選択表示の統一 | [実施内容と確認版](../history/roadmap.md#phase25-デザインと操作の統一ステップ45) | [デザイン基準](../../DESIGN.md#操作)・[名称範囲](../specs/L5/editor.text-settings.md#名称範囲)・[ブラシ](../specs/L5/editor.pen-brush.md#描き方の選択)・[閲覧専用](../specs/L4/ui.read-only.md#閲覧専用の表示) |
+| Phase.25：配色・画面構成・操作部品、配置・形状変更、ブラシ、閲覧時の選択表示を統一 | [開発履歴](../history/roadmap.md#phase25-デザインと操作の統一)・[計画と検証結果](../history/phase-25.md) | [デザイン基準](../../DESIGN.md)・[アプリの画面とメニュー](../specs/L4/ui.application-menu.md)・[名称範囲](../specs/L5/editor.text-settings.md#名称範囲)・[ブラシ](../specs/L5/editor.pen-brush.md#描き方の選択)・[閲覧専用](../specs/L4/ui.read-only.md#閲覧専用の表示) |
 
 ## 将来の検討項目（実施Phase未定）
 
