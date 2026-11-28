@@ -32,11 +32,8 @@ export interface RegionHost {
   selectedDirection(): DirectionMarker | undefined;
   setSelection(selection: RegionSelection): void;
   setTool(tool: Tool): void;
-  setEditingLabel(id: string | null): void;
   clearNameCells(): void;
   nameCells(): Set<CellKey>;
-  editingLabel(): string | null;
-  editingFacility(): string | null;
   selection(): RegionSelection;
   tool(): Tool;
   route(): RegionRoute;
@@ -64,17 +61,14 @@ export class RegionEditor {
     const doc = this.host.doc(), selection = this.host.selection(), nameCells = this.host.nameCells();
     const terrain = convertTerrain && selection?.kind === 'terrain' ? selection : undefined;
     if (convertTerrain && !terrain) return;
-    let existing: NameRange | undefined;
-    for (const label of doc.labels) if (!terrain && label.id === this.host.editingLabel()) existing = label;
-    if (!nameCells.size && existing) for (const value of existing.cells) nameCells.add(value);
     if (!terrain && !nameCells.size) throw new Error('まず名称の範囲を選択・ブラシ描画してください。');
     const cells = terrain ? [...terrain.cells] : [...nameCells];
-    const label = await editNameRange(this.host.dialog, 'map', doc.palettes.map, cells, doc.division, existing, terrain ? '地形を名称範囲に変換' : existing ? '名称範囲を更新' : '名称範囲を設定');
+    const label = await editNameRange(this.host.dialog, 'map', doc.palettes.map, cells, doc.division, undefined, terrain ? '地形を名称範囲に変換' : '名称範囲を設定');
     if (!label) return;
     const before = structuredClone(doc); label.label = nameRangeCenter(cells, doc.division, 'map');
     if (terrain) { doc.paint = { ...doc.paint }; for (const at of cells) { delete doc.paint[at]; delete doc.stairs[at]; } }
-    if (existing) doc.labels[doc.labels.indexOf(existing)] = label; else doc.labels.push(label);
-    this.host.clearNameCells(); this.host.setEditingLabel(null);
+    doc.labels.push(label);
+    this.host.clearNameCells();
     this.host.setSelection({ kind: 'label', id: label.id }); this.host.setTool('select'); this.host.commit(before);
   }
 

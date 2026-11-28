@@ -24,13 +24,17 @@ export function facilityCells(facility: Facility, n: number): CellKey[] {
 }
 /** 初期サイズの施設または駅を追加する。@param doc マップ @param x 基準列 @param y 基準行 @param kind 配置種類 @param mode 初期文字サイズのモード @returns 新施設 */
 export function addFacility(doc: Landscape, x: number, y: number, kind: Facility['kind'] = 'facility', mode: keyof typeof DEFAULT_FONT_SIZE = 'map'): Facility {
-  const n = doc.division;
+  const facility = initialFacility(doc.division, x, y, kind, mode);
+  const error = createPlacementCheck(doc, facility)(facility); if (error) throw new Error(error);
+  doc.facilities.push(facility); return facility;
+}
+/** 文書を変更せず新規配置する施設や駅を組み立てる。@param n 分割数 @param x 基準列 @param y 基準行 @param kind 置く種類 @param mode 文字サイズのモード @returns 新規配置候補 */
+export function initialFacility(n: Division, x: number, y: number, kind: Facility['kind'], mode: keyof typeof DEFAULT_FONT_SIZE = 'map'): Facility {
   const facility: Facility = { id: crypto.randomUUID(), kind, name: kind === 'station' ? '駅' : '施設', origin: point(x * n, y * n, n),
     cells: rectangle({ x: 0, y: 0 }, { x: n - 1, y: n - 1 }), appeared: false,
     label: point(x * n + Math.floor(n / 2), y * n + Math.floor(n / 2), n), fontSize: DEFAULT_FONT_SIZE[mode], entrances: [] };
   if (kind !== 'station') facility.entrances.push(defaultEntrance(facility, n));
-  const error = createPlacementCheck(doc, facility)(facility); if (error) throw new Error(error);
-  doc.facilities.push(facility); recenterFacility(facility, n); return facility;
+  recenterFacility(facility, n); return facility;
 }
 /** 施設名称を現在の形状の中央へ戻す。@param facility 施設 @param n 分割数 @returns なし */
 export function recenterFacility(facility: Facility, n: number): void { facility.label = center(facilityCells(facility, n), n); refreshEntrances(facility, n); }

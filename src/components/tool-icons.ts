@@ -10,7 +10,7 @@ const icons: Record<string, string> = {
   direction: 'arrow-move-up', 'track-point': 'track', track: 'track', 'track-double': 'track', stairs: 'baseline-density-small', facility: 'building', station: 'train',
   dig: 'squares', fill: 'squares-selected', ladder: 'ladder', 'level-stairs': 'stairs', site: 'box-margin', 'floor-wood': 'background', 'floor-tatami': 'layout-grid', 'floor-earth': 'grain', 'floor-stone': 'grid-4x4', walkable: 'walk',
   wall: 'wall', fence: 'fence', door: 'door', window: 'window',
-  name: 'square-dashed', 'name-brush': 'brush', 'name-make': 'tag', 'name-clear': 'square-dashed-x', 'make-name': 'tag', 'clear-range': 'square-dashed-x', 'plan-make-name': 'tag', 'plan-clear-range': 'square-dashed-x',
+  'name-place': 'tag',
 };
 /** パレットのボタンを名称付きのTablerアイコンへ置き換える。@param なし @returns なし */
 export function decorateTools(): void {

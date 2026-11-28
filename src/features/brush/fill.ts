@@ -1,7 +1,7 @@
 import { hasTrackCell } from '../track/geometry.ts';
 import type { TrackSurface } from '../track/model.ts';
 import type { Cell, CellKey, Paint, Track } from '../../models/map.ts';
-import { cell, key } from '../../utils/grid.ts';
+import { key } from '../../utils/grid.ts';
 
 /** 同一ブラシの境界で閉じた内側を走査線で列挙する。端へ抜ける場合は変更しない。@param start 内側のセル @param cols 分割列数 @param rows 分割行数 @param boundary 境界判定 @returns 塗るセル、未閉塞ならnull */
 export function enclosedFill(start: Cell, cols: number, rows: number, boundary: (at: CellKey) => boolean): CellKey[] | null {
@@ -27,9 +27,6 @@ export function fillBoundary(tool: string, view: { paint: Partial<Record<CellKey
   function matches(at: CellKey): boolean { if (cells) return cells.has(at); if (tool.startsWith('floor-')) return view.floors?.[at] === tool.slice(6); if (tool === 'track' || tool === 'track-double') return view.tracks[at]?.kind === (tool === 'track' ? 'single' : 'double'); return view.paint[at] === tool; }
   return matches;
 }
-/** 内側のセルを相対形状にまとめて追加する。@param original 元形状 @param origin 原点 @param values 内側セル @returns 重複のない相対形状 */
-export function filledShape(original: CellKey[], origin: Cell, values: CellKey[]): CellKey[] { const result = new Set(original); for (const value of values) { const p = cell(value); result.add(key(p.x - origin.x, p.y - origin.y)); } return [...result]; }
-
 /** 空白の塗りつぶしで既存の地形・軌道・施設・名称範囲を境界として扱う。@param view 地形と軌道 @param occupied 施設や名称範囲などの占有セル @returns 境界判定 */
 export function blankFillBoundary(view: Partial<TrackSurface> & { paint: Partial<Record<CellKey, Paint>>; tracks: Partial<Record<CellKey, Track>> }, occupied: ReadonlySet<CellKey>): (at: CellKey) => boolean {
   /** 既存の内容があるか調べる。@param at セル @returns 塗り広げないセルか */

@@ -76,7 +76,7 @@ export interface MapDocument extends MapDrawing {
 export interface Cell { x: number; y: number }
 export interface Bounds { x: number; y: number; width: number; height: number }
 export type Edge = 'left' | 'right' | 'top' | 'bottom';
-export type Tool = 'tunnel' | 'route' | 'select' | Paint | 'erase' | 'facility' | 'station' | 'track' | 'track-double' | 'track-erase' | 'track-point' | 'direction' | 'stairs' | 'stairs-erase' | 'name' | 'name-brush';
+export type Tool = 'tunnel' | 'route' | 'select' | Paint | 'erase' | 'facility' | 'station' | 'track' | 'track-double' | 'track-erase' | 'track-point' | 'direction' | 'stairs' | 'stairs-erase' | 'name' | 'name-brush' | 'name-place';
 export const TRACK_COLOR = '#e5b93f';
 export const STATION_COLOR = '#ffc000';
 export const PAINTS: Record<Paint, { name: string; color: string }> = {

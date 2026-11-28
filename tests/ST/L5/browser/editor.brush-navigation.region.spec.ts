@@ -17,8 +17,13 @@ async function brushWorkflow({ page }: { page: Page }): Promise<void> {
   expect(painted.paint['8,8']).toBe('water'); expect(painted.paint['9,9']).toBe('water'); expect(painted.paint['10,10']).toBeUndefined();
   expect(painted.paint['12,12']).toBe('water'); expect(painted.paint['13,12']).toBeUndefined(); expect(painted.paint['17,16']).toBe('water');
   await slider.fill('2'); await chooseErase(page, 'terrain'); await clickCell(page, 4, 4);
-  await page.getByRole('button', { name: 'ブラシで範囲選択', exact: true }).click(); await clickCell(page, 20, 20); await slider.fill('1'); await clickCell(page, 24, 24);
-  await page.getByRole('button', { name: '範囲に名称を設定', exact: true }).click(); await page.getByRole('dialog').locator('input[name=name]').fill('範囲'); await confirm(page);
+  await page.getByRole('button', { name: '名称範囲を置く', exact: true }).click(); await clickCell(page, 20, 20);
+  await page.getByRole('dialog').locator('input[name=name]').fill('範囲'); await confirm(page);
+  await page.getByRole('button', { name: '形状を変更', exact: true }).click();
+  const palette = page.getByRole('group', { name: '形状変更パレット' });
+  await palette.getByRole('button', { name: '消しゴム', exact: true }).click(); await slider.fill('4'); await clickCell(page, 21, 21);
+  await palette.getByRole('button', { name: 'フリー', exact: true }).click(); await slider.fill('2'); await clickCell(page, 20, 20); await slider.fill('1'); await clickCell(page, 24, 24);
+  await page.getByRole('button', { name: '形状を確定', exact: true }).click();
   const edited = await saved(page); expect(Object.keys(edited.paint)).toHaveLength(33); expect(edited.paint['4,4']).toBeUndefined(); expect(edited.paint['6,4']).toBe('water');
   expect(edited.labels[0].cells.sort()).toEqual(['20,20', '20,21', '21,20', '21,21', '24,24']);
   await page.getByRole('button', { name: '水域', exact: true }).click(); await slider.focus(); await slider.press('End'); await expect(slider).toHaveValue('8');

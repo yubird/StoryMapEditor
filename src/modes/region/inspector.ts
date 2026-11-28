@@ -15,9 +15,7 @@ export function renderRegionInspector(host: RegionHost, info: HTMLElement, actio
     if (route.path.length) host.actionButton(actions, 'route-waypoint', route.addingWaypoint ? '経由地を選択中' : '経由地を追加', route.busy || route.addingWaypoint || route.stops.length >= 12);
     host.actionButton(actions, 'route-clear', 'ルート探索を解除'); return;
   }
-  if (host.editingFacility()) { inspectorSelection(info, '施設', object?.name, object?.subtitle); host.actionButton(actions, 'finish-shape', '形状編集を終了'); }
-  else if (host.editingLabel() && (tool === 'name' || tool === 'name-brush')) { inspectorSelection(info, '名称範囲', object?.name, object?.subtitle); host.actionButton(actions, 'finish-range', '範囲編集を終了'); }
-  else if (selection?.kind === 'terrain') { inspectorSelection(info, PAINTS[selection.paint].name, undefined, undefined, formatShapeMeasurements(selection.cells, doc.division, doc.cellMeters)); host.actionButton(actions, 'terrain-to-name', '名称範囲に変換'); host.actionButton(actions, 'delete', '地形を削除'); }
+  if (selection?.kind === 'terrain') { inspectorSelection(info, PAINTS[selection.paint].name, undefined, undefined, formatShapeMeasurements(selection.cells, doc.division, doc.cellMeters)); host.actionButton(actions, 'terrain-to-name', '名称範囲に変換'); host.actionButton(actions, 'delete', '地形を削除'); }
   else if (selection?.kind === 'multiple') { info.textContent = `${selection.ids.length}件を選択`; host.actionButton(actions, 'bulk-font', '文字サイズを統一'); host.actionButton(actions, 'delete', '選択した対象を削除'); }
   else if (selection?.kind === 'all') { info.textContent = '編集領域内をすべて選択'; host.actionButton(actions, 'delete', '選択した対象を削除'); }
   else if (selection?.kind === 'line') { info.textContent = lineSelectionText(selection); host.actionButton(actions, 'delete', '選択行・列を削除'); }
@@ -32,7 +30,7 @@ export function renderRegionInspector(host: RegionHost, info: HTMLElement, actio
       host.actionButton(actions, 'entrance-settings', '出入り口の設定');
       host.actionButton(actions, 'delete', object.kind === 'station' ? '駅を削除' : '施設を削除');
     } else {
-      host.actionButton(actions, 'edit-range', '名称範囲を編集');
+      host.actionButton(actions, 'edit-range', '形状を変更');
       host.actionButton(actions, 'object-name', '表示を設定');
       host.actionButton(actions, 'palette-select', '色を選択');
       host.actionButton(actions, 'delete', '名称範囲を削除');

@@ -31,6 +31,12 @@ export class ToolTooltip {
     const icon = button.querySelector('svg')?.cloneNode(true); if (icon) { const preview = document.createElement('span'); preview.className = 'tool-tooltip-icon'; preview.append(icon); const badge = button.querySelector('.tool-badge')?.cloneNode(true); if (badge) preview.append(badge); row.append(preview); }
     const name = document.createElement('strong'); name.textContent = button.dataset.tooltip ?? button.getAttribute('aria-label'); row.append(name);
     this.bubble.replaceChildren(row);
+    if (button.hasAttribute('data-brush-menu')) {
+      const hint = document.createElement('span');
+      hint.className = 'ui-text-muted';
+      hint.textContent = '長押しまたは ↓ で描き方を選択';
+      this.bubble.append(hint);
+    }
     this.bubble.setAttribute('aria-hidden', 'false'); button.setAttribute('aria-describedby', this.bubble.id);
     this.bubble.classList.add('visible');
     const rect = button.getBoundingClientRect(), width = this.bubble.offsetWidth, height = this.bubble.offsetHeight;
@@ -50,7 +56,7 @@ export class ToolTooltip {
   private leave(event: Event): void { if (event.currentTarget === this.owner) this.hide(); }
 
   /** 表示をフェードアウトし、参照先を解除する。@param なし @returns なし */
-  private hide(): void {
+  hide(): void {
     this.owner?.removeAttribute('aria-describedby'); this.owner = null;
     this.bubble.setAttribute('aria-hidden', 'true'); this.bubble.classList.remove('visible');
   }

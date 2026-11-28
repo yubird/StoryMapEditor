@@ -84,13 +84,24 @@ test('二層以上を巻き込む撤去を禁止・上から削除・一層は�
 /** 床なしの名称・重なる範囲・全階の独立・改名移動を確認する。@param fixture 画面 @returns 完了 */
 async function labelsEverywhere({ page }: { page: Page }): Promise<void> {
   await open(page, documentWithPlan(false));
-  await page.getByRole('button', { name: '四角形で範囲選択', exact: true }).click(); await drag(page, [3, 3], [5, 5]); await page.getByRole('button', { name: 'ブラシで範囲選択', exact: true }).click(); await clickCell(page, 6, 5); await page.getByRole('button', { name: '範囲に名称を設定', exact: true }).click(); await page.getByLabel('名称', { exact: true }).fill('地上注釈'); await page.getByRole('dialog').getByRole('button', { name: '確定' }).click(); const initial = await saved(page); expect(initial.facilities[0].floorplan!.labels![0].cells).toContain('24,20'); expect(initial.facilities[0].floorplan!.floors).toEqual({});
-  await page.getByRole('button', { name: '名称範囲を編集', exact: true }).click(); await page.getByRole('button', { name: 'ブラシで範囲選択', exact: true }).click(); await clickCell(page, 7, 5); await page.getByRole('button', { name: '範囲に名称を設定', exact: true }).click(); await page.getByRole('dialog').getByRole('button', { name: '確定' }).click(); expect((await saved(page)).facilities[0].floorplan!.labels).toHaveLength(1);
+  await placeName(page, 3, 3, '地上注釈'); await drag(page, [4, 4], [5.125, 5.125]);
+  await page.getByRole('button', { name: '形状を変更', exact: true }).click(); await clickCell(page, 6, 5); await page.getByRole('button', { name: '形状を確定', exact: true }).click();
+  const initial = await saved(page); expect(initial.facilities[0].floorplan!.labels![0].cells).toContain('24,20'); expect(initial.facilities[0].floorplan!.floors).toEqual({});
+  await page.getByRole('button', { name: '形状を変更', exact: true }).click(); await clickCell(page, 7, 5); await page.getByRole('button', { name: '形状を確定', exact: true }).click(); const expanded = (await saved(page)).facilities[0].floorplan!.labels!; expect(expanded).toHaveLength(1); expect(expanded[0].cells).toContain('28,20');
   await page.getByRole('button', { name: '板張り', exact: true }).click(); await clickCell(page, 8, 5); await page.getByRole('button',{name:'壁を描く',exact:true}).click();await drag(page,[8,5],[8,6]);await page.getByRole('button', { name: '梯子を置く', exact: true }).click(); await page.getByRole('button', { name: '上層へ', exact: true }).click(); await drag(page,[8,5],[9,5]); await page.getByRole('button', { name: '設置を確定' }).click(); await switchFloor(page, '2階');
-  await page.getByRole('button', { name: '四角形で範囲選択', exact: true }).click(); await drag(page, [3, 3], [5, 5]); await page.getByRole('button', { name: '範囲に名称を設定', exact: true }).click(); await page.getByLabel('名称', { exact: true }).fill('上層注釈'); await page.getByRole('dialog').getByRole('button', { name: '確定' }).click();
+  await placeName(page, 3, 3, '上層注釈'); await drag(page, [4, 4], [5.125, 5.125]);
   await page.getByRole('button', { name: '表示を設定', exact: true }).click(); await page.getByLabel('フォントサイズ（4〜72）', { exact: true }).fill('24'); await page.getByRole('dialog').getByRole('button', { name: '確定' }).click(); await clickCell(page,4,4); await page.keyboard.down('Meta'); await drag(page, [4.25, 4.25], [5.25, 4.25]); await page.keyboard.up('Meta'); const doc = await saved(page); expect(doc.facilities[0].floorplan!.upperFloors![0].labels![0].fontSize).toBe(24); expect(doc.facilities[0].floorplan!.labels![0].name).toBe('地上注釈'); await page.screenshot({ path: 'test-results/phase5-names.png' }); await open(page, doc); await switchFloor(page, '2階'); expect(await saved(page)).toEqual(doc);
 }
 test('床なし間取りで名称範囲・ブラシ併用更新・上層独立・フォント・保存', labelsEverywhere);
+
+/** 現在の階へ名称範囲を置く。@param page 画面 @param x 列 @param y 行 @param name 名称 @returns 完了 */
+async function placeName(page: Page, x: number, y: number, name: string): Promise<void> {
+  await page.getByRole('button', { name: '名称範囲を置く', exact: true }).click();
+  await clickCell(page, x, y);
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('名称', { exact: true }).fill(name);
+  await dialog.getByRole('button', { name: '確定', exact: true }).click();
+}
 
 /** 上層建築・部屋解除時の名称保持と地下の床なし名称を確認する。@param fixture 画面 @returns 完了 */
 async function upperRoomsAndBasementNames({ page }: { page: Page }): Promise<void> {
@@ -98,9 +109,9 @@ async function upperRoomsAndBasementNames({ page }: { page: Page }): Promise<voi
   await expect(page.locator('#floor-levels wa-dropdown-item')).toHaveText(['2階', '1階', '地下1階']);
   await page.getByRole('button', { name: '壁を描く', exact: true }).click(); for (const [a, b] of [[[3, 3], [6, 3]], [[6, 3], [6, 6]], [[6, 6], [3, 6]], [[3, 6], [3, 3]]] as Array<[[number, number], [number, number]]>) await drag(page, a, b);
   await page.getByRole('button', { name: '窓を置く', exact: true }).click(); await drag(page, [3.5, 3], [4.5, 3]); await page.locator('#plan-tools').getByRole('button', { name: '部屋を設定', exact: true }).click(); await clickCell(page, 4, 4); await page.getByRole('button',{name:'部屋として登録',exact:true}).click(); await page.getByLabel('部屋名', { exact: true }).fill('上階の部屋'); await page.getByRole('dialog').getByRole('button', { name: '確定' }).click(); await expect(page.locator('#selection-info')).toContainText('9㎡'); await expect(page.locator('#selection-info')).toContainText('江戸間'); await expect(page.locator('#selection-info')).toContainText('京間');
-  await page.getByRole('button', { name: '四角形で範囲選択', exact: true }).click(); await drag(page, [3, 3], [5, 5]); await page.getByRole('button', { name: '範囲に名称を設定', exact: true }).click(); await page.getByLabel('名称', { exact: true }).fill('残す注釈'); await page.getByRole('dialog').getByRole('button', { name: '確定' }).click();
+  await placeName(page, 3, 3, '残す注釈'); await drag(page, [4, 4], [5.125, 5.125]);
   await page.getByRole('button', { name: '選択', exact: true }).click(); await drag(page, [6, 4], [6, 4]); await page.getByRole('button', { name: '壁を削除', exact: true }).click(); await expect(page.getByRole('dialog')).toContainText('部屋の設定を解除'); await page.getByRole('dialog').getByRole('button', { name: '設定を解除して続ける', exact: true }).click(); const edited = await saved(page); expect(edited.facilities[0].floorplan!.upperFloors![0].rooms).toEqual([]); expect(edited.facilities[0].floorplan!.upperFloors![0].labels).toHaveLength(1); expect(edited.facilities[0].floorplan!.upperFloors![0].fixtures).toHaveLength(1);
-  await switchFloor(page, '地下1階'); await page.getByRole('button', { name: 'ブラシで範囲選択', exact: true }).click(); await clickCell(page, 10, 5); await page.getByRole('button', { name: '範囲に名称を設定', exact: true }).click(); await page.getByLabel('名称', { exact: true }).fill('地下注釈'); await page.getByRole('dialog').getByRole('button', { name: '確定' }).click(); const named = await saved(page); expect(named.facilities[0].floorplan!.basement!.labels![0].name).toBe('地下注釈'); expect(named.facilities[0].floorplan!.basement!.floors).toEqual({}); await open(page, named); await switchFloor(page, '地下1階'); expect(await saved(page)).toEqual(named);
+  await switchFloor(page, '地下1階'); await placeName(page, 10, 5, '地下注釈'); const named = await saved(page); expect(named.facilities[0].floorplan!.basement!.labels![0].name).toBe('地下注釈'); expect(named.facilities[0].floorplan!.basement!.floors).toEqual({}); await open(page, named); await switchFloor(page, '地下1階'); expect(await saved(page)).toEqual(named);
 }
 test('上層の窓・床なし部屋の面積・壁削除の確認解除と注釈保持・地下名称', upperRoomsAndBasementNames);
 

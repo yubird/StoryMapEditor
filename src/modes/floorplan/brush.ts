@@ -1,19 +1,17 @@
 import { eraseTrackCell } from '../../features/track/geometry.ts';
 import { pillarCells } from '../../features/floorplan/pillars.ts';
-import { objectOverlapsWall } from '../../features/placed-assets/object-wall-snap.ts';
 import { floorplanFill } from '../../features/brush/fill.ts';
 import { editSnapshot } from '../../features/history/edit-snapshot.ts';
-import { enclosedFill, fillBoundary, filledShape } from '../../features/brush/fill.ts';
+import { enclosedFill, fillBoundary } from '../../features/brush/fill.ts';
 import { floorplanSite, invalidateFloorplanBrush } from '../../features/floorplan/render-cache.ts';
-import { applyNameRangeCells, updateNameRangeCells } from '../../features/labels/editor.ts';
-import { normalizeObject, type PlanObject } from '../../features/placed-assets/objects.ts';
+import { updateNameRangeCells } from '../../features/labels/editor.ts';
+import { type PlanObject } from '../../features/placed-assets/objects.ts';
 import { supportsWalkable, addWalkable } from '../../features/floorplan/walkability.ts';
 import { floorConnections, syncUpperSites } from '../../features/floorplan/floors.ts';
 import { initialExcavation, validateLevels } from '../../features/floorplan/levels.ts';
 import type { EraseTarget } from '../../components/eraser-controls.ts';
 import { eraseEnvironment, isEnvironmentTool, paintEnvironment } from '../../features/brush/environment.ts';
-import { eraseTrackPoint, stationsError, placementError } from '../../features/brush/tracks.ts';
-import { facilityCells, recenterFacility } from '../../features/map/document.ts';
+import { eraseTrackPoint, stationsError } from '../../features/brush/tracks.ts';
 import { landscape } from '../../features/floorplan/environment.ts';
 import { detectRoom, roomMatches } from '../../features/floorplan/rooms.ts';
 import { eraseWallsInCells } from '../../features/floorplan/erase.ts';
@@ -27,9 +25,6 @@ interface BrushContext {
   readonly activeId: string | null;
   readonly brushSize: number;
   readonly editingFloor: FloorplanEditor['editingFloor'];
-  readonly editingLabel: string | null;
-  readonly editingObject: string | null;
-  readonly editingStation: string | null;
   readonly eraseTargets: ReadonlySet<EraseTarget>;
   readonly floorEditCells: Set<CellKey>;
   readonly gesture: FloorplanEditor['gesture'];
@@ -43,42 +38,45 @@ interface BrushContext {
   commit(before: MapDocument): void;
   refresh(): void;
   notify(message: string, error?: boolean): void;
-  objectById(id: string): PlanObject | undefined;
   objectAt(at: Cell): PlanObject | undefined;
-  stationById(id: string): Facility;
-  objectPlacementIssue(plan: Floorplan, item: PlanObject): string | null;
   floorAllowedAt(at: Cell): boolean;
+}
+
+/** 通行可能域と床材を一括で設定できるか調べる。@param view ブラシの編集状態 @param cells 対象セル @returns 拒否理由 */
+export function floorBrushIssue(view: Pick<BrushContext, 'tool' | 'editingFloor' | 'plan' | 'floorAllowedAt'>, cells: CellKey[]): string | undefined {
+  const plan = view.plan();
+  if (!plan || view.editingFloor) return;
+  if (view.tool === 'walkable') {
+    const site = floorplanSite(plan);
+    for (const value of cells) if (!site.has(value) || !supportsWalkable(plan, value)) return '通行可能域を設定できない下地が含まれています。';
+  } else if (view.tool.startsWith('floor-')) {
+    const site = floorplanSite(plan);
+    for (const value of cells) if (!site.has(value) || plan.floors[value] === 'hole' || !view.floorAllowedAt(cell(value))) return '床材を塗れない敷地外・穴・階層接続が含まれています。';
+  }
 }
 
 /** 同じブラシで閉じた範囲を一括で塗り、全体を一つの履歴にする。@param view 間取りのブラシ状態 @param at 内側の分割セル @param preset ペンから渡す確定セル集合 @returns なし */
 export function fillFloorplanBrush(view: BrushContext, at: Cell, preset?: CellKey[]): void {
   const plan = view.plan(); if (!plan) return; const before = editSnapshot(view.document(), view.activeId!), oldNames = new Set(view.nameCells);
   try {
-    const object = view.editingObject ? view.objectById(view.editingObject) : undefined, station = view.editingStation ? view.stationById(view.editingStation) : undefined;
     let source: Set<CellKey> | undefined;
-    if (object) { const origin = position(object.origin, plan.division); source = new Set(); for (const value of object.cells) { const p = cell(value); source.add(key(p.x + Math.floor(origin.x), p.y + Math.floor(origin.y))); } }
-    else if (station) source = new Set(facilityCells(station, plan.division));
-    else if (view.tool === 'site') source = new Set(plan.site);
+    if (view.tool === 'site') source = new Set(plan.site);
     else if (view.tool === 'walkable') source = new Set(plan.walkable);
-    else if (view.tool === 'name-brush') { if (view.editingLabel && !view.nameCells.size) for (const label of plan.labels ?? []) if (label.id === view.editingLabel) view.nameCells = new Set(label.cells); source = view.nameCells; }
+    else if (view.tool === 'name-brush') source = view.nameCells;
     const cells = preset ?? (view.tool === 'walkable' ? detectRoom(plan, at, false)?.cells ?? enclosedFill(at, plan.cols * plan.division, plan.rows * plan.division, fillBoundary(view.tool, plan, source)) : !source && (view.tool.startsWith('floor-') || isEnvironmentTool(view.tool)) ? floorplanFill(plan, at, view.tool) : enclosedFill(at, plan.cols * plan.division, plan.rows * plan.division, fillBoundary(view.tool, plan, source)));
     if (!cells) throw new Error('選択位置に閉じた範囲がありません。'); if (!cells.length) return;
-    if (object || station) {
-      const item = object ?? station!, origin = position(item.origin, plan.division), gridOrigin = object ? { x: Math.floor(origin.x), y: Math.floor(origin.y) } : origin, candidate = { ...item, cells: filledShape(item.cells, gridOrigin, cells) };
-      const issue = object ? view.objectPlacementIssue(plan, candidate as PlanObject) ?? (objectOverlapsWall(plan, candidate as PlanObject) ? '壁・塀と重なるため配置できません。' : null) : placementError(landscape(plan), candidate as Facility); if (issue) throw new Error(issue);
-      item.cells = candidate.cells; if (object) normalizeObject(object, plan.division); else recenterFacility(station!, plan.division);
-    } else if (view.tool === 'name-brush') {
-      updateNameRangeCells(view.nameCells, cells, false);
-      if (view.editingLabel) for (const label of plan.labels ?? []) if (label.id === view.editingLabel) applyNameRangeCells(label, view.nameCells, plan.division, 'floorplan');
-    } else if (view.tool === 'site') { const site = new Set(plan.site); for (const value of cells) site.add(value); plan.site = [...site]; }
-    else if (view.tool === 'walkable') { const walkable = new Set(plan.walkable), site = new Set(plan.site); for (const value of cells) { if (!site.has(value) || !supportsWalkable(plan, value)) throw new Error('通行可能域を設定できない下地が含まれています。'); walkable.add(value); } plan.walkable = [...walkable]; }
+    const brushIssue = floorBrushIssue(view, cells);
+    if (brushIssue) throw new Error(brushIssue);
+    if (view.tool === 'name-brush') updateNameRangeCells(view.nameCells, cells, false);
+    else if (view.tool === 'site') { const site = new Set(plan.site); for (const value of cells) site.add(value); plan.site = [...site]; }
+    else if (view.tool === 'walkable') plan.walkable = [...new Set([...plan.walkable, ...cells])];
     else if (view.editingFloor) {
       const selected = new Set(view.editingFloor.cells), site = new Set(plan.site);
       for (const value of cells) if (site.has(value) && view.floorAllowedAt(cell(value)) && (plan.floors[value] === undefined || selected.has(value))) { plan.floors[value] = view.editingFloor.material; selected.add(value); view.floorEditCells.add(value); }
       view.editingFloor.cells = [...selected]; view.selection = view.editingFloor;
     }
     else if (view.tool.startsWith('floor-')) {
-      const site = new Set(plan.site); for (const value of cells) { if (!site.has(value) || plan.floors[value] === 'hole' || !view.floorAllowedAt(cell(value))) throw new Error('床材を塗れない敷地外・穴・階層接続が含まれています。'); plan.floors[value] = view.tool.slice(6) as FloorMaterial; }
+      for (const value of cells) plan.floors[value] = view.tool.slice(6) as FloorMaterial;
     } else if (isEnvironmentTool(view.tool)) for (const value of cells) paintEnvironment(plan, value, view.tool);
     if (view.tool === 'road' || view.tool === 'street') addWalkable(plan, cells);
     else if (view.tool === 'site') addWalkable(plan, cells.filter(/** 敷地内の道路を選ぶ。@param at セル @returns 道路か */ at => plan.paint[at] === 'road' || plan.paint[at] === 'street'));

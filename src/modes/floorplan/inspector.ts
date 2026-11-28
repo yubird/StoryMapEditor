@@ -11,7 +11,6 @@ import { MAX_FLOOR, floorNumber } from '../../features/floorplan/floors.ts';
 import { formatRoomArea } from '../../features/floorplan/room-area.ts';
 import { canPlaceConnection } from '../../features/floorplan/levels.ts';
 import type { LevelConnection } from '../../features/floorplan/model.ts';
-import { isEnvironmentTool } from '../../features/brush/environment.ts';
 import type { CellKey } from '../../models/map.ts';
 import { fixtureOffsets, wallLength } from '../../features/floorplan/document.ts';
 import { FLOOR_MATERIALS, type Floorplan, type PlanFixture } from '../../features/floorplan/model.ts';
@@ -35,10 +34,6 @@ interface InspectorState {
   roomRegionPreview: FloorplanEditor['roomRegionPreview'];
   roomDraftId: string | null;
   editingFloor: FloorplanEditor['editingFloor'];
-  editingLabel: string | null;
-  editingObject: string | null;
-  editingStation: string | null;
-  hasFloor: boolean;
   hasFixturePresets(): unknown;
   selected(): ReturnType<FloorplanEditor['selected']>;
   selectedBuilding(): PlanBuilding | undefined;
@@ -59,17 +54,11 @@ function actionButton(parent: HTMLElement, action: string, label: string): void 
 
 /** 右ペインとツールの状態を更新する。@param view 間取りの表示状態と操作 @returns なし */
 export function renderFloorplanInspector(view: InspectorState): void {
-  const { plan, hasFloor } = view;
+  const { plan } = view;
   element('#map-canvas').style.cursor = view.choosingRoomAxis ? 'default' : '';
   const actions = element('#selection-actions'), info = element('#selection-info'); actions.replaceChildren();
   for (const button of document.querySelectorAll<HTMLElement>('[data-plan-tool]')) button.classList.toggle('active', (button.dataset.planTool === view.tool || !!button.closest('#plan-tools') && (view.tool === 'pillar' && button.dataset.planTool === 'wall' || view.tool === 'structure' && button.dataset.planTool === 'select')));
   const underground = plan.level === '地下1階', upper = floorNumber(plan) > 1;
-  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-plan-tool]')) {
-    const tool = button.dataset.planTool!;
-    if (tool === 'level-stairs' || tool === 'ladder') button.disabled = !hasFloor;
-    button.hidden = upper ? ['landscape', 'site', 'fence', 'station', 'track', 'tunnel', 'dig', 'fill', 'stairs'].includes(tool) || isEnvironmentTool(tool) && tool !== 'erase' : underground ? ['landscape', 'site', 'fence', 'window', 'station', 'track', 'tunnel', 'level-stairs', 'ladder', 'stairs'].includes(tool) || isEnvironmentTool(tool) && tool !== 'erase' : tool === 'dig' || tool === 'fill';
-  }
-  for (const section of document.querySelectorAll<HTMLElement>('#plan-tools .section')) { let visible = false; for (const button of section.querySelectorAll<HTMLButtonElement>('button, wa-button')) if (!button.hidden) visible = true; section.hidden = !visible; }
   if(view.buildingReview){view.buildingReviewControls(actions,info);return;}
   if (view.tool === 'level-stairs' || view.tool === 'ladder' || view.connectionPreview) {
     const block = document.createElement('section'); block.className = 'connection-targets'; block.setAttribute('aria-labelledby', 'connection-target-heading');
@@ -115,9 +104,7 @@ export function renderFloorplanInspector(view: InspectorState): void {
     if (view.roomRegionPreview?.length) actionButton(actions, 'plan-room-save', view.roomDraftId ? '部屋の構成を確定' : '部屋として登録');
     actionButton(actions, 'plan-room-cancel', '部屋の範囲選択を取消'); info.style.whiteSpace = 'pre-line'; return;
   }
-  if (view.editingObject && object && 'color' in object) { inspectorSelection(info, OBJECT_NAMES[object.kind], object.name, undefined, formatShapeMeasurements(object.cells, plan.division, 1)); actionButton(actions, 'plan-object-finish', '形状編集を終了'); return; }
   if (view.editingFloor) { inspectorSelection(info, FLOOR_MATERIALS[view.editingFloor.material].name, undefined, undefined, formatRoomArea(view.editingFloor.cells.length, plan.division)); actionButton(actions, 'plan-floor-finish', '形状編集を終了'); return; }
-  if (view.editingLabel && (view.tool === 'name' || view.tool === 'name-brush')) { inspectorSelection(info, '名称範囲'); actionButton(actions, 'plan-finish-range', '範囲編集を終了'); return; }
   if (view.selection?.kind === 'pillar') { const pillar = plan.pillars?.find(view.matchesSelection); if (pillar) { inspectorSelection(info, '柱', undefined, undefined, `${pillar.width / plan.division}m × ${pillar.height / plan.division}m`); actionButton(actions, 'plan-delete', '柱を削除'); info.style.whiteSpace = 'pre-line'; return; } }
   if (view.selection?.kind === 'floor') { inspectorSelection(info, FLOOR_MATERIALS[view.selection.material].name, undefined, undefined, formatRoomArea(view.selection.cells.length, plan.division)); actionButton(actions, 'plan-floor-shape', '形状を変更'); actionButton(actions, 'plan-delete', '選択した床材を削除'); }
   else if (view.selection?.kind === 'terrain') { inspectorSelection(info, PAINTS[view.selection.paint].name, undefined, undefined, formatShapeMeasurements(view.selection.cells, plan.division, 1)); actionButton(actions, 'plan-terrain-to-name', '名称範囲に変換'); actionButton(actions, 'plan-delete', '地形を削除'); }
@@ -144,11 +131,11 @@ export function renderFloorplanInspector(view: InspectorState): void {
     inspectorSelection(info, '駅', object.name, object.subtitle, formatShapeMeasurements(object.cells, plan.division, 1, true));
     actionButton(actions, 'plan-station-name', '表示を設定');
     actionButton(actions, 'palette-select', '色を選択');
-    actionButton(actions, view.editingStation ? 'plan-station-finish' : 'plan-station-shape', view.editingStation ? '形状編集を終了' : '形状を変更');
+    actionButton(actions, 'plan-station-shape', '形状を変更');
     actionButton(actions, 'plan-delete', '駅を削除');
   } else if (object && view.selection?.kind === 'label' && 'cells' in object) {
     inspectorSelection(info, '名称範囲', object.name, object.subtitle, formatShapeMeasurements(object.cells, plan.division, 1));
-    actionButton(actions, 'plan-edit-range', '名称範囲を編集');
+    actionButton(actions, 'plan-edit-range', '形状を変更');
     actionButton(actions, 'plan-label-name', '表示を設定');
     actionButton(actions, 'palette-select', '色を選択');
     actionButton(actions, 'plan-delete', '名称範囲を削除');

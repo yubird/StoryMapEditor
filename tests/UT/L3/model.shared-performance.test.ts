@@ -6,7 +6,7 @@ import { editSnapshot } from '../../../src/features/history/edit-snapshot.ts';
 import { History } from '../../../src/features/history/history.ts';
 import { shapeAt } from '../../../src/features/canvas/shape-index.ts';
 import { point } from '../../../src/utils/grid.ts';
-import { shapeStroke } from '../../../src/features/brush/shape.ts';
+import { ShapeDraft } from '../../../src/features/brush/shape-draft.ts';
 /** 両モードの履歴で無関係なデータを共有し、変更・復元を独立させる。@param なし @returns なし */
 function snapshots(): void {
   const doc = createDocument(), a = addFacility(doc, 2, 2), b = addFacility(doc, 5, 5); a.floorplan = createFloorplan(doc, a, false); b.floorplan = createFloorplan(doc, b, false);
@@ -25,7 +25,16 @@ function indexes(): void {
   const label: {cells: `${number},${number}`[]} = { cells: ['-1,-1'] }; assert.equal(shapeAt([label], { x: -.1, y: -.1 }, 4), label);
 }
 /** 同じ形状を塗り直す場合は後続キャッシュを無効化しない。@param なし @returns なし */
-function noChange(): void { const cells: `${number},${number}`[] = ['0,0']; assert.equal(shapeStroke(cells, { x: 0, y: 0 }, { x: 0, y: 0 }, 4, 1, false, 16, 16), cells); assert.equal(shapeStroke(cells, { x: 0, y: 0 }, { x: 0, y: 0 }, 4, 1, true, 16, 16), cells); }
+function noChange(): void {
+  const draft = new ShapeDraft(['0,0'], { x: 0, y: 0 });
+  const cells = draft.outlineCells();
+  draft.begin();
+  draft.apply(['0,0']);
+  draft.end();
+  assert.equal(draft.changed(), false);
+  assert.equal(draft.canReplay('undo'), false);
+  assert.equal(draft.outlineCells(), cells);
+}
 test('共通のモード別スナップショットと履歴復元', snapshots);
 test('共通のブロック形状検索と編集後の更新', indexes);
 test('形状ブラシの無変更操作は元配列を保持', noChange);

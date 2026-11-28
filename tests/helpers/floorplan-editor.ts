@@ -60,7 +60,7 @@ export async function begin(page: Page): Promise<void> {
   await enterRegionFromWorld(page);
   await selectChoice(page.locator('#north'), 'right');
   await page.getByRole('button', { name: '街道', exact: true }).click(); await clickCell(page, 8, 12);
-  await page.getByRole('button', { name: '施設', exact: true }).click(); await clickCell(page, 8, 8);
+  await page.getByRole('button', { name: '施設', exact: true }).click(); await clickCell(page, 8, 8); await confirm(page);
   await page.locator('#map-canvas').click({ position: { x: 32 + 10 * 8, y: 32 + 10 * 8 }, button: 'right' });
   await page.locator('#context').getByRole('button', { name: '間取りを編集', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: '履歴を破棄して切り替える', exact: true }).click();

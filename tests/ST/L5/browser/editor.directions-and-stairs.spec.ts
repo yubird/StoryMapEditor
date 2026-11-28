@@ -52,7 +52,7 @@ async function directionWorkflow({ page }: { page: Page }): Promise<void> {
   await drag(page, [12, 12], [8, 12]); result = await saved(page); expect(result.directions[0].position.X).toBe(2);
   await load(page, result); expect((await saved(page)).directions).toEqual(result.directions);
   await page.screenshot({ path: 'test-results/phase8-directions.png' });
-  await page.getByRole('button', { name: '施設', exact: true }).click(); await clickCell(page, 8, 12);
+  await page.getByRole('button', { name: '施設', exact: true }).click(); await clickCell(page, 8, 12); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
   const covered = await saved(page); expect(covered.directions[0].warning).toBe(false); expect(covered.directions[0].position).toEqual(result.directions[0].position);
   await page.locator('#undo').click(); expect((await saved(page)).directions).toEqual(result.directions);
   await eraser(page, ['directions']); await clickCell(page, 8, 12); expect((await saved(page)).directions).toEqual([]);

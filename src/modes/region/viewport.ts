@@ -1,6 +1,6 @@
-import { CANVAS_METRICS, directionMetrics, handleMetrics } from '../../features/canvas/metrics.ts';
+import { CANVAS_METRICS, directionMetrics } from '../../features/canvas/metrics.ts';
 import { lineRange } from '../../features/canvas/line-selection.ts';
-import { drawDocument, drawRulers, outline, outlineShape } from '../../features/canvas/render.ts';
+import { drawDocument, drawRulers, drawSelectionCorner, outline, outlineShape } from '../../features/canvas/render.ts';
 import { showResizeSize } from '../../features/canvas/resize-size.ts';
 import { VIEW_MARGIN } from '../../features/canvas/viewport.ts';
 import { drawNameAnchor, rectangularName } from '../../features/labels/resize.ts';
@@ -23,11 +23,13 @@ export interface RegionRenderState {
   width: number;
   height: number;
   dpr: number;
+  readOnly: boolean;
   tool: Tool;
   selection: RegionSelection;
   nameCells: ReadonlySet<CellKey>;
   gestureRange?: { start: Cell; last: Cell };
   resizingFacilityBounds?: ReturnType<typeof bounds>;
+  hiddenShapeId?: string;
   selected: Facility | NameRange | undefined;
   selectedDirection: DirectionMarker | undefined;
   paletteTargets: (Facility | NameRange)[];
@@ -51,7 +53,7 @@ export function renderRegion(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasEl
   const oy = CANVAS_METRICS.rulerPx + VIEW_MARGIN - s.scrollTop;
   const step = s.scale / s.doc.division;
   renderSiteWarnings(warnings, s.doc, s.scale, ox, oy, s.width, s.height);
-  drawDocument(ctx, s.doc, s.scale, ox, oy, true, s.tunnelHiddenId);
+  drawDocument(ctx, s.doc, s.scale, ox, oy, true, s.tunnelHiddenId, s.hiddenShapeId);
   renderPlanValidation(ctx, warnings, s.doc, s.planValidation, s.scale, ox, oy, s.width, s.height);
   if (s.tool === 'route') drawRoute(ctx, s.route.path, s.route.stops, step, ox, oy);
   if (s.selection?.kind === 'terrain') {
@@ -75,10 +77,9 @@ export function renderRegion(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasEl
   if (s.selected) {
     const cells = 'origin' in s.selected ? facilityCells(s.selected, s.doc.division) : s.selected.cells;
     outlineShape(ctx, s.selected, s.doc.division, step, ox, oy, '#2c7653');
-    if (!('origin' in s.selected) && s.tool === 'select') drawNameAnchor(ctx, cells, step, ox, oy);
+    if (!('origin' in s.selected) && s.tool === 'select') drawNameAnchor(ctx, cells, step, ox, oy, s.readOnly);
     if ('origin' in s.selected && rectangularName(s.selected.cells)) {
-      const b = bounds(cells); ctx.fillStyle = '#2d7252';
-      ctx.fillRect(ox + (b.x + b.width) * step - handleMetrics().halfPx, oy + (b.y + b.height) * step - handleMetrics().halfPx, handleMetrics().sizePx, handleMetrics().sizePx);
+      drawSelectionCorner(ctx, bounds(cells), step, ox, oy, s.readOnly);
     }
   }
   drawRulers(ctx, s.doc, s.scale, s.scrollLeft - VIEW_MARGIN, s.scrollTop - VIEW_MARGIN, s.width, s.height);

@@ -233,6 +233,11 @@ test('ワールドでScenarioとコメントを作成し保存して読み直す
   await page.locator('.extension-panel-rail [data-panel=comments-list]').click(); await expect(list).toBeHidden();
   const pending = page.waitForEvent('download'); await page.locator('.world-header').getByRole('button', { name: '保存', exact: true }).click();
   const saved = await pending, bytes = await readFile((await saved.path())!);
+  await expect(page.locator('.world-status')).toHaveText('作品を保存しました。');
+  await page.locator('.extension-panel-rail [data-panel=comments-list]').click();
+  await list.getByRole('button', { name: '位置に移動', exact: true }).click();
+  await expect(page.locator('.world-selection')).toContainText('一行目');
+  await expect(page.locator('.world-status')).toBeEmpty();
   const work = await WorkPackage.open(new Blob([new Uint8Array(bytes)]));
   expect(work.drawingBase().scenarioLayers).toEqual([{ name: '章', type: 'integer' }]);
   expect(work.drawingBase().commentData.comments[0]).toMatchObject({ commentTarget: 'world', position: { X: 4, Y: 5, SX: 0, SY: 0 }, memo: '一行目\n二行目', tags: ['chapter/3.txt', '第12話でも言及', '扉の近く', '人物の反応'] });
@@ -274,7 +279,9 @@ test('地域と間取りで初回シナリオ構成・コメント保存・一�
   expect(saved.commentData.comments[1]).toMatchObject({ commentTarget: 'floorplan', regionId: region, floorplanId: facility.floorplanId, floorId: 1, memo: '間取りコメント' });
   await page.locator('.extension-panel-rail [data-panel=comments-list]').click();
   const list = page.locator('.comment-list'); await expect(list.getByText('間取りコメント', { exact: true })).toBeVisible();
+  await expect(page.locator('#status')).toHaveText('保存ファイルを書き出しました。');
   await list.locator('.comment-list-row').filter({ hasText: '間取りコメント' }).getByRole('button', { name: '位置に移動' }).click(); await expect(page.locator('#selection-info')).toContainText('コメント：2');
+  await expect(page.locator('#status')).toBeEmpty();
   await list.locator('.comment-list-row').filter({ hasText: '地域コメント' }).getByRole('button', { name: '位置に移動' }).click(); await expect(page.locator('#map-tools')).toBeVisible(); await expect(page.locator('#selection-info')).toContainText('コメント：1');
   await list.locator('.comment-list-row').filter({ hasText: '間取りコメント' }).getByRole('button', { name: '位置に移動' }).click(); await expect(page.locator('#plan-tools')).toBeVisible(); await expect(page.locator('#selection-info')).toContainText('コメント：2');
   expect(saved.commentData.comments[0].position).toEqual({ X: 1, Y: 1, SX: 2, SY: 2 });

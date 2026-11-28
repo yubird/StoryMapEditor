@@ -8,32 +8,29 @@ import { RegionRoute } from '../../features/map/route.ts';
 import { stationLabelOverlaps } from '../../features/placed-assets/station-label.ts';
 import { editSnapshot, regionFacilitySnapshot } from '../../features/history/edit-snapshot.ts';
 import { paletteColor } from '../../features/palette/palette.ts';
-import { applyNameRangeCells, transformNameRange, updateNameRangeCells } from '../../features/labels/editor.ts';
+import { transformNameRange, updateNameRangeCells } from '../../features/labels/editor.ts';
 import { rectangularName } from '../../features/labels/resize.ts';
 import { directionAt, directionCell, moveDirection } from '../../features/directions/markers.ts';
-import { shapeStroke } from '../../features/brush/shape.ts';
 import { invalidateMapCell } from '../../features/canvas/map-blocks.ts';
 import { type EraseTarget } from '../../components/eraser-controls.ts';
 import { eraseEnvironment, isEnvironmentTool, paintEnvironment } from '../../features/brush/environment.ts';
 import { RegionEditor } from '../../modes/region/editor.ts';
 import { type Cell, type CellKey, type DirectionMarker, type Facility, type MapDocument, type NameRange, type Tool } from '../../models/map.ts';
 import { bounds, cell, columnName, key, point, position, rectangle } from '../../utils/grid.ts';
-import { addFacility, connectedPaint, facilityCells, recenterFacility } from '../../features/map/document.ts';
+import { connectedPaint, facilityCells, recenterFacility } from '../../features/map/document.ts';
 import { nearestEntrance } from '../../features/placed-assets/entrances.ts';
 import { paintStairs } from '../../features/brush/stairs.ts';
 import { eraseTrackPoint, stationsError, createPlacementCheck, type PlacementCheck } from '../../features/brush/tracks.ts';
 
 import type { RegionSelection } from './editor.ts';
 
-type Gesture = { placement?: PlacementCheck; mode: 'paint' | 'range' | 'stairs-range' | 'move' | 'resize' | 'label' | 'name-move' | 'name-resize' | 'shape' | 'entrance' | 'direction'; start: Cell; last: Cell; before: MapDocument; target?: string; entranceIndex?: number; initial?: Facility | NameRange; invalid?: string; fine: boolean; erase: boolean };
+type Gesture = { placement?: PlacementCheck; mode: 'paint' | 'range' | 'stairs-range' | 'move' | 'resize' | 'label' | 'name-move' | 'name-resize' | 'entrance' | 'direction'; start: Cell; last: Cell; before: MapDocument; target?: string; entranceIndex?: number; initial?: Facility | NameRange; invalid?: string; fine: boolean; erase: boolean };
 
 interface RegionPointerHost {
   doc: MapDocument;
   selection: RegionSelection;
   tool: Tool;
-  editingFacility: string | null;
   nameCells: Set<CellKey>;
-  readonly editingLabel: string | null;
   readonly eraseTargets: ReadonlySet<EraseTarget>;
   readonly brushSize: number;
   readonly canvas: HTMLCanvasElement;
@@ -85,16 +82,9 @@ export class RegionPointerEditing {
   private hoverLabel(id: string, label: NameRange): boolean { return label.id === id; }
   /** ドラッグ対象のIDを判定する。@param item 対象 @returns 一致可否 */
   private matchesGesture(item: { id: string }): boolean { return item.id === this.gesture?.target; }
-  /** ブラシの一地点を適用する。@param p セル位置 @param finalize 名称と出入り口も更新するか @returns なし */
-  private applyStroke(p: Cell, finalize = true): void {
+  /** ブラシの一地点を適用する。@param p セル位置 @returns なし */
+  private applyStroke(p: Cell): void {
     const g = this.gesture; if (!g) return;
-    if (g.mode === 'shape') {
-      const facility = this.host.doc.facilities.find(this.matchesGesture.bind(this)); if (!facility) return;
-      const origin = position(facility.origin, this.host.doc.division), cells = shapeStroke(facility.cells, origin, p, this.host.doc.division, this.host.brushSize, g.erase, this.host.doc.cols, this.host.doc.rows);
-      if (cells === facility.cells) { g.invalid = undefined; return; }
-      g.invalid = g.placement!({ ...facility, cells });
-      if (!g.invalid) { facility.cells = cells; if (finalize) recenterFacility(facility, this.host.doc.division); } return;
-    }
     if (g.mode !== 'paint') return;
     const size = g.fine ? 1 : this.host.tool === 'stairs' || this.host.tool === 'stairs-erase' ? this.host.doc.division : this.host.brushSize;
     const stairs = this.host.tool === 'stairs' || this.host.tool === 'stairs-erase';
@@ -116,18 +106,11 @@ export class RegionPointerEditing {
         if (this.host.eraseTargets.has('stairs')) delete this.host.doc.stairs[value];
       }
       else if (isEnvironmentTool(this.host.tool)) paintEnvironment(this.host.doc, value, this.host.tool);
-      else if (this.host.tool === 'stairs') paintStairs(this.host.doc, value, element<HTMLSelectElement>('#stairs-direction').value === 'vertical' ? 'vertical' : 'horizontal');
+      if (this.host.tool === 'stairs') paintStairs(this.host.doc, value, element<HTMLSelectElement>('#stairs-direction').value === 'vertical' ? 'vertical' : 'horizontal');
       else if (this.host.tool === 'stairs-erase') delete this.host.doc.stairs[value];
       if (this.host.tool === 'erase' || this.host.tool === 'stairs-erase') invalidateMapCell(this.host.doc, value);
 
     }
-  }
-  /** 既存名称の範囲編集を反映し、一時表示を解消する。@param なし @returns なし */
-  finishNameEdit(): void {
-    for (const label of this.host.doc.labels) if (label.id === this.host.editingLabel) {
-      if (!applyNameRangeCells(label, this.host.nameCells, this.host.doc.division, 'map')) this.host.message('名称範囲をすべて消去することはできません。削除は対象の削除操作を使用してください。', true);
-    }
-    this.host.nameCells.clear();
   }
   /** 地域のポインタ操作を開始する。@param event ポインタ @returns なし */
   down(event: PointerEvent): void {
@@ -135,36 +118,30 @@ export class RegionPointerEditing {
     const p = this.host.at(event), rect = this.host.canvas.getBoundingClientRect(), localX = event.clientX - rect.left, localY = event.clientY - rect.top;
     this.hideDirectionTooltip();
     if (this.host.tool === 'route') { if (localX >= CANVAS_METRICS.rulerPx && localY >= CANVAS_METRICS.rulerPx && this.host.inside(p)) this.host.route.click(this.host.doc, key(p.x,p.y), this.host.update); return; }
-    if (this.host.tool === 'select' && event.shiftKey && !event.metaKey && !event.ctrlKey && !this.host.editingFacility && localX >= CANVAS_METRICS.rulerPx && localY >= CANVAS_METRICS.rulerPx && this.host.inside(p)) {
+    if (this.host.tool === 'select' && event.shiftKey && !event.metaKey && !event.ctrlKey && localX >= CANVAS_METRICS.rulerPx && localY >= CANVAS_METRICS.rulerPx && this.host.inside(p)) {
       const facility = this.host.region.facilityAt(p), hit = this.host.region.labelAt(p) ?? (facility ? { kind: 'facility' as const, id: facility.id } : this.host.region.nameRangeAt(p));
       if (hit && 'id' in hit) { const ids = new Set(this.host.selection?.kind === 'multiple' ? this.host.selection.ids : this.host.selection && 'id' in this.host.selection && this.host.selection.kind !== 'direction' ? [this.host.selection.id] : []); if (ids.has(hit.id)) ids.delete(hit.id); else ids.add(hit.id); this.host.selectMultiple([...ids]); this.host.update(); return; }
     }
-    const marker = !this.host.editingFacility && localX >= CANVAS_METRICS.rulerPx && localY >= CANVAS_METRICS.rulerPx ? directionAt(this.host.doc, this.host.pointerPosition(event), this.host.scale()) : undefined;
-    if (!this.host.editingFacility && localX >= CANVAS_METRICS.rulerPx && localY >= CANVAS_METRICS.rulerPx && this.host.inside(p) && this.host.tool === 'direction') { void this.host.region.editDirection(this.host.pointerPosition(event), marker?.id).catch(this.host.saveError); return; }
+    const marker = localX >= CANVAS_METRICS.rulerPx && localY >= CANVAS_METRICS.rulerPx ? directionAt(this.host.doc, this.host.pointerPosition(event), this.host.scale()) : undefined;
+    if (localX >= CANVAS_METRICS.rulerPx && localY >= CANVAS_METRICS.rulerPx && this.host.inside(p) && this.host.tool === 'direction') { void this.host.region.editDirection(this.host.pointerPosition(event), marker?.id).catch(this.host.saveError); return; }
     if (marker && this.host.tool === 'select') {
       this.host.selection = { kind: 'direction', id: marker.id }; this.gesture = { mode: 'direction', start: p, last: p, before: editSnapshot(this.host.doc), target: marker.id, fine: true, erase: false };
       this.host.canvas.setPointerCapture(event.pointerId); this.host.update(); return;
     }
     const erasingMarker = marker && this.host.tool === 'erase' && this.host.eraseTargets.has('directions');
-    const entrance = !erasingMarker && this.host.tool !== 'track-point' && !this.host.editingFacility && !event.metaKey && !event.ctrlKey ? this.host.region.entranceAt(event) : undefined;
+    const entrance = !erasingMarker && this.host.tool !== 'track-point' && !event.metaKey && !event.ctrlKey ? this.host.region.entranceAt(event) : undefined;
     if (entrance) {
       this.host.selection = { kind: 'facility', id: entrance.facility.id }; this.host.tool = 'select';
       this.gesture = { mode: 'entrance', start: p, last: p, before: editSnapshot(this.host.doc), target: entrance.facility.id, entranceIndex: entrance.index, fine: true, erase: false };
       this.host.canvas.setPointerCapture(event.pointerId); this.host.update(); return;
     }
-    if (!isBrushReplay(event) && localY < CANVAS_METRICS.rulerPx && localX > CANVAS_METRICS.rulerPx && p.x >= 0 && p.x < this.host.doc.cols * this.host.doc.division) { this.host.selection = selectLine(this.host.selection?.kind === 'line' ? this.host.selection : null, 'x', Math.floor(p.x / this.host.doc.division), event.shiftKey); this.host.editingFacility = null; this.host.update(); return; }
-    if (!isBrushReplay(event) && localX < CANVAS_METRICS.rulerPx && localY > CANVAS_METRICS.rulerPx && p.y >= 0 && p.y < this.host.doc.rows * this.host.doc.division) { this.host.selection = selectLine(this.host.selection?.kind === 'line' ? this.host.selection : null, 'y', Math.floor(p.y / this.host.doc.division), event.shiftKey); this.host.editingFacility = null; this.host.update(); return; }
+    if (!isBrushReplay(event) && localY < CANVAS_METRICS.rulerPx && localX > CANVAS_METRICS.rulerPx && p.x >= 0 && p.x < this.host.doc.cols * this.host.doc.division) { this.host.selection = selectLine(this.host.selection?.kind === 'line' ? this.host.selection : null, 'x', Math.floor(p.x / this.host.doc.division), event.shiftKey); this.host.update(); return; }
+    if (!isBrushReplay(event) && localX < CANVAS_METRICS.rulerPx && localY > CANVAS_METRICS.rulerPx && p.y >= 0 && p.y < this.host.doc.rows * this.host.doc.division) { this.host.selection = selectLine(this.host.selection?.kind === 'line' ? this.host.selection : null, 'y', Math.floor(p.y / this.host.doc.division), event.shiftKey); this.host.update(); return; }
     if (!this.host.inside(p)) return;
     if (this.host.selection?.kind === 'all') this.host.selection = null;
-    const before = this.host.tool === 'select' || this.host.editingFacility ? this.host.doc : editSnapshot(this.host.doc), n = this.host.doc.division;
-    if (this.host.editingFacility) this.gesture = { mode: 'shape', start: p, last: p, before, target: this.host.editingFacility, fine: true, erase: event.shiftKey };
-    else if (this.host.tool === 'facility' || this.host.tool === 'station') {
-      try { const facility = addFacility(this.host.doc, Math.floor(p.x / n), Math.floor(p.y / n), this.host.tool); this.host.selection = { kind: 'facility', id: facility.id }; this.host.tool = 'select'; this.host.commit(before); }
-      catch (error) { this.host.message((error as Error).message, true); } return;
-    }
-    else if (this.host.tool === 'stairs') this.gesture = { mode: 'stairs-range', start: p, last: p, before, fine: true, erase: false };
+    const before = this.host.tool === 'select' ? this.host.doc : editSnapshot(this.host.doc), n = this.host.doc.division;
+    if (this.host.tool === 'stairs') this.gesture = { mode: 'stairs-range', start: p, last: p, before, fine: true, erase: false };
     else if (this.host.tool === 'name' || this.host.tool === 'name-brush') {
-      for (const label of this.host.doc.labels) if (label.id === this.host.editingLabel) this.host.nameCells = new Set(label.cells);
       if (event.altKey) { updateNameRangeCells(this.host.nameCells, connectedPaint(this.host.doc, key(p.x, p.y)), false); this.host.update(); return; }
       this.gesture = { mode: this.host.tool === 'name' ? 'range' : 'paint', start: p, last: p, before, fine: false, erase: event.shiftKey };
     } else if (this.host.tool !== 'select') this.gesture = { mode: 'paint', start: p, last: p, before, fine: false, erase: false };
@@ -194,7 +171,7 @@ export class RegionPointerEditing {
     }
     if (this.gesture) {
       if (before === this.host.doc) this.gesture.before = editSnapshot(this.host.doc, undefined, this.gesture.target ?? (this.host.selection && 'id' in this.host.selection ? this.host.selection.id : undefined));
-      if (this.gesture.target && ['shape', 'resize', 'move'].includes(this.gesture.mode)) { const target = this.host.doc.facilities.find(this.matchesGesture.bind(this)); if (target) this.gesture.placement = createPlacementCheck(this.host.doc, target); }
+      if (this.gesture.target && ['resize', 'move'].includes(this.gesture.mode)) { const target = this.host.doc.facilities.find(this.matchesGesture.bind(this)); if (target) this.gesture.placement = createPlacementCheck(this.host.doc, target); }
       this.host.canvas.setPointerCapture(event.pointerId); this.applyStroke(p);
     }
     this.host.update();
@@ -204,7 +181,7 @@ export class RegionPointerEditing {
     this.showDirectionTooltip(event);
     const hoverCell = this.host.at(event), hoverFacility = this.host.region.facilityAt(hoverCell), hoverRange = this.host.region.nameRangeAt(hoverCell), hoverItem = hoverFacility ?? (hoverRange && 'id' in hoverRange ? this.host.doc.labels.find(this.hoverLabel.bind(this, hoverRange.id)) : undefined);
     this.host.canvas.title = hoverItem?.paletteId ? paletteColor(this.host.doc, 'map', hoverItem.paletteId).name : '';
-    this.host.canvas.style.cursor = event.altKey ? 'grab' : this.gesture?.mode === 'entrance' ? 'grabbing' : !this.host.editingFacility && this.host.region.entranceAt(event) ? 'grab' : '';
+    this.host.canvas.style.cursor = event.altKey ? 'grab' : this.gesture?.mode === 'entrance' ? 'grabbing' : this.host.region.entranceAt(event) ? 'grab' : '';
     const raw = this.host.at(event); if (this.host.inside(raw)) { const p = point(raw.x, raw.y, this.host.doc.division); element('#coordinates').textContent = `列${columnName(p.X)} · 行${p.Y + 1} / X=${p.X} SX=${p.SX} Y=${p.Y} SY=${p.SY}`; }
     if (!this.gesture) return; const p = this.host.clamp(raw), g = this.gesture;
     if (g.mode === 'direction') {
@@ -221,11 +198,9 @@ export class RegionPointerEditing {
         const at = this.host.pointerPosition(event), origin = position(facility.origin, this.host.doc.division), previous = facility.entrances[g.entranceIndex];
         facility.entrances[g.entranceIndex] = nearestEntrance(facility, this.host.doc.division, { x: (at.x - origin.x) / this.host.doc.division, y: (at.y - origin.y) / this.host.doc.division }, previous.side);
       }
-    } else if (g.mode === 'paint' || g.mode === 'shape') {
+    } else if (g.mode === 'paint') {
       const dx = p.x - g.last.x, dy = p.y - g.last.y, count = Math.max(Math.abs(dx), Math.abs(dy));
-      const facility = g.mode === 'shape' ? this.host.doc.facilities.find(this.matchesGesture.bind(this)) : undefined, previous = facility?.cells;
-      for (let i = 1; i <= count; i++) this.applyStroke({ x: Math.round(g.last.x + dx * i / count), y: Math.round(g.last.y + dy * i / count) }, false);
-      if (facility && facility.cells !== previous) recenterFacility(facility, this.host.doc.division);
+      for (let i = 1; i <= count; i++) this.applyStroke({ x: Math.round(g.last.x + dx * i / count), y: Math.round(g.last.y + dy * i / count) });
     } else if (g.mode === 'move' && g.initial && 'origin' in g.initial) {
       const facility = this.host.doc.facilities.find(this.matchesGesture.bind(this)); if (facility) {
         const origin = position(g.initial.origin, this.host.doc.division), b = bounds(g.initial.cells), step = 1;
@@ -255,7 +230,6 @@ export class RegionPointerEditing {
     if (!this.gesture) return; const g = this.gesture;
     if (g.mode === 'stairs-range') for (const value of rectangle(g.start, this.host.clamp(this.host.at(event)))) paintStairs(this.host.doc, value, element<HTMLSelectElement>('#stairs-direction').value === 'vertical' ? 'vertical' : 'horizontal');
     if (g.mode === 'range') updateNameRangeCells(this.host.nameCells, rectangle(g.start, this.host.clamp(this.host.at(event))), g.erase);
-    if ((g.mode === 'range' || g.mode === 'paint' && this.host.tool === 'name-brush') && this.host.editingLabel) this.finishNameEdit();
     this.gesture = null; if (this.host.canvas.hasPointerCapture(event.pointerId)) this.host.canvas.releasePointerCapture(event.pointerId);
     // 通常の塗りは施設や軌道の配置に触れない。軌道を消した場合は残った線分も検証する。
     const needsPlacementCheck = g.mode !== 'paint' || (this.host.doc.trackLines?.length ?? 0) !== (g.before.trackLines?.length ?? 0);
@@ -263,6 +237,9 @@ export class RegionPointerEditing {
     if (invalid) { this.host.doc = g.before; this.host.update(); this.host.message(invalid, true); return; }
     this.host.commit(g.before);
   }
+  /** 地域編集のドラッグが続いているか調べる。@param なし @returns ドラッグ中か */
+  dragging(): boolean { return this.gesture !== null; }
+
   /** 地域の右クリックメニューを表示する。@param event ポインタ @returns なし */
   contextMenu(event: MouseEvent): void {
     event.preventDefault(); const rect = this.host.canvas.getBoundingClientRect(), p = this.host.at(event), menu = element('#context');
@@ -280,7 +257,7 @@ export class RegionPointerEditing {
       const object = this.host.selected(); if (object && 'origin' in object && (object.floorplan || object.floorplanId)) this.host.actionButton(menu, 'floorplan-delete', '間取りデータを削除');
       if (object && 'origin' in object && object.kind !== 'station') this.host.actionButton(menu, 'color', '登場／未登場を切替');
       this.host.actionButton(menu, 'entrance-settings', '出入り口の設定');
-    } else if (this.host.selection.kind === 'label') { this.host.actionButton(menu, 'edit-range', '名称範囲を編集'); this.host.actionButton(menu, 'name-to-facility', '施設に変換'); } this.host.actionButton(menu, 'delete', '削除'); }
+    } else if (this.host.selection.kind === 'label') { this.host.actionButton(menu, 'edit-range', '形状を変更'); this.host.actionButton(menu, 'name-to-facility', '施設に変換'); } this.host.actionButton(menu, 'delete', '削除'); }
     this.host.actionButton(menu, 'copy', 'コピー', !this.host.clipboard.copyTarget()); this.host.actionButton(menu, 'paste', 'ペースト', !this.host.clipboard.canPaste());
     if (!menu.children.length) return; menu.hidden = false;
     menu.style.left = `${Math.max(0, Math.min(event.clientX, window.innerWidth - menu.offsetWidth))}px`; menu.style.top = `${Math.max(0, Math.min(event.clientY, window.innerHeight - menu.offsetHeight))}px`;

@@ -7,6 +7,8 @@ import { drawNameAnchor } from '../../features/labels/resize.ts';
 import { CANVAS_METRICS } from '../../features/canvas/metrics.ts';
 import { VIEW_MARGIN } from '../../features/canvas/viewport.ts';
 import { type WorldState } from '../../features/world/editing.ts';
+import { drawCommentMarker } from '../../features/comments/marker.ts';
+import { worldCommentMarker } from '../../features/world/comment-marker.ts';
 
 import type { WorldRegionStatus } from './region-validation.ts';
 
@@ -18,6 +20,7 @@ interface WorldViewport {
   ctx: CanvasRenderingContext2D;
   state: WorldState;
   scale: number;
+  readOnly: boolean;
   tool: string;
   selectedLabel: string | null;
   selectedLandmark: string | null;
@@ -28,6 +31,7 @@ interface WorldViewport {
   regionSummaries: ReadonlyMap<string, {name: string; cols: number; rows: number} | null>;
   regionValidation: ReadonlyMap<string, WorldRegionStatus>;
   brush: BrushLineTool;
+  drawPlacement(x: number, y: number): void;
   drawMeasurement(x: number, y: number): void;
 }
 
@@ -38,14 +42,15 @@ export function renderWorldViewport(view: WorldViewport): void {
   view.canvas.style.width = `${width}px`; view.canvas.style.height = `${height}px`; view.canvas.width = Math.ceil(width * ratio); view.canvas.height = Math.ceil(height * ratio);
   const ctx = view.ctx, x = CANVAS_METRICS.rulerPx + VIEW_MARGIN - view.stage.scrollLeft, y = CANVAS_METRICS.rulerPx + VIEW_MARGIN - view.stage.scrollTop;
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0); ctx.fillStyle = '#202328'; ctx.fillRect(0, 0, width, height);
-  ctx.save(); ctx.beginPath(); ctx.rect(32, 32, width - 32, height - 32); ctx.clip(); drawDocument(ctx, doc, view.scale, x, y, true);
-  const label = doc.labels.find(/** 選択した範囲を描く。@param item 名称範囲 @returns 対象か */ item => item.id === view.selectedLabel); if (label) { outline(ctx, label.cells, view.scale, x, y, '#26734c'); drawNameAnchor(ctx, label.cells, view.scale, x, y); }
+  ctx.save(); ctx.beginPath(); ctx.rect(32, 32, width - 32, height - 32); ctx.clip(); drawDocument(ctx, doc, view.scale, x, y, true, undefined, view.brush.shapeId);
+  const label = doc.labels.find(/** 選択した範囲を描く。@param item 名称範囲 @returns 対象か */ item => item.id === view.selectedLabel); if (label) { outline(ctx, label.cells, view.scale, x, y, '#26734c'); drawNameAnchor(ctx, label.cells, view.scale, x, y, view.readOnly); }
   if (view.nameCells.size) outline(ctx, [...view.nameCells], view.scale, x, y, '#26734c');
   if (view.gesture && view.tool === 'name') { const a = view.gesture.start, b = view.gesture.last; ctx.strokeStyle = '#26734c'; ctx.lineWidth = 2; ctx.strokeRect(x + Math.min(a.x, b.x) * view.scale, y + Math.min(a.y, b.y) * view.scale, (Math.abs(a.x - b.x) + 1) * view.scale, (Math.abs(a.y - b.y) + 1) * view.scale); }
   drawLandmarks(ctx, view.state.landmarks, view.state.palette, view.scale, x, y, view.selectedLandmark);
-  for (const comment of view.state.commentData.comments) if (comment.commentTarget === 'world') { const px = x + (comment.position.X + .5) * view.scale, py = y + (comment.position.Y + .5) * view.scale; ctx.fillStyle = comment.commentId === view.selectedComment ? '#d95225' : '#f3bc36'; ctx.strokeStyle = '#46361c'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(px, py, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
   view.drawMeasurement(x, y);
+  view.drawPlacement(x, y);
   drawRegionPoints(ctx, view.state.regions, view.regionSummaries, view.scale, x, y, view.selectedRegion, view.regionValidation);
+  for (const comment of view.state.commentData.comments) if (comment.commentTarget === 'world') drawCommentMarker(ctx, worldCommentMarker(view.state, view.scale, comment), view.scale, { x, y }, comment.commentId === view.selectedComment);
   renderRegionValidation(view, x, y, width, height);
   ctx.restore(); view.brush.draw(ctx); drawRulers(ctx, doc, view.scale, view.stage.scrollLeft - VIEW_MARGIN, view.stage.scrollTop - VIEW_MARGIN, width, height);
 }

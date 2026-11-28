@@ -56,7 +56,7 @@ for (const readOnly of [false, true]) {
     }
     await clickWorld(page, 8, 12); const open = page.getByRole('button', { name: readOnly ? '地域を閲覧' : '地域を編集', exact: true }); await expect(open).toBeEnabled(); await open.click();
     const status = page.locator('#status');
-    await expect(page.locator('#map-tools')).toBeVisible(); await expect(status).toHaveText('作品を読み込みました。'); await expect(page.locator('#toast')).toBeHidden();
+    await expect(page.locator('#map-tools')).toBeVisible(); await expect(status).toBeEmpty(); await expect(page.locator('#toast')).toBeHidden();
     if (!readOnly) await expectFileCommandTooltips(page, '.shell .header');
     const work = await WorkPackage.open(blob), facility = (await work.loadRegion(work.regions[0].id)).document.facilities.find(/** 間取り付き施設を探す。@param item 施設 @returns 間取りがあるか */ item => !!item.floorplanId)!;
     await page.locator('#map-canvas').click({ position: await canvasPoint(page, { x: 2.5, y: 2.5 }) });
@@ -64,18 +64,75 @@ for (const readOnly of [false, true]) {
     await expect(page.locator('#plan-tools')).toBeVisible();
     if (!readOnly) await expectFileCommandTooltips(page, '.shell .header');
     await expect(page.locator('#map-name')).toContainText(`${facility.name}`); await expect(page.locator('.level-breadcrumb [slot=trigger], .level-breadcrumb:not(:has(wa-dropdown))')).toHaveText('1階');
-    await expect(status).toHaveText('作品を読み込みました。');
+    await expect(status).toBeEmpty();
     await expect(page.locator('#toast')).toBeHidden();
     await switchFloor(page, '2階');
     await expect(page.locator('#map-name')).toContainText(`${facility.name}`); await expect(page.locator('.level-breadcrumb [slot=trigger], .level-breadcrumb:not(:has(wa-dropdown))')).toHaveText('2階');
-    await expect(status).toHaveText('作品を読み込みました。');
+    await expect(status).toBeEmpty();
     await page.locator('[data-action=map-back]').click();
     await expect(page.locator('#map-tools')).toBeVisible();
     await expect(page.locator('#map-name')).toHaveText(/形式参照用の地域$/);
-    await expect(status).toHaveText('作品を読み込みました。');
+    await expect(status).toBeEmpty();
     await expect(page.locator('#toast')).toBeHidden();
   });
 }
+
+test('ツールとワールド・地域・間取り・階を切り替えると前のステータスを消す', /** 切替前にエラーや操作の案内を実際に表示させる。@param fixture 画面 @returns 完了 */ async ({ page }) => {
+  const { files } = await sampleWorkFiles(), blob = await createPackageZip(files);
+  await page.goto('/');
+  const fileInput = page.locator('#file'), world = page.getByLabel('ワールド表示キャンバス');
+  const status = page.locator('#status'), worldStatus = page.locator('.world-status'), toast = page.locator('#toast');
+  await fileInput.setInputFiles({ name: 'work.smepkg', mimeType: 'application/x-smepkg', buffer: Buffer.from(await blob.arrayBuffer()) });
+  await expect(world).toBeVisible();
+  await expect(status).toHaveText('作品を読み込みました。');
+  await page.getByRole('button', { name: '計測', exact: true }).click();
+  await world.press('Escape');
+  await expect(worldStatus).toHaveText('計測を解除しました。');
+
+  await clickWorld(page, 8, 12);
+  await page.getByRole('button', { name: '地域を編集', exact: true }).click();
+  await expect(page.locator('#map-tools')).toBeVisible();
+  await expect(status).toBeEmpty();
+  await invalidFile();
+  await page.locator('#map-tools [data-tool=water]').click();
+  await expect(status).toBeEmpty();
+  await expect(toast).toBeHidden();
+
+  await page.locator('#map-tools [data-tool=select]').click();
+  const canvas = page.locator('#map-canvas');
+  await canvas.click({ position: await canvasPoint(page, { x: 2.5, y: 2.5 }) });
+  await invalidFile();
+  await page.getByRole('button', { name: '間取りを編集', exact: true }).click();
+  await expect(page.locator('#plan-tools')).toBeVisible();
+  await expect(status).toBeEmpty();
+
+  await invalidFurniture();
+  await switchFloor(page, '2階');
+  await expect(status).toBeEmpty();
+  await invalidFurniture();
+  await page.locator('[data-action=map-back]').click();
+  await expect(page.locator('#map-tools')).toBeVisible();
+  await expect(status).toBeEmpty();
+  await expect(toast).toBeHidden();
+  await page.locator('[data-action=world-back]').click();
+  await expect(world).toBeVisible();
+  await expect(worldStatus).toBeEmpty();
+
+  /** 壊れた作品を開いて現在の画面にエラーを出す。@param なし @returns 完了 */
+  async function invalidFile(): Promise<void> {
+    await fileInput.setInputFiles({ name: 'broken.smepkg', mimeType: 'application/x-smepkg', buffer: Buffer.from('broken') });
+    await expect(toast).toHaveClass('toast error');
+    await expect(page.locator('#loading-dialog')).toBeHidden();
+    await expect(status).not.toBeEmpty();
+  }
+
+  /** 床材のない位置を指定して間取りのステータスにエラーを出す。@param なし @returns 完了 */
+  async function invalidFurniture(): Promise<void> {
+    await page.locator('#plan-tools [data-plan-tool=furniture]').click();
+    await canvas.click({ position: await canvasPoint(page, { x: .125, y: .125 }) });
+    await expect(status).toHaveText(/床材|敷地内/);
+  }
+});
 
 test('作品パッケージを開いて地域ポイントを表示する', /** 作品からワールドと地域ポイントを開く。@param page 画面 @returns 完了 */ async ({ page }) => {
   await page.addInitScript(/** 検証Workerの生成を記録する。@param なし @returns なし */ () => {

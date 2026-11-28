@@ -136,15 +136,15 @@ test('地域Aの編集保存後も未表示の地域Bと間取りを保持する
   await expect(page.locator('#map-name')).toContainText('地域B'); const loadedB = await saved.loadRegion(regionB), facility = loadedB.document.facilities.find(/** 間取りのある施設を選ぶ。@param item 施設 @returns 間取りがあるか */ item => !!item.floorplanId)!;
   await selectFacility(page, facility); await enterFloorplan(page); await expect(page.locator('#plan-tools')).toBeVisible();
   await expect(page.locator('#map-name')).toContainText(`${facility.name}`); await expect(page.locator('.level-breadcrumb [slot=trigger], .level-breadcrumb:not(:has(wa-dropdown))')).toHaveText('1階');
-  await expect(page.locator('#status')).toHaveText('作品を読み込みました。');
+  await expect(page.locator('#status')).toBeEmpty();
   await page.locator('[data-action=map-back]').click();
   await expect(page.locator('#map-name [data-action=rename]')).toHaveText('地域B');
-  await expect(page.locator('#status')).toHaveText('作品を読み込みました。');
+  await expect(page.locator('#status')).toBeEmpty();
   await page.locator('[data-action=world-back]').click();
   await clickWorld(page, 8, 12);
   await page.getByRole('button', { name: '地域を編集', exact: true }).click();
   await expect(page.locator('#map-name [data-action=rename]')).toHaveText('形式参照用の地域');
-  await expect(page.locator('#status')).toHaveText('作品を読み込みました。');
+  await expect(page.locator('#status')).toBeEmpty();
 });
 
 test('ワールドを保存して開き直す', /** ワールドの地形を保存して復元する。@param page 画面 @returns 完了 */ async ({ page }) => {
@@ -234,8 +234,10 @@ test('ワールドのブラシ・履歴・計測・名称範囲と拡張の座�
   await page.getByLabel('ワールド表示キャンバス').press('Escape');
   await expect(page.locator('[data-world-tool=select]')).toHaveClass(/active/); await expect(page.locator('[data-world-tool=measure]')).not.toHaveClass(/active/);
   await expect(page.locator('.world-selection')).toHaveText('選択されていません'); await expect(page.locator('.world-status')).toHaveText('計測を解除しました。');
-  await page.getByRole('button', { name: '四角形で範囲選択', exact: true }).click(); await dragWorld(page, [2, 10], [6, 12]); await page.getByRole('button', { name: '範囲に名称を設定', exact: true }).click();
+  await page.getByRole('button', { name: '名称範囲を置く', exact: true }).click(); await clickWorld(page, 2, 10);
+  await expect(page.locator('.world-status')).toBeEmpty();
   await page.getByRole('dialog').getByLabel('名称', { exact: true }).fill('北の国'); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
+  await dragWorld(page, [2.5, 10.5], [6, 12]);
   await page.getByRole('button', { name: '選択', exact: true }).click(); await dragWorld(page, [3, 11], [5, 12]); await expect(page.locator('.world-selection')).toHaveText('名称範囲：北の国');
   await clickWorld(page, 2, 10); await expect(page.locator('.world-selection')).toHaveText('選択されていません');
   await clickWorld(page, 5, 12); await expect(page.locator('.world-selection')).toHaveText('名称範囲：北の国');
@@ -255,22 +257,23 @@ test('ワールドのブラシ・履歴・計測・名称範囲と拡張の座�
 });
 
 test('ワールドの名称範囲を共通設定で編集し保存して戻す', /** 表示設定・文字移動・ブラシ編集と保存を検証する。@param page 画面 @returns 完了 */ async ({ page }) => {
-  await beginWorld(page); await page.getByRole('button', { name: '四角形で範囲選択', exact: true }).click(); await dragWorld(page, [3, 3], [6, 6]); await page.getByRole('button', { name: '範囲に名称を設定', exact: true }).click();
+  await beginWorld(page); await page.getByRole('button', { name: '名称範囲を置く', exact: true }).click(); await clickWorld(page, 3, 3);
   let dialog = page.getByRole('dialog'); await dialog.getByLabel('名称', { exact: true }).fill('北方'); await dialog.getByLabel('補足', { exact: true }).fill('山地');
   await selectChoice(dialog.getByLabel('文字方向'), '縦書き'); await dialog.getByRole('switch', { name: '半透明', exact: true }).press('Space'); await dialog.getByLabel('フォントサイズ（8〜72）').fill('24'); await dialog.getByRole('button', { name: '確定' }).click();
+  await dragWorld(page, [3.5, 3.5], [6, 6]);
   await expect(page.locator('.world-selection')).toContainText('名称範囲：北方（山地）');
   await page.locator('[data-world-command=settings]').click(); dialog = page.getByRole('dialog'); await expect(dialog.getByRole('switch', { name: '半透明', exact: true })).toBeChecked(); await expect(dialog.getByLabel('文字方向', { exact: true })).toHaveValue('縦書き'); await dialog.getByRole('button', { name: 'キャンセル' }).click();
   const from = await worldCell(page, 4, 4), to = await worldCell(page, 5, 4); await page.keyboard.down('Meta'); await page.mouse.move(from.x, from.y); await page.mouse.down(); await page.mouse.move(to.x, to.y, { steps: 4 }); await page.mouse.up(); await page.keyboard.up('Meta');
   let pending = page.waitForEvent('download'); await page.locator('.world-header').getByRole('button', { name: '保存', exact: true }).click(); let path = await (await pending).path();
   let work = await WorkPackage.open(new Blob([new Uint8Array(await readFile(path!))])), label = work.drawingBase().drawing.labels[0];
   expect(label).toMatchObject({ name: '北方', subtitle: '山地', writing: 'vertical', translucent: true, fontSize: 24, label: { X: 6, Y: 5, SX: 0, SY: 0 } }); expect(label.cells).toHaveLength(16);
-  await page.getByRole('button', { name: '名称範囲を編集' }).click(); await page.getByRole('button', { name: 'ブラシで範囲選択' }).click(); await clickWorld(page, 7, 5); await page.getByRole('button', { name: '範囲編集を終了' }).click();
+  await page.getByRole('button', { name: '形状を変更' }).click(); await clickWorld(page, 7, 5); await page.getByRole('button', { name: '形状を確定' }).click();
   pending = page.waitForEvent('download'); await page.locator('.world-header').getByRole('button', { name: '保存', exact: true }).click(); path = await (await pending).path(); work = await WorkPackage.open(new Blob([new Uint8Array(await readFile(path!))])); label = work.drawingBase().drawing.labels[0]; expect(label.cells).toContain('7,5');
   await page.locator('.world-header').getByRole('button', { name: '戻す', exact: true }).click(); pending = page.waitForEvent('download'); await page.locator('.world-header').getByRole('button', { name: '保存', exact: true }).click(); path = await (await pending).path(); work = await WorkPackage.open(new Blob([new Uint8Array(await readFile(path!))])); expect(work.drawingBase().drawing.labels[0].cells).not.toContain('7,5');
   await clickWorld(page, 4, 4); const anchor = await worldCell(page, 7, 7), end = await worldCell(page, 8, 8); await page.mouse.move(anchor.x - 8, anchor.y - 8); await page.mouse.down(); await page.mouse.move(end.x, end.y, { steps: 4 }); await page.mouse.up();
   pending = page.waitForEvent('download'); await page.locator('.world-header').getByRole('button', { name: '保存', exact: true }).click(); path = await (await pending).path(); work = await WorkPackage.open(new Blob([new Uint8Array(await readFile(path!))])); expect(work.drawingBase().drawing.labels[0].cells).toHaveLength(36);
-  await page.getByRole('button', { name: '名称範囲を編集' }).click(); await page.getByRole('button', { name: 'ブラシで範囲選択' }).click();
-  const erase = await worldCell(page, 8, 8); await page.keyboard.down('Shift'); await page.mouse.click(erase.x, erase.y); await page.keyboard.up('Shift'); await page.getByRole('button', { name: '範囲編集を終了' }).click();
+  await page.getByRole('button', { name: '形状を変更' }).click();
+  await page.getByRole('group', { name: '形状変更パレット' }).getByRole('button', { name: '消しゴム', exact: true }).click(); await clickWorld(page, 8, 8); await page.getByRole('button', { name: '形状を確定' }).click();
   pending = page.waitForEvent('download'); await page.locator('.world-header').getByRole('button', { name: '保存', exact: true }).click(); path = await (await pending).path(); work = await WorkPackage.open(new Blob([new Uint8Array(await readFile(path!))])); expect(work.drawingBase().drawing.labels[0].cells).not.toContain('8,8'); expect(work.drawingBase().drawing.labels[0].cells).toHaveLength(35);
 });
 
@@ -373,4 +376,41 @@ test('目印の配置・名称補足・ワールド色・移動・拡張・削�
   const pending = page.waitForEvent('download'); await page.locator('.world-header').getByRole('button', { name: '保存', exact: true }).click();
   const savedPath = await (await pending).path(), saved = await WorkPackage.open(new Blob([new Uint8Array(await readFile(savedPath!))]));
   expect(saved.landmarks[0]).toMatchObject({ name: '関所', subtitle: '北門', fontSize: 24, labelSide: 'left', writing: 'vertical' });
+});
+
+test('ワールドの1セル配置・空形状の拒否・地形の矩形ブラシを確認する', /** 配置と図面の確定・取消を検証する。@param fixture 画面 @returns 完了 */ async ({ page }) => {
+  await beginWorld(page);
+  const canvas = page.getByLabel('ワールド表示キャンバス');
+  const at = await worldCell(page, 14, 9);
+  const blank = await worldPixel(page, 14, 9);
+  await page.getByRole('button', { name: '名称範囲を置く', exact: true }).click();
+  await page.mouse.move(at.x, at.y);
+  await expect.poll(/** 仮配置の描画を待つ。@param なし @returns 仮配置中央の画素 */ () => worldPixel(page, 14, 9)).not.toEqual(blank);
+  expect(await worldPixel(page, 15, 9)).toEqual(blank);
+  await page.mouse.click(at.x, at.y);
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('名称', { exact: true }).fill('単セル');
+  await dialog.getByRole('button', { name: '確定', exact: true }).click();
+  await expect(page.locator('.world-selection')).toContainText('名称範囲：単セル');
+  await page.getByRole('button', { name: '形状を変更', exact: true }).click();
+  const palette = page.getByRole('group', { name: '形状変更パレット' });
+  await palette.getByRole('button', { name: '消しゴム', exact: true }).click();
+  await clickWorld(page, 14, 9);
+  await page.getByRole('button', { name: '形状を確定', exact: true }).click();
+  await expect(page.locator('.world-status')).toContainText('形状を空にはできません');
+  await expect(palette).toBeVisible();
+  await page.getByRole('button', { name: '形状編集をキャンセル', exact: true }).click();
+
+  const forest = page.getByRole('button', { name: '森林・林', exact: true });
+  await forest.press('ArrowDown');
+  await page.getByRole('menuitemradio', { name: '矩形', exact: true }).click();
+  await expect(canvas).toHaveAttribute('data-brush-mode', 'rectangle');
+  await dragWorld(page, [17, 10], [19, 12]);
+  const pending = page.waitForEvent('download');
+  await page.locator('.world-header [data-world-command=save]').click();
+  const bytes = await readFile((await (await pending).path())!);
+  const { drawing } = (await WorkPackage.open(new Blob([new Uint8Array(bytes)]))).drawingBase();
+  expect(drawing.labels[0].cells).toEqual(['14,9']);
+  expect(Object.keys(drawing.paint)).toHaveLength(9);
+  expect(drawing.paint['18,11']).toBe('forest');
 });

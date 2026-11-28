@@ -27,7 +27,6 @@ interface RailToolHost {
   readonly readOnly: boolean;
   readonly measuring: boolean;
   readonly tool: Tool;
-  readonly editingFacility: boolean;
   scale(): number;
   measureView(): string;
   actionButton(parent: HTMLElement, action: string, text: string, disabled?: boolean): void;
@@ -136,7 +135,7 @@ export class RailTools {
   /** 両モード共通で軌道クリックを処理する。@param event ポインタ @returns 操作を処理したか */
   trackDown(event: PointerEvent): boolean {
     const plan = this.host.floorplan.plan(), tool = plan ? this.host.floorplan.tool : this.host.tool;
-    if (event.button !== 0 || this.host.readOnly || plan && plan.level !== '1階' || !['track', 'select'].includes(tool) || this.host.editingFacility || this.host.floorplan.editingStation || this.host.floorplan.editingObject || this.host.floorplan.buildingReview) return false;
+    if (event.button !== 0 || this.host.readOnly || plan && plan.level !== '1階' || !['track', 'select'].includes(tool) || this.host.floorplan.buildingReview) return false;
     this.trackEditor.view(this.host.measureView());
     const at = this.trackPointer(event), surface = this.trackSurface(), rect = this.host.canvas.getBoundingClientRect();
     if (event.clientX - rect.left < CANVAS_METRICS.rulerPx || event.clientY - rect.top < CANVAS_METRICS.rulerPx || at.x < 0 || at.y < 0 || at.x >= surface.cols * surface.division || at.y >= surface.rows * surface.division) return false;

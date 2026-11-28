@@ -78,9 +78,14 @@ test('相対名と小数原点の保存往復・座標基準省略の拒否・�
 
 /** 小数原点のブラシを左上へ伸ばし、右・下の壁に接したサイズ変更では接触辺を保つ。@param なし @returns 完了 */
 async function anchoredEditing(): Promise<void> {
-  const { shapeStroke } = await import('../../../src/features/brush/shape.ts'), { resizeObjectAtWalls } = await import('../../../src/features/placed-assets/object-wall-snap.ts');
+  const { ShapeDraft } = await import('../../../src/features/brush/shape-draft.ts'), { resizeObjectAtWalls } = await import('../../../src/features/placed-assets/object-wall-snap.ts');
   const { plan } = setup(), item = makeObject('furniture', 3, 3, 4), origin = { x: 12.375, y: 12.375 }; item.origin = point(origin.x, origin.y, 4);
-  const label = objectLabelPosition(item, 4); item.cells = shapeStroke(item.cells, origin, { x: 12, y: 12 }, 4, 1, false, 16, 16); normalizeObject(item, 4);
+  const label = objectLabelPosition(item, 4), draft = new ShapeDraft(item.cells, origin);
+  draft.begin();
+  draft.apply(['11,11']);
+  draft.end();
+  item.cells = draft.result();
+  normalizeObject(item, 4);
   assert.deepEqual(objectLabelPosition(item, 4), label); assert.equal(position(item.origin, 4).x, 11.375); assert.ok(item.cells.includes('0,0'));
   const rect = makeObject('furniture', 3, 3, 4); plan.walls = [{ id: 'right', kind: 'wall', start: point(16, 8, 4), end: point(16, 24, 4) }, { id: 'bottom', kind: 'wall', start: point(8, 16, 4), end: point(24, 16, 4) }];
   const snapped = snapObject(plan, rect, 32), resized = resizeObjectAtWalls(plan, snapped, 6, 5), before = objectBounds(snapped, 4), after = objectBounds(resized, 4);

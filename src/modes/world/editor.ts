@@ -1,3 +1,4 @@
+import { drawInitialPlacement, initialNameCells } from '../../features/placed-assets/initial-placement.ts';
 import { bindZoomInput, displayZoom, isThemedTextInput } from '../../components/themed-input.ts';
 import { mountDropdown, syncDropdown } from '../../components/themed-dropdown.ts';
 import { pressButton, themedButton } from '../../components/themed-button.ts';
@@ -10,15 +11,16 @@ import { inspectorDetail, inspectorSelection, inspectorSize } from '../../compon
 import { WorldWorkStorage } from './work-storage.ts';
 import { renderWorldViewport } from './viewport.ts';
 import { ExtensionPanels, type MountPanel, type PanelId } from '../../app/extension-panels.ts';
-import { groupTools } from '../../components/tool-groups.ts';
+import { canUsePaletteTool, mountToolPalette, updateToolPalette, type ToolPaletteContext } from '../../components/tool-groups.ts';
 import { applyComment, commentPreviewElement, retainCommentOrder, trimScenarioItems } from '../../features/comments/editing.ts';
 import { pruneUnusedScenarioItems, type WorkComment } from '../../features/comments/model.ts';
+import { hitCommentMarker } from '../../features/comments/marker.ts';
+import { worldCommentMarker } from '../../features/world/comment-marker.ts';
 import { commentDialog } from '../../features/comments/dialog.ts';
 import { scenarioDialog } from '../../features/comments/scenario-dialog.ts';
 import { decorateHeaderTools, decorateToolPalette, labelZoomControls } from '../../components/tool-icons.ts';
-import { terrainPalette } from '../../components/environment-tools.ts';
 import { landmarkAt, type WorldLandmark } from '../../features/world/landmarks.ts';
-import { drawLandmarks } from '../../features/world/landmark-render.ts';
+import { drawLandmarks, hitLandmark } from '../../features/world/landmark-render.ts';
 import { drawRegionPoints } from '../../features/world/region-render.ts';
 import { hitRegionPoint, moveRegion, regionAt, type WorldRegion } from '../../features/world/regions.ts';
 import { regionThumbnail } from '../../features/world/thumbnail.ts';
@@ -58,7 +60,7 @@ import { MAP_CELL_METERS, MAP_INITIAL_SIZE, MAP_MAX_SIZE, MAP_MIN_SIZE } from '.
 import { DEFAULT_FONT_SIZE } from '../../features/labels/defaults.ts';
 import type { EditorCommand } from '../../models/commands.ts';
 
-type WorldTool = 'comment' | 'region' | 'landmark' | 'select' | 'erase' | 'name' | 'name-brush' | 'measure' | Paint;
+type WorldTool = 'comment' | 'region' | 'landmark' | 'select' | 'erase' | 'name' | 'name-brush' | 'name-place' | 'measure' | Paint;
 type Gesture = { start: Cell; last: Cell; before: WorldState; label?: NameRange; labelMode?: 'move' | 'resize' | 'label'; erase?: boolean; landmark?: WorldLandmark; region?: WorldRegion; comment?: WorkComment; pan?: { x: number; y: number; left: number; top: number } };
 
 /** 基準セルのみのワールド編集と画面を管理する。 */
@@ -79,7 +81,15 @@ export class WorldEditor {
   private penListener = this.refreshBrush.bind(this);
   private history = new History<WorldState>();
   readonly workHistory?: WorkHistory;
-  private tool: WorldTool = 'select';
+  private currentTool: WorldTool = 'select';
+  /** ワールドの操作ツールを取得する。@param なし @returns 現在のツール */
+  private get tool(): WorldTool { return this.currentTool; }
+  /** ワールドの操作ツールを切り替える。@param value 次のツール @returns なし */
+  private set tool(value: WorldTool) {
+    if (this.currentTool === value) return;
+    this.currentTool = value;
+    this.clearStatus();
+  }
   private selectedComment: string | null = null;
   private selectedLandmark: string | null = null;
   private selectedRegion: string | null = null;
@@ -87,7 +97,6 @@ export class WorldEditor {
   private regionThumbnails = new Map<string, string>();
   private readonly validation = new WorldRegionValidation(this.update.bind(this), this.notify.bind(this));
   private selectedLabel: string | null = null;
-  private editingLabel: string | null = null;
   private nameCells = new Set<CellKey>();
   private selectedCell: Cell | null = null;
   private gesture: Gesture | null = null;
@@ -96,6 +105,7 @@ export class WorldEditor {
   private scale = 16;
   private frame: number | null = null;
   private closed = false;
+  private placementPointer: PointerEvent | null = null;
   private suspended = false;
   private suspendedViewport: import('../../models/map.ts').MapViewport | null = null;
   private resize = new ResizeObserver(this.requestRender.bind(this));
@@ -125,12 +135,10 @@ export class WorldEditor {
     this.root.className = readOnly ? 'world-view world-read-only' : 'world-view';
     this.root.innerHTML = `<header class="world-header header ui-surface ui-divider"></header>
       <div class="world-toolbar ui-surface ui-divider"><wa-breadcrumb class="world-name" label="編集中の場所"><wa-breadcrumb-item><wa-button slot="start" appearance="filled-outlined" data-world-command="rename"></wa-button></wa-breadcrumb-item></wa-breadcrumb><wa-button appearance="filled-outlined" type="button" data-world-command="zoom-out" data-zoom-label="縮小">−</wa-button><wa-number-input class="world-zoom zoom-value" inputmode="decimal" step="0.1" without-steppers><span slot="end" aria-hidden="true">%</span></wa-number-input><wa-button appearance="filled-outlined" type="button" data-world-command="zoom-in" data-zoom-label="拡大">＋</wa-button><wa-button appearance="filled-outlined" type="button" data-world-command="zoom-fit">全体表示</wa-button></div>
-      <main class="world-main"><aside class="world-tools ui-surface"><div class="section"><h3 class="section-heading">操作</h3><button class="tool" data-world-tool="select">選択・編集</button><button class="tool" data-world-tool="erase">消しゴム</button><button class="tool" data-world-tool="measure">計測</button></div>
-      ${terrainPalette('world-tool', ['stone', 'road', 'street'])}
-      <div class="section"><h3 class="section-heading">コメント</h3><button class="tool" data-world-tool="comment">コメントを置く</button></div><div class="section"><h3 class="section-heading">地域</h3><button class="tool" data-world-tool="region">地域を置く</button></div><div class="section"><h3 class="section-heading">目印</h3><button class="tool" data-world-tool="landmark">目印を置く</button></div><div class="section"><h3 class="section-heading">名称範囲</h3><button class="tool" data-world-tool="name">名称範囲</button></div></aside>
-      <section class="map-area world-map-area ui-canvas-background"><div class="floating-controls world-brush-controls" hidden><strong class="world-active-tool"></strong><label>ブラシサイズ<input class="brush-size" type="range" aria-label="ブラシサイズ" min="1" max="8" value="1"></label><div class="brush-size-guide" aria-hidden="true"></div><output class="world-brush-size">1セル</output><p class="hint world-brush-info"></p><fieldset class="world-erase-controls" hidden><legend>消去対象</legend><div class="world-erase-targets"></div></fieldset></div>
+      <main class="world-main"><aside class="world-tools ui-surface"></aside>
+      <section class="map-area world-map-area ui-canvas-background"><div class="canvas-tool-overlays"><div class="floating-controls world-brush-controls" hidden><strong class="world-active-tool"></strong><label>ブラシサイズ<input class="brush-size" type="range" aria-label="ブラシサイズ" min="1" max="8" value="1"></label><div class="brush-size-guide" aria-hidden="true"></div><output class="world-brush-size">1セル</output><p class="hint world-brush-info"></p><fieldset class="world-erase-controls" hidden><legend>消去対象</legend><div class="world-erase-targets"></div></fieldset></div></div>
       <div class="world-stage"><div class="world-extent"><canvas aria-label="ワールド表示キャンバス" tabindex="0"></canvas></div></div><div class="world-region-validation-layer"></div></section>
-      <aside class="world-info ui-surface ui-divider"><div class="section"><h3 class="section-heading">ワールドサイズ</h3><dl class="world-dimensions inspector-details"></dl></div><div class="section"><h3 class="section-heading">方位</h3><label>北の向き<select aria-label="北の向き"><option value="top">上 ↑</option><option value="right">右 →</option><option value="bottom">下 ↓</option><option value="left">左 ←</option></select></label></div><div class="section world-selection-section"><h3 class="section-heading">選択中</h3><dl class="inspector-details"><div><dt>ツール</dt><dd class="world-selection-tool"></dd></div><div><dt>オブジェクト</dt><dd class="world-selection">選択されていません</dd></div><div hidden><dt>詳細</dt><dd data-selection-details></dd></div><div hidden><dt>距離</dt><dd class="world-selection-distance"></dd></div></dl></div><div class="section inspector-edit"><h3 class="section-heading">編集</h3><div class="inspector-actions"><div class="world-pen-actions"></div><wa-button appearance="filled-outlined" data-world-command="settings">表示を設定</wa-button><wa-button appearance="filled-outlined" data-world-command="palette-select">色を選択</wa-button><wa-button appearance="filled-outlined" data-world-command="delete">選択した対象を削除</wa-button></div></div></aside></main><footer class="world-status-bar ui-surface"><span class="world-status" role="status"></span><span class="world-modified" hidden>未保存</span></footer>`;
+      <aside class="world-info ui-surface ui-divider"><div class="section"><h3 class="section-heading">ワールドサイズ</h3><dl class="world-dimensions inspector-details"></dl></div><div class="section"><h3 class="section-heading">方位</h3><label>北の向き<select aria-label="北の向き"><option value="top">上 ↑</option><option value="right">右 →</option><option value="bottom">下 ↓</option><option value="left">左 ←</option></select></label></div><div class="section world-selection-section"><h3 class="section-heading">選択中</h3><dl class="inspector-details"><div><dt>ツール</dt><dd class="world-selection-tool"></dd></div><div><dt>オブジェクト</dt><dd class="world-selection">選択されていません</dd></div><div hidden><dt>詳細</dt><dd data-selection-details></dd></div><div hidden><dt>距離</dt><dd class="world-selection-distance"></dd></div></dl></div><div class="section inspector-edit"><h3 class="section-heading">編集</h3><div class="inspector-actions"><div class="world-pen-actions"></div><div class="world-shape-actions"></div><wa-button appearance="filled-outlined" data-world-command="settings">表示を設定</wa-button><wa-button appearance="filled-outlined" data-world-command="palette-select">色を選択</wa-button><wa-button appearance="filled-outlined" data-world-command="delete">選択した対象を削除</wa-button></div></div></aside></main><footer class="world-status-bar ui-surface"><span class="world-status" role="status"></span><span class="world-modified" hidden>未保存</span></footer>`;
     const commands = document.querySelector<HTMLElement>('.shell .header-actions')!.cloneNode(true) as HTMLElement;
     bindZoomInput(this.root.querySelector('wa-number-input')!, this.zoomInputChanged.bind(this));
     for (const button of commands.querySelectorAll<HTMLButtonElement>('button, wa-button')) {
@@ -139,9 +147,7 @@ export class WorldEditor {
       if (!button.hidden) button.disabled = false;
     }
     this.root.querySelector('.world-header')!.prepend(commands);
-    const nameTool = this.root.querySelector<HTMLButtonElement>('[data-world-tool=name]')!, nameBrush = document.createElement('button'); nameTool.textContent = '四角形で範囲選択'; nameBrush.className = 'tool'; nameBrush.dataset.worldTool = 'name-brush'; nameBrush.textContent = 'ブラシで範囲を追加'; nameTool.after(nameBrush);
-    for (const [action, text] of [['name-make', '範囲に名称を設定'], ['name-clear', '範囲選択をクリア']]) { const button = document.createElement('button'); button.type = 'button'; button.className = 'side-action'; button.dataset.worldCommand = action; button.textContent = text; nameTool.parentElement!.append(button); }
-    groupTools(this.root.querySelector('.world-tools')!, 'world');
+    mountToolPalette(this.root.querySelector('.world-tools')!, 'world');
     const nameActions = document.createElement('div'); nameActions.className = 'world-name-actions'; this.root.querySelector('.world-pen-actions')!.after(nameActions);
     for (const [id, title] of [['terrain', '地形'], ['landmark', '目印']]) {
       const control = themedSwitch(title, id === 'terrain');
@@ -158,11 +164,13 @@ export class WorldEditor {
     const thumbnail = document.createElement('img'); thumbnail.className = 'world-region-thumbnail'; thumbnail.alt = '地域のサムネイル'; thumbnail.hidden = true; this.root.querySelector('.world-selection-section')!.append(thumbnail);
     const openRegion = themedButton('地域を編集'); openRegion.type = 'button'; openRegion.dataset.worldCommand = 'open-region'; openRegion.textContent = '地域を編集'; this.root.querySelector('.world-info .inspector-actions')!.prepend(openRegion);
     this.stage = this.root.querySelector('.world-stage')!; this.extent = this.root.querySelector('.world-extent')!; this.canvas = this.root.querySelector('canvas')!; this.ctx = this.canvas.getContext('2d')!;
-    this.brush = new BrushLineTool(this.canvas, this.brushContext.bind(this), this.brushEligible.bind(this), this.requestRender.bind(this));
+    this.brush = new BrushLineTool(this.canvas, this.brushContext.bind(this), this.brushEligible.bind(this), this.requestRender.bind(this), this.clearStatus.bind(this));
+    this.brush.registerMenuTriggers(this.root);
     document.addEventListener('pen-brush-change', this.penListener);
     this.root.addEventListener('click', this.click.bind(this)); this.root.addEventListener('change', this.change.bind(this)); this.root.addEventListener('input', this.input.bind(this));
     this.canvas.addEventListener('pointerdown', this.down.bind(this)); this.canvas.addEventListener('pointermove', this.move.bind(this)); this.canvas.addEventListener('pointerup', this.up.bind(this)); this.canvas.addEventListener('pointercancel', this.cancelGesture.bind(this));
     this.canvas.addEventListener('contextmenu', this.contextMenu.bind(this));
+    this.canvas.addEventListener('pointerleave', this.clearPlacementGuide.bind(this));
     this.stage.addEventListener('scroll', this.requestRender.bind(this)); this.stage.addEventListener('wheel', this.wheel.bind(this), { passive: false });
     window.addEventListener('keydown', this.keyListener); window.addEventListener('render-cache-ready', this.cacheListener); this.resize.observe(this.stage);
     this.validation.begin(this.storage.source, this.state.regions, this.storage.regionArchive); for (const region of this.state.regions) void this.loadRegionSummary(region.id); if (this.state.viewport) this.scale = this.state.viewport.zoom * 16; this.updateZoomInput(); this.render(); this.stage.scrollTo(this.state.viewport?.left ?? VIEW_MARGIN, this.state.viewport?.top ?? VIEW_MARGIN); this.update(); this.notify(readOnly ? '閲覧専用' : '');
@@ -172,6 +180,8 @@ export class WorldEditor {
   private async click(event: MouseEvent): Promise<void> {
     if (this.storage.saving) return;
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button, wa-button'); if (!button || button.disabled || button.closest('.extension-panel, .extension-panel-rail') || document.querySelector('dialog[open]:modal')) return;
+    const palette = button.closest<HTMLElement>('.world-tools');
+    if (palette && !canUsePaletteTool(palette, button, this.toolPaletteContext())) return;
     const editMenu = this.root.querySelector<HTMLElement>('.world-edit-menu');
     if (button.dataset.worldCommand === 'edit-menu' && editMenu) { const rect = button.getBoundingClientRect(); editMenu.hidden = !editMenu.hidden; editMenu.style.left = `${rect.left}px`; editMenu.style.top = `${rect.bottom + 4}px`; return; }
     if (editMenu) editMenu.hidden = true;
@@ -182,7 +192,7 @@ export class WorldEditor {
         if (this.tool === 'comment' && !this.state.scenarioLayers.length) { this.tool = 'select'; this.update(); }
       }
     );
-    if (tool) { if (tool === 'measure' && this.tool !== 'measure') this.measurementTool = this.tool; this.brush.cancel(); this.cancelGesture(); if (tool !== 'name' && tool !== 'name-brush') { this.editingLabel = null; this.nameCells.clear(); } this.tool = tool; this.selectedComment = null; this.selectedLandmark = null; this.selectedRegion = null; this.selectedLabel = null; this.selectedCell = null; this.measure = null; this.update(); return; }
+    if (tool) { if (tool === this.tool) this.clearStatus(); if (tool === 'measure' && this.tool !== 'measure') this.measurementTool = this.tool; this.brush.cancel(); this.cancelGesture(); if (tool !== 'name' && tool !== 'name-brush') { this.nameCells.clear(); } this.tool = tool; this.selectedComment = null; this.selectedLandmark = null; this.selectedRegion = null; this.selectedLabel = null; this.selectedCell = null; this.measure = null; this.update(); return; }
     await this.command(button.dataset.worldCommand ?? '');
   }
 
@@ -208,11 +218,11 @@ export class WorldEditor {
   /** 地域または名称範囲の右クリックから操作メニューを開く。@param event 右クリック @returns なし */
   private contextMenu(event: MouseEvent): void {
     event.preventDefault();
-    if (this.storage.saving) return; const at = this.at(event), region = hitRegionPoint(this.state.regions, at, this.scale), label = region || this.readOnly ? undefined : this.labelAt(at); if (!region && !label) return;
-    this.selectedRegion = region?.id ?? null; this.selectedLandmark = null; this.selectedLabel = label?.id ?? null; this.selectedCell = null; if (region) void this.loadRegionSummary(region.id); this.update();
+    if (this.storage.saving || this.brush.editingShape || this.tool === 'name-place') return; const at = this.at(event), region = hitRegionPoint(this.state.regions, at, this.scale), label = region || this.readOnly ? undefined : this.labelAt(at); if (!region && !label) return;
+    this.selectedRegion = region?.id ?? null; this.selectedLandmark = null; this.selectedLabel = label?.id ?? null; this.selectedCell = null; this.selectedComment = null; if (region) void this.loadRegionSummary(region.id); this.update();
     let menu = this.root.querySelector<HTMLElement>('.world-context'); if (!menu) { menu = document.createElement('div'); menu.className = 'context world-context'; this.root.append(menu); }
     menu.replaceChildren();
-    const items: [string, string][] = this.readOnly ? [['open-region', '地域を閲覧']] : region ? [['open-region', '地域を編集'], ['settings', '表示を設定'], ['delete', '削除']] : [['settings', '表示を設定'], ['name-font', 'フォントサイズ'], ['name-edit', '名称範囲を編集'], ['delete', '削除']];
+    const items: [string, string][] = this.readOnly ? [['open-region', '地域を閲覧']] : region ? [['open-region', '地域を編集'], ['settings', '表示を設定'], ['delete', '削除']] : [['settings', '表示を設定'], ['name-font', 'フォントサイズ'], ['name-edit', '形状を変更'], ['delete', '削除']];
     for (const [action, name] of items) {
       const button = document.createElement('button'); button.type = 'button'; button.dataset.worldCommand = action; button.textContent = name;
       if (action === 'open-region' && region) button.disabled = this.validation.states.get(region.id)?.status !== 'ready'; menu.append(button);
@@ -233,10 +243,12 @@ export class WorldEditor {
       if (action === 'close' || action === 'close-work') { await this.close(); return; }
       if (action.startsWith('zoom-')) { this.zoom(action); return; }
       if (action === 'undo' || action === 'redo') {
+        if (this.brush.editingShape) { this.brush.replayShape(action); this.update(); return; }
         if (this.panels.blocksModelReplacement()) return;
         if (this.workHistory) { this.root.dispatchEvent(new CustomEvent<HistoryDirection>('work-history', { detail: action, bubbles: true })); return; }
         this.applyWorldHistory(action); this.update(); await this.panels.refresh(this.toggleStandalonePanel.bind(this)); return;
       }
+      if (this.brush.editingShape && (action.startsWith('add-') || action === 'delete')) return;
       if (action.startsWith('add-')) { await this.extend(action.slice(4) as Edge); return; }
       if (action === 'rename') {
         const values = await this.renameDialog.open('作品名を変更', [{ id: 'name', label: '作品名', value: this.state.info.name }]);
@@ -247,9 +259,8 @@ export class WorldEditor {
       if (action === 'fixture-presets') { await this.showFixturePresets(); return; }
       if (action === 'settings') { await this.settings(); return; }
       if (action === 'palette-select') { await this.selectPaletteColor(); return; }
-      if (action === 'name-edit' && this.selectedLabel) { this.editingLabel = this.selectedLabel; this.nameCells.clear(); this.selectedLabel = null; this.tool = 'name'; this.update(); return; }
+      if (action === 'name-edit' && this.selectedLabel) { this.beginShape(); return; }
       if (action === 'name-font' && this.selectedLabel) { const label = this.state.drawing.labels.find(/** 対象を探す。@param item 名称範囲 @returns 一致するか */ item => item.id === this.selectedLabel); if (label) { const size = await editNameRangeFont(this.dialog, 'world', label); if (size !== null) { const before = structuredClone(this.state); label.fontSize = size; this.commit(before); } } return; }
-      if (action === 'name-finish') { this.selectedLabel = this.editingLabel; this.editingLabel = null; this.nameCells.clear(); this.tool = 'select'; this.update(); return; }
       if (action === 'name-make' && this.nameCells.size) { await this.createLabel([...this.nameCells]); return; }
       if (action === 'name-clear') { this.nameCells.clear(); this.update(); return; }
       if (action === 'terrain-to-name' && this.selectedCell) { await this.createLabel([key(this.selectedCell.x, this.selectedCell.y)], true); return; }
@@ -285,9 +296,17 @@ export class WorldEditor {
     const context = this.root.querySelector<HTMLElement>('.world-context'); if (context) context.hidden = true;
     const panning = event.button === 1 || event.button === 0 && event.altKey;
     const rect = this.canvas.getBoundingClientRect(); if (!panning && (event.clientX - rect.left < 32 || event.clientY - rect.top < 32)) return;
-    const at = this.at(event); if (!panning && (!this.inside(at) || event.button !== 0)) return;
+    const at = this.at(event), inside = this.inside(at);
+    if (!panning && (event.button !== 0 || !inside && this.tool !== 'select')) return;
+    if (this.brush.editingShape && !panning) return;
     if (this.readOnly && !panning && !['select', 'measure'].includes(this.tool)) return;
     event.preventDefault(); this.canvas.focus(); if (!isBrushReplay(event)) this.canvas.setPointerCapture(event.pointerId);
+    if (this.tool === 'name-place' && !panning) {
+      this.placementPointer = event;
+      this.requestRender();
+      void this.createLabel(initialNameCells(at, 1)).catch(this.placementError.bind(this));
+      return;
+    }
     if (this.tool === 'comment' && !panning) { void this.editWorldComment(undefined, this.integer(at)); return; }
     if (this.tool === 'region' && !panning) { void this.addRegion(this.integer(at)); return; }
     if (this.tool === 'landmark' && !panning) { void this.addLandmark(this.integer(at)); return; }
@@ -295,23 +314,24 @@ export class WorldEditor {
     if (panning) { this.gesture.pan = { x: event.clientX, y: event.clientY, left: this.stage.scrollLeft, top: this.stage.scrollTop }; this.canvas.style.cursor = 'grabbing'; return; }
     const doc = this.state.drawing;
     if (this.tool === 'name' || this.tool === 'name-brush') {
-      if (this.editingLabel) { const label = doc.labels.find(/** 編集対象を探す。@param item 名称範囲 @returns 一致するか */ item => item.id === this.editingLabel); if (label) this.nameCells = new Set(label.cells); }
       this.gesture.erase = event.shiftKey; if (this.tool === 'name-brush') this.paint(start, start, this.brushSize()); this.update(); return;
     }
     if (this.tool === 'select') {
       const selected = doc.labels.find(/** 選択中の範囲を探す。@param item 名称範囲 @returns 一致するか */ item => item.id === this.selectedLabel);
       if (!this.readOnly && selected && rectangularName(selected.cells) && !event.metaKey && !event.ctrlKey) { const b = bounds(selected.cells); if (handleHit((at.x - b.x - b.width) * this.scale, (at.y - b.y - b.height) * this.scale)) { this.gesture.label = structuredClone(selected); this.gesture.labelMode = 'resize'; this.update(); return; } }
       this.selectedLandmark = null; this.selectedRegion = null; this.selectedLabel = null; this.selectedCell = null;
-      const region = hitRegionPoint(this.state.regions, at, this.scale);
-      const comment = region ? undefined : this.state.commentData.comments.find(/** セル上のワールドコメントを探す。@param item コメント @returns 一致するか */ item => item.commentTarget === 'world' && item.position.X === start.x && item.position.Y === start.y);
+      const comment = hitCommentMarker(this.state.commentData.comments.filter(/** ワールド図面のコメントを残す。@param item コメント @returns ワールドのコメントか */ item => item.commentTarget === 'world'), at, this.scale, worldCommentMarker.bind(null, this.state, this.scale), false);
+      const region = comment ? undefined : hitRegionPoint(this.state.regions, at, this.scale);
       this.selectedComment = comment?.commentId ?? null;
-      const landmark = landmarkAt(this.state.landmarks, start);
-      const label = this.labelAt(at);
       if (region) { this.selectedRegion = region.id; if (!this.readOnly) this.gesture.region = structuredClone(region); void this.loadRegionSummary(region.id); }
       else if (comment) { if (!this.readOnly) this.gesture.comment = structuredClone(comment); }
-      else if (landmark) { this.selectedLandmark = landmark.id; if (!this.readOnly) this.gesture.landmark = structuredClone(landmark); }
-      else if (label) { this.selectedLabel = label.id; if (!this.readOnly) { this.gesture.label = structuredClone(label); this.gesture.labelMode = event.metaKey || event.ctrlKey ? 'label' : 'move'; } }
-      else this.selectedCell = start;
+      else {
+        const landmark = hitLandmark(this.state.landmarks, at, this.scale);
+        const label = landmark ? undefined : this.labelAt(at);
+        if (landmark) { this.selectedLandmark = landmark.id; if (!this.readOnly) this.gesture.landmark = structuredClone(landmark); }
+        else if (label) { this.selectedLabel = label.id; if (!this.readOnly) { this.gesture.label = structuredClone(label); this.gesture.labelMode = event.metaKey || event.ctrlKey ? 'label' : 'move'; } }
+        else this.selectedCell = inside ? start : null;
+      }
     } else if (this.tool === 'measure') this.measure = { start: { x: start.x + .5, y: start.y + .5 }, end: { x: start.x + .5, y: start.y + .5 } };
     else this.paint(start, start, this.brushSize());
     this.update();
@@ -331,6 +351,7 @@ export class WorldEditor {
     const at = this.at(event), doc = this.state.drawing, g = this.gesture;
     if (g?.pan) { this.stage.scrollLeft = g.pan.left - event.clientX + g.pan.x; this.stage.scrollTop = g.pan.top - event.clientY + g.pan.y; return; }
     this.canvas.style.cursor = event.altKey ? 'grab' : '';
+    if (this.tool === 'name-place') { this.placementPointer = event; this.requestRender(); return; }
     if (g && this.inside(at)) {
       const end = this.integer(at);
       if (g.comment) {
@@ -359,10 +380,6 @@ export class WorldEditor {
     if (this.canvas.hasPointerCapture(event.pointerId)) this.canvas.releasePointerCapture(event.pointerId);
     if (g.pan) { this.canvas.style.cursor = ''; return; } if (this.readOnly) return;
     if (this.tool === 'name') updateNameRangeCells(this.nameCells, rectangle(g.start, g.last), !!g.erase);
-    if ((this.tool === 'name' || this.tool === 'name-brush') && this.editingLabel) {
-      const target = this.state.drawing.labels.find(/** 編集対象を探す。@param item 名称範囲 @returns 一致するか */ item => item.id === this.editingLabel);
-      if (target && applyNameRangeCells(target, this.nameCells, 1, 'world')) { this.nameCells.clear(); this.commit(g.before); } else { this.nameCells.clear(); this.notify('名称範囲をすべて消去することはできません。'); this.update(); } return;
-    }
     if (this.tool === 'name') { this.update(); return; }
     if (this.tool === 'name-brush') { this.update(); return; }
     this.commit(g.before);
@@ -399,21 +416,22 @@ export class WorldEditor {
 
   /** 共通ブラシへ現在の寸法・表示座標・適用処理を渡す。@param なし @returns 操作情報、対象外ならnull */
   private brushContext(): LineBrushContext | null {
-    if (this.closed || document.querySelector('dialog[open]:not(.embedded-panel)') || !(Object.hasOwn(PAINTS, this.tool) || this.tool === 'erase' || this.tool === 'name-brush')) return null;
+    if (this.closed || this.suspended || this.readOnly || document.querySelector('dialog[open]:not(.embedded-panel)') || !this.brush.editingShape && !(Object.hasOwn(PAINTS, this.tool) || this.tool === 'erase' || this.tool === 'name-brush')) return null;
     const drawing = this.state.drawing, paint = Object.hasOwn(PAINTS, this.tool) || this.tool === 'name-brush';
-    return { key: `world:${this.tool}`, label: this.root.querySelector<HTMLElement>('.world-active-tool')!, size: this.brushSize(), cols: drawing.cols, rows: drawing.rows, step: this.scale, ox: CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollLeft, oy: CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollTop, color: this.tool === 'name-brush' ? '#479663' : paint ? PAINTS[this.tool as Paint].color : '#cf4e4e', aligned: false, apply: paint ? this.applyPen.bind(this) : undefined, fill: paint ? this.fillBrush.bind(this) : undefined };
+    return { rectangle: Object.hasOwn(PAINTS, this.tool), key: `world:${this.tool}`, label: this.root.querySelector<HTMLElement>('.world-active-tool')!, size: this.brushSize(), cols: drawing.cols, rows: drawing.rows, step: this.scale, ox: CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollLeft, oy: CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollTop, color: this.tool === 'name-brush' ? '#479663' : paint ? PAINTS[this.tool as Paint].color : '#cf4e4e', aligned: false, apply: paint ? this.applyPen.bind(this) : undefined, fill: paint ? this.fillBrush.bind(this) : undefined };
   }
 
   /** 共通ペンが確定した範囲を一度の履歴へ反映する。@param cells 塗るセル @returns なし */
-  private applyPen(cells: CellKey[]): void { const before = structuredClone(this.state); if (this.tool === 'name-brush' && this.editingLabel) { const item = this.state.drawing.labels.find(/** 編集対象を探す。@param label 名称範囲 @returns 一致するか */ label => label.id === this.editingLabel); if (item) this.nameCells = new Set(item.cells); } this.paintCells(cells); if (this.tool === 'name-brush') { this.commitNameBrush(before); return; } this.commit(before); }
-  /** ブラシによる既存範囲の変更を確定する。@param before 操作前 @returns なし */
-  private commitNameBrush(before: WorldState): void { if (!this.editingLabel) { this.update(); return; } const item = this.state.drawing.labels.find(/** 編集対象を探す。@param label 名称範囲 @returns 一致するか */ label => label.id === this.editingLabel); if (item && applyNameRangeCells(item, this.nameCells, 1, 'world')) { this.nameCells.clear(); this.commit(before); } else { this.nameCells.clear(); this.notify('名称範囲をすべて消去することはできません。'); this.update(); } }
-
+  /** ペンや矩形の確定セルを一操作として塗る。@param cells 塗るセル @returns なし */
+  private applyPen(cells: CellKey[]): void {
+    const before = structuredClone(this.state);
+    this.paintCells(cells);
+    if (this.tool === 'name-brush') this.update(); else this.commit(before);
+  }
   /** 共通の閉塞判定で内側を塗りつぶす。@param at 内側の基準セル @returns なし */
   private fillBrush(at: Cell): void {
     const doc = this.state.drawing, occupied = new Set<CellKey>(); for (const label of doc.labels) for (const value of label.cells) occupied.add(value);
-    const edited = this.editingLabel ? doc.labels.find(/** 編集中の範囲を探す。@param label 名称範囲 @returns 一致するか */ label => label.id === this.editingLabel) : undefined;
-    const boundary = this.tool === 'name-brush' ? fillBoundary(this.tool, doc, edited ? new Set(edited.cells) : this.nameCells) : doc.paint[key(at.x, at.y)] ? fillBoundary(this.tool, doc) : blankFillBoundary(doc, occupied);
+    const boundary = this.tool === 'name-brush' ? fillBoundary(this.tool, doc, this.nameCells) : doc.paint[key(at.x, at.y)] ? fillBoundary(this.tool, doc) : blankFillBoundary(doc, occupied);
     const cells = enclosedFill(at, doc.cols, doc.rows, boundary);
     if (!cells) { this.notify('選択位置に閉じた範囲がありません。'); return; }
     if (cells.length) this.applyPen(cells);
@@ -421,6 +439,47 @@ export class WorldEditor {
 
   /** 共通ペンの状態変化を操作欄へ反映する。@param なし @returns なし */
   private refreshBrush(): void { if (!this.closed) this.update(); }
+
+  /** 選択中の名称範囲を下書きへ開く。@param なし @returns なし */
+  private beginShape(): void {
+    const label = this.state.drawing.labels.find(/** 選択した範囲を探す。@param item 名称範囲 @returns 一致するか */ item => item.id === this.selectedLabel);
+    if (!label) return;
+    this.cancelGesture();
+    this.tool = 'select';
+    this.root.querySelector<HTMLInputElement>('.brush-size')!.value = '1';
+    this.brush.beginShape(label.id, label.cells, { x: 0, y: 0 }, this.applyShape.bind(this, label.id), this.notify.bind(this));
+    this.update();
+  }
+
+  /** 確定形状を名称範囲へ反映する。@param id 対象ID @param cells 確定セル @returns なし */
+  private applyShape(id: string, cells: CellKey[]): void {
+    const label = this.state.drawing.labels.find(/** 編集対象を探す。@param item 名称範囲 @returns 一致するか */ item => item.id === id);
+    if (!label) throw new Error('形状編集の対象が切り替わりました。');
+    const before = structuredClone(this.state);
+    applyNameRangeCells(label, new Set(cells), 1, 'world');
+    this.commit(before);
+  }
+
+  /** 下書きまたは作品の履歴を操作できるか返す。@param direction 履歴の方向 @returns 操作できるか */
+  private canReplay(direction: HistoryDirection): boolean {
+    if (this.brush.editingShape) return this.brush.canReplayShape(direction);
+    return this.workHistory ? !!this.workHistory.peek(direction) : direction === 'undo' ? this.history.canUndo() : this.history.canRedo();
+  }
+
+  /** 図面から離れたポインターの配置ガイドを消す。@param なし @returns なし */
+  private clearPlacementGuide(): void { this.placementPointer = null; this.requestRender(); }
+
+  /** 名称設定のエラーを表示し、配置ツールに戻す。@param error 発生したエラー @returns なし */
+  private placementError(error: Error): void { this.notify(error.message); }
+
+  /** ポインターの基準セルに名称範囲の仮配置を描く。@param x 図面の横原点 @param y 図面の縦原点 @returns なし */
+  private drawPlacementGuide(x: number, y: number): void {
+    const pointer = this.placementPointer;
+    if (this.readOnly || this.tool !== 'name-place' || !pointer || this.gesture?.pan) return;
+    const rect = this.canvas.getBoundingClientRect(), at = this.at(pointer);
+    if (pointer.clientX < rect.left + CANVAS_METRICS.rulerPx || pointer.clientY < rect.top + CANVAS_METRICS.rulerPx || !this.inside(at)) return;
+    drawInitialPlacement(this.ctx, { origin: { x: 0, y: 0 }, cells: initialNameCells(at, 1) }, this.scale, x, y, this.canvas.clientWidth, this.canvas.clientHeight);
+  }
 
   /** 選択したセルから名称範囲を作成する。@param cells 範囲セル @param convertTerrain 元の地形を消すか @returns 完了 */
   private async createLabel(cells: CellKey[], convertTerrain = false): Promise<void> {
@@ -492,7 +551,15 @@ export class WorldEditor {
   /** 一覧順を履歴外で更新する。@param data 順番更新後のデータ @returns なし */
   setCommentOrder(data: import('../../features/comments/model.ts').CommentData): void { if (this.storage.saving) return; for (const item of this.state.commentData.scenarioItems) { const next = data.scenarioItems.find(/** 同じ項目を探す。@param entry 項目 @returns 一致か */ entry => entry.id === item.id); if (next) item.order = next.order; } for (const item of this.state.commentData.comments) { const next = data.comments.find(/** 同じコメントを探す。@param entry コメント @returns 一致か */ entry => entry.commentId === item.commentId); if (next) item.order = next.order; } this.update(); }
   /** ワールド上のコメントを選んで表示する。@param comment 対象 @returns なし */
-  jumpWorldComment(comment: WorkComment): void { this.tool = 'select'; this.selectedComment = comment.commentId; this.selectedRegion = null; this.selectedLandmark = null; this.selectedLabel = null; this.update(); this.stage.scrollTo(CANVAS_METRICS.rulerPx + VIEW_MARGIN + (comment.position.X + .5) * this.scale - this.stage.clientWidth / 2, CANVAS_METRICS.rulerPx + VIEW_MARGIN + (comment.position.Y + .5) * this.scale - this.stage.clientHeight / 2); }
+  jumpWorldComment(comment: WorkComment): void {
+    if (this.tool === 'select') this.clearStatus();
+    this.tool = 'select'; this.measure = null; this.selectedComment = comment.commentId;
+    this.selectedRegion = null; this.selectedLandmark = null; this.selectedLabel = null; this.selectedCell = null;
+    this.update();
+    const p = worldCommentMarker(this.state, this.scale, comment);
+    this.stage.scrollTo(CANVAS_METRICS.rulerPx + VIEW_MARGIN + (p.x + .5) * this.scale - this.stage.clientWidth / 2, CANVAS_METRICS.rulerPx + VIEW_MARGIN + (p.y + .5) * this.scale - this.stage.clientHeight / 2);
+    this.canvas.focus({ preventScroll: true });
+  }
   /** コメントの地域を検証状態を確認して開く。@param id 地域ID @returns 開けたか */
   async openCommentRegion(id: string): Promise<boolean> { if (!this.storage.source || !this.onRegion || this.validation.states.get(id)?.status !== 'ready') return false; await this.openRegion(id); return true; }
   /** 編集中のワールドパレットを返す。@param なし @returns 独立した色一覧 */
@@ -608,7 +675,7 @@ export class WorldEditor {
   }
   /** 操作を戻したワールドを表示する。@param direction 操作方向 @param edit 作品履歴の対象 @returns なし */
   applyWorldHistory(direction: HistoryDirection, edit?: WorkEdit): void {
-    this.brush.cancel(); this.measure = null; this.cancelGesture();
+    this.brush.closeShape(); this.brush.cancel(); this.measure = null; this.cancelGesture();
     const previous = this.state, approved = previous.info.wideWorldApproved;
     const previousComments = structuredClone(previous.commentData);
     this.state = edit ? restore(previous, edit.delta, direction === 'undo' ? 'before' : 'after') as WorldState
@@ -636,6 +703,11 @@ export class WorldEditor {
     else this.history.record(before, this.state);
     this.update();
   }
+  /** ワールドの状態をパレットの判定へ渡す。@param なし @returns パレットの判定条件 */
+  private toolPaletteContext(): ToolPaletteContext {
+    return { state: this.readOnly ? 'world-read' : 'world-edit', locked: this.brush.editingShape };
+  }
+
   /** 情報欄とツール、履歴操作を更新する。@param なし @returns なし */
   private update(): void {
     if (this.suspended) return;
@@ -647,18 +719,24 @@ export class WorldEditor {
     this.root.querySelector<HTMLButtonElement>('[data-world-command=rename]')!.disabled = this.readOnly;
     inspectorSize(this.root.querySelector('.world-dimensions')!, info.cols, info.rows, info.cellKilometers, 'km');
     const northSelect = this.root.querySelector<HTMLSelectElement>('select')!; northSelect.value = info.north; northSelect.disabled = this.readOnly; syncDropdown(northSelect);
+    updateToolPalette(this.root.querySelector('.world-tools')!, this.toolPaletteContext());
     for (const button of this.root.querySelectorAll<HTMLButtonElement>('[data-world-tool]')) {
       const selected = button.dataset.worldTool === this.tool;
       button.classList.toggle('active', selected);
       if (button.matches('wa-button')) pressButton(button as unknown as ReturnType<typeof themedButton>, selected); else button.setAttribute('aria-pressed', String(selected));
     }
     this.root.querySelector('.world-selection-tool')!.textContent = this.root.querySelector('[data-world-tool].active')?.getAttribute('data-label') ?? '';
-    const brush = Object.hasOwn(PAINTS, this.tool) || this.tool === 'erase' || this.tool === 'name-brush';
+    const shape = this.brush.editingShape;
+    this.root.querySelector('.world-main')!.classList.toggle('shape-editing', shape);
+    this.root.querySelector('.world-shape-actions')!.replaceChildren();
+    this.brush.shapeControls(this.root.querySelector('.world-shape-actions')!, this.update.bind(this));
+    if (shape) this.root.querySelector('.world-selection-tool')!.textContent = '形状変更';
+    const brush = shape || Object.hasOwn(PAINTS, this.tool) || this.tool === 'erase' || this.tool === 'name-brush';
     this.root.querySelector<HTMLElement>('.world-brush-controls')!.hidden = !brush;
     this.root.querySelector<HTMLElement>('.world-erase-controls')!.hidden = this.tool !== 'erase';
-    this.root.querySelector('.world-active-tool')!.textContent = this.root.querySelector(`[data-world-tool="${this.tool}"]`)?.getAttribute('data-label') ?? ''; this.input();
+    this.root.querySelector('.world-active-tool')!.textContent = shape ? '形状ブラシ' : this.root.querySelector(`[data-world-tool="${this.tool}"]`)?.getAttribute('data-label') ?? ''; this.input();
     const reload = this.root.querySelector<HTMLButtonElement>('[data-world-command=reload]'); if (reload) { reload.hidden = !this.readOnly; reload.disabled = !this.readOnly || !window.desktop || !this.hasProjectFile; }
-    this.root.querySelector<HTMLButtonElement>('[data-world-command=undo]')!.disabled = this.readOnly || !(this.workHistory ? this.workHistory.peek('undo') : this.history.canUndo()); this.root.querySelector<HTMLButtonElement>('[data-world-command=redo]')!.disabled = this.readOnly || !(this.workHistory ? this.workHistory.peek('redo') : this.history.canRedo());
+    this.root.querySelector<HTMLButtonElement>('[data-world-command=undo]')!.disabled = this.readOnly || !this.canReplay('undo'); this.root.querySelector<HTMLButtonElement>('[data-world-command=redo]')!.disabled = this.readOnly || !this.canReplay('redo');
     const label = doc.labels.find(/** 選択対象を探す。@param item 名称範囲 @returns 対象か */ item => item.id === this.selectedLabel);
     const material = this.selectedCell ? doc.paint[key(this.selectedCell.x, this.selectedCell.y)] : undefined;
     const landmark = this.state.landmarks.find(/** 選択中の目印を探す。@param item 目印 @returns 一致するか */ item => item.id === this.selectedLandmark);
@@ -673,7 +751,6 @@ export class WorldEditor {
       const selection = this.root.querySelector<HTMLElement>('.world-selection')!, memo = commentPreviewElement(selectedComment.memo);
       inspectorSelection(selection, 'コメント', path.join('/')); if (memo) selection.append(memo);
     }
-    if (this.editingLabel) inspectorSelection(selectionInfo, '名称範囲');
     if (this.selectedRegion) {
       const summary = this.regionSummaries.get(this.selectedRegion);
       const name = this.state.regions.find(/** 選択地域を探す。@param item 地域 @returns 一致するか */ item => item.id === this.selectedRegion)?.name ?? summary?.name;
@@ -698,13 +775,13 @@ export class WorldEditor {
     this.root.querySelector<HTMLButtonElement>('.world-info [data-world-command=palette-select]')!.hidden = this.readOnly || !label && !landmark;
     const nameActions = this.root.querySelector<HTMLElement>('.world-name-actions')!;
     nameActions.replaceChildren();
-    if (!this.readOnly && (this.editingLabel || label || material)) {
-      const action = this.editingLabel ? ['name-finish', '範囲編集を終了'] : label ? ['name-edit', '名称範囲を編集'] : ['terrain-to-name', '名称範囲に変換'];
+    if (!this.readOnly && (label || material)) {
+      const action = label ? ['name-edit', '形状を変更'] : ['terrain-to-name', '名称範囲に変換'];
       const button = themedButton(action[1]);
       button.dataset.worldCommand = action[0];
       nameActions.append(button);
     }
-    const actions = this.root.querySelector<HTMLElement>('.world-pen-actions')!; actions.replaceChildren(); this.brush.controls(actions);
+    const actions = this.root.querySelector<HTMLElement>('.world-pen-actions')!; actions.replaceChildren(); if (!shape) this.brush.controls(actions);
     this.syncCommands();
     this.requestRender();
   }
@@ -712,10 +789,13 @@ export class WorldEditor {
   syncCommands(): void {
     if (this.suspended) return;
     const focused = document.activeElement, text = isThemedTextInput(focused) || focused instanceof HTMLTextAreaElement || focused instanceof HTMLInputElement && !['range', 'checkbox', 'color'].includes(focused.type);
-    window.desktop?.setCommandState({ created: true, worldActive: true, undo: text || !!(this.workHistory ? this.workHistory.peek('undo') : this.history.canUndo()), redo: text || !!(this.workHistory ? this.workHistory.peek('redo') : this.history.canRedo()), rename: true, selectAll: text, copy: text, paste: text, textEditing: text, cut: text, mapName: this.state.info.name, busy: this.storage.saving });
+    window.desktop?.setCommandState({ created: true, worldActive: true, undo: text || !!this.canReplay('undo'), redo: text || !!this.canReplay('redo'), rename: true, selectAll: text, copy: text, paste: text, textEditing: text, cut: text, mapName: this.state.info.name, busy: this.storage.saving });
   }
   /** 案内を画面に表示する。@param text 案内文 @returns なし */
   notify(text: string): void { this.root.querySelector('.world-status')!.textContent = text; }
+
+  /** ワールドの操作メッセージを消す。@param なし @returns なし */
+  private clearStatus(): void { this.notify(this.readOnly ? '閲覧専用' : ''); }
   /** 地域・間取りを検証中か判定する。@param なし @returns 検証中ならtrue */
   validatingRegions(): boolean { return this.validation.running(); }
   /** 地域検証の状態からパレット削除の可否を調べる。@param なし @returns 削除不可の理由、可能ならnull */
@@ -772,7 +852,11 @@ export class WorldEditor {
   /** 地域から作品全体を保存し、成功した保存元を引き継ぐ。@param id 地域ID @param doc 編集文書 @param ids 施設と間取りの対応 @param sources 間取りの保存元 @param mode 保存方法 @param presets 保存する共有建具プリセット @returns 保存後の作品と地域保存元、取消時はnull */
   saveRegion(id: string, doc: MapDocument, ids: ReadonlyMap<string, string>, sources: ReadonlyMap<string, PackageStore>, mode: 'save' | 'save-as', presets?: PresetCollection): Promise<{ work: WorkPackage; store: PackageStore } | null> { return this.storage.saveRegion(id, doc, ids, sources, mode, presets); }
   /** 作品の全体を検証して保存する。@param mode 保存方法 @returns 保存できたか */
-  save(mode: 'save' | 'save-as'): Promise<boolean> { return this.storage.save(mode); }
+  async save(mode: 'save' | 'save-as'): Promise<boolean> {
+    const saved = await this.storage.save(mode);
+    if (this.brush.editingShape) this.requestRender();
+    return saved;
+  }
   /** 作品を保存中か確認する。@param なし @returns 保存中ならtrue */
   isSaving(): boolean { return this.storage.isSaving(); }
   /** 最後に保存した状態との差分を調べる。@param なし @returns 未保存の変更があるか */
@@ -817,16 +901,16 @@ export class WorldEditor {
   /** 表示更新を次のフレームへまとめる。@param なし @returns なし */
   private requestRender(): void { if (this.closed || this.suspended || this.frame !== null) return; this.frame = requestAnimationFrame(this.render.bind(this)); }
   /** 地域への遷移中はワールドを保持して操作を休止する。@param なし @returns なし */
-  suspend(): void { this.cancelGesture(); this.brush.cancel(); this.suspendedViewport = { zoom: this.scale / 16, left: this.stage.scrollLeft, top: this.stage.scrollTop }; this.suspended = true; this.root.style.display = 'none'; window.removeEventListener('keydown', this.keyListener); document.removeEventListener('pen-brush-change', this.penListener); this.resize.disconnect(); if (this.frame !== null) cancelAnimationFrame(this.frame); this.frame = null; }
+  suspend(): void { this.cancelGesture(); this.brush.closeShape(); this.brush.cancel(); this.suspendedViewport = { zoom: this.scale / 16, left: this.stage.scrollLeft, top: this.stage.scrollTop }; this.suspended = true; this.root.style.display = 'none'; window.removeEventListener('keydown', this.keyListener); document.removeEventListener('pen-brush-change', this.penListener); this.resize.disconnect(); if (this.frame !== null) cancelAnimationFrame(this.frame); this.frame = null; }
   /** 保持していたワールドの表示と操作を再開する。@param なし @returns なし */
-  resume(): void { this.attachPanels(); this.suspended = false; this.root.style.display = ''; document.querySelector<HTMLElement>('.shell')!.style.display = 'none'; if (this.suspendedViewport) this.stage.scrollTo(this.suspendedViewport.left, this.suspendedViewport.top); this.suspendedViewport = null; window.addEventListener('keydown', this.keyListener); document.addEventListener('pen-brush-change', this.penListener); this.resize.observe(this.stage); this.update(); if (this.storage.hasRegionDrafts()) this.notify('未保存の編集を作業領域に保持しています。'); }
+  resume(): void { this.clearStatus(); this.attachPanels(); this.suspended = false; this.root.style.display = ''; document.querySelector<HTMLElement>('.shell')!.style.display = 'none'; if (this.suspendedViewport) this.stage.scrollTo(this.suspendedViewport.left, this.suspendedViewport.top); this.suspendedViewport = null; window.addEventListener('keydown', this.keyListener); document.addEventListener('pen-brush-change', this.penListener); this.resize.observe(this.stage); this.update(); if (this.storage.hasRegionDrafts()) this.notify('未保存の編集を作業領域に保持しています。'); }
   /** 現在のワールドをキャンバスへ表示する。@param なし @returns なし */
   private render(): void {
     this.frame = null;
     renderWorldViewport({
       root: this.root, stage: this.stage, extent: this.extent, canvas: this.canvas, ctx: this.ctx,
-      state: this.state, scale: this.scale, tool: this.tool, nameCells: this.nameCells, gesture: this.gesture,
-      selectedLabel: this.selectedLabel, selectedLandmark: this.selectedLandmark, selectedComment: this.selectedComment, selectedRegion: this.selectedRegion,
+      state: this.state, scale: this.scale, readOnly: this.readOnly, tool: this.tool, nameCells: this.nameCells, gesture: this.gesture, drawPlacement: this.drawPlacementGuide.bind(this),
+      selectedLabel: this.brush.editingShape ? null : this.selectedLabel, selectedLandmark: this.selectedLandmark, selectedComment: this.selectedComment, selectedRegion: this.selectedRegion,
       regionSummaries: this.regionSummaries, regionValidation: this.validation.states, brush: this.brush, drawMeasurement: this.drawMeasurement.bind(this),
     });
   }
@@ -872,14 +956,29 @@ export class WorldEditor {
     if ((event.target as Element).closest('wa-dropdown[open]')) return;
     if (this.storage.saving || document.querySelector('dialog[open]:not(.embedded-panel)') || isThemedTextInput(event.target as Element) || event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return;
     if (event.key === 'Escape') {
-      { this.cancelGesture(); if (this.tool === 'measure') { this.measure = null; this.tool = this.measurementTool; this.notify('計測を解除しました。'); } this.update(); }
+      const menu = this.root.querySelector<HTMLElement>(':is(.world-edit-menu, .world-context):not([hidden])');
+      if (menu) {
+        menu.hidden = true;
+        if (menu.classList.contains('world-edit-menu')) this.root.querySelector<HTMLElement>('[data-world-command=edit-menu]')?.focus();
+        else this.canvas.focus();
+      }
+      else if (this.tool === 'measure') { this.cancelGesture(); this.measure = null; this.tool = this.measurementTool; this.notify('計測を解除しました。'); }
+      else if (this.gesture) this.cancelGesture();
+      else if (this.brush.editingShape) { this.clearStatus(); this.brush.closeShape(); }
+      else if (this.tool === 'name-place') { this.tool = 'select'; this.clearPlacementGuide(); }
+      else { this.selectedLabel = null; this.selectedCell = null; this.selectedLandmark = null; this.selectedRegion = null; this.selectedComment = null; }
+      this.update();
+      event.preventDefault();
       return;
+    }
+    if (event.key === 'Enter' && this.brush.editingShape && event.target === this.canvas) {
+      event.preventDefault(); this.brush.confirmShape(); this.update(); return;
     }
     if (this.readOnly) return;
     if (!window.desktop && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') { event.preventDefault(); void this.command(event.shiftKey ? 'save-as' : 'save'); return; }
     if (window.desktop && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') return;
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') { event.preventDefault(); void this.command(event.shiftKey ? 'redo' : 'undo'); }
-    else if (event.key === 'Delete' || event.key === 'Backspace') { event.preventDefault(); void this.remove(); }
+    else if (event.key === 'Delete' || event.key === 'Backspace') { event.preventDefault(); if (!this.brush.editingShape) void this.remove(); }
   }
   /** 破棄を確認してワールド画面を閉じる。@param なし @returns 完了 */
   private async close(): Promise<void> {

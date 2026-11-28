@@ -2,8 +2,91 @@ import { test, expect } from '@playwright/test';
 import { createPackageZip } from '../../../../src/features/persistence/package-zip.ts';
 import { WorkPackage } from '../../../../src/features/persistence/work-package.ts';
 import type { Page } from '@playwright/test';
-import { canvasPoint, selectFacility, enterFloorplan } from '../../../helpers/canvas.ts';
+import { canvasPoint, selectFacility, enterFloorplan, switchFloor } from '../../../helpers/canvas.ts';
+import { load } from '../../../helpers/editor-workspace.ts';
+import { clickCell } from '../../../helpers/region-editor.ts';
 import { sampleWorkFiles, beginWorld, clickWorld } from '../../../helpers/world-editor.ts';
+import { addFacility, createDocument } from '../../../../src/features/map/document.ts';
+import { CANVAS_METRICS } from '../../../../src/features/canvas/metrics.ts';
+
+for (const readOnly of [false, true]) {
+  test(`${readOnly ? '閲覧' : '編集'}のツール表示と有効状態をワールド・地域・間取りで切り替える`, /** 各モードで表示される操作を確認する。@param fixture 画面 @returns 完了 */ async ({ page }) => {
+    const { files } = await sampleWorkFiles(), blob = await createPackageZip(files);
+    await page.goto('/');
+    const chooser = page.waitForEvent('filechooser');
+    await page.locator('#empty-map').getByRole('button', { name: readOnly ? '作品を閲覧専用で開く' : '作品を開く', exact: true }).click();
+    await (await chooser).setFiles({ name: 'tools.smepkg', mimeType: 'application/x-smepkg', buffer: Buffer.from(await blob.arrayBuffer()) });
+    await expectTools('.world-tools', ['選択', '計測'], '地域');
+    await clickWorld(page, 8, 12);
+    await page.getByRole('button', { name: readOnly ? '地域を閲覧' : '地域を編集', exact: true }).click();
+    await expectTools('#map-tools', ['選択', '計測', 'ルート探索'], '水域');
+    await page.locator('#map-canvas').click({ position: await canvasPoint(page, { x: 2.5, y: 2.5 }) });
+    await page.getByRole('button', { name: readOnly ? '間取りを閲覧' : '間取りを編集', exact: true }).click();
+    await expectTools('#plan-tools', ['選択', '計測'], '水域');
+    if (!readOnly) {
+      const palette = page.locator('#plan-tools');
+      await expect(palette.getByRole('button', { name: '軌道を再接続', exact: true })).toBeEnabled();
+      await switchFloor(page, '2階');
+      await expect(palette.getByRole('button', { name: '軌道を再接続', exact: true })).toHaveCount(0);
+      await expect(palette.getByRole('button', { name: '水域', exact: true })).toHaveCount(0);
+      await expect(palette.getByRole('button', { name: '家具', exact: true })).toBeEnabled();
+    }
+
+    /** 使用できる共通ツールと編集用ツールの表示を調べる。@param selector パレット @param common 閲覧でも使えるツール @param editTool 編集用の代表ツール @returns 完了 */
+    async function expectTools(selector: string, common: string[], editTool: string): Promise<void> {
+      const palette = page.locator(selector);
+      for (const name of common) await expect(palette.getByRole('button', { name, exact: true })).toBeEnabled();
+      if (readOnly) await expect(palette.getByRole('button')).toHaveCount(common.length);
+      else await expect(palette.getByRole('button', { name: editTool, exact: true })).toBeEnabled();
+    }
+  });
+}
+
+test('色を選ぶ共通一覧は約10件の高さで残りの色をスクロールできる', /** 単独の色選択と設定フォームで表示範囲と選択を確認する。@param fixture 画面 @returns 完了 */ async ({ page }) => {
+  await page.setViewportSize({ width: 1360, height: 1100 });
+  const doc = createDocument(), facility = addFacility(doc, 2, 2);
+  for (let i = 1; i <= 17; i++) doc.palettes.map.push({ id: `picker-${i}`, name: `確認色${i}`, color: `#3355${i.toString(16).padStart(2, '0')}` });
+  doc.paint['24,20'] = 'forest';
+  await load(page, doc);
+  await selectFacility(page, facility);
+  await page.getByRole('button', { name: '色を選択', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  const confirm = dialog.getByRole('button', { name: '確定', exact: true });
+  await expect(dialog.getByRole('heading', { name: '色を選択', exact: true })).toBeVisible();
+  await chooseLastColor();
+  await confirm.click();
+
+  await page.getByRole('button', { name: '名称範囲を置く', exact: true }).click();
+  await clickCell(page, 32, 20);
+  await expect(dialog.getByRole('heading', { name: '名称範囲を設定', exact: true })).toBeVisible();
+  await chooseLastColor();
+  await expect(dialog.getByLabel('名称', { exact: true })).toHaveValue('確認色17');
+  await confirm.click();
+
+  await clickCell(page, 24, 20);
+  await page.getByRole('button', { name: '名称範囲に変換', exact: true }).click();
+  await expect(dialog.getByRole('heading', { name: '地形を名称範囲に変換', exact: true })).toBeVisible();
+  await chooseLastColor();
+  await expect(dialog.getByLabel('名称', { exact: true })).toHaveValue('確認色17');
+  await confirm.click();
+  await expect(dialog).toBeHidden();
+
+  /** 一覧を最後までスクロールして色を選ぶ。@param なし @returns 完了 */
+  async function chooseLastColor(): Promise<void> {
+    const list = dialog.locator('wa-button-group.palette-list');
+    const rows = list.locator('wa-button.palette-row');
+    await expect(rows).toHaveCount(18);
+    await expect(rows.nth(9)).toBeInViewport({ ratio: .9 });
+    await expect(rows.nth(10)).not.toBeInViewport({ ratio: .5 });
+    await expect(confirm).toBeInViewport();
+    await list.hover();
+    await page.mouse.wheel(0, 1000);
+    await expect(rows.last()).toBeInViewport();
+    const lastColor = list.getByRole('button', { name: '確認色17', exact: true });
+    await lastColor.click();
+    await expect(lastColor).toHaveAttribute('aria-pressed', 'true');
+  }
+});
 
 /** 拡張パネルのアイコンと名称の表示を確認する。@param page 画面 @param selector 対象のボタン列 @returns 完了 */
 async function expectPanelIcons(page: Page, selector: string): Promise<void> {
@@ -57,7 +140,8 @@ test('三つのモードで共通パレットを開き現在のタブだけ編�
   await expect(dialog.getByRole('status')).toHaveText('カラーパレットを反映しました。');
   await expect(dialog).toBeVisible();
   await clickWorld(page, 8, 12); await expect(page.getByRole('button', { name: '地域を編集' })).toBeEnabled(); await page.getByRole('button', { name: '地域を編集' }).click();
-  await expect(page.locator('#map-tools .section h3')).toHaveText(['操作','地形','通行','設置物','名称範囲']); await expect(page.locator('#map-tools [data-action=comment-tool]')).toHaveAttribute('data-icon','message-circle');
+  await expect(page.locator('#map-tools .section h3')).toHaveText(['操作','地形','通行','設置物']); await expect(page.locator('#map-tools [data-action=comment-tool]')).toHaveAttribute('data-icon','message-circle');
+  await expectNameTag(page, '#map-tools');
   await expectPanelIcons(page, '.workspace .extension-panel-rail');
   await expect(page.locator('.shell .toolbar')).toHaveCSS('background-color', 'rgb(40, 44, 50)');
   await expect(page.locator('.sidebar:has(#map-tools)')).toHaveCSS('background-color', 'rgb(40, 44, 50)');
@@ -66,7 +150,8 @@ test('三つのモードで共通パレットを開き現在のタブだけ編�
   dialog = page.locator('.palette-editor:visible');
   await expect(dialog.getByRole('tab', { name: '地域', exact: true })).toHaveAttribute('aria-selected', 'true'); await expect(dialog.getByRole('button', { name: '色を追加' })).toBeEnabled();
   await dialog.getByRole('tab', { name: 'ワールド' }).click(); await expect(dialog.locator('.palette-row').last().locator('input[name=name]')).toHaveValue('ワールド色'); await expect(dialog.getByRole('button', { name: '色を追加' })).toBeDisabled(); await page.locator('.extension-panel-rail [data-panel=palette]').click();
-  await selectFacility(page, facility); await enterFloorplan(page); await expect(page.locator('#plan-tools .section h3')).toHaveText(['操作','地形','通行','建築','床材','設置物','名称範囲']); await expect(page.locator('#plan-tools [data-action=comment-tool]')).toHaveAttribute('data-icon','message-circle'); await expectPanelIcons(page, '.workspace .extension-panel-rail'); await page.locator('.extension-panel-rail').getByRole('button', { name: 'カラーパレット' }).click(); dialog = page.locator('.palette-editor:visible');
+  await selectFacility(page, facility); await enterFloorplan(page); await expect(page.locator('#plan-tools .section h3')).toHaveText(['操作','地形','通行','建築','床材','設置物']); await expect(page.locator('#plan-tools [data-action=comment-tool]')).toHaveAttribute('data-icon','message-circle'); await expectPanelIcons(page, '.workspace .extension-panel-rail'); await page.locator('.extension-panel-rail').getByRole('button', { name: 'カラーパレット' }).click(); dialog = page.locator('.palette-editor:visible');
+  await expectNameTag(page, '#plan-tools');
   await expect(page.locator('.sidebar:has(#plan-tools)')).toHaveCSS('background-color', 'rgb(40, 44, 50)');
   await expect(page.locator('#plan-tools wa-button.active').first().getByRole('button')).toHaveCSS('background-color', 'rgb(53, 77, 61)');
   await expect(dialog.getByRole('tab', { name: '間取り', exact: true })).toHaveAttribute('aria-selected', 'true'); await expect(dialog.getByRole('button', { name: '色を追加' })).toBeEnabled();
@@ -184,23 +269,37 @@ test('ワールドの共通アイコンパレットと描画域右上のブラ�
   await expect(tools.getByRole('button', { name: '石垣', exact: true })).toHaveCount(0);
   await expect(panel).toBeHidden();
   for (const button of await tools.locator('[data-world-tool]').all()) { await expect(button).toHaveClass(/icon-tool/); await expect(button.locator('svg')).toHaveCount(1); }
-  for (const button of await tools.locator('[data-world-command=name-make], [data-world-command=name-clear]').all()) { await expect(button).toHaveClass(/icon-tool/); await expect(button.locator('svg')).toHaveCount(1); }
   await tools.getByRole('button', { name: '森林・林', exact: true }).hover(); await expect(page.getByRole('tooltip')).toContainText('森林・林');
   await tools.getByRole('button', { name: '森林・林', exact: true }).click(); await expect(panel).toBeVisible();
   await expect(panel.locator('.world-active-tool')).toHaveText('森林・林 · フリー'); await expect(panel.getByRole('group', { name: '消去対象' })).toBeHidden();
   await panel.getByRole('slider', { name: 'ブラシサイズ' }).fill('3'); await expect(panel.locator('.world-brush-info')).toHaveText('3 × 3セル（6 km × 6 km）');
   const area = (await page.locator('.world-map-area').boundingBox())!, box = (await panel.boundingBox())!;
-  expect(area.x + area.width - box.x - box.width).toBeCloseTo(22, 0); expect(box.y - area.y).toBeCloseTo(12, 0);
+  expect(area.x + area.width - box.x - box.width).toBeCloseTo(22, 0);
+  expect(box.y - area.y).toBeCloseTo(CANVAS_METRICS.rulerPx + 12, 0);
   await tools.getByRole('button', { name: '消しゴム', exact: true }).click(); await expect(panel.getByRole('group', { name: '消去対象' })).toBeVisible();
-  for (const name of ['選択', '四角形で範囲選択', '計測']) { await tools.getByRole('button', { name, exact: true }).click(); await expect(panel).toBeHidden(); }
+  for (const name of ['選択', '名称範囲を置く', '計測']) { await tools.getByRole('button', { name, exact: true }).click(); await expect(panel).toBeHidden(); }
   await page.setViewportSize({ width: 1000, height: 720 }); await tools.getByRole('button', { name: '水域', exact: true }).click(); await expect(panel).toBeVisible();
   const narrowArea = (await page.locator('.world-map-area').boundingBox())!, narrowPanel = (await panel.boundingBox())!;
   expect(narrowArea.x + narrowArea.width - narrowPanel.x - narrowPanel.width).toBeCloseTo(22, 0);
+  expect(narrowPanel.y - narrowArea.y).toBeCloseTo(CANVAS_METRICS.rulerPx + 12, 0);
 });
+
+/** 名称範囲のタグが設置物グループにあることを確認する。@param page 画面 @param selector パレットのセレクター @returns 完了 */
+async function expectNameTag(page: Page, selector: string): Promise<void> {
+  const tools = page.locator(selector);
+  const placement = tools.locator('.section').filter({ has: page.getByRole('heading', { name: '設置物', exact: true }) });
+  const tag = placement.locator('[data-icon=tag]');
+  await expect(tag.locator('svg')).toBeVisible();
+  await expect(tag.getByRole('button')).toHaveAccessibleName('名称範囲を置く');
+  for (const name of ['四角形で範囲選択', 'ブラシで範囲選択', '範囲に名称を設定', '範囲選択をクリア']) {
+    await expect(tools.getByRole('button', { name, exact: true })).toHaveCount(0);
+  }
+}
 
 test('ワールドのパレットは共通グループ順と指定アイコンを表示する', /** グループ順とコメントを確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
   await beginWorld(page);
-  await expect(page.locator('.world-tools .section h3')).toHaveText(['操作','地形','設置物','名称範囲']);
+  await expect(page.locator('.world-tools .section h3')).toHaveText(['操作','地形','設置物']);
+  await expectNameTag(page, '.world-tools');
   await expect(page.locator('.world-tools [data-world-tool=comment]')).toHaveAttribute('data-icon', 'message-circle'); await expect(page.locator('.world-tools [data-world-tool=comment] svg')).toBeVisible();
   await expect(page.locator('.world-tools [data-world-tool=stone]')).toHaveCount(0);
   for (const name of ['街道', 'その他の道', '隧道を設置', '軌道を描く', '軌道を再接続', 'ルート探索']) await expect(page.locator('.world-tools').getByRole('button', { name, exact: true })).toHaveCount(0);
