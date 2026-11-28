@@ -20,8 +20,10 @@ for (const mode of ['world', 'region', 'floorplan'] as const) {
       state.pause = true;
       state.outcome = 'fail';
     });
-    await save.click();
+    await save.press('Enter');
     await expect(progress).toHaveAccessibleName('保存しています…');
+    await expect(progress).toBeFocused();
+    await expect(progress).toHaveCSS('outline-style', 'none');
     await expect.poll(/** 書き込みの応答待ちになったか調べる。@param なし @returns 応答待ちならtrue */ () => page.evaluate(
       /** 保存保留中か確認する。@param なし @returns 応答待ちならtrue */ () => !!window.packageSaveState?.release
     )).toBe(true);

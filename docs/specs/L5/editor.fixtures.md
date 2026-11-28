@@ -66,7 +66,8 @@ Shift＋クリックで同じ種類の戸同士または窓同士を複数選択
 
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
-| 実装 | `FloorplanEditor.editFixture` | 配置済み建具の確認画面を開き、変更を適用する | [editor.ts](../../../src/modes/floorplan/editor.ts) |
+| 実装 | `FloorplanEditor.confirmFixtures` | 配置済み建具の確認画面を開き、変更を適用する | [editor.ts](../../../src/modes/floorplan/editor.ts) |
+| 実装 | `FixtureConfirmation` | 配置済み建具の正面図、プリセットの候補、寸法と設定を表示する | [confirmation.ts](../../../src/features/fixture-presets/confirmation.ts) |
 | 実装 | `FixturePresetEditor` | 建具プリセット一覧の選択・確認と変更を扱う | [editor.ts](../../../src/features/fixture-presets/editor.ts) |
 | テスト | 標準建具の配置・確認画面での変更・保存復元 | 標準建具の配置と設定変更を保存後に復元する | [editor.fixture-settings.e2e.ts](../../../tests/ST/L5/desktop/editor.fixture-settings.e2e.ts) |
 | テスト | 戸は壁・塀へ標準設置し確認画面からプリセットを適用する | 壁と塀への標準配置、および配置済み建具へのプリセット適用を確認する | [editor.fixture-settings.spec.ts](../../../tests/ST/L5/browser/editor.fixture-settings.spec.ts) |

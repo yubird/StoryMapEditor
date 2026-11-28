@@ -28,7 +28,7 @@ async function roomWorkflow({ page }: { page: Page }): Promise<void> {
   await page.getByRole('button', { name: '戻す', exact: true }).click(); expect((await saved(page)).facilities[0].floorplan).toEqual(original);
   await dragRoom(page); await page.getByRole('switch', { name: '共有する壁をコピーする' }).press('Space'); await page.getByRole('switch', { name: '設置先の壁にマージする' }).press('Space'); await page.getByRole('dialog').getByRole('button', { name: '配置を確定' }).click(); expect((await saved(page)).facilities[0].floorplan!.fixtures).toHaveLength(1);
   await page.getByRole('button', { name: '戻す', exact: true }).click(); expect((await saved(page)).facilities[0].floorplan).toEqual(original);
-  await page.locator('#map-canvas').click({ position: { x: 32 + 18.5 * 8, y: 32 + 18.5 * 8 }, modifiers: ['Meta', 'Shift'] }); await expect(page.locator('#toast')).toContainText('部屋を設定'); await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.locator('#map-canvas').click({ position: { x: 32 + 18.5 * 8, y: 32 + 18.5 * 8 }, modifiers: ['Meta', 'Shift'] }); await expect(page.locator('#toast')).toHaveText('選択位置に登録済みの部屋がありません。'); await expect(page.getByRole('dialog')).toHaveCount(0);
 }
 
 test('閉塞部屋の移動・共有壁コピー・移動先マージ・取消と履歴', roomWorkflow);

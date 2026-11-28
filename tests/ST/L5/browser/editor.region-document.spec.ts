@@ -10,8 +10,8 @@ async function gridWorkflow({ page }: { page: Page }): Promise<void> {
   await startMap(page); await page.getByRole('button', { name: '水域', exact: true }).click(); await clickCell(page, 4, 4);
   await expect(page.locator('#division')).toHaveCount(0); expect((await saved(page)).division).toBe(4);
   await page.locator('#map-canvas').click({ position: { x: 80, y: 16 } }); await page.keyboard.press('Delete'); await expect(page.locator('#toast')).toContainText('マップの端まで選択');
-  await page.getByRole('button', { name: '戻す', exact: true }).click(); await expect(page.locator('#map-info')).toContainText('128列');
-  await page.locator('#map-canvas').click({ position: { x: 80, y: 16 } }); await page.keyboard.press('Delete'); await expect(page.locator('#map-info')).toContainText('127列');
+  await page.getByRole('button', { name: '戻す', exact: true }).click(); await expect(page.locator('#map-info')).toContainText('128 × 128');
+  await page.locator('#map-canvas').click({ position: { x: 80, y: 16 } }); await page.keyboard.press('Delete'); await expect(page.locator('#map-info')).toContainText('127 × 128');
   await page.locator('#browser-edit').click(); await page.getByRole('button', { name: '左に列を追加' }).click(); await page.getByRole('dialog').locator('input[name=count]').fill('2'); await confirm(page);
   const doc = await saved(page); expect(doc.cols).toBe(129); expect(Object.keys(doc.paint)).toHaveLength(0);
 }
@@ -26,7 +26,7 @@ async function fileWorkflow({ page }: { page: Page }): Promise<void> {
   await page.getByRole('dialog').getByLabel('地域名').fill('試験地域');
   await page.getByRole('dialog').locator('input[name=cols]').fill('16'); await page.getByRole('dialog').locator('input[name=rows]').fill('16'); await confirm(page);
   await page.getByRole('button', { name: '地域を編集', exact: true }).click();
-  await expect(page.locator('#map-info')).toContainText('128m × 128m');
+  await expect(page.locator('#map-info')).toContainText('128 m × 128 m');
   const waiting = page.waitForEvent('download'); await page.getByRole('button', { name: 'PNG出力' }).click(); await confirm(page); const download = await waiting;
   const buffer = await readFile((await download.path())!); expect(buffer.subarray(1, 4).toString()).toBe('PNG'); expect(buffer.readUInt32BE(16)).toBe(512);
 }
@@ -48,7 +48,7 @@ test('アンカー拡張・施設移動・フォント維持', transformWorkflow
 
 /** 方位4択・配置維持・履歴・再読込・PNG凡例を検証する。@param fixture 画面 @returns 検証完了 */
 async function orientationWorkflow({ page }: { page: Page }): Promise<void> {
-  await startMap(page); const north = page.getByRole('combobox', { includeHidden: true, name: '北の向き', exact: true }); await expect(north).toHaveValue('top');
+  await startMap(page); const north = page.locator('#north'); await expect(north).toHaveValue('top');
   await page.getByRole('button', { name: '水域', exact: true }).click(); await clickCell(page, 4, 4);
   await page.getByRole('button', { name: '施設', exact: true }).click(); await clickCell(page, 8, 8); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
   const baseline = await saved(page);

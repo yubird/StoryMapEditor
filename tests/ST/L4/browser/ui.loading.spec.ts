@@ -8,8 +8,11 @@ async function loadingFeedback({ page }: { page: Page }): Promise<void> {
   await page.goto('/'); await page.evaluate(delayRead);
   const doc = createDocument(16, 16); doc.name = '読み込み確認';
   const file = { name: 'loading.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) };
+  await page.keyboard.press('Tab');
   await page.locator('#file').setInputFiles(file);
   const indicator = page.locator('#loading-dialog'); await expect(indicator).toBeVisible(); await expect(indicator).toContainText('読み込んでいます…'); await expect(page.locator('#status')).not.toHaveText('読み込んでいます…'); await expect(page.locator('#toast')).toBeHidden();
+  await expect(indicator).toBeFocused();
+  await expect(indicator).toHaveCSS('outline-style', 'none');
   await expect(indicator.locator('.loading-spinner')).toBeVisible(); await expect(indicator.locator('#loading-detail')).toHaveText('マップを開く準備をしています');
   await page.emulateMedia({ reducedMotion: 'reduce' }); await expect(indicator.locator('.loading-spinner')).toHaveCSS('animation-name', 'none'); await page.emulateMedia({ reducedMotion: 'no-preference' }); await expect(indicator.locator('.loading-spinner')).toHaveCSS('animation-name', 'loading-spin');
   await page.keyboard.press('Escape'); await expect(indicator).toBeVisible(); await page.screenshot({ path: 'test-results/loading-indicator.png' });

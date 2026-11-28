@@ -8,7 +8,7 @@
 
 家具・景観の初回配置と移動では、壁と同種の設置物の外周に吸着できる。接する辺の端が近ければ端も揃える。サイズ変更は分割セル刻みで、右辺・下辺が壁に接している矩形は接触辺を固定する。読み込みだけで座標を移動させず、他の設置物や壁の移動にも追従しない。[家具・景観の座標](../L3/model.document.md#家具景観の座標)
 
-選択後の右ペインには「形状を変更」「表示を設定」「名称を中央に戻す」「色を選択」「家具を削除」または「景観を削除」を並べる。矩形の場合は、図面の右下のガイドで拡縮できる。
+選択後の右ペインには「形状を変更」「表示を設定」「名称を中央に戻す」「色を選択」「家具を削除」または「景観を削除」を並べる。矩形の場合は編集時に図面の右下のガイドで拡縮できる。閲覧時は右上の三角形で選択を示す。
 
 ## コピーとペースト
 
@@ -35,6 +35,7 @@
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
 | 実装 | `FloorplanEditor` | 家具・景観・間取り駅の選択、形状変更と配置を処理する | [editor.ts](../../../src/modes/floorplan/editor.ts) |
+| 実装 | `nameFacilityPlacement / drawInitialPlacement` | 施設・駅の仮配置で名称と文字設定を受け取り、配置候補を半透明で描く | [initial-placement.ts](../../../src/features/placed-assets/initial-placement.ts) |
 | 実装 | `objectPasteCandidate / objectPasteIssue` | ペーストの候補位置を調整し、配置できるか検証する | [paste-preview.ts](../../../src/features/placed-assets/paste-preview.ts) |
 | 実装 | `furnitureNames / normalizeFurnitureNames` | 配置済みの家具名を集約し、候補から不要な名称を除く | [name-history.ts](../../../src/features/placed-assets/name-history.ts) |
 | テスト | 家具・景観のサイズ名称色・名称の補完候補・縦書き・保存PNG・Undo／Redo | 家具・景観の名称、色、形状と保存・出力結果を確認する | [editor.objects.spec.ts](../../../tests/ST/L5/browser/editor.objects.spec.ts) |

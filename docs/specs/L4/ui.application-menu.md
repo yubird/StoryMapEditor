@@ -40,7 +40,7 @@ macOSパッケージに含めるElectronの言語データは日本語と英語�
 
 右ペインはサイズ、方位、選択中、編集の順に並べる。情報は項目名と値を上下に並べ、選択対象の種別・名称・補足と、寸法や座標の詳細を分けて示す。「編集」は選択対象や作業状態に応じて操作を表示する。未保存の表示はステータスバーに置く。[右ペインのレイアウト](../../../DESIGN.md#右ペインと階層切替)
 
-ツールや描き方の変更、図面・階の移動、コメント一覧からのジャンプで、前の操作のステータスメッセージを消す。切替先で発生した案内や警告はステータスバーに表示する。
+ツールや描き方の変更、図面・階の移動、コメント一覧からのジャンプで、前の操作のステータスメッセージを消す。切替先で発生した状態・結果・警告はステータスバーに表示する。
 
 ## ツールパレット
 
@@ -66,6 +66,11 @@ macOSパッケージに含めるElectronの言語データは日本語と英語�
 | 実装 | openHelpPage | アプリ同梱の操作ガイドとライセンスを表示する | [help.ts](../../../src/desktop/help.ts) |
 | 実装 | `ToolTooltip` | ツールの操作名・補足をホバーやフォーカスで表示する | [tool-tooltip.ts](../../../src/components/tool-tooltip.ts) |
 | 実装 | `getToolAvailability` | 各画面でツールの表示と操作の可否を判定する | [tool-groups.ts](../../../src/components/tool-groups.ts) |
+| 実装 | `decorateToolPalette / decorateHeaderTools` | ツールとコマンドのアイコン、補助バッジ、ショートカットの表示を設定する | [tool-icons.ts](../../../src/components/tool-icons.ts) |
+| 実装 | `inspectorDetails / inspectorSelection` | 右ペインの項目名、値、選択名と詳細を組み立てる | [inspector-details.ts](../../../src/components/inspector-details.ts) |
+| 実装 | `levelBreadcrumb` | 間取りの現在階と、複数階を切り替えるメニューを組み立てる | [level-breadcrumb.ts](../../../src/modes/floorplan/level-breadcrumb.ts) |
+| 実装 | `EditorFeedback.clearStatus` | 切り替え前の通知とステータスメッセージを消す | [editor-feedback.ts](../../../src/app/editor-feedback.ts) |
+| 実装 | `:is(dialog, [popover]):focus` | ダイアログとポップオーバーの外周に付くフォーカス枠を抑える | [editor-colors.css](../../../src/assets/editor-colors.css) |
 | 実装 | `applyCommandState` | 編集・閲覧モードと処理中の状態に合わせてOSメニューを切り替える | [main.ts](../../../src/desktop/main.ts) |
 | テスト | Aboutのアプリ番号と対応データフォーマットは配布物・保存処理に一致する | About・配布物の番号と対応保存形式の一致を確認する | [ui.application-menu.e2e.ts](../../../tests/ST/L4/desktop/ui.application-menu.e2e.ts) |
 | テスト | 左上のファイル編集アイコン・吹き出し・共通ショートカット・パンくず改名 | 共通メニュー操作と画面コマンドを確認する | [ui.application-menu.spec.ts](../../../tests/ST/L4/browser/ui.application-menu.spec.ts) |
@@ -73,4 +78,7 @@ macOSパッケージに含めるElectronの言語データは日本語と英語�
 | テスト | 配布物の言語データは日本語と英語に限定される | パッケージに日本語と英語の言語データだけが含まれることを確認する | [ui.application-menu.e2e.ts](../../../tests/ST/L4/desktop/ui.application-menu.e2e.ts) |
 | テスト | 表示メニューはOSに統一し隣接階透過と建物名表示を操作できる | ネイティブメニューで階層透過と建物名の表示を切り替えられることを確認する | [ui.application-menu.e2e.ts](../../../tests/ST/L4/desktop/ui.application-menu.e2e.ts) |
 | テスト | ツール吹き出しの全対象即時表示・SVGホバー・フェード・フォーカス・スクロール | アイコンのホバー・フォーカス・スクロールによる吹き出しの表示と解除を確認する | [ui.application-menu.spec.ts](../../../tests/ST/L4/browser/ui.application-menu.spec.ts) |
-| テスト | 編集・閲覧のツール表示と有効状態をワールド・地域・間取りで切り替える | モードと階でツールの表示・有効状態が切り替わることを確認する | [ui.palette.spec.ts](../../../tests/ST/L4/browser/ui.palette.spec.ts) |
+| テスト | 編集のツール表示と有効状態をワールド・地域・間取りで切り替える | 未オープンから編集までのツールの表示と有効状態を確認する | [ui.palette.spec.ts](../../../tests/ST/L4/browser/ui.palette.spec.ts) |
+| テスト | 閲覧のツール表示と有効状態をワールド・地域・間取りで切り替える | 閲覧専用の各図面で利用できるツールと表示を確認する | [ui.palette.spec.ts](../../../tests/ST/L4/browser/ui.palette.spec.ts) |
+| テスト | 右ペインの項目名と値を3モードで縦に揃える | 見出しの区切り、値の字下げ、操作の縦並びを確認する | [ui.mode-navigation.spec.ts](../../../tests/ST/L4/browser/ui.mode-navigation.spec.ts) |
+| テスト | ツールとワールド・地域・間取り・階を切り替えると前のステータスを消す | 切り替え前の状態や通知を切り替え先に残さないことを確認する | [ui.region-entry.spec.ts](../../../tests/ST/L4/browser/ui.region-entry.spec.ts) |

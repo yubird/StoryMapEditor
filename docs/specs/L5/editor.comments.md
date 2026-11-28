@@ -35,6 +35,7 @@
 | --- | --- | --- | --- |
 | 実装 | Editor.editLocalComment | 地域と間取りのコメントを編集する | [editor.ts](../../../src/app/editor.ts) |
 | 実装 | `normalizeCommentText / parseCommentData` | コメントの文字列を正規化し、所属と座標などの保存値を検証する | [model.ts](../../../src/features/comments/model.ts) |
+| 実装 | `parseCommentInput` | コメント入力の層、メモ、補足を検証する | [editing.ts](../../../src/features/comments/editing.ts) |
 | 実装 | `applyComment / pruneUnusedScenarioItems` | 構成への割り当てとコメントがなくなった枝の整理を行う | [editing.ts](../../../src/features/comments/editing.ts)・[model.ts](../../../src/features/comments/model.ts) |
 | 実装 | `CommentList` | コメント一覧パネルを表示し、編集画面と一覧の状態を同期する | [list.ts](../../../src/features/comments/list.ts) |
 | テスト | 間取りの各階のコメント移動は階IDを変えず、2階削除時はその階だけ消える | コメントの位置と所属、削除後の保存を確認する | [editor.comments.spec.ts](../../../tests/ST/L5/browser/editor.comments.spec.ts) |

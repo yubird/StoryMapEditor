@@ -56,6 +56,6 @@ npm run test:desktop
 
 保存形式の定義と参照用の雛形は `formats/` に置く。
 
-[Phase.25 デザインと操作の統一](docs/plans/phase-25.md)はステップ1〜5が完了し、ステップ6に配布アプリの検証を残している。[デザイン基準](DESIGN.md)・[ステップ4・5の完了記録](docs/history/roadmap.md#phase25-デザインと操作の統一ステップ45)・[Phase.24までの完了記録](docs/history/roadmap.md#phase24-コードのリファクタリングと性能の見直し)を参照する。
+[Phase.25 デザインと操作の統一](docs/plans/phase-25.md)はステップ1〜5が完了し、ステップ6はマージ前の差分レビュー待ち。[デザイン基準](DESIGN.md)・[ステップ4・5の完了記録](docs/history/roadmap.md#phase25-デザインと操作の統一ステップ45)・[Phase.24までの完了記録](docs/history/roadmap.md#phase24-コードのリファクタリングと性能の見直し)を参照する。
 
 利用者データと一時出力の扱いは[文書一覧の更新方針](docs/README.md#読み方と更新)、移行の実績は[移行履歴](docs/history/data-migration.md)を参照する。

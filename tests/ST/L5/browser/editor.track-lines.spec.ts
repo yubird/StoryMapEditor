@@ -24,7 +24,7 @@ async function workflow(page: Page, mode: 'map' | 'plan'): Promise<void> {
   await click(page, 20, 12); await click(page, 20, 28); await page.keyboard.press('Enter');
   result = await saved(page); surface = mode === 'map' ? result : result.facilities[0].floorplan!; expect(surface.trackLines).toHaveLength(4); expect(surface.trackLines![3].startConnection).toEqual({ trackId: surface.trackLines![0].id });
   await click(page, 14, 12); await click(page, 24, 12); await expect(page.locator('#toast')).toContainText('重ね'); await page.keyboard.press('Escape');
-  await click(page, 24, 12, true); await expect(page.locator('#selection-info')).toContainText('軌道を選択中');
+  await click(page, 24, 12, true); await expect(page.locator('#selection-info')).toHaveText('軌道');
   const from = await canvasPoint(page, { x: 28.5 / 4, y: 12.5 / 4 }), to = await canvasPoint(page, { x: 30.5 / 4, y: 12.5 / 4 }), box = (await page.locator('#map-canvas').boundingBox())!;
   await page.mouse.move(box.x + from.x, box.y + from.y); await page.mouse.down(); await page.mouse.move(box.x + to.x, box.y + to.y, { steps: 5 }); await page.mouse.up();
   result = await saved(page); surface = mode === 'map' ? result : result.facilities[0].floorplan!; expect(surface.trackLines![0].end).toEqual({ X: 7, Y: 3, SX: 2, SY: 0 });
@@ -115,13 +115,13 @@ async function rightClickCancel(page: Page, mode: 'map' | 'plan'): Promise<void>
   await click(page, 12, 12); await cancelAt(20, 20);
   await click(page, 12, 24); await click(page, 28, 24); await page.keyboard.press('Enter');
   await click(page, 12, 36); await click(page, 20, 36); await click(page, 28, 40); await cancelAt(36, 44);
-  await click(page, 40, 40); await click(page, 48, 44); await page.keyboard.press('Escape'); await expect(tool).toHaveClass(/active/);
+  await click(page, 40, 40); await click(page, 48, 44); await page.keyboard.press('Escape'); await expect(page.locator(mode === 'map' ? '#map-tools [data-tool=track]' : '#plan-tools [data-plan-tool=track]')).toHaveClass(/active/);
   await click(page, 40, 32); await click(page, 48, 32); await click(page, 52, 36); await page.keyboard.press('Enter');
   let result = await saved(page), surface = mode === 'map' ? result : result.facilities[0].floorplan!;
   expect(surface.trackLines).toHaveLength(3); expect(surface.trackLines![0].start).toEqual({ X: 3, Y: 6, SX: 0, SY: 0 }); expect(surface.trackLines![1].start).toEqual({ X: 10, Y: 8, SX: 0, SY: 0 });
   await page.getByRole('button', { name: '戻す', exact: true }).click(); result = await saved(page); surface = mode === 'map' ? result : result.facilities[0].floorplan!; expect(surface.trackLines).toHaveLength(1);
   /** 仮線の終点へ移動して右クリックする。@param x 分割列 @param y 分割行 @returns 完了 */
-  async function cancelAt(x: number, y: number): Promise<void> { const at = await canvasPoint(page, { x: (x + .5) / 4, y: (y + .5) / 4 }); await page.locator('#map-canvas').hover({ position: at }); await page.locator('#map-canvas').click({ position: at, button: 'right' }); await expect(page.locator('#context')).toBeHidden(); await expect(tool).toHaveClass(/active/); }
+  async function cancelAt(x: number, y: number): Promise<void> { const at = await canvasPoint(page, { x: (x + .5) / 4, y: (y + .5) / 4 }); await page.locator('#map-canvas').hover({ position: at }); await page.locator('#map-canvas').click({ position: at, button: 'right' }); await expect(page.locator('#context')).toBeHidden(); await expect(page.locator(mode === 'map' ? '#map-tools [data-tool=track]' : '#plan-tools [data-plan-tool=track]')).toHaveClass(/active/); }
 }
 test('地域の軌道をEnterで一括確定し右クリック・Escapeで作成中の全区間を取消', /** 地域の確定と取消を確認する。@param fixture 画面 @returns 完了 */ async ({ page }) => rightClickCancel(page, 'map'));
 test('間取りの軌道をEnterで一括確定し右クリック・Escapeで作成中の全区間を取消', /** 間取りの確定と取消を確認する。@param fixture 画面 @returns 完了 */ async ({ page }) => rightClickCancel(page, 'plan'));

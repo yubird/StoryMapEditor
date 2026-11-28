@@ -8,7 +8,7 @@ import { pillarAt } from '../../features/floorplan/pillars.ts';
 import { DEFAULT_FONT_SIZE } from '../../features/labels/defaults.ts';
 import { editSnapshot } from '../../features/history/edit-snapshot.ts';
 import { objectContains } from '../../features/placed-assets/objects.ts';
-import { MAX_FLOOR, floorAt, floorNumber } from '../../features/floorplan/floors.ts';
+import { floorAt, floorNumber } from '../../features/floorplan/floors.ts';
 import { InputDialog } from '../../components/dialog.ts';
 import type { Cell, Facility, MapDocument } from '../../models/map.ts';
 import { key } from '../../utils/grid.ts';

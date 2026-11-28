@@ -22,7 +22,10 @@ for (const mode of ['region', 'floorplan', 'readonly', 'readonly-floorplan'] as 
     if (mode === 'readonly-floorplan') { await page.locator('#map-canvas').click({ position: await canvasPoint(page, { x: 2.5, y: 2.5 }) }); await page.getByRole('button', { name: '間取りを閲覧', exact: true }).click(); await expect(page.locator('#plan-tools')).toBeVisible(); }
     const chooser = page.waitForEvent('filechooser'); await page.locator('.shell .header').getByRole('button', { name: readOnly ? '作品を閲覧専用で開く' : '作品を開く', exact: true }).click(); await (await chooser).setFiles({ name: 'next.smepkg', mimeType: 'application/x-smepkg', buffer: next });
     if (!readOnly) {
-      const dialog = page.getByRole('dialog'); await expect(dialog).toContainText('保存していない編集があります'); await selectChoice(dialog.getByLabel('現在の編集'), mode === 'region' ? '保存して開く' : '破棄して開く');
+      const dialog = page.locator('dialog:modal').filter({ has: page.getByRole('heading', { name: '保存していない編集があります', exact: true }) });
+      await expect(dialog).toHaveCSS('outline-style', 'none');
+      await expect(dialog.getByRole('button', { name: '現在の編集を選択', exact: true })).toBeFocused();
+      await selectChoice(dialog.getByLabel('現在の編集'), mode === 'region' ? '保存して開く' : '破棄して開く');
       const download = mode === 'region' ? page.waitForEvent('download') : null; await dialog.getByRole('button', { name: '確定' }).click(); if (download) { const saved = await WorkPackage.open(new Blob([new Uint8Array(await readFile((await (await download).path())!))])); expect((await saved.loadRegion(region)).document.north).toBe('right'); expect(saved.drawingBase().viewport).toEqual({ zoom: 1.25, ...worldView }); }
     }
     await expect(page.locator('.world-name')).toHaveText('切替先'); await expect(page.locator('.world-view')).toHaveClass(readOnly ? /world-read-only/ : /^world-view$/);

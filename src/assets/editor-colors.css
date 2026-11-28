@@ -66,6 +66,9 @@ button.primary {
 button:enabled:active { background-color: color-mix(in oklab, var(--button-fill), var(--wa-color-mix-active)); }
 button:disabled { opacity: .5; }
 
+/* フォーカス枠はダイアログやポップオーバーの内側の操作部品に表示する。 */
+:is(dialog, [popover]):focus { outline: none; }
+
 :is(button:focus-visible, input:focus, select:focus, textarea:focus) {
   outline: var(--wa-focus-ring);
   outline-offset: var(--wa-focus-ring-offset);

@@ -27,12 +27,12 @@ test('作品を維持したまま開く選択を取り消し、作品を閉じ�
     await page.locator('.world-toolbar [data-world-command=rename]').click(); await page.getByRole('dialog').getByLabel('作品名').fill('未保存'); await page.getByRole('dialog').getByRole('button', { name: '確定' }).click();
     await application.evaluate(invokeMenu, 'open'); await expect(page.locator('.world-name')).toHaveText('未保存');
     await expect.poll(/** 閉じる項目を取得する。@param なし @returns 名称とショートカット */ async () => application.evaluate(/** 閉じる項目の状態を返す。@param electron Electron API @returns 名称とキー */ ({ Menu }) => { const item = Menu.getApplicationMenu()!.getMenuItemById('close-work')!; return [item.label, item.accelerator]; })).toEqual(['作品を閉じる', 'CmdOrCtrl+W']);
-    await application.evaluate(invokeMenu, 'close-work'); await expect(page.getByRole('dialog').getByLabel('閉じる前の操作')).toBeVisible(); await page.getByRole('dialog').getByRole('button', { name: 'キャンセル' }).click(); await expect(page.locator('.world-name')).toHaveText('未保存');
-    await application.evaluate(invokeMenu, 'close-work'); await selectChoice(page.getByRole('dialog').getByLabel('閉じる前の操作'), '変更を破棄して閉じる'); await page.getByRole('dialog').getByRole('button', { name: '実行' }).click(); await expect(page.locator('#empty-map')).toBeVisible();
+    await application.evaluate(invokeMenu, 'close-work'); await expect(page.getByRole('dialog').getByRole('button', { name: '閉じる前の操作を選択', exact: true })).toBeVisible(); await page.getByRole('dialog').getByRole('button', { name: 'キャンセル' }).click(); await expect(page.locator('.world-name')).toHaveText('未保存');
+    await application.evaluate(invokeMenu, 'close-work'); await selectChoice(page.getByRole('dialog').locator('select[name=choice]'), '変更を破棄して閉じる'); await page.getByRole('dialog').getByRole('button', { name: '実行' }).click(); await expect(page.locator('#empty-map')).toBeVisible();
     await expect.poll(/** 未読込時の項目名を取得する。@param なし @returns 項目名 */ async () => application.evaluate(/** 閉じる項目の名称を返す。@param electron Electron API @returns 名称 */ ({ Menu }) => Menu.getApplicationMenu()!.getMenuItemById('close-work')!.label)).toBe('ウィンドウを閉じる');
     await application.evaluate(approveOpen, path); await application.evaluate(invokeMenu, 'open'); await enterRegionFromWorld(page); await selectChoice(page.locator('#north'), 'right');
-    await application.evaluate(invokeMenu, 'close-work'); await expect(page.getByRole('dialog').getByLabel('閉じる前の操作')).toBeVisible(); await page.getByRole('dialog').getByRole('button', { name: 'キャンセル' }).click(); await expect(page.locator('#north')).toHaveValue('right');
-    await application.evaluate(invokeMenu, 'close-work'); await selectChoice(page.getByRole('dialog').getByLabel('閉じる前の操作'), '変更を破棄して閉じる'); await page.getByRole('dialog').getByRole('button', { name: '実行' }).click(); await expect(page.locator('#empty-map')).toBeVisible();
+    await application.evaluate(invokeMenu, 'close-work'); await expect(page.getByRole('dialog').getByRole('button', { name: '閉じる前の操作を選択', exact: true })).toBeVisible(); await page.getByRole('dialog').getByRole('button', { name: 'キャンセル' }).click(); await expect(page.locator('#north')).toHaveValue('right');
+    await application.evaluate(invokeMenu, 'close-work'); await selectChoice(page.getByRole('dialog').locator('select[name=choice]'), '変更を破棄して閉じる'); await page.getByRole('dialog').getByRole('button', { name: '実行' }).click(); await expect(page.locator('#empty-map')).toBeVisible();
 
   } finally { await application.evaluate(quitApp); await application.close(); }
 });
@@ -56,7 +56,7 @@ test('地域から新規作品の作成を取り消し、編集を保存して�
     const confirm = page.getByRole('dialog'); await confirm.getByRole('button', { name: 'キャンセル' }).click();
     await expect(page.locator('#north')).toHaveValue('right');
     await page.locator('.header-actions [data-action=new]').click();
-    await selectChoice(confirm.getByLabel('現在の編集'), '保存して作成');
+    await selectChoice(confirm.locator('select[name=choice]'), '保存して作成');
     await confirm.getByRole('button', { name: '確定' }).click();
     await page.getByRole('dialog').getByLabel('作品名').fill('新しい作品');
     await page.getByRole('dialog').getByRole('button', { name: '作成' }).click();
@@ -106,8 +106,16 @@ test('ワールドの未保存編集をFinderからの切替時に取消また�
     const page = await application.firstWindow(); await application.evaluate(sendExternalFiles, [original]); await expect(page.locator('.world-name')).toHaveText('試験ワールド');
     await page.getByRole('button', { name: '森林・林', exact: true }).click(); await page.getByLabel('ワールド表示キャンバス').click({ position: { x: 160, y: 160 } });
     await application.evaluate(sendExternalFiles, [broken]); await expect(page.locator('.world-status')).toContainText('不正'); await expect(page.locator('.world-name')).toHaveText('試験ワールド');
-    await application.evaluate(sendExternalFiles, [next]); const dialog = page.getByRole('dialog'); await expect(dialog).toContainText('保存していない編集があります'); await page.keyboard.press('Escape'); await expect(page.locator('.world-name')).toHaveText('試験ワールド');
-    await application.evaluate(rejectSaveDialog); await application.evaluate(sendExternalFiles, [next]); await selectChoice(dialog.getByLabel('現在の編集'), '保存して開く'); await dialog.getByRole('button', { name: '確定', exact: true }).click(); await expect(page.locator('.world-name')).toHaveText('切替先');
+    await page.keyboard.press('Tab');
+    await application.evaluate(sendExternalFiles, [next]);
+    const dialog = page.locator('dialog:modal').filter({ has: page.getByRole('heading', { name: '保存していない編集があります', exact: true }) });
+    const choice = dialog.getByRole('button', { name: '現在の編集を選択', exact: true });
+    await expect(dialog).toHaveCSS('outline-style', 'none');
+    await expect(choice).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(dialog.getByRole('button', { name: 'キャンセル', exact: true })).toBeFocused();
+    await page.keyboard.press('Escape'); await expect(page.locator('.world-name')).toHaveText('試験ワールド');
+    await application.evaluate(rejectSaveDialog); await application.evaluate(sendExternalFiles, [next]); await expect(dialog).toBeVisible(); await selectChoice(dialog.locator('select[name=choice]'), '保存して開く'); await dialog.getByRole('button', { name: '確定', exact: true }).click(); await expect(page.locator('.world-name')).toHaveText('切替先');
     const saved = await WorkPackage.open(new Blob([await readFile(original)])); expect(Object.values(saved.drawingBase().drawing.paint)).toContain('forest');
   } finally { await application.evaluate(quitApp); await application.close(); }
 });
@@ -122,8 +130,13 @@ test('間取りの未保存編集をFinderからの切替時に取消または�
   try {
     const page = await application.firstWindow(); await application.evaluate(sendExternalFiles, [original]); await enterRegionFromWorld(page); await selectFacility(page, facility, doc.division); await enterFloorplan(page);
     await page.getByRole('button', { name: '板張り', exact: true }).click(); await page.locator('#map-canvas').click({ position: await canvasPoint(page, { x: 1.125, y: 1.125 }) }); await expect(page.locator('.region-modified')).toBeVisible();
-    await application.evaluate(sendExternalFiles, [next]); const dialog = page.getByRole('dialog'); await expect(dialog).toContainText('保存していない編集があります'); await page.keyboard.press('Escape'); await expect(page.locator('#plan-tools')).toBeVisible(); await expect(page.locator('.region-modified')).toBeVisible();
-    await application.evaluate(rejectSaveDialog); await application.evaluate(sendExternalFiles, [next]); await selectChoice(dialog.getByLabel('現在の編集'), '保存して開く'); await dialog.getByRole('button', { name: '確定', exact: true }).click(); await expect(page.locator('.world-name')).toHaveText('切替先');
+    await application.evaluate(sendExternalFiles, [next]);
+    const dialog = page.locator('dialog:modal').filter({ has: page.getByRole('heading', { name: '保存していない編集があります', exact: true }) });
+    const choice = dialog.getByRole('button', { name: '現在の編集を選択', exact: true });
+    await expect(dialog).toHaveCSS('outline-style', 'none');
+    await expect(choice).toBeFocused();
+    await page.keyboard.press('Escape'); await expect(page.locator('#plan-tools')).toBeVisible(); await expect(page.locator('.region-modified')).toBeVisible();
+    await application.evaluate(rejectSaveDialog); await application.evaluate(sendExternalFiles, [next]); await expect(dialog).toBeVisible(); await selectChoice(dialog.locator('select[name=choice]'), '保存して開く'); await dialog.getByRole('button', { name: '確定', exact: true }).click(); await expect(page.locator('.world-name')).toHaveText('切替先');
     const saved = JSON.parse((await decodeFixture(await readFile(original))).toString()); expect(Object.values(saved.facilities[0].floorplan.floors)).toContain('wood');
   } finally { await application.evaluate(quitApp); await application.close(); }
 });

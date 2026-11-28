@@ -9,8 +9,7 @@ import { canPlaceDirection, moveDirection, snapDirection } from '../../features/
 import { editSnapshot } from '../../features/history/edit-snapshot.ts';
 import { DEFAULT_FONT_SIZE } from '../../features/labels/defaults.ts';
 import { editNameRange, editNameRangeFont, nameRangeCenter } from '../../features/labels/editor.ts';
-import { subtitleField } from '../../features/labels/subtitle.ts';
-import { selectedWriting, writingField } from '../../features/labels/writing.ts';
+import { selectedWriting } from '../../features/labels/writing.ts';
 import { addEdge } from '../../features/map/document.ts';
 import type { RegionRoute } from '../../features/map/route.ts';
 import { stationLabelAt } from '../../features/placed-assets/station-label.ts';

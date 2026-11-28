@@ -650,7 +650,7 @@ export class Editor {
     const changed = history && this.session.workRegion
       ? history.record(this.regionHistoryPosition(this.session.workRegion.id, JSON.stringify(before.palettes) !== JSON.stringify(this.doc.palettes)), before, this.doc, paletteReferences)
       : this.history.record(before, this.doc);
-    if (!changed) { this.update(brush); return; } this.dirty = true; invalidateFloorplanRendering(brush); this.update(brush); if (newlyExceedsSiteLimit(before, this.doc)) this.message(SITE_LIMIT_MESSAGE, true); }
+    if (!changed) { this.update(); return; } this.dirty = true; invalidateFloorplanRendering(brush); this.update(); if (newlyExceedsSiteLimit(before, this.doc)) this.message(SITE_LIMIT_MESSAGE, true); }
   /** 現在の間取りに対応する編集前の施設か調べる。@param facility 施設 @returns 対象ならtrue */
   private matchesActiveTrackFacility(facility: Facility): boolean { return facility.id === this.floorplan.activeId; }
   /** エラーまたは通知を表示する。@param message 内容 @param error エラー状態 @returns なし */
@@ -662,7 +662,7 @@ export class Editor {
   private refreshFloorplan(brush = false): void {
     if (brush && this.floorplan.gesture?.mode === 'paint' && this.floorplan.tool === 'walkable') { this.requestRender(); return; }
     if (this.floorplan.gesture?.mode === 'paint' && !brush) invalidateFloorplanRendering();
-    this.update(brush);
+    this.update();
   }
   /** 開いている作品・階の状態をパレットの判定へ渡す。@param plan 現在の階 @returns パレットの判定条件 */
   private toolPaletteContext(plan = this.floorplan.plan()): ToolPaletteContext {
@@ -674,8 +674,8 @@ export class Editor {
       ? { state: readOnly ? 'floorplan-read' : 'floorplan-edit', level: floorNumber(plan), hasConnectionFloor: this.floorplan.hasConnectionFloor(), hasComments, locked }
       : { state: readOnly ? 'region-read' : 'region-edit', hasComments, locked };
   }
-  /** 描画と情報パネルを更新する。@param brush ブラシの下地更新を通知済みか @returns なし */
-  private update(brush = false): void {
+  /** 描画と情報パネルを更新する。@param なし @returns なし */
+  private update(): void {
     this.restoreReviewControls();
     this.regionPointer.hideDirectionTooltip();
     this.floorplan.reconcile();

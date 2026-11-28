@@ -20,10 +20,12 @@ test('階段撤去で上階とコメントが消えUndo／Redoで一覧も追従
     await enterRegionFromWorld(page);
     await selectFacility(page, facility);
     await enterFloorplan(page);
-    const dialog = page.getByRole('dialog');
+    const dialog = page.locator('dialog:modal');
     await page.locator('#plan-tools [data-action=comment-tool]').click();
-    await dialog.getByLabel('第1層の名称').fill('話');
-    await dialog.getByRole('button', { name: '確定', exact: true }).click();
+    const scenario = page.getByRole('dialog', { name: 'シナリオ構成' });
+    await scenario.getByLabel('第1層の名称').fill('話');
+    await scenario.getByRole('button', { name: '確定', exact: true }).click();
+    await page.locator('.extension-panel-rail').getByRole('button', { name: 'シナリオ構成', exact: true }).click();
     for (const floor of [
       { label: '1階', memo: '1階のコメント', at: { x: 2.5, y: 2.5 } },
       { label: '2階', memo: '2階のコメント', at: { x: 2.5, y: 2.5 } },
@@ -31,7 +33,7 @@ test('階段撤去で上階とコメントが消えUndo／Redoで一覧も追従
     ]) {
       if (floor.label !== '1階') {
         await page.locator('#plan-tools [data-plan-tool=select]').click();
-        await page.getByRole('button', { name: floor.label, exact: true }).click();
+        await switchFloor(page, floor.label);
         await page.locator('#plan-tools [data-action=comment-tool]').click();
       }
       await page.locator('#map-canvas').click({ position: await canvasPoint(page, floor.at) });
@@ -93,25 +95,30 @@ test('製品版は右端のボタンでコメント一覧を開く', /** メニ�
     await focusPage(application, page);
     await application.evaluate(invokeMenu, 'new');
     await page.getByRole('dialog').getByLabel('作品名').fill('一覧試験'); await page.getByRole('dialog').getByRole('button', { name: '作成' }).click();
-    await page.getByRole('button', { name: 'コメント', exact: true }).click(); await page.getByRole('dialog').getByLabel('第1層の名称').fill('話'); await page.getByRole('dialog').getByRole('button', { name: '確定' }).click();
-    await page.getByLabel('ワールド表示キャンバス').click({ position: { x: 120, y: 120 } }); await page.getByRole('dialog').getByLabel('話（整数）').fill('1'); await page.getByRole('dialog').getByLabel('メモ').fill('実アプリのコメント'); await page.getByRole('dialog').getByRole('button', { name: '確定' }).click();
+    const scenarioToggle = page.locator('.extension-panel-rail').getByRole('button', { name: 'シナリオ構成', exact: true });
+    await page.getByRole('button', { name: 'コメント', exact: true }).click();
+    const scenario = page.getByRole('dialog', { name: 'シナリオ構成' });
+    await scenario.getByLabel('第1層の名称').fill('話');
+    await scenario.getByRole('button', { name: '確定', exact: true }).click();
+    await scenarioToggle.click();
+    await page.getByLabel('ワールド表示キャンバス').click({ position: { x: 120, y: 120 } }); await page.locator('dialog:modal').getByLabel('話（整数）').fill('1'); await page.locator('dialog:modal').getByLabel('メモ').fill('実アプリのコメント'); await page.locator('dialog:modal').getByRole('button', { name: '確定' }).click();
     stage = 'コメントとシナリオ構成のUndo／Redo';
     const worldUndo = page.locator('.world-header [data-world-command=undo]');
     const worldRedo = page.locator('.world-header [data-world-command=redo]');
     await worldUndo.click();
-    await expect(worldRedo).toBeEnabled();
+    await expect(worldRedo.getByRole('button')).toBeEnabled();
     await page.getByRole('button', { name: '選択', exact: true }).click();
     await page.getByLabel('ワールド表示キャンバス').click({ position: { x: 120, y: 120 } });
     await expect(page.locator('.world-selection')).not.toContainText('コメント：1');
     await worldUndo.click();
-    await expect(worldUndo).toBeDisabled();
-    await page.getByRole('button', { name: 'シナリオ構成' }).click();
-    await expect(page.getByRole('dialog').getByLabel('第1層の名称', { exact: true })).toHaveValue('');
-    await page.getByRole('dialog').getByRole('button', { name: 'キャンセル' }).click();
+    await expect(worldUndo.getByRole('button')).toBeDisabled();
+    await scenarioToggle.click();
+    await expect(scenario.getByLabel('第1層の名称', { exact: true })).toHaveValue('');
+    await scenarioToggle.click();
     await worldRedo.click();
-    await expect(worldUndo).toBeEnabled();
+    await expect(worldUndo.getByRole('button')).toBeEnabled();
     await worldRedo.click();
-    await expect(worldRedo).toBeDisabled();
+    await expect(worldRedo.getByRole('button')).toBeDisabled();
     stage = 'ウィンドウメニューと右端ボタン';
     const windowItems = await application.evaluate(/** ウィンドウメニューの表示名を得る。@param electron Electron API @returns メニュー項目名 */ ({ Menu }) =>
       Menu.getApplicationMenu()?.items.find(/** ウィンドウメニューを探す。@param item メニュー @returns 一致するか */ item => item.label === 'ウィンドウ')?.submenu?.items.map(/** 項目名を返す。@param item 項目 @returns 表示名 */ item => item.label) ?? []);
@@ -125,7 +132,7 @@ test('製品版は右端のボタンでコメント一覧を開く', /** メニ�
     expect(application.windows()).toHaveLength(1);
     await list.getByRole('button', { name: '位置に移動' }).click();
     await expect(page.locator('.world-selection')).toContainText('コメント：1');
-    await list.getByRole('button', { name: '閉じる', exact: true }).click();
+    await button.click();
     await expect(list).toBeHidden();
     await expect(button).toHaveAttribute('aria-pressed', 'false');
     await button.click();

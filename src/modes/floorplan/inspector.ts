@@ -5,7 +5,6 @@ import { type PlanBuilding } from '../../features/floorplan/buildings.ts';
 import { lineSelectionText } from '../../features/canvas/line-selection.ts';
 import { PAINTS } from '../../models/map.ts';
 import { formatShapeMeasurements } from '../../features/canvas/area.ts';
-import { DEFAULT_FONT_SIZE } from '../../features/labels/defaults.ts';
 import { OBJECT_NAMES } from '../../features/placed-assets/objects.ts';
 import { MAX_FLOOR, floorNumber } from '../../features/floorplan/floors.ts';
 import { formatRoomArea } from '../../features/floorplan/room-area.ts';
@@ -41,7 +40,7 @@ interface InspectorState {
   selectedRoomIds(): string[];
   matchesSelection(item: { id: string }): boolean;
   buildingReviewControls(actions: HTMLElement, info: HTMLElement): void;
-  buildingNameControls(actions: HTMLElement, building: PlanBuilding): void;
+  buildingNameControls(actions: HTMLElement): void;
   roomControls(actions: HTMLElement): void;
   changeConnectionWidth(event: Event): void;
 }
@@ -89,7 +88,7 @@ export function renderFloorplanInspector(view: InspectorState): void {
     inspectorSelection(info, name); actionButton(actions, 'plan-delete', `${name}を削除`); return;
   }
   if(view.selection?.kind==='building'){
-    const building=view.selectedBuilding();if(building){inspectorSelection(info, '建物', building.name, building.subtitle, building.needsReview ? '要確認' : '');info.style.whiteSpace='pre-line';view.buildingNameControls(actions,building);return;}
+    const building=view.selectedBuilding();if(building){inspectorSelection(info, '建物', building.name, building.subtitle, building.needsReview ? '要確認' : '');info.style.whiteSpace='pre-line';view.buildingNameControls(actions);return;}
   }
   const object = view.selected();
   if (view.selection?.kind === 'rooms') {

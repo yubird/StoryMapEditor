@@ -67,6 +67,13 @@ async function workflow({ page }: { page: Page }): Promise<void> {
   expect(widths.menu).toBeGreaterThan(widths.trigger);
   await basement.click(); await expect(levels.getByRole('menu')).toBeHidden();
   await expect(page.locator('#map-name')).toContainText('地下1階');
+  for (const [tool, name, badge] of [['dig', '掘る', '掘'], ['fill', '埋める', '埋']]) {
+    const button = page.locator(`#plan-tools [data-plan-tool=${tool}]`);
+    await expect(button).toHaveAttribute('data-icon', 'shovel');
+    await expect(button.locator('svg')).toBeVisible();
+    await expect(button.locator('.tool-badge')).toHaveText(badge);
+    await expect(button.getByRole('button')).toHaveAccessibleName(name);
+  }
   for (const name of ['窓を置く', '塀を描く', '水域', '駅を置く']) await expect(page.getByRole('button', { name, exact: true })).toBeHidden();
   await page.getByRole('button', { name: '掘る', exact: true }).click(); await expect(page.locator('#brush-controls')).toBeVisible(); await clickCell(page, 5, 6);
   await page.getByRole('button', { name: '石敷き', exact: true }).click(); await clickCell(page, 5, 6); let doc = await saved(page); expect(doc.facilities[0].floorplan!.basement!.floors['20,24']).toBe('stone');
@@ -163,7 +170,8 @@ async function referenceOverlay({ page }: { page: Page }): Promise<void> {
   await open(page, doc); await switchFloor(page, '地下1階');
   const wallVisible = await canvasPixel(page, 3, 3);
   await page.screenshot({ path: 'test-results/phase4-reference-overlay.png' });
-  await clickCell(page, 3, 3); await expect(page.getByRole('button', { name: '選択した対象を削除' })).toHaveCount(0);
+  await clickCell(page, 3, 3); await expect(page.locator('#selection-actions').getByRole('button', { name: '壁を削除', exact: true })).toHaveCount(0);
+  await page.keyboard.press('Delete');
   expect(wallVisible[2]).toBeGreaterThan(wallVisible[0]);expect(await saved(page)).toEqual(doc);
 
 }

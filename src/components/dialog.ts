@@ -1,5 +1,5 @@
 import { mountDropdown, syncDropdown } from './themed-dropdown.ts';
-import { isThemedTextInput, labelInput, numberStepperIcons, WaInput, WaNumberInput, WaTextarea } from './themed-input.ts';
+import { labelInput, numberStepperIcons, WaInput, WaNumberInput, WaTextarea } from './themed-input.ts';
 import type { MountPanel } from '../app/extension-panels.ts';
 import { paletteList } from '../features/palette/list.ts';
 import { pressButton, themedButton, themedCloseButton } from './themed-button.ts';
@@ -21,7 +21,7 @@ export class InputDialog {
     this.element.addEventListener('cancel', this.cancel.bind(this));
   }
   /** 入力項目を表示する。@param title 見出し @param fields 項目 @param note 補足 @param liveNote 入力に応じた説明 @param submitLabel 実行ボタンの表示文 @param extraFields 機能固有の入力欄の生成処理 @param mount 埋め込み先、省略時はモーダル @param readOnly 入力を閲覧専用にするか @param apply パネルの確定処理 @returns 確定値、キャンセルまたは閲覧専用ならnull */
-  open(title: string, fields: Field[], note = '', liveNote?: (values: Record<string, string>) => string, submitLabel = '確定', extraFields?: () => HTMLElement, mount?: MountPanel, readOnly = false, apply?: (values: Record<string, string>) => boolean): Promise<Record<string, string> | null> {
+  async open(title: string, fields: Field[], note = '', liveNote?: (values: Record<string, string>) => string, submitLabel = '確定', extraFields?: () => HTMLElement, mount?: MountPanel, readOnly = false, apply?: (values: Record<string, string>) => boolean): Promise<Record<string, string> | null> {
     this.noteGenerator = liveNote ?? null;
     if (mount) this.element.setAttribute('aria-label', title);
     this.element.toggleAttribute('data-read-only', readOnly);
@@ -146,11 +146,13 @@ export class InputDialog {
       mount({ element: this.element, dirty: /** 初期値と比較する。@param なし @returns 変更があるか */ () => !readOnly && JSON.stringify(this.values(form)) !== this.initialValues, discard: this.finish.bind(this, null) });
       this.element.show();
     } else {
-      this.element.showModal();
-      const firstField = form.querySelector('[autofocus]');
-      if (isThemedTextInput(firstField)) void firstField.updateComplete.then(
-        /** ダイアログの初期入力欄にフォーカスを移す。@param なし @returns なし */ () => { if (this.element.open) firstField.focus(); }
+      const firstField = readOnly ? null : form.querySelector<HTMLElement>(
+        ':is(wa-input, wa-number-input, wa-textarea, wa-switch, .editor-dropdown > wa-button, .palette-list > wa-button, input:not([type=hidden]), textarea):not([disabled], [hidden], [hidden] *)'
       );
+      const focusTarget = firstField ?? form.querySelector<HTMLElement>('.themed-close, .dialog-actions > wa-button:not([disabled], [hidden])');
+      if (focusTarget && 'updateComplete' in focusTarget) await focusTarget.updateComplete;
+      this.element.showModal();
+      focusTarget?.focus();
     }
     return new Promise(this.capture.bind(this));
   }

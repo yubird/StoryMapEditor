@@ -19,7 +19,7 @@ async function editSite(page: Page, x = 1): Promise<void> {
 /** 戻る際の保存・破棄を選択する。@param page 画面 @param choice 選択内容 @returns 完了 */
 async function leaveChoice(page: Page, choice: '保存して戻る' | '変更を破棄して戻る'): Promise<void> {
   await page.locator('[data-action=map-back]').click();
-  const dialog = page.getByRole('dialog'); await expect(dialog).toContainText('間取りの編集を保存しますか');
+  const dialog = page.locator('dialog:modal'); await expect(dialog).toContainText('間取りの編集を保存しますか');
   await selectChoice(dialog.getByRole('combobox', { includeHidden: true }), choice); await dialog.getByRole('button', { name: '実行', exact: true }).click();
 }
 
@@ -58,9 +58,12 @@ test('共有パレット削除の保存取消・失敗では編集と履歴を�
     await page.locator('.palette-editor').getByRole('button', { name: '確定', exact: true }).click();
     await page.getByRole('dialog').filter({ hasText: '色の削除を保存' }).getByRole('button', { name: '保存する', exact: true }).click();
     await expect(page.locator('#loading-dialog')).toBeHidden(); await expect(page.locator('#undo').getByRole('button')).toBeEnabled();
-    if (outcome === 'fail') await expect(page.locator('#toast')).toContainText('テスト用の保存失敗');
-    await page.getByRole('button', { name: 'カラーパレット', exact: true }).click(); await expect(page.locator('.palette-editor input[name=name]').nth(1)).toHaveValue('使用色');
-    await page.locator('.palette-editor').getByRole('button', { name: 'キャンセル', exact: true }).click();
+    const editor = page.locator('.palette-editor');
+    if (outcome === 'fail') await expect(editor.getByRole('status')).toContainText('テスト用の保存失敗');
+    await expect(editor.getByRole('button', { name: '確定', exact: true })).toBeEnabled();
+    await editor.getByRole('button', { name: 'キャンセル', exact: true }).click();
+    await expect(editor.locator('[data-palette-id=used] input[name=name]')).toHaveValue('使用色');
+    await page.locator('.extension-panel-rail [data-panel=palette]').click();
   }
   expect(await page.evaluate(/** 保存回数を返す。@param なし @returns 保存回数 */ () => window.packageSaveState!.contents.length)).toBe(0);
 });
@@ -93,7 +96,7 @@ test('間取りでのパレット取り込みを破棄すると地域の色も�
   await page.getByRole('button', { name: 'カラーパレット', exact: true }).click(); const editor = page.locator('.palette-editor'); await editor.getByRole('button', { name: 'インポート', exact: true }).click();
   const chooser = page.waitForEvent('filechooser'); await page.getByRole('button', { name: 'ファイルを選んで取り込む', exact: true }).click();
   const incoming = { format: 'StoryMapEditorPalette', version: 1, palettes: { map: [{ id: 'standard', name: '標準色', color: '#86ab70' }, { id: 'new-map', name: '追加色', color: '#abcdef' }], floorplan: [{ id: 'standard', name: '標準色', color: '#86ab70' }, { id: 'custom', name: '試験色', color: '#fedcba' }] } };
-  await (await chooser).setFiles({ name: 'test.smepalette', mimeType: 'application/x-storymap-palette', buffer: Buffer.from(JSON.stringify(incoming)) }); await editor.getByRole('button', { name: '確定', exact: true }).click();
+  await (await chooser).setFiles({ name: 'test.smepalette', mimeType: 'application/x-storymap-palette', buffer: Buffer.from(JSON.stringify(incoming)) }); await expect(editor).toContainText('test.smepaletteを取り込みました'); await editor.getByRole('button', { name: '確定', exact: true }).click();
   await leaveChoice(page, '変更を破棄して戻る'); await expect(page.locator('#map-tools')).toBeVisible();
   await page.locator('[data-action=save]').first().click(); await expect(page.locator('#status')).toHaveText('保存ファイルを書き出しました。');
   const saved = await savedDocument(page); expect(saved.north).toBe('right'); expect(saved.palettes).toEqual(doc.palettes); expect(saved.facilities[0].paletteId).toBe('standard'); expect(saved.facilities[0].fillColor).toBe(facility.fillColor); expect(saved.facilities[1].floorplan!.objects[0].color).toBe('#123456');
@@ -102,7 +105,7 @@ test('間取りでのパレット取り込みを破棄すると地域の色も�
 test('未表示の間取りを持つ施設をコピーして独立した間取りとして保存する', /** 遅延読み込みとコピーの参照分離を確認する。@param fixture 画面 @returns 完了 */ async ({ page }) => {
   const doc = packageFixture(); await openPackage(page, doc); await selectFacility(page, doc.facilities[0]);
   await expect(page.locator('#selection-actions [data-action=floorplan]')).toBeEnabled();
-  await page.keyboard.press('ControlOrMeta+c'); await expect(page.locator('#status')).toContainText('コピーしました'); await page.keyboard.press('ControlOrMeta+v');
+  await page.locator('#map-canvas').focus(); await page.keyboard.press('ControlOrMeta+c'); await expect(page.locator('#status')).toContainText('コピーしました'); await page.keyboard.press('ControlOrMeta+v');
   await page.locator('#map-canvas').click({ position: await canvasPoint(page, { x: 12.5, y: 12.5 }) }); await expect(page.locator('#status')).toContainText('複製しました');
   await page.locator('[data-action=save]').first().click(); await expect(page.locator('#status')).toHaveText('保存ファイルを書き出しました。');
   const saved = await savedDocument(page); expect(saved.facilities).toHaveLength(3); expect(saved.facilities[2].floorplan!.objects[0].name).toBe('机'); expect(saved.facilities[2].floorplan!.id).not.toBe(saved.facilities[0].floorplan!.id); expect(saved.facilities[2].floorplan!.objects[0].id).not.toBe(saved.facilities[0].floorplan!.objects[0].id);

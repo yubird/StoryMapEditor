@@ -6,6 +6,7 @@ import { VIEW_MARGIN } from '../features/canvas/viewport.ts';
 import { floorAt, floorNumber } from '../features/floorplan/floors.ts';
 import { validateLevels } from '../features/floorplan/levels.ts';
 import { editSnapshot } from '../features/history/edit-snapshot.ts';
+import { MIN_FONT_SIZE } from '../features/labels/defaults.ts';
 import { TrackEditor } from '../features/track/editor.ts';
 import type { TrackSegment, TrackSurface } from '../features/track/model.ts';
 import { validateTrackLines } from '../features/track/persistence.ts';
@@ -115,7 +116,8 @@ export class RailTools {
   /** 隧道の属性を変更する。@param なし @returns 完了 */
   async editTunnel(): Promise<void> {
     const tunnel = this.tunnelEditor.selection(this.tunnelSurface()); if (!tunnel) return;
-    const values = await this.host.dialog.open('隧道の設定', [{ id:'name',label:'名称',value:tunnel.name,required:false },{id:'subtitle',label:'補足',value:tunnel.subtitle,required:false},{id:'size',label:'文字サイズ',type:'number',value:String(tunnel.fontSize),min:8,max:72},{id:'writing',label:'文字方向',type:'select',value:tunnel.writing === 'vertical' ? '縦書き' : '横書き',options:['横書き','縦書き']}]); if (!values) return;
+    const minimum = this.host.floorplan.plan() ? MIN_FONT_SIZE.floorplan : MIN_FONT_SIZE.map;
+    const values = await this.host.dialog.open('隧道の設定', [{ id:'name',label:'名称',value:tunnel.name,required:false },{id:'subtitle',label:'補足',value:tunnel.subtitle,required:false},{id:'size',label:'文字サイズ',type:'number',value:String(tunnel.fontSize),min:minimum,max:72},{id:'writing',label:'文字方向',type:'select',value:tunnel.writing === 'vertical' ? '縦書き' : '横書き',options:['横書き','縦書き']}]); if (!values) return;
     const before = editSnapshot(this.host.doc, this.host.floorplan.activeId ?? undefined); tunnel.name = values.name; tunnel.subtitle = values.subtitle; tunnel.fontSize = Number(values.size); tunnel.writing = values.writing === '縦書き' ? 'vertical' : 'horizontal'; this.host.commit(before);
   }
   /** 一組の坑口と隧道範囲を削除する。@param なし @returns なし */

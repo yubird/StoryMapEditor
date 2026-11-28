@@ -7,8 +7,9 @@ import { saved, load, openPlan, eraser } from '../../../helpers/editor-workspace
 async function navigation({ page }: { page: Page }): Promise<void> {
   const doc = createDocument(); addFacility(doc, 2, 2); doc.facilities[0].floorplan = createFloorplan(doc, doc.facilities[0], false);
   await load(page, doc); await expect(page.locator('#brush-controls')).toBeHidden();
-  const palette = page.locator('#map-tools'); await expect(palette.locator('button')).toHaveCount(await palette.locator('button svg').count());
-  await expect(page.getByRole('button', { name: '土', exact: true })).toHaveAttribute('data-tooltip', '土');
+  const palette = page.locator('#map-tools'), tools = palette.locator('[data-palette-tool]:visible');
+  expect(await tools.count()).toBeGreaterThan(0); await expect(tools.locator('svg')).toHaveCount(await tools.count());
+  await expect(palette.locator('[data-tool=earth]')).toHaveAttribute('data-tooltip', '土');
   await expect(palette.locator('h3').filter({ hasText: '設置物' }).locator('..').locator('[data-tool=facility][draggable=true]')).toHaveCount(1);
   await expect(palette.locator('h3').filter({ hasText: '通行' }).locator('..').locator('[data-tool=station][draggable=true]')).toHaveCount(1);
   for (const mode of ['map', 'plan']) {

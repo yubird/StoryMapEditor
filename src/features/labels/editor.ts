@@ -5,7 +5,7 @@ import { moveNameRange } from './move.ts';
 import { resizeNameRange } from './resize.ts';
 import { DEFAULT_FONT_SIZE, MIN_FONT_SIZE } from './defaults.ts';
 import { rangeAppearanceFields, rangeAppearanceValues } from './appearance.ts';
-import { selectedWriting, writingField } from './writing.ts';
+import { selectedWriting } from './writing.ts';
 import type { PaletteColor, PaletteScope } from '../palette/palette.ts';
 import { nameSettingsFields } from './settings-fields.ts';
 

@@ -1,8 +1,8 @@
 import { labelButton, themedButton } from '../../components/themed-button.ts';
 import { labelInput, WaInput } from '../../components/themed-input.ts';
 import type { InputDialog } from '../../components/dialog.ts';
-import { scenarioPath, type CommentInput } from './editing.ts';
-import { COMMENT_TAG_LIMIT, isCommentTag, normalizeCommentText, type CommentData, type ScenarioLayer, type WorkComment } from './model.ts';
+import { parseCommentInput, scenarioPath, type CommentInput } from './editing.ts';
+import { COMMENT_TAG_LIMIT, isCommentTag, type CommentData, type ScenarioLayer, type WorkComment } from './model.ts';
 
 const tagFieldPrefix = 'commentTag';
 
@@ -65,8 +65,5 @@ export async function commentDialog(dialog: InputDialog, layers: ScenarioLayer[]
   if (!values) return null;
   const tags: string[] = [];
   for (const [name, value] of Object.entries(values)) if (name.startsWith(tagFieldPrefix)) tags.push(value);
-  const text = normalizeCommentText(values.memo, tags), parsed: (string | number)[] = [];
-  let omitted = false;
-  for (let i = 0; i < layers.length; i++) { const value = values[`layer${i}`].trim(); if (!value) { if (!layers[i].optional) throw new Error('必須の層の値を入力してください。'); omitted = true; continue; } if (omitted) throw new Error('上位の層を入力してから下位の層を入力してください。'); if (layers[i].type === 'integer' && (!/^-?\d+$/.test(value) || !Number.isSafeInteger(Number(value)))) throw new Error('整数の層には整数を入力してください。'); parsed.push(layers[i].type === 'integer' ? Number(value) : value); }
-  return { path: parsed, ...text };
+  return parseCommentInput(layers, layers.map(/** 層に入力された文字列を取得する。@param _layer 層 @param index 層番号 @returns 入力値 */ (_layer, index) => values[`layer${index}`]), values.memo, tags);
 }

@@ -63,11 +63,11 @@ async function applicationZoom({ page }: { page: Page }): Promise<void> {
   const result = await page.evaluate(measureZoom);
   expect(result.newJobs).toBeGreaterThan(0); expect(result.completed).toBe(result.newJobs); expect(result.errors).toBe(0);
   expect(result.returnJobs).toBe(0); expect(result.returnImages).toBeGreaterThan(0); expect(result.reusedImages).toBe(result.returnImages);
-  expect(result.sameBreadcrumb).toBe(true); expect(result.zoom).toBe('100%'); expect(result.coalescedRenders).toBe(1);
+  expect(result.sameBreadcrumb).toBe(true); expect(result.zoom).toBe('100'); expect(result.coalescedRenders).toBe(1);
   /** Workerの依頼・完了と画面へ合成した画像の同一性を測る。@param なし @returns 非同期生成と再利用の計測 */
   async function measureZoom() {
     const rasterPath='/src/features/canvas/raster.ts', { rasterIdle }=await import(rasterPath);
-    const post=Worker.prototype.postMessage,fill=CanvasRenderingContext2D.prototype.fillRect,draw=CanvasRenderingContext2D.prototype.drawImage,breadcrumb=document.querySelector('#map-name button');
+    const post=Worker.prototype.postMessage,fill=CanvasRenderingContext2D.prototype.fillRect,draw=CanvasRenderingContext2D.prototype.drawImage,breadcrumb=document.querySelector('#map-name [data-action=map-back]');
     let jobs=0,completed=0,errors=0,renders=0;const ids=new Set<number>(),workers=new Set<Worker>(),baseline=new Set<CanvasImageSource>();let images:CanvasImageSource[]=[];
     /** 一つの表示フレームが完了するまで待つ。@param なし @returns フレーム完了 */
     async function frame():Promise<void>{await new Promise<void>(/** フレームを予約する。@param resolve 完了通知 @returns なし */resolve=>requestAnimationFrame(/** 次フレームで通知する。@param なし @returns なし */()=>resolve()));}
@@ -88,7 +88,7 @@ async function applicationZoom({ page }: { page: Page }): Promise<void> {
       jobs=0;completed=0;zoomIn.click();await settle();const newJobs=jobs,finished=completed;
       jobs=0;images=[];zoomOut.click();await settle();const returnJobs=jobs,returnImages=images.length;let reusedImages=0;for(const image of images)if(baseline.has(image))reusedImages++;
       renders=0;zoomIn.click();zoomIn.click();zoomOut.click();zoomOut.click();await settle();
-      return{newJobs,completed:finished,errors,returnJobs,returnImages,reusedImages,sameBreadcrumb:breadcrumb===document.querySelector('#map-name button'),zoom:document.querySelector('#zoom')!.textContent,coalescedRenders:renders};
+      return{newJobs,completed:finished,errors,returnJobs,returnImages,reusedImages,sameBreadcrumb:breadcrumb!==null&&breadcrumb===document.querySelector('#map-name [data-action=map-back]'),zoom:document.querySelector('#zoom')!.shadowRoot!.querySelector('input')!.value,coalescedRenders:renders};
     }finally{Worker.prototype.postMessage=post;CanvasRenderingContext2D.prototype.fillRect=fill;CanvasRenderingContext2D.prototype.drawImage=draw;for(const worker of workers)worker.removeEventListener('message',received);}
   }
 }

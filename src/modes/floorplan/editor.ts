@@ -29,14 +29,13 @@ import { selectLine, lineRange, lineContainsCell, type LineSelection } from '../
 import { isBrushReplay } from '../../features/brush/replay.ts';
 import { selectTerrain, type TerrainSelection } from '../../features/brush/terrain-selection.ts';
 import { stationLabelAt, stationLabelOverlaps } from '../../features/placed-assets/station-label.ts';
-import { subtitleField } from '../../features/labels/subtitle.ts';
 import { DEFAULT_FONT_SIZE, MIN_FONT_SIZE, SUBTITLE_SCALE } from '../../features/labels/defaults.ts';
 import { editSnapshot } from '../../features/history/edit-snapshot.ts';
 import { shapeAt, shapeMembership } from '../../features/canvas/shape-index.ts';
 import { applyPalette, paletteField, paletteColor } from '../../features/palette/palette.ts';
 import { applyNameRangeCells, editNameRange, editNameRangeFont, nameRangeCenter, transformNameRange, updateNameRangeCells } from '../../features/labels/editor.ts';
 import { rectangularName } from '../../features/labels/resize.ts';
-import { writingField, selectedWriting } from '../../features/labels/writing.ts';
+import { selectedWriting } from '../../features/labels/writing.ts';
 import { exceedsSiteLimit, SITE_LIMIT_MESSAGE } from '../../features/floorplan/site-limits.ts';
 import { PLAN_MAX_SIZE } from '../../features/floorplan/limits.ts';
 import { OBJECT_NAMES, makeObject, objectCells, objectBounds, objectContains, objectLabelPosition, objectsOverlap, normalizeObject, objectPlacementError, recenterObject, type ObjectKind, type PlanObject } from '../../features/placed-assets/objects.ts';
@@ -347,8 +346,8 @@ export class FloorplanEditor {
     for(let i=(root.buildings?.length??0)-1;i>=0;i--){const building=root.buildings![i],part=building.selection.levels[floorNumber(plan)];if(part&&(part.floors.length||part.walls.length||part.site.length||part.pillars.length)&&buildingNameHit(ctx,building,at,plan.division,this.host.scale()))return building;}
     return undefined;
   }
-  /** 建物名専用の編集ボタンを構成する。@param actions 追加先 @param building 建物 @returns なし */
-  private buildingNameControls(actions:HTMLElement,building:PlanBuilding):void{this.button(actions,'plan-building-name','名称を設定');this.button(actions,'plan-building-center','名前を中央へ戻す');}
+  /** 建物名専用の編集ボタンを構成する。@param actions 追加先 @returns なし */
+  private buildingNameControls(actions:HTMLElement):void{this.button(actions,'plan-building-name','名称を設定');this.button(actions,'plan-building-center','名前を中央へ戻す');}
   /** 選択中の名称範囲を型とIDで取得する。@param なし @returns 名称範囲、その他は未定義 */
   private selectedNameRange(): NameRange | undefined { if (this.selection?.kind !== 'label') return undefined; for (const label of this.plan()?.labels ?? []) if (label.id === this.selection.id) return label; return undefined; }
   /** 現在選択された建具を取得する。@param なし @returns 建具一覧 */
@@ -1169,7 +1168,7 @@ export class FloorplanEditor {
     event.preventDefault(); const plan = this.plan(); if (!plan) return;
     const at = this.at(event), rect = element('#map-canvas').getBoundingClientRect(), menu = element('#context');
     const building=this.buildingNameAt(at);
-    if(building){this.selection={kind:'building',id:building.id};this.rooms.resetRoomOperation();this.editingFloor=null;this.host.refresh();menu.replaceChildren();this.buildingNameControls(menu,building);menu.hidden=false;menu.style.left=`${Math.max(0,Math.min(event.clientX,window.innerWidth-menu.offsetWidth))}px`;menu.style.top=`${Math.max(0,Math.min(event.clientY,window.innerHeight-menu.offsetHeight))}px`;return;}
+    if(building){this.selection={kind:'building',id:building.id};this.rooms.resetRoomOperation();this.editingFloor=null;this.host.refresh();menu.replaceChildren();this.buildingNameControls(menu);menu.hidden=false;menu.style.left=`${Math.max(0,Math.min(event.clientX,window.innerWidth-menu.offsetWidth))}px`;menu.style.top=`${Math.max(0,Math.min(event.clientY,window.innerHeight-menu.offsetHeight))}px`;return;}
 
     if(this.tool==='structure'){menu.replaceChildren();if(this.structure.structureSelection)this.button(menu,'plan-delete','選択した構造を削除');menu.hidden=!this.structure.structureSelection;menu.style.left=`${event.clientX}px`;menu.style.top=`${event.clientY}px`;return;}
 

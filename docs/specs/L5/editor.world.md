@@ -12,7 +12,7 @@
 
 ### モードの移動と保存
 
-地域では施設や駅を選んで「間取りを編集」で入る。間取りは100%で開き、主出入り口を中央へ合わせる。主出入り口が未配置なら左上から表示する。上位へ戻るときは[表示バーのパンくず](../L4/ui.application-menu.md#表示バーと右ペイン)を使う。間取りから地域へ戻ると、地域の倍率とスクロール位置を復元する。下部には操作案内・結果・エラーとセル座標を表示する。
+地域では施設や駅を選んで「間取りを編集」で入る。間取りは100%で開き、主出入り口を中央へ合わせる。主出入り口が未配置なら左上から表示する。上位へ戻るときは[表示バーのパンくず](../L4/ui.application-menu.md#表示バーと右ペイン)を使う。間取りから地域へ戻ると、地域の倍率とスクロール位置を復元する。下部のステータスバーには状態・結果・警告やエラーとセル座標を表示する。ツール・モードの切替では前の操作の状態を消す。[共通入力と取消](../../../DESIGN.md#共通入力と取消)
 
 デスクトップ版ではモードや階を移動しても[作品履歴](editor.work-history.md#作品のundoredo)を保持する。未保存の編集は[作業領域](../L2/io.workspace.md#作品の作業領域と読み込み)へ退避し、退避に失敗した場合は元の画面と編集を保持する。保存対象は[保存仕様](../L1/io.package-file.md)、別作品への切り替え・新規作成・終了時の確認は[作品を開く・閉じる](../L4/ui.document-open.md#文書を開く)を参照する。
 
@@ -20,7 +20,7 @@
 
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
-| 実装 | Editor.openWorkRegion / returnToWorld | ワールドと地域の間で編集状態を保持して移動する | [editor.ts](../../../src/app/editor.ts) |
+| 実装 | `DocumentSession.openWorkRegion / returnToWorld` | ワールドと地域の間で編集状態を保持して移動する | [document-session.ts](../../../src/app/document-session.ts) |
 | テスト | ワールドの設定、広域制限、表示と破棄 | ワールドの作成・編集を確認する | [editor.world.spec.ts](../../../tests/ST/L5/browser/editor.world.spec.ts) |
 | テスト | 地域ポイントを選択して移動しUndoする | 地域ポイントの重複拒否と移動・Undoを確認する | [editor.world.spec.ts](../../../tests/ST/L5/browser/editor.world.spec.ts) |
 | テスト | 目印の配置・名称補足・ワールド色・移動・拡張・削除Undo | 目印の色、名称、移動、拡張への追従と削除Undoを確認する | [editor.world.spec.ts](../../../tests/ST/L5/browser/editor.world.spec.ts) |

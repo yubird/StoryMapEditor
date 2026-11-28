@@ -57,7 +57,7 @@ async function nativeHelpWorkflow(): Promise<void> {
     const editor = await application.firstWindow(); await expect(editor.locator('#empty-map')).toBeVisible();
     editor.on('request', recordRequest);
     await application.evaluate(invokeMenu, 'new'); await editor.getByRole('dialog').getByLabel('作品名').fill('ヘルプ検証'); await editor.getByRole('dialog').getByRole('button', { name: '作成', exact: true }).click();
-    const rename = editor.locator('.world-name');
+    const rename = editor.locator('.world-name').getByRole('button');
     await rename.click();
     const renameDialog = editor.getByRole('dialog', { name: '作品名を変更' });
     await expect(renameDialog.getByRole('button', { name: '閉じる' })).toBeVisible();
@@ -172,7 +172,7 @@ async function nativeWindowListWorkflow(): Promise<void> {
     for (const viewer of viewers) { await viewer.locator('#file').setInputFiles({ name: 'same.smepkg', mimeType: 'application/x-smepkg', buffer: bytes }); await expect(viewer.locator('#status')).toContainText('読み込みました'); await expect(viewer.getByRole('button', { name: 'マップを再読み込み', exact: true })).toBeDisabled(); }
     await expect.poll(labels).toEqual(['同名（1）', '同名（2）（閲覧）', '同名（3）（閲覧）']);
     const editorWindow = await application.browserWindow(editor);
-    expect(await editorWindow.evaluate(/** OSタイトルを取得する。@param target ウィンドウ @returns タイトル */ (target) => target.getTitle())).toBe('同名（1）');
+    expect(await editorWindow.evaluate(/** OSタイトルを取得する。@param target ウィンドウ @returns タイトル */ (target) => target.getTitle())).toBe('StoryMapEditor - 同名');
     await focusPage(application, editor); await editor.locator('.world-name').click(); await editor.getByRole('dialog').locator('input[name=name]').fill('別名'); await editor.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
     await expect.poll(labels).toEqual(['別名', '同名（1）（閲覧）', '同名（2）（閲覧）']);
     const target = await application.browserWindow(viewers[0]);

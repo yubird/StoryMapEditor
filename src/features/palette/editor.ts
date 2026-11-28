@@ -213,7 +213,11 @@ export class PaletteEditor {
         const names = await this.worldOptions.sharedUsages(this.scope, button.dataset.paletteRemove!);
         if (names.length && !await this.confirmation.open('使用中の色を削除', [], paletteUsageDescription(names), undefined, '削除')) return;
       } catch (error) { this.status.textContent = (error as Error).message; return; }
-      finally { this.busy = false; if (this.status.textContent === '影響する箇所を調査しています…') this.status.textContent = ''; }
+      finally {
+      this.busy = false;
+      if (this.status.textContent === '影響する箇所を調査しています…') this.status.textContent = '';
+      this.syncActions();
+    }
     }
     const remaining: PaletteColor[] = []; for (const entry of this.entries) if (entry.id !== button.dataset.paletteRemove) remaining.push(entry); this.entries = remaining;
     this.renderList();
@@ -262,7 +266,11 @@ export class PaletteEditor {
       this.renderList();
       this.status.textContent = `${file.name}を取り込みました。地域用・間取り用の両方を「確定」で反映します。`;
     } catch (error) { this.status.textContent = (error as Error).message; }
-    finally { this.busy = false; if (this.status.textContent === '影響する箇所を調査しています…') this.status.textContent = ''; }
+    finally {
+      this.busy = false;
+      if (this.status.textContent === '影響する箇所を調査しています…') this.status.textContent = '';
+      this.syncActions();
+    }
   }
   /** 現在の仮変更を含む両モードのパレットを書き出す。@param なし @returns 保存完了 */
   private async exportFile(): Promise<void> {

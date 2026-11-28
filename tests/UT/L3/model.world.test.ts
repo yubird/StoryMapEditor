@@ -52,7 +52,7 @@ import { applyNameRangeCells, nameRangeCenter, transformNameRange, updateNameRan
 test('選択対象の名称と任意の補足を共通形式で表示する', /** 名称と補足の有無を確認する。@param なし @returns なし */ () => {
   assert.equal(selectionLabel('目印', '関所', '北門'), '目印：関所（北門）');
   assert.equal(selectionLabel('部屋', '居間', ''), '部屋：居間');
-  assert.equal(selectionLabel('隧道', '', '山中'), '隧道（山中）');
+  assert.equal(selectionLabel('隧道', '', '山中'), '隧道');
   assert.equal(selectionLabel('施設', '施設', '  '), '施設：施設');
 });
 

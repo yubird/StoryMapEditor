@@ -15,8 +15,10 @@ async function expectFileCommandTooltips(page: Page, selector: string): Promise<
     ['新規作成', '⌘N'], ['作品を開く', '⌘O'], ['作品を閲覧専用で開く', ''],
     ['保存', '⌘S'], ['PNG出力', '⌘⇧E'], ['戻す', '⌘Z'], ['やり直す', '⌘⇧Z'],
   ]) {
-    const button = header.getByRole('button', { name, exact: true });
-    await button.hover();
+    const button = header.locator(`wa-button[data-tooltip=${JSON.stringify(name)}]`);
+    await expect(button).toBeVisible();
+    const bounds = (await button.boundingBox())!;
+    await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
     await expect(tooltip.locator('.tool-tooltip-name')).toHaveText(name);
     if (shortcut) await expect(tooltip.locator('.tool-tooltip-detail')).toHaveText(shortcut);
   }
@@ -45,7 +47,7 @@ for (const readOnly of [false, true]) {
       expect(mapBox.x).toBe(mainBox.x); expect(infoBox.x).toBe(mapBox.x + mapBox.width); expect(toolBox.x).toBeGreaterThan(mapBox.x); expect(toolBox.x + toolBox.width).toBeLessThan(infoBox.x);
       const visible = tools.locator('button:visible'); await expect(visible).toHaveCount(2);
       for (const name of ['選択', '計測']) await expect(tools.getByRole('button', { name, exact: true })).toBeVisible();
-      await tools.getByRole('button', { name: '計測', exact: true }).click(); await expect(tools.getByRole('button', { name: '計測', exact: true })).toHaveClass(/active/);
+      await tools.getByRole('button', { name: '計測', exact: true }).click(); await expect(tools.getByRole('button', { name: '計測', exact: true })).toHaveAttribute('aria-pressed', 'true');
       await tools.getByRole('button', { name: '選択', exact: true }).click();
     } else {
       await expect(tools).toHaveCSS('position', 'static'); const mainBox = (await main.boundingBox())!, mapBox = (await map.boundingBox())!; expect(mapBox.x).toBeGreaterThan(mainBox.x);
@@ -71,7 +73,7 @@ for (const readOnly of [false, true]) {
     await expect(status).toBeEmpty();
     await page.locator('[data-action=map-back]').click();
     await expect(page.locator('#map-tools')).toBeVisible();
-    await expect(page.locator('#map-name')).toHaveText(/形式参照用の地域$/);
+    await expect(page.locator('#map-name [data-action=rename]')).toHaveText('形式参照用の地域');
     await expect(status).toBeEmpty();
     await expect(page.locator('#toast')).toBeHidden();
   });
@@ -152,7 +154,7 @@ test('作品パッケージを開いて地域ポイントを表示する', /** �
   await expect(page.locator('.world-name')).toHaveText('形式参照用の作品');
   await clickWorld(page, 8, 12); await expect(page.locator('.world-selection')).toContainText('地域：形式参照用の地域');
   await expect(page.locator('.world-info [data-selection-details]')).toContainText('16列 × 16行');
-  await expect(page.locator('.world-selection')).toContainText('128 m × 128 m');
+  await expect(page.locator('.world-info [data-selection-details]')).toContainText('128 m × 128 m');
   await expect(page.locator('.world-info [data-selection-details]')).not.toContainText('検証中');
   await expect(page.locator('.world-info [data-selection-details]')).not.toContainText('検証失敗');
   const thumbnail = page.getByRole('img', { name: '地域のサムネイル' }); await expect(thumbnail).toBeVisible();

@@ -18,7 +18,8 @@ import { approveOpen, rejectSaveDialog, invokeMenu, savedNativeDocument, quitApp
 async function expectCommandTooltip(page: Page, button: Locator, command: string): Promise<void> {
   await expect(/** 画面切替直後に消えた場合は実際のホバーをやり直す。@param なし @returns 完了 */ async () => {
     await page.mouse.move(0, 0);
-    await button.hover();
+    const bounds = (await button.boundingBox())!;
+    await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
     await expect(page.getByRole('tooltip')).toContainText(command, { timeout: 500 });
   }).toPass({ timeout: 5000 });
 }
@@ -45,7 +46,12 @@ test('製品版の作品読込状態と閲覧専用ワールドのフロート�
       await expectCommandTooltip(page, page.locator('.shell .header').getByRole('button', { name: command, exact: true }), command);
       if (!readOnly) await selectChoice(page.locator('#north'), 'right');
       await focusPage(application, page); await application.evaluate(approveOpen, nextPath); await application.evaluate(invokeMenu, readOnly ? 'open-readonly' : 'open');
-      if (!readOnly) { const dialog = page.getByRole('dialog'); await selectChoice(dialog.getByLabel('現在の編集'), '破棄して開く'); await dialog.getByRole('button', { name: '確定' }).click(); }
+      if (!readOnly) {
+        const dialog = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: '保存していない編集があります', exact: true }) });
+        await expect(dialog.getByRole('button', { name: '現在の編集を選択', exact: true })).toBeVisible();
+        await selectChoice(dialog.locator('select[name=choice]'), '破棄して開く');
+        await dialog.getByRole('button', { name: '確定', exact: true }).click();
+      }
       await expect(page.locator('.world-name')).toHaveText('次の作品');
     } finally { await application.evaluate(quitApp); await application.close(); }
   }
@@ -108,13 +114,13 @@ async function mainReadOnlyWorkflow():Promise<void>{
   for(const id of ['new','open','open-readonly'])await expect(page.locator(`.header-actions [data-action="${id}"]`)).toBeVisible();
   await chooseDocument(application,empty.getByRole('button',{name:'作品を閲覧専用で開く',exact:true}),doc);await expect(page.locator('body')).toHaveClass(/read-only/);await enterRegionFromWorld(page,true);await expect(page.locator('#map-name')).toContainText('閲覧用');
   await expect.poll(async()=>application.evaluate(viewerMenu)).toMatchObject({new:true,open:true,save:false,undo:false,copy:false,paste:false});
-  await page.keyboard.press('Meta+s');await expect(page.locator('#undo').getByRole('button')).toBeDisabled();
+  await page.keyboard.press('Meta+s');await expect(page.getByRole('button', { name: '戻す', exact: true })).toBeHidden();
   await expect.poll(async()=>page.evaluate(async()=>{try{await window.desktop!.saveFile('','test.smepkg','smepkg','save');return false;}catch{return true;}})).toBe(true);
   await application.evaluate(approveOpen,validPath);await application.evaluate(invokeMenu,'open');await expect(page.locator('body')).not.toHaveClass(/read-only/);await enterRegionFromWorld(page);await expect.poll(async()=>application.evaluate(viewerMenu)).toMatchObject({new:true,save:true});
   await selectChoice(page.locator('#north'), 'right');await expect(page.locator('.region-modified')).toBeVisible();
   await application.evaluate(approveOpen,invalidPath);await application.evaluate(invokeMenu,'open-readonly');await expect(page.locator('#toast')).toContainText('不正');await expect(page.locator('body')).not.toHaveClass(/read-only/);await expect(page.locator('#north')).toHaveValue('right');
   await chooseDocument(application,page.locator('.header-actions [data-action=open-readonly]'),doc);await expect(page.getByRole('dialog')).toContainText('保存していない編集があります');await page.keyboard.press('Escape');await expect(page.locator('body')).not.toHaveClass(/read-only/);await expect(page.locator('#north')).toHaveValue('right');await expect(page.locator('.region-modified')).toBeVisible();
-  await application.evaluate(approveOpen,validPath);await application.evaluate(invokeMenu,'open-readonly');await selectChoice(page.getByRole('dialog').getByRole('combobox', { includeHidden: true,name:'現在の編集'}), '破棄して開く');await page.getByRole('dialog').getByRole('button',{name:'確定',exact:true}).click();await expect(page.locator('body')).toHaveClass(/read-only/);await enterRegionFromWorld(page,true);await expect(page.locator('#north')).toHaveValue('top');
+  await application.evaluate(approveOpen,validPath);await application.evaluate(invokeMenu,'open-readonly');await expect(page.getByRole('dialog').getByRole('button', { name: '現在の編集を選択', exact: true })).toBeVisible();await selectChoice(page.locator('dialog:modal select[name=choice]'), '破棄して開く');await page.getByRole('dialog').getByRole('button',{name:'確定',exact:true}).click();await expect(page.locator('body')).toHaveClass(/read-only/);await enterRegionFromWorld(page,true);await expect(page.locator('#north')).toHaveValue('top');
   await page.locator('[data-action=world-back]').click();await page.locator('.world-header [data-world-command=new]').click();await expect(page.getByRole('dialog')).toBeVisible();await page.keyboard.press('Escape');await expect(page.locator('body')).toHaveClass(/read-only/);
   await page.locator('#empty-map [data-action=new]').click();await page.getByRole('dialog').getByLabel('作品名').fill('新しい作品');await page.getByRole('dialog').getByRole('button',{name:'作成',exact:true}).click();await expect(page.locator('body')).not.toHaveClass(/read-only/);await expect.poll(async()=>application.evaluate(viewerMenu)).toMatchObject({save:true});
  }finally{await application.evaluate(quitApp);await application.close();}
@@ -160,16 +166,16 @@ async function nativeReloadWorkflow(): Promise<void> {
     saved.facilities[0].floorplan!.rows = facility.floorplan.rows; saved.name = '階を削除後'; saved.facilities[0].floorplan!.upperFloors = []; await writeFile(path, await encodeFixture(JSON.stringify(saved))); await reload.click(); await expect(viewer.locator('#map-name')).toContainText('更新施設'); await expect(viewer.locator('.level-breadcrumb [slot=trigger], .level-breadcrumb:not(:has(wa-dropdown))')).toHaveText('1階');
     const restoredPlan = saved.facilities[0].floorplan!;
     delete saved.facilities[0].floorplan; saved.name = '間取りを削除後'; await writeFile(path, await encodeFixture(JSON.stringify(saved))); await reload.click();
-    await expect(viewer.locator('#map-name')).toHaveText('試験ワールド > 間取りを削除後'); await expect(viewer.locator('#map-tools')).toBeVisible(); expect(await viewport()).toEqual(mapViewport);
+    await expect(viewer.locator('#map-name wa-breadcrumb-item [slot=start]')).toHaveText(['試験ワールド', '間取りを削除後']); await expect(viewer.locator('#map-tools')).toBeVisible(); expect(await viewport()).toEqual(mapViewport);
     saved.facilities[0].floorplan = restoredPlan; await writeFile(path, await encodeFixture(JSON.stringify(saved))); await reload.click(); await expect(reload).toBeEnabled();
     await viewer.locator('#map-canvas').click({ position: await canvasPoint(viewer, { x: 4.5, y: 4.5 }) }); await viewer.getByRole('button', { name: '間取りを閲覧', exact: true }).click(); await expect(viewer.locator('#map-name')).toContainText('更新施設'); await expect(viewer.locator('.level-breadcrumb [slot=trigger], .level-breadcrumb:not(:has(wa-dropdown))')).toHaveText('1階');
-    saved.facilities = []; saved.name = '施設を削除後'; await writeFile(path, await encodeFixture(JSON.stringify(saved))); await reload.click(); await expect(viewer.locator('#map-name')).toHaveText('試験ワールド > 施設を削除後'); await expect(viewer.locator('#map-tools')).toBeVisible(); expect(await viewport()).toEqual(mapViewport);
+    saved.facilities = []; saved.name = '施設を削除後'; await writeFile(path, await encodeFixture(JSON.stringify(saved))); await reload.click(); await expect(viewer.locator('#map-name wa-breadcrumb-item [slot=start]')).toHaveText(['試験ワールド', '施設を削除後']); await expect(viewer.locator('#map-tools')).toBeVisible(); expect(await viewport()).toEqual(mapViewport);
     await viewer.screenshot({ path: 'test-results/desktop-reload.png' });
-    const { rename } = await import('node:fs/promises'); await rename(path, `${path}.moved`); await reload.click(); await expect(viewer.locator('#toast')).toContainText('再読み込み元のファイルが見つかりません'); await expect(viewer.locator('#map-name')).toHaveText('試験ワールド > 施設を削除後'); await expect(reload).toBeEnabled(); await rename(`${path}.moved`, path);
-    await truncate(path, 150 * 1024 * 1024 + 1); await reload.click(); await expect(viewer.locator('#toast')).toContainText('ファイルのサイズまたは種類が不正'); await expect(reload).toBeEnabled(); await expect(viewer.locator('#map-name')).toHaveText('試験ワールド > 施設を削除後');
-    saved.name = '再試行で回復'; await writeFile(path, await encodeFixture(JSON.stringify(saved))); await reload.click(); await expect(viewer.locator('#map-name')).toHaveText('試験ワールド > 再試行で回復'); expect(await viewport()).toEqual(mapViewport);
+    const { rename } = await import('node:fs/promises'); await rename(path, `${path}.moved`); await reload.click(); await expect(viewer.locator('#toast')).toContainText('再読み込み元のファイルが見つかりません'); await expect(viewer.locator('#map-name wa-breadcrumb-item [slot=start]')).toHaveText(['試験ワールド', '施設を削除後']); await expect(reload).toBeEnabled(); await rename(`${path}.moved`, path);
+    await truncate(path, 150 * 1024 * 1024 + 1); await reload.click(); await expect(viewer.locator('#toast')).toContainText('ファイルのサイズまたは種類が不正'); await expect(reload).toBeEnabled(); await expect(viewer.locator('#map-name wa-breadcrumb-item [slot=start]')).toHaveText(['試験ワールド', '施設を削除後']);
+    saved.name = '再試行で回復'; await writeFile(path, await encodeFixture(JSON.stringify(saved))); await reload.click(); await expect(viewer.locator('#map-name wa-breadcrumb-item [slot=start]')).toHaveText(['試験ワールド', '再試行で回復']); expect(await viewport()).toEqual(mapViewport);
     await focusPage(application, editor); await application.evaluate(approveOpen, path); await application.evaluate(invokeMenu, 'open-readonly'); await enterRegionFromWorld(editor, true); const parentReload = editor.getByRole('button', { name: 'マップを再読み込み', exact: true }); await expect(parentReload).toBeEnabled();
-    saved.name = '親の閲覧更新'; await writeFile(path, await encodeFixture(JSON.stringify(saved))); await parentReload.click(); await expect(editor.locator('#map-name')).toHaveText('試験ワールド > 親の閲覧更新'); await expect(viewer.locator('#map-name')).toHaveText('試験ワールド > 再試行で回復');
+    saved.name = '親の閲覧更新'; await writeFile(path, await encodeFixture(JSON.stringify(saved))); await parentReload.click(); await expect(editor.locator('#map-name wa-breadcrumb-item [slot=start]')).toHaveText(['試験ワールド', '親の閲覧更新']); await expect(viewer.locator('#map-name wa-breadcrumb-item [slot=start]')).toHaveText(['試験ワールド', '再試行で回復']);
     expect((await application.evaluate(documentWindowMenu)).map(/** モード変更後の一覧名を読む。@param item 項目 @returns 名前 */ (item) => item.label)).toEqual(['親の閲覧更新（閲覧）', '再試行で回復（閲覧）']);
     await application.evaluate(invokeMenu, 'open'); await expect(editor.locator('body')).not.toHaveClass(/read-only/); await expect(parentReload).toBeHidden();
     await expect.poll(/** 編集へ戻った後の一覧を読む。@param なし @returns 一覧名 */ async () => (await application.evaluate(documentWindowMenu)).map(/** 表示名を読む。@param item 項目 @returns 名前 */ (item) => item.label)).toEqual(['試験ワールド', '再試行で回復（閲覧）']);

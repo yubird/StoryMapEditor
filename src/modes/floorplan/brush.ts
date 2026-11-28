@@ -16,7 +16,7 @@ import { landscape } from '../../features/floorplan/environment.ts';
 import { detectRoom, roomMatches } from '../../features/floorplan/rooms.ts';
 import { eraseWallsInCells } from '../../features/floorplan/erase.ts';
 import type { Cell, CellKey, Facility, MapDocument } from '../../models/map.ts';
-import { cell, key, position } from '../../utils/grid.ts';
+import { cell, key } from '../../utils/grid.ts';
 import { FLOOR_MATERIALS, type FloorMaterial, type Floorplan } from '../../features/floorplan/model.ts';
 
 import type { FloorplanEditor } from './editor.ts';

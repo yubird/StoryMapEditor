@@ -28,7 +28,7 @@ input, select { border: 1px solid; border-radius: 5px; padding: 7px; min-width: 
 .world-region-thumbnail { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; object-position: center; background: #1f2328; }
 .world-region-thumbnail[hidden] { display: none; }
 .header { display: flex; align-items: center; justify-content: flex-start; gap: 8px; padding: 6px 14px; border-bottom: 1px solid; }
-.header-actions, .toolbar, .buttons { display: flex; align-items: center; gap: 8px; }
+.header-actions, .toolbar { display: flex; align-items: center; gap: 8px; }
 .toolbar { padding: 5px 20px; border-bottom: 1px solid; }
 .toolbar .map-name { font-weight: 600; margin-right: auto; }
 .toolbar label { display: flex; gap: 5px; align-items: center; }
@@ -39,13 +39,10 @@ input, select { border: 1px solid; border-radius: 5px; padding: 7px; min-width: 
 h3 { font-size: 10px; color: #b4c0b1; letter-spacing: 1px; margin: 0 0 10px; font-weight: 600; }
 .tool { width: 100%; text-align: left; display: flex; align-items: center; gap: 10px; margin-bottom: 6px; padding: 9px; }
 .swatch { width: 15px; height: 15px; border: 1px solid #0005; border-radius: 2px; flex-shrink: 0; }
-.track-double-swatch { background: repeating-linear-gradient(135deg, #ffe598 0 4px, #9a854b 4px 5px, #ffe598 5px 8px); }
 .section { margin-bottom: 22px; }
 .hint { font-size: 11px; line-height: 1.8; color: #b0b8c2; margin: 10px 0; }
 .brush-size { width: 100%; padding: 0; margin: 10px 0 3px; accent-color: #466b50; cursor: pointer; }
 .brush-size-guide { height: 15px; margin: 0 7px 8px; background: #b4c0b1; clip-path: polygon(0 100%, 100% 0, 100% 100%); opacity: .75; }
-.rail-settings label { display: block; font-size: 11px; margin-bottom: 8px; }
-.rail-settings select { display: block; width: 100%; margin-top: 4px; }
 .info { font-size: 12px; line-height: 1.9; margin: 0 0 15px; }
 .side-action { display: block; width: 100%; text-align: left; margin-bottom: 6px; }
 .inspector label { display: block; margin-bottom: 10px; font-size: 11px; color: #bdc6d0; }
@@ -78,7 +75,6 @@ dialog label { display: flex; flex-direction: column; gap: 6px; margin-bottom: 1
 
 [hidden] { display: none !important; }
 .breadcrumbs { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; }
-.breadcrumbs button { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 300px; }
 .breadcrumbs span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .empty-map { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #bdc6d0; }
 .empty-map h2 { color: var(--wa-color-text-normal); font-size: 22px; }
@@ -138,11 +134,6 @@ wa-button.icon-tool:is(.active, [aria-pressed=true])::part(base) {
 .tool-tooltip-detail { display: block; color: #c4d0c4; font-size: 10px; margin: 5px 0 0 28px; }
 @media (prefers-reduced-motion: reduce) { .tool-tooltip { transition: none; } }
 
-.has-subtools::after { content: ''; position: absolute; right: 3px; bottom: 3px; border-left: 5px solid transparent; border-bottom: 5px solid #e1e8e0; }
-.fixture-material-menu { position: fixed; z-index: 25; min-width: 160px; max-height: calc(100vh - 16px); overflow-y: auto; padding: 5px; border: 1px solid #738577; border-radius: 8px; background: #303a33; box-shadow: 0 5px 20px #0006; }
-.fixture-material-menu button { display: block; width: 100%; text-align: left; margin: 0; padding: 8px 12px; border: 0; font-size: 12px; }
-.fixture-material-menu button[aria-checked=true]::before { content: '✓ '; }
-
 .tool-badge { position: absolute; right: 2px; bottom: 1px; min-width: 12px; height: 13px; padding: 0 2px; border-radius: 3px; background-color: var(--wa-color-surface-default); color: #ffe598; font-size: 10px; font-weight: 700; line-height: 13px; text-align: center; pointer-events: none; }
 .has-tool-badge .swatch { left: 2px; right: auto; }
 .tool-tooltip-icon { position: relative; display: flex; flex-shrink: 0; }
@@ -163,13 +154,8 @@ wa-button.icon-tool:is(.active, [aria-pressed=true])::part(base) {
 .shell { user-select: none; }
 .shell input, .shell textarea, .shell [contenteditable=true], dialog input, dialog textarea { user-select: text; }
 
-.connection-directions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
-
-.inspector .plan-reference-option { display: flex; align-items: center; gap: 8px; margin: 12px 0; font-size: 12px; cursor: pointer; }
-.plan-reference-option input { flex-shrink: 0; margin: 0; accent-color: #77ad86; }
-
-.connection-targets, .connection-orientation { margin-top: 12px; padding-top: 12px; border-top: 1px solid #424b54; }
-.connection-targets h3, .connection-orientation h3 { margin: 0 0 8px; }
+.connection-targets { margin-top: 12px; padding-top: 12px; border-top: 1px solid #424b54; }
+.connection-targets h3 { margin: 0 0 8px; }
 .connection-target-options { display: grid; gap: 6px; }
 .connection-target-options .side-action { width: 100%; white-space: nowrap; writing-mode: horizontal-tb; }
 
@@ -184,7 +170,6 @@ dialog input[type=color] { width: 100%; height: 38px; padding: 3px; }
 .resize-size { position: absolute; pointer-events: none; padding: 5px 9px; border: 1px solid #72b18b; border-radius: 5px; background: #243b30f2; color: #fff; font: 600 13px/1.4 system-ui; white-space: nowrap; box-shadow: 0 2px 8px #0004; }
 .resize-size[hidden] { display: none; }
 
-.track-point-swatch { background-color: #ffe598; background-image: repeating-linear-gradient(45deg, transparent 0 4px, #9a854b 4px 5px, transparent 5px 8px), repeating-linear-gradient(-45deg, transparent 0 4px, #9a854b 4px 5px, transparent 5px 8px); }
 .direction-tooltip { position: fixed; z-index: 100; pointer-events: none; max-width: 280px; padding: 8px 10px; border-radius: 6px; background: #202832; color: #fff; font-size: 12px; overflow-wrap: anywhere; box-shadow: 0 3px 12px #0005; }
 
 .brush-mode-menu { position: fixed; z-index: 1000; border-radius: var(--wa-form-control-border-radius); box-shadow: 0 3px 14px #0003; min-width: 120px; }
@@ -192,9 +177,6 @@ dialog input[type=color] { width: 100%; height: 38px; padding: 3px; }
 .brush-mode-menu::part(button-group) { width: 100%; }
 .brush-mode-menu wa-button::part(button) { justify-content: flex-start; }
 .brush-mode-menu wa-button[aria-checked=true]::part(button) { background: #466b50; font-weight: bold; }
-
-.named-palette { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
-.named-palette button { width: 28px; height: 28px; min-width: 28px; padding: 0; border: 2px solid var(--button-border); }
 
 .palette-list { display: grid; gap: 6px; max-height: 50vh; overflow: auto; margin: 10px 0; }
 .fixture-preset-editor { width: min(900px, 90vw); max-height: 90vh; overflow: auto; }
@@ -230,7 +212,6 @@ dialog input[type=color] { width: 100%; height: 38px; padding: 3px; }
 .palette-editor { position: fixed; inset: 100px 24px auto auto; margin: 0; z-index: 20; box-sizing: border-box; width: min(560px, calc(100vw - 24px)); max-height: calc(100vh - 110px); overflow: auto; box-shadow: none; }
 .palette-window-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
 .palette-window-header h2 { margin: 0; }
-.palette-window-header button { cursor: pointer; font-size: 20px; padding: 2px 10px; }
 .palette-editor input[type=color] { width: 48px; height: var(--wa-form-control-height); padding: 2px; flex-shrink: 0; }
 .palette-editor .palette-row wa-input[name=name]::part(form-control-label) { display: none; }
 
@@ -394,8 +375,6 @@ wa-breadcrumb-item:has(> [slot=start])::part(label) { display: none; }
 wa-breadcrumb > wa-breadcrumb-item > [slot=start] { margin-inline-end: 0; }
 wa-breadcrumb-item::part(separator) { margin-inline: 8px; }
 .breadcrumb-divider { display: inline-block; width: 5px; height: 8px; background: currentColor; clip-path: polygon(0 0, 1.5px 0, 100% 50%, 1.5px 100%, 0 100%, 3.5px 50%); }
-.floor-levels { inset: auto; }
-.floor-levels button + button { margin-top: 3px; }
 :is(.inspector, .world-info) { --inspector-value-indent: 8px; --inspector-label-size: 1rem; }
 .inspector-details { margin: 0; line-height: 1.45; }
 .inspector-details > div:not([hidden]) ~ div:not([hidden]) { margin-top: 5px; }

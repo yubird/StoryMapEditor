@@ -15,7 +15,7 @@ test('間取りの参照エラーはWorkerで検出し、ワールド画面で�
   await page.locator('#file').setInputFiles({ name: 'bad-plan.smepkg', mimeType: 'application/x-smepkg', buffer: Buffer.from(await (await createPackageZip(entries)).arrayBuffer()) });
   const canvas = page.getByLabel('ワールド表示キャンバス'); await expect(canvas).toBeVisible();
   const box = (await canvas.boundingBox())!; await page.mouse.click(box.x + 32 + 2.5 * 16, box.y + 32 + 2.5 * 16);
-  await expect(page.locator('.world-selection')).toContainText('ID が一致しません');
+  await expect(page.locator('.world-info [data-selection-details]')).toContainText('ID が一致しません');
   await expect(page.getByRole('button', { name: '地域を編集', exact: true })).toBeDisabled();
   await expect(page.locator('#loading-dialog')).toBeHidden();
 });

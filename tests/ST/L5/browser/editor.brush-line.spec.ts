@@ -63,6 +63,7 @@ test('ブラシの長押しメニューは一重の枠で浮かびキーボー�
   const trigger = page.locator('#map-tools [data-tool=forest]').getByRole('button');
   const menu = page.getByRole('menu', { name: 'ブラシの描き方' });
   await trigger.hover();
+  await expect(page.getByRole('tooltip').locator('.tool-tooltip-detail')).toHaveText('長押し / ↓');
   await page.mouse.down();
   await expect(menu).toBeVisible();
   await page.mouse.up();

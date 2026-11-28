@@ -149,7 +149,7 @@ async function terrainStepsWorkflow({ page }: { page: Page }): Promise<void> {
   facility.floorplan = createFloorplan(doc, facility, false);
   for (const at of rectangle({ x: 4, y: 4 }, { x: 7, y: 7 })) facility.floorplan.paint[at] = 'street';
   await load(page, doc);
-  await expect(page.locator('#map-tools [data-tool="stairs"]')).toHaveAttribute('aria-label', '段差');
+  await expect(page.locator('#map-tools').getByRole('button', { name: '段差', exact: true })).toBeVisible();
   await page.getByRole('button', { name: '選択', exact: true }).click();
   await page.locator('#map-canvas').click({ position: { x: 140, y: 140 }, button: 'right' });
   await page.locator('#context').getByRole('button', { name: '間取りを編集', exact: true }).click();

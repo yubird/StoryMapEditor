@@ -80,7 +80,10 @@
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
 | 実装 | `CANVAS_METRICS / canvasToGrid / exportScale` | 描画、入力判定、PNG出力に共通する寸法と換算 | [metrics.ts](../../../src/features/canvas/metrics.ts) |
-| テスト | 描画寸法と操作判定の整合 | 倍率・分割数・DPRでの座標換算、壁の吸着、マーカーとハンドルの範囲、PNG出力を確認する | [model.canvas-metrics.test.ts](../../../tests/UT/L3/model.canvas-metrics.test.ts) |
+| テスト | 座標・文字高は0.2〜300%・4分割・DPR1〜3で図面上の値を維持 | 倍率・分割数・DPRが変わっても座標の往復と文字高の換算が整合することを確認する | [model.canvas-metrics.test.ts](../../../tests/UT/L3/model.canvas-metrics.test.ts) |
+| テスト | 全倍率・4分割で壁の描画幅と選択・吸着範囲が整合する | 壁の描画と当たり判定・吸着の幅を比較する | [model.canvas-metrics.test.ts](../../../tests/UT/L3/model.canvas-metrics.test.ts) |
+| テスト | ハンドル・出入り口三角・行き先の描画端が操作範囲内に収まる | 描画されたマーカーの端を指して操作できる範囲を確認する | [model.canvas-metrics.test.ts](../../../tests/UT/L3/model.canvas-metrics.test.ts) |
+| テスト | PNG出力の縮小も共通換算で上限と図面上の文字比率を守る | 縮小後の画像寸法と図面上の文字比率を確認する | [model.canvas-metrics.test.ts](../../../tests/UT/L3/model.canvas-metrics.test.ts) |
 | 実装 | `drawDocument` | 表示範囲に応じた詳細画像・概観画像を生成し、描画に再利用する | [render.ts](../../../src/features/canvas/render.ts) |
 | 実装 | `renderWorldViewport / drawFloorplan` | 目印・地域ポイントや間取り各要素を順に合成する | [viewport.ts](../../../src/modes/world/viewport.ts)・[render.ts](../../../src/features/floorplan/render.ts) |
 | 実装 | `retainImage / forgetImage` | 共通の画像容量を管理し、追い出すCanvasとImageBitmapを解放する | [image-budget.ts](../../../src/features/canvas/image-budget.ts) |

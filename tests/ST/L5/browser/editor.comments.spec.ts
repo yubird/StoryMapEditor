@@ -63,13 +63,13 @@ test('間取りの各階のコメント移動は階IDを変えず、2階削除�
 
 test('施設の削除は間取りの全階のコメントを削除し、地域とワールドは残す', /** 施設削除後の作品を確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
   const { facility, region, plan } = await openCommentFixture(page); await page.getByRole('button', { name: '地域を編集', exact: true }).click(); await expect(page.locator('#loading-dialog')).toBeHidden(); await expect(page.locator('#map-tools')).toBeVisible(); await selectFacility(page, facility);
-  await page.getByRole('button', { name: '選択した対象を削除', exact: true }).click();
+  await page.getByRole('button', { name: '施設を削除', exact: true }).click();
   const dialog = page.getByRole('dialog'); if (await dialog.isVisible()) await dialog.getByRole('button', { name: /削除/ }).last().click();
   const saved = await saveCommentFixture(page); expect(saved.floorplans.get(region)).not.toContain(plan); expect(saved.commentData.comments.map(/** 対象を得る。@param item コメント @returns 対象種別 */ item => item.commentTarget).sort()).toEqual(['region', 'world']);
 });
 
 test('地域の削除は地域と全間取りのコメントを削除しワールドを残す', /** 地域削除後とUndo後の保存内容を確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
-  await openCommentFixture(page, true); await page.getByRole('button', { name: '選択した対象を削除', exact: true }).click(); await page.getByRole('dialog').getByRole('button', { name: '地域を削除' }).click();
+  await openCommentFixture(page, true); await page.getByRole('button', { name: '地域を削除', exact: true }).click(); await page.getByRole('dialog').getByRole('button', { name: '地域を削除' }).click();
   const saved = await saveCommentFixture(page, true); expect(saved.regions).toHaveLength(0); expect(saved.commentData.comments.map(/** 対象を得る。@param item コメント @returns 対象種別 */ item => item.commentTarget)).toEqual(['world']);
   await page.locator('.world-header [data-world-command=undo]').click(); const restored = await saveCommentFixture(page, true); expect(restored.commentData.comments).toHaveLength(5);
 });

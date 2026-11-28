@@ -151,9 +151,9 @@ async function expectReadOnlySettings(page: Page, initialTab: string): Promise<v
     await expect(row.getByLabel(`名称 ${name}`)).toHaveValue(name);
     await expect(row.getByLabel(`名称 ${name}`)).toBeDisabled();
     if (tab !== 'ワールド') {
-      await expect(row.locator('[data-palette-move=up]')).toBeDisabled();
-      await expect(row.locator('[data-palette-move=down]')).toBeDisabled();
-      await expect(row.locator('[data-palette-remove]')).toBeDisabled();
+      await expect(row.locator('[data-palette-move=up]')).toHaveAttribute('disabled', '');
+      await expect(row.locator('[data-palette-move=down]')).toHaveAttribute('disabled', '');
+      await expect(row.locator('[data-palette-remove]')).toHaveAttribute('disabled', '');
     }
   }
   await expect(palette.getByRole('button', { name: '色を追加', exact: true })).toBeDisabled();
@@ -169,7 +169,7 @@ async function expectReadOnlySettings(page: Page, initialTab: string): Promise<v
   await fixtures.getByRole('button', { name: '閲覧用の戸', exact: true }).click();
   await expect(fixtures.getByRole('img', { name: '戸の正面図' })).toBeVisible();
   await expect(fixtures.getByText('開口高さ 170 cm', { exact: true })).toBeVisible();
-  await expect(fixtures.getByRole('button')).toHaveText(['標準的な木戸', '閲覧用の戸']);
+  await expect(fixtures.locator('.fixture-preset-list .fixture-preset-name')).toHaveText(['標準的な木戸', '閲覧用の戸']);
   await fixtures.getByRole('tab', { name: '窓' }).click();
   await expect(fixtures.getByRole('img', { name: '窓の正面図' })).toBeVisible();
   await expect(fixtures.getByText('開口下端 80 cm・高さ 60 cm', { exact: true })).toBeVisible();
@@ -238,7 +238,7 @@ for (const standalone of [false, true]) {
         await page.locator('.extension-panel-rail').getByRole('button', { name: 'コメント一覧', exact: true }).click();
         await expect(rows).toHaveCount(3);
       }
-      await comments.getByRole('button', { name: '閉じる', exact: true }).click();
+      await page.locator('.extension-panel-rail').getByRole('button', { name: 'コメント一覧', exact: true }).click();
       await expect(comments).toBeHidden();
       expect(await readFile(path)).toEqual(original);
     } finally { await application.evaluate(quitWithoutSaving); await application.close(); }

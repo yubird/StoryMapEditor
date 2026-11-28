@@ -24,7 +24,7 @@
 
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
-| 実装 | FloorplanEditor | 部屋群のプレビュー・確認・配置を処理する | [editor.ts](../../../src/modes/floorplan/editor.ts) |
+| 実装 | `FloorplanRoomEditing` | 部屋群のプレビュー、配置確認、変更の適用を処理する | [room-editing.ts](../../../src/modes/floorplan/room-editing.ts) |
 | 実装 | `adjacentRoomCopyLevels / copyRoomsToLevel` | 隣接階の候補を判定し同じ座標へコピーする | [room-level-copy.ts](../../../src/features/floorplan/room-level-copy.ts) |
 | テスト | 複数部屋の事前指定・鏡面コピー・プレビュー操作・取消・Undo・保存 | 鏡面プレビューと取消・保存を画面で検証する | [editor.move-room.spec.ts](../../../tests/ST/L5/browser/editor.move-room.spec.ts) |
 | テスト | 部屋群を隣の地上階の同じ位置へコピーし取消・Undo・保存できる | 隣接階でのコピー確定と階移動を画面で検証する | [editor.copy-room-between-levels.spec.ts](../../../tests/ST/L5/browser/editor.copy-room-between-levels.spec.ts) |

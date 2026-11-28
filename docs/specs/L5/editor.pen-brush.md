@@ -25,9 +25,10 @@
 | --- | --- | --- | --- |
 | 実装 | `BrushPenTool` | 制御点とハンドルの編集、閉合、確定・取消を処理する | [pen-tool.ts](../../../src/features/brush/pen-tool.ts) |
 | 実装 | `BrushLineTool` | 描き方のメニュー、矩形のプレビュー、形状変更の操作を扱う | [line-tool.ts](../../../src/features/brush/line-tool.ts) |
+| 実装 | `ShapeDraft` | 名称範囲や設置物の編集中のセル集合を保持し、確定時に適用するセルを返す | [shape-draft.ts](../../../src/features/brush/shape-draft.ts) |
 | 実装 | `penHandle / flattenPen / penFootprint` | ハンドルの角度補正、曲線の展開、描画対象セルの算出を行う | [pen-path.ts](../../../src/features/brush/pen-path.ts) |
 | テスト | ペン曲線のハンドル・閉合・輪郭と内部・確定取消を両モードで操作 | 地域・間取りで開いたパスと閉じたパスを操作する | [editor.pen-brush.spec.ts](../../../tests/ST/L5/browser/editor.pen-brush.spec.ts) |
 | テスト | ペンの三次曲線・途切れない閉塞と偶奇塗り | 三次曲線の展開、閉じた輪郭と内側の塗りを確認する | [model.pen-brush.test.ts](../../../tests/UT/L3/model.pen-brush.test.ts) |
 | テスト | Shiftハンドルの45度刻みと長さ保持 | Shiftでハンドル角度を45度刻みにして長さを維持することを確認する | [model.pen-brush.test.ts](../../../tests/UT/L3/model.pen-brush.test.ts) |
-| テスト | ブラシの長押しメニューは一重の枠で浮かびキーボードでも選択できる | メニューの連結・外周とキーボード操作を確認する | [editor.brush-line.spec.ts](../../../tests/ST/L5/browser/editor.brush-line.spec.ts) |
+| テスト | ブラシの長押しメニューは一重の枠で浮かびキーボードでも選択できる | メニューの連結と外周、長押しとキーボードでの選択、選択後のツールチップ解除を確認する | [editor.brush-line.spec.ts](../../../tests/ST/L5/browser/editor.brush-line.spec.ts) |
 | テスト | 通行可能域の矩形はドラッグ中に表示し、取消・下地の検証・確定・履歴に対応する | 矩形の表示、取消、不正範囲の拒否、確定と履歴を確認する | [editor.walkability.spec.ts](../../../tests/ST/L5/browser/editor.walkability.spec.ts) |

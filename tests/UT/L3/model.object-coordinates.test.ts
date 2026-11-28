@@ -11,7 +11,7 @@ import { parseMapModel } from '../../../src/features/persistence/files.ts';
 import { encodePackage } from '../../../src/features/persistence/package-file.ts';
 import { readPackageModel } from '../../helpers/package.ts';
 import { History } from '../../../src/features/history/history.ts';
-import { cell, key, point, position, rectangle } from '../../../src/utils/grid.ts';
+import { cell, point, position, rectangle } from '../../../src/utils/grid.ts';
 import type { Division } from '../../../src/models/map.ts';
 
 /** 全面床の検証用文書を用意する。@param n 分割数 @returns 文書と間取り */

@@ -139,11 +139,13 @@ test('本体の履歴上限40件とワールド・施設削除をまたぐUndo�
     await page.locator('[data-world-tool=select]').click();
     await enterRegionFromWorld(page);
     await selectFacility(page, facility);
-    await page.getByRole('button', { name: '選択した対象を削除', exact: true }).click();
+    await page.getByRole('button', { name: '施設を削除', exact: true }).click();
     const dialog = page.getByRole('dialog');
     if (await dialog.isVisible()) await dialog.getByRole('button', { name: /削除/ }).last().click();
     await replayNativeHistory(application, page, 'undo');
     await selectFacility(page, facility);
+    await expect(page.locator('#selection-info')).toContainText(facility.name);
+    await page.locator('#map-canvas').focus();
     await replayNativeHistory(application, page, 'redo');
     await selectChoice(page.locator('#north'), 'right');
     await expect(page.locator('#redo').getByRole('button')).toBeDisabled();
@@ -155,7 +157,7 @@ test('本体の履歴上限40件とワールド・施設削除をまたぐUndo�
     await expect(canvas).toBeVisible();
     const worldUndo = page.locator('[data-world-command=undo]'), worldRedo = page.locator('[data-world-command=redo]');
     for (let index = 0; index < intermediateEdits; index++) await worldUndo.click();
-    await expect(worldUndo).toBeDisabled();
+    await expect(worldUndo.getByRole('button')).toBeDisabled();
     for (let index = 0; index <= intermediateEdits; index++) await worldRedo.click();
     await expect(worldRedo).toBeEnabled();
     await worldRedo.click();

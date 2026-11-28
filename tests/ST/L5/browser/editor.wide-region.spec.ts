@@ -24,14 +24,14 @@ async function maximum({ page }: { page: Page }): Promise<void> {
   const box = (await page.getByLabel('ワールド表示キャンバス').boundingBox())!;
   await page.mouse.click(box.x + 32 + 2.5 * 16, box.y + 32 + 2.5 * 16);
   await expect(page.getByRole('dialog').locator('[name=meters]')).toHaveCount(0);
-  await expect(page.getByRole('dialog').locator('[name=cols]')).toHaveValue('128'); await expect(page.getByRole('dialog').locator('[name=rows]')).toHaveValue('128');
+  await expect(page.getByRole('dialog').locator('input[name=cols]')).toHaveValue('128'); await expect(page.getByRole('dialog').locator('input[name=rows]')).toHaveValue('128');
   await expect(page.getByRole('dialog')).toContainText('1024m × 1024m');
   await page.getByRole('dialog').getByLabel('地域名').fill('広域地域');
-  await page.getByRole('dialog').locator('[name=cols]').fill('2048'); await page.getByRole('dialog').locator('[name=rows]').fill('1024');
+  await page.getByRole('dialog').locator('input[name=cols]').fill('2048'); await page.getByRole('dialog').locator('input[name=rows]').fill('1024');
   await expect(page.getByRole('dialog')).toContainText('16384m × 8192m'); await confirm(page);
   await page.getByRole('button', { name: '地域を編集', exact: true }).click();
   await page.locator('.shell').getByRole('button', { name: '全体表示', exact: true }).click();
-  await expect(page.locator('#map-info')).toContainText('8m / 基準セル'); await expect(page.locator('#map-info')).toContainText('16384m × 8192m');
+  await expect(page.locator('#map-info > div').filter({ has: page.getByText('基準セル', { exact: true }) }).locator('dd')).toHaveText('8 m'); await expect(page.locator('#map-info')).toContainText('16384 m × 8192 m');
   const zoom = Number((await page.locator('#zoom').locator('input').inputValue()).replace('%', '')); expect(zoom).toBeLessThan(2); expect(zoom).toBeGreaterThan(0);
   await page.screenshot({ path: 'test-results/wide-region-maximum.png' });
   const waiting = page.waitForEvent('download'); await page.locator('.shell').getByRole('button', { name: '保存', exact: true }).click(); const file = await waiting;
@@ -66,7 +66,7 @@ test('広域マップの26万セル塗り・施設・軌道・階段・全体表
 async function output({ page }: { page: Page }): Promise<void> {
   const doc = createDocument(16, 16); doc.paint['0,0'] = 'water'; await load(page, doc);
   await page.getByRole('button', { name: 'PNG出力', exact: true }).click(); await selectChoice(page.getByRole('dialog').locator('[name=mode]'), '指定範囲の詳細');
-  await page.getByRole('dialog').locator('[name=x]').fill('2'); await page.getByRole('dialog').locator('[name=width]').fill('3'); await page.getByRole('dialog').locator('[name=height]').fill('2');
+  await page.getByRole('dialog').locator('input[name=x]').fill('2'); await page.getByRole('dialog').locator('input[name=width]').fill('3'); await page.getByRole('dialog').locator('input[name=height]').fill('2');
   let waiting = page.waitForEvent('download'); await confirm(page); let file = await waiting; const png = await readFile((await file.path())!); expect(png.readUInt32BE(16)).toBe(96); expect(png.readUInt32BE(20)).toBe(112);
   await page.getByRole('button', { name: 'PNG出力', exact: true }).click(); await selectChoice(page.getByRole('dialog').locator('[name=mode]'), '全体を詳細PNGに分割（ZIP）'); waiting = page.waitForEvent('download'); await confirm(page); file = await waiting;
   expect(file.suggestedFilename()).toMatch(/\.zip$/); const zip = await readFile((await file.path())!); const files = new Map<string, Buffer>(); let at = 0;
@@ -87,18 +87,23 @@ async function siteLimitWorkflow({ page }: { page: Page }): Promise<void> {
   await selectFacility(page, facility); await page.getByRole('button', { name: '形状を変更', exact: true }).click();
   await page.locator('#brush-size').fill('1');
   const location = { x: 32 + (4 + 127.5) * 5.12, y: 32 + 4.5 * 5.12 };
-  await page.locator('#map-canvas').click({ position: location }); await expect(page.locator('#toast')).toHaveText(SITE_LIMIT_MESSAGE);
+  await page.locator('#map-canvas').click({ position: location });
+  await page.getByRole('button', { name: '形状を確定', exact: true }).click();
+  await expect(page.locator('#toast')).toHaveText(SITE_LIMIT_MESSAGE);
   const marker = page.locator('.site-warning:not(.plan-validation)'); await expect(marker).toHaveCount(1); await marker.hover(); await expect(marker.getByRole('tooltip')).toBeVisible(); await expect(marker.getByRole('tooltip')).toHaveText(SITE_LIMIT_MESSAGE); await page.screenshot({ path: 'test-results/site-limit-warning.png' });
-  await page.locator('#map-canvas').click({ position: location, modifiers: ['Shift'] }); await expect(marker).toHaveCount(0);
+  await page.getByRole('button', { name: '形状を変更', exact: true }).click();
+  await page.getByRole('group', { name: '形状変更パレット' }).getByRole('button', { name: '消しゴム', exact: true }).click();
+  await page.locator('#map-canvas').click({ position: location });
+  await page.getByRole('button', { name: '形状を確定', exact: true }).click(); await expect(marker).toHaveCount(0);
   await page.getByRole('button', { name: '戻す', exact: true }).click(); await expect(marker).toHaveCount(1);
   await selectFacility(page, facility); await page.getByRole('button', { name: '間取りを編集', exact: true }).click();
   await page.getByRole('button', { name: '履歴を破棄して切り替える', exact: true }).click();
   await expect(page.getByRole('dialog')).toContainText(SITE_LIMIT_MESSAGE);
   await expect(page.getByRole('dialog').locator('[name=inherit]')).toHaveValue('引き継がない');
   await expect(page.getByRole('dialog').locator('[name=inherit] option[value="引き継ぐ"]')).toHaveJSProperty('disabled', true);
-  await confirm(page); await expect(page.locator('#map-info')).toContainText('16列 × 16行'); await expect(marker).toBeHidden();
+  await confirm(page); await expect(page.locator('#map-info')).toContainText('16 × 16'); await expect(marker).toBeHidden();
   await returnToMap(page); await expect(marker).toBeVisible();
   await selectFacility(page, facility); await enterFloorplan(page);
-  await expect(page.getByRole('dialog')).toHaveCount(0); await expect(page.locator('#map-info')).toContainText('16列 × 16行');
+  await expect(page.getByRole('dialog')).toHaveCount(0); await expect(page.locator('#map-info')).toContainText('16 × 16');
 }
 test('施設超過警告マーク・ホバー・上限内復帰・Undo・引き継ぎ選択不可', siteLimitWorkflow);

@@ -2,13 +2,13 @@ import { COMMANDS } from '../models/commands.ts';
 import { ToolTooltip } from './tool-tooltip.ts';
 import { labelButton, upgradeButton, type EditorButton } from './themed-button.ts';
 
-const assets = { ...import.meta.glob<string>('../assets/tabler/*.svg', { query: '?raw', import: 'default', eager: true }), ...import.meta.glob<string>('../assets/*.svg', { query: '?raw', import: 'default', eager: true }) };
-const badges: Record<string, string> = { fill: '埋', road: '主', street: '副', 'track-double': '2', 'track-point': '×',  };
+const assets = import.meta.glob<string>('../assets/tabler/*.svg', { query: '?raw', import: 'default', eager: true });
+const badges: Record<string, string> = { dig: '掘', fill: '埋', road: '主', street: '副', 'track-double': '2', 'track-point': '×' };
 const icons: Record<string, string> = {
   region: 'map', landmark: 'flag-2', tunnel: 'building-tunnel', comment: 'message-circle', 'comment-tool': 'message-circle', measure: 'ruler-2', route: 'route', select: 'pointer', erase: 'eraser', room: 'home-check', cut: 'scissors', 'plan-connect': 'topology-ring-3', 'track-connect': 'ai-gateway',
   road: 'road', street: 'road', water: 'droplet', forest: 'trees', earth: 'grain', gravel: 'grain', furniture: 'sofa', landscape: 'plant', stone: 'border-outer',
   direction: 'arrow-move-up', 'track-point': 'track', track: 'track', 'track-double': 'track', stairs: 'baseline-density-small', facility: 'building', station: 'train',
-  dig: 'squares', fill: 'squares-selected', ladder: 'ladder', 'level-stairs': 'stairs', site: 'box-margin', 'floor-wood': 'background', 'floor-tatami': 'layout-grid', 'floor-earth': 'grain', 'floor-stone': 'grid-4x4', walkable: 'walk',
+  dig: 'shovel', fill: 'shovel', ladder: 'ladder', 'level-stairs': 'stairs', site: 'box-margin', 'floor-wood': 'background', 'floor-tatami': 'layout-grid', 'floor-earth': 'grain', 'floor-stone': 'grid-4x4', walkable: 'walk',
   wall: 'wall', fence: 'fence', door: 'door', window: 'window',
   'name-place': 'tag',
 };
@@ -27,9 +27,10 @@ export function decorateHeaderTools(root: ParentNode): void {
     if (!original) continue;
     const button = original instanceof HTMLButtonElement ? upgradeButton(original) : original;
     button.innerHTML = assets[`../assets/tabler/${command.icon}.svg`]; labelButton(button, command.name);
-    button.dataset.tooltip = command.name; button.classList.add('icon-tool'); tooltip.attach(button);
+    button.dataset.tooltip = command.name;
+    if (command.shortcut) button.dataset.shortcut = command.shortcut;
+    button.classList.add('icon-tool'); tooltip.attach(button);
   }
-
 }
 
 /** 地域・間取り・ワールドのツールを共通アイコンと説明にする。@param root ツールを含む画面 @returns なし */
@@ -38,7 +39,7 @@ export function decorateToolPalette(root: ParentNode): void {
   for (const original of root.querySelectorAll<EditorButton>('#map-tools button, #plan-tools button, .world-tools [data-world-tool], .world-tools [data-world-command]')) {
     if (original.dataset.iconReady) continue;
     const button = original instanceof HTMLButtonElement ? upgradeButton(original) : original;
-    const name = button.textContent!.trim(), tool = button.dataset.tool ?? button.dataset.planTool ?? button.dataset.worldTool ?? button.dataset.worldCommand ?? button.dataset.action ?? '', iconName = icons[tool] ?? 'square', icon = assets[`../assets/${iconName}.svg`] ?? assets[`../assets/tabler/${iconName}.svg`];
+    const name = button.textContent!.trim(), tool = button.dataset.tool ?? button.dataset.planTool ?? button.dataset.worldTool ?? button.dataset.worldCommand ?? button.dataset.action ?? '', iconName = icons[tool] ?? 'square', icon = assets[`../assets/tabler/${iconName}.svg`];
     const swatch = button.querySelector('.swatch')?.cloneNode(true);
     button.dataset.icon = iconName; labelButton(button, name); button.dataset.tooltip = name; tooltip.attach(button);
     button.replaceChildren(); if (icon) button.innerHTML = icon;
