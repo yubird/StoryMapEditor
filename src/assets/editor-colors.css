@@ -70,3 +70,9 @@ button:disabled { opacity: .5; }
   outline: var(--wa-focus-ring);
   outline-offset: var(--wa-focus-ring-offset);
 }
+
+wa-button:is(.active, [aria-pressed=true], [data-tab-selected=true])::part(button) {
+  background: var(--wa-color-brand-fill-normal);
+  border-color: var(--wa-color-brand-border-normal);
+  color: var(--wa-color-brand-on-normal);
+}

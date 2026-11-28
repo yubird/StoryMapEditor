@@ -1,3 +1,6 @@
+import { pressButton, themedButton } from '../../components/themed-button.ts';
+import type WaSwitch from '@awesome.me/webawesome/dist/components/switch/switch.js';
+import { themedSwitch } from '../../components/themed-switch.ts';
 import { fixturePreview } from './preview.ts';
 import { presetDisplayName, type Configuration, type FixtureKind, type Preset } from './model.ts';
 
@@ -20,7 +23,7 @@ export class FixtureConfirmation {
 
   /** モーダルを用意する。@param なし @returns なし */
   constructor() {
-    this.dialog.className = 'fixture-confirmation'; this.dialog.setAttribute('aria-label', '建具を確認');
+    this.dialog.className = 'fixture-confirmation'; this.dialog.setAttribute('aria-label', '建具を設定');
     this.dialog.addEventListener('cancel', this.cancel.bind(this)); document.body.append(this.dialog);
   }
 
@@ -32,17 +35,17 @@ export class FixtureConfirmation {
   }
 
   /** ボタンを生成する。@param label 表示名 @param action 操作 @param disabled 無効か @returns ボタン */
-  private button(label: string, action: (event: MouseEvent) => void, disabled = false): HTMLButtonElement {
-    const button = document.createElement('button'); button.type = 'button'; button.textContent = label; button.disabled = disabled; button.addEventListener('click', action); return button;
+  private button(label: string, action: (event: MouseEvent) => void, disabled = false): ReturnType<typeof themedButton> {
+    const button = themedButton(label); button.addEventListener('click', action); button.disabled = disabled; return button;
   }
   /** 画面の一覧・プレビュー・雨戸を表示する。@param なし @returns なし */
   private render(): void {
-    const title = document.createElement('h2'); title.textContent = '建具を確認';
+    const title = document.createElement('h2'); title.textContent = '建具を設定';
     const layout = document.createElement('div'); layout.className = 'fixture-confirmation-layout';
     const list = document.createElement('section'); list.className = 'fixture-confirmation-list'; list.setAttribute('aria-label', 'プリセット一覧');
     const listTitle = document.createElement('h3'); listTitle.textContent = 'プリセット'; list.append(listTitle);
     for (const preset of this.presets) {
-      const displayName = presetDisplayName(preset), button = this.button(displayName, this.select.bind(this, preset.id)); button.className = 'fixture-preset-name'; button.title = displayName; button.setAttribute('aria-pressed', String(preset.id === this.selectedId)); list.append(button);
+      const displayName = presetDisplayName(preset), button = this.button(displayName, this.select.bind(this, preset.id)); button.className = 'fixture-preset-name'; button.title = displayName; pressButton(button, preset.id === this.selectedId); list.append(button);
     }
     const detail = document.createElement('section'); detail.className = 'fixture-confirmation-detail';
     const previews = document.createElement('div'); previews.className = 'fixture-confirmation-previews';
@@ -64,11 +67,13 @@ export class FixtureConfirmation {
     detail.append(previews);
     if (this.kind === 'window' && this.readOnly) { const note = document.createElement('p'); note.textContent = this.fixtures[0].shutters ? '雨戸機構あり' : '雨戸機構なし'; detail.append(note); }
     else if (this.kind === 'window') {
-      const label = document.createElement('label'), checkbox = document.createElement('input'), first = this.fixtures[0].shutters === true;
-      label.className = 'checkbox-field'; label.textContent = '雨戸機構あり';
-      checkbox.type = 'checkbox'; checkbox.setAttribute('aria-label', '雨戸機構あり'); checkbox.checked = this.shutters ?? first;
-      checkbox.indeterminate = this.shutters === undefined && this.fixtures.some(/** 雨戸の有無が異なるか調べる。@param item 窓 @returns 異なるか */ item => (item.shutters === true) !== first);
-      checkbox.addEventListener('change', this.changeShutters.bind(this)); label.append(checkbox); detail.append(label);
+      const first = this.fixtures[0].shutters === true;
+      const control = themedSwitch('雨戸機構あり', this.shutters ?? first);
+      if (this.shutters === undefined && this.fixtures.some(
+        /** 雨戸の有無が先頭の窓と異なるか調べる。@param item 窓 @returns 異なるか */ item => (item.shutters === true) !== first
+      )) control.hint = '混在';
+      control.addEventListener('change', this.changeShutters.bind(this));
+      detail.append(control);
     }
     if (!this.readOnly) { detail.append(this.button('プリセットを適用', this.apply.bind(this), !selected)); layout.append(list); } layout.append(detail);
     const footer = document.createElement('div'); footer.className = 'dialog-actions'; if (this.readOnly) footer.append(this.button('閉じる', this.cancel.bind(this))); else footer.append(this.button('キャンセル', this.cancel.bind(this)), this.button('確定', this.confirm.bind(this)));
@@ -77,7 +82,7 @@ export class FixtureConfirmation {
   /** 一覧で選んだプリセットをプレビューする。@param id プリセットID @returns なし */
   private select(id: string): void { this.selectedId = id; this.render(); }
   /** 雨戸の有無を変更候補として記録する。@param event チェック操作 @returns なし */
-  private changeShutters(event: Event): void { this.shutters = (event.currentTarget as HTMLInputElement).checked; }
+  private changeShutters(event: Event): void { const control = event.currentTarget as WaSwitch; this.shutters = control.checked; control.hint = ''; }
   /** 選択した設定を変更候補にコピーする。@param なし @returns なし */
   private apply(): void {
     const preset = this.presets.find(/** 選択したプリセットを探す。@param item プリセット @returns 一致するか */ item => item.id === this.selectedId);

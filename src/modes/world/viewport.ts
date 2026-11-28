@@ -48,7 +48,6 @@ export function renderWorldViewport(view: WorldViewport): void {
   drawRegionPoints(ctx, view.state.regions, view.regionSummaries, view.scale, x, y, view.selectedRegion, view.regionValidation);
   renderRegionValidation(view, x, y, width, height);
   ctx.restore(); view.brush.draw(ctx); drawRulers(ctx, doc, view.scale, view.stage.scrollLeft - VIEW_MARGIN, view.stage.scrollTop - VIEW_MARGIN, width, height);
-  view.root.querySelector('.world-zoom')!.textContent = `${Number((view.scale / 16 * 100).toFixed(1))}%`;
 }
 /** 検証中・失敗の地域ポイントに状態を表示する。@param view ワールドの表示状態 @param ox 横原点 @param oy 縦原点 @param width 表示幅 @param height 表示高さ @returns なし */
 function renderRegionValidation(view: WorldViewport, ox: number, oy: number, width: number, height: number): void {

@@ -1,3 +1,4 @@
+import { selectChoice } from '../../../helpers/dropdown.ts';
 import { enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { encodeFixture } from '../../../helpers/package-codec.ts';
 import { test, expect, type Page } from '@playwright/test';
@@ -34,7 +35,7 @@ async function stairsWorkflow({ page }: { page: Page }): Promise<void> {
   await page.getByRole('button', { name: '段差', exact: true }).click();
   await dragCells(page, [8, 8], [23, 11]);
   let doc = await saved(page); expect(Object.keys(doc.stairs)).toHaveLength(48); expect(doc.stairs['11,11']).toBe('horizontal'); expect(doc.stairs['19,11']).toBe('horizontal'); expect(doc.stairs['20,8']).toBeUndefined(); expect(doc.paint).toEqual(source.paint);
-  await page.locator('#stairs-direction').selectOption('vertical'); await dragCells(page, [15, 11], [12, 8]);
+  await selectChoice(page.locator('#stairs-direction'), 'vertical'); await dragCells(page, [15, 11], [12, 8]);
   doc = await saved(page); expect(doc.stairs['12,8']).toBe('vertical'); expect(doc.stairs['15,11']).toBe('vertical'); expect(doc.stairs['8,8']).toBe('horizontal');
   await page.getByRole('button', { name: '戻す', exact: true }).click(); expect((await saved(page)).stairs['12,8']).toBe('horizontal');
   await page.getByRole('button', { name: 'やり直す', exact: true }).click(); expect((await saved(page)).stairs['12,8']).toBe('vertical');

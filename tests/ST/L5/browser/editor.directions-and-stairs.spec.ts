@@ -1,3 +1,5 @@
+import { selectChoice } from '../../../helpers/dropdown.ts';
+import { setSwitch } from '../../../helpers/switch.ts';
 import { enterRegionFromWorld } from "../../../helpers/canvas.ts";
 import { test, expect, type Page } from '@playwright/test';
 import { encodeFixture, decodeFixture } from '../../../helpers/package-codec.ts';
@@ -20,7 +22,7 @@ async function saved(page: Page): Promise<MapDocument> {
 /** 消しゴムの対象を選ぶ。@param page 画面 @param targets 対象 @returns 完了 */
 async function eraser(page: Page, targets: string[]): Promise<void> {
   await page.getByRole('button', { name: '消しゴム', exact: true }).click();
-  for (const input of await page.locator('[data-erase-target]').all()) await input.setChecked(targets.includes((await input.getAttribute('data-erase-target'))!));
+  for (const input of await page.locator('[data-erase-target]').all()) await setSwitch(input.getByRole('switch'), targets.includes((await input.getAttribute('data-erase-target'))!));
 }
 /** 分割セルの中心をクリックする。@param page 画面 @param x 列 @param y 行 @returns 完了 */
 async function clickCell(page: Page, x: number, y: number): Promise<void> {
@@ -150,9 +152,9 @@ async function terrainStepsWorkflow({ page }: { page: Page }): Promise<void> {
   await expect(page.locator('#map-tools [data-tool="stairs"]')).toHaveAttribute('aria-label', '段差');
   await page.getByRole('button', { name: '選択', exact: true }).click();
   await page.locator('#map-canvas').click({ position: { x: 140, y: 140 }, button: 'right' });
-  await page.locator('#context').getByRole('button', { name: '間取りの編集', exact: true }).click();
+  await page.locator('#context').getByRole('button', { name: '間取りを編集', exact: true }).click();
   await page.locator('#plan-tools [data-plan-tool="stairs"]').click();
-  await page.locator('#stairs-direction').selectOption('vertical'); await drag(page, [4, 4], [7, 7]);
+  await selectChoice(page.locator('#stairs-direction'), 'vertical'); await drag(page, [4, 4], [7, 7]);
   let result = await saved(page); expect(Object.keys(result.facilities[0].floorplan!.stairs!)).toHaveLength(16);
   expect(result.facilities[0].floorplan!.stairs!['5,5']).toBe('vertical');
   await page.locator('#undo').click(); expect((await saved(page)).facilities[0].floorplan!.stairs ?? {}).toEqual({});

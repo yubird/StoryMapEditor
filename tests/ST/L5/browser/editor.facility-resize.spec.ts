@@ -48,12 +48,18 @@ async function editEntrances({ page }: { page: Page }): Promise<void> {
     await page.locator('#file').setInputFiles({ name: 'entrances.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) });
     await enterRegionFromWorld(page);
     await selectFacility(page, facility, doc.division);
-    if (kind === 'station') { expect((await saved(page)).facilities[0].entrances).toEqual([]); await page.getByRole('button', { name: 'メインの出入り口を追加', exact: true }).click(); }
-    await page.getByRole('button', { name: '追加の出入り口を追加', exact: true }).click();
+    await expect(page.locator('#selection-actions wa-button')).toHaveText(['間取りを編集', '表示を設定', '色を選択', '形状を変更', '出入り口の設定', kind === 'station' ? '駅を削除' : '施設を削除']);
+    if (kind === 'station') expect((await saved(page)).facilities[0].entrances).toEqual([]);
+    const dialog = page.getByRole('dialog'), settings = page.getByRole('button', { name: '出入り口の設定', exact: true });
+    const add = dialog.getByRole('button', { name: '出入り口を追加', exact: true }), confirm = dialog.getByRole('button', { name: '確定', exact: true });
+    await settings.click(); await add.click(); await dialog.getByRole('button', { name: 'キャンセル', exact: true }).click();
+    expect((await saved(page)).facilities[0].entrances).toEqual(facility.entrances);
+    await settings.click(); if (kind === 'station') await add.click();
+    await add.click(); await confirm.click();
     expect((await saved(page)).facilities[0].entrances).toHaveLength(2);
-    await page.getByRole('button', { name: '出入り口2を削除', exact: true }).click();
+    await settings.click(); await dialog.getByRole('button', { name: '出入り口2を削除', exact: true }).click(); await confirm.click();
     expect((await saved(page)).facilities[0].entrances).toHaveLength(1);
-    await page.getByRole('button', { name: 'メインの出入り口を削除', exact: true }).click();
+    await settings.click(); await dialog.getByRole('button', { name: 'メインの出入り口を削除', exact: true }).click(); await confirm.click();
     const empty = await saved(page); expect(empty.facilities[0].entrances).toEqual([]);
     await page.getByRole('button', { name: '戻す', exact: true }).click();
     expect((await saved(page)).facilities[0].entrances).toHaveLength(1);
@@ -62,11 +68,11 @@ async function editEntrances({ page }: { page: Page }): Promise<void> {
     await page.locator('#file').setInputFiles({ name: 'empty.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(empty)) });
     await enterRegionFromWorld(page);
     await selectFacility(page, facility, doc.division);
-    await page.getByRole('button', { name: 'メインの出入り口を追加', exact: true }).click();
+    await settings.click(); await add.click(); await confirm.click();
     expect((await saved(page)).facilities[0].entrances).toEqual([mainEntrance]);
-    await page.getByRole('button', { name: '追加の出入り口を追加', exact: true }).click();
+    await settings.click(); await add.click(); await confirm.click();
     const pair = (await saved(page)).facilities[0].entrances;
-    await page.getByRole('button', { name: 'メインの出入り口を削除', exact: true }).click();
+    await settings.click(); await dialog.getByRole('button', { name: 'メインの出入り口を削除', exact: true }).click(); await confirm.click();
     expect((await saved(page)).facilities[0].entrances).toEqual(pair.slice(1));
   }
 }

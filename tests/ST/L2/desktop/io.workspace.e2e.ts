@@ -62,7 +62,7 @@ test('作業領域の初期化に失敗した地域は入場できず、作品�
       }
       await page.locator('#file').setInputFiles(path);
       await selectRegion();
-      await expect(page.locator('.world-selection')).toContainText('検証済みデータを作業領域へ保存できません', { timeout: 30000 });
+      await expect(page.locator('.world-info [data-selection-details]')).toContainText('検証済みデータを作業領域へ保存できません', { timeout: 30000 });
       await expect(openRegion).toBeDisabled();
       await rm(root);
       const previousCanvas = await canvas.elementHandle();

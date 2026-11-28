@@ -21,7 +21,7 @@ async function navigation({ page }: { page: Page }): Promise<void> {
     if (mode === 'map') { expect(afterPan.viewport).toEqual({ ...position, zoom: baseline.viewport!.zoom }); expect(afterPan.viewport).not.toEqual(baseline.viewport); }
     else expect(afterPan.viewport).toEqual(baseline.viewport);
     const coords = { x: box.x + 188, y: box.y + 168 }; await page.mouse.move(coords.x, coords.y); const before = await page.locator('#coordinates').textContent();
-    await page.keyboard.down('Meta'); await page.mouse.wheel(0, -100); await page.keyboard.up('Meta'); await expect(page.locator('#zoom')).not.toHaveText('100%');
+    await page.keyboard.down('Meta'); await page.mouse.wheel(0, -100); await page.keyboard.up('Meta'); await expect(page.locator('#zoom').locator('input')).not.toHaveValue('100');
     await page.mouse.move(coords.x + 1, coords.y); await page.mouse.move(coords.x, coords.y); await expect(page.locator('#coordinates')).toHaveText(before!);
     await page.mouse.click(coords.x, coords.y); const edited = await saved(page), paint = mode === 'map' ? edited.paint : edited.facilities[0].floorplan!.paint; expect(paint['4,4']).toBe('water');
     await page.getByRole('button', { name: '選択', exact: true }).click(); await expect(page.locator('#brush-controls')).toBeHidden();

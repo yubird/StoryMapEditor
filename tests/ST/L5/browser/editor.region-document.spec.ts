@@ -1,3 +1,4 @@
+import { selectChoice } from '../../../helpers/dropdown.ts';
 import { enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { encodeFixture } from '../../../helpers/package-codec.ts';
 import { test, expect, type Page } from '@playwright/test';
@@ -47,17 +48,17 @@ test('アンカー拡張・施設移動・フォント維持', transformWorkflow
 
 /** 方位4択・配置維持・履歴・再読込・PNG凡例を検証する。@param fixture 画面 @returns 検証完了 */
 async function orientationWorkflow({ page }: { page: Page }): Promise<void> {
-  await startMap(page); const north = page.getByRole('combobox', { name: '北の向き', exact: true }); await expect(north).toHaveValue('top');
+  await startMap(page); const north = page.getByRole('combobox', { includeHidden: true, name: '北の向き', exact: true }); await expect(north).toHaveValue('top');
   await page.getByRole('button', { name: '水域', exact: true }).click(); await clickCell(page, 4, 4);
   await page.getByRole('button', { name: '施設', exact: true }).click(); await clickCell(page, 8, 8);
   const baseline = await saved(page);
   for (const direction of ['right', 'bottom', 'left', 'top']) {
-    await north.selectOption(direction); await expect(north).toHaveValue(direction);
+    await selectChoice(north, direction); await expect(north).toHaveValue(direction);
     const changed = await saved(page); expect(changed.north).toBe(direction); expect({ ...changed, north: baseline.north }).toEqual(baseline);
   }
   await page.getByRole('button', { name: '戻す', exact: true }).click(); await expect(north).toHaveValue('left');
   await page.getByRole('button', { name: 'やり直す', exact: true }).click(); await expect(north).toHaveValue('top');
-  await north.selectOption('right'); const doc = await saved(page);
+  await selectChoice(north, 'right'); const doc = await saved(page);
   await page.locator('#file').setInputFiles({ name: 'north.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) });
   await enterRegionFromWorld(page); await expect(north).toHaveValue('right'); expect(await saved(page)).toEqual(doc);
   await page.screenshot({ path: 'test-results/orientation.png' });

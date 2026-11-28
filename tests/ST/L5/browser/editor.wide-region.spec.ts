@@ -1,3 +1,4 @@
+import { selectChoice } from '../../../helpers/dropdown.ts';
 import { returnToMap, enterFloorplan, selectFacility, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { SITE_LIMIT_MESSAGE } from '../../../../src/features/floorplan/site-limits.ts';
 import { WorkPackage } from '../../../../src/features/persistence/work-package.ts';
@@ -31,7 +32,7 @@ async function maximum({ page }: { page: Page }): Promise<void> {
   await page.getByRole('button', { name: '地域を編集', exact: true }).click();
   await page.locator('.shell').getByRole('button', { name: '全体表示', exact: true }).click();
   await expect(page.locator('#map-info')).toContainText('8m / 基準セル'); await expect(page.locator('#map-info')).toContainText('16384m × 8192m');
-  const zoom = Number((await page.locator('#zoom').innerText()).replace('%', '')); expect(zoom).toBeLessThan(2); expect(zoom).toBeGreaterThan(0);
+  const zoom = Number((await page.locator('#zoom').locator('input').inputValue()).replace('%', '')); expect(zoom).toBeLessThan(2); expect(zoom).toBeGreaterThan(0);
   await page.screenshot({ path: 'test-results/wide-region-maximum.png' });
   const waiting = page.waitForEvent('download'); await page.locator('.shell').getByRole('button', { name: '保存', exact: true }).click(); const file = await waiting;
   const work = await WorkPackage.open(new Blob([new Uint8Array(await readFile((await file.path())!))]));
@@ -64,10 +65,10 @@ test('広域マップの26万セル塗り・施設・軌道・階段・全体表
 /** 詳細範囲と分割ZIPは画素寸法と位置情報を保持する。@param fixture 画面 @returns 完了 */
 async function output({ page }: { page: Page }): Promise<void> {
   const doc = createDocument(16, 16); doc.paint['0,0'] = 'water'; await load(page, doc);
-  await page.getByRole('button', { name: 'PNG出力', exact: true }).click(); await page.getByRole('dialog').locator('[name=mode]').selectOption('指定範囲の詳細');
+  await page.getByRole('button', { name: 'PNG出力', exact: true }).click(); await selectChoice(page.getByRole('dialog').locator('[name=mode]'), '指定範囲の詳細');
   await page.getByRole('dialog').locator('[name=x]').fill('2'); await page.getByRole('dialog').locator('[name=width]').fill('3'); await page.getByRole('dialog').locator('[name=height]').fill('2');
   let waiting = page.waitForEvent('download'); await confirm(page); let file = await waiting; const png = await readFile((await file.path())!); expect(png.readUInt32BE(16)).toBe(96); expect(png.readUInt32BE(20)).toBe(112);
-  await page.getByRole('button', { name: 'PNG出力', exact: true }).click(); await page.getByRole('dialog').locator('[name=mode]').selectOption('全体を詳細PNGに分割（ZIP）'); waiting = page.waitForEvent('download'); await confirm(page); file = await waiting;
+  await page.getByRole('button', { name: 'PNG出力', exact: true }).click(); await selectChoice(page.getByRole('dialog').locator('[name=mode]'), '全体を詳細PNGに分割（ZIP）'); waiting = page.waitForEvent('download'); await confirm(page); file = await waiting;
   expect(file.suggestedFilename()).toMatch(/\.zip$/); const zip = await readFile((await file.path())!); const files = new Map<string, Buffer>(); let at = 0;
   while (zip.readUInt32LE(at) === 0x04034b50) { const length = zip.readUInt32LE(at + 18), nameLength = zip.readUInt16LE(at + 26), extra = zip.readUInt16LE(at + 28), name = zip.subarray(at + 30, at + 30 + nameLength).toString(), start = at + 30 + nameLength + extra; files.set(name, zip.subarray(start, start + length)); at = start + length; }
   expect(files.get('map-col1-row1.png')!.readUInt32BE(16)).toBe(512); expect(JSON.parse(files.get('positions.json')!.toString())[0]).toMatchObject({ x: 0, y: 0, width: 16, height: 16, cellMeters: 8, pixelsPerCell: 32 });
@@ -83,14 +84,14 @@ async function siteLimitWorkflow({ page }: { page: Page }): Promise<void> {
   /** 通常の左上表示位置へ戻す。@param なし @returns なし */
   function resetScroll(): void { document.querySelector<HTMLElement>('#stage')!.scrollTo(480, 480); }
   await page.evaluate(resetScroll);
-  await selectFacility(page, facility); await page.getByRole('button', { name: 'ブラシで形状を変更', exact: true }).click();
+  await selectFacility(page, facility); await page.getByRole('button', { name: '形状を変更', exact: true }).click();
   await page.locator('#brush-size').fill('1');
   const location = { x: 32 + (4 + 127.5) * 5.12, y: 32 + 4.5 * 5.12 };
   await page.locator('#map-canvas').click({ position: location }); await expect(page.locator('#toast')).toHaveText(SITE_LIMIT_MESSAGE);
   const marker = page.locator('.site-warning:not(.plan-validation)'); await expect(marker).toHaveCount(1); await marker.hover(); await expect(marker.getByRole('tooltip')).toBeVisible(); await expect(marker.getByRole('tooltip')).toHaveText(SITE_LIMIT_MESSAGE); await page.screenshot({ path: 'test-results/site-limit-warning.png' });
   await page.locator('#map-canvas').click({ position: location, modifiers: ['Shift'] }); await expect(marker).toHaveCount(0);
   await page.getByRole('button', { name: '戻す', exact: true }).click(); await expect(marker).toHaveCount(1);
-  await selectFacility(page, facility); await page.getByRole('button', { name: '間取りの編集', exact: true }).click();
+  await selectFacility(page, facility); await page.getByRole('button', { name: '間取りを編集', exact: true }).click();
   await page.getByRole('button', { name: '履歴を破棄して切り替える', exact: true }).click();
   await expect(page.getByRole('dialog')).toContainText(SITE_LIMIT_MESSAGE);
   await expect(page.getByRole('dialog').locator('[name=inherit]')).toHaveValue('引き継がない');

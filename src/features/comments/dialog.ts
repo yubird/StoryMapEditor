@@ -1,3 +1,5 @@
+import { labelButton, themedButton } from '../../components/themed-button.ts';
+import { labelInput, WaInput } from '../../components/themed-input.ts';
 import type { InputDialog } from '../../components/dialog.ts';
 import { scenarioPath, type CommentInput } from './editing.ts';
 import { COMMENT_TAG_LIMIT, isCommentTag, normalizeCommentText, type CommentData, type ScenarioLayer, type WorkComment } from './model.ts';
@@ -7,9 +9,9 @@ const tagFieldPrefix = 'commentTag';
 /** 補足を個別に追加・削除できる入力欄を作る。@param tags 設定済みのタグ @returns 補足の入力グループ */
 function tagFields(tags: readonly string[]): HTMLFieldSetElement {
   const fields = document.createElement('fieldset'), legend = document.createElement('legend');
-  const rows = document.createElement('div'), add = document.createElement('button');
+  const rows = document.createElement('div'), add = themedButton('＋');
   fields.className = 'comment-tag-fields'; legend.textContent = '補足';
-  add.type = 'button'; add.textContent = '＋'; add.setAttribute('aria-label', '補足を追加');
+  labelButton(add, '補足を追加');
   fields.append(legend, rows, add);
   let nextId = 0;
 
@@ -17,21 +19,23 @@ function tagFields(tags: readonly string[]): HTMLFieldSetElement {
   function updateControls(): void {
     add.disabled = rows.children.length >= COMMENT_TAG_LIMIT;
     for (const [index, row] of [...rows.children].entries()) {
-      row.querySelector('input')!.setAttribute('aria-label', `補足 ${index + 1}`);
-      row.querySelector('button')!.setAttribute('aria-label', `補足 ${index + 1}を削除`);
+      const input = row.querySelector<WaInput>('wa-input')!;
+      input.label = `補足 ${index + 1}`;
+      labelInput(input, input.label);
+      labelButton(row.querySelector<ReturnType<typeof themedButton>>('wa-button')!, `補足 ${index + 1}を削除`);
     }
   }
 
   /** タグを1件編集する行を追加する。@param value 初期値 @returns 入力欄 */
-  function appendTag(value: string): HTMLInputElement {
-    const row = document.createElement('div'), input = document.createElement('input'), remove = document.createElement('button');
+  function appendTag(value: string): WaInput {
+    const row = document.createElement('div'), input = new WaInput(), remove = themedButton('×');
     row.className = 'comment-tag-field';
-    input.type = 'text'; input.name = `${tagFieldPrefix}${nextId++}`; input.value = value; input.required = true;
+    input.setAttribute('name', `${tagFieldPrefix}${nextId++}`); input.value = value; input.required = true;
     /** ブラウザの入力制約にタグの文字数と空白の条件を反映する。@param なし @returns なし */
     function validate(): void { input.setCustomValidity(!input.value || isCommentTag(input.value) ? '' : '補足は64文字以内の1行で入力してください。空白だけの入力は登録できません。'); }
     /** タグを削除して操作位置を移す。@param なし @returns なし */
     function deleteTag(): void {
-      const next = row.nextElementSibling?.querySelector('input') ?? row.previousElementSibling?.querySelector('input');
+      const next = row.nextElementSibling?.querySelector<WaInput>('wa-input') ?? row.previousElementSibling?.querySelector<WaInput>('wa-input');
       row.remove(); updateControls(); (next ?? add).focus();
     }
     input.addEventListener('input', validate);
@@ -41,7 +45,11 @@ function tagFields(tags: readonly string[]): HTMLFieldSetElement {
   }
 
   /** 空の入力欄を追加して入力を始める。@param なし @returns なし */
-  function addTag(): void { if (!add.disabled) appendTag('').focus(); }
+  function addTag(): void {
+    if (add.disabled) return;
+    const input = appendTag('');
+    void input.updateComplete.then(/** 追加した補足へ移動する。@param なし @returns なし */ () => input.focus());
+  }
   for (const tag of tags) appendTag(tag);
   add.addEventListener('click', addTag);
   return fields;

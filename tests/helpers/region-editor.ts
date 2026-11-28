@@ -1,3 +1,4 @@
+import { setSwitch } from './switch.ts';
 import { enterRegionFromWorld } from './canvas.ts';
 import { decodeFixture, encodeFixture } from './package-codec.ts';
 import { type Page } from '@playwright/test';
@@ -8,7 +9,7 @@ import type { MapDocument } from '../../src/models/map.ts';
 /** 共通消しゴムの対象を一つだけ選ぶ。@param page 画面 @param target 消去対象 @returns 設定完了 */
 export async function chooseErase(page: Page, target: string): Promise<void> {
   await page.getByRole('button', { name: '消しゴム', exact: true }).click();
-  for (const input of await page.locator('[data-erase-target]').all()) await input.setChecked((await input.getAttribute('data-erase-target')) === target);
+  for (const input of await page.locator('[data-erase-target]').all()) await setSwitch(input.getByRole('switch'), (await input.getAttribute('data-erase-target')) === target);
 }
 
 /** 起動後に縮尺を選んで地域マップを作成する。@param page 画面 @returns 作成完了 */

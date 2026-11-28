@@ -12,7 +12,7 @@ export function groupTools(root: HTMLElement, mode: 'world' | 'map' | 'plan'): v
     ['名称範囲', [[attr,'name','四角形で範囲選択'],[attr,'name-brush','ブラシで範囲選択'],[action,mode === 'world' ? 'name-make' : mode === 'plan' ? 'plan-make-name' : 'make-name','範囲に名称を設定'],[action,mode === 'world' ? 'name-clear' : mode === 'plan' ? 'plan-clear-range' : 'clear-range','範囲選択をクリア']]]
   ];
   const sections: HTMLElement[] = [];
-  for (const [title, entries] of groups) { const section = document.createElement('div'), heading = document.createElement('h3'); section.className = 'section'; heading.textContent = title; section.append(heading); for (const [attribute, id, label] of entries) { const button = root.querySelector<HTMLButtonElement>(`[data-${attribute}="${id}"]`); if (!button) continue; if (label) button.textContent = label; section.append(button); } if (section.querySelector('button')) sections.push(section); }
+  for (const [title, entries] of groups) { const section = document.createElement('div'), heading = document.createElement('h3'); section.className = 'section'; heading.className = 'section-heading'; heading.textContent = title; section.append(heading); for (const [attribute, id, label] of entries) { const button = root.querySelector<HTMLButtonElement>(`[data-${attribute}="${id}"]`); if (!button) continue; if (label) button.textContent = label; section.append(button); } if (section.querySelector('button')) sections.push(section); }
   sections[0]?.classList.add('ui-surface');
   root.replaceChildren(...sections);
 }

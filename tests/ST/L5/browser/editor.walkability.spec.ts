@@ -1,3 +1,4 @@
+import { setSwitch } from '../../../helpers/switch.ts';
 import { refreshPlanEntrances } from '../../../../src/features/floorplan/entrances.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { createDocument, addFacility } from '../../../../src/features/map/document.ts';
@@ -19,9 +20,9 @@ async function walkableWorkflow({ page }: { page: Page }): Promise<void> {
   await page.getByRole('button', { name: '板張り', exact: true }).click(); expect(await sample(page)).toEqual(normal);
   await page.locator('#map-canvas').click({ position: { x: 76, y: 76 } }); expect((await saved(page)).facilities[0].floorplan!.walkable).toEqual(painted.walkable);
   await page.getByRole('button', { name: '通行可能域を設定', exact: true }).click(); await page.locator('#map-canvas').click({ position: { x: 148, y: 148 } }); await expect(page.locator('#toast')).toContainText('敷地外'); expect((await saved(page)).facilities[0].floorplan!.walkable).toEqual(painted.walkable);
-  await eraser(page, []); const withoutOverlay = await sample(page); await page.locator('[data-erase-target=walkable]').check(); await expect.poll(/** 選択後に通行表示が現れるまで待つ。@param なし @returns 表示画素 */()=>sample(page)).not.toEqual(withoutOverlay);
-  await page.locator('[data-erase-target=walkable]').uncheck(); await expect.poll(/** 選択解除後に通行表示が消えるまで待つ。@param なし @returns 表示画素 */()=>sample(page)).toEqual(withoutOverlay);
-  await page.locator('[data-erase-target=walkable]').check(); await page.locator('#map-canvas').click({ position: { x: 76, y: 76 } }); let result = (await saved(page)).facilities[0].floorplan!; expect(result.walkable).toEqual([]); expect(result.floors['5,5']).toBe('wood'); expect(result.paint).toEqual(plan.paint);
+  await eraser(page, []); const withoutOverlay = await sample(page); await setSwitch(page.locator('[data-erase-target=walkable]').getByRole('switch'), true); await expect.poll(/** 選択後に通行表示が現れるまで待つ。@param なし @returns 表示画素 */()=>sample(page)).not.toEqual(withoutOverlay);
+  await setSwitch(page.locator('[data-erase-target=walkable]').getByRole('switch'), false); await expect.poll(/** 選択解除後に通行表示が消えるまで待つ。@param なし @returns 表示画素 */()=>sample(page)).toEqual(withoutOverlay);
+  await setSwitch(page.locator('[data-erase-target=walkable]').getByRole('switch'), true); await page.locator('#map-canvas').click({ position: { x: 76, y: 76 } }); let result = (await saved(page)).facilities[0].floorplan!; expect(result.walkable).toEqual([]); expect(result.floors['5,5']).toBe('wood'); expect(result.paint).toEqual(plan.paint);
   await page.getByRole('button', { name: '戻す', exact: true }).click(); result = (await saved(page)).facilities[0].floorplan!; expect(result.walkable).toEqual(painted.walkable);
   await load(page, await saved(page)); await openPlan(page); await page.getByRole('button', { name: '通行可能域を設定', exact: true }).click(); expect((await saved(page)).facilities[0].floorplan!.walkable).toEqual(painted.walkable);
 }

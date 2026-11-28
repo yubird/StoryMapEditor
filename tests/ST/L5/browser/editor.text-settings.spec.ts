@@ -1,3 +1,4 @@
+import { selectChoice } from '../../../helpers/dropdown.ts';
 import { selectFacility, selectCanvasAt, enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { encodeFixture, decodeFixture } from '../../../helpers/package-codec.ts';
@@ -14,17 +15,43 @@ async function saved(page:Page):Promise<MapDocument>{const pending=page.waitForE
 async function directions({page}:{page:Page}):Promise<void>{
   const doc=createDocument(16,16);for(let y=8;y<40;y++)for(let x=8;x<40;x++)doc.paint[`${x},${y}`]='street';doc.directions=[{id:'exit:west',name:'板倉宿を経てさらに西国の街々へ',position:point(16.5,16.5,4),warning:false}];
   await page.goto('/');await page.locator('#file').setInputFiles({name:'exit.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(doc))});await enterRegionFromWorld(page);
-  const canvas=page.locator('#map-canvas');await canvas.click({position:{x:164,y:164}});await expect(page.locator('#selection-info')).toContainText(`行き先：${doc.directions[0].name}`);await expect(page.locator('#selection-info')).toContainText('X=4 SX=0.5');
-  const toggle=page.getByLabel('行き先を常に表示する',{exact:true});await expect(toggle).not.toBeChecked();await expect(page.locator('#selection-actions').getByRole('button',{name:/文字サイズ/})).toHaveCount(0);
-  await page.getByRole('button',{name:'文字を変更',exact:true}).click();await page.getByRole('dialog').getByLabel('行き先',{exact:true}).fill('津山往来から遥かな城下町まで省略しない行き先');await page.getByRole('dialog').getByRole('button',{name:'確定',exact:true}).click();await toggle.check();
-  await page.getByRole('button',{name:'文字サイズ · 20',exact:true}).click();await expect(page.getByRole('dialog').getByLabel('フォントサイズ（8〜72）')).toHaveValue('20');await page.getByRole('dialog').getByLabel('フォントサイズ（8〜72）').fill('28');await page.getByRole('dialog').getByRole('button',{name:'確定',exact:true}).click();
-  for(const side of ['top','bottom','left','right'])await page.getByLabel('表示位置',{exact:true}).selectOption(side);
-  await expect(page.getByLabel('文字方向',{exact:true})).toHaveValue('horizontal');await page.getByLabel('文字方向',{exact:true}).selectOption('vertical');await page.locator('#undo').click();await selectCanvasAt(page, { x: 4.125, y: 4.125 });await expect(page.getByLabel('文字方向',{exact:true})).toHaveValue('horizontal');await page.getByLabel('文字方向',{exact:true}).selectOption('vertical');
-  await page.getByLabel('表示位置',{exact:true}).selectOption('bottom');let result=await saved(page);expect(result.directions[0]).toMatchObject({showLabel:true,fontSize:28,labelSide:'bottom',writing:'vertical'});
-  const box=(await canvas.boundingBox())!;await page.mouse.move(box.x+164,box.y+164);await page.mouse.down();await page.mouse.move(box.x+196,box.y+164,{steps:3});await page.mouse.up();await expect(page.locator('#selection-info')).toContainText('X=5 SX=0.5');
-  await page.locator('#undo').click();await selectCanvasAt(page, { x: 4.125, y: 4.125 });await expect(page.locator('#selection-info')).toContainText('X=4 SX=0.5');
-  result=await saved(page);await page.reload();await page.locator('#file').setInputFiles({name:'roundtrip.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(result))});await enterRegionFromWorld(page);await selectCanvasAt(page, { x: 4.125, y: 4.125 });await expect(toggle).toBeChecked();await expect(page.getByLabel('表示位置',{exact:true})).toHaveValue('bottom');
-  await expect(page.getByLabel('文字方向',{exact:true})).toHaveValue('vertical');await page.screenshot({path:'test-results/direction-label-settings.png'});await page.getByRole('button',{name:'選択した対象を削除',exact:true}).click();expect((await saved(page)).directions).toEqual([]);await page.locator('#undo').click();expect((await saved(page)).directions).toEqual(result.directions);
+  const canvas=page.locator('#map-canvas');await canvas.click({position:{x:164,y:164}});await expect(page.locator('#selection-info')).toContainText(`行き先：${doc.directions[0].name}`);await expect(page.locator('#selection-details')).toContainText('X=4 SX=0.5');
+  const actions = page.locator('#selection-actions'), dialog = page.getByRole('dialog');
+  const settings = actions.getByRole('button', { name: '表示を設定', exact: true });
+  const toggle = dialog.getByRole('switch', { name: '行き先を常に表示', exact: true });
+  await expect(actions.locator('wa-button')).toHaveText(['表示を設定', '行き先を削除']);
+  const north = await page.getByRole('button', { name: '北の向きを選択', exact: true }).boundingBox();
+  const northLabel = await page.locator('.inspector label:has(#north)').boundingBox();
+  expect(north!.x - northLabel!.x).toBeCloseTo(8);
+  await settings.click();
+  await expect(dialog.locator('h3.section-heading')).toHaveText('行き先');
+  await expect(toggle).not.toBeChecked();
+  await dialog.getByLabel('名称', { exact: true }).fill('津山往来から遥かな城下町まで省略しない行き先');
+  await toggle.press('Space');
+  await expect(dialog.getByLabel('フォントサイズ（8〜72）')).toHaveValue('20');
+  await dialog.getByLabel('フォントサイズ（8〜72）').fill('28');
+  for (const side of ['上', '左', '右', '下']) await selectChoice(dialog.getByLabel('表示位置', { exact: true }), side);
+  await selectChoice(dialog.getByLabel('文字方向', { exact: true }), '縦書き');
+  await dialog.getByRole('button', { name: '確定', exact: true }).click();
+  await page.locator('#undo').click();
+  await selectCanvasAt(page, { x: 4.125, y: 4.125 });
+  await settings.click();
+  await expect(dialog.getByLabel('名称')).toHaveValue(doc.directions[0].name);
+  await expect(toggle).not.toBeChecked();
+  await dialog.getByRole('button', { name: 'キャンセル', exact: true }).click();
+  await page.locator('#redo').click();
+  let result = await saved(page);
+  expect(result.directions[0]).toMatchObject({ showLabel: true, fontSize: 28, labelSide: 'bottom', writing: 'vertical' });
+  const box=(await canvas.boundingBox())!;await page.mouse.move(box.x+164,box.y+164);await page.mouse.down();await page.mouse.move(box.x+196,box.y+164,{steps:3});await page.mouse.up();await expect(page.locator('#selection-details')).toContainText('X=5 SX=0.5');
+  await page.locator('#undo').click();await selectCanvasAt(page, { x: 4.125, y: 4.125 });await expect(page.locator('#selection-details')).toContainText('X=4 SX=0.5');
+  result = await saved(page); await page.reload();
+  await page.locator('#file').setInputFiles({ name: 'roundtrip.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(result)) });
+  await enterRegionFromWorld(page); await selectCanvasAt(page, { x: 4.125, y: 4.125 });
+  await settings.click(); await expect(toggle).toBeChecked(); await expect(dialog.getByLabel('表示位置', { exact: true })).toHaveValue('下');
+  await expect(dialog.getByLabel('文字方向', { exact: true })).toHaveValue('縦書き'); await dialog.getByRole('button', { name: 'キャンセル', exact: true }).click();
+  await page.screenshot({path:'test-results/direction-label-settings.png'});
+  await actions.getByRole('button', { name: '行き先を削除' }).click(); expect((await saved(page)).directions).toEqual([]);
+  await page.locator('#undo').click(); expect((await saved(page)).directions).toEqual(result.directions);
 }
 /** 両モードで範囲の新しい初期値と補足の編集・保存・Undoを検証する。@param fixture 画面 @returns 完了 */
 async function subtitles({page}:{page:Page}):Promise<void>{
@@ -34,9 +61,9 @@ async function subtitles({page}:{page:Page}):Promise<void>{
     if(floor){await selectFacility(page, facility, doc.division);await enterFloorplan(page);}
     await page.locator('#stage').evaluate(resetView,VIEW_MARGIN);await page.locator(floor?'[data-plan-tool=name]':'[data-tool=name]').click();const canvas=page.locator('#map-canvas'),box=(await canvas.boundingBox())!;
     await page.mouse.move(box.x+100,box.y+100);await page.mouse.down();await page.mouse.move(box.x+280,box.y+280,{steps:4});await page.mouse.up();await page.locator(floor?'[data-action=plan-make-name]':'[data-action=make-name]').click();
-    const dialog=page.getByRole('dialog');await expect(dialog.getByLabel(`フォントサイズ（${floor ? 4 : 8}〜72）`)).toHaveValue(floor ? '16' : '20');await expect(dialog.getByLabel('範囲を常に表示',{exact:true})).toBeChecked();await expect(dialog.getByLabel('半透明',{exact:true})).not.toBeChecked();await dialog.getByLabel('名称',{exact:true}).fill('信濃屋');await dialog.getByLabel('補足',{exact:true}).fill('神通具');await dialog.getByRole('button',{name:'確定',exact:true}).click();
+    const dialog=page.getByRole('dialog');await expect(dialog.getByLabel(`フォントサイズ（${floor ? 4 : 8}〜72）`)).toHaveValue(floor ? '16' : '20');await expect(dialog.getByRole('switch', { name: '名称範囲を常に表示', exact: true })).toBeChecked();await expect(dialog.getByRole('switch', { name: '半透明', exact: true })).not.toBeChecked();await dialog.getByLabel('名称',{exact:true}).fill('信濃屋');await dialog.getByLabel('補足',{exact:true}).fill('神通具');await dialog.getByRole('button',{name:'確定',exact:true}).click();
     let result=await saved(page),label=(floor?result.facilities[0].floorplan!.labels!:result.labels)[0];expect(label).toMatchObject({name:'信濃屋',subtitle:'神通具',fontSize:floor?16:20,showRange:true,translucent:false});
-    await selectCanvasAt(page, { x: label.label.X + label.label.SX / 4, y: label.label.Y + label.label.SY / 4 });await expect(page.locator('#selection-info')).toContainText('名称範囲：信濃屋（神通具）');await page.getByRole('button',{name:'名称を設定',exact:true}).click();await dialog.getByLabel('補足',{exact:true}).fill('');await dialog.getByRole('button',{name:'確定',exact:true}).click();await expect(page.locator('#selection-info')).toContainText('名称範囲：信濃屋');await expect(page.locator('#selection-info')).not.toContainText('（）');result=await saved(page);expect((floor?result.facilities[0].floorplan!.labels!:result.labels)[0].subtitle).toBe('');
+    await selectCanvasAt(page, { x: label.label.X + label.label.SX / 4, y: label.label.Y + label.label.SY / 4 });await expect(page.locator('#selection-info')).toContainText('名称範囲：信濃屋（神通具）');await page.getByRole('button',{name:'表示を設定',exact:true}).click();await dialog.getByLabel('補足',{exact:true}).fill('');await dialog.getByRole('button',{name:'確定',exact:true}).click();await expect(page.locator('#selection-info')).toContainText('名称範囲：信濃屋');await expect(page.locator('#selection-info')).not.toContainText('（）');result=await saved(page);expect((floor?result.facilities[0].floorplan!.labels!:result.labels)[0].subtitle).toBe('');
     await page.locator('#undo').click();result=await saved(page);expect((floor?result.facilities[0].floorplan!.labels!:result.labels)[0].subtitle).toBe('神通具');await page.screenshot({path:`test-results/subtitle-${floor?'plan':'map'}.png`});
   }
 }
@@ -63,10 +90,10 @@ test('名称20と次行補足12、行き先全文の四方向表示',drawing);
 /** 施設の補足入力・消去・Undo・保存を検証する。@param fixture 画面 @returns 完了 */
 async function facilitySubtitle({page}:{page:Page}):Promise<void>{
   const doc=createDocument(16,16),facility=addFacility(doc,2,2);await page.goto('/');await page.locator('#file').setInputFiles({name:'facility.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(doc))});await enterRegionFromWorld(page);await selectFacility(page, facility, doc.division);
-  await page.getByRole('button',{name:'名称を設定',exact:true}).click();let dialog=page.getByRole('dialog');await dialog.getByLabel('名称',{exact:true}).fill('信濃屋');await dialog.getByLabel('補足',{exact:true}).fill('神通具');await dialog.getByRole('button',{name:'確定',exact:true}).click();let result=await saved(page);expect(result.facilities[0]).toMatchObject({name:'信濃屋',subtitle:'神通具'});
+  await page.getByRole('button',{name:'表示を設定',exact:true}).click();let dialog=page.getByRole('dialog');await dialog.getByLabel('名称',{exact:true}).fill('信濃屋');await dialog.getByLabel('補足',{exact:true}).fill('神通具');await dialog.getByRole('button',{name:'確定',exact:true}).click();let result=await saved(page);expect(result.facilities[0]).toMatchObject({name:'信濃屋',subtitle:'神通具'});
   await expect(page.locator('#selection-info')).toContainText('施設：信濃屋（神通具）');
-  await page.getByRole('button',{name:'名称を設定',exact:true}).click();dialog=page.getByRole('dialog');await expect(dialog.getByLabel('補足',{exact:true})).toHaveValue('神通具');await dialog.getByLabel('補足',{exact:true}).fill('');await dialog.getByRole('button',{name:'確定',exact:true}).click();expect((await saved(page)).facilities[0].subtitle).toBe('');await page.locator('#undo').click();result=await saved(page);expect(result.facilities[0].subtitle).toBe('神通具');
-  await page.reload();await page.locator('#file').setInputFiles({name:'roundtrip.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(result))});await enterRegionFromWorld(page);await selectFacility(page, facility, doc.division);await page.getByRole('button',{name:'名称を設定',exact:true}).click();await expect(page.getByRole('dialog').getByLabel('補足',{exact:true})).toHaveValue('神通具');
+  await page.getByRole('button',{name:'表示を設定',exact:true}).click();dialog=page.getByRole('dialog');await expect(dialog.getByLabel('補足',{exact:true})).toHaveValue('神通具');await dialog.getByLabel('補足',{exact:true}).fill('');await dialog.getByRole('button',{name:'確定',exact:true}).click();expect((await saved(page)).facilities[0].subtitle).toBe('');await page.locator('#undo').click();result=await saved(page);expect(result.facilities[0].subtitle).toBe('神通具');
+  await page.reload();await page.locator('#file').setInputFiles({name:'roundtrip.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(result))});await enterRegionFromWorld(page);await selectFacility(page, facility, doc.division);await page.getByRole('button',{name:'表示を設定',exact:true}).click();await expect(page.getByRole('dialog').getByLabel('補足',{exact:true})).toHaveValue('神通具');
 }
 test('施設の名称補足・消去・Undo・再読込',facilitySubtitle);
 /** 駅だけ全文表示し、横書き・縦書きの実形状重なりを確認する。@param fixture 画面 @returns 完了 */

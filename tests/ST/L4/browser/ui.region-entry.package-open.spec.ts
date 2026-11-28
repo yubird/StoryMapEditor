@@ -25,7 +25,7 @@ test('Workerの検証中は地域をロックし、検証完了後に開ける',
   const canvas = page.getByLabel('ワールド表示キャンバス'); await expect(canvas).toBeVisible();
   const box = (await canvas.boundingBox())!; await page.mouse.click(box.x + 32 + 2.5 * 16, box.y + 32 + 2.5 * 16);
   await expect(page.getByRole('button', { name: '地域を編集', exact: true })).toBeDisabled();
-  await expect(page.locator('.world-selection')).toContainText('地域を検証中');
+  await expect(page.locator('.world-info [data-selection-details]')).toContainText('検証中');
   await page.evaluate(/** Workerの検証を再開する。@param なし @returns なし */ () => window.releasePackageRead!());
   await expect(page.getByRole('button', { name: '地域を編集', exact: true })).toBeEnabled();
   await page.getByRole('button', { name: '地域を編集', exact: true }).click();
@@ -44,7 +44,7 @@ test('検証エラーの地域をロックし、ワールド保存しても元�
   await page.locator('#file').setInputFiles({ name: 'broken-plan.smepkg', mimeType: 'application/x-smepkg', buffer: Buffer.from(await blob.arrayBuffer()) });
   const canvas = page.getByLabel('ワールド表示キャンバス'); await expect(canvas).toBeVisible();
   const box = (await canvas.boundingBox())!; await page.mouse.click(box.x + 32 + 2.5 * 16, box.y + 32 + 2.5 * 16);
-  await expect(page.locator('.world-selection')).toContainText('検証失敗');
+  await expect(page.locator('.world-info [data-selection-details]')).toContainText('検証失敗');
   await expect(page.getByRole('button', { name: '地域を編集', exact: true })).toBeDisabled();
   await page.locator('.world-header [data-world-command=save]').click(); await expect(page.locator('.world-status')).toContainText('作品を保存しました');
   const content = await page.evaluate(/** 保存結果を取得する。@param なし @returns バイト列 */ () => Array.from(window.packageSaveState!.contents.at(-1)!));

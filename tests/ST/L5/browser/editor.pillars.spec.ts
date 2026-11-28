@@ -1,3 +1,5 @@
+import { selectChoice } from '../../../helpers/dropdown.ts';
+import { setSwitch } from '../../../helpers/switch.ts';
 import { makeTestFixture as makeFixture } from '../../../helpers/package-codec.ts';
 import {test,expect,type Page} from '@playwright/test';
 import {encodeFixture,decodeFixture} from '../../../helpers/package-codec.ts';
@@ -25,7 +27,7 @@ async function workflow({page}:{page:Page}):Promise<void>{
  await drag(page,[2,2],[2.5,3]);await page.getByRole('button',{name:'選択',exact:true}).click();await page.locator('#map-canvas').click({position:await canvasPoint(page,{x:2.25,y:2.5})});let result=await saved(page),plan=result.facilities[0].floorplan!;expect(plan.pillars).toHaveLength(1);expect(plan.pillars![0]).toMatchObject({width:2,height:4});expect(plan.pillars![0]).not.toHaveProperty('name');await expect(page.locator('#selection-info')).toContainText('柱 · 0.5m × 1m');await expect(page.locator('#selection-actions').getByRole('button',{name:/名称|文字|フォント/})).toHaveCount(0);
  const color=await page.locator('#map-canvas').evaluate(/** 柱の内側の塗りを読む。@param canvas キャンバス @returns RGB */canvas=>Array.from((canvas as HTMLCanvasElement).getContext('2d')!.getImageData(104,112,1,1).data).slice(0,3));expect(color).toEqual([111,159,201]);
  await drag(page,[2.25,2.5],[4.25,2.5]);expect((await saved(page)).facilities[0].floorplan!.pillars![0].origin).toEqual(point(16,8,4));await drag(page,[4.5,3],[5,3.5]);plan=(await saved(page)).facilities[0].floorplan!;expect(plan.pillars![0]).toMatchObject({width:4,height:6});const floors=structuredClone(plan.floors);
- await page.getByRole('button',{name:'消しゴム',exact:true}).click();for(const box of await page.locator('[data-erase-target]').all())await box.setChecked(await box.getAttribute('data-erase-target')==='floors');await page.locator('#brush-size').fill('1');await page.locator('#map-canvas').click({position:await canvasPoint(page,{x:4.5,y:2.5})});await expect(page.locator('#toast')).toContainText('柱');expect((await saved(page)).facilities[0].floorplan!.floors).toEqual(floors);
+ await page.getByRole('button',{name:'消しゴム',exact:true}).click();for(const box of await page.locator('[data-erase-target]').all())await setSwitch(box.getByRole('switch'), await box.getAttribute('data-erase-target')==='floors');await page.locator('#brush-size').fill('1');await page.locator('#map-canvas').click({position:await canvasPoint(page,{x:4.5,y:2.5})});await expect(page.locator('#toast')).toContainText('柱');expect((await saved(page)).facilities[0].floorplan!.floors).toEqual(floors);
  result=await saved(page);await open(page,result);await page.locator('#map-canvas').click({position:await canvasPoint(page,{x:4.5,y:2.75})});await page.getByRole('button',{name:'選択した柱を削除',exact:true}).click();plan=(await saved(page)).facilities[0].floorplan!;expect(plan.pillars).toEqual([]);expect(plan.floors).toEqual(floors);await page.getByRole('button',{name:'戻す',exact:true}).click();expect((await saved(page)).facilities[0].floorplan!.pillars).toHaveLength(1);await page.getByRole('button',{name:'やり直す',exact:true}).click();expect((await saved(page)).facilities[0].floorplan!.pillars).toEqual([]);
 }
 test('壁長押しから矩形柱を配置・移動・拡縮・削除し、床・保存・履歴を保持する',workflow);
@@ -69,7 +71,7 @@ async function roomWithPillar({page}:{page:Page}):Promise<void>{
  expect((await saved(page)).facilities[0].floorplan!.rooms[0].cells).toHaveLength(64);
  for(const copy of [true,false]){
   await page.keyboard.down('Meta');await page.keyboard.down('Shift');await drag(page,[2.3,2.3],[6.3,2.3]);await page.keyboard.up('Shift');await page.keyboard.up('Meta');
-  await expect(page.getByRole('dialog')).toContainText('部屋の配置');if(copy)await page.getByRole('dialog').getByLabel('操作',{exact:true}).selectOption('コピー');await page.getByRole('button',{name:'配置を確定',exact:true}).click();
+  await expect(page.getByRole('dialog')).toContainText('部屋の配置');if(copy)await selectChoice(page.getByRole('dialog').getByLabel('操作',{exact:true}), 'コピー');await page.getByRole('button',{name:'配置を確定',exact:true}).click();
   const result=(await saved(page)).facilities[0].floorplan!;expect(result.rooms).toHaveLength(copy?2:1);expect(result.pillars).toHaveLength(copy?2:1);expect(result.rooms.at(-1)!.cells).toHaveLength(64);expect(result.pillars!.at(-1)!.origin).toEqual(point(27.5,11.5,4));
   if(copy){expect(result.pillars![0].id).not.toBe(result.pillars![1].id);await page.getByRole('button',{name:'戻す',exact:true}).click();}
  }

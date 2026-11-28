@@ -1,9 +1,10 @@
+import { selectChoice } from '../../../helpers/dropdown.ts';
 import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { createPackageZip } from '../../../../src/features/persistence/package-zip.ts';
 import { WorkPackage } from '../../../../src/features/persistence/work-package.ts';
 import type { Page } from '@playwright/test';
-import { canvasPoint } from '../../../helpers/canvas.ts';
+import { switchFloor, canvasPoint } from '../../../helpers/canvas.ts';
 import { sampleWorkFiles, clickWorld, dragWorld } from '../../../helpers/world-editor.ts';
 
 /** ファイル操作と履歴のボタンを順にホバーして説明を確認する。@param page 画面 @param selector 対象ヘッダー @returns 完了 */
@@ -59,14 +60,14 @@ for (const readOnly of [false, true]) {
     if (!readOnly) await expectFileCommandTooltips(page, '.shell .header');
     const work = await WorkPackage.open(blob), facility = (await work.loadRegion(work.regions[0].id)).document.facilities.find(/** 間取り付き施設を探す。@param item 施設 @returns 間取りがあるか */ item => !!item.floorplanId)!;
     await page.locator('#map-canvas').click({ position: await canvasPoint(page, { x: 2.5, y: 2.5 }) });
-    await page.getByRole('button', { name: readOnly ? '間取りを閲覧' : '間取りの編集', exact: true }).click();
+    await page.getByRole('button', { name: readOnly ? '間取りを閲覧' : '間取りを編集', exact: true }).click();
     await expect(page.locator('#plan-tools')).toBeVisible();
     if (!readOnly) await expectFileCommandTooltips(page, '.shell .header');
-    await expect(page.locator('#map-name')).toContainText(`${facility.name} > 1階`);
+    await expect(page.locator('#map-name')).toContainText(`${facility.name}`); await expect(page.locator('.level-breadcrumb [slot=trigger], .level-breadcrumb:not(:has(wa-dropdown))')).toHaveText('1階');
     await expect(status).toHaveText('作品を読み込みました。');
     await expect(page.locator('#toast')).toBeHidden();
-    await page.locator('[data-action=plan-level-2]').click();
-    await expect(page.locator('#map-name')).toContainText(`${facility.name} > 2階`);
+    await switchFloor(page, '2階');
+    await expect(page.locator('#map-name')).toContainText(`${facility.name}`); await expect(page.locator('.level-breadcrumb [slot=trigger], .level-breadcrumb:not(:has(wa-dropdown))')).toHaveText('2階');
     await expect(status).toHaveText('作品を読み込みました。');
     await page.locator('[data-action=map-back]').click();
     await expect(page.locator('#map-tools')).toBeVisible();
@@ -93,10 +94,10 @@ test('作品パッケージを開いて地域ポイントを表示する', /** �
   await (await chooser).setFiles({ name: 'work.smepkg', mimeType: 'application/x-smepkg', buffer: bytes });
   await expect(page.locator('.world-name')).toHaveText('形式参照用の作品');
   await clickWorld(page, 8, 12); await expect(page.locator('.world-selection')).toContainText('地域：形式参照用の地域');
-  await expect(page.locator('.world-selection')).toContainText('16列 × 16行');
+  await expect(page.locator('.world-info [data-selection-details]')).toContainText('16列 × 16行');
   await expect(page.locator('.world-selection')).toContainText('128 m × 128 m');
-  await expect(page.locator('.world-selection')).not.toContainText('地域を検証中');
-  await expect(page.locator('.world-selection')).not.toContainText('検証失敗');
+  await expect(page.locator('.world-info [data-selection-details]')).not.toContainText('検証中');
+  await expect(page.locator('.world-info [data-selection-details]')).not.toContainText('検証失敗');
   const thumbnail = page.getByRole('img', { name: '地域のサムネイル' }); await expect(thumbnail).toBeVisible();
   await expect.poll(/** 画像の元寸法を確認する。@param なし @returns 画像寸法 */ async () => thumbnail.evaluate(/** 元画像の寸法を取得する。@param image 画像 @returns 縦横 */ image => [(image as HTMLImageElement).naturalWidth, (image as HTMLImageElement).naturalHeight])).toEqual([16, 16]);
   await dragWorld(page, [8, 12], [9, 12]);
@@ -111,13 +112,13 @@ test('作品パッケージを開いて地域ポイントを表示する', /** �
   expect(persistedComments.comments[0].tags).toEqual(['chapter1/002.txt', '第12話でも言及']);
   expect(persistedComments.comments[0]).not.toHaveProperty('fileName');
   await page.getByRole('button', { name: '地域を編集', exact: true }).click();
-  await expect(page.locator('#map-name')).toContainText('形式参照用の作品 > 形式参照用の地域');
+  await expect(page.locator('#map-name')).toContainText('形式参照用の作品 形式参照用の地域');
   await expect(page.locator('#map-canvas')).toBeVisible(); await expect(page.locator('body')).not.toHaveClass(/read-only/); await expect(page.locator('#north')).toBeEnabled();
   const workers = await page.evaluate(/** 起動したWorkerを返す。@param なし @returns URL一覧 */ () => (window as unknown as { workerUrls: string[] }).workerUrls);
   expect(workers.filter(/** 間取り検証Workerを抽出する。@param url URL @returns 対象か */ url => url.includes('package-validation.worker'))).toHaveLength(0);
   expect(workers.filter(/** 作品検証Workerを抽出する。@param url URL @returns 対象か */ url => url.includes('region-validation.worker'))).toHaveLength(1);
-  await page.locator('#north').selectOption('right'); await page.locator('[data-action=world-back]').click(); await expect(page.getByRole('dialog')).toBeVisible(); await page.keyboard.press('Escape');
-  await expect(page.locator('#map-canvas')).toBeVisible(); await page.locator('[data-action=world-back]').click(); await page.getByRole('dialog').getByLabel('地域の変更').selectOption('変更を破棄して戻る'); await page.getByRole('dialog').getByRole('button', { name: '実行' }).click();
+  await selectChoice(page.locator('#north'), 'right'); await page.locator('[data-action=world-back]').click(); await expect(page.getByRole('dialog')).toBeVisible(); await page.keyboard.press('Escape');
+  await expect(page.locator('#map-canvas')).toBeVisible(); await page.locator('[data-action=world-back]').click(); await selectChoice(page.getByRole('dialog').getByLabel('地域の変更'), '変更を破棄して戻る'); await page.getByRole('dialog').getByRole('button', { name: '実行' }).click();
   await expect(page.locator('.world-name')).toHaveText('形式参照用の作品'); await clickWorld(page, 9, 12); await expect(page.locator('.world-selection')).toContainText('地域：形式参照用の地域');
   await page.getByRole('button', { name: '地域を編集', exact: true }).click(); await expect(page.locator('#map-canvas')).toBeVisible();
   const afterReentry = await page.evaluate(/** 再入場後のWorkerを取得する。@param なし @returns URL一覧 */ () => (window as unknown as { workerUrls: string[] }).workerUrls);
@@ -184,7 +185,7 @@ test('地域の検証Worker停止後に届いた結果では入場を許可し�
     worker.dispatchEvent(new ErrorEvent('error', { message: '検証Workerテスト停止' }));
     worker.dispatchEvent(new MessageEvent('message', { data: { id, status: 'ready', plans: [] } }));
   }, region);
-  await expect(page.locator('.world-selection')).toContainText('検証Workerテスト停止');
+  await expect(page.locator('.world-info [data-selection-details]')).toContainText('検証Workerテスト停止');
   await expect(open).toBeDisabled();
 });
 
@@ -194,7 +195,7 @@ test('地域の検証失敗を表示しパレット削除を拒否する', /** �
   const colors = JSON.parse(decoder.decode(files.get('palettes.json'))); colors.world.push({ id: 'extra', name: '追加色', color: '#123456' }); files.set('palettes.json', encoder.encode(JSON.stringify(colors)));
   await page.goto('/'); const chooser = page.waitForEvent('filechooser'); await page.locator('#empty-map').getByRole('button', { name: '作品を開く', exact: true }).click();
   await (await chooser).setFiles({ name: 'broken-region.smepkg', mimeType: 'application/x-smepkg', buffer: Buffer.from(await (await createPackageZip(files)).arrayBuffer()) });
-  await expect(page.locator('.world-name')).toHaveText('形式参照用の作品'); await clickWorld(page, 8, 12); await expect(page.locator('.world-selection')).toContainText('検証失敗');
+  await expect(page.locator('.world-name')).toHaveText('形式参照用の作品'); await clickWorld(page, 8, 12); await expect(page.locator('.world-info [data-selection-details]')).toContainText('検証失敗');
   await expect(page.locator('.world-status')).toContainText('地域の検証に失敗しました。形式参照用の地域');
   await expect(page.locator(`.world-region-validation[data-region-id="${region}"]`)).toHaveAttribute('data-state', 'error');
   await expect(page.locator(`.world-region-validation[data-region-id="${region}"]`)).toHaveText('⚠️');
@@ -210,7 +211,7 @@ for (const headerBroken of [false, true]) test(`壊れた地域サムネイル�
   await page.goto('/'); const chooser = page.waitForEvent('filechooser'); await page.locator('#empty-map').getByRole('button', { name: '作品を開く', exact: true }).click();
   await (await chooser).setFiles({ name: 'broken-thumbnail.smepkg', mimeType: 'application/x-smepkg', buffer: Buffer.from(await (await createPackageZip(files)).arrayBuffer()) });
   await expect(page.locator('.world-name')).toHaveText('形式参照用の作品'); await clickWorld(page, 8, 12);
-  await expect(page.locator('.world-selection')).toContainText('検証失敗'); await expect(page.getByRole('img', { name: '地域のサムネイル' })).toBeHidden();
+  await expect(page.locator('.world-info [data-selection-details]')).toContainText('検証失敗'); await expect(page.getByRole('img', { name: '地域のサムネイル' })).toBeHidden();
   await page.locator('[data-world-command=rename]').click();
   await page.getByRole('dialog').getByLabel('作品名').fill('保存後の作品');
   await page.getByRole('dialog').getByRole('button', { name: '確定' }).click();
@@ -227,7 +228,7 @@ test('配下の間取りが不正な地域への遷移をワールドで止め�
   await page.goto('/'); const chooser = page.waitForEvent('filechooser'); await page.locator('#empty-map').getByRole('button', { name: '作品を開く', exact: true }).click();
   await (await chooser).setFiles({ name: 'broken-floor.smepkg', mimeType: 'application/x-smepkg', buffer: Buffer.from(await (await createPackageZip(files)).arrayBuffer()) });
   await expect(page.locator('.world-name')).toHaveText('形式参照用の作品'); await clickWorld(page, 8, 12);
-  await expect(page.locator('.world-selection')).toContainText('検証失敗'); await expect(page.getByRole('button', { name: '地域を編集', exact: true })).toBeDisabled();
+  await expect(page.locator('.world-info [data-selection-details]')).toContainText('検証失敗'); await expect(page.getByRole('button', { name: '地域を編集', exact: true })).toBeDisabled();
 });
 
 test('建具設定が欠けたv8.0地域への遷移をWorkerで止める', /** 建具の必須設定の欠落を検出する。@param page 画面 @returns 完了 */ async ({ page }) => {
@@ -236,7 +237,7 @@ test('建具設定が欠けたv8.0地域への遷移をWorkerで止める', /** 
   files.set(path, new TextEncoder().encode(JSON.stringify(raw))); await page.goto('/');
   await page.locator('#file').setInputFiles({ name: 'missing-settings.smepkg', mimeType: 'application/x-smepkg', buffer: Buffer.from(await (await createPackageZip(files)).arrayBuffer()) });
   await expect(page.locator('.world-name')).toHaveText('形式参照用の作品'); await clickWorld(page, 8, 12);
-  await expect(page.locator('.world-selection')).toContainText('検証失敗'); await expect(page.getByRole('button', { name: '地域を編集', exact: true })).toBeDisabled();
+  await expect(page.locator('.world-info [data-selection-details]')).toContainText('検証失敗'); await expect(page.getByRole('button', { name: '地域を編集', exact: true })).toBeDisabled();
 });
 
 /** 地域ポイントの保存座標を確認する。@param position 座標 @param x 基準列 @param y 基準行 @returns なし */

@@ -1,3 +1,4 @@
+import { selectChoice } from '../../../helpers/dropdown.ts';
 import { test, expect, type Page } from '@playwright/test';
 
 /** 編集画面をテスト用の保存処理で開く。@param page ページ @returns なし */
@@ -32,7 +33,7 @@ async function editorTest({ page }: { page: Page }): Promise<void> {
   await expect(dialog.locator('svg.fixture-preset-preview rect')).toHaveCount(3); await expect(dialog.locator('svg.fixture-preset-preview text')).toHaveText(['天井', '床']);
   await dialog.getByRole('button', { name: '保存', exact: true }).click(); await expect(dialog.getByRole('status')).toHaveText('先に開口部を設けてください。');
   await dialog.getByRole('button', { name: '開口部を設ける' }).click();
-  await dialog.getByLabel('開口部の処理').selectOption('materials');
+  await selectChoice(dialog.getByLabel('開口部の処理'), 'materials');
   await dialog.getByRole('button', { name: '保存', exact: true }).click();
   await expect(dialog.getByRole('status')).toHaveText('開口部に素材を配置してください。');
   await dialog.getByRole('button', { name: '木板', exact: true }).click();

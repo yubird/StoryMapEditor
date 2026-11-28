@@ -1,3 +1,4 @@
+import { selectChoice } from '../../../helpers/dropdown.ts';
 import { selectFacility, enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { createDocument } from '../../../../src/features/map/document.ts';
 import { encodeFixture } from '../../../helpers/package-codec.ts';
@@ -30,14 +31,14 @@ async function nativePalette(): Promise<void> {
     const page = await application.firstWindow();
     await page.locator('#file').setInputFiles({ name: 'palette.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(createDocument())) }); await enterRegionFromWorld(page);
     expect(await application.evaluate(/** 編集メニューに廃止した項目がないことを調べる。@param electron Electron API @returns 存在するか */ ({ Menu }) => !!Menu.getApplicationMenu()?.getMenuItemById('palette'))).toBe(false);
-    await page.locator('.extension-panel-rail').getByRole('button', { name: 'カラーパレット', exact: true }).click(); await expect(page.getByRole('dialog').getByRole('heading')).toHaveText('カラーパレット — 地域');
+    await page.locator('.extension-panel-rail').getByRole('button', { name: 'カラーパレット', exact: true }).click(); await expect(page.getByRole('dialog').getByRole('heading')).toHaveText('カラーパレット');
     await expect(page.getByRole('dialog').locator('.palette-row')).toHaveCount(1);
     await page.getByRole('dialog').locator('input[readonly]').focus();
     await expect.poll(/** 読み取り専用の名称欄ではカットを禁止する。@param なし @returns 有効状態 */ async () => (await application.evaluate(viewerMenu)).cut).toBe(false);
     await page.getByRole('dialog').getByRole('button', { name: '色を追加', exact: true }).click();
-    await page.getByRole('dialog').locator('.palette-row').last().locator('[name=name]').fill('ネイティブ色');
+    await page.getByRole('dialog').locator('.palette-row').last().locator('input[name=name]').fill('ネイティブ色');
     await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
-    await page.locator('.extension-panel-rail').getByRole('button', { name: 'カラーパレット', exact: true }).click(); await expect(page.getByRole('dialog').locator('.palette-row').last().locator('[name=name]')).toHaveValue('ネイティブ色');
+    await page.locator('.extension-panel-rail').getByRole('button', { name: 'カラーパレット', exact: true }).click(); await expect(page.getByRole('dialog').locator('.palette-row').last().locator('input[name=name]')).toHaveValue('ネイティブ色');
     const directory = await mkdtemp(join(tmpdir(), 'storymap-palette-')), palettePath = join(directory, '共有色.smepalette'); await application.evaluate(approvePaletteSave, palettePath);
     await page.getByRole('dialog').getByRole('button', { name: 'エクスポート', exact: true }).click(); await expect(page.getByRole('dialog').getByRole('status')).toContainText('エクスポートしました');
     const exported = JSON.parse(await readFile(palettePath, 'utf8')); expect(exported.palettes.map[1].name).toBe('ネイティブ色'); expect(exported.palettes.floorplan).toHaveLength(1);
@@ -69,7 +70,7 @@ test('共有色の削除は作品への明示保存で反映する', /** 作業�
     await page.getByRole('dialog').filter({ hasText: '使用中の色を削除' }).getByRole('button', { name: '削除', exact: true }).click();
     await palette.getByRole('button', { name: '確定', exact: true }).click();
     await expect(palette).toBeHidden();
-    await expect(page.locator('#undo')).toBeEnabled();
+    await expect(page.locator('#undo').getByRole('button')).toBeEnabled();
     expect(await readFile(path)).toEqual(original);
     await page.locator('[data-action=world-back]').click();
 
@@ -101,7 +102,7 @@ test('共有の間取り色を削除して保存しても他地域の参照をUn
     await expect(enter).toBeEnabled();
     await enter.click();
     await expect(page.locator('#map-name')).toContainText('第二地域');
-    await page.locator('#north').selectOption('right');
+    await selectChoice(page.locator('#north'), 'right');
     await page.locator('[data-action=world-back]').click();
     await enterRegionFromWorld(page);
     await selectFacility(page, doc.facilities[0]);
@@ -111,7 +112,7 @@ test('共有の間取り色を削除して保存しても他地域の参照をUn
     await palette.getByRole('button', { name: '試験色を削除', exact: true }).click();
     await page.getByRole('dialog').filter({ hasText: '使用中の色を削除' }).getByRole('button', { name: '削除', exact: true }).click();
     await palette.getByRole('button', { name: '確定', exact: true }).click();
-    await expect(page.locator('#undo')).toBeEnabled();
+    await expect(page.locator('#undo').getByRole('button')).toBeEnabled();
     expect(await readFile(path)).toEqual(original);
     const save = page.locator('.shell .header [data-action=save]');
     /** 保存前のファイルが更新され、画面が編集に戻るまで待つ。@param なし @returns 完了 */
@@ -129,7 +130,7 @@ test('共有の間取り色を削除して保存しても他地域の参照をUn
     await expect(page.locator('#loading-dialog')).toBeVisible();
     await expect(page.locator('#loading-detail')).toHaveText('パレットの使用箇所を更新しています');
     await expect(palette).toBeVisible();
-    await palette.getByRole('button', { name: 'キャンセル', exact: true }).click();
+    await page.locator('.extension-panel-rail [data-panel=palette]').click();
     await saveAndWait();
     const restored = await WorkPackage.open(new Blob([await readFile(path)]));
     expect(await restored.paletteUsages('floorplan', 'custom')).toEqual(await workPaletteUsages());
@@ -138,7 +139,7 @@ test('共有の間取り色を削除して保存しても他地域の参照をUn
     await expect(page.locator('#loading-dialog')).toBeVisible();
     await expect(page.locator('#loading-detail')).toHaveText('パレットの使用箇所を更新しています');
     await expect(palette).toBeVisible();
-    await palette.getByRole('button', { name: 'キャンセル', exact: true }).click();
+    await page.locator('.extension-panel-rail [data-panel=palette]').click();
     await saveAndWait();
     expect(await (await WorkPackage.open(new Blob([await readFile(path)]))).paletteUsages('floorplan', 'custom')).toEqual([]);
 
@@ -169,14 +170,14 @@ test('共有の間取り色を削除して保存しても他地域の参照をUn
     await expect(page.locator('#toast')).toContainText('ENOSPC: 色参照の作業ファイルへの書き込みに失敗');
     await expect(page.locator('#map-name')).toContainText('第二地域');
     await expect(page.locator('#north')).toHaveValue('right');
-    await expect(page.locator('#undo')).toBeEnabled();
-    await expect(page.locator('#redo')).toBeDisabled();
+    await expect(page.locator('#undo').getByRole('button')).toBeEnabled();
+    await expect(page.locator('#redo').getByRole('button')).toBeDisabled();
     await expect(palette).toBeHidden();
     expect(await readFile(path)).toEqual(savedBytes);
     await page.locator('#undo').click();
     await expect(palette).toBeVisible();
     await expect(page.locator('#map-name')).toContainText(doc.facilities[0].name);
-    await palette.getByRole('button', { name: 'キャンセル', exact: true }).click();
+    await page.locator('.extension-panel-rail [data-panel=palette]').click();
     await saveAndWait();
     const retried = await WorkPackage.open(new Blob([await readFile(path)]));
     expect(await retried.paletteUsages('floorplan', 'custom')).toEqual(await workPaletteUsages());
@@ -206,27 +207,28 @@ test('未保存の共有色をワールドで参照でき、プリセットUndo�
     await page.locator('.extension-panel-rail [data-panel=palette]').click();
     const palette = page.locator('.palette-editor');
     await palette.getByRole('button', { name: '色を追加' }).click();
-    await palette.locator('.palette-row').last().locator('[name=name]').fill('未保存の地域色');
+    await palette.locator('.palette-row').last().locator('input[name=name]').fill('未保存の地域色');
     await palette.getByRole('button', { name: '確定', exact: true }).click();
     await page.locator('[data-action=world-back]').click();
     await expect(page.locator('.world-view')).toBeVisible();
     await page.locator('.extension-panel-rail [data-panel=palette]').click();
     await palette.getByRole('tab', { name: '地域', exact: true }).click();
     await expect(palette.locator('input[name=name]').last()).toHaveValue('未保存の地域色');
-    await palette.getByRole('button', { name: '閉じる', exact: true }).click();
+    await page.locator('.extension-panel-rail [data-panel=palette]').click();
 
     await page.locator('.extension-panel-rail [data-panel=fixture-presets]').click();
     const fixtures = page.getByRole('dialog', { name: '建具設定' });
     await fixtures.getByRole('button', { name: '追加する' }).click();
     await fixtures.getByLabel('プリセット名').fill('失敗検証用プリセット');
     await fixtures.getByRole('button', { name: '開口部を設ける' }).click();
-    await fixtures.getByRole('button', { name: '保存', exact: true }).click();
+    await fixtures.getByRole('button', { name: '一覧に反映', exact: true }).click();
     await fixtures.getByRole('button', { name: '確定', exact: true }).click();
-    await expect(fixtures).toBeHidden();
+    await expect(fixtures.getByRole('button', { name: '確定', exact: true })).toBeDisabled();
+    await page.locator('.extension-panel-rail [data-panel=fixture-presets]').click();
     await enterRegionFromWorld(page);
     await page.locator('.extension-panel-rail [data-panel=palette]').click();
     await expect(palette.locator('input[name=name]').last()).toHaveValue('未保存の地域色');
-    await palette.getByRole('button', { name: 'キャンセル' }).click();
+    await page.locator('.extension-panel-rail [data-panel=palette]').click();
 
     const root = join(directory, 'jp.yubird.storymapeditor-workspace');
     const run = join(root, (await readdir(root))[0]);
@@ -238,7 +240,7 @@ test('未保存の共有色をワールドで参照でき、プリセットUndo�
     await page.locator('#undo').click();
     await expect(page.locator('#toast')).toContainText(/EISDIR|ディレクトリ/);
     await expect(page.locator('#map-tools')).toBeVisible();
-    await expect(page.locator('#undo')).toBeEnabled();
+    await expect(page.locator('#undo').getByRole('button')).toBeEnabled();
     await expect(fixtures).toBeHidden();
     await rm(shared, { recursive: true });
     await rename(shared + '.saved', shared);

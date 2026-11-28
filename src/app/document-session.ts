@@ -101,7 +101,7 @@ export class EditorDocumentSession {
     invalidateMapRendering(this.editor.doc);
     this.editor.doc = createDocument(); this.editor.created = false; this.editor.dirty = false; this.editor.modeBaseline = null; this.editor.mapView = null;
     this.editor.history.clear(); this.editor.clearRegionSelection(); this.editor.update();
-    this.editor.lineBrush.cancel(); this.worldActive = true; document.title = `${world.name} — StoryMapEditor`;
+    this.editor.lineBrush.cancel(); this.worldActive = true;
     this.worldEditor = showWorld(world, this.closeWorld.bind(this), this.editor.feedback.withSaveProgress.bind(this.editor.feedback), undefined, this.openWorkRegion.bind(this), this.editor.menuAction, this.editor.paletteEditor, false, false, this.editor.panels);
   }
   /** 一時ワールドを閉じて元の画面に戻す。@param なし @returns なし */

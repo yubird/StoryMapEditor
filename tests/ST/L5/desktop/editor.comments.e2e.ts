@@ -1,5 +1,6 @@
+import { selectChoice } from '../../../helpers/dropdown.ts';
 import { writeFile } from 'node:fs/promises';
-import { selectFacility, enterFloorplan, enterRegionFromWorld, canvasPoint } from '../../../helpers/canvas.ts';
+import { switchFloor, selectFacility, enterFloorplan, enterRegionFromWorld, canvasPoint } from '../../../helpers/canvas.ts';
 import { encodeFixture } from '../../../helpers/package-codec.ts';
 import { test, expect, _electron } from '@playwright/test';
 import { deleteUpperFloor } from '../../../../src/features/floorplan/levels.ts';
@@ -40,7 +41,7 @@ test('階段撤去で上階とコメントが消えUndo／Redoで一覧も追従
       await expect(dialog).toBeHidden();
     }
     await page.locator('#plan-tools [data-plan-tool=select]').click();
-    await page.getByRole('button', { name: '1階', exact: true }).click();
+    await switchFloor(page, '1階');
     const select = page.locator('#plan-tools [data-plan-tool=select]');
     const box = (await select.boundingBox())!;
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -49,7 +50,7 @@ test('階段撤去で上階とコメントが消えUndo／Redoで一覧も追従
     await page.mouse.up();
     await page.getByRole('menuitem', { name: '構造を選択', exact: true }).click();
     await page.locator('#map-canvas').click({ position: await canvasPoint(page, { x: 2.75, y: 2.75 }) });
-    await dialog.getByRole('combobox', { name: '操作', exact: true }).selectOption('登録');
+    await selectChoice(dialog.getByRole('combobox', { includeHidden: true, name: '操作', exact: true }), '登録');
     await dialog.getByRole('button', { name: '操作を開始', exact: true }).click();
     await dialog.getByRole('textbox', { name: '建物名', exact: true }).fill('小さな建物');
     await dialog.getByRole('button', { name: '確定', exact: true }).click();
@@ -62,7 +63,7 @@ test('階段撤去で上階とコメントが消えUndo／Redoで一覧も追従
     await focusPage(application, page);
     await select.click();
     await page.locator('#map-canvas').click({ position: await canvasPoint(page, { x: 3.25, y: 3.25 }) });
-    await page.getByRole('button', { name: '接続を撤去', exact: true }).click();
+    await page.locator('#selection-actions').getByRole('button', { name: /^(階段|梯子)を削除$/, exact: true }).click();
     await expect(dialog).toContainText('上層');
     await dialog.getByRole('button', { name: '上層も削除', exact: true }).click();
     await expect(page.getByRole('button', { name: '2階', exact: true })).toHaveCount(0);
@@ -70,7 +71,7 @@ test('階段撤去で上階とコメントが消えUndo／Redoで一覧も追従
     for (const memo of ['地下のコメント', '1階のコメント']) await expect(list.getByText(memo, { exact: true })).toBeVisible();
 
     await page.locator('#undo').click();
-    await expect(page.getByRole('button', { name: '2階', exact: true })).toBeVisible();
+    await expect(page.locator('#floor-levels wa-dropdown-item[value=plan-level-2]')).toHaveCount(1);
     for (const memo of ['地下のコメント', '1階のコメント', '2階のコメント']) await expect(list.getByText(memo, { exact: true })).toBeVisible();
     await page.locator('#redo').click();
     await expect(page.getByRole('button', { name: '2階', exact: true })).toHaveCount(0);
@@ -105,7 +106,7 @@ test('製品版は右端のボタンでコメント一覧を開く', /** メニ�
     await worldUndo.click();
     await expect(worldUndo).toBeDisabled();
     await page.getByRole('button', { name: 'シナリオ構成' }).click();
-    await expect(page.getByRole('dialog').getByLabel('第1層の名称')).toHaveValue('');
+    await expect(page.getByRole('dialog').getByLabel('第1層の名称', { exact: true })).toHaveValue('');
     await page.getByRole('dialog').getByRole('button', { name: 'キャンセル' }).click();
     await worldRedo.click();
     await expect(worldUndo).toBeEnabled();

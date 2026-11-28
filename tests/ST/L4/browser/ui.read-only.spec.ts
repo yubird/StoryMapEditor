@@ -21,10 +21,10 @@ test('閲覧専用で未設定のシナリオ構成を確認する', /** 未設�
   await expect(name).toHaveValue('');
   await expect(name).toBeDisabled();
   await expect(scenario.getByLabel('第1層の型', { exact: true })).toBeDisabled();
-  await expect(scenario.getByLabel('第2層を追加')).toBeDisabled();
-  await expect(scenario.getByLabel('第3層を追加')).toBeDisabled();
+  await expect(scenario.getByRole('switch', { name: '第2層を追加', exact: true })).toBeDisabled();
+  await expect(scenario.getByRole('switch', { name: '第3層を追加', exact: true })).toBeDisabled();
   await expect(scenario.getByLabel('第2層の名称')).toBeHidden();
-  await expect(scenario.getByRole('button', { name: '確定' })).toBeDisabled();
-  await page.keyboard.press('Escape');
+  await expect(scenario.getByRole('button', { name: '確定' })).toHaveCount(0);
+  await page.locator('.extension-panel-rail').getByRole('button', { name: 'シナリオ構成', exact: true }).click();
   await expect(scenario).toHaveCount(0);
 });

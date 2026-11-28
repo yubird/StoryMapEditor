@@ -271,16 +271,16 @@ export class RegionPointerEditing {
     else if (this.host.selection?.kind !== 'multiple' && !(this.host.selection?.kind === 'line' && lineContainsCell(this.host.selection, p, this.host.doc.division))) { const marker = directionAt(this.host.doc, this.host.pointerPosition(event), this.host.scale()), facility = this.host.region.entranceAt(event)?.facility ?? this.host.region.facilityAt(p); if (marker) this.host.selection = { kind: 'direction', id: marker.id }; else if (facility) this.host.selection = { kind: 'facility', id: facility.id }; else this.host.selection = this.host.region.labelAt(p) ?? this.host.region.nameRangeAt(p) ?? this.host.region.terrainAt(p); }
     this.host.update(); menu.replaceChildren();
     if (this.host.selection?.kind === 'line') this.host.actionButton(menu, 'delete', this.host.selection.axis === 'x' ? '列を削除' : '行を削除');
-    else if (this.host.selection?.kind === 'multiple') { this.host.actionButton(menu, 'bulk-font', '文字サイズを統一'); this.host.actionButton(menu, 'palette-select', 'パレットから色を選択'); this.host.actionButton(menu, 'delete', '選択した対象を削除'); }
-    else if (this.host.selection?.kind === 'direction') { this.host.actionButton(menu, 'direction-name', '文字を変更'); if (this.host.selectedDirection()?.showLabel) this.host.actionButton(menu, 'direction-font', 'フォントサイズ'); this.host.actionButton(menu, 'delete', '削除'); }
+    else if (this.host.selection?.kind === 'multiple') { this.host.actionButton(menu, 'bulk-font', '文字サイズを統一'); this.host.actionButton(menu, 'palette-select', '色を選択'); this.host.actionButton(menu, 'delete', '選択した対象を削除'); }
+    else if (this.host.selection?.kind === 'direction') { this.host.actionButton(menu, 'direction-name', '表示を設定'); this.host.actionButton(menu, 'delete', '削除'); }
     else if (this.host.selection?.kind === 'terrain') this.host.actionButton(menu, 'terrain-to-name', '名称範囲に変換');
-    else if (this.host.selection) { this.host.actionButton(menu, 'object-name', '名称を設定'); this.host.actionButton(menu, 'font', 'フォントサイズ'); if (this.host.selection.kind === 'facility') {
+    else if (this.host.selection) { this.host.actionButton(menu, 'object-name', '表示を設定'); this.host.actionButton(menu, 'font', 'フォントサイズ'); if (this.host.selection.kind === 'facility') {
       const target = this.host.selected(); if (target && 'origin' in target) this.host.planAction(menu, target);
-      this.host.actionButton(menu, 'shape', 'ブラシで形状を変更');
+      this.host.actionButton(menu, 'shape', '形状を変更');
       const object = this.host.selected(); if (object && 'origin' in object && (object.floorplan || object.floorplanId)) this.host.actionButton(menu, 'floorplan-delete', '間取りデータを削除');
       if (object && 'origin' in object && object.kind !== 'station') this.host.actionButton(menu, 'color', '登場／未登場を切替');
-      this.host.actionButton(menu, 'add-entrance', object && 'origin' in object && !object.entrances.length ? 'メインの出入り口を追加' : '追加の出入り口を追加', !!object && 'origin' in object && object.entrances.length >= 4);
-    } else if (this.host.selection.kind === 'label') this.host.actionButton(menu, 'edit-range', '名称範囲を編集'); this.host.actionButton(menu, 'delete', '削除'); }
+      this.host.actionButton(menu, 'entrance-settings', '出入り口の設定');
+    } else if (this.host.selection.kind === 'label') { this.host.actionButton(menu, 'edit-range', '名称範囲を編集'); this.host.actionButton(menu, 'name-to-facility', '施設に変換'); } this.host.actionButton(menu, 'delete', '削除'); }
     this.host.actionButton(menu, 'copy', 'コピー', !this.host.clipboard.copyTarget()); this.host.actionButton(menu, 'paste', 'ペースト', !this.host.clipboard.canPaste());
     if (!menu.children.length) return; menu.hidden = false;
     menu.style.left = `${Math.max(0, Math.min(event.clientX, window.innerWidth - menu.offsetWidth))}px`; menu.style.top = `${Math.max(0, Math.min(event.clientY, window.innerHeight - menu.offsetHeight))}px`;

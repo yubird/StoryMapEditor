@@ -48,7 +48,7 @@ async function floorShapeWorkflow({ page }: { page: Page }): Promise<void> {
   await page.getByRole('button', { name: '板張り', exact: true }).click(); await clickCell(page, 8, 8);
   await page.getByRole('button', { name: '畳', exact: true }).click(); await clickCell(page, 16, 8);
   await page.locator('#plan-tools').getByRole('button', { name: '選択', exact: true }).click(); await clickCell(page, 8, 8);
-  await page.getByRole('button', { name: 'ブラシで形状を変更', exact: true }).click();
+  await page.getByRole('button', { name: '形状を変更', exact: true }).click();
   await expect(page.locator('[data-plan-tool="floor-wood"]')).toHaveClass(/active/);
   await clickCell(page, 12, 8);
   let plan = (await saved(page)).facilities[0].floorplan!;

@@ -1,3 +1,4 @@
+import { selectChoice } from '../../../helpers/dropdown.ts';
 import { selectFacility, enterFloorplan, enterRegionFromWorld, canvasPoint } from '../../../helpers/canvas.ts';
 import { VIEW_MARGIN } from '../../../../src/features/canvas/viewport.ts';
 import { createDocument, addFacility } from '../../../../src/features/map/document.ts';
@@ -24,7 +25,7 @@ test('パッケージ版で地域を作成して作品へ保存する', /** 実�
     await page.getByRole('dialog').getByLabel('作品名').fill('作品'); await page.getByRole('dialog').getByRole('button', { name: '作成' }).click();
     await page.getByRole('button', { name: '四角形で範囲選択' }).click(); const worldCanvas = (await page.getByLabel('ワールド表示キャンバス').boundingBox())!;
     await page.mouse.move(worldCanvas.x + 168, worldCanvas.y + 168); await page.mouse.down(); await page.mouse.move(worldCanvas.x + 216, worldCanvas.y + 216, { steps: 4 }); await page.mouse.up();
-    await page.getByRole('button', { name: '範囲に名称を設定' }).click(); await page.getByRole('dialog').getByLabel('名称', { exact: true }).fill('北方'); await page.getByRole('dialog').getByLabel('文字方向').selectOption('縦書き'); await page.getByRole('dialog').getByLabel('半透明').check(); await page.getByRole('dialog').getByRole('button', { name: '確定' }).click();
+    await page.getByRole('button', { name: '範囲に名称を設定' }).click(); await page.getByRole('dialog').getByLabel('名称', { exact: true }).fill('北方'); await selectChoice(page.getByRole('dialog').getByLabel('文字方向'), '縦書き'); await page.getByRole('dialog').getByRole('switch', { name: '半透明', exact: true }).press('Space'); await page.getByRole('dialog').getByRole('button', { name: '確定' }).click();
     await page.getByRole('button', { name: '地域', exact: true }).click(); await page.getByLabel('ワールド表示キャンバス').click({ position: { x: 104, y: 104 } });
     await page.getByRole('dialog').getByLabel('地域名').fill('地域'); await page.getByRole('dialog').getByRole('button', { name: '確定' }).click();
     const enterAt = performance.now();
@@ -33,8 +34,9 @@ test('パッケージ版で地域を作成して作品へ保存する', /** 実�
     const enterMs = Math.round(performance.now() - enterAt);
     await page.locator('.extension-panel-rail').getByRole('button', { name: 'カラーパレット' }).click();
     const palette = page.locator('.palette-editor:visible'); await expect(palette.getByRole('tab', { name: '地域', exact: true })).toHaveAttribute('aria-selected', 'true');
-    await palette.getByRole('tab', { name: 'ワールド' }).click(); await expect(palette.getByRole('button', { name: '色を追加' })).toBeDisabled(); await palette.getByRole('button', { name: 'キャンセル' }).click();
-    await page.locator('#north').selectOption('right');
+    await palette.getByRole('tab', { name: 'ワールド' }).click(); await expect(palette.getByRole('button', { name: '色を追加' })).toBeDisabled();
+    await page.locator('.extension-panel-rail').getByRole('button', { name: 'カラーパレット' }).click(); await expect(palette).toBeHidden();
+    await selectChoice(page.locator('#north'), 'right');
     const root = join(directory, 'jp.yubird.storymapeditor-workspace');
     const [run] = await readdir(root), [session] = await readdir(join(root, run));
     const working = join(root, run, session);
@@ -45,7 +47,7 @@ test('パッケージ版で地域を作成して作品へ保存する', /** 実�
     await page.locator('[data-action=world-back]').click();
     await expect(page.locator('#toast')).toContainText('EISDIR');
     await expect(page.locator('#north')).toHaveValue('right');
-    await expect(page.locator('#undo')).toBeEnabled();
+    await expect(page.locator('#undo').getByRole('button')).toBeEnabled();
     await rm(blocked, { recursive: true });
     await page.locator('[data-action=world-back]').click();
     await expect(page.locator('.world-name')).toBeVisible(); await expect(page.locator('.world-name')).toHaveText('作品');
@@ -56,7 +58,7 @@ test('パッケージ版で地域を作成して作品へ保存する', /** 実�
     await page.getByRole('dialog').getByLabel('地域名').fill('第二地域');
     await page.getByRole('dialog').getByRole('button', { name: '確定' }).click();
     await page.getByRole('button', { name: '地域を編集', exact: true }).click();
-    await page.locator('#north').selectOption('left');
+    await selectChoice(page.locator('#north'), 'left');
     await page.locator('[data-action=world-back]').click();
     await expect(page.locator('.world-name')).toBeVisible();
     await page.getByLabel('ワールド表示キャンバス').click({ position: { x: 104, y: 104 } });
@@ -95,10 +97,10 @@ test('パッケージ版でワールドを作成して表示する', /** 出力�
     const canvas = page.getByLabel('ワールド表示キャンバス'); await canvas.click({ position: { x: 96, y: 96 } });
     await page.getByRole('button', { name: '選択', exact: true }).click(); await canvas.click({ position: { x: 96, y: 96 } });
     await expect(page.locator('.world-selection')).toHaveText('森林・林');
-    await application.evaluate(invokeMenu, 'undo'); await canvas.click({ position: { x: 96, y: 96 } }); await expect(page.locator('.world-selection')).toHaveText('選択なし');
+    await application.evaluate(invokeMenu, 'undo'); await canvas.click({ position: { x: 96, y: 96 } }); await expect(page.locator('.world-selection')).toHaveText('選択されていません');
     await application.evaluate(invokeMenu, 'redo'); await canvas.click({ position: { x: 96, y: 96 } }); await expect(page.locator('.world-selection')).toHaveText('森林・林');
     await page.getByRole('button', { name: '森林・林', exact: true }).click(); await expect(page.locator('.world-brush-controls')).toBeVisible();
-    await expect(page.locator('.world-tools').getByRole('button', { name: '森林・林', exact: true }).locator('svg')).toHaveCount(1);
+    await expect(page.locator('.world-tools wa-button[data-world-tool=forest] svg')).toHaveCount(1);
     await page.screenshot({ path: 'test-results/world-brush-desktop.png' });
     await focusPage(application, page); await page.getByRole('button', { name: '森林・林', exact: true }).hover(); await page.mouse.down(); await expect(page.getByRole('menu', { name: 'ブラシの描き方' })).toBeVisible(); await page.mouse.up();
     await page.getByRole('menuitemradio', { name: '直線', exact: true }).click(); await canvas.click({ position: { x: 96, y: 256 } }); await canvas.click({ position: { x: 160, y: 256 } });
@@ -107,9 +109,14 @@ test('パッケージ版でワールドを作成して表示する', /** 出力�
     await page.getByRole('button', { name: '目印', exact: true }).click(); await canvas.click({ position: { x: 256, y: 288 } });
     await page.getByRole('dialog').getByLabel('名称', { exact: true }).fill('関所'); await page.getByRole('dialog').getByLabel('補足', { exact: true }).fill('北の目印'); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
     await expect(page.locator('.world-selection')).toContainText('目印：関所');
-    await page.locator('.extension-panel-rail').getByRole('button', { name: 'カラーパレット', exact: true }).click(); await expect(page.getByRole('dialog').getByRole('heading')).toHaveText('カラーパレット — ワールド');
+    await page.locator('.extension-panel-rail').getByRole('button', { name: 'カラーパレット', exact: true }).click(); await expect(page.getByRole('dialog').getByRole('heading')).toHaveText('カラーパレット');
     await expect(page.getByRole('dialog').getByRole('tab', { name: 'ワールド' })).toHaveAttribute('aria-selected', 'true'); await expect(page.getByRole('dialog').getByRole('tab')).toHaveCount(3);
-    await page.screenshot({ path: 'test-results/world-palette-desktop.png' }); await page.getByRole('dialog').getByRole('button', { name: 'キャンセル', exact: true }).click();
+    await page.screenshot({ path: 'test-results/world-palette-desktop.png' });
+    const palette = page.getByRole('dialog');
+    await expect(palette.getByRole('button', { name: '確定', exact: true })).toBeDisabled();
+    await expect(palette.getByRole('button', { name: 'キャンセル', exact: true })).toHaveCount(0);
+    await page.locator('.extension-panel-rail').getByRole('button', { name: 'カラーパレット', exact: true }).click();
+    await expect(palette).toBeHidden();
     await page.screenshot({ path: 'test-results/world-step3-desktop.png' });
   } finally { await application.evaluate(quitApp); await application.close(); }
 });
@@ -171,14 +178,14 @@ async function nativeWorkflow(): Promise<void> {
     await expect.poll(readNativeRaster).toBeGreaterThan(0);
     /** パッケージ版のWorkerによる実画像生成数を取得する。@param なし @returns 完成数 */
     async function readNativeRaster(): Promise<number> { return page.evaluate(nativeRasterCount); }
-    await application.evaluate(invokeMenu, 'undo'); await expect(page.locator('#redo')).toBeEnabled();
-    await expect(page.locator('#map-tools')).toBeVisible(); await expect(page.locator('#undo')).toBeEnabled();
+    await application.evaluate(invokeMenu, 'undo'); await expect(page.locator('#redo').getByRole('button')).toBeEnabled();
+    await expect(page.locator('#map-tools')).toBeVisible(); await expect(page.locator('#undo').getByRole('button')).toBeEnabled();
     await application.evaluate(invokeMenu, 'undo'); await expect(page.locator('.world-view')).toBeVisible();
     await expect(page.locator('[data-world-command=undo]')).toBeDisabled();
     await expect(page.locator('[data-world-command=open-region]')).toBeHidden();
     await application.evaluate(invokeMenu, 'redo'); await expect(page.locator('[data-world-command=undo]')).toBeEnabled();
     await page.locator('.world-header [data-world-command=redo]').click();
-    await expect(page.locator('#map-tools')).toBeVisible(); await expect(page.locator('#undo')).toBeEnabled();
+    await expect(page.locator('#map-tools')).toBeVisible(); await expect(page.locator('#undo').getByRole('button')).toBeEnabled();
     await expect(page.locator('[data-edge], .edge-bar')).toHaveCount(0); await expect(page.locator('#browser-edit')).toBeHidden();
     for (const id of ['add-left', 'add-right', 'add-top', 'add-bottom']) {
       await application.evaluate(invokeMenu, id); await page.getByRole('dialog').locator('input[name=count]').fill('2'); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
@@ -195,7 +202,7 @@ async function nativeWorkflow(): Promise<void> {
     )).toBe(''); await page.keyboard.press('Escape');
     await application.evaluate(cancelSave); await page.getByRole('button', { name: '保存', exact: true }).click();
     await expect(page.locator('#loading-dialog')).toBeHidden();
-    await expect(page.locator('#map-name')).toContainText('•');
+    await expect(page.locator('.region-modified')).toBeVisible();
     /** 取消後にネイティブの保存操作が復帰したか確認する。@param なし @returns 保存できるか */
     async function saveEnabled(): Promise<boolean> { return (await application.evaluate(menuStatus)).save; }
     await expect.poll(saveEnabled).toBe(true);
@@ -203,18 +210,18 @@ async function nativeWorkflow(): Promise<void> {
     await application.evaluate(approveSave, path); await application.evaluate(invokeMenu, 'save'); await expect(page.locator('#status')).toContainText('保存ファイルを書き出しました');
     const bytes = await readFile(path); expect([...bytes.subarray(0, 2)]).toEqual([80, 75]);
     const doc = packageMapDocument(await workRegionStore(new Blob([bytes])), 40);
-    expect(Object.keys(doc.paint)).toHaveLength(16); await expect(page.locator('#map-name')).not.toContainText('•');
+    expect(Object.keys(doc.paint)).toHaveLength(16); await expect(page.locator('.region-modified')).toBeHidden();
     await application.evaluate(cancelSave); await application.evaluate(invokeMenu, 'save-as'); await page.waitForTimeout(100);
     await application.evaluate(rejectSaveDialog);
     await page.getByRole('button', { name: '施設', exact: true }).click(); await page.locator('#map-canvas').click({ position: { x: 120, y: 120 } });
     await application.evaluate(invokeMenu, 'copy'); await expect(page.locator('#status')).toContainText('コピーしました'); await application.evaluate(invokeMenu, 'paste'); await expect(page.locator('#status')).toContainText('貼り付け先'); await page.locator('#map-canvas').click({ position: { x: 240, y: 120 } }); await expect(page.locator('#status')).toContainText('複製しました'); await replayNativeHistory(application, page, 'undo');
     await page.locator('#map-canvas').click({ position: { x: 120, y: 120 } });
-    await page.getByRole('button', { name: '間取りの編集', exact: true }).click(); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
-    await expect(page.locator('#map-name')).toContainText('施設 > 1階'); await page.locator('#stage').evaluate(resetNativeView, VIEW_MARGIN);
+    await page.getByRole('button', { name: '間取りを編集', exact: true }).click(); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
+    await expect(page.locator('#map-name')).toContainText('施設'); await expect(page.locator('.level-breadcrumb [slot=trigger], .level-breadcrumb:not(:has(wa-dropdown))')).toHaveText('1階'); await page.locator('#stage').evaluate(resetNativeView, VIEW_MARGIN);
     await application.evaluate(invokeMenu, 'add-bottom'); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click(); await expect(page.locator('#map-info')).toContainText('11行');
     await replayNativeHistory(application, page, 'undo'); await expect(page.locator('#map-info')).toContainText('10行');
     await page.getByRole('button', { name: '畳', exact: true }).click(); await page.locator('#map-canvas').click({ position: { x: 100, y: 100 } });
-    await page.getByRole('button', { name: '保存', exact: true }).click(); await expect(page.locator('#map-name')).not.toContainText('•');
+    await page.getByRole('button', { name: '保存', exact: true }).click(); await expect(page.locator('.region-modified')).toBeHidden();
     const savedStore = await workRegionStore(new Blob([await readFile(path)])), savedRegion = packageMapDocument(savedStore, 40);
     const savedPlan = await loadPackageFloorplan(savedRegion, savedRegion.facilities[0], savedStore, false, 40);
     expect(savedPlan.site).toHaveLength(1024); expect(Object.keys(savedPlan.floors)).toHaveLength(16);
@@ -226,9 +233,9 @@ async function nativeWorkflow(): Promise<void> {
     await application.evaluate(approveOpen,path); await application.evaluate(invokeMenu, 'open'); await expect(page.locator('#status')).toContainText('読み込みました');
     await page.getByLabel('ワールド表示キャンバス').click({ position: { x: 104, y: 104 } }); await expect(page.getByRole('button', { name: '地域を編集', exact: true })).toBeEnabled(); await page.getByRole('button', { name: '地域を編集', exact: true }).click(); await expect(page.locator('#map-canvas')).toBeVisible();
     await application.evaluate(invokeMenu, 'save'); await expect(page.locator('#status')).toContainText('保存ファイルを書き出しました');
-    await page.locator('#map-canvas').click({ position: { x: 120, y: 120 }, button: 'right' }); await page.locator('#context').getByRole('button', { name: '間取りの編集', exact: true }).click(); await expect(page.locator('#map-name')).toContainText('施設 > 1階'); await page.locator('#stage').evaluate(resetNativeView, VIEW_MARGIN);
+    await page.locator('#map-canvas').click({ position: { x: 120, y: 120 }, button: 'right' }); await page.locator('#context').getByRole('button', { name: '間取りを編集', exact: true }).click(); await expect(page.locator('#map-name')).toContainText('施設'); await expect(page.locator('.level-breadcrumb [slot=trigger], .level-breadcrumb:not(:has(wa-dropdown))')).toHaveText('1階'); await page.locator('#stage').evaluate(resetNativeView, VIEW_MARGIN);
     await page.screenshot({ path: 'test-results/desktop.png' });
-    await page.getByRole('button', { name: '畳', exact: true }).click(); await page.locator('#map-canvas').click({ position: { x: 132, y: 100 } }); await expect(page.locator('#map-name')).toContainText('•');
+    await page.getByRole('button', { name: '畳', exact: true }).click(); await page.locator('#map-canvas').click({ position: { x: 132, y: 100 } }); await expect(page.locator('.region-modified')).toBeVisible();
     await application.evaluate(closeWindow, false);
     await expect.poll(
       /** 未保存確認のキャンセルが処理されるまで待つ。@param なし @returns 確認回数 */
@@ -292,7 +299,7 @@ async function nativeInteractionParity(): Promise<void> {
     const moved = (await snapshot()).facilities[0]; expect(moved.origin.SX).toBe(0);expect(moved.origin.X).toBe(3);
     await replayNativeHistory(application,page,'undo'); expect((await snapshot()).facilities[0].origin.X).toBe(2);
     await replayNativeHistory(application,page,'redo'); expect((await snapshot()).facilities[0].origin.X).toBe(3);
-    await clickNative(14,10); await page.getByRole('button',{name:'ブラシで形状を変更',exact:true}).click();
+    await clickNative(14,10); await page.getByRole('button',{name:'形状を変更',exact:true}).click();
     const beforeBrush=(await snapshot()).facilities[0].cells;
     await clickNative(22,10); expect((await snapshot()).facilities[0].cells.length).toBeGreaterThan(beforeBrush.length);
     await clickNative(22,10,true); expect((await snapshot()).facilities[0].cells).toEqual(beforeBrush);
@@ -300,12 +307,12 @@ async function nativeInteractionParity(): Promise<void> {
     await dragNative([21,17],[22,18]); expect((await snapshot()).facilities[0].cells).toHaveLength(121);
     await replayNativeHistory(application,page,'undo'); expect((await snapshot()).facilities[0].cells).toHaveLength(81);
     await clickNative(14,10);
-    await page.getByRole('button',{name:'ブラシで形状を変更',exact:true}).click();
+    await page.getByRole('button',{name:'形状を変更',exact:true}).click();
     await page.locator('#brush-size').focus(); await page.keyboard.press('Home');
     await clickNative(16,12,true); const holed = (await snapshot()).facilities[0].cells; expect(holed).toHaveLength(80);
     await page.getByRole('button',{name:'形状編集を終了',exact:true}).click();
     await dragNative([21,17],[22,18]); expect((await snapshot()).facilities[0].cells).toEqual(holed);
-    await clickNative(14,10); await page.getByRole('button',{name:'ブラシで形状を変更',exact:true}).click();
+    await clickNative(14,10); await page.getByRole('button',{name:'形状を変更',exact:true}).click();
     await page.locator('#brush-size').focus(); await page.keyboard.press('Home'); await clickNative(16,12);
     await page.getByRole('button',{name:'形状編集を終了',exact:true}).click();
     await dragNative([21,17],[22,18]); expect((await snapshot()).facilities[0].cells).toHaveLength(121);
@@ -319,14 +326,14 @@ async function nativeInteractionParity(): Promise<void> {
     await page.getByRole('button',{name:'範囲編集を終了',exact:true}).click();
     await page.screenshot({path:'test-results/native-map-interaction.png'});
     const mapBeforePlan=await snapshot();
-    await clickNative(14,10);await page.getByRole('button',{name:'間取りの編集',exact:true}).click();
+    await clickNative(14,10);await page.getByRole('button',{name:'間取りを編集',exact:true}).click();
 
     await expect(page.locator('#plan-tools')).toBeVisible();await page.locator('#stage').evaluate(resetNativeView,VIEW_MARGIN);
     /** ダミー文書から対象設置物を取り出す。@param current 保存文書 @param id 設置物ID @returns 設置物 @throws 対象がなければ例外 */
     function objectIn(current: typeof doc, id: string): typeof plan.objects[number] { for (const object of current.facilities[0].floorplan!.objects) if (object.id === id) return object; throw new Error('設置物がありません。'); }
     for (const item of plan.objects) {
-      await clickNative(item.kind==='furniture'?9:29,9);await expect(page.locator('#selection-info')).toContainText('面積');
-      await page.getByRole('button',{name:'ブラシで形状を変更',exact:true}).click();await expect(page.locator('#selection-info')).toContainText('形状を編集中');
+      await clickNative(item.kind==='furniture'?9:29,9);await expect(page.locator('#selection-details')).toContainText('面積');
+      await page.getByRole('button',{name:'形状を変更',exact:true}).click();await expect(page.locator('#selection-info')).toContainText('形状を編集中');
       const x=item.kind==='furniture'?14:34, before=objectIn(await snapshot(),item.id).cells;
       await clickNative(x,9);expect(objectIn(await snapshot(),item.id).cells.length).toBeGreaterThan(before.length);
       await clickNative(x,9,true);expect(objectIn(await snapshot(),item.id).cells).toEqual(before);
@@ -359,12 +366,12 @@ async function nativeWithoutSelectionList(): Promise<void> {
     await expect(page.getByText('施設・名称・行き先を選択',{exact:true})).toHaveCount(0);
     await page.locator('#stage').evaluate(resetNativeView,VIEW_MARGIN);
     await page.locator('#map-canvas').click({position:{x:112,y:112}});await expect(page.locator('#selection-info')).toContainText('選択確認用施設');
-    await page.getByRole('button',{name:'間取りの編集',exact:true}).click();
+    await page.getByRole('button',{name:'間取りを編集',exact:true}).click();
     await expect(page.locator('#plan-tools')).toBeVisible();await expect(page.locator('#objects')).toHaveCount(0);
     await page.locator('#stage').evaluate(resetNativeView,VIEW_MARGIN);
     await page.getByRole('button',{name:'板張り',exact:true}).click();await page.locator('#map-canvas').click({position:{x:112,y:112}});
     await page.locator('#plan-tools').getByRole('button',{name:'選択',exact:true}).click();await page.locator('#map-canvas').click({position:{x:112,y:112}});
-    await expect(page.locator('#selection-info')).toContainText('床材');await expect(page.getByRole('button',{name:'ブラシで形状を変更',exact:true})).toBeVisible();
+    await expect(page.locator('#selection-info')).toContainText('床材');await expect(page.getByRole('button',{name:'形状を変更',exact:true})).toBeVisible();
   } finally {await application.evaluate(quitApp);await application.close();}
 }
 
@@ -413,7 +420,7 @@ async function nativePackageOpen(): Promise<void> {
     await selectFacility(page, facility); await enterFloorplan(page);
     await page.getByRole('button', { name: '敷地を塗る', exact: true }).click(); await page.locator('#map-canvas').click({ position: await canvasPoint(page, { x: 3.5, y: 1.5 }) });
     const beforeFailure = await readFile(path); await application.evaluate(approvePackageSave, join(directory, 'missing', 'failure.smepkg')); await invokeSave('save-as');
-    await expect(page.locator('#toast')).toContainText('ENOENT'); await expect(page.locator('#loading-dialog')).toBeHidden(); await expect(page.locator('#plan-tools')).toBeVisible(); await expect(page.locator('#undo')).toBeEnabled(); expect(await readFile(path)).toEqual(beforeFailure);
+    await expect(page.locator('#toast')).toContainText('ENOENT'); await expect(page.locator('#loading-dialog')).toBeHidden(); await expect(page.locator('#plan-tools')).toBeVisible(); await expect(page.locator('#undo').getByRole('button')).toBeEnabled(); expect(await readFile(path)).toEqual(beforeFailure);
     await page.evaluate(/** 次回保存で保存先の選択を必要にする。@param なし @returns 完了 */ async () => { await window.desktop!.setProjectFile(null); }); await application.evaluate(cancelSave);
     await invokeSave('save-as');
     await expect.poll(
@@ -423,7 +430,7 @@ async function nativePackageOpen(): Promise<void> {
         ({ dialog }) => (dialog as typeof dialog & { saveCancelled: boolean }).saveCancelled
       )
     ).toBe(true);
-    await expect(page.locator('#loading-dialog')).toBeHidden(); await expect(page.locator('#plan-tools')).toBeVisible(); await expect(page.locator('#undo')).toBeEnabled();
+    await expect(page.locator('#loading-dialog')).toBeHidden(); await expect(page.locator('#plan-tools')).toBeVisible(); await expect(page.locator('#undo').getByRole('button')).toBeEnabled();
     const copied = join(directory, 'copy.smepkg'); await application.evaluate(approvePackageSave, copied);
     await invokeSave('save-as'); await expect(page.locator('#status')).toHaveText('保存ファイルを書き出しました。');
     await page.locator('[data-action=map-back]').click(); await expect(page.locator('#map-tools')).toBeVisible();
@@ -443,7 +450,7 @@ async function nativePackageOpen(): Promise<void> {
     async function savedPlanCount(): Promise<number> { try { return packageFloorplanIds((await workRegionStore(new Blob([await readFile(another)]))).region).size; } catch { return -1; } }
     await expect.poll(savedPlanCount).toBe(1); await expect(page.locator('#loading-dialog')).toBeHidden();
     await application.evaluate(invokeMenu, 'undo');
-    await expect(page.locator('#redo')).toBeEnabled();
+    await expect(page.locator('#redo').getByRole('button')).toBeEnabled();
     await invokeSave('save'); await expect.poll(savedPlanCount).toBe(2);
     const restoredStore = await workRegionStore(new Blob([await readFile(another)])), restored = parseMapModel(JSON.stringify(joinPackage(await restoredStore.allDocuments())));
     expect(restored.facilities[1].floorplan).toEqual(copyDoc.facilities[1].floorplan);
@@ -475,7 +482,7 @@ async function nativeReferencePackage(path: string): Promise<void> {
     const worldAt = performance.now();
     await expect(page.locator('#status')).toHaveText('作品を読み込みました。');
     const canvas = (await page.getByLabel('ワールド表示キャンバス').boundingBox())!; await page.mouse.click(canvas.x + 32 + 2.5 * 16, canvas.y + 32 + 2.5 * 16);
-    await expect(page.locator('.world-selection')).not.toContainText('地域を検証中', { timeout: 30000 }); await expect(page.locator('.world-selection')).not.toContainText('検証失敗');
+    await expect(page.locator('.world-info [data-selection-details]')).not.toContainText('検証中', { timeout: 30000 }); await expect(page.locator('.world-info [data-selection-details]')).not.toContainText('検証失敗');
     await expect(page.getByRole('button', { name: '地域を編集', exact: true })).toBeEnabled({ timeout: 30000 }); const readyAt = performance.now();
     await page.getByRole('button', { name: '地域を編集', exact: true }).click();
     await expect(page.locator('#map-tools')).toBeVisible({ timeout: 30000 });
@@ -502,7 +509,7 @@ async function nativeReferencePackage(path: string): Promise<void> {
     await page.getByRole('button', { name: '全体表示', exact: true }).click();
     // 最大倍率は厳密に3。丸めた表示倍率で小さな施設を取り違えない。
     for (let count = 0; count < 20; count++) await page.getByRole('button', { name: '拡大', exact: true }).click();
-    await expect(page.locator('#zoom')).toHaveText('300%');
+    await expect(page.locator('#zoom').locator('input')).toHaveValue('300');
     let visited = 0;
     const floorplanTimes: number[] = [];
     for (const facility of doc.facilities) if (facility.floorplanId) {

@@ -7,6 +7,7 @@ import { DEFAULT_FONT_SIZE, MIN_FONT_SIZE } from './defaults.ts';
 import { rangeAppearanceFields, rangeAppearanceValues } from './appearance.ts';
 import { selectedWriting, writingField } from './writing.ts';
 import type { PaletteColor, PaletteScope } from '../palette/palette.ts';
+import { nameSettingsFields } from './settings-fields.ts';
 
 export type NameRangeMode = 'world' | 'map' | 'floorplan';
 
@@ -40,10 +41,17 @@ export function nameRangeCenter(cells: CellKey[], division: Division, mode: Name
 export async function editNameRange(dialog: InputDialog, mode: NameRangeMode, palettes: PaletteColor[], cells: CellKey[], division: Division, existing?: NameRange, title = '名称範囲を設定'): Promise<NameRange | null> {
   const scope: PaletteScope = mode === 'floorplan' ? 'floorplan' : 'map', doc: Pick<MapDocument, 'palettes'> = { palettes: { map: palettes, floorplan: palettes } };
   const minimum = mode === 'floorplan' ? MIN_FONT_SIZE.floorplan : MIN_FONT_SIZE.map, defaultSize = mode === 'floorplan' ? DEFAULT_FONT_SIZE.floorplan : DEFAULT_FONT_SIZE.map;
-  const values = await dialog.open(title, [{ id: 'name', label: '名称', value: existing?.name ?? '' }, writingField(existing?.writing), ...rangeAppearanceFields(existing, doc, scope), { id: 'size', label: `フォントサイズ（${minimum}〜72）`, value: String(existing?.fontSize ?? defaultSize), type: 'number', min: minimum, max: 72 }]);
+  const appearance = rangeAppearanceFields(existing, doc, scope);
+  const fields = nameSettingsFields(existing?.name ?? '', {
+    subtitle: existing?.subtitle ?? '', writing: existing?.writing,
+    size: { minimum, value: existing?.fontSize ?? defaultSize }, section: '名称範囲',
+    display: appearance.filter(/** 色以外の表示設定を取得する。@param field 入力項目 @returns 表示設定か */ field => field.id === 'showRange' || field.id === 'translucent'),
+  });
+  if (!existing) fields.push(...appearance.filter(/** 初回の色を選べるようにする。@param field 項目 @returns 色項目か */ field => field.type === 'palette'));
+  const values = await dialog.open(title, fields);
   if (!values) return null;
   const name = values.name.trim(); if (!name) throw new Error('名称を入力してください。');
-  return { ...existing, ...rangeAppearanceValues(values, doc, scope), writing: selectedWriting(values.writing), id: existing?.id ?? crypto.randomUUID(), name, cells: [...cells], fontSize: Number(values.size), label: existing?.label ?? nameRangeCenter(cells, division, mode) };
+  return { ...existing, ...rangeAppearanceValues({ ...values, paletteId: values.paletteId ?? existing?.paletteId ?? 'standard' }, doc, scope), ...(existing ? { paletteId: existing.paletteId, fillColor: existing.fillColor } : {}), writing: selectedWriting(values.writing), id: existing?.id ?? crypto.randomUUID(), name, cells: [...cells], fontSize: Number(values.size), label: existing?.label ?? nameRangeCenter(cells, division, mode) };
 }
 
 /** 名称範囲の文字サイズを設定する。@param dialog 入力画面 @param mode 編集モード @param label 対象範囲 @returns サイズ、取消ならnull */

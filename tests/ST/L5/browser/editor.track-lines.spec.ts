@@ -1,3 +1,4 @@
+import { setSwitch } from '../../../helpers/switch.ts';
 import { VIEW_MARGIN } from '../../../../src/features/canvas/viewport.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
@@ -97,7 +98,7 @@ async function placeAndPaintNearTracks({ page }: { page: Page }): Promise<void> 
   expect(unpainted.trackLines).toEqual(placed.trackLines);
 
   await page.getByRole('button', { name: '消しゴム', exact: true }).click();
-  for (const option of await page.locator('[data-erase-target]').all()) await option.setChecked((await option.getAttribute('data-erase-target')) === 'tracks');
+  for (const option of await page.locator('[data-erase-target]').all()) await setSwitch(option.getByRole('switch'), (await option.getAttribute('data-erase-target')) === 'tracks');
   await click(page, 24, 33);
   expect((await saved(page)).trackLines).toEqual([]);
   await undo.click();
@@ -179,14 +180,14 @@ async function stationApproach(page: Page, mode: 'map' | 'plan', operation: 'mov
   await page.getByRole('button', { name: '選択', exact: true }).click();
   if (operation === 'move') await drag(38.5, 32.5, 34.5, 32.5);
   else {
-    await click(page, 35, 32); await page.getByRole('button', { name: 'ブラシで形状を変更', exact: true }).click(); await page.locator('#brush-size').fill('1'); await click(page, 32, 33); await page.getByRole('button', { name: '形状編集を終了', exact: true }).click();
+    await click(page, 35, 32); await page.getByRole('button', { name: '形状を変更', exact: true }).click(); await page.locator('#brush-size').fill('1'); await click(page, 32, 33); await page.getByRole('button', { name: '形状編集を終了', exact: true }).click();
   }
   let result = await saved(page), actual = mode === 'map' ? result : result.facilities[0].floorplan!;
   expect(actual.trackLines![0].endConnection).toEqual({ stationId: station.id });
   await page.getByRole('button', { name: '戻す', exact: true }).click(); result = await saved(page); actual = mode === 'map' ? result : result.facilities[0].floorplan!; expect(actual.trackLines![0].endConnection).toBeUndefined();
   await page.getByRole('button', { name: 'やり直す', exact: true }).click(); result = await saved(page); actual = mode === 'map' ? result : result.facilities[0].floorplan!; expect(actual.trackLines![0].endConnection).toEqual({ stationId: station.id });
   if (operation === 'move') await drag(34.5, 32.5, 38.5, 32.5);
-  else { await click(page, 35, 32); await page.getByRole('button', { name: 'ブラシで形状を変更', exact: true }).click(); await page.locator('#brush-size').fill('1'); await click(page, 32, 33, true); await page.getByRole('button', { name: '形状編集を終了', exact: true }).click(); }
+  else { await click(page, 35, 32); await page.getByRole('button', { name: '形状を変更', exact: true }).click(); await page.locator('#brush-size').fill('1'); await click(page, 32, 33, true); await page.getByRole('button', { name: '形状編集を終了', exact: true }).click(); }
   result = await saved(page); actual = mode === 'map' ? result : result.facilities[0].floorplan!; expect(actual.trackLines![0].endConnection).toBeUndefined();
   /** 分割セル座標で駅をドラッグする。@param x1 始点X @param y1 始点Y @param x2 終点X @param y2 終点Y @returns 完了 */
   async function drag(x1: number, y1: number, x2: number, y2: number): Promise<void> { const box = (await page.locator('#map-canvas').boundingBox())!, a = await canvasPoint(page, { x: x1 / 4, y: y1 / 4 }), b = await canvasPoint(page, { x: x2 / 4, y: y2 / 4 }); await page.mouse.move(box.x + a.x, box.y + a.y); await page.mouse.down(); await page.mouse.move(box.x + b.x, box.y + b.y, { steps: 8 }); await page.mouse.up(); }

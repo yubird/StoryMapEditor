@@ -17,11 +17,11 @@ async function appearance({ page }: { page: Page }): Promise<void> {
   legacy.appeared = true; colored.appeared = true; colored.paletteId = 'standard';
   await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'appearance.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(paletteJSON(doc)) });
   await enterRegionFromWorld(page);
-  await selectFacility(page, legacy); await expect(page.getByRole('button', { name: '未登場にする', exact: true })).toBeVisible();
-  await selectFacility(page, colored); await page.getByRole('button', { name: '未登場にする', exact: true }).click();
+  await selectFacility(page, legacy); await expect(page.getByRole('switch', { name: '登場済み', exact: true })).toBeChecked();
+  await selectFacility(page, colored); await page.getByRole('switch', { name: '登場済み', exact: true }).press('Space');
   let result = await saved(page); expect(result.facilities[1]).toMatchObject({ appeared: false, paletteId: 'standard' });
   await page.locator('#undo').click(); result = await saved(page); expect(result.facilities[1]).toMatchObject({ appeared: true, paletteId: 'standard' });
-  await selectFacility(page, colored); await page.getByRole('button', { name: '未登場にする', exact: true }).click(); await page.getByRole('button', { name: '登場済みにする', exact: true }).click();
+  await selectFacility(page, colored); await page.getByRole('switch', { name: '登場済み', exact: true }).press('Space'); await page.getByRole('switch', { name: '登場済み', exact: true }).press('Space');
   result = await saved(page); expect(result.facilities[0].appeared).toBe(true); expect(result.facilities[1]).toMatchObject({ appeared: true, paletteId: 'standard' }); expect(result.facilities[1].fillColor).toBeUndefined();
   await page.screenshot({ path: 'test-results/facility-appearance.png' });
 }

@@ -46,7 +46,7 @@ export class BrushLineTool {
   /** 長押し候補のボタンを記録する。@param event 押下 @returns なし */
   private hold(event: PointerEvent): void {
     if (event.button !== 0 || this.replay) return;
-    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button');
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button, wa-button');
     if (!button || !this.eligible(button) || button.disabled) return;
     this.held = button; this.timer = setTimeout(this.open.bind(this), 450);
   }
@@ -72,7 +72,7 @@ export class BrushLineTool {
   }
   /** 描き方の選択とツール変更による取消を処理する。@param event クリック @returns なし */
   private click(event: MouseEvent): void {
-    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button');
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button, wa-button');
     if (button && button === this.suppressed) { this.suppressed = null; event.preventDefault(); event.stopImmediatePropagation(); return; }
     this.suppressed = null;
     if (button?.dataset.brushMode && this.menu.contains(button)) {
@@ -80,11 +80,12 @@ export class BrushLineTool {
       this.pen.cancel(); document.dispatchEvent(new Event('pen-brush-change')); this.pending = null; this.menu.hidden = true; event.stopImmediatePropagation(); this.refresh(); return;
     }
     if (!this.menu.contains(event.target as Node)) this.menu.hidden = true;
+    if (button?.dataset.action === 'plan-level-menu') return;
     if (button && (button.dataset.tool || button.dataset.planTool || button.dataset.worldTool || button.dataset.action && !button.dataset.action.startsWith('zoom-') && !['save', 'save-as', 'export'].includes(button.dataset.action))) { this.pen.cancel(); document.dispatchEvent(new Event('pen-brush-change')); this.pending = null; this.refresh(); }
   }
   /** Escapeで未確定の線だけを取り消す。@param event キー入力 @returns なし */
   private keyboard(event: KeyboardEvent): void {
-    if (document.querySelector('dialog[open]') || !this.context()) return;
+    if ((event.target as Element).closest('wa-dropdown[open]') || document.querySelector('dialog[open]') || !this.context()) return;
     this.pen.modifier(event);
     if (event.key === 'Enter' && this.pen.active() && !(event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement || event.target instanceof HTMLTextAreaElement)) { event.preventDefault(); event.stopImmediatePropagation(); this.pen.confirm(); return; }
     if (event.key === 'Escape' && (this.pen.active() || this.pending || !this.menu.hidden)) { this.cancel(); event.preventDefault(); event.stopImmediatePropagation(); this.refresh(); }

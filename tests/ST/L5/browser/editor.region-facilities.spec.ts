@@ -8,10 +8,10 @@ import { startMap, clickCell, confirm, saved, dragCells } from '../../../helpers
 async function assetWorkflow({ page }: { page: Page }): Promise<void> {
   await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'region.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(createDocument())) }); await enterRegionFromWorld(page);
   await page.getByRole('button', { name: '施設', exact: true }).click(); await clickCell(page, 8, 8);
-  await page.getByRole('button', { name: '名称を設定', exact: true }).click(); await page.getByRole('dialog').locator('input[name=name]').fill('京橋'); await page.getByRole('dialog').getByLabel('補足', { exact: true }).fill('橋の補足'); await confirm(page);
+  await page.getByRole('button', { name: '表示を設定', exact: true }).click(); await page.getByRole('dialog').locator('input[name=name]').fill('京橋'); await page.getByRole('dialog').getByLabel('補足', { exact: true }).fill('橋の補足'); await confirm(page);
   await expect(page.locator('#selection-info')).toContainText('施設：京橋（橋の補足）');
-  await page.getByRole('button', { name: '登場済みにする' }).click();
-  await page.getByRole('button', { name: 'ブラシで形状を変更', exact: true }).click();
+  await page.getByRole('switch', { name: '登場済み', exact: true }).press('Space');
+  await page.getByRole('button', { name: '形状を変更', exact: true }).click();
   await expect(page.getByRole('slider', { name: 'ブラシサイズ' })).toBeVisible(); await expect(page.locator('#brush-size')).toHaveValue('4'); await clickCell(page, 5, 9); expect((await saved(page)).facilities[0].cells).toHaveLength(32); await page.getByRole('button', { name: '形状編集を終了' }).click();
   await page.getByRole('button', { name: '四角形で範囲選択', exact: true }).click(); await clickCell(page, 8, 8);
   await page.getByRole('button', { name: 'ブラシで範囲選択', exact: true }).click(); await clickCell(page, 8, 12, ['Shift']);
@@ -66,13 +66,12 @@ async function entranceWorkflow({ page }: { page: Page }): Promise<void> {
   await dragEntrance(page, [12, 10], [10, 8]); expect((await saved(page)).facilities[0].entrances[0].side).toBe('top');
   await dragEntrance(page, [10, 8], [8, 10]); expect((await saved(page)).facilities[0].entrances[0].side).toBe('left');
   await dragCells(page, [10, 10], [18, 14]);
-  for (let count = 0; count < 3; count++) {
-    await page.locator('#map-canvas').click({ position: { x: 32 + 18.5 * 8, y: 32 + 14.5 * 8 }, button: 'right' });
-    await page.locator('#context').getByRole('button', { name: '追加の出入り口を追加' }).click();
-  }
-  const full = await saved(page); expect(full.facilities[0].entrances).toHaveLength(4); expect(full.facilities[0].origin.X).toBe(4);
   await page.locator('#map-canvas').click({ position: { x: 32 + 18.5 * 8, y: 32 + 14.5 * 8 }, button: 'right' });
-  await expect(page.locator('#context').getByRole('button', { name: '追加の出入り口を追加' })).toBeDisabled(); await page.keyboard.press('Escape');
+  await page.locator('#context').getByRole('button', { name: '出入り口の設定' }).click();
+  const add = page.getByRole('dialog').getByRole('button', { name: '出入り口を追加' });
+  for (let count = 0; count < 3; count++) await add.click();
+  await expect(add).toBeDisabled(); await confirm(page);
+  const full = await saved(page); expect(full.facilities[0].entrances).toHaveLength(4); expect(full.facilities[0].origin.X).toBe(4);
   await selectFacility(page, full.facilities[0]);
   await page.screenshot({ path: 'test-results/entrances.png' });
   const extra = full.facilities[0].entrances[1];
@@ -80,9 +79,11 @@ async function entranceWorkflow({ page }: { page: Page }): Promise<void> {
   const movedExtra = await saved(page); expect(movedExtra.facilities[0].entrances[1]).toEqual({ x: .5, y: 1, side: 'bottom', automatic: false });
   const input = await encodeFixture(JSON.stringify(movedExtra)); await page.locator('#file').setInputFiles({ name: 'entrances.smepkg', mimeType: 'application/x-smepkg', buffer: input });
   await enterRegionFromWorld(page); expect(await saved(page)).toEqual(movedExtra);
-  await selectFacility(page, full.facilities[0]); for (const number of [4, 3, 2]) await page.getByRole('button', { name: `出入り口${number}を削除`, exact: true }).click();
+  await selectFacility(page, full.facilities[0]); await page.getByRole('button', { name: '出入り口の設定' }).click();
+  for (const number of [4, 3, 2]) await page.getByRole('dialog').getByRole('button', { name: `出入り口${number}を削除`, exact: true }).click();
+  await confirm(page);
   const removed = await saved(page); expect(removed.facilities[0].entrances).toEqual([full.facilities[0].entrances[0]]);
-  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: '戻す', exact: true }).click(); expect((await saved(page)).facilities[0].entrances).toHaveLength(4);
+  await page.getByRole('button', { name: '戻す', exact: true }).click(); expect((await saved(page)).facilities[0].entrances).toHaveLength(4);
 }
 
 test('施設出入り口の全方向ドラッグ・追加3つ・一括削除・保存', entranceWorkflow);

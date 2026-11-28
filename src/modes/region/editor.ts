@@ -1,3 +1,6 @@
+import { addEntrance } from '../../features/placed-assets/entrances.ts';
+import { themedButton } from '../../components/themed-button.ts';
+import { labelSideField, nameSettingsFields, selectedLabelSide } from '../../features/labels/settings-fields.ts';
 import { InputDialog } from '../../components/dialog.ts';
 import { entranceMetrics, fontGridSize } from '../../features/canvas/metrics.ts';
 import { type LineSelection } from '../../features/canvas/line-selection.ts';
@@ -83,16 +86,67 @@ export class RegionEditor {
         const size = await editNameRangeFont(this.host.dialog, 'map', object);
         if (size !== null) { const before = structuredClone(doc); object.fontSize = size; this.host.commit(before); }
       } else {
-        const edited = await editNameRange(this.host.dialog, 'map', doc.palettes.map, object.cells, doc.division, object, '名称設定');
+        const edited = await editNameRange(this.host.dialog, 'map', doc.palettes.map, object.cells, doc.division, object, '表示を設定');
         if (edited) { const before = structuredClone(doc); Object.assign(object, edited); this.host.commit(before); }
       }
       return;
     }
-    const values = await this.host.dialog.open(action === 'font' ? 'フォントサイズ' : '名称設定', action === 'font' ? [{ id: 'size', label: 'フォントサイズ（8〜72）', value: String(object.fontSize), type: 'number', min: 8, max: 72 }] : [{ id: 'name', label: '名称', value: object.name }, writingField(object.writing), subtitleField(object.subtitle)]);
+    const values = await this.host.dialog.open(action === 'font' ? 'フォントサイズ' : '表示を設定', action === 'font' ? [{ id: 'size', label: 'フォントサイズ（8〜72）', value: String(object.fontSize), type: 'number', min: 8, max: 72 }] : nameSettingsFields(object.name, { subtitle: object.subtitle ?? '', writing: object.writing, section: object.kind === 'station' ? '駅' : '施設', size: { value: object.fontSize, minimum: 8 } }));
     if (!values) return;
     const before = structuredClone(doc);
     if (action === 'font') object.fontSize = Number(values.size);
-    else { object.name = values.name; object.subtitle = values.subtitle.trim(); object.writing = selectedWriting(values.writing); }
+    else { object.name = values.name; object.subtitle = values.subtitle.trim(); object.writing = selectedWriting(values.writing); object.fontSize = Number(values.size); }
+    this.host.commit(before);
+  }
+
+  /** 出入り口を下書きで追加・削除し、確定時にまとめて反映する。@param なし @returns 完了 */
+  async editEntrances(): Promise<void> {
+    const facility = this.host.selected();
+    if (!facility || !('origin' in facility)) return;
+    const doc = this.host.doc(), draft = { ...facility, entrances: structuredClone(facility.entrances) };
+    const rows = document.createElement('div'), content = document.createElement('div');
+    const add = themedButton('出入り口を追加', appendEntrance);
+    content.className = 'entrance-settings';
+    content.append(rows, add);
+
+    /** 出入り口の一覧を下書きから組み立てる。@param なし @returns なし */
+    function render(): void {
+      rows.replaceChildren();
+      for (const [index] of draft.entrances.entries()) {
+        const row = document.createElement('div');
+        const name = document.createElement('span');
+        name.textContent = index === 0 ? 'メインの出入り口' : `出入り口${index + 1}`;
+        const remove = themedButton(`${name.textContent}を削除`, /** 選んだ出入り口を下書きから除く。@param なし @returns なし */ () => {
+          draft.entrances.splice(index, 1);
+          render();
+          focus(rows.children[Math.min(index, draft.entrances.length - 1)]?.querySelector('wa-button') ?? add);
+        });
+        row.append(name, remove);
+        rows.append(row);
+      }
+      add.disabled = draft.entrances.length >= 4;
+    }
+
+    /** 自動位置に出入り口を追加する。@param なし @returns なし */
+    function appendEntrance(): void {
+      addEntrance(draft, doc.division);
+      render();
+      const last = rows.lastElementChild?.querySelector('wa-button');
+      if (add.disabled && last) focus(last);
+    }
+
+    /** ボタンの描画後にキーボードフォーカスを戻す。@param button フォーカス先 @returns なし */
+    function focus(button: ReturnType<typeof themedButton>): void {
+      void button.updateComplete.then(/** モーダル内のボタンにフォーカスを移す。@param なし @returns なし */ () => {
+        if (button.isConnected) button.focus();
+      });
+    }
+
+    render();
+    const values = await this.host.dialog.open('出入り口の設定', [], '', undefined, '確定', /** 編集する一覧を返す。@param なし @returns 一覧 */ () => content);
+    if (!values || JSON.stringify(facility.entrances) === JSON.stringify(draft.entrances)) return;
+    const before = editSnapshot(doc, undefined, facility.id);
+    facility.entrances = draft.entrances;
     this.host.commit(before);
   }
 
@@ -101,25 +155,34 @@ export class RegionEditor {
     const doc = this.host.doc();
     const existing = doc.directions.find(/** 指定IDの行き先を照合する。@param marker 行き先 @returns 一致するか */ marker => marker.id === id);
     if (!existing && !canPlaceDirection(doc, snapDirection(at))) { this.host.message('行き先の丸を、施設・水域を除く塗りのある場所に一部でも重ねて設置してください。', true); return; }
-    const values = await this.host.dialog.open(existing ? '行き先の名称変更' : '行き先を設定', [{ id: 'name', label: '行き先', value: existing?.name ?? '' }]);
+    if (existing) { await this.editDirectionDisplay(existing); return; }
+    const values = await this.host.dialog.open('行き先を設定', [{ id: 'name', label: '行き先', value: '' }]);
     if (!values) return; const name = values.name.trim(); if (!name) { this.host.message('行き先を入力してください。', true); return; }
     const before = structuredClone(doc);
-    if (existing) { existing.name = name; this.host.setSelection({ kind: 'direction', id: existing.id }); }
-    else {
-      const marker: DirectionMarker = { id: crypto.randomUUID(), name, position: point(0, 0, doc.division), warning: false, showLabel: false, fontSize: DEFAULT_FONT_SIZE.map, labelSide: 'right' };
-      if (!moveDirection(doc, marker, at)) return;
-      doc.directions.push(marker); this.host.setSelection({ kind: 'direction', id: marker.id });
-    }
+    const marker: DirectionMarker = { id: crypto.randomUUID(), name, position: point(0, 0, doc.division), warning: false, showLabel: false, fontSize: DEFAULT_FONT_SIZE.map, labelSide: 'right' };
+    if (!moveDirection(doc, marker, at)) return;
+    doc.directions.push(marker); this.host.setSelection({ kind: 'direction', id: marker.id });
     this.host.commit(before);
   }
 
-  /** 選択行き先の名称または文字サイズを変更する。@param action 操作名 @returns 完了 */
-  async editSelectedDirection(action: string): Promise<void> {
-    const doc = this.host.doc(), marker = this.host.selectedDirection(); if (!marker) return;
-    if (action === 'direction-name') { await this.editDirection(position(marker.position, doc.division), marker.id); return; }
-    if (!marker.showLabel) return;
-    const values = await this.host.dialog.open('行き先のフォントサイズ', [{ id: 'size', label: 'フォントサイズ（8〜72）', type: 'number', value: String(marker.fontSize ?? DEFAULT_FONT_SIZE.map), min: 8, max: 72 }]);
-    if (values) { const before = editSnapshot(doc); marker.fontSize = Number(values.size); this.host.commit(before); }
+  /** 選択行き先の表示を設定する。@param なし @returns 完了 */
+  async editSelectedDirection(): Promise<void> {
+    const marker = this.host.selectedDirection();
+    if (marker) await this.editDirectionDisplay(marker);
+  }
+
+  /** 行き先の名称と表示属性を一度の変更として反映する。@param marker 対象の行き先 @returns 完了 */
+  private async editDirectionDisplay(marker: DirectionMarker): Promise<void> {
+    const values = await this.host.dialog.open('表示を設定', nameSettingsFields(marker.name, {
+      size: { value: marker.fontSize ?? DEFAULT_FONT_SIZE.map, minimum: 8 }, writing: marker.writing, section: '行き先',
+      display: [{ id: 'showLabel', label: '行き先を常に表示', type: 'switch', value: String(marker.showLabel ?? false) }, labelSideField(marker.labelSide)],
+    }));
+    if (!values?.name.trim()) return;
+    const before = editSnapshot(this.host.doc());
+    marker.name = values.name.trim(); marker.fontSize = Number(values.size); marker.writing = selectedWriting(values.writing);
+    marker.showLabel = values.showLabel === 'true'; marker.labelSide = selectedLabelSide(values.labelSide);
+    this.host.setSelection({ kind: 'direction', id: marker.id });
+    this.host.commit(before);
   }
 
   /** ラベルをクリックで見つける。@param p セル @returns ラベルの選択情報 */

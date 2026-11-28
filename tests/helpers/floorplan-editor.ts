@@ -1,3 +1,5 @@
+import { selectChoice } from './dropdown.ts';
+import { setSwitch } from './switch.ts';
 import { canvasPoint, enterRegionFromWorld } from './canvas.ts';
 import { decodeFixture, encodeFixture } from './package-codec.ts';
 import { type Page } from '@playwright/test';
@@ -9,7 +11,7 @@ import type { MapDocument } from '../../src/models/map.ts';
 /** 共通消しゴムの対象を一つだけ選ぶ。@param page 画面 @param target 消去対象 @returns 設定完了 */
 export async function chooseErase(page: Page, target: string): Promise<void> {
   await page.getByRole('button', { name: '消しゴム', exact: true }).click();
-  for (const input of await page.locator('[data-erase-target]').all()) await input.setChecked((await input.getAttribute('data-erase-target')) === target);
+  for (const input of await page.locator('[data-erase-target]').all()) await setSwitch(input.getByRole('switch'), (await input.getAttribute('data-erase-target')) === target);
 }
 
 /** 入力を確定する。@param page 画面 @returns 完了 */
@@ -44,10 +46,11 @@ export async function applyOpeningPreset(page: Page, kind: 'door' | 'window'): P
   const editor = page.getByRole('dialog', { name: '建具設定' }); if (kind === 'window') await editor.getByRole('tab', { name: '窓' }).click();
   if (!await editor.getByRole('button', { name: '試験用開口', exact: true }).count()) {
     await editor.getByRole('button', { name: '追加する' }).click(); await editor.getByRole('textbox', { name: 'プリセット名' }).fill('試験用開口');
-    await editor.getByRole('button', { name: '開口部を設ける' }).click(); await editor.getByRole('button', { name: '保存', exact: true }).click();
+    await editor.getByRole('button', { name: '開口部を設ける' }).click(); await editor.getByRole('button', { name: '一覧に反映', exact: true }).click();
   }
   const download = page.waitForEvent('download'); await editor.getByRole('button', { name: '確定', exact: true }).click(); await download;
-  await page.getByRole('button', { name: '建具を確認', exact: true }).click(); const dialog = page.getByRole('dialog', { name: '建具を確認' });
+  await page.locator('.extension-panel-rail').getByRole('button', { name: '建具設定' }).click();
+  await page.getByRole('button', { name: '建具を設定', exact: true }).click(); const dialog = page.getByRole('dialog', { name: '建具を設定' });
   await dialog.getByRole('button', { name: '試験用開口', exact: true }).click(); await dialog.getByRole('button', { name: 'プリセットを適用' }).click(); await dialog.getByRole('button', { name: '確定', exact: true }).click();
 }
 
@@ -55,16 +58,16 @@ export async function applyOpeningPreset(page: Page, kind: 'door' | 'window'): P
 export async function begin(page: Page): Promise<void> {
   await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'region.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(createDocument())) });
   await enterRegionFromWorld(page);
-  await page.locator('#north').selectOption('right');
+  await selectChoice(page.locator('#north'), 'right');
   await page.getByRole('button', { name: '街道', exact: true }).click(); await clickCell(page, 8, 12);
   await page.getByRole('button', { name: '施設', exact: true }).click(); await clickCell(page, 8, 8);
   await page.locator('#map-canvas').click({ position: { x: 32 + 10 * 8, y: 32 + 10 * 8 }, button: 'right' });
-  await page.locator('#context').getByRole('button', { name: '間取りの編集', exact: true }).click();
+  await page.locator('#context').getByRole('button', { name: '間取りを編集', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: '履歴を破棄して切り替える', exact: true }).click();
 }
 
 /** 閉塞した領域を部屋として登録する。@param page 画面 @param x セルX @param y セルY @param name 部屋名 @returns 完了 */
 export async function setRoom(page: Page, x: number, y: number, name: string): Promise<void> {
-  await page.getByRole('button', { name: '部屋を設定', exact: true }).click(); await clickCell(page, x, y); await page.getByRole('button', { name: '部屋として登録', exact: true }).click();
+  await page.locator('#plan-tools').getByRole('button', { name: '部屋を設定', exact: true }).click(); await clickCell(page, x, y); await page.getByRole('button', { name: '部屋として登録', exact: true }).click();
   await page.getByRole('dialog').locator('input[name=name]').fill(name); await confirm(page);
 }

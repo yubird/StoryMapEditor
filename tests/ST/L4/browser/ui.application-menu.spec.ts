@@ -6,15 +6,16 @@ import { load } from '../../../helpers/editor-workspace.ts';
 async function tooltipWorkflow({ page }: { page: Page }): Promise<void> {
   await page.goto('/'); const tooltip = page.locator('#tool-tooltip');
   await expect(tooltip).toHaveCount(1);
+  await load(page, createDocument());
   const select = page.getByRole('button', { name: '選択', exact: true }); await select.hover();
   await expect(tooltip).toHaveClass(/visible/); await expect(tooltip).toContainText('選択');
-  await load(page, createDocument());
   for (const name of ['土', '石垣', '水域', '軌道を描く', '施設']) {
-    const button = page.getByRole('button', { name, exact: true }); await button.hover();
+    const button = page.locator(`#map-tools wa-button[data-label="${name}"]`); await button.hover();
+    await expect(button.getByRole('button')).toHaveAccessibleName(name);
     await expect(button).not.toHaveAttribute('title'); await expect(tooltip).toHaveAttribute('aria-hidden', 'false'); await expect(tooltip.locator('strong')).toHaveText(name); await expect(tooltip).toHaveCSS('opacity', '1');
     await button.locator('svg').hover(); await expect(tooltip.locator('strong')).toHaveText(name);
   }
-  await expect(tooltip).toContainText('ドラッグで配置'); await page.screenshot({ path: 'test-results/phase3-tooltip.png' });
+  await expect(tooltip).not.toContainText('ドラッグで配置'); await page.screenshot({ path: 'test-results/phase3-tooltip.png' });
   const palette = page.locator('.extension-panel-rail [data-panel=palette]');
   await palette.locator('svg').hover();
   await expect(tooltip.locator('strong')).toHaveText('カラーパレット');
@@ -30,20 +31,20 @@ test('ツール吹き出しの全対象即時表示・SVGホバー・フェー�
 /** ヘッダの配置・吹き出し・キー操作・改名・履歴の共通操作を確認する。@param fixture 画面 @returns 検証完了 */
 async function headerWorkflow({ page }: { page: Page }): Promise<void> {
   await page.goto('/'); await expect(page.locator('.brand')).toHaveCount(0); await expect(page.locator('.inspector')).toBeHidden();
-  const actions = page.locator('.header-actions button'); expect(await actions.evaluateAll(
+  const actions = page.locator('.header-actions wa-button[data-action]'); expect(await actions.evaluateAll(
     /** ツールバーの操作順を取り出す。@param buttons ボタン @returns 操作ID */
     (buttons) => buttons.map(
       /** 操作名を読む。@param button ボタン @returns ID */
       (button) => (button as HTMLButtonElement).dataset.action
     )
   )).toEqual(['new', 'open', 'open-readonly', 'reload', 'save', 'export', 'undo', 'redo']);
-  await expect(page.locator('.header-actions svg')).toHaveCount(8); await expect(page.locator('.header-actions [data-action=reload]')).toBeHidden(); await expect(page.locator('.header [data-action=new]')).toHaveAttribute('aria-label', '新規作成');
-  await page.locator('.header [data-action=new]').hover(); const tooltip = page.getByRole('tooltip'); await expect(tooltip).toContainText('新規作成'); await expect(tooltip).toContainText('⌘N'); await expect(tooltip).toHaveClass(/opens-below/);
+  await expect(page.locator('.header-actions svg')).toHaveCount(8); await expect(page.locator('.header-actions [data-action=reload]')).toBeHidden(); await expect(page.locator('.header [data-action=new]').getByRole('button')).toHaveAccessibleName('新規作成');
+  await page.locator('.header [data-action=new]').hover(); const tooltip = page.getByRole('tooltip'); await expect(tooltip.locator('strong')).toHaveText('新規作成'); await expect(tooltip).toHaveClass(/opens-below/);
   await page.keyboard.press('Meta+n'); await expect(page.getByRole('dialog')).toBeVisible(); await page.keyboard.press('Meta+n'); await expect(page.getByRole('dialog')).toHaveCount(1);
   await page.getByRole('dialog').getByRole('button', { name: 'キャンセル', exact: true }).click();
-  await load(page, createDocument()); await expect(page.locator('.inspector')).toBeVisible(); await expect(page.locator('#undo')).toBeDisabled();
-  await page.locator('#map-name [data-action=map-back]').click({ button: 'right' }); await page.locator('#context').getByRole('button', { name: '名前変更', exact: true }).click(); await page.getByRole('dialog').locator('input[name=name]').fill('旭川周辺'); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
-  await expect(page.locator('#map-name')).toContainText('旭川周辺'); await page.locator('#undo').click(); await expect(page.locator('#map-name')).toContainText('新しい地域マップ'); await expect(page.locator('#redo')).toBeEnabled();
+  await load(page, createDocument()); await expect(page.locator('.inspector')).toBeVisible(); await expect(page.locator('#undo').getByRole('button')).toBeDisabled();
+  await page.locator('#map-name [data-action=rename]').click(); await page.getByRole('dialog').getByLabel('名前', { exact: true }).fill('旭川周辺'); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
+  await expect(page.locator('#map-name')).toContainText('旭川周辺'); await page.locator('#undo').click(); await expect(page.locator('#map-name')).toContainText('新しい地域マップ'); await expect(page.locator('#redo').getByRole('button')).toBeEnabled();
   await page.keyboard.press('Meta+Shift+z'); await expect(page.locator('#map-name')).toContainText('旭川周辺');
   const waiting = page.waitForEvent('download'); await page.keyboard.press('Meta+Shift+e'); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click(); expect((await waiting).suggestedFilename()).toBe('旭川周辺.png');
   await page.mouse.move(800, 500); await page.screenshot({ path: 'test-results/header-toolbar.png' });

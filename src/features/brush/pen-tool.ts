@@ -1,3 +1,5 @@
+import { themedButton } from '../../components/themed-button.ts';
+import { mountDropdown } from '../../components/themed-dropdown.ts';
 import { CANVAS_METRICS } from '../canvas/metrics.ts';
 import type { Cell } from '../../models/map.ts';
 import { cell } from '../../utils/grid.ts';
@@ -31,9 +33,9 @@ export class BrushPenTool {
  /** 確定済みアンカーのみを一操作でブラシへ反映する。@param なし @returns なし */
  confirm():void{const c=this.context();if(!c||c.key!==this.key||this.nodes.length<2)return;const cells=[...penFootprint(this.nodes,this.closed,this.closed&&this.fill,c.size,c.cols,c.rows)];this.cancel();c.apply?.(cells);this.changed();}
  /** 右ペインへパスの確定と閉塞時の塗り方を追加する。@param actions 操作欄 @returns なし */
- controls(actions:HTMLElement):void{if(!this.active())return;const section=document.createElement('section');section.className='pen-controls';const title=document.createElement('p');title.textContent=`ペン曲線 · ${this.closed?'閉じたパス':'開いたパス'} · ${this.nodes.length}点`;section.append(title);const hint=document.createElement('p');hint.className='hint';hint.textContent='クリックで点、ドラッグでハンドル（Shiftで45度刻み）。始点をクリックして閉じます。Enterで確定、Escapeで取消。';section.append(hint);
-  if(this.closed){const label=document.createElement('label'),select=document.createElement('select');label.append('閉じたパスの描画',select);select.setAttribute('aria-label','閉じたパスの描画');select.add(new Option('輪郭のみ','line'));select.add(new Option('内部も塗りつぶす','fill'));select.value=this.fill?'fill':'line';select.addEventListener('change',this.fillChange.bind(this));section.append(label);}
-  for(const [name,handler]of [['確定',this.confirm.bind(this)],['キャンセル',this.abort.bind(this)]] as const){const button=document.createElement('button');button.type='button';button.className='side-action';button.textContent=name;button.disabled=name==='確定'&&this.nodes.length<2;button.addEventListener('click',handler);section.append(button);}actions.prepend(section);
+ controls(actions:HTMLElement):void{if(!this.active())return;const section=document.createElement('section');section.className='pen-controls';const title=document.createElement('p');title.textContent=`ペン曲線 · ${this.closed?'閉じたパス':'開いたパス'} · ${this.nodes.length}点`;section.append(title);
+  if(this.closed){const label=document.createElement('label'),select=document.createElement('select');label.append('閉じたパスの描画',select);select.setAttribute('aria-label','閉じたパスの描画');select.add(new Option('輪郭のみ','line'));select.add(new Option('内部も塗りつぶす','fill'));select.value=this.fill?'fill':'line';select.addEventListener('change',this.fillChange.bind(this));section.append(label);mountDropdown(select,'閉じたパスの描画');}
+  for(const [name,handler]of [['確定',this.confirm.bind(this)],['キャンセル',this.abort.bind(this)]] as const){const button=themedButton(name,handler,name==='確定');button.classList.add('side-action');button.disabled=name==='確定'&&this.nodes.length<2;section.append(button);}actions.prepend(section);
  }
  /** 塗り方を切り替える。@param event 選択 @returns なし */
  private fillChange(event:Event):void{this.fill=(event.target as HTMLSelectElement).value==='fill';this.refresh();}

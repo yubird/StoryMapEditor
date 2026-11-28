@@ -94,10 +94,10 @@ export class FloorplanRoomEditing {
     const values = await this.host.dialog.open('コピーと移動', [
       ...(levels.length?[{id:'destination',label:'配置先',type:'select' as const,value:current,options:[current,...targets],disabledOptions:blocked}]:[]),
       { id: 'operation', label: '操作', type: 'select', value: this.roomOperation, options: ['移動', 'コピー'], ...showHere },
-      { id: 'mirror', label: '鏡面', type: 'checkbox', value: String(this.roomMirror), ...showHere },
+      { id: 'mirror', label: '鏡面', type: 'switch', value: String(this.roomMirror), ...showHere },
     ], '',
     /** 配置先の条件と操作を説明する。@param inputs 入力値 @returns 説明 */
-    (inputs:Record<string,string>):string=>{if(inputs.destination&&inputs.destination!==current)return `${sourceLevel}階の選択部屋を、${levels[targets.indexOf(inputs.destination)]}階の同じ位置へコピーします。座標と部屋名を保持し、壁・建具・床・家具・柱・名称範囲もコピーします。「操作を開始」でコピーを確定します。階段・梯子とその出口は保持します。`;return '鏡面を有効にすると、基準線を上下または左右にドラッグして選び、その後に反転プレビューをドラッグできます。\n別の階には、階段で直接つながる隣の地上階へ同じ座標でコピーできます。地下は対象外です。'+(!levels.length?'\nコピーできる接続先の階がありません。':'')+(reasons.length?'\n'+reasons.join('\n'):'');}, '操作を開始');
+    (inputs:Record<string,string>):string=>{if(inputs.destination&&inputs.destination!==current)return `${sourceLevel}階の選択部屋を、${levels[targets.indexOf(inputs.destination)]}階の同じ位置へコピーします。座標と部屋名を保持し、壁・建具・床・家具・柱・名称範囲もコピーします。階段・梯子とその出口は保持します。`;return ''+(!levels.length?'\nコピーできる接続先の階がありません。':'')+(reasons.length?'\n'+reasons.join('\n'):'');}, '操作を開始');
     if (!values) return;
     if(values.destination&&values.destination!==current){
       const index=targets.indexOf(values.destination);if(index<0)throw new Error('コピー先の階が不正です。');
@@ -116,7 +116,6 @@ export class FloorplanRoomEditing {
   /** 部屋群の操作開始ボタンと配置補助を追加する。@param actions パネル @returns なし */
   roomControls(actions: HTMLElement): void {
     this.editor.button(actions, 'plan-room-operation', 'コピーと移動');
-    if(this.roomMirror){const hint=document.createElement('p');hint.className='hint';hint.textContent=this.choosingRoomAxis?'基準線をドラッグで選択して下さい。上下にドラッグで左右反転、左右にドラッグで上下反転。右クリックで引き直せます。':'反転候補をドラッグ、または「この位置で配置」で確定できます。';actions.append(hint);}
     if (this.roomMirror && this.roomAxis && !this.choosingRoomAxis) { this.editor.button(actions,'plan-room-axis', '基準線を選び直す'); this.editor.button(actions,'plan-room-place','この位置で配置'); }
   }
 
@@ -147,8 +146,8 @@ export class FloorplanRoomEditing {
     const shared=selected.portions.filter(/** 選択外との共有壁を数える。@param portion 壁区間 @returns 共有か */portion=>portion.shared).length;
     const values=await this.host.dialog.open('部屋の配置',[
       ...(g.chooseRoomOperation?[{id:'operation',label:'操作',type:'select' as const,value:operation,options:['移動','コピー']}]:[]),
-      ...(!copy||g.chooseRoomOperation?[{id:'copy',label:'共有する壁をコピーする',type:'checkbox' as const,value:'true',...(g.chooseRoomOperation?{showWhen:{id:'operation',value:'移動'}}:{})}]:[]),
-      {id:'merge',label:'設置先の壁にマージする',type:'checkbox',value:'false'},
+      ...(!copy||g.chooseRoomOperation?[{id:'copy',label:'共有する壁をコピーする',type:'switch' as const,value:'true',...(g.chooseRoomOperation?{showWhen:{id:'operation',value:'移動'}}:{})}]:[]),
+      {id:'merge',label:'設置先の壁にマージする',type:'switch',value:'false'},
     ],`${g.roomIds!.length}部屋を${mirror?'鏡面':''}${operation}します。敷地は変更しません。`,
     /** 隣室の解除を事前に知らせる。@param inputs 配置条件 @returns 警告 */
     (inputs:Record<string,string>):string=>{const operation=g.chooseRoomOperation?inputs.operation:this.roomOperation,copy=operation==='コピー';const note=`共有壁は${shared}区間あります。敷地は移動・コピーしません。\n${g.roomIds!.length}部屋を${mirror?'鏡面':''}${operation}します。\n`;try{const candidate=placeRoomGroup(source,g.roomIds!,g.delta!,mirror,copy,inputs.copy==='true',inputs.merge==='true');return note+(candidate.released.length?`警告：「${candidate.released.join('」「')}」は境界が変わるため、部屋の設定が解除されます。`: '配置候補を確認して確定してください。');}catch(error){return note+(error as Error).message;}},'配置を確定');

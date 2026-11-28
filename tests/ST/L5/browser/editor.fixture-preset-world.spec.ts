@@ -51,7 +51,7 @@ test('地域検証Workerはv8.0の天井に届く窓を許可し、上限超過�
     await clickWorld(page, 8, 12);
     const open = page.getByRole('button', { name: '地域を編集', exact: true });
     if (accepted) await expect(open).toBeEnabled();
-    else { await expect(page.locator('.world-selection')).toContainText('検証失敗'); await expect(open).toBeDisabled(); }
+    else { await expect(page.locator('.world-info [data-selection-details]')).toContainText('検証失敗'); await expect(open).toBeDisabled(); }
   }
 });
 
@@ -67,7 +67,7 @@ async function readOnlyFixture({ page }: { page: Page }): Promise<void> {
     await (await chooser).setFiles({ name: 'readonly.smepkg', mimeType: 'application/x-smepkg', buffer: Buffer.from(await (await createPackageZip(files)).arrayBuffer()) });
     const canvas = page.getByLabel('ワールド表示キャンバス'); await expect(canvas).toBeVisible();
     await page.locator('.world-stage').evaluate(/** 左上を表示する。@param node ステージ @param margin スクロール位置 @returns なし */ (node, margin) => node.scrollTo(margin, margin), VIEW_MARGIN);
-    const box = (await canvas.boundingBox())!, zoom = Number((await page.locator('.world-zoom').innerText()).replace('%', '')) / 100;
+    const box = (await canvas.boundingBox())!, zoom = Number((await page.locator('.world-zoom').locator('input').inputValue()).replace('%', '')) / 100;
     await page.mouse.click(box.x + CANVAS_METRICS.rulerPx + 8.5 * 16 * zoom, box.y + CANVAS_METRICS.rulerPx + 12.5 * 16 * zoom);
     const open = page.getByRole('button', { name: '地域を閲覧', exact: true }); await expect(open).toBeEnabled({ timeout: 30000 }); await open.click(); await expect(page.locator('#map-canvas')).toBeVisible();
     await page.locator('#stage').evaluate(/** 施設を表示中央に移す。@param node ステージ @param inset 描画余白 @returns なし */ (node, inset) => node.scrollTo(inset + 2.5 * 32 - node.clientWidth / 2, inset + 2.5 * 32 - node.clientHeight / 2), VIEW_MARGIN + CANVAS_METRICS.rulerPx);
@@ -75,12 +75,12 @@ async function readOnlyFixture({ page }: { page: Page }): Promise<void> {
     await expect(page.locator('#selection-info')).toContainText('雛形の家');
     await page.getByRole('button', { name: '間取りを閲覧', exact: true }).click(); await expect(page.locator('#plan-tools')).toBeVisible();
     await page.locator('#stage').evaluate(/** 建具を表示中央に移す。@param node ステージ @param inset 描画余白 @returns なし */ (node, inset) => node.scrollTo(inset + 2 * 32 - node.clientWidth / 2, inset + 1 * 32 - node.clientHeight / 2), VIEW_MARGIN + CANVAS_METRICS.rulerPx);
-    map = (await page.locator('#map-canvas').boundingBox())!; point = await canvasPoint(page, { x: 2, y: 1 }); await page.mouse.click(map.x + point.x, map.y + point.y); await page.getByRole('button', { name: '建具を確認', exact: true }).click();
-    const dialog = page.getByRole('dialog', { name: '建具を確認' }); await expect(dialog.getByRole('img', { name: kind === 'window' ? '窓の正面図' : '戸の正面図' })).toBeVisible();
+    map = (await page.locator('#map-canvas').boundingBox())!; point = await canvasPoint(page, { x: 2, y: 1 }); await page.mouse.click(map.x + point.x, map.y + point.y); await page.getByRole('button', { name: '建具を設定', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: '建具を設定' }); await expect(dialog.getByRole('img', { name: kind === 'window' ? '窓の正面図' : '戸の正面図' })).toBeVisible();
     await expect(dialog.locator('.fixture-confirmation-preview p')).toContainText(kind === 'window' ? '開口下端 80cm・高さ 60cm' : '開口下端 0cm・高さ 180cm');
     if (kind === 'window') await expect(dialog.getByText('雨戸機構あり', { exact: true })).toBeVisible();
-    await expect(dialog.getByLabel('プリセット一覧')).toHaveCount(0); await expect(dialog.getByRole('checkbox')).toHaveCount(0); await expect(dialog.getByRole('button')).toHaveText(['閉じる']);
-    await dialog.getByRole('button', { name: '閉じる' }).click(); await expect(dialog).toBeHidden(); await expect(page.locator('#undo')).toBeDisabled();
+    await expect(dialog.getByLabel('プリセット一覧')).toHaveCount(0); await expect(dialog.getByRole('switch')).toHaveCount(0); await expect(dialog.getByRole('button')).toHaveCount(1); await expect(dialog.getByRole('button', { name: '閉じる', exact: true })).toBeVisible();
+    await dialog.getByRole('button', { name: '閉じる' }).click(); await expect(dialog).toBeHidden(); await expect(page.locator('#undo')).toBeHidden();
   }
 }
 test('閲覧専用で戸と窓を変更せず確認する', readOnlyFixture);
@@ -95,8 +95,8 @@ async function worldEditor({ page }: { page: Page }): Promise<void> {
   const dialog = page.getByRole('dialog', { name: '建具設定' }); await dialog.getByRole('button', { name: '追加する' }).click();
   await dialog.getByRole('textbox', { name: 'プリセット名' }).fill('試験用の戸');
   await dialog.getByRole('button', { name: '開口部を設ける' }).click();
-  await dialog.getByRole('button', { name: '保存', exact: true }).click(); await expect(dialog.getByRole('button', { name: '試験用の戸', exact: true })).toBeVisible();
-  const download = page.waitForEvent('download'); await dialog.getByRole('button', { name: '確定', exact: true }).click(); const file = await download; await expect(dialog).toBeHidden();
+  await dialog.getByRole('button', { name: '一覧に反映', exact: true }).click(); await expect(dialog.getByRole('button', { name: '試験用の戸', exact: true })).toBeVisible();
+  const download = page.waitForEvent('download'); await dialog.getByRole('button', { name: '確定', exact: true }).click(); const file = await download; await expect(dialog).toBeVisible(); await expect(dialog.getByRole('button', { name: '確定' })).toBeDisabled();
   const work = await WorkPackage.open(new Blob([await readFile((await file.path())!)]));
   expect(work.fixturePresets?.doors[1].name).toBe('試験用の戸'); expect(work.floorplans.size).toBe(1);
 }
@@ -107,23 +107,23 @@ async function regionEditor({ page }: { page: Page }): Promise<void> {
   await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'v7.smepkg', mimeType: 'application/x-smepkg', buffer: await sample() });
   const canvas = page.getByLabel('ワールド表示キャンバス'); await expect(canvas).toBeVisible();
   const stage = page.locator('.world-stage'); await stage.evaluate(/** 作品の左上を表示する。@param node ステージ @param margin スクロール値 @returns なし */ (node, margin) => node.scrollTo(margin, margin), VIEW_MARGIN);
-  const box = (await canvas.boundingBox())!, zoom = Number((await page.locator('.world-zoom').innerText()).replace('%', '')) / 100, scale = 16 * zoom;
+  const box = (await canvas.boundingBox())!, zoom = Number((await page.locator('.world-zoom').locator('input').inputValue()).replace('%', '')) / 100, scale = 16 * zoom;
   await page.mouse.click(box.x + CANVAS_METRICS.rulerPx + 8.5 * scale, box.y + CANVAS_METRICS.rulerPx + 12.5 * scale);
   const open = page.getByRole('button', { name: '地域を編集', exact: true }); await expect(open).toBeEnabled({ timeout: 30000 }); await open.click(); await expect(page.locator('#map-canvas')).toBeVisible({ timeout: 30000 });
   await expect(page.locator('.extension-panel-rail').getByRole('button', { name: '建具設定' })).toBeEnabled();
   await page.locator('.extension-panel-rail').getByRole('button', { name: '建具設定' }).click();
   const dialog = page.getByRole('dialog', { name: '建具設定' }); await dialog.getByRole('button', { name: '追加する' }).click(); await dialog.getByRole('textbox', { name: 'プリセット名' }).fill('地域の戸');
   await dialog.getByRole('button', { name: '開口部を設ける' }).click();
-  await dialog.getByRole('button', { name: '保存', exact: true }).click();
+  await dialog.getByRole('button', { name: '一覧に反映', exact: true }).click();
   await expect(dialog.getByRole('button', { name: '地域の戸', exact: true })).toBeVisible();
-  const download = page.waitForEvent('download'); await dialog.getByRole('button', { name: '確定', exact: true }).click(); const file = await download; await expect(dialog).toBeHidden();
+  const download = page.waitForEvent('download'); await dialog.getByRole('button', { name: '確定', exact: true }).click(); const file = await download; await expect(dialog).toBeVisible(); await expect(dialog.getByRole('button', { name: '確定' })).toBeDisabled();
   const work = await WorkPackage.open(new Blob([await readFile((await file.path())!)])); expect(work.fixturePresets?.doors[1].name).toBe('地域の戸'); expect(work.floorplans.size).toBe(1);
 }
 test('地域から建具プリセットと作品を一緒に保存する', regionEditor);
 
 /** 確認画面でプリセットを選び、変更候補へ適用する。@param page 画面 @param name プリセット名 @returns なし */
 async function choosePreset(page: Page, name: string): Promise<void> {
-  const dialog = page.getByRole('dialog', { name: '建具を確認' });
+  const dialog = page.getByRole('dialog', { name: '建具を設定' });
   await dialog.getByRole('button', { name, exact: true }).click();
   await expect(dialog.getByRole('heading', { name: '選択したプリセット' })).toBeVisible();
   await dialog.getByRole('button', { name: 'プリセットを適用', exact: true }).click();
@@ -131,13 +131,12 @@ async function choosePreset(page: Page, name: string): Promise<void> {
 
 /** 雨戸のチェック欄がラベルの左隣にあり、同じ行に並ぶことを確認する。@param page 画面 @returns なし */
 async function expectShutterLayout(page: Page): Promise<void> {
-  const checkbox = page.getByRole('dialog', { name: '建具を確認' }).getByLabel('雨戸機構あり');
-  const geometry = await checkbox.evaluate(/** チェック欄と文字列の矩形を読む。@param input チェック欄 @returns 二つの矩形 */ input => {
-    const label = input.closest('label')!, text = [...label.childNodes].find(/** 文字ノードを探す。@param node 子ノード @returns 文字か */ node => node.nodeType === Node.TEXT_NODE && !!node.textContent?.trim())!;
-    const range = document.createRange(); range.selectNodeContents(text); const box = input.getBoundingClientRect(), textBox = range.getBoundingClientRect();
-    return { left: box.left, right: box.right, centerY: box.top + box.height / 2, width: box.width, textLeft: textBox.left, textCenterY: textBox.top + textBox.height / 2 };
-  });
-  expect(geometry.width).toBeLessThan(25); expect(geometry.textLeft - geometry.right).toBeGreaterThanOrEqual(0); expect(geometry.textLeft - geometry.right).toBeLessThanOrEqual(16); expect(Math.abs(geometry.centerY - geometry.textCenterY)).toBeLessThanOrEqual(3);
+  const control = page.getByRole('dialog', { name: '建具を設定' }).locator('wa-switch');
+  const track = (await control.locator('[part=control]').boundingBox())!;
+  const label = (await control.locator('[part=label]').boundingBox())!;
+  expect(label.x - track.x - track.width).toBeGreaterThanOrEqual(0);
+  expect(label.x - track.x - track.width).toBeLessThanOrEqual(16);
+  expect(Math.abs(track.y + track.height / 2 - label.y - label.height / 2)).toBeLessThanOrEqual(3);
 }
 
 /** v8.0間取りに戸を配置して保存し、初期設定を復元する。@param context テスト環境 @returns なし */
@@ -145,7 +144,7 @@ async function placeFixture({ page }: { page: Page }): Promise<void> {
   await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'v7.smepkg', mimeType: 'application/x-smepkg', buffer: await sample(true) });
   const canvas = page.getByLabel('ワールド表示キャンバス'); await expect(canvas).toBeVisible();
   await page.locator('.world-stage').evaluate(/** 作品の左上を表示する。@param node ステージ @param margin スクロール値 @returns なし */ (node, margin) => node.scrollTo(margin, margin), VIEW_MARGIN);
-  const box = (await canvas.boundingBox())!, scale = 16 * Number((await page.locator('.world-zoom').innerText()).replace('%', '')) / 100;
+  const box = (await canvas.boundingBox())!, scale = 16 * Number((await page.locator('.world-zoom').locator('input').inputValue()).replace('%', '')) / 100;
   await page.mouse.click(box.x + CANVAS_METRICS.rulerPx + 8.5 * scale, box.y + CANVAS_METRICS.rulerPx + 12.5 * scale);
   const open = page.getByRole('button', { name: '地域を編集', exact: true }); await expect(open).toBeEnabled({ timeout: 30000 }); await open.click(); await expect(page.locator('#map-canvas')).toBeVisible({ timeout: 30000 });
   const region = JSON.parse(readFileSync(new URL('../../../../formats/smepkg/v8.0/sample_smepkg/regions/20000000-0000-4000-8000-000000000001/region.json', import.meta.url), 'utf8'));
@@ -156,25 +155,25 @@ async function placeFixture({ page }: { page: Page }): Promise<void> {
   const map = (await page.locator('#map-canvas').boundingBox())!, from = await canvasPoint(page, { x: 3, y: 1 }), to = await canvasPoint(page, { x: 4, y: 1 });
   await page.mouse.move(map.x + from.x, map.y + from.y); await page.mouse.down(); await page.mouse.move(map.x + to.x, map.y + to.y, { steps: 8 }); await page.mouse.up();
   await expect(page.locator('#selection-actions')).not.toContainText('開口部のまま');
-  await page.getByRole('button', { name: '建具を確認', exact: true }).click();
-  let confirmation = page.getByRole('dialog', { name: '建具を確認' }); await expect(confirmation.getByRole('heading', { name: '現在の建具' })).toBeVisible();
+  await page.getByRole('button', { name: '建具を設定', exact: true }).click();
+  let confirmation = page.getByRole('dialog', { name: '建具を設定' }); await expect(confirmation.getByRole('heading', { name: '現在の建具' })).toBeVisible();
   await expect(confirmation.locator('.fixture-confirmation-preview').first().locator('image')).toHaveCount(1); await choosePreset(page, '開口の戸'); await confirmation.getByRole('button', { name: '確定', exact: true }).click();
-  await page.getByRole('button', { name: '建具を確認', exact: true }).click(); confirmation = page.getByRole('dialog', { name: '建具を確認' });
+  await page.getByRole('button', { name: '建具を設定', exact: true }).click(); confirmation = page.getByRole('dialog', { name: '建具を設定' });
   await expect(confirmation.locator('.fixture-confirmation-preview').first().locator('image')).toHaveCount(0); await expect(confirmation.getByRole('button', { name: '編集', exact: true })).toHaveCount(0);
   await confirmation.getByRole('button', { name: '標準的な木戸', exact: true }).click();
   const currentDimensions = await confirmation.locator('.fixture-confirmation-preview').first().locator('p').innerText();
   await expect(confirmation.locator('.fixture-confirmation-preview').nth(1).locator('p')).toHaveText(currentDimensions);
   await expect(confirmation.locator('.fixture-confirmation-preview').nth(1).locator('p')).toContainText('開口下端 0cm・高さ 180cm');
   await confirmation.getByRole('button', { name: 'キャンセル', exact: true }).click();
-  await page.getByRole('button', { name: '建具を確認', exact: true }).click(); confirmation = page.getByRole('dialog', { name: '建具を確認' }); await expect(confirmation.locator('.fixture-confirmation-preview').first().locator('image')).toHaveCount(0);
+  await page.getByRole('button', { name: '建具を設定', exact: true }).click(); confirmation = page.getByRole('dialog', { name: '建具を設定' }); await expect(confirmation.locator('.fixture-confirmation-preview').first().locator('image')).toHaveCount(0);
   await choosePreset(page, '標準的な木戸'); await expect(confirmation.locator('.fixture-confirmation-preview').first().locator('image')).toHaveCount(1); await confirmation.getByRole('button', { name: '確定', exact: true }).click();
   await page.getByRole('button', { name: '戻す', exact: true }).click(); await page.locator('#plan-tools').getByRole('button', { name: '選択', exact: true }).click(); await selectCanvasAt(page, { x: 3.5, y: 1 });
-  await page.getByRole('button', { name: '建具を確認', exact: true }).click(); confirmation = page.getByRole('dialog', { name: '建具を確認' }); await expect(confirmation.locator('.fixture-confirmation-preview').first().locator('image')).toHaveCount(0); await confirmation.getByRole('button', { name: 'キャンセル', exact: true }).click();
+  await page.getByRole('button', { name: '建具を設定', exact: true }).click(); confirmation = page.getByRole('dialog', { name: '建具を設定' }); await expect(confirmation.locator('.fixture-confirmation-preview').first().locator('image')).toHaveCount(0); await confirmation.getByRole('button', { name: 'キャンセル', exact: true }).click();
   await page.getByRole('button', { name: 'やり直す', exact: true }).click();
   await page.getByRole('button', { name: '戸を置く', exact: true }).click();
   const secondFrom = await canvasPoint(page, { x: 5, y: 1 }), secondTo = await canvasPoint(page, { x: 6, y: 1 });
   await page.mouse.move(map.x + secondFrom.x, map.y + secondFrom.y); await page.mouse.down(); await page.mouse.move(map.x + secondTo.x, map.y + secondTo.y, { steps: 8 }); await page.mouse.up();
-  await page.getByRole('button', { name: '建具を確認', exact: true }).click(); confirmation = page.getByRole('dialog', { name: '建具を確認' }); await choosePreset(page, '開口の戸'); await confirmation.getByRole('button', { name: '確定', exact: true }).click();
+  await page.getByRole('button', { name: '建具を設定', exact: true }).click(); confirmation = page.getByRole('dialog', { name: '建具を設定' }); await choosePreset(page, '開口の戸'); await confirmation.getByRole('button', { name: '確定', exact: true }).click();
   await page.locator('#plan-tools').getByRole('button', { name: '選択', exact: true }).click();
   await page.locator('#map-canvas').click({ position: await canvasPoint(page, { x: 3.5, y: 1 }) });
   await expect(page.locator('#selection-info')).toContainText('戸');
@@ -191,30 +190,30 @@ async function placeFixture({ page }: { page: Page }): Promise<void> {
   await expect.poll(/** 複数建具が選択色で描かれたかを調べる。@param なし @returns 描画回数 */ () => page.evaluate(/** 記録した回数を返す。@param なし @returns 回数 */ () => (window as unknown as { fixtureSelectionStrokes: number }).fixtureSelectionStrokes)).toBeGreaterThanOrEqual(2);
   await page.locator('#map-canvas').click({ position: second, modifiers: ['Shift'] }); await expect(page.locator('#selection-info')).not.toContainText('複数の戸');
   await page.locator('#map-canvas').click({ position: second, modifiers: ['Shift'] }); await expect(page.locator('#selection-info')).toContainText('複数の戸');
-  await page.getByRole('button', { name: '建具を確認', exact: true }).click(); confirmation = page.getByRole('dialog', { name: '建具を確認' }); await expect(confirmation.getByRole('heading', { name: '複数の戸' })).toBeVisible(); await choosePreset(page, '標準的な木戸'); await confirmation.getByRole('button', { name: '確定', exact: true }).click();
-  await page.getByRole('button', { name: '窓を置く', exact: true }).click(); await expect(page.getByLabel('雨戸機構あり')).toHaveCount(0);
+  await page.getByRole('button', { name: '建具を設定', exact: true }).click(); confirmation = page.getByRole('dialog', { name: '建具を設定' }); await expect(confirmation.getByRole('heading', { name: '複数の戸' })).toBeVisible(); await choosePreset(page, '標準的な木戸'); await confirmation.getByRole('button', { name: '確定', exact: true }).click();
+  await page.getByRole('button', { name: '窓を置く', exact: true }).click(); await expect(page.getByRole('switch', { name: '雨戸機構あり', exact: true })).toHaveCount(0);
   const windowFrom = await canvasPoint(page, { x: 3, y: 8 }), windowTo = await canvasPoint(page, { x: 4, y: 8 });
   await page.mouse.move(map.x + windowFrom.x, map.y + windowFrom.y); await page.mouse.down(); await page.mouse.move(map.x + windowTo.x, map.y + windowTo.y, { steps: 8 }); await page.mouse.up();
-  await page.getByRole('button', { name: '建具を確認', exact: true }).click(); confirmation = page.getByRole('dialog', { name: '建具を確認' }); await expectShutterLayout(page); await expect(confirmation.getByLabel('雨戸機構あり')).toBeChecked(); await confirmation.getByLabel('雨戸機構あり').uncheck(); await confirmation.getByRole('button', { name: '確定', exact: true }).click();
-  await page.getByRole('button', { name: '建具を確認', exact: true }).click(); confirmation = page.getByRole('dialog', { name: '建具を確認' }); await expect(confirmation.getByLabel('雨戸機構あり')).not.toBeChecked(); await confirmation.getByLabel('雨戸機構あり').check(); await confirmation.getByRole('button', { name: '確定', exact: true }).click();
-  await page.getByRole('button', { name: '建具を確認', exact: true }).click(); confirmation = page.getByRole('dialog', { name: '建具を確認' }); await confirmation.getByLabel('雨戸機構あり').uncheck(); await confirmation.getByRole('button', { name: '確定', exact: true }).click();
+  await page.getByRole('button', { name: '建具を設定', exact: true }).click(); confirmation = page.getByRole('dialog', { name: '建具を設定' }); await expectShutterLayout(page); await expect(confirmation.getByRole('switch', { name: '雨戸機構あり', exact: true })).toBeChecked(); await confirmation.getByRole('switch', { name: '雨戸機構あり', exact: true }).press('Space'); await confirmation.getByRole('button', { name: '確定', exact: true }).click();
+  await page.getByRole('button', { name: '建具を設定', exact: true }).click(); confirmation = page.getByRole('dialog', { name: '建具を設定' }); await expect(confirmation.getByRole('switch', { name: '雨戸機構あり', exact: true })).not.toBeChecked(); await confirmation.getByRole('switch', { name: '雨戸機構あり', exact: true }).press('Space'); await confirmation.getByRole('button', { name: '確定', exact: true }).click();
+  await page.getByRole('button', { name: '建具を設定', exact: true }).click(); confirmation = page.getByRole('dialog', { name: '建具を設定' }); await confirmation.getByRole('switch', { name: '雨戸機構あり', exact: true }).press('Space'); await confirmation.getByRole('button', { name: '確定', exact: true }).click();
   await page.locator('#plan-tools').getByRole('button', { name: '選択', exact: true }).click();
   await page.locator('#map-canvas').click({ position: await canvasPoint(page, { x: 2, y: 1 }), modifiers: ['Shift'] });
   await page.locator('#map-canvas').click({ position: await canvasPoint(page, { x: 3.5, y: 8 }), modifiers: ['Shift'] });
   await expect(page.locator('#selection-info')).toContainText('複数の窓');
-  await page.getByRole('button', { name: '建具を確認', exact: true }).click(); confirmation = page.getByRole('dialog', { name: '建具を確認' });
-  await expectShutterLayout(page); await expect(confirmation.getByLabel('雨戸機構あり')).toHaveJSProperty('indeterminate', true); await choosePreset(page, '標準的な格子窓'); await expectShutterLayout(page); await expect(confirmation.getByLabel('雨戸機構あり')).toHaveJSProperty('indeterminate', true);
+  await page.getByRole('button', { name: '建具を設定', exact: true }).click(); confirmation = page.getByRole('dialog', { name: '建具を設定' });
+  await expectShutterLayout(page); await expect(confirmation.getByText('混在', { exact: true })).toBeVisible(); await choosePreset(page, '標準的な格子窓'); await expectShutterLayout(page); await expect(confirmation.getByText('混在', { exact: true })).toBeVisible();
   await expect(confirmation.locator('.fixture-confirmation-preview').nth(1).locator('p')).toHaveText('開口下端 80cm・高さ 60cm');
   await confirmation.getByRole('button', { name: '確定', exact: true }).click();
   const intermediateDownload = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const intermediate = await intermediateDownload;
   const intermediateWork = await WorkPackage.open(new Blob([await readFile((await intermediate.path())!)]));
   const intermediatePlan = JSON.parse(new TextDecoder().decode(await intermediateWork.floorplanBytes('20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001'))).floorplan;
   expect(intermediatePlan.fixtures[0].shutterState).toBe('closed'); expect(intermediatePlan.fixtures[3].shutterState).toBeNull();
-  await page.getByRole('button', { name: '建具を確認', exact: true }).click(); confirmation = page.getByRole('dialog', { name: '建具を確認' }); await expect(confirmation.getByLabel('雨戸機構あり')).toHaveJSProperty('indeterminate', true);
-  await confirmation.getByLabel('雨戸機構あり').click(); await expect(confirmation.getByLabel('雨戸機構あり')).not.toBeChecked(); await confirmation.getByRole('button', { name: '確定', exact: true }).click();
+  await page.getByRole('button', { name: '建具を設定', exact: true }).click(); confirmation = page.getByRole('dialog', { name: '建具を設定' }); await expect(confirmation.getByText('混在', { exact: true })).toBeVisible();
+  await confirmation.getByRole('switch', { name: '雨戸機構あり', exact: true }).press('Space'); await expect(confirmation.getByRole('switch', { name: '雨戸機構あり', exact: true })).not.toBeChecked(); await confirmation.getByRole('button', { name: '確定', exact: true }).click();
   await page.getByRole('button', { name: '戻す', exact: true }).click(); await page.locator('#plan-tools').getByRole('button', { name: '選択', exact: true }).click();
   await page.locator('#map-canvas').click({ position: await canvasPoint(page, { x: 2, y: 1 }) }); await page.locator('#map-canvas').click({ position: await canvasPoint(page, { x: 3.5, y: 8 }), modifiers: ['Shift'] });
-  await page.getByRole('button', { name: '建具を確認', exact: true }).click(); confirmation = page.getByRole('dialog', { name: '建具を確認' }); await expect(confirmation.getByLabel('雨戸機構あり')).toHaveJSProperty('indeterminate', true); await confirmation.getByRole('button', { name: 'キャンセル', exact: true }).click(); await page.getByRole('button', { name: 'やり直す', exact: true }).click();
+  await page.getByRole('button', { name: '建具を設定', exact: true }).click(); confirmation = page.getByRole('dialog', { name: '建具を設定' }); await expect(confirmation.getByText('混在', { exact: true })).toBeVisible(); await confirmation.getByRole('button', { name: 'キャンセル', exact: true }).click(); await page.getByRole('button', { name: 'やり直す', exact: true }).click();
   const download = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const file = await download;
   const work = await WorkPackage.open(new Blob([await readFile((await file.path())!)]));
   const planId = '10000000-0000-4000-8000-000000000001', regionId = '20000000-0000-4000-8000-000000000001';

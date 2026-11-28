@@ -1,5 +1,6 @@
+import { mountDropdown } from '../components/themed-dropdown.ts';
 import type { InputDialog } from '../components/dialog.ts';
-import { selectionLabel } from '../components/selection-label.ts';
+import { inspectorSelection } from '../components/inspector-details.ts';
 import { CANVAS_METRICS, canvasToGrid } from '../features/canvas/metrics.ts';
 import { VIEW_MARGIN } from '../features/canvas/viewport.ts';
 import { floorAt, floorNumber } from '../features/floorplan/floors.ts';
@@ -95,14 +96,13 @@ export class RailTools {
     if (!tunnel && tool !== 'tunnel' && !confirming) return;
     const actions = element('#selection-actions'); actions.replaceChildren();
     if (confirming) {
-      const valid = this.tunnelEditor.valid(surface); element('#selection-info').textContent = valid ? '●またはガイド線をドラッグして調整し、確定してください。' : '赤い●が道の上に来るようガイドを調整してください。';
+      const valid = this.tunnelEditor.valid(surface); inspectorSelection(element('#selection-info'), '隧道', undefined, undefined, valid ? '設置可能' : '設置不可');
       this.host.actionButton(actions, 'tunnel-confirm', 'ガイドを確定'); (actions.lastElementChild as HTMLButtonElement).disabled = !valid; this.host.actionButton(actions, 'tunnel-cancel', 'ガイドをキャンセル');
     } else {
-      element('#selection-info').textContent = tunnel ? `${selectionLabel('隧道', tunnel.name, tunnel.subtitle)}\n${tunnel.kind === 'road' ? '道路' : '軌道'}${tunnel.kind === 'road' ? ' · ●またはガイド線をドラッグして調整' : ''}` : this.tunnelEditor.pending() ? '出口を指定してください。右クリック・Escapeで取消。' : '道・軌道上で入口をクリックしてください。';
+      inspectorSelection(element('#selection-info'), tunnel ? '隧道' : '選択されていません', tunnel?.name, tunnel?.subtitle);
       if (tunnel) { this.host.actionButton(actions, 'tunnel-settings', '隧道の設定'); this.host.actionButton(actions, 'tunnel-delete', '隧道を削除'); }
-      else { const label = document.createElement('label'), select = document.createElement('select'); label.textContent = '隧道の対象'; select.setAttribute('aria-label','隧道の対象'); for (const [value, name] of [['auto','自動（軌道優先）'],['road','道路'],['track','軌道']]) { const option = document.createElement('option'); option.value = value; option.textContent = name; select.append(option); } select.value = this.tunnelEditor.target; select.addEventListener('change', this.tunnelTargetChange.bind(this)); label.append(select); actions.append(label); }
+      else { const label = document.createElement('label'), select = document.createElement('select'); label.textContent = '隧道の対象'; select.setAttribute('aria-label','隧道の対象'); for (const [value, name] of [['auto','自動（軌道優先）'],['road','道路'],['track','軌道']]) { const option = document.createElement('option'); option.value = value; option.textContent = name; select.append(option); } select.value = this.tunnelEditor.target; select.addEventListener('change', this.tunnelTargetChange.bind(this)); label.append(select); actions.append(label); mountDropdown(select, '隧道の対象'); }
     }
-    const note = document.createElement('p'); note.textContent = '道路の●は地域8m・間取り2m間隔。'; actions.append(note);
   }
   /** 調整済みガイドを一操作として確定する。@param なし @returns なし */
   confirmTunnel(): void {
@@ -126,7 +126,7 @@ export class RailTools {
   /** 軌道の選択状態を右ペインへ表示する。@param なし @returns なし */
   trackInspector(): void {
     const surface = this.trackSurface(); if (!this.trackEditor.selection(surface)) return;
-    element('#selection-info').textContent = '軌道を選択中 · 両端アンカーで伸縮';
+    inspectorSelection(element('#selection-info'), '軌道');
     const actions = element('#selection-actions'); actions.replaceChildren(); this.host.actionButton(actions, 'track-delete', '軌道を削除');
   }
   /** ポインタを軌道編集面の分割セル座標へ変換する。@param event ポインタ @returns 座標 */

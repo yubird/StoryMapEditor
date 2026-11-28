@@ -1,3 +1,5 @@
+import { selectChoice } from '../../../helpers/dropdown.ts';
+import { setSwitch } from '../../../helpers/switch.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { mkdir, readFile } from 'node:fs/promises';
 import { createDocument, addFacility } from '../../../../src/features/map/document.ts';
@@ -33,7 +35,7 @@ async function workflow(page: Page, mode: 'map' | 'plan'): Promise<void> {
   await page.getByRole('button',{name:'戻す',exact:true}).click();await expect.poll(/** Undo後の描画を待つ。@param なし @returns 横位置 */()=>page.evaluate(/** 横位置を返す。@param なし @returns 横位置 */()=>(window as unknown as {tunnelLabel:{x:number;y:number}}).tunnelLabel.x)).toBeCloseTo(initialLabel.x,0);
   await mkdir('output/tunnel-preview',{recursive:true});const saved=page.waitForEvent('download');await page.getByRole('button',{name:'保存',exact:true}).click();const savedFile=await saved;await savedFile.saveAs(`output/tunnel-preview/saved-${mode}.smepkg`);
   await page.getByRole('button',{name:'選択',exact:true}).click();await clickCell(page,44,14);await expect(page.getByRole('button',{name:'隧道を削除',exact:true})).toBeVisible();await page.keyboard.press('Delete');await expect(page.getByRole('button',{name:'隧道を削除',exact:true})).toBeHidden();await page.getByRole('button',{name:'戻す',exact:true}).click();
-  await page.getByRole('button',{name:'隧道を設置',exact:true}).click();await page.getByLabel('隧道の対象',{exact:true}).selectOption('track');await clickCell(page,12,26);await clickCell(page,44,26);await expect(page.locator('#selection-info')).toContainText('軌道');
+  await page.getByRole('button',{name:'隧道を設置',exact:true}).click();await selectChoice(page.getByLabel('隧道の対象',{exact:true}), 'track');await clickCell(page,12,26);await clickCell(page,44,26);await expect(page.locator('#selection-info')).toContainText('軌道');
   await page.getByRole('button',{name:'隧道を設置',exact:true}).click();await clickCell(page,12,37.5);await clickCell(page,36,46.5);await expect(page.locator('#selection-info')).toContainText('軌道');
   await page.getByRole('button',{name:'選択',exact:true}).click();await clickCell(page,52,52);
   const portalPosition=await canvasPoint(page,{x:12.5/4,y:26.5/4});
@@ -60,7 +62,7 @@ async function curvedWorkflow(page: Page,mode:'map'|'plan'):Promise<void>{
   await page.getByRole('button',{name:'隧道を設置',exact:true}).click();await clickCell(page,12,17);await clickCell(page,84,31);await expect(page.getByRole('button',{name:'ガイドを確定'})).toBeEnabled();await page.getByRole('button',{name:'ガイドを確定'}).click();await expect(page.locator('#selection-info')).toContainText('道路');
   await page.getByRole('button',{name:'街道',exact:true}).click();await page.locator('#brush-size').fill('1');await clickCell(page,48,43);await expect(page.locator('#toast')).toContainText('先に隧道を削除');
   await page.getByRole('button',{name:'選択',exact:true}).click();await clickCell(page,96,70);await mkdir('output/tunnel-preview',{recursive:true});await page.screenshot({path:`output/tunnel-preview/curve-${mode}.png`});
-  await page.getByRole('button',{name:'消しゴム',exact:true}).click();await page.locator('[data-erase-target=road]').check();await page.locator('#brush-size').fill('1');await clickCell(page,48,48);
+  await page.getByRole('button',{name:'消しゴム',exact:true}).click();await setSwitch(page.locator('[data-erase-target=road]').getByRole('switch'), true);await page.locator('#brush-size').fill('1');await clickCell(page,48,48);
   await page.getByRole('button',{name:'選択',exact:true}).click();await clickCell(page,12,52);await expect(page.getByRole('button',{name:'隧道を削除',exact:true})).toBeHidden();
 }
 test('地域のカーブ・斜め道路に点を配置し分岐追加を拒否する',/** 地域の曲線道路を確認する。@param fixture 画面 @returns 完了 */async({page})=>curvedWorkflow(page,'map'));

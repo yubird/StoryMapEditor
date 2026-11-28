@@ -38,7 +38,7 @@ test('間取りへの入場とアンロード後の再入場で読み込み表�
   const doc = packageFixture(); await openPackage(page, doc);
   for (let i = 0; i < 2; i++) {
     await selectFacility(page, doc.facilities[0]); await page.evaluate(delayPackageRead);
-    await page.getByRole('button', { name: '間取りの編集', exact: true }).click();
+    await page.getByRole('button', { name: '間取りを編集', exact: true }).click();
     const dialog = page.locator('#loading-dialog'); await expect(dialog).toBeVisible(); await expect(dialog).toContainText('間取りを開く準備');
     await page.keyboard.press('Escape'); await expect(dialog).toBeVisible();
     await page.evaluate(/** 読み込みを再開する。@param なし @returns なし */ () => window.releasePackageRead!());

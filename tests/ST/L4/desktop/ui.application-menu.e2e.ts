@@ -1,4 +1,5 @@
-import { selectFacility, enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
+import { selectChoice } from '../../../helpers/dropdown.ts';
+import { switchFloor, selectFacility, enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { createDocument } from '../../../../src/features/map/document.ts';
 import { encodeFixture } from '../../../helpers/package-codec.ts';
 import { test, expect, _electron, type Page } from '@playwright/test';
@@ -15,7 +16,7 @@ async function nativeViewMenu():Promise<void>{
  try{
  const viewConfiguration=await application.evaluate(/** 表示メニューと全画面設定を読む。@param electron Electron API @returns 表示項目と全画面の可否 */({Menu,BrowserWindow,systemPreferences})=>({automaticFullscreenItem:systemPreferences.getUserDefault('NSFullScreenMenuItemEverywhere','boolean'),items:Menu.getApplicationMenu()!.items.find(/** 表示メニューを探す。@param item メニュー項目 @returns 表示メニューか */item=>item.label==='表示')!.submenu!.items.map(/** 項目名を読む。@param item メニュー項目 @returns 項目名 */item=>item.label),fullscreenable:BrowserWindow.getAllWindows()[0].isFullScreenable()}));
  expect(viewConfiguration.items).toEqual(['隣接階層の壁を透過表示','建物名を表示']);expect(viewConfiguration.fullscreenable).toBe(false);expect(viewConfiguration.automaticFullscreenItem).toBe(false);
- const page=await application.firstWindow(),doc=structureDocument();doc.facilities[0].floorplan!.walls.push({id:'reference-only-wall',kind:'wall',start:point(40,40,4),end:point(48,40,4)},{id:'reference-only-fence',kind:'fence',start:point(40,56,4),end:point(48,56,4)});await page.locator('#file').setInputFiles({name:'view.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(doc))});await expect(page.locator('#status')).toContainText('読み込みました');await expect(page.getByRole('button',{name:'表示',exact:true})).toHaveCount(0);await enterRegionFromWorld(page);await selectFacility(page,doc.facilities[0],doc.division);await enterFloorplan(page);await page.getByRole('button',{name:'地下1階',exact:true}).click();
+ const page=await application.firstWindow(),doc=structureDocument();doc.facilities[0].floorplan!.walls.push({id:'reference-only-wall',kind:'wall',start:point(40,40,4),end:point(48,40,4)},{id:'reference-only-fence',kind:'fence',start:point(40,56,4),end:point(48,56,4)});await page.locator('#file').setInputFiles({name:'view.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(doc))});await expect(page.locator('#status')).toContainText('読み込みました');await expect(page.getByRole('button',{name:'表示',exact:true})).toHaveCount(0);await enterRegionFromWorld(page);await selectFacility(page,doc.facilities[0],doc.division);await enterFloorplan(page);await switchFloor(page, '地下1階');
  /** OSの透過表示チェックを読む。@param なし @returns チェック状態 */
  async function checked():Promise<boolean>{return application.evaluate(/** OS表示メニューの状態を取得する。@param electron Electron API @returns チェック状態 */({Menu})=>Menu.getApplicationMenu()?.getMenuItemById('adjacent-walls')?.checked??false);}
  /** 階層切替後に透過表示メニューが有効になったか読む。@param なし @returns 有効か */
@@ -26,7 +27,7 @@ async function nativeViewMenu():Promise<void>{
  async function pixel(x:number,y:number):Promise<number[]>{const at=await canvasPoint(page,{x,y});return page.locator('#map-canvas').evaluate(/** 画面座標で採色する。@param canvas キャンバス @param at CSS座標 @returns RGBA */(canvas,at)=>{const c=canvas as HTMLCanvasElement,ratio=c.width/c.getBoundingClientRect().width;return [...c.getContext('2d')!.getImageData(Math.round(at.x*ratio),Math.round(at.y*ratio),1,1).data];},at);}
  /** 微小な描画差だけを許容する。@param actual 現在色 @param expected 元の色 @returns なし */
  function samePixel(actual:number[],expected:number[]):void{for(let i=0;i<4;i++)expect(Math.abs(actual[i]-expected[i])).toBeLessThanOrEqual(4);}
- await expect.poll(adjacentEnabled).toBe(true);await expect.poll(checked).toBe(true);const wallVisible=await pixel(11,10),fenceVisible=await pixel(11,14),boundaryVisible=await pixel(0,2);const visible=await picture();await application.evaluate(invokeMenu,'adjacent-walls');await expect.poll(checked).toBe(false);await expect.poll(picture).not.toBe(visible);expect(await pixel(11,10)).not.toEqual(wallVisible);samePixel(await pixel(11,14),fenceVisible);samePixel(await pixel(0,2),boundaryVisible);const hidden=await picture();await page.getByRole('button',{name:'1階',exact:true}).click();await page.getByRole('button',{name:'地下1階',exact:true}).click();await expect.poll(adjacentEnabled).toBe(true);await expect.poll(checked).toBe(false);await expect.poll(picture).toBe(hidden);await application.evaluate(invokeMenu,'adjacent-walls');await expect.poll(checked).toBe(true);await expect.poll(picture).toBe(visible);await application.evaluate(invokeMenu,'building-names');await expect.poll(/** 建物名表示チェックを読む。@param なし @returns チェック状態 */()=>application.evaluate(buildingMenuState)).toBe(true);
+ await expect.poll(adjacentEnabled).toBe(true);await expect.poll(checked).toBe(true);const wallVisible=await pixel(11,10),fenceVisible=await pixel(11,14),boundaryVisible=await pixel(0,2);const visible=await picture();await application.evaluate(invokeMenu,'adjacent-walls');await expect.poll(checked).toBe(false);await expect.poll(picture).not.toBe(visible);expect(await pixel(11,10)).not.toEqual(wallVisible);samePixel(await pixel(11,14),fenceVisible);samePixel(await pixel(0,2),boundaryVisible);const hidden=await picture();await switchFloor(page, '1階');await switchFloor(page, '地下1階');await expect.poll(adjacentEnabled).toBe(true);await expect.poll(checked).toBe(false);await expect.poll(picture).toBe(hidden);await application.evaluate(invokeMenu,'adjacent-walls');await expect.poll(checked).toBe(true);await expect.poll(picture).toBe(visible);await application.evaluate(invokeMenu,'building-names');await expect.poll(/** 建物名表示チェックを読む。@param なし @returns チェック状態 */()=>application.evaluate(buildingMenuState)).toBe(true);
  }finally{await application.evaluate(quitApp);await application.close();}
 }
 
@@ -70,7 +71,7 @@ async function nativeHelpWorkflow(): Promise<void> {
     await editor.mouse.move(600, 160);
     await expect(paletteToggle).toHaveCSS('background-color', 'rgb(53, 77, 61)');
     await editor.screenshot({ path: test.info().outputPath('world-palette.png'), animations: 'disabled' });
-    await editor.locator('.palette-editor').getByRole('button', { name: '閉じる', exact: true }).click();
+    await paletteToggle.click();
     await expect(paletteToggle).toBeFocused();
     const fixtureToggle = editor.getByRole('button', { name: '建具設定', exact: true });
     await fixtureToggle.click();
@@ -85,9 +86,11 @@ async function nativeHelpWorkflow(): Promise<void> {
     await editor.mouse.move(600, 160);
     await editor.screenshot({ path: test.info().outputPath('world-fixture.png'), animations: 'disabled' });
     await selectedFixture.press('Escape');
+    await expect(fixtureDialog).toBeVisible();
+    await fixtureToggle.click();
     await expect(fixtureDialog).toBeHidden();
     await editor.getByRole('button', { name: '地域', exact: true }).click(); await editor.getByLabel('ワールド表示キャンバス').click({ position: { x: 104, y: 104 } }); await editor.getByRole('dialog').getByLabel('地域名').fill('地域'); await editor.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click(); await editor.getByRole('button', { name: '地域を編集', exact: true }).click(); await expect(editor.locator('#map-canvas')).toBeVisible();
-    await editor.locator('#north').selectOption('right'); await expect(editor.locator('#map-name')).toContainText('•');
+    await selectChoice(editor.locator('#north'), 'right'); await expect(editor.locator('.region-modified')).toBeVisible();
     expect((await status()).labels).toContain('ヘルプ');
     const guideOpened = application.waitForEvent('window'); await application.evaluate(invokeMenu, 'help-guide'); const guide = await guideOpened;
     guide.on('request', recordRequest); await focusPage(application, guide);
@@ -132,7 +135,7 @@ async function nativeHelpWorkflow(): Promise<void> {
     expect(networkRequests).toEqual([]);
     await guide.close(); await licenses.close(); await focusPage(application, editor);
     await expect.poll(status).toMatchObject({ save: true, undo: true });
-    await expect(editor.locator('#north')).toHaveValue('right'); await expect(editor.locator('#map-name')).toContainText('•');
+    await expect(editor.locator('#north')).toHaveValue('right'); await expect(editor.locator('.region-modified')).toBeVisible();
     await application.evaluate(invokeMenu, 'undo'); await expect(editor.locator('#north')).toHaveValue('top');
   } finally { await application.evaluate(quitApp); await application.close(); }
 }
@@ -179,7 +182,7 @@ async function nativeWindowListWorkflow(): Promise<void> {
     await expect.poll(/** 最小化からの復元とフォーカスを調べる。@param なし @returns 対象が前面か */ async () => target.evaluate(/** OS状態を読む。@param window ウィンドウ @returns 復元済みでフォーカス中か */ (window) => !window.isMinimized() && window.isFocused())).toBe(true);
     expect((await application.evaluate(documentWindowMenu)).filter(/** チェック対象を残す。@param entry 項目 @returns チェックされているか */ (entry) => entry.checked)).toEqual([{ ...item, checked: true }]);
     await viewers[1].close(); await expect.poll(labels).toEqual(['別名', '同名（閲覧）']);
-    expect(await target.evaluate(/** OSタイトルを取得する。@param window ウィンドウ @returns タイトル */ (window) => window.getTitle())).toBe('同名（閲覧）');
+    expect(await target.evaluate(/** OSタイトルを取得する。@param window ウィンドウ @returns タイトル */ (window) => window.getTitle())).toBe('StoryMapEditor - 同名 (閲覧)');
     const opened = application.waitForEvent('window'); await application.evaluate(invokeMenu, 'help-guide'); const guide = await opened;
     await expect(guide.getByRole('heading', { name: '操作ガイド', exact: true })).toBeVisible(); await expect.poll(labels).toEqual(['別名', '同名（閲覧）']);
     await application.evaluate(invokeMenu, (await application.evaluate(documentWindowMenu))[0].id); await expect(editor.locator('.world-name')).toContainText('別名');

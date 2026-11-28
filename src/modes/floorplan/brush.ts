@@ -62,7 +62,7 @@ export function fillFloorplanBrush(view: BrushContext, at: Cell, preset?: CellKe
     else if (view.tool === 'walkable') source = new Set(plan.walkable);
     else if (view.tool === 'name-brush') { if (view.editingLabel && !view.nameCells.size) for (const label of plan.labels ?? []) if (label.id === view.editingLabel) view.nameCells = new Set(label.cells); source = view.nameCells; }
     const cells = preset ?? (view.tool === 'walkable' ? detectRoom(plan, at, false)?.cells ?? enclosedFill(at, plan.cols * plan.division, plan.rows * plan.division, fillBoundary(view.tool, plan, source)) : !source && (view.tool.startsWith('floor-') || isEnvironmentTool(view.tool)) ? floorplanFill(plan, at, view.tool) : enclosedFill(at, plan.cols * plan.division, plan.rows * plan.division, fillBoundary(view.tool, plan, source)));
-    if (!cells) throw new Error('壁・塀や塗りの境界で閉じた範囲の内側をクリックしてください。'); if (!cells.length) return;
+    if (!cells) throw new Error('選択位置に閉じた範囲がありません。'); if (!cells.length) return;
     if (object || station) {
       const item = object ?? station!, origin = position(item.origin, plan.division), gridOrigin = object ? { x: Math.floor(origin.x), y: Math.floor(origin.y) } : origin, candidate = { ...item, cells: filledShape(item.cells, gridOrigin, cells) };
       const issue = object ? view.objectPlacementIssue(plan, candidate as PlanObject) ?? (objectOverlapsWall(plan, candidate as PlanObject) ? '壁・塀と重なるため配置できません。' : null) : placementError(landscape(plan), candidate as Facility); if (issue) throw new Error(issue);

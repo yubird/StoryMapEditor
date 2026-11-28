@@ -1,3 +1,5 @@
+import { mountDropdown } from '../../components/themed-dropdown.ts';
+import { themedSwitch } from '../../components/themed-switch.ts';
 import type { PlanFixture } from './model.ts';
 import { configureFixture, FIXTURE_MATERIALS, materialIds, type FixtureMaterialId } from './materials.ts';
 
@@ -9,13 +11,12 @@ export function fixtureInspector(parent: HTMLElement, fixture: PlanFixture, chan
     for (const [id,name,disabled] of options) { const option = new Option(name,id); option.disabled = !!disabled; input.add(option); } input.value = value;
     /** 選択値を反映する。@param なし @returns なし */
     function update(): void { apply(input.value); }
-    input.addEventListener('change', update); label.append(input); parent.append(label);
+    input.addEventListener('change', update); label.append(input); parent.append(label); mountDropdown(input, title);
   }
   const materials: Array<[string,string]> = []; for (const id of materialIds(fixture.kind)) materials.push([id,FIXTURE_MATERIALS[id].name]);
   /** 戸の種類または窓の処理を変える。@param value 設定ID @returns なし */
   function material(value: string): void { change(configureFixture(fixture, value as FixtureMaterialId)); }
   select(fixture.kind === 'door' ? '戸の種類' : '開口部の処理', fixture.materialId, materials, material);
-  const description = document.createElement('p'); description.className = 'hint'; description.textContent = FIXTURE_MATERIALS[fixture.materialId].description; parent.append(description);
   if (fixture.kind === 'door' && fixture.materialId === 'shoji-door') {
     /** 腰板の高さを変える。@param value 高さcm @returns なし */
     function waist(value: string): void { change({ ...fixture, waistHeightCm: Number(value) }); }
@@ -30,10 +31,9 @@ export function fixtureInspector(parent: HTMLElement, fixture: PlanFixture, chan
     const openings: Array<[string,string,boolean]> = []; for (const cm of [30,60,120]) openings.push([String(cm),`${cm}cm`,cm+fixture.sillHeightCm!>220]);
     select('床からの高さ（開口下端）',String(fixture.sillHeightCm),heights,sill);
     select('開口高さ',String(fixture.openingHeightCm),openings,opening);
-    const label=document.createElement('label'),checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.checked=fixture.shutters!;checkbox.setAttribute('aria-label','閉鎖用の板戸あり');
+    const control = themedSwitch('閉鎖用の板戸あり', fixture.shutters ?? false);
     /** 閉鎖用の板戸の有無を変える。@param なし @returns なし */
-    function shutters():void { change({...fixture,shutters:checkbox.checked}); }
-    checkbox.addEventListener('change',shutters);label.append(checkbox,'閉鎖用の板戸あり');parent.append(label);
-    const hint=document.createElement('p');hint.className='hint';hint.textContent=`窓上端：床から${fixture.sillHeightCm!+fixture.openingHeightCm!}cm（上限220cm）。板戸の開閉状態は管理しません。`;parent.append(hint);
+    function shutters():void { change({...fixture,shutters:control.checked}); }
+    control.addEventListener('change', shutters); parent.append(control);
   }
 }
