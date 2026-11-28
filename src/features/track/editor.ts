@@ -25,7 +25,7 @@ export class TrackEditor {
   /** クリック済みの区間をEnterで一括確定するために検証する。ポインタ追従中の仮線は含めない。@param surface 確定済みの編集面 @returns 作成中か、確定候補とエラー */
   confirm(surface: TrackSurface): { handled: boolean; candidates?: TrackSegment[]; issue?: string } {
     if (!this.start || this.resize) return { handled: false };
-    if (!this.pending.length) return { handled: true, issue: '終点をクリックしてからEnterで確定してください。' };
+    if (!this.pending.length) return { handled: true, issue: '軌道の終点がありません。' };
     const draft = this.draftSurface(surface);
     for (const candidate of this.pending) { const issue = trackSegmentError(draft, candidate); if (issue) return { handled: true, issue }; }
     return { handled: true, candidates: structuredClone(this.pending) };

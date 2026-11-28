@@ -1,3 +1,4 @@
+import { labelButton, pressButton, themedButton } from '../components/themed-button.ts';
 import { InputDialog } from '../components/dialog.ts';
 import { ToolTooltip } from '../components/tool-tooltip.ts';
 import paletteIcon from '../assets/tabler/palette.svg?raw';
@@ -22,7 +23,7 @@ export class ExtensionPanels {
   private readonly rail = document.createElement('div');
   private readonly host = document.createElement('aside');
   private readonly confirmation = new InputDialog();
-  private readonly buttons = new Map<PanelId, HTMLButtonElement>();
+  private readonly buttons = new Map<PanelId, ReturnType<typeof themedButton>>();
   private active: Session | null = null;
   private confirming = false;
 
@@ -30,14 +31,14 @@ export class ExtensionPanels {
   constructor(toggle: (id: PanelId) => void) {
     const tooltip = ToolTooltip.shared();
     this.host.id = 'extension-panel';
-    this.host.className = 'extension-panel';
+    this.host.className = 'extension-panel ui-surface ui-divider-strong';
     this.host.hidden = true;
     this.host.addEventListener('keydown', this.handlePanelKey.bind(this));
-    this.rail.className = 'extension-panel-rail';
+    this.rail.className = 'extension-panel-rail ui-surface-inset ui-divider';
     this.rail.setAttribute('role', 'group');
     this.rail.setAttribute('aria-label', '拡張パネル');
     for (const [id, name, icon, svg] of panels) {
-      const button = document.createElement('button');
+      const button = themedButton(name);
       button.type = 'button';
       button.className = 'icon-tool';
       button.dataset.panel = id;
@@ -45,8 +46,8 @@ export class ExtensionPanels {
       button.dataset.tooltip = name;
       button.innerHTML = svg;
       button.querySelector('svg')?.setAttribute('aria-hidden', 'true');
-      button.setAttribute('aria-label', name);
-      button.setAttribute('aria-pressed', 'false');
+      labelButton(button, name);
+      pressButton(button, false);
       button.setAttribute('aria-controls', this.host.id);
       button.addEventListener('click', toggle.bind(null, id));
       tooltip.attach(button);
@@ -80,11 +81,13 @@ export class ExtensionPanels {
     if (!session) return true;
     const view = session.view;
     if (this.confirming || !view || view.busy?.() || view.element instanceof HTMLDialogElement && !view.element.open) return false;
+    const restoreFocus = this.host.contains(document.activeElement);
     this.confirming = true;
     try {
       if (view.dirty() && !await this.confirmation.open('未確定の編集を破棄しますか？', [], 'この拡張パネルには未確定の編集があります。', undefined, '破棄')) return false;
       view.discard();
       await session.done;
+      if (restoreFocus && !this.active) this.buttons.get(session.id)!.focus();
       return true;
     } finally {
       this.confirming = false;
@@ -136,15 +139,11 @@ export class ExtensionPanels {
     return !view || !!view.busy?.() || view.element instanceof HTMLDialogElement && !view.element.open || view.dirty();
   }
 
-  /** パネル内のキーを図面へ渡さず、Escapeでパネル内の入力を取り消す。@param event キー入力 @returns なし */
+  /** パネル内のキーを図面に渡さず、Escapeによるパネルの閉鎖を防ぐ。@param event キー入力 @returns なし */
   private handlePanelKey(event: KeyboardEvent): void {
+    if ((event.target as Element).closest('wa-dropdown[open]')) return;
     event.stopPropagation();
-    if (event.key !== 'Escape' || event.defaultPrevented) return;
-    const dialog = this.host.querySelector('dialog[open]');
-    if (dialog) {
-      event.preventDefault();
-      dialog.dispatchEvent(new Event('cancel', { cancelable: true }));
-    }
+    if (event.key === 'Escape') event.preventDefault();
   }
 
   /** コンテンツを取り付け、編集の終了時に表示を戻す。@param session 表示するセッション @param start パネルの実行処理 @returns 完了 */
@@ -153,12 +152,12 @@ export class ExtensionPanels {
     try {
       await start(/** 編集画面の内容を埋め込む。@param view パネルの内容と操作 @returns なし */ view => {
         session.view = view;
-        this.host.setAttribute('aria-label', button.getAttribute('aria-label')!);
+        this.host.setAttribute('aria-label', button.dataset.label!);
         view.element.classList.add('embedded-panel');
         this.host.replaceChildren(view.element);
         this.host.scrollTop = 0;
         this.host.hidden = false;
-        button.setAttribute('aria-pressed', 'true');
+        pressButton(button, true);
       });
     } finally {
       this.active = null;
@@ -172,6 +171,6 @@ export class ExtensionPanels {
     if (this.host.contains(document.activeElement)) button.focus();
     this.host.replaceChildren();
     this.host.hidden = true;
-    button.setAttribute('aria-pressed', 'false');
+    pressButton(button, false);
   }
 }

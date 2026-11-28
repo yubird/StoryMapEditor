@@ -8,9 +8,9 @@ async function floorSelectionWorkflow({ page }: { page: Page }): Promise<void> {
   const before = (await saved(page)).facilities[0].floorplan!;
   await page.locator('#plan-tools').getByRole('button', { name: '選択', exact: true }).click(); await clickCell(page, 8, 8);
   await expect(page.locator('#selection-info')).toContainText('板張り');
-  await expect(page.locator('#selection-info')).toContainText('1㎡');
-  await expect(page.locator('#selection-info')).toContainText('江戸間');
-  await expect(page.locator('#selection-info')).toContainText('京間');
+  await expect(page.locator('#selection-details')).toContainText('1㎡');
+  await expect(page.locator('#selection-details')).toContainText('江戸間');
+  await expect(page.locator('#selection-details')).toContainText('京間');
   await page.keyboard.press('Delete');
   const removed = (await saved(page)).facilities[0].floorplan!;
   expect(removed.floors).toEqual({}); expect(removed.site).toEqual(before.site);
@@ -48,7 +48,7 @@ async function floorShapeWorkflow({ page }: { page: Page }): Promise<void> {
   await page.getByRole('button', { name: '板張り', exact: true }).click(); await clickCell(page, 8, 8);
   await page.getByRole('button', { name: '畳', exact: true }).click(); await clickCell(page, 16, 8);
   await page.locator('#plan-tools').getByRole('button', { name: '選択', exact: true }).click(); await clickCell(page, 8, 8);
-  await page.getByRole('button', { name: 'ブラシで形状を変更', exact: true }).click();
+  await page.getByRole('button', { name: '形状を変更', exact: true }).click();
   await expect(page.locator('[data-plan-tool="floor-wood"]')).toHaveClass(/active/);
   await clickCell(page, 12, 8);
   let plan = (await saved(page)).facilities[0].floorplan!;
@@ -59,7 +59,7 @@ async function floorShapeWorkflow({ page }: { page: Page }): Promise<void> {
   await clickCell(page, 16, 8, true); expect((await saved(page)).facilities[0].floorplan!.floors['16,8']).toBe('tatami');
   await page.getByRole('button', { name: '戻す', exact: true }).click();
   expect((await saved(page)).facilities[0].floorplan!.floors['12,8']).toBe('wood');
-  await page.getByRole('button', { name: '形状編集を終了', exact: true }).click(); await expect(page.locator('#selection-info')).toContainText('床材');
+  await page.getByRole('button', { name: '形状編集を終了', exact: true }).click(); await expect(page.locator('#selection-info')).toHaveText('板張り');
 }
 
 test('床材の形状ブラシで追加・Shiftで選択サイズを消去・他の床材は保持', floorShapeWorkflow);

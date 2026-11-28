@@ -1,3 +1,13 @@
+import { drawInitialPlacement, initialNameCells, nameFacilityPlacement, placedGuide } from '../features/placed-assets/initial-placement.ts';
+import { applyNameRangeCells, editNameRange } from '../features/labels/editor.ts';
+import { bindZoomInput, displayZoom, isThemedTextInput, type WaNumberInput } from '../components/themed-input.ts';
+import { mountDropdown, syncDropdown } from '../components/themed-dropdown.ts';
+import { themedButton } from '../components/themed-button.ts';
+import { themedSwitch } from '../components/themed-switch.ts';
+import type WaSwitch from '@awesome.me/webawesome/dist/components/switch/switch.js';
+import { documentTitle } from '../components/document-title.ts';
+import { inspectorDetail, inspectorSelection, inspectorSize } from '../components/inspector-details.ts';
+import { levelBreadcrumb } from '../modes/floorplan/level-breadcrumb.ts';
 import { EditorDocumentSession } from './document-session.ts';
 import { RegionPointerEditing } from '../modes/region/pointer-editing.ts';
 import { PlacementClipboard } from './placement-clipboard.ts';
@@ -9,12 +19,13 @@ import { ProjectFiles } from './project-files.ts';
 import { exportEditorPNG } from '../features/export/editor-png.ts';
 import { EditorFeedback } from './editor-feedback.ts';
 import { element } from '../utils/element.ts';
-import { groupTools } from '../components/tool-groups.ts';
+import { canUsePaletteTool, mountToolPalette, updateToolPalette, type ToolPaletteContext } from '../components/tool-groups.ts';
 import { CommentList, reorderCommentList, type CommentListAction, type CommentListState } from '../features/comments/list.ts';
 import { commentDialog } from '../features/comments/dialog.ts';
 import { scenarioDialog } from '../features/comments/scenario-dialog.ts';
 import { applyComment, commentPreviewElement, scenarioPath, trimScenarioItems, retainCommentOrder } from '../features/comments/editing.ts';
 import { pruneUnusedScenarioItems, type WorkComment } from '../features/comments/model.ts';
+import { drawCommentMarker, hitCommentMarker } from '../features/comments/marker.ts';
 import { cleanTrackConnections, connectTracks, syncStationConnections } from '../features/track/geometry.ts';
 import { PackageValidation, type ValidationState } from '../features/persistence/package-validation.ts';
 import { normalizeFurnitureNames } from '../features/placed-assets/name-history.ts';
@@ -30,10 +41,10 @@ import { MIN_FONT_SIZE } from '../features/labels/defaults.ts';
 import { editSnapshot } from '../features/history/edit-snapshot.ts';
 import { importPaletteSet } from '../features/palette/file.ts';
 import { savedPaletteReferences } from '../features/palette/saved-references.ts';
-import { PaletteEditor } from '../features/palette/editor.ts';
+import { PaletteEditor, type PaletteEditResult } from '../features/palette/editor.ts';
 import { FixturePresetEditor } from '../features/fixture-presets/editor.ts';
 import type { PresetCollection } from '../features/fixture-presets/model.ts';
-import { enclosedFill, fillBoundary, filledShape, blankFillBoundary } from '../features/brush/fill.ts';
+import { enclosedFill, fillBoundary, blankFillBoundary } from '../features/brush/fill.ts';
 import { renderPalette } from '../features/palette/panel.ts';
 import { applyPalette, replacePalette, paletteField, syncPaletteColors, type ColoredItem } from '../features/palette/palette.ts';
 import { BrushLineTool, type LineBrushContext } from '../features/brush/line-tool.ts';
@@ -54,15 +65,15 @@ import { renderRegionInspector } from '../modes/region/inspector.ts';
 import { InputDialog } from '../components/dialog.ts';
 import { PAINTS, type Cell, type CellKey, type Edge, type DirectionMarker, type Facility, type MapDocument, type NameRange, type Tool } from '../models/map.ts';
 import { bounds, key, point, position } from '../utils/grid.ts';
-import { addFacility, connectedPaint, createDocument, facilityCells, recenterFacility } from '../features/map/document.ts';
+import { initialFacility, connectedPaint, createDocument, facilityCells, recenterFacility } from '../features/map/document.ts';
 import type { PaletteReferenceChange } from '../features/palette/history-references.ts';
 import type { HistoryDirection, WorkPosition } from '../features/history/work-history.ts';
 import { History } from '../features/history/history.ts';
 import { reuseMapRendering } from '../features/canvas/render.ts';
 import { PackageStore } from '../features/persistence/package-store.ts';
 import { loadPackageFloorplan, unloadPackageFloorplan } from '../features/persistence/package-file.ts';
-import { addEntrance } from '../features/placed-assets/entrances.ts';
-import { placementError } from '../features/brush/tracks.ts';
+import { paintTerrain } from '../features/brush/stairs.ts';
+import { createPlacementCheck } from '../features/brush/tracks.ts';
 import { NORTH_DIRECTIONS } from '../features/map/orientation.ts';
 
 type Selection = RegionSelection;
@@ -74,7 +85,7 @@ export class Editor {
   private commentList = new CommentList(this.commentListState.bind(this), this.commentListAction.bind(this));
   private commentTool = false;
   private selectedComment: string | null = null;
-  private commentDrag: { before: MapDocument; id: string } | null = null;
+  private commentDrag: { before: MapDocument; id: string; offset: Cell } | null = null;
   private route = new RegionRoute();
   private feedback = new EditorFeedback(this.syncCommandState.bind(this));
   private modeBaseline: string | null = null;
@@ -86,25 +97,33 @@ export class Editor {
   private extent = element('#extent');
   private context = this.canvas.getContext('2d')!;
   private dialog = new InputDialog();
+  private readonly renameDialog = new InputDialog(true);
   private paletteEditor = new PaletteEditor();
   private fixturePresetEditor = new FixturePresetEditor();
   private history = new History();
-  private floorplan = new FloorplanEditor({ document: this.document.bind(this), replace: this.replace.bind(this), commit: this.commit.bind(this), refresh: this.refreshFloorplan.bind(this), notify: this.message.bind(this), dialog: this.dialog, scale: this.scale.bind(this), fixturePresets: this.currentFixturePresets.bind(this), readOnly: this.isReadOnly.bind(this) });
+  private floorplan = new FloorplanEditor({ document: this.document.bind(this), replace: this.replace.bind(this), commit: this.commit.bind(this), refresh: this.refreshFloorplan.bind(this), notify: this.message.bind(this), clearStatus: this.feedback.clearStatus.bind(this.feedback), dialog: this.dialog, scale: this.scale.bind(this), fixturePresets: this.currentFixturePresets.bind(this), readOnly: this.isReadOnly.bind(this) });
   private regionHost = this.createRegionHost();
   private region = new RegionEditor(this.regionHost);
-  private lineBrush = new BrushLineTool(this.canvas, this.lineBrushContext.bind(this), this.lineBrushEligible.bind(this), this.render.bind(this));
+  private lineBrush = new BrushLineTool(this.canvas, this.lineBrushContext.bind(this), this.lineBrushEligible.bind(this), this.render.bind(this), this.feedback.clearStatus.bind(this.feedback));
   private clipboard = this.createClipboard();
   private regionPointer = this.createRegionPointer();
   private measuring = false;
   private measurement: { start: Cell; end: Cell; dragging: boolean; view: string } | null = null;
   private rails = this.createRailTools();
   private workHistory = this.createWorkHistory();
-  private tool: Tool = 'select';
+  private currentTool: Tool = 'select';
+  /** 地域の操作ツールを取得する。@param なし @returns 現在のツール */
+  private get tool(): Tool { return this.currentTool; }
+  /** 地域の操作ツールを切り替える。@param value 次のツール @returns なし */
+  private set tool(value: Tool) {
+    if (this.currentTool === value) return;
+    this.currentTool = value;
+    this.feedback.clearStatus();
+  }
   private brushSize = 4;
   private selection: Selection = null;
   private nameCells = new Set<CellKey>();
-  private editingLabel: string | null = null;
-  private editingFacility: string | null = null;
+  private placementPointer: MouseEvent | null = null;
   private zoom = 1;
   private renderFrame: number | null = null;
   private renderedViewport = '';
@@ -119,10 +138,10 @@ export class Editor {
   /** 確認に必要な閲覧操作だけを残して編集部品を無効にする。@param なし @returns なし */
   private lockReviewControls():void{
     const reviewing=!!this.floorplan.buildingReview,palette=element('#plan-tools');palette.inert=reviewing;palette.classList.toggle('building-review-locked',reviewing);if(reviewing)palette.setAttribute('aria-disabled','true');else palette.removeAttribute('aria-disabled');
-    element('.inspector').classList.toggle('building-review-active',reviewing);element('#selection-info').previousElementSibling!.textContent=reviewing?'建物確認モード':'選択中';
+    element('.inspector').classList.toggle('building-review-active',reviewing);element('#selection-heading').textContent=reviewing?'建物確認モード':'選択中';
     if(!reviewing)return;
-    for(const control of document.querySelectorAll<HTMLButtonElement|HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement>('button, #plan-tools input, #plan-tools select, #plan-tools textarea')){
-      if(control.closest('dialog'))continue;const action=control.dataset.action;
+    for(const control of document.querySelectorAll<HTMLButtonElement|HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement>('button, wa-button, #plan-tools input, #plan-tools select, #plan-tools textarea')){
+      if(control.closest('dialog, [data-tool-palette]') || control.matches('.level-breadcrumb [slot=trigger]'))continue;const action=control.dataset.action;
       if(action&&(action.startsWith('plan-level-')||['plan-building-review-confirm','plan-building-review-cancel','zoom-in','zoom-out','zoom-fit'].includes(action)))continue;
       this.reviewDisabledControls.set(control,control.disabled);control.disabled=true;
     }
@@ -149,25 +168,25 @@ export class Editor {
     document.addEventListener('click', this.click.bind(this)); document.addEventListener('keydown', this.keyboard.bind(this));
     this.canvas.addEventListener('pointerdown', this.down.bind(this)); this.canvas.addEventListener('pointermove', this.move.bind(this));
     this.canvas.addEventListener('pointerleave', this.regionPointer.hideDirectionTooltip.bind(this.regionPointer));this.canvas.addEventListener('pointerleave',this.clipboard.hidePasteGuide.bind(this.clipboard));
+    this.canvas.addEventListener('pointerleave', this.clearPlacementGuide.bind(this));
     this.canvas.addEventListener('pointerup', this.up.bind(this)); this.canvas.addEventListener('pointercancel', this.cancelGesture.bind(this));
     this.stage.addEventListener('wheel', this.wheel.bind(this), { passive: false });
     element('#erase-targets').addEventListener('change', this.eraseChange.bind(this));
     document.body.classList.toggle('read-only',this.session.readOnly); document.body.classList.toggle('standalone-viewer',this.session.standaloneViewer);
-    if(this.session.readOnly){document.body.style.setProperty('--viewer-ruler-size',`${CANVAS_METRICS.rulerPx}px`);document.title='StoryMapEditor — 閲覧専用';element('#empty-map h2').textContent='閲覧する作品を開く';element('#empty-map p').textContent='作品データを開いてください。';}
-    for (const id of ['map-tools', 'plan-tools']) { const button = document.createElement('button'); button.type = 'button'; button.className = 'tool'; button.dataset.action = 'comment-tool'; button.textContent = 'コメント'; element(`#${id}`).append(button); }
-    groupTools(element('#map-tools'), 'map'); groupTools(element('#plan-tools'), 'plan'); decorateTools(); this.floorplan.setupTools();
+    if(this.session.readOnly){document.body.style.setProperty('--viewer-ruler-size',`${CANVAS_METRICS.rulerPx}px`);document.title=documentTitle();element('#empty-map h2').textContent='閲覧する作品を開く';element('#empty-map p').textContent='作品データを開いてください。';}
+    mountToolPalette(element('#map-tools'), 'region');
+    mountToolPalette(element('#plan-tools'), 'floorplan');
+    decorateTools(); this.lineBrush.registerMenuTriggers(element('.workspace')); this.floorplan.setupTools();
     window.addEventListener('render-cache-ready', this.requestRender.bind(this));
     this.canvas.addEventListener('contextmenu', this.contextMenu.bind(this)); this.stage.addEventListener('scroll', this.viewportChanged.bind(this));
     this.canvas.addEventListener('dragover', this.dragOver.bind(this)); this.canvas.addEventListener('drop', this.drop.bind(this));
-    element('#facility-palette').addEventListener('dragstart', this.dragStart.bind(this));
-    element('#station-palette').addEventListener('dragstart', this.dragStart.bind(this));
-    element('#plan-furniture-palette').addEventListener('dragstart', this.dragStart.bind(this));
-    element('#plan-landscape-palette').addEventListener('dragstart', this.dragStart.bind(this));
-    element('#plan-station-palette').addEventListener('dragstart', this.dragStart.bind(this));
-    element('#selection-actions').addEventListener('change', this.directionDisplayChange.bind(this));
+    for (const button of document.querySelectorAll<HTMLElement>('.workspace [data-palette-tool][draggable=true]')) button.addEventListener('dragstart', this.dragStart.bind(this));
     element('#brush-size').addEventListener('input', this.brushSizeChange.bind(this));
+    mountDropdown(element('#north'), '北の向き');
+    mountDropdown(element('#stairs-direction'), '段差の向き');
     element('#north').addEventListener('change', this.northChange.bind(this));
     element('#map-name').addEventListener('contextmenu', this.breadcrumbMenu.bind(this));
+    bindZoomInput(element('#zoom'), this.zoomInputChanged.bind(this));
     element('#file').addEventListener('change', this.files.loadSelection.bind(this.files)); new ResizeObserver(this.viewportChanged.bind(this)).observe(this.stage);
     window.addEventListener('beforeunload', this.beforeUnload.bind(this));
     window.desktop?.onAction(this.menuAction.bind(this));
@@ -203,7 +222,7 @@ export class Editor {
   }
   private async selectPaletteColor(): Promise<void> {
     const scope = this.floorplan.plan() ? 'floorplan' : 'map', targets = this.paletteTargets(); if (!targets.length) return;
-    const values = await this.dialog.open('パレットから色を選択', [paletteField(this.doc, scope, this.paletteTarget()?.paletteId)]); if (!values) return;
+    const values = await this.dialog.open('色を選択', [{ ...paletteField(this.doc, scope, this.paletteTarget()?.paletteId), label: '' }]); if (!values) return;
     const before = structuredClone(this.doc); for (const target of targets) applyPalette(this.doc, scope, target, values.paletteId); this.commit(before);
   }
   /** 編集メニューや履歴から同じパレット一覧を開く。@param なし @returns 操作完了 */
@@ -217,10 +236,14 @@ export class Editor {
     }
     const scope = this.floorplan.plan() ? 'floorplan' : 'map';
     const world = this.session.workRegion && this.session.worldEditor ? { entries: this.session.worldEditor.worldPalette(), sharedUsages: this.sharedPaletteUsages.bind(this) } : undefined;
-    const result = await this.paletteEditor.open(this.doc.palettes, scope, this.session.workRegion ? 40 : 20, world, this.session.readOnly, mount); if (!result) return;
+    await this.paletteEditor.open(this.doc.palettes, scope, this.session.workRegion ? 40 : 20, world, this.session.readOnly, mount, this.applyPalettePanel.bind(this, scope));
+  }
+
+  /** パレットの変更を反映し、必要な保存の結果を返す。@param scope 編集モード @param result 入力内容 @returns 反映できたか */
+  private async applyPalettePanel(scope: 'map' | 'floorplan', result: PaletteEditResult): Promise<boolean> {
     const removed = !!this.session.workRegion && (['map', 'floorplan'] as const).some(/** 削除色を調べる。@param kind パレット区分 @returns 削除があるか */ kind => this.doc.palettes[kind].some(/** 元の色を調べる。@param color 元の色 @returns 削除されたか */ color => !result.palettes[kind].some(/** IDを比較する。@param item 新しい色 @returns 一致するか */ item => item.id === color.id)));
     if (removed && !this.session.worldEditor?.usesDrafts()) {
-      if (!await this.dialog.open('色の削除を保存', [], '作品全体を保存し、現在のUndo／Redo履歴を消去します。保存後は色の削除を取り消せません。', undefined, '保存する')) return;
+      if (!await this.dialog.open('色の削除を保存', [], '作品全体を保存し、現在のUndo／Redo履歴を消去します。保存後は色の削除を取り消せません。', undefined, '保存する')) return false;
       const before = this.doc, candidate = structuredClone(this.doc), wasDirty = this.dirty;
       if (result.imported) importPaletteSet(candidate, result.palettes, 40); else replacePalette(candidate, scope, result.palettes[scope], 40);
       this.doc = candidate;
@@ -228,7 +251,7 @@ export class Editor {
       try { saved = await this.session.save(); }
       finally { if (!saved) { this.doc = before; this.dirty = wasDirty; this.update(); } }
       if (saved) { this.history.clear(); this.update(); }
-      return;
+      return saved;
     }
     const before = structuredClone(this.doc);
     let paletteReferences: PaletteReferenceChange[] | undefined;
@@ -241,6 +264,7 @@ export class Editor {
     if (result.imported) importPaletteSet(this.doc, result.palettes, this.session.workRegion ? 40 : 20);
     else replacePalette(this.doc, scope, result.palettes[scope], this.session.workRegion ? 40 : 20);
     this.commit(before, false, paletteReferences);
+    return true;
   }
   /** 作品全体の指定色の使用箇所を取得する。@param scope パレット区分 @param id 色ID @returns 地域・施設と要素の名称 */
   private async sharedPaletteUsages(scope: 'map' | 'floorplan', id: string): Promise<string[]> {
@@ -262,23 +286,18 @@ export class Editor {
   private fillBrush(at: Cell, preset?: CellKey[]): void {
     if (this.floorplan.plan()) { this.floorplan.fillBrush(at, preset); return; }
     try {
-      const object = this.editingFacility ? this.selected() as Facility : undefined;
-      if (this.tool === 'name-brush' && this.editingLabel && !this.nameCells.size) for (const label of this.doc.labels) if (label.id === this.editingLabel) this.nameCells = new Set(label.cells);
-      const source = object ? new Set(facilityCells(object, this.doc.division)) : this.tool === 'name-brush' ? new Set(this.nameCells) : undefined;
+      const source = this.tool === 'name-brush' ? this.nameCells : undefined;
       let boundary = fillBoundary(this.tool, this.doc, source);
-      if (!preset && !object && (this.tool === 'name-brush' || isEnvironmentTool(this.tool)) && !this.doc.paint[key(at.x, at.y)] && !this.doc.tracks[key(at.x, at.y)]) {
+      if (!preset && (this.tool === 'name-brush' || isEnvironmentTool(this.tool)) && !this.doc.paint[key(at.x, at.y)] && !this.doc.tracks[key(at.x, at.y)]) {
         const occupied = new Set(source);
         for (const facility of this.doc.facilities) for (const value of facilityCells(facility, this.doc.division)) occupied.add(value);
         for (const label of this.doc.labels) for (const value of label.cells) occupied.add(value);
         boundary = blankFillBoundary(this.doc, occupied);
       }
       const cells = preset ?? enclosedFill(at, this.doc.cols * this.doc.division, this.doc.rows * this.doc.division, boundary);
-      if (!cells) { this.message('ブラシや施設・名称範囲で閉じた範囲の内側をクリックしてください。', true); return; } if (!cells.length) return;
+      if (!cells) { this.message('選択位置に閉じた範囲がありません。', true); return; } if (!cells.length) return;
       const before = structuredClone(this.doc);
-      if (object) {
-        const candidate = { ...object, cells: filledShape(object.cells, position(object.origin, this.doc.division), cells) }, issue = placementError(this.doc, candidate); if (issue) throw new Error(issue);
-        object.cells = candidate.cells; recenterFacility(object, this.doc.division);
-      } else if (this.tool === 'name-brush') { updateNameRangeCells(this.nameCells, cells, false); if (this.editingLabel) this.regionPointer.finishNameEdit(); }
+      if (this.tool === 'name-brush') updateNameRangeCells(this.nameCells, cells, false);
       else if (isEnvironmentTool(this.tool)) for (const value of cells) paintEnvironment(this.doc, value, this.tool);
       if (JSON.stringify(before) !== JSON.stringify(this.doc)) this.commit(before); else this.update();
     } catch (error) { this.message((error as Error).message, true); }
@@ -294,25 +313,25 @@ export class Editor {
   /** ブラシ系のパレットボタンか判定する。@param button ボタン @returns 長押しの対象か */
   private lineBrushEligible(button: HTMLButtonElement): boolean {
     const tool = button.dataset.planTool ?? button.dataset.tool;
-    return !!tool && (this.supportsLineBrush(tool) || tool === 'select' && !!(this.editingFacility || this.floorplan.editingObject || this.floorplan.editingStation));
+    return !!tool && this.supportsLineBrush(tool) && !this.lineBrush.editingShape;
   }
   /** 直線ブラシの対象とキャンバス表示情報を返す。@param なし @returns ブラシ情報、対象外ならnull */
   private lineBrushContext(): LineBrushContext | null {
     if (this.session.worldActive || !this.created || this.session.readOnly || this.measuring || this.commentTool || this.clipboard.pastePending || !!this.floorplan.buildingReview || document.querySelector('dialog[open]:not(.embedded-panel)')) return null;
     const plan = this.floorplan.plan(), view = plan ?? this.doc, tool = plan ? this.floorplan.tool : this.tool;
-    const shape = plan ? this.floorplan.editingObject ?? this.floorplan.editingStation ?? (this.floorplan.editingFloor ? 'floor' : null) : this.editingFacility;
-    if (!shape && !this.supportsLineBrush(tool)) return null;
+    const floorShape = !!plan && !!this.floorplan.editingFloor;
+    if (!floorShape && !this.lineBrush.editingShape && !this.supportsLineBrush(tool)) return null;
     const aligned = tool === 'stairs' || tool === 'stairs-erase';
-    const supportsCellSets = shape || Object.hasOwn(PAINTS, tool) || ['track', 'track-double', 'site', 'walkable', 'name-brush'].includes(tool) || tool.startsWith('floor-') && tool !== 'floor-erase';
-    return { key: `${plan ? plan.id : 'map'}:${shape ? `shape:${shape}` : tool}`, size: aligned ? view.division : plan ? this.floorplan.brushSize : this.brushSize, cols: view.cols * view.division, rows: view.rows * view.division, step: gridPixels(this.scale(), view.division), ox: CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollLeft, oy: CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollTop, color: tool === 'erase' || tool.endsWith('-erase') || tool === 'fill' ? '#cf4e4e' : PAINTS[tool as keyof typeof PAINTS]?.color ?? '#479663', aligned, apply: supportsCellSets ? this.applyPen.bind(this) : undefined, fill: supportsCellSets ? this.fillBrush.bind(this) : undefined };
+    const supportsCellSets = floorShape || Object.hasOwn(PAINTS, tool) || ['track', 'track-double', 'site', 'walkable', 'name-brush'].includes(tool) || tool.startsWith('floor-') && tool !== 'floor-erase';
+    const rectangle = !floorShape && (Object.hasOwn(PAINTS, tool) || ['site', 'walkable'].includes(tool) || tool.startsWith('floor-') && tool !== 'floor-erase');
+    return { rectangle, rectangleIssue: plan ? this.floorplan.rectangleIssue.bind(this.floorplan) : undefined, label: element('#active-tool-name'), key: `${plan ? plan.id : 'map'}:${floorShape ? 'shape:floor' : tool}`, size: aligned ? view.division : plan ? this.floorplan.brushSize : this.brushSize, cols: view.cols * view.division, rows: view.rows * view.division, step: gridPixels(this.scale(), view.division), ox: CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollLeft, oy: CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollTop, color: tool === 'erase' || tool.endsWith('-erase') || tool === 'fill' ? '#cf4e4e' : PAINTS[tool as keyof typeof PAINTS]?.color ?? '#479663', aligned, apply: supportsCellSets ? this.applyPen.bind(this) : undefined, fill: supportsCellSets ? this.fillBrush.bind(this) : undefined };
   }
   /** メニューとキー操作を共通の編集処理へ渡す。@param action 操作名 @returns なし */
   private menuAction(action: EditorCommand): void {
     if (this.workHistory.applyingWorkHistory || this.feedback.saving) return;
-    const focused = document.activeElement;
     if ((action === 'copy' || action === 'paste') && this.textFocused()) { document.execCommand(action); return; }
     if (action === 'select-all' && this.textFocused()) { document.execCommand('selectAll'); return; }
-    if ((action === 'undo' || action === 'redo') && (focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement)) { document.execCommand(action); return; }
+    if ((action === 'undo' || action === 'redo') && this.textFocused()) { document.execCommand(action); return; }
     if (action === 'open' || action === 'open-readonly') { if (document.querySelector('dialog[open]:not(.embedded-panel)')) return; if (window.desktop) void this.files.openNative(action).catch(this.saveError.bind(this)); else void this.runCommand(action).catch(this.saveError.bind(this)); return; }
     if (this.session.worldActive && action !== 'reload') { void this.session.worldEditor?.command(action); return; }
     if (!document.querySelector('dialog[open]:not(.embedded-panel)')) void this.runCommand(action).catch(this.saveError.bind(this));
@@ -324,6 +343,7 @@ export class Editor {
 
   /** 現在の編集位置に関係なく履歴操作が可能か調べる。@param direction 操作方向 @returns 操作できるならtrue */
   private canReplay(direction: HistoryDirection): boolean {
+    if (this.lineBrush.editingShape) return this.lineBrush.canReplayShape(direction);
     const history = this.session.worldEditor?.workHistory;
     return history ? !!history.peek(direction) : direction === 'undo' ? this.history.canUndo() : this.history.canRedo();
   }
@@ -373,7 +393,7 @@ export class Editor {
       saveError: this.saveError.bind(this), editColorPalette: this.editColorPalette.bind(this), refreshPanel: this.refreshPanel.bind(this),
       /** 履歴適用前の選択と範囲編集を解除する。@param なし @returns なし */
       clearEditingSelection() {
-        editor.selection = null; editor.editingLabel = null; editor.editingFacility = null; editor.nameCells.clear();
+        editor.selection = null; editor.nameCells.clear();
         editor.floorplan.selection = null; editor.floorplan.nameCells.clear();
       },
       /** 間取りがなくなった施設を選択する。@param id 施設ID @returns なし */
@@ -386,15 +406,15 @@ export class Editor {
   /** 文字編集のフォーカスか判定する。@param なし @returns 文字の選択・編集を優先するか */
   private textFocused(): boolean {
     const focused = document.activeElement;
-    return focused instanceof HTMLTextAreaElement || focused instanceof HTMLElement && focused.isContentEditable || focused instanceof HTMLInputElement && !['range', 'checkbox', 'radio', 'file', 'button', 'submit', 'reset', 'color'].includes(focused.type);
+    return isThemedTextInput(focused) || focused instanceof HTMLTextAreaElement || focused instanceof HTMLElement && focused.isContentEditable || focused instanceof HTMLInputElement && !['range', 'checkbox', 'radio', 'file', 'button', 'submit', 'reset', 'color'].includes(focused.type);
   }
   /** 履歴と入力欄のフォーカスに合わせてMacメニューを更新する。@param なし @returns なし */
   private syncCommandState(): void {
     if (this.session.worldActive) { this.session.worldEditor?.syncCommands(); return; }
     const text = this.textFocused(), reviewing=!!this.floorplan.buildingReview, focused=document.activeElement;
-    const cut = text && (!(focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement) || !focused.readOnly && !focused.disabled);
+    const cut = text && (!isThemedTextInput(focused) || !focused.readonly && !focused.disabled) && (!(focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement) || !focused.readOnly && !focused.disabled);
     const reload = element<HTMLButtonElement>('.header-actions [data-action=reload]'); reload.hidden = !this.session.readOnly; reload.disabled = !this.session.readOnly || !this.created || !this.session.hasProjectFile || this.feedback.loading || this.feedback.saving || this.switchingMode || this.files.choosing;
-    document.title = `${this.created ? this.doc.name : 'マップ未作成'}${this.session.readOnly ? '（閲覧）' : ''} — StoryMapEditor`;
+    document.title = documentTitle(this.created ? this.floorplan.facility()?.name ?? this.doc.name : undefined, this.session.readOnly);
     window.desktop?.setCommandState({ created: this.created&&!reviewing, undo: !reviewing&&(text || this.created && this.canReplay('undo')), redo: !reviewing&&(text || this.created && this.canReplay('redo')), rename: !reviewing&&this.created && !this.floorplan.plan(), selectAll: !reviewing&&(this.created || text), copy: !reviewing&&(text || !!this.clipboard.copyTarget()), paste: !reviewing&&(text || this.clipboard.canPaste()), textEditing: !reviewing&&text, cut:!reviewing&&cut, adjacentWalls:this.floorplan.showAdjacentWalls,floorplanActive:!!this.floorplan.plan(),buildingNames:this.floorplan.showBuildingNames,buildingReview:reviewing, mapName:this.created ? this.doc.name : null, busy:this.feedback.loading||this.feedback.saving||this.switchingMode||this.files.choosing });
   }
   /** ファイル・編集の操作を一箇所で実行する。@param action 操作名 @returns 完了 */
@@ -413,12 +433,16 @@ export class Editor {
     if (action === 'reload') { await this.session.reloadMap(); return; }
     if (!this.created) return;
     if (action === 'palette') { await this.editColorPalette(); return; }
+    if (this.lineBrush.editingShape) {
+      if (action === 'undo' || action === 'redo') { this.lineBrush.replayShape(action); this.update(); return; }
+      if (action === 'select-all' || action === 'paste' || action === 'copy' || action.startsWith('add-')) return;
+    }
     if ((action === 'undo' || action === 'redo') && this.panels.blocksModelReplacement()) return;
     if (action === 'copy') { await this.clipboard.copyPlaced(); return; }
-    if (action === 'paste') { if (!this.clipboard.canPaste()) return; this.measuring = false; this.measurement = null; this.cancelGesture(); this.clipboard.pastePending = true; this.canvas.focus(); this.message('貼り付け先をクリックしてください。Escapeで取消。'); this.syncCommandState();this.requestRender(); return; }
+    if (action === 'paste') { if (!this.clipboard.canPaste()) return; this.measuring = false; this.measurement = null; this.cancelGesture(); this.clipboard.pastePending = true; this.canvas.focus(); this.message('貼り付け先を選択中'); this.syncCommandState();this.requestRender(); return; }
     if (action === 'select-all') {
-      this.cancelGesture(); window.getSelection()?.removeAllRanges(); this.canvas.focus(); this.editingFacility = null; this.nameCells.clear(); this.selection = null;
-      if (this.floorplan.plan()) { this.floorplan.nameCells.clear(); this.floorplan.tool = 'select'; this.floorplan.editingStation = null; this.floorplan.editingObject = null; this.floorplan.selection = { kind: 'all' }; }
+      this.cancelGesture(); window.getSelection()?.removeAllRanges(); this.canvas.focus(); this.nameCells.clear(); this.selection = null;
+      if (this.floorplan.plan()) { this.floorplan.nameCells.clear(); this.floorplan.tool = 'select'; this.floorplan.selection = { kind: 'all' }; }
       else { this.tool = 'select'; this.selection = { kind: 'all' }; }
       this.update(); return;
     }
@@ -426,17 +450,29 @@ export class Editor {
       const edge = action.slice(4) as Edge;
       if (this.floorplan.plan()) await this.floorplan.add(edge); else await this.add(edge); return;
     }
-    if (action === 'save' || action === 'save-as') await this.session.save(action);
+    if (action === 'save' || action === 'save-as') {
+      await this.session.save(action);
+      if (this.lineBrush.editingShape) this.requestRender();
+    }
     if (action === 'export') await exportEditorPNG(this.document.bind(this), this.floorplan, this.dialog, this.message.bind(this));
     if ((action === 'undo' || action === 'redo') && this.session.worldEditor?.workHistory) { await this.workHistory.replayWorkHistory(action); return; }
     if ((action === 'undo' && this.canReplay('undo')) || (action === 'redo' && this.canReplay('redo'))) {
-      this.cancelGesture(); this.floorplan.nameCells.clear(); this.floorplan.selection = null; const before = this.doc; this.doc = action === 'undo' ? this.history.undo(this.doc) : this.history.redo(this.doc); retainCommentOrder(before.workComments?.data, this.doc.workComments?.data); reuseMapRendering(before,this.doc); this.editingLabel = null; this.selection = null; this.editingFacility = null; this.nameCells.clear(); this.dirty = true; this.update(); if (newlyExceedsSiteLimit(before, this.doc)) this.message(SITE_LIMIT_MESSAGE, true);
+      this.cancelGesture(); this.floorplan.nameCells.clear(); this.floorplan.selection = null; const before = this.doc; this.doc = action === 'undo' ? this.history.undo(this.doc) : this.history.redo(this.doc); retainCommentOrder(before.workComments?.data, this.doc.workComments?.data); reuseMapRendering(before,this.doc); this.selection = null; this.nameCells.clear(); this.dirty = true; this.update(); if (newlyExceedsSiteLimit(before, this.doc)) this.message(SITE_LIMIT_MESSAGE, true);
     }
     if (action === 'undo' || action === 'redo') await this.refreshPanel();
-    if (action === 'rename' && !this.floorplan.plan()) {
-      const values = await this.dialog.open('マップ名', [{ id: 'name', label: '名前', value: this.doc.name }]);
-      if (values) { const before = editSnapshot(this.doc); this.doc.name = values.name; this.commit(before); }
-    }
+    if (action === 'rename') await this.renameCurrentMap();
+  }
+
+  /** 現在の地域、または表示中の間取りを持つ施設の名称を変更する。@param なし @returns 完了 */
+  private async renameCurrentMap(): Promise<void> {
+    const target = this.floorplan.facility() ?? this.doc;
+    const values = await this.renameDialog.open(target === this.doc ? '地域名を変更' : '間取りの名称を変更', [{ id: 'name', label: '名前', value: target.name }]);
+    const name = values?.name.trim();
+    if (!name || name === target.name) return;
+    const before = editSnapshot(this.doc, this.floorplan.activeId ?? undefined);
+    target.name = name;
+    this.commit(before);
+    element('#map-name').querySelector<HTMLElement>('[data-action=rename]')?.focus();
   }
   /** 設置物コピーに必要な状態と図面操作を接続する。@param なし @returns クリップボード制御 */
   private createClipboard(): PlacementClipboard {
@@ -483,12 +519,6 @@ export class Editor {
       get tool() { return editor.tool; },
       /** 使用中のツールを更新する。@param value ツール @returns なし */
       set tool(value) { editor.tool = value; },
-      /** 形状を編集中の施設を取得する。@param なし @returns 施設ID */
-      get editingFacility() { return editor.editingFacility; },
-      /** 形状を編集中の施設を変更する。@param value 施設IDまたは未選択 @returns なし */
-      set editingFacility(value) { editor.editingFacility = value; },
-      /** 範囲を編集中の名称を取得する。@param なし @returns 名称範囲ID */
-      get editingLabel() { return editor.editingLabel; },
       /** 名称範囲の一時選択を取得する。@param なし @returns セル集合 */
       get nameCells() { return editor.nameCells; },
       /** 名称範囲の一時選択を置き換える。@param value セル集合 @returns なし */
@@ -563,7 +593,9 @@ export class Editor {
 
   /** 文書を切り替える際に地域の選択と形状編集を解く。@param なし @returns なし */
   private clearRegionSelection(): void {
-    this.selection = null; this.nameCells.clear(); this.editingLabel = null; this.editingFacility = null;
+    this.lineBrush.closeShape();
+    this.placementPointer = null;
+    this.selection = null; this.nameCells.clear();
   }
 
   /** ブラウザ確認環境に編集メニューの行・列追加を表示する。@param button メニューの入口 @returns なし */
@@ -573,13 +605,15 @@ export class Editor {
     this.actionButton(menu, 'palette', 'カラーパレット', !this.created);
     this.actionButton(menu, 'select-all', 'すべて選択', !this.created);
     for (const command of EDGE_COMMANDS) this.actionButton(menu, command.id, command.name, !this.created);
+    menu.dataset.openedBy = 'edit-menu';
     menu.hidden = false; const rect = button.getBoundingClientRect(); menu.style.left = `${rect.left}px`; menu.style.top = `${rect.bottom + 4}px`;
   }
   /** マップ名の右クリックに改名操作を表示する。@param event 右クリック @returns なし */
   private breadcrumbMenu(event: MouseEvent): void {
     event.preventDefault();
-    if (!this.created || this.floorplan.plan() || !(event.target as HTMLElement).closest('[data-action="map-back"]')) return;
-    const menu = element('#context'); menu.replaceChildren(); this.actionButton(menu, 'rename', '名前変更'); menu.hidden = false;
+    if (!this.created || this.session.readOnly || this.floorplan.buildingReview || !(event.target as HTMLElement).closest('[data-action="rename"]')) return;
+    const menu = element('#context'); menu.replaceChildren(); this.actionButton(menu, 'rename', '名前変更');
+    menu.dataset.openedBy = 'rename'; menu.hidden = false;
     menu.style.left = `${Math.max(0, Math.min(event.clientX, window.innerWidth - menu.offsetWidth))}px`; menu.style.top = `${Math.max(0, Math.min(event.clientY, window.innerHeight - menu.offsetHeight))}px`;
   }
   /** 施設と間取りを含む保存文書を返す。@param なし @returns 文書 */
@@ -616,7 +650,7 @@ export class Editor {
     const changed = history && this.session.workRegion
       ? history.record(this.regionHistoryPosition(this.session.workRegion.id, JSON.stringify(before.palettes) !== JSON.stringify(this.doc.palettes)), before, this.doc, paletteReferences)
       : this.history.record(before, this.doc);
-    if (!changed) { this.update(brush); return; } this.dirty = true; invalidateFloorplanRendering(brush); this.update(brush); if (newlyExceedsSiteLimit(before, this.doc)) this.message(SITE_LIMIT_MESSAGE, true); }
+    if (!changed) { this.update(); return; } this.dirty = true; invalidateFloorplanRendering(brush); this.update(); if (newlyExceedsSiteLimit(before, this.doc)) this.message(SITE_LIMIT_MESSAGE, true); }
   /** 現在の間取りに対応する編集前の施設か調べる。@param facility 施設 @returns 対象ならtrue */
   private matchesActiveTrackFacility(facility: Facility): boolean { return facility.id === this.floorplan.activeId; }
   /** エラーまたは通知を表示する。@param message 内容 @param error エラー状態 @returns なし */
@@ -628,34 +662,84 @@ export class Editor {
   private refreshFloorplan(brush = false): void {
     if (brush && this.floorplan.gesture?.mode === 'paint' && this.floorplan.tool === 'walkable') { this.requestRender(); return; }
     if (this.floorplan.gesture?.mode === 'paint' && !brush) invalidateFloorplanRendering();
-    this.update(brush);
+    this.update();
   }
-  /** 描画と情報パネルを更新する。@param brush ブラシの下地更新を通知済みか @returns なし */
-  private update(brush = false): void {
+  /** 開いている作品・階の状態をパレットの判定へ渡す。@param plan 現在の階 @returns パレットの判定条件 */
+  private toolPaletteContext(plan = this.floorplan.plan()): ToolPaletteContext {
+    const readOnly = this.session.readOnly;
+    if (!this.created) return { state: 'unopened', readOnlyStartup: readOnly };
+    const locked = this.lineBrush.editingShape || !!this.floorplan.buildingReview;
+    const hasComments = !!this.doc.workComments;
+    return plan
+      ? { state: readOnly ? 'floorplan-read' : 'floorplan-edit', level: floorNumber(plan), hasConnectionFloor: this.floorplan.hasConnectionFloor(), hasComments, locked }
+      : { state: readOnly ? 'region-read' : 'region-edit', hasComments, locked };
+  }
+  /** 描画と情報パネルを更新する。@param なし @returns なし */
+  private update(): void {
     this.restoreReviewControls();
     this.regionPointer.hideDirectionTooltip();
     this.floorplan.reconcile();
-    const plan = this.floorplan.plan(), view = plan ?? this.doc, crumbs = element('#map-name'); crumbs.replaceChildren();
-    if (this.session.workRegion) { const world = document.createElement('button'); world.dataset.action = 'world-back'; world.textContent = this.session.workRegion.worldName; crumbs.append(world, ' > '); }
-    const mapButton = document.createElement('button'); mapButton.dataset.action = 'map-back'; mapButton.textContent = this.created ? this.doc.name : 'マップ未作成'; mapButton.disabled = !this.created; crumbs.append(mapButton);
-    if (plan) { const facility = document.createElement('span'); facility.textContent = ` > ${this.floorplan.facility()!.name} > ${plan.level}`; crumbs.append(facility); }
-    if (this.session.worldEditor?.workHistory?.unsaved() ?? this.dirty) crumbs.append(' •');
+    const plan = this.floorplan.plan(), view = plan ?? this.doc, crumbs = element('#map-name');
+    const separator = document.createElement('span');
+    separator.slot = 'separator'; separator.className = 'breadcrumb-divider'; separator.setAttribute('aria-hidden', 'true');
+    crumbs.replaceChildren(separator);
+    if (this.session.workRegion) {
+      const crumb = document.createElement('wa-breadcrumb-item');
+      const world = themedButton(this.session.workRegion.worldName);
+      world.dataset.action = 'world-back'; world.slot = 'start';
+      crumb.append(world); crumbs.append(crumb);
+    }
+    const mapCrumb = document.createElement('wa-breadcrumb-item');
+    const mapButton = themedButton(this.created ? this.doc.name : 'マップ未作成');
+    mapButton.dataset.action = plan ? 'map-back' : 'rename'; mapButton.slot = 'start'; mapButton.disabled = !this.created || this.session.readOnly && !plan;
+    if (!plan) mapCrumb.setAttribute('aria-current', 'page');
+    mapCrumb.append(mapButton); crumbs.append(mapCrumb);
+    if (plan) {
+      const facility = this.floorplan.facility()!, location = document.createElement('wa-breadcrumb-item'), name = themedButton(facility.name);
+      name.slot = 'start'; name.dataset.action = 'rename'; name.disabled = this.session.readOnly;
+      location.setAttribute('aria-current', 'page'); location.append(name);
+      crumbs.append(location, levelBreadcrumb(this.floorplan.buildingReview?.root ?? facility.floorplan!, plan.level, this.changeBreadcrumbFloor.bind(this)));
+    }
+    element('.workspace').classList.toggle('shape-editing', this.lineBrush.editingShape);
     element('#map-tools').hidden = !!plan; element('#plan-tools').hidden = !plan; element('#empty-map').hidden = this.created;
+    element('.region-modified').hidden = !(this.session.worldEditor?.workHistory?.unsaved() ?? this.dirty);
     this.canvas.hidden = !this.created;
     element('.inspector').hidden = !this.created;
-    for (const button of document.querySelectorAll<HTMLButtonElement>('[data-tool], [data-plan-tool]')) button.disabled = !this.created;
+    const toolContext = this.toolPaletteContext(plan);
+    updateToolPalette(element(plan ? '#plan-tools' : '#map-tools'), toolContext);
     for (const button of document.querySelectorAll<HTMLButtonElement>('[data-action="save"], [data-action="save-as"], [data-action="export"], [data-action="zoom-in"], [data-action="zoom-out"], [data-action="zoom-fit"]')) button.disabled = !this.created;
     if (!this.session.worldActive) this.panels.attach(element('.workspace'), this.panelAvailable.bind(this));
     this.syncCommandState();
     element<HTMLSelectElement>('#north').disabled = !this.created || !!plan;
-    element('#map-info').textContent = this.created ? `${view.cols}列 × ${view.rows}行\n${view.cellMeters}m / 基準セル\n${view.cols * view.cellMeters}m × ${view.rows * view.cellMeters}m\n編集刻み ${view.cellMeters / view.division}m` : '「新規マップ」で地域マップを作成してください。';
-    element('#map-info').style.whiteSpace = 'pre-line'; element('#map-info').previousElementSibling!.textContent = plan ? '間取り' : 'マップ';
+    inspectorSize(element('#map-info'), view.cols, view.rows, view.cellMeters, 'm');
+    element('#map-info').previousElementSibling!.textContent = plan ? '間取りサイズ' : '地域サイズ';
     this.canvas.setAttribute('aria-label', plan ? '間取り編集キャンバス' : '地域マップ編集キャンバス');
-    element('#zoom').textContent = `${Number((this.zoom * 100).toFixed(1))}%`;
+    const zoomInput = element<WaNumberInput>('#zoom');
+    zoomInput.disabled = !this.created;
+    displayZoom(zoomInput, this.zoom);
     element<HTMLSelectElement>('#north').value = this.doc.north;
+    syncDropdown(element('#north'));
     element<HTMLButtonElement>('#undo').disabled = !this.created || !this.canReplay('undo'); element<HTMLButtonElement>('#redo').disabled = !this.created || !this.canReplay('redo');
-    for (const button of document.querySelectorAll<HTMLElement>('[data-tool]')) button.classList.toggle('active', button.dataset.tool === this.tool && !this.editingFacility && !this.commentTool);
-    this.rails.trackEditor.view(this.measureView()); if (plan) this.floorplan.update(); else this.inspector(); this.rails.trackInspector(); this.rails.tunnelInspector(); this.updateBrushControls(); this.lineBrush.controls(element('#selection-actions')); renderPalette(element('#named-palette-panel'), this.doc, plan ? 'floorplan' : 'map', this.paletteTarget());this.commentInspector(); this.lockReviewControls(); if(this.session.readOnly)this.updateReadOnly(); this.render();
+    for (const button of document.querySelectorAll<HTMLElement>('[data-tool]')) button.classList.toggle('active', button.dataset.tool === this.tool && !this.commentTool);
+    inspectorDetail(element('#selection-details'), '');
+    this.renderSelectionControls();
+    this.rails.trackEditor.view(this.measureView()); if (plan) this.floorplan.update(!!toolContext.hasConnectionFloor); else this.inspector(); this.rails.trackInspector(); this.rails.tunnelInspector(); this.updateBrushControls(); if (!this.lineBrush.editingShape) this.lineBrush.controls(element('#selection-actions')); renderPalette(element('#named-palette-panel'), this.paletteTargets().length > 1 ? this.paletteTarget() : undefined);this.commentInspector(); this.lockReviewControls(); if(this.session.readOnly)this.updateReadOnly(); this.lineBrush.shapeControls(element('#selection-actions'), this.update.bind(this)); this.render();
+    const activeTool = element(plan ? '#plan-tools' : '#map-tools').querySelector(':is(button, wa-button).active');
+    element('#selection-tool').textContent = this.lineBrush.editingShape ? '形状変更' : this.measuring ? '計測' : [activeTool?.closest('.section')?.querySelector('h3')?.textContent, activeTool?.getAttribute('data-label') ?? activeTool?.getAttribute('aria-label')].filter(Boolean).join(' / ');
+    this.updateMeasurementDetails();
+  }
+  /** パンくずの一覧から階を切り替える。@param action 選択した階の操作ID @returns 完了 */
+  private async changeBreadcrumbFloor(action: string): Promise<void> {
+    this.lineBrush.closeShape();
+    this.commentTool = false;
+    this.selectedComment = null;
+    this.measuring = false;
+    this.measurement = null;
+    this.rails.tunnelEditor.reset();
+    this.rails.trackEditor.reset();
+    this.clipboard.pastePending = false;
+    await this.floorplan.action({ dataset: { action }, disabled: false, hidden: false });
+    document.querySelector<HTMLElement>('.level-breadcrumb [slot=trigger]')?.focus();
   }
   /** 地域・間取りで各パネルを利用できるか確認する。@param id パネル @returns 利用できるか */
   private panelAvailable(id: PanelId): boolean {
@@ -703,13 +787,18 @@ export class Editor {
   private async editScenario(mount: MountPanel): Promise<void> {
     const work = this.doc.workComments;
     if (!work) return;
-    const layers = await scenarioDialog(new InputDialog(), work.layers, this.message.bind(this), work.data, mount, this.session.readOnly);
+    await scenarioDialog(new InputDialog(), work.layers, this.message.bind(this), work.data, mount, this.session.readOnly, this.applyScenario.bind(this));
+  }
+
+  /** 確定した構成を反映し、開いたままフォームを更新する。@param layers シナリオ構成 @returns なし */
+  private applyScenario(layers: NonNullable<MapDocument['workComments']>['layers']): void {
     const current = this.doc.workComments;
-    if (!layers || !current) return;
+    if (!current) return;
     const before = editSnapshot(this.doc, this.floorplan.activeId ?? undefined);
     current.layers = layers;
     trimScenarioItems(current.data, layers.length);
     this.commit(before);
+    queueMicrotask(/** フォームの確定処理後に表示を更新する。@param なし @returns なし */ () => { void this.refreshPanel(); });
   }
   /** 編集中の作品から一覧状態を作る。@param なし @returns 一覧の状態 */
   private commentListState(): CommentListState { const state = this.session.worldEditor?.commentsState() ?? { layers: [], data: { scenarioItems: [], comments: [] }, locked: [] }; if (!this.session.worldActive && this.doc.workComments) { state.layers = this.doc.workComments.layers; state.data = this.doc.workComments.data; state.locked = state.locked.filter(/** 現在の地域は個別に検証する。@param id コメントID @returns ロックか */ id => state.data.comments.find(/** コメントを探す。@param item コメント @returns 一致か */ item => item.commentId === id)?.regionId !== this.session.workRegion?.id); for (const item of state.data.comments) if (item.regionId === this.session.workRegion?.id && item.commentTarget === 'floorplan') { const facility = this.doc.facilities.find(/** 間取りの施設を探す。@param entry 施設 @returns 一致か */ entry => entry.floorplanId === item.floorplanId); if (!facility || this.planValidation(facility) && this.planValidation(facility)!.status !== 'ready') state.locked.push(item.commentId); } } return { ...state, readOnly: this.session.readOnly }; }
@@ -719,32 +808,66 @@ export class Editor {
     const state = this.commentListState();
     if (action.kind === 'reorder') { if (this.session.readOnly || !reorderCommentList(state.data, action)) return; this.session.worldEditor?.workHistory?.markOtherChange(); if (this.session.worldActive) this.session.worldEditor?.setCommentOrder(state.data); else { this.doc.workComments!.data = state.data; this.dirty = true; this.update(); } return; }
     const comment = state.data.comments.find(/** 対象を探す。@param item コメント @returns 一致か */ item => item.commentId === action.id); if (!comment || state.locked.includes(comment.commentId)) return;
-    if (comment.commentTarget === 'world') { if (!this.session.worldActive) await this.session.returnToWorld(); if (this.session.worldActive) this.session.worldEditor?.jumpWorldComment(comment); return; }
+    if (comment.commentTarget === 'world') {
+      if (!this.session.worldActive) await this.session.returnToWorld();
+      if (this.session.worldActive) {
+        this.feedback.clearStatus();
+        this.session.worldEditor?.jumpWorldComment(comment);
+      }
+      return;
+    }
     if (!this.session.worldActive && this.session.workRegion?.id !== comment.regionId) await this.session.returnToWorld();
     if (this.session.worldActive && !await this.session.worldEditor?.openCommentRegion(comment.regionId!)) return;
     if (this.session.workRegion?.id !== comment.regionId) return;
     if (this.floorplan.plan()) { const facility = this.floorplan.facility(); if (comment.commentTarget !== 'floorplan' || facility?.floorplanId !== comment.floorplanId) { await this.returnToMap(); if (this.floorplan.plan()) return; } }
-    if (comment.commentTarget === 'floorplan') { const facility = this.doc.facilities.find(/** 対象の施設を探す。@param item 施設 @returns 一致か */ item => item.floorplanId === comment.floorplanId); if (!facility || !this.canOpenPackagePlan(facility)) return; if (!this.floorplan.plan()) await this.openFloorplan(facility); if (this.floorplan.facility()?.floorplanId !== comment.floorplanId) return; const floor = floorAt(facility.floorplan!, comment.floorId!); if (!floor) return; this.floorplan.activeLevel = floor.level; this.floorplan.tool = 'select'; } else this.tool = 'select';
-    this.commentTool = false; this.selectedComment = comment.commentId; this.selection = null; this.floorplan.selection = null; this.update(); const view = this.floorplan.plan() ?? this.doc, p = position(comment.position, view.division); this.stage.scrollTo(CANVAS_METRICS.rulerPx + VIEW_MARGIN + (p.x + .5) * this.scale() / view.division - this.stage.clientWidth / 2, CANVAS_METRICS.rulerPx + VIEW_MARGIN + (p.y + .5) * this.scale() / view.division - this.stage.clientHeight / 2); this.render();
+    if (comment.commentTarget === 'floorplan') { const facility = this.doc.facilities.find(/** 対象の施設を探す。@param item 施設 @returns 一致か */ item => item.floorplanId === comment.floorplanId); if (!facility || !this.canOpenPackagePlan(facility)) return; if (!this.floorplan.plan()) await this.openFloorplan(facility); if (this.floorplan.facility()?.floorplanId !== comment.floorplanId) return; const floor = floorAt(facility.floorplan!, comment.floorId!); if (!floor) return; this.floorplan.activeLevel = floor.level; this.floorplan.tool = 'select'; }
+    this.feedback.clearStatus();
+    this.measuring = false; this.measurement = null; this.tool = 'select'; this.route.clear();
+    this.commentTool = false; this.selectedComment = comment.commentId; this.selection = null; this.floorplan.selection = null;
+    this.update();
+    const view = this.floorplan.plan() ?? this.doc, p = position(comment.position, view.division);
+    this.stage.scrollTo(CANVAS_METRICS.rulerPx + VIEW_MARGIN + (p.x + .5) * this.scale() / view.division - this.stage.clientWidth / 2, CANVAS_METRICS.rulerPx + VIEW_MARGIN + (p.y + .5) * this.scale() / view.division - this.stage.clientHeight / 2);
+    this.canvas.focus({ preventScroll: true });
+    this.render();
   }
   /** 現在の図面のコメントを返す。@param なし @returns コメント一覧 */
   private localComments(): WorkComment[] { const work = this.doc.workComments, plan = this.floorplan.plan(), facility = this.floorplan.facility(); return work?.data.comments.filter(/** 図面への所属を確認する。@param item コメント @returns 一致か */ item => item.regionId === work.regionId && (plan ? item.commentTarget === 'floorplan' && item.floorplanId === facility?.floorplanId && item.floorId === floorNumber(plan) : item.commentTarget === 'region')) ?? []; }
-  /** コメント用のセル位置を取得する。@param event ポインタ @returns 分割セル */
-  private commentPoint(event: PointerEvent): Cell { const view = this.floorplan.plan() ?? this.doc, rect = this.canvas.getBoundingClientRect(), at = canvasToGrid({ x: event.clientX - rect.left, y: event.clientY - rect.top }, { x: this.stage.scrollLeft, y: this.stage.scrollTop }, this.scale(), view.division); return { x: Math.floor(at.x), y: Math.floor(at.y) }; }
+  /** コメント用のセル位置を取得する。@param event ポインタ @param rect キャンバスの表示範囲 @returns 分割セル */
+  private commentPoint(event: PointerEvent, rect = this.canvas.getBoundingClientRect()): Cell { const view = this.floorplan.plan() ?? this.doc; return canvasToGrid({ x: event.clientX - rect.left, y: event.clientY - rect.top }, { x: this.stage.scrollLeft, y: this.stage.scrollTop }, this.scale(), view.division); }
   /** コメントの選択または配置を開始する。@param event ポインタ @returns 処理したか */
   private commentDown(event: PointerEvent): boolean {
-    if (!this.doc.workComments || this.session.readOnly || this.measuring) return false;
-    const view = this.floorplan.plan() ?? this.doc, at = this.commentPoint(event), selected = this.localComments().find(/** セルのコメントを探す。@param item コメント @returns 一致か */ item => { const p = position(item.position, view.division); return p.x === at.x && p.y === at.y; });
-    if (at.x < 0 || at.y < 0 || at.x >= view.cols * view.division || at.y >= view.rows * view.division) return false;
-    if (this.commentTool) { void this.editLocalComment(at).catch(this.saveError.bind(this)); return true; }
-    if ((this.floorplan.plan() ? this.floorplan.tool : this.tool) !== 'select') return false;
+    if (!this.doc.workComments || this.measuring || this.lineBrush.editingShape || this.floorplan.buildingReview) return false;
+    const rect = this.canvas.getBoundingClientRect();
+    if (event.clientX - rect.left < CANVAS_METRICS.rulerPx || event.clientY - rect.top < CANVAS_METRICS.rulerPx) return false;
+    const plan = this.floorplan.plan(), view = plan ?? this.doc, cursor = this.commentPoint(event, rect);
+    const at = { x: Math.floor(cursor.x), y: Math.floor(cursor.y) };
+    if (at.x < 0 || at.y < 0 || at.x >= view.cols * view.division || at.y >= view.rows * view.division) {
+      if (this.session.readOnly && this.selectedComment) { this.selectedComment = null; this.update(); }
+      return false;
+    }
+    if (this.commentTool && !this.session.readOnly) { void this.editLocalComment(at).catch(this.saveError.bind(this)); return true; }
+    if ((plan ? this.floorplan.tool : this.tool) !== 'select') return false;
+    const selected = hitCommentMarker(this.localComments(), cursor, this.scale() / view.division,
+      /** コメントの位置を分割セルで返す。@param comment コメント @returns マーカーの位置 */ comment => position(comment.position, view.division));
     this.selectedComment = selected?.commentId ?? null;
     if (!selected) return false;
-    this.selection = null; this.floorplan.selection = null; this.commentDrag = { before: editSnapshot(this.doc, this.floorplan.activeId ?? undefined), id: selected.commentId }; this.canvas.setPointerCapture(event.pointerId); this.update(); return true;
+    this.selection = null; this.floorplan.selection = null;
+    this.canvas.focus();
+    if (!this.session.readOnly) {
+      const from = position(selected.position, view.division);
+      this.commentDrag = { before: editSnapshot(this.doc, this.floorplan.activeId ?? undefined), id: selected.commentId, offset: { x: from.x - at.x, y: from.y - at.y } };
+      this.canvas.setPointerCapture(event.pointerId);
+    }
+    this.update(); return true;
   }
   /** 地域または間取りのコメントを編集する。@param at 新規のセル、省略時は選択対象 @returns 完了 */
   private async editLocalComment(at?: Cell): Promise<void> {
     const work = this.doc.workComments; if (!work) return;
+    if (!work.layers.length) { void this.panels.open('scenario-settings', this.editScenario.bind(this)).then(
+            /** 未設定のまま閉じた場合はコメントの配置を解除する。@param なし @returns なし */ () => {
+              if (this.commentTool && !this.doc.workComments?.layers.length) { this.commentTool = false; this.update(); }
+            }
+          ); return; }
     const original = at ? undefined : work.data.comments.find(/** 編集対象を探す。@param item コメント @returns 一致か */ item => item.commentId === this.selectedComment);
     const input = await commentDialog(this.dialog, work.layers, work.data, original); if (!input) return;
     const before = editSnapshot(this.doc, this.floorplan.activeId ?? undefined), plan = this.floorplan.plan(), facility = this.floorplan.facility();
@@ -755,14 +878,19 @@ export class Editor {
   /** コメントのパレットと選択情報を表示する。@param なし @returns なし */
   private commentInspector(): void {
     this.commentList.update();
-    for (const id of ['map-tools', 'plan-tools']) { let button = document.querySelector<HTMLButtonElement>(`#${id} [data-action=comment-tool]`); if (!button) { button = document.createElement('button'); button.type = 'button'; button.className = 'tool'; button.dataset.action = 'comment-tool'; button.textContent = 'コメントを置く'; element(`#${id}`).append(button); } button.hidden = !this.doc.workComments; button.disabled = this.session.readOnly; button.classList.toggle('active', this.commentTool); }
+    for (const button of document.querySelectorAll('[data-action=comment-tool]')) button.classList.toggle('active', this.commentTool);
     if (this.commentTool) for (const button of document.querySelectorAll<HTMLElement>('[data-tool], [data-plan-tool]')) button.classList.remove('active');
     const comment = this.localComments().find(/** 選択を探す。@param item コメント @returns 一致か */ item => item.commentId === this.selectedComment); if (!comment) return;
-    const info = element('#selection-info'), actions = element('#selection-actions'); info.textContent = `コメント：${scenarioPath(this.doc.workComments!.data, comment.scenarioItemId).join('/')}`; const memo = commentPreviewElement(comment.memo); if (memo) info.append(memo); actions.replaceChildren();
-    for (const [action, name] of [['comment-edit', 'コメントを編集'], ['comment-delete', '選択したコメントを削除']]) { const button = document.createElement('button'); button.type = 'button'; button.dataset.action = action; button.textContent = name; actions.append(button); }
+    element('#selection-controls').replaceChildren();
+    const info = element('#selection-info'), actions = element('#selection-actions'); inspectorSelection(info, 'コメント', scenarioPath(this.doc.workComments!.data, comment.scenarioItemId).join('/')); const memo = commentPreviewElement(comment.memo); if (memo) info.append(memo); actions.replaceChildren();
+    if (!this.session.readOnly) for (const [action, name] of [['comment-edit', 'コメントを編集'], ['comment-delete', 'コメントを削除']]) this.actionButton(actions, action, name);
   }
   /** 現在図面のコメントを描画する。@param ctx 描画先 @returns なし */
-  private drawLocalComments(ctx: CanvasRenderingContext2D): void { const view = this.floorplan.plan() ?? this.doc, step = this.scale() / view.division; for (const comment of this.localComments()) { const at = position(comment.position, view.division); ctx.fillStyle = comment.commentId === this.selectedComment ? '#d95225' : '#f3bc36'; ctx.strokeStyle = '#46361c'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollLeft + (at.x + .5) * step, CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollTop + (at.y + .5) * step, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); } }
+  private drawLocalComments(ctx: CanvasRenderingContext2D): void {
+    const view = this.floorplan.plan() ?? this.doc, step = this.scale() / view.division;
+    const origin = canvasOrigin({ x: this.stage.scrollLeft, y: this.stage.scrollTop });
+    for (const comment of this.localComments()) drawCommentMarker(ctx, position(comment.position, view.division), step, origin, comment.commentId === this.selectedComment);
+  }
   /** 表示を左上の基準位置へ戻す。@param なし @returns なし */
   private resetView(): void { this.stage.scrollTo(VIEW_MARGIN, VIEW_MARGIN); this.render(); }
   /** 地域の表示状態を保持して間取りを開き、主入口へ表示を合わせる。@param facility 開く施設 @returns 操作完了 */
@@ -792,7 +920,7 @@ export class Editor {
       finally { this.feedback.finishLoading(indicator); }
     }
     this.modeBaselineDirty = this.dirty; this.modeBaseline = this.floorplanSnapshot(facility);
-    this.editingFacility = null; await this.floorplan.open(facility);
+    await this.floorplan.open(facility);
     const plan = this.floorplan.plan(); if (!plan) { this.modeBaseline = null; return; }
     this.history.clear(); this.prunePackageSources(); this.mapView = view; this.zoom = 1; this.update();
     await this.refreshPanel();
@@ -821,6 +949,7 @@ export class Editor {
       if (choice.choice === '保存して戻る') { if (!await this.session.save()) return; }
       else if (choice.choice === '変更を破棄して戻る') this.restoreFloorplanSnapshot(facility);
     } else if (this.modeBaseline !== null) this.dirty = this.modeBaselineDirty;
+    this.feedback.clearStatus();
     const view = this.mapView; this.rails.tunnelEditor.reset(); this.floorplan.close(); this.history.clear(); this.selection = null;
     if (this.session.packageStore && facility.floorplanId && (!drafts || !changed && !this.modeHadFloorplan && !this.dirty)) unloadPackageFloorplan(facility);
     this.prunePackageSources();
@@ -834,11 +963,11 @@ export class Editor {
   }
   /** 閲覧に必要な選択情報と階切替だけを残す。@param なし @returns なし */
   private updateReadOnly(): void {
-    element('#named-palette-panel').hidden=true;element<HTMLSelectElement>('#north').disabled=true;
+    element('#named-palette-panel').hidden=true;element<HTMLSelectElement>('#north').disabled=true;syncDropdown(element('#north'));
     const openPlan=element('#selection-actions').querySelector<HTMLButtonElement>('[data-action=floorplan]');if(openPlan){const facility=this.selected();const available=!!facility && 'origin' in facility && !!(facility.floorplan || facility.floorplanId);openPlan.textContent=available?'間取りを閲覧':'間取りなし';if(!available)openPlan.disabled=true;}
-    for(const control of element('#selection-actions').querySelectorAll<HTMLElement>('button, input, select, textarea, p, section')) {
+    for(const control of element('#selection-actions').querySelectorAll<HTMLElement>('button, wa-button, input, select, textarea, wa-switch, wa-dropdown, p, section')) {
       if(control instanceof HTMLParagraphElement && control.getAttribute('role')==='status')continue;
-      if(control instanceof HTMLButtonElement && (control.dataset.action==='floorplan' || control.dataset.action==='plan-fixture-confirm' || control.dataset.action?.startsWith('plan-level-') || control.dataset.action==='route-waypoint' || control.dataset.action==='route-clear'))continue;
+      if(control.matches('button, wa-button') && (control.dataset.action==='floorplan' || control.dataset.action==='plan-fixture-confirm' || control.dataset.action?.startsWith('plan-level-') || control.dataset.action==='route-waypoint' || control.dataset.action==='route-clear'))continue;
       control.hidden=true;
     }
   }
@@ -846,12 +975,13 @@ export class Editor {
   private floorplanSnapshot(facility: Facility): string {
     const colors: [string, string | null, string | null][] = [];
     for (const item of [...this.doc.facilities, ...this.doc.labels]) colors.push([item.id, item.paletteId ?? null, item.fillColor ?? null]);
-    return JSON.stringify({ workComments: this.doc.workComments, floorplan: facility.floorplan ?? null, palettes: this.doc.palettes, objectNames: this.doc.objectNames, objectColors: this.doc.objectColors, colors });
+    return JSON.stringify({ name: facility.name, workComments: this.doc.workComments, floorplan: facility.floorplan ?? null, palettes: this.doc.palettes, objectNames: this.doc.objectNames, objectColors: this.doc.objectColors, colors });
   }
   /** 今回の間取りの未保存変更を取り消す。@param facility 対象施設 @returns なし */
   private restoreFloorplanSnapshot(facility: Facility): void {
     if (!this.modeBaseline) return;
     const saved = JSON.parse(this.modeBaseline); if (saved.floorplan) facility.floorplan = saved.floorplan; else delete facility.floorplan;
+    facility.name = saved.name;
     this.doc.workComments = saved.workComments;
     this.doc.palettes = saved.palettes; this.doc.objectNames = saved.objectNames; this.doc.objectColors = saved.objectColors;
     const colors = new Map<string, [string, string | null, string | null]>(); for (const value of saved.colors) colors.set(value[0], value);
@@ -881,7 +1011,7 @@ export class Editor {
   }
   /** Workerの結果をマップ・施設の操作欄・コメント一覧へ反映する。@param なし @returns なし */
   private validationChanged(): void {
-    if (!this.floorplan.plan() && !this.selectedComment) this.inspector();
+    if (!this.floorplan.plan() && !this.selectedComment && !this.lineBrush.editingShape) this.inspector();
     this.commentList.update();
     this.requestRender();
   }
@@ -900,7 +1030,7 @@ export class Editor {
   /** 間取りボタンと検証状況を表示する。@param parent 操作欄 @param facility 施設 @returns なし */
   private planAction(parent: HTMLElement, facility: Facility): void {
     const state = this.planValidation(facility);
-    this.actionButton(parent, 'floorplan', '間取りの編集', !!state && state.status !== 'ready');
+    this.actionButton(parent, 'floorplan', '間取りを編集', !!state && state.status !== 'ready');
     if (state && state.status !== 'ready') {
       const hint = document.createElement('p'); hint.className = 'hint'; hint.setAttribute('role', 'status');
       hint.textContent = state.status === 'checking' ? '間取りを検証中…' : `⚠ 間取りを開けません: ${state.error}`; parent.append(hint);
@@ -924,14 +1054,19 @@ export class Editor {
     return !!await this.dialog.open('モードを切り替えますか？', [], `${destination}へ切り替えると、Undo／Redoの履歴は破棄されます。編集した内容は保持されます。`, undefined, '履歴を破棄して切り替える');
   }
   /** 消去対象をモード別に保持する。@param event チェック変更 @returns なし */
-  private eraseChange(event: Event): void { const input = event.target as HTMLInputElement, target = input.dataset.eraseTarget as EraseTarget; if (!target) return; const set = this.floorplan.plan() ? this.floorplan.eraseTargets : this.eraseTargets; if (input.checked) set.add(target); else set.delete(target); if (this.floorplan.plan() && this.floorplan.tool === 'erase' && target === 'walkable') this.requestRender(); }
+  private eraseChange(event: Event): void { const input = event.target as WaSwitch, target = input.dataset.eraseTarget as EraseTarget; if (!target) return; const set = this.floorplan.plan() ? this.floorplan.eraseTargets : this.eraseTargets; if (input.checked) set.add(target); else set.delete(target); if (this.floorplan.plan() && this.floorplan.tool === 'erase' && target === 'walkable') this.requestRender(); }
   /** ポインタを基準に倍率を変更する。@param next 新倍率 @param x 画面内横位置 @param y 画面内縦位置 @returns なし */
   private setZoom(next: number, x = this.stage.clientWidth / 2, y = this.stage.clientHeight / 2): void {
     const zoom = Math.max(CANVAS_METRICS.zoom.min, Math.min(CANVAS_METRICS.zoom.max, next)), anchor = { x, y };
     const point = canvasToGrid(anchor, { x: this.stage.scrollLeft, y: this.stage.scrollTop }, this.scale(), 1);
     const scroll = canvasScrollAt(point, anchor, cellPixels(zoom));
-    this.zoom = zoom; element('#zoom').textContent = `${Number((this.zoom * 100).toFixed(1))}%`;
+    this.zoom = zoom; displayZoom(element<WaNumberInput>('#zoom'), this.zoom);
     this.updateExtent(); this.stage.scrollTo(scroll.x, scroll.y); this.requestRender();
+  }
+  /** 入力された倍率を反映し、空欄の場合は表示中の値を戻す。@param ratio 入力倍率または空欄 @returns なし */
+  private zoomInputChanged(ratio: number | null): void {
+    if (this.created && ratio !== null) this.setZoom(ratio);
+    else displayZoom(element<WaNumberInput>('#zoom'), this.zoom);
   }
   /** 編集領域全体を表示する。@param なし @returns なし */
   private fitView(): void {
@@ -965,23 +1100,22 @@ export class Editor {
   /** マップの刻みに合わせてブラシサイズと説明を表示する。@param なし @returns なし */
   private updateBrushControls(): void {
     const plan = this.floorplan.plan(), tool = plan ? this.floorplan.tool : this.tool;
-    const shape = !!this.editingFacility || !!this.floorplan.editingStation || !!this.floorplan.editingObject || !!this.floorplan.editingFloor;
+    const shape = this.lineBrush.editingShape || !!this.floorplan.editingFloor;
     const brush = shape || isEnvironmentTool(tool) || tool === 'stairs' || tool === 'name-brush' || tool === 'site' || tool === 'dig' || tool === 'fill' || tool === 'walkable' || tool.startsWith('floor-');
     for (const button of document.querySelectorAll<HTMLElement>('[data-action=measure]')) button.classList.toggle('active', this.measuring);
     if (this.measuring) for (const button of document.querySelectorAll<HTMLElement>('[data-tool], [data-plan-tool]')) button.classList.remove('active');
-    for (const button of document.querySelectorAll<HTMLButtonElement>('[data-action=track-connect]')) { button.disabled = !this.created || !!plan && plan.level !== '1階'; button.hidden = !!button.closest('#plan-tools') && !!plan && plan.level !== '1階'; }
     element('#brush-controls').hidden = !this.created || !brush || this.measuring || this.commentTool;
     element('#size-controls').hidden = tool === 'stairs';
     element('#stairs-controls').hidden = tool !== 'stairs';
     element('#erase-controls').hidden = tool !== 'erase' || shape;
     const active = document.querySelector<HTMLButtonElement>(plan ? `[data-plan-tool="${tool}"]` : `[data-tool="${tool}"]`);
-    element('#active-tool-name').textContent = shape ? '形状ブラシ（Shiftで消去）' : active?.getAttribute('aria-label') ?? '';
+    element('#active-tool-name').textContent = shape ? '形状ブラシ' : active?.getAttribute('data-label') ?? active?.getAttribute('aria-label') ?? '';
     element('#erase-targets').innerHTML = eraserControls(plan ? plan.level !== '1階' ? plan.level !== '地下1階' ? ['objects', 'floors', 'walkable', 'walls'] : ['objects', 'excavation', 'floors', 'walkable', 'walls'] : ['objects', 'terrain', 'road', 'street', 'tracks', 'stairs', 'site', 'floors', 'walkable', 'walls', 'entrance-main', 'entrance-secondary'] : ['terrain', 'road', 'street', 'tracks', 'directions', 'stairs'], plan ? this.floorplan.eraseTargets : this.eraseTargets);
     const size = plan ? this.floorplan.brushSize : this.brushSize, division = plan?.division ?? this.doc.division;
     const slider = element<HTMLInputElement>('#brush-size'); slider.value = String(size);
     const description = `${size} × ${size} 分割セル（基準セルの${size / division}倍の幅）`;
     slider.setAttribute('aria-valuetext', description);
-    element('#brush-size-info').textContent = `${description}。ツールを長押しでフリー／直線／塗りつぶしを選択。カーソルの分割セルが中心（偶数幅は右・下に1セル多く配置）。${shape ? 'Shiftで選択サイズを消去。' : plan ? '' : 'Shiftで最小サイズ。'}`;
+    element('#brush-size-info').textContent = description;
   }
   /** Shiftクリック後の選択を件数に応じて設定する。@param ids 選択ID @returns なし */
   private selectMultiple(ids: string[]): void {
@@ -1012,11 +1146,8 @@ export class Editor {
       selectedDirection: this.selectedDirection.bind(this),
       setSelection: this.setRegionSelection.bind(this),
       setTool: this.setRegionTool.bind(this),
-      setEditingLabel: this.setRegionEditingLabel.bind(this),
       clearNameCells: this.clearRegionNameCells.bind(this),
       nameCells: this.regionNameCells.bind(this),
-      editingLabel: this.regionEditingLabel.bind(this),
-      editingFacility: this.regionEditingFacility.bind(this),
       selection: this.regionSelection.bind(this),
       tool: this.regionTool.bind(this),
       route: this.regionRoute.bind(this),
@@ -1028,16 +1159,10 @@ export class Editor {
   private setRegionSelection(selection: Selection): void { this.selection = selection; }
   /** 地域マップのツールを設定する。@param tool ツール @returns なし */
   private setRegionTool(tool: Tool): void { this.tool = tool; }
-  /** 編集中ラベルIDを設定する。@param id ラベルID @returns なし */
-  private setRegionEditingLabel(id: string | null): void { this.editingLabel = id; }
   /** 名称セル選択をクリアする。@param なし @returns なし */
   private clearRegionNameCells(): void { this.nameCells.clear(); }
   /** 名称セル選択を返す。@param なし @returns 名称セル集合 */
   private regionNameCells(): Set<CellKey> { return this.nameCells; }
-  /** 編集中ラベルIDを返す。@param なし @returns ラベルID */
-  private regionEditingLabel(): string | null { return this.editingLabel; }
-  /** 編集中施設IDを返す。@param なし @returns 施設ID */
-  private regionEditingFacility(): string | null { return this.editingFacility; }
   /** 地域マップの選択状態を返す。@param なし @returns 選択状態 */
   private regionSelection(): Selection { return this.selection; }
   /** 地域マップの現在のツールを返す。@param なし @returns ツール */
@@ -1051,25 +1176,41 @@ export class Editor {
     this.drawLocalComments(ctx);
     this.drawMeasurement(ctx);
     this.clipboard.drawPasteGuide(ctx);
+    this.drawPlacementGuide(ctx, ox, oy);
     this.lineBrush.draw(ctx);
   }
-  /** 行き先ラベルの常時表示・位置変更を履歴に記録する。@param event 設定変更 @returns なし */
-  private directionDisplayChange(event: Event): void {
-    const control = event.target as HTMLInputElement | HTMLSelectElement, marker = this.selectedDirection(); if (!marker || !control.dataset.directionSetting) return;
-    const before = editSnapshot(this.doc);
-    if (control.dataset.directionSetting === 'showLabel') marker.showLabel = (control as HTMLInputElement).checked;
-    else if (control.dataset.directionSetting === 'writing') marker.writing = control.value === 'vertical' ? 'vertical' : 'horizontal';
-    else marker.labelSide = control.value as Edge;
+  /** 地域の施設に登場状態のスイッチを表示する。@param なし @returns なし */
+  private renderSelectionControls(): void {
+    const host = element('#selection-controls');
+    const object = this.selected();
+    if (this.lineBrush.editingShape || this.session.readOnly || this.floorplan.plan() || !object || !('origin' in object) || object.kind === 'station') {
+      host.replaceChildren();
+      return;
+    }
+    const existing = host.querySelector<WaSwitch>('wa-switch');
+    if (existing?.dataset.facility === object.id) {
+      existing.checked = object.appeared;
+      return;
+    }
+    const control = themedSwitch('登場済み', object.appeared);
+    control.dataset.facility = object.id;
+    control.addEventListener('change', this.changeFacilityAppearance.bind(this, object.id, control));
+    host.replaceChildren(control);
+  }
+  /** 選択施設の登場状態を履歴へ記録する。@param id 施設ID @param control 登場状態のスイッチ @returns なし */
+  private changeFacilityAppearance(id: string, control: WaSwitch): void {
+    const facility = this.selected();
+    if (this.session.readOnly || !facility || !('origin' in facility) || facility.id !== id || facility.appeared === control.checked) return;
+    const before = editSnapshot(this.doc, undefined, id);
+    facility.appeared = control.checked;
     this.commit(before);
   }
-  /** 選択行き先の名称または文字サイズを変更する。@param action 操作名 @returns 完了 */
-  private async editSelectedDirection(action: string): Promise<void> { await this.region.editSelectedDirection(action); }
   /** IDが選択対象と一致するか判定する。@param item 対象 @returns 一致可否 */
   private matchesSelection(item: { id: string }): boolean { return this.selection !== null && 'id' in this.selection && item.id === this.selection.id; }
   /** 右側の情報と操作を表示する。@param なし @returns なし */
   private inspector(): void { renderRegionInspector(this.regionHost, element('#selection-info'), element('#selection-actions')); }
   /** データ操作ボタンを作る。@param parent 追加先 @param action 操作名 @param text 表示文 @param disabled 無効にするか @returns なし */
-  private actionButton(parent: HTMLElement, action: string, text: string, disabled = false): void { const button = document.createElement('button'); button.dataset.action = action; button.textContent = text; button.className = 'side-action'; button.disabled = disabled; parent.append(button); }
+  private actionButton(parent: HTMLElement, action: string, text: string, disabled = false): void { const button = parent.closest('.inspector-edit') ? themedButton(text) : document.createElement('button'); button.type = 'button'; button.dataset.action = action; button.textContent = text; button.classList.add('side-action'); button.disabled = disabled; parent.append(button); }
   /** 連続した表示変更を次のフレームの一回の描画へまとめる。@param なし @returns なし */
   private requestRender(): void { if (this.renderFrame === null) this.renderFrame = requestAnimationFrame(this.render.bind(this)); }
   /** 描画済みの位置・倍率・画面寸法を識別する。@param なし @returns 表示状態のキー */
@@ -1101,10 +1242,11 @@ export class Editor {
       const ctx = this.context; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#202328'; ctx.fillRect(0, 0, width, height);
       drawFloorplanViewport(ctx, plan, this.floorplan, this.scale(), {
         left: this.stage.scrollLeft, top: this.stage.scrollTop, width, height,
-      }, sizeLabel, this.rails.tunnelEditor.hiddenId(), this.drawAllSelection.bind(this));
-      this.rails.trackEditor.draw(ctx, plan, this.scale(), CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollLeft, CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollTop);
+      }, sizeLabel, this.rails.tunnelEditor.hiddenId(), this.lineBrush.shapeId, this.drawAllSelection.bind(this), this.session.readOnly);
+      const { x: ox, y: oy } = canvasOrigin({ x: this.stage.scrollLeft, y: this.stage.scrollTop });
+      this.rails.trackEditor.draw(ctx, plan, this.scale(), ox, oy);
       this.rails.tunnelEditor.draw(ctx, plan, this.scale(), CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollLeft, CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollTop);
-      this.drawLocalComments(ctx); this.drawMeasurement(ctx);this.clipboard.drawPasteGuide(ctx);this.lineBrush.draw(ctx); return;
+      this.drawLocalComments(ctx); this.drawMeasurement(ctx);this.clipboard.drawPasteGuide(ctx);this.drawPlacementGuide(ctx, ox, oy);this.lineBrush.draw(ctx); return;
     }
     const object = this.selected();
     renderRegion(this.context, this.canvas, warnings, sizeLabel, {
@@ -1115,12 +1257,14 @@ export class Editor {
       width,
       height,
       dpr: canvasBufferSize(width, height, window.devicePixelRatio).ratio,
+      readOnly: this.session.readOnly,
       tool: this.tool,
       selection: this.selection,
       nameCells: this.nameCells,
       gestureRange: this.regionPointer.gesture?.mode === 'range' || this.regionPointer.gesture?.mode === 'stairs-range' ? { start: this.regionPointer.gesture.start, last: this.regionPointer.gesture.last } : undefined,
       resizingFacilityBounds: this.regionPointer.gesture?.mode === 'resize' && object && 'origin' in object ? bounds(facilityCells(object, this.doc.division)) : undefined,
-      selected: object,
+      selected: this.lineBrush.editingShape ? undefined : object,
+      hiddenShapeId: this.lineBrush.shapeId,
       selectedDirection: this.selectedDirection(),
       paletteTargets: this.paletteTargets(),
       route: this.route,
@@ -1143,8 +1287,6 @@ export class Editor {
       get measuring() { return editor.measuring; },
       /** 地域の操作ツールを返す。@param なし @returns ツール */
       get tool() { return editor.tool; },
-      /** 施設の形状を編集中か返す。@param なし @returns 編集中ならtrue */
-      get editingFacility() { return !!editor.editingFacility; },
       scale: this.scale.bind(this), measureView: this.measureView.bind(this),
       actionButton: this.actionButton.bind(this), message: this.message.bind(this),
       requestRender: this.requestRender.bind(this), update: this.update.bind(this), commit: this.commit.bind(this),
@@ -1164,6 +1306,11 @@ export class Editor {
     if (!clamp && (p.x < 0 || p.y < 0 || p.x > maxX || p.y > maxY || event.clientX-rect.left < CANVAS_METRICS.rulerPx || event.clientY-rect.top < CANVAS_METRICS.rulerPx)) return null;
     return {x:Math.max(0,Math.min(maxX,Math.round(p.x))),y:Math.max(0,Math.min(maxY,Math.round(p.y)))};
   }
+  /** 選択中の欄へ現在の計測結果を出す。@param なし @returns なし */
+  private updateMeasurementDetails(): void {
+    const view = this.floorplan.plan() ?? this.doc, measurement = this.measurement;
+    inspectorDetail(element('#selection-distance'), this.measuring && measurement?.view === this.measureView() ? formatMeasurement(measurement, '分割セル', view.cellMeters / view.division, 'm') : '');
+  }
   /** 計測線と直線距離を表示する。@param ctx 描画先 @returns なし */
   private drawMeasurement(ctx: CanvasRenderingContext2D): void {
     const measurement = this.measurement;
@@ -1182,21 +1329,29 @@ export class Editor {
   }
   /** クリックされた操作を実行する。@param event クリック @returns 非同期操作の完了 */
   private async click(event: MouseEvent): Promise<void> {
-    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button'); element('#context').hidden = true; if (!button || button.disabled || button.closest('.extension-panel, .extension-panel-rail')) return;
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button, wa-button'); element('#context').hidden = true; if (!button || button.disabled || button.closest('.extension-panel, .extension-panel-rail')) return;
+    const palette = button.closest<HTMLElement>('#map-tools, #plan-tools');
+    if (palette && (this.session.worldActive || !canUsePaletteTool(palette, button, this.toolPaletteContext()))) return;
     try {
+      if (this.lineBrush.editingShape && (button.dataset.action === 'map-back' || button.dataset.action === 'world-back' || button.dataset.action?.startsWith('plan-level-'))) this.lineBrush.closeShape();
+      if (this.lineBrush.editingShape && (button.dataset.tool || button.dataset.planTool || ['edit-menu', 'comment-tool'].includes(button.dataset.action ?? ''))) return;
       if (button.dataset.action === 'comment-tool' && !this.session.readOnly) {
         if (!this.doc.workComments) return;
+        this.feedback.clearStatus();
         if (!this.doc.workComments.layers.length) {
-          await this.panels.open('scenario-settings', this.editScenario.bind(this));
-          if (!this.doc.workComments?.layers.length) return;
+          void this.panels.open('scenario-settings', this.editScenario.bind(this)).then(
+            /** 未設定のまま閉じた場合はコメントの配置を解除する。@param なし @returns なし */ () => {
+              if (this.commentTool && !this.doc.workComments?.layers.length) { this.commentTool = false; this.update(); }
+            }
+          );
         }
-        this.commentTool = true; this.selectedComment = null; this.measuring = false; this.editingFacility = null; this.editingLabel = null; this.nameCells.clear(); this.floorplan.editingObject = null; this.floorplan.editingStation = null; this.floorplan.editingFloor = null; this.rails.trackEditor.reset(); this.rails.tunnelEditor.reset(); this.update(); return;
+        this.commentTool = true; this.selectedComment = null; this.measuring = false; this.nameCells.clear(); this.floorplan.editingFloor = null; this.rails.trackEditor.reset(); this.rails.tunnelEditor.reset(); this.update(); return;
       }
-      if (button.dataset.action === 'comment-edit') { await this.editLocalComment(); return; }
-      if (button.dataset.action === 'comment-delete') { const before = editSnapshot(this.doc, this.floorplan.activeId ?? undefined); this.doc.workComments!.data.comments = this.doc.workComments!.data.comments.filter(/** 選択外を残す。@param item コメント @returns 残すか */ item => item.commentId !== this.selectedComment); this.selectedComment = null; this.commit(before); return; }
+      if (button.dataset.action === 'comment-edit' && !this.session.readOnly) { await this.editLocalComment(); return; }
+      if (button.dataset.action === 'comment-delete' && !this.session.readOnly) { const before = editSnapshot(this.doc, this.floorplan.activeId ?? undefined); this.doc.workComments!.data.comments = this.doc.workComments!.data.comments.filter(/** 選択外を残す。@param item コメント @returns 残すか */ item => item.commentId !== this.selectedComment); this.selectedComment = null; this.commit(before); return; }
       if (button.dataset.tool || button.dataset.planTool || button.dataset.action === 'map-back' || button.dataset.action === 'floorplan' || button.dataset.action?.startsWith('plan-level-')) { this.commentTool = false; this.selectedComment = null; }
       if (button.dataset.action === 'world-back') { await this.session.returnToWorld(); return; }
-      if(this.session.readOnly){const action=button.dataset.action,tool=button.dataset.tool,planTool=button.dataset.planTool;if(!(action==='new'||action==='open'||action==='open-readonly'||action==='reload'||action==='measure'||action==='map-back'||action==='floorplan'||action==='plan-fixture-confirm'||action==='zoom-in'||action==='zoom-out'||action==='zoom-fit'||action==='route-waypoint'||action==='route-clear'||action==='palette'||action?.startsWith('plan-level-')||tool==='select'||tool==='route'||planTool==='select'))return;}
+      if(this.session.readOnly&&!palette){const action=button.dataset.action;if(!(action==='new'||action==='open'||action==='open-readonly'||action==='reload'||action==='map-back'||action==='floorplan'||action==='plan-fixture-confirm'||action==='zoom-in'||action==='zoom-out'||action==='zoom-fit'||action==='route-waypoint'||action==='route-clear'||action==='palette'||action?.startsWith('plan-level-')||button.dataset.planTool==='select'))return;}
       if(this.floorplan.buildingReview){const action=button.dataset.action;if(!action||!(action.startsWith('plan-level-')||['plan-building-review-confirm','plan-building-review-cancel','zoom-in','zoom-out','zoom-fit'].includes(action)))return;}
       if (button.dataset.action === 'track-connect' && this.created) { const before = editSnapshot(this.doc, this.floorplan.activeId ?? undefined), count = connectTracks(this.rails.trackSurface()); this.rails.trackEditor.reset(); this.commit(before); this.message(`軌道を接続しました（${count}区間を統合）。`); return; }
       if (button.dataset.action === 'tunnel-delete') { this.rails.deleteTunnel(); return; }
@@ -1206,7 +1361,7 @@ export class Editor {
       if (button.dataset.tool || button.dataset.planTool || button.dataset.action === 'map-back' || button.dataset.action === 'floorplan' || button.dataset.action?.startsWith('plan-level-')) this.rails.tunnelEditor.reset();
       if (button.dataset.action === 'track-delete') { this.rails.deleteTrack(); return; }
       if (button.dataset.tool || button.dataset.planTool || button.dataset.action === 'map-back' || button.dataset.action === 'floorplan' || button.dataset.action?.startsWith('plan-level-')) this.rails.trackEditor.reset();
-      if (button.dataset.action === 'measure' && this.created) { this.cancelGesture(); this.commentTool = false; this.measuring = true; this.measurement = null; this.update(); return; }
+      if (button.dataset.action === 'measure' && this.created) { this.feedback.clearStatus(); this.cancelGesture(); this.commentTool = false; this.selectedComment = null; this.measuring = true; this.measurement = null; this.update(); return; }
       if (button.dataset.tool || button.dataset.planTool || button.dataset.action === 'map-back' || button.dataset.action === 'floorplan' || button.dataset.action?.startsWith('plan-level-')) { this.measuring = false; this.measurement = null; }
       if (button.dataset.action === 'bulk-font') { await this.bulkFont(); return; }
       if (button.dataset.action === 'palette-select') { await this.selectPaletteColor(); return; }
@@ -1214,10 +1369,11 @@ export class Editor {
       if (button.dataset.action === 'map-back') { await this.returnToMap(); return; }
       if (button.dataset.action === 'edit-menu') { this.browserEditMenu(button); return; }
       if (!this.created && button.dataset.action !== 'new' && button.dataset.action !== 'open' && button.dataset.action !== 'open-readonly') return;
-      if (this.floorplan.plan() && (button.dataset.planTool || button.dataset.action?.startsWith('plan-'))) { await this.floorplan.action(button); return; }
+      if (!this.session.readOnly && ['plan-object-shape', 'plan-station-shape', 'plan-edit-range'].includes(button.dataset.action ?? '')) { this.beginShape(); return; }
+      if (this.floorplan.plan() && (button.dataset.planTool || button.dataset.action?.startsWith('plan-'))) { await this.floorplan.action(button); if (button.dataset.action?.startsWith('plan-level-')) document.querySelector<HTMLElement>('.level-breadcrumb [slot=trigger]')?.focus(); return; }
       if (button.dataset.action === 'floorplan-delete') { const facility = this.selected(); if (facility && 'origin' in facility) await this.floorplan.removeData(facility); return; }
       if (button.dataset.action === 'floorplan') { const facility = this.selected(); if (facility && 'origin' in facility) { await this.openFloorplan(facility); } return; }
-      if (button.dataset.tool) { this.route.clear(); if (button.dataset.tool !== 'name' && button.dataset.tool !== 'name-brush') { this.nameCells.clear(); this.editingLabel = null; } this.tool = button.dataset.tool as Tool; this.editingFacility = null; this.selection = null; this.update(); return; }
+      if (button.dataset.tool) { if (this.tool === button.dataset.tool) this.feedback.clearStatus(); this.route.clear(); if (button.dataset.tool !== 'name' && button.dataset.tool !== 'name-brush') { this.nameCells.clear(); } this.tool = button.dataset.tool as Tool; this.selection = null; this.update(); return; }
       const action = button.dataset.action;
       if (action === 'route-waypoint') { this.route.beginWaypoint(); this.update(); return; }
       if (action === 'route-clear') { this.endRoute(); return; }
@@ -1227,28 +1383,18 @@ export class Editor {
       ) || action === 'palette' || action === 'rename' || action === 'select-all' || action === 'copy' || action === 'paste') { await this.runCommand(action as EditorCommand); return; }
       if (action === 'zoom-fit') this.fitView();
       if (action === 'zoom-in' || action === 'zoom-out') { this.setZoom(this.zoom * (action === 'zoom-in' ? 1.25 : .8)); }
-      if (action === 'finish-range') { const id = this.editingLabel; this.editingLabel = null; this.nameCells.clear(); this.selection = id ? { kind: 'label', id } : null; this.tool = 'select'; this.update(); }
-      if (action === 'clear-range') { this.editingLabel = null; this.nameCells.clear(); this.update(); }
+      if (action === 'clear-range') { this.nameCells.clear(); this.update(); }
       if (action === 'name-to-facility' && this.selection?.kind === 'label') {
         const before = editSnapshot(this.doc), facility = convertNameRangeToFacility(this.doc, this.selection.id);
-        this.nameCells.clear(); this.editingLabel = null; this.editingFacility = null; this.tool = 'select'; this.selection = { kind: 'facility', id: facility.id }; this.commit(before); return;
+        this.nameCells.clear(); this.tool = 'select'; this.selection = { kind: 'facility', id: facility.id }; this.commit(before); return;
       }
       if (action === 'terrain-to-name') { await this.makeName(true); return; }
       if (action === 'make-name') await this.makeName();
       if (action === 'delete') await this.removeSelected();
-      if (action === 'direction-name' || action === 'direction-font') await this.editSelectedDirection(action);
+      if (action === 'direction-name') await this.region.editSelectedDirection();
       if (action === 'object-name' || action === 'font') await this.editObject(action);
-      if (action === 'color') { const object = this.selected(); if (object && 'appeared' in object) { const before = editSnapshot(this.doc, undefined, object.id); object.appeared = !object.appeared; this.commit(before); } }
-      if (action === 'shape') await this.beginShape();
-      if (action === 'finish-shape') { this.editingFacility = null; this.update(); }
-      if (action === 'add-entrance' || action?.startsWith('remove-entrance:')) {
-        const object = this.selected(); if (object && 'origin' in object) {
-          const before = editSnapshot(this.doc, undefined, object.id);
-          if (action === 'add-entrance') addEntrance(object, this.doc.division); else object.entrances.splice(Number(action!.split(':')[1]), 1);
-          this.commit(before);
-        }
-      }
-      if (action === 'edit-range') { const object = this.selected(); if (object && !('origin' in object)) { this.editingLabel = object.id; this.nameCells.clear(); this.tool = 'name'; this.message('既存範囲を編集：四角形・ブラシで追加、Shiftで消去。変更は操作ごとに反映されます。'); this.update(); } }
+      if (action === 'shape' || action === 'edit-range') this.beginShape();
+      if (action === 'entrance-settings') await this.region.editEntrances();
     } catch (error) { this.message(error instanceof Error ? error.message : '操作を実行できませんでした。', true); }
   }
   /** 端への追加数を入力する。@param edge 追加側 @returns 操作完了 */
@@ -1257,14 +1403,38 @@ export class Editor {
   private async makeName(convertTerrain = false): Promise<void> { await this.region.makeNameRange(convertTerrain); }
   /** 名称またはサイズを変更する。@param action 操作種別 @returns 操作完了 */
   private async editObject(action: string): Promise<void> { await this.region.editObject(action); }
-  /** 多角形編集へ切り替える。@param なし @returns 操作完了 */
-  private async beginShape(): Promise<void> {
-    const object = this.selected(); if (!object || !('origin' in object)) return;
-    this.editingFacility = object.id; this.brushSize = this.doc.division; this.update();
+  /** 選択中の名称範囲または設置物を共通の下書きへ開く。@param なし @returns なし */
+  private beginShape(): void {
+    const plan = this.floorplan.plan(), item = plan ? this.floorplan.shapeTarget() : this.selected();
+    if (!item) return;
+    this.cancelGesture();
+    if (plan) { this.floorplan.tool = 'select'; this.floorplan.brushSize = plan.division; }
+    else { this.tool = 'select'; this.brushSize = this.doc.division; }
+    this.lineBrush.beginShape(item.id, item.cells, 'origin' in item ? position(item.origin, plan?.division ?? this.doc.division) : { x: 0, y: 0 },
+      plan ? this.floorplan.applyShape.bind(this.floorplan, item) : this.applyRegionShape.bind(this, item as Facility | NameRange), this.shapeIssue.bind(this));
+    this.update();
   }
+
+  /** 地域の選択対象へ確定形状を反映する。@param item 編集対象 @param cells 確定セル @returns なし */
+  private applyRegionShape(item: Facility | NameRange, cells: CellKey[]): void {
+    if (this.selected() !== item) throw new Error('形状編集の対象が切り替わりました。');
+    const before = editSnapshot(this.doc, undefined, item.id);
+    if ('origin' in item) {
+      const candidate = { ...item, cells };
+      const issue = createPlacementCheck(this.doc, item)(candidate);
+      if (issue) throw new Error(issue);
+      recenterFacility(candidate, this.doc.division);
+      Object.assign(item, candidate);
+    } else applyNameRangeCells(item, new Set(cells), this.doc.division, 'map');
+    this.commit(before);
+  }
+
+  /** 形状の確定を妨げる理由を表示する。@param message 理由 @returns なし */
+  private shapeIssue(message: string): void { this.message(message, true); }
+
   /** 選択対象を削除し、内容を含む外周の切詰めは確認する。@param なし @returns 削除操作の完了 */
   private async removeSelected(): Promise<void> {
-    if (!this.selection || this.selection.kind === 'terrain') return;
+    if (!this.selection) return;
     if (this.selection.kind === 'line') {
       const selected = this.selection, range = lineRange(selected), size = selected.axis === 'x' ? this.doc.cols : this.doc.rows;
       if (mapLinesOccupied(this.doc, selected.axis, range.start, range.end)) {
@@ -1282,10 +1452,11 @@ export class Editor {
       (item) => !ids.has(item.id)); }
     else if (this.selection.kind === 'all') { this.doc.paint = {}; this.doc.trackLines = []; this.doc.tracks = {}; this.doc.stairs = {}; this.doc.facilities = []; this.doc.labels = []; this.doc.directions = []; }
     else if (this.selection.kind === 'line') { const range = lineRange(this.selection); deleteMapLines(this.doc, this.selection.axis, range.start, range.end, true); }
+    else if (this.selection.kind === 'terrain') { this.doc.paint = { ...this.doc.paint }; for (const at of this.selection.cells) paintTerrain(this.doc, at); }
     else if (this.selection.kind === 'direction') this.doc.directions = this.doc.directions.filter(this.notSelected.bind(this));
     else if (this.selection.kind === 'facility') this.doc.facilities = this.doc.facilities.filter(this.notSelected.bind(this));
     else this.doc.labels = this.doc.labels.filter(this.notSelected.bind(this));
-    this.editingLabel = null; this.selection = null; this.editingFacility = null; this.nameCells.clear(); this.commit(before);
+    this.selection = null; this.nameCells.clear(); this.commit(before);
   }
   /** 選択されていない要素を判定する。@param item 対象 @returns 非選択ならtrue */
   private notSelected(item: { id: string }): boolean { return !this.matchesSelection(item); }
@@ -1299,13 +1470,14 @@ export class Editor {
   private async setViewMode(value:boolean):Promise<void>{
     const readOnly=this.session.standaloneViewer||value;await window.desktop?.setReadOnly(readOnly);this.session.readOnly=readOnly;this.session.pendingOpenReadOnly=readOnly;
     document.body.classList.toggle('read-only',readOnly);document.body.style.setProperty('--viewer-ruler-size',`${CANVAS_METRICS.rulerPx}px`);
-    document.title=readOnly?'StoryMapEditor — 閲覧専用':'StoryMapEditor';element('#named-palette-panel').hidden=false;
+    document.title=documentTitle();element('#named-palette-panel').hidden=false;
     this.rails.trackEditor.reset();this.measuring=false;this.measurement=null;this.tool='select';this.route.clear();
   }
   /** 未保存の編集を閉じる前に確認する。@param event 終了イベント @returns なし */
   private beforeUnload(event: BeforeUnloadEvent): void { if (this.session.hasUnsavedWork()) { event.preventDefault(); event.returnValue = ''; } }
   /** ショートカットキーを処理する。@param event キー入力 @returns なし */
   private keyboard(event: KeyboardEvent): void {
+    if ((event.target as Element).closest('wa-dropdown[open]')) return;
     if (this.session.worldActive) return;
     if(this.floorplan.buildingReview&&!document.querySelector('dialog[open]:not(.embedded-panel)')){if(event.key==='Escape'){event.preventDefault();this.floorplan.cancelBuildingReview();}else if(event.metaKey||event.ctrlKey||event.key==='Delete'||event.key==='Backspace')event.preventDefault();return;}
     if (document.querySelector('dialog[open]:not(.embedded-panel)')) { if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'a' && !this.textFocused()) event.preventDefault(); return; }
@@ -1314,15 +1486,55 @@ export class Editor {
       if (action) { event.preventDefault(); this.menuAction(action); return; }
     }
     if (this.session.readOnly && (event.key === 'Delete' || event.key === 'Backspace')) { event.preventDefault(); return; }
-    if (!this.created || event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement || event.target instanceof HTMLTextAreaElement) return;
+    if (!this.created || isThemedTextInput(event.target as Element) || event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement || event.target instanceof HTMLTextAreaElement) return;
     try {
+      if (event.key === 'Escape' && this.cancelEditorStep(event)) return;
+      if (this.lineBrush.editingShape) {
+        if (event.key === 'Enter' && event.target === this.canvas) { event.preventDefault(); this.lineBrush.confirmShape(); this.update(); }
+        if (event.key === 'Delete' || event.key === 'Backspace') event.preventDefault();
+        return;
+      }
+      if (event.key === 'Enter' && (event.target as Element).closest('button, wa-button')) return;
       if ((event.key === 'Delete' || event.key === 'Backspace') && this.rails.tunnelEditor.selection(this.rails.tunnelSurface())) { event.preventDefault(); this.rails.deleteTunnel(); return; }
       if (event.key === 'Enter' && !this.session.readOnly) { const result = this.rails.trackEditor.confirm(this.rails.trackSurface()); if (result.handled) { event.preventDefault(); if (result.issue) this.message(result.issue, true); else if (result.candidates && this.rails.applyTrackCandidates(result.candidates)) { this.rails.trackEditor.cancel(); this.update(); } return; } }
       if ((event.key === 'Delete' || event.key === 'Backspace') && this.rails.trackEditor.selection(this.rails.trackSurface())) { event.preventDefault(); this.rails.deleteTrack(); return; }
       if (event.key === 'Delete' || event.key === 'Backspace') { event.preventDefault(); if (this.floorplan.plan()) void this.floorplan.remove().catch(this.saveError.bind(this)); else void this.removeSelected().catch(this.saveError.bind(this)); }
-      if (event.key === 'Escape') { this.rails.tunnelEditor.reset(); this.rails.trackEditor.cancel(); if (this.commentTool) { this.commentTool = false; this.selectedComment = null; this.update(); return; } if (this.measuring) { this.measuring = false; this.measurement = null; this.update(); return; } if (this.tool === 'route') { this.endRoute(); return; } this.floorplan.cancel(); this.cancelGesture(); this.nameCells.clear(); this.editingLabel = null; this.floorplan.nameCells.clear(); this.floorplan.clearNameEdit(); this.floorplan.selection = null; this.editingFacility = null; this.selection = null; element('#context').hidden = true; this.update(); }
+      if (event.key === 'Escape') {
+        this.rails.tunnelEditor.reset();
+        this.rails.trackEditor.cancel();
+        if (this.commentTool || this.measuring) {
+          this.feedback.clearStatus();
+          if (this.commentTool) { this.commentTool = false; this.selectedComment = null; }
+          else { this.measuring = false; this.measurement = null; }
+          this.update();
+          return;
+        }
+        if (this.tool === 'route') { this.endRoute(); return; }
+        this.selectedComment = null;
+        this.floorplan.cancel(); this.cancelGesture(); this.nameCells.clear(); this.floorplan.nameCells.clear(); this.floorplan.selection = null; this.selection = null; element('#context').hidden = true; this.update();
+      }
     } catch (error) { this.message((error as Error).message, true); }
   }
+  /** 開いているメニュー、配置、形状編集などを上から一段階だけ取り消す。@param event Escape入力 @returns 取り消したか */
+  private cancelEditorStep(event: KeyboardEvent): boolean {
+    const menu = element('#context');
+    if (!menu.hidden) {
+      menu.hidden = true;
+      const trigger = menu.dataset.openedBy && document.querySelector<HTMLElement>(`.shell [data-action="${menu.dataset.openedBy}"]:not(#context *)`);
+      if (trigger) trigger.focus(); else this.canvas.focus();
+      delete menu.dataset.openedBy;
+    }
+    else if (this.clipboard.pastePending || this.pan || this.commentDrag || this.floorplan.gesture || this.regionPointer.dragging()) this.cancelGesture();
+    else if (this.lineBrush.editingShape) { this.feedback.clearStatus(); this.lineBrush.closeShape(); this.update(); }
+    else if (this.placingNew()) {
+      if (this.floorplan.plan()) this.floorplan.tool = 'select'; else this.tool = 'select';
+      this.clearPlacementGuide();
+      this.update();
+    } else return false;
+    event.preventDefault();
+    return true;
+  }
+
   /** 非同期保存の失敗を通知する。@param error 保存エラー @returns なし */
   private saveError(error: Error): void { this.message(error.message, true); }
   /** 一時探索を破棄して選択ツールへ戻る。@param なし @returns なし */
@@ -1340,9 +1552,20 @@ export class Editor {
     if (!this.created) return;
     if (!event.altKey && event.button === 0 && this.commentDown(event)) return;
     if (event.altKey && event.button === 0) { this.pan = { x: event.clientX, y: event.clientY, left: this.stage.scrollLeft, top: this.stage.scrollTop, moved: false }; this.canvas.setPointerCapture(event.pointerId); this.canvas.style.cursor = 'grabbing'; return; }
-    if (this.measuring && event.button === 0) { const at = this.measurePoint(event); if (!at) return; this.measurement = { start: at, end: at, dragging: true, view: this.measureView() }; this.canvas.setPointerCapture(event.pointerId); this.requestRender(); return; }
+    if (this.measuring && event.button === 0) { const at = this.measurePoint(event); if (!at) return; this.measurement = { start: at, end: at, dragging: true, view: this.measureView() }; this.updateMeasurementDetails(); this.canvas.setPointerCapture(event.pointerId); this.requestRender(); return; }
     if (this.clipboard.pastePending && event.button === 0) { this.clipboard.pastePlaced(event); return; }
     const plan = this.floorplan.plan();
+    if (this.lineBrush.editingShape) return;
+    if (!plan && this.placingNew() && event.button === 0) {
+      const at = this.placementPoint(event);
+      if (at) {
+        element('#context').hidden = true; this.canvas.focus();
+        this.placementPointer = event;
+        this.render();
+        void this.placeOnRegion(at, this.tool).catch(this.saveError.bind(this));
+      }
+      return;
+    }
     if (!this.session.readOnly && plan && event.button === 0 && event.shiftKey && (event.metaKey || event.ctrlKey) && !this.measuring) {
       const rect=this.canvas.getBoundingClientRect(), at=canvasToGrid({x:event.clientX-rect.left,y:event.clientY-rect.top},{x:this.stage.scrollLeft,y:this.stage.scrollTop},this.scale(),plan.division), item=this.floorplan.copyItemAt(at);
       if (item) {
@@ -1356,18 +1579,33 @@ export class Editor {
     if (this.rails.trackDown(event)) return;
     if (this.session.readOnly && this.floorplan.plan()) { this.floorplan.selectReadOnly(event); return; }
     if (this.session.readOnly && this.tool !== 'route') { if(event.button===0){const p=this.at(event);if(this.inside(p)){const facility=this.facilityAt(p);this.selection=facility?{kind:'facility',id:facility.id}:this.labelAt(p)??this.nameRangeAt(p)??this.terrainAt(p);this.update();}} return; }
+    if (plan && this.placingNew() && event.button === 0) {
+      if (!this.placementPoint(event)) return;
+      this.placementPointer = event;
+      this.render();
+    }
     if (this.floorplan.plan()) { void this.floorplan.down(event).catch(this.saveError.bind(this)); return; }
     this.regionPointer.down(event);
   }
   /** ポインタの移動を編集へ反映する。@param event 移動イベント @returns なし */
   private move(event: PointerEvent): void {
     if (!this.created) return;
-    if (this.commentDrag) { const view = this.floorplan.plan() ?? this.doc, at = this.commentPoint(event); if (at.x >= 0 && at.y >= 0 && at.x < view.cols * view.division && at.y < view.rows * view.division) { const comment = this.doc.workComments!.data.comments.find(/** 移動対象を探す。@param item コメント @returns 一致か */ item => item.commentId === this.commentDrag!.id)!; comment.position = point(at.x, at.y, view.division); this.update(); } return; }
+    if (this.commentDrag) {
+      const view = this.floorplan.plan() ?? this.doc, cursor = this.commentPoint(event), { id, offset } = this.commentDrag;
+      const x = Math.floor(cursor.x) + offset.x, y = Math.floor(cursor.y) + offset.y;
+      if (x >= 0 && y >= 0 && x < view.cols * view.division && y < view.rows * view.division) {
+        const comment = this.doc.workComments!.data.comments.find(/** 移動対象を探す。@param item コメント @returns 一致か */ item => item.commentId === id)!;
+        comment.position = point(x, y, view.division); this.update();
+      }
+      return;
+    }
     if (this.clipboard.dragging()) { this.clipboard.moveCopyDrag(event); return; }
-    if (this.measuring && this.measurement?.dragging) { const at = this.measurePoint(event, true); if (at) this.measurement.end = at; this.requestRender(); return; }
+    if (this.measuring && this.measurement?.dragging) { const at = this.measurePoint(event, true); if (at) this.measurement.end = at; this.updateMeasurementDetails(); this.requestRender(); return; }
     this.clipboard.setPointer(event);if(this.clipboard.pastePending&&!this.pan){this.regionPointer.hideDirectionTooltip();this.requestRender();return;}
     if (this.pan) { const dx = event.clientX - this.pan.x, dy = event.clientY - this.pan.y; this.pan.moved ||= Math.hypot(dx, dy) > 3; this.stage.scrollTo(this.pan.left - dx, this.pan.top - dy); this.render(); return; }
     if (this.session.readOnly) return;
+    if (this.placingNew()) { this.placementPointer = event; this.regionPointer.hideDirectionTooltip(); this.requestRender(); return; }
+    if (this.lineBrush.editingShape) return;
     if (this.rails.tunnelMove(event)) return;
     if (this.rails.trackMove(event)) return;
     if (this.floorplan.plan()) { this.regionPointer.hideDirectionTooltip(); this.floorplan.move(event); return; }
@@ -1377,7 +1615,7 @@ export class Editor {
   private up(event: PointerEvent): void {
     if (this.commentDrag) { const before = this.commentDrag.before; this.commentDrag = null; if (this.canvas.hasPointerCapture(event.pointerId)) this.canvas.releasePointerCapture(event.pointerId); this.commit(before); return; }
     if (this.clipboard.dragging()) { this.clipboard.finishCopyDrag(event); return; }
-    if (this.measuring && this.measurement?.dragging) { const at = this.measurePoint(event, true); if (at) this.measurement.end = at; this.measurement.dragging = false; if (this.canvas.hasPointerCapture(event.pointerId)) this.canvas.releasePointerCapture(event.pointerId); this.requestRender(); return; }
+    if (this.measuring && this.measurement?.dragging) { const at = this.measurePoint(event, true); if (at) this.measurement.end = at; this.measurement.dragging = false; this.updateMeasurementDetails(); if (this.canvas.hasPointerCapture(event.pointerId)) this.canvas.releasePointerCapture(event.pointerId); this.requestRender(); return; }
     if (this.pan) { const moved = this.pan.moved; this.pan = null; this.canvas.style.cursor = ''; if (this.canvas.hasPointerCapture(event.pointerId)) this.canvas.releasePointerCapture(event.pointerId);
       if (!moved && !this.floorplan.plan() && (this.tool === 'name' || this.tool === 'name-brush')) { const p = this.at(event); if (this.inside(p)) updateNameRangeCells(this.nameCells, connectedPaint(this.doc, key(p.x, p.y)), false); this.update(); } return; }
     if (this.session.readOnly) return;
@@ -1390,25 +1628,96 @@ export class Editor {
   private cancelGesture(): void { if (this.commentDrag) { this.doc = this.commentDrag.before; this.commentDrag = null; } this.rails.cancelGesture(); this.clipboard.cancelDrag(); if (this.measurement?.dragging) this.measurement = null; this.lineBrush.cancel(); this.clipboard.pastePending = false; this.pan = null; this.canvas.style.cursor = '';  this.floorplan.cancel(); this.regionPointer.cancel(); this.update(); }
   /** 対象に合わせた右クリックメニューを開く。@param event 右クリック @returns なし */
   private contextMenu(event: MouseEvent): void {
-    this.selectedComment = null;
+    delete element('#context').dataset.openedBy;
     if(this.session.readOnly){event.preventDefault();return;}
-    if (!this.created) { event.preventDefault(); return; }
+    this.selectedComment = null;
+    if (!this.created || this.lineBrush.editingShape || this.placingNew()) { event.preventDefault(); return; }
     if (this.rails.tunnelEditor.cancel()) { event.preventDefault(); element('#context').hidden = true; this.update(); return; }
     if (this.rails.trackEditor.cancelPending()) { event.preventDefault(); element('#context').hidden = true; this.update(); return; }
     if (this.floorplan.plan()) { this.floorplan.context(event); return; }
     this.regionPointer.contextMenu(event);
   }
   /** 施設・駅パレットのドラッグを開始する。@param event ドラッグ @returns なし */
-  private dragStart(event: DragEvent): void { event.dataTransfer?.setData('text/plain', `storymap:${((event.currentTarget as HTMLElement).dataset.tool ?? (event.currentTarget as HTMLElement).dataset.planTool)}`); }
+  private dragStart(event: DragEvent): void {
+    const button = event.currentTarget as HTMLElement, palette = button.closest<HTMLElement>('[data-tool-palette]')!;
+    if (this.session.worldActive || !canUsePaletteTool(palette, button, this.toolPaletteContext())) { event.preventDefault(); return; }
+    event.dataTransfer?.setData('text/plain', `storymap:${button.dataset.paletteTool}`);
+  }
   /** キャンバスへのドロップを受け付ける。@param event ドラッグ @returns なし */
   private dragOver(event: DragEvent): void { if(this.session.readOnly){event.preventDefault();return;} event.preventDefault(); if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy'; }
+  /** 設置物の初期配置ツールを使っているか判定する。@param なし @returns 配置中か */
+  private placingNew(): boolean {
+    if (this.session.readOnly || this.measuring || this.commentTool || this.clipboard.pastePending || this.lineBrush.editingShape) return false;
+    return this.floorplan.plan() ? ['name-place', 'station', 'furniture', 'landscape'].includes(this.floorplan.tool) : ['name-place', 'station', 'facility'].includes(this.tool);
+  }
+
+  /** 定規や図面の外を除き、現在の表示位置から配置座標を求める。@param event ポインター位置 @returns 分割座標 */
+  private placementPoint(event: MouseEvent): Cell | undefined {
+    const view = this.floorplan.plan() ?? this.doc, rect = this.canvas.getBoundingClientRect();
+    const local = { x: event.clientX - rect.left, y: event.clientY - rect.top };
+    if (local.x < CANVAS_METRICS.rulerPx || local.y < CANVAS_METRICS.rulerPx || local.x >= rect.width || local.y >= rect.height) return;
+    const at = canvasToGrid(local, { x: this.stage.scrollLeft, y: this.stage.scrollTop }, this.scale(), view.division);
+    if (at.x >= 0 && at.y >= 0 && at.x < view.cols * view.division && at.y < view.rows * view.division) return at;
+  }
+
+  /** ポインターが図面から離れたら配置ガイドを消す。@param なし @returns なし */
+  private clearPlacementGuide(): void { this.placementPointer = null; this.requestRender(); }
+
+  /** 地域で基準セルに揃えた施設・駅を仮配置する。@param at 分割座標 @param tool 施設または駅 @returns 配置候補 */
+  private regionFacilityCandidate(at: Cell, tool: 'facility' | 'station'): Facility {
+    const n = this.doc.division;
+    return initialFacility(n, Math.floor(at.x / n), Math.floor(at.y / n), tool);
+  }
+
+  /** 地域マップに名称範囲・施設・駅を作って選択する。@param at 分割セル位置 @param tool 配置する種類 @returns 完了 */
+  private async placeOnRegion(at: Cell, tool: Tool): Promise<void> {
+    const doc = this.doc;
+    if (tool === 'name-place') {
+      const label = await editNameRange(this.dialog, 'map', doc.palettes.map, initialNameCells(at, doc.division), doc.division);
+      if (!label) return;
+      const before = editSnapshot(doc);
+      doc.labels.push(label);
+      this.selection = { kind: 'label', id: label.id };
+      this.tool = 'select';
+      this.commit(before);
+    } else if (tool === 'station' || tool === 'facility') {
+      const item = this.regionFacilityCandidate(at, tool), issue = createPlacementCheck(doc, item)(item);
+      if (issue) throw new Error(issue);
+      if (!await nameFacilityPlacement(this.dialog, item)) return;
+      const before = editSnapshot(doc);
+      doc.facilities.push(item);
+      this.selection = { kind: 'facility', id: item.id };
+      this.tool = 'select';
+      this.commit(before);
+    }
+  }
+
+  /** ポインターの位置に新規作成の候補を描く。@param ctx 描画先 @param ox 横原点 @param oy 縦原点 @returns なし */
+  private drawPlacementGuide(ctx: CanvasRenderingContext2D, ox: number, oy: number): void {
+    if (!this.placingNew() || !this.placementPointer || this.pan) return;
+    const at = this.placementPoint(this.placementPointer);
+    if (!at) return;
+    const plan = this.floorplan.plan();
+    const view = plan ?? this.doc;
+    let guide = plan ? this.floorplan.placementGuide(at) : undefined;
+    if (!plan && this.tool === 'name-place') guide = { origin: { x: 0, y: 0 }, cells: initialNameCells(at, view.division) };
+    else if (!plan && (this.tool === 'facility' || this.tool === 'station')) {
+      const item = this.regionFacilityCandidate(at, this.tool);
+      guide = placedGuide(item, view, createPlacementCheck(this.doc, item)(item));
+    }
+    if (guide) drawInitialPlacement(ctx, guide, this.scale() / view.division, ox, oy, this.canvas.clientWidth, this.canvas.clientHeight);
+  }
+
   /** 施設を指定セルへドロップする。@param event ドロップ @returns なし */
-  private drop(event: DragEvent): void { if(this.session.readOnly){event.preventDefault();return;}
+  private drop(event: DragEvent): void { if(this.session.readOnly || this.lineBrush.editingShape){event.preventDefault();return;}
     if(this.floorplan.buildingReview){event.preventDefault();return;}
     event.preventDefault(); if (!this.created) return; if (this.floorplan.plan()) { void this.floorplan.drop(event).catch(this.saveError.bind(this)); return; } const data = event.dataTransfer?.getData('text/plain'); if (data !== 'storymap:facility' && data !== 'storymap:station') return;
-    const p = this.at(event); if (!this.inside(p)) return; const before = editSnapshot(this.doc);
-    try { const facility = addFacility(this.doc, Math.floor(p.x / this.doc.division), Math.floor(p.y / this.doc.division), data === 'storymap:station' ? 'station' : 'facility');
-      this.selection = { kind: 'facility', id: facility.id }; this.tool = 'select'; this.commit(before);
-    } catch (error) { this.message((error as Error).message, true); }
+    const at = this.placementPoint(event);
+    if (at) {
+      this.tool = data === 'storymap:station' ? 'station' : 'facility';
+      this.placementPointer = event;
+      this.render();
+      void this.placeOnRegion(at, this.tool).catch(this.saveError.bind(this));
+    }
   }
 }

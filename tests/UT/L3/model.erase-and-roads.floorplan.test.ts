@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createDocument, addFacility } from '../../../src/features/map/document.ts';
-import { createFloorplan, makeFixture, addPlanEdge, deletePlanLine } from '../../../src/features/floorplan/document.ts';
+import { createFloorplan, makeFixture } from '../../../src/features/floorplan/document.ts';
 import { eraseWallsInCells } from '../../../src/features/floorplan/erase.ts';
 import { strandsConstruction } from '../../../src/features/floorplan/site.ts';
 import { parseMapModel } from '../../../src/features/persistence/files.ts';

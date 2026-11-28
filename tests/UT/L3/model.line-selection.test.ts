@@ -40,7 +40,7 @@ function atomicMap():void{
 /** 外周に完全に含まれる施設は間取りごと削除され、中間の空白は詰められる。引数なし。@returns なし。 */
 function emptyAndWhole():void{
   const doc=createDocument(24,24);addFacility(doc,22,22);deleteMapLines(doc,'y',20,23,true);assert.equal(doc.facilities.length,0);assert.equal(doc.rows,20);
-  const f=addFacility(doc,12,12);deleteMapLines(doc,'x',4,7);assert.equal(doc.cols,20);assert.equal(doc.facilities[0].origin.X,8);
+  addFacility(doc,12,12);deleteMapLines(doc,'x',4,7);assert.equal(doc.cols,20);assert.equal(doc.facilities[0].origin.X,8);
 }
 /** 間取りの複数行削除が全階で原子的に実行される。引数なし。@returns なし。 */
 function atomicFloor():void{

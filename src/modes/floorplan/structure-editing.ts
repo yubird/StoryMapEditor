@@ -8,7 +8,7 @@ import { pillarAt } from '../../features/floorplan/pillars.ts';
 import { DEFAULT_FONT_SIZE } from '../../features/labels/defaults.ts';
 import { editSnapshot } from '../../features/history/edit-snapshot.ts';
 import { objectContains } from '../../features/placed-assets/objects.ts';
-import { MAX_FLOOR, floorAt, floorNumber } from '../../features/floorplan/floors.ts';
+import { floorAt, floorNumber } from '../../features/floorplan/floors.ts';
 import { InputDialog } from '../../components/dialog.ts';
 import type { Cell, Facility, MapDocument } from '../../models/map.ts';
 import { key } from '../../utils/grid.ts';
@@ -87,7 +87,7 @@ export class FloorplanStructureEditing {
     const options=building?['移動','コピー','削除',...(level>1?['この階の構造を削除']:[]),'範囲を更新','名称を編集','基準を選び直す']:level===1?['登録','削除']:['削除','1階へ移動'];
     const action=await this.host.dialog.open(building?`建物「${building.name}」`:'未登録の構造',[{id:'operation',label:'操作',type:'select',value:building?(building.needsReview?'範囲を更新':'移動'):level===1?'登録':'削除',options}],(building?.needsReview?'範囲の確認が必要です。移動・コピー・削除の前に範囲を更新してください。\n':'')+'階段・梯子でつながる地下・上層構造も対象です。画面の範囲を確認して操作を選んでください。',undefined,'操作を開始');
     if(!action){this.clearStructure();this.host.refresh();return;}
-    if(action.operation==='基準を選び直す'&&building){this.pendingBuildingAnchor=building.id;this.editor.activeLevel='1階';this.clearStructure();this.host.refresh();this.host.notify('1階の壁・床材・柱をクリックして基準位置を選択してください。');return;}
+    if(action.operation==='基準を選び直す'&&building){this.pendingBuildingAnchor=building.id;this.editor.activeLevel='1階';this.clearStructure();this.host.refresh();this.host.notify('1階の基準位置を選択中');return;}
     if(action.operation==='登録'||action.operation==='名称を編集'){
       const values=await this.host.dialog.open(building?'建物名を編集':'建物を登録',[{id:'name',label:'建物名',type:'text',value:building?.name??''},{id:'subtitle',label:'補足',required:false,type:'text',value:building?.subtitle??''},{id:'fontSize',label:'文字サイズ',type:'number',value:String(building?.fontSize??DEFAULT_FONT_SIZE.floorplan),min:4,max:72}]);
       if(!values){this.clearStructure();this.host.refresh();return;}if(!values.name.trim()||values.name.trim().length>300)throw new Error('建物名を1〜300文字で入力してください。');
@@ -103,7 +103,7 @@ export class FloorplanStructureEditing {
       for(const other of root.buildings??[])if(other.id!==building.id&&connectsBuilding(candidate,other))merged.push({id:other.id,name:other.name});
       this.clearStructure();this.editor.structureTools?.close();this.editor.pillarTools?.close();
       this.buildingReview={root,buildingId:building.id,name:building.name,candidate,merged,previousLevel:this.editor.activeLevel};this.structureConfirmation=candidate;
-      element<HTMLCanvasElement>('#map-canvas').focus();this.host.refresh();element('.inspector').scrollTop=0;this.host.notify('建物確認モード：各階の範囲を確認してください。Escapeでキャンセルできます。');return;
+      element<HTMLCanvasElement>('#map-canvas').focus();this.host.refresh();element('.inspector').scrollTop=0;this.host.notify('建物確認モード');return;
     }
     if(building?.needsReview){this.clearStructure();this.host.refresh();this.host.notify('範囲が確定できません。建物の範囲を更新してください。',true);return;}
     if(building)this.structureSelection=confirmedBuildingSelection(building);
@@ -118,7 +118,7 @@ export class FloorplanStructureEditing {
     }
     this.structureOperation=action.operation==='コピー'?'コピー':'移動';this.structureGroundMove=action.operation==='1階へ移動';
     if(this.structureGroundMove){this.editor.activeLevel='1階';this.structurePreview=placeStructure(root,this.structureSelection!,{x:0,y:0},false,true,true);}
-    this.host.refresh();this.host.notify('選択範囲をドラッグして配置してください。');
+    this.host.refresh();this.host.notify('構造の配置先を選択中');
   }
   /** 建物確認モードを取消し、元の階へ戻す。@param なし @returns なし */
   cancelBuildingReview():void{
@@ -131,10 +131,9 @@ export class FloorplanStructureEditing {
   /** 各階を確認できる専用パネルを表示する。@param actions 操作欄 @param info 説明欄 @returns なし */
   buildingReviewControls(actions:HTMLElement,info:HTMLElement):void{
     const review=this.buildingReview!,part=review.candidate.levels[floorNumber(this.editor.plan()!)];
-    info.textContent=`建物「${review.name}」の範囲を確認中\n1階の基準位置から再検出した候補です。\n緑：更新後の候補／色付き：現在の登録範囲\n各階を切り替えて確認してください。\n現在の階：${this.editor.activeLevel}${this.hasReviewRange(part)?` · 床材${part.floors.length}セル／壁${part.walls.length}本`:'（範囲なし）'}\n確認中は編集できません。Escapeでキャンセル。`;info.style.whiteSpace='pre-line';
+    info.textContent=`建物「${review.name}」の範囲を確認中\n緑：更新後の候補／色付き：現在の登録範囲\n現在の階：${this.editor.activeLevel}${this.hasReviewRange(part)?` · 床材${part.floors.length}セル／壁${part.walls.length}本`:'（範囲なし）'}`;info.style.whiteSpace='pre-line';
     const panel=document.createElement('section');panel.setAttribute('aria-label','建物確認モード');actions.append(panel);
-    for(let level=MAX_FLOOR;level>=0;level--){const floor=floorAt(review.root,level);if(!floor)continue;this.editor.button(panel,level===0?'plan-level-b1':`plan-level-${level}`,`${floor.level}${this.hasReviewRange(review.candidate.levels[level])?'':'（範囲なし）'}`);const button=panel.lastElementChild as HTMLButtonElement;button.setAttribute('aria-pressed',String(floor.level===this.editor.activeLevel));button.classList.toggle('active',floor.level===this.editor.activeLevel);}
-    const note=document.createElement('p');note.className='hint';note.textContent=review.merged.length?`接続先：${review.merged.map(/** 併合候補の名称を示す。@param item 建物 @returns 名称 */item=>`「${item.name}」`).join('、')}。併合せず接続を解消する場合はキャンセルしてください。`:'切り離された構造は未登録として残ります。';panel.append(note);
+    const note=document.createElement('p');note.className='hint';note.textContent=review.merged.length?`接続先：${review.merged.map(/** 併合候補の名称を示す。@param item 建物 @returns 名称 */item=>`「${item.name}」`).join('、')}`:'切り離された構造は未登録として残ります。';panel.append(note);
     this.editor.button(panel,'plan-building-review-cancel','キャンセル（Escape）');this.editor.button(panel,'plan-building-review-confirm',review.merged.length?'併合して更新':'この範囲で更新');
   }
   /** 確認した候補範囲を一度の履歴として確定する。@param なし @returns 完了 */

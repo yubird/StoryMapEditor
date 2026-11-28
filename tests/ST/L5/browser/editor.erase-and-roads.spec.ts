@@ -13,7 +13,7 @@ async function eraserMap({ page }: { page: Page }): Promise<void> {
   await load(page, doc); await eraser(page, ['tracks', 'stairs']); await page.locator('#map-canvas').click({ position: { x: 108, y: 108 } });
   let result = await saved(page); expect(result.paint).toEqual(doc.paint); expect(result.trackLines).toEqual([]); expect(result.stairs).toEqual({});
   await page.getByRole('button', { name: '戻す', exact: true }).click(); expect(await saved(page)).toEqual(doc);
-  await page.getByRole('button', { name: '選択', exact: true }).click(); await page.getByRole('button', { name: '消しゴム', exact: true }).click(); await expect(page.locator('[data-erase-target=tracks]')).toBeChecked(); await expect(page.locator('[data-erase-target=terrain]')).not.toBeChecked();
+  await page.getByRole('button', { name: '選択', exact: true }).click(); await page.getByRole('button', { name: '消しゴム', exact: true }).click(); await expect(page.locator('[data-erase-target=tracks]').getByRole('switch')).toBeChecked(); await expect(page.locator('[data-erase-target=terrain]').getByRole('switch')).not.toBeChecked();
   await eraser(page, []); await page.locator('#map-canvas').click({ position: { x: 100, y: 100 } }); expect(await saved(page)).toEqual(doc);
   await eraser(page, ['road', 'tracks', 'stairs']); await page.locator('#brush-size').fill('1'); await page.locator('#map-canvas').click({ position: { x: 100, y: 100 } }); result = await saved(page); expect(Object.keys(result.paint)).toHaveLength(15); expect(result.trackLines).toHaveLength(0); expect(Object.keys(result.stairs)).toHaveLength(15);
   await page.screenshot({ path: 'test-results/phase3-eraser-map.png' });

@@ -1,17 +1,168 @@
-/** 既存のツールを共通グループ・順序に整理する。@param root パレット @param mode 対象モード @returns なし */
-export function groupTools(root: HTMLElement, mode: 'world' | 'map' | 'plan'): void {
-  const attr = mode === 'world' ? 'world-tool' : mode === 'map' ? 'tool' : 'plan-tool';
-  const action = mode === 'world' ? 'world-command' : 'action';
-  const groups: [string, [string, string, string?][]][] = [
-    ['操作', [[attr,'select','選択'],[attr,'erase','消しゴム'],[mode === 'world' ? attr : action,'measure','計測'],[attr,'route','ルート探索'],[attr,'cut','カット']]],
-    ['地形', ['water','forest','earth','gravel','stone'].map(/** 地形の指定を作る。@param id 種別 @returns 指定 */ id => [attr,id])],
-    ['通行', [[attr,'road'],[attr,'street'],[attr,'track','軌道を描く'],[attr,'stairs','段差'],[attr,'station','駅を置く'],[attr,'tunnel','隧道を設置'],[action,'track-connect','軌道を再接続'],[attr,'walkable','通行可能域を設定']]],
-    ['建築', [[attr,'site'],[attr,'wall'],[attr,'fence'],[action,'plan-connect','塀・壁の再接続'],[attr,'door'],[attr,'window'],[attr,'level-stairs'],[attr,'ladder'],[attr,'room'],[attr,'dig'],[attr,'fill']]],
-    ['床材', ['floor-wood','floor-tatami','floor-earth','floor-stone'].map(/** 床材の指定を作る。@param id 種別 @returns 指定 */ id => [attr,id])],
-    ['設置物', [[mode === 'world' ? attr : action,mode === 'world' ? 'comment' : 'comment-tool','コメント'],[attr,'landmark','目印'],[attr,'region','地域'],[attr,'direction','行き先'],[attr,'facility','施設'],[attr,'furniture'],[attr,'landscape']]],
-    ['名称範囲', [[attr,'name','四角形で範囲選択'],[attr,'name-brush','ブラシで範囲選択'],[action,mode === 'world' ? 'name-make' : mode === 'plan' ? 'plan-make-name' : 'make-name','範囲に名称を設定'],[action,mode === 'world' ? 'name-clear' : mode === 'plan' ? 'plan-clear-range' : 'clear-range','範囲選択をクリア']]]
-  ];
-  const sections: HTMLElement[] = [];
-  for (const [title, entries] of groups) { const section = document.createElement('div'), heading = document.createElement('h3'); section.className = 'section'; heading.textContent = title; section.append(heading); for (const [attribute, id, label] of entries) { const button = root.querySelector<HTMLButtonElement>(`[data-${attribute}="${id}"]`); if (!button) continue; if (label) button.textContent = label; section.append(button); } if (section.querySelector('button')) sections.push(section); }
-  root.replaceChildren(...sections);
+import { FLOOR_MATERIALS } from '../features/floorplan/model.ts';
+import { PAINTS, STATION_COLOR, TRACK_COLOR, type Paint } from '../models/map.ts';
+import type { EditorButton } from './themed-button.ts';
+
+type ToolPaletteMode = 'world' | 'region' | 'floorplan';
+type ToolPaletteState = 'unopened' | `${ToolPaletteMode}-${'edit' | 'read'}`;
+type Availability = 'hidden' | 'disabled' | 'enabled';
+
+export interface ToolPaletteContext {
+  state: ToolPaletteState;
+  readOnlyStartup?: boolean;
+  level?: number;
+  hasConnectionFloor?: boolean;
+  hasComments?: boolean;
+  locked?: boolean;
+}
+
+interface PaletteTool {
+  id: string;
+  label: string;
+  modes: readonly ToolPaletteMode[];
+  action?: string;
+  color?: string;
+  draggable?: boolean;
+  floor?: 'ground' | 'basement' | 'above-ground';
+  requiresFloor?: boolean;
+  requiresComments?: boolean;
+}
+
+const all = ['world', 'region', 'floorplan'] as const;
+const local = ['region', 'floorplan'] as const;
+const world = ['world'] as const;
+const region = ['region'] as const;
+const plan = ['floorplan'] as const;
+const readTools = ['select', 'measure'];
+const readRegionTools = [...readTools, 'route'];
+
+const states: Record<ToolPaletteState, { mode: ToolPaletteMode; only?: readonly string[]; disabled?: boolean }> = {
+  unopened: { mode: 'region', disabled: true },
+  'world-edit': { mode: 'world' },
+  'world-read': { mode: 'world', only: readTools },
+  'region-edit': { mode: 'region' },
+  'region-read': { mode: 'region', only: readRegionTools },
+  'floorplan-edit': { mode: 'floorplan' },
+  'floorplan-read': { mode: 'floorplan', only: readTools },
+};
+
+/** 地形の名前と色を使うパレット項目を作る。@param id 地形 @param modes 掲載する図面 @returns ツール定義 */
+function terrain(id: Paint, modes: readonly ToolPaletteMode[]): PaletteTool {
+  return { id, label: PAINTS[id].name, modes, color: PAINTS[id].color, floor: 'ground' };
+}
+
+const groups: readonly [string, readonly PaletteTool[]][] = [
+  ['操作', [
+    { id: 'select', label: '選択', modes: all },
+    { id: 'erase', label: '消しゴム', modes: all },
+    { id: 'measure', label: '計測', modes: all, action: 'measure' },
+    { id: 'route', label: 'ルート探索', modes: region },
+    { id: 'cut', label: 'カット', modes: plan },
+  ]],
+  ['地形', [terrain('water', all), terrain('forest', all), terrain('earth', all), terrain('gravel', all), terrain('stone', local)]],
+  ['通行', [
+    terrain('road', local), terrain('street', local),
+    { id: 'track', label: '軌道を描く', modes: local, color: TRACK_COLOR, floor: 'ground' },
+    { id: 'stairs', label: '段差', modes: local, floor: 'ground' },
+    { id: 'station', label: '駅を置く', modes: local, color: STATION_COLOR, draggable: true, floor: 'ground' },
+    { id: 'tunnel', label: '隧道を設置', modes: local, floor: 'ground' },
+    { id: 'track-connect', label: '軌道を再接続', modes: local, action: 'track-connect', floor: 'ground' },
+    { id: 'walkable', label: '通行可能域を設定', modes: plan },
+  ]],
+  ['建築', [
+    { id: 'site', label: '敷地を塗る', modes: plan, floor: 'ground' },
+    { id: 'wall', label: '壁を描く', modes: plan },
+    { id: 'fence', label: '塀を描く', modes: plan, floor: 'ground' },
+    { id: 'plan-connect', label: '塀・壁の再接続', modes: plan, action: 'plan-connect' },
+    { id: 'door', label: '戸を置く', modes: plan },
+    { id: 'window', label: '窓を置く', modes: plan, floor: 'above-ground' },
+    { id: 'level-stairs', label: '階段を置く', modes: plan, floor: 'above-ground', requiresFloor: true },
+    { id: 'ladder', label: '梯子を置く', modes: plan, floor: 'above-ground', requiresFloor: true },
+    { id: 'room', label: '部屋を設定', modes: plan },
+    { id: 'dig', label: '掘る', modes: plan, floor: 'basement' },
+    { id: 'fill', label: '埋める', modes: plan, floor: 'basement' },
+  ]],
+  ['床材', Object.entries(FLOOR_MATERIALS).map(/** 床材の名前と色を使う。@param entry 床材の定義 @returns ツール定義 */ ([id, material]) => ({
+    id: `floor-${id}`, label: material.name, modes: plan, color: material.color,
+  }))],
+  ['設置物', [
+    { id: 'comment', label: 'コメント', modes: all, action: 'comment-tool', requiresComments: true },
+    { id: 'landmark', label: '目印', modes: world },
+    { id: 'region', label: '地域', modes: world },
+    { id: 'direction', label: '行き先', modes: region },
+    { id: 'facility', label: '施設', modes: region, draggable: true },
+    { id: 'furniture', label: '家具', modes: plan, draggable: true },
+    { id: 'landscape', label: '景観', modes: plan, draggable: true, floor: 'ground' },
+    { id: 'name-place', label: '名称範囲を置く', modes: all },
+  ]],
+];
+
+const tools = new Map<string, PaletteTool>();
+for (const [, entries] of groups) for (const tool of entries) tools.set(tool.id, tool);
+
+/** 作品・図面・階の状態に応じてツールの表示と操作可否を取得する。@param context 現在の画面 @param mode パレットの図面 @param id ツールID @returns ツール状態 */
+export function getToolAvailability(context: ToolPaletteContext, mode: string, id: string): Availability {
+  const state = states[context.state], tool = tools.get(id);
+  if (!tool || state.mode !== mode || !tool.modes.includes(state.mode)) return 'hidden';
+  const only = context.state === 'unopened' && context.readOnlyStartup ? readRegionTools : state.only;
+  if (only && !only.includes(id)) return 'hidden';
+  if (tool.requiresComments && mode !== 'world' && !context.hasComments) return 'hidden';
+  if (mode === 'floorplan' && tool.floor) {
+    const level = context.level ?? 1;
+    if (tool.floor === 'ground' && level !== 1 || tool.floor === 'basement' && level !== 0 || tool.floor === 'above-ground' && level === 0) return 'hidden';
+  }
+  return state.disabled || context.locked || tool.requiresFloor && !context.hasConnectionFloor ? 'disabled' : 'enabled';
+}
+
+/** 定義されたツールを共通の順序で組み立てる。@param root パレットの入れ物 @param mode 対象図面 @returns なし */
+export function mountToolPalette(root: HTMLElement, mode: ToolPaletteMode): void {
+  root.dataset.toolPalette = mode;
+  for (const [title, entries] of groups) {
+    const section = document.createElement('div'), heading = document.createElement('h3');
+    section.className = 'section';
+    heading.className = 'section-heading';
+    heading.textContent = title;
+    section.append(heading);
+    for (const tool of entries) {
+      if (!tool.modes.includes(mode)) continue;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'tool';
+      button.dataset.paletteTool = tool.id;
+      if (mode === 'world') button.dataset.worldTool = tool.id;
+      else if (tool.action) button.dataset.action = tool.action;
+      else if (mode === 'region') button.dataset.tool = tool.id;
+      else button.dataset.planTool = tool.id;
+      if (tool.draggable) { button.draggable = true; button.id = `${mode === 'floorplan' ? 'plan-' : ''}${tool.id}-palette`; }
+      if (tool.color) {
+        const swatch = document.createElement('span');
+        swatch.className = 'swatch';
+        swatch.style.background = tool.color;
+        button.append(swatch);
+      }
+      button.append(tool.label);
+      section.append(button);
+    }
+    if (section.childElementCount === 1) continue;
+    if (!root.childElementCount) section.classList.add('ui-surface');
+    root.append(section);
+  }
+}
+
+/** 画面の状態から、パレットに表示するボタンと無効表示を更新する。@param root パレット @param context 現在の画面 @returns なし */
+export function updateToolPalette(root: HTMLElement, context: ToolPaletteContext): void {
+  for (const section of root.children) {
+    let visible = false;
+    for (const button of section.querySelectorAll<EditorButton>('button, wa-button')) {
+      const state = getToolAvailability(context, root.dataset.toolPalette!, button.dataset.paletteTool ?? '');
+      button.hidden = state === 'hidden';
+      button.disabled = state !== 'enabled';
+      visible ||= !button.hidden;
+    }
+    (section as HTMLElement).hidden = !visible;
+  }
+}
+
+/** パレット上の操作が現在の画面で許可されるか調べる。@param root パレット @param button 操作ボタン @param context 現在の画面 @returns 操作可能か */
+export function canUsePaletteTool(root: HTMLElement, button: HTMLElement, context: ToolPaletteContext): boolean {
+  return getToolAvailability(context, root.dataset.toolPalette!, button.dataset.paletteTool ?? '') === 'enabled';
 }

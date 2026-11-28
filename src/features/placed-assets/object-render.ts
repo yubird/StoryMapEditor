@@ -1,4 +1,4 @@
-import { scaledPixels, handleMetrics, objectTextStroke } from '../canvas/metrics.ts';
+import { scaledPixels, objectTextStroke } from '../canvas/metrics.ts';
 import { objectLabelPosition } from './objects.ts';
 import { rectangularName } from '../labels/resize.ts';
 import { facilityFillPath } from '../canvas/shape-paths.ts';
@@ -8,7 +8,7 @@ import { drawNameText } from '../labels/writing.ts';
 import type { Floorplan } from '../floorplan/model.ts';
 import type { PlanObject } from './objects.ts';
 import { key, position } from '../../utils/grid.ts';
-import { outline } from '../canvas/render.ts';
+import { drawSelectionCorner, outline } from '../canvas/render.ts';
 
 /** 横書き・縦書きの名称を表示幅へ合わせ、収まらない末尾を省略する。@param name 名称 @param available 使用可能な長さ @param ctx 描画先 @param vertical 縦書きか @param size 文字高 @returns 表示する名称 */
 export function fitObjectName(name: string, available: number, ctx: CanvasRenderingContext2D, vertical: boolean, size: number): string {
@@ -24,14 +24,14 @@ function fits(cells: ReadonlySet<string>, x: number, y: number, width: number, h
   for (let py = Math.floor(y - height / 2); py < Math.ceil(y + height / 2); py++) for (let px = Math.floor(x - width / 2); px < Math.ceil(x + width / 2); px++) if (!cells.has(key(px, py))) return false;
   return true;
 }
-/** 汎用設置物と形状内に収めた名称を描く。編集・PNGで共用する。@param ctx 描画先 @param plan 間取り @param scale 基準セル画素 @param ox 原点横 @param oy 原点縦 @param grid 編集表示 @param selected 選択ID @returns なし */
-export function drawObjects(ctx: CanvasRenderingContext2D, plan: Floorplan, scale: number, ox: number, oy: number, grid: boolean, selected?: string): void {
+/** 汎用設置物と形状内に収めた名称を描く。編集・PNGで共用する。@param ctx 描画先 @param plan 間取り @param scale 基準セル画素 @param ox 原点横 @param oy 原点縦 @param grid 編集表示 @param selected 選択ID @param readOnly 閲覧専用か @returns なし */
+export function drawObjects(ctx: CanvasRenderingContext2D, plan: Floorplan, scale: number, ox: number, oy: number, grid: boolean, selected?: string, readOnly = false): void {
   const step = scale / plan.division;
   for (const item of plan.objects) {
     const cells = item.cells, origin = position(item.origin, plan.division), x = ox + origin.x * step, y = oy + origin.y * step; ctx.save(); ctx.fillStyle = item.color;
     ctx.save(); ctx.translate(x, y); ctx.scale(step, step); ctx.fill(facilityFillPath(cells, step)); ctx.restore();
     outline(ctx, cells, step, x, y, item.id === selected ? '#226e48' : '#4b4945');
-    if (grid && selected === item.id && rectangularName(item.cells)) { const b = shapeBounds(cells); ctx.fillStyle = '#226e48'; ctx.fillRect(x + (b.x + b.width) * step - handleMetrics().halfPx, y + (b.y + b.height) * step - handleMetrics().halfPx, handleMetrics().sizePx, handleMetrics().sizePx); }
+    if (grid && selected === item.id && rectangularName(item.cells)) drawSelectionCorner(ctx, shapeBounds(cells), step, x, y, readOnly, '#226e48');
     drawName(ctx, item, cells, plan.division, scale, ox, oy); ctx.restore();
   }
 }

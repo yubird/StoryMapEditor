@@ -1,3 +1,4 @@
+import { setSwitch } from './switch.ts';
 import { enterFloorplan, enterRegionFromWorld } from './canvas.ts';
 import { parseMapModel } from '../../src/features/persistence/files.ts';
 import { CANVAS_METRICS } from '../../src/features/canvas/metrics.ts';
@@ -25,5 +26,5 @@ export async function openPlan(page: Page): Promise<void> {
 /** 消しゴムの対象を複数選択する。@param page 画面 @param targets 対象キー @returns 完了 */
 export async function eraser(page: Page, targets: string[]): Promise<void> {
   await page.getByRole('button', { name: '消しゴム', exact: true }).click();
-  for (const input of await page.locator('[data-erase-target]').all()) await input.setChecked(targets.includes((await input.getAttribute('data-erase-target'))!));
+  for (const input of await page.locator('[data-erase-target]').all()) await setSwitch(input.getByRole('switch'), targets.includes((await input.getAttribute('data-erase-target'))!));
 }

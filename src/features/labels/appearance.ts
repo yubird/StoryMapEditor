@@ -11,9 +11,9 @@ export type RangeAppearance = Pick<NameRange, 'paletteId' | 'showRange' | 'fillC
 export function rangeAppearanceFields(label: RangeAppearance | undefined, doc: Pick<MapDocument, 'palettes'>, scope: PaletteScope, nameField = 'name'): Field[] {
   return [
     subtitleField(label?.subtitle),
-    { id: 'showRange', label: '範囲を常に表示', type: 'checkbox', value: String(label ? label.showRange ?? false : true) },
+    { id: 'showRange', label: '名称範囲を常に表示', type: 'switch', value: String(label ? label.showRange ?? false : true) },
     { ...paletteField(doc, scope, label?.paletteId), paletteNameTarget: nameField },
-    { id: 'translucent', label: '半透明', type: 'checkbox', value: String(label ? label.translucent ?? true : false) },
+    { id: 'translucent', label: '半透明', type: 'switch', value: String(label ? label.translucent ?? true : false) },
   ];
 }
 /** 選択パレットから範囲の表示設定を取得する。@param values 入力値 @param doc 文書 @param scope モード @returns 表示設定 */

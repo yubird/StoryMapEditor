@@ -1,3 +1,5 @@
+import { selectChoice } from '../../../helpers/dropdown.ts';
+import { setSwitch } from '../../../helpers/switch.ts';
 import { enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import {canvasPoint} from '../../../helpers/canvas.ts';
 import {position} from '../../../../src/utils/grid.ts';
@@ -22,26 +24,38 @@ async function clickCell(page: Page, x: number, y: number): Promise<void> { awai
 /** 文書を保存して読み取る。@param page 画面 @returns 文書 */
 async function saved(page: Page): Promise<MapDocument> { const wait = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const file = await wait; const doc = parseMapModel((await decodeFixture(await readFile((await file.path())!))).toString('utf8')); delete doc.viewport; return doc; }
 /** 設置物を入力して確定する。@param page 画面 @param name 名称 @param color 色 @returns 完了 */
-async function configure(page: Page, name: string, color: string): Promise<void> { await page.getByLabel('名称', { exact: true }).fill(name); await page.getByRole('dialog').getByRole('button', { name: `テスト色${color}`, exact: true }).click(); await page.getByLabel('幅（m）', { exact: true }).fill('2'); await page.getByLabel('奥行き（m）', { exact: true }).fill('1'); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click(); }
+async function configure(page: Page, name: string, color: string): Promise<void> {
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByLabel('幅（m）', { exact: true })).toHaveCount(0);
+  await expect(dialog.getByLabel('奥行き（m）', { exact: true })).toHaveCount(0);
+  await dialog.getByLabel('名称', { exact: true }).fill(name);
+  await dialog.getByRole('button', { name: `テスト色${color}`, exact: true }).click();
+  await dialog.getByRole('button', { name: '確定', exact: true }).click();
+}
 /** 家具・景観の配置、名称候補・色履歴、保存と履歴を検証する。@param fixture 画面 @returns 完了 */
 async function workflow({ page }: { page: Page }): Promise<void> {
   await open(page, documentWithPlan());
-  await page.getByRole('button', { name: '家具', exact: true }).click(); await clickCell(page, 3, 3); await configure(page, '長いテーブル名称', '#b17443'); let doc = await saved(page); expect(doc.facilities[0].floorplan!.objects).toHaveLength(1); expect(doc.objectNames.furniture).toEqual(['長いテーブル名称']); expect(doc.facilities[0].floorplan!.objects[0].cells).toHaveLength(32);
-  await page.getByRole('button', { name: '家具', exact: true }).click(); await clickCell(page, 3, 5); await expect(page.locator('datalist option')).toHaveAttribute('value', '長いテーブル名称'); await page.getByRole('button', { name: '長いテーブル名称', exact: true }).click(); await page.getByRole('dialog').getByRole('button', { name: 'テスト色#b17443', exact: true }).click(); await page.getByLabel('文字方向', { exact: true }).selectOption('縦書き'); await page.getByLabel('奥行き（m）', { exact: true }).fill('2'); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
-  await page.getByRole('button', { name: '景観', exact: true }).click(); await clickCell(page, 8, 3); await configure(page, '植え込み', '#599653'); doc = await saved(page); expect(doc.objectNames.landscape).toEqual(['植え込み']); expect(doc.objectNames.furniture).toHaveLength(1); expect(doc.objectColors).toEqual([]); expect(doc.facilities[0].floorplan!.objects[1].writing).toBe('vertical');
+  await page.getByRole('button', { name: '家具', exact: true }).click(); await clickCell(page, 3, 3); await configure(page, '長いテーブル名称', '#b17443');
+  let doc = await saved(page); expect(doc.facilities[0].floorplan!.objects).toHaveLength(1); expect(doc.objectNames.furniture).toEqual(['長いテーブル名称']); expect(doc.facilities[0].floorplan!.objects[0].cells).toHaveLength(16);
+  await drag(page, [4.5, 4.5], [5.5, 4.5]);
+  expect((await saved(page)).facilities[0].floorplan!.objects[0].cells).toHaveLength(32);
+  await page.getByRole('button', { name: '家具', exact: true }).click(); await clickCell(page, 3, 5); await expect(page.locator('datalist option')).toHaveAttribute('value', '長いテーブル名称'); await selectChoice(page.getByLabel('文字方向', { exact: true }), '縦書き'); await configure(page, '長いテーブル名称', '#b17443');
+  await page.getByRole('button', { name: '景観', exact: true }).click(); await clickCell(page, 8, 3); await configure(page, '植え込み', '#599653'); doc = await saved(page); expect(doc.objectNames.landscape).toEqual(['植え込み']); expect(doc.objectNames.furniture).toHaveLength(1); expect(doc.objectColors).toEqual([]); expect(doc.facilities[0].floorplan!.objects[1].writing).toBe('vertical'); expect(doc.facilities[0].floorplan!.objects[2].cells).toHaveLength(16);
   await page.getByRole('button', { name: '戻す', exact: true }).click(); expect((await saved(page)).facilities[0].floorplan!.objects).toHaveLength(2); await page.getByRole('button', { name: 'やり直す', exact: true }).click(); expect(await saved(page)).toEqual(doc);
   await page.screenshot({ path: 'test-results/phase6-objects.png' }); const wait = page.waitForEvent('download'); await page.getByRole('button', { name: 'PNG出力' }).click(); expect((await wait).suggestedFilename()).toContain('1階.png'); await open(page, doc); expect(await saved(page)).toEqual(doc);
 }
-test('家具・景観のサイズ名称色・名称タグ候補・縦書き・保存PNG・Undo／Redo', workflow);
+test('家具・景観のサイズ名称色・名称の補完候補・縦書き・保存PNG・Undo／Redo', workflow);
 /** ブラシ形状・移動・消去と下地破壊の取消を確認する。@param fixture 画面 @returns 完了 */
 async function editing({ page }: { page: Page }): Promise<void> {
   const initial = documentWithPlan(), plan = initial.facilities[0].floorplan!, item = makeObject('furniture', 3, 3, 4); item.name = '机'; plan.objects.push(item); await open(page, initial);
-  await clickCell(page, 3, 3); await page.getByRole('button', { name: 'ブラシで形状を変更', exact: true }).click(); await expect(page.getByRole('slider', { name: 'ブラシサイズ' })).toBeVisible(); await expect(page.locator('#brush-size')).toHaveValue('4'); await clickCell(page, 4, 3); let doc = await saved(page); expect(doc.facilities[0].floorplan!.objects[0]).not.toHaveProperty('brushed'); expect(doc.facilities[0].floorplan!.objects[0].cells).toHaveLength(32);
-  await page.keyboard.down('Shift'); await clickCell(page, 4, 3); await page.keyboard.up('Shift'); expect((await saved(page)).facilities[0].floorplan!.objects[0].cells).toHaveLength(16); await page.getByRole('button', { name: '形状編集を終了', exact: true }).click();
-  await page.getByRole('button', { name: '消しゴム', exact: true }).click(); for (const box of await page.locator('[data-erase-target]').all()) await box.setChecked(await box.getAttribute('data-erase-target') === 'floors'); await clickCell(page, 3, 3); await expect(page.locator('#toast')).toContainText('床材'); doc = await saved(page); expect(doc.facilities[0].floorplan!.floors['12,12']).toBe('wood');
-  for (const box of await page.locator('[data-erase-target]').all()) await box.setChecked(await box.getAttribute('data-erase-target') === 'objects'); await clickCell(page, 3, 3); expect((await saved(page)).facilities[0].floorplan!.objects).toHaveLength(0); await page.getByRole('button', { name: '戻す', exact: true }).click(); expect((await saved(page)).facilities[0].floorplan!.objects).toHaveLength(1);
+  await clickCell(page, 3, 3); await page.getByRole('button', { name: '形状を変更', exact: true }).click(); await expect(page.getByRole('slider', { name: 'ブラシサイズ' })).toBeVisible(); await expect(page.locator('#brush-size')).toHaveValue('4'); await clickCell(page, 4, 3); await page.getByRole('button', { name: '形状を確定', exact: true }).click(); let doc = await saved(page); expect(doc.facilities[0].floorplan!.objects[0]).not.toHaveProperty('brushed'); expect(doc.facilities[0].floorplan!.objects[0].cells).toHaveLength(32);
+  await page.getByRole('button', { name: '形状を変更', exact: true }).click(); await page.getByRole('group', { name: '形状変更パレット' }).getByRole('button', { name: '消しゴム', exact: true }).click(); await clickCell(page, 4, 3); await page.getByRole('button', { name: '形状を確定', exact: true }).click(); expect((await saved(page)).facilities[0].floorplan!.objects[0].cells).toHaveLength(16);
+  await page.getByRole('button', { name: '消しゴム', exact: true }).click(); for (const box of await page.locator('[data-erase-target]').all()) await setSwitch(box.getByRole('switch'), await box.getAttribute('data-erase-target') === 'floors'); await clickCell(page, 3, 3); await expect(page.locator('#toast')).toContainText('床材'); doc = await saved(page); expect(doc.facilities[0].floorplan!.floors['12,12']).toBe('wood');
+  for (const box of await page.locator('[data-erase-target]').all()) await setSwitch(box.getByRole('switch'), await box.getAttribute('data-erase-target') === 'objects'); await clickCell(page, 3, 3); expect((await saved(page)).facilities[0].floorplan!.objects).toHaveLength(0); await page.getByRole('button', { name: '戻す', exact: true }).click(); expect((await saved(page)).facilities[0].floorplan!.objects).toHaveLength(1);
   await page.getByRole('button', { name: '家具', exact: true }).click(); await clickCell(page, 8, 3); await expect(page.locator('#toast')).toContainText('床材'); await expect(page.getByRole('dialog')).toHaveCount(0);
-  await page.getByRole('button', { name: '景観', exact: true }).click(); await clickCell(page, 2, 3); await expect(page.locator('#toast')).toContainText('屋外'); await page.getByRole('button', { name: '水域', exact: true }).click(); await clickCell(page, 8, 3); await page.getByRole('button', { name: '景観', exact: true }).click(); await clickCell(page, 8, 3); await expect(page.locator('#toast')).toContainText('水域');
+  const status = page.locator('#status'); await expect(status).toContainText('床材');
+  await page.getByRole('button', { name: '景観', exact: true }).click(); await expect(status).toBeEmpty();
+  await clickCell(page, 2, 3); await expect(status).toContainText('屋外'); await page.getByRole('button', { name: '水域', exact: true }).click(); await clickCell(page, 8, 3); await page.getByRole('button', { name: '景観', exact: true }).click(); await clickCell(page, 8, 3); await expect(page.locator('#toast')).toContainText('水域');
   await page.getByRole('button', { name: '砂利', exact: true }).click(); await clickCell(page, 8, 3); await page.getByRole('button', { name: '景観', exact: true }).click(); await clickCell(page, 8, 3); await configure(page, '庭石', '#777777'); expect((await saved(page)).facilities[0].floorplan!.paint['34,14']).toBe('gravel');
 }
 test('家具の形状ブラシ・消去・床破壊取消、景観の水域拒否と砂利', editing);
@@ -54,7 +68,13 @@ async function moving({ page }: { page: Page }): Promise<void> {
   await drag(page, [2.5, 2.5], [3.5, 2.5]); let result = (await saved(page)).facilities[0].floorplan!.objects[0]; expect(result.origin.X).toBe(3); expect(result.origin.Y).toBe(2);
   await drag(page, [4, 3], [5, 3.5]); result = (await saved(page)).facilities[0].floorplan!.objects[0]; expect(result.cells).toHaveLength(48);
   await page.keyboard.down('Meta'); await drag(page, [3.5, 2.5], [4, 2.75]); await page.keyboard.up('Meta'); const movedLabel = (await saved(page)).facilities[0].floorplan!.objects[0]; expect(movedLabel.cells).toEqual(result.cells); expect(movedLabel.origin).toEqual(result.origin); expect(movedLabel.label).not.toEqual(result.label);
-  await page.getByRole('button', { name: '名称・色・文字方向・サイズ', exact: true }).click(); await page.getByLabel('名称', { exact: true }).fill('腰掛け'); await page.getByRole('dialog').getByRole('button', { name: '確定' }).click(); expect((await saved(page)).facilities[0].floorplan!.objects[0].label).toEqual(movedLabel.label);
+  await page.getByRole('button', { name: '表示を設定', exact: true }).click();
+  const dialog = page.getByRole('dialog'), name = dialog.getByLabel('名称', { exact: true });
+  await expect(dialog.locator('datalist option')).toHaveText(['椅子']);
+  await expect(name).toHaveAttribute('list', 'editor-name-suggestions');
+  await expect(dialog.getByLabel('幅（m）')).toHaveCount(0);
+  await expect(dialog.locator('.name-history')).toHaveCount(0);
+  await name.fill('腰掛け'); await page.getByRole('dialog').getByRole('button', { name: '確定' }).click(); expect((await saved(page)).facilities[0].floorplan!.objects[0].label).toEqual(movedLabel.label);
   const canvas = page.locator('#map-canvas'); await page.locator('#plan-landscape-palette').dragTo(canvas, { targetPosition: { x: 32 + 8.5 * 32, y: 32 + 5.5 * 32 } }); await expect(page.getByRole('dialog')).toContainText('景観を設置'); await configure(page, '石灯籠', '#888888'); expect((await saved(page)).facilities[0].floorplan!.objects).toHaveLength(2);
 }
 test('家具の移動・矩形アンカー・名称だけ移動・景観パレットからのドロップ', moving);
@@ -103,14 +123,28 @@ async function shapeBrushSizes({ page }: { page: Page }): Promise<void> {
   for (const kind of ['furniture', 'landscape'] as const) {
     const doc = documentWithPlan(), plan = doc.facilities[0].floorplan!; if (kind === 'landscape') plan.floors = {};
     plan.objects.push(makeObject(kind, 3, 3, 4)); await open(page, doc); await clickCell(page, 3, 3);
-    await page.getByRole('button', { name: 'ブラシで形状を変更', exact: true }).click();
+    await page.getByRole('button', { name: '形状を変更', exact: true }).click();
     const slider = page.getByRole('slider', { name: 'ブラシサイズ' }); await expect(slider).toHaveValue('4');
-    await clickCell(page, 4, 3); expect((await saved(page)).facilities[0].floorplan!.objects[0].cells).toHaveLength(32);
-    await page.keyboard.down('Shift'); await clickCell(page, 4, 3); await page.keyboard.up('Shift');
-    await slider.fill('2'); await clickCell(page, 4, 3); expect((await saved(page)).facilities[0].floorplan!.objects[0].cells).toHaveLength(20);
-    await slider.fill('1'); await clickCell(page, 5, 3); expect((await saved(page)).facilities[0].floorplan!.objects[0].cells).toHaveLength(21);
-    await page.keyboard.down('Shift'); await clickCell(page, 5, 3); await page.keyboard.up('Shift');
-    await slider.fill('2'); await page.keyboard.down('Shift'); await clickCell(page, 4, 3); await page.keyboard.up('Shift');
+    const palette = page.getByRole('group', { name: '形状変更パレット' });
+    const finish = page.getByRole('button', { name: '形状を確定', exact: true });
+    const shape = page.getByRole('button', { name: '形状を変更', exact: true });
+    const free = palette.getByRole('button', { name: 'フリー', exact: true });
+    const erase = palette.getByRole('button', { name: '消しゴム', exact: true });
+    const added = await saved(page);
+    await clickCell(page, 4, 3);
+    expect((await saved(page)).facilities[0].floorplan!.objects).toEqual(added.facilities[0].floorplan!.objects);
+    await finish.click();
+    expect((await saved(page)).facilities[0].floorplan!.objects[0].cells).toHaveLength(32);
+    await shape.click();
+    await erase.click(); await clickCell(page, 4, 3);
+    await free.click(); await slider.fill('2'); await clickCell(page, 4, 3); await finish.click();
+    expect((await saved(page)).facilities[0].floorplan!.objects[0].cells).toHaveLength(20);
+    await shape.click();
+    await slider.fill('1'); await clickCell(page, 5, 3); await finish.click();
+    expect((await saved(page)).facilities[0].floorplan!.objects[0].cells).toHaveLength(21);
+    await shape.click();
+    await erase.click(); await slider.fill('1'); await clickCell(page, 5, 3);
+    await slider.fill('2'); await clickCell(page, 4, 3); await finish.click();
     expect((await saved(page)).facilities[0].floorplan!.objects[0].cells).toHaveLength(16);
     await page.screenshot({ path: `test-results/shape-brush-${kind}.png` });
   }
@@ -131,11 +165,11 @@ async function wallSnapping({ page }: { page: Page }): Promise<void> {
     const manualLabel = (await saved(page)).facilities[0].floorplan!.objects[0].label; expect(manualLabel).not.toEqual(item.label);
     await drag(page, [4.09375, 4], [4.59375, 4.25]); snapped = (await saved(page)).facilities[0].floorplan!.objects[0];
     expect(snapped.cells).toHaveLength(30); expect(snapped.label).toEqual(manualLabel); expect(snapped.origin.SX).toBe(.375);
-    await page.getByRole('button', { name: 'ブラシで形状を変更', exact: true }).click(); await page.locator('#brush-size').fill('1'); await page.locator('#brush-size').dispatchEvent('input'); await clickCell(page, 5, 3); await page.getByRole('button', { name: '形状編集を終了', exact: true }).click();
+    await page.getByRole('button', { name: '形状を変更', exact: true }).click(); await page.locator('#brush-size').fill('1'); await page.locator('#brush-size').dispatchEvent('input'); await clickCell(page, 5, 3); await page.getByRole('button', { name: '形状を確定', exact: true }).click();
     loaded = await saved(page); snapped = loaded.facilities[0].floorplan!.objects[0]; expect(snapped.label).toEqual(manualLabel); expect(snapped.cells.length).toBeGreaterThan(30);
     for (const at of snapped.cells) expect(at).toMatch(/^\d+,\d+$/);
     await open(page, loaded); expect((await saved(page)).facilities[0].floorplan!.objects[0]).toEqual(snapped);
-    await clickCell(page, 3, 3); await page.getByRole('button', { name: '名前を中央へ戻す', exact: true }).click(); expect((await saved(page)).facilities[0].floorplan!.objects[0].label).not.toEqual(manualLabel);
+    await clickCell(page, 3, 3); await page.getByRole('button', { name: '名称を中央に戻す', exact: true }).click(); expect((await saved(page)).facilities[0].floorplan!.objects[0].label).not.toEqual(manualLabel);
     await page.locator('#map-canvas').screenshot({ path: `test-results/wall-snap-${kind}.png` });
   }
 }
@@ -155,7 +189,7 @@ async function zoomedWallSnapping({ page }: { page: Page }): Promise<void> {
     const doc = documentWithPlan(), plan = doc.facilities[0].floorplan!; if (kind === 'landscape') plan.floors = {};
     const item = makeObject(kind, 4, 3, 4); item.name = kind === 'furniture' ? '机' : '植木'; plan.objects.push(item);
     plan.walls = [{ id: 'wall', kind: 'wall', start: { X: 3, Y: 2, SX: 0, SY: 0 }, end: { X: 3, Y: 7, SX: 0, SY: 0 } }];
-    await open(page, doc); for (let i = 0; i < 5; i++) await page.getByRole('button', { name: '拡大', exact: true }).click(); await expect(page.locator('#zoom')).toHaveText('300%');
+    await open(page, doc); for (let i = 0; i < 5; i++) await page.getByRole('button', { name: '拡大', exact: true }).click(); await expect(page.locator('#zoom').locator('input')).toHaveValue('300');
     await page.locator('#stage').evaluate(
       /** ズーム後も対象を画面内に保つ。@param element スクロール領域 @returns なし */
       element => element.scrollTo(480, 480)
@@ -172,14 +206,15 @@ test('300%表示でも家具・景観を壁へ再吸着し、壁沿い移動と�
 async function wallEdgeSelection({ page }: { page: Page }): Promise<void> {
   const doc = documentWithPlan(), plan = doc.facilities[0].floorplan!;
   plan.walls = [{ id: 'wall-edge', kind: 'wall', start: { X: 3, Y: 2, SX: 0, SY: 0 }, end: { X: 3, Y: 7, SX: 0, SY: 0 } }];
-  await open(page, doc); for (let i = 0; i < 5; i++) await page.getByRole('button', { name: '拡大', exact: true }).click(); await expect(page.locator('#zoom')).toHaveText('300%');
+  await open(page, doc); for (let i = 0; i < 5; i++) await page.getByRole('button', { name: '拡大', exact: true }).click(); await expect(page.locator('#zoom').locator('input')).toHaveValue('300');
   await page.locator('#stage').evaluate(
     /** 対象の壁を表示領域に入れる。@param element スクロール領域 @returns なし */
     element => element.scrollTo(480, 480)
   );
   await page.locator('#map-canvas').click({ position: { x: 32 + 3 * 96 + 8, y: 32 + 4 * 96 } });
-  await expect(page.locator('#selection-info')).toContainText('壁 · 5m');
-  await expect(page.getByRole('button', { name: '選択した対象を削除', exact: true })).toBeVisible();
+  await expect(page.locator('#selection-info')).toHaveText('壁');
+  await expect(page.locator('#selection-details')).toContainText('5m');
+  await expect(page.getByRole('button', { name: '壁を削除', exact: true })).toBeVisible();
 }
 test('300%の壁は中心から7pxを越える描画内側もクリックで選択できる', wallEdgeSelection);
 
@@ -219,6 +254,6 @@ test('家具と景観のペーストガイド・赤い障害物表示・Shift非
 
 /** 家具削除直後の名称候補とUndoを検証する。@param fixture 画面 @returns 完了 */
 async function deleteFurnitureHistory({page}:{page:Page}):Promise<void>{
- const doc=documentWithPlan(),plan=doc.facilities[0].floorplan!,item=makeObject('furniture',3,3,4);item.name='削除する机';plan.objects=[item];doc.objectNames.furniture=[item.name];await open(page,doc);await clickCell(page,3,3);await page.keyboard.press('Delete');await page.getByRole('button',{name:'家具',exact:true}).click();await clickCell(page,5,5);await expect(page.getByRole('dialog').getByRole('button',{name:item.name,exact:true})).toHaveCount(0);await page.keyboard.press('Escape');await page.getByRole('button',{name:'戻す',exact:true}).click();await page.getByRole('button',{name:'家具',exact:true}).click();await clickCell(page,5,5);await expect(page.getByRole('dialog').getByRole('button',{name:item.name,exact:true})).toBeVisible();await page.keyboard.press('Escape');
+ const doc=documentWithPlan(),plan=doc.facilities[0].floorplan!,item=makeObject('furniture',3,3,4);item.name='削除する机';plan.objects=[item];doc.objectNames.furniture=[item.name];await open(page,doc);await clickCell(page,3,3);await page.keyboard.press('Delete');await page.getByRole('button',{name:'家具',exact:true}).click();await clickCell(page,5,5);await expect(page.getByRole('dialog').locator('datalist option')).toHaveCount(0);await page.keyboard.press('Escape');await page.getByRole('button',{name:'戻す',exact:true}).click();await page.getByRole('button',{name:'家具',exact:true}).click();await clickCell(page,5,5);await expect(page.getByRole('dialog').locator('datalist option')).toHaveText([item.name]);await page.keyboard.press('Escape');
 }
 test('家具削除で名称候補も消えUndoで復元する',deleteFurnitureHistory);

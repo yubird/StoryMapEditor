@@ -1,40 +1,93 @@
+import { mountDropdown, syncDropdown } from './themed-dropdown.ts';
+import { labelInput, numberStepperIcons, WaInput, WaNumberInput, WaTextarea } from './themed-input.ts';
 import type { MountPanel } from '../app/extension-panels.ts';
 import { paletteList } from '../features/palette/list.ts';
-export interface Field { required?: boolean; inlineWithPrevious?: boolean; id: string; label: string; value: string; type?: 'text' | 'textarea' | 'number' | 'select' | 'checkbox' | 'color' | 'palette'; palette?: import('../features/palette/palette.ts').PaletteColor[]; paletteNameTarget?: string; options?: string[]; disabledOptions?: string[]; suggestions?: string[]; colors?: string[]; min?: number; max?: number; step?: number; rows?: number; showWhen?: { id: string; value: string } }
+import { pressButton, themedButton, themedCloseButton } from './themed-button.ts';
+import { PanelActions } from './panel-actions.ts';
+import { themedSwitch } from './themed-switch.ts';
+import WaSwitch from '@awesome.me/webawesome/dist/components/switch/switch.js';
+export interface Field { required?: boolean; inlineWithPrevious?: boolean; id: string; label: string; value: string; type?: 'text' | 'textarea' | 'number' | 'select' | 'switch' | 'color' | 'palette' | 'heading'; palette?: import('../features/palette/palette.ts').PaletteColor[]; paletteNameTarget?: string; options?: string[]; disabledOptions?: string[]; suggestions?: string[]; colors?: string[]; min?: number; max?: number; step?: number; rows?: number; showWhen?: { id: string; value: string } }
 
 export class InputDialog {
   private element = document.createElement('dialog');
   private resolver: ((result: Record<string, string> | null) => void) | null = null;
   private noteGenerator: ((values: Record<string, string>) => string) | null = null;
-  /** 入力ダイアログを初期化する。@param なし @returns ダイアログ */
-  constructor() { document.body.append(this.element); this.element.addEventListener('cancel', this.cancel.bind(this)); }
-  /** 入力項目を表示する。@param title 見出し @param fields 項目 @param note 補足 @param liveNote 入力に応じた説明 @param submitLabel 実行ボタンの表示文 @param extraFields 機能固有の入力欄の生成処理 @param mount 埋め込み先、省略時はモーダル @param readOnly 入力を閲覧専用にするか @returns 確定値、キャンセルまたは閲覧専用ならnull */
-  open(title: string, fields: Field[], note = '', liveNote?: (values: Record<string, string>) => string, submitLabel = '確定', extraFields?: () => HTMLElement, mount?: MountPanel, readOnly = false): Promise<Record<string, string> | null> {
+  private initialValues = '';
+  private closeConfirmation?: InputDialog;
+  /** 入力ダイアログを初期化する。@param themed 共通テーマの確認版を使うか @returns ダイアログ */
+  constructor(private readonly themed = false) {
+    if (themed) this.element.classList.add('themed-editor-dialog');
+    document.body.append(this.element);
+    this.element.addEventListener('cancel', this.cancel.bind(this));
+  }
+  /** 入力項目を表示する。@param title 見出し @param fields 項目 @param note 補足 @param liveNote 入力に応じた説明 @param submitLabel 実行ボタンの表示文 @param extraFields 機能固有の入力欄の生成処理 @param mount 埋め込み先、省略時はモーダル @param readOnly 入力を閲覧専用にするか @param apply パネルの確定処理 @returns 確定値、キャンセルまたは閲覧専用ならnull */
+  async open(title: string, fields: Field[], note = '', liveNote?: (values: Record<string, string>) => string, submitLabel = '確定', extraFields?: () => HTMLElement, mount?: MountPanel, readOnly = false, apply?: (values: Record<string, string>) => boolean): Promise<Record<string, string> | null> {
     this.noteGenerator = liveNote ?? null;
     if (mount) this.element.setAttribute('aria-label', title);
     this.element.toggleAttribute('data-read-only', readOnly);
-    this.element.replaceChildren(); const form = document.createElement('form'), heading = document.createElement('h2'); heading.textContent = title; form.append(heading);
+    this.element.replaceChildren(); const form = document.createElement('form'), heading = document.createElement('h2'); heading.textContent = title;
+    if (this.themed && !mount) {
+      this.element.setAttribute('aria-label', title);
+      const header = document.createElement('div');
+      header.className = 'themed-dialog-header';
+      header.append(heading, themedCloseButton(this.requestClose.bind(this)));
+      form.append(header);
+    } else form.append(heading);
     for (const field of fields) {
-      const label = document.createElement('label'); label.textContent = field.label; if (field.showWhen) { label.dataset.showField = field.showWhen.id; label.dataset.showValue = field.showWhen.value; }
-      const input = field.type === 'select' ? document.createElement('select') : field.type === 'textarea' ? document.createElement('textarea') : document.createElement('input'); input.name = field.id; input.setAttribute('aria-label', field.label); input.required = field.required ?? true;
+      if (field.type === 'heading') {
+        const section = document.createElement('h3');
+        section.className = 'section-heading';
+        section.textContent = field.label;
+        form.append(section);
+        continue;
+      }
+      const label = document.createElement(field.type === 'switch' || !field.type || ['text', 'number', 'textarea'].includes(field.type) ? 'div' : 'label');
+      if (field.showWhen) { label.dataset.showField = field.showWhen.id; label.dataset.showValue = field.showWhen.value; }
+      if (field.type === 'switch') {
+        const control = themedSwitch(field.label, field.value === 'true');
+        control.setAttribute('name', field.id);
+        label.className = 'dialog-switch-field';
+        label.append(control);
+        const previous = form.lastElementChild;
+        if (field.inlineWithPrevious && previous?.matches('label, .dialog-input-field')) {
+          const row = document.createElement('div'); row.className = 'dialog-field-row'; previous.before(row); row.append(previous, label);
+        } else form.append(label);
+        continue;
+      }
+      if (!field.type || field.type === 'text' || field.type === 'number' || field.type === 'textarea') {
+        const input = field.type === 'number' ? new WaNumberInput() : field.type === 'textarea' ? new WaTextarea() : new WaInput();
+        if (input instanceof WaNumberInput) numberStepperIcons(input);
+        input.setAttribute('name', field.id);
+        input.label = field.label;
+        labelInput(input, field.label);
+        input.value = field.value;
+        input.required = field.required ?? true;
+        if (input instanceof WaNumberInput) {
+          if (field.min !== undefined) input.min = field.min;
+          if (field.max !== undefined) input.max = field.max;
+          input.step = field.step ?? 1;
+        } else if (input instanceof WaTextarea) input.rows = field.rows ?? 3;
+        else input.maxlength = 300;
+        label.className = 'dialog-input-field';
+        label.append(input);
+        form.append(label);
+        if (input instanceof WaInput && field.suggestions?.length) this.addSuggestions(input, field.suggestions);
+        continue;
+      }
+      label.textContent = field.label; if (field.type === 'palette' && !field.label) label.hidden = true;
+      const input = field.type === 'select' ? document.createElement('select') : document.createElement('input'); input.name = field.id; input.setAttribute('aria-label', field.label); input.required = field.required ?? true;
       if (input instanceof HTMLSelectElement) {
         for (const value of field.options ?? []) { const option = document.createElement('option'); option.value = value; option.textContent = value; option.disabled = field.disabledOptions?.includes(value) ?? false; input.append(option); }
       } else if (input instanceof HTMLInputElement) {
         input.type = field.type === 'palette' ? 'hidden' : field.type ?? 'text'; if (input.type === 'text') input.maxLength = 300;
         if (field.min !== undefined) input.min = String(field.min); if (field.max !== undefined) input.max = String(field.max); input.step = String(field.step ?? 1);
       }
-      if (input instanceof HTMLTextAreaElement && field.rows !== undefined) input.rows = field.rows;
-      input.value = field.value; if (input instanceof HTMLInputElement && input.type === 'checkbox') { input.checked = field.value === 'true'; input.required = false; input.value = 'true'; label.className = 'checkbox-field'; } label.append(input); form.append(label);
+      input.value = field.value; label.append(input); form.append(label);
       if (field.inlineWithPrevious) { const previous = label.previousElementSibling; if (previous instanceof HTMLLabelElement) { const row = document.createElement('div'); row.className = 'dialog-field-row'; previous.before(row); row.append(previous, label); } }
-      if (input instanceof HTMLInputElement && field.suggestions) {
-        const list = document.createElement('datalist'); list.id = `dialog-suggestions-${field.id}`; input.setAttribute('list', list.id);
-        const tags = document.createElement('div'); tags.className = 'name-history'; tags.setAttribute('aria-label', '使用済み名称');
-        for (const name of field.suggestions) { const option = document.createElement('option'); option.value = name; list.append(option); const tag = document.createElement('button'); tag.type = 'button'; tag.textContent = name; tag.dataset.field = field.id; tag.dataset.value = name; tag.addEventListener('click', this.pickHistory.bind(this)); tags.append(tag); }
-        form.append(list, tags);
-      }
+      if (input instanceof HTMLSelectElement) mountDropdown(input, field.label);
       if (field.type === 'palette') {
         const palette = paletteList(field.palette ?? [], field.value);
-        for (const button of palette.querySelectorAll<HTMLButtonElement>('button')) { button.dataset.field = field.id; button.dataset.value = button.dataset.paletteId; if (field.paletteNameTarget) button.dataset.paletteNameTarget = field.paletteNameTarget; button.addEventListener('click', this.pickPalette.bind(this)); }
+        for (const button of palette.querySelectorAll<ReturnType<typeof themedButton>>('wa-button')) { button.dataset.field = field.id; button.dataset.value = button.dataset.paletteId; if (field.paletteNameTarget) button.dataset.paletteNameTarget = field.paletteNameTarget; button.addEventListener('click', this.pickPalette.bind(this)); }
         form.append(palette);
       }
       if (input instanceof HTMLInputElement && field.colors) {
@@ -46,31 +99,82 @@ export class InputDialog {
     if (extraFields) form.append(extraFields());
     const help = document.createElement('p'); help.className = 'dialog-note'; help.textContent = note; form.append(help);
     const footer = document.createElement('div'); footer.className = 'dialog-actions';
-    const cancel = document.createElement('button'); cancel.type = 'button'; cancel.textContent = readOnly ? '閉じる' : 'キャンセル'; cancel.addEventListener('click', this.cancel.bind(this));
-    const submit = document.createElement('button'); submit.type = 'submit'; submit.className = 'primary'; submit.textContent = submitLabel; footer.append(cancel, submit); form.append(footer);
-    form.addEventListener('submit', this.submit.bind(this, readOnly));
-    if (!readOnly) form.addEventListener('input', this.updateNote.bind(this));
+    const cancel = themedButton(readOnly ? '閉じる' : 'キャンセル');
+    cancel.addEventListener('click', this.cancel.bind(this));
+    const submit = document.createElement('button'); submit.type = 'submit'; submit.className = 'primary'; submit.textContent = submitLabel;
+    if (mount) {
+      if (!readOnly) {
+        submit.hidden = true;
+        const actions = new PanelActions(form.requestSubmit.bind(form), this.resetPanel.bind(this, form, fields));
+        footer.append(actions.element, submit);
+        form.append(footer);
+        /** 現在の値を確定済みの値と比較する。@param なし @returns 編集があるか */
+        const dirty = (): boolean => this.initialValues !== JSON.stringify(this.values(form));
+        form.addEventListener('input', /** ボタンの状態を更新する。@param なし @returns なし */ () => { this.updateNote(); actions.update(dirty()); });
+        form.addEventListener('submit', /** 入力を検証してパネルに反映する。@param event 送信 @returns なし */ event => {
+          event.preventDefault();
+          if (!dirty() || !form.reportValidity() || !apply?.(this.values(form))) return;
+          this.initialValues = JSON.stringify(this.values(form));
+          actions.update(false);
+        });
+      }
+    } else {
+      submit.hidden = true;
+      submit.disabled = readOnly;
+      if (!this.themed) footer.append(cancel);
+      if (!readOnly) footer.append(themedButton(submitLabel, form.requestSubmit.bind(form), true));
+      footer.append(submit); form.append(footer);
+      form.addEventListener('submit', this.submit.bind(this, readOnly));
+      if (!readOnly) form.addEventListener('input', this.updateNote.bind(this));
+    }
+    if (!readOnly) form.addEventListener('change', /** スイッチの変更をフォームの更新処理へ渡す。@param event 変更 @returns なし */ event => {
+      if (event.target instanceof HTMLElement && event.target.matches('wa-switch')) form.dispatchEvent(new Event('input'));
+    });
     this.element.append(form); this.updateNote();
+    if (this.themed) {
+      form.querySelector('input:not([type=hidden]), wa-input, wa-number-input, wa-textarea, wa-switch, textarea, .editor-dropdown wa-button')?.setAttribute('autofocus', '');
+      this.initialValues = JSON.stringify(this.values(form));
+    }
     if (readOnly) {
-      for (const control of form.querySelectorAll<HTMLInputElement | HTMLButtonElement | HTMLSelectElement | HTMLTextAreaElement>('input, button, select, textarea')) {
-        control.disabled = control !== cancel;
+      for (const control of form.querySelectorAll<HTMLInputElement | HTMLButtonElement | HTMLSelectElement | HTMLTextAreaElement | WaSwitch | WaInput | WaNumberInput | WaTextarea>('input, button, select, textarea, wa-switch, wa-input, wa-number-input, wa-textarea')) {
+        control.disabled = true;
+        if (control instanceof HTMLSelectElement) syncDropdown(control);
       }
     }
     if (mount) {
-      const initial = JSON.stringify(this.values(form));
-      mount({ element: this.element, dirty: /** 初期値と比較する。@param なし @returns 変更があるか */ () => !readOnly && JSON.stringify(this.values(form)) !== initial, discard: this.finish.bind(this, null) });
+      this.initialValues = JSON.stringify(this.values(form));
+      mount({ element: this.element, dirty: /** 初期値と比較する。@param なし @returns 変更があるか */ () => !readOnly && JSON.stringify(this.values(form)) !== this.initialValues, discard: this.finish.bind(this, null) });
       this.element.show();
     } else {
+      const firstField = readOnly ? null : form.querySelector<HTMLElement>(
+        ':is(wa-input, wa-number-input, wa-textarea, wa-switch, .editor-dropdown > wa-button, .palette-list > wa-button, input:not([type=hidden]), textarea):not([disabled], [hidden], [hidden] *)'
+      );
+      const focusTarget = firstField ?? form.querySelector<HTMLElement>('.themed-close, .dialog-actions > wa-button:not([disabled], [hidden])');
+      if (focusTarget && 'updateComplete' in focusTarget) await focusTarget.updateComplete;
       this.element.showModal();
+      focusTarget?.focus();
     }
     return new Promise(this.capture.bind(this));
+  }
+  /** パネルの入力を確定済みの初期値に戻す。@param form パネル内のフォーム @param fields 初期値付きの項目 @returns なし */
+  private resetPanel(form: HTMLFormElement, fields: Field[]): void {
+    const initial = JSON.parse(this.initialValues) as Record<string, string>;
+    for (const field of fields) {
+      const input = form.querySelector<WaSwitch | WaInput | WaNumberInput | WaTextarea>(`:is(wa-switch, wa-input, wa-number-input, wa-textarea)[name="${CSS.escape(field.id)}"]`) ?? form.elements.namedItem(field.id);
+      const value = initial[field.id] ?? field.value;
+      if (input instanceof HTMLElement && input.matches('wa-switch')) (input as WaSwitch).checked = value === 'true';
+      else if (input instanceof HTMLInputElement || input instanceof HTMLSelectElement || input instanceof HTMLTextAreaElement || input instanceof WaInput || (input instanceof WaNumberInput || input instanceof WaTextarea)) input.value = value;
+      if (input instanceof HTMLSelectElement) syncDropdown(input);
+    }
+    form.dispatchEvent(new Event('input'));
+    form.querySelector<HTMLElement>('wa-input:not([disabled]), wa-number-input:not([disabled]), input:not([type=hidden]):not(:disabled), textarea:not(:disabled)')?.focus();
   }
   /** パレットの参照を選び、選択枠を更新する。@param event 色ボタン @returns なし */
   private pickPalette(event: MouseEvent): void {
     this.pickHistory(event); const button = event.currentTarget as HTMLButtonElement;
     const name = button.dataset.paletteNameTarget ? this.element.querySelector<HTMLFormElement>('form')!.elements.namedItem(button.dataset.paletteNameTarget) : null;
-    if (name instanceof HTMLInputElement && !name.value.trim()) { name.value = button.title; name.dispatchEvent(new Event('input', { bubbles: true })); }
-    for (const option of button.parentElement!.querySelectorAll('button')) option.setAttribute('aria-pressed', String(option === button));
+    if ((name instanceof HTMLInputElement || name instanceof WaInput) && !name.value?.trim()) { name.value = button.title; name.dispatchEvent(new Event('input', { bubbles: true })); }
+    for (const option of button.parentElement!.querySelectorAll<ReturnType<typeof themedButton>>('wa-button')) pressButton(option, option === event.currentTarget);
   }
   /** 名称タグ・履歴色を対応する入力へ反映する。@param event 履歴のクリック @returns なし */
   private pickHistory(event: MouseEvent): void { const button = event.currentTarget as HTMLButtonElement, input = this.element.querySelector<HTMLInputElement>(`[name="${button.dataset.field}"]`)!; input.value = button.dataset.value!; input.dispatchEvent(new Event('input', { bubbles: true })); input.focus(); }
@@ -78,16 +182,38 @@ export class InputDialog {
   private updateNote(): void {
     const form = this.element.querySelector('form')!;
     for (const label of form.querySelectorAll<HTMLElement>('[data-show-field]')) {
-      const control = form.elements.namedItem(label.dataset.showField!) as HTMLInputElement | HTMLSelectElement, shown = (control instanceof HTMLInputElement && control.type === 'checkbox' ? String(control.checked) : control.value) === label.dataset.showValue;
-      label.style.display = shown ? '' : 'none'; (label.querySelector('input,select') as HTMLInputElement).disabled = !shown;
+      const id = label.dataset.showField!;
+      const control = (form.querySelector<WaSwitch>(`wa-switch[name="${CSS.escape(id)}"]`) ?? form.elements.namedItem(id)) as HTMLInputElement | HTMLSelectElement | WaSwitch;
+      const shown = (control.matches('wa-switch') ? String((control as WaSwitch).checked) : control.value) === label.dataset.showValue;
+      label.hidden = !shown;
+      const dependent = label.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | WaSwitch | WaInput | WaNumberInput | WaTextarea>('input, select, textarea, wa-switch, wa-input, wa-number-input, wa-textarea')!;
+      dependent.disabled = !shown;
+      if (dependent instanceof HTMLSelectElement) syncDropdown(dependent);
     }
     if (!this.noteGenerator) return; const values = this.values(form);
     form.querySelector('.dialog-note')!.textContent = this.noteGenerator(values);
   }
-  /** 未選択のチェックも含めて入力値を読む。@param form 入力フォーム @returns 入力値 */
+  /** 名称入力のネイティブ補完に過去の名称を渡す。@param field 名称欄 @param suggestions 名称候補 @returns なし */
+  private addSuggestions(field: WaInput, suggestions: string[]): void {
+    void field.updateComplete.then(/** 入力と同じシャドウルートに候補一覧を配置する。@param なし @returns なし */ () => {
+      const list = document.createElement('datalist');
+      list.id = 'editor-name-suggestions';
+      for (const name of suggestions) list.append(new Option(name, name));
+      field.input.after(list);
+      field.input.setAttribute('list', list.id);
+    });
+  }
+  /** オフのスイッチも含めて入力値を読む。@param form 入力フォーム @returns 入力値 */
   private values(form: HTMLFormElement): Record<string, string> {
-    const values: Record<string, string> = {}; for (const [key, value] of new FormData(form)) values[key] = String(value);
-    for (const input of form.querySelectorAll<HTMLInputElement>('input[type=checkbox]')) values[input.name] = String(input.checked);
+    const controls = form.querySelectorAll<WaSwitch | WaInput | WaNumberInput | WaTextarea>(':is(wa-switch, wa-input, wa-number-input, wa-textarea)[name]');
+    const names = new Set(Array.from(controls, /** フォームの項目名を取得する。@param input 部品 @returns 項目名 */ input => input.name));
+    const values: Record<string, string> = {};
+    for (const [key, value] of new FormData(form)) {
+      if (!names.has(key)) values[key] = String(value);
+    }
+    for (const input of controls) if (!input.disabled || input instanceof WaSwitch) {
+      values[input.name!] = input instanceof WaSwitch ? String(input.checked) : input.value ?? '';
+    }
     return values;
   }
   /** Promiseの解決処理を保持する。@param resolve 結果コールバック @returns なし */
@@ -99,7 +225,16 @@ export class InputDialog {
     this.finish(values);
   }
   /** 入力を取り消す。@param event キャンセルイベント @returns なし */
-  private cancel(event: Event): void { event.preventDefault(); this.finish(null); }
+  private cancel(event: Event): void { event.preventDefault(); if (this.themed) void this.requestClose(); else this.finish(null); }
+  /** 入力を変更していたら破棄を確認して閉じる。@param なし @returns 破棄確認の完了 */
+  private async requestClose(): Promise<void> {
+    const form = this.element.querySelector('form')!;
+    if (JSON.stringify(this.values(form)) !== this.initialValues) {
+      this.closeConfirmation ??= new InputDialog();
+      if (!await this.closeConfirmation.open('未確定の編集を破棄しますか？', [], '', undefined, '破棄')) return;
+    }
+    this.finish(null);
+  }
   /** 入力を終了して結果を返す。@param result 入力値、取消時はnull @returns なし */
   private finish(result: Record<string, string> | null): void { this.element.close(); this.resolver?.(result); this.resolver = null; }
 }

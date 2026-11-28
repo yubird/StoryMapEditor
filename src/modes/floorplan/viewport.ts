@@ -14,20 +14,20 @@ import type { FloorplanEditor } from './editor.ts';
 
 interface Viewport { left: number; top: number; width: number; height: number }
 
-/** 間取りの編集画面と選択ガイドを描く。@param ctx 描画先 @param plan 表示する階 @param editor 間取りの操作状態 @param scale 基準セルの表示幅 @param viewport 表示範囲 @param sizeLabel 拡縮寸法の表示先 @param hiddenTunnel 仮表示で隠す隧道ID @param drawAllSelection 全体選択の表示処理 @returns なし */
+/** 間取りの画面と選択ガイドを描く。@param ctx 描画先 @param plan 表示する階 @param editor 間取りの操作状態 @param scale 基準セルの表示幅 @param viewport 表示範囲 @param sizeLabel 拡縮寸法の表示先 @param hiddenTunnel 仮表示で隠す隧道ID @param hiddenShapeId 下書き表示に置き換える対象ID @param drawAllSelection 全体選択の表示処理 @param readOnly 閲覧専用か @returns なし */
 export function drawFloorplanViewport(
   ctx: CanvasRenderingContext2D, plan: Floorplan, editor: FloorplanEditor, scale: number,
-  { left, top, width, height }: Viewport, sizeLabel: HTMLElement, hiddenTunnel: string | undefined,
-  drawAllSelection: (cols: number, rows: number, width: number, height: number) => void,
+  { left, top, width, height }: Viewport, sizeLabel: HTMLElement, hiddenTunnel: string | undefined, hiddenShapeId: string | undefined,
+  drawAllSelection: (cols: number, rows: number, width: number, height: number) => void, readOnly: boolean,
 ): void {
   const ox = CANVAS_METRICS.rulerPx + VIEW_MARGIN - left, oy = CANVAS_METRICS.rulerPx + VIEW_MARGIN - top;
-  drawFloorplan(ctx, plan, scale, ox, oy, true, editor.selection && 'id' in editor.selection ? editor.selection.id : undefined, editor.gesture?.wall, editor.gesture?.fixture, (editor.tool === 'walkable' || editor.tool === 'erase' && editor.eraseTargets.has('walkable')), editor.connections(), editor.reference(), editor.gesture?.pillar, hiddenTunnel, editor.selection?.kind === 'multiple' ? new Set(editor.selection.ids) : undefined);
+  drawFloorplan(ctx, plan, scale, ox, oy, true, !hiddenShapeId && editor.selection && 'id' in editor.selection ? editor.selection.id : undefined, editor.gesture?.wall, editor.gesture?.fixture, (editor.tool === 'walkable' || editor.tool === 'erase' && editor.eraseTargets.has('walkable')), editor.connections(), editor.reference(), editor.gesture?.pillar, hiddenTunnel, editor.selection?.kind === 'multiple' ? new Set(editor.selection.ids) : undefined, hiddenShapeId, readOnly);
   if (editor.gesture?.mode === 'connection-move') drawLevelConnections(ctx, [editor.gesture.connection!], scale, ox, oy, editor.isLowerSide(editor.gesture.connection!), true, !editor.gesture.notice, plan.walls, plan.division);
   if (editor.connectionPreview) drawLevelConnections(ctx, [editor.connectionPreview], scale, ox, oy, editor.isLowerSide(editor.connectionPreview), true, canPlaceConnection(editor.facility()!.floorplan!, editor.connectionPreview), plan.walls, plan.division);
   if (editor.nameCells.size) outline(ctx, [...editor.nameCells], scale / plan.division, ox, oy, '#4c8d61');
   if (editor.gesture?.mode === 'name-range' || editor.gesture?.mode === 'stairs-range') outline(ctx, rectangle(editor.gesture.start, editor.gesture.last), scale / plan.division, ox, oy, '#447953');
   if (editor.selection?.kind === 'terrain' || editor.selection?.kind === 'floor') outline(ctx, editor.selection.cells, scale / plan.division, ox, oy, '#2c7653');
-  if (editor.selection?.kind === 'floor') drawNameAnchor(ctx, editor.selection.cells, scale / plan.division, ox, oy);
+  if (editor.selection?.kind === 'floor') drawNameAnchor(ctx, editor.selection.cells, scale / plan.division, ox, oy, readOnly);
   if(editor.showBuildingNames||editor.tool==='structure'||editor.buildingReview)drawBuildings(ctx,editor.facility()!.floorplan!,plan,scale,ox,oy);
   const structure=(editor.structureConfirmation??editor.structureSelection)?.levels[floorNumber(plan)];
   if(structure)drawStructureSelection(ctx,plan,[...new Set([...structure.floors,...structure.site])],structure.walls,scale,ox,oy);

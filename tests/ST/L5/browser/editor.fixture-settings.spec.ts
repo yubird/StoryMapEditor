@@ -9,14 +9,14 @@ async function continuousFixtures({ page }: { page: Page }): Promise<void> {
   for (const [tool, name, y] of [['door', '戸を置く', 8], ['window', '窓を置く', 8], ['door', '戸を置く', 20]] as const) {
     const button = page.getByRole('button', { name, exact: true }); await button.click();
     const start = tool === 'window' ? 14 : 6;
-    await drag(page, [start, y], [start + 2, y]); await expect(button).toHaveClass(/active/);
-    await drag(page, [start, y], [start + 2, y]); await expect(page.locator('#toast')).toContainText('重なる'); await expect(button).toHaveClass(/active/);
-    await drag(page, [start + 4, y], [start + 6, y]); await expect(button).toHaveClass(/active/);
+    await drag(page, [start, y], [start + 2, y]); await expect(page.locator(`#plan-tools [data-plan-tool=${tool}]`)).toHaveClass(/active/);
+    await drag(page, [start, y], [start + 2, y]); await expect(page.locator('#toast')).toContainText('重なる'); await expect(page.locator(`#plan-tools [data-plan-tool=${tool}]`)).toHaveClass(/active/);
+    await drag(page, [start + 4, y], [start + 6, y]); await expect(page.locator(`#plan-tools [data-plan-tool=${tool}]`)).toHaveClass(/active/);
     const plan = (await saved(page)).facilities[0].floorplan!; expect(plan.fixtures.filter(matches)).toHaveLength(y === 20 ? 4 : 2);
     /** 配置した種類を選ぶ。@param fixture 建具 @returns 同種か */
     function matches(fixture: { kind: string }): boolean { return fixture.kind === tool; }
-    await page.getByRole('button', { name: '戻す', exact: true }).click(); await expect(button).toHaveClass(/active/);
-    await page.getByRole('button', { name: 'やり直す', exact: true }).click(); await expect(button).toHaveClass(/active/);
+    await page.getByRole('button', { name: '戻す', exact: true }).click(); await expect(page.locator(`#plan-tools [data-plan-tool=${tool}]`)).toHaveClass(/active/);
+    await page.getByRole('button', { name: 'やり直す', exact: true }).click(); await expect(page.locator(`#plan-tools [data-plan-tool=${tool}]`)).toHaveClass(/active/);
   }
   expect((await saved(page)).facilities[0].floorplan!.fixtures).toHaveLength(6);
 }

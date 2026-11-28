@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {roomGroupDocument} from '../../helpers/room-group.ts';
 import {structureDocument} from '../../helpers/structure.ts';
 import {validateLocalConstruction} from '../../../src/features/floorplan/local-validation.ts';
-import {installConnection,validateLevels} from '../../../src/features/floorplan/levels.ts';
+import {validateLevels} from '../../../src/features/floorplan/levels.ts';
 import {floorAt} from '../../../src/features/floorplan/floors.ts';
 import {syncWallLadders} from '../../../src/features/floorplan/connection-layout.ts';
 import {point,rectangle} from '../../../src/utils/grid.ts';

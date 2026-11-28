@@ -13,7 +13,7 @@ export class StructureTools {
   /** メニューを選択ボタンの右へ開く。@param なし @returns なし */
   private open():void{const button=document.querySelector<HTMLElement>('[data-plan-tool=select]')!,r=button.getBoundingClientRect();this.suppressed=true;this.menu.style.left=`${r.right+4}px`;this.menu.style.top=`${Math.min(r.top,window.innerHeight-100)}px`;this.menu.hidden=false;}
   /** 長押し直後の通常クリックを抑制し、選択後や外側クリックで閉じる。@param event クリック @returns なし */
-  private click(event:MouseEvent):void{const button=(event.target as HTMLElement).closest('button');if(this.suppressed&&button?.dataset.planTool==='select'&&!this.menu.contains(button)){this.suppressed=false;event.preventDefault();event.stopImmediatePropagation();return;}this.suppressed=false;if(button?.dataset.planTool||!this.menu.contains(event.target as Node))this.close();}
+  private click(event:MouseEvent):void{const button=(event.target as HTMLElement).closest<HTMLElement>('button, wa-button');if(this.suppressed&&button?.dataset.planTool==='select'&&!this.menu.contains(button)){this.suppressed=false;event.preventDefault();event.stopImmediatePropagation();return;}this.suppressed=false;if(button?.dataset.planTool||!this.menu.contains(event.target as Node))this.close();}
   /** Escapeでメニューを閉じる。@param event キー @returns なし */
   private key(event:KeyboardEvent):void{if(event.key==='Escape')this.close();}
   /** 待機とメニューを閉じる。@param なし @returns なし */

@@ -1,6 +1,6 @@
 import { drawTunnels } from '../tunnel/render.ts';
 import { drawTrackLines } from '../track/render.ts';
-import { CANVAS_METRICS, scaledPixels, entranceMetrics, directionMetrics, gridPixels, subtitleStroke } from './metrics.ts';
+import { CANVAS_METRICS, scaledPixels, entranceMetrics, directionMetrics, gridPixels, handleMetrics, subtitleStroke } from './metrics.ts';
 import { drawDirectionName } from '../directions/appearance.ts';
 import { SUBTITLE_SCALE } from '../labels/defaults.ts';
 import { retainImage, touchImage, forgetImage, clearImageBudget, releaseCanvasSurface } from './image-budget.ts';
@@ -25,6 +25,20 @@ export function outline(ctx: CanvasRenderingContext2D, cells: CellKey[], step: n
 /** 原点を持つ施設・設置物も相対形状のまま選択輪郭を描く。@param ctx 描画先 @param item 対象 @param division 分割数 @param step セル画素 @param ox 横原点 @param oy 縦原点 @param color 輪郭色 @returns なし */
 export function outlineShape(ctx: CanvasRenderingContext2D, item: { cells: CellKey[]; origin?: GridPoint }, division: number, step: number, ox: number, oy: number, color: string): void {
   const p = item.origin ? position(item.origin, division) : { x: 0, y: 0 }; outline(ctx, item.cells, step, ox + p.x * step, oy + p.y * step, color);
+}
+/** 矩形の角へ選択表示を描く。@param ctx 描画先 @param area 矩形の外形 @param step セル画素 @param ox 横原点 @param oy 縦原点 @param readOnly 閲覧専用か @param color 選択色 @returns なし */
+export function drawSelectionCorner(ctx: CanvasRenderingContext2D, area: Bounds, step: number, ox: number, oy: number, readOnly: boolean, color = '#2d7252'): void {
+  const right = ox + (area.x + area.width) * step, top = oy + area.y * step, handle = handleMetrics();
+  ctx.fillStyle = color;
+  if (readOnly) {
+    const size = Math.min(handle.sizePx, area.width * step, area.height * step);
+    ctx.beginPath();
+    ctx.moveTo(right - size, top);
+    ctx.lineTo(right, top);
+    ctx.lineTo(right, top + size);
+    ctx.closePath();
+    ctx.fill();
+  } else ctx.fillRect(right - handle.halfPx, top + area.height * step - handle.halfPx, handle.sizePx, handle.sizePx);
 }
 /** 幅に収まる名称を返す。@param ctx 描画先 @param text 完全名 @param maxWidth 表示幅 @returns 表示名 */
 function ellipsis(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
@@ -86,18 +100,20 @@ export function drawEntranceMarker(ctx: CanvasRenderingContext2D, x: number, y: 
   ctx.font = `700 ${metrics.fontPx}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = number === 1 ? '#fffef9' : '#343e31';
   ctx.fillText(String(number), x - dx * r / 3, y - dy * r / 3); ctx.restore();
 }
-/** 地図だけを描画する。@param ctx 描画先 @param doc 地図 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @param grid 方眼の有無 @param hiddenTunnelId 編集中に非表示の隧道ID @returns なし */
-export function drawDocument(ctx: CanvasRenderingContext2D, doc: MapDrawing, scale: number, ox: number, oy: number, grid: boolean, hiddenTunnelId?: string): void {
+/** 地図だけを描画する。@param ctx 描画先 @param doc 地図 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @param grid 方眼の有無 @param hiddenTunnelId 編集中に非表示の隧道ID @param hiddenShapeId 下書き表示に置き換える対象ID @returns なし */
+export function drawDocument(ctx: CanvasRenderingContext2D, doc: MapDrawing, scale: number, ox: number, oy: number, grid: boolean, hiddenTunnelId?: string, hiddenShapeId?: string): void {
   const step = gridPixels(scale, doc.division);
   ctx.fillStyle = '#fffef9'; ctx.fillRect(ox, oy, doc.cols * scale, doc.rows * scale);
-  if (grid && scale < 2) { drawOverview(ctx, doc, scale, ox, oy); drawTunnels(ctx, doc, scale, ox, oy, hiddenTunnelId); drawTrackLines(ctx, doc, scale, ox, oy); drawDirections(ctx, doc, scale, ox, oy); return; }
+  if (grid && scale < 2 && !hiddenShapeId) { drawOverview(ctx, doc, scale, ox, oy); drawTunnels(ctx, doc, scale, ox, oy, hiddenTunnelId); drawTrackLines(ctx, doc, scale, ox, oy); drawDirections(ctx, doc, scale, ox, oy); return; }
   const transform = ctx.getTransform(), width = ctx.canvas.width / Math.abs(transform.a || 1), height = ctx.canvas.height / Math.abs(transform.d || 1);
   const area = { x: -ox / scale - 1, y: -oy / scale - 1, width: width / scale + 2, height: height / scale + 2 };
   const index = mapBlocks(doc); index.sync(); const visible = index.view(area);
   for (const block of index.visible(area)) drawMapBlock(ctx, block, doc.division, index.size, scale, ox, oy);
-  drawNameRanges(ctx, visible.labels, doc.division, scale, ox, oy);
+  const labels = hiddenShapeId ? visible.labels.filter(/** 下書きの元の名称範囲を除く。@param item 名称範囲 @returns 描画するか */ item => item.id !== hiddenShapeId) : visible.labels;
+  const facilities = hiddenShapeId ? visible.facilities.filter(/** 下書きの元の施設を除く。@param item 施設 @returns 描画するか */ item => item.id !== hiddenShapeId) : visible.facilities;
+  drawNameRanges(ctx, labels, doc.division, scale, ox, oy);
   drawTrackLines(ctx, doc, scale, ox, oy);
-  drawPlacedAssets(ctx, visible, scale, ox, oy);
+  drawPlacedAssets(ctx, hiddenShapeId ? { ...visible, facilities } : visible, scale, ox, oy);
   if (grid && scale >= 6) {
     const gridStep = step >= 6 ? step : scale, gridDivision = step >= 6 ? doc.division : 1;
     const firstX = Math.max(0, Math.floor(-ox / gridStep)), lastX = Math.min(doc.cols * gridDivision, Math.ceil((width - ox) / gridStep));
@@ -105,9 +121,9 @@ export function drawDocument(ctx: CanvasRenderingContext2D, doc: MapDrawing, sca
     for (let x = firstX; x <= lastX; x++) { ctx.strokeStyle = x % gridDivision === 0 ? '#858b7b55' : '#aeb5a52a'; ctx.lineWidth = CANVAS_METRICS.stroke.gridPx; ctx.beginPath(); ctx.moveTo(ox + x * gridStep, oy); ctx.lineTo(ox + x * gridStep, oy + doc.rows * scale); ctx.stroke(); }
     for (let y = firstY; y <= lastY; y++) { ctx.strokeStyle = y % gridDivision === 0 ? '#858b7b55' : '#aeb5a52a'; ctx.lineWidth = CANVAS_METRICS.stroke.gridPx; ctx.beginPath(); ctx.moveTo(ox, oy + y * gridStep); ctx.lineTo(ox + doc.cols * scale, oy + y * gridStep); ctx.stroke(); }
   }
-  for (const facility of visible.facilities) drawFacilityLabel(ctx, facility, doc, scale, ox, oy);
-  for (const label of visible.labels) drawLabel(ctx, label.name, label.label, label.fontSize, shapeBounds(label.cells), doc, scale, ox, oy, label.writing, label.subtitle);
-  if (scale >= 12) for (const facility of visible.facilities) drawEntrances(ctx, facility, doc, scale, ox, oy);
+  for (const facility of facilities) drawFacilityLabel(ctx, facility, doc, scale, ox, oy);
+  for (const label of labels) drawLabel(ctx, label.name, label.label, label.fontSize, shapeBounds(label.cells), doc, scale, ox, oy, label.writing, label.subtitle);
+  if (scale >= 12) for (const facility of facilities) drawEntrances(ctx, facility, doc, scale, ox, oy);
   drawTunnels(ctx, doc, scale, ox, oy, hiddenTunnelId);
   drawDirections(ctx, doc, scale, ox, oy);
 }

@@ -20,7 +20,7 @@ export abstract class RouteSession {
   click(doc: Pick<MapDrawing, 'paint'>, at: CellKey, changed: () => void): void {
     if (this.busy) return;
     if (this.stops.length >= 2 && this.retryIndex === null && !this.addingWaypoint) return;
-    if (doc.paint[at] !== 'road' && doc.paint[at] !== 'street') { this.path = []; this.warning = '街道またはその他の道をクリックしてください。'; changed(); return; }
+    if (doc.paint[at] !== 'road' && doc.paint[at] !== 'street') { this.path = []; this.warning = '選択位置に道路がありません。'; changed(); return; }
     if (!this.stops.length) { this.stops = [at]; this.warning = ''; changed(); return; }
     if (this.stops.includes(at)) { this.warning = '別の位置を選んでください。'; changed(); return; }
     let editedIndex: number;
@@ -43,13 +43,13 @@ export abstract class RouteSession {
   }
   /** 距離と3種類の徒歩時間を表示する。@param doc 道路を持つ編集面 @returns 右ペイン説明 */
   description(doc: Pick<MapDrawing, 'cellMeters' | 'division'>): string {
-    const lines = ['ルート探索', !this.stops.length ? '道路上の出発点をクリック' : this.stops.length === 1 ? '道路上の到着点をクリック' : `出発 → 経由地${this.stops.length - 2}か所 → 到着`];
+    const lines = ['ルート探索', !this.stops.length ? '出発点を選択中' : this.stops.length === 1 ? '到着点を選択中' : `出発 → 経由地${this.stops.length - 2}か所 → 到着`];
     if (this.busy) lines.push('探索中…');
     if (this.path.length) {
       const meters = this.distanceInCells(this.path) * doc.cellMeters / doc.division;
       lines.push(`行程 ${meters.toLocaleString('ja-JP')}m`);
       for (const [name, speed] of [['ゆっくり目',3],['普通',4],['早足',5]] as const) lines.push(`${name}：約${Math.max(1, Math.ceil(meters / (speed * 1000 / 60)))}分（${speed}km/h）`);
-      lines.push(this.addingWaypoint ? '経由地にする道路上の点をクリックしてください。' : '「経由地を追加」で次の経由地を指定（クリック順・最大10か所）');
+      lines.push(this.addingWaypoint ? '経由地を選択中' : '経由地は最大10か所');
     }
     if (this.warning) lines.push(`⚠ ${this.warning}`);
     lines.push('Escapeまたは解除で終了'); return lines.join('\n');

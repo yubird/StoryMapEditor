@@ -19,6 +19,14 @@ export class EditorFeedback {
     element('#status').textContent = message;
   }
 
+  /** 操作が切り替わったときにステータスと通知を消す。@param なし @returns なし */
+  clearStatus(): void {
+    element('#status').textContent = '';
+    clearTimeout(this.toastTimer);
+    element('#toast').textContent = '';
+    this.hideToast();
+  }
+
   /** 通知を閉じる。@param なし @returns なし */
   private hideToast(): void { element('#toast').hidden = true; }
 

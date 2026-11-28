@@ -1,4 +1,8 @@
+import { numberStepperIcons, WaInput, WaNumberInput } from '../../components/themed-input.ts';
+import { mountDropdown } from '../../components/themed-dropdown.ts';
 import type { MountPanel } from '../../app/extension-panels.ts';
+import { labelButton, pressButton, tabButton, themedButton } from '../../components/themed-button.ts';
+import { PanelActions } from '../../components/panel-actions.ts';
 import { deletePreset, movePreset, savePreset } from './collection.ts';
 import { moveSegment, removeSegment, resizeBoundary, resizeOpening, splitSegment } from './editing.ts';
 import { MATERIALS, presetDisplayName, type Configuration, type FixtureKind, type MaterialId, type Preset, type PresetCollection } from './model.ts';
@@ -11,6 +15,8 @@ export class FixturePresetEditor {
   private readonly dialog = document.createElement('dialog');
   private collection!: PresetCollection;
   private initial = '';
+  private embedded = false;
+  private actions?: PanelActions;
   private finish?: () => void;
   private kind: FixtureKind = 'door';
   private selected = 0;
@@ -33,6 +39,7 @@ export class FixturePresetEditor {
   /** 一覧を開く。確定後の保存に失敗した場合は画面と変更内容を保持する。@param collection 現在の一覧 @param save 作品全体を保存する処理、省略時は参照専用 @param mount 埋め込み先 @returns 編集完了 */
   async open(collection: PresetCollection, save?: (collection: PresetCollection) => Promise<boolean>, mount?: MountPanel): Promise<void> {
     if (this.dialog.open) return;
+    this.embedded = !!mount;
     this.collection = structuredClone(collection); this.initial = JSON.stringify(this.collection); this.kind = 'door'; this.selected = 0; this.draft = null; this.fresh = false; this.pendingMaterial = false; this.openingDefined = true; this.message = ''; this.save = save;
     this.render();
     mount?.({ element: this.dialog, dirty: this.hasDraft.bind(this), discard: this.close.bind(this), busy: this.isBusy.bind(this) });
@@ -42,9 +49,11 @@ export class FixturePresetEditor {
 
   /** 新規入力、既存プリセットの仮編集、一覧の差分を調べる。@param なし @returns 未確定の編集があるか */
   private hasDraft(): boolean {
-    return !!this.save && (this.fresh || this.pendingMaterial ||
-      !!this.draft && JSON.stringify(this.draft) !== JSON.stringify(this.list()[this.selected]) ||
-      JSON.stringify(this.collection) !== this.initial);
+    return !!this.save && (this.hasPresetDraft() || JSON.stringify(this.collection) !== this.initial);
+  }
+  /** 個別編集で入力に差分があるか調べる。@param なし @returns 個別の変更があるか */
+  private hasPresetDraft(): boolean {
+    return this.fresh || this.pendingMaterial || !!this.draft && JSON.stringify(this.draft) !== JSON.stringify(this.list()[this.selected]);
   }
   /** 作品への書き込み中か返す。@param なし @returns 処理中か */
   private isBusy(): boolean { return this.busy; }
@@ -54,8 +63,8 @@ export class FixturePresetEditor {
   /** 表示中の種類の一覧を得る。@param なし @returns プリセット一覧 */
   private list(): Preset[] { return this.kind === 'door' ? this.collection.doors : this.collection.windows; }
   /** 共通のボタンを作る。@param label 表示名 @param action クリック時処理 @param disabled 無効か @returns ボタン */
-  private button(label: string, action: () => void, disabled = false): HTMLButtonElement {
-    const button = document.createElement('button'); button.type = 'button'; button.textContent = label; button.disabled = disabled || this.busy; button.addEventListener('click', action); return button;
+  private button(label: string, action: () => void, disabled = false): ReturnType<typeof themedButton> {
+    const button = themedButton(label, action); button.disabled = disabled || this.busy; return button;
   }
   /** ユーザー操作の例外を画面へ表示する。@param action 操作 @returns なし */
   private run(action: () => void): void {
@@ -67,22 +76,26 @@ export class FixturePresetEditor {
     const heading = document.createElement('h2'); heading.textContent = '建具設定';
     const tabs = document.createElement('div'); tabs.className = 'fixture-preset-tabs'; tabs.setAttribute('role', 'tablist');
     for (const [kind, label] of [['door', '戸'], ['window', '窓']] as const) {
-      const tab = this.button(label, this.switchKind.bind(this, kind), !!this.draft); tab.setAttribute('role', 'tab'); tab.setAttribute('aria-selected', String(this.kind === kind)); tabs.append(tab);
+      const tab = this.button(label, this.switchKind.bind(this, kind), !!this.draft); tabButton(tab, this.kind === kind); tabs.append(tab);
       tab.insertAdjacentHTML('afterbegin', kind === 'door' ? doorIcon : windowIcon); tab.querySelector('svg')?.setAttribute('aria-hidden', 'true');
     }
     const layout = document.createElement('div'); layout.className = 'fixture-preset-layout';
     const list = document.createElement('div'); list.className = 'fixture-preset-list'; list.setAttribute('aria-label', 'プリセット一覧');
     this.list().forEach(/** 一覧の一行を作る。@param item プリセット @param index 表示位置 @returns なし */ (item, index) => {
       const row = document.createElement('div'); row.className = 'fixture-preset-row';
-      const displayName = presetDisplayName(item), select = this.button(displayName, this.select.bind(this, index), !!this.draft); select.className = 'fixture-preset-name'; select.title = displayName; select.setAttribute('aria-pressed', String(index === this.selected && !this.fresh)); row.append(select);
+      const displayName = presetDisplayName(item), select = this.button(displayName, this.select.bind(this, index), !!this.draft); select.className = 'fixture-preset-name'; select.title = displayName; pressButton(select, index === this.selected && !this.fresh); row.append(select);
       if (this.save && index > 0) {
-        const up = this.button('↑', this.reorder.bind(this, item.id, -1), !!this.draft || index === 1); up.setAttribute('aria-label', `${item.name}を上へ`);
-        const down = this.button('↓', this.reorder.bind(this, item.id, 1), !!this.draft || index === this.list().length - 1); down.setAttribute('aria-label', `${item.name}を下へ`);
-        const remove = this.button('×', this.remove.bind(this, item.id), !!this.draft); remove.setAttribute('aria-label', `${item.name}を削除`); row.append(up, down, remove);
+        const up = this.button('↑', this.reorder.bind(this, item.id, -1), !!this.draft || index === 1); labelButton(up, `${item.name}を上へ`);
+        const down = this.button('↓', this.reorder.bind(this, item.id, 1), !!this.draft || index === this.list().length - 1); labelButton(down, `${item.name}を下へ`);
+        const remove = this.button('×', this.remove.bind(this, item.id), !!this.draft); labelButton(remove, `${item.name}を削除`); row.append(up, down, remove);
       }
       list.append(row);
     });
-    if (this.save) list.append(this.button('追加する', this.add.bind(this), !!this.draft));
+    if (this.save) {
+      const add = themedButton('追加する', this.add.bind(this));
+      add.disabled = !!this.draft || this.busy;
+      list.append(add);
+    }
     const detail = document.createElement('section'); detail.className = 'fixture-preset-detail';
     const current = this.draft ?? this.list()[this.selected];
     const preview = fixturePreview(this.kind, current.configuration, !!this.draft && !this.openingDefined);
@@ -92,11 +105,15 @@ export class FixturePresetEditor {
       this.addHandles(preview, current.configuration);
     }
     detail.append(preview);
-    const nameLabel = document.createElement('label'); nameLabel.textContent = 'プリセット名';
-    const name = document.createElement('input'); name.value = presetDisplayName(current); name.disabled = !this.draft || this.busy; name.setAttribute('aria-label', 'プリセット名'); name.addEventListener('input', this.nameChanged.bind(this)); nameLabel.append(name); detail.append(nameLabel);
+    const name = new WaInput(); name.label = 'プリセット名'; name.value = presetDisplayName(current); name.disabled = !this.draft || this.busy;
+    name.addEventListener('input', this.nameChanged.bind(this)); detail.append(name);
     if (this.draft && !this.openingDefined) detail.append(this.button('開口部を設ける', this.defineOpening.bind(this)));
     else if (this.draft) this.renderControls(detail, this.draft.configuration);
-    else if (this.save) detail.append(this.button('編集', this.edit.bind(this), this.selected === 0));
+    else if (this.save) {
+      const edit = themedButton('編集', this.edit.bind(this));
+      edit.disabled = this.selected === 0 || this.busy;
+      detail.append(edit);
+    }
     else {
       const dimensions = document.createElement('p');
       const { sillHeightCm, openingHeightCm } = current.configuration;
@@ -106,15 +123,31 @@ export class FixturePresetEditor {
     layout.append(list, detail);
     const status = document.createElement('p'); status.setAttribute('role', 'status'); status.textContent = this.message;
     const footer = document.createElement('div'); footer.className = 'dialog-actions';
-    if (!this.save) footer.append(this.button('閉じる', this.close.bind(this)));
-    else if (this.draft) { footer.append(this.button('キャンセル', this.cancelDraft.bind(this)), this.button('保存', this.commitDraft.bind(this))); }
-    else footer.append(this.button('キャンセル', this.close.bind(this)), this.button('確定', this.commitAll.bind(this)));
+    this.actions = undefined;
+    if (this.embedded && this.save) {
+      const draft = !!this.draft;
+      this.actions = new PanelActions(draft ? this.commitDraft.bind(this) : this.commitAll.bind(this), draft ? this.cancelDraft.bind(this) : this.resetCollection.bind(this), draft ? '一覧に反映' : '確定');
+      if (draft) {
+        const back = this.button('一覧に戻る', this.cancelDraft.bind(this));
+        back.dataset.fixtureListBack = '';
+        back.hidden = this.hasPresetDraft();
+        footer.append(back);
+      }
+      footer.append(this.actions.element);
+      this.syncActions();
+    } else if (!this.save && !this.embedded) footer.append(this.button('閉じる', this.close.bind(this)));
+    else if (this.save) {
+      const apply = this.draft ? this.commitDraft : this.commitAll;
+      const primary = themedButton(this.draft ? '保存' : '確定', apply.bind(this), true);
+      primary.disabled = this.busy;
+      footer.append(this.button('キャンセル', this.draft ? this.cancelDraft.bind(this) : this.close.bind(this)), primary);
+    }
     this.dialog.replaceChildren(heading, tabs, layout, status, footer);
   }
   /** 建具種類を切り替える。@param kind 切り替え先 @returns なし */
-  private switchKind(kind: FixtureKind): void { this.kind = kind; this.selected = 0; this.message = ''; this.render(); }
+  private switchKind(kind: FixtureKind): void { this.kind = kind; this.selected = 0; this.message = ''; this.render(); this.dialog.querySelector<HTMLButtonElement>('.fixture-preset-tabs [aria-selected=true]')?.focus(); }
   /** 一覧の選択を変更する。@param index 選択位置 @returns なし */
-  private select(index: number): void { this.selected = index; this.message = ''; this.render(); }
+  private select(index: number): void { this.selected = index; this.message = ''; this.render(); this.dialog.querySelector<HTMLButtonElement>('.fixture-preset-name[aria-pressed=true]')?.focus(); }
   /** 新しい空の編集対象を作る。@param なし @returns なし */
   private add(): void {
     this.fresh = true; this.openingDefined = false; this.draft = { id: crypto.randomUUID(), name: '', configuration: { sillHeightCm: this.kind === 'door' ? 0 : 80, openingHeightCm: this.kind === 'door' ? 180 : 60, treatment: 'opening' } }; this.message = ''; this.render();
@@ -124,7 +157,12 @@ export class FixturePresetEditor {
   /** 新規プリセットに初期寸法の開口部を設ける。@param なし @returns なし */
   private defineOpening(): void { this.openingDefined = true; this.message = ''; this.render(); }
   /** 入力中の名前を保持する。@param event 入力イベント @returns なし */
-  private nameChanged(event: Event): void { if (this.draft) this.draft.name = (event.currentTarget as HTMLInputElement).value; }
+  private nameChanged(event: Event): void {
+    if (this.draft) this.draft.name = (event.currentTarget as WaInput).value ?? '';
+    this.syncActions();
+    const back = this.dialog.querySelector<HTMLButtonElement>('[data-fixture-list-back]');
+    if (back) back.hidden = this.hasPresetDraft();
+  }
   /** 開口と素材の編集コントロールを作る。@param parent 表示先 @param config 編集中の設定 @returns なし */
   private renderControls(parent: HTMLElement, config: Configuration): void {
     const dimensions = document.createElement('div'); dimensions.className = 'fixture-preset-dimensions';
@@ -132,23 +170,25 @@ export class FixturePresetEditor {
     dimensions.append(this.numberField('開口高さ（cm）', config.openingHeightCm, this.resize.bind(this, 'height'))); parent.append(dimensions);
     const treatment = document.createElement('select'); treatment.setAttribute('aria-label', '開口部の処理');
     for (const [value, label] of [['opening', '開口部のまま'], ['materials', '素材を決める']] as const) { const option = document.createElement('option'); option.value = value; option.textContent = label; treatment.append(option); }
-    treatment.value = this.pendingMaterial ? 'materials' : config.treatment; treatment.addEventListener('change', this.treatmentChanged.bind(this)); parent.append(treatment);
+    treatment.value = this.pendingMaterial ? 'materials' : config.treatment; treatment.addEventListener('change', this.treatmentChanged.bind(this)); parent.append(treatment); mountDropdown(treatment, '開口部の処理');
     if (config.treatment !== 'materials') { if (this.pendingMaterial) this.appendMaterials(parent); return; }
     const list = document.createElement('div'); list.className = 'fixture-preset-segments';
     for (const [index, segment] of config.segments.entries()) {
       const row = document.createElement('div'); row.textContent = `${MATERIALS[segment.materialId].name} ${segment.heightCm}cm`;
-      const up = this.button('↑', this.moveMaterial.bind(this, index, index - 1), index === 0); up.setAttribute('aria-label', `${MATERIALS[segment.materialId].name}を上へ`);
-      const down = this.button('↓', this.moveMaterial.bind(this, index, index + 1), index === config.segments.length - 1); down.setAttribute('aria-label', `${MATERIALS[segment.materialId].name}を下へ`);
-      const remove = this.button('×', this.removeMaterial.bind(this, index)); remove.setAttribute('aria-label', `${MATERIALS[segment.materialId].name}を削除`); row.append(up, down, remove);
+      const up = this.button('↑', this.moveMaterial.bind(this, index, index - 1), index === 0); labelButton(up, `${MATERIALS[segment.materialId].name}を上へ`);
+      const down = this.button('↓', this.moveMaterial.bind(this, index, index + 1), index === config.segments.length - 1); labelButton(down, `${MATERIALS[segment.materialId].name}を下へ`);
+      const remove = this.button('×', this.removeMaterial.bind(this, index)); labelButton(remove, `${MATERIALS[segment.materialId].name}を削除`); row.append(up, down, remove);
       if (index < config.segments.length - 1) row.append(this.numberField('上の素材の高さ（cm）', segment.heightCm, this.boundary.bind(this, index)));
       list.append(row);
     }
     parent.append(list); this.appendMaterials(parent);
   }
   /** 数値の変更欄を作る。@param label 項目名 @param value 現在値 @param change 変更処理 @returns ラベル */
-  private numberField(label: string, value: number, change: (value: number) => void): HTMLLabelElement {
-    const wrapper = document.createElement('label'); wrapper.textContent = label; const input = document.createElement('input'); input.type = 'number'; input.step = '10'; input.value = String(value); input.setAttribute('aria-label', label);
-    input.addEventListener('change', /** 数値を変更する。@param event 入力 @returns なし */ (event: Event) => change(Number((event.currentTarget as HTMLInputElement).value))); wrapper.append(input); return wrapper;
+  private numberField(label: string, value: number, change: (value: number) => void): WaNumberInput {
+    const input = new WaNumberInput(); input.label = label; input.step = 10; input.value = String(value);
+    numberStepperIcons(input);
+    input.addEventListener('change', /** 数値を変更する。@param なし @returns なし */ () => change(Number(input.value)));
+    return input;
   }
   /** 開口寸法を変更する。@param field 変更対象 @param value 新しい寸法 @returns なし */
   private resize(field: 'sill' | 'height', value: number): void { this.run(/** 寸法を設定する。@param なし @returns なし */ () => { const config = this.draft!.configuration; this.draft!.configuration = resizeOpening(this.kind, config, field === 'sill' ? value : config.sillHeightCm, field === 'height' ? value : config.openingHeightCm); }); }
@@ -318,8 +358,25 @@ export class FixturePresetEditor {
     }
     catch (error) { this.message = error instanceof Error ? error.message : '削除できません。'; } this.render();
   }
-  /** 作業中の一覧を作品全体に保存し、成功したら閉じる。@param なし @returns 保存処理 */
-  private async commitAll(): Promise<void> { if (await this.persist(this.collection)) this.close(); else this.render(); }
+  /** 確定・取消を未確定の編集に合わせて更新する。@param なし @returns なし */
+  private syncActions(): void { this.actions?.update(this.draft ? this.hasPresetDraft() : this.hasDraft(), this.busy); }
+  /** 確定済みの一覧に戻す。@param なし @returns なし */
+  private resetCollection(): void {
+    this.collection = JSON.parse(this.initial) as PresetCollection;
+    this.selected = 0;
+    this.message = '';
+    this.render();
+  }
+  /** 作業中の一覧を作品全体に保存する。@param なし @returns 保存処理 */
+  private async commitAll(): Promise<void> {
+    if (this.embedded && !this.hasDraft()) return;
+    if (await this.persist(this.collection)) {
+      this.initial = JSON.stringify(this.collection);
+      if (!this.embedded) { this.close(); return; }
+      this.message = '建具設定を反映しました。';
+    }
+    this.render();
+  }
   /** 作業中の一覧を作品全体に保存する。@param next 更新候補 @returns 保存できたか */
   private async persist(next: PresetCollection): Promise<boolean> {
     if (this.busy || !this.save) return false; this.busy = true; this.render();

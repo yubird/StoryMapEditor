@@ -1,3 +1,4 @@
+import { setSwitch } from '../../../helpers/switch.ts';
 import { enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { canvasPoint } from '../../../helpers/canvas.ts';
 import { inheritPlanEntrances } from '../../../../src/features/floorplan/entrances.ts';
@@ -31,17 +32,20 @@ async function workflow({ page }: { page: Page }): Promise<void> {
   let updated = await saved(page), plan = updated.facilities[0].floorplan!; expect(plan.entrances[0].side).toBe('bottom'); expect(plan.entrances[0].y).toBe(9); expect(plan.entrances[0].x).toBe(2); expect(updated.facilities[0].entrances).toEqual(originalMap);
   await page.getByRole('button', { name: '消しゴム', exact: true }).click();
   await page.locator('#stage').evaluate(/** 原点へ表示を戻す。@param stage 表示領域 @returns なし */ stage => stage.scrollTo(480, 480));
-  for (const box of await page.locator('[data-erase-target]').all()) await box.setChecked(await box.getAttribute('data-erase-target') === 'entrance-secondary');
+  for (const box of await page.locator('[data-erase-target]').all()) await setSwitch(box.getByRole('switch'), await box.getAttribute('data-erase-target') === 'entrance-secondary');
   await expect(page.locator('[data-erase-target^=entrance-]')).toHaveCount(2);
-  await expect(page.getByLabel('出入り口（主）', { exact: true })).toBeVisible(); await expect(page.getByLabel('出入り口（副）', { exact: true })).toBeVisible();
+  await expect(page.getByRole('switch', { name: '出入り口（主）', exact: true })).toBeVisible(); await expect(page.getByRole('switch', { name: '出入り口（副）', exact: true })).toBeVisible();
   const second = plan.entrances[1]; await page.locator('#map-canvas').click({ position: { x: 32 + second.x! * 32, y: 32 + second.y! * 32 }, modifiers: ['Shift'] });
   plan = (await saved(page)).facilities[0].floorplan!; expect(plan.entrances.map(
     /** 番号を抽出する。@param e 出入り口 @returns 番号 */
     (e) => e.number)).toEqual([1, 3]); expect(plan.site).toEqual(initial.site);
-  await page.getByRole('button', { name: 'マップから出入り口を再取得', exact: true }).click(); await expect(page.getByRole('dialog')).toContainText('間取りで調整した位置と削除状態は失われ'); await page.getByRole('dialog').getByRole('button', { name: 'キャンセル', exact: true }).click(); expect((await saved(page)).facilities[0].floorplan).toEqual(plan);
-  await page.getByRole('button', { name: 'マップから出入り口を再取得', exact: true }).click(); await page.getByRole('dialog').getByRole('button', { name: '再取得', exact: true }).click(); expect((await saved(page)).facilities[0].floorplan).toEqual(resetPlan);
+  await expect(page.getByRole('button', { name: '出入り口を再取得', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: '選択', exact: true }).click();
+  await page.getByRole('button', { name: '出入り口を再取得', exact: true }).click(); await expect(page.getByRole('dialog')).toContainText('間取りで調整した位置と削除状態は失われ'); await page.getByRole('dialog').getByRole('button', { name: 'キャンセル', exact: true }).click(); expect((await saved(page)).facilities[0].floorplan).toEqual(plan);
+  await page.getByRole('button', { name: '出入り口を再取得', exact: true }).click(); await page.getByRole('dialog').getByRole('button', { name: '再取得', exact: true }).click(); expect((await saved(page)).facilities[0].floorplan).toEqual(resetPlan);
   await page.getByRole('button', { name: '戻す', exact: true }).click(); expect((await saved(page)).facilities[0].floorplan).toEqual(plan);
   await page.getByRole('button', { name: 'やり直す', exact: true }).click();
+  await page.getByRole('button', { name: '消しゴム', exact: true }).click();
   const secondaryA = resetPlan.entrances[1], secondaryB = resetPlan.entrances[2];
   await drag(page, { x: secondaryA.x!, y: secondaryA.y! }, { x: secondaryB.x!, y: secondaryB.y! });
   const erased = (await saved(page)).facilities[0].floorplan!; expect(erased.entrances).toEqual([resetPlan.entrances[0]]); expect(erased.site).toEqual(resetPlan.site);

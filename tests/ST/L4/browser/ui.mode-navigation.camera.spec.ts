@@ -7,8 +7,9 @@ import { saved, load, openPlan, eraser } from '../../../helpers/editor-workspace
 async function navigation({ page }: { page: Page }): Promise<void> {
   const doc = createDocument(); addFacility(doc, 2, 2); doc.facilities[0].floorplan = createFloorplan(doc, doc.facilities[0], false);
   await load(page, doc); await expect(page.locator('#brush-controls')).toBeHidden();
-  const palette = page.locator('#map-tools'); await expect(palette.locator('button')).toHaveCount(await palette.locator('button svg').count());
-  await expect(page.getByRole('button', { name: '土', exact: true })).toHaveAttribute('data-tooltip', '土');
+  const palette = page.locator('#map-tools'), tools = palette.locator('[data-palette-tool]:visible');
+  expect(await tools.count()).toBeGreaterThan(0); await expect(tools.locator('svg')).toHaveCount(await tools.count());
+  await expect(palette.locator('[data-tool=earth]')).toHaveAttribute('data-tooltip', '土');
   await expect(palette.locator('h3').filter({ hasText: '設置物' }).locator('..').locator('[data-tool=facility][draggable=true]')).toHaveCount(1);
   await expect(palette.locator('h3').filter({ hasText: '通行' }).locator('..').locator('[data-tool=station][draggable=true]')).toHaveCount(1);
   for (const mode of ['map', 'plan']) {
@@ -21,7 +22,7 @@ async function navigation({ page }: { page: Page }): Promise<void> {
     if (mode === 'map') { expect(afterPan.viewport).toEqual({ ...position, zoom: baseline.viewport!.zoom }); expect(afterPan.viewport).not.toEqual(baseline.viewport); }
     else expect(afterPan.viewport).toEqual(baseline.viewport);
     const coords = { x: box.x + 188, y: box.y + 168 }; await page.mouse.move(coords.x, coords.y); const before = await page.locator('#coordinates').textContent();
-    await page.keyboard.down('Meta'); await page.mouse.wheel(0, -100); await page.keyboard.up('Meta'); await expect(page.locator('#zoom')).not.toHaveText('100%');
+    await page.keyboard.down('Meta'); await page.mouse.wheel(0, -100); await page.keyboard.up('Meta'); await expect(page.locator('#zoom').locator('input')).not.toHaveValue('100');
     await page.mouse.move(coords.x + 1, coords.y); await page.mouse.move(coords.x, coords.y); await expect(page.locator('#coordinates')).toHaveText(before!);
     await page.mouse.click(coords.x, coords.y); const edited = await saved(page), paint = mode === 'map' ? edited.paint : edited.facilities[0].floorplan!.paint; expect(paint['4,4']).toBe('water');
     await page.getByRole('button', { name: '選択', exact: true }).click(); await expect(page.locator('#brush-controls')).toBeHidden();

@@ -1,3 +1,4 @@
+import { setSwitch } from '../../../helpers/switch.ts';
 import { VIEW_MARGIN } from '../../../../src/features/canvas/viewport.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
@@ -23,7 +24,7 @@ async function workflow(page: Page, mode: 'map' | 'plan'): Promise<void> {
   await click(page, 20, 12); await click(page, 20, 28); await page.keyboard.press('Enter');
   result = await saved(page); surface = mode === 'map' ? result : result.facilities[0].floorplan!; expect(surface.trackLines).toHaveLength(4); expect(surface.trackLines![3].startConnection).toEqual({ trackId: surface.trackLines![0].id });
   await click(page, 14, 12); await click(page, 24, 12); await expect(page.locator('#toast')).toContainText('重ね'); await page.keyboard.press('Escape');
-  await click(page, 24, 12, true); await expect(page.locator('#selection-info')).toContainText('軌道を選択中');
+  await click(page, 24, 12, true); await expect(page.locator('#selection-info')).toHaveText('軌道');
   const from = await canvasPoint(page, { x: 28.5 / 4, y: 12.5 / 4 }), to = await canvasPoint(page, { x: 30.5 / 4, y: 12.5 / 4 }), box = (await page.locator('#map-canvas').boundingBox())!;
   await page.mouse.move(box.x + from.x, box.y + from.y); await page.mouse.down(); await page.mouse.move(box.x + to.x, box.y + to.y, { steps: 5 }); await page.mouse.up();
   result = await saved(page); surface = mode === 'map' ? result : result.facilities[0].floorplan!; expect(surface.trackLines![0].end).toEqual({ X: 7, Y: 3, SX: 2, SY: 0 });
@@ -80,7 +81,7 @@ async function placeAndPaintNearTracks({ page }: { page: Page }): Promise<void> 
   await click(page, 44, 34);
   await expect(page.locator('#toast')).toContainText('駅が他の施設と重なる');
   await expect(undo).toBeDisabled();
-  await click(page, 32, 34);
+  await click(page, 32, 34); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
   const placed = await saved(page);
   expect(placed.facilities).toHaveLength(2);
   expect(placed.trackLines![0].endConnection).toEqual({ facilityId: placed.facilities[1].id });
@@ -97,7 +98,7 @@ async function placeAndPaintNearTracks({ page }: { page: Page }): Promise<void> 
   expect(unpainted.trackLines).toEqual(placed.trackLines);
 
   await page.getByRole('button', { name: '消しゴム', exact: true }).click();
-  for (const option of await page.locator('[data-erase-target]').all()) await option.setChecked((await option.getAttribute('data-erase-target')) === 'tracks');
+  for (const option of await page.locator('[data-erase-target]').all()) await setSwitch(option.getByRole('switch'), (await option.getAttribute('data-erase-target')) === 'tracks');
   await click(page, 24, 33);
   expect((await saved(page)).trackLines).toEqual([]);
   await undo.click();
@@ -114,13 +115,13 @@ async function rightClickCancel(page: Page, mode: 'map' | 'plan'): Promise<void>
   await click(page, 12, 12); await cancelAt(20, 20);
   await click(page, 12, 24); await click(page, 28, 24); await page.keyboard.press('Enter');
   await click(page, 12, 36); await click(page, 20, 36); await click(page, 28, 40); await cancelAt(36, 44);
-  await click(page, 40, 40); await click(page, 48, 44); await page.keyboard.press('Escape'); await expect(tool).toHaveClass(/active/);
+  await click(page, 40, 40); await click(page, 48, 44); await page.keyboard.press('Escape'); await expect(page.locator(mode === 'map' ? '#map-tools [data-tool=track]' : '#plan-tools [data-plan-tool=track]')).toHaveClass(/active/);
   await click(page, 40, 32); await click(page, 48, 32); await click(page, 52, 36); await page.keyboard.press('Enter');
   let result = await saved(page), surface = mode === 'map' ? result : result.facilities[0].floorplan!;
   expect(surface.trackLines).toHaveLength(3); expect(surface.trackLines![0].start).toEqual({ X: 3, Y: 6, SX: 0, SY: 0 }); expect(surface.trackLines![1].start).toEqual({ X: 10, Y: 8, SX: 0, SY: 0 });
   await page.getByRole('button', { name: '戻す', exact: true }).click(); result = await saved(page); surface = mode === 'map' ? result : result.facilities[0].floorplan!; expect(surface.trackLines).toHaveLength(1);
   /** 仮線の終点へ移動して右クリックする。@param x 分割列 @param y 分割行 @returns 完了 */
-  async function cancelAt(x: number, y: number): Promise<void> { const at = await canvasPoint(page, { x: (x + .5) / 4, y: (y + .5) / 4 }); await page.locator('#map-canvas').hover({ position: at }); await page.locator('#map-canvas').click({ position: at, button: 'right' }); await expect(page.locator('#context')).toBeHidden(); await expect(tool).toHaveClass(/active/); }
+  async function cancelAt(x: number, y: number): Promise<void> { const at = await canvasPoint(page, { x: (x + .5) / 4, y: (y + .5) / 4 }); await page.locator('#map-canvas').hover({ position: at }); await page.locator('#map-canvas').click({ position: at, button: 'right' }); await expect(page.locator('#context')).toBeHidden(); await expect(page.locator(mode === 'map' ? '#map-tools [data-tool=track]' : '#plan-tools [data-plan-tool=track]')).toHaveClass(/active/); }
 }
 test('地域の軌道をEnterで一括確定し右クリック・Escapeで作成中の全区間を取消', /** 地域の確定と取消を確認する。@param fixture 画面 @returns 完了 */ async ({ page }) => rightClickCancel(page, 'map'));
 test('間取りの軌道をEnterで一括確定し右クリック・Escapeで作成中の全区間を取消', /** 間取りの確定と取消を確認する。@param fixture 画面 @returns 完了 */ async ({ page }) => rightClickCancel(page, 'plan'));
@@ -179,14 +180,14 @@ async function stationApproach(page: Page, mode: 'map' | 'plan', operation: 'mov
   await page.getByRole('button', { name: '選択', exact: true }).click();
   if (operation === 'move') await drag(38.5, 32.5, 34.5, 32.5);
   else {
-    await click(page, 35, 32); await page.getByRole('button', { name: 'ブラシで形状を変更', exact: true }).click(); await page.locator('#brush-size').fill('1'); await click(page, 32, 33); await page.getByRole('button', { name: '形状編集を終了', exact: true }).click();
+    await click(page, 35, 32); await page.getByRole('button', { name: '形状を変更', exact: true }).click(); await page.locator('#brush-size').fill('1'); await click(page, 32, 33); await page.getByRole('button', { name: '形状を確定', exact: true }).click();
   }
   let result = await saved(page), actual = mode === 'map' ? result : result.facilities[0].floorplan!;
   expect(actual.trackLines![0].endConnection).toEqual({ stationId: station.id });
   await page.getByRole('button', { name: '戻す', exact: true }).click(); result = await saved(page); actual = mode === 'map' ? result : result.facilities[0].floorplan!; expect(actual.trackLines![0].endConnection).toBeUndefined();
   await page.getByRole('button', { name: 'やり直す', exact: true }).click(); result = await saved(page); actual = mode === 'map' ? result : result.facilities[0].floorplan!; expect(actual.trackLines![0].endConnection).toEqual({ stationId: station.id });
   if (operation === 'move') await drag(34.5, 32.5, 38.5, 32.5);
-  else { await click(page, 35, 32); await page.getByRole('button', { name: 'ブラシで形状を変更', exact: true }).click(); await page.locator('#brush-size').fill('1'); await click(page, 32, 33, true); await page.getByRole('button', { name: '形状編集を終了', exact: true }).click(); }
+  else { await click(page, 35, 32); await page.getByRole('button', { name: '形状を変更', exact: true }).click(); await page.locator('#brush-size').fill('1'); await page.getByRole('group', { name: '形状変更パレット' }).getByRole('button', { name: '消しゴム', exact: true }).click(); await click(page, 32, 33); await page.getByRole('button', { name: '形状を確定', exact: true }).click(); }
   result = await saved(page); actual = mode === 'map' ? result : result.facilities[0].floorplan!; expect(actual.trackLines![0].endConnection).toBeUndefined();
   /** 分割セル座標で駅をドラッグする。@param x1 始点X @param y1 始点Y @param x2 終点X @param y2 終点Y @returns 完了 */
   async function drag(x1: number, y1: number, x2: number, y2: number): Promise<void> { const box = (await page.locator('#map-canvas').boundingBox())!, a = await canvasPoint(page, { x: x1 / 4, y: y1 / 4 }), b = await canvasPoint(page, { x: x2 / 4, y: y2 / 4 }); await page.mouse.move(box.x + a.x, box.y + a.y); await page.mouse.down(); await page.mouse.move(box.x + b.x, box.y + b.y, { steps: 8 }); await page.mouse.up(); }

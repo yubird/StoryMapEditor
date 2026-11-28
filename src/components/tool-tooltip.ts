@@ -2,7 +2,7 @@
 export class ToolTooltip {
   private static instance: ToolTooltip | undefined;
   private bubble = document.createElement('div');
-  private owner: HTMLButtonElement | null = null;
+  private owner: HTMLElement | null = null;
 
   /** 画面内の各ツールで使う共通の吹き出しを返す。@param なし @returns 吹き出し制御 */
   static shared(): ToolTooltip { return this.instance ??= new ToolTooltip(); }
@@ -17,7 +17,7 @@ export class ToolTooltip {
   }
 
   /** 一つのアイコンにホバー・キーボードフォーカス表示を付ける。@param button 対象ボタン @returns なし */
-  attach(button: HTMLButtonElement): void {
+  attach(button: HTMLElement): void {
     button.removeAttribute('title');
     button.addEventListener('pointerenter', this.enter.bind(this)); button.addEventListener('pointerleave', this.leave.bind(this));
     button.addEventListener('focus', this.enter.bind(this)); button.addEventListener('blur', this.leave.bind(this));
@@ -25,14 +25,19 @@ export class ToolTooltip {
 
   /** 指したアイコンの名称と補足をすぐに表示する。@param event ホバーまたはフォーカス @returns なし */
   private enter(event: Event): void {
-    const button = event.currentTarget as HTMLButtonElement;
+    const button = event.currentTarget as HTMLElement;
     this.hide(); this.owner = button;
     const row = document.createElement('div'); row.className = 'tool-tooltip-name';
     const icon = button.querySelector('svg')?.cloneNode(true); if (icon) { const preview = document.createElement('span'); preview.className = 'tool-tooltip-icon'; preview.append(icon); const badge = button.querySelector('.tool-badge')?.cloneNode(true); if (badge) preview.append(badge); row.append(preview); }
     const name = document.createElement('strong'); name.textContent = button.dataset.tooltip ?? button.getAttribute('aria-label'); row.append(name);
     this.bubble.replaceChildren(row);
-    if (button.dataset.tooltipDetail) { const detail = document.createElement('span'); detail.className = 'tool-tooltip-detail'; detail.textContent = button.dataset.tooltipDetail; this.bubble.append(detail); }
-    if (button.draggable) { const detail = document.createElement('span'); detail.className = 'tool-tooltip-detail'; detail.textContent = 'クリック、またはドラッグで配置'; this.bubble.append(detail); }
+    const shortcut = button.dataset.shortcut ?? (button.hasAttribute('data-brush-menu') ? '長押し / ↓' : '');
+    if (shortcut) {
+      const detail = document.createElement('span');
+      detail.className = 'tool-tooltip-detail';
+      detail.textContent = shortcut;
+      this.bubble.append(detail);
+    }
     this.bubble.setAttribute('aria-hidden', 'false'); button.setAttribute('aria-describedby', this.bubble.id);
     this.bubble.classList.add('visible');
     const rect = button.getBoundingClientRect(), width = this.bubble.offsetWidth, height = this.bubble.offsetHeight;
@@ -52,7 +57,7 @@ export class ToolTooltip {
   private leave(event: Event): void { if (event.currentTarget === this.owner) this.hide(); }
 
   /** 表示をフェードアウトし、参照先を解除する。@param なし @returns なし */
-  private hide(): void {
+  hide(): void {
     this.owner?.removeAttribute('aria-describedby'); this.owner = null;
     this.bubble.setAttribute('aria-hidden', 'true'); this.bubble.classList.remove('visible');
   }

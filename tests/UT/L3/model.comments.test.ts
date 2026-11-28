@@ -32,12 +32,10 @@ test('並べ替えは元の配列を変更せず順序を振り直す', () => {
 });
 
 import { parseCommentData } from '../../../src/features/comments/model.ts';
-import { commentDialog } from '../../../src/features/comments/dialog.ts';
 import { scenarioDialog } from '../../../src/features/comments/scenario-dialog.ts';
 test('任意層の飛ばし入力と任意層の後の必須設定を拒否する', /** ダイアログの入力境界を検証する。@param なし @returns 完了 */ async () => {
   const layers = [{ name: '章', type: 'integer' as const }, { name: '話', type: 'integer' as const, optional: true }, { name: '場面', type: 'string' as const, optional: true }];
-  const dialog = { open: /** 値を返す。@param なし @returns 入力値 */ async () => ({ layer0: '1', layer1: '', layer2: '場面', memo: '', tags: [] }) } as unknown as import('../../../src/components/dialog.ts').InputDialog;
-  await assert.rejects(commentDialog(dialog, layers, { scenarioItems: [], comments: [] }), /上位の層/);
+  assert.throws(/** 空欄の層より下に値を入れる。@param なし @returns 検証済みの入力 */ () => parseCommentInput(layers, ['1', '', '場面'], '', []), /上位の層/);
   const config = { open: /** 不正な層の設定を返す。@param なし @returns 入力値 */ async () => ({ name0: '章', name1: '話', name2: '場面', optional1: 'true', optional2: 'false' }) } as unknown as import('../../../src/components/dialog.ts').InputDialog;
   let message = ''; assert.equal(await scenarioDialog(config, layers, /** 通知を記録する。@param text 通知 @returns なし */ text => { message = text; }), null); assert.match(message, /第3層も任意/);
 });
@@ -60,7 +58,7 @@ test('Scenarioとコメントの参照・座標が不正なら拒否する', /**
   assert.throws(/** 未登録の所属を拒否する。@param なし @returns なし */ () => parseCommentData(layers, brokenReference, new Map(), 64, 64));
 });
 
-import { reorderCommentList } from '../../../src/features/comments/editing.ts';
+import { parseCommentInput, reorderCommentList } from '../../../src/features/comments/editing.ts';
 import { shiftComments } from '../../../src/features/comments/grid.ts';
 import { createDocument, addEdge } from '../../../src/features/map/document.ts';
 import { applyComment, compareCommentOrder, retainCommentOrder, scenarioPath } from '../../../src/features/comments/editing.ts';

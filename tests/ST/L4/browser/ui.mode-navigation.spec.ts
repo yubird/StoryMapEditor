@@ -1,4 +1,5 @@
-import { selectFacility, enterRegionFromWorld } from '../../../helpers/canvas.ts';
+import { selectChoice } from '../../../helpers/dropdown.ts';
+import { selectFacility, enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { encodeFixture } from '../../../helpers/package-codec.ts';
 import { createDocument, addFacility } from '../../../../src/features/map/document.ts';
@@ -13,6 +14,21 @@ async function scroll(page: Page): Promise<{ left: number; top: number }> { retu
 function read(stage: HTMLElement): { left: number; top: number } { return { left: stage.scrollLeft, top: stage.scrollTop }; }
 /** 地域で任意の位置へスクロールする。@param stage ステージ @returns なし */
 function pan(stage: HTMLElement): void { stage.scrollTo(850, 900); }
+/** 倍率欄の数値が末尾まで表示できる幅を確認する。@param input 倍率入力 @returns 完了 */
+async function expectZoomTextFits(input: import('@playwright/test').Locator): Promise<void> {
+  const widths = await input.evaluate(/** 数値の実際の文字幅と入力欄の描画幅を測る。@param node 倍率入力 @returns 文字幅と描画幅 */ node => {
+    const field = node as HTMLInputElement, style = getComputedStyle(field), text = document.createElement('span');
+    text.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap';
+    text.style.font = style.font;
+    text.style.fontVariantNumeric = style.fontVariantNumeric;
+    text.textContent = field.value;
+    document.body.append(text);
+    const required = text.getBoundingClientRect().width;
+    text.remove();
+    return { required, available: field.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) };
+  });
+  expect(widths.available).toBeGreaterThanOrEqual(widths.required);
+}
 /** 主入口が表示中心へ来ることを検証する。@param page 画面 @param entrance 主入口 @returns 完了 */
 async function centered(page: Page, entrance: { x: number | null; y: number | null }): Promise<void> {
   const actual = await scroll(page), size = await page.locator('#stage').boundingBox();
@@ -25,19 +41,89 @@ async function roundtrip({ page }: { page: Page }): Promise<void> {
   facility.name = '長船屋'; facility.floorplan = plan; plan.cols = 128; plan.rows = 128;
   plan.site = rectangle({ x: 280, y: 280 }, { x: 399, y: 399 }); refreshPlanEntrances(plan);
   const entrance = plan.entrances[0]; expect(entrance.number).toBe(1); expect(entrance.x).not.toBeNull();
-  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'viewport.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page);
-  await page.getByRole('button', { name: '拡大', exact: true }).click(); await page.locator('#stage').evaluate(pan); const original = await scroll(page); await expect(page.locator('#zoom')).toHaveText('125%');
+  await page.goto('/'); await expect(page).toHaveTitle('StoryMapEditor'); await page.locator('#file').setInputFiles({ name: 'viewport.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page);
+  await expect(page).toHaveTitle(`StoryMapEditor - ${doc.name}`);
+  await expect(page.locator('#map-info dt')).toHaveText(['セル', '基準セル', '広さ']);
+  await page.getByRole('button', { name: '拡大', exact: true }).click(); await page.locator('#stage').evaluate(pan); const original = await scroll(page); await expect(page.locator('#zoom').locator('input')).toHaveValue('125');
   for (let i = 0; i < 2; i++) {
     const x = VIEW_MARGIN + 32 + 20.5 * 40 - original.left, y = VIEW_MARGIN + 32 + 20.5 * 40 - original.top;
-    await page.locator('#map-canvas').click({ button: 'right', position: { x, y } }); await page.locator('#context').getByRole('button', { name: '間取りの編集', exact: true }).click();
-    await expect(page.locator('#map-name')).toContainText('1階'); await expect(page.locator('#zoom')).toHaveText('100%'); await centered(page, entrance);
+    await page.locator('#map-canvas').click({ button: 'right', position: { x, y } }); await page.locator('#context').getByRole('button', { name: '間取りを編集', exact: true }).click();
+    await expect(page).toHaveTitle('StoryMapEditor - 長船屋');
+    await expect(page.locator('.level-breadcrumb')).toHaveText('1階');
+    await expect(page.locator('.level-breadcrumb [slot=trigger]')).toHaveCount(0);
+    await expect(page.locator('#map-name')).toContainText('1階'); await expect(page.locator('#zoom').locator('input')).toHaveValue('100'); await centered(page, entrance);
     await page.getByRole('button', { name: '縮小', exact: true }).click(); await page.locator('#stage').evaluate(pan);
-    await page.locator('[data-action=map-back]').click(); await expect(page.locator('#zoom')).toHaveText('125%'); expect(await scroll(page)).toEqual(original);
+    await page.locator('[data-action=map-back]').click(); await expect(page.locator('#zoom').locator('input')).toHaveValue('125'); expect(await scroll(page)).toEqual(original);
   }
-  // 地域にいる時のパンくずクリックも表示を変えない。
-  await page.locator('[data-action=map-back]').click(); expect(await scroll(page)).toEqual(original);
+  await page.locator('#map-name [data-action=rename]').click();
+  await expect(page.getByRole('dialog', { name: '地域名を変更' }).getByLabel('名前')).toHaveValue(doc.name);
+  await page.getByRole('dialog', { name: '地域名を変更' }).getByRole('button', { name: '閉じる', exact: true }).click();
+  expect(await scroll(page)).toEqual(original);
 }
 test('間取りは主入口を表示し、地域へ戻るたびに元のズームとスクロールを復元する', roundtrip);
+
+test('間取りのパンくずで施設名を変更し、保存して地域へ戻る', /** 間取り内から改名しても上位へ移動できることを確認する。@param page ブラウザー画面 @returns 完了 */ async ({ page }) => {
+  const doc = createDocument(64, 64), facility = addFacility(doc, 4, 4);
+  facility.name = '旧施設名'; facility.floorplan = createFloorplan(doc, facility, false);
+  await page.goto('/');
+  await page.locator('#file').setInputFiles({ name: 'breadcrumb.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) });
+  const worldZoom = page.locator('.world-zoom');
+  await expect(worldZoom.locator('[slot=end]')).toHaveText('%');
+  await worldZoom.getByRole('spinbutton', { name: 'ズーム倍率' }).fill('125.5');
+  await worldZoom.getByRole('spinbutton').press('Enter');
+  await page.getByRole('button', { name: '縮小', exact: true }).click();
+  await expect(worldZoom.getByRole('spinbutton')).toHaveValue('100.4');
+  await expectZoomTextFits(worldZoom.getByRole('spinbutton'));
+  await enterRegionFromWorld(page);
+  await expectZoomTextFits(page.locator('#zoom').getByRole('spinbutton'));
+  await selectFacility(page, facility, doc.division);
+  await enterFloorplan(page);
+  const crumbs = page.locator('#map-name'), rename = crumbs.locator('[data-action=rename]');
+  await expect(crumbs.locator('wa-breadcrumb-item')).toHaveCount(4);
+  await expect(crumbs.locator('wa-breadcrumb-item').last().locator('[part=separator]')).toBeHidden();
+  await expect(crumbs.locator('wa-breadcrumb-item .breadcrumb-divider:visible')).toHaveCount(3);
+  const gaps = await crumbs.locator('wa-breadcrumb-item .breadcrumb-divider:visible').evaluateAll(
+    /** 区切り記号から隣接するボタンや階名の外縁までを測る。@param dividers 表示中の区切り記号 @returns 各区切りの左右の余白 */ dividers => dividers.map(
+      /** ひとつの区切り記号の左右を測る。@param divider 区切り記号 @returns 左右の余白 */ divider => {
+        const item = divider.parentElement!, bounds = divider.getBoundingClientRect();
+        const left = item.querySelector('[slot=start], [slot=trigger]')!.getBoundingClientRect();
+        const right = item.nextElementSibling!.querySelector('[slot=start], [slot=trigger]')!.getBoundingClientRect();
+        return [bounds.left - left.right, right.left - bounds.right];
+      }
+    )
+  );
+  expect(gaps).toEqual([[8, 8], [8, 8], [8, 8]]);
+  await rename.click();
+  const dialog = page.getByRole('dialog', { name: '間取りの名称を変更' });
+  await expect(dialog.getByLabel('名前')).toHaveValue('旧施設名');
+  await dialog.getByLabel('名前').fill('改名した施設');
+  await dialog.getByRole('button', { name: '確定' }).click();
+  await expect(rename).toHaveText('改名した施設');
+  await expect(page).toHaveTitle('StoryMapEditor - 改名した施設');
+  await expect(crumbs.locator('wa-breadcrumb-item')).toHaveCount(4);
+  await page.locator('#undo').click();
+  await expect(rename).toHaveText('旧施設名');
+  await page.locator('#redo').click();
+  await expect(rename).toHaveText('改名した施設');
+  const zoom = page.locator('#zoom').getByRole('spinbutton');
+  await zoom.fill('16.4'); await zoom.press('Enter');
+  await expect(zoom).toHaveValue('16.4');
+  await expectZoomTextFits(zoom);
+  await page.getByRole('button', { name: '拡大', exact: true }).click();
+  await expect(zoom).toHaveValue('20.5');
+  await expectZoomTextFits(zoom);
+  await zoom.fill('92.8');
+  await zoom.press('Enter');
+  await page.getByRole('button', { name: '拡大', exact: true }).click();
+  await expect(page.locator('#zoom').getByRole('spinbutton')).toHaveValue('116');
+  const download = page.waitForEvent('download');
+  await crumbs.locator('[data-action=map-back]').click();
+  await page.getByRole('dialog').getByRole('button', { name: '実行', exact: true }).click();
+  await download;
+  await expect(page.locator('#map-tools')).toBeVisible();
+  await selectFacility(page, facility, doc.division);
+  await expect(page.locator('#selection-info')).toContainText('改名した施設');
+});
 
 /** モードへ入るたびに履歴が区切られ、非表示の編集へ戻れないことを確認する。@param fixture 画面 @returns 完了 */
 async function historyBoundary({ page }: { page: Page }): Promise<void> {
@@ -49,40 +135,105 @@ async function historyBoundary({ page }: { page: Page }): Promise<void> {
   await enterRegionFromWorld(page);
   await page.getByRole('button', { name: '土', exact: true }).click();
   await page.locator('#map-canvas').click({ position: { x: 100, y: 100 } });
-  await expect(page.locator('#undo')).toBeEnabled();
+  await expect(page.locator('#undo').getByRole('button')).toBeEnabled();
   await selectFacility(page, facility, doc.division);
-  await page.locator('#selection-actions').getByRole('button', { name: '間取りの編集', exact: true }).click();
+  await page.locator('#selection-actions').getByRole('button', { name: '間取りを編集', exact: true }).click();
   await expect(page.getByRole('dialog')).toContainText('履歴は破棄されます');
   await page.getByRole('button', { name: 'キャンセル', exact: true }).click();
-  await expect(page.locator('#undo')).toBeEnabled(); await expect(page.locator('#map-name')).not.toContainText('1階');
-  await page.locator('#selection-actions').getByRole('button', { name: '間取りの編集', exact: true }).click();
+  await expect(page.locator('#undo').getByRole('button')).toBeEnabled(); await expect(page.locator('#map-name')).not.toContainText('1階');
+  await page.locator('#selection-actions').getByRole('button', { name: '間取りを編集', exact: true }).click();
   await page.getByRole('button', { name: '履歴を破棄して切り替える', exact: true }).click();
-  await expect(page.locator('#undo')).toBeDisabled(); await expect(page.locator('#redo')).toBeDisabled();
+  await expect(page.locator('#undo').getByRole('button')).toBeDisabled(); await expect(page.locator('#redo').getByRole('button')).toBeDisabled();
   await page.getByRole('button', { name: '壁を描く', exact: true }).click();
   const canvas = await page.locator('#map-canvas').boundingBox();
   await page.mouse.move(canvas!.x + 100, canvas!.y + 100); await page.mouse.down();
   await page.mouse.move(canvas!.x + 200, canvas!.y + 100); await page.mouse.up();
-  await expect(page.locator('#undo')).toBeEnabled(); await page.locator('#undo').click();
-  await expect(page.locator('#undo')).toBeDisabled(); await expect(page.locator('#redo')).toBeEnabled();
+  await expect(page.locator('#undo').getByRole('button')).toBeEnabled(); await page.locator('#undo').click();
+  await expect(page.locator('#undo').getByRole('button')).toBeDisabled(); await expect(page.locator('#redo').getByRole('button')).toBeEnabled();
   // キーボードから追加でUndoしても地域の履歴には届かない。
-  await page.keyboard.press('ControlOrMeta+z'); await expect(page.locator('#redo')).toBeEnabled();
+  await page.keyboard.press('ControlOrMeta+z'); await expect(page.locator('#redo').getByRole('button')).toBeEnabled();
   // 未保存変更が残る状態で、戻る確認の取消と履歴境界を確認する。
-  await page.locator('#redo').click(); await expect(page.locator('#undo')).toBeEnabled();
+  await page.locator('#redo').click(); await expect(page.locator('#undo').getByRole('button')).toBeEnabled();
   await page.locator('[data-action=map-back]').click();
   await expect(page.getByRole('dialog')).toContainText('間取りの編集を保存しますか');
   await page.keyboard.press('Escape');
-  await expect(page.locator('#map-name')).toContainText('1階'); await expect(page.locator('#undo')).toBeEnabled();
+  await expect(page.locator('#map-name')).toContainText('1階'); await expect(page.locator('#undo').getByRole('button')).toBeEnabled();
   await page.locator('[data-action=map-back]').click();
-  await page.getByRole('dialog').getByRole('combobox', { name: '地域マップへ戻る前の操作' }).selectOption('変更を破棄して戻る');
+  await selectChoice(page.getByRole('dialog').getByRole('combobox', { includeHidden: true, name: '地域マップへ戻る前の操作' }), '変更を破棄して戻る');
   await page.getByRole('button', { name: '実行', exact: true }).click();
-  await expect(page.locator('#undo')).toBeDisabled(); await expect(page.locator('#redo')).toBeDisabled();
+  await expect(page.locator('#undo').getByRole('button')).toBeDisabled(); await expect(page.locator('#redo').getByRole('button')).toBeDisabled();
   await page.getByRole('button', { name: '土', exact: true }).click();
   await page.locator('#map-canvas').click({ position: { x: 200, y: 100 } });
-  await expect(page.locator('#undo')).toBeEnabled(); await page.locator('#undo').click();
-  await expect(page.locator('#undo')).toBeDisabled(); await expect(page.locator('#redo')).toBeEnabled();
+  await expect(page.locator('#undo').getByRole('button')).toBeEnabled(); await page.locator('#undo').click();
+  await expect(page.locator('#undo').getByRole('button')).toBeDisabled(); await expect(page.locator('#redo').getByRole('button')).toBeEnabled();
   await selectFacility(page, facility, doc.division);
-  await page.locator('#selection-actions').getByRole('button', { name: '間取りの編集', exact: true }).click();
+  await page.locator('#selection-actions').getByRole('button', { name: '間取りを編集', exact: true }).click();
   await page.getByRole('button', { name: '履歴を破棄して切り替える', exact: true }).click();
-  await expect(page.locator('#undo')).toBeDisabled(); await expect(page.locator('#redo')).toBeDisabled();
+  await expect(page.locator('#undo').getByRole('button')).toBeDisabled(); await expect(page.locator('#redo').getByRole('button')).toBeDisabled();
 }
 test('地域と間取りへ入った時点をUndo／Redoの境界にする', historyBoundary);
+
+/** 各モードの右ペインで、通常幅と狭幅のラベル、値、操作の位置を検証する。@param fixture 画面 @returns 完了 */
+async function stackedInspector({ page }: { page: Page }): Promise<void> {
+  const doc = createDocument(32, 32), facility = addFacility(doc, 4, 4);
+  facility.name = '釜屋（牛のせ飯）';
+  facility.floorplan = createFloorplan(doc, facility, false);
+  await page.goto('/');
+  await page.locator('#file').setInputFiles({ name: 'inspector.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) });
+  await expectStackedInspector(page, '.world-info', 'ワールドサイズ');
+  await expect(page.locator('.world-selection')).toHaveText('選択されていません');
+  await enterRegionFromWorld(page);
+  await expect(page.locator('#selection-info')).toHaveText('選択されていません');
+  await selectFacility(page, facility, doc.division);
+  await expect(page.locator('#selection-info')).toContainText(facility.name);
+  await expectStackedInspector(page, '.inspector', '地域サイズ');
+  await enterFloorplan(page);
+  await expectStackedInspector(page, '.inspector', '間取りサイズ');
+}
+
+/** 見出しの区切り線、値の字下げ、ボタンの縦並びを確認する。@param page 画面 @param selector ペイン @param title サイズブロック名 @returns 完了 */
+async function expectStackedInspector(page: Page, selector: string, title: string): Promise<void> {
+  const pane = page.locator(selector);
+  const heading = pane.getByRole('heading', { name: title, exact: true });
+  await expect(heading).toBeVisible();
+  for (const width of [700, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(pane.locator('.inspector-details dd').nth(4)).not.toBeEmpty();
+    const fields = pane.locator('.inspector-details > div:not([hidden])');
+    const positions = await fields.evaluateAll(
+      /** 再描画を挟まず全項目の位置を読む。@param items 表示項目 @returns 項目名と値の位置 */ items => items.map(
+        /** 1項目の位置を読む。@param item 表示項目 @returns 項目名と値の位置 */ item => ({
+          label: item.querySelector('dt')!.getBoundingClientRect().toJSON(),
+          value: item.querySelector('dd')!.getBoundingClientRect().toJSON()
+        })
+      )
+    );
+    expect(positions.length).toBeGreaterThanOrEqual(5);
+    for (const { label, value } of positions) {
+      expect(value.y).toBeGreaterThanOrEqual(label.y + label.height - 0.5);
+      expect(value.x).toBeGreaterThan(label.x);
+      expect(value.width).toBeGreaterThan(label.width * 0.85);
+    }
+    await expect(fields.first().locator('dt')).toHaveCSS('font-size', '13px');
+    await expect(heading).toHaveCSS('font-size', '13px');
+    await expect(fields.nth(1)).toHaveCSS('border-top-width', '0px');
+    await expect(heading.locator('..')).toHaveCSS('border-left-width', '0px');
+    const dividerWidths = await heading.evaluate(
+      /** 見出しの左右にある区切り線の太さを読む。@param element 見出し @returns 左右の線幅 */ element => [
+        getComputedStyle(element, '::before').borderTopWidth,
+        getComputedStyle(element, '::after').borderTopWidth
+      ]
+    );
+    expect(dividerWidths).toEqual(['1px', '1px']);
+    await expect(pane.getByRole('button', { name: '北の向きを選択', exact: true })).toBeVisible();
+    const actions = pane.locator('.inspector-edit button:visible');
+    if (title === '地域サイズ') await expect(actions.nth(1)).toBeVisible();
+    if (await actions.count() > 1) {
+      const first = (await actions.nth(0).boundingBox())!;
+      const second = (await actions.nth(1).boundingBox())!;
+      expect(second.y).toBeGreaterThanOrEqual(first.y + first.height);
+    }
+  }
+}
+
+test('右ペインの項目名と値を3モードで縦に揃える', stackedInspector);

@@ -11,7 +11,7 @@ import type {MapDocument} from '../../../../src/models/map.ts';
 /** 文書を読み込み、スクロールを原点に合わせる。@param page 画面 @param doc 文書 @returns 完了。 */
 async function load(page:Page,doc:MapDocument):Promise<void>{await page.goto('/');await page.locator('#file').setInputFiles({name:'range.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(doc))});await enterRegionFromWorld(page);await page.locator('#stage').evaluate(reset,VIEW_MARGIN);}
 /** 見出し位置をクリックする。@param page 画面 @param axis 軸 @param index 基準位置 @param shift Shiftを押すか @param right 右クリックか @returns 完了。 */
-async function header(page:Page,axis:'x'|'y',index:number,shift=false,right=false):Promise<void>{const scale=Number.parseFloat((await page.locator('#zoom').textContent())!)/100*32;await page.locator('#map-canvas').click({position:{x:axis==='x'?32+(index+.5)*scale:16,y:axis==='y'?32+(index+.5)*scale:16},modifiers:shift?['Shift']:[],button:right?'right':'left'});}
+async function header(page:Page,axis:'x'|'y',index:number,shift=false,right=false):Promise<void>{const scale=Number.parseFloat((await page.locator('#zoom').locator('input').inputValue())!)/100*32;await page.locator('#map-canvas').click({position:{x:axis==='x'?32+(index+.5)*scale:16,y:axis==='y'?32+(index+.5)*scale:16},modifiers:shift?['Shift']:[],button:right?'right':'left'});}
 /** 作業用の文書をダウンロードして読む。@param page 画面 @returns 文書。 */
 async function saved(page:Page):Promise<MapDocument>{const pending=page.waitForEvent('download');await page.getByRole('button',{name:'保存',exact:true}).click();return JSON.parse((await decodeFixture(await readFile((await(await pending).path())!))).toString());}
 /** 原点を表示する。@param el ステージ @param margin 余白 @returns なし。 */
@@ -20,7 +20,7 @@ function reset(el:HTMLElement,margin:number):void{el.scrollLeft=margin;el.scroll
 async function mapWorkflow({page}:{page:Page}):Promise<void>{
   const doc=createDocument(20,20);doc.paint['78,0']='water';await load(page,doc);
   await header(page,'x',17);await header(page,'x',19,true);await expect(page.locator('#selection-info')).toContainText('列R〜T（3列）');
-  const scale=Number.parseFloat((await page.locator('#zoom').textContent())!)/100*32;
+  const scale=Number.parseFloat((await page.locator('#zoom').locator('input').inputValue())!)/100*32;
   await page.locator('#map-canvas').click({position:{x:32+18.5*scale,y:100},button:'right'});await expect(page.locator('#selection-info')).toContainText('列R〜T（3列）');
   await header(page,'x',18,false,true);await expect(page.locator('#selection-info')).toContainText('列R〜T（3列）');await page.locator('#context').getByRole('button',{name:'列を削除',exact:true}).click();
   await page.getByRole('dialog').getByRole('button',{name:'キャンセル',exact:true}).click();expect((await saved(page)).cols).toBe(20);

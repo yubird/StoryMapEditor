@@ -1,10 +1,12 @@
+import { mountDropdown } from '../components/themed-dropdown.ts';
 import type { InputDialog } from '../components/dialog.ts';
-import { selectionLabel } from '../components/selection-label.ts';
+import { inspectorSelection } from '../components/inspector-details.ts';
 import { CANVAS_METRICS, canvasToGrid } from '../features/canvas/metrics.ts';
 import { VIEW_MARGIN } from '../features/canvas/viewport.ts';
 import { floorAt, floorNumber } from '../features/floorplan/floors.ts';
 import { validateLevels } from '../features/floorplan/levels.ts';
 import { editSnapshot } from '../features/history/edit-snapshot.ts';
+import { MIN_FONT_SIZE } from '../features/labels/defaults.ts';
 import { TrackEditor } from '../features/track/editor.ts';
 import type { TrackSegment, TrackSurface } from '../features/track/model.ts';
 import { validateTrackLines } from '../features/track/persistence.ts';
@@ -26,7 +28,6 @@ interface RailToolHost {
   readonly readOnly: boolean;
   readonly measuring: boolean;
   readonly tool: Tool;
-  readonly editingFacility: boolean;
   scale(): number;
   measureView(): string;
   actionButton(parent: HTMLElement, action: string, text: string, disabled?: boolean): void;
@@ -95,14 +96,13 @@ export class RailTools {
     if (!tunnel && tool !== 'tunnel' && !confirming) return;
     const actions = element('#selection-actions'); actions.replaceChildren();
     if (confirming) {
-      const valid = this.tunnelEditor.valid(surface); element('#selection-info').textContent = valid ? '●またはガイド線をドラッグして調整し、確定してください。' : '赤い●が道の上に来るようガイドを調整してください。';
+      const valid = this.tunnelEditor.valid(surface); inspectorSelection(element('#selection-info'), '隧道', undefined, undefined, valid ? '設置可能' : '設置不可');
       this.host.actionButton(actions, 'tunnel-confirm', 'ガイドを確定'); (actions.lastElementChild as HTMLButtonElement).disabled = !valid; this.host.actionButton(actions, 'tunnel-cancel', 'ガイドをキャンセル');
     } else {
-      element('#selection-info').textContent = tunnel ? `${selectionLabel('隧道', tunnel.name, tunnel.subtitle)}\n${tunnel.kind === 'road' ? '道路' : '軌道'}${tunnel.kind === 'road' ? ' · ●またはガイド線をドラッグして調整' : ''}` : this.tunnelEditor.pending() ? '出口を指定してください。右クリック・Escapeで取消。' : '道・軌道上で入口をクリックしてください。';
+      inspectorSelection(element('#selection-info'), tunnel ? '隧道' : '選択されていません', tunnel?.name, tunnel?.subtitle);
       if (tunnel) { this.host.actionButton(actions, 'tunnel-settings', '隧道の設定'); this.host.actionButton(actions, 'tunnel-delete', '隧道を削除'); }
-      else { const label = document.createElement('label'), select = document.createElement('select'); label.textContent = '隧道の対象'; select.setAttribute('aria-label','隧道の対象'); for (const [value, name] of [['auto','自動（軌道優先）'],['road','道路'],['track','軌道']]) { const option = document.createElement('option'); option.value = value; option.textContent = name; select.append(option); } select.value = this.tunnelEditor.target; select.addEventListener('change', this.tunnelTargetChange.bind(this)); label.append(select); actions.append(label); }
+      else { const label = document.createElement('label'), select = document.createElement('select'); label.textContent = '隧道の対象'; select.setAttribute('aria-label','隧道の対象'); for (const [value, name] of [['auto','自動（軌道優先）'],['road','道路'],['track','軌道']]) { const option = document.createElement('option'); option.value = value; option.textContent = name; select.append(option); } select.value = this.tunnelEditor.target; select.addEventListener('change', this.tunnelTargetChange.bind(this)); label.append(select); actions.append(label); mountDropdown(select, '隧道の対象'); }
     }
-    const note = document.createElement('p'); note.textContent = '道路の●は地域8m・間取り2m間隔。'; actions.append(note);
   }
   /** 調整済みガイドを一操作として確定する。@param なし @returns なし */
   confirmTunnel(): void {
@@ -116,7 +116,8 @@ export class RailTools {
   /** 隧道の属性を変更する。@param なし @returns 完了 */
   async editTunnel(): Promise<void> {
     const tunnel = this.tunnelEditor.selection(this.tunnelSurface()); if (!tunnel) return;
-    const values = await this.host.dialog.open('隧道の設定', [{ id:'name',label:'名称',value:tunnel.name,required:false },{id:'subtitle',label:'補足',value:tunnel.subtitle,required:false},{id:'size',label:'文字サイズ',type:'number',value:String(tunnel.fontSize),min:8,max:72},{id:'writing',label:'文字方向',type:'select',value:tunnel.writing === 'vertical' ? '縦書き' : '横書き',options:['横書き','縦書き']}]); if (!values) return;
+    const minimum = this.host.floorplan.plan() ? MIN_FONT_SIZE.floorplan : MIN_FONT_SIZE.map;
+    const values = await this.host.dialog.open('隧道の設定', [{ id:'name',label:'名称',value:tunnel.name,required:false },{id:'subtitle',label:'補足',value:tunnel.subtitle,required:false},{id:'size',label:'文字サイズ',type:'number',value:String(tunnel.fontSize),min:minimum,max:72},{id:'writing',label:'文字方向',type:'select',value:tunnel.writing === 'vertical' ? '縦書き' : '横書き',options:['横書き','縦書き']}]); if (!values) return;
     const before = editSnapshot(this.host.doc, this.host.floorplan.activeId ?? undefined); tunnel.name = values.name; tunnel.subtitle = values.subtitle; tunnel.fontSize = Number(values.size); tunnel.writing = values.writing === '縦書き' ? 'vertical' : 'horizontal'; this.host.commit(before);
   }
   /** 一組の坑口と隧道範囲を削除する。@param なし @returns なし */
@@ -126,7 +127,7 @@ export class RailTools {
   /** 軌道の選択状態を右ペインへ表示する。@param なし @returns なし */
   trackInspector(): void {
     const surface = this.trackSurface(); if (!this.trackEditor.selection(surface)) return;
-    element('#selection-info').textContent = '軌道を選択中 · 両端アンカーで伸縮';
+    inspectorSelection(element('#selection-info'), '軌道');
     const actions = element('#selection-actions'); actions.replaceChildren(); this.host.actionButton(actions, 'track-delete', '軌道を削除');
   }
   /** ポインタを軌道編集面の分割セル座標へ変換する。@param event ポインタ @returns 座標 */
@@ -136,7 +137,7 @@ export class RailTools {
   /** 両モード共通で軌道クリックを処理する。@param event ポインタ @returns 操作を処理したか */
   trackDown(event: PointerEvent): boolean {
     const plan = this.host.floorplan.plan(), tool = plan ? this.host.floorplan.tool : this.host.tool;
-    if (event.button !== 0 || this.host.readOnly || plan && plan.level !== '1階' || !['track', 'select'].includes(tool) || this.host.editingFacility || this.host.floorplan.editingStation || this.host.floorplan.editingObject || this.host.floorplan.buildingReview) return false;
+    if (event.button !== 0 || this.host.readOnly || plan && plan.level !== '1階' || !['track', 'select'].includes(tool) || this.host.floorplan.buildingReview) return false;
     this.trackEditor.view(this.host.measureView());
     const at = this.trackPointer(event), surface = this.trackSurface(), rect = this.host.canvas.getBoundingClientRect();
     if (event.clientX - rect.left < CANVAS_METRICS.rulerPx || event.clientY - rect.top < CANVAS_METRICS.rulerPx || at.x < 0 || at.y < 0 || at.x >= surface.cols * surface.division || at.y >= surface.rows * surface.division) return false;

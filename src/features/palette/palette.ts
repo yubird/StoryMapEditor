@@ -85,8 +85,8 @@ export function paletteJSON(doc: MapDocument): string {
 /** 読み込み前に必須パレットを検証し、参照色を展開する。@param raw JSON文書 @param maximum 標準色を含む上限 @returns モード別パレット */
 export function preparePalette(raw: Record<string, unknown>, maximum: 20 | 40 = 20): Palettes {
   const palettes = readPalettes(raw.palettes, maximum);
-  /** 参照を検証し、表示用色を展開する。@param value 色付き要素 @param scope モード @param facility 既定色を持つ施設か @returns なし */
-  function hydrate(value: unknown, scope: PaletteScope, facility = false): void {
+  /** 参照を検証し、表示用色を展開する。@param value 色付き要素 @param scope モード @returns なし */
+  function hydrate(value: unknown, scope: PaletteScope): void {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return;
     const item = value as Record<string, unknown>;
     if (item.paletteId !== undefined) {
@@ -99,10 +99,10 @@ export function preparePalette(raw: Record<string, unknown>, maximum: 20 | 40 = 
   function floor(value: unknown): void {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return;
     const plan = value as Record<string, unknown>;
-    for (const field of ['objects', 'labels', 'stations']) if (Array.isArray(plan[field])) for (const item of plan[field]) hydrate(item, 'floorplan', field === 'stations');
+    for (const field of ['objects', 'labels', 'stations']) if (Array.isArray(plan[field])) for (const item of plan[field]) hydrate(item, 'floorplan');
     if (plan.basement) floor(plan.basement); if (Array.isArray(plan.upperFloors)) for (const upper of plan.upperFloors) floor(upper);
   }
   if (Array.isArray(raw.labels)) for (const item of raw.labels) hydrate(item, 'map');
-  if (Array.isArray(raw.facilities)) for (const item of raw.facilities) { hydrate(item, 'map', true); if (item && typeof item === 'object') floor(item.floorplan); }
+  if (Array.isArray(raw.facilities)) for (const item of raw.facilities) { hydrate(item, 'map'); if (item && typeof item === 'object') floor(item.floorplan); }
   return palettes;
 }

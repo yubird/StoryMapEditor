@@ -8,6 +8,10 @@ export async function buildHelp() {
   const notices = new URL('third-party/', destination);
   await mkdir(notices, { recursive: true });
   await cp(new URL('../src/assets/tabler/LICENSE', import.meta.url), new URL('tabler.txt', notices));
+  await cp(new URL('../node_modules/@awesome.me/webawesome/LICENSE.md', import.meta.url), new URL('webawesome.txt', notices));
+  await cp(new URL('../node_modules/lit/LICENSE', import.meta.url), new URL('lit.txt', notices));
+  await cp(new URL('../node_modules/lit-html/LICENSE', import.meta.url), new URL('lit-html.txt', notices));
+  await cp(new URL('../node_modules/@shoelace-style/localize/LICENSE.md', import.meta.url), new URL('shoelace-localize.txt', notices));
   await cp(new URL('../node_modules/vite/LICENSE.md', import.meta.url), new URL('vite.txt', notices));
   await cp(new URL('../node_modules/@hpcc-js/wasm-zstd/LICENSE', import.meta.url), new URL('wasm-zstd.txt', notices));
 }

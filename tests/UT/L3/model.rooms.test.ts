@@ -147,7 +147,7 @@ function registration(): void {
   plan.walls.pop(); const snapshot = structuredClone(plan);
   /** 開いた範囲を登録する。@param なし @returns なし */
   function open(): void { registerRoom(plan, { x: 5, y: 5 }, '未閉塞'); }
-  assert.throws(open, /閉塞/); assert.deepEqual(plan, snapshot);
+  assert.throws(open, /壁・塀で閉じた領域がありません/); assert.deepEqual(plan, snapshot);
 }
 /** 移動は隣室の登録解除、コピーは元の全要素保持と独立IDを検証する。@param なし @returns なし */
 function registeredPlacement(): void {

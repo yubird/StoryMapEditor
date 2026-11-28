@@ -3,8 +3,9 @@ import { startMap, clickCell, confirm, saved, dragCells } from '../../../helpers
 
 /** 名称範囲の通常移動とCommandによる文字だけの移動・履歴を確認する。@param fixture 画面 @returns 完了 */
 async function nameRangeMove({ page }: { page: Page }): Promise<void> {
-  await startMap(page); await page.getByRole('button', { name: '四角形で範囲選択', exact: true }).click(); await dragCells(page, [8, 8], [15, 15]);
-  await page.getByRole('button', { name: '範囲に名称を設定', exact: true }).click(); await page.getByRole('dialog').locator('input[name=name]').fill('名称範囲'); await confirm(page);
+  await startMap(page); await page.getByRole('button', { name: '名称範囲を置く', exact: true }).click(); await clickCell(page, 8, 8);
+  await page.getByRole('dialog').locator('input[name=name]').fill('名称範囲'); await confirm(page);
+  await dragCells(page, [11.5, 11.5], [15, 15]);
   const initial = await saved(page); await clickCell(page, 8, 8); await expect(page.locator('#selection-info')).toContainText('名称範囲');
   await page.screenshot({ path: 'test-results/name-range-selected.png' });
   await dragCells(page, [8, 8], [12, 8]); const moved = await saved(page); expect(moved.labels[0].cells).toEqual(initial.labels[0].cells.map(shiftCell)); expect(moved.labels[0].label.X).toBe(initial.labels[0].label.X + 1);
@@ -15,3 +16,42 @@ async function nameRangeMove({ page }: { page: Page }): Promise<void> {
 }
 
 test('名称範囲をクリック選択・通常ドラッグで範囲移動・Commandで名称のみ移動・Undo', nameRangeMove);
+
+test('名称範囲の初期配置は1基準セルをプレビューし名称の取消後に再試行できる', /** 配置のプレビュー・取消・選択と保存を確認する。@param fixture 画面 @returns 完了 */ async ({ page }) => {
+  await startMap(page);
+  const canvas = page.locator('#map-canvas'), position = { x: 32 + 9.5 * 8, y: 32 + 14.5 * 8 };
+  /** 候補セル中央の画素を取得する。@param なし @returns RGBA */
+  async function pixel(): Promise<number[]> {
+    return canvas.evaluate(/** 端末の描画倍率に合わせて色を読む。@param element キャンバス @param at 表示座標 @returns RGBA */ (element, at) => {
+      const target = element as HTMLCanvasElement;
+      const ratio = target.width / target.clientWidth;
+      return Array.from(target.getContext('2d')!.getImageData(at.x * ratio, at.y * ratio, 1, 1).data);
+    }, position);
+  }
+  const before = await pixel();
+  await page.getByRole('button', { name: '名称範囲を置く', exact: true }).click();
+  await canvas.hover({ position });
+  await expect.poll(pixel).not.toEqual(before);
+  await clickCell(page, 9, 14);
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  expect((await saved(page)).labels).toHaveLength(0);
+  await clickCell(page, 13, 14);
+  await page.getByRole('dialog').getByLabel('名称', { exact: true }).fill('新しい範囲');
+  await confirm(page);
+  await expect(page.locator('#selection-info')).toContainText('名称範囲：新しい範囲');
+  const label = (await saved(page)).labels[0];
+  expect(label.cells).toHaveLength(16);
+  expect(label.cells).toContain('12,12');
+  expect(label.cells).toContain('15,15');
+  expect(label.cells).not.toContain('9,14');
+  await canvas.click({ position: { x: 32 + 13.5 * 8, y: 32 + 14.5 * 8 }, button: 'right' });
+  await page.locator('#context').getByRole('button', { name: '形状を変更', exact: true }).click();
+  const palette = page.getByRole('group', { name: '形状変更パレット' });
+  await expect(palette).toBeVisible();
+  await clickCell(page, 17, 14);
+  expect((await saved(page)).labels[0]).toEqual(label);
+  await expect(palette).toBeVisible();
+  await page.getByRole('button', { name: '形状編集をキャンセル', exact: true }).click();
+  await expect(palette).toBeHidden();
+});

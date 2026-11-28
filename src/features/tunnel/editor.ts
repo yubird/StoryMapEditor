@@ -38,7 +38,7 @@ export class TunnelEditor {
       const track = this.target !== 'road' ? tunnelTrackPoint(surface, at, tolerance) : undefined;
       if (track) this.start = { kind: 'track', ...track };
       else if (this.target !== 'track' && isRoad(surface, key(Math.floor(at.x), Math.floor(at.y)))) this.start = { kind: 'road', point: at };
-      else return { issue: '道または軌道上で入口をクリックしてください。' };
+      else return { issue: '選択位置に道や軌道がありません。' };
       this.selected = null; return {};
     }
     this.move(surface, at, tolerance, true);

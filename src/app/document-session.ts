@@ -94,6 +94,7 @@ export class EditorDocumentSession {
       if (choice.choice === '保存して作成' && !(this.worldActive ? await this.worldEditor!.save('save') : await this.save())) return;
     }
     const world = await createWorldDialog(); if (!world) return;
+    this.editor.feedback.clearStatus();
     await this.editor.setViewMode(false); await window.desktop?.setProjectFile(null); this.hasProjectFile = false;
     this.worldEditor?.dispose(); this.worldEditor = null; this.workRegion = null; this.preparedFloorplans = undefined;
     this.editor.route.clear(); this.editor.rails.tunnelEditor.reset(); this.editor.floorplan.close(); this.editor.floorplan.activeId = null;
@@ -101,11 +102,11 @@ export class EditorDocumentSession {
     invalidateMapRendering(this.editor.doc);
     this.editor.doc = createDocument(); this.editor.created = false; this.editor.dirty = false; this.editor.modeBaseline = null; this.editor.mapView = null;
     this.editor.history.clear(); this.editor.clearRegionSelection(); this.editor.update();
-    this.editor.lineBrush.cancel(); this.worldActive = true; document.title = `${world.name} — StoryMapEditor`;
+    this.editor.lineBrush.cancel(); this.worldActive = true;
     this.worldEditor = showWorld(world, this.closeWorld.bind(this), this.editor.feedback.withSaveProgress.bind(this.editor.feedback), undefined, this.openWorkRegion.bind(this), this.editor.menuAction, this.editor.paletteEditor, false, false, this.editor.panels);
   }
   /** 一時ワールドを閉じて元の画面に戻す。@param なし @returns なし */
-  private closeWorld(): void { this.worldEditor = null; this.worldActive = false; this.hasProjectFile = false; void window.desktop?.setProjectFile(null); this.editor.update(); }
+  private closeWorld(): void { this.editor.feedback.clearStatus(); this.worldEditor = null; this.worldActive = false; this.hasProjectFile = false; void window.desktop?.setProjectFile(null); this.editor.update(); }
   /** 地域・間取りの未保存編集を確認して作品を閉じる。@param なし @returns 完了 */
   async closeWork(): Promise<void> {
     if (!this.worldEditor || !this.workRegion || this.editor.feedback.loading || this.editor.feedback.saving || this.editor.switchingMode) return;
@@ -187,6 +188,7 @@ export class EditorDocumentSession {
         if (!choice || choice.choice === '保存して戻る' && !await this.save()) return;
       }
       if (prepare) await prepare();
+      this.editor.feedback.clearStatus();
       this.editor.route.clear(); this.editor.floorplan.close(); this.editor.floorplan.activeId = null; this.editor.history.clear(); this.preparedFloorplans = undefined; this.packageStore = null; this.packageSources.clear(); this.packageIds.clear(); this.editor.refreshPackageValidation();
       invalidateMapRendering(this.editor.doc);
       this.editor.doc = createDocument(); this.editor.created = false; this.editor.dirty = false; this.workRegion = null; this.worldActive = true; this.worldEditor.resume();
@@ -223,6 +225,7 @@ export class EditorDocumentSession {
   }
   /** 検証済みパッケージへ編集状態を切り替える。@param next 次の地域モデル @param store 次の保存元 @returns なし */
   private installLoadedPackage(next: MapDocument, store: PackageStore): void {
+    this.editor.feedback.clearStatus();
     this.editor.rails.tunnelEditor.reset();
     this.editor.floorplan.close(); this.editor.modeBaseline = null; this.editor.clipboard.clear(); invalidateFloorplanRendering(); invalidateMapRendering(this.editor.doc);
     this.preparedFloorplans = undefined; this.packageStore = store; this.packageIds = packageFloorplanIds(store.region); this.packageSources.clear();

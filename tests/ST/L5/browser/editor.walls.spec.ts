@@ -97,15 +97,14 @@ async function wallEditingWorkflow({ page }: { page: Page }): Promise<void> {
   function matchesMoving(wall: { id: string }): boolean { return wall.id === movingId; }
   await page.getByRole('button', { name: '塀を描く', exact: true }).click(); await drag(page, [6, 17], [10, 17]); await expect(page.locator('#toast')).toContainText('1セル'); expect((await saved(page)).facilities[0].floorplan).toEqual(plan);
   await page.locator('#plan-tools').getByRole('button', { name: '選択', exact: true }).click();
-  await page.locator('#map-canvas').click({ position: { x: 32 + 8 * 8, y: 32 + 17 * 8 } }); await page.getByRole('button', { name: '始点・終点を変更', exact: true }).click();
-  await expect(page.getByRole('dialog').locator('input[name=material]')).toHaveCount(0); await confirm(page); await applyOpeningPreset(page, 'door');
+  await page.locator('#map-canvas').click({ position: { x: 32 + 8 * 8, y: 32 + 17 * 8 } }); await expect(page.getByRole('button', { name: '始点・終点を変更', exact: true })).toHaveCount(0); await applyOpeningPreset(page, 'door');
   plan = (await saved(page)).facilities[0].floorplan!; expect(plan.fixtures[0].configuration?.treatment).toBe('opening');
   await page.getByRole('button', { name: 'カット', exact: true }).click(); await page.locator('#map-canvas').click({ position: { x: 32 + 8 * 8, y: 32 + 17 * 8 } }); await expect(page.locator('#toast')).toContainText('建具の途中');
   await page.locator('#map-canvas').click({ position: { x: 32 + 12 * 8, y: 32 + 17 * 8 } }); plan = (await saved(page)).facilities[0].floorplan!; expect(plan.walls).toHaveLength(3);
   const right = plan.walls[2], cutWindow = plan.fixtures[1]; expect(cutWindow.parentId).toBe(right.id); expect(cutWindow.start.SX).toBe(2);
   await page.locator('#plan-tools').getByRole('button', { name: '選択', exact: true }).click(); await moveWall(page, [16, 17], [16, 14]); plan = (await saved(page)).facilities[0].floorplan!; expect(plan.walls[2].start.Y).toBe(3); expect(plan.walls[2].start.SY).toBe(2); expect(plan.fixtures[1]).toEqual(cutWindow); expect(plan.walls[1].start.SY).toBe(1);
   await moveWall(page, [16, 14], [8, 14]); plan = (await saved(page)).facilities[0].floorplan!; expect(plan.walls[2].start.X).toBe(1); expect(plan.fixtures[1]).toEqual(cutWindow); await expect(page.getByRole('dialog')).toHaveCount(0);
-  await page.locator('#map-canvas').click({ position: { x: 32 + 8 * 8, y: 32 + 14 * 8 } }); await page.getByRole('button', { name: '始点・終点を変更', exact: true }).click(); await confirm(page); await applyOpeningPreset(page, 'window');
+  await page.locator('#map-canvas').click({ position: { x: 32 + 8 * 8, y: 32 + 14 * 8 } }); await applyOpeningPreset(page, 'window');
   plan = (await saved(page)).facilities[0].floorplan!; expect(plan.fixtures[1].configuration?.treatment).toBe('opening');
   await page.screenshot({ path: 'test-results/wall-move-cut.png' });
   const file = await saved(page); await page.locator('#file').setInputFiles({ name: 'moved-cut.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(file)) }); await enterRegionFromWorld(page); await expect(page.locator('#loading-dialog')).toBeHidden(); expect(await saved(page)).toEqual(file);
@@ -134,7 +133,7 @@ async function invalidRoomWorkflow({ page }: { page: Page }): Promise<void> {
         await page.getByRole('button', { name: '選択', exact: true }).click();
         // 部屋名の文字領域に重ならない共有壁の下側を選ぶ。
         const at = await canvasPoint(page, { x: 3, y: 2.875 }); await page.locator('#map-canvas').click({ position: at, modifiers: mode === 'segment' ? ['Shift'] : [] });
-        if (mode === 'delete') await page.getByRole('button', { name: '選択した対象を削除', exact: true }).click();
+        if (mode === 'delete') await page.getByRole('button', { name: '壁を削除', exact: true }).click();
       }
     }
   }

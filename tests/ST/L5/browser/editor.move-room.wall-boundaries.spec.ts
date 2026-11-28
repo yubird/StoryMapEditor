@@ -1,3 +1,4 @@
+import { selectChoice } from '../../../helpers/dropdown.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { confirm, clickCell, drag, saved, begin, setRoom } from '../../../helpers/floorplan-editor.ts';
 
@@ -17,17 +18,17 @@ async function roomWorkflow({ page }: { page: Page }): Promise<void> {
   await setRoom(page, 5, 5, '左室'); await setRoom(page, 9, 5, '右室');
   const original = (await saved(page)).facilities[0].floorplan!;
   await dragRoom(page); await expect(page.getByRole('dialog')).toContainText('共有壁は1区間');
-  await expect(page.getByRole('checkbox', { name: '共有する壁をコピーする' })).toBeChecked(); await expect(page.getByRole('checkbox', { name: '設置先の壁にマージする' })).not.toBeChecked();
+  await expect(page.getByRole('switch', { name: '共有する壁をコピーする' })).toBeChecked(); await expect(page.getByRole('switch', { name: '設置先の壁にマージする' })).not.toBeChecked();
   await page.screenshot({ path: 'test-results/room-preview-dialog.png' });
   await page.getByRole('dialog').getByRole('button', { name: 'キャンセル', exact: true }).click(); expect((await saved(page)).facilities[0].floorplan).toEqual(original);
   await dragRoom(page); await page.getByRole('dialog').getByRole('button', { name: '配置を確定' }).click(); await expect(page.locator('#toast')).toContainText('マージ'); expect((await saved(page)).facilities[0].floorplan).toEqual(original);
-  await dragRoom(page); await page.getByRole('checkbox', { name: '設置先の壁にマージする' }).check(); await page.getByRole('dialog').getByRole('button', { name: '配置を確定' }).click();
+  await dragRoom(page); await page.getByRole('switch', { name: '設置先の壁にマージする' }).press('Space'); await page.getByRole('dialog').getByRole('button', { name: '配置を確定' }).click();
   const moved = (await saved(page)).facilities[0].floorplan!; expect(moved.floors['13,13']).toBe('tatami'); expect(moved.floors['5,5']).toBeUndefined(); expect(moved.fixtures).toHaveLength(2); expect(moved.fixtures[0].id).not.toBe(moved.fixtures[1].id);
   await page.screenshot({ path: 'test-results/room-moved.png' });
   await page.getByRole('button', { name: '戻す', exact: true }).click(); expect((await saved(page)).facilities[0].floorplan).toEqual(original);
-  await dragRoom(page); await page.getByRole('checkbox', { name: '共有する壁をコピーする' }).uncheck(); await page.getByRole('checkbox', { name: '設置先の壁にマージする' }).check(); await page.getByRole('dialog').getByRole('button', { name: '配置を確定' }).click(); expect((await saved(page)).facilities[0].floorplan!.fixtures).toHaveLength(1);
+  await dragRoom(page); await page.getByRole('switch', { name: '共有する壁をコピーする' }).press('Space'); await page.getByRole('switch', { name: '設置先の壁にマージする' }).press('Space'); await page.getByRole('dialog').getByRole('button', { name: '配置を確定' }).click(); expect((await saved(page)).facilities[0].floorplan!.fixtures).toHaveLength(1);
   await page.getByRole('button', { name: '戻す', exact: true }).click(); expect((await saved(page)).facilities[0].floorplan).toEqual(original);
-  await page.locator('#map-canvas').click({ position: { x: 32 + 18.5 * 8, y: 32 + 18.5 * 8 }, modifiers: ['Meta', 'Shift'] }); await expect(page.locator('#toast')).toContainText('部屋を設定'); await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.locator('#map-canvas').click({ position: { x: 32 + 18.5 * 8, y: 32 + 18.5 * 8 }, modifiers: ['Meta', 'Shift'] }); await expect(page.locator('#toast')).toHaveText('選択位置に登録済みの部屋がありません。'); await expect(page.getByRole('dialog')).toHaveCount(0);
 }
 
 test('閉塞部屋の移動・共有壁コピー・移動先マージ・取消と履歴', roomWorkflow);
@@ -47,8 +48,8 @@ async function partitionWorkflow({ page }: { page: Page }): Promise<void> {
     await page.keyboard.down('Meta'); await page.keyboard.down('Shift'); await drag(page, [9.5, 13.5], [9.5, 19.5]); await page.keyboard.up('Shift'); await page.keyboard.up('Meta');
     await expect(page.getByRole('dialog')).toContainText('共有壁は1区間');
     const copyWhole = operation === '部屋ごとコピー', copy = operation !== '共有壁を移動';
-    if (!copy) { await page.getByRole('checkbox', { name: '共有する壁をコピーする' }).uncheck(); await expect(page.getByRole('dialog')).toContainText('「上の部屋」は境界が変わるため'); }
-    if (copyWhole) { await page.getByRole('dialog').getByRole('combobox',{name:'操作',exact:true}).selectOption('コピー'); await expect(page.getByRole('checkbox', { name: '共有する壁をコピーする' })).toBeHidden(); }
+    if (!copy) { await page.getByRole('switch', { name: '共有する壁をコピーする' }).press('Space'); await expect(page.getByRole('dialog')).toContainText('「上の部屋」は境界が変わるため'); }
+    if (copyWhole) { await selectChoice(page.getByRole('dialog').getByRole('combobox', { includeHidden: true,name:'操作',exact:true}), 'コピー'); await expect(page.getByRole('switch', { name: '共有する壁をコピーする' })).toBeHidden(); }
     await page.getByRole('dialog').getByRole('button', { name: '配置を確定' }).click();
     const plan = (await saved(page)).facilities[0].floorplan!; expect(plan.floors['9,13']).toBe(copyWhole ? 'tatami' : undefined); expect(plan.floors['9,19']).toBe('tatami'); expect(plan.floors['9,9']).toBe('tatami'); expect(plan.floors['5,13']).toBe('wood'); expect(plan.fixtures).toHaveLength(copyWhole ? 4 : 2); expect(plan.rooms).toHaveLength(copyWhole ? 3 : copy ? 2 : 1);
     let hasPartition = false;

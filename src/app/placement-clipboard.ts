@@ -90,13 +90,13 @@ export class PlacementClipboard {
     this.updatePastePreview();const preview=this.pastePreview,plan=this.host.floorplan.plan(),status=element('#paste-guide-status');
     status.hidden=!preview;if(!preview||!plan){if(plan && this.pastePending && this.pasteGuidePointer && this.copied && 'parentId' in this.copied.item){status.hidden=false;status.classList.add('invalid');status.dataset.valid='false';status.textContent='同じ向きの設置可能な壁を選んでください。';}return;}
     if('parentId'in preview.item){const fixture=preview.item,wall=plan.walls.find(/** 親壁を照合する。@param wall 壁 @returns 親か */ wall=>wall.id===fixture.parentId);if(wall)drawFixturePasteGuide(ctx,fixture,wall,plan.division,this.host.scale(),CANVAS_METRICS.rulerPx+VIEW_MARGIN-this.host.stage.scrollLeft,CANVAS_METRICS.rulerPx+VIEW_MARGIN-this.host.stage.scrollTop,!preview.issue);}else if('width'in preview.item)drawPillarPasteGuide(ctx,preview.item,plan.division,this.host.scale(),CANVAS_METRICS.rulerPx+VIEW_MARGIN-this.host.stage.scrollLeft,CANVAS_METRICS.rulerPx+VIEW_MARGIN-this.host.stage.scrollTop,!preview.issue);else drawObjectPasteGuide(ctx,preview.item,plan.division,this.host.scale(),CANVAS_METRICS.rulerPx+VIEW_MARGIN-this.host.stage.scrollLeft,CANVAS_METRICS.rulerPx+VIEW_MARGIN-this.host.stage.scrollTop,!preview.issue);
-    const message=preview.issue?`${/重な|塞|柱|出口/.test(preview.issue)?'障害物があります。':'ここには配置できません。'}${preview.issue}`:`${'width'in preview.item?'半分割セル':'分割セル'}単位で配置 · クリックで確定 · Escapeでキャンセル`;
+    const message=preview.issue?`${/重な|塞|柱|出口/.test(preview.issue)?'障害物があります。':'ここには配置できません。'}${preview.issue}`:`${'width'in preview.item?'半分割セル':'分割セル'}単位で配置`;
     if(status.textContent!==message)status.textContent=message;status.classList.toggle('invalid',!!preview.issue);status.dataset.valid=String(!preview.issue);if('origin'in preview.item){const origin=position(preview.item.origin,plan.division);status.dataset.origin=`${origin.x},${origin.y}`;}
   }
   /** 表示中の候補を同じ位置のまま確定する。@param event 配置クリック @returns なし */
   private pasteObjectPreview(event:PointerEvent):void{
     this.updatePastePreview(event);const preview=this.pastePreview,plan=this.host.floorplan.plan();if(!preview||!plan)return;
-    if(preview.issue){this.host.message(`${/重な|塞|柱|出口/.test(preview.issue)?'障害物があります。':''}${preview.issue} 別の貼り付け先をクリックするか、Escapeで取り消してください。`,true);this.host.requestRender();return;}
+    if(preview.issue){this.host.message(`${/重な|塞|柱|出口/.test(preview.issue)?'障害物があります。':''}${preview.issue}`,true);this.host.requestRender();return;}
     const before=structuredClone(this.host.doc),item=structuredClone(preview.item);
     try{if('parentId'in item){plan.fixtures.push(item);this.host.floorplan.selection={kind:'fixture',id:item.id};}else if('width'in item){plan.pillars??=[];plan.pillars.push(item);this.host.floorplan.selection={kind:'pillar',id:item.id};}else{plan.objects.push(item);if(!this.host.doc.objectNames[item.kind].includes(item.name))this.host.doc.objectNames[item.kind].push(item.name);this.host.floorplan.selection={kind:'object',id:item.id};}validateLevels(this.host.floorplan.facility()!.floorplan!);this.host.floorplan.tool='select';this.pastePending=false;this.pastePreview=null;this.host.canvas.focus();this.host.commit(before);this.host.message(`「${'name'in item?item.name:'parentId'in item?(item.kind==='window'?'窓':'戸'):'柱'}」を複製しました。`);}catch(error){this.host.doc=before;this.host.update();this.host.message((error as Error).message,true);}
   }
@@ -123,7 +123,7 @@ export class PlacementClipboard {
         const issue = placementError(this.host.doc, item); if (issue) throw new Error(issue); this.host.doc.facilities.push(item); this.host.selection = { kind: 'facility', id: item.id }; this.host.tool = 'select';
       }
       this.pastePending = false; this.host.canvas.focus(); this.host.commit(before); if (!newlyExceedsSiteLimit(before, this.host.doc)) this.host.message(`「${item.name}」を複製しました。`);
-    } catch (error) { this.host.doc = before; this.host.update(); this.host.message(`${(error as Error).message} 別の貼り付け先をクリックするか、Escapeで取り消してください。`, true); }
+    } catch (error) { this.host.doc = before; this.host.update(); this.host.message(`${(error as Error).message}`, true); }
   }
   /** 複製ドラッグの保持点を考慮して配置候補を更新する。@param event ポインタ @returns なし */
   moveCopyDrag(event: PointerEvent): void {

@@ -1,3 +1,4 @@
+import { selectChoice } from '../../../helpers/dropdown.ts';
 import { selectFacility, enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { encodeFixture } from '../../../helpers/package-codec.ts';
 import { test, expect, _electron } from '@playwright/test';
@@ -13,7 +14,8 @@ async function nativeBuildingConfirmation():Promise<void>{
  const application=await _electron.launch({executablePath:'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor',env});
  try{const page=await application.firstWindow(),doc=structureDocument(),root=doc.facilities[0].floorplan!;root.buildings=[{id:'confirmation',name:'本館',subtitle:'',fontSize:16,label:{x:20,y:20},anchor:{x:10,y:10},selection:selectStructure(root,1,{x:10,y:10})!,needsReview:true}];
   await page.locator('#file').setInputFiles({name:'confirmation.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(doc))});await expect(page.locator('#status')).toContainText('読み込みました');await enterRegionFromWorld(page);await selectFacility(page,doc.facilities[0],doc.division);await enterFloorplan(page);
-  const button=page.locator('#plan-tools [data-plan-tool=select]'),box=(await button.boundingBox())!;await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down();await expect(page.getByRole('menu',{name:'選択モード'})).toBeVisible();await page.mouse.up();await page.getByRole('menuitem',{name:'構造を選択',exact:true}).click();await page.locator('#map-canvas').click({position:await canvasPoint(page,{x:2.5,y:2.5})});const dialog=page.getByRole('dialog');await dialog.getByRole('combobox',{name:'操作',exact:true}).selectOption('範囲を更新');await dialog.getByRole('button',{name:'操作を開始',exact:true}).click();await expect(page.getByRole('region',{name:'建物確認モード'})).toBeVisible();
+  await focusPage(application,page);
+  const button=page.locator('#plan-tools [data-plan-tool=select]').getByRole('button');await button.click();await button.hover();await page.mouse.down();await expect(page.getByRole('menu',{name:'選択モード'})).toBeVisible();await page.mouse.up();await page.getByRole('menuitem',{name:'構造を選択',exact:true}).click();await page.locator('#map-canvas').click({position:await canvasPoint(page,{x:2.5,y:2.5})});const dialog=page.getByRole('dialog');await selectChoice(dialog.getByRole('combobox', { includeHidden: true,name:'操作',exact:true}), '範囲を更新');await dialog.getByRole('button',{name:'操作を開始',exact:true}).click();await expect(page.getByRole('region',{name:'建物確認モード'})).toBeVisible();
   await focusPage(application,page);
   const window=await application.browserWindow(page);
   /** 現在も有効なメニューとOS上のフォーカスを取得する。@param なし @returns メニューとフォーカスの状態 */

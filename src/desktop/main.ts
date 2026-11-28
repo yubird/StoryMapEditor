@@ -43,7 +43,7 @@ function closeWorkspace(): void {
 function createWindow(readOnly = false): void {
   const window = new BrowserWindow({
     width: 1360, height: 900, minWidth: 960, minHeight: 640, fullscreenable: false,
-    title: readOnly ? 'StoryMapEditor — 閲覧専用' : 'StoryMapEditor', backgroundColor: '#202328', icon: appIcon,
+    title: 'StoryMapEditor', backgroundColor: '#202328', icon: appIcon,
     webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, preload: fileURLToPath(new URL('./preload.cjs', import.meta.url)) },
   });
   documentWindows.set(window.webContents.id, window);
@@ -53,7 +53,6 @@ function createWindow(readOnly = false): void {
   window.webContents.setWindowOpenHandler(rejectWindow);
   window.webContents.on('will-navigate', rejectNavigation);
   window.webContents.on('will-prevent-unload', confirmClose);
-  window.webContents.on('page-title-updated', preventPageTitle);
   void window.loadFile(fileURLToPath(new URL('../dist/index.html', import.meta.url)), readOnly ? { query: { view: 'readonly' } } : undefined);
   refreshDocumentWindows();
 }
@@ -88,8 +87,6 @@ async function takeExternal(event: Electron.IpcMainInvokeEvent): Promise<{name:s
 function finishExternal(event: Electron.IpcMainEvent): void { if (externalTarget !== event.sender.id || event.senderFrame !== event.sender.mainFrame) return; externalPath = undefined; selectedPaths.delete(event.sender.id); externalTarget = undefined; }
 /** 編集画面の初期化完了を記録する。@param event 通知元 @returns なし */
 function externalEditorReady(event: Electron.IpcMainEvent): void { if (!documentWindows.has(event.sender.id) || event.senderFrame !== event.sender.mainFrame || !event.senderFrame?.url.startsWith('file:')) return; externalReady.add(event.sender.id); dispatchExternal(); }
-/** マップウィンドウのタイトルをメイン側で管理する。@param event ページのタイトル変更 @returns なし */
-function preventPageTitle(event: Electron.Event): void { event.preventDefault(); }
 /** 同名番号・閲覧状態をタイトルとウィンドウ一覧へ反映する。@param なし @returns なし */
 function refreshDocumentWindows(): void {
   if (quitting) return;
@@ -98,7 +95,6 @@ function refreshDocumentWindows(): void {
   const next = documentWindowTitles(entries);
   if (JSON.stringify(next) === JSON.stringify(windowTitles)) return;
   windowTitles = next;
-  for (const item of next) documentWindows.get(item.id)?.setTitle(item.title);
   installMenu();
 }
 /** 一覧から選んだウィンドウを復元して前面へ出す。@param id WebContents ID @returns なし */

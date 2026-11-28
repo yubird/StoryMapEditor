@@ -1,12 +1,21 @@
+import { dropdownFor, selectChoice } from './dropdown.ts';
 import { expect, type Page } from '@playwright/test';
 import type { Cell, Facility } from '../../src/models/map.ts';
 import { cell, position } from '../../src/utils/grid.ts';
 import { CANVAS_METRICS, canvasOrigin, cellPixels } from '../../src/features/canvas/metrics.ts';
 import { VIEW_MARGIN } from '../../src/features/canvas/viewport.ts';
 
+/** パンくずの一覧から階を選ぶ。@param page 画面 @param level 選ぶ階 @returns 完了 */
+export async function switchFloor(page: Page, level: string): Promise<void> {
+  await page.locator('.level-breadcrumb [slot=trigger]').click();
+  await page.locator('#floor-levels').getByRole('menuitem', { name: level, exact: true }).click();
+  await expect(page.locator('.level-breadcrumb [slot=trigger]')).toHaveText(level);
+  await expect(page.locator('#floor-levels').getByRole('menu')).toBeHidden();
+}
+
 /** 現在の倍率とスクロールを考慮したキャンバス内位置を返す。@param page 画面 @param at 基準セル座標 @returns CSS画素の位置 */
 export async function canvasPoint(page: Page, at: Cell): Promise<Cell> {
-  const zoom = Number((await page.locator('#zoom').innerText()).replace('%', '')) / 100;
+  const zoom = Number((await page.locator('#zoom').locator('input').inputValue()).replace('%', '')) / 100;
   const scroll = await page.locator('#stage').evaluate(
     /** スクロール位置を読む。@param stage 表示領域 @returns 位置 */
     stage => ({ x: stage.scrollLeft, y: stage.scrollTop })
@@ -18,7 +27,7 @@ export async function selectCanvasAt(page: Page, at: Cell): Promise<void> {
   const stage = page.locator('#stage'), scroll = await stage.evaluate(
     /** 元の表示位置を保持する。@param element 表示領域 @returns 位置 */
     element => ({ x: element.scrollLeft, y: element.scrollTop })
-  ), zoom = Number((await page.locator('#zoom').innerText()).replace('%', '')) / 100;
+  ), zoom = Number((await page.locator('#zoom').locator('input').inputValue()).replace('%', '')) / 100;
   await stage.evaluate(
     /** 対象を表示中央へ移す。@param element 表示領域 @param target 対象と倍率 @returns なし */
     (element, target) => element.scrollTo(target.inset + target.x * target.scale - element.clientWidth / 2, target.inset + target.y * target.scale - element.clientHeight / 2),
@@ -48,20 +57,20 @@ export async function returnToMap(page: Page): Promise<void> {
 /** 切替先か確認ダイアログを待ってモード切替を完了する。@param page 画面 @param target 切替先のツール @returns 完了 */
 async function finishModeChange(page: Page, target: string): Promise<void> {
   const confirmation = page.getByRole('button', { name: '履歴を破棄して切り替える', exact: true });
-  const saveChoice = page.getByRole('dialog').getByRole('combobox', { name: '地域マップへ戻る前の操作', exact: true });
+  const saveChoice = page.getByRole('dialog').getByRole('combobox', { includeHidden: true, name: '地域マップへ戻る前の操作', exact: true });
   await expect.poll(
     /** 切替完了か確認待ちを調べる。@param なし @returns 次へ進めるか */
-    async () => await page.locator(target).isVisible() || await confirmation.isVisible() || await saveChoice.isVisible()
+    async () => await page.locator(target).isVisible() || await confirmation.isVisible() || await dropdownFor(saveChoice).or(saveChoice).filter({ visible: true }).isVisible()
   ).toBe(true);
   if (await confirmation.isVisible()) await confirmation.click();
-  if (await saveChoice.isVisible()) { await saveChoice.selectOption('保存して戻る'); await page.getByRole('dialog').getByRole('button', { name: '実行', exact: true }).click(); }
+  if (await dropdownFor(saveChoice).or(saveChoice).filter({ visible: true }).isVisible()) { await selectChoice(saveChoice, '保存して戻る'); await page.getByRole('dialog').getByRole('button', { name: '実行', exact: true }).click(); }
   await expect(page.locator(target)).toBeVisible();
 }
 
 /** 間取りの編集を要求し、モード変更確認を経て既存間取りまたは初回作成画面を開く。@param page 画面 @returns 完了 */
 export async function requestFloorplan(page: Page): Promise<void> {
-  await page.locator('#selection-actions').getByRole('button', { name: '間取りの編集', exact: true }).click();
-  const confirmation = page.getByRole('button', { name: '履歴を破棄して切り替える', exact: true }), creation = page.getByRole('dialog').locator('select[name=inherit]');
+  await page.locator('#selection-actions').getByRole('button', { name: '間取りを編集', exact: true }).click();
+  const confirmation = page.getByRole('button', { name: '履歴を破棄して切り替える', exact: true }), inherit = page.getByRole('dialog').locator('select[name=inherit]'), creation = dropdownFor(inherit).or(inherit).filter({ visible: true });
   await expect.poll(
     /** 切替先または確認・作成画面を待つ。@param なし @returns 開いたか */
     async () => await page.locator('#plan-tools').isVisible() || await confirmation.isVisible() || await creation.isVisible()
@@ -80,7 +89,7 @@ export async function enterRegionFromWorld(page: Page, readOnly = false): Promis
   const offset = VIEW_MARGIN - (readOnly ? 200 : 0), stage = page.locator('.world-stage'); await stage.evaluate(/** 試験用地域ポイントを表示範囲に戻す。@param element 表示領域 @param margin スクロール位置 @returns なし */ (element, margin) => element.scrollTo(margin, margin), offset);
   await expect.poll(/** ワールドのスクロール位置を確認する。@param なし @returns 左上位置 */ () => stage.evaluate(/** 左上位置を読む。@param element 表示領域 @returns 座標 */ element => [element.scrollLeft, element.scrollTop])).toEqual([offset, offset]);
   const box = (await canvas.boundingBox())!;
-  const zoom = Number((await page.locator('.world-zoom').innerText()).replace('%', '')) / 100, scale = 16 * zoom;
+  const zoom = Number((await page.locator('.world-zoom').locator('input').inputValue()).replace('%', '')) / 100, scale = 16 * zoom;
   await page.mouse.click(box.x + CANVAS_METRICS.rulerPx + VIEW_MARGIN - offset + 2.5 * scale, box.y + CANVAS_METRICS.rulerPx + VIEW_MARGIN - offset + 2.5 * scale);
   const openBtn = page.getByRole('button', { name: readOnly ? '地域を閲覧' : '地域を編集', exact: true });
   await expect(openBtn).toBeEnabled({ timeout: 30000 });

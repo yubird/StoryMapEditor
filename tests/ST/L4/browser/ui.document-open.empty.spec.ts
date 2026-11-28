@@ -11,7 +11,7 @@ async function emptyWorkflow({ page }: { page: Page }): Promise<void> {
   const box = (await page.getByLabel('ワールド表示キャンバス').boundingBox())!;
   await page.mouse.click(box.x + 32 + 2.5 * 16, box.y + 32 + 2.5 * 16);
   await page.getByRole('dialog').getByLabel('地域名').fill('試験地域'); await confirm(page); await page.getByRole('button', { name: '地域を編集', exact: true }).click();
-  await expect(page.locator('#map-info')).toContainText('8m / 基準セル'); await expect(page.locator('#map-canvas')).toBeVisible();
+  await expect(page.locator('#map-info > div').filter({ has: page.getByText('基準セル', { exact: true }) }).locator('dd')).toHaveText('8 m'); await expect(page.locator('#map-canvas')).toBeVisible();
   await page.screenshot({ path: 'test-results/phase2-map.png' });
 }
 

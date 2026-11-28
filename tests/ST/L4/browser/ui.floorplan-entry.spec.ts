@@ -15,7 +15,7 @@ test('間取りの参照エラーはWorkerで検出し、ワールド画面で�
   await page.locator('#file').setInputFiles({ name: 'bad-plan.smepkg', mimeType: 'application/x-smepkg', buffer: Buffer.from(await (await createPackageZip(entries)).arrayBuffer()) });
   const canvas = page.getByLabel('ワールド表示キャンバス'); await expect(canvas).toBeVisible();
   const box = (await canvas.boundingBox())!; await page.mouse.click(box.x + 32 + 2.5 * 16, box.y + 32 + 2.5 * 16);
-  await expect(page.locator('.world-selection')).toContainText('ID が一致しません');
+  await expect(page.locator('.world-info [data-selection-details]')).toContainText('ID が一致しません');
   await expect(page.getByRole('button', { name: '地域を編集', exact: true })).toBeDisabled();
   await expect(page.locator('#loading-dialog')).toBeHidden();
 });
@@ -38,7 +38,7 @@ test('間取りへの入場とアンロード後の再入場で読み込み表�
   const doc = packageFixture(); await openPackage(page, doc);
   for (let i = 0; i < 2; i++) {
     await selectFacility(page, doc.facilities[0]); await page.evaluate(delayPackageRead);
-    await page.getByRole('button', { name: '間取りの編集', exact: true }).click();
+    await page.getByRole('button', { name: '間取りを編集', exact: true }).click();
     const dialog = page.locator('#loading-dialog'); await expect(dialog).toBeVisible(); await expect(dialog).toContainText('間取りを開く準備');
     await page.keyboard.press('Escape'); await expect(dialog).toBeVisible();
     await page.evaluate(/** 読み込みを再開する。@param なし @returns なし */ () => window.releasePackageRead!());

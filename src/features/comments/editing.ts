@@ -1,4 +1,4 @@
-import { editComment, normalizeCommentText, pruneUnusedScenarioItems, type CommentData, type WorkComment } from './model.ts';
+import { editComment, normalizeCommentText, pruneUnusedScenarioItems, type CommentData, type ScenarioLayer, type WorkComment } from './model.ts';
 import type { CommentListAction } from './list.ts';
 
 /** 指定したScenarioへの経路を返す。@param data コメントデータ @param id 項目ID @returns 上位からの値 */
@@ -9,6 +9,24 @@ export function scenarioPath(data: CommentData, id: string): (string | number)[]
   return path;
 }
 export interface CommentInput { path: (string | number)[]; memo: string; tags: string[] }
+
+/** コメント入力の層と補足を検証する。@param layers 構成 @param entries 層の入力値 @param memo メモ @param tags 補足 @returns 検証済みのコメント入力 */
+export function parseCommentInput(layers: ScenarioLayer[], entries: string[], memo: string, tags: string[]): CommentInput {
+  const text = normalizeCommentText(memo, tags), path: (string | number)[] = [];
+  let omitted = false;
+  for (const [index, layer] of layers.entries()) {
+    const value = entries[index].trim();
+    if (!value) {
+      if (!layer.optional) throw new Error('必須の層の値を入力してください。');
+      omitted = true;
+      continue;
+    }
+    if (omitted) throw new Error('上位の層を入力してから下位の層を入力してください。');
+    if (layer.type === 'integer' && (!/^-?\d+$/.test(value) || !Number.isSafeInteger(Number(value)))) throw new Error('整数の層には整数を入力してください。');
+    path.push(layer.type === 'integer' ? Number(value) : value);
+  }
+  return { path, ...text };
+}
 
 /** 表示順で項目を比較する。@param a 比較元 @param b 比較先 @returns 順序差 */
 export function compareCommentOrder(a: { order: number }, b: { order: number }): number { return a.order - b.order; }

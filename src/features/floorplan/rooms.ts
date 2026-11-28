@@ -157,7 +157,7 @@ export function roomAt(plan: Floorplan, at: Cell): PlanRoom | undefined {
 }
 /** 閉塞範囲を床材によらず登録する。同じ範囲は名称更新、古い重複範囲は再設定。@param plan 間取り @param at セル @param name 部屋名 @returns 登録部屋 */
 export function registerRoom(plan: Floorplan, at: Cell, name: string): PlanRoom {
-  const found = detectRoom(plan, at, false); if (!found) throw new Error('壁・塀で閉塞した領域をクリックしてください。');
+  const found = detectRoom(plan, at, false); if (!found) throw new Error('選択位置に壁・塀で閉じた領域がありません。');
   return registerRoomCells(plan, found.cells, name);
 }
 /** 複数空間を一部屋として登録・更新する。他の有効な部屋との重複は拒否する。@param plan 間取り @param cells 部屋の全セル @param name 必須の部屋名 @param id 更新する部屋ID @param subtitle 任意の補足 @returns 登録部屋 */
