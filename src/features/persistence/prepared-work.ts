@@ -11,12 +11,15 @@ type Workspace = NonNullable<NonNullable<Window['desktop']>['workspace']>;
 
 /** 検証済みの編集モデルを、作品を開いた時点のセッションに保持する。 */
 export class PreparedWork {
+  private readonly workspace: Workspace;
   private session?: Promise<string>;
   private readonly revisions = new Map<string, number>();
   private readonly discarding = new Map<string, Promise<void>>();
 
   /** 一時領域を使い始める。@param workspace デスクトップの作業領域 @returns なし */
-  constructor(private readonly workspace: Workspace) {}
+  constructor(workspace: Workspace) {
+    this.workspace = workspace;
+  }
 
   /** 検証済みモデルを確定する。@param key 地域・間取りの論理キー @param content Workerで直列化した編集項目 @param files 検証済みのタイルと目録 @returns 完了 */
   async write(key: string, content: string, files: PreparedTileFiles): Promise<void> {

@@ -1,10 +1,13 @@
 {
   "name": "story-map-editor",
-  "version": "0.25.24",
+  "version": "0.25.25",
   "private": true,
   "description": "物語執筆用の地域マップ編集アプリ",
   "type": "module",
   "main": "dist-desktop/main.js",
+  "volta": {
+    "node": "26.14.0"
+  },
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "check": "tsc --noEmit && tsc -p tsconfig.desktop.json --noEmit",
@@ -12,7 +15,7 @@
     "test:system": "node scripts/run-node-tests.mjs ST",
     "test:ui": "playwright test",
     "test:desktop": "playwright test --config playwright.desktop.config.ts",
-    "build": "npm run check && vite build && node scripts/build-help.mjs && node --experimental-strip-types scripts/build-about.mjs && tsc -p tsconfig.desktop.json",
+    "build": "npm run check && vite build && node scripts/build-help.mjs && node scripts/build-about.mjs && tsc -p tsconfig.desktop.json",
     "start": "npm run build && node src/desktop/start.mjs",
     "package": "npm run build && node scripts/package.mjs"
   },
@@ -21,7 +24,7 @@
     "@electron/packager": "20.3.0",
     "@playwright/test": "1.64.0",
     "@types/node": "26.6.5",
-    "electron": "44.7.0",
+    "electron": "44.12.0",
     "typescript": "7.0.2",
     "vite": "8.3.4"
   },
