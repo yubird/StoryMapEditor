@@ -13,8 +13,7 @@ function run(args) {
   const files = globSync(`${location}/**/*.test.ts`, { exclude: ['**/fixtures/**'] }).sort();
   if (!files.length) throw new Error(`${suite}${layer ? ` の ${layer}` : ''} に実行できるNode.jsテストがありません。`);
 
-  const types = suite === 'ST' ? '--experimental-transform-types' : '--experimental-strip-types';
-  const result = spawnSync(process.execPath, [types, '--test', ...files], { stdio: 'inherit' });
+  const result = spawnSync(process.execPath, ['--test', ...files], { stdio: 'inherit' });
   if (result.error) throw result.error;
   if (result.signal) throw new Error(`テストがシグナル ${result.signal} で終了しました。`);
   return result.status ?? 1;
