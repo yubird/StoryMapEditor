@@ -1,4 +1,3 @@
-import { trackSignature } from '../tunnel/geometry.ts';
 import { objectLabelPosition } from './objects.ts';
 import type { Cell, CellKey, Division, Facility } from '../../models/map.ts';
 import type { PlanObject } from './objects.ts';
@@ -15,7 +14,7 @@ function renewPlanIds(item: Facility): void {
   for(const plan of allFloors(item.floorplan)){
     plan.id=renew(plan.id);
     for(const line of plan.trackLines??[]){line.id=renew(line.id);for(const field of ['startConnection','endConnection'] as const){const c=line[field];if(c){if('trackId'in c)c.trackId=renew(c.trackId);else if('stationId'in c)c.stationId=renew(c.stationId);else c.facilityId=renew(c.facilityId);}}}
-    for(const tunnel of plan.tunnels??[]){tunnel.id=renew(tunnel.id);for(const entry of tunnel.tracks){entry.id=renew(entry.id);const line=plan.trackLines?.find(/** 複製した軌道を探す。@param track 軌道 @returns 同じIDか */ track=>track.id===entry.id);if(line)entry.signature=trackSignature(line);}}
+    for (const tunnel of plan.tunnels ?? []) tunnel.id = renew(tunnel.id);
     for(const wall of plan.walls)wall.id=renew(wall.id);
     for(const fixture of plan.fixtures){fixture.id=renew(fixture.id);fixture.parentId=renew(fixture.parentId);}
     for(const collection of [plan.rooms,plan.entrances,plan.stations,plan.objects,plan.labels??[],plan.connections??[],plan.pillars??[]])for(const value of collection)value.id=renew(value.id);

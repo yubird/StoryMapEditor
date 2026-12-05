@@ -8,7 +8,7 @@ import { unpackFloor } from '../../../src/features/persistence/package-schema.ts
 import { preparePalette } from '../../../src/features/palette/palette.ts';
 import { parseFloorplan } from '../../../src/features/floorplan/persistence.ts';
 import { WorkPackage } from '../../../src/features/persistence/work-package.ts';
-const WORK_FORMAT = { formatVersion: 8, subsetVersion: 0 } as const;
+const WORK_FORMAT = { formatVersion: 9, subsetVersion: 0 } as const;
 import { loadPackageFloorplan } from '../../../src/features/persistence/package-file.ts';
 import { decodeFixture, encodeFixture } from '../../helpers/package-codec.ts';
 
@@ -101,7 +101,7 @@ test('間取りの建具設定を編集モデルに読み込む', loadFloor);
 test('作品の通常読込とワールド保存で建具を保持する', workRoundtrip);
 test('作品のプリセット・形式・各階の建具の不正を拒否する', invalid);
 
-test('v8.0で旧コメント項目と不正な補足を拒否する', /** 旧コメント項目と不正な配列を拒否する。@param なし @returns 完了 */ async () => {
+test('v9.0で旧コメント項目と不正な補足を拒否する', /** 旧コメント項目と不正な配列を拒否する。@param なし @returns 完了 */ async () => {
   const old = await changedZip('comments.json', /** 廃止済みのファイル名を設定する。@param value コメントJSON @returns なし */ value => { value.comments[0].fileName = 'chapter1/002.txt'; });
   await assert.rejects(WorkPackage.open(old), /コメント/);
   for (const tags of [null, 'タグ', [null], ['　'], ['改\n行'], Array(6).fill('タグ')]) {
@@ -110,7 +110,7 @@ test('v8.0で旧コメント項目と不正な補足を拒否する', /** 旧コ
   }
 });
 
-test('v8.0で天井に届く窓プリセットと配置済みの窓を保存できる', /** 220cmと天井を超えるケースを検証する。@param なし @returns 完了 */ async () => {
+test('v9.0で天井に届く窓プリセットと配置済みの窓を保存できる', /** 220cmと天井を超えるケースを検証する。@param なし @returns 完了 */ async () => {
   const path = 'regions/20000000-0000-4000-8000-000000000001/floorplans/10000000-0000-4000-8000-000000000001.json';
   const configuration = { sillHeightCm: 190, openingHeightCm: 30, treatment: 'opening' } as const;
   const blob = await changedZip(path, /** 窓を天井へ移す。@param value 間取り @returns なし */ value => { value.floorplan.fixtures[0].configuration = configuration; });
@@ -146,7 +146,7 @@ test('作品の通常読込は不正な形式番号と未対応の番号の組�
     { formatVersion: 7, subsetVersion: -1 },
     { formatVersion: 7, subsetVersion: Number.MAX_SAFE_INTEGER + 1 },
   ];
-  const unsupported = [{ formatVersion: 6, subsetVersion: 1 }, { formatVersion: 7, subsetVersion: 0 }, { formatVersion: 7, subsetVersion: 1 }, { formatVersion: 8, subsetVersion: 1 }];
+  const unsupported = [{ formatVersion: 8, subsetVersion: 0 }, { formatVersion: 9, subsetVersion: 1 }, { formatVersion: 6, subsetVersion: 1 }, { formatVersion: 7, subsetVersion: 0 }, { formatVersion: 7, subsetVersion: 1 }, { formatVersion: 8, subsetVersion: 1 }];
   for (const [formats, reason] of [[invalidFormats, /番号が不正/], [unsupported, /対応していない作品の保存形式/]] as const) {
     for (const format of formats) {
       const blob = await changedZip('manifest.json', /** 形式番号を試験値へ差し替える。@param manifest マニフェスト @returns なし */ manifest => { manifest.fileInfo.format = format; });

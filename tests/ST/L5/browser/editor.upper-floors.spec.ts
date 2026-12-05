@@ -115,19 +115,34 @@ async function upperRoomsAndBasementNames({ page }: { page: Page }): Promise<voi
 }
 test('上層の窓・床なし部屋の面積・壁削除の確認解除と注釈保持・地下名称', upperRoomsAndBasementNames);
 
-/** 通行ブラシの階別下地条件と床消去・履歴を確認する。@param fixture 画面 @returns 完了 */
+/** 全階の編集項目と上層の床消去・履歴を確認する。@param fixture 画面 @returns 完了 */
 async function walkableByLevel({ page }: { page: Page }): Promise<void> {
   const doc = documentWithPlan(false), root = doc.facilities[0].floorplan!;
   root.floors['32,20'] = 'wood'; root.floors['40,20'] = 'wood';
   installLadder(root, { id: 'upper', kind: 'ladder', stairKind: 'standard', direction: 'bottom', target: 2, sourceLevel: 1, width: 1, origin: { x: 8, y: 5 }, previousFloors: {} });
-  installLadder(root, { id: 'basement', kind: 'ladder', stairKind: 'standard', direction: 'bottom', target: 0, sourceLevel: 1, width: 1, origin: { x: 10, y: 5 }, previousFloors: {} }); await open(page, doc);
-  await page.getByRole('button', { name: '通行可能域を設定', exact: true }).click(); await clickCell(page, 3, 3); await clickCell(page, 10, 5); let plan = (await saved(page)).facilities[0].floorplan!; expect(plan.walkable).toContain('12,12'); expect(plan.walkable).toContain('40,20'); expect(plan.floors['12,12']).toBeUndefined();
-  await switchFloor(page, '地下1階'); await page.getByRole('button', { name: '通行可能域を設定', exact: true }).click(); await clickCell(page, 10, 5); await clickCell(page, 3, 3); plan = (await saved(page)).facilities[0].floorplan!; expect(plan.basement!.walkable).toHaveLength(16); expect(plan.basement!.floors).toEqual({}); expect(plan.basement!.walkable).not.toContain('12,12');
-  await switchFloor(page, '2階'); await page.getByRole('button', { name: '通行可能域を設定', exact: true }).click(); await clickCell(page, 4, 4); await expect(page.locator('#toast')).toContainText('床材がある場所'); await clickCell(page, 8, 5); expect((await saved(page)).facilities[0].floorplan!.upperFloors![0].walkable).toEqual([]);
-  await page.getByRole('button', { name: '板張り', exact: true }).click(); await clickCell(page, 4, 4); await page.getByRole('button', { name: '通行可能域を設定', exact: true }).click(); await clickCell(page, 4, 4); const painted = await saved(page); expect(painted.facilities[0].floorplan!.upperFloors![0].walkable).toHaveLength(16);
-  await erase(page, 'floors'); await clickCell(page, 4, 4); expect((await saved(page)).facilities[0].floorplan!.upperFloors![0].walkable).toEqual([]); await page.getByRole('button', { name: '戻す', exact: true }).click(); expect(await saved(page)).toEqual(painted); await open(page, painted); expect(await saved(page)).toEqual(painted);
+  installLadder(root, { id: 'basement', kind: 'ladder', stairKind: 'standard', direction: 'bottom', target: 0, sourceLevel: 1, width: 1, origin: { x: 10, y: 5 }, previousFloors: {} });
+  const upper = root.upperFloors![0];
+  upper.floors['16,16'] = 'tatami';
+  upper.walkable = ['16,16'];
+  await open(page, doc);
+  for (const level of ['1階', '地下1階', '2階']) {
+    if (level !== '1階') await switchFloor(page, level);
+    await expect(page.getByRole('button', { name: '通行可能域を設定', exact: true })).toHaveCount(0);
+    await page.getByRole('button', { name: '消しゴム', exact: true }).click();
+    await expect(page.locator('[data-erase-target=walkable]')).toHaveCount(0);
+  }
+  await page.getByRole('button', { name: '板張り', exact: true }).click();
+  await clickCell(page, 4, 4);
+  const painted = await saved(page);
+  expect(painted.facilities[0].floorplan!.upperFloors![0].floors['16,16']).toBe('wood');
+  await erase(page, 'floors'); await clickCell(page, 4, 4);
+  const erased = (await saved(page)).facilities[0].floorplan!.upperFloors![0];
+  expect(erased.floors['16,16']).toBeUndefined();
+  expect(erased.walkable).toEqual([]);
+  await page.locator('#undo').click();
+  expect(await saved(page)).toEqual(painted);
 }
-test('通行ブラシは1階の敷地・床なし地下・上層の通常床だけ、穴を除外・床消去追従', walkableByLevel);
+test('全階で通行指定の編集を廃止し上階の床を独立に編集できる', walkableByLevel);
 
 /** 間取りの名称範囲を床なしで移動し、文字だけの調整・範囲外取消・履歴を確認する。@param fixture 画面 @returns 完了 */
 async function planNameMove({ page }: { page: Page }): Promise<void> {

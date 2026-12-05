@@ -16,7 +16,7 @@ type Notify = (message: string, error?: boolean) => void;
 export async function exportEditorPNG(currentDocument: () => MapDocument, floorplan: FloorplanEditor, dialog: InputDialog, notify: Notify): Promise<void> {
   const doc = currentDocument(), plan = floorplan.plan(), filename = `${doc.name}${plan ? `-${floorplan.facility()!.name}-${plan.level}` : ''}.png`; if (plan) {
     const canvas = document.createElement('canvas'), footer = CANVAS_METRICS.export.footerPx, scale = exportScale(plan.cols, plan.rows), height = Math.round(plan.rows * scale); canvas.width = Math.round(plan.cols * scale); canvas.height = height + footer;
-    const ctx = canvas.getContext('2d')!; drawFloorplan(ctx, plan, scale, 0, 0, false, undefined, undefined, undefined, false, floorplan.connections()); ctx.fillStyle = '#fffef9'; ctx.fillRect(0, height, canvas.width, footer); drawNorth(ctx, doc.north, 16, height + footer / 2); canvas.toBlob(/** 一時キャンバスを解放して保存処理を呼ぶ。@param blob PNGデータ @returns なし */ (blob) => { canvas.width = 0; canvas.height = 0; void pngReady(filename, blob, notify); }, 'image/png'); return;
+    const ctx = canvas.getContext('2d')!; drawFloorplan(ctx, plan, scale, 0, 0, false, undefined, undefined, undefined, floorplan.connections()); ctx.fillStyle = '#fffef9'; ctx.fillRect(0, height, canvas.width, footer); drawNorth(ctx, doc.north, 16, height + footer / 2); canvas.toBlob(/** 一時キャンバスを解放して保存処理を呼ぶ。@param blob PNGデータ @returns なし */ (blob) => { canvas.width = 0; canvas.height = 0; void pngReady(filename, blob, notify); }, 'image/png'); return;
   }
   const values = await dialog.open('地域マップのPNG出力', [
     { id: 'mode', label: '出力方法', type: 'select', value: '全体の概観', options: ['全体の概観', '指定範囲の詳細', '全体を詳細PNGに分割（ZIP）'] },

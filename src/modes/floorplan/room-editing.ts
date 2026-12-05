@@ -4,7 +4,6 @@ import { layoutLevelCells } from '../../features/floorplan/connection-layout.ts'
 import { subtitleField } from '../../features/labels/subtitle.ts';
 import { editSnapshot } from '../../features/history/edit-snapshot.ts';
 import { writingField, selectedWriting } from '../../features/labels/writing.ts';
-import { addWalkable } from '../../features/floorplan/walkability.ts';
 import { floorAt, floorNumber } from '../../features/floorplan/floors.ts';
 import { validateLevels } from '../../features/floorplan/levels.ts';
 import type { LevelConnection } from '../../features/floorplan/model.ts';
@@ -131,7 +130,7 @@ export class FloorplanRoomEditing {
     if (!values) return;
     const before = editSnapshot(this.host.document(), this.editor.activeId!), candidate = structuredClone(plan);
     const room = registerRoomCells(candidate, cells, values.name, this.roomDraftId ?? undefined, values.subtitle);
-    room.writing = selectedWriting(values.writing); const prior = new Set(existing?.cells ?? []); addWalkable(candidate, room.cells.filter(/** 新たに部屋へ追加したセルを選ぶ。@param at セル @returns 新規か */ at => !prior.has(at))); this.editor.replacePlan(candidate);
+    room.writing = selectedWriting(values.writing); this.editor.replacePlan(candidate);
     this.roomRegionPreview = null; this.roomDraftId = null; this.editor.selection = { kind: 'room', id: room.id }; this.editor.tool = 'select'; this.host.commit(before);
   }
 

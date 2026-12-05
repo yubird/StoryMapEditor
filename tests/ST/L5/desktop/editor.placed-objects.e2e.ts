@@ -22,3 +22,45 @@ async function nativeObjectPasteGuide():Promise<void>{
 }
 
 test('製品版で家具と柱をOSメニューからガイド位置へペーストして保存する',nativeObjectPasteGuide);
+
+/** 製品版で未保存の家具名を次の名称欄から選択する。@param なし @returns 完了 */
+async function nativeFurnitureSuggestions(): Promise<void> {
+  const { rectangle } = await import('../../../../src/utils/grid.ts');
+  const { canvasPoint } = await import('../../../helpers/canvas.ts');
+  const env: Record<string, string> = {};
+  for (const [name, value] of Object.entries(process.env)) {
+    if (value !== undefined && name !== 'ELECTRON_RUN_AS_NODE') env[name] = value;
+  }
+  const app = await _electron.launch({ executablePath: 'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor', env });
+  try {
+    const page = await app.firstWindow();
+    const doc = createDocument(32, 32), facility = addFacility(doc, 2, 2);
+    const plan = createFloorplan(doc, facility, false);
+    facility.floorplan = plan;
+    plan.entrances = [];
+    plan.site = rectangle({ x: 0, y: 0 }, { x: 63, y: 63 });
+    for (const cell of plan.site) plan.floors[cell] = 'wood';
+    await page.locator('#file').setInputFiles({ name: 'names.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) });
+    await enterRegionFromWorld(page);
+    await selectFacility(page, facility, doc.division);
+    await enterFloorplan(page);
+    const furniture = page.getByRole('button', { name: '家具', exact: true });
+    const dialog = page.getByRole('dialog'), input = dialog.getByLabel('名称', { exact: true });
+    for (const x of [3, 5]) {
+      await furniture.click();
+      await page.locator('#map-canvas').click({ position: await canvasPoint(page, { x, y: 3 }) });
+      if (x === 3) await input.fill('製図机');
+      else {
+        await input.fill('製図');
+        await input.press('ArrowDown');
+        await input.press('Enter');
+        await expect(input).toHaveValue('製図机', { timeout: 1500 });
+      }
+      await dialog.getByRole('button', { name: '確定', exact: true }).click();
+    }
+  } finally {
+    await app.evaluate(quitApp);
+    await app.close();
+  }
+}
+test('製品版で未保存の家具名を次の配置で選ぶ', nativeFurnitureSuggestions);

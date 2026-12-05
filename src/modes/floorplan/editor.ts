@@ -59,7 +59,7 @@ import { cutWall, eraseWallSegment } from '../../features/floorplan/erase.ts';
 import { lineInsideSite, strandsConstruction } from '../../features/floorplan/site.ts';
 import { InputDialog } from '../../components/dialog.ts';
 import type { Cell, CellKey, NameRange, Edge, Facility, MapDocument } from '../../models/map.ts';
-import { bounds, columnName, key, point, position, rectangle } from '../../utils/grid.ts';
+import { bounds, center, columnName, key, point, position, rectangle } from '../../utils/grid.ts';
 import { addPlanEdge, createFloorplan, deletePlanLines, fixtureOffsets, makeFixture, projectWall, wallLength } from '../../features/floorplan/document.ts';
 import { type FloorMaterial, type Floorplan, type PlanFixture, type PlanRoom, type PlanWall } from '../../features/floorplan/model.ts';
 
@@ -75,9 +75,9 @@ interface Host {
   fixturePresets(): import('../../features/fixture-presets/model.ts').PresetCollection | undefined;
   readOnly(): boolean;
 }
-type PlanTool = 'tunnel' | 'structure' | ObjectKind | 'name' | 'name-brush' | 'name-place' | 'dig' | 'fill' | 'level-stairs' | 'ladder' | 'walkable' | 'stairs' | 'room' | 'select' | 'cut' | 'site' | 'site-erase' | 'floor-erase' | `floor-${FloorMaterial}` | EnvironmentTool | 'station' | 'wall' | 'fence' | 'pillar' | PlanFixture['kind'];
+type PlanTool = 'tunnel' | 'structure' | ObjectKind | 'name' | 'name-brush' | 'name-place' | 'dig' | 'fill' | 'level-stairs' | 'ladder' | 'stairs' | 'room' | 'select' | 'cut' | 'site' | 'site-erase' | 'floor-erase' | `floor-${FloorMaterial}` | EnvironmentTool | 'station' | 'wall' | 'fence' | 'pillar' | PlanFixture['kind'];
 type Selection = {kind:'building';id:string} | {kind:'structure'} | { kind: 'rooms'; ids: string[] } | { kind: 'floor'; material: FloorMaterial; cells: CellKey[] } | TerrainSelection | { kind: 'multiple'; ids: string[] } | { kind: 'object' | 'label' | 'connection' | 'station' | 'room' | 'wall' | 'fixture' | 'pillar'; id: string } | LineSelection | { kind: 'all' } | null;
-interface Gesture { walkableSet?: Set<CellKey>; buildingLabel?:PlanBuilding; chooseRoomOperation?: boolean; roomIds?: string[]; pillar?: PlanPillar; originalPillar?: PlanPillar; roomLabel?: PlanRoom; floor?: Extract<Selection, { kind: 'floor' }>; placement?: PlacementCheck; erase?: boolean; object?: PlanObject; label?: NameRange; before: MapDocument; connection?: LevelConnection; entranceId?: string; station?: Facility; mode: 'building-label' | 'structure-move' | 'room-axis' | 'connection-create' | 'pillar-create' | 'pillar-move' | 'pillar-resize' | 'room-label' | 'floor-move' | 'floor-resize' | 'object-move' | 'object-resize' | 'object-label' | 'name-range' | 'stairs-range' | 'name-label' | 'name-move' | 'name-resize' | 'connection-move' | 'entrance' | 'station-move' | 'station-resize' | 'station-label' | 'room' | 'paint' | 'wall' | 'resize' | 'move' | 'fixture' | 'fixture-resize'; start: Cell; last: Cell; fine: boolean; wall?: PlanWall; fixture?: PlanFixture; anchor?: 'start' | 'end'; offset?: number; skipped?: boolean; delta?: Cell; notice?: string }
+interface Gesture { buildingLabel?:PlanBuilding; chooseRoomOperation?: boolean; roomIds?: string[]; pillar?: PlanPillar; originalPillar?: PlanPillar; roomLabel?: PlanRoom; floor?: Extract<Selection, { kind: 'floor' }>; placement?: PlacementCheck; erase?: boolean; object?: PlanObject; label?: NameRange; before: MapDocument; connection?: LevelConnection; entranceId?: string; station?: Facility; mode: 'building-label' | 'structure-move' | 'room-axis' | 'connection-create' | 'pillar-create' | 'pillar-move' | 'pillar-resize' | 'room-label' | 'floor-move' | 'floor-resize' | 'object-move' | 'object-resize' | 'object-label' | 'name-range' | 'stairs-range' | 'name-label' | 'name-move' | 'name-resize' | 'connection-move' | 'entrance' | 'station-move' | 'station-resize' | 'station-label' | 'room' | 'paint' | 'wall' | 'resize' | 'move' | 'fixture' | 'fixture-resize'; start: Cell; last: Cell; fine: boolean; wall?: PlanWall; fixture?: PlanFixture; anchor?: 'start' | 'end'; offset?: number; skipped?: boolean; delta?: Cell; notice?: string }
 
 
 /** 画面要素を取得する。@param selector セレクタ @returns 要素 */
@@ -347,7 +347,7 @@ export class FloorplanEditor {
     return undefined;
   }
   /** 建物名専用の編集ボタンを構成する。@param actions 追加先 @returns なし */
-  private buildingNameControls(actions:HTMLElement):void{this.button(actions,'plan-building-name','名称を設定');this.button(actions,'plan-building-center','名前を中央へ戻す');}
+  private buildingNameControls(actions:HTMLElement):void{this.button(actions,'plan-building-name','名称を設定');this.button(actions,'plan-building-center','名称を中央に戻す');}
   /** 選択中の名称範囲を型とIDで取得する。@param なし @returns 名称範囲、その他は未定義 */
   private selectedNameRange(): NameRange | undefined { if (this.selection?.kind !== 'label') return undefined; for (const label of this.plan()?.labels ?? []) if (label.id === this.selection.id) return label; return undefined; }
   /** 現在選択された建具を取得する。@param なし @returns 建具一覧 */
@@ -453,6 +453,11 @@ export class FloorplanEditor {
     if (action === 'plan-terrain-to-name') { await this.makeName(true); return; }
     if (action === 'plan-make-name') { await this.makeName(); return; }
     if (object && 'fontSize' in object && !('origin' in object)) {
+      if (action === 'plan-label-center') {
+        const target = this.selectedNameRange();
+        if (target) { const before = editSnapshot(this.host.document(), this.activeId!); target.label = center(target.cells, plan.division); this.host.commit(before); }
+        return;
+      }
       if (action === 'plan-label-name') { const target = this.selectedNameRange(); if (!target) return; const edited = await editNameRange(this.host.dialog, 'floorplan', this.host.document().palettes.floorplan, target.cells, plan.division, target, '表示を設定'); if (edited) { const before = editSnapshot(this.host.document(), this.activeId!); Object.assign(target, edited); this.host.commit(before); } return; }
       if (action === 'plan-label-font') { const target = this.selectedNameRange(); if (!target) return; const size = await editNameRangeFont(this.host.dialog, 'floorplan', target); if (size !== null) { const before = editSnapshot(this.host.document(), this.activeId!); target.fontSize = size; this.host.commit(before); } return; }
     }
@@ -466,6 +471,9 @@ export class FloorplanEditor {
       if (action === 'plan-object-settings') { await this.objectSettings(object); return; }
     }
     if (object && 'origin' in object && !('color' in object)) {
+      if (action === 'plan-station-center') {
+        const before = editSnapshot(this.host.document(), this.activeId!); object.label = center(facilityCells(object, plan.division), plan.division); this.host.commit(before); return;
+      }
       if (action === 'plan-station-name' || action === 'plan-station-font') {
         const font = action === 'plan-station-font';
         const fields = nameSettingsFields(object.name, { subtitle: object.subtitle ?? '', writing: object.writing, size: { value: object.fontSize, minimum: MIN_FONT_SIZE.floorplan }, section: '駅' });
@@ -825,7 +833,7 @@ export class FloorplanEditor {
       if (selected && 'color' in selected && rectangularName(selected.cells) && !event.metaKey && !event.ctrlKey) { const b = objectBounds(selected, plan.division); if (handleHit((at.x - b.x - b.width) * gridPixels(this.host.scale(), plan.division), (at.y - b.y - b.height) * gridPixels(this.host.scale(), plan.division))) { object = selected; mode = 'object-resize'; } }
       if (object) { const start = { x: at.x, y: at.y }; this.selection = { kind: 'object', id: object.id }; this.gesture = { mode, object: structuredClone(object), before: editSnapshot(this.host.document(), this.activeId!), start, last: start, fine: event.shiftKey || event.metaKey || event.ctrlKey, erase: event.shiftKey }; (event.currentTarget as HTMLCanvasElement).setPointerCapture(event.pointerId); this.host.refresh(); return; }
     }
-    if (this.tool === 'select') for (const label of [...plan.labels ?? []].reverse()) { const p = position(label.label, plan.division), vertical = label.writing === 'vertical', size = fontGridSize(label.fontSize, plan.division), b = bounds(label.cells), length = Array.from(label.name).length * size, width = vertical ? size : Math.min(b.width, length), height = vertical ? Math.min(b.height, length) : size; if (!(event.shiftKey && (event.metaKey || event.ctrlKey)) && (Math.abs(at.x - p.x) <= width / 2 && Math.abs(at.y - p.y) <= height / 2 || label.cells.includes(key(Math.floor(at.x), Math.floor(at.y))) && (this.selection?.kind === 'label' && this.selection.id === label.id || !this.wallAt(at) && !this.stationAt(at) && !roomAt(plan, at)))) { this.selection = { kind: 'label', id: label.id }; this.gesture = { mode: event.metaKey || event.ctrlKey ? 'name-label' : 'name-move', label: structuredClone(label), before: editSnapshot(this.host.document(), this.activeId!), start: this.clampCell(at), last: this.clampCell(at), fine: event.metaKey || event.ctrlKey || event.shiftKey }; (event.currentTarget as HTMLCanvasElement).setPointerCapture(event.pointerId); this.host.refresh(); return; } }
+    if (this.tool === 'select') for (const label of [...plan.labels ?? []].reverse()) { const p = position(label.label, plan.division), vertical = label.writing === 'vertical', size = fontGridSize(label.fontSize, plan.division), b = bounds(label.cells), length = Array.from(label.name).length * size, width = vertical ? size : Math.min(b.width, length), height = vertical ? Math.min(b.height, length) : size; if (!(event.shiftKey && (event.metaKey || event.ctrlKey)) && (Math.abs(at.x - p.x) <= width / 2 && Math.abs(at.y - p.y) <= height / 2 || label.cells.includes(key(Math.floor(at.x), Math.floor(at.y))) && (this.selection?.kind === 'label' && this.selection.id === label.id || !this.wallAt(at) && !this.stationAt(at) && !roomAt(plan, at)))) { this.selection = { kind: 'label', id: label.id }; this.gesture = { mode: event.metaKey || event.ctrlKey ? 'name-label' : 'name-move', label: structuredClone(label), before: editSnapshot(this.host.document(), this.activeId!), start: event.metaKey || event.ctrlKey ? at : this.clampCell(at), last: this.clampCell(at), fine: event.metaKey || event.ctrlKey || event.shiftKey }; (event.currentTarget as HTMLCanvasElement).setPointerCapture(event.pointerId); this.host.refresh(); return; } }
     const connection = this.connectionAt(at);
     if (connection && this.tool === 'select') {
       this.connectionPreview = null; this.selection = { kind: 'connection', id: connection.id };
@@ -855,7 +863,7 @@ export class FloorplanEditor {
     if (this.tool === 'select' && (station || labelStation)) {
       const target = station ?? labelStation!;
       this.selection = { kind: 'station', id: target.id };
-      this.gesture = { mode: event.metaKey || event.ctrlKey ? 'station-label' : 'station-move', before, station: structuredClone(target), start: { x: Math.floor(at.x), y: Math.floor(at.y) }, last: start, fine: event.metaKey || event.ctrlKey || event.shiftKey };
+      this.gesture = { mode: event.metaKey || event.ctrlKey ? 'station-label' : 'station-move', before, station: structuredClone(target), start: event.metaKey || event.ctrlKey ? at : { x: Math.floor(at.x), y: Math.floor(at.y) }, last: start, fine: event.metaKey || event.ctrlKey || event.shiftKey };
       this.gesture.placement = createPlacementCheck(landscape(plan), target);
       (event.currentTarget as HTMLCanvasElement).setPointerCapture(event.pointerId); this.host.refresh(); return;
     }
@@ -953,7 +961,7 @@ export class FloorplanEditor {
     };
   }
 
-  /** 通行可能域・床材の矩形プレビューで配置条件を確認する。@param cells 矩形のセル @returns 拒否理由 */
+  /** 床材の矩形プレビューで配置条件を確認する。@param cells 矩形のセル @returns 拒否理由 */
   rectangleIssue(cells: CellKey[]): string | undefined { return floorBrushIssue(this.brushState, cells); }
 
   /** 同じブラシで閉じた範囲を一括で塗る。@param at 内側の分割セル @param preset ペンから渡すセル集合 @returns なし */
@@ -1005,7 +1013,7 @@ export class FloorplanEditor {
       } catch (error) { g.notice = (error as Error).message; }
     }
     else if (g.mode === 'name-range' || g.mode === 'stairs-range') { g.last = this.clampCell(at); }
-    else if (g.label && (g.mode === 'name-resize' || g.mode === 'name-move' || g.mode === 'name-label')) { const label = this.selected(); if (label && 'label' in label && !('origin' in label)) { try { Object.assign(label, transformNameRange(g.label, g.mode === 'name-resize' ? 'resize' : g.mode === 'name-move' ? 'move' : 'label', this.clampCell(at), g.start, plan, 'floorplan')); g.notice = undefined; } catch (error) { g.notice = (error as Error).message; } } }
+    else if (g.label && (g.mode === 'name-resize' || g.mode === 'name-move' || g.mode === 'name-label')) { const label = this.selected(); if (label && 'label' in label && !('origin' in label)) { try { Object.assign(label, transformNameRange(g.label, g.mode === 'name-resize' ? 'resize' : g.mode === 'name-move' ? 'move' : 'label', g.mode === 'name-label' ? at : this.clampCell(at), g.start, plan, 'floorplan')); g.notice = undefined; } catch (error) { g.notice = (error as Error).message; } } }
     else if (g.mode === 'connection-move') {
       const root = g.before.facilities.find(this.matchesActive.bind(this))!.floorplan!, original = root.connections!.find(this.matchesMovingConnection.bind(this))!;
       const snap = plan.division;
@@ -1077,7 +1085,6 @@ export class FloorplanEditor {
     if (g.mode === 'object-move') { this.moveObject(this.at(event), g); g.notice ??= this.objectPlacementIssue(plan, this.objectById(g.object!.id)!) ?? (objectOverlapsWall(plan, this.objectById(g.object!.id)!) ? '壁・塀と重なるため配置できません。' : undefined); }
     this.gesture = null; const canvas = element<HTMLCanvasElement>('#map-canvas'); canvas.style.cursor = ''; if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
     if (g.pillar) { await this.finishPillar(g); return; }
-    if (g.mode === 'paint' && this.tool === 'walkable') { if (g.notice) this.host.notify(g.notice, true); if (g.skipped) this.host.notify('敷地外は塗れません。先に敷地を広げてください。', true); this.host.commit(g.before, true); return; }
     if (g.floor && g.notice) { this.host.replace(g.before); this.selection = g.floor; this.host.refresh(); this.host.notify(g.notice, true); return; }
     if (g.mode === 'move' && !g.delta!.x && !g.delta!.y) { if (g.notice) this.host.notify(g.notice, true); this.host.refresh(); return; }
     if (g.object && g.notice) { this.host.replace(g.before); this.host.refresh(); this.host.notify(g.notice, true); return; }
@@ -1365,7 +1372,7 @@ export class FloorplanEditor {
       const origin = position(initial.origin, plan.division), b = bounds(initial.cells), candidate = { ...station, cells: rectangle({ x: b.x, y: b.y }, { x: Math.max(b.x, target.x - origin.x), y: Math.max(b.y, target.y - origin.y) }) };
       g.notice = g.placement!(candidate); if (!g.notice) { station.cells = candidate.cells; recenterFacility(station, plan.division); }
     } else if (g.mode === 'station-label') {
-      const label = position(initial.label, plan.division), x = label.x + target.x - g.start.x, y = label.y + target.y - g.start.y;
+      const label = position(initial.label, plan.division), x = label.x + at.x - g.start.x, y = label.y + at.y - g.start.y;
       if (x >= 0 && y >= 0 && x < plan.cols * plan.division && y < plan.rows * plan.division && stationLabelOverlaps(station, plan.division, {x,y})) station.label = point(x, y, plan.division);
     }
     g.last = target;

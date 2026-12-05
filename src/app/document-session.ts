@@ -135,7 +135,7 @@ export class EditorDocumentSession {
       if (grid) loaded.document.editGrid = grid;
     }
     const originalPalette = JSON.stringify(loaded.document.palettes.floorplan);
-    if (editor.usesDrafts()) {
+    if (!this.readOnly) {
       const shared = editor.commentsState();
       loaded.document.workComments = { regionId: id, layers: shared.layers, data: shared.data };
       loaded.document.name = editor.regionName(id) ?? loaded.document.name;
@@ -180,13 +180,8 @@ export class EditorDocumentSession {
     if (!await this.editor.panels.allowModeChange()) return;
     this.editor.switchingMode = true; this.editor.panels.setInert(true);
     try {
-      if (this.worldEditor.usesDrafts()) {
-        this.editor.cancelGesture();
-        if (this.editor.dirty) await this.stageCurrentRegion(true);
-      } else if (!this.readOnly && this.editor.dirty) {
-        const choice = await this.editor.dialog.open('ワールドへ戻る', [{ id: 'choice', label: '地域の変更', type: 'select', value: '保存して戻る', options: ['保存して戻る', '変更を破棄して戻る'] }], '保存すると作品全体を保存します。キャンセルすると地域に残ります。', undefined, '実行');
-        if (!choice || choice.choice === '保存して戻る' && !await this.save()) return;
-      }
+      this.editor.cancelGesture();
+      if (!this.readOnly && this.editor.dirty) await this.stageCurrentRegion(true);
       if (prepare) await prepare();
       this.editor.feedback.clearStatus();
       this.editor.route.clear(); this.editor.floorplan.close(); this.editor.floorplan.activeId = null; this.editor.history.clear(); this.preparedFloorplans = undefined; this.packageStore = null; this.packageSources.clear(); this.packageIds.clear(); this.editor.refreshPackageValidation();
@@ -198,7 +193,6 @@ export class EditorDocumentSession {
 
   /** 地域と全間取りをパッケージへ書き出す。@param mode 通常保存または別名保存 @param presets 更新する建具プリセット @returns 保存成功か、取消ならfalse */
   async save(mode: 'save' | 'save-as' = 'save', presets?: PresetCollection): Promise<boolean> {
-    if (this.editor.rails.tunnelEditor.confirming()) { this.editor.message('隧道のガイドを確定するかキャンセルしてください。', true); return false; }
     return this.editor.feedback.withSaveProgress(this.writeRegion.bind(this, mode, presets));
   }
   /** 編集中の地域と間取りを作品として保存する。@param mode 保存方法 @param presets 更新する建具プリセット @returns 保存成功か */

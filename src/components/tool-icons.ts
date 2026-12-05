@@ -8,7 +8,7 @@ const icons: Record<string, string> = {
   region: 'map', landmark: 'flag-2', tunnel: 'building-tunnel', comment: 'message-circle', 'comment-tool': 'message-circle', measure: 'ruler-2', route: 'route', select: 'pointer', erase: 'eraser', room: 'home-check', cut: 'scissors', 'plan-connect': 'topology-ring-3', 'track-connect': 'ai-gateway',
   road: 'road', street: 'road', water: 'droplet', forest: 'trees', earth: 'grain', gravel: 'grain', furniture: 'sofa', landscape: 'plant', stone: 'border-outer',
   direction: 'arrow-move-up', 'track-point': 'track', track: 'track', 'track-double': 'track', stairs: 'baseline-density-small', facility: 'building', station: 'train',
-  dig: 'shovel', fill: 'shovel', ladder: 'ladder', 'level-stairs': 'stairs', site: 'box-margin', 'floor-wood': 'background', 'floor-tatami': 'layout-grid', 'floor-earth': 'grain', 'floor-stone': 'grid-4x4', walkable: 'walk',
+  dig: 'shovel', fill: 'shovel', ladder: 'ladder', 'level-stairs': 'stairs', site: 'box-margin', 'floor-wood': 'background', 'floor-tatami': 'layout-grid', 'floor-earth': 'grain', 'floor-stone': 'grid-4x4',
   wall: 'wall', fence: 'fence', door: 'door', window: 'window',
   'name-place': 'tag',
 };

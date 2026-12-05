@@ -75,10 +75,10 @@ test('新規ワールドから地域を作り編集して作品を保存し再�
   await nameSettings.getByRole('button', { name: '確定' }).click();
   await page.getByRole('button', { name: '地域を編集', exact: true }).click(); await expect(page.locator('#map-name')).toContainText('変更した地域');
   await selectChoice(page.locator('#north'), 'right'); await page.locator('[data-action=world-back]').click();
-  const pending = page.waitForEvent('download'); await page.getByRole('dialog').getByRole('button', { name: '実行' }).click();
+  const pending = page.waitForEvent('download'); await page.locator('.world-header [data-world-command=save]').click();
   const saved = await pending, savedPath = await saved.path(); expect(savedPath).not.toBeNull();
   const work = await WorkPackage.open(new Blob([new Uint8Array(await readFile(savedPath!))]));
-  const savedManifest = JSON.parse(new TextDecoder().decode((await work.copyFiles()).get('manifest.json'))); expect(savedManifest.fileInfo.format).toEqual({ formatVersion: 8, subsetVersion: 0 });
+  const savedManifest = JSON.parse(new TextDecoder().decode((await work.copyFiles()).get('manifest.json'))); expect(savedManifest.fileInfo.format).toEqual({ formatVersion: 9, subsetVersion: 0 });
   expect(work.regions).toHaveLength(1); expect((await work.loadRegion(work.regions[0].id)).document.north).toBe('right'); expect((await work.loadRegion(work.regions[0].id)).document.name).toBe('変更した地域');
   expect(work.regions[0]).toMatchObject({ fontSize: 28, labelSide: 'top', writing: 'vertical' });
   await expect(page.locator('.world-name')).toHaveText('保存試験');
@@ -90,7 +90,7 @@ test('新規ワールドから地域を作り編集して作品を保存し再�
   await expect(page.locator('#north')).toHaveValue('right');
   await page.locator('#map-name [data-action=rename]').click();
   await page.getByRole('dialog').getByLabel('名前').fill('地域側で変更'); await page.getByRole('dialog').getByRole('button', { name: '確定' }).click();
-  const renameDownload = page.waitForEvent('download'); await page.locator('[data-action=world-back]').click(); await page.getByRole('dialog').getByRole('button', { name: '実行' }).click(); await renameDownload;
+  await page.locator('[data-action=world-back]').click(); await expect(page.locator('.world-view')).toBeVisible();
   await clickWorld(page, 3, 3); await expect(page.locator('.world-selection')).toContainText('地域側で変更');
   await page.getByRole('button', { name: '地域を削除' }).click(); await page.getByRole('dialog').getByRole('button', { name: '地域を削除' }).click();
   await page.locator('.world-header').getByRole('button', { name: '戻す', exact: true }).click(); await clickWorld(page, 3, 3);
@@ -124,7 +124,7 @@ test('地域Aの編集保存後も未表示の地域Bと間取りを保持する
   await page.locator('#file').setInputFiles({ name: 'two-regions.smepkg', mimeType: 'application/x-smepkg', buffer: Buffer.from(await original.arrayBuffer()) });
   await clickWorld(page, 8, 12); await expect(page.getByRole('button', { name: '地域を編集', exact: true })).toBeEnabled(); await page.getByRole('button', { name: '地域を編集', exact: true }).click();
   await expect(page.locator('#map-canvas')).toBeVisible(); await page.getByRole('button', { name: '水域', exact: true }).click(); await page.locator('#map-canvas').click({ position: await canvasPoint(page, { x: 10.125, y: 10.125 }) }); await expect(page.locator('#undo').getByRole('button')).toBeEnabled();
-  await page.locator('[data-action=world-back]').click(); const download = page.waitForEvent('download'); await page.getByRole('dialog').getByRole('button', { name: '実行', exact: true }).click();
+  await page.locator('[data-action=world-back]').click(); const download = page.waitForEvent('download'); await page.locator('.world-header [data-world-command=save]').click();
   const bytes = await readFile((await (await download).path())!), saved = await WorkPackage.open(new Blob([bytes])), savedFiles = await saved.copyFiles();
   for (const path of [regionPath, floorPath, thumbnailPath, ...copiedTiles]) expect(savedFiles.get(path)).toEqual(files.get(path));
   const savedManifest = JSON.parse(decoder.decode(savedFiles.get('manifest.json'))); expect(savedManifest.regions).toContainEqual({ regionId: regionB, floorplans: [planB] });

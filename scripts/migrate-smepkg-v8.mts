@@ -17,6 +17,7 @@ function json(files: TileFiles, path: string): Record<string, any> {
 
 /** v7.1原本をv8.0に変換する。出力先は新しいファイルに限定する。@param input 元の作品パス @param output 変換した作品パス @returns 完了 */
 async function migrate(input: string, output: string): Promise<void> {
+  if (Number(TILED_WORK_FORMAT.formatVersion) !== 8) throw new Error('v8.0への移行はPhase.25の版で実行してください。');
   const original = new Blob([await readFile(input)]), zip = await PackageZip.open(original), files: TileFiles = new Map();
   for (const file of zip.names()) files.set(file, await zip.read(file));
   const manifest = json(files, 'manifest.json');

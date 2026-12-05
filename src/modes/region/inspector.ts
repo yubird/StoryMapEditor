@@ -25,6 +25,7 @@ export function renderRegionInspector(host: RegionHost, info: HTMLElement, actio
     if ('origin' in object) {
       host.planAction(actions, object);
       host.actionButton(actions, 'object-name', '表示を設定');
+      host.actionButton(actions, 'center-name', '名称を中央に戻す');
       host.actionButton(actions, 'palette-select', '色を選択');
       host.actionButton(actions, 'shape', '形状を変更');
       host.actionButton(actions, 'entrance-settings', '出入り口の設定');
@@ -32,6 +33,7 @@ export function renderRegionInspector(host: RegionHost, info: HTMLElement, actio
     } else {
       host.actionButton(actions, 'edit-range', '形状を変更');
       host.actionButton(actions, 'object-name', '表示を設定');
+      host.actionButton(actions, 'center-name', '名称を中央に戻す');
       host.actionButton(actions, 'palette-select', '色を選択');
       host.actionButton(actions, 'delete', '名称範囲を削除');
     }

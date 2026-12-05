@@ -40,7 +40,7 @@ export class WorldWorkStorage {
   readonly drafts = window.desktop?.workspace ? new PreparedWork(window.desktop.workspace) : undefined;
   private readonly historicalSources = new Map<string, Map<string, PackageStore>>();
   private readonly paletteStageIds = new Map<string, string>();
-  private readonly regionDrafts = new Map<string, { fileId?: string; ids: Map<string, string>; sources: Map<string, PackageStore> }>();
+  private readonly regionDrafts = new Map<string, { fileId?: string; document?: MapDocument; ids: Map<string, string>; sources: Map<string, PackageStore> }>();
   draftPalettes?: MapDocument['palettes'];
   private draftPresets?: PresetCollection;
   regionArchive = new Map<string, WorkPackage>();
@@ -60,10 +60,9 @@ export class WorldWorkStorage {
 
   /** 地域を退避し、確定後に作品の共有編集情報を更新する。@param id 地域ID @param doc 地域と編集中の間取り @param ids 間取りID @param sources 未展開間取りの保存元 @param leavingRegion ワールドへ戻るか @returns 完了 */
   async stageRegion(id: string, doc: MapDocument, ids: ReadonlyMap<string, string>, sources: ReadonlyMap<string, PackageStore>, leavingRegion: boolean): Promise<void> {
-    if (!this.drafts) throw new Error('作品の作業領域がありません。');
     await this.host.workHistory?.sync();
-    await this.drafts.stage(`region-${id}`, JSON.stringify(doc));
-    this.regionDrafts.set(id, { ids: new Map(ids), sources: new Map(sources) });
+    if (this.drafts) await this.drafts.stage(`region-${id}`, JSON.stringify(doc));
+    this.regionDrafts.set(id, { document: this.drafts ? undefined : structuredClone(doc), ids: new Map(ids), sources: new Map(sources) });
     if (!leavingRegion) return;
     this.draftPalettes = structuredClone(doc.palettes);
     if (doc.workComments) {
@@ -120,6 +119,7 @@ export class WorldWorkStorage {
   /** 編集用の地域と参照先を取得する。@param id 地域ID @returns 退避した地域と参照先 */
   async stagedRegion(id: string): Promise<{ document: MapDocument; ids: Map<string, string>; sources: Map<string, PackageStore> } | undefined> {
     const references = this.regionDrafts.get(id);
+    if (references?.document) return { ...references, document: structuredClone(references.document) };
     if (!references || !this.drafts) return undefined;
     return { ...references, document: await this.drafts.draftRegion(references.fileId ?? id) };
   }
@@ -362,7 +362,7 @@ export class WorldWorkStorage {
   /** 作品を保存中か確認する。@param なし @returns 保存中ならtrue */
   isSaving(): boolean { return this.saving; }
   /** 最後に保存した状態との差分を調べる。@param なし @returns 未保存の変更があるか */
-  hasUnsavedChanges(): boolean { return !this.host.readOnly && (this.host.workHistory?.unsaved() ?? (this.savedSnapshot === null || this.savedSnapshot !== JSON.stringify(this.host.state))); }
+  hasUnsavedChanges(): boolean { return !this.host.readOnly && (this.host.workHistory?.unsaved() ?? (this.hasRegionDrafts() || this.savedSnapshot === null || this.savedSnapshot !== JSON.stringify(this.host.state))); }
 
   /** 履歴の書き込みを止めてから編集用セッションを解放する。@param なし @returns 完了 */
   async dispose(): Promise<void> {
@@ -371,5 +371,5 @@ export class WorldWorkStorage {
   }
 
   /** 退避中の地域があるか返す。@param なし @returns 退避地域があるか */
-  hasRegionDrafts(): boolean { return this.regionDrafts.size > 0; }
+  hasRegionDrafts(): boolean { for (const region of this.host.state.regions) if (this.regionDrafts.has(region.id)) return true; return false; }
 }

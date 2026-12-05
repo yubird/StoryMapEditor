@@ -46,7 +46,7 @@ import { FixturePresetEditor } from '../features/fixture-presets/editor.ts';
 import type { PresetCollection } from '../features/fixture-presets/model.ts';
 import { enclosedFill, fillBoundary, blankFillBoundary } from '../features/brush/fill.ts';
 import { renderPalette } from '../features/palette/panel.ts';
-import { applyPalette, replacePalette, paletteField, syncPaletteColors, type ColoredItem } from '../features/palette/palette.ts';
+import { applyPalette, replacePalette, paletteField, type ColoredItem } from '../features/palette/palette.ts';
 import { BrushLineTool, type LineBrushContext } from '../features/brush/line-tool.ts';
 import { updateNameRangeCells } from '../features/labels/editor.ts';
 import { invalidateFloorplanRendering } from '../features/floorplan/render-cache.ts';
@@ -64,7 +64,7 @@ import { renderRegion } from '../modes/region/viewport.ts';
 import { renderRegionInspector } from '../modes/region/inspector.ts';
 import { InputDialog } from '../components/dialog.ts';
 import { PAINTS, type Cell, type CellKey, type Edge, type DirectionMarker, type Facility, type MapDocument, type NameRange, type Tool } from '../models/map.ts';
-import { bounds, key, point, position } from '../utils/grid.ts';
+import { bounds, center, key, point, position } from '../utils/grid.ts';
 import { initialFacility, connectedPaint, createDocument, facilityCells, recenterFacility } from '../features/map/document.ts';
 import type { PaletteReferenceChange } from '../features/palette/history-references.ts';
 import type { HistoryDirection, WorkPosition } from '../features/history/work-history.ts';
@@ -308,7 +308,7 @@ export class Editor {
   private applyPen(cells: CellKey[]): void { this.fillBrush({x:0,y:0}, cells); }
   /** 地域・間取りで描き方を切り替えられるブラシか調べる。@param tool ブラシ名 @returns 対象か */
   private supportsLineBrush(tool: string): boolean {
-    return isEnvironmentTool(tool) || ['stairs-erase', 'name-brush', 'site', 'site-erase', 'dig', 'fill', 'walkable'].includes(tool) || tool.startsWith('floor-');
+    return isEnvironmentTool(tool) || ['stairs-erase', 'name-brush', 'site', 'site-erase', 'dig', 'fill'].includes(tool) || tool.startsWith('floor-');
   }
   /** ブラシ系のパレットボタンか判定する。@param button ボタン @returns 長押しの対象か */
   private lineBrushEligible(button: HTMLButtonElement): boolean {
@@ -322,8 +322,8 @@ export class Editor {
     const floorShape = !!plan && !!this.floorplan.editingFloor;
     if (!floorShape && !this.lineBrush.editingShape && !this.supportsLineBrush(tool)) return null;
     const aligned = tool === 'stairs' || tool === 'stairs-erase';
-    const supportsCellSets = floorShape || Object.hasOwn(PAINTS, tool) || ['track', 'track-double', 'site', 'walkable', 'name-brush'].includes(tool) || tool.startsWith('floor-') && tool !== 'floor-erase';
-    const rectangle = !floorShape && (Object.hasOwn(PAINTS, tool) || ['site', 'walkable'].includes(tool) || tool.startsWith('floor-') && tool !== 'floor-erase');
+    const supportsCellSets = floorShape || Object.hasOwn(PAINTS, tool) || ['track', 'track-double', 'site', 'name-brush'].includes(tool) || tool.startsWith('floor-') && tool !== 'floor-erase';
+    const rectangle = !floorShape && (Object.hasOwn(PAINTS, tool) || tool === 'site' || tool.startsWith('floor-') && tool !== 'floor-erase');
     return { rectangle, rectangleIssue: plan ? this.floorplan.rectangleIssue.bind(this.floorplan) : undefined, label: element('#active-tool-name'), key: `${plan ? plan.id : 'map'}:${floorShape ? 'shape:floor' : tool}`, size: aligned ? view.division : plan ? this.floorplan.brushSize : this.brushSize, cols: view.cols * view.division, rows: view.rows * view.division, step: gridPixels(this.scale(), view.division), ox: CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollLeft, oy: CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollTop, color: tool === 'erase' || tool.endsWith('-erase') || tool === 'fill' ? '#cf4e4e' : PAINTS[tool as keyof typeof PAINTS]?.color ?? '#479663', aligned, apply: supportsCellSets ? this.applyPen.bind(this) : undefined, fill: supportsCellSets ? this.fillBrush.bind(this) : undefined };
   }
   /** メニューとキー操作を共通の編集処理へ渡す。@param action 操作名 @returns なし */
@@ -646,7 +646,7 @@ export class Editor {
   /** セル位置をマップ内に収める。@param p 位置 @returns 範囲内の位置 */
   private clamp(p: Cell): Cell { return { x: Math.max(0, Math.min(this.doc.cols * this.doc.division - 1, p.x)), y: Math.max(0, Math.min(this.doc.rows * this.doc.division - 1, p.y)) }; }
   /** 編集前の文書を履歴へ保存する。@param before 編集前 @param brush ブラシの下地更新を通知済みか @param paletteReferences 色削除に伴う参照差分 @returns なし */
-  private commit(before: MapDocument, brush = false, paletteReferences?: PaletteReferenceChange[]): void { if (this.doc.workComments) { const data = this.doc.workComments.data, removed = new Set<string>(); for (const old of before.facilities) if (old.floorplanId) { const next = this.doc.facilities.find(/** 保存先施設を探す。@param item 施設 @returns 一致か */ item => item.id === old.id); if (!next || !next.floorplan && !next.floorplanId) removed.add(old.floorplanId); else if (old.floorplan && next.floorplan) { const deleted = allFloors(old.floorplan).filter(/** 削除された階を探す。@param floor 階 @returns 削除済みか */ floor => !floorAt(next.floorplan!, floorNumber(floor))).map(/** 階番号を取る。@param floor 階 @returns 番号 */ floor => floorNumber(floor)); data.comments = data.comments.filter(/** 削除階以外を残す。@param item コメント @returns 残すか */ item => item.floorplanId !== old.floorplanId || !deleted.includes(item.floorId!)); } } data.comments = data.comments.filter(/** 削除した配置先のコメントを除く。@param item コメント @returns 残すか */ item => !item.floorplanId || !removed.has(item.floorplanId)); if (data.comments.length < (before.workComments?.data.comments.length ?? 0)) pruneUnusedScenarioItems(data); } const tunnelIssue = this.rails.reconcileTunnelEdit(before); if (tunnelIssue) { this.doc = before; invalidateFloorplanRendering(); this.update(); this.message(tunnelIssue, true); return; } const active = this.floorplan.plan(), previousRoot = active ? before.facilities.find(this.matchesActiveTrackFacility.bind(this))?.floorplan : undefined, previous = active && previousRoot ? floorAt(previousRoot, floorNumber(active)) : before; if (previous) syncStationConnections(previous, this.rails.trackSurface()); else cleanTrackConnections(this.rails.trackSurface()); normalizeFurnitureNames(this.doc); const review = reviewEditedBuildings(before, this.doc); if(review)this.message('登録済みの構造が変更されました。編集が終わったら、構造を選択から範囲を更新してください。'); if(!this.floorplan.plan())refreshDirectionWarnings(this.doc); const history = this.session.worldEditor?.workHistory;
+  private commit(before: MapDocument, brush = false, paletteReferences?: PaletteReferenceChange[]): void { if (this.doc.workComments) { const data = this.doc.workComments.data, removed = new Set<string>(); for (const old of before.facilities) if (old.floorplanId) { const next = this.doc.facilities.find(/** 保存先施設を探す。@param item 施設 @returns 一致か */ item => item.id === old.id); if (!next || !next.floorplan && !next.floorplanId) removed.add(old.floorplanId); else if (old.floorplan && next.floorplan) { const deleted = allFloors(old.floorplan).filter(/** 削除された階を探す。@param floor 階 @returns 削除済みか */ floor => !floorAt(next.floorplan!, floorNumber(floor))).map(/** 階番号を取る。@param floor 階 @returns 番号 */ floor => floorNumber(floor)); data.comments = data.comments.filter(/** 削除階以外を残す。@param item コメント @returns 残すか */ item => item.floorplanId !== old.floorplanId || !deleted.includes(item.floorId!)); } } data.comments = data.comments.filter(/** 削除した配置先のコメントを除く。@param item コメント @returns 残すか */ item => !item.floorplanId || !removed.has(item.floorplanId)); if (data.comments.length < (before.workComments?.data.comments.length ?? 0)) pruneUnusedScenarioItems(data); } const active = this.floorplan.plan(), previousRoot = active ? before.facilities.find(this.matchesActiveTrackFacility.bind(this))?.floorplan : undefined, previous = active && previousRoot ? floorAt(previousRoot, floorNumber(active)) : before; if (previous) syncStationConnections(previous, this.rails.trackSurface()); else cleanTrackConnections(this.rails.trackSurface()); normalizeFurnitureNames(this.doc); const review = reviewEditedBuildings(before, this.doc); if(review)this.message('登録済みの構造が変更されました。編集が終わったら、構造を選択から範囲を更新してください。'); if(!this.floorplan.plan())refreshDirectionWarnings(this.doc); const history = this.session.worldEditor?.workHistory;
     const changed = history && this.session.workRegion
       ? history.record(this.regionHistoryPosition(this.session.workRegion.id, JSON.stringify(before.palettes) !== JSON.stringify(this.doc.palettes)), before, this.doc, paletteReferences)
       : this.history.record(before, this.doc);
@@ -660,7 +660,6 @@ export class Editor {
   }
   /** UI更新だけで間取りの画像を破棄せず、通知のないブラシ変更時だけ無効化する。@param brush 部分更新済みか @returns なし */
   private refreshFloorplan(brush = false): void {
-    if (brush && this.floorplan.gesture?.mode === 'paint' && this.floorplan.tool === 'walkable') { this.requestRender(); return; }
     if (this.floorplan.gesture?.mode === 'paint' && !brush) invalidateFloorplanRendering();
     this.update();
   }
@@ -939,19 +938,11 @@ export class Editor {
     this.cancelGesture();
     const facility = this.floorplan.facility()!;
     const changed = this.modeBaseline !== null && this.floorplanSnapshot(facility) !== this.modeBaseline;
-    const drafts = this.session.worldEditor?.usesDrafts() && this.session.workRegion;
-    if (drafts) {
-      if (changed) await this.session.stageCurrentRegion(false);
-      else if (this.modeBaseline !== null) this.dirty = this.modeBaselineDirty;
-    } else if (changed) {
-      const choice = await this.dialog.open('間取りの編集を保存しますか？', [{ id: 'choice', label: '地域マップへ戻る前の操作', type: 'select', value: '保存して戻る', options: ['保存して戻る', '変更を破棄して戻る'] }], '保存すると地域マップを含むファイル全体を保存します。破棄すると、この間取りを開いてからの未保存の編集とパレット・名称履歴の変更を取り消します。キャンセルすると間取りに残ります。', undefined, '実行');
-      if (!choice) return;
-      if (choice.choice === '保存して戻る') { if (!await this.session.save()) return; }
-      else if (choice.choice === '変更を破棄して戻る') this.restoreFloorplanSnapshot(facility);
-    } else if (this.modeBaseline !== null) this.dirty = this.modeBaselineDirty;
+    if (changed && this.session.worldEditor?.usesDrafts() && this.session.workRegion) await this.session.stageCurrentRegion(false);
+    if (!changed && this.modeBaseline !== null) this.dirty = this.modeBaselineDirty;
     this.feedback.clearStatus();
     const view = this.mapView; this.rails.tunnelEditor.reset(); this.floorplan.close(); this.history.clear(); this.selection = null;
-    if (this.session.packageStore && facility.floorplanId && (!drafts || !changed && !this.modeHadFloorplan && !this.dirty)) unloadPackageFloorplan(facility);
+    if (this.session.packageStore && facility.floorplanId && !changed && !this.modeHadFloorplan && !this.dirty) unloadPackageFloorplan(facility);
     this.prunePackageSources();
     this.modeBaseline = null; this.clipboard.clear(); invalidateFloorplanRendering();
     if (view) this.zoom = view.zoom;
@@ -976,22 +967,6 @@ export class Editor {
     const colors: [string, string | null, string | null][] = [];
     for (const item of [...this.doc.facilities, ...this.doc.labels]) colors.push([item.id, item.paletteId ?? null, item.fillColor ?? null]);
     return JSON.stringify({ name: facility.name, workComments: this.doc.workComments, floorplan: facility.floorplan ?? null, palettes: this.doc.palettes, objectNames: this.doc.objectNames, objectColors: this.doc.objectColors, colors });
-  }
-  /** 今回の間取りの未保存変更を取り消す。@param facility 対象施設 @returns なし */
-  private restoreFloorplanSnapshot(facility: Facility): void {
-    if (!this.modeBaseline) return;
-    const saved = JSON.parse(this.modeBaseline); if (saved.floorplan) facility.floorplan = saved.floorplan; else delete facility.floorplan;
-    facility.name = saved.name;
-    this.doc.workComments = saved.workComments;
-    this.doc.palettes = saved.palettes; this.doc.objectNames = saved.objectNames; this.doc.objectColors = saved.objectColors;
-    const colors = new Map<string, [string, string | null, string | null]>(); for (const value of saved.colors) colors.set(value[0], value);
-    for (const item of [...this.doc.facilities, ...this.doc.labels]) {
-      const color = colors.get(item.id); if (!color) continue;
-      if (color[1] === null) delete item.paletteId; else item.paletteId = color[1];
-      if (color[2] === null) delete item.fillColor; else item.fillColor = color[2];
-    }
-    syncPaletteColors(this.doc);
-    this.dirty = this.modeBaselineDirty;
   }
   /** 間取りの実際の保存元ごとに検証結果を引き継ぎ、不要なWorkerを停止する。@param verified ワールドで検証済みの保存元と間取りID @returns なし */
   private refreshPackageValidation(verified?: { source: PackageStore; plans: readonly string[] }): void {
@@ -1054,7 +1029,7 @@ export class Editor {
     return !!await this.dialog.open('モードを切り替えますか？', [], `${destination}へ切り替えると、Undo／Redoの履歴は破棄されます。編集した内容は保持されます。`, undefined, '履歴を破棄して切り替える');
   }
   /** 消去対象をモード別に保持する。@param event チェック変更 @returns なし */
-  private eraseChange(event: Event): void { const input = event.target as WaSwitch, target = input.dataset.eraseTarget as EraseTarget; if (!target) return; const set = this.floorplan.plan() ? this.floorplan.eraseTargets : this.eraseTargets; if (input.checked) set.add(target); else set.delete(target); if (this.floorplan.plan() && this.floorplan.tool === 'erase' && target === 'walkable') this.requestRender(); }
+  private eraseChange(event: Event): void { const input = event.target as WaSwitch, target = input.dataset.eraseTarget as EraseTarget; if (!target) return; const set = this.floorplan.plan() ? this.floorplan.eraseTargets : this.eraseTargets; if (input.checked) set.add(target); else set.delete(target); }
   /** ポインタを基準に倍率を変更する。@param next 新倍率 @param x 画面内横位置 @param y 画面内縦位置 @returns なし */
   private setZoom(next: number, x = this.stage.clientWidth / 2, y = this.stage.clientHeight / 2): void {
     const zoom = Math.max(CANVAS_METRICS.zoom.min, Math.min(CANVAS_METRICS.zoom.max, next)), anchor = { x, y };
@@ -1101,7 +1076,7 @@ export class Editor {
   private updateBrushControls(): void {
     const plan = this.floorplan.plan(), tool = plan ? this.floorplan.tool : this.tool;
     const shape = this.lineBrush.editingShape || !!this.floorplan.editingFloor;
-    const brush = shape || isEnvironmentTool(tool) || tool === 'stairs' || tool === 'name-brush' || tool === 'site' || tool === 'dig' || tool === 'fill' || tool === 'walkable' || tool.startsWith('floor-');
+    const brush = shape || isEnvironmentTool(tool) || tool === 'stairs' || tool === 'name-brush' || tool === 'site' || tool === 'dig' || tool === 'fill' || tool.startsWith('floor-');
     for (const button of document.querySelectorAll<HTMLElement>('[data-action=measure]')) button.classList.toggle('active', this.measuring);
     if (this.measuring) for (const button of document.querySelectorAll<HTMLElement>('[data-tool], [data-plan-tool]')) button.classList.remove('active');
     element('#brush-controls').hidden = !this.created || !brush || this.measuring || this.commentTool;
@@ -1110,7 +1085,7 @@ export class Editor {
     element('#erase-controls').hidden = tool !== 'erase' || shape;
     const active = document.querySelector<HTMLButtonElement>(plan ? `[data-plan-tool="${tool}"]` : `[data-tool="${tool}"]`);
     element('#active-tool-name').textContent = shape ? '形状ブラシ' : active?.getAttribute('data-label') ?? active?.getAttribute('aria-label') ?? '';
-    element('#erase-targets').innerHTML = eraserControls(plan ? plan.level !== '1階' ? plan.level !== '地下1階' ? ['objects', 'floors', 'walkable', 'walls'] : ['objects', 'excavation', 'floors', 'walkable', 'walls'] : ['objects', 'terrain', 'road', 'street', 'tracks', 'stairs', 'site', 'floors', 'walkable', 'walls', 'entrance-main', 'entrance-secondary'] : ['terrain', 'road', 'street', 'tracks', 'directions', 'stairs'], plan ? this.floorplan.eraseTargets : this.eraseTargets);
+    element('#erase-targets').innerHTML = eraserControls(plan ? plan.level !== '1階' ? plan.level !== '地下1階' ? ['objects', 'floors', 'walls'] : ['objects', 'excavation', 'floors', 'walls'] : ['objects', 'terrain', 'road', 'street', 'tracks', 'stairs', 'site', 'floors', 'walls', 'entrances'] : ['terrain', 'road', 'street', 'tracks', 'directions', 'stairs'], plan ? this.floorplan.eraseTargets : this.eraseTargets);
     const size = plan ? this.floorplan.brushSize : this.brushSize, division = plan?.division ?? this.doc.division;
     const slider = element<HTMLInputElement>('#brush-size'); slider.value = String(size);
     const description = `${size} × ${size} 分割セル（基準セルの${size / division}倍の幅）`;
@@ -1242,7 +1217,7 @@ export class Editor {
       const ctx = this.context; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#202328'; ctx.fillRect(0, 0, width, height);
       drawFloorplanViewport(ctx, plan, this.floorplan, this.scale(), {
         left: this.stage.scrollLeft, top: this.stage.scrollTop, width, height,
-      }, sizeLabel, this.rails.tunnelEditor.hiddenId(), this.lineBrush.shapeId, this.drawAllSelection.bind(this), this.session.readOnly);
+      }, sizeLabel, undefined, this.lineBrush.shapeId, this.drawAllSelection.bind(this), this.session.readOnly);
       const { x: ox, y: oy } = canvasOrigin({ x: this.stage.scrollLeft, y: this.stage.scrollTop });
       this.rails.trackEditor.draw(ctx, plan, this.scale(), ox, oy);
       this.rails.tunnelEditor.draw(ctx, plan, this.scale(), CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollLeft, CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollTop);
@@ -1268,7 +1243,7 @@ export class Editor {
       selectedDirection: this.selectedDirection(),
       paletteTargets: this.paletteTargets(),
       route: this.route,
-      tunnelHiddenId: this.rails.tunnelEditor.hiddenId(),
+      tunnelHiddenId: undefined,
       planValidation: this.planValidation.bind(this),
       drawExtra: this.drawRegionExtra.bind(this),
       drawAllSelection: this.drawAllSelection.bind(this),
@@ -1356,8 +1331,6 @@ export class Editor {
       if (button.dataset.action === 'track-connect' && this.created) { const before = editSnapshot(this.doc, this.floorplan.activeId ?? undefined), count = connectTracks(this.rails.trackSurface()); this.rails.trackEditor.reset(); this.commit(before); this.message(`軌道を接続しました（${count}区間を統合）。`); return; }
       if (button.dataset.action === 'tunnel-delete') { this.rails.deleteTunnel(); return; }
       if (button.dataset.action === 'tunnel-settings') { await this.rails.editTunnel(); return; }
-      if (button.dataset.action === 'tunnel-confirm') { this.rails.confirmTunnel(); return; }
-      if (button.dataset.action === 'tunnel-cancel') { this.rails.tunnelEditor.cancel(); this.update(); return; }
       if (button.dataset.tool || button.dataset.planTool || button.dataset.action === 'map-back' || button.dataset.action === 'floorplan' || button.dataset.action?.startsWith('plan-level-')) this.rails.tunnelEditor.reset();
       if (button.dataset.action === 'track-delete') { this.rails.deleteTrack(); return; }
       if (button.dataset.tool || button.dataset.planTool || button.dataset.action === 'map-back' || button.dataset.action === 'floorplan' || button.dataset.action?.startsWith('plan-level-')) this.rails.trackEditor.reset();
@@ -1392,6 +1365,14 @@ export class Editor {
       if (action === 'make-name') await this.makeName();
       if (action === 'delete') await this.removeSelected();
       if (action === 'direction-name') await this.region.editSelectedDirection();
+      if (action === 'center-name') {
+        const item = this.selected();
+        if (item) {
+          const before = editSnapshot(this.doc), cells = 'origin' in item ? facilityCells(item, this.doc.division) : item.cells;
+          item.label = center(cells, this.doc.division); this.commit(before);
+        }
+        return;
+      }
       if (action === 'object-name' || action === 'font') await this.editObject(action);
       if (action === 'shape' || action === 'edit-range') this.beginShape();
       if (action === 'entrance-settings') await this.region.editEntrances();

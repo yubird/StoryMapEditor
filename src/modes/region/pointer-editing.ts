@@ -170,6 +170,7 @@ export class RegionPointerEditing {
       }
     }
     if (this.gesture) {
+      if (this.gesture.mode === 'label') this.gesture.start = this.host.pointerPosition(event);
       if (before === this.host.doc) this.gesture.before = editSnapshot(this.host.doc, undefined, this.gesture.target ?? (this.host.selection && 'id' in this.host.selection ? this.host.selection.id : undefined));
       if (this.gesture.target && ['resize', 'move'].includes(this.gesture.mode)) { const target = this.host.doc.facilities.find(this.matchesGesture.bind(this)); if (target) this.gesture.placement = createPlacementCheck(this.host.doc, target); }
       this.host.canvas.setPointerCapture(event.pointerId); this.applyStroke(p);
@@ -183,7 +184,7 @@ export class RegionPointerEditing {
     this.host.canvas.title = hoverItem?.paletteId ? paletteColor(this.host.doc, 'map', hoverItem.paletteId).name : '';
     this.host.canvas.style.cursor = event.altKey ? 'grab' : this.gesture?.mode === 'entrance' ? 'grabbing' : this.host.region.entranceAt(event) ? 'grab' : '';
     const raw = this.host.at(event); if (this.host.inside(raw)) { const p = point(raw.x, raw.y, this.host.doc.division); element('#coordinates').textContent = `列${columnName(p.X)} · 行${p.Y + 1} / X=${p.X} SX=${p.SX} Y=${p.Y} SY=${p.SY}`; }
-    if (!this.gesture) return; const p = this.host.clamp(raw), g = this.gesture;
+    if (!this.gesture) return; const g = this.gesture, p = this.host.clamp(g.mode === 'label' ? this.host.pointerPosition(event) : raw);
     if (g.mode === 'direction') {
       this.hideDirectionTooltip();
       const marker = this.host.doc.directions.find(this.matchesGesture.bind(this));

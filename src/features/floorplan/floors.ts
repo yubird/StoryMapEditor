@@ -31,8 +31,16 @@ export function unreachableUpperFloors(root: Floorplan): number[] {
 /** 1階の敷地変更を上層へ反映する。構築物がある縮小は拒否する。@param root 1階 @returns なし @throws 敷地外の構築物 */
 export function syncUpperSites(root: Floorplan): void {
   const site = new Set(root.site);
+  // 8.0の目録を保存できるよう、敷地・上層床を失った旧指定だけを外す。
+  for (const floor of allFloors(root)) {
+    if (!floor.walkable.length) continue;
+    const allowed = floor === root.basement ? new Set(floor.site) : site;
+    const upper = floorNumber(floor) > 1;
+    floor.walkable = floor.walkable.filter(/** 編集後も8.0で有効なセルを残す。@param at 分割セル @returns 保持するか */
+      at => allowed.has(at) && (!upper || Boolean(floor.floors[at]) && floor.floors[at] !== 'hole'));
+  }
   for (const plan of root.upperFloors ?? []) {
-    for (const at of [...Object.keys(plan.floors), ...plan.walkable, ...plan.rooms.flatMap(roomCells)]) if (!site.has(at as import('../../models/map.ts').CellKey)) throw new Error('上層の床・部屋・通行域が残る敷地は縮小できません。');
+    for (const at of [...Object.keys(plan.floors), ...plan.rooms.flatMap(roomCells)]) if (!site.has(at as import('../../models/map.ts').CellKey)) throw new Error('上層の床・部屋が残る敷地は縮小できません。');
     let changed = plan.site.length !== root.site.length;
     for (let i = 0; !changed && i < root.site.length; i++) changed = plan.site[i] !== root.site[i];
     if (changed) plan.site = [...root.site];

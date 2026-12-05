@@ -1,3 +1,4 @@
+import { convertLabelCoordinates } from './label-coordinates.ts';
 import { unpackEntry } from './work-compression.ts';
 import { PAINTS } from '../../models/map.ts';
 import { mapDrawingGrid, type DrawingGrid, type PixelMapping } from '../canvas/drawing-grid.ts';
@@ -18,7 +19,7 @@ type Index = { origin: { x: number; y: number }; width: number; height: number; 
 type LayerDefinition = { path: string; field: string; colors?: Record<string, string> };
 export type TileFiles = Map<string, Uint8Array<ArrayBuffer>>;
 export type ReadTileFile = (path: string) => Promise<Uint8Array<ArrayBuffer>>;
-export const TILED_WORK_FORMAT = { formatVersion: 8, subsetVersion: 0 } as const;
+export const TILED_WORK_FORMAT = { formatVersion: 9, subsetVersion: 0 } as const;
 
 /** 目録・図面のJSONオブジェクトを取得する。@param value JSON値 @returns オブジェクト */
 function object(value: unknown): Document {
@@ -33,7 +34,7 @@ function definitions(kind: Kind): LayerDefinition[] {
   for (const id of terrain) colors[id] = PAINTS[id as keyof typeof PAINTS].color;
   const result: LayerDefinition[] = [{ path: 'terrain', field: 'paint', colors }];
   if (kind !== 'world') result.push({ path: 'stairs', field: 'stairs', colors: stairsColors });
-  if (kind === 'floor') result.push({ path: 'floors', field: 'floors', colors: floorColors }, { path: 'site', field: 'site' }, { path: 'walkable', field: 'walkable' });
+  if (kind === 'floor') result.push({ path: 'floors', field: 'floors', colors: floorColors }, { path: 'site', field: 'site' });
   return result;
 }
 
@@ -124,6 +125,11 @@ export async function restoreDrawingTiles(read: ReadTileFile, path: string, draw
     const layer = verified ? index.labelMasks[maskId] : checkedLayer(index.labelMasks[maskId], index, undefined, 'labels');
     range.cells = await restoreLayer(read, base + 'labels/' + maskId, layer, verified);
   }
+  if (!verified) {
+    if (kind === 'floor' && 'walkable' in drawing) throw new Error('通行可能域は9.0では使用できません。');
+    convertLabelCoordinates(drawing, index.pixelsPerBaseCell, false);
+  }
+  if (kind === 'floor') drawing.walkable = [];
 }
 
 type Rectangle = Omit<Tile, 'tileId'>;
@@ -239,6 +245,8 @@ async function saveLayer(source: TileFiles, output: TileFiles, path: string, ind
 /** 図面のセルをメタデータから分離し、確定目録にないPNGを保存対象から除く。@param files 出力ファイル @param path 図面パス @param drawing 編集用図面 @param dimensions 図面寸法 @param kind 図面の種類 @param grid 保存元と編集中の座標の対応 @returns 完了 */
 export async function saveDrawingTiles(files: TileFiles, path: string, drawing: Document, dimensions: Document, kind: Kind, grid?: { source?: DrawingGrid; target?: DrawingGrid }): Promise<void> {
   const base = 'tiles/' + path + '/', indexPath = base + 'index.json', index = drawingIndex(dimensions, kind), maskIds = new Set<string>();
+  convertLabelCoordinates(drawing, index.pixelsPerBaseCell, true);
+  delete drawing.walkable;
   const previousBytes = await unpackEntry(files.get(indexPath));
   const previous = previousBytes ? JSON.parse(decoder.decode(previousBytes)) as Index : undefined;
   const mapping = previous && grid ? mapDrawingGrid(grid.source, grid.target, previous, index, index.pixelsPerBaseCell) : {};

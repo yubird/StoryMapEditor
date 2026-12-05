@@ -1,4 +1,3 @@
-import { clipTunnelTrack } from '../tunnel/render.ts';
 import { TRACK_COLOR, type Cell } from '../../models/map.ts';
 import { activeTrackConnection, trackEndpoint, trackPath } from './geometry.ts';
 import type { TrackSurface, TrackSegment } from './model.ts';
@@ -20,12 +19,7 @@ export function drawTrackLines(ctx: Context, surface: TrackSurface, scale: numbe
     trims.set(`${a.line.id}:${a.end}`, from); trims.set(`${b.line.id}:${b.end}`, to); curves.push({ from, at: a.p, to, id: a.line.id });
   }
   ctx.save(); ctx.translate(ox, oy); ctx.scale(step, step); ctx.strokeStyle = TRACK_COLOR; ctx.lineWidth = .25; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath();
-  if (!surface.tunnels?.some(/** 軌道の隧道があるか調べる。@param tunnel 隧道 @returns 軌道か */ tunnel => tunnel.kind === 'track')) {
   for (const line of lines) { const path = trackPath(surface, line); path[0] = trims.get(`${line.id}:start`) ?? path[0]; path[path.length - 1] = trims.get(`${line.id}:end`) ?? path[path.length - 1]; ctx.moveTo(path[0].x, path[0].y); for (const p of path.slice(1)) ctx.lineTo(p.x, p.y); }
   for (const c of curves) { ctx.moveTo(c.from.x, c.from.y); ctx.quadraticCurveTo(c.at.x, c.at.y, c.to.x, c.to.y); } ctx.stroke();
-  } else {
-  for (const line of lines) { ctx.save(); clipTunnelTrack(ctx, surface, line.id); ctx.beginPath(); const path = trackPath(surface, line); path[0] = trims.get(`${line.id}:start`) ?? path[0]; path[path.length - 1] = trims.get(`${line.id}:end`) ?? path[path.length - 1]; ctx.moveTo(path[0].x, path[0].y); for (const p of path.slice(1)) ctx.lineTo(p.x, p.y); ctx.stroke(); ctx.restore(); }
-  for (const c of curves) { ctx.save(); clipTunnelTrack(ctx, surface, c.id); ctx.beginPath(); ctx.moveTo(c.from.x, c.from.y); ctx.quadraticCurveTo(c.at.x, c.at.y, c.to.x, c.to.y); ctx.stroke(); ctx.restore(); }
-  }
   ctx.restore();
 }

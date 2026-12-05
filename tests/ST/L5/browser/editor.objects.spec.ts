@@ -39,7 +39,7 @@ async function workflow({ page }: { page: Page }): Promise<void> {
   let doc = await saved(page); expect(doc.facilities[0].floorplan!.objects).toHaveLength(1); expect(doc.objectNames.furniture).toEqual(['長いテーブル名称']); expect(doc.facilities[0].floorplan!.objects[0].cells).toHaveLength(16);
   await drag(page, [4.5, 4.5], [5.5, 4.5]);
   expect((await saved(page)).facilities[0].floorplan!.objects[0].cells).toHaveLength(32);
-  await page.getByRole('button', { name: '家具', exact: true }).click(); await clickCell(page, 3, 5); await expect(page.locator('datalist option')).toHaveAttribute('value', '長いテーブル名称'); await selectChoice(page.getByLabel('文字方向', { exact: true }), '縦書き'); await configure(page, '長いテーブル名称', '#b17443');
+  await page.getByRole('button', { name: '家具', exact: true }).click(); await clickCell(page, 3, 5); await page.getByLabel('名称', { exact: true }).click(); await expect(page.getByRole('option', { name: '長いテーブル名称' })).toBeVisible(); await page.keyboard.press('Escape'); await selectChoice(page.getByLabel('文字方向', { exact: true }), '縦書き'); await configure(page, '長いテーブル名称', '#b17443');
   await page.getByRole('button', { name: '景観', exact: true }).click(); await clickCell(page, 8, 3); await configure(page, '植え込み', '#599653'); doc = await saved(page); expect(doc.objectNames.landscape).toEqual(['植え込み']); expect(doc.objectNames.furniture).toHaveLength(1); expect(doc.objectColors).toEqual([]); expect(doc.facilities[0].floorplan!.objects[1].writing).toBe('vertical'); expect(doc.facilities[0].floorplan!.objects[2].cells).toHaveLength(16);
   await page.getByRole('button', { name: '戻す', exact: true }).click(); expect((await saved(page)).facilities[0].floorplan!.objects).toHaveLength(2); await page.getByRole('button', { name: 'やり直す', exact: true }).click(); expect(await saved(page)).toEqual(doc);
   await page.screenshot({ path: 'test-results/phase6-objects.png' }); const wait = page.waitForEvent('download'); await page.getByRole('button', { name: 'PNG出力' }).click(); expect((await wait).suggestedFilename()).toContain('1階.png'); await open(page, doc); expect(await saved(page)).toEqual(doc);
@@ -70,8 +70,9 @@ async function moving({ page }: { page: Page }): Promise<void> {
   await page.keyboard.down('Meta'); await drag(page, [3.5, 2.5], [4, 2.75]); await page.keyboard.up('Meta'); const movedLabel = (await saved(page)).facilities[0].floorplan!.objects[0]; expect(movedLabel.cells).toEqual(result.cells); expect(movedLabel.origin).toEqual(result.origin); expect(movedLabel.label).not.toEqual(result.label);
   await page.getByRole('button', { name: '表示を設定', exact: true }).click();
   const dialog = page.getByRole('dialog'), name = dialog.getByLabel('名称', { exact: true });
-  await expect(dialog.locator('datalist option')).toHaveText(['椅子']);
-  await expect(name).toHaveAttribute('list', 'editor-name-suggestions');
+  await name.click();
+  await expect(dialog.getByRole('option')).toHaveText(['椅子']);
+  await expect(name).toHaveAttribute('aria-expanded', 'true');
   await expect(dialog.getByLabel('幅（m）')).toHaveCount(0);
   await expect(dialog.locator('.name-history')).toHaveCount(0);
   await name.fill('腰掛け'); await page.getByRole('dialog').getByRole('button', { name: '確定' }).click(); expect((await saved(page)).facilities[0].floorplan!.objects[0].label).toEqual(movedLabel.label);
@@ -254,6 +255,38 @@ test('家具と景観のペーストガイド・赤い障害物表示・Shift非
 
 /** 家具削除直後の名称候補とUndoを検証する。@param fixture 画面 @returns 完了 */
 async function deleteFurnitureHistory({page}:{page:Page}):Promise<void>{
- const doc=documentWithPlan(),plan=doc.facilities[0].floorplan!,item=makeObject('furniture',3,3,4);item.name='削除する机';plan.objects=[item];doc.objectNames.furniture=[item.name];await open(page,doc);await clickCell(page,3,3);await page.keyboard.press('Delete');await page.getByRole('button',{name:'家具',exact:true}).click();await clickCell(page,5,5);await expect(page.getByRole('dialog').locator('datalist option')).toHaveCount(0);await page.keyboard.press('Escape');await page.getByRole('button',{name:'戻す',exact:true}).click();await page.getByRole('button',{name:'家具',exact:true}).click();await clickCell(page,5,5);await expect(page.getByRole('dialog').locator('datalist option')).toHaveText([item.name]);await page.keyboard.press('Escape');
+ const doc=documentWithPlan(),plan=doc.facilities[0].floorplan!,item=makeObject('furniture',3,3,4);item.name='削除する机';plan.objects=[item];doc.objectNames.furniture=[item.name];await open(page,doc);await clickCell(page,3,3);await page.keyboard.press('Delete');await page.getByRole('button',{name:'家具',exact:true}).click();await clickCell(page,5,5);await page.getByLabel('名称',{exact:true}).click();await expect(page.getByRole('dialog').getByRole('option')).toHaveCount(0);await page.keyboard.press('Escape');await page.getByRole('button',{name:'戻す',exact:true}).click();await page.getByRole('button',{name:'家具',exact:true}).click();await clickCell(page,5,5);await page.getByLabel('名称',{exact:true}).click();await expect(page.getByRole('dialog').getByRole('option')).toHaveText([item.name]);await page.keyboard.press('Escape');
 }
 test('家具削除で名称候補も消えUndoで復元する',deleteFurnitureHistory);
+
+/** 保存前に新規名・改名が次の配置入力に結び付くことを確認する。@param fixture 画面 @returns 完了 */
+async function unsavedFurnitureSuggestions({ page }: { page: Page }): Promise<void> {
+  await open(page, documentWithPlan());
+  const furniture = page.getByRole('button', { name: '家具', exact: true });
+  const dialog = page.getByRole('dialog');
+  await furniture.click();
+  await clickCell(page, 3, 3);
+  await configure(page, '作業机', '#b17443');
+
+  /** 次の配置の実入力に結び付いた候補を調べる。@param expected 期待する候補 @returns 完了 */
+  async function checkNext(expected: string): Promise<void> {
+    await furniture.click();
+    await clickCell(page, 5, 3);
+    const input = dialog.getByLabel('名称', { exact: true });
+    await expect(input).toBeVisible();
+    await input.click();
+    await expect(dialog.getByRole('option')).toHaveText([expected]);
+    await dialog.getByRole('option', { name: expected }).click();
+    await expect(input).toHaveValue(expected);
+    await page.keyboard.press('Escape');
+  }
+
+  await checkNext('作業机');
+  await page.getByRole('button', { name: '選択', exact: true }).first().click();
+  await clickCell(page, 3, 3);
+  await page.getByRole('button', { name: '表示を設定', exact: true }).click();
+  await dialog.getByLabel('名称', { exact: true }).fill('製図机');
+  await dialog.getByRole('button', { name: '確定', exact: true }).click();
+  await checkNext('製図机');
+}
+test('家具の新規名と改名を未保存の次の配置候補に反映する', unsavedFurnitureSuggestions);
