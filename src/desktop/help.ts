@@ -40,7 +40,7 @@ export function openHelpPage(page: HelpPage, onFocus: (id: number) => void, icon
   helpSession.webRequest.onBeforeRequest(restrictRequest);
   const window = new BrowserWindow({
     width: 1100, height: 820, minWidth: 640, minHeight: 480, fullscreenable: false,
-    title: `${page === 'index.html' ? '操作ガイド' : 'ライセンス'} — StoryMapEditor`, icon, backgroundColor: '#f7f8f4',
+    title: `${page === 'index.html' ? '操作ガイド' : 'ライセンス'} — StoryMapEditor`, icon, backgroundColor: '#ffffff',
     webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, session: helpSession },
   });
   windows.set(page, window);
