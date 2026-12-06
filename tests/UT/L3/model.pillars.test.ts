@@ -6,7 +6,6 @@ import {createFloorplan,addPlanEdge,makeFixture} from '../../../src/features/flo
 import {pillarPlacementError,pillarCells,pillarAt,rectangularPillar,validatePillars} from '../../../src/features/floorplan/pillars.ts';
 import {detectRoom,registerRoom,roomMatches} from '../../../src/features/floorplan/rooms.ts';
 import {placeRegisteredRoom} from '../../../src/features/floorplan/room-placement.ts';
-import {canWalkBetween} from '../../../src/features/floorplan/walkability.ts';
 import {canPlaceConnection,validateLevels} from '../../../src/features/floorplan/levels.ts';
 import {parseMapModel} from '../../../src/features/persistence/files.ts';
 import {makeObject,objectPlacementError} from '../../../src/features/placed-assets/objects.ts';
@@ -25,14 +24,14 @@ function placement():void{
  plan.walls=[{id:'wall',kind:'wall',start:point(4,10,4),end:point(16,10,4)}];plan.fixtures=[makeFixture(plan.walls[0],4,'door',4,2)];assert.match(pillarPlacementError(plan,pillar)!,/戸・窓/);
 }
 test('柱は床のある矩形だけに設置でき、家具・他の柱・建具と重ならない',placement);
-/** 柱は歩行・接続を遮断せず、家具は実外形へ吸着する。@param なし @returns なし */
+/** 柱は接続を遮断せず、家具は実外形へ吸着する。@param なし @returns なし */
 function collisions():void{
- const{plan}=setup(),pillar=rectangularPillar({x:12,y:8},{x:14,y:16},4,'pillar');plan.pillars=[pillar];plan.walkable=[...plan.site];assert.equal(canWalkBetween(plan,{x:11,y:10},{x:12,y:10}),true);assert.equal(canWalkBetween(plan,{x:10,y:10},{x:11,y:10}),true);
+ const{plan}=setup(),pillar=rectangularPillar({x:12,y:8},{x:14,y:16},4,'pillar');plan.pillars=[pillar];
  plan.walls.push({id:'mount',kind:'wall',start:point(12,8,4),end:point(16,8,4)}); const connection={id:'ladder',parentWallId:'mount',kind:'ladder' as const,stairKind:'standard' as const,width:1 as const,direction:'top' as const,origin:{x:3,y:2},sourceLevel:1,target:2,previousFloors:{}};assert.equal(canPlaceConnection(plan,connection),true);
  plan.walls=[]; const item=makeObject('furniture',4,2,4);item.origin=point(14,8,4);assert.equal(objectPlacementError(plan,item),null);assert.deepEqual(position(snapObject(plan,item,96).origin,4),{x:14,y:8});
  delete plan.floors['12,8'];assert.throws(/** 柱の床削除を拒否する。@param なし @returns なし */()=>validateLevels(plan),/柱/);
 }
-test('独立柱は通行と接続の障害物にせず、家具が柱表面へ接触できる',collisions);
+test('独立柱は接続の障害物にせず、家具が柱表面へ接触できる',collisions);
 /** 柱の下を部屋に含め、面積と移動・コピーを維持する。@param なし @returns なし */
 function rooms():void{
  const{plan}=setup();plan.floors={};for(const at of rectangle({x:8,y:8},{x:23,y:23}))plan.floors[at]='wood';
@@ -57,7 +56,7 @@ test('柱の保存往復・省略された旧データ・行列・独立IDの複
 /** 半セル座標・寸法の床判定・接触・保存を検証する。@param なし @returns なし */
 function halfCells():void{
  const{doc,plan}=setup(),pillar=rectangularPillar({x:8.5,y:8.5},{x:10,y:10},4,'half');plan.pillars=[pillar];assert.equal(pillarPlacementError(plan,pillar),null);assert.deepEqual(pillarCells(pillar,4),['8,8','9,8','8,9','9,9']);
- delete plan.floors['8,8'];assert.match(pillarPlacementError(plan,pillar)!,/床材/);plan.floors['8,8']='wood';plan.walkable=[...plan.site];assert.equal(canWalkBetween(plan,{x:7,y:8},{x:8,y:8}),true);
+ delete plan.floors['8,8'];assert.match(pillarPlacementError(plan,pillar)!,/床材/);plan.floors['8,8']='wood';
  const item=makeObject('furniture',3,2,4);item.origin=point(10,8.5,4);assert.equal(objectPlacementError(plan,item),null);item.origin=point(9.5,8.5,4);assert.match(objectPlacementError(plan,item)!,/柱/);
  assert.deepEqual(parseMapModel(JSON.stringify(doc)),doc);assert.match(pillarPlacementError(plan,{...pillar,origin:point(8.25,8.5,4)})!,/範囲/);
 }

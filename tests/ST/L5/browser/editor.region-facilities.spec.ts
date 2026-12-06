@@ -44,6 +44,12 @@ async function facilityMoveWorkflow({ page }: { page: Page }): Promise<void> {
   await dragCells(page, [13, 5], [14, 5]);
   const fine = await saved(page); expect(fine.facilities).toHaveLength(1); expect(fine.facilities[0].origin.SX).toBe(1); expect(fine.facilities[0].label.SX).toBe(3);
   expect(fine.facilities[0].entrances).toEqual(placed.facilities[0].entrances);
+  await selectFacility(page, fine.facilities[0], fine.division);
+  await page.getByRole('button', { name: '名称を中央に戻す', exact: true }).click();
+  const centered = (await saved(page)).facilities[0];
+  expect(centered.label).toEqual({ ...moved.facilities[0].label, SX: moved.facilities[0].label.SX + 1 });
+  await page.getByRole('button', { name: '戻す', exact: true }).click();
+  expect((await saved(page)).facilities[0].label).toEqual(fine.facilities[0].label);
 
 }
 

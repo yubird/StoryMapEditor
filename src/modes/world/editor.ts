@@ -35,7 +35,7 @@ import { defaultPalettes } from '../../features/palette/palette.ts';
 import { InputDialog } from '../../components/dialog.ts';
 import { PAINTS, type Cell, type CellKey, type Edge, type NameRange, type Paint } from '../../models/map.ts';
 import { bounds, center, key, point, rectangle } from '../../utils/grid.ts';
-import { drawDocument, invalidateMapRendering, labelLayout, reuseMapRendering } from '../../features/canvas/render.ts';
+import { drawDocument, invalidateMapRendering, drawnLabelHit, reuseMapRendering } from '../../features/canvas/render.ts';
 import { invalidateMapCell } from '../../features/canvas/map-blocks.ts';
 import { paintTerrain } from '../../features/brush/stairs.ts';
 import { BrushLineTool, type LineBrushContext } from '../../features/brush/line-tool.ts';
@@ -345,8 +345,7 @@ export class WorldEditor {
   private labelAt(at: Cell): NameRange | undefined {
     const doc = this.state.drawing;
     return [...doc.labels].reverse().find(/** 描画された文字または範囲との一致を調べる。@param item 名称範囲 @returns 一致するか */ item => {
-      const layout = labelLayout(this.ctx, item.name, item.label, item.fontSize, bounds(item.cells), doc, this.scale, 0, 0, item.writing);
-      return !!layout && Math.abs(at.x * this.scale - layout.x) <= layout.width / 2 && Math.abs(at.y * this.scale - layout.y) <= layout.height / 2 || item.cells.includes(key(Math.floor(at.x), Math.floor(at.y)));
+      return drawnLabelHit(this.ctx, item, 1, this.scale, at) || item.cells.includes(key(Math.floor(at.x), Math.floor(at.y)));
     });
   }
 

@@ -5,11 +5,10 @@ import { createFloorplan } from '../../../../src/features/floorplan/document.ts'
 import { key } from '../../../../src/utils/grid.ts';
 import { saved, load, openPlan, eraser } from '../../../helpers/editor-workspace.ts';
 
-/** 旧形式の通行指定を持つ階の床編集・保存・Undoを確認する。@param fixture 画面 @returns 完了 */
+/** 通行指定を廃止した階の床編集・保存・Undoを確認する。@param fixture 画面 @returns 完了 */
 async function walkableWorkflow({ page }: { page: Page }): Promise<void> {
   const doc = createDocument(), facility = addFacility(doc, 2, 2), plan = createFloorplan(doc, facility, false); facility.floorplan = plan;
   for (let y = 4; y < 12; y++) for (let x = 4; x < 12; x++) { plan.site.push(key(x, y)); plan.paint[key(x, y)] = 'earth'; }
-  plan.walkable = ['5,5'];
   refreshPlanEntrances(plan);
   await load(page, doc);
   await openPlan(page);
@@ -20,7 +19,7 @@ async function walkableWorkflow({ page }: { page: Page }): Promise<void> {
   await page.locator('#map-canvas').click({ position: { x: 76, y: 76 } });
   const edited = await saved(page);
   const floor = edited.facilities[0].floorplan!;
-  expect(floor.walkable).toEqual([]);
+  expect(floor).not.toHaveProperty('walkable');
   expect(floor.floors['5,5']).toBe('stone');
   expect(floor.paint).toEqual(plan.paint);
   await page.locator('#undo').click();

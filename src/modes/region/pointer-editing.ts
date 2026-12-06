@@ -1,3 +1,4 @@
+import { refreshEntrances } from '../../features/placed-assets/entrances.ts';
 import { PlacementClipboard } from '../../app/placement-clipboard.ts';
 import { element } from '../../utils/element.ts';
 import { eraseTrackCell } from '../../features/track/geometry.ts';
@@ -17,7 +18,7 @@ import { eraseEnvironment, isEnvironmentTool, paintEnvironment } from '../../fea
 import { RegionEditor } from '../../modes/region/editor.ts';
 import { type Cell, type CellKey, type DirectionMarker, type Facility, type MapDocument, type NameRange, type Tool } from '../../models/map.ts';
 import { bounds, cell, columnName, key, point, position, rectangle } from '../../utils/grid.ts';
-import { connectedPaint, facilityCells, recenterFacility } from '../../features/map/document.ts';
+import { connectedPaint, facilityCells } from '../../features/map/document.ts';
 import { nearestEntrance } from '../../features/placed-assets/entrances.ts';
 import { paintStairs } from '../../features/brush/stairs.ts';
 import { eraseTrackPoint, stationsError, createPlacementCheck, type PlacementCheck } from '../../features/brush/tracks.ts';
@@ -119,7 +120,7 @@ export class RegionPointerEditing {
     this.hideDirectionTooltip();
     if (this.host.tool === 'route') { if (localX >= CANVAS_METRICS.rulerPx && localY >= CANVAS_METRICS.rulerPx && this.host.inside(p)) this.host.route.click(this.host.doc, key(p.x,p.y), this.host.update); return; }
     if (this.host.tool === 'select' && event.shiftKey && !event.metaKey && !event.ctrlKey && localX >= CANVAS_METRICS.rulerPx && localY >= CANVAS_METRICS.rulerPx && this.host.inside(p)) {
-      const facility = this.host.region.facilityAt(p), hit = this.host.region.labelAt(p) ?? (facility ? { kind: 'facility' as const, id: facility.id } : this.host.region.nameRangeAt(p));
+      const facility = this.host.region.facilityAt(p), hit = this.host.region.labelAt(this.host.pointerPosition(event)) ?? (facility ? { kind: 'facility' as const, id: facility.id } : this.host.region.nameRangeAt(p));
       if (hit && 'id' in hit) { const ids = new Set(this.host.selection?.kind === 'multiple' ? this.host.selection.ids : this.host.selection && 'id' in this.host.selection && this.host.selection.kind !== 'direction' ? [this.host.selection.id] : []); if (ids.has(hit.id)) ids.delete(hit.id); else ids.add(hit.id); this.host.selectMultiple([...ids]); this.host.update(); return; }
     }
     const marker = localX >= CANVAS_METRICS.rulerPx && localY >= CANVAS_METRICS.rulerPx ? directionAt(this.host.doc, this.host.pointerPosition(event), this.host.scale()) : undefined;
@@ -156,7 +157,7 @@ export class RegionPointerEditing {
         if (handleHit((at.x - b.x - b.width) * step, (at.y - b.y - b.height) * step)) this.gesture = { mode: 'resize', start: p, last: p, before, target: selected.id, initial: regionFacilitySnapshot(selected), fine: event.shiftKey, erase: false };
       }
       if (!this.gesture) {
-        const facility = this.host.region.facilityAt(p), textLabel = this.host.region.labelAt(p), label = textLabel ?? this.host.region.nameRangeAt(p), modifying = event.metaKey || event.ctrlKey;
+        const facility = this.host.region.facilityAt(p), textLabel = this.host.region.labelAt(this.host.pointerPosition(event)), label = textLabel ?? this.host.region.nameRangeAt(p), modifying = event.metaKey || event.ctrlKey;
         const prefersRange = label?.kind === 'label' && (textLabel?.kind === 'label' || this.host.selection?.kind === 'label' && this.host.selection.id === label.id);
         if (facility && !modifying && !prefersRange) {
           this.host.selection = { kind: 'facility', id: facility.id };
@@ -165,7 +166,8 @@ export class RegionPointerEditing {
           const target = label?.kind === 'facility' ? label.id : facility!.id;
           this.host.selection = { kind: 'facility', id: target };
           this.gesture = { mode: 'label', start: p, last: p, before, target, initial: this.host.selected() && 'origin' in this.host.selected()! ? regionFacilitySnapshot(this.host.selected() as Facility) : structuredClone(this.host.selected()), fine: true, erase: false };
-        } else if (label && label.kind !== 'facility') { this.host.selection = label; this.gesture = { mode: modifying ? 'label' : 'name-move', start: p, last: p, before, target: 'id' in label ? label.id : undefined, initial: this.host.selected() && 'origin' in this.host.selected()! ? regionFacilitySnapshot(this.host.selected() as Facility) : structuredClone(this.host.selected()), fine: modifying || event.shiftKey, erase: false }; }
+        } else if (label?.kind === 'facility') { this.host.selection = label; }
+        else if (label) { this.host.selection = label; this.gesture = { mode: modifying ? 'label' : 'name-move', start: p, last: p, before, target: 'id' in label ? label.id : undefined, initial: this.host.selected() && 'origin' in this.host.selected()! ? regionFacilitySnapshot(this.host.selected() as Facility) : structuredClone(this.host.selected()), fine: modifying || event.shiftKey, erase: false }; }
         else { const facility = this.host.region.facilityAt(p); this.host.selection = facility ? { kind: 'facility', id: facility.id } : this.host.region.terrainAt(p); }
       }
     }
@@ -215,14 +217,14 @@ export class RegionPointerEditing {
     } else if (g.mode === 'resize' && g.initial && 'origin' in g.initial) {
       const facility = this.host.doc.facilities.find(this.matchesGesture.bind(this)); if (facility) {
         const origin = position(facility.origin, this.host.doc.division), b = bounds(g.initial.cells), cells = rectangle({ x: b.x, y: b.y }, { x: Math.max(b.x, p.x - origin.x), y: Math.max(b.y, p.y - origin.y) });
-        g.invalid = g.placement!({ ...facility, cells }); if (!g.invalid) { facility.cells = cells; recenterFacility(facility, this.host.doc.division); }
+        g.invalid = g.placement!({ ...facility, cells }); if (!g.invalid) { facility.cells = cells; refreshEntrances(facility, this.host.doc.division); }
       }
     } else if (g.mode === 'name-resize' && g.initial && !('origin' in g.initial)) {
       const target = this.host.selected(); if (target && !('origin' in target)) Object.assign(target, transformNameRange(g.initial, 'resize', p, g.start, this.host.doc, 'map'));
     } else if (g.mode === 'name-move' && g.initial && !('origin' in g.initial)) {
       const target = this.host.selected(); if (target && !('origin' in target)) { try { Object.assign(target, transformNameRange(g.initial, 'move', p, g.start, this.host.doc, 'map')); g.invalid = undefined; } catch (error) { g.invalid = (error as Error).message; } }
     } else if (g.mode === 'label' && g.initial) {
-      const object = this.host.selected(); if (object) { if (!('origin' in object) && !('origin' in g.initial)) Object.assign(object, transformNameRange(g.initial, 'label', p, g.start, this.host.doc, 'map')); else { const at = position(g.initial.label, this.host.doc.division); const target = this.host.clamp({ x: at.x + p.x - g.start.x, y: at.y + p.y - g.start.y }); if (!('kind' in object) || object.kind !== 'station' || stationLabelOverlaps(object, this.host.doc.division, target)) object.label = point(target.x, target.y, this.host.doc.division); } }
+      const object = this.host.selected(); if (object) { if (!('origin' in object) && !('origin' in g.initial)) Object.assign(object, transformNameRange(g.initial, 'label', p, g.start, this.host.doc, 'map')); else { const at = position(g.initial.label, this.host.doc.division); const target = this.host.clamp({ x: at.x + p.x - g.start.x, y: at.y + p.y - g.start.y }); if (!('kind' in object) || object.kind !== 'station' || stationLabelOverlaps(object, this.host.doc.division, target, this.host.scale())) object.label = point(target.x, target.y, this.host.doc.division); } }
     }
     g.last = p; this.host.render();
   }
@@ -246,7 +248,7 @@ export class RegionPointerEditing {
     event.preventDefault(); const rect = this.host.canvas.getBoundingClientRect(), p = this.host.at(event), menu = element('#context');
     if (event.clientY - rect.top < CANVAS_METRICS.rulerPx) this.host.selection = selectLine(this.host.selection?.kind === 'line' ? this.host.selection : null, 'x', Math.floor(p.x / this.host.doc.division), event.shiftKey, true);
     else if (event.clientX - rect.left < CANVAS_METRICS.rulerPx) this.host.selection = selectLine(this.host.selection?.kind === 'line' ? this.host.selection : null, 'y', Math.floor(p.y / this.host.doc.division), event.shiftKey, true);
-    else if (this.host.selection?.kind !== 'multiple' && !(this.host.selection?.kind === 'line' && lineContainsCell(this.host.selection, p, this.host.doc.division))) { const marker = directionAt(this.host.doc, this.host.pointerPosition(event), this.host.scale()), facility = this.host.region.entranceAt(event)?.facility ?? this.host.region.facilityAt(p); if (marker) this.host.selection = { kind: 'direction', id: marker.id }; else if (facility) this.host.selection = { kind: 'facility', id: facility.id }; else this.host.selection = this.host.region.labelAt(p) ?? this.host.region.nameRangeAt(p) ?? this.host.region.terrainAt(p); }
+    else if (this.host.selection?.kind !== 'multiple' && !(this.host.selection?.kind === 'line' && lineContainsCell(this.host.selection, p, this.host.doc.division))) { const marker = directionAt(this.host.doc, this.host.pointerPosition(event), this.host.scale()), facility = this.host.region.entranceAt(event)?.facility ?? this.host.region.facilityAt(p); if (marker) this.host.selection = { kind: 'direction', id: marker.id }; else if (facility) this.host.selection = { kind: 'facility', id: facility.id }; else this.host.selection = this.host.region.labelAt(this.host.pointerPosition(event)) ?? this.host.region.nameRangeAt(p) ?? this.host.region.terrainAt(p); }
     this.host.update(); menu.replaceChildren();
     if (this.host.selection?.kind === 'line') this.host.actionButton(menu, 'delete', this.host.selection.axis === 'x' ? '列を削除' : '行を削除');
     else if (this.host.selection?.kind === 'multiple') { this.host.actionButton(menu, 'bulk-font', '文字サイズを統一'); this.host.actionButton(menu, 'palette-select', '色を選択'); this.host.actionButton(menu, 'delete', '選択した対象を削除'); }

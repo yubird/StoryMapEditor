@@ -9,7 +9,7 @@ export function renderPlanValidation(ctx: CanvasRenderingContext2D, layer: HTMLE
   for (const facility of doc.facilities) {
     const status = state(facility); if (!status || status.status === 'ready') continue;
     const bounds = shapeBounds(facility.cells), step = scale / doc.division;
-    const layout = labelLayout(ctx, facility.name, facility.label, facility.fontSize, bounds, doc, scale, ox, oy, facility.writing, facility.kind === 'station');
+    const layout = labelLayout(ctx, facility.name, facility.label, facility.fontSize, bounds, doc, scale, ox, oy, facility.writing, facility.kind);
     const anchor = position(facility.label, doc.division);
     const x = layout ? layout.x + layout.width / 2 + 6 : ox + anchor.x * step + 6;
     const y = (layout ? layout.y : oy + anchor.y * step) - 10;

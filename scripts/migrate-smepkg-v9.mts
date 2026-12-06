@@ -34,6 +34,10 @@ async function convert(drawing: Record<string, any>, path: string, division: num
     }
     label.cells = cells;
   }
+  for (const item of drawing.objects ?? []) {
+    if (item.labelSpace !== 'local') throw new Error('8.0の設置物の座標形式が不正です。');
+    delete item.labelSpace;
+  }
   convertLabelCoordinates(drawing, division, true);
   for (const label of drawing.labels ?? []) delete label.cells;
   for (const group of ['directions', 'landmarks', 'regionPoints']) for (const marker of drawing[group] ?? []) marker.labelGap = 0;

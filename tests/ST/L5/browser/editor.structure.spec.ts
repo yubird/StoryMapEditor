@@ -72,7 +72,15 @@ test('孤立地下は削除または1階へ移動でき掘削空間も消える'
 /** 確認モードでは閲覧だけでき、Escapeで編集状態へ戻れる。@param fixture 画面 @returns 完了 */
 async function buildingReviewReadonly({page}:{page:Page}):Promise<void>{
  await open(page,structureDocument());await registerBuilding(page);const baseline=await saved(page);await switchFloor(page, '2階');await mode(page);await click(page,10,10);
- const dialog=page.getByRole('dialog');await selectChoice(dialog.getByRole('combobox', { includeHidden: true,name:'操作',exact:true}), '範囲を更新');await dialog.getByRole('button',{name:'操作を開始',exact:true}).click();await expect(dialog).toBeHidden();const panel=page.getByRole('region',{name:'建物確認モード'});await expect(panel).toBeVisible();await expect(panel.getByRole('button',{name:'この範囲で更新',exact:true})).toBeInViewport();await expect(page.locator('#selection-info')).toContainText('現在の階：2階');
+ const dialog=page.getByRole('dialog');await selectChoice(dialog.getByRole('combobox', { includeHidden: true,name:'操作',exact:true}), '範囲を更新');await dialog.getByRole('button',{name:'操作を開始',exact:true}).click();await expect(dialog).toBeHidden();const panel=page.getByRole('region',{name:'建物確認モード'});await expect(panel).toBeVisible();await expect(panel.getByRole('button',{name:'範囲を更新',exact:true})).toBeInViewport();await expect(page.locator('#selection-info')).toContainText('現在の階：2階');
+ const buttons=panel.getByRole('button');
+ await expect(buttons).toHaveCount(2);
+ await expect(buttons.nth(0)).toHaveAccessibleName('範囲を更新');
+ await expect(buttons.nth(1)).toHaveAccessibleName('範囲更新をキャンセル');
+ const updateBox=(await buttons.nth(0).boundingBox())!,cancelBox=(await buttons.nth(1).boundingBox())!;
+ const gap=await panel.evaluate(/** 親の編集欄で使う標準間隔を読む。@param node 確認パネル @returns 画素数 */ node=>parseFloat(getComputedStyle(node.parentElement!).rowGap));
+ expect(gap).toBeGreaterThan(0);
+ expect(cancelBox.y-updateBox.y-updateBox.height).toBeCloseTo(gap,0);
  await expect(page.locator('#plan-tools')).toHaveAttribute('inert','');for(const button of await page.locator('#plan-tools button').all())await expect(button).toBeDisabled();await expect(page.getByRole('button',{name:'保存',exact:true})).toBeDisabled();await expect(page.locator('#undo').getByRole('button')).toBeDisabled();
  await switchFloor(page, '地下1階');await expect(page.locator('#selection-info')).toContainText('現在の階：地下1階');await expect(page.locator('#floor-levels wa-dropdown-item[value=plan-level-b1]')).toHaveAttribute('aria-current','true');await click(page,22,26);await page.keyboard.press('Delete');await page.keyboard.press('Meta+z');await expect(panel).toBeVisible();
  await page.locator('#map-canvas').click({position:await canvasPoint(page,{x:22/4,y:26/4}),button:'right'});await expect(page.locator('#context')).toBeHidden();const zoom=page.locator('#zoom').getByRole('spinbutton'), beforeZoom=await zoom.inputValue();await page.getByRole('button',{name:'拡大',exact:true}).click();await expect(zoom).not.toHaveValue(beforeZoom);await expect(panel).toBeVisible();await page.getByRole('button',{name:'全体表示',exact:true}).click();await expect(panel).toBeVisible();
@@ -82,7 +90,45 @@ test('建物確認モードは階層と倍率を変更できパレットと編�
 /** 登録から外れる階も確認でき、取消では範囲を変更しない。@param fixture 画面 @returns 完了 */
 async function buildingReviewDetachedLevel({page}:{page:Page}):Promise<void>{
  await open(page,structureDocument());await registerBuilding(page);const doc=await saved(page),root=doc.facilities[0].floorplan!;removeLayout(root,root.connections![2]);root.buildings![0].needsReview=true;await open(page,doc);await switchFloor(page, '地下1階');await mode(page);await click(page,22,26);
- const dialog=page.getByRole('dialog');await selectChoice(dialog.getByRole('combobox', { includeHidden: true,name:'操作',exact:true}), '範囲を更新');await dialog.getByRole('button',{name:'操作を開始',exact:true}).click();let panel=page.getByRole('region',{name:'建物確認モード'});await expect(page.locator('#floor-levels wa-dropdown-item[value=plan-level-b1]')).toHaveCount(1);await expect(page.locator('#selection-info')).toContainText('地下1階（範囲なし）');await switchFloor(page, '1階');await expect(page.locator('#selection-info')).toContainText('現在の階：1階');await panel.getByRole('button',{name:'キャンセル（Escape）',exact:true}).click();await expect(panel).toHaveCount(0);await expect(page.locator('#map-name')).toContainText('地下1階');expect((await saved(page)).facilities[0].floorplan).toEqual(root);
- await click(page,22,26);await selectChoice(dialog.getByRole('combobox', { includeHidden: true,name:'操作',exact:true}), '範囲を更新');await dialog.getByRole('button',{name:'操作を開始',exact:true}).click();panel=page.getByRole('region',{name:'建物確認モード'});await switchFloor(page, '2階');await panel.getByRole('button',{name:'この範囲で更新',exact:true}).click();const confirmed=(await saved(page)).facilities[0].floorplan!;expect(confirmed.buildings![0].needsReview).toBe(false);expect(confirmed.buildings![0].selection.levels[0].floors).toHaveLength(0);expect(confirmed.basement).toEqual(root.basement);await page.getByRole('button',{name:'戻す',exact:true}).click();expect((await saved(page)).facilities[0].floorplan).toEqual(root);
+ const dialog=page.getByRole('dialog');await selectChoice(dialog.getByRole('combobox', { includeHidden: true,name:'操作',exact:true}), '範囲を更新');await dialog.getByRole('button',{name:'操作を開始',exact:true}).click();let panel=page.getByRole('region',{name:'建物確認モード'});await expect(page.locator('#floor-levels wa-dropdown-item[value=plan-level-b1]')).toHaveCount(1);await expect(page.locator('#selection-info')).toContainText('地下1階（範囲なし）');await switchFloor(page, '1階');await expect(page.locator('#selection-info')).toContainText('現在の階：1階');await panel.getByRole('button',{name:'範囲更新をキャンセル',exact:true}).click();await expect(panel).toHaveCount(0);await expect(page.locator('#map-name')).toContainText('地下1階');expect((await saved(page)).facilities[0].floorplan).toEqual(root);
+ await click(page,22,26);await selectChoice(dialog.getByRole('combobox', { includeHidden: true,name:'操作',exact:true}), '範囲を更新');await dialog.getByRole('button',{name:'操作を開始',exact:true}).click();panel=page.getByRole('region',{name:'建物確認モード'});await switchFloor(page, '2階');await panel.getByRole('button',{name:'範囲を更新',exact:true}).click();const confirmed=(await saved(page)).facilities[0].floorplan!;expect(confirmed.buildings![0].needsReview).toBe(false);expect(confirmed.buildings![0].selection.levels[0].floors).toHaveLength(0);expect(confirmed.basement).toEqual(root.basement);await page.getByRole('button',{name:'戻す',exact:true}).click();expect((await saved(page)).facilities[0].floorplan).toEqual(root);
 }
 test('範囲なしの地下を含め全階を確認し取消と確定とUndoができる',buildingReviewDetachedLevel);
+
+test('建物名と補足は各階の幅で省略し、表示した行だけを選択できる', /** 階と倍率別の実描画・クリック範囲を照合する。@param fixture 画面 @returns 完了 */ async ({ page }) => {
+  const root = structureDocument().facilities[0].floorplan!;
+  const { selectStructure } = await import('../../../../src/features/floorplan/structure-selection.ts');
+  const selection = selectStructure(root, 1, { x: 10, y: 10 })!;
+  const upper = selection.levels[2];
+  upper.floors = upper.floors.filter(/** 上階の登録幅を16分割セルにする。@param key セル座標 @returns 登録に含めるか */ key => Number(key.split(',')[0]) < 24);
+  upper.walls = []; upper.pillars = []; upper.site = [];
+  const name = '建物名称'.repeat(12);
+  root.buildings = [{ id: 'building', name, subtitle: '別館', needsReview: true, fontSize: 16,
+    anchor: { x: 10, y: 10 }, label: { x: 20.25, y: 20.75 }, selection }];
+  await page.goto('/');
+  const checks = await page.evaluate(/** 描かれた文字幅と各行の端でクリックを比較する。@param root 検証間取り @returns 各表示条件の結果 */ async root => {
+    const path = '/src/features/floorplan/building-render.ts', { drawBuildings, buildingNameHit } = await import(path);
+    const ctx = document.createElement('canvas').getContext('2d')!, building = root.buildings![0], checks = [];
+    for (const scale of [16, 32]) for (const plan of [root, root.upperFloors![0]]) {
+      const calls: Array<{ text: string; width: number; x: number; y: number }> = [];
+      ctx.fillText = /** 内部描画と同じフォントで幅を記録する。@param text 表示文字 @param x 横中心 @param y 縦中心 @returns なし */ (text, x, y) => { calls.push({ text, x, y, width: ctx.measureText(text).width }); };
+      drawBuildings(ctx, root, plan, scale, 0, 0);
+      const [title, note] = calls, step = scale / root.division, level = plan === root ? 1 : 2;
+      /** 描画した行の右端からの距離で選択を確認する。@param row 表示行 @param offset 右端からの画素数 @returns 命中したか */
+      function hit(row: typeof title, offset: number): boolean {
+        return buildingNameHit(ctx, building, { x: (row.x + row.width / 2 + offset) / step, y: row.y / step }, root, level, scale);
+      }
+      checks.push({ title: title.text, note: note.text, titleX: title.x / step, titleY: title.y / step,
+        titleInside: hit(title, -1), titleOutside: hit(title, 1), noteInside: hit(note, -1), noteOutside: hit(note, 1) });
+    }
+    return checks;
+  }, root);
+  // 同じ建物の同じ倍率でも、上階の方が表示できる文字数は少ない。
+  expect(checks[1].title.length).toBeLessThan(checks[0].title.length);
+  expect(checks[3].title.length).toBeLessThan(checks[2].title.length);
+  for (const check of checks) {
+    expect(check.title).toMatch(/…（要確認）$/);
+    expect(check).toMatchObject({ note: '別館', titleX: 20.25, titleY: 20.75,
+      titleInside: true, titleOutside: false, noteInside: true, noteOutside: false });
+  }
+});

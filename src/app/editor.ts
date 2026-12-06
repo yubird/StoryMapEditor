@@ -1,3 +1,4 @@
+import { refreshEntrances } from '../features/placed-assets/entrances.ts';
 import { drawInitialPlacement, initialNameCells, nameFacilityPlacement, placedGuide } from '../features/placed-assets/initial-placement.ts';
 import { applyNameRangeCells, editNameRange } from '../features/labels/editor.ts';
 import { bindZoomInput, displayZoom, isThemedTextInput, type WaNumberInput } from '../components/themed-input.ts';
@@ -65,7 +66,7 @@ import { renderRegionInspector } from '../modes/region/inspector.ts';
 import { InputDialog } from '../components/dialog.ts';
 import { PAINTS, type Cell, type CellKey, type Edge, type DirectionMarker, type Facility, type MapDocument, type NameRange, type Tool } from '../models/map.ts';
 import { bounds, center, key, point, position } from '../utils/grid.ts';
-import { initialFacility, connectedPaint, createDocument, facilityCells, recenterFacility } from '../features/map/document.ts';
+import { initialFacility, connectedPaint, createDocument, facilityCells } from '../features/map/document.ts';
 import type { PaletteReferenceChange } from '../features/palette/history-references.ts';
 import type { HistoryDirection, WorkPosition } from '../features/history/work-history.ts';
 import { History } from '../features/history/history.ts';
@@ -1404,7 +1405,7 @@ export class Editor {
       const candidate = { ...item, cells };
       const issue = createPlacementCheck(this.doc, item)(candidate);
       if (issue) throw new Error(issue);
-      recenterFacility(candidate, this.doc.division);
+      refreshEntrances(candidate, this.doc.division);
       Object.assign(item, candidate);
     } else applyNameRangeCells(item, new Set(cells), this.doc.division, 'map');
     this.commit(before);
@@ -1559,7 +1560,7 @@ export class Editor {
     if (this.rails.tunnelDown(event)) return;
     if (this.rails.trackDown(event)) return;
     if (this.session.readOnly && this.floorplan.plan()) { this.floorplan.selectReadOnly(event); return; }
-    if (this.session.readOnly && this.tool !== 'route') { if(event.button===0){const p=this.at(event);if(this.inside(p)){const facility=this.facilityAt(p);this.selection=facility?{kind:'facility',id:facility.id}:this.labelAt(p)??this.nameRangeAt(p)??this.terrainAt(p);this.update();}} return; }
+    if (this.session.readOnly && this.tool !== 'route') { if(event.button===0){const p=this.at(event);if(this.inside(p)){const facility=this.facilityAt(p);this.selection=facility?{kind:'facility',id:facility.id}:this.labelAt(this.pointerPosition(event))??this.nameRangeAt(p)??this.terrainAt(p);this.update();}} return; }
     if (plan && this.placingNew() && event.button === 0) {
       if (!this.placementPoint(event)) return;
       this.placementPointer = event;

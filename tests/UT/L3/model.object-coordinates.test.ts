@@ -32,6 +32,20 @@ function localLabels(): void {
 }
 test('多角形の左上原点・相対名位置・コピー時の維持', localLabels);
 
+test('分割数が異なる間取りへの複製で家具・景観の相対名位置を換算する', copyBetweenDivisions);
+/** 名称の負の小数と原点移動を別々に換算する。@param なし @returns なし */
+function copyBetweenDivisions(): void {
+  for (const kind of ['furniture', 'landscape'] as const) {
+    const item = makeObject(kind, 3, 4, 2);
+    item.label = point(-.25, 1.125, 2);
+    const copy = duplicatePlaced(item, 2, 4, { x: 19, y: 21 });
+    assert.deepEqual(position(copy.label, 4), { x: -.5, y: 2.25 });
+    assert.deepEqual(objectLabelPosition(copy, 4), { x: 18.5, y: 23.25 });
+    const back = duplicatePlaced(copy, 4, 2, { x: 6, y: 8 });
+    assert.deepEqual(back.label, item.label);
+  }
+}
+
 /** 全方向の壁表面と角へ吸着しズームで実座標が変わらない。@param なし @returns なし */
 function snapping(): void {
   for (const n of [4] as const) for (const kind of ['furniture', 'landscape'] as const) {
@@ -70,11 +84,13 @@ async function persistence(): Promise<void> {
   assert.deepEqual(parseMapModel(JSON.stringify(doc)), doc); const stored=await readPackageModel(await encodePackage(doc, new Map()));assert.deepEqual(stored,{...doc,objectNames:{...doc.objectNames,furniture:[item.name]}});assert.deepEqual(doc.objectNames.furniture,[]);
   const relative = structuredClone(item.label), before = structuredClone(doc); addPlanEdge(plan, 'left', 1); assert.deepEqual(item.label, relative);
   const history = new History(); history.record(before, doc); assert.deepEqual(history.redo(history.undo(doc)), doc);
-  const legacy = JSON.parse(JSON.stringify(before)), old = legacy.facilities[0].floorplan.objects[0]; delete old.labelSpace; old.origin = point(12, 12, 4); old.cells = ['-1,0','0,0','0,1']; old.label = point(12.5, 13, 4);
-  assert.throws(/** 座標基準の省略を拒否する。@param なし @returns モデル */ () => parseMapModel(JSON.stringify(legacy)), /座標形式/);
+  assert.ok(!('labelSpace' in item));
+  const obsolete = structuredClone(before);
+  Object.assign(obsolete.facilities[0].floorplan!.objects[0], { labelSpace: 'local' });
+  assert.throws(/** 廃止した座標基準の指定を拒否する。@param なし @returns モデル */ () => parseMapModel(JSON.stringify(obsolete)), /座標形式/);
   const invalid = JSON.parse(JSON.stringify(before)); invalid.facilities[0].floorplan.objects[0].labelSpace = 'unknown'; assert.throws(/** 未知の形式を拒否する。@param なし @returns 読込結果 */ () => parseMapModel(JSON.stringify(invalid)));
 }
-test('相対名と小数原点の保存往復・座標基準省略の拒否・行列・履歴', persistence);
+test('相対名と小数原点の保存往復・廃止した座標基準の拒否・行列・履歴', persistence);
 
 /** 小数原点のブラシを左上へ伸ばし、右・下の壁に接したサイズ変更では接触辺を保つ。@param なし @returns 完了 */
 async function anchoredEditing(): Promise<void> {

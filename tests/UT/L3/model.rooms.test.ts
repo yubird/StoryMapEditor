@@ -151,11 +151,11 @@ function registration(): void {
 }
 /** 移動は隣室の登録解除、コピーは元の全要素保持と独立IDを検証する。@param なし @returns なし */
 function registeredPlacement(): void {
-  const source = twoRooms(); source.walkable = ['5,5', '9,5']; const original = structuredClone(source), id = source.rooms[0].id, delta = { x: 16, y: 8 };
-  const retained = placeRegisteredRoom(source, id, delta, false, true, false); assert.equal(retained.plan.rooms.length, 2); assert.deepEqual(retained.released, []); assert.deepEqual(new Set(retained.plan.walkable), new Set(['9,5', '21,13']));
+  const source = twoRooms(); const original = structuredClone(source), id = source.rooms[0].id, delta = { x: 16, y: 8 };
+  const retained = placeRegisteredRoom(source, id, delta, false, true, false); assert.equal(retained.plan.rooms.length, 2); assert.deepEqual(retained.released, []); assert.ok(!('walkable' in retained.plan));
   const removed = placeRegisteredRoom(source, id, delta, false, false, false); assert.equal(removed.plan.rooms.length, 1); assert.deepEqual(removed.released, ['右室']); assert.equal(removed.plan.floors['9,5'], 'wood');
   const copied = placeRegisteredRoom(source, id, delta, true, false, false); assert.equal(copied.plan.rooms.length, 3); assert.deepEqual(copied.released, []);
-  assert.deepEqual(new Set(copied.plan.walkable), new Set(['5,5', '9,5', '21,13'])); assert.equal(copied.plan.floors['5,5'], 'tatami'); assert.equal(copied.plan.floors['21,13'], 'tatami');
+  assert.ok(!('walkable' in copied.plan)); assert.equal(copied.plan.floors['5,5'], 'tatami'); assert.equal(copied.plan.floors['21,13'], 'tatami');
   assert.deepEqual(copied.plan.walls.slice(0, source.walls.length), source.walls); assert.deepEqual(copied.plan.fixtures.slice(0, source.fixtures.length), source.fixtures); assert.deepEqual(copied.plan.rooms.slice(0, 2), source.rooms);
   assert.notEqual(copied.plan.rooms[2].id, id); for (const room of copied.plan.rooms) assert.equal(roomMatches(copied.plan, room), true);
   assert.deepEqual(source, original);

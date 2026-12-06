@@ -81,7 +81,7 @@ export async function encodeNewWork(state: WorldState, savedTimestamp: string): 
   parseLandmarks(state.landmarks, info.cols, info.rows, new Set(palette.map(/** 色IDを取り出す。@param entry 色 @returns ID */ entry => entry.id)));
   const commentData = { ...state.commentData };
   pruneUnusedScenarioItems(commentData);
-  const drawingData = { paint: state.drawing.paint, labels: structuredClone(state.drawing.labels), regionPoints: [], landmarks: state.landmarks };
+  const drawingData = { paint: state.drawing.paint, labels: structuredClone(state.drawing.labels), regionPoints: [], landmarks: structuredClone(state.landmarks) };
   const files: TileFiles = new Map(), encoder = new TextEncoder();
   await saveDrawingTiles(files, 'world', drawingData, object(info), 'world');
   const documents: Record<string, unknown> = {
@@ -445,8 +445,7 @@ export class WorkPackage {
       world.worldInfo = state.info;
       if (state.viewport === undefined) delete world.viewport; else world.viewport = worldViewport(state.viewport);
       const drawing = object(world.drawingData);
-      delete drawing.trackLines; delete drawing.tunnels; Object.assign(drawing, { paint: state.drawing.paint, labels: state.drawing.labels, regionPoints: state.regions.map(savedRegionPoint), landmarks: state.landmarks });
-      drawing.labels = structuredClone(state.drawing.labels);
+      delete drawing.trackLines; delete drawing.tunnels; Object.assign(drawing, { paint: state.drawing.paint, labels: structuredClone(state.drawing.labels), regionPoints: state.regions.map(savedRegionPoint), landmarks: structuredClone(state.landmarks) });
       retainMaskIds(drawing, object(this.world.drawingData));
       await saveDrawingTiles(files, 'world', drawing, object(world.worldInfo), 'world', { source: grids.get('world'), target: state.drawing.editGrid });
       retainGrid(grids, 'world', state.drawing.editGrid);
@@ -499,8 +498,7 @@ export class WorkPackage {
     manifest.regions = entries;
     if (pruneUnusedScenarioItems(comments) || commentsChanged) files.set('comments.json', encoder.encode(JSON.stringify(comments)));
     world.worldInfo = state.info; world.scenarioLayers = state.scenarioLayers; if (state.viewport === undefined) delete world.viewport; else world.viewport = worldViewport(state.viewport);
-    delete drawing.trackLines; delete drawing.tunnels; Object.assign(drawing, { paint: state.drawing.paint, labels: state.drawing.labels, regionPoints: state.regions.map(savedRegionPoint), landmarks: state.landmarks });
-    drawing.labels = structuredClone(state.drawing.labels);
+    delete drawing.trackLines; delete drawing.tunnels; Object.assign(drawing, { paint: state.drawing.paint, labels: structuredClone(state.drawing.labels), regionPoints: state.regions.map(savedRegionPoint), landmarks: structuredClone(state.landmarks) });
     retainMaskIds(drawing, object(this.world.drawingData));
     await saveDrawingTiles(files, 'world', drawing, object(world.worldInfo), 'world', { source: grids.get('world'), target: state.drawing.editGrid });
     retainGrid(grids, 'world', state.drawing.editGrid);

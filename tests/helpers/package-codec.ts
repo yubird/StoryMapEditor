@@ -110,7 +110,7 @@ export async function decodeFixture(source: Uint8Array): Promise<Buffer> {
   return Buffer.from(JSON.stringify(joinPackage(documents)));
 }
 
-/** 敷地と通行範囲をセル所属として比較できるようにする。@param root 比較する間取り @returns なし */
+/** 敷地をセル所属として比較できるようにする。@param root 比較する間取り @returns なし */
 export function sortFixtureMasks(root: import('../../src/features/floorplan/model.ts').Floorplan): void {
-  for (const floor of allFloors(root)) { floor.site.sort(); floor.walkable.sort(); }
+  for (const floor of allFloors(root)) { floor.site.sort(); }
 }

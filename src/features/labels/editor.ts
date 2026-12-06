@@ -27,7 +27,7 @@ export function applyNameRangeCells(label: NameRange, selection: ReadonlySet<Cel
 /** 操作に応じて名称範囲または名称位置を更新する。@param initial 操作前の範囲 @param mode 操作の種類 @param at 操作位置 @param start 開始位置 @param grid 寸法と分割数 @param targetMode 編集モード @returns 変更後の範囲 */
 export function transformNameRange(initial: NameRange, mode: 'move' | 'resize' | 'label', at: Cell, start: Cell, grid: Pick<MapDocument, 'cols' | 'rows' | 'division'>, targetMode: NameRangeMode): NameRange {
   if (mode === 'move') return moveNameRange(initial, { x: at.x - start.x, y: at.y - start.y }, grid, targetMode !== 'world');
-  if (mode === 'resize') { const result = resizeNameRange(initial, at, grid.division); result.label = nameRangeCenter(result.cells, grid.division, targetMode); return result; }
+  if (mode === 'resize') return resizeNameRange(initial, at);
   const p = position(initial.label, grid.division), limit = targetMode === 'floorplan' ? .5 : 1;
   const x = Math.max(0, Math.min(grid.cols * grid.division - limit, p.x + at.x - start.x)), y = Math.max(0, Math.min(grid.rows * grid.division - limit, p.y + at.y - start.y));
   return { ...initial, label: point(x, y, grid.division) };

@@ -9,7 +9,7 @@ test('検証表示は施設外形ではなく、横書き・縦書きの名称�
     const doc = createDocument(16, 16), facility = addFacility(doc, 2, 2), layer = document.createElement('div'), ctx = document.createElement('canvas').getContext('2d')!;
     facility.name = '学舎'; facility.fontSize = 20; facility.label = { X: 6, Y: 5, SX: 0, SY: 0 };
     ctx.font = '500 20px system-ui, sans-serif'; const measured = ctx.measureText('学舎').width;
-    facility.kind = 'station'; // 駅の名称は全文表示。施設外形から離した名称位置に配置する。
+    facility.kind = 'station'; // 幅が狭い駅でも名称の全文幅を使う。施設外形から離した名称位置に配置する。
     const positions = [];
     for (const writing of ['horizontal', 'vertical'] as const) {
       facility.writing = writing;

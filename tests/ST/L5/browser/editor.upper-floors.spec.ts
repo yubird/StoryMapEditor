@@ -123,7 +123,6 @@ async function walkableByLevel({ page }: { page: Page }): Promise<void> {
   installLadder(root, { id: 'basement', kind: 'ladder', stairKind: 'standard', direction: 'bottom', target: 0, sourceLevel: 1, width: 1, origin: { x: 10, y: 5 }, previousFloors: {} });
   const upper = root.upperFloors![0];
   upper.floors['16,16'] = 'tatami';
-  upper.walkable = ['16,16'];
   await open(page, doc);
   for (const level of ['1階', '地下1階', '2階']) {
     if (level !== '1階') await switchFloor(page, level);
@@ -138,7 +137,7 @@ async function walkableByLevel({ page }: { page: Page }): Promise<void> {
   await erase(page, 'floors'); await clickCell(page, 4, 4);
   const erased = (await saved(page)).facilities[0].floorplan!.upperFloors![0];
   expect(erased.floors['16,16']).toBeUndefined();
-  expect(erased.walkable).toEqual([]);
+  expect(erased).not.toHaveProperty('walkable');
   await page.locator('#undo').click();
   expect(await saved(page)).toEqual(painted);
 }

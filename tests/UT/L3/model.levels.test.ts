@@ -46,8 +46,7 @@ function placementRejection(): void {
   root.floors=floors;
   root.walls.push({ id: 'cross', kind: 'wall', start: point(24, 20, 4), end: point(28, 20, 4) }); assert.equal(canPlaceConnection(root, c), false);
   root.walls = [{ id: 'mount', kind: 'wall', start: point(24, 24, 4), end: point(28, 24, 4) }]; assert.equal(canPlaceConnection(root, c), true);
-  root.walkable = ['24,24']; assert.equal(canPlaceConnection(root, c), true); root.walkable = [];
-  root.walls.push({id:'blocked',kind:'wall',start:point(26,12,4),end:point(26,24,4)}); assert.equal(canPlaceConnection(root,c),false); root.walls.pop();
+  assert.equal(canPlaceConnection(root, c), true); root.walls.push({id:'blocked',kind:'wall',start:point(26,12,4),end:point(26,24,4)}); assert.equal(canPlaceConnection(root,c),false); root.walls.pop();
   const edge = candidate('stairs', 'bottom'); edge.origin = { x: 6, y: 11 }; root.floors['24,44'] = 'wood'; assert.equal(canPlaceConnection(root, edge), false);
   installConnection(root, c); const before = structuredClone(root); assert.equal(canPlaceConnection(root, c), false);
   assert.throws(duplicate, /重なり/); assert.deepEqual(root, before);

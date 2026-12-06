@@ -12,7 +12,7 @@ import { readFile } from 'node:fs/promises';
 import { createDocument, addFacility } from '../../../../src/features/map/document.ts';
 import { createFloorplan } from '../../../../src/features/floorplan/document.ts';
 import { makeObject } from '../../../../src/features/placed-assets/objects.ts';
-import { key } from '../../../../src/utils/grid.ts';
+import { key, point } from '../../../../src/utils/grid.ts';
 import type { MapDocument } from '../../../../src/models/map.ts';
 
 /** 床材と屋外を含む文書を作る。@param なし @returns 文書 */
@@ -45,6 +45,26 @@ async function workflow({ page }: { page: Page }): Promise<void> {
   await page.screenshot({ path: 'test-results/phase6-objects.png' }); const wait = page.waitForEvent('download'); await page.getByRole('button', { name: 'PNG出力' }).click(); expect((await wait).suggestedFilename()).toContain('1階.png'); await open(page, doc); expect(await saved(page)).toEqual(doc);
 }
 test('家具・景観のサイズ名称色・名称の補完候補・縦書き・保存PNG・Undo／Redo', workflow);
+/** 段付き家具の名称を中央に戻し、表示できる座標の保存とUndoを確認する。@param fixture ブラウザ @returns 完了 */
+async function centerSteppedName({ page }: { page: Page }): Promise<void> {
+  const doc = documentWithPlan(), item = makeObject('furniture', 3, 3, 4);
+  item.name = '机'; item.fontSize = 12;
+  item.cells = ['1,0','0,1','1,1','0,2','1,2','0,3','1,3','2,3','0,4','1,4','2,4'];
+  item.label = point(1.5, 4, 4);
+  doc.facilities[0].floorplan!.objects.push(item);
+  await open(page, doc);
+  await page.locator('#map-canvas').click({position: await canvasPoint(page, {x:3.25, y:3.5})});
+  await page.getByRole('button', {name:'名称を中央に戻す', exact:true}).click();
+  const stored = (await saved(page)).facilities[0].floorplan!.objects[0];
+  const at = position(stored.label, 4);
+  expect(at.x).toBeGreaterThan(.75);
+  expect(at.x).toBeLessThan(1.25);
+  expect(at.y).toBe(2.5);
+  await page.getByRole('button', {name:'戻す', exact:true}).click();
+  expect((await saved(page)).facilities[0].floorplan!.objects[0].label).toEqual(item.label);
+}
+test('段付き家具の名称を中央に戻して保存・Undoできる', centerSteppedName);
+
 /** ブラシ形状・移動・消去と下地破壊の取消を確認する。@param fixture 画面 @returns 完了 */
 async function editing({ page }: { page: Page }): Promise<void> {
   const initial = documentWithPlan(), plan = initial.facilities[0].floorplan!, item = makeObject('furniture', 3, 3, 4); item.name = '机'; plan.objects.push(item); await open(page, initial);

@@ -84,6 +84,34 @@ async function drawText(){
   const directions=calls.slice(2);calls.length=0;for(const side of ['top','bottom','left','right'] as const)drawDirectionName(ctx,{id:'vertical',name:'板倉宿へ',position:{X:0,Y:0,SX:0,SY:0},warning:false,showLabel:true,fontSize:20,labelSide:side,writing:'vertical'},32,100,100);
   return{title,subtitle,fullName,directions,vertical:calls};
 }
+/** 四方向の追加間隔を、実Canvas上の文字の移動量で検証する。@param fixture ブラウザ @returns 完了 */
+async function markerSpacing({page}: {page: Page}): Promise<void> {
+  await page.goto('/');
+  const offsets = await page.evaluate(measureGaps);
+  for (const { dx, dy, side, scale } of offsets) {
+    const gap = 7.5 * scale / 32;
+    expect(dx).toBeCloseTo(side === 'left' ? -gap : side === 'right' ? gap : 0);
+    expect(dy).toBeCloseTo(side === 'top' ? -gap : side === 'bottom' ? gap : 0);
+  }
+}
+/** 追加間隔だけを変えたときの描画座標の差を返す。@param なし @returns 方向・倍率別の差 */
+async function measureGaps() {
+  const path = '/src/features/directions/appearance.ts', {drawDirectionName} = await import(path);
+  const ctx = document.createElement('canvas').getContext('2d')!, offsets = [];
+  let first = new DOMPoint();
+  ctx.fillText = record;
+  /** 文字の中心を描画座標へ変換する。@param text 文字 @param x 横 @param y 縦 @returns なし */
+  function record(text: string, x: number, y: number): void { first = ctx.getTransform().transformPoint({ x, y }); }
+  for (const scale of [16,32,64]) for (const side of ['left','right','top','bottom']) for (const writing of ['horizontal','vertical']) {
+    const marker = { name:'旗', showLabel:true, writing, labelSide:side, labelGap:0 };
+    drawDirectionName(ctx, marker, scale, 90, 120);
+    const from = first;
+    drawDirectionName(ctx, {...marker,labelGap:7.5}, scale, 90, 120);
+    offsets.push({scale, side, dx:first.x-from.x, dy:first.y-from.y});
+  }
+  return offsets;
+}
+test('点の名称は追加間隔に応じて指定側だけに移動する', markerSpacing);
 test('行き先の選択と右ペイン表示設定・移動・保存・Undo',directions);
 test('両モードの新規名称範囲の既定値・補足・保存・Undo',subtitles);
 test('名称20と次行補足12、行き先全文の四方向表示',drawing);
@@ -96,14 +124,14 @@ async function facilitySubtitle({page}:{page:Page}):Promise<void>{
   await page.reload();await page.locator('#file').setInputFiles({name:'roundtrip.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(result))});await enterRegionFromWorld(page);await selectFacility(page, facility, doc.division);await page.getByRole('button',{name:'表示を設定',exact:true}).click();await expect(page.getByRole('dialog').getByLabel('補足',{exact:true})).toHaveValue('神通具');
 }
 test('施設の名称補足・消去・Undo・再読込',facilitySubtitle);
-/** 駅だけ全文表示し、横書き・縦書きの実形状重なりを確認する。@param fixture 画面 @returns 完了 */
-async function stationOverflow({page}:{page:Page}):Promise<void>{await page.goto('/');const result=await page.evaluate(checkStationOverflow);expect(result.station).toBe('新屋敷町停留場');expect(result.facility).not.toBe(result.station);expect(result.partial).toBe(true);expect(result.detached).toBe(false);expect(result.verticalPartial).toBe(true);expect(result.verticalDetached).toBe(false);expect(result.hit).toBe(true);}
+/** 駅名と補足の全文表示と、横書き・縦書きの実形状重なりを確認する。@param fixture 画面 @returns 完了 */
+async function stationOverflow({page}:{page:Page}):Promise<void>{await page.goto('/');const result=await page.evaluate(checkStationOverflow);expect(result.station).toBe('新屋敷町停留場');expect(result.note).toBe('東側乗り換え口');expect(result.vertical).toBe('新屋敷町停留場東側乗り換え口');expect(result.facility).toBe('…');expect(result.hiddenHit).toBe(false);expect(result.zoomHit).toBe(false);expect(result.partial).toBe(true);expect(result.detached).toBe(false);expect(result.verticalPartial).toBe(true);expect(result.verticalDetached).toBe(false);expect(result.hit).toBe(true);}
 /** 共通描画と駅名称の位置判定を実Canvasで検証する。@param なし @returns 検証結果 */
 async function checkStationOverflow(){
   const renderPath='/src/features/canvas/render.ts',geometryPath='/src/features/placed-assets/station-label.ts';const {drawPlacedLabels}=await import(renderPath),{stationLabelBounds,stationLabelOverlaps,stationLabelAt}=await import(geometryPath);const ctx=document.createElement('canvas').getContext('2d')!,texts:string[]=[];
   /** 描画された文字を記録する。@param text 文字 @returns なし */
   function record(text:string):void{texts.push(text);}ctx.fillText=record;
-  const station={id:'station',kind:'station',writing:'horizontal',name:'新屋敷町停留場',origin:{X:2,Y:2,SX:0,SY:0},label:{X:2,Y:2,SX:2,SY:2},cells:['0,0','1,0','2,0','3,0'],fontSize:20,entrances:[],brushed:true,appeared:true};drawPlacedLabels(ctx,{division:4,facilities:[station]},32,0,0);const stationText=texts[0];texts.length=0;drawPlacedLabels(ctx,{division:4,facilities:[{...station,kind:'facility'}]},32,0,0);
-  const b=stationLabelBounds(station,4)[0],half=b.width/2,partial=stationLabelOverlaps(station,4,{x:12+half-.1,y:8.5}),detached=stationLabelOverlaps(station,4,{x:12+half+.1,y:8.5}),hit=stationLabelAt(station,4,{x:b.x+.1,y:b.y+.1});station.writing='vertical';const v=stationLabelBounds(station,4)[0],verticalPartial=stationLabelOverlaps(station,4,{x:8.5,y:9+v.height/2-.1}),verticalDetached=stationLabelOverlaps(station,4,{x:8.5,y:9+v.height/2+.1});return{station:stationText,facility:texts[0],partial,detached,verticalPartial,verticalDetached,hit};
+  const station={id:'station',kind:'station',writing:'horizontal',name:'新屋敷町停留場',subtitle:'東側乗り換え口',origin:{X:2,Y:2,SX:0,SY:0},label:{X:2,Y:2,SX:2,SY:2},cells:['0,0','1,0','2,0','3,0','0,1','0,2','0,3'],fontSize:20,entrances:[],brushed:true,appeared:true};drawPlacedLabels(ctx,{division:4,facilities:[station]},32,0,0);const [stationText,note]=texts;texts.length=0;drawPlacedLabels(ctx,{division:4,facilities:[{...station,kind:'facility'}]},32,0,0);
+  const b=stationLabelBounds(station,4)[0],half=b.width/2,partial=stationLabelOverlaps(station,4,{x:12+half-.1,y:8.5}),detached=stationLabelOverlaps(station,4,{x:12+half+.1,y:8.5}),hit=stationLabelAt(station,4,{x:b.x+.1,y:b.y+.1});const hiddenHit=stationLabelAt(station,4,{x:b.x+b.width+.1,y:b.y+.1}),zoomHit=stationLabelAt(station,4,{x:10,y:10},8);const facility=texts[0];texts.length=0;station.writing='vertical';drawPlacedLabels(ctx,{division:4,facilities:[station]},32,0,0);const v=stationLabelBounds(station,4)[0],verticalPartial=stationLabelOverlaps(station,4,{x:8.5,y:12+v.height/2-.1}),verticalDetached=stationLabelOverlaps(station,4,{x:8.5,y:12+v.height/2+.1});return{station:stationText,facility,note,vertical:texts.join(''),partial,detached,verticalPartial,verticalDetached,hit,hiddenHit,zoomHit};
 }
-test('駅のみ名称全文を表示し一部重なりを必須にする',stationOverflow);
+test('駅名と補足を全文表示し、枠外の文字を含めて選択と部分重なりを判定する',stationOverflow);

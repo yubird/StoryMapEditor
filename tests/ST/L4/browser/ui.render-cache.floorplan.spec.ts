@@ -105,3 +105,32 @@ async function siteOutline({page}:{page:Page}):Promise<void>{
  );for(const sample of samples){expect(sample.inside).toEqual([255,254,249]);expect(sample.outside).toEqual([255,254,249]);expect(sample.gap).toEqual([255,255,255]);expect(sample.inner).toEqual([96,100,91]);}
 }
 test('敷地は無塗装で地形の上に登場済み施設と同じ二重枠を画面・PNGへ描く',siteOutline);
+
+test('半ピクセルのパンに壁と塀の輪郭・接合部が追従する', /** 2倍密度でパン前後の同じ図面範囲を比較する。@param fixture 画面 @returns 完了 */
+  async ({ page }) => {
+    const doc = createDocument(32, 32), plan = createFloorplan(doc, addFacility(doc, 2, 2), false);
+    plan.site = []; plan.entrances = [];
+    const corner = { X: 2, Y: 2, SX: 0, SY: 0 };
+    plan.walls = [
+      { id: 'wall', kind: 'wall', start: { ...corner, Y: 1 }, end: corner },
+      { id: 'fence', kind: 'fence', start: corner, end: { ...corner, X: 3 } },
+    ];
+    await page.goto('/');
+    const results = await page.evaluate(/** 実寸の画素を同じ図面位置で照合する。@param plan 描画する間取り @returns 倍率ごとの照合結果 */
+      async plan => {
+        const path = '/src/features/floorplan/render.ts', { drawFloorplan } = await import(path);
+        const canvas = document.createElement('canvas'); canvas.width = canvas.height = 320;
+        const ctx = canvas.getContext('2d')!;
+        ctx.scale(2, 2);
+        const results = [];
+        for (const scale of [32, 40]) {
+          drawFloorplan(ctx, plan, scale, 0, 0, true);
+          const before = ctx.getImageData(32, 32, 240, 232).data;
+          drawFloorplan(ctx, plan, scale, -.5, -.5, true);
+          const after = ctx.getImageData(31, 31, 240, 232).data;
+          results.push(before.every(/** 同じ図面位置の色を比較する。@param value 元の色成分 @param i 配列位置 @returns 一致したか */ (value, i) => value === after[i]));
+        }
+        return results;
+      }, plan);
+    expect(results).toEqual([true, true]);
+  });

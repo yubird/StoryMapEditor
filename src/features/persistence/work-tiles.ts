@@ -129,7 +129,6 @@ export async function restoreDrawingTiles(read: ReadTileFile, path: string, draw
     if (kind === 'floor' && 'walkable' in drawing) throw new Error('通行可能域は9.0では使用できません。');
     convertLabelCoordinates(drawing, index.pixelsPerBaseCell, false);
   }
-  if (kind === 'floor') drawing.walkable = [];
 }
 
 type Rectangle = Omit<Tile, 'tileId'>;
@@ -246,7 +245,6 @@ async function saveLayer(source: TileFiles, output: TileFiles, path: string, ind
 export async function saveDrawingTiles(files: TileFiles, path: string, drawing: Document, dimensions: Document, kind: Kind, grid?: { source?: DrawingGrid; target?: DrawingGrid }): Promise<void> {
   const base = 'tiles/' + path + '/', indexPath = base + 'index.json', index = drawingIndex(dimensions, kind), maskIds = new Set<string>();
   convertLabelCoordinates(drawing, index.pixelsPerBaseCell, true);
-  delete drawing.walkable;
   const previousBytes = await unpackEntry(files.get(indexPath));
   const previous = previousBytes ? JSON.parse(decoder.decode(previousBytes)) as Index : undefined;
   const mapping = previous && grid ? mapDrawingGrid(grid.source, grid.target, previous, index, index.pixelsPerBaseCell) : {};

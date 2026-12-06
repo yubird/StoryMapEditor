@@ -17,6 +17,7 @@ export function convertLabelCoordinates(drawing: Drawing, division: number, savi
     const items = drawing[group];
     if (!Array.isArray(items)) continue;
     for (const item of items) {
+      if (group === 'objects' && 'labelSpace' in item) throw new Error('設置物の座標形式が不正です。');
       let origin: Cell;
       if (group === 'objects') origin = { x: 0, y: 0 };
       else if (group === 'buildings') origin = item.anchor;
@@ -25,16 +26,11 @@ export function convertLabelCoordinates(drawing: Drawing, division: number, savi
       if (saving) {
         const label = group === 'buildings' ? item.label as Cell : position(item.label ?? center(item.cells as CellKey[], division), division);
         item.label = { x: label.x - origin.x, y: label.y - origin.y };
-        if (group === 'objects') delete item.labelSpace;
       } else {
         const offset = item.label;
         if (!offset || !Number.isFinite(offset.x) || !Number.isFinite(offset.y) || Object.keys(offset).length !== 2) throw new Error('名称の相対座標が不正です。');
         const x = origin.x + offset.x, y = origin.y + offset.y;
         item.label = group === 'buildings' ? { x, y } : point(x, y, division);
-        if (group === 'objects') {
-          if ('labelSpace' in item) throw new Error('設置物の座標形式が不正です。');
-          item.labelSpace = 'local';
-        }
       }
     }
   }

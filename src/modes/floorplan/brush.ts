@@ -87,9 +87,7 @@ export function applyFloorplanStroke(view: BrushContext, at: Cell): void {
     for (let y = sy; y < sy + size; y++) for (let x = sx; x < sx + size; x++) { const value = key(x, y); if (site.has(value) && !protectedCells.has(value)) cells.add(value); }
     if (!cells.size) { view.gesture!.notice = '階段・梯子と出口の範囲は埋められません。'; return; }
     for (const value of cells) { site.delete(value); delete plan.floors[value]; }
-    plan.site = [...site]; plan.walkable = plan.walkable.filter(
-      /** 埋めた通行可能域を除く。@param value セル @returns 残すか */
-      (value) => !cells.has(value));
+    plan.site = [...site];
     const candidate = eraseWallsInCells(plan, cells); plan.walls = candidate.walls; plan.fixtures = candidate.fixtures;
     plan.rooms = plan.rooms.filter(
       /** 埋めた範囲や変更された境界を持つ部屋の設定を解除する。@param room 部屋 @returns 残すか */
