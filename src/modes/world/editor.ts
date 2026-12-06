@@ -55,7 +55,8 @@ import { WORLD_MAX, type WorldDocument } from '../../features/world/model.ts';
 import { encodeNewWork, WorkPackage } from '../../features/persistence/work-package.ts';
 import { type OpenWorkRegion } from '../../features/persistence/prepared-work.ts';
 import { WorldRegionValidation } from './region-validation.ts';
-import { download } from '../../features/persistence/files.ts';
+import { exportOptions } from '../../features/export/options.ts';
+import { exportView, renderPNG, shapeCenter } from '../../features/export/frame.ts';
 import { MAP_CELL_METERS, MAP_INITIAL_SIZE, MAP_MAX_SIZE, MAP_MIN_SIZE } from '../region/config.ts';
 import { DEFAULT_FONT_SIZE } from '../../features/labels/defaults.ts';
 import type { EditorCommand } from '../../models/commands.ts';
@@ -874,12 +875,21 @@ export class WorldEditor {
 
   /** ワールド全体をPNGで出力する。@param なし @returns 完了 */
   private async exportPNG(): Promise<void> {
-    const canvas = document.createElement('canvas'); canvas.width = this.state.info.cols; canvas.height = this.state.info.rows;
-    const ctx = canvas.getContext('2d'); if (!ctx) throw new Error('PNGを描画できません。');
-    drawDocument(ctx, this.state.drawing, 1, 0, 0, true); drawLandmarks(ctx, this.state.landmarks, this.state.palette, 1, 0, 0, null); drawRegionPoints(ctx, this.state.regions, this.regionSummaries, 1, 0, 0, null);
-    const blob = await new Promise<Blob | null>(/** PNGの生成完了を受け取る。@param resolve 完了通知 @returns なし */ resolve => canvas.toBlob(resolve, 'image/png'));
-    if (!blob) throw new Error('PNGを生成できません。');
-    if (await download(blob, `${this.state.info.name}.png`)) this.notify('PNGを書き出しました。');
+    const state = this.state;
+    const marker = [...state.landmarks,...state.regions].find(/** 選択した地点を探す。@param item 地点 @returns 選択中か */ item => item.id === this.selectedLandmark || item.id === this.selectedRegion);
+    const label = state.drawing.labels.find(/** 選択した範囲を探す。@param item 名称範囲 @returns 選択中か */ item => item.id === this.selectedLabel);
+    const comment = this.selectedComment && state.commentData.comments.find(/** 選択コメントを識別する。@param item コメント @returns 選択中か */ item => item.commentId === this.selectedComment);
+    const location = comment ? comment.position : marker?.position;
+    const at = location ? {x:location.X,y:location.Y} : this.selectedCell;
+    const center = label ? shapeCenter(label,1) : at ? {x:at.x+.5,y:at.y+.5} : undefined;
+    const options = await exportOptions(this.renameDialog,'world',state.info,exportView(this.stage,this.scale,center),[state.info.name]);
+    if (!options) return;
+    const blob = await renderPNG(options.frame, /** ワールドを描く。@param ctx 描画先 @param scale 倍率 @param ox 原点X @param oy 原点Y @returns なし */ (ctx,scale,ox,oy) => {
+      drawDocument(ctx,state.drawing,scale,ox,oy,true);
+      drawLandmarks(ctx,state.landmarks,state.palette,scale,ox,oy,null);
+      drawRegionPoints(ctx,state.regions,this.regionSummaries,scale,ox,oy,null);
+    });
+    if (await options.save(blob)) this.notify('PNGを書き出しました。');
   }
   /** 履歴から建具プリセットのパネルを開く。@param なし @returns 表示完了 */
   showFixturePresets(): Promise<void> { return this.openPanel('fixture-presets'); }

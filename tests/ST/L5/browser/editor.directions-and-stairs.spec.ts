@@ -123,8 +123,8 @@ async function outputWorkflow({ page }: { page: Page }): Promise<void> {
 }
 /** 実描画とPNGの黄色い軌道画素を数える。@param なし @returns 描画結果 */
 async function renderOutputs(): Promise<{ line: number; background: number; pngLine: number; directionPixels: number; overviewPixels: number; pngPixels: number }> {
-  const renderPath = '/src/features/canvas/render.ts', mapPath = '/src/features/map/document.ts', pngPath = '/src/features/export/map-png.ts';
-  const { drawDocument } = await import(renderPath), { createDocument } = await import(mapPath), { mapPNG } = await import(pngPath);
+  const renderPath = '/src/features/canvas/render.ts', mapPath = '/src/features/map/document.ts', pngPath = '/src/features/export/map-png.ts', framePath = '/src/features/export/frame.ts';
+  const { drawDocument } = await import(renderPath), { createDocument } = await import(mapPath), { renderMapPNG } = await import(pngPath), { exportFrame } = await import(framePath);
   const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 560; const ctx = canvas.getContext('2d')!;
   const doc = createDocument(16, 16); doc.trackLines = [{ id: 'line', start: { X: 2, Y: 2, SX: 0, SY: 0 }, end: { X: 6, Y: 2, SX: 0, SY: 0 } }];
   /** 指定範囲の軌道と背景の画素を数える。@param なし @returns 軌道・背景の数 */
@@ -138,7 +138,7 @@ async function renderOutputs(): Promise<{ line: number; background: number; pngL
   doc.paint['24,24'] = 'earth'; doc.directions.push({ id: 'to', name: '西大寺へ', position: { X: 6, Y: 6, SX: 2, SY: 2 }, warning: true });
   drawDocument(ctx, doc, 32, 0, 0, false); const result = pixels(), directionPixels = dark(200, 200, 16);
   ctx.clearRect(0, 0, 512, 560); drawDocument(ctx, doc, 1, 20, 20, true); const overviewPixels = dark(22, 22, 12);
-  const bitmap = await createImageBitmap(await mapPNG(doc, { x: 0, y: 0, width: 16, height: 16 }, true)); ctx.clearRect(0, 0, 512, 560); ctx.drawImage(bitmap, 0, 0); bitmap.close();
+  const bitmap = await createImageBitmap(await renderMapPNG(doc, exportFrame('region', doc, { kind: 'whole' }))); ctx.clearRect(0, 0, 512, 560); ctx.drawImage(bitmap, 0, 0); bitmap.close();
   return { ...result, pngLine: pixels().line, directionPixels, overviewPixels, pngPixels: dark(200, 200, 16) };
 }
 test('軌道の細い黄色線・背景の保持とPNG出力', outputWorkflow);

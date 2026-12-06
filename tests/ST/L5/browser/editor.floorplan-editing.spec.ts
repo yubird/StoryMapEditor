@@ -6,7 +6,7 @@ import { returnToMap, enterFloorplan, requestFloorplan, enterRegionFromWorld } f
 import { encodeFixture } from '../../../helpers/package-codec.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { chooseErase, confirm, clickCell, drag, saved, applyOpeningPreset, begin } from '../../../helpers/floorplan-editor.ts';
+import { chooseErase, confirm, clickCell, drag, saved, applyOpeningPreset, begin, setRoom } from '../../../helpers/floorplan-editor.ts';
 
 /** 初回引き継ぎ・壁と建具・縮小取消・保存・パンくず・方位を検証する。@param fixture 画面 @returns 検証完了 */
 async function planWorkflow({ page }: { page: Page }): Promise<void> {
@@ -36,7 +36,7 @@ async function planWorkflow({ page }: { page: Page }): Promise<void> {
   await page.getByRole('button', { name: '塀を描く', exact: true }).click(); await drag(page, [4, 4], [4, 20]);
   await page.getByRole('button', { name: '戸を置く', exact: true }).click(); await drag(page, [4, 10], [4, 14]);
   const complete = await saved(page); await page.screenshot({ path: 'test-results/floorplan.png' });
-  const waiting = page.waitForEvent('download'); await page.getByRole('button', { name: 'PNG出力' }).click(); const png = await waiting; expect(png.suggestedFilename()).toContain('施設-1階.png'); expect((await readFile((await png.path())!)).readUInt32BE(16)).toBe(320);
+  const waiting = page.waitForEvent('download'); await page.getByRole('button', { name: 'PNG出力' }).click(); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click(); const png = await waiting; expect(png.suggestedFilename()).toMatch(/^\d{4}-\d{2}-\d{2}_試験ワールド_新しい地域マップ_施設\.png$/); expect((await readFile((await png.path())!)).readUInt32BE(16)).toBe(320);
   await returnToMap(page); await expect(page.locator('#north')).toBeEnabled(); await selectChoice(page.locator('#north'), 'bottom');
   await page.getByRole('button', { name: '街道', exact: true }).click(); await clickCell(page, 12, 12); await page.getByRole('button', { name: '選択', exact: true }).click(); await clickCell(page, 8, 8);
   await enterFloorplan(page); await expect(page.getByRole('dialog')).toHaveCount(0); await expect(page.locator('#north')).toHaveValue('bottom'); expect((await saved(page)).facilities[0].floorplan).toEqual(complete.facilities[0].floorplan);
@@ -179,3 +179,29 @@ async function environmentWorkflow({ page }: { page: Page }): Promise<void> {
 }
 
 test('間取りの地形6種・敷地外・分割ブラシ・軌道と駅・編集と保存', environmentWorkflow);
+
+/** 部屋中心の3段階と倍率を通常の出力操作で照合する。@param fixture 画面 @returns 完了 */
+async function centeredRoomPNG({ page }: { page: Page }): Promise<void> {
+  await begin(page); await confirm(page);
+  await page.getByRole('button', { name: '壁を描く', exact: true }).click();
+  const corners: [number,number][] = [[8,8],[16,8],[16,16],[8,16]];
+  for (let i = 0; i < corners.length; i++) await drag(page,corners[i],corners[(i+1)%4]);
+  await setRoom(page,10,10,'客間');
+  for (const [size, zoom, width] of [['近傍',100,384],['周辺',100,768],['広域',100,1152],['近傍',200,768]] as const) {
+    await page.getByRole('button',{name:'PNG出力',exact:true}).click();
+    const dialog = page.getByRole('dialog',{name:'PNG出力'});
+    await selectChoice(dialog.locator('select[name=mode]'),'選択物を中央');
+    const summary = dialog.getByRole('switch', {name:'描画範囲の概要を含める'});
+    await expect(summary).not.toBeChecked();
+    const includeSummary = size === '周辺';
+    await setSwitch(summary,includeSummary);
+    await selectChoice(dialog.locator('select[name=size]'),size);
+    await dialog.getByRole('spinbutton',{name:'倍率（%）'}).fill(String(zoom));
+    const waiting = page.waitForEvent('download');
+    await confirm(page);
+    const bytes = await readFile((await (await waiting).path())!);
+    expect(bytes.readUInt32BE(16)).toBe(width);
+    expect(bytes.readUInt32BE(20)).toBe(width + (includeSummary ? 48 : 0));
+  }
+}
+test('選択した部屋を中央に近傍・周辺・広域と指定倍率でPNGへ出力',centeredRoomPNG);

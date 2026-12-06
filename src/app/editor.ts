@@ -17,6 +17,7 @@ import { WorkHistoryController } from './work-history.ts';
 import { RailTools } from './rail-tools.ts';
 import { drawFloorplanViewport } from '../modes/floorplan/viewport.ts';
 import { ProjectFiles } from './project-files.ts';
+import { exportView, shapeCenter } from '../features/export/frame.ts';
 import { exportEditorPNG } from '../features/export/editor-png.ts';
 import { EditorFeedback } from './editor-feedback.ts';
 import { element } from '../utils/element.ts';
@@ -460,7 +461,25 @@ export class Editor {
       await this.session.save(action);
       if (this.lineBrush.editingShape) this.requestRender();
     }
-    if (action === 'export') await exportEditorPNG(this.document.bind(this), this.floorplan, this.dialog, this.message.bind(this));
+    if (action === 'export') {
+      const plan = this.floorplan.plan(), selected = plan ? this.floorplan.selected() : this.selected();
+      const n = (plan ?? this.doc).division;
+      const selection = plan ? this.floorplan.selection : this.selection;
+      let center = selected && 'cells' in selected ? shapeCenter(selected,n) : undefined;
+      if (selection && 'cells' in selection) center = shapeCenter(selection,n);
+      if (selected && 'start' in selected) {
+        const a = position(selected.start,n), b = position(selected.end,n);
+        const parent = 'parentId' in selected ? plan?.walls.find(/** 建具の親壁を探す。@param wall 壁 @returns 親か */ wall => wall.id === selected.parentId) : undefined;
+        const offset = parent ? position(parent.start,n) : {x:0,y:0};
+        center = {x:(offset.x+(a.x+b.x)/2)/n, y:(offset.y+(a.y+b.y)/2)/n};
+      }
+      const marker = this.selectedComment ? this.localComments().find(/** 選択コメントを識別する。@param item コメント @returns 選択中か */ item => item.commentId === this.selectedComment) : plan ? undefined : this.selectedDirection();
+      if (marker) {
+        const at = position(marker.position,n);
+        center = {x:(at.x+.5)/n, y:(at.y+.5)/n};
+      }
+      await exportEditorPNG(this.session.workRegion!.worldName,this.document.bind(this),this.floorplan,this.renameDialog,exportView(this.stage,this.scale(),center),this.message.bind(this));
+    }
     if ((action === 'undo' || action === 'redo') && this.session.worldEditor?.workHistory) { await this.workHistory.replayWorkHistory(action); return; }
     if ((action === 'undo' && this.canReplay('undo')) || (action === 'redo' && this.canReplay('redo'))) {
       this.cancelGesture(); this.floorplan.nameCells.clear(); this.floorplan.selection = null; const before = this.doc; this.doc = action === 'undo' ? this.history.undo(this.doc) : this.history.redo(this.doc); retainCommentOrder(before.workComments?.data, this.doc.workComments?.data); reuseMapRendering(before,this.doc); this.selection = null; this.nameCells.clear(); this.dirty = true; this.update(); if (newlyExceedsSiteLimit(before, this.doc)) this.message(SITE_LIMIT_MESSAGE, true);

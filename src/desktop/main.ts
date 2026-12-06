@@ -57,7 +57,7 @@ function createWindow(readOnly = false): void {
   refreshDocumentWindows();
 }
 /** 終了した画面の管理情報を破棄する。@param id WebContents ID @returns なし */
-function cleanupWindow(id: number): void { workspace.releaseOwner(id); documentWindows.delete(id); viewerWindows.delete(id); readOnlyWindows.delete(id); states.delete(id); projectPaths.delete(id); selectedPaths.delete(id); textEditors.delete(id); externalReady.delete(id); if (externalTarget === id) externalTarget = undefined; if (!quitting) { refreshDocumentWindows(); dispatchExternal(); } }
+function cleanupWindow(id: number): void { exportTargets.delete(id); workspace.releaseOwner(id); documentWindows.delete(id); viewerWindows.delete(id); readOnlyWindows.delete(id); states.delete(id); projectPaths.delete(id); selectedPaths.delete(id); textEditors.delete(id); externalReady.delete(id); if (externalTarget === id) externalTarget = undefined; if (!quitting) { refreshDocumentWindows(); dispatchExternal(); } }
 /** Finderからの要求を編集画面の準備完了まで保持する。@param event OSイベント @param path 指定ファイル @returns なし */
 function externalOpen(event: Electron.Event, path: string): void { event.preventDefault(); externalBatch.push(path); if (externalTimer) clearTimeout(externalTimer); externalTimer = setTimeout(resolveExternalBatch, 200); }
 /** 近接して届いた複数指定を拒否し、単一指定だけを受け付ける。@param なし @returns なし */
@@ -126,20 +126,38 @@ function confirmClose(event: Electron.Event): void {
   const result = dialog.showMessageBoxSync({ type: 'question', buttons: ['編集に戻る', '保存せず終了'], defaultId: 0, cancelId: 0, message: '保存していない編集があります。' });
   if (result === 1) event.preventDefault(); else quitting = false;
 }
+const exportTargets = new Map<number, { token: string; path: string }>();
+/** 出力先を選び、要求元ウィンドウに限り使える識別子を発行する。@param event 要求元 @param filename 推奨保存名 @returns 保存先と識別子、取消時はnull */
+async function chooseExportTarget(event: Electron.IpcMainInvokeEvent, filename: string) {
+  const window = BrowserWindow.fromWebContents(event.sender);
+  if (!window || event.senderFrame !== event.sender.mainFrame || !event.senderFrame?.url.startsWith('file:') || viewerWindows.has(event.sender.id) || readOnlyWindows.has(event.sender.id)) throw new Error('出力先を選択できません。');
+  if (typeof filename !== 'string') throw new Error('出力ファイル名が不正です。');
+  const result = await dialog.showSaveDialog(window, { title: '保存先を選択', defaultPath: basename(filename), filters: [{ name: 'PNG', extensions: ['png'] }] });
+  if (result.canceled || !result.filePath) return null;
+  const target = { token: randomUUID(), path: result.filePath };
+  exportTargets.set(event.sender.id, target);
+  return target;
+}
 /** ネイティブ保存ダイアログで選んだファイルへ保存する。@param event 要求元 @param payload 内容と保存名 @returns 保存結果 */
-async function saveFile(event: Electron.IpcMainInvokeEvent, payload: { content: string | Uint8Array; filename: string; format: 'smepkg' | 'png' | 'zip' | 'smepalette'; project?: 'save' | 'save-as' }): Promise<boolean> {
+async function saveFile(event: Electron.IpcMainInvokeEvent, payload: { content: string | Uint8Array; filename: string; format: 'smepkg' | 'png' | 'smepalette'; project?: 'save' | 'save-as'; exportToken?: string }): Promise<boolean> {
   const window = BrowserWindow.fromWebContents(event.sender);
   if (!window || event.senderFrame !== event.sender.mainFrame || !event.senderFrame?.url.startsWith('file:')) throw new Error('保存の要求元が不正です。');
   if ((viewerWindows.has(event.sender.id) || readOnlyWindows.has(event.sender.id))) throw new Error('閲覧専用ウィンドウからは保存できません。');
   const isBinary = payload?.content instanceof Uint8Array;
-  if (!payload || (!isBinary && typeof payload.content !== 'string') || typeof payload.filename !== 'string' || !['smepkg', 'png', 'zip', 'smepalette'].includes(payload.format)) throw new Error('保存内容が不正です。');
+  if (!payload || (!isBinary && typeof payload.content !== 'string') || typeof payload.filename !== 'string' || !['smepkg', 'png', 'smepalette'].includes(payload.format)) throw new Error('保存内容が不正です。');
   if (payload.content.length > 150 * 1024 * 1024) throw new Error('保存内容が不正です。');
   const data = isBinary ? Buffer.from((payload.content as Uint8Array).buffer, (payload.content as Uint8Array).byteOffset, (payload.content as Uint8Array).byteLength) : Buffer.from(payload.content as string, 'base64');
   const current = projectPaths.get(event.sender.id);
   const document = payload.format === 'smepkg';
   let path = document && payload.project === 'save' && current?.toLowerCase().endsWith(`.${payload.format}`) ? current : undefined;
+  if (payload.exportToken !== undefined) {
+    const target = exportTargets.get(event.sender.id);
+    if (!target || target.token !== payload.exportToken || payload.format !== 'png') throw new Error('保存先を再選択してください。');
+    path = target.path;
+    exportTargets.delete(event.sender.id);
+  }
   if (!path) {
-    const result = await dialog.showSaveDialog(window, { title: payload.project === 'save-as' ? '名前を付けて保存' : '保存先を選択', defaultPath: payload.project && current ? current : basename(payload.filename), filters: [{ name: payload.format === 'smepalette' ? 'StoryMapEditorパレット' : document ? 'StoryMapEditorデータ' : payload.format === 'zip' ? '詳細PNG（ZIP）' : 'PNG画像', extensions: [payload.format] }] });
+    const result = await dialog.showSaveDialog(window, { title: payload.project === 'save-as' ? '名前を付けて保存' : '保存先を選択', defaultPath: payload.project && current ? current : basename(payload.filename), filters: [{ name: payload.format === 'smepalette' ? 'StoryMapEditorパレット' : document ? 'StoryMapEditorデータ' : 'PNG画像', extensions: [payload.format] }] });
     if (result.canceled || !result.filePath) return false;
     path = result.filePath;
   }
@@ -197,6 +215,7 @@ function ready(): void {
   installWorkspaceIPC(workspace, editorUrl.href, isDocumentWindow);
   nativeTheme.themeSource = 'dark';
   app.dock?.setIcon(appIcon);
+  ipcMain.handle('choose-export-target', chooseExportTarget);
   ipcMain.handle('save-file', saveFile);
   ipcMain.handle('project-file', setProjectFile);
   ipcMain.handle('choose-project-file', chooseProjectFile);

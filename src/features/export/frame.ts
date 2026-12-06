@@ -1,0 +1,71 @@
+import type { Bounds, Cell, CellKey, GridPoint } from '../../models/map.ts';
+import { bounds, position } from '../../utils/grid.ts';
+import { CANVAS_METRICS, canvasOrigin } from '../canvas/metrics.ts';
+
+export type ExportMode = 'world' | 'region' | 'floorplan';
+const REGION_DETAIL_MAX_CELLS = 120;
+export const CENTER_SIZES = {
+  world: { 近傍: 16, 周辺: 24, 広域: 48 },
+  region: { 近傍: 12, 周辺: 24, 広域: 48 },
+  floorplan: { 近傍: 12, 周辺: 24, 広域: 36 },
+} as const;
+export interface ExportFrame { area: Bounds; scale: number; width: number; height: number; footer: number }
+export interface ExportView { area: Bounds; scale: number; center?: Cell }
+export type FrameRequest = { kind: 'whole' } | { kind: 'area'; area: Bounds } | { kind: 'view'; view: ExportView } | { kind: 'center'; center: Cell; size: keyof typeof CENTER_SIZES.world; zoom: number };
+
+/** キャンバスから定規を除いた可視範囲を基準セルで取得する。@param stage スクロール領域 @param scale セル画素数 @param center 選択中心 @returns 現在の表示範囲 */
+export function exportView(stage: HTMLElement, scale: number, center?: Cell): ExportView {
+  const origin = canvasOrigin({ x: stage.scrollLeft, y: stage.scrollTop }), ruler = CANVAS_METRICS.rulerPx;
+  return { scale, center, area: { x: (ruler-origin.x)/scale, y: (ruler-origin.y)/scale, width: (stage.clientWidth-ruler)/scale, height: (stage.clientHeight-ruler)/scale } };
+}
+
+/** 形状の外接矩形の中心を基準セルへ換算する。@param item セル形状 @param division 分割数 @returns 選択中心 */
+export function shapeCenter(item: { cells: CellKey[]; origin?: GridPoint }, division: number): Cell {
+  const b = bounds(item.cells), p = item.origin ? position(item.origin, division) : { x: 0, y: 0 };
+  return { x: (p.x+b.x+b.width/2)/division, y: (p.y+b.y+b.height/2)/division };
+}
+
+/** 出力要求を描画矩形・倍率・画像寸法へ解決する。@param mode 編集モード @param doc 地図寸法 @param request 範囲の指定 @param includeSummary 描画範囲の概要を付けるか @returns 描画条件 */
+export function exportFrame(mode: ExportMode, doc: { cols: number; rows: number }, request: FrameRequest, includeSummary = false): ExportFrame {
+  const base = mode === 'world' ? 16 : CANVAS_METRICS.baseCellPx;
+  const footer = includeSummary && mode !== 'world' ? CANVAS_METRICS.export.footerPx : 0, max = CANVAS_METRICS.export.maxImagePx;
+  let area = { x: 0, y: 0, width: doc.cols, height: doc.rows }, scale: number = base;
+  switch (request.kind) {
+    case 'whole': scale = Math.min(base, max/doc.cols, (max-footer)/doc.rows); break;
+    case 'area':
+      area = request.area;
+      if (mode === 'region' && (area.width > REGION_DETAIL_MAX_CELLS || area.height > REGION_DETAIL_MAX_CELLS)) throw new Error(`詳細PNGは${REGION_DETAIL_MAX_CELLS}列・行以内で指定してください。`);
+      if (!Object.values(area).every(Number.isInteger) || area.x < 0 || area.y < 0 || area.x+area.width > doc.cols || area.y+area.height > doc.rows) throw new Error('指定範囲が図面の外にあります。');
+      break;
+    case 'view': area = request.view.area; scale = request.view.scale; break;
+    case 'center': {
+      const side = CENTER_SIZES[mode][request.size];
+      area = { x: request.center.x-side/2, y: request.center.y-side/2, width: side, height: side };
+      scale = base * request.zoom;
+      break;
+    }
+  }
+  const width = Math.round(area.width*scale), height = Math.round(area.height*scale);
+  if (![...Object.values(area),scale,width,height].every(Number.isFinite) || scale <= 0 || width < 1 || height < 1 || width > max || height+footer > max) throw new Error('出力寸法が範囲外です。範囲または倍率を確認してください。');
+  return { area, scale, width, height, footer };
+}
+
+/** 指定矩形をクリップしてPNGへ変換する。@param frame 描画条件 @param draw 図面描画 @param footer 余白描画 @returns PNG */
+export async function renderPNG(frame: ExportFrame, draw: (ctx: CanvasRenderingContext2D, scale: number, ox: number, oy: number) => void, footer?: (ctx: CanvasRenderingContext2D, height: number) => void): Promise<Blob> {
+  const canvas = document.createElement('canvas');
+  canvas.width = frame.width; canvas.height = frame.height + frame.footer;
+  try {
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('PNGを描画できません。');
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, frame.width, frame.height); ctx.clip();
+    draw(ctx, frame.scale, -frame.area.x*frame.scale, -frame.area.y*frame.scale);
+    ctx.restore();
+    if (frame.footer) {
+      ctx.fillStyle = '#fffef9'; ctx.fillRect(0, frame.height, frame.width, frame.footer);
+      footer?.(ctx, frame.height);
+    }
+    const blob = await new Promise<Blob | null>(/** PNGを受け取る。@param resolve 完了通知 @returns なし */ resolve => canvas.toBlob(resolve, 'image/png'));
+    if (!blob) throw new Error('PNGを生成できません。');
+    return blob;
+  } finally { canvas.width = canvas.height = 0; }
+}

@@ -1,8 +1,8 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 
-/** ユーザ指定の保存先へファイルを書き出す。@param content 内容 @param filename 保存名 @param format 形式 @param project 文書の保存方式 @returns 保存完了か、キャンセルならfalse */
-function saveFile(content: string | Uint8Array, filename: string, format: 'smepkg' | 'png' | 'zip' | 'smepalette', project?: 'save' | 'save-as'): Promise<boolean> {
-  return ipcRenderer.invoke('save-file', { content, filename, format, project });
+/** ユーザ指定の保存先へファイルを書き出す。@param content 内容 @param filename 保存名 @param format 形式 @param project 文書の保存方式 @param exportToken 選択済み出力先 @returns 保存完了か、キャンセルならfalse */
+function saveFile(content: string | Uint8Array, filename: string, format: 'smepkg' | 'png' | 'smepalette', project?: 'save' | 'save-as', exportToken?: string): Promise<boolean> {
+  return ipcRenderer.invoke('save-file', { content, filename, format, project, exportToken });
 }
 /** ネイティブメニューの操作を編集画面へ届ける。@param callback 操作の受け手 @returns なし */
 function onAction(callback: (action: 'close-work' | 'new' | 'open' | 'open-readonly' | 'reload' | 'save' | 'save-as' | 'export' | 'undo' | 'redo' | 'adjacent-walls' | 'building-names' | 'palette' | 'rename' | 'add-left' | 'add-right' | 'add-top' | 'add-bottom' | 'select-all' | 'copy' | 'paste') => void): void {
@@ -46,4 +46,6 @@ const workspace = {
   /** 作業セッションを破棄する。@param id セッションID @returns 完了 */
   release(id: string): Promise<void> { return ipcRenderer.invoke('workspace-release', id); },
 };
-contextBridge.exposeInMainWorld('desktop', { workspace, saveFile, setProjectFile, setReadOnly, chooseProjectFile, acceptProjectPath, reloadProjectFile, onAction, setCommandState, onExternalOpen, takeExternalFile });
+/** PNGの保存先を選ぶ。@param filename 推奨名 @returns 保存先または取消 */
+function chooseExportTarget(filename: string) { return ipcRenderer.invoke('choose-export-target', filename); }
+contextBridge.exposeInMainWorld('desktop', { workspace, chooseExportTarget, saveFile, setProjectFile, setReadOnly, chooseProjectFile, acceptProjectPath, reloadProjectFile, onAction, setCommandState, onExternalOpen, takeExternalFile });

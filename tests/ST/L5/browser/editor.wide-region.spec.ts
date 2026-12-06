@@ -1,3 +1,4 @@
+import { setSwitch } from '../../../helpers/switch.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { returnToMap, enterFloorplan, selectFacility, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { SITE_LIMIT_MESSAGE } from '../../../../src/features/floorplan/site-limits.ts';
@@ -62,18 +63,29 @@ async function broadPaint({ page }: { page: Page }): Promise<void> {
 }
 test('広域マップの26万セル塗り・施設・軌道・階段・全体表示とパン', broadPaint);
 
-/** 詳細範囲と分割ZIPは画素寸法と位置情報を保持する。@param fixture 画面 @returns 完了 */
+/** 地域の出力方法と概観PNGの寸法を確認する。@param fixture 画面 @returns 完了 */
 async function output({ page }: { page: Page }): Promise<void> {
   const doc = createDocument(16, 16); doc.paint['0,0'] = 'water'; await load(page, doc);
-  await page.getByRole('button', { name: 'PNG出力', exact: true }).click(); await selectChoice(page.getByRole('dialog').locator('[name=mode]'), '指定範囲の詳細');
-  await page.getByRole('dialog').locator('input[name=x]').fill('2'); await page.getByRole('dialog').locator('input[name=width]').fill('3'); await page.getByRole('dialog').locator('input[name=height]').fill('2');
-  let waiting = page.waitForEvent('download'); await confirm(page); let file = await waiting; const png = await readFile((await file.path())!); expect(png.readUInt32BE(16)).toBe(96); expect(png.readUInt32BE(20)).toBe(112);
-  await page.getByRole('button', { name: 'PNG出力', exact: true }).click(); await selectChoice(page.getByRole('dialog').locator('[name=mode]'), '全体を詳細PNGに分割（ZIP）'); waiting = page.waitForEvent('download'); await confirm(page); file = await waiting;
-  expect(file.suggestedFilename()).toMatch(/\.zip$/); const zip = await readFile((await file.path())!); const files = new Map<string, Buffer>(); let at = 0;
-  while (zip.readUInt32LE(at) === 0x04034b50) { const length = zip.readUInt32LE(at + 18), nameLength = zip.readUInt16LE(at + 26), extra = zip.readUInt16LE(at + 28), name = zip.subarray(at + 30, at + 30 + nameLength).toString(), start = at + 30 + nameLength + extra; files.set(name, zip.subarray(start, start + length)); at = start + length; }
-  expect(files.get('map-col1-row1.png')!.readUInt32BE(16)).toBe(512); expect(JSON.parse(files.get('positions.json')!.toString())[0]).toMatchObject({ x: 0, y: 0, width: 16, height: 16, cellMeters: 8, pixelsPerCell: 32 });
+  const dialog = page.getByRole('dialog', {name:'PNG出力'});
+  for (const includeSummary of [false, true]) {
+    await page.getByRole('button', {name:'PNG出力', exact:true}).click();
+    const mode = dialog.locator('select[name=mode]');
+    await expect(mode.locator('option')).toHaveText(['全体の概観','現在の表示範囲','選択物を中央']);
+    await expect(dialog.locator('[name=x], [name=y], [name=endX], [name=endY]')).toHaveCount(0);
+    const summary = dialog.getByRole('switch', {name:'描画範囲の概要を含める'});
+    await expect(summary).not.toBeChecked();
+    await setSwitch(summary,includeSummary);
+    const waiting = page.waitForEvent('download');
+    await confirm(page);
+    const file = await waiting;
+    expect(file.suggestedFilename()).toMatch(/\.png$/);
+    const png = await readFile((await file.path())!);
+    expect(png.subarray(1,4).toString()).toBe('PNG');
+    expect(png.readUInt32BE(16)).toBe(512);
+    expect(png.readUInt32BE(20)).toBe(includeSummary ? 560 : 512);
+  }
 }
-test('指定範囲PNGと詳細分割ZIP・画素寸法・位置一覧', output);
+test('地域の出力方法3種と概観PNGの画素寸法', output);
 
 /** 超過の通知・ホバー・復帰・履歴・初回引き継ぎ無効を検証する。@param fixture 画面 @returns 完了 */
 async function siteLimitWorkflow({ page }: { page: Page }): Promise<void> {
@@ -107,3 +119,22 @@ async function siteLimitWorkflow({ page }: { page: Page }): Promise<void> {
   await expect(page.getByRole('dialog')).toHaveCount(0); await expect(page.locator('#map-info')).toContainText('16 × 16');
 }
 test('施設超過警告マーク・ホバー・上限内復帰・Undo・引き継ぎ選択不可', siteLimitWorkflow);
+
+/** ワールドの表示範囲を通常入口から出力する。@param fixture 画面 @returns 完了 */
+async function worldPNG({page}:{page:Page}):Promise<void> {
+  await page.clock.setFixedTime(new Date(2027,0,3,12));
+  await page.goto('/');
+  await page.locator('#file').setInputFiles({name:'world.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(createDocument()))});
+  const stage = page.locator('.world-stage');
+  await expect(stage).toBeVisible();
+  const size = await stage.evaluate(/** 定規を除く画素寸法を求める。@param el 表示領域 @returns 幅と高さ */ el => [el.clientWidth-32,el.clientHeight-32]);
+  await page.locator('.world-header').getByRole('button',{name:'PNG出力',exact:true}).click();
+  const dialog = page.getByRole('dialog',{name:'PNG出力'});
+  await selectChoice(dialog.locator('[name=mode]'),'現在の表示範囲');
+  const waiting = page.waitForEvent('download'); await confirm(page);
+  const download = await waiting;
+  expect(download.suggestedFilename()).toBe('2027-01-03_試験ワールド.png');
+  const bytes = await readFile((await download.path())!);
+  expect([bytes.readUInt32BE(16),bytes.readUInt32BE(20)]).toEqual(size);
+}
+test('ワールドの現在の表示範囲を画面と同じ寸法のPNGで出力',worldPNG);

@@ -55,7 +55,7 @@ async function workflow(page: Page, mode: 'map' | 'plan'): Promise<void> {
   await page.getByRole('button', { name: '選択', exact: true }).click(); expect(await pixel(page)).toEqual(original); await page.locator('#undo').click(); expect(await pixel(page)).toEqual([255, 0, 0]);
   result = await saved(page); await page.screenshot({ path: `test-results/range-appearance-${mode}.png` });
   const pending = page.waitForEvent('download'); await page.getByRole('button', { name: 'PNG出力', exact: true }).click();
-  if (mode === 'map') await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
   const png = await readFile((await (await pending).path())!); expect(png.subarray(1, 4).toString()).toBe('PNG'); expect(await page.evaluate(pngPixel, png.toString('base64'))).toEqual([255, 0, 0]);
   await page.reload(); await page.locator('#file').setInputFiles({ name: 'roundtrip.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(result)) }); await enterRegionFromWorld(page); expect(await saved(page)).toEqual(result);
   /** モードに対応する名称を返す。@param current 文書 @returns 名称一覧 */

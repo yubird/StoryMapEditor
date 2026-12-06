@@ -12,7 +12,8 @@ interface Window {
       discard(id: string, key: string): Promise<void>;
       release(id: string): Promise<void>;
     };
-    saveFile(content: string | Uint8Array, filename: string, format: 'smepkg' | 'png' | 'zip' | 'smepalette', project?: 'save' | 'save-as'): Promise<boolean>;
+    chooseExportTarget?(filename: string): Promise<{ token: string; path: string } | null>;
+    saveFile(content: string | Uint8Array, filename: string, format: 'smepkg' | 'png' | 'smepalette', project?: 'save' | 'save-as', exportToken?: string): Promise<boolean>;
     setProjectFile(file: File | null): Promise<boolean>;
     setReadOnly(value: boolean): Promise<void>;
     chooseProjectFile(): Promise<{name:string;content:string|Uint8Array;path:string}|null>;

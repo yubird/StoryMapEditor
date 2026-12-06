@@ -84,7 +84,7 @@ Shiftを押したままクリックすると候補を初期形状として名称
 
 ## PNG出力
 
-地域では「全体の概観」「指定範囲の詳細」「全体を詳細PNGに分割（ZIP）」を選べる。概観は最大4096pxで、詳細は基準セル32pxで出力し、範囲指定は最大120列×120行。分割出力は同じ寸法上限で区切った画像と位置一覧をZIPにまとめる。間取りは表示中の階をPNGに出力する。PNGには編集枠を含めず、画面上の倍率とは独立した出力寸法を使う。
+ワールド・地域・間取りの出力画面では「全体の概観」「現在の表示範囲」「選択物を中央」の3種類から選ぶ。各操作でPNGを1枚保存する。概観は一辺最大4096pxに収める。現在の表示範囲は画面の倍率を使い、選択物を中央にする場合は周辺範囲と倍率を指定する。間取りは表示中の階を出力する。編集枠は画像に含めない。
 
 主な実装：`src/app/editor.ts`、`src/desktop/main.ts`、`src/modes/floorplan/editor.ts`、`src/features/floorplan/document.ts`。
 
@@ -95,9 +95,9 @@ Shiftを押したままクリックすると候補を初期形状として名称
 | 実装 | `placementCells / drawInitialPlacement` | 3モード共通の初期形状と配置候補の描画 | [initial-placement.ts](../../../src/features/placed-assets/initial-placement.ts) |
 | テスト | Shift設置は地形・名称範囲・施設が囲む内側を初期形状にする | 囲いを構成するセルを除き、候補と保存形状を照合する | [editor.shape-brush.spec.ts](../../../tests/ST/L5/browser/editor.shape-brush.spec.ts) |
 | 実装 | `Editor / FloorplanEditor` | 地域と間取りのツール操作を処理する | [editor.ts](../../../src/app/editor.ts)、[editor.ts](../../../src/modes/floorplan/editor.ts) |
-| 実装 | `exportEditorPNG` | 地域・間取りのPNGと詳細PNGの分割ZIPを出力する | [editor-png.ts](../../../src/features/export/editor-png.ts) |
-| テスト | 指定範囲PNGと詳細分割ZIP・画素寸法・位置一覧 | 指定範囲の画像寸法と分割ZIPの画像・位置一覧を確認する | [editor.wide-region.spec.ts](../../../tests/ST/L5/browser/editor.wide-region.spec.ts) |
-| テスト | 最大サイズの詳細PNG分割範囲・端の保持・ZIP格納 | 最大寸法の地域を分割し、端の範囲とZIP格納を確認する | [model.wide-region.test.ts](../../../tests/UT/L3/model.wide-region.test.ts) |
+| 実装 | `exportEditorPNG` | 指定した範囲の地域・間取りをPNGへ出力する | [editor-png.ts](../../../src/features/export/editor-png.ts) |
+| テスト | 地域の出力方法3種と概観PNGの画素寸法 | 選べる出力方法と、範囲概要の有無によるPNGの寸法を確認する | [editor.wide-region.spec.ts](../../../tests/ST/L5/browser/editor.wide-region.spec.ts) |
+| テスト | 地域端の指定範囲PNGは原寸と120列・行の上限を守る | 地域の右下端で原寸を保ち、範囲外・上限超過を拒否する | [model.wide-region.test.ts](../../../tests/UT/L3/model.wide-region.test.ts) |
 | 実装 | `inheritPlanEntrances / movePlanEntrance` | 間取りへの出入り口の継承と境界上への移動を扱う | [entrances.ts](../../../src/features/floorplan/entrances.ts) |
 | 実装 | `detectRoom / registerRoom` | 壁・塀で閉じた範囲を調べて部屋を登録する | [rooms.ts](../../../src/features/floorplan/rooms.ts) |
 | テスト | 施設の初回引き継ぎ・壁と建具・縮小確認・保存・方位・パンくず | 施設形状の引き継ぎと間取り編集を確認する | [editor.floorplan-editing.spec.ts](../../../tests/ST/L5/browser/editor.floorplan-editing.spec.ts) |

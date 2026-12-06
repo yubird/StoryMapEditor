@@ -30,7 +30,7 @@ test('Shiftクリックで塀・壁を1区間消去・建具位置保持・途�
 
 /** PNG出力を読み取る。@param page 画面 @returns PNGバイト列 */
 async function pngBytes(page: Page): Promise<Buffer> {
-  const waiting = page.waitForEvent('download'); await page.getByRole('button', { name: 'PNG出力' }).click(); const download = await waiting; return readFile((await download.path())!);
+  const waiting = page.waitForEvent('download'); await page.getByRole('button', { name: 'PNG出力' }).click(); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click(); const download = await waiting; return readFile((await download.path())!);
 }
 
 /** 圧縮方式によらずPNGの画素を比較する。@param page 画面 @param before 前画像 @param after 後画像 @returns 画素差の数と最初の位置 */

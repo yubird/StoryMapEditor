@@ -8,8 +8,7 @@ import { MapBlocks, mapBlocks } from '../../../src/features/canvas/map-blocks.ts
 import { paintTerrain, paintStairs } from '../../../src/features/brush/stairs.ts';
 import { hasTrackCell } from '../../../src/features/track/geometry.ts';
 import { History } from '../../../src/features/history/history.ts';
-import { exportTiles, validateExportArea } from '../../../src/features/export/map-png.ts';
-import { pngArchive } from '../../../src/features/export/zip.ts';
+import { exportFrame } from '../../../src/features/export/frame.ts';
 import { key, point, rectangle } from '../../../src/utils/grid.ts';
 
 /** 最大サイズ・4分割・モード固有の上限と現保存形式を検証する。@param なし @returns なし */
@@ -85,18 +84,19 @@ function deltaHistory(): void {
 }
 test('差分履歴で未変更の間取りを共有し、変更された床材を独立復元', deltaHistory);
 
-/** 詳細分割は端を欠落させず、ZIPのヘッダ・格納サイズ・UTF8名を確認する。@param なし @returns 完了 */
-async function exportData(): Promise<void> {
-  const doc = createDocument(2048, 2048), tiles = [...exportTiles({ x: 0, y: 0, width: 2048, height: 2048 })];
-  assert.equal(tiles.length, 324); assert.deepEqual(tiles.at(-1), { x: 2040, y: 2040, width: 8, height: 8 });
-  for (const area of tiles) validateExportArea(doc, area);
-  /** 描画領域を超える指定を拒否する。@param なし @returns なし */
-  function outside(): void { validateExportArea(doc, { x: 2047, y: 0, width: 2, height: 1 }); }
-  assert.throws(outside, /外/);
-  const zip = await pngArchive([{ name: '地図.png', bytes: new Uint8Array([1, 2, 3]) }]).arrayBuffer(), view = new DataView(zip);
-  assert.equal(view.getUint32(0, true), 0x04034b50); assert.equal(view.getUint32(18, true), 3); assert.equal(view.getUint32(zip.byteLength - 22, true), 0x06054b50);
+/** 地域端の指定範囲・原寸と範囲上限を確認する。@param なし @returns なし */
+function exportData(): void {
+  const doc = createDocument(2048, 2048);
+  const area = { x: 1928, y: 1928, width: 120, height: 120 };
+  const frame = exportFrame('region', doc, { kind:'area', area });
+  assert.deepEqual(frame.area, area);
+  assert.equal(frame.width, 3840);
+  assert.equal(frame.height, 3840);
+  for (const invalid of [{ ...area, x:1929 }, { ...area, y:1929 }, { ...area, x:0, width:121 }, { ...area, y:0, height:121 }]) {
+    assert.throws(/** 範囲外または上限超過を指定する。@param なし @returns 描画条件 */ () => exportFrame('region', doc, { kind:'area', area:invalid }));
+  }
 }
-test('最大サイズの詳細PNG分割範囲・端の保持・ZIP格納', exportData);
+test('地域端の指定範囲PNGは原寸と120列・行の上限を守る', exportData);
 
 /** 初期サイズ・最小敷地・四辺余白・保存・上限拒否を確認する。@param なし @returns なし */
 function initialSizes(): void {
