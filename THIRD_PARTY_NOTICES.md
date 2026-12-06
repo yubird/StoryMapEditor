@@ -1,7 +1,10 @@
 # Third-party notices
 
-アプリ内の「ヘルプ → ライセンス」から、本体の利用条件と第三者ライセンスの全文をオフラインで参照できる。
+アプリ内の「ガイド → ライセンス」から、本体の利用条件と第三者ライセンスの全文をオフラインで参照できる。
 
+- 画面とヘルプではWeb Awesome、Font Awesome Free（SVGはCC BY 4.0）、Lit・Lit Context、Shoelace Localize、Floating UI（core・dom・utils）、composed-offset-position、Nano ID、Tailwind CSSを使用する。依存パッケージに含まれる原文はビルド時に採用版からコピーする。Font Awesomeの埋め込み帰属表示を保持し、[CC BY 4.0原文](https://creativecommons.org/licenses/by/4.0/legalcode.txt)を同梱する。
+- 圧縮処理にはHPCC Systems WebAssembly Zstd、Zstandard、fzstdを使用する。fzstdの通知は[使用版0.1.1](https://registry.npmjs.org/fzstd/-/fzstd-0.1.1.tgz)から取得。HPCCの[SDK指定](https://github.com/hpcc-systems/hpcc-js-wasm/blob/38c02500fb2c8cf1247d9eec3317cb606a3c76d2/scripts/cpp-install-emsdk.sh)に合わせ、[Emscripten 6.0.13](https://github.com/emscripten-core/emscripten/blob/6.0.13/LICENSE)と[同版のmusl通知](https://github.com/emscripten-core/emscripten/blob/6.0.13/system/lib/libc/musl/COPYRIGHT)を収録する。
+- macOS用フレームワークは[Electron 44.12.0のDEPS](https://github.com/electron/electron/blob/v44.12.0/DEPS)の指定に従い、[Mantle（Protonの通知を含む）](https://github.com/Mantle/Mantle/blob/2a8e2123a3931038179ee06105c9e6ec336b12ea/LICENSE.md)と[ReactiveObjC](https://github.com/ReactiveCocoa/ReactiveObjC/blob/74ab5baccc6f7202c8ac69a8d1e152c29dc1ea76/LICENSE.md)の原文を収録する。
 - Tabler Icons: 以下の通知および `src/assets/tabler/LICENSE`。ビルド時に本文をコピーする。
 - Electron: パッケージ時に使用するElectron配布物の `LICENSE` と `LICENSES.chromium.html` をアプリ内にも収録する。Electronと同梱依存物の通知はこの配布物を正本とする。
 - Vite: ビルド時に `node_modules/vite/LICENSE.md` を収録する。生成コードに含まれる読み込み補助処理と、同ファイルの第三者通知を含む。

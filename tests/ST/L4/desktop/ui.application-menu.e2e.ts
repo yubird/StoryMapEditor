@@ -36,7 +36,9 @@ test('表示メニューはOSに統一し隣接階透過と建物名表示を操
 /** 製品版のヘルプとライセンスをオフラインで開き、編集との独立性を確認する。@param なし @returns 完了 */
 async function nativeHelpWorkflow(): Promise<void> {
   const root = 'release/StoryMapEditor-darwin-arm64', archive = `${root}/StoryMapEditor.app/Contents/Resources/app.asar`;
-  expect(listPackage(archive, { isPack: false }).join('\n')).not.toMatch(/^\/node_modules\/(?:\.vite(?:-temp)?|@awesome\.me\/webawesome)(?:\/|$)/m);
+  const entries = listPackage(archive, { isPack: false });
+  const rootEntries = entries.filter(/** アーカイブ直下の項目を選ぶ。@param path 収録パス @returns 直下にあるか */ path => /^\/[^/]+$/.test(path));
+  expect(rootEntries.sort()).toEqual(['/THIRD_PARTY_NOTICES.md', '/dist', '/dist-desktop', '/package.json']);
   for (const [source, packed] of [['LICENSE', 'electron.txt'], ['LICENSES.chromium.html', 'LICENSES.chromium.html']]) {
     expect(extractFile(archive, `dist/help/third-party/${packed}`)).toEqual(await readFile(`${root}/${source}`));
   }
@@ -91,10 +93,24 @@ async function nativeHelpWorkflow(): Promise<void> {
     await expect(fixtureDialog).toBeHidden();
     await editor.getByRole('button', { name: '地域', exact: true }).click(); await editor.getByLabel('ワールド表示キャンバス').click({ position: { x: 104, y: 104 } }); await editor.getByRole('dialog').getByLabel('地域名').fill('地域'); await editor.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click(); await editor.getByRole('button', { name: '地域を編集', exact: true }).click(); await expect(editor.locator('#map-canvas')).toBeVisible();
     await selectChoice(editor.locator('#north'), 'right'); await expect(editor.locator('.region-modified')).toBeVisible();
-    expect((await status()).labels).toContain('ヘルプ');
+    const helpMenu = await application.evaluate(
+      /** ネイティブ検索を有効にするロールとヘルプ項目を読む。@param electron Electron API @returns ロールと項目名 */
+      ({ Menu }) => {
+        const menu = Menu.getApplicationMenu()?.items.find(
+          /** ヘルプ項目を特定する。@param item メニュー項目 @returns ヘルプか */
+          item => item.label === 'ガイド'
+        );
+        return { role: menu?.role, labels: menu?.submenu?.items.map(
+          /** 表示名を返す。@param item 子項目 @returns 表示名 */
+          item => item.label
+        ) };
+      }
+    );
+    expect(helpMenu.role).not.toBe('help');
+    expect(helpMenu.labels).toEqual(['操作ガイド', 'ライセンス']);
     const guideOpened = application.waitForEvent('window'); await application.evaluate(invokeMenu, 'help-guide'); const guide = await guideOpened;
     guide.on('request', recordRequest); await focusPage(application, guide);
-    await expect(guide.getByRole('heading', { name: '操作ガイド', exact: true })).toBeVisible();
+    await expect(guide.getByRole('heading', { name: 'StoryMapEditor - 操作ガイド', exact: true })).toBeVisible();
     expect(guide.url()).toContain('/dist/help/index.html');
     expect(await guide.evaluate(/** preloadがヘルプにないことを確認する。@param なし @returns 公開された接続の有無 */ () => 'desktop' in window)).toBe(false);
     await expect.poll(status).toMatchObject({ save: false, undo: false });
@@ -106,31 +122,139 @@ async function nativeHelpWorkflow(): Promise<void> {
       catch (error) { return error instanceof Error ? error.message : String(error); }
     });
     expect(outsideError).toContain('ERR_BLOCKED_BY_CLIENT');
-    await application.evaluate(invokeMenu, 'help-guide'); await expect(guide.getByRole('heading', { name: '操作ガイド', exact: true })).toBeVisible();
-    const contents = guide.locator('nav a'); expect(await contents.count()).toBe(16);
-    for (const link of await contents.all()) { await link.click(); await expect(guide.locator((await link.getAttribute('href'))!)).toBeInViewport(); }
+    await application.evaluate(invokeMenu, 'help-guide'); await expect(guide.getByRole('heading', { name: 'StoryMapEditor - 操作ガイド', exact: true })).toBeVisible();
     await guide.setViewportSize({ width: 640, height: 700 });
+    await expect(guide.getByRole('banner')).toHaveCSS('background-color', 'oklch(0.278 0.033 256.848)');
+    await expect(guide.getByRole('banner')).toHaveCSS('color', 'rgb(255, 255, 255)');
+    const navigation = guide.getByRole('navigation');
+    for (const width of [1100, 640]) {
+      await guide.setViewportSize({ width, height: 700 });
+      for (const trigger of await navigation.getByRole('button').all()) {
+        await trigger.click();
+        const popup = guide.locator('#' + await trigger.getAttribute('popovertarget'));
+        await expect(popup).toBeVisible();
+        await expect(popup).toHaveCSS('background-color', 'oklch(0.278 0.033 256.848)');
+        await expect(popup.getByRole('link').first()).toHaveCSS('color', 'rgb(255, 255, 255)');
+        const button = (await trigger.boundingBox())!;
+        const menu = (await popup.boundingBox())!;
+        expect(Math.abs(menu.y - (button.y + button.height))).toBeLessThanOrEqual(1);
+        const viewport = await guide.locator('html').evaluate(/** スクロールバーを除く表示幅を読む。@param html ルート要素 @returns 表示幅 */ html => html.clientWidth);
+        const expectedLeft = button.x + menu.width <= viewport ? button.x : button.x + button.width - menu.width;
+        expect(Math.abs(menu.x - expectedLeft)).toBeLessThanOrEqual(1);
+        expect(menu.x + menu.width).toBeLessThanOrEqual(viewport);
+        await trigger.press('Escape');
+        await expect(popup).toBeHidden();
+      }
+    }
+    const about = navigation.getByRole('link', { name: 'StoryMapEditorについて' });
+    await about.click();
+    await expect(guide.locator('#about')).toBeInViewport();
+    for (const [name, count] of [['モードについて', 3], ['画面の見方', 4], ['ツール別操作', 10], ['拡張パネル', 4]] as const) {
+      const button = navigation.getByRole('button', { name });
+      const menu = guide.locator('#' + await button.getAttribute('popovertarget'));
+      const links = menu.getByRole('link', { includeHidden: true });
+      await expect(links).toHaveCount(count);
+      for (const link of await links.all()) {
+        await button.click();
+        await expect(menu).toBeVisible();
+        const target = guide.locator((await link.getAttribute('href'))!);
+        await link.click();
+        await expect(menu).toBeHidden();
+        await expect(target).toBeInViewport();
+        await expect(button).toBeInViewport();
+      }
+    }
+    await expect(guide.locator('#workspace img')).toHaveCount(4);
+    await expect(guide.locator('#modes img')).toHaveCount(4);
+    await expect(guide.locator('#extensions img')).toHaveCount(4);
+    const paletteTools = await editor.locator('[data-palette-tool]').evaluateAll(
+      /** 図面別のパレットから重複しないツール名を取得する。@param buttons パレットのボタン @returns ツールID一覧 */
+      buttons => Array.from(new Set(buttons.map(
+        /** ボタンのツールIDを取得する。@param button ボタン @returns ツールID */
+        button => button.getAttribute('data-palette-tool')!
+      ))).sort()
+    );
+    const guideIcons = await guide.locator('#tools .tool-entry img').evaluateAll(
+      /** 掲載したアイコンをツールIDに対応付ける。@param images ガイドのアイコン @returns ツールID一覧 */
+      images => images.map(
+        /** 同梱画像のファイル名から拡張子を除く。@param image アイコン @returns ツールID */
+        image => image.getAttribute('src')!.split('/').pop()!.replace(/\.png$/, '')
+      ).sort()
+    );
+    expect(guideIcons).toEqual(paletteTools);
+    await guide.locator('#tools-rooms a[href="#room-copy"]').click();
+    await expect(guide.locator('#room-copy')).toBeInViewport();
+    await guide.locator('#tools-selection a[href="#room-tool"]').click();
+    await expect(guide.locator('#room-tool')).toBeInViewport();
+    const screenshots = guide.locator('#workspace img, #modes img, #extensions img, #tools img');
+    for (const picture of await screenshots.all()) {
+      await expect(picture).toBeVisible();
+      await expect(picture).toHaveJSProperty('complete', true);
+      expect(await picture.evaluate(/** 同梱画像の読み込みと表示幅を確認する。@param element ガイド内の画像 @returns 画像が表示域に収まるか */ element => {
+        const image = element as HTMLImageElement;
+        return image.naturalWidth > 0 && image.getBoundingClientRect().right <= document.documentElement.clientWidth;
+      })).toBe(true);
+    }
+    await expect(guide.locator('#scale + table')).toContainText('0.25 m');
+    await about.click();
+    await guide.screenshot({ path: 'test-results/desktop-guide.png' });
     expect(await guide.evaluate(/** 横方向のはみ出しを確認する。@param なし @returns はみ出しているか */ () => document.documentElement.scrollWidth > innerWidth)).toBe(false);
     await guideWindow.evaluate(/** ヘルプを最小化する。@param target 対象 @returns なし */ (target) => target.minimize());
     await focusPage(application, editor); await application.evaluate(invokeMenu, 'help-guide'); await expect.poll(windowCount).toBe(2);
     await expect.poll(/** 再選択で既存ヘルプが復元されるか調べる。@param なし @returns 復元とフォーカス */ async () => guideWindow.evaluate(/** OS状態を読む。@param target 対象 @returns 前面に復元済みか */ (target) => !target.isMinimized() && target.isFocused())).toBe(true);
     const licenseOpened = application.waitForEvent('window'); await application.evaluate(invokeMenu, 'help-licenses'); const licenses = await licenseOpened;
     licenses.on('request', recordRequest); await focusPage(application, licenses);
-    await expect(licenses.getByRole('heading', { name: 'ライセンス', exact: true })).toBeVisible();
+    await expect(licenses.getByRole('heading', { name: 'StoryMapEditor - ライセンス', exact: true })).toBeVisible();
+    await expect(licenses.getByRole('banner')).toHaveCSS('background-color', 'oklch(0.278 0.033 256.848)');
+    await expect(licenses.getByRole('banner')).toHaveCSS('color', 'rgb(255, 255, 255)');
+    await expect(licenses.getByRole('navigation').getByRole('link')).toHaveText(['利用条件', '商用利用と成果物', '本体の再配布', '第三者ライセンス']);
     await expect(licenses.locator('#application')).toContainText('非商用・商用');
     await expect(licenses.locator('#commercial')).toContainText('公開・配布・販売できます');
+    await expect(licenses.locator('#application')).toContainText('作者はyubird');
+    await expect(licenses.locator('#application')).toContainText('https://github.com/yubird/StoryMapEditor');
+    await expect(licenses.locator('#application')).toContainText('継続的な更新をお約束していません');
+    const commercial = licenses.locator('#commercial');
+    await expect(commercial).toContainText('利用者の成果物に権利を主張しません');
+    await expect(commercial).toContainText('作者への連絡や利用報告は不要');
+    await expect(commercial).toContainText('作品に画像を掲載する場合、StoryMapEditorの使用表記は不要');
+    await expect(commercial).toContainText('配布・販売する場合は、StoryMapEditorで作成したことを明記');
+    await expect(commercial).toContainText('バージョンの併記を推奨');
     await expect(licenses.locator('#responsibility')).toContainText('利用者の責任');
     await expect(licenses.locator('#responsibility')).toContainText('法令上免責できない責任には適用しません');
     await expect(licenses.locator('#redistribution')).toContainText('本体の再配布を禁止');
-    for (const [path, text] of [['tabler.txt', 'Paweł Kuna'], ['webawesome.txt', 'Fonticons'], ['electron.txt', 'Electron contributors'], ['vite.txt', 'MIT License']]) {
-      await licenses.locator(`a[href="./third-party/${path}"]`).click(); await expect(licenses.locator('body')).toContainText(text);
-      await application.evaluate(invokeMenu, 'help-licenses'); await expect(licenses.getByRole('heading', { name: 'ライセンス', exact: true })).toBeVisible();
+    await licenses.getByRole('navigation').getByRole('link', { name: '第三者ライセンス' }).click();
+    const listingUrl = licenses.url();
+    const notices = [
+      ['tailwindcss.txt', 'Tailwind Labs'], ['tabler.txt', 'Paweł Kuna'], ['webawesome.txt', 'Fonticons'],
+      ['lit.txt', 'BSD 3-Clause License'], ['lit-html.txt', 'BSD 3-Clause License'],
+      ['shoelace-localize.txt', 'A Beautiful Site'], ['electron.txt', 'Electron contributors'],
+      ['LICENSES.chromium.html', 'Chromium software'], ['wasm-zstd.txt', 'Apache License'],
+      ['floating-ui.txt', 'Floating UI contributors'], ['composed-offset-position.txt', 'composed-offset-position contributors'],
+      ['nanoid.txt', 'Andrey Sitnik'], ['lit-context.txt', '2021 Google LLC'], ['cc-by-4.0.txt', 'Attribution 4.0 International'],
+      ['mantle.txt', 'Bitswift'], ['reactiveobjc.txt', '2012 - 2016, GitHub'], ['fzstd.txt', 'Arjun Barrett'],
+      ['emscripten.txt', 'Emscripten authors'], ['musl.txt', 'Rich Felker'],
+      ['zstd.txt', 'Zstandard'], ['vite.txt', 'MIT License'],
+    ];
+    await expect(licenses.locator('#third-party iframe')).toHaveCount(notices.length);
+    const sourceInfo = licenses.locator('details').filter({ hasText: 'FFmpegのソースコード情報' });
+    await sourceInfo.locator('summary').click();
+    await expect(sourceInfo.locator('code').last()).toBeVisible();
+    await expect(sourceInfo).toContainText('v44.12.0/patches/ffmpeg');
+    await sourceInfo.locator('summary').click();
+    for (const [file, text] of notices) {
+      const frame = licenses.locator(`iframe[src="./third-party/${file}"]`);
+      const block = licenses.locator('details').filter({ has: frame });
+      const toggle = block.locator('summary');
+      await expect(frame).toBeHidden();
+      await toggle.click();
+      await expect(frame).toBeVisible();
+      await expect(frame.contentFrame().locator('body')).toContainText(text);
+      await expect(licenses).toHaveURL(listingUrl);
+      await toggle.press('Enter');
+      await expect(frame).toBeHidden();
+      await expect(toggle).toBeFocused();
+      await expect(licenses).toHaveURL(listingUrl);
     }
-    await licenses.getByRole('link', { name: '収録ライセンス全文を読む', exact: true }).click();
-    await expect(licenses.getByRole('heading', { name: '同梱ソフトウェアのライセンス', exact: true })).toBeVisible();
-    await expect(licenses.frameLocator('iframe').locator('body')).toContainText('Chromium software');
-    await licenses.getByRole('link', { name: '← ライセンスに戻る', exact: true }).click();
-    await expect(licenses.getByRole('heading', { name: '第三者ライセンス', exact: true })).toBeInViewport();
     await licenses.screenshot({ path: 'test-results/desktop-licenses.png', fullPage: true });
     expect(networkRequests).toEqual([]);
     await guide.close(); await licenses.close(); await focusPage(application, editor);
@@ -184,7 +308,7 @@ async function nativeWindowListWorkflow(): Promise<void> {
     await viewers[1].close(); await expect.poll(labels).toEqual(['別名', '同名（閲覧）']);
     expect(await target.evaluate(/** OSタイトルを取得する。@param window ウィンドウ @returns タイトル */ (window) => window.getTitle())).toBe('StoryMapEditor - 同名 (閲覧)');
     const opened = application.waitForEvent('window'); await application.evaluate(invokeMenu, 'help-guide'); const guide = await opened;
-    await expect(guide.getByRole('heading', { name: '操作ガイド', exact: true })).toBeVisible(); await expect.poll(labels).toEqual(['別名', '同名（閲覧）']);
+    await expect(guide.getByRole('heading', { name: 'StoryMapEditor - 操作ガイド', exact: true })).toBeVisible(); await expect.poll(labels).toEqual(['別名', '同名（閲覧）']);
     await application.evaluate(invokeMenu, (await application.evaluate(documentWindowMenu))[0].id); await expect(editor.locator('.world-name')).toContainText('別名');
     await expect(editor.getByRole('button', { name: 'マップを再読み込み', exact: true })).toBeHidden();
   } finally { await application.evaluate(quitApp); await application.close(); }

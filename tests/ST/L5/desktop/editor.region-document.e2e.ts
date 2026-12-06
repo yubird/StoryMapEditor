@@ -168,7 +168,7 @@ async function nativeWorkflow(): Promise<void> {
   const nativeProcess = application.process();
   try {
     const page = await application.firstWindow(); await expect(page.locator('.brand')).toHaveCount(0); const initialMenus = await application.evaluate(menuStatus); expect(initialMenus.labels).toContain('ファイル'); expect(initialMenus.labels).toContain('編集'); expect(initialMenus.save).toBe(false);
-    expect(initialMenus.labels).toEqual(['StoryMapEditor', 'ファイル', '編集', 'ウィンドウ', '表示', 'ヘルプ']);
+    expect(initialMenus.labels).toEqual(['StoryMapEditor', 'ファイル', '編集', 'ウィンドウ', '表示', 'ガイド']);
     expect(initialMenus.about).toBe('StoryMapEditorについて');
     expect(initialMenus.roleLabels).toMatchObject({ quit: 'StoryMapEditorを終了', cut: 'カット', minimize: '最小化', front: 'すべてを手前に移動' });
     expect((await application.evaluate(viewerMenu)).cut).toBe(false);

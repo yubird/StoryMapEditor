@@ -2,7 +2,7 @@
 
 ## 実行環境とメニュー
 
-macOSアプリ `StoryMapEditor.app` を利用対象とする。OSの「ファイル」「編集」「ウィンドウ」「表示」「ヘルプ」メニューを使う。ファイル操作・Undo／Redoは最上段のコマンドバーからも実行できる。ワールド・地域・間取りの共通アイコンにマウスを合わせると、無効な状態でも操作名と、割り当てがある場合はショートカットを表示する。アプリ内に「表示」メニューは置かない。「表示」には「隣接階層の壁を透過表示」「建物名を表示」がある。開発者ツールのメニュー項目は設けず、全画面表示は無効にする。右下の常設「操作メモ」は廃止している。
+macOSアプリ `StoryMapEditor.app` を利用対象とする。OSの「ファイル」「編集」「ウィンドウ」「表示」「ガイド」メニューを使う。ファイル操作・Undo／Redoは最上段のコマンドバーからも実行できる。ワールド・地域・間取りの共通アイコンにマウスを合わせると、無効な状態でも操作名と、割り当てがある場合はショートカットを表示する。アプリ内に「表示」メニューは置かない。「表示」には「隣接階層の壁を透過表示」「建物名を表示」がある。開発者ツールのメニュー項目は設けず、全画面表示は無効にする。右下の常設「操作メモ」は廃止している。
 
 ネイティブメニューの固定項目は日本語で表示する。OS標準の項目も「StoryMapEditorについて」「StoryMapEditorを終了」「カット」「最小化」「すべてを手前に移動」と明示する。Command+Wは作品を開いている場合「作品を閉じる」、未読込時は「ウィンドウを閉じる」として扱う。アプリ名やPNGなどの表記はそのままとする。
 
@@ -22,11 +22,13 @@ Aboutでは出力パッケージのアプリ番号を `app.getVersion()` で取�
 
 ### ヘルプとライセンス
 
-「ヘルプ → 操作ガイド」と「ヘルプ → ライセンス」で、それぞれ独立した閲覧ウィンドウを開く。同じ項目を再選択すると既存ウィンドウを前面に出し、最小化している場合は復元する。ライセンス全文など別ページへ移動していた場合は元のページへ戻す。閉じても編集中の文書に影響しない。ヘルプにフォーカス中はマップのファイル操作・編集・表示操作を無効にし、編集・閲覧ウィンドウへ戻ると対象画面の操作状態を復元する。
+「ガイド → 操作ガイド」と「ガイド → ライセンス」で、それぞれ独立した閲覧ウィンドウを開く。同じ項目を再選択すると既存ウィンドウを前面に出し、最小化している場合は復元する。閉じても編集中の文書に影響しない。ヘルプにフォーカス中はマップのファイル操作・編集・表示操作を無効にし、編集・閲覧ウィンドウへ戻ると対象画面の操作状態を復元する。
 
-操作ガイドは目次、想定用途、大まかな使い方、画面の見方、ツール系統別の項目、保存・PNG出力、閲覧専用の説明を持つ。詳細な操作説明は準備中。ライセンス画面には本体の利用条件と第三者ソフトウェアの通知を掲載する。本文は[ライセンスHTML](../../../src/assets/help/licenses.html)を参照する。
+両ページはライトモードで表示し、上部に白文字・灰色（gray-800）のメニューバーを固定する。操作ガイドにはアプリの概要、モードと縮尺、画面の見方、ツール別操作、拡張パネルの説明を掲載する。子メニューは親ボタンの下に開き、選択した節へ移動する。実際の内容・アイコン・画面例は[操作ガイド](../../../src/assets/help/index.html)を参照する。
 
-元HTML・CSSは `src/assets/help/` で管理し、ビルド時に `dist/help/` へコピーする。元HTMLはVS Codeのプレビューやブラウザで直接確認できる。Tabler IconsとViteのライセンス本文はビルド時に元ファイルからコピーし、Electronおよび同梱依存物のライセンス全文はパッケージ時に使用するElectron配布物からコピーする。すべて `.app` 内に収録し、ネットワークなしで表示できる。第三者ライセンスの各リンクは出力したアプリで確認する。
+[ライセンスページ](../../../src/assets/help/licenses.html)に利用条件、商用利用と成果物、本体の再配布、第三者ライセンスを掲載する。画像・出版物への使用表記と利用報告は不要とし、作品ファイルの配布・販売ではアプリ名の表記を求め、作成版の併記を推奨する。各ライセンスの原文は項目内で展開して読める。同梱する通知と出典は[第三者通知](../../../THIRD_PARTY_NOTICES.md)で管理する。
+
+`src/assets/help/` のHTML・画像・ナビゲーションをビルド時に配置し、Tailwind CSSで表示用CSSを生成する。依存パッケージの通知を採用版から、Electronとその同梱ソフトウェアの通知をパッケージ作成時に使用するElectron配布物から取り込む。アプリ用アーカイブの直下には `dist/`、`dist-desktop/`、`package.json`、`THIRD_PARTY_NOTICES.md` を収録する。
 
 macOSパッケージに含めるElectronの言語データは日本語と英語（地域・派生形式を含む）に限定する。
 
@@ -68,6 +70,11 @@ macOSパッケージに含めるElectronの言語データは日本語と英語�
 | 実装 | showAboutPanel | 実行時のアプリ番号・対応形式を表示する | [about.ts](../../../src/desktop/about.ts) |
 | 実装 | `ExtensionPanels` | 拡張パネルの開閉・切り替えと未確定編集の確認を管理する | [extension-panels.ts](../../../src/app/extension-panels.ts) |
 | 実装 | `mountEditorShell` | 編集画面のヘッダー、ツール、キャンバスとダイアログを組み立てる | [editor-shell.ts](../../../src/app/editor-shell.ts) |
+| 実装 | `installMenu` | 「ガイド」に操作ガイド・ライセンスを配置する | [main.ts](../../../src/desktop/main.ts) |
+| 実装 | `closeSelectedMenu` | 子項目を選択した後に目次を閉じる | [navigation.js](../../../src/assets/help/navigation.js) |
+| 実装 | `buildHelp` | 同梱ページ、画面例、採用版の通知をビルド先に配置する | [build-help.mjs](../../../scripts/build-help.mjs) |
+| 実装 | `readRuntimeNotices / includeRuntimeNotices` | Electron配布物から通知を取り込み、アプリに同梱する | [package.mjs](../../../scripts/package.mjs) |
+| テスト | StoryMapEditor.appの起動とネイティブ保存 | 起動時のメニュー順とネイティブ保存を確認する | [editor.region-document.e2e.ts](../../../tests/ST/L5/desktop/editor.region-document.e2e.ts) |
 | 実装 | openHelpPage | アプリ同梱の操作ガイドとライセンスを表示する | [help.ts](../../../src/desktop/help.ts) |
 | 実装 | `ToolTooltip` | ツールの操作名・補足をホバーやフォーカスで表示する | [tool-tooltip.ts](../../../src/components/tool-tooltip.ts) |
 | 実装 | `getToolAvailability` | 各画面でツールの表示と操作の可否を判定する | [tool-groups.ts](../../../src/components/tool-groups.ts) |
@@ -79,7 +86,7 @@ macOSパッケージに含めるElectronの言語データは日本語と英語�
 | 実装 | `applyCommandState` | 編集・閲覧モードと処理中の状態に合わせてOSメニューを切り替える | [main.ts](../../../src/desktop/main.ts) |
 | テスト | Aboutのアプリ番号と対応データフォーマットは配布物・保存処理に一致する | About・配布物の番号と対応保存形式の一致を確認する | [ui.application-menu.e2e.ts](../../../tests/ST/L4/desktop/ui.application-menu.e2e.ts) |
 | テスト | 左上のファイル編集アイコン・吹き出し・共通ショートカット・パンくず改名 | 共通メニュー操作と画面コマンドを確認する | [ui.application-menu.spec.ts](../../../tests/ST/L4/browser/ui.application-menu.spec.ts) |
-| テスト | 製品版のヘルプ・ライセンス表示と同梱通知・編集復帰 | 同梱ヘルプの表示と、文書へ戻った際の編集メニュー復帰を確認する | [ui.application-menu.e2e.ts](../../../tests/ST/L4/desktop/ui.application-menu.e2e.ts) |
+| テスト | 製品版のヘルプ・ライセンス表示と同梱通知・編集復帰 | 子メニューの配置と移動、ツール画像、同梱通知の展開、編集メニューの復帰を確認する | [ui.application-menu.e2e.ts](../../../tests/ST/L4/desktop/ui.application-menu.e2e.ts) |
 | テスト | 配布物の言語データは日本語と英語に限定される | パッケージに日本語と英語の言語データだけが含まれることを確認する | [ui.application-menu.e2e.ts](../../../tests/ST/L4/desktop/ui.application-menu.e2e.ts) |
 | テスト | 表示メニューはOSに統一し隣接階透過と建物名表示を操作できる | ネイティブメニューで階層透過と建物名の表示を切り替えられることを確認する | [ui.application-menu.e2e.ts](../../../tests/ST/L4/desktop/ui.application-menu.e2e.ts) |
 | テスト | ツール吹き出しの全対象即時表示・SVGホバー・フェード・フォーカス・スクロール | アイコンのホバー・フォーカス・スクロールによる吹き出しの表示と解除を確認する | [ui.application-menu.spec.ts](../../../tests/ST/L4/browser/ui.application-menu.spec.ts) |

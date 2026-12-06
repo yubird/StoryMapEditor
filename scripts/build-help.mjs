@@ -7,8 +7,13 @@ export async function buildHelp() {
   await cp(new URL('../src/assets/help/', import.meta.url), destination, { recursive: true });
   const notices = new URL('third-party/', destination);
   await mkdir(notices, { recursive: true });
+  await cp(new URL('../node_modules/tailwindcss/LICENSE', import.meta.url), new URL('tailwindcss.txt', notices));
   await cp(new URL('../src/assets/tabler/LICENSE', import.meta.url), new URL('tabler.txt', notices));
   await cp(new URL('../node_modules/@awesome.me/webawesome/LICENSE.md', import.meta.url), new URL('webawesome.txt', notices));
+  await cp(new URL('../node_modules/@lit/context/LICENSE', import.meta.url), new URL('lit-context.txt', notices));
+  await cp(new URL('../node_modules/@floating-ui/core/LICENSE', import.meta.url), new URL('floating-ui.txt', notices));
+  await cp(new URL('../node_modules/composed-offset-position/LICENSE.md', import.meta.url), new URL('composed-offset-position.txt', notices));
+  await cp(new URL('../node_modules/@awesome.me/webawesome/node_modules/nanoid/LICENSE', import.meta.url), new URL('nanoid.txt', notices));
   await cp(new URL('../node_modules/lit/LICENSE', import.meta.url), new URL('lit.txt', notices));
   await cp(new URL('../node_modules/lit-html/LICENSE', import.meta.url), new URL('lit-html.txt', notices));
   await cp(new URL('../node_modules/@shoelace-style/localize/LICENSE.md', import.meta.url), new URL('shoelace-localize.txt', notices));
