@@ -42,7 +42,8 @@ export function renderWorldViewport(view: WorldViewport): void {
   view.canvas.style.width = `${width}px`; view.canvas.style.height = `${height}px`; view.canvas.width = Math.ceil(width * ratio); view.canvas.height = Math.ceil(height * ratio);
   const ctx = view.ctx, x = CANVAS_METRICS.rulerPx + VIEW_MARGIN - view.stage.scrollLeft, y = CANVAS_METRICS.rulerPx + VIEW_MARGIN - view.stage.scrollTop;
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0); ctx.fillStyle = '#202328'; ctx.fillRect(0, 0, width, height);
-  ctx.save(); ctx.beginPath(); ctx.rect(32, 32, width - 32, height - 32); ctx.clip(); drawDocument(ctx, doc, view.scale, x, y, true, undefined, view.brush.shapeId);
+  const ruler = CANVAS_METRICS.rulerPx;
+  ctx.save(); ctx.beginPath(); ctx.rect(ruler, ruler, width - ruler, height - ruler); ctx.clip(); drawDocument(ctx, doc, view.scale, x, y, true, undefined, view.brush.shapeId);
   const label = doc.labels.find(/** 選択した範囲を描く。@param item 名称範囲 @returns 対象か */ item => item.id === view.selectedLabel); if (label) { outline(ctx, label.cells, view.scale, x, y, '#26734c'); drawNameAnchor(ctx, label.cells, view.scale, x, y, view.readOnly); }
   if (view.nameCells.size) outline(ctx, [...view.nameCells], view.scale, x, y, '#26734c');
   if (view.gesture && view.tool === 'name') { const a = view.gesture.start, b = view.gesture.last; ctx.strokeStyle = '#26734c'; ctx.lineWidth = 2; ctx.strokeRect(x + Math.min(a.x, b.x) * view.scale, y + Math.min(a.y, b.y) * view.scale, (Math.abs(a.x - b.x) + 1) * view.scale, (Math.abs(a.y - b.y) + 1) * view.scale); }
@@ -57,6 +58,10 @@ export function renderWorldViewport(view: WorldViewport): void {
 /** 検証中・失敗の地域ポイントに状態を表示する。@param view ワールドの表示状態 @param ox 横原点 @param oy 縦原点 @param width 表示幅 @param height 表示高さ @returns なし */
 function renderRegionValidation(view: WorldViewport, ox: number, oy: number, width: number, height: number): void {
   const layer = view.root.querySelector<HTMLElement>('.world-region-validation-layer')!, remaining = new Map<string, HTMLElement>();
+  const ruler = CANVAS_METRICS.rulerPx;
+  layer.style.left = layer.style.top = `${ruler}px`;
+  layer.style.width = `${Math.max(0, width - ruler)}px`;
+  layer.style.height = `${Math.max(0, height - ruler)}px`;
   for (const marker of layer.querySelectorAll<HTMLElement>('.world-region-validation')) remaining.set(marker.dataset.regionId!, marker);
   for (const region of view.state.regions) {
     const state = view.regionValidation.get(region.id); if (!state || state.status === 'ready') continue;
@@ -64,7 +69,7 @@ function renderRegionValidation(view: WorldViewport, ox: number, oy: number, wid
     if (!marker) { marker = document.createElement('span'); marker.className = 'world-region-validation'; marker.dataset.regionId = region.id; marker.setAttribute('role', 'img'); layer.append(marker); }
     if (marker.dataset.state !== state.status) { marker.className = `world-region-validation ${state.status}`; marker.dataset.state = state.status; marker.textContent = state.status === 'error' ? '⚠️' : ''; }
     const x = ox + (region.position.X + .5) * view.scale, y = oy + (region.position.Y + .5) * view.scale;
-    marker.style.left = `${x}px`; marker.style.top = `${y}px`; marker.style.visibility = x < 32 || y < 32 || x > width || y > height ? 'hidden' : 'visible';
+    marker.style.left = `${x - ruler}px`; marker.style.top = `${y - ruler}px`;
     marker.setAttribute('aria-label', `${region.name ?? view.regionSummaries.get(region.id)?.name ?? '地域'}: ${state.status === 'checking' ? '検証中' : `検証失敗：${state.error ?? '不明なエラー'}`}`);
   }
   for (const marker of remaining.values()) marker.remove();

@@ -193,6 +193,7 @@ async function centeredRoomPNG({ page }: { page: Page }): Promise<void> {
     await selectChoice(dialog.locator('select[name=mode]'),'選択物を中央');
     const summary = dialog.getByRole('switch', {name:'描画範囲の概要を含める'});
     await expect(summary).not.toBeChecked();
+    await setSwitch(dialog.getByRole('switch', {name:'コンパスを表示する'}), size === '近傍');
     const includeSummary = size === '周辺';
     await setSwitch(summary,includeSummary);
     await selectChoice(dialog.locator('select[name=size]'),size);

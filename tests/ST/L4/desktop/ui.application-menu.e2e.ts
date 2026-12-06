@@ -149,7 +149,7 @@ async function nativeHelpWorkflow(): Promise<void> {
     const about = navigation.getByRole('link', { name: 'StoryMapEditorについて' });
     await about.click();
     await expect(guide.locator('#about')).toBeInViewport();
-    for (const [name, count] of [['モードについて', 3], ['画面の見方', 4], ['ツール別操作', 10], ['拡張パネル', 4]] as const) {
+    for (const [name, count] of [['モードについて', 3], ['画面の見方', 5], ['ツール別操作', 10], ['拡張パネル', 4]] as const) {
       const button = navigation.getByRole('button', { name });
       const menu = guide.locator('#' + await button.getAttribute('popovertarget'));
       const links = menu.getByRole('link', { includeHidden: true });
@@ -164,6 +164,7 @@ async function nativeHelpWorkflow(): Promise<void> {
         await expect(button).toBeInViewport();
       }
     }
+    await expect(guide.getByRole('table', { name: 'PNG出力' }).getByRole('rowheader')).toHaveText(['全体の概観', '現在の表示範囲', '選択物を中央']);
     await expect(guide.locator('#workspace img')).toHaveCount(4);
     await expect(guide.locator('#modes img')).toHaveCount(4);
     await expect(guide.locator('#extensions img')).toHaveCount(4);
@@ -223,6 +224,7 @@ async function nativeHelpWorkflow(): Promise<void> {
     await expect(licenses.locator('#responsibility')).toContainText('法令上免責できない責任には適用しません');
     await expect(licenses.locator('#redistribution')).toContainText('本体の再配布を禁止');
     await licenses.getByRole('navigation').getByRole('link', { name: '第三者ライセンス' }).click();
+    await expect(licenses.locator('#third-party article').filter({hasText:'North Pointer'})).toContainText('Ebraminio作、パブリックドメイン');
     const listingUrl = licenses.url();
     const notices = [
       ['tailwindcss.txt', 'Tailwind Labs'], ['tabler.txt', 'Paweł Kuna'], ['webawesome.txt', 'Fonticons'],

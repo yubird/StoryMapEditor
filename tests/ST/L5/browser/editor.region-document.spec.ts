@@ -64,6 +64,7 @@ async function orientationWorkflow({ page }: { page: Page }): Promise<void> {
   await enterRegionFromWorld(page); await expect(north).toHaveValue('right'); expect(await saved(page)).toEqual(doc);
   await page.screenshot({ path: 'test-results/orientation.png' });
   const waiting = page.waitForEvent('download'); await page.getByRole('button', { name: 'PNG出力' }).click();
+  await setSwitch(page.getByRole('switch', { name:'コンパスを表示する' }), true);
   await setSwitch(page.getByRole('switch', { name:'描画範囲の概要を含める' }), true);
   await confirm(page); const download = await waiting;
   const png = await readFile((await download.path())!); expect(png.readUInt32BE(16)).toBe(4048); expect(png.readUInt32BE(20)).toBe(4096);

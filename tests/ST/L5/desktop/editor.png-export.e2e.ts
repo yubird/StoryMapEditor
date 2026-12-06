@@ -27,6 +27,13 @@ async function exportPNG():Promise<void> {
   try {
     const page = await app.firstWindow();
     await page.locator('#file').setInputFiles(OKAYAMA_FIXTURE);
+    await page.locator('.world-header').getByRole('button',{name:'PNG出力',exact:true}).click();
+    const worldDialog = page.getByRole('dialog',{name:'PNG出力'});
+    const summary = worldDialog.getByRole('switch',{name:'描画範囲の概要を含める'});
+    await expect(summary).toBeVisible();
+    await expect(summary).not.toBeChecked();
+    await page.keyboard.press('Escape');
+    await expect(worldDialog).toBeHidden();
     await enterRegionFromWorld(page);
     await app.evaluate(mockPicker,path);
     await page.getByRole('button',{name:'PNG出力',exact:true}).click();
@@ -44,6 +51,8 @@ async function exportPNG():Promise<void> {
     const box = await field.boundingBox(), button = await choose.boundingBox();
     expect(box!.x + box!.width).toBeLessThan(button!.x);
     expect(Math.abs((box!.y + box!.height/2) - (button!.y + button!.height/2))).toBeLessThan(5);
+    await dialog.getByRole('switch',{name:'コンパスを表示する'}).press('Space');
+    await dialog.getByRole('switch',{name:'描画範囲の概要を含める'}).press('Space');
     await expect(save).toBeEnabled();
     await save.click();
     await expect.poll(/** 出力ファイルの先頭を読む。@param なし @returns PNG識別子 */ async () => {

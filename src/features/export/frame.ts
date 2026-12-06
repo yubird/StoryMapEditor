@@ -2,6 +2,9 @@ import type { Bounds, Cell, CellKey, GridPoint } from '../../models/map.ts';
 import { bounds, position } from '../../utils/grid.ts';
 import { CANVAS_METRICS, canvasOrigin } from '../canvas/metrics.ts';
 
+import { drawExportCompass } from './compass.ts';
+import { drawExportFooter, type ExportSummary } from './footer.ts';
+
 export type ExportMode = 'world' | 'region' | 'floorplan';
 const REGION_DETAIL_MAX_CELLS = 120;
 export const CENTER_SIZES = {
@@ -9,7 +12,7 @@ export const CENTER_SIZES = {
   region: { 近傍: 12, 周辺: 24, 広域: 48 },
   floorplan: { 近傍: 12, 周辺: 24, 広域: 36 },
 } as const;
-export interface ExportFrame { area: Bounds; scale: number; width: number; height: number; footer: number }
+export interface ExportFrame { area: Bounds; scale: number; width: number; height: number; footer: number; compass: boolean }
 export interface ExportView { area: Bounds; scale: number; center?: Cell }
 export type FrameRequest = { kind: 'whole' } | { kind: 'area'; area: Bounds } | { kind: 'view'; view: ExportView } | { kind: 'center'; center: Cell; size: keyof typeof CENTER_SIZES.world; zoom: number };
 
@@ -25,10 +28,10 @@ export function shapeCenter(item: { cells: CellKey[]; origin?: GridPoint }, divi
   return { x: (p.x+b.x+b.width/2)/division, y: (p.y+b.y+b.height/2)/division };
 }
 
-/** 出力要求を描画矩形・倍率・画像寸法へ解決する。@param mode 編集モード @param doc 地図寸法 @param request 範囲の指定 @param includeSummary 描画範囲の概要を付けるか @returns 描画条件 */
-export function exportFrame(mode: ExportMode, doc: { cols: number; rows: number }, request: FrameRequest, includeSummary = false): ExportFrame {
+/** 出力要求を描画矩形・倍率・画像寸法へ解決する。@param mode 編集モード @param doc 地図寸法 @param request 範囲の指定 @param options フッターとコンパスの出力設定 @returns 描画条件 */
+export function exportFrame(mode: ExportMode, doc: { cols: number; rows: number }, request: FrameRequest, options: { includeSummary?: boolean; includeCompass?: boolean } = {}): ExportFrame {
   const base = mode === 'world' ? 16 : CANVAS_METRICS.baseCellPx;
-  const footer = includeSummary && mode !== 'world' ? CANVAS_METRICS.export.footerPx : 0, max = CANVAS_METRICS.export.maxImagePx;
+  const footer = options.includeSummary ? CANVAS_METRICS.export.footerPx : 0, max = CANVAS_METRICS.export.maxImagePx;
   let area = { x: 0, y: 0, width: doc.cols, height: doc.rows }, scale: number = base;
   switch (request.kind) {
     case 'whole': scale = Math.min(base, max/doc.cols, (max-footer)/doc.rows); break;
@@ -47,11 +50,11 @@ export function exportFrame(mode: ExportMode, doc: { cols: number; rows: number 
   }
   const width = Math.round(area.width*scale), height = Math.round(area.height*scale);
   if (![...Object.values(area),scale,width,height].every(Number.isFinite) || scale <= 0 || width < 1 || height < 1 || width > max || height+footer > max) throw new Error('出力寸法が範囲外です。範囲または倍率を確認してください。');
-  return { area, scale, width, height, footer };
+  return { area, scale, width, height, footer, compass: options.includeCompass ?? false };
 }
 
-/** 指定矩形をクリップしてPNGへ変換する。@param frame 描画条件 @param draw 図面描画 @param footer 余白描画 @returns PNG */
-export async function renderPNG(frame: ExportFrame, draw: (ctx: CanvasRenderingContext2D, scale: number, ox: number, oy: number) => void, footer?: (ctx: CanvasRenderingContext2D, height: number) => void): Promise<Blob> {
+/** 指定矩形をクリップしてPNGへ変換する。@param frame 描画条件 @param draw 図面描画 @param summary フッターの概要 @returns PNG */
+export async function renderPNG(frame: ExportFrame, draw: (ctx: CanvasRenderingContext2D, scale: number, ox: number, oy: number) => void, summary: ExportSummary): Promise<Blob> {
   const canvas = document.createElement('canvas');
   canvas.width = frame.width; canvas.height = frame.height + frame.footer;
   try {
@@ -60,10 +63,8 @@ export async function renderPNG(frame: ExportFrame, draw: (ctx: CanvasRenderingC
     ctx.save(); ctx.beginPath(); ctx.rect(0, 0, frame.width, frame.height); ctx.clip();
     draw(ctx, frame.scale, -frame.area.x*frame.scale, -frame.area.y*frame.scale);
     ctx.restore();
-    if (frame.footer) {
-      ctx.fillStyle = '#fffef9'; ctx.fillRect(0, frame.height, frame.width, frame.footer);
-      footer?.(ctx, frame.height);
-    }
+    if (frame.compass) await drawExportCompass(ctx, frame.width, frame.height, summary.north);
+    if (frame.footer) await drawExportFooter(ctx, frame, summary);
     const blob = await new Promise<Blob | null>(/** PNGを受け取る。@param resolve 完了通知 @returns なし */ resolve => canvas.toBlob(resolve, 'image/png'));
     if (!blob) throw new Error('PNGを生成できません。');
     return blob;

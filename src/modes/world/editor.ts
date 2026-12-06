@@ -888,7 +888,7 @@ export class WorldEditor {
       drawDocument(ctx,state.drawing,scale,ox,oy,true);
       drawLandmarks(ctx,state.landmarks,state.palette,scale,ox,oy,null);
       drawRegionPoints(ctx,state.regions,this.regionSummaries,scale,ox,oy,null);
-    });
+    }, { north: state.info.north, cell: { size: state.info.cellKilometers, unit: 'km' } });
     if (await options.save(blob)) this.notify('PNGを書き出しました。');
   }
   /** 履歴から建具プリセットのパネルを開く。@param なし @returns 表示完了 */

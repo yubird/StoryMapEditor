@@ -18,7 +18,7 @@ input, select { border: 1px solid; border-radius: 5px; padding: 7px; min-width: 
 .world-main { min-height: 0; display: grid; grid-template-columns: 142px minmax(0, 1fr) 215px; }
 .world-stage { overflow: auto; position: relative; }
 .world-extent { position: relative; }
-.world-region-validation-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.world-region-validation-layer { position: absolute; pointer-events: none; overflow: clip; }
 .world-region-validation { position: absolute; transform: translate(-50%, -50%); width: 16px; height: 16px; display: grid; place-items: center; font-size: 18px; line-height: 1; }
 .world-region-validation.checking::before { content: ""; box-sizing: border-box; width: 16px; height: 16px; border: 2px solid #fff; border-top-color: #285e9a; border-right-color: #285e9a; border-radius: 50%; animation: plan-validation-spin .9s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .world-region-validation.checking::before { animation: none; } }

@@ -15,7 +15,8 @@ export async function exportOptions(dialog: InputDialog, mode: ExportMode, doc: 
   const fields: Field[] = [{ id: 'mode', label: '出力方法', type: 'select', value: whole, options: modes, disabledOptions: view.center ? [] : [centered] }];
   fields.push({ id:'size', label:'周辺範囲', type:'select', options:Object.keys(CENTER_SIZES[mode]), value:'近傍', showWhen:{id:'mode',value:centered} },
     { id:'zoom', label:'倍率（%）', type:'number', min:1, max:300, value:'100', showWhen:{id:'mode',value:centered} });
-  if (mode !== 'world') fields.push({ id:'includeSummary', label:'描画範囲の概要を含める', type:'switch', value:'false' });
+  fields.push({ id:'includeCompass', label:'コンパスを表示する', type:'switch', value:'false' });
+  fields.push({ id:'includeSummary', label:'描画範囲の概要を含める', type:'switch', value:'false' });
   let target: {path:string; token:string} | null = null;
   const chooser = window.desktop?.chooseExportTarget;
   const destination = document.createElement('div'), path = new WaInput();
@@ -24,7 +25,7 @@ export async function exportOptions(dialog: InputDialog, mode: ExportMode, doc: 
     let request: FrameRequest = { kind:'whole' };
     if (values.mode === visible) request = {kind:'view', view};
     if (values.mode === centered && view.center) request = {kind:'center', center:view.center,size:values.size as keyof typeof CENTER_SIZES.world,zoom:Number(values.zoom)/100};
-    return exportFrame(mode,doc,request,values.includeSummary === 'true');
+    return exportFrame(mode, doc, request, { includeSummary: values.includeSummary === 'true', includeCompass: values.includeCompass === 'true' });
   }
   /** 出力条件を検証して保存先を表示する。@param values フォーム値 @returns 補足表示 */
   function sync(values: Record<string,string>): string {

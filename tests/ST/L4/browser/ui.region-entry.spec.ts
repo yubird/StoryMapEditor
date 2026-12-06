@@ -184,6 +184,24 @@ test('作品パッケージを開いて地域ポイントを表示する', /** �
   expect(afterReentry.filter(/** 検証Workerを抽出する。@param url URL @returns 対象か */ url => url.includes('validation.worker'))).toEqual(workers.filter(/** 検証Workerを抽出する。@param url URL @returns 対象か */ url => url.includes('validation.worker')));
 });
 
+/** 地域ポイントを描画域の対角の隅へパンし、各辺でマークが切り取られるか調べる。@param page 画面 @param region サンプル地域ID @returns 完了 */
+async function checkMarkerClipping(page: Page, region: string): Promise<void> {
+  await page.setViewportSize({width:900, height:640});
+  await page.addStyleTag({content: '.world-stage::-webkit-scrollbar { width: 16px; height: 16px; }'});
+  const stage = page.locator('.world-stage');
+  const marker = page.locator(`.world-region-validation[data-region-id="${region}"]`);
+  for (const corner of ['top-left','bottom-right']) {
+    await stage.evaluate(/** 地域の中心を定規の内側またはキャンバスの右下端へ移す。@param element スクロール領域 @param corner 隅 @returns なし */ (element, corner) => {
+      const x = corner === 'top-left' ? 32 : element.clientWidth;
+      const y = corner === 'top-left' ? 32 : element.clientHeight;
+      element.scrollTo(512 + 8.5 * 16 - x, 512 + 12.5 * 16 - y);
+    }, corner);
+    // マークの中心が隅に重なると、その面積の4分の1だけが見える。
+    await expect(marker).toBeInViewport({ratio:0.24});
+    await expect(marker).not.toBeInViewport({ratio:0.26});
+  }
+}
+
 test('地域の検証状態と遷移中の読み込みを表示する', /** 検証待ちと地域への移行中の表示を確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
   await page.addInitScript(/** 地域検証Workerの開始を制御する。@param なし @returns なし */ () => {
     const original = Worker.prototype.postMessage;
@@ -205,6 +223,7 @@ test('地域の検証状態と遷移中の読み込みを表示する', /** 検�
   await page.locator('.world-stage').evaluate(/** 表示をスクロールする。@param stage 表示領域 @returns なし */ stage => { stage.scrollLeft += 24; });
   await expect.poll(/** マーカーがスクロールへ追従したか調べる。@param なし @returns 横位置 */ async () => marker.evaluate(/** 現在位置を取る。@param element 表示要素 @returns 横位置 */ element => (element as HTMLElement).style.left)).not.toBe(beforeScroll);
   expect(await marker.evaluate(/** スクロール後もアニメーションが維持されるか調べる。@param element 表示要素 @returns 同一か */ element => { const target = window as unknown as { regionMarker: Element; regionAnimation: Animation }; return element === target.regionMarker && element.getAnimations({ subtree: true })[0] === target.regionAnimation; })).toBe(true);
+  await checkMarkerClipping(page, region);
   await page.evaluate(/** 地域検証を開始する。@param なし @returns なし */ () => (window as unknown as { releaseRegion: () => void }).releaseRegion());
   await expect(marker).toHaveCount(0); await expect(page.getByRole('button', { name: '地域を編集' })).toBeEnabled();
   await page.evaluate(/** 読込表示の描画フレームを保留する。@param なし @returns なし */ () => {
@@ -258,6 +277,7 @@ test('地域の検証失敗を表示しパレット削除を拒否する', /** �
   await expect(page.locator('.world-status')).toContainText('地域の検証に失敗しました。形式参照用の地域');
   await expect(page.locator(`.world-region-validation[data-region-id="${region}"]`)).toHaveAttribute('data-state', 'error');
   await expect(page.locator(`.world-region-validation[data-region-id="${region}"]`)).toHaveText('⚠️');
+  await checkMarkerClipping(page, region);
   await page.getByRole('button', { name: 'カラーパレット', exact: true }).click(); const dialog = page.locator('.palette-editor:visible'); await dialog.locator('[data-palette-remove]').last().click();
   await expect(dialog.getByRole('status')).toContainText('検証に失敗した地域'); await expect(dialog.locator('.palette-row')).toHaveCount(2);
 });
