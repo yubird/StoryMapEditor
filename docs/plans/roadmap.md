@@ -2,7 +2,7 @@
 
 ## 進行中の計画
 
-現在、進行中の計画はない。
+次の実施計画は未定。
 
 ## 完了した計画への案内
 
@@ -30,6 +30,7 @@
 | Phase.26：通行可能域の廃止・坑口ペア・名称座標の整理とパン描画 | [計画と実績](../history/phase-26.md) | [間取り](../specs/L5/editor.floorplan-editing.md)・[隧道](../specs/L5/editor.tunnel.md)・[名称](../specs/L5/editor.text-settings.md)・[保存](../specs/L1/io.package-file.md)・[描画](../specs/L4/ui.render-cache.md) |
 | Phase.27：ポイント名称の間隔調整、数値入力のホイール操作、閉塞範囲への設置とブラシの塗りつぶし予告 | [計画と完了記録](../history/phase-27.md#完了記録) | [名称のオフセット](../specs/L5/editor.text-settings.md#名称の位置と中央配置)・[数値フォーム](../specs/L4/ui.application-menu.md#数値フォーム)・[閉塞範囲への設置](../specs/L5/editor.floorplan-editing.md#閉塞範囲への設置)・[塗りつぶし](../specs/L5/editor.brush-fill-and-palettes.md#塗りつぶし) |
 | Phase.28：操作ガイドとライセンスの整備 | [計画と完了記録](../history/phase-28.md#完了記録) | [ガイドメニュー・同梱ページ](../specs/L4/ui.application-menu.md#ヘルプとライセンス) |
+| Phase.29：PNG出力の拡充とMCP連携 | [計画と完了記録](../history/phase-29.md#完了記録) | [PNG出力](../specs/L5/editor.floorplan-editing.md#png出力)・[MCP接続と作品の照会](../specs/L4/ui.application-menu.md#mcp接続と作品の照会) |
 
 ## 将来の検討項目（実施Phase未定）
 
@@ -73,10 +74,6 @@
 ### 配布用パッケージ
 
 ワールド作品には複数の地域を格納する。[現行仕様](../specs/L5/editor.world.md#ワールドと地域の編集)を参照する。配布用パッケージの要否・収録範囲・閲覧方法は別途検討する。
-
-### AIからのマップ参照・MCP連携（正式1.0以降の構想）
-
-細部の調整、ドキュメント整理とコードのリファクタ後に検討する拡張候補。正式1.0以降を対象とする。当時の利用例・案は[過去のFUTURE-05](../history/design-considerations.md#future-05aiからのマップ参照mcp連携)を参考にできるが、その詳細を現在の候補の確定要件として引き継がない。
 
 ### 軌道の表現と進路の接続・進入制約
 

@@ -117,7 +117,7 @@ export function validateFixedDivision(doc: MapDocument): void {
 export async function download(blob: Blob, filename: string, project?: 'save' | 'save-as'): Promise<boolean> {
   if (window.desktop) {
     const bytes = new Uint8Array(await blob.arrayBuffer());
-    return window.desktop.saveFile(bytes, filename, blob.type === 'application/x-smepkg' ? 'smepkg' : blob.type === 'application/x-storymap-palette' ? 'smepalette' : blob.type === 'image/png' ? 'png' : blob.type === 'application/zip' ? 'zip' : unsupportedFormat(), project);
+    return window.desktop.saveFile(bytes, filename, blob.type === 'application/x-smepkg' ? 'smepkg' : blob.type === 'application/x-storymap-palette' ? 'smepalette' : blob.type === 'image/png' ? 'png' : unsupportedFormat(), project);
   }
   const url = URL.createObjectURL(blob), anchor = document.createElement('a'); anchor.href = url; anchor.download = filename; anchor.click();
   /** 一時URLを解放する。@param なし @returns なし */

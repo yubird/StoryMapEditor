@@ -35,7 +35,7 @@ test('壁長押しから矩形柱を配置・移動・拡縮・削除し、床�
 async function fixturesAndPng({page}:{page:Page}):Promise<void>{
  const doc=documentWithFloor(),plan=doc.facilities[0].floorplan!;plan.pillars=[{id:'pillar',origin:point(8,8,4),width:2,height:4}];plan.walls=[{id:'wall',kind:'wall',start:point(4,10,4),end:point(16,10,4)}];await open(page,doc);
  for(const name of ['戸を置く','窓を置く']){await page.getByRole('button',{name,exact:true}).click();await drag(page,[2,2.5],[2.5,2.5]);await expect(page.locator('#toast')).toContainText('柱');expect((await saved(page)).facilities[0].floorplan!.fixtures).toEqual([]);}
- const waiting=page.waitForEvent('download');await page.getByRole('button',{name:'PNG出力',exact:true}).click();const file=await waiting,bytes=await readFile((await file.path())!);expect(bytes.readUInt32BE(16)).toBe(512);
+ const waiting=page.waitForEvent('download');await page.getByRole('button',{name:'PNG出力',exact:true}).click(); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();const file=await waiting,bytes=await readFile((await file.path())!);expect(bytes.readUInt32BE(16)).toBe(512);
  const pixel=await page.evaluate(
   /** PNGの柱内部を読む。接続壁の輪郭が柱内部へ線として残らないことも確認する。@param encoded PNG @returns RGB */
   async encoded=>{const binary=atob(encoded),data=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)data[i]=binary.charCodeAt(i);const bitmap=await createImageBitmap(new Blob([data],{type:'image/png'})),canvas=document.createElement('canvas');canvas.width=bitmap.width;canvas.height=bitmap.height;const ctx=canvas.getContext('2d')!;ctx.drawImage(bitmap,0,0);bitmap.close();return Array.from(ctx.getImageData(72,77,1,1).data).slice(0,3);},bytes.toString('base64')

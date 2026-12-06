@@ -149,7 +149,7 @@ async function nativeHelpWorkflow(): Promise<void> {
     const about = navigation.getByRole('link', { name: 'StoryMapEditorについて' });
     await about.click();
     await expect(guide.locator('#about')).toBeInViewport();
-    for (const [name, count] of [['モードについて', 3], ['画面の見方', 4], ['ツール別操作', 10], ['拡張パネル', 4]] as const) {
+    for (const [name, count] of [['モードについて', 3], ['画面の見方', 6], ['ツール別操作', 10], ['拡張パネル', 4]] as const) {
       const button = navigation.getByRole('button', { name });
       const menu = guide.locator('#' + await button.getAttribute('popovertarget'));
       const links = menu.getByRole('link', { includeHidden: true });
@@ -164,7 +164,17 @@ async function nativeHelpWorkflow(): Promise<void> {
         await expect(button).toBeInViewport();
       }
     }
-    await expect(guide.locator('#workspace img')).toHaveCount(4);
+    const mcpGuide = guide.getByRole('article', { name: 'MCP接続', exact: true });
+    await expect(mcpGuide.getByRole('row', { name: /URL/ }).filter({ hasText: '127.0.0.1:39291/mcp' })).toHaveCount(1);
+    await expect(mcpGuide.getByText(/ポート番号は.*1024〜65535/)).toContainText('39291');
+    await expect(mcpGuide.getByRole('heading', { name: 'ChatGPTでの設定例（Mac版 26.1201.41126時点）' })).toBeVisible();
+    await expect(mcpGuide.getByRole('img', { name: /ChatGPTのプラグイン設定/ })).toBeVisible();
+    await expect(mcpGuide.getByRole('img', { name: /ChatGPTの接続設定/ })).toBeVisible();
+    await expect(mcpGuide.getByText(/ヘッダーを1行追加します/)).toContainText('Authorization');
+    await expect(mcpGuide.locator('blockquote')).toContainText('今開いている作品名');
+    await expect(mcpGuide.getByText(/冬に風が通りやすそうな部屋/)).toContainText('素材ごとの光透過率・光拡散・風透過率');
+    await expect(guide.getByRole('table', { name: 'PNG出力' }).getByRole('rowheader')).toHaveText(['全体の概観', '現在の表示範囲', '選択物を中央']);
+    await expect(guide.locator('#workspace img')).toHaveCount(6);
     await expect(guide.locator('#modes img')).toHaveCount(4);
     await expect(guide.locator('#extensions img')).toHaveCount(4);
     const paletteTools = await editor.locator('[data-palette-tool]').evaluateAll(
@@ -223,6 +233,7 @@ async function nativeHelpWorkflow(): Promise<void> {
     await expect(licenses.locator('#responsibility')).toContainText('法令上免責できない責任には適用しません');
     await expect(licenses.locator('#redistribution')).toContainText('本体の再配布を禁止');
     await licenses.getByRole('navigation').getByRole('link', { name: '第三者ライセンス' }).click();
+    await expect(licenses.locator('#third-party article').filter({hasText:'North Pointer'})).toContainText('Ebraminio作、パブリックドメイン');
     const listingUrl = licenses.url();
     const notices = [
       ['tailwindcss.txt', 'Tailwind Labs'], ['tabler.txt', 'Paweł Kuna'], ['webawesome.txt', 'Fonticons'],

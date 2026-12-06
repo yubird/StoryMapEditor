@@ -3,10 +3,10 @@ export const MAX_IMAGE_BYTES = 96 * 1024 * 1024;
 const images = new Map<object, { bytes: number; dispose: () => void }>();
 let bytes = 0;
 /** 画像バッファが保持するGPU・描画リソースを即座に解放する。@param surface 描画先 @returns なし */
-export function releaseCanvasSurface(surface: HTMLCanvasElement | ImageBitmap): void {
+export function releaseCanvasSurface(surface: HTMLCanvasElement | OffscreenCanvas | ImageBitmap): void {
   if (typeof ImageBitmap !== 'undefined' && surface instanceof ImageBitmap) {
     surface.close();
-  } else if (typeof HTMLCanvasElement !== 'undefined' && surface instanceof HTMLCanvasElement) {
+  } else if ('getContext' in surface) {
     surface.width = 0;
     surface.height = 0;
   }

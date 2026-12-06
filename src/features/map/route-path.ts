@@ -19,3 +19,6 @@ export function findRegionRoute(roads: Set<CellKey>, stops: CellKey[]): CellKey[
   }
   return route;
 }
+
+/** 地域の道路経路を分割セル中心間の距離にする。@param path 探索経路 @returns 分割セル単位の行程 */
+export function regionRouteLength(path:readonly CellKey[]):number {return Math.max(0,path.length-1);}

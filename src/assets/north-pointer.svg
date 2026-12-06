@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <title>北を指す矢印</title>
+  <desc>Adapted from Ebraminio's public-domain North Pointer.svg on Wikimedia Commons.</desc>
+  <path d="M32 16 39.5 52 32 44 24.5 52Z" fill="none" stroke="#202020" stroke-width="1.1"/>
+  <path d="M32 16 39.5 52 32 44Z" fill="#202020"/>
+</svg>

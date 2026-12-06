@@ -1,3 +1,4 @@
+import { drawingSurface, drawingContext, type CanvasSurface } from './surface.ts';
 import { fitLabelLine, labelLength } from '../labels/fit.ts';
 import { drawTunnels } from '../tunnel/render.ts';
 import { drawTrackLines } from '../track/render.ts';
@@ -52,7 +53,7 @@ export function labelLayout(ctx: CanvasRenderingContext2D, name: string, p: Grid
   return { text, size, available, x: ox + at.x * step, y: oy + at.y * step, width, height };
 }
 /** 名称と補足の描画文字・中心・寸法を求める。@param ctx 計測先 @param item 表示属性 @param area 図面上の外接範囲 @param doc 図面 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @param kind 施設の種別 @returns 表示する行 */
-function labelLines(ctx: CanvasRenderingContext2D, item: Pick<NameRange, 'name'|'label'|'fontSize'|'writing'|'subtitle'>, area: Bounds, doc: Pick<MapDrawing,'division'>, scale: number, ox: number, oy: number, kind?: Facility['kind']) {
+export function labelLines(ctx: CanvasRenderingContext2D, item: Pick<NameRange, 'name'|'label'|'fontSize'|'writing'|'subtitle'>, area: Bounds, doc: Pick<MapDrawing,'division'>, scale: number, ox: number, oy: number, kind?: Facility['kind']) {
   const title = labelLayout(ctx, item.name, item.label, item.fontSize, area, doc, scale, ox, oy, item.writing, kind);
   if (!title) return [];
   const lines = [{ ...title, stroke: CANVAS_METRICS.stroke.textPx as number }];
@@ -182,12 +183,12 @@ export function drawPlacedLabels(ctx: CanvasRenderingContext2D, doc: Pick<Landsc
   for (const facility of doc.facilities) drawEntrances(ctx, facility, doc, scale, ox, oy);
 }
 
-interface BlockImage { canvas: HTMLCanvasElement | ImageBitmap; pixels: number; variants: Map<number, BlockImage> }
+interface BlockImage { canvas: CanvasSurface | ImageBitmap; pixels: number; variants: Map<number, BlockImage> }
 /** 共通の画像予算で保持する倍率別画像。 */
 const blockImages = new WeakMap<MapBlock, { revision: number; variants: Map<number, BlockImage>; pending: Map<number, object> }>();
 
 interface OverviewImage {
-  canvas: HTMLCanvasElement; division: number;
+  canvas: CanvasSurface; division: number;
   blocks: Map<MapBlock, number>; assets: string; shapes: Facility['cells'][];
   paint: MapDrawing['paint']; tracks: MapDrawing['tracks']; stairs: MapDrawing['stairs'];
 }
@@ -221,8 +222,8 @@ function drawOverview(ctx: CanvasRenderingContext2D, doc: MapDrawing, scale: num
     if (!full) for (let i = 0; i < allShapes.length; i++) if (image.shapes[i] !== allShapes[i].cells) { full = true; break; }
   }
   if (full || changed.size) {
-    const canvas = image?.canvas ?? document.createElement('canvas'); if (full) { canvas.width = doc.cols; canvas.height = doc.rows; }
-    const tile = canvas.getContext('2d')!; tile.save();
+    const canvas = image?.canvas ?? drawingSurface(); if (full) { canvas.width = doc.cols; canvas.height = doc.rows; }
+    const tile = drawingContext(canvas); tile.save();
     if (!full) { tile.beginPath(); for (const block of changed) tile.rect(block.x * index.size,block.y * index.size,index.size,index.size); tile.clip(); }
     tile.fillStyle = '#fffef9'; tile.fillRect(0, 0, doc.cols, doc.rows);
     const blocks = new Map<MapBlock, number>();
@@ -287,8 +288,8 @@ function rememberBlock(image: BlockImage): void {
 }
 /** 指定解像度の画像を生成する。初回の仮画像と同期PNGに共用する。@param block ブロック @param division 分割数 @param size ブロック辺長 @param pixels 解像度 @param variants 所属先 @returns 画像 */
 function createBlockImage(block: MapBlock, division: Division, size: number, pixels: number, variants: Map<number, BlockImage>): BlockImage {
-  const canvas = document.createElement('canvas'); canvas.width = pixels; canvas.height = pixels;
-  const tile = canvas.getContext('2d')!;
+  const canvas = drawingSurface(); canvas.width = pixels; canvas.height = pixels;
+  const tile = drawingContext(canvas);
   paintBlock(tile, block, division, size, pixels);
   const image: BlockImage = { canvas, pixels, variants }; variants.set(pixels, image); rememberBlock(image); return image;
 }
@@ -301,9 +302,9 @@ function paintBlock(ctx: CanvasRenderingContext2D, block: MapBlock, division: Di
 }
 /** 精細画像の変更箇所だけを補修し、隣接範囲を仮解像度へ戻さない。@param block 編集済みブロック @param division 分割数 @param size ブロック辺長 @param previous 現在倍率の旧画像 @param changed 旧画像以降の変更セル @returns 補修済み画像 */
 function patchBlockImage(block: MapBlock, division: Division, size: number, previous: BlockImage, changed: CellKey[]): BlockImage {
-  const pixels = previous.pixels, canvas = previous.canvas instanceof HTMLCanvasElement ? previous.canvas : document.createElement('canvas');
-  if (canvas !== previous.canvas) { canvas.width = pixels; canvas.height = pixels; canvas.getContext('2d')!.drawImage(previous.canvas, 0, 0); }
-  const ctx = canvas.getContext('2d')!, step = pixels / size / division; ctx.save(); ctx.beginPath();
+  const pixels = previous.pixels, canvas = !(previous.canvas instanceof ImageBitmap) ? previous.canvas : drawingSurface();
+  if (canvas !== previous.canvas) { canvas.width = pixels; canvas.height = pixels; drawingContext(canvas).drawImage(previous.canvas, 0, 0); }
+  const ctx = drawingContext(canvas), step = pixels / size / division; ctx.save(); ctx.beginPath();
   for (const value of changed) {
     const p = cell(value), x = (p.x - block.x * size * division) * step, y = (p.y - block.y * size * division) * step;
     // 隣接セルの微小な重なりとアンチエイリアスも整数画素のクリップ内で復元する。

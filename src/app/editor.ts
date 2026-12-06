@@ -1,3 +1,11 @@
+import type { LegendArgs } from '../features/mcp/render-cache.ts';
+import { geometry } from '../features/mcp/place-geometry.ts';
+import { renderMap, type RenderArgs, type RenderData } from '../features/mcp/render.ts';
+import { runQuery } from '../features/mcp/worker-query.ts';
+import type { CommentArgs } from '../features/mcp/comments.worker.ts';
+import { readRegion, type RegionArgs } from '../features/mcp/region.ts';
+import { diagramPlaces, readPlaces, sameDiagram, type Diagram } from '../features/mcp/places.ts';
+import { editorViewport } from '../features/mcp/context.ts';
 import { refreshEntrances } from '../features/placed-assets/entrances.ts';
 import { drawInitialPlacement, placementCells, nameFacilityPlacement, placedGuide } from '../features/placed-assets/initial-placement.ts';
 import { applyNameRangeCells, editNameRange } from '../features/labels/editor.ts';
@@ -17,6 +25,7 @@ import { WorkHistoryController } from './work-history.ts';
 import { RailTools } from './rail-tools.ts';
 import { drawFloorplanViewport } from '../modes/floorplan/viewport.ts';
 import { ProjectFiles } from './project-files.ts';
+import { exportView, shapeCenter } from '../features/export/frame.ts';
 import { exportEditorPNG } from '../features/export/editor-png.ts';
 import { EditorFeedback } from './editor-feedback.ts';
 import { element } from '../utils/element.ts';
@@ -31,7 +40,7 @@ import { cleanTrackConnections, connectTracks, syncStationConnections } from '..
 import { PackageValidation, type ValidationState } from '../features/persistence/package-validation.ts';
 import { normalizeFurnitureNames } from '../features/placed-assets/name-history.ts';
 import { reviewEditedBuildings } from '../features/floorplan/buildings.ts';
-import { allFloors, floorAt, floorNumber } from '../features/floorplan/floors.ts';
+import { allFloors, floorAt, floorNumber, floorConnections } from '../features/floorplan/floors.ts';
 import { CANVAS_METRICS, cellPixels, canvasToGrid, canvasBufferSize, canvasOrigin, gridPixels } from '../features/canvas/metrics.ts';
 import { drawMeasurementOverlay, formatMeasurement } from '../features/canvas/measurement.ts';
 import { deleteMapLines, mapLinesOccupied } from '../features/map/line-edit.ts';
@@ -196,8 +205,176 @@ export class Editor {
     window.desktop?.onAction(this.menuAction.bind(this));
     element('#browser-edit').hidden = !!window.desktop;
     this.update();
+    window.desktop?.onMcpContext?.(this.mcpQuery.bind(this));
     window.desktop?.onExternalOpen(this.files.openExternal.bind(this.files));
   }
+  /** 表示中の編集または別地域の退避データから指定階を読む。@param diagram 作品内図面 @param signal 要求の寿命 @param floorplanId コメントが記録した間取りID @returns 地域・施設・階の読み取り元 */
+  private async mcpLocalDiagram(diagram:Diagram,signal:AbortSignal,floorplanId?:string) {
+    const world=this.session.worldEditor!, id=diagram.regionId;
+    if (!id || diagram.mode==='world') throw new Error('対象の地域IDが必要です。');
+    const active=!this.session.worldActive && this.session.workRegion?.id===id;
+    const local=active ? {document:this.doc,sources:this.session.packageSources} : await world.mcpRegion(id);
+    signal.throwIfAborted();
+    const doc=local.document;
+    if (diagram.mode==='region') {
+      if (diagram.facilityId!==undefined || diagram.floorNumber!==undefined) throw new Error('地域指定に施設・階は含められません。');
+      return {doc};
+    }
+    const facility=doc.facilities.find(/** 指定された施設または間取りを探す。@param item 施設 @returns 一致するか */
+      item=>floorplanId ? (item.floorplanId ?? item.floorplan?.id)===floorplanId : item.id===diagram.facilityId);
+    if (!facility || diagram.floorNumber===undefined) throw new Error('対象の施設・階が見つかりません。');
+    const status=active && this.planValidation(facility);
+    if (status && status.status!=='ready') throw new Error(status.status==='checking'?'間取りを検証中です。':'間取りの検証に失敗しました。');
+    let root=facility.floorplan;
+    if (!root && facility.floorplanId) {
+      const store=local.sources.get(facility.floorplanId);
+      if (store) root=await loadPackageFloorplan(doc,facility,store,true,40);
+    }
+    signal.throwIfAborted();
+    const plan=root && floorAt(root,diagram.floorNumber);
+    if (!plan || !root) throw new Error('対象の階が見つかりません。');
+    return {doc,facility,root,plan};
+  }
+
+  /** 作品のシナリオとコメントを読む。@param args 作品と照会条件 @param signal 要求の寿命 @returns 一覧または本文と移動先 */
+  private async mcpComments(args:CommentArgs,signal:AbortSignal) {
+    const world=this.session.worldEditor!, work=world.mcpWork();
+    if (args.workId!==work.id) throw new Error('作品が変わりました。現在地を取得し直してください。');
+    const model=(!this.session.worldActive && this.doc.workComments) || world.mcpComments();
+    const result=await runQuery<Record<string,unknown> & {destination?:Pick<WorkComment,'regionId'|'floorplanId'|'position'> & {mode:Diagram['mode'];floorNumber?:number}}>(
+      new Worker(new URL('../features/mcp/comments.worker.ts',import.meta.url),{type:'module'}),{layers:model.layers,data:model.data,args},signal);
+    let local:Awaited<ReturnType<Editor['mcpLocalDiagram']>>|undefined;
+    const target=result.destination;
+    if (target) {
+      const {mode,regionId,floorplanId,floorNumber:level}=target, diagram:Diagram={workId:work.id,mode,regionId,floorNumber:level};
+      const status=regionId ? world.mcpRegionStatus(regionId) : 'ready';
+      let jump:Record<string,unknown>={status,diagram}, division=1;
+      if (status==='ready' && mode!=='world') {
+        try {
+          local=await this.mcpLocalDiagram(diagram,signal,floorplanId);
+          const {doc,facility,plan}=local;
+          if (facility) diagram.facilityId=facility.id;
+          division=(plan ?? doc).division;
+          jump={...jump,regionName:doc.name,facilityName:facility?.name,floorName:plan?.level};
+        } catch(error) { jump={...jump,status:'unavailable',reason:error instanceof Error ? error.message : '図面を参照できません。'}; }
+      }
+      if (jump.status==='ready') {
+        const p=position(target.position,division);
+        jump.center={x:(p.x+.5)/division,y:(p.y+.5)/division};
+      }
+      Object.assign(target,jump);
+    }
+    signal.throwIfAborted();
+    if (world!==this.session.worldEditor) throw new Error('作品が変わりました。');
+    return {value:{work,...result},local};
+  }
+
+  /** 作品と図面を照合し、編集操作から独立して問い合わせる。@param name ツール名 @param args 検証済みの引数 @param onCancel 接続元の取消を購読する処理 @returns 要求時点の結果 */
+  private async mcpQuery(name:string,args:RenderArgs & RegionArgs & CommentArgs & LegendArgs,onCancel:(cancel:()=>void)=>void) {
+    const context=this.mcpContext(), world=this.session.worldEditor!;
+    const controller=new AbortController();
+    onCancel(controller.abort.bind(controller));
+    const signal=AbortSignal.any([controller.signal,world.mcpLifetime.signal,AbortSignal.timeout(4500)]);
+    signal.throwIfAborted();
+    if (name==='get_editor_context') return context;
+    if (name==='get_map_legend') return world.mcpImages.legend(args,signal);
+    if (name==='list_comments' || name==='get_comment') return (await this.mcpComments(args,signal)).value;
+    if (name==='list_nearby') {
+      const sources=Number(args.id!==undefined)+Number(!!args.viewport)+Number(!!args.area);
+      if (sources!==1 || (args.viewport && args.diagram) || (args.size && !args.id)) throw new Error('対象ID・矩形・表示範囲のいずれか一つを指定してください。');
+    }
+    let diagram=args.diagram ?? args.viewport?.diagram, center:Cell|undefined;
+    let commentDiagram:Awaited<ReturnType<Editor['mcpLocalDiagram']>>|undefined;
+    if (name==='render_map' && args.commentId!==undefined) {
+      if (args.diagram || args.viewport || args.id!==undefined) throw new Error('コメントを描画するには作品IDとコメントIDを指定してください。');
+      const detail=await this.mcpComments(args,signal);
+      commentDiagram=detail.local;
+      const target=detail.value.destination as {status?:string; diagram?:Diagram; center?:Cell;reason?:string}|undefined;
+      if (target?.status!=='ready' || !target.center) throw new Error(target?.reason ?? 'コメントの図面を参照できません。');
+      diagram=target.diagram; center=target.center;
+    } else if (args.workId!==undefined || (args.diagram && args.viewport)) throw new Error('図面の指定を確認してください。');
+    if (!diagram || diagram.workId!==context.work.id) throw new Error('対象の作品・図面を取得し直してください。');
+    if (diagram.mode==='world' && (diagram.regionId!==undefined || diagram.facilityId!==undefined || diagram.floorNumber!==undefined)) throw new Error('ワールドの図面指定が不正です。');
+    if (name==='get_region_route' || name==='inspect_region_layers') {
+      if (diagram.mode!=='region' || !sameDiagram(diagram,context.viewport.diagram)) throw new Error('対象の地域マップを開いてください。');
+      const result=await readRegion(name,args,this.doc,this.route,this.tool==='route',signal);
+      if (!sameDiagram(diagram,this.mcpContext().viewport.diagram)) throw new Error('照会中に図面が変わりました。');
+      return {work:context.work,diagram,region:'region' in context ? context.region : undefined,north:context.north,cellMeters:this.doc.cellMeters,coordinateUnit:'baseCell',origin:'topLeftZeroBased',...result};
+    }
+    const local=diagram.mode==='world' ? undefined : commentDiagram ?? await this.mcpLocalDiagram(diagram,signal);
+    signal.throwIfAborted();
+    const {doc,facility,root,plan}=local ?? {};
+    const worldData=world.mcpDrawing();
+    const metadata={work:context.work,diagram,region:doc && {id:diagram.regionId,name:doc.name},
+      facility:facility && {id:facility.id,name:facility.name,floorplanId:facility.floorplanId ?? root?.id},
+      floor:plan && {number:floorNumber(plan),name:plan.level},north:(doc ?? worldData.drawing).north,
+      cellMeters:(plan ?? doc ?? worldData.drawing).cellMeters,coordinateUnit:'baseCell',origin:'topLeftZeroBased'};
+    let result:Record<string,unknown>;
+    if (name==='render_map') {
+      let targetBounds:ReturnType<typeof geometry>['bounds']=null;
+      if (args.id!==undefined) {
+        const places=doc ? diagramPlaces(doc,plan,'get_place',args) : world.mcpPlaces('get_place',args);
+        const match=places.places.find(/** 中心にする対象を特定する。@param place 場所 @returns 一致するか */ place=>place.id===args.id);
+        if (!match) throw new Error('指定の場所が見つかりません。');
+        const location=geometry(match,places.division);
+        center=location.center; targetBounds=location.bounds;
+      }
+      let data:RenderData;
+      if (plan && root && doc) {
+        const {editGrid,basement,upperFloors,...floor}=plan;
+        data={mode:'floorplan',plan:floor,connections:floorConnections(root,floorNumber(plan)),palette:doc.palettes.floorplan};
+      } else if (doc) {
+        data={mode:'region',drawing:doc,palette:doc.palettes.map};
+      } else data={mode:'world',...worldData};
+      result=await renderMap(world.mcpImages,data,args,signal,center,targetBounds);
+    } else {
+      const data=doc ? diagramPlaces(doc,plan,name,args) : world.mcpPlaces(name,args);
+      result=await readPlaces({name,args,data},signal);
+      if (name==='get_place' && result.kind==='region') result.childDiagram={workId:context.work.id,mode:'region',regionId:result.id};
+      if (name==='get_place' && doc && !plan) {
+        const item=doc.facilities.find(/** 間取りの有無を調べる。@param f 施設 @returns 照会対象か */ f=>f.id===args.id);
+        if (item?.floorplan || item?.floorplanId) {
+          const child:Diagram={...diagram,mode:'floorplan',facilityId:item.id,floorNumber:1};
+          result.childDiagram=child;
+          if (args.details) {
+            const levels=(await this.mcpLocalDiagram(child,signal)).root!;
+            result.floors=allFloors(levels).map(/** 各階の照会先を返す。@param floor 階 @returns 名称と図面 */ floor=>({name:floor.level,diagram:{...child,floorNumber:floorNumber(floor)}}));
+          }
+        }
+      }
+    }
+    if (world!==this.session.worldEditor || !sameDiagram(context.viewport.diagram,this.mcpContext().viewport.diagram)) throw new Error('照会中に図面が変わりました。');
+    return {...metadata,...result};
+  }
+  /** MCPの要求時点で表示中の図面と選択情報だけを読む。@param なし @returns 編集コンテキスト */
+  private mcpContext() {
+    const world = this.session.worldEditor;
+    if (this.feedback.loading || this.switchingMode) throw new Error('図面を切り替えています。');
+    if (!world) throw new Error('作品が開かれていません。');
+    if (this.session.worldActive) return world.mcpContext();
+    const region = this.session.workRegion;
+    if (!region || !this.created) throw new Error('地域が開かれていません。');
+    const plan = this.floorplan.plan(), facility = this.floorplan.facility();
+    const mode = plan ? 'floorplan' : 'region';
+    const work = world.mcpWork();
+    const picked = plan ? this.floorplan.selection : this.selection;
+    let selection = null;
+    if (this.selectedComment) selection = {kind:'comment', id:this.selectedComment};
+    else if (picked && 'id' in picked) {
+      const item = plan ? this.floorplan.selected() : this.selectedDirection() ?? this.selected();
+      const building = picked.kind === 'building' ? facility?.floorplan?.buildings?.find(/** 選択中の建物を探す。@param entry 建物 @returns 一致するか */ entry => entry.id === picked.id) : undefined;
+      const name = building ? building.name : item && 'name' in item ? item.name : null;
+      selection = {kind:picked.kind, id:picked.id, name};
+    } else if (picked && 'ids' in picked) selection = {kind:picked.kind, count:picked.ids.length, ids:picked.ids.slice(0,100), truncated:picked.ids.length > 100};
+    else if (picked && 'cells' in picked) selection = {kind:picked.kind, material:picked.kind === 'terrain' ? picked.paint : picked.material, cellCount:picked.cells.length};
+    else if (picked) selection = { ...picked };
+    return { work, mode, tool:plan ? this.floorplan.tool : this.tool,
+      region:{id:region.id, name:this.doc.name}, facility:plan && facility ? {id:facility.id, name:facility.name, floorplanId:facility.floorplanId ?? facility.floorplan?.id} : null,
+      floor:plan ? {number:floorNumber(plan), name:plan.level} : null,
+      north:this.doc.north, cellMeters:(plan ?? this.doc).cellMeters, selection,
+      viewport:editorViewport(this.stage, this.scale(), {workId:work.id, mode, regionId:region.id, facilityId:facility?.id, floorNumber:plan ? floorNumber(plan) : undefined}, plan ?? this.doc) };
+  }
+
   /** ファイル選択と競合する操作を検出する。@param なし @returns 操作中か */
   private fileOpenBusy(): boolean {
     return this.feedback.saving || !!this.session.worldEditor?.isSaving() || this.feedback.loading || this.switchingMode || !!this.floorplan.buildingReview;
@@ -460,7 +637,25 @@ export class Editor {
       await this.session.save(action);
       if (this.lineBrush.editingShape) this.requestRender();
     }
-    if (action === 'export') await exportEditorPNG(this.document.bind(this), this.floorplan, this.dialog, this.message.bind(this));
+    if (action === 'export') {
+      const plan = this.floorplan.plan(), selected = plan ? this.floorplan.selected() : this.selected();
+      const n = (plan ?? this.doc).division;
+      const selection = plan ? this.floorplan.selection : this.selection;
+      let center = selected && 'cells' in selected ? shapeCenter(selected,n) : undefined;
+      if (selection && 'cells' in selection) center = shapeCenter(selection,n);
+      if (selected && 'start' in selected) {
+        const a = position(selected.start,n), b = position(selected.end,n);
+        const parent = 'parentId' in selected ? plan?.walls.find(/** 建具の親壁を探す。@param wall 壁 @returns 親か */ wall => wall.id === selected.parentId) : undefined;
+        const offset = parent ? position(parent.start,n) : {x:0,y:0};
+        center = {x:(offset.x+(a.x+b.x)/2)/n, y:(offset.y+(a.y+b.y)/2)/n};
+      }
+      const marker = this.selectedComment ? this.localComments().find(/** 選択コメントを識別する。@param item コメント @returns 選択中か */ item => item.commentId === this.selectedComment) : plan ? undefined : this.selectedDirection();
+      if (marker) {
+        const at = position(marker.position,n);
+        center = {x:(at.x+.5)/n, y:(at.y+.5)/n};
+      }
+      await exportEditorPNG(this.session.workRegion!.worldName,this.document.bind(this),this.floorplan,this.renameDialog,exportView(this.stage,this.scale(),center),this.message.bind(this));
+    }
     if ((action === 'undo' || action === 'redo') && this.session.worldEditor?.workHistory) { await this.workHistory.replayWorkHistory(action); return; }
     if ((action === 'undo' && this.canReplay('undo')) || (action === 'redo' && this.canReplay('redo'))) {
       this.cancelGesture(); this.floorplan.nameCells.clear(); this.floorplan.selection = null; const before = this.doc; this.doc = action === 'undo' ? this.history.undo(this.doc) : this.history.redo(this.doc); retainCommentOrder(before.workComments?.data, this.doc.workComments?.data); reuseMapRendering(before,this.doc); this.selection = null; this.nameCells.clear(); this.dirty = true; this.update(); if (newlyExceedsSiteLimit(before, this.doc)) this.message(SITE_LIMIT_MESSAGE, true);

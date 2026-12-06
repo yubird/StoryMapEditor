@@ -87,7 +87,7 @@ async function workflow({ page }: { page: Page }): Promise<void> {
   await page.getByRole('button', { name: '埋める', exact: true }).click(); await clickCell(page, 5, 6); const filled = (await saved(page)).facilities[0].floorplan!.basement!;
   expect(filled.floors).toEqual({}); expect(filled.walls).toEqual([]); expect(filled.fixtures).toEqual([]); expect(filled.site).toHaveLength(16);
   await page.getByRole('button', { name: '戻す', exact: true }).click(); expect(await saved(page)).toEqual(doc);
-  const download = page.waitForEvent('download'); await page.getByRole('button', { name: 'PNG出力' }).click(); expect((await download).suggestedFilename()).toContain('地下1階.png');
+  const download = page.waitForEvent('download'); await page.getByRole('button', { name: 'PNG出力' }).click(); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click(); expect((await download).suggestedFilename()).toMatch(/^\d{4}-\d{2}-\d{2}_試験ワールド_新しい地域マップ_施設\.png$/);
   await switchFloor(page, '1階'); await page.getByRole('button', { name: '選択', exact: true }).click(); await clickCell(page, 5, 5); await page.locator('#selection-actions').getByRole('button', { name: /^(階段|梯子)を削除$/ }).click();
   await expect(page.getByRole('dialog')).toContainText('構造と掘った空間は残ります'); await page.getByRole('dialog').getByRole('button', { name: 'キャンセル' }).click(); expect(await saved(page)).toEqual(doc);
   await page.locator('#selection-actions').getByRole('button', { name: /^(階段|梯子)を削除$/ }).click(); await page.getByRole('dialog').getByRole('button', { name: '接続を撤去' }).click();

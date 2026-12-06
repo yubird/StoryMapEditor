@@ -1,3 +1,4 @@
+import { setSwitch } from '../../../helpers/switch.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { returnToMap, enterFloorplan, selectFacility, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { SITE_LIMIT_MESSAGE } from '../../../../src/features/floorplan/site-limits.ts';
@@ -62,18 +63,123 @@ async function broadPaint({ page }: { page: Page }): Promise<void> {
 }
 test('広域マップの26万セル塗り・施設・軌道・階段・全体表示とパン', broadPaint);
 
-/** 詳細範囲と分割ZIPは画素寸法と位置情報を保持する。@param fixture 画面 @returns 完了 */
-async function output({ page }: { page: Page }): Promise<void> {
-  const doc = createDocument(16, 16); doc.paint['0,0'] = 'water'; await load(page, doc);
-  await page.getByRole('button', { name: 'PNG出力', exact: true }).click(); await selectChoice(page.getByRole('dialog').locator('[name=mode]'), '指定範囲の詳細');
-  await page.getByRole('dialog').locator('input[name=x]').fill('2'); await page.getByRole('dialog').locator('input[name=width]').fill('3'); await page.getByRole('dialog').locator('input[name=height]').fill('2');
-  let waiting = page.waitForEvent('download'); await confirm(page); let file = await waiting; const png = await readFile((await file.path())!); expect(png.readUInt32BE(16)).toBe(96); expect(png.readUInt32BE(20)).toBe(112);
-  await page.getByRole('button', { name: 'PNG出力', exact: true }).click(); await selectChoice(page.getByRole('dialog').locator('[name=mode]'), '全体を詳細PNGに分割（ZIP）'); waiting = page.waitForEvent('download'); await confirm(page); file = await waiting;
-  expect(file.suggestedFilename()).toMatch(/\.zip$/); const zip = await readFile((await file.path())!); const files = new Map<string, Buffer>(); let at = 0;
-  while (zip.readUInt32LE(at) === 0x04034b50) { const length = zip.readUInt32LE(at + 18), nameLength = zip.readUInt16LE(at + 26), extra = zip.readUInt16LE(at + 28), name = zip.subarray(at + 30, at + 30 + nameLength).toString(), start = at + 30 + nameLength + extra; files.set(name, zip.subarray(start, start + length)); at = start + length; }
-  expect(files.get('map-col1-row1.png')!.readUInt32BE(16)).toBe(512); expect(JSON.parse(files.get('positions.json')!.toString())[0]).toMatchObject({ x: 0, y: 0, width: 16, height: 16, cellMeters: 8, pixelsPerCell: 32 });
+/** PNG右端にあるアイコンの有色画素と製品名の文字を調べる。@param input PNGとフッター内の行中心 @returns アイコンと文字の画素数 */
+async function brandPixels(input: { png: string; center: number }): Promise<number[]> {
+  const image = new Image();
+  image.src = 'data:image/png;base64,' + input.png;
+  await image.decode();
+  const canvas = document.createElement('canvas');
+  canvas.width = image.width; canvas.height = 48;
+  const ctx = canvas.getContext('2d')!;
+  ctx.drawImage(image, 0, 48 - image.height);
+  ctx.font = '600 12px system-ui, sans-serif';
+  const labelWidth = Math.ceil(ctx.measureText('StoryMapEditor').width);
+  const end = image.width - 16;
+  const icon = ctx.getImageData(end - labelWidth - 26, input.center - 10, 20, 20).data;
+  const text = ctx.getImageData(end - labelWidth, input.center - 10, labelWidth, 20).data;
+  let colored = 0, dark = 0;
+  for (let i = 0; i < icon.length; i += 4) if (Math.max(icon[i], icon[i+1], icon[i+2]) - Math.min(icon[i], icon[i+1], icon[i+2]) > 30) colored++;
+  for (let i = 0; i < text.length; i += 4) if (text[i] < 120) dark++;
+  return [colored, dark];
 }
-test('指定範囲PNGと詳細分割ZIP・画素寸法・位置一覧', output);
+
+/** 地域の出力方法と概観PNGの寸法を確認する。@param fixture 画面 @returns 完了 */
+async function output({ page }: { page: Page }): Promise<void> {
+  const dialog = page.getByRole('dialog', {name:'PNG出力'});
+  for (const [rows, includeSummary, width, height] of [[16, false, 512, 512], [16, true, 512, 560], [256, true, 253, 4096]] as const) {
+    const doc = createDocument(16, rows); doc.paint['0,0'] = 'water'; await load(page, doc);
+    await page.getByRole('button', {name:'PNG出力', exact:true}).click();
+    const mode = dialog.locator('select[name=mode]');
+    await expect(mode.locator('option')).toHaveText(['全体の概観','現在の表示範囲','選択物を中央']);
+    await expect(dialog.locator('[name=x], [name=y], [name=endX], [name=endY]')).toHaveCount(0);
+    const summary = dialog.getByRole('switch', {name:'描画範囲の概要を含める'});
+    await expect(summary).not.toBeChecked();
+    await setSwitch(summary,includeSummary);
+    const waiting = page.waitForEvent('download');
+    await confirm(page);
+    const file = await waiting;
+    expect(file.suggestedFilename()).toMatch(/\.png$/);
+    const png = await readFile((await file.path())!);
+    expect(png.subarray(1,4).toString()).toBe('PNG');
+    expect(png.readUInt32BE(16)).toBe(width);
+    expect(png.readUInt32BE(20)).toBe(height);
+    if (includeSummary) {
+      const [icon, title] = await page.evaluate(brandPixels, { png: png.toString('base64'), center: rows === 16 ? 24 : 36 });
+      expect(icon).toBeGreaterThan(20);
+      expect(title).toBeGreaterThan(40);
+    }
+  }
+}
+test('地域の出力方法3種と概観PNGの画素寸法', output);
+
+/** PNG右上の矢印・赤いNの位置と円内の地図色を調べる。@param png Base64形式のPNG @returns 各部の画素から得た表示状態 */
+async function compassPixels(png: string) {
+  const image = new Image();
+  image.src = 'data:image/png;base64,' + png;
+  await image.decode();
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 80;
+  const ctx = canvas.getContext('2d')!;
+  ctx.drawImage(image, 80 - image.width, 0);
+  const directions: string[] = [];
+  for (const [direction, x, y] of [['top',40,28], ['right',54,42], ['bottom',40,56], ['left',26,42]] as const) {
+    const samples = ctx.getImageData(x-1,y-1,2,2).data;
+    let darkest = 255;
+    for (let i = 0; i < samples.length; i += 4) darkest = Math.min(darkest, samples[i]);
+    if (darkest < 100) directions.push(direction);
+  }
+  const pixels = ctx.getImageData(0,0,80,80).data;
+  const red: number[] = [];
+  for (let i = 0; i < pixels.length; i += 4) {
+    if (pixels[i] > pixels[i+1]+60 && pixels[i] > pixels[i+2]+60) red.push(i / 4);
+  }
+  // 円環の内側かつ、回転する矢印の外側にある地形を比較する。
+  const background = Array.from(ctx.getImageData(21,26,4,4).data);
+  return {directions, red, background};
+}
+
+/** 地域の四方位を実画像で照合し、コンパスとフッターの独立性を検証する。@param fixture テスト画面 @returns 完了 */
+async function compassPNG({page}: {page: Page}): Promise<void> {
+  const doc = createDocument(16, 16);
+  for (let y = 0; y < 3 * doc.division; y++) for (let x = 13 * doc.division; x < 16 * doc.division; x++) doc.paint[key(x,y)] = 'water';
+  await load(page, doc);
+  let mapPixels: number[] | undefined, fixedN: number[] | undefined;
+  for (const [direction, compass, footer] of [
+    ['top', false, false], ['top', false, true], ['top', true, false],
+    ['right', true, true], ['bottom', true, false], ['left', true, true],
+  ] as const) {
+    await selectChoice(page.locator('#north'), direction);
+    await page.getByRole('button', {name:'PNG出力', exact:true}).click();
+    const dialog = page.getByRole('dialog', {name:'PNG出力'});
+    const compassSwitch = dialog.getByRole('switch', {name:'コンパスを表示する'});
+    const footerSwitch = dialog.getByRole('switch', {name:'描画範囲の概要を含める'});
+    await expect(compassSwitch).not.toBeChecked();
+    await expect(footerSwitch).not.toBeChecked();
+    await setSwitch(compassSwitch, compass);
+    await setSwitch(footerSwitch, footer);
+    const waiting = page.waitForEvent('download');
+    await confirm(page);
+    const download = await waiting;
+    const png = await readFile((await download.path())!);
+    expect(png.readUInt32BE(20)).toBe(footer ? 560 : 512);
+    if (direction === 'right') await download.saveAs(test.info().outputPath('compass-east.png'));
+    const {directions, red, background} = await page.evaluate(compassPixels, png.toString('base64'));
+    expect(directions).toEqual(compass ? [direction] : []);
+    mapPixels ??= background;
+    expect(background).toEqual(mapPixels);
+    if (compass) {
+      expect(red.length).toBeGreaterThan(15);
+      for (const pixel of red) {
+        expect(pixel % 80).toBeGreaterThanOrEqual(35);
+        expect(pixel % 80).toBeLessThan(46);
+        expect(Math.floor(pixel / 80)).toBeLessThan(20);
+      }
+      fixedN ??= red;
+      expect(red).toEqual(fixedN);
+    } else expect(red).toHaveLength(0);
+  }
+}
+test('PNG右上のコンパスは地域の北を指し、フッターと個別に出力できる', compassPNG);
 
 /** 超過の通知・ホバー・復帰・履歴・初回引き継ぎ無効を検証する。@param fixture 画面 @returns 完了 */
 async function siteLimitWorkflow({ page }: { page: Page }): Promise<void> {
@@ -107,3 +213,29 @@ async function siteLimitWorkflow({ page }: { page: Page }): Promise<void> {
   await expect(page.getByRole('dialog')).toHaveCount(0); await expect(page.locator('#map-info')).toContainText('16 × 16');
 }
 test('施設超過警告マーク・ホバー・上限内復帰・Undo・引き継ぎ選択不可', siteLimitWorkflow);
+
+/** ワールドの表示範囲を通常入口から出力する。@param fixture 画面 @returns 完了 */
+async function worldPNG({page}:{page:Page}):Promise<void> {
+  await page.clock.setFixedTime(new Date(2027,0,3,12));
+  await page.goto('/');
+  await page.locator('#file').setInputFiles({name:'world.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(createDocument()))});
+  const stage = page.locator('.world-stage');
+  await expect(stage).toBeVisible();
+  const size = await stage.evaluate(/** 定規を除く画素寸法を求める。@param el 表示領域 @returns 幅と高さ */ el => [el.clientWidth-32,el.clientHeight-32]);
+  for (const includeSummary of [true, false]) {
+    await page.locator('.world-header').getByRole('button',{name:'PNG出力',exact:true}).click();
+    const dialog = page.getByRole('dialog',{name:'PNG出力'});
+    await selectChoice(dialog.locator('[name=mode]'),'現在の表示範囲');
+    const summary = dialog.getByRole('switch',{name:'描画範囲の概要を含める'});
+    await expect(summary).toBeVisible();
+    await expect(summary).not.toBeChecked();
+    await setSwitch(dialog.getByRole('switch',{name:'コンパスを表示する'}), !includeSummary);
+    await setSwitch(summary,includeSummary);
+    const waiting = page.waitForEvent('download'); await confirm(page);
+    const download = await waiting;
+    expect(download.suggestedFilename()).toBe('2027-01-03_試験ワールド.png');
+    const bytes = await readFile((await download.path())!);
+    expect([bytes.readUInt32BE(16),bytes.readUInt32BE(20)]).toEqual([size[0], size[1] + (includeSummary ? 48 : 0)]);
+  }
+}
+test('ワールドの現在の表示範囲を画面と同じ寸法のPNGで出力',worldPNG);

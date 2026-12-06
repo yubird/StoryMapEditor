@@ -124,13 +124,15 @@ export class WorldWorkStorage {
     return { ...references, document: await this.drafts.draftRegion(references.fileId ?? id) };
   }
 
-  /** 地域の現在のモデルと未展開間取りの保存元を得る。@param id 地域ID @returns 地域の編集データ */
-  private async paletteRegion(id: string): Promise<{ document: MapDocument; ids: Map<string, string>; sources: Map<string, PackageStore> }> {
+  /** 地域の現在のモデルと未展開間取りの保存元を得る。@param id 地域ID @param usePrepared 検証済みの描画モデルを優先するか @returns 地域の編集データ */
+  async readRegion(id: string,usePrepared=false): Promise<{ document: MapDocument; ids: Map<string, string>; sources: Map<string, PackageStore> }> {
     const draft = await this.stagedRegion(id);
     if (draft) return draft;
     const source = this.source?.floorplans.has(id) ? this.source : this.regionArchive.get(id);
     if (!source) throw new Error('地域の保存元がありません。');
-    const loaded = await source.loadRegion(id), ids = packageFloorplanIds(loaded.store.region), sources = new Map<string, PackageStore>();
+    const prepared = usePrepared && await this.host.validation.preparedRegion(id,source,this.regionArchive.get(id));
+    const loaded = prepared ? {document:prepared.document,store:await source.regionStore(id,undefined,false)} : await source.loadRegion(id);
+    const ids = packageFloorplanIds(loaded.store.region), sources = new Map<string, PackageStore>();
     for (const planId of ids.values()) sources.set(planId, loaded.store);
     return { document: loaded.document, ids, sources };
   }
@@ -155,7 +157,7 @@ export class WorldWorkStorage {
     const result: PaletteReferenceChange[] = [];
     for (const { id } of this.host.state.regions) {
       const active = id === regionId;
-      const region = active ? { document: structuredClone(current), sources } : await this.paletteRegion(id);
+      const region = active ? { document: structuredClone(current), sources } : await this.readRegion(id);
       if (removed.floorplan.size) await this.loadPalettePlans(region.document, region.sources);
       for (const { facilityId, key, item } of paletteTargets(region.document)) {
         const scope = facilityId ? 'floorplan' : 'map';
@@ -182,7 +184,7 @@ export class WorldWorkStorage {
         applyPaletteHistory(current, references, side);
         continue;
       }
-      const region = await this.paletteRegion(id);
+      const region = await this.readRegion(id);
       for (const scope of ['map', 'floorplan'] as const) replacePalette(region.document, scope, current.palettes[scope], 40);
       await this.loadPalettePlans(region.document, region.sources, facilities);
       applyPaletteHistory(region.document, references, side);

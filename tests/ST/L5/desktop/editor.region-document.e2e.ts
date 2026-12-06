@@ -574,7 +574,17 @@ async function nativeReferencePackage(path: string): Promise<void> {
     await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
     await expect(page.locator('#map-info dd').first()).toHaveText(`${doc.cols + 1} × ${doc.rows}`);
     const shiftedPath = join(temporary, 'shifted.smepkg');
-    await application.evaluate(approveSave, shiftedPath); await savedNativeDocument(application, shiftedPath, 'save-as');
+    await application.evaluate(approveSave, shiftedPath);
+    await application.evaluate(/** 保存先を選んでいる間に編集ウィンドウから離れた状態を再現する。@param electron Electron API @returns なし */ ({ BrowserWindow, dialog }) => {
+      const choosePath = dialog.showSaveDialog;
+      /** この保存だけウィンドウを背面にして、通常の試験用保存先を返す。@param args 保存ダイアログの引数 @returns 保存先 */
+      dialog.showSaveDialog = function (...args: unknown[]): Promise<Electron.SaveDialogReturnValue> {
+        dialog.showSaveDialog = choosePath;
+        BrowserWindow.getFocusedWindow()?.blur();
+        return Reflect.apply(choosePath, dialog, args);
+      };
+    });
+    await savedNativeDocument(application, shiftedPath, 'save-as');
     const shifted = await WorkPackage.open(new Blob([await readFile(shiftedPath)])), files = await shifted.copyFiles();
     const prefix = `tiles/regions/${regionId}/`;
     const indexPath = prefix + 'index.json', decoder = new TextDecoder();

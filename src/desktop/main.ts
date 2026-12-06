@@ -1,3 +1,4 @@
+import { installMcpSettings, reserveMcpOwnership } from './mcp-settings.js';
 import { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, systemPreferences } from 'electron';
 import { readFile, stat, writeFile, rename, unlink } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
@@ -10,6 +11,7 @@ import { Workspace } from './workspace.js';
 import { installWorkspaceIPC } from './workspace-ipc.js';
 import { showAboutPanel } from './about.js';
 
+const mcpOwnership = reserveMcpOwnership();
 const projectPaths = new Map<number, string>();
 const selectedPaths = new Map<number, string>();
 const textEditors = new Set<number>();
@@ -57,7 +59,7 @@ function createWindow(readOnly = false): void {
   refreshDocumentWindows();
 }
 /** 終了した画面の管理情報を破棄する。@param id WebContents ID @returns なし */
-function cleanupWindow(id: number): void { workspace.releaseOwner(id); documentWindows.delete(id); viewerWindows.delete(id); readOnlyWindows.delete(id); states.delete(id); projectPaths.delete(id); selectedPaths.delete(id); textEditors.delete(id); externalReady.delete(id); if (externalTarget === id) externalTarget = undefined; if (!quitting) { refreshDocumentWindows(); dispatchExternal(); } }
+function cleanupWindow(id: number): void { exportTargets.delete(id); workspace.releaseOwner(id); documentWindows.delete(id); viewerWindows.delete(id); readOnlyWindows.delete(id); states.delete(id); projectPaths.delete(id); selectedPaths.delete(id); textEditors.delete(id); externalReady.delete(id); if (externalTarget === id) externalTarget = undefined; if (!quitting) { refreshDocumentWindows(); dispatchExternal(); } }
 /** Finderからの要求を編集画面の準備完了まで保持する。@param event OSイベント @param path 指定ファイル @returns なし */
 function externalOpen(event: Electron.Event, path: string): void { event.preventDefault(); externalBatch.push(path); if (externalTimer) clearTimeout(externalTimer); externalTimer = setTimeout(resolveExternalBatch, 200); }
 /** 近接して届いた複数指定を拒否し、単一指定だけを受け付ける。@param なし @returns なし */
@@ -107,6 +109,13 @@ function updateWindowChecks(): void {
   const focused = BrowserWindow.getFocusedWindow()?.webContents.id;
   for (const item of windowTitles) { const menuItem = Menu.getApplicationMenu()?.getMenuItemById(`window-${item.id}`); if (menuItem) menuItem.checked = item.id === focused; }
 }
+/** 文書ウィンドウにアプリ設定を表示する。@param なし @returns なし */
+function showSettings(): void {
+  const window = mcpEditor() ?? documentWindows.values().next().value;
+  if (!window) { createWindow(); const created = mcpEditor(); created?.webContents.once('did-finish-load', showSettings); return; }
+  activateDocumentWindow(window.webContents.id);
+  window.webContents.send('show-settings');
+}
 /** 閲覧ウィンドウを独立して開く。@param なし @returns なし */
 function createViewer(): void { createWindow(true); }
 /** 操作ガイドを表示する。@param なし @returns なし */
@@ -126,20 +135,38 @@ function confirmClose(event: Electron.Event): void {
   const result = dialog.showMessageBoxSync({ type: 'question', buttons: ['編集に戻る', '保存せず終了'], defaultId: 0, cancelId: 0, message: '保存していない編集があります。' });
   if (result === 1) event.preventDefault(); else quitting = false;
 }
+const exportTargets = new Map<number, { token: string; path: string }>();
+/** 出力先を選び、要求元ウィンドウに限り使える識別子を発行する。@param event 要求元 @param filename 推奨保存名 @returns 保存先と識別子、取消時はnull */
+async function chooseExportTarget(event: Electron.IpcMainInvokeEvent, filename: string) {
+  const window = BrowserWindow.fromWebContents(event.sender);
+  if (!window || event.senderFrame !== event.sender.mainFrame || !event.senderFrame?.url.startsWith('file:') || viewerWindows.has(event.sender.id) || readOnlyWindows.has(event.sender.id)) throw new Error('出力先を選択できません。');
+  if (typeof filename !== 'string') throw new Error('出力ファイル名が不正です。');
+  const result = await dialog.showSaveDialog(window, { title: '保存先を選択', defaultPath: basename(filename), filters: [{ name: 'PNG', extensions: ['png'] }] });
+  if (result.canceled || !result.filePath) return null;
+  const target = { token: randomUUID(), path: result.filePath };
+  exportTargets.set(event.sender.id, target);
+  return target;
+}
 /** ネイティブ保存ダイアログで選んだファイルへ保存する。@param event 要求元 @param payload 内容と保存名 @returns 保存結果 */
-async function saveFile(event: Electron.IpcMainInvokeEvent, payload: { content: string | Uint8Array; filename: string; format: 'smepkg' | 'png' | 'zip' | 'smepalette'; project?: 'save' | 'save-as' }): Promise<boolean> {
+async function saveFile(event: Electron.IpcMainInvokeEvent, payload: { content: string | Uint8Array; filename: string; format: 'smepkg' | 'png' | 'smepalette'; project?: 'save' | 'save-as'; exportToken?: string }): Promise<boolean> {
   const window = BrowserWindow.fromWebContents(event.sender);
   if (!window || event.senderFrame !== event.sender.mainFrame || !event.senderFrame?.url.startsWith('file:')) throw new Error('保存の要求元が不正です。');
   if ((viewerWindows.has(event.sender.id) || readOnlyWindows.has(event.sender.id))) throw new Error('閲覧専用ウィンドウからは保存できません。');
   const isBinary = payload?.content instanceof Uint8Array;
-  if (!payload || (!isBinary && typeof payload.content !== 'string') || typeof payload.filename !== 'string' || !['smepkg', 'png', 'zip', 'smepalette'].includes(payload.format)) throw new Error('保存内容が不正です。');
+  if (!payload || (!isBinary && typeof payload.content !== 'string') || typeof payload.filename !== 'string' || !['smepkg', 'png', 'smepalette'].includes(payload.format)) throw new Error('保存内容が不正です。');
   if (payload.content.length > 150 * 1024 * 1024) throw new Error('保存内容が不正です。');
   const data = isBinary ? Buffer.from((payload.content as Uint8Array).buffer, (payload.content as Uint8Array).byteOffset, (payload.content as Uint8Array).byteLength) : Buffer.from(payload.content as string, 'base64');
   const current = projectPaths.get(event.sender.id);
   const document = payload.format === 'smepkg';
   let path = document && payload.project === 'save' && current?.toLowerCase().endsWith(`.${payload.format}`) ? current : undefined;
+  if (payload.exportToken !== undefined) {
+    const target = exportTargets.get(event.sender.id);
+    if (!target || target.token !== payload.exportToken || payload.format !== 'png') throw new Error('保存先を再選択してください。');
+    path = target.path;
+    exportTargets.delete(event.sender.id);
+  }
   if (!path) {
-    const result = await dialog.showSaveDialog(window, { title: payload.project === 'save-as' ? '名前を付けて保存' : '保存先を選択', defaultPath: payload.project && current ? current : basename(payload.filename), filters: [{ name: payload.format === 'smepalette' ? 'StoryMapEditorパレット' : document ? 'StoryMapEditorデータ' : payload.format === 'zip' ? '詳細PNG（ZIP）' : 'PNG画像', extensions: [payload.format] }] });
+    const result = await dialog.showSaveDialog(window, { title: payload.project === 'save-as' ? '名前を付けて保存' : '保存先を選択', defaultPath: payload.project && current ? current : basename(payload.filename), filters: [{ name: payload.format === 'smepalette' ? 'StoryMapEditorパレット' : document ? 'StoryMapEditorデータ' : 'PNG画像', extensions: [payload.format] }] });
     if (result.canceled || !result.filePath) return false;
     path = result.filePath;
   }
@@ -190,6 +217,11 @@ function setReadOnly(event:Electron.IpcMainInvokeEvent,value:unknown):void {
   refreshDocumentWindows();
   if(BrowserWindow.getFocusedWindow()?.webContents.id===event.sender.id)applyCommandState(event.sender.id,states.get(event.sender.id));
 }
+/** MCPが参照する編集ウィンドウを一意に解決する。@param なし @returns 編集ウィンドウまたは未特定 */
+function mcpEditor(): BrowserWindow | undefined {
+  const editors = [...documentWindows.values()].filter(/** 独立した閲覧ウィンドウを除く。@param window 文書画面 @returns 編集側か */ window => !viewerWindows.has(window.webContents.id));
+  return editors.length === 1 ? editors[0] : undefined;
+}
 /** 起動時にメニューと画面を用意する。@param なし @returns なし */
 function ready(): void {
   try { workspace.sweep(); }
@@ -197,6 +229,7 @@ function ready(): void {
   installWorkspaceIPC(workspace, editorUrl.href, isDocumentWindow);
   nativeTheme.themeSource = 'dark';
   app.dock?.setIcon(appIcon);
+  ipcMain.handle('choose-export-target', chooseExportTarget);
   ipcMain.handle('save-file', saveFile);
   ipcMain.handle('project-file', setProjectFile);
   ipcMain.handle('choose-project-file', chooseProjectFile);
@@ -207,6 +240,7 @@ function ready(): void {
   ipcMain.on('external-editor-ready', externalEditorReady);
   ipcMain.on('external-open-finished', finishExternal);
   ipcMain.on('editor-state', commandState);
+  installMcpSettings(mcpOwnership, mcpEditor, editorUrl.href, isDocumentWindow);
   installMenu();
   createWindow();
   initialized = true; if (externalBatch.length) { if (externalTimer) clearTimeout(externalTimer); externalTimer = setTimeout(resolveExternalBatch, 200); } else dispatchExternal();
@@ -216,7 +250,7 @@ function ready(): void {
 function installMenu(): void {
   if (quitting) return;
   Menu.setApplicationMenu(Menu.buildFromTemplate([
-    { label: 'StoryMapEditor', submenu: [{ id: 'about', label: 'StoryMapEditorについて', click: showAbout }, { type: 'separator' }, { role: 'quit', label: 'StoryMapEditorを終了' }] },
+    { label: 'StoryMapEditor', submenu: [{ id: 'about', label: 'StoryMapEditorについて', click: showAbout }, { type: 'separator' }, { id: 'settings', label: '設定…', accelerator: 'CmdOrCtrl+,', click: showSettings }, { type: 'separator' }, { role: 'quit', label: 'StoryMapEditorを終了' }] },
     { label: 'ファイル', submenu: [{ id: 'new', label: '新規作成', accelerator: 'CmdOrCtrl+N', click: menuCommand.bind(null, 'new') }, { id: 'open', label: '作品を開く', accelerator: 'CmdOrCtrl+O', click: menuCommand.bind(null, 'open') }, { id: 'open-readonly', label: '作品を閲覧専用で開く', click: menuCommand.bind(null, 'open-readonly') }, { id: 'reload', label: 'マップを再読み込み', enabled: false, click: menuCommand.bind(null, 'reload') }, { id: 'save', label: '保存', enabled: false, accelerator: 'CmdOrCtrl+S', click: menuCommand.bind(null, 'save') }, { id: 'save-as', label: '名前を付けて保存', enabled: false, accelerator: 'CmdOrCtrl+Shift+S', click: menuCommand.bind(null, 'save-as') }, { type: 'separator' }, { id: 'export', label: 'PNG出力', enabled: false, accelerator: 'CmdOrCtrl+Shift+E', click: menuCommand.bind(null, 'export') }, { type: 'separator' }, { id: 'close-work', label: 'ウィンドウを閉じる', accelerator: 'CmdOrCtrl+W', click: closeWorkOrWindow }] },
     { label: '編集', submenu: [{ id: 'undo', label: '戻す', enabled: false, accelerator: 'CmdOrCtrl+Z', click: menuCommand.bind(null, 'undo') }, { id: 'redo', label: 'やり直す', enabled: false, accelerator: 'CmdOrCtrl+Shift+Z', click: menuCommand.bind(null, 'redo') }, { id: 'rename', label: 'マップ名を変更', enabled: false, click: menuCommand.bind(null, 'rename') }, { type: 'separator' }, { id: 'add-left', label: '左に列を追加', enabled: false, click: menuCommand.bind(null, 'add-left') }, { id: 'add-right', label: '右に列を追加', enabled: false, click: menuCommand.bind(null, 'add-right') }, { id: 'add-top', label: '上に行を追加', enabled: false, click: menuCommand.bind(null, 'add-top') }, { id: 'add-bottom', label: '下に行を追加', enabled: false, click: menuCommand.bind(null, 'add-bottom') }, { type: 'separator' }, { id: 'cut', role: 'cut', label: 'カット', enabled: false }, { id: 'copy', label: 'コピー', enabled: false, accelerator: 'CmdOrCtrl+C', click: menuCommand.bind(null, 'copy') }, { id: 'paste', label: 'ペースト', enabled: false, accelerator: 'CmdOrCtrl+V', click: menuCommand.bind(null, 'paste') }, { id: 'select-all', label: 'すべて選択', enabled: false, accelerator: 'CmdOrCtrl+A', click: menuCommand.bind(null, 'select-all') }] },
     { label: 'ウィンドウ', submenu: [{ id: 'new-viewer', label: '閲覧専用ウィンドウを開く', click: createViewer }, { type: 'separator' }, { role: 'minimize', label: '最小化' }, { role: 'front', label: 'すべてを手前に移動' }, { type: 'separator' }, ...windowTitles.map(/** マップウィンドウを切り替える項目を作る。@param item ウィンドウの表示情報 @returns メニュー項目 */ (item): Electron.MenuItemConstructorOptions => ({ id: `window-${item.id}`, label: item.title, type: 'checkbox', click: activateDocumentWindow.bind(null, item.id) }))] },

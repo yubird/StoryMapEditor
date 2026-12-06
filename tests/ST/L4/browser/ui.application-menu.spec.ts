@@ -46,7 +46,7 @@ async function headerWorkflow({ page }: { page: Page }): Promise<void> {
   await page.locator('#map-name [data-action=rename]').click(); await page.getByRole('dialog').getByLabel('名前', { exact: true }).fill('旭川周辺'); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
   await expect(page.locator('#map-name')).toContainText('旭川周辺'); await page.locator('#undo').click(); await expect(page.locator('#map-name')).toContainText('新しい地域マップ'); await expect(page.locator('#redo').getByRole('button')).toBeEnabled();
   await page.keyboard.press('Meta+Shift+z'); await expect(page.locator('#map-name')).toContainText('旭川周辺');
-  const waiting = page.waitForEvent('download'); await page.keyboard.press('Meta+Shift+e'); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click(); expect((await waiting).suggestedFilename()).toBe('旭川周辺.png');
+  const waiting = page.waitForEvent('download'); await page.keyboard.press('Meta+Shift+e'); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click(); expect((await waiting).suggestedFilename()).toMatch(/^\d{4}-\d{2}-\d{2}_試験ワールド_旭川周辺\.png$/);
   await page.mouse.move(800, 500); await page.screenshot({ path: 'test-results/header-toolbar.png' });
 }
 

@@ -11,7 +11,7 @@ import { allFloors } from '../../src/features/floorplan/floors.ts';
 import { makeFixture } from '../../src/features/floorplan/document.ts';
 import type { PlanFixture, PlanWall } from '../../src/features/floorplan/model.ts';
 
-const TEST_REGION_ID = '20000000-0000-4000-8000-000000000001';
+export const TEST_REGION_ID = '20000000-0000-4000-8000-000000000001';
 
 /** 標準構成を明示したテスト用建具を作る。@param wall 親壁 @param division 分割数 @param kind 種類 @param offset 始点 @param length 長さ @returns 建具 */
 export function makeTestFixture(wall: PlanWall, division: number, kind: PlanFixture['kind'], offset: number, length: number): PlanFixture {
@@ -37,6 +37,8 @@ function solidPng(width: number, height: number): Buffer {
 /** UI試験の編集モデルJSONを作品ZIPパッケージへ格納する。@param source 編集モデルJSON @returns パッケージのバイト列 */
 export async function encodeFixture(source: string | Uint8Array): Promise<Buffer<ArrayBuffer>> {
   const raw = JSON.parse(typeof source === 'string' ? source : Buffer.from(source).toString()) as MapDocument;
+  const {workComments}=raw;
+  delete raw.workComments;
   delete raw.editGrid;
   const files = splitPackage(JSON.parse(paletteJSON(raw)), '2026-11-03T00:00:00Z');
   const regionManifest = files['manifest.json'] as { floorplans: string[]; furnitureNames: Record<string, string[]> };
@@ -53,13 +55,13 @@ export async function encodeFixture(source: string | Uint8Array): Promise<Buffer
   const world = {
     worldInfo: { name: '試験ワールド', cols: 256, rows: 256, cellKilometers: 2, north: 'top', wideWorldApproved: false },
     drawingData: { paint: {}, trackLines: [], tunnels: [], labels: [], regionPoints: [{ regionId: TEST_REGION_ID, position: { X: 2, Y: 2, SX: 0, SY: 0 } }], landmarks: [] },
-    scenarioLayers: [],
+    scenarioLayers: workComments?.layers ?? [],
     indexes: { furnitureNames: regionManifest.furnitureNames },
   };
   await saveDrawingTiles(entries, 'world', world.drawingData, world.worldInfo, 'world');
   write('world.json', world);
   write('palettes.json', { world: palettes.map, map: palettes.map, floorplan: palettes.floorplan });
-  write('comments.json', { scenarioItems: [], comments: [] });
+  write('comments.json', workComments?.data ?? { scenarioItems: [], comments: [] });
   write('fixture-presets.json', { doors: [], windows: [] });
   const regionPath = `regions/${TEST_REGION_ID}`;
   const region = files['region.json'] as { mapInfo: Record<string, unknown>; drawingData: Record<string, unknown> };

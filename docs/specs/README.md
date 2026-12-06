@@ -23,7 +23,7 @@
 
 ## L4 アプリUI制御
 
-- [アプリの画面とメニュー](L4/ui.application-menu.md)
+- [アプリの画面とメニュー](L4/ui.application-menu.md)（[MCP接続と作品の照会](L4/ui.application-menu.md#mcp接続と作品の照会)）
 - [作品を開く・閉じる](L4/ui.document-open.md)
 - [閲覧専用モード](L4/ui.read-only.md)
 - [地域と間取りの入場制限](L4/ui.region-entry.md)

@@ -1,8 +1,8 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 
-/** ユーザ指定の保存先へファイルを書き出す。@param content 内容 @param filename 保存名 @param format 形式 @param project 文書の保存方式 @returns 保存完了か、キャンセルならfalse */
-function saveFile(content: string | Uint8Array, filename: string, format: 'smepkg' | 'png' | 'zip' | 'smepalette', project?: 'save' | 'save-as'): Promise<boolean> {
-  return ipcRenderer.invoke('save-file', { content, filename, format, project });
+/** ユーザ指定の保存先へファイルを書き出す。@param content 内容 @param filename 保存名 @param format 形式 @param project 文書の保存方式 @param exportToken 選択済み出力先 @returns 保存完了か、キャンセルならfalse */
+function saveFile(content: string | Uint8Array, filename: string, format: 'smepkg' | 'png' | 'smepalette', project?: 'save' | 'save-as', exportToken?: string): Promise<boolean> {
+  return ipcRenderer.invoke('save-file', { content, filename, format, project, exportToken });
 }
 /** ネイティブメニューの操作を編集画面へ届ける。@param callback 操作の受け手 @returns なし */
 function onAction(callback: (action: 'close-work' | 'new' | 'open' | 'open-readonly' | 'reload' | 'save' | 'save-as' | 'export' | 'undo' | 'redo' | 'adjacent-walls' | 'building-names' | 'palette' | 'rename' | 'add-left' | 'add-right' | 'add-top' | 'add-bottom' | 'select-all' | 'copy' | 'paste') => void): void {
@@ -46,4 +46,30 @@ const workspace = {
   /** 作業セッションを破棄する。@param id セッションID @returns 完了 */
   release(id: string): Promise<void> { return ipcRenderer.invoke('workspace-release', id); },
 };
-contextBridge.exposeInMainWorld('desktop', { workspace, saveFile, setProjectFile, setReadOnly, chooseProjectFile, acceptProjectPath, reloadProjectFile, onAction, setCommandState, onExternalOpen, takeExternalFile });
+/** PNGの保存先を選ぶ。@param filename 推奨名 @returns 保存先または取消 */
+function chooseExportTarget(filename: string) { return ipcRenderer.invoke('choose-export-target', filename); }
+/** 指定された返信ポートへ軽量な編集状態を一度だけ返す。@param read 編集状態の取得処理 @returns なし */
+function onMcpContext(read: (name:string, args:unknown, onCancel:(cancel:()=>void)=>void) => unknown): void {
+  /** 問い合わせ元のメインプロセスへ応答する。@param event IPCイベント @param request 照会条件 @returns 完了 */
+  async function receive(event: Electron.IpcRendererEvent, request:{name:string;args:unknown}): Promise<void> {
+    const [port] = event.ports;
+    if (!port) return;
+    let cancel:(()=>void)|undefined;
+    let cancelled=false;
+    /** 切断を編集画面の要求へ伝える。@param なし @returns なし */
+    function abort():void { cancelled=true; cancel?.(); }
+    port.onmessage=abort;
+    port.addEventListener('close',abort);
+    /** 要求専用の取消処理を登録する。@param callback 取消処理 @returns なし */
+    function onCancel(callback:()=>void):void { cancel=callback; if (cancelled) callback(); }
+    try { port.postMessage({value:await read(request.name,request.args,onCancel)}); }
+    catch (error) { port.postMessage({error:error instanceof Error ? error.message : '編集状態を取得できません。'}); }
+    finally { cancel=undefined; port.onmessage=null; port.removeEventListener('close',abort); port.close(); }
+  }
+  ipcRenderer.on('mcp-context', receive);
+}
+/** ネイティブメニューから設定画面を開く。@param open 設定表示処理 @returns なし */
+function onSettings(open: () => void): void { ipcRenderer.on('show-settings', /** IPC情報を渡さず設定を表示する。@param なし @returns なし */ () => open()); }
+/** メインプロセスに設定の照会・変更を依頼する。@param action 設定操作 @param port 変更するポート @returns 表示用の状態 */
+function mcpSettings(action: string, port?: number) { return ipcRenderer.invoke('mcp-settings', action, port); }
+contextBridge.exposeInMainWorld('desktop', { onSettings, mcpSettings, workspace, onMcpContext, chooseExportTarget, saveFile, setProjectFile, setReadOnly, chooseProjectFile, acceptProjectPath, reloadProjectFile, onAction, setCommandState, onExternalOpen, takeExternalFile });

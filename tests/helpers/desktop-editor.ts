@@ -53,6 +53,7 @@ export async function waitForNativeMenu(application: ElectronApplication, id: st
 /** ネイティブ履歴を実行して画面の操作が再開できるまで待つ。@param application アプリ @param page 編集画面 @param direction 履歴の方向 @returns 完了 */
 export async function replayNativeHistory(application: ElectronApplication, page: import('@playwright/test').Page, direction: 'undo' | 'redo'): Promise<void> {
   const shell = page.locator('.shell');
+  await focusPage(application, page);
   await expect(shell).not.toHaveAttribute('inert', '');
   await waitForNativeMenu(application, direction);
   await shell.evaluate(/** 履歴適用後の操作再開を監視する。@param element 編集画面 @returns なし */ (element) => {
