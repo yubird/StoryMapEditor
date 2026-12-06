@@ -89,8 +89,11 @@ test('パッケージ版でワールドを作成して表示する', /** 出力�
   try {
     const page = await application.firstWindow();
     await focusPage(application, page);
+    await expect(page.locator('#empty-map').getByRole('button', { name: '新規作成', exact: true })).toBeVisible();
     await application.evaluate(invokeMenu, 'new');
-    const dialog = page.getByRole('dialog'); await dialog.getByLabel('作品名').fill('世界');
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByLabel('作品名')).toBeVisible();
+    await dialog.getByLabel('作品名').fill('世界');
     await dialog.getByRole('button', { name: '作成' }).click();
     await expect(page.getByLabel('ワールド表示キャンバス')).toBeVisible();
     await expect(page.getByText('世界', { exact: true })).toBeVisible();
@@ -101,8 +104,13 @@ test('パッケージ版でワールドを作成して表示する', /** 出力�
     const canvas = page.getByLabel('ワールド表示キャンバス'); await canvas.click({ position: { x: 96, y: 96 } });
     await page.getByRole('button', { name: '選択', exact: true }).click(); await canvas.click({ position: { x: 96, y: 96 } });
     await expect(page.locator('.world-selection')).toHaveText('森林・林');
-    await application.evaluate(invokeMenu, 'undo'); await canvas.click({ position: { x: 96, y: 96 } }); await expect(page.locator('.world-selection')).toHaveText('選択されていません');
-    await application.evaluate(invokeMenu, 'redo'); await canvas.click({ position: { x: 96, y: 96 } }); await expect(page.locator('.world-selection')).toHaveText('森林・林');
+    await waitForNativeMenu(application, 'undo');
+    await application.evaluate(invokeMenu, 'undo');
+    await waitForNativeMenu(application, 'redo');
+    await canvas.click({ position: { x: 96, y: 96 } }); await expect(page.locator('.world-selection')).toHaveText('選択されていません');
+    await application.evaluate(invokeMenu, 'redo');
+    await expect.poll(/** 最後のRedoが反映されたか調べる。@param なし @returns Redoの可否 */ async () => (await application.evaluate(menuStatus)).redo).toBe(false);
+    await canvas.click({ position: { x: 96, y: 96 } }); await expect(page.locator('.world-selection')).toHaveText('森林・林');
     await page.getByRole('button', { name: '森林・林', exact: true }).click(); await expect(page.locator('.world-brush-controls')).toBeVisible();
     await expect(page.locator('.world-tools wa-button[data-world-tool=forest] svg')).toHaveCount(1);
     await page.screenshot({ path: 'test-results/world-brush-desktop.png' });

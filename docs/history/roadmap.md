@@ -1,6 +1,10 @@
 # 開発フェーズの計画・完了記録
 
-Phase.1〜7・Phase.10〜26の当時の計画と完了実績を保持する。旧仕様や当時のテスト件数は履歴として残す。現在の機能別仕様は[仕様一覧](../specs/README.md)、今後の予定は[予定表](../plans/roadmap.md)、データ移行は[移行計画・実績](data-migration.md#phase8完了)を参照する。
+Phase.1〜7・Phase.10〜27の当時の計画と完了実績を保持する。旧仕様や当時のテスト件数は履歴として残す。現在の機能別仕様は[仕様一覧](../specs/README.md)、今後の予定は[予定表](../plans/roadmap.md)、データ移行は[移行計画・実績](data-migration.md#phase8完了)を参照する。
+
+## Phase.27 ポイント名称と範囲編集
+
+ユーザーが `0.27.1` の動作を確認し、Phase.27全体の完了を指定した。[計画と完了記録](phase-27.md#完了記録)・[名称のオフセット](../specs/L5/editor.text-settings.md#名称の位置と中央配置)・[数値フォーム](../specs/L4/ui.application-menu.md#数値フォーム)・[閉塞範囲への設置](../specs/L5/editor.floorplan-editing.md#閉塞範囲への設置)・[塗りつぶし](../specs/L5/editor.brush-fill-and-palettes.md#塗りつぶし)
 
 ## Phase.26 間取り・隧道・名称座標の整理
 

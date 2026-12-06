@@ -50,10 +50,17 @@ test('ブラシ境界の部分更新・地域倍率画像・間取り履歴後�
 async function brushApplication({page}: {page:Page}):Promise<void>{
   const doc=createDocument(64,64),facility=addFacility(doc,4,4),plan=createFloorplan(doc,facility,false);facility.id='brush';facility.floorplan=plan;plan.cols=48;plan.rows=32;plan.site=rectangle({x:0,y:0},{x:191,y:127});plan.entrances=[];
   await page.goto('/');await page.locator('#file').setInputFiles({name:'brush.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(doc))});await enterRegionFromWorld(page);await selectFacility(page,facility,doc.division);await enterFloorplan(page);await page.getByRole('button',{name:'土',exact:true}).click();
+  await page.getByRole('slider', { name: 'ブラシサイズ' }).fill('1');
   await page.evaluate(waitRaster); await page.evaluate(installCounter);
   try{
     for(const x of [15.875,16.125]){
-      await page.evaluate(resetCounter);await page.locator('#map-canvas').click({position:await canvasPoint(page,{x,y:2.125}),modifiers:['Shift']});await page.evaluate(waitRaster); const {fills,images}=await page.evaluate(readCounter);expect(fills+images).toBeGreaterThan(0);expect(fills).toBeLessThanOrEqual(68);expect(images).toBeLessThanOrEqual(2);
+      await page.evaluate(resetCounter);
+      await page.locator('#map-canvas').click({ position: await canvasPoint(page, { x, y: 2.125 }) });
+      await page.evaluate(waitRaster);
+      const { fills, images } = await page.evaluate(readCounter);
+      expect(fills + images).toBeGreaterThan(0);
+      expect(fills).toBeLessThanOrEqual(68);
+      expect(images).toBeLessThanOrEqual(2);
     }
     await page.locator('#undo').click();await page.locator('#redo').click();
   }finally{await page.evaluate(restoreCounter);}

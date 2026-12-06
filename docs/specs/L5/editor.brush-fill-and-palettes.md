@@ -2,7 +2,7 @@
 
 ## 塗りつぶし
 
-対応するブラシのツールを長押しし、「塗りつぶし」を選ぶ。ブラシ幅には依存せず、対象の分割セルをまとめて塗る。処理全体を1回のUndoで戻せる。
+対応するブラシのツールを長押しし、「塗りつぶし」を選ぶ。ポインター位置から塗る予定のセルを半透明で示す。フリー・直線・ペン曲線・矩形でも、クリック前にShiftを押すと同じ予定範囲が現れ、クリックで塗りつぶす。Shiftを離すと選択中の描き方に戻る。未確定の直線の始点とペンのパスは保持する。形状変更パレットでは下書きに反映する。未閉塞の位置には候補を表示しない。床材の一括配置条件に反する候補は赤で表示する。ブラシ幅には依存せず、対象の分割セルをまとめて塗る。処理全体を1回のUndoで戻せる。
 
 - 地域の既に塗られた位置からの塗りつぶしや形状・名称範囲の追加は、同じブラシ素材または対象のセル集合を境界にする。描画域の端へ抜ける未閉塞範囲は変更しない。
 - 地域の空白地形を塗りつぶす場合は、既存の地形・軌道・施設・名称範囲を境界として扱う。異なる素材で囲まれた空白も塗れる。
@@ -34,6 +34,9 @@
 | --- | --- | --- | --- |
 | 実装 | `applyPalette` | 選択したパレットIDと色を配置要素に適用する | [palette.ts](../../../src/features/palette/palette.ts) |
 | 実装 | `enclosedFill / blankFillBoundary` | 閉塞したセル集合を求め、空白地形では地形や軌道などを境界にする | [fill.ts](../../../src/features/brush/fill.ts) |
+| 実装 | `BrushLineTool.plannedFill` | 通常・Shiftの予定範囲を描画とクリックで共用する | [line-tool.ts](../../../src/features/brush/line-tool.ts) |
+| 実装 | `floorplanFillCells` | 床材・敷地などのブラシ状態から候補を求める | [brush.ts](../../../src/modes/floorplan/brush.ts) |
+| テスト | 通常とShiftの塗りつぶしはクリック前に内側だけを表示し、元の描き方を保持する | 予定範囲・確定結果・Undoを確認する | [editor.fill-palette.spec.ts](../../../tests/ST/L5/browser/editor.fill-palette.spec.ts) |
 | 実装 | `floorplanFill` | 間取りの壁・塀や描画対象に応じた塗りつぶし範囲を求める | [floorplan-fill.ts](../../../src/features/brush/floorplan-fill.ts) |
 | 実装 | `PaletteEditor` | モード別の一覧、確定・取消、セット入出力を扱う | [editor.ts](../../../src/features/palette/editor.ts) |
 | 実装 | `paletteList` | 色見本・名称・色コードを縦のボタングループに並べ、編集一覧も組み立てる | [list.ts](../../../src/features/palette/list.ts) |

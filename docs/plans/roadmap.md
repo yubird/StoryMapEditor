@@ -4,14 +4,15 @@
 
 ## 進行中の計画
 
-[Phase.27 ポイント名称のオフセット調整・数値フォームのホイール操作・閉塞範囲への設置](phase-27.md)は0.27.1まで動作確認済み。
+現在、指定済みの進行中のPhaseはない。
 
 ## 完了した計画への案内
 
-Phase.26まで完了済み。計画・判断経緯・実績は履歴、現在の操作・制約は正式仕様を参照する。
+Phase.27まで完了済み。計画・判断経緯・実績は履歴、現在の操作・制約は正式仕様を参照する。
 
 | 完了した計画・概要 | 計画・実績の履歴 | 対応する現行仕様 |
 | --- | --- | --- |
+| Phase.27：ポイント名称の間隔調整、数値入力のホイール操作、閉塞範囲への設置とブラシの塗りつぶし予告 | [計画と完了記録](../history/phase-27.md#完了記録) | [名称のオフセット](../specs/L5/editor.text-settings.md#名称の位置と中央配置)・[数値フォーム](../specs/L4/ui.application-menu.md#数値フォーム)・[閉塞範囲への設置](../specs/L5/editor.floorplan-editing.md#閉塞範囲への設置)・[塗りつぶし](../specs/L5/editor.brush-fill-and-palettes.md#塗りつぶし) |
 | Phase.1〜7：地域・間取りの基本編集、階層、設置物、広域描画 | [開発記録](../history/roadmap.md#phase1)・[Phase別資料の索引](../history/README.md) | [基本操作](../specs/L5/editor.floorplan-editing.md)・[機能別仕様の索引](../specs/README.md) |
 | Phase.8：Excel等から地域マップを移行 | [移行完了記録](../history/data-migration.md#phase8完了)・[当時の詳細方針](../history/phase-8-migration.md) | [地域の描画域と編集](../specs/L5/editor.floorplan-editing.md#描画域と編集刻み)・[名称範囲と行き先](../specs/L5/editor.text-settings.md) |
 | Phase.9：間取りを移行し、建具設定等を整備 | [間取り移行の完了記録](../history/data-migration.md#phase9完了)・[建具移行記録](../history/phase9-fixture-transition.md) | [間取りの基本操作](../specs/L5/editor.floorplan-editing.md#壁部屋)・[建具](../specs/L5/editor.fixtures.md)・[階層接続](../specs/L5/editor.connections.md) |
