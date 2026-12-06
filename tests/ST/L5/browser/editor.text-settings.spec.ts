@@ -28,6 +28,21 @@ async function directions({page}:{page:Page}):Promise<void>{
   await expect(toggle).not.toBeChecked();
   await dialog.getByLabel('名称', { exact: true }).fill('津山往来から遥かな城下町まで省略しない行き先');
   await toggle.press('Space');
+  const gap = dialog.getByRole('spinbutton', { name: 'オフセット量' });
+  await expect(gap).toHaveValue('0');
+  for (const invalid of ['-1', '11', '2.5']) {
+    await gap.fill(invalid);
+    await dialog.getByRole('button', { name: '確定', exact: true }).click();
+    await expect(dialog).toBeVisible();
+  }
+  await gap.fill('9');
+  await gap.hover();
+  await page.mouse.wheel(0, -100);
+  await expect(gap).toHaveValue('10');
+  await page.mouse.wheel(0, -100);
+  await expect(gap).toHaveValue('10');
+  await page.mouse.wheel(0, 100);
+  await expect(gap).toHaveValue('9');
   await expect(dialog.getByLabel('フォントサイズ（8〜72）')).toHaveValue('20');
   await dialog.getByLabel('フォントサイズ（8〜72）').fill('28');
   for (const side of ['上', '左', '右', '下']) await selectChoice(dialog.getByLabel('表示位置', { exact: true }), side);
@@ -41,13 +56,13 @@ async function directions({page}:{page:Page}):Promise<void>{
   await dialog.getByRole('button', { name: 'キャンセル', exact: true }).click();
   await page.locator('#redo').click();
   let result = await saved(page);
-  expect(result.directions[0]).toMatchObject({ showLabel: true, fontSize: 28, labelSide: 'bottom', writing: 'vertical' });
+  expect(result.directions[0]).toMatchObject({ labelGap: 9, showLabel: true, fontSize: 28, labelSide: 'bottom', writing: 'vertical' });
   const box=(await canvas.boundingBox())!;await page.mouse.move(box.x+164,box.y+164);await page.mouse.down();await page.mouse.move(box.x+196,box.y+164,{steps:3});await page.mouse.up();await expect(page.locator('#selection-details')).toContainText('X=5 SX=0.5');
   await page.locator('#undo').click();await selectCanvasAt(page, { x: 4.125, y: 4.125 });await expect(page.locator('#selection-details')).toContainText('X=4 SX=0.5');
   result = await saved(page); await page.reload();
   await page.locator('#file').setInputFiles({ name: 'roundtrip.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(result)) });
   await enterRegionFromWorld(page); await selectCanvasAt(page, { x: 4.125, y: 4.125 });
-  await settings.click(); await expect(toggle).toBeChecked(); await expect(dialog.getByLabel('表示位置', { exact: true })).toHaveValue('下');
+  await settings.click(); await expect(gap).toHaveValue('9'); await expect(toggle).toBeChecked(); await expect(dialog.getByLabel('表示位置', { exact: true })).toHaveValue('下');
   await expect(dialog.getByLabel('文字方向', { exact: true })).toHaveValue('縦書き'); await dialog.getByRole('button', { name: 'キャンセル', exact: true }).click();
   await page.screenshot({path:'test-results/direction-label-settings.png'});
   await actions.getByRole('button', { name: '行き先を削除' }).click(); expect((await saved(page)).directions).toEqual([]);
@@ -135,3 +150,19 @@ async function checkStationOverflow(){
   const b=stationLabelBounds(station,4)[0],half=b.width/2,partial=stationLabelOverlaps(station,4,{x:12+half-.1,y:8.5}),detached=stationLabelOverlaps(station,4,{x:12+half+.1,y:8.5}),hit=stationLabelAt(station,4,{x:b.x+.1,y:b.y+.1});const hiddenHit=stationLabelAt(station,4,{x:b.x+b.width+.1,y:b.y+.1}),zoomHit=stationLabelAt(station,4,{x:10,y:10},8);const facility=texts[0];texts.length=0;station.writing='vertical';drawPlacedLabels(ctx,{division:4,facilities:[station]},32,0,0);const v=stationLabelBounds(station,4)[0],verticalPartial=stationLabelOverlaps(station,4,{x:8.5,y:12+v.height/2-.1}),verticalDetached=stationLabelOverlaps(station,4,{x:8.5,y:12+v.height/2+.1});return{station:stationText,facility,note,vertical:texts.join(''),partial,detached,verticalPartial,verticalDetached,hit,hiddenHit,zoomHit};
 }
 test('駅名と補足を全文表示し、枠外の文字を含めて選択と部分重なりを判定する',stationOverflow);
+
+test('既存の小数オフセットは他の設定だけを変えても保存値を保つ', /** 現行形式の数値を入力制限で丸めないことを確認する。@param fixture 画面 @returns 完了 */ async ({ page }) => {
+  const doc = createDocument(16, 16);
+  doc.paint['16,16'] = 'street';
+  doc.directions.push({ id: 'direction:gap', name: '東口', position: point(16.5, 16.5, 4), warning: false, labelGap: 12.5 });
+  await page.goto('/');
+  await page.locator('#file').setInputFiles({ name: 'gap.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) });
+  await enterRegionFromWorld(page);
+  await selectCanvasAt(page, { x: 4.125, y: 4.125 });
+  await page.getByRole('button', { name: '表示を設定', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('spinbutton', { name: 'オフセット量' })).toHaveAttribute('placeholder', '12.5');
+  await dialog.getByLabel('名称', { exact: true }).fill('西口');
+  await dialog.getByRole('button', { name: '確定', exact: true }).click();
+  expect((await saved(page)).directions[0]).toMatchObject({ name: '西口', labelGap: 12.5 });
+});

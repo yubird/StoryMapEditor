@@ -42,7 +42,7 @@ async function floorTransformWorkflow({ page }: { page: Page }): Promise<void> {
 
 test('床材を壁越しに移動・右下アンカーで拡縮し既存床材との重複を拒否', floorTransformWorkflow);
 
-/** 床材形状ブラシの追加・選択サイズでのShift消去・他床材保護とUndoを確認する。@param fixture 画面 @returns 検証完了 */
+/** 床材形状ブラシの追加・Shift塗りつぶし・他床材保護とUndoを確認する。@param fixture 画面 @returns 検証完了 */
 async function floorShapeWorkflow({ page }: { page: Page }): Promise<void> {
   await begin(page); await confirm(page);
   await page.getByRole('button', { name: '板張り', exact: true }).click(); await clickCell(page, 8, 8);
@@ -53,13 +53,14 @@ async function floorShapeWorkflow({ page }: { page: Page }): Promise<void> {
   await clickCell(page, 12, 8);
   let plan = (await saved(page)).facilities[0].floorplan!;
   expect(plan.floors['12,8']).toBe('wood'); expect(plan.floors['16,8']).toBe('tatami');
+  const beforeFill = structuredClone(plan.floors);
   await clickCell(page, 12, 8, true);
   plan = (await saved(page)).facilities[0].floorplan!;
-  expect(plan.floors['11,7']).toBeUndefined(); expect(plan.floors['14,10']).toBeUndefined(); expect(plan.floors['8,8']).toBe('wood');
+  expect(plan.floors).toEqual(beforeFill); expect(plan.floors['8,8']).toBe('wood');
   await clickCell(page, 16, 8, true); expect((await saved(page)).facilities[0].floorplan!.floors['16,8']).toBe('tatami');
   await page.getByRole('button', { name: '戻す', exact: true }).click();
-  expect((await saved(page)).facilities[0].floorplan!.floors['12,8']).toBe('wood');
+  expect((await saved(page)).facilities[0].floorplan!.floors['12,8']).toBeUndefined();
   await page.getByRole('button', { name: '形状編集を終了', exact: true }).click(); await expect(page.locator('#selection-info')).toHaveText('板張り');
 }
 
-test('床材の形状ブラシで追加・Shiftで選択サイズを消去・他の床材は保持', floorShapeWorkflow);
+test('床材の形状ブラシで追加・Shift塗りつぶし・他の床材は保持', floorShapeWorkflow);

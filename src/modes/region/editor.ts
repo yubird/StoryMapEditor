@@ -1,6 +1,6 @@
 import { addEntrance } from '../../features/placed-assets/entrances.ts';
 import { themedButton } from '../../components/themed-button.ts';
-import { labelSideField, nameSettingsFields, selectedLabelSide } from '../../features/labels/settings-fields.ts';
+import { pointPositionFields, nameSettingsFields, selectedLabelSide } from '../../features/labels/settings-fields.ts';
 import { InputDialog } from '../../components/dialog.ts';
 import { entranceMetrics } from '../../features/canvas/metrics.ts';
 import { type LineSelection } from '../../features/canvas/line-selection.ts';
@@ -168,12 +168,13 @@ export class RegionEditor {
   private async editDirectionDisplay(marker: DirectionMarker): Promise<void> {
     const values = await this.host.dialog.open('表示を設定', nameSettingsFields(marker.name, {
       size: { value: marker.fontSize ?? DEFAULT_FONT_SIZE.map, minimum: 8 }, writing: marker.writing, section: '行き先',
-      display: [{ id: 'showLabel', label: '行き先を常に表示', type: 'switch', value: String(marker.showLabel ?? false) }, labelSideField(marker.labelSide)],
+      display: [{ id: 'showLabel', label: '行き先を常に表示', type: 'switch', value: String(marker.showLabel ?? false) }, ...pointPositionFields(marker.labelSide, marker.labelGap)],
     }));
     if (!values?.name.trim()) return;
     const before = editSnapshot(this.host.doc());
     marker.name = values.name.trim(); marker.fontSize = Number(values.size); marker.writing = selectedWriting(values.writing);
     marker.showLabel = values.showLabel === 'true'; marker.labelSide = selectedLabelSide(values.labelSide);
+    if (values.labelGap) marker.labelGap = Number(values.labelGap);
     this.host.setSelection({ kind: 'direction', id: marker.id });
     this.host.commit(before);
   }

@@ -13,7 +13,7 @@ async function planWorkflow({ page }: { page: Page }): Promise<void> {
   await begin(page); await expect(page.getByRole('dialog').getByLabel(/分割数/)).toHaveCount(0); await confirm(page);
   await expect(page.locator('#map-name')).toContainText('施設'); await expect(page.locator('.level-breadcrumb [slot=trigger], .level-breadcrumb:not(:has(wa-dropdown))')).toHaveText('1階'); await expect(page.locator('#map-info dd').nth(1)).toHaveText('1 m'); await expect(page.locator('#north')).toBeDisabled(); await expect(page.locator('#north')).toHaveValue('right');
   let doc = await saved(page), plan = doc.facilities[0].floorplan!; expect(plan.site).toHaveLength(1024); expect(plan.entrances[0].side).toBe('bottom'); expect(Object.values(plan.paint)).toContain('road'); expect(plan.division).toBe(4); expect(plan.cols).toBe(10); expect(plan.rows).toBe(10);
-  await page.getByRole('button', { name: '板張り', exact: true }).click(); await clickCell(page, 8, 8, true);
+  await page.getByRole('button', { name: '板張り', exact: true }).click(); await clickCell(page, 8, 8);
   await expect(page.locator('#division')).toHaveCount(0);
   await page.getByRole('button', { name: '壁を描く', exact: true }).click(); await drag(page, [8, 8], [24, 8]);
   doc = await saved(page); plan = doc.facilities[0].floorplan!; expect(plan.walls).toHaveLength(1); expect(plan.walls[0].end.X).toBe(6);

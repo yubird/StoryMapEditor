@@ -51,15 +51,25 @@ export function floorBrushIssue(view: Pick<BrushContext, 'tool' | 'editingFloor'
   }
 }
 
-/** 同じブラシで閉じた範囲を一括で塗り、全体を一つの履歴にする。@param view 間取りのブラシ状態 @param at 内側の分割セル @param preset ペンから渡す確定セル集合 @returns なし */
-export function fillFloorplanBrush(view: BrushContext, at: Cell, preset?: CellKey[]): void {
-  const plan = view.plan(); if (!plan) return; const before = editSnapshot(view.document(), view.activeId!), oldNames = new Set(view.nameCells);
+/** 間取りのブラシで塗る予定のセルを列挙する。@param view ブラシ状態 @param at 分割セル @returns 予定範囲、未閉塞ならnull */
+export function floorplanFillCells(view: BrushContext, at: Cell): CellKey[] | null {
+  const plan = view.plan();
+  if (!plan) return null;
+  const source = view.tool === 'site' ? new Set(plan.site) : view.tool === 'name-brush' ? view.nameCells : undefined;
+  const cells = !source && (view.tool.startsWith('floor-') || isEnvironmentTool(view.tool))
+    ? floorplanFill(plan, at, view.tool)
+    : enclosedFill(at, plan.cols * plan.division, plan.rows * plan.division, fillBoundary(view.tool, plan, source));
+  if (!cells || !view.editingFloor) return cells;
+  const selected = new Set(view.editingFloor.cells), site = floorplanSite(plan);
+  return cells.filter(/** 編集中の床へ追加できるか調べる。@param value 候補セル @returns 追加可能か */ value =>
+    site.has(value) && view.floorAllowedAt(cell(value)) && (plan.floors[value] === undefined || selected.has(value)));
+}
+
+/** セル集合を一括で塗り、一つの履歴にする。@param view 間取りのブラシ状態 @param cells 確定範囲 @returns なし */
+export function fillFloorplanBrush(view: BrushContext, cells: CellKey[]): void {
+  const plan = view.plan(); if (!plan || !cells.length) return;
+  const before = editSnapshot(view.document(), view.activeId!), oldNames = new Set(view.nameCells);
   try {
-    let source: Set<CellKey> | undefined;
-    if (view.tool === 'site') source = new Set(plan.site);
-    else if (view.tool === 'name-brush') source = view.nameCells;
-    const cells = preset ?? (!source && (view.tool.startsWith('floor-') || isEnvironmentTool(view.tool)) ? floorplanFill(plan, at, view.tool) : enclosedFill(at, plan.cols * plan.division, plan.rows * plan.division, fillBoundary(view.tool, plan, source)));
-    if (!cells) throw new Error('選択位置に閉じた範囲がありません。'); if (!cells.length) return;
     const brushIssue = floorBrushIssue(view, cells);
     if (brushIssue) throw new Error(brushIssue);
     if (view.tool === 'name-brush') updateNameRangeCells(view.nameCells, cells, false);

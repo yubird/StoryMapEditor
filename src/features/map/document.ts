@@ -7,7 +7,7 @@ import { defaultPalettes } from '../palette/palette.ts';
 import { MAP_CELL_METERS, MAP_MIN_SIZE, MAP_MAX_SIZE, MAP_INITIAL_SIZE } from './limits.ts';
 import type { Landscape } from '../brush/environment.ts';
 import type { CellKey, Division, Edge, Facility, GridPoint, MapDocument } from '../../models/map.ts';
-import { cell, center, columnName, key, point, position, rectangle } from '../../utils/grid.ts';
+import { bounds, cell, center, columnName, key, point, position, rectangle } from '../../utils/grid.ts';
 import { defaultEntrance, refreshEntrances } from '../placed-assets/entrances.ts';
 import { createPlacementCheck } from '../brush/tracks.ts';
 
@@ -28,10 +28,15 @@ export function addFacility(doc: Landscape, x: number, y: number, kind: Facility
   const error = createPlacementCheck(doc, facility)(facility); if (error) throw new Error(error);
   doc.facilities.push(facility); return facility;
 }
-/** 文書を変更せず新規配置する施設や駅を組み立てる。@param n 分割数 @param x 基準列 @param y 基準行 @param kind 置く種類 @param mode 文字サイズのモード @returns 新規配置候補 */
-export function initialFacility(n: Division, x: number, y: number, kind: Facility['kind'], mode: keyof typeof DEFAULT_FONT_SIZE = 'map'): Facility {
-  const facility: Facility = { id: crypto.randomUUID(), kind, name: kind === 'station' ? '駅' : '施設', origin: point(x * n, y * n, n),
-    cells: rectangle({ x: 0, y: 0 }, { x: n - 1, y: n - 1 }), appeared: false,
+/** 文書を変更せず新規配置する施設や駅を組み立てる。@param n 分割数 @param x 基準列 @param y 基準行 @param kind 置く種類 @param mode 文字サイズのモード @param shape 初期形状の絶対分割セル @returns 新規配置候補 */
+export function initialFacility(n: Division, x: number, y: number, kind: Facility['kind'], mode: keyof typeof DEFAULT_FONT_SIZE = 'map', shape?: CellKey[]): Facility {
+  const origin = shape ? bounds(shape) : { x: x * n, y: y * n };
+  const cells = shape ? shape.map(/** 原点相対に変換する。@param value 絶対セル @returns 相対セル */ value => {
+    const at = cell(value);
+    return key(at.x - origin.x, at.y - origin.y);
+  }) : rectangle({ x: 0, y: 0 }, { x: n - 1, y: n - 1 });
+  const facility: Facility = { id: crypto.randomUUID(), kind, name: kind === 'station' ? '駅' : '施設', origin: point(origin.x, origin.y, n),
+    cells, appeared: false,
     label: point(x * n + Math.floor(n / 2), y * n + Math.floor(n / 2), n), fontSize: DEFAULT_FONT_SIZE[mode], entrances: [] };
   if (kind !== 'station') facility.entrances.push(defaultEntrance(facility, n));
   recenterFacility(facility, n); return facility;

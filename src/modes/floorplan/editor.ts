@@ -1,14 +1,14 @@
 import { drawnLabelHit } from '../../features/canvas/render.ts';
 import { refreshEntrances } from '../../features/placed-assets/entrances.ts';
 import { fitCenteredObjectName } from '../../features/placed-assets/object-name.ts';
-import { initialNameCells, nameFacilityPlacement, placedGuide, type PlacementGuide } from '../../features/placed-assets/initial-placement.ts';
+import { placementCells, nameFacilityPlacement, placedGuide, type PlacementGuide } from '../../features/placed-assets/initial-placement.ts';
 import { fixtureInspector } from '../../features/floorplan/fixture-inspector.ts';
 import { paintTerrain } from '../../features/brush/stairs.ts';
 import { themedButton } from '../../components/themed-button.ts';
 import { nameSettingsFields } from '../../features/labels/settings-fields.ts';
 import { FloorplanRoomEditing } from './room-editing.ts';
 import { FloorplanStructureEditing } from './structure-editing.ts';
-import { applyFloorplanStroke, fillFloorplanBrush, floorBrushIssue, usesLocalBrush } from './brush.ts';
+import { applyFloorplanStroke, fillFloorplanBrush, floorplanFillCells, floorBrushIssue, usesLocalBrush } from './brush.ts';
 import { renderFloorplanInspector } from './inspector.ts';
 import { shiftComments } from '../../features/comments/grid.ts';
 import { buildingNameHit } from '../../features/floorplan/building-render.ts';
@@ -819,7 +819,7 @@ export class FloorplanEditor {
     }
     if (this.tool === 'stairs') { const start = this.clampCell(at); this.gesture = { mode: 'stairs-range', before: editSnapshot(this.host.document(), this.activeId!), start, last: start, fine: true }; (event.currentTarget as HTMLCanvasElement).setPointerCapture(event.pointerId); this.host.refresh(); return; }
     if (this.tool === 'name' || this.tool === 'name-brush') { const start = this.clampCell(at); this.gesture = { mode: this.tool === 'name' ? 'name-range' : 'paint', before: editSnapshot(this.host.document(), this.activeId!), start, last: start, fine: false, erase: event.shiftKey }; if (this.tool === 'name-brush') this.stroke(start); (event.currentTarget as HTMLCanvasElement).setPointerCapture(event.pointerId); this.host.refresh(); return; }
-    if (this.tool === 'name-place') { await this.placeNameRange(at); return; }
+    if (this.tool === 'name-place') { await this.placeNameRange(at, event.shiftKey); return; }
     if (this.tool === 'furniture' || this.tool === 'landscape') { await this.placeObject(at, this.tool); return; }
     if (this.tool === 'select') {
       const selected = this.selected();
@@ -853,7 +853,7 @@ export class FloorplanEditor {
     }
     const station = this.stationAt(at);
     if (this.selection?.kind === 'object' && !this.objectById(this.selection.id)) this.selection = null;
-    if (this.tool === 'station') { await this.placeStation(at); return; }
+    if (this.tool === 'station') { await this.placeStation(at, event.shiftKey); return; }
     if (this.tool === 'select' && selected && 'origin' in selected && !('color' in selected) && rectangularName(selected.cells) && !event.metaKey && !event.ctrlKey) {
       const b = bounds(facilityCells(selected, plan.division));
       if (handleHit((at.x - b.x - b.width) * gridPixels(this.host.scale(), plan.division), (at.y - b.y - b.height) * gridPixels(this.host.scale(), plan.division))) {
@@ -965,8 +965,11 @@ export class FloorplanEditor {
   /** 床材の矩形プレビューで配置条件を確認する。@param cells 矩形のセル @returns 拒否理由 */
   rectangleIssue(cells: CellKey[]): string | undefined { return floorBrushIssue(this.brushState, cells); }
 
-  /** 同じブラシで閉じた範囲を一括で塗る。@param at 内側の分割セル @param preset ペンから渡すセル集合 @returns なし */
-  fillBrush(at: Cell, preset?: CellKey[]): void { fillFloorplanBrush(this.brushState, at, preset); }
+  /** 塗りつぶし予定のセルを求める。@param at 起点 @returns セル集合、未閉塞ならnull */
+  fillCells(at: Cell): CellKey[] | null { return floorplanFillCells(this.brushState, at); }
+
+  /** 確定したセルを塗る。@param cells 対象セル @returns なし */
+  applyBrushCells(cells: CellKey[]): void { fillFloorplanBrush(this.brushState, cells); }
 
   /** 通常のブラシで局所更新を使うか判定する。@param なし @returns 局所更新を使うか */
   private partialBrush(): boolean { return usesLocalBrush(this.tool, this.eraseTargets); }
@@ -1254,13 +1257,15 @@ export class FloorplanEditor {
     this.host.commit(before);
   }
 
-  /** 現在のツールで新規配置する形状のプレビューを求める。@param at ポインター位置 @returns 配置候補 */
-  placementGuide(at: Cell): PlacementGuide | undefined {
+  /** 現在のツールで新規配置する形状のプレビューを求める。@param at ポインター位置 @param enclosed 閉塞範囲を使うか @returns 配置候補 */
+  placementGuide(at: Cell, enclosed: boolean): PlacementGuide | undefined {
     const plan = this.plan();
     if (!plan || this.structure.buildingReview || at.x < 0 || at.y < 0 || at.x >= plan.cols * plan.division || at.y >= plan.rows * plan.division) return;
-    if (this.tool === 'name-place') return { origin: { x: 0, y: 0 }, cells: initialNameCells(at, plan.division) };
+    const cells = this.tool === 'name-place' || this.tool === 'station' ? placementCells(plan, at, enclosed) : undefined;
+    if (cells && !cells.length) return;
+    if (this.tool === 'name-place' && cells) return { origin: { x: 0, y: 0 }, cells };
     if (this.tool === 'station') {
-      const item = this.stationCandidate(plan, at);
+      const item = this.stationCandidate(plan, at, cells);
       return placedGuide(item, plan, this.stationIssue(plan, item));
     }
     if (this.tool === 'furniture' || this.tool === 'landscape') {
@@ -1269,11 +1274,13 @@ export class FloorplanEditor {
     }
   }
 
-  /** 基準セルの名称範囲を設定して選択する。@param at 分割セル座標 @returns 完了 */
-  private async placeNameRange(at: Cell): Promise<void> {
+  /** 基準セルの名称範囲を設定して選択する。@param at 分割セル座標 @param enclosed 閉塞範囲を使うか @returns 完了 */
+  private async placeNameRange(at: Cell, enclosed: boolean): Promise<void> {
     const plan = this.plan()!, doc = this.host.document();
     if (at.x >= plan.cols * plan.division || at.y >= plan.rows * plan.division) return;
-    const label = await editNameRange(this.host.dialog, 'floorplan', doc.palettes.floorplan, initialNameCells(at, plan.division), plan.division);
+    const cells = placementCells(plan, at, enclosed);
+    if (!cells.length) return;
+    const label = await editNameRange(this.host.dialog, 'floorplan', doc.palettes.floorplan, cells, plan.division);
     if (!label) return;
     const before = editSnapshot(doc, this.activeId!);
     (plan.labels ??= []).push(label);
@@ -1321,9 +1328,9 @@ export class FloorplanEditor {
     const plan = this.plan()!;
     return [...plan.stations].reverse().find(/** 名称の表示範囲を調べる。@param station 駅 @returns 命中したか */ station => stationLabelAt(station, plan.division, at, this.host.scale()));
   }
-  /** 基準セルに駅の仮配置を作る。@param plan 編集階 @param at 分割セル座標 @returns 仮配置 */
-  private stationCandidate(plan: Floorplan, at: Cell): Facility {
-    return initialFacility(plan.division, Math.floor(at.x / plan.division), Math.floor(at.y / plan.division), 'station', 'floorplan');
+  /** 駅の仮配置を作る。@param plan 編集階 @param at 分割セル座標 @param cells 初期形状 @returns 仮配置 */
+  private stationCandidate(plan: Floorplan, at: Cell, cells?: CellKey[]): Facility {
+    return initialFacility(plan.division, Math.floor(at.x / plan.division), Math.floor(at.y / plan.division), 'station', 'floorplan', cells);
   }
 
   /** 駅の軌道・駅同士・設置物の配置制約を共通に調べる。@param plan 編集階 @param station 候補 @returns 配置を拒否する理由 */
@@ -1333,9 +1340,11 @@ export class FloorplanEditor {
     for (const item of plan.objects) if (objectsOverlap(item, station, plan.division)) return '他の設置物・駅と重なるため配置できません。';
   }
 
-  /** 駅の名称を設定して選択する。@param at 分割セル座標 @returns 完了 */
-  private async placeStation(at: Cell): Promise<void> {
-    const plan = this.plan()!, surface = landscape(plan), station = this.stationCandidate(plan, at);
+  /** 駅の名称を設定して選択する。@param at 分割セル座標 @param enclosed 閉塞範囲を使うか @returns 完了 */
+  private async placeStation(at: Cell, enclosed: boolean): Promise<void> {
+    const plan = this.plan()!, surface = landscape(plan), cells = placementCells(plan, at, enclosed);
+    if (!cells.length) return;
+    const station = this.stationCandidate(plan, at, cells);
     const issue = this.stationIssue(plan, station);
     if (issue) throw new Error(issue);
     if (!await nameFacilityPlacement(this.host.dialog, station, true)) return;
@@ -1364,7 +1373,7 @@ export class FloorplanEditor {
       this.tool = 'station';
       this.selection = null;
       this.host.refresh();
-      await this.placeStation(at);
+      await this.placeStation(at, event.shiftKey);
     }
   }
   /** 駅の移動・形状・ラベルを更新する。@param at ポインタ位置 @param g 編集操作 @returns なし */

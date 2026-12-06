@@ -1,4 +1,8 @@
-import type { Cell, CellKey, Division, Facility, MapDocument } from '../../models/map.ts';
+import { blankFillBoundary, enclosedFill } from '../brush/fill.ts';
+import { facilityCells } from '../map/document.ts';
+import type { Floorplan } from '../floorplan/model.ts';
+import { objectCells } from './objects.ts';
+import type { Cell, CellKey, Division, Facility, MapDrawing, MapDocument } from '../../models/map.ts';
 import type { InputDialog } from '../../components/dialog.ts';
 import { MIN_FONT_SIZE } from '../labels/defaults.ts';
 import { nameSettingsFields } from '../labels/settings-fields.ts';
@@ -18,6 +22,24 @@ export interface PlacementGuide {
 export function initialNameCells(at: Cell, division: Division): CellKey[] {
   const x = Math.floor(at.x / division) * division, y = Math.floor(at.y / division) * division;
   return rectangle({ x, y }, { x: x + division - 1, y: y + division - 1 });
+}
+
+/** 図面上の初期配置範囲を求める。@param view 配置する図面 @param at ポインター座標 @param enclosed 閉塞範囲を選ぶか @returns 絶対セル、閉塞しなければ空配列 */
+export function placementCells(view: MapDrawing | Floorplan, at: Cell, enclosed: boolean): CellKey[] {
+  if (!enclosed) return initialNameCells(at, view.division);
+  const occupied = new Set<CellKey>();
+  for (const label of view.labels ?? []) for (const value of label.cells) occupied.add(value);
+  const facilities = 'stations' in view ? view.stations : view.facilities;
+  for (const item of facilities) for (const value of facilityCells(item, view.division)) occupied.add(value);
+  if ('objects' in view) {
+    for (const item of view.objects) for (const value of objectCells(item, view.division)) occupied.add(value);
+  }
+  const boundary = blankFillBoundary(view, occupied);
+  /** 地形・床と配置済みの形状を境界にする。@param value 分割セル @returns 境界か */
+  function blocked(value: CellKey): boolean {
+    return boundary(value) || ('floors' in view && view.floors[value] !== undefined);
+  }
+  return enclosedFill({ x: Math.floor(at.x), y: Math.floor(at.y) }, view.cols * view.division, view.rows * view.division, blocked) ?? [];
 }
 
 /** 施設・駅の仮配置に表示する名称と文字設定を受け取る。@param dialog 入力画面 @param item 仮配置の施設・駅 @param floorplan 間取りに置くか @returns 確定したか */
