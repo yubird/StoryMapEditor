@@ -495,4 +495,6 @@ wa-button.palette-row::part(label) { display: grid; grid-template-columns: 20px 
   pointer-events:none;
 }
 
+#app-settings .mcp-port { margin-top: 16px; }
+#app-settings .mcp-port > wa-number-input { flex: 1; min-width: 0; }
 #app-settings > wa-input { display: block; margin: 16px 0 10px; }

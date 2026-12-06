@@ -1,7 +1,7 @@
 import type { Bounds, Cell } from '../../models/map.ts';
 import { bounds, cell, position } from '../../utils/grid.ts';
 import { CENTER_SIZES } from '../export/frame.ts';
-import { roomStructure } from './room-structure.ts';
+import { FIXTURE_REFERENCE_NOTE, roomStructure } from './room-structure.ts';
 import type { Place, PlaceRequest } from './places.ts';
 
 import { bearing } from './bearing.ts';
@@ -47,7 +47,7 @@ export function queryPlaces({name,args,data}:PlaceRequest):Record<string,unknown
     const location=geometry(subject,n), size=location.bounds;
     return {...identity(subject),...location, widthMeters:size && size.width*cellMeters,heightMeters:size && size.height*cellMeters,
       areaSquareMeters:subject.cells ? subject.cells.length*(cellMeters/n)**2 : null,
-      ...(structure && {counts:structure.counts,adjacentRooms:structure.adjacentRooms,...(args.details && {walls:structure.walls,fixtures:structure.fixtures})})};
+      ...(structure && {counts:structure.counts,adjacentRooms:structure.adjacentRooms,...(args.details && {walls:structure.walls,fixtures:structure.fixtures,fixtureReferenceNote:structure.fixtures.length ? FIXTURE_REFERENCE_NOTE : undefined})})};
   }
   let area=args.viewport?.area ?? args.area;
   let center:Cell|undefined;

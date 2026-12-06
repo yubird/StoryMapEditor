@@ -164,8 +164,17 @@ async function nativeHelpWorkflow(): Promise<void> {
         await expect(button).toBeInViewport();
       }
     }
+    const mcpGuide = guide.getByRole('article', { name: 'MCP接続', exact: true });
+    await expect(mcpGuide.getByRole('row', { name: /URL/ }).filter({ hasText: '127.0.0.1:39291/mcp' })).toHaveCount(1);
+    await expect(mcpGuide.getByText(/ポート番号は.*1024〜65535/)).toContainText('39291');
+    await expect(mcpGuide.getByRole('heading', { name: 'ChatGPTでの設定例（Mac版 26.1201.41126時点）' })).toBeVisible();
+    await expect(mcpGuide.getByRole('img', { name: /ChatGPTのプラグイン設定/ })).toBeVisible();
+    await expect(mcpGuide.getByRole('img', { name: /ChatGPTの接続設定/ })).toBeVisible();
+    await expect(mcpGuide.getByText(/ヘッダーを1行追加します/)).toContainText('Authorization');
+    await expect(mcpGuide.locator('blockquote')).toContainText('今開いている作品名');
+    await expect(mcpGuide.getByText(/冬に風が通りやすそうな部屋/)).toContainText('素材ごとの光透過率・光拡散・風透過率');
     await expect(guide.getByRole('table', { name: 'PNG出力' }).getByRole('rowheader')).toHaveText(['全体の概観', '現在の表示範囲', '選択物を中央']);
-    await expect(guide.locator('#workspace img')).toHaveCount(4);
+    await expect(guide.locator('#workspace img')).toHaveCount(6);
     await expect(guide.locator('#modes img')).toHaveCount(4);
     await expect(guide.locator('#extensions img')).toHaveCount(4);
     const paletteTools = await editor.locator('[data-palette-tool]').evaluateAll(

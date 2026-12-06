@@ -2,12 +2,13 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 
+import { DEFAULT_MCP_PORT, validMcpPort } from './mcp-port.js';
 import { accepts, mcpTools, PORT_IN_USE_EXIT } from './mcp-tools.js';
 
 const versions = ['2025-11-25', '2025-06-18', '2025-03-26'];
-const port = Number(process.env.STORYMAP_MCP_PORT ?? 39291);
+const port = Number(process.env.STORYMAP_MCP_PORT ?? DEFAULT_MCP_PORT);
 const verifier = process.env.STORYMAP_MCP_DIGEST;
-if (!verifier || !/^[0-9a-f]{64}$/.test(verifier) || !Number.isInteger(port) || port < 1 || port > 65535) throw new Error('MCPのポートまたはトークンの設定が不正です。');
+if (!verifier || !/^[0-9a-f]{64}$/.test(verifier) || !validMcpPort(port)) throw new Error('MCPのポートまたはトークンの設定が不正です。');
 const expected = Buffer.from(verifier, 'hex');
 const pending = new Map<number, (port: Electron.MessagePortMain) => void>();
 let sequence = 0;

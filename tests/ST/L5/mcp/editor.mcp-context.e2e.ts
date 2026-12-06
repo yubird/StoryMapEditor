@@ -107,6 +107,10 @@ async function inspectEditor(): Promise<void> {
   floor.rooms=[west,east];
   const window=makeTestFixture(floor.walls[0],4,'window',2,4);
   window.configuration={sillHeightCm:80,openingHeightCm:60,treatment:'materials',segments:[{materialId:'shoji',heightCm:30},{materialId:'lattice',heightCm:30}]};
+  const expectedSegments = [
+    {materialId:'shoji',name:'障子',heightCm:30,lightTransmission:0.4,lightDiffusion:'high',windTransmission:0},
+    {materialId:'lattice',name:'格子',heightCm:30,lightTransmission:0.8,lightDiffusion:'low',windTransmission:0.8},
+  ];
   floor.fixtures=[window,makeTestFixture(floor.walls[0],4,'window',22,4)];
   facility.floorplanId=crypto.randomUUID();
   const chapter=crypto.randomUUID(), scene=crypto.randomUUID(), other=crypto.randomUUID();
@@ -161,7 +165,8 @@ async function inspectEditor(): Promise<void> {
       expect(image.structuredContent).toMatchObject({diagram:destination.diagram,center:destination.center,size:'近傍',nextSize:'周辺',zoomPercent:100,targetClipped:false});
       const legend=await call('get_map_legend',{renderId,point:{x:188,y:188}});
       expect(legend.structuredContent?.entries,JSON.stringify(legend.content)).toContainEqual(expect.objectContaining({kind:'window',id:window.id,
-        segments:[expect.objectContaining({name:'障子'}),expect.objectContaining({name:'格子'})],shutters:true}));
+        segments:expectedSegments,shutters:true}));
+      expect(legend.structuredContent.fixtureReferenceNote).toContain('アプリの参考値');
       expect((await call('get_map_legend',{renderId,id:window.id})).structuredContent.total).toBe(1);
       expect((await call('get_map_legend',{renderId,point:{x:500,y:100}})).isError).toBe(true);
       expect((await call('get_map_legend',{renderId:'missing'})).isError).toBe(true);
@@ -268,9 +273,9 @@ async function inspectEditor(): Promise<void> {
       const selected=(await context()).structuredContent;
       expect(selected.selection).toMatchObject({kind:'room',id:west.id});
       const detail=(await call('get_place',{diagram,id:selected.selection.id,details:true})).structuredContent;
-      expect(detail).toMatchObject({region:region.region,facility:plan.facility,areaSquareMeters:16,center:{x:3,y:3},widthMeters:4,heightMeters:4,
+      expect(detail).toMatchObject({fixtureReferenceNote:legend.structuredContent.fixtureReferenceNote,region:region.region,facility:plan.facility,areaSquareMeters:16,center:{x:3,y:3},widthMeters:4,heightMeters:4,
         counts:{walls:4,doors:0,windows:1},adjacentRooms:[{id:east.id}],fixtures:[{id:window.id,widthMeters:1,directions:['西'],sillHeightCm:80,
-          segments:[{name:'障子'},{name:'格子'}],bodyState:'closed',shutters:true,shutterState:'open'}]});
+          segments:expectedSegments,bodyState:'closed',shutters:true,shutterState:'open'}]});
       expect((await call('list_nearby',{diagram,id:west.id,kind:'room'})).structuredContent.places).toEqual([
         expect.objectContaining({id:east.id,distanceMeters:4,direction:'北',sharesWall:true})]);
       expect((await call('list_nearby',{diagram,area:{x:5,y:1,width:1,height:1}})).structuredContent.places).toEqual([expect.objectContaining({id:east.id})]);
@@ -291,21 +296,23 @@ test('ローカルMCPで起動中の編集状態を取得し、再起動後に�
 /** 通常起動で設定の切替・認証・再起動・失効を確かめる。@param なし @returns 完了 */
 async function menuSettings(): Promise<void> {
   const port = await availablePort();
-  const endpoint = 'http://127.0.0.1:' + port + '/mcp';
+  const initialEndpoint = 'http://127.0.0.1:' + port + '/mcp';
+  let endpoint = initialEndpoint;
   const directory = test.info().outputPath('profile', '.storymap');
   const env: Record<string,string> = {STORYMAP_SETTINGS_DIR:directory, STORYMAP_MCP_PORT:String(port)};
   for (const [key,value] of Object.entries(process.env)) if (!(key in env) && value !== undefined) env[key] = value;
   delete env.ELECTRON_RUN_AS_NODE;
   delete env.STORYMAP_MCP_TOKEN;
-  /** 接続可否と認証結果を読む。@param token 検証する認証値 @returns HTTPステータスまたは停止時0 */
-  async function ping(token = ''): Promise<number> {
-    try { return (await fetch(endpoint, {method:'POST', headers:{'Content-Type':'application/json', Authorization:'Bearer '+token}, body:JSON.stringify({jsonrpc:'2.0',id:1,method:'ping'}), signal:AbortSignal.timeout(2000)})).status; }
+  /** 接続可否と認証結果を読む。@param token 検証する認証値 @param url 問い合わせ先 @returns HTTPステータスまたは停止時0 */
+  async function ping(token = '', url = endpoint): Promise<number> {
+    try { return (await fetch(url, {method:'POST', headers:{'Content-Type':'application/json', Authorization:'Bearer '+token}, body:JSON.stringify({jsonrpc:'2.0',id:1,method:'ping'}), signal:AbortSignal.timeout(2000)})).status; }
     catch { return 0; }
   }
   let original = '';
   const path = join(directory, 'settings.json');
   for (const launch of [1,2,3,4,5]) {
-    if (launch === 4) await writeFile(path, JSON.stringify({mcpEnabled:true, mcpToken:original, other:'preserved'}));
+    if (launch === 4) endpoint = initialEndpoint;
+    if (launch === 4) await writeFile(path, JSON.stringify({mcpEnabled:true, mcpToken:original, mcpPort:1023, other:'preserved'}));
     if (launch === 5) await writeFile(path, JSON.stringify({mcpEnabled:true, mcpTokenEncrypted:'broken'}));
     const app = await _electron.launch({executablePath:'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor', args:['--use-mock-keychain'], env});
     try {
@@ -320,6 +327,8 @@ async function menuSettings(): Promise<void> {
       const dialog = page.getByRole('dialog', {name:'設定',exact:true});
       const toggle = dialog.getByRole('switch', {name:'MCP機能を有効化'});
       const copy = dialog.getByRole('button', {name:'接続トークンをコピー'});
+      const portField = dialog.getByLabel('ポート番号', {exact:true});
+      const applyPort = dialog.getByRole('button', {name:'適用',exact:true});
       await expect(toggle).toBeEnabled();
       if (launch === 5) {
         await expect(toggle).toBeChecked();
@@ -331,6 +340,7 @@ async function menuSettings(): Promise<void> {
         await expect(toggle).toBeEnabled();
       } else if (launch === 4 || launch === 2) {
         await expect(toggle).toBeChecked();
+        await expect(dialog.getByLabel('ローカル接続先')).toHaveValue(endpoint);
         expect(await ping(original)).toBe(200);
         await copy.click();
         await expect(dialog.getByRole('status')).toContainText('コピーしました');
@@ -345,6 +355,7 @@ async function menuSettings(): Promise<void> {
         await expect(toggle).not.toBeChecked();
         await expect(copy).toBeHidden();
         expect(await ping()).toBe(0);
+        await expect(portField).toBeHidden();
         if (launch === 1) {
           await app.evaluate(/** 暗号化できない状態を一度だけ再現する。@param electron Electron API @returns なし */ ({safeStorage}) => {
             const available = safeStorage.isAsyncEncryptionAvailable;
@@ -364,15 +375,53 @@ async function menuSettings(): Promise<void> {
           try {
             await dialog.getByText('MCP機能を有効化', {exact:true}).click();
             await expect(dialog.getByRole('status')).toContainText(`ポート${port}は使用中です`);
-            await expect(toggle).not.toBeChecked();
+            await expect(toggle).toBeChecked();
             await expect(copy).toBeHidden();
+            await expect(portField).toHaveValue(String(port));
+            const steppers = dialog.locator('wa-number-input');
+            for (const number of [1023, 1024, 8080, 65535, 65536]) {
+              await portField.fill(String(number));
+              expect(await steppers.evaluate(/** 適用時と同じ数値フォームの妥当性を調べる。@param field 数値フォーム @returns 入力値が有効か */ field => (field as import('@awesome.me/webawesome/dist/components/number-input/number-input.js').default).checkValidity())).toBe(number >= 1024 && number <= 65535);
+            }
+            await portField.fill('40000');
+            await steppers.locator('[part~=stepper-increment]').click();
+            await expect(portField).toHaveValue('40001');
+            await steppers.locator('[part~=stepper-decrement]').click();
+            await expect(portField).toHaveValue('40000');
+            const free = await availablePort();
+            endpoint = 'http://127.0.0.1:' + free + '/mcp';
+            await portField.fill(String(free));
+            await applyPort.click();
+            await expect(dialog.getByLabel('ローカル接続先')).toHaveValue(endpoint);
+            await copy.click();
+            await expect(dialog.getByRole('status')).toContainText('コピーしました');
+            const sameToken = await app.evaluate(/** 接続試験用の認証値を取得する。@param electron Electron API @returns 試験トークン */ ({clipboard}) => clipboard.readText());
+            for (const invalid of [1023, 65536]) {
+              const state = await page.evaluate(/** 設定窓口に範囲外の番号を直接渡す。@param number 検証する値 @returns 設定結果 */ number => window.desktop!.mcpSettings!('port', number), invalid);
+              expect(state.issue).toContain('1024〜65535');
+              expect(state.endpoint).toBe(endpoint);
+            }
+            await portField.fill(String(port));
+            await applyPort.click();
+            await expect(dialog.getByRole('status')).toContainText(`ポート${port}は使用中です`);
+            await expect(portField).toHaveValue(String(free));
+            expect(await ping(sameToken)).toBe(200);
+            const previousEndpoint = endpoint;
+            const next = await availablePort();
+            endpoint = 'http://127.0.0.1:' + next + '/mcp';
+            await portField.fill(String(next));
+            await applyPort.click();
+            await expect(dialog.getByLabel('ローカル接続先')).toHaveValue(endpoint);
+            expect(await ping(sameToken)).toBe(200);
+            expect(await ping(sameToken, previousEndpoint)).toBe(0);
           } finally {
             const closed = once(busy, 'close');
             busy.close();
             await closed;
           }
+        } else {
+          await dialog.getByText('MCP機能を有効化', {exact:true}).click();
         }
-        await dialog.getByText('MCP機能を有効化', {exact:true}).click();
         await expect(copy).toBeEnabled();
         await expect(dialog.getByLabel('ローカル接続先')).toHaveValue(endpoint);
         await copy.click();

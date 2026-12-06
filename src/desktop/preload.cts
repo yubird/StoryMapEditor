@@ -70,6 +70,6 @@ function onMcpContext(read: (name:string, args:unknown, onCancel:(cancel:()=>voi
 }
 /** ネイティブメニューから設定画面を開く。@param open 設定表示処理 @returns なし */
 function onSettings(open: () => void): void { ipcRenderer.on('show-settings', /** IPC情報を渡さず設定を表示する。@param なし @returns なし */ () => open()); }
-/** メインプロセスに設定の照会・変更を依頼する。@param action 設定操作 @returns 表示用の状態 */
-function mcpSettings(action: string) { return ipcRenderer.invoke('mcp-settings', action); }
+/** メインプロセスに設定の照会・変更を依頼する。@param action 設定操作 @param port 変更するポート @returns 表示用の状態 */
+function mcpSettings(action: string, port?: number) { return ipcRenderer.invoke('mcp-settings', action, port); }
 contextBridge.exposeInMainWorld('desktop', { onSettings, mcpSettings, workspace, onMcpContext, chooseExportTarget, saveFile, setProjectFile, setReadOnly, chooseProjectFile, acceptProjectPath, reloadProjectFile, onAction, setCommandState, onExternalOpen, takeExternalFile });

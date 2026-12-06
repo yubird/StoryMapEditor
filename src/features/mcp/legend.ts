@@ -5,7 +5,7 @@ import { labelLines } from '../canvas/render.ts';
 import { drawingContext } from '../canvas/surface.ts';
 import { FLOOR_MATERIALS } from '../floorplan/model.ts';
 import { trackInCell, trackPath } from '../track/geometry.ts';
-import { describeFixture } from './room-structure.ts';
+import { describeFixture, FIXTURE_REFERENCE_NOTE } from './room-structure.ts';
 import { geometry, intersects } from './place-geometry.ts';
 import type { Place } from './places.ts';
 import type { LegendArgs } from './render-cache.ts';
@@ -107,5 +107,6 @@ export function mapLegend({frame,data}:RenderJob,args:LegendArgs) {
       if (line(start,end,half)) add({...describeFixture(fixture,start,end,[]),color:fixture.kind==='window'?'#b5e2f2':'#fff1d6',startPixel:pixel(start),endPixel:pixel(end)});
     }
   }
-  return {coordinateUnit:'baseCell',pixelOrigin:'topLeft',area,groups:[...groups.values()],entries:results,total,nextOffset:offset+limit<total?offset+limit:null};
+  const hasFixtures = results.some(/** このページに建具の明細があるか調べる。@param entry 凡例の項目 @returns 戸または窓なら真 */ entry => entry.kind === 'door' || entry.kind === 'window');
+  return {fixtureReferenceNote:hasFixtures ? FIXTURE_REFERENCE_NOTE : undefined,coordinateUnit:'baseCell',pixelOrigin:'topLeft',area,groups:[...groups.values()],entries:results,total,nextOffset:offset+limit<total?offset+limit:null};
 }

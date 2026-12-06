@@ -6,11 +6,19 @@ import type { PlanFixture } from '../floorplan/model.ts';
 import { bearing } from './bearing.ts';
 import type { Place, PlaceData } from './places.ts';
 
+export const FIXTURE_REFERENCE_NOTE = '素材は上段から順に記載。光透過率・風透過率は0〜1（1は100%）、光拡散はnone・low・highで表したアプリの参考値です。室内の照度・室温・風量は算出していません。本体と雨戸の開閉状態は保存値で、現在のアプリでは操作できません。';
+
 interface Portion {wallId:string; kind:string; start:Cell; end:Cell; direction:string; sharedWith:string|null; lengthMeters:number}
 /** 建具に保存されている素材構成と実際の設置区間を返す。@param fixture 建具 @param start 両端の始点 @param end 終点 @param directions 部屋から見た方角 @returns 建具の明細 */
 export function describeFixture(fixture:PlanFixture,start:Cell,end:Cell,directions:string[]) {
   const config=fixture.configuration;
-  const segments=config?.treatment==='materials' ? config.segments.map(/** 配置済み素材の名称を添える。@param segment 一段の設定 @returns 素材と高さ */ segment=>({...segment,name:MATERIALS[segment.materialId].name})) : undefined;
+  const segments = config?.treatment === 'materials' ? config.segments.map(
+    /** 設置された段の寸法に素材表の参考値を添える。@param segment 上から順に並ぶ素材の一段 @returns 素材名・寸法・透過と拡散の参考値 */
+    segment => {
+      const material = MATERIALS[segment.materialId];
+      return {...segment, name:material.name, lightTransmission:material.light, lightDiffusion:material.diffusion, windTransmission:material.wind};
+    }
+  ) : undefined;
   return {id:fixture.id,parentWallId:fixture.parentId,kind:fixture.kind,start,end,directions,widthMeters:Math.hypot(end.x-start.x,end.y-start.y),
     treatment:config?.treatment,segments,material:config ? undefined : fixture.material,bodyState:fixture.bodyState,
     sillHeightCm:config?.sillHeightCm ?? fixture.sillHeightCm,openingHeightCm:config?.openingHeightCm ?? fixture.openingHeightCm,

@@ -6,6 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { once } from 'node:events';
+import { DEFAULT_MCP_PORT, MIN_MCP_PORT, MAX_MCP_PORT, validMcpPort } from './mcp-port.js';
 import { startMcp } from './mcp.js';
 
 type Ownership = { directory:string; role:'owner'|'secondary'|'error' };
@@ -35,6 +36,8 @@ export function installMcpSettings(ownership:Ownership, getEditor: () => Browser
   const {directory,role}=ownership;
   const path = join(directory, 'settings.json');
   let settings: Record<string, unknown> = {};
+  const initialPort = Number(process.env.STORYMAP_MCP_PORT);
+  let port = validMcpPort(initialPort) ? initialPort : DEFAULT_MCP_PORT;
   let token: string | undefined;
   let service: ReturnType<typeof startMcp> | undefined;
   let issue = '';
@@ -51,6 +54,7 @@ export function installMcpSettings(ownership:Ownership, getEditor: () => Browser
       if (contents !== undefined) {
         settings = JSON.parse(contents);
         if (!settings || typeof settings !== 'object' || Array.isArray(settings)) throw new Error();
+        if (validMcpPort(settings.mcpPort)) port = settings.mcpPort;
       } else token = process.env.STORYMAP_MCP_TOKEN;
     } catch { issue = '設定ファイルを読み込めません。'; readFailed = true; return; }
     if (settings.mcpEnabled === true) {
@@ -68,27 +72,25 @@ export function installMcpSettings(ownership:Ownership, getEditor: () => Browser
       } catch { issue = 'MCPトークンを復元できません。キーチェーンと設定ファイルを確認してください。'; return; }
     }
     if (token) {
-      try { await start(token); }
+      try { service = await start(token, port); }
       catch (error) { issue = error instanceof Error ? error.message : 'MCPを起動できません。'; }
     }
   }
-  /** 待受が成功してから操作を完了する。@param value 接続トークン @returns 完了 */
-  async function start(value: string): Promise<void> {
-    const launched = startMcp(getEditor, app.getVersion(), value);
-    service = launched;
+  /** 指定ポートで待受に成功したプロセスを返す。@param value 接続トークン @param selected 待受ポート @returns 起動済みサービス */
+  async function start(value: string, selected: number) {
+    const launched = startMcp(getEditor, app.getVersion(), value, selected);
     launched.child.once('exit', /** 予期しない終了を検出する。@param なし @returns なし */ () => {
       if (service === launched) { service = undefined; issue = 'MCPの待ち受けが停止しました。'; }
     });
     await launched.ready;
+    return launched;
   }
-  /** ポート解放が完了するまで待つ。@param なし @returns 完了 */
-  async function stop(): Promise<void> {
-    const running = service;
+  /** ポート解放が完了するまで待つ。@param running 停止する待受 @returns 完了 */
+  async function stop(running: typeof service): Promise<void> {
     if (!running) return;
-    service = undefined;
+    if (running === service) service = undefined;
     const exited = once(running.child, 'exit');
-    running.child.kill();
-    await exited;
+    if (running.child.kill()) await exited;
   }
   /** キーチェーンの鍵で保存用の暗号文を作る。@param value 接続トークン @returns Base64表現の暗号文 */
   async function encryptToken(value: string): Promise<string> {
@@ -97,9 +99,9 @@ export function installMcpSettings(ownership:Ownership, getEditor: () => Browser
       return (await safeStorage.encryptStringAsync(value)).toString('base64');
     } catch { throw new Error('MCPトークンを暗号化できません。キーチェーンを確認してください。'); }
   }
-  /** オン・オフと暗号文を同じファイルに保存する。@param encrypted 有効時の暗号文 @returns 完了 */
-  async function persist(encrypted?: string): Promise<void> {
-    const next: Record<string, unknown> = {...settings, mcpEnabled:Boolean(encrypted), mcpTokenEncrypted:encrypted};
+  /** オン・オフと暗号文、選択ポートを同じファイルに保存する。@param encrypted 有効時の暗号文 @param selected 保存するポート @returns 完了 */
+  async function persist(encrypted?: string, selected = port): Promise<void> {
+    const next: Record<string, unknown> = {...settings, mcpEnabled:Boolean(encrypted), mcpTokenEncrypted:encrypted, mcpPort:selected};
     delete next.mcpToken;
     await mkdir(directory, {recursive:true, mode:0o700});
     const temporary = join(directory, '.settings-' + randomUUID());
@@ -108,21 +110,36 @@ export function installMcpSettings(ownership:Ownership, getEditor: () => Browser
       await rename(temporary, path);
     } finally { await rm(temporary, {force:true}); }
     settings = next;
+    port = selected;
   }
-  /** 状態を変更し、保存失敗時は新しい待受を破棄する。@param enable 許可するか @returns 完了 */
-  async function change(enable: boolean): Promise<void> {
+  /** 有効化・停止とポート変更を行う。@param action 設定操作 @param selected 入力されたポート @returns 完了 */
+  async function change(action: 'enable' | 'disable' | 'port', selected: unknown): Promise<void> {
     if (readFailed) return;
     try {
-      if (enable) {
+      if (action === 'port') {
+        if (!token) throw new Error(issue || 'MCPを有効にしてください。');
+        if (!validMcpPort(selected)) throw new Error(`MCPのポート番号は${MIN_MCP_PORT}〜${MAX_MCP_PORT}の整数で指定してください。`);
+        if (!service || selected !== port) {
+          const previous = service;
+          const replacement = await start(token, selected);
+          try {
+            const encrypted = typeof settings.mcpTokenEncrypted === 'string' ? settings.mcpTokenEncrypted : await encryptToken(token);
+            await persist(encrypted, selected);
+          } catch (error) { await stop(replacement); throw error; }
+          service = replacement;
+          await stop(previous);
+        }
+      } else if (action === 'enable') {
         if (service) return;
-        const value = randomBytes(32).toString('hex');
-        const encrypted = await encryptToken(value);
-        await start(value);
-        try { await persist(encrypted); } catch (error) { await stop(); throw error; }
-        token = value;
+        if (!token) {
+          const value = randomBytes(32).toString('hex');
+          await persist(await encryptToken(value));
+          token = value;
+        }
+        service = await start(token, port);
       } else {
         await persist();
-        await stop();
+        await stop(service);
         token = undefined;
       }
       issue = '';
@@ -130,21 +147,21 @@ export function installMcpSettings(ownership:Ownership, getEditor: () => Browser
       issue = error instanceof Error && error.message.startsWith('MCP') ? error.message : '設定を保存できませんでした。';
     }
   }
-  /** 編集ウィンドウからの操作を直列化し、秘密値を含まない状態を返す。@param event 要求元 @param action 操作 @returns 表示用の状態 */
-  async function handle(event: IpcMainInvokeEvent, action: unknown) {
+  /** 編集ウィンドウからの操作を直列化し、秘密値を含まない状態を返す。@param event 要求元 @param action 操作 @param selected 指定ポート @returns 表示用の状態 */
+  async function handle(event: IpcMainInvokeEvent, action: unknown, selected: unknown) {
     if (!isDocumentWindow(event.sender.id) || event.senderFrame !== event.sender.mainFrame || event.senderFrame?.url.split('?')[0] !== editorUrl) throw new Error('設定操作の要求元が不正です。');
     if (role!=='owner') {
       const issue=role==='secondary' ? '先に起動したStoryMapEditorがMCPを担当するため、この起動では無効です。' : 'MCPの担当を確認できません。設定ディレクトリを確認してください。';
       if (action!=='read') throw new Error(issue);
-      return {enabled:false,listening:false,locked:true,secondary:role==='secondary',issue,endpoint:''};
+      return {enabled:false,listening:false,locked:true,secondary:role==='secondary',issue,port,endpoint:''};
     }
-    if (action === 'enable' || action === 'disable') pending = pending.then(change.bind(null, action === 'enable'));
+    if (action === 'enable' || action === 'disable' || action === 'port') pending = pending.then(change.bind(null, action, selected));
     await pending;
     if (action === 'copy') {
       if (!service || !token) throw new Error('MCPが停止しています。');
       await clipboard.writeText(token);
     }
-    return {enabled:settings.mcpEnabled === true || Boolean(token), listening:Boolean(service), locked:readFailed, secondary:false, issue, endpoint:'http://127.0.0.1:' + (process.env.STORYMAP_MCP_PORT ?? 39291) + '/mcp'};
+    return {enabled:settings.mcpEnabled === true || Boolean(token), listening:Boolean(service), locked:readFailed, secondary:false, issue, port, endpoint:'http://127.0.0.1:' + port + '/mcp'};
   }
   ipcMain.handle('mcp-settings', handle);
 }
