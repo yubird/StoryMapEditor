@@ -1,6 +1,6 @@
 {
   "name": "story-map-editor",
-  "version": "0.29.10",
+  "version": "0.29.18",
   "private": true,
   "description": "物語執筆用の地域マップ編集アプリ",
   "type": "module",
@@ -15,6 +15,7 @@
     "test:system": "node scripts/run-node-tests.mjs ST",
     "test:ui": "playwright test",
     "test:desktop": "playwright test --config playwright.desktop.config.ts",
+    "test:mcp": "playwright test --config playwright.mcp.config.ts",
     "build:help": "node scripts/build-help.mjs && tailwindcss -i src/assets/help/style.css -o dist/help/style.css --minify",
     "build": "npm run check && vite build && npm run build:help && node scripts/build-about.mjs && tsc -p tsconfig.desktop.json",
     "start": "npm run build && node src/desktop/start.mjs",

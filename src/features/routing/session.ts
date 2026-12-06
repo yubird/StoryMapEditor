@@ -1,3 +1,4 @@
+import { routeMeters, walkingEstimates } from './walking.ts';
 import type { CellKey, MapDrawing } from '../../models/map.ts';
 /** モード別の探索を支える一時表示・経由地・時間表示の共通基盤。 */
 export abstract class RouteSession {
@@ -46,9 +47,9 @@ export abstract class RouteSession {
     const lines = ['ルート探索', !this.stops.length ? '出発点を選択中' : this.stops.length === 1 ? '到着点を選択中' : `出発 → 経由地${this.stops.length - 2}か所 → 到着`];
     if (this.busy) lines.push('探索中…');
     if (this.path.length) {
-      const meters = this.distanceInCells(this.path) * doc.cellMeters / doc.division;
+      const meters = routeMeters(this.distanceInCells(this.path),doc);
       lines.push(`行程 ${meters.toLocaleString('ja-JP')}m`);
-      for (const [name, speed] of [['ゆっくり目',3],['普通',4],['早足',5]] as const) lines.push(`${name}：約${Math.max(1, Math.ceil(meters / (speed * 1000 / 60)))}分（${speed}km/h）`);
+      for (const {name,speedKmh,minutes} of walkingEstimates(meters)) lines.push(`${name}：約${minutes}分（${speedKmh}km/h）`);
       lines.push(this.addingWaypoint ? '経由地を選択中' : '経由地は最大10か所');
     }
     if (this.warning) lines.push(`⚠ ${this.warning}`);

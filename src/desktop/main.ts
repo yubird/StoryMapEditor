@@ -1,3 +1,4 @@
+import { installMcpSettings, reserveMcpOwnership } from './mcp-settings.js';
 import { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, systemPreferences } from 'electron';
 import { readFile, stat, writeFile, rename, unlink } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
@@ -10,6 +11,7 @@ import { Workspace } from './workspace.js';
 import { installWorkspaceIPC } from './workspace-ipc.js';
 import { showAboutPanel } from './about.js';
 
+const mcpOwnership = reserveMcpOwnership();
 const projectPaths = new Map<number, string>();
 const selectedPaths = new Map<number, string>();
 const textEditors = new Set<number>();
@@ -106,6 +108,13 @@ function activateDocumentWindow(id: number): void {
 function updateWindowChecks(): void {
   const focused = BrowserWindow.getFocusedWindow()?.webContents.id;
   for (const item of windowTitles) { const menuItem = Menu.getApplicationMenu()?.getMenuItemById(`window-${item.id}`); if (menuItem) menuItem.checked = item.id === focused; }
+}
+/** 文書ウィンドウにアプリ設定を表示する。@param なし @returns なし */
+function showSettings(): void {
+  const window = mcpEditor() ?? documentWindows.values().next().value;
+  if (!window) { createWindow(); const created = mcpEditor(); created?.webContents.once('did-finish-load', showSettings); return; }
+  activateDocumentWindow(window.webContents.id);
+  window.webContents.send('show-settings');
 }
 /** 閲覧ウィンドウを独立して開く。@param なし @returns なし */
 function createViewer(): void { createWindow(true); }
@@ -208,6 +217,11 @@ function setReadOnly(event:Electron.IpcMainInvokeEvent,value:unknown):void {
   refreshDocumentWindows();
   if(BrowserWindow.getFocusedWindow()?.webContents.id===event.sender.id)applyCommandState(event.sender.id,states.get(event.sender.id));
 }
+/** MCPが参照する編集ウィンドウを一意に解決する。@param なし @returns 編集ウィンドウまたは未特定 */
+function mcpEditor(): BrowserWindow | undefined {
+  const editors = [...documentWindows.values()].filter(/** 独立した閲覧ウィンドウを除く。@param window 文書画面 @returns 編集側か */ window => !viewerWindows.has(window.webContents.id));
+  return editors.length === 1 ? editors[0] : undefined;
+}
 /** 起動時にメニューと画面を用意する。@param なし @returns なし */
 function ready(): void {
   try { workspace.sweep(); }
@@ -226,6 +240,7 @@ function ready(): void {
   ipcMain.on('external-editor-ready', externalEditorReady);
   ipcMain.on('external-open-finished', finishExternal);
   ipcMain.on('editor-state', commandState);
+  installMcpSettings(mcpOwnership, mcpEditor, editorUrl.href, isDocumentWindow);
   installMenu();
   createWindow();
   initialized = true; if (externalBatch.length) { if (externalTimer) clearTimeout(externalTimer); externalTimer = setTimeout(resolveExternalBatch, 200); } else dispatchExternal();
@@ -235,7 +250,7 @@ function ready(): void {
 function installMenu(): void {
   if (quitting) return;
   Menu.setApplicationMenu(Menu.buildFromTemplate([
-    { label: 'StoryMapEditor', submenu: [{ id: 'about', label: 'StoryMapEditorについて', click: showAbout }, { type: 'separator' }, { role: 'quit', label: 'StoryMapEditorを終了' }] },
+    { label: 'StoryMapEditor', submenu: [{ id: 'about', label: 'StoryMapEditorについて', click: showAbout }, { type: 'separator' }, { id: 'settings', label: '設定…', accelerator: 'CmdOrCtrl+,', click: showSettings }, { type: 'separator' }, { role: 'quit', label: 'StoryMapEditorを終了' }] },
     { label: 'ファイル', submenu: [{ id: 'new', label: '新規作成', accelerator: 'CmdOrCtrl+N', click: menuCommand.bind(null, 'new') }, { id: 'open', label: '作品を開く', accelerator: 'CmdOrCtrl+O', click: menuCommand.bind(null, 'open') }, { id: 'open-readonly', label: '作品を閲覧専用で開く', click: menuCommand.bind(null, 'open-readonly') }, { id: 'reload', label: 'マップを再読み込み', enabled: false, click: menuCommand.bind(null, 'reload') }, { id: 'save', label: '保存', enabled: false, accelerator: 'CmdOrCtrl+S', click: menuCommand.bind(null, 'save') }, { id: 'save-as', label: '名前を付けて保存', enabled: false, accelerator: 'CmdOrCtrl+Shift+S', click: menuCommand.bind(null, 'save-as') }, { type: 'separator' }, { id: 'export', label: 'PNG出力', enabled: false, accelerator: 'CmdOrCtrl+Shift+E', click: menuCommand.bind(null, 'export') }, { type: 'separator' }, { id: 'close-work', label: 'ウィンドウを閉じる', accelerator: 'CmdOrCtrl+W', click: closeWorkOrWindow }] },
     { label: '編集', submenu: [{ id: 'undo', label: '戻す', enabled: false, accelerator: 'CmdOrCtrl+Z', click: menuCommand.bind(null, 'undo') }, { id: 'redo', label: 'やり直す', enabled: false, accelerator: 'CmdOrCtrl+Shift+Z', click: menuCommand.bind(null, 'redo') }, { id: 'rename', label: 'マップ名を変更', enabled: false, click: menuCommand.bind(null, 'rename') }, { type: 'separator' }, { id: 'add-left', label: '左に列を追加', enabled: false, click: menuCommand.bind(null, 'add-left') }, { id: 'add-right', label: '右に列を追加', enabled: false, click: menuCommand.bind(null, 'add-right') }, { id: 'add-top', label: '上に行を追加', enabled: false, click: menuCommand.bind(null, 'add-top') }, { id: 'add-bottom', label: '下に行を追加', enabled: false, click: menuCommand.bind(null, 'add-bottom') }, { type: 'separator' }, { id: 'cut', role: 'cut', label: 'カット', enabled: false }, { id: 'copy', label: 'コピー', enabled: false, accelerator: 'CmdOrCtrl+C', click: menuCommand.bind(null, 'copy') }, { id: 'paste', label: 'ペースト', enabled: false, accelerator: 'CmdOrCtrl+V', click: menuCommand.bind(null, 'paste') }, { id: 'select-all', label: 'すべて選択', enabled: false, accelerator: 'CmdOrCtrl+A', click: menuCommand.bind(null, 'select-all') }] },
     { label: 'ウィンドウ', submenu: [{ id: 'new-viewer', label: '閲覧専用ウィンドウを開く', click: createViewer }, { type: 'separator' }, { role: 'minimize', label: '最小化' }, { role: 'front', label: 'すべてを手前に移動' }, { type: 'separator' }, ...windowTitles.map(/** マップウィンドウを切り替える項目を作る。@param item ウィンドウの表示情報 @returns メニュー項目 */ (item): Electron.MenuItemConstructorOptions => ({ id: `window-${item.id}`, label: item.title, type: 'checkbox', click: activateDocumentWindow.bind(null, item.id) }))] },

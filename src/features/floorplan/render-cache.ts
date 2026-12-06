@@ -1,3 +1,4 @@
+import { drawingSurface, drawingContext, type CanvasSurface } from '../canvas/surface.ts';
 import { CANVAS_METRICS } from '../canvas/metrics.ts';
 import { retainImage, touchImage, forgetImage, releaseCanvasSurface } from '../canvas/image-budget.ts';
 import { requestRaster } from '../canvas/raster.ts';
@@ -11,7 +12,7 @@ export interface WallGeometry { start: Cell; end: Cell; connectedStart: boolean;
 interface Run { x: number; y: number; width: number; color: string }
 interface Tile { x: number; y: number; layers: Run[][] }
 interface Terrain { tiles: Map<CellKey, Tile>; division: number; site: Set<CellKey>; siteRef: CellKey[]; paint: Floorplan['paint']; floors: Floorplan['floors']; dirty: Set<CellKey> }
-interface Image { canvas: HTMLCanvasElement | ImageBitmap; bytes: number; key: string; variants: Map<string, Image> }
+interface Image { canvas: CanvasSurface | ImageBitmap; bytes: number; key: string; variants: Map<string, Image> }
 const TILE_METERS = 16;
 let shapes = new WeakMap<CellKey[], Shape>(), wallsCache = new WeakMap<PlanWall[], { division: number; values: Map<PlanWall, WallGeometry> }>(), terrains = new WeakMap<Floorplan, Terrain>();
 let imageVariants = new WeakMap<Run[], Map<string, Image>>();
@@ -158,8 +159,8 @@ export function drawPlanTerrain(ctx: CanvasRenderingContext2D, plan: Floorplan, 
         if (!requestRaster(ctx, token, { kind: 'runs', pixels, ratio, step, x: x * span, y: y * span, runs }, complete)) pending.delete(imageKey);
       }
       if (waiting.has(imageKey)) { for (const run of runs) { ctx.fillStyle = run.color; ctx.fillRect(ox + run.x * step, oy + run.y * step, run.width * step + CANVAS_METRICS.stroke.cellBleedPx, step + CANVAS_METRICS.stroke.cellBleedPx); } continue; }
-      const canvas = document.createElement('canvas'); canvas.width = pixels; canvas.height = pixels;
-      const tileContext = canvas.getContext('2d')!; tileContext.setTransform(ratio, 0, 0, ratio, 0, 0);
+      const canvas = drawingSurface(); canvas.width = pixels; canvas.height = pixels;
+      const tileContext = drawingContext(canvas); tileContext.setTransform(ratio, 0, 0, ratio, 0, 0);
       for (const run of runs) { tileContext.fillStyle = run.color; tileContext.fillRect((run.x - x * span) * step, (run.y - y * span) * step, run.width * step + CANVAS_METRICS.stroke.cellBleedPx, step + CANVAS_METRICS.stroke.cellBleedPx); }
       image = { canvas, bytes: pixels * pixels * 4, key: imageKey, variants };
       variants.set(imageKey, image); rememberImage(image);

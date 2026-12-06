@@ -48,11 +48,14 @@ npx playwright install chromium
 npm run test:ui
 npm run package
 npm run test:desktop
+npm run test:mcp
 ```
 
 `npm test` は全レイヤーのUT、`npm run test:system` は画面なしのSTを実行する。たとえば `npm run test:system -- --layer L2` で作業領域のSTを実行できる。画面テストの探索結果は、各コマンドへ `-- --list` を追加して確認できる。
 
 ブラウザテストは Playwright が管理する Chromium をヘッドレスで実行する。初回と Playwright の更新時に `npx playwright install chromium` を実行する。`npm run dev` は開発・UI検証用。デスクトップの画面テストは、本体を出力してから実行する。
+
+`npm run test:mcp` は `release/` の製品版アプリを起動し、ローカルMCPの接続・認証・ツール応答を検証する。アプリ本体の変更後は先に `npm run package` を実行する。テストが専用の設定ディレクトリ、空きポート、トークン、試験用作品を用意するため、普段のMCP設定がオフでも実行できる。CodexやChatGPTへの接続設定は不要。
 
 レイヤー、ファイル名、fixture、実装・テストへのリンクの付け方は[仕様とテストの作成・更新ルール](docs/test-and-specification.md)を参照する。
 

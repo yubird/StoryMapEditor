@@ -2,7 +2,7 @@
 
 ## 進行中の計画
 
-[Phase.29（PNG出力確認済み・MCP連携は計画段階）](phase-29.md) では、PNG出力の保存先と描画範囲・倍率の指定と、GPTが起動中のアプリをMCP経由で参照する機能を整備する。出力の現行仕様は[PNG出力](../specs/L5/editor.floorplan-editing.md#png出力)を参照する。
+[Phase.29（PNG出力確認済み・MCP連携は実装中）](phase-29.md) では、PNG出力の保存先と描画範囲・倍率の指定と、GPTが起動中のアプリをMCP経由で参照する機能を整備する。出力の現行仕様は[PNG出力](../specs/L5/editor.floorplan-editing.md#png出力)を参照する。
 
 ## 完了した計画への案内
 

@@ -1,0 +1,17 @@
+import { CANVAS_METRICS } from '../canvas/metrics.ts';
+import { exportView, type ExportMode } from '../export/frame.ts';
+
+type Diagram = {workId:string; mode:ExportMode; regionId?:string; facilityId?:string; floorNumber?:number};
+
+/** PNGと同じ可視範囲と、実在するセルに重なる両端込みの範囲を返す。@param stage スクロール領域 @param scale 基準セルの画素数 @param diagram 作品と図面を特定する識別情報 @param doc 図面寸法 @returns 表示範囲と縮尺 */
+export function editorViewport(stage: HTMLElement, scale: number, diagram: Diagram, doc: {cols: number; rows: number}) {
+  const {area} = exportView(stage, scale);
+  const startColumn = Math.max(1, Math.floor(area.x) + 1), startRow = Math.max(1, Math.floor(area.y) + 1);
+  const endColumn = Math.min(doc.cols, Math.ceil(area.x + area.width)), endRow = Math.min(doc.rows, Math.ceil(area.y + area.height));
+  return {
+    diagram, area, coordinateUnit: 'baseCell', origin: 'topLeftZeroBased', pixelsPerCell: scale,
+    zoomPercent: 100 * scale / (diagram.mode === 'world' ? 16 : CANVAS_METRICS.baseCellPx),
+    pixelWidth: Math.round(area.width * scale), pixelHeight: Math.round(area.height * scale),
+    cellsOneBasedInclusive: startColumn <= endColumn && startRow <= endRow ? {startColumn, startRow, endColumn, endRow} : null,
+  };
+}

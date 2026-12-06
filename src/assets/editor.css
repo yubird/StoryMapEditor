@@ -494,3 +494,5 @@ wa-button.palette-row::part(label) { display: grid; grid-template-columns: 20px 
   opacity:.7;
   pointer-events:none;
 }
+
+#app-settings > wa-input { display: block; margin: 16px 0 10px; }

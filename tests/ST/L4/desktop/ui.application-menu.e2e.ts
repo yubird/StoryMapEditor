@@ -149,7 +149,7 @@ async function nativeHelpWorkflow(): Promise<void> {
     const about = navigation.getByRole('link', { name: 'StoryMapEditorについて' });
     await about.click();
     await expect(guide.locator('#about')).toBeInViewport();
-    for (const [name, count] of [['モードについて', 3], ['画面の見方', 5], ['ツール別操作', 10], ['拡張パネル', 4]] as const) {
+    for (const [name, count] of [['モードについて', 3], ['画面の見方', 6], ['ツール別操作', 10], ['拡張パネル', 4]] as const) {
       const button = navigation.getByRole('button', { name });
       const menu = guide.locator('#' + await button.getAttribute('popovertarget'));
       const links = menu.getByRole('link', { includeHidden: true });

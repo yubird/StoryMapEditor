@@ -1,3 +1,6 @@
+import { RenderCache } from '../../features/mcp/render-cache.ts';
+import { worldPlaces, type PlaceArgs } from '../../features/mcp/places.ts';
+import { editorViewport } from '../../features/mcp/context.ts';
 import { drawInitialPlacement, placementCells } from '../../features/placed-assets/initial-placement.ts';
 import { bindZoomInput, displayZoom, isThemedTextInput } from '../../components/themed-input.ts';
 import { mountDropdown, syncDropdown } from '../../components/themed-dropdown.ts';
@@ -66,6 +69,9 @@ type Gesture = { start: Cell; last: Cell; before: WorldState; label?: NameRange;
 
 /** 基準セルのみのワールド編集と画面を管理する。 */
 export class WorldEditor {
+  readonly mcpLifetime=new AbortController();
+  readonly mcpImages=new RenderCache();
+  private readonly mcpWorkId = crypto.randomUUID();
   private state: WorldState;
   private readonly storage: WorldWorkStorage;
   private root = document.createElement('section');
@@ -873,6 +879,54 @@ export class WorldEditor {
   /** 最後に保存した状態との差分を調べる。@param なし @returns 未保存の変更があるか */
   hasUnsavedChanges(): boolean { return this.storage.hasUnsavedChanges(); }
 
+  /** 編集中の作品を軽量な識別情報で返す。@param なし @returns 作品セッションIDと現在の作品名 */
+  mcpWork() { return { id: this.mcpWorkId, name: this.state.info.name }; }
+
+  /** 作品コメントの読み取り元を取得する。@param なし @returns 現在の構成とコメント */
+  mcpComments() { return { layers:this.state.scenarioLayers, data:this.state.commentData }; }
+
+  /** 対象地域の検証状況を取得する。@param id 地域ID @returns 検証状態 */
+  mcpRegionStatus(id:string) {
+    return this.validation.states.get(id)?.status ?? 'missing';
+  }
+
+  /** 図面を切り替えずに最新の地域と未展開間取りの参照元を読む。@param id 地域ID @returns 独立した地域モデル */
+  async mcpRegion(id:string) {
+    if (this.mcpRegionStatus(id)!=='ready' || !this.state.regions.some(/** 所属を確認する。@param region 地域 @returns 一致 */ region=>region.id===id)) throw new Error('地域を参照できません。検証状態を確認してください。');
+    const region=await this.storage.readRegion(id,true);
+    region.document.name=this.regionName(id) ?? region.document.name;
+    this.applyDraftPalettes(region.document);
+    return region;
+  }
+
+  /** PNG用のワールド描画モデルを読む。@param なし @returns 描画面・マーカー・配色 */
+  mcpDrawing() {
+    const {drawing,regions,landmarks,palette}=this.state;
+    return {drawing,regions,landmarks,palette,names:this.regionSummaries};
+  }
+
+  /** ワールドの登録場所を照会用に取り出す。@param name 照会名 @param args 照会条件 @returns 対象一覧 */
+  mcpPlaces(name:string,args:PlaceArgs) {return worldPlaces(this.state,this.regionSummaries,name,args);}
+
+  /** ワールドの選択と表示範囲を編集状態から読む。@param なし @returns 現在地の情報 */
+  mcpContext() {
+    const { info, regions, landmarks, drawing } = this.state;
+    let selection = null;
+    if (this.selectedComment) selection = { kind:'comment', id:this.selectedComment };
+    else if (this.selectedRegion) {
+      const item = regions.find(/** 選択中の地域を探す。@param entry 地域 @returns 一致するか */ entry => entry.id === this.selectedRegion);
+      selection = {kind:'region', id:this.selectedRegion, name:item?.name || this.regionSummaries.get(this.selectedRegion)?.name || null};
+    } else if (this.selectedLandmark) {
+      const item = landmarks.find(/** 選択中の地点を探す。@param entry 地点 @returns 一致するか */ entry => entry.id === this.selectedLandmark);
+      selection = {kind:'landmark', id:this.selectedLandmark, name:item?.name};
+    } else if (this.selectedLabel) {
+      const item = drawing.labels.find(/** 選択中の名称を探す。@param entry 名称範囲 @returns 一致するか */ entry => entry.id === this.selectedLabel);
+      selection = {kind:'label', id:this.selectedLabel, name:item?.name};
+    } else if (this.selectedCell) selection = {kind:'cell', cell:this.selectedCell};
+    return { work:this.mcpWork(), mode:'world', tool:this.tool, north:info.north, cellKilometers:info.cellKilometers,
+      selection, viewport:editorViewport(this.stage, this.scale, {workId:this.mcpWorkId, mode:'world'}, info) };
+  }
+
   /** ワールド全体をPNGで出力する。@param なし @returns 完了 */
   private async exportPNG(): Promise<void> {
     const state = this.state;
@@ -1020,6 +1074,8 @@ export class WorldEditor {
 
   /** 確認なしでワールド画面と関連リソースを破棄する。@param なし @returns なし */
   dispose(): void {
+    this.mcpLifetime.abort();
+    this.mcpImages.dispose();
     this.validation.dispose();
     void this.storage.dispose().catch(/** 作業領域の整理失敗を記録する。@param error 整理エラー @returns なし */ (error) => console.error(error));
     this.closed = true; for (const url of this.regionThumbnails.values()) URL.revokeObjectURL(url); this.regionThumbnails.clear(); document.removeEventListener('pen-brush-change', this.penListener); this.brush.dispose(); this.resize.disconnect(); window.removeEventListener('keydown', this.keyListener); window.removeEventListener('keyup', this.keyListener); window.removeEventListener('render-cache-ready', this.cacheListener); if (this.frame !== null) cancelAnimationFrame(this.frame);
