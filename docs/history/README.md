@@ -11,6 +11,7 @@
 - [データ移行・形式変換の完了記録](data-migration.md)
 - [Phase.8：地域マップ移行の方針・判断](phase-8-migration.md)
 - [Phase.9：建具設定の移行完了記録](phase9-fixture-transition.md)
+- [Phase.29 PNG出力の拡充とMCP連携](phase-29.md#完了記録)
 - [Phase.28 ヘルプページとライセンスページの整備](phase-28.md)
 - [Phase.27 ポイント名称のオフセット調整・数値フォームのホイール操作・閉塞範囲への設置](phase-27.md)
 - [Phase.26：通行可能域の廃止・隧道の簡略化・名称座標の整理](phase-26.md)

@@ -2,7 +2,7 @@
 
 ## 進行中の計画
 
-[Phase.29（PNG出力確認済み・MCP連携は実装中）](phase-29.md) では、PNG出力の保存先と描画範囲・倍率の指定と、GPTが起動中のアプリをMCP経由で参照する機能を整備する。出力の現行仕様は[PNG出力](../specs/L5/editor.floorplan-editing.md#png出力)を参照する。
+次の実施計画は未定。
 
 ## 完了した計画への案内
 
@@ -30,6 +30,7 @@
 | Phase.26：通行可能域の廃止・坑口ペア・名称座標の整理とパン描画 | [計画と実績](../history/phase-26.md) | [間取り](../specs/L5/editor.floorplan-editing.md)・[隧道](../specs/L5/editor.tunnel.md)・[名称](../specs/L5/editor.text-settings.md)・[保存](../specs/L1/io.package-file.md)・[描画](../specs/L4/ui.render-cache.md) |
 | Phase.27：ポイント名称の間隔調整、数値入力のホイール操作、閉塞範囲への設置とブラシの塗りつぶし予告 | [計画と完了記録](../history/phase-27.md#完了記録) | [名称のオフセット](../specs/L5/editor.text-settings.md#名称の位置と中央配置)・[数値フォーム](../specs/L4/ui.application-menu.md#数値フォーム)・[閉塞範囲への設置](../specs/L5/editor.floorplan-editing.md#閉塞範囲への設置)・[塗りつぶし](../specs/L5/editor.brush-fill-and-palettes.md#塗りつぶし) |
 | Phase.28：操作ガイドとライセンスの整備 | [計画と完了記録](../history/phase-28.md#完了記録) | [ガイドメニュー・同梱ページ](../specs/L4/ui.application-menu.md#ヘルプとライセンス) |
+| Phase.29：PNG出力の拡充とMCP連携 | [計画と完了記録](../history/phase-29.md#完了記録) | [PNG出力](../specs/L5/editor.floorplan-editing.md#png出力)・[MCP接続と作品の照会](../specs/L4/ui.application-menu.md#mcp接続と作品の照会) |
 
 ## 将来の検討項目（実施Phase未定）
 
