@@ -1,4 +1,4 @@
-status: Phase.15で実装中の隧道を含む形式。
+status: v5.1の形式定義。
 purpose: 人が読む項目説明。refはこのファイル内のdefinitionsを参照し、JSON Schemaではない。
 format: {formatVersion: 5, subsetVersion: 1}
 notation:

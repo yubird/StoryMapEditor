@@ -63,5 +63,3 @@ npm run test:desktop
 文書の分類と索引は[文書一覧](docs/README.md)を参照する。
 
 保存形式の定義と参照用の雛形は `formats/` に置く。
-
-利用者データと一時出力の扱いは[文書一覧の更新方針](docs/README.md#読み方と更新)、移行の実績は[移行履歴](docs/history/data-migration.md)を参照する。

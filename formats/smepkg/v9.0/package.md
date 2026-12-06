@@ -1,6 +1,6 @@
-# .smepkg v9.0（Phase.26）
+# .smepkg v9.0
 
-[Phase.26完了記録](../../../docs/history/phase-26.md)の実装・外部変換用の参照資料。形式番号は `9/0`。[項目定義](jsonSpec.yaml)と[展開済みの架空作品](sample_smepkg/)を併せて参照する。現行アプリの受理範囲は[保存仕様](../../../docs/specs/L1/io.package-file.md)で確認する。
+実装・外部変換用の参照資料。形式番号は `9/0`。[項目定義](jsonSpec.yaml)と[展開済みの架空作品](sample_smepkg/)を併せて参照する。現行アプリの受理範囲は[保存仕様](../../../docs/specs/L1/io.package-file.md)で確認する。
 
 ## 8.0からの変更
 

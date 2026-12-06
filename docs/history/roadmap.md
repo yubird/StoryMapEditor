@@ -1,22 +1,22 @@
 # 開発フェーズの計画・完了記録
 
-Phase.1〜7・Phase.10〜27の当時の計画と完了実績を保持する。旧仕様や当時のテスト件数は履歴として残す。現在の機能別仕様は[仕様一覧](../specs/README.md)、今後の予定は[予定表](../plans/roadmap.md)、データ移行は[移行計画・実績](data-migration.md#phase8完了)を参照する。
+各フェーズの当時の計画と完了実績を保持する。旧仕様や当時のテスト件数は履歴として残す。現在の機能別仕様は[仕様一覧](../specs/README.md)、今後の予定は[予定表](../plans/roadmap.md)、データ移行は[移行計画・実績](data-migration.md#phase8完了)を参照する。
 
 ## Phase.28 ヘルプページとライセンスページの整備
 
-操作ガイドとライセンスをオフラインで閲覧できるよう整備し、`0.28.6` で完了した。[計画と完了記録](phase-28.md#完了記録)・[現行仕様](../specs/L4/ui.application-menu.md#ヘルプとライセンス)
+[計画と完了記録](phase-28.md#完了記録)・[現行仕様](../specs/L4/ui.application-menu.md#ヘルプとライセンス)
 
 ## Phase.27 ポイント名称と範囲編集
 
-ユーザーが `0.27.1` の動作を確認し、Phase.27全体の完了を指定した。[計画と完了記録](phase-27.md#完了記録)・[名称のオフセット](../specs/L5/editor.text-settings.md#名称の位置と中央配置)・[数値フォーム](../specs/L4/ui.application-menu.md#数値フォーム)・[閉塞範囲への設置](../specs/L5/editor.floorplan-editing.md#閉塞範囲への設置)・[塗りつぶし](../specs/L5/editor.brush-fill-and-palettes.md#塗りつぶし)
+[計画と完了記録](phase-27.md#完了記録)・[名称のオフセット](../specs/L5/editor.text-settings.md#名称の位置と中央配置)・[数値フォーム](../specs/L4/ui.application-menu.md#数値フォーム)・[閉塞範囲への設置](../specs/L5/editor.floorplan-editing.md#閉塞範囲への設置)・[塗りつぶし](../specs/L5/editor.brush-fill-and-palettes.md#塗りつぶし)
 
 ## Phase.26 間取り・隧道・名称座標の整理
 
-2026-12-06、ユーザーが確認用アプリ0.26.7の操作を確認し、Phase.26を完了した。間取りの通行可能域を廃止し、隧道を独立して移動・回転できる坑口ペアに変更した。名称の相対座標と中央復帰を整理し、家具名候補とパン中の壁・塀の描画も改善した。[計画と検証の詳細](phase-26.md)・[保存仕様](../specs/L1/io.package-file.md)・[名称の配置](../specs/L5/editor.text-settings.md)
+[計画と検証の詳細](phase-26.md)・[保存仕様](../specs/L1/io.package-file.md)・[名称の配置](../specs/L5/editor.text-settings.md)
 
 ## Phase.25 デザインと操作の統一
 
-2026-11-28、ユーザーがステップ6の差分を確認し、Phase.25全体の完了を指定した。最終確認版は `0.25.24`。共通配色・画面構成・操作部品を揃え、配置・形状変更、ブラシ、閲覧時の選択表示を統一した。[計画と各ステップの実績](phase-25.md)・[ステップ6の検証結果](phase-25.md#step-6-操作と配布アプリの確認)・[デザイン基準](../../DESIGN.md)・[アプリの画面とメニュー](../specs/L4/ui.application-menu.md)
+[計画と各ステップの実績](phase-25.md)・[ステップ6の検証結果](phase-25.md#step-6-操作と配布アプリの確認)・[デザイン基準](../../DESIGN.md)・[アプリの画面とメニュー](../specs/L4/ui.application-menu.md)
 
 
 ## Phase.25 デザインと操作の統一（ステップ1〜3）

@@ -1,4 +1,4 @@
-status: Phase.26のv9.0保存形式。
+status: v9.0の形式定義。
 purpose: 人が読む項目説明。JSON Schemaではない。パスはZstandard展開後の名前。保存時の圧縮対象とファイル構成はpackage.mdを参照。
 format: {formatVersion: 9, subsetVersion: 0}
 notation:

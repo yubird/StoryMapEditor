@@ -1,4 +1,4 @@
-status: 本体0.14.0と変換アプリで読み込み・検証する現行形式。
+status: v5.0の形式定義。
 purpose: 人が読む項目説明。refはこのファイル内のdefinitionsを参照し、JSON Schemaではない。
 format: {formatVersion: 5, subsetVersion: 0}
 notation:

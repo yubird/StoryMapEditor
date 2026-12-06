@@ -1,4 +1,4 @@
-status: Phase.17途中の作品形式の差分参照。
+status: v6.0の形式定義。
 purpose: v6.1からの差分を示す人向け資料。JSON Schemaではない。
 format: {formatVersion: 6, subsetVersion: 0}
 reference: ../v6.1/jsonSpec.yaml
