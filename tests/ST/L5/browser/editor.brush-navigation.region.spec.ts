@@ -12,6 +12,9 @@ async function brushWorkflow({ page }: { page: Page }): Promise<void> {
   await slider.fill('2'); await clickCell(page, 8, 8);
   await slider.fill('1'); await clickCell(page, 12, 12);
   await slider.fill('4'); await clickCell(page, 16, 16, ['Shift']);
+  await expect(page.locator('#toast')).toContainText('閉じた範囲');
+  expect((await saved(page)).paint['16,16']).toBeUndefined();
+  await clickCell(page, 16, 16);
   const painted = await saved(page); expect(Object.keys(painted.paint)).toHaveLength(37);
   expect(painted.paint['4,4']).toBe('water'); expect(painted.paint['7,7']).toBe('water');
   expect(painted.paint['8,8']).toBe('water'); expect(painted.paint['9,9']).toBe('water'); expect(painted.paint['10,10']).toBeUndefined();
@@ -29,7 +32,7 @@ async function brushWorkflow({ page }: { page: Page }): Promise<void> {
   await page.getByRole('button', { name: '水域', exact: true }).click(); await slider.focus(); await slider.press('End'); await expect(slider).toHaveValue('8');
 }
 
-test('ブラシ1・2・4分割、Shift無効、消去・名称範囲', brushWorkflow);
+test('ブラシ1・2・4分割、Shiftで開放範囲を拒否、消去・名称範囲', brushWorkflow);
 
 /** 段差の範囲指定・下地・向き・消去・履歴と保存を検証する。@param fixture 画面 @returns 検証完了 */
 async function stairsWorkflow({ page }: { page: Page }): Promise<void> {

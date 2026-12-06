@@ -72,6 +72,15 @@ test('間取りのパンくずで施設名を変更し、未保存のまま地�
   await worldZoom.getByRole('spinbutton').press('Enter');
   await page.getByRole('button', { name: '縮小', exact: true }).click();
   await expect(worldZoom.getByRole('spinbutton')).toHaveValue('100.4');
+  const ratio = worldZoom.getByRole('spinbutton');
+  await ratio.hover();
+  await page.mouse.wheel(0, -100);
+  await expect(ratio).toHaveValue('100.4');
+  await ratio.focus();
+  await page.mouse.wheel(0, -100);
+  await expect(ratio).toHaveValue('125.5');
+  await page.mouse.wheel(0, 100);
+  await expect(ratio).toHaveValue('100.4');
   await expectZoomTextFits(worldZoom.getByRole('spinbutton'));
   await enterRegionFromWorld(page);
   await expectZoomTextFits(page.locator('#zoom').getByRole('spinbutton'));

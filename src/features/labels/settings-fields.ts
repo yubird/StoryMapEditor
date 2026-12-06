@@ -23,9 +23,11 @@ export function nameSettingsFields(name: string, options: {
 
 const labelSides = { top: '上', bottom: '下', left: '左', right: '右' } as const;
 
-/** 表示位置を選ぶ項目を作る。@param side 現在の位置 @returns 入力項目 */
-export function labelSideField(side?: keyof typeof labelSides): Field {
-  return { id: 'labelSide', label: '表示位置', value: labelSides[side ?? 'right'], type: 'select', options: Object.values(labelSides) };
+/** 表示位置と間隔の項目を作る。現行の入力範囲外の保存値は未編集時に保持する。@param side 現在の位置 @param gap 保存された間隔 @returns 入力項目 */
+export function pointPositionFields(side?: keyof typeof labelSides, gap = 0): Field[] {
+  const editable = Number.isInteger(gap) && gap >= 0 && gap <= 10;
+  return [{ id: 'labelSide', label: '表示位置', value: labelSides[side ?? 'right'], type: 'select', options: Object.values(labelSides) },
+    { id: 'labelGap', label: 'オフセット量', type: 'number', value: editable ? String(gap) : '', placeholder: String(gap), required: editable, min: 0, max: 10 }];
 }
 
 /** 入力された表示名を位置に変換する。@param value 選択肢の表示名 @returns 表示位置 */

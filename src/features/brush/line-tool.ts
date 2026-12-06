@@ -13,7 +13,7 @@ import { isThemedTextInput } from '../../components/themed-input.ts';
 import { ToolTooltip } from '../../components/tool-tooltip.ts';
 
 export interface LineBrushContext {
-  rectangle?: boolean; rectangleIssue?: (cells: CellKey[]) => string | undefined; label?: HTMLElement; key: string; size: number; cols: number; rows: number; step: number; ox: number; oy: number; color: string; aligned: boolean; fill?: (at: Cell) => void; apply?: (cells: CellKey[]) => void;
+  rectangle?: boolean; rectangleIssue?: (cells: CellKey[]) => string | undefined; label?: HTMLElement; key: string; size: number; cols: number; rows: number; step: number; ox: number; oy: number; color: string; aligned: boolean; fill?: (at: Cell) => CellKey[] | null; fillNotice?: (message: string) => void; apply?: (cells: CellKey[]) => void;
 }
 
 /** パレット長押しの描き方選択と直線・ペン曲線・塗りつぶしを管理する。 */
@@ -29,6 +29,9 @@ export class BrushLineTool {
   private menuTrigger: HTMLElement | null = null;
   private context: () => LineBrushContext | null;
   private pending: { key: string; start: Cell; end: Cell; shift: boolean } | null = null;
+  private hover: PointerEvent | null = null;
+  private shiftFill = false;
+  private fillPreview: { key: string; at: Cell; cells: CellKey[] | null } | null = null;
   private replay = false;
   private panPointer: number | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -83,6 +86,8 @@ export class BrushLineTool {
     document.addEventListener('keyup', this.modifier.bind(this), { capture: true, signal: this.events.signal });
     canvas.addEventListener('pointerdown', this.down.bind(this), { capture: true, signal: this.events.signal });
     canvas.addEventListener('pointermove', this.move.bind(this), { capture: true, signal: this.events.signal });
+    canvas.addEventListener('pointerleave', this.clearHover.bind(this), { signal: this.events.signal });
+    window.addEventListener('blur', this.clearHover.bind(this), { signal: this.events.signal });
     canvas.addEventListener('pointerup', this.up.bind(this), { capture: true, signal: this.events.signal });
     canvas.addEventListener('pointercancel', this.pointerCancel.bind(this), { capture: true, signal: this.events.signal });
     canvas.addEventListener('contextmenu', this.contextMenu.bind(this), { capture: true, signal: this.events.signal });
@@ -100,6 +105,8 @@ export class BrushLineTool {
   dispose(): void { this.cancel(); this.events.abort(); this.menu.remove(); this.palette.remove(); this.shapePen.remove(); }
   /** 一時的なストローク、パス、メニューを閉じる。@param なし @returns なし */
   cancel(): void {
+    this.hover = null;
+    this.invalidateFill();
     this.panPointer = null;
     this.cancelDrag();
     this.pending = null;
@@ -195,7 +202,7 @@ export class BrushLineTool {
       ...context, aligned: false,
       ox: context.ox + shape.draft.offset.x * context.step, oy: context.oy + shape.draft.offset.y * context.step,
       cols: context.cols - Math.ceil(shape.draft.offset.x), rows: context.rows - Math.ceil(shape.draft.offset.y),
-      apply: this.applyShape.bind(this), fill: this.fillShape.bind(this, context),
+      apply: this.applyShape.bind(this), fill: this.shapeFillCells.bind(this, context), fillNotice: shape.notify,
     };
   }
 
@@ -208,11 +215,36 @@ export class BrushLineTool {
     document.dispatchEvent(new Event('pen-brush-change'));
   }
 
-  /** 現在の下書きの閉じた部分を塗る。@param context 図面情報 @param at セル位置 @returns なし */
-  private fillShape(context: LineBrushContext, at: Cell): void {
-    const shape = this.shape!, cells = shape.draft.fill(at, context.cols - Math.ceil(shape.draft.offset.x), context.rows - Math.ceil(shape.draft.offset.y));
-    if (cells) this.applyShape(cells);
-    else shape.notify('選択位置に閉じた範囲がありません。');
+  /** 下書きで囲んだ部分を調べる。@param context 図面情報 @param at 起点 @returns セル集合、未閉塞ならnull */
+  private shapeFillCells(context: LineBrushContext, at: Cell): CellKey[] | null {
+    const draft = this.shape!.draft;
+    return draft.fill(at, context.cols - Math.ceil(draft.offset.x), context.rows - Math.ceil(draft.offset.y));
+  }
+
+  /** 編集や履歴移動の後に以前の範囲を破棄する。@param なし @returns なし */
+  invalidateFill(): void { this.fillPreview = null; }
+
+  /** ポインター離脱時に範囲表示を片付ける。@param なし @returns なし */
+  private clearHover(): void {
+    if (!this.hover) return;
+    this.hover = null;
+    this.invalidateFill();
+    this.refresh();
+  }
+
+  /** 選択した描き方を保ち、操作時の塗りつぶしを判定する。@param context ブラシ情報 @param shift Shiftの状態 @returns 塗りつぶしを使うか */
+  private filling(context: LineBrushContext, shift: boolean): boolean {
+    const mode = this.mode(context);
+    return !!context.fill && (mode === 'fill' || shift && mode !== 'erase');
+  }
+
+  /** 同じセルの再描画とクリックに同じ範囲を使う。@param context 図面情報 @param at 起点 @returns 予定セル、未閉塞ならnull */
+  private plannedFill(context: LineBrushContext, at: Cell): CellKey[] | null {
+    const cached = this.fillPreview;
+    if (cached && cached.key === context.key && cached.at.x === at.x && cached.at.y === at.y) return cached.cells;
+    const cells = context.fill!(at);
+    this.fillPreview = { key: context.key, at, cells };
+    return cells;
   }
 
   /** 現在のブラシの描き方を返す。@param context ブラシ情報 @returns 描き方 */
@@ -305,6 +337,7 @@ export class BrushLineTool {
   /** メニュー操作と図面上の未確定操作の確定・取消を処理する。@param event キー入力 @returns なし */
   private keyboard(event: KeyboardEvent): void {
     const target = event.target as Element;
+    if (event.key === 'Shift') this.modifier(event);
     if (target.closest('wa-dropdown[open], .extension-panel') || document.querySelector('dialog[open]:not(.embedded-panel)')) return;
     if (!this.menu.hidden && this.menu.contains(target)) {
       if (event.key === 'Escape') { this.menu.hidden = true; this.menuTrigger?.focus(); }
@@ -322,7 +355,6 @@ export class BrushLineTool {
       return;
     }
     if (!this.context() || isThemedTextInput(target) || target.closest('input, select, textarea, [contenteditable=true]')) return;
-    this.pen.modifier(event);
     if (event.key === 'Enter' && this.pen.active() && !button) { event.preventDefault(); event.stopImmediatePropagation(); this.pen.confirm(); return; }
     if (event.key === 'Escape' && (this.pen.active() || this.pending || this.drag || !this.menu.hidden)) {
       this.cancel();
@@ -330,7 +362,12 @@ export class BrushLineTool {
     }
   }
   /** 修飾キーの解放をペンへ渡す。@param event キー解放 @returns なし */
-  private modifier(event: KeyboardEvent): void { this.pen.modifier(event); }
+  private modifier(event: KeyboardEvent): void {
+    this.pen.modifier(event);
+    if (event.key !== 'Shift' || !this.hover) return;
+    this.shiftFill = event.shiftKey;
+    this.refresh();
+  }
   /** 右ペインに作成中のペンパスの操作を表示する。@param actions 操作欄 @returns なし */
   controls(actions: HTMLElement): void { this.pen.controls(actions); }
 
@@ -343,20 +380,29 @@ export class BrushLineTool {
   }
   /** 一点目を保留し、二点目で通常ブラシの一操作として確定する。@param event 押下 @returns なし */
   private down(event: PointerEvent): void {
-    if (!this.replay && event.button === 0 && event.altKey) { this.panPointer = event.pointerId; return; }
+    if (!this.replay && event.button === 0 && event.altKey) { this.panPointer = event.pointerId; this.clearHover(); return; }
     if (this.replay || event.button !== 0 || event.altKey || event.metaKey || event.ctrlKey) return;
     if (this.drag) { event.stopImmediatePropagation(); return; }
     const context = this.context(), rect = this.canvas.getBoundingClientRect();
     if (!context) return;
-    const mode = this.mode(context);
-    if (mode === 'free' && !this.shape) return;
+    this.hover = event;
+    this.shiftFill = event.shiftKey;
+    const mode = this.mode(context), fill = this.filling(context, event.shiftKey);
+    if (!fill && mode === 'free' && !this.shape) return;
     if (this.shape || this.pending || this.pen.active()) event.stopImmediatePropagation();
     const rawX = (event.clientX - rect.left - context.ox) / context.step, rawY = (event.clientY - rect.top - context.oy) / context.step;
     if (event.clientX - rect.left < CANVAS_METRICS.rulerPx || event.clientY - rect.top < CANVAS_METRICS.rulerPx || rawX < 0 || rawY < 0 || rawX >= context.cols || rawY >= context.rows) return;
     event.preventDefault(); event.stopImmediatePropagation(); this.canvas.focus();
     const at = this.at(event, context);
+    if (fill) {
+      const cells = this.plannedFill(context, at);
+      if (!cells) context.fillNotice?.('選択位置に閉じた範囲がありません。');
+      else if (cells.length) context.apply?.(cells);
+      this.invalidateFill();
+      this.refresh();
+      return;
+    }
     if (mode === 'pen') { this.pen.down(event, context); return; }
-    if (mode === 'fill') { this.pending = null; context.fill?.(at); return; }
     if (mode === 'rectangle' || mode === 'free' || mode === 'erase') {
       this.drag = { pointer: event.pointerId, last: at };
       this.canvas.setPointerCapture(event.pointerId);
@@ -414,6 +460,9 @@ export class BrushLineTool {
   private move(event: PointerEvent): void {
     if (this.panPointer !== null || this.replay) return;
     const context = this.context();
+    this.hover = event;
+    this.shiftFill = event.shiftKey;
+    if (context && !event.buttons && (this.filling(context, event.shiftKey) || this.fillPreview)) this.refresh();
     if (context && this.drag?.pointer === event.pointerId) {
       this.dragTo(this.at(event, context), context);
       event.stopImmediatePropagation();
@@ -430,6 +479,12 @@ export class BrushLineTool {
   private up(event: PointerEvent): void {
     if (this.panPointer === event.pointerId) { this.panPointer = null; return; }
     if (this.replay) return;
+    if (this.hover) {
+      this.hover = event;
+      this.shiftFill = event.shiftKey;
+      const context = this.context();
+      if (context && this.filling(context, event.shiftKey)) this.refresh();
+    }
     if (this.drag?.pointer === event.pointerId) {
       event.stopImmediatePropagation();
       const context = this.context();
@@ -467,6 +522,17 @@ export class BrushLineTool {
       this.drawCells(ctx, context, draft.cells, '#25c485', .45);
       ctx.globalAlpha = 1;
       outline(ctx, draft.outlineCells(), context.step, context.ox, context.oy, '#226e48');
+    }
+    const hover = this.hover;
+    if (hover && !hover.buttons && !hover.altKey && !hover.ctrlKey && !hover.metaKey && this.filling(context, this.shiftFill)) {
+      const rect = this.canvas.getBoundingClientRect(), x = hover.clientX - rect.left, y = hover.clientY - rect.top;
+      const at = { x: Math.floor((x - context.ox) / context.step), y: Math.floor((y - context.oy) / context.step) };
+      if (x >= CANVAS_METRICS.rulerPx && y >= CANVAS_METRICS.rulerPx && x < rect.width && y < rect.height && at.x >= 0 && at.y >= 0 && at.x < context.cols && at.y < context.rows) {
+        const cells = this.plannedFill(context, at);
+        if (cells?.length) this.drawCells(ctx, context, cells, context.rectangleIssue?.(cells) ? '#d34c57' : '#25c485', .45);
+      }
+      ctx.restore();
+      return;
     }
     if (pending?.key === context.key) {
       const size = pending.shift && !this.shape && !context.key.includes('shape:') && !context.key.endsWith(':name-brush') ? 1 : context.size;

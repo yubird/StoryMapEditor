@@ -73,6 +73,7 @@ test('新規ワールドから地域を作り編集して作品を保存し再�
   await selectChoice(nameSettings.getByLabel('文字方向'), '縦書き');
   await nameSettings.getByLabel('フォントサイズ（8〜72）').fill('28');
   await selectChoice(nameSettings.getByLabel('表示位置'), '上');
+  await nameSettings.getByLabel('オフセット量').fill('6');
   await nameSettings.getByRole('button', { name: '確定' }).click();
   await page.getByRole('button', { name: '地域を編集', exact: true }).click(); await expect(page.locator('#map-name')).toContainText('変更した地域');
   await selectChoice(page.locator('#north'), 'right'); await page.locator('[data-action=world-back]').click();
@@ -81,7 +82,7 @@ test('新規ワールドから地域を作り編集して作品を保存し再�
   const work = await WorkPackage.open(new Blob([new Uint8Array(await readFile(savedPath!))]));
   const savedManifest = JSON.parse(new TextDecoder().decode((await work.copyFiles()).get('manifest.json'))); expect(savedManifest.fileInfo.format).toEqual({ formatVersion: 9, subsetVersion: 0 });
   expect(work.regions).toHaveLength(1); expect((await work.loadRegion(work.regions[0].id)).document.north).toBe('right'); expect((await work.loadRegion(work.regions[0].id)).document.name).toBe('変更した地域');
-  expect(work.regions[0]).toMatchObject({ showLabel: false, fontSize: 28, labelSide: 'top', writing: 'vertical' });
+  expect(work.regions[0]).toMatchObject({ labelGap: 6, showLabel: false, fontSize: 28, labelSide: 'top', writing: 'vertical' });
   await expect(page.locator('.world-name')).toHaveText('保存試験');
   const previousWorld = await page.locator('.world-view').elementHandle(); const chooser = page.waitForEvent('filechooser'); await page.locator('.world-header').getByRole('button', { name: '作品を開く' }).click();
   await (await chooser).setFiles({ name: 'saved.smepkg', mimeType: 'application/x-smepkg', buffer: await readFile(savedPath!) }); await expect.poll(/** 新しいワールドに切り替わるまで待つ。@param なし @returns 旧画面が残るか */ async () => previousWorld!.evaluate(/** 旧画面の接続状態を調べる。@param element 旧画面 @returns 接続中か */ element => element.isConnected)).toBe(false); await expect(page.getByLabel('ワールド表示キャンバス')).toBeVisible(); await clickWorld(page, 3, 3);
@@ -320,6 +321,29 @@ test('ワールドの共通ブラシで直線・ペン曲線・閉塞塗りつ�
   await page.getByRole('button', { name: '戻す', exact: true }).click();
   await expect.poll(/** 境界を残して内部の塗りだけ戻す。@param なし @returns RGBA */ () => worldPixel(page, 15, 9)).toEqual([255, 254, 249, 255]);
   await clickWorld(page, 1, 20); await expect(page.locator('.world-status')).toContainText('閉じた範囲がありません');
+  await page.getByRole('button', { name: '名称範囲を置く', exact: true }).click();
+  const inside = await worldCell(page, 15, 9);
+  await page.mouse.move(inside.x, inside.y);
+  /** 通常の1セル候補の隣の色を読む。@param なし @returns 隣の画素 */
+  const adjacent = () => worldPixel(page, 16, 9);
+  const blank = await adjacent();
+  await page.keyboard.down('Shift');
+  await expect.poll(adjacent).not.toEqual(blank);
+  await page.keyboard.up('Shift');
+  await expect.poll(adjacent).toEqual(blank);
+  await page.keyboard.down('Shift');
+  await page.mouse.click(inside.x, inside.y);
+  await page.keyboard.up('Shift');
+  const rangeDialog = page.getByRole('dialog');
+  await rangeDialog.getByLabel('名称', { exact: true }).fill('囲まれた範囲');
+  await rangeDialog.getByRole('button', { name: '確定', exact: true }).click();
+  const pending = page.waitForEvent('download');
+  await page.locator('.world-header [data-world-command=save]').click();
+  const bytes = await readFile((await (await pending).path())!);
+  const { drawing } = (await WorkPackage.open(new Blob([new Uint8Array(bytes)]))).drawingBase();
+  expect(drawing.labels[0].cells).toHaveLength(25);
+  expect(drawing.labels[0].cells).toContain('16,9');
+  await page.getByRole('button', { name: '戻す', exact: true }).click();
   await page.locator('.world-header').getByRole('button', { name: '新規作成' }).click(); await selectChoice(page.getByRole('dialog').getByLabel('閉じる前の操作'), '変更を破棄して閉じる'); await page.getByRole('dialog').getByRole('button', { name: '実行' }).click();
   await page.getByRole('dialog').getByLabel('作品名').fill('次のワールド'); await page.getByRole('dialog').getByRole('button', { name: '作成' }).click();
   await worldBrushMode(page, '森林・林', '直線'); await clickWorld(page, 2, 2); await clickWorld(page, 4, 2);
@@ -373,10 +397,10 @@ test('目印の配置・名称補足・ワールド色・移動・拡張・削�
   await page.getByRole('button', { name: '戻す', exact: true }).click(); await clickWorld(page, 9, 6); await expectSelectedColor('赤色');
   await expect(palette.locator('.palette-row').last().locator('input[name=name]')).toHaveValue('赤色');
   await page.locator('.extension-panel-rail [data-panel=palette]').click();
-  await page.locator('[data-world-command=settings]').click(); await page.getByRole('dialog').getByRole('switch', {name:'名称を常に表示'}).press('Space'); await selectChoice(page.getByRole('dialog').getByLabel('表示位置'), '左'); await selectChoice(page.getByRole('dialog').getByLabel('文字方向'), '縦書き'); await page.getByRole('dialog').getByLabel('フォントサイズ（8〜72）').fill('24'); await page.getByRole('dialog').getByRole('button', { name: '確定' }).click();
+  await page.locator('[data-world-command=settings]').click(); await page.getByRole('dialog').getByRole('switch', {name:'名称を常に表示'}).press('Space'); await selectChoice(page.getByRole('dialog').getByLabel('表示位置'), '左'); await page.getByRole('dialog').getByLabel('オフセット量').fill('4'); await selectChoice(page.getByRole('dialog').getByLabel('文字方向'), '縦書き'); await page.getByRole('dialog').getByLabel('フォントサイズ（8〜72）').fill('24'); await page.getByRole('dialog').getByRole('button', { name: '確定' }).click();
   const pending = page.waitForEvent('download'); await page.locator('.world-header').getByRole('button', { name: '保存', exact: true }).click();
   const savedPath = await (await pending).path(), saved = await WorkPackage.open(new Blob([new Uint8Array(await readFile(savedPath!))]));
-  expect(saved.landmarks[0]).toMatchObject({ showLabel:false, name: '関所', subtitle: '北門', fontSize: 24, labelSide: 'left', writing: 'vertical' });
+  expect(saved.landmarks[0]).toMatchObject({ labelGap: 4, showLabel:false, name: '関所', subtitle: '北門', fontSize: 24, labelSide: 'left', writing: 'vertical' });
 });
 
 test('ワールドの1セル配置・空形状の拒否・地形の矩形ブラシを確認する', /** 配置と図面の確定・取消を検証する。@param fixture 画面 @returns 完了 */ async ({ page }) => {

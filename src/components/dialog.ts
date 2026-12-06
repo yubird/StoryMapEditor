@@ -7,7 +7,7 @@ import { pressButton, themedButton, themedCloseButton } from './themed-button.ts
 import { PanelActions } from './panel-actions.ts';
 import { themedSwitch } from './themed-switch.ts';
 import WaSwitch from '@awesome.me/webawesome/dist/components/switch/switch.js';
-export interface Field { required?: boolean; inlineWithPrevious?: boolean; id: string; label: string; value: string; type?: 'text' | 'textarea' | 'number' | 'select' | 'switch' | 'color' | 'palette' | 'heading'; palette?: import('../features/palette/palette.ts').PaletteColor[]; paletteNameTarget?: string; options?: string[]; disabledOptions?: string[]; suggestions?: string[]; colors?: string[]; min?: number; max?: number; step?: number; rows?: number; showWhen?: { id: string; value: string } }
+export interface Field { placeholder?: string; required?: boolean; inlineWithPrevious?: boolean; id: string; label: string; value: string; type?: 'text' | 'textarea' | 'number' | 'select' | 'switch' | 'color' | 'palette' | 'heading'; palette?: import('../features/palette/palette.ts').PaletteColor[]; paletteNameTarget?: string; options?: string[]; disabledOptions?: string[]; suggestions?: string[]; colors?: string[]; min?: number; max?: number; step?: number; rows?: number; showWhen?: { id: string; value: string } }
 
 export class InputDialog {
   private element = document.createElement('dialog');
@@ -64,6 +64,7 @@ export class InputDialog {
         input.value = field.value;
         input.required = field.required ?? true;
         if (input instanceof WaNumberInput) {
+          if (field.placeholder !== undefined) input.placeholder = field.placeholder;
           if (field.min !== undefined) input.min = field.min;
           if (field.max !== undefined) input.max = field.max;
           input.step = field.step ?? 1;
