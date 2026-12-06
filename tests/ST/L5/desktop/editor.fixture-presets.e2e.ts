@@ -18,7 +18,7 @@ async function testWork(useConfigured = true): Promise<{ path: string; work: Wor
     const { files } = await sampleWorkFiles();
     bytes = new Uint8Array(await (await createPackageZip(files, true)).arrayBuffer());
   }
-  const path = join(await mkdtemp(join(tmpdir(), 'storymap-v8-check-')), 'work.smepkg'); await writeFile(path, bytes);
+  const path = join(await mkdtemp(join(tmpdir(), 'storymap-fixture-presets-')), 'work.smepkg'); await writeFile(path, bytes);
   return { path, work: await WorkPackage.open(new Blob([new Uint8Array(bytes)])) };
 }
 

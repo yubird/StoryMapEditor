@@ -46,7 +46,7 @@ Shift＋クリックで同じ種類の戸同士または窓同士を複数選択
 | 格子付きガラス | 戸・窓 | 戸・窓 | 0.6 | low | 0 | 格子の意匠があるガラス面。 |
 | 開放 | 戸・窓 | 戸・窓 | 1 | none | 1 | 開口部が開放されている状態。 |
 
-戸・窓本体の開閉状態を保存し、新規配置時は閉とする。窓の雨戸がある場合はその開閉状態も保存し、新規の雨戸は開。これらの開閉状態を操作するUIや自動開閉は提供していない。保存構造と必須条件は[保存仕様](../L1/io.package-file.md#smepkg-内部ファイル目録)と[v8.0形式定義](../../../formats/smepkg/v8.0/package.md)を参照する。
+戸・窓本体の開閉状態を保存し、新規配置時は閉とする。窓の雨戸がある場合はその開閉状態も保存し、新規の雨戸は開。これらの開閉状態を操作するUIや自動開閉は提供していない。保存構造と必須条件は[保存仕様](../L1/io.package-file.md#smepkg-内部ファイル目録)と[v9.0形式定義](../../../formats/smepkg/v9.0/package.md)を参照する。
 
 主な実装：`src/features/fixture-presets/`、`src/features/floorplan/`、`src/modes/floorplan/editor.ts`。
 
@@ -54,7 +54,7 @@ Shift＋クリックで同じ種類の戸同士または窓同士を複数選択
 
 壁・塀は `id`・種類・図面上の始点と終点を持ち、長さと水平・垂直を端点から求める。戸・窓は親の `parentId` と相対の始点・終点を持ち、親の始点を相対原点にする。相対座標も `X, Y, SX, SY` で表し、軸は図面と共通の右向きX・下向きYとする。親の方向で相対座標の軸を回転しない。
 
-表示位置は親の始点と相対端点を各軸で加算して求める。親の移動では相対端点を維持し、戸・窓も追従する。種類と構成は `kind`・`configuration` で保持し、相対座標の自由編集によって親から離す操作は提供しない。壁・塀・建具に実寸の厚み項目は持たせず、配置・通行判定は壁の中心線を基準に行う。
+表示位置は親の始点と相対端点を各軸で加算して求める。親の移動では相対端点を維持し、戸・窓も追従する。種類と構成は `kind`・`configuration` で保持し、相対座標の自由編集によって親から離す操作は提供しない。壁・塀・建具に実寸の厚み項目は持たせず、配置判定は壁の中心線を基準に行う。
 
 ## コピーとペースト
 
@@ -75,7 +75,7 @@ Shift＋クリックで同じ種類の戸同士または窓同士を複数選択
 | テスト | 建具の不正な開口・状態と旧識別子を拒否する | 開口寸法や開閉状態の不正値と廃止済み識別子を拒否することを確認する | [model.fixture-settings.test.ts](../../../tests/UT/L3/model.fixture-settings.test.ts) |
 | テスト | 建具プリセット編集は保存失敗後も入力を保持する | プリセット保存失敗後も入力が残ることを確認する | [editor.fixture-preset-editor.spec.ts](../../../tests/ST/L5/browser/editor.fixture-preset-editor.spec.ts) |
 | テスト | 窓の開口を数値入力とドラッグで天井まで設定できる | 220cmまでの入力とドラッグ、天井を超える入力の拒否を確認する | [editor.fixture-preset-editor.spec.ts](../../../tests/ST/L5/browser/editor.fixture-preset-editor.spec.ts) |
-| テスト | 地域検証Workerはv8.0の天井に届く窓を許可し、上限超過を拒否する | v8.0での開口寸法と入場可否を確認する | [editor.fixture-preset-world.spec.ts](../../../tests/ST/L5/browser/editor.fixture-preset-world.spec.ts) |
+| テスト | 地域検証Workerはv9.0の天井に届く窓を許可し、上限超過を拒否する | v9.0での開口寸法と入場可否を確認する | [editor.fixture-preset-world.spec.ts](../../../tests/ST/L5/browser/editor.fixture-preset-world.spec.ts) |
 | テスト | 建具の正面図に開口と素材を表示する | 建具の正面図に開口と素材が表示されることを確認する | [ui.fixture-presets.preview.spec.ts](../../../tests/ST/L4/browser/ui.fixture-presets.preview.spec.ts) |
 | テスト | 壁・塀の通常ドラッグ移動・建具追従・交差取消・間隔制限・カット・素材選択・保存 | 壁の移動に建具が追従し、壁操作後も設定を保存できることを確認する | [editor.walls.spec.ts](../../../tests/ST/L5/browser/editor.walls.spec.ts) |
 | テスト | 戸の貼付と窓・柱のドラッグ複製を保存・Undoする | 戸のペーストと窓のドラッグ複製を保存してUndoできることを確認する | [editor.pillars.spec.ts](../../../tests/ST/L5/browser/editor.pillars.spec.ts) |

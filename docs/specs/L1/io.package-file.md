@@ -34,7 +34,7 @@
 
 `comments.json` にScenario項目とコメントを格納する。各コメントは `commentId`（UUID）、`commentTarget`（world / region / floorplan）、`regionId`（region・floorplanで必須）、`floorplanId` と `floorId`（floorplanで必須）、座標、所属項目 `scenarioItemId`、所属内の表示順 `order`、メモ `memo`、任意の補足 `tags`、作成日時と更新日時を持つ。メモの改行はLFに統一して保存する。入力と一覧の操作は[コメントと一覧の仕様](../L5/editor.comments.md#コメントとシナリオ構成)を参照する。
 
-v8.0では補足を `tags` に保持し、旧項目 `fileName` を含むデータを拒否する。既存作品のコメントがない構成項目は、配下にもコメントがなければ読み込み時に整理し、次回保存に反映する。
+v9.0では補足を `tags` に保持し、旧項目 `fileName` を含むデータを拒否する。既存作品のコメントがない構成項目は、配下にもコメントがなければ読み込み時に整理し、次回保存に反映する。
 
 ## 軌道の保存
 
@@ -58,6 +58,8 @@ v8.0では補足を `tags` に保持し、旧項目 `fileName` を含むデー�
 | 間取り駅に残った出入り口 | 読み込み・保存時に除去する |
 
 パッケージの形式番号・項目形式・配置条件を満たす必要がある。編集用モデルには保存形式の `version` を持たせず、形式番号はマニフェストだけで管理する。
+
+名称中心は親原点相対の分割セル座標で保存する。名称範囲・部屋はセル集合の最小X・最小Y、施設・駅・家具・景観は本体原点、登録建物は1階の探索基準、隧道は始点を使う。隧道の両端は個別の図面座標と角度を持つ。点に付く名称は表示側と追加間隔から描画時に位置を算出する。間取りの通行可能域とそのタイルは保存対象から除く。[名称座標の変換](../../../src/features/persistence/label-coordinates.ts)・[図面タイル](../../../src/features/persistence/work-tiles.ts)・[9.0形式の項目定義](../../../formats/smepkg/v9.0/jsonSpec.yaml)
 
 ## 保存時の正規化
 
@@ -104,12 +106,12 @@ v8.0では補足を `tags` に保持し、旧項目 `fileName` を含むデー�
 | テスト | JSONとして読めない間取りもマップ保存で元のバイト列を保持する | 未表示の間取りが不正な場合に元のバイト列を保持することを確認する | [io.package-file.test.ts](../../../tests/UT/L1/io.package-file.test.ts) |
 | テスト | 家具名索引の欠落は現行形式の必須条件違反として拒否する | 必須の家具名索引を欠いたデータの拒否を確認する | [io.package-file.test.ts](../../../tests/UT/L1/io.package-file.test.ts) |
 | テスト | 地域と複数階の間取りを分割して復元し、外観と参照を保つ | 地域・複数階の分割と、外観・参照の保存往復を確認する | [io.package-schema.test.ts](../../../tests/UT/L1/io.package-schema.test.ts) |
-| テスト | v8.0で旧コメント項目と不正な補足を拒否する | 旧項目や不正な補足配列を拒否することを確認する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
+| テスト | v9.0で旧コメント項目と不正な補足を拒否する | 旧項目や不正な補足配列を拒否することを確認する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
 | テスト | 既存作品に残った空の構成を読込時に除き、次回保存に反映する | 使用中の階層と原本の保持を確認する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
 | テスト | 作品のプリセット・形式・各階の建具の不正を拒否する | 必須ファイル、形式番号と全階の建具設定の異常を拒否することを確認する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
 | テスト | 製品アプリの地域・間取りで軌道描画とネイティブ保存・固定セーブの読込を行う | 地域・間取りの軌道の描画とパッケージ保存、固定セーブの読み込みを確認する | [editor.track-lines.e2e.ts](../../../tests/ST/L5/desktop/editor.track-lines.e2e.ts) |
 | テスト | smepkg拡張子・圧縮保存再読込・間取り保持・破損時の編集保持 | 圧縮保存と読み込みの往復、および破損ファイルを開いたときの編集状態の保持を確認する | [editor.region-document.package.spec.ts](../../../tests/ST/L5/browser/editor.region-document.package.spec.ts) |
-| テスト | v8.0は地域・間取りのJSONと目録をZstandardにし、全項目をSTOREで保存する | 対象JSONの格納方式と復元、未編集項目の圧縮済みバイト列の保持を確認する | [io.package-file.tiles.test.ts](../../../tests/UT/L1/io.package-file.tiles.test.ts) |
-| テスト | Zstandardの地域項目を含むv8.0は混在した格納方式と壊れたフレームを拒否する | 不正な圧縮データを通常の読み込み口で拒否することを確認する | [io.package-file.tiles.test.ts](../../../tests/UT/L1/io.package-file.tiles.test.ts) |
-| テスト | v8.0の保存は残ったタイルIDとPNGを維持し、未使用PNGを除く | タイルの追加・削除後の目録とPNGの保持・除外を確認する | [io.package-file.tiles.test.ts](../../../tests/UT/L1/io.package-file.tiles.test.ts) |
+| テスト | v9.0は地域・間取りのJSONと目録をZstandardにし、全項目をSTOREで保存する | 対象JSONの格納方式と復元、未編集項目の圧縮済みバイト列の保持を確認する | [io.package-file.tiles.test.ts](../../../tests/UT/L1/io.package-file.tiles.test.ts) |
+| テスト | Zstandardの地域項目を含むv9.0は混在した格納方式と壊れたフレームを拒否する | 不正な圧縮データを通常の読み込み口で拒否することを確認する | [io.package-file.tiles.test.ts](../../../tests/UT/L1/io.package-file.tiles.test.ts) |
+| テスト | v9.0の保存は残ったタイルIDとPNGを維持し、未使用PNGを除く | タイルの追加・削除後の目録とPNGの保持・除外を確認する | [io.package-file.tiles.test.ts](../../../tests/UT/L1/io.package-file.tiles.test.ts) |
 | テスト | 地域の外周と空白列、間取りの空白列の削除で横切るタイルだけを再生成する | 行列削除後に必要なタイルを再生成し、保存・再読込後の配置が整合することを確認する | [io.package-file.tiles.test.ts](../../../tests/UT/L1/io.package-file.tiles.test.ts) |

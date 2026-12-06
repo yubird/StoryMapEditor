@@ -56,7 +56,7 @@ npm run test:desktop
 
 保存形式の定義と参照用の雛形は `formats/` に置く。
 
-現在は[Phase.26 通行可能域の廃止・隧道の簡略化・名称座標の整理](docs/plans/phase-26.md)は実装済み・最終確認待ち。
+[Phase.26 通行可能域の廃止・隧道の簡略化・名称座標の整理](docs/history/phase-26.md)は完了した。
 
 Phase.25「デザインと操作の統一」は完了した。[デザイン基準](DESIGN.md)・[Phase.25の完了記録](docs/history/phase-25.md)・[過去の開発履歴](docs/history/roadmap.md)を参照する。
 

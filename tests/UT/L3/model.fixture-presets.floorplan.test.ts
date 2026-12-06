@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parseFloorFixtures } from '../../../src/features/fixture-presets/floorplan.ts';
 
-/** v7.0サンプルの間取りを読み込む。@param なし @returns サンプルの階 */
+/** v9.0サンプルの間取りを読み込む。@param なし @returns サンプルの階 */
 function sampleFloor(): { cols: number; rows: number; division: 4; walls: import('../../../src/features/floorplan/model.ts').PlanWall[]; fixtures: Record<string, unknown>[] } {
-  const path = new URL('../../../formats/smepkg/v7.0/sample_smepkg/regions/20000000-0000-4000-8000-000000000001/floorplans/10000000-0000-4000-8000-000000000001.json', import.meta.url);
+  const path = new URL('../../../formats/smepkg/v9.0/sample_smepkg/regions/20000000-0000-4000-8000-000000000001/floorplans/10000000-0000-4000-8000-000000000001.json', import.meta.url);
   return JSON.parse(readFileSync(path, 'utf8')).floorplan;
 }
 
-/** v7.0のサンプル建具と往復したJSONを検証する。@param なし @returns なし */
+/** v9.0のサンプル建具と往復したJSONを検証する。@param なし @returns なし */
 function sample(): void {
   const floor = sampleFloor(), parsed = parseFloorFixtures(floor.fixtures, floor);
   assert.deepEqual(parsed, floor.fixtures);
@@ -33,5 +33,5 @@ function invalid(): void {
     assert.throws(read, expected);
   }
 }
-test('v7.0間取りの建具設定と座標を往復する', sample);
-test('v7.0間取りの不正な建具を拒否する', invalid);
+test('v9.0間取りの建具設定と座標を往復する', sample);
+test('v9.0間取りの不正な建具を拒否する', invalid);

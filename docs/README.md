@@ -1,6 +1,6 @@
 # ドキュメント一覧
 
-現在は[Phase.26 通行可能域の廃止・隧道の簡略化・名称座標の整理](plans/phase-26.md)は実装済み・最終確認待ち。
+[Phase.26 通行可能域の廃止・隧道の簡略化・名称座標の整理](history/phase-26.md)は完了した。
 
 **Phase.25「デザインと操作の統一」は完了した。** [Phase.25の完了記録](history/phase-25.md)・[デザイン基準](../DESIGN.md)を参照する。Phase.24の保存形式更新については[v8.0へのセーブ移行](history/data-migration.md#phase24-v80へのセーブ移行)を参照する。
 
