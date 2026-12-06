@@ -2,7 +2,7 @@
 
 物語執筆用の、方眼ベースの地域マップ・間取りエディタ。macOSアプリ `StoryMapEditor.app` として使用する。地形・道路・軌道・施設と、施設に属する間取りを編集し、再編集用のマップファイルやPNGを出力できる。
 
-[Phase.28 ヘルプページとライセンスページの整備](docs/plans/roadmap.md#phase28-ヘルプページとライセンスページの整備)を実装中。
+[Phase.28 ヘルプページとライセンスページの整備](docs/history/phase-28.md#完了記録)は完了した。最終確認版は `0.28.6`。
 
 [Phase.27 ポイント名称のオフセット調整・数値フォームのホイール操作・閉塞範囲への設置](docs/history/phase-27.md)は完了した。最終確認版は `0.27.1`。
 
@@ -21,7 +21,7 @@ npm start
 release/StoryMapEditor-darwin-arm64/StoryMapEditor.app
 ```
 
-操作ガイドと利用条件は、アプリの「ヘルプ」から開ける。編集環境や同梱方法は[アプリの画面とメニュー](docs/specs/L4/ui.application-menu.md)を参照する。
+操作ガイドと利用条件は、アプリの「ガイド」から開ける。編集環境や同梱方法は[アプリの画面とメニュー](docs/specs/L4/ui.application-menu.md)を参照する。
 
 ## 機能と保存
 
