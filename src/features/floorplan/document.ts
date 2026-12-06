@@ -26,7 +26,7 @@ function connectedRoad(doc: MapDocument, facility: Facility): 'road' | 'street' 
 }
 /** 施設から空白または実寸を保った間取りを作る。@param doc 地図 @param facility 施設 @param inherit 引き継ぐか @param division 分割数 @returns 新しい1階 @throws 刻みや寸法の不適合 */
 export function createFloorplan(doc: MapDocument, facility: Facility, inherit: boolean, division: Division = 4): Floorplan {
-  const plan: Floorplan = { id: crypto.randomUUID(), level: '1階', cellMeters: 1, cols: PLAN_INITIAL_SIZE, rows: PLAN_INITIAL_SIZE, division, site: [], walkable: [], paint: {}, tracks: {}, trackLines: [], stations: [], objects: [], floors: {}, rooms: [], walls: [], fixtures: [], entrances: [], inherited: inherit };
+  const plan: Floorplan = { id: crypto.randomUUID(), level: '1階', cellMeters: 1, cols: PLAN_INITIAL_SIZE, rows: PLAN_INITIAL_SIZE, division, site: [], paint: {}, tracks: {}, trackLines: [], stations: [], objects: [], floors: {}, rooms: [], walls: [], fixtures: [], entrances: [], inherited: inherit };
   if (!inherit) { plan.entrances = inheritPlanEntrances(plan, facility); return plan; }
   const b = bounds(facility.cells), meters = doc.cellMeters / doc.division, ratio = meters * division;
   const width = b.width * meters, height = b.height * meters;
@@ -76,8 +76,7 @@ function shiftPlan(plan: Floorplan, axis: 'x' | 'y', threshold: number, delta: n
   const site: CellKey[] = [], floors: Floorplan['floors'] = {};
   for (const value of plan.site) { const at = cell(value); if (at[axis] >= threshold * plan.division) at[axis] += delta * plan.division; site.push(key(at.x, at.y)); }
   for (const [value, state] of Object.entries(plan.floors)) { const at = cell(value as CellKey); if (at[axis] >= threshold * plan.division) at[axis] += delta * plan.division; floors[key(at.x, at.y)] = state; }
-  const walkable: CellKey[] = []; for (const value of plan.walkable) { const at = cell(value); if (at[axis] >= threshold * plan.division) at[axis] += delta * plan.division; walkable.push(key(at.x, at.y)); }
-  plan.walkable = walkable; plan.site = site; plan.floors = floors;
+  plan.site = site; plan.floors = floors;
   const paint: Floorplan['paint'] = {}, tracks: Floorplan['tracks'] = {};
   for (const [value, state] of Object.entries(plan.paint)) { const at = cell(value as CellKey); if (at[axis] >= threshold * plan.division) at[axis] += delta * plan.division; paint[key(at.x, at.y)] = state; }
   for (const [value, state] of Object.entries(plan.tracks)) { const at = cell(value as CellKey); if (at[axis] >= threshold * plan.division) at[axis] += delta * plan.division; tracks[key(at.x, at.y)] = state; }
@@ -110,7 +109,7 @@ function removePlanLine(plan: Floorplan, axis: 'x' | 'y', index: number, trackGr
   if (index < 0 || index >= plan[field] || plan[field] <= PLAN_MIN_SIZE) throw new Error(`列数・行数は${PLAN_MIN_SIZE}未満にできません。`);
   for (const current of allFloors(plan)) {
     const plan = current;
-    for (const value of [...plan.site, ...plan.walkable, ...Object.keys(plan.floors)] as CellKey[]) if (Math.floor(cell(value)[axis] / n) === index) throw new Error('敷地・床があるため削除できません。');
+    for (const value of [...plan.site, ...Object.keys(plan.floors)] as CellKey[]) if (Math.floor(cell(value)[axis] / n) === index) throw new Error('敷地・床があるため削除できません。');
     if (plan.tunnels?.some(/** 隧道が対象にかかるか調べる。@param tunnel 隧道 @returns かかるか */ tunnel => tunnelIntersectsRange(tunnel, axis, index * n, (index + 1) * n))) throw new Error('隧道があるため削除できません。');
     if (trackOccupiesAxis(plan, axis, index)) throw new Error('軌道があるため削除できません。');
     const environment = [...Object.keys(plan.paint), ...Object.keys(plan.tracks)] as CellKey[]; for (const station of plan.stations) environment.push(...facilityCells(station, n));

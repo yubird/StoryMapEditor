@@ -1,4 +1,3 @@
-import { selectChoice } from '../../../helpers/dropdown.ts';
 import { selectFacility, enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { encodeFixture } from '../../../helpers/package-codec.ts';
@@ -62,7 +61,7 @@ async function roundtrip({ page }: { page: Page }): Promise<void> {
 }
 test('間取りは主入口を表示し、地域へ戻るたびに元のズームとスクロールを復元する', roundtrip);
 
-test('間取りのパンくずで施設名を変更し、保存して地域へ戻る', /** 間取り内から改名しても上位へ移動できることを確認する。@param page ブラウザー画面 @returns 完了 */ async ({ page }) => {
+test('間取りのパンくずで施設名を変更し、未保存のまま地域へ戻る', /** 間取り内から改名しても上位へ移動できることを確認する。@param page ブラウザー画面 @returns 完了 */ async ({ page }) => {
   const doc = createDocument(64, 64), facility = addFacility(doc, 4, 4);
   facility.name = '旧施設名'; facility.floorplan = createFloorplan(doc, facility, false);
   await page.goto('/');
@@ -116,10 +115,7 @@ test('間取りのパンくずで施設名を変更し、保存して地域へ�
   await zoom.press('Enter');
   await page.getByRole('button', { name: '拡大', exact: true }).click();
   await expect(page.locator('#zoom').getByRole('spinbutton')).toHaveValue('116');
-  const download = page.waitForEvent('download');
   await crumbs.locator('[data-action=map-back]').click();
-  await page.getByRole('dialog').getByRole('button', { name: '実行', exact: true }).click();
-  await download;
   await expect(page.locator('#map-tools')).toBeVisible();
   await selectFacility(page, facility, doc.division);
   await expect(page.locator('#selection-info')).toContainText('改名した施設');
@@ -152,15 +148,10 @@ async function historyBoundary({ page }: { page: Page }): Promise<void> {
   await expect(page.locator('#undo').getByRole('button')).toBeDisabled(); await expect(page.locator('#redo').getByRole('button')).toBeEnabled();
   // キーボードから追加でUndoしても地域の履歴には届かない。
   await page.keyboard.press('ControlOrMeta+z'); await expect(page.locator('#redo').getByRole('button')).toBeEnabled();
-  // 未保存変更が残る状態で、戻る確認の取消と履歴境界を確認する。
+  // 未保存変更が残る状態で、保存を要求しない復帰と履歴境界を確認する。
   await page.locator('#redo').click(); await expect(page.locator('#undo').getByRole('button')).toBeEnabled();
   await page.locator('[data-action=map-back]').click();
-  await expect(page.getByRole('dialog')).toContainText('間取りの編集を保存しますか');
-  await page.keyboard.press('Escape');
-  await expect(page.locator('#map-name')).toContainText('1階'); await expect(page.locator('#undo').getByRole('button')).toBeEnabled();
-  await page.locator('[data-action=map-back]').click();
-  await selectChoice(page.getByRole('dialog').getByRole('combobox', { includeHidden: true, name: '地域マップへ戻る前の操作' }), '変更を破棄して戻る');
-  await page.getByRole('button', { name: '実行', exact: true }).click();
+  await expect(page.locator('#map-tools')).toBeVisible();
   await expect(page.locator('#undo').getByRole('button')).toBeDisabled(); await expect(page.locator('#redo').getByRole('button')).toBeDisabled();
   await page.getByRole('button', { name: '土', exact: true }).click();
   await page.locator('#map-canvas').click({ position: { x: 200, y: 100 } });

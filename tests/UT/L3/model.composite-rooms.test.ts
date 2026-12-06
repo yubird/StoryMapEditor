@@ -75,3 +75,14 @@ async function normalizeLabels():Promise<void>{
   for(const floor of [normalized,normalized.basement!,normalized.upperFloors![0]])assert.deepEqual(position(floor.rooms[0].label!,4),{x:10.75,y:11.25});
 }
 test('部屋の文字位置は名称範囲と同じ中央算出を使い表示・保存時に全階で小数位置を保持',normalizeLabels);
+
+
+test('部屋の構成変更で原点が移ると手動の名称位置も同じ量だけ移る', /** 初期中央と構成変更後の小数位置を照合する。@param なし @returns なし */ () => {
+  const { plan, bedroom, closet } = setup();
+  const room = registerRoomCells(plan, bedroom, '寝室');
+  assert.deepEqual(position(room.label!, 4), { x: 10, y: 12 });
+  room.label = point(9.25, 13.5, 4);
+  const joined = registerRoomCells(plan, [...bedroom, ...closet], '寝室', room.id);
+  assert.deepEqual(position(joined.label!, 4), { x: 9.25, y: 9.5 });
+  assert.deepEqual(position(registerRoomCells(plan, bedroom, '寝室', room.id).label!, 4), { x: 9.25, y: 13.5 });
+});

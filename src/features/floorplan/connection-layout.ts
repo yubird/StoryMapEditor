@@ -33,7 +33,6 @@ export function ladderWall(c:LevelConnection,n:number,id:string):PlanWall{const 
 /** 新形式の接続を設置し、接続先に必要な初期構造だけ作る。@param root 1階 @param c 接続 @returns なし */
 export function installLayout(root:Floorplan,c:LevelConnection):void{if(!canInstallLayout(root,c))throw new Error('床材・敷地・壁への取り付け・他の接続や建具との重なりを確認してください。');let target=floorAt(root,c.target);if(!target){target=emptyFloor(root,c.target);if(c.target===0)root.basement=target;else{root.upperFloors??=[];root.upperFloors.push(target);}}const saved=structuredClone(c),n=root.division,body=layoutCells(c,n),landing=layoutCells(c,n,true),higher=floorAt(root,Math.max(c.sourceLevel,c.target))!;saved.previousFloors={};delete saved.generatedWallId;
  for(const at of body){const floor=higher.floors[at];if(floor&&floor!=='hole')saved.previousFloors[at]=floor;if(higher.level!=='地下1階')higher.floors[at]='hole';}
- higher.walkable=higher.walkable.filter(/** 穴の通行指定を外す。@param at セル @returns 残すか */at=>higher.floors[at]!=='hole');
  if(c.target===0){target.site=[...new Set([...target.site,...landing])];}else if(c.kind==='stairs'){for(const at of landing)if(!target.floors[at])target.floors[at]='wood';}else{const id=crypto.randomUUID(),wall=ladderWall(c,n,id);if(!target.walls.some(/** 同じ接地辺を含む壁を再利用する。@param w 壁 @returns 取り付け可能か */w=>attachedLadder(target,{...c,parentWallId:w.id}))){target.walls.push(wall);saved.generatedWallId=id;}}
  root.connections??=[];root.connections.push(saved);}
 /** 新形式の接続を撤去して上側の床だけ復元する。生成した踊り場・掘削は残す。@param root 1階 @param c 接続 @returns なし */

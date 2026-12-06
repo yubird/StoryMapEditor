@@ -21,7 +21,7 @@ export function drawFloorplanViewport(
   drawAllSelection: (cols: number, rows: number, width: number, height: number) => void, readOnly: boolean,
 ): void {
   const ox = CANVAS_METRICS.rulerPx + VIEW_MARGIN - left, oy = CANVAS_METRICS.rulerPx + VIEW_MARGIN - top;
-  drawFloorplan(ctx, plan, scale, ox, oy, true, !hiddenShapeId && editor.selection && 'id' in editor.selection ? editor.selection.id : undefined, editor.gesture?.wall, editor.gesture?.fixture, (editor.tool === 'walkable' || editor.tool === 'erase' && editor.eraseTargets.has('walkable')), editor.connections(), editor.reference(), editor.gesture?.pillar, hiddenTunnel, editor.selection?.kind === 'multiple' ? new Set(editor.selection.ids) : undefined, hiddenShapeId, readOnly);
+  drawFloorplan(ctx, plan, scale, ox, oy, true, !hiddenShapeId && editor.selection && 'id' in editor.selection ? editor.selection.id : undefined, editor.gesture?.wall, editor.gesture?.fixture, editor.connections(), editor.reference(), editor.gesture?.pillar, hiddenTunnel, editor.selection?.kind === 'multiple' ? new Set(editor.selection.ids) : undefined, hiddenShapeId, readOnly);
   if (editor.gesture?.mode === 'connection-move') drawLevelConnections(ctx, [editor.gesture.connection!], scale, ox, oy, editor.isLowerSide(editor.gesture.connection!), true, !editor.gesture.notice, plan.walls, plan.division);
   if (editor.connectionPreview) drawLevelConnections(ctx, [editor.connectionPreview], scale, ox, oy, editor.isLowerSide(editor.connectionPreview), true, canPlaceConnection(editor.facility()!.floorplan!, editor.connectionPreview), plan.walls, plan.division);
   if (editor.nameCells.size) outline(ctx, [...editor.nameCells], scale / plan.division, ox, oy, '#4c8d61');

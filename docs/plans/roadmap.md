@@ -4,11 +4,11 @@
 
 ## 進行中の計画
 
-現在、進行中の計画はありません。
+現在、指定済みの進行中のPhaseはない。
 
 ## 完了した計画への案内
 
-Phase.25まで完了済み。計画・判断経緯・実績は履歴、現在の操作・制約は正式仕様を参照する。
+Phase.26まで完了済み。計画・判断経緯・実績は履歴、現在の操作・制約は正式仕様を参照する。
 
 | 完了した計画・概要 | 計画・実績の履歴 | 対応する現行仕様 |
 | --- | --- | --- |
@@ -20,7 +20,7 @@ Phase.25まで完了済み。計画・判断経緯・実績は履歴、現在の
 | Phase.12：地域・間取りの軌道を線分で表現 | [開発記録](../history/roadmap.md#phase12地域マップ間取りの軌道表現) | [軌道の操作・制約](../specs/L5/editor.track-lines.md#軌道)・[軌道の保存](../specs/L1/io.package-file.md#軌道の保存) |
 | Phase.13：メニュー・About・ヘルプ等を整備 | [開発記録](../history/roadmap.md#phase13メニュー改善) | [実行環境とメニュー](../specs/L4/ui.application-menu.md#実行環境とメニュー)・[About](../specs/L4/ui.application-menu.md#storymapeditorについて)・[ヘルプ](../specs/L4/ui.application-menu.md#ヘルプとライセンス) |
 | Phase.14：保存形式と独立した変換アプリを整備 | [開発記録](../history/roadmap.md#phase14保存形式の互換性と変換)・[実データの変換確認](../history/data-migration.md#phase14の変換確認用データ) | [保存形式・受理範囲](../specs/L1/io.package-file.md) |
-| Phase.15：隧道と通行可能域の改善 | [開発記録](../history/roadmap.md#phase15隧道ツールと通行可能域の改善) | [隧道](../specs/L5/editor.tunnel.md#隧道)・[通行可能域](../specs/L5/editor.floorplan-editing.md#床材と通行可能域)・[保存形式](../specs/L1/io.package-file.md) |
+| Phase.15：隧道と通行可能域の改善 | [開発記録](../history/roadmap.md#phase15隧道ツールと通行可能域の改善) | [隧道](../specs/L5/editor.tunnel.md#隧道)・[間取りの床材](../specs/L5/editor.floorplan-editing.md#床材)・[保存形式](../specs/L1/io.package-file.md) |
 | Phase.16：macOSのファイル関連付けとアイコン | [開発記録](../history/roadmap.md#phase16macosのファイル関連付けとアイコン) | [文書を開く](../specs/L4/ui.document-open.md#文書を開く) |
 | Phase.17：ワールド作品・コメントと複数地域 | [計画と開発記録](../history/roadmap.md#phase17ワールドモードとコメント)・[移植記録](../history/data-migration.md#phase17-step-7既存地域の作品への移植) | [ワールドと地域](../specs/L5/editor.world.md#ワールドと地域の編集)・[コメント](../specs/L5/editor.comments.md#コメントとシナリオ構成)・[保存形式](../specs/L1/io.package-file.md#smepkg-内部ファイル目録) |
 | Phase.18：建具プリセット | [開発記録](../history/roadmap.md#phase18建具プリセット)・[移行記録](../history/data-migration.md#phase18建具プリセット形式への移行) | [建具](../specs/L5/editor.fixtures.md)・[保存形式](../specs/L1/io.package-file.md#smepkg-内部ファイル目録) |
@@ -30,6 +30,7 @@ Phase.25まで完了済み。計画・判断経緯・実績は履歴、現在の
 | Phase.23：拡張パネルと地域再入場時の検証表示 | [計画・実績](../history/roadmap.md#phase23-拡張パネル) | [拡張パネル](../specs/L4/ui.application-menu.md#拡張パネル)・[地域への入場](../specs/L4/ui.region-entry.md) |
 | Phase.22：ブラウザテスト環境の切り替えとデスクトップテストの安定化 | [判断・検証結果](../history/roadmap.md#phase22-テストの外部ブラウザ依存) | [検証手順](../../README.md#検証) |
 | Phase.24：モード間処理の共通化、PNGタイルとZstandardによる保存・読み込みの改善 | [計画・判断・実績](../history/roadmap.md#phase24-コードのリファクタリングと性能の見直し)・[セーブ移行](../history/data-migration.md#phase24-v80へのセーブ移行) | [保存仕様](../specs/L1/io.package-file.md)・[作業領域](../specs/L2/io.workspace.md)・[描画仕様](../specs/L4/ui.render-cache.md) |
+| Phase.26：通行可能域の廃止・坑口ペア・名称座標の整理とパン描画 | [計画と実績](../history/phase-26.md) | [間取り](../specs/L5/editor.floorplan-editing.md)・[隧道](../specs/L5/editor.tunnel.md)・[名称](../specs/L5/editor.text-settings.md)・[保存](../specs/L1/io.package-file.md)・[描画](../specs/L4/ui.render-cache.md) |
 | Phase.25：配色・画面構成・操作部品、配置・形状変更、ブラシ、閲覧時の選択表示を統一 | [開発履歴](../history/roadmap.md#phase25-デザインと操作の統一)・[計画と検証結果](../history/phase-25.md) | [デザイン基準](../../DESIGN.md)・[アプリの画面とメニュー](../specs/L4/ui.application-menu.md)・[名称範囲](../specs/L5/editor.text-settings.md#名称範囲)・[ブラシ](../specs/L5/editor.pen-brush.md#描き方の選択)・[閲覧専用](../specs/L4/ui.read-only.md#閲覧専用の表示) |
 
 ## 将来の検討項目（実施Phase未定）
@@ -42,7 +43,6 @@ Phase.25まで完了済み。計画・判断経緯・実績は履歴、現在の
 
 ### 保存形式・アクセス・保全
 
-- **文字位置情報の見直し（実施Phase未定）**。名称範囲・施設・駅の図面上の絶対座標と、家具・景観の本体からの相対座標を見直す。本体基準の相対座標への統一、名称範囲の基準点、形状変更で基準点が動くときの文字位置を検討する。保存項目の意味を変更する場合は `formatVersion` を更新するため、既存作品の継続利用方法と変換後の表示位置を確認してから方式を決める。[現行の図面座標](../specs/L3/model.document.md)・[形式番号の運用](../../AGENTS.md#セーブデータの形式番号)
 - 単独の `.smepalette` について、ワールド用を含めるか、色数・標準色の条件、形式番号、既存ファイルの受理・移行と旧アプリとの互換性を検討する。現在の対象モード・色数・標準色の条件は[パレットセットの形式](../specs/L1/io.palette-file.md#パレットセットの形式)を参照する。方式・採否・実施時期は未定。
 
 ZIPパッケージ、間取りの部分読み込みとモデル解放、Worker検証、原子的保存は実装済み。[保存仕様](../specs/L1/io.package-file.md)を正本とし、ここでは未実施の候補だけを扱う。

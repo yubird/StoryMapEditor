@@ -2,20 +2,20 @@ import { addEntrance } from '../../features/placed-assets/entrances.ts';
 import { themedButton } from '../../components/themed-button.ts';
 import { labelSideField, nameSettingsFields, selectedLabelSide } from '../../features/labels/settings-fields.ts';
 import { InputDialog } from '../../components/dialog.ts';
-import { entranceMetrics, fontGridSize } from '../../features/canvas/metrics.ts';
+import { entranceMetrics } from '../../features/canvas/metrics.ts';
 import { type LineSelection } from '../../features/canvas/line-selection.ts';
 import { shapeAt } from '../../features/canvas/shape-index.ts';
 import { canPlaceDirection, moveDirection, snapDirection } from '../../features/directions/markers.ts';
 import { editSnapshot } from '../../features/history/edit-snapshot.ts';
 import { DEFAULT_FONT_SIZE } from '../../features/labels/defaults.ts';
-import { editNameRange, editNameRangeFont, nameRangeCenter } from '../../features/labels/editor.ts';
+import { editNameRange, editNameRangeFont } from '../../features/labels/editor.ts';
 import { selectedWriting } from '../../features/labels/writing.ts';
 import { addEdge } from '../../features/map/document.ts';
 import type { RegionRoute } from '../../features/map/route.ts';
-import { stationLabelAt } from '../../features/placed-assets/station-label.ts';
+import { drawnLabelHit } from '../../features/canvas/render.ts';
 import { selectTerrain, type TerrainSelection } from '../../features/brush/terrain-selection.ts';
 import { type Cell, type CellKey, type DirectionMarker, type Edge, type Facility, type MapDocument, type NameRange, type Tool } from '../../models/map.ts';
-import { bounds, point, position } from '../../utils/grid.ts';
+import { point, position } from '../../utils/grid.ts';
 import { MAP_MAX_SIZE } from './config.ts';
 
 export type RegionSelection = TerrainSelection | { kind: 'multiple'; ids: string[] } | { kind: 'facility' | 'label' | 'direction'; id: string } | LineSelection | { kind: 'all' } | null;
@@ -64,7 +64,7 @@ export class RegionEditor {
     const cells = terrain ? [...terrain.cells] : [...nameCells];
     const label = await editNameRange(this.host.dialog, 'map', doc.palettes.map, cells, doc.division, undefined, terrain ? '地形を名称範囲に変換' : '名称範囲を設定');
     if (!label) return;
-    const before = structuredClone(doc); label.label = nameRangeCenter(cells, doc.division, 'map');
+    const before = structuredClone(doc);
     if (terrain) { doc.paint = { ...doc.paint }; for (const at of cells) { delete doc.paint[at]; delete doc.stairs[at]; } }
     doc.labels.push(label);
     this.host.clearNameCells();
@@ -183,12 +183,9 @@ export class RegionEditor {
     const doc = this.host.doc(), all: Array<{ kind: 'facility' | 'label'; object: Facility | NameRange }> = [];
     for (const f of doc.facilities) all.push({ kind: 'facility', object: f });
     for (const l of doc.labels) all.push({ kind: 'label', object: l });
+    const ctx = document.querySelector<HTMLCanvasElement>('#map-canvas')!.getContext('2d')!;
     for (const item of all.reverse()) {
-      if ('kind' in item.object && item.object.kind === 'station') { if (stationLabelAt(item.object, doc.division, p)) return { kind: item.kind, id: item.object.id }; continue; }
-      const at = position(item.object.label, doc.division), vertical = item.object.writing === 'vertical', b = bounds(item.object.cells);
-      const size = fontGridSize(item.object.fontSize, doc.division), length = Array.from(item.object.name).length * size;
-      const width = vertical ? size : Math.min(b.width, length), height = vertical ? Math.min(b.height, length) : size;
-      if (Math.abs(p.x - at.x) <= Math.max(.5, width / 2) && Math.abs(p.y - at.y) <= Math.max(.5, height / 2)) return { kind: item.kind, id: item.object.id };
+      if (drawnLabelHit(ctx, item.object, doc.division, this.host.scale(), p)) return { kind: item.kind, id: item.object.id };
     }
     return null;
   }

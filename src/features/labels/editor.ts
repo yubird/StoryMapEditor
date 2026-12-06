@@ -1,6 +1,6 @@
 import type { InputDialog } from '../../components/dialog.ts';
 import type { Cell, CellKey, Division, MapDocument, NameRange } from '../../models/map.ts';
-import { center, point, position } from '../../utils/grid.ts';
+import { bounds, center, point, position } from '../../utils/grid.ts';
 import { moveNameRange } from './move.ts';
 import { resizeNameRange } from './resize.ts';
 import { DEFAULT_FONT_SIZE, MIN_FONT_SIZE } from './defaults.ts';
@@ -19,13 +19,15 @@ export function updateNameRangeCells(selection: Set<CellKey>, cells: Iterable<Ce
 /** 編集したセル集合を既存範囲に反映する。@param label 対象範囲 @param selection 編集したセル集合 @param division 分割数 @param mode 編集モード @returns 成功したか */
 export function applyNameRangeCells(label: NameRange, selection: ReadonlySet<CellKey>, division: Division, mode: NameRangeMode): boolean {
   if (!selection.size) return false;
-  label.cells = [...selection]; label.label = nameRangeCenter(label.cells, division, mode); return true;
+  const previous = bounds(label.cells), at = position(label.label, division);
+  label.cells = [...selection]; const next = bounds(label.cells);
+  label.label = point(at.x + next.x - previous.x, at.y + next.y - previous.y, division); return true;
 }
 
 /** 操作に応じて名称範囲または名称位置を更新する。@param initial 操作前の範囲 @param mode 操作の種類 @param at 操作位置 @param start 開始位置 @param grid 寸法と分割数 @param targetMode 編集モード @returns 変更後の範囲 */
 export function transformNameRange(initial: NameRange, mode: 'move' | 'resize' | 'label', at: Cell, start: Cell, grid: Pick<MapDocument, 'cols' | 'rows' | 'division'>, targetMode: NameRangeMode): NameRange {
   if (mode === 'move') return moveNameRange(initial, { x: at.x - start.x, y: at.y - start.y }, grid, targetMode !== 'world');
-  if (mode === 'resize') { const result = resizeNameRange(initial, at, grid.division); result.label = nameRangeCenter(result.cells, grid.division, targetMode); return result; }
+  if (mode === 'resize') return resizeNameRange(initial, at);
   const p = position(initial.label, grid.division), limit = targetMode === 'floorplan' ? .5 : 1;
   const x = Math.max(0, Math.min(grid.cols * grid.division - limit, p.x + at.x - start.x)), y = Math.max(0, Math.min(grid.rows * grid.division - limit, p.y + at.y - start.y));
   return { ...initial, label: point(x, y, grid.division) };
@@ -33,8 +35,7 @@ export function transformNameRange(initial: NameRange, mode: 'move' | 'resize' |
 
 /** モードに応じた名称範囲の中心位置を返す。@param cells 範囲セル @param division 分割数 @param mode 編集モード @returns 名称位置 */
 export function nameRangeCenter(cells: CellKey[], division: Division, mode: NameRangeMode): NameRange['label'] {
-  const p = center(cells, division);
-  return mode === 'world' ? point(Math.floor(p.X), Math.floor(p.Y), 1) : p;
+  return center(cells, division);
 }
 
 /** 共通の設定画面で名称範囲を作成または編集する。@param dialog 入力画面 @param mode 編集モード @param palettes 対象モードのパレット @param cells 範囲セル @param division 分割数 @param existing 既存の名称範囲 @param title 画面タイトル @returns 変更後の範囲、取消ならnull */

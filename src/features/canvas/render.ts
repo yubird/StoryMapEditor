@@ -1,3 +1,4 @@
+import { fitLabelLine, labelLength } from '../labels/fit.ts';
 import { drawTunnels } from '../tunnel/render.ts';
 import { drawTrackLines } from '../track/render.ts';
 import { CANVAS_METRICS, scaledPixels, entranceMetrics, directionMetrics, gridPixels, handleMetrics, subtitleStroke } from './metrics.ts';
@@ -13,7 +14,7 @@ import { drawNameRanges } from '../labels/appearance.ts';
 import { drawNameText, subtitlePosition, type Writing } from '../labels/writing.ts';
 import { mapBlocks, reuseMapBlocks, type MapBlock } from './map-blocks.ts';
 import type { Landscape } from '../brush/environment.ts';
-import { STATION_COLOR, type Bounds, type Division, type CellKey, type Facility, type GridPoint, type MapDrawing } from '../../models/map.ts';
+import { STATION_COLOR, type Bounds, type Division, type CellKey, type Facility, type GridPoint, type MapDrawing, type NameRange, type Cell } from '../../models/map.ts';
 import { cell, columnName, key, position } from '../../utils/grid.ts';
 import { facilityCells } from '../map/document.ts';
 
@@ -40,47 +41,54 @@ export function drawSelectionCorner(ctx: CanvasRenderingContext2D, area: Bounds,
     ctx.fill();
   } else ctx.fillRect(right - handle.halfPx, top + area.height * step - handle.halfPx, handle.sizePx, handle.sizePx);
 }
-/** 幅に収まる名称を返す。@param ctx 描画先 @param text 完全名 @param maxWidth 表示幅 @returns 表示名 */
-function ellipsis(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
-  if (ctx.measureText(text).width <= maxWidth) return text;
-  const chars = Array.from(text); while (chars.length && ctx.measureText(chars.join('') + '…').width > maxWidth) chars.pop();
-  return chars.join('') + '…';
-}
-/** 縦書き・横書きの名称を表示幅に収める。@param ctx 文字計測先 @param name 名称 @param available 表示幅 @param size 文字高 @param writing 文字方向 @returns 省略後の名称 */
-function fitLabelText(ctx: CanvasRenderingContext2D, name: string, available: number, size: number, writing?: Writing): string {
-  if (writing !== 'vertical') return ellipsis(ctx, name, available);
-  const chars = Array.from(name), count = Math.floor(available / size);
-  return chars.length <= count ? name : count > 0 ? chars.slice(0, count - 1).join('') + '…' : '';
-}
-/** 名称本文の表示文字と画面上の範囲を求める。@param ctx 文字計測先 @param name 名称 @param p 表示点 @param fontSize 文字サイズ @param b 表示範囲 @param doc 分割数 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @param writing 文字方向 @param overflow 全文表示か @returns 表示範囲と描画設定、非表示ならnull */
-export function labelLayout(ctx: CanvasRenderingContext2D, name: string, p: GridPoint, fontSize: number, b: Bounds, doc: Pick<MapDrawing, 'division'>, scale: number, ox: number, oy: number, writing?: Writing, overflow = false): { text: string; size: number; available: number; x: number; y: number; width: number; height: number } | null {
+/** 名称本文の表示文字と画面上の範囲を求める。@param ctx 文字計測先 @param name 名称 @param p 表示点 @param fontSize 文字サイズ @param b 表示範囲 @param doc 分割数 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @param writing 文字方向 @param kind 施設の種類 @returns 表示範囲と描画設定、非表示ならnull */
+export function labelLayout(ctx: CanvasRenderingContext2D, name: string, p: GridPoint, fontSize: number, b: Bounds, doc: Pick<MapDrawing, 'division'>, scale: number, ox: number, oy: number, writing?: Writing, kind?: Facility['kind']): { text: string; size: number; available: number; x: number; y: number; width: number; height: number } | null {
   if (!name || scaledPixels(fontSize, scale) < CANVAS_METRICS.text.minVisiblePx) return null;
   const at = position(p, doc.division), step = scale / doc.division, size = scaledPixels(fontSize, scale);
-  const available = Math.max(0, (writing === 'vertical' ? b.height : b.width) * step - CANVAS_METRICS.text.paddingPx);
+  const available = kind === 'station' ? Infinity : labelLength(b, step, writing);
   ctx.save(); ctx.font = `500 ${size}px system-ui, sans-serif`;
-  const text = overflow ? name : fitLabelText(ctx, name, available, size, writing);
-  const width = writing === 'vertical' ? size : ctx.measureText(text).width, height = writing === 'vertical' ? Array.from(text).length * size : size;
+  const { text, width, height } = fitLabelLine(ctx, name, available, size, writing);
   ctx.restore();
   return { text, size, available, x: ox + at.x * step, y: oy + at.y * step, width, height };
 }
-/** 中央基準のラベルを描く。@param ctx 描画先 @param name 名称 @param p 表示点 @param fontSize サイズ @param b 表示範囲 @param doc マップ @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @param writing 文字方向 @param subtitle 次行の補足 @param overflow 全文を範囲外へ表示するか @param fitSubtitle 補足が表示範囲内に収まる場合だけ描くか @returns なし */
-export function drawLabel(ctx: CanvasRenderingContext2D, name: string, p: GridPoint, fontSize: number, b: Bounds, doc: Pick<MapDrawing, 'division'>, scale: number, ox: number, oy: number, writing?: Writing, subtitle?: string, overflow = false, fitSubtitle = false): void {
-  const layout = labelLayout(ctx, name, p, fontSize, b, doc, scale, ox, oy, writing, overflow); if (!layout) return;
-  const { text, size, available, x, y } = layout, step = scale / doc.division;
-  ctx.font = `500 ${size}px system-ui, sans-serif`;
+/** 名称と補足の描画文字・中心・寸法を求める。@param ctx 計測先 @param item 表示属性 @param area 図面上の外接範囲 @param doc 図面 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @param kind 施設の種別 @returns 表示する行 */
+function labelLines(ctx: CanvasRenderingContext2D, item: Pick<NameRange, 'name'|'label'|'fontSize'|'writing'|'subtitle'>, area: Bounds, doc: Pick<MapDrawing,'division'>, scale: number, ox: number, oy: number, kind?: Facility['kind']) {
+  const title = labelLayout(ctx, item.name, item.label, item.fontSize, area, doc, scale, ox, oy, item.writing, kind);
+  if (!title) return [];
+  const lines = [{ ...title, stroke: CANVAS_METRICS.stroke.textPx as number }];
+  if (!item.subtitle) return lines;
+  const size = title.size * SUBTITLE_SCALE, stroke = subtitleStroke(size);
+  const at = subtitlePosition(title, title.size, item.writing);
+  ctx.save(); ctx.font = `500 ${size}px system-ui, sans-serif`;
+  const note = fitLabelLine(ctx, item.subtitle, title.available, size, item.writing);
+  ctx.restore();
+  if (!note.text) return lines;
+  if (kind === 'facility') {
+    const step = scale / doc.division, x = at.x - ox, y = at.y - oy;
+    if (x - (note.width + stroke) / 2 < area.x * step || x + (note.width + stroke) / 2 > (area.x + area.width) * step ||
+        y - (note.height + stroke) / 2 < area.y * step || y + (note.height + stroke) / 2 > (area.y + area.height) * step) return lines;
+  }
+  lines.push({ ...note, ...at, size, stroke, available: title.available });
+  return lines;
+}
+/** 名称または補足の表示矩形で選択する。@param ctx 計測先 @param item 名称範囲・施設・駅 @param division 分割数 @param scale 基準セル画素 @param at 分割セル座標 @returns 表示中の文字に当たるか */
+export function drawnLabelHit(ctx: CanvasRenderingContext2D, item: NameRange | Facility, division: Division, scale: number, at: Cell): boolean {
+  const bounds = shapeBounds(item.cells), origin = 'origin' in item ? position(item.origin, division) : { x: 0, y: 0 };
+  const area = { ...bounds, x: bounds.x + origin.x, y: bounds.y + origin.y };
+  const step = scale / division;
+  for (const line of labelLines(ctx, item, area, { division }, scale, 0, 0, 'kind' in item ? item.kind : undefined)) {
+    if (line.text && Math.abs(at.x * step - line.x) <= line.width / 2 && Math.abs(at.y * step - line.y) <= line.height / 2) return true;
+  }
+  return false;
+}
+/** 中央基準のラベルを描く。@param ctx 描画先 @param name 名称 @param p 表示点 @param fontSize サイズ @param b 表示範囲 @param doc マップ @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @param writing 文字方向 @param subtitle 次行の補足 @param kind 施設の種類 @returns なし */
+export function drawLabel(ctx: CanvasRenderingContext2D, name: string, p: GridPoint, fontSize: number, b: Bounds, doc: Pick<MapDrawing, 'division'>, scale: number, ox: number, oy: number, writing?: Writing, subtitle?: string, kind?: Facility['kind']): void {
+  const lines = labelLines(ctx, { name, label: p, fontSize, writing, subtitle }, b, doc, scale, ox, oy, kind);
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.lineWidth = CANVAS_METRICS.stroke.textPx; ctx.strokeStyle = '#ffffffcc'; ctx.fillStyle = '#242722';
-  drawNameText(ctx, text, x, y, size, writing);
-  if (subtitle) {
-    const small = size * SUBTITLE_SCALE; ctx.font = `500 ${small}px system-ui, sans-serif`; ctx.lineWidth = subtitleStroke(small);
-    const notePosition = subtitlePosition({ x, y }, size, writing);
-    if (fitSubtitle) {
-      const vertical = writing === 'vertical', width = vertical ? small : ctx.measureText(subtitle).width, height = vertical ? Array.from(subtitle).length * small : small;
-      const noteX = notePosition.x - ox, noteY = notePosition.y - oy, margin = ctx.lineWidth / 2;
-      if (noteX - width / 2 - margin < b.x * step || noteX + width / 2 + margin > (b.x + b.width) * step || noteY - height / 2 - margin < b.y * step || noteY + height / 2 + margin > (b.y + b.height) * step) return;
-    }
-    const note = fitSubtitle || overflow ? subtitle : fitLabelText(ctx, subtitle, available, small, writing);
-    drawNameText(ctx, note, notePosition.x, notePosition.y, small, writing);
+  ctx.strokeStyle = '#ffffffcc'; ctx.fillStyle = '#242722';
+  for (const line of lines) {
+    ctx.font = `500 ${line.size}px system-ui, sans-serif`; ctx.lineWidth = line.stroke;
+    drawNameText(ctx, line.text, line.x, line.y, line.size, writing);
   }
 }
 /** 施設境界の出入り口を外向きの塗り・抜き三角で描く。@param ctx 描画先 @param facility 施設 @param doc マップ @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @returns なし */
@@ -306,10 +314,10 @@ function patchBlockImage(block: MapBlock, division: Division, size: number, prev
   return canvas === previous.canvas ? previous : { canvas, pixels, variants: previous.variants };
 }
 
-/** 施設の絶対範囲内に収まる補足だけを描く。駅は全文を表示する。@param ctx 描画先 @param facility 施設 @param doc 分割設定 @param scale セル画素 @param ox 横原点 @param oy 縦原点 @returns なし */
+/** 施設の絶対範囲内に収まる補足だけを描く。駅の名称と補足は全文を描く。@param ctx 描画先 @param facility 施設 @param doc 分割設定 @param scale セル画素 @param ox 横原点 @param oy 縦原点 @returns なし */
 function drawFacilityLabel(ctx: CanvasRenderingContext2D, facility: Facility, doc: Pick<MapDrawing, 'division'>, scale: number, ox: number, oy: number): void {
   const area = shapeBounds(facility.cells), origin = position(facility.origin, doc.division);
-  drawLabel(ctx, facility.name, facility.label, facility.fontSize, { ...area, x: area.x + origin.x, y: area.y + origin.y }, doc, scale, ox, oy, facility.writing, facility.subtitle, facility.kind === 'station', facility.kind !== 'station');
+  drawLabel(ctx, facility.name, facility.label, facility.fontSize, { ...area, x: area.x + origin.x, y: area.y + origin.y }, doc, scale, ox, oy, facility.writing, facility.subtitle, facility.kind);
 }
 
 /** 登場済み施設に、外側へ広げず白い間隔を持つ二重縁取りを描く。@param ctx 描画先 @param facility 施設 @param step 分割セル画素 @param x 横原点 @param y 縦原点 @param overview 概観用の細線にするか @returns なし */

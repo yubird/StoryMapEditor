@@ -36,7 +36,7 @@ function rejected(): void {
 /** 壁・建具・敷地・出入り口が行列に追従する。@param なし @returns なし */
 function transforms(): void {
   const doc = createDocument(), f = addFacility(doc, 2, 2), plan = createFloorplan(doc, f, false);
-  plan.site = ['8,8']; refreshPlanEntrances(plan); plan.walkable = ['8,8']; plan.floors['8,8'] = 'wood';
+  plan.site = ['8,8']; refreshPlanEntrances(plan); plan.floors['8,8'] = 'wood';
   const wall: PlanWall = { id: 'wall', kind: 'wall', start: point(8, 8, 4), end: point(20, 8, 4) }; plan.walls.push(wall); plan.fixtures.push(makeFixture(wall, 4, 'door', 4, 4));
   const original = structuredClone(plan), shifted = structuredClone(plan);
   addPlanEdge(shifted, 'left', 1); addPlanEdge(shifted, 'top', 1); assert.equal(shifted.walls[0].start.X, 3); assert.equal(shifted.fixtures[0].start.X, 1);

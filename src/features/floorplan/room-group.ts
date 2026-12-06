@@ -23,14 +23,13 @@ export function roomGroupContents(source: Floorplan, ids: string[], delta: Cell,
   /** 保存座標を変換する。@param value 元座標 @returns 変換座標 */
   function transformPoint(value: GridPoint): GridPoint { const at = transform(position(value, n)); return point(at.x, at.y, n); }
   moving.floors = Object.fromEntries(Object.entries(moving.floors).map(/** 床を変換する。@param entry セルと素材 @returns 変換床 */ ([value, material]) => [transformCells([value as CellKey])[0], material]));
-  moving.walkable = transformCells(moving.walkable);
   for (const wall of moving.walls) { wall.start = transformPoint(wall.start); wall.end = transformPoint(wall.end); }
   for (const fixture of moving.fixtures) { for (const end of ['start', 'end'] as const) { const at = position(fixture[end], n); fixture[end] = point(mirror?.axis === 'x' ? -at.x : at.x, mirror?.axis === 'y' ? -at.y : at.y, n); } }
   for (const object of moving.objects) {
     const origin = position(object.origin, n), label = transform(objectLabelPosition(object, n));
     const reflected = object.cells.map(/** 家具の相対形状を反転する。@param value セル @returns 反転セル */ value => { const at = cell(value); return key(mirror?.axis === 'x' ? -at.x - 1 : at.x, mirror?.axis === 'y' ? -at.y - 1 : at.y); }), b = bounds(reflected), base = transform(origin);
     object.cells = reflected.map(/** 原点を正規化する。@param value セル @returns 正規化セル */ value => { const at = cell(value); return key(at.x - b.x, at.y - b.y); });
-    object.origin = point(base.x + b.x, base.y + b.y, n); object.label = point(label.x - base.x - b.x, label.y - base.y - b.y, n); object.labelSpace = 'local';
+    object.origin = point(base.x + b.x, base.y + b.y, n); object.label = point(label.x - base.x - b.x, label.y - base.y - b.y, n);
   }
   for (const pillar of moving.pillars ?? []) { const at = transform(position(pillar.origin, n)); pillar.origin = point(at.x - (mirror?.axis === 'x' ? pillar.width : 0), at.y - (mirror?.axis === 'y' ? pillar.height : 0), n); }
   moving.rooms = rooms.map(/** 部屋登録を変換する。@param room 元部屋 @returns 配置部屋 */ room => { const at = transform(roomLabelPosition(room, n)); return { ...structuredClone(room), id: copy ? crypto.randomUUID() : room.id, name: room.name, cells: transformCells(room.cells), label: point(at.x, at.y, n) }; });
@@ -45,7 +44,7 @@ export function placeRoomGroup(source: Floorplan, ids: string[], delta: Cell, mi
   validateRoomPlacement(source, {cells, portions: []}, {x:0,y:0}, stationary, moving, merge);
   for (const label of moving.labels ?? []) { const at=position(label.label,source.division);if(at.x<0||at.y<0||at.x>=source.cols*source.division||at.y>=source.rows*source.division)throw new Error('名称の表示位置が描画領域外になります。'); }
   for (const room of moving.rooms) { const at = position(room.label!, source.division); if (at.x < 0 || at.y < 0 || at.x >= source.cols * source.division || at.y >= source.rows * source.division) throw new Error('部屋の文字位置が描画領域外になります。'); }
-  Object.assign(stationary.floors, moving.floors); stationary.walkable = [...new Set([...stationary.walkable,...moving.walkable])]; stationary.walls.push(...moving.walls); stationary.fixtures.push(...moving.fixtures); stationary.objects.push(...moving.objects); if (source.pillars) stationary.pillars = [...stationary.pillars ?? [],...moving.pillars ?? []]; if (source.labels) stationary.labels = [...stationary.labels ?? [],...moving.labels ?? []];
+  Object.assign(stationary.floors, moving.floors); stationary.walls.push(...moving.walls); stationary.fixtures.push(...moving.fixtures); stationary.objects.push(...moving.objects); if (source.pillars) stationary.pillars = [...stationary.pillars ?? [],...moving.pillars ?? []]; if (source.labels) stationary.labels = [...stationary.labels ?? [],...moving.labels ?? []];
   const wallIds = new Set(moving.walls.map(/** 壁IDを取る。@param wall 壁 @returns ID */ wall => wall.id)), plan = merge ? mergeRoomWalls(stationary, wallIds) : stationary;
   validateObjects(plan); validatePillars(plan);
   const released: string[] = []; plan.rooms = [];

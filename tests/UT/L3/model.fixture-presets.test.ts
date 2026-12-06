@@ -44,7 +44,7 @@ function names(): void {
 
 /** サンプルの読み込みと不正な保存値の拒否を確認する。@param なし @returns なし */
 function persistence(): void {
-  const sample = JSON.parse(readFileSync(new URL('../../../formats/smepkg/v7.0/sample_smepkg/fixture-presets.json', import.meta.url), 'utf8'));
+  const sample = JSON.parse(readFileSync(new URL('../../../formats/smepkg/v9.0/sample_smepkg/fixture-presets.json', import.meta.url), 'utf8'));
   assert.deepEqual(parsePresets(sample), defaultPresets());
   const custom = structuredClone(sample); custom.doors.push({ id: '12345678-1234-4123-8123-123456789abc', name: '格子窓', configuration: { sillHeightCm: 0, openingHeightCm: 180, treatment: 'opening' } });
   assert.deepEqual(serializePresets(parsePresets(custom)), custom);

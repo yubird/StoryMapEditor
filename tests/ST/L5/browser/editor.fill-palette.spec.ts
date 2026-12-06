@@ -1,5 +1,4 @@
 import { setSwitch } from '../../../helpers/switch.ts';
-import { makeTestFixture as makeFixture } from '../../../helpers/package-codec.ts';
 import { readPackageModel } from '../../../helpers/package.ts';
 import { projectJSON } from '../../../../src/features/persistence/serialization.ts';
 import { enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
@@ -9,7 +8,6 @@ import { encodeFixture, decodeFixture } from '../../../helpers/package-codec.ts'
 import { readFile } from 'node:fs/promises';
 import { createDocument, addFacility } from '../../../../src/features/map/document.ts';
 import { createFloorplan } from '../../../../src/features/floorplan/document.ts';
-import { registerRoomCells } from '../../../../src/features/floorplan/rooms.ts';
 import { makeObject } from '../../../../src/features/placed-assets/objects.ts';
 import { applyPalette } from '../../../../src/features/palette/palette.ts';
 import { parseMapModel } from '../../../../src/features/persistence/files.ts';
@@ -237,36 +235,20 @@ async function releasePaletteMenu({ page }: { page: Page }): Promise<void> {
 }
 test('色メニューは右ボタンの解放後も開き、選択・外側押下・Escapeで閉じる', releasePaletteMenu);
 
-test('通行可能域は壁で閉じた一室を既存の塗りにかかわらず塗りつぶす', /** 閉塞部屋と部分塗り・未閉塞・履歴を確認する。@param fixture 画面 @returns 完了 */ async ({page})=>{
-  const doc=createDocument(),facility=addFacility(doc,2,2),plan=createFloorplan(doc,facility,false);facility.floorplan=plan;plan.entrances=[];plan.site=rectangle({x:0,y:0},{x:47,y:47});
-  plan.walls=[{id:'top',kind:'wall',start:point(4,4,4),end:point(12,4,4)},{id:'right',kind:'wall',start:point(12,4,4),end:point(12,8,4)},{id:'bottom',kind:'wall',start:point(12,8,4),end:point(4,8,4)},{id:'left',kind:'wall',start:point(4,8,4),end:point(4,4,4)},{id:'middle',kind:'wall',start:point(8,4,4),end:point(8,8,4)}];plan.fixtures=[makeFixture(plan.walls[4],4,'door',1,2),makeFixture(plan.walls[0],4,'window',1,2)];registerRoomCells(plan,rectangle({x:4,y:4},{x:11,y:7}),'二室');plan.walkable=['5,5'];
-  await load(page,doc);await selectFacility(page,facility);await enterFloorplan(page);const tool=page.getByRole('button',{name:'通行可能域を設定',exact:true});await tool.hover();await page.mouse.down();await expect(page.getByRole('menu',{name:'ブラシの描き方'})).toBeVisible();await page.mouse.up();await page.getByRole('menuitemradio',{name:'塗りつぶし'}).click();await reset(page);
-  await clickCell(page,5,5);const filled=await saved(page);expect(filled.facilities[0].floorplan.walkable).toHaveLength(16);expect(filled.facilities[0].floorplan.walkable).not.toContain('9,5');await page.getByRole('button',{name:'戻す',exact:true}).click();expect((await saved(page)).facilities[0].floorplan.walkable).toEqual(['5,5']);await page.getByRole('button',{name:'やり直す',exact:true}).click();expect((await saved(page)).facilities[0].floorplan.walkable).toHaveLength(16);
-  await clickCell(page,20,20);await expect(page.locator('#toast')).toContainText('閉じた範囲');expect((await saved(page)).facilities[0].floorplan.walkable).toHaveLength(16);
-});
-
-
-test('新規部屋と敷地内の道は同じ通行セルを追加し消去・保存できる', /** 部屋登録・道の描画・消去・履歴を確認する。@param fixture 画面 @returns 完了 */ async ({page})=>{
+test('新規部屋と敷地内の道は通行指定を追加せず保存できる', /** 部屋登録・道の描画・消去・履歴を確認する。@param fixture 画面 @returns 完了 */ async ({page})=>{
   const doc=createDocument(),facility=addFacility(doc,2,2),plan=createFloorplan(doc,facility,false);facility.floorplan=plan;plan.entrances=[];plan.site=rectangle({x:0,y:0},{x:47,y:47});plan.walls=[{id:'top',kind:'wall',start:point(4,4,4),end:point(8,4,4)},{id:'right',kind:'wall',start:point(8,4,4),end:point(8,8,4)},{id:'bottom',kind:'wall',start:point(8,8,4),end:point(4,8,4)},{id:'left',kind:'wall',start:point(4,8,4),end:point(4,4,4)}];
-  await load(page,doc);await selectFacility(page,facility);await enterFloorplan(page);await reset(page);await page.getByRole('button',{name:'部屋を設定',exact:true}).click();await clickCell(page,5,5);await page.getByRole('button',{name:'部屋として登録',exact:true}).click();await page.getByLabel('部屋名',{exact:true}).fill('部屋');await page.getByRole('dialog').getByRole('button',{name:'確定',exact:true}).click();let result=await saved(page);expect(result.facilities[0].floorplan.walkable).toHaveLength(16);
-  await page.getByRole('button',{name:'街道',exact:true}).click();await page.locator('#brush-size').fill('1');await clickCell(page,12,5);result=await saved(page);expect(result.facilities[0].floorplan.walkable).toContain('12,5');await page.getByRole('button',{name:'戻す',exact:true}).click();expect((await saved(page)).facilities[0].floorplan.walkable).not.toContain('12,5');await page.getByRole('button',{name:'やり直す',exact:true}).click();expect((await saved(page)).facilities[0].floorplan.walkable).toContain('12,5');
-  await page.getByRole('button',{name:'消しゴム',exact:true}).click();for(const box of await page.locator('[data-erase-target]').all())await setSwitch(box.getByRole('switch'), await box.getAttribute('data-erase-target')==='walkable');await page.locator('#brush-size').fill('1');await clickCell(page,5,5);await clickCell(page,12,5);result=await saved(page);expect(result.facilities[0].floorplan.walkable).not.toContain('5,5');expect(result.facilities[0].floorplan.walkable).not.toContain('12,5');expect(result.facilities[0].floorplan.paint['12,5']).toBe('road');
-  await load(page,result);await selectFacility(page,facility);await enterFloorplan(page);result=await saved(page);expect(result.facilities[0].floorplan.walkable).not.toContain('5,5');expect(result.facilities[0].floorplan.walkable).not.toContain('12,5');
+  await load(page,doc);await selectFacility(page,facility);await enterFloorplan(page);await reset(page);await page.getByRole('button',{name:'部屋を設定',exact:true}).click();await clickCell(page,5,5);await page.getByRole('button',{name:'部屋として登録',exact:true}).click();await page.getByLabel('部屋名',{exact:true}).fill('部屋');await page.getByRole('dialog').getByRole('button',{name:'確定',exact:true}).click();let result=await saved(page);expect(result.facilities[0].floorplan.rooms).toHaveLength(1);expect(result.facilities[0].floorplan).not.toHaveProperty('walkable');
+  await page.getByRole('button',{name:'街道',exact:true}).click();await page.locator('#brush-size').fill('1');await clickCell(page,12,5);result=await saved(page);expect(result.facilities[0].floorplan).not.toHaveProperty('walkable');expect(result.facilities[0].floorplan.paint['12,5']).toBe('road');
+  await page.locator('#undo').click();expect((await saved(page)).facilities[0].floorplan.paint['12,5']).toBeUndefined();
+  await page.locator('#redo').click();result=await saved(page);expect(result.facilities[0].floorplan.paint['12,5']).toBe('road');
+  await load(page,result);await selectFacility(page,facility);await enterFloorplan(page);result=await saved(page);expect(result.facilities[0].floorplan).not.toHaveProperty('walkable');
 });
 
-test('通行可能域で囲んだ範囲を壁なしで塗りつぶし履歴を戻せる', /** 既存の通行域を境界にした塗りつぶしを確認する。@param fixture 画面 @returns 完了 */ async ({page})=>{
-  const doc=createDocument(),facility=addFacility(doc,2,2),plan=createFloorplan(doc,facility,false);facility.floorplan=plan;plan.entrances=[];plan.site=rectangle({x:0,y:0},{x:47,y:47});
-  for(let i=16;i<=20;i++){plan.walkable.push(key(i,16),key(i,20));if(i>16&&i<20)plan.walkable.push(key(16,i),key(20,i));}
-  await load(page,doc);await selectFacility(page,facility);await enterFloorplan(page);const tool=page.getByRole('button',{name:'通行可能域を設定',exact:true});await tool.hover();await page.mouse.down();await expect(page.getByRole('menu',{name:'ブラシの描き方'})).toBeVisible();await page.mouse.up();await page.getByRole('menuitemradio',{name:'塗りつぶし'}).click();await reset(page);
-  await clickCell(page,18,18);const filled=(await saved(page)).facilities[0].floorplan.walkable;expect(new Set(filled)).toEqual(new Set(rectangle({x:16,y:16},{x:20,y:20})));
-  await page.locator('#undo').click();expect(new Set((await saved(page)).facilities[0].floorplan.walkable)).toEqual(new Set(plan.walkable));await page.locator('#redo').click();expect(new Set((await saved(page)).facilities[0].floorplan.walkable)).toEqual(new Set(filled));
-});
-
-test('敷地と既存の道の重なりやその他の道で通行可能域が追加される', /** 道の種類と敷地の内外を確認する。@param fixture 画面 @returns 完了 */ async ({page})=>{
+test('敷地と道を重ねても通行指定は生成されない', /** 道の種類と敷地の内外を確認する。@param fixture 画面 @returns 完了 */ async ({page})=>{
   const doc=createDocument(),facility=addFacility(doc,2,2),plan=createFloorplan(doc,facility,false);facility.floorplan=plan;plan.entrances=[];plan.site=rectangle({x:0,y:0},{x:7,y:7});plan.paint['10,5']='road';plan.paint['11,5']='street';
   await load(page,doc);await selectFacility(page,facility);await enterFloorplan(page);await reset(page);await page.getByRole('button',{name:'敷地を塗る',exact:true}).click();await page.locator('#brush-size').fill('1');await clickCell(page,10,5);await clickCell(page,11,5);
-  let result=await saved(page);expect(result.facilities[0].floorplan.walkable).toEqual(expect.arrayContaining(['10,5','11,5']));
-  await page.getByRole('button',{name:'その他の道',exact:true}).click();await clickCell(page,5,5);await clickCell(page,20,5);result=await saved(page);expect(result.facilities[0].floorplan.walkable).toContain('5,5');expect(result.facilities[0].floorplan.walkable).not.toContain('20,5');expect(result.facilities[0].floorplan.paint['20,5']).toBe('street');
+  let result=await saved(page);expect(result.facilities[0].floorplan.site).toEqual(expect.arrayContaining(['10,5','11,5']));expect(result.facilities[0].floorplan).not.toHaveProperty('walkable');
+  await page.getByRole('button',{name:'その他の道',exact:true}).click();await clickCell(page,5,5);await clickCell(page,20,5);result=await saved(page);expect(result.facilities[0].floorplan.paint['5,5']).toBe('street');expect(result.facilities[0].floorplan).not.toHaveProperty('walkable');expect(result.facilities[0].floorplan.paint['20,5']).toBe('street');
 });
 
 test('パレット削除の影響調査中を表示し、5件以上は件数でまとめる', /** 非同期調査の案内と使用箇所の表示境界を確認する。@param fixture ブラウザ画面 @returns 完了 */ async ({ page }) => {

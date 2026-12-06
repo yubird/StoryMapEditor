@@ -50,11 +50,11 @@ function retainGrid(grids: Map<string, DrawingGrid>, path: string, grid?: Drawin
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const decoder = new TextDecoder('utf-8', { fatal: true });
-/** v8.0だけを受理する。@param value マニフェストの形式番号 @returns なし */
+/** v9.0だけを受理する。@param value マニフェストの形式番号 @returns なし */
 function requireWorkFormat(value: unknown): void {
   const format = readPackageFormat(value), label = `v${format.formatVersion}.${format.subsetVersion}`;
   if (format.formatVersion === TILED_WORK_FORMAT.formatVersion && format.subsetVersion === TILED_WORK_FORMAT.subsetVersion) return;
-  const guidance = format.formatVersion >= TILED_WORK_FORMAT.formatVersion ? '対応する新しいStoryMapEditorへ更新してください。' : '対応形式はv8.0です。';
+  const guidance = format.formatVersion >= TILED_WORK_FORMAT.formatVersion ? '対応する新しいStoryMapEditorへ更新してください。' : '対応形式はv9.0です。';
   throw new Error(`対応していない作品の保存形式 ${label} です。${guidance}`);
 }
 
@@ -69,7 +69,7 @@ function worldViewport(value: unknown): import('../../models/map.ts').MapViewpor
 /** 地域ポイントの表示設定を作品形式に変換する。@param region 編集中の地域 @returns 保存データ */
 function savedRegionPoint(region: WorldRegion): Record<string, unknown> {
   const { id, position, fontSize, labelSide, writing } = region;
-  return { regionId: id, position, ...(fontSize === undefined ? {} : { fontSize }), ...(labelSide === undefined ? {} : { labelSide }), ...(writing === undefined ? {} : { writing }) };
+  return { regionId: id, position, labelGap: region.labelGap ?? 0, showLabel: region.showLabel ?? true, ...(fontSize === undefined ? {} : { fontSize }), ...(labelSide === undefined ? {} : { labelSide }), ...(writing === undefined ? {} : { writing }) };
 }
 
 /** 地域のない新規作品を保存用ZIPへ変換する。@param state ワールド編集状態 @param savedTimestamp 保存日時 @returns 作品パッケージ */
@@ -81,7 +81,7 @@ export async function encodeNewWork(state: WorldState, savedTimestamp: string): 
   parseLandmarks(state.landmarks, info.cols, info.rows, new Set(palette.map(/** 色IDを取り出す。@param entry 色 @returns ID */ entry => entry.id)));
   const commentData = { ...state.commentData };
   pruneUnusedScenarioItems(commentData);
-  const drawingData = { paint: state.drawing.paint, labels: structuredClone(state.drawing.labels), regionPoints: [], landmarks: state.landmarks };
+  const drawingData = { paint: state.drawing.paint, labels: structuredClone(state.drawing.labels), regionPoints: [], landmarks: structuredClone(state.landmarks) };
   const files: TileFiles = new Map(), encoder = new TextEncoder();
   await saveDrawingTiles(files, 'world', drawingData, object(info), 'world');
   const documents: Record<string, unknown> = {
@@ -445,8 +445,7 @@ export class WorkPackage {
       world.worldInfo = state.info;
       if (state.viewport === undefined) delete world.viewport; else world.viewport = worldViewport(state.viewport);
       const drawing = object(world.drawingData);
-      delete drawing.trackLines; delete drawing.tunnels; Object.assign(drawing, { paint: state.drawing.paint, labels: state.drawing.labels, regionPoints: state.regions.map(savedRegionPoint), landmarks: state.landmarks });
-      drawing.labels = structuredClone(state.drawing.labels);
+      delete drawing.trackLines; delete drawing.tunnels; Object.assign(drawing, { paint: state.drawing.paint, labels: structuredClone(state.drawing.labels), regionPoints: state.regions.map(savedRegionPoint), landmarks: structuredClone(state.landmarks) });
       retainMaskIds(drawing, object(this.world.drawingData));
       await saveDrawingTiles(files, 'world', drawing, object(world.worldInfo), 'world', { source: grids.get('world'), target: state.drawing.editGrid });
       retainGrid(grids, 'world', state.drawing.editGrid);
@@ -499,8 +498,7 @@ export class WorkPackage {
     manifest.regions = entries;
     if (pruneUnusedScenarioItems(comments) || commentsChanged) files.set('comments.json', encoder.encode(JSON.stringify(comments)));
     world.worldInfo = state.info; world.scenarioLayers = state.scenarioLayers; if (state.viewport === undefined) delete world.viewport; else world.viewport = worldViewport(state.viewport);
-    delete drawing.trackLines; delete drawing.tunnels; Object.assign(drawing, { paint: state.drawing.paint, labels: state.drawing.labels, regionPoints: state.regions.map(savedRegionPoint), landmarks: state.landmarks });
-    drawing.labels = structuredClone(state.drawing.labels);
+    delete drawing.trackLines; delete drawing.tunnels; Object.assign(drawing, { paint: state.drawing.paint, labels: structuredClone(state.drawing.labels), regionPoints: state.regions.map(savedRegionPoint), landmarks: structuredClone(state.landmarks) });
     retainMaskIds(drawing, object(this.world.drawingData));
     await saveDrawingTiles(files, 'world', drawing, object(world.worldInfo), 'world', { source: grids.get('world'), target: state.drawing.editGrid });
     retainGrid(grids, 'world', state.drawing.editGrid);
@@ -524,7 +522,7 @@ export class WorkPackage {
     for (const item of raw.labels) {
       const label = object(item), position = object(label.label);
       if (typeof label.id !== 'string' || !label.id || ids.has(label.id) || typeof label.name !== 'string' || label.name.length > 300 || typeof label.fontSize !== 'number' || !Number.isInteger(label.fontSize) || label.fontSize < 8 || label.fontSize > 72 || !Array.isArray(label.cells) || !label.cells.length) throw new Error('名称範囲が不正です。');
-      if (!Number.isInteger(position.X) || !Number.isInteger(position.Y) || (position.X as number) < 0 || (position.Y as number) < 0 || (position.X as number) >= state.info.cols || (position.Y as number) >= state.info.rows || position.SX !== 0 || position.SY !== 0) throw new Error('名称範囲の表示位置が不正です。');
+      if (!Number.isInteger(position.X) || !Number.isInteger(position.Y) || (position.X as number) < 0 || (position.Y as number) < 0 || (position.X as number) >= state.info.cols || (position.Y as number) >= state.info.rows || typeof position.SX !== 'number' || !(position.SX >= 0 && position.SX < 1) || typeof position.SY !== 'number' || !(position.SY >= 0 && position.SY < 1)) throw new Error('名称範囲の表示位置が不正です。');
       const cells = new Set<CellKey>();
       for (const cell of label.cells) {
         if (typeof cell !== 'string') throw new Error('名称範囲のセルが不正です。');
@@ -534,7 +532,7 @@ export class WorkPackage {
       }
       const appearance = readRangeAppearance(label);
       if (appearance.paletteId && !this.palette.some(/** 色参照を確認する。@param entry 色 @returns 一致するか */ entry => entry.id === appearance.paletteId)) throw new Error('名称範囲のパレット参照が不正です。');
-      ids.add(label.id); state.drawing.labels.push({ ...appearance, ...readWriting(label.writing), id: label.id, name: label.name, cells: [...cells], label: { X: position.X as number, Y: position.Y as number, SX: 0, SY: 0 }, fontSize: label.fontSize });
+      ids.add(label.id); state.drawing.labels.push({ ...appearance, ...readWriting(label.writing), id: label.id, name: label.name, cells: [...cells], label: { X: position.X as number, Y: position.Y as number, SX: position.SX, SY: position.SY }, fontSize: label.fontSize });
     }
     state.scenarioLayers = structuredClone(this.world.scenarioLayers as ScenarioLayer[]); state.commentData = structuredClone(this.commentData); const viewport = worldViewport(this.world.viewport); if (viewport) state.viewport = viewport;
     state.drawing.editGrid = this.grids.get('world') ?? {};

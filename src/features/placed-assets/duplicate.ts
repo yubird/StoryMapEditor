@@ -1,10 +1,14 @@
-import { trackSignature } from '../tunnel/geometry.ts';
 import { objectLabelPosition } from './objects.ts';
 import type { Cell, CellKey, Division, Facility } from '../../models/map.ts';
 import type { PlanObject } from './objects.ts';
 import { cell, point, position } from '../../utils/grid.ts';
 import { resample } from '../map/document.ts';
 import { allFloors } from '../floorplan/floors.ts';
+
+/** 家具・景観の名称座標を扱う設置物か判定する。@param item 複製対象 @returns 家具または景観か */
+function isPlanObject(item: Facility | PlanObject): item is PlanObject {
+  return item.kind === 'furniture' || item.kind === 'landscape';
+}
 
 /** 施設の間取りを独立したID群へ複製する。壁と建具の所属関係は維持する。@param item 複製済み施設 @returns なし */
 function renewPlanIds(item: Facility): void {
@@ -15,7 +19,7 @@ function renewPlanIds(item: Facility): void {
   for(const plan of allFloors(item.floorplan)){
     plan.id=renew(plan.id);
     for(const line of plan.trackLines??[]){line.id=renew(line.id);for(const field of ['startConnection','endConnection'] as const){const c=line[field];if(c){if('trackId'in c)c.trackId=renew(c.trackId);else if('stationId'in c)c.stationId=renew(c.stationId);else c.facilityId=renew(c.facilityId);}}}
-    for(const tunnel of plan.tunnels??[]){tunnel.id=renew(tunnel.id);for(const entry of tunnel.tracks){entry.id=renew(entry.id);const line=plan.trackLines?.find(/** 複製した軌道を探す。@param track 軌道 @returns 同じIDか */ track=>track.id===entry.id);if(line)entry.signature=trackSignature(line);}}
+    for (const tunnel of plan.tunnels ?? []) tunnel.id = renew(tunnel.id);
     for(const wall of plan.walls)wall.id=renew(wall.id);
     for(const fixture of plan.fixtures){fixture.id=renew(fixture.id);fixture.parentId=renew(fixture.parentId);}
     for(const collection of [plan.rooms,plan.entrances,plan.stations,plan.objects,plan.labels??[],plan.connections??[],plan.pillars??[]])for(const value of collection)value.id=renew(value.id);
@@ -33,13 +37,13 @@ export function duplicatePlaced<T extends Facility | PlanObject>(source: T, oldD
   item.id = crypto.randomUUID(); item.origin = point(origin.x, origin.y, division);
   if ('floorplanId' in item) delete item.floorplanId;
   if ('floorplanFurnitureNames' in item) delete item.floorplanFurnitureNames;
-  item.label = 'labelSpace' in item ? point(label.x * division / oldDivision, label.y * division / oldDivision, division) : point(origin.x + (label.x - original.x) * division / oldDivision, origin.y + (label.y - original.y) * division / oldDivision, division);
+  item.label = isPlanObject(item) ? point(label.x * division / oldDivision, label.y * division / oldDivision, division) : point(origin.x + (label.x - original.x) * division / oldDivision, origin.y + (label.y - original.y) * division / oldDivision, division);
   if ('floorplan' in item) renewPlanIds(item);
   return item;
 }
 /** コピー候補の原点・占有範囲・名称位置が描画領域内か調べる。@param item 候補 @param view 貼付先 @returns 範囲内か */
 export function duplicateInside(item: Facility | PlanObject, view: { cols: number; rows: number; division: Division }): boolean {
-  const origin = position(item.origin, view.division), label = 'labelSpace' in item ? objectLabelPosition(item, view.division) : position(item.label, view.division);
+  const origin = position(item.origin, view.division), label = isPlanObject(item) ? objectLabelPosition(item, view.division) : position(item.label, view.division);
   for (const at of [origin, label]) if (at.x < 0 || at.y < 0 || at.x >= view.cols * view.division || at.y >= view.rows * view.division) return false;
   for (const value of item.cells) { const at = cell(value); if (at.x + origin.x < 0 || at.y + origin.y < 0 || at.x + origin.x >= view.cols * view.division || at.y + origin.y >= view.rows * view.division) return false; }
   return true;

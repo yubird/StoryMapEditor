@@ -1,7 +1,6 @@
 import { layoutCells, layoutLevelCells, canInstallLayout, installLayout, removeLayout, validateLayouts } from './connection-layout.ts';
 import { pillarCells, validatePillars } from './pillars.ts';
 import { objectCells, validateObjects } from '../placed-assets/objects.ts';
-import { supportsWalkable } from './walkability.ts';
 import { MAX_FLOOR, floorAt, floorNumber, allFloors, connectionLevels } from './floors.ts';
 import type { Cell, CellKey } from '../../models/map.ts';
 import { key, position } from '../../utils/grid.ts';
@@ -55,7 +54,6 @@ export function validateLevels(root: Floorplan): void {
   for (const plan of allFloors(root)) {
     validateObjects(plan); validatePillars(plan);
     const level = floorNumber(plan); if (!Number.isInteger(level) || level < 0 || level > MAX_FLOOR || numbers.has(level) || plan.cols !== root.cols || plan.rows !== root.rows || plan.division !== root.division || plan !== root && (plan.basement || plan.upperFloors || plan.connections?.length)) throw new Error('階層・寸法が不正です。');
-    for (const at of plan.walkable) if (!supportsWalkable(plan, at)) throw new Error('上層の通行可能域には床材が必要です。');
     numbers.add(level);
     if (level !== 1) {
       for (const at of plan.site) if (!site.has(at)) throw new Error('地下または上層が1階の敷地外です。');
@@ -63,7 +61,7 @@ export function validateLevels(root: Floorplan): void {
       const ownSite = new Set(plan.site);
       for (const wall of plan.walls) if (wall.kind !== 'wall' || !lineInsideSite(wall, plan.division, ownSite)) throw new Error('地下・上層の壁が敷地外です。');
       for (const fixture of plan.fixtures) if (level === 0 && fixture.kind !== 'door') throw new Error('地下・上層の建具が不正です。');
-      for (const at of [...Object.keys(plan.floors), ...plan.walkable]) if (!ownSite.has(at as CellKey)) throw new Error('地下・上層の床・通行域が敷地外です。');
+      for (const at of Object.keys(plan.floors)) if (!ownSite.has(at as CellKey)) throw new Error('地下・上層の床が敷地外です。');
       for (const room of plan.rooms) for (const at of room.cells) if (!ownSite.has(at)) throw new Error('地下・上層の部屋が敷地外です。');
     }
   }

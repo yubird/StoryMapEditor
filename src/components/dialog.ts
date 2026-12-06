@@ -1,3 +1,4 @@
+import { attachSuggestions } from './input-suggestions.ts';
 import { mountDropdown, syncDropdown } from './themed-dropdown.ts';
 import { labelInput, numberStepperIcons, WaInput, WaNumberInput, WaTextarea } from './themed-input.ts';
 import type { MountPanel } from '../app/extension-panels.ts';
@@ -71,7 +72,7 @@ export class InputDialog {
         label.className = 'dialog-input-field';
         label.append(input);
         form.append(label);
-        if (input instanceof WaInput && field.suggestions?.length) this.addSuggestions(input, field.suggestions);
+        if (input instanceof WaInput && field.suggestions?.length) void attachSuggestions(input, field.suggestions);
         continue;
       }
       label.textContent = field.label; if (field.type === 'palette' && !field.label) label.hidden = true;
@@ -192,16 +193,6 @@ export class InputDialog {
     }
     if (!this.noteGenerator) return; const values = this.values(form);
     form.querySelector('.dialog-note')!.textContent = this.noteGenerator(values);
-  }
-  /** 名称入力のネイティブ補完に過去の名称を渡す。@param field 名称欄 @param suggestions 名称候補 @returns なし */
-  private addSuggestions(field: WaInput, suggestions: string[]): void {
-    void field.updateComplete.then(/** 入力と同じシャドウルートに候補一覧を配置する。@param なし @returns なし */ () => {
-      const list = document.createElement('datalist');
-      list.id = 'editor-name-suggestions';
-      for (const name of suggestions) list.append(new Option(name, name));
-      field.input.after(list);
-      field.input.setAttribute('list', list.id);
-    });
   }
   /** オフのスイッチも含めて入力値を読む。@param form 入力フォーム @returns 入力値 */
   private values(form: HTMLFormElement): Record<string, string> {

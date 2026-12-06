@@ -69,18 +69,19 @@ test('新規ワールドから地域を作り編集して作品を保存し再�
   await page.locator('[data-world-command=settings]').click();
   const nameSettings = page.getByRole('dialog');
   await nameSettings.getByLabel('名称').fill('変更した地域');
+  await nameSettings.getByRole('switch', {name:'名称を常に表示'}).press('Space');
   await selectChoice(nameSettings.getByLabel('文字方向'), '縦書き');
   await nameSettings.getByLabel('フォントサイズ（8〜72）').fill('28');
   await selectChoice(nameSettings.getByLabel('表示位置'), '上');
   await nameSettings.getByRole('button', { name: '確定' }).click();
   await page.getByRole('button', { name: '地域を編集', exact: true }).click(); await expect(page.locator('#map-name')).toContainText('変更した地域');
   await selectChoice(page.locator('#north'), 'right'); await page.locator('[data-action=world-back]').click();
-  const pending = page.waitForEvent('download'); await page.getByRole('dialog').getByRole('button', { name: '実行' }).click();
+  const pending = page.waitForEvent('download'); await page.locator('.world-header [data-world-command=save]').click();
   const saved = await pending, savedPath = await saved.path(); expect(savedPath).not.toBeNull();
   const work = await WorkPackage.open(new Blob([new Uint8Array(await readFile(savedPath!))]));
-  const savedManifest = JSON.parse(new TextDecoder().decode((await work.copyFiles()).get('manifest.json'))); expect(savedManifest.fileInfo.format).toEqual({ formatVersion: 8, subsetVersion: 0 });
+  const savedManifest = JSON.parse(new TextDecoder().decode((await work.copyFiles()).get('manifest.json'))); expect(savedManifest.fileInfo.format).toEqual({ formatVersion: 9, subsetVersion: 0 });
   expect(work.regions).toHaveLength(1); expect((await work.loadRegion(work.regions[0].id)).document.north).toBe('right'); expect((await work.loadRegion(work.regions[0].id)).document.name).toBe('変更した地域');
-  expect(work.regions[0]).toMatchObject({ fontSize: 28, labelSide: 'top', writing: 'vertical' });
+  expect(work.regions[0]).toMatchObject({ showLabel: false, fontSize: 28, labelSide: 'top', writing: 'vertical' });
   await expect(page.locator('.world-name')).toHaveText('保存試験');
   const previousWorld = await page.locator('.world-view').elementHandle(); const chooser = page.waitForEvent('filechooser'); await page.locator('.world-header').getByRole('button', { name: '作品を開く' }).click();
   await (await chooser).setFiles({ name: 'saved.smepkg', mimeType: 'application/x-smepkg', buffer: await readFile(savedPath!) }); await expect.poll(/** 新しいワールドに切り替わるまで待つ。@param なし @returns 旧画面が残るか */ async () => previousWorld!.evaluate(/** 旧画面の接続状態を調べる。@param element 旧画面 @returns 接続中か */ element => element.isConnected)).toBe(false); await expect(page.getByLabel('ワールド表示キャンバス')).toBeVisible(); await clickWorld(page, 3, 3);
@@ -90,7 +91,7 @@ test('新規ワールドから地域を作り編集して作品を保存し再�
   await expect(page.locator('#north')).toHaveValue('right');
   await page.locator('#map-name [data-action=rename]').click();
   await page.getByRole('dialog').getByLabel('名前').fill('地域側で変更'); await page.getByRole('dialog').getByRole('button', { name: '確定' }).click();
-  const renameDownload = page.waitForEvent('download'); await page.locator('[data-action=world-back]').click(); await page.getByRole('dialog').getByRole('button', { name: '実行' }).click(); await renameDownload;
+  await page.locator('[data-action=world-back]').click(); await expect(page.locator('.world-view')).toBeVisible();
   await clickWorld(page, 3, 3); await expect(page.locator('.world-selection')).toContainText('地域側で変更');
   await page.getByRole('button', { name: '地域を削除' }).click(); await page.getByRole('dialog').getByRole('button', { name: '地域を削除' }).click();
   await page.locator('.world-header').getByRole('button', { name: '戻す', exact: true }).click(); await clickWorld(page, 3, 3);
@@ -108,7 +109,7 @@ test('地域Aの編集保存後も未表示の地域Bと間取りを保持する
   const { region, files } = await sampleWorkFiles(), plan = '10000000-0000-4000-8000-000000000001';
   const regionB = '20000000-0000-4000-8000-000000000002', planB = '10000000-0000-4000-8000-000000000002';
   const encoder = new TextEncoder(), decoder = new TextDecoder(), manifest = JSON.parse(decoder.decode(files.get('manifest.json'))), world = JSON.parse(decoder.decode(files.get('world.json')));
-  manifest.regions.push({ regionId: regionB, floorplans: [planB] }); world.drawingData.regionPoints.push({ regionId: regionB, position: { X: 12, Y: 12, SX: 0, SY: 0 } });
+  manifest.regions.push({ regionId: regionB, floorplans: [planB] }); world.drawingData.regionPoints.push({ regionId: regionB, labelGap: 0, position: { X: 12, Y: 12, SX: 0, SY: 0 } });
   world.indexes.furnitureNames[planB] = world.indexes.furnitureNames[plan];
   const regionData = JSON.parse(decoder.decode(files.get(`regions/${region}/region.json`))), floor = JSON.parse(decoder.decode(files.get(`regions/${region}/floorplans/${plan}.json`)));
   regionData.mapInfo.name = '地域B'; for (const facility of regionData.drawingData.facilities) if (facility.floorplanId === plan) facility.floorplanId = planB; floor.id = planB;
@@ -124,7 +125,7 @@ test('地域Aの編集保存後も未表示の地域Bと間取りを保持する
   await page.locator('#file').setInputFiles({ name: 'two-regions.smepkg', mimeType: 'application/x-smepkg', buffer: Buffer.from(await original.arrayBuffer()) });
   await clickWorld(page, 8, 12); await expect(page.getByRole('button', { name: '地域を編集', exact: true })).toBeEnabled(); await page.getByRole('button', { name: '地域を編集', exact: true }).click();
   await expect(page.locator('#map-canvas')).toBeVisible(); await page.getByRole('button', { name: '水域', exact: true }).click(); await page.locator('#map-canvas').click({ position: await canvasPoint(page, { x: 10.125, y: 10.125 }) }); await expect(page.locator('#undo').getByRole('button')).toBeEnabled();
-  await page.locator('[data-action=world-back]').click(); const download = page.waitForEvent('download'); await page.getByRole('dialog').getByRole('button', { name: '実行', exact: true }).click();
+  await page.locator('[data-action=world-back]').click(); const download = page.waitForEvent('download'); await page.locator('.world-header [data-world-command=save]').click();
   const bytes = await readFile((await (await download).path())!), saved = await WorkPackage.open(new Blob([bytes])), savedFiles = await saved.copyFiles();
   for (const path of [regionPath, floorPath, thumbnailPath, ...copiedTiles]) expect(savedFiles.get(path)).toEqual(files.get(path));
   const savedManifest = JSON.parse(decoder.decode(savedFiles.get('manifest.json'))); expect(savedManifest.regions).toContainEqual({ regionId: regionB, floorplans: [planB] });
@@ -263,10 +264,10 @@ test('ワールドの名称範囲を共通設定で編集し保存して戻す',
   await dragWorld(page, [3.5, 3.5], [6, 6]);
   await expect(page.locator('.world-selection')).toContainText('名称範囲：北方（山地）');
   await page.locator('[data-world-command=settings]').click(); dialog = page.getByRole('dialog'); await expect(dialog.getByRole('switch', { name: '半透明', exact: true })).toBeChecked(); await expect(dialog.getByLabel('文字方向', { exact: true })).toHaveValue('縦書き'); await dialog.getByRole('button', { name: 'キャンセル' }).click();
-  const from = await worldCell(page, 4, 4), to = await worldCell(page, 5, 4); await page.keyboard.down('Meta'); await page.mouse.move(from.x, from.y); await page.mouse.down(); await page.mouse.move(to.x, to.y, { steps: 4 }); await page.mouse.up(); await page.keyboard.up('Meta');
+  const from = await worldCell(page, 4, 4), to = await worldCell(page, 5.25, 4); await page.keyboard.down('Meta'); await page.mouse.move(from.x, from.y); await page.mouse.down(); await page.mouse.move(to.x, to.y, { steps: 4 }); await page.mouse.up(); await page.keyboard.up('Meta');
   let pending = page.waitForEvent('download'); await page.locator('.world-header').getByRole('button', { name: '保存', exact: true }).click(); let path = await (await pending).path();
   let work = await WorkPackage.open(new Blob([new Uint8Array(await readFile(path!))])), label = work.drawingBase().drawing.labels[0];
-  expect(label).toMatchObject({ name: '北方', subtitle: '山地', writing: 'vertical', translucent: true, fontSize: 24, label: { X: 6, Y: 5, SX: 0, SY: 0 } }); expect(label.cells).toHaveLength(16);
+  expect(label).toMatchObject({ name: '北方', subtitle: '山地', writing: 'vertical', translucent: true, fontSize: 24, label: { X: 4, Y: 3, SX: .75, SY: .5 } }); expect(label.cells).toHaveLength(16);
   await page.getByRole('button', { name: '形状を変更' }).click(); await clickWorld(page, 7, 5); await page.getByRole('button', { name: '形状を確定' }).click();
   pending = page.waitForEvent('download'); await page.locator('.world-header').getByRole('button', { name: '保存', exact: true }).click(); path = await (await pending).path(); work = await WorkPackage.open(new Blob([new Uint8Array(await readFile(path!))])); label = work.drawingBase().drawing.labels[0]; expect(label.cells).toContain('7,5');
   await page.locator('.world-header').getByRole('button', { name: '戻す', exact: true }).click(); pending = page.waitForEvent('download'); await page.locator('.world-header').getByRole('button', { name: '保存', exact: true }).click(); path = await (await pending).path(); work = await WorkPackage.open(new Blob([new Uint8Array(await readFile(path!))])); expect(work.drawingBase().drawing.labels[0].cells).not.toContain('7,5');
@@ -372,10 +373,10 @@ test('目印の配置・名称補足・ワールド色・移動・拡張・削�
   await page.getByRole('button', { name: '戻す', exact: true }).click(); await clickWorld(page, 9, 6); await expectSelectedColor('赤色');
   await expect(palette.locator('.palette-row').last().locator('input[name=name]')).toHaveValue('赤色');
   await page.locator('.extension-panel-rail [data-panel=palette]').click();
-  await page.locator('[data-world-command=settings]').click(); await selectChoice(page.getByRole('dialog').getByLabel('表示位置'), '左'); await selectChoice(page.getByRole('dialog').getByLabel('文字方向'), '縦書き'); await page.getByRole('dialog').getByLabel('フォントサイズ（8〜72）').fill('24'); await page.getByRole('dialog').getByRole('button', { name: '確定' }).click();
+  await page.locator('[data-world-command=settings]').click(); await page.getByRole('dialog').getByRole('switch', {name:'名称を常に表示'}).press('Space'); await selectChoice(page.getByRole('dialog').getByLabel('表示位置'), '左'); await selectChoice(page.getByRole('dialog').getByLabel('文字方向'), '縦書き'); await page.getByRole('dialog').getByLabel('フォントサイズ（8〜72）').fill('24'); await page.getByRole('dialog').getByRole('button', { name: '確定' }).click();
   const pending = page.waitForEvent('download'); await page.locator('.world-header').getByRole('button', { name: '保存', exact: true }).click();
   const savedPath = await (await pending).path(), saved = await WorkPackage.open(new Blob([new Uint8Array(await readFile(savedPath!))]));
-  expect(saved.landmarks[0]).toMatchObject({ name: '関所', subtitle: '北門', fontSize: 24, labelSide: 'left', writing: 'vertical' });
+  expect(saved.landmarks[0]).toMatchObject({ showLabel:false, name: '関所', subtitle: '北門', fontSize: 24, labelSide: 'left', writing: 'vertical' });
 });
 
 test('ワールドの1セル配置・空形状の拒否・地形の矩形ブラシを確認する', /** 配置と図面の確定・取消を検証する。@param fixture 画面 @returns 完了 */ async ({ page }) => {

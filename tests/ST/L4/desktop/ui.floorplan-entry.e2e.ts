@@ -26,7 +26,7 @@ async function nativeBuildingConfirmation():Promise<void>{
     return {enabled,focused};
   }
   await expect.poll(lockedMenus).toEqual({enabled:[],focused:true});
-  await expect(page.getByRole('button',{name:'この範囲で更新',exact:true})).toBeInViewport();await expect(page.getByRole('button',{name:'キャンセル（Escape）',exact:true})).toBeInViewport();await page.screenshot({path:'test-results/native-building-confirmation.png'});await page.keyboard.press('Escape');await expect(page.getByRole('region',{name:'建物確認モード'})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'範囲を更新',exact:true})).toBeInViewport();await expect(page.getByRole('button',{name:'範囲更新をキャンセル',exact:true})).toBeInViewport();await page.screenshot({path:'test-results/native-building-confirmation.png'});await page.keyboard.press('Escape');await expect(page.getByRole('region',{name:'建物確認モード'})).toHaveCount(0);
   /** 確認取消後に通常のメニューへ戻ったか読む。@param なし @returns 基本操作が有効か */
   async function restored():Promise<boolean>{const state=await application.evaluate(confirmationMenuState);return state.new&&state.open&&state.save&&state['building-names'];}
   await expect.poll(restored).toBe(true);

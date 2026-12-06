@@ -4,7 +4,7 @@ import { pruneUnusedScenarioItems } from '../comments/model.ts';
 import { removeTunnelsInRange, shiftTunnels, tunnelIntersectsRange } from '../tunnel/grid.ts';
 import { trackOccupiesAxis, trackPath, cleanTrackConnections } from '../track/geometry.ts';
 import type { CellKey, MapDocument, GridPoint } from '../../models/map.ts';
-import { cell, center, key, point, position } from '../../utils/grid.ts';
+import { bounds, cell, key, point, position } from '../../utils/grid.ts';
 import { facilityCells } from './document.ts';
 import { MAP_MIN_SIZE } from './limits.ts';
 
@@ -64,7 +64,17 @@ export function deleteMapLines(doc: MapDocument, axis: 'x' | 'y', start: number,
     next.facilities.push(moved);
   }
   next.labels = [];
-  for (const label of doc.labels) { const cells: CellKey[] = []; for (const value of label.cells) { const target = moveCell(value); if (target) cells.push(target); } if (cells.length) next.labels.push({ ...structuredClone(label), cells, label: cells.length === label.cells.length ? movePoint(label.label) : center(cells, n) }); }
+  for (const label of doc.labels) {
+    const cells: CellKey[] = [];
+    for (const value of label.cells) { const target = moveCell(value); if (target) cells.push(target); }
+    if (!cells.length) continue;
+    const from = bounds(label.cells), to = bounds(cells), at = position(label.label, n);
+    at[axis] += to[axis] - from[axis];
+    const limit = (doc[field] - count) * n;
+    if (at[axis] >= limit) at[axis] = limit - .5;
+    at[axis] = Math.max(0, at[axis]);
+    next.labels.push({ ...structuredClone(label), cells, label: point(at.x, at.y, n) });
+  }
   next.directions = [];
   for (const marker of doc.directions) { const p = position(marker.position, n)[axis]; if (p >= low && p < high) continue; next.directions.push({ ...structuredClone(marker), position: movePoint(marker.position) }); }
   editDrawingGrid(next, axis, start, count);

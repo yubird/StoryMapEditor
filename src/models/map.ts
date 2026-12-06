@@ -6,7 +6,7 @@ export type CellKey = `${number},${number}`;
 export type Paint = 'road' | 'street' | 'water' | 'forest' | 'earth' | 'stone' | 'gravel';
 export type StairDirection = 'horizontal' | 'vertical';
 export interface Track { kind: 'single' | 'double'; point?: boolean }
-export interface DirectionMarker { writing?: Writing; showLabel?: boolean; fontSize?: number; labelSide?: Edge; id: string; name: string; position: GridPoint; warning: boolean }
+export interface DirectionMarker { labelGap?: number; writing?: Writing; showLabel?: boolean; fontSize?: number; labelSide?: Edge; id: string; name: string; position: GridPoint; warning: boolean }
 export interface FacilityEntrance { side: Edge; x: number; y: number; automatic: boolean }
 import type { Writing } from '../features/labels/writing.ts';
 export interface Facility {

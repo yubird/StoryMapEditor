@@ -7,7 +7,7 @@ export function drawRegionPoints(ctx: CanvasRenderingContext2D, regions: readonl
   for (const region of regions) {
     const x = ox + (region.position.X + .5) * scale, y = oy + (region.position.Y + .5) * scale;
     const name = region.name ?? names.get(region.id)?.name;
-    if (name) { ctx.save(); ctx.lineJoin = 'round'; drawDirectionName(ctx, { ...region, name, warning: false, showLabel: true }, scale, x, y); ctx.restore(); }
+    if (name) { ctx.save(); ctx.lineJoin = 'round'; drawDirectionName(ctx, { ...region, name, warning: false, showLabel: region.showLabel ?? true }, scale, x, y); ctx.restore(); }
     if (x < -12 || y < -12 || x > width + 12 || y > height + 12 || validation?.get(region.id)?.status === 'checking' || validation?.get(region.id)?.status === 'error') continue;
     ctx.save(); ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2); ctx.fillStyle = '#285e9a'; ctx.fill(); ctx.lineWidth = selected === region.id ? 3 : 2; ctx.strokeStyle = selected === region.id ? '#31a565' : '#ffffff'; ctx.stroke(); ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(x, y, 2, 0, Math.PI * 2); ctx.fill(); ctx.restore();
   }

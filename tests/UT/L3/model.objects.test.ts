@@ -4,12 +4,11 @@ import { createDocument, addFacility } from '../../../src/features/map/document.
 import { createFloorplan, addPlanEdge, deletePlanLine } from '../../../src/features/floorplan/document.ts';
 import { emptyFloor } from '../../../src/features/floorplan/floors.ts';
 import { canPlaceConnection, validateLevels } from '../../../src/features/floorplan/levels.ts';
-import { canWalkBetween } from '../../../src/features/floorplan/walkability.ts';
 import { makeObject, objectPlacementError, objectCells, normalizeObject } from '../../../src/features/placed-assets/objects.ts';
-import { fitObjectName } from '../../../src/features/placed-assets/object-render.ts';
+import { fitObjectName, objectDisplayName, fitCenteredObjectName } from '../../../src/features/placed-assets/object-name.ts';
 import { parseMapModel } from '../../../src/features/persistence/files.ts';
 import { History } from '../../../src/features/history/history.ts';
-import { key, point, rectangle } from '../../../src/utils/grid.ts';
+import { key, point, position, rectangle } from '../../../src/utils/grid.ts';
 
 /** 設置物の検証用に床と屋外のある間取りを作る。@param なし @returns 文書と間取り */
 function setup() { const doc = createDocument(), facility = addFacility(doc, 2, 2), plan = createFloorplan(doc, facility, false); facility.floorplan = plan; plan.entrances = []; plan.site = rectangle({ x: 4, y: 4 }, { x: 39, y: 39 }); for (const at of plan.site) if (Number(at.split(',')[0]) < 20) plan.floors[at] = 'wood'; return { doc, plan }; }
@@ -45,16 +44,13 @@ function transforms(): void {
   assert.throws(/** 占有列を削除する。@param なし @returns なし */ () => deletePlanLine(plan, 'x', 2));
 }
 test('設置物の実寸・名称位置を行列で保持し、占有列の削除を拒否', transforms);
-/** 障害物を避ける探索で迂回と遮断を確認する。@param なし @returns なし */
+/** 家具の占有セルと階層接続の衝突を確認する。@param なし @returns なし */
 function obstacles(): void {
-  const { plan } = setup(); plan.walkable = rectangle({ x: 4, y: 4 }, { x: 8, y: 8 }); const item = makeObject('furniture', 3, 3, 4); item.origin = point(6, 6, 4); item.cells = rectangle({ x: 0, y: 0 }, { x: 1, y: 1 }); plan.objects.push(item);
-  assert.equal(canWalkBetween(plan, { x: 5, y: 6 }, { x: 6, y: 6 }), false);
-  /** 通行域を幅優先で探索する。@param なし @returns 目的地へ届くか */
-  function reachable(): boolean { const queue = [{ x: 4, y: 6 }], seen = new Set(['4,6']); for (let i = 0; i < queue.length; i++) { const at = queue[i]; if (at.x === 8 && at.y === 6) return true; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const next = { x: at.x + dx, y: at.y + dy }, value = key(next.x, next.y); if (!seen.has(value) && canWalkBetween(plan, at, next)) { seen.add(value); queue.push(next); } } } return false; }
-  assert.equal(reachable(), true); item.origin = point(6, 4, 4); item.cells = rectangle({ x: 0, y: 0 }, { x: 0, y: 4 }); assert.equal(reachable(), false);
+  const { plan } = setup(); const item = makeObject('furniture', 3, 3, 4); item.origin = point(6, 6, 4); item.cells = rectangle({ x: 0, y: 0 }, { x: 1, y: 1 }); plan.objects.push(item);
+  item.origin = point(6, 4, 4); item.cells = rectangle({ x: 0, y: 0 }, { x: 0, y: 4 });
   const connection = { id: 'ladder', kind: 'ladder' as const, stairKind: 'standard' as const, direction: 'bottom' as const, target: 2, sourceLevel: 1, width: 1 as const, origin: { x: 1.5, y: 1 }, previousFloors: {} }; assert.equal(canPlaceConnection(plan, connection), false);
 }
-test('設置物の占有セルは通行を遮断し、迂回可能なら到達、接続配置も衝突拒否', obstacles);
+test('設置物の占有セルへの接続配置を拒否する', obstacles);
 /** 設置物と入力履歴をUndo／Redoで一括復元する。@param なし @returns なし */
 function history(): void { const { doc, plan } = setup(), before = structuredClone(doc), history = new History(); plan.objects.push(makeObject('landscape', 6, 2, 4)); doc.objectNames.landscape.push('植木'); doc.objectColors.push('#86ab70'); const after = structuredClone(doc); history.record(before, after); const undo = history.undo(doc); assert.deepEqual(undo, before); assert.deepEqual(history.redo(undo), after); }
 test('設置物・名称履歴・色履歴をUndo／Redoでまとめて復元', history);
@@ -63,6 +59,41 @@ function ellipsis(): void { const ctx = { measureText: measure } as unknown as C
 /** テスト用の文字幅を返す。@param value 文字列 @returns 幅 */
 function measure(value: string): TextMetrics { return { width: Array.from(value).length * 10 } as TextMetrics; }
 test('横書き・縦書きで収まらない名称を省略', ellipsis);
+
+/** 穴を含む形状で、名称中心から両側に収まる文字だけを表示する。@param なし @returns なし */
+function irregularNames(): void {
+  const ctx = { measureText: measure } as unknown as CanvasRenderingContext2D;
+  for (const kind of ['furniture', 'landscape'] as const) {
+    const item = makeObject(kind, 1, 1, 4);
+    item.name = 'あいうえお';
+    item.cells = rectangle({ x: 0, y: 0 }, { x: 6, y: 6 }).filter(
+      /** 名称右側の一部を穴にする。@param at セル @returns 残すか */
+      at => at !== '4,3');
+    assert.equal(objectDisplayName(ctx, item, { x: 2.4, y: 3 }, 10, 10), 'あい…');
+    assert.equal(objectDisplayName(ctx, item, { x: 4.5, y: 3.5 }, 10, 10), '');
+    item.writing = 'vertical';
+    assert.equal(objectDisplayName(ctx, item, { x: 2.4, y: 3 }, 10, 10), item.name);
+    assert.equal(objectDisplayName(ctx, item, { x: 4, y: 1.5 }, 10, 10), 'あ…');
+  }
+}
+test('家具・景観の名称は小数中心と書字方向に応じて穴の手前で省略する', irregularNames);
+
+/** 段付き家具の中央で消えていた一文字を収まる位置へ戻す。@param なし @returns なし */
+function steppedName(): void {
+  const ctx = { measureText: measure, save: noop, restore: noop } as unknown as CanvasRenderingContext2D;
+  /** 計測用コンテキストの状態操作。@param なし @returns なし */
+  function noop(): void {}
+  for (const writing of ['horizontal', 'vertical'] as const) {
+    const item = makeObject('furniture', 0, 0, 4);
+    item.name = '机'; item.fontSize = 10; item.writing = writing;
+    item.cells = ['1,0','0,1','1,1','0,2','1,2','0,3','1,3','2,3','0,4','1,4','2,4'];
+    item.label = point(1.5, 2.5, 4);
+    assert.equal(objectDisplayName(ctx, item, { x: 1.5, y: 2.5 }, 8, 10), '');
+    fitCenteredObjectName(ctx, item, 4);
+    assert.equal(objectDisplayName(ctx, item, position(item.label, 4), 8, 10), '机');
+  }
+}
+test('段付き家具の中央復帰で横書き・縦書きの名称を表示する', steppedName);
 
 /** 部屋の家具を移動・コピーして元形状と名称位置を維持する。@param なし @returns 完了 */
 async function roomObjects(): Promise<void> {

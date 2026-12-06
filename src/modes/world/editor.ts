@@ -34,8 +34,8 @@ import { type PaletteReferenceChange } from '../../features/palette/history-refe
 import { defaultPalettes } from '../../features/palette/palette.ts';
 import { InputDialog } from '../../components/dialog.ts';
 import { PAINTS, type Cell, type CellKey, type Edge, type NameRange, type Paint } from '../../models/map.ts';
-import { bounds, key, point, rectangle } from '../../utils/grid.ts';
-import { drawDocument, invalidateMapRendering, labelLayout, reuseMapRendering } from '../../features/canvas/render.ts';
+import { bounds, center, key, point, rectangle } from '../../utils/grid.ts';
+import { drawDocument, invalidateMapRendering, drawnLabelHit, reuseMapRendering } from '../../features/canvas/render.ts';
 import { invalidateMapCell } from '../../features/canvas/map-blocks.ts';
 import { paintTerrain } from '../../features/brush/stairs.ts';
 import { BrushLineTool, type LineBrushContext } from '../../features/brush/line-tool.ts';
@@ -209,9 +209,8 @@ export class WorldEditor {
       if (this.storage.drafts) {
         await this.workHistory?.sync();
         await this.storage.drafts.stage('world', JSON.stringify(this.stateWithViewport()));
-        return source.floorplans.has(id) ? source : this.storage.regionArchive.get(id)!;
       }
-      return WorkPackage.open(await source.encodeWorld(this.state, new Date().toISOString(), this.storage.regionArchive));
+      return source.floorplans.has(id) ? source : this.storage.regionArchive.get(id)!;
     }, this.state.info.name, this.validation.verifiedPlans.get(id) ?? [], prepared);
   }
 
@@ -259,6 +258,11 @@ export class WorldEditor {
       if (action === 'fixture-presets') { await this.showFixturePresets(); return; }
       if (action === 'settings') { await this.settings(); return; }
       if (action === 'palette-select') { await this.selectPaletteColor(); return; }
+      if (action === 'name-center') {
+        const label = this.state.drawing.labels.find(/** 選択範囲を探す。@param item 範囲 @returns 選択中か */ item => item.id === this.selectedLabel);
+        if (label) { const before = structuredClone(this.state); label.label = center(label.cells, 1); this.commit(before); }
+        return;
+      }
       if (action === 'name-edit' && this.selectedLabel) { this.beginShape(); return; }
       if (action === 'name-font' && this.selectedLabel) { const label = this.state.drawing.labels.find(/** 対象を探す。@param item 名称範囲 @returns 一致するか */ item => item.id === this.selectedLabel); if (label) { const size = await editNameRangeFont(this.dialog, 'world', label); if (size !== null) { const before = structuredClone(this.state); label.fontSize = size; this.commit(before); } } return; }
       if (action === 'name-make' && this.nameCells.size) { await this.createLabel([...this.nameCells]); return; }
@@ -329,7 +333,7 @@ export class WorldEditor {
         const landmark = hitLandmark(this.state.landmarks, at, this.scale);
         const label = landmark ? undefined : this.labelAt(at);
         if (landmark) { this.selectedLandmark = landmark.id; if (!this.readOnly) this.gesture.landmark = structuredClone(landmark); }
-        else if (label) { this.selectedLabel = label.id; if (!this.readOnly) { this.gesture.label = structuredClone(label); this.gesture.labelMode = event.metaKey || event.ctrlKey ? 'label' : 'move'; } }
+        else if (label) { this.selectedLabel = label.id; if (!this.readOnly) { this.gesture.label = structuredClone(label); this.gesture.labelMode = event.metaKey || event.ctrlKey ? 'label' : 'move'; if (this.gesture.labelMode === 'label') this.gesture.start = at; } }
         else this.selectedCell = inside ? start : null;
       }
     } else if (this.tool === 'measure') this.measure = { start: { x: start.x + .5, y: start.y + .5 }, end: { x: start.x + .5, y: start.y + .5 } };
@@ -341,8 +345,7 @@ export class WorldEditor {
   private labelAt(at: Cell): NameRange | undefined {
     const doc = this.state.drawing;
     return [...doc.labels].reverse().find(/** 描画された文字または範囲との一致を調べる。@param item 名称範囲 @returns 一致するか */ item => {
-      const layout = labelLayout(this.ctx, item.name, item.label, item.fontSize, bounds(item.cells), doc, this.scale, 0, 0, item.writing);
-      return !!layout && Math.abs(at.x * this.scale - layout.x) <= layout.width / 2 && Math.abs(at.y * this.scale - layout.y) <= layout.height / 2 || item.cells.includes(key(Math.floor(at.x), Math.floor(at.y)));
+      return drawnLabelHit(this.ctx, item, 1, this.scale, at) || item.cells.includes(key(Math.floor(at.x), Math.floor(at.y)));
     });
   }
 
@@ -366,7 +369,7 @@ export class WorldEditor {
           const item = this.state.landmarks.find(/** 移動する目印を探す。@param marker 目印 @returns 一致するか */ marker => marker.id === g.landmark!.id)!; item.position = point(x, y, 1);
         }
       } else if (g.label) {
-        try { const moved = transformNameRange(g.label, g.labelMode ?? 'move', end, g.start, doc, 'world'); const index = doc.labels.findIndex(/** 移動対象を探す。@param item 名称範囲 @returns 一致するか */ item => item.id === moved.id); doc.labels[index] = moved; } catch { /* 範囲外の候補は適用しない。 */ }
+        try { const moved = transformNameRange(g.label, g.labelMode ?? 'move', g.labelMode === 'label' ? at : end, g.start, doc, 'world'); const index = doc.labels.findIndex(/** 移動対象を探す。@param item 名称範囲 @returns 一致するか */ item => item.id === moved.id); doc.labels[index] = moved; } catch { /* 範囲外の候補は適用しない。 */ }
       } else if (this.tool === 'measure' && this.measure) { this.measure.end = { x: end.x + .5, y: end.y + .5 }; const label = this.measurementLabel(); inspectorDetail(this.root.querySelector('.world-selection-distance')!, label); this.notify(`距離：${label}`); }
       else if (Object.hasOwn(PAINTS, this.tool) || this.tool === 'erase' || this.tool === 'name-brush') this.paint(g.last, end, this.brushSize());
       g.last = end;
@@ -495,13 +498,13 @@ export class WorldEditor {
 
   /** 名称・補足・ワールド色を入力して目印を確定する。@param item 対象 @param creating 新規か @returns 完了 */
   private async editLandmark(item: WorldLandmark, creating = false): Promise<void> {
-    const fields = nameSettingsFields(item.name, { subtitle: item.subtitle, writing: item.writing, size: { value: item.fontSize ?? DEFAULT_FONT_SIZE.map, minimum: 8 }, section: '目印', display: [labelSideField(item.labelSide)] });
+    const fields = nameSettingsFields(item.name, { subtitle: item.subtitle, writing: item.writing, size: { value: item.fontSize ?? DEFAULT_FONT_SIZE.map, minimum: 8 }, section: '目印', display: [{ id: 'showLabel', label: '名称を常に表示', type: 'switch', value: String(item.showLabel ?? true) }, labelSideField(item.labelSide)] });
     if (creating) fields.push({ id: 'palette', label: '色（ワールド用パレット）', type: 'palette', value: item.paletteId, palette: this.state.palette });
     const values = await this.dialog.open(creating ? '目印を置く' : '表示を設定', fields);
     if (!values?.name.trim()) return;
     const before = structuredClone(this.state);
     item.name = values.name.trim(); item.subtitle = values.subtitle.trim();
-    item.writing = selectedWriting(values.writing); item.fontSize = Number(values.size); item.labelSide = selectedLabelSide(values.labelSide);
+    item.writing = selectedWriting(values.writing); item.fontSize = Number(values.size); item.labelSide = selectedLabelSide(values.labelSide); item.showLabel = values.showLabel === 'true';
     if (creating) item.paletteId = values.palette;
     if (creating) this.state.landmarks.push(item); this.selectedLandmark = item.id; this.commit(before);
   }
@@ -623,8 +626,8 @@ export class WorldEditor {
     const region = this.state.regions.find(/** 選択地域を探す。@param item 地域 @returns 一致するか */ item => item.id === this.selectedRegion);
     if (region) {
       const name = region.name ?? this.regionSummaries.get(region.id)?.name; if (!name) throw new Error('地域の名称を読み込めません。');
-      const values = await this.dialog.open('表示を設定', nameSettingsFields(name, { writing: region.writing, size: { value: region.fontSize ?? DEFAULT_FONT_SIZE.map, minimum: 8 }, section: '地域', display: [labelSideField(region.labelSide)] })); if (!values?.name.trim()) return;
-      const before = structuredClone(this.state); region.name = values.name.trim(); region.writing = selectedWriting(values.writing); region.fontSize = Number(values.size); region.labelSide = selectedLabelSide(values.labelSide); this.commit(before); return;
+      const values = await this.dialog.open('表示を設定', nameSettingsFields(name, { writing: region.writing, size: { value: region.fontSize ?? DEFAULT_FONT_SIZE.map, minimum: 8 }, section: '地域', display: [{ id: 'showLabel', label: '名称を常に表示', type: 'switch', value: String(region.showLabel ?? true) }, labelSideField(region.labelSide)] })); if (!values?.name.trim()) return;
+      const before = structuredClone(this.state); region.name = values.name.trim(); region.writing = selectedWriting(values.writing); region.fontSize = Number(values.size); region.labelSide = selectedLabelSide(values.labelSide); region.showLabel = values.showLabel === 'true'; this.commit(before); return;
     }
     const landmark = this.state.landmarks.find(/** 選択中の目印を探す。@param item 目印 @returns 一致するか */ item => item.id === this.selectedLandmark);
     if (landmark) { await this.editLandmark(landmark); return; }
@@ -780,6 +783,7 @@ export class WorldEditor {
       const button = themedButton(action[1]);
       button.dataset.worldCommand = action[0];
       nameActions.append(button);
+      if (label) { const reset = themedButton('名称を中央に戻す'); reset.dataset.worldCommand = 'name-center'; nameActions.append(reset); }
     }
     const actions = this.root.querySelector<HTMLElement>('.world-pen-actions')!; actions.replaceChildren(); if (!shape) this.brush.controls(actions);
     this.syncCommands();

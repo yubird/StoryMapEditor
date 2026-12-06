@@ -1,3 +1,4 @@
+import { CANVAS_METRICS } from './metrics.ts';
 import { stationLabelBounds } from '../placed-assets/station-label.ts';
 import type { Bounds, CellKey, Facility, MapDrawing, NameRange } from '../../models/map.ts';
 import { bounds, cell, key, position } from '../../utils/grid.ts';
@@ -73,7 +74,7 @@ export class MapBlocks {
       const area = { x: Math.min(p.x + b.x, label.x - b.width / 2) / n - 1, y: Math.min(p.y + b.y, label.y - b.height / 2) / n - 1,
         width: (Math.max(p.x + b.x + b.width, label.x + b.width / 2) - Math.min(p.x + b.x, label.x - b.width / 2)) / n + 2,
         height: (Math.max(p.y + b.y + b.height, label.y + b.height / 2) - Math.min(p.y + b.y, label.y - b.height / 2)) / n + 2 };
-      if ('kind' in item && item.kind === 'station') for (const text of stationLabelBounds(item, n)) { const right = Math.max(area.x + area.width, (text.x + text.width) / n + 1), bottom = Math.max(area.y + area.height, (text.y + text.height) / n + 1); area.x = Math.min(area.x, text.x / n - 1); area.y = Math.min(area.y, text.y / n - 1); area.width = right - area.x; area.height = bottom - area.y; }
+      if ('kind' in item && item.kind === 'station') for (const text of stationLabelBounds(item, n, undefined, CANVAS_METRICS.baseCellPx * CANVAS_METRICS.zoom.max)) { const right = Math.max(area.x + area.width, (text.x + text.width) / n + 1), bottom = Math.max(area.y + area.height, (text.y + text.height) / n + 1); area.x = Math.min(area.x, text.x / n - 1); area.y = Math.min(area.y, text.y / n - 1); area.width = right - area.x; area.height = bottom - area.y; }
       const entry: AssetEntry = { textStyle, item, cells: item.cells, length: item.cells.length, x: p.x, y: p.y, labelX: label.x, labelY: label.y, area }; this.entries.set(item.id, entry);
       for (const id of this.assetBlocks(area)) { let list = this.assets.get(id); if (!list) { list = new Set(); this.assets.set(id, list); } list.add(item); }
     }

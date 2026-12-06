@@ -7,7 +7,7 @@ type Session = { owner: number; directory: string; writing: Set<string> };
 type Revision = { generation: number; content: string };
 type PreparedFiles = [string, Uint8Array<ArrayBuffer>][];
 const preparedLimit = 100 * 1024 * 1024;
-const tilePath = /^tiles\/regions\/[0-9a-f-]{36}(?:\/floorplans\/[0-9a-f-]{36}\/(?:0|[1-9]\d*))?\/(?:index\.json|(?:terrain|stairs|floors|site|walkable|labels\/[0-9a-f-]{36})\/[1-9]\d*\.png)$/;
+const tilePath = /^tiles\/regions\/[0-9a-f-]{36}(?:\/floorplans\/[0-9a-f-]{36}\/(?:0|[1-9]\d*))?\/(?:index\.json|(?:terrain|stairs|floors|site|labels\/[0-9a-f-]{36})\/[1-9]\d*\.png)$/;
 
 export class Workspace {
   private readonly root: string;

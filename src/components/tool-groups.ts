@@ -66,7 +66,6 @@ const groups: readonly [string, readonly PaletteTool[]][] = [
     { id: 'station', label: '駅を置く', modes: local, color: STATION_COLOR, draggable: true, floor: 'ground' },
     { id: 'tunnel', label: '隧道を設置', modes: local, floor: 'ground' },
     { id: 'track-connect', label: '軌道を再接続', modes: local, action: 'track-connect', floor: 'ground' },
-    { id: 'walkable', label: '通行可能域を設定', modes: plan },
   ]],
   ['建築', [
     { id: 'site', label: '敷地を塗る', modes: plan, floor: 'ground' },

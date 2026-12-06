@@ -1,3 +1,5 @@
+import { facilityCells } from '../../../../src/features/map/document.ts';
+import { center } from '../../../../src/utils/grid.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { setSwitch } from '../../../helpers/switch.ts';
 import { returnToMap, enterFloorplan, requestFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
@@ -50,7 +52,7 @@ async function blankWorkflow({ page }: { page: Page }): Promise<void> {
   await page.getByRole('button', { name: '敷地を塗る', exact: true }).click(); await clickCell(page, 8, 8); expect((await saved(page)).facilities[0].floorplan!.site).toHaveLength(16);
   await page.locator('#map-canvas').click({ position: { x: 32 + 2.5 * 32, y: 16 } }); await page.keyboard.press('Delete'); await expect(page.locator('#toast')).toContainText('削除できません');
   await chooseErase(page, 'site'); await clickCell(page, 8, 8); await expect(page.locator('#toast')).toContainText('配置できません');
-  await setSwitch(page.locator('[data-erase-target=entrance-main]').getByRole('switch'), true); await clickCell(page, 8, 8); expect((await saved(page)).facilities[0].floorplan!.entrances).toHaveLength(0); await page.locator('#map-canvas').click({ position: { x: 32 + 2.5 * 32, y: 16 } }); await page.keyboard.press('Delete'); await expect(page.locator('#map-info')).toContainText('15 × 16');
+  await setSwitch(page.locator('[data-erase-target=entrances]').getByRole('switch'), true); await clickCell(page, 8, 8); expect((await saved(page)).facilities[0].floorplan!.entrances).toHaveLength(0); await page.locator('#map-canvas').click({ position: { x: 32 + 2.5 * 32, y: 16 } }); await page.keyboard.press('Delete'); await expect(page.locator('#map-info')).toContainText('15 × 16');
   await page.locator('#browser-edit').click(); await page.getByRole('button', { name: '左に列を追加', exact: true }).click(); await confirm(page); plan = (await saved(page)).facilities[0].floorplan!; expect(plan.cols).toBe(16);
 }
 
@@ -144,6 +146,14 @@ async function environmentWorkflow({ page }: { page: Page }): Promise<void> {
   await page.locator('#plan-tools').getByRole('button', { name: '選択', exact: true }).click(); await drag(page, [33.5, 9.5], [37.5, 9.5]); await expect(page.locator('#toast')).toContainText('重なる'); expect((await saved(page)).facilities[0].floorplan).toEqual(beforeMove);
   await drag(page, [33.5, 9.5], [34.5, 9.5]); plan = (await saved(page)).facilities[0].floorplan!; expect(plan.stations[0].origin.SX).toBe(1); expect(plan.stations).toHaveLength(2);
   const stationBeforeLabel = structuredClone(plan.stations[0]); await page.keyboard.down('Meta'); await drag(page, [34.5, 9.5], [35.5, 9.5]); await page.keyboard.up('Meta'); plan = (await saved(page)).facilities[0].floorplan!; expect(plan.stations[0].origin).toEqual(stationBeforeLabel.origin); expect(plan.stations[0].label.X * 4 + plan.stations[0].label.SX).toBe(stationBeforeLabel.label.X * 4 + stationBeforeLabel.label.SX + 1);
+  const movedLabel = plan.stations[0].label;
+  await page.getByRole('button', { name: '名称を中央に戻す', exact: true }).click();
+  const resizedCenter = center(facilityCells(stationBeforeLabel, plan.division), plan.division);
+  expect(resizedCenter).not.toEqual(stationBeforeLabel.label);
+  expect((await saved(page)).facilities[0].floorplan!.stations[0].label).toEqual(resizedCenter);
+  await page.locator('#undo').click();
+  expect((await saved(page)).facilities[0].floorplan!.stations[0].label).toEqual(movedLabel);
+  await clickCell(page, 34, 9);
   await page.getByRole('button', { name: '形状を変更', exact: true }).click(); await expect(page.locator('#brush-size')).toHaveValue('4'); await page.locator('#brush-size').fill('1'); await clickCell(page, 33, 14);
   await page.getByRole('button', { name: '形状を確定', exact: true }).click();
   expect((await saved(page)).facilities[0].floorplan!.stations[0].cells).toHaveLength(37);

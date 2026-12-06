@@ -129,6 +129,7 @@ export function renderFloorplanInspector(view: InspectorState): void {
   } else if (object && 'origin' in object) {
     inspectorSelection(info, '駅', object.name, object.subtitle, formatShapeMeasurements(object.cells, plan.division, 1, true));
     actionButton(actions, 'plan-station-name', '表示を設定');
+    actionButton(actions, 'plan-station-center', '名称を中央に戻す');
     actionButton(actions, 'palette-select', '色を選択');
     actionButton(actions, 'plan-station-shape', '形状を変更');
     actionButton(actions, 'plan-delete', '駅を削除');
@@ -136,6 +137,7 @@ export function renderFloorplanInspector(view: InspectorState): void {
     inspectorSelection(info, '名称範囲', object.name, object.subtitle, formatShapeMeasurements(object.cells, plan.division, 1));
     actionButton(actions, 'plan-edit-range', '形状を変更');
     actionButton(actions, 'plan-label-name', '表示を設定');
+    actionButton(actions, 'plan-label-center', '名称を中央に戻す');
     actionButton(actions, 'palette-select', '色を選択');
     actionButton(actions, 'plan-delete', '名称範囲を削除');
   } else if (object && 'cells' in object) {

@@ -43,7 +43,7 @@ test('閲覧専用では3図面の矩形選択を右上の三角形で表示す�
   plan.stations.push({ ...initialFacility(plan.division, 4, 4, 'station', 'floorplan'), name: '間取りの駅' });
   const cells = rectangle({ x: 40, y: 16 }, { x: 47, y: 23 });
   doc.labels.push({ id: 'region-range', name: '地域の範囲', cells, label: center(cells, doc.division), fontSize: 12 });
-  plan.labels = [{ id: 'plan-range', name: '間取りの範囲', cells: rectangle({ x: 24, y: 16 }, { x: 31, y: 23 }), label: { X: 7, Y: 5, SX: 0, SY: 0 }, fontSize: 12 }];
+  plan.labels = [{ id: 'plan-range', name: '間取りの範囲', cells: rectangle({ x: 24, y: 16 }, { x: 31, y: 23 }), label: { X: 9, Y: 6, SX: 2, SY: 0 }, fontSize: 12 }];
   const work = await WorkPackage.open(new Blob([await encodeFixture(JSON.stringify(doc))])), world = work.drawingBase();
   world.regions[0].position = { X: 8, Y: 12, SX: 0, SY: 0 };
   world.drawing.labels.push({ id: 'world-range', name: 'ワールドの範囲', cells: rectangle({ x: 5, y: 4 }, { x: 7, y: 6 }), label: { X: 6, Y: 5, SX: 0, SY: 0 }, fontSize: 10 });
@@ -66,6 +66,8 @@ test('閲覧専用では3図面の矩形選択を右上の三角形で表示す�
   await expect(page.locator('#plan-tools')).toBeVisible();
   await expect(page.locator('#loading-dialog')).toBeHidden();
   await expectLocalCorner(page, '間取りの駅', 4, 4, 1, [44, 118, 83]);
+  await page.locator('#map-canvas').click({ position: await canvasPoint(page, { x: 9.5, y: 6 }) });
+  await expect(page.locator('#selection-info')).toContainText('間取りの範囲');
   await expectLocalCorner(page, '間取りの範囲', 6, 4, 2);
 });
 

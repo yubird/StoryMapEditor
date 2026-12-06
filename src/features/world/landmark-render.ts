@@ -22,7 +22,7 @@ export function drawLandmarks(ctx: CanvasRenderingContext2D, landmarks: readonly
   const transform = ctx.getTransform(), width = ctx.canvas.width / Math.abs(transform.a || 1), height = ctx.canvas.height / Math.abs(transform.d || 1);
   for (const item of landmarks) {
     const x = ox + (item.position.X + .5) * scale, y = oy + (item.position.Y + .5) * scale;
-    drawDirectionName(ctx, { ...item, warning: false, showLabel: true }, scale, x, y);
+    drawDirectionName(ctx, { ...item, warning: false, showLabel: item.showLabel ?? true }, scale, x, y);
     if (x < -12 || y < -12 || x > width + 12 || y > height + 12) continue;
     const color = palette.find(/** 色IDを解決する。@param entry 色 @returns 一致するか */ entry => entry.id === item.paletteId)?.color ?? palette[0].color;
     ctx.save(); ctx.translate(x, y); ctx.strokeStyle = '#fffef9'; ctx.lineWidth = flag.stroke; ctx.beginPath(); ctx.moveTo(flag.left, flag.height); ctx.lineTo(flag.left, -flag.height); ctx.lineTo(flag.right, -4); ctx.lineTo(flag.left, 0); ctx.stroke(); ctx.fillStyle = color; ctx.fill(); ctx.strokeStyle = '#344236'; ctx.lineWidth = 1.5; ctx.stroke();

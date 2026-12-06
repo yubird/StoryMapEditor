@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { Workspace } from '../../../src/desktop/workspace.ts';
 import { placeRoomGroup } from '../../../src/features/floorplan/room-group.ts';
-import { saveDrawingTiles, type TileFiles } from '../../../src/features/persistence/work-tiles.ts';
+import { compactDrawing, saveDrawingTiles, type TileFiles } from '../../../src/features/persistence/work-tiles.ts';
 import { PreparedWork } from '../../../src/features/persistence/prepared-work.ts';
 import { roomGroupDocument } from '../../helpers/room-group.ts';
 
@@ -33,8 +33,8 @@ test('検証済みの作業ファイルを読み戻して部屋を移動する',
     const floorModel = structuredClone(source) as unknown as Record<string, unknown>;
     await saveDrawingTiles(regionFiles, `regions/${regionId}`, regionModel, regionModel, 'region');
     await saveDrawingTiles(planFiles, `regions/${regionId}/floorplans/${planId}/1`, floorModel, floorModel, 'floor');
-    await prepared.write(`region-${regionId}`, JSON.stringify(regionModel), [...regionFiles]);
-    await prepared.write(`floorplan-${planId}`, JSON.stringify(floorModel), [...planFiles]);
+    await prepared.write(`region-${regionId}`, JSON.stringify(compactDrawing(doc as unknown as Record<string, unknown>, regionModel, 'region')), [...regionFiles]);
+    await prepared.write(`floorplan-${planId}`, JSON.stringify(compactDrawing(source as unknown as Record<string, unknown>, floorModel, 'floor')), [...planFiles]);
 
     const region = await prepared.region(regionId);
     const loaded = await region.readFloorplan(region.document.facilities[0].floorplanId!);

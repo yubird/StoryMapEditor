@@ -68,7 +68,7 @@ export class FloorplanStructureEditing {
   private async chooseStructureAction(at:Cell):Promise<void>{
     const root=this.editor.facility()!.floorplan!,level=floorNumber(this.editor.plan()!),wall=this.editor.wallAt(at),pillar=pillarAt(this.editor.plan()!,at);
     let direct=buildingAt(root,level,at,wall?.id);
-    if(!direct&&!this.pendingBuildingAnchor){const ctx=element<HTMLCanvasElement>('#map-canvas').getContext('2d')!;for(const item of root.buildings??[]){const part=item.selection.levels[level];if(part&&(part.floors.length||part.walls.length||part.site.length||part.pillars.length)&&buildingNameHit(ctx,item,at,root.division,this.host.scale())){direct=item;break;}}}
+    if(!direct&&!this.pendingBuildingAnchor){const ctx=element<HTMLCanvasElement>('#map-canvas').getContext('2d')!;for(const item of root.buildings??[]){const part=item.selection.levels[level];if(part&&(part.floors.length||part.walls.length||part.site.length||part.pillars.length)&&buildingNameHit(ctx,item,at,root,level,this.host.scale())){direct=item;break;}}}
     const detected=direct&&!this.pendingBuildingAnchor?direct.selection:selectStructure(root,level,at,wall?.id,pillar?.id);
 
     if(!detected){this.clearStructure();this.host.refresh();this.host.notify('壁・床材・柱または地下の掘削範囲を選択してください。');return;}
@@ -132,9 +132,10 @@ export class FloorplanStructureEditing {
   buildingReviewControls(actions:HTMLElement,info:HTMLElement):void{
     const review=this.buildingReview!,part=review.candidate.levels[floorNumber(this.editor.plan()!)];
     info.textContent=`建物「${review.name}」の範囲を確認中\n緑：更新後の候補／色付き：現在の登録範囲\n現在の階：${this.editor.activeLevel}${this.hasReviewRange(part)?` · 床材${part.floors.length}セル／壁${part.walls.length}本`:'（範囲なし）'}`;info.style.whiteSpace='pre-line';
-    const panel=document.createElement('section');panel.setAttribute('aria-label','建物確認モード');actions.append(panel);
+    const panel=document.createElement('section');panel.className='inspector-actions';panel.setAttribute('aria-label','建物確認モード');actions.append(panel);
     const note=document.createElement('p');note.className='hint';note.textContent=review.merged.length?`接続先：${review.merged.map(/** 併合候補の名称を示す。@param item 建物 @returns 名称 */item=>`「${item.name}」`).join('、')}`:'切り離された構造は未登録として残ります。';panel.append(note);
-    this.editor.button(panel,'plan-building-review-cancel','キャンセル（Escape）');this.editor.button(panel,'plan-building-review-confirm',review.merged.length?'併合して更新':'この範囲で更新');
+    this.editor.button(panel,'plan-building-review-confirm',review.merged.length?'併合して更新':'範囲を更新');
+    this.editor.button(panel,'plan-building-review-cancel','範囲更新をキャンセル');
   }
   /** 確認した候補範囲を一度の履歴として確定する。@param なし @returns 完了 */
   async confirmBuildingReview():Promise<void>{

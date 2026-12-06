@@ -16,7 +16,6 @@ export function lineInsideSite(wall: PlanWall, division: number, site: ReadonlyS
 /** 敷地消去で既存の床・建築が敷地から外れるか調べる。既存データの敷地外要素は保持する。@param before 消去前 @param after 消去後 @returns 新たにはみ出すか */
 export function strandsConstruction(before: Floorplan, after: Floorplan): boolean {
   const oldSite = new Set(before.site), site = new Set(after.site);
-  for (const value of after.walkable) if (oldSite.has(value) && !site.has(value)) return true;
   for (const value of Object.keys(after.floors) as CellKey[]) if (oldSite.has(value) && !site.has(value)) return true;
   for (const wall of after.walls) if (lineInsideSite(wall, before.division, oldSite) && !lineInsideSite(wall, after.division, site)) return true;
   return false;

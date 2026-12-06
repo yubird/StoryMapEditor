@@ -20,7 +20,7 @@ export function floorConnections(root: Floorplan, level: number): LevelConnectio
 export function allFloors(root: Floorplan): Floorplan[] { return [root, ...(root.basement ? [root.basement] : []), ...(root.upperFloors ?? [])]; }
 /** 内容のない接続先階を作る。@param root 1階 @param level 階番号 @returns 空の階 */
 export function emptyFloor(root: Floorplan, level: number): Floorplan {
-  return { id: crypto.randomUUID(), level: level === 0 ? '地下1階' : `${level}階`, cellMeters: 1, cols: root.cols, rows: root.rows, division: root.division, inherited: false, site: level === 0 ? [] : [...root.site], walkable: [], paint: {}, tracks: {}, trackLines: [], stations: [], objects: [], floors: {}, rooms: [], walls: [], fixtures: [], entrances: [] };
+  return { id: crypto.randomUUID(), level: level === 0 ? '地下1階' : `${level}階`, cellMeters: 1, cols: root.cols, rows: root.rows, division: root.division, inherited: false, site: level === 0 ? [] : [...root.site], paint: {}, tracks: {}, trackLines: [], stations: [], objects: [], floors: {}, rooms: [], walls: [], fixtures: [], entrances: [] };
 }
 /** 1階から到達できなくなった上層を調べる。@param root 1階 @returns 到達不可の上層番号 */
 export function unreachableUpperFloors(root: Floorplan): number[] {
@@ -32,7 +32,7 @@ export function unreachableUpperFloors(root: Floorplan): number[] {
 export function syncUpperSites(root: Floorplan): void {
   const site = new Set(root.site);
   for (const plan of root.upperFloors ?? []) {
-    for (const at of [...Object.keys(plan.floors), ...plan.walkable, ...plan.rooms.flatMap(roomCells)]) if (!site.has(at as import('../../models/map.ts').CellKey)) throw new Error('上層の床・部屋・通行域が残る敷地は縮小できません。');
+    for (const at of [...Object.keys(plan.floors), ...plan.rooms.flatMap(roomCells)]) if (!site.has(at as import('../../models/map.ts').CellKey)) throw new Error('上層の床・部屋が残る敷地は縮小できません。');
     let changed = plan.site.length !== root.site.length;
     for (let i = 0; !changed && i < root.site.length; i++) changed = plan.site[i] !== root.site[i];
     if (changed) plan.site = [...root.site];

@@ -1,4 +1,4 @@
-import { dropdownFor, selectChoice } from './dropdown.ts';
+import { dropdownFor } from './dropdown.ts';
 import { expect, type Page } from '@playwright/test';
 import type { Cell, Facility } from '../../src/models/map.ts';
 import { cell, position } from '../../src/utils/grid.ts';
@@ -57,13 +57,11 @@ export async function returnToMap(page: Page): Promise<void> {
 /** 切替先か確認ダイアログを待ってモード切替を完了する。@param page 画面 @param target 切替先のツール @returns 完了 */
 async function finishModeChange(page: Page, target: string): Promise<void> {
   const confirmation = page.getByRole('button', { name: '履歴を破棄して切り替える', exact: true });
-  const saveChoice = page.getByRole('dialog').getByRole('combobox', { includeHidden: true, name: '地域マップへ戻る前の操作', exact: true });
   await expect.poll(
     /** 切替完了か確認待ちを調べる。@param なし @returns 次へ進めるか */
-    async () => await page.locator(target).isVisible() || await confirmation.isVisible() || await dropdownFor(saveChoice).or(saveChoice).filter({ visible: true }).isVisible()
+    async () => await page.locator(target).isVisible() || await confirmation.isVisible()
   ).toBe(true);
   if (await confirmation.isVisible()) await confirmation.click();
-  if (await dropdownFor(saveChoice).or(saveChoice).filter({ visible: true }).isVisible()) { await selectChoice(saveChoice, '保存して戻る'); await page.getByRole('dialog').getByRole('button', { name: '実行', exact: true }).click(); }
   await expect(page.locator(target)).toBeVisible();
 }
 

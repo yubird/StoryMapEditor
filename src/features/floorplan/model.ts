@@ -40,7 +40,6 @@ export interface Floorplan {
   rows: number;
   division: Division;
   site: CellKey[];
-  walkable: CellKey[];
   paint: Partial<Record<CellKey, Paint>>;
   tracks: Partial<Record<CellKey, Track>>;
   trackLines?: import('../track/model.ts').TrackSegment[];

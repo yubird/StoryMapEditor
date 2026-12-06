@@ -6,7 +6,7 @@ import type { Page } from '@playwright/test';
 
 /** 作品サンプルのファイルを読み込む。@param なし @returns 地域IDとファイル一覧 */
 export async function sampleWorkFiles(): Promise<{ region: string; paths: string[]; files: Map<string, Uint8Array<ArrayBuffer>> }> {
-  const root = new URL('../../formats/smepkg/v8.0/sample_smepkg/', import.meta.url), region = '20000000-0000-4000-8000-000000000001';
+  const root = new URL('../../formats/smepkg/v9.0/sample_smepkg/', import.meta.url), region = '20000000-0000-4000-8000-000000000001';
   const files = new Map<string, Uint8Array<ArrayBuffer>>();
   const paths = (await readdir(root, { recursive: true, withFileTypes: true }))
     .filter(/** ファイルだけを集める。@param entry 展開済みの項目 @returns ファイルか */ entry => entry.isFile())

@@ -19,7 +19,6 @@ export function structureContents(root:Floorplan,selection:StructureSelection,co
  for(const s of allFloors(stationary)){
   const l=floorNumber(s),m=floorAt(moving,l)!,sel=selection.levels[l],floorCells=new Set(sel?.floors??[]),siteCells=new Set(sel?.site??[]);
   m.floors={};for(const value of floorCells){m.floors[value]=s.floors[value];if(!copy)delete s.floors[value];}
-  m.walkable=[];const keep:CellKey[]=[];for(const value of s.walkable){if(floorCells.has(value)||siteCells.has(value)){m.walkable.push(value);if(copy)keep.push(value);}else keep.push(value);}s.walkable=keep;
   const walls=new Set(sel?.walls??[]);m.walls=[];m.fixtures=[];m.objects=[];m.rooms=[];m.labels=[];m.pillars=[];m.paint={};m.tracks={};m.trackLines=[];m.stations=[];m.entrances=[];
   s.walls=s.walls.filter(/** 選択壁を抽出する。@param item 壁 @returns 残すか */item=>{if(!walls.has(item.id))return true;m.walls.push(structuredClone(item));return copy;});
   s.fixtures=s.fixtures.filter(/** 壁付属建具を抽出する。@param item 建具 @returns 残すか */item=>{if(!walls.has(item.parentId))return true;m.fixtures.push(structuredClone(item));return copy;});
@@ -55,7 +54,7 @@ export function placeStructure(root:Floorplan,selection:StructureSelection,delta
  /** 保存座標を平行移動する。@param value 保存座標 @returns 移動先 */
  function shiftedPoint(value:GridPoint):GridPoint {const p=position(value,n);return point(p.x+delta.x,p.y+delta.y,n);}
  for(const m of allFloors(moving)){
-  m.floors=Object.fromEntries(Object.entries(m.floors).map(/** 床を移す。@param entry セルと素材 @returns 移動床 */([value,material])=>[shifted(value as CellKey),material]));m.walkable=m.walkable.map(shifted);
+  m.floors=Object.fromEntries(Object.entries(m.floors).map(/** 床を移す。@param entry セルと素材 @returns 移動床 */([value,material])=>[shifted(value as CellKey),material]));
   if(floorNumber(m)===0)m.site=m.site.map(shifted);
   for(const wall of m.walls){wall.id=remap(wall.id);wall.start=shiftedPoint(wall.start);wall.end=shiftedPoint(wall.end);}
   for(const fixture of m.fixtures){fixture.id=remap(fixture.id);fixture.parentId=remap(fixture.parentId);}
@@ -68,7 +67,7 @@ export function placeStructure(root:Floorplan,selection:StructureSelection,delta
  if(preview)return moving;
  const rootSite=new Set(root.site);
  for(const m of allFloors(moving)){
-  const l=floorNumber(m),s=floorAt(stationary,l)!,footprint=new Set<CellKey>([...Object.keys(m.floors) as CellKey[],...m.walkable,...m.rooms.flatMap(/** 部屋範囲を取る。@param room 部屋 @returns セル */room=>room.cells)]);
+  const l=floorNumber(m),s=floorAt(stationary,l)!,footprint=new Set<CellKey>([...Object.keys(m.floors) as CellKey[],...m.rooms.flatMap(/** 部屋範囲を取る。@param room 部屋 @returns セル */room=>room.cells)]);
   if(l===0){for(const value of m.site){if(!rootSite.has(value))throw new Error('地下構造が敷地外に出ます。');}s.site=[...new Set([...s.site,...m.site])];}
   const site=new Set(s.site);
   for(const wall of m.walls){if(!lineInsideSite(wall,n,site))throw new Error('構造の壁が敷地外に出ます。');if(crossesWall(wall,s.walls,n)||parallelTooClose(wall,s.walls,n))throw new Error('移動先の壁・塀と重なります。');const a=position(wall.start,n),b=position(wall.end,n),dx=Math.sign(b.x-a.x),dy=Math.sign(b.y-a.y),length=Math.abs(b.x-a.x)+Math.abs(b.y-a.y);for(let i=0;i<length;i++){const x=a.x+dx*i,y=a.y+dy*i;for(const value of dx?[key(Math.min(x,x+dx),y-1),key(Math.min(x,x+dx),y)]:[key(x-1,Math.min(y,y+dy)),key(x,Math.min(y,y+dy))])if(site.has(value))footprint.add(value);}}
@@ -77,7 +76,7 @@ export function placeStructure(root:Floorplan,selection:StructureSelection,delta
   for(const wall of s.walls){const a=position(wall.start,n),b=position(wall.end,n),dx=Math.sign(b.x-a.x),dy=Math.sign(b.y-a.y),length=Math.abs(b.x-a.x)+Math.abs(b.y-a.y);for(let i=0;i<length;i++){const x=a.x+dx*i,y=a.y+dy*i,left=dx?key(Math.min(x,x+dx),y-1):key(x-1,Math.min(y,y+dy)),right=dx?key(Math.min(x,x+dx),y):key(x,Math.min(y,y+dy));if(floorCells.has(left)&&floorCells.has(right))throw new Error('移動先の構造内部に既存の壁があります。');}}
   for(const item of m.objects)for(const value of objectCells(item,n))footprint.add(value);for(const pillar of m.pillars??[])for(const value of pillarCells(pillar,n))footprint.add(value);
   for(const value of footprint){delete s.paint[value];if(s.stairs)delete s.stairs[value];}
-  Object.assign(s.floors,m.floors);s.walkable=[...new Set([...s.walkable,...m.walkable])];s.walls.push(...m.walls);s.fixtures.push(...m.fixtures);s.objects.push(...m.objects);s.rooms.push(...m.rooms);if(m.labels?.length)s.labels=[...s.labels??[],...m.labels];if(m.pillars?.length)s.pillars=[...s.pillars??[],...m.pillars];
+  Object.assign(s.floors,m.floors);s.walls.push(...m.walls);s.fixtures.push(...m.fixtures);s.objects.push(...m.objects);s.rooms.push(...m.rooms);if(m.labels?.length)s.labels=[...s.labels??[],...m.labels];if(m.pillars?.length)s.pillars=[...s.pillars??[],...m.pillars];
  }
  stationary.connections!.push(...moving.connections??[]);
  const placed:StructureSelection={levels:{},connections:[],count:0},excluded=new Set<string>();

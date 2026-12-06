@@ -1,7 +1,7 @@
 import { pillarCells, type PlanPillar } from './pillars.ts';
 import { objectCells } from '../placed-assets/objects.ts';
 import type { Cell, CellKey } from '../../models/map.ts';
-import { cell, key, point, position } from '../../utils/grid.ts';
+import { bounds, cell, center, key, point, position } from '../../utils/grid.ts';
 import { fixtureOffsets, wallLength } from './document.ts';
 import type { Floorplan, PlanFixture, PlanWall, PlanRoom } from './model.ts';
 import { lineInsideSite } from './site.ts';
@@ -80,9 +80,8 @@ function ascending(a: number, b: number): number { return a - b; }
 /** 部屋境界の区間で壁を分け、残置内容と移動内容を作る。@param source 元間取り @param room 部屋 @param delta 移動量 @param copyShared 共有部分を残すか @param copyWhole 部屋全体をコピーするか @returns 残置内容と移動内容 */
 export function roomContents(source: Floorplan, room: RoomSelection, delta: Cell, copyShared: boolean, copyWhole = false): { stationary: Floorplan; moving: Floorplan } {
   const stationary = structuredClone(source), moving = structuredClone(source), n = source.division;
-  stationary.walls = []; stationary.fixtures = []; moving.walls = []; moving.fixtures = []; moving.floors = {}; moving.walkable = []; moving.site = []; moving.entrances = []; moving.rooms = [];
-  const roomCells = new Set(room.cells); if (!copyWhole) { stationary.walkable = []; for (const value of source.walkable) if (!roomCells.has(value)) stationary.walkable.push(value); }
-  for (const value of source.walkable) if (roomCells.has(value)) { const at = cell(value); moving.walkable.push(key(at.x + delta.x, at.y + delta.y)); }
+  stationary.walls = []; stationary.fixtures = []; moving.walls = []; moving.fixtures = []; moving.floors = {}; moving.site = []; moving.entrances = []; moving.rooms = [];
+  const roomCells = new Set(room.cells);
   for (const value of room.cells) { const at = cell(value), floor = source.floors[value]; if (!copyWhole) delete stationary.floors[value]; if (floor) moving.floors[key(at.x + delta.x, at.y + delta.y)] = floor; }
   stationary.objects = []; moving.objects = [];
   for (const item of source.objects) {
@@ -178,5 +177,12 @@ export function registerRoomCells(plan: Floorplan, cells: CellKey[], name: strin
   }
   if (id && !current) throw new Error('編集する部屋が見つかりません。');
   const room: PlanRoom = { ...current, id: current?.id ?? crypto.randomUUID(), name, cells: found.cells, ...(subtitle === undefined ? {} : { subtitle: subtitle.trim() }) };
+  if (current) {
+    const previous = bounds(current.cells), next = bounds(room.cells);
+    const at = position(current.label ?? center(current.cells, plan.division), plan.division);
+    const x = at.x + (next.x - previous.x), y = at.y + (next.y - previous.y);
+    if (x < 0 || y < 0 || x >= plan.cols * plan.division || y >= plan.rows * plan.division) throw new Error('部屋の文字位置が描画領域外になります。');
+    room.label = point(x, y, plan.division);
+  } else room.label = center(room.cells, plan.division);
   retained.push(room); plan.rooms = retained; return room;
 }

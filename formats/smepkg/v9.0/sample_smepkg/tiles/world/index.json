@@ -1,0 +1,50 @@
+{
+  "origin": {
+    "x": 0,
+    "y": 0
+  },
+  "width": 130,
+  "height": 256,
+  "pixelsPerBaseCell": 1,
+  "maxTileSize": 128,
+  "layers": {
+    "terrain": {
+      "palette": [
+        null,
+        "water",
+        "forest",
+        "earth",
+        "gravel"
+      ],
+      "tiles": [
+        {
+          "tileId": 1,
+          "x": 0,
+          "y": 0,
+          "width": 128,
+          "height": 128
+        },
+        {
+          "tileId": 2,
+          "x": 128,
+          "y": 0,
+          "width": 2,
+          "height": 128
+        }
+      ]
+    }
+  },
+  "labelMasks": {
+    "70000000-0000-4000-8000-000000000003": {
+      "tiles": [
+        {
+          "tileId": 1,
+          "x": 20,
+          "y": 10,
+          "width": 64,
+          "height": 64
+        }
+      ]
+    }
+  }
+}

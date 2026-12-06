@@ -32,9 +32,16 @@ async function workflow({ page }: { page: Page }): Promise<void> {
   let updated = await saved(page), plan = updated.facilities[0].floorplan!; expect(plan.entrances[0].side).toBe('bottom'); expect(plan.entrances[0].y).toBe(9); expect(plan.entrances[0].x).toBe(2); expect(updated.facilities[0].entrances).toEqual(originalMap);
   await page.getByRole('button', { name: '消しゴム', exact: true }).click();
   await page.locator('#stage').evaluate(/** 原点へ表示を戻す。@param stage 表示領域 @returns なし */ stage => stage.scrollTo(480, 480));
-  for (const box of await page.locator('[data-erase-target]').all()) await setSwitch(box.getByRole('switch'), await box.getAttribute('data-erase-target') === 'entrance-secondary');
-  await expect(page.locator('[data-erase-target^=entrance-]')).toHaveCount(2);
-  await expect(page.getByRole('switch', { name: '出入り口（主）', exact: true })).toBeVisible(); await expect(page.getByRole('switch', { name: '出入り口（副）', exact: true })).toBeVisible();
+  for (const box of await page.locator('[data-erase-target]').all()) await setSwitch(box.getByRole('switch'), await box.getAttribute('data-erase-target') === 'entrances');
+  await expect(page.getByRole('switch', { name: /^出入り口/ })).toHaveCount(1);
+  await expect(page.getByRole('switch', { name: '出入り口', exact: true })).toBeChecked();
+  const main = plan.entrances[0];
+  await page.locator('#map-canvas').click({ position: await canvasPoint(page, { x: main.x!, y: main.y! }), modifiers: ['Shift'] });
+  const afterMainErase = (await saved(page)).facilities[0];
+  expect(afterMainErase.floorplan!.entrances).toEqual(plan.entrances.slice(1));
+  expect(afterMainErase.entrances).toEqual(originalMap);
+  await page.getByRole('button', { name: '戻す', exact: true }).click();
+  expect((await saved(page)).facilities[0].floorplan!.entrances).toEqual(plan.entrances);
   const second = plan.entrances[1]; await page.locator('#map-canvas').click({ position: { x: 32 + second.x! * 32, y: 32 + second.y! * 32 }, modifiers: ['Shift'] });
   plan = (await saved(page)).facilities[0].floorplan!; expect(plan.entrances.map(
     /** 番号を抽出する。@param e 出入り口 @returns 番号 */

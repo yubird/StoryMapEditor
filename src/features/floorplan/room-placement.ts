@@ -13,7 +13,7 @@ export function placeRegisteredRoom(source: Floorplan, id: string, delta: Cell, 
   const found = selectRoomCells(source, room.cells)!, contents = roomContents(source, found, delta, copyShared, copyWhole);
   validateRoomPlacement(source, found, delta, contents.stationary, contents.moving, merge);
   for (const pillar of contents.moving.pillars ?? []) for (const at of pillarCells(pillar, source.division)) if (contents.stationary.floors[at]) throw new Error('柱の移動先に床があります。');
-  const candidate = contents.stationary; candidate.walkable = [...new Set([...candidate.walkable, ...contents.moving.walkable])]; Object.assign(candidate.floors, contents.moving.floors); candidate.walls.push(...contents.moving.walls); candidate.fixtures.push(...contents.moving.fixtures); candidate.objects.push(...contents.moving.objects); if (source.pillars) candidate.pillars = [...candidate.pillars ?? [], ...contents.moving.pillars ?? []]; validateObjects(candidate); validatePillars(candidate);
+  const candidate = contents.stationary; Object.assign(candidate.floors, contents.moving.floors); candidate.walls.push(...contents.moving.walls); candidate.fixtures.push(...contents.moving.fixtures); candidate.objects.push(...contents.moving.objects); if (source.pillars) candidate.pillars = [...candidate.pillars ?? [], ...contents.moving.pillars ?? []]; validateObjects(candidate); validatePillars(candidate);
   const ids = new Set<string>(); for (const wall of contents.moving.walls) ids.add(wall.id);
   const plan = merge ? mergeRoomWalls(candidate, ids) : candidate, retained: PlanRoom[] = [], released: string[] = [];
   for (const item of source.rooms) {
