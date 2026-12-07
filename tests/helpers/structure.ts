@@ -6,7 +6,7 @@ import { registerRoom } from '../../src/features/floorplan/rooms.ts';
 import { point, rectangle } from '../../src/utils/grid.ts';
 import type { Floorplan, PlanWall } from '../../src/features/floorplan/model.ts';
 /** 矩形の壁を追加する。@param plan 階 @param prefix ID接頭辞 @param x 左 @param y 上 @param right 右 @param bottom 下 @returns 壁 */
-function enclosure(plan:Floorplan,prefix:string,x:number,y:number,right:number,bottom:number):PlanWall[]{const walls:PlanWall[]=[];for(const [id,ax,ay,bx,by]of [['top',x,y,right,y],['right',right,y,right,bottom],['bottom',right,bottom,x,bottom],['left',x,bottom,x,y]]as[string,number,number,number,number][])walls.push({id:`${prefix}-${id}`,kind:'wall',start:point(ax,ay,4),end:point(bx,by,4)});plan.walls.push(...walls);return walls;}
+export function enclosure(plan:Floorplan,prefix:string,x:number,y:number,right:number,bottom:number):PlanWall[]{const walls:PlanWall[]=[];for(const [id,ax,ay,bx,by]of [['top',x,y,right,y],['right',right,y,right,bottom],['bottom',right,bottom,x,bottom],['left',x,bottom,x,y]]as[string,number,number,number,number][])walls.push({id:`${prefix}-${id}`,kind:'wall',start:point(ax,ay,4),end:point(bx,by,4)});plan.walls.push(...walls);return walls;}
 /** 地下・上階・梯子・別棟を含む構造選択用の文書を作る。@param なし @returns 文書 */
 export function structureDocument(){
  const doc=createDocument(),facility=addFacility(doc,2,2),root=createFloorplan(doc,facility,false);facility.floorplan=root;root.cols=32;root.rows=32;root.site=rectangle({x:0,y:0},{x:127,y:127});root.entrances=[];

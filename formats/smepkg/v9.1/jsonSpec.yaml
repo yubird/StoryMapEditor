@@ -280,7 +280,7 @@ definitions:
     fields:
       name: {type: string, required: true, description: プリセット名。色名と同じく空白だけでない300文字以下の文字列}
       surface: {type: string, required: true, values: [ground, wall, ceiling], description: 順に地面・床、壁・塀、天井}
-      watts: {type: integer, required: true, values: [2, 5, 20, 60, 150, 400], description: LED消費電力（W）}
+      watts: {type: integer, required: true, values: [2, 5, 20, 60, 150, 400], description: 明るさの目安。同程度の明るさを持つLEDランプの消費電力（W）}
       heightCm: {type: integer, condition: groundとwallでは必須、ceilingでは指定不可, min: 10, multipleOf: 10, description: 地面・床からの高さ。groundは1000以下（屋内への設置時は180以下）、wallは180以下}
   placedLight:
     fields:

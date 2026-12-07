@@ -186,6 +186,7 @@ function buildFloorplan(value: unknown, underground: boolean | number, validate:
   if (raw.tunnels !== undefined && plan.level !== '1階') throw new Error('隧道は1階に限ります。');
   plan.tunnels = parseTunnels(raw.tunnels, plan); if (plan.tunnels === undefined) delete plan.tunnels;
   if (validate) validatePillars(plan);
+  if (raw.lights !== undefined) plan.lights = structuredClone(raw.lights as Floorplan['lights']);
   return plan;
 }
 

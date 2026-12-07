@@ -1,3 +1,4 @@
+import { key } from '../../utils/grid.ts';
 import { invalidateMapCell } from '../canvas/map-blocks.ts';
 import { PAINTS, type CellKey, type MapDocument, type Paint } from '../../models/map.ts';
 import { paintTerrain } from './stairs.ts';
@@ -17,7 +18,10 @@ export function paintEnvironment(doc: Pick<MapDocument, 'paint' | 'tracks'> & Pa
 }
 
 /** 地形・街道・その他の道を独立した消去対象として扱う。@param doc 塗り先 @param at セル @param targets 消去対象 @returns なし */
-export function eraseEnvironment(doc: Parameters<typeof paintEnvironment>[0], at: CellKey, targets: ReadonlySet<string>): void {
+export function eraseEnvironment(doc: Parameters<typeof paintEnvironment>[0] & Pick<MapDocument,'lights'>, at: CellKey, targets: ReadonlySet<string>): void {
+  if (targets.has('lights') && doc.lights?.length) {
+    doc.lights = doc.lights.filter(/** 消去セルの外の光源を残す。@param light 光源 @returns 残すか */ light => key(light.cell.x,light.cell.y) !== at);
+  }
   const paint = doc.paint[at]; if (!paint) return;
   if (targets.has(paint === 'road' || paint === 'street' ? paint : 'terrain')) paintEnvironment(doc, at, 'erase');
 }

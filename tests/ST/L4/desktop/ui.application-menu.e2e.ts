@@ -192,7 +192,7 @@ async function nativeHelpWorkflow(): Promise<void> {
     const about = navigation.getByRole('link', { name: 'StoryMapEditorについて' });
     await about.click();
     await expect(guide.locator('#about')).toBeInViewport();
-    for (const [name, count] of [['モードについて', 3], ['画面の見方', 6], ['ツール別操作', 10], ['拡張パネル', 4]] as const) {
+    for (const [name, count] of [['モードについて', 3], ['画面の見方', 6], ['ツール別操作', 10], ['拡張パネル', 5]] as const) {
       const button = navigation.getByRole('button', { name });
       const menu = guide.locator('#' + await button.getAttribute('popovertarget'));
       const links = menu.getByRole('link', { includeHidden: true });
@@ -219,7 +219,7 @@ async function nativeHelpWorkflow(): Promise<void> {
     await expect(guide.getByRole('table', { name: 'PNG出力' }).getByRole('rowheader')).toHaveText(['全体の概観', '現在の表示範囲', '選択物を中央']);
     await expect(guide.locator('#workspace img')).toHaveCount(6);
     await expect(guide.locator('#modes img')).toHaveCount(4);
-    await expect(guide.locator('#extensions img')).toHaveCount(4);
+    await expect(guide.locator('#extensions img')).toHaveCount(5);
     const paletteTools = await editor.locator('[data-palette-tool]').evaluateAll(
       /** 図面別のパレットから重複しないツール名を取得する。@param buttons パレットのボタン @returns ツールID一覧 */
       buttons => Array.from(new Set(buttons.map(
@@ -420,7 +420,7 @@ async function nativeAboutWorkflow(): Promise<void> {
   expect(packed.version).toBe(source.version);
   const plist = await readFile(`${bundle}/Contents/Info.plist`, 'utf8');
   expect(plist.match(/<key>CFBundleShortVersionString<\/key>\s*<string>([^<]+)<\/string>/)?.[1]).toBe(source.version);
-  const format = { formatVersion: 9, subsetVersion: 0 };
+  const format = { formatVersion: 9, subsetVersion: 1 };
   expect(JSON.parse(extractFile(archive, 'dist/about.json').toString()).dataFormat).toEqual(format);
   const env: Record<string, string> = {}; for (const [key, value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
   const application = await _electron.launch({ executablePath: `${bundle}/Contents/MacOS/StoryMapEditor`, env });

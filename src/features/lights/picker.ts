@@ -1,6 +1,6 @@
 import { themedButton } from '../../components/themed-button.ts';
 import { FIXTURE_CEILING_HEIGHT_CM } from '../fixture-presets/model.ts';
-import { placementIssue, type Candidate, type Preset } from './model.ts';
+import { ledBrightnessLabel, placementIssue, type Candidate, type Preset } from './model.ts';
 
 /** 設置先に適合するプリセットを一覧から直接適用する。@param title 画面名 @param presets 共有プリセット @param target 設置先 @param apply 選択時の処理 @returns なし */
 export function pickLightPreset(title: string, presets: Preset[], target: Candidate, apply: (preset: Preset) => void): void {
@@ -24,10 +24,11 @@ export function pickLightPreset(title: string, presets: Preset[], target: Candid
     button.classList.add('fixture-preset-name');
     button.disabled = !!issue;
     const detail = document.createElement('span');
-    detail.textContent = [preset.surface, (preset.height ?? FIXTURE_CEILING_HEIGHT_CM)+' cm', preset.watts+' W'].join(' · ');
+    detail.textContent = [preset.surface, (preset.height ?? FIXTURE_CEILING_HEIGHT_CM)+' cm', ledBrightnessLabel(preset.watts)].join(' · ');
     if (issue) detail.append(document.createElement('br'),issue);
-    detail.id = 'light-preset-detail-'+preset.id;
-    button.setAttribute('aria-describedby',detail.id);
+    void button.updateComplete.then(/** 操作対象のボタンと表示中の設置条件・明るさを関連付ける。@param なし @returns なし */ () => {
+      button.shadowRoot?.querySelector('[part~="base"]')?.setAttribute('aria-description', detail.innerText);
+    });
     row.append(button,detail);
     list.append(row);
   }

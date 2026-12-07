@@ -8,7 +8,7 @@ import { pickLightPreset } from './picker.ts';
 import { inspectorSelection } from '../../components/inspector-details.ts';
 import { themedButton } from '../../components/themed-button.ts';
 import { element } from '../../utils/element.ts';
-import { candidate, fixtureOverlapsMount, placementIssue, standard, type Candidate, type Light, type Preset, type Setting } from './model.ts';
+import { candidate, ledBrightnessLabel, lightPointer, fixtureOverlapsMount, placementIssue, standard, type Candidate, type Light, type Mount, type Preset, type Setting } from './model.ts';
 import { FIXTURE_CEILING_HEIGHT_CM } from '../fixture-presets/model.ts';
 
 import { drawLightMarker } from './marker.ts';
@@ -17,7 +17,18 @@ type View = MapDocument | Floorplan;
 /** 光源の右ペインに表示する設定値をまとめる。@param item 設定 @returns 表示文字列 */
 function details(item: Setting): string {
   const height = item.surface==='天井' ? FIXTURE_CEILING_HEIGHT_CM+' cm（基準値）' : item.height+' cm';
-  return '設置面：'+item.surface+'　高さ：'+height+'　光量：'+item.watts+' W';
+  return '設置面：'+item.surface+'　高さ：'+height+'　明るさの目安：'+ledBrightnessLabel(item.watts);
+}
+
+/** 選択した設置面の取り付け情報だけを配置光源に保持する。@param setting 適用する設定 @param target 設置候補 @returns 配置確定時の形状 */
+function lightMount(setting: Setting, target: Candidate): Mount {
+  const mount: Mount = {cell:target.cell, edges:[], insets:{}};
+  if (setting.surface === '壁・塀') {
+    mount.edges = [...target.edges];
+    for (const edge of mount.edges) mount.insets[edge] = target.insets[edge];
+    if (target.capCenter) mount.capCenter = target.capCenter;
+  }
+  return mount;
 }
 
 /** 作品を開いている間の光源ツールの状態と編集操作。 */
@@ -32,10 +43,9 @@ export class LightEditor {
   presets: Preset[]=[{...standard}];
   private work='';
   private diagram='';
-  private diagrams=new Map<string,Light[]>();
 
-  /** 編集施設の各階を参照する。@param root 編集施設の1階 @returns 光源エディタ */
-  constructor(private readonly root: () => Floorplan | undefined) {}
+  /** 編集施設の各階を参照する。@param root 編集施設の1階 @param view 現在の図面 @param beginEdit 履歴を確定する処理を準備する @returns 光源エディタ */
+  constructor(private readonly root: () => Floorplan | undefined, private readonly view: () => View, private readonly beginEdit: () => () => void) {}
 
   /** 予告と確定に共通する設置候補を作る。@param view 図面 @param at 分割座標 @returns 設置候補 */
   candidate(view: View, at: Cell): Candidate {
@@ -44,7 +54,7 @@ export class LightEditor {
 
   /** 地形階段を描く範囲に既設光源があるか確認する。@param view 図面 @param cells 対象範囲 @returns 拒否理由または空文字 */
   terrainStairIssue(view: View, cells: CellKey[]): string {
-    const lights = this.diagrams.get(this.diagram);
+    const lights = view.lights;
     if (!lights?.length) return '';
     const area = new Set(cells);
     for (const light of lights) {
@@ -54,12 +64,12 @@ export class LightEditor {
     return '';
   }
 
-  /** 接続両端の占有セルに光源があるか確認する。@param root 施設の1階 @param region 地域ID @param connection 階層接続案 @returns 拒否理由または空文字 */
-  connectionIssue(root: Floorplan, region: string, connection: LevelConnection): string {
+  /** 接続両端の占有セルに光源があるか確認する。@param root 施設の1階 @param connection 階層接続案 @returns 拒否理由または空文字 */
+  connectionIssue(root: Floorplan, connection: LevelConnection): string {
     for (const level of connectionLevels(connection)) {
       const floor = floorAt(root,level);
       if (!floor) continue;
-      const lights = this.diagrams.get(region+'/'+floor.id+':'+floor.level);
+      const lights = floor.lights;
       if (!lights?.length) continue;
       const cells = new Set(layoutLevelCells(connection,level,root.division));
       for (const light of lights) if (cells.has(key(light.cell.x,light.cell.y))) return '光源に重なる位置には階段・梯子を配置できません。';
@@ -69,16 +79,15 @@ export class LightEditor {
 
   /** 表示中の作品・図面を同期する。@param work 作品セッション @param diagram 地域・階のキー @returns なし */
   sync(work:string,diagram:string):void {
-    if (this.work!==work) { this.work=work; this.diagrams.clear(); this.presets=[{...standard}]; this.copied=undefined; this.diagram=''; }
+    if (this.work!==work) { this.work=work; this.presets=[{...standard}]; this.copied=undefined; this.diagram=''; }
     if (this.diagram!==diagram) { this.diagram=diagram; this.reset(); }
+    if (this.selected) this.selected = this.list().find(/** 履歴復元後の光源を参照する。@param item 配置光源 @returns 同一の光源か */ item => item.id === this.selected?.id);
   }
   /** ツール固有の一時状態を解除する。@param なし @returns なし */
   reset():void { this.active=false; this.selected=undefined; this.preview=undefined; this.dragging=false; this.pasting=false; }
   /** 現在図面の光源を取得する。@param なし @returns 配置済みの光源 */
   private list():Light[] {
-    let list=this.diagrams.get(this.diagram);
-    if (!list) {list=[];this.diagrams.set(this.diagram,list);}
-    return list;
+    return this.view().lights ?? [];
   }
   /** 既設壁灯を覆う建具か調べる。@param fixture 建具案 @param wall 親壁 @param division 分割数 @returns 重なるか */
   fixtureBlocked(fixture: PlanFixture, wall: PlanWall, division: number): boolean {
@@ -89,19 +98,19 @@ export class LightEditor {
   /** 確定した設定のコピーを候補位置に置く。@param setting 選んだ設定 @param target 設置位置 @returns なし */
   private place(setting: Setting, target: Candidate): void {
     const light: Light = {name:setting.name, watts:setting.watts, surface:setting.surface, height:setting.height,
-      id:crypto.randomUUID(), cell:target.cell, insets:target.insets, capCenter:target.capCenter,
-      edges:setting.surface === '壁・塀' ? target.edges : []};
-    this.list().push(light);
+      id:crypto.randomUUID(), ...lightMount(setting,target)};
+    const commit = this.beginEdit();
+    (this.view().lights ??= []).push(light);
     this.selected=light;
     this.pasting=false;
     this.preview=undefined;
+    commit();
   }
   /** 位置を押して選択・配置・消去する。@param view 図面 @param at ポインタ @param selecting 選択ツール @param erasing 消しゴム @param readonly 閲覧専用か @param notify エラー通知 @param refresh 選択確定後の再描画 @returns 操作したか */
   down(view:View,at:Cell,selecting:boolean,erasing:boolean,readonly:boolean,notify:(text:string,error:boolean)=>void,refresh:()=>void):boolean {
-    if (!(this.active || this.pasting || erasing || selecting && this.shown)) {this.selected=undefined;return false;}
+    if (erasing || !(this.active || this.pasting || selecting && this.shown)) {this.selected=undefined;return false;}
     const target=this.candidate(view,at);
     const found=this.list().find(/** セル内の光源を選ぶ。@param item 光源 @returns 一致するか */ item=>item.cell.x===target.cell.x && item.cell.y===target.cell.y);
-    if (erasing && !readonly) { if (found) {this.selected=found;this.remove();} return false; }
     if (found && !this.pasting) { this.selected=found; this.dragging=!readonly; this.preview=undefined; return true; }
     this.selected=undefined;
     if (readonly || !(this.active || this.pasting)) return false;
@@ -121,12 +130,24 @@ export class LightEditor {
     if (light && this.preview) {
       const target=this.candidate(view,at), issue=placementIssue(light,target);
       if (issue) notify(issue,true);
-      else { light.cell=target.cell;light.insets=target.insets;light.capCenter=target.capCenter;light.edges=light.surface==='壁・塀'?target.edges:[]; }
+      else {
+        const commit = this.beginEdit();
+        delete light.capCenter;
+        Object.assign(light,lightMount(light,target));
+        commit();
+      }
     }
     this.dragging=false;this.preview=undefined;
   }
   /** 選択中の光源を消す。@param なし @returns なし */
-  remove():void { const i=this.selected ? this.list().indexOf(this.selected) : -1; if(i>=0)this.list().splice(i,1);this.selected=undefined; }
+  remove():void {
+    const lights = this.list(), index = this.selected ? lights.indexOf(this.selected) : -1;
+    if (index < 0) return;
+    const commit = this.beginEdit();
+    lights.splice(index,1);
+    this.selected = undefined;
+    commit();
+  }
   /** 右ペインの選択と編集欄を更新する。@param view 図面 @param readonly 閲覧専用か @param refresh 再描画 @returns なし */
   inspect(view:View,readonly:boolean,refresh:()=>void):void {
     if (!(this.selected || this.active)) return;
@@ -143,11 +164,12 @@ export class LightEditor {
   }
   /** 一覧から適合する設定を選び適用する。@param view 図面 @param light 対象 @param refresh 再描画 @returns なし */
   private edit(view:View,light:Light,refresh:()=>void):void {
-    const target=this.candidate(view,{x:light.edges.includes('left') ? light.cell.x+.25 : light.edges.includes('right') ? light.cell.x+.75 : light.capCenter?.x ?? light.cell.x+.5,
-      y:light.edges.includes('top') ? light.cell.y+.25 : light.edges.includes('bottom') ? light.cell.y+.75 : light.capCenter?.y ?? light.cell.y+.5});
+    const target=this.candidate(view,lightPointer(light));
     pickLightPreset('光源を編集',this.presets,target, /** 設定だけを上書きする。@param p 選んだプリセット @returns なし */ p => {
-      Object.assign(light,{name:p.name,surface:p.surface,height:p.height,watts:p.watts,insets:target.insets,capCenter:target.capCenter,edges:p.surface==='壁・塀'?target.edges:[]});
-      refresh();
+      const commit=this.beginEdit();
+      delete light.capCenter;
+      Object.assign(light,{name:p.name,surface:p.surface,height:p.height,watts:p.watts},lightMount(p,target));
+      commit();refresh();
     });
   }
   /** 現在図面の光源と配置候補を描く。@param ctx 描画先 @param origin 原点 @param step 分割幅 @param erasing 消去対象か @returns なし */

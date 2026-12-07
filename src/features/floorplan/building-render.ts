@@ -8,7 +8,7 @@ import { fitLabelLine, labelLength } from '../labels/fit.ts';
 import { scaledPixels } from '../canvas/metrics.ts';
 
 /** 表示階の幅で名称と補足を整形し、それぞれの文字矩形を求める。@param ctx 計測先 @param building 登録建物 @param available 使用可能幅（画素） @param size 名称の文字高 @returns 名称中心からの縦位置と各行の表示寸法 */
-function buildingLabelLines(ctx: CanvasRenderingContext2D, building: PlanBuilding, available: number, size: number) {
+function buildingLabelLines(ctx: CanvasRenderingContext2D, building: Pick<PlanBuilding,'name'|'subtitle'|'needsReview'>, available: number, size: number) {
   const font = `600 ${size}px sans-serif`, suffix = building.needsReview ? '（要確認）' : '';
   ctx.font = font;
   const suffixWidth = suffix ? ctx.measureText(suffix).width : 0;
@@ -21,6 +21,15 @@ function buildingLabelLines(ctx: CanvasRenderingContext2D, building: PlanBuildin
   }
   return lines;
 }
+/** 登録位置に建物名・補足・要確認状態を描く。@param ctx 描画先 @param building 登録表示 @param area 分割セルの外接矩形 @param step 分割セル画素数 @param scale 基準セル画素数 @param ox 横原点 @param oy 縦原点 @param color 表示色 @returns なし */
+export function drawBuildingLabel(ctx:CanvasRenderingContext2D,building:Pick<PlanBuilding,'label'|'fontSize'|'name'|'subtitle'|'needsReview'>,area:ReturnType<typeof bounds>,step:number,scale:number,ox:number,oy:number,color:string):void {
+  const size=scaledPixels(building.fontSize,scale),x=ox+building.label.x*step,y=oy+building.label.y*step;ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=4;ctx.strokeStyle='#fffef9';ctx.fillStyle=color;
+  for (const line of buildingLabelLines(ctx, building, labelLength(area, step), size)) {
+    if (!line.text) continue;
+    ctx.font = line.font;
+    ctx.strokeText(line.text, x, y + line.dy); ctx.fillText(line.text, x, y + line.dy);
+  }
+}
 /** 登録済み範囲と名称を現在階に重ねる。@param ctx 描画先 @param root 1階 @param plan 表示階 @param scale 1m画素 @param ox 横原点 @param oy 縦原点 @returns なし */
 export function drawBuildings(ctx:CanvasRenderingContext2D,root:Floorplan,plan:Floorplan,scale:number,ox:number,oy:number):void{
   const step=scale/plan.division;ctx.save();ctx.fillStyle='#fffef9bd';ctx.fillRect(ox,oy,plan.cols*scale,plan.rows*scale);
@@ -29,12 +38,7 @@ export function drawBuildings(ctx:CanvasRenderingContext2D,root:Floorplan,plan:F
     const cells=[...buildingCells(root,building.selection,floorNumber(plan))];
     ctx.fillStyle=color+'30';for(const value of cells){const at=cell(value);ctx.fillRect(ox+at.x*step,oy+at.y*step,step,step);}ctx.setLineDash(building.needsReview?[5,4]:[]);outline(ctx,cells,step,ox,oy,color);
     ctx.strokeStyle=color;ctx.lineWidth=2;ctx.beginPath();for(const wall of plan.walls)if(part.walls.includes(wall.id)){const a=position(wall.start,plan.division),b=position(wall.end,plan.division);ctx.moveTo(ox+a.x*step,oy+a.y*step);ctx.lineTo(ox+b.x*step,oy+b.y*step);}ctx.stroke();ctx.setLineDash([]);
-    const size=scaledPixels(building.fontSize,scale),x=ox+building.label.x*step,y=oy+building.label.y*step;ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=4;ctx.strokeStyle='#fffef9';ctx.fillStyle=color;
-    for (const line of buildingLabelLines(ctx, building, labelLength(bounds(cells), step), size)) {
-      if (!line.text) continue;
-      ctx.font = line.font;
-      ctx.strokeText(line.text, x, y + line.dy); ctx.fillText(line.text, x, y + line.dy);
-    }
+    drawBuildingLabel(ctx,building,bounds(cells),step,scale,ox,oy,color);
   }
   ctx.restore();
 }

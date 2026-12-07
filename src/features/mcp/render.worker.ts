@@ -1,4 +1,7 @@
-import { drawDocument } from '../canvas/render.ts';
+import { bounds } from '../../utils/grid.ts';
+import { drawBuildingLabel } from '../floorplan/building-render.ts';
+import { drawLightMarker } from '../lights/marker.ts';
+import { drawDocument, outline } from '../canvas/render.ts';
 import { drawingContext } from '../canvas/surface.ts';
 import { drawFloorplan } from '../floorplan/render.ts';
 import { drawRegionPoints } from '../world/region-render.ts';
@@ -36,6 +39,21 @@ self.onmessage=async function(event:MessageEvent<ImageMessage>):Promise<void> {
         drawLandmarks(ctx,data.landmarks,data.palette,scale,ox,oy,null);
         drawRegionPoints(ctx,data.regions,data.names,scale,ox,oy,null);
       }
+    }
+    if (snapshot.includeBuildings && data.mode==='floorplan') {
+      const {site,buildings}=data.registration, step=scale/data.plan.division;
+      ctx.save();
+      outline(ctx,site,step,ox,oy,'#26794a');
+      for (const building of buildings) {
+        const color=building.needsReview ? '#a24d13' : '#3d53a3';
+        outline(ctx,building.cells,step,ox,oy,color);
+        drawBuildingLabel(ctx,building,bounds(building.cells),step,scale,ox,oy,color);
+      }
+      ctx.restore();
+    }
+    if (snapshot.includeLights && data.mode!=='world') {
+      const drawing=data.mode==='floorplan' ? data.plan : data.drawing;
+      for (const light of drawing.lights ?? []) drawLightMarker(ctx,{x:ox,y:oy},scale/drawing.division,light,'normal');
     }
     const bytes=await (await canvas.convertToBlob({type:'image/png'})).arrayBuffer();
     port.postMessage({value:bytes},[bytes]);

@@ -1,3 +1,4 @@
+import type { Preset } from '../lights/model.ts';
 import { extendDrawingGrid } from '../canvas/drawing-grid.ts';
 import type { CommentData, ScenarioLayer } from '../comments/model.ts';
 import type { CellKey, Edge, MapDrawing, MapViewport, Paint } from '../../models/map.ts';
@@ -8,7 +9,7 @@ import { defaultWorldPalette } from './palette.ts';
 import type { PaletteColor } from '../palette/palette.ts';
 import { WORLD_MAX, WORLD_STANDARD_MAX, type WorldDocument } from './model.ts';
 
-export interface WorldState { info: WorldDocument; drawing: MapDrawing; landmarks: WorldLandmark[]; regions: WorldRegion[]; palette: PaletteColor[]; scenarioLayers: ScenarioLayer[]; commentData: CommentData; viewport?: MapViewport }
+export interface WorldState { lightPresets?: Preset[]; info: WorldDocument; drawing: MapDrawing; landmarks: WorldLandmark[]; regions: WorldRegion[]; palette: PaletteColor[]; scenarioLayers: ScenarioLayer[]; commentData: CommentData; viewport?: MapViewport }
 
 /** 設定から空のワールド編集モデルを作る。@param info 作成設定 @returns 編集モデル */
 export function worldState(info: WorldDocument): WorldState {

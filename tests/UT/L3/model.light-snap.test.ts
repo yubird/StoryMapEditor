@@ -1,8 +1,10 @@
+import { pointVerticalContext, roomVerticalContext, verticalLevels } from '../../../src/features/mcp/vertical-context.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { candidate, placementIssue, standard, surfaces } from '../../../src/features/lights/model.ts';
 import { structureDocument } from '../../helpers/structure.ts';
 import { floorAt } from '../../../src/features/floorplan/floors.ts';
+import { deleteUpperFloor } from '../../../src/features/floorplan/levels.ts';
 import { point } from '../../../src/utils/grid.ts';
 
 test('壁表面から見た内角の4方向・外角・壁端・掘削境界', /** 吸着面と壁厚を確認する。@param なし @returns なし */ () => {
@@ -66,4 +68,54 @@ test('地上階は直上の床材、最上階は屋内、地下は掘削範囲�
   assert.equal(placementIssue(ceiling,candidate(root.basement!,p,root)), '');
   root.upperFloors = [];
   assert.equal(placementIssue(ceiling,candidate(root,p,root)), '');
+});
+
+test('最上階の未登録の吹き抜けは壁で閉じているときだけ屋根から灯りを吊れる', /** 床のない上下階、屋外、開いた壁と塀を比較する。@param なし @returns なし */ () => {
+  const root = structureDocument().facilities[0].floorplan!;
+  deleteUpperFloor(root,3);
+  const upper = floorAt(root,2)!, at = {x:25,y:25};
+  const ceiling = {...standard,surface:'天井'} as const;
+  upper.rooms = [];
+  delete upper.floors['25,25'];
+  assert.match(placementIssue(ceiling,candidate(root,at,root)),/直上階/);
+  assert.equal(placementIssue(ceiling,candidate(upper,at,root)), '');
+  upper.floors['25,25'] = 'hole';
+  assert.equal(placementIssue(ceiling,candidate(upper,at,root)), '');
+  assert.match(placementIssue(ceiling,candidate(upper,{x:32,y:25},root)),/屋外/);
+  upper.walls = upper.walls.slice(1);
+  assert.match(placementIssue(ceiling,candidate(upper,at,root)),/屋外/);
+  deleteUpperFloor(root,2);
+  root.rooms = []; delete root.floors['25,25'];
+  for (const wall of root.walls) wall.kind = 'fence';
+  assert.match(placementIssue(ceiling,candidate(root,at,root)),/屋外/);
+});
+
+test('上階の敷地だけが重なる別棟では屋内だけに天井灯を設置できる', /** 同じ上層敷地にある平屋・屋外・穴を区別する。@param なし @returns なし */ () => {
+  const root = structureDocument().facilities[0].floorplan!, upper = floorAt(root,2)!;
+  const ceiling = {...standard,surface:'天井'} as const, pantry = {x:63,y:11};
+  assert.ok(upper.site.includes('63,11'));
+  assert.equal(placementIssue(ceiling,candidate(root,pantry,root)), '');
+  delete root.floors['63,11'];
+  assert.equal(placementIssue(ceiling,candidate(root,pantry,root)), '');
+  assert.match(placementIssue(ceiling,candidate(root,{x:69,y:11},root)),/屋外/);
+  upper.floors['63,11']='hole';
+  assert.match(placementIssue(ceiling,candidate(root,pantry,root)),/直上階/);
+});
+
+test('MCPは照会セルだけを階別に照合し、地下・吹き抜け候補・直上階の床・穴・屋根下を区別する', /** 断面と非矩形の部屋を検証する。@param なし @returns なし */ ()=>{
+  const root=structureDocument().facilities[0].floorplan!,upper=floorAt(root,2)!,top=floorAt(root,3)!;
+  upper.rooms=[];
+  delete upper.floors['28,28'];
+  upper.floors['29,28']='wood';
+  upper.floors['28,29']='hole';
+  top.floors['28,28']='stone';
+  const levels=verticalLevels(root), profile=pointVerticalContext(levels,{x:28,y:28});
+  assert.deepEqual(profile.levels.map(/** 各階の床と天井を照合する。@param row 観測値 @returns 階・床・天井 */ row=>[row.floorNumber,row.floorMaterial,row.ceiling]),[
+    [0,'earth','地下の天井'],[1,'wood','直上階の屋内に床材の登録なし（吹き抜けの可能性）'],[2,null,'直上階の床が天井'],[3,'stone','屋根下の天井']]);
+  const summary=roomVerticalContext(levels,['28,28','29,28','28,29','63,11'],4);
+  const ground=summary.levels[1].groups;
+  assert.equal(ground.length,4);
+  assert.ok(ground.every(/** 余分なセルが入っていないか確かめる。@param group 状態 @returns 1セルか */ group=>group.subcells===1));
+  assert.ok(ground.some(/** 別棟のある敷地でも平屋部分を識別する。@param group 状態 @returns 平屋か */ group=>group.ceiling==='屋根下の天井' && group.bounds.x===63/4));
+  assert.ok(ground.some(/** 階段用の穴と床材未登録を識別する。@param group 状態 @returns 穴か */ group=>group.ceiling==='直上階に穴'));
 });

@@ -1,3 +1,6 @@
+import { CEILING_RULE, pointVerticalContext, verticalLevels } from '../features/mcp/vertical-context.ts';
+import { floorplanOverview, floorRegistration } from '../features/mcp/floorplan-overview.ts';
+import { describeLight } from '../features/mcp/room-structure.ts';
 import { LightEditor } from '../features/lights/editor.ts';
 import { openLightPresets } from '../features/lights/presets.ts';
 import type { LegendArgs } from '../features/mcp/render-cache.ts';
@@ -93,7 +96,9 @@ type Selection = RegionSelection;
 export class Editor {
   doc = createDocument();
   private created = false;
-  private lights: LightEditor = new LightEditor(/** 編集中の施設の間取りを返す。@param なし @returns 施設の1階 */ () => this.floorplan.facility()?.floorplan);
+  private lights: LightEditor = new LightEditor(/** 編集中の施設の間取りを返す。@param なし @returns 施設の1階 */ () => this.floorplan.facility()?.floorplan,
+    /** 編集中の図面を返す。@param なし @returns 現在図面 */ () => this.floorplan.plan() ?? this.doc,
+    /** 編集前の図面を履歴用に保持する。@param なし @returns 編集確定処理 */ () => this.commit.bind(this,editSnapshot(this.doc,this.floorplan.activeId ?? undefined)));
   private panels = new ExtensionPanels(this.togglePanel.bind(this));
   private commentList = new CommentList(this.commentListState.bind(this), this.commentListAction.bind(this));
   private commentTool = false;
@@ -114,7 +119,7 @@ export class Editor {
   private paletteEditor = new PaletteEditor();
   private fixturePresetEditor = new FixturePresetEditor();
   private history = new History();
-  private floorplan: FloorplanEditor = new FloorplanEditor({ fixtureBlocked: this.lights.fixtureBlocked.bind(this.lights), terrainStairIssue: this.lights.terrainStairIssue.bind(this.lights), lightConnectionIssue: /** 光源と接続候補の重なりを調べる。@param root 施設 @param connection 候補 @returns 拒否理由 */ (root,connection) => this.lights.connectionIssue(root,this.session.workRegion?.id ?? '',connection), document: this.document.bind(this), replace: this.replace.bind(this), commit: this.commit.bind(this), refresh: this.refreshFloorplan.bind(this), notify: this.message.bind(this), clearStatus: this.feedback.clearStatus.bind(this.feedback), dialog: this.dialog, scale: this.scale.bind(this), fixturePresets: this.currentFixturePresets.bind(this), readOnly: this.isReadOnly.bind(this) });
+  private floorplan: FloorplanEditor = new FloorplanEditor({ fixtureBlocked: this.lights.fixtureBlocked.bind(this.lights), terrainStairIssue: this.lights.terrainStairIssue.bind(this.lights), lightConnectionIssue: /** 光源と接続候補の重なりを調べる。@param root 施設 @param connection 候補 @returns 拒否理由 */ (root,connection) => this.lights.connectionIssue(root,connection), document: this.document.bind(this), replace: this.replace.bind(this), commit: this.commit.bind(this), refresh: this.refreshFloorplan.bind(this), notify: this.message.bind(this), clearStatus: this.feedback.clearStatus.bind(this.feedback), dialog: this.dialog, scale: this.scale.bind(this), fixturePresets: this.currentFixturePresets.bind(this), readOnly: this.isReadOnly.bind(this) });
   private regionHost = this.createRegionHost();
   private region = new RegionEditor(this.regionHost);
   private lineBrush = new BrushLineTool(this.canvas, this.lineBrushContext.bind(this), this.lineBrushEligible.bind(this), this.requestRender.bind(this), this.feedback.clearStatus.bind(this.feedback));
@@ -284,7 +289,13 @@ export class Editor {
     onCancel(controller.abort.bind(controller));
     const signal=AbortSignal.any([controller.signal,world.mcpLifetime.signal,AbortSignal.timeout(4500)]);
     signal.throwIfAborted();
-    if (name==='get_editor_context') return context;
+    if (name==='get_editor_context') {
+      const root=this.floorplan.facility()?.floorplan, light=this.lights.selected;
+      if (context.mode==='floorplan' && root && light && context.selection?.kind==='light') {
+        return {...context,selection:{...context.selection,verticalContext:pointVerticalContext(verticalLevels(root),light.cell)}};
+      }
+      return context;
+    }
     if (name==='get_map_legend') return world.mcpImages.legend(args,signal);
     if (name==='list_comments' || name==='get_comment') return (await this.mcpComments(args,signal)).value;
     if (name==='list_nearby') {
@@ -292,6 +303,7 @@ export class Editor {
       if (sources!==1 || (args.viewport && args.diagram) || (args.size && !args.id)) throw new Error('対象ID・矩形・表示範囲のいずれか一つを指定してください。');
     }
     let diagram=args.diagram ?? args.viewport?.diagram, center:Cell|undefined;
+    if (name==='get_floorplan_overview') diagram ??= context.viewport.diagram;
     let commentDiagram:Awaited<ReturnType<Editor['mcpLocalDiagram']>>|undefined;
     if (name==='render_map' && args.commentId!==undefined) {
       if (args.diagram || args.viewport || args.id!==undefined) throw new Error('コメントを描画するには作品IDとコメントIDを指定してください。');
@@ -318,25 +330,30 @@ export class Editor {
       floor:plan && {number:floorNumber(plan),name:plan.level},north:(doc ?? worldData.drawing).north,
       cellMeters:(plan ?? doc ?? worldData.drawing).cellMeters,coordinateUnit:'baseCell',origin:'topLeftZeroBased'};
     let result:Record<string,unknown>;
-    if (name==='render_map') {
+    if (name==='get_floorplan_overview') {
+      if (!root || !plan) throw new Error('対象施設の間取り図面を指定してください。');
+      result={...floorplanOverview(root,diagram,args.includeSiteShape),ceilingRule:CEILING_RULE};
+    } else if (name==='render_map') {
+      if (args.includeBuildings && !plan) throw new Error('建物の重ね表示には間取り図面を指定してください。');
       let targetBounds:ReturnType<typeof geometry>['bounds']=null;
       if (args.id!==undefined) {
-        const places=doc ? diagramPlaces(doc,plan,'get_place',args) : world.mcpPlaces('get_place',args);
+        const places=doc ? diagramPlaces(doc,plan,'get_place',args,root) : world.mcpPlaces('get_place',args);
         const match=places.places.find(/** 中心にする対象を特定する。@param place 場所 @returns 一致するか */ place=>place.id===args.id);
+        if (match?.kind==='building' && !match.cells?.length) throw new Error('この階に建物の登録範囲がありません。');
         if (!match) throw new Error('指定の場所が見つかりません。');
         const location=geometry(match,places.division);
         center=location.center; targetBounds=location.bounds;
       }
       let data:RenderData;
       if (plan && root && doc) {
-        const {editGrid,basement,upperFloors,...floor}=plan;
-        data={mode:'floorplan',plan:floor,connections:floorConnections(root,floorNumber(plan)),palette:doc.palettes.floorplan};
+        const {editGrid,basement,upperFloors,buildings,...floor}=plan;
+        data={mode:'floorplan',plan:floor,levels:verticalLevels(root),registration:floorRegistration(root,plan),connections:floorConnections(root,floorNumber(plan)),palette:doc.palettes.floorplan};
       } else if (doc) {
         data={mode:'region',drawing:doc,palette:doc.palettes.map};
       } else data={mode:'world',...worldData};
       result=await renderMap(world.mcpImages,data,args,signal,center,targetBounds);
     } else {
-      const data=doc ? diagramPlaces(doc,plan,name,args) : world.mcpPlaces(name,args);
+      const data=doc ? diagramPlaces(doc,plan,name,args,root) : world.mcpPlaces(name,args);
       result=await readPlaces({name,args,data},signal);
       if (name==='get_place' && result.kind==='region') result.childDiagram={workId:context.work.id,mode:'region',regionId:result.id};
       if (name==='get_place' && doc && !plan) {
@@ -367,7 +384,8 @@ export class Editor {
     const work = world.mcpWork();
     const picked = plan ? this.floorplan.selection : this.selection;
     let selection = null;
-    if (this.selectedComment) selection = {kind:'comment', id:this.selectedComment};
+    if (this.lights.selected) selection = {kind:'light',...describeLight(this.lights.selected,(plan ?? this.doc).division)};
+    else if (this.selectedComment) selection = {kind:'comment', id:this.selectedComment};
     else if (picked && 'id' in picked) {
       const item = plan ? this.floorplan.selected() : this.selectedDirection() ?? this.selected();
       const building = picked.kind === 'building' ? facility?.floorplan?.buildings?.find(/** 選択中の建物を探す。@param entry 建物 @returns 一致するか */ entry => entry.id === picked.id) : undefined;
@@ -376,7 +394,7 @@ export class Editor {
     } else if (picked && 'ids' in picked) selection = {kind:picked.kind, count:picked.ids.length, ids:picked.ids.slice(0,100), truncated:picked.ids.length > 100};
     else if (picked && 'cells' in picked) selection = {kind:picked.kind, material:picked.kind === 'terrain' ? picked.paint : picked.material, cellCount:picked.cells.length};
     else if (picked) selection = { ...picked };
-    return { work, mode, tool:plan ? this.floorplan.tool : this.tool,
+    return { work, mode, tool:this.lights.active ? 'light' : plan ? this.floorplan.tool : this.tool,
       region:{id:region.id, name:this.doc.name}, facility:plan && facility ? {id:facility.id, name:facility.name, floorplanId:facility.floorplanId ?? facility.floorplan?.id} : null,
       floor:plan ? {number:floorNumber(plan), name:plan.level} : null,
       north:this.doc.north, cellMeters:(plan ?? this.doc).cellMeters, selection,
@@ -977,7 +995,12 @@ export class Editor {
     if (!this.session.worldActive && !this.panelAvailable(id)) return;
     if (id === 'comments-list') return this.panels.open(id, this.commentList.open.bind(this.commentList), toggle);
     if (this.session.worldActive) return this.session.worldEditor?.openPanel(id, toggle);
-    if (id === 'light-presets') return this.panels.open(id,openLightPresets.bind(null,this.lights.presets,this.session.readOnly),toggle);
+    if (id === 'light-presets') {
+      const world = this.session.worldEditor;
+      if (world) return this.panels.open(id,openLightPresets.bind(null,world.lightPresets,this.session.readOnly,
+        /** 作品に反映し、開いている図面でも確定値を使う。@param next 一覧 @returns なし */ next => {world.setLightPresets(next);this.update();}),toggle);
+      return;
+    }
     const start = id === 'fixture-presets' ? this.editFixturePresets : this.editScenario;
     return this.panels.open(id, id === 'palette'
       ? /** 移動先のパレットを表示する。@param mount 埋め込み先 @returns パネルの処理完了 */ mount => this.editPalettePanel(mount, restoring)
@@ -1867,6 +1890,7 @@ export class Editor {
     if (!this.created || this.lineBrush.editingShape || this.placingNew()) { event.preventDefault(); return; }
     if (this.rails.tunnelEditor.cancel()) { event.preventDefault(); element('#context').hidden = true; this.update(); return; }
     if (this.rails.trackEditor.cancelPending()) { event.preventDefault(); element('#context').hidden = true; this.update(); return; }
+    this.lights.reset();
     if (this.floorplan.plan()) { this.floorplan.context(event); return; }
     this.regionPointer.contextMenu(event);
   }

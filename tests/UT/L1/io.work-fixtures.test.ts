@@ -83,7 +83,7 @@ async function invalid(): Promise<void> {
   await assert.rejects(validateWorkFixtures(await createPackageZip(files)), /ファイル一覧/);
   const legacyDefaults = await changedZip('fixture-presets.json', /** 修正前の標準プリセットを含める。@param data 保存一覧 @returns なし */ data => { Object.assign(data, defaultPresets()); });
   await assert.rejects(validateWorkFixtures(legacyDefaults), /IDまたは名称/);
-  const badFormat = await changedZip('manifest.json', /** 不正な番号にする。@param data マニフェスト @returns なし */ data => { data.fileInfo.format.subsetVersion = WORK_FORMAT.subsetVersion + 1; });
+  const badFormat = await changedZip('manifest.json', /** 不正な番号にする。@param data マニフェスト @returns なし */ data => { data.fileInfo.format.subsetVersion = 2; });
   await assert.rejects(validateWorkFixtures(badFormat), /保存形式/);
   const plan = 'regions/20000000-0000-4000-8000-000000000001/floorplans/10000000-0000-4000-8000-000000000001.json';
   const badFixture = await changedZip(plan, /** 雨戸の状態を不正にする。@param data 間取り @returns なし */ data => { data.floorplan.fixtures[0].shutters = false; });
@@ -146,11 +146,52 @@ test('作品の通常読込は不正な形式番号と未対応の番号の組�
     { formatVersion: 7, subsetVersion: -1 },
     { formatVersion: 7, subsetVersion: Number.MAX_SAFE_INTEGER + 1 },
   ];
-  const unsupported = [{ formatVersion: 8, subsetVersion: 0 }, { formatVersion: 9, subsetVersion: 1 }, { formatVersion: 6, subsetVersion: 1 }, { formatVersion: 7, subsetVersion: 0 }, { formatVersion: 7, subsetVersion: 1 }, { formatVersion: 8, subsetVersion: 1 }];
+  const unsupported = [{ formatVersion: 8, subsetVersion: 0 }, { formatVersion: 9, subsetVersion: 2 }, { formatVersion: 6, subsetVersion: 1 }, { formatVersion: 7, subsetVersion: 0 }, { formatVersion: 7, subsetVersion: 1 }, { formatVersion: 8, subsetVersion: 1 }];
   for (const [formats, reason] of [[invalidFormats, /番号が不正/], [unsupported, /対応していない作品の保存形式/]] as const) {
     for (const format of formats) {
       const blob = await changedZip('manifest.json', /** 形式番号を試験値へ差し替える。@param manifest マニフェスト @returns なし */ manifest => { manifest.fileInfo.format = format; });
       await assert.rejects(WorkPackage.open(blob), reason);
     }
   }
+});
+
+test('9.1の地域と各階の配置光源は共有プリセット削除後も保存往復する', /** 展開した間取りの再保存と9.0からの保存を確認する。@param なし @returns 完了 */ async () => {
+  const work = await WorkPackage.open(await createPackageZip(sampleFiles(1)));
+  assert.equal(work.lightPresets.length,3);
+  const regionId = work.regions[0].id, loaded = await work.loadRegion(regionId);
+  assert.equal(loaded.document.lights?.[0].height,800);
+  const facility = loaded.document.facilities.find(/** 間取りを探す。@param item 施設 @returns 対象か */ item => !!item.floorplanId)!;
+  facility.floorplan = await loadPackageFloorplan(loaded.document,facility,loaded.store,false,40);
+  assert.equal(facility.floorplan.lights?.length,2);
+  const state = work.drawingBase(); state.lightPresets = [work.lightPresets[0]];
+  const saved = await WorkPackage.open(await work.encodeRegion(regionId,loaded.document,new Map(),new Map(),await work.thumbnailBytes(regionId),new Date().toISOString(),state));
+  const again = await saved.loadRegion(regionId);
+  assert.equal(saved.lightPresets.length,1);
+  assert.deepEqual(again.document.lights,loaded.document.lights);
+  const restored = await loadPackageFloorplan(again.document,again.document.facilities.find(/** 保存した施設を探す。@param item 施設 @returns 一致するか */ item => item.id === facility.id)!,again.store,false,40);
+  assert.deepEqual(restored.lights,facility.floorplan.lights);
+  const old = await WorkPackage.open(await createPackageZip(sampleFiles(0)));
+  const upgraded = await WorkPackage.open(await old.encodeWorld(old.drawingBase(),new Date().toISOString()));
+  const files = await upgraded.copyFiles(), decoder = new TextDecoder();
+  assert.deepEqual(JSON.parse(decoder.decode(files.get('light-presets.json'))),{presets:[]});
+  assert.deepEqual(JSON.parse(decoder.decode(files.get('manifest.json'))).fileInfo.format,{formatVersion:9,subsetVersion:1});
+});
+
+test('9.1は欠落したプリセット一覧、不正な光源位置と取付面を拒否する', /** 読み込みの異常系を確認する。@param なし @returns 完了 */ async () => {
+  const files=sampleFiles(1), encoder=new TextEncoder(), decoder=new TextDecoder();
+  files.delete('light-presets.json');
+  await assert.rejects(WorkPackage.open(await createPackageZip(files)),/ファイル一覧/);
+  for (const value of [{},{presets:null},{presets:[{id:'standard'}]}]) {
+    files.set('light-presets.json',encoder.encode(JSON.stringify(value)));
+    await assert.rejects(WorkPackage.open(await createPackageZip(files)),/光源/);
+  }
+  const valid=sampleFiles(1), region='regions/20000000-0000-4000-8000-000000000001/region.json';
+  const raw=JSON.parse(decoder.decode(valid.get(region))); raw.drawingData.lights[0].position.SX=4;
+  valid.set(region,encoder.encode(JSON.stringify(raw)));
+  const work=await WorkPackage.open(await createPackageZip(valid));
+  await assert.rejects(work.loadRegion(work.regions[0].id),/光源/);
+  const path=region.replace('region.json','floorplans/10000000-0000-4000-8000-000000000001.json');
+  const floor=JSON.parse(decoder.decode(valid.get(path))).floorplan;
+  floor.lights[0].mount.faces=[{edge:'left',inset:.375},{edge:'right',inset:.375}];
+  assert.throws(/** 不正な角を検証する。@param なし @returns 復元結果 */ () => unpackFloor(floor),/光源/);
 });

@@ -24,7 +24,7 @@ async function nativeTracksWorkflow(): Promise<void> {
     await selectFacility(page, facility); await enterFloorplan(page); await page.locator('#stage').evaluate(/** 左上へ表示する。@param stage 領域 @returns なし */ (stage, margin) => stage.scrollTo(margin, margin), VIEW_MARGIN);
     await page.getByRole('button', { name: '軌道を描く', exact: true }).click(); await draw();
     saved = await savedNativeDocument(application, path); expect(saved.facilities[0].floorplan!.trackLines).toHaveLength(2);
-    const work = await WorkPackage.open(new Blob([await readFile(path)])), files = await work.copyFiles(); expect(JSON.parse(new TextDecoder().decode(files.get('manifest.json'))).fileInfo.format).toEqual({ formatVersion: 9, subsetVersion: 0 });
+    const work = await WorkPackage.open(new Blob([await readFile(path)])), files = await work.copyFiles(); expect(JSON.parse(new TextDecoder().decode(files.get('manifest.json'))).fileInfo.format).toEqual({ formatVersion: 9, subsetVersion: 1 });
     await page.screenshot({ path: 'test-results/desktop-tracks.png' });
     await page.locator('#file').setInputFiles(OKAYAMA_FIXTURE); await enterRegionFromWorld(page); await expect(page.locator('#map-name')).toContainText('岡山城下'); await expect(page.locator('#loading-dialog')).toBeHidden();
     /** 現在の画面で連続する2区間を描く。@param なし @returns 完了 */

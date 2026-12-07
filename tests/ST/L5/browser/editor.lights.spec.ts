@@ -1,9 +1,10 @@
-import { structureDocument } from '../../../helpers/structure.ts';
+import { enclosure, structureDocument } from '../../../helpers/structure.ts';
+import { deleteUpperFloor } from '../../../../src/features/floorplan/levels.ts';
 import { load } from '../../../helpers/editor-workspace.ts';
 import { canvasPoint, selectFacility, switchFloor, enterFloorplan } from '../../../helpers/canvas.ts';
 import { clickCell as planClick, drag, chooseErase } from '../../../helpers/floorplan-editor.ts';
 import { test, expect, type Page } from '@playwright/test';
-import { startMap, clickCell } from '../../../helpers/region-editor.ts';
+import { startMap, clickCell, saved } from '../../../helpers/region-editor.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
 
 /** 拡張パネルから設置面の異なる共有プリセットを登録する。@param page 編集画面 @param surfaces 登録する設置面 @returns 完了 */
@@ -30,7 +31,7 @@ test('地域に光源を置き、拡張パネルで作ったプリセットを�
   await rail.click();
   await panel.getByRole('button',{name:'追加する'}).click();
   await panel.getByRole('textbox',{name:'プリセット名'}).fill('庭の灯り');
-  await selectChoice(panel.getByLabel('光量',{exact:true}),'5 W');
+  await selectChoice(panel.getByLabel('明るさの目安',{exact:true}),'5');
   await panel.getByRole('button',{name:'確定',exact:true}).click();
   await rail.click();
   await page.locator('#map-tools').getByRole('button',{name:'光源',exact:true}).click();
@@ -40,11 +41,18 @@ test('地域に光源を置き、拡張パネルで作ったプリセットを�
   await expect(page.locator('#selection-details')).toContainText('140 cm');
   await page.getByRole('button',{name:'光源を編集'}).click();
   const dialog=page.locator('dialog:modal');
+  await expect(dialog.getByRole('button',{name:'庭の灯り',exact:true})).toHaveAccessibleDescription(/5 WのLEDランプ相当/);
   await dialog.getByRole('button',{name:'庭の灯り',exact:true}).click();
   await expect(page.locator('#selection-info')).toHaveText('光源：庭の灯り');
-  await expect(page.locator('#selection-details')).toContainText('5 W');
+  await expect(page.locator('#selection-details')).toContainText('明るさの目安：5 WのLEDランプ相当');
+  const installed = (await saved(page)).lights!;
+  expect(installed).toMatchObject([{name:'庭の灯り',watts:5,cell:{x:4,y:4}}]);
   await page.getByRole('button',{name:'光源を削除'}).click();
   await expect(page.locator('#selection-info')).toHaveText('選択されていません');
+  await page.keyboard.press('Control+z');
+  expect((await saved(page)).lights).toEqual(installed);
+  await page.keyboard.press('Control+Shift+z');
+  expect((await saved(page)).lights ?? []).toEqual([]);
 });
 
 test('間取りの壁際と家具の上で設置面が変わり、壁灯の不適合な貼り付けを拒否する', /** 壁・天井・消去対象を同じ図面で確認する。@param fixtures 画面 @returns 完了 */ async ({page}) => {
@@ -144,6 +152,7 @@ async ({page}) => {
 
 test('同じ屋内位置でも直上階の床材に応じて天井プリセットを選べる階が変わる', /** 一階から二階へ移って設置候補を比較する。@param fixtures 画面 @returns 完了 */ async ({page}) => {
   const doc = structureDocument();
+  enclosure(doc.facilities[0].floorplan!.upperFloors![1],'third-room',18,18,24,24);
   await load(page,doc); await selectFacility(page,doc.facilities[0]); await enterFloorplan(page);
   await addPresets(page,'天井');
   const light = page.locator('#plan-tools').getByRole('button',{name:'光源',exact:true});
@@ -157,4 +166,46 @@ test('同じ屋内位置でも直上階の床材に応じて天井プリセッ�
   await expect(dialog.getByRole('button',{name:'天井灯'})).toBeDisabled();
   await expect(dialog).toContainText('直上階の同じ位置に床材がない');
   await expect(dialog.getByRole('button',{name:'標準的な光源'})).toBeEnabled();
+});
+
+test('蔵の吹き抜けの同じ位置で1階は天井灯を選べず最上階の2階は設置できる', /** 部屋未登録で板床の途切れた最上階を検証する。@param fixtures 画面 @returns 完了 */ async ({page}) => {
+  const doc = structureDocument(), root = doc.facilities[0].floorplan!;
+  deleteUpperFloor(root,3);
+  const upper = root.upperFloors![0];
+  upper.rooms = [];
+  for (let y = 21; y < 32; y++) for (let x = 16; x < 26; x++) delete upper.floors[`${x},${y}`];
+  await load(page,doc); await selectFacility(page,doc.facilities[0]); await enterFloorplan(page);
+  await addPresets(page,'天井');
+  const light = page.locator('#plan-tools').getByRole('button',{name:'光源',exact:true});
+  await light.click(); await planClick(page,24.5,25.5);
+  const dialog = page.getByRole('dialog',{name:'光源を設置'});
+  await expect(dialog.getByRole('button',{name:'天井灯'})).toBeDisabled();
+  await dialog.getByRole('button',{name:'キャンセル'}).click();
+  await switchFloor(page,'2階');
+  await light.click(); await planClick(page,24.5,25.5);
+  await pick(page,'天井灯');
+  await expect(page.locator('#selection-info')).toHaveText('光源：天井灯');
+  await expect(page.locator('#selection-details')).toContainText('天井');
+});
+
+test('同じ敷地の別棟と母屋の平屋部分に天井灯を設置できる', /** 2階の外壁を境に吹き抜けの下と平屋を区別する。@param fixtures 画面 @returns 完了 */ async ({page}) => {
+  const doc = structureDocument(), upper = doc.facilities[0].floorplan!.upperFloors![0];
+  upper.rooms = [];
+  for (const wall of upper.walls) {
+    for (const end of [wall.start,wall.end]) if (end.X === 8) end.X = 7;
+  }
+  for (let y = 8; y < 32; y++) for (let x = 28; x < 32; x++) delete upper.floors[`${x},${y}`];
+  delete upper.floors['27,24'];
+  await load(page,doc); await selectFacility(page,doc.facilities[0]); await enterFloorplan(page);
+  await addPresets(page,'天井');
+  await page.locator('#plan-tools').getByRole('button',{name:'光源',exact:true}).click();
+  await planClick(page,27.5,24.5);
+  const dialog = page.getByRole('dialog',{name:'光源を設置'});
+  await expect(dialog.getByRole('button',{name:'天井灯'})).toBeDisabled();
+  await dialog.getByRole('button',{name:'キャンセル'}).click();
+  for (const [x,y] of [[28.5,24.5],[63.5,11.5]]) {
+    await planClick(page,x,y);
+    await pick(page,'天井灯');
+    await expect(page.locator('#selection-info')).toHaveText('光源：天井灯');
+  }
 });

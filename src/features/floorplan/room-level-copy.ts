@@ -1,3 +1,4 @@
+import { placeRoomLights } from '../lights/model.ts';
 import type { CellKey } from '../../models/map.ts';
 import type { Floorplan } from './model.ts';
 import { floorAt, floorNumber } from './floors.ts';
@@ -32,5 +33,6 @@ export function copyRoomsToLevel(root:Floorplan,sourceLevel:number,targetLevel:n
  const next=structuredClone(root),target=floorAt(next,targetLevel)!;
  Object.assign(target.floors,moving.floors);target.walls.push(...moving.walls);target.fixtures.push(...moving.fixtures);target.objects.push(...moving.objects);target.rooms.push(...moving.rooms);if(moving.labels?.length)target.labels=[...target.labels??[],...moving.labels];if(moving.pillars?.length)target.pillars=[...target.pillars??[],...moving.pillars];
  for(const room of moving.rooms)if(!roomMatches(target,room))throw new Error('コピー先で部屋の閉塞範囲を維持できません。');
+ placeRoomLights(target,moving.lights,next);
  validateLevels(next);parseFloorplan(next);return{root:next,ids:moving.rooms.map(/** コピーしたIDを取る。@param room 部屋 @returns ID */room=>room.id)};
 }

@@ -1,3 +1,4 @@
+import {floorplanOverview} from '../../../src/features/mcp/floorplan-overview.ts';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {structureDocument} from '../../helpers/structure.ts';
@@ -93,3 +94,28 @@ function fenceRegistration():void{
  const doc=structureDocument(),root=doc.facilities[0].floorplan!;root.walls.push({id:'bridge-fence',kind:'fence',start:{X:8,Y:2,SX:0,SY:0},end:{X:15,Y:2,SX:0,SY:0}});const first=register(root),second=register(root,'B',62,10);validateBuildingOverlap(root,second.selection,new Set([second.id]));const original=structuredClone(root.buildings);first.needsReview=true;second.needsReview=true;updateBuilding(root,'A');updateBuilding(root,'B');assert.deepEqual(root.buildings,original);assert.deepEqual(parseMapModel(JSON.stringify(doc)).facilities[0].floorplan!.buildings,original);assert.equal(first.selection.levels[1].walls.includes('bridge-fence'),false);assert.equal(second.selection.levels[1].walls.includes('bridge-fence'),false);
 }
 test('塀だけで接続する二棟は登録・範囲更新で併合せず保存できる',fenceRegistration);
+
+/** 登録時の階・部屋IDを地下や上階からも追えることを確かめる。@param なし @returns なし */
+function registeredOverview():void {
+  const root=structureDocument().facilities[0].floorplan!,main=register(root),annex=register(root,'別棟',62,10);
+  main.needsReview=true;
+  const upper=root.upperFloors![0],upperRoom=upper.rooms[0];
+  upperRoom.name=root.rooms[0].name;
+  upper.rooms.push({...upperRoom,id:'unassigned',name:'未所属'});
+  main.selection.levels[2].rooms.push('削除済み');
+  const diagram={workId:'work',mode:'floorplan' as const,facilityId:'facility',floorNumber:2};
+  const overview=floorplanOverview(root,diagram);
+  const [a,b]=overview.buildings;
+  assert.equal(overview.site.shape,undefined);
+  assert.equal(a.needsReview,true);
+  for (const [number,plan] of [[0,root.basement!],[1,root],[2,upper]] as const) {
+    const floor=a.floors.find(/** 階の明細を探す。@param row 明細 @returns 一致するか */ row=>row.number===number)!;
+    assert.deepEqual(floor.diagram,{...diagram,floorNumber:number});
+    assert.equal(floor.rooms[0].id,plan.rooms[0].id);
+  }
+  assert.deepEqual(a.floors.find(/** 上階を探す。@param row 明細 @returns 2階か */ row=>row.number===2)?.rooms.at(-1),{id:'削除済み',name:null});
+  assert.equal(b.id,annex.id);
+  assert.deepEqual(b.floors.map(/** 登録階だけを列挙する。@param row 階 @returns 階番号 */ row=>row.number),[1]);
+  assert.equal(overview.floors.find(/** 上階を探す。@param row 明細 @returns 2階か */ row=>row.number===2)?.unassignedRooms[0].id,'unassigned');
+}
+test('MCPの建物一覧は地下・上階・別棟の登録時の部屋IDと未所属を区別する',registeredOverview);

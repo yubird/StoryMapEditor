@@ -1,3 +1,4 @@
+import { placeRoomLights } from '../lights/model.ts';
 import type { Cell, CellKey, GridPoint } from '../../models/map.ts';
 import type { Floorplan } from './model.ts';
 import { cell, key, point, position, bounds } from '../../utils/grid.ts';
@@ -23,6 +24,17 @@ export function roomGroupContents(source: Floorplan, ids: string[], delta: Cell,
   /** 保存座標を変換する。@param value 元座標 @returns 変換座標 */
   function transformPoint(value: GridPoint): GridPoint { const at = transform(position(value, n)); return point(at.x, at.y, n); }
   moving.floors = Object.fromEntries(Object.entries(moving.floors).map(/** 床を変換する。@param entry セルと素材 @returns 変換床 */ ([value, material]) => [transformCells([value as CellKey])[0], material]));
+  for (const light of moving.lights ?? []) {
+    light.cell = transform(light.cell,1);
+    if (light.capCenter) light.capCenter = transform(light.capCenter);
+    if (mirror) {
+      const reflected = mirror.axis === 'x' ? {left:'right',right:'left',top:'top',bottom:'bottom'} as const : {left:'left',right:'right',top:'bottom',bottom:'top'} as const;
+      const insets = light.insets; light.insets = {};
+      light.edges = light.edges.map(/** 吸着面を反転する。@param edge 元の辺 @returns 配置先の辺 */ edge => {
+        const opposite = reflected[edge]; light.insets[opposite] = insets[edge]; return opposite;
+      });
+    }
+  }
   for (const wall of moving.walls) { wall.start = transformPoint(wall.start); wall.end = transformPoint(wall.end); }
   for (const fixture of moving.fixtures) { for (const end of ['start', 'end'] as const) { const at = position(fixture[end], n); fixture[end] = point(mirror?.axis === 'x' ? -at.x : at.x, mirror?.axis === 'y' ? -at.y : at.y, n); } }
   for (const object of moving.objects) {
@@ -38,8 +50,8 @@ export function roomGroupContents(source: Floorplan, ids: string[], delta: Cell,
   if (!copy && source.labels) contents.stationary.labels = source.labels.filter(/** 同伴しない名称を残す。@param label 名称 @returns 残すか */ label => !labelIds.has(label.id));
   return { ...contents, cells: transformCells(cells) };
 }
-/** 部屋群を一括配置し全体を検証する。@param source 元間取り @param ids 選択ID @param delta 移動量 @param mirror 反転軸 @param copy コピーか @param shared 外部共有壁を残すか @param merge 壁を統合するか @returns 配置結果と解除部屋名 */
-export function placeRoomGroup(source: Floorplan, ids: string[], delta: Cell, mirror: MirrorAxis | null, copy: boolean, shared: boolean, merge: boolean): { plan: Floorplan; released: string[] } {
+/** 部屋群を一括配置し全体を検証する。@param source 元間取り @param ids 選択ID @param delta 移動量 @param mirror 反転軸 @param copy コピーか @param shared 外部共有壁を残すか @param merge 壁を統合するか @param root 全階の参照元 @returns 配置結果と解除部屋名 */
+export function placeRoomGroup(source: Floorplan, ids: string[], delta: Cell, mirror: MirrorAxis | null, copy: boolean, shared: boolean, merge: boolean, root?: Floorplan): { plan: Floorplan; released: string[] } {
   const {stationary, moving, cells} = roomGroupContents(source, ids, delta, mirror, copy, shared);
   validateRoomPlacement(source, {cells, portions: []}, {x:0,y:0}, stationary, moving, merge);
   for (const label of moving.labels ?? []) { const at=position(label.label,source.division);if(at.x<0||at.y<0||at.x>=source.cols*source.division||at.y>=source.rows*source.division)throw new Error('名称の表示位置が描画領域外になります。'); }
@@ -50,5 +62,6 @@ export function placeRoomGroup(source: Floorplan, ids: string[], delta: Cell, mi
   const released: string[] = []; plan.rooms = [];
   for (const room of source.rooms) { if (!copy && ids.includes(room.id)) continue; if (roomMatches(source, room) && !roomMatches(plan, room)) released.push(room.name); else plan.rooms.push(structuredClone(room)); }
   for (const room of moving.rooms) { if (!roomMatches(plan, room)) throw new Error('移動先で部屋の閉塞範囲を維持できません。'); for (const other of plan.rooms) if (other.cells.some(/** 部屋重複を調べる。@param at セル @returns 重複か */ at => room.cells.includes(at))) throw new Error('移動先が登録済み部屋と重なります。'); plan.rooms.push(room); }
+  placeRoomLights(plan,moving.lights,root);
   return {plan,released};
 }

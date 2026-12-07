@@ -3,8 +3,9 @@ import type { Cell } from '../../models/map.ts';
 import type { Mount } from './model.ts';
 
 const paths = new Path2D();
-for (const path of new DOMParser().parseFromString(icon, 'image/svg+xml').querySelectorAll('path')) {
-  paths.addPath(new Path2D(path.getAttribute('d')!));
+// 同梱SVGのパスを画面と描画Workerの両方で使う。
+for (const [,d] of icon.matchAll(/<path\b[^>]*\sd="([^"]+)"/g)) {
+  paths.addPath(new Path2D(d));
 }
 const colors = { normal: '#ffda64', selected: '#42e7ff', valid: '#76eb9c', invalid: '#ff6671' };
 

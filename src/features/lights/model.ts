@@ -4,6 +4,7 @@ import { facilityCells } from '../map/document.ts';
 import { objectCells } from '../placed-assets/objects.ts';
 import { layoutLevelCells } from '../floorplan/connection-layout.ts';
 import { floorAt, floorConnections, floorNumber } from '../floorplan/floors.ts';
+import { enclosedByWalls, roomAt } from '../floorplan/rooms.ts';
 import type { Floorplan, PlanFixture, PlanWall } from '../floorplan/model.ts';
 import { hasTrackCell } from '../track/geometry.ts';
 
@@ -12,6 +13,10 @@ import { wallMetrics } from '../canvas/metrics.ts';
 
 export const surfaces = ['地面・床', '壁・塀', '天井'] as const;
 export const watts = [2, 5, 20, 60, 150, 400];
+/** LEDランプを基準にした明るさの目安を表示する。@param equivalentLedWatts 同程度の明るさを持つLEDランプの消費電力（W） @returns 明るさの表示名 */
+export function ledBrightnessLabel(equivalentLedWatts: number): string {
+  return `${equivalentLedWatts} WのLEDランプ相当`;
+}
 export type Surface = typeof surfaces[number];
 export interface Setting { name: string; surface: Surface; height?: number; watts: number }
 export interface Preset extends Setting { id: string }
@@ -48,14 +53,16 @@ export function candidate(view: MapDocument | Floorplan, at: Cell, root?: Floorp
   const above = building && level !== undefined ? floorAt(building,level+1) : undefined;
   const connections = building && level !== undefined ? floorConnections(building,level) : [];
   const material = plan?.floors[value];
-  const underRoof = !!plan && (basement || (!!material && material !== 'hole') || plan.rooms.some(
-    /** 部屋内か調べる。@param room 部屋 @returns 該当するか */ room => room.cells.includes(value)));
+  const underRoof = !!plan && (basement || (!!material && material !== 'hole') || !!roomAt(plan,cell) || enclosedByWalls(plan,cell));
   const indoor = !!plan && (plan.level !== '1階' || underRoof);
   const overhead = above?.floors[value];
   let ceilingIssue = '';
   if (!basement) {
-    if (!indoor || (!above && !underRoof)) ceilingIssue = '屋外には天井がありません。';
-    else if (above && (!overhead || overhead === 'hole')) ceilingIssue = '直上階の同じ位置に床材がないため、天井に設置できません。';
+    if (overhead === 'hole' || (above && !overhead && (roomAt(above,cell) || enclosedByWalls(above,cell)))) {
+      ceilingIssue = '直上階の同じ位置に床材がないため、天井に設置できません。';
+    } else if (!(overhead ? indoor : underRoof)) {
+      ceilingIssue = '屋外には天井がありません。';
+    }
   }
   const insets: FaceInsets = {};
   let capCenter: Cell | undefined;
@@ -142,4 +149,27 @@ export function placementIssue(setting: Setting, target: Candidate): string {
   if (setting.surface === '地面・床' && target.occupied) return '家具・景観の真上には地面設置できません。';
   if (target.indoor && (setting.height ?? 0) > 180) return '屋内の設置高は180 cmまでです。';
   return '';
+}
+
+/** 配置済みの壁灯を設置側から指す座標を返す。@param light 配置光源 @returns 辺を選べる分割セル座標 */
+export function lightPointer(light: Light): Cell {
+  const {cell,edges,capCenter} = light;
+  return {
+    x:edges.includes('left') ? cell.x+.1 : edges.includes('right') ? cell.x+.9 : capCenter?.x ?? cell.x+.5,
+    y:edges.includes('top') ? cell.y+.1 : edges.includes('bottom') ? cell.y+.9 : capCenter?.y ?? cell.y+.5
+  };
+}
+
+/** 確定前の部屋図面で同伴光源の取り付け条件を検証する。@param plan 配置先 @param moving 同伴光源 @param root 全階の参照元 @returns なし */
+export function placeRoomLights(plan: Floorplan, moving: Light[] | undefined, root: Floorplan = plan): void {
+  if (!moving?.length) return;
+  for (const light of moving) {
+    const target = candidate(plan,lightPointer(light),root), issue = placementIssue(light,target);
+    if (issue) throw new Error(issue);
+    if (light.surface === '壁・塀') {
+      for (const edge of light.edges) if (target.insets[edge] !== light.insets[edge]) throw new Error('配置先に壁灯の取付面がありません。');
+      if (light.capCenter && (!target.capCenter || target.capCenter.x !== light.capCenter.x || target.capCenter.y !== light.capCenter.y)) throw new Error('配置先の壁端に光源を取り付けられません。');
+    }
+  }
+  plan.lights = [...plan.lights ?? [],...moving];
 }

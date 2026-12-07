@@ -17,6 +17,7 @@ export function mapLinesOccupied(doc: MapDocument, axis: 'x' | 'y', start: numbe
   /** 選択範囲内のセルかを調べる。@param value セル @returns 範囲内か。 */
   function inside(value: CellKey): boolean { const index = Math.floor(cell(value)[axis] / n); return index >= start && index <= end; }
   for (const field of ['paint', 'tracks', 'stairs'] as const) for (const value of Object.keys(doc[field]) as CellKey[]) if (inside(value)) return true;
+  for (const light of doc.lights ?? []) if (inside(key(light.cell.x,light.cell.y))) return true;
   for (const facility of doc.facilities) if (facilityCells(facility, n).some(inside)) return true;
   for (const label of doc.labels) if (label.cells.some(inside)) return true;
   for (const marker of doc.directions) { const index = Math.floor(position(marker.position, n)[axis] / n); if (index >= start && index <= end) return true; }
@@ -36,6 +37,10 @@ export function deleteMapLines(doc: MapDocument, axis: 'x' | 'y', start: number,
     const { data, regionId } = next.workComments, pointAxis = axis === 'x' ? 'X' : 'Y';
     const comments = data.comments.filter(/** 確認済みの削除範囲以外を残す。@param item コメント @returns 残すか */ item => item.commentTarget !== 'region' || item.regionId !== regionId || item.position[pointAxis] < start || item.position[pointAxis] > end);
     if (comments.length < data.comments.length) { data.comments = comments; pruneUnusedScenarioItems(data); }
+  }
+  if (next.lights) {
+    next.lights = next.lights.filter(/** 削除範囲外の光源を残す。@param light 光源 @returns 残すか */ light => light.cell[axis] < low || light.cell[axis] >= high);
+    for (const light of next.lights) if (light.cell[axis] >= high) light.cell[axis] -= count*n;
   }
   shiftComments(next, undefined, axis, start, -count);
   /** 削除範囲の外のセルを移す。@param value 元セル @returns 移動後、範囲内ならnull。 */

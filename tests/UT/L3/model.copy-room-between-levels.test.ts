@@ -1,3 +1,4 @@
+import { enclosure } from '../../helpers/structure.ts';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {roomLevelCopyDocument} from '../../helpers/room-level-copy.ts';
@@ -30,3 +31,19 @@ test('部屋の階層コピーは階段で直接接続した隣の地上階の�
 test('複数部屋の同座標階層コピーは情報と元部屋と接続を保持して保存できる',upperCopy);
 test('上階から隣の下階への同座標コピーも可能',lowerCopy);
 test('コピー先の床・壁・階段・出口・梯子を壊さず拒否する',collisions);
+
+test('隣接階コピーで天井灯の直上階を検証し設置設定を複製する', /** コピー先の上階の床の有無で結果を比較する。@param なし @returns なし */ () => {
+  const root=roomLevelCopyDocument().facilities[0].floorplan!, ids=[root.rooms[0].id];
+  root.lights=[{id:crypto.randomUUID(),name:'天井灯',surface:'天井',watts:20,edges:[],insets:{},cell:{x:12,y:12}}];
+  const third = floorAt(root,3)!;
+  assert.equal(floorAt(copyRoomsToLevel(root,1,2,ids).root,2)!.lights!.length,1);
+  enclosure(third,'third-room',10,10,15,15);
+  const before = structuredClone(root);
+  assert.throws(/** 上階に床がない部屋へ移す。@param なし @returns 配置結果 */ () => copyRoomsToLevel(root,1,2,ids),/直上階/);
+  assert.deepEqual(root,before);
+  floorAt(root,3)!.floors['12,12']='wood';
+  const result=copyRoomsToLevel(root,1,2,ids), copied=floorAt(result.root,2)!.lights!;
+  assert.equal(copied.length,1);
+  assert.notEqual(copied[0].id,root.lights[0].id);
+  assert.deepEqual({...copied[0],id:root.lights[0].id},root.lights[0]);
+});
