@@ -431,6 +431,7 @@ async function nativePackageOpen(): Promise<void> {
     const page = await application.firstWindow(); await page.locator('#file').setInputFiles(path);
     /** 保存メニューが使えるようになってから一度だけ実行する。@param mode 保存方法 @returns 起動完了 */
     async function invokeSave(mode: 'save' | 'save-as'): Promise<void> {
+      await focusPage(application, page);
       await waitForNativeMenu(application, mode);
       await application.evaluate(invokeMenu, mode);
     }
