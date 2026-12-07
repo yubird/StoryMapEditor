@@ -101,6 +101,7 @@ export function parseMapModelValue(source: unknown, paletteMaximum: 20 | 40 = 20
   refreshDirectionWarnings(doc);
   validateTrackLines(doc);
   const stationIssue = stationOccupancyError(doc); if (stationIssue) throw new Error(stationIssue);
+  if (raw.lights !== undefined) doc.lights = structuredClone(raw.lights as MapDocument['lights']);
   return doc;
 }
 /** 編集対象の地域と全階が4分割か検証する。@param doc 読み込んだ文書 @returns なし */

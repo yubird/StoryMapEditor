@@ -149,10 +149,10 @@ export class FloorplanRoomEditing {
       {id:'merge',label:'設置先の壁にマージする',type:'switch',value:'false'},
     ],`${g.roomIds!.length}部屋を${mirror?'鏡面':''}${operation}します。敷地は変更しません。`,
     /** 隣室の解除を事前に知らせる。@param inputs 配置条件 @returns 警告 */
-    (inputs:Record<string,string>):string=>{const operation=g.chooseRoomOperation?inputs.operation:this.roomOperation,copy=operation==='コピー';const note=`共有壁は${shared}区間あります。敷地は移動・コピーしません。\n${g.roomIds!.length}部屋を${mirror?'鏡面':''}${operation}します。\n`;try{const candidate=placeRoomGroup(source,g.roomIds!,g.delta!,mirror,copy,inputs.copy==='true',inputs.merge==='true');return note+(candidate.released.length?`警告：「${candidate.released.join('」「')}」は境界が変わるため、部屋の設定が解除されます。`: '配置候補を確認して確定してください。');}catch(error){return note+(error as Error).message;}},'配置を確定');
+    (inputs:Record<string,string>):string=>{const operation=g.chooseRoomOperation?inputs.operation:this.roomOperation,copy=operation==='コピー';const note=`共有壁は${shared}区間あります。敷地は移動・コピーしません。\n${g.roomIds!.length}部屋を${mirror?'鏡面':''}${operation}します。\n`;try{const candidate=placeRoomGroup(source,g.roomIds!,g.delta!,mirror,copy,inputs.copy==='true',inputs.merge==='true',this.editor.facility()?.floorplan);return note+(candidate.released.length?`警告：「${candidate.released.join('」「')}」は境界が変わるため、部屋の設定が解除されます。`: '配置候補を確認して確定してください。');}catch(error){return note+(error as Error).message;}},'配置を確定');
     if(!values)return;
     if(g.chooseRoomOperation){operation=values.operation as '移動'|'コピー';copy=operation==='コピー';}
-    const candidate=placeRoomGroup(source,g.roomIds!,g.delta!,mirror,copy,values.copy==='true',values.merge==='true');
+    const candidate=placeRoomGroup(source,g.roomIds!,g.delta!,mirror,copy,values.copy==='true',values.merge==='true',this.editor.facility()?.floorplan);
     const root=structuredClone(this.editor.facility()!.floorplan!);this.editor.setFloor(root,candidate.plan);validateLevels(root);this.editor.replacePlan(candidate.plan);this.editor.selection=null;this.roomAxis=null;this.choosingRoomAxis=false;this.host.commit(g.before);
     this.host.notify(candidate.released.length?`配置しました。「${candidate.released.join('」「')}」の部屋設定を解除しました。`:`${g.roomIds!.length}部屋を${mirror?'鏡面':''}${operation}しました。`,!!candidate.released.length);
   }

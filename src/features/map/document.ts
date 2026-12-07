@@ -55,6 +55,7 @@ function shiftPoint(p: GridPoint, axis: 'x' | 'y', threshold: number, delta: num
 }
 /** 行列変更に合わせて占有範囲と表示位置を更新する。@param doc マップ @param axis 対象軸 @param threshold 開始基準位置 @param delta 基準セル移動量 @returns なし */
 function shiftDocument(doc: MapDocument, axis: 'x' | 'y', threshold: number, delta: number): void {
+  for (const light of doc.lights ?? []) if (light.cell[axis] >= threshold * doc.division) light.cell[axis] += delta * doc.division;
   shiftComments(doc, undefined, axis, threshold, delta);
   const next: MapDocument['paint'] = {};
   for (const [value, paint] of Object.entries(doc.paint)) {
@@ -91,6 +92,7 @@ export function deleteLine(doc: MapDocument, axis: 'x' | 'y', index: number): vo
   if (doc.tunnels?.some(/** 隧道が対象にかかるか調べる。@param tunnel 隧道 @returns かかるか */ tunnel => tunnelIntersectsRange(tunnel, axis, index * n, (index + 1) * n))) throw new Error('隧道があるため削除できません。');
   if (trackOccupiesAxis(doc, axis, index)) throw new Error('軌道があるため削除できません。');
   const occupied = [...Object.keys(doc.paint), ...Object.keys(doc.tracks), ...Object.keys(doc.stairs)] as CellKey[];
+  for (const light of doc.lights ?? []) occupied.push(key(light.cell.x,light.cell.y));
   for (const facility of doc.facilities) occupied.push(...facilityCells(facility, n));
   for (const label of doc.labels) occupied.push(...label.cells);
   for (const marker of doc.directions) { const at = position(marker.position, n); occupied.push(key(Math.floor(at.x), Math.floor(at.y))); }

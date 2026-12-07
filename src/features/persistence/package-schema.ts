@@ -1,3 +1,5 @@
+import { readLights, saveLight } from '../lights/persistence.ts';
+import type { Light } from '../lights/model.ts';
 import { PACKAGE_FORMAT, requirePackageFormat } from './package-format.ts';
 
 /** パッケージ内の JSON ファイル群。間取りファイル名には生成した UUID を使用する。 */
@@ -27,6 +29,7 @@ export function packFloor(plan: Record<string, unknown>): Record<string, unknown
   const result: Record<string, unknown> = { ...data, trackLines: plan.trackLines ?? [], floorId: floorId(plan.level) };
   if (!Array.isArray(plan.objects)) throw new Error('間取りの設置物が不正です。');
   result.objects = plan.objects.map(packObject);
+  if (Array.isArray(plan.lights)) result.lights = (plan.lights as Light[]).map(/** 配置光源を保存する。@param light 光源 @returns 保存値 */ light => saveLight(light,Number(plan.division)));
   if (plan.basement !== undefined) result.basement = packFloor(object(plan.basement));
   if (plan.upperFloors !== undefined) {
     if (!Array.isArray(plan.upperFloors)) throw new Error('上層階が不正です。');
@@ -52,7 +55,7 @@ function packObject(value: unknown): Record<string, unknown> {
 
 /** 編集モデルの保存用 JSON を地域・パレット・間取りのファイルへ分割する。@param raw 正規化済み文書 @param savedTimestamp 保存日時 @param existingIds 施設 ID ごとの既存間取り ID @returns パッケージ内ファイル */
 export function splitPackage(raw: Record<string, unknown>, savedTimestamp: string, existingIds: ReadonlyMap<string, string> = new Map()): PackageDocuments {
-  const { palettes, name, cols, rows, cellMeters, division, north, viewport, paint, stairs, tracks, trackLines, facilities, labels, directions, objectNames, tunnels, ...extra } = raw;
+  const { palettes, name, cols, rows, cellMeters, division, north, viewport, paint, stairs, tracks, trackLines, facilities, labels, directions, objectNames, tunnels, lights, ...extra } = raw;
   if (Object.keys(extra).length || !Array.isArray(facilities)) throw new Error('保存用の文書形式が不正です。');
   const files: PackageDocuments = {}, entries: string[] = [], regionFacilities: Record<string, unknown>[] = [], furnitureNames: Record<string, string[]> = {};
   for (const value of facilities) {
@@ -68,7 +71,7 @@ export function splitPackage(raw: Record<string, unknown>, savedTimestamp: strin
     if (floorplan !== undefined) files[path] = { id, facilityId: facility.id, floorplan: packFloor(object(floorplan)) };
   }
   files['manifest.json'] = { fileInfo: { format: { ...PACKAGE_FORMAT }, savedTimestamp }, region: 'region.json', palettes: 'palettes.json', floorplans: entries, furnitureNames };
-  files['region.json'] = { mapInfo: { name, cols, rows, cellMeters, division, north }, ...(viewport === undefined ? {} : { viewport }), objectNames, drawingData: { paint, stairs, trackLines: trackLines ?? [], facilities: regionFacilities, labels, directions, ...(tunnels === undefined ? {} : { tunnels }) } };
+  files['region.json'] = { mapInfo: { name, cols, rows, cellMeters, division, north }, ...(viewport === undefined ? {} : { viewport }), objectNames, drawingData: { ...(Array.isArray(lights) && lights.length ? { lights:(lights as Light[]).map(/** 配置光源を保存する。@param light 光源 @returns 保存値 */ light => saveLight(light,Number(division))) } : {}), paint, stairs, trackLines: trackLines ?? [], facilities: regionFacilities, labels, directions, ...(tunnels === undefined ? {} : { tunnels }) } };
   files['palettes.json'] = palettes;
   return files;
 }
@@ -84,6 +87,7 @@ export function unpackFloor(value: unknown): Record<string, unknown> {
   const plan = object(value), { floorId: savedFloorId, ...result } = plan;
   if ('tracks' in plan) throw new Error('旧方式の軌道データには対応していません。');
   result.tracks = {};
+  if (plan.lights !== undefined) result.lights = readLights(plan.lights,plan);
   if (savedFloorId !== floorId(plan.level)) throw new Error('間取りの階 ID が一致しません。');
   if (!Array.isArray(plan.objects)) throw new Error('間取りの設置物が不正です。');
   result.objects = plan.objects.map(unpackObject);
@@ -123,5 +127,5 @@ export function joinPackage(files: PackageDocuments): Record<string, unknown> {
   if (plans.size || Object.keys(files).some(unknownPath)) throw new Error('参照されないファイルがあります。');
   /** 定義外のパスを拒否する。@param path パッケージ内パス @returns 未知のパスか */
   function unknownPath(path: string): boolean { return !['manifest.json', 'region.json', 'palettes.json'].includes(path) && !paths.has(path); }
-  return { ...map, ...(region.viewport === undefined ? {} : { viewport: region.viewport }), palettes: files['palettes.json'], objectNames: region.objectNames, ...drawing, tracks: {}, facilities };
+  return { ...map, ...(region.viewport === undefined ? {} : { viewport: region.viewport }), palettes: files['palettes.json'], objectNames: region.objectNames, ...drawing, ...(drawing.lights === undefined ? {} : {lights:readLights(drawing.lights,map)}), tracks: {}, facilities };
 }

@@ -1,3 +1,4 @@
+import { readLights } from '../lights/persistence.ts';
 import type { Facility, MapDocument } from '../../models/map.ts';
 import type { Floorplan } from '../floorplan/model.ts';
 import { allFloors } from '../floorplan/floors.ts';
@@ -56,7 +57,7 @@ function object(value: unknown): Record<string, unknown> {
 export function packageMapDocument(store: PackageStore, paletteMaximum: 20 | 40 = 20): MapDocument {
   const region = object(store.region), info = object(region.mapInfo), drawing = object(region.drawingData);
   const doc = parseMapModelValue({
-    ...info, ...drawing,
+    ...info, ...drawing, ...(drawing.lights === undefined ? {} : {lights:readLights(drawing.lights,info)}),
     facilities: cloneForPalette(drawing.facilities), labels: cloneForPalette(drawing.labels),
     palettes: store.palettes, objectNames: region.objectNames, viewport: region.viewport,
   }, paletteMaximum);

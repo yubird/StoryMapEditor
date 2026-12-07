@@ -495,6 +495,17 @@ wa-button.palette-row::part(label) { display: grid; grid-template-columns: 20px 
   pointer-events:none;
 }
 
+#app-settings > wa-switch { display: block; width: fit-content; }
+#app-settings > wa-switch ~ wa-switch { margin-top: 12px; }
 #app-settings .mcp-port { margin-top: 16px; }
 #app-settings .mcp-port > wa-number-input { flex: 1; min-width: 0; }
 #app-settings > wa-input { display: block; margin: 16px 0 10px; }
+
+.light-preset-fields { display: grid; gap: 12px; margin-block: 16px; }
+.light-preset-fields > label { display: grid; gap: 4px; }
+#map-canvas.light-cursor { cursor: url("./tabler/brightness-up.svg") 12 12, crosshair; }
+
+.light-preset-picker { width: min(620px, 90vw); }
+.light-preset-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: center; gap: 12px; padding: 3px; }
+.light-preset-row span { font-size: .875em; }
+.light-preset-row:has(wa-button[disabled]) span { color: var(--wa-color-text-quiet); }

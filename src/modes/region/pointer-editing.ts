@@ -28,6 +28,7 @@ import type { RegionSelection } from './editor.ts';
 type Gesture = { placement?: PlacementCheck; mode: 'paint' | 'range' | 'stairs-range' | 'move' | 'resize' | 'label' | 'name-move' | 'name-resize' | 'entrance' | 'direction'; start: Cell; last: Cell; before: MapDocument; target?: string; entranceIndex?: number; initial?: Facility | NameRange; invalid?: string; fine: boolean; erase: boolean };
 
 interface RegionPointerHost {
+  terrainStairIssue(view: MapDocument, cells: CellKey[]): string;
   doc: MapDocument;
   selection: RegionSelection;
   tool: Tool;
@@ -231,7 +232,11 @@ export class RegionPointerEditing {
   /** 地域の操作を確定する。@param event ポインタ @returns なし */
   up(event: PointerEvent): void {
     if (!this.gesture) return; const g = this.gesture;
-    if (g.mode === 'stairs-range') for (const value of rectangle(g.start, this.host.clamp(this.host.at(event)))) paintStairs(this.host.doc, value, element<HTMLSelectElement>('#stairs-direction').value === 'vertical' ? 'vertical' : 'horizontal');
+    if (g.mode === 'stairs-range') {
+      const cells = rectangle(g.start, this.host.clamp(this.host.at(event)));
+      g.invalid = this.host.terrainStairIssue(this.host.doc,cells) || undefined;
+      if (!g.invalid) for (const value of cells) paintStairs(this.host.doc, value, element<HTMLSelectElement>('#stairs-direction').value === 'vertical' ? 'vertical' : 'horizontal');
+    }
     if (g.mode === 'range') updateNameRangeCells(this.host.nameCells, rectangle(g.start, this.host.clamp(this.host.at(event))), g.erase);
     this.gesture = null; if (this.host.canvas.hasPointerCapture(event.pointerId)) this.host.canvas.releasePointerCapture(event.pointerId);
     // 通常の塗りは施設や軌道の配置に触れない。軌道を消した場合は残った線分も検証する。

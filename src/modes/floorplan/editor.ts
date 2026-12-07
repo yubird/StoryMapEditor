@@ -67,6 +67,9 @@ import { addPlanEdge, createFloorplan, deletePlanLines, fixtureOffsets, makeFixt
 import { type FloorMaterial, type Floorplan, type PlanFixture, type PlanRoom, type PlanWall } from '../../features/floorplan/model.ts';
 
 interface Host {
+  fixtureBlocked(fixture: PlanFixture, wall: PlanWall, division: number): boolean;
+  terrainStairIssue(view: Floorplan, cells: CellKey[]): string;
+  lightConnectionIssue(root: Floorplan, connection: LevelConnection): string;
   document(): MapDocument;
   replace(doc: MapDocument): void;
   commit(before: MapDocument, brush?: boolean): void;
@@ -293,7 +296,7 @@ export class FloorplanEditor {
     if (!hasFloor && (this.tool === 'level-stairs' || this.tool === 'ladder')) { this.tool = 'select'; this.connectionPreview = null; }
     renderFloorplanInspector({
       plan, root: this.facility()!.floorplan!, tool: this.tool, selection: this.selection, nameCells: this.nameCells,
-      connectionPreview: this.connectionPreview, connectionTravel: this.connectionTravel, ladderWidth: this.ladderWidth, stairWidth: this.stairWidth,
+      lightConnectionIssue: this.lightConnectionIssue.bind(this), connectionPreview: this.connectionPreview, connectionTravel: this.connectionTravel, ladderWidth: this.ladderWidth, stairWidth: this.stairWidth,
       buildingReview: this.structure.buildingReview, structureSelection: this.structure.structureSelection, structureOperation: this.structure.structureOperation,
       choosingRoomAxis: this.rooms.choosingRoomAxis, roomRegionPreview: this.rooms.roomRegionPreview, roomDraftId: this.rooms.roomDraftId,
       editingFloor: this.editingFloor,
@@ -407,6 +410,9 @@ export class FloorplanEditor {
   isLowerSide(connection: LevelConnection): boolean { return floorNumber(this.plan()!) === Math.min(...connectionLevels(connection)); }
   /** 編集中の階の接続一覧を返す。@param なし @returns 接続一覧 */
   connections(): LevelConnection[] { return floorConnections(this.facility()!.floorplan!, floorNumber(this.plan()!)); }
+  /** 接続候補と既設光源の重なりを確認する。@param connection 接続候補 @returns 拒否理由 */
+  lightConnectionIssue(connection: LevelConnection): string { return this.host.lightConnectionIssue(this.facility()!.floorplan!,connection); }
+
   /** 表示範囲内のセルへ丸める。@param at 小数座標 @returns セル */
   private clampCell(at: Cell): Cell { const plan = this.plan()!; return { x: Math.max(0, Math.min(plan.cols * plan.division - 1, Math.floor(at.x))), y: Math.max(0, Math.min(plan.rows * plan.division - 1, Math.floor(at.y))) }; }
   /** 名称範囲を登録・更新し、必要なら地形を変換する。@param convertTerrain 地形選択を変換するか @returns 完了 */
@@ -464,6 +470,7 @@ export class FloorplanEditor {
     if (action?.startsWith('plan-direction-') && this.connectionPreview) { this.connectionPreview.direction = action.slice(15) as Edge;  this.host.refresh(); return; }
     if (action === 'plan-connection-cancel') { this.connectionPreview = null; this.host.refresh(); return; }
     if (action === 'plan-connection-confirm' && this.connectionPreview) {
+      const issue = this.lightConnectionIssue(this.connectionPreview); if (issue) {this.host.notify(issue,true);return;}
       const before = editSnapshot(this.host.document(), this.activeId!); installConnection(this.facility()!.floorplan!, this.connectionPreview); this.connectionPreview = null; this.selection = null; this.host.commit(before); return;
     }
     if (object && 'color' in object) {
@@ -578,6 +585,7 @@ export class FloorplanEditor {
     const plan = this.plan()!;
     if (!Number.isInteger(offset) || !Number.isInteger(width) || offset < 0 || width < 1 || offset + width > wallLength(wall, plan.division)) throw new Error('建具の位置・幅が親の範囲またはサブガイドの刻みに適合しません。');
     const candidate = makeFixture(wall, plan.division, 'door', offset, width), origin = position(wall.start, plan.division), a = position(candidate.start, plan.division), b = position(candidate.end, plan.division);
+    if (this.host.fixtureBlocked(candidate,wall,plan.division)) throw new Error('壁面光源に重なる位置には建具を配置できません。');
     if (!lineInsideSite({ ...wall, start: point(origin.x + a.x, origin.y + a.y, plan.division), end: point(origin.x + b.x, origin.y + b.y, plan.division) }, plan.division, new Set(plan.site))) throw new Error('敷地外には建具を配置できません。先に敷地を広げてください。');
     for (const pillar of plan.pillars ?? []) if (pillarOverlapsFixtures({ ...plan, fixtures: [candidate] }, pillar)) throw new Error('柱には戸・窓を設置できません。');
     for (const fixture of plan.fixtures) if (fixture.parentId === wall.id && fixture.id !== exclude) { const other = fixtureOffsets(fixture, plan.division); if (offset < other.end && offset + width > other.start) throw new Error('他の建具と重なるため配置できません。'); }
@@ -1023,7 +1031,7 @@ export class FloorplanEditor {
       const snap = plan.division;
       g.connection!.origin = { x: original.origin.x + Math.round((at.x - g.start.x) / plan.division * snap) / snap, y: original.origin.y + Math.round((at.y - g.start.y) / plan.division * snap) / snap };
       if(original.kind==='ladder'){const d=layoutVector(original);if(d.x)g.connection!.origin.x=original.origin.x;else g.connection!.origin.y=original.origin.y;}
-      try { moveConnection(root, original.id, g.connection!.origin); g.notice = undefined; } catch (error) { g.notice = (error as Error).message; }
+      try { const issue=this.lightConnectionIssue(g.connection!); if(issue)throw new Error(issue); moveConnection(root, original.id, g.connection!.origin); g.notice = undefined; } catch (error) { g.notice = (error as Error).message; }
     }
     else if (g.mode === 'entrance') { movePlanEntrance(plan, g.entranceId!, { x: at.x / plan.division, y: at.y / plan.division }); }
     else if (g.pillar) { this.movePillar(at, g); }
@@ -1093,7 +1101,11 @@ export class FloorplanEditor {
     if (g.mode === 'move' && !g.delta!.x && !g.delta!.y) { if (g.notice) this.host.notify(g.notice, true); this.host.refresh(); return; }
     if (g.object && g.notice) { this.host.replace(g.before); this.host.refresh(); this.host.notify(g.notice, true); return; }
     if (g.mode === 'name-move' && g.notice) { this.host.replace(g.before); this.host.refresh(); throw new Error(g.notice); }
-    if (g.mode === 'stairs-range') { plan.stairs ??= {}; for (const at of rectangle(g.start, this.clampCell(this.at(event)))) paintStairs({ paint: plan.paint, stairs: plan.stairs }, at, element<HTMLSelectElement>('#stairs-direction').value === 'vertical' ? 'vertical' : 'horizontal'); this.host.commit(g.before); return; }
+    if (g.mode === 'stairs-range') {
+      const cells = rectangle(g.start, this.clampCell(this.at(event)));
+      const issue = this.host.terrainStairIssue(plan,cells);
+      if (issue) { this.host.refresh(); this.host.notify(issue,true); return; }
+      plan.stairs ??= {}; for (const at of cells) paintStairs({ paint: plan.paint, stairs: plan.stairs }, at, element<HTMLSelectElement>('#stairs-direction').value === 'vertical' ? 'vertical' : 'horizontal'); this.host.commit(g.before); return; }
     if (g.mode === 'name-range') updateNameRangeCells(this.nameCells, rectangle(g.start, this.clampCell(this.at(event))), !!g.erase);
     if (g.mode === 'name-range' || g.mode === 'paint' && this.tool === 'name-brush') {
       this.host.refresh(); return;
@@ -1103,6 +1115,7 @@ export class FloorplanEditor {
       try {
         let original: LevelConnection | undefined; for (const item of root.connections ?? []) if (item.id === connection.id) original = item;
         if (original?.origin.x === connection.origin.x && original.origin.y === connection.origin.y) { this.host.refresh(); return; }
+        const issue=this.lightConnectionIssue(connection); if(issue)throw new Error(issue);
         this.facility()!.floorplan = moveConnection(root, connection.id, connection.origin); this.host.commit(g.before);
       } catch (error) { this.host.refresh(); this.host.notify((error as Error).message, true); }
       return;
@@ -1161,6 +1174,10 @@ export class FloorplanEditor {
     let affectedRooms:ReadonlySet<string>|undefined;
     try {
       syncWallLadders(root,previousRoot);
+      if (g.wall) for (const connection of root.connections ?? []) {
+        const issue = this.lightConnectionIssue(connection);
+        if (issue) throw new Error(issue);
+      }
       if(this.tool==='erase'){const kept=new Set<string>();for(const connection of root.connections??[])kept.add(connection.id);for(const connection of previousRoot.connections??[])if(!kept.has(connection.id))throw new Error('階段・梯子は消しゴムでは削除できません。選択して削除してください。');}
       if (!await this.confirmLastConnectionRemoval(g.before)) return;root=this.facility()!.floorplan!;
       if((g.wall||g.object)&&floorAt(root,floorNumber(plan))) {

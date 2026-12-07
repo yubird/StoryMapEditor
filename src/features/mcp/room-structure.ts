@@ -1,12 +1,41 @@
 import type { Cell } from '../../models/map.ts';
 import { key, position } from '../../utils/grid.ts';
-import { MATERIALS } from '../fixture-presets/model.ts';
+import type { Light } from '../lights/model.ts';
+import { FIXTURE_CEILING_HEIGHT_CM, MATERIALS } from '../fixture-presets/model.ts';
 import { fixtureOffsets, wallLength } from '../floorplan/document.ts';
-import type { PlanFixture } from '../floorplan/model.ts';
+import { shapeMembership } from '../canvas/shape-index.ts';
+import type { Floorplan, PlanWall, PlanFixture } from '../floorplan/model.ts';
 import { bearing } from './bearing.ts';
 import type { Place, PlaceData } from './places.ts';
 
 export const FIXTURE_REFERENCE_NOTE = '素材は上段から順に記載。光透過率・風透過率は0〜1（1は100%）、光拡散はnone・low・highで表したアプリの参考値です。室内の照度・室温・風量は算出していません。本体と雨戸の開閉状態は保存値で、現在のアプリでは操作できません。';
+
+/** MCP照会用に設置時の数値と位置を返す。@param light 配置光源 @param division 分割数 @returns 照会データ */
+export function describeLight(light: Light, division: number) {
+  return {id:light.id,presetName:light.name,surface:light.surface,position:{x:light.cell.x/division,y:light.cell.y/division},
+    equivalentLedWatts:light.watts,heightCm:light.surface === '天井' ? FIXTURE_CEILING_HEIGHT_CM : light.height,
+    ...(light.surface === '天井' ? {heightIsReference:true} : {})};
+}
+
+/** 光源を床材と登録部屋に対応付ける。@param light 配置光源 @param division 分割数 @param plan 所属階 @returns 設置設定と同じセルの所属情報 */
+export function lightLocation(light: Light, division: number, plan?: Floorplan) {
+  const value = key(light.cell.x,light.cell.y);
+  const room = plan?.rooms.find(/** 設置側のセルが属する部屋を探す。@param item 部屋 @returns 範囲に含むか */ item => shapeMembership(item.cells).has(value));
+  return {...describeLight(light,division), ...(plan && {
+    registeredRoom:room ? {id:room.id,name:room.name} : null, floorMaterial:plan.floors[value] ?? null
+  })};
+}
+
+/** 親壁からの相対位置を図面上の基準セル座標へ変換する。@param fixture 建具 @param wall 親壁 @param division 分割数 @returns 始点と終点 */
+export function fixtureSpan(fixture:PlanFixture, wall:PlanWall, division:number) {
+  const origin = position(wall.start,division);
+  /** 建具上の一点を図面へ移す。@param point 親壁からの相対位置 @returns 図面座標 */
+  function absolute(point:PlanFixture['start']):Cell {
+    const offset = position(point,division);
+    return {x:(origin.x+offset.x)/division,y:(origin.y+offset.y)/division};
+  }
+  return {start:absolute(fixture.start),end:absolute(fixture.end)};
+}
 
 interface Portion {wallId:string; kind:string; start:Cell; end:Cell; direction:string; sharedWith:string|null; lengthMeters:number}
 /** 建具に保存されている素材構成と実際の設置区間を返す。@param fixture 建具 @param start 両端の始点 @param end 終点 @param directions 部屋から見た方角 @returns 建具の明細 */
@@ -29,7 +58,9 @@ export function roomStructure(subject:Place,data:PlaceData) {
   const n=data.division, roomsByCell=new Map<string,Place>(), own=new Set(subject.cells);
   for (const room of data.places) if (room.kind==='room' && room.id!==subject.id) for (const value of room.cells ?? []) roomsByCell.set(value,room);
   const walls:Portion[]=[], fixtures:ReturnType<typeof describeFixture>[]=[], adjacent=new Map<string,{id:string;name:string}>();
-  const counts={walls:0,fences:0,doors:0,windows:0};
+  const lights = [];
+  for (const light of data.lights ?? []) if (own.has(key(light.cell.x,light.cell.y))) lights.push(describeLight(light,n));
+  const counts={walls:0,fences:0,doors:0,windows:0,lights:lights.length};
   const byWall=new Map<string,PlanFixture[]>();
   for (const fixture of data.fixtures) {
     const list=byWall.get(fixture.parentId) ?? []; list.push(fixture); byWall.set(fixture.parentId,list);
@@ -63,5 +94,5 @@ export function roomStructure(subject:Place,data:PlaceData) {
       fixtures.push(describeFixture(fixture,at(range.start),at(range.end),[...directions]));
     }
   }
-  return {counts,walls,fixtures,adjacentRooms:[...adjacent.values()]};
+  return {counts,walls,fixtures,lights,adjacentRooms:[...adjacent.values()]};
 }

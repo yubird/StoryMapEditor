@@ -1,6 +1,7 @@
 import { app, clipboard, ipcMain, safeStorage, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
-import { randomBytes, randomUUID } from 'node:crypto';
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { updateAppSettings } from './app-settings.js';
+import { randomBytes } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { mkdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { homedir } from 'node:os';
@@ -55,7 +56,8 @@ export function installMcpSettings(ownership:Ownership, getEditor: () => Browser
         settings = JSON.parse(contents);
         if (!settings || typeof settings !== 'object' || Array.isArray(settings)) throw new Error();
         if (validMcpPort(settings.mcpPort)) port = settings.mcpPort;
-      } else token = process.env.STORYMAP_MCP_TOKEN;
+      }
+      if (contents === undefined || Object.keys(settings).length === 1 && 'alwaysShowLights' in settings) token = process.env.STORYMAP_MCP_TOKEN;
     } catch { issue = '設定ファイルを読み込めません。'; readFailed = true; return; }
     if (settings.mcpEnabled === true) {
       try {
@@ -101,15 +103,7 @@ export function installMcpSettings(ownership:Ownership, getEditor: () => Browser
   }
   /** オン・オフと暗号文、選択ポートを同じファイルに保存する。@param encrypted 有効時の暗号文 @param selected 保存するポート @returns 完了 */
   async function persist(encrypted?: string, selected = port): Promise<void> {
-    const next: Record<string, unknown> = {...settings, mcpEnabled:Boolean(encrypted), mcpTokenEncrypted:encrypted, mcpPort:selected};
-    delete next.mcpToken;
-    await mkdir(directory, {recursive:true, mode:0o700});
-    const temporary = join(directory, '.settings-' + randomUUID());
-    try {
-      await writeFile(temporary, JSON.stringify(next, null, 2) + '\n', {mode:0o600, flag:'wx'});
-      await rename(temporary, path);
-    } finally { await rm(temporary, {force:true}); }
-    settings = next;
+    settings = updateAppSettings(directory,{mcpEnabled:Boolean(encrypted), mcpTokenEncrypted:encrypted, mcpPort:selected, mcpToken:undefined});
     port = selected;
   }
   /** 有効化・停止とポート変更を行う。@param action 設定操作 @param selected 入力されたポート @returns 完了 */

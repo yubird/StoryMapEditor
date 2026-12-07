@@ -1,11 +1,12 @@
+import { pointVerticalContext } from './vertical-context.ts';
 import { PAINTS, STATION_COLOR, TRACK_COLOR, type Bounds, type Cell, type CellKey, type GridPoint } from '../../models/map.ts';
-import { bounds, cell, position } from '../../utils/grid.ts';
+import { bounds, cell, key, position } from '../../utils/grid.ts';
 import { CANVAS_METRICS } from '../canvas/metrics.ts';
 import { labelLines } from '../canvas/render.ts';
 import { drawingContext } from '../canvas/surface.ts';
 import { FLOOR_MATERIALS } from '../floorplan/model.ts';
 import { trackInCell, trackPath } from '../track/geometry.ts';
-import { describeFixture, FIXTURE_REFERENCE_NOTE } from './room-structure.ts';
+import { describeFixture, fixtureSpan, lightLocation, FIXTURE_REFERENCE_NOTE } from './room-structure.ts';
 import { geometry, intersects } from './place-geometry.ts';
 import type { Place } from './places.ts';
 import type { LegendArgs } from './render-cache.ts';
@@ -16,7 +17,7 @@ function overlaps(a:Bounds,b:Bounds):boolean {
   return a.x<b.x+b.width && a.y<b.y+b.height && a.x+a.width>b.x && a.y+a.height>b.y;
 }
 /** 画像上の座標を元の図面に戻し、該当する登録データを読む。@param job 描画時点の図面 @param args 画像上の条件 @returns 色・位置・名称・建具の設定 */
-export function mapLegend({frame,data}:RenderJob,args:LegendArgs) {
+export function mapLegend({frame,data,includeLights}:RenderJob,args:LegendArgs) {
   if ([args.point,args.area,args.id].filter(/** 指定済みの条件を数える。@param v 条件 @returns 指定済みか */ v=>v!==undefined).length>1) throw new Error('一点・矩形・対象IDは個別に指定してください。');
   const pixels=args.point ? {...args.point,width:1,height:1} : args.area ?? {x:0,y:0,width:frame.width,height:frame.height};
   if (pixels.x<0 || pixels.y<0 || pixels.x+pixels.width>frame.width || pixels.y+pixels.height>frame.height) throw new Error('指定位置が画像の外にあります。');
@@ -90,7 +91,29 @@ export function mapLegend({frame,data}:RenderJob,args:LegendArgs) {
       if (intersects({...item,kind:'landmark',point},1,area)) add({kind:'landmark',id:item.id,name:item.name,point,palette:entry,color:entry?.color});
     }
   }
+  if (data.mode!=='world') {
+    const surface=data.mode==='floorplan' ? data.plan : data.drawing;
+    for (const light of surface.lights ?? []) {
+      const bounds={x:light.cell.x/n,y:light.cell.y/n,width:1/n,height:1/n};
+      if (!overlaps(area,bounds)) continue;
+      const center={x:bounds.x+.5/n,y:bounds.y+.5/n};
+      add({kind:'light',...lightLocation(light,n,data.mode==='floorplan'?data.plan:undefined),bounds,center,
+        centerPixel:pixel(center),markerVisible:!!includeLights});
+    }
+  }
+  let pointContext;
   if (data.mode==='floorplan') {
+    for (const building of data.registration.buildings) {
+      const place={...building,kind:'building'};
+      if (intersects(place,n,area)) add({kind:'building',id:building.id,name:building.name,needsReview:building.needsReview,...geometry(place,n)});
+    }
+    if (args.point) {
+      const at=key(Math.floor(area.x*n),Math.floor(area.y*n));
+      const building=data.registration.buildings.find(/** 登録セルとの一致を調べる。@param item 建物 @returns 含むか */ item=>item.cells.includes(at));
+      const room=data.plan.rooms.find(/** 登録部屋を特定する。@param item 部屋 @returns 含むか */ item=>item.cells.includes(at));
+      pointContext={verticalContext:pointVerticalContext(data.levels,cell(at)),inSite:data.registration.site.includes(at),building:building ? {id:building.id,name:building.name,needsReview:building.needsReview} : null,
+        room:room ? {id:room.id,name:room.name} : null,floorMaterial:data.plan.floors[at] ?? null};
+    }
     for (const item of data.plan.rooms) shape({...item,kind:'room'});
     for (const item of data.plan.objects) shape(item,item.color,item.paletteId);
     const walls=new Map(data.plan.walls.map(/** 親壁を索引化する。@param wall 壁 @returns IDと壁 */ wall=>[wall.id,wall]));
@@ -102,11 +125,10 @@ export function mapLegend({frame,data}:RenderJob,args:LegendArgs) {
     for (const fixture of data.plan.fixtures) {
       const wall=walls.get(fixture.parentId);
       if (!wall) continue;
-      const origin=at(wall.start),a=at(fixture.start),b=at(fixture.end);
-      const start={x:origin.x+a.x,y:origin.y+a.y},end={x:origin.x+b.x,y:origin.y+b.y};
+      const {start,end}=fixtureSpan(fixture,wall,n);
       if (line(start,end,half)) add({...describeFixture(fixture,start,end,[]),color:fixture.kind==='window'?'#b5e2f2':'#fff1d6',startPixel:pixel(start),endPixel:pixel(end)});
     }
   }
   const hasFixtures = results.some(/** このページに建具の明細があるか調べる。@param entry 凡例の項目 @returns 戸または窓なら真 */ entry => entry.kind === 'door' || entry.kind === 'window');
-  return {fixtureReferenceNote:hasFixtures ? FIXTURE_REFERENCE_NOTE : undefined,coordinateUnit:'baseCell',pixelOrigin:'topLeft',area,groups:[...groups.values()],entries:results,total,nextOffset:offset+limit<total?offset+limit:null};
+  return {pointContext,fixtureReferenceNote:hasFixtures ? FIXTURE_REFERENCE_NOTE : undefined,coordinateUnit:'baseCell',pixelOrigin:'topLeft',area,groups:[...groups.values()],entries:results,total,nextOffset:offset+limit<total?offset+limit:null};
 }

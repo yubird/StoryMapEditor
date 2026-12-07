@@ -1,4 +1,4 @@
-# 家具・景観と間取りの駅
+# 家具・景観・駅と光源
 
 ## 設置・移動
 
@@ -32,10 +32,34 @@
 
 主な実装：`src/features/placed-assets/paste-preview.ts`、`name-history.ts`、`src/modes/floorplan/editor.ts`、`src/features/persistence/serialization.ts`。
 
+## 光源
+
+地域・間取りの「設置物」から「光源」を選ぶと、家具・景観を薄く表示し、カーソルに `brightness-up` と1分割セルの候補を示す。位置をクリックして設置面・高さ・明るさを記したプリセット一覧を開き、適合する行を選んで設置する。使用できない行には理由を示す。水域・施設・駅・軌道・段差・階段・梯子・未掘削の地下は共通の禁止位置。光源のサイズは1分割セル固定。個別の名称・補足は持たず、名称範囲やコメントとは重ねられる。
+
+| 設置面 | 位置と形状 |
+| --- | --- |
+| 地面・床 | 屋内外で床材を問わず、1分割セル全体が壁厚・塀・家具・景観にかからない位置へ置く。地下の掘削済み地面にも置ける。 |
+| 壁・塀 | 分割セル内でカーソルを壁寄りにすると取り付け面へ吸着する。辺・凹角・端と地下の掘削境界に対応し、凸角を除く。記号を壁の表面で切り、凹角では2辺で切る。建具の開口区間に重なる位置は選べない。既設壁灯に重なる建具の配置も拒否する。 |
+| 天井 | 地下の掘削範囲は天井あり。地上の屋内では同じ位置の直上階の通常床を天井として扱う。直上が穴、または上階の壁や登録部屋の内側で床材がない場合は、下階には吊れない。真上に上階の構造がない平屋部分・最上階は屋根下として扱う。最上階では部屋登録や床材のない吹き抜けも、壁で囲まれていれば設置できる。屋内の家具・景観の真上でも天井条件を満たせば置ける。 |
+
+通常の記号は黄色、選択時は水色。単独選択した光源は右ペインに「光源：プリセット名」、設置面・高さ・明るさの目安を表示する。「光源を編集」でその位置に合う別のプリセットを適用する。「光源を削除」で選択した1灯を消す。ドラッグ移動とコピー・ペーストは元の設定を保持し、条件が合わない位置は赤い候補と画面下部の理由で示す。部屋と一緒に運ぶ条件は[部屋群の配置判定](../L3/model.move-room.md)、消去対象は[消しゴム](editor.floorplan-editing.md#消しゴム)、普段の記号表示は[表示メニュー](../L4/ui.application-menu.md#実行環境とメニュー)を参照する。
+
+### 光源プリセット
+
+作品内で地域・間取りに共有する。拡張パネル「光源プリセット」では標準を含めて20件まで登録できる。標準は編集・削除できず、「標準的な光源」、地面・床、140 cm、20 WのLEDランプ相当。ユーザー作成分は空白だけの名称を許さず、前後の空白を除き、300文字以内で登録する。内部IDは画面に表示しない。
+
+地面・床と壁・塀の高さは地面・床から10 cm刻みで指定する。新規入力の初期値は150 cm。下限は10 cm、屋内と壁・塀の上限は180 cm、屋外の地面は1000 cm。天井は220 cm（基準値）を表示する。明るさの目安は同程度の明るさを持つLEDランプの消費電力で示し、2・5・20・60・150・400 Wの6段階から選ぶ。設置済み光源は適用時の名称と設定を保持するため、プリセットの編集・削除後も個別に上書きするまでその値を使う。[保存形式](../L1/io.package-file.md#smepkg-内部ファイル目録)
+
 ## 関連実装・テスト
 
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
+| 実装 | `LightEditor` / `drawLightMarker` | 光源の選択・移動・貼り付け、吸着面の切り口・選択色 | [editor.ts](../../../src/features/lights/editor.ts)・[marker.ts](../../../src/features/lights/marker.ts) |
+| 実装 | `candidate` / `placementIssue` / `enclosedByWalls` | 設置位置と壁の囲み、直上階の床から設置面ごとの可否を判定 | [model.ts](../../../src/features/lights/model.ts)・[rooms.ts](../../../src/features/floorplan/rooms.ts) |
+| 実装 | `pickLightPreset` / `openLightPresets` | 適合するプリセットの選択と、拡張パネルの共有設定 | [picker.ts](../../../src/features/lights/picker.ts)・[presets.ts](../../../src/features/lights/presets.ts) |
+| テスト | 地域に光源を置き、拡張パネルで作ったプリセットを適用して削除する | 配置・上書き・削除・Undoを検証 | [editor.lights.spec.ts](../../../tests/ST/L5/browser/editor.lights.spec.ts) |
+| テスト | 選択色と壁面・内角の切り口をキャンバス上で確認する | 光源の描画と選択を画素で検証 | [editor.lights.spec.ts](../../../tests/ST/L5/browser/editor.lights.spec.ts) |
+| テスト | 壁表面から見た内角の4方向・外角・壁端・掘削境界 | 取り付け面の選択と形状の境界値を検証 | [model.light-snap.test.ts](../../../tests/UT/L3/model.light-snap.test.ts) |
 | 実装 | `FloorplanEditor` | 家具・景観・間取り駅の選択、形状変更と配置を処理する | [editor.ts](../../../src/modes/floorplan/editor.ts) |
 | 実装 | `nameFacilityPlacement / drawInitialPlacement` | 施設・駅の仮配置で名称と文字設定を受け取り、配置候補を半透明で描く | [initial-placement.ts](../../../src/features/placed-assets/initial-placement.ts) |
 | 実装 | `objectPasteCandidate / objectPasteIssue` | ペーストの候補位置を調整し、配置できるか検証する | [paste-preview.ts](../../../src/features/placed-assets/paste-preview.ts) |

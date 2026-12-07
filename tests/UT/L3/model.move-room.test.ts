@@ -33,3 +33,22 @@ function disconnected():void {
 function connectionRejection():void {const source=roomGroupDocument().facilities[0].floorplan!;source.connections=[{id:'stairs',kind:'stairs',stairKind:'steep',width:1,direction:'right',sourceLevel:1,target:2,origin:{x:2.5,y:2.5},previousFloors:{}}];const before=structuredClone(source);assert.throws(/** 接続の同伴を拒否する。@param なし @returns 抽出内容 */()=>roomGroupContents(source,[source.rooms[0].id],{x:24,y:24},null,true,true),/階段・梯子/);assert.deepEqual(source,before);}
 test('離れた部屋も相対位置と部屋登録を保持して一括コピーする',disconnected);
 test('階段・梯子を含む部屋群の処理を拒否する',connectionRejection);
+
+test('共有壁の壁灯を設置側の部屋だけに同伴し、鏡面と移動先の制約を適用する', /** 設置側・ID・失敗時の原状維持を調べる。@param なし @returns なし */ () => {
+  const plan = roomGroupDocument().facilities[0].floorplan!, ids = [plan.rooms[0].id];
+  const wall = {id:crypto.randomUUID(), name:'壁灯',surface:'壁・塀' as const,height:140,watts:5};
+  plan.lights = [{...wall,cell:{x:15,y:9},edges:['right'],insets:{right:.375}},
+    {...wall,id:crypto.randomUUID(),cell:{x:16,y:9},edges:['left'],insets:{left:.375}}];
+  const before = structuredClone(plan);
+  const copied = placeRoomGroup(plan,ids,{x:0,y:8},{axis:'x',value:32},true,true,false).plan;
+  assert.equal(copied.lights!.length,3);
+  const light=copied.lights![2];
+  assert.deepEqual(light.cell,{x:48,y:17}); assert.deepEqual(light.edges,['left']);
+  assert.equal(light.insets.left,.375); assert.notEqual(light.id,wall.id);
+  const moved=placeRoomGroup(plan,ids,{x:32,y:0},null,false,true,false).plan;
+  assert.equal(moved.lights!.length,2); assert.equal(moved.lights![1].id,wall.id);
+  assert.deepEqual(plan,before);
+  plan.paint['47,9']='water';
+  assert.throws(/** 水域へ移す。@param なし @returns 配置候補 */ () => placeRoomGroup(plan,ids,{x:32,y:0},null,false,true,false),/水域/);
+  assert.deepEqual(plan.lights,before.lights);
+});

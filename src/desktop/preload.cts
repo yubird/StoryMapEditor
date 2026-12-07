@@ -5,13 +5,13 @@ function saveFile(content: string | Uint8Array, filename: string, format: 'smepk
   return ipcRenderer.invoke('save-file', { content, filename, format, project, exportToken });
 }
 /** ネイティブメニューの操作を編集画面へ届ける。@param callback 操作の受け手 @returns なし */
-function onAction(callback: (action: 'close-work' | 'new' | 'open' | 'open-readonly' | 'reload' | 'save' | 'save-as' | 'export' | 'undo' | 'redo' | 'adjacent-walls' | 'building-names' | 'palette' | 'rename' | 'add-left' | 'add-right' | 'add-top' | 'add-bottom' | 'select-all' | 'copy' | 'paste') => void): void {
+function onAction(callback: (action: 'close-work' | 'new' | 'open' | 'open-readonly' | 'reload' | 'save' | 'save-as' | 'export' | 'undo' | 'redo' | 'adjacent-walls' | 'show-lights' | 'building-names' | 'palette' | 'rename' | 'add-left' | 'add-right' | 'add-top' | 'add-bottom' | 'select-all' | 'copy' | 'paste') => void): void {
   /** 既知の編集操作だけを転送する。@param event メッセージ @param action 操作名 @returns なし */
-  function receive(event: Electron.IpcRendererEvent, action: unknown): void { void event; if (action === 'close-work' || action === 'adjacent-walls' || action === 'building-names' || action === 'new' || action === 'open' || action === 'open-readonly' || action === 'reload' || action === 'save' || action === 'save-as' || action === 'export' || action === 'undo' || action === 'redo' || action === 'palette' || action === 'rename' || action === 'add-left' || action === 'add-right' || action === 'add-top' || action === 'add-bottom' || action === 'select-all' || action === 'copy' || action === 'paste') callback(action); }
+  function receive(event: Electron.IpcRendererEvent, action: unknown): void { void event; if (action === 'close-work' || action === 'adjacent-walls' || action === 'show-lights' || action === 'building-names' || action === 'new' || action === 'open' || action === 'open-readonly' || action === 'reload' || action === 'save' || action === 'save-as' || action === 'export' || action === 'undo' || action === 'redo' || action === 'palette' || action === 'rename' || action === 'add-left' || action === 'add-right' || action === 'add-top' || action === 'add-bottom' || action === 'select-all' || action === 'copy' || action === 'paste') callback(action); }
   ipcRenderer.on('editor-action', receive);
 }
 /** メニューの有効状態を編集画面に合わせる。@param state 作成・履歴・改名状態 @returns なし */
-function setCommandState(state: { created: boolean; undo: boolean; redo: boolean; rename: boolean; selectAll: boolean; copy: boolean; paste: boolean; textEditing: boolean; cut: boolean; adjacentWalls?:boolean; floorplanActive?:boolean; buildingNames?:boolean; buildingReview?:boolean; mapName: string | null; busy: boolean }): void { ipcRenderer.send('editor-state', state); }
+function setCommandState(state: { created: boolean; undo: boolean; redo: boolean; rename: boolean; selectAll: boolean; copy: boolean; paste: boolean; textEditing: boolean; cut: boolean; adjacentWalls?:boolean; floorplanActive?:boolean; showLights?:boolean; buildingNames?:boolean; buildingReview?:boolean; mapName: string | null; busy: boolean }): void { ipcRenderer.send('editor-state', state); }
 /** 読み込み済みファイルの実パスをメインへ渡す。@param file 読み込みファイル、新規ならnull @returns 実ファイルを登録できたか */
 function setProjectFile(file: File | null): Promise<boolean> { return ipcRenderer.invoke('project-file', file ? webUtils.getPathForFile(file) : null); }
 /** ウィンドウの閲覧状態をメインプロセスに反映する。@param value 閲覧専用か @returns 反映完了 */
@@ -72,4 +72,10 @@ function onMcpContext(read: (name:string, args:unknown, onCancel:(cancel:()=>voi
 function onSettings(open: () => void): void { ipcRenderer.on('show-settings', /** IPC情報を渡さず設定を表示する。@param なし @returns なし */ () => open()); }
 /** メインプロセスに設定の照会・変更を依頼する。@param action 設定操作 @param port 変更するポート @returns 表示用の状態 */
 function mcpSettings(action: string, port?: number) { return ipcRenderer.invoke('mcp-settings', action, port); }
-contextBridge.exposeInMainWorld('desktop', { onSettings, mcpSettings, workspace, onMcpContext, chooseExportTarget, saveFile, setProjectFile, setReadOnly, chooseProjectFile, acceptProjectPath, reloadProjectFile, onAction, setCommandState, onExternalOpen, takeExternalFile });
+/** 表示の既定値をメインプロセスに照会・保存する。@param enabled 新しい値、未指定なら照会 @returns 保存値 */
+function lightDefault(enabled?: boolean): Promise<boolean> { return ipcRenderer.invoke('light-default',enabled); }
+/** 文書ウィンドウに表示設定の変更を通知する。@param apply 反映処理 @returns なし */
+function onLightDefault(apply: (enabled: boolean) => void): void {
+  ipcRenderer.on('light-default', /** 表示設定だけを渡す。@param _event 通知元 @param enabled 保存値 @returns なし */ (_event,enabled:boolean) => apply(enabled));
+}
+contextBridge.exposeInMainWorld('desktop', { lightDefault, onLightDefault, onSettings, mcpSettings, workspace, onMcpContext, chooseExportTarget, saveFile, setProjectFile, setReadOnly, chooseProjectFile, acceptProjectPath, reloadProjectFile, onAction, setCommandState, onExternalOpen, takeExternalFile });

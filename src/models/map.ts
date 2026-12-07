@@ -1,3 +1,4 @@
+import type { Light } from '../features/lights/model.ts';
 import type { Floorplan } from '../features/floorplan/model.ts';
 
 export type Division = 1 | 2 | 4;
@@ -67,6 +68,7 @@ export interface MapDrawing {
 }
 /** 地域文書は基準セル8mに固定する。 */
 export interface MapDocument extends MapDrawing {
+  lights?: Light[];
   workComments?: { regionId: string; layers: import('../features/comments/model.ts').ScenarioLayer[]; data: import('../features/comments/model.ts').CommentData };
   cellMeters: 8;
   palettes: import('../features/palette/palette.ts').Palettes;

@@ -27,8 +27,8 @@ import { drawSelectionCorner, outline, outlineShape, drawShapeOutline } from '..
 import { FLOOR_MATERIALS, type Floorplan, type PlanFixture, type PlanWall, type PlanRoom } from './model.ts';
 import { fixtureOffsets, wallLength } from './document.ts';
 
-/** 敷地・床・壁・建具・接続位置を描く。@param ctx 描画先 @param plan 間取り @param scale 1m画素 @param ox 横原点 @param oy 縦原点 @param grid 方眼 @param selected 選択ID @param preview 仮壁 @param fixturePreview 仮建具 @param connections 施設の接続 @param reference 編集用の敷地境界・隣接階の壁 @param pillarPreview 操作中の柱 @param hiddenTunnelId 編集中に非表示の隧道ID @param selectedFixtures 複数選択中の建具ID @param hiddenShapeId 下書き表示に置き換える対象ID @param readOnly 閲覧専用か @returns なし */
-export function drawFloorplan(ctx: CanvasRenderingContext2D, plan: Floorplan, scale: number, ox: number, oy: number, grid: boolean, selected?: string, preview?: PlanWall, fixturePreview?: PlanFixture, connections: LevelConnection[] = plan.connections ?? [], reference: FloorplanReference = {}, pillarPreview?: PlanPillar, hiddenTunnelId?: string, selectedFixtures?: ReadonlySet<string>, hiddenShapeId?: string, readOnly = false): void {
+/** 敷地・床・壁・建具・接続位置を描く。@param ctx 描画先 @param plan 間取り @param scale 1m画素 @param ox 横原点 @param oy 縦原点 @param grid 方眼 @param selected 選択ID @param preview 仮壁 @param fixturePreview 仮建具 @param connections 施設の接続 @param reference 編集用の敷地境界・隣接階の壁 @param pillarPreview 操作中の柱 @param hiddenTunnelId 編集中に非表示の隧道ID @param selectedFixtures 複数選択中の建具ID @param hiddenShapeId 下書き表示に置き換える対象ID @param readOnly 閲覧専用か @param dimObjects 光源配置中に家具・景観を薄く表示するか @returns なし */
+export function drawFloorplan(ctx: CanvasRenderingContext2D, plan: Floorplan, scale: number, ox: number, oy: number, grid: boolean, selected?: string, preview?: PlanWall, fixturePreview?: PlanFixture, connections: LevelConnection[] = plan.connections ?? [], reference: FloorplanReference = {}, pillarPreview?: PlanPillar, hiddenTunnelId?: string, selectedFixtures?: ReadonlySet<string>, hiddenShapeId?: string, readOnly = false, dimObjects = false): void {
   const n = plan.division, step = gridPixels(scale, n);
   ctx.fillStyle = plan.level === '地下1階' ? '#686158' : '#fffef9'; ctx.fillRect(ox, oy, plan.cols * scale, plan.rows * scale);
   if (grid) drawPlanTerrain(ctx, plan, scale, ox, oy);
@@ -50,7 +50,8 @@ export function drawFloorplan(ctx: CanvasRenderingContext2D, plan: Floorplan, sc
   }
   const view = canvasView(ctx, step, ox, oy), visibleObjects = [];
   for (const item of plan.objects) { if (item.id === hiddenShapeId) continue; const p = position(item.origin, n), b = planShape(item.cells).area; if (!grid || intersects({ ...b, x: b.x + p.x, y: b.y + p.y }, view)) visibleObjects.push(item); }
-  drawObjects(ctx, { ...plan, objects: visibleObjects }, scale, ox, oy, grid, selected, readOnly);
+  ctx.save(); if (dimObjects) ctx.globalAlpha *= .35;
+  drawObjects(ctx, { ...plan, objects: visibleObjects }, scale, ox, oy, grid, selected, readOnly); ctx.restore();
   const walls = preview ? [...plan.walls.filter(notPreview), preview] : plan.walls;
   /** 仮編集中の壁を除く。@param wall 壁 @returns 他の壁か */
   function notPreview(wall: PlanWall): boolean { return wall.id !== preview?.id; }

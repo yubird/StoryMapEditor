@@ -1,3 +1,4 @@
+import type { Light } from '../lights/model.ts';
 import type { PlanPillar } from './pillars.ts';
 import type { PlanObject } from '../placed-assets/objects.ts';
 import type { FixtureMaterialId } from './materials.ts';
@@ -28,6 +29,7 @@ export interface PlanFixture { id: string; parentId: string; kind: 'door' | 'win
 export interface PlanRoom { fontSize?: number; label?: GridPoint; subtitle?: string; writing?: import('../labels/writing.ts').Writing; id: string; name: string; cells: CellKey[] }
 export interface PlanEntrance { id: string; number: 1 | 2 | 3 | 4; side: Edge; order: number; x: number | null; y: number | null }
 export interface Floorplan {
+  lights?: Light[];
   /** 全階共通の編集時の行・列の対応。1階のモデルで保持する。 */
   editGrid?: import('../canvas/drawing-grid.ts').DrawingGrid;
   /** 隧道。 */

@@ -17,6 +17,7 @@ import { FLOOR_MATERIALS, type Floorplan, type PlanFixture } from '../../feature
 import type { FloorplanEditor } from './editor.ts';
 
 interface InspectorState {
+  lightConnectionIssue(connection: LevelConnection): string;
   plan: Floorplan;
   root: Floorplan;
   tool: FloorplanEditor['tool'];
@@ -75,8 +76,9 @@ export function renderFloorplanInspector(view: InspectorState): void {
     const travel = view.connectionTravel === 'up' ? '上層へ接続' : '下層へ接続';
     const dimensions = preview.kind === 'stairs' ? `${preview.length ?? (preview.stairKind === 'standard' ? 3 : 2)}m × ${preview.width}m` : `幅 ${preview.width}m`;
     inspectorSelection(info, preview.kind === 'stairs' ? '階段' : '梯子', undefined, undefined, `${travel}\n${dimensions}`);
-    const valid = canPlaceConnection(view.root, view.connectionPreview);
-    const status = document.createElement('p'); status.textContent = valid ? '設置できます' : '設置できません'; actions.append(status);
+    const issue = view.lightConnectionIssue(view.connectionPreview);
+    const valid = !issue && canPlaceConnection(view.root, view.connectionPreview);
+    const status = document.createElement('p'); status.textContent = valid ? '設置できます' : issue || '設置できません'; actions.append(status);
     actionButton(actions, 'plan-connection-confirm', '設置を確定'); (actions.lastElementChild as HTMLButtonElement).disabled = !valid;
     actionButton(actions, 'plan-connection-cancel', 'キャンセル'); return;
   }

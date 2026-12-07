@@ -62,6 +62,7 @@ export async function encodeFixture(source: string | Uint8Array): Promise<Buffer
   write('world.json', world);
   write('palettes.json', { world: palettes.map, map: palettes.map, floorplan: palettes.floorplan });
   write('comments.json', workComments?.data ?? { scenarioItems: [], comments: [] });
+  write('light-presets.json', {presets:[]});
   write('fixture-presets.json', { doors: [], windows: [] });
   const regionPath = `regions/${TEST_REGION_ID}`;
   const region = files['region.json'] as { mapInfo: Record<string, unknown>; drawingData: Record<string, unknown> };

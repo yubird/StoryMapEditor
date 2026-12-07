@@ -27,7 +27,7 @@ async function nativeTunnel():Promise<void>{
     await page.getByRole('button',{name:'隧道を設置',exact:true}).click();for(const x of [12,44])await page.locator('#map-canvas').click({position:await canvasPoint(page,{x:(x+.5)/4,y:26.5/4})});
     await page.getByRole('button',{name:'選択',exact:true}).click();const portal=await canvasPoint(page,{x:44.5/4,y:26.5/4});await page.locator('#map-canvas').click({position:{x:portal.x,y:portal.y+7}});await expect(page.locator('#selection-info')).toHaveText('隧道');await page.keyboard.press('Delete');
     await application.evaluate(invokeMenu,'save');await expect(page.locator('#status')).toContainText('保存ファイルを書き出しました');
-    const work=await WorkPackage.open(new Blob([await readFile(path)])), files=await work.copyFiles();expect(JSON.parse(new TextDecoder().decode(files.get('manifest.json'))).fileInfo.format).toEqual({formatVersion:9,subsetVersion:0});
+    const work=await WorkPackage.open(new Blob([await readFile(path)])), files=await work.copyFiles();expect(JSON.parse(new TextDecoder().decode(files.get('manifest.json'))).fileInfo.format).toEqual({formatVersion:9,subsetVersion:1});
   }finally{await application.evaluate(quitApp);await application.close();}
 }
 

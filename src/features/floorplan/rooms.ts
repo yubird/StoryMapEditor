@@ -6,6 +6,7 @@ import { fixtureOffsets, wallLength } from './document.ts';
 import type { Floorplan, PlanFixture, PlanWall, PlanRoom } from './model.ts';
 import { lineInsideSite } from './site.ts';
 import { crossesWall, parallelTooClose, translateWall } from './walls.ts';
+import { planWallGeometry, type WallGeometry } from './render-cache.ts';
 
 interface Unit { wallId: string; offset: number }
 export interface RoomPortion { wallId: string; start: number; end: number; shared: boolean }
@@ -13,11 +14,11 @@ export interface RoomSelection { cells: CellKey[]; portions: RoomPortion[] }
 const DIRECTIONS: Cell[] = [{ x: -1, y: 0 }, { x: 1, y: 0 }, { x: 0, y: -1 }, { x: 0, y: 1 }];
 /** 隣接セル間の境界キーを返す。@param a セル @param b 隣接セル @returns 境界キー */
 function edge(a: Cell, b: Cell): string { return a.x !== b.x ? `v:${Math.max(a.x, b.x)},${a.y}` : `h:${a.x},${Math.max(a.y, b.y)}`; }
-/** 壁・塀を越えずに塗り広げ、描画端に到達する範囲は閉塞でないと判定する。@param seed 起点 @param barriers 壁境界 @param width 横セル数 @param height 縦セル数 @returns 到達セルと閉塞判定 */
-function flood(seed: Cell, barriers: Map<string, Unit[]>, width: number, height: number): { cells: Set<CellKey>; closed: boolean } {
+/** 壁を越えずに塗り広げ、対象範囲の外へ通じるか調べる。@param seed 起点 @param barriers 壁境界 @param right 右端 @param bottom 下端 @param left 左端 @param top 上端 @returns 到達セルと閉塞判定 */
+function flood(seed: Cell, barriers: Map<string, Unit[]>, right: number, bottom: number, left = 0, top = 0): { cells: Set<CellKey>; closed: boolean } {
   const visited = new Set<CellKey>(), queue: Cell[] = [seed]; visited.add(key(seed.x, seed.y));
   for (let i = 0; i < queue.length; i++) {
-    const at = queue[i]; if (at.x < 0 || at.y < 0 || at.x >= width || at.y >= height) return { cells: visited, closed: false };
+    const at = queue[i]; if (at.x < left || at.y < top || at.x >= right || at.y >= bottom) return { cells: visited, closed: false };
     for (const d of DIRECTIONS) {
       const next = { x: at.x + d.x, y: at.y + d.y }, value = key(next.x, next.y);
       if (barriers.has(edge(at, next)) || visited.has(value)) continue;
@@ -26,10 +27,10 @@ function flood(seed: Cell, barriers: Map<string, Unit[]>, width: number, height:
   }
   return { cells: visited, closed: true };
 }
-/** 壁の各区間からセル間の遮断境界を作る。@param plan 間取り @returns 境界と壁区間 */
-function wallBarriers(plan: Floorplan): Map<string, Unit[]> {
+/** 壁の各区間からセル間の遮断境界を作る。@param plan 間取り @param walls 境界とする壁 @returns 境界と壁区間 */
+function wallBarriers(plan: Pick<Floorplan,'walls'|'division'>, walls = plan.walls): Map<string, Unit[]> {
   const n = plan.division, barriers = new Map<string, Unit[]>();
-  for (const wall of plan.walls) {
+  for (const wall of walls) {
     const a = position(wall.start, n), b = position(wall.end, n), dx = Math.sign(b.x - a.x), dy = Math.sign(b.y - a.y);
     for (let offset = 0; offset < wallLength(wall, n); offset++) {
       const x = a.x + dx * offset, y = a.y + dy * offset, value = dx ? `h:${Math.min(x, x + dx)},${y}` : `v:${x},${Math.min(y, y + dy)}`;
@@ -37,6 +38,34 @@ function wallBarriers(plan: Floorplan): Map<string, Unit[]> {
     }
   }
   return barriers;
+}
+
+const enclosures = new WeakMap<Map<PlanWall, WallGeometry>, {
+  left: number; top: number; right: number; bottom: number; barriers: Map<string, Unit[]>; cells: Map<CellKey, boolean>
+}>();
+
+/** 床や部屋登録のないセルが壁で囲まれているか調べる。塀は屋根の根拠に含めない。@param plan 現在階 @param at 分割セル @returns 外壁内か */
+export function enclosedByWalls(plan: Pick<Floorplan,'walls'|'division'>, at: Cell): boolean {
+  const geometry = planWallGeometry(plan.walls, plan.division);
+  let region = enclosures.get(geometry);
+  if (!region) {
+    const walls: PlanWall[] = [];
+    let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+    for (const [wall, {start, end}] of geometry) {
+      if (wall.kind !== 'wall') continue;
+      walls.push(wall);
+      left = Math.min(left, start.x, end.x); right = Math.max(right, start.x, end.x);
+      top = Math.min(top, start.y, end.y); bottom = Math.max(bottom, start.y, end.y);
+    }
+    region = {left, top, right, bottom, barriers: wallBarriers(plan, walls), cells: new Map()};
+    enclosures.set(geometry, region);
+  }
+  if (at.x < region.left || at.x >= region.right || at.y < region.top || at.y >= region.bottom) return false;
+  const cached = region.cells.get(key(at.x, at.y));
+  if (cached !== undefined) return cached;
+  const found = flood(at, region.barriers, region.right, region.bottom, region.left, region.top);
+  for (const value of found.cells) region.cells.set(value, found.closed);
+  return found.closed;
 }
 /** クリックした一つの閉塞空間を認識する。床材や建具の種類は境界を変えない。@param plan 間取り @param at 室内セル @param sharing 他の登録部屋との共有壁を識別するか @returns 閉塞範囲、開放されていればnull */
 export function detectRoom(plan: Floorplan, at: Cell, sharing = true): RoomSelection | null {
@@ -82,6 +111,17 @@ export function roomContents(source: Floorplan, room: RoomSelection, delta: Cell
   const stationary = structuredClone(source), moving = structuredClone(source), n = source.division;
   stationary.walls = []; stationary.fixtures = []; moving.walls = []; moving.fixtures = []; moving.floors = {}; moving.site = []; moving.entrances = []; moving.rooms = [];
   const roomCells = new Set(room.cells);
+  if (source.lights) {
+    stationary.lights = []; moving.lights = [];
+    for (const light of source.lights) {
+      if (!roomCells.has(key(light.cell.x,light.cell.y))) { stationary.lights.push(structuredClone(light)); continue; }
+      const moved = structuredClone(light);
+      if (copyWhole) moved.id = crypto.randomUUID();
+      moved.cell.x += delta.x; moved.cell.y += delta.y;
+      if (moved.capCenter) { moved.capCenter.x += delta.x; moved.capCenter.y += delta.y; }
+      moving.lights.push(moved);
+    }
+  }
   for (const value of room.cells) { const at = cell(value), floor = source.floors[value]; if (!copyWhole) delete stationary.floors[value]; if (floor) moving.floors[key(at.x + delta.x, at.y + delta.y)] = floor; }
   stationary.objects = []; moving.objects = [];
   for (const item of source.objects) {

@@ -1,3 +1,4 @@
+import { placeRoomLights } from '../lights/model.ts';
 import { validatePillars, pillarCells } from './pillars.ts';
 import { validateObjects } from '../placed-assets/objects.ts';
 import type { Cell, CellKey } from '../../models/map.ts';
@@ -25,5 +26,5 @@ export function placeRegisteredRoom(source: Floorplan, id: string, delta: Cell, 
   if (room.label) { const at = position(room.label, source.division), x = at.x + delta.x, y = at.y + delta.y; if (x < 0 || y < 0 || x >= plan.cols * plan.division || y >= plan.rows * plan.division) throw new Error('部屋の文字位置が描画領域外になります。'); placed.label = point(x, y, plan.division); }
   if (!roomMatches(plan, placed)) throw new Error('移動先で部屋の閉塞範囲を維持できません。');
   for (const item of retained) { const occupied = new Set(item.cells); for (const value of cells) if (occupied.has(value)) throw new Error('移動先が登録済み部屋と重なります。'); }
-  retained.push(placed); plan.rooms = retained; return { plan, released };
+  retained.push(placed); plan.rooms = retained; placeRoomLights(plan,contents.moving.lights); return { plan, released };
 }

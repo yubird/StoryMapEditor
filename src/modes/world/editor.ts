@@ -13,6 +13,8 @@ import { documentTitle } from '../../components/document-title.ts';
 import { inspectorDetail, inspectorSelection, inspectorSize } from '../../components/inspector-details.ts';
 import { WorldWorkStorage } from './work-storage.ts';
 import { renderWorldViewport } from './viewport.ts';
+import { standard, type Preset } from '../../features/lights/model.ts';
+import { openLightPresets } from '../../features/lights/presets.ts';
 import { ExtensionPanels, type MountPanel, type PanelId } from '../../app/extension-panels.ts';
 import { canUsePaletteTool, mountToolPalette, updateToolPalette, type ToolPaletteContext } from '../../components/tool-groups.ts';
 import { applyComment, commentPreviewElement, retainCommentOrder, trimScenarioItems } from '../../features/comments/editing.ts';
@@ -71,6 +73,14 @@ type Gesture = { start: Cell; last: Cell; before: WorldState; label?: NameRange;
 export class WorldEditor {
   readonly mcpLifetime=new AbortController();
   readonly mcpImages=new RenderCache();
+  /** 作品共通の光源プリセットを取得する。@param なし @returns 現在の一覧 */
+  get lightPresets(): Preset[] { return this.state.lightPresets ?? [{...standard}]; }
+  /** 確定した光源プリセットを作品履歴に記録する。@param presets 共有一覧 @returns なし */
+  setLightPresets(presets: Preset[]): void {
+    const before = structuredClone(this.state);
+    this.state.lightPresets = structuredClone(presets);
+    this.commit(before);
+  }
   private readonly mcpWorkId = crypto.randomUUID();
   private state: WorldState;
   private readonly storage: WorldWorkStorage;
@@ -586,7 +596,7 @@ export class WorldEditor {
 
   /** ワールドの右端へボタン列を取り付ける。@param なし @returns なし */
   private attachPanels(): void {
-    this.panels.attach(this.root.querySelector<HTMLElement>('.world-main')!, /** ワールドでは4機能を表示する。@param なし @returns 利用できるか */ () => true);
+    this.panels.attach(this.root.querySelector<HTMLElement>('.world-main')!, /** ワールドの拡張機能を表示する。@param なし @returns 利用できるか */ () => true);
   }
 
   /** ワールド単体の右端ボタンからパネルを開閉する。@param id パネル @returns なし */
@@ -596,6 +606,7 @@ export class WorldEditor {
 
   /** ワールド側の拡張パネルを開く。@param id パネル @param toggle 同じパネルを閉じるか @returns 表示完了 */
   openPanel(id: Exclude<PanelId, 'comments-list'>, toggle = false): Promise<void> {
+    if (id === 'light-presets') return this.panels.open(id,openLightPresets.bind(null,this.lightPresets,this.readOnly,this.setLightPresets.bind(this)),toggle);
     const start = id === 'palette' ? this.editPalette : id === 'fixture-presets' ? this.editFixturePresets : this.editScenario;
     return this.panels.open(id, start.bind(this), toggle);
   }
