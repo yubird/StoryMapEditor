@@ -1,0 +1,17 @@
+{
+  "fileInfo": {
+    "format": {
+      "formatVersion": 9,
+      "subsetVersion": 1
+    },
+    "savedTimestamp": "2026-11-11T00:00:00.000Z"
+  },
+  "regions": [
+    {
+      "regionId": "20000000-0000-4000-8000-000000000001",
+      "floorplans": [
+        "10000000-0000-4000-8000-000000000001"
+      ]
+    }
+  ]
+}
