@@ -2,7 +2,7 @@
 
 ## 進行中の計画
 
-[Phase.30 光源ツール](phase-30.md)（計画中）。地域・間取りでの光源の設置・編集と共有プリセットを整備する。関連する現行仕様は[建具](../specs/L5/editor.fixtures.md)と[画面・メニュー](../specs/L4/ui.application-menu.md)を参照。
+[Phase.30 光源ツール](phase-30.md)（実装中）。地域・間取りでの光源の設置・編集と共有プリセットを整備する。関連する現行仕様は[建具](../specs/L5/editor.fixtures.md)と[画面・メニュー](../specs/L4/ui.application-menu.md)を参照。
 
 ## 完了した計画への案内
 

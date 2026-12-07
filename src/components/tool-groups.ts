@@ -91,6 +91,7 @@ const groups: readonly [string, readonly PaletteTool[]][] = [
     { id: 'facility', label: '施設', modes: region, draggable: true },
     { id: 'furniture', label: '家具', modes: plan, draggable: true },
     { id: 'landscape', label: '景観', modes: plan, draggable: true, floor: 'ground' },
+    { id: 'light', label: '光源', modes: local, action: 'light' },
     { id: 'name-place', label: '名称範囲を置く', modes: all },
   ]],
 ];

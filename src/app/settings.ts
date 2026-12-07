@@ -16,6 +16,13 @@ export async function openSettings(): Promise<void> {
   const title = document.createElement('h2');
   title.textContent = '設定';
   header.append(title, themedCloseButton(dialog.close.bind(dialog)));
+  const lights = themedSwitch('光源を常に表示',false);
+  lights.disabled = true;
+  const lightStatus = document.createElement('p');
+  lightStatus.className = 'dialog-note';
+  lightStatus.hidden = true;
+  lightStatus.setAttribute('aria-live','polite');
+  lights.addEventListener('change', /** 表示の既定値を保存する。@param なし @returns なし */ () => { void lightSetting(lights.checked); });
   const toggle = themedSwitch('MCP機能を有効化', false);
   const port = new WaNumberInput();
   port.label = 'ポート番号';
@@ -37,13 +44,29 @@ export async function openSettings(): Promise<void> {
   const status = document.createElement('p');
   status.className = 'dialog-note';
   status.setAttribute('role', 'status');
-  dialog.append(header, toggle, portRow, endpoint, copy, status);
+  dialog.append(header, lights, lightStatus, toggle, portRow, endpoint, copy, status);
   document.body.append(dialog);
   dialog.addEventListener('close', dialog.remove.bind(dialog), {once:true});
   toggle.addEventListener('change', /** 変更を即時反映する。@param なし @returns なし */ () => { void apply(toggle.checked ? 'enable' : 'disable'); });
   portRow.hidden = endpoint.hidden = copy.hidden = true;
   dialog.showModal();
-  await apply('read');
+  await Promise.all([apply('read'),lightSetting()]);
+
+  /** 光源表示の既定値を設定画面へ反映する。@param enabled 新しい値、未指定なら読み込み @returns 完了 */
+  async function lightSetting(enabled?: boolean): Promise<void> {
+    const requestLight = window.desktop?.lightDefault;
+    if (!requestLight) return;
+    lights.disabled = true;
+    try {
+      lights.checked = await requestLight(enabled);
+      lightStatus.hidden = true;
+    } catch {
+      if (enabled !== undefined) lights.checked = !enabled;
+      lightStatus.textContent = enabled === undefined ? '光源の表示設定を読み込めませんでした。' : '光源の表示設定を保存できませんでした。';
+      lightStatus.hidden = false;
+    } finally { lights.disabled = false; }
+  }
+
 
   /** 保存後の状態と操作結果を表示する。@param action 設定操作 @returns 完了 */
   async function apply(action: 'read' | 'enable' | 'disable' | 'copy' | 'port'): Promise<void> {

@@ -3,7 +3,7 @@ import { switchFloor, selectFacility, enterFloorplan, enterRegionFromWorld } fro
 import { createDocument } from '../../../../src/features/map/document.ts';
 import { encodeFixture } from '../../../helpers/package-codec.ts';
 import { test, expect, _electron, type Page } from '@playwright/test';
-import { readFile, readdir } from 'node:fs/promises';
+import { readFile, readdir, mkdir, writeFile } from 'node:fs/promises';
 import { extractFile, listPackage } from '@electron/asar';
 import { WorkPackage } from '../../../../src/features/persistence/work-package.ts';
 import { createPackageZip } from '../../../../src/features/persistence/package-zip.ts';
@@ -12,10 +12,16 @@ import { invokeMenu, menuStatus, buildingMenuState, quitApp, focusPage, document
 /** OS表示メニューだけで透過表示を切り替え、チェックと描画を同期する。@param なし @returns 完了 */
 async function nativeViewMenu():Promise<void>{
  const {structureDocument}=await import('../../../helpers/structure.ts'),{point}=await import('../../../../src/utils/grid.ts'),{canvasPoint}=await import('../../../helpers/canvas.ts');const env:Record<string,string>={};for(const [name,value]of Object.entries(process.env))if(name!=='ELECTRON_RUN_AS_NODE'&&value!==undefined)env[name]=value;
- const application=await _electron.launch({executablePath:'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor',env});
+ const directory = test.info().outputPath('light-preferences');
+ await mkdir(directory,{recursive:true});
+ env.STORYMAP_SETTINGS_DIR = directory;
+ const settingsPath = directory+'/settings.json';
+ await writeFile(settingsPath,JSON.stringify({mcpPort:54812,other:'preserved'}));
+ const launchOptions = {executablePath:'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor',env};
+ const application=await _electron.launch(launchOptions);
  try{
  const viewConfiguration=await application.evaluate(/** 表示メニューと全画面設定を読む。@param electron Electron API @returns 表示項目と全画面の可否 */({Menu,BrowserWindow,systemPreferences})=>({automaticFullscreenItem:systemPreferences.getUserDefault('NSFullScreenMenuItemEverywhere','boolean'),items:Menu.getApplicationMenu()!.items.find(/** 表示メニューを探す。@param item メニュー項目 @returns 表示メニューか */item=>item.label==='表示')!.submenu!.items.map(/** 項目名を読む。@param item メニュー項目 @returns 項目名 */item=>item.label),fullscreenable:BrowserWindow.getAllWindows()[0].isFullScreenable()}));
- expect(viewConfiguration.items).toEqual(['隣接階層の壁を透過表示','建物名を表示']);expect(viewConfiguration.fullscreenable).toBe(false);expect(viewConfiguration.automaticFullscreenItem).toBe(false);
+ expect(viewConfiguration.items).toEqual(['隣接階層の壁を透過表示','光源を表示','建物名を表示']);expect(viewConfiguration.fullscreenable).toBe(false);expect(viewConfiguration.automaticFullscreenItem).toBe(false);
  const page=await application.firstWindow(),doc=structureDocument();doc.facilities[0].floorplan!.walls.push({id:'reference-only-wall',kind:'wall',start:point(40,40,4),end:point(48,40,4)},{id:'reference-only-fence',kind:'fence',start:point(40,56,4),end:point(48,56,4)});await page.locator('#file').setInputFiles({name:'view.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(doc))});await expect(page.locator('#status')).toContainText('読み込みました');await expect(page.getByRole('button',{name:'表示',exact:true})).toHaveCount(0);await enterRegionFromWorld(page);await selectFacility(page,doc.facilities[0],doc.division);await enterFloorplan(page);await switchFloor(page, '地下1階');
  /** OSの透過表示チェックを読む。@param なし @returns チェック状態 */
  async function checked():Promise<boolean>{return application.evaluate(/** OS表示メニューの状態を取得する。@param electron Electron API @returns チェック状態 */({Menu})=>Menu.getApplicationMenu()?.getMenuItemById('adjacent-walls')?.checked??false);}
@@ -27,8 +33,45 @@ async function nativeViewMenu():Promise<void>{
  async function pixel(x:number,y:number):Promise<number[]>{const at=await canvasPoint(page,{x,y});return page.locator('#map-canvas').evaluate(/** 画面座標で採色する。@param canvas キャンバス @param at CSS座標 @returns RGBA */(canvas,at)=>{const c=canvas as HTMLCanvasElement,ratio=c.width/c.getBoundingClientRect().width;return [...c.getContext('2d')!.getImageData(Math.round(at.x*ratio),Math.round(at.y*ratio),1,1).data];},at);}
  /** 微小な描画差だけを許容する。@param actual 現在色 @param expected 元の色 @returns なし */
  function samePixel(actual:number[],expected:number[]):void{for(let i=0;i<4;i++)expect(Math.abs(actual[i]-expected[i])).toBeLessThanOrEqual(4);}
+ await application.evaluate(invokeMenu,'show-lights');
+ await expect.poll(/** ネイティブメニューの光源表示を読む。@param なし @returns チェック状態 */ ()=>application.evaluate(/** 光源表示の状態を取得する。@param electron Electron API @returns 有効か */ ({Menu})=>Menu.getApplicationMenu()?.getMenuItemById('show-lights')?.checked)).toBe(true);
+ await application.evaluate(invokeMenu,'settings');
+ const settingsDialog = page.getByRole('dialog',{name:'設定',exact:true});
+ const lightToggle = settingsDialog.getByRole('switch',{name:'光源を常に表示'});
+ await expect(lightToggle).not.toBeChecked();
+ const mcpToggle = settingsDialog.getByRole('switch',{name:'MCP機能を有効化'});
+ const lightBox = (await lightToggle.boundingBox())!, mcpBox = (await mcpToggle.boundingBox())!;
+ expect(mcpBox.y).toBeGreaterThan(lightBox.y + lightBox.height);
+ expect(mcpBox.x).toBeCloseTo(lightBox.x,0);
+ await lightToggle.press('Space');
+ /** 現在のチェックの意味と状態を読む。@param なし @returns メニューの表示名とチェック状態 */
+ async function lightMenu() {
+   return application.evaluate(/** メニューの表示を返す。@param electron Electron API @returns 項目の状態 */ ({Menu}) => {
+     const item = Menu.getApplicationMenu()!.getMenuItemById('show-lights')!;
+     return {name:item.label,checked:item.checked};
+   });
+ }
+ await expect.poll(lightMenu).toEqual({name:'光源を非表示',checked:false});
+ await lightToggle.press('Space');
+ await expect.poll(lightMenu).toEqual({name:'光源を表示',checked:false});
+ await lightToggle.press('Space');
+ await expect.poll(lightMenu).toEqual({name:'光源を非表示',checked:false});
+ await settingsDialog.getByRole('button',{name:'閉じる'}).click();
+ await application.evaluate(invokeMenu,'show-lights');
+ await expect.poll(lightMenu).toEqual({name:'光源を非表示',checked:true});
+ expect(JSON.parse(await readFile(settingsPath,'utf8'))).toEqual({mcpPort:54812,other:'preserved',alwaysShowLights:true});
  await expect.poll(adjacentEnabled).toBe(true);await expect.poll(checked).toBe(true);const wallVisible=await pixel(11,10),fenceVisible=await pixel(11,14),boundaryVisible=await pixel(0,2);const visible=await picture();await application.evaluate(invokeMenu,'adjacent-walls');await expect.poll(checked).toBe(false);await expect.poll(picture).not.toBe(visible);expect(await pixel(11,10)).not.toEqual(wallVisible);samePixel(await pixel(11,14),fenceVisible);samePixel(await pixel(0,2),boundaryVisible);const hidden=await picture();await switchFloor(page, '1階');await switchFloor(page, '地下1階');await expect.poll(adjacentEnabled).toBe(true);await expect.poll(checked).toBe(false);await expect.poll(picture).toBe(hidden);await application.evaluate(invokeMenu,'adjacent-walls');await expect.poll(checked).toBe(true);await expect.poll(picture).toBe(visible);await application.evaluate(invokeMenu,'building-names');await expect.poll(/** 建物名表示チェックを読む。@param なし @returns チェック状態 */()=>application.evaluate(buildingMenuState)).toBe(true);
  }finally{await application.evaluate(quitApp);await application.close();}
+ const reopened = await _electron.launch(launchOptions);
+ try {
+   const page = await reopened.firstWindow();
+   await expect(page.locator('#empty-map')).toBeVisible();
+   await reopened.evaluate(invokeMenu,'settings');
+   await expect(page.getByRole('switch',{name:'光源を常に表示'})).toBeChecked();
+   const label = await reopened.evaluate(/** 再起動後の表示項目を読む。@param electron Electron API @returns 項目名 */ ({Menu}) => Menu.getApplicationMenu()?.getMenuItemById('show-lights')?.label);
+   expect(label).toBe('光源を非表示');
+ } finally { await reopened.evaluate(quitApp); await reopened.close(); }
+
 }
 
 test('表示メニューはOSに統一し隣接階透過と建物名表示を操作できる',nativeViewMenu);

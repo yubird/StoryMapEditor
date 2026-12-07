@@ -1,3 +1,4 @@
+import { readAppSettings, updateAppSettings } from './app-settings.js';
 import { installMcpSettings, reserveMcpOwnership } from './mcp-settings.js';
 import { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, systemPreferences } from 'electron';
 import { readFile, stat, writeFile, rename, unlink } from 'node:fs/promises';
@@ -12,6 +13,22 @@ import { installWorkspaceIPC } from './workspace-ipc.js';
 import { showAboutPanel } from './about.js';
 
 const mcpOwnership = reserveMcpOwnership();
+let alwaysShowLights = false;
+
+/** 設定変更を全ての文書ウィンドウと表示メニューに反映する。@param enabled 通常時に光源を表示するか @returns なし */
+function syncLightDefault(enabled: boolean): void {
+  if (alwaysShowLights === enabled) return;
+  alwaysShowLights = enabled;
+  for (const win of documentWindows.values()) win.webContents.send('light-default',enabled);
+  installMenu();
+}
+
+/** 起動・フォーカス時に他プロセスの保存値も反映する。@param なし @returns なし */
+function restoreLightDefault(): void {
+  try { syncLightDefault(readAppSettings(mcpOwnership.directory).alwaysShowLights === true); }
+  catch { /* 読めない場合は最後に適用した表示を維持する。 */ }
+}
+
 const projectPaths = new Map<number, string>();
 const selectedPaths = new Map<number, string>();
 const textEditors = new Set<number>();
@@ -50,6 +67,8 @@ function createWindow(readOnly = false): void {
   });
   documentWindows.set(window.webContents.id, window);
   if (readOnly) viewerWindows.add(window.webContents.id);
+  window.webContents.on('did-finish-load', /** 初期表示へ保存値を渡す。@param なし @returns なし */ () => window.webContents.send('light-default',alwaysShowLights));
+  window.on('focus',restoreLightDefault);
   window.on('focus', refreshWindowMenu.bind(null, window.webContents.id));
   window.on('closed', cleanupWindow.bind(null, window.webContents.id));
   window.webContents.setWindowOpenHandler(rejectWindow);
@@ -114,7 +133,8 @@ function showSettings(): void {
   const window = mcpEditor() ?? documentWindows.values().next().value;
   if (!window) { createWindow(); const created = mcpEditor(); created?.webContents.once('did-finish-load', showSettings); return; }
   activateDocumentWindow(window.webContents.id);
-  window.webContents.send('show-settings');
+  if (window.webContents.isLoadingMainFrame()) window.webContents.once('did-finish-load',showSettings);
+  else window.webContents.send('show-settings');
 }
 /** 閲覧ウィンドウを独立して開く。@param なし @returns なし */
 function createViewer(): void { createWindow(true); }
@@ -240,6 +260,14 @@ function ready(): void {
   ipcMain.on('external-editor-ready', externalEditorReady);
   ipcMain.on('external-open-finished', finishExternal);
   ipcMain.on('editor-state', commandState);
+  ipcMain.handle('light-default', /** 光源の表示設定を読み書きする。@param event 文書ウィンドウ @param enabled 新しい値、未指定なら照会 @returns 保存値 */ (event,enabled?:boolean) => {
+    if (!isDocumentWindow(event.sender.id) || event.senderFrame !== event.sender.mainFrame || event.senderFrame?.url.split('?')[0] !== editorUrl.href) throw new Error('設定操作の要求元が不正です。');
+    if (enabled !== undefined && typeof enabled !== 'boolean') throw new Error('設定値が不正です。');
+    const stored = enabled === undefined ? readAppSettings(mcpOwnership.directory) : updateAppSettings(mcpOwnership.directory,{alwaysShowLights:enabled});
+    syncLightDefault(stored.alwaysShowLights === true);
+    return alwaysShowLights;
+  });
+  restoreLightDefault();
   installMcpSettings(mcpOwnership, mcpEditor, editorUrl.href, isDocumentWindow);
   installMenu();
   createWindow();
@@ -254,13 +282,13 @@ function installMenu(): void {
     { label: 'ファイル', submenu: [{ id: 'new', label: '新規作成', accelerator: 'CmdOrCtrl+N', click: menuCommand.bind(null, 'new') }, { id: 'open', label: '作品を開く', accelerator: 'CmdOrCtrl+O', click: menuCommand.bind(null, 'open') }, { id: 'open-readonly', label: '作品を閲覧専用で開く', click: menuCommand.bind(null, 'open-readonly') }, { id: 'reload', label: 'マップを再読み込み', enabled: false, click: menuCommand.bind(null, 'reload') }, { id: 'save', label: '保存', enabled: false, accelerator: 'CmdOrCtrl+S', click: menuCommand.bind(null, 'save') }, { id: 'save-as', label: '名前を付けて保存', enabled: false, accelerator: 'CmdOrCtrl+Shift+S', click: menuCommand.bind(null, 'save-as') }, { type: 'separator' }, { id: 'export', label: 'PNG出力', enabled: false, accelerator: 'CmdOrCtrl+Shift+E', click: menuCommand.bind(null, 'export') }, { type: 'separator' }, { id: 'close-work', label: 'ウィンドウを閉じる', accelerator: 'CmdOrCtrl+W', click: closeWorkOrWindow }] },
     { label: '編集', submenu: [{ id: 'undo', label: '戻す', enabled: false, accelerator: 'CmdOrCtrl+Z', click: menuCommand.bind(null, 'undo') }, { id: 'redo', label: 'やり直す', enabled: false, accelerator: 'CmdOrCtrl+Shift+Z', click: menuCommand.bind(null, 'redo') }, { id: 'rename', label: 'マップ名を変更', enabled: false, click: menuCommand.bind(null, 'rename') }, { type: 'separator' }, { id: 'add-left', label: '左に列を追加', enabled: false, click: menuCommand.bind(null, 'add-left') }, { id: 'add-right', label: '右に列を追加', enabled: false, click: menuCommand.bind(null, 'add-right') }, { id: 'add-top', label: '上に行を追加', enabled: false, click: menuCommand.bind(null, 'add-top') }, { id: 'add-bottom', label: '下に行を追加', enabled: false, click: menuCommand.bind(null, 'add-bottom') }, { type: 'separator' }, { id: 'cut', role: 'cut', label: 'カット', enabled: false }, { id: 'copy', label: 'コピー', enabled: false, accelerator: 'CmdOrCtrl+C', click: menuCommand.bind(null, 'copy') }, { id: 'paste', label: 'ペースト', enabled: false, accelerator: 'CmdOrCtrl+V', click: menuCommand.bind(null, 'paste') }, { id: 'select-all', label: 'すべて選択', enabled: false, accelerator: 'CmdOrCtrl+A', click: menuCommand.bind(null, 'select-all') }] },
     { label: 'ウィンドウ', submenu: [{ id: 'new-viewer', label: '閲覧専用ウィンドウを開く', click: createViewer }, { type: 'separator' }, { role: 'minimize', label: '最小化' }, { role: 'front', label: 'すべてを手前に移動' }, { type: 'separator' }, ...windowTitles.map(/** マップウィンドウを切り替える項目を作る。@param item ウィンドウの表示情報 @returns メニュー項目 */ (item): Electron.MenuItemConstructorOptions => ({ id: `window-${item.id}`, label: item.title, type: 'checkbox', click: activateDocumentWindow.bind(null, item.id) }))] },
-    { label: '表示', submenu: [{id:'adjacent-walls',label:'隣接階層の壁を透過表示',type:'checkbox',checked:true,enabled:false,click:menuCommand.bind(null,'adjacent-walls')},{id:'building-names',label:'建物名を表示',type:'checkbox',click:menuCommand.bind(null,'building-names')}] },
+    { label: '表示', submenu: [{id:'adjacent-walls',label:'隣接階層の壁を透過表示',type:'checkbox',checked:true,enabled:false,click:menuCommand.bind(null,'adjacent-walls')},{id:'show-lights',label:alwaysShowLights?'光源を非表示':'光源を表示',type:'checkbox',enabled:false,click:menuCommand.bind(null,'show-lights')},{id:'building-names',label:'建物名を表示',type:'checkbox',click:menuCommand.bind(null,'building-names')}] },
     { label: 'ガイド', submenu: [{ id: 'help-guide', label: '操作ガイド', click: showGuide }, { id: 'help-licenses', label: 'ライセンス', click: showLicenses }] },
   ]));
   const focused = BrowserWindow.getFocusedWindow(); if (focused) refreshWindowMenu(focused.webContents.id);
 }
 /** メニューの操作を編集画面へ送る。@param action 操作名 @returns なし */
-function menuCommand(action: 'new' | 'open' | 'open-readonly' | 'reload' | 'save' | 'save-as' | 'export' | 'undo' | 'redo' | 'adjacent-walls' | 'building-names' | 'rename' | 'add-left' | 'add-right' | 'add-top' | 'add-bottom' | 'select-all' | 'copy' | 'paste', _item?: Electron.MenuItem, focusedWindow?: Electron.BaseWindow): void { const contents = (focusedWindow instanceof BrowserWindow ? focusedWindow : BrowserWindow.getFocusedWindow())?.webContents; if (!contents || isHelpWindow(contents.id)) return; if (viewerWindows.has(contents.id) && !['open','open-readonly','reload','adjacent-walls','building-names'].includes(action)) return; if (readOnlyWindows.has(contents.id) && !['new','open','open-readonly','reload','adjacent-walls','building-names'].includes(action)) return; if (textEditors.has(contents.id) && (action === 'copy' || action === 'paste')) { if (action === 'copy') contents.copy(); else contents.paste(); return; } contents.send('editor-action', action); }
+function menuCommand(action: 'new' | 'open' | 'open-readonly' | 'reload' | 'save' | 'save-as' | 'export' | 'undo' | 'redo' | 'adjacent-walls' | 'show-lights' | 'building-names' | 'rename' | 'add-left' | 'add-right' | 'add-top' | 'add-bottom' | 'select-all' | 'copy' | 'paste', _item?: Electron.MenuItem, focusedWindow?: Electron.BaseWindow): void { const contents = (focusedWindow instanceof BrowserWindow ? focusedWindow : BrowserWindow.getFocusedWindow())?.webContents; if (!contents || isHelpWindow(contents.id)) return; if (viewerWindows.has(contents.id) && !['open','open-readonly','reload','adjacent-walls','show-lights','building-names'].includes(action)) return; if (readOnlyWindows.has(contents.id) && !['new','open','open-readonly','reload','adjacent-walls','show-lights','building-names'].includes(action)) return; if (textEditors.has(contents.id) && (action === 'copy' || action === 'paste')) { if (action === 'copy') contents.copy(); else contents.paste(); return; } contents.send('editor-action', action); }
 /** 信頼できる編集画面からメニューの有効状態を反映する。@param event 要求元 @param state 作成・履歴・改名状態 @returns なし */
 function commandState(event: Electron.IpcMainEvent, state: unknown): void {
   if (!BrowserWindow.fromWebContents(event.sender) || event.senderFrame !== event.sender.mainFrame || !event.senderFrame?.url.startsWith('file:') || !state || typeof state !== 'object') return;
@@ -277,6 +305,7 @@ function applyCommandState(id:number,state?:Record<string,unknown>):void {
   for(const name of ['new','open','open-readonly','building-names']){const item=menu?.getMenuItemById(name);if(item)item.enabled=!help && !busy && values.buildingReview!==true && (!standalone || (name!=='new' && name!=='open-readonly'));}
   const close = menu?.getMenuItemById('close-work'); if (close) { close.label = !help && values.created === true ? '作品を閉じる' : 'ウィンドウを閉じる'; close.enabled = !busy && values.buildingReview !== true; }
   const adjacent=menu?.getMenuItemById('adjacent-walls');if(adjacent){adjacent.enabled=!busy && values.floorplanActive===true;if(typeof values.adjacentWalls==='boolean')adjacent.checked=values.adjacentWalls;}
+  const lights=menu?.getMenuItemById('show-lights');if(lights){lights.enabled=!busy && values.created===true && !values.worldActive;lights.checked=typeof values.showLights==='boolean' && values.showLights!==alwaysShowLights;}
   const building=menu?.getMenuItemById('building-names');if(building&&typeof values.buildingNames==='boolean')building.checked=values.buildingNames;
   const reload=menu?.getMenuItemById('reload');if(reload)reload.enabled=!help && viewer && values.created===true && !busy && projectPaths.has(id);
   const cut=menu?.getMenuItemById('cut');if(cut)cut.enabled=!busy && !viewer && values.cut===true;

@@ -6,9 +6,12 @@ import fixtureIcon from '../assets/tabler/home-2.svg?raw';
 import scenarioIcon from '../assets/tabler/book.svg?raw';
 import commentsIcon from '../assets/tabler/message.svg?raw';
 
+import lightIcon from '../assets/tabler/bulb.svg?raw';
+
 const panels = [
   ['palette', 'カラーパレット', 'palette', paletteIcon],
   ['fixture-presets', '建具設定', 'home-2', fixtureIcon],
+  ['light-presets', '光源プリセット', 'bulb', lightIcon],
   ['scenario-settings', 'シナリオ構成', 'book', scenarioIcon],
   ['comments-list', 'コメント一覧', 'message', commentsIcon],
 ] as const;

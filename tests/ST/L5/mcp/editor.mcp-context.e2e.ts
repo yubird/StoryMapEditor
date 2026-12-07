@@ -474,8 +474,8 @@ async function multipleInstances():Promise<void> {
     await app.evaluate(invokeMenu,'settings');
     const dialog=page.getByRole('dialog',{name:'設定',exact:true});
     await expect(dialog.getByRole('status')).toContainText('先に起動したStoryMapEditor');
-    await expect(dialog.getByRole('switch')).toBeDisabled();
-    await expect(dialog.getByRole('switch')).not.toBeChecked();
+    await expect(dialog.getByRole('switch',{name:'MCP機能を有効化'})).toBeDisabled();
+    await expect(dialog.getByRole('switch',{name:'MCP機能を有効化'})).not.toBeChecked();
     await expect(dialog.getByRole('button',{name:'接続トークンをコピー'})).toBeDisabled();
     for (const action of ['enable','disable','copy'] as const) {
       await expect(page.evaluate(/** 画面外からの設定操作を試す。@param action IPC操作 @returns 操作結果 */ action=>window.desktop!.mcpSettings!(action),action)).rejects.toThrow('先に起動したStoryMapEditor');
@@ -518,7 +518,7 @@ async function multipleInstances():Promise<void> {
     const restarted=await launch('second');
     await restarted.app.evaluate(invokeMenu,'settings');
     const dialog=restarted.page.getByRole('dialog',{name:'設定',exact:true});
-    await expect(dialog.getByRole('switch')).toBeChecked();
+    await expect(dialog.getByRole('switch',{name:'MCP機能を有効化'})).toBeChecked();
     await expect(dialog.getByRole('button',{name:'接続トークンをコピー'})).toBeEnabled();
     expect(await probe()).toBe(401);
     expect((await readFile(path)).equals(saved)).toBe(true);
