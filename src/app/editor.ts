@@ -54,7 +54,6 @@ import { convertNameRangeToFacility } from '../features/placed-assets/convert-na
 import { RegionRoute } from '../features/map/route.ts';
 import { MIN_FONT_SIZE } from '../features/labels/defaults.ts';
 import { editSnapshot } from '../features/history/edit-snapshot.ts';
-import { importPaletteSet } from '../features/palette/file.ts';
 import { savedPaletteReferences } from '../features/palette/saved-references.ts';
 import { PaletteEditor, type PaletteEditResult } from '../features/palette/editor.ts';
 import { FixturePresetEditor } from '../features/fixture-presets/editor.ts';
@@ -452,7 +451,7 @@ export class Editor {
     if (removed && !this.session.worldEditor?.usesDrafts()) {
       if (!await this.dialog.open('色の削除を保存', [], '作品全体を保存し、現在のUndo／Redo履歴を消去します。保存後は色の削除を取り消せません。', undefined, '保存する')) return false;
       const before = this.doc, candidate = structuredClone(this.doc), wasDirty = this.dirty;
-      if (result.imported) importPaletteSet(candidate, result.palettes, 40); else replacePalette(candidate, scope, result.palettes[scope], 40);
+      replacePalette(candidate, scope, result.palettes[scope], 40);
       this.doc = candidate;
       let saved = false;
       try { saved = await this.session.save(); }
@@ -468,8 +467,7 @@ export class Editor {
         paletteReferences = await this.session.worldEditor.paletteRemovalReferences(this.session.workRegion.id, before, this.session.packageSources, result.palettes);
       } finally { this.feedback.finishLoading(indicator); }
     }
-    if (result.imported) importPaletteSet(this.doc, result.palettes, this.session.workRegion ? 40 : 20);
-    else replacePalette(this.doc, scope, result.palettes[scope], this.session.workRegion ? 40 : 20);
+    replacePalette(this.doc, scope, result.palettes[scope], this.session.workRegion ? 40 : 20);
     this.commit(before, false, paletteReferences);
     return true;
   }

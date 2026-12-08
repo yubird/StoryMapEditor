@@ -91,10 +91,11 @@ export class FixturePresetEditor {
       }
       list.append(row);
     });
+    const group = document.createElement('div'); group.className = 'panel-list-group'; group.append(list);
     if (this.save) {
       const add = themedButton('追加する', this.add.bind(this));
       add.disabled = !!this.draft || this.busy;
-      list.append(add);
+      group.append(add);
     }
     const detail = document.createElement('section'); detail.className = 'fixture-preset-detail';
     const current = this.draft ?? this.list()[this.selected];
@@ -120,7 +121,7 @@ export class FixturePresetEditor {
       dimensions.textContent = this.kind === 'window' ? `開口下端 ${sillHeightCm} cm・高さ ${openingHeightCm} cm` : `開口高さ ${openingHeightCm} cm`;
       detail.append(dimensions);
     }
-    layout.append(list, detail);
+    layout.append(group, detail);
     const status = document.createElement('p'); status.setAttribute('role', 'status'); status.textContent = this.message;
     const footer = document.createElement('div'); footer.className = 'dialog-actions';
     this.actions = undefined;

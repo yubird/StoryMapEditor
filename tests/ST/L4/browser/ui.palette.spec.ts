@@ -129,14 +129,15 @@ test('三つのモードで共通パレットを開き現在のタブだけ編�
   await expectPanelIcons(page, '.world-main .extension-panel-rail');
   await page.locator('.extension-panel-rail').getByRole('button', { name: 'カラーパレット' }).click();
   let dialog = page.locator('.palette-editor:visible'); await expect(dialog.getByRole('tab', { name: 'ワールド' })).toHaveAttribute('aria-selected', 'true');
+  await expect(dialog.getByRole('button', { name: /^(インポート|エクスポート)$/ })).toHaveCount(0);
   expect(await dialog.evaluate(/** モーダル表示か判定する。@param element パレット @returns モーダルか */ element => element.matches(':modal'))).toBe(false);
   const zoom = await page.locator('.world-zoom').locator('input').inputValue(); await page.locator('.world-toolbar').getByRole('button', { name: '拡大' }).click(); expect(await page.locator('.world-zoom').locator('input').inputValue()).not.toBe(zoom);
   await page.locator('.world-toolbar').getByRole('button', { name: '縮小' }).click();
-  await dialog.getByRole('button', { name: '色を追加' }).click(); await dialog.locator('.palette-row').last().locator('input[name=name]').fill('ワールド色');
+  await dialog.getByRole('button', { name: '追加する' }).click(); await dialog.locator('.palette-row').last().locator('input[name=name]').fill('ワールド色');
   await expectPaletteRowAlignment(dialog.locator('.palette-row'));
-  await dialog.getByRole('tab', { name: '地域', exact: true }).click(); await expect(dialog.getByRole('button', { name: '色を追加' })).toBeDisabled(); await expect(dialog.locator('.palette-row')).toHaveCount(2);
+  await dialog.getByRole('tab', { name: '地域', exact: true }).click(); await expect(dialog.getByRole('button', { name: '追加する' })).toBeDisabled(); await expect(dialog.locator('.palette-row')).toHaveCount(2);
   await expectPaletteRowAlignment(dialog.locator('.palette-row'));
-  await dialog.getByRole('tab', { name: '間取り', exact: true }).click(); await expect(dialog.getByRole('button', { name: '色を追加' })).toBeDisabled(); await dialog.getByRole('button', { name: '確定' }).click();
+  await dialog.getByRole('tab', { name: '間取り', exact: true }).click(); await expect(dialog.getByRole('button', { name: '追加する' })).toBeDisabled(); await dialog.getByRole('button', { name: '確定' }).click();
   await expect(dialog.getByRole('status')).toHaveText('カラーパレットを反映しました。');
   await expect(dialog).toBeVisible();
   await clickWorld(page, 8, 12); await expect(page.getByRole('button', { name: '地域を編集' })).toBeEnabled(); await page.getByRole('button', { name: '地域を編集' }).click();
@@ -148,15 +149,17 @@ test('三つのモードで共通パレットを開き現在のタブだけ編�
   await expect(page.locator('#map-tools wa-button.active').first().getByRole('button')).toHaveCSS('background-color', 'rgb(53, 77, 61)');
   await expect(page.locator('#named-palette-panel').getByRole('button', { name: 'カラーパレットを表示' })).toHaveCount(0);
   dialog = page.locator('.palette-editor:visible');
-  await expect(dialog.getByRole('tab', { name: '地域', exact: true })).toHaveAttribute('aria-selected', 'true'); await expect(dialog.getByRole('button', { name: '色を追加' })).toBeEnabled();
-  await dialog.getByRole('tab', { name: 'ワールド' }).click(); await expect(dialog.locator('.palette-row').last().locator('input[name=name]')).toHaveValue('ワールド色'); await expect(dialog.getByRole('button', { name: '色を追加' })).toBeDisabled(); await page.locator('.extension-panel-rail [data-panel=palette]').click();
+  await expect(dialog.getByRole('tab', { name: '地域', exact: true })).toHaveAttribute('aria-selected', 'true'); await expect(dialog.getByRole('button', { name: '追加する' })).toBeEnabled();
+  await expect(dialog.getByRole('button', { name: /^(インポート|エクスポート)$/ })).toHaveCount(0);
+  await dialog.getByRole('tab', { name: 'ワールド' }).click(); await expect(dialog.locator('.palette-row').last().locator('input[name=name]')).toHaveValue('ワールド色'); await expect(dialog.getByRole('button', { name: '追加する' })).toBeDisabled(); await page.locator('.extension-panel-rail [data-panel=palette]').click();
   await selectFacility(page, facility); await enterFloorplan(page); await expect(page.locator('#plan-tools .section h3')).toHaveText(['操作','地形','通行','建築','床材','設置物']); await expect(page.locator('#plan-tools [data-action=comment-tool]')).toHaveAttribute('data-icon','message-circle'); await expectPanelIcons(page, '.workspace .extension-panel-rail'); await page.locator('.extension-panel-rail').getByRole('button', { name: 'カラーパレット' }).click(); dialog = page.locator('.palette-editor:visible');
   await expectNameTag(page, '#plan-tools');
   await expect(page.locator('.sidebar:has(#plan-tools)')).toHaveCSS('background-color', 'rgb(40, 44, 50)');
   await expect(page.locator('#plan-tools wa-button.active').first().getByRole('button')).toHaveCSS('background-color', 'rgb(53, 77, 61)');
-  await expect(dialog.getByRole('tab', { name: '間取り', exact: true })).toHaveAttribute('aria-selected', 'true'); await expect(dialog.getByRole('button', { name: '色を追加' })).toBeEnabled();
+  await expect(dialog.getByRole('tab', { name: '間取り', exact: true })).toHaveAttribute('aria-selected', 'true'); await expect(dialog.getByRole('button', { name: '追加する' })).toBeEnabled();
+  await expect(dialog.getByRole('button', { name: /^(インポート|エクスポート)$/ })).toHaveCount(0);
   await expectPaletteRowAlignment(dialog.locator('.palette-row'));
-  await dialog.getByRole('tab', { name: 'ワールド' }).click(); await expect(dialog.locator('.palette-row').last().locator('input[name=name]')).toHaveValue('ワールド色'); await expect(dialog.getByRole('button', { name: '色を追加' })).toBeDisabled(); await page.locator('.extension-panel-rail [data-panel=palette]').click();
+  await dialog.getByRole('tab', { name: 'ワールド' }).click(); await expect(dialog.locator('.palette-row').last().locator('input[name=name]')).toHaveValue('ワールド色'); await expect(dialog.getByRole('button', { name: '追加する' })).toBeDisabled(); await page.locator('.extension-panel-rail [data-panel=palette]').click();
 });
 
 test('ワールドの共通テーマで選択・無効・フォーカスを区別し、見出しとEscapeで閉じる', /** 代表モーダルと拡張パネルのテーマおよび閉じる操作を狭いウィンドウで確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
@@ -217,9 +220,9 @@ test('ワールドの共通テーマで選択・無効・フォーカスを区�
   await expect(apply).toBeDisabled();
   await expect(reset).toBeHidden();
   await expect(palette.locator('wa-button[data-palette-add]')).toBeVisible();
-  await expect(palette.getByRole('button', { name: '色を追加' })).toHaveCSS('background-color', normalColor);
+  await expect(palette.getByRole('button', { name: '追加する' })).toHaveCSS('background-color', normalColor);
   await expect(palette.getByRole('tab', { name: 'ワールド' })).toHaveCSS('background-color', selectedColor);
-  await palette.getByRole('button', { name: '色を追加' }).click();
+  await palette.getByRole('button', { name: '追加する' }).click();
   const name = palette.locator('.palette-row').last().locator('input[name=name]');
   await name.fill('仮の色');
   await expect(apply).toBeEnabled();
@@ -250,7 +253,7 @@ test('ワールドの共通テーマで選択・無効・フォーカスを区�
   await expect(fixtureRow).toHaveCSS('outline-color', focusColor);
   await expect(fixture.locator('wa-button.themed-primary').getByRole('button', { name: '確定', exact: true })).toBeVisible();
   await toggle.press('Enter');
-  await palette.getByRole('button', { name: '色を追加' }).click();
+  await palette.getByRole('button', { name: '追加する' }).click();
   await name.fill('確定した色');
   await name.press('Enter');
   await expect(palette.getByRole('status')).toHaveText('カラーパレットを反映しました。');
@@ -332,7 +335,7 @@ test('拡張パネルを右端で開閉し、未確定の編集は切替・閉�
   expect(bounds.x + bounds.width).toBe((await rail.boundingBox())!.x);
   expect((await canvas.boundingBox())!.width + bounds.width).toBeCloseTo(width);
 
-  await panel.getByRole('button', { name: '色を追加' }).click();
+  await panel.getByRole('button', { name: '追加する' }).click();
   const name = panel.locator('.palette-row').last().locator('input[name=name]');
   await name.fill('仮の色');
   await panel.getByRole('tab', { name: '地域', exact: true }).click();
@@ -396,6 +399,13 @@ for (const readOnly of [false, true]) for (const [id, name] of [
       await expect(page.locator(`${workspace} > .extension-panel`)).toBeVisible();
       await expect(panel.getByRole('heading', { name, exact: true })).toBeVisible();
       if (id === 'palette') await expect(panel.getByRole('tab', { name: mode, exact: true })).toHaveAttribute('aria-selected', 'true');
+      if (!readOnly && ['palette', 'fixture-presets', 'light-presets'].includes(id)) {
+        const list = panel.locator('.palette-list, .fixture-preset-list');
+        const add = list.locator('+ wa-button');
+        await expect(add.getByRole('button', { name: '追加する', exact: true })).toBeVisible();
+        const listBox = (await list.boundingBox())!, addBox = (await add.boundingBox())!;
+        expect(Math.abs(addBox.y - listBox.y - listBox.height)).toBeLessThanOrEqual(1);
+      }
       await expect(button).toHaveAttribute('aria-pressed', 'true');
       await expect(page.locator('.extension-panel-rail wa-button[aria-pressed=true]')).toHaveCount(1);
     }

@@ -375,7 +375,7 @@ test('目印の配置・名称補足・ワールド色・移動・拡張・削�
   let palette = page.getByRole('dialog');
   await expect(palette.getByRole('heading')).toHaveText('カラーパレット');
   await expect(palette.locator('.palette-row').first().locator('[name=color]')).toBeDisabled(); await expect(palette.locator('.palette-row').first().locator('input[name=name]')).toHaveAttribute('readonly', '');
-  await palette.getByRole('button', { name: '色を追加', exact: true }).click(); await palette.locator('.palette-row').last().locator('input[name=name]').fill('関所色'); await palette.locator('.palette-row').last().locator('[name=color]').fill('#c74635'); await palette.getByRole('button', { name: '確定', exact: true }).click();
+  await palette.getByRole('button', { name: '追加する', exact: true }).click(); await palette.locator('.palette-row').last().locator('input[name=name]').fill('関所色'); await palette.locator('.palette-row').last().locator('[name=color]').fill('#c74635'); await palette.getByRole('button', { name: '確定', exact: true }).click();
   await page.locator('.extension-panel-rail [data-panel=palette]').click();
   await page.getByRole('button', { name: '目印', exact: true }).click(); await expect(page.locator('.world-brush-controls')).toBeHidden(); await clickWorld(page, 5, 5);
   let settings = page.getByRole('dialog'); await settings.getByLabel('名称', { exact: true }).fill('関所'); await settings.getByLabel('補足', { exact: true }).fill('国境の検問'); await settings.getByRole('button', { name: '関所色', exact: true }).click(); await settings.getByRole('button', { name: '確定', exact: true }).click();

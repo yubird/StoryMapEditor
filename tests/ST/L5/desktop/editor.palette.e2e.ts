@@ -11,17 +11,6 @@ import { tmpdir } from 'node:os';
 import { WorkPackage } from '../../../../src/features/persistence/work-package.ts';
 import { quitApp, workRegionStore, viewerMenu } from '../../../helpers/desktop-editor.ts';
 
-/** パレット専用の保存形式・保存名を検証して一時ファイルへ出力する。@param electron Electron API @param path 保存先 @returns なし */
-function approvePaletteSave({ dialog }: typeof import('electron'), path: string): void {
-  /** パレット用の保存ダイアログへ保存先を返す。@param args ダイアログ引数 @returns 保存先 */
-  async function approved(...args: unknown[]): Promise<Electron.SaveDialogReturnValue> {
-    const options = args[args.length - 1] as Electron.SaveDialogOptions;
-    if (!options.defaultPath?.endsWith('.smepalette') || options.filters?.[0].extensions[0] !== 'smepalette') throw new Error('パレット専用の保存ダイアログではありません。');
-    return { canceled: false, filePath: path };
-  }
-  dialog.showSaveDialog = approved;
-}
-
 /** アプリの上部ボタンから地域パレットを操作する。@param なし @returns 検証完了 */
 async function nativePalette(): Promise<void> {
   const environment: Record<string, string> = {};
@@ -35,18 +24,18 @@ async function nativePalette(): Promise<void> {
     await expect(page.getByRole('dialog').locator('.palette-row')).toHaveCount(1);
     await page.getByRole('dialog').locator('input[readonly]').focus();
     await expect.poll(/** 読み取り専用の名称欄ではカットを禁止する。@param なし @returns 有効状態 */ async () => (await application.evaluate(viewerMenu)).cut).toBe(false);
-    await page.getByRole('dialog').getByRole('button', { name: '色を追加', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: '追加する', exact: true }).click();
     await page.getByRole('dialog').locator('.palette-row').last().locator('input[name=name]').fill('ネイティブ色');
     await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
     await expect(page.getByRole('dialog').getByRole('status')).toContainText('カラーパレットを反映しました');
     const toggle = page.locator('.extension-panel-rail').getByRole('button', { name: 'カラーパレット', exact: true });
     await toggle.click(); await expect(page.locator('.palette-editor')).toBeHidden();
     await toggle.click(); await expect(page.getByRole('dialog').locator('.palette-row').last().locator('input[name=name]')).toHaveValue('ネイティブ色');
-    const directory = await mkdtemp(join(tmpdir(), 'storymap-palette-')), palettePath = join(directory, '共有色.smepalette'); await application.evaluate(approvePaletteSave, palettePath);
-    await page.getByRole('dialog').getByRole('button', { name: 'エクスポート', exact: true }).click(); await expect(page.getByRole('dialog').getByRole('status')).toContainText('エクスポートしました');
-    const exported = JSON.parse(await readFile(palettePath, 'utf8')); expect(exported.palettes.map[1].name).toBe('ネイティブ色'); expect(exported.palettes.floorplan).toHaveLength(1);
+    for (const name of ['インポート', 'エクスポート']) {
+      await expect(page.getByRole('dialog').getByRole('button', { name, exact: true })).toHaveCount(0);
+    }
     await toggle.click(); await expect(page.locator('.palette-editor')).toBeHidden();
-    await expect(page.locator('#named-palette-panel').getByRole('button', { name: '色を追加', exact: true })).toHaveCount(0);
+    await expect(page.locator('#named-palette-panel').getByRole('button', { name: '追加する', exact: true })).toHaveCount(0);
   } finally { await application.evaluate(quitApp); await application.close(); }
 }
 
@@ -210,7 +199,7 @@ test('未保存の共有色をワールドで参照でき、プリセットUndo�
     await enterRegionFromWorld(page);
     await page.locator('.extension-panel-rail [data-panel=palette]').click();
     const palette = page.locator('.palette-editor');
-    await palette.getByRole('button', { name: '色を追加' }).click();
+    await palette.getByRole('button', { name: '追加する' }).click();
     await palette.locator('.palette-row').last().locator('input[name=name]').fill('未保存の地域色');
     await palette.getByRole('button', { name: '確定', exact: true }).click();
     await page.locator('[data-action=world-back]').click();

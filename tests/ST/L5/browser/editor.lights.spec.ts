@@ -209,3 +209,24 @@ test('同じ敷地の別棟と母屋の平屋部分に天井灯を設置でき�
     await expect(page.locator('#selection-info')).toHaveText('光源：天井灯');
   }
 });
+
+test('光源プリセットが20件でも行の高さを保ち末尾までスクロールできる', /** 登録件数による行の縮小と追加ボタンの移動を検出する。@param fixtures ブラウザー画面 @returns 完了 */ async ({ page }) => {
+  await startMap(page);
+  await page.locator('[data-panel=light-presets]').click();
+  const panel = page.getByRole('dialog', { name: '光源プリセット' });
+  const list = panel.locator('.fixture-preset-list'), rows = list.locator('.fixture-preset-name');
+  const add = panel.getByRole('button', { name: '追加する', exact: true });
+  const standardHeight = (await rows.first().boundingBox())!.height;
+  for (let i = 1; i < 20; i++) await add.click();
+  await expect(rows).toHaveCount(20);
+  await expect(add).toBeDisabled();
+  const heights = await rows.evaluateAll(/** 各行の表示高さを取得する。@param elements 全行 @returns CSSピクセル単位の高さ */ elements =>
+    elements.map(/** 行の高さを測る。@param element 行 @returns 高さ */ element => element.getBoundingClientRect().height));
+  expect(Math.min(...heights)).toBeGreaterThanOrEqual(standardHeight - 1);
+  const before = await add.boundingBox();
+  await rows.last().scrollIntoViewIfNeeded();
+  expect(await list.evaluate(/** 一覧内のスクロール量を取得する。@param element 一覧 @returns 縦方向の移動量 */ element => element.scrollTop)).toBeGreaterThan(0);
+  expect(await add.boundingBox()).toEqual(before);
+  await rows.last().click();
+  await expect(panel.getByRole('textbox', { name: 'プリセット名' })).toHaveValue('新しい光源');
+});

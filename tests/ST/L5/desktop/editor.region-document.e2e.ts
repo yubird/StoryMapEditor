@@ -38,7 +38,7 @@ test('パッケージ版で地域を作成して作品へ保存する', /** 実�
     await expect(measure).toBeEnabled();
     await page.locator('.extension-panel-rail').getByRole('button', { name: 'カラーパレット' }).click();
     const palette = page.locator('.palette-editor:visible'); await expect(palette.getByRole('tab', { name: '地域', exact: true })).toHaveAttribute('aria-selected', 'true');
-    await palette.getByRole('tab', { name: 'ワールド' }).click(); await expect(palette.getByRole('button', { name: '色を追加' })).toBeDisabled();
+    await palette.getByRole('tab', { name: 'ワールド' }).click(); await expect(palette.getByRole('button', { name: '追加する' })).toBeDisabled();
     await page.locator('.extension-panel-rail').getByRole('button', { name: 'カラーパレット' }).click(); await expect(palette).toBeHidden();
     await selectChoice(page.locator('#north'), 'right');
     const root = join(directory, 'jp.yubird.storymapeditor-workspace');
