@@ -38,7 +38,7 @@ test('パッケージ版で地域を作成して作品へ保存する', /** 実�
     await expect(measure).toBeEnabled();
     await page.locator('.extension-panel-rail').getByRole('button', { name: 'カラーパレット' }).click();
     const palette = page.locator('.palette-editor:visible'); await expect(palette.getByRole('tab', { name: '地域', exact: true })).toHaveAttribute('aria-selected', 'true');
-    await palette.getByRole('tab', { name: 'ワールド' }).click(); await expect(palette.getByRole('button', { name: '色を追加' })).toBeDisabled();
+    await palette.getByRole('tab', { name: 'ワールド' }).click(); await expect(palette.getByRole('button', { name: '追加する' })).toBeDisabled();
     await page.locator('.extension-panel-rail').getByRole('button', { name: 'カラーパレット' }).click(); await expect(palette).toBeHidden();
     await selectChoice(page.locator('#north'), 'right');
     const root = join(directory, 'jp.yubird.storymapeditor-workspace');
@@ -247,8 +247,26 @@ async function nativeWorkflow(): Promise<void> {
     await expect.poll(/** 保存後に開く操作が可能になるまで待つ。@param なし @returns メニューが有効か */ async () => application.evaluate(/** 開く項目の状態を取る。@param electron Electron API @returns 有効か */ ({ Menu }) => !!Menu.getApplicationMenu()?.getMenuItemById('open')?.enabled)).toBe(true);
     await application.evaluate(approveOpen,path); await application.evaluate(invokeMenu, 'open'); await expect(page.locator('#status')).toContainText('読み込みました');
     await page.getByLabel('ワールド表示キャンバス').click({ position: { x: 104, y: 104 } }); await expect(page.getByRole('button', { name: '地域を編集', exact: true })).toBeEnabled(); await page.getByRole('button', { name: '地域を編集', exact: true }).click(); await expect(page.locator('#map-canvas')).toBeVisible();
+    await page.evaluate(/** 保存直後の間取り検証をメニュー確認まで保留する。@param なし @returns なし */ () => {
+      const NativeWorker = window.Worker;
+      window.Worker = class extends NativeWorker {
+        /** 間取り検証Workerへの最初の要求だけを保留する。@param url Worker URL @param options 起動設定 @returns Worker */
+        constructor(url: URL | string, options?: WorkerOptions) {
+          super(url, options);
+          if (!String(url).includes('package-validation.worker')) return;
+          window.Worker = NativeWorker;
+          this.postMessage = /** 検証を再開する操作を登録する。@param request 検証要求 @returns なし */ (request: unknown) => {
+            window.releasePackageRead = /** 元のWorkerへ要求を渡す。@param なし @returns なし */ () => super.postMessage(request);
+          };
+        }
+      };
+    });
     await application.evaluate(invokeMenu, 'save'); await expect(page.locator('#status')).toContainText('保存ファイルを書き出しました');
-    await page.locator('#map-canvas').click({ position: { x: 120, y: 120 }, button: 'right' }); await page.locator('#context').getByRole('button', { name: '間取りを編集', exact: true }).click(); await expect(page.locator('#map-name')).toContainText('施設'); await expect(page.locator('.level-breadcrumb [slot=trigger], .level-breadcrumb:not(:has(wa-dropdown))')).toHaveText('1階'); await page.locator('#stage').evaluate(resetNativeView, VIEW_MARGIN);
+    await page.locator('#map-canvas').click({ position: { x: 120, y: 120 }, button: 'right' }); const openPlan = page.locator('#context').getByRole('button', { name: '間取りを編集', exact: true });
+    await expect(openPlan).toBeDisabled(); await expect(page.locator('#context [role=status]')).toHaveText('間取りを検証中…');
+    await page.evaluate(/** 間取りの検証を再開する。@param なし @returns なし */ () => window.releasePackageRead!());
+    await expect(openPlan).toBeEnabled(); await expect(page.locator('#context [role=status]')).toHaveCount(0);
+    await openPlan.click(); await expect(page.locator('#map-name')).toContainText('施設'); await expect(page.locator('.level-breadcrumb [slot=trigger], .level-breadcrumb:not(:has(wa-dropdown))')).toHaveText('1階'); await page.locator('#stage').evaluate(resetNativeView, VIEW_MARGIN);
     await page.screenshot({ path: 'test-results/desktop.png' });
     await page.getByRole('button', { name: '畳', exact: true }).click(); await page.locator('#map-canvas').click({ position: { x: 132, y: 100 } }); await expect(page.locator('.region-modified')).toBeVisible();
     await application.evaluate(closeWindow, false);

@@ -52,7 +52,8 @@ export async function openLightPresets(presets: Preset[], readOnly: boolean, sav
       button.setAttribute('aria-pressed',String(i===index)); list.append(button); buttons.push(button);
     }
     const current=draft[index], activeButton=buttons[index], locked=readOnly || index===0;
-    if (!readOnly) { const plus=themedButton('追加する',add); plus.disabled=draft.length>=20; list.append(plus); }
+    const group = document.createElement('div'); group.className = 'panel-list-group'; group.append(list);
+    if (!readOnly) { const plus=themedButton('追加する',add); plus.disabled=draft.length>=20; group.append(plus); }
     const detail=document.createElement('section'); detail.className='fixture-preset-detail light-preset-fields';
     const name=new WaInput(); name.label='プリセット名'; name.value=current.name; name.required=true; name.maxlength=300; name.disabled=locked;
     name.addEventListener('input',/** 名称の下書きを更新する。@param なし @returns なし */ () => {
@@ -71,7 +72,7 @@ export async function openLightPresets(presets: Preset[], readOnly: boolean, sav
     power.select.addEventListener('change',/** 明るさの目安を更新する。@param なし @returns なし */ () => { current.watts=Number(power.select.value); refresh(); });
     detail.append(name,surface.label); if (current.surface!=='天井') detail.append(height); detail.append(power.label);
     if (!locked) detail.append(themedButton('削除',remove));
-    form.replaceChildren(heading,list,detail); if (!readOnly) form.append(actions.element); refresh();
+    form.replaceChildren(heading,group,detail); if (!readOnly) form.append(actions.element); refresh();
   }
   render();
   await new Promise<void>(/** パネルの終了を待つ。@param resolve 終了処理 @returns なし */ resolve => {

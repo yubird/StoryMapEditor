@@ -1,5 +1,5 @@
 import { readAppSettings, updateAppSettings } from './app-settings.js';
-import { installMcpSettings, reserveMcpOwnership } from './mcp-settings.js';
+import { installMcpSettings, reserveMcpOwnership } from './mcp/settings.js';
 import { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, systemPreferences } from 'electron';
 import { readFile, stat, writeFile, rename, unlink } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
@@ -168,12 +168,12 @@ async function chooseExportTarget(event: Electron.IpcMainInvokeEvent, filename: 
   return target;
 }
 /** ネイティブ保存ダイアログで選んだファイルへ保存する。@param event 要求元 @param payload 内容と保存名 @returns 保存結果 */
-async function saveFile(event: Electron.IpcMainInvokeEvent, payload: { content: string | Uint8Array; filename: string; format: 'smepkg' | 'png' | 'smepalette'; project?: 'save' | 'save-as'; exportToken?: string }): Promise<boolean> {
+async function saveFile(event: Electron.IpcMainInvokeEvent, payload: { content: string | Uint8Array; filename: string; format: 'smepkg' | 'png'; project?: 'save' | 'save-as'; exportToken?: string }): Promise<boolean> {
   const window = BrowserWindow.fromWebContents(event.sender);
   if (!window || event.senderFrame !== event.sender.mainFrame || !event.senderFrame?.url.startsWith('file:')) throw new Error('保存の要求元が不正です。');
   if ((viewerWindows.has(event.sender.id) || readOnlyWindows.has(event.sender.id))) throw new Error('閲覧専用ウィンドウからは保存できません。');
   const isBinary = payload?.content instanceof Uint8Array;
-  if (!payload || (!isBinary && typeof payload.content !== 'string') || typeof payload.filename !== 'string' || !['smepkg', 'png', 'smepalette'].includes(payload.format)) throw new Error('保存内容が不正です。');
+  if (!payload || (!isBinary && typeof payload.content !== 'string') || typeof payload.filename !== 'string' || !['smepkg', 'png'].includes(payload.format)) throw new Error('保存内容が不正です。');
   if (payload.content.length > 150 * 1024 * 1024) throw new Error('保存内容が不正です。');
   const data = isBinary ? Buffer.from((payload.content as Uint8Array).buffer, (payload.content as Uint8Array).byteOffset, (payload.content as Uint8Array).byteLength) : Buffer.from(payload.content as string, 'base64');
   const current = projectPaths.get(event.sender.id);
@@ -186,7 +186,7 @@ async function saveFile(event: Electron.IpcMainInvokeEvent, payload: { content: 
     exportTargets.delete(event.sender.id);
   }
   if (!path) {
-    const result = await dialog.showSaveDialog(window, { title: payload.project === 'save-as' ? '名前を付けて保存' : '保存先を選択', defaultPath: payload.project && current ? current : basename(payload.filename), filters: [{ name: payload.format === 'smepalette' ? 'StoryMapEditorパレット' : document ? 'StoryMapEditorデータ' : 'PNG画像', extensions: [payload.format] }] });
+    const result = await dialog.showSaveDialog(window, { title: payload.project === 'save-as' ? '名前を付けて保存' : '保存先を選択', defaultPath: payload.project && current ? current : basename(payload.filename), filters: [{ name: document ? 'StoryMapEditorデータ' : 'PNG画像', extensions: [payload.format] }] });
     if (result.canceled || !result.filePath) return false;
     path = result.filePath;
   }

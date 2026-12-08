@@ -1,0 +1,106 @@
+# get_region_route
+
+表示中の地域の徒歩経路、または指定地点を結ぶ経路を読む。 [ツール一覧](README.md)・[共通の接続・応答仕様](mcp.protocol.md)
+
+## 入力
+
+| 項目名 | 型 | 必須 | 意味・制約 |
+| --- | --- | --- | --- |
+| `diagram` | object | 必須 | 対象図面の参照。workId と mode、およびモードに対応するID・階。 |
+| `stops` | array | 任意 | 基準セルの点 {x,y} または {facilityId,entrance?} を出発から到着の順に2〜12件。entrance は1〜4。 |
+| `offset` | integer | 任意 | 0始まりの開始位置。既定0。 |
+| `limit` | integer | 任意 | 1ページの件数。既定30、1〜100。 |
+
+表示中の地域図面を指定する。stops を省略すると編集中の経路を読み、指定すると画面の経路を保って別の行程を探索する。
+
+## 応答項目
+
+対象図面を示す `work`・`diagram`・`north`・`cellMeters`・`coordinateUnit`・`origin` と、対象に応じた地域・施設・階の情報は[図面の共通項目](mcp.protocol.md#図面と座標)に従う。
+
+| 項目名 | 型 | 意味・出現条件 |
+| --- | --- | --- |
+| `source` / `status` | string | source は editor または requested。経路確定は ready、操作中は inactive・selecting・searching・warning。指定経路では noRoad・chooseRoad・unreachable も返す。 |
+| `stops` / `stopIndex` / `requestedStop` / `options` | object[] / integer / object / object[] | 採用地点。道路なしの場合は0始まりの対象番号と要求地点、候補が複数なら対象番号と選択肢を返す。message は状態理由。 |
+| `distanceMeters` / `walkingReference` | number / object | ready 時の道路上の行程（m）、計算元 source、仮定 assumption、速度別の estimates（name・speedKmh・minutes）。時間は待機や滞在を含まない参考値。 |
+| `sections` / `totalSections` / `nextOffset` | object[] / integer / integer または null | 地形・軌道の組合せが連続する区間。各区間は from・to・terrain・trackIds・cells。画面の警告があるときは warning も返す。 |
+
+## 呼び出しと応答例
+
+テスト作品での `arguments` と、対応する `result.structuredContent`。
+
+```json
+{
+  "diagram": {
+    "workId": "218e82ec-80ba-49a8-ab0b-94fb98d83ec4",
+    "mode": "region",
+    "regionId": "20000000-0000-4000-8000-000000000001"
+  }
+}
+```
+
+```json
+{
+  "work": {"id": "218e82ec-80ba-49a8-ab0b-94fb98d83ec4", "name": "試験ワールド"},
+  "diagram": {
+    "workId": "218e82ec-80ba-49a8-ab0b-94fb98d83ec4",
+    "mode": "region",
+    "regionId": "20000000-0000-4000-8000-000000000001"
+  },
+  "region": {"id": "20000000-0000-4000-8000-000000000001", "name": "新しい地域マップ"},
+  "north": "right",
+  "cellMeters": 8,
+  "coordinateUnit": "baseCell",
+  "origin": "topLeftZeroBased",
+  "source": "editor",
+  "status": "ready",
+  "stops": [{"point": {"x": 0.125, "y": 4.125}}, {"point": {"x": 7.625, "y": 4.125}}],
+  "distanceMeters": 60,
+  "walkingReference": {
+    "source": "StoryMapEditor",
+    "assumption": "行程をアプリが仮定した一定速度で歩く場合の参考値。待ち時間・滞在時間を含まない。",
+    "estimates": [
+      {"name": "ゆっくり目", "speedKmh": 3, "minutes": 2},
+      {"name": "普通", "speedKmh": 4, "minutes": 1},
+      {"name": "早足", "speedKmh": 5, "minutes": 1}
+    ]
+  },
+  "sections": [
+    {
+      "from": {"x": 0.125, "y": 4.125},
+      "to": {"x": 3.625, "y": 4.125},
+      "terrain": {"kind": "road", "name": "街道", "color": "#595959", "walkable": true},
+      "trackIds": [],
+      "cells": 15
+    },
+    {
+      "from": {"x": 3.875, "y": 4.125},
+      "to": {"x": 4.375, "y": 4.125},
+      "terrain": {"kind": "street", "name": "その他の道", "color": "#a5a5a5", "walkable": true},
+      "trackIds": [],
+      "cells": 3
+    },
+    {
+      "from": {"x": 4.625, "y": 4.125},
+      "to": {"x": 4.625, "y": 4.125},
+      "terrain": {"kind": "street", "name": "その他の道", "color": "#a5a5a5", "walkable": true},
+      "trackIds": ["3f9fa9bc-ffe9-4b2a-8c86-43fe54312f06"],
+      "cells": 1
+    },
+    {
+      "from": {"x": 4.875, "y": 4.125},
+      "to": {"x": 7.625, "y": 4.125},
+      "terrain": {"kind": "street", "name": "その他の道", "color": "#a5a5a5", "walkable": true},
+      "trackIds": [],
+      "cells": 12
+    }
+  ],
+  "totalSections": 4,
+  "nextOffset": null
+}
+```
+
+## 関連実装・テスト
+
+- [`queryRegion`](../../../../src/features/mcp/region-query.ts)
+- [`readRegion`](../../../../src/features/mcp/region.ts)
+- [編集状態からの要求振り分け](../../../../src/app/editor.ts)・[製品版テスト「ローカルMCPで起動中の編集状態を取得し、再起動後に再接続する」](../../../../tests/ST/L6/mcp/mcp.tools.e2e.ts)

@@ -23,7 +23,7 @@
 
 ## L4 アプリUI制御
 
-- [アプリの画面とメニュー](L4/ui.application-menu.md)（[MCP接続と作品の照会](L4/ui.application-menu.md#mcp接続と作品の照会)）
+- [アプリの画面とメニュー](L4/ui.application-menu.md)（[MCP接続設定](L4/ui.application-menu.md#mcp接続と作品の照会)）
 - [作品を開く・閉じる](L4/ui.document-open.md)
 - [閲覧専用モード](L4/ui.read-only.md)
 - [地域と間取りの入場制限](L4/ui.region-entry.md)
@@ -48,3 +48,8 @@
 - [地域・間取りの隧道編集](L5/editor.tunnel.md)
 - [作品内の履歴操作](L5/editor.work-history.md)
 - [ワールドと地域の操作](L5/editor.world.md)
+
+## L6 外部連携
+
+- [MCPツール一覧・個別設計書](L6/mcp/README.md)
+- [MCPの接続・認証・共通応答](L6/mcp/mcp.protocol.md)

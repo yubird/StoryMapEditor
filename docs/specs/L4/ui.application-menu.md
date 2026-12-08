@@ -14,24 +14,7 @@ macOSアプリ `StoryMapEditor.app` を利用対象とする。OSの「ファイ
 
 同じ設定ディレクトリを使うプロセスのうち、最初に担当ロックを取得したアプリだけが設定を変更し、接続を受ける。担当を終了すると接続も終了する。後発のアプリは再起動後に担当できる。設定は通常 `~/.storymap/settings.json` に保存する。トークンはアプリが発行し、macOSのキーチェーンを利用して暗号化する。再起動・ポート変更でも同じ値を使い、無効化すると失効する。「設定…」に接続先を表示し、トークンは専用ボタンでコピーする。クライアントは各要求の `Authorization` ヘッダーに `Bearer <トークン>` を指定する。
 
-作品を開くと作品セッションを識別する `workId` が発行される。図面の参照には応答の `diagram` を使う。作品を開き直したときはIDを取得し直す。座標は図面左上が原点の基準セルで、表示範囲には実在するセルとの重なりを示す1始まりの列・行も付く。照会は編集対象ウィンドウの未保存状態を反映し、別図面を指定しても作者の表示・選択・編集中の経路を維持する。
-
-| ツール | 照会内容 |
-| --- | --- |
-| `get_editor_context` | 作品・モード・階・ツール・選択と、表示中の矩形、倍率、画素寸法を返す。選択光源は配置時の設定と位置を返し、間取りでは上下階も照合する。 |
-| `get_floorplan_overview` | 敷地面積・外接矩形、建物ごとの階と登録部屋、階別の未所属部屋を返す。`includeSiteShape` で敷地の実形状を基準セル単位の矩形列として取得できる。 |
-| `find_places`・`get_place`・`list_nearby` | 名前・補足・種別で検索し、所属、中心、寸法、面積、子図面を照会する。周囲の対象は中心間の直線距離と図面の北を基準にした方角で比較する。部屋は共有壁のある隣室や建具の件数を返し、明細指定で壁区間と各戸・窓を返す。建具の向きはその部屋を基準にし、各段の素材、高さ、光透過率・光拡散・風透過率を返す。透過率は0〜1の素材参考値。雨戸の有無と開閉の保存値も取得できる。[建具設定](../L5/editor.fixtures.md) |
-| `get_region_route`・`inspect_region_layers` | 地域で表示中の経路、または指定した出発・経由（最大10か所）・到着の経路を読む。採用地点、実際の行程距離、速度別の参考時間、道の切り替わり、軌道の重なりを返す。点・矩形でもレイヤーを照会できる。徒歩時間はアプリが仮定した速度による目安。[ルート探索](../L5/editor.route-search.md) |
-| `list_comments`・`get_comment` | 作者のシナリオ順にコメントを探し、本文、補足、ジャンプ先の図面・位置と参照可否を読む。作品とコメントのIDでその場面の画像を取得できる。 |
-| `render_map`・`get_map_legend` | 全体、矩形、取得済み表示範囲、場所またはコメントの中心を指定してPNGを1枚取得する。中心指定では対象の見切れ（`targetClipped`）と次の範囲（`nextSize`）を返す。同じ描画IDの一点・矩形・対象IDから、描画時点の地形、道路、軌道、パレット色、透明背景の名称範囲や建具の素材を照合できる。一点の建具凡例には部屋基準の方角を付けない。[PNGの範囲と倍率](../L5/editor.floorplan-editing.md#png出力) |
-
-間取りの建物は `find_places` の `kind: "building"` で検索できる。`get_place` は建物IDから各階の登録部屋、部屋IDから登録建物（未所属はnull）を返す。所属は登録時の階・部屋IDから読み、範囲確認待ちは `needsReview` で示す。部屋の光源件数は同じ階の部屋の実セルで数え、明細には各灯の位置・設置面・高さ・プリセット名と `equivalentLedWatts` を含む。これは同程度の明るさを持つLEDランプの消費電力（W）の目安である。
-
-`list_nearby` は部屋ID・図面矩形・表示範囲から周辺の光源・窓・戸・部屋も検索できる。`render_map` の `includeLights` は光源記号、間取りの `includeBuildings` は敷地境界・対象階の登録建物範囲と名称を重ねる。画像上の一点の `get_map_legend` は描画時点の敷地内外・登録建物・登録部屋・床材を返す。床材や記号、矩形内の建具を合わせて部屋外の回廊も調べられる。
-
-`verticalContext` は部屋の実セルまたは光源・画像の一点を全階の同じ平面位置に重ねる。各階の床材・壁の囲み・登録部屋内かどうか・囲みを構成する建物と天井の根拠を返す。部屋は状態別の分割セル数・外接矩形・代表点、光源と画像の一点は各階の観測値を返す。直上階の床が天井となる位置、穴、壁・部屋内の床材未登録（吹き抜け候補）、屋根下、地下の掘削範囲を区別する。敷地一覧にも `ceilingRule` で読み方を示す。天井の実高・上下階への光の到達・照度は算出しない。
-
-HTTP受付と認証は独立プロセスで行い、作品データは認証済みのツール要求を受けて取得する。検索・経路・コメント・PNG描画・凡例の集計はWorkerで処理し、要求単位で切断・取消・期限切れを扱う。描画元は作品ごとに直近3枚、各2分までメモリに保持し、作品を閉じたときも解放する。PNGと凡例用の一時ファイルは作成しない。未表示図面の読み取りには既存の[作品の作業領域](../L2/io.workspace.md)を利用する。
+外部クライアントから利用できる機能は[L6のツール一覧](../L6/mcp/README.md)、通信と応答形式は[MCP共通仕様](../L6/mcp/mcp.protocol.md)を参照する。
 
 ### StoryMapEditorについて
 
@@ -81,6 +64,8 @@ macOSパッケージに含めるElectronの言語データは日本語と英語�
 
 画面右端に「カラーパレット」「建具設定」「光源プリセット」「シナリオ構成」「コメント一覧」のボタンを上から縦に並べる。ボタンを押すと、その左隣に対応する拡張パネルを埋め込みで表示する。右ペインを保持し、パネルの幅に応じて描画領域を縮める。展開中のボタンに共通の選択状態を表示する。タイトルの文字サイズと本文までの間隔は各パネルで揃える。ボタンとコメント一覧の移動ボタンにも共通の吹き出しを使う。
 
+カラーパレット・建具設定・光源プリセットの「追加する」ボタンは、各一覧のスクロール領域の外側で下端に接する。一覧をスクロールしてもボタンの位置を保つ。建具と光源の一覧は各行の高さを保ち、項目が増えた場合は末尾までスクロールできる。
+
 同時に展開できるパネルは一つ。同じボタンで閉じ、別のボタンで切り替える。未確定の編集がある場合は閉じる前・切り替える前に「破棄」と「キャンセル」を提示し、キャンセルなら入力とパネルを保持する。図面を移動する場合も未確定の編集について同様に確認する。
 
 編集可能なパネルの「確定」は未確定の編集がある場合に有効になる。「キャンセル」は未確定の編集がある場合に表示し、最後に確定した内容に戻す。確定・キャンセル後もパネルは開いたままにする。
@@ -98,6 +83,7 @@ macOSパッケージに含めるElectronの言語データは日本語と英語�
 | テスト | MCPは照会セルだけを階別に照合し、地下・吹き抜け候補・直上階の床・穴・屋根下を区別する | 一点および部屋形状で階別の根拠を検証 | [model.light-snap.test.ts](../../../tests/UT/L3/model.light-snap.test.ts) |
 | 実装 | `bindNumberWheel / bindZoomInput` | フォーカス中の数値欄と倍率欄のホイールを各増減操作へ渡す | [themed-input.ts](../../../src/components/themed-input.ts) |
 | 実装 | showAboutPanel | 実行時のアプリ番号・対応形式を表示する | [about.ts](../../../src/desktop/about.ts) |
+| 実装 | `.panel-list-group` / `.fixture-preset-list` | 一覧と追加ボタンを隣接させ、プリセット各行の高さを保つ | [editor.css](../../../src/assets/editor.css) |
 | 実装 | `ExtensionPanels` | 拡張パネルの開閉・切り替えと未確定編集の確認を管理する | [extension-panels.ts](../../../src/app/extension-panels.ts) |
 | 実装 | `mountEditorShell` | 編集画面のヘッダー、ツール、キャンバスとダイアログを組み立てる | [editor-shell.ts](../../../src/app/editor-shell.ts) |
 | 実装 | `installMenu` | 「ガイド」に操作ガイド・ライセンスを配置する | [main.ts](../../../src/desktop/main.ts) |
@@ -120,18 +106,10 @@ macOSパッケージに含めるElectronの言語データは日本語と英語�
 | テスト | 配布物の言語データは日本語と英語に限定される | パッケージに日本語と英語の言語データだけが含まれることを確認する | [ui.application-menu.e2e.ts](../../../tests/ST/L4/desktop/ui.application-menu.e2e.ts) |
 | テスト | 表示メニューはOSに統一し隣接階透過と建物名表示を操作できる | ネイティブメニューで階層透過と建物名の表示を切り替えられることを確認する | [ui.application-menu.e2e.ts](../../../tests/ST/L4/desktop/ui.application-menu.e2e.ts) |
 | テスト | ツール吹き出しの全対象即時表示・SVGホバー・フェード・フォーカス・スクロール | アイコンのホバー・フォーカス・スクロールによる吹き出しの表示と解除を確認する | [ui.application-menu.spec.ts](../../../tests/ST/L4/browser/ui.application-menu.spec.ts) |
+| テスト | 編集でカラーパレットを展開したまま図面を往復する（建具設定・光源プリセットも同じ検証） | 各図面で「追加する」がスクロール領域の直下に接することを確認する | [ui.palette.spec.ts](../../../tests/ST/L4/browser/ui.palette.spec.ts) |
 | テスト | 編集のツール表示と有効状態をワールド・地域・間取りで切り替える | 未オープンから編集までのツールの表示と有効状態を確認する | [ui.palette.spec.ts](../../../tests/ST/L4/browser/ui.palette.spec.ts) |
 | テスト | 閲覧のツール表示と有効状態をワールド・地域・間取りで切り替える | 閲覧専用の各図面で利用できるツールと表示を確認する | [ui.palette.spec.ts](../../../tests/ST/L4/browser/ui.palette.spec.ts) |
 | テスト | 右ペインの項目名と値を3モードで縦に揃える | 見出しの区切り、値の字下げ、操作の縦並びを確認する | [ui.mode-navigation.spec.ts](../../../tests/ST/L4/browser/ui.mode-navigation.spec.ts) |
 | テスト | ツールとワールド・地域・間取り・階を切り替えると前のステータスを消す | 切り替え前の状態や通知を切り替え先に残さないことを確認する | [ui.region-entry.spec.ts](../../../tests/ST/L4/browser/ui.region-entry.spec.ts) |
-| 実装 | `openSettings / installMcpSettings / validMcpPort` | 設定画面、担当判定、待受と保存の切替 | [settings.ts](../../../src/app/settings.ts)、[mcp-settings.ts](../../../src/desktop/mcp-settings.ts)、[mcp-port.ts](../../../src/desktop/mcp-port.ts) |
-| 実装 | `startMcp / mcpTools / accepts` | 独立プロセスの起動、HTTP認証、読み取り専用ツールの引数検証 | [mcp.ts](../../../src/desktop/mcp.ts)、[mcp-server.ts](../../../src/desktop/mcp-server.ts)、[mcp-tools.ts](../../../src/desktop/mcp-tools.ts) |
-| 実装 | `editorViewport / readPlaces / queryPlaces` | 現在地と図面別の場所検索・周囲照会 | [context.ts](../../../src/features/mcp/context.ts)、[places.ts](../../../src/features/mcp/places.ts)、[places.worker.ts](../../../src/features/mcp/places.worker.ts)、[place-geometry.ts](../../../src/features/mcp/place-geometry.ts) |
-| 実装 | `roomStructure / describeFixture / bearing` | 部屋に接する壁・建具の区間、素材と方角 | [room-structure.ts](../../../src/features/mcp/room-structure.ts)、[bearing.ts](../../../src/features/mcp/bearing.ts) |
-| 実装 | `readRegion / queryRegion / walkingEstimates` | 点・範囲・経路の道路と軌道、行程と参考時間 | [region.ts](../../../src/features/mcp/region.ts)、[region.worker.ts](../../../src/features/mcp/region.worker.ts)、[region-query.ts](../../../src/features/mcp/region-query.ts)、[walking.ts](../../../src/features/routing/walking.ts) |
-| 実装 | `query` | シナリオ順のコメントとジャンプ先の照会 | [comments.worker.ts](../../../src/features/mcp/comments.worker.ts) |
-| 実装 | `renderMap / RenderCache / mapLegend` | 描画時点のモデルを保持し、PNGと対応する凡例を返す | [render.ts](../../../src/features/mcp/render.ts)、[render-cache.ts](../../../src/features/mcp/render-cache.ts)、[render.worker.ts](../../../src/features/mcp/render.worker.ts)、[legend.ts](../../../src/features/mcp/legend.ts)、[legend.worker.ts](../../../src/features/mcp/legend.worker.ts) |
-| 実装 | `runQuery / waitForQuery` | 取消・終了時に要求単位のWorkerと待機を解放する | [worker-query.ts](../../../src/features/mcp/worker-query.ts) |
-| テスト | ローカルMCPで起動中の編集状態を取得し、再起動後に再接続する | 認証・作品の照会ツール・描画時点の凡例・取消・再接続 | [editor.mcp-context.e2e.ts](../../../tests/ST/L5/mcp/editor.mcp-context.e2e.ts) |
-| テスト | 設定メニューでMCPを許可してトークンをコピーし、再起動と失効を確認する | 設定保存、ポート境界と競合、キーチェーン・失効 | [editor.mcp-context.e2e.ts](../../../tests/ST/L5/mcp/editor.mcp-context.e2e.ts) |
-| テスト | 複数起動では先発だけがMCPを管理し、後発は編集を続け再起動時に担当できる | 担当ロックと後発プロセスの振る舞い | [editor.mcp-context.e2e.ts](../../../tests/ST/L5/mcp/editor.mcp-context.e2e.ts) |
+| 実装 | `openSettings / installMcpSettings / validMcpPort` | 設定画面、担当判定、待受と保存の切替 | [settings.ts](../../../src/app/settings.ts)、[MCP設定](../../../src/desktop/mcp/settings.ts)、[ポート範囲](../../../src/desktop/mcp/port.ts) |
+| テスト | 設定メニューでMCPを許可してトークンをコピーし、再起動と失効を確認する | 設定保存、ポート境界と競合、キーチェーン・失効 | [mcp.tools.e2e.ts](../../../tests/ST/L6/mcp/mcp.tools.e2e.ts) |

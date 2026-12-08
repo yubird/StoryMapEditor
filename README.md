@@ -55,7 +55,7 @@ npm run test:mcp
 
 ブラウザテストは Playwright が管理する Chromium をヘッドレスで実行する。初回と Playwright の更新時に `npx playwright install chromium` を実行する。`npm run dev` は開発・UI検証用。デスクトップの画面テストは、本体を出力してから実行する。
 
-`npm run test:mcp` は `release/` の製品版アプリを起動し、ローカルMCPの接続・認証・ツール応答を検証する。アプリ本体の変更後は先に `npm run package` を実行する。テストが専用の設定ディレクトリ、空きポート、トークン、試験用作品を用意するため、普段のMCP設定がオフでも実行できる。CodexやChatGPTへの接続設定は不要。
+`npm run test:mcp` は `release/` の製品版アプリを起動し、ローカルMCPの接続・認証・ツール応答を検証する。アプリ本体の変更後は先に `npm run package` を実行する。テストが専用の設定ディレクトリ、空きポート、トークン、試験用作品を用意するため、普段のMCP設定がオフでも実行できる。CodexやChatGPTへの接続設定は不要。[公開ツール一覧と個別の応答例](docs/specs/L6/mcp/README.md)
 
 `npm run bench:mcp` はmacOS arm64製品版と固定作品「岡山城下」を使い、MCP待機中と同時照会中の編集・保存を各3回計測する。実行前に `npm run package` で対象版を出力する。生の測定値は実行ごとの `output/phase29/mcp-benchmark-*/samples.json` に保存する。
 

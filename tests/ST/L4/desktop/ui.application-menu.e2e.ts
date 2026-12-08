@@ -214,8 +214,8 @@ async function nativeHelpWorkflow(): Promise<void> {
     await expect(mcpGuide.getByRole('img', { name: /ChatGPTのプラグイン設定/ })).toBeVisible();
     await expect(mcpGuide.getByRole('img', { name: /ChatGPTの接続設定/ })).toBeVisible();
     await expect(mcpGuide.getByText(/ヘッダーを1行追加します/)).toContainText('Authorization');
-    await expect(mcpGuide.locator('blockquote')).toContainText('今開いている作品名');
-    await expect(mcpGuide.getByText(/冬に風が通りやすそうな部屋/)).toContainText('素材ごとの光透過率・光拡散・風透過率');
+    await expect(mcpGuide.locator('blockquote')).toContainText(/今開いている作品の名前.*どの画面/);
+    await expect(mcpGuide.getByRole('listitem').filter({ hasText: '行灯のそばで足を止める場面' })).toContainText('窓と行灯の位置');
     await expect(guide.getByRole('table', { name: 'PNG出力' }).getByRole('rowheader')).toHaveText(['全体の概観', '現在の表示範囲', '選択物を中央']);
     await expect(guide.locator('#workspace img')).toHaveCount(6);
     await expect(guide.locator('#modes img')).toHaveCount(4);

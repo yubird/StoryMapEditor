@@ -158,7 +158,7 @@ async function expectReadOnlySettings(page: Page, initialTab: string): Promise<v
       await expect(row.locator('[data-palette-remove]')).toHaveAttribute('disabled', '');
     }
   }
-  await expect(palette.getByRole('button', { name: '色を追加', exact: true })).toBeDisabled();
+  await expect(palette.getByRole('button', { name: '追加する', exact: true })).toBeDisabled();
   for (const name of ['インポート', 'エクスポート', '確定']) {
     const button = palette.getByRole('button', { name, exact: true });
     await expect(button).toHaveCount(0);

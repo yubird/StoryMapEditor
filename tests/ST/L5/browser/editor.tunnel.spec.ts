@@ -85,6 +85,7 @@ async function workflow(page: Page, mode: 'map' | 'plan'): Promise<void> {
   await page.mouse.move(box.x + target.x, box.y + target.y, { steps: 4 });
   await page.mouse.up();
   await mkdir('output/tunnel-preview',{recursive:true});const saved=page.waitForEvent('download');await page.getByRole('button',{name:'保存',exact:true}).click();const savedFile=await saved;await savedFile.saveAs(`output/tunnel-preview/saved-${mode}.smepkg`);
+  await expect(page.locator('#status')).toHaveText('保存ファイルを書き出しました。');
   await page.getByRole('button',{name:'選択',exact:true}).click();await clickCell(page,48,18);await expect(page.getByRole('button',{name:'隧道を削除',exact:true})).toBeVisible();await page.keyboard.press('Delete');await expect(page.getByRole('button',{name:'隧道を削除',exact:true})).toBeHidden();await page.getByRole('button',{name:'戻す',exact:true}).click();
   const restored = JSON.parse((await decodeFixture(await readFile((await savedFile.path())!))).toString());
   const tunnel = (mode === 'plan' ? restored.facilities[0].floorplan : restored).tunnels[0];

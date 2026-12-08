@@ -87,16 +87,16 @@ test('未保存の初回間取りへの再入場と明示保存', /** 新規間�
   expect((await savedDocument(page)).facilities[2].floorplan).toBeDefined();
 });
 
-test('間取りのパレット取り込みと入場前の地域編集を保持する', /** 共有項目の保持を確認する。@param fixture 画面 @returns 完了 */ async ({ page }) => {
+test('間取りのパレット編集と入場前の地域編集を保持する', /** 共有項目の保持を確認する。@param fixture 画面 @returns 完了 */ async ({ page }) => {
   const doc = packageFixture(), facility = doc.facilities[0]; applyPalette(doc, 'map', facility, 'standard'); await openPackage(page, doc);
   await selectChoice(page.locator('#north'), 'right'); await selectFacility(page, facility); await enterFloorplan(page);
-  await page.getByRole('button', { name: 'カラーパレット', exact: true }).click(); const editor = page.locator('.palette-editor'); await editor.getByRole('button', { name: 'インポート', exact: true }).click();
-  const chooser = page.waitForEvent('filechooser'); await page.getByRole('button', { name: 'ファイルを選んで取り込む', exact: true }).click();
-  const incoming = { format: 'StoryMapEditorPalette', version: 1, palettes: { map: [{ id: 'standard', name: '標準色', color: '#86ab70' }, { id: 'new-map', name: '追加色', color: '#abcdef' }], floorplan: [{ id: 'standard', name: '標準色', color: '#86ab70' }, { id: 'custom', name: '試験色', color: '#fedcba' }] } };
-  await (await chooser).setFiles({ name: 'test.smepalette', mimeType: 'application/x-storymap-palette', buffer: Buffer.from(JSON.stringify(incoming)) }); await expect(editor).toContainText('test.smepaletteを取り込みました'); await editor.getByRole('button', { name: '確定', exact: true }).click();
+  await page.getByRole('button', { name: 'カラーパレット', exact: true }).click(); const editor = page.locator('.palette-editor');
+  const color = editor.locator('[data-palette-id=custom] input[name=color]');
+  await color.fill('#fedcba');
+  await editor.getByRole('button', { name: '確定', exact: true }).click();
   await returnToMap(page); await expect(page.locator('#map-tools')).toBeVisible();
   await page.locator('[data-action=save]').first().click(); await expect(page.locator('#status')).toHaveText('保存ファイルを書き出しました。');
-  const saved = await savedDocument(page); expect(saved.north).toBe('right'); expect(saved.palettes).toEqual(incoming.palettes); expect(saved.facilities[0].paletteId).toBe('standard'); expect(saved.facilities[0].fillColor).toBe(facility.fillColor); expect(saved.facilities[1].floorplan!.objects[0].color).toBe(incoming.palettes.floorplan[1].color);
+  const saved = await savedDocument(page); expect(saved.north).toBe('right'); expect(saved.palettes).toEqual({ map: doc.palettes.map, floorplan: [doc.palettes.floorplan[0], { ...doc.palettes.floorplan[1], color: '#fedcba' }] }); expect(saved.facilities[0].paletteId).toBe('standard'); expect(saved.facilities[0].fillColor).toBe(facility.fillColor); expect(saved.facilities[1].floorplan!.objects[0].color).toBe('#fedcba');
 });
 
 test('未表示の間取りを持つ施設をコピーして独立した間取りとして保存する', /** 遅延読み込みとコピーの参照分離を確認する。@param fixture 画面 @returns 完了 */ async ({ page }) => {

@@ -86,8 +86,8 @@ files:
     description: ワールド用world・地域用map・間取り用floorplanを別管理する。worldはワールド内のみで使用し、地域や間取りから参照しない。地域用と間取り用はそれぞれ作品内で共有。
     fields:
       world: {type: array, required: true, items: paletteColor, description: '標準色を含め1〜40色。先頭の標準色は初期値がID standard・名称「標準色」・色 #86ab70。名称と色は変更不可'}
-      map: {type: array, required: true, items: paletteColor, description: 標準色を含め1〜40色}
-      floorplan: {type: array, required: true, items: paletteColor, description: 標準色を含め1〜40色}
+      map: {type: array, required: true, items: paletteColor, description: '標準色を含め1〜40色。先頭はID standard・名称「標準色」・色 #86ab70'}
+      floorplan: {type: array, required: true, items: paletteColor, description: '標準色を含め1〜40色。先頭はID standard・名称「標準色」・色 #86ab70'}
   fixture-presets.json:
     required: true
     description: 作品全体で共有するユーザー作成の建具プリセット。標準プリセットはアプリが管理し、保存しない。各配列は空でもよい。
