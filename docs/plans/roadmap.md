@@ -2,7 +2,7 @@
 
 ## 進行中の計画
 
-現在、進行中の計画はない。
+- [Phase.31 パレット単独入出力の廃止とMCP外部連携仕様の整理](phase-31.md)（計画中）。対象となる現行仕様は[パレットの保存](../specs/L1/io.palette-file.md)と[MCP接続と作品の照会](../specs/L4/ui.application-menu.md#mcp接続と作品の照会)。
 
 ## 完了した計画への案内
 
