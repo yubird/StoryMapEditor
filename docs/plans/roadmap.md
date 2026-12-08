@@ -2,7 +2,7 @@
 
 ## 進行中の計画
 
-- [Phase.31 パレット単独入出力の廃止とMCP外部連携仕様の整理](phase-31.md)（実装中）。対象となる現行仕様は[パレットの保存](../specs/L1/io.palette-file.md)と[MCP接続と作品の照会](../specs/L4/ui.application-menu.md#mcp接続と作品の照会)。
+現在、進行中の計画はない。
 
 ## 完了した計画への案内
 
@@ -30,8 +30,9 @@
 | Phase.26：通行可能域の廃止・坑口ペア・名称座標の整理とパン描画 | [計画と実績](../history/phase-26.md) | [間取り](../specs/L5/editor.floorplan-editing.md)・[隧道](../specs/L5/editor.tunnel.md)・[名称](../specs/L5/editor.text-settings.md)・[保存](../specs/L1/io.package-file.md)・[描画](../specs/L4/ui.render-cache.md) |
 | Phase.27：ポイント名称の間隔調整、数値入力のホイール操作、閉塞範囲への設置とブラシの塗りつぶし予告 | [計画と完了記録](../history/phase-27.md#完了記録) | [名称のオフセット](../specs/L5/editor.text-settings.md#名称の位置と中央配置)・[数値フォーム](../specs/L4/ui.application-menu.md#数値フォーム)・[閉塞範囲への設置](../specs/L5/editor.floorplan-editing.md#閉塞範囲への設置)・[塗りつぶし](../specs/L5/editor.brush-fill-and-palettes.md#塗りつぶし) |
 | Phase.28：操作ガイドとライセンスの整備 | [計画と完了記録](../history/phase-28.md#完了記録) | [ガイドメニュー・同梱ページ](../specs/L4/ui.application-menu.md#ヘルプとライセンス) |
-| Phase.29：PNG出力の拡充とMCP連携 | [計画と完了記録](../history/phase-29.md#完了記録) | [PNG出力](../specs/L5/editor.floorplan-editing.md#png出力)・[MCP接続と作品の照会](../specs/L4/ui.application-menu.md#mcp接続と作品の照会) |
-| Phase.30：光源ツールとMCPでの間取り照会 | [計画と完了記録](../history/phase-30.md#完了記録) | [光源](../specs/L5/editor.placed-objects.md#光源)・[保存形式](../specs/L1/io.package-file.md)・[MCP接続と作品の照会](../specs/L4/ui.application-menu.md#mcp接続と作品の照会) |
+| Phase.29：PNG出力の拡充とMCP連携 | [計画と完了記録](../history/phase-29.md#完了記録) | [PNG出力](../specs/L5/editor.floorplan-editing.md#png出力)・[MCPツール一覧](../specs/L6/mcp/README.md) |
+| Phase.30：光源ツールとMCPでの間取り照会 | [計画と完了記録](../history/phase-30.md#完了記録) | [光源](../specs/L5/editor.placed-objects.md#光源)・[保存形式](../specs/L1/io.package-file.md)・[MCPツール一覧](../specs/L6/mcp/README.md) |
+| Phase.31：パレット単独入出力の廃止、拡張パネルの一覧改善、MCP外部連携仕様の整理 | [計画と完了記録](../history/phase-31.md#完了記録) | [作品のパレット](../specs/L1/io.palette-file.md)・[拡張パネル](../specs/L4/ui.application-menu.md#拡張パネル)・[MCPツール一覧](../specs/L6/mcp/README.md) |
 
 ## 将来の検討項目（実施Phase未定）
 

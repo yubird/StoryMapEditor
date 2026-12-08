@@ -1,22 +1,22 @@
-import { PORT_IN_USE_EXIT } from './mcp-tools.js';
+import { PORT_IN_USE_EXIT } from './tools.js';
 import { MessageChannelMain, utilityProcess, type BrowserWindow } from 'electron';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
-/** 明示的に有効化されたローカルMCPを別プロセスで開始する。@param getEditor 編集対象の解決 @param version アプリ番号 @param token ローカル接続用の認証値 @param port ローカル待受ポート @returns プロセスと待受開始通知 */
-export function startMcp(getEditor: () => BrowserWindow | undefined, version: string, token: string, port: number) {
+/** 明示的に有効化されたローカルMCPを別プロセスで開始する。@param getEditor 編集対象の解決 @param editorUrl 許可する編集画面URL @param version アプリ番号 @param token ローカル接続用の認証値 @param port ローカル待受ポート @returns プロセスと待受開始通知 */
+export function startMcp(getEditor: () => BrowserWindow | undefined, editorUrl: string, version: string, token: string, port: number) {
   if (token.length < 32) throw new Error('MCPトークンの長さが不正です。');
   const env = {...process.env, STORYMAP_MCP_PORT:String(port)} as NodeJS.ProcessEnv;
   delete env.STORYMAP_MCP_TOKEN;
   env.STORYMAP_MCP_DIGEST = createHash('sha256').update('Bearer ' + token).digest('hex');
-  const child = utilityProcess.fork(fileURLToPath(new URL('./mcp-server.js', import.meta.url)), [version], {serviceName:'StoryMapEditor MCP', env});
+  const child = utilityProcess.fork(fileURLToPath(new URL('./server.js', import.meta.url)), [version], {serviceName:'StoryMapEditor MCP', env});
   child.on('message', /** 問い合わせ専用ポートを編集画面へ渡す。@param message 独立プロセスの要求 @returns なし */ message => {
     if (!message || !Number.isSafeInteger(message.id)) return;
     const {id,name,args} = message;
     const {port1, port2} = new MessageChannelMain();
     child.postMessage(id,[port1]);
     const contents = getEditor()?.webContents;
-    if (contents && !contents.isDestroyed() && contents.getURL().split('?')[0] === new URL('../dist/index.html',import.meta.url).href) {
+    if (contents && !contents.isDestroyed() && contents.getURL().split('?')[0] === editorUrl) {
       contents.postMessage('mcp-context', {name,args}, [port2]);
     } else {
       port2.postMessage({error:'対象の編集ウィンドウがありません。'});

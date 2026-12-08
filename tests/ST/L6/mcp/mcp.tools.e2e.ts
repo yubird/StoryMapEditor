@@ -152,13 +152,18 @@ async function inspectEditor(): Promise<void> {
       expect((await request('tools/list',{}, {Authorization:'Bearer invalid'})).status).toBe(401);
       expect((await request('tools/list',{}, {Origin:'https://example.org'})).status).toBe(403);
       const listing = (await (await request('tools/list')).json()).result.tools;
+      expect(listing.map(/** 公開名を取り出す。@param tool ツール定義 @returns 物理名 */ (tool: { name: string }) => tool.name).sort()).toEqual(['find_places','get_comment','get_editor_context','get_floorplan_overview','get_map_legend','get_place','get_region_route','inspect_region_layers','list_comments','list_nearby','render_map']);
       expect(listing).toContainEqual(expect.objectContaining({name:'get_editor_context', annotations:expect.objectContaining({readOnlyHint:true})}));
       for (const name of ['get_editor_context','get_place']) {
         expect(listing).toContainEqual(expect.objectContaining({name,description:expect.stringMatching(/equivalentLedWatts.*同程度の明るさを持つLEDランプ/)}));
       }
       await page.locator('#file').setInputFiles({name:'mcp.smepkg',mimeType:'application/x-smepkg',buffer});
       await expect(page.getByLabel('ワールド表示キャンバス')).toBeVisible();
-      const world = (await context()).structuredContent;
+      await expect(page.locator('#status')).toHaveText('作品を読み込みました。');
+      await expect(page.locator('#loading-dialog')).toBeHidden();
+      const response = await context();
+      expect(response.isError, JSON.stringify(response.content)).toBeFalsy();
+      const world = response.structuredContent;
       expect(world).toMatchObject({mode:'world',work:{name:'試験ワールド'}, selection:null});
       expect(world.viewport.diagram).toEqual({workId:world.work.id, mode:'world'});
       expect(world.viewport.pixelWidth).toBe(await page.locator('.world-stage').evaluate(/** 定規を除いた表示幅を読む。@param stage 表示領域 @returns 幅 */ stage => stage.clientWidth-32));

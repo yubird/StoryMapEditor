@@ -1,5 +1,5 @@
 import { readAppSettings, updateAppSettings } from './app-settings.js';
-import { installMcpSettings, reserveMcpOwnership } from './mcp-settings.js';
+import { installMcpSettings, reserveMcpOwnership } from './mcp/settings.js';
 import { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, systemPreferences } from 'electron';
 import { readFile, stat, writeFile, rename, unlink } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';

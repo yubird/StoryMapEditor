@@ -16,7 +16,7 @@ import { drawInitialPlacement, placementCells, nameFacilityPlacement, placedGuid
 import { applyNameRangeCells, editNameRange } from '../features/labels/editor.ts';
 import { bindZoomInput, displayZoom, isThemedTextInput, type WaNumberInput } from '../components/themed-input.ts';
 import { mountDropdown, syncDropdown } from '../components/themed-dropdown.ts';
-import { themedButton } from '../components/themed-button.ts';
+import { type EditorButton, themedButton } from '../components/themed-button.ts';
 import { themedSwitch } from '../components/themed-switch.ts';
 import type WaSwitch from '@awesome.me/webawesome/dist/components/switch/switch.js';
 import { documentTitle } from '../components/document-title.ts';
@@ -1230,9 +1230,14 @@ export class Editor {
       }
     }
   }
-  /** Workerの結果をマップ・施設の操作欄・コメント一覧へ反映する。@param なし @returns なし */
+  /** Workerの結果をマップ・施設の操作欄・右クリックメニュー・コメント一覧へ反映する。@param なし @returns なし */
   private validationChanged(): void {
     if (!this.floorplan.plan() && !this.selectedComment && !this.lineBrush.editingShape) this.inspector();
+    const button = document.querySelector<HTMLButtonElement>('#context:not([hidden]) [data-action=floorplan]');
+    if (button) {
+      const facility = this.doc.facilities.find(/** メニューを開いた施設を照合する。@param item 施設 @returns 対象か */ item => item.id === button.dataset.facilityId);
+      if (facility) this.updatePlanAction(button, facility);
+    }
     this.commentList.update();
     this.requestRender();
   }
@@ -1250,12 +1255,20 @@ export class Editor {
   }
   /** 間取りボタンと検証状況を表示する。@param parent 操作欄 @param facility 施設 @returns なし */
   private planAction(parent: HTMLElement, facility: Facility): void {
+    const button = this.actionButton(parent, 'floorplan', '間取りを編集');
+    button.dataset.facilityId = facility.id;
+    this.updatePlanAction(button, facility);
+  }
+  /** 間取りボタンと隣の状態表示を最新の検証結果に合わせる。@param button 間取りボタン @param facility 対象施設 @returns なし */
+  private updatePlanAction(button: EditorButton, facility: Facility): void {
     const state = this.planValidation(facility);
-    this.actionButton(parent, 'floorplan', '間取りを編集', !!state && state.status !== 'ready');
-    if (state && state.status !== 'ready') {
-      const hint = document.createElement('p'); hint.className = 'hint'; hint.setAttribute('role', 'status');
-      hint.textContent = state.status === 'checking' ? '間取りを検証中…' : `⚠ 間取りを開けません: ${state.error}`; parent.append(hint);
-    }
+    button.disabled = !!state && state.status !== 'ready';
+    const hint = button.nextElementSibling?.matches('.plan-validation-hint') ? button.nextElementSibling : null;
+    if (!state || state.status === 'ready') { hint?.remove(); return; }
+    const message = hint ?? document.createElement('p');
+    message.className = 'hint plan-validation-hint'; message.setAttribute('role', 'status');
+    message.textContent = state.status === 'checking' ? '間取りを検証中…' : `⚠ 間取りを開けません: ${state.error}`;
+    if (!hint) button.after(message);
   }
   /** 間取りの保存元を取得する。削除のUndoに必要な旧保存元も利用する。@param facility 対象施設 @returns 保存元 */
   private packageSource(facility: Facility): PackageStore {
@@ -1430,8 +1443,8 @@ export class Editor {
   private matchesSelection(item: { id: string }): boolean { return this.selection !== null && 'id' in this.selection && item.id === this.selection.id; }
   /** 右側の情報と操作を表示する。@param なし @returns なし */
   private inspector(): void { renderRegionInspector(this.regionHost, element('#selection-info'), element('#selection-actions')); }
-  /** データ操作ボタンを作る。@param parent 追加先 @param action 操作名 @param text 表示文 @param disabled 無効にするか @returns なし */
-  private actionButton(parent: HTMLElement, action: string, text: string, disabled = false): void { const button = parent.closest('.inspector-edit') ? themedButton(text) : document.createElement('button'); button.type = 'button'; button.dataset.action = action; button.textContent = text; button.classList.add('side-action'); button.disabled = disabled; parent.append(button); }
+  /** データ操作ボタンを作る。@param parent 追加先 @param action 操作名 @param text 表示文 @param disabled 無効にするか @returns 追加したボタン */
+  private actionButton(parent: HTMLElement, action: string, text: string, disabled = false): EditorButton { const button = parent.closest('.inspector-edit') ? themedButton(text) : document.createElement('button'); button.type = 'button'; button.dataset.action = action; button.textContent = text; button.classList.add('side-action'); button.disabled = disabled; parent.append(button); return button; }
   /** 連続した表示変更を次のフレームの一回の描画へまとめる。@param なし @returns なし */
   private requestRender(): void { if (this.renderFrame === null) this.renderFrame = requestAnimationFrame(this.render.bind(this)); }
   /** 描画済みの位置・倍率・画面寸法を識別する。@param なし @returns 表示状態のキー */

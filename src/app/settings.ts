@@ -1,4 +1,4 @@
-import { MIN_MCP_PORT, MAX_MCP_PORT } from '../desktop/mcp-port.ts';
+import { MIN_MCP_PORT, MAX_MCP_PORT } from '../desktop/mcp/port.ts';
 import { themedSwitch } from '../components/themed-switch.ts';
 import { themedButton, themedCloseButton } from '../components/themed-button.ts';
 import { WaInput, WaNumberInput, labelInput, numberStepperIcons } from '../components/themed-input.ts';

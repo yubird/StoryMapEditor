@@ -1,5 +1,5 @@
 import { app, clipboard, ipcMain, safeStorage, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
-import { updateAppSettings } from './app-settings.js';
+import { updateAppSettings } from '../app-settings.js';
 import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { mkdirSync } from 'node:fs';
@@ -7,8 +7,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { once } from 'node:events';
-import { DEFAULT_MCP_PORT, MIN_MCP_PORT, MAX_MCP_PORT, validMcpPort } from './mcp-port.js';
-import { startMcp } from './mcp.js';
+import { DEFAULT_MCP_PORT, MIN_MCP_PORT, MAX_MCP_PORT, validMcpPort } from './port.js';
+import { startMcp } from './process.js';
 
 type Ownership = { directory:string; role:'owner'|'secondary'|'error' };
 
@@ -80,7 +80,7 @@ export function installMcpSettings(ownership:Ownership, getEditor: () => Browser
   }
   /** 指定ポートで待受に成功したプロセスを返す。@param value 接続トークン @param selected 待受ポート @returns 起動済みサービス */
   async function start(value: string, selected: number) {
-    const launched = startMcp(getEditor, app.getVersion(), value, selected);
+    const launched = startMcp(getEditor, editorUrl, app.getVersion(), value, selected);
     launched.child.once('exit', /** 予期しない終了を検出する。@param なし @returns なし */ () => {
       if (service === launched) { service = undefined; issue = 'MCPの待ち受けが停止しました。'; }
     });

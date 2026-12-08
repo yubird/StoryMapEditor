@@ -2,8 +2,8 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 
-import { DEFAULT_MCP_PORT, validMcpPort } from './mcp-port.js';
-import { accepts, mcpTools, PORT_IN_USE_EXIT } from './mcp-tools.js';
+import { DEFAULT_MCP_PORT, validMcpPort } from './port.js';
+import { accepts, mcpTools, PORT_IN_USE_EXIT } from './tools.js';
 
 const versions = ['2025-11-25', '2025-06-18', '2025-03-26'];
 const port = Number(process.env.STORYMAP_MCP_PORT ?? DEFAULT_MCP_PORT);
