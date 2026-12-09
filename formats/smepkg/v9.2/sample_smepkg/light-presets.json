@@ -1,0 +1,31 @@
+{
+  "presets": [
+    {
+      "id": "a0000000-0000-4000-8000-000000000001",
+      "settings": {
+        "name": "屋外灯",
+        "surface": "ground",
+        "watts": 400,
+        "heightCm": 800
+      }
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000002",
+      "settings": {
+        "name": "壁灯",
+        "surface": "wall",
+        "watts": 5,
+        "heightCm": 110
+      }
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000006",
+      "settings": {
+        "name": "天井灯",
+        "surface": "ceiling",
+        "watts": 20,
+        "heightCm": 220
+      }
+    }
+  ]
+}

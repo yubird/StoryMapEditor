@@ -1,0 +1,37 @@
+{
+  "doors": [
+    {
+      "id": "c0000000-0000-4000-8000-000000000001",
+      "name": "鉄格子の戸",
+      "configuration": {
+        "sillHeightCm": 0,
+        "openingHeightCm": 200,
+        "treatment": "materials",
+        "segments": [
+          {
+            "materialId": "iron-grille",
+            "heightCm": 200
+          }
+        ],
+        "fitToCeiling": false
+      }
+    }
+  ],
+  "windows": [
+    {
+      "id": "c0000000-0000-4000-8000-000000000002",
+      "name": "色ガラスの窓",
+      "configuration": {
+        "sillHeightCm": 80,
+        "openingHeightCm": 60,
+        "treatment": "materials",
+        "segments": [
+          {
+            "materialId": "stained-glass",
+            "heightCm": 60
+          }
+        ]
+      }
+    }
+  ]
+}
