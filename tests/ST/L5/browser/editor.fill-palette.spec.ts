@@ -1,3 +1,4 @@
+import { pngPath } from '../../../helpers/evidence.ts';
 import { setSwitch } from '../../../helpers/switch.ts';
 import { readPackageModel } from '../../../helpers/package.ts';
 import { projectJSON } from '../../../../src/features/persistence/serialization.ts';
@@ -70,7 +71,7 @@ async function colors({ page }: { page: Page }): Promise<void> {
   expect((await saved(page)).palettes.floorplan).toEqual(doc.palettes.floorplan);
   await expect(page.locator('.palette-editor')).toBeVisible();
   await expect(page.getByRole('dialog').locator('input[name=name]').first()).toHaveAttribute('readonly', ''); await page.getByRole('dialog').locator('[name=color]').last().fill('#336699');
-  await page.screenshot({ path: 'test-results/palette-editor.png' });
+  await page.screenshot({ path: pngPath('palette-editor.png') });
   await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
   const raw = await saved(page), parsed = parseMapModel(JSON.stringify(raw)); expect(raw.facilities[0].floorplan.objects[0].color).toBeUndefined(); expect(raw.objectColors).toBeUndefined(); expect(raw.labels[0].fillColor).toBeUndefined(); expect(raw.labels[0].paletteId).toBeTruthy();
   expect(parsed.facilities[0].floorplan!.objects[0].color).toBe('#336699'); expect(parsed.facilities[0].floorplan!.objects[1].color).toBe('#336699'); expect(parsed.labels[0].fillColor).toBe('#aa5533'); expect(raw.palettes.floorplan).toHaveLength(2); expect(raw.palettes.map).toHaveLength(2);

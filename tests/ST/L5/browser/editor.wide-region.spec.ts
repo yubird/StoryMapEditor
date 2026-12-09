@@ -1,3 +1,4 @@
+import { pngPath } from '../../../helpers/evidence.ts';
 import { setSwitch } from '../../../helpers/switch.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { returnToMap, enterFloorplan, selectFacility, enterRegionFromWorld } from '../../../helpers/canvas.ts';
@@ -34,7 +35,7 @@ async function maximum({ page }: { page: Page }): Promise<void> {
   await page.locator('.shell').getByRole('button', { name: '全体表示', exact: true }).click();
   await expect(page.locator('#map-info > div').filter({ has: page.getByText('基準セル', { exact: true }) }).locator('dd')).toHaveText('8 m'); await expect(page.locator('#map-info')).toContainText('16384 m × 8192 m');
   const zoom = Number((await page.locator('#zoom').locator('input').inputValue()).replace('%', '')); expect(zoom).toBeLessThan(2); expect(zoom).toBeGreaterThan(0);
-  await page.screenshot({ path: 'test-results/wide-region-maximum.png' });
+  await page.screenshot({ path: pngPath('wide-region-maximum.png') });
   const waiting = page.waitForEvent('download'); await page.locator('.shell').getByRole('button', { name: '保存', exact: true }).click(); const file = await waiting;
   const work = await WorkPackage.open(new Blob([new Uint8Array(await readFile((await file.path())!))]));
   const doc = (await work.loadRegion(work.regions[0].id)).document; expect(doc.cols).toBe(2048); expect(doc.rows).toBe(1024); expect(doc.paint).toEqual({});
@@ -53,7 +54,7 @@ async function broadPaint({ page }: { page: Page }): Promise<void> {
   expect(await page.evaluate(originColor)).toEqual([180, 198, 231]); await page.getByRole('button', { name: '戻す', exact: true }).click(); expect(await page.evaluate(originColor)).toEqual([226, 239, 217]);
   await page.getByRole('button', { name: 'やり直す', exact: true }).click(); await expect.poll(/** 再描画完了後の画素を確認する。@param なし @returns RGB */ async () => page.evaluate(originColor)).toEqual([180, 198, 231]);
   await page.getByRole('button', { name: '全体表示', exact: true }).click(); await page.getByRole('button', { name: '拡大', exact: true }).click(); await page.getByRole('button', { name: '縮小', exact: true }).click();
-  await page.screenshot({ path: 'test-results/phase7-wide-paint.png' });
+  await page.screenshot({ path: pngPath('phase7-wide-paint.png') });
   /** スクロールを大きく移動して戻し、内容キャッシュの再利用を確認する。@param なし @returns なし */
   function panRoundtrip(): void { const stage = document.querySelector<HTMLElement>('#stage')!; stage.scrollTo(10000, 10000); stage.scrollTo(480, 480); }
   await page.evaluate(panRoundtrip);
@@ -162,7 +163,7 @@ async function compassPNG({page}: {page: Page}): Promise<void> {
     const download = await waiting;
     const png = await readFile((await download.path())!);
     expect(png.readUInt32BE(20)).toBe(footer ? 560 : 512);
-    if (direction === 'right') await download.saveAs(test.info().outputPath('compass-east.png'));
+    if (direction === 'right') await download.saveAs(pngPath('compass-east.png'));
     const {directions, red, background} = await page.evaluate(compassPixels, png.toString('base64'));
     expect(directions).toEqual(compass ? [direction] : []);
     mapPixels ??= background;
@@ -196,7 +197,7 @@ async function siteLimitWorkflow({ page }: { page: Page }): Promise<void> {
   await page.locator('#map-canvas').click({ position: location });
   await page.getByRole('button', { name: '形状を確定', exact: true }).click();
   await expect(page.locator('#toast')).toHaveText(SITE_LIMIT_MESSAGE);
-  const marker = page.locator('.site-warning:not(.plan-validation)'); await expect(marker).toHaveCount(1); await marker.hover(); await expect(marker.getByRole('tooltip')).toBeVisible(); await expect(marker.getByRole('tooltip')).toHaveText(SITE_LIMIT_MESSAGE); await page.screenshot({ path: 'test-results/site-limit-warning.png' });
+  const marker = page.locator('.site-warning:not(.plan-validation)'); await expect(marker).toHaveCount(1); await marker.hover(); await expect(marker.getByRole('tooltip')).toBeVisible(); await expect(marker.getByRole('tooltip')).toHaveText(SITE_LIMIT_MESSAGE); await page.screenshot({ path: pngPath('site-limit-warning.png') });
   await page.getByRole('button', { name: '形状を変更', exact: true }).click();
   await page.getByRole('group', { name: '形状変更パレット' }).getByRole('button', { name: '消しゴム', exact: true }).click();
   await page.locator('#map-canvas').click({ position: location });

@@ -1,3 +1,4 @@
+import { pngPath } from '../../../helpers/evidence.ts';
 import { enterFloorplan, canvasPoint, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { encodeFixture } from '../../../helpers/package-codec.ts';
 import { test, expect, type Page } from '@playwright/test';
@@ -106,7 +107,7 @@ async function wallEditingWorkflow({ page }: { page: Page }): Promise<void> {
   await moveWall(page, [16, 14], [8, 14]); plan = (await saved(page)).facilities[0].floorplan!; expect(plan.walls[2].start.X).toBe(1); expect(plan.fixtures[1]).toEqual(cutWindow); await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.locator('#map-canvas').click({ position: { x: 32 + 8 * 8, y: 32 + 14 * 8 } }); await applyOpeningPreset(page, 'window');
   plan = (await saved(page)).facilities[0].floorplan!; expect(plan.fixtures[1].configuration?.treatment).toBe('opening');
-  await page.screenshot({ path: 'test-results/wall-move-cut.png' });
+  await page.screenshot({ path: pngPath('wall-move-cut.png') });
   const file = await saved(page); await page.locator('#file').setInputFiles({ name: 'moved-cut.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(file)) }); await enterRegionFromWorld(page); await expect(page.locator('#loading-dialog')).toBeHidden(); expect(await saved(page)).toEqual(file);
 }
 

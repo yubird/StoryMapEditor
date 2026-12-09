@@ -1,3 +1,4 @@
+import { pngPath } from '../../../helpers/evidence.ts';
 import { selectFacility, enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { parseMapModel } from '../../../../src/features/persistence/files.ts';
 import { test, expect, type Page } from '@playwright/test';
@@ -46,7 +47,7 @@ async function lines({ page }: { page: Page }): Promise<void> {
     await page.keyboard.press('Escape');
     expect(await saved(page)).toEqual(doc);
     await page.mouse.click(ax, ay); await page.mouse.move(bx, by);
-    await page.screenshot({ path: `test-results/brush-line-${planMode ? 'plan' : 'map'}-preview.png` });
+    await page.screenshot({ path: pngPath(`brush-line-${planMode ? 'plan' : 'map'}-preview.png`) });
     await page.mouse.click(bx, by);
     let result = await saved(page); const paint = planMode ? result.facilities[0].floorplan!.paint : result.paint;
     expect(Object.keys(paint)).toHaveLength(7); expect(paint['40,40']).toBe('forest'); expect(paint['46,43']).toBe('forest'); expect(paint['43,42']).toBe('forest');

@@ -1,3 +1,4 @@
+import { pngPath } from '../../../helpers/evidence.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { setSwitch } from '../../../helpers/switch.ts';
 import { makeTestFixture as makeFixture } from '../../../helpers/package-codec.ts';
@@ -40,7 +41,7 @@ async function fixturesAndPng({page}:{page:Page}):Promise<void>{
   /** PNGの柱内部を読む。接続壁の輪郭が柱内部へ線として残らないことも確認する。@param encoded PNG @returns RGB */
   async encoded=>{const binary=atob(encoded),data=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)data[i]=binary.charCodeAt(i);const bitmap=await createImageBitmap(new Blob([data],{type:'image/png'})),canvas=document.createElement('canvas');canvas.width=bitmap.width;canvas.height=bitmap.height;const ctx=canvas.getContext('2d')!;ctx.drawImage(bitmap,0,0);bitmap.close();return Array.from(ctx.getImageData(72,77,1,1).data).slice(0,3);},bytes.toString('base64')
  );expect(pixel).toEqual([111,159,201]);
- await page.locator('#map-canvas').screenshot({path:'test-results/pillar-wall.png'});
+ await page.locator('#map-canvas').screenshot({path:pngPath('pillar-wall.png')});
 }
 test('柱には戸・窓を設置できず、壁色でPNGへ出力する',fixturesAndPng);
 

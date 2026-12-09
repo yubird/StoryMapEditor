@@ -1,3 +1,4 @@
+import { pngPath } from '../../../helpers/evidence.ts';
 import { setSwitch } from '../../../helpers/switch.ts';
 import { VIEW_MARGIN } from '../../../../src/features/canvas/viewport.ts';
 import { test, expect, type Page } from '@playwright/test';
@@ -30,7 +31,7 @@ async function workflow(page: Page, mode: 'map' | 'plan'): Promise<void> {
   result = await saved(page); surface = mode === 'map' ? result : result.facilities[0].floorplan!; expect(surface.trackLines![0].end).toEqual({ X: 7, Y: 3, SX: 2, SY: 0 });
   await click(page, 24, 12, true); await page.keyboard.press('Delete'); await page.getByRole('button', { name: '戻す', exact: true }).click();
   result = await saved(page); surface = mode === 'map' ? result : result.facilities[0].floorplan!; expect(surface.trackLines).toHaveLength(4);
-  await page.screenshot({ path: `test-results/track-lines-${mode}.png` });
+  await page.screenshot({ path: pngPath(`track-lines-${mode}.png`) });
   await page.locator('#file').setInputFiles({ name: 'roundtrip.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(result)) }); await enterRegionFromWorld(page);
   const restored = await saved(page); expect(restored.trackLines).toEqual(result.trackLines); expect(restored.facilities[0].floorplan!.trackLines).toEqual(result.facilities[0].floorplan!.trackLines);
 }

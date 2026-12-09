@@ -1,3 +1,4 @@
+import { pngPath } from '../../../helpers/evidence.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { switchFloor, enterRegionFromWorld, canvasPoint } from '../../../helpers/canvas.ts';
 import { VIEW_MARGIN } from '../../../../src/features/canvas/viewport.ts';
@@ -170,7 +171,7 @@ async function nativeReloadWorkflow(): Promise<void> {
     saved.facilities[0].floorplan = restoredPlan; await writeFile(path, await encodeFixture(JSON.stringify(saved))); await reload.click(); await expect(reload).toBeEnabled();
     await viewer.locator('#map-canvas').click({ position: await canvasPoint(viewer, { x: 4.5, y: 4.5 }) }); await viewer.getByRole('button', { name: '間取りを閲覧', exact: true }).click(); await expect(viewer.locator('#map-name')).toContainText('更新施設'); await expect(viewer.locator('.level-breadcrumb [slot=trigger], .level-breadcrumb:not(:has(wa-dropdown))')).toHaveText('1階');
     saved.facilities = []; saved.name = '施設を削除後'; await writeFile(path, await encodeFixture(JSON.stringify(saved))); await reload.click(); await expect(viewer.locator('#map-name wa-breadcrumb-item [slot=start]')).toHaveText(['試験ワールド', '施設を削除後']); await expect(viewer.locator('#map-tools')).toBeVisible(); expect(await viewport()).toEqual(mapViewport);
-    await viewer.screenshot({ path: 'test-results/desktop-reload.png' });
+    await viewer.screenshot({ path: pngPath('desktop-reload.png') });
     const { rename } = await import('node:fs/promises'); await rename(path, `${path}.moved`); await reload.click(); await expect(viewer.locator('#toast')).toContainText('再読み込み元のファイルが見つかりません'); await expect(viewer.locator('#map-name wa-breadcrumb-item [slot=start]')).toHaveText(['試験ワールド', '施設を削除後']); await expect(reload).toBeEnabled(); await rename(`${path}.moved`, path);
     await truncate(path, 150 * 1024 * 1024 + 1); await reload.click(); await expect(viewer.locator('#toast')).toContainText('ファイルのサイズまたは種類が不正'); await expect(reload).toBeEnabled(); await expect(viewer.locator('#map-name wa-breadcrumb-item [slot=start]')).toHaveText(['試験ワールド', '施設を削除後']);
     saved.name = '再試行で回復'; await writeFile(path, await encodeFixture(JSON.stringify(saved))); await reload.click(); await expect(viewer.locator('#map-name wa-breadcrumb-item [slot=start]')).toHaveText(['試験ワールド', '再試行で回復']); expect(await viewport()).toEqual(mapViewport);

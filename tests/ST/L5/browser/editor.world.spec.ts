@@ -1,3 +1,4 @@
+import { pngPath } from '../../../helpers/evidence.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
@@ -232,7 +233,7 @@ test('ワールドのブラシ・履歴・計測・名称範囲と拡張の座�
   await expect.poll(/** Undo後の描画を確認する。@param なし @returns RGBA */ () => worldPixel(page, 2, 2)).toEqual([255, 254, 249, 255]);
   await page.getByRole('button', { name: 'やり直す', exact: true }).click(); await clickWorld(page, 2, 2); await expect(page.locator('.world-selection')).toHaveText('森林・林');
   await page.getByRole('button', { name: '計測', exact: true }).click(); await dragWorld(page, [2, 4], [5, 8]); await expect(page.locator('.world-status')).toHaveText('距離：5 セル / 10 km'); await expect(page.locator('.world-selection-distance')).toHaveText('5 セル / 10 km');
-  await page.screenshot({ path: 'test-results/world-measurement.png' });
+  await page.screenshot({ path: pngPath('world-measurement.png') });
   await page.getByLabel('ワールド表示キャンバス').press('Escape');
   await expect(page.locator('[data-world-tool=select]')).toHaveClass(/active/); await expect(page.locator('[data-world-tool=measure]')).not.toHaveClass(/active/);
   await expect(page.locator('.world-selection')).toHaveText('選択されていません'); await expect(page.locator('.world-status')).toHaveText('計測を解除しました。');
@@ -382,7 +383,7 @@ test('目印の配置・名称補足・ワールド色・移動・拡張・削�
   await expect(page.locator('.world-selection')).toHaveText('目印：関所（国境の検問）'); await expectSelectedColor('関所色');
   await expect.poll(/** 目印名が描画されるか調べる。@param なし @returns 描画済みか */ async () => page.evaluate(/** 記録された文字を確認する。@param なし @returns 名称の有無 */ () => (window as unknown as { landmarkText: string[] }).landmarkText.includes('関所'))).toBe(true);
   expect(await page.evaluate(/** 補足が描画されたか確認する。@param なし @returns 補足の有無 */ () => (window as unknown as { landmarkText: string[] }).landmarkText.includes('国境の検問'))).toBe(false);
-  await page.screenshot({ path: 'test-results/world-landmark.png' });
+  await page.screenshot({ path: pngPath('world-landmark.png') });
   await page.getByRole('button', { name: '選択', exact: true }).click(); await dragWorld(page, [5, 5], [7, 6]);
   await clickWorld(page, 5, 5); await expect(page.locator('.world-selection')).toHaveText('選択されていません'); await clickWorld(page, 7, 6); await expect(page.locator('.world-selection')).toContainText('目印：関所');
   await expect(page.locator('.world-info .inspector-edit wa-button:visible')).toHaveText(['表示を設定', '色を選択', '目印を削除']);

@@ -1,3 +1,4 @@
+import { pngPath } from '../../../helpers/evidence.ts';
 import {test,expect,type Page} from '@playwright/test';
 import {writeFile} from 'node:fs/promises';
 /** 階段側面と梯子の角寄せを画面・PNG・DPR別に描画して検証する。@param fixture 画面 @returns 完了 */
@@ -9,5 +10,5 @@ async function display({page}:{page:Page}):Promise<void>{await page.goto('/');co
   function pixel(x:number,y:number):number[]{return Array.from(ctx.getImageData(x*ratio,y*ratio,1,1).data).slice(0,3);}
   results.push({stairWall:pixel(338,260),stairBody:pixel(338,280),ladderWall:pixel(762,320),ladderSide:pixel(710,260),ladderBody:pixel(710,300),outside:pixel(632,323)});if(ratio===1&&!grid)png=canvas.toDataURL('image/png').split(',')[1];}
  return{results,unchanged:before===JSON.stringify(root),png};}
- );for(const pixels of result.results){expect(pixels.stairWall).toEqual([111,159,201]);expect(pixels.stairBody).toEqual([104,97,88]);expect(pixels.ladderWall).toEqual([111,159,201]);expect(pixels.ladderSide).toEqual([111,159,201]);expect(pixels.ladderBody).toEqual([104,97,88]);expect(pixels.outside).toEqual([184,115,59]);}expect(result.unchanged).toBe(true);await writeFile('test-results/connection-display.png',Buffer.from(result.png,'base64'));}
+ );for(const pixels of result.results){expect(pixels.stairWall).toEqual([111,159,201]);expect(pixels.stairBody).toEqual([104,97,88]);expect(pixels.ladderWall).toEqual([111,159,201]);expect(pixels.ladderSide).toEqual([111,159,201]);expect(pixels.ladderBody).toEqual([104,97,88]);expect(pixels.outside).toEqual([184,115,59]);}expect(result.unchanged).toBe(true);await writeFile(pngPath('connection-display.png'),Buffer.from(result.png,'base64'));}
 test('階段と角の梯子は壁を覆わず配置範囲内に収まり画面・PNG・高DPIで一致する',display);

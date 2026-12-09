@@ -1,3 +1,4 @@
+import { pngPath } from '../../../helpers/evidence.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { enterRegionFromWorld } from "../../../helpers/canvas.ts";
 import { test, expect, type Page } from '@playwright/test';
@@ -32,7 +33,7 @@ async function mapWriting({ page }: { page: Page }): Promise<void> {
   await page.locator('#undo').click(); expect((await saved(page)).facilities[0].writing).toBeUndefined(); await page.locator('#redo').click();
   await page.locator('#map-canvas').click({ position: { x: 240, y: 160 } }); await page.getByRole('button', { name: '表示を設定', exact: true }).click(); await vertical(page);
   const result = await saved(page); expect(result.labels[0].writing).toBe('vertical'); await load(page, result); expect(await saved(page)).toEqual(result);
-  await page.screenshot({ path: 'test-results/vertical-map.png' });
+  await page.screenshot({ path: pngPath('vertical-map.png') });
   const pending = page.waitForEvent('download'); await page.getByRole('button', { name: 'PNG出力', exact: true }).click(); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
   expect((await readFile((await (await pending).path())!)).subarray(1, 4).toString()).toBe('PNG');
 }
@@ -47,6 +48,6 @@ async function planWriting({ page }: { page: Page }): Promise<void> {
   await expect(editPlan).toBeEnabled(); await editPlan.click();
   await page.locator('#map-canvas').click({ position: { x: 112, y: 192 } }); await page.getByRole('button', { name: '表示を設定', exact: true }).click(); await vertical(page);
   const result = await saved(page); expect(result.facilities[0].floorplan!.labels![0].writing).toBe('vertical');
-  await page.screenshot({ path: 'test-results/vertical-plan.png' }); await load(page, result); expect(await saved(page)).toEqual(result);
+  await page.screenshot({ path: pngPath('vertical-plan.png') }); await load(page, result); expect(await saved(page)).toEqual(result);
 }
 test('間取りの名称範囲の縦書き・保存再読込', planWriting);

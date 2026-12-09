@@ -1,3 +1,4 @@
+import { pngPath } from '../../../helpers/evidence.ts';
 import { enclosure } from '../../../helpers/structure.ts';
 import { installConnection } from '../../../../src/features/floorplan/levels.ts';
 import { test, expect, _electron } from '@playwright/test';
@@ -283,20 +284,20 @@ async function inspectEditor(): Promise<void> {
       expect(moved.viewport.area.y).toBeCloseTo(region.viewport.area.y + 32 / region.viewport.pixelsPerCell);
       const displayedMap=await call('render_map',{viewport:moved.viewport});
       expect(displayedMap.structuredContent).toMatchObject({width:moved.viewport.pixelWidth,height:moved.viewport.pixelHeight,area:moved.viewport.area});
-      const pngPath=test.info().outputPath('表示範囲.png');
+      const viewportPath = pngPath(`mcp-viewport-${crypto.randomUUID()}.png`);
       await app.evaluate(/** PNG保存先を試験領域に固定する。@param electron Electron @param path 試験用パス @returns なし */ ({dialog},path)=>{
         dialog.showSaveDialog=/** 保存を確定する。@param なし @returns 試験用保存先 */ async ()=>({canceled:false,filePath:path});
-      },pngPath);
+      },viewportPath);
       await page.getByRole('button',{name:'PNG出力',exact:true}).click();
       const options=page.getByRole('dialog',{name:'PNG出力'});
       await selectChoice(options.getByLabel('出力方法',{exact:true}),'現在の表示範囲');
       await options.getByRole('button',{name:'参照…'}).click();
       await options.getByRole('button',{name:'確定'}).click();
-      await expect.poll(/** PNGの書き込みを待つ。@param なし @returns ファイル長 */ async ()=> (await stat(pngPath).catch(/** 未作成を検出する。@param なし @returns 空値 */ ()=>null))?.size ?? 0).toBeGreaterThan(0);
+      await expect.poll(/** PNGの書き込みを待つ。@param なし @returns ファイル長 */ async ()=> (await stat(viewportPath).catch(/** 未作成を検出する。@param なし @returns 空値 */ ()=>null))?.size ?? 0).toBeGreaterThan(0);
       const pngData=displayedMap.content.find(/** 画像を選ぶ。@param item 内容 @returns PNGか */ (item:{type:string})=>item.type==='image').data;
       const samePixels=await app.evaluate(/** 両PNGをデコードして画素を照合する。@param electron Electron @param images 画像の保存値 @returns 全画素一致か */ ({nativeImage},images)=>{
         return nativeImage.createFromBuffer(Buffer.from(images.mcp,'base64')).toBitmap().equals(nativeImage.createFromPath(images.path).toBitmap());
-      },{mcp:pngData,path:pngPath});
+      },{mcp:pngData,path:viewportPath});
       expect(samePixels).toBe(true);
       await enterFloorplan(page);
       const plan = (await context()).structuredContent;

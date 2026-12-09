@@ -1,3 +1,4 @@
+import { pngPath } from '../../../helpers/evidence.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { loadPackageFloorplan } from '../../../../src/features/persistence/package-file.ts';
 import {test,expect,type Page} from '@playwright/test';
@@ -27,7 +28,7 @@ async function registerBuilding(page:Page,x=10,y=10,name='本館'):Promise<void>
 /** 長押し・選択取消・コピー・地形消去・履歴・保存を確認する。@param fixture 画面 @returns 完了 */
 async function copyWorkflow({page}:{page:Page}):Promise<void>{
  await open(page,structureDocument());await registerBuilding(page);const original=await saved(page);await mode(page);await click(page,10,10);await page.getByRole('dialog').getByRole('button',{name:'キャンセル',exact:true}).click();expect((await saved(page)).facilities[0].floorplan).toEqual(original.facilities[0].floorplan);
- await click(page,10,10);await operation(page,'コピー');await page.screenshot({path:'test-results/structure-selection.png'});await drag(page,[10,10],[58,58]);await expect(page.getByRole('dialog')).toBeHidden();let result=await saved(page),root=result.facilities[0].floorplan!;expect(root.connections).toHaveLength(6);expect(root.rooms.map(/** 部屋名を取る。@param room 部屋 @returns 名前 */room=>room.name)).toEqual(['本館','本館']);expect(root.floors['10,10']).toBe('wood');expect(root.floors['58,58']).toBe('wood');expect(root.paint['58,58']).toBeUndefined();expect(root.paint['10,10']).toBe('forest');await page.getByRole('button',{name:'戻す',exact:true}).click();expect((await saved(page)).facilities[0].floorplan).toEqual(original.facilities[0].floorplan);await page.getByRole('button',{name:'やり直す',exact:true}).click();await open(page,result);expect((await saved(page)).facilities[0].floorplan).toEqual(root);
+ await click(page,10,10);await operation(page,'コピー');await page.screenshot({path:pngPath('structure-selection.png')});await drag(page,[10,10],[58,58]);await expect(page.getByRole('dialog')).toBeHidden();let result=await saved(page),root=result.facilities[0].floorplan!;expect(root.connections).toHaveLength(6);expect(root.rooms.map(/** 部屋名を取る。@param room 部屋 @returns 名前 */room=>room.name)).toEqual(['本館','本館']);expect(root.floors['10,10']).toBe('wood');expect(root.floors['58,58']).toBe('wood');expect(root.paint['58,58']).toBeUndefined();expect(root.paint['10,10']).toBe('forest');await page.getByRole('button',{name:'戻す',exact:true}).click();expect((await saved(page)).facilities[0].floorplan).toEqual(original.facilities[0].floorplan);await page.getByRole('button',{name:'やり直す',exact:true}).click();await open(page,result);expect((await saved(page)).facilities[0].floorplan).toEqual(root);
 }
 /** 上階から選んで移動し、地下から再選択して全構造を削除する。@param fixture 画面 @returns 完了 */
 async function moveAndDelete({page}:{page:Page}):Promise<void>{

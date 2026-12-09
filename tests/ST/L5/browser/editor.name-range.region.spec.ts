@@ -1,3 +1,4 @@
+import { pngPath } from '../../../helpers/evidence.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { startMap, clickCell, confirm, saved, dragCells } from '../../../helpers/region-editor.ts';
 
@@ -7,7 +8,7 @@ async function nameRangeMove({ page }: { page: Page }): Promise<void> {
   await page.getByRole('dialog').locator('input[name=name]').fill('名称範囲'); await confirm(page);
   await dragCells(page, [11.5, 11.5], [15, 15]);
   const initial = await saved(page); await clickCell(page, 8, 8); await expect(page.locator('#selection-info')).toContainText('名称範囲');
-  await page.screenshot({ path: 'test-results/name-range-selected.png' });
+  await page.screenshot({ path: pngPath('name-range-selected.png') });
   await dragCells(page, [8, 8], [12, 8]); const moved = await saved(page); expect(moved.labels[0].cells).toEqual(initial.labels[0].cells.map(shiftCell)); expect(moved.labels[0].label.X).toBe(initial.labels[0].label.X + 1);
   /** 移動後のセル位置を求める。@param at 元セル @returns 移動先 */
   function shiftCell(at: string): string { const [x, y] = at.split(',').map(Number); return `${x + 4},${y}`; }

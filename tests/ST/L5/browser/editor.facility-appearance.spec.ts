@@ -1,3 +1,4 @@
+import { pngPath } from '../../../helpers/evidence.ts';
 import { selectFacility, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { encodeFixture, decodeFixture } from '../../../helpers/package-codec.ts';
@@ -23,7 +24,7 @@ async function appearance({ page }: { page: Page }): Promise<void> {
   await page.locator('#undo').click(); result = await saved(page); expect(result.facilities[1]).toMatchObject({ appeared: true, paletteId: 'standard' });
   await selectFacility(page, colored); await page.getByRole('switch', { name: '登場済み', exact: true }).press('Space'); await page.getByRole('switch', { name: '登場済み', exact: true }).press('Space');
   result = await saved(page); expect(result.facilities[0].appeared).toBe(true); expect(result.facilities[1]).toMatchObject({ appeared: true, paletteId: 'standard' }); expect(result.facilities[1].fillColor).toBeUndefined();
-  await page.screenshot({ path: 'test-results/facility-appearance.png' });
+  await page.screenshot({ path: pngPath('facility-appearance.png') });
 }
 test('登場状態と施設パレットの独立・旧データ・保存・Undo', appearance);
 /** 実Canvasで二重線と白い間隔、色の維持、外側へのはみ出しを確認する。@param fixture 画面 @returns 完了 */

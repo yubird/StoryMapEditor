@@ -1,3 +1,4 @@
+import { pngPath } from '../../../helpers/evidence.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { selectFacility, enterFloorplan, enterRegionFromWorld, canvasPoint } from '../../../helpers/canvas.ts';
 import { VIEW_MARGIN } from '../../../../src/features/canvas/viewport.ts';
@@ -113,7 +114,7 @@ test('パッケージ版でワールドを作成して表示する', /** 出力�
     await canvas.click({ position: { x: 96, y: 96 } }); await expect(page.locator('.world-selection')).toHaveText('森林・林');
     await page.getByRole('button', { name: '森林・林', exact: true }).click(); await expect(page.locator('.world-brush-controls')).toBeVisible();
     await expect(page.locator('.world-tools wa-button[data-world-tool=forest] svg')).toHaveCount(1);
-    await page.screenshot({ path: 'test-results/world-brush-desktop.png' });
+    await page.screenshot({ path: pngPath('world-brush-desktop.png') });
     await focusPage(application, page); await page.getByRole('button', { name: '森林・林', exact: true }).hover(); await page.mouse.down(); await expect(page.getByRole('menu', { name: 'ブラシの描き方' })).toBeVisible(); await page.mouse.up();
     await page.getByRole('menuitemradio', { name: '直線', exact: true }).click(); await expect(page.locator('#tool-tooltip')).toBeHidden();
     await canvas.click({ position: { x: 96, y: 256 } }); await canvas.click({ position: { x: 160, y: 256 } });
@@ -124,13 +125,13 @@ test('パッケージ版でワールドを作成して表示する', /** 出力�
     await expect(page.locator('.world-selection')).toContainText('目印：関所');
     await page.locator('.extension-panel-rail').getByRole('button', { name: 'カラーパレット', exact: true }).click(); await expect(page.getByRole('dialog').getByRole('heading')).toHaveText('カラーパレット');
     await expect(page.getByRole('dialog').getByRole('tab', { name: 'ワールド' })).toHaveAttribute('aria-selected', 'true'); await expect(page.getByRole('dialog').getByRole('tab')).toHaveCount(3);
-    await page.screenshot({ path: 'test-results/world-palette-desktop.png' });
+    await page.screenshot({ path: pngPath('world-palette-desktop.png') });
     const palette = page.getByRole('dialog');
     await expect(palette.getByRole('button', { name: '確定', exact: true })).toBeDisabled();
     await expect(palette.getByRole('button', { name: 'キャンセル', exact: true })).toHaveCount(0);
     await page.locator('.extension-panel-rail').getByRole('button', { name: 'カラーパレット', exact: true }).click();
     await expect(palette).toBeHidden();
-    await page.screenshot({ path: 'test-results/world-step3-desktop.png' });
+    await page.screenshot({ path: pngPath('world-step3-desktop.png') });
   } finally { await application.evaluate(quitApp); await application.close(); }
 });
 
@@ -267,7 +268,7 @@ async function nativeWorkflow(): Promise<void> {
     await page.evaluate(/** 間取りの検証を再開する。@param なし @returns なし */ () => window.releasePackageRead!());
     await expect(openPlan).toBeEnabled(); await expect(page.locator('#context [role=status]')).toHaveCount(0);
     await openPlan.click(); await expect(page.locator('#map-name')).toContainText('施設'); await expect(page.locator('.level-breadcrumb [slot=trigger], .level-breadcrumb:not(:has(wa-dropdown))')).toHaveText('1階'); await page.locator('#stage').evaluate(resetNativeView, VIEW_MARGIN);
-    await page.screenshot({ path: 'test-results/desktop.png' });
+    await page.screenshot({ path: pngPath('desktop.png') });
     await page.getByRole('button', { name: '畳', exact: true }).click(); await page.locator('#map-canvas').click({ position: { x: 132, y: 100 } }); await expect(page.locator('.region-modified')).toBeVisible();
     await application.evaluate(closeWindow, false);
     await expect.poll(
@@ -371,7 +372,7 @@ async function nativeInteractionParity(): Promise<void> {
     await expect(page.locator('#selection-actions wa-button')).toHaveText(['形状を確定', '形状編集をキャンセル']);
     await page.getByRole('button',{name:'形状編集をキャンセル',exact:true}).click();
     expect((await snapshot()).labels[0].cells).not.toContain('40,28');
-    await page.screenshot({path:'test-results/native-map-interaction.png'});
+    await page.screenshot({path:pngPath('native-map-interaction.png')});
     const mapBeforePlan=await snapshot();
     await clickNative(14,10);await page.getByRole('button',{name:'間取りを編集',exact:true}).click();
 
@@ -396,7 +397,7 @@ async function nativeInteractionParity(): Promise<void> {
     await expect(page.getByRole('button',{name:'形状を確定',exact:true})).toBeVisible();
     await page.getByRole('button',{name:'形状を確定',exact:true}).click();
     const after=await snapshot();expect(after.labels).toEqual(mapBeforePlan.labels);expect(after.facilities[0].cells).toEqual(mapBeforePlan.facilities[0].cells);expect(after.facilities[0].origin).toEqual(mapBeforePlan.facilities[0].origin);
-    await page.screenshot({path:'test-results/native-plan-interaction.png'});
+    await page.screenshot({path:pngPath('native-plan-interaction.png')});
   } finally { await application.evaluate(quitApp); await application.close(); }
 }
 

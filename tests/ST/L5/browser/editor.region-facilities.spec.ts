@@ -1,3 +1,4 @@
+import { pngPath } from '../../../helpers/evidence.ts';
 import { selectFacility, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { encodeFixture } from '../../../helpers/package-codec.ts';
 import { test, expect, type Page } from '@playwright/test';
@@ -21,7 +22,7 @@ async function assetWorkflow({ page }: { page: Page }): Promise<void> {
   expect(doc.labels).toHaveLength(2); expect(doc.labels[0].cells).toContain(doc.labels[1].cells[0]);
   const file = await encodeFixture(JSON.stringify(doc)); await page.locator('#file').setInputFiles({ name: 'test.smepkg', mimeType: 'application/x-smepkg', buffer: file });
   await enterRegionFromWorld(page); const restored = await saved(page); expect(restored).toEqual(doc);
-  await page.screenshot({ path: 'test-results/editor.png' });
+  await page.screenshot({ path: pngPath('editor.png') });
 }
 
 test('施設形状・名称範囲の重なり・再読込', assetWorkflow);
@@ -78,7 +79,7 @@ async function entranceWorkflow({ page }: { page: Page }): Promise<void> {
   await expect(add).toBeDisabled(); await confirm(page);
   const full = await saved(page); expect(full.facilities[0].entrances).toHaveLength(4); expect(full.facilities[0].origin.X).toBe(4);
   await selectFacility(page, full.facilities[0]);
-  await page.screenshot({ path: 'test-results/entrances.png' });
+  await page.screenshot({ path: pngPath('entrances.png') });
   const extra = full.facilities[0].entrances[1];
   await dragEntrance(page, [16 + extra.x * 4, 12 + extra.y * 4], [18, 16]);
   const movedExtra = await saved(page); expect(movedExtra.facilities[0].entrances[1]).toEqual({ x: .5, y: 1, side: 'bottom', automatic: false });

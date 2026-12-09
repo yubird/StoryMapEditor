@@ -1,3 +1,4 @@
+import { pngPath } from '../../../helpers/evidence.ts';
 import { refreshPlanEntrances } from '../../../../src/features/floorplan/entrances.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { createDocument, addFacility } from '../../../../src/features/map/document.ts';
@@ -14,7 +15,7 @@ async function wallAppearance({ page }: { page: Page }): Promise<void> {
   await expect.poll(/** 描画完了を待って壁色を読む。@param なし @returns RGBA */ async () => wallPixel(page, 110, 64)).toEqual([111, 159, 201, 255]); expect(await wallPixel(page, 110, 61)).toEqual([23, 27, 32, 255]);
   expect(await wallPixel(page, 100, 128)).toEqual([220, 170, 101, 255]); expect(await wallPixel(page, 64, 128)).toEqual([23, 27, 32, 255]);
   expect(await wallPixel(page, 64, 64)).toEqual([23, 27, 32, 255]); expect(await wallPixel(page, 160, 64)).toEqual([111, 159, 201, 255]); expect(await wallPixel(page, 162, 61)).toEqual([23, 27, 32, 255]);
-  await page.screenshot({ path: 'test-results/wall-fence-outline.png' });
+  await page.screenshot({ path: pngPath('wall-fence-outline.png') });
   const result = (await saved(page)).facilities[0].floorplan!; expect(JSON.stringify(result.walls)).not.toContain('thickness');
   await page.locator('#map-canvas').click({ position: { x: 110, y: 64 } }); await expect(page.locator('#selection-info')).toContainText('壁'); await expect(page.locator('[data-action=plan-thickness]')).toHaveCount(0);
 }

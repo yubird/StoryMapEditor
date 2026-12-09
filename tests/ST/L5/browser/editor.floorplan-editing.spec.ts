@@ -1,3 +1,4 @@
+import { pngPath } from '../../../helpers/evidence.ts';
 import { facilityCells } from '../../../../src/features/map/document.ts';
 import { center } from '../../../../src/utils/grid.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
@@ -35,7 +36,7 @@ async function planWorkflow({ page }: { page: Page }): Promise<void> {
   await page.getByRole('button', { name: '戻す', exact: true }).click(); expect((await saved(page)).facilities[0].floorplan!.fixtures).toHaveLength(2);
   await page.getByRole('button', { name: '塀を描く', exact: true }).click(); await drag(page, [4, 4], [4, 20]);
   await page.getByRole('button', { name: '戸を置く', exact: true }).click(); await drag(page, [4, 10], [4, 14]);
-  const complete = await saved(page); await page.screenshot({ path: 'test-results/floorplan.png' });
+  const complete = await saved(page); await page.screenshot({ path: pngPath('floorplan.png') });
   const waiting = page.waitForEvent('download'); await page.getByRole('button', { name: 'PNG出力' }).click(); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click(); const png = await waiting; expect(png.suggestedFilename()).toMatch(/^\d{4}-\d{2}-\d{2}_試験ワールド_新しい地域マップ_施設\.png$/); expect((await readFile((await png.path())!)).readUInt32BE(16)).toBe(320);
   await returnToMap(page); await expect(page.locator('#north')).toBeEnabled(); await selectChoice(page.locator('#north'), 'bottom');
   await page.getByRole('button', { name: '街道', exact: true }).click(); await clickCell(page, 12, 12); await page.getByRole('button', { name: '選択', exact: true }).click(); await clickCell(page, 8, 8);
@@ -123,7 +124,7 @@ async function constructionWorkflow({ page }: { page: Page }): Promise<void> {
   await page.getByRole('button', { name: '選択', exact: true }).click(); await page.locator('#map-canvas').click({ position: { x: 32 + 4 * 8, y: 32 + 16 * 8 } });
   await drag(page, [4, 20], [4, 22]); await drag(page, [4, 12], [4, 10]);
   const plan = (await saved(page)).facilities[0].floorplan!, gate = plan.fixtures[2]; expect(gate.start.Y).toBe(-1); expect(gate.start.SY).toBe(2); expect(gate.end.Y).toBe(-4); expect(gate.end.SY).toBe(2);
-  await page.screenshot({ path: 'test-results/gate-endpoints.png' });
+  await page.screenshot({ path: pngPath('gate-endpoints.png') });
 }
 
 test('敷地外建築を拒否・敷地拡張・消去制限・門の始点終点と両端編集', constructionWorkflow);
@@ -173,7 +174,7 @@ async function environmentWorkflow({ page }: { page: Page }): Promise<void> {
   const cleared = (await saved(page)).facilities[0].floorplan!;
   expect(cleared.paint['44,8']).toBeUndefined(); expect(cleared.paint['48,8']).toBe(beforeErase.paint['48,8']);
   await page.getByRole('button', { name: '戻す', exact: true }).click(); expect((await saved(page)).facilities[0].floorplan).toEqual(beforeErase);
-  await page.screenshot({ path: 'test-results/floorplan-environment.png' });
+  await page.screenshot({ path: pngPath('floorplan-environment.png') });
   const doc = await saved(page); expect(doc.paint).toEqual(parent.paint); expect(doc.tracks).toEqual(parent.tracks); expect(doc.facilities).toHaveLength(1);
   await page.locator('#file').setInputFiles({ name: 'landscape.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page); await expect(page.locator('#loading-dialog')).toBeHidden(); expect(await saved(page)).toEqual(doc);
 }

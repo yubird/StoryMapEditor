@@ -1,3 +1,4 @@
+import { pngPath } from '../../../helpers/evidence.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { createDocument } from '../../../../src/features/map/document.ts';
 import { load } from '../../../helpers/editor-workspace.ts';
@@ -15,7 +16,7 @@ async function tooltipWorkflow({ page }: { page: Page }): Promise<void> {
     await expect(button).not.toHaveAttribute('title'); await expect(tooltip).toHaveAttribute('aria-hidden', 'false'); await expect(tooltip.locator('strong')).toHaveText(name); await expect(tooltip).toHaveCSS('opacity', '1');
     await button.locator('svg').hover(); await expect(tooltip.locator('strong')).toHaveText(name);
   }
-  await expect(tooltip).not.toContainText('ドラッグで配置'); await page.screenshot({ path: 'test-results/phase3-tooltip.png' });
+  await expect(tooltip).not.toContainText('ドラッグで配置'); await page.screenshot({ path: pngPath('phase3-tooltip.png') });
   const palette = page.locator('.extension-panel-rail [data-panel=palette]');
   await palette.locator('svg').hover();
   await expect(tooltip.locator('strong')).toHaveText('カラーパレット');
@@ -47,7 +48,7 @@ async function headerWorkflow({ page }: { page: Page }): Promise<void> {
   await expect(page.locator('#map-name')).toContainText('旭川周辺'); await page.locator('#undo').click(); await expect(page.locator('#map-name')).toContainText('新しい地域マップ'); await expect(page.locator('#redo').getByRole('button')).toBeEnabled();
   await page.keyboard.press('Meta+Shift+z'); await expect(page.locator('#map-name')).toContainText('旭川周辺');
   const waiting = page.waitForEvent('download'); await page.keyboard.press('Meta+Shift+e'); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click(); expect((await waiting).suggestedFilename()).toMatch(/^\d{4}-\d{2}-\d{2}_試験ワールド_旭川周辺\.png$/);
-  await page.mouse.move(800, 500); await page.screenshot({ path: 'test-results/header-toolbar.png' });
+  await page.mouse.move(800, 500); await page.screenshot({ path: pngPath('header-toolbar.png') });
 }
 
 test('左上のファイル編集アイコン・吹き出し・共通ショートカット・パンくず改名', headerWorkflow);

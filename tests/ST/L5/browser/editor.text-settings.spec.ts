@@ -1,3 +1,4 @@
+import { pngPath } from '../../../helpers/evidence.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { selectFacility, selectCanvasAt, enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { test, expect, type Page } from '@playwright/test';
@@ -64,7 +65,7 @@ async function directions({page}:{page:Page}):Promise<void>{
   await enterRegionFromWorld(page); await selectCanvasAt(page, { x: 4.125, y: 4.125 });
   await settings.click(); await expect(gap).toHaveValue('9'); await expect(toggle).toBeChecked(); await expect(dialog.getByLabel('表示位置', { exact: true })).toHaveValue('下');
   await expect(dialog.getByLabel('文字方向', { exact: true })).toHaveValue('縦書き'); await dialog.getByRole('button', { name: 'キャンセル', exact: true }).click();
-  await page.screenshot({path:'test-results/direction-label-settings.png'});
+  await page.screenshot({path:pngPath('direction-label-settings.png')});
   await actions.getByRole('button', { name: '行き先を削除' }).click(); expect((await saved(page)).directions).toEqual([]);
   await page.locator('#undo').click(); expect((await saved(page)).directions).toEqual(result.directions);
 }
@@ -79,7 +80,7 @@ async function subtitles({page}:{page:Page}):Promise<void>{
     const dialog=page.getByRole('dialog');await expect(dialog.getByLabel(`フォントサイズ（${floor ? 4 : 8}〜72）`)).toHaveValue(floor ? '16' : '20');await expect(dialog.getByRole('switch', { name: '名称範囲を常に表示', exact: true })).toBeChecked();await expect(dialog.getByRole('switch', { name: '半透明', exact: true })).not.toBeChecked();await dialog.getByLabel('名称',{exact:true}).fill('信濃屋');await dialog.getByLabel('補足',{exact:true}).fill('神通具');await dialog.getByRole('button',{name:'確定',exact:true}).click();
     let result=await saved(page),label=(floor?result.facilities[0].floorplan!.labels!:result.labels)[0];expect(label).toMatchObject({name:'信濃屋',subtitle:'神通具',fontSize:floor?16:20,showRange:true,translucent:false});
     await selectCanvasAt(page, { x: label.label.X + label.label.SX / 4, y: label.label.Y + label.label.SY / 4 });await expect(page.locator('#selection-info')).toContainText('名称範囲：信濃屋（神通具）');await page.getByRole('button',{name:'表示を設定',exact:true}).click();await dialog.getByLabel('補足',{exact:true}).fill('');await dialog.getByRole('button',{name:'確定',exact:true}).click();await expect(page.locator('#selection-info')).toContainText('名称範囲：信濃屋');await expect(page.locator('#selection-info')).not.toContainText('（）');result=await saved(page);expect((floor?result.facilities[0].floorplan!.labels!:result.labels)[0].subtitle).toBe('');
-    await page.locator('#undo').click();result=await saved(page);expect((floor?result.facilities[0].floorplan!.labels!:result.labels)[0].subtitle).toBe('神通具');await page.screenshot({path:`test-results/subtitle-${floor?'plan':'map'}.png`});
+    await page.locator('#undo').click();result=await saved(page);expect((floor?result.facilities[0].floorplan!.labels!:result.labels)[0].subtitle).toBe('神通具');await page.screenshot({path:pngPath(`subtitle-${floor?'plan':'map'}.png`)});
   }
 }
 /** 原点へ表示を戻す。@param stage 領域 @param margin 余白 @returns なし */

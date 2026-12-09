@@ -1,3 +1,4 @@
+import { pngPath } from '../../../helpers/evidence.ts';
 import { enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { selectCanvasAt } from '../../../helpers/canvas.ts';
 import { test, expect, type Page } from '@playwright/test';
@@ -72,7 +73,7 @@ async function workflow(page: Page, mode: 'map' | 'plan'): Promise<void> {
   expect(labels(await saved(page))[0].label).toEqual(point(16.5, 22.5, 4));
   await page.locator('#undo').click();
   expect(labels(await saved(page))[0].label).toEqual(label.label);
-  await page.screenshot({ path: `test-results/name-range-${mode}.png` });
+  await page.screenshot({ path: pngPath(`name-range-${mode}.png`) });
   /** 編集対象の名称一覧を返す。@param current 文書 @returns 名称一覧 */
   function labels(current: MapDocument): NameRange[] { return mode === 'map' ? current.labels : current.facilities[0].floorplan!.labels!; }
 }

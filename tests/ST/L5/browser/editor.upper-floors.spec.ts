@@ -1,3 +1,4 @@
+import { pngPath } from '../../../helpers/evidence.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { setSwitch } from '../../../helpers/switch.ts';
 import { parseMapModel } from '../../../../src/features/persistence/files.ts';
@@ -57,9 +58,9 @@ async function upperWorkflow({ page }: { page: Page }): Promise<void> {
   await switchFloor(page, '5階');
   await expect(page.locator('#floor-levels wa-dropdown-item')).toHaveText(['5階', '4階', '3階', '2階', '1階']);
   for (const name of ['敷地を塗る', '塀を描く', '門を置く', '掘る', '水域', '駅を置く']) await expect(page.getByRole('button', { name, exact: true })).toBeHidden();
-  await page.getByRole('button', { name: '板張り', exact: true }).click(); await clickCell(page, 10, 5); await page.getByRole('button', { name: '階段を置く', exact: true }).click(); await expect(page.getByRole('button', { name: '上層へ', exact: true })).toBeDisabled(); await expect(page.getByRole('button', { name: '下層へ', exact: true })).toBeEnabled(); await expect(page.getByRole('region', { name: '接続先', exact: true })).toBeVisible(); await page.screenshot({ path: 'test-results/phase5-connection-targets.png' });
+  await page.getByRole('button', { name: '板張り', exact: true }).click(); await clickCell(page, 10, 5); await page.getByRole('button', { name: '階段を置く', exact: true }).click(); await expect(page.getByRole('button', { name: '上層へ', exact: true })).toBeDisabled(); await expect(page.getByRole('button', { name: '下層へ', exact: true })).toBeEnabled(); await expect(page.getByRole('region', { name: '接続先', exact: true })).toBeVisible(); await page.screenshot({ path: pngPath('phase5-connection-targets.png') });
   await page.getByRole('button',{name:'壁を描く',exact:true}).click();await drag(page,[10,5],[10,6]);await page.getByRole('button', { name: '梯子を置く', exact: true }).click(); await drag(page,[10,5],[11,5]); await page.getByRole('button', { name: '設置を確定' }).click(); const doc = await saved(page); expect(doc.facilities[0].floorplan!.upperFloors).toHaveLength(4); expect(doc.facilities[0].floorplan!.connections!.at(-1)!.target).toBe(4);
-   expect(await saved(page)).toEqual(doc); await page.screenshot({ path: 'test-results/phase5-upper.png' });
+   expect(await saved(page)).toEqual(doc); await page.screenshot({ path: pngPath('phase5-upper.png') });
   const download = page.waitForEvent('download'); await page.getByRole('button', { name: 'PNG出力' }).click(); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click(); expect((await download).suggestedFilename()).toMatch(/^\d{4}-\d{2}-\d{2}_試験ワールド_新しい地域マップ_施設\.png$/); await open(page, doc); await switchFloor(page, '5階'); expect(await saved(page)).toEqual(doc);
 }
 test('2〜5階の解放・上限の上り無効・下り接続・参考表示・保存PNG', upperWorkflow);
@@ -90,7 +91,7 @@ async function labelsEverywhere({ page }: { page: Page }): Promise<void> {
   await page.getByRole('button', { name: '形状を変更', exact: true }).click(); await clickCell(page, 7, 5); await page.getByRole('button', { name: '形状を確定', exact: true }).click(); const expanded = (await saved(page)).facilities[0].floorplan!.labels!; expect(expanded).toHaveLength(1); expect(expanded[0].cells).toContain('28,20');
   await page.getByRole('button', { name: '板張り', exact: true }).click(); await clickCell(page, 8, 5); await page.getByRole('button',{name:'壁を描く',exact:true}).click();await drag(page,[8,5],[8,6]);await page.getByRole('button', { name: '梯子を置く', exact: true }).click(); await page.getByRole('button', { name: '上層へ', exact: true }).click(); await drag(page,[8,5],[9,5]); await page.getByRole('button', { name: '設置を確定' }).click(); await switchFloor(page, '2階');
   await placeName(page, 3, 3, '上層注釈'); await drag(page, [4, 4], [5.125, 5.125]);
-  await page.getByRole('button', { name: '表示を設定', exact: true }).click(); await page.getByLabel('フォントサイズ（4〜72）', { exact: true }).fill('24'); await page.getByRole('dialog').getByRole('button', { name: '確定' }).click(); await clickCell(page,4,4); await page.keyboard.down('Meta'); await drag(page, [4.25, 4.25], [5.25, 4.25]); await page.keyboard.up('Meta'); const doc = await saved(page); expect(doc.facilities[0].floorplan!.upperFloors![0].labels![0].fontSize).toBe(24); expect(doc.facilities[0].floorplan!.labels![0].name).toBe('地上注釈'); await page.screenshot({ path: 'test-results/phase5-names.png' }); await open(page, doc); await switchFloor(page, '2階'); expect(await saved(page)).toEqual(doc);
+  await page.getByRole('button', { name: '表示を設定', exact: true }).click(); await page.getByLabel('フォントサイズ（4〜72）', { exact: true }).fill('24'); await page.getByRole('dialog').getByRole('button', { name: '確定' }).click(); await clickCell(page,4,4); await page.keyboard.down('Meta'); await drag(page, [4.25, 4.25], [5.25, 4.25]); await page.keyboard.up('Meta'); const doc = await saved(page); expect(doc.facilities[0].floorplan!.upperFloors![0].labels![0].fontSize).toBe(24); expect(doc.facilities[0].floorplan!.labels![0].name).toBe('地上注釈'); await page.screenshot({ path: pngPath('phase5-names.png') }); await open(page, doc); await switchFloor(page, '2階'); expect(await saved(page)).toEqual(doc);
 }
 test('床なし間取りで名称範囲・ブラシ併用更新・上層独立・フォント・保存', labelsEverywhere);
 

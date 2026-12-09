@@ -57,8 +57,6 @@ npm run test:mcp
 
 `npm run test:mcp` は `release/` の製品版アプリを起動し、ローカルMCPの接続・認証・ツール応答を検証する。アプリ本体の変更後は先に `npm run package` を実行する。テストが専用の設定ディレクトリ、空きポート、トークン、試験用作品を用意するため、普段のMCP設定がオフでも実行できる。CodexやChatGPTへの接続設定は不要。[公開ツール一覧と個別の応答例](docs/specs/L6/mcp/README.md)
 
-`npm run bench:mcp` はmacOS arm64製品版と固定作品「岡山城下」を使い、MCP待機中と同時照会中の編集・保存を各3回計測する。実行前に `npm run package` で対象版を出力する。生の測定値は実行ごとの `output/phase29/mcp-benchmark-*/samples.json` に保存する。
-
 レイヤー、ファイル名、fixture、実装・テストへのリンクの付け方は[仕様とテストの作成・更新ルール](docs/test-and-specification.md)を参照する。
 
 実データを用いた検証は[固定セーブの運用](docs/specs/L1/io.package-file.md#形式変更の検証)を参照する。

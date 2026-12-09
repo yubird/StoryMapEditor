@@ -1,7 +1,7 @@
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { setSwitch } from '../../../helpers/switch.ts';
 import { test, expect, type Page } from '@playwright/test';
-import { mkdir, readFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { createDocument, addFacility } from '../../../../src/features/map/document.ts';
 import { createFloorplan } from '../../../../src/features/floorplan/document.ts';
 import { point } from '../../../../src/utils/grid.ts';
@@ -84,7 +84,9 @@ async function workflow(page: Page, mode: 'map' | 'plan'): Promise<void> {
   await page.mouse.down();
   await page.mouse.move(box.x + target.x, box.y + target.y, { steps: 4 });
   await page.mouse.up();
-  await mkdir('output/tunnel-preview',{recursive:true});const saved=page.waitForEvent('download');await page.getByRole('button',{name:'保存',exact:true}).click();const savedFile=await saved;await savedFile.saveAs(`output/tunnel-preview/saved-${mode}.smepkg`);
+  const saved = page.waitForEvent('download');
+  await page.getByRole('button',{name:'保存',exact:true}).click();
+  const savedFile = await saved;
   await expect(page.locator('#status')).toHaveText('保存ファイルを書き出しました。');
   await page.getByRole('button',{name:'選択',exact:true}).click();await clickCell(page,48,18);await expect(page.getByRole('button',{name:'隧道を削除',exact:true})).toBeVisible();await page.keyboard.press('Delete');await expect(page.getByRole('button',{name:'隧道を削除',exact:true})).toBeHidden();await page.getByRole('button',{name:'戻す',exact:true}).click();
   const restored = JSON.parse((await decodeFixture(await readFile((await savedFile.path())!))).toString());
