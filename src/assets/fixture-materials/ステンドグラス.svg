@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
+  <title>ステンドグラス</title>
+  <defs>
+    <linearGradient id="lagoon" x2="95%" y2="60%">
+      <stop stop-color="#61d6d2"/><stop offset=".57" stop-color="#9be4dc"/><stop offset="1" stop-color="#319da9"/>
+    </linearGradient>
+    <linearGradient id="cobalt" x2="95%" y2="60%">
+      <stop stop-color="#2452a6"/><stop offset=".57" stop-color="#4987d5"/>
+      <stop offset=".64" stop-color="#6a9cda"/><stop offset=".71" stop-color="#447dc0"/><stop offset="1" stop-color="#244d93"/>
+    </linearGradient>
+    <linearGradient id="opal" x2="95%" y2="60%">
+      <stop stop-color="#e3ecf0"/><stop offset=".57" stop-color="#f7f6ed"/>
+      <stop offset=".64" stop-color="#c8d9e8"/><stop offset=".70" stop-color="#e8eff2"/><stop offset=".74" stop-color="#d0dfe6"/><stop offset="1" stop-color="#a4bfce"/>
+    </linearGradient>
+    <linearGradient id="sapphire" x2="95%" y2="60%">
+      <stop stop-color="#4776b8"/><stop offset=".57" stop-color="#709fcf"/><stop offset="1" stop-color="#304b98"/>
+    </linearGradient>
+    <linearGradient id="ice" x2="95%" y2="60%">
+      <stop stop-color="#94d4de"/><stop offset=".57" stop-color="#d0ebe8"/><stop offset="1" stop-color="#75c1ce"/>
+    </linearGradient>
+    <linearGradient id="amethyst" x2="95%" y2="60%">
+      <stop stop-color="#7d78ae"/><stop offset=".57" stop-color="#b4a6cb"/><stop offset="1" stop-color="#8477ab"/>
+    </linearGradient>
+    <linearGradient id="crystal" x2="95%" y2="60%">
+      <stop stop-color="#f4dfa8"/><stop offset=".57" stop-color="#fff9e6"/><stop offset="1" stop-color="#c7d9d6"/>
+    </linearGradient>
+    <pattern id="panes" width="174" height="134" x="-17" y="-73" patternUnits="userSpaceOnUse" patternTransform="scale(.72)">
+      <g stroke="#303d4a" stroke-width="2.4" stroke-linejoin="round" fill-opacity=".85">
+        <polygon points="-60,-78 -9,-67 4,8 -45,7.1 -54,-4.9" fill="url(#amethyst)"/>
+        <polygon points="-9,-67 42,-58.8 61.2,-40 51,-8 4,8" fill="url(#sapphire)"/>
+        <polygon points="61.2,-40 81.4,-62.4 114,-78 120,-4.9 111.2,4.9 51,-8" fill="url(#ice)"/>
+        <polygon points="114,-78 165,-67 178,8 129,7.1 120,-4.9" fill="url(#amethyst)"/>
+        <polygon points="165,-67 216,-58.8 235.2,-40 225,-8 178,8" fill="url(#sapphire)"/>
+        <polygon points="-54,13.9 -45,7.1 4,8 -9,67 -60,56" fill="url(#opal)"/>
+        <polygon points="4,8 51,-8 61.2,51.2 42,75.2 -9,67" fill="url(#lagoon)"/>
+        <polygon points="51,-8 111.2,4.9 120,13.9 114,56 81.4,71.6 61.2,51.2" fill="url(#cobalt)"/>
+        <polygon points="120,13.9 129,7.1 178,8 165,67 114,56" fill="url(#opal)"/>
+        <polygon points="178,8 225,-8 235.2,51.2 216,75.2 165,67" fill="url(#lagoon)"/>
+        <polygon points="-60,56 -9,67 4,142 -45,141.1 -54,129.1" fill="url(#amethyst)"/>
+        <polygon points="-9,67 42,75.2 61.2,94 51,126 4,142" fill="url(#sapphire)"/>
+        <polygon points="61.2,94 81.4,71.6 114,56 120,129.1 111.2,138.9 51,126" fill="url(#ice)"/>
+        <polygon points="114,56 165,67 178,142 129,141.1 120,129.1" fill="url(#amethyst)"/>
+        <polygon points="165,67 216,75.2 235.2,94 225,126 178,142" fill="url(#sapphire)"/>
+        <polygon points="4,142 51,126 61.2,185.2 42,209.2 -9,201" fill="url(#lagoon)"/>
+        <polygon points="51,126 111.2,138.9 120,147.9 114,190 81.4,205.6 61.2,185.2" fill="url(#cobalt)"/>
+        <polygon points="178,142 225,126 235.2,185.2 216,209.2 165,201" fill="url(#lagoon)"/>
+        <polygon points="120,-4.9 129,7.1 120,13.9 111.2,4.9" fill="url(#crystal)"/>
+        <polygon points="120,-4.9 129,7.1 120,9" fill="#ffffff" opacity=".45" stroke="none"/>
+        <polygon points="120,13.9 111.2,4.9 120,9" fill="#aac9cd" opacity=".45" stroke="none"/>
+        <polygon points="61.2,51.2 81.4,71.6 61.2,94 42,75.2" fill="url(#crystal)"/>
+        <polygon points="61.2,51.2 81.4,71.6 65,81" fill="#ffffff" opacity=".45" stroke="none"/>
+        <polygon points="61.2,94 42,75.2 65,81" fill="#aac9cd" opacity=".45" stroke="none"/>
+        <polygon points="120,129.1 129,141.1 120,147.9 111.2,138.9" fill="url(#crystal)"/>
+        <polygon points="120,129.1 129,141.1 120,143" fill="#ffffff" opacity=".45" stroke="none"/>
+        <polygon points="120,147.9 111.2,138.9 120,143" fill="#aac9cd" opacity=".45" stroke="none"/>
+      </g>
+    </pattern>
+  </defs>
+  <!-- 通常のガラスと同じ淡青の地と斜めの反射を色ガラス越しに見せる。 -->
+  <rect width="100%" height="100%" fill="#d8eaf0"/>
+  <svg width="100%" height="100%" viewBox="0 0 200 200" preserveAspectRatio="none">
+    <path d="M-20 115L80 15 M50 220L200 70" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="12"/>
+  </svg>
+  <rect width="100%" height="100%" fill="url(#panes)"/>
+</svg>
