@@ -1508,7 +1508,7 @@ export class Editor {
       drawAllSelection: this.drawAllSelection.bind(this),
     });
   }
-  /** 地域・間取りで使う軌道・隧道操作を接続する。@param なし @returns 軌道・隧道ツール */
+  /** 地域・間取りで使う線路・トンネル操作を接続する。@param なし @returns 線路・トンネルツール */
   private createRailTools(): RailTools {
     const editor = this;
     return new RailTools({
@@ -1593,7 +1593,7 @@ export class Editor {
       if (button.dataset.action === 'world-back') { await this.session.returnToWorld(); return; }
       if(this.session.readOnly&&!palette){const action=button.dataset.action;if(!(action==='new'||action==='open'||action==='open-readonly'||action==='reload'||action==='map-back'||action==='floorplan'||action==='plan-fixture-confirm'||action==='zoom-in'||action==='zoom-out'||action==='zoom-fit'||action==='route-waypoint'||action==='route-clear'||action==='palette'||action?.startsWith('plan-level-')||button.dataset.planTool==='select'))return;}
       if(this.floorplan.buildingReview){const action=button.dataset.action;if(!action||!(action.startsWith('plan-level-')||['plan-building-review-confirm','plan-building-review-cancel','zoom-in','zoom-out','zoom-fit'].includes(action)))return;}
-      if (button.dataset.action === 'track-connect' && this.created) { const before = editSnapshot(this.doc, this.floorplan.activeId ?? undefined), count = connectTracks(this.rails.trackSurface()); this.rails.trackEditor.reset(); this.commit(before); this.message(`軌道を接続しました（${count}区間を統合）。`); return; }
+      if (button.dataset.action === 'track-connect' && this.created) { const before = editSnapshot(this.doc, this.floorplan.activeId ?? undefined), count = connectTracks(this.rails.trackSurface()); this.rails.trackEditor.reset(); this.commit(before); this.message(`線路を接続しました（${count}区間を統合）。`); return; }
       if (button.dataset.action === 'tunnel-delete') { this.rails.deleteTunnel(); return; }
       if (button.dataset.action === 'tunnel-settings') { await this.rails.editTunnel(); return; }
       if (button.dataset.tool || button.dataset.planTool || button.dataset.action === 'map-back' || button.dataset.action === 'floorplan' || button.dataset.action?.startsWith('plan-level-')) this.rails.tunnelEditor.reset();

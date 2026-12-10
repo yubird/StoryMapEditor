@@ -24,7 +24,7 @@ export function pickLightPreset(title: string, presets: Preset[], target: Candid
     button.classList.add('fixture-preset-name');
     button.disabled = !!issue;
     const detail = document.createElement('span');
-    detail.textContent = [preset.surface, (preset.height ?? FIXTURE_CEILING_HEIGHT_CM)+' cm', ledBrightnessLabel(preset.watts)].join(' · ');
+    detail.textContent = [preset.surface, (preset.surface === '天井' ? target.ceilingHeightCm ?? FIXTURE_CEILING_HEIGHT_CM : preset.height)+' cm', ledBrightnessLabel(preset.watts)].join(' · ');
     if (issue) detail.append(document.createElement('br'),issue);
     void button.updateComplete.then(/** 操作対象のボタンと表示中の設置条件・明るさを関連付ける。@param なし @returns なし */ () => {
       button.shadowRoot?.querySelector('[part~="base"]')?.setAttribute('aria-description', detail.innerText);

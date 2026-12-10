@@ -12,7 +12,7 @@ import { MAP_MIN_SIZE } from './limits.ts';
 export function mapLinesOccupied(doc: MapDocument, axis: 'x' | 'y', start: number, end: number): boolean {
   const n = doc.division;
   const pointAxis = axis === 'x' ? 'X' : 'Y'; if (doc.workComments?.data.comments.some(/** 範囲のコメントを調べる。@param item コメント @returns 範囲内か */ item => item.commentTarget === 'region' && item.regionId === doc.workComments!.regionId && item.position[pointAxis] >= start && item.position[pointAxis] <= end)) return true;
-  if (doc.tunnels?.some(/** 隧道が範囲にかかるか調べる。@param tunnel 隧道 @returns かかるか */ tunnel => tunnelIntersectsRange(tunnel, axis, start * n, (end + 1) * n))) return true;
+  if (doc.tunnels?.some(/** トンネルが範囲にかかるか調べる。@param tunnel トンネル @returns かかるか */ tunnel => tunnelIntersectsRange(tunnel, axis, start * n, (end + 1) * n))) return true;
   for (let index = start; index <= end; index++) if (trackOccupiesAxis(doc, axis, index)) return true;
   /** 選択範囲内のセルかを調べる。@param value セル @returns 範囲内か。 */
   function inside(value: CellKey): boolean { const index = Math.floor(cell(value)[axis] / n); return index >= start && index <= end; }
@@ -52,7 +52,7 @@ export function deleteMapLines(doc: MapDocument, axis: 'x' | 'y', start: number,
   for (const line of doc.trackLines ?? []) {
     const coordinates = trackPath(doc, line).map(/** 経路の対象軸を取り出す。@param p 経路上の点 @returns 軸の座標 */ p => p[axis]), min = Math.min(...coordinates), max = Math.max(...coordinates);
     if (max >= low && min < high) {
-      if (min < low || max >= high) throw new Error('軌道が削除範囲をまたいでいます。軌道全体を範囲に含めてください。');
+      if (min < low || max >= high) throw new Error('線路が削除範囲をまたいでいます。線路全体を範囲に含めてください。');
       continue;
     }
     next.trackLines.push({ ...structuredClone(line), start: movePoint(line.start), end: movePoint(line.end) });

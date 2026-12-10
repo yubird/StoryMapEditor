@@ -85,7 +85,7 @@ function unpackObject(value: unknown): Record<string, unknown> {
 /** 間取りの外観を内部モデル形式に戻す。@param value 保存用の階 @returns 内部モデル用の階 */
 export function unpackFloor(value: unknown): Record<string, unknown> {
   const plan = object(value), { floorId: savedFloorId, ...result } = plan;
-  if ('tracks' in plan) throw new Error('旧方式の軌道データには対応していません。');
+  if ('tracks' in plan) throw new Error('旧方式の線路データには対応していません。');
   result.tracks = {};
   if (plan.lights !== undefined) result.lights = readLights(plan.lights,plan);
   if (savedFloorId !== floorId(plan.level)) throw new Error('間取りの階 ID が一致しません。');
@@ -106,7 +106,7 @@ export function joinPackage(files: PackageDocuments): Record<string, unknown> {
   object(manifest.furnitureNames);
   if (manifest.region !== 'region.json' || manifest.palettes !== 'palettes.json' || !Array.isArray(manifest.floorplans)) throw new Error('対応していないパッケージ形式です。');
   const region = object(files['region.json']), map = object(region.mapInfo), drawing = object(region.drawingData);
-  if ('tracks' in drawing) throw new Error('旧方式の軌道データには対応していません。');
+  if ('tracks' in drawing) throw new Error('旧方式の線路データには対応していません。');
   if (!Array.isArray(drawing.facilities)) throw new Error('施設一覧が不正です。');
   const plans = new Map<string, { facilityId: string; floorplan: Record<string, unknown> }>(), paths = new Set<string>();
   for (const value of manifest.floorplans) {

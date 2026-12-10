@@ -5,7 +5,7 @@ import { key, position } from '../../utils/grid.ts';
 import { cell } from '../../utils/grid.ts';
 import { invalidateMapCell } from '../canvas/map-blocks.ts';
 
-/** 線種と軌道を残し、ポイント属性だけを消す。@param doc 軌道を持つ編集面 @param at 対象セル @returns なし */
+/** 線種と線路を残し、ポイント属性だけを消す。@param doc 線路を持つ編集面 @param at 対象セル @returns なし */
 export function eraseTrackPoint(doc: Pick<MapDocument, 'tracks'>, at: CellKey): void {
   const track = doc.tracks[at]; if (!track?.point) return;
   delete track.point; invalidateMapCell(doc, at);
@@ -40,7 +40,7 @@ export function stationsError(doc: Landscape): string | undefined {
   return undefined;
 }
 
-/** 軌道検証済みの図面で、駅の範囲と施設・駅の重なりを確認する。@param doc 軌道検証済みの図面 @returns 最初の配置エラー */
+/** 線路検証済みの図面で、駅の範囲と施設・駅の重なりを確認する。@param doc 線路検証済みの図面 @returns 最初の配置エラー */
 export function stationOccupancyError(doc: Landscape): string | undefined {
   const stations = doc.facilities.filter(/** 駅だけを抽出する。@param facility 配置物 @returns 駅か */ facility => facility.kind === 'station');
   if (!stations.length) return undefined;
@@ -108,7 +108,7 @@ export function createPlacementCheck(doc: Landscape, target: Facility): Placemen
   }
 }
 
-/** 道セルの通行可否を返す。軌道は道を分断しない。@param doc マップ @param value セル @returns 道として通行可能ならtrue */
+/** 道セルの通行可否を返す。線路は道を分断しない。@param doc マップ @param value セル @returns 道として通行可能ならtrue */
 export function roadPassable(doc: Pick<MapDocument, 'paint' | 'tracks'>, value: CellKey): boolean {
   return (doc.paint[value] === 'road' || doc.paint[value] === 'street');
 }

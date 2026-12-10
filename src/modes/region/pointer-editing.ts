@@ -239,7 +239,7 @@ export class RegionPointerEditing {
     }
     if (g.mode === 'range') updateNameRangeCells(this.host.nameCells, rectangle(g.start, this.host.clamp(this.host.at(event))), g.erase);
     this.gesture = null; if (this.host.canvas.hasPointerCapture(event.pointerId)) this.host.canvas.releasePointerCapture(event.pointerId);
-    // 通常の塗りは施設や軌道の配置に触れない。軌道を消した場合は残った線分も検証する。
+    // 通常の塗りは施設や線路の配置に触れない。線路を消した場合は残った線分も検証する。
     const needsPlacementCheck = g.mode !== 'paint' || (this.host.doc.trackLines?.length ?? 0) !== (g.before.trackLines?.length ?? 0);
     const invalid = g.invalid ?? (needsPlacementCheck ? stationsError(this.host.doc) : undefined);
     if (invalid) { this.host.doc = g.before; this.host.update(); this.host.message(invalid, true); return; }

@@ -81,7 +81,7 @@ test('新規ワールドから地域を作り編集して作品を保存し再�
   const pending = page.waitForEvent('download'); await page.locator('.world-header [data-world-command=save]').click();
   const saved = await pending, savedPath = await saved.path(); expect(savedPath).not.toBeNull();
   const work = await WorkPackage.open(new Blob([new Uint8Array(await readFile(savedPath!))]));
-  const savedManifest = JSON.parse(new TextDecoder().decode((await work.copyFiles()).get('manifest.json'))); expect(savedManifest.fileInfo.format).toEqual({ formatVersion: 9, subsetVersion: 1 });
+  const savedManifest = JSON.parse(new TextDecoder().decode((await work.copyFiles()).get('manifest.json'))); expect(savedManifest.fileInfo.format).toEqual({ formatVersion: 9, subsetVersion: 2 });
   expect(work.regions).toHaveLength(1); expect((await work.loadRegion(work.regions[0].id)).document.north).toBe('right'); expect((await work.loadRegion(work.regions[0].id)).document.name).toBe('変更した地域');
   expect(work.regions[0]).toMatchObject({ labelGap: 6, showLabel: false, fontSize: 28, labelSide: 'top', writing: 'vertical' });
   await expect(page.locator('.world-name')).toHaveText('保存試験');
@@ -375,8 +375,9 @@ test('目印の配置・名称補足・ワールド色・移動・拡張・削�
   await beginWorld(page); await page.getByRole('button', { name: 'カラーパレット', exact: true }).click();
   let palette = page.getByRole('dialog');
   await expect(palette.getByRole('heading')).toHaveText('カラーパレット');
-  await expect(palette.locator('.palette-row').first().locator('[name=color]')).toBeDisabled(); await expect(palette.locator('.palette-row').first().locator('input[name=name]')).toHaveAttribute('readonly', '');
-  await palette.getByRole('button', { name: '追加する', exact: true }).click(); await palette.locator('.palette-row').last().locator('input[name=name]').fill('関所色'); await palette.locator('.palette-row').last().locator('[name=color]').fill('#c74635'); await palette.getByRole('button', { name: '確定', exact: true }).click();
+  await expect(palette.getByRole('button', { name: '編集', exact: true })).toBeDisabled();
+  await expect(palette.locator('wa-input, input[type=color]')).toHaveCount(0);
+  await palette.getByRole('button', { name: '追加する', exact: true }).click(); await palette.getByRole('textbox', { name: '名称' }).fill('関所色'); await palette.locator('[name=color]').fill('#c74635'); await palette.getByRole('button', { name: '確定', exact: true }).click();
   await page.locator('.extension-panel-rail [data-panel=palette]').click();
   await page.getByRole('button', { name: '目印', exact: true }).click(); await expect(page.locator('.world-brush-controls')).toBeHidden(); await clickWorld(page, 5, 5);
   let settings = page.getByRole('dialog'); await settings.getByLabel('名称', { exact: true }).fill('関所'); await settings.getByLabel('補足', { exact: true }).fill('国境の検問'); await settings.getByRole('button', { name: '関所色', exact: true }).click(); await settings.getByRole('button', { name: '確定', exact: true }).click();
@@ -391,12 +392,12 @@ test('目印の配置・名称補足・ワールド色・移動・拡張・削�
   await page.locator('.world-header').getByRole('button', { name: '編集', exact: true }).click(); await page.getByRole('menuitem', { name: '左に列を追加', exact: true }).click(); await page.getByRole('dialog').getByLabel('追加数').fill('2'); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
   await clickWorld(page, 7, 6); await expect(page.locator('.world-selection')).toHaveText('選択されていません'); await clickWorld(page, 9, 6); await expect(page.locator('.world-selection')).toContainText('目印：関所');
   await page.getByRole('button', { name: '目印を削除', exact: true }).click(); await clickWorld(page, 9, 6); await expect(page.locator('.world-selection')).toHaveText('選択されていません'); await page.getByRole('button', { name: '戻す', exact: true }).click(); await clickWorld(page, 9, 6); await expect(page.locator('.world-selection')).toContainText('目印：関所');
-  await page.getByRole('button', { name: 'カラーパレット', exact: true }).click(); palette = page.getByRole('dialog'); await palette.locator('.palette-row').last().locator('input[name=name]').fill('赤色'); await palette.getByRole('button', { name: '確定', exact: true }).click(); await expect(page.locator('.world-selection')).toHaveText('目印：関所（北門）'); await expectSelectedColor('赤色');
+  await page.getByRole('button', { name: 'カラーパレット', exact: true }).click(); palette = page.getByRole('dialog'); await palette.getByRole('button', { name: '関所色', exact: true }).click(); await palette.getByRole('button', { name: '編集', exact: true }).click(); await palette.getByRole('textbox', { name: '名称' }).fill('赤色'); await palette.getByRole('button', { name: '確定', exact: true }).click(); await expect(page.locator('.world-selection')).toHaveText('目印：関所（北門）'); await expectSelectedColor('赤色');
   await palette.getByRole('button', { name: '赤色を削除', exact: true }).click();
   const confirmation = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: '使用中の色を削除', exact: true }) });
   await expect(confirmation).toContainText('目印：関所'); await confirmation.getByRole('button', { name: '削除', exact: true }).click(); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click(); await expectSelectedColor('標準色');
   await page.getByRole('button', { name: '戻す', exact: true }).click(); await clickWorld(page, 9, 6); await expectSelectedColor('赤色');
-  await expect(palette.locator('.palette-row').last().locator('input[name=name]')).toHaveValue('赤色');
+  await expect(palette.locator('.palette-row').last().locator('.fixture-preset-name')).toHaveText('赤色');
   await page.locator('.extension-panel-rail [data-panel=palette]').click();
   await page.locator('[data-world-command=settings]').click(); await page.getByRole('dialog').getByRole('switch', {name:'名称を常に表示'}).press('Space'); await selectChoice(page.getByRole('dialog').getByLabel('表示位置'), '左'); await page.getByRole('dialog').getByLabel('オフセット量').fill('4'); await selectChoice(page.getByRole('dialog').getByLabel('文字方向'), '縦書き'); await page.getByRole('dialog').getByLabel('フォントサイズ（8〜72）').fill('24'); await page.getByRole('dialog').getByRole('button', { name: '確定' }).click();
   const pending = page.waitForEvent('download'); await page.locator('.world-header').getByRole('button', { name: '保存', exact: true }).click();

@@ -1,4 +1,4 @@
-status: Phase.32の実装前定義案。数値境界の確認事項と省略時規則はpackage.mdを参照。
+status: Phase.32の形式定義。数値境界の確認事項と省略時規則はpackage.mdを参照。
 purpose: 人が読む項目説明。JSON Schemaではない。パスはZstandard展開後の名前。保存時の圧縮対象とファイル構成はpackage.mdを参照。
 format: {formatVersion: 9, subsetVersion: 2}
 notation:
@@ -203,8 +203,8 @@ files:
         required: true
         fields:
           lights: {type: array, required: false, items: placedLight, description: 地域の配置光源。省略時は空配列}
-          tunnels: {type: array, required: false, items: tunnel, description: 地域の隧道}
-          trackLines: {type: array, required: true, items: track, description: 軌道線分}
+          tunnels: {type: array, required: false, items: tunnel, description: 地域のトンネル}
+          trackLines: {type: array, required: true, items: track, description: 線路線分}
           facilities: {type: array, required: true, items: facility, description: 施設と駅。異なる要素が同じ分割セルを占有する場合は不正}
           labels: {type: array, required: true, items: nameRange, description: 名称範囲}
           directions: {type: array, required: false, items: direction, description: 行き先}
@@ -271,8 +271,8 @@ definitions:
     fields:
       X: {type: integer, required: true, description: 基準列}
       Y: {type: integer, required: true, description: 基準行}
-      SX: {type: number, required: true, description: セル内の分割X座標。形状・軌道は整数、表示点は小数可}
-      SY: {type: number, required: true, description: セル内の分割Y座標。形状・軌道は整数、表示点は小数可}
+      SX: {type: number, required: true, description: セル内の分割X座標。形状・線路は整数、表示点は小数可}
+      SY: {type: number, required: true, description: セル内の分割Y座標。形状・線路は整数、表示点は小数可}
   cellKey: {type: string, example: '8,12', description: 分割セルのxとyをカンマで結ぶ。相対形状では負値も使用}
   lightPreset:
     fields:
@@ -370,8 +370,8 @@ definitions:
       division: {type: integer, required: true, value: 4, description: 基準セル1辺の分割数}
       lights: {type: array, required: false, items: placedLight, description: この階の配置光源。省略時は空配列}
       inherited: {type: boolean, required: true, description: 階の継承状態}
-      tunnels: {type: array, required: false, items: tunnel, description: 1階の隧道}
-      trackLines: {type: array, required: true, items: track, description: 軌道線分}
+      tunnels: {type: array, required: false, items: tunnel, description: 1階のトンネル}
+      trackLines: {type: array, required: true, items: track, description: 線路線分}
       stations: {type: array, required: true, items: facility, description: 間取り内の駅。同じ階で異なる駅が同じ分割セルを占有する場合は不正}
       objects: {type: array, required: true, items: placedObject, description: 家具と景観}
       rooms: {type: array, required: true, items: room, description: 登録部屋}
@@ -477,7 +477,7 @@ definitions:
       anchorWallId: {type: string, required: false, description: 基準壁ID}
       label: {ref: labelOffset, required: true, description: 1階のanchorからの名称位置（原点は暫定案）}
       fontSize: {type: number, required: true, description: 文字サイズ4〜72}
-      ceilingHeightCm: {type: integer, required: false, default: 220, multipleOf: 10, min: 200, max: 300, description: 登録建物の全階に共通の天井高cm。上下限は実装前の候補値}
+      ceilingHeightCm: {type: integer, required: false, default: 220, multipleOf: 10, min: 200, max: 300, description: 登録建物の全階に共通の天井高cm}
       needsReview: {type: boolean, required: true, description: 範囲の再確認が必要か}
       selection:
         required: true

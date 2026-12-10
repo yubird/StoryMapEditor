@@ -60,7 +60,7 @@ function blockUpdates(): void {
   const ledger = new History(); ledger.record(before, doc); const undo = ledger.undo(doc); assert.equal([...mapBlocks(undo).visible({ x: 2047, y: 2047, width: 1, height: 1 })].length, 1);
   assert.equal(mapBlocks(createDocument(2048, 2048)).blocks.size, 0);
 }
-test('ブロックの直接取得・変更地形と軌道と階段・消去・Undo復元', blockUpdates);
+test('ブロックの直接取得・変更地形と線路と階段・消去・Undo復元', blockUpdates);
 
 /** ブロックを跨ぐ施設と範囲は重複せず、移動・消去にも追従する。@param なし @returns なし */
 function assets(): void {

@@ -184,7 +184,7 @@ PNGは共有・参照用の出力であり、再編集には別のマップデ�
 
 ### 間取りの周辺地形・軌道・駅
 
-旧セル方式の軌道 `tracks` と軌道に重ねる駅という初期設計は廃止済み。当時の実装経緯は[Phase.3の記録](phases/phase-3.md)に残す。現行の線分 `trackLines` と駅の外周接続は[軌道仕様](../specs/L5/editor.track-lines.md#軌道)、間取りの駅の自由配置は[設置物仕様](../specs/L5/editor.placed-objects.md#間取りの駅)、保存上の必須条件は[保存仕様](../specs/L1/io.package-file.md)を参照する。
+旧セル方式の軌道 `tracks` と軌道に重ねる駅という初期設計は廃止済み。当時の実装経緯は[Phase.3の記録](phases/phase-3.md)に残す。現行の線分 `trackLines` と駅の外周接続は[軌道仕様](../specs/L5/editor.track-lines.md#線路)、間取りの駅の自由配置は[設置物仕様](../specs/L5/editor.placed-objects.md#間取りの駅)、保存上の必須条件は[保存仕様](../specs/L1/io.package-file.md)を参照する。
 
 
 ## Phase.3の表示・消去

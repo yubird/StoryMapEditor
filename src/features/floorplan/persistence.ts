@@ -1,3 +1,6 @@
+import { cellCeiling, fixtureCeilingAt } from './buildings.ts';
+import { candidate, lightPointer } from '../lights/model.ts';
+import { ceilingHeight } from '../fixture-presets/model.ts';
 import { parseTunnels } from '../tunnel/persistence.ts';
 import { parseTrackLines, validateTrackLines } from '../track/persistence.ts';
 import { supportsStairs } from '../brush/stairs.ts';
@@ -10,7 +13,7 @@ import { readRangeAppearance } from '../labels/appearance.ts';
 import { readWriting } from '../labels/writing.ts';
 import { PLAN_MIN_SIZE, PLAN_MAX_SIZE } from './limits.ts';
 import { validObjectColor, type PlanObject } from '../placed-assets/objects.ts';
-import { MAX_FLOOR } from './floors.ts';
+import { allFloors, floorNumber, MAX_FLOOR } from './floors.ts';
 import { validateLevels } from './levels.ts';
 import type { LevelConnection } from './model.ts';
 import { validatePlanEntrances } from './entrances.ts';
@@ -69,7 +72,7 @@ function buildFloorplan(value: unknown, underground: boolean | number, validate:
   for (const [value, paint] of Object.entries(object(raw.paint))) { if (typeof paint !== 'string' || !Object.hasOwn(PAINTS, paint)) throw new Error('地形が不正です。'); plan.paint[readCell(value, plan)] = paint as keyof typeof PAINTS; }
   if (raw.stairs !== undefined) plan.stairs = {};
   for (const [value, direction] of Object.entries(object(raw.stairs ?? {}))) { const at = readCell(value, plan); if ((direction !== 'horizontal' && direction !== 'vertical') || !supportsStairs(plan.paint[at]) || plan.level !== '1階') throw new Error('段差の向き・下地が不正です。'); plan.stairs![at] = direction; }
-  for (const [value, state] of Object.entries(object(raw.tracks ?? {}))) { const track = object(state); if ((track.kind !== 'single' && track.kind !== 'double')) throw new Error('軌道の設定が不正です。'); if (track.point !== undefined && typeof track.point !== 'boolean') throw new Error('軌道ポイントの設定が不正です。'); plan.tracks[readCell(value, plan)] = { kind: track.kind, ...(track.point === undefined ? {} : { point: track.point }) }; }
+  for (const [value, state] of Object.entries(object(raw.tracks ?? {}))) { const track = object(state); if ((track.kind !== 'single' && track.kind !== 'double')) throw new Error('線路の設定が不正です。'); if (track.point !== undefined && typeof track.point !== 'boolean') throw new Error('線路ポイントの設定が不正です。'); plan.tracks[readCell(value, plan)] = { kind: track.kind, ...(track.point === undefined ? {} : { point: track.point }) }; }
   const ids = new Set<string>();
   for (const item of array(raw.walls, 100000)) {
     const w = object(item); if (w.kind !== 'wall' && w.kind !== 'fence') throw new Error('壁の種類が不正です。');
@@ -180,13 +183,25 @@ function buildFloorplan(value: unknown, underground: boolean | number, validate:
         parsed.levels[floor] = part;
       }
       for (const connection of array(selection.connections,100000)) parsed.connections.push(text(connection));
-      plan.buildings.push({id,name:text(b.name),subtitle:b.subtitle,needsReview:b.needsReview,anchor:{x:number(anchor.x,0,plan.cols*plan.division),y:number(anchor.y,0,plan.rows*plan.division)},...(b.anchorWallId===undefined?{}:{anchorWallId:text(b.anchorWallId)}),label:{x:number(label.x,0,plan.cols*plan.division),y:number(label.y,0,plan.rows*plan.division)},fontSize:number(b.fontSize,4,72),selection:parsed});
+      plan.buildings.push({id,...(b.ceilingHeightCm === undefined ? {} : {ceilingHeightCm:ceilingHeight(b.ceilingHeightCm)}),name:text(b.name),subtitle:b.subtitle,needsReview:b.needsReview,anchor:{x:number(anchor.x,0,plan.cols*plan.division),y:number(anchor.y,0,plan.rows*plan.division)},...(b.anchorWallId===undefined?{}:{anchorWallId:text(b.anchorWallId)}),label:{x:number(label.x,0,plan.cols*plan.division),y:number(label.y,0,plan.rows*plan.division)},fontSize:number(b.fontSize,4,72),selection:parsed});
     }
   }
-  if (raw.tunnels !== undefined && plan.level !== '1階') throw new Error('隧道は1階に限ります。');
+  if (raw.tunnels !== undefined && plan.level !== '1階') throw new Error('トンネルは1階に限ります。');
   plan.tunnels = parseTunnels(raw.tunnels, plan); if (plan.tunnels === undefined) delete plan.tunnels;
   if (validate) validatePillars(plan);
   if (raw.lights !== undefined) plan.lights = structuredClone(raw.lights as Floorplan['lights']);
+  if (validate && !underground) for (const floor of allFloors(plan)) {
+    const level = floorNumber(floor);
+    for (const fixture of floor.fixtures) {
+      const config = fixture.configuration;
+      if (config && config.sillHeightCm + config.openingHeightCm > (fixtureCeilingAt(plan,floor,fixture) ?? 300)) throw new Error('開口部の高さが設置先の天井を超えています。');
+    }
+    for (const light of floor.lights ?? []) {
+      if (light.surface === '天井') {
+        if ((light.height ?? 220) !== cellCeiling(plan,level,light.cell) || candidate(floor,lightPointer(light),plan).ceilingIssue) throw new Error('天井光源の設置位置または高さが不正です。');
+      } else if ((light.height ?? 0) > 180 && candidate(floor,lightPointer(light),plan).indoor) throw new Error('屋内の光源の設置高は180cmまでです。');
+    }
+  }
   return plan;
 }
 

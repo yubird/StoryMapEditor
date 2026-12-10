@@ -5,7 +5,7 @@ import type { TrackSurface, TrackSegment } from './model.ts';
 type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 /** 描画上の端点をキーへ変換する。@param p 端点 @returns 接続判定用キー */
 function endpointKey(p: Cell): string { return `${p.x.toFixed(7)},${p.y.toFixed(7)}`; }
-/** 軌道をセル幅の25%で描画し、2区間が接する角を丸める。@param ctx 描画先 @param surface 編集面 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @returns なし */
+/** 線路をセル幅の25%で描画し、2区間が接する角を丸める。@param ctx 描画先 @param surface 編集面 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @returns なし */
 export function drawTrackLines(ctx: Context, surface: TrackSurface, scale: number, ox: number, oy: number): void {
   const step = scale / surface.division, lines = surface.trackLines ?? [], ends = new Map<string, { line: TrackSegment; end: 'start' | 'end'; p: Cell; far: Cell }[]>();
   for (const line of lines) for (const end of ['start', 'end'] as const) { const p = trackEndpoint(surface, line, end), entry = { line, end, p, far: trackEndpoint(surface, line, end === 'start' ? 'end' : 'start') }, k = endpointKey(p); const group = ends.get(k) ?? []; group.push(entry); ends.set(k, group); }

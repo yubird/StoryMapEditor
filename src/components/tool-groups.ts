@@ -61,11 +61,11 @@ const groups: readonly [string, readonly PaletteTool[]][] = [
   ['地形', [terrain('water', all), terrain('forest', all), terrain('earth', all), terrain('gravel', all), terrain('stone', local)]],
   ['通行', [
     terrain('road', local), terrain('street', local),
-    { id: 'track', label: '軌道を描く', modes: local, color: TRACK_COLOR, floor: 'ground' },
+    { id: 'track', label: '線路を描く', modes: local, color: TRACK_COLOR, floor: 'ground' },
     { id: 'stairs', label: '段差', modes: local, floor: 'ground' },
     { id: 'station', label: '駅を置く', modes: local, color: STATION_COLOR, draggable: true, floor: 'ground' },
-    { id: 'tunnel', label: '隧道を設置', modes: local, floor: 'ground' },
-    { id: 'track-connect', label: '軌道を再接続', modes: local, action: 'track-connect', floor: 'ground' },
+    { id: 'tunnel', label: 'トンネルを設置', modes: local, floor: 'ground' },
+    { id: 'track-connect', label: '線路を再接続', modes: local, action: 'track-connect', floor: 'ground' },
   ]],
   ['建築', [
     { id: 'site', label: '敷地を塗る', modes: plan, floor: 'ground' },

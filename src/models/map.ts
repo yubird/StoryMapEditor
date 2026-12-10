@@ -49,7 +49,7 @@ export interface MapViewport { zoom: number; left: number; top: number }
 export interface MapDrawing {
   /** 編集中の行・列の対応。作品ファイルには含めない。 */
   editGrid?: import('../features/canvas/drawing-grid.ts').DrawingGrid;
-  /** 保存未対応の試用中隧道。 */
+  /** 保存未対応の試用中トンネル。 */
   tunnels?: import('../features/tunnel/model.ts').Tunnel[];
   viewport?: MapViewport;
   name: string;

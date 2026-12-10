@@ -43,26 +43,6 @@ export function validateWorkFloorFixtures(value: unknown, windowTopLimit?: numbe
   if (floor.upperFloors !== undefined) { if (!Array.isArray(floor.upperFloors)) throw new Error('上層階が不正です。'); for (const upper of floor.upperFloors) validateFloor(upper, windowTopLimit); }
 }
 
-/** 建具を別途検証した後、既存の間取り全体検証に用いる一時データを作る。元データは変更しない。@param value 保存された全階 @returns 検証用データ */
-function validationFloor(value: unknown): Record<string, unknown> {
-  const floor = object(structuredClone(value));
-  /** 各階の建具を、既存の位置・階層検証用の仮値に置き換える。@param current 階 @returns なし */
-  function replaceFixtures(current: Record<string, unknown>): void {
-    if (!Array.isArray(current.fixtures)) throw new Error('建具一覧が不正です。');
-    current.fixtures = current.fixtures.map(/** 建具の位置と種類を検証用に残す。@param value 建具 @returns 既存検証用の建具 */ value => {
-      const fixture = object(value), settings = fixture.kind;
-      if (settings !== 'door' && settings !== 'window') throw new Error('建具の種類が不正です。');
-      const geometry = { id: fixture.id, parentId: fixture.parentId, kind: settings, start: fixture.start, end: fixture.end };
-      return settings === 'door'
-        ? { ...geometry, materialId: 'wood-door', material: '木戸', transparency: 0 }
-        : { ...geometry, materialId: 'lattice-window', material: '格子', transparency: .5, sillHeightCm: 80, openingHeightCm: 60, shutters: fixture.shutters };
-    });
-    if (current.basement !== undefined) replaceFixtures(object(current.basement));
-    if (current.upperFloors !== undefined) { if (!Array.isArray(current.upperFloors)) throw new Error('上層階が不正です。'); for (const upper of current.upperFloors) replaceFixtures(object(upper)); }
-  }
-  replaceFixtures(floor); return unpackFloor(floor);
-}
-
 /** 作品のプリセットと全階の建具を検証する。作品全体の検証は別途必要。@param file 作品パッケージ @returns 共有プリセット */
 export async function validateWorkFixtures(file: Blob): Promise<PresetCollection> {
   const work = await WorkPackage.open(file);
@@ -75,7 +55,7 @@ export async function validateWorkFixtures(file: Blob): Promise<PresetCollection
       if (typeof facility.floorplanId !== 'string' || typeof facility.id !== 'string') continue;
       const saved = object(await store.floorplan(facility.floorplanId, facility.id));
       validateWorkFloorFixtures(saved);
-      const raw = validationFloor(saved.floorplan);
+      const raw = unpackFloor(object(saved.floorplan));
       preparePalette({ palettes: store.palettesFor(facility.floorplanId), facilities: [{ floorplan: raw }] }, 40);
       parseFloorplan(raw);
     }

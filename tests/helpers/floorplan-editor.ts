@@ -2,7 +2,7 @@ import { selectChoice } from './dropdown.ts';
 import { setSwitch } from './switch.ts';
 import { canvasPoint, enterRegionFromWorld } from './canvas.ts';
 import { decodeFixture, encodeFixture } from './package-codec.ts';
-import { type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { VIEW_MARGIN } from '../../src/features/canvas/viewport.ts';
 import { createDocument } from '../../src/features/map/document.ts';
@@ -46,9 +46,10 @@ export async function applyOpeningPreset(page: Page, kind: 'door' | 'window'): P
   const editor = page.getByRole('dialog', { name: '建具設定' }); if (kind === 'window') await editor.getByRole('tab', { name: '窓' }).click();
   if (!await editor.getByRole('button', { name: '試験用開口', exact: true }).count()) {
     await editor.getByRole('button', { name: '追加する' }).click(); await editor.getByRole('textbox', { name: 'プリセット名' }).fill('試験用開口');
-    await editor.getByRole('button', { name: '開口部を設ける' }).click(); await editor.getByRole('button', { name: '一覧に反映', exact: true }).click();
+    await editor.getByRole('button', { name: '開口部を設ける' }).click();
+    const download = page.waitForEvent('download'); await editor.getByRole('button', { name: '確定', exact: true }).click(); await download;
+    await expect(editor.getByRole('button', { name: '試験用開口', exact: true })).toBeVisible();
   }
-  const download = page.waitForEvent('download'); await editor.getByRole('button', { name: '確定', exact: true }).click(); await download;
   await page.locator('.extension-panel-rail').getByRole('button', { name: '建具設定' }).click();
   await page.getByRole('button', { name: '建具を設定', exact: true }).click(); const dialog = page.getByRole('dialog', { name: '建具を設定' });
   await dialog.getByRole('button', { name: '試験用開口', exact: true }).click(); await dialog.getByRole('button', { name: 'プリセットを適用' }).click(); await dialog.getByRole('button', { name: '確定', exact: true }).click();

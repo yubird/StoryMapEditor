@@ -2,7 +2,7 @@
 
 ## 進行中の計画
 
-[Phase.32 公開に向けた点検とリファクタリング](phase-32.md)（計画中）。不要ファイル、作者の作品に依存する仕様・記載、実装・テストの重複、ソースコード公開時の個人情報・機密情報を点検する。関連する[現行仕様](../specs/README.md)と[仕様とテストの運用](../test-and-specification.md)を参照する。
+[Phase.32 公開に向けた点検とリファクタリング](phase-32.md)（実装中）。不要ファイル、作者の作品に依存する仕様・記載、実装・テストの重複、ソースコード公開時の個人情報・機密情報を点検する。関連する[現行仕様](../specs/README.md)と[仕様とテストの運用](../test-and-specification.md)を参照する。
 
 ## 完了した計画への案内
 
@@ -13,10 +13,10 @@
 | Phase.9：間取りを移行し、建具設定等を整備 | [間取り移行の完了記録](../history/data-migration.md#phase9完了)・[建具移行記録](../history/phase9-fixture-transition.md) | [間取りの基本操作](../specs/L5/editor.floorplan-editing.md#壁部屋)・[建具](../specs/L5/editor.fixtures.md)・[階層接続](../specs/L5/editor.connections.md) |
 | Phase.10：パッケージ保存と読み込みを改善 | [開発記録](../history/roadmap.md#phase10セーブデータ形式と読み込み改善) | [保存・読み込みと編集モデル](../specs/L1/io.package-file.md) |
 | Phase.11：閲覧専用表示・計測・柱と建具のコピー | [開発記録](../history/roadmap.md#phase11閲覧専用表示計測柱と建具のコピー) | [閲覧専用](../specs/L4/ui.read-only.md#閲覧専用の表示)・[計測](../specs/L5/editor.floorplan-editing.md#計測)・[柱のコピー](../specs/L5/editor.pillars.md)・[建具のコピー](../specs/L5/editor.fixtures.md#コピーとペースト) |
-| Phase.12：地域・間取りの軌道を線分で表現 | [開発記録](../history/roadmap.md#phase12地域マップ間取りの軌道表現) | [軌道の操作・制約](../specs/L5/editor.track-lines.md#軌道)・[軌道の保存](../specs/L1/io.package-file.md#軌道の保存) |
+| Phase.12：地域・間取りの軌道を線分で表現 | [開発記録](../history/roadmap.md#phase12地域マップ間取りの軌道表現) | [軌道の操作・制約](../specs/L5/editor.track-lines.md#線路)・[軌道の保存](../specs/L1/io.package-file.md#線路の保存) |
 | Phase.13：メニュー・About・ヘルプ等を整備 | [開発記録](../history/roadmap.md#phase13メニュー改善) | [実行環境とメニュー](../specs/L4/ui.application-menu.md#実行環境とメニュー)・[About](../specs/L4/ui.application-menu.md#storymapeditorについて)・[ヘルプ](../specs/L4/ui.application-menu.md#ヘルプとライセンス) |
 | Phase.14：保存形式と独立した変換アプリを整備 | [開発記録](../history/roadmap.md#phase14保存形式の互換性と変換)・[実データの変換確認](../history/data-migration.md#phase14の変換確認用データ) | [保存形式・受理範囲](../specs/L1/io.package-file.md) |
-| Phase.15：隧道と通行可能域の改善 | [開発記録](../history/roadmap.md#phase15隧道ツールと通行可能域の改善) | [隧道](../specs/L5/editor.tunnel.md#隧道)・[間取りの床材](../specs/L5/editor.floorplan-editing.md#床材)・[保存形式](../specs/L1/io.package-file.md) |
+| Phase.15：隧道と通行可能域の改善 | [開発記録](../history/roadmap.md#phase15隧道ツールと通行可能域の改善) | [隧道](../specs/L5/editor.tunnel.md#トンネル)・[間取りの床材](../specs/L5/editor.floorplan-editing.md#床材)・[保存形式](../specs/L1/io.package-file.md) |
 | Phase.16：macOSのファイル関連付けとアイコン | [開発記録](../history/roadmap.md#phase16macosのファイル関連付けとアイコン) | [文書を開く](../specs/L4/ui.document-open.md#文書を開く) |
 | Phase.17：ワールド作品・コメントと複数地域 | [計画と開発記録](../history/roadmap.md#phase17ワールドモードとコメント)・[移植記録](../history/data-migration.md#phase17-step-7既存地域の作品への移植) | [ワールドと地域](../specs/L5/editor.world.md#ワールドと地域の編集)・[コメント](../specs/L5/editor.comments.md#コメントとシナリオ構成)・[保存形式](../specs/L1/io.package-file.md#smepkg-内部ファイル目録) |
 | Phase.18：建具プリセット | [開発記録](../history/roadmap.md#phase18建具プリセット)・[移行記録](../history/data-migration.md#phase18建具プリセット形式への移行) | [建具](../specs/L5/editor.fixtures.md)・[保存形式](../specs/L1/io.package-file.md#smepkg-内部ファイル目録) |
@@ -86,7 +86,7 @@ Phase.32の調査項目A4から移した将来候補。山・丘に地上の道�
 
 ### 軌道の表現と進路の接続・進入制約
 
-- 現行の線分描画・分岐は[軌道仕様](../specs/L5/editor.track-lines.md#軌道)を参照する。単線・複線・副単線の区別や進路の制約を追加で表す方式は将来検討する。
+- 現行の線分描画・分岐は[軌道仕様](../specs/L5/editor.track-lines.md#線路)を参照する。単線・複線・副単線の区別や進路の制約を追加で表す方式は将来検討する。
 - 模様による種別表示だけでなく、進入方向ごとにどの軌道へ進めるかを表せる方式を検討する。例えば「西から東へ進む場合、副単線の南側軌道へは進入できない」という接続・進路の制約を、単なる一方通行と混同せず記録・表示できることを検討条件とする。
 - ポイントの接続先と、交差しているだけで転線できない箇所を区別し、将来の経路計算に利用できるデータの持ち方を検討する。経路計算そのものの実装時期は未定とする。
 - 現在の軌道の占有幅と地域マップの縮尺、編集の手軽さを尊重する。鉄道ゲームのような詳細な構内配線・信号・運行シミュレーションを必須にしない。進路制約の具体的な記号と編集操作は検討時に決める。

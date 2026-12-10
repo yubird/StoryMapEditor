@@ -62,7 +62,7 @@ async function broadPaint({ page }: { page: Page }): Promise<void> {
   const waiting = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const saved = JSON.parse((await decodeFixture(await readFile((await (await waiting).path())!))).toString());
   expect(saved.trackLines).toEqual(doc.trackLines);
 }
-test('広域マップの26万セル塗り・施設・軌道・階段・全体表示とパン', broadPaint);
+test('広域マップの26万セル塗り・施設・線路・階段・全体表示とパン', broadPaint);
 
 /** PNG右端にあるアイコンの有色画素と製品名の文字を調べる。@param input PNGとフッター内の行中心 @returns アイコンと文字の画素数 */
 async function brandPixels(input: { png: string; center: number }): Promise<number[]> {

@@ -15,9 +15,9 @@ export class TunnelEditor {
   reset(): void { this.cancel(); this.selected = null; this.end = null; }
   /** 始点の指定を解除する。@param なし @returns 取り消したか */
   cancel(): boolean { const pending = !!this.start; this.start = null; return pending; }
-  /** 選択対象を検索する。@param surface 図面 @returns 選択中の隧道 */
+  /** 選択対象を検索する。@param surface 図面 @returns 選択中のトンネル */
   selection(surface: TunnelSurface): Tunnel | undefined {
-    return surface.tunnels?.find(/** 選択IDを照合する。@param tunnel 隧道 @returns 一致するか */ tunnel => tunnel.id === this.selected);
+    return surface.tunnels?.find(/** 選択IDを照合する。@param tunnel トンネル @returns 一致するか */ tunnel => tunnel.id === this.selected);
   }
   /** 前面の坑口を選ぶ。@param surface 図面 @param at 位置 @param tolerance 選択余白 @param step セル画素 @returns 選択できたか */
   select(surface: TunnelSurface, at: Cell, tolerance: number, step: number): boolean {
@@ -29,9 +29,9 @@ export class TunnelEditor {
     }
     this.selected = null; return false;
   }
-  /** 隧道全体を選択して両坑口を強調する。@param id 隧道ID @returns なし */
+  /** トンネル全体を選択して両坑口を強調する。@param id トンネルID @returns なし */
   selectTunnel(id: string): void { this.cancel(); this.selected = id; this.end = null; }
-  /** 二回のクリックで両端を配置する。@param surface 図面 @param at 位置 @returns 確定した隧道 */
+  /** 二回のクリックで両端を配置する。@param surface 図面 @param at 位置 @returns 確定したトンネル */
   down(surface: TunnelSurface, at: Cell): Tunnel | undefined {
     if (!this.start) { this.start = at; this.selected = null; return; }
     const result = createEndpointTunnel(this.start, at, surface.cellMeters === 8 ? 12 : 10);

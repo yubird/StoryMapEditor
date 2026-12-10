@@ -1,17 +1,17 @@
 /** 分割セル単位の座標。 */
 export interface TrackPoint { x: number; y: number }
-/** 軌道の中心線。端点は分割セルの中心を座標として表す。 */
+/** 線路の中心線。端点は分割セルの中心を座標として表す。 */
 export interface TrackLine { start: TrackPoint; end: TrackPoint }
 
 /** 2点が同じ位置にあるか判定する。@param a 一方の点 @param b 他方の点 @returns 同じ位置ならtrue */
 function samePoint(a: TrackPoint, b: TrackPoint): boolean { return a.x === b.x && a.y === b.y; }
 
-/** 始点と終点が異なる線分か判定する。@param line 軌道線分 @returns 有効ならtrue */
+/** 始点と終点が異なる線分か判定する。@param line 線路線分 @returns 有効ならtrue */
 export function validTrackLine(line: TrackLine): boolean {
   return [line.start.x, line.start.y, line.end.x, line.end.y].every(Number.isFinite) && !samePoint(line.start, line.end);
 }
 
-/** 同一直線上の区間が正の長さで重なるか判定する。端点の接触や交差は重なりに含めない。@param a 一方の軌道 @param b 他方の軌道 @returns 重なる場合true */
+/** 同一直線上の区間が正の長さで重なるか判定する。端点の接触や交差は重なりに含めない。@param a 一方の線路 @param b 他方の線路 @returns 重なる場合true */
 export function trackLinesOverlap(a: TrackLine, b: TrackLine): boolean {
   if (!validTrackLine(a) || !validTrackLine(b)) return false;
   const dx = a.end.x - a.start.x, dy = a.end.y - a.start.y;

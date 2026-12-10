@@ -318,7 +318,7 @@ async function inspectEditor(): Promise<void> {
       expect(selected.selection).toMatchObject({kind:'room',id:west.id});
       const detail=(await call('get_place',{diagram,id:selected.selection.id,details:true})).structuredContent;
       expect(detail).toMatchObject({registeredBuilding,fixtureReferenceNote:legend.structuredContent.fixtureReferenceNote,region:region.region,facility:plan.facility,areaSquareMeters:16,center:{x:3,y:3},widthMeters:4,heightMeters:4,
-        lights:[{id:lightId,presetName:'読書灯',equivalentLedWatts:5,heightCm:140},{heightIsReference:true,heightCm:220}],counts:{walls:4,doors:0,windows:1,lights:2},adjacentRooms:[{id:east.id}],fixtures:[{id:window.id,widthMeters:1,directions:['西'],sillHeightCm:80,
+        lights:[{id:lightId,presetName:'読書灯',equivalentLedWatts:5,heightCm:140},{heightIsReference:false,heightCm:220}],counts:{walls:4,doors:0,windows:1,lights:2},adjacentRooms:[{id:east.id}],fixtures:[{id:window.id,widthMeters:1,directions:['西'],sillHeightCm:80,
           segments:expectedSegments,bodyState:'closed',shutters:true,shutterState:'open'}]});
       expect(overview.ceilingRule).toContain('直上階の通常の床材は直下階の天井');
       const distribution=detail.verticalContext.levels[0].groups;

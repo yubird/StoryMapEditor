@@ -22,15 +22,15 @@ async function nativePalette(): Promise<void> {
     expect(await application.evaluate(/** 編集メニューに廃止した項目がないことを調べる。@param electron Electron API @returns 存在するか */ ({ Menu }) => !!Menu.getApplicationMenu()?.getMenuItemById('palette'))).toBe(false);
     await page.locator('.extension-panel-rail').getByRole('button', { name: 'カラーパレット', exact: true }).click(); await expect(page.getByRole('dialog').getByRole('heading')).toHaveText('カラーパレット');
     await expect(page.getByRole('dialog').locator('.palette-row')).toHaveCount(1);
-    await page.getByRole('dialog').locator('input[readonly]').focus();
-    await expect.poll(/** 読み取り専用の名称欄ではカットを禁止する。@param なし @returns 有効状態 */ async () => (await application.evaluate(viewerMenu)).cut).toBe(false);
+    await page.getByRole('dialog').locator('.fixture-preset-name').first().focus();
+    await expect.poll(/** 一覧の選択ボタンではカットを禁止する。@param なし @returns 有効状態 */ async () => (await application.evaluate(viewerMenu)).cut).toBe(false);
     await page.getByRole('dialog').getByRole('button', { name: '追加する', exact: true }).click();
-    await page.getByRole('dialog').locator('.palette-row').last().locator('input[name=name]').fill('ネイティブ色');
+    await page.getByRole('dialog').getByRole('textbox', { name: '名称' }).fill('ネイティブ色');
     await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
     await expect(page.getByRole('dialog').getByRole('status')).toContainText('カラーパレットを反映しました');
     const toggle = page.locator('.extension-panel-rail').getByRole('button', { name: 'カラーパレット', exact: true });
     await toggle.click(); await expect(page.locator('.palette-editor')).toBeHidden();
-    await toggle.click(); await expect(page.getByRole('dialog').locator('.palette-row').last().locator('input[name=name]')).toHaveValue('ネイティブ色');
+    await toggle.click(); await expect(page.getByRole('dialog').locator('.palette-row').last().locator('.fixture-preset-name')).toHaveText('ネイティブ色');
     for (const name of ['インポート', 'エクスポート']) {
       await expect(page.getByRole('dialog').getByRole('button', { name, exact: true })).toHaveCount(0);
     }
@@ -200,14 +200,14 @@ test('未保存の共有色をワールドで参照でき、プリセットUndo�
     await page.locator('.extension-panel-rail [data-panel=palette]').click();
     const palette = page.locator('.palette-editor');
     await palette.getByRole('button', { name: '追加する' }).click();
-    await palette.locator('.palette-row').last().locator('input[name=name]').fill('未保存の地域色');
+    await palette.getByRole('textbox', { name: '名称' }).fill('未保存の地域色');
     await palette.getByRole('button', { name: '確定', exact: true }).click();
     await page.locator('[data-action=world-back]').click();
     await expect(page.locator('.world-view')).toBeVisible();
     await expect(palette).toBeVisible();
     await expect(palette.getByRole('tab', { name: 'ワールド', exact: true })).toHaveAttribute('aria-selected', 'true');
     await palette.getByRole('tab', { name: '地域', exact: true }).click();
-    await expect(palette.locator('input[name=name]').last()).toHaveValue('未保存の地域色');
+    await expect(palette.locator('.fixture-preset-name').last()).toHaveText('未保存の地域色');
     await page.locator('.extension-panel-rail [data-panel=palette]').click();
 
     await page.locator('.extension-panel-rail [data-panel=fixture-presets]').click();
@@ -215,13 +215,12 @@ test('未保存の共有色をワールドで参照でき、プリセットUndo�
     await fixtures.getByRole('button', { name: '追加する' }).click();
     await fixtures.getByLabel('プリセット名').fill('失敗検証用プリセット');
     await fixtures.getByRole('button', { name: '開口部を設ける' }).click();
-    await fixtures.getByRole('button', { name: '一覧に反映', exact: true }).click();
     await fixtures.getByRole('button', { name: '確定', exact: true }).click();
     await expect(fixtures.getByRole('button', { name: '確定', exact: true })).toBeDisabled();
     await page.locator('.extension-panel-rail [data-panel=fixture-presets]').click();
     await enterRegionFromWorld(page);
     await page.locator('.extension-panel-rail [data-panel=palette]').click();
-    await expect(palette.locator('input[name=name]').last()).toHaveValue('未保存の地域色');
+    await expect(palette.locator('.fixture-preset-name').last()).toHaveText('未保存の地域色');
     await page.locator('.extension-panel-rail [data-panel=palette]').click();
 
     const root = join(directory, 'jp.yubird.storymapeditor-workspace');

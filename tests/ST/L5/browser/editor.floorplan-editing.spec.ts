@@ -129,13 +129,13 @@ async function constructionWorkflow({ page }: { page: Page }): Promise<void> {
 
 test('敷地外建築を拒否・敷地拡張・消去制限・門の始点終点と両端編集', constructionWorkflow);
 
-/** 両モード共通の地形・軌道・駅を敷地外で編集し、保存と履歴を確認する。@param fixture 画面 @returns 検証完了 */
+/** 両モード共通の地形・線路・駅を敷地外で編集し、保存と履歴を確認する。@param fixture 画面 @returns 検証完了 */
 async function environmentWorkflow({ page }: { page: Page }): Promise<void> {
   await begin(page); await selectChoice(page.getByRole('dialog').locator('select[name=inherit]'), '引き継がない'); await confirm(page); const parent = await saved(page);
   for (const [name, x] of [['その他の道', 28], ['街道', 32], ['水域', 36], ['森林・林', 40], ['土', 44], ['石垣', 48]] as [string, number][]) { await page.getByRole('button', { name, exact: true }).click(); await clickCell(page, x, 8); }
   await page.locator('#brush-size').fill('1'); await clickCell(page, 52, 8); await page.locator('#brush-size').fill('2'); await clickCell(page, 54, 8); await page.locator('#brush-size').fill('4');
   let plan = (await saved(page)).facilities[0].floorplan!; expect(plan.paint['28,8']).toBe('street'); expect(plan.paint['32,8']).toBe('road'); expect(plan.paint['36,8']).toBe('water'); expect(plan.paint['40,8']).toBe('forest'); expect(plan.paint['44,8']).toBe('earth'); expect(plan.paint['48,8']).toBe('stone'); expect(plan.paint['53,8']).toBeUndefined(); expect(plan.paint['55,9']).toBe('stone'); expect(plan.paint['56,8']).toBeUndefined(); expect(plan.floors).toEqual({}); expect(plan.site).not.toContain('28,8');
-  await page.getByRole('button', { name: '軌道を描く', exact: true }).click(); await clickCell(page, 20, 20); await clickCell(page, 24, 20); await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: '線路を描く', exact: true }).click(); await clickCell(page, 20, 20); await clickCell(page, 24, 20); await page.keyboard.press('Enter');
   plan = (await saved(page)).facilities[0].floorplan!; expect(plan.trackLines).toHaveLength(1);
   await page.getByRole('button', { name: '駅を置く', exact: true }).click(); await clickCell(page, 32, 8); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
   await page.getByRole('button', { name: '表示を設定', exact: true }).click();
@@ -179,7 +179,7 @@ async function environmentWorkflow({ page }: { page: Page }): Promise<void> {
   await page.locator('#file').setInputFiles({ name: 'landscape.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page); await expect(page.locator('#loading-dialog')).toBeHidden(); expect(await saved(page)).toEqual(doc);
 }
 
-test('間取りの地形6種・敷地外・分割ブラシ・軌道と駅・編集と保存', environmentWorkflow);
+test('間取りの地形6種・敷地外・分割ブラシ・線路と駅・編集と保存', environmentWorkflow);
 
 /** 部屋中心の3段階と倍率を通常の出力操作で照合する。@param fixture 画面 @returns 完了 */
 async function centeredRoomPNG({ page }: { page: Page }): Promise<void> {

@@ -109,7 +109,7 @@ export function drawEntranceMarker(ctx: CanvasRenderingContext2D, x: number, y: 
   ctx.font = `700 ${metrics.fontPx}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = number === 1 ? '#fffef9' : '#343e31';
   ctx.fillText(String(number), x - dx * r / 3, y - dy * r / 3); ctx.restore();
 }
-/** 地図だけを描画する。@param ctx 描画先 @param doc 地図 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @param grid 方眼の有無 @param hiddenTunnelId 編集中に非表示の隧道ID @param hiddenShapeId 下書き表示に置き換える対象ID @returns なし */
+/** 地図だけを描画する。@param ctx 描画先 @param doc 地図 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @param grid 方眼の有無 @param hiddenTunnelId 編集中に非表示のトンネルID @param hiddenShapeId 下書き表示に置き換える対象ID @returns なし */
 export function drawDocument(ctx: CanvasRenderingContext2D, doc: MapDrawing, scale: number, ox: number, oy: number, grid: boolean, hiddenTunnelId?: string, hiddenShapeId?: string): void {
   const step = gridPixels(scale, doc.division);
   ctx.fillStyle = '#fffef9'; ctx.fillRect(ox, oy, doc.cols * scale, doc.rows * scale);

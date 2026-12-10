@@ -32,7 +32,7 @@ export interface Floorplan {
   lights?: Light[];
   /** 全階共通の編集時の行・列の対応。1階のモデルで保持する。 */
   editGrid?: import('../canvas/drawing-grid.ts').DrawingGrid;
-  /** 隧道。 */
+  /** トンネル。 */
   tunnels?: import('../tunnel/model.ts').Tunnel[];
   buildings?: import('./buildings.ts').PlanBuilding[];
   id: string;

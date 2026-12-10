@@ -1,3 +1,4 @@
+import { cellCeiling } from '../floorplan/buildings.ts';
 import type { Cell, Edge, MapDocument } from '../../models/map.ts';
 import { key, position } from '../../utils/grid.ts';
 import { facilityCells } from '../map/document.ts';
@@ -24,7 +25,7 @@ export type FaceInsets = Partial<Record<Edge, number>>;
 export interface Mount { cell: Cell; edges: Edge[]; insets: FaceInsets; capCenter?: Cell }
 export interface Light extends Setting, Mount { id: string }
 export const standard: Preset = { id: 'standard', name: '標準的な光源', surface: '地面・床', height: 140, watts: 20 };
-export interface Candidate extends Mount { indoor: boolean; ceilingIssue: string; occupied: boolean; wallInCell: boolean; fixtureWall: boolean; issue: string }
+export interface Candidate extends Mount { ceilingHeightCm?: number; indoor: boolean; ceilingIssue: string; occupied: boolean; wallInCell: boolean; fixtureWall: boolean; issue: string }
 
 /** 建具の実区間と、壁灯が接するセルの辺または壁端を照合する。@param mount 壁面光源の位置 @param fixture 建具 @param wall 親壁 @param division 分割数 @returns 重なるか */
 export function fixtureOverlapsMount(mount: Mount, fixture: PlanFixture, wall: PlanWall, division: number): boolean {
@@ -135,8 +136,8 @@ export function candidate(view: MapDocument | Floorplan, at: Cell, root?: Floorp
   else if (basement && !plan!.site.includes(value)) issue = '未掘削の位置には設置できません。';
   else if (view.stairs?.[value] || plan && connections.some(/** 編集階の占有セルを確認する。@param c 階層接続 @returns 光源に重なるか */ c => layoutLevelCells(c,floorNumber(plan),plan.division).includes(value))) issue = '階段・梯子に重なる位置には光源を設置できません。';
   else if (view.paint[value] === 'water') issue = '水域には設置できません。';
-  else if (facilities.some(/** 敷地との重なりを調べる。@param item 施設・駅 @returns 重なるか */ item => facilityCells(item,view.division).includes(value)) || hasTrackCell(view,value)) issue = '施設・駅・軌道には設置できません。';
-  return {cell, edges, insets, capCenter, indoor, ceilingIssue, occupied, wallInCell, fixtureWall, issue};
+  else if (facilities.some(/** 敷地との重なりを調べる。@param item 施設・駅 @returns 重なるか */ item => facilityCells(item,view.division).includes(value)) || hasTrackCell(view,value)) issue = '施設・駅・線路には設置できません。';
+  return {cell, edges, insets, capCenter, ceilingHeightCm: building && level !== undefined ? cellCeiling(building,level,cell) : undefined, indoor, ceilingIssue, occupied, wallInCell, fixtureWall, issue};
 }
 
 /** プリセットと候補位置の適合を確認する。@param setting 光源設定 @param target 設置候補 @returns エラーまたは空文字 */
@@ -147,7 +148,7 @@ export function placementIssue(setting: Setting, target: Candidate): string {
   if (setting.surface === '地面・床' && target.wallInCell) return '壁・塀がかかるセルには地面・床の光源を設置できません。';
   if (setting.surface === '天井' && target.ceilingIssue) return target.ceilingIssue;
   if (setting.surface === '地面・床' && target.occupied) return '家具・景観の真上には地面設置できません。';
-  if (target.indoor && (setting.height ?? 0) > 180) return '屋内の設置高は180 cmまでです。';
+  if (setting.surface !== '天井' && target.indoor && (setting.height ?? 0) > 180) return '屋内の設置高は180 cmまでです。';
   return '';
 }
 
@@ -166,6 +167,7 @@ export function placeRoomLights(plan: Floorplan, moving: Light[] | undefined, ro
   for (const light of moving) {
     const target = candidate(plan,lightPointer(light),root), issue = placementIssue(light,target);
     if (issue) throw new Error(issue);
+    if (light.surface === '天井') light.height = target.ceilingHeightCm;
     if (light.surface === '壁・塀') {
       for (const edge of light.edges) if (target.insets[edge] !== light.insets[edge]) throw new Error('配置先に壁灯の取付面がありません。');
       if (light.capCenter && (!target.capCenter || target.capCenter.x !== light.capCenter.x || target.capCenter.y !== light.capCenter.y)) throw new Error('配置先の壁端に光源を取り付けられません。');

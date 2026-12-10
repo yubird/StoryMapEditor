@@ -1,11 +1,11 @@
-import { pressButton, themedButton } from '../../components/themed-button.ts';
+import { themedButton } from '../../components/themed-button.ts';
 import type WaSwitch from '@awesome.me/webawesome/dist/components/switch/switch.js';
 import { themedSwitch } from '../../components/themed-switch.ts';
-import { fixturePreview } from './preview.ts';
-import { presetDisplayName, type Configuration, type FixtureKind, type Preset } from './model.ts';
+import { fixturePresetButton, fixturePreview } from './preview.ts';
+import { presetDimensions, type Configuration, type FixtureKind, type Preset } from './model.ts';
 
 /** 確認対象の建具に固有の設定。 */
-export interface FixtureConfirmationItem { configuration: Configuration; widthMeters: number; shutters?: boolean }
+export interface FixtureConfirmationItem { ceilingHeightCm?: number | null; configuration: Configuration; widthMeters: number; shutters?: boolean }
 /** 確認画面で変更された項目。省略された項目は元の値を保持する。 */
 export interface FixtureConfirmationResult { configuration?: Configuration; shutters?: boolean }
 
@@ -45,24 +45,28 @@ export class FixtureConfirmation {
     const list = document.createElement('section'); list.className = 'fixture-confirmation-list'; list.setAttribute('aria-label', 'プリセット一覧');
     const listTitle = document.createElement('h3'); listTitle.textContent = 'プリセット'; list.append(listTitle);
     for (const preset of this.presets) {
-      const displayName = presetDisplayName(preset), button = this.button(displayName, this.select.bind(this, preset.id)); button.className = 'fixture-preset-name'; button.title = displayName; pressButton(button, preset.id === this.selectedId); list.append(button);
+      list.append(fixturePresetButton(preset, preset.id === this.selectedId, this.select.bind(this, preset.id)));
     }
     const detail = document.createElement('section'); detail.className = 'fixture-confirmation-detail';
     const previews = document.createElement('div'); previews.className = 'fixture-confirmation-previews';
     const current = document.createElement('div'); current.className = 'fixture-confirmation-preview';
     const currentTitle = document.createElement('h3'); currentTitle.textContent = this.configuration ? '変更後の建具' : this.fixtures.length === 1 ? '現在の建具' : `複数の${this.kind === 'door' ? '戸' : '窓'}`; current.append(currentTitle);
-    const currentConfiguration = this.configuration ?? (this.fixtures.length === 1 ? this.fixtures[0].configuration : undefined);
+    const ceiling = this.fixtures[0].ceilingHeightCm ?? 220;
+    const currentConfiguration = this.configuration ? presetDimensions(this.kind,this.configuration,ceiling) : (this.fixtures.length === 1 ? this.fixtures[0].configuration : undefined);
     if (currentConfiguration) {
-      current.append(fixturePreview(this.kind, currentConfiguration));
+      current.append(fixturePreview(this.kind, currentConfiguration, { ceiling, comparison: true }));
       const details = document.createElement('p'); details.textContent = `${this.fixtures.length === 1 ? `幅 ${this.fixtures[0].widthMeters}m・` : ''}開口下端 ${currentConfiguration.sillHeightCm}cm・高さ ${currentConfiguration.openingHeightCm}cm`; current.append(details);
     }
     else { const note = document.createElement('p'); note.textContent = 'プリセットを選んで適用できます。'; current.append(note); }
     previews.append(current);
     const selected = this.presets.find(/** 選択中のプリセットを探す。@param preset プリセット @returns 選択中か */ preset => preset.id === this.selectedId);
+    let exceeds = false;
     if (selected) {
+      const actual = presetDimensions(this.kind,selected.configuration,ceiling);
+      exceeds = this.fixtures.some(/** 実寸が各設置先に収まるか確認する。@param item 建具 @returns 超過か */ item => selected.configuration.fitToCeiling === false && actual.sillHeightCm + actual.openingHeightCm > (item.ceilingHeightCm === null ? 300 : item.ceilingHeightCm ?? 220));
       const candidate = document.createElement('div'); candidate.className = 'fixture-confirmation-preview'; const candidateTitle = document.createElement('h3'); candidateTitle.textContent = '選択したプリセット';
-      const details = document.createElement('p'); details.textContent = `${this.fixtures.length === 1 ? `幅 ${this.fixtures[0].widthMeters}m・` : ''}開口下端 ${selected.configuration.sillHeightCm}cm・高さ ${selected.configuration.openingHeightCm}cm`;
-      candidate.append(candidateTitle, fixturePreview(this.kind, selected.configuration), details); previews.append(candidate);
+      const details = document.createElement('p'); details.textContent = `${this.fixtures.length === 1 ? `幅 ${this.fixtures[0].widthMeters}m・` : ''}開口下端 ${actual.sillHeightCm}cm・高さ ${actual.openingHeightCm}cm`;
+      candidate.append(candidateTitle, fixturePreview(this.kind, actual, { ceiling, comparison: true }), details); previews.append(candidate); if (exceeds) candidate.append('設置先の天井高を超えています。');
     }
     detail.append(previews);
     if (this.kind === 'window' && this.readOnly) { const note = document.createElement('p'); note.textContent = this.fixtures[0].shutters ? '雨戸機構あり' : '雨戸機構なし'; detail.append(note); }
@@ -75,7 +79,7 @@ export class FixtureConfirmation {
       control.addEventListener('change', this.changeShutters.bind(this));
       detail.append(control);
     }
-    if (!this.readOnly) { detail.append(this.button('プリセットを適用', this.apply.bind(this), !selected)); layout.append(list); } layout.append(detail);
+    if (!this.readOnly) { detail.append(this.button('プリセットを適用', this.apply.bind(this), !selected || exceeds)); layout.append(list); } layout.append(detail);
     const footer = document.createElement('div'); footer.className = 'dialog-actions'; if (this.readOnly) footer.append(this.button('閉じる', this.cancel.bind(this))); else footer.append(this.button('キャンセル', this.cancel.bind(this)), this.button('確定', this.confirm.bind(this)));
     this.dialog.replaceChildren(title, layout, footer);
   }

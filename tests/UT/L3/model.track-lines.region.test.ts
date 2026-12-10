@@ -24,8 +24,8 @@ function projectionCases(): void {
   assert.deepEqual(closestTrackPoint(line, { x: -2, y: -2 }), line.start);
   assert.equal(closestTrackPoint({ start: line.start, end: line.start }, line.end), undefined);
 }
-test('軌道線分の重なり・接触・交差・並行', overlapCases);
-test('軌道線分への最近点と端点', projectionCases);
+test('線路線分の重なり・接触・交差・並行', overlapCases);
+test('線路線分への最近点と端点', projectionCases);
 
 /** 作成中の複数区間と分岐参照を文書から分離し、Enter用の候補を返す。@param なし @returns なし */
 function stagedCreation(): void {
@@ -44,10 +44,10 @@ function cancelCreation(): void {
   editor.down(doc, { x: 20.5, y: 4.5 }, .3, true, false); editor.down(doc, { x: 20.5, y: 20.5 }, .3, true, false);
   assert.equal(editor.cancelPending(), true); assert.equal(editor.confirm(doc).handled, false); assert.deepEqual(doc.trackLines, []); assert.equal(editor.cancelPending(), false);
 }
-test('作成中の軌道はEnterまで文書へ反映せず区間間の接続を保持', stagedCreation);
+test('作成中の線路はEnterまで文書へ反映せず区間間の接続を保持', stagedCreation);
 test('作成中の全区間を取り消し始点だけでは確定しない', cancelCreation);
 
-/** 軌道の反対端を伸縮しても駅に隣接する接続を維持する。@param なし @returns なし */
+/** 線路の反対端を伸縮しても駅に隣接する接続を維持する。@param なし @returns なし */
 function editDisconnectsStation(): void {
   const doc = createDocument(16, 16), station = addFacility(doc, 8, 8, 'station'), editor = new TrackEditor();
   doc.trackLines = [{ id: 'connected', start: point(20, 33, 4), end: point(31, 33, 4), endConnection: { stationId: station.id } }];
@@ -57,4 +57,4 @@ function editDisconnectsStation(): void {
   assert.equal(result.issue, undefined); assert.deepEqual(result.candidate!.endConnection, { stationId: station.id });
   assert.deepEqual(doc.trackLines[0].endConnection, { stationId: station.id });
 }
-test('軌道を伸縮しても反対側の駅接続は隣接する間維持する', editDisconnectsStation);
+test('線路を伸縮しても反対側の駅接続は隣接する間維持する', editDisconnectsStation);

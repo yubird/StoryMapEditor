@@ -13,8 +13,8 @@ export const FIXTURE_REFERENCE_NOTE = '素材は上段から順に記載。光�
 /** MCP照会用に設置時の数値と位置を返す。@param light 配置光源 @param division 分割数 @returns 照会データ */
 export function describeLight(light: Light, division: number) {
   return {id:light.id,presetName:light.name,surface:light.surface,position:{x:light.cell.x/division,y:light.cell.y/division},
-    equivalentLedWatts:light.watts,heightCm:light.surface === '天井' ? FIXTURE_CEILING_HEIGHT_CM : light.height,
-    ...(light.surface === '天井' ? {heightIsReference:true} : {})};
+    equivalentLedWatts:light.watts,heightCm:light.height ?? FIXTURE_CEILING_HEIGHT_CM,
+    ...(light.surface === '天井' ? {heightIsReference:false} : {})};
 }
 
 /** 光源を床材と登録部屋に対応付ける。@param light 配置光源 @param division 分割数 @param plan 所属階 @returns 設置設定と同じセルの所属情報 */

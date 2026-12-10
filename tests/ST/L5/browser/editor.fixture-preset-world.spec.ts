@@ -95,8 +95,11 @@ async function worldEditor({ page }: { page: Page }): Promise<void> {
   const dialog = page.getByRole('dialog', { name: '建具設定' }); await dialog.getByRole('button', { name: '追加する' }).click();
   await dialog.getByRole('textbox', { name: 'プリセット名' }).fill('試験用の戸');
   await dialog.getByRole('button', { name: '開口部を設ける' }).click();
-  await dialog.getByRole('button', { name: '一覧に反映', exact: true }).click(); await expect(dialog.getByRole('button', { name: '試験用の戸', exact: true })).toBeVisible();
-  const download = page.waitForEvent('download'); await dialog.getByRole('button', { name: '確定', exact: true }).click(); const file = await download; await expect(dialog).toBeVisible(); await expect(dialog.getByRole('button', { name: '確定' })).toBeDisabled();
+  const download = page.waitForEvent('download');
+  await dialog.getByRole('button', { name: '確定', exact: true }).click();
+  const file = await download;
+  await expect(dialog.getByRole('button', { name: '試験用の戸', exact: true })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: '確定', exact: true })).toBeDisabled();
   const work = await WorkPackage.open(new Blob([await readFile((await file.path())!)]));
   expect(work.fixturePresets?.doors[1].name).toBe('試験用の戸'); expect(work.floorplans.size).toBe(1);
 }
@@ -114,9 +117,11 @@ async function regionEditor({ page }: { page: Page }): Promise<void> {
   await page.locator('.extension-panel-rail').getByRole('button', { name: '建具設定' }).click();
   const dialog = page.getByRole('dialog', { name: '建具設定' }); await dialog.getByRole('button', { name: '追加する' }).click(); await dialog.getByRole('textbox', { name: 'プリセット名' }).fill('地域の戸');
   await dialog.getByRole('button', { name: '開口部を設ける' }).click();
-  await dialog.getByRole('button', { name: '一覧に反映', exact: true }).click();
+  const download = page.waitForEvent('download');
+  await dialog.getByRole('button', { name: '確定', exact: true }).click();
+  const file = await download;
   await expect(dialog.getByRole('button', { name: '地域の戸', exact: true })).toBeVisible();
-  const download = page.waitForEvent('download'); await dialog.getByRole('button', { name: '確定', exact: true }).click(); const file = await download; await expect(dialog).toBeVisible(); await expect(dialog.getByRole('button', { name: '確定' })).toBeDisabled();
+  await expect(dialog.getByRole('button', { name: '確定', exact: true })).toBeDisabled();
   const work = await WorkPackage.open(new Blob([await readFile((await file.path())!)])); expect(work.fixturePresets?.doors[1].name).toBe('地域の戸'); expect(work.floorplans.size).toBe(1);
 }
 test('地域から建具プリセットと作品を一緒に保存する', regionEditor);

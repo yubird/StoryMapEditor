@@ -78,7 +78,7 @@ test('パッケージ版で地域を作成して作品へ保存する', /** 実�
     await expect(page.locator('.world-status')).toHaveText('作品を保存しました。');
     if (process.env.STORYMAP_PHASE19_MEASURE === '1') console.info('[Phase.19 Step 3]', JSON.stringify({ enterMs, saveMs: Math.round(performance.now() - saveAt), bytes }));
     const work = await WorkPackage.open(new Blob([new Uint8Array(await readFile(path))]));
-    const manifest = JSON.parse(new TextDecoder().decode((await work.copyFiles()).get('manifest.json'))); expect(manifest.fileInfo.format).toEqual({ formatVersion: 9, subsetVersion: 1 });
+    const manifest = JSON.parse(new TextDecoder().decode((await work.copyFiles()).get('manifest.json'))); expect(manifest.fileInfo.format).toEqual({ formatVersion: 9, subsetVersion: 2 });
     expect(work.regions).toHaveLength(2); expect((await work.loadRegion(work.regions[1].id)).document.north).toBe('left'); expect((await work.loadRegion(work.regions[0].id)).document.north).toBe('right'); expect(work.drawingBase().drawing.labels[0]).toMatchObject({ name: '北方', writing: 'vertical', translucent: true });
   } finally { await application.evaluate(quitApp); await application.close(); }
 });
@@ -119,7 +119,7 @@ test('パッケージ版でワールドを作成して表示する', /** 出力�
     await page.getByRole('menuitemradio', { name: '直線', exact: true }).click(); await expect(page.locator('#tool-tooltip')).toBeHidden();
     await canvas.click({ position: { x: 96, y: 256 } }); await canvas.click({ position: { x: 160, y: 256 } });
     await page.getByRole('button', { name: '選択', exact: true }).click(); await canvas.click({ position: { x: 128, y: 256 } }); await expect(page.locator('.world-selection')).toHaveText('森林・林');
-    for (const name of ['街道', 'その他の道', '軌道を描く', '隧道を設置', '軌道を再接続', 'ルート探索']) await expect(page.locator('.world-tools').getByRole('button', { name, exact: true })).toHaveCount(0);
+    for (const name of ['街道', 'その他の道', '線路を描く', 'トンネルを設置', '線路を再接続', 'ルート探索']) await expect(page.locator('.world-tools').getByRole('button', { name, exact: true })).toHaveCount(0);
     await page.getByRole('button', { name: '目印', exact: true }).click(); await canvas.click({ position: { x: 256, y: 288 } });
     await page.getByRole('dialog').getByLabel('名称', { exact: true }).fill('関所'); await page.getByRole('dialog').getByLabel('補足', { exact: true }).fill('北の目印'); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
     await expect(page.locator('.world-selection')).toContainText('目印：関所');
@@ -516,7 +516,7 @@ async function nativeReferencePackage(path: string): Promise<void> {
   const before = await readFile(path);
   const work = await WorkPackage.open(new Blob([before])), regionId = work.regions[0].id, store = await work.regionStore(regionId), doc = packageMapDocument(store);
   expect(doc.tunnels).toEqual(expect.arrayContaining([expect.objectContaining({start:expect.objectContaining({angleDeg:expect.any(Number)}),end:expect.objectContaining({angleDeg:expect.any(Number)}),name:'古京隧道',subtitle:'補足テキスト',writing:'vertical'}),expect.objectContaining({start:expect.objectContaining({angleDeg:expect.any(Number)}),end:expect.objectContaining({angleDeg:expect.any(Number)}),name:'軌道隧道',subtitle:'補足'})]));
-  const referenceFacility=doc.facilities.find(/** 隧道を持つ施設を探す。@param facility 施設 @returns 一致するか */facility=>facility.name==='備前神通意学舎');
+  const referenceFacility=doc.facilities.find(/** トンネルを持つ施設を探す。@param facility 施設 @returns 一致するか */facility=>facility.name==='備前神通意学舎');
   expect(referenceFacility).toBeDefined();
   const referenceFloor=await loadPackageFloorplan(doc,referenceFacility!,store);
   expect(referenceFloor.tunnels).toEqual(expect.arrayContaining([expect.objectContaining({start:expect.objectContaining({angleDeg:expect.any(Number)}),end:expect.objectContaining({angleDeg:expect.any(Number)}),name:'敷地内隧道'})]));
@@ -583,7 +583,7 @@ async function nativeReferencePackage(path: string): Promise<void> {
     await focusPage(application,page); await application.evaluate(approveSave,savedPath); await savedNativeDocument(application,savedPath,'save-as');
     const savedWork=await WorkPackage.open(new Blob([await readFile(savedPath)])), saved=await savedWork.regionStore(regionId);
     const savedFiles=await savedWork.copyFiles(), manifest=JSON.parse(new TextDecoder().decode(savedFiles.get('manifest.json')));
-    expect(manifest.fileInfo.format).toEqual({formatVersion:9,subsetVersion:1});
+    expect(manifest.fileInfo.format).toEqual({formatVersion:9,subsetVersion:2});
     expect(packageMapDocument(saved).tunnels).toEqual(doc.tunnels);
     for(const facility of doc.facilities)if(facility.floorplanId)expect(await saved.floorplanBytes(facility.floorplanId)).toEqual(await store.floorplanBytes(facility.floorplanId));
     await expect(page.locator('#status')).toHaveText('保存ファイルを書き出しました。', { timeout: 30000 });

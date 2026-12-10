@@ -58,7 +58,7 @@ test('共有パレット削除の保存取消・失敗では編集と履歴を�
     if (outcome === 'fail') await expect(editor.getByRole('status')).toContainText('テスト用の保存失敗');
     await expect(editor.getByRole('button', { name: '確定', exact: true })).toBeEnabled();
     await editor.getByRole('button', { name: 'キャンセル', exact: true }).click();
-    await expect(editor.locator('[data-palette-id=used] input[name=name]')).toHaveValue('使用色');
+    await expect(editor.locator('[data-palette-id=used] .fixture-preset-name')).toHaveText('使用色');
     await page.locator('.extension-panel-rail [data-panel=palette]').click();
   }
   expect(await page.evaluate(/** 保存回数を返す。@param なし @returns 保存回数 */ () => window.packageSaveState!.contents.length)).toBe(0);
@@ -91,7 +91,9 @@ test('間取りのパレット編集と入場前の地域編集を保持する',
   const doc = packageFixture(), facility = doc.facilities[0]; applyPalette(doc, 'map', facility, 'standard'); await openPackage(page, doc);
   await selectChoice(page.locator('#north'), 'right'); await selectFacility(page, facility); await enterFloorplan(page);
   await page.getByRole('button', { name: 'カラーパレット', exact: true }).click(); const editor = page.locator('.palette-editor');
-  const color = editor.locator('[data-palette-id=custom] input[name=color]');
+  await editor.locator('[data-palette-id=custom] .fixture-preset-name').click();
+  await editor.getByRole('button', { name: '編集', exact: true }).click();
+  const color = editor.locator('input[name=color]');
   await color.fill('#fedcba');
   await editor.getByRole('button', { name: '確定', exact: true }).click();
   await returnToMap(page); await expect(page.locator('#map-tools')).toBeVisible();

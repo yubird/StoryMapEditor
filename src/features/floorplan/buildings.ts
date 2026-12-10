@@ -1,6 +1,8 @@
+import { enclosedByWalls, roomAt } from './rooms.ts';
+import { ceilingHeight, scaleConfiguration } from '../fixture-presets/model.ts';
 import type { Cell, CellKey } from '../../models/map.ts';
 import type { StructureSelection } from './structure-selection.ts';
-import type { Floorplan } from './model.ts';
+import type { Floorplan, PlanFixture } from './model.ts';
 import { selectStructure } from './structure-selection.ts';
 import type { MapDocument } from '../../models/map.ts';
 import { allFloors, floorAt, floorNumber } from './floors.ts';
@@ -13,12 +15,79 @@ export interface PlanBuilding {
   id: string;
   name: string;
   subtitle: string;
+  ceilingHeightCm?: number;
   anchor: Cell;
   anchorWallId?: string;
   selection: StructureSelection;
   needsReview: boolean;
   fontSize: number;
   label: Cell;
+}
+
+/** 壁の所属棟に設定された天井高を返す。@param root 1階 @param level 階番号 @param wallId 親壁 @returns 天井高cm */
+export function wallCeiling(root: Floorplan, level: number, wallId: string): number {
+  for (const building of root.buildings ?? []) if (building.selection.levels[level]?.walls.includes(wallId)) return ceilingHeight(building.ceilingHeightCm);
+  return ceilingHeight();
+}
+
+/** 建具位置の天井を調べる。屋外は実寸で扱う。@param root 1階 @param plan 編集階 @param fixture 建具 @returns 天井高、屋外ならnull */
+export function fixtureCeilingAt(root: Floorplan, plan: Floorplan, fixture: PlanFixture): number | null {
+  const level = floorNumber(plan);
+  for (const building of root.buildings ?? []) if (building.selection.levels[level]?.walls.includes(fixture.parentId)) return ceilingHeight(building.ceilingHeightCm);
+  if (level !== 1) return ceilingHeight();
+  const wall = plan.walls.find(/** 親壁を取得する。@param item 壁 @returns 親か */ item => item.id === fixture.parentId);
+  if (!wall) return null;
+  const origin = position(wall.start,plan.division), a = position(fixture.start,plan.division), b = position(fixture.end,plan.division);
+  const x = Math.floor(origin.x + (a.x+b.x)/2), y = Math.floor(origin.y + (a.y+b.y)/2);
+  for (const at of [{x,y}, a.x === b.x ? {x:x-1,y} : {x,y:y-1}]) {
+    const floor = plan.floors[key(at.x,at.y)];
+    if (floor && floor !== 'hole' || roomAt(plan,at) || enclosedByWalls(plan,at)) return ceilingHeight();
+  }
+  return null;
+}
+
+/** セルの所属棟に設定された天井高を返す。@param root 1階 @param level 階番号 @param at 分割セル @returns 天井高cm */
+export function cellCeiling(root: Floorplan, level: number, at: Cell): number {
+  const direct = buildingAt(root, level, at);
+  if (direct) return ceilingHeight(direct.ceilingHeightCm);
+  const room = floorAt(root, level)?.rooms.find(/** セルを含む部屋を探す。@param item 部屋 @returns セルを含むか */ item => item.cells.includes(key(at.x, at.y)));
+  if (room) for (const building of root.buildings ?? []) if (building.selection.levels[level]?.rooms.includes(room.id)) return ceilingHeight(building.ceilingHeightCm);
+  const plan = floorAt(root,level);
+  if (root.buildings?.length && plan && enclosedByWalls(plan,at)) {
+    for (const building of root.buildings ?? []) {
+      const registered = new Set(building.selection.levels[level]?.walls);
+      const walls = plan.walls.filter(/** 所属棟の壁をたどる。@param wall 壁 @returns 登録壁か */ wall => registered.has(wall.id));
+      if (walls.length && enclosedByWalls({division:plan.division,walls},at)) return ceilingHeight(building.ceilingHeightCm);
+    }
+  }
+  return ceilingHeight();
+}
+
+/** 登録・範囲更新・天井高編集に伴う配置寸法を下書きに反映する。@param before 更新前 @param after 建物更新後の下書き @param operation 変更の種類 @param selection 確定する範囲 @returns 実寸指定の建具が確認対象か */
+export function reconcileBuildingHeights(before: Floorplan, after: Floorplan, selection: StructureSelection, operation: 'register' | 'range' | 'height' = 'range'): boolean {
+  let confirm = false;
+  for (const plan of allFloors(after)) {
+    const level = floorNumber(plan);
+    for (const fixture of plan.fixtures) {
+      const config = fixture.configuration;
+      if (!config) continue;
+      const old = wallCeiling(before, level, fixture.parentId), next = wallCeiling(after, level, fixture.parentId);
+      const included = selection.levels[level]?.walls.includes(fixture.parentId);
+      const top = config.sillHeightCm + config.openingHeightCm;
+      const fixed = config.fitToCeiling === false;
+      if (operation === 'height' && (!included || fixed && top <= next)) continue;
+      if (operation !== 'register' && fixed && included) confirm = true;
+      if (old === next && (!included || top <= next)) continue;
+      if (included && (operation !== 'register' || !fixed)) fixture.configuration = scaleConfiguration(fixture.kind, config, next, Math.max(old, top));
+      else if (top > (fixtureCeilingAt(after,plan,fixture) ?? 300)) throw new Error('建具の実寸が変更後の天井高を超えます。先に建具の寸法を変更してください。');
+    }
+    for (const light of plan.lights ?? []) {
+      if (light.surface !== '天井') continue;
+      const height = cellCeiling(after, level, light.cell);
+      if (operation !== 'height' || height !== cellCeiling(before, level, light.cell)) light.height = height;
+    }
+  }
+  return confirm;
 }
 
 /** 1階の通常床を優先し、穴を避けた範囲内の中央に名称を置く。@param root 1階 @param selection 登録範囲 @returns 名称の分割座標 */
@@ -36,11 +105,52 @@ export function confirmedBuildingSelection(building: PlanBuilding): StructureSel
   return structuredClone(building.selection);
 }
 
-/** 建物を必ず1階の基準位置から再検出する。@param root 敷地の1階 @param building 建物 @returns 検出範囲 */
+interface BuildingSeed { at: Cell; wallId?: string; pillarId?: string }
+
+/** 現在も残る登録要素から、範囲更新の出発点を決める。@param root 敷地の1階 @param building 前回確定した建物 @returns 探索する位置と構造要素 */
+function buildingSeed(root: Floorplan, building: PlanBuilding): BuildingSeed {
+  const part = building.selection.levels[1];
+  const origin = building.anchor;
+  const originalFloor = key(Math.floor(origin.x), Math.floor(origin.y));
+  if (!building.anchorWallId && root.floors[originalFloor] && part?.floors.includes(originalFloor)) return { at: origin };
+
+  let nearest: BuildingSeed | undefined;
+  let distance = Infinity;
+  /** 等距離なら図面の上、次に左の位置を優先する。@param seed 登録範囲に残った候補 @returns なし */
+  function consider(seed: BuildingSeed): void {
+    const { x, y } = seed.at;
+    const d = (x - origin.x) ** 2 + (y - origin.y) ** 2;
+    if (d < distance || d === distance && nearest && (y < nearest.at.y || y === nearest.at.y && x < nearest.at.x)) {
+      nearest = seed;
+      distance = d;
+    }
+  }
+  for (const value of part?.floors ?? []) {
+    if (root.floors[value]) consider({ at: cell(value) });
+  }
+  const walls = new Set(part?.walls);
+  for (const wall of root.walls) {
+    if (wall.kind === 'fence' || !walls.has(wall.id)) continue;
+    const a = position(wall.start, root.division), b = position(wall.end, root.division);
+    const at = {
+      x: Math.max(Math.min(a.x, b.x), Math.min(origin.x, Math.max(a.x, b.x))),
+      y: Math.max(Math.min(a.y, b.y), Math.min(origin.y, Math.max(a.y, b.y))),
+    };
+    if (wall.id === building.anchorWallId) return { at: origin, wallId: wall.id };
+    consider({ at, wallId: wall.id });
+  }
+  const pillars = new Set(part?.pillars);
+  for (const pillar of root.pillars ?? []) {
+    if (pillars.has(pillar.id)) consider({ at: position(pillar.origin, root.division), pillarId: pillar.id });
+  }
+  if (!nearest) throw new Error('前回登録した1階の床・壁・柱が残っていないため、建物の範囲を更新できません。');
+  return nearest;
+}
+
+/** 登録範囲に残った1階の構造から建物の候補を取得する。@param root 敷地の1階 @param building 建物 @returns 検出範囲 */
 export function detectBuilding(root: Floorplan, building: PlanBuilding): StructureSelection {
-  const selection = selectStructure(root, 1, building.anchor, building.anchorWallId);
-  if (!selection) throw new Error('1階の基準位置が見つかりません。1階で基準を選び直してください。');
-  return selection;
+  const seed = buildingSeed(root, building);
+  return selectStructure(root, 1, seed.at, seed.wallId, seed.pillarId)!;
 }
 
 /** 別の建物との構造要素の共有を調べる。@param selection 再検出範囲 @param building 比較先 @returns 接続しているか */
@@ -60,7 +170,9 @@ export function connectsBuilding(selection: StructureSelection, building: PlanBu
 export function updateBuilding(root: Floorplan, id: string, mergeIds: readonly string[] = [], candidate?:StructureSelection): void {
   const building = root.buildings?.find(/** 対象IDを照合する。@param item 建物 @returns 一致か */ item => item.id === id);
   if (!building) throw new Error('建物が見つかりません。');
-  const selection = candidate??detectBuilding(root, building), merged = new Set(mergeIds);
+  const seed = buildingSeed(root, building);
+  const selection = candidate ?? selectStructure(root, 1, seed.at, seed.wallId, seed.pillarId)!;
+  const merged = new Set(mergeIds);
   for (const other of root.buildings ?? []) {
     if (other.id !== id && connectsBuilding(selection, other) && !merged.has(other.id)) throw new Error(`建物「${other.name}」に接続しています。接続の解消または併合が必要です。`);
   }
@@ -69,6 +181,12 @@ export function updateBuilding(root: Floorplan, id: string, mergeIds: readonly s
     if (!other || other.id === id || !connectsBuilding(selection, other)) throw new Error('併合対象が現在の構造と一致しません。');
   }
   validateBuildingOverlap(root,selection,new Set([id,...mergeIds]));
+  let height = ceilingHeight(building.ceilingHeightCm);
+  for (const other of root.buildings ?? []) if (merged.has(other.id)) height = Math.max(height, ceilingHeight(other.ceilingHeightCm));
+  if (mergeIds.length) building.ceilingHeightCm = height;
+  building.anchor = { ...seed.at };
+  if (seed.wallId) building.anchorWallId = seed.wallId;
+  else delete building.anchorWallId;
   building.selection = selection;
   building.needsReview = false;
   root.buildings = root.buildings!.filter(/** 併合した登録を除く。@param item 建物 @returns 残すか */ item => !merged.has(item.id));

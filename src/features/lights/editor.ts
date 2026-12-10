@@ -16,13 +16,14 @@ import { drawLightMarker } from './marker.ts';
 type View = MapDocument | Floorplan;
 /** 光源の右ペインに表示する設定値をまとめる。@param item 設定 @returns 表示文字列 */
 function details(item: Setting): string {
-  const height = item.surface==='天井' ? FIXTURE_CEILING_HEIGHT_CM+' cm（基準値）' : item.height+' cm';
+  const height = (item.height ?? FIXTURE_CEILING_HEIGHT_CM)+' cm';
   return '設置面：'+item.surface+'　高さ：'+height+'　明るさの目安：'+ledBrightnessLabel(item.watts);
 }
 
 /** 選択した設置面の取り付け情報だけを配置光源に保持する。@param setting 適用する設定 @param target 設置候補 @returns 配置確定時の形状 */
-function lightMount(setting: Setting, target: Candidate): Mount {
-  const mount: Mount = {cell:target.cell, edges:[], insets:{}};
+function lightMount(setting: Setting, target: Candidate): Mount & {height?: number} {
+  const mount: Mount & {height?: number} = {cell:target.cell, edges:[], insets:{}};
+  if (setting.surface === '天井') mount.height = target.ceilingHeightCm ?? FIXTURE_CEILING_HEIGHT_CM;
   if (setting.surface === '壁・塀') {
     mount.edges = [...target.edges];
     for (const edge of mount.edges) mount.insets[edge] = target.insets[edge];

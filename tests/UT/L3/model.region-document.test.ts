@@ -111,12 +111,12 @@ function entranceSnap(): void {
 }
 test('出入り口は4分割の半刻みにスナップし奇数幅でも中央配置', entranceSnap);
 
-/** 道の上の軌道と分断設定・行列編集を検証する。@param なし @returns なし */
+/** 道の上の線路と分断設定・行列編集を検証する。@param なし @returns なし */
 function trackData(): void {
   const doc = createDocument(20, 20); doc.paint['4,4'] = 'road'; doc.trackLines = [{ id: 'rail', start: point(4, 4, 4), end: point(5, 4, 4) }];
   assert.equal(roadPassable(doc, '4,4'), true);
   assert.equal(doc.paint['4,4'], 'road'); assert.throws(deleteTrackColumn, /削除できません/);
-  /** 軌道のある列を削除する。@param なし @returns なし */
+  /** 線路のある列を削除する。@param なし @returns なし */
   function deleteTrackColumn(): void { deleteLine(doc, 'x', 1); }
   addEdge(doc, 'left', 1); addEdge(doc, 'top', 1); assert.deepEqual(doc.trackLines![0].start, point(8, 8, 4));
   const restored = parseMapModel(JSON.stringify(doc)); assert.deepEqual(restored, doc);
@@ -135,21 +135,21 @@ function stationData(): void {
   station.cells.push('-1,0'); recenterFacility(station, 4); assert.equal(stationError(doc, station), undefined);
   assert.equal(stationsError(doc), undefined);
 }
-/** モデルの項目省略と軌道・駅の不正値拒否を検証する。@param なし @returns なし */
+/** モデルの項目省略と線路・駅の不正値拒否を検証する。@param なし @returns なし */
 function trackPersistence(): void {
   const doc = createDocument(); addFacility(doc, 2, 2);
   const raw = JSON.parse(JSON.stringify(doc)); delete raw.tracks; delete raw.facilities[0].kind;
   assert.throws(badTrack); raw.facilities[0].kind = 'facility';
   raw.tracks = { '8,8': { kind: 'single', axis: 'y' } };
   assert.deepEqual(parseMapModel(JSON.stringify(raw)).tracks, { '8,8': { kind: 'single' } });
-  raw.tracks = { '8,8': { kind: 'triple' } }; assert.throws(badTrack, /軌道/);
+  raw.tracks = { '8,8': { kind: 'triple' } }; assert.throws(badTrack, /線路/);
   /** 不正な線路種別を読み込む。@param なし @returns なし */
   function badTrack(): void { parseMapModel(JSON.stringify(raw)); }
   raw.tracks = {}; raw.facilities[0].kind = 'station'; assert.equal(parseMapModel(JSON.stringify(raw)).facilities[0].kind, 'station');
 }
-test('軌道は道を分断せず、現形式の読込・行列編集に対応', trackData);
-test('駅は軌道外に配置でき施設衝突と範囲外を拒否', stationData);
-test('軌道・駅の保存検証と項目省略の拒否', trackPersistence);
+test('線路は道を分断せず、現形式の読込・行列編集に対応', trackData);
+test('駅は線路外に配置でき施設衝突と範囲外を拒否', stationData);
+test('線路・駅の保存検証と項目省略の拒否', trackPersistence);
 
 /** 北方向の4択保存・項目省略の拒否・不正値を検証する。@param なし @returns なし */
 function orientationData(): void {

@@ -1,3 +1,5 @@
+import { presetDimensions, validateConfiguration } from '../../features/fixture-presets/model.ts';
+import { fixtureCeilingAt } from '../../features/floorplan/buildings.ts';
 import { drawnLabelHit } from '../../features/canvas/render.ts';
 import { refreshEntrances } from '../../features/placed-assets/entrances.ts';
 import { fitCenteredObjectName } from '../../features/placed-assets/object-name.ts';
@@ -12,7 +14,7 @@ import { applyFloorplanStroke, fillFloorplanBrush, floorplanFillCells, floorBrus
 import { renderFloorplanInspector } from './inspector.ts';
 import { shiftComments } from '../../features/comments/grid.ts';
 import { buildingNameHit } from '../../features/floorplan/building-render.ts';
-import { buildingLabelCenter, disconnectedSelection, confirmedBuildingSelection, validateBuildingOverlap, detectBuilding, connectsBuilding, type PlanBuilding } from '../../features/floorplan/buildings.ts';
+import { buildingLabelCenter, disconnectedSelection, confirmedBuildingSelection, updateBuilding, detectBuilding, connectsBuilding, type PlanBuilding } from '../../features/floorplan/buildings.ts';
 import { validateLocalConstruction, type ConstructionChange } from '../../features/floorplan/local-validation.ts';
 import { StructureTools } from '../../features/floorplan/structure-tools.ts';
 import { selectStructure, type StructureSelection } from '../../features/floorplan/structure-selection.ts';
@@ -541,6 +543,8 @@ export class FloorplanEditor {
     this.host.commit(before);
   }
 
+  /** 建具の親壁の天井高を取得する。@param fixture 対象建具 @returns 天井高cm */
+  private fixtureCeiling(fixture: PlanFixture): number | null { return fixtureCeilingAt(this.facility()!.floorplan!, this.plan()!, fixture); }
   /** 選択中の同種建具を確認し、プリセットと雨戸の変更を履歴に記録する。@param なし @returns 完了 */
   private async confirmFixtures(): Promise<void> {
     const fixtures = this.selectedFixtures(), collection = this.host.fixturePresets(); if (!fixtures.length) return;
@@ -549,13 +553,13 @@ export class FloorplanEditor {
     const kind = fixtures[0].kind; if (fixtures.some(/** 種類を確認する。@param item 建具 @returns 異なるか */ item => item.kind !== kind || !item.configuration)) return;
     const choices = kind === 'door' ? collection.doors : collection.windows;
     const division = this.plan()!.division;
-    const values = await this.fixtureConfirmation.open(kind, fixtures.map(/** 確認画面へ渡す値を作る。@param item 建具 @returns 確認用設定 */ item => { const range = fixtureOffsets(item, division); return { configuration: item.configuration!, widthMeters: (range.end - range.start) / division, ...(item.kind === 'window' ? { shutters: item.shutters } : {}) }; }), choices, this.host.readOnly());
+    const values = await this.fixtureConfirmation.open(kind, fixtures.map(/** 確認画面へ渡す値を作る。@param item 建具 @returns 確認用設定 */ item => { const range = fixtureOffsets(item, division); return { ceilingHeightCm:this.fixtureCeiling(item),configuration: item.configuration!, widthMeters: (range.end - range.start) / division, ...(item.kind === 'window' ? { shutters: item.shutters } : {}) }; }), choices, this.host.readOnly());
     if (!values) return;
-    const changed = fixtures.some(/** 変更の有無を調べる。@param item 建具 @returns 異なるか */ item => (values.configuration !== undefined && JSON.stringify(values.configuration) !== JSON.stringify(item.configuration)) || (kind === 'window' && values.shutters !== undefined && values.shutters !== item.shutters));
+    const changed = fixtures.some(/** 変更の有無を調べる。@param item 建具 @returns 異なるか */ item => (values.configuration !== undefined && JSON.stringify(presetDimensions(kind,values.configuration,this.fixtureCeiling(item) ?? 220)) !== JSON.stringify(item.configuration)) || (kind === 'window' && values.shutters !== undefined && values.shutters !== item.shutters));
     if (!changed) return;
     const before = editSnapshot(this.host.document(), this.activeId!);
     for (const fixture of fixtures) {
-      if (values.configuration) fixture.configuration = structuredClone(values.configuration);
+      if (values.configuration) fixture.configuration = presetDimensions(kind,values.configuration,this.fixtureCeiling(fixture) ?? 220);
       if (fixture.kind === 'window' && values.shutters !== undefined && values.shutters !== fixture.shutters) { fixture.shutters = values.shutters; fixture.shutterState = values.shutters ? 'open' : null; }
     }
     this.host.commit(before);
@@ -576,6 +580,7 @@ export class FloorplanEditor {
     const item = { ...structuredClone(source), id: geometry.id, parentId: wall.id, start: geometry.start, end: geometry.end };
     try {
       this.validateFixture(wall, offset, width);
+      if (item.configuration) validateConfiguration(item.kind,item.configuration,this.fixtureCeiling(item) ?? 300);
       const root = structuredClone(this.facility()!.floorplan!), level = floorAt(root, floorNumber(plan))!; level.fixtures.push(item); validateLevels(root);
       return {item, issue:null};
     } catch (error) { return {item, issue:(error as Error).message}; }
@@ -611,8 +616,8 @@ export class FloorplanEditor {
           this.structure.clearStructure();if(!answer){this.host.replace(before);this.activeLevel=previousLevel;this.selection=previousSelection;this.host.refresh();return false;}
           this.activeLevel=previousLevel;
           const upperSelection:StructureSelection={levels:{[level]:lost.levels[level]},connections:[],count:lost.count};
-          const next=deleteStructure(this.facility()!.floorplan!,upperSelection);next.buildings=structuredClone(root.buildings??[]);const registered=next.buildings.find(/** 所属建物を探す。@param item 建物 @returns 一致か */item=>item.id===owner!.id)!;
-          registered.selection=detectBuilding(next,registered);registered.needsReview=false;validateBuildingOverlap(next,registered.selection,new Set([registered.id]));this.facility()!.floorplan=next;root=next;
+          const next=deleteStructure(this.facility()!.floorplan!,upperSelection);next.buildings=structuredClone(root.buildings??[]);
+          updateBuilding(next,owner.id);this.facility()!.floorplan=next;root=next;
           if(!floorAt(next,floorNumber(this.plan()??{level:this.activeLevel})))this.activeLevel='1階';
         }else if(lost.levels[0]&&(lost.levels[0].site.length||lost.levels[0].floors.length||lost.levels[0].walls.length)){
           const answer=await this.host.dialog.open('地下への最後の接続を撤去',[],'地下につながる最後の階段・梯子を撤去します。地下の構造と掘った空間は残ります。建物の範囲を更新すると未登録になります。',undefined,'接続を撤去');if(!answer){this.host.replace(before);this.host.refresh();return false;}
@@ -1144,7 +1149,7 @@ export class FloorplanEditor {
         if (presets) {
           const list = g.fixture.kind === 'door' ? presets.doors : presets.windows;
           const preset = list[0];
-          g.fixture.configuration = structuredClone(preset.configuration); g.fixture.bodyState = 'closed';
+          g.fixture.configuration = presetDimensions(g.fixture.kind,preset.configuration,this.fixtureCeiling(g.fixture) ?? 220); g.fixture.bodyState = 'closed';
           if (g.fixture.kind === 'window') { g.fixture.shutters = true; g.fixture.shutterState = 'open'; }
         }
       }
@@ -1189,7 +1194,7 @@ export class FloorplanEditor {
     this.host.commit(g.before, g.mode === 'paint' && this.partialBrush());
   }
   /** 中断されたドラッグを元へ戻す。@param なし @returns なし */
-  cancel(): void { if(this.structure.buildingReview)this.structure.cancelBuildingReview();this.structure.pendingBuildingAnchor=null;this.structure.clearStructure();this.rooms.resetRoomOperation();this.rooms.roomDraftId = null; this.connectionPreview = null; if (this.gesture) this.host.replace(this.gesture.before); this.gesture = null; this.rooms.roomPreview = null; this.rooms.roomRegionPreview = null; }
+  cancel(): void { if(this.structure.buildingReview)this.structure.cancelBuildingReview();this.structure.clearStructure();this.rooms.resetRoomOperation();this.rooms.roomDraftId = null; this.connectionPreview = null; if (this.gesture) this.host.replace(this.gesture.before); this.gesture = null; this.rooms.roomPreview = null; this.rooms.roomRegionPreview = null; }
   /** 右クリックで対象と削除操作を選ぶ。@param event 右クリック @returns なし */
   context(event: MouseEvent): void {
     if(this.structure.buildingReview){event.preventDefault();element('#context').hidden=true;return;}
@@ -1350,7 +1355,7 @@ export class FloorplanEditor {
     return initialFacility(plan.division, Math.floor(at.x / plan.division), Math.floor(at.y / plan.division), 'station', 'floorplan', cells);
   }
 
-  /** 駅の軌道・駅同士・設置物の配置制約を共通に調べる。@param plan 編集階 @param station 候補 @returns 配置を拒否する理由 */
+  /** 駅の線路・駅同士・設置物の配置制約を共通に調べる。@param plan 編集階 @param station 候補 @returns 配置を拒否する理由 */
   private stationIssue(plan: Floorplan, station: Facility): string | undefined {
     const issue = createPlacementCheck(landscape(plan), station)(station);
     if (issue) return issue;

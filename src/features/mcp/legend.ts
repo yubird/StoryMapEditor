@@ -78,7 +78,7 @@ export function mapLegend({frame,data,includeLights}:RenderJob,args:LegendArgs) 
     const path=trackPath(drawing,track);
     for (let i=1;i<path.length;i++) {
       const a=path[i-1],b=path[i];
-      if (line({x:a.x/n,y:a.y/n},{x:b.x/n,y:b.y/n})) {add({kind:'track',id:track.id,name:'軌道',color:TRACK_COLOR});break;}
+      if (line({x:a.x/n,y:a.y/n},{x:b.x/n,y:b.y/n})) {add({kind:'track',id:track.id,name:'線路',color:TRACK_COLOR});break;}
     }
   }
   if (data.mode==='world') {

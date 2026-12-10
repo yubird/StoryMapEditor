@@ -10,7 +10,7 @@ export interface TunnelPortal {
   end: Cell;
   lineWidth: number;
 }
-/** 坑口の弧を求める。軌道の細い描画線でも記号を識別できる最小サイズを確保する。@param tunnel 隧道 @param end 入口0または出口1 @param step 分割セル当たりのCSS画素 @returns 弧の制御点と線幅 */
+/** 坑口の弧を求める。線路の細い描画線でも記号を識別できる最小サイズを確保する。@param tunnel トンネル @param end 入口0または出口1 @param step 分割セル当たりのCSS画素 @returns 弧の制御点と線幅 */
 export function tunnelPortal(tunnel: Tunnel, end: 0 | 1, step: number): TunnelPortal {
   const center = end ? tunnel.end : tunnel.start, angle = center.angleDeg * Math.PI / 180;
   const dx = Math.cos(angle), dy = Math.sin(angle), half = Math.max(1, 8 / step);

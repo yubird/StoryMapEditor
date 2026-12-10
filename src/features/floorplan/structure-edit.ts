@@ -10,7 +10,7 @@ import { crossesWall, parallelTooClose } from './walls.ts';
 import { roomMatches } from './rooms.ts';
 import { objectCells } from '../placed-assets/objects.ts';
 import { pillarCells } from './pillars.ts';
-import { confirmedBuildingSelection, validateBuildingOverlap, connectsBuilding } from './buildings.ts';
+import { buildingCells, updateBuilding, confirmedBuildingSelection, validateBuildingOverlap, connectsBuilding } from './buildings.ts';
 import { selectStructure } from './structure-selection.ts';
 
 /** 選択構造を元に残す内容と配置する内容に分離する。@param root 元1階 @param selection 選択内容 @param copy 元に残すか @returns 残置と配置内容 */
@@ -26,6 +26,15 @@ export function structureContents(root:Floorplan,selection:StructureSelection,co
   s.rooms=s.rooms.filter(/** 部屋を抽出する。@param item 部屋 @returns 残すか */item=>{if(!sel?.rooms.includes(item.id))return true;m.rooms.push(structuredClone(item));return copy;});
   if(s.labels)s.labels=s.labels.filter(/** 名称を抽出する。@param item 名称 @returns 残すか */item=>{if(!sel?.labels.includes(item.id))return true;m.labels!.push(structuredClone(item));return copy;});
   if(s.pillars)s.pillars=s.pillars.filter(/** 柱を抽出する。@param item 柱 @returns 残すか */item=>{if(!sel?.pillars.includes(item.id))return true;m.pillars!.push(structuredClone(item));return copy;});
+  if (s.lights?.length) {
+    const cells = buildingCells(root,selection,l);
+    for (const room of m.rooms) for (const value of room.cells) cells.add(value);
+    m.lights = [];
+    s.lights = s.lights.filter(/** 同伴する光源を分離する。@param light 光源 @returns 元の階に残すか */ light => {
+      if (!cells.has(key(light.cell.x,light.cell.y))) return true;
+      m.lights!.push(structuredClone(light)); return copy;
+    });
+  }
   if(l===0){m.site=[...siteCells];if(!copy)s.site=s.site.filter(/** 選択外の掘削を残す。@param value セル @returns 残すか */value=>!siteCells.has(value));}
  }
  moving.connections=[];stationary.connections=(stationary.connections??[]).filter(/** 階層接続を抽出する。@param item 接続 @returns 残すか */item=>{if(!selection.connections.includes(item.id))return true;moving.connections!.push(structuredClone(item));return copy;});
@@ -56,6 +65,10 @@ export function placeStructure(root:Floorplan,selection:StructureSelection,delta
  for(const m of allFloors(moving)){
   m.floors=Object.fromEntries(Object.entries(m.floors).map(/** 床を移す。@param entry セルと素材 @returns 移動床 */([value,material])=>[shifted(value as CellKey),material]));
   if(floorNumber(m)===0)m.site=m.site.map(shifted);
+  for (const light of m.lights ?? []) {
+    light.id=remap(light.id); light.cell={x:light.cell.x+delta.x,y:light.cell.y+delta.y};
+    if (light.capCenter) light.capCenter={x:light.capCenter.x+delta.x,y:light.capCenter.y+delta.y};
+  }
   for(const wall of m.walls){wall.id=remap(wall.id);wall.start=shiftedPoint(wall.start);wall.end=shiftedPoint(wall.end);}
   for(const fixture of m.fixtures){fixture.id=remap(fixture.id);fixture.parentId=remap(fixture.parentId);}
   for(const item of m.objects){item.id=remap(item.id);item.origin=shiftedPoint(item.origin);}
@@ -76,6 +89,7 @@ export function placeStructure(root:Floorplan,selection:StructureSelection,delta
   for(const wall of s.walls){const a=position(wall.start,n),b=position(wall.end,n),dx=Math.sign(b.x-a.x),dy=Math.sign(b.y-a.y),length=Math.abs(b.x-a.x)+Math.abs(b.y-a.y);for(let i=0;i<length;i++){const x=a.x+dx*i,y=a.y+dy*i,left=dx?key(Math.min(x,x+dx),y-1):key(x-1,Math.min(y,y+dy)),right=dx?key(Math.min(x,x+dx),y):key(x,Math.min(y,y+dy));if(floorCells.has(left)&&floorCells.has(right))throw new Error('移動先の構造内部に既存の壁があります。');}}
   for(const item of m.objects)for(const value of objectCells(item,n))footprint.add(value);for(const pillar of m.pillars??[])for(const value of pillarCells(pillar,n))footprint.add(value);
   for(const value of footprint){delete s.paint[value];if(s.stairs)delete s.stairs[value];}
+  if (m.lights?.length) (s.lights ??= []).push(...m.lights);
   Object.assign(s.floors,m.floors);s.walls.push(...m.walls);s.fixtures.push(...m.fixtures);s.objects.push(...m.objects);s.rooms.push(...m.rooms);if(m.labels?.length)s.labels=[...s.labels??[],...m.labels];if(m.pillars?.length)s.pillars=[...s.pillars??[],...m.pillars];
  }
  stationary.connections!.push(...moving.connections??[]);
@@ -117,6 +131,6 @@ export function deleteBuildingLevel(root:Floorplan,id:string,level:number):Floor
  const candidate=structuredClone(root);
  for(const connection of [...candidate.connections??[]])if(building.selection.connections.includes(connection.id)&&(connection.sourceLevel===level||connection.target===level))removeConnection(candidate,connection.id);
  const selection:StructureSelection={levels:{[level]:structuredClone(building.selection.levels[level])},connections:[],count:building.selection.count},next=deleteStructure(candidate,selection);
- next.buildings=structuredClone(root.buildings);const updated=next.buildings!.find(/** 残す登録を探す。@param item 建物 @returns 一致か */item=>item.id===id)!;
- updated.selection=selectStructure(next,1,updated.anchor,updated.anchorWallId)!;if(!updated.selection)throw new Error('1階の基準位置を確認してください。');updated.needsReview=false;validateBuildingOverlap(next,updated.selection,new Set([id]));return next;
+ next.buildings=structuredClone(root.buildings);
+ updateBuilding(next,id);return next;
 }

@@ -44,8 +44,8 @@
 - [建物の登録と構造選択](L5/editor.structure-selection.md)
 - [地形の連続範囲から名称範囲への変換](L5/editor.terrain-to-name-range.md)
 - [文字表示と行き先の設定](L5/editor.text-settings.md)
-- [地域・間取りの軌道編集](L5/editor.track-lines.md)
-- [地域・間取りの隧道編集](L5/editor.tunnel.md)
+- [地域・間取りの線路編集](L5/editor.track-lines.md)
+- [地域・間取りのトンネル編集](L5/editor.tunnel.md)
 - [作品内の履歴操作](L5/editor.work-history.md)
 - [ワールドと地域の操作](L5/editor.world.md)
 

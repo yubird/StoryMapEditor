@@ -57,7 +57,7 @@ export function validateLevels(root: Floorplan): void {
     numbers.add(level);
     if (level !== 1) {
       for (const at of plan.site) if (!site.has(at)) throw new Error('地下または上層が1階の敷地外です。');
-      if (Object.keys(plan.paint).length || (Object.keys(plan.tracks).length || plan.trackLines?.length) || plan.stations.length || plan.entrances.length) throw new Error('地下・上層では地形・軌道・駅・出入り口を使用できません。');
+      if (Object.keys(plan.paint).length || (Object.keys(plan.tracks).length || plan.trackLines?.length) || plan.stations.length || plan.entrances.length) throw new Error('地下・上層では地形・線路・駅・出入り口を使用できません。');
       const ownSite = new Set(plan.site);
       for (const wall of plan.walls) if (wall.kind !== 'wall' || !lineInsideSite(wall, plan.division, ownSite)) throw new Error('地下・上層の壁が敷地外です。');
       for (const fixture of plan.fixtures) if (level === 0 && fixture.kind !== 'door') throw new Error('地下・上層の建具が不正です。');

@@ -13,7 +13,7 @@ export function drawTerrainCells(ctx: CanvasRenderingContext2D | OffscreenCanvas
   }
 }
 
-/** 軌道を黄色の無地、複線を斜線、ポイントをX模様で描く。@param ctx 描画先 @param doc 地図 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @param overlay 背景を塗らずポイント模様のみ描くか @returns なし */
+/** 線路を黄色の無地、複線を斜線、ポイントをX模様で描く。@param ctx 描画先 @param doc 地図 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @param overlay 背景を塗らずポイント模様のみ描くか @returns なし */
 export function drawTracks(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, doc: Pick<Landscape, 'division' | 'tracks' | 'paint'>, scale: number, ox: number, oy: number, overlay = false): void {
   const step = gridPixels(scale, doc.division), spacing = scaledPixels(CANVAS_METRICS.patterns.trackSpacingBasePx, scale);
   for (const [value, track] of Object.entries(doc.tracks)) {

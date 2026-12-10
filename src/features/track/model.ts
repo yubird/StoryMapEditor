@@ -1,8 +1,8 @@
 import type { GridPoint } from '../../models/map.ts';
 
-/** セル中央の端点を別の軌道または施設・駅の外周へ接続する情報。 */
+/** セル中央の端点を別の線路または施設・駅の外周へ接続する情報。 */
 export type TrackConnection = { trackId: string } | { stationId: string } | { facilityId: string };
-/** 分割セル中央同士を結ぶ軌道。接続中だけ描画上の端点を補正する。 */
+/** 分割セル中央同士を結ぶ線路。接続中だけ描画上の端点を補正する。 */
 export interface TrackSegment {
   id: string;
   start: GridPoint;
@@ -10,7 +10,7 @@ export interface TrackSegment {
   startConnection?: TrackConnection;
   endConnection?: TrackConnection;
 }
-/** 地域と間取りで共有する軌道編集面。 */
+/** 地域と間取りで共有する線路編集面。 */
 export interface TrackSurface {
   cellMeters?: number;
   tunnels?: import('../tunnel/model.ts').Tunnel[];

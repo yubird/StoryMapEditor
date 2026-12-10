@@ -25,9 +25,9 @@ for (const readOnly of [false, true]) {
     await expectTools('#plan-tools', ['選択', '計測'], '水域');
     if (!readOnly) {
       const palette = page.locator('#plan-tools');
-      await expect(palette.getByRole('button', { name: '軌道を再接続', exact: true })).toBeEnabled();
+      await expect(palette.getByRole('button', { name: '線路を再接続', exact: true })).toBeEnabled();
       await switchFloor(page, '2階');
-      await expect(palette.getByRole('button', { name: '軌道を再接続', exact: true })).toHaveCount(0);
+      await expect(palette.getByRole('button', { name: '線路を再接続', exact: true })).toHaveCount(0);
       await expect(palette.getByRole('button', { name: '水域', exact: true })).toHaveCount(0);
       await expect(palette.getByRole('button', { name: '家具', exact: true })).toBeEnabled();
     }
@@ -48,6 +48,22 @@ test('色を選ぶ共通一覧は約10件の高さで残りの色をスクロー
   for (let i = 1; i <= 17; i++) doc.palettes.map.push({ id: `picker-${i}`, name: `確認色${i}`, color: `#3355${i.toString(16).padStart(2, '0')}` });
   doc.paint['24,20'] = 'forest';
   await load(page, doc);
+  const rail = page.locator('.extension-panel-rail [data-panel=palette]');
+  await rail.click();
+  const panel = page.locator('.palette-editor:visible');
+  const presets = panel.locator('.fixture-preset-list'), presetRows = presets.locator('.fixture-preset-row');
+  await expect(presetRows).toHaveCount(18);
+  await expect(presetRows.nth(7)).toBeInViewport({ ratio: 1 });
+  await expect(presetRows.nth(8)).not.toBeInViewport();
+  const add = panel.getByRole('button', {name:'追加する'}), before = await add.boundingBox();
+  await presets.hover();
+  await page.mouse.wheel(0, 1000);
+  await presetRows.last().getByRole('button', {name:'確認色17', exact:true}).click();
+  await expect(panel.getByRole('img', {name:'確認色17の色見本'})).toHaveCSS('background-color', 'rgb(51, 85, 17)');
+  await expect(presetRows.last()).toBeInViewport();
+  expect(await add.boundingBox()).toEqual(before);
+  await expect(panel).not.toContainText(/#[0-9a-f]{6}/i);
+  await rail.click();
   await selectFacility(page, facility);
   await page.getByRole('button', { name: '色を選択', exact: true }).click();
   const dialog = page.getByRole('dialog');
@@ -76,6 +92,8 @@ test('色を選ぶ共通一覧は約10件の高さで残りの色をスクロー
     const list = dialog.locator('wa-button-group.palette-list');
     const rows = list.locator('wa-button.palette-row');
     await expect(rows).toHaveCount(18);
+    await expect(list).not.toContainText(/#[0-9a-f]{6}/i);
+    await expect(rows.last().locator('.palette-swatch')).toHaveCSS('background-color', 'rgb(51, 85, 17)');
     await expect(rows.nth(9)).toBeInViewport({ ratio: .9 });
     await expect(rows.nth(10)).not.toBeInViewport({ ratio: .5 });
     await expect(confirm).toBeInViewport();
@@ -97,25 +115,16 @@ async function expectPanelIcons(page: Page, selector: string): Promise<void> {
 
 /** 色見本・名称・並べ替え・削除の縦位置を調べる。@param rows 編集一覧の行 @returns 完了 */
 async function expectPaletteRowAlignment(rows: import('@playwright/test').Locator): Promise<void> {
-  await expect(rows.first().locator('wa-input').locator('[part~=input-wrapper]')).toBeVisible();
-  const positions = await rows.evaluateAll(/** 画面に描画される各部品の外枠を測る。@param items 編集一覧の行 @returns 各行の上端と下端 */ items => items.map(
-    /** 色見本・名称・操作ボタンの外枠を集める。@param row 編集行 @returns 各部品の上端と下端 */ row => {
-      const controls = [row.querySelector('input[type=color]')!, row.querySelector('wa-input')!.shadowRoot!.querySelector('[part~=input-wrapper]')!];
-      for (const button of row.querySelectorAll('wa-button')) controls.push(button.shadowRoot!.querySelector('[part~=button]')!);
-      return controls.map(/** 部品の縦位置を得る。@param control 部品 @returns 上端と下端 */ control => {
+  await expect(rows.first().locator('.palette-swatch')).toBeVisible();
+  const positions = await rows.evaluateAll(/** 色見本と各操作の中央を測る。@param items 一覧の行 @returns 行ごとの垂直位置 */ items =>
+    items.map(/** 行の各部品を測る。@param row 行 @returns 中央の座標 */ row =>
+      [...row.querySelectorAll('.palette-swatch, wa-button')].map(/** 中央を求める。@param control 部品 @returns 垂直位置 */ control => {
         const bounds = control.getBoundingClientRect();
-        return { top: bounds.top, bottom: bounds.bottom };
-      });
-    }
-  ));
+        return bounds.y + bounds.height / 2;
+      })));
   expect(positions[0]).toHaveLength(2);
   expect(positions[1]).toHaveLength(5);
-  for (const [swatch, ...rest] of positions) {
-    for (const control of rest) {
-      expect(Math.abs(control.top - swatch.top)).toBeLessThanOrEqual(1);
-      expect(Math.abs(control.bottom - swatch.bottom)).toBeLessThanOrEqual(1);
-    }
-  }
+  for (const [center, ...rest] of positions) for (const other of rest) expect(Math.abs(center - other)).toBeLessThanOrEqual(2);
 }
 
 test('三つのモードで共通パレットを開き現在のタブだけ編集する', /** モードごとのタブと実際の共有色を確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
@@ -133,11 +142,12 @@ test('三つのモードで共通パレットを開き現在のタブだけ編�
   expect(await dialog.evaluate(/** モーダル表示か判定する。@param element パレット @returns モーダルか */ element => element.matches(':modal'))).toBe(false);
   const zoom = await page.locator('.world-zoom').locator('input').inputValue(); await page.locator('.world-toolbar').getByRole('button', { name: '拡大' }).click(); expect(await page.locator('.world-zoom').locator('input').inputValue()).not.toBe(zoom);
   await page.locator('.world-toolbar').getByRole('button', { name: '縮小' }).click();
-  await dialog.getByRole('button', { name: '追加する' }).click(); await dialog.locator('.palette-row').last().locator('input[name=name]').fill('ワールド色');
+  await dialog.getByRole('button', { name: '追加する' }).click(); await dialog.getByRole('textbox', { name: '名称' }).fill('ワールド色');
+  await dialog.getByRole('button', { name: '確定' }).click();
   await expectPaletteRowAlignment(dialog.locator('.palette-row'));
   await dialog.getByRole('tab', { name: '地域', exact: true }).click(); await expect(dialog.getByRole('button', { name: '追加する' })).toBeDisabled(); await expect(dialog.locator('.palette-row')).toHaveCount(2);
   await expectPaletteRowAlignment(dialog.locator('.palette-row'));
-  await dialog.getByRole('tab', { name: '間取り', exact: true }).click(); await expect(dialog.getByRole('button', { name: '追加する' })).toBeDisabled(); await dialog.getByRole('button', { name: '確定' }).click();
+  await dialog.getByRole('tab', { name: '間取り', exact: true }).click(); await expect(dialog.getByRole('button', { name: '追加する' })).toBeDisabled(); await expect(dialog.getByRole('button', { name: '確定' })).toBeDisabled();
   await expect(dialog.getByRole('status')).toHaveText('カラーパレットを反映しました。');
   await expect(dialog).toBeVisible();
   await clickWorld(page, 8, 12); await expect(page.getByRole('button', { name: '地域を編集' })).toBeEnabled(); await page.getByRole('button', { name: '地域を編集' }).click();
@@ -151,7 +161,7 @@ test('三つのモードで共通パレットを開き現在のタブだけ編�
   dialog = page.locator('.palette-editor:visible');
   await expect(dialog.getByRole('tab', { name: '地域', exact: true })).toHaveAttribute('aria-selected', 'true'); await expect(dialog.getByRole('button', { name: '追加する' })).toBeEnabled();
   await expect(dialog.getByRole('button', { name: /^(インポート|エクスポート)$/ })).toHaveCount(0);
-  await dialog.getByRole('tab', { name: 'ワールド' }).click(); await expect(dialog.locator('.palette-row').last().locator('input[name=name]')).toHaveValue('ワールド色'); await expect(dialog.getByRole('button', { name: '追加する' })).toBeDisabled(); await page.locator('.extension-panel-rail [data-panel=palette]').click();
+  await dialog.getByRole('tab', { name: 'ワールド' }).click(); await expect(dialog.locator('.palette-row').last().locator('.fixture-preset-name')).toHaveText('ワールド色'); await expect(dialog.getByRole('button', { name: '追加する' })).toBeDisabled(); await page.locator('.extension-panel-rail [data-panel=palette]').click();
   await selectFacility(page, facility); await enterFloorplan(page); await expect(page.locator('#plan-tools .section h3')).toHaveText(['操作','地形','通行','建築','床材','設置物']); await expect(page.locator('#plan-tools [data-action=comment-tool]')).toHaveAttribute('data-icon','message-circle'); await expectPanelIcons(page, '.workspace .extension-panel-rail'); await page.locator('.extension-panel-rail').getByRole('button', { name: 'カラーパレット' }).click(); dialog = page.locator('.palette-editor:visible');
   await expectNameTag(page, '#plan-tools');
   await expect(page.locator('.sidebar:has(#plan-tools)')).toHaveCSS('background-color', 'rgb(40, 44, 50)');
@@ -159,7 +169,7 @@ test('三つのモードで共通パレットを開き現在のタブだけ編�
   await expect(dialog.getByRole('tab', { name: '間取り', exact: true })).toHaveAttribute('aria-selected', 'true'); await expect(dialog.getByRole('button', { name: '追加する' })).toBeEnabled();
   await expect(dialog.getByRole('button', { name: /^(インポート|エクスポート)$/ })).toHaveCount(0);
   await expectPaletteRowAlignment(dialog.locator('.palette-row'));
-  await dialog.getByRole('tab', { name: 'ワールド' }).click(); await expect(dialog.locator('.palette-row').last().locator('input[name=name]')).toHaveValue('ワールド色'); await expect(dialog.getByRole('button', { name: '追加する' })).toBeDisabled(); await page.locator('.extension-panel-rail [data-panel=palette]').click();
+  await dialog.getByRole('tab', { name: 'ワールド' }).click(); await expect(dialog.locator('.palette-row').last().locator('.fixture-preset-name')).toHaveText('ワールド色'); await expect(dialog.getByRole('button', { name: '追加する' })).toBeDisabled(); await page.locator('.extension-panel-rail [data-panel=palette]').click();
 });
 
 test('ワールドの共通テーマで選択・無効・フォーカスを区別し、見出しとEscapeで閉じる', /** 代表モーダルと拡張パネルのテーマおよび閉じる操作を狭いウィンドウで確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
@@ -223,7 +233,7 @@ test('ワールドの共通テーマで選択・無効・フォーカスを区�
   await expect(palette.getByRole('button', { name: '追加する' })).toHaveCSS('background-color', normalColor);
   await expect(palette.getByRole('tab', { name: 'ワールド' })).toHaveCSS('background-color', selectedColor);
   await palette.getByRole('button', { name: '追加する' }).click();
-  const name = palette.locator('.palette-row').last().locator('input[name=name]');
+  const name = palette.getByRole('textbox', { name: '名称' });
   await name.fill('仮の色');
   await expect(apply).toBeEnabled();
   await name.press('Escape');
@@ -305,7 +315,7 @@ test('ワールドのパレットは共通グループ順と指定アイコン�
   await expectNameTag(page, '.world-tools');
   await expect(page.locator('.world-tools [data-world-tool=comment]')).toHaveAttribute('data-icon', 'message-circle'); await expect(page.locator('.world-tools [data-world-tool=comment] svg')).toBeVisible();
   await expect(page.locator('.world-tools [data-world-tool=stone]')).toHaveCount(0);
-  for (const name of ['街道', 'その他の道', '隧道を設置', '軌道を描く', '軌道を再接続', 'ルート探索']) await expect(page.locator('.world-tools').getByRole('button', { name, exact: true })).toHaveCount(0);
+  for (const name of ['街道', 'その他の道', 'トンネルを設置', '線路を描く', '線路を再接続', 'ルート探索']) await expect(page.locator('.world-tools').getByRole('button', { name, exact: true })).toHaveCount(0);
 });
 
 test('拡張パネルを右端で開閉し、未確定の編集は切替・閉じる操作で確認する', /** 配置と排他的な状態、3種類の入力の破棄と取消を確認する。@param fixtures ブラウザ画面 @returns 完了 */ async ({ page }) => {
@@ -326,7 +336,7 @@ test('拡張パネルを右端で開閉し、未確定の編集は切替・閉�
     await expect(button).toHaveAttribute('aria-pressed', 'false');
   }
   await palette.click();
-  await expect(panel.getByRole('heading', { name: 'カラーパレット', exact: true })).toHaveCSS('margin-bottom', '12px');
+  await expect(panel.getByRole('heading', { name: 'カラーパレット', exact: true })).toHaveCSS('margin-bottom', '16px');
   await expect(palette).toHaveAttribute('aria-pressed', 'true');
   await expect(palette).not.toHaveCSS('background-color', normalColor);
   const bounds = (await panel.boundingBox())!, inspectorBox = (await inspector.boundingBox())!;
@@ -336,20 +346,20 @@ test('拡張パネルを右端で開閉し、未確定の編集は切替・閉�
   expect((await canvas.boundingBox())!.width + bounds.width).toBeCloseTo(width);
 
   await panel.getByRole('button', { name: '追加する' }).click();
-  const name = panel.locator('.palette-row').last().locator('input[name=name]');
+  const name = panel.getByRole('textbox', { name: '名称' });
   await name.fill('仮の色');
-  await panel.getByRole('tab', { name: '地域', exact: true }).click();
+  await expect(panel.getByRole('tab', { name: '地域', exact: true })).toBeDisabled();
   await fixtures.click();
   await warning.getByRole('button', { name: 'キャンセル' }).click();
   await expect(palette).toHaveAttribute('aria-pressed', 'true');
-  await panel.getByRole('tab', { name: 'ワールド', exact: true }).click();
+  await expect(panel.getByRole('tab', { name: 'ワールド', exact: true })).toHaveAttribute('aria-selected', 'true');
   await expect(name).toHaveValue('仮の色');
   await fixtures.click();
   await warning.getByRole('button', { name: '破棄' }).click();
   await expect(fixtures).toHaveAttribute('aria-pressed', 'true');
   await expect(palette).toHaveAttribute('aria-pressed', 'false');
   await expect(rail.locator('wa-button[aria-pressed=true]')).toHaveCount(1);
-  await expect(panel.getByRole('heading', { name: '建具設定', exact: true })).toHaveCSS('margin-bottom', '12px');
+  await expect(panel.getByRole('heading', { name: '建具設定', exact: true })).toHaveCSS('margin-bottom', '16px');
 
   await panel.getByRole('button', { name: '追加する' }).click();
   const presetName = panel.getByRole('textbox', { name: 'プリセット名' });
@@ -363,7 +373,7 @@ test('拡張パネルを右端で開閉し、未確定の編集は切替・閉�
   expect((await canvas.boundingBox())!.width).toBe(width);
 
   await scenario.click();
-  await expect(panel.getByRole('heading', { name: 'シナリオ構成', exact: true })).toHaveCSS('margin-bottom', '12px');
+  await expect(panel.getByRole('heading', { name: 'シナリオ構成', exact: true })).toHaveCSS('margin-bottom', '16px');
   const layer = panel.getByLabel('第1層の名称');
   await layer.fill('仮の層');
   await scenario.click();
@@ -372,7 +382,7 @@ test('拡張パネルを右端で開閉し、未確定の編集は切替・閉�
   await comments.click();
   await warning.getByRole('button', { name: '破棄' }).click();
   await expect(panel.getByText('コメントはありません。')).toBeVisible();
-  await expect(panel.getByRole('heading', { name: 'コメント一覧', exact: true })).toHaveCSS('margin-bottom', '12px');
+  await expect(panel.getByRole('heading', { name: 'コメント一覧', exact: true })).toHaveCSS('margin-bottom', '16px');
   await expect(comments).toHaveAttribute('aria-pressed', 'true');
   await scenario.click();
   await expect(layer).toHaveValue('');

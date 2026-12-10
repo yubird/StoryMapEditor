@@ -7,7 +7,7 @@ import { createFloorplan } from '../../../../src/features/floorplan/document.ts'
 import { point, key } from '../../../../src/utils/grid.ts';
 import { saved, load, openPlan, eraser } from '../../../helpers/editor-workspace.ts';
 
-/** 共通消しゴムの複数対象と軌道線の消去・保持・Undoを確認する。@param fixture 画面 @returns 完了 */
+/** 共通消しゴムの複数対象と線路線の消去・保持・Undoを確認する。@param fixture 画面 @returns 完了 */
 async function eraserMap({ page }: { page: Page }): Promise<void> {
   const doc = createDocument(); for (let y = 8; y < 12; y++) for (let x = 8; x < 12; x++) { doc.paint[key(x, y)] = 'road'; doc.stairs[key(x, y)] = 'horizontal'; }
   doc.trackLines = [{ id: 'line', start: { X: 2, Y: 2, SX: 0, SY: 0 }, end: { X: 2, Y: 2, SX: 3, SY: 0 } }];

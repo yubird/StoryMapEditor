@@ -68,8 +68,8 @@ export function parseMapModelValue(source: unknown, paletteMaximum: 20 | 40 = 20
   }
   for (const [value, state] of Object.entries(object(raw.tracks ?? {}))) {
     const at = readCells([value], doc)[0], track = object(state);
-    if ((track.kind !== 'single' && track.kind !== 'double')) throw new Error('軌道の設定が不正です。');
-    if (track.point !== undefined && typeof track.point !== 'boolean') throw new Error('軌道ポイントの設定が不正です。');
+    if ((track.kind !== 'single' && track.kind !== 'double')) throw new Error('線路の設定が不正です。');
+    if (track.point !== undefined && typeof track.point !== 'boolean') throw new Error('線路ポイントの設定が不正です。');
     doc.tracks[at] = { kind: track.kind, ...(track.point === undefined ? {} : { point: track.point }) };
   }
   for (const [value, direction] of Object.entries(object(raw.stairs))) {
