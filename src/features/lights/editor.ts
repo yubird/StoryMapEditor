@@ -84,6 +84,8 @@ export class LightEditor {
     if (this.diagram!==diagram) { this.diagram=diagram; this.reset(); }
     if (this.selected) this.selected = this.list().find(/** 履歴復元後の光源を参照する。@param item 配置光源 @returns 同一の光源か */ item => item.id === this.selected?.id);
   }
+  /** 未確定の光源移動・貼り付けだけを取り消す。@param なし @returns なし */
+  cancelPlacement(): void { this.dragging = false; this.pasting = false; this.preview = undefined; }
   /** ツール固有の一時状態を解除する。@param なし @returns なし */
   reset():void { this.active=false; this.selected=undefined; this.preview=undefined; this.dragging=false; this.pasting=false; }
   /** 現在図面の光源を取得する。@param なし @returns 配置済みの光源 */

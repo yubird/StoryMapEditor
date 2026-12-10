@@ -500,13 +500,6 @@ export class FloorplanEditor {
         return;
       }
     }
-    if (action === 'plan-connect') {
-      const candidate = connectWalls(plan);
-      if (!candidate.count) { this.host.notify('接続できる連続した塀・壁はありません。同じ種類の直線が対象です。'); return; }
-      const values = await this.host.dialog.open('塀・壁を接続', [], `${candidate.count}面の連続する塀・壁が存在します。接続しますか？\n接続後は${candidate.groups}面になります。レイアウトと建具の位置は変わりません。`, undefined, '接続');
-      if (!values) return;
-      const before = editSnapshot(this.host.document(), this.activeId!); this.replacePlan(candidate.plan); this.selection = null; this.host.commit(before); return;
-    }
     if (action === 'plan-room-center-name' && this.selection?.kind === 'room' && object && 'cells' in object && !('origin' in object)) { const before = editSnapshot(this.host.document(), this.activeId!); object.label = center(object.cells, plan.division); this.host.commit(before); return; }
     if (action === 'plan-room-font' && this.selection?.kind === 'room' && object && 'cells' in object) {
       const values = await this.host.dialog.open('文字サイズ', [{ id: 'size', label: '文字サイズ（4〜72）', type: 'number', value: String(object.fontSize ?? DEFAULT_FONT_SIZE.floorplan), min: MIN_FONT_SIZE.floorplan, max: 72 }]);
@@ -522,6 +515,20 @@ export class FloorplanEditor {
       if (!answer) return;
       const entrances = inheritPlanEntrances(plan, this.facility()!), before = editSnapshot(this.host.document(), this.activeId!); plan.entrances = entrances; this.host.commit(before);
     }
+  }
+  /** 連続する塀・壁の候補を確認して接続する。@param なし @returns 接続を確定したか、候補が空か、確認を取り消したか */
+  async reconnectWalls(): Promise<'connected' | 'empty' | 'cancelled'> {
+    const plan = this.plan();
+    if (!plan) return 'empty';
+    const candidate = connectWalls(plan);
+    if (!candidate.count) return 'empty';
+    const values = await this.host.dialog.open('塀・壁を接続', [], `${candidate.count}面の連続する塀・壁が存在します。接続しますか？\n接続後は${candidate.groups}面になります。レイアウトと建具の位置は変わりません。`, undefined, '接続');
+    if (!values) return 'cancelled';
+    const before = editSnapshot(this.host.document(), this.activeId!);
+    this.replacePlan(candidate.plan);
+    this.selection = null;
+    this.host.commit(before);
+    return 'connected';
   }
   /** 既存の種類・開口・板戸設定を下書きで編集する。@param fixture 建具 @returns 完了 */
   private async editLegacyFixtureSettings(fixture: PlanFixture): Promise<void> {
@@ -1194,6 +1201,20 @@ export class FloorplanEditor {
     } catch(error) {this.host.replace(g.before);this.host.refresh();this.host.notify((error as Error).message,true);return;}
     if (!await this.confirmInvalidRooms(g.before,affectedRooms)) return;
     this.host.commit(g.before, g.mode === 'paint' && this.partialBrush());
+  }
+  /** 床や部屋の範囲編集を閉じて対象の選択を復元する。@param なし @returns 編集中だったか */
+  cancelRangeEdit(): boolean {
+    if (this.editingFloor) {
+      this.selection = this.editingFloor.cells.length ? this.editingFloor : null;
+      this.editingFloor = null;
+    } else if (this.rooms.roomRegionPreview) {
+      const id = this.rooms.roomDraftId;
+      this.rooms.roomRegionPreview = null; this.rooms.roomDraftId = null;
+      this.selection = id ? { kind: 'room', id } : null;
+      if (!id) return true;
+    } else return false;
+    this.tool = 'select';
+    return true;
   }
   /** 中断されたドラッグを元へ戻す。@param なし @returns なし */
   cancel(): void { if(this.structure.buildingReview)this.structure.cancelBuildingReview();this.structure.clearStructure();this.rooms.resetRoomOperation();this.rooms.roomDraftId = null; this.connectionPreview = null; if (this.gesture) this.host.replace(this.gesture.before); this.gesture = null; this.rooms.roomPreview = null; this.rooms.roomRegionPreview = null; }

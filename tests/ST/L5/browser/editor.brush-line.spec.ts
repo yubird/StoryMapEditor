@@ -37,7 +37,10 @@ async function lines({ page }: { page: Page }): Promise<void> {
     await page.mouse.click(ax, ay); await page.mouse.move(bx, by);
     // 保存しても予定線は文書に含まれない。
     expect(await saved(page)).toEqual(doc);
+    // 保存で予定線が破棄されるため、取消の対象となる線を改めて開始する。
+    await page.mouse.click(ax, ay); await page.mouse.move(bx, by);
     await page.keyboard.press('Escape');
+    await expect(page.getByRole('button', { name: '森林・林', exact: true })).toHaveAttribute('aria-pressed', 'true');
     expect(await saved(page)).toEqual(doc);
     await page.mouse.click(ax, ay); await page.mouse.move(bx, by);
     await page.screenshot({ path: pngPath(`brush-line-${planMode ? 'plan' : 'map'}-preview.png`) });

@@ -235,6 +235,9 @@ test('ワールドのブラシ・履歴・計測・名称範囲と拡張の座�
   await page.getByRole('button', { name: '計測', exact: true }).click(); await dragWorld(page, [2, 4], [5, 8]); await expect(page.locator('.world-status')).toHaveText('距離：5 セル / 10 km'); await expect(page.locator('.world-selection-distance')).toHaveText('5 セル / 10 km');
   await page.screenshot({ path: pngPath('world-measurement.png') });
   await page.getByLabel('ワールド表示キャンバス').press('Escape');
+  await expect(page.locator('[data-world-tool=measure]')).toHaveClass(/active/);
+  await expect(page.locator('.world-selection-distance')).toBeHidden();
+  await page.keyboard.press('Escape');
   await expect(page.locator('[data-world-tool=select]')).toHaveClass(/active/); await expect(page.locator('[data-world-tool=measure]')).not.toHaveClass(/active/);
   await expect(page.locator('.world-selection')).toHaveText('選択されていません'); await expect(page.locator('.world-status')).toHaveText('計測を解除しました。');
   await page.getByRole('button', { name: '名称範囲を置く', exact: true }).click(); await clickWorld(page, 2, 10);
@@ -351,13 +354,16 @@ test('ワールドの共通ブラシで直線・ペン曲線・閉塞塗りつ�
   await expect.poll(/** 再作成後も以前のイベントに妨げられず塗れるか確認する。@param なし @returns RGBA */ () => worldPixel(page, 3, 2)).toEqual([226, 239, 217, 255]);
 });
 
-test('計測はEscapeで表示を消し、地域と同じく直前のツールに戻る', /** ブラシからの計測とドラッグ途中の取消を確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
+test('計測のEscapeはドラッグを取り消し、未計測から選択に戻る', /** ブラシからの計測とドラッグ途中の取消を確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
   await beginWorld(page); await page.getByRole('button', { name: '森林・林', exact: true }).click(); await page.getByRole('button', { name: '計測', exact: true }).click();
   const start = await worldCell(page, 2, 4), end = await worldCell(page, 5, 8);
   await page.mouse.move(start.x, start.y); await page.mouse.down(); await page.mouse.move(end.x, end.y, { steps: 5 }); await expect(page.locator('.world-selection-distance')).toHaveText('5 セル / 10 km');
   await page.keyboard.press('Escape'); await page.mouse.up();
-  await expect(page.locator('[data-world-tool=forest]')).toHaveClass(/active/); await expect(page.locator('[data-world-tool=measure]')).not.toHaveClass(/active/);
-  await expect(page.locator('.world-selection-distance')).toBeHidden(); await expect(page.locator('.world-brush-controls')).toBeVisible();
+  await expect(page.locator('[data-world-tool=measure]')).toHaveClass(/active/);
+  await expect(page.locator('.world-selection-distance')).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-world-tool=select]')).toHaveClass(/active/);
+  await expect(page.locator('.world-brush-controls')).toBeHidden();
 });
 
 test('目印の配置・名称補足・ワールド色・移動・拡張・削除Undo', /** 地域を作らずに目印を操作する。@param page 画面 @returns 完了 */ async ({ page }) => {

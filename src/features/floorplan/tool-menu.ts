@@ -25,7 +25,7 @@ export class FloorplanToolMenu {
     document.addEventListener('pointerup', this.release.bind(this));
     document.addEventListener('pointercancel', this.release.bind(this));
     document.addEventListener('click', this.click.bind(this), true);
-    document.addEventListener('keydown', this.key.bind(this));
+    document.addEventListener('keydown', this.key.bind(this), true);
   }
 
   /** 主ボタンの長押しを待つ。@param event 押下 @returns なし */
@@ -66,7 +66,11 @@ export class FloorplanToolMenu {
 
   /** Escapeでメニューを閉じる。@param event キー入力 @returns なし */
   private key(event: KeyboardEvent): void {
-    if (event.key === 'Escape') this.close();
+    if (event.key !== 'Escape' || this.menu.hidden) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    this.close();
+    this.button.focus();
   }
 
   /** 待機を解除してメニューを閉じる。@param なし @returns なし */

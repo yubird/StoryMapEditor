@@ -62,6 +62,8 @@ async function extensionWorkflow({ page }: { page: Page }): Promise<void> {
   const image = await pngBytes(page);
   await page.getByRole('button', { name: '塀・壁の再接続', exact: true }).click(); await expect(page.getByRole('dialog')).toContainText('2面の連続する塀・壁が存在します。接続しますか？'); await page.getByRole('dialog').getByRole('button', { name: 'キャンセル', exact: true }).click(); expect((await saved(page)).facilities[0].floorplan).toEqual(before);
   await page.getByRole('button', { name: '塀・壁の再接続', exact: true }).click(); await page.getByRole('dialog').getByRole('button', { name: '接続', exact: true }).click();
+  await expect(page.locator('#plan-tools').getByRole('button', { name: '選択', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#map-canvas')).toBeFocused();
   const after = (await saved(page)).facilities[0].floorplan!; expect(after.walls).toHaveLength(1); expect(after.walls[0].id).toBe(before.walls[0].id); expect(after.walls[0].end.X).toBe(5); expect(after.fixtures[0]).toEqual(before.fixtures[0]); expect(after.fixtures[1].parentId).toBe(after.walls[0].id); expect(after.fixtures[1].start.X).toBe(2); expect(after.fixtures[1].start.SX).toBe(2); expect(await pixelDifference(page, image, await pngBytes(page))).toEqual({ count: 0, first: -1, maxDelta: 0 });
   await page.getByRole('button', { name: '戻す', exact: true }).click(); expect((await saved(page)).facilities[0].floorplan).toEqual(before);
   await page.getByRole('button', { name: 'やり直す', exact: true }).click(); expect((await saved(page)).facilities[0].floorplan).toEqual(after);

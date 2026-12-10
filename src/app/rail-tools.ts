@@ -207,6 +207,11 @@ export class RailTools {
     return true;
   }
 
+  /** 線路の下書きと坑口の入力・ドラッグを取り消す。@param なし @returns 未確定操作を取り消したか */
+  cancelPending(): boolean {
+    if (this.tunnelDrag) { this.cancelGesture(); return true; }
+    return this.trackEditor.cancelPending() || this.tunnelEditor.cancel();
+  }
   /** 進行中の線路・トンネル操作を取り消す。@param なし @returns なし */
   cancelGesture(): void {
     if (this.tunnelDrag) {

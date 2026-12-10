@@ -10,7 +10,7 @@ import { BRUSH_MODES, SHAPE_MODES, type BrushMode, type ShapeMode } from './mode
 import { ShapeDraft } from './shape-draft.ts';
 import { labelButton, pressButton, themedButton } from '../../components/themed-button.ts';
 import { isThemedTextInput } from '../../components/themed-input.ts';
-import { ToolTooltip } from '../../components/tool-tooltip.ts';
+import { focusToolCanvas, ToolTooltip } from '../../components/tool-tooltip.ts';
 
 export interface LineBrushContext {
   rectangle?: boolean; rectangleIssue?: (cells: CellKey[]) => string | undefined; label?: HTMLElement; key: string; size: number; cols: number; rows: number; step: number; ox: number; oy: number; color: string; aligned: boolean; fill?: (at: Cell) => CellKey[] | null; fillNotice?: (message: string) => void; apply?: (cells: CellKey[]) => void;
@@ -339,7 +339,7 @@ export class BrushLineTool {
     const target = event.target as Element;
     if (event.key === 'Shift') this.modifier(event);
     if (target.closest('wa-dropdown[open], .extension-panel') || document.querySelector('dialog[open]:not(.embedded-panel)')) return;
-    if (!this.menu.hidden && this.menu.contains(target)) {
+    if (!this.menu.hidden && (this.menu.contains(target) || event.key === 'Escape')) {
       if (event.key === 'Escape') { this.menu.hidden = true; this.menuTrigger?.focus(); }
       else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         const buttons = Array.from(this.menu.querySelectorAll('wa-button'));
@@ -356,8 +356,9 @@ export class BrushLineTool {
     }
     if (!this.context() || isThemedTextInput(target) || target.closest('input, select, textarea, [contenteditable=true]')) return;
     if (event.key === 'Enter' && this.pen.active() && !button) { event.preventDefault(); event.stopImmediatePropagation(); this.pen.confirm(); return; }
-    if (event.key === 'Escape' && (this.pen.active() || this.pending || this.drag || !this.menu.hidden)) {
+    if (event.key === 'Escape' && (this.pen.active() || this.pending || this.drag)) {
       this.cancel();
+      focusToolCanvas(this.canvas);
       event.preventDefault(); event.stopImmediatePropagation(); this.refresh();
     }
   }

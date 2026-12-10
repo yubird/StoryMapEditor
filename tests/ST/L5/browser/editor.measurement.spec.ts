@@ -28,6 +28,9 @@ async function measure({page}: {page:Page}): Promise<void> {
   await page.getByRole('button',{name:'計測',exact:true}).click(); await drag(page,{x:2.02,y:2.02},{x:2.77,y:3.02});
   await expect.poll(async () => page.evaluate(() => (window as unknown as {measured:string}).measured)).toBe('5 分割セル / 10 m');
   await expect(page.locator('#undo').getByRole('button')).toBeDisabled(); await page.keyboard.press('Escape');
+  await expect(page.locator('#map-tools [data-action=measure]')).toHaveClass(/active/);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#map-tools [data-tool=select]')).toHaveClass(/active/);
   await selectFacility(page,facility,doc.division); await enterFloorplan(page);
   await expect(page.locator('#plan-tools .section').filter({has:page.getByRole('heading',{name:'操作',exact:true})}).getByRole('button',{name:'計測',exact:true})).toBeVisible();
   await expect(page.locator('#plan-tools [data-action=measure] svg path[d="M17 3l4 4l-14 14l-4 -4l14 -14"]')).toHaveCount(1);

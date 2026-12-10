@@ -58,6 +58,8 @@ macOSパッケージに含めるElectronの言語データは日本語と英語�
 
 ## ツールパレット
 
+ツールの待機中・作業中に Escape を押したときの戻り先とフォーカスは、[図面ツールのEscape操作](../../../DESIGN.md#図面ツールのescape操作)に従う。
+
 表示と操作の可否は、未オープンと各図面の編集・閲覧を合わせた7状態で管理する。作品を開く前は、表示中の図面ツールをすべて無効にする。階や床材、コメントの利用条件も共通の定義を使い、ボタンの表示・無効化とクリック・ドラッグ開始に反映する。名称範囲は「設置物」のタグから置く。ブラシサイズなどのツール設定は、描画領域右上のルーラーの下に表示する。[ツールとアイコン](../../../DESIGN.md#ツールとアイコン)・[描画領域の配置](../../../DESIGN.md#閲覧専用開始画面狭いウィンドウ)
 
 ## 拡張パネル
@@ -110,6 +112,7 @@ macOSパッケージに含めるElectronの言語データは日本語と英語�
 | テスト | 編集のツール表示と有効状態をワールド・地域・間取りで切り替える | 未オープンから編集までのツールの表示と有効状態を確認する | [ui.palette.spec.ts](../../../tests/ST/L4/browser/ui.palette.spec.ts) |
 | テスト | 閲覧のツール表示と有効状態をワールド・地域・間取りで切り替える | 閲覧専用の各図面で利用できるツールと表示を確認する | [ui.palette.spec.ts](../../../tests/ST/L4/browser/ui.palette.spec.ts) |
 | テスト | 右ペインの項目名と値を3モードで縦に揃える | 見出しの区切り、値の字下げ、操作の縦並びを確認する | [ui.mode-navigation.spec.ts](../../../tests/ST/L4/browser/ui.mode-navigation.spec.ts) |
+| テスト | 各図面で待機中のツールをEscapeで解除し、キー入力を図面に戻す | 3モードで名称範囲・水域・計測を解除し、選択表示、ツールチップ、続くEnterの入力先を確認する | [ui.mode-navigation.spec.ts](../../../tests/ST/L4/browser/ui.mode-navigation.spec.ts) |
 | テスト | ツールとワールド・地域・間取り・階を切り替えると前のステータスを消す | 切り替え前の状態や通知を切り替え先に残さないことを確認する | [ui.region-entry.spec.ts](../../../tests/ST/L4/browser/ui.region-entry.spec.ts) |
 | 実装 | `openSettings / installMcpSettings / validMcpPort` | 設定画面、担当判定、待受と保存の切替 | [settings.ts](../../../src/app/settings.ts)、[MCP設定](../../../src/desktop/mcp/settings.ts)、[ポート範囲](../../../src/desktop/mcp/port.ts) |
 | テスト | 設定メニューでMCPを許可してトークンをコピーし、再起動と失効を確認する | 設定保存、ポート境界と競合、キーチェーン・失効 | [mcp.tools.e2e.ts](../../../tests/ST/L6/mcp/mcp.tools.e2e.ts) |

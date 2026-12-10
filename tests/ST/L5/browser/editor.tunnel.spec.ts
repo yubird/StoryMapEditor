@@ -33,6 +33,10 @@ async function workflow(page: Page, mode: 'map' | 'plan'): Promise<void> {
       (w === 6 && h === 6 ? handles : frames).add([corner.x, corner.y].join(','));
     };
   });
+  const tunnelTool = page.getByRole('button', { name: 'トンネルを設置', exact: true });
+  await tunnelTool.click(); await clickCell(page, 8, 14);
+  await page.keyboard.press('Escape'); await expect(tunnelTool).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape'); await expect(page.getByRole('button', { name: '選択', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button',{name:'トンネルを設置',exact:true}).click();await clickCell(page,12,14);await clickCell(page,44,14);
   await expect(drawing).toHaveAttribute('data-selection-counts', '2,0');
   const box = (await page.locator('#map-canvas').boundingBox())!;

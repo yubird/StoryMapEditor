@@ -51,6 +51,7 @@ h3 { font-size: 10px; color: #b4c0b1; letter-spacing: 1px; margin: 0 0 10px; fon
 .stage { overflow: auto; position: relative; }
 .extent { position: relative; }
 canvas { position: sticky; top: 0; left: 0; display: block; touch-action: none; }
+.map-area canvas[tabindex="0"]:focus { outline: none; }
 .status { padding: 6px 20px; display: flex; justify-content: space-between; border-top: 1px solid; font-size: 11px; }
 .toast { position: fixed; left: 50%; bottom: 50px; transform: translateX(-50%); max-width: 700px; padding: 12px 18px; background: #3c6044; color: white; border-radius: 8px; box-shadow: 0 4px 18px #0005; z-index: 10; line-height: 1.6; }
 .toast.error { background: #984a40; }
