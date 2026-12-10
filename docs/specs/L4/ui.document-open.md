@@ -18,6 +18,7 @@ OSの「ファイル」から通常保存・別名保存・読み込みを行う
 
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
+| テスト | Finder指定で作品を開き地域と間取りを表示する | 施設と間取りを含む作品でFinder指定から間取りへの入場までを検証する | [ui.document-open.e2e.ts](../../../tests/ST/L4/desktop/ui.document-open.e2e.ts) |
 | 実装 | `DocumentSession.loadFile` | 作品を検証し、切替前に未保存の編集内容を確認する | [document-session.ts](../../../src/app/document-session.ts) |
 | 実装 | `ProjectFiles.openNative / openExternal` | ファイルダイアログとFinderからの読み込み要求を編集画面へ渡す | [project-files.ts](../../../src/app/project-files.ts) |
 | 実装 | `readProject` | 保存形式を検証して作品を読み込む | [project-files.ts](../../../src/app/project-files.ts) |

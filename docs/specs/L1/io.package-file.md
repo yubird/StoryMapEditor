@@ -89,6 +89,12 @@ v9.0では補足を `tags` に保持し、旧項目 `fileName` を含むデー�
 
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
+| 実装 | `readPoint / readCells` | 地域と配置物の座標、表示位置、相対セルの読み込みに共通の検証を使う | [map-values.ts](../../../src/features/persistence/map-values.ts) |
+| テスト | 地域のない新規作品をv9.2のタイル形式に出力する | 新規作品の形式番号とタイル目録を検証する | [model.world.test.ts](../../../tests/UT/L3/model.world.test.ts) |
+| テスト | 作品形式v9.2の表示位置は保存往復し旧形式と不正値を拒否する | 表示位置の復元と形式・値の拒否条件を確認する | [model.world.test.ts](../../../tests/UT/L3/model.world.test.ts) |
+| テスト | 9.2の登録棟・建具の実寸・天井灯は読み込みと再保存で維持される | 棟の天井高と配置時の寸法を保存往復で照合する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
+| テスト | 9.1は9.2専用の建物・建具・天井灯を受理しない | 形式番号ごとに受理する属性と素材の境界を確認する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
+| テスト | 未展開の9.1天井灯も別名保存で高さを明記し、9.2の所属棟との不一致を拒否する | 旧版の未展開間取りを別名保存したときの天井灯の高さと、不整合な9.2の拒否を確認する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
 | テスト | 9.1は欠落したプリセット一覧、不正な光源位置と取付面を拒否する | 必須ファイル・配列と位置・取付面の検証を行う | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
 | 実装 | WorkPackage.open / loadRegion | 作品を解析し、地域ごとに編集用データを復元する | [work-package.ts](../../../src/features/persistence/work-package.ts) |
 | 実装 | readLightPresets / saveLightPresets / readLights / saveLight | 光源プリセットと設置時の設定、壁の取付面を変換・検証する | [persistence.ts](../../../src/features/lights/persistence.ts) |

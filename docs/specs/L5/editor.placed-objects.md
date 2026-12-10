@@ -54,6 +54,7 @@
 
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
+| テスト | 光源プリセットは標準の位置を保ち追加分を並べ替え・削除できる | 固定行とユーザー項目の一覧操作を確認する | [editor.lights.spec.ts](../../../tests/ST/L5/browser/editor.lights.spec.ts) |
 | 実装 | `LightEditor` / `drawLightMarker` | 光源の選択・移動・貼り付け、吸着面の切り口・選択色 | [editor.ts](../../../src/features/lights/editor.ts)・[marker.ts](../../../src/features/lights/marker.ts) |
 | 実装 | `candidate` / `placementIssue` / `enclosedByWalls` | 設置位置と壁の囲み、直上階の床から設置面ごとの可否を判定 | [model.ts](../../../src/features/lights/model.ts)・[rooms.ts](../../../src/features/floorplan/rooms.ts) |
 | 実装 | `pickLightPreset` / `openLightPresets` | 適合するプリセットの選択と、拡張パネルの共有設定 | [picker.ts](../../../src/features/lights/picker.ts)・[presets.ts](../../../src/features/lights/presets.ts) |

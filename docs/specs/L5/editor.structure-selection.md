@@ -1,6 +1,6 @@
 # 建物の登録と構造選択
 
-間取りの「選択・編集」を長押しして「構造を選択」を選び、壁・床材・柱をクリックします。地下では掘削範囲も選べます。選択中は間取りが薄くなり、登録済み建物の範囲と名前が重なって表示されます。
+間取りの「選択」を長押しして「構造を選択」を選び、壁・床材・柱をクリックします。地下では掘削範囲も選べます。選択中は間取りが薄くなり、登録済み建物の範囲と名前が重なって表示されます。
 
 ## 登録
 
@@ -50,6 +50,12 @@ OSの「表示」メニューの「建物名を表示」を切り替えます。
 
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
+| 実装 | `reconcileBuildingHeights` | 登録・範囲更新・天井高編集に応じて配置済み建具と天井灯を再計算し、調整確認の要否を返す | [buildings.ts](../../../src/features/floorplan/buildings.ts) |
+| テスト | 棟の天井高編集は全階の追従対象を換算し、収まる実寸建具と壁灯・別棟を保持する | 天井高変更の適用範囲と、設定を維持する光源・建具を照合する | [model.buildings.test.ts](../../../tests/UT/L3/model.buildings.test.ts) |
+| テスト | 床のない棟で登録時の壁を撤去しても、残った登録壁で再探索できる | 床のない棟の探索起点と保存後の復元を確認する | [model.buildings.test.ts](../../../tests/UT/L3/model.buildings.test.ts) |
+| テスト | 起点の床が消えた建物は残存する登録範囲から更新し、別棟を選ばない | 棟の分断後の再探索と、候補がない場合の元データ保持を検証する | [model.buildings.test.ts](../../../tests/UT/L3/model.buildings.test.ts) |
+| テスト | 棟の新規登録は天井を超える実寸窓を勝手に縮めない | 実寸窓が収まらない新規登録の拒否と、収まる高さでの実寸保持を確認する | [model.buildings.test.ts](../../../tests/UT/L3/model.buildings.test.ts) |
+| テスト | 異なる高さの棟を併合すると配置済み建具と天井灯を同じ下書きで更新する | 最高の天井高を採用し、確定前の元データと共有プリセットを保つことを確認する | [model.buildings.test.ts](../../../tests/UT/L3/model.buildings.test.ts) |
 | 実装 | `reviewEditedBuildings` | 登録範囲周辺の編集を調べ、影響した建物を要確認にする | [buildings.ts](../../../src/features/floorplan/buildings.ts) |
 | 実装 | `detectBuilding / updateBuilding` | 基準位置から建物範囲を再探索し、更新または指定された建物との併合を確定する | [buildings.ts](../../../src/features/floorplan/buildings.ts) |
 | 実装 | `selectStructure` | 壁・床・柱と階層接続から登録対象を探索する | [structure-selection.ts](../../../src/features/floorplan/structure-selection.ts) |

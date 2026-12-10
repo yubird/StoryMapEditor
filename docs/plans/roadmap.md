@@ -2,7 +2,7 @@
 
 ## 進行中の計画
 
-[Phase.32 公開に向けた点検とリファクタリング](phase-32.md)（実装中）。不要ファイル、作者の作品に依存する仕様・記載、実装・テストの重複、ソースコード公開時の個人情報・機密情報を点検する。関連する[現行仕様](../specs/README.md)と[仕様とテストの運用](../test-and-specification.md)を参照する。
+現在、進行中の計画はありません。
 
 ## 完了した計画への案内
 
@@ -33,6 +33,7 @@
 | Phase.29：PNG出力の拡充とMCP連携 | [計画と完了記録](../history/phase-29.md#完了記録) | [PNG出力](../specs/L5/editor.floorplan-editing.md#png出力)・[MCPツール一覧](../specs/L6/mcp/README.md) |
 | Phase.30：光源ツールとMCPでの間取り照会 | [計画と完了記録](../history/phase-30.md#完了記録) | [光源](../specs/L5/editor.placed-objects.md#光源)・[保存形式](../specs/L1/io.package-file.md)・[MCPツール一覧](../specs/L6/mcp/README.md) |
 | Phase.31：パレット単独入出力の廃止、拡張パネルの一覧改善、MCP外部連携仕様の整理 | [計画と完了記録](../history/phase-31.md#完了記録) | [作品のパレット](../specs/L1/io.palette-file.md)・[拡張パネル](../specs/L4/ui.application-menu.md#拡張パネル)・[MCPツール一覧](../specs/L6/mcp/README.md) |
+| Phase.32：公開前の履歴点検、建物・建具の天井高、プリセット・取消操作の統一、実装とテストの整理 | [完了記録](../history/phase-32.md#完了記録) | [保存形式](../specs/L1/io.package-file.md)・[建物の登録](../specs/L5/editor.structure-selection.md)・[戸と窓](../specs/L5/editor.fixtures.md)・[テスト運用](../test-and-specification.md) |
 
 ## 将来の検討項目（実施Phase未定）
 

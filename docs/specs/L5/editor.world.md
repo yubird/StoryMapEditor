@@ -20,6 +20,7 @@
 
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
+| テスト | 計測のEscapeはドラッグを取り消し、未計測から選択に戻る | 計測の状態に応じた取消と選択ツールへの復帰を確認する | [editor.world.spec.ts](../../../tests/ST/L5/browser/editor.world.spec.ts) |
 | 実装 | `DocumentSession.openWorkRegion / returnToWorld` | ワールドと地域の間で編集状態を保持して移動する | [document-session.ts](../../../src/app/document-session.ts) |
 | テスト | ワールドの設定、広域制限、表示と破棄 | ワールドの作成・編集を確認する | [editor.world.spec.ts](../../../tests/ST/L5/browser/editor.world.spec.ts) |
 | テスト | 地域ポイントを選択して移動しUndoする | 地域ポイントの重複拒否と移動・Undoを確認する | [editor.world.spec.ts](../../../tests/ST/L5/browser/editor.world.spec.ts) |
@@ -27,4 +28,4 @@
 | テスト | 2049セルへの拡張は初回のみ明示承認を要求する | 通常上限を超える初回拡張では承認が必要であることを確認する | [editor.world.spec.ts](../../../tests/ST/L5/browser/editor.world.spec.ts) |
 | テスト | 間取りは主入口を表示し、地域へ戻るたびに元のズームとスクロールを復元する | 間取りの表示位置と、地域に戻ったときのズーム・スクロールの復元を確認する | [ui.mode-navigation.spec.ts](../../../tests/ST/L4/browser/ui.mode-navigation.spec.ts) |
 | テスト | 地域Aの編集保存後も未表示の地域Bと間取りを保持する | 編集中の地域を保存しても未表示の地域と間取りが保持されることを確認する | [editor.world.spec.ts](../../../tests/ST/L5/browser/editor.world.spec.ts) |
-| テスト | 未保存の間取り・地域への再入場 | ブラウザで明示保存の取消・失敗後も変更を保持し、再入場して保存できることを確認する | [editor.package-open.spec.ts](../../../tests/ST/L5/browser/editor.package-open.spec.ts) |
+| テスト | 明示保存の取消・失敗後も編集を保持して間取り・地域・ワールドを往復する | ブラウザで明示保存の取消・失敗後も変更を保持し、再入場して保存できることを確認する | [editor.package-open.spec.ts](../../../tests/ST/L5/browser/editor.package-open.spec.ts) |

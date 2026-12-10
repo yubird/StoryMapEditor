@@ -18,7 +18,7 @@ macOSアプリ `StoryMapEditor.app` を利用対象とする。OSの「ファイ
 
 ### StoryMapEditorについて
 
-アプリメニューの「StoryMapEditorについて」でOS標準のAbout画面を開く。アプリ名、`Major.Minor.Patch` のアプリバージョン、書き出す保存形式を「データフォーマット v9.1」のように表示する。開発段階名や別のビルド番号は表示しない。編集・閲覧専用のどちらのウィンドウからも開ける。
+アプリメニューの「StoryMapEditorについて」でOS標準のAbout画面を開く。アプリ名、`Major.Minor.Patch` のアプリバージョン、書き出す保存形式を「データフォーマット v9.2」のように表示する。開発段階名や別のビルド番号は表示しない。編集・閲覧専用のどちらのウィンドウからも開ける。
 
 アプリバージョンとデータフォーマットは同じバージョン表示欄に改行して配置し、同じ文字サイズにそろえる。クレジット欄は使用しない。
 
@@ -78,6 +78,9 @@ macOSパッケージに含めるElectronの言語データは日本語と英語�
 
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
+| 実装 | `movePresetRow` | 色・建具・光源の一覧で標準行を固定し、ユーザー項目を隣の行へ移す | [list.ts](../../../src/utils/list.ts) |
+| 実装 | `FloorplanToolMenu` | 間取りの選択・壁ツールの長押しと、副メニューの開閉を扱う | [tool-menu.ts](../../../src/features/floorplan/tool-menu.ts) |
+| テスト | 壁ツールの短押し・長押し・押下取消を区別する | 短押し・離脱・入力取消と、開いた副メニューのEscapeを検証する | [ui.walls.spec.ts](../../../tests/ST/L4/browser/ui.walls.spec.ts) |
 | 実装 | `openSettings` / `updateAppSettings` | 光源の常時表示をほかのアプリ設定と併存させる | [settings.ts](../../../src/app/settings.ts)・[app-settings.ts](../../../src/desktop/app-settings.ts) |
 | 実装 | `floorplanOverview` / `buildingDetail` | 敷地と登録建物、階ごとの所属・未所属部屋を返す | [floorplan-overview.ts](../../../src/features/mcp/floorplan-overview.ts) |
 | 実装 | `pointVerticalContext` / `roomVerticalContext` | 同じ位置の上下階を光源・部屋・PNG凡例から照合する | [vertical-context.ts](../../../src/features/mcp/vertical-context.ts) |
@@ -108,7 +111,7 @@ macOSパッケージに含めるElectronの言語データは日本語と英語�
 | テスト | 配布物の言語データは日本語と英語に限定される | パッケージに日本語と英語の言語データだけが含まれることを確認する | [ui.application-menu.e2e.ts](../../../tests/ST/L4/desktop/ui.application-menu.e2e.ts) |
 | テスト | 表示メニューはOSに統一し隣接階透過と建物名表示を操作できる | ネイティブメニューで階層透過と建物名の表示を切り替えられることを確認する | [ui.application-menu.e2e.ts](../../../tests/ST/L4/desktop/ui.application-menu.e2e.ts) |
 | テスト | ツール吹き出しの全対象即時表示・SVGホバー・フェード・フォーカス・スクロール | アイコンのホバー・フォーカス・スクロールによる吹き出しの表示と解除を確認する | [ui.application-menu.spec.ts](../../../tests/ST/L4/browser/ui.application-menu.spec.ts) |
-| テスト | 編集でカラーパレットを展開したまま図面を往復する（建具設定・光源プリセットも同じ検証） | 各図面で「追加する」がスクロール領域の直下に接することを確認する | [ui.palette.spec.ts](../../../tests/ST/L4/browser/ui.palette.spec.ts) |
+| テスト | 編集でカラーパレットを展開したまま図面を往復する | 建具設定・光源プリセットにも同じケースを適用し、各図面で「追加する」がスクロール領域の直下に接することを確認する | [ui.palette.spec.ts](../../../tests/ST/L4/browser/ui.palette.spec.ts) |
 | テスト | 編集のツール表示と有効状態をワールド・地域・間取りで切り替える | 未オープンから編集までのツールの表示と有効状態を確認する | [ui.palette.spec.ts](../../../tests/ST/L4/browser/ui.palette.spec.ts) |
 | テスト | 閲覧のツール表示と有効状態をワールド・地域・間取りで切り替える | 閲覧専用の各図面で利用できるツールと表示を確認する | [ui.palette.spec.ts](../../../tests/ST/L4/browser/ui.palette.spec.ts) |
 | テスト | 右ペインの項目名と値を3モードで縦に揃える | 見出しの区切り、値の字下げ、操作の縦並びを確認する | [ui.mode-navigation.spec.ts](../../../tests/ST/L4/browser/ui.mode-navigation.spec.ts) |

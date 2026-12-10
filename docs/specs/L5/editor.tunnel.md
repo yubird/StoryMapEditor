@@ -8,4 +8,12 @@
 
 行・列の追加や削除では、移動対象側の端点だけが移動し、名称は始点に追従する。内容を含めて削除する範囲に坑口が入るとトンネルも削除する。[行列編集](../../../src/features/tunnel/grid.ts)
 
-名称の初期位置は両端の中点。名称・補足は共通の表示設定で編集でき、Command／Ctrl＋ドラッグで調整した位置を始点相対で保持する。閲覧専用とPNGでも両端と名称を描く。[名称描画](../../../src/features/tunnel/render.ts)・[保存表現](../../../src/features/tunnel/persistence.ts)・[編集の操作試験](../../../tests/ST/L5/browser/editor.tunnel.spec.ts)・[製品版の保存試験](../../../tests/ST/L5/desktop/editor.tunnel.e2e.ts)
+名称の初期位置は両端の中点。名称・補足は共通の表示設定で編集でき、Command／Ctrl＋ドラッグで調整した位置を始点相対で保持する。閲覧専用とPNGでも両端と名称を描く。[名称描画](../../../src/features/tunnel/render.ts)・[保存表現](../../../src/features/tunnel/persistence.ts)
+
+## 関連実装・テスト
+
+| 種別 | 処理名 | 概要 | リンク |
+| --- | --- | --- | --- |
+| 実装 | `createEndpointTunnel` | 2端点の座標と向きを持つ坑口ペアを生成する | [endpoints.ts](../../../src/features/tunnel/endpoints.ts) |
+| テスト | 地域でトンネルを空白列の削除とUndo・Redoに追従する | 列の削除と履歴操作後の坑口の位置を確認する | [editor.tunnel.spec.ts](../../../tests/ST/L5/browser/editor.tunnel.spec.ts) |
+| テスト | 製品版でトンネルを保存し削除後も通常保存できる | 同じ保存先を読み返し、設置後に1件、削除後に0件であることを確認する | [editor.tunnel.e2e.ts](../../../tests/ST/L5/desktop/editor.tunnel.e2e.ts) |

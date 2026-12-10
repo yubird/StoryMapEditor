@@ -42,6 +42,7 @@
 
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
+| 実装 | `facilityCells` | 施設・駅の相対セルから占有セルを求め、モデルと配置判定で共有する | [facility-cells.ts](../../../src/features/placed-assets/facility-cells.ts) |
 | 実装 | MapDocument / Facility | 地域の描画と施設の編集データを定義する | [map.ts](../../../src/models/map.ts) |
 | 実装 | Floorplan | 間取りの各階と配置要素を定義する | [model.ts](../../../src/features/floorplan/model.ts) |
 | 実装 | `point / position` | 分割セル座標と基準セル・分割オフセットを相互変換する | [grid.ts](../../../src/utils/grid.ts) |
