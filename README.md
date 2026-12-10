@@ -1,6 +1,6 @@
 # StoryMapEditor
 
-![川沿いの城下町の絵図に、方眼で描いた学舎の間取りを重ねたイラスト](docs/images/storymapeditor-banner.webp)
+![広域の地形図、川沿いの町の地域図、赤枠で選んだ建物の間取りを左から並べたイラスト](docs/images/storymapeditor-banner.webp)
 
 StoryMapEditor は、物語の舞台を方眼の地図と間取りに描き、執筆中に参照できる macOS アプリです。
 
