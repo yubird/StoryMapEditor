@@ -2,7 +2,8 @@ import { pngPath } from '../../../helpers/evidence.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { loadPackageFloorplan } from '../../../../src/features/persistence/package-file.ts';
 import {test,expect,type Page} from '@playwright/test';
-import {encodeFixture,decodeFixture} from '../../../helpers/package-codec.ts';
+import { saved } from '../../../helpers/floorplan-editor.ts';
+import {encodeFixture} from '../../../helpers/package-codec.ts';
 import {readFile} from 'node:fs/promises';
 import {removeLayout} from '../../../../src/features/floorplan/connection-layout.ts';
 import {structureDocument} from '../../../helpers/structure.ts';
@@ -11,8 +12,6 @@ import type {MapDocument} from '../../../../src/models/map.ts';
 import { WorkPackage } from '../../../../src/features/persistence/work-package.ts';
 /** 検証用文書を読み込む。@param page 画面 @param doc 文書 @returns 完了 */
 async function open(page:Page,doc:MapDocument):Promise<void>{await page.goto('/');await page.locator('#file').setInputFiles({name:'structure.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(doc))});await enterRegionFromWorld(page);await selectFacility(page,doc.facilities[0],doc.division);await enterFloorplan(page);}
-/** 保存文書を取得する。@param page 画面 @returns 文書 */
-async function saved(page:Page):Promise<MapDocument>{const wait=page.waitForEvent('download');await page.getByRole('button',{name:'保存',exact:true}).click();const file=await wait;const doc=JSON.parse((await decodeFixture(await readFile((await file.path())!))).toString());delete doc.viewport;return doc;}
 /** 選択ツールを長押しして構造モードを選ぶ。@param page 画面 @returns 完了 */
 async function mode(page:Page):Promise<void>{await openModes(page);await page.getByRole('menuitem',{name:'構造を選択',exact:true}).click();}
 /** 選択モードのメニューを長押しで開く。@param page 画面 @returns 完了 */

@@ -1,14 +1,11 @@
+import { saved } from '../../../helpers/region-editor.ts';
 import { makeTestFixture as makeFixture } from '../../../helpers/package-codec.ts';
 import {test,expect,type Page} from '@playwright/test';
-import {encodeFixture,decodeFixture} from '../../../helpers/package-codec.ts';
-import {readFile} from 'node:fs/promises';
+import { encodeFixture } from '../../../helpers/package-codec.ts';
 import {createDocument,addFacility} from '../../../../src/features/map/document.ts';
 import {createFloorplan} from '../../../../src/features/floorplan/document.ts';
 import {point,rectangle} from '../../../../src/utils/grid.ts';
 import { canvasPoint,selectFacility,enterFloorplan,selectCanvasAt, enterRegionFromWorld } from '../../../helpers/canvas.ts';
-import type {MapDocument} from '../../../../src/models/map.ts';
-/** 保存文書を取得する。@param page 画面 @returns 文書 */
-async function saved(page:Page):Promise<MapDocument>{const wait=page.waitForEvent('download');await page.getByRole('button',{name:'保存',exact:true}).click();const file=await wait;return JSON.parse((await decodeFixture(await readFile((await file.path())!))).toString());}
 /** 分割座標でドラッグする。@param page 画面 @param a 始点 @param b 終点 @returns 完了 */
 async function drag(page:Page,a:number[],b:number[]):Promise<void>{const from=await canvasPoint(page,{x:a[0]/4,y:a[1]/4}),to=await canvasPoint(page,{x:b[0]/4,y:b[1]/4}),box=(await page.locator('#map-canvas').boundingBox())!;await page.mouse.move(box.x+from.x,box.y+from.y);await page.mouse.down();await page.mouse.move(box.x+to.x,box.y+to.y,{steps:5});await page.mouse.up();}
 /** 角に接する壁と塀の選択端だけ伸縮し、建具・確認・履歴を維持する。@param fixture 画面 @returns 完了 */

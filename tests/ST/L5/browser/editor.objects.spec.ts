@@ -1,3 +1,4 @@
+import { saved } from '../../../helpers/editor-workspace.ts';
 import { pngPath } from '../../../helpers/evidence.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { setSwitch } from '../../../helpers/switch.ts';
@@ -5,11 +6,9 @@ import { enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts
 import {canvasPoint} from '../../../helpers/canvas.ts';
 import {position} from '../../../../src/utils/grid.ts';
 import { VIEW_MARGIN } from '../../../../src/features/canvas/viewport.ts';
-import { parseMapModel } from '../../../../src/features/persistence/files.ts';
 import { applyPalette } from '../../../../src/features/palette/palette.ts';
 import { test, expect, type Page } from '@playwright/test';
-import { encodeFixture, decodeFixture } from '../../../helpers/package-codec.ts';
-import { readFile } from 'node:fs/promises';
+import { encodeFixture } from '../../../helpers/package-codec.ts';
 import { createDocument, addFacility } from '../../../../src/features/map/document.ts';
 import { createFloorplan } from '../../../../src/features/floorplan/document.ts';
 import { makeObject } from '../../../../src/features/placed-assets/objects.ts';
@@ -22,8 +21,6 @@ function documentWithPlan(): MapDocument { const doc = createDocument(); for (co
 async function open(page: Page, doc: MapDocument): Promise<void> { for (const item of doc.facilities[0].floorplan?.objects ?? []) { let id = doc.palettes.floorplan[0].id; for (const entry of doc.palettes.floorplan) if (entry.color === item.color) id = entry.id; applyPalette(doc, 'floorplan', item, id); } await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'objects.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page); await page.locator('#map-canvas').click({ position: { x: 110, y: 110 }, button: 'right' }); await enterFloorplan(page); }
 /** 基準セルをクリックする。@param page 画面 @param x 列 @param y 行 @returns 完了 */
 async function clickCell(page: Page, x: number, y: number): Promise<void> { await page.locator('#map-canvas').click({ position: { x: 32 + (x + .5) * 32, y: 32 + (y + .5) * 32 } }); }
-/** 文書を保存して読み取る。@param page 画面 @returns 文書 */
-async function saved(page: Page): Promise<MapDocument> { const wait = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const file = await wait; const doc = parseMapModel((await decodeFixture(await readFile((await file.path())!))).toString('utf8')); delete doc.viewport; return doc; }
 /** 設置物を入力して確定する。@param page 画面 @param name 名称 @param color 色 @returns 完了 */
 async function configure(page: Page, name: string, color: string): Promise<void> {
   const dialog = page.getByRole('dialog');

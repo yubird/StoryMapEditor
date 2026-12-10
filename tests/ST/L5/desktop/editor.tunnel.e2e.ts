@@ -3,12 +3,10 @@ import { enterRegionFromWorld, canvasPoint } from '../../../helpers/canvas.ts';
 import { createDocument } from '../../../../src/features/map/document.ts';
 import { encodeFixture } from '../../../helpers/package-codec.ts';
 import { test, expect, _electron } from '@playwright/test';
-import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
-import { packageMapDocument } from '../../../../src/features/persistence/package-file.ts';
+import { mkdtemp, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { WorkPackage } from '../../../../src/features/persistence/work-package.ts';
-import { approveOpen, invokeMenu, quitApp, workRegionStore, focusPage } from '../../../helpers/desktop-editor.ts';
+import { approveOpen, invokeMenu, quitApp, savedNativeDocument, focusPage } from '../../../helpers/desktop-editor.ts';
 
 /** パッケージ版でトンネルの保存と削除後の保存を確認する。@param なし @returns 完了 */
 async function nativeTunnel():Promise<void>{
@@ -22,14 +20,17 @@ async function nativeTunnel():Promise<void>{
     const page=await application.firstWindow();await expect(page.locator('#empty-map')).toBeVisible();await focusPage(application,page);await application.evaluate(approveOpen,path);await application.evaluate(invokeMenu,'open');await expect(page.locator('#status')).toContainText('読み込みました');await enterRegionFromWorld(page);
     await page.getByRole('button',{name:'トンネルを設置',exact:true}).click();
     for(const x of [12,44])await page.locator('#map-canvas').click({position:await canvasPoint(page,{x:(x+.5)/4,y:14.5/4})});
-    await expect(page.locator('#selection-info')).toHaveText('トンネル');await expect.poll(/** 保存メニューの同期を待つ。@param なし @returns 有効か */()=>application.evaluate(/** 保存メニューの状態を返す。@param electron Electron API @returns 有効か */({Menu})=>!!Menu.getApplicationMenu()?.getMenuItemById('save')?.enabled)).toBe(true);await application.evaluate(invokeMenu,'save');await expect(page.locator('#status')).toContainText('保存ファイルを書き出しました');
-    const savedTunnel=packageMapDocument(await workRegionStore(new Blob([await readFile(path)])));expect(savedTunnel.tunnels).toHaveLength(1);
+    await expect(page.locator('#selection-info')).toHaveText('トンネル');
+    const beforeDeletion = await savedNativeDocument(application, path);
+    expect(beforeDeletion.tunnels).toHaveLength(1);
+    await expect(page.locator('#status')).toContainText('保存ファイルを書き出しました');
     await page.screenshot({path:pngPath('tunnel-native.png')});
     await page.getByRole('button',{name:'トンネルを削除',exact:true}).click();
     await page.getByRole('button',{name:'トンネルを設置',exact:true}).click();for(const x of [12,44])await page.locator('#map-canvas').click({position:await canvasPoint(page,{x:(x+.5)/4,y:26.5/4})});
     await page.getByRole('button',{name:'選択',exact:true}).click();const portal=await canvasPoint(page,{x:44.5/4,y:26.5/4});await page.locator('#map-canvas').click({position:{x:portal.x,y:portal.y+7}});await expect(page.locator('#selection-info')).toHaveText('トンネル');await page.keyboard.press('Delete');
-    await application.evaluate(invokeMenu,'save');await expect(page.locator('#status')).toContainText('保存ファイルを書き出しました');
-    const work=await WorkPackage.open(new Blob([await readFile(path)])), files=await work.copyFiles();expect(JSON.parse(new TextDecoder().decode(files.get('manifest.json'))).fileInfo.format).toEqual({formatVersion:9,subsetVersion:2});
+    const afterDeletion = await savedNativeDocument(application, path);
+    expect(afterDeletion.tunnels === undefined ? [] : afterDeletion.tunnels).toEqual([]);
+    await expect(page.locator('#status')).toContainText('保存ファイルを書き出しました');
   }finally{await application.evaluate(quitApp);await application.close();}
 }
 

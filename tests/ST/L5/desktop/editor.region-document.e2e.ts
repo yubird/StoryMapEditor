@@ -192,11 +192,14 @@ async function nativeWorkflow(): Promise<void> {
     await expect.poll(readNativeRaster).toBeGreaterThan(0);
     /** パッケージ版のWorkerによる実画像生成数を取得する。@param なし @returns 完成数 */
     async function readNativeRaster(): Promise<number> { return page.evaluate(nativeRasterCount); }
+    await waitForNativeMenu(application, 'undo');
     await application.evaluate(invokeMenu, 'undo'); await expect(page.locator('#redo').getByRole('button')).toBeEnabled();
     await expect(page.locator('#map-tools')).toBeVisible(); await expect(page.locator('#undo').getByRole('button')).toBeEnabled();
+    await waitForNativeMenu(application, 'undo');
     await application.evaluate(invokeMenu, 'undo'); await expect(page.locator('.world-view')).toBeVisible();
     await expect(page.locator('[data-world-command=undo]').getByRole('button')).toBeDisabled();
     await expect(page.locator('[data-world-command=open-region]')).toBeHidden();
+    await waitForNativeMenu(application, 'redo');
     await application.evaluate(invokeMenu, 'redo'); await expect(page.locator('[data-world-command=undo]')).toBeEnabled();
     await page.locator('.world-header [data-world-command=redo]').click();
     await expect(page.locator('#map-tools')).toBeVisible(); await expect(page.locator('#undo').getByRole('button')).toBeEnabled();

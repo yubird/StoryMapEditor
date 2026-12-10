@@ -6,3 +6,11 @@ export function upsertById<T extends { id: string }>(entries: readonly T[], item
   else next[index] = item;
   return next;
 }
+
+/** 先頭の固定項目を保ち、ユーザー項目を隣の行へ移す。@param entries 変更する一覧 @param index 移動元 @param direction 行の移動方向 @returns 移動したか */
+export function movePresetRow<T>(entries: T[], index: number, direction: -1 | 1): boolean {
+  const next = index + direction;
+  if ((direction !== -1 && direction !== 1) || index < 1 || index >= entries.length || next < 1 || next >= entries.length) return false;
+  [entries[index], entries[next]] = [entries[next], entries[index]];
+  return true;
+}

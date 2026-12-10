@@ -1,12 +1,18 @@
 import { pngPath } from '../../../helpers/evidence.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { startMap, clickCell, confirm, saved, dragCells } from '../../../helpers/region-editor.ts';
+import { load } from '../../../helpers/editor-workspace.ts';
+import { createDocument } from '../../../../src/features/map/document.ts';
+import { point, rectangle } from '../../../../src/utils/grid.ts';
 
 /** 名称範囲の通常移動とCommandによる文字だけの移動・履歴を確認する。@param fixture 画面 @returns 完了 */
 async function nameRangeMove({ page }: { page: Page }): Promise<void> {
-  await startMap(page); await page.getByRole('button', { name: '名称範囲を置く', exact: true }).click(); await clickCell(page, 8, 8);
-  await page.getByRole('dialog').locator('input[name=name]').fill('名称範囲'); await confirm(page);
-  await dragCells(page, [11.5, 11.5], [15, 15]);
+  const region = createDocument(16, 16);
+  region.labels.push({
+    id: 'test-range', name: '名称範囲', writing: 'horizontal', fontSize: 20,
+    cells: rectangle({ x: 8, y: 8 }, { x: 15, y: 15 }), label: point(10, 10, region.division),
+  });
+  await load(page, region);
   const initial = await saved(page); await clickCell(page, 8, 8); await expect(page.locator('#selection-info')).toContainText('名称範囲');
   await page.screenshot({ path: pngPath('name-range-selected.png') });
   await dragCells(page, [8, 8], [12, 8]); const moved = await saved(page); expect(moved.labels[0].cells).toEqual(initial.labels[0].cells.map(shiftCell)); expect(moved.labels[0].label.X).toBe(initial.labels[0].label.X + 1);
@@ -41,7 +47,9 @@ test('名称範囲の初期配置は1基準セルをプレビューし名称の�
   await page.getByRole('dialog').getByLabel('名称', { exact: true }).fill('新しい範囲');
   await confirm(page);
   await expect(page.locator('#selection-info')).toContainText('名称範囲：新しい範囲');
-  const label = (await saved(page)).labels[0];
+  const labels = (await saved(page)).labels;
+  expect(labels).toHaveLength(1);
+  const label = labels[0];
   expect(label.cells).toHaveLength(16);
   expect(label.cells).toContain('12,12');
   expect(label.cells).toContain('15,15');

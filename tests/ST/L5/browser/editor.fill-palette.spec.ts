@@ -1,3 +1,4 @@
+import { downloadWork } from '../../../helpers/editor-workspace.ts';
 import { pngPath } from '../../../helpers/evidence.ts';
 import { setSwitch } from '../../../helpers/switch.ts';
 import { readPackageModel } from '../../../helpers/package.ts';
@@ -17,7 +18,7 @@ import { key, point, rectangle } from '../../../../src/utils/grid.ts';
 import type { MapDocument } from '../../../../src/models/map.ts';
 
 /** 保存された生のJSONから、別テストで検証する表示位置を除いて読む。@param page 画面 @returns JSON文書 */
-async function saved(page: Page): Promise<any> { const pending = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const doc = JSON.parse(projectJSON(await readPackageModel(new Blob([await readFile((await (await pending).path())!)])))); delete doc.viewport; return doc; }
+async function saved(page: Page): Promise<any> { const doc = JSON.parse(projectJSON(await readPackageModel(new Blob([await downloadWork(page)])))); delete doc.viewport; return doc; }
 /** 文書を読み込む。@param page 画面 @param doc 文書 @returns 完了 */
 async function load(page: Page, doc: MapDocument): Promise<void> { await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'test.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page); }
 /** 先頭を表示する。@param page 画面 @returns 完了 */

@@ -1,6 +1,6 @@
 import { focusRendered } from '../../utils/element.ts';
 import { presetSummary } from '../../components/inspector-details.ts';
-import { upsertById } from '../../utils/list.ts';
+import { movePresetRow, upsertById } from '../../utils/list.ts';
 import { WaInput } from '../../components/themed-input.ts';
 import { PanelActions } from '../../components/panel-actions.ts';
 import type { MountPanel } from '../../app/extension-panels.ts';
@@ -278,9 +278,8 @@ export class PaletteEditor {
   /** 標準色を固定し、入力値とIDを保ったまま隣の行と入れ替える。@param event 移動ボタン @returns なし */
   private move(event: MouseEvent): void {
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-palette-move]'); if (!button || button.disabled || this.readOnly || this.busy || this.scope !== this.activeScope) return;
-    const row = button.closest<HTMLElement>('.palette-row')!, list = row.parentElement!, rows = [...list.children], index = rows.indexOf(row), up = button.dataset.paletteMove === 'up', next = index + (up ? -1 : 1);
-    if (index < 1 || next < 1 || next >= rows.length) return;
-    this.entries.splice(next, 0, ...this.entries.splice(index, 1));
+    const row = button.closest<HTMLElement>('.palette-row')!, list = row.parentElement!, rows = [...list.children], index = rows.indexOf(row), up = button.dataset.paletteMove === 'up';
+    if (!movePresetRow(this.entries, index, up ? -1 : 1)) return;
     this.renderList();
     void focusRendered(this.dialog.querySelector<ReturnType<typeof themedButton>>(`[data-palette-id="${CSS.escape(row.dataset.paletteId!)}"] [data-palette-move]:not([disabled])`));
   }

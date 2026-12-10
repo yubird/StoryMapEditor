@@ -1,12 +1,11 @@
+import { saved } from '../../../helpers/editor-workspace.ts';
 import { pngPath } from '../../../helpers/evidence.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { setSwitch } from '../../../helpers/switch.ts';
-import { parseMapModel } from '../../../../src/features/persistence/files.ts';
 import { switchFloor, selectFacility, enterFloorplan, canvasPoint, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { CANVAS_METRICS } from '../../../../src/features/canvas/metrics.ts';
 import { test, expect, type Page } from '@playwright/test';
-import { encodeFixture, decodeFixture } from '../../../helpers/package-codec.ts';
-import { readFile } from 'node:fs/promises';
+import { encodeFixture } from '../../../helpers/package-codec.ts';
 import { createDocument, addFacility } from '../../../../src/features/map/document.ts';
 import { createFloorplan } from '../../../../src/features/floorplan/document.ts';
 import { selectStructure } from '../../../../src/features/floorplan/structure-selection.ts';
@@ -41,10 +40,6 @@ async function open(page: Page, doc: MapDocument): Promise<void> {
 async function clickCell(page: Page, x: number, y: number): Promise<void> { await page.locator('#map-canvas').click({ position: await canvasPoint(page,{x:x+.25,y:y+.25}) }); }
 /** 基準交点間をドラッグする。@param page 画面 @param a 始点 @param b 終点 @returns 完了 */
 async function drag(page: Page, a: [number, number], b: [number, number]): Promise<void> { const box = (await page.locator('#map-canvas').boundingBox())!; await page.mouse.move(box.x + 32 + a[0] * 32, box.y + 32 + a[1] * 32); await page.mouse.down(); await page.mouse.move(box.x + 32 + b[0] * 32, box.y + 32 + b[1] * 32, { steps: 6 }); await page.mouse.up(); }
-/** 文書を保存して読み取る。@param page 画面 @returns 文書 */
-async function saved(page: Page): Promise<MapDocument> {
-  const wait = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const file = await wait; const doc=parseMapModel((await decodeFixture(await readFile((await file.path())!))).toString('utf8'));delete doc.viewport;return doc;
-}
 /** 消しゴムの対象を指定する。@param page 画面 @param target 対象 @returns 完了 */
 async function erase(page: Page, target: string): Promise<void> { await page.getByRole('button', { name: '消しゴム', exact: true }).click(); for (const item of await page.locator('[data-erase-target]').all()) await setSwitch(item.getByRole('switch'), await item.getAttribute('data-erase-target') === target); }
 

@@ -1,21 +1,14 @@
+import { saved } from '../../../helpers/editor-workspace.ts';
 import { pngPath } from '../../../helpers/evidence.ts';
 import { selectFacility, enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
-import { parseMapModel } from '../../../../src/features/persistence/files.ts';
 import { test, expect, type Page } from '@playwright/test';
-import { encodeFixture, decodeFixture } from '../../../helpers/package-codec.ts';
-import { readFile } from 'node:fs/promises';
+import { encodeFixture } from '../../../helpers/package-codec.ts';
 import { createDocument, addFacility } from '../../../../src/features/map/document.ts';
 import { createFloorplan } from '../../../../src/features/floorplan/document.ts';
 import { VIEW_MARGIN } from '../../../../src/features/canvas/viewport.ts';
 import { CANVAS_METRICS } from '../../../../src/features/canvas/metrics.ts';
-import type { MapDocument } from '../../../../src/models/map.ts';
 import { startMap } from '../../../helpers/region-editor.ts';
 
-/** 保存文書を読む。@param page 画面 @returns 文書 */
-async function saved(page: Page): Promise<MapDocument> {
-  const pending = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click();
-  const doc = parseMapModel((await decodeFixture(await readFile((await (await pending).path())!))).toString()); delete doc.viewport; return doc;
-}
 /** パレットの長押しで描き方を選ぶ。@param page 画面 @param mode 描き方 @returns 完了 */
 async function mode(page: Page, mode: string): Promise<void> {
   const button = page.getByRole('button', { name: '森林・林', exact: true });

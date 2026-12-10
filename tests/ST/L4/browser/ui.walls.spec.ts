@@ -27,3 +27,44 @@ async function wallPixel(page: Page, x: number, y: number): Promise<number[]> { 
 function readWallPixel(element: Element, at: { x: number; y: number }): number[] { return Array.from((element as HTMLCanvasElement).getContext('2d')!.getImageData(at.x * window.devicePixelRatio, at.y * window.devicePixelRatio, 1, 1).data); }
 
 test('壁と塀の色を区別・黒輪郭・接続角補完・未接続端・厚み設定なし', wallAppearance);
+
+test('壁ツールの短押し・長押し・押下取消を区別する', /** 壁と選択の切替およびメニューの取消を確認する。@param fixture 画面 @returns 完了 */ async ({ page }) => {
+  const doc = createDocument(16, 16);
+  const facility = addFacility(doc, 2, 2);
+  facility.floorplan = createFloorplan(doc, facility, false);
+  await load(page, doc);
+  await openPlan(page);
+  const wall = page.locator('#plan-tools [data-plan-tool=wall]');
+  const select = page.locator('#plan-tools [data-plan-tool=select]');
+  const menu = page.getByRole('menu', { name: '壁の描き方' });
+  await page.clock.install();
+  await wall.click();
+  await page.clock.fastForward(500);
+  await expect(menu).toBeHidden();
+  await expect(wall).toHaveClass(/active/);
+  await select.click();
+
+  await wall.hover();
+  await page.mouse.down();
+  await select.hover();
+  await page.clock.fastForward(500);
+  await expect(menu).toBeHidden();
+  await page.mouse.up();
+
+  await wall.hover();
+  await page.mouse.down();
+  await wall.dispatchEvent('pointercancel');
+  await page.clock.fastForward(500);
+  await expect(menu).toBeHidden();
+  await page.mouse.up();
+  await select.click();
+
+  await wall.hover();
+  await page.mouse.down();
+  await page.clock.fastForward(500);
+  await page.mouse.up();
+  await expect(menu).toBeVisible();
+  await expect(select).toHaveClass(/active/);
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+});

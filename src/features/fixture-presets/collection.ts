@@ -1,3 +1,4 @@
+import { movePresetRow } from '../../utils/list.ts';
 import { presetDisplayName, validateConfiguration, validatePresetName, type FixtureKind, type Preset, type PresetCollection } from './model.ts';
 
 /** 種類に対応する一覧を返す。@param collection 作品のプリセット @param kind 戸または窓 @returns 該当一覧 */
@@ -25,7 +26,7 @@ export function deletePreset(collection: PresetCollection, kind: FixtureKind, id
 
 /** 固定初期値より後のプリセットを一つ隣へ移動する。@param collection 現在の一覧 @param kind 戸または窓 @param id 移動するID @param direction 移動方向 @returns 更新後の一覧 */
 export function movePreset(collection: PresetCollection, kind: FixtureKind, id: string, direction: -1 | 1): PresetCollection {
-  const result = structuredClone(collection), list = listFor(result, kind), index = list.findIndex(/** 対象IDを探す。@param item プリセット @returns 一致するか */ item => item.id === id), target = index + direction;
-  if (index < 1 || target < 1 || target >= list.length || ![-1, 1].includes(direction)) throw new Error('この位置には移動できません。');
-  [list[index], list[target]] = [list[target], list[index]]; return result;
+  const result = structuredClone(collection), list = listFor(result, kind), index = list.findIndex(/** 対象IDを探す。@param item プリセット @returns 一致するか */ item => item.id === id);
+  if (!movePresetRow(list, index, direction)) throw new Error('この位置には移動できません。');
+  return result;
 }

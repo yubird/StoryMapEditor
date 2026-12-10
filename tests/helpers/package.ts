@@ -9,6 +9,23 @@ import { makeObject, objectCells } from '../../src/features/placed-assets/object
 import { applyPalette } from '../../src/features/palette/palette.ts';
 import type { MapDocument } from '../../src/models/map.ts';
 
+/** 画面操作用に名前付き地域を1件用意する。@param なし @returns 各テストで編集できる独立した地域 */
+export function namedRegionFixture(): MapDocument {
+  const region = createDocument(16, 16);
+  region.name = '試験地域';
+  return region;
+}
+
+/** 地域・間取りを行き来する試験に使う作品を用意する。@param なし @returns 名前付き地域と間取りを持つ施設 */
+export function singleFloorplanFixture() {
+  const region = namedRegionFixture();
+  const facility = addFacility(region, 2, 2);
+  facility.name = '試験施設';
+  facility.floorplan = createFloorplan(region, facility, false);
+  facility.floorplanId = facility.floorplan.id;
+  return { region, facility };
+}
+
 /** 二つの施設・間取り・家具を持つ有効な文書を作る。@param なし @returns パッケージ試験用文書 */
 export function packageFixture(): MapDocument {
   const doc = createDocument(16, 16); doc.name = 'パッケージ試験';

@@ -1,20 +1,16 @@
+import { saved } from '../../../helpers/editor-workspace.ts';
 import { pngPath } from '../../../helpers/evidence.ts';
 import { enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { selectCanvasAt } from '../../../helpers/canvas.ts';
-import { parseMapModel } from '../../../../src/features/persistence/files.ts';
 import { test, expect, type Page } from '@playwright/test';
-import { encodeFixture, decodeFixture } from '../../../helpers/package-codec.ts';
+import { encodeFixture } from '../../../helpers/package-codec.ts';
 import { readFile } from 'node:fs/promises';
 import { createDocument, addFacility } from '../../../../src/features/map/document.ts';
 import { createFloorplan } from '../../../../src/features/floorplan/document.ts';
 import { rectangle, point } from '../../../../src/utils/grid.ts';
 import type { MapDocument, NameRange } from '../../../../src/models/map.ts';
 
-/** 保存データを読む。@param page 画面 @returns 文書 */
-async function saved(page: Page): Promise<MapDocument> {
-  const pending = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click();
-  return parseMapModel((await decodeFixture(await readFile((await (await pending).path())!))).toString());
-}
+
 /** 範囲の内側の画素を読む。@param page 画面 @returns RGB */
 async function pixel(page: Page): Promise<number[]> { return page.locator('#map-canvas').evaluate(readPixel); }
 /** 描画済み画素を読み取る。@param canvas 画面キャンバス @returns RGB */
@@ -48,17 +44,17 @@ async function workflow(page: Page, mode: 'map' | 'plan'): Promise<void> {
   await display.getByRole('button', { name: '赤', exact: true }).click();
   await display.getByRole('button', { name: '確定', exact: true }).click();
   await page.getByRole('button', { name: '選択', exact: true }).click(); const translucent = await pixel(page); expect(translucent[0]).toBe(255); expect(translucent[1]).toBeLessThan(original[1]); expect(translucent[1]).toBeGreaterThan(100);
-  let result = await saved(page); expect(labels(result)[0]).toMatchObject({ showRange: true, fillColor: '#ff0000', translucent: true }); expect(result.objectColors).toEqual([]);
+  let result = await saved(page, true); expect(labels(result)[0]).toMatchObject({ showRange: true, fillColor: '#ff0000', translucent: true }); expect(result.objectColors).toEqual([]);
   await selectCanvasAt(page, { x: 4, y: 5 }); await page.getByRole('button', { name: '表示を設定', exact: true }).click(); await page.getByRole('switch', { name: '半透明', exact: true }).press('Space'); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
   await page.getByRole('button', { name: '選択', exact: true }).click(); expect(await pixel(page)).toEqual([255, 0, 0]);
   await page.locator('#undo').click(); expect(await pixel(page)).toEqual(translucent); await page.locator('#redo').click(); expect(await pixel(page)).toEqual([255, 0, 0]);
   await selectCanvasAt(page, { x: 4, y: 5 }); await page.getByRole('button', { name: '表示を設定', exact: true }).click(); await page.getByRole('switch', { name: '名称範囲を常に表示', exact: true }).press('Space'); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
   await page.getByRole('button', { name: '選択', exact: true }).click(); expect(await pixel(page)).toEqual(original); await page.locator('#undo').click(); expect(await pixel(page)).toEqual([255, 0, 0]);
-  result = await saved(page); await page.screenshot({ path: pngPath(`range-appearance-${mode}.png`) });
+  result = await saved(page, true); await page.screenshot({ path: pngPath(`range-appearance-${mode}.png`) });
   const pending = page.waitForEvent('download'); await page.getByRole('button', { name: 'PNG出力', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
   const png = await readFile((await (await pending).path())!); expect(png.subarray(1, 4).toString()).toBe('PNG'); expect(await page.evaluate(pngPixel, png.toString('base64'))).toEqual([255, 0, 0]);
-  await page.reload(); await page.locator('#file').setInputFiles({ name: 'roundtrip.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(result)) }); await enterRegionFromWorld(page); expect(await saved(page)).toEqual(result);
+  await page.reload(); await page.locator('#file').setInputFiles({ name: 'roundtrip.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(result)) }); await enterRegionFromWorld(page); expect(await saved(page, true)).toEqual(result);
   /** モードに対応する名称を返す。@param current 文書 @returns 名称一覧 */
   function labels(current: MapDocument): NameRange[] { return mode === 'map' ? current.labels : current.facilities[0].floorplan!.labels!; }
 }

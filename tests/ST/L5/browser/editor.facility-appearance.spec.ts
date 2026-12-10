@@ -1,17 +1,11 @@
+import { saved } from '../../../helpers/region-editor.ts';
 import { pngPath } from '../../../helpers/evidence.ts';
 import { selectFacility, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { test, expect, type Page } from '@playwright/test';
-import { encodeFixture, decodeFixture } from '../../../helpers/package-codec.ts';
-import { readFile } from 'node:fs/promises';
+import { encodeFixture } from '../../../helpers/package-codec.ts';
 import { createDocument, addFacility } from '../../../../src/features/map/document.ts';
 import { paletteJSON } from '../../../../src/features/palette/palette.ts';
-import type { MapDocument } from '../../../../src/models/map.ts';
 
-/** 保存内容を読み出す。@param page 画面 @returns 保存文書 */
-async function saved(page: Page): Promise<MapDocument> {
-  const pending = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click();
-  return JSON.parse((await decodeFixture(await readFile((await (await pending).path())!))).toString());
-}
 /** 旧施設の登場状態とパレット色が独立し、保存と履歴で維持されることを確認する。@param fixture 画面 @returns 完了 */
 async function appearance({ page }: { page: Page }): Promise<void> {
   const doc = createDocument(), legacy = addFacility(doc, 2, 2), colored = addFacility(doc, 4, 2);

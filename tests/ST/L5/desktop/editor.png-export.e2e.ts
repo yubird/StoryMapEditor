@@ -1,8 +1,10 @@
+import { namedRegionFixture } from '../../../helpers/package.ts';
+import { encodeFixture } from '../../../helpers/package-codec.ts';
 import { test, expect, _electron } from '@playwright/test';
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { quitApp, OKAYAMA_FIXTURE } from '../../../helpers/desktop-editor.ts';
+import { quitApp } from '../../../helpers/desktop-editor.ts';
 import { enterRegionFromWorld } from '../../../helpers/canvas.ts';
 
 /** 保存先を取り消してから選び、実行時の二重ダイアログを検出する。@param electron Electron @param path 検証用PNG @returns なし */
@@ -10,13 +12,13 @@ function mockPicker({dialog}:typeof import('electron'),path:string):void {
   let picks = 0;
   dialog.showSaveDialog = /** 保存先を順に返す。@param args ダイアログ設定 @returns 選択結果 */ async (...args:unknown[]) => {
     const options = args.at(-1) as Electron.SaveDialogOptions;
-    if (!/^\d{4}-\d{2}-\d{2}_.+_岡山城下\.png$/.test(options.defaultPath ?? '')) throw new Error(`初期名が不正です：${options.defaultPath}`);
+    if (!/^\d{4}-\d{2}-\d{2}_.+_試験地域\.png$/.test(options.defaultPath ?? '')) throw new Error(`初期名が不正です：${options.defaultPath}`);
     if (options.filters?.[0].extensions[0] !== 'png' || ++picks > 2) throw new Error('予期しない保存ダイアログです。');
     return {canceled:picks===1,filePath:picks===1?'':path};
   };
 }
 
-/** 製品版の保存先選択と固定作品のPNG出力を確認する。@param なし @returns 完了 */
+/** 製品版の保存先選択と名前付き地域のPNG出力を確認する。@param なし @returns 完了 */
 async function exportPNG():Promise<void> {
   const env: Record<string,string> = {};
   for (const [key,value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
@@ -26,7 +28,7 @@ async function exportPNG():Promise<void> {
   const app = await _electron.launch({executablePath:'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor',env});
   try {
     const page = await app.firstWindow();
-    await page.locator('#file').setInputFiles(OKAYAMA_FIXTURE);
+    await page.locator('#file').setInputFiles({ name: 'png.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(namedRegionFixture())) });
     await page.locator('.world-header').getByRole('button',{name:'PNG出力',exact:true}).click();
     const worldDialog = page.getByRole('dialog',{name:'PNG出力'});
     const summary = worldDialog.getByRole('switch',{name:'描画範囲の概要を含める'});

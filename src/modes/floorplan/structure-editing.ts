@@ -1,10 +1,9 @@
 import { ceilingHeight, MIN_CEILING_CM, MAX_CEILING_CM } from '../../features/fixture-presets/model.ts';
 import { buildingNameHit } from '../../features/floorplan/building-render.ts';
 import { reconcileBuildingHeights, buildingLabelCenter, buildingAt, confirmedBuildingSelection, validateBuildingOverlap, detectBuilding, connectsBuilding, updateBuilding, type PlanBuilding } from '../../features/floorplan/buildings.ts';
-import { StructureTools } from '../../features/floorplan/structure-tools.ts';
+import { type FloorplanToolMenu } from '../../features/floorplan/tool-menu.ts';
 import { selectStructure, type StructureSelection } from '../../features/floorplan/structure-selection.ts';
 import { deleteBuildingLevel, placeStructure } from '../../features/floorplan/structure-edit.ts';
-import { PillarTools } from '../../features/floorplan/pillar-tools.ts';
 import { pillarAt } from '../../features/floorplan/pillars.ts';
 import { DEFAULT_FONT_SIZE } from '../../features/labels/defaults.ts';
 import { editSnapshot } from '../../features/history/edit-snapshot.ts';
@@ -27,8 +26,8 @@ interface StructureHost {
   readonly activeId: string | null;
   activeLevel: Floorplan['level'];
   selection: FloorplanEditor['selection'];
-  readonly pillarTools: PillarTools | undefined;
-  readonly structureTools: StructureTools | undefined;
+  readonly pillarTools: FloorplanToolMenu | undefined;
+  readonly structureTools: FloorplanToolMenu | undefined;
   button(parent: HTMLElement, action: string, name: string): void;
   facility(): Facility | undefined;
   plan(): Floorplan | undefined;

@@ -1,3 +1,4 @@
+import { integer, object, text, readPoint, readCells } from './map-values.ts';
 import { parseTunnels } from '../tunnel/persistence.ts';
 import { parseTrackLines, validateTrackLines } from '../track/persistence.ts';
 import { readMapViewport } from './viewport.ts';
@@ -8,40 +9,11 @@ import { readWriting } from '../labels/writing.ts';
 import { MAP_CELL_METERS, MAP_MIN_SIZE, MAP_MAX_SIZE } from '../map/limits.ts';
 import { parsePlacedAsset } from '../placed-assets/persistence.ts';
 import { parseFloorplan } from '../floorplan/persistence.ts';
-import { PAINTS, type CellKey, type Edge, type GridPoint, type MapDocument, type NameRange } from '../../models/map.ts';
-import { cell } from '../../utils/grid.ts';
+import { PAINTS, type Edge, type MapDocument, type NameRange } from '../../models/map.ts';
 import { supportsStairs } from '../brush/stairs.ts';
 import { refreshDirectionWarnings } from '../directions/markers.ts';
 import { stationOccupancyError } from '../brush/tracks.ts';
 
-/** 値を整数範囲で検証する。@param value 値 @param min 下限 @param max 上限 @returns 整数 */
-function integer(value: unknown, min: number, max: number): number {
-  if (typeof value !== 'number' || !Number.isInteger(value) || value < min || value > max) throw new Error('保存データの数値が不正です。'); return value;
-}
-/** データがオブジェクトか検証する。@param value 値 @returns オブジェクト */
-function object(value: unknown): Record<string, unknown> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('保存データの形式が不正です。'); return value as Record<string, unknown>;
-}
-/** 安全な文字列を読む。@param value 値 @returns 文字列 */
-function text(value: unknown): string { if (typeof value !== 'string' || value.length > 300) throw new Error('保存データの名前が不正です。'); return value; }
-/** 表示位置のセル内オフセットを検証する。@param value 値 @param n 分割数 @returns オフセット */
-function displayOffset(value: unknown, n: number): number {
-  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value >= n) throw new Error('ラベル位置が不正です。'); return value;
-}
-/** 座標型を検証する。@param value 値 @param doc 文書 @param display 表示点の小数を許すか @returns 正規化点 */
-function readPoint(value: unknown, doc: MapDocument, display = false): GridPoint {
-  const p = object(value); return { X: integer(p.X, 0, doc.cols - 1), Y: integer(p.Y, 0, doc.rows - 1), SX: display ? displayOffset(p.SX, doc.division) : integer(p.SX, 0, doc.division - 1), SY: display ? displayOffset(p.SY, doc.division) : integer(p.SY, 0, doc.division - 1) };
-}
-/** 範囲セルを検証する。@param value 集合 @param doc 文書 @param relative 相対を許すか @returns 検証済み集合 */
-function readCells(value: unknown, doc: MapDocument, relative = false): CellKey[] {
-  if (!Array.isArray(value) || value.length === 0 || value.length > doc.cols * doc.rows * doc.division ** 2) throw new Error('保存データの範囲が不正です。');
-  const result = new Set<CellKey>();
-  for (const item of value) {
-    if (typeof item !== 'string' || !/^-?\d+,-?\d+$/.test(item)) throw new Error('保存データのセルが不正です。');
-    const p = cell(item as CellKey); integer(p.x, relative ? -doc.cols * doc.division : 0, doc.cols * doc.division - 1); integer(p.y, relative ? -doc.rows * doc.division : 0, doc.rows * doc.division - 1); result.add(item as CellKey);
-  }
-  return [...result];
-}
 /** パッケージから復元した編集用モデルを検証する。@param source JSON文字列 @param paletteMaximum 標準色を含む上限 @returns 検証済み地図 */
 export function parseMapModel(source: string, paletteMaximum: 20 | 40 = 20): MapDocument {
   return parseMapModelValue(JSON.parse(source), paletteMaximum);

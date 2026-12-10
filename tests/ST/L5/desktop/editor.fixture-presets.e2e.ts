@@ -1,3 +1,4 @@
+import { expectShutterLayout } from '../../../helpers/floorplan-editor.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { test, expect, _electron, type ElectronApplication, type Page } from '@playwright/test';
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
@@ -39,15 +40,6 @@ function quitWithoutSaving({ app, BrowserWindow }: typeof import('electron')): v
   function allowUnload(event: Electron.Event): void { event.preventDefault(); }
   for (const window of BrowserWindow.getAllWindows()) { window.webContents.removeAllListeners('will-prevent-unload'); window.webContents.on('will-prevent-unload', allowUnload); }
   app.quit();
-}
-/** 実アプリで雨戸のチェック欄が文字の左隣に並ぶことを確認する。@param page 画面 @returns なし */
-async function expectShutterLayout(page: Page): Promise<void> {
-  const control = page.getByRole('dialog', { name: '建具を設定' }).locator('wa-switch');
-  const track = (await control.locator('[part=control]').boundingBox())!;
-  const label = (await control.locator('[part=label]').boundingBox())!;
-  expect(label.x - track.x - track.width).toBeGreaterThanOrEqual(0);
-  expect(label.x - track.x - track.width).toBeLessThanOrEqual(16);
-  expect(Math.abs(track.y + track.height / 2 - label.y - label.height / 2)).toBeLessThanOrEqual(3);
 }
 
 /** パッケージ版で作品と建具設定を開き、地域へ遷移する。@param なし @returns 完了 */

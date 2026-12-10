@@ -11,7 +11,7 @@
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
 | 実装 | `WorkHistory` | 作品内の位置、履歴分岐、件数と容量を管理する | [work-history.ts](../../../src/features/history/work-history.ts) |
-| テスト | 固定セーブの大きな地域編集は16 MiB付近で古い履歴から整理する | 容量上限付近の履歴整理と差分の復元を確認する | [model.work-history.test.ts](../../../tests/UT/L3/model.work-history.test.ts) |
+| テスト | 大きな地域の塗り差分は16 MiB付近で古い履歴から整理する | 容量上限付近の履歴整理と差分の復元を確認する | [model.work-history.test.ts](../../../tests/UT/L3/model.work-history.test.ts) |
 | テスト | 容量を超える大きな編集は最新の一件を残す | 最新の一件だけで容量上限を超えても履歴に残ることを確認する | [model.work-history.test.ts](../../../tests/UT/L3/model.work-history.test.ts) |
 | テスト | 履歴の上限を超えても残っている最古の時点を識別する | 件数上限を超えた場合に最古の復元可能な位置を識別することを確認する | [model.work-history.test.ts](../../../tests/UT/L3/model.work-history.test.ts) |
 | テスト | UndoとRedoの双方から参照される保存元を保持し分岐で解放する | 履歴から参照中の保存元を保持し、分岐後に不要な保存元を解放することを確認する | [model.work-history.test.ts](../../../tests/UT/L3/model.work-history.test.ts) |

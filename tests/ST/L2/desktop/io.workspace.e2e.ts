@@ -1,3 +1,5 @@
+import { namedRegionFixture } from '../../../helpers/package.ts';
+import { encodeFixture } from '../../../helpers/package-codec.ts';
 import { test, expect, _electron } from '@playwright/test';
 import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -44,8 +46,9 @@ test('製品版の作業領域をIPCで読み書きし、終了時に整理す�
 
 test('作業領域の初期化に失敗した地域は入場できず、作品を開き直すと再試行できる', /** 元作品を保護して起動済みアプリ内で再試行する。@param なし @returns 完了 */ async () => {
   const directory = await mkdtemp(join(tmpdir(), 'storymap-workspace-retry-'));
-  const path = 'tests/fixtures/okayama.smepkg';
-  const before = await readFile(path);
+  const path = join(directory, 'workspace.smepkg');
+  const before = await encodeFixture(JSON.stringify(namedRegionFixture()));
+  await writeFile(path, before);
   const root = join(directory, 'jp.yubird.storymapeditor-workspace');
   await writeFile(root, '作業ディレクトリ作成を妨げるファイル');
   const env = { ...process.env, TMPDIR: directory };
@@ -56,7 +59,7 @@ test('作業領域の初期化に失敗した地域は入場できず、作品�
       const page = await application.firstWindow();
       const canvas = page.getByLabel('ワールド表示キャンバス');
       const openRegion = page.getByRole('button', { name: '地域を編集', exact: true });
-      /** 固定セーブの地域点を選ぶ。@param なし @returns 完了 */
+      /** 試験作品の地域点を選ぶ。@param なし @returns 完了 */
       async function selectRegion(): Promise<void> {
         await canvas.click({ position: { x: 72, y: 72 } });
       }

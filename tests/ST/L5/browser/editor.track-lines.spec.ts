@@ -1,18 +1,20 @@
+import { saved as saveDocument } from '../../../helpers/region-editor.ts';
 import { pngPath } from '../../../helpers/evidence.ts';
 import { setSwitch } from '../../../helpers/switch.ts';
 import { VIEW_MARGIN } from '../../../../src/features/canvas/viewport.ts';
 import { test, expect, type Page } from '@playwright/test';
-import { readFile } from 'node:fs/promises';
 import { createDocument, addFacility } from '../../../../src/features/map/document.ts';
 import { createFloorplan } from '../../../../src/features/floorplan/document.ts';
-import { encodeFixture, decodeFixture } from '../../../helpers/package-codec.ts';
+import { encodeFixture } from '../../../helpers/package-codec.ts';
 import { canvasPoint, enterFloorplan, selectFacility, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import type { MapDocument } from '../../../../src/models/map.ts';
 
 /** セル中央をクリックする。@param page 画面 @param x 分割列 @param y 分割行 @param shift 選択するか @returns 完了 */
 async function click(page: Page, x: number, y: number, shift = false): Promise<void> { const p = await canvasPoint(page, { x: (x + .5) / 4, y: (y + .5) / 4 }); await page.locator('#map-canvas').click({ position: p, modifiers: shift ? ['Shift'] : [] }); }
 /** 保存結果を編集モデルへ戻す。@param page 画面 @returns 文書 */
-async function saved(page: Page): Promise<MapDocument> { return test.step('線路データを保存して取得', /** 保存結果を待つ。@param なし @returns 文書 */ async () => { const waiting = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const download = await waiting; return JSON.parse((await decodeFixture(await readFile((await download.path())!))).toString()); }); }
+async function saved(page: Page): Promise<MapDocument> {
+  return test.step('線路データを保存して取得', /** 保存結果を待つ。@param なし @returns 文書 */ () => saveDocument(page));
+}
 /** 地域・間取りで共通の連続描画・分岐・伸縮・削除・再読込を確認する。@param page 画面 @param mode 編集モード @returns 完了 */
 async function workflow(page: Page, mode: 'map' | 'plan'): Promise<void> {
   const doc = createDocument(32, 32), facility = addFacility(doc, 1, 1); facility.floorplan = createFloorplan(doc, facility, false);

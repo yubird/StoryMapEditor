@@ -16,13 +16,12 @@ import { shiftComments } from '../../features/comments/grid.ts';
 import { buildingNameHit } from '../../features/floorplan/building-render.ts';
 import { buildingLabelCenter, disconnectedSelection, confirmedBuildingSelection, updateBuilding, detectBuilding, connectsBuilding, type PlanBuilding } from '../../features/floorplan/buildings.ts';
 import { validateLocalConstruction, type ConstructionChange } from '../../features/floorplan/local-validation.ts';
-import { StructureTools } from '../../features/floorplan/structure-tools.ts';
+import { FloorplanToolMenu } from '../../features/floorplan/tool-menu.ts';
 import { selectStructure, type StructureSelection } from '../../features/floorplan/structure-selection.ts';
 import { placeStructure, deleteStructure } from '../../features/floorplan/structure-edit.ts';
 import { centeredConnectionOrigin } from '../../features/floorplan/connection-placement.ts';
 import { layoutLevelCells, layoutVector, syncWallLadders } from '../../features/floorplan/connection-layout.ts';
 import { resizeWallFixtures } from '../../features/floorplan/wall-resize.ts';
-import { PillarTools } from '../../features/floorplan/pillar-tools.ts';
 import { pillarAt, pillarBounds, pillarPlacementError, pillarOverlapsFixtures, rectangularPillar, type PlanPillar } from '../../features/floorplan/pillars.ts';
 import { snapObject } from '../../features/placed-assets/object-snap.ts';
 import { CANVAS_METRICS, canvasToGrid, gridPixels, wallMetrics, pixelsToGrid, entranceMetrics, handleHit } from '../../features/canvas/metrics.ts';
@@ -116,8 +115,8 @@ export class FloorplanEditor {
   connectionTravel: 'up' | 'down' = 'down';
   nameCells = new Set<CellKey>();
   connectionPreview: LevelConnection | null = null;
-  private pillarTools?: PillarTools;
-  private structureTools?: StructureTools;
+  private pillarTools?: FloorplanToolMenu;
+  private structureTools?: FloorplanToolMenu;
   showBuildingNames = false;
   private connectionAnchor: Cell = { x: 0, y: 0 };
   private stairWidth: number = 1;
@@ -211,7 +210,10 @@ export class FloorplanEditor {
   /** 建物確認を取り消す。@param なし @returns なし */
   cancelBuildingReview(): void { this.structure.cancelBuildingReview(); }
   /** アイコン作成後に長押し素材メニューを接続する。@param なし @returns なし */
-  setupTools(): void { this.pillarTools = new PillarTools();this.structureTools=new StructureTools();  }
+  setupTools(): void {
+    this.pillarTools = new FloorplanToolMenu('wall', '壁の描き方', [['wall', '壁（線）'], ['pillar', '柱（矩形）']]);
+    this.structureTools = new FloorplanToolMenu('select', '選択モード', [['select', '選択'], ['structure', '構造を選択']]);
+  }
   /** 1階または地下を置き換える。@param next 編集後の階 @returns なし */
   private replacePlan(next: Floorplan): void { const root = structuredClone(this.facility()!.floorplan!); this.setFloor(root, next); validateLevels(root); this.facility()!.floorplan = root; }
   /** 階の内容をルートへ置換する。@param root 1階 @param next 編集した階 @returns なし */

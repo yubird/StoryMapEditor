@@ -1,9 +1,9 @@
 import { selectChoice } from './dropdown.ts';
 import { setSwitch } from './switch.ts';
 import { canvasPoint, enterRegionFromWorld } from './canvas.ts';
-import { decodeFixture, encodeFixture } from './package-codec.ts';
+import { encodeFixture } from './package-codec.ts';
 import { expect, type Page } from '@playwright/test';
-import { readFile } from 'node:fs/promises';
+import { savedModelJson } from './editor-workspace.ts';
 import { VIEW_MARGIN } from '../../src/features/canvas/viewport.ts';
 import { createDocument } from '../../src/features/map/document.ts';
 import type { MapDocument } from '../../src/models/map.ts';
@@ -37,7 +37,9 @@ export async function drag(page: Page, a: [number, number], b: [number, number])
 
 /** プロジェクト全体を保存して読む。@param page 画面 @returns 保存文書 */
 export async function saved(page: Page): Promise<MapDocument> {
-  const waiting = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const download = await waiting; const doc = JSON.parse((await decodeFixture(await readFile((await download.path())!))).toString('utf8')) as MapDocument; delete doc.viewport; return doc;
+  const doc = JSON.parse(await savedModelJson(page)) as MapDocument;
+  delete doc.viewport;
+  return doc;
 }
 
 /** 開口部のプリセットを用意し、選択した建具へ適用する。@param page 画面 @param kind 戸または窓 @returns 完了 */
@@ -71,4 +73,14 @@ export async function begin(page: Page): Promise<void> {
 export async function setRoom(page: Page, x: number, y: number, name: string): Promise<void> {
   await page.locator('#plan-tools').getByRole('button', { name: '部屋を設定', exact: true }).click(); await clickCell(page, x, y); await page.getByRole('button', { name: '部屋として登録', exact: true }).click();
   await page.getByRole('dialog').locator('input[name=name]').fill(name); await confirm(page);
+}
+
+/** 雨戸のチェック欄がラベルの左隣にあり、同じ行に並ぶことを確認する。@param page 画面 @returns なし */
+export async function expectShutterLayout(page: Page): Promise<void> {
+  const control = page.getByRole('dialog', { name: '建具を設定' }).locator('wa-switch');
+  const track = (await control.locator('[part=control]').boundingBox())!;
+  const label = (await control.locator('[part=label]').boundingBox())!;
+  expect(label.x - track.x - track.width).toBeGreaterThanOrEqual(0);
+  expect(label.x - track.x - track.width).toBeLessThanOrEqual(16);
+  expect(Math.abs(track.y + track.height / 2 - label.y - label.height / 2)).toBeLessThanOrEqual(3);
 }

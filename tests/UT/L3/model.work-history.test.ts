@@ -1,7 +1,5 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { readFile } from 'node:fs/promises';
-import { WorkPackage } from '../../../src/features/persistence/work-package.ts';
 import { restore } from '../../../src/features/history/history.ts';
 import { WorkHistory } from '../../../src/features/history/work-history.ts';
 
@@ -78,14 +76,13 @@ test('UndoとRedoの双方から参照される保存元を保持し分岐で解
   assert.deepEqual(history.unreferenced(new Set(['region-a', 'plan-a'])), new Set(['region-a', 'plan-a']));
 });
 
-test('固定セーブの大きな地域編集は16 MiB付近で古い履歴から整理する', /** 実地域の塗り差分で容量境界と復元を確認する。@param なし @returns 完了 */ async () => {
-  const bytes = await readFile('tests/fixtures/okayama.smepkg');
-  const work = await WorkPackage.open(new Blob([bytes]));
-  const region = (await work.loadRegion(work.regions[0].id)).document;
-  const painted = { paint: region.paint };
+test('大きな地域の塗り差分は16 MiB付近で古い履歴から整理する', /** 塗り差分の容量境界と復元を確認する。@param なし @returns なし */ () => {
+  const paint: Record<string, string> = {};
+  for (let y = 0; y < 400; y++) for (let x = 0; x < 500; x++) paint[`${x},${y}`] = 'forest';
+  const painted = { paint };
   const empty = { paint: {} };
   const history = new WorkHistory(true);
-  const location = { kind: 'region', regionId: work.regions[0].id } as const;
+  const location = { kind: 'region', regionId: 'paint-region' } as const;
 
   history.record(location, painted, empty);
   const first = history.peek('undo')!;

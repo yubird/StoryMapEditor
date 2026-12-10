@@ -1,6 +1,6 @@
 import { focusRendered } from '../../utils/element.ts';
 import { presetSummary } from '../../components/inspector-details.ts';
-import { upsertById } from '../../utils/list.ts';
+import { movePresetRow, upsertById } from '../../utils/list.ts';
 import type { MountPanel } from '../../app/extension-panels.ts';
 import { PanelActions } from '../../components/panel-actions.ts';
 import { labelButton, pressButton, themedButton } from '../../components/themed-button.ts';
@@ -75,9 +75,9 @@ export async function openLightPresets(presets: Preset[], readOnly: boolean, sav
     render();
   }
   /** 行の順序を変更して選択を維持する。@param i 元の行 @param delta 移動量 @returns なし */
-  function move(i: number, delta: number) {
+  function move(i: number, delta: -1 | 1) {
     const selected = draft[index];
-    draft.splice(i + delta, 0, ...draft.splice(i, 1));
+    if (!movePresetRow(draft, i, delta)) return;
     index = draft.indexOf(selected);
     render();
   }

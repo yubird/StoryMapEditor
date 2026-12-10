@@ -1,3 +1,4 @@
+import { expectShutterLayout } from '../../../helpers/floorplan-editor.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -134,15 +135,6 @@ async function choosePreset(page: Page, name: string): Promise<void> {
   await dialog.getByRole('button', { name: 'プリセットを適用', exact: true }).click();
 }
 
-/** 雨戸のチェック欄がラベルの左隣にあり、同じ行に並ぶことを確認する。@param page 画面 @returns なし */
-async function expectShutterLayout(page: Page): Promise<void> {
-  const control = page.getByRole('dialog', { name: '建具を設定' }).locator('wa-switch');
-  const track = (await control.locator('[part=control]').boundingBox())!;
-  const label = (await control.locator('[part=label]').boundingBox())!;
-  expect(label.x - track.x - track.width).toBeGreaterThanOrEqual(0);
-  expect(label.x - track.x - track.width).toBeLessThanOrEqual(16);
-  expect(Math.abs(track.y + track.height / 2 - label.y - label.height / 2)).toBeLessThanOrEqual(3);
-}
 
 /** v9.0間取りに戸を配置して保存し、初期設定を復元する。@param context テスト環境 @returns なし */
 async function placeFixture({ page }: { page: Page }): Promise<void> {

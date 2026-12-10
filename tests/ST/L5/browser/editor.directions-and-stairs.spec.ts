@@ -1,10 +1,10 @@
+import { saved } from '../../../helpers/region-editor.ts';
 import { pngPath } from '../../../helpers/evidence.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { setSwitch } from '../../../helpers/switch.ts';
 import { enterRegionFromWorld } from "../../../helpers/canvas.ts";
 import { test, expect, type Page } from '@playwright/test';
-import { encodeFixture, decodeFixture } from '../../../helpers/package-codec.ts';
-import { readFile } from 'node:fs/promises';
+import { encodeFixture } from '../../../helpers/package-codec.ts';
 import { addFacility, createDocument } from '../../../../src/features/map/document.ts';
 import { createFloorplan } from '../../../../src/features/floorplan/document.ts';
 import { key, rectangle } from '../../../../src/utils/grid.ts';
@@ -14,11 +14,6 @@ import type { MapDocument } from '../../../../src/models/map.ts';
 async function load(page: Page, doc: MapDocument): Promise<void> {
   await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'phase8.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) });
   await enterRegionFromWorld(page);
-}
-/** 保存ファイルから実際の編集結果を読む。@param page 画面 @returns 文書 */
-async function saved(page: Page): Promise<MapDocument> {
-  const pending = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click();
-  return JSON.parse((await decodeFixture(await readFile((await (await pending).path())!))).toString('utf8')) as MapDocument;
 }
 /** 消しゴムの対象を選ぶ。@param page 画面 @param targets 対象 @returns 完了 */
 async function eraser(page: Page, targets: string[]): Promise<void> {
