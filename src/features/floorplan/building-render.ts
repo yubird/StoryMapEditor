@@ -5,6 +5,7 @@ import { bounds, cell, position } from '../../utils/grid.ts';
 import { floorNumber } from './floors.ts';
 import { outline } from '../canvas/render.ts';
 import { fitLabelLine, labelLength } from '../labels/fit.ts';
+import { drawOutlinedText } from '../labels/writing.ts';
 import { scaledPixels } from '../canvas/metrics.ts';
 
 /** 表示階の幅で名称と補足を整形し、それぞれの文字矩形を求める。@param ctx 計測先 @param building 登録建物 @param available 使用可能幅（画素） @param size 名称の文字高 @returns 名称中心からの縦位置と各行の表示寸法 */
@@ -27,7 +28,7 @@ export function drawBuildingLabel(ctx:CanvasRenderingContext2D,building:Pick<Pla
   for (const line of buildingLabelLines(ctx, building, labelLength(area, step), size)) {
     if (!line.text) continue;
     ctx.font = line.font;
-    ctx.strokeText(line.text, x, y + line.dy); ctx.fillText(line.text, x, y + line.dy);
+    drawOutlinedText(ctx, line.text, x, y + line.dy);
   }
 }
 /** 登録済み範囲と名称を現在階に重ねる。@param ctx 描画先 @param root 1階 @param plan 表示階 @param scale 1m画素 @param ox 横原点 @param oy 縦原点 @returns なし */

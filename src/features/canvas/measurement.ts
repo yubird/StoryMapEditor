@@ -1,4 +1,5 @@
 import type { Cell } from '../../models/map.ts';
+import { drawOutlinedText } from '../labels/writing.ts';
 
 type Measurement = { start: Cell; end: Cell };
 type MeasurementStyle = { color: string; outline: string; viewport?: { width: number; height: number } };
@@ -30,6 +31,6 @@ export function drawMeasurementOverlay(ctx: CanvasRenderingContext2D, measuremen
     labelY = Math.max(50, Math.min(style.viewport.height - 4, labelY));
   }
   ctx.lineWidth = 4; ctx.strokeStyle = style.outline;
-  ctx.strokeText(label, labelX, labelY); ctx.fillText(label, labelX, labelY);
+  drawOutlinedText(ctx, label, labelX, labelY);
   ctx.restore();
 }

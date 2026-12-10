@@ -15,14 +15,22 @@ export function readWriting(value: unknown): { writing?: Writing } {
 export function subtitlePosition(center: Cell, size: number, writing?: Writing): Cell {
   return writing === 'vertical' ? { x: center.x - size, y: center.y } : { x: center.x, y: center.y + size };
 }
+/** 文字の角を丸く縁取って本文を重ねる。@param ctx 描画先 @param text 表示する文字列 @param x 描画位置の横座標 @param y 描画位置の縦座標 @returns なし */
+export function drawOutlinedText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number): void {
+  const previousJoin = ctx.lineJoin;
+  ctx.lineJoin = 'round';
+  ctx.strokeText(text, x, y);
+  ctx.lineJoin = previousJoin;
+  ctx.fillText(text, x, y);
+}
 /** 中央を基準に名称を描く。縦書きの長音・括弧類を回転する。@param ctx 描画先 @param name 表示名 @param x 中心横 @param y 中心縦 @param size 文字高 @param writing 方向 @returns なし */
 export function drawNameText(ctx: CanvasRenderingContext2D, name: string, x: number, y: number, size: number, writing?: Writing): void {
-  if (writing !== 'vertical') { ctx.strokeText(name, x, y); ctx.fillText(name, x, y); return; }
+  if (writing !== 'vertical') { drawOutlinedText(ctx, name, x, y); return; }
   const chars = Array.from(name);
   for (let i = 0; i < chars.length; i++) {
     const char = chars[i]; ctx.save(); ctx.translate(x, y + (i - (chars.length - 1) / 2) * size);
     if ('ー―…（）()［］[]「」『』【】〈〉《》'.includes(char)) ctx.rotate(Math.PI / 2);
     if ('、。'.includes(char)) ctx.translate(size * .3, -size * .3);
-    ctx.strokeText(char, 0, 0); ctx.fillText(char, 0, 0); ctx.restore();
+    drawOutlinedText(ctx, char, 0, 0); ctx.restore();
   }
 }
