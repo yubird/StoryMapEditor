@@ -7,7 +7,7 @@ import type { Diagram } from './places.ts';
 
 /** 登録建物の参照と範囲の確認状態を返す。@param building 登録建物 @returns 所属の照会にも使う識別情報 */
 export function buildingRef(building:PlanBuilding) {
-  return {id:building.id,name:building.name,needsReview:building.needsReview};
+  return {id:building.id,name:building.name,needsReview:building.needsReview,...(building.ceilingHeightCm === undefined ? {} : {ceilingHeightCm:building.ceilingHeightCm})};
 }
 /** 部屋の名称と識別情報を読む。@param room 登録部屋 @returns 部屋への参照 */
 function roomRef(room:PlanRoom) {return {id:room.id,name:room.name,subtitle:room.subtitle};}

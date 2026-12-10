@@ -4,7 +4,7 @@ import type { TrackSurface, TrackSegment, TrackConnection } from './model.ts';
 import { cleanTrackConnections, hitTrack, snapTrackEndpoint, trackEndpoint, trackPath, trackSegmentError } from './geometry.ts';
 import { drawTrackLines } from './render.ts';
 
-/** 地域と間取りが共有する軌道の操作状態。文書の変更確定はホストへ返す。 */
+/** 地域と間取りが共有する線路の操作状態。文書の変更確定はホストへ返す。 */
 export class TrackEditor {
   selected: string | null = null;
   private start: { point: GridPoint; connection?: TrackConnection } | null = null;
@@ -18,21 +18,21 @@ export class TrackEditor {
   reset(): void { this.cancel(); this.selected = null; }
   /** 仮線や伸縮を中断する。@param なし @returns なし */
   cancel(): void { this.start = null; this.preview = null; this.resize = null; this.pending = []; }
-  /** 軌道の仮線・連続描画・伸縮が進行中なら中断する。@param なし @returns 中断した場合true */
+  /** 線路の仮線・連続描画・伸縮が進行中なら中断する。@param なし @returns 中断した場合true */
   cancelPending(): boolean { if (!this.start && !this.resize) return false; this.cancel(); return true; }
   /** 作成中のクリック済み区間を含む検証・描画用の編集面を返す。@param surface 確定済みの編集面 @returns 作成中の区間を含む編集面 */
   private draftSurface(surface: TrackSurface): TrackSurface { return { ...surface, trackLines: [...surface.trackLines ?? [], ...this.pending] }; }
   /** クリック済みの区間をEnterで一括確定するために検証する。ポインタ追従中の仮線は含めない。@param surface 確定済みの編集面 @returns 作成中か、確定候補とエラー */
   confirm(surface: TrackSurface): { handled: boolean; candidates?: TrackSegment[]; issue?: string } {
     if (!this.start || this.resize) return { handled: false };
-    if (!this.pending.length) return { handled: true, issue: '軌道の終点がありません。' };
+    if (!this.pending.length) return { handled: true, issue: '線路の終点がありません。' };
     const draft = this.draftSurface(surface);
     for (const candidate of this.pending) { const issue = trackSegmentError(draft, candidate); if (issue) return { handled: true, issue }; }
     return { handled: true, candidates: structuredClone(this.pending) };
   }
-  /** 現在選択中の軌道を取得する。@param surface 編集面 @returns 選択中の軌道 */
-  selection(surface: TrackSurface): TrackSegment | undefined { return surface.trackLines?.find(/** 選択IDと照合する。@param line 軌道 @returns 選択中か */ line => line.id === this.selected); }
-  /** 端点アンカー・軌道線を選択するか、作成中の通過点をクリックで追加する。@param surface 編集面 @param at ポインタ位置 @param tolerance 許容距離 @param drawing 軌道描画ツールか @param selecting 選択を優先するか @returns 操作を処理したかとエラー */
+  /** 現在選択中の線路を取得する。@param surface 編集面 @returns 選択中の線路 */
+  selection(surface: TrackSurface): TrackSegment | undefined { return surface.trackLines?.find(/** 選択IDと照合する。@param line 線路 @returns 選択中か */ line => line.id === this.selected); }
+  /** 端点アンカー・線路線を選択するか、作成中の通過点をクリックで追加する。@param surface 編集面 @param at ポインタ位置 @param tolerance 許容距離 @param drawing 線路描画ツールか @param selecting 選択を優先するか @returns 操作を処理したかとエラー */
   down(surface: TrackSurface, at: Cell, tolerance: number, drawing: boolean, selecting: boolean): { handled: boolean; issue?: string } {
     const selected = this.selection(surface);
     if (selected && !this.start) for (const end of ['start', 'end'] as const) { const p = trackEndpoint(surface, selected, end); if (Math.hypot(at.x - p.x, at.y - p.y) <= tolerance) { this.resize = { end, original: structuredClone(selected) }; this.preview = structuredClone(selected); return { handled: true }; } }
@@ -64,21 +64,21 @@ export class TrackEditor {
     const candidate = this.preview, issue = trackSegmentError(surface, candidate); this.resize = null; this.preview = null;
     return issue ? { handled: true, issue } : { handled: true, candidate };
   }
-  /** 始点と指定終点から候補を作る。@param endpoint 終点 @returns 未確定の軌道 */
+  /** 始点と指定終点から候補を作る。@param endpoint 終点 @returns 未確定の線路 */
   private candidate(endpoint: { point: GridPoint; connection?: TrackConnection }): TrackSegment {
     return { id: 'track-preview', start: this.start!.point, end: endpoint.point, ...(this.start!.connection ? { startConnection: this.start!.connection } : {}), ...(endpoint.connection ? { endConnection: endpoint.connection } : {}) };
   }
   /** 候補を新規登録または更新する。@param surface 編集面 @param candidate 確定する線 @returns なし */
   apply(surface: TrackSurface, candidate: TrackSegment): void {
     surface.trackLines ??= [];
-    const index = surface.trackLines.findIndex(/** 既存の編集対象を探す。@param line 軌道 @returns 対象か */ line => line.id === candidate.id);
+    const index = surface.trackLines.findIndex(/** 既存の編集対象を探す。@param line 線路 @returns 対象か */ line => line.id === candidate.id);
     if (index >= 0) surface.trackLines[index] = candidate;
     else { const id = candidate.id === 'track-preview' ? crypto.randomUUID() : candidate.id; surface.trackLines.push({ ...candidate, id }); }
     cleanTrackConnections(surface);
   }
   /** 選択中の線を削除する。@param surface 編集面 @returns 削除した場合true */
   remove(surface: TrackSurface): boolean {
-    const index = surface.trackLines?.findIndex(/** 選択IDを照合する。@param line 軌道 @returns 対象か */ line => line.id === this.selected) ?? -1;
+    const index = surface.trackLines?.findIndex(/** 選択IDを照合する。@param line 線路 @returns 対象か */ line => line.id === this.selected) ?? -1;
     if (index < 0) return false; surface.trackLines!.splice(index, 1); cleanTrackConnections(surface); this.reset(); return true;
   }
   /** 仮線と端点アンカーを画面へ描く。@param ctx 描画先 @param surface 編集面 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @returns なし */
@@ -88,7 +88,7 @@ export class TrackEditor {
     if (this.preview || this.pending.length) {
       const draft = this.draftSurface(surface), preview = this.preview;
       ctx.save(); ctx.globalAlpha = .75; const issue = preview ? trackSegmentError(draft, preview) : undefined; if (issue) ctx.globalAlpha = .4;
-      drawTrackLines(ctx, { ...draft, trackLines: [...(draft.trackLines ?? []).filter(/** 伸縮中の元線を除く。@param line 軌道 @returns 元線以外か */ line => line.id !== preview?.id), ...(preview ? [preview] : [])] }, scale, ox, oy);
+      drawTrackLines(ctx, { ...draft, trackLines: [...(draft.trackLines ?? []).filter(/** 伸縮中の元線を除く。@param line 線路 @returns 元線以外か */ line => line.id !== preview?.id), ...(preview ? [preview] : [])] }, scale, ox, oy);
       if (issue && preview) { const p = trackEndpoint(draft, preview, 'end'); ctx.strokeStyle = '#ce4040'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(ox + p.x * step, oy + p.y * step, 5, 0, Math.PI * 2); ctx.stroke(); }
       ctx.restore();
     }

@@ -1,3 +1,4 @@
+import { singleFloorplanFixture } from '../../../helpers/package.ts';
 import { selectFacility, enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { encodeFixture } from '../../../helpers/package-codec.ts';
@@ -200,8 +201,8 @@ async function expectStackedInspector(page: Page, selector: string, title: strin
     await page.setViewportSize({ width, height: 900 });
     await expect(pane.locator('.inspector-details dd').nth(4)).not.toBeEmpty();
     const fields = pane.locator('.inspector-details > div:not([hidden])');
-    const positions = await fields.evaluateAll(
-      /** 再描画を挟まず全項目の位置を読む。@param items 表示項目 @returns 項目名と値の位置 */ items => items.map(
+    const positions = await pane.evaluate(
+      /** 再描画で項目が差し替わる前に取得と測定を一緒に行う。@param panel ペイン @returns 項目名と値の位置 */ panel => Array.from(panel.querySelectorAll('.inspector-details > div:not([hidden])'),
         /** 1項目の位置を読む。@param item 表示項目 @returns 項目名と値の位置 */ item => ({
           label: item.querySelector('dt')!.getBoundingClientRect().toJSON(),
           value: item.querySelector('dd')!.getBoundingClientRect().toJSON()
@@ -237,3 +238,27 @@ async function expectStackedInspector(page: Page, selector: string, title: strin
 }
 
 test('右ペインの項目名と値を3モードで縦に揃える', stackedInspector);
+
+test('各図面で待機中のツールをEscapeで解除し、キー入力を図面に戻す', /** ツール表示と次のEnterの入力先を確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
+  const { region, facility } = singleFloorplanFixture();
+  await page.goto('/');
+  await page.locator('#file').setInputFiles({ name: 'tools.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(region)) });
+  for (const mode of ['world', 'region', 'floorplan']) {
+    if (mode === 'region') await enterRegionFromWorld(page);
+    if (mode === 'floorplan') { await selectFacility(page, facility); await enterFloorplan(page); }
+    const palette = page.locator(mode === 'world' ? '.world-tools' : mode === 'region' ? '#map-tools' : '#plan-tools');
+    const canvas = mode === 'world' ? page.getByLabel('ワールド表示キャンバス') : page.locator('#map-canvas');
+    for (const name of ['名称範囲を置く', '水域', '計測']) {
+      const tool = palette.getByRole('button', { name, exact: true });
+      await tool.click(); await expect(tool).toHaveAttribute('aria-pressed', 'true');
+      await page.keyboard.press('Escape');
+      await expect(canvas).toBeFocused();
+      await expect(canvas).toHaveCSS('outline-style', 'none');
+      await expect(page.getByRole('tooltip')).toBeHidden();
+      await page.keyboard.press('Enter');
+      await expect(palette.locator('.active')).toHaveCount(1);
+      await expect(palette.getByRole('button', { name: '選択', exact: true })).toHaveAttribute('aria-pressed', 'true');
+      await expect(tool).toHaveAttribute('aria-pressed', 'false');
+    }
+  }
+});

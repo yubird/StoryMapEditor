@@ -1,12 +1,11 @@
+import { saved } from '../../../helpers/floorplan-editor.ts';
+import { pngPath } from '../../../helpers/evidence.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { test, expect, type Page } from '@playwright/test';
-import { encodeFixture, decodeFixture } from '../../../helpers/package-codec.ts';
-import { readFile } from 'node:fs/promises';
+import { encodeFixture } from '../../../helpers/package-codec.ts';
 import { roomGroupDocument } from '../../../helpers/room-group.ts';
 import { canvasPoint, selectFacility, enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import type { MapDocument } from '../../../../src/models/map.ts';
-/** 保存して文書を取得する。@param page 画面 @returns 文書 */
-async function saved(page:Page):Promise<MapDocument>{const wait=page.waitForEvent('download');await page.getByRole('button',{name:'保存',exact:true}).click();const file=await wait;const doc=JSON.parse((await decodeFixture(await readFile((await file.path())!))).toString());delete doc.viewport;return doc;}
 /** 分割座標をクリックする。@param page 画面 @param x 列 @param y 行 @param shift 追加選択 @returns 完了 */
 async function click(page:Page,x:number,y:number,shift=false):Promise<void>{await page.locator('#map-canvas').click({position:await canvasPoint(page,{x:x/4,y:y/4}),modifiers:shift?['Shift']:[]});}
 /** 分割座標をドラッグする。@param page 画面 @param a 始点 @param b 終点 @returns 完了 */
@@ -20,7 +19,7 @@ async function mirrorWorkflow({page}:{page:Page}):Promise<void>{
  await expect(page.locator('#selection-actions').getByRole('combobox', { includeHidden: true })).toHaveCount(0);await expect(page.locator('#selection-actions').getByRole('switch',{name:'鏡面',exact:true})).toHaveCount(0);
  await page.getByRole('button',{name:'コピーと移動',exact:true}).click();await page.getByRole('dialog').getByRole('switch',{name:'鏡面',exact:true}).press('Space');await page.getByRole('dialog').getByRole('button',{name:'キャンセル',exact:true}).click();await expect(page.getByRole('button',{name:'基準線を選択',exact:true})).toHaveCount(0);expect((await saved(page)).facilities[0].floorplan).toEqual(original.facilities[0].floorplan);
  await page.getByRole('button',{name:'コピーと移動',exact:true}).click();await selectChoice(page.getByRole('dialog').getByRole('combobox', { includeHidden: true,name:'操作',exact:true}), 'コピー');await page.getByRole('dialog').getByRole('switch',{name:'鏡面',exact:true}).press('Space');await page.getByRole('button',{name:'操作を開始',exact:true}).click();await click(page,20,12,true);await expect(page.locator('#selection-info')).toContainText('1部屋');await click(page,20,12,true);await expect(page.locator('#selection-info')).toContainText('2部屋');await expect(page.locator('#room-axis-message')).toBeVisible();await expect(page.locator('#map-canvas')).toHaveCSS('cursor','default');await click(page,28,24.3);await expect(page.getByRole('button',{name:'この位置で配置'})).toHaveCount(0);await drag(page,[28,24],[28,32]);await expect(page.locator('#room-axis-message')).toBeHidden();await page.locator('#map-canvas').click({position:await canvasPoint(page,{x:8,y:6}),button:'right'});await expect(page.locator('#context')).toBeHidden();await expect(page.locator('#room-axis-message')).toBeVisible();await expect(page.getByRole('button',{name:'この位置で配置'})).toHaveCount(0);await drag(page,[32,24],[32,32]);await expect(page.getByRole('button',{name:'この位置で配置'})).toBeVisible();
- await page.screenshot({path:'test-results/room-group-mirror-preview.png'});
+ await page.screenshot({path:pngPath('room-group-mirror-preview.png')});
  await drag(page,[52,12],[56,20]);await expect(page.getByRole('dialog')).toBeVisible();await expect(page.getByRole('dialog').getByRole('combobox', { includeHidden: true })).toHaveCount(0);await page.getByRole('dialog').getByRole('button',{name:'キャンセル',exact:true}).click();expect((await saved(page)).facilities[0].floorplan).toEqual(original.facilities[0].floorplan);
  // 保存で未確定の鏡面候補を終了したため、コピー操作と基準線を作り直す。
  await page.getByRole('button',{name:'選択',exact:true}).click();await click(page,12,12);await click(page,20,12,true);await expect(page.locator('#selection-info')).toContainText('2部屋');await page.getByRole('button',{name:'コピーと移動',exact:true}).click();await selectChoice(page.getByRole('dialog').getByRole('combobox', { includeHidden: true,name:'操作',exact:true}), 'コピー');await page.getByRole('dialog').getByRole('switch',{name:'鏡面',exact:true}).press('Space');await page.getByRole('button',{name:'操作を開始',exact:true}).click();await drag(page,[32,24],[32,32]);

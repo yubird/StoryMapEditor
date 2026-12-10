@@ -1,3 +1,4 @@
+import { pngPath } from '../../../helpers/evidence.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { VIEW_MARGIN } from '../../../../src/features/canvas/viewport.ts';
@@ -52,7 +53,7 @@ async function nativeCompositeRoom():Promise<void>{
     await replayNativeHistory(application,page,'undo');expect(position((await saved()).facilities[0].floorplan!.rooms[0].label!,4)).toEqual(textAnchor);
     await replayNativeHistory(application,page,'redo');room=(await saved()).facilities[0].floorplan!.rooms[0];expect(room.label).toBeDefined();
     const adjusted=position(room.label!,4);await page.locator('#map-canvas').click({position:{x:32+adjusted.x*8,y:32+adjusted.y*8}});
-    await page.screenshot({path:'test-results/native-composite-room.png'});
+    await page.screenshot({path:pngPath('native-composite-room.png')});
     await page.locator('#selection-actions').getByRole('button',{name:'部屋を設定',exact:true}).click();await click(6,6,true);
     await page.getByRole('button',{name:'部屋の範囲選択を取消',exact:true}).click();expect((await saved()).facilities[0].floorplan!.rooms[0].cells).toHaveLength(144);
     await page.locator('#selection-actions').getByRole('button',{name:'部屋を設定',exact:true}).click();await click(6,6,true);await page.getByRole('button',{name:'部屋の構成を確定',exact:true}).click();

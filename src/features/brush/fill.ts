@@ -27,7 +27,7 @@ export function fillBoundary(tool: string, view: { paint: Partial<Record<CellKey
   function matches(at: CellKey): boolean { if (cells) return cells.has(at); if (tool.startsWith('floor-')) return view.floors?.[at] === tool.slice(6); if (tool === 'track' || tool === 'track-double') return view.tracks[at]?.kind === (tool === 'track' ? 'single' : 'double'); return view.paint[at] === tool; }
   return matches;
 }
-/** 空白の塗りつぶしで既存の地形・軌道・施設・名称範囲を境界として扱う。@param view 地形と軌道 @param occupied 施設や名称範囲などの占有セル @returns 境界判定 */
+/** 空白の塗りつぶしで既存の地形・線路・施設・名称範囲を境界として扱う。@param view 地形と線路 @param occupied 施設や名称範囲などの占有セル @returns 境界判定 */
 export function blankFillBoundary(view: Partial<TrackSurface> & { paint: Partial<Record<CellKey, Paint>>; tracks: Partial<Record<CellKey, Track>> }, occupied: ReadonlySet<CellKey>): (at: CellKey) => boolean {
   /** 既存の内容があるか調べる。@param at セル @returns 塗り広げないセルか */
   function blocked(at: CellKey): boolean { return view.paint[at] !== undefined || view.tracks[at] !== undefined || !!view.trackLines?.length && hasTrackCell({ ...view, cols: view.cols ?? 0, rows: view.rows ?? 0, division: view.division ?? 4 }, at) || occupied.has(at); }

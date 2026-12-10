@@ -1,19 +1,16 @@
+import { saved } from '../../../helpers/editor-workspace.ts';
 import { enterFloorplan, selectFacility, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { test, expect, type Page } from '@playwright/test';
-import { encodeFixture, decodeFixture } from '../../../helpers/package-codec.ts';
-import { readFile } from 'node:fs/promises';
+import { encodeFixture } from '../../../helpers/package-codec.ts';
 import { createDocument, addFacility } from '../../../../src/features/map/document.ts';
 import { createFloorplan } from '../../../../src/features/floorplan/document.ts';
 import { landscape } from '../../../../src/features/floorplan/environment.ts';
 import { makeObject } from '../../../../src/features/placed-assets/objects.ts';
 import { applyPalette } from '../../../../src/features/palette/palette.ts';
-import { parseMapModel } from '../../../../src/features/persistence/files.ts';
 import { VIEW_MARGIN } from '../../../../src/features/canvas/viewport.ts';
 import { point, position, rectangle } from '../../../../src/utils/grid.ts';
-import type { MapDocument, NameRange } from '../../../../src/models/map.ts';
+import type { NameRange } from '../../../../src/models/map.ts';
 
-/** 保存結果を読む。@param page 画面 @returns 文書 */
-async function saved(page: Page): Promise<MapDocument> { const pending = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const doc = parseMapModel((await decodeFixture(await readFile((await (await pending).path())!))).toString()); delete doc.viewport; return doc; }
 /** Shiftを使わず1分割セルずつ移動でき、Undoできることを確認する。@param fixture 画面 @returns 完了 */
 async function moving({ page }: { page: Page }): Promise<void> {
   for (const mode of ['map-facility', 'map-station', 'map-label', 'plan-furniture', 'plan-landscape', 'plan-station', 'plan-label']) {

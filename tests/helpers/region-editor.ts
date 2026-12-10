@@ -1,8 +1,8 @@
 import { setSwitch } from './switch.ts';
 import { enterRegionFromWorld } from './canvas.ts';
-import { decodeFixture, encodeFixture } from './package-codec.ts';
+import { encodeFixture } from './package-codec.ts';
 import { type Page } from '@playwright/test';
-import { readFile } from 'node:fs/promises';
+import { savedModelJson } from './editor-workspace.ts';
 import { createDocument } from '../../src/features/map/document.ts';
 import type { MapDocument } from '../../src/models/map.ts';
 
@@ -25,8 +25,7 @@ export async function confirm(page: Page): Promise<void> { await page.getByRole(
 
 /** 現在の保存ファイルを取り出す。@param page 画面 @returns 文書 */
 export async function saved(page: Page): Promise<MapDocument> {
-  const waiting = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const download = await waiting;
-  return JSON.parse((await decodeFixture(await readFile((await download.path())!))).toString('utf8')) as MapDocument;
+  return JSON.parse(await savedModelJson(page)) as MapDocument;
 }
 
 /** キャンバス内の二点をドラッグする。@param page 画面 @param a 始点セル @param b 終点セル @param modifier 修飾キー @returns 操作完了 */

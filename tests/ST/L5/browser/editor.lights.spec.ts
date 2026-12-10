@@ -15,8 +15,8 @@ async function addPresets(page: Page, ...surfaces: string[]) {
     await panel.getByRole('button',{name:'追加する'}).click();
     await panel.getByRole('textbox',{name:'プリセット名'}).fill(surface+'灯');
     await selectChoice(panel.getByLabel('設置面',{exact:true}),surface);
+    await panel.getByRole('button',{name:'確定',exact:true}).click();
   }
-  await panel.getByRole('button',{name:'確定',exact:true}).click();
   await rail.click();
 }
 
@@ -217,16 +217,42 @@ test('光源プリセットが20件でも行の高さを保ち末尾までスク
   const list = panel.locator('.fixture-preset-list'), rows = list.locator('.fixture-preset-name');
   const add = panel.getByRole('button', { name: '追加する', exact: true });
   const standardHeight = (await rows.first().boundingBox())!.height;
-  for (let i = 1; i < 20; i++) await add.click();
+  for (let i = 1; i < 20; i++) { await add.click(); await panel.getByRole('button', { name: '確定', exact: true }).click(); }
   await expect(rows).toHaveCount(20);
   await expect(add).toBeDisabled();
   const heights = await rows.evaluateAll(/** 各行の表示高さを取得する。@param elements 全行 @returns CSSピクセル単位の高さ */ elements =>
     elements.map(/** 行の高さを測る。@param element 行 @returns 高さ */ element => element.getBoundingClientRect().height));
   expect(Math.min(...heights)).toBeGreaterThanOrEqual(standardHeight - 1);
+  const bounds = (await list.boundingBox())!, eighth = (await rows.nth(7).boundingBox())!, ninth = (await rows.nth(8).boundingBox())!;
+  expect(eighth.y + eighth.height).toBeLessThanOrEqual(bounds.y + bounds.height);
+  expect(ninth.y).toBeGreaterThanOrEqual(bounds.y + bounds.height - 1);
   const before = await add.boundingBox();
   await rows.last().scrollIntoViewIfNeeded();
   expect(await list.evaluate(/** 一覧内のスクロール量を取得する。@param element 一覧 @returns 縦方向の移動量 */ element => element.scrollTop)).toBeGreaterThan(0);
   expect(await add.boundingBox()).toEqual(before);
   await rows.last().click();
-  await expect(panel.getByRole('textbox', { name: 'プリセット名' })).toHaveValue('新しい光源');
+  await expect(panel.locator('.preset-summary dd').first()).toHaveText('新しい光源');
+  await expect(panel.getByRole('textbox')).toHaveCount(0);
+});
+
+test('光源プリセットは標準の位置を保ち追加分を並べ替え・削除できる', /** 一覧順と保存後の状態を確認する。@param context ブラウザー @returns 完了 */ async ({page}) => {
+  await startMap(page);
+  await addPresets(page,'天井','壁・塀');
+  const rail = page.locator('[data-panel=light-presets]'), panel = page.locator('#extension-panel');
+  await rail.click();
+  await panel.getByRole('button',{name:'壁・塀灯を上へ'}).click();
+  const names = panel.locator('.fixture-preset-name');
+  await expect(names).toHaveText(['標準的な光源','壁・塀灯','天井灯']);
+  await expect(panel.getByRole('button',{name:'壁・塀灯を上へ'})).toBeDisabled();
+  await panel.getByRole('button',{name:'壁・塀灯', exact:true}).click();
+  await panel.getByRole('button',{name:'編集', exact:true}).click();
+  await panel.getByRole('textbox',{name:'プリセット名'}).fill('変更した壁灯');
+  await panel.getByRole('button',{name:'確定', exact:true}).click();
+  await expect(panel.locator('.preset-summary dd')).toContainText(['変更した壁灯', '壁・塀']);
+  await panel.getByRole('button',{name:'キャンセル'}).click();
+  await expect(names).toHaveText(['標準的な光源','天井灯','変更した壁灯']);
+  await panel.getByRole('button',{name:'天井灯を削除'}).click();
+  await panel.getByRole('button',{name:'確定',exact:true}).click();
+  await rail.click(); await rail.click();
+  await expect(names).toHaveText(['標準的な光源','変更した壁灯']);
 });

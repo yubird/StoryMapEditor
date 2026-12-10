@@ -1,9 +1,10 @@
+import { saved } from '../../../helpers/region-editor.ts';
+import { pngPath } from '../../../helpers/evidence.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { setSwitch } from '../../../helpers/switch.ts';
 import { enterRegionFromWorld } from "../../../helpers/canvas.ts";
 import { test, expect, type Page } from '@playwright/test';
-import { encodeFixture, decodeFixture } from '../../../helpers/package-codec.ts';
-import { readFile } from 'node:fs/promises';
+import { encodeFixture } from '../../../helpers/package-codec.ts';
 import { addFacility, createDocument } from '../../../../src/features/map/document.ts';
 import { createFloorplan } from '../../../../src/features/floorplan/document.ts';
 import { key, rectangle } from '../../../../src/utils/grid.ts';
@@ -13,11 +14,6 @@ import type { MapDocument } from '../../../../src/models/map.ts';
 async function load(page: Page, doc: MapDocument): Promise<void> {
   await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'phase8.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) });
   await enterRegionFromWorld(page);
-}
-/** 保存ファイルから実際の編集結果を読む。@param page 画面 @returns 文書 */
-async function saved(page: Page): Promise<MapDocument> {
-  const pending = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click();
-  return JSON.parse((await decodeFixture(await readFile((await (await pending).path())!))).toString('utf8')) as MapDocument;
 }
 /** 消しゴムの対象を選ぶ。@param page 画面 @param targets 対象 @returns 完了 */
 async function eraser(page: Page, targets: string[]): Promise<void> {
@@ -51,7 +47,7 @@ async function directionWorkflow({ page }: { page: Page }): Promise<void> {
   await drag(page, [8, 8], [12, 12]); result = await saved(page); expect(result.directions[0].warning).toBe(false); expect(result.directions[0].position).toEqual({ X: 3, Y: 3, SX: .5, SY: .5 });
   await drag(page, [12, 12], [8, 12]); result = await saved(page); expect(result.directions[0].position.X).toBe(2);
   await load(page, result); expect((await saved(page)).directions).toEqual(result.directions);
-  await page.screenshot({ path: 'test-results/phase8-directions.png' });
+  await page.screenshot({ path: pngPath('phase8-directions.png') });
   await page.getByRole('button', { name: '施設', exact: true }).click(); await clickCell(page, 8, 12); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
   const covered = await saved(page); expect(covered.directions[0].warning).toBe(false); expect(covered.directions[0].position).toEqual(result.directions[0].position);
   await page.locator('#undo').click(); expect((await saved(page)).directions).toEqual(result.directions);
@@ -106,28 +102,28 @@ async function narrowRoadWorkflow({ page }: { page: Page }): Promise<void> {
 }
 test('2m幅の街道・道への設置と左右にはみ出す移動・保存', narrowRoadWorkflow);
 
-/** 廃止した上塗り操作を表示せず、新しい軌道と駅を独立して扱う。@param fixture 画面 @returns 完了 */
+/** 廃止した上塗り操作を表示せず、新しい線路と駅を独立して扱う。@param fixture 画面 @returns 完了 */
 async function pointWorkflow({ page }: { page: Page }): Promise<void> {
   const doc = createDocument(16, 16); addFacility(doc, 1, 1, 'station');
   await load(page, doc); await expect(page.getByRole('button', { name: 'ポイントを上塗り', exact: true })).toHaveCount(0); await expect(page.getByRole('button', { name: '複線を上塗り', exact: true })).toHaveCount(0);
-  await page.getByRole('button', { name: '軌道を描く', exact: true }).click(); await clickCell(page, 12, 12); await clickCell(page, 24, 16); await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: '線路を描く', exact: true }).click(); await clickCell(page, 12, 12); await clickCell(page, 24, 16); await page.keyboard.press('Enter');
   const result = await saved(page); expect(result.trackLines).toHaveLength(1); expect(result.facilities[0].kind).toBe('station');
   await eraser(page, ['tracks']); await clickCell(page, 12, 12); expect((await saved(page)).trackLines).toHaveLength(0);
 }
-test('複線・ポイント上塗りを廃止し、軌道線を独立して消去する', pointWorkflow);
+test('複線・ポイント上塗りを廃止し、線路線を独立して消去する', pointWorkflow);
 
-/** ブラウザとPNGで軌道線・背景の描画を確認する。@param fixture 画面 @returns 完了 */
+/** ブラウザとPNGで線路線・背景の描画を確認する。@param fixture 画面 @returns 完了 */
 async function outputWorkflow({ page }: { page: Page }): Promise<void> {
   await page.goto('/'); const result = await page.evaluate(renderOutputs);
   expect(result.line).toBeGreaterThan(0); expect(result.background).toBeGreaterThan(result.line); expect(result.pngLine).toBeGreaterThan(0); expect(result.directionPixels).toBeGreaterThan(0); expect(result.overviewPixels).toBeGreaterThan(0); expect(result.pngPixels).toBeGreaterThan(0);
 }
-/** 実描画とPNGの黄色い軌道画素を数える。@param なし @returns 描画結果 */
+/** 実描画とPNGの黄色い線路画素を数える。@param なし @returns 描画結果 */
 async function renderOutputs(): Promise<{ line: number; background: number; pngLine: number; directionPixels: number; overviewPixels: number; pngPixels: number }> {
   const renderPath = '/src/features/canvas/render.ts', mapPath = '/src/features/map/document.ts', pngPath = '/src/features/export/map-png.ts', framePath = '/src/features/export/frame.ts';
   const { drawDocument } = await import(renderPath), { createDocument } = await import(mapPath), { renderMapPNG } = await import(pngPath), { exportFrame } = await import(framePath);
   const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 560; const ctx = canvas.getContext('2d')!;
   const doc = createDocument(16, 16); doc.trackLines = [{ id: 'line', start: { X: 2, Y: 2, SX: 0, SY: 0 }, end: { X: 6, Y: 2, SX: 0, SY: 0 } }];
-  /** 指定範囲の軌道と背景の画素を数える。@param なし @returns 軌道・背景の数 */
+  /** 指定範囲の線路と背景の画素を数える。@param なし @returns 線路・背景の数 */
   function pixels(): { line: number; background: number } {
     const data = ctx.getImageData(64, 64, 136, 8).data; let line = 0, background = 0;
     for (let i = 0; i < data.length; i += 4) { if (data[i] > 200 && data[i + 1] > 140 && data[i + 1] < 210 && data[i + 2] < 120) line++; if (data[i] > 245 && data[i + 1] > 245) background++; }
@@ -141,7 +137,7 @@ async function renderOutputs(): Promise<{ line: number; background: number; pngL
   const bitmap = await createImageBitmap(await renderMapPNG(doc, exportFrame('region', doc, { kind: 'whole' }))); ctx.clearRect(0, 0, 512, 560); ctx.drawImage(bitmap, 0, 0); bitmap.close();
   return { ...result, pngLine: pixels().line, directionPixels, overviewPixels, pngPixels: dark(200, 200, 16) };
 }
-test('軌道の細い黄色線・背景の保持とPNG出力', outputWorkflow);
+test('線路の細い黄色線・背景の保持とPNG出力', outputWorkflow);
 
 /** 両モードの段差ツールと間取りでの保存・履歴・消去を確認する。@param fixture 画面 @returns 完了 */
 async function terrainStepsWorkflow({ page }: { page: Page }): Promise<void> {

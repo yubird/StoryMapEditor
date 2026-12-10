@@ -22,13 +22,14 @@ function persistence(): void {
 }
 test('名称の文字方向は地域・間取り・部屋で保存され、不正値を拒否', persistence);
 
-/** 細長い街道では幅でなく高さで文字数を制限する。@param なし @returns なし */
+/** 縦書きの省略と、横・縦書きの文字だけに丸い縁取りが適用されることを確認する。@param なし @returns なし */
 function rendering(): void {
-  const calls: Array<{ text: string; x: number; y: number }> = [], ctx = { measureText, strokeText, fillText, save, restore, translate, rotate } as unknown as CanvasRenderingContext2D;
+  const outlined: string[] = [];
+  const calls: Array<{ text: string; x: number; y: number }> = [], ctx = { lineJoin: 'bevel', measureText, strokeText, fillText, save, restore, translate, rotate } as unknown as CanvasRenderingContext2D;
   /** 横書きの幅を測る。@param text 文字 @returns 幅 */
   function measureText(text: string): TextMetrics { return { width: Array.from(text).length * 18 } as TextMetrics; }
-  /** 縁取りを受け取る。@param text 文字 @param x 横 @param y 縦 @returns なし */
-  function strokeText(text: string, x: number, y: number): void { void text; void x; void y; }
+  /** 縁取りを描く時点の角の形を検証する。@param text 縁取る文字 @returns なし */
+  function strokeText(text: string): void { assert.equal(ctx.lineJoin, 'round'); outlined.push(text); }
   /** 本文を記録する。@param text 文字 @param x 横 @param y 縦 @returns なし */
   function fillText(text: string, x: number, y: number): void { calls.push({ text, x, y }); }
   /** 描画状態を保存する。@param なし @returns なし */
@@ -43,6 +44,11 @@ function rendering(): void {
   assert.deepEqual(calls.map(character), ['西', '国', '街', '道']); calls.length = 0;
   drawLabel(ctx, '西国街道', point(2, 8, 4), 18, { x: 0, y: 0, width: 4, height: 5 }, { division: 4 }, 32, 0, 0, 'vertical');
   assert.deepEqual(calls.map(character), ['西', '…']);
+  calls.length = 0;
+  drawLabel(ctx, '水西', point(2, 8, 4), 16, { x: 0, y: 0, width: 16, height: 8 }, { division: 4 }, 32 * .777, 0, 0);
+  assert.deepEqual(calls.map(character), ['水西']);
+  assert.deepEqual(outlined, ['西', '国', '街', '道', '西', '…', '水西']);
+  assert.equal(ctx.lineJoin, 'bevel');
   /** 記録から文字を取り出す。@param call 描画記録 @returns 文字 */
   function character(call: { text: string }): string { return call.text; }
 }

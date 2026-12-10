@@ -1,3 +1,4 @@
+import { ceilingHeight } from '../fixture-presets/model.ts';
 import type { Edge } from '../../models/map.ts';
 import { point } from '../../utils/grid.ts';
 import { standard, watts, type Light, type Preset, type Setting } from './model.ts';
@@ -23,7 +24,8 @@ function readSettings(value: unknown): Setting {
   if (typeof name !== 'string' || !name.trim() || name.length > 300 || typeof power !== 'number' || !watts.includes(power)) invalid();
   if (surface !== 'wall' && surface !== 'ceiling' && surface !== 'ground') invalid();
   const setting: Setting = {name, surface:surfaceNames[surface], watts:power};
-  if (surface === 'ceiling') { if (heightCm !== undefined) invalid(); }
+  if ('fitToCeiling' in record(value)) invalid();
+  if (surface === 'ceiling') setting.height = ceilingHeight(heightCm);
   else {
     if (typeof heightCm !== 'number' || heightCm % 10 !== 0 || heightCm < 10 || heightCm > (surface === 'wall' ? 180 : 1000)) invalid();
     setting.height = heightCm;
@@ -33,14 +35,14 @@ function readSettings(value: unknown): Setting {
 /** 設置設定を保存用に変換する。@param setting 設定 @returns 保存値 */
 function saveSettings(setting: Setting) {
   return {name:setting.name,surface:setting.surface === '壁・塀' ? 'wall' : setting.surface === '天井' ? 'ceiling' : 'ground',
-    watts:setting.watts,...(setting.surface === '天井' ? {} : {heightCm:setting.height})};
+    watts:setting.watts,heightCm:setting.surface === '天井' ? setting.height ?? 220 : setting.height};
 }
 /** 作品の追加プリセットを標準と合わせて復元する。@param value ファイルの内容 @returns 表示用一覧 */
 export function readLightPresets(value: unknown): Preset[] {
   const {presets} = record(value), ids = new Set<string>();
   if (!Array.isArray(presets) || presets.length > 19) invalid();
   const result = [{...standard}];
-  for (const item of presets) { const raw = record(item); result.push({id:identifier(raw.id,ids),...readSettings(raw.settings)}); }
+  for (const item of presets) { const raw = record(item); const setting=readSettings(raw.settings); if (setting.surface === '天井' && setting.height !== 220) invalid(); result.push({id:identifier(raw.id,ids),...setting}); }
   return result;
 }
 /** 作品が持つ追加分だけを書き出す。@param values 標準を含む一覧 @returns 保存用データ */
@@ -89,4 +91,14 @@ export function readLights(value: unknown, grid: Record<string, unknown>): Light
     result.push(light);
   }
   return result;
+}
+
+/** 形式番号が許可する光源項目だけを受理する。@param values 配置一覧またはプリセット一覧 @param subset サブセット番号 @returns なし */
+export function checkLightSubset(values: unknown, subset: number): void {
+  if (values === undefined || subset >= 2) return;
+  if (subset === 0 || !Array.isArray(values)) invalid();
+  for (const item of values) {
+    const settings = record(record(item).settings);
+    if (settings.surface === 'ceiling' && 'heightCm' in settings) invalid();
+  }
 }

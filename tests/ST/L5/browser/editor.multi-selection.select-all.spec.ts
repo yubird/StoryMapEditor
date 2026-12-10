@@ -1,3 +1,4 @@
+import { pngPath } from '../../../helpers/evidence.ts';
 import { sortFixtureMasks } from '../../../helpers/package-codec.ts';
 import { CANVAS_METRICS } from '../../../../src/features/canvas/metrics.ts';
 import { test, expect, type Page } from '@playwright/test';
@@ -29,7 +30,7 @@ async function selectAllWorkflow({ page }: { page: Page }): Promise<void> {
     (node) => (node as HTMLInputElement).selectionEnd! - (node as HTMLInputElement).selectionStart!
   )).toBe(6); await page.getByRole('dialog').getByRole('button', { name: '閉じる' }).click();
   await page.getByRole('button', { name: '破棄', exact: true }).click();
-  await page.locator('#map-canvas').click({ position: { x: 110, y: 110 }, button: 'right' }); await page.locator('#context').getByRole('button', { name: '間取りを編集' }).click(); await page.getByRole('button', { name: '履歴を破棄して切り替える', exact: true }).click(); await expect(page.locator('#plan-tools')).toBeVisible(); await page.locator('#stage').evaluate(/** 固定座標の操作に向けて原点へ移す。@param stage 表示領域 @param margin 余白 @returns なし */ (stage, margin) => stage.scrollTo(margin, margin), CANVAS_METRICS.viewMarginPx); await page.locator('#map-canvas').focus(); await page.keyboard.press('Meta+a'); await expect(page.locator('#selection-info')).toHaveText('編集領域内をすべて選択'); await page.screenshot({ path: 'test-results/select-all.png' });
+  await page.locator('#map-canvas').click({ position: { x: 110, y: 110 }, button: 'right' }); await page.locator('#context').getByRole('button', { name: '間取りを編集' }).click(); await page.getByRole('button', { name: '履歴を破棄して切り替える', exact: true }).click(); await expect(page.locator('#plan-tools')).toBeVisible(); await page.locator('#stage').evaluate(/** 固定座標の操作に向けて原点へ移す。@param stage 表示領域 @param margin 余白 @returns なし */ (stage, margin) => stage.scrollTo(margin, margin), CANVAS_METRICS.viewMarginPx); await page.locator('#map-canvas').focus(); await page.keyboard.press('Meta+a'); await expect(page.locator('#selection-info')).toHaveText('編集領域内をすべて選択'); await page.screenshot({ path: pngPath('select-all.png') });
   await page.keyboard.press('Delete'); const emptyPlan = (await saved(page)).facilities[0].floorplan!; expect(emptyPlan.site).toEqual([]); expect(emptyPlan.floors).toEqual({}); expect(emptyPlan).not.toHaveProperty('walkable'); expect(emptyPlan.cols).toBe(plan.cols); expect(emptyPlan.id).toBe(plan.id);
   await page.keyboard.press('Meta+z'); expect(await saved(page)).toEqual(doc);
   await page.locator('#map-canvas').focus(); await page.keyboard.press('Meta+a'); await page.locator('#map-canvas').click({ position: { x: 90, y: 90 } }); await expect(page.locator('#selection-info')).not.toHaveText('編集領域内をすべて選択');

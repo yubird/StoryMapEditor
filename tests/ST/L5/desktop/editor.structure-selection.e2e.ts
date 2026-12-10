@@ -1,3 +1,4 @@
+import { pngPath } from '../../../helpers/evidence.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { selectFacility, enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { encodeFixture } from '../../../helpers/package-codec.ts';
@@ -49,7 +50,7 @@ async function registerBuilding(page:Page,x=10,y=10,name='本館'):Promise<void>
  await page.getByRole('button',{name:'石敷き',exact:true}).click();await click(page,26,10);expect((await saved()).facilities[0].floorplan!.buildings![0].needsReview).toBe(true);
  await selectStructureMode(application,page);await click(page,10,10);await operation(page,'削除');await expect(page.locator('#toast')).toContainText('範囲を更新');expect((await saved()).facilities[0].floorplan!.buildings).toHaveLength(1);
  await click(page,10,10);const dialog=page.getByRole('dialog');await selectChoice(dialog.getByRole('combobox', { includeHidden: true,name:'操作',exact:true}), '範囲を更新');await dialog.getByRole('button',{name:'操作を開始',exact:true}).click();await expect(dialog).toBeHidden();await expect(page.locator('#selection-info')).toContainText('現在の階：1階');await page.getByRole('button',{name:'範囲を更新',exact:true}).click();const confirmed=await saved();expect(confirmed.facilities[0].floorplan!.buildings![0].needsReview).toBe(false);
- await page.screenshot({path:'test-results/building-overlay.png'});await application.evaluate(approveOpen,path);await application.evaluate(invokeMenu,'open');await expect(page.locator('#status')).toContainText('読み込みました');await enterRegionFromWorld(page);await selectFacility(page,confirmed.facilities[0],confirmed.division);await enterFloorplan(page);await focusPage(application,page);expect((await saved()).facilities[0].floorplan!.buildings).toEqual(confirmed.facilities[0].floorplan!.buildings);
+ await page.screenshot({path:pngPath('building-overlay.png')});await application.evaluate(approveOpen,path);await application.evaluate(invokeMenu,'open');await expect(page.locator('#status')).toContainText('読み込みました');await enterRegionFromWorld(page);await selectFacility(page,confirmed.facilities[0],confirmed.division);await enterFloorplan(page);await focusPage(application,page);expect((await saved()).facilities[0].floorplan!.buildings).toEqual(confirmed.facilities[0].floorplan!.buildings);
  }finally{await application.evaluate(quitApp);await application.close();}
 }
 

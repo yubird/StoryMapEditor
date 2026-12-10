@@ -1,3 +1,4 @@
+import { pngPath } from '../../../helpers/evidence.ts';
 import { setSwitch } from '../../../helpers/switch.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { enterRegionFromWorld } from '../../../helpers/canvas.ts';
@@ -62,13 +63,13 @@ async function orientationWorkflow({ page }: { page: Page }): Promise<void> {
   await selectChoice(north, 'right'); const doc = await saved(page);
   await page.locator('#file').setInputFiles({ name: 'north.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) });
   await enterRegionFromWorld(page); await expect(north).toHaveValue('right'); expect(await saved(page)).toEqual(doc);
-  await page.screenshot({ path: 'test-results/orientation.png' });
+  await page.screenshot({ path: pngPath('orientation.png') });
   const waiting = page.waitForEvent('download'); await page.getByRole('button', { name: 'PNG出力' }).click();
   await setSwitch(page.getByRole('switch', { name:'コンパスを表示する' }), true);
   await setSwitch(page.getByRole('switch', { name:'描画範囲の概要を含める' }), true);
   await confirm(page); const download = await waiting;
   const png = await readFile((await download.path())!); expect(png.readUInt32BE(16)).toBe(4048); expect(png.readUInt32BE(20)).toBe(4096);
-  await writeFile('test-results/north-export.png', png);
+  await writeFile(pngPath('north-export.png'), png);
 }
 
 test('方位4択・配置維持・Undo・再読込・PNG出力', orientationWorkflow);

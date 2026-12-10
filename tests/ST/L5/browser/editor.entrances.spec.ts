@@ -1,16 +1,19 @@
+import { saved as saveDocument } from '../../../helpers/region-editor.ts';
+import { pngPath } from '../../../helpers/evidence.ts';
 import { setSwitch } from '../../../helpers/switch.ts';
 import { enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { canvasPoint } from '../../../helpers/canvas.ts';
 import { inheritPlanEntrances } from '../../../../src/features/floorplan/entrances.ts';
-import { sortFixtureMasks, decodeFixture, encodeFixture } from '../../../helpers/package-codec.ts';
+import { sortFixtureMasks, encodeFixture } from '../../../helpers/package-codec.ts';
 import { test, expect, type Page } from '@playwright/test';
-import { readFile } from 'node:fs/promises';
 import { createDocument, addFacility } from '../../../../src/features/map/document.ts';
 import { createFloorplan } from '../../../../src/features/floorplan/document.ts';
 import type { MapDocument } from '../../../../src/models/map.ts';
 /** 現在のプロジェクトを保存して取得する。@param page 画面 @returns 文書 */
 async function saved(page: Page): Promise<MapDocument> {
-  const wait = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const file = await wait; const doc: MapDocument = JSON.parse((await decodeFixture(await readFile((await file.path())!))).toString('utf8')); sortFixtureMasks(doc.facilities[0].floorplan!); return doc;
+  const doc = await saveDocument(page);
+  sortFixtureMasks(doc.facilities[0].floorplan!);
+  return doc;
 }
 /** 出入り口のm座標をドラッグする。@param page 画面 @param a 始点 @param b 終点 @returns 完了 */
 async function drag(page: Page, a: { x: number; y: number }, b: { x: number; y: number }): Promise<void> {
@@ -57,6 +60,6 @@ async function workflow({ page }: { page: Page }): Promise<void> {
   await drag(page, { x: secondaryA.x!, y: secondaryA.y! }, { x: secondaryB.x!, y: secondaryB.y! });
   const erased = (await saved(page)).facilities[0].floorplan!; expect(erased.entrances).toEqual([resetPlan.entrances[0]]); expect(erased.site).toEqual(resetPlan.site);
   await page.getByRole('button', { name: '戻す', exact: true }).click(); expect((await saved(page)).facilities[0].floorplan).toEqual(resetPlan);
-  await page.getByRole('button', { name: '選択', exact: true }).click(); await page.screenshot({ path: 'test-results/entrances-numbered.png' });
+  await page.getByRole('button', { name: '選択', exact: true }).click(); await page.screenshot({ path: pngPath('entrances-numbered.png') });
 }
 test('間取り出入り口の移動・主副の消去・複数副の消去とUndo・再取得・番号表示', workflow);

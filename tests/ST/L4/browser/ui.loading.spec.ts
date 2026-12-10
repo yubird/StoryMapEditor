@@ -1,3 +1,4 @@
+import { pngPath } from '../../../helpers/evidence.ts';
 import { enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { encodeFixture } from '../../../helpers/package-codec.ts';
@@ -15,7 +16,7 @@ async function loadingFeedback({ page }: { page: Page }): Promise<void> {
   await expect(indicator).toHaveCSS('outline-style', 'none');
   await expect(indicator.locator('.loading-spinner')).toBeVisible(); await expect(indicator.locator('#loading-detail')).toHaveText('マップを開く準備をしています');
   await page.emulateMedia({ reducedMotion: 'reduce' }); await expect(indicator.locator('.loading-spinner')).toHaveCSS('animation-name', 'none'); await page.emulateMedia({ reducedMotion: 'no-preference' }); await expect(indicator.locator('.loading-spinner')).toHaveCSS('animation-name', 'loading-spin');
-  await page.keyboard.press('Escape'); await expect(indicator).toBeVisible(); await page.screenshot({ path: 'test-results/loading-indicator.png' });
+  await page.keyboard.press('Escape'); await expect(indicator).toBeVisible(); await page.screenshot({ path: pngPath('loading-indicator.png') });
   await page.evaluate(releaseRead); await expect(indicator).not.toBeVisible(); await expect(page.locator('#toast')).toBeHidden(); await enterRegionFromWorld(page); await expect(page.locator('#toast')).toBeHidden();
   await page.locator('#file').setInputFiles({ name: 'broken.smepkg', mimeType: 'application/x-smepkg', buffer: Buffer.from('broken') });
   await expect(page.locator('#toast')).toHaveClass('toast error'); await expect(indicator).not.toBeVisible(); await expect(page.locator('#map-name')).toContainText(doc.name);

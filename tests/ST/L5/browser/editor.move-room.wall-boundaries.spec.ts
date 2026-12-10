@@ -1,3 +1,4 @@
+import { pngPath } from '../../../helpers/evidence.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { confirm, clickCell, drag, saved, begin, setRoom } from '../../../helpers/floorplan-editor.ts';
@@ -19,12 +20,12 @@ async function roomWorkflow({ page }: { page: Page }): Promise<void> {
   const original = (await saved(page)).facilities[0].floorplan!;
   await dragRoom(page); await expect(page.getByRole('dialog')).toContainText('共有壁は1区間');
   await expect(page.getByRole('switch', { name: '共有する壁をコピーする' })).toBeChecked(); await expect(page.getByRole('switch', { name: '設置先の壁にマージする' })).not.toBeChecked();
-  await page.screenshot({ path: 'test-results/room-preview-dialog.png' });
+  await page.screenshot({ path: pngPath('room-preview-dialog.png') });
   await page.getByRole('dialog').getByRole('button', { name: 'キャンセル', exact: true }).click(); expect((await saved(page)).facilities[0].floorplan).toEqual(original);
   await dragRoom(page); await page.getByRole('dialog').getByRole('button', { name: '配置を確定' }).click(); await expect(page.locator('#toast')).toContainText('マージ'); expect((await saved(page)).facilities[0].floorplan).toEqual(original);
   await dragRoom(page); await page.getByRole('switch', { name: '設置先の壁にマージする' }).press('Space'); await page.getByRole('dialog').getByRole('button', { name: '配置を確定' }).click();
   const moved = (await saved(page)).facilities[0].floorplan!; expect(moved.floors['13,13']).toBe('tatami'); expect(moved.floors['5,5']).toBeUndefined(); expect(moved.fixtures).toHaveLength(2); expect(moved.fixtures[0].id).not.toBe(moved.fixtures[1].id);
-  await page.screenshot({ path: 'test-results/room-moved.png' });
+  await page.screenshot({ path: pngPath('room-moved.png') });
   await page.getByRole('button', { name: '戻す', exact: true }).click(); expect((await saved(page)).facilities[0].floorplan).toEqual(original);
   await dragRoom(page); await page.getByRole('switch', { name: '共有する壁をコピーする' }).press('Space'); await page.getByRole('switch', { name: '設置先の壁にマージする' }).press('Space'); await page.getByRole('dialog').getByRole('button', { name: '配置を確定' }).click(); expect((await saved(page)).facilities[0].floorplan!.fixtures).toHaveLength(1);
   await page.getByRole('button', { name: '戻す', exact: true }).click(); expect((await saved(page)).facilities[0].floorplan).toEqual(original);
@@ -59,7 +60,7 @@ async function partitionWorkflow({ page }: { page: Page }): Promise<void> {
       if (!copyWhole && ax === bx && (ax === 8 || ax === 12)) expect(Math.min(ay, by) < 16 && Math.max(ay, by) > 12).toBe(false);
     }
     expect(hasPartition).toBe(copy);
-    await page.screenshot({ path: `test-results/partition-${operation}.png` });
+    await page.screenshot({ path: pngPath(`partition-${operation}.png`) });
     await page.getByRole('button', { name: '戻す', exact: true }).click(); expect((await saved(page)).facilities[0].floorplan).toEqual(original);
   }
 }

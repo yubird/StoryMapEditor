@@ -1,8 +1,8 @@
 import {floorplanOverview} from '../../../src/features/mcp/floorplan-overview.ts';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {structureDocument} from '../../helpers/structure.ts';
-import {buildingLabelCenter,buildingAt,confirmedBuildingSelection,detectBuilding,updateBuilding,validateBuildingOverlap,reviewEditedBuildings,type PlanBuilding} from '../../../src/features/floorplan/buildings.ts';
+import {enclosure, structureDocument} from '../../helpers/structure.ts';
+import {reconcileBuildingHeights,buildingLabelCenter,buildingAt,confirmedBuildingSelection,detectBuilding,updateBuilding,validateBuildingOverlap,reviewEditedBuildings,type PlanBuilding} from '../../../src/features/floorplan/buildings.ts';
 import {selectStructure} from '../../../src/features/floorplan/structure-selection.ts';
 import {deleteBuildingLevel,placeStructure,deleteStructure} from '../../../src/features/floorplan/structure-edit.ts';
 import {parseMapModel} from '../../../src/features/persistence/files.ts';
@@ -119,3 +119,92 @@ function registeredOverview():void {
   assert.equal(overview.floors.find(/** 上階を探す。@param row 明細 @returns 2階か */ row=>row.number===2)?.unassignedRooms[0].id,'unassigned');
 }
 test('MCPの建物一覧は地下・上階・別棟の登録時の部屋IDと未所属を区別する',registeredOverview);
+
+test('異なる高さの棟を併合すると配置済み建具と天井灯を同じ下書きで更新する', /** 元の棟と共有設定を保持する。@param なし @returns なし */ () => {
+  const root = structureDocument().facilities[0].floorplan!;
+  register(root).ceilingHeightCm = 220;
+  register(root,'B',62,10).ceilingHeightCm = 280;
+  const config = {fitToCeiling:false,treatment:'opening' as const,sillHeightCm:80,openingHeightCm:110};
+  root.fixtures[0].configuration = config;
+  root.lights = [{id:crypto.randomUUID(),cell:{x:10,y:10},edges:[],insets:{},surface:'天井',height:220,watts:20,name:'天井灯'}];
+  for (let x=32; x<60; x++) root.floors[`${x},10`]='wood';
+  const next = structuredClone(root);
+  updateBuilding(next,'A',['B']);
+  assert.equal(reconcileBuildingHeights(root,next,next.buildings![0].selection),true);
+  assert.equal(next.buildings![0].ceilingHeightCm,280);
+  assert.equal(next.fixtures[0].configuration!.openingHeightCm,140);
+  assert.equal(next.lights![0].height,280);
+  assert.equal(root.buildings!.length,2);
+  assert.equal(root.lights![0].height,220);
+  assert.equal(config.openingHeightCm,110);
+});
+
+test('棟の新規登録は天井を超える実寸窓を勝手に縮めない', /** 屋外の窓を低い棟に取り込む場合を検証する。@param なし @returns なし */ () => {
+  const root=structureDocument().facilities[0].floorplan!;
+  const window=root.fixtures[0], config={fitToCeiling:false,treatment:'opening' as const,sillHeightCm:100,openingHeightCm:160};
+  window.configuration=config;
+  const draft=structuredClone(root), building=register(draft);
+  building.ceilingHeightCm=220;
+  assert.throws(/** 実寸が収まらない棟の登録を試す。@param なし @returns 確認要否 */ () => reconcileBuildingHeights(root,draft,building.selection,'register'),/実寸/);
+  assert.equal(root.buildings?.length ?? 0,0);
+  building.ceilingHeightCm=260;
+  reconcileBuildingHeights(root,draft,building.selection,'register');
+  assert.deepEqual(draft.fixtures[0].configuration,config);
+});
+
+
+test('起点の床が消えた建物は残存する登録範囲から更新し、別棟を選ばない', /** 分断、再探索不能、確認前の状態保持を調べる。@param なし @returns なし */ () => {
+  const doc = structureDocument(), root = doc.facilities[0].floorplan!;
+  for (const at of ['81,80', '80,80', '79,80'] as const) root.floors[at] = 'wood';
+  const building = register(root, '離れ', 80, 80);
+  const original = structuredClone(doc);
+  delete root.floors['80,80'];
+  assert.ok(reviewEditedBuildings(original, doc));
+  const before = structuredClone(building);
+  assert.deepEqual(detectBuilding(root, building).levels[1].floors, ['79,80']);
+  assert.deepEqual(building, before);
+  updateBuilding(root, building.id);
+  assert.deepEqual(building.anchor, { x: 79, y: 80 });
+  assert.deepEqual(building.label, before.label);
+  assert.deepEqual(detectBuilding(root, building), building.selection);
+  delete root.floors['79,80'];
+  building.needsReview = true;
+  const orphan = structuredClone(building);
+  assert.throws(/** 残っていない棟を更新する。@param なし @returns なし */ () => updateBuilding(root, building.id), /1階の床・壁・柱が残っていない/);
+  assert.deepEqual(building, orphan);
+});
+
+test('床のない棟で登録時の壁を撤去しても、残った登録壁で再探索できる', /** 選択から保存往復まで探索壁の交代を確認する。@param なし @returns なし */ () => {
+  const doc = structureDocument(), root = doc.facilities[0].floorplan!;
+  const [top, right] = enclosure(root, '小屋', 85, 72, 90, 76);
+  const building: PlanBuilding = { id: '小屋', name: '小屋', subtitle: '', anchor: { x: 89, y: 72 }, anchorWallId: top.id,
+    label: { x: 89, y: 74 }, selection: selectStructure(root, 1, { x: 89, y: 72 }, top.id)!, needsReview: true, fontSize: 16 };
+  root.buildings = [building];
+  root.walls.splice(root.walls.indexOf(top), 1);
+  updateBuilding(root, building.id);
+  assert.equal(building.anchorWallId, right.id);
+  assert.deepEqual(building.anchor, { x: 90, y: 72 });
+  assert.deepEqual(parseMapModel(JSON.stringify(doc)).facilities[0].floorplan!.buildings, [building]);
+});
+
+test('棟の天井高編集は全階の追従対象を換算し、収まる実寸建具と壁灯・別棟を保持する', /** 境界値を含む棟ごとの配置寸法を比較する。@param なし @returns なし */ () => {
+  const root = structureDocument().facilities[0].floorplan!, building = register(root);
+  register(root, '別棟', 62, 10);
+  const upper = root.upperFloors![0];
+  upper.fixtures.push(makeFixture(upper.walls[0], 4, 'window', 2, 4));
+  upper.fixtures[0].configuration = { treatment:'opening', fitToCeiling:false, sillHeightCm:80, openingHeightCm:120 };
+  root.fixtures[0].configuration = { treatment:'opening', sillHeightCm:80, openingHeightCm:110 };
+  const lamp = {id:'天井灯', cell:{x:10,y:10}, edges:[], insets:{}, surface:'天井' as const, height:220, watts:20, name:'天井灯'};
+  root.lights = [lamp, {...lamp,id:'別棟灯',cell:{x:62,y:10}}, {...lamp,id:'壁灯',surface:'壁・塀',height:110}, {...lamp,id:'置き灯',surface:'地面・床',height:90}];
+  upper.lights = [structuredClone(lamp)];
+  for (const height of [200, 300]) {
+    const next = structuredClone(root);
+    next.buildings![0].ceilingHeightCm = height;
+    assert.equal(reconcileBuildingHeights(root, next, building.selection, 'height'), false);
+    assert.equal(next.fixtures[0].configuration!.openingHeightCm, height / 2);
+    assert.deepEqual(next.upperFloors![0].fixtures[0], upper.fixtures[0]);
+    assert.equal(next.upperFloors![0].lights![0].height, height);
+    assert.equal(next.lights![0].height, height);
+    assert.deepEqual(next.lights!.slice(1), root.lights.slice(1));
+  }
+});

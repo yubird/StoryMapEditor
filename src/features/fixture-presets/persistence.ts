@@ -24,6 +24,10 @@ export function parseConfiguration(kind: FixtureKind, value: unknown, windowTopL
     });
     config = { sillHeightCm: raw.sillHeightCm, openingHeightCm: raw.openingHeightCm, treatment: 'materials', segments };
   } else throw new Error('開口部の処理が不正です。');
+  if ('fitToCeiling' in raw) {
+    if (typeof raw.fitToCeiling !== 'boolean') throw new Error('建具の天井高追従の指定が不正です。');
+    config.fitToCeiling = raw.fitToCeiling;
+  }
   validateConfiguration(kind, config, windowTopLimit); return config;
 }
 
@@ -52,4 +56,11 @@ export function serializePresets(presets: PresetCollection): PresetCollection {
   if (JSON.stringify(presets.doors[0]) !== JSON.stringify(defaults.doors[0]) || JSON.stringify(presets.windows[0]) !== JSON.stringify(defaults.windows[0])) throw new Error('標準プリセットを変更することはできません。');
   const saved = { doors: presets.doors.slice(1), windows: presets.windows.slice(1) };
   parsePresets(saved); return saved;
+}
+
+/** 旧形式で未定義の追従指定・素材・開口を拒否する。@param value 保存済みの建具またはプリセット @returns なし */
+export function checkLegacyFixture(value: unknown): void {
+  const raw = object(object(value).configuration);
+  if ('fitToCeiling' in raw || Array.isArray(raw.segments) && raw.segments.some(/** 新素材を判定する。@param segment 素材段 @returns 9.2専用か */ segment => ['iron-grille','stained-glass'].includes(String(object(segment).materialId)))) throw new Error('この形式では9.2の建具設定を使用できません。');
+  if (Number(raw.sillHeightCm) + Number(raw.openingHeightCm) > 220) throw new Error('開口部の高さが不正です。');
 }

@@ -45,12 +45,12 @@ export class RailTools {
   readonly tunnelEditor = new TunnelEditor();
   private tunnelDrag: { before: MapDocument; id: string; start: Cell; initial: Cell; part: 'label' | 'start' | 'end'; moved: boolean; rotation?: { pointer: number; initial: number } } | null = null;
 
-  /** 地域と間取りの軌道・隧道操作を管理する。@param host 編集画面との接続 @returns なし */
+  /** 地域と間取りの線路・トンネル操作を管理する。@param host 編集画面との接続 @returns なし */
   constructor(private readonly host: RailToolHost) {}
 
-  /** 現在の隧道編集面を返す。@param なし @returns 地域または間取り */
+  /** 現在のトンネル編集面を返す。@param なし @returns 地域または間取り */
   tunnelSurface(): TunnelSurface { return this.host.floorplan.plan() ?? this.host.doc; }
-  /** 隧道の選択と設置操作を処理する。@param event ポインタ @returns 処理したか */
+  /** トンネルの選択と設置操作を処理する。@param event ポインタ @returns 処理したか */
   tunnelDown(event: PointerEvent): boolean {
     const plan = this.host.floorplan.plan(), tool = plan ? this.host.floorplan.tool : this.host.tool;
     if (this.host.readOnly || this.host.measuring || this.host.floorplan.buildingReview || event.button !== 0 || plan && plan.level !== '1階' || !['select','tunnel'].includes(tool)) return false;
@@ -70,7 +70,7 @@ export class RailTools {
     const portalSelected = tool === 'select' && this.tunnelEditor.select(surface, at, tolerance, this.host.scale() / surface.division);
     if (tool === 'select' && (!portalSelected || event.metaKey || event.ctrlKey)) {
       const step = this.host.scale() / surface.division, ox = CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.host.stage.scrollLeft, oy = CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.host.stage.scrollTop;
-      const label = [...surface.tunnels ?? []].reverse().find(/** 表示された名前を探す。@param tunnel 隧道 @returns 名前に当たったか */ tunnel => hitTunnelLabel(this.host.context, tunnel, step, this.host.scale(), ox, oy, { x: event.clientX - rect.left, y: event.clientY - rect.top }));
+      const label = [...surface.tunnels ?? []].reverse().find(/** 表示された名前を探す。@param tunnel トンネル @returns 名前に当たったか */ tunnel => hitTunnelLabel(this.host.context, tunnel, step, this.host.scale(), ox, oy, { x: event.clientX - rect.left, y: event.clientY - rect.top }));
       if (label) {
         this.tunnelEditor.selectTunnel(label.id); this.trackEditor.reset(); this.host.clearSelection();
         if (event.metaKey || event.ctrlKey) { this.tunnelDrag = { before: editSnapshot(this.host.doc, this.host.floorplan.activeId ?? undefined), id: label.id, start: at, part: 'label', initial: endpointLabelPosition(label), moved: false }; this.host.canvas.setPointerCapture(event.pointerId); }
@@ -97,7 +97,7 @@ export class RailTools {
     if (this.host.readOnly) return false;
     const surface = this.tunnelSurface(), at = this.trackPointer(event);
     if (this.tunnelDrag) {
-      const drag = this.tunnelDrag, tunnel = surface.tunnels?.find(/** ドラッグ対象を探す。@param item 隧道 @returns 対象か */ item => item.id === drag.id);
+      const drag = this.tunnelDrag, tunnel = surface.tunnels?.find(/** ドラッグ対象を探す。@param item トンネル @returns 対象か */ item => item.id === drag.id);
       if (tunnel && (drag.moved || at.x !== drag.start.x || at.y !== drag.start.y)) {
         const position = { x: drag.initial.x + at.x - drag.start.x, y: drag.initial.y + at.y - drag.start.y };
         if (drag.part === 'label') moveEndpointLabel(tunnel, position);
@@ -119,25 +119,25 @@ export class RailTools {
     }
     return false;
   }
-  /** 選択した隧道の操作を右ペインへ表示する。@param なし @returns なし */
+  /** 選択したトンネルの操作を右ペインへ表示する。@param なし @returns なし */
   tunnelInspector(): void {
     this.tunnelEditor.view(this.host.measureView());
     const surface = this.tunnelSurface(), tunnel = this.tunnelEditor.selection(surface), tool = this.host.floorplan.plan() ? this.host.floorplan.tool : this.host.tool;
     if (!tunnel && tool !== 'tunnel') return;
     const actions = element('#selection-actions'); actions.replaceChildren();
-    inspectorSelection(element('#selection-info'), tunnel ? '隧道' : '選択されていません', tunnel?.name, tunnel?.subtitle);
+    inspectorSelection(element('#selection-info'), tunnel ? 'トンネル' : '選択されていません', tunnel?.name, tunnel?.subtitle);
     if (tunnel) {
       this.host.actionButton(actions, 'tunnel-settings', '表示を設定');
-      this.host.actionButton(actions, 'tunnel-delete', '隧道を削除');
+      this.host.actionButton(actions, 'tunnel-delete', 'トンネルを削除');
     }
   }
-  /** 隧道の属性を変更する。@param なし @returns 完了 */
+  /** トンネルの属性を変更する。@param なし @returns 完了 */
   async editTunnel(): Promise<void> {
     const tunnel = this.tunnelEditor.selection(this.tunnelSurface()); if (!tunnel) return;
     const minimum = this.host.floorplan.plan() ? MIN_FONT_SIZE.floorplan : MIN_FONT_SIZE.map;
     const values = await this.host.dialog.open('表示を設定', nameSettingsFields(tunnel.name, {
       nameRequired: false, subtitle: tunnel.subtitle, writing: tunnel.writing,
-      size: { value: tunnel.fontSize, minimum }, section: '隧道'
+      size: { value: tunnel.fontSize, minimum }, section: 'トンネル'
     }));
     if (!values) return;
     const before = editSnapshot(this.host.doc, this.host.floorplan.activeId ?? undefined);
@@ -147,21 +147,21 @@ export class RailTools {
     tunnel.writing = selectedWriting(values.writing);
     this.host.commit(before);
   }
-  /** 一組の坑口と隧道範囲を削除する。@param なし @returns なし */
-  deleteTunnel(): void { const surface = this.tunnelSurface(), selected = this.tunnelEditor.selected; if (!selected) return; const before = editSnapshot(this.host.doc, this.host.floorplan.activeId ?? undefined); surface.tunnels = surface.tunnels?.filter(/** 削除対象を除く。@param tunnel 隧道 @returns 残すか */ tunnel => tunnel.id !== selected); if (!surface.tunnels?.length) delete surface.tunnels; this.tunnelEditor.reset(); this.host.commit(before); }
-  /** 現在の軌道編集面を返す。@param なし @returns 編集面 */
+  /** 一組の坑口とトンネル範囲を削除する。@param なし @returns なし */
+  deleteTunnel(): void { const surface = this.tunnelSurface(), selected = this.tunnelEditor.selected; if (!selected) return; const before = editSnapshot(this.host.doc, this.host.floorplan.activeId ?? undefined); surface.tunnels = surface.tunnels?.filter(/** 削除対象を除く。@param tunnel トンネル @returns 残すか */ tunnel => tunnel.id !== selected); if (!surface.tunnels?.length) delete surface.tunnels; this.tunnelEditor.reset(); this.host.commit(before); }
+  /** 現在の線路編集面を返す。@param なし @returns 編集面 */
   trackSurface(): TrackSurface { return this.host.floorplan.plan() ?? this.host.doc; }
-  /** 軌道の選択状態を右ペインへ表示する。@param なし @returns なし */
+  /** 線路の選択状態を右ペインへ表示する。@param なし @returns なし */
   trackInspector(): void {
     const surface = this.trackSurface(); if (!this.trackEditor.selection(surface)) return;
-    inspectorSelection(element('#selection-info'), '軌道');
-    const actions = element('#selection-actions'); actions.replaceChildren(); this.host.actionButton(actions, 'track-delete', '軌道を削除');
+    inspectorSelection(element('#selection-info'), '線路');
+    const actions = element('#selection-actions'); actions.replaceChildren(); this.host.actionButton(actions, 'track-delete', '線路を削除');
   }
-  /** ポインタを軌道編集面の分割セル座標へ変換する。@param event ポインタ @returns 座標 */
+  /** ポインタを線路編集面の分割セル座標へ変換する。@param event ポインタ @returns 座標 */
   private trackPointer(event: MouseEvent): Cell {
     const rect = this.host.canvas.getBoundingClientRect(); return canvasToGrid({ x: event.clientX - rect.left, y: event.clientY - rect.top }, { x: this.host.stage.scrollLeft, y: this.host.stage.scrollTop }, this.host.scale(), this.trackSurface().division);
   }
-  /** 両モード共通で軌道クリックを処理する。@param event ポインタ @returns 操作を処理したか */
+  /** 両モード共通で線路クリックを処理する。@param event ポインタ @returns 操作を処理したか */
   trackDown(event: PointerEvent): boolean {
     const plan = this.host.floorplan.plan(), tool = plan ? this.host.floorplan.tool : this.host.tool;
     if (event.button !== 0 || this.host.readOnly || plan && plan.level !== '1階' || !['track', 'select'].includes(tool) || this.host.floorplan.buildingReview) return false;
@@ -174,12 +174,12 @@ export class RailTools {
     if (result.issue) this.host.message(result.issue, true);
     this.host.canvas.setPointerCapture(event.pointerId); return true;
   }
-  /** 軌道の伸縮または仮線を更新する。@param event ポインタ @returns 操作中か */
+  /** 線路の伸縮または仮線を更新する。@param event ポインタ @returns 操作中か */
   trackMove(event: PointerEvent): boolean {
     const surface = this.trackSurface(); if (!this.trackEditor.move(surface, this.trackPointer(event), Math.min(.45, 6 / (this.host.scale() / surface.division)))) return false;
     this.host.requestRender(); return true;
   }
-  /** 軌道の伸縮を確定する。@param event ポインタ @returns 処理したか */
+  /** 線路の伸縮を確定する。@param event ポインタ @returns 処理したか */
   trackUp(event: PointerEvent): boolean {
     const surface = this.trackSurface(), result = this.trackEditor.up(surface); if (!result.handled) return false;
     if (result.candidate) this.applyTrackCandidates([result.candidate]);
@@ -193,10 +193,10 @@ export class RailTools {
     try { for (const candidate of candidates) this.trackEditor.apply(this.trackSurface(), candidate); validateTrackLines(this.trackSurface()); const root = this.host.floorplan.facility()?.floorplan; if (root) validateLevels(root); this.host.commit(before); return true; }
     catch (error) { this.host.restoreDocument(before); this.trackEditor.cancel(); this.host.update(); this.host.message((error as Error).message, true); return false; }
   }
-  /** 選択軌道を削除して履歴へ記録する。@param なし @returns なし */
+  /** 選択線路を削除して履歴へ記録する。@param なし @returns なし */
   deleteTrack(): void { const before = editSnapshot(this.host.doc, this.host.floorplan.activeId ?? undefined); if (this.trackEditor.remove(this.trackSurface())) this.host.commit(before); }
 
-  /** 隧道名の移動またはガイドの操作を終了する。@param event ポインタ @returns 処理したか */
+  /** トンネル名の移動またはガイドの操作を終了する。@param event ポインタ @returns 処理したか */
   tunnelUp(event: PointerEvent): boolean {
     const drag = this.tunnelDrag;
     if (!drag) return false;
@@ -207,7 +207,12 @@ export class RailTools {
     return true;
   }
 
-  /** 進行中の軌道・隧道操作を取り消す。@param なし @returns なし */
+  /** 線路の下書きと坑口の入力・ドラッグを取り消す。@param なし @returns 未確定操作を取り消したか */
+  cancelPending(): boolean {
+    if (this.tunnelDrag) { this.cancelGesture(); return true; }
+    return this.trackEditor.cancelPending() || this.tunnelEditor.cancel();
+  }
+  /** 進行中の線路・トンネル操作を取り消す。@param なし @returns なし */
   cancelGesture(): void {
     if (this.tunnelDrag) {
       this.host.restoreDocument(this.tunnelDrag.before);

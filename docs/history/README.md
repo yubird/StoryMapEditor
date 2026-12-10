@@ -11,6 +11,7 @@
 - [データ移行・形式変換の完了記録](data-migration.md)
 - [Phase.8：地域マップ移行の方針・判断](phase-8-migration.md)
 - [Phase.9：建具設定の移行完了記録](phase9-fixture-transition.md)
+- [Phase.32 公開に向けた点検とリファクタリング](phase-32.md#完了記録)
 - [Phase.31 パレット単独入出力の廃止とMCP外部連携仕様の整理](phase-31.md#完了記録)
 - [Phase.30 光源ツールとMCPでの間取り照会](phase-30.md#完了記録)
 - [Phase.29 PNG出力の拡充とMCP連携](phase-29.md#完了記録)

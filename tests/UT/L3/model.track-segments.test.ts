@@ -14,7 +14,7 @@ import { encodePackage, packageMapDocument, loadPackageFloorplan } from '../../.
 import { PackageStore } from '../../../src/features/persistence/package-store.ts';
 import type { TrackSegment } from '../../../src/features/track/model.ts';
 
-/** 分割セル座標から試験線を作る。@param id ID @param ax 始点列 @param ay 始点行 @param bx 終点列 @param by 終点行 @returns 軌道 */
+/** 分割セル座標から試験線を作る。@param id ID @param ax 始点列 @param ay 始点行 @param bx 終点列 @param by 終点行 @returns 線路 */
 function line(id: string, ax: number, ay: number, bx: number, by: number): TrackSegment { return { id, start: point(ax, ay, 4), end: point(bx, by, 4) }; }
 /** 分岐元の削除・短縮と駅外周の接続を検証する。@param なし @returns なし */
 function connections(): void {
@@ -34,21 +34,21 @@ function normalize(): void {
   assert.equal(blankFillBoundary(doc, new Set())('8,4'), true);
   assert.equal(blankFillBoundary(doc, new Set())('8,6'), false);
   assert.equal(connectTracks(doc), 1); assert.equal(doc.trackLines.length, 2); validateTrackLines(doc);
-  addEdge(doc, 'left', 1); assert.equal(doc.trackLines[0].start.X, 2); assert.throws(/** 軌道の途中の列を削除する。@param なし @returns なし */ () => deleteLine(doc, 'x', 3), /軌道/);
+  addEdge(doc, 'left', 1); assert.equal(doc.trackLines[0].start.X, 2); assert.throws(/** 線路の途中の列を削除する。@param なし @returns なし */ () => deleteLine(doc, 'x', 3), /線路/);
 }
 /** 新形式の保存往復と破損端点・参照の拒否を検証する。@param なし @returns 検証完了 */
 async function persistence(): Promise<void> {
   const doc = createDocument(16, 16); doc.trackLines = [line('a', 4, 4, 20, 12)];
   const blob = await encodePackage(doc, new Map()), store = await PackageStore.open(blob); assert.deepEqual((store.manifest as any).fileInfo.format, { formatVersion: 5, subsetVersion: 1 });
   const restored = packageMapDocument(store); assert.deepEqual(restored.trackLines, doc.trackLines); assert.equal('tracks' in (store.region as any).drawingData, false);
-  assert.throws(/** 必須配列の欠落を読む。@param なし @returns 軌道 */ () => parseTrackLines(undefined, doc), /一覧/);
-  assert.throws(/** 小数の分割座標を読む。@param なし @returns 軌道 */ () => parseTrackLines([{ ...doc.trackLines![0], start: { X: 1, Y: 1, SX: .5, SY: 0 } }], doc), /分割セル/);
-  assert.throws(/** 旧形式の駅接続を読む。@param なし @returns 軌道 */ () => parseTrackLines([{ ...doc.trackLines![0], endConnection: { stationId: 'old', side: 'left' } }], doc), /接続設定/);
+  assert.throws(/** 必須配列の欠落を読む。@param なし @returns 線路 */ () => parseTrackLines(undefined, doc), /一覧/);
+  assert.throws(/** 小数の分割座標を読む。@param なし @returns 線路 */ () => parseTrackLines([{ ...doc.trackLines![0], start: { X: 1, Y: 1, SX: .5, SY: 0 } }], doc), /分割セル/);
+  assert.throws(/** 旧形式の駅接続を読む。@param なし @returns 線路 */ () => parseTrackLines([{ ...doc.trackLines![0], endConnection: { stationId: 'old', side: 'left' } }], doc), /接続設定/);
   doc.trackLines[0].startConnection = { trackId: 'missing' }; assert.throws(/** 不正な接続参照を検証する。@param なし @returns なし */ () => validateTrackLines(doc), /接続先/);
 }
 test('斜め分岐・駅外周と接続解除', connections);
-test('軌道の正規化・重なり拒否・行列変更', normalize);
-test('軌道線分の新形式保存往復・不正値拒否', persistence);
+test('線路の正規化・重なり拒否・行列変更', normalize);
+test('線路線分の新形式保存往復・不正値拒否', persistence);
 
 /** 旧形式と未知・不正な形式番号を通常・段階読み込みで拒否する。@param なし @returns 完了 */
 async function formatRejection(): Promise<void> {
@@ -71,7 +71,7 @@ function copiedConnections(): void {
   assert.deepEqual(copied.trackLines![0].endConnection, { stationId: copied.stations[0].id }); validateTrackLines(copied);
 }
 test('旧形式・未知の組・不正な形式番号を拒否', formatRejection);
-test('施設コピーの軌道と駅接続は独立したIDを持つ', copiedConnections);
+test('施設コピーの線路と駅接続は独立したIDを持つ', copiedConnections);
 
 /** 駅内部・貫通・角への接触を拒否し、外側からの明示的な辺中央接続を許可する。@param なし @returns なし */
 function stationBoundaries(): void {
@@ -92,7 +92,7 @@ function stationBoundaries(): void {
   const moved = { ...station, origin: point(24, 32, 4) }, expanded = { ...station, cells: [...station.cells, '-4,1' as const] };
   for (const candidate of [moved, expanded]) { assert.match(placementError(doc, candidate)!, /駅/); assert.match(createPlacementCheck(doc, station)(candidate)!, /駅/); }
 }
-/** 駅へ潜り込む軌道を地域・間取りの読込と検証済み復元でも拒否する。@param なし @returns 完了 */
+/** 駅へ潜り込む線路を地域・間取りの読込と検証済み復元でも拒否する。@param なし @returns 完了 */
 async function rejectStationIntrusion(): Promise<void> {
   const doc = createDocument(16, 16); addFacility(doc, 8, 8, 'station'); doc.trackLines = [line('inside', 20, 33, 34, 33)];
   const invalidRegion = await PackageStore.open(await encodePackage(doc, new Map()));
@@ -106,10 +106,10 @@ async function rejectStationIntrusion(): Promise<void> {
   validateTrackLines(connectedDoc); const connectedStore = await PackageStore.open(await encodePackage(connectedDoc, new Map()));
   assert.deepEqual(packageMapDocument(connectedStore).trackLines, connectedDoc.trackLines);
 }
-test('軌道と駅は外側から端点の辺中央へだけ接続し、駅の重ね配置も拒否', stationBoundaries);
+test('線路と駅は外側から端点の辺中央へだけ接続し、駅の重ね配置も拒否', stationBoundaries);
 test('駅内部への侵入を読込で拒否し、正しい駅間の端点接続を保存する', rejectStationIntrusion);
 
-test('軌道のない地域でも駅と他の配置物の重なりを読み込み時に拒否する', /** 一般施設同士・施設と駅・駅同士の重なりを検証する。@param なし @returns 完了 */ async () => {
+test('線路のない地域でも駅と他の配置物の重なりを読み込み時に拒否する', /** 一般施設同士・施設と駅・駅同士の重なりを検証する。@param なし @returns 完了 */ async () => {
   const doc = createDocument(16, 16);
   addFacility(doc, 4, 4);
   addFacility(doc, 4, 4);
@@ -174,7 +174,7 @@ async function facilityConnection(): Promise<void> {
   const moved = structuredClone(doc); facility.origin = point(32, 32, 4); syncStationConnections(moved, doc); assert.deepEqual(rail.endConnection, { facilityId: facility.id });
   const deleted = structuredClone(doc); doc.facilities = []; syncStationConnections(deleted, doc); assert.equal(rail.endConnection, undefined);
 }
-test('施設へ軌道を接続し移動・削除・保存に追従する', facilityConnection);
+test('施設へ線路を接続し移動・削除・保存に追従する', facilityConnection);
 
 /** 駅接続がある旧3/0を一括・段階読み込みで拒否する。@param なし @returns 完了 */
 async function readVersionThree(): Promise<void> {

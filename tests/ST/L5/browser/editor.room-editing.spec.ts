@@ -1,3 +1,4 @@
+import { pngPath } from '../../../helpers/evidence.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { planShape } from '../../../../src/features/floorplan/render-cache.ts';
@@ -9,7 +10,7 @@ import { confirm, clickCell, drag, saved, begin, setRoom } from '../../../helper
 async function registrationWorkflow({ page }: { page: Page }): Promise<void> {
   await begin(page); await confirm(page); await page.getByRole('button', { name: '壁を描く', exact: true }).click();
   for (const [a, b] of [[[8, 8], [12, 8]], [[12, 8], [12, 12]], [[12, 12], [8, 12]], [[8, 12], [8, 8]]] as [number[], number[]][]) await drag(page, a as [number, number], b as [number, number]);
-  await page.locator('#plan-tools').getByRole('button', { name: '部屋を設定', exact: true }).click(); await clickCell(page, 9, 9); await page.getByRole('button', { name: '部屋として登録', exact: true }).click(); await page.screenshot({ path: 'test-results/room-registration.png' }); await page.getByRole('dialog').getByRole('button', { name: 'キャンセル' }).click(); expect((await saved(page)).facilities[0].floorplan!.rooms).toHaveLength(0);
+  await page.locator('#plan-tools').getByRole('button', { name: '部屋を設定', exact: true }).click(); await clickCell(page, 9, 9); await page.getByRole('button', { name: '部屋として登録', exact: true }).click(); await page.screenshot({ path: pngPath('room-registration.png') }); await page.getByRole('dialog').getByRole('button', { name: 'キャンセル' }).click(); expect((await saved(page)).facilities[0].floorplan!.rooms).toHaveLength(0);
   await setRoom(page, 9, 9, '床なしの部屋'); await page.getByRole('button', { name: '表示を設定', exact: true }).click(); await page.getByRole('dialog').locator('input[name=name]').fill('客間'); await confirm(page);
   const original = (await saved(page)).facilities[0].floorplan!; expect(original.floors).toEqual({}); expect(original.rooms[0].name).toBe('客間');
   await expect(page.locator('#selection-details')).toContainText('1㎡\n江戸間なら おおよそ0.6畳\n京間なら おおよそ0.5畳');

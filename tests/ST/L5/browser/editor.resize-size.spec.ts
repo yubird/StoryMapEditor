@@ -1,3 +1,4 @@
+import { pngPath } from '../../../helpers/evidence.ts';
 import { selectFacility, enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { encodeFixture } from '../../../helpers/package-codec.ts';
@@ -19,7 +20,7 @@ async function resize(page: Page, inclusive: boolean): Promise<void> {
   await expect(page.locator('#resize-size')).toHaveText('1.0 × 1.0');
   await page.mouse.move(box.x + 32 + (8 + (inclusive ? 16.5 : 17)) * 8, box.y + 32 + (8 + (inclusive ? 7.5 : 8)) * 8, { steps: 5 });
   await expect(page.locator('#resize-size')).toHaveText('4.1 × 2.0'); await expect(page.locator('#resize-size')).toBeVisible();
-  await page.screenshot({ path: 'test-results/resize-size.png' }); await page.mouse.up(); await expect(page.locator('#resize-size')).toBeHidden();
+  await page.screenshot({ path: pngPath('resize-size.png') }); await page.mouse.up(); await expect(page.locator('#resize-size')).toBeHidden();
 }
 /** 地域の施設・駅のアンカー寸法を確認する。@param fixture 画面 @returns 完了 */
 async function mapSizes({ page }: { page: Page }): Promise<void> {

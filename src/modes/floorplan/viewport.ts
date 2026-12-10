@@ -14,7 +14,7 @@ import type { FloorplanEditor } from './editor.ts';
 
 interface Viewport { left: number; top: number; width: number; height: number }
 
-/** 間取りの画面と選択ガイドを描く。@param ctx 描画先 @param plan 表示する階 @param editor 間取りの操作状態 @param scale 基準セルの表示幅 @param viewport 表示範囲 @param sizeLabel 拡縮寸法の表示先 @param hiddenTunnel 仮表示で隠す隧道ID @param hiddenShapeId 下書き表示に置き換える対象ID @param drawAllSelection 全体選択の表示処理 @param readOnly 閲覧専用か @param dimObjects 光源配置中に家具・景観を薄く表示するか @returns なし */
+/** 間取りの画面と選択ガイドを描く。@param ctx 描画先 @param plan 表示する階 @param editor 間取りの操作状態 @param scale 基準セルの表示幅 @param viewport 表示範囲 @param sizeLabel 拡縮寸法の表示先 @param hiddenTunnel 仮表示で隠すトンネルID @param hiddenShapeId 下書き表示に置き換える対象ID @param drawAllSelection 全体選択の表示処理 @param readOnly 閲覧専用か @param dimObjects 光源配置中に家具・景観を薄く表示するか @returns なし */
 export function drawFloorplanViewport(
   ctx: CanvasRenderingContext2D, plan: Floorplan, editor: FloorplanEditor, scale: number,
   { left, top, width, height }: Viewport, sizeLabel: HTMLElement, hiddenTunnel: string | undefined, hiddenShapeId: string | undefined,

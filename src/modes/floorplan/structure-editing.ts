@@ -1,9 +1,9 @@
+import { ceilingHeight, MIN_CEILING_CM, MAX_CEILING_CM } from '../../features/fixture-presets/model.ts';
 import { buildingNameHit } from '../../features/floorplan/building-render.ts';
-import { buildingLabelCenter, buildingAt, confirmedBuildingSelection, validateBuildingOverlap, detectBuilding, connectsBuilding, updateBuilding, type PlanBuilding } from '../../features/floorplan/buildings.ts';
-import { StructureTools } from '../../features/floorplan/structure-tools.ts';
+import { reconcileBuildingHeights, buildingLabelCenter, buildingAt, confirmedBuildingSelection, validateBuildingOverlap, detectBuilding, connectsBuilding, updateBuilding, type PlanBuilding } from '../../features/floorplan/buildings.ts';
+import { type FloorplanToolMenu } from '../../features/floorplan/tool-menu.ts';
 import { selectStructure, type StructureSelection } from '../../features/floorplan/structure-selection.ts';
 import { deleteBuildingLevel, placeStructure } from '../../features/floorplan/structure-edit.ts';
-import { PillarTools } from '../../features/floorplan/pillar-tools.ts';
 import { pillarAt } from '../../features/floorplan/pillars.ts';
 import { DEFAULT_FONT_SIZE } from '../../features/labels/defaults.ts';
 import { editSnapshot } from '../../features/history/edit-snapshot.ts';
@@ -26,8 +26,8 @@ interface StructureHost {
   readonly activeId: string | null;
   activeLevel: Floorplan['level'];
   selection: FloorplanEditor['selection'];
-  readonly pillarTools: PillarTools | undefined;
-  readonly structureTools: StructureTools | undefined;
+  readonly pillarTools: FloorplanToolMenu | undefined;
+  readonly structureTools: FloorplanToolMenu | undefined;
   button(parent: HTMLElement, action: string, name: string): void;
   facility(): Facility | undefined;
   plan(): Floorplan | undefined;
@@ -54,7 +54,6 @@ export class FloorplanStructureEditing {
   structureBuildingId: string | null = null;
   structureGroundMove = false;
   structureCopyName = '';
-  pendingBuildingAnchor: string | null = null;
   structureOperation: '移動' | 'コピー' = '移動';
 
   /** 間取りの状態と文書操作を受け取る。@param editor 間取りの操作 @param host 文書の操作 @returns なし */
@@ -68,35 +67,55 @@ export class FloorplanStructureEditing {
   private async chooseStructureAction(at:Cell):Promise<void>{
     const root=this.editor.facility()!.floorplan!,level=floorNumber(this.editor.plan()!),wall=this.editor.wallAt(at),pillar=pillarAt(this.editor.plan()!,at);
     let direct=buildingAt(root,level,at,wall?.id);
-    if(!direct&&!this.pendingBuildingAnchor){const ctx=element<HTMLCanvasElement>('#map-canvas').getContext('2d')!;for(const item of root.buildings??[]){const part=item.selection.levels[level];if(part&&(part.floors.length||part.walls.length||part.site.length||part.pillars.length)&&buildingNameHit(ctx,item,at,root,level,this.host.scale())){direct=item;break;}}}
-    const detected=direct&&!this.pendingBuildingAnchor?direct.selection:selectStructure(root,level,at,wall?.id,pillar?.id);
+    if(!direct){const ctx=element<HTMLCanvasElement>('#map-canvas').getContext('2d')!;for(const item of root.buildings??[]){const part=item.selection.levels[level];if(part&&(part.floors.length||part.walls.length||part.site.length||part.pillars.length)&&buildingNameHit(ctx,item,at,root,level,this.host.scale())){direct=item;break;}}}
+    const detected=direct?.selection??selectStructure(root,level,at,wall?.id,pillar?.id);
 
     if(!detected){this.clearStructure();this.host.refresh();this.host.notify('壁・床材・柱または地下の掘削範囲を選択してください。');return;}
-    if(this.pendingBuildingAnchor){
-      if(level!==1){this.host.notify('1階で基準位置を選択してください。',true);return;}
-      const next=structuredClone(root),building=next.buildings?.find(/** 基準を変更する建物を探す。@param item 建物 @returns 一致か */item=>item.id===this.pendingBuildingAnchor);
-      if(!building)return;building.anchor={...at};building.anchorWallId=wall?.id;building.needsReview=true;
-      const before=editSnapshot(this.host.document(),this.editor.activeId!);this.editor.facility()!.floorplan=next;this.pendingBuildingAnchor=null;this.host.commit(before);this.host.notify('基準位置を変更しました。構造を選択して範囲を更新してください。');return;
-    }
     let building=direct;
     if(!building){const candidates:PlanBuilding[]=[];for(const item of root.buildings??[])if(connectsBuilding(detected,item))candidates.push(item);
       if(candidates.length===1)building=candidates[0];
       else if(candidates.length>1){const answer=await this.host.dialog.open('接続している建物を選択',[{id:'building',label:'建物',type:'select',value:`1: ${candidates[0].name}`,options:candidates.map(/** 名称付きの候補を返す。@param item 建物 @param index 候補番号 @returns 表示選択肢 */(item,index)=>`${index+1}: ${item.name}`)}]);if(!answer)return;building=candidates[Number(answer.building.split(':')[0])-1];}
     }
     this.structureSelection=building?structuredClone(building.selection):detected;this.structureBuildingId=building?.id??null;this.structureRoot=root;this.editor.selection={kind:'structure'};this.host.refresh();
-    const options=building?['移動','コピー','削除',...(level>1?['この階の構造を削除']:[]),'範囲を更新','名称を編集','基準を選び直す']:level===1?['登録','削除']:['削除','1階へ移動'];
-    const action=await this.host.dialog.open(building?`建物「${building.name}」`:'未登録の構造',[{id:'operation',label:'操作',type:'select',value:building?(building.needsReview?'範囲を更新':'移動'):level===1?'登録':'削除',options}],(building?.needsReview?'範囲の確認が必要です。移動・コピー・削除の前に範囲を更新してください。\n':'')+'階段・梯子でつながる地下・上層構造も対象です。画面の範囲を確認して操作を選んでください。',undefined,'操作を開始');
+    const options=building?['移動','コピー','編集','削除',...(level>1?['この階の構造を削除']:[]),'範囲を更新']:level===1?['登録','削除']:['削除','1階へ移動'];
+    const action=await this.host.dialog.open(building?`建物「${building.name}」`:'未登録の構造',[{id:'operation',label:'操作',type:'select',value:building?(building.needsReview?'範囲を更新':'移動'):level===1?'登録':'削除',options}],(building ? `天井高 ${ceilingHeight(building.ceilingHeightCm)}cm\n` : '')+(building?.needsReview?'範囲の確認が必要です。移動・コピー・削除の前に範囲を更新してください。\n':'')+'階段・梯子でつながる地下・上層構造も対象です。画面の範囲を確認して操作を選んでください。',undefined,'操作を開始');
     if(!action){this.clearStructure();this.host.refresh();return;}
-    if(action.operation==='基準を選び直す'&&building){this.pendingBuildingAnchor=building.id;this.editor.activeLevel='1階';this.clearStructure();this.host.refresh();this.host.notify('1階の基準位置を選択中');return;}
-    if(action.operation==='登録'||action.operation==='名称を編集'){
-      const values=await this.host.dialog.open(building?'建物名を編集':'建物を登録',[{id:'name',label:'建物名',type:'text',value:building?.name??''},{id:'subtitle',label:'補足',required:false,type:'text',value:building?.subtitle??''},{id:'fontSize',label:'文字サイズ',type:'number',value:String(building?.fontSize??DEFAULT_FONT_SIZE.floorplan),min:4,max:72}]);
-      if(!values){this.clearStructure();this.host.refresh();return;}if(!values.name.trim()||values.name.trim().length>300)throw new Error('建物名を1〜300文字で入力してください。');
-      const size=Number(values.fontSize);if(!Number.isFinite(size)||size<4||size>72)throw new Error('文字サイズは4〜72で指定してください。');
-      if(!building)validateBuildingOverlap(root,detected);
-      const before=editSnapshot(this.host.document(),this.editor.activeId!);
-      if(building){building.name=values.name.trim();building.subtitle=values.subtitle;building.fontSize=size;}
-      else{root.buildings??=[];root.buildings.push({id:crypto.randomUUID(),name:values.name.trim(),subtitle:values.subtitle,anchor:{...at},...(wall?{anchorWallId:wall.id}:{}),selection:detected,needsReview:false,fontSize:size,label:buildingLabelCenter(root,detected)});}
-      this.clearStructure();this.host.commit(before);return;
+    if (action.operation === '登録' || action.operation === '編集') {
+      const oldHeight = ceilingHeight(building?.ceilingHeightCm);
+      const values = await this.host.dialog.open(building ? '建物を編集' : '建物を登録', [
+        { id: 'name', label: '建物名', type: 'text', value: building?.name ?? '' },
+        { id: 'subtitle', label: '補足', required: false, type: 'text', value: building?.subtitle ?? '' },
+        { id: 'fontSize', label: '文字サイズ', type: 'number', value: String(building?.fontSize ?? DEFAULT_FONT_SIZE.floorplan), min: 4, max: 72 },
+        { id: 'ceiling', label: '天井高（cm）', type: 'number', value: String(oldHeight), min: MIN_CEILING_CM, max: MAX_CEILING_CM, step: 10 },
+      ]);
+      if (values) {
+        const name = values.name.trim(), fontSize = Number(values.fontSize), height = ceilingHeight(Number(values.ceiling));
+        if (!name || name.length > 300) throw new Error('建物名を1〜300文字で入力してください。');
+        if (!Number.isFinite(fontSize) || fontSize < 4 || fontSize > 72) throw new Error('文字サイズは4〜72で指定してください。');
+        const next = structuredClone(root);
+        const fields = { name, subtitle: values.subtitle, fontSize };
+        if (building) {
+          const edited = next.buildings!.find(/** 対象棟の下書きを探す。@param item 登録棟 @returns 同じ棟か */ item => item.id === building.id)!;
+          Object.assign(edited, fields);
+          if (height !== oldHeight) {
+            edited.ceilingHeightCm = height;
+            if (reconcileBuildingHeights(root, next, edited.selection, 'height')) {
+              const answer = await this.host.dialog.open('建具の高さを確認', [],
+                `天井高を${oldHeight}cmから${height}cmに変更すると、追従がOFFの建具が天井を超えます。該当する建具の配置寸法を調整しますか？`, undefined, '天井高に合わせて更新');
+              if (!answer) { this.clearStructure(); this.host.refresh(); return; }
+            }
+          }
+        } else {
+          validateBuildingOverlap(root, detected);
+          (next.buildings ??= []).push({ ...fields, ceilingHeightCm: height, id: crypto.randomUUID(), anchor: { ...at },
+            ...(wall ? { anchorWallId: wall.id } : {}), selection: detected, needsReview: false, label: buildingLabelCenter(root, detected) });
+          reconcileBuildingHeights(root, next, detected, 'register');
+        }
+        const before = editSnapshot(this.host.document(), this.editor.activeId!);
+        this.editor.facility()!.floorplan = next;
+        this.clearStructure(); this.host.commit(before);
+      } else { this.clearStructure(); this.host.refresh(); }
+      return;
     }
     if(building&&action.operation==='範囲を更新'){
       const candidate=detectBuilding(root,building),merged:{id:string;name:string}[]=[];
@@ -142,7 +161,13 @@ export class FloorplanStructureEditing {
     const review=this.buildingReview;if(!review)return;
     if(this.editor.facility()?.floorplan!==review.root){this.cancelBuildingReview();throw new Error('間取りが変更されたため、もう一度範囲を確認してください。');}
     if(review.merged.length){const answer=await this.host.dialog.open('建物を併合',[],`建物「${review.name}」に${review.merged.map(/** 併合相手を説明する。@param item 建物 @returns 名称 */item=>`「${item.name}」`).join('、')}を併合します。接続先の建物は独立管理されなくなり、名称と補足が失われます。`,undefined,'併合する');if(!answer)return;}
-    const before=editSnapshot(this.host.document(),this.editor.activeId!);updateBuilding(review.root,review.buildingId,review.merged.map(/** 承認されたIDを得る。@param item 建物 @returns ID */item=>item.id),review.candidate);
+    const next=structuredClone(review.root);updateBuilding(next,review.buildingId,review.merged.map(/** 承認されたIDを得る。@param item 建物 @returns ID */item=>item.id),review.candidate);
+    if (reconcileBuildingHeights(review.root,next,review.candidate)) {
+      const answer = await this.host.dialog.open('建具の高さを確認', [], '更新範囲に天井高への追従がOFFの建具があります。配置済みの建具を調整します。', undefined, '天井高に合わせて更新');
+      if (!answer) { this.cancelBuildingReview(); return; }
+    }
+    const before=editSnapshot(this.host.document(),this.editor.activeId!);
+    this.editor.facility()!.floorplan=next;
     this.buildingReview=null;this.clearStructure();this.editor.selection=null;this.host.commit(before);this.host.notify('建物の範囲を更新しました。');
   }
   /** 選択済み構造のクリック位置を確認する。@param at 位置 @returns 構造内か */

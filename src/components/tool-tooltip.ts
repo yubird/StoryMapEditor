@@ -62,3 +62,9 @@ export class ToolTooltip {
     this.bubble.setAttribute('aria-hidden', 'true'); this.bubble.classList.remove('visible');
   }
 }
+
+/** 図面へキー入力を戻し、直前のツールの吹き出しを閉じる。@param canvas 操作を再開する図面 @returns なし */
+export function focusToolCanvas(canvas: HTMLCanvasElement): void {
+  canvas.focus({ preventScroll: true });
+  ToolTooltip.shared().hide();
+}

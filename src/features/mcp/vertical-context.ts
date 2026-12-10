@@ -6,7 +6,7 @@ import { enclosedByWalls } from '../floorplan/rooms.ts';
 import { shapeMembership } from '../canvas/shape-index.ts';
 import { buildingRef } from './floorplan-overview.ts';
 
-export const CEILING_RULE='同じ平面位置で、直上階の通常の床材は直下階の天井として扱います。屋内で直上に上階の構造がない位置は屋根下、地下の掘削範囲は天井ありとして扱います。壁内や登録部屋内で床材の登録がない範囲は吹き抜けの候補です。天井の実高、見通し、上下階への光の到達は図面だけでは確定できません。';
+export const CEILING_RULE='同じ平面位置で、直上階の通常の床材は直下階の天井として扱います。屋内で直上に上階の構造がない位置は屋根下、地下の掘削範囲は天井ありとして扱います。壁内や登録部屋内で床材の登録がない範囲は吹き抜けの候補です。天井高は登録棟の設定値、未登録の屋内は220cmです。見通しや上下階への光の到達は図面だけでは確定できません。';
 
 type WallGroup=ReturnType<typeof buildingRef> & {walls:PlanWall[]};
 interface Level extends Pick<Floorplan,'division'|'walls'|'floors'> {

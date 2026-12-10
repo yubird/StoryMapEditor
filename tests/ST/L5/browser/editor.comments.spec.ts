@@ -1,33 +1,24 @@
+import { singleFloorplanFixture } from '../../../helpers/package.ts';
+import { encodeFixture, TEST_REGION_ID } from '../../../helpers/package-codec.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { createPackageZip } from '../../../../src/features/persistence/package-zip.ts';
+import { commentFixture } from '../../../helpers/comment-fixture.ts';
 import { WorkPackage } from '../../../../src/features/persistence/work-package.ts';
 import { scenarioPath } from '../../../../src/features/comments/editing.ts';
 import { switchFloor, selectFacility, enterFloorplan } from '../../../helpers/canvas.ts';
 import { canvasPoint } from '../../../helpers/canvas.ts';
-import { sampleWorkFiles, beginWorld, clickWorld } from '../../../helpers/world-editor.ts';
+import { beginWorld, clickWorld } from '../../../helpers/world-editor.ts';
 
 /** 各階のコメントを含む試験作品を開く。@param page 画面 @param twoPlans 間取りを二つ用意するか @returns 対象地域と間取りの情報 */
-async function openCommentFixture(page: import('@playwright/test').Page, twoPlans = false): Promise<{ region: string; plan: string; facility: import('../../../../src/models/map.ts').Facility }> {
-  const { region, files } = await sampleWorkFiles(), comments = JSON.parse(new TextDecoder().decode(files.get('comments.json')));
-  comments.comments[2].position = { X: 0, Y: 0, SX: 0, SY: 0 };
-  comments.comments.push({ ...comments.comments[1], commentId: '40000000-0000-4000-8000-000000000004', floorId: 2, memo: '2階コメント', order: 2 });
-  if (twoPlans) {
-    const plan = '10000000-0000-4000-8000-000000000001', otherPlan = '10000000-0000-4000-8000-000000000002', otherFacility = '00000000-0000-4000-8000-000000000002', regionPath = `regions/${region}/region.json`, planPath = `regions/${region}/floorplans/${plan}.json`;
-    const manifest = JSON.parse(new TextDecoder().decode(files.get('manifest.json'))), world = JSON.parse(new TextDecoder().decode(files.get('world.json'))), map = JSON.parse(new TextDecoder().decode(files.get(regionPath))), floor = JSON.parse(new TextDecoder().decode(files.get(planPath)));
-    const facility = structuredClone(map.drawingData.facilities[0]); facility.id = otherFacility; facility.floorplanId = otherPlan; facility.origin.X = 10; map.drawingData.facilities.push(facility);
-    floor.id = otherPlan; floor.facilityId = otherFacility; manifest.regions[0].floorplans.push(otherPlan); world.indexes.furnitureNames[otherPlan] = world.indexes.furnitureNames[plan];
-    const tiles = `tiles/regions/${region}/floorplans/`;
-    for (const [path, bytes] of files) if (path.startsWith(tiles + plan + '/')) files.set(tiles + otherPlan + path.slice(tiles.length + plan.length), bytes);
-    comments.comments.push({ ...comments.comments[1], commentId: '40000000-0000-4000-8000-000000000005', floorplanId: otherPlan, memo: '別の間取り', order: 3 });
-    for (const [path, value] of [['manifest.json', manifest], ['world.json', world], [regionPath, map], [`regions/${region}/floorplans/${otherPlan}.json`, floor]] as const) files.set(path, new TextEncoder().encode(JSON.stringify(value)));
-  }
-  files.set('comments.json', new TextEncoder().encode(JSON.stringify(comments)));
-  const blob = await createPackageZip(files), work = await WorkPackage.open(blob), facility = (await work.loadRegion(region)).document.facilities.find(/** 間取りを持つ施設を選ぶ。@param item 施設 @returns 対象か */ item => !!item.floorplanId)!;
-  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'comments.smepkg', mimeType: 'application/x-smepkg', buffer: Buffer.from(await blob.arrayBuffer()) });
-  await clickWorld(page, 8, 12); await expect(page.getByRole('button', { name: '地域を編集', exact: true })).toBeEnabled();
-  return { region, plan: facility.floorplanId!, facility };
+async function openCommentFixture(page: import('@playwright/test').Page, twoPlans = false) {
+  const { region, facility, data } = commentFixture(twoPlans ? 'two-facilities' : 'upper-floor');
+  const bytes = await encodeFixture(JSON.stringify(region));
+  await page.goto('/');
+  await page.locator('#file').setInputFiles({ name: 'comments.smepkg', mimeType: 'application/x-smepkg', buffer: bytes });
+  await clickWorld(page, 2, 2);
+  await expect(page.getByRole('button', { name: '地域を編集', exact: true })).toBeEnabled();
+  return { region: TEST_REGION_ID, plan: facility.floorplanId!, facility, data };
 }
 
 /** 現在の画面から作品を保存して読み直す。@param page 画面 @param world ワールド画面か @returns 保存作品 */
@@ -38,7 +29,7 @@ async function saveCommentFixture(page: import('@playwright/test').Page, world =
 }
 
 test('間取りの各階のコメント移動は階IDを変えず、2階削除時はその階だけ消える', /** 階ごとの移動と削除の保存結果を確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
-  const { region, plan, facility } = await openCommentFixture(page); await page.getByRole('button', { name: '地域を編集', exact: true }).click(); await expect(page.locator('#loading-dialog')).toBeHidden(); await expect(page.locator('#map-tools')).toBeVisible(); await selectFacility(page, facility); await enterFloorplan(page);
+  const { region, plan, facility, data } = await openCommentFixture(page); await page.getByRole('button', { name: '地域を編集', exact: true }).click(); await expect(page.locator('#loading-dialog')).toBeHidden(); await expect(page.locator('#map-tools')).toBeVisible(); await selectFacility(page, facility); await enterFloorplan(page);
   for (const floor of [1, 2]) {
     if (floor === 2) { await page.locator('#plan-tools [data-plan-tool=select]').click(); await switchFloor(page, '2階'); }
     await page.locator('#plan-tools [data-plan-tool=select]').click();
@@ -58,7 +49,12 @@ test('間取りの各階のコメント移動は階IDを変えず、2階削除�
   await page.locator('#map-canvas').click({ position: await canvasPoint(page, { x: 4.125, y: 3.125 }) }); await page.getByRole('dialog').getByRole('button', { name: '操作を開始', exact: true }).click(); await page.getByRole('dialog').getByLabel('建物名').fill('試験建物'); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
   await switchFloor(page, '2階'); await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.down(); await expect(page.getByRole('menu', { name: '選択モード' })).toBeVisible(); await page.mouse.up(); await page.getByRole('menuitem', { name: '構造を選択', exact: true }).click();
   await page.locator('#map-canvas').click({ position: await canvasPoint(page, { x: 4.125, y: 3.125 }) }); await selectChoice(page.getByRole('dialog').getByRole('combobox', { includeHidden: true, name: '操作', exact: true }), 'この階の構造を削除'); await page.getByRole('dialog').getByRole('button', { name: '操作を開始', exact: true }).click(); await page.getByRole('dialog').getByRole('button', { name: 'この階の構造を削除', exact: true }).click();
-  const deleted = await saveCommentFixture(page), savedPlan = JSON.parse(new TextDecoder().decode(await deleted.floorplanBytes(region, plan))); expect(savedPlan.floorplan.upperFloors).toHaveLength(0); expect(deleted.commentData.comments.map(/** 残ったIDを返す。@param item コメント @returns ID */ item => item.commentId).sort()).toEqual(['40000000-0000-4000-8000-000000000001', '40000000-0000-4000-8000-000000000002', '40000000-0000-4000-8000-000000000003']);
+  const deleted = await saveCommentFixture(page);
+  const savedPlan = JSON.parse(new TextDecoder().decode(await deleted.floorplanBytes(region, plan)));
+  expect(savedPlan.floorplan.upperFloors).toHaveLength(0);
+  const remaining = data.comments.filter(/** 2階以外のコメントを残す。@param item 元のコメント @returns 残るか */ item => item.floorId !== 2);
+  const ids = remaining.map(/** コメントのIDを取り出す。@param item コメント @returns ID */ item => item.commentId);
+  expect(deleted.commentData.comments.map(/** 保存されたIDを取り出す。@param item コメント @returns ID */ item => item.commentId).sort()).toEqual(ids.sort());
 });
 
 test('施設の削除は間取りの全階のコメントを削除し、地域とワールドは残す', /** 施設削除後の作品を確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
@@ -69,9 +65,26 @@ test('施設の削除は間取りの全階のコメントを削除し、地域�
 });
 
 test('地域の削除は地域と全間取りのコメントを削除しワールドを残す', /** 地域削除後とUndo後の保存内容を確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
-  await openCommentFixture(page, true); await page.getByRole('button', { name: '地域を削除', exact: true }).click(); await page.getByRole('dialog').getByRole('button', { name: '地域を削除' }).click();
-  const saved = await saveCommentFixture(page, true); expect(saved.regions).toHaveLength(0); expect(saved.commentData.comments.map(/** 対象を得る。@param item コメント @returns 対象種別 */ item => item.commentTarget)).toEqual(['world']);
-  await page.locator('.world-header [data-world-command=undo]').click(); const restored = await saveCommentFixture(page, true); expect(restored.commentData.comments).toHaveLength(5);
+  const { region, data } = await openCommentFixture(page, true);
+  const plans = new Set<string>();
+  for (const comment of data.comments) if (comment.floorplanId) plans.add(comment.floorplanId);
+  expect(plans.size).toBe(2);
+  const worldComments = data.comments.filter(/** ワールドに残るコメントを選ぶ。@param item コメント @returns 残るか */ item => item.commentTarget === 'world');
+  expect(worldComments).toHaveLength(1);
+
+  await page.getByRole('button', { name: '地域を削除', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: '地域を削除' }).click();
+  const saved = await saveCommentFixture(page, true);
+  expect(saved.regions).toHaveLength(0);
+  expect(saved.commentData.comments).toEqual(worldComments);
+
+  await page.locator('.world-header [data-world-command=undo]').click();
+  const restored = await saveCommentFixture(page, true);
+  expect(new Set(restored.floorplans.get(region))).toEqual(plans);
+  expect(restored.commentData.scenarioItems).toHaveLength(data.scenarioItems.length);
+  expect(restored.commentData.scenarioItems).toEqual(expect.arrayContaining(data.scenarioItems));
+  expect(restored.commentData.comments).toHaveLength(5);
+  expect(restored.commentData.comments).toEqual(expect.arrayContaining(data.comments));
 });
 
 test('シナリオ構成で最大3層を一覧から設定する', /** 必須名称と複数層の一括設定を確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
@@ -245,13 +258,10 @@ test('ワールドでScenarioとコメントを作成し保存して読み直す
 
 test('地域と間取りで初回シナリオ構成・コメント保存・一覧ジャンプを行う', /** 三モードの所属と保存往復を確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
   test.setTimeout(60_000);
-  const { region, files } = await sampleWorkFiles();
-  const world = JSON.parse(new TextDecoder().decode(files.get('world.json'))); world.scenarioLayers = [];
-  files.set('world.json', new TextEncoder().encode(JSON.stringify(world))); files.set('comments.json', new TextEncoder().encode(JSON.stringify({ scenarioItems: [], comments: [] })));
-  const blob = await createPackageZip(files), work = await WorkPackage.open(blob), document = (await work.loadRegion(region)).document;
-  const facility = document.facilities.find(/** 間取りを持つ施設を選ぶ。@param item 施設 @returns 間取りがあるか */ item => !!item.floorplanId)!;
-  await page.goto('/'); const chooser = page.waitForEvent('filechooser'); await page.locator('#empty-map').getByRole('button', { name: '作品を開く', exact: true }).click(); await (await chooser).setFiles({ name: 'comments.smepkg', mimeType: 'application/x-smepkg', buffer: Buffer.from(await blob.arrayBuffer()) });
-  await clickWorld(page, 8, 12); await expect(page.getByRole('button', { name: '地域を編集' })).toBeEnabled(); await page.getByRole('button', { name: '地域を編集' }).click();
+  const { region: document, facility } = singleFloorplanFixture();
+  const bytes = await encodeFixture(JSON.stringify(document));
+  await page.goto('/'); const chooser = page.waitForEvent('filechooser'); await page.locator('#empty-map').getByRole('button', { name: '作品を開く', exact: true }).click(); await (await chooser).setFiles({ name: 'comments.smepkg', mimeType: 'application/x-smepkg', buffer: bytes });
+  await clickWorld(page, 2, 2); await expect(page.getByRole('button', { name: '地域を編集' })).toBeEnabled(); await page.getByRole('button', { name: '地域を編集' }).click();
   await page.locator('#map-tools [data-action=comment-tool]').click(); const dialog = page.getByRole('dialog'); await expect(dialog.getByRole('heading')).toHaveText('シナリオ構成'); await dialog.getByLabel('第1層の名称').fill('話'); await dialog.getByRole('button', { name: '確定' }).click();
   await page.locator('.extension-panel-rail [data-panel=scenario-settings]').click();
   await expect(page.locator('#map-tools [data-action=comment-tool]')).toHaveClass(/active/); await expect(page.locator('#map-tools [data-tool=select]')).not.toHaveClass(/active/);
@@ -260,7 +270,7 @@ test('地域と間取りで初回シナリオ構成・コメント保存・一�
   const progress = page.locator('#loading-dialog');
   let saved = await saveCommentFixture(page);
   await expect(progress).toBeHidden();
-  expect(saved.commentData.comments[0]).toMatchObject({ commentTarget: 'region', regionId: region, position: { X: 1, Y: 1, SX: 0, SY: 0 }, memo: '地域コメント' });
+  expect(saved.commentData.comments[0]).toMatchObject({ commentTarget: 'region', regionId: TEST_REGION_ID, position: { X: 1, Y: 1, SX: 0, SY: 0 }, memo: '地域コメント' });
   await page.locator('#map-tools [data-tool=select]').click();
   const moved = await canvasPoint(page, { x: 1.625, y: 1.625 }); await page.locator('#map-canvas').click({ position: p });
   const deleteComment = page.getByRole('button', { name: 'コメントを削除' });
@@ -276,7 +286,7 @@ test('地域と間取りで初回シナリオ構成・コメント保存・一�
   const q = await canvasPoint(page, { x: 2.125, y: 2.125 }); await page.locator('#map-canvas').click({ position: q }); await dialog.getByLabel('話（整数）').fill('2'); await dialog.getByLabel('メモ').fill('間取りコメント'); await dialog.getByRole('button', { name: '確定' }).click();
   saved = await saveCommentFixture(page);
   await expect(progress).toBeHidden();
-  expect(saved.commentData.comments[1]).toMatchObject({ commentTarget: 'floorplan', regionId: region, floorplanId: facility.floorplanId, floorId: 1, memo: '間取りコメント' });
+  expect(saved.commentData.comments[1]).toMatchObject({ commentTarget: 'floorplan', regionId: TEST_REGION_ID, floorplanId: facility.floorplanId, floorId: 1, memo: '間取りコメント' });
   await page.locator('.extension-panel-rail [data-panel=comments-list]').click();
   const list = page.locator('.comment-list'); await expect(list.getByText('間取りコメント', { exact: true })).toBeVisible();
   await expect(page.locator('#status')).toHaveText('保存ファイルを書き出しました。');

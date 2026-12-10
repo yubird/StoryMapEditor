@@ -1,3 +1,4 @@
+import { focusToolCanvas } from '../../components/tool-tooltip.ts';
 import { RenderCache } from '../../features/mcp/render-cache.ts';
 import { worldPlaces, type PlaceArgs } from '../../features/mcp/places.ts';
 import { editorViewport } from '../../features/mcp/context.ts';
@@ -117,7 +118,6 @@ export class WorldEditor {
   private nameCells = new Set<CellKey>();
   private selectedCell: Cell | null = null;
   private gesture: Gesture | null = null;
-  private measurementTool: WorldTool = 'select';
   private measure: { start: Cell; end: Cell } | null = null;
   private scale = 16;
   private frame: number | null = null;
@@ -210,7 +210,7 @@ export class WorldEditor {
         if (this.tool === 'comment' && !this.state.scenarioLayers.length) { this.tool = 'select'; this.update(); }
       }
     );
-    if (tool) { if (tool === this.tool) this.clearStatus(); if (tool === 'measure' && this.tool !== 'measure') this.measurementTool = this.tool; this.brush.cancel(); this.cancelGesture(); if (tool !== 'name' && tool !== 'name-brush') { this.nameCells.clear(); } this.tool = tool; this.selectedComment = null; this.selectedLandmark = null; this.selectedRegion = null; this.selectedLabel = null; this.selectedCell = null; this.measure = null; this.update(); return; }
+    if (tool) { if (tool === this.tool) this.clearStatus(); this.brush.cancel(); this.cancelGesture(); if (tool !== 'name' && tool !== 'name-brush') { this.nameCells.clear(); } this.tool = tool; this.selectedComment = null; this.selectedLandmark = null; this.selectedRegion = null; this.selectedLabel = null; this.selectedCell = null; this.measure = null; this.update(); return; }
     await this.command(button.dataset.worldCommand ?? '');
   }
 
@@ -1052,11 +1052,24 @@ export class WorldEditor {
         if (menu.classList.contains('world-edit-menu')) this.root.querySelector<HTMLElement>('[data-world-command=edit-menu]')?.focus();
         else this.canvas.focus();
       }
-      else if (this.tool === 'measure') { this.cancelGesture(); this.measure = null; this.tool = this.measurementTool; this.notify('計測を解除しました。'); }
-      else if (this.gesture) this.cancelGesture();
-      else if (this.brush.editingShape) { this.clearStatus(); this.brush.closeShape(); }
-      else if (this.tool === 'name-place') { this.tool = 'select'; this.clearPlacementGuide(); }
-      else { this.selectedLabel = null; this.selectedCell = null; this.selectedLandmark = null; this.selectedRegion = null; this.selectedComment = null; }
+      else {
+        if (this.tool === 'measure' && this.measure) {
+          this.cancelGesture();
+          this.measure = null;
+          this.clearStatus();
+        } else if (this.gesture) this.cancelGesture();
+        else if (this.brush.editingShape) { this.clearStatus(); this.brush.closeShape(); }
+        else {
+          const leavingMeasurement = this.tool === 'measure';
+          this.tool = 'select';
+          if (leavingMeasurement) this.notify('計測を解除しました。');
+          this.nameCells.clear();
+          this.selectedLabel = null; this.selectedCell = null; this.selectedLandmark = null;
+          this.selectedRegion = null; this.selectedComment = null;
+          this.clearPlacementGuide();
+        }
+        focusToolCanvas(this.canvas);
+      }
       this.update();
       event.preventDefault();
       return;

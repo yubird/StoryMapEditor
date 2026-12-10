@@ -8,7 +8,7 @@ export type PresetFixture = { id: string; parentId: string; start: GridPoint; en
 );
 
 /** JSONの建具設定と開閉状態を検証する。座標・親子関係は間取りの読み込み側で検証する。@param value 建具の保存値 @param windowTopLimit 保存形式に応じた窓上端の上限 @returns 検証済み設定と開閉状態 */
-export function parseFixtureSettings(value: unknown, windowTopLimit?: number): Pick<PresetFixture, 'configuration' | 'bodyState'> & { kind: FixtureKind; shutters?: boolean; shutterState?: FixtureState | null } {
+export function parseFixtureSettings(value: unknown, windowTopLimit = 300): Pick<PresetFixture, 'configuration' | 'bodyState'> & { kind: FixtureKind; shutters?: boolean; shutterState?: FixtureState | null } {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('建具の設定が不正です。');
   const raw = value as Record<string, unknown>, kind = raw.kind;
   if (kind !== 'door' && kind !== 'window') throw new Error('建具の種類が不正です。');

@@ -1,3 +1,4 @@
+import { facilityCells } from '../placed-assets/facility-cells.ts';
 import { editDrawingGrid, extendDrawingGrid } from '../canvas/drawing-grid.ts';
 import { shiftComments } from '../comments/grid.ts';
 import { shiftTunnels, tunnelIntersectsRange } from '../tunnel/grid.ts';
@@ -16,12 +17,8 @@ export function createDocument(cols = MAP_INITIAL_SIZE, rows = MAP_INITIAL_SIZE,
   if (!Number.isInteger(cols) || !Number.isInteger(rows) || cols < MAP_MIN_SIZE || rows < MAP_MIN_SIZE || cols > MAP_MAX_SIZE || rows > MAP_MAX_SIZE) throw new Error(`列数・行数は${MAP_MIN_SIZE}〜${MAP_MAX_SIZE}の整数で入力してください。`);
   return { palettes: defaultPalettes(), name: '新しい地域マップ', cols, rows, cellMeters: MAP_CELL_METERS, division, north: 'top', paint: {}, stairs: {}, tracks: {}, trackLines: [], facilities: [], labels: [], directions: [], objectNames: { furniture: [], landscape: [] }, objectColors: [] };
 }
-/** 施設の占有セルをキャンバス座標へ変換する。@param facility 施設 @param n 分割数 @returns 占有セル */
-export function facilityCells(facility: Facility, n: number): CellKey[] {
-  const origin = position(facility.origin, n), result: CellKey[] = [];
-  for (const value of facility.cells) { const p = cell(value); result.push(key(origin.x + p.x, origin.y + p.y)); }
-  return result;
-}
+export { facilityCells };
+
 /** 初期サイズの施設または駅を追加する。@param doc マップ @param x 基準列 @param y 基準行 @param kind 配置種類 @param mode 初期文字サイズのモード @returns 新施設 */
 export function addFacility(doc: Landscape, x: number, y: number, kind: Facility['kind'] = 'facility', mode: keyof typeof DEFAULT_FONT_SIZE = 'map'): Facility {
   const facility = initialFacility(doc.division, x, y, kind, mode);
@@ -89,8 +86,8 @@ export function deleteLine(doc: MapDocument, axis: 'x' | 'y', index: number): vo
   const field = axis === 'x' ? 'cols' : 'rows', n = doc.division;
   if (index < 0 || index >= doc[field]) throw new Error('削除対象がありません。');
   if (doc[field] <= 16) throw new Error('列数・行数は16未満にできません。');
-  if (doc.tunnels?.some(/** 隧道が対象にかかるか調べる。@param tunnel 隧道 @returns かかるか */ tunnel => tunnelIntersectsRange(tunnel, axis, index * n, (index + 1) * n))) throw new Error('隧道があるため削除できません。');
-  if (trackOccupiesAxis(doc, axis, index)) throw new Error('軌道があるため削除できません。');
+  if (doc.tunnels?.some(/** トンネルが対象にかかるか調べる。@param tunnel トンネル @returns かかるか */ tunnel => tunnelIntersectsRange(tunnel, axis, index * n, (index + 1) * n))) throw new Error('トンネルがあるため削除できません。');
+  if (trackOccupiesAxis(doc, axis, index)) throw new Error('線路があるため削除できません。');
   const occupied = [...Object.keys(doc.paint), ...Object.keys(doc.tracks), ...Object.keys(doc.stairs)] as CellKey[];
   for (const light of doc.lights ?? []) occupied.push(key(light.cell.x,light.cell.y));
   for (const facility of doc.facilities) occupied.push(...facilityCells(facility, n));

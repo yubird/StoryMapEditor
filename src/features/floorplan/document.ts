@@ -115,11 +115,11 @@ function removePlanLine(plan: Floorplan, axis: 'x' | 'y', index: number, trackGr
     const plan = current;
     for (const light of plan.lights ?? []) if (Math.floor(light.cell[axis]/n) === index) throw new Error('光源があるため削除できません。');
     for (const value of [...plan.site, ...Object.keys(plan.floors)] as CellKey[]) if (Math.floor(cell(value)[axis] / n) === index) throw new Error('敷地・床があるため削除できません。');
-    if (plan.tunnels?.some(/** 隧道が対象にかかるか調べる。@param tunnel 隧道 @returns かかるか */ tunnel => tunnelIntersectsRange(tunnel, axis, index * n, (index + 1) * n))) throw new Error('隧道があるため削除できません。');
-    if (trackOccupiesAxis(plan, axis, index)) throw new Error('軌道があるため削除できません。');
+    if (plan.tunnels?.some(/** トンネルが対象にかかるか調べる。@param tunnel トンネル @returns かかるか */ tunnel => tunnelIntersectsRange(tunnel, axis, index * n, (index + 1) * n))) throw new Error('トンネルがあるため削除できません。');
+    if (trackOccupiesAxis(plan, axis, index)) throw new Error('線路があるため削除できません。');
     const environment = [...Object.keys(plan.paint), ...Object.keys(plan.tracks)] as CellKey[]; for (const station of plan.stations) environment.push(...facilityCells(station, n));
     for (const item of plan.objects) environment.push(...objectCells(item, n));
-    for (const value of environment) if (Math.floor(cell(value)[axis] / n) === index) throw new Error('地形・軌道・駅があるため削除できません。');
+    for (const value of environment) if (Math.floor(cell(value)[axis] / n) === index) throw new Error('地形・線路・駅があるため削除できません。');
     for (const room of plan.rooms) for (const value of room.cells) if (Math.floor(cell(value)[axis] / n) === index) throw new Error('部屋範囲があるため削除できません。');
     for (const wall of plan.walls) {
       const a = position(wall.start, n)[axis] / n, b = position(wall.end, n)[axis] / n;

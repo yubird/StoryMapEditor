@@ -1,3 +1,4 @@
+import { pngPath } from '../../../helpers/evidence.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { switchFloor, selectFacility, enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { createDocument } from '../../../../src/features/map/document.ts';
@@ -108,14 +109,14 @@ async function nativeHelpWorkflow(): Promise<void> {
     await expect(renameDialog.getByRole('button', { name: '閉じる' })).toBeVisible();
     await expect(renameDialog.locator('wa-button svg')).toBeVisible();
     await expect(renameDialog.locator('wa-button.themed-primary').getByRole('button', { name: '確定' })).toHaveCSS('background-color', 'rgb(70, 107, 80)');
-    await editor.screenshot({ path: test.info().outputPath('world-rename.png') });
+    await editor.screenshot({ path: pngPath('world-rename.png') });
     await renameDialog.getByLabel('作品名').press('Escape');
     await expect(rename).toBeFocused();
     const paletteToggle = editor.getByRole('button', { name: 'カラーパレット', exact: true });
     await paletteToggle.click();
     await editor.mouse.move(600, 160);
     await expect(paletteToggle).toHaveCSS('background-color', 'rgb(53, 77, 61)');
-    await editor.screenshot({ path: test.info().outputPath('world-palette.png'), animations: 'disabled' });
+    await editor.screenshot({ path: pngPath('world-palette.png'), animations: 'disabled' });
     await paletteToggle.click();
     await expect(paletteToggle).toBeFocused();
     const fixtureToggle = editor.getByRole('button', { name: '建具設定', exact: true });
@@ -129,7 +130,7 @@ async function nativeHelpWorkflow(): Promise<void> {
     await expect(selectedFixture).toBeFocused();
     await expect(selectedFixture).toHaveCSS('outline-color', 'rgb(163, 195, 156)');
     await editor.mouse.move(600, 160);
-    await editor.screenshot({ path: test.info().outputPath('world-fixture.png'), animations: 'disabled' });
+    await editor.screenshot({ path: pngPath('world-fixture.png'), animations: 'disabled' });
     await selectedFixture.press('Escape');
     await expect(fixtureDialog).toBeVisible();
     await fixtureToggle.click();
@@ -250,7 +251,7 @@ async function nativeHelpWorkflow(): Promise<void> {
     }
     await expect(guide.locator('#scale + table')).toContainText('0.25 m');
     await about.click();
-    await guide.screenshot({ path: 'test-results/desktop-guide.png' });
+    await guide.screenshot({ path: pngPath('desktop-guide.png') });
     expect(await guide.evaluate(/** 横方向のはみ出しを確認する。@param なし @returns はみ出しているか */ () => document.documentElement.scrollWidth > innerWidth)).toBe(false);
     await guideWindow.evaluate(/** ヘルプを最小化する。@param target 対象 @returns なし */ (target) => target.minimize());
     await focusPage(application, editor); await application.evaluate(invokeMenu, 'help-guide'); await expect.poll(windowCount).toBe(2);
@@ -309,7 +310,7 @@ async function nativeHelpWorkflow(): Promise<void> {
       await expect(toggle).toBeFocused();
       await expect(licenses).toHaveURL(listingUrl);
     }
-    await licenses.screenshot({ path: 'test-results/desktop-licenses.png', fullPage: true });
+    await licenses.screenshot({ path: pngPath('desktop-licenses.png'), fullPage: true });
     expect(networkRequests).toEqual([]);
     await guide.close(); await licenses.close(); await focusPage(application, editor);
     await expect.poll(status).toMatchObject({ save: true, undo: true });
@@ -420,7 +421,7 @@ async function nativeAboutWorkflow(): Promise<void> {
   expect(packed.version).toBe(source.version);
   const plist = await readFile(`${bundle}/Contents/Info.plist`, 'utf8');
   expect(plist.match(/<key>CFBundleShortVersionString<\/key>\s*<string>([^<]+)<\/string>/)?.[1]).toBe(source.version);
-  const format = { formatVersion: 9, subsetVersion: 1 };
+  const format = { formatVersion: 9, subsetVersion: 2 };
   expect(JSON.parse(extractFile(archive, 'dist/about.json').toString()).dataFormat).toEqual(format);
   const env: Record<string, string> = {}; for (const [key, value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
   const application = await _electron.launch({ executablePath: `${bundle}/Contents/MacOS/StoryMapEditor`, env });

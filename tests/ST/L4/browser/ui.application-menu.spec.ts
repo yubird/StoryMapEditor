@@ -1,3 +1,4 @@
+import { pngPath } from '../../../helpers/evidence.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { createDocument } from '../../../../src/features/map/document.ts';
 import { load } from '../../../helpers/editor-workspace.ts';
@@ -9,13 +10,13 @@ async function tooltipWorkflow({ page }: { page: Page }): Promise<void> {
   await load(page, createDocument());
   const select = page.getByRole('button', { name: '選択', exact: true }); await select.hover();
   await expect(tooltip).toHaveClass(/visible/); await expect(tooltip).toContainText('選択');
-  for (const name of ['土', '石垣', '水域', '軌道を描く', '施設']) {
+  for (const name of ['土', '石垣', '水域', '線路を描く', '施設']) {
     const button = page.locator(`#map-tools wa-button[data-label="${name}"]`); await button.hover();
     await expect(button.getByRole('button')).toHaveAccessibleName(name);
     await expect(button).not.toHaveAttribute('title'); await expect(tooltip).toHaveAttribute('aria-hidden', 'false'); await expect(tooltip.locator('strong')).toHaveText(name); await expect(tooltip).toHaveCSS('opacity', '1');
     await button.locator('svg').hover(); await expect(tooltip.locator('strong')).toHaveText(name);
   }
-  await expect(tooltip).not.toContainText('ドラッグで配置'); await page.screenshot({ path: 'test-results/phase3-tooltip.png' });
+  await expect(tooltip).not.toContainText('ドラッグで配置'); await page.screenshot({ path: pngPath('phase3-tooltip.png') });
   const palette = page.locator('.extension-panel-rail [data-panel=palette]');
   await palette.locator('svg').hover();
   await expect(tooltip.locator('strong')).toHaveText('カラーパレット');
@@ -47,7 +48,7 @@ async function headerWorkflow({ page }: { page: Page }): Promise<void> {
   await expect(page.locator('#map-name')).toContainText('旭川周辺'); await page.locator('#undo').click(); await expect(page.locator('#map-name')).toContainText('新しい地域マップ'); await expect(page.locator('#redo').getByRole('button')).toBeEnabled();
   await page.keyboard.press('Meta+Shift+z'); await expect(page.locator('#map-name')).toContainText('旭川周辺');
   const waiting = page.waitForEvent('download'); await page.keyboard.press('Meta+Shift+e'); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click(); expect((await waiting).suggestedFilename()).toMatch(/^\d{4}-\d{2}-\d{2}_試験ワールド_旭川周辺\.png$/);
-  await page.mouse.move(800, 500); await page.screenshot({ path: 'test-results/header-toolbar.png' });
+  await page.mouse.move(800, 500); await page.screenshot({ path: pngPath('header-toolbar.png') });
 }
 
 test('左上のファイル編集アイコン・吹き出し・共通ショートカット・パンくず改名', headerWorkflow);

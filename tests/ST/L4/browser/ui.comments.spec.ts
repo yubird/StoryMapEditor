@@ -1,10 +1,13 @@
+import { singleFloorplanFixture } from '../../../helpers/package.ts';
+import { encodeFixture, TEST_REGION_ID } from '../../../helpers/package-codec.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { test, expect } from '@playwright/test';
 import { createPackageZip } from '../../../../src/features/persistence/package-zip.ts';
-import { WorkPackage } from '../../../../src/features/persistence/work-package.ts';
 import { selectFacility, enterFloorplan } from '../../../helpers/canvas.ts';
 import { canvasPoint } from '../../../helpers/canvas.ts';
-import { sampleWorkFiles, beginWorld, clickWorld } from '../../../helpers/world-editor.ts';
+import { commentFixture } from '../../../helpers/comment-fixture.ts';
+import { WorkPackage } from '../../../../src/features/persistence/work-package.ts';
+import { beginWorld, clickWorld } from '../../../helpers/world-editor.ts';
 
 test('Scenario未設定でコメントツールを選ぶと設定画面を開く', /** 設定の取消と確定後の配置を確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
   await beginWorld(page);
@@ -22,12 +25,12 @@ test('Scenario未設定でコメントツールを選ぶと設定画面を開く
 });
 
 test('コメント一覧は先頭行を省略し展開で全文と補足を表示する', /** コメント一覧の折り返しとアイコンを確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
-  const { files } = await sampleWorkFiles(), data = JSON.parse(new TextDecoder().decode(files.get('comments.json'))), original = `${'長い行'.repeat(80)}\n二行目\n三行目`;
+  const { region, data } = commentFixture(), original = `${'長い行'.repeat(80)}\n二行目\n三行目`;
   const longTag = '補足'.repeat(32);
-  data.comments[0].memo = original; delete data.comments[0].fileName;
+  data.comments[0].memo = original;
   data.comments[0].tags = ['chapter/001.txt', longTag];
-  files.set('comments.json', new TextEncoder().encode(JSON.stringify(data))); const blob = await createPackageZip(files);
-  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'list.smepkg', mimeType: 'application/x-smepkg', buffer: Buffer.from(await blob.arrayBuffer()) }); await expect(page.getByLabel('ワールド表示キャンバス')).toBeVisible();
+  const bytes = await encodeFixture(JSON.stringify(region));
+  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'list.smepkg', mimeType: 'application/x-smepkg', buffer: bytes }); await expect(page.getByLabel('ワールド表示キャンバス')).toBeVisible();
   await page.locator('.extension-panel-rail').getByRole('button', { name: 'コメント一覧', exact: true }).click();
   const list = page.locator('.comment-list');
   await expect(list.getByRole('heading', { name: 'コメント一覧' })).toBeVisible();
@@ -58,12 +61,11 @@ test('コメント一覧は先頭行を省略し展開で全文と補足を表�
 });
 
 test('コメントと章のドラッグは差し込みを予告し章を末尾へ移動できる', /** 一覧の並べ替え、折りたたみ、取消を確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
-  const { files } = await sampleWorkFiles(), data = JSON.parse(new TextDecoder().decode(files.get('comments.json')));
+  const { region, data } = commentFixture();
   const first = data.scenarioItems[0].id, last = '30000000-0000-4000-8000-000000000003';
   data.scenarioItems.push({ id: last, parentId: null, value: 2, order: 1 });
   data.comments.push({ ...data.comments[0], commentId: '40000000-0000-4000-8000-000000000004', scenarioItemId: last, position: { X: 9, Y: 12, SX: 0, SY: 0 } });
-  files.set('comments.json', new TextEncoder().encode(JSON.stringify(data)));
-  const bytes = Buffer.from(await (await createPackageZip(files)).arrayBuffer());
+  const bytes = await encodeFixture(JSON.stringify(region));
   await page.goto('/');
   await page.locator('#file').setInputFiles({ name: 'drag.smepkg', mimeType: 'application/x-smepkg', buffer: bytes });
   await expect(page.getByLabel('ワールド表示キャンバス')).toBeVisible();
@@ -114,11 +116,10 @@ test('コメントと章のドラッグは差し込みを予告し章を末尾�
 });
 
 test('間取りから初めてコメントを設定するとシナリオ構成を開く', /** 間取りでの初回設定と取消を確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
-  const { region, files } = await sampleWorkFiles(), world = JSON.parse(new TextDecoder().decode(files.get('world.json'))); world.scenarioLayers = [];
-  files.set('world.json', new TextEncoder().encode(JSON.stringify(world))); files.set('comments.json', new TextEncoder().encode(JSON.stringify({ scenarioItems: [], comments: [] })));
-  const blob = await createPackageZip(files), work = await WorkPackage.open(blob), document = (await work.loadRegion(region)).document, facility = document.facilities.find(/** 間取りを選ぶ。@param item 施設 @returns 間取りありか */ item => !!item.floorplanId)!;
-  await page.goto('/'); const chooser = page.waitForEvent('filechooser'); await page.locator('#empty-map').getByRole('button', { name: '作品を開く', exact: true }).click(); await (await chooser).setFiles({ name: 'work.smepkg', mimeType: 'application/x-smepkg', buffer: Buffer.from(await blob.arrayBuffer()) });
-  await clickWorld(page, 8, 12); await expect(page.getByRole('button', { name: '地域を編集' })).toBeEnabled(); await page.getByRole('button', { name: '地域を編集' }).click(); await expect(page.locator('#map-tools')).toBeVisible(); await expect(page.locator('#loading-dialog')).toBeHidden(); await selectFacility(page, facility); await enterFloorplan(page);
+  const { region: document, facility } = singleFloorplanFixture();
+  const bytes = await encodeFixture(JSON.stringify(document));
+  await page.goto('/'); const chooser = page.waitForEvent('filechooser'); await page.locator('#empty-map').getByRole('button', { name: '作品を開く', exact: true }).click(); await (await chooser).setFiles({ name: 'work.smepkg', mimeType: 'application/x-smepkg', buffer: bytes });
+  await clickWorld(page, 2, 2); await expect(page.getByRole('button', { name: '地域を編集' })).toBeEnabled(); await page.getByRole('button', { name: '地域を編集' }).click(); await expect(page.locator('#map-tools')).toBeVisible(); await expect(page.locator('#loading-dialog')).toBeHidden(); await selectFacility(page, facility); await enterFloorplan(page);
   const tool = page.locator('#plan-tools [data-action=comment-tool]'); await tool.click(); const dialog = page.getByRole('dialog'); await expect(dialog.getByRole('heading')).toHaveText('シナリオ構成'); await page.locator('.extension-panel-rail').getByRole('button', { name: 'シナリオ構成', exact: true }).click(); await expect(tool).not.toHaveClass(/active/);
   await tool.click(); await dialog.getByLabel('第1層の名称').fill('場面'); await selectChoice(dialog.getByLabel('第1層の型'), '文字列'); await dialog.getByRole('button', { name: '確定' }).click();
   await page.locator('#map-canvas').click({ position: await canvasPoint(page, { x: 2.125, y: 2.125 }) }); await expect(dialog.getByLabel('場面（文字列）')).toHaveAttribute('type', 'text');
@@ -133,11 +134,17 @@ test('間取りから初めてコメントを設定するとシナリオ構成�
 });
 
 test('コメント一覧でも検証失敗した地域と間取りへのジャンプを止める', /** 検証失敗が一覧へ反映されることを確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
-  const { files, paths } = await sampleWorkFiles(), path = paths.find(/** 間取りを選ぶ。@param value パス @returns 対象か */ value => value.startsWith('regions/') && value.includes('/floorplans/'))!, raw = JSON.parse(new TextDecoder().decode(files.get(path))); raw.floorplan.division = 3; files.set(path, new TextEncoder().encode(JSON.stringify(raw)));
-  await page.goto('/'); const chooser = page.waitForEvent('filechooser'); await page.locator('#empty-map').getByRole('button', { name: '作品を開く', exact: true }).click(); await (await chooser).setFiles({ name: 'broken.smepkg', mimeType: 'application/x-smepkg', buffer: Buffer.from(await (await createPackageZip(files)).arrayBuffer()) });
-  await clickWorld(page, 8, 12); await expect(page.locator('.world-info [data-selection-details]')).toContainText('検証失敗');
+  const { region, facility, data } = commentFixture();
+  const source = await WorkPackage.open(new Blob([await encodeFixture(JSON.stringify(region))]));
+  const files = await source.copyFiles();
+  const path = `regions/${TEST_REGION_ID}/floorplans/${facility.floorplanId}.json`;
+  const raw = JSON.parse(new TextDecoder().decode(files.get(path)));
+  raw.floorplan.division = 3;
+  files.set(path, new TextEncoder().encode(JSON.stringify(raw)));
+  await page.goto('/'); const chooser = page.waitForEvent('filechooser'); await page.locator('#empty-map').getByRole('button', { name: '作品を開く', exact: true }).click(); await (await chooser).setFiles({ name: 'broken.smepkg', mimeType: 'application/x-smepkg', buffer: Buffer.from(await (await createPackageZip(files, true)).arrayBuffer()) });
+  await clickWorld(page, 2, 2); await expect(page.locator('.world-info [data-selection-details]')).toContainText('検証失敗');
   await page.locator('.extension-panel-rail').getByRole('button', { name: 'コメント一覧', exact: true }).click();
   const list = page.locator('.comment-list');
-  const data = JSON.parse(new TextDecoder().decode(files.get('comments.json'))) as { comments: { commentId: string; commentTarget: string }[] }; await expect(list.getByRole('button', { name: '位置に移動' })).toHaveCount(data.comments.length);
+  await expect(list.getByRole('button', { name: '位置に移動' })).toHaveCount(data.comments.length);
   for (const comment of data.comments) { const button = list.locator(`[data-id="${comment.commentId}"]`).getByRole('button', { name: '位置に移動' }); if (comment.commentTarget === 'world') await expect(button).toBeEnabled(); else await expect(button).toBeDisabled(); } await page.locator('.extension-panel-rail [data-panel=comments-list]').click(); await expect(list).toBeHidden();
 });

@@ -1,18 +1,12 @@
+import { saved } from '../../../helpers/editor-workspace.ts';
 import { canvasPoint, selectFacility, selectCanvasAt, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { test, expect, type Page } from '@playwright/test';
-import { encodeFixture, decodeFixture } from '../../../helpers/package-codec.ts';
-import { readFile } from 'node:fs/promises';
+import { encodeFixture } from '../../../helpers/package-codec.ts';
 import { createDocument, facilityCells } from '../../../../src/features/map/document.ts';
 import { parseMapModel } from '../../../../src/features/persistence/files.ts';
 import { paletteJSON } from '../../../../src/features/palette/palette.ts';
 import { point } from '../../../../src/utils/grid.ts';
-import type { MapDocument } from '../../../../src/models/map.ts';
 
-/** 保存した文書から、別テストで検証する表示位置を除いて読み出す。@param page 画面 @returns 文書 */
-async function saved(page: Page): Promise<MapDocument> {
-  const pending = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click();
-  const doc = parseMapModel((await decodeFixture(await readFile((await (await pending).path())!))).toString()); delete doc.viewport; return doc;
-}
 /** 凹形の名称範囲を施設へ変換し、保存・履歴・出入り口の追加を確認する。@param fixture 画面 @returns 完了 */
 async function conversion({ page }: { page: Page }): Promise<void> {
   const doc = createDocument(); doc.palettes.map.push({ id: 'shop', name: '店舗', color: '#123456' });

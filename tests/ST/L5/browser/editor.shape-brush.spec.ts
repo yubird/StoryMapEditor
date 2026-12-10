@@ -161,7 +161,15 @@ test('形状パレットの直線・ペン曲線・塗りつぶしとEscapeは�
   await page.getByRole('button', { name: '戻す', exact: true }).click();
   await page.getByRole('button', { name: 'やり直す', exact: true }).click();
   await page.getByRole('button', { name: '形状を確定', exact: true }).click();
-  expect((await saved(page)).labels[0].cells).toHaveLength(cells.length - 5);
+  const edited = (await saved(page)).labels[0];
+  expect(edited.cells).toHaveLength(cells.length - 5);
+  await page.getByRole('button', { name: '形状を変更', exact: true }).click();
+  await clickCell(page, 32, 24);
+  await page.keyboard.press('Escape');
+  await expect(palette).toBeHidden();
+  await expect(page.getByRole('button', { name: '形状を変更', exact: true })).toBeVisible();
+  await expect(page.locator('#map-canvas')).toBeFocused();
+  expect((await saved(page)).labels[0]).toEqual(edited);
 });
 
 test('間取りの駅は設置物との重なりを拒否し、名称の取消後も別の位置へ置ける', /** 駅と名称範囲の1基準セル初期配置を確認する。@param fixture 画面 @returns 完了 */ async ({ page }) => {

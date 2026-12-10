@@ -1,13 +1,13 @@
 import { selectionLabel } from './selection-label.ts';
 
 /** 項目名と値を右ペインの縦並びで表示する。@param list 定義リスト @param rows 表示項目 @returns なし */
-export function inspectorDetails(list: HTMLElement, rows: readonly (readonly [string, string])[]): void {
+export function inspectorDetails(list: HTMLElement, rows: readonly (readonly [string, string | HTMLElement])[]): void {
   list.replaceChildren();
   for (const [name, value] of rows) {
     const item = document.createElement('div');
     const term = document.createElement('dt'), detail = document.createElement('dd');
     term.textContent = name;
-    detail.textContent = value;
+    detail.append(value);
     item.append(term, detail);
     list.append(item);
   }
@@ -29,4 +29,13 @@ export function inspectorSelection(field: HTMLElement, kind: string, name?: stri
   field.textContent = selectionLabel(kind, name, subtitle);
   const detail = field.closest('dl')?.querySelector<HTMLElement>('[data-selection-details]');
   if (detail) inspectorDetail(detail, details);
+}
+
+/** プリセットの選択内容を右ペインと同じ項目・値の組で表示する。@param rows 表示項目 @returns 読み取り専用の詳細 */
+export function presetSummary(rows: readonly (readonly [string, string | HTMLElement])[]): HTMLElement {
+  const list = document.createElement('dl');
+  list.className = 'inspector-details preset-summary';
+  list.setAttribute('aria-label', '選択中のプリセット');
+  inspectorDetails(list, rows);
+  return list;
 }

@@ -29,7 +29,8 @@ function settings(): void {
 
 /** 不正な開口、雨戸状態、旧形式識別子と旧門を拒否する。@param なし @returns なし */
 function invalid(): void {
-  const { doc } = fixtureDocument();
+  const { doc, plan } = fixtureDocument();
+  plan.floors['14,8'] = 'wood';
   for (const mutate of [
     /** 窓の上端を天井より上にする。@param fixture 建具 @returns なし */ (fixture: any) => { fixture.configuration.sillHeightCm = 170; },
     /** 雨戸なしに開状態を指定する。@param fixture 建具 @returns なし */ (fixture: any) => { fixture.shutters = false; },

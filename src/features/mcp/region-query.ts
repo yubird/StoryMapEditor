@@ -9,11 +9,11 @@ type Surface=RegionRequest['surface'];
 type PaintLayer=MapDocument['paint'];
 type Tracks=ReturnType<typeof trackPaths>;
 
-/** 軌道を描画と同じ接続済み折れ線にする。@param surface 地域 @returns 分割セル単位の各線 */
+/** 線路を描画と同じ接続済み折れ線にする。@param surface 地域 @returns 分割セル単位の各線 */
 function trackPaths(surface:Surface) {
-  return (surface.trackLines ?? []).map(/** 線ごとに描画端点を解決する。@param line 軌道 @returns IDと折れ線 */ line=>({id:line.id,path:trackPath(surface,line)}));
+  return (surface.trackLines ?? []).map(/** 線ごとに描画端点を解決する。@param line 線路 @returns IDと折れ線 */ line=>({id:line.id,path:trackPath(surface,line)}));
 }
-/** 分割セル単位の矩形に掛かる軌道を求める。@param tracks 軌道群 @param rect 矩形 @returns 軌道ID */
+/** 分割セル単位の矩形に掛かる線路を求める。@param tracks 線路群 @param rect 矩形 @returns 線路ID */
 function tracksIn(tracks:Tracks,rect:Bounds):string[] {
   const ids:string[]=[];
   /** 対象矩形を単位セルに変換する。@param p 元座標 @returns 正規化した座標 */
@@ -59,7 +59,7 @@ function candidates(stop:Stop,surface:Surface,roads:Set<CellKey>) {
   }
   return options;
 }
-/** 地点または矩形における地形と軌道を集計する。@param args 照会条件 @param surface 地域 @param paint 塗り @param tracks 軌道 @returns 地形種別と軌道 */
+/** 地点または矩形における地形と線路を集計する。@param args 照会条件 @param surface 地域 @param paint 塗り @param tracks 線路 @returns 地形種別と線路 */
 function inspectArea(args:RegionArgs,surface:Surface,paint:PaintLayer,tracks:Tracks) {
   const n=surface.division;
   if (args.point) {
@@ -81,12 +81,12 @@ function inspectArea(args:RegionArgs,surface:Surface,paint:PaintLayer,tracks:Tra
   return {area:{x:left/n,y:top/n,width:(right-left)/n,height:(bottom-top)/n},terrains,
     trackIds:tracksIn(tracks,{x:left,y:top,width:right-left,height:bottom-top})};
 }
-/** 道路と軌道の組合せが変わった箇所で経路を区切る。@param path 実際の経路 @param paint 塗り @param tracks 軌道 @param n 分割数 @param args ページ条件 @returns 行程順の区間 */
+/** 道路と線路の組合せが変わった箇所で経路を区切る。@param path 実際の経路 @param paint 塗り @param tracks 線路 @param n 分割数 @param args ページ条件 @returns 行程順の区間 */
 function sections(path:CellKey[],paint:PaintLayer,tracks:Tracks,n:number,args:RegionArgs) {
   const groups:{from:Cell;to:Cell;terrain:ReturnType<typeof terrain>;trackIds:string[];cells:number}[]=[];
   for (const at of path) {
     const p=center(at,n),ids=tracksIn(tracks,{...cell(at),width:1,height:1}),previous=groups.at(-1);
-    if (previous && previous.terrain.kind===paint[at] && ids.length===previous.trackIds.length && ids.every(/** 軌道を照合する。@param id 軌道ID @param i 配列位置 @returns 一致するか */ (id,i)=>id===previous.trackIds[i])) {
+    if (previous && previous.terrain.kind===paint[at] && ids.length===previous.trackIds.length && ids.every(/** 線路を照合する。@param id 線路ID @param i 配列位置 @returns 一致するか */ (id,i)=>id===previous.trackIds[i])) {
       previous.to=p;previous.cells++;
     } else groups.push({from:p,to:p,terrain:terrain(paint[at]),trackIds:ids,cells:1});
   }

@@ -1,19 +1,16 @@
+import { saved } from '../../../helpers/editor-workspace.ts';
 import { selectFacility, enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { test, expect, type Page } from '@playwright/test';
-import { encodeFixture, decodeFixture } from '../../../helpers/package-codec.ts';
-import { readFile } from 'node:fs/promises';
+import { encodeFixture } from '../../../helpers/package-codec.ts';
 import { createDocument, addFacility } from '../../../../src/features/map/document.ts';
 import { createFloorplan } from '../../../../src/features/floorplan/document.ts';
 import { makeObject } from '../../../../src/features/placed-assets/objects.ts';
 import { applyPalette } from '../../../../src/features/palette/palette.ts';
-import { parseMapModel } from '../../../../src/features/persistence/files.ts';
 import { VIEW_MARGIN } from '../../../../src/features/canvas/viewport.ts';
 import { rectangle, point } from '../../../../src/utils/grid.ts';
 import type { MapDocument, NameRange, Facility } from '../../../../src/models/map.ts';
 import type { PlanObject } from '../../../../src/features/placed-assets/objects.ts';
 
-/** 文書を保存して取得する。@param page 画面 @returns 文書 */
-async function saved(page: Page): Promise<MapDocument> { const pending = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const doc=parseMapModel((await decodeFixture(await readFile((await (await pending).path())!))).toString());delete doc.viewport;return doc; }
 /** 指定した分割セルをクリックする。@param page 画面 @param at セル位置 @param shift 追加選択か @returns 完了 */
 async function clickCell(page: Page, at: [number, number], shift = false): Promise<void> { await page.locator('#map-canvas').click({ position: { x: 32 + (at[0] + .5) * 8, y: 32 + (at[1] + .5) * 8 }, modifiers: shift ? ['Shift'] : [] }); }
 /** 選択後の文書から対象を取得する。@param doc 文書 @param floor 間取りか @returns 一括編集対象の候補 */

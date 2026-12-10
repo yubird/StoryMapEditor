@@ -22,7 +22,7 @@
 | `source` / `status` | string | source は editor または requested。経路確定は ready、操作中は inactive・selecting・searching・warning。指定経路では noRoad・chooseRoad・unreachable も返す。 |
 | `stops` / `stopIndex` / `requestedStop` / `options` | object[] / integer / object / object[] | 採用地点。道路なしの場合は0始まりの対象番号と要求地点、候補が複数なら対象番号と選択肢を返す。message は状態理由。 |
 | `distanceMeters` / `walkingReference` | number / object | ready 時の道路上の行程（m）、計算元 source、仮定 assumption、速度別の estimates（name・speedKmh・minutes）。時間は待機や滞在を含まない参考値。 |
-| `sections` / `totalSections` / `nextOffset` | object[] / integer / integer または null | 地形・軌道の組合せが連続する区間。各区間は from・to・terrain・trackIds・cells。画面の警告があるときは warning も返す。 |
+| `sections` / `totalSections` / `nextOffset` | object[] / integer / integer または null | 地形・線路の組合せが連続する区間。各区間は from・to・terrain・trackIds・cells。画面の警告があるときは warning も返す。 |
 
 ## 呼び出しと応答例
 

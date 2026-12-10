@@ -4,6 +4,8 @@
 
 新規作成時の文字サイズは、地域20、間取り16とする。モード別の値は `src/features/labels/defaults.ts` で独立して定義する。保存済み要素の文字サイズは変更しない。設定可能な文字サイズは地域8〜72、間取り4〜72の整数。建物名の新規サイズも16とする。文字方向は利用者が横書き・縦書きから選び、収まり具合に応じて自動で方向を切り替えない。
 
+図面上の名称・補足、建物名、計測ラベルは丸い角で縁取る。横書き・縦書きとも、縮小時に文字の角から縁が突き出るのを防ぐ。
+
 右ペインの「表示を設定」では、名称、補足、フォントサイズのうち対象が持つ項目を先に並べる。文字方向、常時表示、半透明、表示位置、オフセット量は対象に応じて区切り見出しの下に表示する。確定すると設定を反映する。色は「色を選択」で扱う。[カラーパレット](editor.brush-fill-and-palettes.md#カラーパレット)
 
 ## 名称の位置と中央配置
@@ -43,6 +45,8 @@
 
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
+| 実装 | `drawOutlinedText / drawNameText` | 縁取りと本文を重ね、書字方向に合わせて描画する | [writing.ts](../../../src/features/labels/writing.ts) |
+| テスト | 縦書きは一文字ずつ描画し縦方向で省略する | 縦書きの省略、横書き・縦書きの丸い縁取りと描画後の状態復元を確認する | [model.writing.test.ts](../../../tests/UT/L3/model.writing.test.ts) |
 | テスト | 既存の小数オフセットは他の設定だけを変えても保存値を保つ | 設定画面を通して旧来の値を保持する | [editor.text-settings.spec.ts](../../../tests/ST/L5/browser/editor.text-settings.spec.ts) |
 | 実装 | `refreshDirectionWarnings` | 施設などの配置変更後に行き先の配置警告を更新する | [markers.ts](../../../src/features/directions/markers.ts) |
 | 実装 | `applyNameRangeCells / transformNameRange` | 名前範囲のセル集合と名称位置を編集する | [editor.ts](../../../src/features/labels/editor.ts) |

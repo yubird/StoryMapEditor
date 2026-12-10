@@ -33,7 +33,7 @@ export function moveSegment(kind: FixtureKind, config: Configuration, from: numb
 export function removeSegment(kind: FixtureKind, config: Configuration, index: number): Configuration {
   const result = structuredClone(config);
   if (result.treatment !== 'materials' || !Number.isInteger(index) || index < 0 || index >= result.segments.length) throw new Error('削除する素材が不正です。');
-  if (result.segments.length === 1) return { sillHeightCm: result.sillHeightCm, openingHeightCm: result.openingHeightCm, treatment: 'opening' };
+  if (result.segments.length === 1) return { ...(result.fitToCeiling === undefined ? {} : {fitToCeiling:result.fitToCeiling}), sillHeightCm: result.sillHeightCm, openingHeightCm: result.openingHeightCm, treatment: 'opening' };
   const [removed] = result.segments.splice(index, 1), target = Math.min(index, result.segments.length - 1);
   result.segments[target].heightCm += removed.heightCm; validateConfiguration(kind, result); return result;
 }

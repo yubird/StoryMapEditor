@@ -1,6 +1,6 @@
 # 仕様・実装方針
 
-このフォルダは現行の正式仕様をまとめる。機能の操作・制約と実装方針を、保証する動作に対応するレイヤーから参照できる。各仕様の「関連実装・テスト」に検証箇所を示す。
+このフォルダは現行の正式仕様をまとめる。機能の操作・制約と実装方針を、保証する動作に対応するレイヤーから参照できる。各仕様の「関連実装・テスト」に検証箇所を示す。完了した計画の判断経緯や当時の検証結果は[開発・移行履歴の索引](../history/README.md)から探せる。
 
 [文書全体の入口](../README.md)・[アプリの版番号とGit運用](application-version.md)・[仕様とテストの作成・更新ルール](../test-and-specification.md)
 
@@ -44,8 +44,8 @@
 - [建物の登録と構造選択](L5/editor.structure-selection.md)
 - [地形の連続範囲から名称範囲への変換](L5/editor.terrain-to-name-range.md)
 - [文字表示と行き先の設定](L5/editor.text-settings.md)
-- [地域・間取りの軌道編集](L5/editor.track-lines.md)
-- [地域・間取りの隧道編集](L5/editor.tunnel.md)
+- [地域・間取りの線路編集](L5/editor.track-lines.md)
+- [地域・間取りのトンネル編集](L5/editor.tunnel.md)
 - [作品内の履歴操作](L5/editor.work-history.md)
 - [ワールドと地域の操作](L5/editor.world.md)
 

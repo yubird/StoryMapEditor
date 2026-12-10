@@ -7,9 +7,25 @@ import { type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import type { MapDocument } from '../../src/models/map.ts';
 
+/** 保存ボタンで取得した作品をバイト列で返す。@param page 画面 @returns ダウンロードされた作品 */
+export async function downloadWork(page: Page) {
+  const pending = page.waitForEvent('download');
+  await page.getByRole('button', { name: '保存', exact: true }).click();
+  const path = await (await pending).path();
+  if (!path) throw new Error('保存した作品を読み取れません。');
+  return readFile(path);
+}
+
+/** 保存した地域と間取りを比較用JSONに戻す。@param page 画面 @returns 表示位置を含むJSON */
+export async function savedModelJson(page: Page): Promise<string> {
+  return (await decodeFixture(await downloadWork(page))).toString('utf8');
+}
+
 /** 保存して文書を取得する。@param page 画面 @param withViewport 表示状態を含めるか @returns 保存文書 */
 export async function saved(page: Page, withViewport = false): Promise<MapDocument> {
-  const wait = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const file = await wait; const doc = parseMapModel((await decodeFixture(await readFile((await file.path())!))).toString('utf8')); if (!withViewport) delete doc.viewport; return doc;
+  const doc = parseMapModel(await savedModelJson(page));
+  if (!withViewport) delete doc.viewport;
+  return doc;
 }
 
 /** 保存文書を画面へ読み込む。@param page 画面 @param doc 文書 @returns 完了 */

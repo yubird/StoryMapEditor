@@ -1,7 +1,9 @@
+import { pngPath } from '../../../helpers/evidence.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { loadPackageFloorplan } from '../../../../src/features/persistence/package-file.ts';
 import {test,expect,type Page} from '@playwright/test';
-import {encodeFixture,decodeFixture} from '../../../helpers/package-codec.ts';
+import { saved } from '../../../helpers/floorplan-editor.ts';
+import {encodeFixture} from '../../../helpers/package-codec.ts';
 import {readFile} from 'node:fs/promises';
 import {removeLayout} from '../../../../src/features/floorplan/connection-layout.ts';
 import {structureDocument} from '../../../helpers/structure.ts';
@@ -10,8 +12,6 @@ import type {MapDocument} from '../../../../src/models/map.ts';
 import { WorkPackage } from '../../../../src/features/persistence/work-package.ts';
 /** 検証用文書を読み込む。@param page 画面 @param doc 文書 @returns 完了 */
 async function open(page:Page,doc:MapDocument):Promise<void>{await page.goto('/');await page.locator('#file').setInputFiles({name:'structure.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(doc))});await enterRegionFromWorld(page);await selectFacility(page,doc.facilities[0],doc.division);await enterFloorplan(page);}
-/** 保存文書を取得する。@param page 画面 @returns 文書 */
-async function saved(page:Page):Promise<MapDocument>{const wait=page.waitForEvent('download');await page.getByRole('button',{name:'保存',exact:true}).click();const file=await wait;const doc=JSON.parse((await decodeFixture(await readFile((await file.path())!))).toString());delete doc.viewport;return doc;}
 /** 選択ツールを長押しして構造モードを選ぶ。@param page 画面 @returns 完了 */
 async function mode(page:Page):Promise<void>{await openModes(page);await page.getByRole('menuitem',{name:'構造を選択',exact:true}).click();}
 /** 選択モードのメニューを長押しで開く。@param page 画面 @returns 完了 */
@@ -22,12 +22,12 @@ async function click(page:Page,x:number,y:number):Promise<void>{await page.locat
 async function drag(page:Page,a:[number,number],b:[number,number]):Promise<void>{const box=(await page.locator('#map-canvas').boundingBox())!,start=await canvasPoint(page,{x:a[0]/4,y:a[1]/4}),end=await canvasPoint(page,{x:b[0]/4,y:b[1]/4});await page.mouse.move(box.x+start.x,box.y+start.y);await page.mouse.down();await page.mouse.move(box.x+end.x,box.y+end.y,{steps:5});await page.mouse.up();}
 /** 構造の説明ダイアログを確認して操作を開始する。@param page 画面 @param operation 操作 @returns 完了 */
 async function operation(page:Page,operation:'移動'|'コピー'|'削除'):Promise<void>{const dialog=page.getByRole('dialog');await expect(dialog).toContainText('地下・上層構造');await selectChoice(dialog.getByRole('combobox', { includeHidden: true,name:'操作',exact:true}), operation);await dialog.getByRole('button',{name:'操作を開始',exact:true}).click();if(operation==='コピー')await page.getByRole('dialog').getByRole('button',{name:'確定',exact:true}).click();}
-/** 1階で建物名を登録する。@param page 画面 @returns 完了 */
-async function registerBuilding(page:Page,x=10,y=10,name='本館'):Promise<void>{await mode(page);await click(page,x,y);const dialog=page.getByRole('dialog');await selectChoice(dialog.getByRole('combobox', { includeHidden: true,name:'操作',exact:true}), '登録');await dialog.getByRole('button',{name:'操作を開始',exact:true}).click();await dialog.getByRole('textbox',{name:'建物名',exact:true}).fill(name);await dialog.getByRole('button',{name:'確定',exact:true}).click();}
+/** 1階で建物名を登録する。@param x 列 @param y 行 @param name 建物名 @param height 天井高 @param page 画面 @returns 完了 */
+async function registerBuilding(page:Page,x=10,y=10,name='本館',height=220):Promise<void>{await mode(page);await click(page,x,y);const dialog=page.getByRole('dialog');await selectChoice(dialog.getByRole('combobox', { includeHidden: true,name:'操作',exact:true}), '登録');await dialog.getByRole('button',{name:'操作を開始',exact:true}).click();await dialog.getByRole('textbox',{name:'建物名',exact:true}).fill(name);await dialog.getByLabel('天井高（cm）').fill(String(height));await dialog.getByRole('button',{name:'確定',exact:true}).click();}
 /** 長押し・選択取消・コピー・地形消去・履歴・保存を確認する。@param fixture 画面 @returns 完了 */
 async function copyWorkflow({page}:{page:Page}):Promise<void>{
  await open(page,structureDocument());await registerBuilding(page);const original=await saved(page);await mode(page);await click(page,10,10);await page.getByRole('dialog').getByRole('button',{name:'キャンセル',exact:true}).click();expect((await saved(page)).facilities[0].floorplan).toEqual(original.facilities[0].floorplan);
- await click(page,10,10);await operation(page,'コピー');await page.screenshot({path:'test-results/structure-selection.png'});await drag(page,[10,10],[58,58]);await expect(page.getByRole('dialog')).toBeHidden();let result=await saved(page),root=result.facilities[0].floorplan!;expect(root.connections).toHaveLength(6);expect(root.rooms.map(/** 部屋名を取る。@param room 部屋 @returns 名前 */room=>room.name)).toEqual(['本館','本館']);expect(root.floors['10,10']).toBe('wood');expect(root.floors['58,58']).toBe('wood');expect(root.paint['58,58']).toBeUndefined();expect(root.paint['10,10']).toBe('forest');await page.getByRole('button',{name:'戻す',exact:true}).click();expect((await saved(page)).facilities[0].floorplan).toEqual(original.facilities[0].floorplan);await page.getByRole('button',{name:'やり直す',exact:true}).click();await open(page,result);expect((await saved(page)).facilities[0].floorplan).toEqual(root);
+ await click(page,10,10);await operation(page,'コピー');await page.screenshot({path:pngPath('structure-selection.png')});await drag(page,[10,10],[58,58]);await expect(page.getByRole('dialog')).toBeHidden();let result=await saved(page),root=result.facilities[0].floorplan!;expect(root.connections).toHaveLength(6);expect(root.rooms.map(/** 部屋名を取る。@param room 部屋 @returns 名前 */room=>room.name)).toEqual(['本館','本館']);expect(root.floors['10,10']).toBe('wood');expect(root.floors['58,58']).toBe('wood');expect(root.paint['58,58']).toBeUndefined();expect(root.paint['10,10']).toBe('forest');await page.getByRole('button',{name:'戻す',exact:true}).click();expect((await saved(page)).facilities[0].floorplan).toEqual(original.facilities[0].floorplan);await page.getByRole('button',{name:'やり直す',exact:true}).click();await open(page,result);expect((await saved(page)).facilities[0].floorplan).toEqual(root);
 }
 /** 上階から選んで移動し、地下から再選択して全構造を削除する。@param fixture 画面 @returns 完了 */
 async function moveAndDelete({page}:{page:Page}):Promise<void>{
@@ -55,13 +55,44 @@ test('別の2階構造が残る場合は削除した構造の位置にコメン�
 test('構造の衝突は無変更で取消でき通常選択へ復帰する',failure);
 
 /** 親ツールとメニューの選択状態を区別しモードを一つだけ強調する。@param fixture 画面 @returns 完了 */
-async function singleActiveMode({page}:{page:Page}):Promise<void>{await open(page,structureDocument());await mode(page);await openModes(page);const menu=page.getByRole('menu',{name:'選択モード'});await expect(menu.locator('.active')).toHaveCount(1);await expect(menu.getByRole('menuitem',{name:'構造を選択',exact:true})).toHaveClass(/active/);await expect(page.locator('#plan-tools [data-plan-tool=select]')).toHaveClass(/active/);await menu.getByRole('menuitem',{name:'選択',exact:true}).click();await openModes(page);await expect(menu.locator('.active')).toHaveCount(1);await expect(menu.getByRole('menuitem',{name:'選択',exact:true})).toHaveClass(/active/);await expect(menu.getByRole('menuitem',{name:'構造を選択',exact:true})).not.toHaveClass(/active/);}
+async function singleActiveMode({ page }: { page: Page }): Promise<void> {
+  await open(page, structureDocument());
+  await mode(page);
+  const canvas = page.locator('#map-canvas'), parent = page.locator('#plan-tools [data-plan-tool=select]');
+  const menu = page.getByRole('menu', { name: '選択モード' });
+  await openModes(page);
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await expect(parent.getByRole('button')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(canvas).toBeFocused();
+  await openModes(page);
+  await expect(menu.locator('.active')).toHaveCount(1);
+  await expect(menu.getByRole('menuitem', { name: '構造を選択', exact: true })).toHaveClass(/active/);
+  await expect(parent).toHaveClass(/active/);
+  await menu.getByRole('menuitem', { name: '選択', exact: true }).click();
+  await openModes(page);
+  await expect(menu.locator('.active')).toHaveCount(1);
+  await expect(menu.getByRole('menuitem', { name: '選択', exact: true })).toHaveClass(/active/);
+  await expect(menu.getByRole('menuitem', { name: '構造を選択', exact: true })).not.toHaveClass(/active/);
+}
 test('選択モードのメニューは現在の一項目だけを強調する',singleActiveMode);
 
 /** 二棟をつなぎ、選んだ建物を併合先にする。@param fixture 画面 @returns 完了 */
 async function buildingMergeWorkflow({page}:{page:Page}):Promise<void>{
- await open(page,structureDocument());await registerBuilding(page);await registerBuilding(page,62,10,'別館');await page.getByRole('button',{name:'板張り',exact:true}).click();await drag(page,[32,10],[60,10]);const joined=await saved(page);expect(joined.facilities[0].floorplan!.buildings!.every(/** 両棟が確認待ちか見る。@param item 建物 @returns 確認待ちか */item=>item.needsReview)).toBe(true);
- await mode(page);await click(page,62,10);const dialog=page.getByRole('dialog');await expect(dialog).toContainText('別館');await selectChoice(dialog.getByRole('combobox', { includeHidden: true,name:'操作',exact:true}), '範囲を更新');await dialog.getByRole('button',{name:'操作を開始',exact:true}).click();await expect(dialog).toBeHidden();await expect(page.getByRole('region',{name:'建物確認モード'})).toContainText('接続先');await page.getByRole('button',{name:'併合して更新',exact:true}).click();await expect(dialog).toContainText('独立管理されなくなり');await page.keyboard.press('Escape');await expect(dialog).toBeHidden();await expect(page.getByRole('region',{name:'建物確認モード'})).toBeVisible();await expect(page.getByRole('button',{name:'保存',exact:true})).toBeDisabled();await page.getByRole('button',{name:'併合して更新',exact:true}).click();await dialog.getByRole('button',{name:'併合する',exact:true}).click();const merged=await saved(page);expect(merged.facilities[0].floorplan!.buildings).toHaveLength(1);expect(merged.facilities[0].floorplan!.buildings![0].name).toBe('別館');await page.getByRole('button',{name:'戻す',exact:true}).click();expect((await saved(page)).facilities[0].floorplan!.buildings).toEqual(joined.facilities[0].floorplan!.buildings);
+ const document = structureDocument(), firstFloor = document.facilities[0].floorplan!;
+ firstFloor.fixtures[0].configuration!.fitToCeiling = false;
+ firstFloor.lights = [{id:crypto.randomUUID(),name:'天井灯',surface:'天井',height:220,watts:20,cell:{x:10,y:10},edges:[],insets:{}}];
+ await open(page,document);await registerBuilding(page);await registerBuilding(page,62,10,'別館',280);await page.getByRole('button',{name:'板張り',exact:true}).click();await drag(page,[32,10],[60,10]);const joined=await saved(page);expect(joined.facilities[0].floorplan!.buildings![1].ceilingHeightCm).toBe(280);expect(joined.facilities[0].floorplan!.buildings!.every(/** 両棟が確認待ちか見る。@param item 建物 @returns 確認待ちか */item=>item.needsReview)).toBe(true);
+ await mode(page);await click(page,62,10);const dialog=page.getByRole('dialog');await expect(dialog).toContainText('別館');await selectChoice(dialog.getByRole('combobox', { includeHidden: true,name:'操作',exact:true}), '範囲を更新');await dialog.getByRole('button',{name:'操作を開始',exact:true}).click();await expect(dialog).toBeHidden();await expect(page.getByRole('region',{name:'建物確認モード'})).toContainText('接続先');await page.getByRole('button',{name:'併合して更新',exact:true}).click();await expect(dialog).toContainText('独立管理されなくなり');await page.keyboard.press('Escape');await expect(dialog).toBeHidden();await expect(page.getByRole('region',{name:'建物確認モード'})).toBeVisible();await expect(page.getByRole('button',{name:'保存',exact:true})).toBeDisabled();await page.getByRole('button',{name:'併合して更新',exact:true}).click();await dialog.getByRole('button',{name:'併合する',exact:true}).click();
+ await expect(dialog).toContainText('追従がOFF');
+ await dialog.getByRole('button',{name:'天井高に合わせて更新'}).click();
+ const merged=await saved(page);
+ expect(merged.facilities[0].floorplan!.fixtures[0].configuration).toMatchObject({fitToCeiling:false,sillHeightCm:100,openingHeightCm:80});
+ expect(merged.facilities[0].floorplan!.lights![0].height).toBe(280);expect(merged.facilities[0].floorplan!.buildings).toHaveLength(1);expect(merged.facilities[0].floorplan!.buildings![0].name).toBe('別館');await page.getByRole('button',{name:'戻す',exact:true}).click();const undone=(await saved(page)).facilities[0].floorplan!;
+ expect(undone.buildings).toEqual(joined.facilities[0].floorplan!.buildings);
+ expect(undone.fixtures).toEqual(joined.facilities[0].floorplan!.fixtures);
+ expect(undone.lights).toEqual(joined.facilities[0].floorplan!.lights);
 }
 test('接続した二棟の範囲更新で選択中の建物へ併合しUndoできる',buildingMergeWorkflow);
 
@@ -131,4 +162,68 @@ test('建物名と補足は各階の幅で省略し、表示した行だけを�
     expect(check).toMatchObject({ note: '別館', titleX: 20.25, titleY: 20.75,
       titleInside: true, titleOutside: false, noteInside: true, noteOutside: false });
   }
+});
+
+test('登録時の床を撤去しても範囲を更新だけで候補を確認しUndoできる', /** 保存済みの要確認の棟から更新と取消を試す。@param context ブラウザー @returns 完了 */ async ({ page }) => {
+  const input = structureDocument(), plan = input.facilities[0].floorplan!;
+  plan.floors['79,80'] = 'wood';
+  plan.floors['80,80'] = 'wood';
+  await open(page, input);
+  await registerBuilding(page, 80, 80, '小屋');
+  const doc = await saved(page), root = doc.facilities[0].floorplan!;
+  delete root.floors['80,80'];
+  root.buildings![0].needsReview = true;
+  await open(page, doc);
+  await mode(page);
+  const dialog = page.getByRole('dialog');
+  for (const confirm of [false, true]) {
+    await click(page, 79, 80);
+    const menu = dialog.getByRole('combobox', { includeHidden: true, name: '操作', exact: true });
+    await expect(menu.locator('option').filter({ hasText: '基準を選び直す' })).toHaveCount(0);
+    await dialog.getByRole('button', { name: '操作を開始', exact: true }).click();
+    const panel = page.getByRole('region', { name: '建物確認モード' });
+    await panel.getByRole('button', { name: confirm ? '範囲を更新' : '範囲更新をキャンセル', exact: true }).click();
+    if (!confirm) expect((await saved(page)).facilities[0].floorplan!.buildings).toEqual(root.buildings);
+  }
+  const updated = (await saved(page)).facilities[0].floorplan!.buildings![0];
+  expect(updated.anchor).toEqual({ x: 79, y: 80 });
+  expect(updated.needsReview).toBe(false);
+  expect(updated.label).toEqual(root.buildings![0].label);
+  await page.getByRole('button', { name: '戻す', exact: true }).click();
+  expect((await saved(page)).facilities[0].floorplan!.buildings).toEqual(root.buildings);
+});
+
+test('建物を編集して天井高を下げる際は、収まらない実寸窓の調整をまとめて確認する', /** メニュー順・編集フォーム・取消・保存・Undoを検証する。@param context ブラウザー @returns 完了 */ async ({ page }) => {
+  const doc = structureDocument(), root = doc.facilities[0].floorplan!;
+  root.fixtures[0].configuration = { treatment: 'opening', fitToCeiling: false, sillHeightCm: 80, openingHeightCm: 140 };
+  root.lights = [{id: crypto.randomUUID(), cell: {x:10,y:10}, edges: [], insets: {}, surface:'天井', height:220, watts:20, name:'天井灯'}];
+  await open(page, doc);
+  await registerBuilding(page);
+  const original = (await saved(page)).facilities[0].floorplan!;
+  await mode(page);
+  const dialog = page.getByRole('dialog');
+  for (const apply of [false, true]) {
+    await click(page, 10, 10);
+    const operations = dialog.getByRole('combobox', { includeHidden: true, name:'操作', exact:true });
+    await expect(operations.locator('option')).toHaveText(['移動', 'コピー', '編集', '削除', '範囲を更新']);
+    await selectChoice(operations, '編集');
+    await dialog.getByRole('button', { name: '操作を開始' }).click();
+    await expect(dialog.getByRole('heading')).toHaveText('建物を編集');
+    await expect(dialog.getByLabel('天井高（cm）')).toHaveValue('220');
+    await expect(dialog.getByLabel('建物名', { exact:true })).toHaveValue('本館');
+    await dialog.getByLabel('建物名', { exact:true }).fill('新館');
+    await dialog.getByLabel('補足', { exact:true }).fill('西棟');
+    await dialog.getByLabel('文字サイズ').fill('20');
+    await dialog.getByLabel('天井高（cm）').fill('200');
+    await dialog.getByRole('button', { name:'確定', exact:true }).click();
+    await expect(dialog).toContainText('追従がOFF');
+    await dialog.getByRole('button', { name: apply ? '天井高に合わせて更新' : 'キャンセル', exact:true }).click();
+    if (!apply) expect((await saved(page)).facilities[0].floorplan).toEqual(original);
+  }
+  const result = (await saved(page)).facilities[0].floorplan!;
+  expect(result.buildings![0]).toMatchObject({name:'新館', subtitle:'西棟', fontSize:20, ceilingHeightCm:200, needsReview:false});
+  expect(result.fixtures[0].configuration).toMatchObject({fitToCeiling:false, sillHeightCm:70, openingHeightCm:130});
+  expect(result.lights![0].height).toBe(200);
+  await page.getByRole('button', { name:'戻す', exact:true }).click();
+  expect((await saved(page)).facilities[0].floorplan).toEqual(original);
 });

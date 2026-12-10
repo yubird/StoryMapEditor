@@ -1,4 +1,4 @@
-import { readLightPresets, saveLightPresets } from '../lights/persistence.ts';
+import { checkLightSubset, readLightPresets, saveLightPresets } from '../lights/persistence.ts';
 import type { Preset } from '../lights/model.ts';
 import { isCompressedEntry, unpackEntry } from './work-compression.ts';
 import type { DrawingGrid } from '../canvas/drawing-grid.ts';
@@ -19,10 +19,10 @@ import type { CellKey, Paint } from '../../models/map.ts';
 import { readRangeAppearance } from '../labels/appearance.ts';
 import { readWriting } from '../labels/writing.ts';
 import { MAP_MIN_SIZE, MAP_MAX_SIZE } from '../map/limits.ts';
-import { PackageStore } from './package-store.ts';
+import { PackageStore, floorBytesForSave, writtenWorkPackages } from './package-store.ts';
 import { encodePackageFiles, packageFloorplanIds, packageMapDocument } from './package-file.ts';
 import type { MapDocument } from '../../models/map.ts';
-import { parsePresets, serializePresets } from '../fixture-presets/persistence.ts';
+import { checkLegacyFixture, parsePresets, serializePresets } from '../fixture-presets/persistence.ts';
 import type { PresetCollection } from '../fixture-presets/model.ts';
 import { serializeFixtureFloorplan } from '../fixture-presets/serialization.ts';
 import { floorDrawings, retainMaskIds, saveDrawingTiles, TILED_WORK_FORMAT, WorkTileArchive, type TileFiles } from './work-tiles.ts';
@@ -40,6 +40,7 @@ const gridsByPackage = new WeakMap<Blob, ReadonlyMap<string, DrawingGrid>>();
 /** ZIPのバイト列と同じセッション内で、編集用の座標対応を保持する。@param files 出力ファイル @param grids 図面ごとの座標の対応 @returns 作品パッケージ */
 async function zipWithGrids(files: TileFiles, grids: ReadonlyMap<string, DrawingGrid>): Promise<Blob> {
   const blob = await createPackageZip(files, true, true);
+  writtenWorkPackages.add(blob);
   if (grids.size) gridsByPackage.set(blob, grids);
   return blob;
 }
@@ -52,11 +53,11 @@ function retainGrid(grids: Map<string, DrawingGrid>, path: string, grid?: Drawin
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const decoder = new TextDecoder('utf-8', { fatal: true });
-/** v9.0とv9.1を受理する。@param value マニフェストの形式番号 @returns 受理したサブセット番号 */
+/** v9.0・v9.1・v9.2を受理する。@param value マニフェストの形式番号 @returns 受理したサブセット番号 */
 function requireWorkFormat(value: unknown): number {
   const format = readPackageFormat(value), label = `v${format.formatVersion}.${format.subsetVersion}`;
-  if (format.formatVersion === TILED_WORK_FORMAT.formatVersion && (format.subsetVersion === 0 || format.subsetVersion === TILED_WORK_FORMAT.subsetVersion)) return format.subsetVersion;
-  const guidance = format.formatVersion >= TILED_WORK_FORMAT.formatVersion ? '対応する新しいStoryMapEditorへ更新してください。' : '対応形式はv9.0とv9.1です。';
+  if (format.formatVersion === TILED_WORK_FORMAT.formatVersion && format.subsetVersion <= TILED_WORK_FORMAT.subsetVersion) return format.subsetVersion;
+  const guidance = format.formatVersion >= TILED_WORK_FORMAT.formatVersion ? '対応する新しいStoryMapEditorへ更新してください。' : '対応形式はv9.0・v9.1・v9.2です。';
   throw new Error(`対応していない作品の保存形式 ${label} です。${guidance}`);
 }
 
@@ -152,10 +153,12 @@ export class WorkPackage {
   readonly fixturePresets: PresetCollection;
   readonly lightPresets: Preset[];
   readonly tiles: WorkTileArchive;
+  private readonly subset: number;
   private readonly grids: ReadonlyMap<string, DrawingGrid>;
   private readonly removedUnusedScenarioItems: boolean;
-  /** 目録と作品を保持する。@param zip 保存元 @param world ワールドJSON @param regions 地域ポイント @param floorplans 地域ごとの間取りID @param palette ワールド用パレット @param landmarks 目印 @param commentData コメント @param lightPresets 光源プリセット @param fixturePresets 建具プリセット @param tiles タイルの保存元 @param grids 編集座標の対応 @returns なし */
-  private constructor(zip: PackageZip, world: Record<string, unknown>, regions: WorldRegion[], floorplans: ReadonlyMap<string, readonly string[]>, palette: PaletteColor[], landmarks: WorldLandmark[], commentData: CommentData, lightPresets: Preset[], fixturePresets: PresetCollection, tiles: WorkTileArchive, grids: ReadonlyMap<string, DrawingGrid>) {
+  /** 目録と作品を保持する。@param zip 保存元 @param world ワールドJSON @param regions 地域ポイント @param floorplans 地域ごとの間取りID @param palette ワールド用パレット @param landmarks 目印 @param commentData コメント @param lightPresets 光源プリセット @param fixturePresets 建具プリセット @param tiles タイルの保存元 @param grids 編集座標の対応 @param subset 作品の形式番号 @returns なし */
+  private constructor(zip: PackageZip, world: Record<string, unknown>, regions: WorldRegion[], floorplans: ReadonlyMap<string, readonly string[]>, palette: PaletteColor[], landmarks: WorldLandmark[], commentData: CommentData, lightPresets: Preset[], fixturePresets: PresetCollection, tiles: WorkTileArchive, grids: ReadonlyMap<string, DrawingGrid>, subset: number) {
+    this.subset = subset;
     this.removedUnusedScenarioItems = pruneUnusedScenarioItems(commentData);
     this.commentData = commentData; this.zip = zip; this.world = world; this.regions = regions; this.floorplans = floorplans; this.palette = palette; this.landmarks = landmarks; this.lightPresets = lightPresets; this.fixturePresets = fixturePresets; this.tiles = tiles; this.grids = grids;
   }
@@ -169,7 +172,7 @@ export class WorkPackage {
     if (!Array.isArray(manifest.regions)) throw new Error('地域目録が不正です。');
     const expected = new Set(['manifest.json', 'world.json', 'palettes.json', 'comments.json']), floorplans = new Map<string, readonly string[]>(), planIds = new Set<string>();
     expected.add('fixture-presets.json');
-    const hasLights = subset === 1;
+    const hasLights = subset >= 1;
     if (hasLights) expected.add('light-presets.json');
     for (const raw of manifest.regions) {
       const region = object(raw), id = region.regionId;
@@ -205,10 +208,14 @@ export class WorkPackage {
     const landmarks = parseLandmarks(drawing.landmarks, info.cols, info.rows, colors);
     const comments = object(await readJson(zip, 'comments.json'));
     const parsed = parseCommentData(world.scenarioLayers, comments, floorplans, info.cols, info.rows);
-    const fixturePresets = parsePresets(await readJson(zip, 'fixture-presets.json'));
-    const lightPresets = readLightPresets(hasLights ? await readJson(zip,'light-presets.json') : {presets:[]});
+    const rawFixtures = object(await readJson(zip,'fixture-presets.json'));
+    const fixturePresets = parsePresets(rawFixtures);
+    if (subset < 2) for (const items of [rawFixtures.doors,rawFixtures.windows]) for (const item of items as unknown[]) checkLegacyFixture(item);
+    const rawLights = hasLights ? object(await readJson(zip,'light-presets.json')) : {presets:[]};
+    if (hasLights) checkLightSubset(rawLights.presets,subset);
+    const lightPresets = readLightPresets(rawLights);
     await tiles.restore('world', drawing, info, 'world');
-    return new WorkPackage(zip, world, regions, floorplans, palette, landmarks, parsed.data, lightPresets, fixturePresets, tiles, gridsByPackage.get(file) ?? new Map());
+    return new WorkPackage(zip, world, regions, floorplans, palette, landmarks, parsed.data, lightPresets, fixturePresets, tiles, gridsByPackage.get(file) ?? new Map(), subset);
   }
 
   /** 目録にある地域ファイルを展開する。@param id 地域ID @returns 地域JSONのバイト列 */
@@ -286,8 +293,9 @@ export class WorkPackage {
     const palettes = object(await readJson(this.zip, 'palettes.json')), indexes = object(this.world.indexes), names = object(indexes.furnitureNames), furnitureNames: Record<string, unknown> = {};
     for (const plan of plans) { if (!Array.isArray(names[plan])) throw new Error('間取りの家具名索引がありません。'); furnitureNames[plan] = names[plan]; }
     const path = `regions/${id}`, region = object(await readJson(this.zip, path + '/region.json'));
+    checkLightSubset(object(region.drawingData).lights,this.subset);
     if (hydrate) await this.tiles.restore(path, object(region.drawingData), object(region.mapInfo), 'region', capture);
-    return PackageStore.fromWork(this.zip, id, region, { map: palettes.map, floorplan: palettes.floorplan }, plans, furnitureNames, this.tiles, this.grids);
+    return PackageStore.fromWork(this.zip, id, region, { map: palettes.map, floorplan: palettes.floorplan }, plans, furnitureNames, this.tiles, this.grids, this.subset);
   }
 
   /** 作品内の地域を40色上限で検証し編集用に復元する。@param id 地域ID @param capture 検証したタイルの取得先 @returns 地域モデルと未表示の間取りの保存元 */
@@ -343,7 +351,10 @@ export class WorkPackage {
   /** 共有プリセットと形式番号を保存用コピーへ反映する。@param presets 保存する光源プリセット @returns 保存用ファイル一覧 */
   private async copyFilesForSave(presets = this.lightPresets): Promise<Map<string, Uint8Array<ArrayBuffer>>> {
     const files: TileFiles = new Map();
-    for (const name of this.zip.names()) files.set(name, await this.zip.readForSave(name));
+    for (const name of this.zip.names()) {
+      const floor = name.startsWith('regions/') && name.includes('/floorplans/') && name.endsWith('.json');
+      files.set(name, floor ? await floorBytesForSave(this.zip,name,this.subset) : await this.zip.readForSave(name));
+    }
     const encoder = new TextEncoder(), manifest = object(JSON.parse(decoder.decode(files.get('manifest.json'))));
     object(manifest.fileInfo).format = {...TILED_WORK_FORMAT};
     files.set('manifest.json',encoder.encode(JSON.stringify(manifest)));
@@ -492,7 +503,7 @@ export class WorkPackage {
         const thumbnailPath = `regions/${id}/thumbnail.png`;
         files.set(`regions/${id}/region.json`, await origin.zip.readForSave(`regions/${id}/region.json`)); files.set(thumbnailPath, await origin.zip.read(thumbnailPath));
         const oldNames = object(object(origin.world.indexes).furnitureNames);
-        for (const plan of plans) { files.set(`regions/${id}/floorplans/${plan}.json`, await origin.zip.readForSave(`regions/${id}/floorplans/${plan}.json`)); index[plan] = oldNames[plan]; }
+        for (const plan of plans) { files.set(`regions/${id}/floorplans/${plan}.json`, await floorBytesForSave(origin.zip,`regions/${id}/floorplans/${plan}.json`,origin.subset)); index[plan] = oldNames[plan]; }
         await origin.tiles.copy(files, `regions/${id}`, origin.zip.readForSave.bind(origin.zip));
         retainGrid(grids, `regions/${id}`, origin.grids.get(`regions/${id}`));
         for (const plan of plans) {
@@ -520,7 +531,7 @@ export class WorkPackage {
     return blob;
   }
 
-  /** 保存されたワールドの地形と軌道を検証する。@param なし @returns 編集状態の基礎 */
+  /** 保存されたワールドの地形と線路を検証する。@param なし @returns 編集状態の基礎 */
   drawingBase(): WorldState {
     const state = worldState(this.world.worldInfo as unknown as WorldDocument), raw = object(this.world.drawingData), paint = object(raw.paint);
     for (const [key, value] of Object.entries(paint)) {

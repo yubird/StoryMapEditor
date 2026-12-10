@@ -1,14 +1,14 @@
+import { saved } from '../../../helpers/editor-workspace.ts';
+import { pngPath } from '../../../helpers/evidence.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { setSwitch } from '../../../helpers/switch.ts';
 import { enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import {canvasPoint} from '../../../helpers/canvas.ts';
 import {position} from '../../../../src/utils/grid.ts';
 import { VIEW_MARGIN } from '../../../../src/features/canvas/viewport.ts';
-import { parseMapModel } from '../../../../src/features/persistence/files.ts';
 import { applyPalette } from '../../../../src/features/palette/palette.ts';
 import { test, expect, type Page } from '@playwright/test';
-import { encodeFixture, decodeFixture } from '../../../helpers/package-codec.ts';
-import { readFile } from 'node:fs/promises';
+import { encodeFixture } from '../../../helpers/package-codec.ts';
 import { createDocument, addFacility } from '../../../../src/features/map/document.ts';
 import { createFloorplan } from '../../../../src/features/floorplan/document.ts';
 import { makeObject } from '../../../../src/features/placed-assets/objects.ts';
@@ -21,8 +21,6 @@ function documentWithPlan(): MapDocument { const doc = createDocument(); for (co
 async function open(page: Page, doc: MapDocument): Promise<void> { for (const item of doc.facilities[0].floorplan?.objects ?? []) { let id = doc.palettes.floorplan[0].id; for (const entry of doc.palettes.floorplan) if (entry.color === item.color) id = entry.id; applyPalette(doc, 'floorplan', item, id); } await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'objects.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page); await page.locator('#map-canvas').click({ position: { x: 110, y: 110 }, button: 'right' }); await enterFloorplan(page); }
 /** 基準セルをクリックする。@param page 画面 @param x 列 @param y 行 @returns 完了 */
 async function clickCell(page: Page, x: number, y: number): Promise<void> { await page.locator('#map-canvas').click({ position: { x: 32 + (x + .5) * 32, y: 32 + (y + .5) * 32 } }); }
-/** 文書を保存して読み取る。@param page 画面 @returns 文書 */
-async function saved(page: Page): Promise<MapDocument> { const wait = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const file = await wait; const doc = parseMapModel((await decodeFixture(await readFile((await file.path())!))).toString('utf8')); delete doc.viewport; return doc; }
 /** 設置物を入力して確定する。@param page 画面 @param name 名称 @param color 色 @returns 完了 */
 async function configure(page: Page, name: string, color: string): Promise<void> {
   const dialog = page.getByRole('dialog');
@@ -42,7 +40,7 @@ async function workflow({ page }: { page: Page }): Promise<void> {
   await page.getByRole('button', { name: '家具', exact: true }).click(); await clickCell(page, 3, 5); await page.getByLabel('名称', { exact: true }).click(); await expect(page.getByRole('option', { name: '長いテーブル名称' })).toBeVisible(); await page.keyboard.press('Escape'); await selectChoice(page.getByLabel('文字方向', { exact: true }), '縦書き'); await configure(page, '長いテーブル名称', '#b17443');
   await page.getByRole('button', { name: '景観', exact: true }).click(); await clickCell(page, 8, 3); await configure(page, '植え込み', '#599653'); doc = await saved(page); expect(doc.objectNames.landscape).toEqual(['植え込み']); expect(doc.objectNames.furniture).toHaveLength(1); expect(doc.objectColors).toEqual([]); expect(doc.facilities[0].floorplan!.objects[1].writing).toBe('vertical'); expect(doc.facilities[0].floorplan!.objects[2].cells).toHaveLength(16);
   await page.getByRole('button', { name: '戻す', exact: true }).click(); expect((await saved(page)).facilities[0].floorplan!.objects).toHaveLength(2); await page.getByRole('button', { name: 'やり直す', exact: true }).click(); expect(await saved(page)).toEqual(doc);
-  await page.screenshot({ path: 'test-results/phase6-objects.png' }); const wait = page.waitForEvent('download'); await page.getByRole('button', { name: 'PNG出力' }).click(); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click(); expect((await wait).suggestedFilename()).toMatch(/^\d{4}-\d{2}-\d{2}_試験ワールド_新しい地域マップ_施設\.png$/); await open(page, doc); expect(await saved(page)).toEqual(doc);
+  await page.screenshot({ path: pngPath('phase6-objects.png') }); const wait = page.waitForEvent('download'); await page.getByRole('button', { name: 'PNG出力' }).click(); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click(); expect((await wait).suggestedFilename()).toMatch(/^\d{4}-\d{2}-\d{2}_試験ワールド_新しい地域マップ_施設\.png$/); await open(page, doc); expect(await saved(page)).toEqual(doc);
 }
 test('家具・景観のサイズ名称色・名称の補完候補・縦書き・保存PNG・Undo／Redo', workflow);
 /** 段付き家具の名称を中央に戻し、表示できる座標の保存とUndoを確認する。@param fixture ブラウザ @returns 完了 */
@@ -167,7 +165,7 @@ async function shapeBrushSizes({ page }: { page: Page }): Promise<void> {
     await erase.click(); await slider.fill('1'); await clickCell(page, 5, 3);
     await slider.fill('2'); await clickCell(page, 4, 3); await finish.click();
     expect((await saved(page)).facilities[0].floorplan!.objects[0].cells).toHaveLength(16);
-    await page.screenshot({ path: `test-results/shape-brush-${kind}.png` });
+    await page.screenshot({ path: pngPath(`shape-brush-${kind}.png`) });
   }
 }
 test('家具と景観の形状ブラシは基準セル標準・1／2／4サイズ・選択サイズ消去', shapeBrushSizes);
@@ -191,7 +189,7 @@ async function wallSnapping({ page }: { page: Page }): Promise<void> {
     for (const at of snapped.cells) expect(at).toMatch(/^\d+,\d+$/);
     await open(page, loaded); expect((await saved(page)).facilities[0].floorplan!.objects[0]).toEqual(snapped);
     await clickCell(page, 3, 3); await page.getByRole('button', { name: '名称を中央に戻す', exact: true }).click(); expect((await saved(page)).facilities[0].floorplan!.objects[0].label).not.toEqual(manualLabel);
-    await page.locator('#map-canvas').screenshot({ path: `test-results/wall-snap-${kind}.png` });
+    await page.locator('#map-canvas').screenshot({ path: pngPath(`wall-snap-${kind}.png`) });
   }
 }
 test('家具・景観の壁表面スナップ・相対名位置・小数原点のサイズと形状編集・保存と履歴', wallSnapping);

@@ -2,7 +2,7 @@
 
 ## 進行中の計画
 
-現在、進行中の計画はない。
+現在、進行中の計画はありません。
 
 ## 完了した計画への案内
 
@@ -13,10 +13,10 @@
 | Phase.9：間取りを移行し、建具設定等を整備 | [間取り移行の完了記録](../history/data-migration.md#phase9完了)・[建具移行記録](../history/phase9-fixture-transition.md) | [間取りの基本操作](../specs/L5/editor.floorplan-editing.md#壁部屋)・[建具](../specs/L5/editor.fixtures.md)・[階層接続](../specs/L5/editor.connections.md) |
 | Phase.10：パッケージ保存と読み込みを改善 | [開発記録](../history/roadmap.md#phase10セーブデータ形式と読み込み改善) | [保存・読み込みと編集モデル](../specs/L1/io.package-file.md) |
 | Phase.11：閲覧専用表示・計測・柱と建具のコピー | [開発記録](../history/roadmap.md#phase11閲覧専用表示計測柱と建具のコピー) | [閲覧専用](../specs/L4/ui.read-only.md#閲覧専用の表示)・[計測](../specs/L5/editor.floorplan-editing.md#計測)・[柱のコピー](../specs/L5/editor.pillars.md)・[建具のコピー](../specs/L5/editor.fixtures.md#コピーとペースト) |
-| Phase.12：地域・間取りの軌道を線分で表現 | [開発記録](../history/roadmap.md#phase12地域マップ間取りの軌道表現) | [軌道の操作・制約](../specs/L5/editor.track-lines.md#軌道)・[軌道の保存](../specs/L1/io.package-file.md#軌道の保存) |
+| Phase.12：地域・間取りの軌道を線分で表現 | [開発記録](../history/roadmap.md#phase12地域マップ間取りの軌道表現) | [軌道の操作・制約](../specs/L5/editor.track-lines.md#線路)・[軌道の保存](../specs/L1/io.package-file.md#線路の保存) |
 | Phase.13：メニュー・About・ヘルプ等を整備 | [開発記録](../history/roadmap.md#phase13メニュー改善) | [実行環境とメニュー](../specs/L4/ui.application-menu.md#実行環境とメニュー)・[About](../specs/L4/ui.application-menu.md#storymapeditorについて)・[ヘルプ](../specs/L4/ui.application-menu.md#ヘルプとライセンス) |
 | Phase.14：保存形式と独立した変換アプリを整備 | [開発記録](../history/roadmap.md#phase14保存形式の互換性と変換)・[実データの変換確認](../history/data-migration.md#phase14の変換確認用データ) | [保存形式・受理範囲](../specs/L1/io.package-file.md) |
-| Phase.15：隧道と通行可能域の改善 | [開発記録](../history/roadmap.md#phase15隧道ツールと通行可能域の改善) | [隧道](../specs/L5/editor.tunnel.md#隧道)・[間取りの床材](../specs/L5/editor.floorplan-editing.md#床材)・[保存形式](../specs/L1/io.package-file.md) |
+| Phase.15：隧道と通行可能域の改善 | [開発記録](../history/roadmap.md#phase15隧道ツールと通行可能域の改善) | [隧道](../specs/L5/editor.tunnel.md#トンネル)・[間取りの床材](../specs/L5/editor.floorplan-editing.md#床材)・[保存形式](../specs/L1/io.package-file.md) |
 | Phase.16：macOSのファイル関連付けとアイコン | [開発記録](../history/roadmap.md#phase16macosのファイル関連付けとアイコン) | [文書を開く](../specs/L4/ui.document-open.md#文書を開く) |
 | Phase.17：ワールド作品・コメントと複数地域 | [計画と開発記録](../history/roadmap.md#phase17ワールドモードとコメント)・[移植記録](../history/data-migration.md#phase17-step-7既存地域の作品への移植) | [ワールドと地域](../specs/L5/editor.world.md#ワールドと地域の編集)・[コメント](../specs/L5/editor.comments.md#コメントとシナリオ構成)・[保存形式](../specs/L1/io.package-file.md#smepkg-内部ファイル目録) |
 | Phase.18：建具プリセット | [開発記録](../history/roadmap.md#phase18建具プリセット)・[移行記録](../history/data-migration.md#phase18建具プリセット形式への移行) | [建具](../specs/L5/editor.fixtures.md)・[保存形式](../specs/L1/io.package-file.md#smepkg-内部ファイル目録) |
@@ -33,6 +33,7 @@
 | Phase.29：PNG出力の拡充とMCP連携 | [計画と完了記録](../history/phase-29.md#完了記録) | [PNG出力](../specs/L5/editor.floorplan-editing.md#png出力)・[MCPツール一覧](../specs/L6/mcp/README.md) |
 | Phase.30：光源ツールとMCPでの間取り照会 | [計画と完了記録](../history/phase-30.md#完了記録) | [光源](../specs/L5/editor.placed-objects.md#光源)・[保存形式](../specs/L1/io.package-file.md)・[MCPツール一覧](../specs/L6/mcp/README.md) |
 | Phase.31：パレット単独入出力の廃止、拡張パネルの一覧改善、MCP外部連携仕様の整理 | [計画と完了記録](../history/phase-31.md#完了記録) | [作品のパレット](../specs/L1/io.palette-file.md)・[拡張パネル](../specs/L4/ui.application-menu.md#拡張パネル)・[MCPツール一覧](../specs/L6/mcp/README.md) |
+| Phase.32：公開前の履歴点検、建物・建具の天井高、プリセット・取消操作の統一、実装とテストの整理 | [完了記録](../history/phase-32.md#完了記録) | [保存形式](../specs/L1/io.package-file.md)・[建物の登録](../specs/L5/editor.structure-selection.md)・[戸と窓](../specs/L5/editor.fixtures.md)・[テスト運用](../test-and-specification.md) |
 
 ## 将来の検討項目（実施Phase未定）
 
@@ -75,9 +76,18 @@
 
 ワールド作品には複数の地域を格納する。[現行仕様](../specs/L5/editor.world.md#ワールドと地域の編集)を参照する。配布用パッケージの要否・収録範囲・閲覧方法は別途検討する。
 
+### 山・丘とトンネルの経路
+
+Phase.32の調査項目A4から移した将来候補。山・丘に地上の道路・軌道を敷設し、坑口ペアに内部経路を持たせる案を、Phase.32の計画外で個別に検討する。実施フェーズは未定。
+
+- **A4-1　地形と坑口の位置**　両方の坑口を山・丘の境界の内側に置く。設置できる帯の深さは境界から最大2基準セル程度を目安とし、距離の測り方と対象モードを詰める。
+- **A4-2　内部経路**　入口と出口の間に、ルート探索の経由地のようにポイントを追加して経路を曲げる。トンネルが通る位置は図面上のピクセル情報として作品に保持する案。編集点と通過位置の保存方法・解像度は設計時に決める。
+- **A4-3　道・軌道との重複**　トンネルと同じ位置に道や軌道がある場合は、重複箇所を示し、利用者に削除を求める。地上の道を坑口につなぐための接触と、削除が必要な重複の境界を決める。
+- **A4-4　徒歩ルート探索**　地域の地上道から坑口に入り、内部の経由点に沿って反対側の道へ抜ける行程を探索・表示する。曲げた分も距離・徒歩時間に反映する。既存作品には内部経路も山・丘もないため、既存の坑口ペアの継続利用と保存形式への影響を、採用前に確認する。
+
 ### 軌道の表現と進路の接続・進入制約
 
-- 現行の線分描画・分岐は[軌道仕様](../specs/L5/editor.track-lines.md#軌道)を参照する。単線・複線・副単線の区別や進路の制約を追加で表す方式は将来検討する。
+- 現行の線分描画・分岐は[軌道仕様](../specs/L5/editor.track-lines.md#線路)を参照する。単線・複線・副単線の区別や進路の制約を追加で表す方式は将来検討する。
 - 模様による種別表示だけでなく、進入方向ごとにどの軌道へ進めるかを表せる方式を検討する。例えば「西から東へ進む場合、副単線の南側軌道へは進入できない」という接続・進路の制約を、単なる一方通行と混同せず記録・表示できることを検討条件とする。
 - ポイントの接続先と、交差しているだけで転線できない箇所を区別し、将来の経路計算に利用できるデータの持ち方を検討する。経路計算そのものの実装時期は未定とする。
 - 現在の軌道の占有幅と地域マップの縮尺、編集の手軽さを尊重する。鉄道ゲームのような詳細な構内配線・信号・運行シミュレーションを必須にしない。進路制約の具体的な記号と編集操作は検討時に決める。

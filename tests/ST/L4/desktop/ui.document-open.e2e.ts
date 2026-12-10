@@ -5,12 +5,12 @@ import { createFloorplan } from '../../../../src/features/floorplan/document.ts'
 import { encodeFixture, decodeFixture } from '../../../helpers/package-codec.ts';
 import { test, expect, _electron } from '@playwright/test';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { packageFixture } from '../../../helpers/package.ts';
+import { singleFloorplanFixture, packageFixture } from '../../../helpers/package.ts';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { WorkPackage } from '../../../../src/features/persistence/work-package.ts';
 import { createPackageZip } from '../../../../src/features/persistence/package-zip.ts';
-import { OKAYAMA_FIXTURE, approveOpen, rejectSaveDialog, invokeMenu, savedNativeDocument, quitApp, focusPage } from '../../../helpers/desktop-editor.ts';
+import { approveOpen, rejectSaveDialog, invokeMenu, savedNativeDocument, quitApp, focusPage } from '../../../helpers/desktop-editor.ts';
 
 test('作品を維持したまま開く選択を取り消し、作品を閉じる', /** 選択先と未保存保護、作品メニューの動作を確認する。@param なし @returns 完了 */ async () => {
   const env: Record<string, string> = {}; for (const [key, value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
@@ -81,19 +81,20 @@ function captureExternalNotice({dialog}:typeof import('electron')):void {
 /** 記録された複数指定の通知を読む。@param electron Electron API @returns メッセージ */
 function externalNotice({dialog}:typeof import('electron')):string|undefined { return (dialog as typeof dialog & {externalNotice?:string}).externalNotice; }
 
-test('Finder指定で固定セーブを開き地域と間取りを表示する', /** 実データ由来の作品をFinder指定で読み込む。@param なし @returns 完了 */ async () => {
+test('Finder指定で作品を開き地域と間取りを表示する', /** 間取り付きの地域1件をFinder指定で読み込む。@param なし @returns 完了 */ async () => {
   test.setTimeout(120000);
-  const before = await readFile(OKAYAMA_FIXTURE), work = await WorkPackage.open(new Blob([before])), region = await work.loadRegion(work.regions[0].id);
+  const { region, facility } = singleFloorplanFixture();
+  const directory = await mkdtemp(join(tmpdir(), 'storymap-finder-'));
+  const path = join(directory, 'floorplan.smepkg'), before = await encodeFixture(JSON.stringify(region));
+  await writeFile(path, before);
   const env: Record<string, string> = {}; for (const [key, value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
   const application = await _electron.launch({ executablePath: 'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor', env });
   try {
-    const page = await application.firstWindow(); await application.evaluate(sendExternalFiles, [OKAYAMA_FIXTURE]); await expect(page.getByLabel('ワールド表示キャンバス')).toBeVisible();
-    await enterRegionFromWorld(page); await expect(page.locator('#map-name')).toContainText(region.document.name);
-    const facility = region.document.facilities.find(/** 間取りのある施設を選ぶ。@param item 施設 @returns 間取りがあるか */ item => !!item.floorplanId); expect(facility).toBeDefined();
-    await page.getByRole('button', { name: '全体表示', exact: true }).click(); for (let count = 0; count < 20; count++) await page.getByRole('button', { name: '拡大', exact: true }).click();
-    await selectFacility(page, facility!, region.document.division); await enterFloorplan(page); await expect(page.locator('#map-name')).toContainText(facility!.name);
-    expect(await readFile(OKAYAMA_FIXTURE)).toEqual(before);
-  } finally { await application.evaluate(quitApp); await application.close(); }
+    const page = await application.firstWindow(); await application.evaluate(sendExternalFiles, [path]); await expect(page.getByLabel('ワールド表示キャンバス')).toBeVisible();
+    await enterRegionFromWorld(page); await expect(page.locator('#map-name')).toContainText(region.name);
+    await selectFacility(page, facility, region.division); await enterFloorplan(page); await expect(page.locator('#map-name')).toContainText(facility.name);
+    expect(await readFile(path)).toEqual(before);
+  } finally { await application.evaluate(quitApp); await application.close(); await rm(directory, { recursive: true, force: true }); }
 });
 
 test('ワールドの未保存編集をFinderからの切替時に取消または保存できる', /** 別作品を開く前の取消と保存先の保持を検証する。@param なし @returns 完了 */ async () => {

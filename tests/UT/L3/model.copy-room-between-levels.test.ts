@@ -45,5 +45,5 @@ test('隣接階コピーで天井灯の直上階を検証し設置設定を複�
   const result=copyRoomsToLevel(root,1,2,ids), copied=floorAt(result.root,2)!.lights!;
   assert.equal(copied.length,1);
   assert.notEqual(copied[0].id,root.lights[0].id);
-  assert.deepEqual({...copied[0],id:root.lights[0].id},root.lights[0]);
+  assert.deepEqual({...copied[0],id:root.lights[0].id},{...root.lights[0],height:220});
 });

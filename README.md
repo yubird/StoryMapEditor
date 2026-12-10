@@ -1,6 +1,6 @@
 # StoryMapEditor
 
-![川沿いの城下町の絵図に、方眼で描いた学舎の間取りを重ねたイラスト](docs/images/storymapeditor-banner.webp)
+![広域の地形図、川沿いの町の地域図、赤枠で選んだ建物の間取りを左から並べたイラスト](docs/images/storymapeditor-banner.webp)
 
 StoryMapEditor は、物語の舞台を方眼の地図と間取りに描き、執筆中に参照できる macOS アプリです。
 
@@ -56,8 +56,6 @@ npm run test:mcp
 ブラウザテストは Playwright が管理する Chromium をヘッドレスで実行する。初回と Playwright の更新時に `npx playwright install chromium` を実行する。`npm run dev` は開発・UI検証用。デスクトップの画面テストは、本体を出力してから実行する。
 
 `npm run test:mcp` は `release/` の製品版アプリを起動し、ローカルMCPの接続・認証・ツール応答を検証する。アプリ本体の変更後は先に `npm run package` を実行する。テストが専用の設定ディレクトリ、空きポート、トークン、試験用作品を用意するため、普段のMCP設定がオフでも実行できる。CodexやChatGPTへの接続設定は不要。[公開ツール一覧と個別の応答例](docs/specs/L6/mcp/README.md)
-
-`npm run bench:mcp` はmacOS arm64製品版と固定作品「岡山城下」を使い、MCP待機中と同時照会中の編集・保存を各3回計測する。実行前に `npm run package` で対象版を出力する。生の測定値は実行ごとの `output/phase29/mcp-benchmark-*/samples.json` に保存する。
 
 レイヤー、ファイル名、fixture、実装・テストへのリンクの付け方は[仕様とテストの作成・更新ルール](docs/test-and-specification.md)を参照する。
 

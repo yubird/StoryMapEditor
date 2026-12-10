@@ -1,6 +1,6 @@
 # inspect_region_layers
 
-地域の一点・矩形・経路上で地形と軌道の重なりを確認する。 [ツール一覧](README.md)・[共通の接続・応答仕様](mcp.protocol.md)
+地域の一点・矩形・経路上で地形と線路の重なりを確認する。 [ツール一覧](README.md)・[共通の接続・応答仕様](mcp.protocol.md)
 
 ## 入力
 
@@ -21,8 +21,8 @@
 
 | 項目名 | 型 | 意味・出現条件 |
 | --- | --- | --- |
-| `point` / `terrain` / `trackIds` | object / object / string[] | 一点照会は分割セル中心と地形（kind・name・color・walkable）、そのセルを通る軌道ID。未塗りは kind と color が null。 |
-| `area` / `terrains` / `trackIds` | object / object[] / string[] | 矩形照会は地域と重なる範囲、地形別の分割セル数 subcells と軌道ID。重なりがない矩形はツールエラー。 |
+| `point` / `terrain` / `trackIds` | object / object / string[] | 一点照会は分割セル中心と地形（kind・name・color・walkable）、そのセルを通る線路ID。未塗りは kind と color が null。 |
+| `area` / `terrains` / `trackIds` | object / object[] / string[] | 矩形照会は地域と重なる範囲、地形別の分割セル数 subcells と線路ID。重なりがない矩形はツールエラー。 |
 | `source` / `status` / `sections` | 文字列 / 文字列 / object[] | 経路指定または地点・矩形の省略時は get_region_route と同じ状態・採用地点・参考時間・区間ページを返す。 |
 
 ## 呼び出しと応答例

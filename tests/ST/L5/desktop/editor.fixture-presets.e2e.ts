@@ -1,3 +1,4 @@
+import { expectShutterLayout } from '../../../helpers/floorplan-editor.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { test, expect, _electron, type ElectronApplication, type Page } from '@playwright/test';
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
@@ -40,15 +41,6 @@ function quitWithoutSaving({ app, BrowserWindow }: typeof import('electron')): v
   for (const window of BrowserWindow.getAllWindows()) { window.webContents.removeAllListeners('will-prevent-unload'); window.webContents.on('will-prevent-unload', allowUnload); }
   app.quit();
 }
-/** 実アプリで雨戸のチェック欄が文字の左隣に並ぶことを確認する。@param page 画面 @returns なし */
-async function expectShutterLayout(page: Page): Promise<void> {
-  const control = page.getByRole('dialog', { name: '建具を設定' }).locator('wa-switch');
-  const track = (await control.locator('[part=control]').boundingBox())!;
-  const label = (await control.locator('[part=label]').boundingBox())!;
-  expect(label.x - track.x - track.width).toBeGreaterThanOrEqual(0);
-  expect(label.x - track.x - track.width).toBeLessThanOrEqual(16);
-  expect(Math.abs(track.y + track.height / 2 - label.y - label.height / 2)).toBeLessThanOrEqual(3);
-}
 
 /** パッケージ版で作品と建具設定を開き、地域へ遷移する。@param なし @returns 完了 */
 async function desktopWorkflow(): Promise<void> {
@@ -71,7 +63,6 @@ async function desktopWorkflow(): Promise<void> {
     await dialog.getByRole('button', { name: '追加する' }).click();
     await dialog.getByLabel('プリセット名').fill('作業中の木戸');
     await dialog.getByRole('button', { name: '開口部を設ける' }).click();
-    await dialog.getByRole('button', { name: '一覧に反映', exact: true }).click();
     await dialog.getByRole('button', { name: '確定', exact: true }).click();
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole('button', { name: '確定', exact: true })).toBeDisabled();
@@ -144,21 +135,16 @@ async function expectReadOnlySettings(page: Page, initialTab: string): Promise<v
   await toolbar.getByRole('button', { name: 'カラーパレット', exact: true }).click();
   const palette = page.locator('.palette-editor');
   await expect(palette.getByRole('tab', { name: initialTab, exact: true })).toHaveAttribute('aria-selected', 'true');
-  for (const [tab, name, color] of [['ワールド', '標準色', '#86ab70'], ['地域', '水色', '#7faac4'], ['間取り', '家具色', '#99704e']]) {
+  for (const [tab, name, color] of [['ワールド', '標準色', 'rgb(134, 171, 112)'], ['地域', '水色', 'rgb(127, 170, 196)'], ['間取り', '家具色', 'rgb(153, 112, 78)']]) {
     await palette.getByRole('tab', { name: tab, exact: true }).click();
     const row = palette.locator('.palette-row').last();
-    await expect(row.getByLabel(`色 ${name}`)).toBeVisible();
-    await expect(row.getByLabel(`色 ${name}`)).toHaveValue(color);
-    await expect(row.getByLabel(`色 ${name}`)).toBeDisabled();
-    await expect(row.getByLabel(`名称 ${name}`)).toHaveValue(name);
-    await expect(row.getByLabel(`名称 ${name}`)).toBeDisabled();
-    if (tab !== 'ワールド') {
-      await expect(row.locator('[data-palette-move=up]')).toHaveAttribute('disabled', '');
-      await expect(row.locator('[data-palette-move=down]')).toHaveAttribute('disabled', '');
-      await expect(row.locator('[data-palette-remove]')).toHaveAttribute('disabled', '');
-    }
+    await row.getByRole('button', { name, exact: true }).click();
+    await expect(palette.locator('.preset-summary dd').first()).toHaveText(name);
+    await expect(palette.getByRole('img', { name: name + 'の色見本' })).toHaveCSS('background-color', color);
+    await expect(palette.locator('wa-input, input[type=color]')).toHaveCount(0);
+    await expect(row.locator('[data-palette-move], [data-palette-remove]')).toHaveCount(0);
   }
-  await expect(palette.getByRole('button', { name: '追加する', exact: true })).toBeDisabled();
+  await expect(palette.getByRole('button', { name: '追加する', exact: true })).toHaveCount(0);
   for (const name of ['インポート', 'エクスポート', '確定']) {
     const button = palette.getByRole('button', { name, exact: true });
     await expect(button).toHaveCount(0);
@@ -170,11 +156,11 @@ async function expectReadOnlySettings(page: Page, initialTab: string): Promise<v
   const fixtures = page.getByRole('dialog', { name: '建具設定' });
   await fixtures.getByRole('button', { name: '閲覧用の戸', exact: true }).click();
   await expect(fixtures.getByRole('img', { name: '戸の正面図' })).toBeVisible();
-  await expect(fixtures.getByText('開口高さ 170 cm', { exact: true })).toBeVisible();
+  await expect(fixtures.locator('.preset-summary div').filter({hasText:'開口高さ170 cm'})).toBeVisible();
   await expect(fixtures.locator('.fixture-preset-list .fixture-preset-name')).toHaveText(['標準的な木戸', '閲覧用の戸']);
   await fixtures.getByRole('tab', { name: '窓' }).click();
   await expect(fixtures.getByRole('img', { name: '窓の正面図' })).toBeVisible();
-  await expect(fixtures.getByText('開口下端 80 cm・高さ 60 cm', { exact: true })).toBeVisible();
+  await expect(fixtures.locator('.preset-summary dd')).toContainText(['80 cm', '60 cm']);
   await toolbar.getByRole('button', { name: '建具設定', exact: true }).click();
 
   await toolbar.getByRole('button', { name: 'シナリオ構成', exact: true }).click();

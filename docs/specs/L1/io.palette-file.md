@@ -4,7 +4,7 @@
 
 作品の `palettes.json` の `world`・`map`・`floorplan` に `{ id, name, color }` の定義を保存し、使用箇所には `paletteId` を保存する。表示用の `color`／`fillColor` は参照のある要素には保存せず、読み込み時に展開する。旧使用履歴 `objectColors` は保存しない。
 
-色定義の項目・制約と作品内の構造は [.smepkg の項目定義](../../../formats/smepkg/v9.1/jsonSpec.yaml)、具体例は [palettes.json](../../../formats/smepkg/v9.1/sample_smepkg/palettes.json) を参照する。
+色定義の項目・制約と作品内の構造は [.smepkg の項目定義](../../../formats/smepkg/v9.2/jsonSpec.yaml)、具体例は [palettes.json](../../../formats/smepkg/v9.2/sample_smepkg/palettes.json) を参照する。
 
 ## 関連実装・テスト
 

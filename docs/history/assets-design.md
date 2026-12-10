@@ -273,7 +273,7 @@ MAP-03の対象は河川・水路に限らず、池・湖なども含む水域�
 
 #### MAP-05：軌道
 
-Phase.12でセル塗りから線分方式へ変更した。操作・表示・接続・角の補正は[軌道の現仕様](../specs/L5/editor.track-lines.md#軌道)、保存構造は[保存仕様](../specs/L1/io.package-file.md#軌道の保存)を参照する。
+Phase.12でセル塗りから線分方式へ変更した。操作・表示・接続・角の補正は[軌道の現仕様](../specs/L5/editor.track-lines.md#線路)、保存構造は[保存仕様](../specs/L1/io.package-file.md#線路の保存)を参照する。
 
 #### MAP-08：駅
 

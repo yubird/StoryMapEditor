@@ -33,6 +33,7 @@
 
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
+| テスト | 地域の削除は地域と全間取りのコメントを削除しワールドを残す | 地域削除とUndoの前後でコメントの内容・所属と間取り目録を照合する | [editor.comments.spec.ts](../../../tests/ST/L5/browser/editor.comments.spec.ts) |
 | 実装 | Editor.editLocalComment | 地域と間取りのコメントを編集する | [editor.ts](../../../src/app/editor.ts) |
 | 実装 | `normalizeCommentText / parseCommentData` | コメントの文字列を正規化し、所属と座標などの保存値を検証する | [model.ts](../../../src/features/comments/model.ts) |
 | 実装 | `parseCommentInput` | コメント入力の層、メモ、補足を検証する | [editing.ts](../../../src/features/comments/editing.ts) |

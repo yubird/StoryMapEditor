@@ -33,7 +33,7 @@
 | --- | --- |
 | 部屋 | `counts.walls / fences / doors / windows / lights` は件数。`details: true` の `walls[]` は壁ID、端点、長さ、部屋基準の方角、壁を共有する相手を記録する。 |
 | 戸・窓 | `start / end` は端点。`details: true` で `parentWallId`、`sillHeightCm / openingHeightCm`、`treatment`、`segments[]`、開閉状態を取得できる。各段の `materialId / name / heightCm` は素材と高さ、`lightTransmission / lightDiffusion / windTransmission` は光透過率・光拡散・風透過率。透過率は0〜1の素材参考値。 |
-| 光源 | `registeredRoom` は設置セルが属する部屋、`floorMaterial` は床材。天井灯の `heightCm` は参考値で `heightIsReference: true` が付く。 |
+| 光源 | `registeredRoom` は設置セルが属する部屋、`floorMaterial` は床材。天井灯の `heightCm` は設置先の天井高を表す実寸で、`heightIsReference: false` が付く。 |
 | 部屋・光源 | `verticalContext.rule` は天井の判定規則。`levels[]` は階別で、光源は `floorNumber / floorMaterial / enclosedByWalls / enclosingBuilding / inRegisteredRoom / ceiling` を返す。部屋はそれらの組合せを `groups[]` にまとめ、`subcells / samplePoint / bounds` で広さと位置を示す。 |
 
 ## 呼び出しと応答例

@@ -4,7 +4,7 @@ import type { Cell } from '../../models/map.ts';
 import { PAINTS } from '../../models/map.ts';
 import { drawNameText } from '../labels/writing.ts';
 import type { Tunnel, TunnelSurface } from './model.ts';
-/** 坑口と名称を描く。@param ctx 描画先 @param surface 編集面 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @param hiddenId 一時的に表示しない隧道ID @returns なし */
+/** 坑口と名称を描く。@param ctx 描画先 @param surface 編集面 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @param hiddenId 一時的に表示しないトンネルID @returns なし */
 export function drawTunnels(ctx: CanvasRenderingContext2D, surface: TunnelSurface, scale: number, ox: number, oy: number, hiddenId?: string): void {
   const step = scale / surface.division;
   for (const tunnel of surface.tunnels ?? []) {
@@ -22,9 +22,9 @@ export function drawTunnels(ctx: CanvasRenderingContext2D, surface: TunnelSurfac
     }
   }
 }
-/** 文字方向に合わせた補足の中心を返す。@param tunnel 隧道 @param x 名称の横位置 @param y 名称の縦位置 @param size 名称の文字高 @returns 補足の中心 */
+/** 文字方向に合わせた補足の中心を返す。@param tunnel トンネル @param x 名称の横位置 @param y 名称の縦位置 @param size 名称の文字高 @returns 補足の中心 */
 function tunnelSubtitlePosition(tunnel: Tunnel, x: number, y: number, size: number): Cell { return tunnel.writing === 'vertical' ? { x: x - size, y } : { x, y: y + size * 1.1 }; }
-/** 実際に描く名称または補足へのクリックを判定する。@param ctx 描画先 @param tunnel 隧道 @param step 分割セル当たりの画素 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @param at 画面上の位置 @returns 文字を押したか */
+/** 実際に描く名称または補足へのクリックを判定する。@param ctx 描画先 @param tunnel トンネル @param step 分割セル当たりの画素 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @param at 画面上の位置 @returns 文字を押したか */
 export function hitTunnelLabel(ctx: CanvasRenderingContext2D, tunnel: Tunnel, step: number, scale: number, ox: number, oy: number, at: Cell): boolean {
   const p = endpointLabelPosition(tunnel), x = ox + p.x * step, y = oy + p.y * step, size = tunnel.fontSize * scale / 32;
   ctx.save();

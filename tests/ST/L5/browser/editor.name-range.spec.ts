@@ -1,18 +1,14 @@
+import { saved } from '../../../helpers/region-editor.ts';
+import { pngPath } from '../../../helpers/evidence.ts';
 import { enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { selectCanvasAt } from '../../../helpers/canvas.ts';
 import { test, expect, type Page } from '@playwright/test';
-import { encodeFixture, decodeFixture } from '../../../helpers/package-codec.ts';
-import { readFile } from 'node:fs/promises';
+import { encodeFixture } from '../../../helpers/package-codec.ts';
 import { createDocument, addFacility } from '../../../../src/features/map/document.ts';
 import { createFloorplan } from '../../../../src/features/floorplan/document.ts';
 import { point, rectangle } from '../../../../src/utils/grid.ts';
 import type { MapDocument, NameRange } from '../../../../src/models/map.ts';
 
-/** 保存データを取得する。@param page 画面 @returns 文書 */
-async function saved(page: Page): Promise<MapDocument> {
-  const pending = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click();
-  return JSON.parse((await decodeFixture(await readFile((await (await pending).path())!))).toString());
-}
 /** 分割セルをドラッグする。@param page 画面 @param from 元位置 @param to 終点 @returns 完了 */
 async function drag(page: Page, from: number[], to: number[]): Promise<void> {
   const b = (await page.locator('#map-canvas').boundingBox())!;
@@ -72,7 +68,7 @@ async function workflow(page: Page, mode: 'map' | 'plan'): Promise<void> {
   expect(labels(await saved(page))[0].label).toEqual(point(16.5, 22.5, 4));
   await page.locator('#undo').click();
   expect(labels(await saved(page))[0].label).toEqual(label.label);
-  await page.screenshot({ path: `test-results/name-range-${mode}.png` });
+  await page.screenshot({ path: pngPath(`name-range-${mode}.png`) });
   /** 編集対象の名称一覧を返す。@param current 文書 @returns 名称一覧 */
   function labels(current: MapDocument): NameRange[] { return mode === 'map' ? current.labels : current.facilities[0].floorplan!.labels!; }
 }
