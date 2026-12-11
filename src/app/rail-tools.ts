@@ -14,7 +14,7 @@ import { portalRotationCursor } from '../features/tunnel/portal.ts';
 import { tunnelHitTolerance } from '../features/tunnel/mountain-draft.ts';
 import { TunnelEditor } from '../features/tunnel/editor.ts';
 import type { TunnelSurface } from '../features/tunnel/model.ts';
-import { endpointLabelPosition, moveEndpointLabel } from '../features/tunnel/endpoints.ts';
+import { createEndpointTunnel, endpointLabelPosition, moveEndpointLabel, setTunnelPath, tunnelPath } from '../features/tunnel/endpoints.ts';
 import { hitTunnelLabel } from '../features/tunnel/render.ts';
 import type { Cell, MapDocument, Tool } from '../models/map.ts';
 import type { FloorplanEditor } from '../modes/floorplan/editor.ts';
@@ -30,6 +30,8 @@ interface RailToolHost {
   readonly readOnly: boolean;
   readonly measuring: boolean;
   readonly tool: Tool;
+  readonly routedTunnels: boolean;
+  setTunnelTool(tool: 'select' | 'tunnel'): void;
   scale(): number;
   measureView(): string;
   actionButton(parent: HTMLElement, action: string, text: string, disabled?: boolean): void;
@@ -88,8 +90,10 @@ export class RailTools {
     if (tool === 'select') {
       if (!portalSelected) return false;
       const tunnel = this.tunnelEditor.selection(surface)!, part = this.tunnelEditor.end ? 'end' : 'start';
-      this.tunnelDrag = { before: editSnapshot(this.host.doc, this.host.floorplan.activeId ?? undefined), id: tunnel.id, start: at, part, initial: { ...tunnel[part] }, moved: false };
-      this.host.canvas.setPointerCapture(event.pointerId);
+      if (!tunnel.controls) {
+        this.tunnelDrag = { before: editSnapshot(this.host.doc, this.host.floorplan.activeId ?? undefined), id: tunnel.id, start: at, part, initial: { ...tunnel[part] }, moved: false };
+        this.host.canvas.setPointerCapture(event.pointerId);
+      }
       this.trackEditor.reset();
     } else {
       const candidate = this.tunnelEditor.down(surface, at);
@@ -141,24 +145,59 @@ export class RailTools {
     if (!this.host.floorplan.plan() && tool === 'tunnel' && this.tunnelEditor.mountain.points.length) {
       const editing = this.tunnelEditor.mountain.points.length >= 2;
       inspectorSelection(element('#selection-info'), editing ? '経路の下書き' : '始点の坑口');
+      if (editing && this.host.routedTunnels) this.host.actionButton(actions, 'tunnel-confirm', '確定');
       this.host.actionButton(actions, 'tunnel-cancel', 'キャンセル');
       return;
     }
     if (tunnel) {
+      if (tunnel.controls) this.host.actionButton(actions, 'tunnel-edit-path', 'トンネルを編集');
       this.host.actionButton(actions, 'tunnel-settings', '表示を設定');
       this.host.actionButton(actions, 'tunnel-delete', 'トンネルを削除');
     }
+  }
+  /** 確定済みの経路を下書きへ複製する。@param なし @returns なし */
+  editPath(): void {
+    const editor = this.tunnelEditor, tunnel = editor.selection(this.host.doc);
+    if (!tunnel?.controls || !this.host.routedTunnels) return;
+    editor.reset();
+    editor.mountain.editingId = tunnel.id;
+    editor.mountain.points = tunnelPath(tunnel).map(/** 座標を複製する。@param p 頂点 @returns 下書き座標 */ p=>({x:p.x,y:p.y}));
+    editor.mountain.size = tunnel.portalSize ?? '中';
+    this.host.setTunnelTool('tunnel'); this.host.canvas.focus(); this.host.update();
+  }
+  /** 配置条件を満たす下書きを一つの履歴操作として反映する。@param なし @returns なし */
+  confirmPath(): void {
+    if (!this.host.routedTunnels || this.host.readOnly) return;
+    const doc = this.host.doc, draft = this.tunnelEditor.mountain;
+    const issue = draft.issue(doc);
+    if (issue) { this.host.message(issue,true); this.host.canvas.focus(); return; }
+    const before = editSnapshot(doc), points = draft.points;
+    const existing = doc.tunnels?.find(/** 編集元を探す。@param item トンネル @returns ID一致 */ item=>item.id===draft.editingId);
+    const tunnel = existing ?? createEndpointTunnel(points[0],points[points.length-1],12);
+    setTunnelPath(tunnel,points); tunnel.portalSize = draft.size;
+    if (!existing) (doc.tunnels ??= []).push(tunnel);
+    this.tunnelEditor.selectTunnel(tunnel.id);
+    this.host.setTunnelTool('select'); this.host.canvas.focus(); this.host.commit(before);
+  }
+  /** 経路の再編集を取り消して元の選択へ戻る。@param なし @returns 下書きがあったか */
+  cancelPath(): boolean {
+    const id = this.tunnelEditor.mountain.editingId;
+    if (!id) return this.tunnelEditor.cancel();
+    this.tunnelEditor.selectTunnel(id); this.host.setTunnelTool('select'); return true;
   }
   /** トンネルの属性を変更する。@param なし @returns 完了 */
   async editTunnel(): Promise<void> {
     const tunnel = this.tunnelEditor.selection(this.tunnelSurface()); if (!tunnel) return;
     const minimum = this.host.floorplan.plan() ? MIN_FONT_SIZE.floorplan : MIN_FONT_SIZE.map;
-    const values = await this.host.dialog.open('表示を設定', nameSettingsFields(tunnel.name, {
+    const fields = nameSettingsFields(tunnel.name, {
       nameRequired: false, subtitle: tunnel.subtitle, writing: tunnel.writing,
       size: { value: tunnel.fontSize, minimum }, section: 'トンネル'
-    }));
+    });
+    if (tunnel.controls) fields.push({id:'portalSize', label:'坑口のサイズ', type:'select', options:['小','中','大'], value:tunnel.portalSize ?? '中'});
+    const values = await this.host.dialog.open('表示を設定', fields);
     if (!values) return;
     const before = editSnapshot(this.host.doc, this.host.floorplan.activeId ?? undefined);
+    if (tunnel.controls && (values.portalSize === '小' || values.portalSize === '中' || values.portalSize === '大')) tunnel.portalSize = values.portalSize;
     tunnel.name = values.name;
     tunnel.subtitle = values.subtitle;
     tunnel.fontSize = Number(values.size);
@@ -251,7 +290,7 @@ export class RailTools {
   /** 線路の下書きと坑口の入力・ドラッグを取り消す。@param なし @returns 未確定操作を取り消したか */
   cancelPending(): boolean {
     if (this.tunnelDrag) { this.cancelGesture(); return true; }
-    return this.trackEditor.cancelPending() || this.tunnelEditor.cancel();
+    return this.trackEditor.cancelPending() || this.cancelPath();
   }
   /** 進行中の線路・トンネル操作を取り消す。@param なし @returns なし */
   cancelGesture(): void {

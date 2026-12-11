@@ -1,7 +1,8 @@
 import { crc32, deflateSync } from 'node:zlib';
 import { splitPackage, joinPackage } from '../../src/features/persistence/package-schema.ts';
 import { createPackageZip, PackageZip } from '../../src/features/persistence/package-zip.ts';
-import { floorDrawings, saveDrawingTiles, TILED_WORK_FORMAT, type TileFiles } from '../../src/features/persistence/work-tiles.ts';
+import { floorDrawings, saveDrawingTiles, LEGACY_WORK_FORMAT, TILED_WORK_FORMAT, type TileFiles } from '../../src/features/persistence/work-tiles.ts';
+import { checkWorkTunnels } from '../../src/features/tunnel/persistence.ts';
 import { WorkPackage } from '../../src/features/persistence/work-package.ts';
 import { paletteJSON } from '../../src/features/palette/palette.ts';
 import type { MapDocument } from '../../src/models/map.ts';
@@ -34,8 +35,8 @@ function solidPng(width: number, height: number): Buffer {
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
 }
 
-/** UI試験の編集モデルJSONを作品ZIPパッケージへ格納する。@param source 編集モデルJSON @returns パッケージのバイト列 */
-export async function encodeFixture(source: string | Uint8Array): Promise<Buffer<ArrayBuffer>> {
+/** UI試験の編集モデルJSONを作品ZIPパッケージへ格納する。@param source 編集モデルJSON @param routedTunnels 10.0の新規作品にするか @returns パッケージのバイト列 */
+export async function encodeFixture(source: string | Uint8Array, routedTunnels = false): Promise<Buffer<ArrayBuffer>> {
   const raw = JSON.parse(typeof source === 'string' ? source : Buffer.from(source).toString()) as MapDocument;
   const {workComments}=raw;
   delete raw.workComments;
@@ -49,7 +50,7 @@ export async function encodeFixture(source: string | Uint8Array): Promise<Buffer
     entries.set(path, encoder.encode(JSON.stringify(value)));
   }
   write('manifest.json', {
-    fileInfo: { format: TILED_WORK_FORMAT, savedTimestamp: '2026-11-03T00:00:00Z' },
+    fileInfo: { format: routedTunnels ? TILED_WORK_FORMAT : LEGACY_WORK_FORMAT, savedTimestamp: '2026-11-03T00:00:00Z' },
     regions: [{ regionId: TEST_REGION_ID, floorplans: regionManifest.floorplans }],
   });
   const world = {
@@ -66,6 +67,7 @@ export async function encodeFixture(source: string | Uint8Array): Promise<Buffer
   write('fixture-presets.json', { doors: [], windows: [] });
   const regionPath = `regions/${TEST_REGION_ID}`;
   const region = files['region.json'] as { mapInfo: Record<string, unknown>; drawingData: Record<string, unknown> };
+  if (routedTunnels) checkWorkTunnels(region.drawingData.tunnels, true, true);
   await saveDrawingTiles(entries, regionPath, region.drawingData, region.mapInfo, 'region');
   write(regionPath + '/region.json', region);
   entries.set(regionPath + '/thumbnail.png', new Uint8Array(solidPng(raw.cols, raw.rows)));

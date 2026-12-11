@@ -233,7 +233,7 @@ test('作品目録と地域ポイントの対応を確認し、未展開の地�
   await assert.rejects(WorkPackage.open(await createPackageZip(files)), /ファイル一覧/);
 });
 
-test('地域のない新規作品をv9.3のタイル形式に出力する', /** ワールドの塗りと目印を出力して読み戻す。@param なし @returns 完了 */ async () => {
+test('地域のない新規作品をv10.0のタイル形式に出力する', /** ワールドの塗りと目印を出力して読み戻す。@param なし @returns 完了 */ async () => {
   const state = fixture(); state.drawing.paint['2,3'] = 'mountain';
   state.landmarks.push({ id: '50000000-0000-4000-8000-000000000001', name: '関所', subtitle: '', paletteId: 'standard', position: point(4, 5, 1) });
   state.drawing.labels.push({ id: 'label', name: '北国', cells: ['4,5', '5,5'], label: point(4, 5, 1), fontSize: 20, paletteId: 'standard', fillColor: '#86ab70', showRange: true, translucent: true });
@@ -245,7 +245,7 @@ test('地域のない新規作品をv9.3のタイル形式に出力する', /** 
   assert.deepEqual(work.drawingBase().drawing.labels, state.drawing.labels);
   assert.equal(work.landmarks[0].name, '関所');
   const files = await work.copyFiles(), manifest = JSON.parse(new TextDecoder().decode(files.get('manifest.json')));
-  manifest.fileInfo.format.subsetVersion = 2;
+  manifest.fileInfo.format = {formatVersion:9,subsetVersion:2};
   files.set('manifest.json', new TextEncoder().encode(JSON.stringify(manifest)));
   await assert.rejects(WorkPackage.open(await createPackageZip(files)), /素材パレット/);
   await assert.rejects(encodeNewWork(state, '2026-02-30T00:00:00.000Z'), /保存日時/);
@@ -314,10 +314,10 @@ test('ワールドコメントとScenarioは保存往復し、範囲拡張に追
   assert.equal(second.drawingBase().commentData.comments[0].updatedTimestamp, '2026-11-12T00:00:00.000Z');
 });
 
-test('作品形式v9.3の表示位置は保存往復し旧形式と不正値を拒否する', /** 任意の表示位置と形式番号を検証する。@param なし @returns 完了 */ async () => {
+test('作品形式v10.0の表示位置は保存往復し旧形式と不正値を拒否する', /** 任意の表示位置と形式番号を検証する。@param なし @returns 完了 */ async () => {
   const state = fixture(); state.viewport = { zoom: 1.25, left: 140, top: 220 };
   const blob = await encodeNewWork(state, '2026-11-12T00:00:00.000Z'), work = await WorkPackage.open(blob); assert.deepEqual(work.drawingBase().viewport, state.viewport);
-  const original = await work.copyFiles(), manifest = JSON.parse(new TextDecoder().decode(original.get('manifest.json'))); assert.deepEqual(manifest.fileInfo.format, { formatVersion: 9, subsetVersion: 3 });
+  const original = await work.copyFiles(), manifest = JSON.parse(new TextDecoder().decode(original.get('manifest.json'))); assert.deepEqual(manifest.fileInfo.format, { formatVersion: 10, subsetVersion: 0 });
   for (const viewport of [null, {}, { zoom: 0, left: 1, top: 1 }, { zoom: 5, left: 1, top: 1 }, { zoom: 1, left: -1, top: 0 }, { zoom: 1, left: 0 }]) {
     const files = new Map(original), world = JSON.parse(new TextDecoder().decode(files.get('world.json'))); world.viewport = viewport; files.set('world.json', new TextEncoder().encode(JSON.stringify(world)));
     await assert.rejects(WorkPackage.open(await createPackageZip(files)), /不正/);

@@ -78,7 +78,7 @@ test('パッケージ版で地域を作成して作品へ保存する', /** 実�
     await expect(page.locator('.world-status')).toHaveText('作品を保存しました。');
     if (process.env.STORYMAP_PHASE19_MEASURE === '1') console.info('[Phase.19 Step 3]', JSON.stringify({ enterMs, saveMs: Math.round(performance.now() - saveAt), bytes }));
     const work = await WorkPackage.open(new Blob([new Uint8Array(await readFile(path))]));
-    const manifest = JSON.parse(new TextDecoder().decode((await work.copyFiles()).get('manifest.json'))); expect(manifest.fileInfo.format).toEqual({ formatVersion: 9, subsetVersion: 3 });
+    const manifest = JSON.parse(new TextDecoder().decode((await work.copyFiles()).get('manifest.json'))); expect(manifest.fileInfo.format).toEqual({ formatVersion: 10, subsetVersion: 0 });
     expect(work.regions).toHaveLength(2); expect((await work.loadRegion(work.regions[1].id)).document.north).toBe('left'); expect((await work.loadRegion(work.regions[0].id)).document.north).toBe('right'); expect(work.drawingBase().drawing.labels[0]).toMatchObject({ name: '北方', writing: 'vertical', translucent: true });
   } finally { await application.evaluate(quitApp); await application.close(); }
 });

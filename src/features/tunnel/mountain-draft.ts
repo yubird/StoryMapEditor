@@ -2,7 +2,8 @@ import type { Cell, MapDocument } from '../../models/map.ts';
 import { key } from '../../utils/grid.ts';
 import { activeTrackConnection, trackCenter, trackInCell } from '../track/geometry.ts';
 import { closestTrackPoint } from '../track/line-geometry.ts';
-import { tunnelPathTouchesItself } from './path-geometry.ts';
+import { tunnelPath } from './endpoints.ts';
+import { segmentInMountain, tunnelPathsMeet, tunnelPathTouchesItself } from './path-geometry.ts';
 import { hitTunnelPortal, portalAt, type TunnelPortal } from './portal.ts';
 
 const sides = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
@@ -58,15 +59,31 @@ export function mountainPortalCandidate(doc: MapDocument, at: Cell): Cell | unde
   }
 }
 
-/** 隣の経路頂点へ向く坑口の弧を返す。@param points 表示中の経路 @param index 坑口の頂点番号 @param step 分割セル画素 @returns 表示と選択に使う弧 */
-function draftPortal(points: readonly Cell[], index: number, step: number): TunnelPortal {
+/** 隣の経路頂点へ向く坑口の弧を返す。@param points 表示中の経路 @param index 坑口の頂点番号 @param step 分割セル画素 @param size 坑口サイズ @returns 表示と選択に使う弧 */
+function draftPortal(points: readonly Cell[], index: number, step: number, size: '小' | '中' | '大'): TunnelPortal {
   const p = points[index], next = points[index === 0 ? 1 : index - 1];
-  return portalAt(p, Math.atan2(next.y - p.y, next.x - p.x) * 180 / Math.PI, step);
+  return portalAt(p, Math.atan2(next.y - p.y, next.x - p.x) * 180 / Math.PI, step, size);
+}
+
+/** 経路の表示用に角を丸めたパスを作る。@param ctx 描画先 @param points 折れ線 @returns なし */
+export function traceTunnelPath(ctx: CanvasRenderingContext2D, points: readonly Cell[]): void {
+  ctx.beginPath(); ctx.moveTo(points[0].x,points[0].y);
+  for (let i=1; i<points.length-1; i++) {
+    const a=points[i-1], b=points[i], c=points[i+1];
+    const ab=distance(a,b), bc=distance(b,c), radius=Math.min(.6,ab/2,bc/2);
+    if (!radius) continue;
+    ctx.lineTo(b.x+(a.x-b.x)*radius/ab,b.y+(a.y-b.y)*radius/ab);
+    ctx.quadraticCurveTo(b.x,b.y,b.x+(c.x-b.x)*radius/bc,b.y+(c.y-b.y)*radius/bc);
+  }
+  const last = points[points.length-1];
+  ctx.lineTo(last.x,last.y);
 }
 
 /** 山のトンネルの両端と折れ線の編集状態。座標は分割セル単位。 */
 export class MountainTunnelDraft {
   points: Cell[] = [];
+  editingId?: string;
+  size: '小' | '中' | '大' = '中';
   hover?: Cell;
   pointer?: Cell;
   dragIndex?: number;
@@ -76,6 +93,7 @@ export class MountainTunnelDraft {
   /** 入力内容を破棄する。@param なし @returns 入力中だったか */
   clear(): boolean {
     const pending = this.points.length > 0;
+    this.editingId = undefined; this.size = '中';
     this.beforeDrag = this.portalGrip = undefined;
     this.points = []; this.hover = this.pointer = this.dragIndex = undefined;
     return pending;
@@ -107,7 +125,7 @@ export class MountainTunnelDraft {
     if (handle >= 0) return handle;
     let nearest = Infinity, hit = -1;
     for (const index of [0, this.points.length - 1]) {
-      const portal = draftPortal(this.points, index, step), d = distance(at, portal.center);
+      const portal = draftPortal(this.points, index, step, this.size), d = distance(at, portal.center);
       if (d < nearest && hitTunnelPortal(portal, at, tolerance)) {
         nearest = d;
         hit = index;
@@ -176,6 +194,21 @@ export class MountainTunnelDraft {
     this.points = remaining;
   }
 
+  /** 現在の地域を使って確定時の配置条件を検証する。@param doc 地域 @returns 拒否理由、配置できる場合はundefined */
+  issue(doc: MapDocument): string | undefined {
+    const points = this.points;
+    if (points.length<2 || this.dragIndex!==undefined) return '両坑口の位置を指定してください。';
+    for (const p of [points[0],points[points.length-1]]) {
+      const candidate=mountainPortalCandidate(doc,p);
+      if (!candidate || distance(candidate,p)>1e-8) return '坑口を置ける位置に移動してください。';
+    }
+    if (tunnelPathTouchesItself(points)) return 'トンネルの経路が自身と交差または接触しています。';
+    for (let i=1;i<points.length;i++) if (!segmentInMountain(points[i-1],points[i],doc.paint)) return 'トンネルの経路が山の外を通っています。';
+    for (const tunnel of doc.tunnels ?? []) {
+      if (tunnel.id !== this.editingId && tunnelPathsMeet(points,tunnelPath(tunnel))) return '別のトンネルと交差または接触しています。';
+    }
+  }
+
   /** 下書きの点線、坑口と制御点を描く。@param ctx 描画先 @param step 分割セル画素 @param ox 横原点 @param oy 縦原点 @returns なし */
   draw(ctx: CanvasRenderingContext2D, step: number, ox: number, oy: number): void {
     if (!this.points.length && !this.hover) return;
@@ -183,20 +216,11 @@ export class MountainTunnelDraft {
     if (points.length === 1) points.push(this.hover ?? this.pointer ?? points[0]);
     ctx.save(); ctx.translate(ox,oy); ctx.scale(step,step); ctx.lineCap='round';
     if (points.length >= 2) {
-      ctx.beginPath(); ctx.moveTo(points[0].x,points[0].y);
-      for (let i=1; i<points.length-1; i++) {
-        const a=points[i-1], b=points[i], c=points[i+1];
-        const ab=distance(a,b), bc=distance(b,c), radius=Math.min(.6,ab/2,bc/2);
-        if (!radius) continue;
-        ctx.lineTo(b.x+(a.x-b.x)*radius/ab,b.y+(a.y-b.y)*radius/ab);
-        ctx.quadraticCurveTo(b.x,b.y,b.x+(c.x-b.x)*radius/bc,b.y+(c.y-b.y)*radius/bc);
-      }
-      const last = points[points.length-1];
-      ctx.lineTo(last.x,last.y);
+      traceTunnelPath(ctx, points);
       ctx.setLineDash([3/step,5/step]); ctx.lineWidth=2/step; ctx.strokeStyle='#285d57'; ctx.stroke(); ctx.setLineDash([]);
       const active = this.dragIndex ?? (this.pointer ? this.draggablePoint(this.pointer, step) : -1);
       for (const index of this.points.length===1 ? [0] : [0,points.length-1]) {
-        const portal = draftPortal(points, index, step);
+        const portal = draftPortal(points, index, step, this.size);
         ctx.beginPath(); ctx.moveTo(portal.start.x,portal.start.y); ctx.quadraticCurveTo(portal.control.x,portal.control.y,portal.end.x,portal.end.y);
         ctx.strokeStyle='#fff'; ctx.lineWidth=portal.lineWidth+4/step; ctx.stroke(); ctx.strokeStyle = index === active ? '#ffd45c' : '#27564e'; ctx.lineWidth=portal.lineWidth; ctx.stroke();
       }

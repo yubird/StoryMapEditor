@@ -905,7 +905,7 @@ export class Editor {
     const locked = this.lineBrush.editingShape || !!this.floorplan.buildingReview;
     const hasComments = !!this.doc.workComments;
     return plan
-      ? { state: readOnly ? 'floorplan-read' : 'floorplan-edit', level: floorNumber(plan), hasConnectionFloor: this.floorplan.hasConnectionFloor(), hasComments, locked }
+      ? { state: readOnly ? 'floorplan-read' : 'floorplan-edit', routedTunnels: this.session.packageStore?.routedTunnels, level: floorNumber(plan), hasConnectionFloor: this.floorplan.hasConnectionFloor(), hasComments, locked }
       : { state: readOnly ? 'region-read' : 'region-edit', hasComments, locked };
   }
   /** 描画と情報パネルを更新する。@param なし @returns なし */
@@ -1515,7 +1515,8 @@ export class Editor {
       selectedDirection: this.selectedDirection(),
       paletteTargets: this.paletteTargets(),
       route: this.route,
-      tunnelHiddenId: undefined,
+      tunnelHiddenId: this.rails.tunnelEditor.mountain.editingId,
+      selectedTunnelId: this.tool === 'select' ? this.rails.tunnelEditor.selected ?? undefined : undefined,
       planValidation: this.planValidation.bind(this),
       drawExtra: this.drawRegionExtra.bind(this),
       drawAllSelection: this.drawAllSelection.bind(this),
@@ -1534,6 +1535,10 @@ export class Editor {
       get measuring() { return editor.measuring; },
       /** 地域の操作ツールを返す。@param なし @returns ツール */
       get tool() { return editor.tool; },
+      /** 10.0の地域を編集中か返す。@param なし @returns 経路保存に対応するか */
+      get routedTunnels() { return !!editor.session.packageStore?.routedTunnels; },
+      /** 経路編集と選択を切り替える。@param tool ツール @returns なし */
+      setTunnelTool(tool) { editor.tool = tool; },
       scale: this.scale.bind(this), measureView: this.measureView.bind(this),
       actionButton: this.actionButton.bind(this), message: this.message.bind(this),
       requestRender: this.requestRender.bind(this), update: this.update.bind(this), commit: this.commit.bind(this),
@@ -1607,7 +1612,9 @@ export class Editor {
       if(this.session.readOnly&&!palette){const action=button.dataset.action;if(!(action==='new'||action==='open'||action==='open-readonly'||action==='reload'||action==='map-back'||action==='floorplan'||action==='plan-fixture-confirm'||action==='zoom-in'||action==='zoom-out'||action==='zoom-fit'||action==='route-waypoint'||action==='route-clear'||action==='palette'||action?.startsWith('plan-level-')||button.dataset.planTool==='select'))return;}
       if(this.floorplan.buildingReview){const action=button.dataset.action;if(!action||!(action.startsWith('plan-level-')||['plan-building-review-confirm','plan-building-review-cancel','zoom-in','zoom-out','zoom-fit'].includes(action)))return;}
       if (button.dataset.action === 'track-connect' && this.created) { const before = editSnapshot(this.doc, this.floorplan.activeId ?? undefined), count = connectTracks(this.rails.trackSurface()); this.selectTool(); focusToolCanvas(this.canvas); this.commit(before); this.message(`線路を接続しました（${count}区間を統合）。`); return; }
-      if (button.dataset.action === 'tunnel-cancel') { this.rails.tunnelEditor.cancel(); this.canvas.focus(); this.update(); return; }
+      if (button.dataset.action === 'tunnel-confirm') { this.rails.confirmPath(); return; }
+      if (button.dataset.action === 'tunnel-edit-path') { this.rails.editPath(); return; }
+      if (button.dataset.action === 'tunnel-cancel') { this.rails.cancelPath(); this.canvas.focus(); this.update(); return; }
       if (button.dataset.action === 'tunnel-delete') { this.rails.deleteTunnel(); return; }
       if (button.dataset.action === 'tunnel-settings') { await this.rails.editTunnel(); return; }
       if (button.dataset.tool || button.dataset.planTool || button.dataset.action === 'map-back' || button.dataset.action === 'floorplan' || button.dataset.action?.startsWith('plan-level-')) this.rails.tunnelEditor.reset();

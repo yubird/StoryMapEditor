@@ -56,6 +56,7 @@ export class PackageStore {
   readonly manifest: unknown;
   private readonly zip: PackageZip;
   private readonly regionId?: string;
+  routedTunnels = false;
   private subset = 2;
   private workTiles?: WorkTileArchive;
   private workGrids?: ReadonlyMap<string, DrawingGrid>;
@@ -79,11 +80,12 @@ export class PackageStore {
     return PackageStore.fromDocuments(zip, manifest, await readJson(zip, 'region.json'), await readJson(zip, 'palettes.json'), ids);
   }
 
-  /** 作品ZIPを保存元として地域を開く。@param zip 作品ZIP @param regionId 地域ID @param region 地域JSON @param palettes 共有色 @param plans 検証済み間取りID @param furnitureNames 家具名索引 @param tiles 作品内のタイル @param subset 作品の形式番号 @param grids セッション内で保持する行・列の対応 @returns 地域の保存元 */
-  static fromWork(zip: PackageZip, regionId: string, region: unknown, palettes: unknown, plans: readonly string[], furnitureNames: Record<string, unknown>, tiles?: WorkTileArchive, grids?: ReadonlyMap<string, DrawingGrid>, subset = 2): PackageStore {
+  /** 作品ZIPを保存元として地域を開く。@param zip 作品ZIP @param regionId 地域ID @param region 地域JSON @param palettes 共有色 @param plans 検証済み間取りID @param furnitureNames 家具名索引 @param tiles 作品内のタイル @param subset 作品の形式番号 @param routedTunnels 経路形式の作品か @param grids セッション内で保持する行・列の対応 @returns 地域の保存元 */
+  static fromWork(zip: PackageZip, regionId: string, region: unknown, palettes: unknown, plans: readonly string[], furnitureNames: Record<string, unknown>, tiles?: WorkTileArchive, grids?: ReadonlyMap<string, DrawingGrid>, subset = 2, routedTunnels = false): PackageStore {
     const manifest = { fileInfo: { format: { ...PACKAGE_FORMAT } }, region: 'region.json', palettes: 'palettes.json', floorplans: plans, furnitureNames };
     const store = PackageStore.fromDocuments(zip, manifest, region, palettes, new Set(plans), regionId);
     store.subset = subset;
+    store.routedTunnels = routedTunnels;
     store.workTiles = tiles;
     store.workGrids = grids;
     return store;
@@ -167,6 +169,9 @@ export class PackageStore {
   /** 元の間取りJSONと各階のタイルを展開する。@param id 間取りID @param capture 検証したタイルの取得先 @returns 復元済み間取り */
   private async readFloorplan(id: string, capture?: TileFiles): Promise<Record<string, unknown>> {
     const path = this.floorplanPath(id), plan = object(await readJson(this.zip, path));
+    if (this.routedTunnels) for (const floor of floorDrawings(plan).values()) {
+      if (floor.tunnels !== undefined) throw new Error('10.0の間取りにトンネルは保存できません。');
+    }
     if (this.workTiles && this.subset < 2) for (const floor of floorDrawings(plan).values()) {
       checkLightSubset(floor.lights,this.subset);
       if (Array.isArray(floor.fixtures)) for (const fixture of floor.fixtures) checkLegacyFixture(fixture);

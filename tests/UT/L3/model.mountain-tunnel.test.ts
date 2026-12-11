@@ -4,6 +4,7 @@ import { createDocument } from '../../../src/features/map/document.ts';
 import { mountainPortalCandidate, MountainTunnelDraft } from '../../../src/features/tunnel/mountain-draft.ts';
 import { paintEnvironment } from '../../../src/features/brush/environment.ts';
 import { tunnelPathTouchesItself } from '../../../src/features/tunnel/path-geometry.ts';
+import { createEndpointTunnel } from '../../../src/features/tunnel/endpoints.ts';
 import { point } from '../../../src/utils/grid.ts';
 
 test('山際は水域を除き辺の中央、線路は終端の正面の山セルを選ぶ', /** 山の外縁と進入角の候補を照合する。@param なし @returns なし */ () => {
@@ -101,4 +102,21 @@ test('入口と出口は弧をつかんで候補へ移せる。水際・自己�
   draft.down(doc,railPortal,32); draft.move(doc,newStart);
   assert.match(draft.finishDrag() ?? '',/交差または接触/);
   assert.deepEqual(draft.points,[newStart,bend,railPortal]);
+});
+
+test('確定時は山の全区間と他トンネルとの端点接触・交差・重なりを検証する', /** 地形と他経路の拒否、および編集元の除外を確認する。@param なし @returns なし */ () => {
+  const doc=createDocument(), draft=new MountainTunnelDraft();
+  for (let x=10;x<30;x++) for (let y=10;y<25;y++) doc.paint[`${x},${y}`]='mountain';
+  draft.points=[{x:10,y:15.5},{x:20,y:20},{x:30,y:15.5}];
+  assert.equal(draft.issue(doc),undefined);
+  doc.paint['19,19']='street'; assert.match(draft.issue(doc) ?? '',/山の外/);
+  doc.paint['19,19']='mountain';
+  const existing=createEndpointTunnel({x:19.5,y:10},{x:19.5,y:25},12);
+  existing.controls=[]; existing.portalSize='中'; doc.tunnels=[existing];
+  assert.match(draft.issue(doc) ?? '',/別のトンネル/);
+  draft.points=[{x:19.5,y:10},{x:30,y:11.5}];
+  assert.match(draft.issue(doc) ?? '',/別のトンネル/);
+  draft.points=[existing.start,existing.end];
+  assert.match(draft.issue(doc) ?? '',/別のトンネル/);
+  draft.editingId=existing.id; assert.equal(draft.issue(doc),undefined);
 });

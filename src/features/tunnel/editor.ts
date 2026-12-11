@@ -26,7 +26,7 @@ export class TunnelEditor {
     const tunnels = surface.tunnels ?? [];
     for (let i = tunnels.length - 1; i >= 0; i--) for (const end of [0,1] as const) {
       if (hitTunnelPortal(tunnelPortal(tunnels[i], end, step), at, tolerance)) {
-        this.selected = tunnels[i].id; this.end = end; return true;
+        this.selected = tunnels[i].id; this.end = tunnels[i].controls ? null : end; return true;
       }
     }
     this.selected = null; return false;
@@ -60,7 +60,7 @@ export class TunnelEditor {
       ctx.stroke(); ctx.restore(); return;
     }
     const tunnel = this.selection(surface);
-    if (!tunnel) return;
+    if (!tunnel || tunnel.controls !== undefined) return;
     const frame = portalFrame(step);
     for (const end of [0, 1] as const) {
       if (this.end !== null && this.end !== end) continue;

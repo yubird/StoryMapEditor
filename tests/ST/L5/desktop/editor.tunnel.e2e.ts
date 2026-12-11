@@ -1,4 +1,5 @@
 import { createEndpointTunnel } from '../../../../src/features/tunnel/endpoints.ts';
+import { selectChoice } from '../../../helpers/dropdown.ts';
 import { pngPath } from '../../../helpers/evidence.ts';
 import { enterRegionFromWorld, canvasPoint } from '../../../helpers/canvas.ts';
 import { createDocument } from '../../../../src/features/map/document.ts';
@@ -95,3 +96,77 @@ async function nativeTunnel():Promise<void>{
 }
 
 test('製品版で山と線路から経路を下書きし、既存坑口の保存と削除ができる',nativeTunnel);
+
+test('10.0の山トンネルを確定・再編集・保存して開き直す', /** 確定と取消、他経路の拒否、保存往復を出力アプリで確認する。@param なし @returns 完了 */ async () => {
+  const doc = createDocument(24,24);
+  for (let x=12;x<44;x++) for (let y=8;y<36;y++) doc.paint[`${x},${y}`]='mountain';
+  const path = join(await mkdtemp(join(tmpdir(),'mountain-route-')),'山.smepkg');
+  await writeFile(path,await encodeFixture(JSON.stringify(doc),true));
+  const env: Record<string,string> = {};
+  for (const [key,value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
+  const app = await _electron.launch({executablePath:'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor',env});
+  try {
+    const page = await app.firstWindow(); await focusPage(app,page);
+    /** 作品を開いて地域へ入る。@param なし @returns 完了 */
+    async function open(): Promise<void> {
+      await app.evaluate(approveOpen,path); await app.evaluate(invokeMenu,'open');
+      await enterRegionFromWorld(page);
+    }
+    await open();
+    const canvas = page.locator('#map-canvas'), actions = page.locator('#selection-actions');
+    const tool = page.getByRole('button',{name:'トンネルを設置',exact:true});
+    /** 地域の分割座標をクリックする。@param x 横位置 @param y 縦位置 @returns 完了 */
+    async function click(x:number,y:number): Promise<void> { await canvas.click({position:await canvasPoint(page,{x:x/4,y:y/4})}); }
+    await tool.click(); await click(12,22.5); await click(44,22.5);
+    await click(25.5,22.5);
+    await actions.getByRole('button',{name:'確定',exact:true}).click();
+    const edit = actions.getByRole('button',{name:'トンネルを編集'});
+    await expect(edit).toBeVisible();
+    await edit.click(); await click(33.5,22.5); await actions.getByRole('button',{name:'キャンセル'}).click();
+    await expect(edit).toBeVisible();
+    await edit.click(); await click(30.5,22.5); await actions.getByRole('button',{name:'確定',exact:true}).click();
+    await expect(edit).toBeVisible();
+    await actions.getByRole('button',{name:'表示を設定'}).click();
+    const dialog = page.getByRole('dialog');
+    await selectChoice(dialog.locator('select[name=portalSize]'),'大');
+    await dialog.getByRole('button',{name:'確定',exact:true}).click();
+    await tool.click(); await click(25.5,8); await click(25.5,36);
+    await actions.getByRole('button',{name:'確定',exact:true}).click();
+    await expect(page.locator('#status')).toContainText('別のトンネル');
+    await actions.getByRole('button',{name:'キャンセル'}).click();
+    const saved = await savedNativeDocument(app,path);
+    expect(saved.tunnels).toHaveLength(1);
+    expect(saved.tunnels![0].controls).toEqual([{x:25.5,y:22.5},{x:30.5,y:22.5}]);
+    expect(saved.tunnels![0].start).toEqual({x:12,y:22.5});
+    expect(saved.tunnels![0].portalSize).toBe('大');
+    await open();
+    const entrance = await canvasPoint(page,{x:12/4,y:22.5/4});
+    const exit = await canvasPoint(page,{x:44/4,y:22.5/4});
+    const midpoint = await canvasPoint(page,{x:28/4,y:22.5/4});
+    /** 坑口の弧と経路中央に選択色が描かれているかを調べる。@param なし @returns 入口・出口・点線の順の判定 */
+    async function selectionColors(): Promise<boolean[]> {
+      return canvas.evaluate(/** 実描画の画素を調べる。@param element 地域キャンバス @param areas 検査する画面領域 @returns 各領域に選択色があるか */
+        (element: HTMLCanvasElement, areas) => {
+          const ctx = element.getContext('2d')!, ratio = element.width / element.clientWidth;
+          return areas.map(/** 検査領域に緑の描線があるか判定する。@param area 座標と寸法 @returns 選択色の有無 */ area => {
+            const pixels = ctx.getImageData(Math.floor(area.x*ratio), Math.floor(area.y*ratio),
+              Math.ceil(area.width*ratio), Math.ceil(area.height*ratio)).data;
+            for (let i=0; i<pixels.length; i+=4) {
+              if (pixels[i] === 8 && pixels[i+1] === 118 && pixels[i+2] === 79) return true;
+            }
+            return false;
+          });
+        }, [
+          {x:entrance.x-2,y:entrance.y+4,width:16,height:6},
+          {x:exit.x-14,y:exit.y+4,width:16,height:6},
+          {x:midpoint.x-10,y:midpoint.y-2,width:20,height:4}
+        ]);
+    }
+    await expect.poll(selectionColors).toEqual([false,false,false]);
+    await click(12,22.5); await expect.poll(selectionColors).toEqual([true,true,true]);
+    await click(8,6); await expect.poll(selectionColors).toEqual([false,false,false]);
+    await click(44,22.5); await expect.poll(selectionColors).toEqual([true,true,true]);
+    await edit.click(); await expect(actions.getByRole('button',{name:'確定',exact:true})).toBeVisible();
+    await expect.poll(selectionColors).toEqual([false,false,false]);
+  } finally { await app.evaluate(quitApp); await app.close(); }
+});

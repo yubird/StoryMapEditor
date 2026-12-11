@@ -31,3 +31,30 @@ export function tunnelPathTouchesItself(points: readonly Cell[]): boolean {
   }
   return false;
 }
+
+/** 二つの折れ線が坑口を含めて交差・接触するか調べる。@param path 編集中の経路 @param other 既設経路 @returns いずれかの区間が接するか */
+export function tunnelPathsMeet(path: readonly Cell[], other: readonly Cell[]): boolean {
+  for (let i=1; i<path.length; i++) for (let j=1; j<other.length; j++) {
+    if (segmentsMeet(path[i-1],path[i],other[j-1],other[j])) return true;
+  }
+  return false;
+}
+
+/** 格子境界で区切り、すべての開区間が山の内部を通るか調べる。@param a 始点 @param b 終点 @param paint 地域地形 @returns 全区間が山内を通るか */
+export function segmentInMountain(a: Cell, b: Cell, paint: import('../../models/map.ts').MapDocument['paint']): boolean {
+  const dx=b.x-a.x, dy=b.y-a.y;
+  // 境界線上を走る区間は両側が山のときだけ山内となる。
+  const cuts = [0,1];
+  for (const axis of ['x','y'] as const) {
+    for (let k=Math.floor(Math.min(a[axis],b[axis]))+1; k<Math.max(a[axis],b[axis]); k++) cuts.push((k-a[axis])/(b[axis]-a[axis]));
+  }
+  cuts.sort(/** 通過する順に並べる。@param x 位置 @param y 比較位置 @returns 並び順 */ (x,y)=>x-y);
+  for (let i=1;i<cuts.length;i++) {
+    if (cuts[i]===cuts[i-1]) continue;
+    const t=(cuts[i]+cuts[i-1])/2, x=Math.floor(a.x+dx*t), y=Math.floor(a.y+dy*t);
+    if (paint[`${x},${y}`] !== 'mountain' ||
+        dx===0 && Number.isInteger(a.x) && paint[`${x-1},${y}`] !== 'mountain' ||
+        dy===0 && Number.isInteger(a.y) && paint[`${x},${y-1}`] !== 'mountain') return false;
+  }
+  return true;
+}

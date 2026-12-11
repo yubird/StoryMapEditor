@@ -19,7 +19,8 @@ type Index = { origin: { x: number; y: number }; width: number; height: number; 
 type LayerDefinition = { path: string; field: string; colors?: Record<string, string> };
 export type TileFiles = Map<string, Uint8Array<ArrayBuffer>>;
 export type ReadTileFile = (path: string) => Promise<Uint8Array<ArrayBuffer>>;
-export const TILED_WORK_FORMAT = { formatVersion: 9, subsetVersion: 3 } as const;
+export const TILED_WORK_FORMAT = { formatVersion: 10, subsetVersion: 0 } as const;
+export const LEGACY_WORK_FORMAT = { formatVersion: 9, subsetVersion: 3 } as const;
 
 /** 目録・図面のJSONオブジェクトを取得する。@param value JSON値 @returns オブジェクト */
 function object(value: unknown): Document {

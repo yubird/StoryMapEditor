@@ -1,19 +1,29 @@
-import { endpointLabelPosition } from './endpoints.ts';
+import { traceTunnelPath } from './mountain-draft.ts';
+import { endpointLabelPosition, tunnelPath } from './endpoints.ts';
 import { tunnelPortal } from './portal.ts';
 import type { Cell } from '../../models/map.ts';
 import { PAINTS } from '../../models/map.ts';
 import { drawNameText } from '../labels/writing.ts';
 import type { Tunnel, TunnelSurface } from './model.ts';
-/** 坑口と名称を描く。@param ctx 描画先 @param surface 編集面 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @param hiddenId 一時的に表示しないトンネルID @returns なし */
-export function drawTunnels(ctx: CanvasRenderingContext2D, surface: TunnelSurface, scale: number, ox: number, oy: number, hiddenId?: string): void {
+
+const selectedTunnelColor = '#08764f';
+
+/** 経路・坑口・名称を描く。@param ctx 描画先 @param surface 編集面 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @param hiddenId 一時的に表示しないトンネルID @param selectedId 選択中の地域トンネルID @returns なし */
+export function drawTunnels(ctx: CanvasRenderingContext2D, surface: TunnelSurface, scale: number, ox: number, oy: number, hiddenId?: string, selectedId?: string): void {
   const step = scale / surface.division;
   for (const tunnel of surface.tunnels ?? []) {
     if (tunnel.id === hiddenId) continue;
+    const selected = tunnel.controls !== undefined && tunnel.id === selectedId;
     ctx.save(); ctx.translate(ox, oy); ctx.scale(step, step); ctx.lineCap = 'round';
+    if (tunnel.controls) {
+      traceTunnelPath(ctx, tunnelPath(tunnel)); ctx.setLineDash([3/step,5/step]);
+      ctx.strokeStyle = selected ? selectedTunnelColor : 'rgba(40,93,87,.45)';
+      ctx.lineWidth = (selected ? 2.5 : 1.5) / step; ctx.stroke(); ctx.setLineDash([]);
+    }
     for (const end of [0, 1] as const) { const portal = tunnelPortal(tunnel, end, step);
       ctx.beginPath(); ctx.moveTo(portal.start.x, portal.start.y); ctx.quadraticCurveTo(portal.control.x, portal.control.y, portal.end.x, portal.end.y);
       ctx.strokeStyle = '#fff'; ctx.lineWidth = portal.lineWidth + 4 / step; ctx.stroke();
-      ctx.strokeStyle = PAINTS.road.color; ctx.lineWidth = portal.lineWidth; ctx.stroke();
+      ctx.strokeStyle = selected ? selectedTunnelColor : PAINTS.road.color; ctx.lineWidth = portal.lineWidth; ctx.stroke();
     } ctx.restore();
     if (tunnel.name || tunnel.subtitle) {
       const p = endpointLabelPosition(tunnel), x = ox + p.x * step, y = oy + p.y * step, size = tunnel.fontSize * scale / 32;

@@ -7,6 +7,8 @@ export interface TunnelEndpoint extends Cell { angleDeg: number }
 /** 始点・終点を独立して配置するトンネル。名称中心は始点からの差。 */
 export interface EndpointTunnel {
   id: string;
+  controls?: Cell[];
+  portalSize?: '小' | '中' | '大';
   start: TunnelEndpoint;
   end: TunnelEndpoint;
   label: Cell;
@@ -37,4 +39,20 @@ export function endpointLabelPosition(tunnel: EndpointTunnel): Cell {
 /** 移動した名称中心を始点相対で記録する。@param tunnel トンネル @param position 名称の図面座標 @returns なし */
 export function moveEndpointLabel(tunnel: EndpointTunnel, position: Cell): void {
   tunnel.label = { x: position.x - tunnel.start.x, y: position.y - tunnel.start.y };
+}
+
+/** 坑口から坑口まで順序付きの経路を返す。@param tunnel トンネル @returns 経路 */
+export function tunnelPath(tunnel: EndpointTunnel): Cell[] { return [tunnel.start, ...tunnel.controls ?? [], tunnel.end]; }
+
+/** 経路を複製し、端の区間から坑口の向きを復元する。@param tunnel トンネル @param points 始点・制御点・終点 @returns なし */
+export function setTunnelPath(tunnel: EndpointTunnel, points: readonly Cell[]): void {
+  const last = points.length - 1;
+  /** 隣の経路点へ凸面を向ける。@param index 坑口番号 @param next 隣の点番号 @returns 坑口 */
+  function facing(index: number, next: number): TunnelEndpoint {
+    const {x,y} = points[index], other = points[next];
+    return {x,y,angleDeg:(Math.atan2(other.y-y,other.x-x)*180/Math.PI+360)%360};
+  }
+  tunnel.start = facing(0,1);
+  tunnel.end = facing(last,last-1);
+  tunnel.controls = points.slice(1,last).map(/** 中間点を複製する。@param p 座標 @returns 独立した座標 */ p => ({x:p.x,y:p.y}));
 }

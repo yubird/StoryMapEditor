@@ -12,9 +12,9 @@ const WORK_FORMAT = { formatVersion: 9, subsetVersion: 0 } as const;
 import { loadPackageFloorplan } from '../../../src/features/persistence/package-file.ts';
 import { decodeFixture, encodeFixture } from '../../helpers/package-codec.ts';
 
-/** サンプルの全ファイルをZIP作成用に読む。@param subset サブセット番号 @returns パス別バイト列 */
-function sampleFiles(subset: number = WORK_FORMAT.subsetVersion): Map<string, Uint8Array<ArrayBuffer>> {
-  const root = new URL(`../../../formats/smepkg/v${WORK_FORMAT.formatVersion}.${subset}/sample_smepkg/`, import.meta.url), result = new Map<string, Uint8Array<ArrayBuffer>>();
+/** サンプルの全ファイルをZIP作成用に読む。@param subset サブセット番号 @param version 形式番号 @returns パス別バイト列 */
+function sampleFiles(subset: number = WORK_FORMAT.subsetVersion, version: number = WORK_FORMAT.formatVersion): Map<string, Uint8Array<ArrayBuffer>> {
+  const root = new URL(`../../../formats/smepkg/v${version}.${subset}/sample_smepkg/`, import.meta.url), result = new Map<string, Uint8Array<ArrayBuffer>>();
   /** サンプルディレクトリを再帰してファイルを追加する。@param path 相対ディレクトリ @returns なし */
   function visit(path: string): void {
     for (const entry of readdirSync(new URL(path, root), { withFileTypes: true })) {
@@ -247,4 +247,35 @@ test('未展開の9.1天井灯も別名保存で高さを明記し、9.2の所�
   invalid.floorplan.buildings[0].ceilingHeightCm = 260;
   latest.set(path,new TextEncoder().encode(JSON.stringify(invalid)));
   await assert.rejects(validateWorkFixtures(await createPackageZip(latest)),/天井光源/);
+});
+
+test('10.0の地域トンネルは定義サンプルを復元し、形式違い・必須項目の欠落・不正な座標を拒否する', /** 通常読み込みとWorker共通の地域検証を確かめる。@param なし @returns 完了 */ async () => {
+  const work = await WorkPackage.open(await createPackageZip(sampleFiles(0,10)));
+  const id = work.regions[0].id, path = `regions/${id}/region.json`;
+  const {document} = await work.loadRegion(id);
+  const tunnel = document.tunnels![0];
+  assert.deepEqual(tunnel.controls,[{x:30,y:16}]);
+  assert.equal(tunnel.portalSize,'中');
+  assert.ok(tunnel.start.angleDeg > 270);
+  const files = await work.copyFiles(), region = JSON.parse(new TextDecoder().decode(files.get(path)!));
+  const original = region.drawingData.tunnels[0], encoder = new TextEncoder();
+  for (const invalid of [
+    {...original,controls:undefined}, {...original,portalSize:undefined}, {...original,portalSize:['中']},
+    {...original,start:{...original.start,angleDeg:0}}, {...original,controls:[{x:-1,y:10}]}
+  ]) {
+    region.drawingData.tunnels = [invalid];
+    files.set(path,encoder.encode(JSON.stringify(region)));
+    const bad = await WorkPackage.open(await createPackageZip(files));
+    await assert.rejects(bad.loadRegion(id),/トンネル|坑口/);
+  }
+  region.drawingData.tunnels=[original];
+  files.set(path,encoder.encode(JSON.stringify(region)));
+  const manifest=JSON.parse(new TextDecoder().decode(files.get('manifest.json')!));
+  manifest.fileInfo.format={formatVersion:9,subsetVersion:3};
+  files.set('manifest.json',encoder.encode(JSON.stringify(manifest)));
+  const legacy=await WorkPackage.open(await createPackageZip(files));
+  await assert.rejects(legacy.loadRegion(id),/トンネル/);
+  manifest.fileInfo.format={formatVersion:10,subsetVersion:1};
+  files.set('manifest.json',encoder.encode(JSON.stringify(manifest)));
+  await assert.rejects(WorkPackage.open(await createPackageZip(files)),/対応していない/);
 });

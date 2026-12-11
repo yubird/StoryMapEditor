@@ -9,6 +9,7 @@ type Availability = 'hidden' | 'disabled' | 'enabled';
 export interface ToolPaletteContext {
   state: ToolPaletteState;
   readOnlyStartup?: boolean;
+  routedTunnels?: boolean;
   level?: number;
   hasConnectionFloor?: boolean;
   hasComments?: boolean;
@@ -106,6 +107,7 @@ export function getToolAvailability(context: ToolPaletteContext, mode: string, i
   const only = context.state === 'unopened' && context.readOnlyStartup ? readRegionTools : state.only;
   if (only && !only.includes(id)) return 'hidden';
   if (tool.requiresComments && mode !== 'world' && !context.hasComments) return 'hidden';
+  if (mode === 'floorplan' && id === 'tunnel' && context.routedTunnels) return 'hidden';
   if (mode === 'floorplan' && tool.floor) {
     const level = context.level ?? 1;
     if (tool.floor === 'ground' && level !== 1 || tool.floor === 'basement' && level !== 0 || tool.floor === 'above-ground' && level === 0) return 'hidden';
