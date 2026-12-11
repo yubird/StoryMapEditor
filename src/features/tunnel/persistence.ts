@@ -1,3 +1,5 @@
+import { setTunnelPath } from './endpoints.ts';
+import { tunnelPathTouchesItself } from './path-geometry.ts';
 import type { Cell } from '../../models/map.ts';
 import type { Tunnel, TunnelSurface } from './model.ts';
 
@@ -26,7 +28,28 @@ export function parseTunnels(value: unknown, surface: TunnelSurface): Tunnel[] |
       return { ...at, angleDeg };
     }
     const fontSize = number(t.fontSize); if (!Number.isInteger(fontSize) || fontSize < (surface.cellMeters === 8 ? 8 : 4) || fontSize > 72 || (t.writing !== 'horizontal' && t.writing !== 'vertical')) throw new Error('トンネルの文字設定が不正です。');
-    result.push({ id, start: endpoint(t.start), end: endpoint(t.end), label: point(t.label), name: text(t.name), subtitle: text(t.subtitle), fontSize, writing: t.writing });
+    const fields = {id, label: point(t.label), name: text(t.name), subtitle: text(t.subtitle), fontSize, writing: t.writing as Tunnel['writing']};
+    if ('controls' in t || 'portalSize' in t) {
+      if (surface.cellMeters !== 8 || !Array.isArray(t.controls) || (t.portalSize !== '小' && t.portalSize !== '中' && t.portalSize !== '大')) throw new Error('トンネル経路の形式が不正です。');
+      const points = [t.start,...t.controls,t.end].map(point);
+      for (const p of points) if (p.x < 0 || p.y < 0 || p.x > surface.cols*surface.division || p.y > surface.rows*surface.division) throw new Error('トンネル経路の座標が不正です。');
+      if (tunnelPathTouchesItself(points)) throw new Error('トンネル経路が自己交差または接触しています。');
+      const tunnel: Tunnel = {...fields, start:{...points[0],angleDeg:0}, end:{...points[points.length-1],angleDeg:0}, portalSize:t.portalSize as Tunnel['portalSize']};
+      setTunnelPath(tunnel,points); result.push(tunnel);
+    } else result.push({...fields,start:endpoint(t.start),end:endpoint(t.end)});
   }
   return result;
+}
+
+/** 地域トンネルの必須項目と坑口の座標表現を検証する。@param value 地域のトンネル一覧 @param writing 書き出し時に描画用の角度を除くか @returns なし */
+export function checkWorkTunnels(value: unknown, writing = false): void {
+  if (value === undefined) return;
+  if (!Array.isArray(value)) throw new Error('トンネル一覧が不正です。');
+  for (const tunnel of value) {
+    if (!tunnel || typeof tunnel !== 'object' || !('controls' in tunnel) || !('portalSize' in tunnel)) throw new Error('作品形式とトンネルの構造が一致しません。');
+    for (const end of [tunnel.start,tunnel.end]) {
+      if (!end || typeof end !== 'object' || !writing && 'angleDeg' in end) throw new Error('坑口の座標形式が不正です。');
+      if (writing) delete end.angleDeg;
+    }
+  }
 }

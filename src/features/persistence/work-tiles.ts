@@ -19,7 +19,7 @@ type Index = { origin: { x: number; y: number }; width: number; height: number; 
 type LayerDefinition = { path: string; field: string; colors?: Record<string, string> };
 export type TileFiles = Map<string, Uint8Array<ArrayBuffer>>;
 export type ReadTileFile = (path: string) => Promise<Uint8Array<ArrayBuffer>>;
-export const TILED_WORK_FORMAT = { formatVersion: 9, subsetVersion: 2 } as const;
+export const TILED_WORK_FORMAT = { formatVersion: 10, subsetVersion: 0 } as const;
 
 /** 目録・図面のJSONオブジェクトを取得する。@param value JSON値 @returns オブジェクト */
 function object(value: unknown): Document {
@@ -31,7 +31,10 @@ function object(value: unknown): Document {
 function definitions(kind: Kind): LayerDefinition[] {
   const terrain = kind === 'world' ? ['water', 'forest', 'earth', 'gravel'] : Object.keys(PAINTS);
   const colors: Record<string, string> = {};
-  for (const id of terrain) colors[id] = PAINTS[id as keyof typeof PAINTS].color;
+  for (const id of terrain) {
+    if (id !== 'mountain') colors[id] = PAINTS[id as keyof typeof PAINTS].color;
+  }
+  if (kind !== 'floor') colors.mountain = PAINTS.mountain.color;
   const result: LayerDefinition[] = [{ path: 'terrain', field: 'paint', colors }];
   if (kind !== 'world') result.push({ path: 'stairs', field: 'stairs', colors: stairsColors });
   if (kind === 'floor') result.push({ path: 'floors', field: 'floors', colors: floorColors }, { path: 'site', field: 'site' });
@@ -126,7 +129,7 @@ export async function restoreDrawingTiles(read: ReadTileFile, path: string, draw
     range.cells = await restoreLayer(read, base + 'labels/' + maskId, layer, verified);
   }
   if (!verified) {
-    if (kind === 'floor' && 'walkable' in drawing) throw new Error('通行可能域は9.0では使用できません。');
+    if (kind === 'floor' && 'walkable' in drawing) throw new Error('間取りには通行可能域を保存できません。');
     convertLabelCoordinates(drawing, index.pixelsPerBaseCell, false);
   }
 }
@@ -170,7 +173,7 @@ function moveInterval(start: number, size: number, limit: number, division: numb
 /** 編集したレイヤーを前回のタイルIDと領域を使って保存する。@param source 前回のファイル @param output 新しいファイル @param path レイヤーのパス @param index 図面目録 @param data セルデータ @param mapping 行・列編集後の位置対応 @param colors 素材色、省略時はマスク @param previous 前回のレイヤー目録 @returns 保存したレイヤー目録 */
 async function saveLayer(source: TileFiles, output: TileFiles, path: string, index: Index, data: unknown, mapping: PixelMapping, colors?: Record<string, string>, previous?: Layer): Promise<Layer> {
   const cells = colors ? Object.entries(object(data)) : (data as string[]).map(/** マスクのセルを値に変換する。@param cell セル @returns セルと値 */ cell => [cell, 255] as const);
-  const palette = colors ? [...(previous?.palette ?? [null, ...Object.keys(colors)])] : undefined;
+  const palette = colors ? [...(previous?.palette ?? [null, ...Object.keys(colors).filter(/** 山は使用時に追加する。@param id 素材ID @returns 初期パレットに含めるか */ id => id !== 'mountain')])] : undefined;
   if (palette && colors) {
     for (const [, material] of cells) {
       if (typeof material === 'string' && Object.hasOwn(colors, material) && !palette.includes(material)) palette.push(material);

@@ -1,6 +1,4 @@
 import { unpackEntry } from './work-compression.ts';
-import { checkLightSubset } from '../lights/persistence.ts';
-import { checkLegacyFixture } from '../fixture-presets/persistence.ts';
 import { floorDrawings } from './work-tiles.ts';
 import { PackageZip } from './package-zip.ts';
 import { PACKAGE_FORMAT, requirePackageFormat } from './package-format.ts';
@@ -27,10 +25,10 @@ async function readJson(zip: PackageZip, name: string): Promise<unknown> {
 export const writtenWorkPackages = new WeakSet<Blob>();
 const checkedFloors = new WeakMap<PackageZip, Map<string, Uint8Array<ArrayBuffer> | null>>();
 
-/** 未編集の間取りを引き継ぎ、古い天井灯の省略値だけを明記する。@param zip 元作品 @param path 間取りJSON @param subset 元のサブセット @returns 保存用バイト列 */
-export async function floorBytesForSave(zip: PackageZip, path: string, subset: number): Promise<Uint8Array<ArrayBuffer>> {
+/** 未編集の間取りを引き継ぎ、古い天井灯の省略値だけを明記する。@param zip 元作品 @param path 間取りJSON @returns 保存用バイト列 */
+export async function floorBytesForSave(zip: PackageZip, path: string): Promise<Uint8Array<ArrayBuffer>> {
   const bytes = await zip.readForSave(path);
-  if (subset === 0 || writtenWorkPackages.has(zip.file)) return bytes;
+  if (writtenWorkPackages.has(zip.file)) return bytes;
   const checked = checkedFloors.get(zip) ?? new Map<string, Uint8Array<ArrayBuffer> | null>();
   if (checked.has(path)) return checked.get(path) ?? bytes;
   const saved = JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await unpackEntry(bytes)));
@@ -38,7 +36,6 @@ export async function floorBytesForSave(zip: PackageZip, path: string, subset: n
   for (const floor of floorDrawings(saved).values()) {
     if (floor.lights === undefined) continue;
     if (!Array.isArray(floor.lights)) throw new Error('光源の保存データが不正です。');
-    checkLightSubset(floor.lights,subset);
     for (const light of floor.lights) {
       const settings = object(object(light).settings);
       if (settings.surface === 'ceiling' && settings.heightCm === undefined) { settings.heightCm = 220; changed = true; }
@@ -56,7 +53,6 @@ export class PackageStore {
   readonly manifest: unknown;
   private readonly zip: PackageZip;
   private readonly regionId?: string;
-  private subset = 2;
   private workTiles?: WorkTileArchive;
   private workGrids?: ReadonlyMap<string, DrawingGrid>;
   private readonly ids: Set<string>;
@@ -79,11 +75,10 @@ export class PackageStore {
     return PackageStore.fromDocuments(zip, manifest, await readJson(zip, 'region.json'), await readJson(zip, 'palettes.json'), ids);
   }
 
-  /** 作品ZIPを保存元として地域を開く。@param zip 作品ZIP @param regionId 地域ID @param region 地域JSON @param palettes 共有色 @param plans 検証済み間取りID @param furnitureNames 家具名索引 @param tiles 作品内のタイル @param subset 作品の形式番号 @param grids セッション内で保持する行・列の対応 @returns 地域の保存元 */
-  static fromWork(zip: PackageZip, regionId: string, region: unknown, palettes: unknown, plans: readonly string[], furnitureNames: Record<string, unknown>, tiles?: WorkTileArchive, grids?: ReadonlyMap<string, DrawingGrid>, subset = 2): PackageStore {
+  /** 作品ZIPを保存元として地域を開く。@param zip 作品ZIP @param regionId 地域ID @param region 地域JSON @param palettes 共有色 @param plans 検証済み間取りID @param furnitureNames 家具名索引 @param tiles 作品内のタイル @param grids セッション内で保持する行・列の対応 @returns 地域の保存元 */
+  static fromWork(zip: PackageZip, regionId: string, region: unknown, palettes: unknown, plans: readonly string[], furnitureNames: Record<string, unknown>, tiles?: WorkTileArchive, grids?: ReadonlyMap<string, DrawingGrid>): PackageStore {
     const manifest = { fileInfo: { format: { ...PACKAGE_FORMAT } }, region: 'region.json', palettes: 'palettes.json', floorplans: plans, furnitureNames };
     const store = PackageStore.fromDocuments(zip, manifest, region, palettes, new Set(plans), regionId);
-    store.subset = subset;
     store.workTiles = tiles;
     store.workGrids = grids;
     return store;
@@ -143,7 +138,7 @@ export class PackageStore {
     const original = this.floorplanPath(id), source = original.slice(0, -5), copied: TileFiles = new Map();
     await this.workTiles.copy(copied, source, this.zip.readForSave.bind(this.zip));
     for (const [name, bytes] of copied) files.set('tiles/' + path + name.slice('tiles/'.length + source.length), bytes);
-    return floorBytesForSave(this.zip,original,this.subset);
+    return floorBytesForSave(this.zip,original);
   }
 
   /** 元の間取りが参照していたパレットを取得する。@param id 間取りID @returns 元パレット */
@@ -167,10 +162,8 @@ export class PackageStore {
   /** 元の間取りJSONと各階のタイルを展開する。@param id 間取りID @param capture 検証したタイルの取得先 @returns 復元済み間取り */
   private async readFloorplan(id: string, capture?: TileFiles): Promise<Record<string, unknown>> {
     const path = this.floorplanPath(id), plan = object(await readJson(this.zip, path));
-    if (this.workTiles && this.subset < 2) for (const floor of floorDrawings(plan).values()) {
-      checkLightSubset(floor.lights,this.subset);
-      if (Array.isArray(floor.fixtures)) for (const fixture of floor.fixtures) checkLegacyFixture(fixture);
-      if (Array.isArray(floor.buildings)) for (const building of floor.buildings) if ('ceilingHeightCm' in object(building)) throw new Error('この形式では建物の天井高を指定できません。');
+    if (this.workTiles) for (const floor of floorDrawings(plan).values()) {
+      if (floor.tunnels !== undefined) throw new Error('10.0の間取りにトンネルは保存できません。');
     }
     await this.workTiles?.restorePlan(path.slice(0, -5), plan, capture);
     return plan;

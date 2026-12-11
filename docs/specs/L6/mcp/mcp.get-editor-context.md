@@ -18,6 +18,8 @@
 | `selection` | object または null | 選択なしは null。種類は kind。対象に応じて id・name、複数選択は count・ids（先頭100件）・truncated、地形等は material・cellCount。選択光源は設置時の設定を含み、間取りでは verticalContext を返す。 |
 | `viewport` | object | diagram、area、pixelsPerCell、zoomPercent、pixelWidth、pixelHeight と座標の単位・原点。cellsOneBasedInclusive は実在セルの開始・終了列行（両端を含む）。表示範囲が図面と重ならない場合は null。 |
 
+地域トンネルの選択は `selection.kind: "tunnel"` と作品内のIDを返す。`part` は入口なら `start`、出口なら `end`、名称・補足からの選択なら `whole`。
+
 ## 呼び出しと応答例
 
 テスト作品での `arguments` と、対応する `result.structuredContent`。

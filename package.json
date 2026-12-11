@@ -1,6 +1,6 @@
 {
   "name": "story-map-editor",
-  "version": "0.32.10",
+  "version": "0.33.9",
   "private": true,
   "description": "物語執筆用の地域マップ編集アプリ",
   "type": "module",

@@ -12,8 +12,14 @@ export interface TunnelPortal {
 }
 /** 坑口の弧を求める。線路の細い描画線でも記号を識別できる最小サイズを確保する。@param tunnel トンネル @param end 入口0または出口1 @param step 分割セル当たりのCSS画素 @returns 弧の制御点と線幅 */
 export function tunnelPortal(tunnel: Tunnel, end: 0 | 1, step: number): TunnelPortal {
-  const center = end ? tunnel.end : tunnel.start, angle = center.angleDeg * Math.PI / 180;
-  const dx = Math.cos(angle), dy = Math.sin(angle), half = Math.max(1, 8 / step);
+  const center = end ? tunnel.end : tunnel.start;
+  return portalAt(center, center.angleDeg, step, tunnel.portalSize);
+}
+
+/** 中心と凸面の向きから坑口の弧を作る。@param center 中心 @param angleDeg 向き @param step 分割セル画素 @param size 坑口倍率 @returns 坑口形状 */
+export function portalAt(center: Cell, angleDeg: number, step: number, size?: Tunnel['portalSize']): TunnelPortal {
+  const angle = angleDeg * Math.PI / 180;
+  const dx = Math.cos(angle), dy = Math.sin(angle), half = Math.max(1, 8 / step) * portalScale(size);
   return { center, start: { x: center.x - dy * half, y: center.y + dx * half }, control: { x: center.x + dx * half * .9, y: center.y + dy * half * .9 }, end: { x: center.x + dy * half, y: center.y - dx * half }, lineWidth: Math.max(.09, 4 / step) };
 }
 /** 坑口の中心または描画された弧付近をクリックしたか調べる。@param portal 坑口形状 @param at ポインタ @param tolerance 選択余白（分割セル単位） @returns 坑口を選べる位置ならtrue */
@@ -30,9 +36,12 @@ export function hitTunnelPortal(portal: TunnelPortal, at: Cell, tolerance: numbe
   return false;
 }
 
-/** 坑口の白縁を含む選択枠の半幅・半高を画面画素で返す。@param step 分割セルの画素数 @returns 坑口中心から枠までの距離 */
-export function portalFrame(step: number): Cell {
-  const radius = Math.max(step, 8), margin = Math.max(.09 * step, 4) / 2 + 6;
+/** 坑口サイズを描画倍率に変換する。@param size 保存されたサイズ @returns 倍率 */
+function portalScale(size?: Tunnel['portalSize']): number { return size === '小' ? .75 : size === '大' ? 1.5 : 1; }
+
+/** 坑口の白縁を含む選択枠の半幅・半高を画面画素で返す。@param step 分割セルの画素数 @param size 坑口サイズ @returns 坑口中心から枠までの距離 */
+export function portalFrame(step: number, size?: Tunnel['portalSize']): Cell {
+  const radius = Math.max(step, 8) * portalScale(size), margin = Math.max(.09 * step, 4) / 2 + 6;
   return { x: radius * .45 + margin, y: radius + margin };
 }
 

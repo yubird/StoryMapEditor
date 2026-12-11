@@ -28,6 +28,8 @@ diagram＋id、diagram＋area、viewport 単独のいずれか。size は id 指
 | `places[].sharesWall` | boolean | 部屋を起点に別の部屋を返す場合の共有壁の有無。光源の registeredRoom は所属部屋、部屋外なら null。 |
 | `total` / `nextOffset` | integer / integer または null | 総件数と次ページ。 |
 
+地域トンネルは坑口中心と地下の折れ線で範囲との重なりを判定する。[地域の形状判定](../../../../src/features/mcp/tunnel-geometry.ts)
+
 ## 呼び出しと応答例
 
 テスト作品での `arguments` と、対応する `result.structuredContent`。

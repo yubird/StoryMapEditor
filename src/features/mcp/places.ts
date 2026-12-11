@@ -1,3 +1,4 @@
+import { tunnelGeometry, type TunnelGeometry } from './tunnel-geometry.ts';
 import { verticalLevels } from './vertical-context.ts';
 import { buildingDetail, footprint, roomBuildings } from './floorplan-overview.ts';
 import { floorNumber } from '../floorplan/floors.ts';
@@ -16,7 +17,7 @@ export interface PlaceArgs {
   diagram?:Diagram; viewport?:{diagram:Diagram;area:Bounds}; area?:Bounds; id?:string;
   size?:keyof typeof CENTER_SIZES.world; query?:string; kind?:string; details?:boolean; offset?:number; limit?:number;
 }
-export interface Place extends Named {kind:string; subtitle?:string; cells?:CellKey[]; origin?:GridPoint; point?:Cell; extent?:Bounds; properties?:Record<string,unknown>}
+export interface Place extends Named {tunnel?:TunnelGeometry; kind:string; subtitle?:string; cells?:CellKey[]; origin?:GridPoint; point?:Cell; extent?:Bounds; properties?:Record<string,unknown>}
 export interface PlaceData {levels?:ReturnType<typeof verticalLevels>; lights?: NonNullable<Floorplan['lights']>; places:Place[]; division:number; cellMeters:number; north:Edge; walls:PlanWall[]; fixtures:PlanFixture[]}
 export interface PlaceRequest {name:string; args:PlaceArgs; data:PlaceData}
 type Shape = Named & {subtitle?:string; cells:CellKey[]; origin?:GridPoint};
@@ -70,6 +71,16 @@ export function diagramPlaces(doc:MapDocument, plan:Floorplan | null | undefined
           ? {...describeFixture(fixture,start,end,[]),fixtureReferenceNote:FIXTURE_REFERENCE_NOTE}
           : {...span,widthMeters:Math.hypot(end.x-start.x,end.y-start.y)}});
     }
+  }
+  if (!plan) for (const tunnel of doc.tunnels ?? []) {
+    if (!needed(tunnel.id,'tunnel')) continue;
+    const place:Place={kind:'tunnel',id:tunnel.id,name:tunnel.name,subtitle:tunnel.subtitle};
+    if (name!=='find_places') {
+      const shape=tunnelGeometry(tunnel,doc.division);
+      place.tunnel=shape;
+      if(name==='get_place') place.properties={start:shape.start,end:shape.end,controls:shape.path?.slice(1,-1) ?? null,portalSize:tunnel.portalSize ?? '中'};
+    }
+    places.push(place);
   }
   const drawing=plan ?? doc;
   for (const light of drawing.lights ?? []) {

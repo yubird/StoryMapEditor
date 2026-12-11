@@ -8,13 +8,12 @@ import { unpackFloor } from '../../../src/features/persistence/package-schema.ts
 import { preparePalette } from '../../../src/features/palette/palette.ts';
 import { parseFloorplan } from '../../../src/features/floorplan/persistence.ts';
 import { WorkPackage } from '../../../src/features/persistence/work-package.ts';
-const WORK_FORMAT = { formatVersion: 9, subsetVersion: 0 } as const;
 import { loadPackageFloorplan } from '../../../src/features/persistence/package-file.ts';
-import { decodeFixture, encodeFixture } from '../../helpers/package-codec.ts';
+import { currentSampleFiles, decodeFixture, encodeFixture } from '../../helpers/package-codec.ts';
 
-/** サンプルの全ファイルをZIP作成用に読む。@param subset サブセット番号 @returns パス別バイト列 */
-function sampleFiles(subset: number = WORK_FORMAT.subsetVersion): Map<string, Uint8Array<ArrayBuffer>> {
-  const root = new URL(`../../../formats/smepkg/v${WORK_FORMAT.formatVersion}.${subset}/sample_smepkg/`, import.meta.url), result = new Map<string, Uint8Array<ArrayBuffer>>();
+/** サンプルの全ファイルをZIP作成用に読む。@param subset サブセット番号 @param version 形式番号 @returns パス別バイト列 */
+function sampleFiles(subset = 0, version = 9): Map<string, Uint8Array<ArrayBuffer>> {
+  const root = new URL(`../../../formats/smepkg/v${version}.${subset}/sample_smepkg/`, import.meta.url), result = new Map<string, Uint8Array<ArrayBuffer>>();
   /** サンプルディレクトリを再帰してファイルを追加する。@param path 相対ディレクトリ @returns なし */
   function visit(path: string): void {
     for (const entry of readdirSync(new URL(path, root), { withFileTypes: true })) {
@@ -22,7 +21,7 @@ function sampleFiles(subset: number = WORK_FORMAT.subsetVersion): Map<string, Ui
       if (entry.isDirectory()) visit(`${name}/`); else result.set(name, new Uint8Array(readFileSync(new URL(name, root))));
     }
   }
-  visit(''); return result;
+  visit(''); return version === 10 ? result : currentSampleFiles(result);
 }
 
 /** ファイルのJSONを変更してZIPを作る。@param path 対象ファイル @param mutate 変更処理 @returns ZIP */
@@ -83,7 +82,7 @@ async function invalid(): Promise<void> {
   await assert.rejects(validateWorkFixtures(await createPackageZip(files)), /ファイル一覧/);
   const legacyDefaults = await changedZip('fixture-presets.json', /** 修正前の標準プリセットを含める。@param data 保存一覧 @returns なし */ data => { Object.assign(data, defaultPresets()); });
   await assert.rejects(validateWorkFixtures(legacyDefaults), /IDまたは名称/);
-  const badFormat = await changedZip('manifest.json', /** 不正な番号にする。@param data マニフェスト @returns なし */ data => { data.fileInfo.format.subsetVersion = 3; });
+  const badFormat = await changedZip('manifest.json', /** 不正な番号にする。@param data マニフェスト @returns なし */ data => { data.fileInfo.format.subsetVersion = 4; });
   await assert.rejects(validateWorkFixtures(badFormat), /保存形式/);
   const plan = 'regions/20000000-0000-4000-8000-000000000001/floorplans/10000000-0000-4000-8000-000000000001.json';
   const badFixture = await changedZip(plan, /** 雨戸の状態を不正にする。@param data 間取り @returns なし */ data => { data.floorplan.fixtures[0].shutters = false; });
@@ -101,7 +100,7 @@ test('間取りの建具設定を編集モデルに読み込む', loadFloor);
 test('作品の通常読込とワールド保存で建具を保持する', workRoundtrip);
 test('作品のプリセット・形式・各階の建具の不正を拒否する', invalid);
 
-test('v9.0で旧コメント項目と不正な補足を拒否する', /** 旧コメント項目と不正な配列を拒否する。@param なし @returns 完了 */ async () => {
+test('10.0で旧コメント項目と不正な補足を拒否する', /** 旧コメント項目と不正な配列を拒否する。@param なし @returns 完了 */ async () => {
   const old = await changedZip('comments.json', /** 廃止済みのファイル名を設定する。@param value コメントJSON @returns なし */ value => { value.comments[0].fileName = 'chapter1/002.txt'; });
   await assert.rejects(WorkPackage.open(old), /コメント/);
   for (const tags of [null, 'タグ', [null], ['　'], ['改\n行'], Array(6).fill('タグ')]) {
@@ -110,7 +109,7 @@ test('v9.0で旧コメント項目と不正な補足を拒否する', /** 旧コ
   }
 });
 
-test('v9.0で天井に届く窓プリセットと配置済みの窓を保存できる', /** 220cmと天井を超えるケースを検証する。@param なし @returns 完了 */ async () => {
+test('10.0で天井に届く窓プリセットと配置済みの窓を保存できる', /** 220cmと天井を超えるケースを検証する。@param なし @returns 完了 */ async () => {
   const path = 'regions/20000000-0000-4000-8000-000000000001/floorplans/10000000-0000-4000-8000-000000000001.json';
   const configuration = { sillHeightCm: 190, openingHeightCm: 30, treatment: 'opening' } as const;
   const blob = await changedZip(path, /** 窓を天井へ移す。@param value 間取り @returns なし */ value => { value.floorplan.fixtures[0].configuration = configuration; });
@@ -146,7 +145,7 @@ test('作品の通常読込は不正な形式番号と未対応の番号の組�
     { formatVersion: 7, subsetVersion: -1 },
     { formatVersion: 7, subsetVersion: Number.MAX_SAFE_INTEGER + 1 },
   ];
-  const unsupported = [{ formatVersion: 8, subsetVersion: 0 }, { formatVersion: 9, subsetVersion: 3 }, { formatVersion: 6, subsetVersion: 1 }, { formatVersion: 7, subsetVersion: 0 }, { formatVersion: 7, subsetVersion: 1 }, { formatVersion: 8, subsetVersion: 1 }];
+  const unsupported = [0, 1, 2, 3].map(/** 旧作品の形式番号を作る。@param subsetVersion サブセット番号 @returns 未対応の組 */ subsetVersion => ({ formatVersion: 9, subsetVersion })).concat([{ formatVersion: 8, subsetVersion: 0 }, { formatVersion: 9, subsetVersion: 4 }, { formatVersion: 6, subsetVersion: 1 }, { formatVersion: 7, subsetVersion: 0 }, { formatVersion: 7, subsetVersion: 1 }, { formatVersion: 8, subsetVersion: 1 }]);
   for (const [formats, reason] of [[invalidFormats, /番号が不正/], [unsupported, /対応していない作品の保存形式/]] as const) {
     for (const format of formats) {
       const blob = await changedZip('manifest.json', /** 形式番号を試験値へ差し替える。@param manifest マニフェスト @returns なし */ manifest => { manifest.fileInfo.format = format; });
@@ -155,7 +154,7 @@ test('作品の通常読込は不正な形式番号と未対応の番号の組�
   }
 });
 
-test('9.1の地域と各階の配置光源は共有プリセット削除後も保存往復する', /** 展開した間取りの再保存と9.0からの保存を確認する。@param なし @returns 完了 */ async () => {
+test('10.0の地域と各階の配置光源は共有プリセット削除後も保存往復する', /** 展開した間取りの再保存と光源のない作品の保存を確認する。@param なし @returns 完了 */ async () => {
   const work = await WorkPackage.open(await createPackageZip(sampleFiles(1)));
   assert.equal(work.lightPresets.length,3);
   const regionId = work.regions[0].id, loaded = await work.loadRegion(regionId);
@@ -174,10 +173,10 @@ test('9.1の地域と各階の配置光源は共有プリセット削除後も�
   const upgraded = await WorkPackage.open(await old.encodeWorld(old.drawingBase(),new Date().toISOString()));
   const files = await upgraded.copyFiles(), decoder = new TextDecoder();
   assert.deepEqual(JSON.parse(decoder.decode(files.get('light-presets.json'))),{presets:[]});
-  assert.deepEqual(JSON.parse(decoder.decode(files.get('manifest.json'))).fileInfo.format,{formatVersion:9,subsetVersion:2});
+  assert.deepEqual(JSON.parse(decoder.decode(files.get('manifest.json'))).fileInfo.format,{formatVersion:10,subsetVersion:0});
 });
 
-test('9.1は欠落したプリセット一覧、不正な光源位置と取付面を拒否する', /** 読み込みの異常系を確認する。@param なし @returns 完了 */ async () => {
+test('10.0は欠落したプリセット一覧、不正な光源位置と取付面を拒否する', /** 読み込みの異常系を確認する。@param なし @returns 完了 */ async () => {
   const files=sampleFiles(1), encoder=new TextEncoder(), decoder=new TextDecoder();
   files.delete('light-presets.json');
   await assert.rejects(WorkPackage.open(await createPackageZip(files)),/ファイル一覧/);
@@ -196,7 +195,7 @@ test('9.1は欠落したプリセット一覧、不正な光源位置と取付�
   assert.throws(/** 不正な角を検証する。@param なし @returns 復元結果 */ () => unpackFloor(floor),/光源/);
 });
 
-test('9.2の登録棟・建具の実寸・天井灯は読み込みと再保存で維持される', /** 展開サンプルを通常経路で往復する。@param なし @returns 完了 */ async () => {
+test('10.0の登録棟・建具の実寸・天井灯は読み込みと再保存で維持される', /** 展開サンプルを通常経路で往復する。@param なし @returns 完了 */ async () => {
   const blob = await createPackageZip(sampleFiles(2));
   const work = await WorkPackage.open(blob);
   const saved = await work.encodeWorld(work.drawingBase(),new Date().toISOString());
@@ -225,15 +224,7 @@ test('天井高追従は10cm刻みの素材段合計を維持し、実寸指定�
   for (const invalid of [190,205,310,null,'220']) assert.throws(/** 不正な高さを渡す。@param なし @returns 高さ */ () => ceilingHeight(invalid));
 });
 
-test('9.1は9.2専用の建物・建具・天井灯を受理しない', /** 同一データを旧番号として読む。@param なし @returns 完了 */ async () => {
-  const old = sampleFiles(1), next = sampleFiles(2);
-  for (const path of ['fixture-presets.json','light-presets.json', ...Array.from(next.keys()).filter(/** 間取りJSONを探す。@param name パス @returns 対象か */ name => name.startsWith('regions/') && name.includes('/floorplans/'))]) {
-    const mixed = new Map(old); mixed.set(path,next.get(path)!);
-    await assert.rejects(validateWorkFixtures(await createPackageZip(mixed)),/9.2|光源|天井高/);
-  }
-});
-
-test('未展開の9.1天井灯も別名保存で高さを明記し、9.2の所属棟との不一致を拒否する', /** 旧原本の保持と不正な登録高を確認する。@param なし @returns 完了 */ async () => {
+test('未展開の天井灯も別名保存で高さを明記し、所属棟との不一致を拒否する', /** 旧原本の保持と不正な登録高を確認する。@param なし @returns 完了 */ async () => {
   const files = sampleFiles(1), original = await WorkPackage.open(await createPackageZip(files));
   const path = [...files.keys()].find(/** 間取りの編集JSONを選ぶ。@param key ファイル名 @returns 間取りか */ key => key.startsWith('regions/') && key.includes('/floorplans/'))!;
   const decoder = new TextDecoder();
@@ -247,4 +238,40 @@ test('未展開の9.1天井灯も別名保存で高さを明記し、9.2の所�
   invalid.floorplan.buildings[0].ceilingHeightCm = 260;
   latest.set(path,new TextEncoder().encode(JSON.stringify(invalid)));
   await assert.rejects(validateWorkFixtures(await createPackageZip(latest)),/天井光源/);
+});
+
+test('10.0の間取りは旧坑口の一覧を拒否する', /** 間取りの内容を確認する通常の検証経路で拒否されることを確認する。@param なし @returns 完了 */ async () => {
+  const path = 'regions/20000000-0000-4000-8000-000000000001/floorplans/10000000-0000-4000-8000-000000000001.json';
+  const blob = await changedZip(path, /** 廃止した項目を追加する。@param data 間取りJSON @returns なし */ data => { data.floorplan.tunnels = []; });
+  await assert.rejects(validateWorkFixtures(blob), /間取りにトンネル/);
+});
+
+test('10.0の地域トンネルは定義サンプルを復元し、形式違い・必須項目の欠落・不正な座標を拒否する', /** 通常読み込みとWorker共通の地域検証を確かめる。@param なし @returns 完了 */ async () => {
+  const work = await WorkPackage.open(await createPackageZip(sampleFiles(0,10)));
+  const id = work.regions[0].id, path = `regions/${id}/region.json`;
+  const {document} = await work.loadRegion(id);
+  const tunnel = document.tunnels![0];
+  assert.deepEqual(tunnel.controls,[{x:30,y:16}]);
+  assert.equal(tunnel.portalSize,'中');
+  assert.ok(tunnel.start.angleDeg > 270);
+  const files = await work.copyFiles(), region = JSON.parse(new TextDecoder().decode(files.get(path)!));
+  const original = region.drawingData.tunnels[0], encoder = new TextEncoder();
+  for (const invalid of [
+    {...original,controls:undefined}, {...original,portalSize:undefined}, {...original,portalSize:['中']},
+    {...original,start:{...original.start,angleDeg:0}}, {...original,controls:[{x:-1,y:10}]}
+  ]) {
+    region.drawingData.tunnels = [invalid];
+    files.set(path,encoder.encode(JSON.stringify(region)));
+    const bad = await WorkPackage.open(await createPackageZip(files));
+    await assert.rejects(bad.loadRegion(id),/トンネル|坑口/);
+  }
+  region.drawingData.tunnels=[original];
+  files.set(path,encoder.encode(JSON.stringify(region)));
+  const manifest=JSON.parse(new TextDecoder().decode(files.get('manifest.json')!));
+  manifest.fileInfo.format={formatVersion:9,subsetVersion:3};
+  files.set('manifest.json',encoder.encode(JSON.stringify(manifest)));
+  await assert.rejects(WorkPackage.open(await createPackageZip(files)),/対応していない/);
+  manifest.fileInfo.format={formatVersion:10,subsetVersion:1};
+  files.set('manifest.json',encoder.encode(JSON.stringify(manifest)));
+  await assert.rejects(WorkPackage.open(await createPackageZip(files)),/対応していない/);
 });

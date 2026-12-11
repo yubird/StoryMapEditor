@@ -1,3 +1,4 @@
+import { currentSampleFiles } from './package-codec.ts';
 import { expect } from '@playwright/test';
 import { readFile, readdir } from 'node:fs/promises';
 import { join, relative } from 'node:path';
@@ -12,7 +13,8 @@ export async function sampleWorkFiles(): Promise<{ region: string; paths: string
     .filter(/** ファイルだけを集める。@param entry 展開済みの項目 @returns ファイルか */ entry => entry.isFile())
     .map(/** 作品内のパスを取得する。@param entry 展開済みの項目 @returns 相対パス */ entry => relative(fileURLToPath(root), join(entry.parentPath, entry.name)));
   for (const path of paths) files.set(path, new Uint8Array(await readFile(new URL(path, root))));
-  return { region, paths, files };
+  currentSampleFiles(files);
+  return { region, paths: [...files.keys()], files };
 }
 
 /** 新規ワールドを作成する。@param page 画面 @param cols 列数 @returns 完了 */

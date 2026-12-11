@@ -2,6 +2,7 @@ import { crc32, deflateSync } from 'node:zlib';
 import { splitPackage, joinPackage } from '../../src/features/persistence/package-schema.ts';
 import { createPackageZip, PackageZip } from '../../src/features/persistence/package-zip.ts';
 import { floorDrawings, saveDrawingTiles, TILED_WORK_FORMAT, type TileFiles } from '../../src/features/persistence/work-tiles.ts';
+import { checkWorkTunnels } from '../../src/features/tunnel/persistence.ts';
 import { WorkPackage } from '../../src/features/persistence/work-package.ts';
 import { paletteJSON } from '../../src/features/palette/palette.ts';
 import type { MapDocument } from '../../src/models/map.ts';
@@ -32,6 +33,21 @@ function solidPng(width: number, height: number): Buffer {
   const row = Buffer.alloc(1 + width * 3, 255); row[0] = 0;
   const raw = Buffer.concat(Array.from({ length: height }, () => row));
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
+}
+
+/** 建具や光源の過去の見本を使って、旧坑口を含まない現行形式の試験作品を組み立てる。@param files メモリ上の見本 @returns 現行形式の試験用ファイル */
+export function currentSampleFiles(files: TileFiles): TileFiles {
+  const encoder = new TextEncoder(), decoder = new TextDecoder();
+  for (const [path, bytes] of files) {
+    if (path !== 'manifest.json' && !(path.startsWith('regions/') && path.endsWith('.json'))) continue;
+    const data = JSON.parse(decoder.decode(bytes));
+    if (path === 'manifest.json') data.fileInfo.format = TILED_WORK_FORMAT;
+    else if (path.endsWith('/region.json')) delete data.drawingData.tunnels;
+    else for (const floor of floorDrawings(data).values()) delete floor.tunnels;
+    files.set(path, encoder.encode(JSON.stringify(data)));
+  }
+  if (!files.has('light-presets.json')) files.set('light-presets.json', encoder.encode(JSON.stringify({ presets: [] })));
+  return files;
 }
 
 /** UI試験の編集モデルJSONを作品ZIPパッケージへ格納する。@param source 編集モデルJSON @returns パッケージのバイト列 */
@@ -66,6 +82,7 @@ export async function encodeFixture(source: string | Uint8Array): Promise<Buffer
   write('fixture-presets.json', { doors: [], windows: [] });
   const regionPath = `regions/${TEST_REGION_ID}`;
   const region = files['region.json'] as { mapInfo: Record<string, unknown>; drawingData: Record<string, unknown> };
+  checkWorkTunnels(region.drawingData.tunnels, true);
   await saveDrawingTiles(entries, regionPath, region.drawingData, region.mapInfo, 'region');
   write(regionPath + '/region.json', region);
   entries.set(regionPath + '/thumbnail.png', new Uint8Array(solidPng(raw.cols, raw.rows)));

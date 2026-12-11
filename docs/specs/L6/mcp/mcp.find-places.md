@@ -21,6 +21,8 @@
 | `places` | object[] | 各候補の id・kind・name と、定義がある場合の subtitle。名前と補足は NFKC 正規化・小文字化して部分一致、IDは完全一致。kind と query を併用できる。 |
 | `total` / `nextOffset` | integer / integer または null | 条件に合う総件数と次ページの offset。候補なしは空配列。 |
 
+地域では `kind: "tunnel"` で確定済みトンネルを絞り込める。検索結果のIDは [get_place](mcp.get-place.md) の詳細照会に使える。
+
 ## 呼び出しと応答例
 
 テスト作品での `arguments` と、対応する `result.structuredContent`。

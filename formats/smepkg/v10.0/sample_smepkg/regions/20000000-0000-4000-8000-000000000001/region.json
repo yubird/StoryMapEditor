@@ -1,0 +1,64 @@
+{
+  "mapInfo": {
+    "name": "山の試走地",
+    "cols": 24,
+    "rows": 24,
+    "cellMeters": 8,
+    "division": 4,
+    "north": "top"
+  },
+  "objectNames": {
+    "furniture": [],
+    "landscape": []
+  },
+  "drawingData": {
+    "trackLines": [
+      {
+        "id": "trial-track",
+        "start": {
+          "X": 0,
+          "Y": 4,
+          "SX": 3,
+          "SY": 0
+        },
+        "end": {
+          "X": 5,
+          "Y": 3,
+          "SX": 0,
+          "SY": 1
+        }
+      }
+    ],
+    "facilities": [],
+    "labels": [],
+    "directions": [],
+    "tunnels": [
+      {
+        "id": "9c8f4e17-c542-4ad2-9669-48853f9db90a",
+        "start": {
+          "x": 14,
+          "y": 22.5
+        },
+        "end": {
+          "x": 44,
+          "y": 22
+        },
+        "label": {
+          "x": 15,
+          "y": -0.25
+        },
+        "name": "",
+        "subtitle": "",
+        "fontSize": 12,
+        "writing": "horizontal",
+        "controls": [
+          {
+            "x": 30,
+            "y": 16
+          }
+        ],
+        "portalSize": "中"
+      }
+    ]
+  }
+}
