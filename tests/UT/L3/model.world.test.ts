@@ -148,7 +148,7 @@ test('作品目録と地域ポイントの対応を確認し、未展開の地�
   edited.document.directions[0].labelGap = 4.25;
   const planSources = new Map([[planId, edited.store]]);
   const savedWork = await WorkPackage.open(await editableWork.encodeRegion(regionId, edited.document, new Map(), planSources, files.get(`regions/${regionId}/thumbnail.png`)!, '2026-11-12T00:00:00.000Z'));
-  const savedManifest = JSON.parse(new TextDecoder().decode((await savedWork.copyFiles()).get('manifest.json'))); assert.deepEqual(savedManifest.fileInfo.format, { formatVersion: 9, subsetVersion: 3 });
+  const savedManifest = JSON.parse(new TextDecoder().decode((await savedWork.copyFiles()).get('manifest.json'))); assert.deepEqual(savedManifest.fileInfo.format, { formatVersion: 10, subsetVersion: 0 });
   const savedRegion = (await savedWork.loadRegion(regionId)).document;
   assert.equal(savedRegion.name, '編集した地域');
   assert.equal(savedRegion.directions[0].labelGap, 4.25);
@@ -192,7 +192,7 @@ test('作品目録と地域ポイントの対応を確認し、未展開の地�
   const spaced = await WorkPackage.open(await work.encodeWorld(restored, '2026-11-12T00:00:00.000Z'));
   assert.equal(spaced.drawingBase().landmarks[0].labelGap, 6.5);
   assert.deepEqual(updated.regions[0], { id: regionId, position: restored.regions[0].position, labelGap: 7.5, showLabel: false, fontSize: 28, labelSide: 'top', writing: 'vertical' });
-  const updatedManifest = JSON.parse(new TextDecoder().decode((await updated.copyFiles()).get('manifest.json'))); assert.deepEqual(updatedManifest.fileInfo.format, { formatVersion: 9, subsetVersion: 3 });
+  const updatedManifest = JSON.parse(new TextDecoder().decode((await updated.copyFiles()).get('manifest.json'))); assert.deepEqual(updatedManifest.fileInfo.format, { formatVersion: 10, subsetVersion: 0 });
   assert.equal(updated.drawingBase().info.name, '変更後'); assert.equal(updated.drawingBase().drawing.paint['3,3'], 'forest');
   const updatedFiles = await updated.copyFiles();
   for (const path of paths.filter(/** 編集しないファイルを選ぶ。@param item ファイル名 @returns 保存時に保持するか */ item => item.startsWith('regions/'))) assert.deepEqual(updatedFiles.get(path), files.get(path));
@@ -247,7 +247,7 @@ test('地域のない新規作品をv10.0のタイル形式に出力する', /**
   const files = await work.copyFiles(), manifest = JSON.parse(new TextDecoder().decode(files.get('manifest.json')));
   manifest.fileInfo.format = {formatVersion:9,subsetVersion:2};
   files.set('manifest.json', new TextEncoder().encode(JSON.stringify(manifest)));
-  await assert.rejects(WorkPackage.open(await createPackageZip(files)), /素材パレット/);
+  await assert.rejects(WorkPackage.open(await createPackageZip(files)), /対応していない作品の保存形式/);
   await assert.rejects(encodeNewWork(state, '2026-02-30T00:00:00.000Z'), /保存日時/);
   await assert.rejects(encodeNewWork(state, 'invalid'), /保存日時/);
   const paletteFiles = await work.copyFiles(), workColors = JSON.parse(new TextDecoder().decode(paletteFiles.get('palettes.json')));

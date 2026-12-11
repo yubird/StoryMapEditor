@@ -519,7 +519,9 @@ async function nativeReferencePackage(path: string): Promise<void> {
   test.setTimeout(120000);
   const before = await readFile(path);
   const work = await WorkPackage.open(new Blob([before])), regionId = work.regions[0].id, store = await work.regionStore(regionId), doc = packageMapDocument(store);
-  expect(work.routedTunnels).toBe(true);
+  expect(doc.tunnels).toHaveLength(1);
+  expect(doc.tunnels![0]).toMatchObject({name:'トンネル',portalSize:'中'});
+  expect(doc.tunnels![0].controls).toHaveLength(3);
   const referenceFacility=doc.facilities.find(/** 検証する間取りの施設を探す。@param facility 施設 @returns 一致するか */ facility=>facility.name==='備前神通意学舎');
   expect(referenceFacility).toBeDefined();
   const referenceFloor=await loadPackageFloorplan(doc,referenceFacility!,store);

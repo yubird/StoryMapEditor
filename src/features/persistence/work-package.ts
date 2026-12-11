@@ -1,5 +1,5 @@
 import { checkWorkTunnels } from '../tunnel/persistence.ts';
-import { checkLightSubset, readLightPresets, saveLightPresets } from '../lights/persistence.ts';
+import { readLightPresets, saveLightPresets } from '../lights/persistence.ts';
 import type { Preset } from '../lights/model.ts';
 import { isCompressedEntry, unpackEntry } from './work-compression.ts';
 import type { DrawingGrid } from '../canvas/drawing-grid.ts';
@@ -23,10 +23,10 @@ import { MAP_MIN_SIZE, MAP_MAX_SIZE } from '../map/limits.ts';
 import { PackageStore, floorBytesForSave, writtenWorkPackages } from './package-store.ts';
 import { encodePackageFiles, packageFloorplanIds, packageMapDocument } from './package-file.ts';
 import type { MapDocument } from '../../models/map.ts';
-import { checkLegacyFixture, parsePresets, serializePresets } from '../fixture-presets/persistence.ts';
+import { parsePresets, serializePresets } from '../fixture-presets/persistence.ts';
 import type { PresetCollection } from '../fixture-presets/model.ts';
 import { serializeFixtureFloorplan } from '../fixture-presets/serialization.ts';
-import { floorDrawings, retainMaskIds, saveDrawingTiles, LEGACY_WORK_FORMAT, TILED_WORK_FORMAT, WorkTileArchive, type TileFiles } from './work-tiles.ts';
+import { floorDrawings, retainMaskIds, saveDrawingTiles, TILED_WORK_FORMAT, WorkTileArchive, type TileFiles } from './work-tiles.ts';
 
 export type WorkRegionUpdate = {
   id: string;
@@ -54,12 +54,11 @@ function retainGrid(grids: Map<string, DrawingGrid>, path: string, grid?: Drawin
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const decoder = new TextDecoder('utf-8', { fatal: true });
-/** 対応する作品形式を検証し、地形・建具・光源に適用する9系の制約を選ぶ。@param value マニフェストの形式番号 @returns 共通項目の検証に使うサブセット番号 */
-function requireWorkFormat(value: unknown): number {
+/** マニフェストが対応する作品形式を指定しているか検証する。@param value 保存形式番号 @returns なし */
+function requireWorkFormat(value: unknown): void {
   const format = readPackageFormat(value), label = `v${format.formatVersion}.${format.subsetVersion}`;
-  if (format.formatVersion === TILED_WORK_FORMAT.formatVersion && format.subsetVersion <= TILED_WORK_FORMAT.subsetVersion) return LEGACY_WORK_FORMAT.subsetVersion;
-  if (format.formatVersion === LEGACY_WORK_FORMAT.formatVersion && format.subsetVersion <= LEGACY_WORK_FORMAT.subsetVersion) return format.subsetVersion;
-  const guidance = format.formatVersion >= TILED_WORK_FORMAT.formatVersion ? '対応する新しいStoryMapEditorへ更新してください。' : '対応形式はv9.0〜v9.3とv10.0です。';
+  if (format.formatVersion === TILED_WORK_FORMAT.formatVersion && format.subsetVersion === TILED_WORK_FORMAT.subsetVersion) return;
+  const guidance = format.formatVersion >= TILED_WORK_FORMAT.formatVersion ? '対応する新しいStoryMapEditorへ更新してください。' : '対応形式はv10.0です。';
   throw new Error(`対応していない作品の保存形式 ${label} です。${guidance}`);
 }
 
@@ -155,14 +154,10 @@ export class WorkPackage {
   readonly fixturePresets: PresetCollection;
   readonly lightPresets: Preset[];
   readonly tiles: WorkTileArchive;
-  readonly routedTunnels: boolean;
-  private readonly subset: number;
   private readonly grids: ReadonlyMap<string, DrawingGrid>;
   private readonly removedUnusedScenarioItems: boolean;
-  /** 目録と作品を保持する。@param zip 保存元 @param world ワールドJSON @param regions 地域ポイント @param floorplans 地域ごとの間取りID @param palette ワールド用パレット @param landmarks 目印 @param commentData コメント @param lightPresets 光源プリセット @param fixturePresets 建具プリセット @param tiles タイルの保存元 @param grids 編集座標の対応 @param subset v9系の機能段階 @param routedTunnels 経路形式の作品か @returns なし */
-  private constructor(zip: PackageZip, world: Record<string, unknown>, regions: WorldRegion[], floorplans: ReadonlyMap<string, readonly string[]>, palette: PaletteColor[], landmarks: WorldLandmark[], commentData: CommentData, lightPresets: Preset[], fixturePresets: PresetCollection, tiles: WorkTileArchive, grids: ReadonlyMap<string, DrawingGrid>, subset: number, routedTunnels: boolean) {
-    this.routedTunnels = routedTunnels;
-    this.subset = subset;
+  /** 目録と作品を保持する。@param zip 保存元 @param world ワールドJSON @param regions 地域ポイント @param floorplans 地域ごとの間取りID @param palette ワールド用パレット @param landmarks 目印 @param commentData コメント @param lightPresets 光源プリセット @param fixturePresets 建具プリセット @param tiles タイルの保存元 @param grids 編集座標の対応 @returns なし */
+  private constructor(zip: PackageZip, world: Record<string, unknown>, regions: WorldRegion[], floorplans: ReadonlyMap<string, readonly string[]>, palette: PaletteColor[], landmarks: WorldLandmark[], commentData: CommentData, lightPresets: Preset[], fixturePresets: PresetCollection, tiles: WorkTileArchive, grids: ReadonlyMap<string, DrawingGrid>) {
     this.removedUnusedScenarioItems = pruneUnusedScenarioItems(commentData);
     this.commentData = commentData; this.zip = zip; this.world = world; this.regions = regions; this.floorplans = floorplans; this.palette = palette; this.landmarks = landmarks; this.lightPresets = lightPresets; this.fixturePresets = fixturePresets; this.tiles = tiles; this.grids = grids;
   }
@@ -170,14 +165,13 @@ export class WorkPackage {
   /** 作品の構造と目録・地域ポイントの対応を検証する。@param file パッケージ @returns 未展開の地域を保持する作品 */
   static async open(file: Blob): Promise<WorkPackage> {
     const zip = await PackageZip.open(file), manifest = object(await readJson(zip, 'manifest.json')), fileInfo = object(manifest.fileInfo);
-    const subset = requireWorkFormat(fileInfo.format);
+    requireWorkFormat(fileInfo.format);
     const timestamp = fileInfo.savedTimestamp;
     if (typeof timestamp !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(timestamp) || !Number.isFinite(Date.parse(timestamp)) || new Date(timestamp).toISOString() !== timestamp.replace(/Z$/, timestamp.includes('.') ? 'Z' : '.000Z')) throw new Error('作品の保存日時が不正です。');
     if (!Array.isArray(manifest.regions)) throw new Error('地域目録が不正です。');
     const expected = new Set(['manifest.json', 'world.json', 'palettes.json', 'comments.json']), floorplans = new Map<string, readonly string[]>(), planIds = new Set<string>();
     expected.add('fixture-presets.json');
-    const hasLights = subset >= 1;
-    if (hasLights) expected.add('light-presets.json');
+    expected.add('light-presets.json');
     for (const raw of manifest.regions) {
       const region = object(raw), id = region.regionId;
       if (typeof id !== 'string' || !uuid.test(id) || floorplans.has(id) || !Array.isArray(region.floorplans)) throw new Error('地域目録のIDが不正または重複しています。');
@@ -195,7 +189,7 @@ export class WorkPackage {
       tileNames.push(name);
     }
     if (expected.size) throw new Error('作品パッケージのファイル一覧が不正です。');
-    const tiles = new WorkTileArchive(tileNames, floorplans, zip.read.bind(zip), subset >= 3);
+    const tiles = new WorkTileArchive(tileNames, floorplans, zip.read.bind(zip));
     const world = object(await readJson(zip, 'world.json')), info = object(world.worldInfo), drawing = object(world.drawingData);
     worldViewport(world.viewport);
     if (typeof info.name !== 'string' || typeof info.cols !== 'number' || typeof info.rows !== 'number' || typeof info.cellKilometers !== 'number' || typeof info.wideWorldApproved !== 'boolean' || worldCreationError(info.name, info.cols, info.rows, info.cellKilometers, info.wideWorldApproved) || !['top', 'right', 'bottom', 'left'].includes(String(info.north))) throw new Error('ワールドの設定が不正です。');
@@ -214,12 +208,10 @@ export class WorkPackage {
     const parsed = parseCommentData(world.scenarioLayers, comments, floorplans, info.cols, info.rows);
     const rawFixtures = object(await readJson(zip,'fixture-presets.json'));
     const fixturePresets = parsePresets(rawFixtures);
-    if (subset < 2) for (const items of [rawFixtures.doors,rawFixtures.windows]) for (const item of items as unknown[]) checkLegacyFixture(item);
-    const rawLights = hasLights ? object(await readJson(zip,'light-presets.json')) : {presets:[]};
-    if (hasLights) checkLightSubset(rawLights.presets,subset);
+    const rawLights = object(await readJson(zip,'light-presets.json'));
     const lightPresets = readLightPresets(rawLights);
     await tiles.restore('world', drawing, info, 'world');
-    return new WorkPackage(zip, world, regions, floorplans, palette, landmarks, parsed.data, lightPresets, fixturePresets, tiles, gridsByPackage.get(file) ?? new Map(), subset, readPackageFormat(fileInfo.format).formatVersion === 10);
+    return new WorkPackage(zip, world, regions, floorplans, palette, landmarks, parsed.data, lightPresets, fixturePresets, tiles, gridsByPackage.get(file) ?? new Map());
   }
 
   /** 目録にある地域ファイルを展開する。@param id 地域ID @returns 地域JSONのバイト列 */
@@ -297,10 +289,9 @@ export class WorkPackage {
     const palettes = object(await readJson(this.zip, 'palettes.json')), indexes = object(this.world.indexes), names = object(indexes.furnitureNames), furnitureNames: Record<string, unknown> = {};
     for (const plan of plans) { if (!Array.isArray(names[plan])) throw new Error('間取りの家具名索引がありません。'); furnitureNames[plan] = names[plan]; }
     const path = `regions/${id}`, region = object(await readJson(this.zip, path + '/region.json'));
-    checkWorkTunnels(object(region.drawingData).tunnels, this.routedTunnels);
-    checkLightSubset(object(region.drawingData).lights,this.subset);
+    checkWorkTunnels(object(region.drawingData).tunnels);
     if (hydrate) await this.tiles.restore(path, object(region.drawingData), object(region.mapInfo), 'region', capture);
-    return PackageStore.fromWork(this.zip, id, region, { map: palettes.map, floorplan: palettes.floorplan }, plans, furnitureNames, this.tiles, this.grids, this.subset, this.routedTunnels);
+    return PackageStore.fromWork(this.zip, id, region, { map: palettes.map, floorplan: palettes.floorplan }, plans, furnitureNames, this.tiles, this.grids);
   }
 
   /** 作品内の地域を40色上限で検証し編集用に復元する。@param id 地域ID @param capture 検証したタイルの取得先 @returns 地域モデルと未表示の間取りの保存元 */
@@ -358,10 +349,10 @@ export class WorkPackage {
     const files: TileFiles = new Map();
     for (const name of this.zip.names()) {
       const floor = name.startsWith('regions/') && name.includes('/floorplans/') && name.endsWith('.json');
-      files.set(name, floor ? await floorBytesForSave(this.zip,name,this.subset) : await this.zip.readForSave(name));
+      files.set(name, floor ? await floorBytesForSave(this.zip,name) : await this.zip.readForSave(name));
     }
     const encoder = new TextEncoder(), manifest = object(JSON.parse(decoder.decode(files.get('manifest.json'))));
-    object(manifest.fileInfo).format = this.routedTunnels ? TILED_WORK_FORMAT : LEGACY_WORK_FORMAT;
+    object(manifest.fileInfo).format = TILED_WORK_FORMAT;
     files.set('manifest.json',encoder.encode(JSON.stringify(manifest)));
     files.set('light-presets.json',encoder.encode(JSON.stringify(saveLightPresets(presets))));
     if (this.removedUnusedScenarioItems) files.set('comments.json', new TextEncoder().encode(JSON.stringify(this.commentData)));
@@ -430,7 +421,7 @@ export class WorkPackage {
     const regionName = regionPath + '/region.json';
     let regionBytes = regionFiles.get('region.json')!;
     const data = object(JSON.parse(decoder.decode(regionBytes))), drawing = object(data.drawingData), original = files.get(regionName);
-    checkWorkTunnels(drawing.tunnels, this.routedTunnels, true);
+    checkWorkTunnels(drawing.tunnels, true);
     const savedPlanIds = packageFloorplanIds(data);
     for (const facility of doc.facilities) {
       const planId = savedPlanIds.get(facility.id);
@@ -462,7 +453,7 @@ export class WorkPackage {
     }
     if (entry) entry.floorplans = plans;
     else (manifest.regions as unknown[]).push({ regionId: id, floorplans: plans });
-    object(manifest.fileInfo).savedTimestamp = savedTimestamp; object(manifest.fileInfo).format = this.routedTunnels ? TILED_WORK_FORMAT : LEGACY_WORK_FORMAT;
+    object(manifest.fileInfo).savedTimestamp = savedTimestamp; object(manifest.fileInfo).format = TILED_WORK_FORMAT;
     const world = object(JSON.parse(decoder.decode(files.get('world.json')!))), names = object(object(world.indexes).furnitureNames), newNames = object(regionManifest.furnitureNames);
     if (doc.workComments) world.scenarioLayers = structuredClone(doc.workComments.layers);
     pruneUnusedScenarioItems(comments);
@@ -488,7 +479,7 @@ export class WorkPackage {
     for (const id of expected) if (!this.floorplans.has(id) && !archived.has(id)) throw new Error('地域の保存元がありません。');
     const files = await this.copyFilesForSave(state.lightPresets), encoder = new TextEncoder(), grids = new Map(this.grids);
     const manifest = object(JSON.parse(decoder.decode(files.get('manifest.json')!))), info = object(manifest.fileInfo);
-    info.savedTimestamp = savedTimestamp; info.format = this.routedTunnels ? TILED_WORK_FORMAT : LEGACY_WORK_FORMAT;
+    info.savedTimestamp = savedTimestamp; info.format = TILED_WORK_FORMAT;
     const world = structuredClone(this.world), drawing = object(world.drawingData), palettes = object(JSON.parse(decoder.decode(files.get('palettes.json')!)));
     const index = object(object(world.indexes).furnitureNames), entries: { regionId: string; floorplans: readonly string[] }[] = [];
     const comments = structuredClone(state.commentData);
@@ -509,7 +500,7 @@ export class WorkPackage {
         const thumbnailPath = `regions/${id}/thumbnail.png`;
         files.set(`regions/${id}/region.json`, await origin.zip.readForSave(`regions/${id}/region.json`)); files.set(thumbnailPath, await origin.zip.read(thumbnailPath));
         const oldNames = object(object(origin.world.indexes).furnitureNames);
-        for (const plan of plans) { files.set(`regions/${id}/floorplans/${plan}.json`, await floorBytesForSave(origin.zip,`regions/${id}/floorplans/${plan}.json`,origin.subset)); index[plan] = oldNames[plan]; }
+        for (const plan of plans) { files.set(`regions/${id}/floorplans/${plan}.json`, await floorBytesForSave(origin.zip,`regions/${id}/floorplans/${plan}.json`)); index[plan] = oldNames[plan]; }
         await origin.tiles.copy(files, `regions/${id}`, origin.zip.readForSave.bind(origin.zip));
         retainGrid(grids, `regions/${id}`, origin.grids.get(`regions/${id}`));
         for (const plan of plans) {

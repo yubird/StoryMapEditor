@@ -16,4 +16,4 @@
 | --- | --- | --- | --- |
 | 実装 | `createEndpointTunnel` | 2端点の座標と向きを持つ坑口ペアを生成する | [endpoints.ts](../../../src/features/tunnel/endpoints.ts) |
 | テスト | 地域でトンネルを空白列の削除とUndo・Redoに追従する | 列の削除と履歴操作後の坑口の位置を確認する | [editor.tunnel.spec.ts](../../../tests/ST/L5/browser/editor.tunnel.spec.ts) |
-| テスト | 製品版でトンネルを保存し削除後も通常保存できる | 同じ保存先を読み返し、設置後に1件、削除後に0件であることを確認する | [editor.tunnel.e2e.ts](../../../tests/ST/L5/desktop/editor.tunnel.e2e.ts) |
+| テスト | 製品版で山と線路から経路を下書きし、既存坑口の保存と削除ができる | 同じ保存先を読み返し、設置後に1件、削除後に0件であることを確認する | [editor.tunnel.e2e.ts](../../../tests/ST/L5/desktop/editor.tunnel.e2e.ts) |

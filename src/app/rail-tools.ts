@@ -30,7 +30,6 @@ interface RailToolHost {
   readonly readOnly: boolean;
   readonly measuring: boolean;
   readonly tool: Tool;
-  readonly routedTunnels: boolean;
   setTunnelTool(tool: 'select' | 'tunnel'): void;
   scale(): number;
   measureView(): string;
@@ -145,7 +144,7 @@ export class RailTools {
     if (!this.host.floorplan.plan() && tool === 'tunnel' && this.tunnelEditor.mountain.points.length) {
       const editing = this.tunnelEditor.mountain.points.length >= 2;
       inspectorSelection(element('#selection-info'), editing ? '経路の下書き' : '始点の坑口');
-      if (editing && this.host.routedTunnels) this.host.actionButton(actions, 'tunnel-confirm', '確定');
+      if (editing) this.host.actionButton(actions, 'tunnel-confirm', '確定');
       this.host.actionButton(actions, 'tunnel-cancel', 'キャンセル');
       return;
     }
@@ -158,7 +157,7 @@ export class RailTools {
   /** 確定済みの経路を下書きへ複製する。@param なし @returns なし */
   editPath(): void {
     const editor = this.tunnelEditor, tunnel = editor.selection(this.host.doc);
-    if (!tunnel?.controls || !this.host.routedTunnels) return;
+    if (!tunnel?.controls) return;
     editor.reset();
     editor.mountain.editingId = tunnel.id;
     editor.mountain.points = tunnelPath(tunnel).map(/** 座標を複製する。@param p 頂点 @returns 下書き座標 */ p=>({x:p.x,y:p.y}));
@@ -167,7 +166,7 @@ export class RailTools {
   }
   /** 配置条件を満たす下書きを一つの履歴操作として反映する。@param なし @returns なし */
   confirmPath(): void {
-    if (!this.host.routedTunnels || this.host.readOnly) return;
+    if (this.host.readOnly || this.host.floorplan.plan()) return;
     const doc = this.host.doc, draft = this.tunnelEditor.mountain;
     const issue = draft.issue(doc);
     if (issue) { this.host.message(issue,true); this.host.canvas.focus(); return; }

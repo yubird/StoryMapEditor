@@ -92,13 +92,3 @@ export function readLights(value: unknown, grid: Record<string, unknown>): Light
   }
   return result;
 }
-
-/** 形式番号が許可する光源項目だけを受理する。@param values 配置一覧またはプリセット一覧 @param subset サブセット番号 @returns なし */
-export function checkLightSubset(values: unknown, subset: number): void {
-  if (values === undefined || subset >= 2) return;
-  if (subset === 0 || !Array.isArray(values)) invalid();
-  for (const item of values) {
-    const settings = record(record(item).settings);
-    if (settings.surface === 'ceiling' && 'heightCm' in settings) invalid();
-  }
-}

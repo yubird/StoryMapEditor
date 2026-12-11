@@ -917,7 +917,7 @@ export class Editor {
     const locked = this.lineBrush.editingShape || !!this.floorplan.buildingReview;
     const hasComments = !!this.doc.workComments;
     return plan
-      ? { state: readOnly ? 'floorplan-read' : 'floorplan-edit', routedTunnels: this.session.packageStore?.routedTunnels, level: floorNumber(plan), hasConnectionFloor: this.floorplan.hasConnectionFloor(), hasComments, locked }
+      ? { state: readOnly ? 'floorplan-read' : 'floorplan-edit', level: floorNumber(plan), hasConnectionFloor: this.floorplan.hasConnectionFloor(), hasComments, locked }
       : { state: readOnly ? 'region-read' : 'region-edit', hasComments, locked };
   }
   /** 描画と情報パネルを更新する。@param なし @returns なし */
@@ -1548,7 +1548,6 @@ export class Editor {
       /** 地域の操作ツールを返す。@param なし @returns ツール */
       get tool() { return editor.tool; },
       /** 10.0の地域を編集中か返す。@param なし @returns 経路保存に対応するか */
-      get routedTunnels() { return !!editor.session.packageStore?.routedTunnels; },
       /** 経路編集と選択を切り替える。@param tool ツール @returns なし */
       setTunnelTool(tool) { editor.tool = tool; },
       scale: this.scale.bind(this), measureView: this.measureView.bind(this),

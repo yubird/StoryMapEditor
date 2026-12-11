@@ -9,7 +9,6 @@ type Availability = 'hidden' | 'disabled' | 'enabled';
 export interface ToolPaletteContext {
   state: ToolPaletteState;
   readOnlyStartup?: boolean;
-  routedTunnels?: boolean;
   level?: number;
   hasConnectionFloor?: boolean;
   hasComments?: boolean;
@@ -65,7 +64,7 @@ const groups: readonly [string, readonly PaletteTool[]][] = [
     { id: 'track', label: '線路を描く', modes: local, color: TRACK_COLOR, floor: 'ground' },
     { id: 'stairs', label: '段差', modes: local, floor: 'ground' },
     { id: 'station', label: '駅を置く', modes: local, color: STATION_COLOR, draggable: true, floor: 'ground' },
-    { id: 'tunnel', label: 'トンネルを設置', modes: local, floor: 'ground' },
+    { id: 'tunnel', label: 'トンネルを設置', modes: ['region'] },
     { id: 'track-connect', label: '線路を再接続', modes: local, action: 'track-connect', floor: 'ground' },
   ]],
   ['建築', [
@@ -107,7 +106,6 @@ export function getToolAvailability(context: ToolPaletteContext, mode: string, i
   const only = context.state === 'unopened' && context.readOnlyStartup ? readRegionTools : state.only;
   if (only && !only.includes(id)) return 'hidden';
   if (tool.requiresComments && mode !== 'world' && !context.hasComments) return 'hidden';
-  if (mode === 'floorplan' && id === 'tunnel' && context.routedTunnels) return 'hidden';
   if (mode === 'floorplan' && tool.floor) {
     const level = context.level ?? 1;
     if (tool.floor === 'ground' && level !== 1 || tool.floor === 'basement' && level !== 0 || tool.floor === 'above-ground' && level === 0) return 'hidden';

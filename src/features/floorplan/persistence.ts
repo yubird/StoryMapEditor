@@ -64,7 +64,7 @@ function buildFloorplan(value: unknown, underground: boolean | number, validate:
   const max = plan.cols * plan.rows * plan.division ** 2;
   for (const item of array(raw.site, max)) plan.site.push(readCell(item, plan));
   if (new Set(plan.site).size !== plan.site.length) throw new Error('敷地セルが重複しています。');
-  if ('walkable' in raw) throw new Error('通行可能域は9.0では使用できません。');
+  if ('walkable' in raw) throw new Error('間取りには通行可能域を保存できません。');
   for (const [value, state] of Object.entries(object(raw.floors))) {
     const at = readCell(value, plan);
     if (typeof state !== 'string' || state !== 'hole' && !Object.hasOwn(FLOOR_MATERIALS, state)) throw new Error('床素材が不正です。'); plan.floors[at] = state as FloorMaterial;

@@ -1,4 +1,4 @@
-import { createEndpointTunnel } from '../../../../src/features/tunnel/endpoints.ts';
+import { createEndpointTunnel, setTunnelPath } from '../../../../src/features/tunnel/endpoints.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { pngPath } from '../../../helpers/evidence.ts';
 import { enterRegionFromWorld, canvasPoint } from '../../../helpers/canvas.ts';
@@ -13,9 +13,10 @@ import { approveOpen, invokeMenu, quitApp, savedNativeDocument, focusPage } from
 /** パッケージ版でトンネルの保存と削除後の保存を確認する。@param なし @returns 完了 */
 async function nativeTunnel():Promise<void>{
   const {point}=await import('../../../../src/utils/grid.ts');
-  const doc=createDocument(32,32);for(let x=8;x<=48;x++)for(let y=12;y<=16;y++)doc.paint[`${x},${y}`]='road';
+  const doc=createDocument(32,32);for(let x=12;x<44;x++)for(let y=12;y<=16;y++)doc.paint[`${x},${y}`]='mountain';
   for(let x=13;x<44;x++) for(let y=20;y<32;y++) doc.paint[`${x},${y}`]='mountain';
-  doc.tunnels=[createEndpointTunnel({x:12.5,y:14.5},{x:44.5,y:14.5},12)];
+  const tunnel = createEndpointTunnel({x:12,y:14.5}, {x:44,y:14.5}, 12);
+  setTunnelPath(tunnel, [tunnel.start, tunnel.end]); tunnel.portalSize = '中'; doc.tunnels = [tunnel];
   doc.trackLines=[{id:'line',start:point(8,26,4),end:point(22,26,4)}];
   const directory=await mkdtemp(join(tmpdir(),'storymap-tunnel-')),path=join(directory,'tunnel.smepkg'),bytes=await encodeFixture(JSON.stringify(doc));await writeFile(path,bytes);
   const env:Record<string,string>={};for(const[key,value]of Object.entries(process.env))if(key!=='ELECTRON_RUN_AS_NODE'&&value!==undefined)env[key]=value;
@@ -85,7 +86,7 @@ async function nativeTunnel():Promise<void>{
     await expect.poll(highlightedPortal.bind(null,movedPortal)).toBe(true);
     await page.keyboard.press('Escape'); await expect(page.getByRole('button',{name:'トンネルを設置',exact:true})).toHaveAttribute('aria-pressed','true');
     await page.keyboard.press('Escape'); await expect(page.getByRole('button',{name:'選択',exact:true})).toHaveAttribute('aria-pressed','true');
-    await click(44.5,14.5); await expect(page.locator('#selection-info')).toContainText('トンネル');
+    await click(44,14.5); await expect(page.locator('#selection-info')).toContainText('トンネル');
     const beforeDeletion = await savedNativeDocument(application, path);
     expect(beforeDeletion.tunnels).toHaveLength(1); expect(beforeDeletion.paint['23,26']).toBe('mountain');
     await page.getByRole('button',{name:'トンネルを削除',exact:true}).click();
@@ -101,7 +102,7 @@ test('10.0の山トンネルを確定・再編集・保存して開き直す', /
   const doc = createDocument(24,24);
   for (let x=12;x<44;x++) for (let y=8;y<36;y++) doc.paint[`${x},${y}`]='mountain';
   const path = join(await mkdtemp(join(tmpdir(),'mountain-route-')),'山.smepkg');
-  await writeFile(path,await encodeFixture(JSON.stringify(doc),true));
+  await writeFile(path,await encodeFixture(JSON.stringify(doc)));
   const env: Record<string,string> = {};
   for (const [key,value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
   const app = await _electron.launch({executablePath:'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor',env});

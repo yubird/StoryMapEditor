@@ -20,7 +20,6 @@ type LayerDefinition = { path: string; field: string; colors?: Record<string, st
 export type TileFiles = Map<string, Uint8Array<ArrayBuffer>>;
 export type ReadTileFile = (path: string) => Promise<Uint8Array<ArrayBuffer>>;
 export const TILED_WORK_FORMAT = { formatVersion: 10, subsetVersion: 0 } as const;
-export const LEGACY_WORK_FORMAT = { formatVersion: 9, subsetVersion: 3 } as const;
 
 /** 目録・図面のJSONオブジェクトを取得する。@param value JSON値 @returns オブジェクト */
 function object(value: unknown): Document {
@@ -28,14 +27,14 @@ function object(value: unknown): Document {
   return value as Document;
 }
 
-/** 図面ごとのレイヤー定義を返す。@param kind 図面の種類 @param allowMountain 山を受理する形式か @returns レイヤーと復元先 */
-function definitions(kind: Kind, allowMountain = true): LayerDefinition[] {
+/** 図面ごとのレイヤー定義を返す。@param kind 図面の種類 @returns レイヤーと復元先 */
+function definitions(kind: Kind): LayerDefinition[] {
   const terrain = kind === 'world' ? ['water', 'forest', 'earth', 'gravel'] : Object.keys(PAINTS);
   const colors: Record<string, string> = {};
   for (const id of terrain) {
     if (id !== 'mountain') colors[id] = PAINTS[id as keyof typeof PAINTS].color;
   }
-  if (allowMountain && kind !== 'floor') colors.mountain = PAINTS.mountain.color;
+  if (kind !== 'floor') colors.mountain = PAINTS.mountain.color;
   const result: LayerDefinition[] = [{ path: 'terrain', field: 'paint', colors }];
   if (kind !== 'world') result.push({ path: 'stairs', field: 'stairs', colors: stairsColors });
   if (kind === 'floor') result.push({ path: 'floors', field: 'floors', colors: floorColors }, { path: 'site', field: 'site' });
@@ -111,10 +110,10 @@ async function restoreLayer(read: ReadTileFile, prefix: string, layer: Layer, ve
   return palette ? entries : cells;
 }
 
-/** 図面のタイルを編集用のセル表現に復元する。@param read ファイル取得 @param path 図面パス @param drawing 図面の編集項目 @param dimensions 図面寸法 @param kind 図面の種類 @param verified 検証済みの同一ファイルを読むか @param allowMountain 山を受理する形式か @returns 完了 */
-export async function restoreDrawingTiles(read: ReadTileFile, path: string, drawing: Document, dimensions: Document, kind: Kind, verified = false, allowMountain = true): Promise<void> {
+/** 図面のタイルを編集用のセル表現に復元する。@param read ファイル取得 @param path 図面パス @param drawing 図面の編集項目 @param dimensions 図面寸法 @param kind 図面の種類 @param verified 検証済みの同一ファイルを読むか @returns 完了 */
+export async function restoreDrawingTiles(read: ReadTileFile, path: string, drawing: Document, dimensions: Document, kind: Kind, verified = false): Promise<void> {
   const base = 'tiles/' + path + '/', raw = JSON.parse(decoder.decode(await read(base + 'index.json')));
-  const index = verified ? raw as Index : checkedIndex(raw, drawingIndex(dimensions, kind)), layers = definitions(kind, allowMountain), ranges = labels(drawing);
+  const index = verified ? raw as Index : checkedIndex(raw, drawingIndex(dimensions, kind)), layers = definitions(kind), ranges = labels(drawing);
   if (!verified && (Object.keys(index.layers).length !== layers.length || Object.keys(index.labelMasks).length !== ranges.length)) throw new Error('図面とタイル目録のレイヤーが一致しません。');
   for (const { path: layerPath, field, colors } of layers) {
     if (Object.hasOwn(drawing, field)) throw new Error('図面JSONにタイル対象のセルデータがあります。');
@@ -130,7 +129,7 @@ export async function restoreDrawingTiles(read: ReadTileFile, path: string, draw
     range.cells = await restoreLayer(read, base + 'labels/' + maskId, layer, verified);
   }
   if (!verified) {
-    if (kind === 'floor' && 'walkable' in drawing) throw new Error('通行可能域は9.0では使用できません。');
+    if (kind === 'floor' && 'walkable' in drawing) throw new Error('間取りには通行可能域を保存できません。');
     convertLabelCoordinates(drawing, index.pixelsPerBaseCell, false);
   }
 }
@@ -324,12 +323,10 @@ export function modelFloors(root: Document): Map<number, Document> {
 export class WorkTileArchive {
   private readonly entries = new Map<string, Set<string>>();
   private readonly read: ReadTileFile;
-  private readonly allowMountain: boolean;
 
-  /** ZIPのタイルパスを仕分けする。@param paths タイルのファイルパス @param plans 地域ごとの間取りID @param read ZIPの項目を読む処理 @param allowMountain 山を受理する形式か @returns なし */
-  constructor(paths: string[], plans: ReadonlyMap<string, readonly string[]>, read: ReadTileFile, allowMountain = true) {
+  /** ZIPのタイルパスを仕分けする。@param paths タイルのファイルパス @param plans 地域ごとの間取りID @param read ZIPの項目を読む処理 @returns なし */
+  constructor(paths: string[], plans: ReadonlyMap<string, readonly string[]>, read: ReadTileFile) {
     this.read = read;
-    this.allowMountain = allowMountain;
     const planIds = new Map<string, Set<string>>();
     for (const [id, values] of plans) planIds.set(id, new Set(values));
     for (const path of paths) {
@@ -345,7 +342,7 @@ export class WorkTileArchive {
   async restore(path: string, drawing: Document, dimensions: Document, kind: Kind, capture?: TileFiles): Promise<void> {
     const expected = new Set(this.entries.get(path));
     const read = this.read;
-    await restoreDrawingTiles(load, path, drawing, dimensions, kind, false, this.allowMountain);
+    await restoreDrawingTiles(load, path, drawing, dimensions, kind);
     if (expected.size) throw new Error('図面に目録外のタイルファイルがあります。');
     /** 目録で使ったファイルを取り除いてから読む。@param name ファイルパス @returns 展開済みバイト列 */
     async function load(name: string): Promise<Uint8Array<ArrayBuffer>> {

@@ -41,17 +41,15 @@ export function parseTunnels(value: unknown, surface: TunnelSurface): Tunnel[] |
   return result;
 }
 
-/** 作品形式に対応するトンネル表現かを読み書き時に検証する。@param value 地域のトンネル一覧 @param routed 経路を保存する形式か @param writing 書き出し時か @returns なし */
-export function checkWorkTunnels(value: unknown, routed: boolean, writing = false): void {
+/** 地域トンネルの必須項目と坑口の座標表現を検証する。@param value 地域のトンネル一覧 @param writing 書き出し時に描画用の角度を除くか @returns なし */
+export function checkWorkTunnels(value: unknown, writing = false): void {
   if (value === undefined) return;
   if (!Array.isArray(value)) throw new Error('トンネル一覧が不正です。');
   for (const tunnel of value) {
-    if (!tunnel || typeof tunnel !== 'object' || ('controls' in tunnel) !== routed || ('portalSize' in tunnel) !== routed) throw new Error('作品形式とトンネルの構造が一致しません。');
-    if (routed) {
-      for (const end of [tunnel.start,tunnel.end]) {
-        if (!end || typeof end !== 'object' || !writing && 'angleDeg' in end) throw new Error('坑口の座標形式が不正です。');
-        if (writing) delete end.angleDeg;
-      }
+    if (!tunnel || typeof tunnel !== 'object' || !('controls' in tunnel) || !('portalSize' in tunnel)) throw new Error('作品形式とトンネルの構造が一致しません。');
+    for (const end of [tunnel.start,tunnel.end]) {
+      if (!end || typeof end !== 'object' || !writing && 'angleDeg' in end) throw new Error('坑口の座標形式が不正です。');
+      if (writing) delete end.angleDeg;
     }
   }
 }

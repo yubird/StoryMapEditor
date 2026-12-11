@@ -148,7 +148,7 @@ async function inspectEditor(): Promise<void> {
   doc.workComments={regionId:TEST_REGION_ID,layers:[{name:'章',type:'integer'},{name:'場面',type:'string',optional:true}],data:{
     scenarioItems:[{id:other,parentId:null,value:2,order:1},{id:chapter,parentId:null,value:1,order:0},{id:scene,parentId:chapter,value:'雨宿り',order:0}],
     comments:[worldMemo,floorMemo]}};
-  const buffer = await encodeFixture(JSON.stringify(doc),true);
+  const buffer = await encodeFixture(JSON.stringify(doc));
   for (const restart of [false,true]) {
     const app = await _electron.launch({executablePath:'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor',env});
     try {

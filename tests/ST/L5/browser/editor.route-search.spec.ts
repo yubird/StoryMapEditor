@@ -21,7 +21,7 @@ test('山際の追従と取り消し、地下の部分行程と地上への接�
   const points=[{x:16,y:18.5},{x:24.5,y:18.5},{x:32,y:18.5}];
   const tunnel=createEndpointTunnel(points[0],points[2],12);
   setTunnelPath(tunnel,points);tunnel.portalSize='中';doc.tunnels=[tunnel];
-  await page.goto('/');await page.locator('#file').setInputFiles({name:'山の道.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(doc),true)});
+  await page.goto('/');await page.locator('#file').setInputFiles({name:'山の道.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(doc))});
   await enterRegionFromWorld(page);
   const canvas=page.locator('#map-canvas'),info=page.locator('#selection-info');
   /** 分割座標を指定してクリックする。@param x 横 @param y 縦 @returns 完了 */
