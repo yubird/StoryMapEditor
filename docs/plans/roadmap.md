@@ -37,5 +37,5 @@
 
 ## 未定計画（GitHub Issues）
 
-- [FinderのQuick Lookで .smepkg の地域概観をプレビューする](https://github.com/yubird/StoryMapEditor/issues/1)
-- [山・丘の地上道とトンネルの内部経路を表現する](https://github.com/yubird/StoryMapEditor/issues/2)
+- [#1 FinderのQuick Lookで .smepkg の地域概観をプレビューする](https://github.com/yubird/StoryMapEditor/issues/1)
+- [#2 山・丘の地上道とトンネルの内部経路を表現する](https://github.com/yubird/StoryMapEditor/issues/2)
