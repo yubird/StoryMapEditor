@@ -15,6 +15,7 @@ async function clickCell(page: Page, x: number, y: number): Promise<void> { awai
 /** 両モードでトンネルの作成・属性・選択・削除・保存を確認する。@param page 画面 @param mode モード @returns 完了 */
 async function workflow(page: Page, mode: 'map' | 'plan'): Promise<void> {
   const doc=createDocument(32,32), facility=addFacility(doc,1,1);facility.floorplan=createFloorplan(doc,facility,false);
+  if (mode==='map') doc.tunnels=[createEndpointTunnel({x:12.5,y:14.5},{x:44.5,y:14.5},12)];
   for(const surface of [doc,facility.floorplan]) surface.paint['26,14']='water';
   await page.goto('/');await page.locator('#file').setInputFiles({name:'tunnel.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(doc))});await enterRegionFromWorld(page);
   if(mode==='plan'){await selectFacility(page,facility);await enterFloorplan(page);await page.locator('#stage').evaluate(/** 左上へスクロールする。@param stage 領域 @param margin 余白 @returns なし */(stage,margin)=>stage.scrollTo(margin,margin),VIEW_MARGIN);}
@@ -34,11 +35,13 @@ async function workflow(page: Page, mode: 'map' | 'plan'): Promise<void> {
     };
   });
   const tunnelTool = page.getByRole('button', { name: 'トンネルを設置', exact: true });
+  if (mode==='plan') {
   await tunnelTool.click(); await clickCell(page, 8, 14);
   await page.keyboard.press('Escape'); await expect(tunnelTool).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Escape'); await expect(page.getByRole('button', { name: '選択', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button',{name:'トンネルを設置',exact:true}).click();await clickCell(page,12,14);await clickCell(page,44,14);
   await expect(drawing).toHaveAttribute('data-selection-counts', '2,0');
+  }
   const box = (await page.locator('#map-canvas').boundingBox())!;
   await page.getByRole('button',{name:'選択',exact:true}).click();
   await clickCell(page,12,14);
@@ -100,7 +103,7 @@ async function workflow(page: Page, mode: 'map' | 'plan'): Promise<void> {
   expect(tunnel.start.angleDeg).toBe(90); expect(tunnel.end.angleDeg).toBe(180);
   expect(tunnel).not.toHaveProperty('path');
 }
-for (const mode of ['map','plan'] as const) test(mode + 'でトンネルを自由配置、回転、名称調整、削除・Undoして保存する',
+for (const mode of ['map','plan'] as const) test(mode + 'で既存形式のトンネルを回転、名称調整、削除・Undoして保存する',
   /** 両図面の編集を確認する。@param fixture 画面 @returns 完了 */ async ({page}) => workflow(page,mode));
 
 /** トンネルのある地域・間取りで空白列削除とUndo／Redoを操作する。@param page 画面 @param mode 対象 @returns 完了 */

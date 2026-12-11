@@ -194,7 +194,13 @@ export class Editor {
     this.canvas.addEventListener('pointerdown', this.down.bind(this)); this.canvas.addEventListener('pointermove', this.move.bind(this));
     this.canvas.addEventListener('pointerleave', this.regionPointer.hideDirectionTooltip.bind(this.regionPointer));this.canvas.addEventListener('pointerleave',this.clipboard.hidePasteGuide.bind(this.clipboard));
     this.canvas.addEventListener('pointerleave', this.clearPlacementGuide.bind(this));
-    this.canvas.addEventListener('pointerleave', /** 候補を消去する。@param なし @returns なし */ () => {this.lights.preview=undefined;this.requestRender();});
+    this.canvas.addEventListener('pointerleave', /** 候補を消去する。@param なし @returns なし */ () => {
+      this.lights.preview = undefined;
+      const draft = this.rails.tunnelEditor.mountain;
+      draft.hover = undefined;
+      if (draft.points.length >= 2) draft.pointer = undefined;
+      this.requestRender();
+    });
     this.canvas.addEventListener('pointerup', this.up.bind(this)); this.canvas.addEventListener('pointercancel', this.cancelGesture.bind(this));
     this.stage.addEventListener('wheel', this.wheel.bind(this), { passive: false });
     element('#erase-targets').addEventListener('change', this.eraseChange.bind(this));
@@ -1601,6 +1607,7 @@ export class Editor {
       if(this.session.readOnly&&!palette){const action=button.dataset.action;if(!(action==='new'||action==='open'||action==='open-readonly'||action==='reload'||action==='map-back'||action==='floorplan'||action==='plan-fixture-confirm'||action==='zoom-in'||action==='zoom-out'||action==='zoom-fit'||action==='route-waypoint'||action==='route-clear'||action==='palette'||action?.startsWith('plan-level-')||button.dataset.planTool==='select'))return;}
       if(this.floorplan.buildingReview){const action=button.dataset.action;if(!action||!(action.startsWith('plan-level-')||['plan-building-review-confirm','plan-building-review-cancel','zoom-in','zoom-out','zoom-fit'].includes(action)))return;}
       if (button.dataset.action === 'track-connect' && this.created) { const before = editSnapshot(this.doc, this.floorplan.activeId ?? undefined), count = connectTracks(this.rails.trackSurface()); this.selectTool(); focusToolCanvas(this.canvas); this.commit(before); this.message(`線路を接続しました（${count}区間を統合）。`); return; }
+      if (button.dataset.action === 'tunnel-cancel') { this.rails.tunnelEditor.cancel(); this.canvas.focus(); this.update(); return; }
       if (button.dataset.action === 'tunnel-delete') { this.rails.deleteTunnel(); return; }
       if (button.dataset.action === 'tunnel-settings') { await this.rails.editTunnel(); return; }
       if (button.dataset.tool || button.dataset.planTool || button.dataset.action === 'map-back' || button.dataset.action === 'floorplan' || button.dataset.action?.startsWith('plan-level-')) this.rails.tunnelEditor.reset();
@@ -1921,7 +1928,7 @@ export class Editor {
     if(this.session.readOnly){event.preventDefault();return;}
     this.selectedComment = null;
     if (!this.created || this.lineBrush.editingShape || this.placingNew()) { event.preventDefault(); return; }
-    if (this.rails.tunnelEditor.cancel()) { event.preventDefault(); element('#context').hidden = true; this.update(); return; }
+    if (this.rails.draftContext(event) || this.rails.tunnelEditor.cancel()) { event.preventDefault(); element('#context').hidden = true; this.update(); return; }
     if (this.rails.trackEditor.cancelPending()) { event.preventDefault(); element('#context').hidden = true; this.update(); return; }
     this.lights.reset();
     if (this.floorplan.plan()) { this.floorplan.context(event); return; }

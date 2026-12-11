@@ -12,7 +12,13 @@ export interface TunnelPortal {
 }
 /** 坑口の弧を求める。線路の細い描画線でも記号を識別できる最小サイズを確保する。@param tunnel トンネル @param end 入口0または出口1 @param step 分割セル当たりのCSS画素 @returns 弧の制御点と線幅 */
 export function tunnelPortal(tunnel: Tunnel, end: 0 | 1, step: number): TunnelPortal {
-  const center = end ? tunnel.end : tunnel.start, angle = center.angleDeg * Math.PI / 180;
+  const center = end ? tunnel.end : tunnel.start;
+  return portalAt(center, center.angleDeg, step);
+}
+
+/** 中心と凸面の向きから坑口の弧を作る。@param center 中心 @param angleDeg 向き @param step 分割セル画素 @returns 坑口形状 */
+export function portalAt(center: Cell, angleDeg: number, step: number): TunnelPortal {
+  const angle = angleDeg * Math.PI / 180;
   const dx = Math.cos(angle), dy = Math.sin(angle), half = Math.max(1, 8 / step);
   return { center, start: { x: center.x - dy * half, y: center.y + dx * half }, control: { x: center.x + dx * half * .9, y: center.y + dy * half * .9 }, end: { x: center.x + dy * half, y: center.y - dx * half }, lineWidth: Math.max(.09, 4 / step) };
 }

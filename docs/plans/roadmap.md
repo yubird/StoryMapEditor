@@ -2,7 +2,7 @@
 
 ## 進行中の計画
 
-- [Phase.33 山・丘の地上道とトンネルの内部経路](phase-33.md)（計画中）。ワールド・地域に山ブラシを追加し、地域の坑口と内部経路の編集、徒歩ルート探索、セーブ移行を扱う。[Issue #2](https://github.com/yubird/StoryMapEditor/issues/2)・[現行のトンネル仕様](../specs/L5/editor.tunnel.md)・[徒歩ルート探索](../specs/L5/editor.route-search.md)
+- [Phase.33 山・丘の地上道とトンネルの内部経路](phase-33.md)（実装中）。ワールド・地域に山ブラシを追加し、地域の坑口と内部経路の編集、徒歩ルート探索、セーブ移行を扱う。[Issue #2](https://github.com/yubird/StoryMapEditor/issues/2)・[現行のトンネル仕様](../specs/L5/editor.tunnel.md)・[徒歩ルート探索](../specs/L5/editor.route-search.md)
 
 ## 完了した計画への案内
 

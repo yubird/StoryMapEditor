@@ -1,0 +1,33 @@
+import type { Cell } from '../../models/map.ts';
+
+/** 点が有向直線の左右どちらにあるかを判定する。@param a 始点 @param b 終点 @param p 判定点 @returns 外積の符号、同一直線なら0 */
+function side(a: Cell, b: Cell, p: Cell): number {
+  const left = (b.x - a.x) * (p.y - a.y), right = (b.y - a.y) * (p.x - a.x);
+  const cross = left - right;
+  return Math.abs(cross) <= 4 * Number.EPSILON * (Math.abs(left) + Math.abs(right)) ? 0 : Math.sign(cross);
+}
+
+/** 両端を含む線分同士の接触を調べる。@param a 第一区間の始点 @param b 第一区間の終点 @param c 第二区間の始点 @param d 第二区間の終点 @returns 交差、一点接触、重なりがあるか */
+function segmentsMeet(a: Cell, b: Cell, c: Cell, d: Cell): boolean {
+  for (const axis of ['x', 'y'] as const) {
+    if (Math.max(a[axis], b[axis]) < Math.min(c[axis], d[axis]) ||
+        Math.max(c[axis], d[axis]) < Math.min(a[axis], b[axis])) return false;
+  }
+  return side(a,b,c) * side(a,b,d) <= 0 && side(c,d,a) * side(c,d,b) <= 0;
+}
+
+/** 隣接区間の共通端点だけを許可し、経路が自身に触れるか調べる。@param points 始点から順に並んだ折れ線の頂点 @returns 自己交差・接触・折り返し・点の重複があるか */
+export function tunnelPathTouchesItself(points: readonly Cell[]): boolean {
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i-1], b = points[i];
+    if (a.x === b.x && a.y === b.y) return true;
+    if (i >= 2) {
+      const prev = points[i-2];
+      if (side(prev,a,b) === 0 && (prev.x-a.x)*(b.x-a.x) + (prev.y-a.y)*(b.y-a.y) > 0) return true;
+    }
+    for (let j = 1; j < i-1; j++) {
+      if (segmentsMeet(points[j-1],points[j],a,b)) return true;
+    }
+  }
+  return false;
+}

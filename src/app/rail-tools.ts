@@ -11,6 +11,7 @@ import { TrackEditor } from '../features/track/editor.ts';
 import type { TrackSegment, TrackSurface } from '../features/track/model.ts';
 import { validateTrackLines } from '../features/track/persistence.ts';
 import { portalRotationCursor } from '../features/tunnel/portal.ts';
+import { tunnelHitTolerance } from '../features/tunnel/mountain-draft.ts';
 import { TunnelEditor } from '../features/tunnel/editor.ts';
 import type { TunnelSurface } from '../features/tunnel/model.ts';
 import { endpointLabelPosition, moveEndpointLabel } from '../features/tunnel/endpoints.ts';
@@ -54,7 +55,7 @@ export class RailTools {
   tunnelDown(event: PointerEvent): boolean {
     const plan = this.host.floorplan.plan(), tool = plan ? this.host.floorplan.tool : this.host.tool;
     if (this.host.readOnly || this.host.measuring || this.host.floorplan.buildingReview || event.button !== 0 || plan && plan.level !== '1階' || !['select','tunnel'].includes(tool)) return false;
-    const surface = this.tunnelSurface(), at = this.trackPointer(event), tolerance = Math.max(.2, 6 / (this.host.scale() / surface.division)), rect = this.host.canvas.getBoundingClientRect();
+    const surface = this.tunnelSurface(), at = this.trackPointer(event), tolerance = tunnelHitTolerance(this.host.scale() / surface.division), rect = this.host.canvas.getBoundingClientRect();
     if (event.clientX - rect.left < CANVAS_METRICS.rulerPx || event.clientY - rect.top < CANVAS_METRICS.rulerPx) return false;
     this.tunnelEditor.view(this.host.measureView());
     if (tool === 'select') {
@@ -67,6 +68,13 @@ export class RailTools {
       }
     }
     if (at.x < 0 || at.y < 0 || at.x >= surface.cols * surface.division || at.y >= surface.rows * surface.division) return false;
+    if (!plan && tool === 'tunnel') {
+      const draft = this.tunnelEditor.mountain;
+      draft.down(this.host.doc, at, this.host.scale() / surface.division);
+      if (draft.dragIndex !== undefined) this.host.canvas.setPointerCapture(event.pointerId);
+      this.host.clearSelection(); this.host.canvas.focus(); this.host.update();
+      return true;
+    }
     const portalSelected = tool === 'select' && this.tunnelEditor.select(surface, at, tolerance, this.host.scale() / surface.division);
     if (tool === 'select' && (!portalSelected || event.metaKey || event.ctrlKey)) {
       const step = this.host.scale() / surface.division, ox = CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.host.stage.scrollLeft, oy = CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.host.stage.scrollTop;
@@ -96,6 +104,10 @@ export class RailTools {
   tunnelMove(event: PointerEvent): boolean {
     if (this.host.readOnly) return false;
     const surface = this.tunnelSurface(), at = this.trackPointer(event);
+    if (!this.host.floorplan.plan() && !this.host.measuring && this.host.tool === 'tunnel') {
+      this.tunnelEditor.mountain.move(this.host.doc, at);
+      this.host.requestRender(); return true;
+    }
     if (this.tunnelDrag) {
       const drag = this.tunnelDrag, tunnel = surface.tunnels?.find(/** ドラッグ対象を探す。@param item トンネル @returns 対象か */ item => item.id === drag.id);
       if (tunnel && (drag.moved || at.x !== drag.start.x || at.y !== drag.start.y)) {
@@ -126,6 +138,12 @@ export class RailTools {
     if (!tunnel && tool !== 'tunnel') return;
     const actions = element('#selection-actions'); actions.replaceChildren();
     inspectorSelection(element('#selection-info'), tunnel ? 'トンネル' : '選択されていません', tunnel?.name, tunnel?.subtitle);
+    if (!this.host.floorplan.plan() && tool === 'tunnel' && this.tunnelEditor.mountain.points.length) {
+      const editing = this.tunnelEditor.mountain.points.length >= 2;
+      inspectorSelection(element('#selection-info'), editing ? '経路の下書き' : '始点の坑口');
+      this.host.actionButton(actions, 'tunnel-cancel', 'キャンセル');
+      return;
+    }
     if (tunnel) {
       this.host.actionButton(actions, 'tunnel-settings', '表示を設定');
       this.host.actionButton(actions, 'tunnel-delete', 'トンネルを削除');
@@ -149,6 +167,15 @@ export class RailTools {
   }
   /** 一組の坑口とトンネル範囲を削除する。@param なし @returns なし */
   deleteTunnel(): void { const surface = this.tunnelSurface(), selected = this.tunnelEditor.selected; if (!selected) return; const before = editSnapshot(this.host.doc, this.host.floorplan.activeId ?? undefined); surface.tunnels = surface.tunnels?.filter(/** 削除対象を除く。@param tunnel トンネル @returns 残すか */ tunnel => tunnel.id !== selected); if (!surface.tunnels?.length) delete surface.tunnels; this.tunnelEditor.reset(); this.host.commit(before); }
+  /** 経路編集中の右クリックを処理する。@param event 右クリック @returns 下書きが操作を受けたか */
+  draftContext(event: MouseEvent): boolean {
+    const draft = this.tunnelEditor.mountain;
+    if (draft.points.length < 2) return false;
+    const issue = draft.remove(this.trackPointer(event), tunnelHitTolerance(this.host.scale() / this.host.doc.division));
+    this.host.update();
+    if (issue) this.host.message(issue, true);
+    return true;
+  }
   /** 現在の線路編集面を返す。@param なし @returns 編集面 */
   trackSurface(): TrackSurface { return this.host.floorplan.plan() ?? this.host.doc; }
   /** 線路の選択状態を右ペインへ表示する。@param なし @returns なし */
@@ -198,6 +225,20 @@ export class RailTools {
 
   /** トンネル名の移動またはガイドの操作を終了する。@param event ポインタ @returns 処理したか */
   tunnelUp(event: PointerEvent): boolean {
+    if (this.tunnelEditor.mountain.dragIndex !== undefined) {
+      const draft = this.tunnelEditor.mountain;
+      if (draft.dragIndex === 0 || draft.dragIndex === draft.points.length - 1) {
+        draft.move(this.host.doc, this.trackPointer(event));
+        const rect = this.host.canvas.getBoundingClientRect();
+        if (event.clientX < rect.left + CANVAS_METRICS.rulerPx || event.clientY < rect.top + CANVAS_METRICS.rulerPx ||
+            event.clientX >= rect.right || event.clientY >= rect.bottom) draft.hover = undefined;
+      }
+      const issue = draft.finishDrag();
+      if (issue) this.host.message(issue, true);
+      this.host.requestRender();
+      if (this.host.canvas.hasPointerCapture(event.pointerId)) this.host.canvas.releasePointerCapture(event.pointerId);
+      return true;
+    }
     const drag = this.tunnelDrag;
     if (!drag) return false;
     this.tunnelDrag = null;

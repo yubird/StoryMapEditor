@@ -53,11 +53,11 @@ function retainGrid(grids: Map<string, DrawingGrid>, path: string, grid?: Drawin
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const decoder = new TextDecoder('utf-8', { fatal: true });
-/** v9.0・v9.1・v9.2を受理する。@param value マニフェストの形式番号 @returns 受理したサブセット番号 */
+/** v9.0・v9.1・v9.2・v9.3を受理する。@param value マニフェストの形式番号 @returns 受理したサブセット番号 */
 function requireWorkFormat(value: unknown): number {
   const format = readPackageFormat(value), label = `v${format.formatVersion}.${format.subsetVersion}`;
   if (format.formatVersion === TILED_WORK_FORMAT.formatVersion && format.subsetVersion <= TILED_WORK_FORMAT.subsetVersion) return format.subsetVersion;
-  const guidance = format.formatVersion >= TILED_WORK_FORMAT.formatVersion ? '対応する新しいStoryMapEditorへ更新してください。' : '対応形式はv9.0・v9.1・v9.2です。';
+  const guidance = format.formatVersion >= TILED_WORK_FORMAT.formatVersion ? '対応する新しいStoryMapEditorへ更新してください。' : '対応形式はv9.0・v9.1・v9.2・v9.3です。';
   throw new Error(`対応していない作品の保存形式 ${label} です。${guidance}`);
 }
 
@@ -191,7 +191,7 @@ export class WorkPackage {
       tileNames.push(name);
     }
     if (expected.size) throw new Error('作品パッケージのファイル一覧が不正です。');
-    const tiles = new WorkTileArchive(tileNames, floorplans, zip.read.bind(zip));
+    const tiles = new WorkTileArchive(tileNames, floorplans, zip.read.bind(zip), subset >= 3);
     const world = object(await readJson(zip, 'world.json')), info = object(world.worldInfo), drawing = object(world.drawingData);
     worldViewport(world.viewport);
     if (typeof info.name !== 'string' || typeof info.cols !== 'number' || typeof info.rows !== 'number' || typeof info.cellKilometers !== 'number' || typeof info.wideWorldApproved !== 'boolean' || worldCreationError(info.name, info.cols, info.rows, info.cellKilometers, info.wideWorldApproved) || !['top', 'right', 'bottom', 'left'].includes(String(info.north))) throw new Error('ワールドの設定が不正です。');
@@ -536,7 +536,7 @@ export class WorkPackage {
     const state = worldState(this.world.worldInfo as unknown as WorldDocument), raw = object(this.world.drawingData), paint = object(raw.paint);
     for (const [key, value] of Object.entries(paint)) {
       const match = /^(0|[1-9]\d*),(0|[1-9]\d*)$/.exec(key);
-      if (!match || Number(match[1]) >= state.info.cols || Number(match[2]) >= state.info.rows || typeof value !== 'string' || !['water', 'forest', 'earth', 'gravel'].includes(value)) throw new Error('ワールドの地形が不正です。');
+      if (!match || Number(match[1]) >= state.info.cols || Number(match[2]) >= state.info.rows || typeof value !== 'string' || !['water', 'forest', 'mountain', 'earth', 'gravel'].includes(value)) throw new Error('ワールドの地形が不正です。');
       state.drawing.paint[key as CellKey] = value as Paint;
     }
     if (!Array.isArray(raw.labels)) throw new Error('名称範囲一覧が不正です。');

@@ -4,7 +4,7 @@ import type { Floorplan } from '../features/floorplan/model.ts';
 export type Division = 1 | 2 | 4;
 export interface GridPoint { X: number; Y: number; SX: number; SY: number }
 export type CellKey = `${number},${number}`;
-export type Paint = 'road' | 'street' | 'water' | 'forest' | 'earth' | 'stone' | 'gravel';
+export type Paint = 'road' | 'street' | 'water' | 'forest' | 'mountain' | 'earth' | 'stone' | 'gravel';
 export type StairDirection = 'horizontal' | 'vertical';
 export interface Track { kind: 'single' | 'double'; point?: boolean }
 export interface DirectionMarker { labelGap?: number; writing?: Writing; showLabel?: boolean; fontSize?: number; labelSide?: Edge; id: string; name: string; position: GridPoint; warning: boolean }
@@ -86,6 +86,7 @@ export const PAINTS: Record<Paint, { name: string; color: string }> = {
   street: { name: 'その他の道', color: '#a5a5a5' },
   water: { name: '水域', color: '#b4c6e7' },
   forest: { name: '森林・林', color: '#e2efd9' },
+  mountain: { name: '山', color: '#aab99a' },
   earth: { name: '土', color: '#e1c0a9' },
   gravel: { name: '砂利', color: '#bcb8ae' },
   stone: { name: '石垣', color: '#bfbfbf' },

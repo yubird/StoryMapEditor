@@ -69,7 +69,7 @@ function buildFloorplan(value: unknown, underground: boolean | number, validate:
     const at = readCell(value, plan);
     if (typeof state !== 'string' || state !== 'hole' && !Object.hasOwn(FLOOR_MATERIALS, state)) throw new Error('床素材が不正です。'); plan.floors[at] = state as FloorMaterial;
   }
-  for (const [value, paint] of Object.entries(object(raw.paint))) { if (typeof paint !== 'string' || !Object.hasOwn(PAINTS, paint)) throw new Error('地形が不正です。'); plan.paint[readCell(value, plan)] = paint as keyof typeof PAINTS; }
+  for (const [value, paint] of Object.entries(object(raw.paint))) { if (typeof paint !== 'string' || paint === 'mountain' || !Object.hasOwn(PAINTS, paint)) throw new Error('地形が不正です。'); plan.paint[readCell(value, plan)] = paint as keyof typeof PAINTS; }
   if (raw.stairs !== undefined) plan.stairs = {};
   for (const [value, direction] of Object.entries(object(raw.stairs ?? {}))) { const at = readCell(value, plan); if ((direction !== 'horizontal' && direction !== 'vertical') || !supportsStairs(plan.paint[at]) || plan.level !== '1階') throw new Error('段差の向き・下地が不正です。'); plan.stairs![at] = direction; }
   for (const [value, state] of Object.entries(object(raw.tracks ?? {}))) { const track = object(state); if ((track.kind !== 'single' && track.kind !== 'double')) throw new Error('線路の設定が不正です。'); if (track.point !== undefined && typeof track.point !== 'boolean') throw new Error('線路ポイントの設定が不正です。'); plan.tracks[readCell(value, plan)] = { kind: track.kind, ...(track.point === undefined ? {} : { point: track.point }) }; }

@@ -58,7 +58,7 @@ const groups: readonly [string, readonly PaletteTool[]][] = [
     { id: 'route', label: 'ルート探索', modes: region },
     { id: 'cut', label: 'カット', modes: plan },
   ]],
-  ['地形', [terrain('water', all), terrain('forest', all), terrain('earth', all), terrain('gravel', all), terrain('stone', local)]],
+  ['地形', [terrain('water', all), terrain('forest', all), terrain('mountain', ['world', 'region']), terrain('earth', all), terrain('gravel', all), terrain('stone', local)]],
   ['通行', [
     terrain('road', local), terrain('street', local),
     { id: 'track', label: '線路を描く', modes: local, color: TRACK_COLOR, floor: 'ground' },
