@@ -1,3 +1,4 @@
+import { createEndpointTunnel, setTunnelPath } from '../../../../src/features/tunnel/endpoints.ts';
 import { pngPath } from '../../../helpers/evidence.ts';
 import { enclosure } from '../../../helpers/structure.ts';
 import { installConnection } from '../../../../src/features/floorplan/levels.ts';
@@ -96,6 +97,13 @@ async function inspectEditor(): Promise<void> {
   doc.paint['9,12']='road';
   doc.paint['40,16']='street';
   doc.trackLines=[{id:crypto.randomUUID(),start:point(18,14,4),end:point(18,18,4)}];
+  const portalA={x:8,y:7.125},portalB={x:12,y:7.125},bend={x:10,y:8.625},mid={x:9,y:7.875};
+  const tunnel=createEndpointTunnel({x:32,y:28.5},{x:48,y:28.5},12);
+  setTunnelPath(tunnel,[tunnel.start,{x:40,y:34.5},tunnel.end]);
+  tunnel.name='山越え';tunnel.subtitle='旧道';tunnel.portalSize='大';tunnel.label={x:8,y:-8};
+  doc.tunnels=[tunnel];
+  for(const at of rectangle({x:32,y:25},{x:47,y:36})) doc.paint[at]='mountain';
+  doc.paint['31,28']='road';doc.paint['48,28']='road';
   facility.floorplan = createFloorplan(doc,facility,false);
   /** HTTP経由で場所を照会する。@param name ツール @param args 検索条件 @returns ツール応答 */
   async function call(name:string,args:unknown) {return (await (await request('tools/call',{name,arguments:args})).json()).result;}
@@ -140,7 +148,7 @@ async function inspectEditor(): Promise<void> {
   doc.workComments={regionId:TEST_REGION_ID,layers:[{name:'章',type:'integer'},{name:'場面',type:'string',optional:true}],data:{
     scenarioItems:[{id:other,parentId:null,value:2,order:1},{id:chapter,parentId:null,value:1,order:0},{id:scene,parentId:chapter,value:'雨宿り',order:0}],
     comments:[worldMemo,floorMemo]}};
-  const buffer = await encodeFixture(JSON.stringify(doc));
+  const buffer = await encodeFixture(JSON.stringify(doc),true);
   for (const restart of [false,true]) {
     const app = await _electron.launch({executablePath:'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor',env});
     try {
@@ -272,6 +280,55 @@ async function inspectEditor(): Promise<void> {
       expect((await call('get_region_route',routeQuery)).structuredContent).toEqual(displayed);
       await page.getByRole('button',{name:'ルート探索を解除',exact:true}).click();
       expect((await call('get_region_route',routeQuery)).structuredContent.status).toBe('inactive');
+      const tunnelQuery={diagram:regionDiagram,id:tunnel.id};
+      const a={x:7.875,y:7.125},b={x:12.125,y:7.125};
+      /** 地域の図面上で指定した位置を選ぶ。@param point 基準セル座標 @returns 完了 */
+      async function clickMap(point:{x:number;y:number}) {
+        await page.locator('#map-canvas').click({position:await canvasPoint(page,point)});
+      }
+      await page.getByRole('button',{name:'選択',exact:true}).click();
+      for(const [position,part] of [[portalA,'start'],[portalB,'end'],[{x:10,y:5.125},'whole']] as const) {
+        await clickMap(position);
+        expect((await context()).structuredContent.selection).toMatchObject({id:tunnel.id,kind:'tunnel',name:'山越え',part});
+      }
+      expect((await call('get_place',tunnelQuery)).structuredContent).toMatchObject({id:tunnel.id,start:portalA,end:portalB,controls:[bend],portalSize:'大',subtitle:'旧道'});
+      expect((await call('find_places',{...routeQuery,query:'旧道',kind:'tunnel'})).structuredContent.places).toMatchObject([{id:tunnel.id}]);
+      const emptyArea={x:10,y:7.125,width:.125,height:.125};
+      expect((await call('list_nearby',{...routeQuery,area:emptyArea,kind:'tunnel'})).structuredContent.total).toBe(0);
+      expect((await call('list_nearby',{...routeQuery,area:{...bend,width:.125,height:.125},kind:'tunnel'})).structuredContent.total).toBe(1);
+      expect((await call('inspect_region_layers',{...routeQuery,point:bend})).structuredContent).toMatchObject({terrain:{kind:'mountain',walkable:false},tunnels:[{id:tunnel.id,parts:['path']}]});
+      expect((await call('inspect_region_layers',{...routeQuery,area:emptyArea})).structuredContent.tunnels).toEqual([]);
+      const photo=(await call('render_map',tunnelQuery)).structuredContent;
+      expect((await call('get_map_legend',{renderId:photo.renderId,id:tunnel.id})).structuredContent.entries).toMatchObject([{id:tunnel.id,parts:['path','start','end','name','subtitle']}]);
+      const labelCrop=(await call('render_map',{...routeQuery,area:{x:9,y:5,width:2,height:1}})).structuredContent;
+      expect((await call('get_map_legend',{renderId:labelCrop.renderId,id:tunnel.id})).structuredContent.entries).toMatchObject([{id:tunnel.id,parts:['name','subtitle']}]);
+      const pathCrop=(await call('render_map',{...routeQuery,area:{x:9,y:7,width:1,height:2}})).structuredContent;
+      expect((await call('get_map_legend',{renderId:pathCrop.renderId,id:tunnel.id})).structuredContent.entries).toMatchObject([{id:tunnel.id,parts:['path']}]);
+      // 始点から56画素進んだ点線の描画部。画像は基準セル32画素。
+      expect((await call('get_map_legend',{renderId:pathCrop.renderId,point:{x:13,y:38}})).structuredContent.entries).toContainEqual(expect.objectContaining({id:tunnel.id,parts:['path']}));
+      await page.getByRole('button',{name:'ルート探索',exact:true}).click();
+      await clickMap(a);await clickMap(b);
+      await expect(page.locator('#selection-info')).toContainText('行程 42m');
+      const full=(await call('get_region_route',routeQuery)).structuredContent;
+      expect(full.sections).toMatchObject([{kind:'road'},{kind:'portalAccess',distanceMeters:1},{kind:'tunnel',tunnelId:tunnel.id,direction:'forward',path:[portalA,bend,portalB],distanceMeters:40},{kind:'portalAccess',distanceMeters:1},{kind:'road'}]);
+      expect((await call('get_region_route',{...routeQuery,stops:[a,b]})).structuredContent).toMatchObject({distanceMeters:42,sections:full.sections,walkingReference:full.walkingReference});
+      expect((await call('inspect_region_layers',{...routeQuery,stops:[b,a],limit:1,offset:2})).structuredContent).toMatchObject({distanceMeters:42,nextOffset:3,sections:[{direction:'reverse',path:[portalB,bend,portalA],tunnelId:tunnel.id}]});
+      const partial=(await call('get_region_route',{...routeQuery,stops:[a,bend,mid]})).structuredContent;
+      expect(partial).toMatchObject({distanceMeters:31,sections:[{kind:'road'},{kind:'portalAccess'},{kind:'tunnel',direction:'forward',from:portalA,to:bend},{kind:'tunnel',direction:'reverse',path:[bend,mid],distanceMeters:10}]});
+      expect((await call('get_region_route',{...routeQuery,stops:[bend,mid]})).structuredContent).toMatchObject({status:'ready',distanceMeters:10,totalSections:1});
+      expect((await call('get_region_route',routeQuery)).structuredContent).toEqual(full);
+      await page.getByRole('button',{name:'ルート探索を解除',exact:true}).click();
+      await page.getByRole('button',{name:'ルート探索',exact:true}).click();
+      await clickMap(a);await clickMap(mid);
+      await expect(page.locator('#selection-info')).toContainText('行程 11m');
+      await page.getByRole('button',{name:'経由地を追加',exact:true}).click();await clickMap(bend);
+      await expect(page.locator('#selection-info')).toContainText('行程 31m');
+      expect((await call('get_region_route',routeQuery)).structuredContent).toMatchObject({sections:partial.sections,stops:partial.stops,walkingReference:partial.walkingReference});
+      await page.getByRole('button',{name:'ルート探索を解除',exact:true}).click();
+      await page.getByRole('button',{name:'選択',exact:true}).click();await clickMap(portalA);
+      await page.getByRole('button',{name:'トンネルを削除',exact:true}).click();
+      expect((await call('get_place',tunnelQuery)).isError).toBe(true);
+      expect((await call('get_map_legend',{renderId:photo.renderId,id:tunnel.id})).structuredContent.total).toBe(1);
       await selectFacility(page,facility,doc.division);
       const region = (await context()).structuredContent;
       expect(region).toMatchObject({work:world.work,mode:'region', north:'right', selection:{kind:'facility',id:facility.id,name:facility.name}});

@@ -1,7 +1,8 @@
+import { tunnelGeometry, tunnelPartsIn } from './tunnel-geometry.ts';
 import { PAINTS, type Bounds, type Cell, type CellKey, type MapDocument, type Paint } from '../../models/map.ts';
 import { cell, key, position } from '../../utils/grid.ts';
 import { trackPath, trackInCell } from '../track/geometry.ts';
-import { findRegionWalk, regionRouteLength } from '../map/route-path.ts';
+import { findRegionWalk, regionWalkStop, type RegionWalk } from '../map/route-path.ts';
 import { routeMeters, walkingEstimates } from '../routing/walking.ts';
 import type { RegionArgs, RegionRequest, Stop } from './region.ts';
 
@@ -40,7 +41,9 @@ function candidates(stop:Stop,surface:Surface,roads:Set<CellKey>) {
   if (!('facilityId' in stop)) {
     if (!('x' in stop) || !('y' in stop) || 'entrance' in stop) throw new Error('地点は x と y、または facilityId で指定してください。');
     const at=locate(stop,surface);
-    if (roads.has(at)) options.push({at});
+    const point={x:stop.x*surface.division,y:stop.y*surface.division};
+    const resolved=regionWalkStop(surface.tunnels ?? [],point,at,roads.has(at),.55);
+    if (resolved!==undefined) options.push({at:resolved});
     return options;
   }
   if ('x' in stop || 'y' in stop) throw new Error('施設と座標は個別に指定してください。');
@@ -62,9 +65,19 @@ function candidates(stop:Stop,surface:Surface,roads:Set<CellKey>) {
 /** 地点または矩形における地形と線路を集計する。@param args 照会条件 @param surface 地域 @param paint 塗り @param tracks 線路 @returns 地形種別と線路 */
 function inspectArea(args:RegionArgs,surface:Surface,paint:PaintLayer,tracks:Tracks) {
   const n=surface.division;
+  /** 地表と独立して地下の登録形状を照合する。@param area 分割セル単位の矩形 @returns 重なるトンネルと部位 */
+  function tunnelsIn(area:Bounds) {
+    const results=[];
+    for(const t of surface.tunnels ?? []) {
+      const parts=tunnelPartsIn(tunnelGeometry(t,1),area);
+      if(parts.length) results.push({id:t.id,name:t.name,parts});
+    }
+    return results;
+  }
   if (args.point) {
     const at=locate(args.point,surface);
-    return {point:center(at,n),terrain:terrain(paint[at]),trackIds:tracksIn(tracks,{...cell(at),width:1,height:1})};
+    const rect={...cell(at),width:1,height:1};
+    return {point:center(at,n),terrain:terrain(paint[at]),trackIds:tracksIn(tracks,rect),tunnels:tunnelsIn(rect)};
   }
   const a=args.area!, left=Math.max(0,a.x)*n,top=Math.max(0,a.y)*n;
   const right=Math.min(surface.cols,a.x+a.width)*n,bottom=Math.min(surface.rows,a.y+a.height)*n;
@@ -78,18 +91,39 @@ function inspectArea(args:RegionArgs,surface:Surface,paint:PaintLayer,tracks:Tra
   const terrains=[];
   for (const [kind,subcells] of counts) terrains.push({...terrain(kind),subcells});
   if (unpainted) terrains.push({...terrain(undefined),subcells:unpainted});
+  const rect={x:left,y:top,width:right-left,height:bottom-top};
   return {area:{x:left/n,y:top/n,width:(right-left)/n,height:(bottom-top)/n},terrains,
-    trackIds:tracksIn(tracks,{x:left,y:top,width:right-left,height:bottom-top})};
+    trackIds:tracksIn(tracks,rect),tunnels:tunnelsIn(rect)};
 }
-/** 道路と線路の組合せが変わった箇所で経路を区切る。@param path 実際の経路 @param paint 塗り @param tracks 線路 @param n 分割数 @param args ページ条件 @returns 行程順の区間 */
-function sections(path:CellKey[],paint:PaintLayer,tracks:Tracks,n:number,args:RegionArgs) {
-  const groups:{from:Cell;to:Cell;terrain:ReturnType<typeof terrain>;trackIds:string[];cells:number}[]=[];
-  for (const at of path) {
-    const p=center(at,n),ids=tracksIn(tracks,{...cell(at),width:1,height:1}),previous=groups.at(-1);
-    if (previous && previous.terrain.kind===paint[at] && ids.length===previous.trackIds.length && ids.every(/** 線路を照合する。@param id 線路ID @param i 配列位置 @returns 一致するか */ (id,i)=>id===previous.trackIds[i])) {
-      previous.to=p;previous.cells++;
-    } else groups.push({from:p,to:p,terrain:terrain(paint[at]),trackIds:ids,cells:1});
+/** 歩いた順に道路・坑口への接続・地下区間を並べてからページを切る。@param walk 確定した行程 @param paint 塗り @param tracks 線路 @param surface 地域 @param args ページ条件 @returns 行程順の区間 */
+function sections(walk:RegionWalk,paint:PaintLayer,tracks:Tracks,surface:Surface,args:RegionArgs) {
+  const n=surface.division;
+  type Road={kind:'road';from:Cell;to:Cell;terrain:ReturnType<typeof terrain>;trackIds:string[];cells:number};
+  type Passage={kind:'tunnel'|'portalAccess';tunnelId:string;direction?:'forward'|'reverse';from:Cell;to:Cell;path:Cell[];distanceMeters:number};
+  const groups:(Road|Passage)[]=[];
+  let cursor=0;
+  /** 次の坑口までの地上セルを地形と線路でまとめる。@param end 道路列の終了位置 @returns なし */
+  function appendRoads(end:number):void {
+    while(cursor<end) {
+      const at=walk.roads[cursor++],p=center(at,n);
+      const ids=tracksIn(tracks,{...cell(at),width:1,height:1}),previous=groups.at(-1);
+      if(previous?.kind==='road' && previous.terrain.kind===paint[at] && ids.length===previous.trackIds.length &&
+        ids.every(/** 線路を照合する。@param id 線路ID @param i 配列位置 @returns 一致するか */ (id,i)=>id===previous.trackIds[i])) {
+        previous.to=p;previous.cells++;
+      } else groups.push({kind:'road',from:p,to:p,terrain:terrain(paint[at]),trackIds:ids,cells:1});
+    }
   }
+  for(const edge of walk.edges) {
+    if(!edge.tunnelId) continue;
+    appendRoads(edge.roadOffset!);
+    const from=center(edge.from,n),to=center(edge.to,n);
+    const distanceMeters=Math.hypot(to.x-from.x,to.y-from.y)*surface.cellMeters;
+    const previous=groups.at(-1);
+    if(edge.direction && previous?.kind==='tunnel' && previous.tunnelId===edge.tunnelId && previous.direction===edge.direction) {
+      previous.to=to;previous.path.push(to);previous.distanceMeters+=distanceMeters;
+    } else groups.push({kind:edge.direction?'tunnel':'portalAccess',tunnelId:edge.tunnelId,direction:edge.direction,from,to,path:[from,to],distanceMeters});
+  }
+  appendRoads(walk.roads.length);
   const offset=args.offset ?? 0,end=offset+(args.limit ?? 30);
   return {sections:groups.slice(offset,end),totalSections:groups.length,nextOffset:end<groups.length ? end : null};
 }
@@ -99,8 +133,7 @@ export function queryRegion({name,args,surface,current}:RegionRequest,paint:Pain
   if (name==='inspect_region_layers' && (args.point || args.area)) return inspectArea(args,surface,paint,tracks);
   const source=args.stops ? 'requested' : 'editor';
   let stops=current.stops.map(/** 画面の採用地点を返す。@param at 分割セル @returns 基準セル中心 */ at=>({point:center(at,n)}));
-  let path:CellKey[]|null=current.path;
-  let distance=current.distance;
+  let walk=current.walk;
   if (args.stops) {
     const roads=new Set<CellKey>();
     for (const [at,kind] of Object.entries(paint)) if (kind==='road' || kind==='street') roads.add(at as CellKey);
@@ -108,19 +141,18 @@ export function queryRegion({name,args,surface,current}:RegionRequest,paint:Pain
     stops=[];
     for (const stop of args.stops) {
       const choices=candidates(stop,surface,roads);
-      if (!choices.length) return {source,status:'noRoad',stopIndex:used.length,requestedStop:stop,message:'指定地点または出入り口に接する道路がありません。'};
+      if (!choices.length) return {source,status:'noRoad',stopIndex:used.length,requestedStop:stop,message:'指定地点に道路・トンネルがないか、出入り口に接する道路がありません。'};
       const options=choices.map(/** 選べる入口・道路を返す。@param candidate 道路候補 @returns 地点 */ ({at,...info})=>({...info,point:center(at,n)}));
       if (choices.length>1) return {source,status:'chooseRoad',stopIndex:used.length,options,message:'使用する入口または候補のpointを指定してください。'};
       used.push(choices[0].at);stops.push(options[0]);
     }
-    if (new Set(used).size!==used.length) throw new Error('同じ道路セルを複数の地点に指定できません。');
-    const walk=findRegionWalk(roads,used);
-    path=walk?.roads ?? null; distance=walk?.distance;
-  } else if (!path.length && distance===undefined) {
+    if (new Set(used).size!==used.length) throw new Error('同じ位置を複数の地点に指定できません。');
+    walk=findRegionWalk(roads,used,surface.tunnels);
+  } else if (!walk) {
     return {source,stops,status:current.busy?'searching':current.warning?'warning':current.active?'selecting':'inactive',message:current.warning || undefined};
   }
-  if (!path) return {source,stops,status:'unreachable',message:'地点を結ぶ道路経路がありません。'};
-  const distanceMeters=routeMeters(distance ?? regionRouteLength(path),surface);
+  if (!walk) return {source,stops,status:'unreachable',message:'地点を結ぶ徒歩経路がありません。'};
+  const distanceMeters=routeMeters(walk.distance,surface);
   return {source,status:'ready',stops,distanceMeters,walkingReference:{source:'StoryMapEditor',assumption:'行程をアプリが仮定した一定速度で歩く場合の参考値。待ち時間・滞在時間を含まない。',estimates:walkingEstimates(distanceMeters)},
-    ...sections(path,paint,tracks,n,args),warning:source==='editor' && current.warning ? current.warning : undefined};
+    ...sections(walk,paint,tracks,surface,args),warning:source==='editor' && current.warning ? current.warning : undefined};
 }

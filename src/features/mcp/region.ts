@@ -2,6 +2,7 @@ import type { Bounds, Cell, CellKey, Facility, MapDocument } from '../../models/
 import { waitForQuery } from './worker-query.ts';
 import { key } from '../../utils/grid.ts';
 import { mapBlocks } from '../canvas/map-blocks.ts';
+import type { RegionWalk } from '../map/route-path.ts';
 import type { RegionRoute } from '../map/route.ts';
 import type { TrackSurface } from '../track/model.ts';
 
@@ -9,7 +10,7 @@ export type Stop = Cell | {facilityId:string; entrance?:number};
 export interface RegionArgs {stops?:Stop[]; point?:Cell; area?:Bounds; limit?:number; offset?:number}
 export interface RegionRequest {
   name:string; args:RegionArgs; surface:TrackSurface & {cellMeters:number;facilities:Facility[]};
-  current:{stops:CellKey[];path:CellKey[];distance?:number;busy:boolean;warning:string;active:boolean};
+  current:{stops:CellKey[];walk:RegionWalk|null;busy:boolean;warning:string;active:boolean};
 }
 export type RegionMessage = {request:RegionRequest} | {paint:MapDocument['paint']} | {finish:true};
 
@@ -27,9 +28,9 @@ export async function readRegion(name:string,args:RegionArgs,doc:MapDocument,rou
     const {floorplan,floorplanFurnitureNames,...facility}=item;
     facilities.push(facility);
   }
-  const surface={cols:doc.cols,rows:doc.rows,division:doc.division,cellMeters:doc.cellMeters,trackLines:doc.trackLines,facilities};
-  const current=args.stops || args.point || args.area ? {stops:[],path:[],busy:false,warning:'',active:false} :
-    {stops:route.stops,path:route.walk?.roads ?? [],distance:route.walk?.distance,busy:route.busy,warning:route.warning,active};
+  const surface={cols:doc.cols,rows:doc.rows,division:doc.division,cellMeters:doc.cellMeters,trackLines:doc.trackLines,tunnels:doc.tunnels,facilities};
+  const current=args.stops || args.point || args.area ? {stops:[],walk:null,busy:false,warning:'',active:false} :
+    {stops:route.stops,walk:route.walk,busy:route.busy,warning:route.warning,active};
   const worker=new Worker(new URL('./region.worker.ts',import.meta.url),{type:'module'});
   let next:ReturnType<typeof setTimeout>|undefined;
   try {
@@ -44,7 +45,7 @@ export async function readRegion(name:string,args:RegionArgs,doc:MapDocument,rou
         worker.postMessage({paint:{[at]:doc.paint[at]}});
       } else if (!args.stops && !args.area) {
         const paint:MapDocument['paint']={};
-        for (const at of current.path) paint[at]=doc.paint[at];
+        for (const at of current.walk?.roads ?? []) paint[at]=doc.paint[at];
         worker.postMessage({paint});
       } else {
         const index=mapBlocks(doc);

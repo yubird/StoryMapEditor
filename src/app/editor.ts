@@ -389,10 +389,12 @@ export class Editor {
     const plan = this.floorplan.plan(), facility = this.floorplan.facility();
     const mode = plan ? 'floorplan' : 'region';
     const work = world.mcpWork();
+    const tunnel = !plan && this.tool==='select' ? this.rails.tunnelEditor.selection(this.doc) : undefined;
     const picked = plan ? this.floorplan.selection : this.selection;
     let selection = null;
     if (this.lights.selected) selection = {kind:'light',...describeLight(this.lights.selected,(plan ?? this.doc).division)};
     else if (this.selectedComment) selection = {kind:'comment', id:this.selectedComment};
+    else if (tunnel) selection = {kind:'tunnel',id:tunnel.id,name:tunnel.name,part:this.rails.tunnelEditor.pickedPart};
     else if (picked && 'id' in picked) {
       const item = plan ? this.floorplan.selected() : this.selectedDirection() ?? this.selected();
       const building = picked.kind === 'building' ? facility?.floorplan?.buildings?.find(/** 選択中の建物を探す。@param entry 建物 @returns 一致するか */ entry => entry.id === picked.id) : undefined;

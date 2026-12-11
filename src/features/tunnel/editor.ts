@@ -9,6 +9,7 @@ export class TunnelEditor {
   readonly mountain = new MountainTunnelDraft();
   selected: string | null = null;
   end: 0 | 1 | null = null;
+  pickedPart: 'start'|'end'|'whole' = 'whole';
   private start: Cell | null = null;
   private context = '';
   /** 図面変更時に選択を消す。@param context 図面ID @returns なし */
@@ -26,13 +27,13 @@ export class TunnelEditor {
     const tunnels = surface.tunnels ?? [];
     for (let i = tunnels.length - 1; i >= 0; i--) for (const end of [0,1] as const) {
       if (hitTunnelPortal(tunnelPortal(tunnels[i], end, step), at, tolerance)) {
-        this.selected = tunnels[i].id; this.end = tunnels[i].controls ? null : end; return true;
+        this.pickedPart=end ? 'end' : 'start'; this.selected = tunnels[i].id; this.end = tunnels[i].controls ? null : end; return true;
       }
     }
     this.selected = null; return false;
   }
   /** トンネル全体を選択して両坑口を強調する。@param id トンネルID @returns なし */
-  selectTunnel(id: string): void { this.cancel(); this.selected = id; this.end = null; }
+  selectTunnel(id: string): void { this.cancel(); this.selected = id; this.end = null; this.pickedPart='whole'; }
   /** 二回のクリックで両端を配置する。@param surface 図面 @param at 位置 @returns 確定したトンネル */
   down(surface: TunnelSurface, at: Cell): Tunnel | undefined {
     if (!this.start) { this.start = at; this.selected = null; return; }

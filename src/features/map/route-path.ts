@@ -5,9 +5,17 @@ import {tunnelPath, type EndpointTunnel} from '../tunnel/endpoints.ts';
 import {closestTrackPoint} from '../track/line-geometry.ts';
 
 /** 経路頂点は道路セル中心を整数とする分割座標。トンネルの頂点・投影点は小数も取る。 */
-export interface WalkEdge { from:CellKey; to:CellKey; tunnelId?:string }
+export interface WalkEdge {
+  from:CellKey;
+  to:CellKey;
+  tunnelId?:string;
+  /** 地下区間の通過方向。道路中心と坑口を結ぶ区間では省略する。 */
+  direction?:'forward'|'reverse';
+  /** 坑口または地下区間へ入る前に表示する道路セル数。 */
+  roadOffset?:number;
+}
 export interface RegionWalk { edges:WalkEdge[]; roads:CellKey[]; distance:number }
-type Links=Map<CellKey,{to:CellKey;tunnelId:string}[]>;
+type Links=Map<CellKey,{to:CellKey;tunnelId:string;direction?:WalkEdge['direction']}[]>;
 type Frontier={at:CellKey;cost:number;estimate:number};
 const cardinal=[[1,0],[-1,0],[0,1],[0,-1]] as const;
 
@@ -57,14 +65,21 @@ export function tunnelRouteStop(tunnels:readonly EndpointTunnel[],point:Cell,tol
   return best && key(best.x-.5,best.y-.5);
 }
 
+/** 指定点に近い坑口・地下経路か道路中心を選ぶ。@param tunnels トンネル @param point 分割座標 @param at 地表セル @param road 道路か @param tolerance 投影余白 @returns 採用頂点 */
+export function regionWalkStop(tunnels:readonly EndpointTunnel[],point:Cell,at:CellKey,road:boolean,tolerance:number):CellKey|undefined {
+  const center=cell(at);
+  const radius=road ? Math.min(tolerance,Math.hypot(point.x-center.x-.5,point.y-center.y-.5)) : tolerance;
+  return tunnelRouteStop(tunnels,point,radius) ?? (road ? at : undefined);
+}
+
 /** 坑口と道の接続、制御点、内部経由点を双方向の区間にする。@param roads 道路 @param stops 指定順の地点 @param tunnels 確定済みトンネル @returns 頂点別の隣接区間 */
 function tunnelLinks(roads:Set<CellKey>,stops:CellKey[],tunnels:readonly EndpointTunnel[]):Links {
   const links:Links=new Map();
-  /** 2頂点を両方向でつなぐ。@param a 始点 @param b 終点 @param tunnelId トンネルID @returns なし */
-  function join(a:CellKey,b:CellKey,tunnelId:string):void {
+  /** 2頂点を両方向でつなぐ。@param a 始点 @param b 終点 @param tunnelId トンネルID @param internal 内部の始点から終点に向かう区間か @returns なし */
+  function join(a:CellKey,b:CellKey,tunnelId:string,internal=false):void {
     if(a===b) return;
     for(const [from,to] of [[a,b],[b,a]]) {
-      const edges=links.get(from)??[];edges.push({to,tunnelId});links.set(from,edges);
+      const edges=links.get(from)??[];edges.push({to,tunnelId,direction:internal ? (from===a?'forward':'reverse') : undefined});links.set(from,edges);
     }
   }
   for(const tunnel of tunnels) {
@@ -85,7 +100,7 @@ function tunnelLinks(roads:Set<CellKey>,stops:CellKey[],tunnels:readonly Endpoin
         if(projected && Math.hypot(projected.x-p.x,projected.y-p.y)<1e-8) nodes.push({at,offset:Math.hypot(p.x-start.x,p.y-start.y)});
       }
       nodes.sort(/** 始点からの距離で順序を決める。@param a 頂点 @param b 頂点 @returns 距離差 */ (a,b)=>a.offset-b.offset);
-      for(let j=1;j<nodes.length;j++) join(nodes[j-1].at,nodes[j].at,tunnel.id);
+      for(let j=1;j<nodes.length;j++) join(nodes[j-1].at,nodes[j].at,tunnel.id,true);
     }
   }
   return links;
@@ -148,16 +163,16 @@ export function findRegionWalk(roads:Set<CellKey>,stops:CellKey[],tunnels:readon
       if(current.at===end) break;
       if(current.cost!==costs.get(current.at)) continue;
       const p=position(current.at),group=groups.get(current.at);
-      /** 改善できる実距離の区間だけを候補にする。@param to 接続先 @param tunnelId 地下・坑口区間のID @returns なし */
-      function relax(to:CellKey,tunnelId?:string):void {
+      /** 改善できる実距離の区間だけを候補にする。@param to 接続先 @param tunnelId 地下・坑口区間のID @param direction 地下区間の向き @returns なし */
+      function relax(to:CellKey,tunnelId?:string,direction?:WalkEdge['direction']):void {
         const q=position(to),cost=current.cost+Math.hypot(q.x-p.x,q.y-p.y);
         if(cost>=(costs.get(to)??Infinity)) return;
         const estimate=cost+Math.hypot(q.x-goal.x,q.y-goal.y);
         if(estimate>(costs.get(end)??Infinity) || (!tunnelId && !visible(p,q))) return;
-        costs.set(to,cost);previous.set(to,{from:current.at,to,tunnelId});push(heap,{at:to,cost,estimate});
+        costs.set(to,cost);previous.set(to,{from:current.at,to,tunnelId,direction});push(heap,{at:to,cost,estimate});
       }
       if(group && group===groups.get(end) && visible(p,goal)) {relax(end);continue;}
-      for(const edge of links.get(current.at)??[]) relax(edge.to,edge.tunnelId);
+      for(const edge of links.get(current.at)??[]) relax(edge.to,edge.tunnelId,edge.direction);
       if(group) visibleRoadCandidates(p,roads,bounds,/** 同じ道路連結成分の候補を比較する。@param to 候補 @returns なし */ to=>{
         if(groups.get(to)===group) relax(to);
       });
@@ -172,7 +187,9 @@ export function findRegionWalk(roads:Set<CellKey>,stops:CellKey[],tunnels:readon
   for(const edge of edges) {
     const a=position(edge.from),b=position(edge.to);distance+=Math.hypot(b.x-a.x,b.y-a.y);
     if(edge.tunnelId) {
-      for(const at of [edge.from,edge.to]) if(roads.has(at)&&painted.at(-1)!==at) painted.push(at);
+      if(roads.has(edge.from) && painted.at(-1)!==edge.from) painted.push(edge.from);
+      edge.roadOffset=painted.length;
+      if(roads.has(edge.to) && painted.at(-1)!==edge.to) painted.push(edge.to);
       continue;
     }
     let previous=edge.from;

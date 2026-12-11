@@ -1,5 +1,5 @@
 import { cell } from '../../utils/grid.ts';
-import { tunnelRouteStop, type RegionWalk } from '../map/route-path.ts';
+import { regionWalkStop, type RegionWalk } from '../map/route-path.ts';
 import { routeMeters, walkingEstimates } from './walking.ts';
 import type { Cell, CellKey, MapDrawing } from '../../models/map.ts';
 /** モード別の探索を支える一時表示・経由地・時間表示の共通基盤。 */
@@ -23,9 +23,9 @@ export abstract class RouteSession {
     if (this.stops.length >= 2 && this.retryIndex === null && !this.addingWaypoint) return;
     const road = doc.paint[at] === 'road' || doc.paint[at] === 'street';
     const center = cell(at), point = pointer ?? {x:center.x+.5,y:center.y+.5};
-    const snapped = tunnelRouteStop(doc.tunnels ?? [],point,road ? Math.min(tolerance,Math.hypot(point.x-center.x-.5,point.y-center.y-.5)) : tolerance);
-    if (snapped !== undefined) at=snapped;
-    if (snapped === undefined && doc.paint[at] !== 'road' && doc.paint[at] !== 'street') { this.walk = null; this.warning = '選択位置に道路またはトンネルがありません。'; changed(); return; }
+    const stop = regionWalkStop(doc.tunnels ?? [],point,at,road,tolerance);
+    if (stop === undefined) { this.walk = null; this.warning = '選択位置に道路またはトンネルがありません。'; changed(); return; }
+    at=stop;
     if (!this.stops.length) { this.stops = [at]; this.warning = ''; changed(); return; }
     if (this.stops.includes(at)) { this.warning = '別の位置を選んでください。'; changed(); return; }
     let editedIndex: number;

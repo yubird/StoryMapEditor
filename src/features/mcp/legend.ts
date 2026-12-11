@@ -1,3 +1,4 @@
+import { visibleTunnelParts } from './tunnel-legend.ts';
 import { pointVerticalContext } from './vertical-context.ts';
 import { PAINTS, STATION_COLOR, TRACK_COLOR, type Bounds, type Cell, type CellKey, type GridPoint } from '../../models/map.ts';
 import { bounds, cell, key, position } from '../../utils/grid.ts';
@@ -79,6 +80,14 @@ export function mapLegend({frame,data,includeLights}:RenderJob,args:LegendArgs) 
     for (let i=1;i<path.length;i++) {
       const a=path[i-1],b=path[i];
       if (line({x:a.x/n,y:a.y/n},{x:b.x/n,y:b.y/n})) {add({kind:'track',id:track.id,name:'線路',color:TRACK_COLOR});break;}
+    }
+  }
+  if(data.mode==='region' && drawing.tunnels?.length) {
+    const mask=drawingContext(new OffscreenCanvas(128,128));
+    for(const tunnel of drawing.tunnels) {
+      if(args.id!==undefined && tunnel.id!==args.id) continue;
+      const parts=visibleTunnelParts(mask,tunnel,n,frame,pixels);
+      if(parts.length) add({kind:'tunnel',id:tunnel.id,name:tunnel.name,subtitle:tunnel.subtitle,portalSize:tunnel.portalSize ?? '中',parts});
     }
   }
   if (data.mode==='world') {
