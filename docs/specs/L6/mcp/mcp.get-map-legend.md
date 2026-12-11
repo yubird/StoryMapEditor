@@ -25,6 +25,8 @@ point・area・id は最大一つ。すべて省略すると画像全体。point
 | `pointContext` / `fixtureReferenceNote` | object / string | 間取りの一点照会では inSite・building・room・floorMaterial と各階の verticalContext。建具に該当する場合は参考値の読み方も返す。建具の各段と上下階の項目は [get_place](mcp.get-place.md) を参照する。 |
 | `total` / `nextOffset` | integer / integer または null | 凡例の総件数と次ページ。 |
 
+地域トンネルの `entries[].parts` は描画時に該当した `start`・`end`・`path`・`name`・`subtitle` を返す。点線だけ、名称だけが切り出しに入った場合も照会できる。[描画範囲と部位の照合](../../../../src/features/mcp/tunnel-legend.ts)
+
 ## 呼び出しと応答例
 
 テスト作品での `arguments` と、対応する `result.structuredContent`。

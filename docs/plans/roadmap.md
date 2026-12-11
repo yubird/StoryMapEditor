@@ -2,7 +2,7 @@
 
 ## 進行中の計画
 
-- [Phase.33 山・丘の地上道とトンネルの内部経路](phase-33.md)（ユーザーによるPhase完了判断待ち）。ワールド・地域に山ブラシを追加し、地域の坑口と内部経路の編集、徒歩ルート探索、セーブ移行を扱う。[Issue #2](https://github.com/yubird/StoryMapEditor/issues/2)・[現行のトンネル仕様](../specs/L5/editor.tunnel.md)・[徒歩ルート探索](../specs/L5/editor.route-search.md)
+現在、進行中の計画はない。
 
 ## 完了した計画への案内
 
@@ -34,6 +34,7 @@
 | Phase.30：光源ツールとMCPでの間取り照会 | [計画と完了記録](../history/phase-30.md#完了記録) | [光源](../specs/L5/editor.placed-objects.md#光源)・[保存形式](../specs/L1/io.package-file.md)・[MCPツール一覧](../specs/L6/mcp/README.md) |
 | Phase.31：パレット単独入出力の廃止、拡張パネルの一覧改善、MCP外部連携仕様の整理 | [計画と完了記録](../history/phase-31.md#完了記録) | [作品のパレット](../specs/L1/io.palette-file.md)・[拡張パネル](../specs/L4/ui.application-menu.md#拡張パネル)・[MCPツール一覧](../specs/L6/mcp/README.md) |
 | Phase.32：公開前の履歴点検、建物・建具の天井高、プリセット・取消操作の統一、実装とテストの整理 | [完了記録](../history/phase-32.md#完了記録) | [保存形式](../specs/L1/io.package-file.md)・[建物の登録](../specs/L5/editor.structure-selection.md)・[戸と窓](../specs/L5/editor.fixtures.md)・[テスト運用](../test-and-specification.md) |
+| Phase.33：山・地域トンネルと徒歩ルート探索 | [完了記録](../history/phase-33.md#完了記録)・[Issue #2](https://github.com/yubird/StoryMapEditor/issues/2) | [地域トンネル](../specs/L5/editor.tunnel.md)・[徒歩ルート探索](../specs/L5/editor.route-search.md) |
 
 ## 未定計画（GitHub Issues）
 

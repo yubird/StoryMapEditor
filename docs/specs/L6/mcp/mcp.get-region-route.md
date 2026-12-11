@@ -21,8 +21,10 @@
 | --- | --- | --- |
 | `source` / `status` | string | source は editor または requested。経路確定は ready、操作中は inactive・selecting・searching・warning。指定経路では noRoad・chooseRoad・unreachable も返す。 |
 | `stops` / `stopIndex` / `requestedStop` / `options` | object[] / integer / object / object[] | 採用地点。道路なしの場合は0始まりの対象番号と要求地点、候補が複数なら対象番号と選択肢を返す。message は状態理由。 |
-| `distanceMeters` / `walkingReference` | number / object | ready 時の道路上の行程（m）、計算元 source、仮定 assumption、速度別の estimates（name・speedKmh・minutes）。時間は待機や滞在を含まない参考値。 |
-| `sections` / `totalSections` / `nextOffset` | object[] / integer / integer または null | 地形・線路の組合せが連続する区間。各区間は from・to・terrain・trackIds・cells。画面の警告があるときは warning も返す。 |
+| `distanceMeters` / `walkingReference` | number / object | ready 時の道路・坑口への接続・地下区間を合わせた行程（m）、計算元 source、仮定 assumption、速度別の estimates（name・speedKmh・minutes）。時間は待機や滞在を含まない参考値。 |
+| `sections` / `totalSections` / `nextOffset` | object[] / integer / integer または null | 通過順の区間、全区間数、次ページの開始位置。画面の警告があるときは warning も返す。 |
+
+道路区間の `kind` は `road`。同じ地形・線路の組み合わせが続くセルをまとめ、`from`・`to`・`terrain`・`trackIds`・`cells` を返す。道路と坑口の接続は `portalAccess`、地下区間は `tunnel` とし、いずれも `tunnelId`・`from`・`to`・`path`・`distanceMeters` を持つ。地下区間は進行方向（`forward`・`reverse`）が変わると区切る。地下の途中を経由・到着地点に指定した場合は、実際に通った部分を返す。座標入力は地下経路から0.55分割セル以内を候補とし、道路上では道路中心との距離も比較する。[徒歩ルートの計測](../../L5/editor.route-search.md)
 
 ## 呼び出しと応答例
 
@@ -66,6 +68,7 @@
   },
   "sections": [
     {
+      "kind": "road",
       "from": {"x": 0.125, "y": 4.125},
       "to": {"x": 3.625, "y": 4.125},
       "terrain": {"kind": "road", "name": "街道", "color": "#595959", "walkable": true},
@@ -73,6 +76,7 @@
       "cells": 15
     },
     {
+      "kind": "road",
       "from": {"x": 3.875, "y": 4.125},
       "to": {"x": 4.375, "y": 4.125},
       "terrain": {"kind": "street", "name": "その他の道", "color": "#a5a5a5", "walkable": true},
@@ -80,6 +84,7 @@
       "cells": 3
     },
     {
+      "kind": "road",
       "from": {"x": 4.625, "y": 4.125},
       "to": {"x": 4.625, "y": 4.125},
       "terrain": {"kind": "street", "name": "その他の道", "color": "#a5a5a5", "walkable": true},
@@ -87,6 +92,7 @@
       "cells": 1
     },
     {
+      "kind": "road",
       "from": {"x": 4.875, "y": 4.125},
       "to": {"x": 7.625, "y": 4.125},
       "terrain": {"kind": "street", "name": "その他の道", "color": "#a5a5a5", "walkable": true},

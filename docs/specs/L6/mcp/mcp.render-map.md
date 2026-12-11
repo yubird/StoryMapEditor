@@ -32,6 +32,8 @@ diagram＋kind=whole、diagram＋area、viewport 単独（pixelsPerCell 必須�
 | `id` / `commentId` / `zoomPercent` / `targetClipped` | string / string / number / boolean | 中心指定時に対応するID、画素密度の倍率、登録範囲の見切れ。全体・矩形・viewport 指定では中心指定の項目を省略する。 |
 | `content[1]` | object | type は image、mimeType は image/png、data はPNGのBase64文字列。メタデータは structuredContent と content[0].text に入る。 |
 
+地域トンネルのIDを中心に指定できる。確定した両坑口・点線・名称を描画し、その時点で画像に含まれる部位を [get_map_legend](mcp.get-map-legend.md) で照会できる。
+
 ## 呼び出しと応答例
 
 テスト作品での `arguments` と、対応する `result.structuredContent`。

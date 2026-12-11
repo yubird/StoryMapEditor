@@ -25,6 +25,8 @@
 | `area` / `terrains` / `trackIds` | object / object[] / string[] | 矩形照会は地域と重なる範囲、地形別の分割セル数 subcells と線路ID。重なりがない矩形はツールエラー。 |
 | `source` / `status` / `sections` | 文字列 / 文字列 / object[] | 経路指定または地点・矩形の省略時は get_region_route と同じ状態・採用地点・参考時間・区間ページを返す。 |
 
+地点・矩形照会の `tunnels` は対象IDと、範囲に接する部位 `parts`（`start`・`end`・`path`）を返す。地表の `terrain.walkable` は別に返すため、山の地下に経路があっても地表の値はfalse。行程を指定した場合の区間は [get_region_route](mcp.get-region-route.md) と共通。
+
 ## 呼び出しと応答例
 
 テスト作品での `arguments` と、対応する `result.structuredContent`。
