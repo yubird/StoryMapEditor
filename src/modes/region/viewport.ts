@@ -56,7 +56,7 @@ export function renderRegion(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasEl
   renderSiteWarnings(warnings, s.doc, s.scale, ox, oy, s.width, s.height);
   drawDocument(ctx, s.doc, s.scale, ox, oy, true, s.tunnelHiddenId, s.hiddenShapeId, s.selectedTunnelId);
   renderPlanValidation(ctx, warnings, s.doc, s.planValidation, s.scale, ox, oy, s.width, s.height);
-  if (s.tool === 'route') drawRoute(ctx, s.route.path, s.route.stops, step, ox, oy);
+  if (s.tool === 'route') drawRoute(ctx, s.route.walk?.roads ?? [], s.route.stops, step, ox, oy, s.route.walk?.edges ?? [], s.doc.tunnels ?? []);
   if (s.selection?.kind === 'terrain') {
     ctx.fillStyle = '#538f6638';
     for (const value of s.selection.cells) { const p = cell(value); ctx.fillRect(ox + p.x * step, oy + p.y * step, step, step); }

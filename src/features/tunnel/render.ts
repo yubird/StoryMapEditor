@@ -18,7 +18,7 @@ export function drawTunnels(ctx: CanvasRenderingContext2D, surface: TunnelSurfac
     if (tunnel.controls) {
       traceTunnelPath(ctx, tunnelPath(tunnel)); ctx.setLineDash([3/step,5/step]);
       ctx.strokeStyle = selected ? selectedTunnelColor : 'rgba(40,93,87,.45)';
-      ctx.lineWidth = (selected ? 2.5 : 1.5) / step; ctx.stroke(); ctx.setLineDash([]);
+      ctx.lineWidth = (selected ? 2.5 : 2) / step; ctx.stroke(); ctx.setLineDash([]);
     }
     for (const end of [0, 1] as const) { const portal = tunnelPortal(tunnel, end, step);
       ctx.beginPath(); ctx.moveTo(portal.start.x, portal.start.y); ctx.quadraticCurveTo(portal.control.x, portal.control.y, portal.end.x, portal.end.y);

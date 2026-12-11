@@ -119,7 +119,7 @@ export class RegionPointerEditing {
     if (event.button !== 0) return; element('#context').hidden = true; this.host.canvas.focus();
     const p = this.host.at(event), rect = this.host.canvas.getBoundingClientRect(), localX = event.clientX - rect.left, localY = event.clientY - rect.top;
     this.hideDirectionTooltip();
-    if (this.host.tool === 'route') { if (localX >= CANVAS_METRICS.rulerPx && localY >= CANVAS_METRICS.rulerPx && this.host.inside(p)) this.host.route.click(this.host.doc, key(p.x,p.y), this.host.update); return; }
+    if (this.host.tool === 'route') { if (localX >= CANVAS_METRICS.rulerPx && localY >= CANVAS_METRICS.rulerPx && this.host.inside(p)) this.host.route.click(this.host.doc, key(p.x,p.y), this.host.update, this.host.pointerPosition(event), Math.min(.8, 6*this.host.doc.division/this.host.scale())); return; }
     if (this.host.tool === 'select' && event.shiftKey && !event.metaKey && !event.ctrlKey && localX >= CANVAS_METRICS.rulerPx && localY >= CANVAS_METRICS.rulerPx && this.host.inside(p)) {
       const facility = this.host.region.facilityAt(p), hit = this.host.region.labelAt(this.host.pointerPosition(event)) ?? (facility ? { kind: 'facility' as const, id: facility.id } : this.host.region.nameRangeAt(p));
       if (hit && 'id' in hit) { const ids = new Set(this.host.selection?.kind === 'multiple' ? this.host.selection.ids : this.host.selection && 'id' in this.host.selection && this.host.selection.kind !== 'direction' ? [this.host.selection.id] : []); if (ids.has(hit.id)) ids.delete(hit.id); else ids.add(hit.id); this.host.selectMultiple([...ids]); this.host.update(); return; }

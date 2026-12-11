@@ -9,7 +9,7 @@ export type Stop = Cell | {facilityId:string; entrance?:number};
 export interface RegionArgs {stops?:Stop[]; point?:Cell; area?:Bounds; limit?:number; offset?:number}
 export interface RegionRequest {
   name:string; args:RegionArgs; surface:TrackSurface & {cellMeters:number;facilities:Facility[]};
-  current:{stops:CellKey[];path:CellKey[];busy:boolean;warning:string;active:boolean};
+  current:{stops:CellKey[];path:CellKey[];distance?:number;busy:boolean;warning:string;active:boolean};
 }
 export type RegionMessage = {request:RegionRequest} | {paint:MapDocument['paint']} | {finish:true};
 
@@ -29,7 +29,7 @@ export async function readRegion(name:string,args:RegionArgs,doc:MapDocument,rou
   }
   const surface={cols:doc.cols,rows:doc.rows,division:doc.division,cellMeters:doc.cellMeters,trackLines:doc.trackLines,facilities};
   const current=args.stops || args.point || args.area ? {stops:[],path:[],busy:false,warning:'',active:false} :
-    {stops:route.stops,path:route.path,busy:route.busy,warning:route.warning,active};
+    {stops:route.stops,path:route.walk?.roads ?? [],distance:route.walk?.distance,busy:route.busy,warning:route.warning,active};
   const worker=new Worker(new URL('./region.worker.ts',import.meta.url),{type:'module'});
   let next:ReturnType<typeof setTimeout>|undefined;
   try {

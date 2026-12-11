@@ -1,9 +1,10 @@
+import { facilityCells } from '../placed-assets/facility-cells.ts';
 import type { Cell, MapDocument } from '../../models/map.ts';
 import { key } from '../../utils/grid.ts';
 import { activeTrackConnection, trackCenter, trackInCell } from '../track/geometry.ts';
 import { closestTrackPoint } from '../track/line-geometry.ts';
 import { tunnelPath } from './endpoints.ts';
-import { segmentInMountain, tunnelPathsMeet, tunnelPathTouchesItself } from './path-geometry.ts';
+import { touchingCells, segmentInMountain, tunnelPathsMeet, tunnelPathTouchesItself } from './path-geometry.ts';
 import { hitTunnelPortal, portalAt, type TunnelPortal } from './portal.ts';
 
 const sides = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
@@ -77,6 +78,23 @@ export function traceTunnelPath(ctx: CanvasRenderingContext2D, points: readonly 
   }
   const last = points[points.length-1];
   ctx.lineTo(last.x,last.y);
+}
+
+/** 確定または追従後の坑口・山内経路・施設・他経路を検証する。@param doc 編集後の地域 @param points 両端を含む経路 @param editingId 編集元のID @returns 拒否理由 */
+export function mountainPathIssue(doc:MapDocument, points:readonly Cell[], editingId?:string):string|undefined {
+  for (const p of [points[0],points[points.length-1]]) {
+    const candidate=mountainPortalCandidate(doc,p);
+    if (!candidate || distance(candidate,p)>1e-8) return '坑口を置ける位置に移動してください。';
+  }
+  const protectedCells=new Set(points.flatMap(touchingCells));
+  for (const facility of doc.facilities) for (const at of facilityCells(facility,doc.division)) {
+    if (protectedCells.has(at)) return '施設がトンネルの坑口または制御点をふさぎます。';
+  }
+  if (tunnelPathTouchesItself(points)) return 'トンネルの経路が自身と交差または接触しています。';
+  for (let i=1;i<points.length;i++) if (!segmentInMountain(points[i-1],points[i],doc.paint)) return 'トンネルの経路が山の外を通っています。';
+  for (const tunnel of doc.tunnels ?? []) {
+    if (tunnel.id !== editingId && tunnelPathsMeet(points,tunnelPath(tunnel))) return '別のトンネルと交差または接触しています。';
+  }
 }
 
 /** 山のトンネルの両端と折れ線の編集状態。座標は分割セル単位。 */
@@ -198,15 +216,7 @@ export class MountainTunnelDraft {
   issue(doc: MapDocument): string | undefined {
     const points = this.points;
     if (points.length<2 || this.dragIndex!==undefined) return '両坑口の位置を指定してください。';
-    for (const p of [points[0],points[points.length-1]]) {
-      const candidate=mountainPortalCandidate(doc,p);
-      if (!candidate || distance(candidate,p)>1e-8) return '坑口を置ける位置に移動してください。';
-    }
-    if (tunnelPathTouchesItself(points)) return 'トンネルの経路が自身と交差または接触しています。';
-    for (let i=1;i<points.length;i++) if (!segmentInMountain(points[i-1],points[i],doc.paint)) return 'トンネルの経路が山の外を通っています。';
-    for (const tunnel of doc.tunnels ?? []) {
-      if (tunnel.id !== this.editingId && tunnelPathsMeet(points,tunnelPath(tunnel))) return '別のトンネルと交差または接触しています。';
-    }
+    return mountainPathIssue(doc,points,this.editingId);
   }
 
   /** 下書きの点線、坑口と制御点を描く。@param ctx 描画先 @param step 分割セル画素 @param ox 横原点 @param oy 縦原点 @returns なし */

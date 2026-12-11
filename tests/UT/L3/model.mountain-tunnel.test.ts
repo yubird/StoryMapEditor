@@ -120,3 +120,46 @@ test('確定時は山の全区間と他トンネルとの端点接触・交差�
   assert.match(draft.issue(doc) ?? '',/別のトンネル/);
   draft.editingId=existing.id; assert.equal(draft.issue(doc),undefined);
 });
+
+test('山の外縁を削ると坑口が追従し、分断・水域化・施設による閉塞では既設経路を保つ', /** 編集後の一括判定と制御点の保持を検証する。@param なし @returns なし */ async ()=>{
+  const {reconcileMountainTunnels}=await import('../../../src/features/tunnel/terrain-edit.ts');
+  const {initialFacility}=await import('../../../src/features/map/document.ts');
+  const {setTunnelPath}=await import('../../../src/features/tunnel/endpoints.ts');
+  const before=createDocument();
+  for(let x=10;x<30;x++) for(let y=10;y<25;y++) before.paint[`${x},${y}`]='mountain';
+  const path=[{x:10,y:15.5},{x:20.5,y:15.5},{x:30,y:15.5}];
+  const tunnel=createEndpointTunnel(path[0],path[2],12);
+  setTunnelPath(tunnel,path); tunnel.portalSize='大';before.tunnels=[tunnel];
+  const trimmed=structuredClone(before);
+  for(let y=10;y<25;y++) {delete trimmed.paint[`10,${y}`];delete trimmed.paint[`29,${y}`];}
+  assert.equal(reconcileMountainTunnels(before,trimmed),undefined);
+  assert.deepEqual([trimmed.tunnels![0].start.x,trimmed.tunnels![0].end.x],[11,29]);
+  assert.deepEqual(trimmed.tunnels![0].controls,tunnel.controls);
+  assert.equal(trimmed.tunnels![0].portalSize,'大');
+  for(const at of ['9,15','10,15','20,15','22,15'] as const) {
+    const invalid=structuredClone(before);invalid.paint[at]=at==='22,15'?'road':'water';
+    assert.ok(reconcileMountainTunnels(before,invalid));
+    assert.deepEqual(invalid.tunnels,before.tunnels);
+  }
+  for(const at of ['9,15','10,15','20,15'] as const) {
+    const blocked=structuredClone(before);
+    blocked.facilities.push(initialFacility(4,0,0,'facility','map',[at]));
+    assert.match(reconcileMountainTunnels(before,blocked)??'',/施設/);
+    assert.deepEqual(blocked.tunnels,before.tunnels);
+  }
+});
+
+test('坑口の最寄りの追従先が別のトンネルに触れるときは次の境界候補を使う', /** 山を削る一操作で他の折れ線に交差しないことを検証する。@param なし @returns なし */ async ()=>{
+  const {reconcileMountainTunnels}=await import('../../../src/features/tunnel/terrain-edit.ts');
+  const {setTunnelPath}=await import('../../../src/features/tunnel/endpoints.ts');
+  const before=createDocument();
+  for(let x=10;x<30;x++) for(let y=10;y<25;y++) before.paint[`${x},${y}`]='mountain';
+  const paths=[[{x:10,y:14.5},{x:30,y:16.5}],[{x:14.5,y:10},{x:14.2,y:14.8},{x:19.5,y:10}]];
+  before.tunnels=paths.map(/** 検証用の経路を確定する。@param path 頂点列 @returns トンネル */ path=>{
+    const tunnel=createEndpointTunnel(path[0],path.at(-1)!,12);setTunnelPath(tunnel,path);return tunnel;
+  });
+  const edited=structuredClone(before);
+  for(let x=10;x<14;x++) for(let y=10;y<25;y++) delete edited.paint[`${x},${y}`];
+  assert.equal(reconcileMountainTunnels(before,edited),undefined);
+  assert.deepEqual([edited.tunnels![0].start.x,edited.tunnels![0].start.y],[14,15.5]);
+});

@@ -254,7 +254,8 @@ async function inspectEditor(): Promise<void> {
       for (const estimate of displayed.walkingReference.estimates) await expect(page.locator('#selection-info')).toContainText(
         `${estimate.name}：約${estimate.minutes}分（${estimate.speedKmh}km/h）`);
       const detour=(await call('get_region_route',{...routeQuery,stops:[start,via,end]})).structuredContent;
-      expect(detour).toMatchObject({source:'requested',status:'ready',distanceMeters:76,stops:[{point:start},{point:via},{point:end}]});
+      expect(detour).toMatchObject({source:'requested',status:'ready',stops:[{point:start},{point:via},{point:end}]});
+      expect(detour.distanceMeters).toBeCloseTo(60+8*Math.SQRT2,9);
       expect((await call('inspect_region_layers',routeQuery)).structuredContent.sections).toEqual([
         expect.objectContaining({terrain:expect.objectContaining({name:'街道'}),trackIds:[]}),
         expect.objectContaining({terrain:expect.objectContaining({name:'その他の道'}),trackIds:[]}),

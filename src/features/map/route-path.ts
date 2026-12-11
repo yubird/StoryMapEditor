@@ -1,24 +1,218 @@
-import type { CellKey } from '../../models/map.ts';
-/** 道路上の指定点を順番に結ぶ最短経路を求める。角を抜けない上下左右の接続を用いる。@param roads 通行可能セル @param stops 出発・経由・到着点 @returns 経路、到達不可ならnull */
-export function findRegionRoute(roads: Set<CellKey>, stops: CellKey[]): CellKey[] | null {
-  const route: CellKey[] = [];
-  for (let i = 1; i < stops.length; i++) {
-    const start = stops[i - 1], end = stops[i]; if (!roads.has(start) || !roads.has(end)) return null;
-    const queue: CellKey[] = [start], previous = new Map<CellKey, CellKey | null>([[start, null]]);
-    for (let head = 0; head < queue.length && !previous.has(end); head++) {
-      const current = queue[head], [x, y] = current.split(',').map(Number);
-      for (const [dx, dy] of [[1,0],[0,1],[-1,0],[0,-1]]) {
-        const next: CellKey = `${x + dx},${y + dy}`; if (!roads.has(next) || previous.has(next)) continue;
-        previous.set(next, current); queue.push(next);
+import { visibleRoadCandidates } from './road-visibility.ts';
+import type {Cell, CellKey} from '../../models/map.ts';
+import {cell, key} from '../../utils/grid.ts';
+import {tunnelPath, type EndpointTunnel} from '../tunnel/endpoints.ts';
+import {closestTrackPoint} from '../track/line-geometry.ts';
+
+/** 経路頂点は道路セル中心を整数とする分割座標。トンネルの頂点・投影点は小数も取る。 */
+export interface WalkEdge { from:CellKey; to:CellKey; tunnelId?:string }
+export interface RegionWalk { edges:WalkEdge[]; roads:CellKey[]; distance:number }
+type Links=Map<CellKey,{to:CellKey;tunnelId:string}[]>;
+type Frontier={at:CellKey;cost:number;estimate:number};
+const cardinal=[[1,0],[-1,0],[0,1],[0,-1]] as const;
+
+/** 隣接する道路を辺だけで連結成分に分ける。@param roads 道路 @returns セル別の同一成分への参照 */
+function components(roads:Set<CellKey>):Map<CellKey,CellKey[]> {
+  const groups=new Map<CellKey,CellKey[]>();
+  for(const first of roads) {
+    if(groups.has(first)) continue;
+    const group=[first]; groups.set(first,group);
+    for(let i=0;i<group.length;i++) {
+      const p=cell(group[i]);
+      for(const [dx,dy] of cardinal) {
+        const next=key(p.x+dx,p.y+dy);
+        if(roads.has(next)&&!groups.has(next)) {groups.set(next,group);group.push(next);}
       }
     }
-    if (!previous.has(end)) return null;
-    const segment: CellKey[] = []; let at: CellKey | null = end;
-    while (at !== null) { segment.push(at); at = previous.get(at)!; }
-    segment.reverse(); for (let j = i === 1 ? 0 : 1; j < segment.length; j++) route.push(segment[j]);
   }
-  return route;
+  return groups;
 }
 
-/** 地域の道路経路を分割セル中心間の距離にする。@param path 探索経路 @returns 分割セル単位の行程 */
-export function regionRouteLength(path:readonly CellKey[]):number {return Math.max(0,path.length-1);}
+/** 中心間の直線が内部を通るセルを順に走査する。格子点の同時通過では対角へ進む。@param a 始点 @param b 終点 @param visit セルを訪れ続行可否を返す処理 @returns 終点まで通れたか */
+function visitLine(a:Cell,b:Cell,visit:(x:number,y:number)=>boolean):boolean {
+  let x=a.x,y=a.y, crossedX=1,crossedY=1;
+  const dx=Math.abs(b.x-x),dy=Math.abs(b.y-y),sx=Math.sign(b.x-x),sy=Math.sign(b.y-y);
+  while(visit(x,y)) {
+    if(x===b.x && y===b.y) return true;
+    const tx=crossedX*dy,ty=crossedY*dx;
+    if(tx<=ty) {x+=sx;crossedX+=2;}
+    if(ty<=tx) {y+=sy;crossedY+=2;}
+  }
+  return false;
+}
+
+/** クリック位置を坑口または内部の折れ線へ投影する。@param tunnels 地域のトンネル @param point 図面の分割座標 @param tolerance 許容距離 @returns 道路中心と同じ基準の経路頂点 */
+export function tunnelRouteStop(tunnels:readonly EndpointTunnel[],point:Cell,tolerance:number):CellKey|undefined {
+  let best:Cell|undefined,limit=tolerance;
+  for(const t of tunnels) {
+    if(!t.controls) continue;
+    const path=tunnelPath(t);
+    for(let i=1;i<path.length;i++) {
+      const p=closestTrackPoint({start:path[i-1],end:path[i]},point);
+      if(!p) continue;
+      const d=Math.hypot(p.x-point.x,p.y-point.y);
+      if(d<=limit) {best=p;limit=d;}
+    }
+  }
+  return best && key(best.x-.5,best.y-.5);
+}
+
+/** 坑口と道の接続、制御点、内部経由点を双方向の区間にする。@param roads 道路 @param stops 指定順の地点 @param tunnels 確定済みトンネル @returns 頂点別の隣接区間 */
+function tunnelLinks(roads:Set<CellKey>,stops:CellKey[],tunnels:readonly EndpointTunnel[]):Links {
+  const links:Links=new Map();
+  /** 2頂点を両方向でつなぐ。@param a 始点 @param b 終点 @param tunnelId トンネルID @returns なし */
+  function join(a:CellKey,b:CellKey,tunnelId:string):void {
+    if(a===b) return;
+    for(const [from,to] of [[a,b],[b,a]]) {
+      const edges=links.get(from)??[];edges.push({to,tunnelId});links.set(from,edges);
+    }
+  }
+  for(const tunnel of tunnels) {
+    if(!tunnel.controls) continue;
+    const path=tunnelPath(tunnel);
+    for(const portal of [path[0],path[path.length-1]]) {
+      const at=key(portal.x-.5,portal.y-.5);
+      for(let x=Math.ceil(portal.x)-1;x<=Math.floor(portal.x);x++) for(let y=Math.ceil(portal.y)-1;y<=Math.floor(portal.y);y++) {
+        const road=key(x,y);if(roads.has(road)) join(road,at,tunnel.id);
+      }
+    }
+    for(let i=1;i<path.length;i++) {
+      const start=path[i-1],end=path[i],nodes=[{at:key(start.x-.5,start.y-.5),offset:0},{at:key(end.x-.5,end.y-.5),offset:Math.hypot(end.x-start.x,end.y-start.y)}];
+      for(const at of stops) {
+        if(roads.has(at)) continue;
+        const p=cell(at);p.x+=.5;p.y+=.5;
+        const projected=closestTrackPoint({start,end},p);
+        if(projected && Math.hypot(projected.x-p.x,projected.y-p.y)<1e-8) nodes.push({at,offset:Math.hypot(p.x-start.x,p.y-start.y)});
+      }
+      nodes.sort(/** 始点からの距離で順序を決める。@param a 頂点 @param b 頂点 @returns 距離差 */ (a,b)=>a.offset-b.offset);
+      for(let j=1;j<nodes.length;j++) join(nodes[j-1].at,nodes[j].at,tunnel.id);
+    }
+  }
+  return links;
+}
+
+/** 推定総距離順の二分ヒープへ候補を追加する。@param heap 候補一覧 @param entry 新しい候補 @returns なし */
+function push(heap:Frontier[],entry:Frontier):void {
+  let i=heap.length;heap.push(entry);
+  while(i>0) {
+    const parent=(i-1)>>1;
+    if(heap[parent].estimate<=entry.estimate) break;
+    heap[i]=heap[parent];i=parent;
+  }
+  heap[i]=entry;
+}
+/** 推定総距離の最小候補を取り出す。@param heap 空でない候補一覧 @returns 最小候補 */
+function pop(heap:Frontier[]):Frontier {
+  const first=heap[0],last=heap.pop()!;
+  if(heap.length) {
+    let i=0;
+    while(i*2+1<heap.length) {
+      let child=i*2+1;
+      if(child+1<heap.length && heap[child+1].estimate<heap[child].estimate) child++;
+      if(heap[child].estimate>=last.estimate) break;
+      heap[i]=heap[child];i=child;
+    }
+    heap[i]=last;
+  }
+  return first;
+}
+
+/** 辺でつながる道路内の計測線とトンネルの実距離で、指定順を保つ最短行程を探索する。@param roads 道路 @param stops 指定順の頂点 @param tunnels 地域トンネル @returns 行程、到達不可はnull */
+export function findRegionWalk(roads:Set<CellKey>,stops:CellKey[],tunnels:readonly EndpointTunnel[]=[]):RegionWalk|null {
+  const groups=components(roads),links=tunnelLinks(roads,stops,tunnels),positions=new Map<CellKey,Cell>();
+  /** 頂点の座標を一度だけ復元する。@param at セルキー @returns 座標 */
+  function position(at:CellKey):Cell {
+    let p=positions.get(at);if(!p) {p=cell(at);positions.set(at,p);}return p;
+  }
+  /** 道路外を一分割セルまで許す直線か調べる。@param a 道路中心 @param b 道路中心 @returns 通過可否 */
+  function visible(a:Cell,b:Cell):boolean {
+    const region=groups.get(key(a.x,a.y));
+    let outside=0;
+    return visitLine(a,b,/** セル内部の通過を数える。@param x 横 @param y 縦 @returns 続けるか */ (x,y)=>groups.get(key(x,y))===region||++outside<=1);
+  }
+  const bounds={left:Infinity,right:-Infinity,top:Infinity,bottom:-Infinity};
+  for (const at of roads) {
+    const p=position(at);
+    bounds.left=Math.min(bounds.left,p.x);bounds.right=Math.max(bounds.right,p.x);
+    bounds.top=Math.min(bounds.top,p.y);bounds.bottom=Math.max(bounds.bottom,p.y);
+  }
+  const edges:WalkEdge[]=[];
+  for(let i=1;i<stops.length;i++) {
+    const start=stops[i-1],end=stops[i],goal=position(end);
+    if((!groups.has(start)&&!links.has(start))||(!groups.has(end)&&!links.has(end))) return null;
+    if(!links.size && groups.get(start)!==groups.get(end)) return null;
+    const previous=new Map<CellKey,WalkEdge>(),costs=new Map<CellKey,number>([[start,0]]);
+    const heap:Frontier[]=[{at:start,cost:0,estimate:0}];
+    while(heap.length) {
+      const current=pop(heap);
+      if(current.at===end) break;
+      if(current.cost!==costs.get(current.at)) continue;
+      const p=position(current.at),group=groups.get(current.at);
+      /** 改善できる実距離の区間だけを候補にする。@param to 接続先 @param tunnelId 地下・坑口区間のID @returns なし */
+      function relax(to:CellKey,tunnelId?:string):void {
+        const q=position(to),cost=current.cost+Math.hypot(q.x-p.x,q.y-p.y);
+        if(cost>=(costs.get(to)??Infinity)) return;
+        const estimate=cost+Math.hypot(q.x-goal.x,q.y-goal.y);
+        if(estimate>(costs.get(end)??Infinity) || (!tunnelId && !visible(p,q))) return;
+        costs.set(to,cost);previous.set(to,{from:current.at,to,tunnelId});push(heap,{at:to,cost,estimate});
+      }
+      if(group && group===groups.get(end) && visible(p,goal)) {relax(end);continue;}
+      for(const edge of links.get(current.at)??[]) relax(edge.to,edge.tunnelId);
+      if(group) visibleRoadCandidates(p,roads,bounds,/** 同じ道路連結成分の候補を比較する。@param to 候補 @returns なし */ to=>{
+        if(groups.get(to)===group) relax(to);
+      });
+    }
+    if(!costs.has(end)) return null;
+    const leg:WalkEdge[]=[];
+    for(let at=end;at!==start;) {const edge=previous.get(at)!;leg.push(edge);at=edge.from;}
+    leg.reverse();for(const edge of leg) edges.push(edge);
+  }
+  const painted:CellKey[]=[];
+  let distance=0;
+  for(const edge of edges) {
+    const a=position(edge.from),b=position(edge.to);distance+=Math.hypot(b.x-a.x,b.y-a.y);
+    if(edge.tunnelId) {
+      for(const at of [edge.from,edge.to]) if(roads.has(at)&&painted.at(-1)!==at) painted.push(at);
+      continue;
+    }
+    let previous=edge.from;
+    visitLine(a,b,/** 計測線が次に触れる道路まで、辺で接続した道路セルを表示する。@param x 列 @param y 行 @returns 続行 */ (x,y)=>{
+      const at=key(x,y);
+      if(groups.get(at)!==groups.get(edge.from)) return true;
+      if(painted.at(-1)!==previous) painted.push(previous);
+      if(at!==previous) appendRoadConnection(painted,previous,at,roads);
+      previous=at;
+      return true;
+    });
+  }
+  return {edges,roads:painted,distance};
+}
+
+/** 計測線が角や道路外を通った部分でも、地上の表示は辺でつながる道路セルで補う。@param painted 表示中の道路列 @param from 前の道路 @param to 次の道路 @param roads 全道路 @returns なし */
+function appendRoadConnection(painted:CellKey[],from:CellKey,to:CellKey,roads:Set<CellKey>):void {
+  const a=cell(from),b=cell(to);
+  if(Math.abs(a.x-b.x)+Math.abs(a.y-b.y)===1) {painted.push(to);return;}
+  const queue=[from],previous=new Map<CellKey,CellKey>([[from,from]]);
+  for(let i=0;i<queue.length && !previous.has(to);i++) {
+    const at=queue[i],p=cell(at);
+    for(const [dx,dy] of cardinal) {
+      const next=key(p.x+dx,p.y+dy);
+      if(roads.has(next)&&!previous.has(next)) {queue.push(next);previous.set(next,at);}
+    }
+  }
+  const segment:CellKey[]=[];
+  for(let at=to;at!==from;at=previous.get(at)!) segment.push(at);
+  for(let i=segment.length-1;i>=0;i--) painted.push(segment[i]);
+}
+
+/** 道路だけの計測頂点を指定順に返す。@param roads 道路 @param stops 出発・経由・到着点 @returns 計測線の頂点、到達不可ならnull */
+export function findRegionRoute(roads:Set<CellKey>,stops:CellKey[]):CellKey[]|null {
+  const walk=findRegionWalk(roads,stops);
+  return walk && (walk.edges.length ? [walk.edges[0].from,...walk.edges.map(/** 区間終点を得る。@param edge 区間 @returns 終点 */ edge=>edge.to)] : []);
+}
+/** 計測頂点間の実距離を合計する。@param path 計測頂点 @returns 分割セル単位の距離 */
+export function regionRouteLength(path:readonly CellKey[]):number {
+  let total=0;
+  for(let i=1;i<path.length;i++) {const a=cell(path[i-1]),b=cell(path[i]);total+=Math.hypot(b.x-a.x,b.y-a.y);}
+  return total;
+}

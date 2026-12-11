@@ -12,7 +12,7 @@ export function renderRegionInspector(host: RegionHost, info: HTMLElement, actio
   actions.replaceChildren();
   if (tool === 'route') {
     info.textContent = route.description(doc); info.style.whiteSpace = 'pre-line';
-    if (route.path.length) host.actionButton(actions, 'route-waypoint', route.addingWaypoint ? '経由地を選択中' : '経由地を追加', route.busy || route.addingWaypoint || route.stops.length >= 12);
+    if (route.walk) host.actionButton(actions, 'route-waypoint', route.addingWaypoint ? '経由地を選択中' : '経由地を追加', route.busy || route.addingWaypoint || route.stops.length >= 12);
     host.actionButton(actions, 'route-clear', 'ルート探索を解除'); return;
   }
   if (selection?.kind === 'terrain') { inspectorSelection(info, PAINTS[selection.paint].name, undefined, undefined, formatShapeMeasurements(selection.cells, doc.division, doc.cellMeters)); host.actionButton(actions, 'terrain-to-name', '名称範囲に変換'); host.actionButton(actions, 'delete', '地形を削除'); }

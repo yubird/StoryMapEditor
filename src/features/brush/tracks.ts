@@ -1,3 +1,5 @@
+import { touchingCells } from '../tunnel/path-geometry.ts';
+import { tunnelPath } from '../tunnel/endpoints.ts';
 import { facilityCells } from '../placed-assets/facility-cells.ts';
 import { stationTrackError } from '../track/geometry.ts';
 import type { Landscape } from './environment.ts';
@@ -72,6 +74,8 @@ function outside(doc: Landscape, x: number, y: number): boolean {
 
 /** 配置変更が既存の駅にも矛盾を生まないか検証する。@param doc マップ @param candidate 変更後の施設 @returns 配置エラー */
 export function placementError(doc: Landscape, candidate: Facility): string | undefined {
+  const conflict=createPlacementCheck(doc,candidate)(candidate);
+  if (conflict) return conflict;
   const facilities: Facility[] = [];
   for (const facility of doc.facilities) if (facility.id !== candidate.id) facilities.push(facility);
   facilities.push(candidate); return stationsError({ ...doc, facilities });
@@ -81,6 +85,10 @@ export type PlacementCheck = (candidate: Facility) => string | undefined;
 /** 編集開始時の他施設を取得し、操作中は候補だけを検証する。一般施設同士の重なりは許容する。@param doc 編集面 @param target 編集対象 @returns 操作終了まで使用する検証関数 */
 export function createPlacementCheck(doc: Landscape, target: Facility): PlacementCheck {
   const forbidden = new Set<CellKey>(), n = doc.division, cols = doc.cols * n, rows = doc.rows * n;
+  const tunnelCells=new Set<CellKey>();
+  for (const tunnel of doc.tunnels ?? []) if (tunnel.controls) {
+    for (const p of tunnelPath(tunnel)) for (const at of touchingCells(p)) tunnelCells.add(at);
+  }
   for (const other of doc.facilities) {
     if (other.id === target.id || target.kind !== 'station' && other.kind !== 'station') continue;
     for (const value of facilityCells(other, n)) forbidden.add(value);
@@ -95,6 +103,7 @@ export function createPlacementCheck(doc: Landscape, target: Facility): Placemen
       const p = cell(value), x = origin.x + p.x, y = origin.y + p.y;
       if (station && (x < 0 || y < 0 || x >= cols || y >= rows)) return '駅がマップの範囲外に出るため、操作を取り消しました。';
       const at = key(x, y);
+      if (tunnelCells.has(at)) return '施設がトンネルの坑口または制御点をふさぎます。';
       if (forbidden.has(at)) { if (!station) return '駅が他の施設と重なるため、操作を取り消しました。'; overlaps = true; }
     }
     if (overlaps) return '駅が他の施設と重なるため、操作を取り消しました。';

@@ -1,7 +1,7 @@
 import { PAINTS, type Bounds, type Cell, type CellKey, type MapDocument, type Paint } from '../../models/map.ts';
 import { cell, key, position } from '../../utils/grid.ts';
 import { trackPath, trackInCell } from '../track/geometry.ts';
-import { findRegionRoute, regionRouteLength } from '../map/route-path.ts';
+import { findRegionWalk, regionRouteLength } from '../map/route-path.ts';
 import { routeMeters, walkingEstimates } from '../routing/walking.ts';
 import type { RegionArgs, RegionRequest, Stop } from './region.ts';
 
@@ -100,6 +100,7 @@ export function queryRegion({name,args,surface,current}:RegionRequest,paint:Pain
   const source=args.stops ? 'requested' : 'editor';
   let stops=current.stops.map(/** 画面の採用地点を返す。@param at 分割セル @returns 基準セル中心 */ at=>({point:center(at,n)}));
   let path:CellKey[]|null=current.path;
+  let distance=current.distance;
   if (args.stops) {
     const roads=new Set<CellKey>();
     for (const [at,kind] of Object.entries(paint)) if (kind==='road' || kind==='street') roads.add(at as CellKey);
@@ -113,12 +114,13 @@ export function queryRegion({name,args,surface,current}:RegionRequest,paint:Pain
       used.push(choices[0].at);stops.push(options[0]);
     }
     if (new Set(used).size!==used.length) throw new Error('同じ道路セルを複数の地点に指定できません。');
-    path=findRegionRoute(roads,used);
-  } else if (!path.length) {
+    const walk=findRegionWalk(roads,used);
+    path=walk?.roads ?? null; distance=walk?.distance;
+  } else if (!path.length && distance===undefined) {
     return {source,stops,status:current.busy?'searching':current.warning?'warning':current.active?'selecting':'inactive',message:current.warning || undefined};
   }
   if (!path) return {source,stops,status:'unreachable',message:'地点を結ぶ道路経路がありません。'};
-  const distanceMeters=routeMeters(regionRouteLength(path),surface);
+  const distanceMeters=routeMeters(distance ?? regionRouteLength(path),surface);
   return {source,status:'ready',stops,distanceMeters,walkingReference:{source:'StoryMapEditor',assumption:'行程をアプリが仮定した一定速度で歩く場合の参考値。待ち時間・滞在時間を含まない。',estimates:walkingEstimates(distanceMeters)},
     ...sections(path,paint,tracks,n,args),warning:source==='editor' && current.warning ? current.warning : undefined};
 }
