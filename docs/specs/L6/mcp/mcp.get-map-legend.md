@@ -27,6 +27,8 @@ point・area・id は最大一つ。すべて省略すると画像全体。point
 
 地域トンネルの `entries[].parts` は描画時に該当した `start`・`end`・`path`・`name`・`subtitle` を返す。点線だけ、名称だけが切り出しに入った場合も照会できる。[描画範囲と部位の照合](../../../../src/features/mcp/tunnel-legend.ts)
 
+設定ルートの凡例は `kind: "route"`、`id`、`name`（ルート）、`color`（`#b74518`）、`travelModeId`、`speedPercent` を返す。
+
 ## 呼び出しと応答例
 
 テスト作品での `arguments` と、対応する `result.structuredContent`。

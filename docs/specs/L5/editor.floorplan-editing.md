@@ -108,6 +108,6 @@ Shiftを押したままクリックすると候補を初期形状として名称
 | テスト | 施設超過警告マーク・ホバー・上限内復帰・Undo・引き継ぎ選択不可 | 施設の形状変更を確定したときの警告、上限内への復帰と間取りの引き継ぎ制限を確認する | [editor.wide-region.spec.ts](../../../tests/ST/L5/browser/editor.wide-region.spec.ts) |
 | テスト | 壁の削除で共有する部屋を確認解除・影響のない部屋と床を保持・取消とUndo／Redo | 壁削除時の部屋登録解除・取消と、他の部屋と床の保持を確認する | [editor.walls.spec.ts](../../../tests/ST/L5/browser/editor.walls.spec.ts) |
 | テスト | 床材を壁越しに移動・右下アンカーで拡縮し既存床材との重複を拒否 | 床材の移動・拡縮と既存床材との重複拒否を確認する | [editor.floor-materials.spec.ts](../../../tests/ST/L5/browser/editor.floor-materials.spec.ts) |
-| テスト | 通行可能域の廃止後の床編集 | 廃止したツール・消去項目がなく、床を編集・保存できることを確認する | [editor.walkability.spec.ts](../../../tests/ST/L5/browser/editor.walkability.spec.ts) |
+| テスト | 9.0では通行指定を除き床を編集・保存できる | 廃止したツール・消去項目がなく、床の編集・保存・Undo・再読込ができることを確認する | [editor.walkability.spec.ts](../../../tests/ST/L5/browser/editor.walkability.spec.ts) |
 | テスト | 共通消しゴムの建具即時削除・敷地拒否・複合消去・一括Undo | 消しゴムの対象指定と複合消去のUndoを確認する | [editor.erase-and-roads.spec.ts](../../../tests/ST/L5/browser/editor.erase-and-roads.spec.ts) |
 | テスト | 2〜5階の解放・上限の上り無効・下り接続・参考表示・保存PNG | 階の解放と上限、隣接階の参考表示、保存とPNGを確認する | [editor.upper-floors.spec.ts](../../../tests/ST/L5/browser/editor.upper-floors.spec.ts) |

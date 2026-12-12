@@ -38,6 +38,8 @@
 
 地域の `kind: "tunnel"` は、両坑口の `start`・`end`、入口から並べた中間点 `controls`、坑口サイズ `portalSize`（小・中・大）を返す。座標は左上原点の基準セル単位。[トンネルの座標変換](../../../../src/features/mcp/tunnel-geometry.ts)
 
+ワールド・地域の `kind: "route"` は全長 `distanceMeters` と、[移動手段・速度比率](mcp.get-world-route.md#設定ルートの区間と時間)（`travelModeId`・`travelMode`・`speedPercent`）を返す。始点順の `vertices` には0始まりの `index`、`kind`（`start`・`control`・`end`）、基準セル座標 `point`、道路への接続 `roadConnected`、頂点を共有する他のルートの `connectedRouteIds` がある。地域・目印と接続した頂点は `regionId`・`landmarkId` の該当する方も持つ。
+
 ## 呼び出しと応答例
 
 テスト作品での `arguments` と、対応する `result.structuredContent`。
@@ -86,6 +88,7 @@
 
 ## 関連実装・テスト
 
+- [`routeDetails`・`routePath`](../../../../src/features/mcp/routes.ts)
 - [`queryPlaces`](../../../../src/features/mcp/place-geometry.ts)
 - [`roomStructure`](../../../../src/features/mcp/room-structure.ts)
 - [`pointVerticalContext`](../../../../src/features/mcp/vertical-context.ts)

@@ -2,7 +2,7 @@
 
 ## 進行中の計画
 
-- [Phase.34 ワールド・地域のルート設定と探索](phase-34.md)（進行中・0.34.17で操作ガイドの章別表示・外部連携機能の章、移動手段削除時の徒歩への置換、シナリオ構成の層の削除操作をユーザー確認済み、[Issue #3](https://github.com/yubird/StoryMapEditor/issues/3)）。地域や目印を結ぶ経路や道路が途切れる区間を探索し、ルートごとの移動手段と速度比率で所要時間を求める。関連仕様は[保存形式11.0](../specs/L1/io.package-file.md#移動手段と設定ルートの保存)・[ワールドと地域](../specs/L5/editor.world.md)・[徒歩ルート探索](../specs/L5/editor.route-search.md)・[拡張パネル](../specs/L4/ui.application-menu.md#拡張パネル)。
+現在、進行中の計画はない。
 
 ## 完了した計画への案内
 
@@ -35,6 +35,7 @@
 | Phase.31：パレット単独入出力の廃止、拡張パネルの一覧改善、MCP外部連携仕様の整理 | [計画と完了記録](../history/phase-31.md#完了記録) | [作品のパレット](../specs/L1/io.palette-file.md)・[拡張パネル](../specs/L4/ui.application-menu.md#拡張パネル)・[MCPツール一覧](../specs/L6/mcp/README.md) |
 | Phase.32：公開前の履歴点検、建物・建具の天井高、プリセット・取消操作の統一、実装とテストの整理 | [完了記録](../history/phase-32.md#完了記録) | [保存形式](../specs/L1/io.package-file.md)・[建物の登録](../specs/L5/editor.structure-selection.md)・[戸と窓](../specs/L5/editor.fixtures.md)・[テスト運用](../test-and-specification.md) |
 | Phase.33：山・地域トンネルと徒歩ルート探索 | [完了記録](../history/phase-33.md#完了記録)・[Issue #2](https://github.com/yubird/StoryMapEditor/issues/2) | [地域トンネル](../specs/L5/editor.tunnel.md)・[徒歩ルート探索](../specs/L5/editor.route-search.md) |
+| Phase.34：ワールド・地域のルート設定と探索、移動手段別の所要時間 | [完了記録](../history/phase-34.md#完了記録)・[Issue #3](https://github.com/yubird/StoryMapEditor/issues/3) | [ルート設定と探索](../specs/L5/editor.route-search.md)・[移動手段](../specs/L4/ui.application-menu.md#移動手段設定)・[保存形式](../specs/L1/io.package-file.md#移動手段と設定ルートの保存)・[MCP](../specs/L6/mcp/README.md)・[PNG](../specs/L6/png/png.export.md) |
 
 ## 未定計画（GitHub Issues）
 

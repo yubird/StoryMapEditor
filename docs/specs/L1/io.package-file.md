@@ -42,6 +42,8 @@
 
 ## 移動手段と設定ルートの保存
 
+[プリセットの件数](../../../formats/smepkg/v11.0/package.md#プリセットの件数)は標準を含めて判定する。戸・窓・光源・移動手段はそれぞれ40件までとする。
+
 作品直下の `travel-presets.json` にユーザーが追加した移動手段だけを表示順に保存する。追加が0件でも `{"presets":[]}` を書く。標準の徒歩はアプリが定義し、作品内では予約ID `walk` で参照する。標準の名称や速度を保存せず、アプリの定義変更を既存作品にも適用する。
 
 ワールドと全地域の `drawingData.routes` は空配列を含めて必須。確定した各ルートのID、頂点列、移動手段ID、速度比率を保持する。ワールドの頂点は接続した地域・目印のIDも保持する。共有頂点、座標単位、速度の制約は[ルートの形状と接続](../../../formats/smepkg/v11.0/package.md#ルートの形状と接続)と[移動手段と速度](../../../formats/smepkg/v11.0/package.md#移動手段と速度)を参照する。間取りでは各階の `routes` を拒否する。作図途中の点や探索結果は保存しない。
@@ -140,3 +142,14 @@
 | テスト | Zstandardの地域項目を含むv11.0は混在した格納方式と壊れたフレームを拒否する | 不正な圧縮データを通常の読み込み口で拒否することを確認する | [io.package-file.tiles.test.ts](../../../tests/UT/L1/io.package-file.tiles.test.ts) |
 | テスト | v11.0の保存は残ったタイルIDとPNGを維持し、未使用PNGを除く | タイルの追加・削除後の目録とPNGの保持・除外を確認する | [io.package-file.tiles.test.ts](../../../tests/UT/L1/io.package-file.tiles.test.ts) |
 | テスト | 地域の外周と空白列、間取りの空白列の削除で横切るタイルだけを再生成する | 行列削除後に必要なタイルを再生成し、保存・再読込後の配置が整合することを確認する | [io.package-file.tiles.test.ts](../../../tests/UT/L1/io.package-file.tiles.test.ts) |
+| テスト | v11.0は端のタイルと重なる名称範囲を復元し、未編集間取りのタイルを保存で引き継ぐ | 境界の名称範囲と未編集タイルの保持を確認する | [io.package-file.tiles.test.ts](../../../tests/UT/L1/io.package-file.tiles.test.ts) |
+| テスト | v11.0の地域は目録にあるタイルの欠落と重なりを拒否する | タイル目録と図面の不整合を検出する | [io.package-file.tiles.test.ts](../../../tests/UT/L1/io.package-file.tiles.test.ts) |
+| テスト | v11.0の保存は任意座標の既存タイルを維持し、隣接する新規セルを重ねずに収録する | 既存タイルと新規セルを重複なく書き出せることを確認する | [io.package-file.tiles.test.ts](../../../tests/UT/L1/io.package-file.tiles.test.ts) |
+| テスト | 11.0で天井に届く窓プリセットと配置済みの窓を保存できる | 窓の高さ設定を保存できることを確認する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
+| テスト | 11.0の間取りは旧坑口の一覧を拒否する | 間取りに残った旧坑口の一覧を受理しないことを確認する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
+| テスト | 11.0の戸・窓・光源・移動手段は各40件を保存往復し、標準込み41件を拒否する | 標準込みの件数上限での往復と上限超過の拒否を確認する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
+| 実装 | `parseMapModelValue` | 作品共通の移動手段を使ってルートを読み込む | [files.ts](../../../src/features/persistence/files.ts) |
+| 実装 | `splitPackage` / `joinPackage` | 地域の図面データにルートを含めて分割・復元する | [package-schema.ts](../../../src/features/persistence/package-schema.ts) |
+| 実装 | `PackageStore` / `floorBytesForSave` | 地域の移動手段参照を保持し、間取りへのルート混入を拒否する | [package-store.ts](../../../src/features/persistence/package-store.ts) |
+| 実装 | `validateWorkFixtures` | 作品を開く際に各地域の建具とパレット参照を検証する | [work-fixtures.ts](../../../src/features/persistence/work-fixtures.ts) |
+| テスト補助 | `encodeFixture` / `fillUserPresets` | ルートや移動手段を含む試験用作品と件数境界のデータを組み立てる | [package-codec.ts](../../../tests/helpers/package-codec.ts) |
