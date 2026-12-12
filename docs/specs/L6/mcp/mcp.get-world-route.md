@@ -27,11 +27,12 @@
 
 ## 設定ルートの区間と時間
 
-`get_world_route` と [get_region_route](mcp.get-region-route.md) は、地点の指定順を守り、距離を優先して探索する。移動手段と速度比率は行程の選択には使わない。設定ルート間の乗り換えは共有頂点に限る。[探索と計測の仕様](../../L5/editor.route-search.md)
+`get_world_route` と [get_region_route](mcp.get-region-route.md) は、地点の指定順を守り、距離を優先して探索する。移動手段と速度比率は行程の選択には使わない。設定ルート間の乗り換えは共有頂点に限る。座標指定では最も近い線を採用し、等距離なら描画順で後の線を選ぶ。出発・到着・経由地点で採用したルートIDを探索に渡すため、交差した線分の途中や片側だけの頂点では乗り換えられない。[探索と計測の仕様](../../L5/editor.route-search.md)
 
 - `kind: "route"` は同じ `routeId` と進行方向 `direction`（始点からは `forward`、逆は `reverse`）が続く部分をまとめる。`from`・`to`、実際に通る順の折れ線 `path`、区間長 `distanceMeters` を返す。`fromVertexIndex`・`toVertexIndex` は元のルートの始点を0とした頂点番号で、線分の途中なら `null`。
-- `travelModeId`、`travelMode`（`id`・`name`・低速、標準、高速の順の `speeds`、単位はkm/h）、`speedPercent` は区間に適用した設定。各段階の速度に比率を掛けて所要時間を求める。設定ルート以外の区間は徒歩で計算する。
-- `travelReference.estimates` は低速・標準・高速ごとの `name` と `minutes`。全区間を合計してから分単位で切り上げ、最小1分とする。画面用の10分・時間・日単位の丸めは行わない。`walkingReference` は行程全体を徒歩（3・4・5 km/h）と仮定した別の参考値。どちらも待ち時間と滞在時間は含めない。
+- `travelModeId` と `speedPercent` はルートに保存した手段のIDと速度比率。`travelMode` は `id`・`name`・`instant`（真偽値）・`speeds`（低速・標準・高速の順の3値、km/h）を返す。[get_place](mcp.get-place.md) の設定ルートも同じ構造を使う。
+- `instant: false` の区間は各速度に比率を掛けて所要時間を求める。`instant: true` の区間は距離に含め、3段階とも0分とする。元の速度と比率は数値のまま返し、計算には使わない。設定ルート以外の区間は徒歩で計算する。
+- `travelReference.estimates` は低速・標準・高速ごとの `name` と `minutes`。合計が0なら0分、正なら合計後に分単位で切り上げて最低1分とする。画面用の10分・時間・日単位の丸めは行わない。`walkingReference` は時間を伴わない区間を含む全行程を徒歩（3・4・5 km/h）と仮定した別の参考値。どちらも待ち時間と滞在時間は含めない。
 
 ## 呼び出しと応答例
 
@@ -64,7 +65,8 @@
 ## 関連実装・テスト
 
 - [入力定義](../../../../src/desktop/mcp/tools.ts)
-- [`routeSpeeds`](../../../../src/features/mcp/routes.ts)
-- [`queryRegion`](../../../../src/features/mcp/region-query.ts)
+- 区間の移動手段と比率を返す [`routeSpeeds`](../../../../src/features/mcp/routes.ts)
+- 地点ごとのルートを選び、行程を照会する [`candidates` / `queryRegion`](../../../../src/features/mcp/region-query.ts)
 - [`readRouteOrLayers`](../../../../src/features/mcp/region.ts)
-- [編集状態からの要求振り分け](../../../../src/app/editor.ts)・[製品版テスト「ローカルMCPで起動中の編集状態を取得し、再起動後に再接続する」](../../../../tests/ST/L6/mcp/mcp.tools.e2e.ts)
+- [編集状態からの要求振り分け](../../../../src/app/editor.ts)
+- 単純交差での乗り換え制限、地域移動後のID指定とUndo、時間設定の切り替えと3段階の0分を確認する[製品版テスト「ローカルMCPで起動中の編集状態を取得し、再起動後に再接続する」](../../../../tests/ST/L6/mcp/mcp.tools.e2e.ts)

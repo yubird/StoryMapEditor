@@ -9,7 +9,7 @@ import { themedSwitch } from './themed-switch.ts';
 import WaSwitch from '@awesome.me/webawesome/dist/components/switch/switch.js';
 export interface Field { labelAction?: HTMLElement; placeholder?: string; required?: boolean; inlineWithPrevious?: boolean; id: string; label: string; value: string; type?: 'text' | 'textarea' | 'number' | 'select' | 'switch' | 'color' | 'palette' | 'heading' | 'hidden'; palette?: import('../features/palette/palette.ts').PaletteColor[]; paletteNameTarget?: string; options?: string[]; disabledOptions?: string[]; suggestions?: string[]; colors?: string[]; min?: number; max?: number; step?: number; rows?: number; showWhen?: { id: string; value: string } }
 
-type LiveNote = (values: Record<string, string>) => string | HTMLElement;
+type LiveNote = (values: Record<string, string>, form: HTMLFormElement) => string | HTMLElement;
 
 export class InputDialog {
   private element = document.createElement('dialog');
@@ -204,7 +204,7 @@ export class InputDialog {
       if (dependent instanceof HTMLSelectElement) syncDropdown(dependent);
     }
     if (!this.noteGenerator) return;
-    const note = form.querySelector('.dialog-note')!, content = this.noteGenerator(this.values(form));
+    const note = form.querySelector('.dialog-note')!, content = this.noteGenerator(this.values(form), form);
     if (typeof content === 'string') note.textContent = content;
     else if (note.firstChild !== content) note.replaceChildren(content);
   }

@@ -1,12 +1,12 @@
 import { shiftRoutes } from '../routing/geometry.ts';
-import { walking, type TravelMode } from '../routing/network.ts';
+import { walking, type LineRoute, type RoutePoint, type TravelMode } from '../routing/network.ts';
 import type { Preset } from '../lights/model.ts';
 import { extendDrawingGrid } from '../canvas/drawing-grid.ts';
 import type { CommentData, ScenarioLayer } from '../comments/model.ts';
 import type { CellKey, Edge, MapDrawing, MapViewport, Paint } from '../../models/map.ts';
 import { cell, key } from '../../utils/grid.ts';
-import type { WorldLandmark } from './landmarks.ts';
-import type { WorldRegion } from './regions.ts';
+import { landmarkAt, type WorldLandmark } from './landmarks.ts';
+import { regionAt, type WorldRegion } from './regions.ts';
 import { defaultWorldPalette } from './palette.ts';
 import type { PaletteColor } from '../palette/palette.ts';
 import { WORLD_MAX, WORLD_STANDARD_MAX, type WorldDocument } from './model.ts';
@@ -16,6 +16,40 @@ export interface WorldState { travelModes: TravelMode[]; lightPresets?: Preset[]
 /** 設定から空のワールド編集モデルを作る。@param info 作成設定 @returns 編集モデル */
 export function worldState(info: WorldDocument): WorldState {
   return { travelModes: [structuredClone(walking)], info: { ...info }, scenarioLayers: [], commentData: { scenarioItems: [], comments: [] }, landmarks: [], regions: [], palette: defaultWorldPalette(), drawing: { name: info.name, cols: info.cols, rows: info.rows, north: info.north, cellMeters: info.cellKilometers * 1000, division: 1, paint: {}, stairs: {}, tracks: {}, trackLines: [], routes: [], facilities: [], labels: [], directions: [] } };
+}
+
+/**
+ * 操作対象のセル中央で未接続の頂点を地域・目印に結ぶ。共有する全ルートを同時に更新し、編集前の点列を保持する。
+ * @param world 接続先のあるワールド
+ * @param routes 確定候補のルート一覧
+ * @param targets 操作した頂点または移動する記号の位置
+ * @returns なし
+ */
+export function connectWorldMarkers(world: WorldState, routes: LineRoute[], targets: readonly RoutePoint[]): void {
+  const anchors = new Map<CellKey, Pick<RoutePoint, 'regionId' | 'landmarkId'>>();
+  for (const p of targets) {
+    if (!Number.isInteger(p.x - .5) || !Number.isInteger(p.y - .5)) continue;
+    const at = key(p.x, p.y);
+    if (p.regionId || p.landmarkId) {
+      anchors.set(at, p.regionId ? { regionId: p.regionId } : { landmarkId: p.landmarkId });
+      continue;
+    }
+    const region = regionAt(world.regions, p), landmark = landmarkAt(world.landmarks, p);
+    if (region && !landmark) anchors.set(at, { regionId: region.id });
+    if (landmark && !region) anchors.set(at, { landmarkId: landmark.id });
+  }
+  if (!anchors.size) return;
+  for (const [index, line] of routes.entries()) {
+    let points = line.points;
+    for (const [i, p] of line.points.entries()) {
+      if (p.regionId || p.landmarkId) continue;
+      const anchor = anchors.get(key(p.x, p.y));
+      if (!anchor) continue;
+      if (points === line.points) points = points.slice();
+      points[i] = { ...p, ...anchor };
+    }
+    if (points !== line.points) routes[index] = { ...line, points };
+  }
 }
 
 /** 拡張の上限と広域承認の要否を調べる。@param state ワールド @param edge 拡張辺 @param count 追加数 @returns 広域承認が必要ならtrue @throws 追加数が不正な場合 */

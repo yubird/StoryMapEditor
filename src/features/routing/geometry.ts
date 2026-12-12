@@ -4,15 +4,8 @@ import {facilityCells} from '../placed-assets/facility-cells.ts';
 import {trackInCell,trackPath} from '../track/geometry.ts';
 import {trackLinesOverlap,type TrackLine} from '../track/line-geometry.ts';
 import {tunnelPathsMeet} from '../tunnel/path-geometry.ts';
-import {lengthOf,type LineRoute} from './network.ts';
+import type {LineRoute} from './network.ts';
 
-/** 共有頂点以外の交差と重なりを調べる。@param a 線分 @param b 線分 @returns 禁止する交差か */
-function crosses(a:TrackLine,b:TrackLine){
-  const {start:p,end:q}=a,{start:r,end:s}=b;
-  if(trackLinesOverlap(a,b))return true;
-  if(!lengthOf(p,r)||!lengthOf(q,r)||!lengthOf(p,s)||!lengthOf(q,s))return false;
-  return tunnelPathsMeet([p,q],[r,s]);
-}
 /** 図面との干渉と自己交差を確認する。@param lines 編集後のルート @param doc 図面 @returns エラーまたは空文字 */
 export function routeIssue(lines:LineRoute[],doc:MapDrawing):string{
   if(!lines.length)return '';
@@ -20,6 +13,7 @@ export function routeIssue(lines:LineRoute[],doc:MapDrawing):string{
   const occupied:Cell[]=[];
   for(const item of doc.facilities) for(const at of facilityCells(item,doc.division))occupied.push(cell(at));
   for(const {points} of lines){
+    const firstSegment = segments.length;
     const seen = new Set<string>();
     for (const p of points) {
       const key = p.x + ',' + p.y;
@@ -31,7 +25,12 @@ export function routeIssue(lines:LineRoute[],doc:MapDrawing):string{
     }
     for(let i=1;i<points.length;i++){
       const part={start:points[i-1],end:points[i]};
-      for(const earlier of segments)if(crosses(part,earlier))return 'ルートが交差または重複しています。';
+      for (const [index, earlier] of segments.entries()) {
+        if (trackLinesOverlap(part, earlier)) return 'ルートの線分が重複しています。';
+        // 同じ始点から終点までの折れ線だけ、隣り合わない線分の接触・交差を拒否する。
+        if (index >= firstSegment && index < segments.length - 1 &&
+            tunnelPathsMeet([part.start, part.end], [earlier.start, earlier.end])) return 'ルートが自己交差しています。';
+      }
       for(const track of doc.trackLines??[]){
         const path=trackPath(doc,track);
         for(let j=1;j<path.length;j++)if(trackLinesOverlap(part,{start:path[j-1],end:path[j]}))return '線路と重なっています。';

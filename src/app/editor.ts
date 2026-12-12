@@ -909,7 +909,7 @@ export class Editor {
     this.feedback.clearStatus();
     if (confirm) {
       const error = this.lines.confirm(this.doc);
-      if (error) this.message(error, true);
+      if (error) { this.update(); this.message(error, true); }
       return;
     }
     this.lines.cancel();
@@ -1592,7 +1592,7 @@ export class Editor {
       get measuring() { return editor.measuring; },
       /** 地域の操作ツールを返す。@param なし @returns ツール */
       get tool() { return editor.tool; },
-      /** 11.0の地域を編集中か返す。@param なし @returns 経路保存に対応するか */
+      /** 12.0の地域を編集中か返す。@param なし @returns 経路保存に対応するか */
       /** 経路編集と選択を切り替える。@param tool ツール @returns なし */
       setTunnelTool(tool) { editor.tool = tool; },
       scale: this.scale.bind(this), measureView: this.measureView.bind(this),

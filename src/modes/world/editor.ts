@@ -64,7 +64,7 @@ import { rectangularName } from '../../features/labels/resize.ts';
 import { CANVAS_METRICS, canvasToGrid, handleHit } from '../../features/canvas/metrics.ts';
 import { drawMeasurementOverlay, formatMeasurement } from '../../features/canvas/measurement.ts';
 import { canvasScrollAt, VIEW_MARGIN } from '../../features/canvas/viewport.ts';
-import { extendWorld, needsWideApproval, worldState, type WorldState } from '../../features/world/editing.ts';
+import { connectWorldMarkers, extendWorld, needsWideApproval, worldState, type WorldState } from '../../features/world/editing.ts';
 import { WORLD_MAX, type WorldDocument } from '../../features/world/model.ts';
 import { encodeNewWork, WorkPackage } from '../../features/persistence/work-package.ts';
 import { type OpenWorkRegion } from '../../features/persistence/prepared-work.ts';
@@ -461,6 +461,7 @@ export class WorldEditor {
     if (this.tool === 'name') updateNameRangeCells(this.nameCells, rectangle(g.start, g.last), !!g.erase);
     if (this.tool === 'name') { this.update(); return; }
     if (this.tool === 'name-brush') { this.update(); return; }
+    if (g.region || g.landmark) this.connectMovedMarker(g);
     this.commit(g.before);
   }
   /** 編集前の状態へ戻してドラッグを取り消す。@param keepRouteDraft 保存時にルートの下書きを維持するか @returns なし */
@@ -839,8 +840,8 @@ export class WorldEditor {
     focusToolCanvas(this.canvas);
     this.clearStatus();
     if (confirm) {
-      const error = this.lines.confirm(this.state.drawing);
-      if (error) this.notify(error);
+      const error = this.lines.confirm(this.state.drawing, connectWorldMarkers.bind(null, this.state));
+      if (error) { this.update(); this.notify(error); }
       return;
     }
     this.lines.cancel();
@@ -859,6 +860,26 @@ export class WorldEditor {
   async openHistoryRegion(id: string): Promise<boolean> {
     if (this.validation.states.get(id)?.status !== 'ready') return false;
     await this.openRegion(id); return true;
+  }
+
+  /**
+   * 未接続の共有点が移動元に残っている場合も同じ操作で追従させる。
+   * 離れていた記号を未接続の頂点へ戻した場合は移動先で結ぶ。途中で通過した頂点には接続しない。
+   * @param gesture 記号を動かした操作
+   * @returns なし
+   */
+  private connectMovedMarker(gesture: Gesture): void {
+    const original = gesture.region ?? gesture.landmark, routes = this.state.drawing.routes;
+    if (!original || !routes?.length) return;
+    const markers = gesture.region ? this.state.regions : this.state.landmarks;
+    const moved = markers.find(/** 移動先を探す。@param item 記号 @returns 移動対象か */ item => item.id === original.id);
+    if (!moved || (moved.position.X === original.position.X && moved.position.Y === original.position.Y)) return;
+    const anchor = gesture.region ? { regionId: original.id } : { landmarkId: original.id };
+    connectWorldMarkers(this.state, routes, [{ x: original.position.X + .5, y: original.position.Y + .5, ...anchor }]);
+    for (const line of routes) for (const p of line.points) {
+      if ((gesture.region ? p.regionId : p.landmarkId) === original.id) return;
+    }
+    connectWorldMarkers(this.state, routes, [{ x: moved.position.X + .5, y: moved.position.Y + .5, ...anchor }]);
   }
 
   /** マーカーを移動したときは頂点を追従させ、削除時は接続だけを外す。@param なし @returns なし */
@@ -969,7 +990,7 @@ export class WorldEditor {
     const actions = this.root.querySelector<HTMLElement>('.world-pen-actions')!; actions.replaceChildren(); if (!shape) this.brush.controls(actions);
     if(this.tool==='route'){
       selectionInfo.style.whiteSpace='pre-line';
-      selectionInfo.textContent=this.route.description(doc);
+      selectionInfo.replaceChildren(this.route.description(doc));
       if(this.route.walk){
         const via=themedButton(this.route.addingWaypoint?'経由地を選択中':'経由地を追加',this.waypoint.bind(this));
         via.disabled=this.route.addingWaypoint||this.route.stops.length>=12;actions.append(via);

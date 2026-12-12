@@ -1,0 +1,43 @@
+{
+  "origin": {
+    "x": 0,
+    "y": 0
+  },
+  "width": 96,
+  "height": 96,
+  "pixelsPerBaseCell": 4,
+  "maxTileSize": 128,
+  "layers": {
+    "terrain": {
+      "tiles": [
+        {
+          "tileId": 1,
+          "x": 0,
+          "y": 0,
+          "width": 96,
+          "height": 96
+        }
+      ],
+      "palette": [
+        null,
+        "road",
+        "street",
+        "water",
+        "forest",
+        "earth",
+        "gravel",
+        "stone",
+        "mountain"
+      ]
+    },
+    "stairs": {
+      "tiles": [],
+      "palette": [
+        null,
+        "horizontal",
+        "vertical"
+      ]
+    }
+  },
+  "labelMasks": {}
+}

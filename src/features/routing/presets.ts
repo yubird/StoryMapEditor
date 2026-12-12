@@ -7,7 +7,8 @@ import type { MountPanel } from '../../app/extension-panels.ts';
 import { PanelActions } from '../../components/panel-actions.ts';
 import { labelButton, pressButton, themedButton } from '../../components/themed-button.ts';
 import { WaInput, WaNumberInput, numberStepperIcons } from '../../components/themed-input.ts';
-import {adjustSpeeds,walking,levels,type TravelMode as Preset} from './network.ts';
+import { themedSwitch } from '../../components/themed-switch.ts';
+import {adjacentSpeed,isPresetSpeed,speedLimit,adjustSpeeds,walking,levels,type TravelMode as Preset} from './network.ts';
 
 /** 移動手段設定の下書きを既存の拡張パネルに表示する。@param initial 作品内の移動手段 @param usages 図面別の使用件数。未検証ならnull @param confirmation 使用箇所の確認画面 @param readOnly 閲覧専用か @param save 確定する処理 @param mount パネルの取り付け先 @returns 閉じるまでの処理 */
 export async function openTravelModes(initial: Preset[], usages: (id: string) => string[] | null, confirmation: InputDialog, readOnly: boolean, save: (next: Preset[]) => void, mount: MountPanel): Promise<void> {
@@ -122,7 +123,9 @@ export async function openTravelModes(initial: Preset[], usages: (id: string) =>
     const detail=document.createElement('section'); detail.className='fixture-preset-detail light-preset-fields';
     if (item) detail.append(...fields(item));
     else {
-      detail.append(presetSummary([['名称',current.name],['低速',current.speeds[0]+' km/h'],['標準',current.speeds[1]+' km/h'],['高速',current.speeds[2]+' km/h']]));
+      /** 時間を伴わない手段の保持値は表示しない。@param index 速度段階 @returns 表示用の速度 */
+      function display(index: number): string { return current.instant ? '∞' : current.speeds[index] + ' km/h'; }
+      detail.append(presetSummary([['名称',current.name],['低速',display(0)],['標準',display(1)],['高速',display(2)]]));
       if (!readOnly) {
         const button = themedButton('編集', edit);
         button.disabled = index === 0;
@@ -138,11 +141,28 @@ export async function openTravelModes(initial: Preset[], usages: (id: string) =>
     name.addEventListener('input',/** 名称の下書きを更新する。@param なし @returns なし */ () => {
       current.name=name.value ?? ''; name.setCustomValidity(current.name.trim() ? '' : '名称を入力してください。'); refresh();
     });
+    const instant = themedSwitch('移動時間を伴わない', current.instant);
+    instant.classList.add('travel-instant-toggle');
     const inputs:WaNumberInput[]=[];
+    /** 無効時は表示だけを切り替え、保持している速度は変更しない。@param なし @returns なし */
+    function showSpeeds(): void {
+      for (const [index, input] of inputs.entries()) {
+        input.disabled = current.instant;
+        input.required = !current.instant;
+        input.placeholder = current.instant ? '∞' : '';
+        input.value = current.instant ? '' : String(current.speeds[index]);
+        input.setCustomValidity('');
+      }
+    }
+    instant.addEventListener('change', /** 時間を伴うか切り替える。@param なし @returns なし */ () => {
+      current.instant = instant.checked;
+      showSpeeds();
+      refresh();
+    });
     for(const [i,label] of levels.entries()){
       const speed=new WaNumberInput();
       inputs.push(speed);
-      speed.label=label+'（km/h）';speed.value=String(current.speeds[i]);speed.min=(i+1)/10;speed.step=0.1;speed.required=true;
+      speed.label=label+'（km/h）';speed.min=(i+1)/10;speed.max=speedLimit(i);speed.step=0.1;
       numberStepperIcons(speed);
       // 複数桁の入力途中の数値を次の差分の基準にしない。
       let before:number[]|undefined;
@@ -150,7 +170,7 @@ export async function openTravelModes(initial: Preset[], usages: (id: string) =>
       function sync(commit:boolean){
         before??=current.speeds;
         const next=adjustSpeeds(before,i,Number(speed.value));
-        speed.setCustomValidity(next||!speed.value?'':'速度は正の数を0.1 km/h刻みで指定してください。');
+        speed.setCustomValidity(next||!speed.value?'':'速度が範囲外か、速度帯の刻みと一致しません。');
         current.speeds=next??before;
         for(const [j,field] of inputs.entries()){
           if(j===i&&(!commit||!next))continue;
@@ -160,10 +180,30 @@ export async function openTravelModes(initial: Preset[], usages: (id: string) =>
         if(commit)before=undefined;
         refresh();
       }
+      /** ボタン・ホイール・上下キーに同じ可変刻みを適用する。@param direction 増減方向 @returns なし */
+      function step(direction: 1 | -1): void {
+        const value = Number(speed.value);
+        speed.value = String(adjacentSpeed(isPresetSpeed(value) ? value : current.speeds[i], direction));
+        sync(true);
+      }
+      speed.addEventListener('keydown', /** 標準の固定刻みを置き換える。@param event キー操作 @returns なし */ event => {
+        if (speed.disabled || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
+        event.preventDefault();
+        step(event.key === 'ArrowUp' ? 1 : -1);
+      });
+      void speed.updateComplete.then(/** 描画後の増減ボタンを固定刻みの処理より先に扱う。@param なし @returns なし */ () => {
+        speed.shadowRoot?.addEventListener('pointerup', /** ボタンの方向を判定する。@param event ボタン操作 @returns なし */ event => {
+          const button = event.composedPath().find(/** スロット内の記号からもボタンを得る。@param node 経路上の要素 @returns ボタンか */ (node): node is HTMLButtonElement => node instanceof HTMLButtonElement);
+          if (!button || button.disabled || !button.part.contains('stepper')) return;
+          event.stopPropagation();
+          step(button.part.contains('stepper-increment') ? 1 : -1);
+        }, true);
+      });
       speed.addEventListener('input',sync.bind(null,false));
       speed.addEventListener('change',sync.bind(null,true));
     }
-    return [name,...inputs];
+    showSpeeds();
+    return [name,instant,...inputs];
   }
   render();
   await new Promise<void>(/** パネルの終了を待つ。@param resolve 終了処理 @returns なし */ resolve => {

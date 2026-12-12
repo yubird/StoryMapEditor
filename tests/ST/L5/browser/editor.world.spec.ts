@@ -81,7 +81,7 @@ test('新規ワールドから地域を作り編集して作品を保存し再�
   const pending = page.waitForEvent('download'); await page.locator('.world-header [data-world-command=save]').click();
   const saved = await pending, savedPath = await saved.path(); expect(savedPath).not.toBeNull();
   const work = await WorkPackage.open(new Blob([new Uint8Array(await readFile(savedPath!))]));
-  const savedManifest = JSON.parse(new TextDecoder().decode((await work.copyFiles()).get('manifest.json'))); expect(savedManifest.fileInfo.format).toEqual({ formatVersion: 11, subsetVersion: 0 });
+  const savedManifest = JSON.parse(new TextDecoder().decode((await work.copyFiles()).get('manifest.json'))); expect(savedManifest.fileInfo.format).toEqual({ formatVersion: 12, subsetVersion: 0 });
   expect(work.regions).toHaveLength(1); expect((await work.loadRegion(work.regions[0].id)).document.north).toBe('right'); expect((await work.loadRegion(work.regions[0].id)).document.name).toBe('変更した地域');
   expect(work.regions[0]).toMatchObject({ labelGap: 6, showLabel: false, fontSize: 28, labelSide: 'top', writing: 'vertical' });
   await expect(page.locator('.world-name')).toHaveText('保存試験');
@@ -525,15 +525,16 @@ test('ワールドの1セル配置・空形状の拒否・地形の矩形ブラ�
   expect(drawing.paint['18,11']).toBe('forest');
 });
 
-test('接続目印の移動による交差を拒否し、削除後も端点を残す', /** 交差時の復元と目印を外した保存結果を確認する。@param page 画面 @returns 完了 */ async ({page})=>{
+test('接続目印の移動による別ルートとの交差を許し、削除後も端点を残す', /** 接続先不一致での復元と交差後に目印を外した保存結果を確認する。@param page 画面 @returns 完了 */ async ({page})=>{
   await draftAcrossNames(page);
   const confirm=page.locator('.world-pen-actions').getByRole('button',{name:'確定',exact:true});
   await confirm.click();
   await clickWorld(page,10,10);await clickWorld(page,10,14);await confirm.click();
   await page.locator('.world-tools [data-world-tool=select]').click();
+  await dragWorld(page,[18,8],[10,10]);
+  await expect(page.locator('.world-status')).toContainText('共有頂点の接続先');
   await dragWorld(page,[18,8],[18,16]);
-  await expect(page.locator('.world-status')).toContainText('交差');
-  await clickWorld(page,18,8);
+  await clickWorld(page,18,16);
   await page.getByRole('button',{name:'目印を削除',exact:true}).click();
   const pending=page.waitForEvent('download');
   await page.locator('.world-header [data-world-command=save]').click();
@@ -541,5 +542,5 @@ test('接続目印の移動による交差を拒否し、削除後も端点を�
   const state=saved.drawingBase();
   expect(state.landmarks).toHaveLength(0);
   expect(state.drawing.routes).toHaveLength(2);
-  expect(state.drawing.routes![0].points).toEqual([{x:4.5,y:8.5,regionId:state.regions[0].id},{x:18.5,y:8.5}]);
+  expect(state.drawing.routes![0].points).toEqual([{x:4.5,y:8.5,regionId:state.regions[0].id},{x:18.5,y:16.5}]);
 });

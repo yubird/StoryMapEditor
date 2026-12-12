@@ -102,7 +102,7 @@ test('間取りの建具設定を編集モデルに読み込む', loadFloor);
 test('作品の通常読込とワールド保存で建具を保持する', workRoundtrip);
 test('作品のプリセット・形式・各階の建具の不正を拒否する', invalid);
 
-test('11.0で旧コメント項目と不正な補足を拒否する', /** 旧コメント項目と不正な配列を拒否する。@param なし @returns 完了 */ async () => {
+test('12.0で旧コメント項目と不正な補足を拒否する', /** 旧コメント項目と不正な配列を拒否する。@param なし @returns 完了 */ async () => {
   const old = await changedZip('comments.json', /** 廃止済みのファイル名を設定する。@param value コメントJSON @returns なし */ value => { value.comments[0].fileName = 'chapter1/002.txt'; });
   await assert.rejects(WorkPackage.open(old), /コメント/);
   for (const tags of [null, 'タグ', [null], ['　'], ['改\n行'], Array(6).fill('タグ')]) {
@@ -111,7 +111,7 @@ test('11.0で旧コメント項目と不正な補足を拒否する', /** 旧コ
   }
 });
 
-test('11.0で天井に届く窓プリセットと配置済みの窓を保存できる', /** 220cmと天井を超えるケースを検証する。@param なし @returns 完了 */ async () => {
+test('12.0で天井に届く窓プリセットと配置済みの窓を保存できる', /** 220cmと天井を超えるケースを検証する。@param なし @returns 完了 */ async () => {
   const path = 'regions/20000000-0000-4000-8000-000000000001/floorplans/10000000-0000-4000-8000-000000000001.json';
   const configuration = { sillHeightCm: 190, openingHeightCm: 30, treatment: 'opening' } as const;
   const blob = await changedZip(path, /** 窓を天井へ移す。@param value 間取り @returns なし */ value => { value.floorplan.fixtures[0].configuration = configuration; });
@@ -147,7 +147,7 @@ test('作品の通常読込は不正な形式番号と未対応の番号の組�
     { formatVersion: 7, subsetVersion: -1 },
     { formatVersion: 7, subsetVersion: Number.MAX_SAFE_INTEGER + 1 },
   ];
-  const unsupported = [0, 1, 2, 3].map(/** 旧作品の形式番号を作る。@param subsetVersion サブセット番号 @returns 未対応の組 */ subsetVersion => ({ formatVersion: 9, subsetVersion })).concat([{ formatVersion: 10, subsetVersion: 0 }, { formatVersion: 10, subsetVersion: 1 }, { formatVersion: 8, subsetVersion: 0 }, { formatVersion: 9, subsetVersion: 4 }, { formatVersion: 6, subsetVersion: 1 }, { formatVersion: 7, subsetVersion: 0 }, { formatVersion: 7, subsetVersion: 1 }, { formatVersion: 8, subsetVersion: 1 }]);
+  const unsupported = [0, 1, 2, 3].map(/** 旧作品の形式番号を作る。@param subsetVersion サブセット番号 @returns 未対応の組 */ subsetVersion => ({ formatVersion: 9, subsetVersion })).concat([{ formatVersion: 11, subsetVersion: 0 }, { formatVersion: 11, subsetVersion: 1 }, { formatVersion: 10, subsetVersion: 0 }, { formatVersion: 10, subsetVersion: 1 }, { formatVersion: 8, subsetVersion: 0 }, { formatVersion: 9, subsetVersion: 4 }, { formatVersion: 6, subsetVersion: 1 }, { formatVersion: 7, subsetVersion: 0 }, { formatVersion: 7, subsetVersion: 1 }, { formatVersion: 8, subsetVersion: 1 }]);
   for (const [formats, reason] of [[invalidFormats, /番号が不正/], [unsupported, /対応していない作品の保存形式/]] as const) {
     for (const format of formats) {
       const blob = await changedZip('manifest.json', /** 形式番号を試験値へ差し替える。@param manifest マニフェスト @returns なし */ manifest => { manifest.fileInfo.format = format; });
@@ -156,7 +156,7 @@ test('作品の通常読込は不正な形式番号と未対応の番号の組�
   }
 });
 
-test('11.0の地域と各階の配置光源は共有プリセット削除後も保存往復する', /** 展開した間取りの再保存と光源のない作品の保存を確認する。@param なし @returns 完了 */ async () => {
+test('12.0の地域と各階の配置光源は共有プリセット削除後も保存往復する', /** 展開した間取りの再保存と光源のない作品の保存を確認する。@param なし @returns 完了 */ async () => {
   const work = await WorkPackage.open(await createPackageZip(sampleFiles(1)));
   assert.equal(work.lightPresets.length,3);
   const regionId = work.regions[0].id, loaded = await work.loadRegion(regionId);
@@ -175,10 +175,10 @@ test('11.0の地域と各階の配置光源は共有プリセット削除後も�
   const upgraded = await WorkPackage.open(await old.encodeWorld(old.drawingBase(),new Date().toISOString()));
   const files = await upgraded.copyFiles(), decoder = new TextDecoder();
   assert.deepEqual(JSON.parse(decoder.decode(files.get('light-presets.json'))),{presets:[]});
-  assert.deepEqual(JSON.parse(decoder.decode(files.get('manifest.json'))).fileInfo.format,{formatVersion:11,subsetVersion:0});
+  assert.deepEqual(JSON.parse(decoder.decode(files.get('manifest.json'))).fileInfo.format,{formatVersion:12,subsetVersion:0});
 });
 
-test('11.0は欠落したプリセット一覧、不正な光源位置と取付面を拒否する', /** 読み込みの異常系を確認する。@param なし @returns 完了 */ async () => {
+test('12.0は欠落したプリセット一覧、不正な光源位置と取付面を拒否する', /** 読み込みの異常系を確認する。@param なし @returns 完了 */ async () => {
   const files=sampleFiles(1), encoder=new TextEncoder(), decoder=new TextDecoder();
   files.delete('light-presets.json');
   await assert.rejects(WorkPackage.open(await createPackageZip(files)),/ファイル一覧/);
@@ -197,7 +197,7 @@ test('11.0は欠落したプリセット一覧、不正な光源位置と取付�
   assert.throws(/** 不正な角を検証する。@param なし @returns 復元結果 */ () => unpackFloor(floor),/光源/);
 });
 
-test('11.0の登録棟・建具の実寸・天井灯は読み込みと再保存で維持される', /** 展開サンプルを通常経路で往復する。@param なし @returns 完了 */ async () => {
+test('12.0の登録棟・建具の実寸・天井灯は読み込みと再保存で維持される', /** 展開サンプルを通常経路で往復する。@param なし @returns 完了 */ async () => {
   const blob = await createPackageZip(sampleFiles(2));
   const work = await WorkPackage.open(blob);
   const saved = await work.encodeWorld(work.drawingBase(),new Date().toISOString());
@@ -242,14 +242,14 @@ test('未展開の天井灯も別名保存で高さを明記し、所属棟と�
   await assert.rejects(validateWorkFixtures(await createPackageZip(latest)),/天井光源/);
 });
 
-test('11.0の間取りは旧坑口の一覧を拒否する', /** 間取りの内容を確認する通常の検証経路で拒否されることを確認する。@param なし @returns 完了 */ async () => {
+test('12.0の間取りは旧坑口の一覧を拒否する', /** 間取りの内容を確認する通常の検証経路で拒否されることを確認する。@param なし @returns 完了 */ async () => {
   const path = 'regions/20000000-0000-4000-8000-000000000001/floorplans/10000000-0000-4000-8000-000000000001.json';
   const blob = await changedZip(path, /** 廃止した項目を追加する。@param data 間取りJSON @returns なし */ data => { data.floorplan.tunnels = []; });
   await assert.rejects(validateWorkFixtures(blob), /間取りにトンネル/);
 });
 
-test('11.0の地域トンネルは定義サンプルを復元し、形式違い・必須項目の欠落・不正な座標を拒否する', /** 通常読み込みとWorker共通の地域検証を確かめる。@param なし @returns 完了 */ async () => {
-  const work = await WorkPackage.open(await createPackageZip(sampleFiles(0,11)));
+test('12.0の地域トンネルは定義サンプルを復元し、形式違い・必須項目の欠落・不正な座標を拒否する', /** 通常読み込みとWorker共通の地域検証を確かめる。@param なし @returns 完了 */ async () => {
+  const work = await WorkPackage.open(await createPackageZip(sampleFiles(0,12)));
   const id = work.regions[0].id, path = `regions/${id}/region.json`;
   const {document} = await work.loadRegion(id);
   const tunnel = document.tunnels![0];
@@ -273,19 +273,21 @@ test('11.0の地域トンネルは定義サンプルを復元し、形式違い�
   manifest.fileInfo.format={formatVersion:9,subsetVersion:3};
   files.set('manifest.json',encoder.encode(JSON.stringify(manifest)));
   await assert.rejects(WorkPackage.open(await createPackageZip(files)),/対応していない/);
-  manifest.fileInfo.format={formatVersion:11,subsetVersion:1};
+  manifest.fileInfo.format={formatVersion:12,subsetVersion:1};
   files.set('manifest.json',encoder.encode(JSON.stringify(manifest)));
   await assert.rejects(WorkPackage.open(await createPackageZip(files)),/対応していない/);
 });
 
-test('11.0の標準移動手段を保存せず、ワールドと地域のルートを再編集して保存する', /** 共有頂点とプリセットの参照を保存往復する。@param なし @returns 完了 */ async () => {
-  const files = sampleFiles(0, 11), work = await WorkPackage.open(await createPackageZip(files));
+test('12.0の標準移動手段を保存せず、ワールドと地域のルートを再編集して保存する', /** 共有頂点とプリセットの参照を保存往復する。@param なし @returns 完了 */ async () => {
+  const files = sampleFiles(0, 12), work = await WorkPackage.open(await createPackageZip(files));
   const state = work.drawingBase(), id = work.regions[0].id;
   assert.equal(state.travelModes.length, 2);
   assert.equal(state.travelModes[0].id, 'walk');
   assert.equal(state.drawing.routes![0].points[0].regionId, id);
   assert.deepEqual(state.drawing.routes![0].points[1], state.drawing.routes![1].points[0]);
   assert.equal(state.drawing.routes![1].points[1].landmarkId, state.landmarks[1].id);
+  assert.equal(state.travelModes[1].instant,false);
+  state.travelModes[1].instant = true;
   state.travelModes[1].name = '改称した渡し船';
   state.travelModes[1].speeds = [4, 5.5, 20];
   state.drawing.routes![1].speedPercent = 400;
@@ -305,6 +307,12 @@ test('11.0の標準移動手段を保存せず、ワールドと地域のルー�
   assert.deepEqual(saved.travelModes, state.travelModes);
   assert.deepEqual(saved.drawingBase().drawing.routes, state.drawing.routes);
   assert.deepEqual((await saved.loadRegion(id)).document.routes, document.routes);
+  const restored = saved.drawingBase();
+  restored.travelModes[1].instant = false;
+  const normal = await WorkPackage.open(await saved.encodeWorld(restored,new Date().toISOString()));
+  assert.deepEqual(normal.travelModes, restored.travelModes);
+  assert.deepEqual(normal.travelModes[1].speeds, [4,5.5,20]);
+  assert.equal((await normal.loadRegion(id)).document.routes![0].speedPercent,10);
   state.drawing.routes = [state.drawing.routes![0]];
   document.routes = [];
   state.travelModes.splice(1);
@@ -314,10 +322,22 @@ test('11.0の標準移動手段を保存せず、ワールドと地域のルー�
   assert.deepEqual((await standard.loadRegion(id)).document.routes, []);
 });
 
-test('11.0は必須配列の欠落、標準の上書き、不正な速度・形状・接続を拒否する', /** 読み込み時に欠損を初期値で補わないことを検証する。@param なし @returns 完了 */ async () => {
-  const files = sampleFiles(0, 11), decoder = new TextDecoder(), encoder = new TextEncoder();
+test('12.0は必須配列の欠落、標準の上書き、不正な速度・形状・接続を拒否する', /** 読み込み時に欠損を初期値で補わないことを検証する。@param なし @returns 完了 */ async () => {
+  const files = sampleFiles(0, 12), decoder = new TextDecoder(), encoder = new TextEncoder();
   const world = JSON.parse(decoder.decode(files.get('world.json'))), [a,b] = world.drawingData.routes;
   const path = 'travel-presets.json', [mode] = JSON.parse(decoder.decode(files.get(path))).presets;
+  for (const instant of [false,true]) {
+    for (const speeds of [undefined,[1,2,1225],[1,2,100.1],[1,2,10_010_000],[3,3,4]]) {
+      const invalid = new Map(files);
+      invalid.set(path,encoder.encode(JSON.stringify({presets:[{...mode,instant,speeds}]})));
+      await assert.rejects(WorkPackage.open(await createPackageZip(invalid)),/移動手段/);
+    }
+  }
+  for (const instant of [undefined,null,0,'false']) {
+    const invalid = new Map(files);
+    invalid.set(path,encoder.encode(JSON.stringify({presets:[{...mode,instant}]})));
+    await assert.rejects(WorkPackage.open(await createPackageZip(invalid)),/移動手段/);
+  }
   const missing = new Map(files); missing.delete(path);
   await assert.rejects(WorkPackage.open(await createPackageZip(missing)), /ファイル/);
   for (const value of [{}, {presets:null}, {presets:[mode,mode]}, {presets:[{...mode,id:'walk'}]}, {presets:[{...mode,name:' '}]},
@@ -349,7 +369,7 @@ test('11.0は必須配列の欠落、標準の上書き、不正な速度・形�
   await assert.rejects(store.floorplan(floor.id, floor.facilityId), /ルート/);
 });
 
-test('11.0の戸・窓・光源・移動手段は各40件を保存往復し、標準込み41件を拒否する', /** 各一覧の上限と標準分の除外を検証する。@param なし @returns 完了 */ async () => {
+test('12.0の戸・窓・光源・移動手段は各40件を保存往復し、標準込み41件を拒否する', /** 各一覧の上限と標準分の除外を検証する。@param なし @returns 完了 */ async () => {
   const files = sampleFiles();
   fillUserPresets(files, 39);
   const work = await WorkPackage.open(await createPackageZip(files));

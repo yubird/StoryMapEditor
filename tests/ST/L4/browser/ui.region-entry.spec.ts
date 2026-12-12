@@ -322,7 +322,7 @@ test('建具設定が欠けたv9.0地域への遷移をWorkerで止める', /** 
 /** 地域ポイントの保存座標を確認する。@param position 座標 @param x 基準列 @param y 基準行 @returns なし */
 function assertRegionPosition(position: { X: number; Y: number; SX: number; SY: number }, x: number, y: number): void { expect(position).toEqual({ X: x, Y: y, SX: 0, SY: 0 }); }
 
-test('11.0の地域ルートの移動手段が存在しないとWorkerが入場を止める', /** 未表示地域も作品の追加手段を参照する。@param page ブラウザ @returns 完了 */ async ({ page }) => {
+test('12.0の地域ルートの移動手段が存在しないとWorkerが入場を止める', /** 未表示地域も作品の追加手段を参照する。@param page ブラウザ @returns 完了 */ async ({ page }) => {
   const { files, region } = await sampleWorkFiles(), path = `regions/${region}/region.json`;
   const raw = JSON.parse(new TextDecoder().decode(files.get(path)));
   raw.drawingData.routes = [{ id: crypto.randomUUID(), points: [{ x: .5, y: .5 }, { x: 1.5, y: .5 }], travelModeId: crypto.randomUUID(), speedPercent: 100 }];

@@ -1,15 +1,40 @@
 import { formatRouteDistance, formatRouteTime } from './format.ts';
-import {nearLine,routeKey,levels,travelMinutes,type RouteBook} from './network.ts';
+import {nearLine,routeKey,levels,travelMinutes,walking,type RouteBook} from './network.ts';
 import { cell } from '../../utils/grid.ts';
 import { regionWalkStop, type RegionWalk } from '../map/route-path.ts';
 import { routeMeters, walkingEstimates } from './walking.ts';
 import type { Cell, CellKey, MapDrawing } from '../../models/map.ts';
+/** 通過順に手段を並べ、連続して同じ条件で移動する部分をまとめる。
+ * @param walk 探索した行程
+ * @param book ルートと移動手段
+ * @returns 字下げして表示する移動手段の一覧
+ */
+function travelModeList(walk: RegionWalk, book: RouteBook): HTMLOListElement {
+  const list = document.createElement('ol');
+  list.className = 'route-travel-modes';
+  list.setAttribute('aria-label', '移動手段');
+  let lastId: string | undefined, lastRatio: number | undefined;
+  for (const edge of walk.edges) {
+    if (edge.access) continue;
+    const line = book.routes.find(/** 設定ルートを探す。@param route ルート @returns 区間の所属先か */ route => route.id === edge.routeId);
+    const mode = book.modes.find(/** 参照先を探す。@param entry 移動手段 @returns IDの一致 */ entry => entry.id === line?.travelModeId) ?? walking;
+    const ratio = mode.instant ? undefined : line?.speedPercent ?? 100;
+    if (mode.id === lastId && ratio === lastRatio) continue;
+    const item = document.createElement('li');
+    item.textContent = mode.name + (mode.instant ? ' ∞' : ratio === 100 ? '' : ' ' + ratio + '%');
+    list.append(item);
+    lastId = mode.id;
+    lastRatio = ratio;
+  }
+  return list;
+}
+
 /** モード別の探索を支える一時表示・経由地・時間表示の共通基盤。 */
 export abstract class RouteSession {
   /** モード専用の探索Workerを作る。@param なし @returns Worker */
   protected abstract createWorker(): Worker;
   book?:RouteBook;
-  private onLine:boolean[]=[];
+  private stopRouteIds: (string | undefined)[]=[];
   walk: RegionWalk | null = null;
   stops: CellKey[] = [];
   busy = false;
@@ -18,7 +43,7 @@ export abstract class RouteSession {
   private worker: Worker | null = null;
   private retryIndex: number | null = null;
   /** 探索を終了し、処理中の計算も取り消す。@param なし @returns なし */
-  clear(): void { this.worker?.terminate(); this.worker = null; this.stops = []; this.onLine=[]; this.walk = null; this.busy = false; this.warning = ''; this.retryIndex = null; this.addingWaypoint = false; }
+  clear(): void { this.worker?.terminate(); this.worker = null; this.stops = []; this.stopRouteIds=[]; this.walk = null; this.busy = false; this.warning = ''; this.retryIndex = null; this.addingWaypoint = false; }
   /** 次の経路上のクリックで経由地を一つ追加する状態にする。@param なし @returns なし */
   beginWaypoint(): void { if (!this.busy && this.walk && this.stops.length < 12) { this.addingWaypoint = true; this.warning = ''; } }
   /** 出発点・到着点・経由地を追加する。@param doc 地域の道路とトンネル。ワールドならnull @param at 選択セル @param changed 画面更新 @param pointer 実際のクリック位置 @param tolerance 坑口・内部経路の選択余白 @returns なし */
@@ -38,7 +63,7 @@ export abstract class RouteSession {
       return;
     }
     at=stop;
-    if (!this.stops.length) { this.stops = [at]; this.onLine=[!!hit]; this.warning = ''; changed(); return; }
+    if (!this.stops.length) { this.stops = [at]; this.stopRouteIds=[hit?.line.id]; this.warning = ''; changed(); return; }
     if (this.stops.includes(at)) { this.warning = '別の位置を選んでください。'; changed(); return; }
     let editedIndex: number;
     if (this.stops.length === 1) { this.stops.push(at); editedIndex = 1; }
@@ -47,41 +72,38 @@ export abstract class RouteSession {
       if (this.stops.length >= 12) { this.warning = '経由地は最大10か所です。'; changed(); return; }
       editedIndex = this.stops.length - 1; this.stops.splice(editedIndex, 0, at);
     }
-    if(this.retryIndex===null)this.onLine.splice(editedIndex,0,!!hit);
-    else this.onLine[editedIndex]=!!hit;
+    if(this.retryIndex===null)this.stopRouteIds.splice(editedIndex,0,hit?.line.id);
+    else this.stopRouteIds[editedIndex]=hit?.line.id;
     this.retryIndex = null; this.addingWaypoint = false;
     this.warning = ''; this.busy = true; this.walk = null; changed();
     this.worker?.terminate(); this.worker = this.createWorker();
     this.worker.onmessage = completed; this.worker.onerror = failed;
     const roads: CellKey[] = []; for (const [key, value] of Object.entries(doc?.paint ?? {})) if (value === 'road' || value === 'street') roads.push(key as CellKey);
-    this.worker.postMessage({roads,lines:this.book?.routes??[],onLine:this.onLine, stops:this.stops, tunnels:doc?.tunnels ?? []}); const session = this;
+    this.worker.postMessage({roads,lines:this.book?.routes??[],stopRouteIds:this.stopRouteIds, stops:this.stops, tunnels:doc?.tunnels ?? []}); const session = this;
     /** 結果を一時表示へ反映する。@param event 経路 @returns なし */
     function completed(event: MessageEvent<RegionWalk | null>): void { session.busy = false; session.walk=event.data;
       session.retryIndex = event.data ? null : editedIndex; session.warning = event.data ? '' : session.book?.routes.length ? '指定地点を結ぶ経路がありません。' : '到達できる道路経路がありません。'; session.worker?.terminate(); session.worker = null; changed(); }
     /** 探索失敗を通知する。@param なし @returns なし */
     function failed(): void { session.busy = false; session.retryIndex = editedIndex; session.warning = 'ルート探索に失敗しました。'; session.worker?.terminate(); session.worker = null; changed(); }
   }
-  /** 距離と3段階の所要時間を表示する。@param doc 道路を持つ編集面 @returns 右ペイン説明 */
-  description(doc: Pick<MapDrawing, 'cellMeters' | 'division'>): string {
+  /** 距離・移動手段と3段階の所要時間を表示する。@param doc 探索した図面 @returns 右ペインの表示内容 */
+  description(doc: Pick<MapDrawing, 'cellMeters' | 'division'>): DocumentFragment {
+    const result = document.createDocumentFragment();
     const lines = ['ルート探索', !this.stops.length ? '出発点を選択中' : this.stops.length === 1 ? '到着点を選択中' : `出発 → 経由地${this.stops.length - 2}か所 → 到着`];
     if (this.busy) lines.push('探索中…');
     if (this.walk) {
       const meters = routeMeters(this.walk.distance,doc);
       lines.push(`行程 ${formatRouteDistance(meters)}`);
       if(this.book && this.walk.edges.some(/** 設定区間を調べる。@param edge 区間 @returns 利用したか */ edge=>edge.routeId)){
-        const used=new Set<string>();
-        for(const edge of this.walk.edges){
-          if(edge.access)continue;
-          const line=this.book.routes.find(/** 区間を照合する。@param r ルート @returns 一致 */ r=>r.id===edge.routeId);
-          const mode=this.book.modes.find(/** 手段を得る。@param m 手段 @returns 一致 */ m=>m.id===line?.travelModeId);
-          used.add((mode?.name??'徒歩')+(line && line.speedPercent!==100?' '+line.speedPercent+'%':''));
-        }
-        lines.push([...used].join('・'));
+        lines.push('移動手段：');
+        result.append(lines.join('\n'), travelModeList(this.walk, this.book));
+        lines.length = 0;
         for(const [i,t] of travelMinutes(this.walk.edges,routeMeters(1,doc),this.book).entries()) lines.push(levels[i]+'：'+formatRouteTime(t));
       } else for (const {name,speedKmh,minutes} of walkingEstimates(meters)) lines.push(`${name}：${formatRouteTime(minutes)}（${speedKmh}km/h）`);
       lines.push(this.addingWaypoint ? '経由地を選択中' : '経由地は最大10か所');
     }
     if (this.warning) lines.push(`⚠ ${this.warning}`);
-    return lines.join('\n');
+    result.append(lines.join('\n'));
+    return result;
   }
 }

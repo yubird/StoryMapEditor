@@ -98,7 +98,7 @@ async function nativeTunnel():Promise<void>{
 
 test('製品版で山と線路から経路を下書きし、既存坑口の保存と削除ができる',nativeTunnel);
 
-test('11.0の山トンネルを確定・再編集・保存して開き直す', /** 確定と取消、他経路の拒否、保存往復を出力アプリで確認する。@param なし @returns 完了 */ async () => {
+test('12.0の山トンネルを確定・再編集・保存して開き直す', /** 確定と取消、他経路の拒否、保存往復を出力アプリで確認する。@param なし @returns 完了 */ async () => {
   const doc = createDocument(24,24);
   for (let x=12;x<44;x++) for (let y=8;y<36;y++) doc.paint[`${x},${y}`]='mountain';
   const path = join(await mkdtemp(join(tmpdir(),'mountain-route-')),'山.smepkg');

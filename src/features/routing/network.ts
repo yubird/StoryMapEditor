@@ -3,29 +3,62 @@ import {cell,key} from '../../utils/grid.ts';
 import {closestTrackPoint} from '../track/line-geometry.ts';
 import type {WalkEdge} from '../map/route-path.ts';
 
-export interface TravelMode { id:string; name:string; speeds:number[] }
-export const walking:TravelMode={id:'walk',name:'徒歩',speeds:[3,4,5]};
+export interface TravelMode { id:string; name:string; instant:boolean; speeds:number[] }
+export const walking:TravelMode={id:'walk',name:'徒歩',instant:false,speeds:[3,4,5]};
 export const levels=['低速','標準','高速'];
 
-/** 変更方向の隣の速度と同値・逆転になる間だけ、同じ差分を伝える。0.1 km/h単位の整数で計算する。
+/** 比率を適用する前の登録速度上限（km/h）。 */
+export const maximumSpeed = 10_000_000;
+
+/** 速度帯ごとの刻みを返す。@param ticks 0.1 km/h単位の速度 @returns 同単位の刻み */
+function speedStep(ticks: number): number {
+  let step = 1;
+  while (step < 100_000 && ticks >= step * 1000) step *= 10;
+  return step;
+}
+
+/** 直接入力と保存形式の速度制約を判定する。@param value 時速 @returns 設定可能か */
+export function isPresetSpeed(value: unknown): value is number {
+  if (typeof value !== 'number' || value <= 0 || value > maximumSpeed) return false;
+  const ticks = value * 10;
+  return Number.isInteger(ticks) && ticks % speedStep(ticks) === 0;
+}
+
+/** 境界から減らすときは下の速度帯の刻みを使う。@param speed 現在の時速 @param direction 増減方向 @returns 隣の設定可能な時速 */
+export function adjacentSpeed(speed: number, direction: 1 | -1): number {
+  const ticks = speed * 10;
+  const step = speedStep(direction > 0 ? ticks : ticks - 1);
+  return Math.min(maximumSpeed, Math.max(0.1, (ticks + direction * step) / 10));
+}
+
+/** 上位の速度を置く余地を残した段階別の上限。@param index 低速からの位置 @returns 最大時速 */
+export function speedLimit(index: number): number {
+  return maximumSpeed - (2 - index) * speedStep(maximumSpeed * 10) / 10;
+}
+
+/** 順序が崩れる隣の値だけに変更量を伝え、速度帯をまたぐときは変更方向の刻みに合わせる。
  * @param speeds 入力開始時の低速・標準・高速
  * @param index 変更する速度の位置
  * @param value 入力した速度（km/h）
- * @returns 下限補正後の3段階。刻み違い・範囲外は未定義
+ * @returns 上下限補正後の3段階。刻み違い・範囲外は未定義
  */
-export function adjustSpeeds(speeds:readonly number[],index:number,value:number):number[]|undefined {
-  const ticks=value*10;
-  if(!Number.isSafeInteger(ticks)||ticks<=0)return;
-  const delta=Math.max(index+1,ticks)-speeds[index]*10;
-  const next=[...speeds];
-  next[index]=Math.max(index+1,ticks)/10;
-  const direction=Math.sign(delta);
-  if(direction===0)return next;
-  for(let i=index+direction;i>=0 && i<next.length;i+=direction){
-    if((next[i]-next[i-direction])*direction>0)break;
-    next[i]=Math.max(i+1,speeds[i]*10+delta)/10;
+export function adjustSpeeds(speeds: readonly number[], index: number, value: number): number[] | undefined {
+  if (!isPresetSpeed(value)) return;
+  const next = [...speeds];
+  next[index] = Math.min(speedLimit(index), Math.max((index + 1) / 10, value));
+  const delta = next[index] * 10 - speeds[index] * 10;
+  if (!delta) return next;
+  const direction = delta > 0 ? 1 : -1;
+  for (let i = index + direction; i >= 0 && i < next.length; i += direction) {
+    const previous = next[i - direction];
+    if ((next[i] - previous) * direction > 0) break;
+    const ticks = speeds[i] * 10 + delta;
+    const step = speedStep(ticks);
+    const aligned = (direction > 0 ? Math.ceil(ticks / step) : Math.floor(ticks / step)) * step / 10;
+    next[i] = direction > 0 ? Math.min(speedLimit(i), Math.max(adjacentSpeed(previous, 1), aligned))
+      : Math.max((i + 1) / 10, Math.min(adjacentSpeed(previous, -1), aligned));
   }
-  if(next[0]<next[1] && next[1]<next[2] && Number.isSafeInteger(next[2]*10))return next;
+  return next;
 }
 
 export interface RoutePoint extends Cell { regionId?:string; landmarkId?:string }
@@ -52,8 +85,8 @@ export type Links=Map<WalkNode,(Omit<WalkEdge,'from'|'to'> & {to:WalkNode})[]>;
 /** 探索頂点の位置を得る。@param node 頂点 @returns 計測座標 */
 export function coordinate(node:WalkNode):CellKey {return typeof node==='string'?node:node.at;}
 
-/** 乗降用の頂点と探索地点を追加する。@param links 隣接表 @param roads 道路 @param lines 設定ルート @param stops 全地点 @param onLine ルート上の指定フラグ @returns 通過順の探索頂点 */
-export function connectLines(links:Links,roads:Set<CellKey>,lines:LineRoute[],stops:CellKey[],onLine:boolean[]):WalkNode[]{
+/** 乗降用の頂点と探索地点を追加する。@param links 隣接表 @param roads 道路 @param lines 設定ルート @param stops 全地点 @param stopRouteIds 各地点で選択した設定ルートのID（道路・地下は未指定） @returns 通過順の探索頂点 */
+export function connectLines(links:Links,roads:Set<CellKey>,lines:LineRoute[],stops:CellKey[],stopRouteIds: (string | undefined)[]):WalkNode[]{
   const vertices=new Map<CellKey,WalkNode>();
   /** 共有点を登録する。@param at 座標 @returns 登録済み頂点 */
   function vertex(at:CellKey):WalkNode {
@@ -75,12 +108,19 @@ export function connectLines(links:Links,roads:Set<CellKey>,lines:LineRoute[],st
     const node=vertex(at);
     if(roads.has(road))join(node,road);
   }
-  const result=stops.map(/** ルート指定だけを独立させる。@param at 位置 @param i 順番 @returns 頂点 */ (at,i)=>onLine[i]?vertex(at):at);
+  // 別ルートの頂点と同じ座標でも、選択した線の途中ならその線だけの探索地点にする。
+  const result = stops.map(/** 指定地点の所属を決める。@param at 位置 @param i 順番 @returns 探索頂点 */ (at, i): WalkNode => {
+    const id = stopRouteIds[i];
+    if (!id) return at;
+    const line = lines.find(/** 選択した線を探す。@param item 候補 @returns IDの一致 */ item => item.id === id);
+    return line?.points.some(/** 実際の頂点か調べる。@param p 頂点 @returns 座標の一致 */ p => routeKey(p) === at)
+      ? vertex(at) : { at };
+  });
   for(const line of lines) for(let i=1;i<line.points.length;i++){
     const start=line.points[i-1],end=line.points[i];
     const nodes=[vertex(routeKey(start)),vertex(routeKey(end))];
-    for(const stop of result){
-      if(typeof stop==='string'||nodes.includes(stop))continue;
+    for (const [index, stop] of result.entries()) {
+      if (stopRouteIds[index] !== line.id || typeof stop === 'string' || nodes.includes(stop)) continue;
       const pos=cell(stop.at),p={x:pos.x+.5,y:pos.y+.5};
       const q=closestTrackPoint({start,end},p);
       if(q && lengthOf(q,p)<1e-8)nodes.push(stop);
@@ -111,8 +151,12 @@ export function travelMinutes(edges:WalkEdge[],meters:number,book:RouteBook):num
   for(const edge of edges){
     const line=edge.routeId?book.routes.find(/** 対象を照合する。@param r ルート @returns 一致 */ r=>r.id===edge.routeId):undefined;
     const mode=book.modes.find(/** 速度を参照する。@param m 登録手段 @returns 一致 */ m=>m.id===line?.travelModeId)??walking;
+    if (mode.instant) continue;
     const km=lengthOf(cell(edge.from),cell(edge.to))*meters/1000;
     for(let i=0;i<3;i++)totals[i]+=km*60/routeSpeed(mode.speeds[i],line?.speedPercent??100);
   }
-  return totals.map(/** 合計後に切り上げる。@param t 分 @returns 表示分 */ t=>Math.max(1,Math.ceil(t-1e-9)));
+  return totals.map(/** 0分を保ち、正の時間は浮動小数点誤差を除いて切り上げる。@param t 合計分 @returns 表示分 */ t => {
+    if (t === 0) return 0;
+    return t <= 1 ? 1 : Math.ceil(t - 1e-9);
+  });
 }

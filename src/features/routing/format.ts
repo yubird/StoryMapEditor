@@ -4,9 +4,10 @@ const week = 7 * day;
 
 /** 合計済みの行程を所要時間に応じた精度で表示する。
  * @param minutes 休憩・宿泊・待機を除いた合計分数
- * @returns 約を付けた表示用の所要時間
+ * @returns 0分または約を付けた所要時間
  */
 export function formatRouteTime(minutes: number): string {
+  if (minutes === 0) return '0分';
   const step = minutes < hour ? 1 : minutes < day ? 10 : minutes < week ? hour : day;
   const rounded = Math.round(minutes / step) * step;
   // 繰り上がり後の値で単位を選び直す。

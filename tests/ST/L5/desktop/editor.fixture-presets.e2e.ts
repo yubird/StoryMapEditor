@@ -11,7 +11,7 @@ import { VIEW_MARGIN } from '../../../../src/features/canvas/viewport.ts';
 import { CANVAS_METRICS } from '../../../../src/features/canvas/metrics.ts';
 import { canvasPoint, enterFloorplan, selectFacility } from '../../../helpers/canvas.ts';
 
-/** 環境で指定した検証作品、または建具のある11.0試験作品を用意する。@param useConfigured 指定作品を使用するか @returns 一時ファイルのパスと作品 */
+/** 環境で指定した検証作品、または建具のある12.0試験作品を用意する。@param useConfigured 指定作品を使用するか @returns 一時ファイルのパスと作品 */
 async function testWork(useConfigured = true): Promise<{ path: string; work: WorkPackage }> {
   let bytes: Uint8Array;
   if (useConfigured && process.env.PHASE18_WORK) bytes = new Uint8Array(await readFile(process.env.PHASE18_WORK));
@@ -97,7 +97,7 @@ async function desktopWorkflow(): Promise<void> {
   } finally { await application.evaluate(quitWithoutSaving); await application.close(); }
 }
 test.setTimeout(180000);
-test('11.0作品を配布アプリで開いて建具設定と地域を表示する', desktopWorkflow);
+test('12.0作品を配布アプリで開いて建具設定と地域を表示する', desktopWorkflow);
 
 /** 配布アプリで窓を追加し、通常クリックとShiftクリックで同種建具を複数選択する。@param なし @returns 完了 */
 async function desktopFixtureSelection(): Promise<void> {

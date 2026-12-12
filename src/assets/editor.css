@@ -16,7 +16,7 @@ input, select { border: 1px solid; border-radius: 5px; padding: 7px; min-width: 
 .route-speed-preview th { padding: 5px 4px; background: var(--wa-color-neutral-fill-normal); font-weight: 500; }
 .route-speed-preview td { padding: 7px 4px; border-top: 1px solid var(--editor-divider); font-size: 1rem; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .route-speed-preview :is(th, td) + :is(th, td) { border-left: 1px solid var(--editor-divider); }
-.world-error { color: #ffaf9f; }
+.world-error, .route-confirm-error { color: #ffaf9f; }
 .world-view { height: 100vh; display: grid; grid-template-rows: 48px 44px minmax(0, 1fr) 30px; }
 .world-header, .world-toolbar { display: flex; align-items: center; gap: 10px; padding: 6px 16px; border-bottom: 1px solid; }
 .world-name { margin-right: auto; }
@@ -209,7 +209,7 @@ dialog input[type=color] { width: 100%; height: 38px; padding: 3px; }
 .fixture-preset-detail { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-content: start; min-width: 0; }
 .fixture-preset-preview { height: 260px; max-width: 100%; justify-self: center; }
 .fixture-preset-detail label { display: grid; gap: 4px; }
-.fixture-ceiling-toggle { margin-block: 6px; }
+.fixture-ceiling-toggle, .travel-instant-toggle { margin-block: 6px; }
 .fixture-preset-dimensions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: 8px; }
 .fixture-preset-dimensions > span { grid-column: 1 / -1; }
 .fixture-preset-detail wa-number-input { min-width: 0; width: 100%; }
@@ -399,6 +399,7 @@ wa-breadcrumb-item::part(separator) { margin-inline: 8px; }
 .breadcrumb-divider { display: inline-block; width: 5px; height: 8px; background: currentColor; clip-path: polygon(0 0, 1.5px 0, 100% 50%, 1.5px 100%, 0 100%, 3.5px 50%); }
 :is(.inspector, .world-info, .preset-summary) { --inspector-value-indent: 8px; --inspector-label-size: 1rem; }
 .inspector-details { margin: 0; line-height: 1.45; }
+.route-travel-modes { list-style: none; margin: 0; padding: 0 0 0 var(--inspector-value-indent); overflow-wrap: anywhere; }
 .inspector-details > div:not([hidden]) ~ div:not([hidden]) { margin-top: 5px; }
 .inspector-details dt, :is(.inspector, .world-info) label:has(> select) { color: var(--editor-text-muted); }
 .inspector-details dd {
