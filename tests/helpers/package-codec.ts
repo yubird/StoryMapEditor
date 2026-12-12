@@ -62,7 +62,7 @@ export function fillUserPresets(files: TileFiles, count: number): void {
     doors.push({ id: crypto.randomUUID(), name: `戸${i}`, configuration: defaults.doors[0].configuration });
     windows.push({ id: crypto.randomUUID(), name: `窓${i}`, configuration: defaults.windows[0].configuration });
     lights.push({ id: crypto.randomUUID(), settings: { name: `光源${i}`, surface: 'ground', watts: 20, heightCm: 140 } });
-    modes.push({ id: crypto.randomUUID(), name: `移動手段${i}`, speeds: [6, 8, 10] });
+    modes.push({ id: crypto.randomUUID(), name: `移動手段${i}`, instant:false, speeds: [6, 8, 10] });
   }
   files.set('fixture-presets.json', encoder.encode(JSON.stringify({ doors, windows })));
   files.set('light-presets.json', encoder.encode(JSON.stringify({ presets: lights })));

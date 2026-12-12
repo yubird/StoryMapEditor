@@ -11,7 +11,7 @@ export function renderRegionInspector(host: RegionHost, info: HTMLElement, actio
   const doc = host.doc(), object = host.selected(), selection = host.selection(), tool = host.tool(), route = host.route();
   actions.replaceChildren();
   if (tool === 'route') {
-    info.textContent = route.description(doc); info.style.whiteSpace = 'pre-line';
+    info.replaceChildren(route.description(doc)); info.style.whiteSpace = 'pre-line';
     if (route.walk) host.actionButton(actions, 'route-waypoint', route.addingWaypoint ? '経由地を選択中' : '経由地を追加', route.busy || route.addingWaypoint || route.stops.length >= 12);
     host.actionButton(actions, 'route-clear', 'ルート探索を解除'); return;
   }

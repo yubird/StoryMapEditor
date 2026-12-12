@@ -170,8 +170,8 @@ test('ワールドで移動手段とルートを作成し、曲げて経由探�
   await expect(info).toContainText('徒歩　200%');
 });
 test('移動手段の削除はワールドと未表示地域の使用本数を分けて該当ルートだけを置換する', /** 同時に使う別の手段と元から徒歩の区間も保存往復する。@param fixture 画面 @returns 完了 */ async ({page}) => {
-  const ship = {id:crypto.randomUUID(),name:'渡し船',speeds:[6,8,10]};
-  const cart = {id:crypto.randomUUID(),name:'馬車',speeds:[5,10,15]};
+  const ship = {id:crypto.randomUUID(),name:'渡し船',instant:false, speeds:[6,8,10]};
+  const cart = {id:crypto.randomUUID(),name:'馬車',instant:false, speeds:[5,10,15]};
   /** 他の路線と重ならない水平なルートを作る。@param y 行 @param travelModeId 手段 @param speedPercent 速度比率 @returns 確定ルート */
   function line(y:number, travelModeId:string, speedPercent:number) {
     return {id:crypto.randomUUID(),points:[{x:4.5,y},{x:8.5,y}],travelModeId,speedPercent};
@@ -326,6 +326,15 @@ test('移動手段の三段階の連動と速度幅の個別調整',/** 増減�
   await speeds.last().locator('[part~=stepper-increment]').click();
   await check([3,4,5]);
   const low=speeds.first().locator('input'),high=speeds.last().locator('input');
+  await high.fill('999'); await high.blur();
+  await speeds.last().locator('[part~=stepper-increment]').click();
+  await check([3,4,1000]);
+  await high.press('ArrowUp'); await check([3,4,1010]);
+  await high.press('ArrowDown'); await high.press('ArrowDown'); await check([3,4,999]);
+  await high.fill('1225'); await high.blur();
+  await panel.getByRole('button',{name:'確定'}).click();
+  await expect(high).toBeVisible();
+  await high.fill('5');await high.blur();
   await low.fill('4');await low.blur();
   await check([4,5,6]);
   await low.fill('');await low.pressSequentially('20');await low.blur();
@@ -507,4 +516,127 @@ test('ワールドの下書きで交差を迂回し、確定前の変更を破�
   expect(routes[0]).toEqual(lines[0]);
   expect(routes[1].id).toBe(lines[1].id);
   expect(routes[1].points[1]).toEqual({x:10.5,y:14.5});
+});
+
+test('移動時間を伴わない馬車を保存し、再読込後に速度と比率を復元する', /** 速度の保持・適用と時間表示を検証する。@param fixture ブラウザ @returns 完了 */ async ({page}) => {
+  const cart = {id:crypto.randomUUID(), name:'馬車', instant:false, speeds:[8,12,18]};
+  const line = {id:crypto.randomUUID(), points:[{x:4.5,y:3.5},{x:8.5,y:3.5}], travelModeId:cart.id, speedPercent:80};
+  const buffer = await encodeFixture(JSON.stringify(createDocument(16,16)),{worldRoutes:[line], modes:[cart]});
+  const panel=page.locator('#extension-panel'), toggle=page.locator('[data-panel=travel-modes]');
+  const dialog=page.locator('dialog:modal'), ratio=dialog.locator('wa-number-input input');
+  const speed=panel.locator('wa-number-input input'), instant=panel.locator('wa-switch');
+  const confirm=panel.getByRole('button',{name:'確定'});
+  /** 保存データを開き馬車の編集に入る。@param data 作品 @returns 完了 */
+  async function openCart(data:Buffer):Promise<void>{
+    await page.goto('/');
+    await page.locator('#file').setInputFiles({name:'cart.smepkg',mimeType:'application/x-smepkg',buffer:data});
+    await toggle.click();
+    await panel.locator('.fixture-preset-name').filter({hasText:'馬車'}).click();
+    await panel.getByRole('button',{name:'編集',exact:true}).click();
+  }
+  /** 名前欄と速度欄の間にスイッチの上下余白があるか確認する。@param state 切り替え状態 @returns 完了 */
+  async function checkSpacing(state: string): Promise<void> {
+    const gaps = await instant.evaluate(/** 前後の入力欄との間隔を測る。@param control スイッチ @returns 上下の距離 */ control => {
+      const rect = control.getBoundingClientRect();
+      return [rect.top - control.previousElementSibling!.getBoundingClientRect().bottom,
+        control.nextElementSibling!.getBoundingClientRect().top - rect.bottom];
+    });
+    expect(gaps).toEqual([18,18]);
+    await panel.locator('.fixture-preset-detail').screenshot({animations:'disabled',path:pngPath('travel-instant-' + state + '.png')});
+  }
+  await openCart(buffer);
+  await checkSpacing('off');
+  await instant.click();
+  await checkSpacing('on');
+  await expect(speed.nth(1)).toBeDisabled();
+  await expect(speed.nth(1)).toHaveAttribute('placeholder','∞');
+  await confirm.click();
+  await panel.getByRole('button',{name:'追加する'}).click();
+  await panel.locator('wa-input input').fill('門');
+  await instant.click(); await confirm.click(); await toggle.click();
+  await clickWorld(page,6,3);
+  await page.getByRole('button',{name:'移動手段を設定'}).click();
+  await expect(ratio).toBeDisabled();
+  await expect(dialog.getByRole('cell')).toHaveText(['∞','∞','∞']);
+  await dialog.getByRole('button',{name:'移動手段を選択'}).click();
+  await dialog.locator('wa-dropdown-item').filter({hasText:'徒歩'}).click();
+  await expect(ratio).toBeEnabled();
+  await ratio.fill('15');
+  await dialog.getByRole('button',{name:'移動手段を選択'}).click();
+  await dialog.locator('wa-dropdown-item').filter({hasText:'馬車'}).click();
+  await expect(ratio).toBeDisabled();
+  await expect(ratio).toHaveValue('80');
+  await dialog.getByRole('button',{name:'確定'}).click();
+  await page.locator('.world-tools [data-world-tool=route]').click();
+  await clickWorld(page,4,3); await clickWorld(page,8,3);
+  await expect(page.locator('.world-selection')).toContainText('標準：0分');
+  const pending=page.waitForEvent('download');
+  await page.locator('.world-header [data-world-command=save]').click();
+  const saved=await readFile((await (await pending).path())!);
+  const work=await WorkPackage.open(new Blob([new Uint8Array(saved)]));
+  expect(work.travelModes[1]).toEqual({...cart,instant:true});
+  expect(work.travelModes[2]).toMatchObject({name:'門',instant:true,speeds:[3,4,5]});
+  expect(work.drawingBase().drawing.routes![0].speedPercent).toBe(80);
+  await openCart(saved);
+  await instant.click();
+  for(const [i,v] of cart.speeds.entries())await expect(speed.nth(i)).toHaveValue(String(v));
+  await confirm.click();
+  await panel.locator('.fixture-preset-name').filter({hasText:'門'}).click();
+  await panel.getByRole('button',{name:'編集',exact:true}).click();
+  await instant.click();
+  for(const [i,v] of [3,4,5].entries())await expect(speed.nth(i)).toHaveValue(String(v));
+  await panel.getByRole('button',{name:'キャンセル'}).click(); await toggle.click();
+  await clickWorld(page,6,3);
+  await page.getByRole('button',{name:'移動手段を設定'}).click();
+  await expect(ratio).toBeEnabled(); await expect(ratio).toHaveValue('80');
+  await expect(dialog.getByRole('cell')).toHaveText(['6.4','9.6','14.4']);
+});
+
+test('地域の時間を伴わないルートは速度比率と方向によらず0分になる', /** 地域の両方向を比率の上下限で検証する。@param fixture 画面 @returns 完了 */ async ({page})=>{
+  const gate={id:crypto.randomUUID(),name:'転移門',instant:true,speeds:[3,4,5]};
+  const doc=createDocument(16,16);
+  doc.routes=[];
+  for(const [y,speedPercent] of [[4,10],[8,400]]) {
+    doc.routes.push({id:crypto.randomUUID(),travelModeId:gate.id,speedPercent,points:[{x:4.5,y:y+.5},{x:20.5,y:y+.5}]});
+  }
+  const buffer=await encodeFixture(JSON.stringify(doc),{worldRoutes:[],modes:[gate]});
+  await page.goto('/');
+  await page.locator('#file').setInputFiles({name:'gate.smepkg',mimeType:'application/x-smepkg',buffer});
+  await enterRegionFromWorld(page);
+  for(const y of [4,8]){
+    await page.getByRole('button',{name:'ルート探索',exact:true}).click();
+    await click(page,y===4?4:20,y); await click(page,y===4?20:4,y);
+    for(const name of ['低速','標準','高速'])await expect(page.locator('#selection-info')).toContainText(name+'：0分');
+    await page.getByRole('button',{name:'ルート探索を解除',exact:true}).click();
+  }
+});
+
+test('行程の移動手段を通過順に並べ、別の手段を挟んだ徒歩を再掲する', /** 連続区間と乗り換え、長い名称の折り返しを確認する。@param fixture 画面 @returns 完了 */ async ({page}) => {
+  const gate = {id:crypto.randomUUID(),name:'次元ジャンプ',instant:true,speeds:[3,4,5]};
+  const ship = {id:crypto.randomUUID(),name:'SkyExpress'.repeat(5),instant:false,speeds:[6,8,10]};
+  /** 水平な区間を作る。@param start 始点 @param end 終点 @param travelModeId 手段 @param speedPercent 比率 @returns 確定ルート */
+  function line(start:number,end:number,travelModeId:string,speedPercent=100) {
+    return {id:crypto.randomUUID(),travelModeId,speedPercent,points:[{x:start+.5,y:5.5},{x:end+.5,y:5.5}]};
+  }
+  const worldRoutes=[line(4,6,'walk'),line(6,8,'walk'),line(8,10,gate.id,10),line(10,12,gate.id,400),line(12,16,'walk')];
+  const doc=createDocument(16,16);
+  doc.routes=[line(4,8,ship.id,80),line(8,12,ship.id,120),line(12,16,'walk')];
+  const buffer=await encodeFixture(JSON.stringify(doc),{worldRoutes,modes:[gate,ship]});
+  await page.goto('/');
+  await page.locator('#file').setInputFiles({name:'journey.smepkg',mimeType:'application/x-smepkg',buffer});
+  await page.locator('.world-tools [data-world-tool=route]').click();
+  await clickWorld(page,4,5); await clickWorld(page,16,5);
+  const world=page.locator('.world-selection');
+  await expect(world).toContainText('移動手段：');
+  await expect(world.getByRole('listitem')).toHaveText(['徒歩','次元ジャンプ ∞','徒歩']);
+  await expect(world).toContainText('標準：約4時間');
+  await page.locator('.world-selection-section').screenshot({path:pngPath('journey-world.png')});
+  await page.locator('.world-tools [data-world-tool=select]').click();
+  await enterRegionFromWorld(page);
+  await page.getByRole('button',{name:'ルート探索',exact:true}).click();
+  await click(page,16,5); await click(page,4,5);
+  const region=page.locator('#selection-info');
+  await expect(region.getByRole('listitem')).toHaveText(['徒歩',ship.name+' 120%',ship.name+' 80%']);
+  expect(await region.evaluate(/** 長い英数字が横へはみ出さないか調べる。@param el 情報欄 @returns 幅に収まるか */ el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await region.screenshot({path:pngPath('journey-region.png')});
 });

@@ -2,7 +2,7 @@ import { validateUserPresetCount } from '../../models/presets.ts';
 import type { MapDrawing } from '../../models/map.ts';
 import type { WorldState } from '../world/editing.ts';
 import { routeIssue } from './geometry.ts';
-import { isSpeedRatio, walking, type TravelMode, type LineRoute, type RoutePoint } from './network.ts';
+import { isPresetSpeed, isSpeedRatio, walking, type TravelMode, type LineRoute, type RoutePoint } from './network.ts';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -19,17 +19,18 @@ export function readTravelPresets(value: unknown): TravelMode[] {
   validateUserPresetCount(presets.length, '移動手段');
   const modes = [structuredClone(walking)];
   for (const raw of presets) {
-    const { id, name, speeds } = record(raw);
+    const { id, name, instant, speeds } = record(raw);
     if (typeof id !== 'string' || !uuid.test(id) || ids.has(id)) throw new Error('移動手段のIDが不正または重複しています。');
     if (typeof name !== 'string' || !name || name.trim() !== name || name.length > 300 || /[\r\n]/.test(name)) throw new Error('移動手段の名称が不正です。');
+    if (typeof instant !== 'boolean') throw new Error('移動手段の移動時間の設定が不正です。');
     if (!Array.isArray(speeds) || speeds.length !== 3) throw new Error('移動手段の速度は3段階必要です。');
     let previous = 0;
     for (const speed of speeds) {
-      if (typeof speed !== 'number' || !Number.isSafeInteger(speed * 10) || speed <= previous) throw new Error('移動手段の速度または順序が不正です。');
+      if (!isPresetSpeed(speed) || speed <= previous) throw new Error('移動手段の速度または順序が不正です。');
       previous = speed;
     }
     ids.add(id);
-    modes.push({ id, name, speeds: [...speeds] });
+    modes.push({ id, name, instant, speeds: [...speeds] });
   }
   return modes;
 }

@@ -2,6 +2,7 @@ import { drawRouteStroke, ROUTE_COLOR } from './render.ts';
 import type {Cell,MapDrawing} from '../../models/map.ts';
 import {routeIssue as issue} from './geometry.ts';
 import {themedButton} from '../../components/themed-button.ts';
+import type {WaNumberInput} from '../../components/themed-input.ts';
 import type {InputDialog} from '../../components/dialog.ts';
 import {isSpeedRatio,lengthOf,levels,nearLine,routeSpeed,speedRatio,type TravelMode,type RoutePoint,type RouteBook,type LineRoute} from './network.ts';
 
@@ -9,9 +10,10 @@ import {isSpeedRatio,lengthOf,levels,nearLine,routeSpeed,speedRatio,type TravelM
  * ルート設定の入力に合わせて3段階の適用速度を表示する。
  * @param modes 選択できる移動手段
  * @param options 各手段の選択肢
+ * @param savedRatio 現在のルートに登録された速度比率
  * @returns ダイアログが入力時に呼ぶ更新処理
  */
-function speedPreview(modes: TravelMode[], options: string[]) {
+function speedPreview(modes: TravelMode[], options: string[], savedRatio: number) {
   const table = document.createElement('table');
   table.className = 'route-speed-preview';
   table.createCaption().textContent = '移動速度（km/h）';
@@ -27,11 +29,15 @@ function speedPreview(modes: TravelMode[], options: string[]) {
     row.insertCell();
   }
   const format = new Intl.NumberFormat('ja-JP', { maximumFractionDigits: 2 });
-  /** 有効な入力に対応する速度だけを表示する。@param values 確定前の移動手段と比率 @returns 速度表 */
-  return function update(values: Record<string, string>): HTMLTableElement {
-    const mode = modes[options.indexOf(values.mode)], ratio = Number(values.ratio);
+  /** 有効な入力に対応する速度だけを表示する。@param values 確定前の移動手段と比率 @param form 設定フォーム @returns 速度表 */
+  return function update(values: Record<string, string>, form: HTMLFormElement): HTMLTableElement {
+    const mode = modes[options.indexOf(values.mode)];
+    const field = form.querySelector<WaNumberInput>('wa-number-input[name="ratio"]')!;
+    if (mode?.instant && !field.disabled) field.value = String(savedRatio);
+    field.disabled = !!mode?.instant;
+    const ratio = Number(field.value);
     for (const [index, cell] of Array.from(row.cells).entries()) {
-      cell.textContent = mode && isSpeedRatio(ratio) ? format.format(routeSpeed(mode.speeds[index], ratio)) : '—';
+      cell.textContent = mode?.instant ? '∞' : mode && isSpeedRatio(ratio) ? format.format(routeSpeed(mode.speeds[index], ratio)) : '—';
     }
     return table;
   };
@@ -243,7 +249,7 @@ export class LineEditor {
       info.textContent = 'ルートの下書き　' + distance.toLocaleString('ja-JP') + ' m\n制御点 ' + (line.points.length - 2) + '個';
       return;
     }
-    info.textContent='ルート　'+distance.toLocaleString('ja-JP')+' m\n'+mode.name+'　'+line.speedPercent+'%';
+    info.textContent='ルート　'+distance.toLocaleString('ja-JP')+' m\n'+mode.name+'　'+(mode.instant ? '∞' : line.speedPercent+'%');
     /** 割り当てと補正率を変更する。@param なし @returns 完了 */
     async function edit(){
       if(!line)return;
@@ -251,11 +257,11 @@ export class LineEditor {
       const values=await dialog.open('移動手段を設定',[
         {id:'mode',type:'select',label:'移動手段',options,value:options[modes.indexOf(mode)]},
         {id:'ratio',type:'number',label:'速度比率（%）',...speedRatio,value:String(line.speedPercent)}
-      ], '', speedPreview(modes, options));
+      ], '', speedPreview(modes, options, line.speedPercent));
       if(values && editor.book.routes.includes(line)){
         const before=structuredClone(editor.book.routes);
         line.travelModeId=modes[options.indexOf(values.mode)].id;
-        line.speedPercent=Number(values.ratio);
+        if (values.ratio !== undefined) line.speedPercent=Number(values.ratio);
         editor.changed(before);
       }
     }

@@ -969,7 +969,7 @@ export class WorldEditor {
     const actions = this.root.querySelector<HTMLElement>('.world-pen-actions')!; actions.replaceChildren(); if (!shape) this.brush.controls(actions);
     if(this.tool==='route'){
       selectionInfo.style.whiteSpace='pre-line';
-      selectionInfo.textContent=this.route.description(doc);
+      selectionInfo.replaceChildren(this.route.description(doc));
       if(this.route.walk){
         const via=themedButton(this.route.addingWaypoint?'経由地を選択中':'経由地を追加',this.waypoint.bind(this));
         via.disabled=this.route.addingWaypoint||this.route.stops.length>=12;actions.append(via);
