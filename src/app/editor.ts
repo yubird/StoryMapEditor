@@ -1,5 +1,6 @@
 import {LineEditor} from '../features/routing/line-editor.ts';
-import {openTravelModes} from '../features/routing/presets.ts';
+import type { LineRoute } from '../features/routing/network.ts';
+import { routeIssue } from '../features/routing/geometry.ts';
 import { reconcileMountainTunnels } from '../features/tunnel/terrain-edit.ts';
 import { focusToolCanvas } from '../components/tool-tooltip.ts';
 import { CEILING_RULE, pointVerticalContext, verticalLevels } from '../features/mcp/vertical-context.ts';
@@ -107,7 +108,7 @@ export class Editor {
   private commentTool = false;
   private selectedComment: string | null = null;
   private commentDrag: { before: MapDocument; id: string; offset: Cell } | null = null;
-  private lines=new LineEditor();
+  private lines=new LineEditor(this.commitRoutes.bind(this));
   private route = new RegionRoute();
   private feedback = new EditorFeedback(this.syncCommandState.bind(this));
   private modeBaseline: string | null = null;
@@ -206,7 +207,7 @@ export class Editor {
       if (draft.points.length >= 2) draft.pointer = undefined;
       this.requestRender();
     });
-    this.canvas.addEventListener('pointerup', this.up.bind(this)); this.canvas.addEventListener('pointercancel', this.cancelGesture.bind(this));
+    this.canvas.addEventListener('pointerup', this.up.bind(this)); this.canvas.addEventListener('pointercancel', this.cancelGesture.bind(this, false));
     this.stage.addEventListener('wheel', this.wheel.bind(this), { passive: false });
     element('#erase-targets').addEventListener('change', this.eraseChange.bind(this));
     document.body.classList.toggle('read-only',this.session.readOnly); document.body.classList.toggle('standalone-viewer',this.session.standaloneViewer);
@@ -887,10 +888,26 @@ export class Editor {
   private inside(p: Cell): boolean { return p.x >= 0 && p.y >= 0 && p.x < this.doc.cols * this.doc.division && p.y < this.doc.rows * this.doc.division; }
   /** セル位置をマップ内に収める。@param p 位置 @returns 範囲内の位置 */
   private clamp(p: Cell): Cell { return { x: Math.max(0, Math.min(this.doc.cols * this.doc.division - 1, p.x)), y: Math.max(0, Math.min(this.doc.rows * this.doc.division - 1, p.y)) }; }
+  /** 確定・取消後もルート設定を維持し、次の始点を待つ。@param confirm 確定するか @returns なし */
+  private finishRoute(confirm: boolean): void {
+    focusToolCanvas(this.canvas);
+    this.feedback.clearStatus();
+    if (confirm) {
+      const error = this.lines.confirm(this.doc);
+      if (error) this.message(error, true);
+      return;
+    }
+    this.lines.cancel();
+    this.update();
+  }
+  /** 地域ルートの変更を履歴と退避の対象にする。@param routes 変更前のルート @returns なし */
+  private commitRoutes(routes: LineRoute[]): void {
+    this.commit({ ...this.doc, routes });
+  }
   /** 編集前の文書を履歴へ保存する。@param before 編集前 @param brush ブラシの下地更新を通知済みか @param paletteReferences 色削除に伴う参照差分 @returns なし */
   private commit(before: MapDocument, brush = false, paletteReferences?: PaletteReferenceChange[]): void {
     if (!this.floorplan.plan()) {
-      const issue = reconcileMountainTunnels(before,this.doc);
+      const issue = reconcileMountainTunnels(before,this.doc) || routeIssue(this.doc.routes ?? [], this.doc);
       if (issue) {
         this.doc = before;
         this.update(); this.message(issue,true);
@@ -931,9 +948,9 @@ export class Editor {
     this.regionPointer.hideDirectionTooltip();
     this.floorplan.reconcile();
     const plan = this.floorplan.plan(), view = plan ?? this.doc, crumbs = element('#map-name');
-    const travel=this.session.worldEditor?.travel;
+    const travel=this.session.worldEditor?.travelModes;
     if(travel && this.session.workRegion && !plan){
-      this.lines.bind(travel.diagram(this.session.workRegion.id));
+      this.lines.bind({routes:this.doc.routes ??= [],modes:travel});
       this.route.book=this.lines.book;
     }else {this.lines.reset();this.route.book=undefined;}
     this.lights.sync(this.session.worldEditor?.mcpWork().id ?? '', (this.session.workRegion?.id ?? '')+'/'+this.measureView());
@@ -982,7 +999,7 @@ export class Editor {
     inspectorDetail(element('#selection-details'), '');
     this.renderSelectionControls();
     this.rails.trackEditor.view(this.measureView()); if (plan) this.floorplan.update(!!toolContext.hasConnectionFloor); else this.inspector(); this.rails.trackInspector(); this.rails.tunnelInspector(); this.updateBrushControls(); if (!this.lineBrush.editingShape) this.lineBrush.controls(element('#selection-actions')); renderPalette(element('#named-palette-panel'), this.paletteTargets().length > 1 ? this.paletteTarget() : undefined);this.commentInspector();
-    if(!plan&&!this.session.readOnly)this.lines.inspector(element('#selection-info'),element('#selection-actions'),this.dialog,this.update.bind(this),this.doc.cellMeters/this.doc.division);
+    if(!plan&&!this.session.readOnly)this.lines.inspector(element('#selection-info'),element('#selection-actions'),this.dialog,this.update.bind(this),this.doc.cellMeters/this.doc.division,this.finishRoute.bind(this));
     this.lockReviewControls(); if(this.session.readOnly)this.updateReadOnly(); this.lineBrush.shapeControls(element('#selection-actions'), this.update.bind(this)); this.render();
     const palette = element(plan ? '#plan-tools' : '#map-tools');
     for (const button of palette.querySelectorAll<ReturnType<typeof themedButton>>('wa-button:is([data-tool], [data-plan-tool], [data-action=light], [data-action=comment-tool], [data-action=measure])')) {
@@ -1030,7 +1047,7 @@ export class Editor {
     if (!this.session.worldActive && !this.panelAvailable(id)) return;
     if (id === 'comments-list') return this.panels.open(id, this.commentList.open.bind(this.commentList), toggle);
     if (this.session.worldActive) return this.session.worldEditor?.openPanel(id, toggle);
-    if(id==='travel-modes'&&this.session.worldEditor)return this.panels.open(id,openTravelModes.bind(null,this.session.worldEditor.travel,this.session.readOnly,this.update.bind(this)),toggle);
+    if(id==='travel-modes' && this.session.worldEditor && this.session.workRegion) return this.session.worldEditor.travelPanel(toggle, { id: this.session.workRegion.id, doc: this.doc }, this.update.bind(this));
     if (id === 'light-presets') {
       const world = this.session.worldEditor;
       if (world) return this.panels.open(id,openLightPresets.bind(null,world.lightPresets,this.session.readOnly,
@@ -1560,7 +1577,7 @@ export class Editor {
       get measuring() { return editor.measuring; },
       /** 地域の操作ツールを返す。@param なし @returns ツール */
       get tool() { return editor.tool; },
-      /** 10.0の地域を編集中か返す。@param なし @returns 経路保存に対応するか */
+      /** 11.0の地域を編集中か返す。@param なし @returns 経路保存に対応するか */
       /** 経路編集と選択を切り替える。@param tool ツール @returns なし */
       setTunnelTool(tool) { editor.tool = tool; },
       scale: this.scale.bind(this), measureView: this.measureView.bind(this),
@@ -1627,7 +1644,7 @@ export class Editor {
             }
           );
         }
-        this.commentTool = true; this.selectedComment = null; this.measuring = false; this.nameCells.clear(); this.floorplan.editingFloor = null; this.rails.trackEditor.reset(); this.rails.tunnelEditor.reset(); this.update(); return;
+        this.lines.reset(); this.commentTool = true; this.selectedComment = null; this.measuring = false; this.nameCells.clear(); this.floorplan.editingFloor = null; this.rails.trackEditor.reset(); this.rails.tunnelEditor.reset(); this.update(); return;
       }
       if (button.dataset.action === 'comment-edit' && !this.session.readOnly) { await this.editLocalComment(); return; }
       if (button.dataset.action === 'comment-delete' && !this.session.readOnly) { const before = editSnapshot(this.doc, this.floorplan.activeId ?? undefined); this.doc.workComments!.data.comments = this.doc.workComments!.data.comments.filter(/** 選択外を残す。@param item コメント @returns 残すか */ item => item.commentId !== this.selectedComment); this.selectedComment = null; this.commit(before); return; }
@@ -1898,7 +1915,7 @@ export class Editor {
     if(!plan&&!this.session.readOnly&&event.button===0&&!event.shiftKey&&(this.tool==='set-route'||this.tool==='select')){
       const p=this.pointerPosition(event),rect=this.canvas.getBoundingClientRect();
       if(this.inside(p)&&event.clientX-rect.left>=CANVAS_METRICS.rulerPx&&event.clientY-rect.top>=CANVAS_METRICS.rulerPx&&
-        this.lines.down(p,this.scale()/this.doc.division,this.tool==='set-route',this.doc,this.message.bind(this))){
+        this.lines.down(p,this.scale()/this.doc.division,this.tool==='set-route',this.shapeIssue.bind(this))){
         this.canvas.focus();this.canvas.setPointerCapture(event.pointerId);
         this.selection=null;this.selectedComment=null;this.rails.tunnelEditor.reset();this.rails.trackEditor.reset();
         this.update();return;
@@ -1965,8 +1982,8 @@ export class Editor {
     if (this.floorplan.plan()) { void this.floorplan.up(event).catch(this.saveError.bind(this)); return; }
     this.regionPointer.up(event);
   }
-  /** 中断された編集を元へ戻す。@param なし @returns なし */
-  private cancelGesture(): void { this.lines.cancel(); if (this.commentDrag) { this.doc = this.commentDrag.before; this.commentDrag = null; } this.rails.cancelGesture(); this.clipboard.cancelDrag(); if (this.measurement?.dragging) this.measurement = null; this.lineBrush.cancel(); this.clipboard.pastePending = false; this.pan = null; this.canvas.style.cursor = '';  this.floorplan.cancel(); this.regionPointer.cancel(); this.update(); }
+  /** 中断された編集を元へ戻す。@param keepRouteDraft 保存時にルートの下書きを維持するか @returns なし */
+  private cancelGesture(keepRouteDraft = false): void { this.lines.cancel(keepRouteDraft); if (this.commentDrag) { this.doc = this.commentDrag.before; this.commentDrag = null; } this.rails.cancelGesture(); this.clipboard.cancelDrag(); if (this.measurement?.dragging) this.measurement = null; this.lineBrush.cancel(); this.clipboard.pastePending = false; this.pan = null; this.canvas.style.cursor = '';  this.floorplan.cancel(); this.regionPointer.cancel(); this.update(); }
   /** 対象に合わせた右クリックメニューを開く。@param event 右クリック @returns なし */
   private contextMenu(event: MouseEvent): void {
     delete element('#context').dataset.openedBy;

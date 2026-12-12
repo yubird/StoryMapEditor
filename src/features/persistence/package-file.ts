@@ -60,7 +60,7 @@ export function packageMapDocument(store: PackageStore, paletteMaximum: 20 | 40 
     ...info, ...drawing, ...(drawing.lights === undefined ? {} : {lights:readLights(drawing.lights,info)}),
     facilities: cloneForPalette(drawing.facilities), labels: cloneForPalette(drawing.labels),
     palettes: store.palettes, objectNames: region.objectNames, viewport: region.viewport,
-  }, paletteMaximum);
+  }, paletteMaximum, store.travelModes);
   if (doc.lights?.some(/** 地域には天井がない。@param light 光源 @returns 天井灯か */ light => light.surface === '天井')) throw new Error('地域には天井光源を設置できません。');
   const ids = packageFloorplanIds(region); for (const facility of doc.facilities) { const id = ids.get(facility.id); if (id) { facility.floorplanId = id; facility.floorplanFurnitureNames = store.namesFor(id); } }
   const grid = store.editGrid();

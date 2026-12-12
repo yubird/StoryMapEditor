@@ -5,11 +5,11 @@ import type { MountPanel } from '../../app/extension-panels.ts';
 import { PanelActions } from '../../components/panel-actions.ts';
 import { labelButton, pressButton, themedButton } from '../../components/themed-button.ts';
 import { WaInput, WaNumberInput, numberStepperIcons } from '../../components/themed-input.ts';
-import {adjustSpeeds,walking,levels,type TravelMode as Preset,type TravelBook} from './network.ts';
+import {adjustSpeeds,walking,levels,type TravelMode as Preset} from './network.ts';
 
-/** 移動手段設定の下書きを既存の拡張パネルに表示する。@param book 作品内の移動手段 @param readOnly 閲覧専用か @param save 確定する処理 @param mount パネルの取り付け先 @returns 閉じるまでの処理 */
-export async function openTravelModes(book: TravelBook, readOnly: boolean, save: () => void, mount: MountPanel): Promise<void> {
-  const presets=book.modes;
+/** 移動手段設定の下書きを既存の拡張パネルに表示する。@param initial 作品内の移動手段 @param used 参照中の手段か @param readOnly 閲覧専用か @param save 確定する処理 @param mount パネルの取り付け先 @returns 閉じるまでの処理 */
+export async function openTravelModes(initial: Preset[], used: (id: string) => boolean, readOnly: boolean, save: (next: Preset[]) => void, mount: MountPanel): Promise<void> {
+  let presets=initial;
   const dialog = document.createElement('dialog'), form = document.createElement('form');
   dialog.className = 'fixture-preset-editor'; dialog.setAttribute('aria-label','移動手段設定'); dialog.append(form);
   let draft = structuredClone(presets), index = 0;
@@ -24,19 +24,19 @@ export async function openTravelModes(book: TravelBook, readOnly: boolean, save:
   /** 個別編集または一覧の変更を保存する。@param なし @returns なし */
   function apply() {
     if (!form.reportValidity()) return;
-    for(const mode of presets)if(book.used(mode.id)&&!draft.some(/** 一覧からの削除を照合する。@param m 候補 @returns 同じ手段か */ m=>m.id===mode.id))return;
+    for(const mode of presets)if(used(mode.id)&&!draft.some(/** 一覧からの削除を照合する。@param m 候補 @returns 同じ手段か */ m=>m.id===mode.id))return;
     if (item) {
       const value = {...item, name: item.name.trim()};
       const next = upsertById(presets, value);
-      presets.splice(0,presets.length,...next);
-      save();
+      presets=next;
+      save(next);
       draft = upsertById(draft, value);
       index = draft.indexOf(value);
       item = null;
     } else {
       const next = structuredClone(draft);
-      presets.splice(0,presets.length,...next);
-      save();
+      presets=next;
+      save(next);
     }
     render();
   }
@@ -83,7 +83,7 @@ export async function openTravelModes(book: TravelBook, readOnly: boolean, save:
       if (i && !readOnly) {
         const up=themedButton('↑',move.bind(null,i,-1)), down=themedButton('↓',move.bind(null,i,1)), del=themedButton('×',remove.bind(null,i));
         labelButton(up,preset.name+'を上へ'); labelButton(down,preset.name+'を下へ'); labelButton(del,preset.name+'を削除');
-        up.disabled=!!item || i===1; down.disabled=!!item || i===draft.length-1; del.disabled=!!item || book.used(preset.id); row.append(up,down,del);
+        up.disabled=!!item || i===1; down.disabled=!!item || i===draft.length-1; del.disabled=!!item || used(preset.id); row.append(up,down,del);
       }
       list.append(row);
     }

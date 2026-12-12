@@ -28,25 +28,9 @@ export function adjustSpeeds(speeds:readonly number[],index:number,value:number)
   if(next[0]<next[1] && next[1]<next[2] && Number.isSafeInteger(next[2]*10))return next;
 }
 
-export interface LineRoute {id:string; points:Cell[]; mode:string; ratio:number}
+export interface RoutePoint extends Cell { regionId?:string; landmarkId?:string }
+export interface LineRoute {id:string; points:RoutePoint[]; travelModeId:string; speedPercent:number}
 export interface RouteBook {routes:LineRoute[]; modes:TravelMode[]}
-
-/** 設定ルートを保存形式から隔離し、作品を開いている間だけ保持する。 */
-export class TravelBook {
-  readonly modes=[structuredClone(walking)];
-  private maps=new Map<string,LineRoute[]>();
-  /** 図面ごとの設定を取得する。@param id 図面ID @returns 編集用の一覧 */
-  diagram(id:string):RouteBook {
-    const routes=this.maps.get(id)??[];
-    this.maps.set(id,routes);
-    return {routes,modes:this.modes};
-  }
-  /** 使用中の移動手段を確認する。@param id 移動手段ID @returns 割り当て済みか */
-  used(id:string):boolean {
-    for(const routes of this.maps.values()) for(const line of routes) if(line.mode===id)return true;
-    return false;
-  }
-}
 
 /** 分割セル中心を原点とする探索座標に直す。@param p 図面座標 @returns 座標キー */
 export function routeKey(p:Cell):CellKey {return key(p.x-.5,p.y-.5);}
@@ -114,9 +98,9 @@ export function travelMinutes(edges:WalkEdge[],meters:number,book:RouteBook):num
   const totals=[0,0,0];
   for(const edge of edges){
     const line=edge.routeId?book.routes.find(/** 対象を照合する。@param r ルート @returns 一致 */ r=>r.id===edge.routeId):undefined;
-    const mode=book.modes.find(/** 速度を参照する。@param m 登録手段 @returns 一致 */ m=>m.id===line?.mode)??walking;
+    const mode=book.modes.find(/** 速度を参照する。@param m 登録手段 @returns 一致 */ m=>m.id===line?.travelModeId)??walking;
     const km=lengthOf(cell(edge.from),cell(edge.to))*meters/1000;
-    for(let i=0;i<3;i++)totals[i]+=km*60/(mode.speeds[i]*((line?.ratio??100)/100));
+    for(let i=0;i<3;i++)totals[i]+=km*60/(mode.speeds[i]*((line?.speedPercent??100)/100));
   }
   return totals.map(/** 合計後に切り上げる。@param t 分 @returns 表示分 */ t=>Math.max(1,Math.ceil(t-1e-9)));
 }

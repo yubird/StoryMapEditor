@@ -1,4 +1,4 @@
-status: Phase.34の保存対応に向けた形式定義。0.34.4では未対応。接続・移行・検証の規則はpackage.mdを参照。
+status: Phase.34の保存対応版で使う形式定義。接続・移行・検証の規則はpackage.mdを参照。
 purpose: 人が読む項目説明。JSON Schemaではない。パスはZstandard展開後の名前。保存時の圧縮対象とファイル構成はpackage.mdを参照。
 format: {formatVersion: 11, subsetVersion: 0}
 notation:

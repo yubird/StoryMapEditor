@@ -82,7 +82,7 @@ Shift＋クリックで同じ種類の戸同士または窓同士を複数選択
 | テスト | 一覧操作と個別編集の確定・キャンセルは互いの変更を巻き込まない | 個別に確定した追加・編集を作品に反映し、一覧の並べ替え・削除だけを取り消しまたは確定できることを確認する | [editor.fixture-preset-editor.spec.ts](../../../tests/ST/L5/browser/editor.fixture-preset-editor.spec.ts) |
 | テスト | 建具プリセット編集は保存失敗後も入力を保持する | プリセット保存失敗後も入力が残ることを確認する | [editor.fixture-preset-editor.spec.ts](../../../tests/ST/L5/browser/editor.fixture-preset-editor.spec.ts) |
 | テスト | 窓の開口を数値入力とドラッグで天井まで設定できる | 220cmまでの入力とドラッグ、天井を超える入力の拒否を確認する | [editor.fixture-preset-editor.spec.ts](../../../tests/ST/L5/browser/editor.fixture-preset-editor.spec.ts) |
-| テスト | 地域検証Workerは10.0の天井に届く窓を許可し、上限超過を拒否する | v9.0での開口寸法と入場可否を確認する | [editor.fixture-preset-world.spec.ts](../../../tests/ST/L5/browser/editor.fixture-preset-world.spec.ts) |
+| テスト | 地域検証Workerは11.0の天井に届く窓を許可し、上限超過を拒否する | v11.0での開口寸法と入場可否を確認する | [editor.fixture-preset-world.spec.ts](../../../tests/ST/L5/browser/editor.fixture-preset-world.spec.ts) |
 | テスト | 建具の切り替え画面の天井帯で、現在値と候補それぞれの追従状態を比較できる | 同寸法の窓の選択・適用前後の表示と、天井・床の帯に文字が収まることを確認する | [ui.fixture-presets.preview.spec.ts](../../../tests/ST/L4/browser/ui.fixture-presets.preview.spec.ts) |
 | テスト | 建具の正面図に開口と素材を表示する | 建具の正面図に開口と素材が表示されることを確認する | [ui.fixture-presets.preview.spec.ts](../../../tests/ST/L4/browser/ui.fixture-presets.preview.spec.ts) |
 | テスト | 壁・塀の通常ドラッグ移動・建具追従・交差取消・間隔制限・カット・素材選択・保存 | 壁の移動に建具が追従し、壁操作後も設定を保存できることを確認する | [editor.walls.spec.ts](../../../tests/ST/L5/browser/editor.walls.spec.ts) |

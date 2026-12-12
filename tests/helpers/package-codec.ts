@@ -23,7 +23,7 @@ export function makeTestFixture(wall: PlanWall, division: number, kind: PlanFixt
 }
 
 /** 指定寸法の単色PNGバイト列を同期生成する。@param width 横幅 @param height 縦幅 @returns PNGバイト列 */
-function solidPng(width: number, height: number): Buffer {
+export function solidPng(width: number, height: number): Buffer {
   /** PNGチャンクを作成する。@param type 種別 @param data 本体 @returns チャンク */
   function chunk(type: string, data: Buffer): Buffer {
     const body = Buffer.concat([Buffer.from(type), data]), out = Buffer.alloc(12 + data.length);
@@ -39,13 +39,15 @@ function solidPng(width: number, height: number): Buffer {
 export function currentSampleFiles(files: TileFiles): TileFiles {
   const encoder = new TextEncoder(), decoder = new TextDecoder();
   for (const [path, bytes] of files) {
-    if (path !== 'manifest.json' && !(path.startsWith('regions/') && path.endsWith('.json'))) continue;
+    if (path !== 'manifest.json' && path !== 'world.json' && !(path.startsWith('regions/') && path.endsWith('.json'))) continue;
     const data = JSON.parse(decoder.decode(bytes));
     if (path === 'manifest.json') data.fileInfo.format = TILED_WORK_FORMAT;
-    else if (path.endsWith('/region.json')) delete data.drawingData.tunnels;
+    else if (path === 'world.json') data.drawingData.routes = [];
+    else if (path.endsWith('/region.json')) { delete data.drawingData.tunnels; data.drawingData.routes = []; }
     else for (const floor of floorDrawings(data).values()) delete floor.tunnels;
     files.set(path, encoder.encode(JSON.stringify(data)));
   }
+  files.set('travel-presets.json', encoder.encode(JSON.stringify({ presets: [] })));
   if (!files.has('light-presets.json')) files.set('light-presets.json', encoder.encode(JSON.stringify({ presets: [] })));
   return files;
 }
@@ -70,7 +72,7 @@ export async function encodeFixture(source: string | Uint8Array): Promise<Buffer
   });
   const world = {
     worldInfo: { name: '試験ワールド', cols: 256, rows: 256, cellKilometers: 2, north: 'top', wideWorldApproved: false },
-    drawingData: { paint: {}, trackLines: [], tunnels: [], labels: [], regionPoints: [{ regionId: TEST_REGION_ID, position: { X: 2, Y: 2, SX: 0, SY: 0 } }], landmarks: [] },
+    drawingData: { routes: [], paint: {}, trackLines: [], tunnels: [], labels: [], regionPoints: [{ regionId: TEST_REGION_ID, position: { X: 2, Y: 2, SX: 0, SY: 0 } }], landmarks: [] },
     scenarioLayers: workComments?.layers ?? [],
     indexes: { furnitureNames: regionManifest.furnitureNames },
   };
@@ -78,10 +80,12 @@ export async function encodeFixture(source: string | Uint8Array): Promise<Buffer
   write('world.json', world);
   write('palettes.json', { world: palettes.map, map: palettes.map, floorplan: palettes.floorplan });
   write('comments.json', workComments?.data ?? { scenarioItems: [], comments: [] });
+  write('travel-presets.json', {presets:[]});
   write('light-presets.json', {presets:[]});
   write('fixture-presets.json', { doors: [], windows: [] });
   const regionPath = `regions/${TEST_REGION_ID}`;
   const region = files['region.json'] as { mapInfo: Record<string, unknown>; drawingData: Record<string, unknown> };
+  region.drawingData.routes ??= [];
   checkWorkTunnels(region.drawingData.tunnels, true);
   await saveDrawingTiles(entries, regionPath, region.drawingData, region.mapInfo, 'region');
   write(regionPath + '/region.json', region);

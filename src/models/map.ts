@@ -47,6 +47,7 @@ export interface NameRange {
 export interface MapViewport { zoom: number; left: number; top: number }
 /** 地域とワールドの描画・操作で共有する編集面。 */
 export interface MapDrawing {
+  routes?: import('../features/routing/network.ts').LineRoute[];
   /** 編集中の行・列の対応。作品ファイルには含めない。 */
   editGrid?: import('../features/canvas/drawing-grid.ts').DrawingGrid;
   /** 保存未対応の試用中トンネル。 */

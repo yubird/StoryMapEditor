@@ -63,6 +63,7 @@ export class WorldWorkStorage {
     await this.host.workHistory?.sync();
     if (this.drafts) await this.drafts.stage(`region-${id}`, JSON.stringify(doc));
     this.regionDrafts.set(id, { document: this.drafts ? undefined : structuredClone(doc), ids: new Map(ids), sources: new Map(sources) });
+    this.rememberTravelModes(id, doc);
     if (!leavingRegion) return;
     this.draftPalettes = structuredClone(doc.palettes);
     if (doc.workComments) {
@@ -71,6 +72,13 @@ export class WorldWorkStorage {
     }
     const region = this.host.state.regions.find(/** 編集した地域を探す。@param item 地域 @returns 対象ならtrue */ (item) => item.id === id);
     if (region) region.name = doc.name;
+  }
+
+  /** 編集した地域から参照される移動手段を記録する。@param id 地域ID @param doc 退避または保存した地域 @returns なし */
+  private rememberTravelModes(id: string, doc: MapDocument): void {
+    const used = new Set<string>();
+    for (const line of doc.routes ?? []) used.add(line.travelModeId);
+    this.host.validation.states.set(id, { status: 'ready', travelModeIds: [...used] });
   }
 
   /** 履歴が参照する未展開間取りの元データを保持する。@param regionId 地域ID @param sources 間取りの保存元 @returns なし */
@@ -251,7 +259,6 @@ export class WorldWorkStorage {
     for (const id of this.regionDrafts.keys()) if (source.floorplans.has(id)) {
       this.regionArchive.set(id, source);
       this.host.validation.verifiedPlans.set(id, [...(source.floorplans.get(id) ?? [])]);
-      this.host.validation.states.set(id, { status: 'ready' });
       const url = this.host.regionThumbnails.get(id);
       if (url) URL.revokeObjectURL(url);
       this.host.regionThumbnails.delete(id); this.host.regionSummaries.delete(id);
@@ -323,7 +330,7 @@ export class WorldWorkStorage {
       this.source = source; this.acceptDrafts(source); this.regionArchive.set(id, source); const region = this.host.state.regions.find(/** 保存地域を探す。@param entry 地域 @returns 一致するか */ entry => entry.id === id); if (region) delete region.name; this.savedSnapshot = JSON.stringify(this.host.state); this.host.workHistory?.markSaved();
       const url = this.host.regionThumbnails.get(id); if (url) URL.revokeObjectURL(url);
       this.host.regionThumbnails.delete(id); this.host.regionSummaries.delete(id); void this.host.loadRegionSummary(id);
-      this.host.validation.verifiedPlans.set(id, [...(source.floorplans.get(id) ?? [])]); this.host.validation.states.set(id, { status: 'ready' });
+      this.host.validation.verifiedPlans.set(id, [...(source.floorplans.get(id) ?? [])]); this.rememberTravelModes(id, doc);
       return { work: source, store };
     } finally { this.saving = false; }
   }

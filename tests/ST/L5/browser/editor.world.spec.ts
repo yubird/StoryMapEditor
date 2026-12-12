@@ -81,7 +81,7 @@ test('新規ワールドから地域を作り編集して作品を保存し再�
   const pending = page.waitForEvent('download'); await page.locator('.world-header [data-world-command=save]').click();
   const saved = await pending, savedPath = await saved.path(); expect(savedPath).not.toBeNull();
   const work = await WorkPackage.open(new Blob([new Uint8Array(await readFile(savedPath!))]));
-  const savedManifest = JSON.parse(new TextDecoder().decode((await work.copyFiles()).get('manifest.json'))); expect(savedManifest.fileInfo.format).toEqual({ formatVersion: 10, subsetVersion: 0 });
+  const savedManifest = JSON.parse(new TextDecoder().decode((await work.copyFiles()).get('manifest.json'))); expect(savedManifest.fileInfo.format).toEqual({ formatVersion: 11, subsetVersion: 0 });
   expect(work.regions).toHaveLength(1); expect((await work.loadRegion(work.regions[0].id)).document.north).toBe('right'); expect((await work.loadRegion(work.regions[0].id)).document.name).toBe('変更した地域');
   expect(work.regions[0]).toMatchObject({ labelGap: 6, showLabel: false, fontSize: 28, labelSide: 'top', writing: 'vertical' });
   await expect(page.locator('.world-name')).toHaveText('保存試験');
@@ -366,9 +366,10 @@ test('計測のEscapeはドラッグを取り消し、未計測から選択に�
   await expect(page.locator('.world-brush-controls')).toBeHidden();
 });
 
-test('選択ツールでルートに重なる地域名と目印名を選べる', /** 名称の表示位置とルートの選択優先順を確認する。@param page ブラウザ画面 @returns 完了 */ async ({ page }) => {
+/** 地域名と目印名の上を通る水平なルートを下書きする。@param page ブラウザ画面 @returns 完了 */
+async function draftAcrossNames(page: Page): Promise<void> {
   await beginWorld(page);
-  const tools = page.locator('.world-tools'), dialog = page.getByRole('dialog'), info = page.locator('.world-selection');
+  const tools = page.locator('.world-tools'), dialog = page.getByRole('dialog');
   const confirm = dialog.getByRole('button', { name: '確定', exact: true });
   await tools.locator('[data-world-tool=region]').click(); await clickWorld(page, 4, 8);
   await dialog.getByLabel('地域名').fill('城下町の港'); await confirm.click();
@@ -377,6 +378,45 @@ test('選択ツールでルートに重なる地域名と目印名を選べる',
   await selectChoice(dialog.getByLabel('表示位置'), '左'); await confirm.click();
   await tools.locator('[data-world-tool=set-route]').click();
   await clickWorld(page, 4, 8); await clickWorld(page, 18, 8);
+}
+
+test('ルート設定中だけ地域名と目印名を薄くし、ルートと制御点を手前に描く', /** ツール切替時の文字の濃さと描画順を照合する。@param page ブラウザ画面 @returns 完了 */ async ({ page }) => {
+  await draftAcrossNames(page);
+  await clickWorld(page, 6, 8); await clickWorld(page, 16, 8);
+  await page.locator('.world-pen-actions').getByRole('button', { name: '確定', exact: true }).click();
+  const canvas = page.getByLabel('ワールド表示キャンバス'), tools = page.locator('.world-tools');
+  await canvas.evaluate(/** 名称と確定済みルートの描画を記録する。@param node ワールドのキャンバス @returns なし */ (node: HTMLCanvasElement) => {
+    const ctx = node.getContext('2d')!, fillText = ctx.fillText.bind(ctx), stroke = ctx.stroke.bind(ctx);
+    const draws: string[] = [];
+    /** 最新の描画順だけを残す。@param part 名称またはルート @returns なし */
+    function record(part: string): void {
+      draws.push(part + ':' + ctx.globalAlpha.toFixed(2));
+      node.dataset.draws = draws.slice(-7).join(',');
+    }
+    ctx.fillText = /** 地域名と目印名の不透明度を記録する。@param args 描画引数 @returns なし */ (...args) => {
+      if (args[0] === '城下町の港' || args[0] === '対岸の灯台') record(args[0]);
+      fillText(...args);
+    };
+    ctx.stroke = /** 非選択の設定線とその頂点を記録する。@param path 描画パス @returns なし */ (path?: Path2D) => {
+      if (ctx.strokeStyle === '#b74518') record('ルート');
+      if (path) stroke(path); else stroke();
+    };
+  });
+  const names = '対岸の灯台:1.00,城下町の港:1.00', line = 'ルート:1.00', withPoints = Array(5).fill(line).join(',');
+  await tools.locator('[data-world-tool=select]').click();
+  await expect(canvas).toHaveAttribute('data-draws', new RegExp(line + ',' + names + '$'));
+  await tools.locator('[data-world-tool=set-route]').click();
+  await expect(canvas).toHaveAttribute('data-draws', '対岸の灯台:0.35,城下町の港:0.35,' + withPoints);
+  await canvas.screenshot({ path: pngPath('world-route-foreground.png') });
+  await tools.locator('[data-world-tool=route]').click();
+  await expect(canvas).toHaveAttribute('data-draws', withPoints + ',' + names);
+});
+
+test('選択ツールでルートに重なる地域名と目印名を選べる', /** 名称の表示位置とルートの選択優先順を確認する。@param page ブラウザ画面 @returns 完了 */ async ({ page }) => {
+  await draftAcrossNames(page);
+  const tools = page.locator('.world-tools'), dialog = page.getByRole('dialog'), info = page.locator('.world-selection');
+  const confirm = dialog.getByRole('button', { name: '確定', exact: true });
+  await page.locator('.world-pen-actions').getByRole('button', { name: '確定', exact: true }).click();
   await tools.locator('[data-world-tool=select]').click();
   await clickWorld(page, 11, 8); await expect(info).toContainText('100%');
   await clickWorld(page, 6, 8); await expect(info).toContainText('地域：城下町の港');
@@ -391,6 +431,16 @@ test('選択ツールでルートに重なる地域名と目印名を選べる',
   await page.locator('.world-info [data-world-command=settings]').click();
   await dialog.getByRole('switch', { name: '名称を常に表示' }).press('Space'); await confirm.click();
   await clickWorld(page, 18, 10); await expect(info).toHaveText('選択されていません');
+  await dragWorld(page, [4, 8], [4, 11]);
+  await dragWorld(page, [18, 8], [18, 12]);
+  const pending = page.waitForEvent('download');
+  await page.locator('.world-header [data-world-command=save]').click();
+  const saved = await WorkPackage.open(new Blob([new Uint8Array(await readFile((await (await pending).path())!))]));
+  const state = saved.drawingBase();
+  expect(state.drawing.routes![0].points).toEqual([
+    { x: 4.5, y: 11.5, regionId: state.regions[0].id },
+    { x: 18.5, y: 12.5, landmarkId: state.landmarks[0].id }
+  ]);
 });
 
 test('目印の配置・名称補足・ワールド色・移動・拡張・削除Undo', /** 地域を作らずに目印を操作する。@param page 画面 @returns 完了 */ async ({ page }) => {

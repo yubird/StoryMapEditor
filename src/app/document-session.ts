@@ -58,7 +58,7 @@ interface SessionEditor {
   refreshPanel(): Promise<boolean>;
   render(): void;
   resetView(): void;
-  cancelGesture(): void;
+  cancelGesture(keepRouteDraft?: boolean): void;
   syncCommandState(): void;
   message(message: string, error?: boolean): void;
   floorplanSnapshot(facility: Facility): string;
@@ -197,7 +197,7 @@ export class EditorDocumentSession {
   }
   /** 編集中の地域と間取りを作品として保存する。@param mode 保存方法 @param presets 更新する建具プリセット @returns 保存成功か */
   private async writeRegion(mode: 'save' | 'save-as', presets?: PresetCollection): Promise<boolean> {
-    this.editor.cancelGesture();
+    this.editor.cancelGesture(true);
     normalizeFurnitureNames(this.editor.doc);
     const snapshot = JSON.stringify(this.editor.doc);
     const viewport = this.editor.floorplan.plan() && this.editor.mapView ? { ...this.editor.mapView } : { zoom: this.editor.zoom, left: this.editor.stage.scrollLeft, top: this.editor.stage.scrollTop };

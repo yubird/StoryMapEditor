@@ -66,8 +66,8 @@ export abstract class RouteSession {
         for(const edge of this.walk.edges){
           if(edge.access)continue;
           const line=this.book.routes.find(/** 区間を照合する。@param r ルート @returns 一致 */ r=>r.id===edge.routeId);
-          const mode=this.book.modes.find(/** 手段を得る。@param m 手段 @returns 一致 */ m=>m.id===line?.mode);
-          used.add((mode?.name??'徒歩')+(line && line.ratio!==100?' '+line.ratio+'%':''));
+          const mode=this.book.modes.find(/** 手段を得る。@param m 手段 @returns 一致 */ m=>m.id===line?.travelModeId);
+          used.add((mode?.name??'徒歩')+(line && line.speedPercent!==100?' '+line.speedPercent+'%':''));
         }
         lines.push([...used].join('・'));
         for(const [i,t] of travelMinutes(this.walk.edges,routeMeters(1,doc),this.book).entries()) lines.push(levels[i]+'：'+formatRouteTime(t));

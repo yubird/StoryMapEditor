@@ -9,7 +9,7 @@ import { CANVAS_METRICS } from '../../../../src/features/canvas/metrics.ts';
 import { canvasPoint, enterFloorplan, selectCanvasAt, selectFacility } from '../../../helpers/canvas.ts';
 import { clickWorld, sampleWorkFiles } from '../../../helpers/world-editor.ts';
 
-/** 建具のある10.0サンプルを作品ZIPにする。@param なし @returns 圧縮データ */
+/** 建具のある11.0サンプルを作品ZIPにする。@param なし @returns 圧縮データ */
 async function sample(custom = false): Promise<Buffer> {
   const { files } = await sampleWorkFiles();
   if (custom) {
@@ -43,7 +43,7 @@ async function rejectOldWork({ page }: { page: Page }): Promise<void> {
 }
 test('旧作品形式は画面と地域検証Workerで拒否する', rejectOldWork);
 
-test('地域検証Workerは10.0の天井に届く窓を許可し、上限超過を拒否する', /** 保存形式に応じた窓の上端を実際の入場判定で確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
+test('地域検証Workerは11.0の天井に届く窓を許可し、上限超過を拒否する', /** 保存形式に応じた窓の上端を実際の入場判定で確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
   const source = await WorkPackage.open(new Blob([new Uint8Array(await sample())]));
   const region = source.regions[0].id, plan = source.floorplans.get(region)![0], path = `regions/${region}/floorplans/${plan}.json`;
   for (const [sill, accepted] of [[190, true], [200, false]] as const) {
@@ -139,7 +139,7 @@ async function choosePreset(page: Page, name: string): Promise<void> {
 }
 
 
-/** 10.0間取りに戸を配置して保存し、初期設定を復元する。@param context テスト環境 @returns なし */
+/** 11.0間取りに戸を配置して保存し、初期設定を復元する。@param context テスト環境 @returns なし */
 async function placeFixture({ page }: { page: Page }): Promise<void> {
   await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'v7.smepkg', mimeType: 'application/x-smepkg', buffer: await sample(true) });
   const canvas = page.getByLabel('ワールド表示キャンバス'); await expect(canvas).toBeVisible();
@@ -220,4 +220,4 @@ async function placeFixture({ page }: { page: Page }): Promise<void> {
   const plan = JSON.parse(new TextDecoder().decode(await work.floorplanBytes(regionId, planId))).floorplan;
   expect(plan.fixtures).toHaveLength(4); expect(plan.fixtures[1].configuration).toEqual(work.fixturePresets!.doors[0].configuration); expect(plan.fixtures[2].configuration).toEqual(work.fixturePresets!.doors[0].configuration); expect(plan.fixtures[1].bodyState).toBe('closed'); expect(plan.fixtures[0].shutters).toBe(false); expect(plan.fixtures[0].shutterState).toBeNull(); expect(plan.fixtures[3].shutters).toBe(false); expect(plan.fixtures[3].shutterState).toBeNull();
 }
-test('10.0間取りに配置した戸は初期設定を保存する', placeFixture);
+test('11.0間取りに配置した戸は初期設定を保存する', placeFixture);

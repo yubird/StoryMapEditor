@@ -34,10 +34,11 @@ export function hitWorldMarkerName(ctx: CanvasRenderingContext2D, marker: Direct
   return Math.abs((at.x - marker.position.X - .5) * scale - dx) <= width / 2
     && Math.abs((at.y - marker.position.Y - .5) * scale - dy) <= height / 2;
 }
-/** 行き先の全文を、丸の指定側へ省略せず描く。@param ctx 描画先 @param marker 行き先 @param scale 基準セル画素 @param x 丸の中心横 @param y 丸の中心縦 @returns なし */
-export function drawDirectionName(ctx: CanvasRenderingContext2D, marker: DirectionMarker, scale: number, x: number, y: number): void {
+/** 行き先の全文を、丸の指定側へ省略せず描く。@param ctx 描画先 @param marker 行き先 @param scale 基準セル画素 @param x 丸の中心横 @param y 丸の中心縦 @param opacity 名称と縁取りの不透明度 @returns なし */
+export function drawDirectionName(ctx: CanvasRenderingContext2D, marker: DirectionMarker, scale: number, x: number, y: number, opacity = 1): void {
   if (!marker.showLabel) return;
   ctx.save();
+  ctx.globalAlpha *= opacity;
   const { size, dx, dy } = directionNameLayout(ctx, marker, marker.name, scale);
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.strokeStyle = '#ffffffcc'; ctx.lineWidth = CANVAS_METRICS.stroke.textPx; ctx.fillStyle = '#242722'; drawNameText(ctx, marker.name, x + dx, y + dy, size, marker.writing); ctx.restore();

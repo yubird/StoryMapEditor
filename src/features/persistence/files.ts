@@ -1,3 +1,5 @@
+import { readRoutes } from '../routing/persistence.ts';
+import { walking, type TravelMode } from '../routing/network.ts';
 import { integer, object, text, readPoint, readCells } from './map-values.ts';
 import { parseTunnels } from '../tunnel/persistence.ts';
 import { parseTrackLines, validateTrackLines } from '../track/persistence.ts';
@@ -19,8 +21,8 @@ export function parseMapModel(source: string, paletteMaximum: 20 | 40 = 20): Map
   return parseMapModelValue(JSON.parse(source), paletteMaximum);
 }
 
-/** 展開済みの保存値を検証して地図を復元する。パレット参照先の表示色は入力へ補う。@param source 展開済みの保存値 @param paletteMaximum 標準色を含む上限 @returns 検証済み地図 */
-export function parseMapModelValue(source: unknown, paletteMaximum: 20 | 40 = 20): MapDocument {
+/** 展開済みの保存値を検証して地図を復元する。パレット参照先の表示色は入力へ補う。@param source 展開済みの保存値 @param paletteMaximum 標準色を含む上限 @param travelModes 作品から読むときに使う移動手段 @returns 検証済み地図 */
+export function parseMapModelValue(source: unknown, paletteMaximum: 20 | 40 = 20, travelModes?: readonly TravelMode[]): MapDocument {
   const raw = object(source); if ('version' in raw) throw new Error('対応していない保存形式です。');
   const palettes = preparePalette(raw, paletteMaximum);
   const cols = integer(raw.cols, MAP_MIN_SIZE, MAP_MAX_SIZE), rows = integer(raw.rows, MAP_MIN_SIZE, MAP_MAX_SIZE);
@@ -72,6 +74,7 @@ export function parseMapModelValue(source: unknown, paletteMaximum: 20 | 40 = 20
   doc.tunnels = parseTunnels(raw.tunnels, doc); if (doc.tunnels === undefined) delete doc.tunnels;
   refreshDirectionWarnings(doc);
   validateTrackLines(doc);
+  if (travelModes || raw.routes !== undefined) doc.routes = readRoutes(raw.routes, doc, travelModes ?? [walking]);
   const stationIssue = stationOccupancyError(doc); if (stationIssue) throw new Error(stationIssue);
   if (raw.lights !== undefined) doc.lights = structuredClone(raw.lights as MapDocument['lights']);
   return doc;

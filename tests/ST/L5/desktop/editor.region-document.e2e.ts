@@ -79,7 +79,7 @@ test('パッケージ版で地域を作成して作品へ保存する', /** 実�
     await expect(page.locator('.world-status')).toHaveText('作品を保存しました。');
     if (process.env.STORYMAP_PHASE19_MEASURE === '1') console.info('[Phase.19 Step 3]', JSON.stringify({ enterMs, saveMs: Math.round(performance.now() - saveAt), bytes }));
     const work = await WorkPackage.open(new Blob([new Uint8Array(await readFile(path))]));
-    const manifest = JSON.parse(new TextDecoder().decode((await work.copyFiles()).get('manifest.json'))); expect(manifest.fileInfo.format).toEqual({ formatVersion: 10, subsetVersion: 0 });
+    const manifest = JSON.parse(new TextDecoder().decode((await work.copyFiles()).get('manifest.json'))); expect(manifest.fileInfo.format).toEqual({ formatVersion: 11, subsetVersion: 0 });
     expect(work.regions).toHaveLength(2); expect((await work.loadRegion(work.regions[1].id)).document.north).toBe('left'); expect((await work.loadRegion(work.regions[0].id)).document.north).toBe('right'); expect(work.drawingBase().drawing.labels[0]).toMatchObject({ name: '北方', writing: 'vertical', translucent: true });
   } finally { await application.evaluate(quitApp); await application.close(); }
 });
@@ -137,6 +137,8 @@ test('パッケージ版でワールドを作成して表示する', /** 出力�
     await page.screenshot({ path: pngPath('world-step3-desktop.png') });
     await page.locator('.world-tools [data-world-tool=set-route]').click();
     await canvas.click({position:{x:120,y:120}});await canvas.click({position:{x:360,y:184}});
+    await page.locator('.world-pen-actions').getByRole('button', { name: '確定', exact: true }).click();
+    await expect(page.locator('.world-tools [data-world-tool=set-route]')).toHaveClass(/active/);
     await page.locator('.world-tools [data-world-tool=route]').click();
     await canvas.click({position:{x:120,y:120}});await canvas.click({position:{x:360,y:184}});
     const result=page.locator('.world-selection');
@@ -613,7 +615,7 @@ async function nativeReferencePackage(path: string): Promise<void> {
     await focusPage(application,page); await application.evaluate(approveSave,savedPath); await savedNativeDocument(application,savedPath,'save-as');
     const savedWork=await WorkPackage.open(new Blob([await readFile(savedPath)])), saved=await savedWork.regionStore(regionId);
     const savedFiles=await savedWork.copyFiles(), manifest=JSON.parse(new TextDecoder().decode(savedFiles.get('manifest.json')));
-    expect(manifest.fileInfo.format).toEqual({formatVersion:10,subsetVersion:0});
+    expect(manifest.fileInfo.format).toEqual({formatVersion:11,subsetVersion:0});
     expect(packageMapDocument(saved).tunnels).toEqual(doc.tunnels);
     for(const facility of doc.facilities)if(facility.floorplanId)expect(await saved.floorplanBytes(facility.floorplanId)).toEqual(await store.floorplanBytes(facility.floorplanId));
     await expect(page.locator('#status')).toHaveText('保存ファイルを書き出しました。', { timeout: 30000 });
@@ -675,3 +677,74 @@ async function nativeReferencePackage(path: string): Promise<void> {
 }
 
 test('製品版Workerで固定セーブの岡山城下を検証し全間取りへの入退場と別名保存を行う', /** 固定セーブで入退場を検証する。@param なし @returns 完了 */ () => nativeReferencePackage(OKAYAMA_FIXTURE));
+
+test('11.0で地域のルートを退避しワールドから保存して開き直す', /** 未表示の地域からの移動手段参照、履歴、再入場を検証する。@param なし @returns 完了 */ async () => {
+  const env: Record<string,string> = {};
+  for (const [key,value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
+  const directory = await mkdtemp(join(tmpdir(), 'storymap-routes-')), path = join(directory, 'routes.smepkg');
+  const input = join(directory, 'empty.smepkg');
+  await writeFile(input, await encodeFixture(JSON.stringify(createDocument(16,16))));
+  const app = await _electron.launch({executablePath:'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor',env});
+  try {
+    const page = await app.firstWindow();
+    await expect(page.locator('#empty-map')).toBeVisible();
+    await focusPage(app,page);
+    const toggle = page.locator('[data-panel=travel-modes]'), panel = page.locator('.extension-panel');
+    /** 保存ファイルを開き地域の検証を待つ。@param file 保存先 @returns 完了 */
+    async function open(file:string):Promise<void> {
+      await app.evaluate(approveOpen,file); await app.evaluate(invokeMenu,'open');
+      await expect(page.locator('#status')).toHaveText('作品を読み込みました。');
+      await expect(page.locator('.world-region-validation.checking')).toHaveCount(0);
+      await expect(page.locator('.world-region-validation.error')).toHaveCount(0);
+    }
+    await open(input);
+    await enterRegionFromWorld(page);
+    await toggle.click();
+    await panel.getByRole('button',{name:'追加する'}).click();
+    await panel.locator('wa-input input').fill('馬車');
+    await panel.locator('wa-number-input input').last().fill('15');
+    await panel.getByRole('button',{name:'確定'}).click();
+    await toggle.click();
+    const canvas = page.locator('#map-canvas');
+    await page.locator('#map-tools [data-tool=set-route]').click();
+    await canvas.click({ position: await canvasPoint(page,{x:2.125,y:3.125}) });
+    await canvas.click({ position: await canvasPoint(page,{x:8.125,y:3.125}) });
+    await canvas.dragTo(canvas, {
+      sourcePosition: await canvasPoint(page,{x:5.125,y:3.125}),
+      targetPosition: await canvasPoint(page,{x:5.125,y:5.125})
+    });
+    await expect(page.locator('#selection-info')).toContainText('制御点 1個');
+    await page.locator('#selection-actions').getByRole('button', { name: '確定', exact: true }).click();
+    await expect(page.locator('#map-tools [data-tool=set-route]')).toHaveClass(/active/);
+    await page.getByRole('button',{name:'速度比率を設定'}).click();
+    const dialog = page.locator('dialog:modal');
+    await dialog.getByRole('button',{name:'移動手段を選択'}).click();
+    await dialog.locator('wa-dropdown-item').filter({hasText:'馬車'}).click();
+    await dialog.locator('wa-number-input input').fill('120');
+    await dialog.getByRole('button',{name:'確定'}).click();
+    await expect(page.locator('#selection-info')).toContainText('馬車　120%');
+    await page.locator('[data-action=world-back]').click();
+    await expect(page.locator('.world-name')).toBeVisible();
+    await toggle.click();
+    await expect(panel.getByRole('button',{name:'馬車を削除'})).toBeDisabled();
+    await toggle.click();
+    await app.evaluate(approveSave,path); await waitForNativeMenu(app,'save-as'); await app.evaluate(invokeMenu,'save-as');
+    await expect(page.locator('#status')).toContainText('保存ファイルを書き出しました');
+    const saved = await WorkPackage.open(new Blob([new Uint8Array(await readFile(path))]));
+    expect(saved.travelModes[1].speeds).toEqual([3,4,15]);
+    const region = (await saved.loadRegion(saved.regions[0].id)).document;
+    expect(region.routes).toMatchObject([{travelModeId:saved.travelModes[1].id,speedPercent:120}]);
+    expect(region.routes![0].points).toEqual([{x:8.5,y:12.5},{x:20.5,y:20.5},{x:32.5,y:12.5}]);
+    await open(path);
+    await toggle.click();
+    await expect(panel.getByRole('button',{name:'馬車を削除'})).toBeDisabled();
+    await toggle.click();
+    await enterRegionFromWorld(page);
+    await canvas.click({ position: await canvasPoint(page,{x:5.125,y:5.125}) });
+    await expect(page.locator('#selection-info')).toContainText('馬車　120%');
+    await page.getByRole('button',{name:'ルートを削除'}).click();
+    await replayNativeHistory(app,page,'undo');
+    await canvas.click({ position: await canvasPoint(page,{x:5.125,y:5.125}) });
+    await expect(page.locator('#selection-info')).toContainText('馬車　120%');
+  } finally { await app.evaluate(quitApp); await app.close(); }
+});

@@ -47,7 +47,7 @@ test('坑口を介して地上と地下を結び、内部で終了・折り返�
 
 import {adjustSpeeds,travelMinutes,walking} from '../../../src/features/routing/network.ts';
 test('設定ルートと道路の交差・頂点乗降・途中経由・逆方向',/** 頂点だけで道路とつながることを確認する。@param なし @returns なし */ ()=>{
-  const line={id:'boat',mode:'boat',ratio:200,points:[{x:1.5,y:.5},{x:1.5,y:4.5}]};
+  const line={id:'boat',travelModeId:'boat',speedPercent:200,points:[{x:1.5,y:.5},{x:1.5,y:4.5}]};
   const map=roads('...','###','...','###','...');
   assert.equal(findRegionWalk(map,['0,1','2,3'],[],[line]),null);
   assert.equal(findRegionWalk(map,['0,1','1,1','2,3'],[],[line],[false,true,false]),null);
@@ -61,7 +61,7 @@ test('設定ルートと道路の交差・頂点乗降・途中経由・逆方�
   assert.equal(partial.edges[0].direction,'reverse');
 });
 test('同距離は設定ルートを採用し遠回りなら道路を優先',/** 速度に依存しない選択を確認する。@param なし @returns なし */ ()=>{
-  const line={id:'fast',mode:'walk',ratio:400,points:[{x:.5,y:.5},{x:4.5,y:.5}]};
+  const line={id:'fast',travelModeId:'walk',speedPercent:400,points:[{x:.5,y:.5},{x:4.5,y:.5}]};
   const map=roads('#####');
   assert.ok(findRegionWalk(map,['0,0','4,0'],[],[line])!.edges.some(/** 利用区間を検出する。@param e 区間 @returns 採用 */ e=>e.routeId==='fast'));
   line.points.splice(1,0,{x:2.5,y:2.5});

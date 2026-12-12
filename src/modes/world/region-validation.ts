@@ -3,7 +3,7 @@ import type { WorkPackage } from '../../features/persistence/work-package.ts';
 import type { RegionValidationResult } from '../../features/world/region-validation.worker.ts';
 import type { WorldRegion } from '../../features/world/regions.ts';
 
-export type WorldRegionStatus = { status: 'checking' | 'ready' | 'error'; error?: string };
+export type WorldRegionStatus = { status: 'checking' | 'ready' | 'error'; travelModeIds?: string[]; error?: string };
 
 /** 作品を開いたときの地域検証と検証済み作業データを管理する。 */
 export class WorldRegionValidation {
@@ -40,7 +40,7 @@ export class WorldRegionValidation {
           if (this.worker !== worker || archive.get(result.id) !== source) return;
           if (prepared && result.content && result.files) this.preparedRegions.set(result.id, source);
           this.verifiedPlans.set(result.id, result.plans);
-          this.states.set(result.id, { status: 'ready' });
+          this.states.set(result.id, { status: 'ready', travelModeIds: result.travelModeIds });
         } catch (error) {
           if (this.worker !== worker || archive.get(result.id) !== source) return;
           failed.add(result.id);

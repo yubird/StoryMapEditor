@@ -1,4 +1,5 @@
-import {TravelBook} from '../../features/routing/network.ts';
+import type { LineRoute, TravelMode, RoutePoint } from '../../features/routing/network.ts';
+import { routeIssue } from '../../features/routing/geometry.ts';
 import {LineEditor} from '../../features/routing/line-editor.ts';
 import {openTravelModes} from '../../features/routing/presets.ts';
 import {drawRoute} from '../../features/routing/render.ts';
@@ -105,8 +106,7 @@ export class WorldEditor {
   private penListener = this.refreshBrush.bind(this);
   private history = new History<WorldState>();
   readonly workHistory?: WorkHistory;
-  readonly travel=new TravelBook();
-  private lines=new LineEditor();
+  private lines=new LineEditor(this.commitRoutes.bind(this));
   private route=new RegionRoute();
   private currentTool: WorldTool = 'select';
   /** ワールドの操作ツールを取得する。@param なし @returns 現在のツール */
@@ -143,8 +143,6 @@ export class WorldEditor {
   /** ワールドのツール・画面・イベントを作成する。@param info 新規設定または復元済み状態 @param onClose 閉じた後の処理 @param withSaveProgress 共通の保存中表示 @param source 作品の保存元 @param onRegion 地域編集へ移る処理 @param onGlobal ファイル操作 @param paletteEditor 共通パレット画面 @param readOnly 閲覧専用で開くか @param hasProjectFile 再読込可能なファイルパスがあるか @param panels 共通の拡張パネル @returns 編集画面 */
   constructor(info: WorldDocument | WorldState, private onClose: () => void, withSaveProgress: (save: () => Promise<boolean>) => Promise<boolean>, source?: WorkPackage, private onRegion?: OpenWorkRegion, private onGlobal?: (action: EditorCommand) => void, paletteEditor?: PaletteEditor, private readOnly = false, private hasProjectFile = false, panels?: ExtensionPanels) {
     this.panels = panels ?? new ExtensionPanels(this.toggleStandalonePanel.bind(this));
-    this.lines.bind(this.travel.diagram('world'));
-    this.route.book=this.lines.book;
     this.paletteEditor = paletteEditor ?? new PaletteEditor();
     this.state = 'drawing' in info ? structuredClone(info) : worldState(info);
     if (!source) this.state.drawing.editGrid ??= {};
@@ -158,7 +156,7 @@ export class WorldEditor {
       get brush() { return editor.brush; },
       readOnly, validation: this.validation, dialog: this.dialog, regionSummaries: this.regionSummaries, regionThumbnails: this.regionThumbnails,
       withSaveProgress, stateWithViewport: this.stateWithViewport.bind(this), loadRegionSummary: this.loadRegionSummary.bind(this),
-      update: this.update.bind(this), notify: this.notify.bind(this), syncCommands: this.syncCommands.bind(this), cancelGesture: this.cancelGesture.bind(this),
+      update: this.update.bind(this), notify: this.notify.bind(this), syncCommands: this.syncCommands.bind(this), cancelGesture: this.cancelGesture.bind(this, true),
     }, source);
     const drafts = this.storage.drafts;
     if (drafts && !this.readOnly) this.workHistory = new WorkHistory(!!source, drafts.stage.bind(drafts, 'history'), undefined, this.storage.pruneHistorySources.bind(this.storage));
@@ -198,7 +196,7 @@ export class WorldEditor {
     this.brush.registerMenuTriggers(this.root);
     document.addEventListener('pen-brush-change', this.penListener);
     this.root.addEventListener('click', this.click.bind(this)); this.root.addEventListener('change', this.change.bind(this)); this.root.addEventListener('input', this.input.bind(this));
-    this.canvas.addEventListener('pointerdown', this.down.bind(this)); this.canvas.addEventListener('pointermove', this.move.bind(this)); this.canvas.addEventListener('pointerup', this.up.bind(this)); this.canvas.addEventListener('pointercancel', this.cancelGesture.bind(this));
+    this.canvas.addEventListener('pointerdown', this.down.bind(this)); this.canvas.addEventListener('pointermove', this.move.bind(this)); this.canvas.addEventListener('pointerup', this.up.bind(this)); this.canvas.addEventListener('pointercancel', this.cancelGesture.bind(this, false));
     this.canvas.addEventListener('contextmenu', this.contextMenu.bind(this));
     this.canvas.addEventListener('pointerleave', this.clearPlacementGuide.bind(this));
     this.stage.addEventListener('scroll', this.requestRender.bind(this)); this.stage.addEventListener('wheel', this.wheel.bind(this), { passive: false });
@@ -349,9 +347,11 @@ export class WorldEditor {
     if (named) this.lines.reset();
     else if(!panning && inside && !this.readOnly && (this.tool==='set-route'||this.tool==='select')){
       const placing=this.tool==='set-route';
-      const point=marker&&placing?{x:marker.position.X+.5,y:marker.position.Y+.5}:at;
+      const point: RoutePoint = marker && placing
+        ? { x: marker.position.X + .5, y: marker.position.Y + .5, ...(pointRegion ? {regionId: marker.id} : {landmarkId: marker.id}) }
+        : at;
       if(!placing&&marker&&!this.lines.selected)this.lines.reset();
-      else if(this.lines.down(point,this.scale,placing,this.state.drawing,this.notify.bind(this))){
+      else if(this.lines.down(point,this.scale,placing,this.notify.bind(this))){
         this.selectedLabel=this.selectedLandmark=this.selectedRegion=this.selectedCell=this.selectedComment=null;
         this.update();return;
       }
@@ -417,7 +417,15 @@ export class WorldEditor {
   private move(event: PointerEvent): void {
     const at = this.at(event), doc = this.state.drawing, g = this.gesture;
     if (g?.pan) { this.stage.scrollLeft = g.pan.left - event.clientX + g.pan.x; this.stage.scrollTop = g.pan.top - event.clientY + g.pan.y; return; }
-    if(!g && this.inside(at) && this.lines.move(at,this.scale,doc)){this.requestRender();return;}
+    if (!g && this.inside(at)) {
+      const region = this.lines.placing ? hitRegionPoint(this.state.regions, at, this.scale) : undefined;
+      const landmark = this.lines.placing && !region ? hitLandmark(this.state.landmarks, at, this.scale) : undefined;
+      const marker = region ?? landmark;
+      const point: RoutePoint = marker
+        ? { x: marker.position.X + .5, y: marker.position.Y + .5, ...(region ? {regionId: marker.id} : {landmarkId: marker.id}) }
+        : at;
+      if (this.lines.move(point, this.scale, doc)) { this.requestRender(); return; }
+    }
     this.canvas.style.cursor = event.altKey ? 'grab' : '';
     if (this.tool === 'name-place') { this.placementPointer = event; this.placementShift = event.shiftKey; this.requestRender(); return; }
     if (g && this.inside(at)) {
@@ -437,6 +445,7 @@ export class WorldEditor {
         try { const moved = transformNameRange(g.label, g.labelMode ?? 'move', g.labelMode === 'label' ? at : end, g.start, doc, 'world'); const index = doc.labels.findIndex(/** 移動対象を探す。@param item 名称範囲 @returns 一致するか */ item => item.id === moved.id); doc.labels[index] = moved; } catch { /* 範囲外の候補は適用しない。 */ }
       } else if (this.tool === 'measure' && this.measure) { this.measure.end = { x: end.x + .5, y: end.y + .5 }; const label = this.measurementLabel(); inspectorDetail(this.root.querySelector('.world-selection-distance')!, label); this.notify(`距離：${label}`); }
       else if (Object.hasOwn(PAINTS, this.tool) || this.tool === 'erase' || this.tool === 'name-brush') this.paint(g.last, end, this.brushSize());
+      if (g.region || g.landmark) this.followRouteMarkers();
       g.last = end;
     }
     this.requestRender();
@@ -453,8 +462,8 @@ export class WorldEditor {
     if (this.tool === 'name-brush') { this.update(); return; }
     this.commit(g.before);
   }
-  /** 編集前の状態へ戻してドラッグを取り消す。@param なし @returns なし */
-  private cancelGesture(): void { this.lines.cancel(); if (this.gesture) { this.state = this.gesture.before; this.gesture = null; } this.canvas.style.cursor = ''; this.requestRender(); }
+  /** 編集前の状態へ戻してドラッグを取り消す。@param keepRouteDraft 保存時にルートの下書きを維持するか @returns なし */
+  private cancelGesture(keepRouteDraft = false): void { this.lines.cancel(keepRouteDraft); if (this.gesture) { this.state = this.gesture.before; this.gesture = null; } this.canvas.style.cursor = ''; this.requestRender(); }
 
   /** 連続ブラシで塗りまたは対象別の消去を行う。@param start 前回セル @param end 今回セル @param size ブラシの辺長 @returns なし */
   private paint(start: Cell, end: Cell, size: number): void {
@@ -653,7 +662,7 @@ export class WorldEditor {
 
   /** ワールド側の拡張パネルを開く。@param id パネル @param toggle 同じパネルを閉じるか @returns 表示完了 */
   openPanel(id: Exclude<PanelId, 'comments-list'>, toggle = false): Promise<void> {
-    if(id==='travel-modes')return this.panels.open(id,openTravelModes.bind(null,this.travel,this.readOnly,this.update.bind(this)),toggle);
+    if (id === 'travel-modes') return this.travelPanel(toggle);
     if (id === 'light-presets') return this.panels.open(id,openLightPresets.bind(null,this.lightPresets,this.readOnly,this.setLightPresets.bind(this)),toggle);
     const start = id === 'palette' ? this.editPalette : id === 'fixture-presets' ? this.editFixturePresets : this.editScenario;
     return this.panels.open(id, start.bind(this), toggle);
@@ -759,6 +768,53 @@ export class WorldEditor {
     this.selectedComment = null; this.selectedLandmark = null; this.selectedRegion = null; this.selectedLabel = null; this.selectedCell = null;
   }
 
+  /** 現在の作品に属する移動手段を得る。@param なし @returns 標準を含む一覧 */
+  get travelModes(): TravelMode[] { return this.state.travelModes; }
+
+  /** 表示中の編集と未表示の地域の参照を合わせて移動手段を編集する。@param toggle 再選択時に閉じるか @param active 表示中の地域 @param refresh 地域の再描画 @returns パネル終了 */
+  travelPanel(toggle: boolean, active?: { id: string; doc: MapDocument }, refresh?: () => void): Promise<void> {
+    const editor = this;
+    /** 参照中または検証が済んでいない手段の削除を防ぐ。@param id 移動手段ID @returns 削除を止めるか */
+    function used(id: string): boolean {
+      for (const line of editor.state.drawing.routes ?? []) if (line.travelModeId === id) return true;
+      for (const region of editor.state.regions) {
+        if (active?.id === region.id) {
+          for (const line of active.doc.routes ?? []) if (line.travelModeId === id) return true;
+        } else {
+          const state = editor.validation.states.get(region.id);
+          if (state?.status !== 'ready' || state.travelModeIds?.includes(id)) return true;
+        }
+      }
+      return false;
+    }
+    /** 作品共通の変更を履歴に記録する。@param next 新しい一覧 @returns なし */
+    function save(next: TravelMode[]): void {
+      const before = { ...editor.state };
+      editor.state.travelModes = structuredClone(next);
+      editor.commit(before);
+      refresh?.();
+    }
+    return this.panels.open('travel-modes', openTravelModes.bind(null, this.travelModes, used, this.readOnly, save), toggle);
+  }
+
+  /** 確定・取消後もルート設定を維持し、次の始点を待つ。@param confirm 確定するか @returns なし */
+  private finishRoute(confirm: boolean): void {
+    focusToolCanvas(this.canvas);
+    this.clearStatus();
+    if (confirm) {
+      const error = this.lines.confirm(this.state.drawing);
+      if (error) this.notify(error);
+      return;
+    }
+    this.lines.cancel();
+    this.update();
+  }
+
+  /** ルート編集前の配列をワールド履歴に渡す。@param routes 編集前のルート @returns なし */
+  private commitRoutes(routes: LineRoute[]): void {
+    this.commit({ ...this.state, drawing: { ...this.state.drawing, routes } });
+  }
+
   /** モードをまたぐ履歴更新後にワールドを描き直す。@param なし @returns なし */
   refreshHistory(): void { this.update(); }
 
@@ -768,8 +824,25 @@ export class WorldEditor {
     await this.openRegion(id); return true;
   }
 
+  /** マーカーを移動したときは頂点を追従させ、削除時は接続だけを外す。@param なし @returns なし */
+  private followRouteMarkers(): void {
+    for (const line of this.state.drawing.routes ?? []) for (const p of line.points) {
+      if (!p.regionId && !p.landmarkId) continue;
+      const marker = p.regionId
+        ? this.state.regions.find(/** 接続地域を探す。@param r 地域 @returns 一致するか */ r => r.id === p.regionId)
+        : this.state.landmarks.find(/** 接続目印を探す。@param l 目印 @returns 一致するか */ l => l.id === p.landmarkId);
+      if (marker) { p.x = marker.position.X + .5; p.y = marker.position.Y + .5; }
+      else { delete p.regionId; delete p.landmarkId; }
+    }
+  }
+
   /** 整合性を保ち変更を履歴へ記録する。@param before 編集前 @returns なし */
   private commit(before: WorldState): void {
+    if (this.state.drawing.routes?.length) {
+      this.followRouteMarkers();
+      const error = routeIssue(this.state.drawing.routes, this.state.drawing);
+      if (error) { this.state = before; this.update(); this.notify(error); return; }
+    }
     if (this.workHistory) {
       const palette = JSON.stringify(before.palette) !== JSON.stringify(this.state.palette);
       this.workHistory.record({ kind: 'world', ...(palette ? { palette: true } : {}) }, before, this.state);
@@ -785,6 +858,8 @@ export class WorldEditor {
   /** 情報欄とツール、履歴操作を更新する。@param なし @returns なし */
   private update(): void {
     this.brush.invalidateFill();
+    this.lines.bind({ routes: this.state.drawing.routes ??= [], modes: this.travelModes });
+    this.route.book = this.lines.book;
     if (this.suspended) return;
     window.dispatchEvent(new Event('work-comments-change'));
     const info = this.state.info, doc = this.state.drawing;
@@ -866,7 +941,7 @@ export class WorldEditor {
         via.disabled=this.route.addingWaypoint||this.route.stops.length>=12;actions.append(via);
       }
       actions.append(themedButton('ルート探索を解除',this.endRoute.bind(this)));
-    }else if(!this.readOnly)this.lines.inspector(selectionInfo,actions,this.dialog,this.update.bind(this),doc.cellMeters);
+    }else if(!this.readOnly)this.lines.inspector(selectionInfo,actions,this.dialog,this.update.bind(this),doc.cellMeters,this.finishRoute.bind(this));
     this.syncCommands();
     this.requestRender();
   }
@@ -1061,7 +1136,7 @@ export class WorldEditor {
   private waypoint(){this.route.beginWaypoint();this.update();this.canvas.focus();}
   /** 探索を終了する。@param なし @returns なし */
   private endRoute(){this.tool='select';this.update();this.canvas.focus();}
-  /** 名称の下に設定線と行程を描く。@param x 原点横 @param y 原点縦 @returns なし */
+  /** 設定ルートと探索中の行程を描く。@param x 原点横 @param y 原点縦 @returns なし */
   private drawLines(x:number,y:number){
     this.lines.draw(this.ctx,this.scale,x,y,this.tool==='set-route'||this.tool==='route');
     if(this.tool==='route')drawRoute(this.ctx,[],this.route.stops,this.scale,x,y,this.route.walk?.edges??[],[]);
