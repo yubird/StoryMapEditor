@@ -7,7 +7,7 @@ import type { PreparedTileFiles } from '../persistence/prepared-work.ts';
 
 export type RegionValidationResult =
   | { status: 'floorplan'; id: string; planId: string; content: string; files: PreparedTileFiles }
-  | { status: 'ready'; id: string; name: string; plans: string[]; content?: string; files?: PreparedTileFiles }
+  | { status: 'ready'; id: string; name: string; plans: string[]; routeModes: Map<string, string>; content?: string; files?: PreparedTileFiles }
   | { status: 'error'; id?: string; name?: string; error: string }
   | { status: 'complete' };
 
@@ -45,7 +45,7 @@ async function validate(event: MessageEvent<{ blob: Blob; prepare: boolean }>): 
           const planTiles: TileFiles | undefined = tiles && new Map();
           const saved = await loaded.store.floorplan(facility.floorplanId, facility.id, planTiles) as { floorplan: unknown };
           validateWorkFloorFixtures(saved);
-          const plan = restorePackageFloorplan(loaded.document, saved.floorplan, loaded.store.palettesFor(facility.floorplanId), false, 40);
+          const plan = restorePackageFloorplan(loaded.document, saved.floorplan, loaded.store.palettesFor(facility.floorplanId), false);
           if (planTiles) {
             const content = JSON.stringify(compactPlan(plan as unknown as Record<string, unknown>, saved));
             await deliver({ status: 'floorplan', id: region.id, planId: facility.floorplanId, content }, planTiles);
@@ -54,7 +54,9 @@ async function validate(event: MessageEvent<{ blob: Blob; prepare: boolean }>): 
         }
         const bytes = await work.thumbnailBytes(region.id), image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
         image.close();
-        const result = { id: region.id, name, status: 'ready', plans } as const;
+        const routeModes = new Map<string, string>();
+        for (const route of loaded.document.routes ?? []) routeModes.set(route.id, route.travelModeId);
+        const result = { id: region.id, name, status: 'ready', plans, routeModes } as const;
         if (tiles) {
           const saved = loaded.store.region as { drawingData: Record<string, unknown> };
           const content = JSON.stringify(compactDrawing(loaded.document as unknown as Record<string, unknown>, saved.drawingData, 'region'));

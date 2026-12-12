@@ -34,6 +34,7 @@ export async function floorBytesForSave(zip: PackageZip, path: string): Promise<
   const saved = JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await unpackEntry(bytes)));
   let changed = false;
   for (const floor of floorDrawings(saved).values()) {
+    if (floor.routes !== undefined) throw new Error('間取りにルートは保存できません。');
     if (floor.lights === undefined) continue;
     if (!Array.isArray(floor.lights)) throw new Error('光源の保存データが不正です。');
     for (const light of floor.lights) {
@@ -48,6 +49,7 @@ export async function floorBytesForSave(zip: PackageZip, path: string): Promise<
 
 /** 地域と未展開の間取りを別々に取得するパッケージ。 */
 export class PackageStore {
+  travelModes?: readonly import('../routing/network.ts').TravelMode[];
   readonly region: unknown;
   readonly palettes: unknown;
   readonly manifest: unknown;
@@ -75,10 +77,11 @@ export class PackageStore {
     return PackageStore.fromDocuments(zip, manifest, await readJson(zip, 'region.json'), await readJson(zip, 'palettes.json'), ids);
   }
 
-  /** 作品ZIPを保存元として地域を開く。@param zip 作品ZIP @param regionId 地域ID @param region 地域JSON @param palettes 共有色 @param plans 検証済み間取りID @param furnitureNames 家具名索引 @param tiles 作品内のタイル @param grids セッション内で保持する行・列の対応 @returns 地域の保存元 */
-  static fromWork(zip: PackageZip, regionId: string, region: unknown, palettes: unknown, plans: readonly string[], furnitureNames: Record<string, unknown>, tiles?: WorkTileArchive, grids?: ReadonlyMap<string, DrawingGrid>): PackageStore {
+  /** 作品ZIPを保存元として地域を開く。@param zip 作品ZIP @param regionId 地域ID @param region 地域JSON @param palettes 共有色 @param plans 検証済み間取りID @param furnitureNames 家具名索引 @param travelModes 作品の移動手段 @param tiles 作品内のタイル @param grids セッション内で保持する行・列の対応 @returns 地域の保存元 */
+  static fromWork(zip: PackageZip, regionId: string, region: unknown, palettes: unknown, plans: readonly string[], furnitureNames: Record<string, unknown>, travelModes: readonly import('../routing/network.ts').TravelMode[], tiles?: WorkTileArchive, grids?: ReadonlyMap<string, DrawingGrid>): PackageStore {
     const manifest = { fileInfo: { format: { ...PACKAGE_FORMAT } }, region: 'region.json', palettes: 'palettes.json', floorplans: plans, furnitureNames };
     const store = PackageStore.fromDocuments(zip, manifest, region, palettes, new Set(plans), regionId);
+    store.travelModes = travelModes;
     store.workTiles = tiles;
     store.workGrids = grids;
     return store;
@@ -163,7 +166,8 @@ export class PackageStore {
   private async readFloorplan(id: string, capture?: TileFiles): Promise<Record<string, unknown>> {
     const path = this.floorplanPath(id), plan = object(await readJson(this.zip, path));
     if (this.workTiles) for (const floor of floorDrawings(plan).values()) {
-      if (floor.tunnels !== undefined) throw new Error('10.0の間取りにトンネルは保存できません。');
+      if (floor.routes !== undefined) throw new Error('間取りにルートは保存できません。');
+      if (floor.tunnels !== undefined) throw new Error('11.0の間取りにトンネルは保存できません。');
     }
     await this.workTiles?.restorePlan(path.slice(0, -5), plan, capture);
     return plan;

@@ -41,8 +41,8 @@ function snapshot(data:RenderData,area:Bounds):RenderData {
     const levels=data.levels.map(/** 同じ画像範囲に各階の床材を切り出す。壁と部屋の閉塞は図面全体で照合する。@param level 階 @returns 凡例用の階 */ level=>({...level,floors:croppedLayer(level.floors,area,doc)}));
     return {...data,levels,plan:{...data.plan,paint,tracks,stairs,floors:croppedLayer(data.plan.floors,area,doc)}};
   }
-  const {name,cols,rows,cellMeters,division,north,trackLines,directions,labels,tunnels,facilities}=data.drawing;
-  return {...data,drawing:{name,cols,rows,cellMeters,division,north,trackLines,directions,labels,tunnels,paint,stairs,tracks,...(data.mode==='region' && {lights:data.drawing.lights}),facilities:facilities.map(drawnFacility)}};
+  const {name,cols,rows,cellMeters,division,north,trackLines,directions,labels,tunnels,routes,facilities}=data.drawing;
+  return {...data,drawing:{name,cols,rows,cellMeters,division,north,trackLines,directions,labels,tunnels,routes,paint,stairs,tracks,...(data.mode==='region' && {lights:data.drawing.lights}),facilities:facilities.map(drawnFacility)}};
 }
 /** 指定した範囲をアプリと同じ倍率で解決して描画する。@param cache 作品の描画履歴 @param data 描画モデル @param args 指定範囲 @param signal 要求の寿命 @param center 解決済みの中心 @param targetBounds 中心対象の登録形状の外接矩形 @returns PNGと範囲の情報 */
 export async function renderMap(cache:RenderCache,data:RenderData,args:RenderArgs,signal:AbortSignal,center?:Cell,targetBounds:Bounds|null=null) {

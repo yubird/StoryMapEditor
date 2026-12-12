@@ -23,6 +23,8 @@
 
 地域では `kind: "tunnel"` で確定済みトンネルを絞り込める。検索結果のIDは [get_place](mcp.get-place.md) の詳細照会に使える。
 
+ワールド・地域の確定ルートは `kind: "route"`、名称は「ルート」。同名の候補はIDで区別し、[get_place](mcp.get-place.md) で頂点と移動手段を確認できる。
+
 ## 呼び出しと応答例
 
 テスト作品での `arguments` と、対応する `result.structuredContent`。
@@ -47,5 +49,6 @@
 
 ## 関連実装・テスト
 
+- [`addRoutes`](../../../../src/features/mcp/places.ts)
 - [`queryPlaces`](../../../../src/features/mcp/place-geometry.ts)
 - [編集状態からの要求振り分け](../../../../src/app/editor.ts)・[製品版テスト「ローカルMCPで起動中の編集状態を取得し、再起動後に再接続する」](../../../../tests/ST/L6/mcp/mcp.tools.e2e.ts)

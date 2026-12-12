@@ -27,6 +27,8 @@
 
 地点・矩形照会の `tunnels` は対象IDと、範囲に接する部位 `parts`（`start`・`end`・`path`）を返す。地表の `terrain.walkable` は別に返すため、山の地下に経路があっても地表の値はfalse。行程を指定した場合の区間は [get_region_route](mcp.get-region-route.md) と共通。
 
+地点・矩形照会の `routes` は範囲を通る設定ルートごとの `id` と範囲内の頂点番号 `vertexIndices`（始点が0）を返す。線分しか通らない場合もルートを含め、頂点番号は空配列にする。道路との乗り換え可否は [get_place](mcp.get-place.md) の頂点の `roadConnected` で確認する。
+
 ## 呼び出しと応答例
 
 テスト作品での `arguments` と、対応する `result.structuredContent`。
@@ -57,12 +59,14 @@
   "origin": "topLeftZeroBased",
   "point": {"x": 4.625, "y": 3.625},
   "terrain": {"kind": null, "name": "未塗り", "color": null, "walkable": false},
-  "trackIds": ["3f9fa9bc-ffe9-4b2a-8c86-43fe54312f06"]
+  "trackIds": ["3f9fa9bc-ffe9-4b2a-8c86-43fe54312f06"],
+  "tunnels": [],
+  "routes": []
 }
 ```
 
 ## 関連実装・テスト
 
 - [`queryRegion`](../../../../src/features/mcp/region-query.ts)
-- [`readRegion`](../../../../src/features/mcp/region.ts)
+- [`readRouteOrLayers`](../../../../src/features/mcp/region.ts)
 - [編集状態からの要求振り分け](../../../../src/app/editor.ts)・[製品版テスト「ローカルMCPで起動中の編集状態を取得し、再起動後に再接続する」](../../../../tests/ST/L6/mcp/mcp.tools.e2e.ts)

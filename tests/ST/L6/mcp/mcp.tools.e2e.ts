@@ -12,10 +12,11 @@ import { createDocument, addFacility, recenterFacility } from '../../../../src/f
 import { createFloorplan } from '../../../../src/features/floorplan/document.ts';
 import { refreshPlanEntrances } from '../../../../src/features/floorplan/entrances.ts';
 import { point, rectangle } from '../../../../src/utils/grid.ts';
+import { clickWorld } from '../../../helpers/world-editor.ts';
 import { encodeFixture, makeTestFixture, TEST_REGION_ID } from '../../../helpers/package-codec.ts';
 import { canvasPoint, enterRegionFromWorld, selectFacility, selectCanvasAt, enterFloorplan } from '../../../helpers/canvas.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
-import { invokeMenu, quitApp } from '../../../helpers/desktop-editor.ts';
+import { invokeMenu, quitApp, replayNativeHistory } from '../../../helpers/desktop-editor.ts';
 
 /** ローカル試験専用の空きポートを取得する。@param なし @returns 解放済みのポート番号 */
 async function availablePort(): Promise<number> {
@@ -148,7 +149,17 @@ async function inspectEditor(): Promise<void> {
   doc.workComments={regionId:TEST_REGION_ID,layers:[{name:'章',type:'integer'},{name:'場面',type:'string',optional:true}],data:{
     scenarioItems:[{id:other,parentId:null,value:2,order:1},{id:chapter,parentId:null,value:1,order:0},{id:scene,parentId:chapter,value:'雨宿り',order:0}],
     comments:[worldMemo,floorMemo]}};
-  const buffer = await encodeFixture(JSON.stringify(doc));
+  const mode={id:crypto.randomUUID(),name:'馬車',speeds:[6,10,12]};
+  const landmark={id:crypto.randomUUID(),name:'峠',subtitle:'',position:point(14,2,1),paletteId:doc.palettes.map[0].id};
+  const worldLine={id:crypto.randomUUID(),travelModeId:mode.id,speedPercent:200,
+    points:[{x:2.5,y:2.5,regionId:TEST_REGION_ID},{x:8.5,y:2.5},{x:14.5,y:2.5,landmarkId:landmark.id}]};
+  const regional={id:crypto.randomUUID(),travelModeId:mode.id,speedPercent:200,
+    points:[{x:8.5,y:40.5},{x:16.5,y:46.5},{x:24.5,y:40.5}]};
+  const branch={id:crypto.randomUUID(),travelModeId:'walk',speedPercent:100,points:[regional.points[1],{x:16.75,y:39.5},{x:16.5,y:38.5}]};
+  doc.routes=[regional,branch];
+  for(let x=12;x<=16;x++) doc.paint[`${x},39`]='road';
+  for(let x=4;x<=8;x++) {doc.paint[`${x},40`]='road';doc.paint[`${x+20},40`]='road';}
+  const buffer = await encodeFixture(JSON.stringify(doc),{worldRoutes:[worldLine],modes:[mode],landmarks:[landmark]});
   for (const restart of [false,true]) {
     const app = await _electron.launch({executablePath:'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor',env});
     try {
@@ -161,7 +172,7 @@ async function inspectEditor(): Promise<void> {
       expect((await request('tools/list',{}, {Authorization:'Bearer invalid'})).status).toBe(401);
       expect((await request('tools/list',{}, {Origin:'https://example.org'})).status).toBe(403);
       const listing = (await (await request('tools/list')).json()).result.tools;
-      expect(listing.map(/** 公開名を取り出す。@param tool ツール定義 @returns 物理名 */ (tool: { name: string }) => tool.name).sort()).toEqual(['find_places','get_comment','get_editor_context','get_floorplan_overview','get_map_legend','get_place','get_region_route','inspect_region_layers','list_comments','list_nearby','render_map']);
+      expect(listing.map(/** 公開名を取り出す。@param tool ツール定義 @returns 物理名 */ (tool: { name: string }) => tool.name).sort()).toEqual(['find_places','get_comment','get_editor_context','get_floorplan_overview','get_map_legend','get_place','get_region_route','get_world_route','inspect_region_layers','list_comments','list_nearby','render_map']);
       expect(listing).toContainEqual(expect.objectContaining({name:'get_editor_context', annotations:expect.objectContaining({readOnlyHint:true})}));
       for (const name of ['get_editor_context','get_place']) {
         expect(listing).toContainEqual(expect.objectContaining({name,description:expect.stringMatching(/equivalentLedWatts.*同程度の明るさを持つLEDランプ/)}));
@@ -180,6 +191,21 @@ async function inspectEditor(): Promise<void> {
       await expect(page.locator('.world-region-validation.checking')).toHaveCount(0);
       const issues=await page.locator('.world-region-validation.error').evaluateAll(/** 作品検証時のエラーを読む。@param markers 失敗表示 @returns エラー各件 */ markers=>markers.map(/** 詳細を取得する。@param marker 表示 @returns 詳細 */ marker=>marker.getAttribute('aria-label')));
       expect(issues).toEqual([]);
+      const worldQuery={diagram:world.viewport.diagram};
+      expect((await call('find_places',{...worldQuery,kind:'route'})).structuredContent.places).toMatchObject([{id:worldLine.id}]);
+      const lineDetail=(await call('get_place',{...worldQuery,id:worldLine.id})).structuredContent;
+      expect(lineDetail).toMatchObject({kind:'route',distanceMeters:24000,travelMode:mode,speedPercent:200,
+        vertices:[{index:0,kind:'start',regionId:TEST_REGION_ID},{index:1,kind:'control'},{index:2,kind:'end'}]});
+      const worldTrip=(await call('get_world_route',{...worldQuery,stops:[{regionId:TEST_REGION_ID},{landmarkId:landmark.id}]})).structuredContent;
+      expect(worldTrip).toMatchObject({status:'ready',source:'requested',distanceMeters:24000,
+        travelReference:{estimates:[{minutes:120},{minutes:72},{minutes:60}]},
+        sections:[{kind:'route',routeId:worldLine.id,direction:'forward',fromVertexIndex:0,toVertexIndex:2,travelMode:mode,speedPercent:200}]});
+      expect((await call('get_world_route',{...worldQuery,stops:[{x:45,y:45},{x:8.5,y:2.5}]})).structuredContent.status).toBe('noRoute');
+      await page.locator('.world-tools [data-world-tool=route]').click();
+      await clickWorld(page,2,2);await clickWorld(page,14,2);
+      await expect(page.locator('.world-info')).toContainText('約1時間10分');
+      expect((await call('get_world_route',worldQuery)).structuredContent).toMatchObject({...worldTrip,source:'editor'});
+      await page.locator('.world-tools [data-world-tool=select]').click();
       const workId=world.work.id;
       const listed=(await call('list_comments',{workId,limit:1})).structuredContent;
       expect(listed).toMatchObject({total:2,nextOffset:1,comments:[{commentId:floorMemo.commentId,scenario:[{id:chapter},{id:scene}]}]});
@@ -208,6 +234,21 @@ async function inspectEditor(): Promise<void> {
       expect((await call('get_map_legend',{renderId:'missing'})).isError).toBe(true);
       expect((await call('find_places',{diagram:destination.diagram,kind:'room'})).structuredContent.total).toBe(2);
       expect((await context()).structuredContent).toEqual(world);
+      const travelPanel = page.locator('[data-panel=travel-modes]');
+      await travelPanel.click();
+      await page.locator('#extension-panel').getByRole('button',{name:'馬車を削除'}).click();
+      await page.locator('dialog:modal').getByRole('button',{name:'削除',exact:true}).click();
+      await page.locator('#extension-panel').getByRole('button',{name:'確定'}).click();
+      await travelPanel.click();
+      const hiddenLine = {diagram:{mode:'region',workId,regionId:TEST_REGION_ID},id:regional.id};
+      for (const query of [{...worldQuery,id:worldLine.id},hiddenLine]) {
+        expect((await call('get_place',query)).structuredContent).toMatchObject({travelMode:{id:'walk'},speedPercent:200});
+      }
+      await replayNativeHistory(app,page,'undo');
+      expect((await call('get_place',hiddenLine)).structuredContent).toMatchObject({travelMode:mode,speedPercent:200});
+      await clickWorld(page,8,2);
+      expect((await context()).structuredContent.selection).toEqual({kind:'route',id:worldLine.id});
+      await clickWorld(page,8,6);
       await enterRegionFromWorld(page);
       await selectChoice(page.locator('#north'),'right');
       const regionDiagram=(await context()).structuredContent.viewport.diagram;
@@ -251,6 +292,34 @@ async function inspectEditor(): Promise<void> {
       expect(wider).toMatchObject({targetClipped:false,center:near.center,area:{width:24,height:24},zoomPercent:100});
       expect(part.structuredContent).not.toHaveProperty('targetClipped');
       const routeQuery={diagram:regionDiagram};
+      expect((await call('get_world_route',routeQuery)).isError).toBe(true);
+      const routeDetail=(await call('get_place',{...routeQuery,id:regional.id})).structuredContent;
+      expect(routeDetail).toMatchObject({distanceMeters:40,travelMode:mode,vertices:[
+        {index:0,roadConnected:true},{index:1,roadConnected:false,connectedRouteIds:[branch.id]},{index:2,roadConnected:true}]});
+      const from={x:5.125,y:10.875},to={x:3.125,y:10.875},control={x:4.125,y:11.625};
+      expect((await call('inspect_region_layers',{...routeQuery,point:from})).structuredContent.routes).toEqual([{id:regional.id,vertexIndices:[]}]);
+      expect((await call('list_nearby',{...routeQuery,kind:'route',area:{...from,width:.125,height:.125}})).structuredContent.total).toBe(1);
+      const routeImage=(await call('render_map',{...routeQuery,id:regional.id})).structuredContent;
+      expect((await call('get_map_legend',{renderId:routeImage.renderId,id:regional.id})).structuredContent.entries).toMatchObject([{kind:'route',speedPercent:200}]);
+      const reverseLine=(await call('get_region_route',{...routeQuery,stops:[from,to]})).structuredContent;
+      expect(reverseLine).toMatchObject({status:'ready',distanceMeters:20,sections:[{kind:'route',direction:'reverse',routeId:regional.id,
+        fromVertexIndex:null,toVertexIndex:null,from,to,path:[from,control,to],distanceMeters:20,travelMode:mode,speedPercent:200}]});
+      const connected=(await call('get_region_route',{...routeQuery,stops:[{x:3.125,y:9.875},from]})).structuredContent;
+      expect(connected).toMatchObject({status:'ready',sections:[{kind:'road'},{kind:'routeAccess',distanceMeters:.5},
+        {kind:'route',routeId:branch.id,fromVertexIndex:1,toVertexIndex:0,direction:'reverse'},
+        {kind:'route',routeId:regional.id,fromVertexIndex:1,toVertexIndex:null,direction:'forward'}]});
+      await page.getByRole('button',{name:'選択',exact:true}).click();
+      await clickMap(from);
+      expect((await context()).structuredContent.selection).toEqual({kind:'route',id:regional.id});
+      const mixedStops=[{x:1.125,y:10.125},{x:7.125,y:10.125}];
+      const mixed=(await call('get_region_route',{...routeQuery,stops:mixedStops})).structuredContent;
+      expect(mixed).toMatchObject({status:'ready',distanceMeters:56,sections:[{kind:'road'},{kind:'route',routeId:regional.id,
+        fromVertexIndex:0,toVertexIndex:2,distanceMeters:40},{kind:'road'}]});
+      await page.getByRole('button',{name:'ルート探索',exact:true}).click();
+      for (const stop of mixedStops) await clickMap(stop);
+      await expect(page.locator('#selection-info')).toContainText('行程 56m');
+      expect((await call('get_region_route',routeQuery)).structuredContent).toMatchObject({...mixed,source:'editor'});
+      await page.getByRole('button',{name:'選択',exact:true}).click();
       expect((await call('get_region_route',routeQuery)).structuredContent.status).toBe('inactive');
       await page.getByRole('button',{name:'ルート探索',exact:true}).click();
       for (const point of [start,end]) await page.locator('#map-canvas').click({position:await canvasPoint(page,point)});
@@ -353,10 +422,12 @@ async function inspectEditor(): Promise<void> {
       await options.getByRole('button',{name:'確定'}).click();
       await expect.poll(/** PNGの書き込みを待つ。@param なし @returns ファイル長 */ async ()=> (await stat(viewportPath).catch(/** 未作成を検出する。@param なし @returns 空値 */ ()=>null))?.size ?? 0).toBeGreaterThan(0);
       const pngData=displayedMap.content.find(/** 画像を選ぶ。@param item 内容 @returns PNGか */ (item:{type:string})=>item.type==='image').data;
-      const samePixels=await app.evaluate(/** 両PNGをデコードして画素を照合する。@param electron Electron @param images 画像の保存値 @returns 全画素一致か */ ({nativeImage},images)=>{
-        return nativeImage.createFromBuffer(Buffer.from(images.mcp,'base64')).toBitmap().equals(nativeImage.createFromPath(images.path).toBitmap());
+      const samePixels=await app.evaluate(/** 両PNGをデコードして画素を照合する。@param electron Electron @param images 画像の保存値 @returns 全画素一致とルート色の有無 */ ({nativeImage},images)=>{
+        const pixels=nativeImage.createFromPath(images.path).toBitmap();
+        return {same:pixels.equals(nativeImage.createFromBuffer(Buffer.from(images.mcp,'base64')).toBitmap()),
+          route:pixels.includes(Buffer.from([0x18,0x45,0xb7,0xff]))};
       },{mcp:pngData,path:viewportPath});
-      expect(samePixels).toBe(true);
+      expect(samePixels).toEqual({same:true,route:true});
       await enterFloorplan(page);
       const plan = (await context()).structuredContent;
       expect(plan).toMatchObject({work:world.work,mode:'floorplan',north:'right',facility:{id:facility.id,name:facility.name}, floor:{number:1,name:'1階'}});

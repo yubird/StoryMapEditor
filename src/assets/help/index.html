@@ -8,79 +8,114 @@
   <link rel="stylesheet" href="./style.css">
   <script src="./navigation.js" defer></script>
 </head>
-<body>
+<body class="guide">
   <a class="skip-link" href="#main">本文へ移動</a>
   <header>
-    <div class="bar">
+    <div class="guide-bar">
       <h1>StoryMapEditor - 操作ガイド</h1>
-      <nav aria-label="操作ガイドの目次">
-        <a href="#about">StoryMapEditorについて</a>
-        <button type="button" popovertarget="mode-menu">モードについて</button>
-        <div id="mode-menu" popover>
-          <a href="#editing">編集モード・閲覧モード</a>
-          <a href="#maps">ワールド・地域・間取り</a>
-          <a href="#scale">セルとサイズ</a>
-        </div>
-        <button type="button" popovertarget="screen-menu">画面の見方</button>
-        <div id="screen-menu" popover>
-          <a href="#workspace">画面全体</a>
-          <a href="#mcp-settings">MCP接続</a>
-          <a href="#png-export">PNG出力</a>
-          <a href="#palette">ツールパレット</a>
-          <a href="#inspector">右ペイン</a>
-          <a href="#panels">拡張パネルバー</a>
-        </div>
-        <button type="button" popovertarget="tool-menu">ツール別操作</button>
-        <div id="tool-menu" popover>
-          <a href="#tools-selection">選択・移動・コピー</a>
-          <a href="#tools-terrain">地形・床・塗り</a>
-          <a href="#tools-paths">道・線路・駅</a>
-          <a href="#tools-facilities">施設・敷地・建物</a>
-          <a href="#tools-structure">壁・柱・戸・窓</a>
-          <a href="#tools-rooms">部屋・家具・景観・光源</a>
-          <a href="#tools-levels">階・階段・梯子</a>
-          <a href="#tools-labels">名称・文字・行き先</a>
-          <a href="#tools-inspection">計測・ルート探索</a>
-          <a href="#tools-eraser">消去・削除</a>
-        </div>
-        <button type="button" popovertarget="extension-menu">拡張パネル</button>
-        <div id="extension-menu" popover>
-          <a href="#extension-colors">カラーパレット</a>
-          <a href="#extension-fixtures">建具設定</a>
-          <a href="#extension-lights">光源プリセット</a>
-          <a href="#extension-scenario">シナリオ構成</a>
-          <a href="#extension-comments">コメント一覧</a>
-        </div>
-      </nav>
+      <span id="chapter-name"></span>
+      <a href="#contents" class="contents-link" hidden>
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" stroke="currentColor" stroke-width="1.6" fill="none"><path d="M1 4h2m3 0h11M1 9h2m3 0h11M1 14h2m3 0h11"/></svg>
+        目次
+      </a>
     </div>
   </header>
-  <main id="main">
-    <section id="about">
+  <main id="main" tabindex="-1">
+    <nav id="contents" aria-label="操作ガイドの目次">
+      <h2>目次</h2>
+      <ol>
+        <li>
+          <a class="chapter-link" href="#about"><span aria-hidden="true">01</span>StoryMapEditorについて</a>
+          <p>地図と間取りの作成、作品ファイルの保存形式</p>
+        </li>
+        <li>
+          <a class="chapter-link" href="#modes"><span aria-hidden="true">02</span>モードについて</a>
+          <div class="topic-links">
+            <a href="#editing">編集モード・閲覧モード</a>
+            <a href="#maps">ワールド・地域・間取り</a>
+            <a href="#scale">セルとサイズ</a>
+          </div>
+        </li>
+        <li>
+          <a class="chapter-link" href="#workspace"><span aria-hidden="true">03</span>画面の見方</a>
+          <div class="topic-links">
+            <a href="#overview">画面全体</a>
+            <a href="#palette">ツールパレット</a>
+            <a href="#inspector">右ペイン</a>
+            <a href="#panels">拡張パネルバー</a>
+          </div>
+        </li>
+        <li>
+          <a class="chapter-link" href="#tools"><span aria-hidden="true">04</span>ツール別操作</a>
+          <div class="topic-links">
+            <a href="#tools-selection">選択・移動・コピー</a>
+            <a href="#tools-terrain">地形・床・塗り</a>
+            <a href="#tools-paths">道・線路・駅</a>
+            <a href="#tools-routes">ルート設定・ルート探索</a>
+            <a href="#tools-facilities">施設・敷地・建物</a>
+            <a href="#tools-structure">壁・柱・戸・窓</a>
+            <a href="#tools-rooms">部屋・家具・景観・光源</a>
+            <a href="#tools-levels">階・階段・梯子</a>
+            <a href="#tools-labels">名称・文字・行き先</a>
+            <a href="#tools-inspection">計測</a>
+            <a href="#tools-eraser">消去・削除</a>
+          </div>
+        </li>
+        <li>
+          <a class="chapter-link" href="#extensions"><span aria-hidden="true">05</span>拡張パネル</a>
+          <div class="topic-links">
+            <a href="#extension-colors">カラーパレット</a>
+            <a href="#extension-travel">移動手段設定</a>
+            <a href="#extension-fixtures">建具設定</a>
+            <a href="#extension-lights">光源プリセット</a>
+            <a href="#extension-scenario">シナリオ構成</a>
+            <a href="#extension-comments">コメント一覧</a>
+          </div>
+        </li>
+        <li>
+          <a class="chapter-link" href="#external"><span aria-hidden="true">06</span>外部連携機能</a>
+          <div class="topic-links">
+            <a href="#png-export">PNG出力</a>
+            <a href="#mcp-settings">MCP接続</a>
+          </div>
+        </li>
+      </ol>
+    </nav>
+    <section hidden id="about">
       <h2>StoryMapEditorについて</h2>
       <p>StoryMapEditorは、物語の舞台を地図と間取りで記録するためのエディタです。ワールドに地域を置き、地域内の施設や駅に間取りを作成できます。</p>
-      <p>ワールド・地域・間取りは、一つの作品ファイル（.smepkg、形式10.0）に保存します。9系の作品は10.0に移行したファイルを開いてください。作成した図面は<a href="#png-export">PNG画像として出力</a>できます。</p>
+      <p>ワールド・地域・間取りと、確定したルートや移動手段を一つの作品ファイル（.smepkg）に保存します。作成した図面は<a href="#png-export">PNG画像として出力</a>できます。</p>
+      <h3>作品ファイルの保存形式</h3>
+      <p>メニューバーの「StoryMapEditor」→「StoryMapEditorについて」を開きます。対応する保存形式のバージョンは「データフォーマット」に表示されます。</p>
+      <p>正式リリース後に保存形式が変わる場合は、旧形式の作品を新しい形式に変換するアプリを提供する予定です。</p>
     </section>
-    <section id="modes">
+    <section hidden id="modes">
       <h2>モードについて</h2>
       <h3 id="editing">編集モード・閲覧モード</h3>
       <p>作品を作るときは編集モードで開きます。左のツールパレットで地形や設置物を選んで描き、上部の保存ボタンで作品に記録します。</p>
-      <p>保存済みの作品を見て回るには、上部の目のアイコン「作品を閲覧専用で開く」からファイルを選びます。「閲覧専用」と表示され、図面の左上に選択と計測のツールが並びます。地域ではルート探索も使えます。</p>
+      <p>保存済みの作品を見て回るには、上部の目のアイコン「作品を閲覧専用で開く」からファイルを選びます。「閲覧専用」と表示され、図面の左上に選択と計測のツールが並びます。ワールドと地域では、閲覧中も<a href="#route-search">ルート探索</a>が使えます。</p>
       <figure class="mt-3">
-        <img src="./screens/mode-view.png" width="1348" height="888" alt="閲覧モードの間取り。上部に「閲覧専用」、図面の左上に矢印と定規のアイコンが表示されている。">
-        <figcaption class="mt-2 text-sm text-gray-700">閲覧中も図面を拡大したり、表示バーで階を切り替えたりできます。</figcaption>
+        <img src="./screens/mode-view.png" width="1348" height="888" alt="閲覧モードの地域。上部に「閲覧専用」、図面の左上に選択・計測・ルート探索の3つのボタンが並ぶ。">
+        <figcaption class="mt-2 text-sm text-gray-700">閲覧中の地域。図面を拡大し、道のつながりや移動時間を確認できます。</figcaption>
       </figure>
       <h3 id="maps">ワールド・地域・間取り</h3>
       <p>一つの作品を、広域の地図から建物の内部まで、三つの縮尺で描けます。画面上部の表示バーには、現在開いている図面までの階層が左から順に並びます。</p>
-      <h4 class="mt-5 font-semibold">ワールドモード</h4>
-      <p>広域の地形を描き、地域ポイントを置いて町や村の位置関係を示します。ポイントを選び、右ペインの「地域を編集」を押すと、その地域の地図が開きます。</p>
-      <p>読み込み時にリングが表示されている地域は検証中です。検証が済むと開けます。警告マーク（⚠）が表示された地域は検証に失敗しています。ポイントを選ぶと右ペインで理由を確認できます。</p>
-      <img class="mt-3" src="./screens/mode-world.png" width="1348" height="888" alt="広域図の上に青い地域ポイントが並び、右ペインにワールドサイズが表示されている。">
-      <h4 class="mt-5 font-semibold">地域モード</h4>
-      <p>道や線路を引き、沿道に施設や駅を配置します。施設や駅を選んで「間取りを編集」を押すと、その内部を描けます。</p>
-      <img class="mt-3" src="./screens/mode-region.png" width="1348" height="888" alt="地域の編集画面。道路に沿って施設が並び、左のツールパレットに「通行」と「設置物」がある。">
-      <h4 class="mt-5 font-semibold">間取りモード</h4>
-      <p>敷地に壁や戸、窓を設け、部屋や家具を階ごとに配置します。表示バーの階名から別の階を選べます。地域に戻るには、同じバーの地域名を押します。</p>
-      <img class="mt-3" src="./screens/mode-floorplan.png" width="1348" height="888" alt="間取りの編集画面。壁で仕切られた部屋に机や階段があり、表示バーの末尾に階が表示されている。">
+      <div class="guide-group">
+        <h4>ワールドモード</h4>
+        <p>広域の地形を描き、地域ポイントを置いて町や村の位置関係を示します。地域や目印を<a href="#tools-routes">ルート</a>で結ぶと、距離や所要時間を調べられます。ポイントを選び、右ペインの「地域を編集」を押すと、その地域の地図が開きます。</p>
+        <p>読み込み時にリングが表示されている地域は検証中です。検証が済むと開けます。警告マーク（⚠）が表示された地域は検証に失敗しています。ポイントを選ぶと右ペインで理由を確認できます。</p>
+        <img class="mt-3" src="./screens/mode-world.png" width="1348" height="888" alt="海峡を挟んだ山の宿、西の港、東の港、城下町の4つの目印を3本のルートで結んだワールド。">
+      </div>
+      <div class="guide-group">
+        <h4>地域モード</h4>
+        <p>道や線路を引き、沿道に施設や駅を配置します。施設や駅を選んで「間取りを編集」を押すと、その内部を描けます。</p>
+        <img class="mt-3" src="./screens/mode-region.png" width="1348" height="888" alt="地域の編集画面。道路に沿って施設が並び、左のツールパレットに「通行」と「設置物」がある。">
+      </div>
+      <div class="guide-group">
+        <h4>間取りモード</h4>
+        <p>敷地に壁や戸、窓を設け、部屋や家具を階ごとに配置します。表示バーの階名から別の階を選べます。地域に戻るには、同じバーの地域名を押します。</p>
+        <img class="mt-3" src="./screens/mode-floorplan.png" width="1348" height="888" alt="間取りの編集画面。教室に机が並び、表示バーの末尾に階が表示されている。">
+      </div>
       <h3 id="scale">セルとサイズ</h3>
       <table>
         <caption class="sr-only">モード別の縮尺と初期サイズ</caption>
@@ -94,12 +129,12 @@
       <p>右ペインの「セル」は図面全体の横と縦のマス数、「基準セル」は1マスの一辺です。横と縦のセル数にそれぞれ基準セルの長さを掛けると、「広さ」に表示される実寸になります。たとえば上の地域の画面では、横213セル × 8 mで幅1,704 mです。</p>
       <p>ワールドの縮尺は作品の新規作成時に選びます。施設の形状を引き継ぐ間取りは、敷地を囲む範囲の四辺に各1 mの余白を加えた大きさで始まります。</p>
     </section>
-    <section id="workspace">
-      <h2>画面の見方</h2>
+    <section hidden id="workspace">
+      <h2 id="overview">画面の見方</h2>
       <p>地域マップで施設を選択した画面例です。中央に地図、左にツール、右に選択内容とパネルの切り替えボタンが並びます。</p>
       <figure class="mt-4">
         <div class="relative">
-          <img src="./screens/region.png" width="1280" height="760" alt="地域で施設を選んだ画面。中央の地図の左にツールパレット、右に選んだ施設の情報、右端に5つのパネルボタンが並ぶ。">
+          <img src="./screens/region.png" width="1280" height="760" alt="地域で施設を選んだ画面。中央の地図の左にツールパレット、右に選んだ施設の情報、右端に6つのパネルボタンが並ぶ。">
           <span class="screen-marker left-[2%] top-[14%]" aria-hidden="true">1</span>
           <span class="screen-marker left-[81%] top-[14%]" aria-hidden="true">2</span>
           <span class="screen-marker right-[1%] top-[38%]" aria-hidden="true">3</span>
@@ -108,79 +143,13 @@
           <a href="#palette">1　ツールパレット</a><a href="#inspector">2　右ペイン</a><a href="#panels">3　拡張パネルバー</a>
         </figcaption>
       </figure>
-      <p>最上段には保存・PNG出力・取り消しなどのボタンがあります。その下の表示バーには現在地と表示倍率があり、上位の地名を押すとその図面に戻れます。「全体表示」を押すと地図全体が描画領域に収まります。最下段のステータスバーには操作結果やセル座標が表示されます。</p>
-      <article aria-labelledby="mcp-settings">
-        <h3 id="mcp-settings">MCP接続</h3>
-        <p>執筆に使うAIアプリから、開いている作品の地図やコメントを読み取れます。次の手順は、このMac上のローカルMCPサーバーにHTTPで接続できるAIアプリ向けです。接続がクラウド側から行われるサービスでは、そのサービスが提供するローカル接続方法を確認してください。</p>
-        <h4 class="mt-4 font-semibold">1. StoryMapEditorで接続を有効にする</h4>
-        <p>Macのメニューバーで「StoryMapEditor」→「設定…」を開き、「MCP機能を有効化」をオンにします。設定画面の「ローカル接続先」を控え、「接続トークンをコピー」を押します。トークンは次の認証欄にだけ貼り付けます。</p>
-        <p>ポート番号は <strong>1024〜65535</strong> の整数で、既定値は <code>39291</code> です。<code>8080</code> も空いていれば使えます。</p>
-        <p>ポートが使用中と表示された場合は、「ポート番号」を−／＋または直接入力で変更し、「適用」を押します。新しい「ローカル接続先」をAIアプリのURLに設定してください。トークンは引き続き同じものを使えます。選んだポートは次回起動時にも使われます。</p>
-        <h4 class="mt-4 font-semibold" id="mcp-client">2. AIアプリに接続先を追加する</h4>
-        <p>AIアプリの設定で「MCPサーバー」や「外部ツール」などの接続一覧を探し、サーバーを追加します。項目名はアプリごとに異なります。URLを入力する方式を選び、次の値を設定します。</p>
-        <table aria-labelledby="mcp-client">
-          <thead><tr><th scope="col">入力欄</th><th scope="col">設定する値</th></tr></thead>
-          <tbody>
-            <tr><th scope="row">名前</th><td><code>storymapeditor</code>（会話で呼びやすい名前）</td></tr>
-            <tr><th scope="row">接続方式</th><td><code>Streamable HTTP</code>（HTTPのURLを指定する方式）</td></tr>
-            <tr><th scope="row">URL</th><td>「ローカル接続先」に表示されたURL。標準は <code>http://127.0.0.1:39291/mcp</code> です。</td></tr>
-            <tr><th scope="row">認証</th><td>「Bearerトークン」を直接入力できる場合は、コピーした値だけを貼り付けます。</td></tr>
-          </tbody>
-        </table>
-        <p><strong>「ヘッダー」のキーと値を入力する画面なら、</strong>ヘッダーを1行追加します。キーは <code>Authorization</code>、値は <code>Bearer</code> に半角スペースを1つ入れ、その後ろにトークンを貼り付けます。この方法では「Bearerトークン環境変数」と「環境変数からのヘッダー」は空欄にします。</p>
-        <p>環境変数で設定する場合は、AIアプリから読める環境変数（例 <code>STORYMAPEDITOR_BEARER_TOKEN</code>）にトークンの値を設定し、「Bearerトークン環境変数」欄にはその変数名を入力します。認証方法はどれか1つを使い、接続設定を保存して有効にします。</p>
-        <h4 class="mt-4 font-semibold">ChatGPTでの設定例（Mac版 26.1201.41126時点）</h4>
-        <p>ChatGPTの「設定」を開き、左側の「連携」にある「プラグイン」を選びます。「MCP」タブに切り替え、右上の「追加」から、URLを指定するMCPサーバーを登録します。</p>
-        <figure class="mt-3">
-          <img src="./screens/chatgpt-mcp-add.png" width="1664" height="336" alt="ChatGPTのプラグイン設定。MCPタブが選択され、右上に「追加」がある。">
-          <figcaption class="mt-1 text-sm">ChatGPTのMCPサーバー追加画面への入口</figcaption>
-        </figure>
-        <p>下の画像は登録済みの接続を開いた例です。URLにStoryMapEditorの「ローカル接続先」を入力します。「ヘッダー」の左欄に <code>Authorization</code>、右欄に <code>Bearer</code> と半角スペースを入力し、黒塗りの位置にコピーしたトークンを貼り付けます。「Bearerトークン環境変数」は空欄のまま「保存する」を押します。</p>
-        <figure class="mt-3">
-          <img src="./screens/chatgpt-mcp-header.png" width="1632" height="636" alt="ChatGPTの接続設定。URLとヘッダーを入力し、Bearerトークン環境変数は空欄。ヘッダーの値はBearerに続くトークンを黒塗りしている。">
-          <figcaption class="mt-1 text-sm">URLと認証ヘッダーの入力例</figcaption>
-        </figure>
-        <h4 class="mt-4 font-semibold">3. 作品を開いて、同じ場所が見えるか確かめる</h4>
-        <p>StoryMapEditorで「作品を開く」から作品を開き、そのまま起動しておきます。AIアプリで登録した接続が使える会話を開き、次の文を送ります。上記のChatGPTではWorkモードで確認しています。</p>
-        <blockquote class="mt-2 border-l-2 border-gray-300 pl-3">この世界の地図、どこまで見えてる？　StoryMapEditorで今開いている作品の名前と、どの画面が見えているか教えて。</blockquote>
-        <p>返ってきた作品名と画面が手元の表示に合えば、接続できています。</p>
-        <p>地域で施設を1つ選んで、「今選んだ施設の名前を教えて。周りの地図も見せて」と続けることもできます。</p>
-        <h4 class="mt-4 font-semibold">執筆中の相談例</h4>
-        <p>本文とのつじつまを確かめたいときは、該当する話をAIと共有して、図面で気になる場所を選びます。次は江戸時代風の物語での相談例です。</p>
-        <ul class="mt-2 list-disc space-y-2 pl-5">
-          <li>「今選んでいるのは、第3話で葵が客を迎えた部屋。あの場面、三人が膳を囲むには狭すぎないかな？　窓があることって、第3話の本文でもう書いてたっけ？」</li>
-          <li>「葵が今選んでいる部屋を出て、建物の外に出るまでに澪とばったり会う場面を書きたい。どこで鉢合わせると自然かな？　澪がどこから来るとよさそうかも、間取りを見て一緒に考えて」</li>
-          <li>「葵がこの部屋を出て、行灯のそばで足を止める場面を書きたい。廊下のどのあたりで立ち止まると自然かな？　窓と行灯の位置を図面で一緒に見たい」</li>
-          <li>「地図で選んだトンネルの名前と両方の坑口を見せて。今の徒歩ルートでは、このトンネルの中を何メートル歩く？」</li>
-          <li>「第4話で葵は宿を出て、半刻ほどで橋に着いている。前の話で通った道をまた歩いたとして、この時間で着けそう？」</li>
-        </ul>
-        <h4 class="mt-4 font-semibold">接続できないとき</h4>
-        <p>AIが「ツールが見つからない」と答えたら、AIアプリの接続一覧で登録したサーバーを有効にし、その接続を使える会話やモードで試します。ツール一覧に <code>get_editor_context</code> があれば、上の作品名の照会ができます。</p>
-        <p>「認証エラー」や <code>401</code> が出たら、StoryMapEditorから現在のトークンをコピーし直し、選んだ認証欄を更新します。接続先が見つからない場合は、アプリの起動状態と「ローカル接続先」のURLを確認します。</p>
-        <p>同じMacでアプリを複数起動すると、最初のアプリがMCP接続と設定を管理します。2つ目以降でも作品を編集・閲覧できます。最初のアプリを終了すると接続も終了します。別の作品を開いたアプリで接続するには、担当アプリの終了後に、そのアプリを再起動します。</p>
-        <p>初期値はオフです。有効化すると次の起動でも同じトークンを使えます。オフにすると接続が終了し、次にオンにしたときは新しいトークンが発行されます。</p>
-      </article>
-      <article aria-labelledby="png-export">
-        <h3 id="png-export">PNG出力</h3>
-        <p>編集画面の上部にある「PNG出力」を押すと、出力方法と保存先を選べます。間取りでは、画像にしたい階を先に開いておきます。</p>
-        <table aria-labelledby="png-export">
-          <thead><tr><th scope="col">出力方法</th><th scope="col">画像に含める範囲</th></tr></thead>
-          <tbody>
-            <tr><th scope="row">全体の概観</th><td>今開いている図面の全体を1枚に収めます。</td></tr>
-            <tr><th scope="row">現在の表示範囲</th><td>画面に見えている地図を、その表示倍率で書き出します。先にパンやズームで構図を決めておきます。</td></tr>
-            <tr><th scope="row">選択物を中央</th><td>施設や部屋などを先に選択すると、その対象を中心に書き出せます。「周辺範囲」で近傍・周辺・広域を選び、「倍率」で画像の大きさを調整します。初期値は近傍・100%です。</td></tr>
-          </tbody>
-        </table>
-        <p>「コンパスを表示する」をオンにすると、地図の右上に背景が透けるコンパスを重ねます。上部の赤いNは固定され、黒い矢印が北を指します。間取りには所属地域の方位を使います。</p>
-        <p>「描画範囲の概要を含める」をオンにすると、フッター右端にアプリアイコンと「StoryMapEditor」が入ります。ワールドと地域では、列・行の範囲と実寸（ワールドはkm、地域はm）も表示します。コンパスとフッターは個別に選べます。初期設定は両方ともオフです。</p>
-        <p>「保存先」の右の「参照…」で保存場所とファイル名を選びます。初期名は <code>YYYY-MM-DD_ワールド名.png</code> です。地域では日付・ワールド名に続いて地域名が、間取りではさらに施設名が入ります。オプション画面に戻ったら「確定」を押して保存します。</p>
-      </article>
+      <p>最上段には保存・<a href="#png-export">PNG出力</a>・取り消しなどのボタンがあります。その下の表示バーには現在地と表示倍率があり、上位の地名を押すとその図面に戻れます。「全体表示」を押すと地図全体が描画領域に収まります。最下段のステータスバーには操作結果やセル座標が表示されます。</p>
       <h3 id="palette">ツールパレット</h3>
       <div class="screen-detail">
-        <img src="./screens/tools.png" width="121" alt="地域のツールパレット。左上に選択ツール、下部の「設置物」に光源がある。">
+        <img src="./screens/tools.png" width="123" height="473" alt="地域のツールパレット。「通行」の下段にルート設定、ルート探索、線路を再接続が並ぶ。">
         <div>
           <p>地図の左側で、これから使うツールを選びます。画像では「操作」の左上にある矢印が緑色で、選択ツールが有効です。この状態で地図の施設をクリックすると、右ペインに施設情報が出ます。</p>
-          <p>地形を描くときは「地形」、道や線路を描くときは「通行」から選びます。アイコンにポインターを合わせるとツール名を確認できます。並ぶツールはワールド・地域・間取りで異なります。</p>
+          <p>地形を描くときは「地形」、道や線路を描くときは「通行」から選びます。ワールドと地域では「通行」に<a href="#tools-routes">ルート設定・ルート探索</a>もあります。アイコンにポインターを合わせるとツール名を確認できます。並ぶツールはワールド・地域・間取りで異なります。</p>
         </div>
       </div>
       <h3 id="inspector">右ペイン</h3>
@@ -192,14 +161,14 @@
         </div>
       </div>
       <h3 id="panels">拡張パネルバー</h3>
-      <p>画面のいちばん右にある縦のボタン列が拡張パネルバーです。上から「カラーパレット」「建具設定」「光源プリセット」「シナリオ構成」「コメント一覧」が並びます。</p>
+      <p>画面のいちばん右にある縦のボタン列が拡張パネルバーです。上から「カラーパレット」「移動手段設定」「建具設定」「光源プリセット」「シナリオ構成」「コメント一覧」が並びます。</p>
       <figure class="mt-3">
-        <img src="./screens/panel.png" width="483" height="262" alt="右端の5つのボタンとカラーパレットの地域タブ。住居の色が選択されている。">
+        <img src="./screens/panel.png" width="483" height="300" alt="カラーパレットの地域タブで住居を選択。右端の6つのボタンの上から2番目が移動手段設定。">
         <figcaption class="mt-2 text-sm text-gray-700">「カラーパレット」を開いた例。緑色のボタンが現在開いているパネルを示します。</figcaption>
       </figure>
       <p>ボタンを押すと、その左隣にパネルが開きます。右ペインはそのまま表示されます。同じボタンでもう一度閉じ、別のボタンでパネルを切り替えます。各パネルの使い方は「<a href="#extensions">拡張パネル</a>」を参照してください。</p>
     </section>
-    <section id="tools">
+    <section hidden id="tools">
       <h2>ツール別操作</h2>
       <p>左のツールパレットでアイコンを選びます。表示されるツールは、開いている図面と階によって変わります。</p>
       <p>図面でEscを押すと、今の操作を一段階戻せます。例えば線路を描いている途中なら未確定の区間を取り消し、始点を置く前なら「選択」に戻ります。「計測」で結果が出ているときは、1回で結果を消し、もう1回で「選択」に戻ります。メニューを開いているときは先にメニューが閉じます。</p>
@@ -207,7 +176,7 @@
         <h3>選択・移動・コピー</h3>
         <div class="tool-entry">
           <img src="./screens/tools/select.png" width="38" height="37" alt="">
-          <div><h4>選択</h4><p>図面上の対象をクリックすると、右ペインに名前と、その対象で使える操作が表示されます。施設や家具は本体をドラッグして移動し、矩形なら右下のハンドルで大きさを変えられます。</p></div>
+          <div><h4>選択</h4><p>図面上の対象をクリックすると、右ペインに名前と、その対象で使える操作が表示されます。施設や家具は本体をドラッグして移動し、矩形なら右下のハンドルで大きさを変えられます。ワールドの地域や目印は、記号のほか、表示中の名前をクリックしても選べます。ルートと名前が重なるときは、名前のない部分の線をクリックしてルートを選びます。</p></div>
         </div>
         <figure class="mt-3">
           <img src="./screens/tools/select-menu.png" width="150" height="80" alt="選択と構造を選択の2項目">
@@ -215,36 +184,38 @@
         </figure>
         <p>施設・駅・家具・景観・名称範囲は、選択ツールでShiftを押しながらクリックすると選択を追加・解除できます。家具・景観・柱などを複製するには、選択して⌘C、⌘Vを押します。配置ガイドが緑になる位置でクリックして確定し、取り消すときはEscを押します。</p>
         <p>図面を広げるには「編集」メニューから追加する側の行・列を選びます。地域・間取りでは行番号や列名をクリックして行・列を選択でき、Shift＋クリックで連続した範囲を指定できます。</p>
-        <h4 id="room-copy" class="mt-6 font-semibold">部屋を形のままコピー・移動する</h4>
-        <p>間取りで「<a href="#room-tool">部屋を設定</a>」により登録した部屋が対象です。選択ツールで部屋名をクリックします。複数の部屋をまとめて扱うには、Shiftを押しながら部屋名を追加します。</p>
-        <h5 class="mt-4 font-semibold">同じ向きで複製する</h5>
-        <p>⌘（Command）＋Shiftを押しながら、選択した部屋の内側から空いている敷地へドラッグします。離すと「部屋の配置」が開きます。「操作」で「コピー」を選び、「配置を確定」を押します。部屋の形・名前と一緒に、床材、壁、建具、室内に収まる家具と光源も複製されます。壁灯は取り付けた側の部屋に含まれます。元の部屋を移したいときは「移動」を選びます。</p>
-        <figure class="mt-3">
-          <img src="./screens/tools/room-shortcut-copy.png" width="284" height="220" alt="隣り合う2室のうち、畳の部屋だけが机や窓と一緒に右下へ複製された間取り。">
-          <figcaption class="mt-1 text-sm">畳の部屋だけをコピーした例。左上には元の2室が残り、右下に同じ形と向きの一室ができます。</figcaption>
-        </figure>
-        <h5 class="mt-4 font-semibold">隣室と共有する壁をどう残すか</h5>
-        <p>隣り合う2室の片方を<strong>移動</strong>するときは、「共有する壁をコピーする」を確認します。オンにすると元の隣室に仕切り壁を残し、移動先にも同じ壁を置きます。オフにすると壁も移動し、元の隣室の囲いが開くことがあります。隣室の登録が解除される場合は、確定前に警告が表示されます。</p>
-        <figure class="mt-3">
-          <img src="./screens/tools/room-shared-wall.png" width="430" height="354" alt="部屋の配置画面。操作は「移動」、共有壁は1区間で「共有する壁をコピーする」がオン。">
-          <figcaption class="mt-1 text-sm">「設置先の壁にマージする」は移動先の設定です。同じ位置に同種の壁があるとき、重なる区間を1本にまとめます。</figcaption>
-        </figure>
-        <h5 class="mt-4 font-semibold">右ペインから鏡面コピー・鏡面移動する</h5>
-        <ol class="mt-2 list-decimal space-y-1 pl-6">
-          <li>部屋を選び、右ペインの「コピーと移動」を押します。「操作」で「コピー」または「移動」を選び、「鏡面」をオンにして「操作を開始」を押します。</li>
-          <li>図面上で反転の基準線をドラッグします。縦に引くと左右反転、横に引くと上下反転します。</li>
-          <li>半透明の候補を確認します。線から等距離の位置でよければ「この位置で配置」を押し、ずらす場合は候補をドラッグします。最後に「配置を確定」を押します。</li>
-        </ol>
-        <figure class="mt-3">
-          <img src="./screens/tools/room-mirror-options.png" width="430" height="302" alt="右ペインから開いた「コピーと移動」で「コピー」と「鏡面」を選択した状態。">
-          <figcaption class="mt-1 text-sm">同じ向きで移す場合も、この画面から始められます。「鏡面」をオフにして操作を開始し、選択中の部屋名からドラッグします。</figcaption>
-        </figure>
-        <figure class="mt-3">
-          <img src="./screens/tools/room-mirror-copy.png" width="416" height="96" alt="左右に並ぶ2組の間取り。コピー先では畳と板張りの部屋の並び、机と窓の位置が左右反転している。">
-          <figcaption class="mt-1 text-sm">2室をまとめて左右反転した例。左が元の間取り、右がコピーです。部屋名は読みやすい向きのまま残ります。</figcaption>
-        </figure>
-      </article>
-      <article id="tools-terrain">
+        <div class="guide-group">
+          <h4 id="room-copy">部屋を形のままコピー・移動する</h4>
+          <p>間取りで「<a href="#room-tool">部屋を設定</a>」により登録した部屋が対象です。選択ツールで部屋名をクリックします。複数の部屋をまとめて扱うには、Shiftを押しながら部屋名を追加します。</p>
+          <h5>同じ向きで複製する</h5>
+          <p>⌘（Command）＋Shiftを押しながら、選択した部屋の内側から空いている敷地へドラッグします。離すと「部屋の配置」が開きます。「操作」で「コピー」を選び、「配置を確定」を押します。部屋の形・名前と一緒に、床材、壁、建具、室内に収まる家具と光源も複製されます。壁灯は取り付けた側の部屋に含まれます。元の部屋を移したいときは「移動」を選びます。</p>
+          <figure class="mt-3">
+            <img src="./screens/tools/room-shortcut-copy.png" width="284" height="220" alt="隣り合う2室のうち、畳の部屋だけが机や窓と一緒に右下へ複製された間取り。">
+            <figcaption class="mt-1 text-sm">畳の部屋だけをコピーした例。左上には元の2室が残り、右下に同じ形と向きの一室ができます。</figcaption>
+          </figure>
+          <h5>隣室と共有する壁をどう残すか</h5>
+          <p>隣り合う2室の片方を<strong>移動</strong>するときは、「共有する壁をコピーする」を確認します。オンにすると元の隣室に仕切り壁を残し、移動先にも同じ壁を置きます。オフにすると壁も移動し、元の隣室の囲いが開くことがあります。隣室の登録が解除される場合は、確定前に警告が表示されます。</p>
+          <figure class="mt-3">
+            <img src="./screens/tools/room-shared-wall.png" width="430" height="354" alt="部屋の配置画面。操作は「移動」、共有壁は1区間で「共有する壁をコピーする」がオン。">
+            <figcaption class="mt-1 text-sm">「設置先の壁にマージする」は移動先の設定です。同じ位置に同種の壁があるとき、重なる区間を1本にまとめます。</figcaption>
+          </figure>
+          <h5>右ペインから鏡面コピー・鏡面移動する</h5>
+          <ol class="mt-2 list-decimal space-y-1 pl-6">
+            <li>部屋を選び、右ペインの「コピーと移動」を押します。「操作」で「コピー」または「移動」を選び、「鏡面」をオンにして「操作を開始」を押します。</li>
+            <li>図面上で反転の基準線をドラッグします。縦に引くと左右反転、横に引くと上下反転します。</li>
+            <li>半透明の候補を確認します。線から等距離の位置でよければ「この位置で配置」を押し、ずらす場合は候補をドラッグします。最後に「配置を確定」を押します。</li>
+          </ol>
+          <figure class="mt-3">
+            <img src="./screens/tools/room-mirror-options.png" width="430" height="302" alt="右ペインから開いた「コピーと移動」で「コピー」と「鏡面」を選択した状態。">
+            <figcaption class="mt-1 text-sm">同じ向きで移す場合も、この画面から始められます。「鏡面」をオフにして操作を開始し、選択中の部屋名からドラッグします。</figcaption>
+          </figure>
+          <figure class="mt-3">
+            <img src="./screens/tools/room-mirror-copy.png" width="416" height="96" alt="左右に並ぶ2組の間取り。コピー先では畳と板張りの部屋の並び、机と窓の位置が左右反転している。">
+            <figcaption class="mt-1 text-sm">2室をまとめて左右反転した例。左が元の間取り、右がコピーです。部屋名は読みやすい向きのまま残ります。</figcaption>
+          </figure>
+        </article>
+        <article id="tools-terrain">
+        </div>
         <h3>地形・床・塗り</h3>
         <p>左のパレットで素材を選び、ブラシサイズを決めて図面をなぞります。ワールドは基準セル、地域・間取りはより細かい分割セルに塗ります。間取りの地形は1階で使います。</p>
         <div class="tool-entry">
@@ -327,6 +298,55 @@
           <div><h4>トンネルを設置</h4><p>地域の山際か線路終端の正面で入口と出口を選びます。点線をドラッグして制御点を追加し、坑口や制御点をドラッグして経路を調整します。制御点は右クリックで削除できます。山の中を通り、自身や他のトンネルと交差・接触しない経路を「確定」で図面に残します。坑口を選んで「トンネルを編集」で形を変え、「表示を設定」で坑口のサイズを選べます。山の外縁を削ると坑口が新しい山際に追従します。経路を分断する地形変更や、坑口・制御点をふさぐ施設配置は取り消されます。</p></div>
         </div>
       </article>
+      <article id="tools-routes">
+        <h3>ルート設定・ルート探索</h3>
+        <p>ワールドと地域の「通行」から使います。峠道や渡し船など、地図上に道を描いていない区間もルートで結べます。途中で移動手段を替えるときは、乗り換える場所でルートを分けます。</p>
+        <div class="tool-entry">
+          <img src="./screens/tools/set-route.png" width="37" height="36" alt="">
+          <div><h4>ルート設定</h4><p>始点、終点の順にクリックすると、青い点線の下書きができます。ワールドの地域や目印につなぐときは、丸印や旗をクリックします。つないだ記号を移動するとルートも追従します。</p></div>
+        </div>
+        <ul class="mt-2 list-disc space-y-2 pl-5">
+          <li><strong>線を曲げる</strong>には、点線をドラッグして制御点を加えます。線のクリックでも追加できます。端点や制御点はドラッグで移動し、制御点は右クリックで削除します。</li>
+          <li><strong>分岐を作る</strong>には、別のルートの始点・制御点・終点に点を重ねます。分岐した制御点を動かすと、つながっている線も動きます。分岐が残っている制御点は削除できません。</li>
+          <li><strong>確定する</strong>には、右ペインの「確定」を押します。続けて次の始点を置けます。「キャンセル」またはEscで下書きを破棄し、始点を置く前の状態でEscを押すと「選択」に戻ります。</li>
+        </ul>
+        <p>水域や山にも線を引けます。道路や線路は横切れますが、線路に沿って重ねたり、施設や駅を横切ったりはできません。ルート同士の交差や重複、自己交差で確定できないときは、下書きに制御点を加えて迂回できます。</p>
+        <div class="guide-group">
+          <h4>確定したルートを編集する</h4>
+          <p>「選択」で線をクリックし、右ペインの「ルートを編集」を押します。選択中は形が固定され、下書きに戻すと点を動かせます。編集中は地域名や目印名が薄くなり、線と点が手前に表示されます。</p>
+          <figure class="mt-3">
+            <img src="./screens/tools/route-edit.png" width="920" height="328" alt="西の港と東の港を結ぶ下書き。青い点線に制御点が2個あり、右ペインに確定とキャンセルが並ぶ。">
+            <figcaption class="mt-1 text-sm">両岸のルートを残し、渡し船の区間だけを編集しているところです。</figcaption>
+          </figure>
+          <p>「確定」で接続先の変更もまとめて反映します。「キャンセル」またはEscで編集前の形に戻ります。どちらも同じルートを選択した状態に戻ります。下書きの途中で作品を保存しても、ファイルに残るのは確定した形だけです。</p>
+        </div>
+        <div class="guide-group">
+          <h4 id="route-speed">移動手段を設定する</h4>
+          <div class="mt-3 grid items-start gap-4 md:grid-cols-2">
+            <img src="./screens/tools/route-speed.png" width="430" height="389" alt="渡し船の速度比率を150%に設定。移動速度の表に低速9、標準12、高速15 km/hと表示されている。">
+            <div>
+              <p class="mt-0">ルートの確定直後か、線を選んだ状態で「移動手段を設定」を押します。初期設定は徒歩、速度比率100%です。船や馬車は先に<a href="#extension-travel">移動手段設定</a>で登録します。</p>
+              <p>比率は10〜400%の範囲で10%刻みです。下の表で低速・標準・高速の移動速度を確認し、「確定」を押します。比率はこのルートだけに適用されます。</p>
+              <p>例えば、標準8 km/hの渡し船を150%にすると12 km/hです。両港の間の30 kmを2時間30分で渡れます。</p>
+            </div>
+          </div>
+        </div>
+        <div class="tool-entry" id="route-search">
+          <img src="./screens/tools/route.png" width="38" height="37" alt="">
+          <div><h4>ルート探索</h4><p>出発点と到着点を順にクリックすると、同じ図面内で距離が最短の行程を表示します。遠回りでも速い船を使いたいときは、「経由地を追加」を押し、船のルート上をクリックします。経由地は最大10か所で、追加した順に通ります。</p></div>
+        </div>
+        <ul class="mt-2 list-disc space-y-2 pl-5">
+          <li><strong>ワールド</strong>では、確定したルート上の点や、そこにつながった地域の丸印・目印の旗を選びます。地域の広さは距離に含めません。</li>
+          <li><strong>地域</strong>では、道路、トンネルの経路、設定したルートの途中を選べます。道路との乗り換えは、道路上にある始点・制御点・終点だけです。道と交差する位置で乗り換えたいときは、そこに制御点を追加します。</li>
+        </ul>
+        <p>線の途中を経由地にしても、そこに乗り換え地点は増えません。ルート同士は共有する点で乗り換えます。道路と設定ルートが同じ距離なら、設定ルートを優先します。地上の道路と利用するルートは青、トンネル内は紫で表示されます。</p>
+        <figure class="mt-3">
+          <img src="./screens/tools/route-result.png" width="920" height="380" alt="山の宿から西の港まで歩き、渡し船で東の港へ渡り、城下町まで馬車に乗る行程。右ペインに3段階の所要時間が並ぶ。">
+          <figcaption class="mt-1 text-sm">徒歩・渡し船・馬車で合計79.45 km。標準速度では約10時間20分です。</figcaption>
+        </figure>
+        <p>所要時間は実際に通った区間ごとに計算し、休憩や待ち時間を含めずに合計します。1時間未満は1分、1日未満は10分、1週間未満は1時間、それ以上は1日単位で丸めます。1日は24時間、1週間は7日です。</p>
+        <p>「ルート探索を解除」で選択ツールに戻ります。Escで行程を消してから、もう一度Escを押しても戻れます。探索結果は作品に保存されません。</p>
+      </article>
       <article id="tools-facilities">
         <h3>施設・敷地・建物</h3>
         <div class="tool-entry">
@@ -348,13 +368,17 @@
         </div>
         <p><strong>施設の形状を敷地に引き継げるのは、間取りを初めて作るときだけです。</strong> 作成後は、地域で施設を広げても間取りの敷地は変わらず、間取りで敷地を広げても地域の施設は元の大きさを保ちます。</p>
         <p>たとえば、地域では施設を1基準セル（8 m × 8 m）で表し、間取りでは50 m × 60 m（3,000 m²）の敷地を描けます。必要な広さまで「編集」メニューで間取りに行・列を追加し、「敷地を塗る」で範囲を決めます。</p>
-        <h4 class="mt-4 font-semibold">建物の登録と編集</h4>
-        <p>間取りで「選択」を長押しして「構造を選択」に切り替えます。壁や床をクリックして範囲を確認し、「登録」で建物名と天井高を設定します。天井高の初期値は220 cmで、200～300 cmの範囲で10 cm刻みに指定できます。登録後は「編集」で名称・補足・文字サイズ・天井高を変更できます。天井を下げて実寸指定の建具が収まらなくなると、該当する建具の寸法を調整するか、編集を取り消すかを選べます。</p>
-        <h4 class="mt-4 font-semibold">「要確認」の建物の範囲を更新する</h4>
-        <p>壁や床の変更で建物が「要確認」になったら、その建物を選び「範囲を更新」を開きます。更新後の候補が自動で緑色に表示されます。必要に応じて階を切り替えて範囲を確認し、右ペインの「範囲を更新」で確定します。切り離された部分は未登録の構造として残ります。</p>
-        <p>別の登録建物につながっている場合は、接続先の名前を確認して「併合して更新」を選べます。併合後は操作中の建物名と補足が残り、天井高は最も高い棟に揃います。更新範囲に天井高への追従がOFFの建具があると、配置済みの寸法を天井高に合わせるか、範囲更新を取り消すかを選べます。天井灯の高さは自動で更新されます。</p>
-      </article>
-      <article id="tools-structure">
+        <div class="guide-group">
+          <h4>建物の登録と編集</h4>
+          <p>間取りで「選択」を長押しして「構造を選択」に切り替えます。壁や床をクリックして範囲を確認し、「登録」で建物名と天井高を設定します。天井高の初期値は220 cmで、200～300 cmの範囲で10 cm刻みに指定できます。登録後は「編集」で名称・補足・文字サイズ・天井高を変更できます。天井を下げて実寸指定の建具が収まらなくなると、該当する建具の寸法を調整するか、編集を取り消すかを選べます。</p>
+        </div>
+        <div class="guide-group">
+          <h4>「要確認」の建物の範囲を更新する</h4>
+          <p>壁や床の変更で建物が「要確認」になったら、その建物を選び「範囲を更新」を開きます。更新後の候補が自動で緑色に表示されます。必要に応じて階を切り替えて範囲を確認し、右ペインの「範囲を更新」で確定します。切り離された部分は未登録の構造として残ります。</p>
+          <p>別の登録建物につながっている場合は、接続先の名前を確認して「併合して更新」を選べます。併合後は操作中の建物名と補足が残り、天井高は最も高い棟に揃います。更新範囲に天井高への追従がOFFの建具があると、配置済みの寸法を天井高に合わせるか、範囲更新を取り消すかを選べます。天井灯の高さは自動で更新されます。</p>
+        </article>
+        <article id="tools-structure">
+        </div>
         <h3>壁・柱・戸・窓</h3>
         <div class="tool-entry">
           <img src="./screens/tools/wall.png" width="38" height="37" alt="">
@@ -454,14 +478,10 @@
         </div>
       </article>
       <article id="tools-inspection">
-        <h3>計測・ルート探索</h3>
+        <h3>計測</h3>
         <div class="tool-entry">
           <img src="./screens/tools/measure.png" width="38" height="37" alt="">
           <div><h4>計測</h4><p>図面上の2点間をドラッグして直線距離を測ります。地域・間取りでは分割セル数とメートルで表示されます。別の2点をドラッグすると測り直せます。</p></div>
-        </div>
-        <div class="tool-entry">
-          <img src="./screens/tools/route.png" width="38" height="37" alt="">
-          <div><h4>ルート探索</h4><p>道路または確定した地域トンネルの経路上で、出発点と到着点を順にクリックします。地上の道路は青、通過する坑口と地下区間は紫で表示されます。右ペインで行程の距離と徒歩時間を確認できます。「経由地を追加」で指定した各地点も順に通ります。</p></div>
         </div>
       </article>
       <article id="tools-eraser">
@@ -474,24 +494,42 @@
           <img src="./screens/tools/erase-targets.png" width="198" height="104" alt="地域の消去対象。地形・街道・その他の道がオン、光源・線路・行き先・段差がオフになっている。">
           <figcaption class="mt-1 text-sm">地域で地形と道路を消す設定例。図面や階が変わると、選べる対象も変わります。</figcaption>
         </figure>
-        <p>駅や名称範囲は、選択ツールで対象を選び、右ペインの削除ボタンを使います。部屋名を選んで「部屋の削除」を押すと部屋の登録が解除されます。階段・梯子は選択して撤去します。</p>
+        <p>ルート全体を消すには「選択」で線を選び、右ペインの「ルートを削除」を押します。駅や名称範囲は、選択ツールで対象を選び、右ペインの削除ボタンを使います。部屋名を選んで「部屋の削除」を押すと部屋の登録が解除されます。階段・梯子は選択して撤去します。</p>
         <p>誤って消したときは、画面上部の左向き矢印で直前の編集を取り消せます。右向き矢印でやり直せます。</p>
       </article>
     </section>
-    <section id="extensions">
+    <section hidden id="extensions">
       <h2>拡張パネル</h2>
-      <p>画面右端のボタンから使いたいパネルを開きます。「カラーパレット」「建具設定」「光源プリセット」では、一覧から1件選ぶと、その内容を一覧の下で確認できます。</p>
+      <p>画面右端のボタンから使いたいパネルを開きます。「カラーパレット」「移動手段設定」「建具設定」「光源プリセット」では、一覧から1件選ぶと、その内容を一覧の下で確認できます。</p>
       <ul class="mt-2 list-disc space-y-2 pl-5">
         <li><strong>1件を追加・編集する</strong>ときは「追加する」または「編集」を押します。編集画面の「確定」でその1件が登録され、すぐに使えます。「キャンセル」は編集中の1件を元に戻します。</li>
         <li><strong>一覧を整理する</strong>ときは、登録した項目の「↑」「↓」で順番を変え、「×」で削除します。一覧の「確定」で並べ替えや削除を反映し、「キャンセル」でそれらを取り消します。</li>
       </ul>
-      <p>登録した設定を作品ファイルに残すには、作品を保存します。</p>
+      <p>登録上限は各一覧とも<strong>標準を含めて40件</strong>です。カラーパレットはワールド・地域・間取り、建具は戸・窓を別々に数えます。上限に達したら、不要な項目の削除を確定すると再び追加できます。設定を作品ファイルに残すには作品を保存します。</p>
       <article id="extension-colors">
         <h3>カラーパレット</h3>
         <p>施設や名称範囲などに使う色を、名前を付けて登録します。たとえば「住居」という色を登録しておくと、複数の施設に同じ色を指定できます。</p>
         <div class="mt-3 grid items-start gap-4 md:grid-cols-2">
           <img src="./screens/extension-colors.png" width="434" height="681" alt="地域タブで住居を選んだ例。一覧の下に名称、横長の色見本、「編集」が並ぶ。">
           <div><p class="mt-0">現在の図面のタブで「追加する」を押し、色見本で色を選び、名称を入力して「確定」を押します。登録した色の名称や色を変えるときは、一覧で選んで「編集」を押します。図面で施設などを選び、右ペインの「色を選択」から登録した色を割り当てます。</p><p>地域のパレットは作品内の全地域で、間取りのパレットは全間取りで共通です。登録色を変更すると、その色を使っている対象にも反映されます。</p></div>
+        </div>
+      </article>
+      <article id="extension-travel">
+        <h3>移動手段設定</h3>
+        <p>カラーパレットの下にある走る人のボタンを押します。ワールドと全地域で共通の移動手段を登録できます。標準の「徒歩」は低速3・標準4・高速5 km/hで、編集や削除はできません。</p>
+        <div class="mt-3 grid items-start gap-4 md:grid-cols-2">
+          <img src="./screens/extension-travel.png" width="457" height="512" alt="徒歩・渡し船・馬車を登録した一覧。選択した渡し船の速度は低速6、標準8、高速10 km/h。">
+          <div>
+            <p class="mt-0">「追加する」を押し、名前と3段階の速度を0.1 km/h刻みで入力して「確定」を押します。低速、標準、高速の順に速くなるよう、同じ値や逆順になるときだけ隣の値も動きます。</p>
+            <p>登録した手段は、図面でルートを選び、<a href="#route-speed">「移動手段を設定」</a>から割り当てます。地形による制限はありません。例えば水域を塗る前に船のルートを作ることもできます。</p>
+            <p>一覧で選び「編集」で速度を変えると、その手段を使うすべてのルートの所要時間に反映されます。</p>
+          </div>
+        </div>
+        <div class="guide-group">
+          <h4>使用中の移動手段を削除する</h4>
+          <p>「×」を押すと、その移動手段を使うルートの本数がワールドと地域ごとに表示されます。「削除」を選び、一覧で「確定」を押すと、開いていない地域も含めて該当するルートがすべて「徒歩」に変わります。</p>
+          <p>ルートの形と速度比率はそのままです。例えば「馬車」で120%のルートは「徒歩」の120%になり、標準速度は4.8 km/hになります。</p>
+          <p>一覧の「キャンセル」で削除を取り消せます。確定後は「編集」→「戻す」で移動手段と元の割り当てをまとめて戻せます。</p>
         </div>
       </article>
       <article id="extension-fixtures">
@@ -506,7 +544,7 @@
       </article>
       <article id="extension-lights">
         <h3>光源プリセット</h3>
-        <p>地域と間取りで共通の設定です。「追加する」で名称、設置面、明るさの目安を選び、「確定」で登録します。登録した光源を選ぶと設置面・高さ・明るさを確認でき、「編集」から変更できます。「標準的な光源」は地面・床、140 cm、20 WのLEDランプ相当で、標準を含めて20件まで使えます。</p>
+        <p>地域と間取りで共通の設定です。「追加する」で名称、設置面、明るさの目安を選び、「確定」で登録します。登録した光源を選ぶと設置面・高さ・明るさを確認でき、「編集」から変更できます。「標準的な光源」は地面・床、140 cm、20 WのLEDランプ相当で、標準を含めて40件まで使えます。</p>
         <div class="mt-3 grid items-start gap-4 md:grid-cols-2">
           <img src="./screens/extension-lights.png" width="434" height="434" alt="標準的な光源を選んだ光源プリセットの設定画面。">
           <div><p class="mt-0">壁や屋内の床では高さを10～180 cm、屋外の地面では1000 cmまで10 cm刻みで指定できます。天井灯は登録棟の天井高に合い、未登録の屋内は220 cmです。明るさの目安は、2・5・20・60・150・400 WのLEDランプに相当する6段階から選びます。</p>
@@ -515,10 +553,30 @@
       </article>
       <article id="extension-scenario">
         <h3>シナリオ構成</h3>
-        <p>図面に置いたコメントを、物語のどの章や場面に結び付けるか決めます。たとえば第1層を「章」、第2層を「話」にすると、第1章の第2話に関係する場所をまとめられます。</p>
-        <div class="mt-3 grid items-start gap-4 md:grid-cols-2">
-          <img src="./screens/extension-scenario.png" width="435" height="453" alt="第1層を「章」、第2層を「話」とし、両方の型に整数を指定した例。">
-          <div><p class="mt-0">第1層の名称を入力し、番号で整理するなら「整数」、場面名などで整理するなら「文字列」を選びます。必要に応じて第2層・第3層を追加し、「確定」を押します。型は確定後に変更できません。</p><p>コメントツールで図面をクリックすると、設定した層ごとの入力欄が表示されます。所属とメモを入力して確定すると、その位置にコメントが付きます。</p></div>
+        <p>図面に置いたコメントを、物語の章や場面に結び付けます。たとえば「章」「話」「場面」の3層にすると、第1章の第2話にある「出会い」の場面に関係する場所をまとめられます。</p>
+        <div class="guide-group">
+          <h4>初めて設定する</h4>
+          <div class="mt-3 grid items-start gap-4 md:grid-cols-2">
+            <img src="./screens/extension-scenario-setup.png" width="435" height="645" alt="初回設定中。第2層と第3層の追加をオンにし、章・話を整数、場面を文字列にした例。">
+            <div>
+              <p class="mt-0">第1層の名称を入力し、番号で整理するなら「整数」、場面名などで整理するなら「文字列」を選びます。第1層だけでも使えます。</p>
+              <p>層を増やすには「第2層を追加」「第3層を追加」を順にオンにし、それぞれの名称と型を設定します。</p>
+              <p>たとえば、話まで決まっていればコメントを登録できるようにするには、「第3層は任意入力」をオンにします。第2層を任意にする場合は、第3層も任意にします。</p>
+              <p>「確定」を押すと、コメントツールで図面をクリックしたときに、設定した層の入力欄が表示されます。所属とメモを入力して確定すると、その位置にコメントが付きます。</p>
+            </div>
+          </div>
+        </div>
+        <div class="guide-group">
+          <h4>確定した層を変更・削除する</h4>
+          <div class="mt-3 grid items-start gap-4 md:grid-cols-2">
+            <img src="./screens/extension-scenario.png" width="435" height="549" alt="確定後。第2層の×は薄く表示され、第3層の×だけが削除できる状態。">
+            <div>
+              <p class="mt-0">確定後も層の名称や任意入力の設定は変更できます。型は変更できません。</p>
+              <p>層を削除するには、名称欄の右上にある「×」を押します。削除できるのは、コメントが付いていない一番下の層です。第1層は削除できません。</p>
+              <p>下に別の層があるときや、その層にコメントが付いているときは「×」が薄く表示されます。押すと、画面下部に削除できない理由が表示されます。</p>
+              <p>「×」を押すと、その層が設定画面から消えます。「確定」で削除を反映し、「キャンセル」で最後に確定した構成に戻します。</p>
+            </div>
+          </div>
         </div>
       </article>
       <article id="extension-comments">
@@ -530,6 +588,92 @@
         </div>
       </article>
     </section>
+    <section hidden id="external">
+      <h2>外部連携機能</h2>
+      <article aria-labelledby="png-export">
+        <h3 id="png-export">PNG出力</h3>
+        <p>編集画面の上部にある「PNG出力」を押すと、出力方法と保存先を選べます。間取りでは、画像にしたい階を先に開いておきます。</p>
+        <table aria-labelledby="png-export">
+          <thead><tr><th scope="col">出力方法</th><th scope="col">画像に含める範囲</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">全体の概観</th><td>今開いている図面の全体を1枚に収めます。</td></tr>
+            <tr><th scope="row">現在の表示範囲</th><td>画面に見えている地図を、その表示倍率で書き出します。先にパンやズームで構図を決めておきます。</td></tr>
+            <tr><th scope="row">選択物を中央</th><td>施設や部屋などを先に選択すると、その対象を中心に書き出せます。「周辺範囲」で近傍・周辺・広域を選び、「倍率」で画像の大きさを調整します。初期値は近傍・100%です。</td></tr>
+          </tbody>
+        </table>
+        <p>ワールドと地域のPNGには、確定したルートが入ります。編集中の下書きや制御点の丸印、探索中の青い強調線や発着の印は入りません。再編集中のルートは直前に確定した形で出力します。</p>
+        <p>「コンパスを表示する」をオンにすると、地図の右上に背景が透けるコンパスを重ねます。上部の赤いNは固定され、黒い矢印が北を指します。間取りには所属地域の方位を使います。</p>
+        <p>「描画範囲の概要を含める」をオンにすると、フッター右端にアプリアイコンと「StoryMapEditor」が入ります。ワールドと地域では、列・行の範囲と実寸（ワールドはkm、地域はm）も表示します。コンパスとフッターは個別に選べます。初期設定は両方ともオフです。</p>
+        <p>「保存先」の右の「参照…」で保存場所とファイル名を選びます。初期名は <code>YYYY-MM-DD_ワールド名.png</code> です。地域では日付・ワールド名に続いて地域名が、間取りではさらに施設名が入ります。オプション画面に戻ったら「確定」を押して保存します。</p>
+      </article>
+      <article aria-labelledby="mcp-settings">
+        <h3 id="mcp-settings">MCP接続</h3>
+        <p>執筆に使うAIアプリから、開いている作品の地図やコメントを読み取れます。次の手順は、このMac上のローカルMCPサーバーにHTTPで接続できるAIアプリ向けです。接続がクラウド側から行われるサービスでは、そのサービスが提供するローカル接続方法を確認してください。</p>
+        <div class="guide-group">
+          <h4>1. StoryMapEditorで接続を有効にする</h4>
+          <p>Macのメニューバーで「StoryMapEditor」→「設定…」を開き、「MCP機能を有効化」をオンにします。設定画面の「ローカル接続先」を控え、「接続トークンをコピー」を押します。トークンは次の認証欄にだけ貼り付けます。</p>
+          <p>ポート番号は <strong>1024〜65535</strong> の整数で、既定値は <code>39291</code> です。<code>8080</code> も空いていれば使えます。</p>
+          <p>ポートが使用中と表示された場合は、「ポート番号」を−／＋または直接入力で変更し、「適用」を押します。新しい「ローカル接続先」をAIアプリのURLに設定してください。トークンは引き続き同じものを使えます。選んだポートは次回起動時にも使われます。</p>
+        </div>
+        <div class="guide-group">
+          <h4 id="mcp-client">2. AIアプリに接続先を追加する</h4>
+          <p>AIアプリの設定で「MCPサーバー」や「外部ツール」などの接続一覧を探し、サーバーを追加します。項目名はアプリごとに異なります。URLを入力する方式を選び、次の値を設定します。</p>
+          <table aria-labelledby="mcp-client">
+            <thead><tr><th scope="col">入力欄</th><th scope="col">設定する値</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">名前</th><td><code>storymapeditor</code>（会話で呼びやすい名前）</td></tr>
+              <tr><th scope="row">接続方式</th><td><code>Streamable HTTP</code>（HTTPのURLを指定する方式）</td></tr>
+              <tr><th scope="row">URL</th><td>「ローカル接続先」に表示されたURL。標準は <code>http://127.0.0.1:39291/mcp</code> です。</td></tr>
+              <tr><th scope="row">認証</th><td>「Bearerトークン」を直接入力できる場合は、コピーした値だけを貼り付けます。</td></tr>
+            </tbody>
+          </table>
+          <p><strong>「ヘッダー」のキーと値を入力する画面なら、</strong>ヘッダーを1行追加します。キーは <code>Authorization</code>、値は <code>Bearer</code> に半角スペースを1つ入れ、その後ろにトークンを貼り付けます。この方法では「Bearerトークン環境変数」と「環境変数からのヘッダー」は空欄にします。</p>
+          <p>環境変数で設定する場合は、AIアプリから読める環境変数（例 <code>STORYMAPEDITOR_BEARER_TOKEN</code>）にトークンの値を設定し、「Bearerトークン環境変数」欄にはその変数名を入力します。認証方法はどれか1つを使い、接続設定を保存して有効にします。</p>
+          <h5>ChatGPTでの設定例（Mac版 26.1201.41126時点）</h5>
+          <p>ChatGPTの「設定」を開き、左側の「連携」にある「プラグイン」を選びます。「MCP」タブに切り替え、右上の「追加」から、URLを指定するMCPサーバーを登録します。</p>
+          <figure class="mt-3">
+            <img src="./screens/chatgpt-mcp-add.png" width="1664" height="336" alt="ChatGPTのプラグイン設定。MCPタブが選択され、右上に「追加」がある。">
+            <figcaption class="mt-1 text-sm">ChatGPTのMCPサーバー追加画面への入口</figcaption>
+          </figure>
+          <p>下の画像は登録済みの接続を開いた例です。URLにStoryMapEditorの「ローカル接続先」を入力します。「ヘッダー」の左欄に <code>Authorization</code>、右欄に <code>Bearer</code> と半角スペースを入力し、黒塗りの位置にコピーしたトークンを貼り付けます。「Bearerトークン環境変数」は空欄のまま「保存する」を押します。</p>
+          <figure class="mt-3">
+            <img src="./screens/chatgpt-mcp-header.png" width="1632" height="636" alt="ChatGPTの接続設定。URLとヘッダーを入力し、Bearerトークン環境変数は空欄。ヘッダーの値はBearerに続くトークンを黒塗りしている。">
+            <figcaption class="mt-1 text-sm">URLと認証ヘッダーの入力例</figcaption>
+          </figure>
+        </div>
+        <div class="guide-group">
+          <h4>3. 作品を開いて、同じ場所が見えるか確かめる</h4>
+          <p>StoryMapEditorで「作品を開く」から作品を開き、そのまま起動しておきます。AIアプリで登録した接続が使える会話を開き、次の文を送ります。上記のChatGPTではWorkモードで確認しています。</p>
+          <blockquote class="mt-2 border-l-2 border-gray-300 pl-3">この世界の地図、どこまで見えてる？　StoryMapEditorで今開いている作品の名前と、どの画面が見えているか教えて。</blockquote>
+          <p>返ってきた作品名と画面が手元の表示に合えば、接続できています。</p>
+          <p>地域で施設を1つ選んで、「今選んだ施設の名前を教えて。周りの地図も見せて」と続けることもできます。</p>
+        </div>
+        <div class="guide-group">
+          <h4>執筆中の相談例</h4>
+          <p>本文とのつじつまを確かめたいときは、該当する話をAIと共有して、図面で気になる場所を選びます。次は江戸時代風の物語での相談例です。</p>
+          <ul class="mt-2 list-disc space-y-2 pl-5">
+            <li>「今選んでいるのは、第3話で葵が客を迎えた部屋。あの場面、三人が膳を囲むには狭すぎないかな？　窓があることって、第3話の本文でもう書いてたっけ？」</li>
+            <li>「葵が今選んでいる部屋を出て、建物の外に出るまでに澪とばったり会う場面を書きたい。どこで鉢合わせると自然かな？　澪がどこから来るとよさそうかも、間取りを見て一緒に考えて」</li>
+            <li>「葵がこの部屋を出て、行灯のそばで足を止める場面を書きたい。廊下のどのあたりで立ち止まると自然かな？　窓と行灯の位置を図面で一緒に見たい」</li>
+            <li>「ワールドで山の宿から城下町まで、徒歩・渡し船・馬車を使うと何時間かかる？　港での待ち時間を別に考えたいので、乗り換える場所と区間ごとの距離も教えて」</li>
+            <li>「今の地域で、街道から渡し船に乗れるのはどこ？　選択したルートのうち、今回の行程で使う部分を地図と一緒に見せて」</li>
+            <li>「地図で選んだトンネルの名前と両方の坑口を見せて。今の徒歩ルートでは、このトンネルの中を何メートル歩く？」</li>
+            <li>「第4話で葵は宿を出て、半刻ほどで橋に着いている。前の話で通った道をまた歩いたとして、この時間で着けそう？」</li>
+          </ul>
+        </div>
+        <div class="guide-group">
+          <h4>接続できないとき</h4>
+          <p>AIが「ツールが見つからない」と答えたら、AIアプリの接続一覧で登録したサーバーを有効にし、その接続を使える会話やモードで試します。ツール一覧に <code>get_editor_context</code> があれば、上の作品名の照会ができます。</p>
+          <p>「認証エラー」や <code>401</code> が出たら、StoryMapEditorから現在のトークンをコピーし直し、選んだ認証欄を更新します。接続先が見つからない場合は、アプリの起動状態と「ローカル接続先」のURLを確認します。</p>
+          <p>同じMacでアプリを複数起動すると、最初のアプリがMCP接続と設定を管理します。2つ目以降でも作品を編集・閲覧できます。最初のアプリを終了すると接続も終了します。別の作品を開いたアプリで接続するには、担当アプリの終了後に、そのアプリを再起動します。</p>
+          <p>初期値はオフです。有効化すると次の起動でも同じトークンを使えます。オフにすると接続が終了し、次にオンにしたときは新しいトークンが発行されます。</p>
+        </div>
+      </article>
+    </section>
+    <div class="chapter-pager" hidden>
+      <a rel="prev"></a>
+      <a rel="next"></a>
+    </div>
   </main>
 </body>
 </html>

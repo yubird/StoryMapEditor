@@ -1,3 +1,10 @@
+import { drawSavedRoutes } from '../../features/routing/render.ts';
+import { walking, type LineRoute, type TravelMode, type RoutePoint } from '../../features/routing/network.ts';
+import { routeIssue } from '../../features/routing/geometry.ts';
+import {LineEditor} from '../../features/routing/line-editor.ts';
+import {openTravelModes} from '../../features/routing/presets.ts';
+import {drawRoute} from '../../features/routing/render.ts';
+import {RegionRoute} from '../../features/map/route.ts';
 import { focusToolCanvas } from '../../components/tool-tooltip.ts';
 import { RenderCache } from '../../features/mcp/render-cache.ts';
 import { worldPlaces, type PlaceArgs } from '../../features/mcp/places.ts';
@@ -28,6 +35,7 @@ import { decorateHeaderTools, decorateToolPalette, labelZoomControls } from '../
 import { landmarkAt, type WorldLandmark } from '../../features/world/landmarks.ts';
 import { drawLandmarks, hitLandmark } from '../../features/world/landmark-render.ts';
 import { drawRegionPoints } from '../../features/world/region-render.ts';
+import { hitWorldMarkerName } from '../../features/directions/appearance.ts';
 import { hitRegionPoint, moveRegion, regionAt, type WorldRegion } from '../../features/world/regions.ts';
 import { regionThumbnail } from '../../features/world/thumbnail.ts';
 import { createDocument } from '../../features/map/document.ts';
@@ -49,8 +57,8 @@ import { lineFootprint } from '../../features/brush/line.ts';
 import { isBrushReplay } from '../../features/brush/replay.ts';
 import { enclosedFill, fillBoundary, blankFillBoundary } from '../../features/brush/fill.ts';
 import { cell } from '../../utils/grid.ts';
-import { WorkHistory, type HistoryDirection, type WorkEdit } from '../../features/history/work-history.ts';
-import { History, restore } from '../../features/history/history.ts';
+import { WorkHistory, type HistoryDirection, type WorkEdit, type TravelReference } from '../../features/history/work-history.ts';
+import { restore } from '../../features/history/history.ts';
 import { applyNameRangeCells, editNameRange, editNameRangeFont, transformNameRange, updateNameRangeCells } from '../../features/labels/editor.ts';
 import { rectangularName } from '../../features/labels/resize.ts';
 import { CANVAS_METRICS, canvasToGrid, handleHit } from '../../features/canvas/metrics.ts';
@@ -67,7 +75,7 @@ import { MAP_CELL_METERS, MAP_INITIAL_SIZE, MAP_MAX_SIZE, MAP_MIN_SIZE } from '.
 import { DEFAULT_FONT_SIZE } from '../../features/labels/defaults.ts';
 import type { EditorCommand } from '../../models/commands.ts';
 
-type WorldTool = 'comment' | 'region' | 'landmark' | 'select' | 'erase' | 'name' | 'name-brush' | 'name-place' | 'measure' | Paint;
+type WorldTool = 'set-route' | 'route' | 'comment' | 'region' | 'landmark' | 'select' | 'erase' | 'name' | 'name-brush' | 'name-place' | 'measure' | Paint;
 type Gesture = { start: Cell; last: Cell; before: WorldState; label?: NameRange; labelMode?: 'move' | 'resize' | 'label'; erase?: boolean; landmark?: WorldLandmark; region?: WorldRegion; comment?: WorkComment; pan?: { x: number; y: number; left: number; top: number } };
 
 /** 基準セルのみのワールド編集と画面を管理する。 */
@@ -97,14 +105,17 @@ export class WorldEditor {
   private fixturePresetEditor = new FixturePresetEditor();
   private brush: BrushLineTool;
   private penListener = this.refreshBrush.bind(this);
-  private history = new History<WorldState>();
+  private readonly history = new WorkHistory(false);
   readonly workHistory?: WorkHistory;
+  private lines=new LineEditor(this.commitRoutes.bind(this), this.setRouteEditing.bind(this));
+  private route=new RegionRoute();
   private currentTool: WorldTool = 'select';
   /** ワールドの操作ツールを取得する。@param なし @returns 現在のツール */
   private get tool(): WorldTool { return this.currentTool; }
   /** ワールドの操作ツールを切り替える。@param value 次のツール @returns なし */
   private set tool(value: WorldTool) {
     if (this.currentTool === value) return;
+    this.lines.reset();this.route.clear();
     this.currentTool = value;
     this.clearStatus();
   }
@@ -146,7 +157,7 @@ export class WorldEditor {
       get brush() { return editor.brush; },
       readOnly, validation: this.validation, dialog: this.dialog, regionSummaries: this.regionSummaries, regionThumbnails: this.regionThumbnails,
       withSaveProgress, stateWithViewport: this.stateWithViewport.bind(this), loadRegionSummary: this.loadRegionSummary.bind(this),
-      update: this.update.bind(this), notify: this.notify.bind(this), syncCommands: this.syncCommands.bind(this), cancelGesture: this.cancelGesture.bind(this),
+      update: this.update.bind(this), notify: this.notify.bind(this), syncCommands: this.syncCommands.bind(this), cancelGesture: this.cancelGesture.bind(this, true),
     }, source);
     const drafts = this.storage.drafts;
     if (drafts && !this.readOnly) this.workHistory = new WorkHistory(!!source, drafts.stage.bind(drafts, 'history'), undefined, this.storage.pruneHistorySources.bind(this.storage));
@@ -186,7 +197,7 @@ export class WorldEditor {
     this.brush.registerMenuTriggers(this.root);
     document.addEventListener('pen-brush-change', this.penListener);
     this.root.addEventListener('click', this.click.bind(this)); this.root.addEventListener('change', this.change.bind(this)); this.root.addEventListener('input', this.input.bind(this));
-    this.canvas.addEventListener('pointerdown', this.down.bind(this)); this.canvas.addEventListener('pointermove', this.move.bind(this)); this.canvas.addEventListener('pointerup', this.up.bind(this)); this.canvas.addEventListener('pointercancel', this.cancelGesture.bind(this));
+    this.canvas.addEventListener('pointerdown', this.down.bind(this)); this.canvas.addEventListener('pointermove', this.move.bind(this)); this.canvas.addEventListener('pointerup', this.up.bind(this)); this.canvas.addEventListener('pointercancel', this.cancelGesture.bind(this, false));
     this.canvas.addEventListener('contextmenu', this.contextMenu.bind(this));
     this.canvas.addEventListener('pointerleave', this.clearPlacementGuide.bind(this));
     this.stage.addEventListener('scroll', this.requestRender.bind(this)); this.stage.addEventListener('wheel', this.wheel.bind(this), { passive: false });
@@ -210,7 +221,7 @@ export class WorldEditor {
         if (this.tool === 'comment' && !this.state.scenarioLayers.length) { this.tool = 'select'; this.update(); }
       }
     );
-    if (tool) { if (tool === this.tool) this.clearStatus(); this.brush.cancel(); this.cancelGesture(); if (tool !== 'name' && tool !== 'name-brush') { this.nameCells.clear(); } this.tool = tool; this.selectedComment = null; this.selectedLandmark = null; this.selectedRegion = null; this.selectedLabel = null; this.selectedCell = null; this.measure = null; this.update(); return; }
+    if (tool) { this.lines.reset();this.route.clear(); if (tool === this.tool) this.clearStatus(); this.brush.cancel(); this.cancelGesture(); if (tool !== 'name' && tool !== 'name-brush') { this.nameCells.clear(); } this.tool = tool; this.selectedComment = null; this.selectedLandmark = null; this.selectedRegion = null; this.selectedLabel = null; this.selectedCell = null; this.measure = null; this.update(); return; }
     await this.command(button.dataset.worldCommand ?? '');
   }
 
@@ -235,6 +246,7 @@ export class WorldEditor {
   /** 地域または名称範囲の右クリックから操作メニューを開く。@param event 右クリック @returns なし */
   private contextMenu(event: MouseEvent): void {
     event.preventDefault();
+    if(!this.readOnly && !this.storage.saving && this.lines.context(this.at(event),this.scale,this.notify.bind(this))){this.update();return;}
     if (this.storage.saving || this.brush.editingShape || this.tool === 'name-place') return; const at = this.at(event), region = hitRegionPoint(this.state.regions, at, this.scale), label = region || this.readOnly ? undefined : this.labelAt(at); if (!region && !label) return;
     this.selectedRegion = region?.id ?? null; this.selectedLandmark = null; this.selectedLabel = label?.id ?? null; this.selectedCell = null; this.selectedComment = null; if (region) void this.loadRegionSummary(region.id); this.update();
     let menu = this.root.querySelector<HTMLElement>('.world-context'); if (!menu) { menu = document.createElement('div'); menu.className = 'context world-context'; this.root.append(menu); }
@@ -321,8 +333,30 @@ export class WorldEditor {
     const at = this.at(event), inside = this.inside(at);
     if (!panning && (event.button !== 0 || !inside && this.tool !== 'select')) return;
     if (this.brush.editingShape && !panning) return;
-    if (this.readOnly && !panning && !['select', 'measure'].includes(this.tool)) return;
+    if (this.readOnly && !panning && !['select', 'measure','route'].includes(this.tool)) return;
     event.preventDefault(); this.canvas.focus(); if (!isBrushReplay(event)) this.canvas.setPointerCapture(event.pointerId);
+    const checkMarker = !panning && (this.tool === 'select' || this.tool === 'route' || this.tool === 'set-route');
+    const pointRegion = checkMarker ? hitRegionPoint(this.state.regions, at, this.scale) : undefined;
+    const flag = checkMarker && !pointRegion ? hitLandmark(this.state.landmarks, at, this.scale) : undefined;
+    const marker = pointRegion ?? flag;
+    if(!panning && inside && this.tool==='route'){
+      const p=marker?{x:marker.position.X+.5,y:marker.position.Y+.5}:at;
+      this.route.click(null,key(Math.floor(p.x),Math.floor(p.y)),this.update.bind(this),p,Math.min(.8,7/this.scale));
+      return;
+    }
+    const named = !panning && this.tool === 'select' && !marker ? this.markerNameAt(at) : undefined;
+    if (named) this.lines.reset();
+    else if(!panning && inside && !this.readOnly && (this.tool==='set-route'||this.tool==='select')){
+      const placing=this.tool==='set-route';
+      const point: RoutePoint = marker && placing
+        ? { x: marker.position.X + .5, y: marker.position.Y + .5, ...(pointRegion ? {regionId: marker.id} : {landmarkId: marker.id}) }
+        : at;
+      if(!placing&&marker&&!this.lines.selected)this.lines.reset();
+      else if(this.lines.down(point,this.scale,placing,this.notify.bind(this))){
+        this.selectedLabel=this.selectedLandmark=this.selectedRegion=this.selectedCell=this.selectedComment=null;
+        this.update();return;
+      }
+    }
     if (this.tool === 'name-place' && !panning) {
       this.placementPointer = event; this.placementShift = event.shiftKey;
       this.requestRender();
@@ -344,20 +378,32 @@ export class WorldEditor {
       if (!this.readOnly && selected && rectangularName(selected.cells) && !event.metaKey && !event.ctrlKey) { const b = bounds(selected.cells); if (handleHit((at.x - b.x - b.width) * this.scale, (at.y - b.y - b.height) * this.scale)) { this.gesture.label = structuredClone(selected); this.gesture.labelMode = 'resize'; this.update(); return; } }
       this.selectedLandmark = null; this.selectedRegion = null; this.selectedLabel = null; this.selectedCell = null;
       const comment = hitCommentMarker(this.state.commentData.comments.filter(/** ワールド図面のコメントを残す。@param item コメント @returns ワールドのコメントか */ item => item.commentTarget === 'world'), at, this.scale, worldCommentMarker.bind(null, this.state, this.scale), false);
-      const region = comment ? undefined : hitRegionPoint(this.state.regions, at, this.scale);
+      const region = pointRegion ?? named?.region, landmark = flag ?? named?.landmark;
       this.selectedComment = comment?.commentId ?? null;
-      if (region) { this.selectedRegion = region.id; if (!this.readOnly) this.gesture.region = structuredClone(region); void this.loadRegionSummary(region.id); }
-      else if (comment) { if (!this.readOnly) this.gesture.comment = structuredClone(comment); }
+      if (comment) { if (!this.readOnly) this.gesture.comment = structuredClone(comment); }
+      else if (region) { this.selectedRegion = region.id; if (!this.readOnly) this.gesture.region = structuredClone(region); void this.loadRegionSummary(region.id); }
+      else if (landmark) { this.selectedLandmark = landmark.id; if (!this.readOnly) this.gesture.landmark = structuredClone(landmark); }
       else {
-        const landmark = hitLandmark(this.state.landmarks, at, this.scale);
-        const label = landmark ? undefined : this.labelAt(at);
-        if (landmark) { this.selectedLandmark = landmark.id; if (!this.readOnly) this.gesture.landmark = structuredClone(landmark); }
-        else if (label) { this.selectedLabel = label.id; if (!this.readOnly) { this.gesture.label = structuredClone(label); this.gesture.labelMode = event.metaKey || event.ctrlKey ? 'label' : 'move'; if (this.gesture.labelMode === 'label') this.gesture.start = at; } }
+        const label = this.labelAt(at);
+        if (label) { this.selectedLabel = label.id; if (!this.readOnly) { this.gesture.label = structuredClone(label); this.gesture.labelMode = event.metaKey || event.ctrlKey ? 'label' : 'move'; if (this.gesture.labelMode === 'label') this.gesture.start = at; } }
         else this.selectedCell = inside ? start : null;
       }
     } else if (this.tool === 'measure') this.measure = { start: { x: start.x + .5, y: start.y + .5 }, end: { x: start.x + .5, y: start.y + .5 } };
     else this.paint(start, start, this.brushSize());
     this.update();
+  }
+
+  /** 表示名の重なりを描画の逆順で調べる。@param at ワールド座標 @returns 名称に当たった地域または目印 */
+  private markerNameAt(at: Cell): { region?: WorldRegion; landmark?: WorldLandmark } | undefined {
+    const { regions, landmarks } = this.state;
+    for (let i = regions.length - 1; i >= 0; i--) {
+      const region = regions[i], name = region.name ?? this.regionSummaries.get(region.id)?.name;
+      if (hitWorldMarkerName(this.ctx, region, name, this.scale, at)) return { region };
+    }
+    for (let i = landmarks.length - 1; i >= 0; i--) {
+      const item = landmarks[i];
+      if (hitWorldMarkerName(this.ctx, item, item.name, this.scale, at)) return { landmark: item };
+    }
   }
 
   /** 名称または範囲に当たる名称範囲を探す。@param at ワールド座標 @returns 対象、なければundefined */
@@ -372,6 +418,15 @@ export class WorldEditor {
   private move(event: PointerEvent): void {
     const at = this.at(event), doc = this.state.drawing, g = this.gesture;
     if (g?.pan) { this.stage.scrollLeft = g.pan.left - event.clientX + g.pan.x; this.stage.scrollTop = g.pan.top - event.clientY + g.pan.y; return; }
+    if (!g && this.inside(at)) {
+      const region = this.lines.placing ? hitRegionPoint(this.state.regions, at, this.scale) : undefined;
+      const landmark = this.lines.placing && !region ? hitLandmark(this.state.landmarks, at, this.scale) : undefined;
+      const marker = region ?? landmark;
+      const point: RoutePoint = marker
+        ? { x: marker.position.X + .5, y: marker.position.Y + .5, ...(region ? {regionId: marker.id} : {landmarkId: marker.id}) }
+        : at;
+      if (this.lines.move(point, this.scale)) { this.requestRender(); return; }
+    }
     this.canvas.style.cursor = event.altKey ? 'grab' : '';
     if (this.tool === 'name-place') { this.placementPointer = event; this.placementShift = event.shiftKey; this.requestRender(); return; }
     if (g && this.inside(at)) {
@@ -391,6 +446,7 @@ export class WorldEditor {
         try { const moved = transformNameRange(g.label, g.labelMode ?? 'move', g.labelMode === 'label' ? at : end, g.start, doc, 'world'); const index = doc.labels.findIndex(/** 移動対象を探す。@param item 名称範囲 @returns 一致するか */ item => item.id === moved.id); doc.labels[index] = moved; } catch { /* 範囲外の候補は適用しない。 */ }
       } else if (this.tool === 'measure' && this.measure) { this.measure.end = { x: end.x + .5, y: end.y + .5 }; const label = this.measurementLabel(); inspectorDetail(this.root.querySelector('.world-selection-distance')!, label); this.notify(`距離：${label}`); }
       else if (Object.hasOwn(PAINTS, this.tool) || this.tool === 'erase' || this.tool === 'name-brush') this.paint(g.last, end, this.brushSize());
+      if (g.region || g.landmark) this.followRouteMarkers();
       g.last = end;
     }
     this.requestRender();
@@ -398,6 +454,7 @@ export class WorldEditor {
 
   /** 一連の編集を確定する。@param event ポインタ @returns 完了 */
   private async up(event: PointerEvent): Promise<void> {
+    if(this.lines.up(this.notify.bind(this))){this.update();return;}
     const g = this.gesture; if (!g) return; this.gesture = null;
     if (this.canvas.hasPointerCapture(event.pointerId)) this.canvas.releasePointerCapture(event.pointerId);
     if (g.pan) { this.canvas.style.cursor = ''; return; } if (this.readOnly) return;
@@ -406,8 +463,8 @@ export class WorldEditor {
     if (this.tool === 'name-brush') { this.update(); return; }
     this.commit(g.before);
   }
-  /** 編集前の状態へ戻してドラッグを取り消す。@param なし @returns なし */
-  private cancelGesture(): void { if (this.gesture) { this.state = this.gesture.before; this.gesture = null; } this.canvas.style.cursor = ''; this.requestRender(); }
+  /** 編集前の状態へ戻してドラッグを取り消す。@param keepRouteDraft 保存時にルートの下書きを維持するか @returns なし */
+  private cancelGesture(keepRouteDraft = false): void { this.lines.cancel(keepRouteDraft); if (this.gesture) { this.state = this.gesture.before; this.gesture = null; } this.canvas.style.cursor = ''; this.requestRender(); }
 
   /** 連続ブラシで塗りまたは対象別の消去を行う。@param start 前回セル @param end 今回セル @param size ブラシの辺長 @returns なし */
   private paint(start: Cell, end: Cell, size: number): void {
@@ -483,7 +540,7 @@ export class WorldEditor {
   /** 下書きまたは作品の履歴を操作できるか返す。@param direction 履歴の方向 @returns 操作できるか */
   private canReplay(direction: HistoryDirection): boolean {
     if (this.brush.editingShape) return this.brush.canReplayShape(direction);
-    return this.workHistory ? !!this.workHistory.peek(direction) : direction === 'undo' ? this.history.canUndo() : this.history.canRedo();
+    return !!(this.workHistory ?? this.history).peek(direction);
   }
 
   /** 図面から離れたポインターの配置ガイドを消す。@param なし @returns なし */
@@ -552,7 +609,7 @@ export class WorldEditor {
   private async editPalette(mount: MountPanel): Promise<void> {
     this.brush.cancel();
     const shared = this.storage.draftPalettes ?? (this.storage.source ? await this.storage.source.sharedPalettes() : defaultPalettes());
-    await this.paletteEditor.open(shared, 'world', 40, {
+    await this.paletteEditor.open(shared, 'world', undefined, {
       entries: this.state.palette,
       usages: this.paletteUsages.bind(this),
       confirm: this.confirmPaletteRemoval.bind(this),
@@ -606,6 +663,7 @@ export class WorldEditor {
 
   /** ワールド側の拡張パネルを開く。@param id パネル @param toggle 同じパネルを閉じるか @returns 表示完了 */
   openPanel(id: Exclude<PanelId, 'comments-list'>, toggle = false): Promise<void> {
+    if (id === 'travel-modes') return this.travelPanel(toggle);
     if (id === 'light-presets') return this.panels.open(id,openLightPresets.bind(null,this.lightPresets,this.readOnly,this.setLightPresets.bind(this)),toggle);
     const start = id === 'palette' ? this.editPalette : id === 'fixture-presets' ? this.editFixturePresets : this.editScenario;
     return this.panels.open(id, start.bind(this), toggle);
@@ -704,11 +762,94 @@ export class WorldEditor {
     this.brush.closeShape(); this.brush.cancel(); this.measure = null; this.cancelGesture();
     const previous = this.state, approved = previous.info.wideWorldApproved;
     const previousComments = structuredClone(previous.commentData);
-    this.state = edit ? restore(previous, edit.delta, direction === 'undo' ? 'before' : 'after') as WorldState
-      : direction === 'undo' ? this.history.undo(previous) : this.history.redo(previous);
+    const entry = edit ?? this.history.peek(direction);
+    if (!entry || entry.position.kind !== 'world') return;
+    this.state = restore(previous, entry.delta, direction === 'undo' ? 'before' : 'after') as WorldState;
+    if (entry.position.travelReferences) this.storage.changeTravelModes(entry.position.travelReferences, direction === 'undo');
+    if (!edit) this.history.move(direction);
     retainCommentOrder(previousComments, this.state.commentData); this.state.info.wideWorldApproved ||= approved;
     reuseMapRendering(previous.drawing, this.state.drawing);
     this.selectedComment = null; this.selectedLandmark = null; this.selectedRegion = null; this.selectedLabel = null; this.selectedCell = null;
+  }
+
+  /** 現在の作品に属する移動手段を得る。@param なし @returns 標準を含む一覧 */
+  get travelModes(): TravelMode[] { return this.state.travelModes; }
+
+  /** 開いた地域へ未保存の移動手段の変更を適用する。@param id 地域ID @param doc 読み込み直後の図面 @returns なし */
+  applyTravelModes(id: string, doc: MapDocument): void { this.storage.applyTravelModes(id, doc); }
+
+  /** 表示中の編集と未表示の地域の参照を合わせて移動手段を編集する。@param toggle 再選択時に閉じるか @param active 表示中の地域 @param refresh 地域の再描画 @returns パネル終了 */
+  travelPanel(toggle: boolean, active?: { id: string; doc: MapDocument }, refresh?: () => void): Promise<void> {
+    const editor = this;
+    /** ワールドと各地域で指定の移動手段を使う本数を調べる。
+     * @param id 移動手段ID
+     * @param changes 削除を取り消すための地域別の参照記録
+     * @returns 使用箇所。未検証の地域があればnull
+     */
+    function usages(id: string, changes?: TravelReference[]): string[] | null {
+      const places: string[] = [];
+      let count = 0;
+      for (const line of editor.state.drawing.routes ?? []) if (line.travelModeId === id) count++;
+      if (count) places.push(`ワールド　${count}本`);
+      for (const region of editor.state.regions) {
+        const state = editor.validation.states.get(region.id);
+        const current = active?.id === region.id ? active.doc : undefined;
+        if (!current && (state?.status !== 'ready' || !state.routeModes)) return null;
+        const routes = current ? new Map<string, string>() : state!.routeModes!;
+        for (const line of current?.routes ?? []) routes.set(line.id, line.travelModeId);
+        count = 0;
+        for (const [routeId, modeId] of routes) if (modeId === id) {
+          changes?.push({ regionId: region.id, routeId, modeId });
+          count++;
+        }
+        if (count) places.push(`地域「${current?.name ?? region.name ?? state?.name ?? region.id}」　${count}本`);
+      }
+      return places;
+    }
+    /** プリセットと全図面の割り当てを一つの履歴として反映する。@param next 新しい一覧 @returns なし */
+    function save(next: TravelMode[]): void {
+      const removed = new Set<string>(), travelReferences: TravelReference[] = [];
+      for (const mode of editor.travelModes) {
+        if (next.some(/** 確定後の一覧に残るか調べる。@param entry 候補 @returns IDの一致 */ entry => entry.id === mode.id)) continue;
+        if (mode.id === walking.id || !usages(mode.id, travelReferences)) return;
+        removed.add(mode.id);
+      }
+      const drawing = editor.state.drawing;
+      const before = { ...editor.state, drawing: { ...drawing, routes: structuredClone(drawing.routes) } };
+      editor.state.travelModes = structuredClone(next);
+      for (const line of drawing.routes ?? []) if (removed.has(line.travelModeId)) line.travelModeId = walking.id;
+      for (const line of active?.doc.routes ?? []) if (removed.has(line.travelModeId)) line.travelModeId = walking.id;
+      editor.storage.changeTravelModes(travelReferences, false);
+      (editor.workHistory ?? editor.history).record({ kind: 'world', travelReferences }, before, editor.state);
+      editor.update();
+      refresh?.();
+    }
+    return this.panels.open('travel-modes', openTravelModes.bind(null, this.travelModes, usages, this.dialog, this.readOnly, save), toggle);
+  }
+
+  /** 下書きと選択をリセットせずに再編集の表示を切り替える。@param active 再編集中か @returns なし */
+  private setRouteEditing(active: boolean): void {
+    this.currentTool = active ? 'set-route' : 'select';
+    this.clearStatus();
+    if (active) focusToolCanvas(this.canvas);
+  }
+
+  /** 新規作成または再編集の下書きを確定・破棄する。@param confirm 確定するか @returns なし */
+  private finishRoute(confirm: boolean): void {
+    focusToolCanvas(this.canvas);
+    this.clearStatus();
+    if (confirm) {
+      const error = this.lines.confirm(this.state.drawing);
+      if (error) this.notify(error);
+      return;
+    }
+    this.lines.cancel();
+    this.update();
+  }
+
+  /** ルート編集前の配列をワールド履歴に渡す。@param routes 編集前のルート @returns なし */
+  private commitRoutes(routes: LineRoute[]): void {
+    this.commit({ ...this.state, drawing: { ...this.state.drawing, routes } });
   }
 
   /** モードをまたぐ履歴更新後にワールドを描き直す。@param なし @returns なし */
@@ -720,13 +861,27 @@ export class WorldEditor {
     await this.openRegion(id); return true;
   }
 
+  /** マーカーを移動したときは頂点を追従させ、削除時は接続だけを外す。@param なし @returns なし */
+  private followRouteMarkers(): void {
+    for (const line of this.state.drawing.routes ?? []) for (const p of line.points) {
+      if (!p.regionId && !p.landmarkId) continue;
+      const marker = p.regionId
+        ? this.state.regions.find(/** 接続地域を探す。@param r 地域 @returns 一致するか */ r => r.id === p.regionId)
+        : this.state.landmarks.find(/** 接続目印を探す。@param l 目印 @returns 一致するか */ l => l.id === p.landmarkId);
+      if (marker) { p.x = marker.position.X + .5; p.y = marker.position.Y + .5; }
+      else { delete p.regionId; delete p.landmarkId; }
+    }
+  }
+
   /** 整合性を保ち変更を履歴へ記録する。@param before 編集前 @returns なし */
   private commit(before: WorldState): void {
-    if (this.workHistory) {
-      const palette = JSON.stringify(before.palette) !== JSON.stringify(this.state.palette);
-      this.workHistory.record({ kind: 'world', ...(palette ? { palette: true } : {}) }, before, this.state);
+    if (this.state.drawing.routes?.length) {
+      this.followRouteMarkers();
+      const error = routeIssue(this.state.drawing.routes, this.state.drawing);
+      if (error) { this.state = before; this.update(); this.notify(error); return; }
     }
-    else this.history.record(before, this.state);
+    const palette = JSON.stringify(before.palette) !== JSON.stringify(this.state.palette);
+    (this.workHistory ?? this.history).record({ kind: 'world', ...(palette ? { palette: true } : {}) }, before, this.state);
     this.update();
   }
   /** ワールドの状態をパレットの判定へ渡す。@param なし @returns パレットの判定条件 */
@@ -737,6 +892,8 @@ export class WorldEditor {
   /** 情報欄とツール、履歴操作を更新する。@param なし @returns なし */
   private update(): void {
     this.brush.invalidateFill();
+    this.lines.bind({ routes: this.state.drawing.routes ??= [], modes: this.travelModes });
+    this.route.book = this.lines.book;
     if (this.suspended) return;
     window.dispatchEvent(new Event('work-comments-change'));
     const info = this.state.info, doc = this.state.drawing;
@@ -810,6 +967,15 @@ export class WorldEditor {
       if (label) { const reset = themedButton('名称を中央に戻す'); reset.dataset.worldCommand = 'name-center'; nameActions.append(reset); }
     }
     const actions = this.root.querySelector<HTMLElement>('.world-pen-actions')!; actions.replaceChildren(); if (!shape) this.brush.controls(actions);
+    if(this.tool==='route'){
+      selectionInfo.style.whiteSpace='pre-line';
+      selectionInfo.textContent=this.route.description(doc);
+      if(this.route.walk){
+        const via=themedButton(this.route.addingWaypoint?'経由地を選択中':'経由地を追加',this.waypoint.bind(this));
+        via.disabled=this.route.addingWaypoint||this.route.stops.length>=12;actions.append(via);
+      }
+      actions.append(themedButton('ルート探索を解除',this.endRoute.bind(this)));
+    }else if(!this.readOnly)this.lines.inspector(selectionInfo,actions,this.dialog,this.update.bind(this),doc.cellMeters,this.finishRoute.bind(this));
     this.syncCommands();
     this.requestRender();
   }
@@ -845,11 +1011,11 @@ export class WorldEditor {
       if (!values.name.trim() || values.name.trim().length > 300) throw new Error('地域名は1〜300文字で入力してください。');
       const doc = createDocument(Number(values.cols), Number(values.rows)); doc.name = values.name.trim();
       const before = structuredClone(this.state), timestamp = new Date().toISOString();
-      const base = this.storage.source ? await WorkPackage.open(await this.storage.source.encodeWorld(this.storage.snapshotBeforeDrafts(structuredClone(before)), timestamp, this.storage.regionArchive)) : await WorkPackage.open(await encodeNewWork(before, timestamp));
+      const base = this.storage.source ? await WorkPackage.open(await this.storage.source.encodeWorld(this.storage.snapshotBeforeDrafts(structuredClone(before)), timestamp, this.storage.regionArchive, this.storage.routeAssignments)) : await WorkPackage.open(await encodeNewWork(before, timestamp));
       doc.palettes = await base.sharedPalettes();
       const id = crypto.randomUUID(), next = structuredClone(before); next.regions.push({ id, position: { X: at.x, Y: at.y, SX: 0, SY: 0 } });
       const source = await WorkPackage.open(await base.encodeRegion(id, doc, new Map(), new Map(), await regionThumbnail(doc), timestamp, next));
-      this.storage.source = source; this.storage.regionArchive.set(id, source); this.state = next; this.validation.states.set(id, { status: 'ready' }); this.validation.verifiedPlans.set(id, []);
+      this.storage.source = source; this.storage.regionArchive.set(id, source); this.state = next; this.validation.states.set(id, { status: 'ready', routeModes: new Map(), name: doc.name }); this.validation.verifiedPlans.set(id, []);
       this.commit(before); this.tool = 'select'; this.selectedRegion = id; await this.loadRegionSummary(id); this.update();
     } catch (error) { this.notify(error instanceof Error ? error.message : '地域を作成できませんでした。'); }
   }
@@ -910,6 +1076,9 @@ export class WorldEditor {
     return region;
   }
 
+  /** MCPの照会時点のワールド探索を得る。@param なし @returns 画面の探索状態 */
+  mcpRoute(): RegionRoute { return this.route; }
+
   /** PNG用のワールド描画モデルを読む。@param なし @returns 描画面・マーカー・配色 */
   mcpDrawing() {
     const {drawing,regions,landmarks,palette}=this.state;
@@ -923,7 +1092,8 @@ export class WorldEditor {
   mcpContext() {
     const { info, regions, landmarks, drawing } = this.state;
     let selection = null;
-    if (this.selectedComment) selection = { kind:'comment', id:this.selectedComment };
+    if (this.lines.selected) selection = {kind:'route',id:this.lines.selected.id};
+    else if (this.selectedComment) selection = { kind:'comment', id:this.selectedComment };
     else if (this.selectedRegion) {
       const item = regions.find(/** 選択中の地域を探す。@param entry 地域 @returns 一致するか */ entry => entry.id === this.selectedRegion);
       selection = {kind:'region', id:this.selectedRegion, name:item?.name || this.regionSummaries.get(this.selectedRegion)?.name || null};
@@ -951,6 +1121,7 @@ export class WorldEditor {
     if (!options) return;
     const blob = await renderPNG(options.frame, /** ワールドを描く。@param ctx 描画先 @param scale 倍率 @param ox 原点X @param oy 原点Y @returns なし */ (ctx,scale,ox,oy) => {
       drawDocument(ctx,state.drawing,scale,ox,oy,true);
+      drawSavedRoutes(ctx,state.drawing,scale,ox,oy);
       drawLandmarks(ctx,state.landmarks,state.palette,scale,ox,oy,null);
       drawRegionPoints(ctx,state.regions,this.regionSummaries,scale,ox,oy,null);
     }, { north: state.info.north, cell: { size: state.info.cellKilometers, unit: 'km' } });
@@ -986,18 +1157,28 @@ export class WorldEditor {
   /** 表示更新を次のフレームへまとめる。@param なし @returns なし */
   private requestRender(): void { if (this.closed || this.suspended || this.frame !== null) return; this.frame = requestAnimationFrame(this.render.bind(this)); }
   /** 地域への遷移中はワールドを保持して操作を休止する。@param なし @returns なし */
-  suspend(): void { this.cancelGesture(); this.brush.closeShape(); this.brush.cancel(); this.suspendedViewport = { zoom: this.scale / 16, left: this.stage.scrollLeft, top: this.stage.scrollTop }; this.suspended = true; this.root.style.display = 'none'; window.removeEventListener('keydown', this.keyListener); window.removeEventListener('keyup', this.keyListener); document.removeEventListener('pen-brush-change', this.penListener); this.resize.disconnect(); if (this.frame !== null) cancelAnimationFrame(this.frame); this.frame = null; }
+  suspend(): void { this.lines.reset();this.route.clear();this.cancelGesture(); this.brush.closeShape(); this.brush.cancel(); this.suspendedViewport = { zoom: this.scale / 16, left: this.stage.scrollLeft, top: this.stage.scrollTop }; this.suspended = true; this.root.style.display = 'none'; window.removeEventListener('keydown', this.keyListener); window.removeEventListener('keyup', this.keyListener); document.removeEventListener('pen-brush-change', this.penListener); this.resize.disconnect(); if (this.frame !== null) cancelAnimationFrame(this.frame); this.frame = null; }
   /** 保持していたワールドの表示と操作を再開する。@param なし @returns なし */
   resume(): void { this.clearStatus(); this.attachPanels(); this.suspended = false; this.root.style.display = ''; document.querySelector<HTMLElement>('.shell')!.style.display = 'none'; if (this.suspendedViewport) this.stage.scrollTo(this.suspendedViewport.left, this.suspendedViewport.top); this.suspendedViewport = null; window.addEventListener('keydown', this.keyListener); window.addEventListener('keyup', this.keyListener); document.addEventListener('pen-brush-change', this.penListener); this.resize.observe(this.stage); this.update(); if (this.storage.hasRegionDrafts()) this.notify('未保存の編集を作業領域に保持しています。'); }
   /** 現在のワールドをキャンバスへ表示する。@param なし @returns なし */
   private render(): void {
     this.frame = null;
     renderWorldViewport({
-      root: this.root, stage: this.stage, extent: this.extent, canvas: this.canvas, ctx: this.ctx,
+      drawLines:this.drawLines.bind(this),root: this.root, stage: this.stage, extent: this.extent, canvas: this.canvas, ctx: this.ctx,
       state: this.state, scale: this.scale, readOnly: this.readOnly, tool: this.tool, nameCells: this.nameCells, gesture: this.gesture, drawPlacement: this.drawPlacementGuide.bind(this),
       selectedLabel: this.brush.editingShape ? null : this.selectedLabel, selectedLandmark: this.selectedLandmark, selectedComment: this.selectedComment, selectedRegion: this.selectedRegion,
       regionSummaries: this.regionSummaries, regionValidation: this.validation.states, brush: this.brush, drawMeasurement: this.drawMeasurement.bind(this),
     });
+  }
+
+  /** 経由地入力に移る。@param なし @returns なし */
+  private waypoint(){this.route.beginWaypoint();this.update();this.canvas.focus();}
+  /** 探索を終了する。@param なし @returns なし */
+  private endRoute(){this.tool='select';this.update();this.canvas.focus();}
+  /** 設定ルートと探索中の行程を描く。@param x 原点横 @param y 原点縦 @returns なし */
+  private drawLines(x:number,y:number){
+    this.lines.draw(this.ctx,this.scale,x,y,this.tool==='set-route'||this.tool==='route');
+    if(this.tool==='route')drawRoute(this.ctx,[],this.route.stops,this.scale,x,y,this.route.walk?.edges??[],[]);
   }
 
   /** 計測値をセル数とkmで表示する。@param なし @returns 計測結果 */
@@ -1053,13 +1234,16 @@ export class WorldEditor {
         else this.canvas.focus();
       }
       else {
-        if (this.tool === 'measure' && this.measure) {
+        if(this.lines.cancel())this.clearStatus();
+        else if(this.tool==='route'&&this.route.stops.length)this.route.clear();
+        else if (this.tool === 'measure' && this.measure) {
           this.cancelGesture();
           this.measure = null;
           this.clearStatus();
         } else if (this.gesture) this.cancelGesture();
         else if (this.brush.editingShape) { this.clearStatus(); this.brush.closeShape(); }
         else {
+          this.lines.reset();
           const leavingMeasurement = this.tool === 'measure';
           this.tool = 'select';
           if (leavingMeasurement) this.notify('計測を解除しました。');
@@ -1078,6 +1262,7 @@ export class WorldEditor {
       event.preventDefault(); this.brush.confirmShape(); this.update(); return;
     }
     if (this.readOnly) return;
+    if((event.key==='Delete'||event.key==='Backspace')&&this.lines.selected){event.preventDefault();this.lines.remove();this.update();return;}
     if (!window.desktop && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') { event.preventDefault(); void this.command(event.shiftKey ? 'save-as' : 'save'); return; }
     if (window.desktop && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') return;
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') { event.preventDefault(); void this.command(event.shiftKey ? 'redo' : 'undo'); }
@@ -1098,7 +1283,7 @@ export class WorldEditor {
 
   /** 確認なしでワールド画面と関連リソースを破棄する。@param なし @returns なし */
   dispose(): void {
-    this.mcpLifetime.abort();
+    this.route.clear();this.mcpLifetime.abort();
     this.mcpImages.dispose();
     this.validation.dispose();
     void this.storage.dispose().catch(/** 作業領域の整理失敗を記録する。@param error 整理エラー @returns なし */ (error) => console.error(error));

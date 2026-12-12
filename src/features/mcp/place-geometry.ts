@@ -1,3 +1,4 @@
+import { routeInArea } from './routes.ts';
 import { tunnelPartsIn } from './tunnel-geometry.ts';
 import { pointVerticalContext, roomVerticalContext } from './vertical-context.ts';
 import type { Bounds, Cell } from '../../models/map.ts';
@@ -10,10 +11,10 @@ import { bearing } from './bearing.ts';
 
 /** 図形を基準セル座標に戻す。@param place 登録対象 @param n 分割数 @returns 外接矩形と中心 */
 export function geometry(place:Place,n:number) {
-  if (place.tunnel) {
-    const t=place.tunnel;
-    let left=t.start.x,right=left,top=t.start.y,bottom=top;
-    for(const p of t.path ?? [t.end]) {
+  const path = place.path ?? place.tunnel?.path ?? (place.tunnel && [place.tunnel.start,place.tunnel.end]);
+  if (path) {
+    let left=path[0].x,right=left,top=path[0].y,bottom=top;
+    for(const p of path) {
       left=Math.min(left,p.x);right=Math.max(right,p.x);top=Math.min(top,p.y);bottom=Math.max(bottom,p.y);
     }
     return {center:{x:(left+right)/2,y:(top+bottom)/2},bounds:{x:left,y:top,width:right-left,height:bottom-top}};
@@ -29,6 +30,7 @@ export function geometry(place:Place,n:number) {
 }
 /** 形状の実セルが指定範囲に掛かるか調べる。@param place 対象 @param n 分割数 @param area 基準セル矩形 @returns 重なるか */
 export function intersects(place:Place,n:number,area:Bounds):boolean {
+  if (place.path) return routeInArea(place.path,area);
   if (place.tunnel) return tunnelPartsIn(place.tunnel,area).length>0;
   const right = area.x+area.width, bottom = area.y+area.height;
   if (place.extent) {

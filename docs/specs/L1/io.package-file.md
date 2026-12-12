@@ -8,11 +8,11 @@
 
 ## `.smepkg` 内部ファイル目録
 
-内部ファイル目録の正本は[操作確認版の形式定義（v10.0）](../../../formats/smepkg/v10.0/package.md#パッケージ構成)とする。各ファイルの項目や型は[現行の項目定義](../../../formats/smepkg/v10.0/jsonSpec.yaml)を参照する。
+内部ファイル目録の正本は[操作確認版の形式定義（v11.0）](../../../formats/smepkg/v11.0/package.md#パッケージ構成)とする。各ファイルの項目や型は[現行の項目定義](../../../formats/smepkg/v11.0/jsonSpec.yaml)を参照する。
 
 この節のリンクは、保存形式の改訂時に本体が保存する最新版へ更新する。過去版の定義とサンプルは、上位の [`formats/smepkg/`](../../../formats/smepkg/) から対象バージョンのフォルダを開いて確認できる。
 
-0.33.9の通常読み込みと地域検証Workerは `formatVersion: 10`・`subsetVersion: 0` の組を受理する。新規・通常・別名保存も10.0を使う。9.0〜9.3を開くと形式番号を含むエラーを表示し、元ファイルと開いていた作品を保持する。
+11.0対応版の通常読み込みと地域検証Workerは `formatVersion: 11`・`subsetVersion: 0` の組だけを受理する。新規・通常・別名保存も11.0を使う。10.0を含む未対応の作品を開くと形式番号を含むエラーを表示し、元ファイルと開いていた作品を保持する。10.0の作品を継続利用するには、[移行規則](../../../formats/smepkg/v11.0/package.md#検証と100からの移行)に沿って別ファイルへ変換する。
 
 ワールド・地域の地形タイルは山を保存できる。確定した地域トンネルは両端・中間点・坑口サイズを保存する。坑口の角度は経路から復元する。間取りにはトンネルを保存しない。
 
@@ -40,6 +40,16 @@
 
 補足を `tags` に保持し、旧項目 `fileName` を含むデータを拒否する。既存作品のコメントがない構成項目は、配下にもコメントがなければ読み込み時に整理し、次回保存に反映する。
 
+## 移動手段と設定ルートの保存
+
+[プリセットの件数](../../../formats/smepkg/v11.0/package.md#プリセットの件数)は標準を含めて判定する。戸・窓・光源・移動手段はそれぞれ40件までとする。
+
+作品直下の `travel-presets.json` にユーザーが追加した移動手段だけを表示順に保存する。追加が0件でも `{"presets":[]}` を書く。標準の徒歩はアプリが定義し、作品内では予約ID `walk` で参照する。標準の名称や速度を保存せず、アプリの定義変更を既存作品にも適用する。
+
+ワールドと全地域の `drawingData.routes` は空配列を含めて必須。確定した各ルートのID、頂点列、移動手段ID、速度比率を保持する。ワールドの頂点は接続した地域・目印のIDも保持する。共有頂点、座標単位、速度の制約は[ルートの形状と接続](../../../formats/smepkg/v11.0/package.md#ルートの形状と接続)と[移動手段と速度](../../../formats/smepkg/v11.0/package.md#移動手段と速度)を参照する。間取りでは各階の `routes` を拒否する。作図途中の点や探索結果は保存しない。
+
+[移動手段を削除](../L4/ui.application-menu.md#移動手段設定)して保存すると、該当するプリセットを一覧から除き、ワールドと全地域の対象ルートの `travelModeId` を `walk` にする。ルートID・頂点列・速度比率を維持する。未表示の地域も地域IDとルートIDで照合し、退避中の変更を含めて保存する。読み込み時に参照先のないIDを徒歩に置き換えることはせず、従来どおり不正な参照として拒否する。
+
 ## 線路の保存
 
 地域の `drawingData.trackLines` と間取り各階の `trackLines` は必須配列。各線分は `id`、`start`、`end` を持ち、端点は整数の `X, Y, SX, SY` で分割セルを指定する。描画時にセル中央へ変換する。任意の `startConnection`・`endConnection` は `{ trackId }`・`{ stationId }`・`{ facilityId }` とし、別線路・駅・施設の外周への接続を表す。施設接続は形式 `4/0` から追加した。色・幅・カーブの制御点は保存しない。
@@ -63,7 +73,7 @@
 
 パッケージの形式番号・項目形式・配置条件を満たす必要がある。編集用モデルには保存形式の `version` を持たせず、形式番号はマニフェストだけで管理する。
 
-名称中心は親原点相対の分割セル座標で保存する。名称範囲・部屋はセル集合の最小X・最小Y、施設・駅・家具・景観は本体原点、登録建物は1階の探索基準、トンネルは始点を使う。トンネルの両端は個別の図面座標を持ち、隣の頂点から向きを復元する。点に付く名称は表示側と追加間隔 `labelGap` から描画時に位置を算出する。小数や10を超える間隔も保持できる。設定画面で入力できる値は[名称の位置と中央配置](../L5/editor.text-settings.md#名称の位置と中央配置)を参照する。間取りの通行可能域とそのタイルは保存対象から除く。[名称座標の変換](../../../src/features/persistence/label-coordinates.ts)・[図面タイル](../../../src/features/persistence/work-tiles.ts)・[現行形式の項目定義](../../../formats/smepkg/v10.0/jsonSpec.yaml)
+名称中心は親原点相対の分割セル座標で保存する。名称範囲・部屋はセル集合の最小X・最小Y、施設・駅・家具・景観は本体原点、登録建物は1階の探索基準、トンネルは始点を使う。トンネルの両端は個別の図面座標を持ち、隣の頂点から向きを復元する。点に付く名称は表示側と追加間隔 `labelGap` から描画時に位置を算出する。小数や10を超える間隔も保持できる。設定画面で入力できる値は[名称の位置と中央配置](../L5/editor.text-settings.md#名称の位置と中央配置)を参照する。間取りの通行可能域とそのタイルは保存対象から除く。[名称座標の変換](../../../src/features/persistence/label-coordinates.ts)・[図面タイル](../../../src/features/persistence/work-tiles.ts)・[現行形式の項目定義](../../../formats/smepkg/v11.0/jsonSpec.yaml)
 
 ## 保存時の正規化
 
@@ -81,7 +91,7 @@
 
 ## 形式変更の検証
 
-実データ由来の固定テスト用セーブとして、2026-11-07時点の岡山城下を元にした作品（間取り2施設）を `tests/fixtures/okayama.smepkg` に置き、この1件だけGit管理する。現在の固定セーブは10.0で、製品版でWorker検証・全間取りへの入退場・別名保存後の間取りJSON保持・原本不変を検証する。Zstandardで保存した作品の読み込みと検証は、生成したテストデータでも確認する。
+実データ由来の固定テスト用セーブとして、2026-11-07時点の岡山城下を元にした作品（間取り2施設）を `tests/fixtures/okayama.smepkg` に置き、この1件だけGit管理する。現在の固定セーブは11.0で、製品版でWorker検証・全間取りへの入退場・別名保存後の間取りJSON保持・原本不変を検証する。Zstandardで保存した作品の読み込みと検証は、生成したテストデータでも確認する。
 
 保存形式を更新する際は、この固定セーブも更新対象に含める。合意した変換方法または検証済みの現行形式データへの差し替えにより、現在受理する形式へ更新し、上記の読み込み・保存検証を実行する。形式番号だけを書き換えて対応済みとは扱わない。テスト用の更新を理由に利用者のセーブを変更しない。
 
@@ -92,16 +102,23 @@
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
 | 実装 | `readPoint / readCells` | 地域と配置物の座標、表示位置、相対セルの読み込みに共通の検証を使う | [map-values.ts](../../../src/features/persistence/map-values.ts) |
-| テスト | 地域のない新規作品をv10.0のタイル形式に出力する | 新規作品の形式番号とタイル目録を検証する | [model.world.test.ts](../../../tests/UT/L3/model.world.test.ts) |
-| テスト | 作品形式v10.0の表示位置は保存往復し旧形式と不正値を拒否する | 表示位置の復元と形式・値の拒否条件を確認する | [model.world.test.ts](../../../tests/UT/L3/model.world.test.ts) |
-| テスト | 10.0の地域トンネルは定義サンプルを復元し、形式違い・必須項目の欠落・不正な座標を拒否する | 山トンネルの復元と保存形式の境界を検証する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
-| テスト | 10.0の登録棟・建具の実寸・天井灯は読み込みと再保存で維持される | 棟の天井高と配置時の寸法を保存往復で照合する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
+| テスト | 地域のない新規作品をv11.0のタイル形式に出力する | 新規作品の形式番号とタイル目録を検証する | [model.world.test.ts](../../../tests/UT/L3/model.world.test.ts) |
+| テスト | 作品形式v11.0の表示位置は保存往復し旧形式と不正値を拒否する | 表示位置の復元と形式・値の拒否条件を確認する | [model.world.test.ts](../../../tests/UT/L3/model.world.test.ts) |
+| テスト | 11.0の地域トンネルは定義サンプルを復元し、形式違い・必須項目の欠落・不正な座標を拒否する | 山トンネルの復元と保存形式の境界を検証する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
+| テスト | 11.0の登録棟・建具の実寸・天井灯は読み込みと再保存で維持される | 棟の天井高と配置時の寸法を保存往復で照合する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
 | テスト | 作品の通常読込は不正な形式番号と未対応の番号の組を拒否する | 不正な番号と未対応の組を区別して拒否する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
 | テスト | 未展開の天井灯も別名保存で高さを明記し、所属棟との不一致を拒否する | 未展開間取りの別名保存時の高さと所属棟の照合を確認する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
-| テスト | 10.0は欠落したプリセット一覧、不正な光源位置と取付面を拒否する | 必須ファイル・配列と位置・取付面の検証を行う | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
+| テスト | 11.0は欠落したプリセット一覧、不正な光源位置と取付面を拒否する | 必須ファイル・配列と位置・取付面の検証を行う | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
+| 実装 | readTravelPresets / saveTravelPresets / readRoutes | 作品の追加手段と図面のルート・接続先を検証し、標準をアプリから復元する | [persistence.ts](../../../src/features/routing/persistence.ts) |
+| 実装 | routeIssue | 作図と読み込みで共通の交差・共有頂点・設置物の判定を行う | [geometry.ts](../../../src/features/routing/geometry.ts) |
+| テスト | 11.0の標準移動手段を保存せず、ワールドと地域のルートを再編集して保存する | 両図面の再保存と空のプリセット一覧を確認する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
+| テスト | 11.0は必須配列の欠落、標準の上書き、不正な速度・形状・接続を拒否する | 必須項目と参照・数値の検証を確認する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
+| テスト | 11.0の地域ルートの移動手段が存在しないとWorkerが入場を止める | 地域側の不正参照を入場前に検出する | [ui.region-entry.spec.ts](../../../tests/ST/L4/browser/ui.region-entry.spec.ts) |
+| 実装 | `changeTravelModes` / `applyTravelModes` / `encodeWorld` | 地域ごとの変更を再入場・照会と作品の保存へ反映する | [work-storage.ts](../../../src/modes/world/work-storage.ts)・[work-package.ts](../../../src/features/persistence/work-package.ts) |
+| テスト | 11.0で地域のルートを退避しワールドから保存して開き直す | 退避済み・未表示・表示中の地域で移動手段の削除、徒歩への置換と比率維持、保存後のUndo／Redoを確認する | [editor.region-document.e2e.ts](../../../tests/ST/L5/desktop/editor.region-document.e2e.ts) |
 | 実装 | WorkPackage.open / loadRegion | 作品を解析し、地域ごとに編集用データを復元する | [work-package.ts](../../../src/features/persistence/work-package.ts) |
 | 実装 | readLightPresets / saveLightPresets / readLights / saveLight | 光源プリセットと設置時の設定、壁の取付面を変換・検証する | [persistence.ts](../../../src/features/lights/persistence.ts) |
-| テスト | 10.0の地域と各階の配置光源は共有プリセット削除後も保存往復する | 地域・間取りと独立したプリセットの復元、光源のない作品の保存を確認する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
+| テスト | 11.0の地域と各階の配置光源は共有プリセット削除後も保存往復する | 地域・間取りと独立したプリセットの復元、光源のない作品の保存を確認する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
 | 実装 | readPackageFormat | マニフェストの形式番号が有効な整数か検証する | [package-format.ts](../../../src/features/persistence/package-format.ts) |
 | 実装 | saveFile | 一時ファイルの書き込み完了後に保存先を置き換える | [main.ts](../../../src/desktop/main.ts) |
 | 実装 | `encodeNewWork / encodeWorld / encodeRegions` | 新規作品の作成と、既存の作品・地域をまとめた書き出しを処理する | [work-package.ts](../../../src/features/persistence/work-package.ts) |
@@ -116,12 +133,23 @@
 | テスト | JSONとして読めない間取りもマップ保存で元のバイト列を保持する | 未表示の間取りが不正な場合に元のバイト列を保持することを確認する | [io.package-file.test.ts](../../../tests/UT/L1/io.package-file.test.ts) |
 | テスト | 家具名索引の欠落は現行形式の必須条件違反として拒否する | 必須の家具名索引を欠いたデータの拒否を確認する | [io.package-file.test.ts](../../../tests/UT/L1/io.package-file.test.ts) |
 | テスト | 地域と複数階の間取りを分割して復元し、外観と参照を保つ | 地域・複数階の分割と、外観・参照の保存往復を確認する | [io.package-schema.test.ts](../../../tests/UT/L1/io.package-schema.test.ts) |
-| テスト | 10.0で旧コメント項目と不正な補足を拒否する | 旧項目や不正な補足配列を拒否することを確認する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
+| テスト | 11.0で旧コメント項目と不正な補足を拒否する | 旧項目や不正な補足配列を拒否することを確認する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
 | テスト | 既存作品に残った空の構成を読込時に除き、次回保存に反映する | 使用中の階層と原本の保持を確認する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
 | テスト | 作品のプリセット・形式・各階の建具の不正を拒否する | 必須ファイル、形式番号と全階の建具設定の異常を拒否することを確認する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
 | テスト | 製品アプリの地域・間取りで線路を描きネイティブ保存する | 地域・間取りで描いた線路がネイティブ保存で作品に書き込まれることを確認する | [editor.track-lines.e2e.ts](../../../tests/ST/L5/desktop/editor.track-lines.e2e.ts) |
 | テスト | smepkg拡張子・圧縮保存再読込・間取り保持・破損時の編集保持 | 圧縮保存と読み込みの往復、および破損ファイルを開いたときの編集状態の保持を確認する | [editor.region-document.package.spec.ts](../../../tests/ST/L5/browser/editor.region-document.package.spec.ts) |
-| テスト | v10.0は地域・間取りのJSONと目録をZstandardにし、全項目をSTOREで保存する | 対象JSONの格納方式と復元、未編集項目の圧縮済みバイト列の保持を確認する | [io.package-file.tiles.test.ts](../../../tests/UT/L1/io.package-file.tiles.test.ts) |
-| テスト | Zstandardの地域項目を含むv10.0は混在した格納方式と壊れたフレームを拒否する | 不正な圧縮データを通常の読み込み口で拒否することを確認する | [io.package-file.tiles.test.ts](../../../tests/UT/L1/io.package-file.tiles.test.ts) |
-| テスト | v10.0の保存は残ったタイルIDとPNGを維持し、未使用PNGを除く | タイルの追加・削除後の目録とPNGの保持・除外を確認する | [io.package-file.tiles.test.ts](../../../tests/UT/L1/io.package-file.tiles.test.ts) |
+| テスト | v11.0は地域・間取りのJSONと目録をZstandardにし、全項目をSTOREで保存する | 対象JSONの格納方式と復元、未編集項目の圧縮済みバイト列の保持を確認する | [io.package-file.tiles.test.ts](../../../tests/UT/L1/io.package-file.tiles.test.ts) |
+| テスト | Zstandardの地域項目を含むv11.0は混在した格納方式と壊れたフレームを拒否する | 不正な圧縮データを通常の読み込み口で拒否することを確認する | [io.package-file.tiles.test.ts](../../../tests/UT/L1/io.package-file.tiles.test.ts) |
+| テスト | v11.0の保存は残ったタイルIDとPNGを維持し、未使用PNGを除く | タイルの追加・削除後の目録とPNGの保持・除外を確認する | [io.package-file.tiles.test.ts](../../../tests/UT/L1/io.package-file.tiles.test.ts) |
 | テスト | 地域の外周と空白列、間取りの空白列の削除で横切るタイルだけを再生成する | 行列削除後に必要なタイルを再生成し、保存・再読込後の配置が整合することを確認する | [io.package-file.tiles.test.ts](../../../tests/UT/L1/io.package-file.tiles.test.ts) |
+| テスト | v11.0は端のタイルと重なる名称範囲を復元し、未編集間取りのタイルを保存で引き継ぐ | 境界の名称範囲と未編集タイルの保持を確認する | [io.package-file.tiles.test.ts](../../../tests/UT/L1/io.package-file.tiles.test.ts) |
+| テスト | v11.0の地域は目録にあるタイルの欠落と重なりを拒否する | タイル目録と図面の不整合を検出する | [io.package-file.tiles.test.ts](../../../tests/UT/L1/io.package-file.tiles.test.ts) |
+| テスト | v11.0の保存は任意座標の既存タイルを維持し、隣接する新規セルを重ねずに収録する | 既存タイルと新規セルを重複なく書き出せることを確認する | [io.package-file.tiles.test.ts](../../../tests/UT/L1/io.package-file.tiles.test.ts) |
+| テスト | 11.0で天井に届く窓プリセットと配置済みの窓を保存できる | 窓の高さ設定を保存できることを確認する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
+| テスト | 11.0の間取りは旧坑口の一覧を拒否する | 間取りに残った旧坑口の一覧を受理しないことを確認する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
+| テスト | 11.0の戸・窓・光源・移動手段は各40件を保存往復し、標準込み41件を拒否する | 標準込みの件数上限での往復と上限超過の拒否を確認する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
+| 実装 | `parseMapModelValue` | 作品共通の移動手段を使ってルートを読み込む | [files.ts](../../../src/features/persistence/files.ts) |
+| 実装 | `splitPackage` / `joinPackage` | 地域の図面データにルートを含めて分割・復元する | [package-schema.ts](../../../src/features/persistence/package-schema.ts) |
+| 実装 | `PackageStore` / `floorBytesForSave` | 地域の移動手段参照を保持し、間取りへのルート混入を拒否する | [package-store.ts](../../../src/features/persistence/package-store.ts) |
+| 実装 | `validateWorkFixtures` | 作品を開く際に各地域の建具とパレット参照を検証する | [work-fixtures.ts](../../../src/features/persistence/work-fixtures.ts) |
+| テスト補助 | `encodeFixture` / `fillUserPresets` | ルートや移動手段を含む試験用作品と件数境界のデータを組み立てる | [package-codec.ts](../../../tests/helpers/package-codec.ts) |

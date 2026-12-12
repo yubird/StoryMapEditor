@@ -8,8 +8,11 @@ import commentsIcon from '../assets/tabler/message.svg?raw';
 
 import lightIcon from '../assets/tabler/bulb.svg?raw';
 
+import runIcon from '../assets/tabler/run.svg?raw';
+
 const panels = [
   ['palette', 'カラーパレット', 'palette', paletteIcon],
+  ['travel-modes', '移動手段設定', 'run', runIcon],
   ['fixture-presets', '建具設定', 'home-2', fixtureIcon],
   ['light-presets', '光源プリセット', 'bulb', lightIcon],
   ['scenario-settings', 'シナリオ構成', 'book', scenarioIcon],

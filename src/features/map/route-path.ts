@@ -1,3 +1,4 @@
+import {connectLines,coordinate,type LineRoute,type Links,type WalkNode} from '../routing/network.ts';
 import { visibleRoadCandidates } from './road-visibility.ts';
 import type {Cell, CellKey} from '../../models/map.ts';
 import {cell, key} from '../../utils/grid.ts';
@@ -8,6 +9,8 @@ import {closestTrackPoint} from '../track/line-geometry.ts';
 export interface WalkEdge {
   from:CellKey;
   to:CellKey;
+  routeId?:string;
+  access?:boolean;
   tunnelId?:string;
   /** 地下区間の通過方向。道路中心と坑口を結ぶ区間では省略する。 */
   direction?:'forward'|'reverse';
@@ -15,8 +18,7 @@ export interface WalkEdge {
   roadOffset?:number;
 }
 export interface RegionWalk { edges:WalkEdge[]; roads:CellKey[]; distance:number }
-type Links=Map<CellKey,{to:CellKey;tunnelId:string;direction?:WalkEdge['direction']}[]>;
-type Frontier={at:CellKey;cost:number;estimate:number};
+type Frontier={at:WalkNode;preferred:number;cost:number;estimate:number};
 const cardinal=[[1,0],[-1,0],[0,1],[0,-1]] as const;
 
 /** 隣接する道路を辺だけで連結成分に分ける。@param roads 道路 @returns セル別の同一成分への参照 */
@@ -132,9 +134,9 @@ function pop(heap:Frontier[]):Frontier {
   return first;
 }
 
-/** 辺でつながる道路内の計測線とトンネルの実距離で、指定順を保つ最短行程を探索する。@param roads 道路 @param stops 指定順の頂点 @param tunnels 地域トンネル @returns 行程、到達不可はnull */
-export function findRegionWalk(roads:Set<CellKey>,stops:CellKey[],tunnels:readonly EndpointTunnel[]=[]):RegionWalk|null {
-  const groups=components(roads),links=tunnelLinks(roads,stops,tunnels),positions=new Map<CellKey,Cell>();
+/** 辺でつながる道路内の計測線とトンネルの実距離で、指定順を保つ最短行程を探索する。@param roads 道路 @param stops 指定順の頂点 @param tunnels 地域トンネル @param lines 設定ルート @param onLine 設定ルート上の地点 @returns 行程、到達不可はnull */
+export function findRegionWalk(roads:Set<CellKey>,stops:CellKey[],tunnels:readonly EndpointTunnel[]=[],lines:LineRoute[]=[],onLine:boolean[]=[]):RegionWalk|null {
+  const groups=components(roads),links=tunnelLinks(roads,stops.filter(/** 地下・道路の指定を残す。@param at 位置 @param i 順番 @returns 採否 */ (at,i)=>!onLine[i]),tunnels),positions=new Map<CellKey,Cell>();
   /** 頂点の座標を一度だけ復元する。@param at セルキー @returns 座標 */
   function position(at:CellKey):Cell {
     let p=positions.get(at);if(!p) {p=cell(at);positions.set(at,p);}return p;
@@ -151,41 +153,51 @@ export function findRegionWalk(roads:Set<CellKey>,stops:CellKey[],tunnels:readon
     bounds.left=Math.min(bounds.left,p.x);bounds.right=Math.max(bounds.right,p.x);
     bounds.top=Math.min(bounds.top,p.y);bounds.bottom=Math.max(bounds.bottom,p.y);
   }
+  const nodes=connectLines(links,roads,lines,stops,onLine);
+  /** 道路側の連結成分を返す。@param node 頂点 @returns 道路成分 */
+  function component(node:WalkNode){return typeof node==='string'?groups.get(node):undefined;}
   const edges:WalkEdge[]=[];
   for(let i=1;i<stops.length;i++) {
-    const start=stops[i-1],end=stops[i],goal=position(end);
-    if((!groups.has(start)&&!links.has(start))||(!groups.has(end)&&!links.has(end))) return null;
-    if(!links.size && groups.get(start)!==groups.get(end)) return null;
-    const previous=new Map<CellKey,WalkEdge>(),costs=new Map<CellKey,number>([[start,0]]);
-    const heap:Frontier[]=[{at:start,cost:0,estimate:0}];
+    const start=nodes[i-1],end=nodes[i],goal=position(coordinate(end));
+    if((!component(start)&&!links.has(start))||(!component(end)&&!links.has(end))) return null;
+    if(!links.size && component(start)!==component(end)) return null;
+    const previous=new Map<WalkNode,{node:WalkNode;edge:WalkEdge}>(),costs=new Map<WalkNode,number>([[start,0]]);
+    const preferred=new Map<WalkNode,number>([[start,0]]);
+    const heap:Frontier[]=[{at:start,cost:0,estimate:0,preferred:0}];
     while(heap.length) {
       const current=pop(heap);
-      if(current.at===end) break;
-      if(current.cost!==costs.get(current.at)) continue;
-      const p=position(current.at),group=groups.get(current.at);
-      /** 改善できる実距離の区間だけを候補にする。@param to 接続先 @param tunnelId 地下・坑口区間のID @param direction 地下区間の向き @returns なし */
-      function relax(to:CellKey,tunnelId?:string,direction?:WalkEdge['direction']):void {
-        const q=position(to),cost=current.cost+Math.hypot(q.x-p.x,q.y-p.y);
-        if(cost>=(costs.get(to)??Infinity)) return;
+      if(current.estimate>(costs.get(end)??Infinity)+1e-9)break;
+      if(current.at===end){if(!lines.length)break;continue;}
+      if(current.cost!==costs.get(current.at)||current.preferred!==preferred.get(current.at))continue;
+      const p=position(coordinate(current.at)),group=component(current.at);
+      /** 同距離なら設定ルートの採用距離が長い方を残す。@param to 接続先 @param link 道路以外の区間 @returns なし */
+      function relax(to:WalkNode,link?:Omit<WalkEdge,'from'|'to'>):void {
+        const q=position(coordinate(to)),length=Math.hypot(q.x-p.x,q.y-p.y),cost=current.cost+length;
+        const used=current.preferred+(link?.routeId?length:0),old=costs.get(to)??Infinity;
+        if(cost>old+1e-9 || (cost>=old-1e-9 && used<=(preferred.get(to)??0)+1e-9))return;
         const estimate=cost+Math.hypot(q.x-goal.x,q.y-goal.y);
-        if(estimate>(costs.get(end)??Infinity) || (!tunnelId && !visible(p,q))) return;
-        costs.set(to,cost);previous.set(to,{from:current.at,to,tunnelId,direction});push(heap,{at:to,cost,estimate});
+        if(estimate>(costs.get(end)??Infinity)+1e-9||(!link&&!visible(p,q)))return;
+        costs.set(to,cost);preferred.set(to,used);
+        previous.set(to,{node:current.at,edge:{...link,from:coordinate(current.at),to:coordinate(to)}});
+        push(heap,{at:to,cost,estimate,preferred:used});
       }
-      if(group && group===groups.get(end) && visible(p,goal)) {relax(end);continue;}
-      for(const edge of links.get(current.at)??[]) relax(edge.to,edge.tunnelId,edge.direction);
+      const direct=group && group===component(end) && visible(p,goal);
+      if(direct){relax(end);if(!lines.length)continue;}
+      for(const edge of links.get(current.at)??[])relax(edge.to,edge);
       if(group) visibleRoadCandidates(p,roads,bounds,/** 同じ道路連結成分の候補を比較する。@param to 候補 @returns なし */ to=>{
-        if(groups.get(to)===group) relax(to);
+        if(groups.get(to)===group)relax(to);
       });
     }
     if(!costs.has(end)) return null;
     const leg:WalkEdge[]=[];
-    for(let at=end;at!==start;) {const edge=previous.get(at)!;leg.push(edge);at=edge.from;}
+    for(let at=end;at!==start;) {const entry=previous.get(at)!;leg.push(entry.edge);at=entry.node;}
     leg.reverse();for(const edge of leg) edges.push(edge);
   }
   const painted:CellKey[]=[];
   let distance=0;
   for(const edge of edges) {
     const a=position(edge.from),b=position(edge.to);distance+=Math.hypot(b.x-a.x,b.y-a.y);
+    if(edge.routeId || edge.access){edge.roadOffset=painted.length;continue;}
     if(edge.tunnelId) {
       if(roads.has(edge.from) && painted.at(-1)!==edge.from) painted.push(edge.from);
       edge.roadOffset=painted.length;

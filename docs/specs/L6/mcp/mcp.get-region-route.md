@@ -1,6 +1,6 @@
 # get_region_route
 
-表示中の地域の徒歩経路、または指定地点を結ぶ経路を読む。 [ツール一覧](README.md)・[共通の接続・応答仕様](mcp.protocol.md)
+表示中の地域で道路・トンネル・設定ルートを使う行程を読む。 [ツール一覧](README.md)・[共通の接続・応答仕様](mcp.protocol.md)
 
 ## 入力
 
@@ -20,11 +20,15 @@
 | 項目名 | 型 | 意味・出現条件 |
 | --- | --- | --- |
 | `source` / `status` | string | source は editor または requested。経路確定は ready、操作中は inactive・selecting・searching・warning。指定経路では noRoad・chooseRoad・unreachable も返す。 |
-| `stops` / `stopIndex` / `requestedStop` / `options` | object[] / integer / object / object[] | 採用地点。道路なしの場合は0始まりの対象番号と要求地点、候補が複数なら対象番号と選択肢を返す。message は状態理由。 |
-| `distanceMeters` / `walkingReference` | number / object | ready 時の道路・坑口への接続・地下区間を合わせた行程（m）、計算元 source、仮定 assumption、速度別の estimates（name・speedKmh・minutes）。時間は待機や滞在を含まない参考値。 |
+| `stops` / `stopIndex` / `requestedStop` / `options` | object[] / integer / object / object[] | 採用地点。接続先がない場合は0始まりの対象番号と要求地点、候補が複数なら対象番号と選択肢を返す。message は状態理由。 |
+| `distanceMeters` / `walkingReference` | number / object | ready 時の設定ルート・道路・地下区間と各接続を合わせた行程（m）、計算元 source、仮定 assumption、速度別の estimates（name・speedKmh・minutes）。時間は待機や滞在を含まない参考値。 |
 | `sections` / `totalSections` / `nextOffset` | object[] / integer / integer または null | 通過順の区間、全区間数、次ページの開始位置。画面の警告があるときは warning も返す。 |
 
-道路区間の `kind` は `road`。同じ地形・線路の組み合わせが続くセルをまとめ、`from`・`to`・`terrain`・`trackIds`・`cells` を返す。道路と坑口の接続は `portalAccess`、地下区間は `tunnel` とし、いずれも `tunnelId`・`from`・`to`・`path`・`distanceMeters` を持つ。地下区間は進行方向（`forward`・`reverse`）が変わると区切る。地下の途中を経由・到着地点に指定した場合は、実際に通った部分を返す。座標入力は地下経路から0.55分割セル以内を候補とし、道路上では道路中心との距離も比較する。[徒歩ルートの計測](../../L5/editor.route-search.md)
+座標から0.55分割セル以内の設定ルートがあれば、まずその線上の地点を使う。指定した地点が解決後に重複するとツールエラーになる。道路からの合流・離脱は始点・制御点・終点に限る。道路中心から頂点までの距離が正なら、徒歩の `routeAccess` 区間（`from`・`to`・`path`・`distanceMeters`）を挟む。線分の途中を出発・経由・到着地点に指定しても、そこで道路には乗り換えられない。
+
+`route` 区間と `ready` 時の `travelReference`（移動手段を反映した所要分数）は[ワールドと共通の区間・時間仕様](mcp.get-world-route.md#設定ルートの区間と時間)に従う。
+
+道路区間の `kind` は `road`。同じ地形・線路の組み合わせが続くセルをまとめ、`from`・`to`・`terrain`・`trackIds`・`cells` を返す。道路と坑口の接続は `portalAccess`、地下区間は `tunnel` とし、いずれも `tunnelId`・`from`・`to`・`path`・`distanceMeters` を持つ。地下区間は進行方向（`forward`・`reverse`）が変わると区切る。地下の途中を経由・到着地点に指定した場合は、実際に通った部分を返す。座標入力は地下経路から0.55分割セル以内を候補とし、道路上では道路中心との距離も比較する。[ルートの計測](../../L5/editor.route-search.md)
 
 ## 呼び出しと応答例
 
@@ -57,6 +61,7 @@
   "status": "ready",
   "stops": [{"point": {"x": 0.125, "y": 4.125}}, {"point": {"x": 7.625, "y": 4.125}}],
   "distanceMeters": 60,
+  "travelReference": {"estimates": [{"name":"低速","minutes":2},{"name":"標準","minutes":1},{"name":"高速","minutes":1}]},
   "walkingReference": {
     "source": "StoryMapEditor",
     "assumption": "行程をアプリが仮定した一定速度で歩く場合の参考値。待ち時間・滞在時間を含まない。",
@@ -108,5 +113,5 @@
 ## 関連実装・テスト
 
 - [`queryRegion`](../../../../src/features/mcp/region-query.ts)
-- [`readRegion`](../../../../src/features/mcp/region.ts)
+- [`readRouteOrLayers`](../../../../src/features/mcp/region.ts)
 - [編集状態からの要求振り分け](../../../../src/app/editor.ts)・[製品版テスト「ローカルMCPで起動中の編集状態を取得し、再起動後に再接続する」](../../../../tests/ST/L6/mcp/mcp.tools.e2e.ts)

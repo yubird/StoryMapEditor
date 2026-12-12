@@ -130,7 +130,7 @@ export class WorkHistoryController {
       if (facility?.floorplanId && !facility.floorplan) {
         const store = sources.get(facility.floorplanId);
         if (!store) throw new Error('間取りの保存元がありません。');
-        const floorplan = await loadPackageFloorplan(current, facility, store, true, 40);
+        const floorplan = await loadPackageFloorplan(current, facility, store, true);
         before = { ...current, facilities: current.facilities.map(/** 対象だけ読み込み済みにする。@param item 施設 @returns 施設 */ item => item === facility ? { ...facility, floorplan } : item) };
       }
     }

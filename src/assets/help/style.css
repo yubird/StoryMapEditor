@@ -4,8 +4,7 @@
 @layer base {
   html { @apply scheme-light scroll-pt-28 lg:scroll-pt-20; }
   body { @apply bg-white font-sans leading-relaxed text-gray-900; }
-  header, nav [popover] { @apply border-gray-700 bg-gray-800 text-white; }
-  header { @apply sticky top-0 z-10 border-b; }
+  header { @apply sticky top-0 z-10 border-b border-gray-700 bg-gray-800 text-white; }
   h1 { @apply text-base font-semibold; }
   h2 { @apply text-xl font-semibold; }
   h3 { @apply mt-5 font-semibold; }
@@ -17,28 +16,42 @@
   td, th { @apply border-b border-gray-200 px-2 py-2 align-top; }
   thead { @apply bg-gray-50; }
   th { @apply font-semibold; }
-  nav { @apply flex flex-wrap items-center gap-x-1 text-sm; }
-  nav a, nav button { @apply block cursor-pointer rounded px-2 py-1.5 hover:bg-gray-700 focus-visible:outline-white; }
-  nav button::after { content: "▾"; @apply ml-1 text-xs; }
-  [popovertarget="mode-menu"] { anchor-name: --mode-menu; }
-  [popovertarget="screen-menu"] { anchor-name: --screen-menu; }
-  [popovertarget="tool-menu"] { anchor-name: --tool-menu; }
-  [popovertarget="extension-menu"] { anchor-name: --extension-menu; }
-  #extension-menu { position-anchor: --extension-menu; }
-  #mode-menu { position-anchor: --mode-menu; }
-  #screen-menu { position-anchor: --screen-menu; }
-  #tool-menu { position-anchor: --tool-menu; }
-  [popover] {
-    @apply fixed m-0 max-h-[55vh] overflow-y-auto rounded-md border p-1 shadow-md;
-    inset: auto;
-    top: anchor(bottom);
-    left: anchor(left);
-    width: max-content;
-    position-try-fallbacks: flip-inline;
-  }
+  header nav { @apply flex flex-wrap items-center gap-x-1 text-sm; }
+  header nav a { @apply block cursor-pointer rounded px-2 py-1.5 hover:bg-gray-700 focus-visible:outline-white; }
   :focus-visible { @apply outline-2 outline-offset-2 outline-blue-700; }
 }
 @layer components {
+  html:has(.guide) { @apply scroll-pt-20; }
+  .guide-bar { @apply mx-auto flex h-14 max-w-5xl items-center gap-5 px-6 sm:px-8; }
+  .guide-bar h1 { @apply shrink-0; }
+  #chapter-name { @apply truncate border-l border-gray-500 pl-5 text-sm text-gray-100 empty:hidden; }
+  .contents-link { @apply ml-auto flex shrink-0 items-center gap-2 rounded-md border border-gray-500 px-3 py-1 text-sm hover:bg-gray-700 focus-visible:outline-white; }
+  .guide main { @apply leading-7; }
+  .guide main:has(#contents:not([hidden])) { @apply max-w-5xl; }
+  .guide h2 { @apply mb-4 text-2xl tracking-tight; }
+  .guide main > section { @apply pl-4 md:pl-6; }
+  .guide section :is(h2, h3) { @apply -ml-4 md:-ml-6; }
+  .guide h3 { @apply mt-8 mb-3 border-l-4 border-teal-700 bg-teal-50/70 px-3 py-2 text-lg; }
+  .guide-group { @apply mt-6 border-l-2 border-slate-200 pl-4 md:pl-6; }
+  .guide-group > h4 { @apply -ml-4 bg-slate-100 px-3 py-1.5 font-semibold md:-ml-6; }
+  .guide-group > h5 { @apply mt-5 font-semibold text-teal-900; }
+  .guide-group > h5 ~ :is(p, figure, ol) { @apply ml-4; }
+  .guide th[scope="row"] { @apply whitespace-nowrap; }
+  .guide [tabindex="-1"]:focus { outline: none; }
+  .guide section > img, .guide-group > img, .guide figure img, .guide .screen-detail img, .guide .grid img { @apply rounded-md; }
+  #contents { @apply pt-7; }
+  #contents ol { @apply border-t-2 border-gray-800; }
+  #contents li { @apply grid items-start gap-x-4 gap-y-1 border-b border-gray-200 py-4 min-[920px]:grid-cols-[17rem_1fr]; }
+  #contents a { @apply rounded-sm no-underline hover:text-teal-800 hover:underline focus-visible:outline-teal-700; }
+  .chapter-link { @apply flex w-fit items-center gap-3 py-1 font-semibold text-gray-900; }
+  .chapter-link span { @apply text-sm font-bold text-teal-700 tabular-nums; }
+  .topic-links { @apply grid grid-cols-2 gap-x-3 min-[920px]:grid-cols-3; }
+  .topic-links a, #contents p { @apply m-0 py-1.5 text-sm leading-5 text-gray-700; }
+  .topic-links a { @apply flex items-baseline gap-2; }
+  .topic-links a::before { content: ""; @apply my-auto size-1.5 shrink-0 -rotate-45 border-r border-b border-teal-700; }
+  .chapter-pager { @apply flex justify-between gap-6 pt-5 text-sm; }
+  .chapter-pager a { @apply py-1 font-medium text-teal-800 no-underline hover:underline; }
+  .chapter-pager a[rel=next] { @apply ml-auto text-right; }
   .bar { @apply mx-auto flex max-w-6xl flex-col items-start gap-1 px-4 py-2 lg:flex-row lg:items-center lg:justify-between; }
   .skip-link { @apply sr-only focus:not-sr-only focus:fixed focus:top-1 focus:left-1 focus:z-20 focus:bg-white focus:p-2; }
   .screen-marker { @apply absolute flex size-6 items-center justify-center rounded-full border-2 border-white bg-gray-900 text-sm font-bold text-white shadow; }

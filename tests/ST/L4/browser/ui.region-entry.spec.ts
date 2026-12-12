@@ -45,8 +45,8 @@ for (const readOnly of [false, true]) {
     if (readOnly) {
       await expect(tools).toHaveCSS('position', 'absolute'); const mainBox = (await main.boundingBox())!, mapBox = (await map.boundingBox())!, toolBox = (await tools.boundingBox())!, infoBox = (await info.boundingBox())!;
       expect(mapBox.x).toBe(mainBox.x); expect(infoBox.x).toBe(mapBox.x + mapBox.width); expect(toolBox.x).toBeGreaterThan(mapBox.x); expect(toolBox.x + toolBox.width).toBeLessThan(infoBox.x);
-      const visible = tools.locator('button:visible'); await expect(visible).toHaveCount(2);
-      for (const name of ['選択', '計測']) await expect(tools.getByRole('button', { name, exact: true })).toBeVisible();
+      const visible = tools.locator('button:visible'); await expect(visible).toHaveCount(3);
+      for (const name of ['選択', '計測', 'ルート探索']) await expect(tools.getByRole('button', { name, exact: true })).toBeVisible();
       await tools.getByRole('button', { name: '計測', exact: true }).click(); await expect(tools.getByRole('button', { name: '計測', exact: true })).toHaveAttribute('aria-pressed', 'true');
       await tools.getByRole('button', { name: '選択', exact: true }).click();
     } else {
@@ -321,3 +321,15 @@ test('建具設定が欠けたv9.0地域への遷移をWorkerで止める', /** 
 
 /** 地域ポイントの保存座標を確認する。@param position 座標 @param x 基準列 @param y 基準行 @returns なし */
 function assertRegionPosition(position: { X: number; Y: number; SX: number; SY: number }, x: number, y: number): void { expect(position).toEqual({ X: x, Y: y, SX: 0, SY: 0 }); }
+
+test('11.0の地域ルートの移動手段が存在しないとWorkerが入場を止める', /** 未表示地域も作品の追加手段を参照する。@param page ブラウザ @returns 完了 */ async ({ page }) => {
+  const { files, region } = await sampleWorkFiles(), path = `regions/${region}/region.json`;
+  const raw = JSON.parse(new TextDecoder().decode(files.get(path)));
+  raw.drawingData.routes = [{ id: crypto.randomUUID(), points: [{ x: .5, y: .5 }, { x: 1.5, y: .5 }], travelModeId: crypto.randomUUID(), speedPercent: 100 }];
+  files.set(path, new TextEncoder().encode(JSON.stringify(raw)));
+  await page.goto('/');
+  await page.locator('#file').setInputFiles({ name: 'bad-mode.smepkg', mimeType: 'application/x-smepkg', buffer: Buffer.from(await (await createPackageZip(files)).arrayBuffer()) });
+  await clickWorld(page, 8, 12);
+  await expect(page.locator('.world-info [data-selection-details]')).toContainText('ルートの移動手段');
+  await expect(page.getByRole('button', { name: '地域を編集', exact: true })).toBeDisabled();
+});

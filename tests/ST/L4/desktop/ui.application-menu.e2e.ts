@@ -170,57 +170,131 @@ async function nativeHelpWorkflow(): Promise<void> {
     await guide.setViewportSize({ width: 640, height: 700 });
     await expect(guide.getByRole('banner')).toHaveCSS('background-color', 'oklch(0.278 0.033 256.848)');
     await expect(guide.getByRole('banner')).toHaveCSS('color', 'rgb(255, 255, 255)');
-    const navigation = guide.getByRole('navigation');
+    const navigation = guide.getByRole('navigation', { name: '操作ガイドの目次' });
+    const visibleChapter = guide.locator('main > section:visible');
+    const home = guide.getByRole('banner').getByRole('link', { name: '目次', exact: true });
+    const pages = [
+      ['about', 'StoryMapEditorについて', 0], ['modes', 'モードについて', 3],
+      ['workspace', '画面の見方', 4], ['tools', 'ツール別操作', 11], ['extensions', '拡張パネル', 6],
+      ['external', '外部連携機能', 2]
+    ] as const;
+    await expect(navigation).toBeVisible();
+    await expect(visibleChapter).toHaveCount(0);
+    await expect(home).toBeHidden();
+    await expect(navigation.getByRole('listitem')).toHaveCount(pages.length);
     for (const width of [1100, 640]) {
-      await guide.setViewportSize({ width, height: 700 });
-      for (const trigger of await navigation.getByRole('button').all()) {
-        await trigger.click();
-        const popup = guide.locator('#' + await trigger.getAttribute('popovertarget'));
-        await expect(popup).toBeVisible();
-        await expect(popup).toHaveCSS('background-color', 'oklch(0.278 0.033 256.848)');
-        await expect(popup.getByRole('link').first()).toHaveCSS('color', 'rgb(255, 255, 255)');
-        const button = (await trigger.boundingBox())!;
-        const menu = (await popup.boundingBox())!;
-        expect(Math.abs(menu.y - (button.y + button.height))).toBeLessThanOrEqual(1);
-        const viewport = await guide.locator('html').evaluate(/** スクロールバーを除く表示幅を読む。@param html ルート要素 @returns 表示幅 */ html => html.clientWidth);
-        const expectedLeft = button.x + menu.width <= viewport ? button.x : button.x + button.width - menu.width;
-        expect(Math.abs(menu.x - expectedLeft)).toBeLessThanOrEqual(1);
-        expect(menu.x + menu.width).toBeLessThanOrEqual(viewport);
-        await trigger.press('Escape');
-        await expect(popup).toBeHidden();
+      await guide.setViewportSize({ width, height: width === 640 ? 480 : 820 });
+      expect(await guide.evaluate(/** 目次が表示幅に収まるか調べる。@param なし @returns 横スクロールの要否 */ () => document.documentElement.scrollWidth > innerWidth)).toBe(false);
+      await guide.screenshot({ path: pngPath(width === 640 ? 'desktop-guide-compact.png' : 'desktop-guide.png') });
+    }
+    await guide.setViewportSize({ width: 640, height: 700 });
+    for (const [index, [id, name, count]] of pages.entries()) {
+      const group = navigation.getByRole('listitem').nth(index);
+      await expect(group.getByRole('link', { name, exact: true })).toHaveAttribute('href', '#' + id);
+      const links = group.getByRole('link');
+      await expect(links).toHaveCount(count + 1);
+      for (const link of await links.all()) {
+        const target = guide.locator((await link.getAttribute('href'))!);
+        await link.click();
+        await expect(navigation).toBeHidden();
+        await expect(visibleChapter).toHaveCount(1);
+        await expect(visibleChapter).toHaveId(id);
+        await expect(guide.locator('#chapter-name')).toHaveText('第' + (index + 1) + '章　' + name);
+        await expect(target).toBeInViewport();
+        await expect(home).toBeInViewport();
+        await home.click();
+        await expect(navigation).toBeVisible();
       }
     }
     const about = navigation.getByRole('link', { name: 'StoryMapEditorについて' });
-    await about.click();
-    await expect(guide.locator('#about')).toBeInViewport();
-    for (const [name, count] of [['モードについて', 3], ['画面の見方', 6], ['ツール別操作', 10], ['拡張パネル', 5]] as const) {
-      const button = navigation.getByRole('button', { name });
-      const menu = guide.locator('#' + await button.getAttribute('popovertarget'));
-      const links = menu.getByRole('link', { includeHidden: true });
-      await expect(links).toHaveCount(count);
-      for (const link of await links.all()) {
-        await button.click();
-        await expect(menu).toBeVisible();
-        const target = guide.locator((await link.getAttribute('href'))!);
-        await link.click();
-        await expect(menu).toBeHidden();
-        await expect(target).toBeInViewport();
-        await expect(button).toBeInViewport();
-      }
-    }
+    await about.press('Enter');
+    await expect(guide.locator('#about h2')).toBeFocused();
+    const overview = guide.locator('#about');
+    await expect(overview).toContainText('.smepkg');
+    await expect(overview).toContainText('「StoryMapEditor」→「StoryMapEditorについて」');
+    await expect(overview).toContainText('「データフォーマット」');
+    await expect(overview).toContainText(/正式リリース後.*変換するアプリを提供する予定/);
+    await expect(overview).not.toContainText(/\d+\.\d+/);
+    await guide.setViewportSize({ width: 1100, height: 820 });
+    await guide.screenshot({ path: pngPath('desktop-guide-about.png') });
+    await guide.setViewportSize({ width: 640, height: 700 });
+    const previous = guide.locator('a[rel="prev"]');
+    const next = guide.locator('a[rel="next"]');
+    await expect(previous).toBeHidden();
+    await next.click();
+    await expect(visibleChapter).toHaveId('modes');
+    await expect(guide.locator('#editing + p + p')).toContainText('ワールドと地域では、閲覧中もルート探索');
+    await expect(guide.locator('#scale + table')).toContainText('0.25 m');
+    await previous.click();
+    await guide.locator('#about a[href="#png-export"]').click();
+    await expect(guide.locator('#png-export')).toBeInViewport();
+    await expect(visibleChapter).toHaveId('external');
+    await expect(next).toBeHidden();
+    await expect(visibleChapter.locator('h3')).toHaveText(['PNG出力', 'MCP接続']);
     const mcpGuide = guide.getByRole('article', { name: 'MCP接続', exact: true });
     await expect(mcpGuide.getByRole('row', { name: /URL/ }).filter({ hasText: '127.0.0.1:39291/mcp' })).toHaveCount(1);
     await expect(mcpGuide.getByText(/ポート番号は.*1024〜65535/)).toContainText('39291');
-    await expect(mcpGuide.getByRole('heading', { name: 'ChatGPTでの設定例（Mac版 26.1201.41126時点）' })).toBeVisible();
+    const step = mcpGuide.locator('#mcp-client');
+    const example = mcpGuide.getByRole('heading', { level: 5, name: 'ChatGPTでの設定例（Mac版 26.1201.41126時点）' });
+    await expect(example).toBeVisible();
+    for (const width of [1100, 640]) {
+      await guide.setViewportSize({ width, height: 820 });
+      await step.evaluate(/** 手順の先頭を固定バーの下に表示する。@param heading 手順の見出し @returns なし */ heading => heading.scrollIntoView());
+      const title = (await step.boundingBox())!;
+      const body = (await mcpGuide.locator('#mcp-client + p').boundingBox())!;
+      const table = (await mcpGuide.getByRole('table').boundingBox())!;
+      const subheading = (await example.boundingBox())!;
+      const detail = (await mcpGuide.locator('h5 + p').boundingBox())!;
+      expect(body.x).toBeGreaterThan(title.x);
+      expect(table.x).toBe(body.x);
+      expect(subheading.x).toBe(body.x);
+      expect(detail.x).toBeGreaterThan(subheading.x);
+      expect((await mcpGuide.getByRole('heading', { name: /^3\./ }).boundingBox())!.x).toBe(title.x);
+      await expect(step).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+      await guide.screenshot({ path: pngPath('desktop-guide-mcp-' + width + '.png') });
+    }
+    await guide.setViewportSize({ width: 640, height: 700 });
     await expect(mcpGuide.getByRole('img', { name: /ChatGPTのプラグイン設定/ })).toBeVisible();
     await expect(mcpGuide.getByRole('img', { name: /ChatGPTの接続設定/ })).toBeVisible();
     await expect(mcpGuide.getByText(/ヘッダーを1行追加します/)).toContainText('Authorization');
     await expect(mcpGuide.locator('blockquote')).toContainText(/今開いている作品の名前.*どの画面/);
     await expect(mcpGuide.getByRole('listitem').filter({ hasText: '行灯のそばで足を止める場面' })).toContainText('窓と行灯の位置');
     await expect(guide.getByRole('table', { name: 'PNG出力' }).getByRole('rowheader')).toHaveText(['全体の概観', '現在の表示範囲', '選択物を中央']);
-    await expect(guide.locator('#workspace img')).toHaveCount(6);
+    await expect(guide.locator('#workspace img')).toHaveCount(4);
+    await expect(guide.locator('#external img')).toHaveCount(2);
     await expect(guide.locator('#modes img')).toHaveCount(4);
-    await expect(guide.locator('#extensions img')).toHaveCount(5);
+    await expect(guide.locator('#extensions img')).toHaveCount(7);
+    const scenarioGuide = guide.locator('#extension-scenario');
+    await expect(scenarioGuide.locator('h4')).toHaveText(['初めて設定する', '確定した層を変更・削除する']);
+    await expect(scenarioGuide.locator('img').first()).toHaveAttribute('src', './screens/extension-scenario-setup.png');
+    await expect(scenarioGuide.locator('img').last()).toHaveAttribute('src', './screens/extension-scenario.png');
+    await expect(scenarioGuide).toContainText('削除できない理由');
+    await expect(scenarioGuide).toContainText('「キャンセル」で最後に確定した構成に戻します。');
+    await home.click();
+    await navigation.locator('a[href="#modes"]').click();
+    await guide.locator('#modes a[href="#route-search"]').click();
+    await expect(guide.locator('#route-search')).toBeInViewport();
+    await expect(visibleChapter).toHaveId('tools');
+    await expect(guide.locator('#tools-routes')).toContainText('ルートを編集');
+    await expect(guide.locator('#tools-routes')).toContainText('距離が最短');
+    await expect(guide.locator('#tools-routes')).toContainText('10〜400%');
+    await expect(guide.locator('#extensions')).toContainText('標準を含めて40件');
+    await expect(guide.locator('#extension-lights')).toContainText('標準を含めて40件');
+    await guide.locator('#tools-routes a[href="#extension-travel"]').click();
+    await expect(guide.locator('#extension-travel')).toBeInViewport();
+    await expect(visibleChapter).toHaveId('extensions');
+    await next.click();
+    await expect(visibleChapter).toHaveId('external');
+    await previous.click();
+    await expect(visibleChapter).toHaveId('extensions');
+    await guide.setViewportSize({ width: 1100, height: 1440 });
+    await scenarioGuide.evaluate(/** 固定バーの下にシナリオ構成の先頭を合わせる。@param article 対象の節 @returns なし */ article => article.scrollIntoView());
+    await guide.screenshot({ path: pngPath('desktop-guide-scenario.png') });
+    await guide.setViewportSize({ width: 640, height: 700 });
+    await expect(guide.locator('#extension-travel')).toContainText('「徒歩」の120%');
+    await expect(guide.locator('#extension-travel')).toContainText('低速3・標準4・高速5 km/h');
+    await guide.locator('#extension-travel a[href="#route-speed"]').click();
+    await expect(guide.locator('#route-speed')).toBeInViewport();
     const paletteTools = await editor.locator('[data-palette-tool]').evaluateAll(
       /** 図面別のパレットから重複しないツール名を取得する。@param buttons パレットのボタン @returns ツールID一覧 */
       buttons => Array.from(new Set(buttons.map(
@@ -240,19 +314,26 @@ async function nativeHelpWorkflow(): Promise<void> {
     await expect(guide.locator('#room-copy')).toBeInViewport();
     await guide.locator('#tools-selection a[href="#room-tool"]').click();
     await expect(guide.locator('#room-tool')).toBeInViewport();
-    const screenshots = guide.locator('#workspace img, #modes img, #extensions img, #tools img');
-    for (const picture of await screenshots.all()) {
-      await expect(picture).toBeVisible();
-      await expect(picture).toHaveJSProperty('complete', true);
-      expect(await picture.evaluate(/** 同梱画像の読み込みと表示幅を確認する。@param element ガイド内の画像 @returns 画像が表示域に収まるか */ element => {
-        const image = element as HTMLImageElement;
-        return image.naturalWidth > 0 && image.getBoundingClientRect().right <= document.documentElement.clientWidth;
-      })).toBe(true);
+    for (const [id] of pages) {
+      await home.click();
+      await navigation.locator('a[href="#' + id + '"]').click();
+      await expect(visibleChapter).toHaveId(id);
+      const screenshots = visibleChapter.locator('img');
+      for (const picture of await screenshots.all()) {
+        await expect(picture).toBeVisible();
+        await expect(picture).toHaveJSProperty('complete', true);
+        expect(await picture.evaluate(/** 同梱画像の読み込みと表示幅を確認する。@param element ガイド内の画像 @returns 画像が表示域に収まるか */ element => {
+          const image = element as HTMLImageElement;
+          return image.naturalWidth > 0 && image.getBoundingClientRect().right <= document.documentElement.clientWidth;
+        })).toBe(true);
+      }
+      expect(await guide.evaluate(/** 各章の横方向のはみ出しを確認する。@param なし @returns はみ出しているか */ () => document.documentElement.scrollWidth > innerWidth)).toBe(false);
     }
-    await expect(guide.locator('#scale + table')).toContainText('0.25 m');
-    await about.click();
-    await guide.screenshot({ path: pngPath('desktop-guide.png') });
-    expect(await guide.evaluate(/** 横方向のはみ出しを確認する。@param なし @returns はみ出しているか */ () => document.documentElement.scrollWidth > innerWidth)).toBe(false);
+    await home.click();
+    await guide.setViewportSize({ width: 1100, height: 820 });
+    await navigation.locator('a[href="#tools-routes"]').click();
+    await expect(guide.locator('#tools-routes')).toBeInViewport();
+    await guide.screenshot({ path: pngPath('desktop-guide-routes.png') });
     await guideWindow.evaluate(/** ヘルプを最小化する。@param target 対象 @returns なし */ (target) => target.minimize());
     await focusPage(application, editor); await application.evaluate(invokeMenu, 'help-guide'); await expect.poll(windowCount).toBe(2);
     await expect.poll(/** 再選択で既存ヘルプが復元されるか調べる。@param なし @returns 復元とフォーカス */ async () => guideWindow.evaluate(/** OS状態を読む。@param target 対象 @returns 前面に復元済みか */ (target) => !target.isMinimized() && target.isFocused())).toBe(true);
@@ -421,7 +502,7 @@ async function nativeAboutWorkflow(): Promise<void> {
   expect(packed.version).toBe(source.version);
   const plist = await readFile(`${bundle}/Contents/Info.plist`, 'utf8');
   expect(plist.match(/<key>CFBundleShortVersionString<\/key>\s*<string>([^<]+)<\/string>/)?.[1]).toBe(source.version);
-  const format = { formatVersion: 10, subsetVersion: 0 };
+  const format = { formatVersion: 11, subsetVersion: 0 };
   expect(JSON.parse(extractFile(archive, 'dist/about.json').toString()).dataFormat).toEqual(format);
   const env: Record<string, string> = {}; for (const [key, value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
   const application = await _electron.launch({ executablePath: `${bundle}/Contents/MacOS/StoryMapEditor`, env });

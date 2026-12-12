@@ -14,7 +14,7 @@ Shift＋クリックで同じ種類の戸同士または窓同士を複数選択
 
 ## 建具プリセット
 
-右端の[拡張パネル](../L4/ui.application-menu.md#拡張パネル)の「建具設定」で作品共通のプリセットを管理する。作品を開いていないときは無効。戸と窓は別の一覧で、先頭には編集・移動・削除できない標準プリセットを置く。表示名は「標準的な木戸」（開口高さ180cm、全面木板）と「標準的な格子窓」（開口下端80cm、高さ60cm、全面格子）。標準プリセットはアプリ内で管理し、作品にはユーザー作成分だけを保存する。
+右端の[拡張パネル](../L4/ui.application-menu.md#拡張パネル)の「建具設定」で作品共通のプリセットを管理する。作品を開いていないときは無効。戸と窓はそれぞれ標準を含めて40件まで登録できる。各一覧の先頭には編集・移動・削除できない標準プリセットを置く。表示名は「標準的な木戸」（開口高さ180cm、全面木板）と「標準的な格子窓」（開口下端80cm、高さ60cm、全面格子）。標準プリセットはアプリ内で管理し、作品にはユーザー作成分だけを保存する。
 
 追加したプリセットは編集・並べ替え・削除できる。名称は必須、256文字以内で、戸同士・窓同士それぞれで重複できず、半角・全角の空白のみは不可。それ以外の文字制約はない。表示枠に収まらない名前は「…」で省略し、保存値は省略しない。
 
@@ -48,7 +48,7 @@ Shift＋クリックで同じ種類の戸同士または窓同士を複数選択
 | 格子付きガラス | 戸・窓 | 戸・窓 | 0.6 | low | 0 | 格子の意匠があるガラス面。 |
 | 開放 | 戸・窓 | 戸・窓 | 1 | none | 1 | 開口部が開放されている状態。 |
 
-戸・窓本体の開閉状態を保存し、新規配置時は閉とする。窓の雨戸がある場合はその開閉状態も保存し、新規の雨戸は開。これらの開閉状態を操作するUIや自動開閉は提供していない。保存構造と必須条件は[保存仕様](../L1/io.package-file.md#smepkg-内部ファイル目録)と[現行の形式定義](../../../formats/smepkg/v9.2/package.md)を参照する。
+戸・窓本体の開閉状態を保存し、新規配置時は閉とする。窓の雨戸がある場合はその開閉状態も保存し、新規の雨戸は開。これらの開閉状態を操作するUIや自動開閉は提供していない。保存構造と必須条件は[保存仕様](../L1/io.package-file.md#smepkg-内部ファイル目録)と[現行の形式定義](../../../formats/smepkg/v11.0/package.md)を参照する。
 
 主な実装：`src/features/fixture-presets/`、`src/features/floorplan/`、`src/modes/floorplan/editor.ts`。
 
@@ -82,8 +82,12 @@ Shift＋クリックで同じ種類の戸同士または窓同士を複数選択
 | テスト | 一覧操作と個別編集の確定・キャンセルは互いの変更を巻き込まない | 個別に確定した追加・編集を作品に反映し、一覧の並べ替え・削除だけを取り消しまたは確定できることを確認する | [editor.fixture-preset-editor.spec.ts](../../../tests/ST/L5/browser/editor.fixture-preset-editor.spec.ts) |
 | テスト | 建具プリセット編集は保存失敗後も入力を保持する | プリセット保存失敗後も入力が残ることを確認する | [editor.fixture-preset-editor.spec.ts](../../../tests/ST/L5/browser/editor.fixture-preset-editor.spec.ts) |
 | テスト | 窓の開口を数値入力とドラッグで天井まで設定できる | 220cmまでの入力とドラッグ、天井を超える入力の拒否を確認する | [editor.fixture-preset-editor.spec.ts](../../../tests/ST/L5/browser/editor.fixture-preset-editor.spec.ts) |
-| テスト | 地域検証Workerは10.0の天井に届く窓を許可し、上限超過を拒否する | v9.0での開口寸法と入場可否を確認する | [editor.fixture-preset-world.spec.ts](../../../tests/ST/L5/browser/editor.fixture-preset-world.spec.ts) |
+| テスト | 地域検証Workerは11.0の天井に届く窓を許可し、上限超過を拒否する | v11.0での開口寸法と入場可否を確認する | [editor.fixture-preset-world.spec.ts](../../../tests/ST/L5/browser/editor.fixture-preset-world.spec.ts) |
 | テスト | 建具の切り替え画面の天井帯で、現在値と候補それぞれの追従状態を比較できる | 同寸法の窓の選択・適用前後の表示と、天井・床の帯に文字が収まることを確認する | [ui.fixture-presets.preview.spec.ts](../../../tests/ST/L4/browser/ui.fixture-presets.preview.spec.ts) |
 | テスト | 建具の正面図に開口と素材を表示する | 建具の正面図に開口と素材が表示されることを確認する | [ui.fixture-presets.preview.spec.ts](../../../tests/ST/L4/browser/ui.fixture-presets.preview.spec.ts) |
 | テスト | 壁・塀の通常ドラッグ移動・建具追従・交差取消・間隔制限・カット・素材選択・保存 | 壁の移動に建具が追従し、壁操作後も設定を保存できることを確認する | [editor.walls.spec.ts](../../../tests/ST/L5/browser/editor.walls.spec.ts) |
 | テスト | 戸の貼付と窓・柱のドラッグ複製を保存・Undoする | 戸のペーストと窓のドラッグ複製を保存してUndoできることを確認する | [editor.pillars.spec.ts](../../../tests/ST/L5/browser/editor.pillars.spec.ts) |
+| テスト | 11.0間取りに配置した戸は初期設定を保存する | 初期設定と配置した戸の保存内容を照合する | [editor.fixture-preset-world.spec.ts](../../../tests/ST/L5/browser/editor.fixture-preset-world.spec.ts) |
+| テスト | 11.0作品を配布アプリで開いて建具設定と地域を表示する | 既存作品の建具設定と地域への入場を配布版で確認する | [editor.fixture-presets.e2e.ts](../../../tests/ST/L5/desktop/editor.fixture-presets.e2e.ts) |
+| 実装 | `savePreset` | 戸と窓の上限到達後も登録済みの編集を認める | [collection.ts](../../../src/features/fixture-presets/collection.ts) |
+| 実装 | `parsePresets` | 読み込み時に戸・窓の追加件数を別々に検証する | [persistence.ts](../../../src/features/fixture-presets/persistence.ts) |

@@ -1,3 +1,4 @@
+import { drawSavedRoutes } from '../routing/render.ts';
 import { bounds } from '../../utils/grid.ts';
 import { drawBuildingLabel } from '../floorplan/building-render.ts';
 import { drawLightMarker } from '../lights/marker.ts';
@@ -35,6 +36,7 @@ self.onmessage=async function(event:MessageEvent<ImageMessage>):Promise<void> {
     if (data.mode==='floorplan') drawFloorplan(ctx,data.plan,scale,ox,oy,false,undefined,undefined,undefined,data.connections);
     else {
       drawDocument(ctx,data.drawing,scale,ox,oy,data.mode==='world');
+      drawSavedRoutes(ctx,data.drawing,scale,ox,oy);
       if (data.mode==='world') {
         drawLandmarks(ctx,data.landmarks,data.palette,scale,ox,oy,null);
         drawRegionPoints(ctx,data.regions,data.names,scale,ox,oy,null);

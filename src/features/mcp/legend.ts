@@ -1,3 +1,5 @@
+import { routePath } from './routes.ts';
+import { ROUTE_COLOR } from '../routing/render.ts';
 import { visibleTunnelParts } from './tunnel-legend.ts';
 import { pointVerticalContext } from './vertical-context.ts';
 import { PAINTS, STATION_COLOR, TRACK_COLOR, type Bounds, type Cell, type CellKey, type GridPoint } from '../../models/map.ts';
@@ -80,6 +82,14 @@ export function mapLegend({frame,data,includeLights}:RenderJob,args:LegendArgs) 
     for (let i=1;i<path.length;i++) {
       const a=path[i-1],b=path[i];
       if (line({x:a.x/n,y:a.y/n},{x:b.x/n,y:b.y/n})) {add({kind:'track',id:track.id,name:'線路',color:TRACK_COLOR});break;}
+    }
+  }
+  if (data.mode!=='floorplan') for (const route of data.drawing.routes ?? []) {
+    const path=routePath(route,n);
+    for (let i=1;i<path.length;i++) {
+      if (!line(path[i-1],path[i],2/frame.scale)) continue;
+      add({kind:'route',id:route.id,name:'ルート',color:ROUTE_COLOR,travelModeId:route.travelModeId,speedPercent:route.speedPercent});
+      break;
     }
   }
   if(data.mode==='region' && drawing.tunnels?.length) {

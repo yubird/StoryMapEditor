@@ -40,7 +40,7 @@
 - [ブラシのペン曲線モード](L5/editor.pen-brush.md)
 - [間取りの柱](L5/editor.pillars.md)
 - [家具・景観・駅と光源](L5/editor.placed-objects.md)（[光源の設置とプリセット](L5/editor.placed-objects.md#光源)）
-- [地域のルート探索](L5/editor.route-search.md)
+- [ワールド・地域のルート設定と探索](L5/editor.route-search.md)
 - [建物の登録と構造選択](L5/editor.structure-selection.md)
 - [地形の連続範囲から名称範囲への変換](L5/editor.terrain-to-name-range.md)
 - [文字表示と行き先の設定](L5/editor.text-settings.md)
@@ -51,5 +51,6 @@
 
 ## L6 外部連携
 
+- [PNG出力](L6/png/png.export.md)
 - [MCPツール一覧・個別設計書](L6/mcp/README.md)
 - [MCPの接続・認証・共通応答](L6/mcp/mcp.protocol.md)

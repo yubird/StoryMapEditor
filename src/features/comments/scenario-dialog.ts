@@ -1,4 +1,5 @@
-import { scenarioPath } from './editing.ts';
+import { labelButton, themedButton } from '../../components/themed-button.ts';
+import { parseScenarioLayers, usedScenarioDepth } from './editing.ts';
 import type { MountPanel } from '../../app/extension-panels.ts';
 import type { Field, InputDialog } from '../../components/dialog.ts';
 import type { ScenarioLayer } from './model.ts';
@@ -7,21 +8,58 @@ import type { ScenarioLayer } from './model.ts';
 export async function scenarioDialog(dialog: InputDialog, current: ScenarioLayer[], notify: (message: string) => void, data?: import('./model.ts').CommentData, mount?: MountPanel, readOnly = false, apply?: (layers: ScenarioLayer[]) => void): Promise<ScenarioLayer[] | null> {
   const layers = structuredClone(current);
   const fields: Field[] = [];
+  const removals = new Map<number, ReturnType<typeof themedButton>>();
+  const depth = !readOnly && layers.length > 1 ? usedScenarioDepth(data) : 0;
+  const note = layers.length ? '' : 'シナリオ構成は未設定です。';
+  const childMessage = '下位の層があるため削除できません。';
+  const usedMessage = 'この層にコメントがあるため削除できません。';
   for (let index = 0; index < 3; index++) {
-    const layer = layers[index], active = index === 0 || !!layer;
-    if (index > 0 && !layer) fields.push({ id: `enabled${index}`, label: `第${index + 1}層を追加`, type: 'switch', value: 'false' });
-    const showWhen = active ? undefined : { id: `enabled${index}`, value: 'true' };
-    fields.push({ id: `name${index}`, label: `第${index + 1}層の名称`, value: layer?.name ?? '', showWhen });
+    const layer = layers[index], id = `enabled${index}`;
+    let labelAction: ReturnType<typeof themedButton> | undefined;
+    if (index > 0 && layer) {
+      fields.push({ id, label: '', type: 'hidden', value: 'true' });
+      if (!readOnly) {
+        labelAction = themedButton('×', remove.bind(null, index));
+        labelAction.classList.add('scenario-remove');
+        labelButton(labelAction, `第${index + 1}層を削除`);
+        removals.set(index, labelAction);
+      }
+    } else if (index > 0) {
+      const showWhen = index === 2 && layers[1] ? { id: 'enabled1', value: 'true' } : undefined;
+      fields.push({ id, label: `第${index + 1}層を追加`, type: 'switch', value: 'false', showWhen });
+    }
+    const showWhen = index === 0 ? undefined : { id, value: 'true' };
+    fields.push({ id: `name${index}`, label: `第${index + 1}層の名称`, value: layer?.name ?? '', showWhen, labelAction });
     if (index > 0) fields.push({ id: `optional${index}`, label: `第${index + 1}層は任意入力`, type: 'switch', value: String(layer?.optional ?? false), inlineWithPrevious: true, showWhen });
-    if (layer) fields.push({ id: `type${index}`, label: `第${index + 1}層の型（変更不可）`, value: layer.type === 'integer' ? '整数' : '文字列', type: 'select', options: [layer.type === 'integer' ? '整数' : '文字列'] });
-    else fields.push({ id: `type${index}`, label: `第${index + 1}層の型`, value: '整数', type: 'select', options: ['整数', '文字列'], showWhen });
+    const type = layer?.type === 'string' ? '文字列' : '整数';
+    fields.push({ id: `type${index}`, label: `第${index + 1}層の型${layer ? '（変更不可）' : ''}`, value: type, type: 'select', options: layer ? [type] : ['整数', '文字列'], showWhen });
   }
-  const canRemoveLast = layers.length > 1 && !data?.comments.some(/** 削除層の使用を調べる。@param item コメント @returns 使用中か */ item => scenarioPath(data, item.scenarioItemId).length >= layers.length);
-  if (canRemoveLast) fields.push({ id: 'removeLast', label: `第${layers.length}層を削除`, type: 'switch', value: 'false' });
-  const values = await dialog.open('シナリオ構成', fields, layers.length ? '' : 'シナリオ構成は未設定です。', undefined, '確定', undefined, mount, readOnly, submit);
+  const values = await dialog.open('シナリオ構成', fields, note, removals.size ? updateButtons : undefined, '確定', undefined, mount, readOnly, submit);
   return values ? readLayers(values) : null;
 
-  /** 入力を検証して確定する。@param values フォームの値 @returns 反映できたか */
+  /** 下書きの層数に合わせて削除の可否を示す。@param values 入力値 @returns パネルの補足 */
+  function updateButtons(values: Record<string, string>): string {
+    for (const [index, button] of removals) {
+      const child = values[`enabled${index + 1}`] === 'true';
+      const reason = child ? childMessage : depth > index ? usedMessage : '';
+      button.setAttribute('aria-disabled', String(!!reason));
+      button.title = reason || `第${index + 1}層を削除`;
+    }
+    return note;
+  }
+
+  /** 末端層を下書きから外し、上の層にフォーカスを戻す。@param index 層の添字 @returns なし */
+  function remove(index: number): void {
+    const button = removals.get(index)!;
+    if (button.getAttribute('aria-disabled') === 'true') { notify(button.title); return; }
+    const form = button.closest('form')!;
+    const enabled = form.elements.namedItem(`enabled${index}`) as HTMLInputElement;
+    enabled.value = 'false';
+    form.dispatchEvent(new Event('input'));
+    form.querySelector<HTMLElement>(`wa-input[name="name${index - 1}"]`)?.focus();
+  }
+
+  /** 入力を検証してパネルに反映する。@param values フォームの値 @returns 反映できたか */
   function submit(values: Record<string, string>): boolean {
     const next = readLayers(values);
     if (!next || !apply) return false;
@@ -31,20 +69,12 @@ export async function scenarioDialog(dialog: InputDialog, current: ScenarioLayer
 
   /** シナリオの層を組み立てる。@param values フォームの値 @returns 構成、不正時はnull */
   function readLayers(values: Record<string, string>): ScenarioLayer[] | null {
-    const next = structuredClone(current);
-    const count = next.length || 1;
-    const addSecond = count > 1 || values.enabled1 === 'true', addThird = count > 2 || values.enabled2 === 'true';
-    if (addThird && !addSecond) { notify('第2層から順に追加してください。'); return null; }
-    const length = addThird ? 3 : addSecond ? 2 : 1;
-    if (length === 3 && values.optional1 === 'true' && values.optional2 !== 'true') { notify('第2層が任意入力の場合、第3層も任意入力にしてください。'); return null; }
-    if (Array.from({ length }, /** 空の名称を検査する。@param _value 未使用 @param index 層番号 @returns 空か */ (_value, index) => !values[`name${index}`]?.trim()).some(Boolean)) { notify('各層の名称を入力してください。'); return null; }
-    for (let index = 0; index < length; index++) {
-      const name = values[`name${index}`].trim();
-      if (next[index]) next[index].name = name;
-      else next.push({ name, type: values[`type${index}`] === '文字列' ? 'string' : 'integer' });
-      if (index > 0) next[index].optional = values[`optional${index}`] === 'true';
+    try {
+      return parseScenarioLayers(layers, values, data);
+    } catch (error) {
+      if (!(error instanceof Error)) throw error;
+      notify(error.message);
+      return null;
     }
-    if (values.removeLast === 'true') { if (next.length !== current.length) { notify('層の追加と削除は同時に行えません。'); return null; } if (data?.comments.some(/** 削除層の使用を調べる。@param item コメント @returns 使用中か */ item => scenarioPath(data, item.scenarioItemId).length >= next.length)) { notify('この層にコメントがあるため削除できません。'); return null; } next.pop(); }
-    return next;
   }
 }

@@ -84,15 +84,7 @@ Shiftを押したままクリックすると候補を初期形状として名称
 
 接続を撤去したときの各階の扱いは[階段・梯子の撤去](editor.connections.md#選択移動撤去)を参照する。
 
-## PNG出力
-
-ワールド・地域・間取りの出力画面では「全体の概観」「現在の表示範囲」「選択物を中央」の3種類から選ぶ。各操作でPNGを1枚保存する。概観は一辺最大4096pxに収める。現在の表示範囲は画面の倍率を使い、選択物を中央にする場合は周辺範囲と倍率を指定する。間取りは表示中の階を出力する。3モードとも「コンパスを表示する」と「描画範囲の概要を含める」は独立して選択でき、初期状態は両方オフ。概要をオンにするとフッターが付き、ワールドと地域は列・行の範囲と実寸（ワールドはkm、地域はm）も表示する。フッターの右端にはアプリアイコンと「StoryMapEditor」が入り、横幅が足りない場合は2行目に右寄せする。編集枠は画像に含めない。
-
-出力画面の「参照…」で保存先を選び、確定して書き出す。初期名はローカル日付と開いている階層の名前を連結した `YYYY-MM-DD_ワールド名_地域名_施設名.png`。地域名は地域・間取りで、施設名は間取りで加える。保存先が未選択なら確定できず、取り消した場合はファイルを作らない。
-
-中心指定は選択対象があるときに使える。範囲は中心を囲む正方形で、一辺は近傍・周辺・広域の順にワールドが16・24・48基準セル、地域が12・24・48、間取りが12・24・36。既定は近傍・100%。倍率は同じ範囲の画素密度に適用する。コンパスは地図右上に重ね、透過の目盛りと赤いNの内側で矢印が図面の北を指す。
-
-[MCP](../L4/ui.application-menu.md#mcp接続と作品の照会)も同じ描画範囲の計算を使う。MCPの座標指定は左上が0の整数の矩形を100%で描き、基準セルあたりワールド16px、地域・間取り32px。地域の座標指定は最大120列×120行とする。
+[PNG出力](../L6/png/png.export.md)に、ワールド・地域・間取りで共通の出力範囲、倍率、方位と保存先の仕様をまとめる。
 
 主な実装：`src/app/editor.ts`、`src/desktop/main.ts`、`src/modes/floorplan/editor.ts`、`src/features/floorplan/document.ts`。
 
@@ -103,9 +95,6 @@ Shiftを押したままクリックすると候補を初期形状として名称
 | 実装 | `placementCells / drawInitialPlacement` | 3モード共通の初期形状と配置候補の描画 | [initial-placement.ts](../../../src/features/placed-assets/initial-placement.ts) |
 | テスト | Shift設置は地形・名称範囲・施設が囲む内側を初期形状にする | 囲いを構成するセルを除き、候補と保存形状を照合する | [editor.shape-brush.spec.ts](../../../tests/ST/L5/browser/editor.shape-brush.spec.ts) |
 | 実装 | `Editor / FloorplanEditor` | 地域と間取りのツール操作を処理する | [editor.ts](../../../src/app/editor.ts)、[editor.ts](../../../src/modes/floorplan/editor.ts) |
-| 実装 | `exportEditorPNG` | 指定した範囲の地域・間取りをPNGへ出力する | [editor-png.ts](../../../src/features/export/editor-png.ts) |
-| テスト | 地域の出力方法3種と概観PNGの画素寸法 | 選べる出力方法と、範囲概要の有無によるPNGの寸法を確認する | [editor.wide-region.spec.ts](../../../tests/ST/L5/browser/editor.wide-region.spec.ts) |
-| テスト | 地域端の指定範囲PNGは原寸と120列・行の上限を守る | 地域の右下端で原寸を保ち、範囲外・上限超過を拒否する | [model.wide-region.test.ts](../../../tests/UT/L3/model.wide-region.test.ts) |
 | 実装 | `inheritPlanEntrances / movePlanEntrance` | 間取りへの出入り口の継承と境界上への移動を扱う | [entrances.ts](../../../src/features/floorplan/entrances.ts) |
 | 実装 | `detectRoom / registerRoom` | 壁・塀で閉じた範囲を調べて部屋を登録する | [rooms.ts](../../../src/features/floorplan/rooms.ts) |
 | テスト | 施設の初回引き継ぎ・壁と建具・縮小確認・保存・方位・パンくず | 施設形状の引き継ぎと間取り編集を確認する | [editor.floorplan-editing.spec.ts](../../../tests/ST/L5/browser/editor.floorplan-editing.spec.ts) |
@@ -119,15 +108,6 @@ Shiftを押したままクリックすると候補を初期形状として名称
 | テスト | 施設超過警告マーク・ホバー・上限内復帰・Undo・引き継ぎ選択不可 | 施設の形状変更を確定したときの警告、上限内への復帰と間取りの引き継ぎ制限を確認する | [editor.wide-region.spec.ts](../../../tests/ST/L5/browser/editor.wide-region.spec.ts) |
 | テスト | 壁の削除で共有する部屋を確認解除・影響のない部屋と床を保持・取消とUndo／Redo | 壁削除時の部屋登録解除・取消と、他の部屋と床の保持を確認する | [editor.walls.spec.ts](../../../tests/ST/L5/browser/editor.walls.spec.ts) |
 | テスト | 床材を壁越しに移動・右下アンカーで拡縮し既存床材との重複を拒否 | 床材の移動・拡縮と既存床材との重複拒否を確認する | [editor.floor-materials.spec.ts](../../../tests/ST/L5/browser/editor.floor-materials.spec.ts) |
-| テスト | 通行可能域の廃止後の床編集 | 廃止したツール・消去項目がなく、床を編集・保存できることを確認する | [editor.walkability.spec.ts](../../../tests/ST/L5/browser/editor.walkability.spec.ts) |
+| テスト | 9.0では通行指定を除き床を編集・保存できる | 廃止したツール・消去項目がなく、床の編集・保存・Undo・再読込ができることを確認する | [editor.walkability.spec.ts](../../../tests/ST/L5/browser/editor.walkability.spec.ts) |
 | テスト | 共通消しゴムの建具即時削除・敷地拒否・複合消去・一括Undo | 消しゴムの対象指定と複合消去のUndoを確認する | [editor.erase-and-roads.spec.ts](../../../tests/ST/L5/browser/editor.erase-and-roads.spec.ts) |
 | テスト | 2〜5階の解放・上限の上り無効・下り接続・参考表示・保存PNG | 階の解放と上限、隣接階の参考表示、保存とPNGを確認する | [editor.upper-floors.spec.ts](../../../tests/ST/L5/browser/editor.upper-floors.spec.ts) |
-| 実装 | `exportOptions / exportFrame / exportView` | 保存先・範囲・倍率を決めて全モード共通の描画矩形へ換算 | [options.ts](../../../src/features/export/options.ts)、[frame.ts](../../../src/features/export/frame.ts) |
-| 実装 | `renderMapPNG / drawingContext` | 地図描画とWorkerのキャンバスで利用する描画面 | [map-png.ts](../../../src/features/export/map-png.ts)、[surface.ts](../../../src/features/canvas/surface.ts) |
-| 実装 | `drawExportFooter / drawExportCompass` | 範囲概要・アプリ名と方位を独立して描画 | [footer.ts](../../../src/features/export/footer.ts)、[compass.ts](../../../src/features/export/compass.ts) |
-| テスト | PNG出力の保存先は必須で、取消後に選んだパスへ一度だけ保存する | 製品版の保存先選択と取消・保存 | [editor.png-export.e2e.ts](../../../tests/ST/L5/desktop/editor.png-export.e2e.ts) |
-| テスト | 選択した部屋を中央に近傍・周辺・広域と指定倍率でPNGへ出力 | 選択に応じた範囲と倍率 | [editor.floorplan-editing.spec.ts](../../../tests/ST/L5/browser/editor.floorplan-editing.spec.ts) |
-| テスト | PNG右上のコンパスは地域の北を指し、フッターと個別に出力できる | 方位・範囲概要を個別に描画 | [editor.wide-region.spec.ts](../../../tests/ST/L5/browser/editor.wide-region.spec.ts) |
-| テスト | ワールドの現在の表示範囲を画面と同じ寸法のPNGで出力 | 表示範囲の画素寸法 | [editor.wide-region.spec.ts](../../../tests/ST/L5/browser/editor.wide-region.spec.ts) |
-| テスト | PNG中心指定は端でも対象中心を維持し、3モードの段階と倍率を適用する | 中心と画素密度 | [model.canvas-metrics.test.ts](../../../tests/UT/L3/model.canvas-metrics.test.ts) |
-| テスト | 座標指定は3モードとも指定矩形を100%の倍率で描画する | 座標指定の画素寸法 | [model.canvas-metrics.test.ts](../../../tests/UT/L3/model.canvas-metrics.test.ts) |

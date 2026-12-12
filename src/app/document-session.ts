@@ -58,7 +58,7 @@ interface SessionEditor {
   refreshPanel(): Promise<boolean>;
   render(): void;
   resetView(): void;
-  cancelGesture(): void;
+  cancelGesture(keepRouteDraft?: boolean): void;
   syncCommandState(): void;
   message(message: string, error?: boolean): void;
   floorplanSnapshot(facility: Facility): string;
@@ -130,6 +130,7 @@ export class EditorDocumentSession {
     const draft = await editor.stagedRegion(id);
     const model = draft?.document ?? prepared?.document;
     const loaded = model ? { document: model, store: await source.regionStore(id, undefined, false) } : await source.loadRegion(id);
+    if (!draft) editor.applyTravelModes(id, loaded.document);
     if (prepared && !draft) {
       const grid = loaded.store.editGrid();
       if (grid) loaded.document.editGrid = grid;
@@ -197,7 +198,7 @@ export class EditorDocumentSession {
   }
   /** 編集中の地域と間取りを作品として保存する。@param mode 保存方法 @param presets 更新する建具プリセット @returns 保存成功か */
   private async writeRegion(mode: 'save' | 'save-as', presets?: PresetCollection): Promise<boolean> {
-    this.editor.cancelGesture();
+    this.editor.cancelGesture(true);
     normalizeFurnitureNames(this.editor.doc);
     const snapshot = JSON.stringify(this.editor.doc);
     const viewport = this.editor.floorplan.plan() && this.editor.mapView ? { ...this.editor.mapView } : { zoom: this.editor.zoom, left: this.editor.stage.scrollLeft, top: this.editor.stage.scrollTop };
@@ -211,7 +212,7 @@ export class EditorDocumentSession {
       this.preparedFloorplans = undefined; this.packageStore = nextStore; this.packageIds = packageFloorplanIds(nextStore.region);
       for (const id of this.packageIds.values()) this.packageSources.set(id, nextStore);
       for (const facility of this.editor.doc.facilities) { const id = this.packageIds.get(facility.id); if (id) { facility.floorplanId = id; facility.floorplanFurnitureNames = nextStore.namesFor(id); } }
-      this.editor.doc.objectNames = packageMapDocument(nextStore, 40).objectNames;
+      this.editor.doc.objectNames = packageMapDocument(nextStore).objectNames;
       this.editor.refreshPackageValidation();
     }
     const active = this.editor.floorplan.facility(); if (active) { this.editor.modeBaseline = this.editor.floorplanSnapshot(active); this.editor.modeBaselineDirty = this.editor.dirty; }
@@ -242,7 +243,7 @@ export class EditorDocumentSession {
       const loaded = regionId && world.regions.some(/** 同じ地域が残っているか調べる。@param region 地域 @returns 一致するか */ region => region.id === regionId) ? await work.loadRegion(regionId) : null;
       const next = loaded?.document, store = loaded?.store;
       const facility = next?.facilities.find(/** 閲覧中だった施設を探す。@param item 施設 @returns 同一施設か */ item => item.id === activeId);
-      if (next && store && facility?.floorplanId) facility.floorplan = await loadPackageFloorplan(next, facility, store, true, 40);
+      if (next && store && facility?.floorplanId) facility.floorplan = await loadPackageFloorplan(next, facility, store, true);
       await this.editor.setViewMode(true);
       this.worldEditor?.dispose();
       this.worldEditor = showWorld(world, this.closeWorld.bind(this), this.editor.feedback.withSaveProgress.bind(this.editor.feedback), work, this.openWorkRegion.bind(this), this.editor.menuAction, this.editor.paletteEditor, true, this.hasProjectFile, this.editor.panels);

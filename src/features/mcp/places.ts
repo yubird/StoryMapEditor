@@ -1,3 +1,6 @@
+import { routeDetails, routePath } from './routes.ts';
+import type { TravelMode } from '../routing/network.ts';
+import type { MapDrawing } from '../../models/map.ts';
 import { tunnelGeometry, type TunnelGeometry } from './tunnel-geometry.ts';
 import { verticalLevels } from './vertical-context.ts';
 import { buildingDetail, footprint, roomBuildings } from './floorplan-overview.ts';
@@ -17,7 +20,7 @@ export interface PlaceArgs {
   diagram?:Diagram; viewport?:{diagram:Diagram;area:Bounds}; area?:Bounds; id?:string;
   size?:keyof typeof CENTER_SIZES.world; query?:string; kind?:string; details?:boolean; offset?:number; limit?:number;
 }
-export interface Place extends Named {tunnel?:TunnelGeometry; kind:string; subtitle?:string; cells?:CellKey[]; origin?:GridPoint; point?:Cell; extent?:Bounds; properties?:Record<string,unknown>}
+export interface Place extends Named {path?:Cell[]; tunnel?:TunnelGeometry; kind:string; subtitle?:string; cells?:CellKey[]; origin?:GridPoint; point?:Cell; extent?:Bounds; properties?:Record<string,unknown>}
 export interface PlaceData {levels?:ReturnType<typeof verticalLevels>; lights?: NonNullable<Floorplan['lights']>; places:Place[]; division:number; cellMeters:number; north:Edge; walls:PlanWall[]; fixtures:PlanFixture[]}
 export interface PlaceRequest {name:string; args:PlaceArgs; data:PlaceData}
 type Shape = Named & {subtitle?:string; cells:CellKey[]; origin?:GridPoint};
@@ -31,8 +34,19 @@ function addShapes(places:Place[],items:(Shape & {kind?:string})[],kind:string,n
       ...(name!=='find_places' && {cells:item.cells,origin:item.origin})});
   }
 }
-/** 現在の地域または階から、問い合わせに必要なコレクションを読む。@param doc 地域 @param plan 現在階 @param name 照会名 @param args 照会条件 @param root 間取りの1階 @returns Workerに渡す対象 */
-export function diagramPlaces(doc:MapDocument, plan:Floorplan | null | undefined, name:string, args:PlaceArgs, root?:Floorplan):PlaceData {
+/* ルートは固有名を持たないため、検索名には種類を表示する。 */
+/** 図面の確定ルートを照会対象に加える。@param places 検索対象 @param doc 図面 @param modes 移動手段 @param name 照会名 @param args 照会条件 @returns なし */
+function addRoutes(places:Place[],doc:MapDrawing,modes:TravelMode[],name:string,args:PlaceArgs):void {
+  for (const line of doc.routes ?? []) {
+    if (line.id!==args.id && (name==='get_place' || args.kind && args.kind!=='route')) continue;
+    const place:Place={id:line.id,kind:'route',name:'ルート'};
+    if (name!=='find_places') place.path=routePath(line,doc.division);
+    if (name==='get_place') place.properties=routeDetails(line,doc,modes);
+    places.push(place);
+  }
+}
+/** 現在の地域または階から、問い合わせに必要なコレクションを読む。@param doc 地域 @param plan 現在階 @param name 照会名 @param args 照会条件 @param root 間取りの1階 @param modes 作品の移動手段 @returns Workerに渡す対象 */
+export function diagramPlaces(doc:MapDocument, plan:Floorplan | null | undefined, name:string, args:PlaceArgs, root:Floorplan|undefined, modes:TravelMode[]):PlaceData {
   const places:Place[]=[];
   addShapes(places,plan ? plan.labels ?? [] : doc.labels,'label',name,args);
   addShapes(places,plan ? plan.stations : doc.facilities,'facility',name,args);
@@ -72,6 +86,7 @@ export function diagramPlaces(doc:MapDocument, plan:Floorplan | null | undefined
           : {...span,widthMeters:Math.hypot(end.x-start.x,end.y-start.y)}});
     }
   }
+  if (!plan) addRoutes(places,doc,modes,name,args);
   if (!plan) for (const tunnel of doc.tunnels ?? []) {
     if (!needed(tunnel.id,'tunnel')) continue;
     const place:Place={kind:'tunnel',id:tunnel.id,name:tunnel.name,subtitle:tunnel.subtitle};
@@ -97,6 +112,7 @@ export function diagramPlaces(doc:MapDocument, plan:Floorplan | null | undefined
 export function worldPlaces(world:WorldState, names:ReadonlyMap<string,{name:string}|null>, name:string,args:PlaceArgs):PlaceData {
   const places:Place[]=[];
   addShapes(places,world.drawing.labels,'label',name,args);
+  addRoutes(places,world.drawing,world.travelModes,name,args);
   for (const [kind,items] of [['region',world.regions],['landmark',world.landmarks]] as const) {
     for (const item of items) places.push({kind,id:item.id,name:item.name || names.get(item.id)?.name || '',subtitle:'subtitle' in item ? String(item.subtitle) : undefined,
       point:{x:item.position.X+.5,y:item.position.Y+.5}});

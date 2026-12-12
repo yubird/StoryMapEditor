@@ -42,7 +42,7 @@
 
 ## 描画寸法と操作判定
 
-描画や操作に共通する寸法とズーム換算は `canvas/metrics.ts` に置く。通常描画、PNG出力、Worker、選択・吸着判定で同じ計算を使う。
+描画や操作に共通する寸法とズーム換算は `canvas/metrics.ts` に置く。通常描画、[PNG出力](../L6/png/png.export.md)、Worker、選択・吸着判定で同じ計算を使う。
 
 | 単位 | 用途 |
 | --- | --- |
@@ -83,7 +83,6 @@
 | テスト | 座標・文字高は0.2〜300%・4分割・DPR1〜3で図面上の値を維持 | 倍率・分割数・DPRが変わっても座標の往復と文字高の換算が整合することを確認する | [model.canvas-metrics.test.ts](../../../tests/UT/L3/model.canvas-metrics.test.ts) |
 | テスト | 全倍率・4分割で壁の描画幅と選択・吸着範囲が整合する | 壁の描画と当たり判定・吸着の幅を比較する | [model.canvas-metrics.test.ts](../../../tests/UT/L3/model.canvas-metrics.test.ts) |
 | テスト | ハンドル・出入り口三角・行き先の描画端が操作範囲内に収まる | 描画されたマーカーの端を指して操作できる範囲を確認する | [model.canvas-metrics.test.ts](../../../tests/UT/L3/model.canvas-metrics.test.ts) |
-| テスト | PNG出力の縮小も共通換算で上限と図面上の文字比率を守る | 縮小後の画像寸法と図面上の文字比率を確認する | [model.canvas-metrics.test.ts](../../../tests/UT/L3/model.canvas-metrics.test.ts) |
 | 実装 | `drawDocument` | 表示範囲に応じた詳細画像・概観画像を生成し、描画に再利用する | [render.ts](../../../src/features/canvas/render.ts) |
 | 実装 | `renderWorldViewport / drawFloorplan` | 目印・地域ポイントや間取り各要素を順に合成する | [viewport.ts](../../../src/modes/world/viewport.ts)・[render.ts](../../../src/features/floorplan/render.ts) |
 | 実装 | `retainImage / forgetImage` | 共通の画像容量を管理し、追い出すCanvasとImageBitmapを解放する | [image-budget.ts](../../../src/features/canvas/image-budget.ts) |

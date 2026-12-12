@@ -1,3 +1,4 @@
+import { validateUserPresetCount } from '../../models/presets.ts';
 import { ceilingHeight } from '../fixture-presets/model.ts';
 import type { Edge } from '../../models/map.ts';
 import { point } from '../../utils/grid.ts';
@@ -40,7 +41,8 @@ function saveSettings(setting: Setting) {
 /** 作品の追加プリセットを標準と合わせて復元する。@param value ファイルの内容 @returns 表示用一覧 */
 export function readLightPresets(value: unknown): Preset[] {
   const {presets} = record(value), ids = new Set<string>();
-  if (!Array.isArray(presets) || presets.length > 19) invalid();
+  if (!Array.isArray(presets)) invalid();
+  validateUserPresetCount(presets.length, '光源プリセット');
   const result = [{...standard}];
   for (const item of presets) { const raw = record(item); const setting=readSettings(raw.settings); if (setting.surface === '天井' && setting.height !== 220) invalid(); result.push({id:identifier(raw.id,ids),...setting}); }
   return result;

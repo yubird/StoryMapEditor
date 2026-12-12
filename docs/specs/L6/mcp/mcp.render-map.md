@@ -1,6 +1,6 @@
 # render_map
 
-図面全体、指定位置、保存コメントの場面をPNGで取得する。 [ツール一覧](README.md)・[共通の接続・応答仕様](mcp.protocol.md)
+図面全体、指定位置、保存コメントの場面をPNGで取得する。描画範囲の計算は[PNG出力](../png/png.export.md)と共通。 [ツール一覧](README.md)・[共通の接続・応答仕様](mcp.protocol.md)
 
 ## 入力
 
@@ -33,6 +33,8 @@ diagram＋kind=whole、diagram＋area、viewport 単独（pixelsPerCell 必須�
 | `content[1]` | object | type は image、mimeType は image/png、data はPNGのBase64文字列。メタデータは structuredContent と content[0].text に入る。 |
 
 地域トンネルのIDを中心に指定できる。確定した両坑口・点線・名称を描画し、その時点で画像に含まれる部位を [get_map_legend](mcp.get-map-legend.md) で照会できる。
+
+ワールド・地域では確定済みのルートを描く。編集用の下書き・制御点や探索結果の強調は含めない。設定ルートのIDを指定して描画し、[get_map_legend](mcp.get-map-legend.md) で線の色・移動手段ID・速度比率を照会できる。
 
 ## 呼び出しと応答例
 
@@ -85,6 +87,7 @@ PNGは同じ結果の `content[1]` に入る。画像データを短縮した例
 
 ## 関連実装・テスト
 
+- [描画Workerの `drawSavedRoutes` 呼び出し](../../../../src/features/mcp/render.worker.ts)
 - [`renderMap`](../../../../src/features/mcp/render.ts)
 - [`RenderCache`](../../../../src/features/mcp/render-cache.ts)
 - [編集状態からの要求振り分け](../../../../src/app/editor.ts)・[製品版テスト「ローカルMCPで起動中の編集状態を取得し、再起動後に再接続する」](../../../../tests/ST/L6/mcp/mcp.tools.e2e.ts)

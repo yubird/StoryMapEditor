@@ -1,6 +1,7 @@
+import {walking} from '../routing/network.ts';
 /** ワールド作成時に示す移動手段と参考速度（km/h）。 */
 export const WORLD_TRAVEL = [
-  { name: '徒歩', speed: 4 }, { name: '騎乗', speed: 10 },
+  { name: walking.name, speed: walking.speeds[1] }, { name: '騎乗', speed: 10 },
   { name: '船', speed: 8 }, { name: '自動車', speed: 40 },
 ] as const;
 

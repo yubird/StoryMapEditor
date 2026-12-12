@@ -1,6 +1,7 @@
 import { facilityCells } from '../placed-assets/facility-cells.ts';
 import { editDrawingGrid, extendDrawingGrid } from '../canvas/drawing-grid.ts';
 import { shiftComments } from '../comments/grid.ts';
+import { shiftRoutes, routeInRange } from '../routing/geometry.ts';
 import { shiftTunnels, tunnelIntersectsRange } from '../tunnel/grid.ts';
 import { shiftTrackLines, trackOccupiesAxis } from '../track/geometry.ts';
 import { DEFAULT_FONT_SIZE } from '../labels/defaults.ts';
@@ -15,7 +16,7 @@ import { createPlacementCheck } from '../brush/tracks.ts';
 /** 空の地域マップを作成する。@param cols 列数 @param rows 行数 @param division 分割数 @returns 地域マップ */
 export function createDocument(cols = MAP_INITIAL_SIZE, rows = MAP_INITIAL_SIZE, division: Division = 4): MapDocument {
   if (!Number.isInteger(cols) || !Number.isInteger(rows) || cols < MAP_MIN_SIZE || rows < MAP_MIN_SIZE || cols > MAP_MAX_SIZE || rows > MAP_MAX_SIZE) throw new Error(`列数・行数は${MAP_MIN_SIZE}〜${MAP_MAX_SIZE}の整数で入力してください。`);
-  return { palettes: defaultPalettes(), name: '新しい地域マップ', cols, rows, cellMeters: MAP_CELL_METERS, division, north: 'top', paint: {}, stairs: {}, tracks: {}, trackLines: [], facilities: [], labels: [], directions: [], objectNames: { furniture: [], landscape: [] }, objectColors: [] };
+  return { palettes: defaultPalettes(), name: '新しい地域マップ', cols, rows, cellMeters: MAP_CELL_METERS, division, north: 'top', paint: {}, stairs: {}, tracks: {}, trackLines: [], routes: [], facilities: [], labels: [], directions: [], objectNames: { furniture: [], landscape: [] }, objectColors: [] };
 }
 export { facilityCells };
 
@@ -59,6 +60,7 @@ function shiftDocument(doc: MapDocument, axis: 'x' | 'y', threshold: number, del
     const p = cell(value as CellKey); if (p[axis] >= threshold * doc.division) p[axis] += delta * doc.division;
     next[key(p.x, p.y)] = paint;
   }
+  shiftRoutes(doc, axis, threshold * doc.division, delta * doc.division);
   doc.paint = next; shiftTrackLines(doc, axis, threshold, delta); shiftTunnels(doc, axis, threshold * doc.division, delta * doc.division);
   const tracks: MapDocument['tracks'] = {};
   for (const [value, state] of Object.entries(doc.tracks)) { const p = cell(value as CellKey); if (p[axis] >= threshold * doc.division) p[axis] += delta * doc.division; tracks[key(p.x, p.y)] = state; }
@@ -86,6 +88,7 @@ export function deleteLine(doc: MapDocument, axis: 'x' | 'y', index: number): vo
   const field = axis === 'x' ? 'cols' : 'rows', n = doc.division;
   if (index < 0 || index >= doc[field]) throw new Error('削除対象がありません。');
   if (doc[field] <= 16) throw new Error('列数・行数は16未満にできません。');
+  for (const line of doc.routes ?? []) if (routeInRange(line, axis, index * n, (index + 1) * n)) throw new Error('ルートがあるため削除できません。');
   if (doc.tunnels?.some(/** トンネルが対象にかかるか調べる。@param tunnel トンネル @returns かかるか */ tunnel => tunnelIntersectsRange(tunnel, axis, index * n, (index + 1) * n))) throw new Error('トンネルがあるため削除できません。');
   if (trackOccupiesAxis(doc, axis, index)) throw new Error('線路があるため削除できません。');
   const occupied = [...Object.keys(doc.paint), ...Object.keys(doc.tracks), ...Object.keys(doc.stairs)] as CellKey[];

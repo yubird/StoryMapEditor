@@ -3,8 +3,9 @@ import { difference, type Delta } from './history.ts';
 import type { Floorplan } from '../floorplan/model.ts';
 
 export type HistoryDirection = 'undo' | 'redo';
+export type TravelReference = { regionId: string; routeId: string; modeId: string };
 export type WorkPosition =
-  | { kind: 'world'; palette?: true }
+  | { kind: 'world'; palette?: true; travelReferences?: TravelReference[] }
   | { kind: 'presets' }
   | { kind: 'region'; regionId: string; palette?: true; floor?: { facilityId: string; level: Floorplan['level'] } };
 export type WorkEdit = { position: WorkPosition; delta: Delta; paletteReferences?: PaletteReferenceChange[]; revision: number; bytes: number };

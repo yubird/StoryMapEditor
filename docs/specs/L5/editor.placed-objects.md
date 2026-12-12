@@ -46,7 +46,7 @@
 
 ### 光源プリセット
 
-作品内で地域・間取りに共有する。拡張パネル「光源プリセット」では標準を含めて20件まで登録できる。標準は編集・削除できず、「標準的な光源」、地面・床、140 cm、20 WのLEDランプ相当。ユーザー作成分は空白だけの名称を許さず、前後の空白を除き、300文字以内で登録する。内部IDは画面に表示しない。
+作品内で地域・間取りに共有する。拡張パネル「光源プリセット」では標準を含めて40件まで登録できる。標準は編集・削除できず、「標準的な光源」、地面・床、140 cm、20 WのLEDランプ相当。ユーザー作成分は空白だけの名称を許さず、前後の空白を除き、300文字以内で登録する。内部IDは画面に表示しない。
 
 地面・床と壁・塀の高さは地面・床から10 cm刻みで指定する。新規入力の初期値は150 cm。下限は10 cm、屋内と壁・塀の上限は180 cm、屋外の地面は1000 cm。天井灯の設置高は登録棟の天井高、未登録の屋内は220cm。移動・コピー時も設置先に追従する。選択中のプリセットの名称・設置面・高さ・明るさを一覧の下に表示し、「編集」でその1件を変更する。追加した光源プリセットは一覧の↑・↓・×で順序変更・削除できる。明るさの目安は同程度の明るさを持つLEDランプの消費電力で示し、2・5・20・60・150・400 Wの6段階から選ぶ。設置済み光源は適用時の名称と設定を保持するため、プリセットの編集・削除後も個別に上書きするまでその値を使う。[保存形式](../L1/io.package-file.md#smepkg-内部ファイル目録)
 
@@ -58,7 +58,7 @@
 | 実装 | `LightEditor` / `drawLightMarker` | 光源の選択・移動・貼り付け、吸着面の切り口・選択色 | [editor.ts](../../../src/features/lights/editor.ts)・[marker.ts](../../../src/features/lights/marker.ts) |
 | 実装 | `candidate` / `placementIssue` / `enclosedByWalls` | 設置位置と壁の囲み、直上階の床から設置面ごとの可否を判定 | [model.ts](../../../src/features/lights/model.ts)・[rooms.ts](../../../src/features/floorplan/rooms.ts) |
 | 実装 | `pickLightPreset` / `openLightPresets` | 適合するプリセットの選択と、拡張パネルの共有設定 | [picker.ts](../../../src/features/lights/picker.ts)・[presets.ts](../../../src/features/lights/presets.ts) |
-| テスト | 光源プリセットが20件でも行の高さを保ち末尾までスクロールできる | 1件時と上限時の行高、最終行の選択、スクロール前後の追加ボタン位置を確認する | [editor.lights.spec.ts](../../../tests/ST/L5/browser/editor.lights.spec.ts) |
+| テスト | 光源プリセットが40件でも行の高さを保ち末尾までスクロールできる | 1件時と上限時の行高、最終行の選択、スクロール前後の追加ボタン位置を確認する | [editor.lights.spec.ts](../../../tests/ST/L5/browser/editor.lights.spec.ts) |
 | テスト | 地域に光源を置き、拡張パネルで作ったプリセットを適用して削除する | 配置・上書き・削除・Undoを検証 | [editor.lights.spec.ts](../../../tests/ST/L5/browser/editor.lights.spec.ts) |
 | テスト | 選択色と壁面・内角の切り口をキャンバス上で確認する | 光源の描画と選択を画素で検証 | [editor.lights.spec.ts](../../../tests/ST/L5/browser/editor.lights.spec.ts) |
 | テスト | 壁表面から見た内角の4方向・外角・壁端・掘削境界 | 取り付け面の選択と形状の境界値を検証 | [model.light-snap.test.ts](../../../tests/UT/L3/model.light-snap.test.ts) |

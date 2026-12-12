@@ -30,6 +30,8 @@ diagram＋id、diagram＋area、viewport 単独のいずれか。size は id 指
 
 地域トンネルは坑口中心と地下の折れ線で範囲との重なりを判定する。[地域の形状判定](../../../../src/features/mcp/tunnel-geometry.ts)
 
+ワールドと地域の `kind: "route"` は折れ線と矩形との交差で判定する。頂点を含まない矩形でも、線分が通過すれば対象に含める。
+
 ## 呼び出しと応答例
 
 テスト作品での `arguments` と、対応する `result.structuredContent`。
@@ -81,5 +83,6 @@ diagram＋id、diagram＋area、viewport 単独のいずれか。size は id 指
 
 ## 関連実装・テスト
 
+- [`intersects`](../../../../src/features/mcp/place-geometry.ts)・[`routeInArea`](../../../../src/features/mcp/routes.ts)
 - [`queryPlaces`](../../../../src/features/mcp/place-geometry.ts)
 - [編集状態からの要求振り分け](../../../../src/app/editor.ts)・[製品版テスト「ローカルMCPで起動中の編集状態を取得し、再起動後に再接続する」](../../../../tests/ST/L6/mcp/mcp.tools.e2e.ts)

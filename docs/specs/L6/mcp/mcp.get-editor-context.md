@@ -20,6 +20,8 @@
 
 地域トンネルの選択は `selection.kind: "tunnel"` と作品内のIDを返す。`part` は入口なら `start`、出口なら `end`、名称・補足からの選択なら `whole`。
 
+ワールド・地域で確定ルートを選択しているときの `selection` は `kind: "route"` と `id` を持つ。選択中の線と探索結果は別に照会する。[ワールドの行程](mcp.get-world-route.md)・[地域の行程](mcp.get-region-route.md)
+
 ## 呼び出しと応答例
 
 テスト作品での `arguments` と、対応する `result.structuredContent`。

@@ -56,7 +56,7 @@ export async function validateWorkFixtures(file: Blob): Promise<PresetCollection
       const saved = object(await store.floorplan(facility.floorplanId, facility.id));
       validateWorkFloorFixtures(saved);
       const raw = unpackFloor(object(saved.floorplan));
-      preparePalette({ palettes: store.palettesFor(facility.floorplanId), facilities: [{ floorplan: raw }] }, 40);
+      preparePalette({ palettes: store.palettesFor(facility.floorplanId), facilities: [{ floorplan: raw }] });
       parseFloorplan(raw);
     }
   }

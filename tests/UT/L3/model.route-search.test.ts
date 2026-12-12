@@ -44,3 +44,98 @@ test('坑口を介して地上と地下を結び、内部で終了・折り返�
   const both=roads('###########','...........');
   assert.equal(findRegionWalk(both,['0,0','10,0'],[tunnel])!.distance,10);
 });
+
+import {adjustSpeeds,isSpeedRatio,routeSpeed,travelMinutes,walking} from '../../../src/features/routing/network.ts';
+test('設定ルートと道路の交差・頂点乗降・途中経由・逆方向',/** 頂点だけで道路とつながることを確認する。@param なし @returns なし */ ()=>{
+  const line={id:'boat',travelModeId:'boat',speedPercent:200,points:[{x:1.5,y:.5},{x:1.5,y:4.5}]};
+  const map=roads('...','###','...','###','...');
+  assert.equal(findRegionWalk(map,['0,1','2,3'],[],[line]),null);
+  assert.equal(findRegionWalk(map,['0,1','1,1','2,3'],[],[line],[false,true,false]),null);
+  line.points.splice(1,0,{x:1.5,y:1.5},{x:1.5,y:3.5});
+  const walk=findRegionWalk(map,['0,1','2,3'],[],[line])!;
+  assert.equal(walk.distance,4);
+  const book={routes:[line],modes:[walking,{id:'boat',name:'渡し船',speeds:[5,6,10]}]};
+  assert.deepEqual(travelMinutes(walk.edges,1000,book),[52,40,30]);
+  const partial=findRegionWalk(new Set(),['1,3.5','1,2.25','1,1.5'],[],[line],[true,true,true])!;
+  assert.equal(partial.distance,2);
+  assert.equal(partial.edges[0].direction,'reverse');
+});
+test('同距離は設定ルートを採用し遠回りなら道路を優先',/** 速度に依存しない選択を確認する。@param なし @returns なし */ ()=>{
+  const line={id:'fast',travelModeId:'walk',speedPercent:400,points:[{x:.5,y:.5},{x:4.5,y:.5}]};
+  const map=roads('#####');
+  assert.ok(findRegionWalk(map,['0,0','4,0'],[],[line])!.edges.some(/** 利用区間を検出する。@param e 区間 @returns 採用 */ e=>e.routeId==='fast'));
+  line.points.splice(1,0,{x:2.5,y:2.5});
+  assert.equal(findRegionWalk(map,['0,0','4,0'],[],[line])!.edges[0].routeId,undefined);
+  assert.equal(findRegionWalk(map,['0,0','2,2','4,0'],[],[line],[false,true,false])!.distance,Math.sqrt(8)*2);
+});
+
+test('移動手段の速度は同値・逆転時だけ連動し、下限でも順序を保つ',/** 速度の連動、幅の拡大、無効入力を確認する。@param なし @returns なし */ ()=>{
+  const speeds=[3,4,5];
+  assert.deepEqual(adjustSpeeds(speeds,0,3.1),[3.1,4,5]);
+  assert.deepEqual(adjustSpeeds(speeds,2,4.9),[3,4,4.9]);
+  assert.deepEqual(adjustSpeeds(speeds,1,3.1),[3,3.1,5]);
+  assert.deepEqual(adjustSpeeds(speeds,1,4.9),[3,4.9,5]);
+  assert.deepEqual(adjustSpeeds(speeds,0,4),[4,5,6]);
+  assert.deepEqual(adjustSpeeds(speeds,2,4),[2,3,4]);
+  assert.deepEqual(adjustSpeeds([3,4,9],0,4),[4,5,9]);
+  assert.deepEqual(adjustSpeeds([1,6,7],2,5),[1,4,5]);
+  assert.deepEqual(adjustSpeeds(speeds,1,6),[3,6,7]);
+  assert.deepEqual(adjustSpeeds(speeds,1,1),[.1,1,5]);
+  assert.deepEqual(adjustSpeeds(speeds,0,2),[2,4,5]);
+  assert.deepEqual(adjustSpeeds(speeds,2,12),[3,4,12]);
+  assert.deepEqual(adjustSpeeds(speeds,2,.1),[.1,.2,.3]);
+  assert.deepEqual(adjustSpeeds([.1,.2,.3],0,3),[3,3.1,3.2]);
+  for(const invalid of [NaN,Infinity,-1,0,2.55])assert.equal(adjustSpeeds(speeds,1,invalid),undefined);
+});
+
+import {formatRouteDistance,formatRouteTime} from '../../../src/features/routing/format.ts';
+test('行程表示は合計時間に応じて四捨五入し、日・週間へ繰り上げる',/** 境界前後と下位単位の省略を確認する。@param なし @returns なし */ ()=>{
+  for(const [minutes,label] of [
+    [1,'約1分'],[59,'約59分'],[60,'約1時間'],[64,'約1時間'],[65,'約1時間10分'],
+    [83,'約1時間20分'],[127,'約2時間10分'],[621,'約10時間20分'],
+    [1434,'約23時間50分'],[1435,'約1日'],[1439,'約1日'],[1440,'約1日'],
+    [1469,'約1日'],[1470,'約1日と1時間'],[1630,'約1日と3時間'],
+    [10049,'約6日と23時間'],[10050,'約1週間'],[10080,'約1週間'],
+    [10799,'約1週間'],[10800,'約1週間と1日'],[14400,'約1週間と3日'],
+    [43200,'約4週間と2日'],[525600,'約52週間と1日']
+  ] as const)assert.equal(formatRouteTime(minutes),label,String(minutes));
+});
+test('行程の距離表示は1,000m以上でkmに切り替える',/** メートルの精度とキロメートルの丸めを確認する。@param なし @returns なし */ ()=>{
+  assert.equal(formatRouteDistance(999.999),'999.999m');
+  assert.equal(formatRouteDistance(1000),'1km');
+  assert.equal(formatRouteDistance(31048.349),'31.05km');
+  assert.equal(formatRouteDistance(5000000),'5,000km');
+});
+
+test('道路中心からずれた制御点への乗降距離を徒歩で加算する',/** 乗降2か所を含む距離と移動手段別の合計を確認する。@param なし @returns なし */ ()=>{
+  const line={id:'fast',travelModeId:'walk',speedPercent:400,
+    points:[{x:1.5,y:2.5},{x:1.75,y:.5},{x:6.25,y:.5},{x:6.5,y:2.5}]};
+  const walk=findRegionWalk(roads('##....##'),['0,0','7,0'],[],[line])!;
+  assert.equal(walk.distance,7);
+  assert.deepEqual(walk.edges.filter(/** 乗降を抽出する。@param edge 区間 @returns 乗降か */ edge=>edge.access)
+    .map(/** 端点を返す。@param edge 区間 @returns 両端の座標 */ edge=>[edge.from,edge.to]),[['1,0','1.25,0'],['5.75,0','6,0']]);
+  assert.deepEqual(travelMinutes(walk.edges,1000,{routes:[line],modes:[walking]}),[73,55,44]);
+});
+
+test('ワールドと地域で遠くて速い行程は経由地で選ぶ',/** 距離優先と経由後の時間を両モードで検証する。@param なし @returns なし */ ()=>{
+  const direct={id:'direct',travelModeId:'walk',speedPercent:100,points:[{x:.5,y:.5},{x:8.5,y:.5}]};
+  const long={id:'express',travelModeId:'walk',speedPercent:400,points:[direct.points[0],{x:4.5,y:3.5},direct.points[1]]};
+  for(const map of [roads(),roads('#########')]){
+    const routes=map.size?[long]:[direct,long],book={routes,modes:[walking]};
+    const auto=findRegionWalk(map,['0,0','8,0'],[],routes,[true,true])!;
+    const detour=findRegionWalk(map,['0,0','4,3','8,0'],[],routes,[true,true,true])!;
+    assert.equal(auto.distance,8);
+    assert.equal(detour.distance,10);
+    assert.deepEqual(travelMinutes(auto.edges,1000,book),[160,120,96]);
+    assert.deepEqual(travelMinutes(detour.edges,1000,book),[50,38,30]);
+  }
+});
+
+test('速度比率の範囲と刻み、移動速度の小数を保つ', /** 表示と探索の共通計算を確認する。@param なし @returns なし */ () => {
+  for (const percent of [10, 100, 130, 400]) assert.ok(isSpeedRatio(percent));
+  for (const percent of [0, 9, 15, 400.1, 410, NaN, '100']) assert.equal(isSpeedRatio(percent), false);
+  assert.equal(routeSpeed(4, 100), 4);
+  assert.equal(routeSpeed(5, 400), 20);
+  assert.equal(routeSpeed(8.7, 130).toFixed(2), '11.31');
+  assert.equal(routeSpeed(.1, 10).toFixed(2), '0.01');
+});

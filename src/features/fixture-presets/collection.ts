@@ -1,3 +1,4 @@
+import { PRESET_LIMIT } from '../../models/presets.ts';
 import { movePresetRow } from '../../utils/list.ts';
 import { presetDisplayName, validateConfiguration, validatePresetName, type FixtureKind, type Preset, type PresetCollection } from './model.ts';
 
@@ -7,6 +8,7 @@ function listFor(collection: PresetCollection, kind: FixtureKind): Preset[] { re
 /** プリセットを追加または更新し、他の一覧も含めて元データと独立した結果を返す。@param collection 現在の一覧 @param kind 戸または窓 @param preset 保存するプリセット @returns 更新後の一覧 */
 export function savePreset(collection: PresetCollection, kind: FixtureKind, preset: Preset): PresetCollection {
   const result = structuredClone(collection), list = listFor(result, kind), index = list.findIndex(/** 対象IDを探す。@param item プリセット @returns 一致するか */ item => item.id === preset.id);
+  if (index < 0 && list.length >= PRESET_LIMIT) throw new Error(`建具プリセットは戸・窓それぞれ標準を含めて${PRESET_LIMIT}件まで登録できます。`);
   if (index === 0) throw new Error('初期プリセットは編集できません。');
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(preset.id)) throw new Error('プリセットIDが不正です。');
   if (index < 0 && [...result.doors, ...result.windows].some(/** 作品内の同一IDを探す。@param item プリセット @returns 一致するか */ item => item.id === preset.id)) throw new Error('プリセットIDが重複しています。');

@@ -1,3 +1,6 @@
+import { fillUserPresets } from '../../../helpers/package-codec.ts';
+import { sampleWorkFiles } from '../../../helpers/world-editor.ts';
+import { createPackageZip } from '../../../../src/features/persistence/package-zip.ts';
 import { pngPath } from '../../../helpers/evidence.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { createDocument } from '../../../../src/features/map/document.ts';
@@ -52,3 +55,35 @@ async function headerWorkflow({ page }: { page: Page }): Promise<void> {
 }
 
 test('左上のファイル編集アイコン・吹き出し・共通ショートカット・パンくず改名', headerWorkflow);
+
+test('戸・窓・光源・移動手段は標準込み各40件で追加だけを止め、削除確定後に再開する', /** 作品の読み込みと各一覧の追加・削除の境界を確認する。@param page ブラウザ画面 @returns 完了 */ async ({ page }) => {
+  const { files } = await sampleWorkFiles();
+  fillUserPresets(files, 39);
+  await page.goto('/');
+  await page.locator('#file').setInputFiles({ name: 'full.smepkg', mimeType: 'application/x-smepkg', buffer: Buffer.from(await (await createPackageZip(files)).arrayBuffer()) });
+  await expect(page.locator('.world-name')).toHaveText('形式参照用の作品');
+  await expect(page.locator('.world-region-validation.checking')).toHaveCount(0);
+  await expect(page.locator('.world-region-validation.error')).toHaveCount(0);
+  const panel = page.locator('#extension-panel'), rows = panel.locator('.fixture-preset-name');
+  const add = panel.getByRole('button', { name: '追加する', exact: true });
+  const apply = panel.getByRole('button', { name: '確定', exact: true });
+  for (const [id, name] of [['fixture-presets','戸'], ['fixture-presets','窓'], ['light-presets','光源'], ['travel-modes','移動手段']]) {
+    if (name === '窓') await panel.getByRole('tab', { name: '窓' }).click();
+    else await page.locator(`[data-panel=${id}]`).click();
+    await expect(rows).toHaveCount(40);
+    await expect(add).toBeDisabled();
+    await panel.getByRole('button', { name: name + '39', exact: true }).click();
+    await expect(panel.getByRole('button', { name: '編集', exact: true })).toBeEnabled();
+    await panel.getByRole('button', { name: name + '39を削除' }).click();
+    await expect(rows).toHaveCount(39);
+    await expect(add).toBeDisabled();
+    await apply.click();
+    await expect(add).toBeEnabled();
+    await add.click();
+    await panel.getByRole('textbox', { name: 'プリセット名' }).fill(name + '追加');
+    if (id === 'fixture-presets') await panel.getByRole('button', { name: '開口部を設ける' }).click();
+    await apply.click();
+    await expect(rows).toHaveCount(40);
+    await expect(add).toBeDisabled();
+  }
+});

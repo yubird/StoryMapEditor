@@ -1,6 +1,7 @@
 import { editDrawingGrid } from '../canvas/drawing-grid.ts';
 import { shiftComments } from '../comments/grid.ts';
 import { pruneUnusedScenarioItems } from '../comments/model.ts';
+import { shiftRoutes, routeInRange } from '../routing/geometry.ts';
 import { removeTunnelsInRange, shiftTunnels, tunnelIntersectsRange } from '../tunnel/grid.ts';
 import { trackOccupiesAxis, trackPath, cleanTrackConnections } from '../track/geometry.ts';
 import type { CellKey, MapDocument, GridPoint } from '../../models/map.ts';
@@ -12,6 +13,7 @@ import { MAP_MIN_SIZE } from './limits.ts';
 export function mapLinesOccupied(doc: MapDocument, axis: 'x' | 'y', start: number, end: number): boolean {
   const n = doc.division;
   const pointAxis = axis === 'x' ? 'X' : 'Y'; if (doc.workComments?.data.comments.some(/** 範囲のコメントを調べる。@param item コメント @returns 範囲内か */ item => item.commentTarget === 'region' && item.regionId === doc.workComments!.regionId && item.position[pointAxis] >= start && item.position[pointAxis] <= end)) return true;
+  for (const line of doc.routes ?? []) if (routeInRange(line, axis, start * n, (end + 1) * n)) return true;
   if (doc.tunnels?.some(/** トンネルが範囲にかかるか調べる。@param tunnel トンネル @returns かかるか */ tunnel => tunnelIntersectsRange(tunnel, axis, start * n, (end + 1) * n))) return true;
   for (let index = start; index <= end; index++) if (trackOccupiesAxis(doc, axis, index)) return true;
   /** 選択範囲内のセルかを調べる。@param value セル @returns 範囲内か。 */
@@ -48,6 +50,8 @@ export function deleteMapLines(doc: MapDocument, axis: 'x' | 'y', start: number,
   /** 点を詰め、必要なら残る領域へ収める。@param value 点 @returns 移動後の点。 */
   function movePoint(value: GridPoint): GridPoint { const p = position(value, n); if (p[axis] >= high) p[axis] -= count * n; else if (p[axis] >= low) p[axis] = Math.min(low, (doc[field] - count) * n - .5); return point(p.x, p.y, n); }
   for (const kind of ['paint', 'stairs', 'tracks'] as const) { const values: Record<string, unknown> = {}; for (const [value, state] of Object.entries(doc[kind])) { const target = moveCell(value as CellKey); if (target) values[target] = state; } Object.assign(next, { [kind]: values }); }
+  if (next.routes) next.routes = next.routes.filter(/** 削除範囲を通らないルートを残す。@param line ルート @returns 残すか */ line => !routeInRange(line, axis, low, high));
+  shiftRoutes(next, axis, high, -count * n);
   next.trackLines = [];
   for (const line of doc.trackLines ?? []) {
     const coordinates = trackPath(doc, line).map(/** 経路の対象軸を取り出す。@param p 経路上の点 @returns 軸の座標 */ p => p[axis]), min = Math.min(...coordinates), max = Math.max(...coordinates);
