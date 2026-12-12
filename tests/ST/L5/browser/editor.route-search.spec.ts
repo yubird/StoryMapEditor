@@ -47,6 +47,24 @@ test('山際の追従と取り消し、地下の部分行程と地上への接�
 });
 
 import {beginWorld,clickWorld,dragWorld,worldCell} from '../../../helpers/world-editor.ts';
+test('ワールドの探索ではルート未設定と経路外を区別する', /** ルートの有無による警告と有効な地点の再選択を確認する。@param fixture 画面 @returns 完了 */ async ({page}) => {
+  await beginWorld(page);
+  const tools = page.locator('.world-tools'), info = page.locator('.world-selection');
+  const search = tools.locator('[data-world-tool=route]');
+  await search.click();
+  await clickWorld(page,5,7);
+  await expect(info).toContainText('設定済みのルートがありません。');
+  await tools.locator('[data-world-tool=set-route]').click();
+  await clickWorld(page,5,5); await clickWorld(page,15,5);
+  await page.locator('.world-pen-actions').getByRole('button',{name:'確定',exact:true}).click();
+  await search.click();
+  await clickWorld(page,5,7);
+  await expect(info).toContainText('選択位置に経路がありません。');
+  await clickWorld(page,5,5); await clickWorld(page,15,5);
+  await expect(info).toContainText('行程 20km');
+  await expect(info).not.toContainText('⚠');
+});
+
 test('ワールドで移動手段とルートを作成し、曲げて経由探索する',/** 作図と再編集、解除を確認する。@param fixture 画面 @returns 完了 */ async({page})=>{
   await beginWorld(page);
   const panel=page.locator('.extension-panel'),toggle=page.locator('[data-panel=travel-modes]');
@@ -135,6 +153,9 @@ test('地域で道の切れ目にルートを設定し、道路から乗り継�
   await page.goto('/');
   await page.locator('#file').setInputFiles({name:'lines.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(doc))});
   await enterRegionFromWorld(page);
+  await page.locator('#map-tools [data-tool=route]').click();
+  await click(page,16,8);
+  await expect(page.locator('#selection-info')).toContainText('選択位置に道路またはトンネルがありません。');
   await page.locator('#map-tools [data-tool=set-route]').click();
   await click(page,8,8);await click(page,24,8);
   await page.locator('#selection-actions').getByRole('button', { name: '確定', exact: true }).click();

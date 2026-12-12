@@ -193,7 +193,7 @@ async function nativeHelpWorkflow(): Promise<void> {
     const about = navigation.getByRole('link', { name: 'StoryMapEditorについて' });
     await about.click();
     await expect(guide.locator('#about')).toBeInViewport();
-    for (const [name, count] of [['モードについて', 3], ['画面の見方', 6], ['ツール別操作', 10], ['拡張パネル', 5]] as const) {
+    for (const [name, count] of [['モードについて', 3], ['画面の見方', 6], ['ツール別操作', 11], ['拡張パネル', 6]] as const) {
       const button = navigation.getByRole('button', { name });
       const menu = guide.locator('#' + await button.getAttribute('popovertarget'));
       const links = menu.getByRole('link', { includeHidden: true });
@@ -220,7 +220,21 @@ async function nativeHelpWorkflow(): Promise<void> {
     await expect(guide.getByRole('table', { name: 'PNG出力' }).getByRole('rowheader')).toHaveText(['全体の概観', '現在の表示範囲', '選択物を中央']);
     await expect(guide.locator('#workspace img')).toHaveCount(6);
     await expect(guide.locator('#modes img')).toHaveCount(4);
-    await expect(guide.locator('#extensions img')).toHaveCount(5);
+    await expect(guide.locator('#extensions img')).toHaveCount(6);
+    await expect(guide.locator('#about')).toContainText('形式11.0');
+    await expect(guide.locator('#editing + p + p')).toContainText('ワールドと地域では、閲覧中もルート探索');
+    await expect(guide.locator('#tools-routes')).toContainText('ルートを編集');
+    await expect(guide.locator('#tools-routes')).toContainText('距離が最短');
+    await expect(guide.locator('#tools-routes')).toContainText('10〜400%');
+    await expect(guide.locator('#extensions')).toContainText('標準を含めて40件');
+    await expect(guide.locator('#extension-lights')).toContainText('標準を含めて40件');
+    await guide.locator('#tools-routes a[href="#extension-travel"]').click();
+    await expect(guide.locator('#extension-travel')).toBeInViewport();
+    await expect(guide.locator('#extension-travel')).toContainText('低速3・標準4・高速5 km/h');
+    await guide.locator('#extension-travel a[href="#route-speed"]').click();
+    await expect(guide.locator('#route-speed')).toBeInViewport();
+    await guide.locator('#modes a[href="#route-search"]').click();
+    await expect(guide.locator('#route-search')).toBeInViewport();
     const paletteTools = await editor.locator('[data-palette-tool]').evaluateAll(
       /** 図面別のパレットから重複しないツール名を取得する。@param buttons パレットのボタン @returns ツールID一覧 */
       buttons => Array.from(new Set(buttons.map(

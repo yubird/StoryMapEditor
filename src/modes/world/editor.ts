@@ -341,7 +341,7 @@ export class WorldEditor {
     const marker = pointRegion ?? flag;
     if(!panning && inside && this.tool==='route'){
       const p=marker?{x:marker.position.X+.5,y:marker.position.Y+.5}:at;
-      this.route.click({paint:{}},key(Math.floor(p.x),Math.floor(p.y)),this.update.bind(this),p,Math.min(.8,7/this.scale));
+      this.route.click(null,key(Math.floor(p.x),Math.floor(p.y)),this.update.bind(this),p,Math.min(.8,7/this.scale));
       return;
     }
     const named = !panning && this.tool === 'select' && !marker ? this.markerNameAt(at) : undefined;
