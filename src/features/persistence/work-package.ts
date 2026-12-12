@@ -484,8 +484,8 @@ export class WorkPackage {
     files.set('manifest.json', encoder.encode(JSON.stringify(manifest))); files.set('world.json', encoder.encode(JSON.stringify(world))); files.set('palettes.json', encoder.encode(JSON.stringify(palettes)));
   }
 
-  /** ワールドの編集を既存作品へ反映する。@param state 編集状態 @param savedTimestamp 保存日時 @param archived Undo用の地域保存元 @returns 検証済み作品パッケージ */
-  async encodeWorld(state: WorldState, savedTimestamp: string, archived: ReadonlyMap<string, WorkPackage> = new Map()): Promise<Blob> {
+  /** ワールドの編集を既存作品へ反映する。@param state 編集状態 @param savedTimestamp 保存日時 @param archived Undo用の地域保存元 @param assignments 地域ごとのルート割り当て差分 @returns 検証済み作品パッケージ */
+  async encodeWorld(state: WorldState, savedTimestamp: string, archived: ReadonlyMap<string, WorkPackage> = new Map(), assignments?: ReadonlyMap<string, ReadonlyMap<string, string>>): Promise<Blob> {
     const expected = new Set(state.regions.map(/** 地域IDを取り出す。@param region 地域ポイント @returns ID */ region => region.id));
     for (const id of expected) if (!this.floorplans.has(id) && !archived.has(id)) throw new Error('地域の保存元がありません。');
     const files = await this.copyFilesForSave(state.lightPresets, state.travelModes), encoder = new TextEncoder(), grids = new Map(this.grids);
@@ -523,7 +523,21 @@ export class WorkPackage {
       }
       entries.push({ regionId: id, floorplans: plans });
       const region = state.regions.find(/** 対象地域を探す。@param entry 地域 @returns 一致するか */ entry => entry.id === id);
-      if (region?.name !== undefined) { const data = object(JSON.parse(decoder.decode(await unpackEntry(files.get(`regions/${id}/region.json`))))); object(data.mapInfo).name = region.name; files.set(`regions/${id}/region.json`, encoder.encode(JSON.stringify(data))); }
+      const routes = assignments?.get(id);
+      if (region?.name !== undefined || routes?.size) {
+        const path = `regions/${id}/region.json`;
+        const data = object(JSON.parse(decoder.decode(await unpackEntry(files.get(path)!))));
+        if (region?.name !== undefined) object(data.mapInfo).name = region.name;
+        if (routes?.size) {
+          const saved = object(data.drawingData).routes;
+          if (!Array.isArray(saved)) throw new Error('ルート一覧が不正です。');
+          for (const raw of saved) {
+            const route = object(raw), mode = routes.get(String(route.id));
+            if (mode !== undefined) route.travelModeId = mode;
+          }
+        }
+        files.set(path, encoder.encode(JSON.stringify(data)));
+      }
     }
     manifest.regions = entries;
     if (pruneUnusedScenarioItems(comments) || commentsChanged) files.set('comments.json', encoder.encode(JSON.stringify(comments)));

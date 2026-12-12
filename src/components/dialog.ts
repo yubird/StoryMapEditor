@@ -7,7 +7,7 @@ import { pressButton, themedButton, themedCloseButton } from './themed-button.ts
 import { PanelActions } from './panel-actions.ts';
 import { themedSwitch } from './themed-switch.ts';
 import WaSwitch from '@awesome.me/webawesome/dist/components/switch/switch.js';
-export interface Field { placeholder?: string; required?: boolean; inlineWithPrevious?: boolean; id: string; label: string; value: string; type?: 'text' | 'textarea' | 'number' | 'select' | 'switch' | 'color' | 'palette' | 'heading'; palette?: import('../features/palette/palette.ts').PaletteColor[]; paletteNameTarget?: string; options?: string[]; disabledOptions?: string[]; suggestions?: string[]; colors?: string[]; min?: number; max?: number; step?: number; rows?: number; showWhen?: { id: string; value: string } }
+export interface Field { labelAction?: HTMLElement; placeholder?: string; required?: boolean; inlineWithPrevious?: boolean; id: string; label: string; value: string; type?: 'text' | 'textarea' | 'number' | 'select' | 'switch' | 'color' | 'palette' | 'heading' | 'hidden'; palette?: import('../features/palette/palette.ts').PaletteColor[]; paletteNameTarget?: string; options?: string[]; disabledOptions?: string[]; suggestions?: string[]; colors?: string[]; min?: number; max?: number; step?: number; rows?: number; showWhen?: { id: string; value: string } }
 
 type LiveNote = (values: Record<string, string>) => string | HTMLElement;
 
@@ -37,6 +37,14 @@ export class InputDialog {
       form.append(header);
     } else form.append(heading);
     for (const field of fields) {
+      if (field.type === 'hidden') {
+        const state = document.createElement('input');
+        state.type = 'hidden';
+        state.name = field.id;
+        state.value = field.value;
+        form.append(state);
+        continue;
+      }
       if (field.type === 'heading') {
         const section = document.createElement('h3');
         section.className = 'section-heading';
@@ -74,6 +82,7 @@ export class InputDialog {
         else input.maxlength = 300;
         label.className = 'dialog-input-field';
         label.append(input);
+        if (field.labelAction && !readOnly) label.append(field.labelAction);
         form.append(label);
         if (input instanceof WaInput && field.suggestions?.length) void attachSuggestions(input, field.suggestions);
         continue;

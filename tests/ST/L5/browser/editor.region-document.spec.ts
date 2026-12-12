@@ -18,21 +18,6 @@ async function gridWorkflow({ page }: { page: Page }): Promise<void> {
   const doc = await saved(page); expect(doc.cols).toBe(129); expect(Object.keys(doc.paint)).toHaveLength(0);
 }
 
-/** 新規縮尺とPNG書き出しを検証する。@param fixture 画面 @returns 検証完了 */
-async function fileWorkflow({ page }: { page: Page }): Promise<void> {
-  await page.goto('/'); await page.locator('.header-actions').getByRole('button', { name: '新規作成', exact: true }).click();
-  await page.getByRole('dialog').getByLabel('作品名').fill('試験ワールド'); await page.getByRole('dialog').getByRole('button', { name: '作成', exact: true }).click();
-  await page.getByRole('button', { name: '地域', exact: true }).click();
-  const box = (await page.getByLabel('ワールド表示キャンバス').boundingBox())!;
-  await page.mouse.click(box.x + 32 + 2.5 * 16, box.y + 32 + 2.5 * 16);
-  await page.getByRole('dialog').getByLabel('地域名').fill('試験地域');
-  await page.getByRole('dialog').locator('input[name=cols]').fill('16'); await page.getByRole('dialog').locator('input[name=rows]').fill('16'); await confirm(page);
-  await page.getByRole('button', { name: '地域を編集', exact: true }).click();
-  await expect(page.locator('#map-info')).toContainText('128 m × 128 m');
-  const waiting = page.waitForEvent('download'); await page.getByRole('button', { name: 'PNG出力' }).click(); await confirm(page); const download = await waiting;
-  const buffer = await readFile((await download.path())!); expect(buffer.subarray(1, 4).toString()).toBe('PNG'); expect(buffer.readUInt32BE(16)).toBe(512);
-}
-
 /** アンカー拡張・施設移動・フォント維持を検証する。@param fixture 画面 @returns 検証完了 */
 async function transformWorkflow({ page }: { page: Page }): Promise<void> {
   await startMap(page); await page.getByRole('button', { name: '施設', exact: true }).click(); await clickCell(page, 8, 8); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
@@ -43,8 +28,6 @@ async function transformWorkflow({ page }: { page: Page }): Promise<void> {
 }
 
 test('塗り・4分割固定・削除・Undo・端追加', gridWorkflow);
-
-test('作成画面とPNG出力', fileWorkflow);
 
 test('アンカー拡張・施設移動・フォント維持', transformWorkflow);
 

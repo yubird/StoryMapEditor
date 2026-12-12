@@ -17,13 +17,15 @@
 | L3 | 編集モデルの更新、境界・配置判定、差分と履歴 | [部屋群の配置判定](specs/L3/model.move-room.md) |
 | L4 | 画面の状態、操作の可否、ダイアログ、閲覧・検証中の制御 | [地域・間取りの入場制限](specs/L4/ui.region-entry.md) |
 | L5 | 選択・ドラッグ・確定・取消を経た編集と保存結果 | [部屋群の操作](specs/L5/editor.move-room.md) |
-| L6 | 外部クライアントとの接続・認証、公開ツールの入出力 | [MCPツール一覧](specs/L6/mcp/README.md) |
+| L6 | PNG画像の出力、外部クライアントとの接続・認証、公開ツールの入出力 | [PNG出力](specs/L6/png/png.export.md)・[MCPツール一覧](specs/L6/mcp/README.md) |
 
 仕様は `docs/specs/L{番号}/` に置き、各ルールの説明を主担当の仕様に集約する。関連レイヤーの仕様からはリンクでたどれるようにする。
 
 UTは `tests/UT/L{番号}/` に置く。単一の操作や判定を独立して検証する。STは `tests/ST/L{番号}/` に置き、複数機能の連携とレイヤー間の受け渡しを検証する。画面を使うSTのディレクトリには実行環境の `browser` または `desktop` を付ける。画面なしのSTはNode.jsで実行する。
 
 複数のレイヤーにまたがる操作は、独立したケースとして実行できる単位で分ける。一連の操作の検証に意味がある場合は、主な検証目的のレイヤーに置く。たとえば検証中の入場制限はL4、部屋を画面で移動して保存結果を確かめる操作はL5に置く。
+
+PNG出力の範囲・寸法のUTは `tests/UT/L6/png/`、画面操作と出力画像のSTは `tests/ST/L6/png/browser/`、製品版の保存先選択のSTは `tests/ST/L6/png/desktop/` に置く。編集操作の一連の結果をPNGでも確認するケースは、編集機能のレイヤーに残す。
 
 MCP経由の接続可否・認証・ツール応答を保証する製品版STは `tests/ST/L6/mcp/*.e2e.ts` に置き、`npm run test:mcp` で実行する。作品を開く、施設を選ぶ、接続設定を切り替えるといった画面操作は、照会対象や接続条件の準備として自動化する。
 
@@ -37,6 +39,7 @@ MCP経由の接続可否・認証・ツール応答を保証する製品版STは
 | `model` | 編集モデルの更新・判定 | `model.move-room.test.ts`、`model.move-room.collision.test.ts` |
 | `ui` | 表示、状態、操作の可否 | `ui.region-entry.spec.ts`、`ui.region-entry.e2e.ts` |
 | `editor` | 編集操作と図面・保存結果 | `editor.move-room.md`、`editor.move-room.spec.ts` |
+| `png` | L6のPNG出力。仕様は `docs/specs/L6/png/` に置く | `png.export.md`、`png.export.test.ts`、`png.export.spec.ts`、`png.export.e2e.ts` |
 | `mcp` | L6のMCP接続とツール。仕様は `docs/specs/L6/mcp/` に置き、ツール名の単語をハイフンで結ぶ | `mcp.get-place.md`、`mcp.tools.e2e.ts` |
 
 仕様は `.md`、UTと画面なしのSTは `.test.ts`、ブラウザのSTは `.spec.ts`、デスクトップのSTは `.e2e.ts` を使う。分類の追加が必要な場合は、この表に適用範囲と例を記載する。

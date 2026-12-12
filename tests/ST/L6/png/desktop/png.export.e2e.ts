@@ -1,11 +1,11 @@
-import { namedRegionFixture } from '../../../helpers/package.ts';
-import { encodeFixture } from '../../../helpers/package-codec.ts';
+import { namedRegionFixture } from '../../../../helpers/package.ts';
+import { encodeFixture } from '../../../../helpers/package-codec.ts';
 import { test, expect, _electron } from '@playwright/test';
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { quitApp } from '../../../helpers/desktop-editor.ts';
-import { enterRegionFromWorld } from '../../../helpers/canvas.ts';
+import { quitApp } from '../../../../helpers/desktop-editor.ts';
+import { enterRegionFromWorld } from '../../../../helpers/canvas.ts';
 
 /** 保存先を取り消してから選び、実行時の二重ダイアログを検出する。@param electron Electron @param path 検証用PNG @returns なし */
 function mockPicker({dialog}:typeof import('electron'),path:string):void {

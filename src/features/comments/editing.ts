@@ -8,6 +8,39 @@ export function scenarioPath(data: CommentData, id: string): (string | number)[]
   while (item) { if (seen.has(item.id)) throw new Error('Scenarioの参照が循環しています。'); seen.add(item.id); path.unshift(item.value); const parent = item.parentId; item = data.scenarioItems.find(/** 親を探す。@param entry 項目 @returns 一致か */ entry => entry.id === parent); }
   return path;
 }
+
+/** コメントが所属する最も深い層を調べる。@param data 作品のコメントと構成項目 @returns 使用中の層数。未使用は0 */
+export function usedScenarioDepth(data?: CommentData): number {
+  if (!data?.comments.length) return 0;
+  const parents = new Map(data.scenarioItems.map(/** 親の参照を索引化する。@param item 構成項目 @returns 項目IDと親ID */ item => [item.id, item.parentId]));
+  let depth = 0;
+  for (const comment of data.comments) {
+    const parent = parents.get(comment.scenarioItemId);
+    if (parent && parents.get(parent)) return 3;
+    depth = Math.max(depth, parent ? 2 : 1);
+  }
+  return depth;
+}
+
+/** 構成の下書きから使用中の層と既存の型を守って確定値を作る。@param current 確定済みの層 @param values パネルの入力値 @param data 確定時のコメント @returns 新しい層の一覧 */
+export function parseScenarioLayers(current: ScenarioLayer[], values: Record<string, string>, data?: CommentData): ScenarioLayer[] {
+  const second = values.enabled1 === 'true', third = values.enabled2 === 'true';
+  if (third && !second) throw new Error('第2層から順に追加してください。');
+  const length = third ? 3 : second ? 2 : 1;
+  if (length < current.length && usedScenarioDepth(data) > length) throw new Error('この層にコメントがあるため削除できません。');
+  if (length === 3 && values.optional1 === 'true' && values.optional2 !== 'true') throw new Error('第2層が任意入力の場合、第3層も任意入力にしてください。');
+  const next: ScenarioLayer[] = [];
+  for (let index = 0; index < length; index++) {
+    const name = values[`name${index}`]?.trim();
+    if (!name) throw new Error('各層の名称を入力してください。');
+    const type = current[index]?.type ?? (values[`type${index}`] === '文字列' ? 'string' : 'integer');
+    const layer: ScenarioLayer = { name, type };
+    if (index > 0) layer.optional = values[`optional${index}`] === 'true';
+    next.push(layer);
+  }
+  return next;
+}
+
 export interface CommentInput { path: (string | number)[]; memo: string; tags: string[] }
 
 /** コメント入力の層と補足を検証する。@param layers 構成 @param entries 層の入力値 @param memo メモ @param tags 補足 @returns 検証済みのコメント入力 */

@@ -112,33 +112,6 @@ async function pointWorkflow({ page }: { page: Page }): Promise<void> {
 }
 test('複線・ポイント上塗りを廃止し、線路線を独立して消去する', pointWorkflow);
 
-/** ブラウザとPNGで線路線・背景の描画を確認する。@param fixture 画面 @returns 完了 */
-async function outputWorkflow({ page }: { page: Page }): Promise<void> {
-  await page.goto('/'); const result = await page.evaluate(renderOutputs);
-  expect(result.line).toBeGreaterThan(0); expect(result.background).toBeGreaterThan(result.line); expect(result.pngLine).toBeGreaterThan(0); expect(result.directionPixels).toBeGreaterThan(0); expect(result.overviewPixels).toBeGreaterThan(0); expect(result.pngPixels).toBeGreaterThan(0);
-}
-/** 実描画とPNGの黄色い線路画素を数える。@param なし @returns 描画結果 */
-async function renderOutputs(): Promise<{ line: number; background: number; pngLine: number; directionPixels: number; overviewPixels: number; pngPixels: number }> {
-  const renderPath = '/src/features/canvas/render.ts', mapPath = '/src/features/map/document.ts', pngPath = '/src/features/export/map-png.ts', framePath = '/src/features/export/frame.ts';
-  const { drawDocument } = await import(renderPath), { createDocument } = await import(mapPath), { renderMapPNG } = await import(pngPath), { exportFrame } = await import(framePath);
-  const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 560; const ctx = canvas.getContext('2d')!;
-  const doc = createDocument(16, 16); doc.trackLines = [{ id: 'line', start: { X: 2, Y: 2, SX: 0, SY: 0 }, end: { X: 6, Y: 2, SX: 0, SY: 0 } }];
-  /** 指定範囲の線路と背景の画素を数える。@param なし @returns 線路・背景の数 */
-  function pixels(): { line: number; background: number } {
-    const data = ctx.getImageData(64, 64, 136, 8).data; let line = 0, background = 0;
-    for (let i = 0; i < data.length; i += 4) { if (data[i] > 200 && data[i + 1] > 140 && data[i + 1] < 210 && data[i + 2] < 120) line++; if (data[i] > 245 && data[i + 1] > 245) background++; }
-    return { line, background };
-  }
-  /** 指定範囲の暗い画素を数える。@param x 横位置 @param y 縦位置 @param size 幅 @returns 画素数 */
-  function dark(x: number, y: number, size: number): number { const data = ctx.getImageData(x, y, size, size).data; let count = 0; for (let i = 0; i < data.length; i += 4) if (data[i] < 190 && data[i + 1] < 190 && data[i + 2] < 190 && data[i + 3]) count++; return count; }
-  doc.paint['24,24'] = 'earth'; doc.directions.push({ id: 'to', name: '西大寺へ', position: { X: 6, Y: 6, SX: 2, SY: 2 }, warning: true });
-  drawDocument(ctx, doc, 32, 0, 0, false); const result = pixels(), directionPixels = dark(200, 200, 16);
-  ctx.clearRect(0, 0, 512, 560); drawDocument(ctx, doc, 1, 20, 20, true); const overviewPixels = dark(22, 22, 12);
-  const bitmap = await createImageBitmap(await renderMapPNG(doc, exportFrame('region', doc, { kind: 'whole' }))); ctx.clearRect(0, 0, 512, 560); ctx.drawImage(bitmap, 0, 0); bitmap.close();
-  return { ...result, pngLine: pixels().line, directionPixels, overviewPixels, pngPixels: dark(200, 200, 16) };
-}
-test('線路の細い黄色線・背景の保持とPNG出力', outputWorkflow);
-
 /** 両モードの段差ツールと間取りでの保存・履歴・消去を確認する。@param fixture 画面 @returns 完了 */
 async function terrainStepsWorkflow({ page }: { page: Page }): Promise<void> {
   const doc = createDocument(16, 16), facility = addFacility(doc, 3, 3);

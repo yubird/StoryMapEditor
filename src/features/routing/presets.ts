@@ -1,3 +1,4 @@
+import type { InputDialog } from '../../components/dialog.ts';
 import { PRESET_LIMIT } from '../../models/presets.ts';
 import { focusRendered } from '../../utils/element.ts';
 import { presetSummary } from '../../components/inspector-details.ts';
@@ -8,24 +9,46 @@ import { labelButton, pressButton, themedButton } from '../../components/themed-
 import { WaInput, WaNumberInput, numberStepperIcons } from '../../components/themed-input.ts';
 import {adjustSpeeds,walking,levels,type TravelMode as Preset} from './network.ts';
 
-/** 移動手段設定の下書きを既存の拡張パネルに表示する。@param initial 作品内の移動手段 @param used 参照中の手段か @param readOnly 閲覧専用か @param save 確定する処理 @param mount パネルの取り付け先 @returns 閉じるまでの処理 */
-export async function openTravelModes(initial: Preset[], used: (id: string) => boolean, readOnly: boolean, save: (next: Preset[]) => void, mount: MountPanel): Promise<void> {
+/** 移動手段設定の下書きを既存の拡張パネルに表示する。@param initial 作品内の移動手段 @param usages 図面別の使用件数。未検証ならnull @param confirmation 使用箇所の確認画面 @param readOnly 閲覧専用か @param save 確定する処理 @param mount パネルの取り付け先 @returns 閉じるまでの処理 */
+export async function openTravelModes(initial: Preset[], usages: (id: string) => string[] | null, confirmation: InputDialog, readOnly: boolean, save: (next: Preset[]) => void, mount: MountPanel): Promise<void> {
   let presets=initial;
   const dialog = document.createElement('dialog'), form = document.createElement('form');
   dialog.className = 'fixture-preset-editor'; dialog.setAttribute('aria-label','移動手段設定'); dialog.append(form);
   let draft = structuredClone(presets), index = 0;
   let item: Preset | null = null;
+  const approved = new Map<string, string>();
+  const status = document.createElement('p');
+  status.className = 'dialog-note';
+  status.setAttribute('role', 'status');
   const actions = new PanelActions(apply, reset);
+
+  /** 参照先の確認を行い、下書き中に使用件数が変わった場合には再確認する。
+   * @param mode 削除するプリセット
+   * @returns 削除できるか
+   */
+  async function approve(mode: Preset): Promise<boolean> {
+    const places = usages(mode.id);
+    if (places === null) {
+      status.textContent = 'すべての地域の検証が完了するまで、移動手段は削除できません。';
+      return false;
+    }
+    const summary = places.join('\n');
+    if (summary && approved.get(mode.id) !== summary) {
+      const message = `「${mode.name}」を削除すると、次のルートの移動手段が「徒歩」に変わります。速度比率は維持されます。\n\n${summary}`;
+      if (!await confirmation.open('使用中の移動手段を削除', [], message, undefined, '削除')) return false;
+    }
+    approved.set(mode.id, summary);
+    return true;
+  }
   /** 個別編集に未確定の変更があるか確認する。@param なし @returns 差分があるか */
   function itemDirty() { return !!item && JSON.stringify(item) !== JSON.stringify(draft[index]); }
   /** 一覧と個別編集の変更を確認する。@param なし @returns 差分があるか */
   function dirty() { return itemDirty() || JSON.stringify(draft) !== JSON.stringify(presets); }
   /** 現在のモードの確定・取消を更新する。@param なし @returns なし */
   function refresh() { actions.update(item ? itemDirty() : dirty(), false, !!item); }
-  /** 個別編集または一覧の変更を保存する。@param なし @returns なし */
-  function apply() {
+  /** 個別編集または一覧の変更を保存する。@param なし @returns 完了 */
+  async function apply() {
     if (!form.reportValidity()) return;
-    for(const mode of presets)if(used(mode.id)&&!draft.some(/** 一覧からの削除を照合する。@param m 候補 @returns 同じ手段か */ m=>m.id===mode.id))return;
     if (item) {
       const value = {...item, name: item.name.trim()};
       const next = upsertById(presets, value);
@@ -35,6 +58,10 @@ export async function openTravelModes(initial: Preset[], used: (id: string) => b
       index = draft.indexOf(value);
       item = null;
     } else {
+      for (const mode of presets) {
+        if (approved.has(mode.id) && !await approve(mode)) return;
+      }
+      approved.clear();
       const next = structuredClone(draft);
       presets=next;
       save(next);
@@ -44,7 +71,7 @@ export async function openTravelModes(initial: Preset[], used: (id: string) => b
   /** 表示中のモードの変更だけを取り消す。@param なし @returns なし */
   function reset() {
     if (item) item = null;
-    else { draft = structuredClone(presets); index = 0; }
+    else { approved.clear(); draft = structuredClone(presets); index = 0; }
     render();
   }
   /** 現在行を選択する。@param i 行番号 @returns なし */
@@ -60,8 +87,9 @@ export async function openTravelModes(initial: Preset[], used: (id: string) => b
     item = {...structuredClone(walking),id:crypto.randomUUID(),name:'新しい移動手段'};
     render();
   }
-  /** 選択したユーザー定義を削除する。@param i 削除する行 @returns なし */
-  function remove(i: number) {
+  /** 削除を確認し、まず一覧の下書きからのみ外す。@param i 削除する行 @returns 完了 */
+  async function remove(i: number) {
+    if (!i || item || readOnly || !await approve(draft[i])) return;
     draft.splice(i,1);
     index = index === i ? 0 : index - Number(i < index);
     render();
@@ -84,7 +112,7 @@ export async function openTravelModes(initial: Preset[], used: (id: string) => b
       if (i && !readOnly) {
         const up=themedButton('↑',move.bind(null,i,-1)), down=themedButton('↓',move.bind(null,i,1)), del=themedButton('×',remove.bind(null,i));
         labelButton(up,preset.name+'を上へ'); labelButton(down,preset.name+'を下へ'); labelButton(del,preset.name+'を削除');
-        up.disabled=!!item || i===1; down.disabled=!!item || i===draft.length-1; del.disabled=!!item || used(preset.id); row.append(up,down,del);
+        up.disabled=!!item || i===1; down.disabled=!!item || i===draft.length-1; del.disabled=!!item; row.append(up,down,del);
       }
       list.append(row);
     }
@@ -101,7 +129,8 @@ export async function openTravelModes(initial: Preset[], used: (id: string) => b
         detail.append(button);
       }
     }
-    form.replaceChildren(heading,group,detail); if (!readOnly) form.append(actions.element); refresh();
+    status.textContent = '';
+    form.replaceChildren(heading,group,detail,status); if (!readOnly) form.append(actions.element); refresh();
   }
   /** 個別編集用の入力欄を作る。@param current 編集中の移動手段 @returns 入力欄 */
   function fields(current: Preset): HTMLElement[] {

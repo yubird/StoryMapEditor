@@ -145,8 +145,75 @@ test('ワールドで移動手段とルートを作成し、曲げて経由探�
   await expect(info).toContainText('渡し船　200%');
   await toggle.click();
   await expect(panel.locator('.fixture-preset-name')).toHaveText(['徒歩','渡し船']);
-  await expect(panel.getByRole('button',{name:'渡し船を削除'})).toBeDisabled();
+  const remove = panel.getByRole('button',{name:'渡し船を削除'});
+  const approve = dialog.getByRole('button',{name:'削除',exact:true});
+  await remove.click();
+  await expect(dialog).toContainText('ワールド　1本');
+  await expect(dialog).toContainText('「徒歩」');
+  await dialog.getByRole('button',{name:'キャンセル'}).click();
+  await expect(remove).toBeEnabled();
+  await remove.click();
+  await approve.click();
+  await expect(info).toContainText('渡し船　200%');
+  await panel.getByRole('button',{name:'キャンセル'}).click();
+  await remove.click();
+  await approve.click();
+  await panel.getByRole('button',{name:'確定'}).click();
+  await expect(info).toContainText('徒歩　200%');
+  await expect(panel.locator('.fixture-preset-name')).toHaveText(['徒歩']);
+  await toggle.click();
+  await page.locator('.world-header [data-world-command=undo]').click();
+  await clickWorld(page,10,10);
+  await expect(info).toContainText('渡し船　200%');
+  await page.locator('.world-header [data-world-command=redo]').click();
+  await clickWorld(page,10,10);
+  await expect(info).toContainText('徒歩　200%');
 });
+test('移動手段の削除はワールドと未表示地域の使用本数を分けて該当ルートだけを置換する', /** 同時に使う別の手段と元から徒歩の区間も保存往復する。@param fixture 画面 @returns 完了 */ async ({page}) => {
+  const ship = {id:crypto.randomUUID(),name:'渡し船',speeds:[6,8,10]};
+  const cart = {id:crypto.randomUUID(),name:'馬車',speeds:[5,10,15]};
+  /** 他の路線と重ならない水平なルートを作る。@param y 行 @param travelModeId 手段 @param speedPercent 速度比率 @returns 確定ルート */
+  function line(y:number, travelModeId:string, speedPercent:number) {
+    return {id:crypto.randomUUID(),points:[{x:4.5,y},{x:8.5,y}],travelModeId,speedPercent};
+  }
+  const worldRoutes = [line(3.5,ship.id,150),line(6.5,cart.id,70)];
+  const doc = createDocument(16,16);
+  doc.name = '港町';
+  doc.routes = [line(4.5,ship.id,120),line(7.5,'walk',100),line(10.5,ship.id,90)];
+  const buffer = await encodeFixture(JSON.stringify(doc),{worldRoutes,modes:[ship,cart]});
+  await page.goto('/');
+  await page.locator('#file').setInputFiles({name:'port.smepkg',mimeType:'application/x-smepkg',buffer});
+  const toggle = page.locator('[data-panel=travel-modes]'), panel = page.locator('#extension-panel');
+  await toggle.click();
+  await expect(page.locator('.world-region-validation.checking')).toHaveCount(0);
+  await panel.getByRole('button',{name:'渡し船を削除'}).click();
+  const dialog = page.locator('dialog:modal');
+  await expect(dialog).toContainText('ワールド　1本');
+  await expect(dialog).toContainText('地域「港町」　2本');
+  await dialog.screenshot({path:pngPath('travel-mode-delete.png')});
+  await dialog.getByRole('button',{name:'削除',exact:true}).click();
+  await panel.getByRole('button',{name:'確定'}).click();
+  await toggle.click();
+  /** 保存した作品を取り出して両図面の割り当てを検証する。@param removed 渡し船を削除済みか @returns 完了 */
+  async function verify(removed:boolean):Promise<void> {
+    const download = page.waitForEvent('download');
+    await page.locator('.world-header [data-world-command=save]').click();
+    const saved = await WorkPackage.open(new Blob([new Uint8Array(await readFile(await (await download).path()))]));
+    const expected = structuredClone({worldRoutes,regionRoutes:doc.routes!});
+    if (removed) for (const route of [...expected.worldRoutes,...expected.regionRoutes]) {
+      if (route.travelModeId === ship.id) route.travelModeId = 'walk';
+    }
+    expect(saved.travelModes.slice(1)).toEqual(removed ? [cart] : [ship,cart]);
+    expect(saved.drawingBase().drawing.routes).toEqual(expected.worldRoutes);
+    expect((await saved.loadRegion(saved.regions[0].id)).document.routes).toEqual(expected.regionRoutes);
+  }
+  await verify(true);
+  await page.locator('.world-header [data-world-command=undo]').click();
+  await verify(false);
+  await page.locator('.world-header [data-world-command=redo]').click();
+  await verify(true);
+});
+
 test('地域で道の切れ目にルートを設定し、道路から乗り継ぐ',/** 混在行程の距離と設定を確認する。@param fixture 画面 @returns 完了 */ async({page})=>{
   const doc=createDocument(16,16);
   for(let x=2;x<=30;x++)if(x<=8||x>=24)doc.paint[`${x},8`]='road';

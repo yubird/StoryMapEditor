@@ -89,6 +89,10 @@ dialog label { display: flex; flex-direction: column; gap: 6px; margin-bottom: 1
 dialog :is(.dialog-switch-field, .dialog-input-field) { margin-bottom: 14px; }
 dialog .dialog-input-field > :is(wa-input, wa-number-input, wa-textarea) { width: 100%; }
 dialog .dialog-input-field:has(.input-suggestions) { position: relative; }
+dialog .dialog-field-row:has(.scenario-remove) { position: relative; }
+dialog wa-button.scenario-remove { position: absolute; top: -3px; right: 0; width: 32px; }
+dialog wa-button.scenario-remove::part(base) { width: 100%; min-height: 24px; height: 24px; padding: 0; }
+dialog wa-button.scenario-remove[aria-disabled=true] { opacity: var(--wa-disabled-opacity, .45); }
 .input-suggestions { position: absolute; top: 100%; inset-inline: 0; z-index: 2; max-height: 12rem; overflow-y: auto; background: var(--wa-color-surface-default); border: 1px solid var(--editor-field-border); border-radius: 4px; }
 .input-suggestions [role=option] { padding: 4px 8px; cursor: pointer; }
 .input-suggestions [role=option]:is(:hover, [aria-selected=true]) { background: var(--wa-color-surface-lowered); }

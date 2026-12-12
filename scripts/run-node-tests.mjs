@@ -7,9 +7,9 @@ function run(args) {
   const [suite, ...options] = args;
   if (suite !== 'UT' && suite !== 'ST') throw new Error('テスト種別に UT または ST を指定してください。');
   const { values: { layer } } = parseArgs({ args: options, options: { layer: { type: 'string' } } });
-  if (layer !== undefined && !/^L[1-5]$/.test(layer)) throw new Error(`レイヤー「${layer}」は無効です。L1〜L5を指定してください。`);
+  if (layer !== undefined && !/^L[1-6]$/.test(layer)) throw new Error(`レイヤー「${layer}」は無効です。L1〜L6を指定してください。`);
 
-  const location = `tests/${suite}/${layer ?? 'L[1-5]'}`;
+  const location = `tests/${suite}/${layer ?? 'L[1-6]'}`;
   const files = globSync(`${location}/**/*.test.ts`, { exclude: ['**/fixtures/**'] }).sort();
   if (!files.length) throw new Error(`${suite}${layer ? ` の ${layer}` : ''} に実行できるNode.jsテストがありません。`);
 

@@ -32,7 +32,8 @@ release/StoryMapEditor-darwin-arm64/StoryMapEditor.app
 ワールド・地域・間取りを編集し、一つの作品ファイルとして保存できる。
 
 - [ワールドと地域の操作](docs/specs/L5/editor.world.md)
-- [地域・間取りの基本操作とPNG出力](docs/specs/L5/editor.floorplan-editing.md)
+- [地域・間取りの基本操作](docs/specs/L5/editor.floorplan-editing.md)
+- [PNG出力](docs/specs/L6/png/png.export.md)・[MCP接続](docs/specs/L6/mcp/README.md)
 - [閲覧専用モード](docs/specs/L4/ui.read-only.md)
 - [作品の保存形式](docs/specs/L1/io.package-file.md)
 - [アプリバージョンとGit運用](docs/specs/application-version.md)
@@ -54,6 +55,8 @@ npm run test:mcp
 `npm test` は全レイヤーのUT、`npm run test:system` は画面なしのSTを実行する。たとえば `npm run test:system -- --layer L2` で作業領域のSTを実行できる。画面テストの探索結果は、各コマンドへ `-- --list` を追加して確認できる。
 
 ブラウザテストは Playwright が管理する Chromium をヘッドレスで実行する。初回と Playwright の更新時に `npx playwright install chromium` を実行する。`npm run dev` は開発・UI検証用。デスクトップの画面テストは、本体を出力してから実行する。
+
+PNG出力のテストは `npm test -- --layer L6`（範囲・画素寸法）、`npm run test:ui -- L6/png`（画面と画像）、`npm run test:desktop -- L6/png`（配布版の保存先選択）で実行できる。
 
 `npm run test:mcp` は `release/` の製品版アプリを起動し、ローカルMCPの接続・認証・ツール応答を検証する。アプリ本体の変更後は先に `npm run package` を実行する。テストが専用の設定ディレクトリ、空きポート、トークン、試験用作品を用意するため、普段のMCP設定がオフでも実行できる。CodexやChatGPTへの接続設定は不要。[公開ツール一覧と個別の応答例](docs/specs/L6/mcp/README.md)
 
