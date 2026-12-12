@@ -5,7 +5,7 @@ import { labelButton, upgradeButton, type EditorButton } from './themed-button.t
 const assets = import.meta.glob<string>('../assets/tabler/*.svg', { query: '?raw', import: 'default', eager: true });
 const badges: Record<string, string> = { dig: '掘', fill: '埋', road: '主', street: '副', 'track-double': '2', 'track-point': '×' };
 const icons: Record<string, string> = {
-  region: 'map', landmark: 'flag-2', tunnel: 'building-tunnel', comment: 'message-circle', 'comment-tool': 'message-circle', measure: 'ruler-2', route: 'route', select: 'pointer', erase: 'eraser', room: 'home-check', cut: 'scissors', 'plan-connect': 'topology-ring-3', 'track-connect': 'ai-gateway',
+  region: 'map', landmark: 'flag-2', tunnel: 'building-tunnel', comment: 'message-circle', 'comment-tool': 'message-circle', measure: 'ruler-2', route: 'route', 'set-route': 'arrow-fork', select: 'pointer', erase: 'eraser', room: 'home-check', cut: 'scissors', 'plan-connect': 'topology-ring-3', 'track-connect': 'ai-gateway',
   road: 'road', street: 'road', water: 'droplet', forest: 'trees', mountain: 'mountain', earth: 'grain', gravel: 'grain', furniture: 'sofa', landscape: 'plant', stone: 'border-outer',
   direction: 'arrow-move-up', 'track-point': 'track', track: 'track', 'track-double': 'track', stairs: 'baseline-density-small', facility: 'building', station: 'train',
   dig: 'shovel', fill: 'shovel', ladder: 'ladder', 'level-stairs': 'stairs', site: 'box-margin', 'floor-wood': 'background', 'floor-tatami': 'layout-grid', 'floor-earth': 'grain', 'floor-stone': 'grid-4x4',

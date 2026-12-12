@@ -366,6 +366,33 @@ test('計測のEscapeはドラッグを取り消し、未計測から選択に�
   await expect(page.locator('.world-brush-controls')).toBeHidden();
 });
 
+test('選択ツールでルートに重なる地域名と目印名を選べる', /** 名称の表示位置とルートの選択優先順を確認する。@param page ブラウザ画面 @returns 完了 */ async ({ page }) => {
+  await beginWorld(page);
+  const tools = page.locator('.world-tools'), dialog = page.getByRole('dialog'), info = page.locator('.world-selection');
+  const confirm = dialog.getByRole('button', { name: '確定', exact: true });
+  await tools.locator('[data-world-tool=region]').click(); await clickWorld(page, 4, 8);
+  await dialog.getByLabel('地域名').fill('城下町の港'); await confirm.click();
+  await tools.locator('[data-world-tool=landmark]').click(); await clickWorld(page, 18, 8);
+  await dialog.getByLabel('名称', { exact: true }).fill('対岸の灯台');
+  await selectChoice(dialog.getByLabel('表示位置'), '左'); await confirm.click();
+  await tools.locator('[data-world-tool=set-route]').click();
+  await clickWorld(page, 4, 8); await clickWorld(page, 18, 8);
+  await tools.locator('[data-world-tool=select]').click();
+  await clickWorld(page, 11, 8); await expect(info).toContainText('100%');
+  await clickWorld(page, 6, 8); await expect(info).toContainText('地域：城下町の港');
+  await clickWorld(page, 11, 8); await expect(info).toContainText('100%');
+  await clickWorld(page, 16, 8); await expect(info).toContainText('目印：対岸の灯台');
+  await page.locator('.world-info [data-world-command=settings]').click();
+  await selectChoice(dialog.getByLabel('表示位置'), '下');
+  await selectChoice(dialog.getByLabel('文字方向'), '縦書き');
+  await dialog.getByLabel('オフセット量').fill('6'); await confirm.click();
+  await clickWorld(page, 16, 8); await expect(info).toContainText('100%');
+  await clickWorld(page, 18, 10); await expect(info).toContainText('目印：対岸の灯台');
+  await page.locator('.world-info [data-world-command=settings]').click();
+  await dialog.getByRole('switch', { name: '名称を常に表示' }).press('Space'); await confirm.click();
+  await clickWorld(page, 18, 10); await expect(info).toHaveText('選択されていません');
+});
+
 test('目印の配置・名称補足・ワールド色・移動・拡張・削除Undo', /** 地域を作らずに目印を操作する。@param page 画面 @returns 完了 */ async ({ page }) => {
   await page.addInitScript(/** 描画した文字を記録する。@param なし @returns なし */ () => {
     const draw = CanvasRenderingContext2D.prototype.fillText, rendered: string[] = []; (window as unknown as { landmarkText: string[] }).landmarkText = rendered;

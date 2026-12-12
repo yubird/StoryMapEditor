@@ -2,7 +2,7 @@
 
 ## 進行中の計画
 
-- [Phase.34 ワールド・地域のルート設定と探索](phase-34.md)（計画中、[Issue #3](https://github.com/yubird/StoryMapEditor/issues/3)）。地域や目印を結ぶ経路や道路が途切れる区間を探索し、ルートごとの移動手段と速度比率で所要時間を求める。関連仕様は[ワールドと地域](../specs/L5/editor.world.md)・[徒歩ルート探索](../specs/L5/editor.route-search.md)・[拡張パネル](../specs/L4/ui.application-menu.md#拡張パネル)。
+- [Phase.34 ワールド・地域のルート設定と探索](phase-34.md)（実装中・操作感確認済み、[Issue #3](https://github.com/yubird/StoryMapEditor/issues/3)）。地域や目印を結ぶ経路や道路が途切れる区間を探索し、ルートごとの移動手段と速度比率で所要時間を求める。関連仕様は[ワールドと地域](../specs/L5/editor.world.md)・[徒歩ルート探索](../specs/L5/editor.route-search.md)・[拡張パネル](../specs/L4/ui.application-menu.md#拡張パネル)。
 
 ## 完了した計画への案内
 

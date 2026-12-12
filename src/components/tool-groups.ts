@@ -38,7 +38,7 @@ const readRegionTools = [...readTools, 'route'];
 const states: Record<ToolPaletteState, { mode: ToolPaletteMode; only?: readonly string[]; disabled?: boolean }> = {
   unopened: { mode: 'region', disabled: true },
   'world-edit': { mode: 'world' },
-  'world-read': { mode: 'world', only: readTools },
+  'world-read': { mode: 'world', only: readRegionTools },
   'region-edit': { mode: 'region' },
   'region-read': { mode: 'region', only: readRegionTools },
   'floorplan-edit': { mode: 'floorplan' },
@@ -55,7 +55,6 @@ const groups: readonly [string, readonly PaletteTool[]][] = [
     { id: 'select', label: '選択', modes: all },
     { id: 'erase', label: '消しゴム', modes: all },
     { id: 'measure', label: '計測', modes: all, action: 'measure' },
-    { id: 'route', label: 'ルート探索', modes: region },
     { id: 'cut', label: 'カット', modes: plan },
   ]],
   ['地形', [terrain('water', all), terrain('forest', all), terrain('mountain', ['world', 'region']), terrain('earth', all), terrain('gravel', all), terrain('stone', local)]],
@@ -65,6 +64,8 @@ const groups: readonly [string, readonly PaletteTool[]][] = [
     { id: 'stairs', label: '段差', modes: local, floor: 'ground' },
     { id: 'station', label: '駅を置く', modes: local, color: STATION_COLOR, draggable: true, floor: 'ground' },
     { id: 'tunnel', label: 'トンネルを設置', modes: ['region'] },
+    { id: 'set-route', label: 'ルート設定', modes: ['world','region'] },
+    { id: 'route', label: 'ルート探索', modes: ['world','region'] },
     { id: 'track-connect', label: '線路を再接続', modes: local, action: 'track-connect', floor: 'ground' },
   ]],
   ['建築', [

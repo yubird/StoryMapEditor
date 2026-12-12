@@ -33,6 +33,7 @@ export interface RegionRenderState {
   selected: Facility | NameRange | undefined;
   selectedDirection: DirectionMarker | undefined;
   paletteTargets: (Facility | NameRange)[];
+  lines:import('../../features/routing/line-editor.ts').LineEditor;
   route: RegionRoute;
   tunnelHiddenId: string | undefined;
   selectedTunnelId?: string;
@@ -56,6 +57,7 @@ export function renderRegion(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasEl
   renderSiteWarnings(warnings, s.doc, s.scale, ox, oy, s.width, s.height);
   drawDocument(ctx, s.doc, s.scale, ox, oy, true, s.tunnelHiddenId, s.hiddenShapeId, s.selectedTunnelId);
   renderPlanValidation(ctx, warnings, s.doc, s.planValidation, s.scale, ox, oy, s.width, s.height);
+  s.lines.draw(ctx,step,ox,oy,s.tool==='route'||s.tool==='set-route');
   if (s.tool === 'route') drawRoute(ctx, s.route.walk?.roads ?? [], s.route.stops, step, ox, oy, s.route.walk?.edges ?? [], s.doc.tunnels ?? []);
   if (s.selection?.kind === 'terrain') {
     ctx.fillStyle = '#538f6638';

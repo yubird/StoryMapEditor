@@ -120,7 +120,9 @@ test('パッケージ版でワールドを作成して表示する', /** 出力�
     await page.getByRole('menuitemradio', { name: '直線', exact: true }).click(); await expect(page.locator('#tool-tooltip')).toBeHidden();
     await canvas.click({ position: { x: 96, y: 256 } }); await canvas.click({ position: { x: 160, y: 256 } });
     await page.getByRole('button', { name: '選択', exact: true }).click(); await canvas.click({ position: { x: 128, y: 256 } }); await expect(page.locator('.world-selection')).toHaveText('森林・林');
-    for (const name of ['街道', 'その他の道', '線路を描く', 'トンネルを設置', '線路を再接続', 'ルート探索']) await expect(page.locator('.world-tools').getByRole('button', { name, exact: true })).toHaveCount(0);
+    await expect(page.locator('.world-tools [data-world-tool=set-route]')).toHaveAttribute('data-icon','arrow-fork');
+    await expect(page.locator('.world-tools [data-world-tool=route]')).toBeEnabled();
+    for (const name of ['街道', 'その他の道', '線路を描く', 'トンネルを設置', '線路を再接続']) await expect(page.locator('.world-tools').getByRole('button', { name, exact: true })).toHaveCount(0);
     await page.getByRole('button', { name: '目印', exact: true }).click(); await canvas.click({ position: { x: 256, y: 288 } });
     await page.getByRole('dialog').getByLabel('名称', { exact: true }).fill('関所'); await page.getByRole('dialog').getByLabel('補足', { exact: true }).fill('北の目印'); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
     await expect(page.locator('.world-selection')).toContainText('目印：関所');
@@ -133,6 +135,16 @@ test('パッケージ版でワールドを作成して表示する', /** 出力�
     await page.locator('.extension-panel-rail').getByRole('button', { name: 'カラーパレット', exact: true }).click();
     await expect(palette).toBeHidden();
     await page.screenshot({ path: pngPath('world-step3-desktop.png') });
+    await page.locator('.world-tools [data-world-tool=set-route]').click();
+    await canvas.click({position:{x:120,y:120}});await canvas.click({position:{x:360,y:184}});
+    await page.locator('.world-tools [data-world-tool=route]').click();
+    await canvas.click({position:{x:120,y:120}});await canvas.click({position:{x:360,y:184}});
+    const result=page.locator('.world-selection');
+    await expect(result).toContainText('行程 31.05km');
+    await expect(result).toContainText('低速：約10時間20分');
+    await expect(result).toContainText('標準：約7時間50分');
+    await expect(result).toContainText('高速：約6時間10分');
+    await page.screenshot({path:pngPath('world-route-desktop.png')});
   } finally { await application.evaluate(quitApp); await application.close(); }
 });
 

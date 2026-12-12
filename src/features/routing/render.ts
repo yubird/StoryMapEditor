@@ -26,6 +26,12 @@ export function drawRoute(ctx: CanvasRenderingContext2D, path: CellKey[], stops:
     ctx.quadraticCurveTo(portal.control.x,portal.control.y,portal.end.x,portal.end.y);
     ctx.lineWidth=portal.lineWidth;ctx.stroke();
   }
+  ctx.strokeStyle='#128de7';ctx.lineWidth=4/step;ctx.beginPath();
+  for(const edge of edges) if(edge.routeId || edge.access){
+    const a=cell(edge.from),b=cell(edge.to);
+    ctx.moveTo(a.x+.5,a.y+.5);ctx.lineTo(b.x+.5,b.y+.5);
+  }
+  ctx.stroke();
   ctx.restore();
   for (let i = 0; i < stops.length; i++) { const p = cell(stops[i]), x = ox + (p.x + .5) * step, y = oy + (p.y + .5) * step; ctx.fillStyle = i === 0 ? '#216b41' : i === stops.length - 1 ? '#b74829' : '#225ea4'; ctx.beginPath(); ctx.arc(x,y,CANVAS_METRICS.route.radiusPx,0,Math.PI*2); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = CANVAS_METRICS.route.strokePx; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.font = `bold ${CANVAS_METRICS.route.fontPx}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(i === 0 ? '発' : i === stops.length - 1 ? '着' : String(i),x,y); }
   ctx.restore();

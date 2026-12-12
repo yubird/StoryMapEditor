@@ -32,6 +32,7 @@ interface WorldViewport {
   regionValidation: ReadonlyMap<string, WorldRegionStatus>;
   brush: BrushLineTool;
   drawPlacement(x: number, y: number): void;
+  drawLines(x:number,y:number):void;
   drawMeasurement(x: number, y: number): void;
 }
 
@@ -47,6 +48,7 @@ export function renderWorldViewport(view: WorldViewport): void {
   const label = doc.labels.find(/** 選択した範囲を描く。@param item 名称範囲 @returns 対象か */ item => item.id === view.selectedLabel); if (label) { outline(ctx, label.cells, view.scale, x, y, '#26734c'); drawNameAnchor(ctx, label.cells, view.scale, x, y, view.readOnly); }
   if (view.nameCells.size) outline(ctx, [...view.nameCells], view.scale, x, y, '#26734c');
   if (view.gesture && view.tool === 'name') { const a = view.gesture.start, b = view.gesture.last; ctx.strokeStyle = '#26734c'; ctx.lineWidth = 2; ctx.strokeRect(x + Math.min(a.x, b.x) * view.scale, y + Math.min(a.y, b.y) * view.scale, (Math.abs(a.x - b.x) + 1) * view.scale, (Math.abs(a.y - b.y) + 1) * view.scale); }
+  view.drawLines(x,y);
   drawLandmarks(ctx, view.state.landmarks, view.state.palette, view.scale, x, y, view.selectedLandmark);
   view.drawMeasurement(x, y);
   view.drawPlacement(x, y);

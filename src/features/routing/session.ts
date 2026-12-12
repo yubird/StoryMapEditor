@@ -1,3 +1,5 @@
+import { formatRouteDistance, formatRouteTime } from './format.ts';
+import {nearLine,routeKey,levels,travelMinutes,type RouteBook} from './network.ts';
 import { cell } from '../../utils/grid.ts';
 import { regionWalkStop, type RegionWalk } from '../map/route-path.ts';
 import { routeMeters, walkingEstimates } from './walking.ts';
@@ -6,6 +8,8 @@ import type { Cell, CellKey, MapDrawing } from '../../models/map.ts';
 export abstract class RouteSession {
   /** モード専用の探索Workerを作る。@param なし @returns Worker */
   protected abstract createWorker(): Worker;
+  book?:RouteBook;
+  private onLine:boolean[]=[];
   walk: RegionWalk | null = null;
   stops: CellKey[] = [];
   busy = false;
@@ -14,7 +18,7 @@ export abstract class RouteSession {
   private worker: Worker | null = null;
   private retryIndex: number | null = null;
   /** 探索を終了し、処理中の計算も取り消す。@param なし @returns なし */
-  clear(): void { this.worker?.terminate(); this.worker = null; this.stops = []; this.walk = null; this.busy = false; this.warning = ''; this.retryIndex = null; this.addingWaypoint = false; }
+  clear(): void { this.worker?.terminate(); this.worker = null; this.stops = []; this.onLine=[]; this.walk = null; this.busy = false; this.warning = ''; this.retryIndex = null; this.addingWaypoint = false; }
   /** 次の道路クリックで経由地を一つ追加する状態にする。@param なし @returns なし */
   beginWaypoint(): void { if (!this.busy && this.walk && this.stops.length < 12) { this.addingWaypoint = true; this.warning = ''; } }
   /** 出発・到着または任意の道路上の経由地を追加する。@param doc 道路を持つ編集面 @param at 選択セル @param changed 画面更新 @param pointer 実際のクリック位置 @param tolerance 坑口・内部経路の選択余白 @returns なし */
@@ -23,10 +27,11 @@ export abstract class RouteSession {
     if (this.stops.length >= 2 && this.retryIndex === null && !this.addingWaypoint) return;
     const road = doc.paint[at] === 'road' || doc.paint[at] === 'street';
     const center = cell(at), point = pointer ?? {x:center.x+.5,y:center.y+.5};
-    const stop = regionWalkStop(doc.tunnels ?? [],point,at,road,tolerance);
-    if (stop === undefined) { this.walk = null; this.warning = '選択位置に道路またはトンネルがありません。'; changed(); return; }
+    const hit=nearLine(this.book?.routes??[],point,tolerance);
+    const stop = hit?routeKey(hit.at):regionWalkStop(doc.tunnels ?? [],point,at,road,tolerance);
+    if (stop === undefined) { this.walk = null; this.warning = this.book?.routes.length ? '選択位置に経路がありません。':'選択位置に道路またはトンネルがありません。'; changed(); return; }
     at=stop;
-    if (!this.stops.length) { this.stops = [at]; this.warning = ''; changed(); return; }
+    if (!this.stops.length) { this.stops = [at]; this.onLine=[!!hit]; this.warning = ''; changed(); return; }
     if (this.stops.includes(at)) { this.warning = '別の位置を選んでください。'; changed(); return; }
     let editedIndex: number;
     if (this.stops.length === 1) { this.stops.push(at); editedIndex = 1; }
@@ -35,29 +40,41 @@ export abstract class RouteSession {
       if (this.stops.length >= 12) { this.warning = '経由地は最大10か所です。'; changed(); return; }
       editedIndex = this.stops.length - 1; this.stops.splice(editedIndex, 0, at);
     }
+    if(this.retryIndex===null)this.onLine.splice(editedIndex,0,!!hit);
+    else this.onLine[editedIndex]=!!hit;
     this.retryIndex = null; this.addingWaypoint = false;
     this.warning = ''; this.busy = true; this.walk = null; changed();
     this.worker?.terminate(); this.worker = this.createWorker();
     this.worker.onmessage = completed; this.worker.onerror = failed;
     const roads: CellKey[] = []; for (const [key, value] of Object.entries(doc.paint)) if (value === 'road' || value === 'street') roads.push(key as CellKey);
-    this.worker.postMessage({roads, stops:this.stops, tunnels:doc.tunnels ?? []}); const session = this;
+    this.worker.postMessage({roads,lines:this.book?.routes??[],onLine:this.onLine, stops:this.stops, tunnels:doc.tunnels ?? []}); const session = this;
     /** 結果を一時表示へ反映する。@param event 経路 @returns なし */
     function completed(event: MessageEvent<RegionWalk | null>): void { session.busy = false; session.walk=event.data;
-      session.retryIndex = event.data ? null : editedIndex; session.warning = event.data ? '' : '到達できる道路経路がありません。最後に指定したポイントを選び直してください。'; session.worker?.terminate(); session.worker = null; changed(); }
+      session.retryIndex = event.data ? null : editedIndex; session.warning = event.data ? '' : session.book?.routes.length ? '指定地点を結ぶ経路がありません。' : '到達できる道路経路がありません。'; session.worker?.terminate(); session.worker = null; changed(); }
     /** 探索失敗を通知する。@param なし @returns なし */
     function failed(): void { session.busy = false; session.retryIndex = editedIndex; session.warning = 'ルート探索に失敗しました。'; session.worker?.terminate(); session.worker = null; changed(); }
   }
-  /** 距離と3種類の徒歩時間を表示する。@param doc 道路を持つ編集面 @returns 右ペイン説明 */
+  /** 距離と3段階の所要時間を表示する。@param doc 道路を持つ編集面 @returns 右ペイン説明 */
   description(doc: Pick<MapDrawing, 'cellMeters' | 'division'>): string {
     const lines = ['ルート探索', !this.stops.length ? '出発点を選択中' : this.stops.length === 1 ? '到着点を選択中' : `出発 → 経由地${this.stops.length - 2}か所 → 到着`];
     if (this.busy) lines.push('探索中…');
     if (this.walk) {
       const meters = routeMeters(this.walk.distance,doc);
-      lines.push(`行程 ${meters.toLocaleString('ja-JP')}m`);
-      for (const {name,speedKmh,minutes} of walkingEstimates(meters)) lines.push(`${name}：約${minutes}分（${speedKmh}km/h）`);
+      lines.push(`行程 ${formatRouteDistance(meters)}`);
+      if(this.book && this.walk.edges.some(/** 設定区間を調べる。@param edge 区間 @returns 利用したか */ edge=>edge.routeId)){
+        const used=new Set<string>();
+        for(const edge of this.walk.edges){
+          if(edge.access)continue;
+          const line=this.book.routes.find(/** 区間を照合する。@param r ルート @returns 一致 */ r=>r.id===edge.routeId);
+          const mode=this.book.modes.find(/** 手段を得る。@param m 手段 @returns 一致 */ m=>m.id===line?.mode);
+          used.add((mode?.name??'徒歩')+(line && line.ratio!==100?' '+line.ratio+'%':''));
+        }
+        lines.push([...used].join('・'));
+        for(const [i,t] of travelMinutes(this.walk.edges,routeMeters(1,doc),this.book).entries()) lines.push(levels[i]+'：'+formatRouteTime(t));
+      } else for (const {name,speedKmh,minutes} of walkingEstimates(meters)) lines.push(`${name}：${formatRouteTime(minutes)}（${speedKmh}km/h）`);
       lines.push(this.addingWaypoint ? '経由地を選択中' : '経由地は最大10か所');
     }
     if (this.warning) lines.push(`⚠ ${this.warning}`);
-    lines.push('Escapeまたは解除で終了'); return lines.join('\n');
+    return lines.join('\n');
   }
 }

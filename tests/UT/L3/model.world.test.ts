@@ -2,6 +2,27 @@ import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import { worldCreationError } from '../../../src/features/world/model.ts';
 import { travelTime } from '../../../src/features/world/travel.ts';
+import { hitWorldMarkerName } from '../../../src/features/directions/appearance.ts';
+
+test('地域・目印の縦書き名称の端と間隔を倍率に合わせて判定する', /** 表示範囲の境界と非表示の除外を確認する。@param なし @returns なし */ () => {
+  const ctx = {
+    /** 描画状態を保存する代役。@param なし @returns なし */
+    save() {},
+    /** 描画状態を戻す代役。@param なし @returns なし */
+    restore() {},
+  } as CanvasRenderingContext2D;
+  const marker = { position: point(3, 4, 1), writing: 'vertical', fontSize: 16, labelSide: 'top', labelGap: 6 } as const;
+  for (const [scale, gap] of [[32, 16], [16, 10]] as const) {
+    const bottom = 4.5 - gap / scale;
+    assert.ok(hitWorldMarkerName(ctx, marker, '灯台', scale, { x: 3.75, y: bottom }));
+    assert.ok(hitWorldMarkerName(ctx, marker, '灯台', scale, { x: 3.25, y: bottom - 1 }));
+    assert.ok(!hitWorldMarkerName(ctx, marker, '灯台', scale, { x: 3.76, y: bottom }));
+    assert.ok(!hitWorldMarkerName(ctx, marker, '灯台', scale, { x: 3.5, y: bottom + .01 }));
+    assert.ok(!hitWorldMarkerName(ctx, marker, '灯台', scale, { x: 3.5, y: bottom - 1.01 }));
+    assert.ok(!hitWorldMarkerName(ctx, { ...marker, showLabel: false }, '灯台', scale, { x: 3.5, y: bottom }));
+    assert.ok(!hitWorldMarkerName(ctx, marker, undefined, scale, { x: 3.5, y: bottom }));
+  }
+});
 
 test('ワールドの寸法・縮尺・広域承認を検証する', /** 境界値と不正な入力を検証する。@param なし @returns なし */ () => {
   assert.equal(worldCreationError('作品', 64, 2048, 2, false), '');

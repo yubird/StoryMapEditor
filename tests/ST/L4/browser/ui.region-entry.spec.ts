@@ -45,8 +45,8 @@ for (const readOnly of [false, true]) {
     if (readOnly) {
       await expect(tools).toHaveCSS('position', 'absolute'); const mainBox = (await main.boundingBox())!, mapBox = (await map.boundingBox())!, toolBox = (await tools.boundingBox())!, infoBox = (await info.boundingBox())!;
       expect(mapBox.x).toBe(mainBox.x); expect(infoBox.x).toBe(mapBox.x + mapBox.width); expect(toolBox.x).toBeGreaterThan(mapBox.x); expect(toolBox.x + toolBox.width).toBeLessThan(infoBox.x);
-      const visible = tools.locator('button:visible'); await expect(visible).toHaveCount(2);
-      for (const name of ['選択', '計測']) await expect(tools.getByRole('button', { name, exact: true })).toBeVisible();
+      const visible = tools.locator('button:visible'); await expect(visible).toHaveCount(3);
+      for (const name of ['選択', '計測', 'ルート探索']) await expect(tools.getByRole('button', { name, exact: true })).toBeVisible();
       await tools.getByRole('button', { name: '計測', exact: true }).click(); await expect(tools.getByRole('button', { name: '計測', exact: true })).toHaveAttribute('aria-pressed', 'true');
       await tools.getByRole('button', { name: '選択', exact: true }).click();
     } else {

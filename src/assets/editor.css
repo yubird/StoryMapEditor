@@ -254,13 +254,14 @@ body.read-only .workspace:has(.inspector[hidden]) { grid-template-columns:minmax
 body.read-only .workspace > .map-area, body.read-only .workspace:has(> .inspector[hidden]) > .map-area { grid-column:1; }
 body.read-only .workspace > .inspector { grid-column:2; }
 body.read-only .workspace > .sidebar:not(.inspector) { position:absolute; z-index:6; top:var(--canvas-float-inset); left:var(--canvas-float-inset); width:auto; padding:8px; border:1px solid #59636d; border-radius:8px; box-shadow:0 4px 16px #0006; }
-body.read-only #map-tools .section:first-child, body.read-only #plan-tools .section:first-child { position:static; display:flex; gap:5px; margin:0; padding:0; }
+body.read-only #map-tools:not([hidden]), .world-view.world-read-only .world-tools { display:flex; gap:5px; }
+body.read-only #map-tools .section:not([hidden]), body.read-only #plan-tools .section:first-child { position:static; display:flex; gap:5px; margin:0; padding:0; }
 body.read-only #map-tools h3, body.read-only #plan-tools h3 { display:none; }
 body.read-only .workspace > .sidebar:not(.inspector) .icon-tool { width:36px; }
 body.read-only .header-actions [data-action]:not([data-action=new]):not([data-action=open]):not([data-action=open-readonly]):not([data-action=reload]),body.read-only .toolbar-separator,body.read-only #named-palette-panel { display:none; }
 body.standalone-viewer .header-actions [data-action]:not([data-action=open]):not([data-action=reload]),body.standalone-viewer .empty-map [data-action=new],body.standalone-viewer .empty-map [data-action=open-readonly] { display:none; }
 body.read-only .header::after, .world-view.world-read-only .world-header::after { content:'閲覧専用'; margin-left:8px; color:#d8e7d7; font-weight:600; }
-.world-view.world-read-only .world-tools .section:first-child h3,
+.world-view.world-read-only .world-tools .section:not([hidden]) h3,
 .world-view.world-read-only .world-header .header-actions [data-world-command]:not([data-world-command=new]):not([data-world-command=open]):not([data-world-command=open-readonly]):not([data-world-command=reload]),
 .world-view.world-read-only .world-header [data-world-command=edit-menu],
 .world-view.world-read-only .world-header .toolbar-separator,
@@ -271,7 +272,7 @@ body.read-only .header::after, .world-view.world-read-only .world-header::after 
 .world-view.world-read-only .world-map-area { grid-column:1; }
 .world-view.world-read-only .world-info { grid-column:2; }
 .world-view.world-read-only .world-tools { position:absolute; z-index:6; top:var(--canvas-float-inset); left:var(--canvas-float-inset); width:auto; padding:8px; border:1px solid #59636d; border-radius:8px; box-shadow:0 4px 16px #0006; }
-.world-view.world-read-only .world-tools .section:first-child { position:static; display:flex; gap:5px; margin:0; padding:0; }
+.world-view.world-read-only .world-tools .section:not([hidden]) { position:static; display:flex; gap:5px; margin:0; padding:0; }
 .world-view.world-read-only .world-tools .icon-tool { width:36px; }
 body.standalone-viewer .world-view.world-read-only .world-header [data-world-command=new],
 body.standalone-viewer .world-view.world-read-only .world-header [data-world-command=open-readonly] { display:none; }
@@ -424,13 +425,14 @@ wa-breadcrumb-item::part(separator) { margin-inline: 8px; }
   border-top: 1px solid var(--editor-divider);
 }
 .inspector-edit:not(:has(:is(button, wa-button, select, input, wa-switch, wa-dropdown):not([hidden]))) { display: none; }
-.world-read-only .inspector-edit:not(:has([data-world-command=open-region]:not([hidden]))) { display: none; }
+.world-read-only .inspector-edit:not(:has([data-world-command=open-region]:not([hidden]), .world-pen-actions wa-button)) { display: none; }
 .inspector-edit { --inspector-action-gap: 6px; }
 .inspector-actions { display: grid; gap: var(--inspector-action-gap); }
 .inspector-actions:empty { display: none; }
 .inspector-actions + .inspector-actions:not(:empty) { margin-top: var(--inspector-action-gap); }
 .inspector-actions :is(button, wa-button) { display: block; width: 100%; margin: 0; text-align: start; overflow-wrap: anywhere; }
 .inspector-actions wa-button::part(base) { width: 100%; justify-content: start; white-space: normal; }
+.world-pen-actions:not(:empty) {display:grid; gap:var(--inspector-action-gap);}
 .inspector-actions > :is(.world-pen-actions, .world-name-actions):empty { display: none; }
 .world-name-actions { display: grid; gap: var(--inspector-action-gap); }
 .editor-dropdown { display: block; width: 100%; }
