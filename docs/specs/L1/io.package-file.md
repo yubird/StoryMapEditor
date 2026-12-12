@@ -93,7 +93,7 @@
 
 ## 形式変更の検証
 
-実データ由来の固定テスト用セーブとして、2026-11-07時点の岡山城下を元にした作品（間取り2施設）を `tests/fixtures/okayama.smepkg` に置き、この1件だけGit管理する。現在の固定セーブは12.0で、製品版でWorker検証・全間取りへの入退場・別名保存後の間取りJSON保持・原本不変を検証する。Zstandardで保存した作品の読み込みと検証は、生成したテストデータでも確認する。
+公式サンプル（7地域、間取り5施設）を固定テスト用セーブとして `tests/fixtures/sample.smepkg` に置き、この1件だけGit管理する。現在の固定セーブは12.0で、製品版でWorker検証・全間取りへの入退場・別名保存後のコメント・間取りJSON保持・原本不変を検証する。Zstandardで保存した作品の読み込みと検証は、生成したテストデータでも確認する。
 
 保存形式を更新する際は、この固定セーブも更新対象に含める。合意した変換方法または検証済みの現行形式データへの差し替えにより、現在受理する形式へ更新し、上記の読み込み・保存検証を実行する。形式番号だけを書き換えて対応済みとは扱わない。テスト用の更新を理由に利用者のセーブを変更しない。
 
@@ -129,7 +129,7 @@
 | 実装 | `encodePackageFiles / loadPackageFloorplan` | 間取りの保存元を引き継ぎ、必要な間取りを編集モデルへ復元する | [package-file.ts](../../../src/features/persistence/package-file.ts) |
 | 実装 | `parseTrackLines / validateTrackLines` | 線路端点と接続の保存値を検証する | [persistence.ts](../../../src/features/track/persistence.ts) |
 | テスト | パッケージの保存往復で間取り ID と施設の内容を維持する | 保存往復で施設と間取りの参照を維持する | [io.package-file.test.ts](../../../tests/UT/L1/io.package-file.test.ts) |
-| テスト | 製品版Workerで固定セーブの岡山城下を検証し全間取りへの入退場と別名保存を行う | 固定セーブの地域・間取りと別名保存を確認する | [editor.region-document.e2e.ts](../../../tests/ST/L5/desktop/editor.region-document.e2e.ts) |
+| テスト | 製品版Workerで公式サンプルの全地域を検証し全間取りへの入退場と別名保存を行う | 固定セーブの地域・間取りと別名保存を確認する | [editor.region-document.e2e.ts](../../../tests/ST/L5/desktop/editor.region-document.e2e.ts) |
 | テスト | 破損データと安全でないパスを拒否する | 壊れたZIPや不正なエントリ名の拒否を確認する | [io.package-zip.test.ts](../../../tests/UT/L1/io.package-zip.test.ts) |
 | テスト | JSONとして読めない間取りもマップ保存で元のバイト列を保持する | 未表示の間取りが不正な場合に元のバイト列を保持することを確認する | [io.package-file.test.ts](../../../tests/UT/L1/io.package-file.test.ts) |
 | テスト | 家具名索引の欠落は現行形式の必須条件違反として拒否する | 必須の家具名索引を欠いたデータの拒否を確認する | [io.package-file.test.ts](../../../tests/UT/L1/io.package-file.test.ts) |

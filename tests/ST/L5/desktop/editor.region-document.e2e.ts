@@ -15,7 +15,7 @@ import { packageFixture } from '../../../helpers/package.ts';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { WorkPackage } from '../../../../src/features/persistence/work-package.ts';
-import { OKAYAMA_FIXTURE, approveOpen, approveSave, rejectSaveDialog, invokeMenu, waitForNativeMenu, replayNativeHistory, savedNativeDocument, menuStatus, buildingMenuState, quitApp, installRasterCounter, nativeRasterCount, resetNativeView, workRegionStore, viewerMenu, focusPage } from '../../../helpers/desktop-editor.ts';
+import { PUBLIC_SAMPLE_FIXTURE, approveOpen, approveSave, rejectSaveDialog, invokeMenu, waitForNativeMenu, replayNativeHistory, savedNativeDocument, menuStatus, buildingMenuState, quitApp, installRasterCounter, nativeRasterCount, resetNativeView, workRegionStore, viewerMenu, focusPage } from '../../../helpers/desktop-editor.ts';
 
 test('パッケージ版で地域を作成して作品へ保存する', /** 実アプリの地域作成と保存を確認する。@param なし @returns 完了 */ async () => {
   const env: Record<string, string> = {}; for (const [key, value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
@@ -533,10 +533,10 @@ async function nativeReferencePackage(path: string): Promise<void> {
   test.setTimeout(120000);
   const before = await readFile(path);
   const work = await WorkPackage.open(new Blob([before])), regionId = work.regions[0].id, store = await work.regionStore(regionId), doc = packageMapDocument(store);
-  expect(doc.tunnels).toHaveLength(1);
-  expect(doc.tunnels![0]).toMatchObject({name:'トンネル',portalSize:'中'});
-  expect(doc.tunnels![0].controls).toHaveLength(3);
-  const referenceFacility=doc.facilities.find(/** 検証する間取りの施設を探す。@param facility 施設 @returns 一致するか */ facility=>facility.name==='備前神通意学舎');
+  expect(work.regions).toHaveLength(7);
+  expect(work.commentData.comments).toHaveLength(28);
+  expect(doc.name).toBe('岡山城下');
+  const referenceFacility=doc.facilities.find(/** 大規模な登録棟を含む施設を探す。@param facility 施設 @returns 対象か */ facility=>facility.name==='備前藩営勧業所');
   expect(referenceFacility).toBeDefined();
   const referenceFloor=await loadPackageFloorplan(doc,referenceFacility!,store);
   expect(referenceFloor.tunnels ?? []).toHaveLength(0);
@@ -553,10 +553,10 @@ async function nativeReferencePackage(path: string): Promise<void> {
     const worldAt = performance.now();
     await expect(page.locator('#status')).toHaveText('作品を読み込みました。');
     const worldCanvas=page.getByLabel('ワールド表示キャンバス');
-    /** 保存時の表示範囲と倍率に合わせて対象地域を画面内に出して選ぶ。@param なし @returns 選択完了 */
-    async function selectReferenceRegion():Promise<void> {
+    /** 保存時の表示範囲と倍率に合わせて対象地域を画面内に出して選ぶ。@param region 選択する地域 @returns 選択完了 */
+    async function selectReferenceRegion(region: typeof work.regions[number]):Promise<void> {
       const scale=16*Number(await page.locator('.world-zoom input').inputValue())/100;
-      const {X,Y}=work.regions[0].position, origin=CANVAS_METRICS.rulerPx+VIEW_MARGIN;
+      const {X,Y}=region.position, origin=CANVAS_METRICS.rulerPx+VIEW_MARGIN;
       const point={x:origin+(X+.5)*scale,y:origin+(Y+.5)*scale};
       const position=await page.locator('.world-stage').evaluate(/** 地域を表示枠内に収める。@param stage 表示枠 @param at 地域の位置 @returns キャンバス上の位置 */ (stage,at)=>{
         stage.scrollTo(at.x-stage.clientWidth/2,at.y-stage.clientHeight/2);
@@ -564,12 +564,44 @@ async function nativeReferencePackage(path: string): Promise<void> {
       },point);
       await worldCanvas.click({position});
     }
-    await selectReferenceRegion();
-    await expect(page.locator('.world-info [data-selection-details]')).not.toContainText('検証中', { timeout: 30000 }); await expect(page.locator('.world-info [data-selection-details]')).not.toContainText('検証失敗');
-    await expect(page.getByRole('button', { name: '地域を編集', exact: true })).toBeEnabled({ timeout: 30000 }); const readyAt = performance.now();
-    await page.getByRole('button', { name: '地域を編集', exact: true }).click();
-    await expect(page.locator('#map-tools')).toBeVisible({ timeout: 30000 });
-    const regionAt = performance.now();
+    await expect(page.locator('.world-region-validation.checking')).toHaveCount(0, {timeout: 60000});
+    await expect(page.locator('.world-region-validation.error')).toHaveCount(0);
+    const openRegion = page.getByRole('button', { name: '地域を編集', exact: true });
+    const floorplanTimes: number[] = [];
+    /** 検証済みの地域を選んで開く。@param region 地域ポイント @param map 保存された地域 @returns 入場可能時刻と地域表示時刻 */
+    async function enterReferenceRegion(region: typeof work.regions[number], map: typeof doc): Promise<{readyAt:number,regionAt:number}> {
+      await selectReferenceRegion(region);
+      await expect(page.locator('.world-info [data-selection-details]')).not.toContainText('検証中', { timeout: 30000 });
+      await expect(page.locator('.world-info [data-selection-details]')).not.toContainText('検証失敗');
+      await expect(openRegion).toBeEnabled({ timeout: 30000 });
+      const readyAt = performance.now();
+      await openRegion.click();
+      await expect(page.locator('#map-tools')).toBeVisible({ timeout: 30000 });
+      await expect(page.locator('#map-name')).toContainText(map.name);
+      return { readyAt, regionAt: performance.now() };
+    }
+    /** 地域内の間取りを持つ全施設を開き、都度地域へ戻る。@param map 保存された地域 @returns 入場した施設数 */
+    async function visitFloorplans(map: typeof doc): Promise<number> {
+      const plans=map.facilities.filter(/** 間取りを持つ施設を選ぶ。@param facility 施設 @returns 間取りの有無 */ facility=>facility.floorplanId);
+      if (!plans.length) return 0;
+      await page.getByRole('button', { name: '全体表示', exact: true }).click();
+      for (let count = 0; count < 20; count++) await page.getByRole('button', { name: '拡大', exact: true }).click();
+      await expect(page.locator('#zoom input')).toHaveValue('300');
+      for (const facility of plans) {
+        await selectFacility(page, facility, map.division);
+        await expect(page.locator('#selection-info')).toContainText(facility.name);
+        await expect(page.locator('#selection-actions [data-action=floorplan]')).toBeEnabled({ timeout: 20000 });
+        const floorplanAt = performance.now();
+        await enterFloorplan(page);
+        await expect(page.locator('#map-name')).toContainText(facility.name);
+        floorplanTimes.push(Math.round(performance.now() - floorplanAt));
+        await page.locator('[data-action=map-back]').click();
+        await expect(page.locator('#map-tools')).toBeVisible({ timeout: 30000 });
+      }
+      await expect(page.locator('.plan-validation')).toHaveCount(0);
+      return plans.length;
+    }
+    const { readyAt, regionAt } = await enterReferenceRegion(work.regions[0], doc);
     const root = join(temporary, 'jp.yubird.storymapeditor-workspace');
     const [run] = await readdir(root), runDirectory = join(root, run);
     let working: string | undefined;
@@ -589,35 +621,27 @@ async function nativeReferencePackage(path: string): Promise<void> {
       expect(names.some(/** 目録のパスを探す。@param name パス @returns 目録か */ name => name.endsWith('/index.json'))).toBe(true);
       for (const name of names) expect(new Uint8Array(await readFile(join(directory, name)))).toEqual(originalFiles.get(name));
     }
-    await page.getByRole('button', { name: '全体表示', exact: true }).click();
-    // 最大倍率は厳密に3。丸めた表示倍率で小さな施設を取り違えない。
-    for (let count = 0; count < 20; count++) await page.getByRole('button', { name: '拡大', exact: true }).click();
-    await expect(page.locator('#zoom').locator('input')).toHaveValue('300');
-    let visited = 0;
-    const floorplanTimes: number[] = [];
-    for (const facility of doc.facilities) if (facility.floorplanId) {
-      await selectFacility(page, facility, doc.division);
-      await expect(page.locator('#selection-info')).toContainText(facility.name);
-      await expect(page.locator('#selection-actions [data-action=floorplan]')).toBeEnabled({ timeout: 20000 });
-      const floorplanAt = performance.now();
-      await enterFloorplan(page); await expect(page.locator('#map-name')).toContainText(facility.name);
-      floorplanTimes.push(Math.round(performance.now() - floorplanAt));
-      await page.locator('[data-action=map-back]').click(); await expect(page.locator('#map-tools')).toBeVisible(); visited++;
-    }
+    let visited = await visitFloorplans(doc);
+    expect(visited).toBe(2);
     if (process.env.STORYMAP_PHASE19_MEASURE === '1') {
       let bytes = 0;
       for (const file of await readdir(working!, { recursive: true, withFileTypes: true })) if (file.isFile()) bytes += (await stat(join(file.parentPath, file.name))).size;
       const memory = await application.evaluate(/** Electronのプロセス別メモリを読む。@param electron Electron API @returns プロセス別メモリ */ ({ app }) => app.getAppMetrics());
       console.info('[Phase.19 Step 2]', JSON.stringify({ worldMs: Math.round(worldAt - started), readyMs: Math.round(readyAt - worldAt), regionMs: Math.round(regionAt - readyAt), floorplanMs: floorplanTimes, bytes, memory }));
     }
-    expect(visited).toBe(2); await expect(page.locator('.plan-validation')).toHaveCount(0);
-    const savedPath=join(await mkdtemp(join(tmpdir(),'storymap-reference-')),'okayama.smepkg');
+    const savedPath=join(temporary,'sample.smepkg');
     await focusPage(application,page); await application.evaluate(approveSave,savedPath); await savedNativeDocument(application,savedPath,'save-as');
     const savedWork=await WorkPackage.open(new Blob([await readFile(savedPath)])), saved=await savedWork.regionStore(regionId);
     const savedFiles=await savedWork.copyFiles(), manifest=JSON.parse(new TextDecoder().decode(savedFiles.get('manifest.json')));
     expect(manifest.fileInfo.format).toEqual({formatVersion:12,subsetVersion:0});
     expect(packageMapDocument(saved).tunnels).toEqual(doc.tunnels);
-    for(const facility of doc.facilities)if(facility.floorplanId)expect(await saved.floorplanBytes(facility.floorplanId)).toEqual(await store.floorplanBytes(facility.floorplanId));
+    expect(savedWork.commentData).toEqual(work.commentData);
+    expect(savedWork.regions).toEqual(work.regions);
+    for (const region of work.regions) {
+      const original=await work.regionStore(region.id), copy=await savedWork.regionStore(region.id);
+      expect(packageFloorplanIds(copy.region)).toEqual(packageFloorplanIds(original.region));
+      for(const id of packageFloorplanIds(original.region).values()) expect(await copy.floorplanBytes(id)).toEqual(await original.floorplanBytes(id));
+    }
     await expect(page.locator('#status')).toHaveText('保存ファイルを書き出しました。', { timeout: 30000 });
     await focusPage(application, page);
     await waitForNativeMenu(application, 'add-left');
@@ -651,7 +675,7 @@ async function nativeReferencePackage(path: string): Promise<void> {
     await expect(page.locator('#map-info dd').first()).toHaveText(`${doc.cols} × ${doc.rows}`);
     await page.locator('[data-action=world-back]').click();
     await expect(worldCanvas).toBeVisible();
-    await selectReferenceRegion();
+    await selectReferenceRegion(work.regions[0]);
     const removeRegion = page.locator('.world-info [data-world-command=delete]');
     await expect(removeRegion).toBeEnabled();
     await removeRegion.click();
@@ -663,11 +687,19 @@ async function nativeReferencePackage(path: string): Promise<void> {
     await expect(page.locator('.world-view')).not.toHaveAttribute('inert', '');
     const restoreMs = Math.round(performance.now() - restoreAt);
     const regionButton = page.getByRole('button', { name: '地域を編集', exact: true });
-    await selectReferenceRegion();
+    await selectReferenceRegion(work.regions[0]);
     await expect(regionButton).toBeEnabled();
     await regionButton.click();
     await expect(page.locator('#map-tools')).toBeVisible({ timeout: 30000 });
     const reenteredMs = Math.round(performance.now() - restoreAt);
+    for (const region of work.regions.slice(1)) {
+      await page.locator('[data-action=world-back]').click();
+      await expect(worldCanvas).toBeVisible();
+      const map = packageMapDocument(await work.regionStore(region.id));
+      await enterReferenceRegion(region, map);
+      visited += await visitFloorplans(map);
+    }
+    expect(visited).toBe(5);
     if (process.env.STORYMAP_PHASE19_MEASURE === '1') console.info('[Phase.19 地域削除のUndo]', JSON.stringify({ restoreMs, reenteredMs }));
     expect(await readFile(path)).toEqual(before);
   } finally {
@@ -676,7 +708,7 @@ async function nativeReferencePackage(path: string): Promise<void> {
   }
 }
 
-test('製品版Workerで固定セーブの岡山城下を検証し全間取りへの入退場と別名保存を行う', /** 固定セーブで入退場を検証する。@param なし @returns 完了 */ () => nativeReferencePackage(OKAYAMA_FIXTURE));
+test('製品版Workerで公式サンプルの全地域を検証し全間取りへの入退場と別名保存を行う', /** 固定セーブで入退場を検証する。@param なし @returns 完了 */ () => nativeReferencePackage(PUBLIC_SAMPLE_FIXTURE));
 
 test('12.0で地域のルートを退避しワールドから保存して開き直す', /** 未表示の地域からの移動手段参照、履歴、再入場を検証する。@param なし @returns 完了 */ async () => {
   const env: Record<string,string> = {};

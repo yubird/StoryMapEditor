@@ -20,5 +20,5 @@ output/
 # 版ごとの開発用雛形は管理対象とする
 !formats/**/*.smepalette
 
-# 実データ由来の固定テスト用セーブ1件は管理対象とする
-!/tests/fixtures/okayama.smepkg
+# 公式サンプルと同一の固定テスト用セーブ1件は管理対象とする
+!/tests/fixtures/sample.smepkg
