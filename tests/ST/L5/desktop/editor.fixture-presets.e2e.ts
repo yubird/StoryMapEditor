@@ -171,6 +171,7 @@ async function expectReadOnlySettings(page: Page, initialTab: string): Promise<v
   await expect(scenario.getByLabel('第2層の型（変更不可）', { exact: true })).toHaveValue('整数');
   await expect(scenario.getByRole('switch', { name: '第2層は任意入力', exact: true })).toBeChecked();
   for (const field of await scenario.locator('input:visible, select:visible').all()) await expect(field).toBeDisabled();
+  await expect(scenario.getByRole('button', { name: /層を削除/ })).toHaveCount(0);
   await expect(scenario.getByRole('button', { name: '確定' })).toHaveCount(0);
   await toolbar.getByRole('button', { name: 'シナリオ構成', exact: true }).click();
 }

@@ -51,5 +51,6 @@
 
 ## L6 外部連携
 
+- [PNG出力](L6/png/png.export.md)
 - [MCPツール一覧・個別設計書](L6/mcp/README.md)
 - [MCPの接続・認証・共通応答](L6/mcp/mcp.protocol.md)

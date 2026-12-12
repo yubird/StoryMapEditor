@@ -32,12 +32,24 @@ test('並べ替えは元の配列を変更せず順序を振り直す', () => {
 });
 
 import { parseCommentData } from '../../../src/features/comments/model.ts';
-import { scenarioDialog } from '../../../src/features/comments/scenario-dialog.ts';
-test('任意層の飛ばし入力と任意層の後の必須設定を拒否する', /** ダイアログの入力境界を検証する。@param なし @returns 完了 */ async () => {
+test('任意層の飛ばし入力と任意層の後の必須設定を拒否する', /** 構成と所属の入力境界を検証する。@param なし @returns なし */ () => {
   const layers = [{ name: '章', type: 'integer' as const }, { name: '話', type: 'integer' as const, optional: true }, { name: '場面', type: 'string' as const, optional: true }];
   assert.throws(/** 空欄の層より下に値を入れる。@param なし @returns 検証済みの入力 */ () => parseCommentInput(layers, ['1', '', '場面'], '', []), /上位の層/);
-  const config = { open: /** 不正な層の設定を返す。@param なし @returns 入力値 */ async () => ({ name0: '章', name1: '話', name2: '場面', optional1: 'true', optional2: 'false' }) } as unknown as import('../../../src/components/dialog.ts').InputDialog;
-  let message = ''; assert.equal(await scenarioDialog(config, layers, /** 通知を記録する。@param text 通知 @returns なし */ text => { message = text; }), null); assert.match(message, /第3層も任意/);
+  const values = { name0: '章', enabled1: 'true', name1: '話', enabled2: 'true', name2: '場面', optional1: 'true', optional2: 'false' };
+  assert.throws(/** 下位層を必須にする。@param なし @returns 確定値 */ () => parseScenarioLayers(layers, values), /第3層も任意/);
+});
+test('シナリオの末端層だけを外し、確定時にコメントの所属を再確認する', /** 下書きと確定値を分け、使用層を保護する。@param なし @returns なし */ () => {
+  const layers = [{ name: '章', type: 'integer' as const }, { name: '話', type: 'string' as const, optional: false }, { name: '場面', type: 'integer' as const, optional: false }];
+  const values = { name0: '章', enabled1: 'true', name1: '話', enabled2: 'false' };
+  const data: import('../../../src/features/comments/model.ts').CommentData = { comments: [], scenarioItems: [] };
+  const target = { commentTarget: 'world' as const, position: { X: 0, Y: 0, SX: 0, SY: 0 } };
+  applyComment(data, { path: [1, '出会い'], memo: '', tags: [] }, target);
+  assert.deepEqual(parseScenarioLayers(layers, values, data), layers.slice(0, 2));
+  assert.throws(/** 使用中の第2層まで外す。@param なし @returns 確定値 */ () => parseScenarioLayers(layers, { ...values, enabled1: 'false' }, data), /コメント/);
+  assert.throws(/** 途中の層を飛ばす。@param なし @returns 確定値 */ () => parseScenarioLayers(layers, { ...values, enabled1: 'false', enabled2: 'true' }, data), /第2層から/);
+  applyComment(data, { path: [1, '出会い', 1], memo: '', tags: [] }, target);
+  assert.throws(/** 下書き後に使用中になった層を外す。@param なし @returns 確定値 */ () => parseScenarioLayers(layers, values, data), /コメント/);
+  assert.equal(layers.length, 3);
 });
 test('Scenarioの任意入力は第2層以降に明示し、必須層の前には置けない', /** 保存構成の正常値と不正値を確認する。@param なし @returns なし */ () => {
   const data = { scenarioItems: [], comments: [] }, first = { name: '章', type: 'integer' }, second = { name: '話', type: 'integer', optional: false }, third = { name: '場面', type: 'string', optional: true };
@@ -58,7 +70,7 @@ test('Scenarioとコメントの参照・座標が不正なら拒否する', /**
   assert.throws(/** 未登録の所属を拒否する。@param なし @returns なし */ () => parseCommentData(layers, brokenReference, new Map(), 64, 64));
 });
 
-import { parseCommentInput, reorderCommentList } from '../../../src/features/comments/editing.ts';
+import { parseCommentInput, parseScenarioLayers, reorderCommentList } from '../../../src/features/comments/editing.ts';
 import { shiftComments } from '../../../src/features/comments/grid.ts';
 import { createDocument, addEdge } from '../../../src/features/map/document.ts';
 import { applyComment, compareCommentOrder, retainCommentOrder, scenarioPath } from '../../../src/features/comments/editing.ts';

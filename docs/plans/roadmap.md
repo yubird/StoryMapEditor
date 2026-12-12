@@ -2,7 +2,7 @@
 
 ## 進行中の計画
 
-- [Phase.34 ワールド・地域のルート設定と探索](phase-34.md)（進行中・0.34.10の動作確認後、0.34.11で探索警告を修正し操作ガイドを更新、[Issue #3](https://github.com/yubird/StoryMapEditor/issues/3)）。地域や目印を結ぶ経路や道路が途切れる区間を探索し、ルートごとの移動手段と速度比率で所要時間を求める。関連仕様は[保存形式11.0](../specs/L1/io.package-file.md#移動手段と設定ルートの保存)・[ワールドと地域](../specs/L5/editor.world.md)・[徒歩ルート探索](../specs/L5/editor.route-search.md)・[拡張パネル](../specs/L4/ui.application-menu.md#拡張パネル)。
+- [Phase.34 ワールド・地域のルート設定と探索](phase-34.md)（進行中・0.34.17で操作ガイドの章別表示・外部連携機能の章、移動手段削除時の徒歩への置換、シナリオ構成の層の削除操作をユーザー確認済み、[Issue #3](https://github.com/yubird/StoryMapEditor/issues/3)）。地域や目印を結ぶ経路や道路が途切れる区間を探索し、ルートごとの移動手段と速度比率で所要時間を求める。関連仕様は[保存形式11.0](../specs/L1/io.package-file.md#移動手段と設定ルートの保存)・[ワールドと地域](../specs/L5/editor.world.md)・[徒歩ルート探索](../specs/L5/editor.route-search.md)・[拡張パネル](../specs/L4/ui.application-menu.md#拡張パネル)。
 
 ## 完了した計画への案内
 
@@ -30,7 +30,7 @@
 | Phase.26：通行可能域の廃止・坑口ペア・名称座標の整理とパン描画 | [計画と実績](../history/phase-26.md) | [間取り](../specs/L5/editor.floorplan-editing.md)・[隧道](../specs/L5/editor.tunnel.md)・[名称](../specs/L5/editor.text-settings.md)・[保存](../specs/L1/io.package-file.md)・[描画](../specs/L4/ui.render-cache.md) |
 | Phase.27：ポイント名称の間隔調整、数値入力のホイール操作、閉塞範囲への設置とブラシの塗りつぶし予告 | [計画と完了記録](../history/phase-27.md#完了記録) | [名称のオフセット](../specs/L5/editor.text-settings.md#名称の位置と中央配置)・[数値フォーム](../specs/L4/ui.application-menu.md#数値フォーム)・[閉塞範囲への設置](../specs/L5/editor.floorplan-editing.md#閉塞範囲への設置)・[塗りつぶし](../specs/L5/editor.brush-fill-and-palettes.md#塗りつぶし) |
 | Phase.28：操作ガイドとライセンスの整備 | [計画と完了記録](../history/phase-28.md#完了記録) | [ガイドメニュー・同梱ページ](../specs/L4/ui.application-menu.md#ヘルプとライセンス) |
-| Phase.29：PNG出力の拡充とMCP連携 | [計画と完了記録](../history/phase-29.md#完了記録) | [PNG出力](../specs/L5/editor.floorplan-editing.md#png出力)・[MCPツール一覧](../specs/L6/mcp/README.md) |
+| Phase.29：PNG出力の拡充とMCP連携 | [計画と完了記録](../history/phase-29.md#完了記録) | [PNG出力](../specs/L6/png/png.export.md)・[MCPツール一覧](../specs/L6/mcp/README.md) |
 | Phase.30：光源ツールとMCPでの間取り照会 | [計画と完了記録](../history/phase-30.md#完了記録) | [光源](../specs/L5/editor.placed-objects.md#光源)・[保存形式](../specs/L1/io.package-file.md)・[MCPツール一覧](../specs/L6/mcp/README.md) |
 | Phase.31：パレット単独入出力の廃止、拡張パネルの一覧改善、MCP外部連携仕様の整理 | [計画と完了記録](../history/phase-31.md#完了記録) | [作品のパレット](../specs/L1/io.palette-file.md)・[拡張パネル](../specs/L4/ui.application-menu.md#拡張パネル)・[MCPツール一覧](../specs/L6/mcp/README.md) |
 | Phase.32：公開前の履歴点検、建物・建具の天井高、プリセット・取消操作の統一、実装とテストの整理 | [完了記録](../history/phase-32.md#完了記録) | [保存形式](../specs/L1/io.package-file.md)・[建物の登録](../specs/L5/editor.structure-selection.md)・[戸と窓](../specs/L5/editor.fixtures.md)・[テスト運用](../test-and-specification.md) |

@@ -1,6 +1,6 @@
 # render_map
 
-図面全体、指定位置、保存コメントの場面をPNGで取得する。 [ツール一覧](README.md)・[共通の接続・応答仕様](mcp.protocol.md)
+図面全体、指定位置、保存コメントの場面をPNGで取得する。描画範囲の計算は[PNG出力](../png/png.export.md)と共通。 [ツール一覧](README.md)・[共通の接続・応答仕様](mcp.protocol.md)
 
 ## 入力
 

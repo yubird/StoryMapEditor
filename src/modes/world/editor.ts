@@ -1,5 +1,5 @@
 import { drawSavedRoutes } from '../../features/routing/render.ts';
-import type { LineRoute, TravelMode, RoutePoint } from '../../features/routing/network.ts';
+import { walking, type LineRoute, type TravelMode, type RoutePoint } from '../../features/routing/network.ts';
 import { routeIssue } from '../../features/routing/geometry.ts';
 import {LineEditor} from '../../features/routing/line-editor.ts';
 import {openTravelModes} from '../../features/routing/presets.ts';
@@ -57,8 +57,8 @@ import { lineFootprint } from '../../features/brush/line.ts';
 import { isBrushReplay } from '../../features/brush/replay.ts';
 import { enclosedFill, fillBoundary, blankFillBoundary } from '../../features/brush/fill.ts';
 import { cell } from '../../utils/grid.ts';
-import { WorkHistory, type HistoryDirection, type WorkEdit } from '../../features/history/work-history.ts';
-import { History, restore } from '../../features/history/history.ts';
+import { WorkHistory, type HistoryDirection, type WorkEdit, type TravelReference } from '../../features/history/work-history.ts';
+import { restore } from '../../features/history/history.ts';
 import { applyNameRangeCells, editNameRange, editNameRangeFont, transformNameRange, updateNameRangeCells } from '../../features/labels/editor.ts';
 import { rectangularName } from '../../features/labels/resize.ts';
 import { CANVAS_METRICS, canvasToGrid, handleHit } from '../../features/canvas/metrics.ts';
@@ -105,7 +105,7 @@ export class WorldEditor {
   private fixturePresetEditor = new FixturePresetEditor();
   private brush: BrushLineTool;
   private penListener = this.refreshBrush.bind(this);
-  private history = new History<WorldState>();
+  private readonly history = new WorkHistory(false);
   readonly workHistory?: WorkHistory;
   private lines=new LineEditor(this.commitRoutes.bind(this), this.setRouteEditing.bind(this));
   private route=new RegionRoute();
@@ -540,7 +540,7 @@ export class WorldEditor {
   /** 下書きまたは作品の履歴を操作できるか返す。@param direction 履歴の方向 @returns 操作できるか */
   private canReplay(direction: HistoryDirection): boolean {
     if (this.brush.editingShape) return this.brush.canReplayShape(direction);
-    return this.workHistory ? !!this.workHistory.peek(direction) : direction === 'undo' ? this.history.canUndo() : this.history.canRedo();
+    return !!(this.workHistory ?? this.history).peek(direction);
   }
 
   /** 図面から離れたポインターの配置ガイドを消す。@param なし @returns なし */
@@ -762,8 +762,11 @@ export class WorldEditor {
     this.brush.closeShape(); this.brush.cancel(); this.measure = null; this.cancelGesture();
     const previous = this.state, approved = previous.info.wideWorldApproved;
     const previousComments = structuredClone(previous.commentData);
-    this.state = edit ? restore(previous, edit.delta, direction === 'undo' ? 'before' : 'after') as WorldState
-      : direction === 'undo' ? this.history.undo(previous) : this.history.redo(previous);
+    const entry = edit ?? this.history.peek(direction);
+    if (!entry || entry.position.kind !== 'world') return;
+    this.state = restore(previous, entry.delta, direction === 'undo' ? 'before' : 'after') as WorldState;
+    if (entry.position.travelReferences) this.storage.changeTravelModes(entry.position.travelReferences, direction === 'undo');
+    if (!edit) this.history.move(direction);
     retainCommentOrder(previousComments, this.state.commentData); this.state.info.wideWorldApproved ||= approved;
     reuseMapRendering(previous.drawing, this.state.drawing);
     this.selectedComment = null; this.selectedLandmark = null; this.selectedRegion = null; this.selectedLabel = null; this.selectedCell = null;
@@ -772,30 +775,56 @@ export class WorldEditor {
   /** 現在の作品に属する移動手段を得る。@param なし @returns 標準を含む一覧 */
   get travelModes(): TravelMode[] { return this.state.travelModes; }
 
+  /** 開いた地域へ未保存の移動手段の変更を適用する。@param id 地域ID @param doc 読み込み直後の図面 @returns なし */
+  applyTravelModes(id: string, doc: MapDocument): void { this.storage.applyTravelModes(id, doc); }
+
   /** 表示中の編集と未表示の地域の参照を合わせて移動手段を編集する。@param toggle 再選択時に閉じるか @param active 表示中の地域 @param refresh 地域の再描画 @returns パネル終了 */
   travelPanel(toggle: boolean, active?: { id: string; doc: MapDocument }, refresh?: () => void): Promise<void> {
     const editor = this;
-    /** 参照中または検証が済んでいない手段の削除を防ぐ。@param id 移動手段ID @returns 削除を止めるか */
-    function used(id: string): boolean {
-      for (const line of editor.state.drawing.routes ?? []) if (line.travelModeId === id) return true;
+    /** ワールドと各地域で指定の移動手段を使う本数を調べる。
+     * @param id 移動手段ID
+     * @param changes 削除を取り消すための地域別の参照記録
+     * @returns 使用箇所。未検証の地域があればnull
+     */
+    function usages(id: string, changes?: TravelReference[]): string[] | null {
+      const places: string[] = [];
+      let count = 0;
+      for (const line of editor.state.drawing.routes ?? []) if (line.travelModeId === id) count++;
+      if (count) places.push(`ワールド　${count}本`);
       for (const region of editor.state.regions) {
-        if (active?.id === region.id) {
-          for (const line of active.doc.routes ?? []) if (line.travelModeId === id) return true;
-        } else {
-          const state = editor.validation.states.get(region.id);
-          if (state?.status !== 'ready' || state.travelModeIds?.includes(id)) return true;
+        const state = editor.validation.states.get(region.id);
+        const current = active?.id === region.id ? active.doc : undefined;
+        if (!current && (state?.status !== 'ready' || !state.routeModes)) return null;
+        const routes = current ? new Map<string, string>() : state!.routeModes!;
+        for (const line of current?.routes ?? []) routes.set(line.id, line.travelModeId);
+        count = 0;
+        for (const [routeId, modeId] of routes) if (modeId === id) {
+          changes?.push({ regionId: region.id, routeId, modeId });
+          count++;
         }
+        if (count) places.push(`地域「${current?.name ?? region.name ?? state?.name ?? region.id}」　${count}本`);
       }
-      return false;
+      return places;
     }
-    /** 作品共通の変更を履歴に記録する。@param next 新しい一覧 @returns なし */
+    /** プリセットと全図面の割り当てを一つの履歴として反映する。@param next 新しい一覧 @returns なし */
     function save(next: TravelMode[]): void {
-      const before = { ...editor.state };
+      const removed = new Set<string>(), travelReferences: TravelReference[] = [];
+      for (const mode of editor.travelModes) {
+        if (next.some(/** 確定後の一覧に残るか調べる。@param entry 候補 @returns IDの一致 */ entry => entry.id === mode.id)) continue;
+        if (mode.id === walking.id || !usages(mode.id, travelReferences)) return;
+        removed.add(mode.id);
+      }
+      const drawing = editor.state.drawing;
+      const before = { ...editor.state, drawing: { ...drawing, routes: structuredClone(drawing.routes) } };
       editor.state.travelModes = structuredClone(next);
-      editor.commit(before);
+      for (const line of drawing.routes ?? []) if (removed.has(line.travelModeId)) line.travelModeId = walking.id;
+      for (const line of active?.doc.routes ?? []) if (removed.has(line.travelModeId)) line.travelModeId = walking.id;
+      editor.storage.changeTravelModes(travelReferences, false);
+      (editor.workHistory ?? editor.history).record({ kind: 'world', travelReferences }, before, editor.state);
+      editor.update();
       refresh?.();
     }
-    return this.panels.open('travel-modes', openTravelModes.bind(null, this.travelModes, used, this.readOnly, save), toggle);
+    return this.panels.open('travel-modes', openTravelModes.bind(null, this.travelModes, usages, this.dialog, this.readOnly, save), toggle);
   }
 
   /** 下書きと選択をリセットせずに再編集の表示を切り替える。@param active 再編集中か @returns なし */
@@ -851,11 +880,8 @@ export class WorldEditor {
       const error = routeIssue(this.state.drawing.routes, this.state.drawing);
       if (error) { this.state = before; this.update(); this.notify(error); return; }
     }
-    if (this.workHistory) {
-      const palette = JSON.stringify(before.palette) !== JSON.stringify(this.state.palette);
-      this.workHistory.record({ kind: 'world', ...(palette ? { palette: true } : {}) }, before, this.state);
-    }
-    else this.history.record(before, this.state);
+    const palette = JSON.stringify(before.palette) !== JSON.stringify(this.state.palette);
+    (this.workHistory ?? this.history).record({ kind: 'world', ...(palette ? { palette: true } : {}) }, before, this.state);
     this.update();
   }
   /** ワールドの状態をパレットの判定へ渡す。@param なし @returns パレットの判定条件 */
@@ -985,11 +1011,11 @@ export class WorldEditor {
       if (!values.name.trim() || values.name.trim().length > 300) throw new Error('地域名は1〜300文字で入力してください。');
       const doc = createDocument(Number(values.cols), Number(values.rows)); doc.name = values.name.trim();
       const before = structuredClone(this.state), timestamp = new Date().toISOString();
-      const base = this.storage.source ? await WorkPackage.open(await this.storage.source.encodeWorld(this.storage.snapshotBeforeDrafts(structuredClone(before)), timestamp, this.storage.regionArchive)) : await WorkPackage.open(await encodeNewWork(before, timestamp));
+      const base = this.storage.source ? await WorkPackage.open(await this.storage.source.encodeWorld(this.storage.snapshotBeforeDrafts(structuredClone(before)), timestamp, this.storage.regionArchive, this.storage.routeAssignments)) : await WorkPackage.open(await encodeNewWork(before, timestamp));
       doc.palettes = await base.sharedPalettes();
       const id = crypto.randomUUID(), next = structuredClone(before); next.regions.push({ id, position: { X: at.x, Y: at.y, SX: 0, SY: 0 } });
       const source = await WorkPackage.open(await base.encodeRegion(id, doc, new Map(), new Map(), await regionThumbnail(doc), timestamp, next));
-      this.storage.source = source; this.storage.regionArchive.set(id, source); this.state = next; this.validation.states.set(id, { status: 'ready' }); this.validation.verifiedPlans.set(id, []);
+      this.storage.source = source; this.storage.regionArchive.set(id, source); this.state = next; this.validation.states.set(id, { status: 'ready', routeModes: new Map(), name: doc.name }); this.validation.verifiedPlans.set(id, []);
       this.commit(before); this.tool = 'select'; this.selectedRegion = id; await this.loadRegionSummary(id); this.update();
     } catch (error) { this.notify(error instanceof Error ? error.message : '地域を作成できませんでした。'); }
   }

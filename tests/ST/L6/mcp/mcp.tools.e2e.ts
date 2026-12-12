@@ -16,7 +16,7 @@ import { clickWorld } from '../../../helpers/world-editor.ts';
 import { encodeFixture, makeTestFixture, TEST_REGION_ID } from '../../../helpers/package-codec.ts';
 import { canvasPoint, enterRegionFromWorld, selectFacility, selectCanvasAt, enterFloorplan } from '../../../helpers/canvas.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
-import { invokeMenu, quitApp } from '../../../helpers/desktop-editor.ts';
+import { invokeMenu, quitApp, replayNativeHistory } from '../../../helpers/desktop-editor.ts';
 
 /** ローカル試験専用の空きポートを取得する。@param なし @returns 解放済みのポート番号 */
 async function availablePort(): Promise<number> {
@@ -234,6 +234,18 @@ async function inspectEditor(): Promise<void> {
       expect((await call('get_map_legend',{renderId:'missing'})).isError).toBe(true);
       expect((await call('find_places',{diagram:destination.diagram,kind:'room'})).structuredContent.total).toBe(2);
       expect((await context()).structuredContent).toEqual(world);
+      const travelPanel = page.locator('[data-panel=travel-modes]');
+      await travelPanel.click();
+      await page.locator('#extension-panel').getByRole('button',{name:'馬車を削除'}).click();
+      await page.locator('dialog:modal').getByRole('button',{name:'削除',exact:true}).click();
+      await page.locator('#extension-panel').getByRole('button',{name:'確定'}).click();
+      await travelPanel.click();
+      const hiddenLine = {diagram:{mode:'region',workId,regionId:TEST_REGION_ID},id:regional.id};
+      for (const query of [{...worldQuery,id:worldLine.id},hiddenLine]) {
+        expect((await call('get_place',query)).structuredContent).toMatchObject({travelMode:{id:'walk'},speedPercent:200});
+      }
+      await replayNativeHistory(app,page,'undo');
+      expect((await call('get_place',hiddenLine)).structuredContent).toMatchObject({travelMode:mode,speedPercent:200});
       await clickWorld(page,8,2);
       expect((await context()).structuredContent.selection).toEqual({kind:'route',id:worldLine.id});
       await clickWorld(page,8,6);

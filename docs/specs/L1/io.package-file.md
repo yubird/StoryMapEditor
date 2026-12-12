@@ -46,6 +46,8 @@
 
 ワールドと全地域の `drawingData.routes` は空配列を含めて必須。確定した各ルートのID、頂点列、移動手段ID、速度比率を保持する。ワールドの頂点は接続した地域・目印のIDも保持する。共有頂点、座標単位、速度の制約は[ルートの形状と接続](../../../formats/smepkg/v11.0/package.md#ルートの形状と接続)と[移動手段と速度](../../../formats/smepkg/v11.0/package.md#移動手段と速度)を参照する。間取りでは各階の `routes` を拒否する。作図途中の点や探索結果は保存しない。
 
+[移動手段を削除](../L4/ui.application-menu.md#移動手段設定)して保存すると、該当するプリセットを一覧から除き、ワールドと全地域の対象ルートの `travelModeId` を `walk` にする。ルートID・頂点列・速度比率を維持する。未表示の地域も地域IDとルートIDで照合し、退避中の変更を含めて保存する。読み込み時に参照先のないIDを徒歩に置き換えることはせず、従来どおり不正な参照として拒否する。
+
 ## 線路の保存
 
 地域の `drawingData.trackLines` と間取り各階の `trackLines` は必須配列。各線分は `id`、`start`、`end` を持ち、端点は整数の `X, Y, SX, SY` で分割セルを指定する。描画時にセル中央へ変換する。任意の `startConnection`・`endConnection` は `{ trackId }`・`{ stationId }`・`{ facilityId }` とし、別線路・駅・施設の外周への接続を表す。施設接続は形式 `4/0` から追加した。色・幅・カーブの制御点は保存しない。
@@ -110,7 +112,8 @@
 | テスト | 11.0の標準移動手段を保存せず、ワールドと地域のルートを再編集して保存する | 両図面の再保存と空のプリセット一覧を確認する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
 | テスト | 11.0は必須配列の欠落、標準の上書き、不正な速度・形状・接続を拒否する | 必須項目と参照・数値の検証を確認する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
 | テスト | 11.0の地域ルートの移動手段が存在しないとWorkerが入場を止める | 地域側の不正参照を入場前に検出する | [ui.region-entry.spec.ts](../../../tests/ST/L4/browser/ui.region-entry.spec.ts) |
-| テスト | 11.0で地域のルートを退避しワールドから保存して開き直す | 地域の退避・復元と非表示地域で参照中の手段の削除抑止を確認する | [editor.region-document.e2e.ts](../../../tests/ST/L5/desktop/editor.region-document.e2e.ts) |
+| 実装 | `changeTravelModes` / `applyTravelModes` / `encodeWorld` | 地域ごとの変更を再入場・照会と作品の保存へ反映する | [work-storage.ts](../../../src/modes/world/work-storage.ts)・[work-package.ts](../../../src/features/persistence/work-package.ts) |
+| テスト | 11.0で地域のルートを退避しワールドから保存して開き直す | 退避済み・未表示・表示中の地域で移動手段の削除、徒歩への置換と比率維持、保存後のUndo／Redoを確認する | [editor.region-document.e2e.ts](../../../tests/ST/L5/desktop/editor.region-document.e2e.ts) |
 | 実装 | WorkPackage.open / loadRegion | 作品を解析し、地域ごとに編集用データを復元する | [work-package.ts](../../../src/features/persistence/work-package.ts) |
 | 実装 | readLightPresets / saveLightPresets / readLights / saveLight | 光源プリセットと設置時の設定、壁の取付面を変換・検証する | [persistence.ts](../../../src/features/lights/persistence.ts) |
 | テスト | 11.0の地域と各階の配置光源は共有プリセット削除後も保存往復する | 地域・間取りと独立したプリセットの復元、光源のない作品の保存を確認する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |

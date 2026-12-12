@@ -733,7 +733,19 @@ test('11.0で地域のルートを退避しワールドから保存して開き�
     await page.locator('[data-action=world-back]').click();
     await expect(page.locator('.world-name')).toBeVisible();
     await toggle.click();
-    await expect(panel.getByRole('button',{name:'馬車を削除'})).toBeDisabled();
+    /** 使用本数と置換先を確認し、一覧の削除を確定する。@param なし @returns 完了 */
+    async function removeCarriage(): Promise<void> {
+      await panel.getByRole('button',{name:'馬車を削除'}).click();
+      await expect(dialog).toContainText(/地域「.+」\s*1本/);
+      await expect(dialog).toContainText('「徒歩」');
+      await expect(dialog).toContainText('速度比率は維持');
+      await dialog.getByRole('button',{name:'削除',exact:true}).click();
+      await panel.getByRole('button',{name:'確定',exact:true}).click();
+      await expect(panel.locator('.fixture-preset-name')).toHaveText(['徒歩']);
+    }
+    await removeCarriage();
+    await replayNativeHistory(app,page,'undo');
+    await expect(panel.getByRole('button',{name:'馬車を削除'})).toBeEnabled();
     await toggle.click();
     await app.evaluate(approveSave,path); await waitForNativeMenu(app,'save-as'); await app.evaluate(invokeMenu,'save-as');
     await expect(page.locator('#status')).toContainText('保存ファイルを書き出しました');
@@ -744,10 +756,34 @@ test('11.0で地域のルートを退避しワールドから保存して開き�
     expect(region.routes![0].points).toEqual([{x:8.5,y:12.5},{x:20.5,y:20.5},{x:32.5,y:12.5}]);
     await open(path);
     await toggle.click();
-    await expect(panel.getByRole('button',{name:'馬車を削除'})).toBeDisabled();
+    await removeCarriage();
+    await toggle.click();
+    const replaced = join(directory,'walk.smepkg');
+    await app.evaluate(approveSave,replaced); await waitForNativeMenu(app,'save-as'); await app.evaluate(invokeMenu,'save-as');
+    await expect(page.locator('#status')).toContainText('保存ファイルを書き出しました');
+    const onFoot = await WorkPackage.open(new Blob([new Uint8Array(await readFile(replaced))]));
+    expect(onFoot.travelModes).toHaveLength(1);
+    expect((await onFoot.loadRegion(saved.regions[0].id)).document.routes).toEqual([{...region.routes![0],travelModeId:'walk'}]);
+    await replayNativeHistory(app,page,'undo');
+    await replayNativeHistory(app,page,'redo');
+    await enterRegionFromWorld(page);
+    await canvas.click({position:await canvasPoint(page,{x:5.125,y:5.125})});
+    await expect(page.locator('#selection-info')).toContainText('徒歩　120%');
+    await replayNativeHistory(app,page,'undo');
+    await expect(page.locator('.world-name')).toBeVisible();
+    await toggle.click();
+    await expect(panel.getByRole('button',{name:'馬車を削除'})).toBeEnabled();
     await toggle.click();
     await enterRegionFromWorld(page);
     await canvas.click({ position: await canvasPoint(page,{x:5.125,y:5.125}) });
+    await expect(page.locator('#selection-info')).toContainText('馬車　120%');
+    await toggle.click();
+    await removeCarriage();
+    await expect(page.locator('#selection-info')).toContainText('徒歩　120%');
+    await toggle.click();
+    await replayNativeHistory(app,page,'undo');
+    await enterRegionFromWorld(page);
+    await canvas.click({position:await canvasPoint(page,{x:5.125,y:5.125})});
     await expect(page.locator('#selection-info')).toContainText('馬車　120%');
     await page.getByRole('button',{name:'ルートを削除'}).click();
     await replayNativeHistory(app,page,'undo');

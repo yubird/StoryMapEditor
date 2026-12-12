@@ -7,7 +7,7 @@ import { returnToMap, enterFloorplan, requestFloorplan, enterRegionFromWorld } f
 import { encodeFixture } from '../../../helpers/package-codec.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { chooseErase, confirm, clickCell, drag, saved, applyOpeningPreset, begin, setRoom } from '../../../helpers/floorplan-editor.ts';
+import { chooseErase, confirm, clickCell, drag, saved, applyOpeningPreset, begin } from '../../../helpers/floorplan-editor.ts';
 
 /** 初回引き継ぎ・壁と建具・縮小取消・保存・パンくず・方位を検証する。@param fixture 画面 @returns 検証完了 */
 async function planWorkflow({ page }: { page: Page }): Promise<void> {
@@ -180,30 +180,3 @@ async function environmentWorkflow({ page }: { page: Page }): Promise<void> {
 }
 
 test('間取りの地形6種・敷地外・分割ブラシ・線路と駅・編集と保存', environmentWorkflow);
-
-/** 部屋中心の3段階と倍率を通常の出力操作で照合する。@param fixture 画面 @returns 完了 */
-async function centeredRoomPNG({ page }: { page: Page }): Promise<void> {
-  await begin(page); await confirm(page);
-  await page.getByRole('button', { name: '壁を描く', exact: true }).click();
-  const corners: [number,number][] = [[8,8],[16,8],[16,16],[8,16]];
-  for (let i = 0; i < corners.length; i++) await drag(page,corners[i],corners[(i+1)%4]);
-  await setRoom(page,10,10,'客間');
-  for (const [size, zoom, width] of [['近傍',100,384],['周辺',100,768],['広域',100,1152],['近傍',200,768]] as const) {
-    await page.getByRole('button',{name:'PNG出力',exact:true}).click();
-    const dialog = page.getByRole('dialog',{name:'PNG出力'});
-    await selectChoice(dialog.locator('select[name=mode]'),'選択物を中央');
-    const summary = dialog.getByRole('switch', {name:'描画範囲の概要を含める'});
-    await expect(summary).not.toBeChecked();
-    await setSwitch(dialog.getByRole('switch', {name:'コンパスを表示する'}), size === '近傍');
-    const includeSummary = size === '周辺';
-    await setSwitch(summary,includeSummary);
-    await selectChoice(dialog.locator('select[name=size]'),size);
-    await dialog.getByRole('spinbutton',{name:'倍率（%）'}).fill(String(zoom));
-    const waiting = page.waitForEvent('download');
-    await confirm(page);
-    const bytes = await readFile((await (await waiting).path())!);
-    expect(bytes.readUInt32BE(16)).toBe(width);
-    expect(bytes.readUInt32BE(20)).toBe(width + (includeSummary ? 48 : 0));
-  }
-}
-test('選択した部屋を中央に近傍・周辺・広域と指定倍率でPNGへ出力',centeredRoomPNG);

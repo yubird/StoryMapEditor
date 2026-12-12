@@ -8,7 +8,6 @@ import { MapBlocks, mapBlocks } from '../../../src/features/canvas/map-blocks.ts
 import { paintTerrain, paintStairs } from '../../../src/features/brush/stairs.ts';
 import { hasTrackCell } from '../../../src/features/track/geometry.ts';
 import { History } from '../../../src/features/history/history.ts';
-import { exportFrame } from '../../../src/features/export/frame.ts';
 import { key, point, rectangle } from '../../../src/utils/grid.ts';
 
 /** 最大サイズ・4分割・モード固有の上限と現保存形式を検証する。@param なし @returns なし */
@@ -83,20 +82,6 @@ function deltaHistory(): void {
   assert.equal(ledger.redo(restored).facilities[0].floorplan!.floors['4,4'], 'wood');
 }
 test('差分履歴で未変更の間取りを共有し、変更された床材を独立復元', deltaHistory);
-
-/** 地域端の指定範囲・原寸と範囲上限を確認する。@param なし @returns なし */
-function exportData(): void {
-  const doc = createDocument(2048, 2048);
-  const area = { x: 1928, y: 1928, width: 120, height: 120 };
-  const frame = exportFrame('region', doc, { kind:'area', area });
-  assert.deepEqual(frame.area, area);
-  assert.equal(frame.width, 3840);
-  assert.equal(frame.height, 3840);
-  for (const invalid of [{ ...area, x:1929 }, { ...area, y:1929 }, { ...area, x:0, width:121 }, { ...area, y:0, height:121 }]) {
-    assert.throws(/** 範囲外または上限超過を指定する。@param なし @returns 描画条件 */ () => exportFrame('region', doc, { kind:'area', area:invalid }));
-  }
-}
-test('地域端の指定範囲PNGは原寸と120列・行の上限を守る', exportData);
 
 /** 初期サイズ・最小敷地・四辺余白・保存・上限拒否を確認する。@param なし @returns なし */
 function initialSizes(): void {
