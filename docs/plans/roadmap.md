@@ -2,7 +2,7 @@
 
 ## 進行中の計画
 
-現在、進行中の計画はない。
+- [Phase.35 移動時間を伴わない移動手段](phase-35.md)（計画中） — [Issue #4](https://github.com/yubird/StoryMapEditor/issues/4)。[移動手段設定](../specs/L4/ui.application-menu.md#移動手段設定)で指定した手段の区間だけを[ルート探索](../specs/L5/editor.route-search.md)で0分として扱う。
 
 ## 完了した計画への案内
 
