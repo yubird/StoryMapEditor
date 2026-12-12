@@ -85,8 +85,8 @@ export type Links=Map<WalkNode,(Omit<WalkEdge,'from'|'to'> & {to:WalkNode})[]>;
 /** 探索頂点の位置を得る。@param node 頂点 @returns 計測座標 */
 export function coordinate(node:WalkNode):CellKey {return typeof node==='string'?node:node.at;}
 
-/** 乗降用の頂点と探索地点を追加する。@param links 隣接表 @param roads 道路 @param lines 設定ルート @param stops 全地点 @param onLine ルート上の指定フラグ @returns 通過順の探索頂点 */
-export function connectLines(links:Links,roads:Set<CellKey>,lines:LineRoute[],stops:CellKey[],onLine:boolean[]):WalkNode[]{
+/** 乗降用の頂点と探索地点を追加する。@param links 隣接表 @param roads 道路 @param lines 設定ルート @param stops 全地点 @param stopRouteIds 各地点で選択した設定ルートのID（道路・地下は未指定） @returns 通過順の探索頂点 */
+export function connectLines(links:Links,roads:Set<CellKey>,lines:LineRoute[],stops:CellKey[],stopRouteIds: (string | undefined)[]):WalkNode[]{
   const vertices=new Map<CellKey,WalkNode>();
   /** 共有点を登録する。@param at 座標 @returns 登録済み頂点 */
   function vertex(at:CellKey):WalkNode {
@@ -108,12 +108,19 @@ export function connectLines(links:Links,roads:Set<CellKey>,lines:LineRoute[],st
     const node=vertex(at);
     if(roads.has(road))join(node,road);
   }
-  const result=stops.map(/** ルート指定だけを独立させる。@param at 位置 @param i 順番 @returns 頂点 */ (at,i)=>onLine[i]?vertex(at):at);
+  // 別ルートの頂点と同じ座標でも、選択した線の途中ならその線だけの探索地点にする。
+  const result = stops.map(/** 指定地点の所属を決める。@param at 位置 @param i 順番 @returns 探索頂点 */ (at, i): WalkNode => {
+    const id = stopRouteIds[i];
+    if (!id) return at;
+    const line = lines.find(/** 選択した線を探す。@param item 候補 @returns IDの一致 */ item => item.id === id);
+    return line?.points.some(/** 実際の頂点か調べる。@param p 頂点 @returns 座標の一致 */ p => routeKey(p) === at)
+      ? vertex(at) : { at };
+  });
   for(const line of lines) for(let i=1;i<line.points.length;i++){
     const start=line.points[i-1],end=line.points[i];
     const nodes=[vertex(routeKey(start)),vertex(routeKey(end))];
-    for(const stop of result){
-      if(typeof stop==='string'||nodes.includes(stop))continue;
+    for (const [index, stop] of result.entries()) {
+      if (stopRouteIds[index] !== line.id || typeof stop === 'string' || nodes.includes(stop)) continue;
       const pos=cell(stop.at),p={x:pos.x+.5,y:pos.y+.5};
       const q=closestTrackPoint({start,end},p);
       if(q && lengthOf(q,p)<1e-8)nodes.push(stop);

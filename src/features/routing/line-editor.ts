@@ -56,6 +56,20 @@ function nearest(lines:LineRoute[],p:Cell,radius:number,exclude?:Cell){
 /** 端点をセル中央へ合わせる。@param p 入力位置 @returns 中央 */
 function center(p:RoutePoint):RoutePoint{return {...p,x:Math.floor(p.x)+.5,y:Math.floor(p.y)+.5};}
 
+/** 端点をセル中央に補正した場合も、重なった既存頂点の接続先を引き継ぐ。
+ * @param lines 接続候補のルート
+ * @param p 入力位置
+ * @param radius 頂点に吸着する距離
+ * @param exclude 再編集で移動中の頂点
+ * @returns 位置と接続先をそろえた端点
+ */
+function endpointAt(lines: LineRoute[], p: RoutePoint, radius: number, exclude?: Cell): RoutePoint {
+  const nearby = nearest(lines, p, radius, exclude);
+  if (nearby) return nearby;
+  const snapped = center(p);
+  return nearest(lines, snapped, 0, exclude) ?? snapped;
+}
+
 /** ワールドと地域に共通の設定ルートの作図・選択。座標は各図面の最小セル単位。 */
 export class LineEditor {
   /** 編集と画面の切替を接続する。@param changed 変更前のルートを受け取る処理 @param setEditing 再編集に合わせてツールを切り替える処理 @returns 編集ツール */
@@ -64,7 +78,7 @@ export class LineEditor {
   selected?:LineRoute;
   private start?: RoutePoint;
   // 新規は追加する1本だけ、再編集は分岐の追従も取り消せるよう全ルートを図面と同じ順に保持する。
-  private pending?: { lines: LineRoute[]; index: number };
+  private pending?: { lines: LineRoute[]; index: number; error?: string };
   /** 手を加えている下書きを取得する。@param なし @returns 編集対象 */
   private get draft(): LineRoute | undefined { return this.pending?.lines[this.pending.index]; }
   private preview?:Cell;
@@ -98,17 +112,20 @@ export class LineEditor {
     this.setEditing(true);
     update();
   }
-  /** 全体を検証してから新規配置または共有点を含む形状変更を一度で反映する。@param doc 図面 @returns 確定できない理由、成功時は空文字 */
-  confirm(doc: MapDrawing): string {
+  /** 全体を検証してから新規配置または共有点を含む形状変更を一度で反映する。@param doc 図面 @param connect ワールドの共有頂点に接続先を反映する処理 @returns 確定できない理由、成功時は空文字 */
+  confirm(doc: MapDrawing, connect?: (routes: LineRoute[], targets: RoutePoint[]) => void): string {
     const line = this.draft, lines = this.book.routes;
     if (!line || !this.pending || this.drag) return 'ルートの編集中です。';
-    const error = issue(this.selected ? this.pending.lines : [...lines, line], doc);
-    if (error) return error;
+    const next = this.selected ? this.pending.lines.slice() : [...lines, line];
+    const index = this.selected ? this.pending.index : lines.length;
+    connect?.(next, line.points);
+    const error = issue(next, doc);
+    if (error) { this.pending.error = error; return error; }
     const before = lines.slice();
-    if (this.selected) {
-      for (const [i, route] of this.pending.lines.entries()) lines[i] = { ...lines[i], points: route.points };
-    } else lines.push(line);
-    const selected = this.selected ? lines[this.pending.index] : line;
+    for (const [i, route] of next.entries()) {
+      if (route !== lines[i]) lines[i] = lines[i] ? { ...lines[i], points: route.points } : route;
+    }
+    const selected = lines[index];
     this.cancel();
     this.selected = selected;
     this.changed(before);
@@ -119,7 +136,7 @@ export class LineEditor {
   down(p: RoutePoint, step: number, placing: boolean, warn: (s: string) => void) {
     const lines = this.book.routes, radius = Math.min(.49, 6 / step);
     if (placing && !this.draft) {
-      const at = nearest(lines, p, radius) ?? center(p);
+      const at = endpointAt(lines, p, radius);
       this.selected = undefined;
       if (!this.start) { this.start = at; this.preview = at; return true; }
       if (!lengthOf(this.start, at)) { warn('始点と終点は別の位置にしてください。'); return true; }
@@ -142,7 +159,7 @@ export class LineEditor {
   /** 下書きだけを動かす。確定済みの編集では共有点を一緒に動かす。@param p 図面位置 @param step セル幅 @returns 再描画の要否 */
   move(p: RoutePoint, step: number) {
     const lines = this.book.routes, radius = Math.min(.49, 6 / step);
-    if (this.start) { this.preview = nearest(lines, p, radius) ?? center(p); return true; }
+    if (this.start) { this.preview = endpointAt(lines, p, radius); return true; }
     const d = this.drag, active = this.draft;
     if (!active || !this.pending) return false;
     if (!d) {
@@ -157,7 +174,8 @@ export class LineEditor {
     if (d.vertex) for (const line of source) {
       if (!lengthOf(d.vertex, line.points[0]) || !lengthOf(d.vertex, line.points.at(-1)!)) endpoint = true;
     }
-    const target = nearest(this.selected ? source : lines, p, radius, this.selected ? d.vertex : undefined) ?? (endpoint ? center(p) : p);
+    const candidates = this.selected ? source : lines, exclude = this.selected ? d.vertex : undefined;
+    const target = endpoint ? endpointAt(candidates, p, radius, exclude) : nearest(candidates, p, radius, exclude) ?? p;
     // ドラッグ中は動かす点を持つルートの配列だけを複製する。
     const next = source.slice();
     if (d.vertex) {
@@ -188,7 +206,11 @@ export class LineEditor {
       const line = pending.lines[pending.index];
       if (drag.insert) {
         if (nearest([line], drag.insert, 0)) warn('同じルートの点は重ねられません。');
-        else line.points.splice(drag.index, 0, drag.insert);
+        else {
+          const existing = nearest(this.selected ? pending.lines : this.book.routes, drag.insert, 0);
+          line.points.splice(drag.index, 0, { ...(existing ?? drag.insert) });
+          pending.error = undefined;
+        }
       }
       return true;
     }
@@ -201,6 +223,7 @@ export class LineEditor {
         return true;
       }
     }
+    pending.error = undefined;
     pending.lines = drag.lines;
     return true;
   }
@@ -219,6 +242,7 @@ export class LineEditor {
         return true;
       }
     }
+    this.pending.error = undefined;
     line.points.splice(i, 1);
     this.hover = undefined;
     return true;
@@ -236,6 +260,13 @@ export class LineEditor {
     if(!line&&!this.start)return;
     actions.replaceChildren();
     if (this.start || this.draft) {
+      if (this.pending?.error) {
+        const error = document.createElement('div');
+        error.className = 'route-confirm-error';
+        error.setAttribute('role', 'alert');
+        error.textContent = this.pending.error;
+        actions.append(error);
+      }
       if (this.draft) actions.append(themedButton('確定', finish.bind(null, true)));
       actions.append(themedButton('キャンセル', finish.bind(null, false)));
     }

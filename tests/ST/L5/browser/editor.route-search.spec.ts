@@ -459,20 +459,157 @@ test('地域のルート下書きで制御点を編集し、取消と確定を�
   await expect(info).toContainText('32 m');
 });
 
-test('ワールドの下書きで交差を迂回し、確定前の変更を破棄できる', /** 不正な直線を修正して確定し、分岐を取り消して既存の線を保つ。@param fixture 画面 @returns 完了 */ async ({page}) => {
+test('ワールドの交差を確定して保存し、交差位置を経由しても乗り換えない', /** 2本の交差を保存往復し、経由地の所属と再試行を検証する。@param fixture 画面 @returns 完了 */ async ({page}) => {
+  await beginWorld(page);
+  const tools = page.locator('.world-tools'), info = page.locator('.world-selection');
+  const ok = page.locator('.world-pen-actions').getByRole('button',{name:'確定',exact:true});
+  await tools.locator('[data-world-tool=set-route]').click();
+  await clickWorld(page,10,5); await clickWorld(page,10,11); await ok.click();
+  await clickWorld(page,5,8); await clickWorld(page,15,8); await ok.click();
+  await expect(info).toContainText('100%');
+  const download = page.waitForEvent('download');
+  await page.locator('.world-header [data-world-command=save]').click();
+  const buffer = await readFile((await (await download).path())!);
+  await page.goto('/');
+  await page.locator('#file').setInputFiles({name:'crossing.smepkg',mimeType:'application/x-smepkg',buffer});
+  await tools.locator('[data-world-tool=route]').click();
+  await clickWorld(page,10,5); await clickWorld(page,15,8);
+  await expect(info).toContainText('指定地点を結ぶ経路がありません');
+  await clickWorld(page,10,11);
+  await expect(info).toContainText('行程 12km');
+  await page.getByRole('button',{name:'経由地を追加',exact:true}).click();
+  await clickWorld(page,10,8);
+  await expect(info).toContainText('指定地点を結ぶ経路がありません');
+  await clickWorld(page,10,9);
+  await expect(info).toContainText('行程 12km');
+});
+
+test('地域で別ルートを横切る線を確定し、交差だけでは分岐しない', /** 地域の確定と探索で線分同士の交差と分岐を区別する。@param fixture 画面 @returns 完了 */ async ({page}) => {
+  const doc = createDocument(16,16);
+  doc.routes = [{id:crypto.randomUUID(),travelModeId:'walk',speedPercent:100,points:[{x:12.5,y:4.5},{x:12.5,y:16.5}]}];
+  await page.goto('/');
+  await page.locator('#file').setInputFiles({name:'region-crossing.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(doc))});
+  await enterRegionFromWorld(page);
+  await page.getByRole('button',{name:'ルート設定',exact:true}).click();
+  await click(page,4,10); await click(page,20,10);
+  await page.getByRole('button',{name:'確定',exact:true}).click();
+  const info = page.locator('#selection-info');
+  await expect(info).toContainText('100%');
+  await page.getByRole('button',{name:'ルート探索',exact:true}).click();
+  await click(page,4,10); await click(page,12,16);
+  await expect(info).toContainText('指定地点を結ぶ経路がありません');
+  await click(page,20,10);
+  await expect(info).toContainText('行程 32m');
+});
+
+test('地域の丸印から外れてもセル中央で一致する端点は接続先を引き継ぐ', /** 始点・終点・ドラッグ・制御点の追加で地域IDが保存されることを確認する。@param fixture 画面 @returns 完了 */ async ({page}) => {
+  await beginWorld(page);
+  const tools = page.locator('.world-tools'), dialog = page.getByRole('dialog');
+  await tools.locator('[data-world-tool=region]').click(); await clickWorld(page,10,8);
+  await dialog.getByLabel('地域名').fill('乗換地点');
+  await dialog.getByRole('button',{name:'確定',exact:true}).click();
+  await expect(page.locator('.world-selection')).toContainText('乗換地点');
+  await tools.locator('[data-world-tool=set-route]').click();
+  const ok = page.locator('.world-pen-actions').getByRole('button',{name:'確定',exact:true});
+  // 16pxセルの中心から斜めに約9.9pxずらし、地域の8px・頂点の6pxの判定外を指定する。
+  const corner = await worldCell(page,10,8);
+  corner.x += 7; corner.y += 7;
+  await page.mouse.click(corner.x,corner.y); await clickWorld(page,15,8); await ok.click();
+  await page.mouse.click(corner.x,corner.y); await clickWorld(page,10,13); await ok.click();
+  await clickWorld(page,5,8); await page.mouse.click(corner.x,corner.y); await ok.click();
+  await clickWorld(page,10,3); await clickWorld(page,10,6);
+  const start = await worldCell(page,10,6);
+  await page.mouse.move(start.x,start.y); await page.mouse.down();
+  await page.mouse.move(corner.x,corner.y,{steps:8}); await page.mouse.up(); await ok.click();
+  await clickWorld(page,7,5); await clickWorld(page,13,11);
+  await clickWorld(page,10,8); await ok.click();
+  const download = page.waitForEvent('download');
+  await page.locator('.world-header [data-world-command=save]').click();
+  const saved = await WorkPackage.open(new Blob([new Uint8Array(await readFile((await (await download).path())!))]));
+  const state = saved.drawingBase(), lines = state.drawing.routes!;
+  expect(lines).toHaveLength(5);
+  for (const point of [lines[0].points[0],lines[1].points[0],lines[2].points[1],lines[3].points[1],lines[4].points[1]]) {
+    expect(point).toEqual({x:10.5,y:8.5,regionId:state.regions[0].id});
+  }
+});
+
+test('地域IDのない共有点を分岐の確定と地域移動で接続し、取消と履歴で元に戻せる', /** 既存の2本に追加した分岐と、未接続の3本を直接動かす場合を保存往復する。@param fixture 画面 @returns 完了 */ async ({page}) => {
+  const marker = {x:2.5,y:2.5};
+  const routes = [{x:8.5,y:2.5},{x:2.5,y:8.5},{x:1.5,y:1.5}].map(
+    /** 地域と同じ座標に接続先なしの端点を作る。@param end 反対側の端点 @returns 設定ルート */
+    end => ({id:crypto.randomUUID(),travelModeId:'walk',speedPercent:100,points:[marker,end]}));
+  const header = page.locator('.world-header'), tools = page.locator('.world-tools');
+  /** 既存の未接続ルートを開く。@param count ルート数 @param x 共有点の列 @returns 完了 */
+  async function open(count: number, x = 2): Promise<void> {
+    const worldRoutes = routes.slice(0,count).map(/** 共有点を指定列に置く。@param line 元の線 @returns 試験用ルート */ line =>
+      ({...line,points:[{x:x+.5,y:marker.y},line.points[1]]}));
+    const buffer = await encodeFixture(JSON.stringify(createDocument(16,16)),{worldRoutes,modes:[]});
+    await page.goto('/');
+    await page.locator('#file').setInputFiles({name:'shared.smepkg',mimeType:'application/x-smepkg',buffer});
+    await expect(tools).toBeVisible();
+  }
+  /** 保存した作品を再読込する。@param なし @returns ワールドの状態 */
+  async function snapshot() {
+    const download = page.waitForEvent('download');
+    await header.locator('[data-world-command=save]').click();
+    const data = await readFile((await (await download).path())!);
+    return (await WorkPackage.open(new Blob([new Uint8Array(data)]))).drawingBase();
+  }
+  /** 3本の接続先と地域の位置を照合する。@param x 移動後の列 @returns 完了 */
+  async function connected(x: number): Promise<void> {
+    const state = await snapshot();
+    expect(state.regions[0].position.X).toBe(x);
+    expect(state.drawing.routes).toHaveLength(3);
+    for (const line of state.drawing.routes!) {
+      expect(line.points).toContainEqual({x:x+.5,y:2.5,regionId:state.regions[0].id});
+    }
+  }
+  await open(2);
+  await tools.locator('[data-world-tool=set-route]').click();
+  await clickWorld(page,6,6); await clickWorld(page,2,2);
+  await page.keyboard.press('Escape');
+  expect((await snapshot()).drawing.routes).toEqual(routes.slice(0,2));
+  await clickWorld(page,6,6); await clickWorld(page,2,2);
+  await page.locator('.world-pen-actions').getByRole('button',{name:'確定',exact:true}).click();
+  await connected(2);
+  await header.locator('[data-world-command=undo]').click();
+  expect((await snapshot()).drawing.routes).toEqual(routes.slice(0,2));
+  await header.locator('[data-world-command=redo]').click();
+  await connected(2);
+  await tools.locator('[data-world-tool=select]').click();
+  await dragWorld(page,[2,2],[3,2]);
+  await connected(3);
+  await open(3);
+  await dragWorld(page,[2,2],[3,2]);
+  await connected(3);
+  await header.locator('[data-world-command=undo]').click();
+  expect((await snapshot()).drawing.routes).toEqual(routes);
+  await header.locator('[data-world-command=redo]').click();
+  await connected(3);
+  // 既に離れた地域を分岐点に戻し、別のセルへ移動しても3本が付いてくる。
+  await open(3,3);
+  await dragWorld(page,[2,2],[3,2]);
+  await connected(3);
+  await dragWorld(page,[3,2],[4,2]);
+  await connected(4);
+});
+
+test('ワールドの下書きで線分重複を迂回し、確定前の変更を破棄できる', /** 不正な直線を修正して確定し、分岐を取り消して既存の線を保つ。@param fixture 画面 @returns 完了 */ async ({page}) => {
   await beginWorld(page);
   const tool = page.locator('.world-tools [data-world-tool=set-route]'), info = page.locator('.world-selection');
   const actions = page.locator('.world-pen-actions'), ok = actions.getByRole('button',{name:'確定',exact:true});
   await tool.click();
-  await clickWorld(page,10,6); await clickWorld(page,10,10);
+  await clickWorld(page,8,8); await clickWorld(page,12,8);
   await ok.click();
   await expect(tool).toHaveClass(/active/);
   await clickWorld(page,5,8); await clickWorld(page,15,8);
   await ok.click();
-  await expect(page.locator('.world-status')).toContainText('交差');
+  await expect(page.locator('.world-status')).toContainText('重複');
+  await expect(actions.getByRole('alert')).toContainText('重複');
   await expect(ok).toBeVisible();
   await dragWorld(page,[10,8],[10,13]);
   await expect(info).toContainText('制御点 1個');
+  await expect(actions.getByRole('alert')).toHaveCount(0);
   await ok.click();
   await expect(info).toContainText('100%');
   await expect(tool).toHaveClass(/active/);
@@ -503,7 +640,8 @@ test('ワールドの下書きで交差を迂回し、確定前の変更を破�
   const bend = await worldCell(page,10,13);
   await page.mouse.click(bend.x,bend.y,{button:'right'});
   await ok.click();
-  await expect(page.locator('.world-status')).toContainText('交差');
+  await expect(page.locator('.world-status')).toContainText('重複');
+  await expect(actions.getByRole('alert')).toContainText('重複');
   await expect(info).toContainText('制御点 0個');
   await dragWorld(page,[10,8],[10,14]);
   await ok.click();

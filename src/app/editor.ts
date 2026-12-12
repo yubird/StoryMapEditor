@@ -909,7 +909,7 @@ export class Editor {
     this.feedback.clearStatus();
     if (confirm) {
       const error = this.lines.confirm(this.doc);
-      if (error) this.message(error, true);
+      if (error) { this.update(); this.message(error, true); }
       return;
     }
     this.lines.cancel();

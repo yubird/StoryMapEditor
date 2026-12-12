@@ -39,12 +39,12 @@ function locate(at:Cell,surface:Surface):CellKey {
 function center(at:CellKey,n:number):Cell {const p=cell(at);return {x:(p.x+.5)/n,y:(p.y+.5)/n};}
 /** 施設の入口・接続済みマーカー・図面座標を探索地点に直す。@param stop 入力 @param surface 図面 @param roads 道路集合 @param world ワールドか @returns 探索候補 */
 function candidates(stop:Stop,surface:Surface,roads:Set<CellKey>,world:boolean) {
-  const options:{at:CellKey;onLine?:boolean;facilityId?:string;name?:string;entrance?:number}[]=[];
+  const options:{at:CellKey;routeId?:string;facilityId?:string;name?:string;entrance?:number}[]=[];
   if ('regionId' in stop || 'landmarkId' in stop) {
     if (!world || Object.keys(stop).length!==1) throw new Error('地域IDと目印IDはワールドで個別に指定してください。');
     for (const route of surface.routes) for (const p of route.points) {
       if ('regionId' in stop ? p.regionId===stop.regionId : p.landmarkId===stop.landmarkId) {
-        options.push({at:routeKey(p),onLine:true});
+        options.push({at:routeKey(p),routeId:route.id});
         return options;
       }
     }
@@ -55,7 +55,7 @@ function candidates(stop:Stop,surface:Surface,roads:Set<CellKey>,world:boolean) 
     const at=locate(stop,surface);
     const point={x:stop.x*surface.division,y:stop.y*surface.division};
     const hit=nearLine(surface.routes,point,.55);
-    if (hit) { options.push({at:routeKey(hit.at),onLine:true}); return options; }
+    if (hit) { options.push({at:routeKey(hit.at),routeId:hit.line.id}); return options; }
     if (world) return options;
     const resolved=regionWalkStop(surface.tunnels ?? [],point,at,roads.has(at),.55);
     if (resolved!==undefined) options.push({at:resolved});
@@ -190,17 +190,17 @@ export function queryRegion({name,args,surface,current}:RegionRequest,paint:Pain
   if (args.stops) {
     const roads=new Set<CellKey>();
     for (const [at,kind] of Object.entries(paint)) if (kind==='road' || kind==='street') roads.add(at as CellKey);
-    const used:CellKey[]=[], onLine:boolean[]=[];
+    const used:CellKey[]=[], stopRouteIds: (string | undefined)[]=[];
     stops=[];
     for (const stop of args.stops) {
       const choices=candidates(stop,surface,roads,world);
       if (!choices.length) return {source,status:world?'noRoute':'noRoad',stopIndex:used.length,requestedStop:stop,message:world?'指定地点に接続するルートがありません。':'指定地点に道路・トンネル・設定ルートがないか、出入り口に接する道路がありません。'};
-      const options=choices.map(/** 選べる入口・道路を返す。@param candidate 道路候補 @returns 地点 */ ({at,onLine,...info})=>({...info,point:center(at,n)}));
+      const options=choices.map(/** 選べる入口・道路を返す。@param candidate 道路候補 @returns 地点 */ ({at,routeId,...info})=>({...info,point:center(at,n)}));
       if (choices.length>1) return {source,status:'chooseRoad',stopIndex:used.length,options,message:'使用する入口または候補のpointを指定してください。'};
-      used.push(choices[0].at);onLine.push(!!choices[0].onLine);stops.push(options[0]);
+      used.push(choices[0].at);stopRouteIds.push(choices[0].routeId);stops.push(options[0]);
     }
     if (new Set(used).size!==used.length) throw new Error('同じ位置を複数の地点に指定できません。');
-    walk=findRegionWalk(roads,used,surface.tunnels,surface.routes,onLine);
+    walk=findRegionWalk(roads,used,surface.tunnels,surface.routes,stopRouteIds);
   } else if (!walk) {
     return {source,stops,status:current.busy?'searching':current.warning?'warning':current.active?'selecting':'inactive',message:current.warning || undefined};
   }

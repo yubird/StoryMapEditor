@@ -134,9 +134,9 @@ function pop(heap:Frontier[]):Frontier {
   return first;
 }
 
-/** 辺でつながる道路内の計測線とトンネルの実距離で、指定順を保つ最短行程を探索する。@param roads 道路 @param stops 指定順の頂点 @param tunnels 地域トンネル @param lines 設定ルート @param onLine 設定ルート上の地点 @returns 行程、到達不可はnull */
-export function findRegionWalk(roads:Set<CellKey>,stops:CellKey[],tunnels:readonly EndpointTunnel[]=[],lines:LineRoute[]=[],onLine:boolean[]=[]):RegionWalk|null {
-  const groups=components(roads),links=tunnelLinks(roads,stops.filter(/** 地下・道路の指定を残す。@param at 位置 @param i 順番 @returns 採否 */ (at,i)=>!onLine[i]),tunnels),positions=new Map<CellKey,Cell>();
+/** 辺でつながる道路内の計測線とトンネルの実距離で、指定順を保つ最短行程を探索する。@param roads 道路 @param stops 指定順の頂点 @param tunnels 地域トンネル @param lines 設定ルート @param stopRouteIds 各地点で選択した設定ルートのID（道路・地下は未指定） @returns 行程、到達不可はnull */
+export function findRegionWalk(roads:Set<CellKey>,stops:CellKey[],tunnels:readonly EndpointTunnel[]=[],lines:LineRoute[]=[],stopRouteIds: (string | undefined)[]=[]):RegionWalk|null {
+  const groups=components(roads),links=tunnelLinks(roads,stops.filter(/** 地下・道路の指定を残す。@param at 位置 @param i 順番 @returns 採否 */ (at,i)=>!stopRouteIds[i]),tunnels),positions=new Map<CellKey,Cell>();
   /** 頂点の座標を一度だけ復元する。@param at セルキー @returns 座標 */
   function position(at:CellKey):Cell {
     let p=positions.get(at);if(!p) {p=cell(at);positions.set(at,p);}return p;
@@ -153,7 +153,7 @@ export function findRegionWalk(roads:Set<CellKey>,stops:CellKey[],tunnels:readon
     bounds.left=Math.min(bounds.left,p.x);bounds.right=Math.max(bounds.right,p.x);
     bounds.top=Math.min(bounds.top,p.y);bounds.bottom=Math.max(bounds.bottom,p.y);
   }
-  const nodes=connectLines(links,roads,lines,stops,onLine);
+  const nodes=connectLines(links,roads,lines,stops,stopRouteIds);
   /** 道路側の連結成分を返す。@param node 頂点 @returns 道路成分 */
   function component(node:WalkNode){return typeof node==='string'?groups.get(node):undefined;}
   const edges:WalkEdge[]=[];

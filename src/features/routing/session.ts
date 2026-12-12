@@ -34,7 +34,7 @@ export abstract class RouteSession {
   /** モード専用の探索Workerを作る。@param なし @returns Worker */
   protected abstract createWorker(): Worker;
   book?:RouteBook;
-  private onLine:boolean[]=[];
+  private stopRouteIds: (string | undefined)[]=[];
   walk: RegionWalk | null = null;
   stops: CellKey[] = [];
   busy = false;
@@ -43,7 +43,7 @@ export abstract class RouteSession {
   private worker: Worker | null = null;
   private retryIndex: number | null = null;
   /** 探索を終了し、処理中の計算も取り消す。@param なし @returns なし */
-  clear(): void { this.worker?.terminate(); this.worker = null; this.stops = []; this.onLine=[]; this.walk = null; this.busy = false; this.warning = ''; this.retryIndex = null; this.addingWaypoint = false; }
+  clear(): void { this.worker?.terminate(); this.worker = null; this.stops = []; this.stopRouteIds=[]; this.walk = null; this.busy = false; this.warning = ''; this.retryIndex = null; this.addingWaypoint = false; }
   /** 次の経路上のクリックで経由地を一つ追加する状態にする。@param なし @returns なし */
   beginWaypoint(): void { if (!this.busy && this.walk && this.stops.length < 12) { this.addingWaypoint = true; this.warning = ''; } }
   /** 出発点・到着点・経由地を追加する。@param doc 地域の道路とトンネル。ワールドならnull @param at 選択セル @param changed 画面更新 @param pointer 実際のクリック位置 @param tolerance 坑口・内部経路の選択余白 @returns なし */
@@ -63,7 +63,7 @@ export abstract class RouteSession {
       return;
     }
     at=stop;
-    if (!this.stops.length) { this.stops = [at]; this.onLine=[!!hit]; this.warning = ''; changed(); return; }
+    if (!this.stops.length) { this.stops = [at]; this.stopRouteIds=[hit?.line.id]; this.warning = ''; changed(); return; }
     if (this.stops.includes(at)) { this.warning = '別の位置を選んでください。'; changed(); return; }
     let editedIndex: number;
     if (this.stops.length === 1) { this.stops.push(at); editedIndex = 1; }
@@ -72,14 +72,14 @@ export abstract class RouteSession {
       if (this.stops.length >= 12) { this.warning = '経由地は最大10か所です。'; changed(); return; }
       editedIndex = this.stops.length - 1; this.stops.splice(editedIndex, 0, at);
     }
-    if(this.retryIndex===null)this.onLine.splice(editedIndex,0,!!hit);
-    else this.onLine[editedIndex]=!!hit;
+    if(this.retryIndex===null)this.stopRouteIds.splice(editedIndex,0,hit?.line.id);
+    else this.stopRouteIds[editedIndex]=hit?.line.id;
     this.retryIndex = null; this.addingWaypoint = false;
     this.warning = ''; this.busy = true; this.walk = null; changed();
     this.worker?.terminate(); this.worker = this.createWorker();
     this.worker.onmessage = completed; this.worker.onerror = failed;
     const roads: CellKey[] = []; for (const [key, value] of Object.entries(doc?.paint ?? {})) if (value === 'road' || value === 'street') roads.push(key as CellKey);
-    this.worker.postMessage({roads,lines:this.book?.routes??[],onLine:this.onLine, stops:this.stops, tunnels:doc?.tunnels ?? []}); const session = this;
+    this.worker.postMessage({roads,lines:this.book?.routes??[],stopRouteIds:this.stopRouteIds, stops:this.stops, tunnels:doc?.tunnels ?? []}); const session = this;
     /** 結果を一時表示へ反映する。@param event 経路 @returns なし */
     function completed(event: MessageEvent<RegionWalk | null>): void { session.busy = false; session.walk=event.data;
       session.retryIndex = event.data ? null : editedIndex; session.warning = event.data ? '' : session.book?.routes.length ? '指定地点を結ぶ経路がありません。' : '到達できる道路経路がありません。'; session.worker?.terminate(); session.worker = null; changed(); }

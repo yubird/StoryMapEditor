@@ -35,12 +35,33 @@ test('移動時間を縮尺と速度から計算する', /** 代表的な所要�
   assert.equal(travelTime(4, 4), '1時間'); assert.equal(travelTime(4, 10), '24分'); assert.equal(travelTime(2, 40), '3分');
 });
 
-import { extendWorld, needsWideApproval, worldState, worldStroke } from '../../../src/features/world/editing.ts';
+import { connectWorldMarkers, extendWorld, needsWideApproval, worldState, worldStroke } from '../../../src/features/world/editing.ts';
 import { History } from '../../../src/features/history/history.ts';
 import { point } from '../../../src/utils/grid.ts';
 
 /** 小さなワールドを作る。@param cols 列数 @returns 編集状態 */
 function fixture(cols = 256) { return worldState({ name: '作品', cols, rows: 256, cellKilometers: 4, north: 'top', wideWorldApproved: false }); }
+
+test('ワールドの操作対象と一致する頂点だけを地域・目印に接続する', /** 線分途中・セル中央以外・未操作の点と編集前の配列を保護する。@param なし @returns なし */ () => {
+  const state = fixture(), center = {x:4.5,y:5.5}, flag = {x:9.5,y:5.5};
+  state.regions.push({id:'a',position:point(4,5,1)},{id:'b',position:point(7,5,1)});
+  state.landmarks.push({id:'port',name:'港',subtitle:'',paletteId:state.palette[0].id,position:point(9,5,1)});
+  const line = {id:'line',travelModeId:'walk',speedPercent:100,points:[center,flag]};
+  const branch = {...line,id:'branch',points:[{x:4.5,y:5.49},center,{x:7.5,y:5.5}]};
+  const crossing = {...line,id:'crossing',points:[{x:4.5,y:1.5},{x:4.5,y:8.5}]};
+  const routes = [line,branch,crossing];
+  connectWorldMarkers(state,routes,line.points);
+  assert.deepEqual(routes[0].points,[{...center,regionId:'a'},{...flag,landmarkId:'port'}]);
+  assert.deepEqual(routes[1].points,[{x:4.5,y:5.49},{...center,regionId:'a'},{x:7.5,y:5.5}]);
+  assert.equal(routes[2],crossing);
+  assert.deepEqual(line.points,[{x:4.5,y:5.5},{x:9.5,y:5.5}]);
+  state.regions.push({id:'c',position:point(9,5,1)});
+  const ambiguous = [line];
+  connectWorldMarkers(state,ambiguous,[flag]);
+  assert.equal(ambiguous[0],line);
+  connectWorldMarkers(state,ambiguous,[{...flag,landmarkId:'port'}]);
+  assert.deepEqual(ambiguous[0].points[1],{...flag,landmarkId:'port'});
+});
 
 test('左上の拡張は地形・名称範囲を基準セル単位で追従させる', /** 座標と履歴の整合性を検証する。@param なし @returns なし */ () => {
   const state = fixture(); state.drawing.paint['2,3'] = 'forest';
