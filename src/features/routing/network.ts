@@ -93,6 +93,18 @@ export function connectLines(links:Links,roads:Set<CellKey>,lines:LineRoute[],st
   return result;
 }
 
+export const speedRatio = { min: 10, max: 400, step: 10 } as const;
+
+/** 比率が入力・保存できる範囲と刻みに合うか判定する。@param value 速度比率（%） @returns 有効な比率か */
+export function isSpeedRatio(value: unknown): value is number {
+  return typeof value === 'number' && value >= speedRatio.min && value <= speedRatio.max && value % speedRatio.step === 0;
+}
+
+/** プリセットの速度にルートの比率を適用する。@param speed 移動手段の速度（km/h） @param percent 速度比率（%） @returns 適用後の速度（km/h） */
+export function routeSpeed(speed: number, percent: number): number {
+  return speed * (percent / 100);
+}
+
 /** 実際の利用部分だけを速度別に合算する。@param edges 行程 @param meters 単位長のメートル数 @param book 移動設定 @returns 分単位の所要時間 */
 export function travelMinutes(edges:WalkEdge[],meters:number,book:RouteBook):number[]{
   const totals=[0,0,0];
@@ -100,7 +112,7 @@ export function travelMinutes(edges:WalkEdge[],meters:number,book:RouteBook):num
     const line=edge.routeId?book.routes.find(/** 対象を照合する。@param r ルート @returns 一致 */ r=>r.id===edge.routeId):undefined;
     const mode=book.modes.find(/** 速度を参照する。@param m 登録手段 @returns 一致 */ m=>m.id===line?.travelModeId)??walking;
     const km=lengthOf(cell(edge.from),cell(edge.to))*meters/1000;
-    for(let i=0;i<3;i++)totals[i]+=km*60/(mode.speeds[i]*((line?.speedPercent??100)/100));
+    for(let i=0;i<3;i++)totals[i]+=km*60/routeSpeed(mode.speeds[i],line?.speedPercent??100);
   }
   return totals.map(/** 合計後に切り上げる。@param t 分 @returns 表示分 */ t=>Math.max(1,Math.ceil(t-1e-9)));
 }

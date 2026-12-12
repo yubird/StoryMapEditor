@@ -45,7 +45,7 @@ async function validate(event: MessageEvent<{ blob: Blob; prepare: boolean }>): 
           const planTiles: TileFiles | undefined = tiles && new Map();
           const saved = await loaded.store.floorplan(facility.floorplanId, facility.id, planTiles) as { floorplan: unknown };
           validateWorkFloorFixtures(saved);
-          const plan = restorePackageFloorplan(loaded.document, saved.floorplan, loaded.store.palettesFor(facility.floorplanId), false, 40);
+          const plan = restorePackageFloorplan(loaded.document, saved.floorplan, loaded.store.palettesFor(facility.floorplanId), false);
           if (planTiles) {
             const content = JSON.stringify(compactPlan(plan as unknown as Record<string, unknown>, saved));
             await deliver({ status: 'floorplan', id: region.id, planId: facility.floorplanId, content }, planTiles);

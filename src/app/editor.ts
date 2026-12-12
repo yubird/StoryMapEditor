@@ -13,7 +13,7 @@ import { geometry } from '../features/mcp/place-geometry.ts';
 import { renderMap, type RenderArgs, type RenderData } from '../features/mcp/render.ts';
 import { runQuery } from '../features/mcp/worker-query.ts';
 import type { CommentArgs } from '../features/mcp/comments.worker.ts';
-import { readRegion, type RegionArgs } from '../features/mcp/region.ts';
+import { readRouteOrLayers, type RegionArgs } from '../features/mcp/region.ts';
 import { diagramPlaces, readPlaces, sameDiagram, type Diagram } from '../features/mcp/places.ts';
 import { editorViewport } from '../features/mcp/context.ts';
 import { refreshEntrances } from '../features/placed-assets/entrances.ts';
@@ -108,7 +108,7 @@ export class Editor {
   private commentTool = false;
   private selectedComment: string | null = null;
   private commentDrag: { before: MapDocument; id: string; offset: Cell } | null = null;
-  private lines=new LineEditor(this.commitRoutes.bind(this));
+  private lines=new LineEditor(this.commitRoutes.bind(this), this.setRouteEditing.bind(this));
   private route = new RegionRoute();
   private feedback = new EditorFeedback(this.syncCommandState.bind(this));
   private modeBaseline: string | null = null;
@@ -253,7 +253,7 @@ export class Editor {
     let root=facility.floorplan;
     if (!root && facility.floorplanId) {
       const store=local.sources.get(facility.floorplanId);
-      if (store) root=await loadPackageFloorplan(doc,facility,store,true,40);
+      if (store) root=await loadPackageFloorplan(doc,facility,store,true);
     }
     signal.throwIfAborted();
     const plan=root && floorAt(root,diagram.floorNumber);
@@ -327,9 +327,16 @@ export class Editor {
     } else if (args.workId!==undefined || (args.diagram && args.viewport)) throw new Error('図面の指定を確認してください。');
     if (!diagram || diagram.workId!==context.work.id) throw new Error('対象の作品・図面を取得し直してください。');
     if (diagram.mode==='world' && (diagram.regionId!==undefined || diagram.facilityId!==undefined || diagram.floorNumber!==undefined)) throw new Error('ワールドの図面指定が不正です。');
+    if (name==='get_world_route') {
+      if (diagram.mode!=='world' || !sameDiagram(diagram,context.viewport.diagram)) throw new Error('対象のワールドを開いてください。');
+      const drawing=world.mcpDrawing().drawing;
+      const result=await readRouteOrLayers(name,args,drawing,world.mcpRoute(),context.tool==='route',signal);
+      if (!sameDiagram(diagram,this.mcpContext().viewport.diagram)) throw new Error('照会中に図面が変わりました。');
+      return {work:context.work,diagram,north:context.north,cellMeters:drawing.cellMeters,coordinateUnit:'baseCell',origin:'topLeftZeroBased',...result};
+    }
     if (name==='get_region_route' || name==='inspect_region_layers') {
       if (diagram.mode!=='region' || !sameDiagram(diagram,context.viewport.diagram)) throw new Error('対象の地域マップを開いてください。');
-      const result=await readRegion(name,args,this.doc,this.route,this.tool==='route',signal);
+      const result=await readRouteOrLayers(name,args,this.doc,this.route,this.tool==='route',signal);
       if (!sameDiagram(diagram,this.mcpContext().viewport.diagram)) throw new Error('照会中に図面が変わりました。');
       return {work:context.work,diagram,region:'region' in context ? context.region : undefined,north:context.north,cellMeters:this.doc.cellMeters,coordinateUnit:'baseCell',origin:'topLeftZeroBased',...result};
     }
@@ -349,7 +356,7 @@ export class Editor {
       if (args.includeBuildings && !plan) throw new Error('建物の重ね表示には間取り図面を指定してください。');
       let targetBounds:ReturnType<typeof geometry>['bounds']=null;
       if (args.id!==undefined) {
-        const places=doc ? diagramPlaces(doc,plan,'get_place',args,root) : world.mcpPlaces('get_place',args);
+        const places=doc ? diagramPlaces(doc,plan,'get_place',args,root,world.travelModes) : world.mcpPlaces('get_place',args);
         const match=places.places.find(/** 中心にする対象を特定する。@param place 場所 @returns 一致するか */ place=>place.id===args.id);
         if (match?.kind==='building' && !match.cells?.length) throw new Error('この階に建物の登録範囲がありません。');
         if (!match) throw new Error('指定の場所が見つかりません。');
@@ -365,7 +372,7 @@ export class Editor {
       } else data={mode:'world',...worldData};
       result=await renderMap(world.mcpImages,data,args,signal,center,targetBounds);
     } else {
-      const data=doc ? diagramPlaces(doc,plan,name,args,root) : world.mcpPlaces(name,args);
+      const data=doc ? diagramPlaces(doc,plan,name,args,root,world.travelModes) : world.mcpPlaces(name,args);
       result=await readPlaces({name,args,data},signal);
       if (name==='get_place' && result.kind==='region') result.childDiagram={workId:context.work.id,mode:'region',regionId:result.id};
       if (name==='get_place' && doc && !plan) {
@@ -399,6 +406,7 @@ export class Editor {
     let selection = null;
     if (this.lights.selected) selection = {kind:'light',...describeLight(this.lights.selected,(plan ?? this.doc).division)};
     else if (this.selectedComment) selection = {kind:'comment', id:this.selectedComment};
+    else if (!plan && this.lines.selected) selection = {kind:'route',id:this.lines.selected.id};
     else if (tunnel) selection = {kind:'tunnel',id:tunnel.id,name:tunnel.name,part:this.rails.tunnelEditor.pickedPart};
     else if (picked && 'id' in picked) {
       const item = plan ? this.floorplan.selected() : this.selectedDirection() ?? this.selected();
@@ -457,7 +465,7 @@ export class Editor {
     }
     const scope = this.floorplan.plan() ? 'floorplan' : 'map';
     const world = this.session.workRegion && this.session.worldEditor ? { entries: this.session.worldEditor.worldPalette(), sharedUsages: this.sharedPaletteUsages.bind(this) } : undefined;
-    await this.paletteEditor.open(this.doc.palettes, scope, this.session.workRegion ? 40 : 20, world, this.session.readOnly, mount, this.applyPalettePanel.bind(this, scope));
+    await this.paletteEditor.open(this.doc.palettes, scope, undefined, world, this.session.readOnly, mount, this.applyPalettePanel.bind(this, scope));
   }
 
   /** パレットの変更を反映し、必要な保存の結果を返す。@param scope 編集モード @param result 入力内容 @returns 反映できたか */
@@ -466,7 +474,7 @@ export class Editor {
     if (removed && !this.session.worldEditor?.usesDrafts()) {
       if (!await this.dialog.open('色の削除を保存', [], '作品全体を保存し、現在のUndo／Redo履歴を消去します。保存後は色の削除を取り消せません。', undefined, '保存する')) return false;
       const before = this.doc, candidate = structuredClone(this.doc), wasDirty = this.dirty;
-      replacePalette(candidate, scope, result.palettes[scope], 40);
+      replacePalette(candidate, scope, result.palettes[scope]);
       this.doc = candidate;
       let saved = false;
       try { saved = await this.session.save(); }
@@ -482,7 +490,7 @@ export class Editor {
         paletteReferences = await this.session.worldEditor.paletteRemovalReferences(this.session.workRegion.id, before, this.session.packageSources, result.palettes);
       } finally { this.feedback.finishLoading(indicator); }
     }
-    replacePalette(this.doc, scope, result.palettes[scope], this.session.workRegion ? 40 : 20);
+    replacePalette(this.doc, scope, result.palettes[scope]);
     this.commit(before, false, paletteReferences);
     return true;
   }
@@ -888,7 +896,14 @@ export class Editor {
   private inside(p: Cell): boolean { return p.x >= 0 && p.y >= 0 && p.x < this.doc.cols * this.doc.division && p.y < this.doc.rows * this.doc.division; }
   /** セル位置をマップ内に収める。@param p 位置 @returns 範囲内の位置 */
   private clamp(p: Cell): Cell { return { x: Math.max(0, Math.min(this.doc.cols * this.doc.division - 1, p.x)), y: Math.max(0, Math.min(this.doc.rows * this.doc.division - 1, p.y)) }; }
-  /** 確定・取消後もルート設定を維持し、次の始点を待つ。@param confirm 確定するか @returns なし */
+  /** 下書きと選択をリセットせずに再編集の表示を切り替える。@param active 再編集中か @returns なし */
+  private setRouteEditing(active: boolean): void {
+    this.currentTool = active ? 'set-route' : 'select';
+    this.feedback.clearStatus();
+    if (active) focusToolCanvas(this.canvas);
+  }
+
+  /** 新規作成または再編集の下書きを確定・破棄する。@param confirm 確定するか @returns なし */
   private finishRoute(confirm: boolean): void {
     focusToolCanvas(this.canvas);
     this.feedback.clearStatus();
@@ -1215,7 +1230,7 @@ export class Editor {
           const grid = store.editGrid(facility.floorplanId);
           if (grid) plan.editGrid = grid;
           facility.floorplan = plan;
-        } else facility.floorplan = await loadPackageFloorplan(this.doc, facility, store, true, this.session.workRegion ? 40 : 20);
+        } else facility.floorplan = await loadPackageFloorplan(this.doc, facility, store, true);
       }
       finally { this.feedback.finishLoading(indicator); }
     }
@@ -1956,7 +1971,7 @@ export class Editor {
     if (this.session.readOnly) return;
     if (this.placingNew()) { this.placementPointer = event; this.placementShift = event.shiftKey; this.regionPointer.hideDirectionTooltip(); this.requestRender(); return; }
     if (this.lineBrush.editingShape) return;
-    if(!this.floorplan.plan()&&this.inside(this.pointerPosition(event))&&this.lines.move(this.pointerPosition(event),this.scale()/this.doc.division,this.doc)){this.requestRender();return;}
+    if(!this.floorplan.plan()&&this.inside(this.pointerPosition(event))&&this.lines.move(this.pointerPosition(event),this.scale()/this.doc.division)){this.requestRender();return;}
     if (this.rails.tunnelMove(event)) return;
     if (this.rails.trackMove(event)) return;
     if (this.floorplan.plan()) { this.regionPointer.hideDirectionTooltip(); this.floorplan.move(event); return; }
@@ -1990,7 +2005,7 @@ export class Editor {
     if(this.session.readOnly){event.preventDefault();return;}
     this.selectedComment = null;
     if (!this.created || this.lineBrush.editingShape || this.placingNew()) { event.preventDefault(); return; }
-    if(!this.floorplan.plan()&&this.lines.context(this.pointerPosition(event),this.scale()/this.doc.division,this.doc,this.shapeIssue.bind(this))){event.preventDefault();this.update();return;}
+    if(!this.floorplan.plan()&&this.lines.context(this.pointerPosition(event),this.scale()/this.doc.division,this.shapeIssue.bind(this))){event.preventDefault();this.update();return;}
     if (this.rails.draftContext(event) || this.rails.tunnelEditor.cancel()) { event.preventDefault(); element('#context').hidden = true; this.update(); return; }
     if (this.rails.trackEditor.cancelPending()) { event.preventDefault(); element('#context').hidden = true; this.update(); return; }
     this.lights.reset();

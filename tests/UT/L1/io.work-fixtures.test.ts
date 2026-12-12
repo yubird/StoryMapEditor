@@ -11,7 +11,7 @@ import { extendWorld } from '../../../src/features/world/editing.ts';
 import { addEdge } from '../../../src/features/map/document.ts';
 import { WorkPackage } from '../../../src/features/persistence/work-package.ts';
 import { loadPackageFloorplan } from '../../../src/features/persistence/package-file.ts';
-import { currentSampleFiles, decodeFixture, encodeFixture, solidPng } from '../../helpers/package-codec.ts';
+import { fillUserPresets, currentSampleFiles, decodeFixture, encodeFixture, solidPng } from '../../helpers/package-codec.ts';
 
 /** サンプルの全ファイルをZIP作成用に読む。@param subset サブセット番号 @param version 形式番号 @returns パス別バイト列 */
 function sampleFiles(subset = 0, version = 9): Map<string, Uint8Array<ArrayBuffer>> {
@@ -347,4 +347,41 @@ test('11.0は必須配列の欠落、標準の上書き、不正な速度・形�
   floorFiles.set(floorPath,encoder.encode(JSON.stringify(floor)));
   const work = await WorkPackage.open(await createPackageZip(floorFiles)), store = await work.regionStore(id);
   await assert.rejects(store.floorplan(floor.id, floor.facilityId), /ルート/);
+});
+
+test('11.0の戸・窓・光源・移動手段は各40件を保存往復し、標準込み41件を拒否する', /** 各一覧の上限と標準分の除外を検証する。@param なし @returns 完了 */ async () => {
+  const files = sampleFiles();
+  fillUserPresets(files, 39);
+  const work = await WorkPackage.open(await createPackageZip(files));
+  const updated = await WorkPackage.open(await work.replaceFixturePresets(work.fixturePresets));
+  const saved = await WorkPackage.open(await updated.encodeWorld(updated.drawingBase(), new Date().toISOString()));
+  assert.equal(saved.fixturePresets.doors.length, 40);
+  assert.equal(saved.fixturePresets.windows.length, 40);
+  assert.equal(saved.lightPresets.length, 40);
+  assert.equal(saved.travelModes.length, 40);
+  const data = await saved.copyFiles();
+  for (const [path, key, message] of [
+    ['fixture-presets.json','doors',/戸のプリセット.*40件/],
+    ['fixture-presets.json','windows',/窓のプリセット.*40件/],
+    ['light-presets.json','presets',/光源プリセット.*40件/],
+    ['travel-presets.json','presets',/移動手段.*40件/]
+  ] as const) {
+    const raw = JSON.parse(new TextDecoder().decode(data.get(path)));
+    assert.equal(raw[key].length, 39);
+    raw[key].push({ ...raw[key][0], id: crypto.randomUUID(), name: '超過' });
+    const bad = new Map(data);
+    bad.set(path, new TextEncoder().encode(JSON.stringify(raw)));
+    await assert.rejects(WorkPackage.open(await createPackageZip(bad)), message);
+  }
+  for (const kind of ['doors', 'windows'] as const) {
+    const fixtures = structuredClone(saved.fixturePresets);
+    fixtures[kind].push({ ...fixtures[kind][1], id: crypto.randomUUID(), name: '超過' });
+    await assert.rejects(saved.replaceFixturePresets(fixtures), /40件/);
+  }
+  for (const key of ['lightPresets', 'travelModes'] as const) {
+    const state = saved.drawingBase();
+    if (key === 'lightPresets') state.lightPresets!.push({ ...saved.lightPresets[1], id: crypto.randomUUID() });
+    else state.travelModes.push({ ...saved.travelModes[1], id: crypto.randomUUID() });
+    await assert.rejects(saved.encodeWorld(state, new Date().toISOString()), /40件/);
+  }
 });

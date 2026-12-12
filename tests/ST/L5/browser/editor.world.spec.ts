@@ -524,3 +524,22 @@ test('ワールドの1セル配置・空形状の拒否・地形の矩形ブラ�
   expect(Object.keys(drawing.paint)).toHaveLength(9);
   expect(drawing.paint['18,11']).toBe('forest');
 });
+
+test('接続目印の移動による交差を拒否し、削除後も端点を残す', /** 交差時の復元と目印を外した保存結果を確認する。@param page 画面 @returns 完了 */ async ({page})=>{
+  await draftAcrossNames(page);
+  const confirm=page.locator('.world-pen-actions').getByRole('button',{name:'確定',exact:true});
+  await confirm.click();
+  await clickWorld(page,10,10);await clickWorld(page,10,14);await confirm.click();
+  await page.locator('.world-tools [data-world-tool=select]').click();
+  await dragWorld(page,[18,8],[18,16]);
+  await expect(page.locator('.world-status')).toContainText('交差');
+  await clickWorld(page,18,8);
+  await page.getByRole('button',{name:'目印を削除',exact:true}).click();
+  const pending=page.waitForEvent('download');
+  await page.locator('.world-header [data-world-command=save]').click();
+  const saved=await WorkPackage.open(new Blob([new Uint8Array(await readFile((await (await pending).path())!))]));
+  const state=saved.drawingBase();
+  expect(state.landmarks).toHaveLength(0);
+  expect(state.drawing.routes).toHaveLength(2);
+  expect(state.drawing.routes![0].points).toEqual([{x:4.5,y:8.5,regionId:state.regions[0].id},{x:18.5,y:8.5}]);
+});

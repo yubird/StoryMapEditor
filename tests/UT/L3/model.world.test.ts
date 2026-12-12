@@ -181,8 +181,8 @@ test('作品目録と地域ポイントの対応を確認し、未展開の地�
   assert.ok(await loadPackageFloorplan(regionDoc, facility, regionStore));
   const widePaletteDoc = structuredClone(regionDoc);
   for (let i = widePaletteDoc.palettes.floorplan.length; i < 40; i++) widePaletteDoc.palettes.floorplan.push({ id: `extra${i}`, name: `色${i}`, color: '#123456' });
-  assert.ok(await loadPackageFloorplan(widePaletteDoc, facility, regionStore, false, 40));
-  await assert.rejects(loadPackageFloorplan(widePaletteDoc, facility, regionStore), /20/);
+  assert.ok(await loadPackageFloorplan(widePaletteDoc, facility, regionStore));
+  await assert.rejects(loadPackageFloorplan(widePaletteDoc, facility, regionStore, false, 20), /20/);
   widePaletteDoc.palettes.floorplan.push({ id: 'over', name: '超過', color: '#123456' });
   await assert.rejects(loadPackageFloorplan(widePaletteDoc, facility, regionStore, false, 40), /40/);
   await assert.rejects(work.regionSummary('missing'), /地域/);

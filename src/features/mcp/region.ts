@@ -1,4 +1,5 @@
-import type { Bounds, Cell, CellKey, Facility, MapDocument } from '../../models/map.ts';
+import type { RouteBook } from '../routing/network.ts';
+import type { Bounds, Cell, CellKey, Facility, MapDocument, MapDrawing } from '../../models/map.ts';
 import { waitForQuery } from './worker-query.ts';
 import { key } from '../../utils/grid.ts';
 import { mapBlocks } from '../canvas/map-blocks.ts';
@@ -6,16 +7,16 @@ import type { RegionWalk } from '../map/route-path.ts';
 import type { RegionRoute } from '../map/route.ts';
 import type { TrackSurface } from '../track/model.ts';
 
-export type Stop = Cell | {facilityId:string; entrance?:number};
+export type Stop = Cell | {facilityId:string; entrance?:number} | {regionId:string} | {landmarkId:string};
 export interface RegionArgs {stops?:Stop[]; point?:Cell; area?:Bounds; limit?:number; offset?:number}
 export interface RegionRequest {
-  name:string; args:RegionArgs; surface:TrackSurface & {cellMeters:number;facilities:Facility[]};
+  name:string; args:RegionArgs; surface:TrackSurface & RouteBook & {cellMeters:number;facilities:Facility[]};
   current:{stops:CellKey[];walk:RegionWalk|null;busy:boolean;warning:string;active:boolean};
 }
 export type RegionMessage = {request:RegionRequest} | {paint:MapDocument['paint']} | {finish:true};
 
-/** 編集モデルから間取りを含まない地域照会用のデータを送る。@param name ツール名 @param args 検証済み引数 @param doc 地域 @param route 画面の探索 @param active 探索ツールを表示中か @param signal 要求の寿命 @returns Workerの結果 */
-export async function readRegion(name:string,args:RegionArgs,doc:MapDocument,route:RegionRoute,active:boolean,signal:AbortSignal):Promise<Record<string,unknown>> {
+/** 編集モデルからワールド・地域の経路や地形の照会に必要なデータを送る。@param name ツール名 @param args 検証済み引数 @param doc 表示中の図面 @param route 画面の探索 @param active 探索ツールを表示中か @param signal 要求の寿命 @returns Workerの結果 */
+export async function readRouteOrLayers(name:string,args:RegionArgs,doc:MapDrawing,route:RegionRoute,active:boolean,signal:AbortSignal):Promise<Record<string,unknown>> {
   if ([args.point,args.area,args.stops].filter(Boolean).length>1) throw new Error('地点・矩形・経路は個別に指定してください。');
   const needed=new Set<string>();
   for (const stop of args.stops ?? []) if ('facilityId' in stop) needed.add(stop.facilityId);
@@ -28,7 +29,7 @@ export async function readRegion(name:string,args:RegionArgs,doc:MapDocument,rou
     const {floorplan,floorplanFurnitureNames,...facility}=item;
     facilities.push(facility);
   }
-  const surface={cols:doc.cols,rows:doc.rows,division:doc.division,cellMeters:doc.cellMeters,trackLines:doc.trackLines,tunnels:doc.tunnels,facilities};
+  const surface={routes:doc.routes ?? [],modes:route.book?.modes ?? [],cols:doc.cols,rows:doc.rows,division:doc.division,cellMeters:doc.cellMeters,trackLines:doc.trackLines,tunnels:doc.tunnels,facilities};
   const current=args.stops || args.point || args.area ? {stops:[],walk:null,busy:false,warning:'',active:false} :
     {stops:route.stops,walk:route.walk,busy:route.busy,warning:route.warning,active};
   const worker=new Worker(new URL('./region.worker.ts',import.meta.url),{type:'module'});
@@ -38,8 +39,9 @@ export async function readRegion(name:string,args:RegionArgs,doc:MapDocument,rou
       worker.onmessage=/** 結果を要求元へ返す。@param event Workerの返信 @returns なし */ event=>{
         if (event.data.error) reject(new Error(event.data.error)); else resolve(event.data.value);
       };
-      worker.onerror=/** Worker障害を通知する。@param なし @returns なし */ ()=>reject(new Error('地域を照会できませんでした。'));
+      worker.onerror=/** Worker障害を通知する。@param なし @returns なし */ ()=>reject(new Error('図面を照会できませんでした。'));
       worker.postMessage({request:{name,args,surface,current}} satisfies RegionMessage);
+      if (name==='get_world_route') { worker.postMessage({finish:true}); return; }
       if (args.point) {
         const at=key(Math.floor(args.point.x*doc.division),Math.floor(args.point.y*doc.division));
         worker.postMessage({paint:{[at]:doc.paint[at]}});

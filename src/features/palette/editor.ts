@@ -1,3 +1,4 @@
+import { PRESET_LIMIT } from '../../models/presets.ts';
 import { focusRendered } from '../../utils/element.ts';
 import { presetSummary } from '../../components/inspector-details.ts';
 import { movePresetRow, upsertById } from '../../utils/list.ts';
@@ -43,12 +44,12 @@ export class PaletteEditor {
   private get entries(): PaletteColor[] { return this.palettes[this.scope]; }
   /** 表示中の一覧を更新する。@param values 色一覧 @returns なし */
   private set entries(values: PaletteColor[]) { this.palettes[this.scope] = values; }
-  private maximum: 20 | 40 = 20;
+  private maximum: 20 | typeof PRESET_LIMIT = PRESET_LIMIT;
   private resolver: ((entries: PaletteEditResult | null) => void) | null = null;
   /** 編集画面を準備する。@param なし @returns 編集画面 */
   constructor() { this.colorMenu.className = 'palette-color-menu'; this.colorMenu.setAttribute('popover', 'manual'); document.addEventListener('pointerdown', this.dismissColorMenu.bind(this), true); this.colorMenu.setAttribute('role', 'menu'); this.dialog.addEventListener('contextmenu', this.openColorMenu.bind(this)); this.dialog.className = 'palette-editor'; this.dialog.addEventListener('click', this.remove.bind(this)); this.dialog.addEventListener('click', this.move.bind(this)); this.dialog.addEventListener('cancel', this.cancel.bind(this)); this.dialog.addEventListener('keydown', this.keyboard.bind(this)); this.dialog.setAttribute('aria-labelledby', 'palette-editor-title'); document.body.append(this.dialog); }
   /** パレットを開き、編集の確定時だけ変更を返す。@param palettes 地域・間取りの色定義 @param scope 現在のモード @param maximum 標準色を含む上限 @param world ワールドの色と削除処理 @param readOnly すべてのタブを参照専用にするか @param mount 埋め込み先 @param apply パネルの確定処理 @returns 編集結果、参照または取消時はnull */
-  open(palettes: Palettes, scope: EditorScope, maximum: 20 | 40 = 20, world?: WorldPaletteOptions, readOnly = false, mount?: MountPanel, apply?: (result: PaletteEditResult) => boolean | Promise<boolean>): Promise<PaletteEditResult | null> {
+  open(palettes: Palettes, scope: EditorScope, maximum: 20 | typeof PRESET_LIMIT = PRESET_LIMIT, world?: WorldPaletteOptions, readOnly = false, mount?: MountPanel, apply?: (result: PaletteEditResult) => boolean | Promise<boolean>): Promise<PaletteEditResult | null> {
     if (this.dialog.open) { this.dialog.focus(); return Promise.resolve(null); }
     this.maximum = maximum; this.readOnly = readOnly;
     const themed = this.embedded = !!mount;
@@ -197,7 +198,7 @@ export class PaletteEditor {
       detail.append(presetSummary([['名称', current.name], ['色', preview]]));
       if (!this.readOnly && this.scope === this.activeScope) {
         const edit = themedButton('編集', this.startEdit.bind(this, current));
-        edit.disabled = current === this.entries[0] && this.maximum === 40;
+        edit.disabled = current === this.entries[0] && this.maximum === PRESET_LIMIT;
         detail.append(edit);
       }
     }

@@ -86,9 +86,9 @@ files:
     required: true
     description: ワールド用world・地域用map・間取り用floorplanを別管理する。worldはワールド内のみで使用し、地域や間取りから参照しない。地域用と間取り用はそれぞれ作品内で共有。
     fields:
-      world: {type: array, required: true, items: paletteColor, description: '標準色を含め1〜40色。先頭の標準色は初期値がID standard・名称「標準色」・色 #86ab70。名称と色は変更不可'}
-      map: {type: array, required: true, items: paletteColor, description: '標準色を含め1〜40色。先頭はID standard・名称「標準色」・色 #86ab70'}
-      floorplan: {type: array, required: true, items: paletteColor, description: '標準色を含め1〜40色。先頭はID standard・名称「標準色」・色 #86ab70'}
+      world: {type: array, required: true, minItems: 1, maxItems: 40, items: paletteColor, description: '標準色を含め1〜40色。先頭の標準色は初期値がID standard・名称「標準色」・色 #86ab70。名称と色は変更不可'}
+      map: {type: array, required: true, minItems: 1, maxItems: 40, items: paletteColor, description: '標準色を含め1〜40色。先頭はID standard・名称「標準色」・色 #86ab70'}
+      floorplan: {type: array, required: true, minItems: 1, maxItems: 40, items: paletteColor, description: '標準色を含め1〜40色。先頭はID standard・名称「標準色」・色 #86ab70'}
   fixture-presets.json:
     required: true
     description: 作品全体で共有するユーザー作成の建具プリセット。標準プリセットはアプリが管理し、保存しない。各配列は空でもよい。
@@ -96,6 +96,8 @@ files:
       doors:
         type: array
         required: true
+        minItems: 0
+        maxItems: 39
         description: 戸の一覧。順序を保持する。
         items:
           id: {type: string, required: true, description: UUID v4。作品内で一意}
@@ -118,6 +120,8 @@ files:
       windows:
         type: array
         required: true
+        minItems: 0
+        maxItems: 39
         description: 窓の一覧。順序を保持する。
         items:
           id: {type: string, required: true, description: UUID v4。作品内で一意}
@@ -141,12 +145,12 @@ files:
     required: true
     description: 作品内の地域・間取りで共有するユーザー追加分のみ。標準はアプリが提供する。
     fields:
-      presets: {type: array, required: true, minItems: 0, maxItems: 19, items: lightPreset, description: 一覧の表示順。アプリが持つ標準プリセット1件を除く}
+      presets: {type: array, required: true, minItems: 0, maxItems: 39, items: lightPreset, description: 一覧の表示順。アプリが持つ標準プリセット1件を除く}
   travel-presets.json:
     required: true
     description: ワールドと全地域で共有するユーザー追加分のみ。標準の徒歩はアプリが管理する。
     fields:
-      presets: {type: array, required: true, minItems: 0, items: travelMode, description: 追加した移動手段の表示順。追加分がない場合は空配列}
+      presets: {type: array, required: true, minItems: 0, maxItems: 39, items: travelMode, description: 追加した移動手段の表示順。追加分がない場合は空配列}
   comments.json:
     required: true
     fields:

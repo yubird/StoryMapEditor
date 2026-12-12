@@ -1,3 +1,4 @@
+import { drawSavedRoutes } from '../routing/render.ts';
 import { renderPNG, type ExportFrame } from './frame.ts';
 import type { MapDocument } from '../../models/map.ts';
 import { drawDocument } from '../canvas/render.ts';
@@ -6,5 +7,5 @@ import { drawDocument } from '../canvas/render.ts';
 export function renderMapPNG(doc: MapDocument, frame: ExportFrame): Promise<Blob> {
   return renderPNG(frame, draw, { north: doc.north, cell: { size: doc.cellMeters, unit: 'm' } });
   /** 地域を描く。@param ctx 描画先 @param scale 倍率 @param ox 原点X @param oy 原点Y @returns なし */
-  function draw(ctx:CanvasRenderingContext2D,scale:number,ox:number,oy:number):void { drawDocument(ctx,doc,scale,ox,oy,false); }
+  function draw(ctx:CanvasRenderingContext2D,scale:number,ox:number,oy:number):void { drawDocument(ctx,doc,scale,ox,oy,false); drawSavedRoutes(ctx,doc,scale,ox,oy); }
 }

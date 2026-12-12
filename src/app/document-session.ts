@@ -211,7 +211,7 @@ export class EditorDocumentSession {
       this.preparedFloorplans = undefined; this.packageStore = nextStore; this.packageIds = packageFloorplanIds(nextStore.region);
       for (const id of this.packageIds.values()) this.packageSources.set(id, nextStore);
       for (const facility of this.editor.doc.facilities) { const id = this.packageIds.get(facility.id); if (id) { facility.floorplanId = id; facility.floorplanFurnitureNames = nextStore.namesFor(id); } }
-      this.editor.doc.objectNames = packageMapDocument(nextStore, 40).objectNames;
+      this.editor.doc.objectNames = packageMapDocument(nextStore).objectNames;
       this.editor.refreshPackageValidation();
     }
     const active = this.editor.floorplan.facility(); if (active) { this.editor.modeBaseline = this.editor.floorplanSnapshot(active); this.editor.modeBaselineDirty = this.editor.dirty; }
@@ -242,7 +242,7 @@ export class EditorDocumentSession {
       const loaded = regionId && world.regions.some(/** 同じ地域が残っているか調べる。@param region 地域 @returns 一致するか */ region => region.id === regionId) ? await work.loadRegion(regionId) : null;
       const next = loaded?.document, store = loaded?.store;
       const facility = next?.facilities.find(/** 閲覧中だった施設を探す。@param item 施設 @returns 同一施設か */ item => item.id === activeId);
-      if (next && store && facility?.floorplanId) facility.floorplan = await loadPackageFloorplan(next, facility, store, true, 40);
+      if (next && store && facility?.floorplanId) facility.floorplan = await loadPackageFloorplan(next, facility, store, true);
       await this.editor.setViewMode(true);
       this.worldEditor?.dispose();
       this.worldEditor = showWorld(world, this.closeWorld.bind(this), this.editor.feedback.withSaveProgress.bind(this.editor.feedback), work, this.openWorkRegion.bind(this), this.editor.menuAction, this.editor.paletteEditor, true, this.hasProjectFile, this.editor.panels);

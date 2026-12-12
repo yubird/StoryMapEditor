@@ -58,7 +58,7 @@
 | 実装 | `LightEditor` / `drawLightMarker` | 光源の選択・移動・貼り付け、吸着面の切り口・選択色 | [editor.ts](../../../src/features/lights/editor.ts)・[marker.ts](../../../src/features/lights/marker.ts) |
 | 実装 | `candidate` / `placementIssue` / `enclosedByWalls` | 設置位置と壁の囲み、直上階の床から設置面ごとの可否を判定 | [model.ts](../../../src/features/lights/model.ts)・[rooms.ts](../../../src/features/floorplan/rooms.ts) |
 | 実装 | `pickLightPreset` / `openLightPresets` | 適合するプリセットの選択と、拡張パネルの共有設定 | [picker.ts](../../../src/features/lights/picker.ts)・[presets.ts](../../../src/features/lights/presets.ts) |
-| テスト | 光源プリセットが20件でも行の高さを保ち末尾までスクロールできる | 1件時と上限時の行高、最終行の選択、スクロール前後の追加ボタン位置を確認する | [editor.lights.spec.ts](../../../tests/ST/L5/browser/editor.lights.spec.ts) |
+| テスト | 光源プリセットが40件でも行の高さを保ち末尾までスクロールできる | 1件時と上限時の行高、最終行の選択、スクロール前後の追加ボタン位置を確認する | [editor.lights.spec.ts](../../../tests/ST/L5/browser/editor.lights.spec.ts) |
 | テスト | 地域に光源を置き、拡張パネルで作ったプリセットを適用して削除する | 配置・上書き・削除・Undoを検証 | [editor.lights.spec.ts](../../../tests/ST/L5/browser/editor.lights.spec.ts) |
 | テスト | 選択色と壁面・内角の切り口をキャンバス上で確認する | 光源の描画と選択を画素で検証 | [editor.lights.spec.ts](../../../tests/ST/L5/browser/editor.lights.spec.ts) |
 | テスト | 壁表面から見た内角の4方向・外角・壁端・掘削境界 | 取り付け面の選択と形状の境界値を検証 | [model.light-snap.test.ts](../../../tests/UT/L3/model.light-snap.test.ts) |

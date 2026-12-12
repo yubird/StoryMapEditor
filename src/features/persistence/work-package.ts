@@ -306,7 +306,7 @@ export class WorkPackage {
   /** 作品内の地域を40色上限で検証し編集用に復元する。@param id 地域ID @param capture 検証したタイルの取得先 @returns 地域モデルと未表示の間取りの保存元 */
   async loadRegion(id: string, capture?: TileFiles): Promise<{ document: MapDocument; store: PackageStore }> {
     const store = await this.regionStore(id, capture);
-    const document = packageMapDocument(store, 40);
+    const document = packageMapDocument(store);
     for (const comment of this.commentData.comments) if (comment.regionId === id) {
       let bounds = document;
       if (comment.commentTarget === 'floorplan') {

@@ -6,7 +6,7 @@ test('作品用パレット編集は標準色込み40色で追加を止める', 
     const path = '/src/features/palette/editor.ts', module = await import(/* @vite-ignore */ path);
     const map = [{ id: 'standard', name: '標準色', color: '#86ab70' }];
     for (let i = 1; i < 40; i++) map.push({ id: `color${i}`, name: `色${i}`, color: '#123456' });
-    void new module.PaletteEditor().open({ map, floorplan: [map[0]] }, 'map', 40);
+    void new module.PaletteEditor().open({ map, floorplan: [map[0]] }, 'map');
   });
   const dialog = page.locator('.palette-editor').last();
   await expect(dialog.getByText('最大40色', { exact: true })).toHaveCount(0);

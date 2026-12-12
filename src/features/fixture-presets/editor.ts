@@ -1,3 +1,4 @@
+import { PRESET_LIMIT } from '../../models/presets.ts';
 import { focusRendered } from '../../utils/element.ts';
 import { presetSummary } from '../../components/inspector-details.ts';
 import { themedSwitch } from '../../components/themed-switch.ts';
@@ -65,8 +66,8 @@ export class FixturePresetEditor {
   /** 画面を閉じたときの通知を保持する。@param resolve 完了通知 @returns なし */
   private capture(resolve: () => void): void { this.finish = resolve; }
 
-  /** 表示中の種類の一覧を得る。@param なし @returns プリセット一覧 */
-  private list(): Preset[] { return this.kind === 'door' ? this.collection.doors : this.collection.windows; }
+  /** 表示中の種類の一覧を得る。@param collection 判定する一覧。省略時は編集中の一覧 @returns プリセット一覧 */
+  private list(collection = this.collection): Preset[] { return this.kind === 'door' ? collection.doors : collection.windows; }
   /** 共通のボタンを作る。@param label 表示名 @param action クリック時処理 @param disabled 無効か @returns ボタン */
   private button(label: string, action: () => void, disabled = false): ReturnType<typeof themedButton> {
     const button = themedButton(label, action); button.disabled = disabled || this.busy; return button;
@@ -101,7 +102,7 @@ export class FixturePresetEditor {
     const group = document.createElement('div'); group.className = 'panel-list-group'; group.append(list);
     if (this.save) {
       const add = themedButton('追加する', this.add.bind(this));
-      add.disabled = !!this.draft || this.busy;
+      add.disabled = !!this.draft || this.busy || this.list(this.committed).length >= PRESET_LIMIT;
       group.append(add);
     }
     const detail = document.createElement('section'); detail.className = 'fixture-preset-detail';

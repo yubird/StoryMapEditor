@@ -15,15 +15,15 @@ function palettes(): void {
   editPalette(doc, 'floorplan', { name: '庭園', color: '#abcdef' }, id); assert.equal(a.color, '#abcdef'); assert.equal(b.color, '#abcdef'); assert.equal(facility.fillColor, '#86ab70');
   const saved = JSON.parse(paletteJSON(doc)); assert.equal(saved.facilities[0].floorplan.objects[0].color, undefined); assert.equal(saved.facilities[0].floorplan.objects[0].paletteId, id); assert.equal(saved.objectColors, undefined);
   assert.deepEqual(parseMapModel(JSON.stringify(saved)), doc);
-  for (let i = 2; i < 20; i++) editPalette(doc, 'floorplan', { name: `色${i}`, color: '#112233' });
-  assert.throws(/** 上限を超えて追加する。@param なし @returns 色ID */ () => editPalette(doc, 'floorplan', { name: '超過', color: '#445566' }), /20色/);
+  for (let i = 2; i < 40; i++) editPalette(doc, 'floorplan', { name: `色${i}`, color: '#112233' });
+  assert.throws(/** 上限を超えて追加する。@param なし @returns 色ID */ () => editPalette(doc, 'floorplan', { name: '超過', color: '#445566' }), /40色/);
   editPalette(doc, 'floorplan', { name: '変更', color: '#445566' }, id); assert.equal(a.color, '#445566');
   const old = JSON.parse(JSON.stringify(doc)); delete old.palettes; old.objectColors = ['#aaaaaa'];
   assert.throws(/** 必須パレットの欠落を拒否する。@param なし @returns モデル */ () => parseMapModel(JSON.stringify(old)), /パレット/);
   const invalid = JSON.parse(paletteJSON(doc)); invalid.facilities[0].floorplan.objects[0].paletteId = 'missing';
   assert.throws(/** 不正参照を読む。@param なし @returns 文書 */ () => parseMapModel(JSON.stringify(invalid)), /パレット/);
 }
-test('名前付きパレットのモード分離・連動・20色・参照保存・必須パレット検証', palettes);
+test('名前付きパレットのモード分離・連動・40色・参照保存・必須パレット検証', palettes);
 
 test('作品の地域読込で40色上限を指定できる', /** 地域用の40色と旧上限を検証する。@param なし @returns なし */ () => {
   const doc = createDocument(16, 16);
@@ -34,7 +34,7 @@ test('作品の地域読込で40色上限を指定できる', /** 地域用の40
   assert.equal(doc.palettes.map[0].color, '#86ab70');
   editPalette(doc, 'map', { name: '変更後', color: '#abcdef' }, 'color39', 40); assert.equal(doc.palettes.map[39].name, '変更後');
   assert.throws(/** 40色を超えて追加する。@param なし @returns 色ID */ () => editPalette(doc, 'map', { name: '追加', color: '#123456' }, undefined, 40), /40/);
-  assert.throws(/** 旧上限で読み込む。@param なし @returns 文書 */ () => parseMapModel(saved), /20/);
+  assert.throws(/** 旧上限で読み込む。@param なし @returns 文書 */ () => parseMapModel(saved, 20), /20/);
   doc.palettes.map.push({ id: 'over', name: '超過', color: '#123456' });
   assert.throws(/** 作品の上限を超えて読み込む。@param なし @returns 文書 */ () => parseMapModel(paletteJSON(doc), 40), /40/);
 });

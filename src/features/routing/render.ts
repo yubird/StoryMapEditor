@@ -2,8 +2,29 @@ import { tunnelPortal } from '../tunnel/portal.ts';
 import type { Tunnel } from '../tunnel/model.ts';
 import type { WalkEdge } from '../map/route-path.ts';
 import { CANVAS_METRICS } from '../canvas/metrics.ts';
-import type { CellKey } from '../../models/map.ts';
+import type { Cell, CellKey, MapDrawing } from '../../models/map.ts';
 import { cell } from '../../utils/grid.ts';
+export const ROUTE_COLOR='#b74518';
+
+/** ルートの縁と線を描く。@param ctx 描画先 @param points 分割セル座標の頂点 @param step 分割セルの幅 @param color 線の色 @param active 選択中か @param draft 下書きか @returns なし */
+export function drawRouteStroke(ctx:CanvasRenderingContext2D,points:Cell[],step:number,color=ROUTE_COLOR,active=false,draft=false):void {
+  ctx.beginPath();
+  for(const p of points)ctx.lineTo(p.x*step,p.y*step);
+  ctx.strokeStyle='#fff8e6';ctx.lineWidth=active?6:4;ctx.stroke();
+  ctx.strokeStyle=color;ctx.lineWidth=active?3.5:2.5;ctx.setLineDash(draft?[5,4]:[]);ctx.stroke();ctx.setLineDash([]);
+}
+
+/** 確定したルートのみを画像に描く。@param ctx 描画先 @param doc 図面 @param scale 基準セルの幅 @param ox 原点横 @param oy 原点縦 @returns なし */
+export function drawSavedRoutes(ctx:CanvasRenderingContext2D,doc:MapDrawing,scale:number,ox:number,oy:number):void {
+  if (!doc.routes?.length) return;
+  ctx.save();
+  ctx.translate(ox,oy);
+  ctx.lineJoin='round';
+  ctx.lineCap='round';
+  for (const line of doc.routes) drawRouteStroke(ctx,line.points,scale/doc.division);
+  ctx.restore();
+}
+
 /** 一時経路と出発・経由・到着の目印を描く。@param ctx 描画先 @param path 経路 @param stops 通過点 @param step 分割セル画素 @param ox 原点横 @param oy 原点縦 @param edges 探索した区間 @param tunnels 坑口を描くトンネル @returns なし */
 export function drawRoute(ctx: CanvasRenderingContext2D, path: CellKey[], stops: CellKey[], step: number, ox: number, oy: number, edges:readonly WalkEdge[], tunnels:readonly Tunnel[]): void {
   ctx.save(); ctx.fillStyle = '#128de780';

@@ -1,7 +1,8 @@
+import { validateUserPresetCount } from '../../models/presets.ts';
 import type { MapDrawing } from '../../models/map.ts';
 import type { WorldState } from '../world/editing.ts';
 import { routeIssue } from './geometry.ts';
-import { walking, type TravelMode, type LineRoute, type RoutePoint } from './network.ts';
+import { isSpeedRatio, walking, type TravelMode, type LineRoute, type RoutePoint } from './network.ts';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -15,6 +16,7 @@ function record(value: unknown): Record<string, unknown> {
 export function readTravelPresets(value: unknown): TravelMode[] {
   const { presets } = record(value), ids = new Set<string>();
   if (!Array.isArray(presets)) throw new Error('移動手段一覧が不正です。');
+  validateUserPresetCount(presets.length, '移動手段');
   const modes = [structuredClone(walking)];
   for (const raw of presets) {
     const { id, name, speeds } = record(raw);
@@ -49,7 +51,7 @@ export function readRoutes(value: unknown, doc: MapDrawing, modes: readonly Trav
     const { id, points, travelModeId, speedPercent } = record(raw);
     if (typeof id !== 'string' || !uuid.test(id) || ids.has(id)) throw new Error('ルートのIDが不正または重複しています。');
     if (typeof travelModeId !== 'string' || !available.has(travelModeId)) throw new Error('ルートの移動手段が見つかりません。');
-    if (typeof speedPercent !== 'number' || !Number.isInteger(speedPercent) || speedPercent < 10 || speedPercent > 400 || speedPercent % 10) throw new Error('ルートの速度比率が不正です。');
+    if (!isSpeedRatio(speedPercent)) throw new Error('ルートの速度比率が不正です。');
     if (!Array.isArray(points) || points.length < 2) throw new Error('ルートには始点と終点が必要です。');
     ids.add(id);
     const vertices: RoutePoint[] = [];

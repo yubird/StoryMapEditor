@@ -151,7 +151,7 @@ export class WorldWorkStorage {
       if (facility.floorplan || !facility.floorplanId || facilities && !facilities.has(facility.id)) continue;
       const source = sources.get(facility.floorplanId);
       if (!source) throw new Error('間取りの保存元がありません。');
-      facility.floorplan = await loadPackageFloorplan(doc, facility, source, true, 40);
+      facility.floorplan = await loadPackageFloorplan(doc, facility, source, true);
     }
   }
 
@@ -193,7 +193,7 @@ export class WorldWorkStorage {
         continue;
       }
       const region = await this.readRegion(id);
-      for (const scope of ['map', 'floorplan'] as const) replacePalette(region.document, scope, current.palettes[scope], 40);
+      for (const scope of ['map', 'floorplan'] as const) replacePalette(region.document, scope, current.palettes[scope]);
       await this.loadPalettePlans(region.document, region.sources, facilities);
       applyPaletteHistory(region.document, references, side);
       const alternate = this.paletteStageIds.get(id) ?? crypto.randomUUID();
@@ -214,7 +214,7 @@ export class WorldWorkStorage {
   /** 編集中の共有パレットを地域に反映する。@param doc 地域モデル @returns なし */
   applyDraftPalettes(doc: MapDocument): void {
     if (this.draftPalettes) {
-      for (const scope of ['map', 'floorplan'] as const) replacePalette(doc, scope, this.draftPalettes[scope], 40);
+      for (const scope of ['map', 'floorplan'] as const) replacePalette(doc, scope, this.draftPalettes[scope]);
     }
   }
 
@@ -242,7 +242,7 @@ export class WorldWorkStorage {
       const draft = (await this.stagedRegion(id))!;
       const doc = draft.document;
       if (active) {
-        for (const scope of ['map', 'floorplan'] as const) replacePalette(doc, scope, active.doc.palettes[scope], 40);
+        for (const scope of ['map', 'floorplan'] as const) replacePalette(doc, scope, active.doc.palettes[scope]);
       } else this.applyDraftPalettes(doc);
       doc.name = this.regionName(id) ?? doc.name;
       const shared = active?.doc.workComments ?? { layers: this.host.state.scenarioLayers, data: this.host.state.commentData };

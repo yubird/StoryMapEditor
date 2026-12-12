@@ -210,15 +210,15 @@ test('同じ敷地の別棟と母屋の平屋部分に天井灯を設置でき�
   }
 });
 
-test('光源プリセットが20件でも行の高さを保ち末尾までスクロールできる', /** 登録件数による行の縮小と追加ボタンの移動を検出する。@param fixtures ブラウザー画面 @returns 完了 */ async ({ page }) => {
+test('光源プリセットが40件でも行の高さを保ち末尾までスクロールできる', /** 登録件数による行の縮小と追加ボタンの移動を検出する。@param fixtures ブラウザー画面 @returns 完了 */ async ({ page }) => {
   await startMap(page);
   await page.locator('[data-panel=light-presets]').click();
   const panel = page.getByRole('dialog', { name: '光源プリセット' });
   const list = panel.locator('.fixture-preset-list'), rows = list.locator('.fixture-preset-name');
   const add = panel.getByRole('button', { name: '追加する', exact: true });
   const standardHeight = (await rows.first().boundingBox())!.height;
-  for (let i = 1; i < 20; i++) { await add.click(); await panel.getByRole('button', { name: '確定', exact: true }).click(); }
-  await expect(rows).toHaveCount(20);
+  for (let i = 1; i < 40; i++) { await add.click(); await panel.getByRole('button', { name: '確定', exact: true }).click(); }
+  await expect(rows).toHaveCount(40);
   await expect(add).toBeDisabled();
   const heights = await rows.evaluateAll(/** 各行の表示高さを取得する。@param elements 全行 @returns CSSピクセル単位の高さ */ elements =>
     elements.map(/** 行の高さを測る。@param element 行 @returns 高さ */ element => element.getBoundingClientRect().height));

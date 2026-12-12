@@ -1,3 +1,4 @@
+import { PRESET_LIMIT } from '../../models/presets.ts';
 import { focusRendered } from '../../utils/element.ts';
 import { presetSummary } from '../../components/inspector-details.ts';
 import { movePresetRow, upsertById } from '../../utils/list.ts';
@@ -89,7 +90,7 @@ export async function openTravelModes(initial: Preset[], used: (id: string) => b
     }
     const current=item ?? draft[index];
     const group = document.createElement('div'); group.className = 'panel-list-group'; group.append(list);
-    if (!readOnly) { const plus=themedButton('追加する',add); plus.disabled=!!item; group.append(plus); }
+    if (!readOnly) { const plus=themedButton('追加する',add); plus.disabled=!!item || presets.length >= PRESET_LIMIT; group.append(plus); }
     const detail=document.createElement('section'); detail.className='fixture-preset-detail light-preset-fields';
     if (item) detail.append(...fields(item));
     else {

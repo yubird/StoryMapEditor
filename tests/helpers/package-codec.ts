@@ -1,3 +1,5 @@
+import type { WorldLandmark } from '../../src/features/world/landmarks.ts';
+import type { LineRoute, TravelMode } from '../../src/features/routing/network.ts';
 import { crc32, deflateSync } from 'node:zlib';
 import { splitPackage, joinPackage } from '../../src/features/persistence/package-schema.ts';
 import { createPackageZip, PackageZip } from '../../src/features/persistence/package-zip.ts';
@@ -52,8 +54,23 @@ export function currentSampleFiles(files: TileFiles): TileFiles {
   return files;
 }
 
-/** UI試験の編集モデルJSONを作品ZIPパッケージへ格納する。@param source 編集モデルJSON @returns パッケージのバイト列 */
-export async function encodeFixture(source: string | Uint8Array): Promise<Buffer<ArrayBuffer>> {
+/** 標準分を保存しない各一覧に同数の追加データを用意する。@param files メモリ上の作品 @param count 一覧ごとの追加件数 @returns なし */
+export function fillUserPresets(files: TileFiles, count: number): void {
+  const encoder = new TextEncoder(), defaults = defaultPresets();
+  const doors = [], windows = [], lights = [], modes = [];
+  for (let i = 1; i <= count; i++) {
+    doors.push({ id: crypto.randomUUID(), name: `戸${i}`, configuration: defaults.doors[0].configuration });
+    windows.push({ id: crypto.randomUUID(), name: `窓${i}`, configuration: defaults.windows[0].configuration });
+    lights.push({ id: crypto.randomUUID(), settings: { name: `光源${i}`, surface: 'ground', watts: 20, heightCm: 140 } });
+    modes.push({ id: crypto.randomUUID(), name: `移動手段${i}`, speeds: [6, 8, 10] });
+  }
+  files.set('fixture-presets.json', encoder.encode(JSON.stringify({ doors, windows })));
+  files.set('light-presets.json', encoder.encode(JSON.stringify({ presets: lights })));
+  files.set('travel-presets.json', encoder.encode(JSON.stringify({ presets: modes })));
+}
+
+/** UI試験の編集モデルJSONを作品ZIPパッケージへ格納する。@param source 編集モデルJSON @param routing ワールドのルート・目印と作品の追加移動手段 @returns パッケージのバイト列 */
+export async function encodeFixture(source: string | Uint8Array, routing: {worldRoutes:LineRoute[];modes:TravelMode[];landmarks?:WorldLandmark[]} = {worldRoutes:[],modes:[]}): Promise<Buffer<ArrayBuffer>> {
   const raw = JSON.parse(typeof source === 'string' ? source : Buffer.from(source).toString()) as MapDocument;
   const {workComments}=raw;
   delete raw.workComments;
@@ -72,7 +89,7 @@ export async function encodeFixture(source: string | Uint8Array): Promise<Buffer
   });
   const world = {
     worldInfo: { name: '試験ワールド', cols: 256, rows: 256, cellKilometers: 2, north: 'top', wideWorldApproved: false },
-    drawingData: { routes: [], paint: {}, trackLines: [], tunnels: [], labels: [], regionPoints: [{ regionId: TEST_REGION_ID, position: { X: 2, Y: 2, SX: 0, SY: 0 } }], landmarks: [] },
+    drawingData: { routes: routing.worldRoutes, paint: {}, trackLines: [], tunnels: [], labels: [], regionPoints: [{ regionId: TEST_REGION_ID, position: { X: 2, Y: 2, SX: 0, SY: 0 } }], landmarks: routing.landmarks ?? [] },
     scenarioLayers: workComments?.layers ?? [],
     indexes: { furnitureNames: regionManifest.furnitureNames },
   };
@@ -80,7 +97,7 @@ export async function encodeFixture(source: string | Uint8Array): Promise<Buffer
   write('world.json', world);
   write('palettes.json', { world: palettes.map, map: palettes.map, floorplan: palettes.floorplan });
   write('comments.json', workComments?.data ?? { scenarioItems: [], comments: [] });
-  write('travel-presets.json', {presets:[]});
+  write('travel-presets.json', {presets:routing.modes});
   write('light-presets.json', {presets:[]});
   write('fixture-presets.json', { doors: [], windows: [] });
   const regionPath = `regions/${TEST_REGION_ID}`;

@@ -1,3 +1,4 @@
+import { validateUserPresetCount } from '../../models/presets.ts';
 import { defaultPresets, validateConfiguration, validatePresetName, type Configuration, type FixtureKind, type Preset, type PresetCollection } from './model.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -37,6 +38,7 @@ export function parsePresets(value: unknown, windowTopLimit?: number): PresetCol
   /** 一種類の一覧を検証する。@param list 保存一覧 @param kind 建具種類 @param initial 固定初期値 @returns 検証済み一覧 */
   function parseList(list: unknown, kind: FixtureKind, initial: Preset): Preset[] {
     if (!Array.isArray(list)) throw new Error('建具プリセットの一覧が不正です。');
+    validateUserPresetCount(list.length, kind === 'door' ? '戸のプリセット' : '窓のプリセット');
     const result: Preset[] = [initial], names: string[] = [initial.name];
     for (const value of list) {
       const item = object(value);

@@ -9,10 +9,12 @@ import { themedSwitch } from './themed-switch.ts';
 import WaSwitch from '@awesome.me/webawesome/dist/components/switch/switch.js';
 export interface Field { placeholder?: string; required?: boolean; inlineWithPrevious?: boolean; id: string; label: string; value: string; type?: 'text' | 'textarea' | 'number' | 'select' | 'switch' | 'color' | 'palette' | 'heading'; palette?: import('../features/palette/palette.ts').PaletteColor[]; paletteNameTarget?: string; options?: string[]; disabledOptions?: string[]; suggestions?: string[]; colors?: string[]; min?: number; max?: number; step?: number; rows?: number; showWhen?: { id: string; value: string } }
 
+type LiveNote = (values: Record<string, string>) => string | HTMLElement;
+
 export class InputDialog {
   private element = document.createElement('dialog');
   private resolver: ((result: Record<string, string> | null) => void) | null = null;
-  private noteGenerator: ((values: Record<string, string>) => string) | null = null;
+  private noteGenerator: LiveNote | null = null;
   private initialValues = '';
   private closeConfirmation?: InputDialog;
   /** 入力ダイアログを初期化する。@param themed 共通テーマの確認版を使うか @returns ダイアログ */
@@ -21,8 +23,8 @@ export class InputDialog {
     document.body.append(this.element);
     this.element.addEventListener('cancel', this.cancel.bind(this));
   }
-  /** 入力項目を表示する。@param title 見出し @param fields 項目 @param note 補足 @param liveNote 入力に応じた説明 @param submitLabel 実行ボタンの表示文 @param extraFields 機能固有の入力欄の生成処理 @param mount 埋め込み先、省略時はモーダル @param readOnly 入力を閲覧専用にするか @param apply パネルの確定処理 @returns 確定値、キャンセルまたは閲覧専用ならnull */
-  async open(title: string, fields: Field[], note = '', liveNote?: (values: Record<string, string>) => string, submitLabel = '確定', extraFields?: () => HTMLElement, mount?: MountPanel, readOnly = false, apply?: (values: Record<string, string>) => boolean): Promise<Record<string, string> | null> {
+  /** 入力項目を表示する。@param title 見出し @param fields 項目 @param note 補足 @param liveNote 入力に応じた補足の文字列または表示要素 @param submitLabel 実行ボタンの表示文 @param extraFields 機能固有の入力欄の生成処理 @param mount 埋め込み先、省略時はモーダル @param readOnly 入力を閲覧専用にするか @param apply パネルの確定処理 @returns 確定値、キャンセルまたは閲覧専用ならnull */
+  async open(title: string, fields: Field[], note = '', liveNote?: LiveNote, submitLabel = '確定', extraFields?: () => HTMLElement, mount?: MountPanel, readOnly = false, apply?: (values: Record<string, string>) => boolean): Promise<Record<string, string> | null> {
     this.noteGenerator = liveNote ?? null;
     if (mount) this.element.setAttribute('aria-label', title);
     this.element.toggleAttribute('data-read-only', readOnly);
@@ -99,7 +101,7 @@ export class InputDialog {
       }
     }
     if (extraFields) form.append(extraFields());
-    const help = document.createElement('p'); help.className = 'dialog-note'; help.textContent = note; form.append(help);
+    const help = document.createElement(liveNote ? 'div' : 'p'); help.className = 'dialog-note'; help.textContent = note; form.append(help);
     const footer = document.createElement('div'); footer.className = 'dialog-actions';
     const cancel = themedButton(readOnly ? '閉じる' : 'キャンセル');
     cancel.addEventListener('click', this.cancel.bind(this));
@@ -192,8 +194,10 @@ export class InputDialog {
       dependent.disabled = !shown;
       if (dependent instanceof HTMLSelectElement) syncDropdown(dependent);
     }
-    if (!this.noteGenerator) return; const values = this.values(form);
-    form.querySelector('.dialog-note')!.textContent = this.noteGenerator(values);
+    if (!this.noteGenerator) return;
+    const note = form.querySelector('.dialog-note')!, content = this.noteGenerator(this.values(form));
+    if (typeof content === 'string') note.textContent = content;
+    else if (note.firstChild !== content) note.replaceChildren(content);
   }
   /** オフのスイッチも含めて入力値を読む。@param form 入力フォーム @returns 入力値 */
   private values(form: HTMLFormElement): Record<string, string> {

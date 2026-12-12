@@ -1,3 +1,4 @@
+import { drawSavedRoutes } from '../../features/routing/render.ts';
 import type { LineRoute, TravelMode, RoutePoint } from '../../features/routing/network.ts';
 import { routeIssue } from '../../features/routing/geometry.ts';
 import {LineEditor} from '../../features/routing/line-editor.ts';
@@ -106,7 +107,7 @@ export class WorldEditor {
   private penListener = this.refreshBrush.bind(this);
   private history = new History<WorldState>();
   readonly workHistory?: WorkHistory;
-  private lines=new LineEditor(this.commitRoutes.bind(this));
+  private lines=new LineEditor(this.commitRoutes.bind(this), this.setRouteEditing.bind(this));
   private route=new RegionRoute();
   private currentTool: WorldTool = 'select';
   /** ワールドの操作ツールを取得する。@param なし @returns 現在のツール */
@@ -245,7 +246,7 @@ export class WorldEditor {
   /** 地域または名称範囲の右クリックから操作メニューを開く。@param event 右クリック @returns なし */
   private contextMenu(event: MouseEvent): void {
     event.preventDefault();
-    if(!this.readOnly && !this.storage.saving && this.lines.context(this.at(event),this.scale,this.state.drawing,this.notify.bind(this))){this.update();return;}
+    if(!this.readOnly && !this.storage.saving && this.lines.context(this.at(event),this.scale,this.notify.bind(this))){this.update();return;}
     if (this.storage.saving || this.brush.editingShape || this.tool === 'name-place') return; const at = this.at(event), region = hitRegionPoint(this.state.regions, at, this.scale), label = region || this.readOnly ? undefined : this.labelAt(at); if (!region && !label) return;
     this.selectedRegion = region?.id ?? null; this.selectedLandmark = null; this.selectedLabel = label?.id ?? null; this.selectedCell = null; this.selectedComment = null; if (region) void this.loadRegionSummary(region.id); this.update();
     let menu = this.root.querySelector<HTMLElement>('.world-context'); if (!menu) { menu = document.createElement('div'); menu.className = 'context world-context'; this.root.append(menu); }
@@ -424,7 +425,7 @@ export class WorldEditor {
       const point: RoutePoint = marker
         ? { x: marker.position.X + .5, y: marker.position.Y + .5, ...(region ? {regionId: marker.id} : {landmarkId: marker.id}) }
         : at;
-      if (this.lines.move(point, this.scale, doc)) { this.requestRender(); return; }
+      if (this.lines.move(point, this.scale)) { this.requestRender(); return; }
     }
     this.canvas.style.cursor = event.altKey ? 'grab' : '';
     if (this.tool === 'name-place') { this.placementPointer = event; this.placementShift = event.shiftKey; this.requestRender(); return; }
@@ -608,7 +609,7 @@ export class WorldEditor {
   private async editPalette(mount: MountPanel): Promise<void> {
     this.brush.cancel();
     const shared = this.storage.draftPalettes ?? (this.storage.source ? await this.storage.source.sharedPalettes() : defaultPalettes());
-    await this.paletteEditor.open(shared, 'world', 40, {
+    await this.paletteEditor.open(shared, 'world', undefined, {
       entries: this.state.palette,
       usages: this.paletteUsages.bind(this),
       confirm: this.confirmPaletteRemoval.bind(this),
@@ -797,7 +798,14 @@ export class WorldEditor {
     return this.panels.open('travel-modes', openTravelModes.bind(null, this.travelModes, used, this.readOnly, save), toggle);
   }
 
-  /** 確定・取消後もルート設定を維持し、次の始点を待つ。@param confirm 確定するか @returns なし */
+  /** 下書きと選択をリセットせずに再編集の表示を切り替える。@param active 再編集中か @returns なし */
+  private setRouteEditing(active: boolean): void {
+    this.currentTool = active ? 'set-route' : 'select';
+    this.clearStatus();
+    if (active) focusToolCanvas(this.canvas);
+  }
+
+  /** 新規作成または再編集の下書きを確定・破棄する。@param confirm 確定するか @returns なし */
   private finishRoute(confirm: boolean): void {
     focusToolCanvas(this.canvas);
     this.clearStatus();
@@ -1042,6 +1050,9 @@ export class WorldEditor {
     return region;
   }
 
+  /** MCPの照会時点のワールド探索を得る。@param なし @returns 画面の探索状態 */
+  mcpRoute(): RegionRoute { return this.route; }
+
   /** PNG用のワールド描画モデルを読む。@param なし @returns 描画面・マーカー・配色 */
   mcpDrawing() {
     const {drawing,regions,landmarks,palette}=this.state;
@@ -1055,7 +1066,8 @@ export class WorldEditor {
   mcpContext() {
     const { info, regions, landmarks, drawing } = this.state;
     let selection = null;
-    if (this.selectedComment) selection = { kind:'comment', id:this.selectedComment };
+    if (this.lines.selected) selection = {kind:'route',id:this.lines.selected.id};
+    else if (this.selectedComment) selection = { kind:'comment', id:this.selectedComment };
     else if (this.selectedRegion) {
       const item = regions.find(/** 選択中の地域を探す。@param entry 地域 @returns 一致するか */ entry => entry.id === this.selectedRegion);
       selection = {kind:'region', id:this.selectedRegion, name:item?.name || this.regionSummaries.get(this.selectedRegion)?.name || null};
@@ -1083,6 +1095,7 @@ export class WorldEditor {
     if (!options) return;
     const blob = await renderPNG(options.frame, /** ワールドを描く。@param ctx 描画先 @param scale 倍率 @param ox 原点X @param oy 原点Y @returns なし */ (ctx,scale,ox,oy) => {
       drawDocument(ctx,state.drawing,scale,ox,oy,true);
+      drawSavedRoutes(ctx,state.drawing,scale,ox,oy);
       drawLandmarks(ctx,state.landmarks,state.palette,scale,ox,oy,null);
       drawRegionPoints(ctx,state.regions,this.regionSummaries,scale,ox,oy,null);
     }, { north: state.info.north, cell: { size: state.info.cellKilometers, unit: 'km' } });

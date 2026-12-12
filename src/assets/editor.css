@@ -11,6 +11,11 @@ input, select { border: 1px solid; border-radius: 5px; padding: 7px; min-width: 
 .world-create .section-heading { margin-top: 16px; }
 .world-travel { width: 100%; border-collapse: collapse; text-align: left; }
 .world-travel th, .world-travel td { padding: 4px 8px; border-bottom: 1px solid #454c55; }
+.route-speed-preview { width: 100%; table-layout: fixed; border-spacing: 0; border: 1px solid var(--editor-divider-strong); border-radius: var(--wa-form-control-border-radius); overflow: hidden; text-align: center; line-height: 1.5; color: var(--wa-color-text-normal); }
+.route-speed-preview caption { text-align: left; margin-bottom: 6px; font-size: 1rem; font-weight: 600; }
+.route-speed-preview th { padding: 5px 4px; background: var(--wa-color-neutral-fill-normal); font-weight: 500; }
+.route-speed-preview td { padding: 7px 4px; border-top: 1px solid var(--editor-divider); font-size: 1rem; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.route-speed-preview :is(th, td) + :is(th, td) { border-left: 1px solid var(--editor-divider); }
 .world-error { color: #ffaf9f; }
 .world-view { height: 100vh; display: grid; grid-template-rows: 48px 44px minmax(0, 1fr) 30px; }
 .world-header, .world-toolbar { display: flex; align-items: center; gap: 10px; padding: 6px 16px; border-bottom: 1px solid; }

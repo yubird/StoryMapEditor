@@ -1,3 +1,4 @@
+import { PRESET_LIMIT } from '../../models/presets.ts';
 import { readLights } from '../lights/persistence.ts';
 import type { Facility, MapDocument } from '../../models/map.ts';
 import type { Floorplan } from '../floorplan/model.ts';
@@ -54,7 +55,7 @@ function object(value: unknown): Record<string, unknown> {
 }
 
 /** 間取りを展開せず、地域の文書だけを検証して作る。@param store 保存元パッケージ @param paletteMaximum 標準色を含む上限 @returns 地域文書 */
-export function packageMapDocument(store: PackageStore, paletteMaximum: 20 | 40 = 20): MapDocument {
+export function packageMapDocument(store: PackageStore, paletteMaximum: 20 | typeof PRESET_LIMIT = PRESET_LIMIT): MapDocument {
   const region = object(store.region), info = object(region.mapInfo), drawing = object(region.drawingData);
   const doc = parseMapModelValue({
     ...info, ...drawing, ...(drawing.lights === undefined ? {} : {lights:readLights(drawing.lights,info)}),
@@ -76,7 +77,7 @@ function cloneForPalette(value: unknown): unknown {
 }
 
 /** 保存元の一つの間取りを展開・検証し、現在のパレットに合わせる。@param doc 地域文書 @param facility 所属施設 @param store 保存元 @param validated Workerによる全体検証が成功済みか @param paletteMaximum 標準色を含む上限 @returns 全階を含む間取り */
-export async function loadPackageFloorplan(doc: MapDocument, facility: Facility, store: PackageStore, validated = false, paletteMaximum: 20 | 40 = 20): Promise<Floorplan> {
+export async function loadPackageFloorplan(doc: MapDocument, facility: Facility, store: PackageStore, validated = false, paletteMaximum: 20 | typeof PRESET_LIMIT = PRESET_LIMIT): Promise<Floorplan> {
   if (!facility.floorplanId) throw new Error('間取り ID がありません。');
   const saved = object(await store.floorplan(facility.floorplanId, facility.id));
   const floorplan = restorePackageFloorplan(doc, saved.floorplan, store.palettesFor(facility.floorplanId), validated, paletteMaximum);
@@ -86,7 +87,7 @@ export async function loadPackageFloorplan(doc: MapDocument, facility: Facility,
 }
 
 /** 保存済み間取りを、保存元パレットと現在の地域パレットを考慮して復元する。@param doc 地域文書 @param value 全階を含む保存間取り @param sourcePalettes 保存元パレット @param validated 配置検証を省略するか @param paletteMaximum 標準色を含む上限 @returns 復元した全階の間取り */
-export function restorePackageFloorplan(doc: MapDocument, value: unknown, sourcePalettes: unknown, validated = false, paletteMaximum: 20 | 40 = 20): Floorplan {
+export function restorePackageFloorplan(doc: MapDocument, value: unknown, sourcePalettes: unknown, validated = false, paletteMaximum: 20 | typeof PRESET_LIMIT = PRESET_LIMIT): Floorplan {
   const raw = unpackFloor(structuredClone(value));
   const current = new Set<string>(); for (const entry of doc.palettes.floorplan) current.add(entry.id);
   const source = object(sourcePalettes), original = new Set<string>();
