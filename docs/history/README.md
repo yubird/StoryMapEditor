@@ -11,6 +11,7 @@
 - [データ移行・形式変換の完了記録](data-migration.md)
 - [Phase.8：地域マップ移行の方針・判断](phase-8-migration.md)
 - [Phase.9：建具設定の移行完了記録](phase9-fixture-transition.md)
+- [Phase.35 移動時間を伴わない移動手段](phase-35.md#完了記録)
 - [Phase.34 ワールド・地域のルート設定と探索](phase-34.md#完了記録)
 - [Phase.33 山・丘の地上道とトンネルの内部経路](phase-33.md#完了記録)
 - [Phase.32 公開に向けた点検とリファクタリング](phase-32.md#完了記録)

@@ -2,7 +2,7 @@
 
 ## 進行中の計画
 
-- [Phase.35 移動時間を伴わない移動手段](phase-35.md)（ユーザー確認待ち） — [Issue #4](https://github.com/yubird/StoryMapEditor/issues/4)。[移動手段設定](../specs/L4/ui.application-menu.md#移動手段設定)で指定した手段の区間だけを[ルート探索](../specs/L5/editor.route-search.md)で0分として扱う。
+現在、進行中の計画はありません。
 
 ## 完了した計画への案内
 
@@ -36,6 +36,7 @@
 | Phase.32：公開前の履歴点検、建物・建具の天井高、プリセット・取消操作の統一、実装とテストの整理 | [完了記録](../history/phase-32.md#完了記録) | [保存形式](../specs/L1/io.package-file.md)・[建物の登録](../specs/L5/editor.structure-selection.md)・[戸と窓](../specs/L5/editor.fixtures.md)・[テスト運用](../test-and-specification.md) |
 | Phase.33：山・地域トンネルと徒歩ルート探索 | [完了記録](../history/phase-33.md#完了記録)・[Issue #2](https://github.com/yubird/StoryMapEditor/issues/2) | [地域トンネル](../specs/L5/editor.tunnel.md)・[徒歩ルート探索](../specs/L5/editor.route-search.md) |
 | Phase.34：ワールド・地域のルート設定と探索、移動手段別の所要時間 | [完了記録](../history/phase-34.md#完了記録)・[Issue #3](https://github.com/yubird/StoryMapEditor/issues/3) | [ルート設定と探索](../specs/L5/editor.route-search.md)・[移動手段](../specs/L4/ui.application-menu.md#移動手段設定)・[保存形式](../specs/L1/io.package-file.md#移動手段と設定ルートの保存)・[MCP](../specs/L6/mcp/README.md)・[PNG](../specs/L6/png/png.export.md) |
+| Phase.35 移動時間を伴わない移動手段、別ルートの交差と共有頂点の追従 | [完了記録](../history/phase-35.md#完了記録)・[Issue #4](https://github.com/yubird/StoryMapEditor/issues/4) | [移動手段設定](../specs/L4/ui.application-menu.md#移動手段設定)・[ルート設定と探索](../specs/L5/editor.route-search.md)・[ワールド](../specs/L5/editor.world.md)・[保存形式](../specs/L1/io.package-file.md#移動手段と設定ルートの保存)・[MCP](../specs/L6/mcp/mcp.get-world-route.md#設定ルートの区間と時間) |
 
 ## 未定計画（GitHub Issues）
 

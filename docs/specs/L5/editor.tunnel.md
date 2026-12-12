@@ -21,4 +21,4 @@
 | テスト | 製品版で山と線路から経路を下書きし、既存坑口の保存と削除ができる | 同じ保存先を読み返し、設置後に1件、削除後に0件であることを確認する | [editor.tunnel.e2e.ts](../../../tests/ST/L5/desktop/editor.tunnel.e2e.ts) |
 | 実装 | `mountainPathIssue`・`reconcileMountainTunnels` | 山内の折れ線の確定と編集後の境界追従を判定する | [確定](../../../src/features/tunnel/mountain-draft.ts)・[追従](../../../src/features/tunnel/terrain-edit.ts) |
 | テスト | 山の外縁を削ると坑口が追従し、分断・水域化・施設による閉塞では既設経路を保つ | 追従先の座標と拒否時のデータ保持を照合する | [model.mountain-tunnel.test.ts](../../../tests/UT/L3/model.mountain-tunnel.test.ts) |
-| テスト | 11.0の山トンネルを確定・再編集・保存して開き直す | 配布版でトンネルの形状を編集し、再読込結果を照合する | [editor.tunnel.e2e.ts](../../../tests/ST/L5/desktop/editor.tunnel.e2e.ts) |
+| テスト | 12.0の山トンネルを確定・再編集・保存して開き直す | 配布版でトンネルの形状を編集し、再読込結果を照合する | [editor.tunnel.e2e.ts](../../../tests/ST/L5/desktop/editor.tunnel.e2e.ts) |
