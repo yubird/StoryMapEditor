@@ -4,6 +4,12 @@
 
 [文書全体の入口](../README.md)
 
+## 版・作業ごとの完了記録
+
+- [1.1.0 ワールドの1km縮尺とStoryMapConverter](1.1.0/README.md#完了記録)
+
+## 開発・移行の記録
+
 - [アセット設計の検討履歴](assets-design.md)
 - [データ設計の検討履歴](data-design.md)
 - [初期設計・将来構想の検討履歴](design-considerations.md)

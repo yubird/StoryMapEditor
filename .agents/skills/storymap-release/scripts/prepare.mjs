@@ -6,6 +6,7 @@ import { parseArgs } from 'node:util';
 import { CONVERTER_FORMATS, openForConversion } from '../../../../src/features/format-converter/package-file.ts';
 import { WorkPackage } from '../../../../src/features/persistence/work-package.ts';
 import { draftReleaseNotes, formatLabel } from '../../../../scripts/release-notes.ts';
+import { isWorkFolder } from '../../../../scripts/work-folder.ts';
 import { buildDmg } from '../../../../scripts/dmg.mjs';
 import { officialSamplePath } from '../../../../scripts/official-sample.ts';
 import { PackageZip } from '../../../../src/features/persistence/package-zip.ts';
@@ -57,12 +58,13 @@ async function prepare() {
   if (lock.version !== version || lock.packages[''].version !== version) throw new Error('package.jsonとロックファイルの版が一致しません。');
   const tag = 'v' + version;
   if (preview) {
-    if (positionals.length !== 2 || !/^(?:\d+\.\d+\.\d+|\d{8}_[a-zA-Z]+)$/.test(work)) throw new Error('preview の後に作業フォルダ名を指定してください。');
+    if (positionals.length !== 2 || !isWorkFolder(work)) throw new Error('preview の後に作業フォルダ名を指定してください。');
   } else if (positionals.length !== 1 || target !== tag || !/^v[1-9]\d*\.\d+\.\d+$/.test(target)) {
     throw new Error('正式版にはアプリ版と一致する v1.0.0 以降のタグが必要です。試行は preview を使ってください。');
   }
   const commit = preview ? undefined : verifyTag(tag);
   const parent = preview ? resolve('output', work) : resolve('release');
+  if (preview && !(await lstat('output')).isDirectory()) throw new Error('output には実ディレクトリが必要です。');
   if (!preview) await mkdir(parent, { recursive: true });
   if (!(await lstat(parent)).isDirectory()) throw new Error('出力先には実ディレクトリが必要です。');
   const destination = join(parent, tag);

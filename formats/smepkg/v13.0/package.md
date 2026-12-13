@@ -1,4 +1,4 @@
-# .smepkg v13.0（1.1.0候補）
+# .smepkg v13.0（StoryMapEditor 1.1.0）
 
 ## パッケージ構成
 

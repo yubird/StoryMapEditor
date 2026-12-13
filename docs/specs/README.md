@@ -11,6 +11,11 @@ StoryMapConverter専用の仕様は、[仕様とテストの配置規則](../tes
 - [保存・読み込みと互換処理](L1/io.package-file.md)
 - [パレットの保存形式](L1/io.palette-file.md)
 
+### StoryMapConverter
+
+- [入力と別名保存](L1/converter/converter.package-file.md)
+- [保存形式の移行](L1/converter/converter.format-migration.md)
+
 ## L2 展開済み一時フォルダからの読み書き
 
 - [作品の作業領域](L2/io.workspace.md)
@@ -23,6 +28,11 @@ StoryMapConverter専用の仕様は、[仕様とテストの配置規則](../tes
 - [部屋群の配置判定とモデル更新](L3/model.move-room.md)
 - [作品の編集差分と履歴](L3/model.work-history.md)
 
+### StoryMapConverter
+
+- [ワールド縮尺の変更](L3/converter/converter.world-scale.md)
+- [構造エラーの選択修復](L3/converter/converter.repair.md)
+
 ## L4 アプリUI制御
 
 - [アプリの画面とメニュー](L4/ui.application-menu.md)（[MCP接続設定](L4/ui.application-menu.md#mcp接続と作品の照会)）
@@ -30,6 +40,10 @@ StoryMapConverter専用の仕様は、[仕様とテストの配置規則](../tes
 - [閲覧専用モード](L4/ui.read-only.md)
 - [地域と間取りの入場制限](L4/ui.region-entry.md)
 - [描画キャッシュ・共通寸法・表示順](L4/ui.render-cache.md)
+
+### StoryMapConverter
+
+- [画面と操作制御](L4/converter/converter.application.md)
 
 ## L5 アプリ上での編集操作
 
@@ -50,6 +64,10 @@ StoryMapConverter専用の仕様は、[仕様とテストの配置規則](../tes
 - [地域のトンネル編集](L5/editor.tunnel.md)
 - [作品内の履歴操作](L5/editor.work-history.md)
 - [ワールドと地域の操作](L5/editor.world.md)
+
+### StoryMapConverter
+
+- [変換・修復と出力](L5/converter/converter.conversion.md)
 
 ## L6 外部連携
 

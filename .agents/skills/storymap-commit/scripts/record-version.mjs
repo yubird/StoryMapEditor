@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { lstatSync } from 'node:fs';
 import { readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { isRecordFolder } from '../../../../scripts/work-folder.ts';
 
 /**
  * 指定したリビジョンの完全なハッシュとコミッター日時を取得する。
@@ -16,7 +17,7 @@ function readCommit(revision) {
 }
 
 const [work, branch, revision, status, mergeRevision, ...extra] = process.argv.slice(2);
-if (!/^(?:\d+\.\d+\.\d+|\d{8}_[a-zA-Z]+)$/.test(work ?? '') || !branch || !revision ||
+if (!work || !branch || !isRecordFolder(work, branch) || !revision ||
     !['in_progress', 'completed', 'merged'].includes(status) || (status === 'merged') !== Boolean(mergeRevision) || extra.length) {
   throw new Error('作業名・ブランチ・作業コミット・状態を指定してください。merged の場合はマージコミットも必要です。');
 }
@@ -24,7 +25,7 @@ if (!/^(?:\d+\.\d+\.\d+|\d{8}_[a-zA-Z]+)$/.test(work ?? '') || !branch || !revis
 const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
 const output = path.join(root, 'output');
 const folder = path.join(output, work);
-if (!lstatSync(output).isDirectory() || !lstatSync(folder).isDirectory()) {
+if (!lstatSync(output).isDirectory() || !lstatSync(path.dirname(folder)).isDirectory() || !lstatSync(folder).isDirectory()) {
   throw new Error('output と対象作業フォルダには実ディレクトリを指定してください。');
 }
 
@@ -38,6 +39,7 @@ const file = path.join(folder, 'version.json');
 const info = lstatSync(file, { throwIfNoEntry: false });
 if (info && !info.isFile()) throw new Error('version.json が通常ファイルではありません。');
 const prior = info ? JSON.parse(await readFile(file, 'utf8')) : {};
+if (prior.branch && prior.branch !== branch) throw new Error('別の作業ブランチの記録があります。');
 if (prior.status === 'merged' && prior.mergeCommit !== merge?.hash) {
   throw new Error('確定済みのマージ記録と一致しません。対象作業を確認してください。');
 }

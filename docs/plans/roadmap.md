@@ -2,9 +2,9 @@
 
 ## 進行中の計画
 
-| 計画・状態 | 計画詳細 | 対応する現行仕様 |
-| --- | --- | --- |
-| [Major 1](v1/README.md)・1.1.0 候補（本体・変換アプリ検証中、公開未定） | [ワールドの1km縮尺と、縮尺の細分化・形式移行・修復に使えるStoryMapConverter](v1/minor-1.md) | [ワールド](../specs/L5/editor.world.md)・[保存と読み込み](../specs/L1/io.package-file.md)・[ルート](../specs/L5/editor.route-search.md) |
+現在、進行中の計画はありません。
+
+リリースはパッチも含めて版ごとに、独立した計画は作業ごとに着手時に登録する。`main` にマージしたら完了欄に移す。[計画と作業フォルダの運用](../specs/application-version.md#文書の役割と保存形式との区別)
 
 ## 完了した計画への案内
 
@@ -40,6 +40,8 @@
 | Phase.34：ワールド・地域のルート設定と探索、移動手段別の所要時間 | [完了記録](../history/phase-34.md#完了記録)・[Issue #3](https://github.com/yubird/StoryMapEditor/issues/3) | [ルート設定と探索](../specs/L5/editor.route-search.md)・[移動手段](../specs/L4/ui.application-menu.md#移動手段設定)・[保存形式](../specs/L1/io.package-file.md#移動手段と設定ルートの保存)・[MCP](../specs/L6/mcp/README.md)・[PNG](../specs/L6/png/png.export.md) |
 | Phase.35 移動時間を伴わない移動手段、別ルートの交差と共有頂点の追従 | [完了記録](../history/phase-35.md#完了記録)・[Issue #4](https://github.com/yubird/StoryMapEditor/issues/4) | [移動手段設定](../specs/L4/ui.application-menu.md#移動手段設定)・[ルート設定と探索](../specs/L5/editor.route-search.md)・[ワールド](../specs/L5/editor.world.md)・[保存形式](../specs/L1/io.package-file.md#移動手段と設定ルートの保存)・[MCP](../specs/L6/mcp/mcp.get-world-route.md#設定ルートの区間と時間) |
 | 1.0.0 初の正式版を公開（2026年12月13日） | [GitHub Releases v1.0.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.0.0) | [ダウンロードと保存形式](../../README.md#ダウンロードと保存形式)・[作品の上書き保護](../specs/L1/io.package-file.md#デスクトップでの上書き保護) |
+| 1.0.1 施設の登場状態の切り替えを修正（2026年12月13日マージ・公開） | [GitHub Releases v1.0.1](https://github.com/yubird/StoryMapEditor/releases/tag/v1.0.1) | [地域・間取りの基本操作](../specs/L5/editor.floorplan-editing.md) |
+| 1.1.0 ワールドに1km縮尺を追加し、StoryMapConverterを同梱（2026年12月13日マージ・公開） | [計画と完了記録](../history/1.1.0/README.md#完了記録)・[GitHub Releases v1.1.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.1.0) | [ワールド](../specs/L5/editor.world.md)・[保存形式v13.0](../specs/L1/io.package-file.md)・[形式移行・縮尺変更・修復](../specs/L5/converter/converter.conversion.md) |
 
 [公式サンプル](../specs/L1/io.package-file.md#形式変更の検証)は保存形式12.0から各版の定義と一緒に管理する。作成・更新時は、作者のローカル環境にある `output/1.0.0/README.md`（Q6・AI13）を参照する。このファイルはGit管理外のため、リポジトリには含まれない。作業の詳細はこのファイル内に留める。
 

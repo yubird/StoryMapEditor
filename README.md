@@ -12,20 +12,20 @@ StoryMapEditor は、物語の舞台を方眼の地図と間取りに描き、�
 
 ## ダウンロードと保存形式
 
-StoryMapEditorはApple Silicon搭載のMac向けです。下の表から公開済みのアプリを選ぶと、GitHub Releasesの配布ページが開きます。
+StoryMapEditorはApple Silicon搭載のMac向けです。下の表からアプリのバージョンを選ぶと、GitHub Releasesの配布ページが開きます。
 
 | 保存形式 | 対応アプリ | 公式サンプル | 変換アプリ |
 | --- | --- | --- | --- |
-| [13.0](formats/smepkg/v13.0/package.md) | [1.1.0 開発中・公開未定](docs/plans/v1/minor-1.md) | [13.0の検証用サンプル](formats/smepkg/v13.0/StoryMapEditor-Sample-13.0.smepkg) | [StoryMapConverter（開発中）](#storymapconverter) |
-| [12.0](formats/smepkg/v12.0/package.md) | [StoryMapEditor 1.0.1](https://github.com/yubird/StoryMapEditor/releases/tag/v1.0.1)・[1.0.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.0.0) | [12.0をダウンロード](https://raw.githubusercontent.com/yubird/StoryMapEditor/refs/heads/main/formats/smepkg/v12.0/StoryMapEditor-Sample-12.0.smepkg) | 1.0.0からの変換は不要 |
+| [13.0](formats/smepkg/v13.0/package.md) | [StoryMapEditor 1.1.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.1.0) | [13.0をダウンロード](https://raw.githubusercontent.com/yubird/StoryMapEditor/refs/heads/main/formats/smepkg/v13.0/StoryMapEditor-Sample-13.0.smepkg) | [StoryMapConverter（同梱）](#storymapconverter) |
+| [12.0](formats/smepkg/v12.0/package.md) | [StoryMapEditor 1.0.1](https://github.com/yubird/StoryMapEditor/releases/tag/v1.0.1)・[1.0.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.0.0) | [12.0をダウンロード](https://raw.githubusercontent.com/yubird/StoryMapEditor/refs/heads/main/formats/smepkg/v12.0/StoryMapEditor-Sample-12.0.smepkg) | 1.0.0と1.0.1の間では変換不要 |
 
-StoryMapEditor 1.1.0の開発版が読み書きできるのは **v13.0のみ** です。1.0.0・1.0.1で保存したv12.0の作品は、[StoryMapConverter](#storymapconverter)でv13.0に変換してから開いてください。
+StoryMapEditor 1.1.0では、ワールドの新規作成時に1セル1kmを選べます。読み書きできる保存形式は **v13.0のみ** です。1.0.0・1.0.1で保存したv12.0の作品は、[StoryMapConverter](#storymapconverter)でv13.0に変換してから開いてください。
 
-公式サンプルは保存形式12.0から提供します。ダウンロードした `.smepkg` ファイルは対応するアプリの「作品を開く」で選んでください。[サンプルの利用条件](#公式サンプルデータ)もご確認ください。
+1.1.0で公式サンプルを試すには、13.0の `.smepkg` ファイルをダウンロードし、本体の「作品を開く」で選んでください。12.0のサンプルでは、StoryMapConverterでの移行を試せます。[サンプルの利用条件](#公式サンプルデータ)もご確認ください。
 
 ### StoryMapConverter
 
-StoryMapConverterは、StoryMapEditorの作品（`.smepkg`）を1件ずつ変換・修復し、元のファイルを残して別名で保存するMacアプリです。開発中の1.1.0では、本体と同じDMGに収録しています。公開済みの1.0.1には含まれていません。
+StoryMapConverterは、StoryMapEditorの作品（`.smepkg`）を1件ずつ変換・修復し、元のファイルを残して別名で保存するMacアプリです。StoryMapEditor 1.1.0と同じDMGに収録しています。
 
 - **保存形式の更新**　初期設定ではワールドの縮尺を維持して、v12.0の作品をv13.0に変換します。
 - **ワールドの縮尺変更**　v13.0で保存するときは、実距離を保ったまま縮尺を細かくできます。たとえば、1セル2kmの地図を1セル1kmにすると、縦横のセル数がそれぞれ2倍になります。広域モードが新たに必要な場合は承認を求め、広域の上限を超える場合は変更できません。
@@ -33,19 +33,19 @@ StoryMapConverterは、StoryMapEditorの作品（`.smepkg`）を1件ずつ変換
 
 ### インストールと初回起動
 
-GitHub Releasesで同じ版の `.dmg` と `.dmg.sha256` を同じフォルダに保存してください。ターミナルでそのフォルダに移動し、次のコマンドで照合できます。例は1.0.1です。
+GitHub Releasesで同じ版の `.dmg` と `.dmg.sha256` を同じフォルダに保存してください。ターミナルでそのフォルダに移動し、次のコマンドで照合できます。例は1.1.0です。
 
 ```sh
-shasum -a 256 -c StoryMapEditor-1.0.1-arm64.dmg.sha256
+shasum -a 256 -c StoryMapEditor-1.1.0-arm64.dmg.sha256
 ```
 
-`OK` と表示されたらDMGを開き、StoryMapEditorを「アプリケーション」フォルダにドラッグします。1.1.0の試作版で作品を変換する場合は、同じDMGからStoryMapConverterもコピーしてください。照合に失敗した場合は開かず、入手元とファイルを確認してください。
+`OK` と表示されたらDMGを開き、StoryMapEditorを「アプリケーション」フォルダにドラッグします。作品の変換や修復を行う場合は、同じDMGからStoryMapConverterもコピーしてください。照合に失敗した場合は開かず、入手元とファイルを確認してください。
 
 Developer IDによる署名とAppleの公証は行っていません。初回起動時にmacOSが警告を表示する場合があります。入手元や警告の内容に不安がある場合は起動を中止し、[Appleの案内「Macでアプリを安全に開く」](https://support.apple.com/ja-jp/102445)をご確認ください。
 
 ### 動作確認済み環境
 
-StoryMapEditor 1.0.1をmacOS 27.2.1、Apple M6、メモリ32GBのMacで確認しました。ほかのApple Silicon搭載Macでの動作や、対応するmacOSの下限は未確認です。
+StoryMapEditor 1.1.0とStoryMapConverter 1.1.0をmacOS 27.2.1、Apple M6、メモリ32GBのMacで確認しました。ほかのApple Silicon搭載Macでの動作や、対応するmacOSの下限は未確認です。
 
 ### 同じ作品を複数のアプリで開くとき
 
@@ -127,7 +127,7 @@ npm ci
 npm start
 ```
 
-`npm run package` でApple Silicon向けの開発用アプリを2本出力する。開発中のStoryMapConverterだけを起動する場合は `npm run converter:start`、単体で出力する場合は `npm run converter:package` を使う。
+`npm run package` でApple Silicon向けの開発用アプリを2本出力する。StoryMapConverterだけを開発用に起動する場合は `npm run converter:start`、単体で出力する場合は `npm run converter:package` を使う。
 
 ```text
 release/StoryMapEditor-darwin-arm64/StoryMapEditor.app
@@ -164,7 +164,7 @@ npm run test:dmg -- "release/StoryMapEditor-${version}-arm64.dmg"
 - [地域・間取りの基本操作](docs/specs/L5/editor.floorplan-editing.md)
 - [PNG出力](docs/specs/L6/png/png.export.md)・[MCP接続](docs/specs/L6/mcp/README.md)
 - [閲覧専用モード](docs/specs/L4/ui.read-only.md)
-- [作品の保存形式](docs/specs/L1/io.package-file.md)
+- [作品の保存形式（v13.0）](formats/smepkg/v13.0/package.md)・[保存と読み込みの仕組み](docs/specs/L1/io.package-file.md)
 - [アプリバージョンとGit運用](docs/specs/application-version.md)
 
 ## 検証
