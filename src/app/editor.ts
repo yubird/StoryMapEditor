@@ -1498,15 +1498,18 @@ export class Editor {
     }
     const control = themedSwitch('登場済み', object.appeared);
     control.dataset.facility = object.id;
-    control.addEventListener('change', this.changeFacilityAppearance.bind(this, object.id, control));
+    control.addEventListener('change',
+      /** スイッチの値を反映する。@param なし @returns なし */
+      () => this.changeFacilityAppearance(object.id, control.checked)
+    );
     host.replaceChildren(control);
   }
-  /** 選択施設の登場状態を履歴へ記録する。@param id 施設ID @param control 登場状態のスイッチ @returns なし */
-  private changeFacilityAppearance(id: string, control: WaSwitch): void {
+  /** 選択施設の登場状態を履歴へ記録する。@param id 施設ID @param appeared 変更後の登場状態 @returns なし */
+  private changeFacilityAppearance(id: string, appeared: boolean): void {
     const facility = this.selected();
-    if (this.session.readOnly || !facility || !('origin' in facility) || facility.id !== id || facility.appeared === control.checked) return;
+    if (this.session.readOnly || !facility || !('origin' in facility) || facility.kind === 'station' || facility.id !== id || facility.appeared === appeared) return;
     const before = editSnapshot(this.doc, undefined, id);
-    facility.appeared = control.checked;
+    facility.appeared = appeared;
     this.commit(before);
   }
   /** IDが選択対象と一致するか判定する。@param item 対象 @returns 一致可否 */
@@ -1724,6 +1727,10 @@ export class Editor {
       }
       if (action === 'object-name' || action === 'font') await this.editObject(action);
       if (action === 'shape' || action === 'edit-range') this.beginShape();
+      if (action === 'toggle-appearance') {
+        const facility = this.selected();
+        if (facility && 'origin' in facility) this.changeFacilityAppearance(facility.id, !facility.appeared);
+      }
       if (action === 'entrance-settings') await this.region.editEntrances();
     } catch (error) { this.message(error instanceof Error ? error.message : '操作を実行できませんでした。', true); }
   }

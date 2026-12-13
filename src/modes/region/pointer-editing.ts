@@ -263,7 +263,7 @@ export class RegionPointerEditing {
       const target = this.host.selected(); if (target && 'origin' in target) this.host.planAction(menu, target);
       this.host.actionButton(menu, 'shape', '形状を変更');
       const object = this.host.selected(); if (object && 'origin' in object && (object.floorplan || object.floorplanId)) this.host.actionButton(menu, 'floorplan-delete', '間取りデータを削除');
-      if (object && 'origin' in object && object.kind !== 'station') this.host.actionButton(menu, 'color', '登場／未登場を切替');
+      if (object && 'origin' in object && object.kind !== 'station') this.host.actionButton(menu, 'toggle-appearance', '登場／未登場を切替');
       this.host.actionButton(menu, 'entrance-settings', '出入り口の設定');
     } else if (this.host.selection.kind === 'label') { this.host.actionButton(menu, 'edit-range', '形状を変更'); this.host.actionButton(menu, 'name-to-facility', '施設に変換'); } this.host.actionButton(menu, 'delete', '削除'); }
     this.host.actionButton(menu, 'copy', 'コピー', !this.host.clipboard.copyTarget()); this.host.actionButton(menu, 'paste', 'ペースト', !this.host.clipboard.canPaste());

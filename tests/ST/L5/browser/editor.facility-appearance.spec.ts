@@ -1,6 +1,6 @@
 import { saved } from '../../../helpers/region-editor.ts';
 import { pngPath } from '../../../helpers/evidence.ts';
-import { selectFacility, enterRegionFromWorld } from '../../../helpers/canvas.ts';
+import { canvasPoint, selectFacility, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { encodeFixture } from '../../../helpers/package-codec.ts';
 import { createDocument, addFacility } from '../../../../src/features/map/document.ts';
@@ -21,6 +21,28 @@ async function appearance({ page }: { page: Page }): Promise<void> {
   await page.screenshot({ path: pngPath('facility-appearance.png') });
 }
 test('登場状態と施設パレットの独立・旧データ・保存・Undo', appearance);
+/** 施設の右クリック操作と右ペイン、履歴の同期を確認する。@param fixture 画面 @returns 完了 */
+async function contextAppearance({ page }: { page: Page }): Promise<void> {
+  const doc = createDocument(), facility = addFacility(doc, 4, 2);
+  facility.appeared = false;
+  facility.paletteId = 'standard';
+  await page.goto('/');
+  await page.locator('#file').setInputFiles({ name: 'context.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(paletteJSON(doc)) });
+  await enterRegionFromWorld(page);
+  const control = page.getByRole('switch', { name: '登場済み', exact: true });
+  for (const appeared of [true, false]) {
+    await page.locator('#map-canvas').click({ position: await canvasPoint(page, { x: 4.125, y: 2.125 }), button: 'right' });
+    await expect(control).toBeChecked({ checked: !appeared });
+    await page.locator('#context').getByRole('button', { name: '登場／未登場を切替' }).click();
+    await expect(control).toBeChecked({ checked: appeared });
+    expect((await saved(page)).facilities[0]).toMatchObject({ appeared, paletteId: 'standard' });
+  }
+  await page.locator('#undo').click();
+  expect((await saved(page)).facilities[0].appeared).toBe(true);
+  await page.locator('#redo').click();
+  expect((await saved(page)).facilities[0].appeared).toBe(false);
+}
+test('施設の右クリックで登場状態を切り替え、右ペイン・保存・Undo／Redoに反映', contextAppearance);
 /** 実Canvasで二重線と白い間隔、色の維持、外側へのはみ出しを確認する。@param fixture 画面 @returns 完了 */
 async function outlineRendering({ page }: { page: Page }): Promise<void> {
   await page.goto('/'); const result = await page.evaluate(outlinePixels);

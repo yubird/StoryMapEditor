@@ -31,7 +31,7 @@ OSの「編集」から上下左右の端に空白の行・列を追加する。
 
 右下アンカーで施設・駅・家具・景観を拡縮する間、アンカー付近に外接幅×高さを「基準セル数.余りの分割セル数」で表示する。4分割で幅17・高さ8分割セルなら「4.1 × 2.0」となる。小数やメートル値ではない。終了・取消で消え、保存・PNGには含めない。
 
-地域マップで施設・駅を選択すると「間取りを編集」「表示を設定」「色を選択」「形状を変更」「出入り口の設定」「施設を削除」または「駅を削除」の順に表示する。施設の登場状態は「選択中」の末尾の「登場済み」スイッチで変更する。
+地域マップで施設・駅を選択すると「間取りを編集」「表示を設定」「色を選択」「形状を変更」「出入り口の設定」「施設を削除」または「駅を削除」の順に表示する。施設の登場状態は「選択中」の末尾の「登場済み」スイッチまたは右クリックメニューの「登場／未登場を切替」で変更する。どちらの操作も1回のUndoで戻せる。駅は対象外とする。
 
 ### 閉塞範囲への設置
 
@@ -100,6 +100,9 @@ Shiftを押したままクリックすると候補を初期形状として名称
 | テスト | 施設の初回引き継ぎ・壁と建具・縮小確認・保存・方位・パンくず | 施設形状の引き継ぎと間取り編集を確認する | [editor.floorplan-editing.spec.ts](../../../tests/ST/L5/browser/editor.floorplan-editing.spec.ts) |
 | テスト | 塗り・4分割固定・削除・Undo・端追加 | 地域の基本操作を確認する | [editor.region-document.spec.ts](../../../tests/ST/L5/browser/editor.region-document.spec.ts) |
 | テスト | 方位4択・配置維持・Undo・再読込・PNG出力 | 地域の方位の切替、Undo、保存とPNGへの反映を確認する | [editor.region-document.spec.ts](../../../tests/ST/L5/browser/editor.region-document.spec.ts) |
+| 実装 | `contextMenu` | 施設の右クリックメニューに登場状態の切替を表示する | [pointer-editing.ts](../../../src/modes/region/pointer-editing.ts) |
+| 実装 | `changeFacilityAppearance` | 右ペインと右クリックからの登場状態の変更を履歴に記録する | [editor.ts](../../../src/app/editor.ts) |
+| テスト | 施設の右クリックで登場状態を切り替え、右ペイン・保存・Undo／Redoに反映 | 双方向の切替とパレットの維持を確認する | [editor.facility-appearance.spec.ts](../../../tests/ST/L5/browser/editor.facility-appearance.spec.ts) |
 | テスト | 施設の通常移動・Shiftスナップ・Command名称移動とUndo | 施設の通常移動やShiftでのスナップ、名称だけの移動を確認する | [editor.region-facilities.spec.ts](../../../tests/ST/L5/browser/editor.region-facilities.spec.ts) |
 | テスト | 間取り出入り口の移動・主副の消去・複数副の消去とUndo・再取得・番号表示 | 間取り出入り口の移動、主・副出入り口の削除とUndo、番号表示を確認する | [editor.entrances.spec.ts](../../../tests/ST/L5/browser/editor.entrances.spec.ts) |
 | テスト | 地域と間取りで交点間を計測する | 地域と間取りの分割線交点に合わせた計測を確認する | [editor.measurement.spec.ts](../../../tests/ST/L5/browser/editor.measurement.spec.ts) |

@@ -16,16 +16,16 @@ StoryMapEditorはApple Silicon搭載のMac向けです。下の表から対応�
 
 | 保存形式 | 対応アプリ | 公式サンプル | 変換アプリ |
 | --- | --- | --- | --- |
-| [12.0](formats/smepkg/v12.0/package.md) | [StoryMapEditor 1.0.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.0.0) | [12.0をダウンロード](https://raw.githubusercontent.com/yubird/StoryMapEditor/refs/heads/main/formats/smepkg/v12.0/StoryMapEditor-Sample-12.0.smepkg) | 初版のため対象外 |
+| [12.0](formats/smepkg/v12.0/package.md) | [StoryMapEditor 1.0.1](https://github.com/yubird/StoryMapEditor/releases/tag/v1.0.1)・[1.0.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.0.0) | [12.0をダウンロード](https://raw.githubusercontent.com/yubird/StoryMapEditor/refs/heads/main/formats/smepkg/v12.0/StoryMapEditor-Sample-12.0.smepkg) | 1.0.0からの変換は不要 |
 
 公式サンプルは保存形式12.0から提供します。ダウンロードした `.smepkg` ファイルは「作品を開く」で選んでください。[サンプルの利用条件](#公式サンプルデータ)もご確認ください。
 
 ### インストールと初回起動
 
-GitHub Releasesで同じ版の `.dmg` と `.dmg.sha256` を同じフォルダに保存してください。ターミナルでそのフォルダに移動し、次のコマンドで照合できます。例は1.0.0です。
+GitHub Releasesで同じ版の `.dmg` と `.dmg.sha256` を同じフォルダに保存してください。ターミナルでそのフォルダに移動し、次のコマンドで照合できます。例は1.0.1です。
 
 ```sh
-shasum -a 256 -c StoryMapEditor-1.0.0-arm64.dmg.sha256
+shasum -a 256 -c StoryMapEditor-1.0.1-arm64.dmg.sha256
 ```
 
 `OK` と表示されたらDMGを開き、StoryMapEditorを「アプリケーション」フォルダにドラッグします。照合に失敗した場合は開かず、入手元とファイルを確認してください。
@@ -34,7 +34,7 @@ Developer IDによる署名とAppleの公証は行っていません。初回起
 
 ### 動作確認済み環境
 
-StoryMapEditor 1.0.0をmacOS 27.2.1、Apple M6、メモリ32GBのMacで確認しました。ほかのApple Silicon搭載Macでの動作や、対応するmacOSの下限は未確認です。
+StoryMapEditor 1.0.1をmacOS 27.2.1、Apple M6、メモリ32GBのMacで確認しました。ほかのApple Silicon搭載Macでの動作や、対応するmacOSの下限は未確認です。
 
 ### 同じ作品を複数のアプリで開くとき
 
