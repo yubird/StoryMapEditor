@@ -1,3 +1,4 @@
+import { matchesWorldPoint } from './position.ts';
 import { shiftRoutes } from '../routing/geometry.ts';
 import { walking, type LineRoute, type RoutePoint, type TravelMode } from '../routing/network.ts';
 import type { Preset } from '../lights/model.ts';
@@ -19,7 +20,7 @@ export function worldState(info: WorldDocument): WorldState {
 }
 
 /**
- * 操作対象のセル中央で未接続の頂点を地域・目印に結ぶ。共有する全ルートを同時に更新し、編集前の点列を保持する。
+ * 操作対象のセル中央または交点で未接続の頂点を地域・目印に結ぶ。共有する全ルートを同時に更新し、編集前の点列を保持する。
  * @param world 接続先のあるワールド
  * @param routes 確定候補のルート一覧
  * @param targets 操作した頂点または移動する記号の位置
@@ -28,13 +29,15 @@ export function worldState(info: WorldDocument): WorldState {
 export function connectWorldMarkers(world: WorldState, routes: LineRoute[], targets: readonly RoutePoint[]): void {
   const anchors = new Map<CellKey, Pick<RoutePoint, 'regionId' | 'landmarkId'>>();
   for (const p of targets) {
-    if (!Number.isInteger(p.x - .5) || !Number.isInteger(p.y - .5)) continue;
+    if (!(Number.isInteger(p.x) && Number.isInteger(p.y)) && !(Number.isInteger(p.x - .5) && Number.isInteger(p.y - .5))) continue;
     const at = key(p.x, p.y);
     if (p.regionId || p.landmarkId) {
       anchors.set(at, p.regionId ? { regionId: p.regionId } : { landmarkId: p.landmarkId });
       continue;
     }
-    const region = regionAt(world.regions, p), landmark = landmarkAt(world.landmarks, p);
+    const r = regionAt(world.regions, p), l = landmarkAt(world.landmarks, p);
+    const region = r && matchesWorldPoint(r.position, p) ? r : undefined;
+    const landmark = l && matchesWorldPoint(l.position, p) ? l : undefined;
     if (region && !landmark) anchors.set(at, { regionId: region.id });
     if (landmark && !region) anchors.set(at, { landmarkId: landmark.id });
   }

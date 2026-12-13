@@ -29,7 +29,7 @@ test('製品版の作品読込状態と閲覧専用ワールドのフロート�
   const env: Record<string, string> = {}; for (const [key, value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
   const directory = await mkdtemp(join(tmpdir(), 'storymap-view-layout-')), path = join(directory, 'work.smepkg'), initial = await WorkPackage.open(new Blob([new Uint8Array(await encodeFixture(JSON.stringify(createDocument())))])), files = await initial.copyFiles();
   const regionName = (await initial.regionSummary(initial.regions[0].id)).name;
-  const world = JSON.parse(new TextDecoder().decode(files.get('world.json'))); world.drawingData.regionPoints[0].position = { X: 20, Y: 20, SX: 0, SY: 0 }; files.set('world.json', new TextEncoder().encode(JSON.stringify(world))); await writeFile(path, new Uint8Array(await (await createPackageZip(files)).arrayBuffer()));
+  const world = JSON.parse(new TextDecoder().decode(files.get('world.json'))); world.drawingData.regionPoints[0].position = { anchor: 'center', X: 20, Y: 20, SX: 0, SY: 0 }; files.set('world.json', new TextEncoder().encode(JSON.stringify(world))); await writeFile(path, new Uint8Array(await (await createPackageZip(files)).arrayBuffer()));
   const nextPath = join(directory, 'next.smepkg'); world.worldInfo.name = '次の作品'; files.set('world.json', new TextEncoder().encode(JSON.stringify(world))); await writeFile(nextPath, new Uint8Array(await (await createPackageZip(files)).arrayBuffer()));
   for (const readOnly of [false, true]) {
     const application = await _electron.launch({ executablePath: 'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor', env });

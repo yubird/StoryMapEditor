@@ -1,3 +1,4 @@
+import { worldPoint } from '../../features/world/position.ts';
 import { drawSavedRoutes } from '../../features/routing/render.ts';
 import { walking, type LineRoute, type TravelMode, type RoutePoint } from '../../features/routing/network.ts';
 import { routeIssue } from '../../features/routing/geometry.ts';
@@ -340,7 +341,7 @@ export class WorldEditor {
     const flag = checkMarker && !pointRegion ? hitLandmark(this.state.landmarks, at, this.scale) : undefined;
     const marker = pointRegion ?? flag;
     if(!panning && inside && this.tool==='route'){
-      const p=marker?{x:marker.position.X+.5,y:marker.position.Y+.5}:at;
+      const p=marker?worldPoint(marker.position):at;
       this.route.click(null,key(Math.floor(p.x),Math.floor(p.y)),this.update.bind(this),p,Math.min(.8,7/this.scale));
       return;
     }
@@ -349,7 +350,7 @@ export class WorldEditor {
     else if(!panning && inside && !this.readOnly && (this.tool==='set-route'||this.tool==='select')){
       const placing=this.tool==='set-route';
       const point: RoutePoint = marker && placing
-        ? { x: marker.position.X + .5, y: marker.position.Y + .5, ...(pointRegion ? {regionId: marker.id} : {landmarkId: marker.id}) }
+        ? { ...worldPoint(marker.position), ...(pointRegion ? {regionId: marker.id} : {landmarkId: marker.id}) }
         : at;
       if(!placing&&marker&&!this.lines.selected)this.lines.reset();
       else if(this.lines.down(point,this.scale,placing,this.notify.bind(this))){
@@ -423,7 +424,7 @@ export class WorldEditor {
       const landmark = this.lines.placing && !region ? hitLandmark(this.state.landmarks, at, this.scale) : undefined;
       const marker = region ?? landmark;
       const point: RoutePoint = marker
-        ? { x: marker.position.X + .5, y: marker.position.Y + .5, ...(region ? {regionId: marker.id} : {landmarkId: marker.id}) }
+        ? { ...worldPoint(marker.position), ...(region ? {regionId: marker.id} : {landmarkId: marker.id}) }
         : at;
       if (this.lines.move(point, this.scale)) { this.requestRender(); return; }
     }
@@ -434,13 +435,13 @@ export class WorldEditor {
       if (g.comment) {
         const x = g.comment.position.X + end.x - g.start.x, y = g.comment.position.Y + end.y - g.start.y;
         const item = this.state.commentData.comments.find(/** 移動するコメントを探す。@param comment コメント @returns 一致するか */ comment => comment.commentId === g.comment!.commentId);
-        if (item && this.inside({ x, y })) item.position = point(x, y, 1);
+        if (item && this.inside({ x, y })) item.position = { ...item.position, X: x, Y: y };
       } else if (g.region) {
         moveRegion(this.state.regions, g.region.id, { x: g.region.position.X + end.x - g.start.x, y: g.region.position.Y + end.y - g.start.y }, doc.cols, doc.rows);
       } else if (g.landmark) {
         const x = g.landmark.position.X + end.x - g.start.x, y = g.landmark.position.Y + end.y - g.start.y;
         if (this.inside({ x, y }) && !landmarkAt(this.state.landmarks, { x, y }, g.landmark.id)) {
-          const item = this.state.landmarks.find(/** 移動する目印を探す。@param marker 目印 @returns 一致するか */ marker => marker.id === g.landmark!.id)!; item.position = point(x, y, 1);
+          const item = this.state.landmarks.find(/** 移動する目印を探す。@param marker 目印 @returns 一致するか */ marker => marker.id === g.landmark!.id)!; item.position = { ...item.position, X: x, Y: y };
         }
       } else if (g.label) {
         try { const moved = transformNameRange(g.label, g.labelMode ?? 'move', g.labelMode === 'label' ? at : end, g.start, doc, 'world'); const index = doc.labels.findIndex(/** 移動対象を探す。@param item 名称範囲 @returns 一致するか */ item => item.id === moved.id); doc.labels[index] = moved; } catch { /* 範囲外の候補は適用しない。 */ }
@@ -875,11 +876,11 @@ export class WorldEditor {
     const moved = markers.find(/** 移動先を探す。@param item 記号 @returns 移動対象か */ item => item.id === original.id);
     if (!moved || (moved.position.X === original.position.X && moved.position.Y === original.position.Y)) return;
     const anchor = gesture.region ? { regionId: original.id } : { landmarkId: original.id };
-    connectWorldMarkers(this.state, routes, [{ x: original.position.X + .5, y: original.position.Y + .5, ...anchor }]);
+    connectWorldMarkers(this.state, routes, [{ ...worldPoint(original.position), ...anchor }]);
     for (const line of routes) for (const p of line.points) {
       if ((gesture.region ? p.regionId : p.landmarkId) === original.id) return;
     }
-    connectWorldMarkers(this.state, routes, [{ x: moved.position.X + .5, y: moved.position.Y + .5, ...anchor }]);
+    connectWorldMarkers(this.state, routes, [{ ...worldPoint(moved.position), ...anchor }]);
   }
 
   /** マーカーを移動したときは頂点を追従させ、削除時は接続だけを外す。@param なし @returns なし */
@@ -889,7 +890,7 @@ export class WorldEditor {
       const marker = p.regionId
         ? this.state.regions.find(/** 接続地域を探す。@param r 地域 @returns 一致するか */ r => r.id === p.regionId)
         : this.state.landmarks.find(/** 接続目印を探す。@param l 目印 @returns 一致するか */ l => l.id === p.landmarkId);
-      if (marker) { p.x = marker.position.X + .5; p.y = marker.position.Y + .5; }
+      if (marker) Object.assign(p, worldPoint(marker.position));
       else { delete p.regionId; delete p.landmarkId; }
     }
   }
@@ -1136,8 +1137,8 @@ export class WorldEditor {
     const label = state.drawing.labels.find(/** 選択した範囲を探す。@param item 名称範囲 @returns 選択中か */ item => item.id === this.selectedLabel);
     const comment = this.selectedComment && state.commentData.comments.find(/** 選択コメントを識別する。@param item コメント @returns 選択中か */ item => item.commentId === this.selectedComment);
     const location = comment ? comment.position : marker?.position;
-    const at = location ? {x:location.X,y:location.Y} : this.selectedCell;
-    const center = label ? shapeCenter(label,1) : at ? {x:at.x+.5,y:at.y+.5} : undefined;
+    const at = this.selectedCell;
+    const center = label ? shapeCenter(label,1) : location ? worldPoint(location) : at ? {x:at.x+.5,y:at.y+.5} : undefined;
     const options = await exportOptions(this.renameDialog,'world',state.info,exportView(this.stage,this.scale,center),[state.info.name]);
     if (!options) return;
     const blob = await renderPNG(options.frame, /** ワールドを描く。@param ctx 描画先 @param scale 倍率 @param ox 原点X @param oy 原点Y @returns なし */ (ctx,scale,ox,oy) => {

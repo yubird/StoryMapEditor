@@ -1,3 +1,4 @@
+import { worldPoint } from '../world/position.ts';
 import { routePath } from './routes.ts';
 import { ROUTE_COLOR } from '../routing/render.ts';
 import { visibleTunnelParts } from './tunnel-legend.ts';
@@ -102,11 +103,11 @@ export function mapLegend({frame,data,includeLights}:RenderJob,args:LegendArgs) 
   }
   if (data.mode==='world') {
     for (const item of data.regions) {
-      const point={x:item.position.X+.5,y:item.position.Y+.5};
+      const point=worldPoint(item.position);
       if (intersects({id:item.id,kind:'region',name:'',point},1,area)) add({kind:'region',id:item.id,name:item.name ?? data.names.get(item.id)?.name,point,color:'#285e9a'});
     }
     for (const item of data.landmarks) {
-      const point={x:item.position.X+.5,y:item.position.Y+.5}, entry=palette(item.paletteId) ?? data.palette[0];
+      const point=worldPoint(item.position), entry=palette(item.paletteId) ?? data.palette[0];
       if (intersects({...item,kind:'landmark',point},1,area)) add({kind:'landmark',id:item.id,name:item.name,point,palette:entry,color:entry?.color});
     }
   }

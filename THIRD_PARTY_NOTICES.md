@@ -1,6 +1,6 @@
 # Third-party notices
 
-アプリ内の「ガイド → ライセンス」から、本体の利用条件と第三者ライセンスの全文をオフラインで参照できる。
+StoryMapEditorの「ガイド → ライセンス」とStoryMapConverterの「StoryMapConverter → ライセンス」から、両アプリ共通の利用条件と第三者ライセンスの全文をオフラインで参照できる。
 
 - PNG出力のコンパスには、Ebraminioの北矢印（パブリックドメイン）の形状を使用。矢印の形を調整し、透過の円環と目盛り、赤いNを組み合わせた。[North Pointer.svg](https://commons.wikimedia.org/wiki/File:North_Pointer.svg)
 - 画面とヘルプではWeb Awesome、Font Awesome Free（SVGはCC BY 4.0）、Lit・Lit Context、Shoelace Localize、Floating UI（core・dom・utils）、composed-offset-position、Nano ID、Tailwind CSSを使用する。依存パッケージに含まれる原文はビルド時に採用版からコピーする。Font Awesomeの埋め込み帰属表示を保持し、[CC BY 4.0原文](https://creativecommons.org/licenses/by/4.0/legalcode.txt)を同梱する。

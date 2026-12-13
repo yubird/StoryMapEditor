@@ -28,6 +28,8 @@ test('v12.0以降の公式サンプルの保存形式が各版のフォルダ名
     const zip = await PackageZip.open(new Blob([await readFile(new URL(path, root))]));
     const manifest = JSON.parse(new TextDecoder().decode(await zip.read('manifest.json')));
     deepStrictEqual(manifest.fileInfo.format, format, path);
+    const world = JSON.parse(new TextDecoder().decode(await zip.read('world.json')));
+    strictEqual(world.worldInfo.cellKilometers, 2, path);
   }
 });
 

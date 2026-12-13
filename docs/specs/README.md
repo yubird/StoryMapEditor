@@ -4,6 +4,8 @@
 
 [文書全体の入口](../README.md)・[アプリの版番号とGit運用](application-version.md)・[仕様とテストの作成・更新ルール](../test-and-specification.md)
 
+StoryMapConverter専用の仕様は、[仕様とテストの配置規則](../test-and-specification.md#storymapconverterの仕様とテスト)に従い、各レイヤーの `converter/` に置く。下記の各レイヤーでは「StoryMapConverter」の小見出しに専用仕様へのリンクをまとめる。両アプリで共有する規則は既存の担当仕様を参照する。
+
 ## L1 セーブファイルの保存と読み込み
 
 - [保存・読み込みと互換処理](L1/io.package-file.md)

@@ -1,3 +1,4 @@
+import { worldPoint } from '../world/position.ts';
 import { routeDetails, routePath } from './routes.ts';
 import type { TravelMode } from '../routing/network.ts';
 import type { MapDrawing } from '../../models/map.ts';
@@ -115,7 +116,7 @@ export function worldPlaces(world:WorldState, names:ReadonlyMap<string,{name:str
   addRoutes(places,world.drawing,world.travelModes,name,args);
   for (const [kind,items] of [['region',world.regions],['landmark',world.landmarks]] as const) {
     for (const item of items) places.push({kind,id:item.id,name:item.name || names.get(item.id)?.name || '',subtitle:'subtitle' in item ? String(item.subtitle) : undefined,
-      point:{x:item.position.X+.5,y:item.position.Y+.5}});
+      point:worldPoint(item.position)});
   }
   return {places, division:1, cellMeters:world.info.cellKilometers*1000,north:world.info.north,walls:[],fixtures:[]};
 }
