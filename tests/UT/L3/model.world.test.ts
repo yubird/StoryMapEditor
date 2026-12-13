@@ -440,3 +440,15 @@ test('地域・目印・ワールドコメントの移動制限は実座標の�
   state.commentData.comments.push({ ...comment, commentTarget: 'world', position: { ...point(5, 5, 1), anchor: 'corner' } });
   assert.equal(hasNearbyWorldPoint(state, moved), true);
 });
+
+test('新規配置はセル中央と四隅の交点にある地域をすべて検出する', /** 同じ位置の別地点と、自分自身を区別する。@param なし @returns なし */ () => {
+  const state = fixture();
+  const candidate = { position: point(5, 5, 1) };
+  assert.equal(hasNearbyWorldPoint(state, candidate), false);
+  state.regions.push({ id: 'a', position: candidate.position });
+  assert.equal(hasNearbyWorldPoint(state, candidate), true);
+  for (const [x, y] of [[5, 5], [6, 5], [5, 6], [6, 6]]) {
+    state.regions[0].position = { ...point(x, y, 1), anchor: 'corner' };
+    assert.equal(hasNearbyWorldPoint(state, candidate), true);
+  }
+});

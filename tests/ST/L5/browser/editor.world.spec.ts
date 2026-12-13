@@ -668,3 +668,41 @@ test('他の地点から1セル以内へのドラッグは拒否し、横1・縦
   expect(state.commentData.comments[0].position).toEqual({ X: 13, Y: 5, SX: 0, SY: 0 });
   expect(state.drawing.routes![0].points).toEqual([{ x: 4, y: 4, regionId: region }, { x: 12.5, y: 4.5 }]);
 });
+
+test('地域・目印・コメントの新規配置は他の地点から1セル以内なら入力前に拒否する', /** 四隅の交点と隣接地点、履歴、拒否後の再配置を確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
+  await openSnapWorld(page, false);
+  const tools = page.locator('.world-tools'), dialog = page.getByRole('dialog'), status = page.locator('.world-status');
+  for (const tool of ['region', 'landmark', 'comment']) {
+    await tools.locator(`[data-world-tool="${tool}"]`).click();
+    for (const [x, y] of [[3, 3], [4, 3], [3, 4], [4, 4], [11, 4], [8, 11], [8, 12]]) {
+      await clickWorld(page, x, y);
+      await expect(status).toContainText('配置先から1基準セル以内');
+      await expect(dialog).toBeHidden();
+    }
+    await expect(page.locator('.world-header [data-world-command=undo]')).toHaveAttribute('disabled', '');
+    await expect(page.locator('.world-modified')).toBeHidden();
+    await clickWorld(page, 13, 5);
+    await expect(dialog).toBeVisible();
+    await expect(status).not.toContainText('1基準セル以内');
+    await dialog.getByRole('button', { name: 'キャンセル', exact: true }).click();
+  }
+});
+
+test('目印の新規配置はクリックしたセルの中央で距離を判定し、配置後も編集できる', /** 既存の目印に近い角をクリックし、横1・縦1の中央に保存する。@param page 画面 @returns 完了 */ async ({ page }) => {
+  await openSnapWorld(page, false);
+  const tool = page.locator('.world-tools [data-world-tool=landmark]'), dialog = page.getByRole('dialog');
+  await tool.click();
+  await clickWorld(page, 12.625, 4.625);
+  await dialog.getByLabel('名称', { exact: true }).fill('新しい目印');
+  await dialog.getByRole('button', { name: '確定', exact: true }).click();
+  await tool.click();
+  await clickWorld(page, 13, 5);
+  await expect(dialog.getByLabel('名称', { exact: true })).toHaveValue('新しい目印');
+  await dialog.getByRole('button', { name: 'キャンセル', exact: true }).click();
+  const pending = page.waitForEvent('download');
+  await page.locator('.world-header [data-world-command=save]').click();
+  const saved = await WorkPackage.open(new Blob([new Uint8Array(await readFile(await (await pending).path()))]));
+  const { landmarks } = saved.drawingBase();
+  expect(landmarks).toHaveLength(2);
+  expect(landmarks[1].position).toEqual({ X: 13, Y: 5, SX: 0, SY: 0 });
+});

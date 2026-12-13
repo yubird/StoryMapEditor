@@ -1,4 +1,4 @@
-import { matchesWorldPoint, snapWorldPosition, worldPoint } from '../../features/world/position.ts';
+import { matchesWorldPoint, snapWorldPosition, worldPoint, type WorldPosition } from '../../features/world/position.ts';
 import { drawSavedRoutes } from '../../features/routing/render.ts';
 import { walking, type LineRoute, type TravelMode, type RoutePoint } from '../../features/routing/network.ts';
 import { routeIssue } from '../../features/routing/geometry.ts';
@@ -37,7 +37,7 @@ import { landmarkAt, type WorldLandmark } from '../../features/world/landmarks.t
 import { drawLandmarks, hitLandmark } from '../../features/world/landmark-render.ts';
 import { drawRegionPoints } from '../../features/world/region-render.ts';
 import { hitWorldMarkerName } from '../../features/directions/appearance.ts';
-import { hitRegionPoint, regionAt, type WorldRegion } from '../../features/world/regions.ts';
+import { hitRegionPoint, type WorldRegion } from '../../features/world/regions.ts';
 import { regionThumbnail } from '../../features/world/thumbnail.ts';
 import { createDocument } from '../../features/map/document.ts';
 import type { MapDocument } from '../../models/map.ts';
@@ -366,9 +366,10 @@ export class WorldEditor {
       if (cells.length) void this.createLabel(cells).catch(this.placementError.bind(this));
       return;
     }
-    if (this.tool === 'comment' && !panning) { void this.editWorldComment(undefined, this.integer(at)); return; }
-    if (this.tool === 'region' && !panning) { void this.addRegion(this.integer(at)); return; }
-    if (this.tool === 'landmark' && !panning) { void this.addLandmark(this.integer(at)); return; }
+    if (!panning && (this.tool === 'region' || this.tool === 'landmark' || this.tool === 'comment')) {
+      void this.placePoint(this.tool, this.integer(at));
+      return;
+    }
     const before = structuredClone(this.state), start = this.integer(at); this.gesture = { start, last: start, before };
     if (panning) { this.gesture.pan = { x: event.clientX, y: event.clientY, left: this.stage.scrollLeft, top: this.stage.scrollTop }; this.canvas.style.cursor = 'grabbing'; return; }
     const doc = this.state.drawing;
@@ -591,11 +592,19 @@ export class WorldEditor {
     const label = await editNameRange(this.dialog, 'world', this.state.palette, cells, 1, undefined, convertTerrain ? '地形を名称範囲に変換' : '名称範囲'); if (!label) return;
     const before = structuredClone(this.state); if (convertTerrain) { for (const at of cells) paintTerrain(this.state.drawing, at); this.selectedCell = null; } this.state.drawing.labels.push(label); this.nameCells.clear(); this.selectedLabel = label.id; this.tool = 'select'; this.commit(before);
   }
-  /** クリックしたセルへ目印を作成する。@param at 基準セル @returns 完了 */
-  private async addLandmark(at: Cell): Promise<void> {
-    const existing = landmarkAt(this.state.landmarks, at);
+  /** セル中央からの距離を確認して新規配置を始める。既存の目印はその場で編集する。@param tool 配置ツール @param at 基準セル @returns 完了 */
+  private async placePoint(tool: 'region' | 'landmark' | 'comment', at: Cell): Promise<void> {
+    this.clearStatus();
+    const existing = tool === 'landmark' && landmarkAt(this.state.landmarks, at);
     if (existing) { this.selectedLandmark = existing.id; this.update(); await this.editLandmark(existing); return; }
-    await this.editLandmark({ id: crypto.randomUUID(), name: '', subtitle: '', paletteId: 'standard', position: point(at.x, at.y, 1) }, true);
+    const position = point(at.x, at.y, 1);
+    if (hasNearbyWorldPoint(this.state, { position })) {
+      this.notify('配置先から1基準セル以内に地域・目印・コメントがあります。');
+      return;
+    }
+    if (tool === 'region') await this.addRegion(position);
+    else if (tool === 'comment') await this.editWorldComment({ commentTarget: 'world', position });
+    else await this.editLandmark({ id: crypto.randomUUID(), name: '', subtitle: '', paletteId: 'standard', position }, true);
   }
 
   /** 名称・補足・ワールド色を入力して目印を確定する。@param item 対象 @param creating 新規か @returns 完了 */
@@ -713,14 +722,15 @@ export class WorldEditor {
     queueMicrotask(/** フォームの確定処理後に表示を更新する。@param なし @returns なし */ () => { void this.panels.refresh(this.toggleStandalonePanel.bind(this)); });
   }
 
-  /** ワールドコメントの所属と内容を入力する。@param original 編集対象 @param at 新規配置位置 @returns 完了 */
-  private async editWorldComment(original?: WorkComment, at?: Cell): Promise<void> {
+  /** ワールドコメントの所属と内容を入力する。@param target 新規配置位置または既存コメント @returns 完了 */
+  private async editWorldComment(target: { commentTarget: 'world'; position: WorldPosition } | WorkComment): Promise<void> {
     const layers = this.state.scenarioLayers, data = this.state.commentData;
     if (!layers.length) { void this.configureScenario(); return; }
     try {
+      const original = 'commentId' in target ? target : undefined;
       const input = await commentDialog(this.dialog, layers, data, original); if (!input) return;
       const before = structuredClone(this.state);
-      applyComment(data, input, original ?? { commentTarget: 'world', position: point(at!.x, at!.y, 1) }, original);
+      applyComment(data, input, target, original);
       this.commit(before);
     } catch (error) { this.notify(error instanceof Error ? error.message : 'コメントを作成できません。'); }
   }
@@ -1043,10 +1053,9 @@ export class WorldEditor {
     for (const [id, state] of this.validation.states) if (state.status === 'error') return `検証に失敗した地域があります。修復後に削除してください。\n${this.regionSummaries.get(id)?.name ?? id}\n${state.error ?? ''}`;
     return null;
   }
-  /** 指定セルに空の地域を追加する。@param at ワールド内の基準セル @returns 完了 */
-  private async addRegion(at: Cell): Promise<void> {
+  /** 指定セルに空の地域を追加する。@param position 配置可能なセル中央の位置 @returns 完了 */
+  private async addRegion(position: WorldPosition): Promise<void> {
     try {
-      if (regionAt(this.state.regions, at)) throw new Error('このセルには既に地域があります。');
       const values = await this.dialog.open('地域を作成', [
         { id: 'name', label: '地域名', value: '新しい地域' },
         { id: 'cols', label: `列数（${MAP_MIN_SIZE}〜${MAP_MAX_SIZE}）`, value: String(MAP_INITIAL_SIZE), type: 'number', min: MAP_MIN_SIZE, max: MAP_MAX_SIZE },
@@ -1058,7 +1067,7 @@ export class WorldEditor {
       const before = structuredClone(this.state), timestamp = new Date().toISOString();
       const base = this.storage.source ? await WorkPackage.open(await this.storage.source.encodeWorld(this.storage.snapshotBeforeDrafts(structuredClone(before)), timestamp, this.storage.regionArchive, this.storage.routeAssignments)) : await WorkPackage.open(await encodeNewWork(before, timestamp));
       doc.palettes = await base.sharedPalettes();
-      const id = crypto.randomUUID(), next = structuredClone(before); next.regions.push({ id, position: { X: at.x, Y: at.y, SX: 0, SY: 0 } });
+      const id = crypto.randomUUID(), next = structuredClone(before); next.regions.push({ id, position });
       const source = await WorkPackage.open(await base.encodeRegion(id, doc, new Map(), new Map(), await regionThumbnail(doc), timestamp, next));
       this.storage.source = source; this.storage.regionArchive.set(id, source); this.state = next; this.validation.states.set(id, { status: 'ready', routeModes: new Map(), name: doc.name }); this.validation.verifiedPlans.set(id, []);
       this.commit(before); this.tool = 'select'; this.selectedRegion = id; await this.loadRegionSummary(id); this.update();
