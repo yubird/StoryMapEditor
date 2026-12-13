@@ -119,18 +119,34 @@ test('共有の間取り色を削除して保存しても他地域の参照をUn
     await saveAndWait();
     const removed = await WorkPackage.open(new Blob([await readFile(path)]));
     expect(await removed.paletteUsages('floorplan', 'custom')).toEqual([]);
-    await page.locator('#undo').click();
-    await expect(page.locator('#loading-dialog')).toBeVisible();
-    await expect(page.locator('#loading-detail')).toHaveText('パレットの使用箇所を更新しています');
+    /** クリック完了までに閉じる進捗も描画フレームで検証する。@param action 履歴操作 @returns 進捗表示と解除の確認完了 */
+    async function checkProgress(action: 'undo' | 'redo'): Promise<void> {
+      const dialog = page.locator('#loading-dialog');
+      await dialog.evaluate(/** 次に開く進捗の文言を記録する。@param element 進捗ダイアログ @returns なし */ element => {
+        delete element.dataset.testPaletteProgress;
+        const observer = new MutationObserver(/** 表示開始後の描画を待つ。@param なし @returns なし */ () => {
+          if (!element.hasAttribute('open')) return;
+          observer.disconnect();
+          requestAnimationFrame(/** 表示中の内容だけを採取する。@param なし @returns なし */ () => {
+            if (element.matches(':modal') && element.checkVisibility() && element.getClientRects().length) {
+              element.dataset.testPaletteProgress = element.querySelector('#loading-detail')!.textContent ?? '';
+            }
+          });
+        });
+        observer.observe(element, { attributes: true, attributeFilter: ['open'] });
+      });
+      await page.locator('#' + action).click();
+      await expect(dialog).toHaveAttribute('data-test-palette-progress', 'パレットの使用箇所を更新しています');
+      await expect(dialog).toBeHidden();
+    }
+    await checkProgress('undo');
     await expect(palette).toBeVisible();
     await page.locator('.extension-panel-rail [data-panel=palette]').click();
     await saveAndWait();
     const restored = await WorkPackage.open(new Blob([await readFile(path)]));
     expect(await restored.paletteUsages('floorplan', 'custom')).toEqual(await workPaletteUsages());
     expect((await restored.loadRegion(secondId)).document.north).toBe('right');
-    await page.locator('#redo').click();
-    await expect(page.locator('#loading-dialog')).toBeVisible();
-    await expect(page.locator('#loading-detail')).toHaveText('パレットの使用箇所を更新しています');
+    await checkProgress('redo');
     await expect(palette).toBeVisible();
     await page.locator('.extension-panel-rail [data-panel=palette]').click();
     await saveAndWait();

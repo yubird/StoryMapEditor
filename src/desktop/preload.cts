@@ -1,8 +1,10 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 
 /** ユーザ指定の保存先へファイルを書き出す。@param content 内容 @param filename 保存名 @param format 形式 @param project 文書の保存方式 @param exportToken 選択済み出力先 @returns 保存完了か、キャンセルならfalse */
-function saveFile(content: string | Uint8Array, filename: string, format: 'smepkg' | 'png', project?: 'save' | 'save-as', exportToken?: string): Promise<boolean> {
-  return ipcRenderer.invoke('save-file', { content, filename, format, project, exportToken });
+async function saveFile(content: string | Uint8Array, filename: string, format: 'smepkg' | 'png', project?: 'save' | 'save-as', exportToken?: string): Promise<boolean> {
+  const result = await ipcRenderer.invoke('save-file', { content, filename, format, project, exportToken });
+  if (typeof result === 'string') throw new Error(result);
+  return result;
 }
 /** ネイティブメニューの操作を編集画面へ届ける。@param callback 操作の受け手 @returns なし */
 function onAction(callback: (action: 'close-work' | 'new' | 'open' | 'open-readonly' | 'reload' | 'save' | 'save-as' | 'export' | 'undo' | 'redo' | 'adjacent-walls' | 'show-lights' | 'building-names' | 'palette' | 'rename' | 'add-left' | 'add-right' | 'add-top' | 'add-bottom' | 'select-all' | 'copy' | 'paste') => void): void {
@@ -12,8 +14,8 @@ function onAction(callback: (action: 'close-work' | 'new' | 'open' | 'open-reado
 }
 /** メニューの有効状態を編集画面に合わせる。@param state 作成・履歴・改名状態 @returns なし */
 function setCommandState(state: { created: boolean; undo: boolean; redo: boolean; rename: boolean; selectAll: boolean; copy: boolean; paste: boolean; textEditing: boolean; cut: boolean; adjacentWalls?:boolean; floorplanActive?:boolean; showLights?:boolean; buildingNames?:boolean; buildingReview?:boolean; mapName: string | null; busy: boolean }): void { ipcRenderer.send('editor-state', state); }
-/** 読み込み済みファイルの実パスをメインへ渡す。@param file 読み込みファイル、新規ならnull @returns 実ファイルを登録できたか */
-function setProjectFile(file: File | null): Promise<boolean> { return ipcRenderer.invoke('project-file', file ? webUtils.getPathForFile(file) : null); }
+/** 読み込み済みファイルの実パスをメインへ渡す。@param file 読み込みファイル、新規ならnull @param digest 読込時のSHA-256 @returns 実ファイルを登録できたか */
+function setProjectFile(file: File | null, digest?: Uint8Array): Promise<boolean> { return ipcRenderer.invoke('project-file', file ? webUtils.getPathForFile(file) : null, digest); }
 /** ウィンドウの閲覧状態をメインプロセスに反映する。@param value 閲覧専用か @returns 反映完了 */
 function setReadOnly(value: boolean): Promise<void> { return ipcRenderer.invoke('set-read-only', value); }
 /** ネイティブでファイルを選択する。@param なし @returns 選択した内容またはnull */

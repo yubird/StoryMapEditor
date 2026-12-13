@@ -32,7 +32,15 @@
 
 読み込み時は保存値と配置条件を検証し、同じ図面・階にある駅と施設、駅同士の占有分割セルの重複を拒否する。地域の一般施設同士の重なりは読み込める。地域と全階の分割数は4を要求し、1・2のデータは変換しない。建物の範囲、要確認状態、名称位置を保存し、階段・梯子との接続を失った地下・上層も読み込める。
 
-デスクトップの書き込みは同じディレクトリの一時ファイルに完了させてから置き換える。
+### デスクトップでの上書き保護
+
+作品の読み込みに成功したとき、ウィンドウごとに保存先と読み込んだバイト列のSHA-256を記憶する。ファイル選択、Finder指定、ファイル入力のいずれも同じ基準で扱う。開く操作の失敗や取消では照合元を切り替えない。作品に照合用の情報は書き込まない。
+
+保存先と同じディレクトリの一時ファイルに書き終え、元の保存先なら読み込み時または前回保存時のSHA-256と現在の内容を比較する。更新日時だけが変わっても内容が同じなら保存できる。「名前を付けて保存」で同じファイルを選んだ場合も照合する。別の保存先はOSでの選択後に作成・変更されていないか確認する。
+
+同じ一時領域を使うプロセス間ではSQLiteの書き手ロックで最終確認と置き換えを直列化する。ロック用ファイルには作品内容やパスを記録しない。置き換え直前にファイルの識別情報・状態変更時刻・サイズを再確認する。別のMacやこのロックを使わないアプリとの同時書き込みまでは排他できない。
+
+元の作品の内容が変わった場合や元のパスにファイルがない場合は上書きを止める。保存先がシンボリックリンクなどの通常ファイル以外の場合も置き換えない。失敗時は編集中の作品と照合元を保ち、別名保存できる。置き換え成功時だけ保存先とSHA-256を更新する。
 
 ## コメントの保存と移行
 
@@ -124,7 +132,11 @@
 | 実装 | readLightPresets / saveLightPresets / readLights / saveLight | 光源プリセットと設置時の設定、壁の取付面を変換・検証する | [persistence.ts](../../../src/features/lights/persistence.ts) |
 | テスト | 12.0の地域と各階の配置光源は共有プリセット削除後も保存往復する | 地域・間取りと独立したプリセットの復元、光源のない作品の保存を確認する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
 | 実装 | readPackageFormat | マニフェストの形式番号が有効な整数か検証する | [package-format.ts](../../../src/features/persistence/package-format.ts) |
-| 実装 | saveFile | 一時ファイルの書き込み完了後に保存先を置き換える | [main.ts](../../../src/desktop/main.ts) |
+| 実装 | `saveFile / acceptProjectPath / setProjectFile` | ウィンドウごとの保存先と照合元を読み込み・保存の成功時に更新する | [main.ts](../../../src/desktop/main.ts) |
+| 実装 | `loadFile` | ファイル入力で読み込んだ作品のスナップショットから照合値を得る | [document-session.ts](../../../src/app/document-session.ts) |
+| 実装 | `projectFile / saveProject` | 内容の照合と置き換え直前の変更検知を行う | [project-save.ts](../../../src/desktop/project-save.ts) |
+| テスト | 同じ更新日時・サイズの外部変更と移動を検出し、別名保存後は新しい作品だけを更新する | 外部変更・移動時の原本保護と保存先の切替を確認する | [io.package-file.overwrite.test.ts](../../../tests/UT/L1/io.package-file.overwrite.test.ts) |
+| テスト | 同じ保存元に対する同時保存は一方だけが確定し、一時ファイルを残さない | 並行保存時の確定内容と後始末を確認する | [io.package-file.overwrite.test.ts](../../../tests/UT/L1/io.package-file.overwrite.test.ts) |
 | 実装 | `encodeNewWork / encodeWorld / encodeRegions` | 新規作品の作成と、既存の作品・地域をまとめた書き出しを処理する | [work-package.ts](../../../src/features/persistence/work-package.ts) |
 | 実装 | `PackageZip / createPackageZip` | ZIPの読み書きと、エントリ名・サイズ・破損の検証を行う | [package-zip.ts](../../../src/features/persistence/package-zip.ts) |
 | 実装 | `packEntry / unpackEntry` | 対象JSONのZstandard圧縮とフレームの検証・展開を行う | [work-compression.ts](../../../src/features/persistence/work-compression.ts) |

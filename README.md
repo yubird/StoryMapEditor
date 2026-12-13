@@ -12,13 +12,33 @@ StoryMapEditor は、物語の舞台を方眼の地図と間取りに描き、�
 
 ## ダウンロードと保存形式
 
-Apple Silicon搭載のMac向けに、初版の公開を準備しています。公式サンプルをダウンロードしたら、StoryMapEditorの「作品を開く」で `.smepkg` ファイルを選んでください。
+StoryMapEditorはApple Silicon搭載のMac向けです。下の表から対応するアプリを選ぶと、GitHub Releasesの配布ページが開きます。
 
 | 保存形式 | 対応アプリ | 公式サンプル | 変換アプリ |
 | --- | --- | --- | --- |
-| [12.0](formats/smepkg/v12.0/package.md) | 0.35.4（開発版）・1.0.0（公開予定） | [12.0をダウンロード](https://raw.githubusercontent.com/yubird/StoryMapEditor/refs/heads/main/formats/smepkg/v12.0/StoryMapEditor-Sample-12.0.smepkg) | 初版のため対象外 |
+| [12.0](formats/smepkg/v12.0/package.md) | [StoryMapEditor 1.0.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.0.0) | [12.0をダウンロード](https://raw.githubusercontent.com/yubird/StoryMapEditor/refs/heads/main/formats/smepkg/v12.0/StoryMapEditor-Sample-12.0.smepkg) | 初版のため対象外 |
 
-公式サンプルは保存形式12.0から提供します。[サンプルの利用条件](#公式サンプルデータ)もご確認ください。
+公式サンプルは保存形式12.0から提供します。ダウンロードした `.smepkg` ファイルは「作品を開く」で選んでください。[サンプルの利用条件](#公式サンプルデータ)もご確認ください。
+
+### インストールと初回起動
+
+GitHub Releasesで同じ版の `.dmg` と `.dmg.sha256` を同じフォルダに保存してください。ターミナルでそのフォルダに移動し、次のコマンドで照合できます。例は1.0.0です。
+
+```sh
+shasum -a 256 -c StoryMapEditor-1.0.0-arm64.dmg.sha256
+```
+
+`OK` と表示されたらDMGを開き、StoryMapEditorを「アプリケーション」フォルダにドラッグします。照合に失敗した場合は開かず、入手元とファイルを確認してください。
+
+Developer IDによる署名とAppleの公証は行っていません。初回起動時にmacOSが警告を表示する場合があります。入手元や警告の内容に不安がある場合は起動を中止し、[Appleの案内「Macでアプリを安全に開く」](https://support.apple.com/ja-jp/102445)をご確認ください。
+
+### 動作確認済み環境
+
+StoryMapEditor 1.0.0をmacOS 27.2.1、Apple M6、メモリ32GBのMacで確認しました。ほかのApple Silicon搭載Macでの動作や、対応するmacOSの下限は未確認です。
+
+### 同じ作品を複数のアプリで開くとき
+
+開いた作品がほかで更新されると、上書きを中止します。編集中の内容を残すには「ファイル」→「名前を付けて保存」で別のファイル名を選んでください。参照するだけなら「作品を閲覧専用で開く」を使えます。
 
 ## MCP接続とキーチェーン
 

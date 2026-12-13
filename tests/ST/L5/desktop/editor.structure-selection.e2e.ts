@@ -6,7 +6,7 @@ import { test, expect, _electron, type ElectronApplication, type Page } from '@p
 import { mkdtemp } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { approveOpen, approveSave, invokeMenu, savedNativeDocument, quitApp, focusPage } from '../../../helpers/desktop-editor.ts';
+import { approveOpen, approveSave, invokeMenu, waitForNativeMenu, savedNativeDocument, quitApp, focusPage } from '../../../helpers/desktop-editor.ts';
 
 /** 保存・読み込み完了後に選択ツールを長押しし、構造モードを選ぶ。@param application 対象アプリ @param page 間取り画面 @returns 完了 */
 async function selectStructureMode(application: ElectronApplication, page: Page): Promise<void> {
@@ -45,12 +45,12 @@ async function registerBuilding(page:Page,x=10,y=10,name='本館'):Promise<void>
  async function saved():Promise<import('../../../../src/models/map.ts').MapDocument>{await application.evaluate(approveSave,path);const doc=await savedNativeDocument(application,path,'save-as');delete doc.viewport;return doc;}
  try{const page=await application.firstWindow();
  await open(page,structureDocument());await registerBuilding(page);const registered=await saved();expect(registered.facilities[0].floorplan!.buildings![0].name).toBe('本館');
- await application.evaluate(invokeMenu,'building-names');
+ await waitForNativeMenu(application,'building-names');await application.evaluate(invokeMenu,'building-names');
  const initialLabel=registered.facilities[0].floorplan!.buildings![0].label;await page.keyboard.down('Meta');await drag(page,[initialLabel.x,initialLabel.y],[initialLabel.x+4,initialLabel.y+4]);await page.keyboard.up('Meta');const named=await saved();expect(named.facilities[0].floorplan!.buildings![0].label.x).toBeCloseTo(initialLabel.x+4);expect(named.facilities[0].floorplan!.buildings![0].needsReview).toBe(false);
  await page.getByRole('button',{name:'石敷き',exact:true}).click();await click(page,26,10);expect((await saved()).facilities[0].floorplan!.buildings![0].needsReview).toBe(true);
  await selectStructureMode(application,page);await click(page,10,10);await operation(page,'削除');await expect(page.locator('#toast')).toContainText('範囲を更新');expect((await saved()).facilities[0].floorplan!.buildings).toHaveLength(1);
  await click(page,10,10);const dialog=page.getByRole('dialog');await selectChoice(dialog.getByRole('combobox', { includeHidden: true,name:'操作',exact:true}), '範囲を更新');await dialog.getByRole('button',{name:'操作を開始',exact:true}).click();await expect(dialog).toBeHidden();await expect(page.locator('#selection-info')).toContainText('現在の階：1階');await page.getByRole('button',{name:'範囲を更新',exact:true}).click();const confirmed=await saved();expect(confirmed.facilities[0].floorplan!.buildings![0].needsReview).toBe(false);
- await page.screenshot({path:pngPath('building-overlay.png')});await application.evaluate(approveOpen,path);await application.evaluate(invokeMenu,'open');await expect(page.locator('#status')).toContainText('読み込みました');await enterRegionFromWorld(page);await selectFacility(page,confirmed.facilities[0],confirmed.division);await enterFloorplan(page);await focusPage(application,page);expect((await saved()).facilities[0].floorplan!.buildings).toEqual(confirmed.facilities[0].floorplan!.buildings);
+ await page.screenshot({path:pngPath('building-overlay.png')});await application.evaluate(approveOpen,path);await waitForNativeMenu(application,'open');await application.evaluate(invokeMenu,'open');await expect(page.locator('#status')).toContainText('読み込みました');await enterRegionFromWorld(page);await selectFacility(page,confirmed.facilities[0],confirmed.division);await enterFloorplan(page);await focusPage(application,page);expect((await saved()).facilities[0].floorplan!.buildings).toEqual(confirmed.facilities[0].floorplan!.buildings);
  }finally{await application.evaluate(quitApp);await application.close();}
 }
 
@@ -74,11 +74,12 @@ async function registerBuilding(page:Page,x=10,y=10,name='本館'):Promise<void>
  async function saved():Promise<import('../../../../src/models/map.ts').MapDocument>{await application.evaluate(approveSave,path);const doc=await savedNativeDocument(application,path,'save-as');delete doc.viewport;return doc;}
  try{const page=await application.firstWindow();
  await open(page,structureDocument());await registerBuilding(page);const registered=await saved(),building=registered.facilities[0].floorplan!.buildings![0];expect(building.fontSize).toBe(16);expect(building.label).toEqual({x:20,y:20});expect(building.anchor).toEqual({x:10,y:10});
- await page.locator('#plan-tools [data-plan-tool=select]').click();await application.evaluate(invokeMenu,'building-names');await click(page,building.label.x,building.label.y);await expect(page.locator('#selection-info')).toContainText('建物：本館');
+ await page.locator('#plan-tools [data-plan-tool=select]').click();await waitForNativeMenu(application,'building-names');await application.evaluate(invokeMenu,'building-names');await click(page,building.label.x,building.label.y);await expect(page.locator('#selection-info')).toContainText('建物：本館');
  await page.getByRole('button',{name:'名称を設定',exact:true}).click();const dialog=page.getByRole('dialog');await dialog.getByRole('textbox',{name:'名称',exact:true}).fill('新本館');await dialog.getByRole('textbox',{name:'補足',exact:true}).fill('建物の補足');await dialog.getByRole('button',{name:'確定',exact:true}).click();await expect(page.locator('#selection-info')).toContainText('新本館');
  await page.getByRole('button',{name:'名称を設定',exact:true}).click();await dialog.getByRole('spinbutton',{name:'フォントサイズ（4〜72）',exact:true}).fill('24');await dialog.getByRole('button',{name:'確定',exact:true}).click();
  await page.locator('#map-canvas').click({position:await canvasPoint(page,{x:building.label.x/4,y:building.label.y/4}),button:'right'});const menu=page.locator('#context');await expect(menu.getByRole('button',{name:'名称を設定',exact:true})).toBeVisible();await expect(menu.getByRole('button',{name:/ブラシ|削除|名称範囲を編集/})).toHaveCount(0);await expect(page.locator('#selection-info')).toContainText('建物：新本館（建物の補足）');
  await page.keyboard.press('Escape');await click(page,building.label.x,building.label.y);await page.keyboard.press('Delete');const savedDoc=await saved(),current=savedDoc.facilities[0].floorplan!;expect(current.buildings![0].name).toBe('新本館');expect(current.buildings![0].fontSize).toBe(24);expect(current.buildings![0].needsReview).toBe(false);expect(current.floors).toEqual(registered.facilities[0].floorplan!.floors);expect(current.rooms).toEqual(registered.facilities[0].floorplan!.rooms);expect(current.objects).toEqual(registered.facilities[0].floorplan!.objects);
+ await waitForNativeMenu(application,'building-names');
  await page.keyboard.down('Meta');await drag(page,[20,20],[24,24]);await page.keyboard.up('Meta');await page.getByRole('button',{name:'名称を中央に戻す',exact:true}).click();expect((await saved()).facilities[0].floorplan!.buildings![0].label).toEqual({x:20,y:20});
  }finally{await application.evaluate(quitApp);await application.close();}
 }
