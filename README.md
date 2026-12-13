@@ -25,7 +25,7 @@ StoryMapEditor 1.1.0の開発版が読み書きできるのは **v13.0のみ** �
 
 ### StoryMapConverter
 
-StoryMapConverterは、StoryMapEditorの作品（`.smepkg`）を1件ずつ変換・修復し、元のファイルを残して別名で保存するMacアプリです。1.1.0向けに開発中で、公開済みの1.0.1には含まれていません。
+StoryMapConverterは、StoryMapEditorの作品（`.smepkg`）を1件ずつ変換・修復し、元のファイルを残して別名で保存するMacアプリです。開発中の1.1.0では、本体と同じDMGに収録しています。公開済みの1.0.1には含まれていません。
 
 - **保存形式の更新**　初期設定ではワールドの縮尺を維持して、v12.0の作品をv13.0に変換します。
 - **ワールドの縮尺変更**　v13.0で保存するときは、実距離を保ったまま縮尺を細かくできます。たとえば、1セル2kmの地図を1セル1kmにすると、縦横のセル数がそれぞれ2倍になります。広域モードが新たに必要な場合は承認を求め、広域の上限を超える場合は変更できません。
@@ -39,7 +39,7 @@ GitHub Releasesで同じ版の `.dmg` と `.dmg.sha256` を同じフォルダに
 shasum -a 256 -c StoryMapEditor-1.0.1-arm64.dmg.sha256
 ```
 
-`OK` と表示されたらDMGを開き、StoryMapEditorを「アプリケーション」フォルダにドラッグします。照合に失敗した場合は開かず、入手元とファイルを確認してください。
+`OK` と表示されたらDMGを開き、StoryMapEditorを「アプリケーション」フォルダにドラッグします。1.1.0の試作版で作品を変換する場合は、同じDMGからStoryMapConverterもコピーしてください。照合に失敗した場合は開かず、入手元とファイルを確認してください。
 
 Developer IDによる署名とAppleの公証は行っていません。初回起動時にmacOSが警告を表示する場合があります。入手元や警告の内容に不安がある場合は起動を中止し、[Appleの案内「Macでアプリを安全に開く」](https://support.apple.com/ja-jp/102445)をご確認ください。
 
@@ -144,16 +144,17 @@ Apple SiliconのMacで、初回または依存関係の変更後に `npm ci` を
 npm run dmg
 ```
 
-[DMG作成スクリプト](scripts/dmg.mjs)はビルドから実行する。`npm run package` の事前実行は不要で、既存の開発用 `.app` は上書きしない。配布用アプリをアドホック署名し、`StoryMapEditor.app` と `/Applications` へのリンクを収録する。作成後にDMGの整合性を検証し、読み取り専用でマウントしてアプリ版・arm64対応・署名・リンク先を確認してから取り出す。
+[DMG作成スクリプト](scripts/dmg.mjs)はビルドから実行する。`npm run package` の事前実行は不要で、既存の開発用 `.app` は上書きしない。`npm run build:apps` で同じ版の両アプリをビルドして個別にアドホック署名し、`StoryMapEditor.app`、`StoryMapConverter.app` と `/Applications` へのリンクを収録する。作成後にDMGの整合性を検証し、読み取り専用でマウントして両アプリの版・Bundle ID・arm64対応・署名・ライセンス・作品の関連付け・リンク先を確認してから取り出す。
 
-出力先は `release/StoryMapEditor-<アプリ版>-arm64.dmg` と、同名の末尾に `.sha256` を付けた照合用ファイル。版番号は `package.json` から取得する。同じ版を再作成すると上書きされる。次のコマンドで現在の版のDMGと照合できる。
+出力先は `release/StoryMapEditor-<アプリ版>-arm64.dmg` と、同名の末尾に `.sha256` を付けた照合用ファイル。版番号は `package.json` から取得する。同じ版を再作成すると上書きされる。次のコマンドで照合し、DMGからコピーした両アプリを起動して公式サンプルの変換・別名保存・再読み込みを試験する。
 
 ```sh
 version=$(node -p "require('./package.json').version")
 (cd release && shasum -a 256 -c "StoryMapEditor-${version}-arm64.dmg.sha256")
+npm run test:dmg -- "release/StoryMapEditor-${version}-arm64.dmg"
 ```
 
-公式配布時は[リリースタグ](docs/specs/application-version.md#gitブランチと計画の進め方)と一致する変更のないソースから作成し、動作確認したDMGとその照合用ファイルを同じタグのGitHub Releasesに添付する。コマンドによるタグ作成やアップロードは行わない。Developer ID署名とAppleの公証は行っていないため、ダウンロードしたアプリの初回起動時にmacOSが警告を表示する場合がある。
+試作原稿も用意する場合と正式配布時は[リリース準備スキル](.agents/skills/storymap-release/SKILL.md)を使う。試作は `output/X.Y.Z/` 内の専用フォルダ、正式版は `release/vX.Y.Z/` に出力する。公式配布時は[リリースタグ](docs/specs/application-version.md#gitブランチと計画の進め方)と一致する変更のないソースから作成し、動作確認したDMGとその照合用ファイルを同じタグのGitHub Releasesに添付する。コマンドによるタグ作成やアップロードは行わない。Developer ID署名とAppleの公証は行っていないため、ダウンロードしたアプリの初回起動時にmacOSが警告を表示する場合がある。
 
 ## 機能と保存
 

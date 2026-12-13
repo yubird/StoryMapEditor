@@ -2,7 +2,7 @@ node_modules/
 dist/
 dist-desktop/
 dist-format-conv/
-release/
+/release/
 .DS_Store
 test-results/
 output/

@@ -10,11 +10,19 @@ import { placementRepairs, regionRepairs, type Repair } from './repair.ts';
 const decoder = new TextDecoder('utf-8', { fatal: true });
 const encoder = new TextEncoder();
 
+/** 変換アプリの入力判定と配布時の公式サンプル照合で共用する形式の組。 */
+export const CONVERTER_FORMATS = [
+  { formatVersion: 12, subsetVersion: 0 },
+  { formatVersion: 13, subsetVersion: 0 },
+] as const;
+
 /** 変換対象の形式番号を検証する。@param value 目録の形式指定 @returns 対応する形式番号 */
 function converterVersion(value: unknown): 12 | 13 {
   const { formatVersion: version, subsetVersion } = readPackageFormat(value);
-  if ((version !== 12 && version !== 13) || subsetVersion !== 0) throw new Error('保存形式 v' + version + '.' + subsetVersion + ' には対応していません。');
-  return version;
+  for (const format of CONVERTER_FORMATS) {
+    if (format.formatVersion === version && format.subsetVersion === subsetVersion) return format.formatVersion;
+  }
+  throw new Error('保存形式 v' + version + '.' + subsetVersion + ' には対応していません。');
 }
 
 /** v12.0のセル中央を検証用のJSONだけに明示する。@param world ワールド @param comments コメント @returns なし */

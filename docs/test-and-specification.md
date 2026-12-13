@@ -17,7 +17,7 @@
 | L3 | 編集モデルの更新、境界・配置判定、差分と履歴 | [部屋群の配置判定](specs/L3/model.move-room.md) |
 | L4 | 画面の状態、操作の可否、ダイアログ、閲覧・検証中の制御 | [地域・間取りの入場制限](specs/L4/ui.region-entry.md) |
 | L5 | 選択・ドラッグ・確定・取消を経た編集と保存結果 | [部屋群の操作](specs/L5/editor.move-room.md) |
-| L6 | PNG画像の出力、外部クライアントとの接続・認証、公開ツールの入出力 | [PNG出力](specs/L6/png/png.export.md)・[MCPツール一覧](specs/L6/mcp/README.md) |
+| L6 | PNG画像の出力、外部クライアントとの接続・認証、公開ツールの入出力、配布物 | [PNG出力](specs/L6/png/png.export.md)・[MCPツール一覧](specs/L6/mcp/README.md)・[配布手順](specs/application-version.md#gitブランチと計画の進め方) |
 
 仕様は `docs/specs/L{番号}/` に置き、各ルールの説明を主担当の仕様に集約する。関連レイヤーの仕様からはリンクでたどれるようにする。
 
@@ -67,6 +67,12 @@ MCP経由の接続可否・認証・ツール応答を保証する製品版STは
 - 追加修正や `main` の先行変更を反映したら、最終差分を確認する。影響する型検査・アプリ生成をやり直し、影響するスイートを全件再実行する。古いアプリでの結果は使わない。
 - 未実行・部分実行・結果不明のスイートは全件実行する。失敗した場合は原因を調べて解消し、影響するスイートの全件成功を確認してから先へ進む。
 
+### 同梱DMGの配布試験
+
+- [リリースノートのUT](../tests/UT/L6/release/release.notes.test.ts)は `npm test` に含む。実際にDMGをマウントして配布用アプリを起動する試験は、通常の5スイートと別に行う。
+- `release/X.Y.Z` で配布構成・署名・ビルド手順を変更した場合は、`main` マージ前に最終実装の試作DMGで確認する。正式配布時は変更範囲を問わず、タグから作り直した配布用DMGで確認する。
+- [リリース準備スキル](../.agents/skills/storymap-release/SKILL.md)で生成したDMGと同名の `.dmg.sha256` を同じフォルダに置き、`npm run test:dmg -- <DMGのパス>` を実行する。[配布試験](../scripts/verify-dmg.mjs)は検証対象のDMGから両アプリをコピーし、起動・版・ヘルプ・設定先の分離、公式サンプルの変換・保存往復と原本保持を確認する。結果をSHA-256と対応付け、別のDMGには流用しない。
+
 ## ファイル名
 
 仕様とテストに共通の `<分類>.<機能名>` を使う。機能名は半角英小文字・数字で、単語はハイフンでつなぐ。同じ機能を別のレイヤーで扱う際も機能名を合わせる。同じレイヤーの機能を分割する場合は `.<観点>` を付ける。
@@ -78,6 +84,7 @@ MCP経由の接続可否・認証・ツール応答を保証する製品版STは
 | `ui` | 表示、状態、操作の可否 | `ui.region-entry.spec.ts`、`ui.region-entry.e2e.ts` |
 | `editor` | 編集操作と図面・保存結果 | `editor.move-room.md`、`editor.move-room.spec.ts` |
 | `converter` | 各レイヤーのStoryMapConverter専用の仕様とテスト。形式の組ごとに分ける場合は観点に変換元と変換先を付ける | `converter.world-scale.md`、`converter.format-migration.v12-to-v13.test.ts` |
+| `release` | L6の配布物。運用は `docs/specs/application-version.md` に置く | `release.notes.test.ts` |
 | `png` | L6のPNG出力。仕様は `docs/specs/L6/png/` に置く | `png.export.md`、`png.export.test.ts`、`png.export.spec.ts`、`png.export.e2e.ts` |
 | `mcp` | L6のMCP接続とツール。仕様は `docs/specs/L6/mcp/` に置き、ツール名の単語をハイフンで結ぶ | `mcp.get-place.md`、`mcp.tools.e2e.ts` |
 
