@@ -1595,7 +1595,7 @@ export class Editor {
       get measuring() { return editor.measuring; },
       /** 地域の操作ツールを返す。@param なし @returns ツール */
       get tool() { return editor.tool; },
-      /** 12.0の地域を編集中か返す。@param なし @returns 経路保存に対応するか */
+      /** 作品内の地域を編集中か返す。@param なし @returns 経路保存に対応するか */
       /** 経路編集と選択を切り替える。@param tool ツール @returns なし */
       setTunnelTool(tool) { editor.tool = tool; },
       scale: this.scale.bind(this), measureView: this.measureView.bind(this),

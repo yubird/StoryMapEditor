@@ -3,14 +3,18 @@ import { labelInput, numberStepperIcons, WaInput, WaNumberInput } from '../../co
 import { mountDropdown } from '../../components/themed-dropdown.ts';
 import { themedSwitch } from '../../components/themed-switch.ts';
 import { WORLD_MAX, WORLD_MIN, WORLD_STANDARD_MAX, worldCreationError, type WorldDocument } from './model.ts';
+import { WORLD_SCALES } from '../../modes/world/config.ts';
 import { WORLD_TRAVEL, travelTime } from './travel.ts';
 
 /** ワールドの作成設定を入力する。@param なし @returns 設定、取消時はnull */
 export function createWorldDialog(): Promise<WorldDocument | null> {
+  const descriptions: Record<WorldDocument['cellKilometers'], string> = {
+    1: '近隣の地域を詳しく描く', 2: '地域間を細かく描く', 4: '複数地域を描く', 8: '広い範囲を描く', 16: '大陸規模を大まかに描く',
+  };
   const dialog = document.createElement('dialog'); dialog.className = 'world-create';
   dialog.innerHTML = `<form><h2>ワールドを作成</h2>
     <div class="dialog-input-field"><wa-input name="name" label="作品名" maxlength="300" required></wa-input></div>
-    <label>1セルの縮尺<select name="scale" aria-label="1セルの縮尺"><option value="2">2 km（地域間を細かく描く）</option><option value="4">4 km（複数地域を描く）</option><option value="8">8 km（広い範囲を描く）</option><option value="16">16 km（大陸規模を大まかに描く）</option></select></label>
+    <label>1セルの縮尺<select name="scale" aria-label="1セルの縮尺"></select></label>
     <div class="dialog-input-field"><wa-number-input name="cols" label="列数" min="64" max="2048" step="1" value="256" required></wa-number-input></div>
     <div class="dialog-input-field"><wa-number-input name="rows" label="行数" min="64" max="2048" step="1" value="256" required></wa-number-input></div>
     <div class="dialog-switch-field"></div>
@@ -23,6 +27,7 @@ export function createWorldDialog(): Promise<WorldDocument | null> {
   const form = dialog.querySelector('form')!, name = form.querySelector<WaInput>('[name=name]')!, cols = form.querySelector<WaNumberInput>('[name=cols]')!, rows = form.querySelector<WaNumberInput>('[name=rows]')!, scale = form.querySelector<HTMLSelectElement>('[name=scale]')!;
   labelInput(name, '作品名'); labelInput(cols, '列数'); labelInput(rows, '行数');
   numberStepperIcons(cols); numberStepperIcons(rows);
+  for (const km of WORLD_SCALES) scale.add(new Option(String(km) + ' km（' + descriptions[km] + '）', String(km), km === 2, km === 2));
   mountDropdown(scale, '1セルの縮尺');
   const cancel = themedButton('キャンセル');
   form.querySelector('.dialog-actions')!.append(cancel, themedButton('作成', form.requestSubmit.bind(form), true));

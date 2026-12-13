@@ -12,10 +12,11 @@ StoryMapEditor は、物語の舞台を方眼の地図と間取りに描き、�
 
 ## ダウンロードと保存形式
 
-StoryMapEditorはApple Silicon搭載のMac向けです。下の表から対応するアプリを選ぶと、GitHub Releasesの配布ページが開きます。
+StoryMapEditorはApple Silicon搭載のMac向けです。下の表から公開済みのアプリを選ぶと、GitHub Releasesの配布ページが開きます。
 
 | 保存形式 | 対応アプリ | 公式サンプル | 変換アプリ |
 | --- | --- | --- | --- |
+| [13.0](formats/smepkg/v13.0/package.md) | [1.1.0 開発中・公開未定](docs/plans/v1/minor-1.md) | [13.0の検証用サンプル](formats/smepkg/v13.0/StoryMapEditor-Sample-13.0.smepkg) | 計画中 |
 | [12.0](formats/smepkg/v12.0/package.md) | [StoryMapEditor 1.0.1](https://github.com/yubird/StoryMapEditor/releases/tag/v1.0.1)・[1.0.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.0.0) | [12.0をダウンロード](https://raw.githubusercontent.com/yubird/StoryMapEditor/refs/heads/main/formats/smepkg/v12.0/StoryMapEditor-Sample-12.0.smepkg) | 1.0.0からの変換は不要 |
 
 公式サンプルは保存形式12.0から提供します。ダウンロードした `.smepkg` ファイルは「作品を開く」で選んでください。[サンプルの利用条件](#公式サンプルデータ)もご確認ください。

@@ -1,3 +1,4 @@
+import { officialSamplePath } from '../../../../scripts/official-sample.ts';
 import { pngPath } from '../../../helpers/evidence.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { selectFacility, enterFloorplan, enterRegionFromWorld, canvasPoint } from '../../../helpers/canvas.ts';
@@ -80,7 +81,7 @@ test('パッケージ版で地域を作成して作品へ保存する', /** 実�
     await expect(page.locator('.world-status')).toHaveText('作品を保存しました。');
     if (process.env.STORYMAP_PHASE19_MEASURE === '1') console.info('[Phase.19 Step 3]', JSON.stringify({ enterMs, saveMs: Math.round(performance.now() - saveAt), bytes }));
     const work = await WorkPackage.open(new Blob([new Uint8Array(await readFile(path))]));
-    const manifest = JSON.parse(new TextDecoder().decode((await work.copyFiles()).get('manifest.json'))); expect(manifest.fileInfo.format).toEqual({ formatVersion: 12, subsetVersion: 0 });
+    const manifest = JSON.parse(new TextDecoder().decode((await work.copyFiles()).get('manifest.json'))); expect(manifest.fileInfo.format).toEqual({ formatVersion: 13, subsetVersion: 0 });
     expect(work.regions).toHaveLength(2); expect((await work.loadRegion(work.regions[1].id)).document.north).toBe('left'); expect((await work.loadRegion(work.regions[0].id)).document.north).toBe('right'); expect(work.drawingBase().drawing.labels[0]).toMatchObject({ name: '北方', writing: 'vertical', translucent: true });
   } finally { await application.evaluate(quitApp); await application.close(); }
 });
@@ -529,8 +530,8 @@ async function nativePackageOpen(): Promise<void> {
 
 test('製品版でパッケージの保存・取消・アンロード後の再表示・別名保存を行う', nativePackageOpen);
 
-/** 固定テスト用セーブを製品版Workerで検証し、全施設の間取りと復帰を確認する。@param path 検証する作品 @returns 検証完了 */
-async function nativeReferencePackage(path: string): Promise<void> {
+/** 固定テスト用セーブを製品版Workerで検証し、全施設の間取りと復帰を確認する。@param path 検証する作品 @param format 別名保存後も維持する形式 @returns 検証完了 */
+async function nativeReferencePackage(path: string, format: { formatVersion: number; subsetVersion: number } = TILED_WORK_FORMAT): Promise<void> {
   test.setTimeout(120000);
   const before = await readFile(path);
   const work = await WorkPackage.open(new Blob([before])), regionId = work.regions[0].id, store = await work.regionStore(regionId), doc = packageMapDocument(store);
@@ -634,12 +635,15 @@ async function nativeReferencePackage(path: string): Promise<void> {
     await focusPage(application,page); await application.evaluate(approveSave,savedPath); await savedNativeDocument(application,savedPath,'save-as');
     const savedWork=await WorkPackage.open(new Blob([await readFile(savedPath)])), saved=await savedWork.regionStore(regionId);
     const savedFiles=await savedWork.copyFiles(), manifest=JSON.parse(new TextDecoder().decode(savedFiles.get('manifest.json')));
-    expect(manifest.fileInfo.format).toEqual(TILED_WORK_FORMAT);
+    expect(manifest.fileInfo.format).toEqual(format);
     expect(packageMapDocument(saved).tunnels).toEqual(doc.tunnels);
     expect(savedWork.commentData).toEqual(work.commentData);
     expect(savedWork.regions).toEqual(work.regions);
+    expect(savedWork.travelModes).toEqual(work.travelModes);
+    expect(savedWork.drawingBase().drawing.routes).toEqual(work.drawingBase().drawing.routes);
     for (const region of work.regions) {
       const original=await work.regionStore(region.id), copy=await savedWork.regionStore(region.id);
+      expect(packageMapDocument(copy).routes).toEqual(packageMapDocument(original).routes);
       expect(packageFloorplanIds(copy.region)).toEqual(packageFloorplanIds(original.region));
       for(const id of packageFloorplanIds(original.region).values()) expect(await copy.floorplanBytes(id)).toEqual(await original.floorplanBytes(id));
     }
@@ -711,7 +715,12 @@ async function nativeReferencePackage(path: string): Promise<void> {
 
 test('製品版Workerで公式サンプルの全地域を検証し全間取りへの入退場と別名保存を行う', /** 固定セーブで入退場を検証する。@param なし @returns 完了 */ () => nativeReferencePackage(PUBLIC_SAMPLE_FIXTURE));
 
-test('12.0で地域のルートを退避しワールドから保存して開き直す', /** 未表示の地域からの移動手段参照、履歴、再入場を検証する。@param なし @returns 完了 */ async () => {
+test('移行確認中はv12.0の公式サンプルを製品版Workerで検証し同じ形式で別名保存する', /** 旧版での入退場と保存を検証する。@param なし @returns 完了 */ async () => {
+  const format = { formatVersion: 12, subsetVersion: 0 };
+  await nativeReferencePackage(officialSamplePath(format), format);
+});
+
+test('13.0で地域のルートを退避しワールドから保存して開き直す', /** 未表示の地域からの移動手段参照、履歴、再入場を検証する。@param なし @returns 完了 */ async () => {
   const env: Record<string,string> = {};
   for (const [key,value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
   const directory = await mkdtemp(join(tmpdir(), 'storymap-routes-')), path = join(directory, 'routes.smepkg');
