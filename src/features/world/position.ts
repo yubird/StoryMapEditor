@@ -15,6 +15,24 @@ export function matchesWorldPoint(position: WorldPosition, at: Cell): boolean {
   return p.x === at.x && p.y === at.y;
 }
 
+/**
+ * ドラッグした地点を最寄りのセル中央または格子交点に揃える。同距離なら中央を優先する。
+ * 右端・下端の外周には交点を所属させるセルがないため、候補から外す。
+ * @param at つかんだ位置のずれを補正した基準セル座標
+ * @param cols ワールドの列数
+ * @param rows ワールドの行数
+ * @returns スナップ後の位置。範囲外ならnull
+ */
+export function snapWorldPosition(at: Cell, cols: number, rows: number): WorldPosition | null {
+  if (at.x < 0 || at.y < 0 || at.x >= cols || at.y >= rows) return null;
+  const X = Math.floor(at.x), Y = Math.floor(at.y);
+  const x = Math.round(at.x), y = Math.round(at.y);
+  if (x < cols && y < rows && Math.hypot(at.x - x, at.y - y) < Math.hypot(at.x - X - .5, at.y - Y - .5)) {
+    return { X: x, Y: y, SX: 0, SY: 0, anchor: 'corner' };
+  }
+  return { X, Y, SX: 0, SY: 0 };
+}
+
 /** ワールドの地点を保存形式に従って検証する。@param value 保存された位置 @param cols 列数 @param rows 行数 @param subject エラーに表示する対象 @returns 編集用の位置 */
 export function readWorldPosition(value: unknown, cols: number, rows: number, subject: string): WorldPosition {
   const error = subject + 'の座標が不正です。';

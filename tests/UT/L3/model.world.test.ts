@@ -1,3 +1,4 @@
+import { snapWorldPosition } from '../../../src/features/world/position.ts';
 import { worldPlaces } from '../../../src/features/mcp/places.ts';
 import { worldCommentMarker } from '../../../src/features/world/comment-marker.ts';
 import { strict as assert } from 'node:assert';
@@ -42,7 +43,7 @@ test('移動時間を縮尺と速度から計算する', /** 代表的な所要�
   assert.equal(travelTime(4, 4), '1時間'); assert.equal(travelTime(4, 10), '24分'); assert.equal(travelTime(2, 40), '3分');
 });
 
-import { connectWorldMarkers, extendWorld, needsWideApproval, worldState, worldStroke } from '../../../src/features/world/editing.ts';
+import { connectWorldMarkers, extendWorld, hasNearbyWorldPoint, needsWideApproval, worldState, worldStroke } from '../../../src/features/world/editing.ts';
 import { History } from '../../../src/features/history/history.ts';
 import { point } from '../../../src/utils/grid.ts';
 
@@ -93,7 +94,7 @@ test('ワールドブラシの通過セルを確認する', /** 線上の基準�
 });
 
 import { landmarkAt, parseLandmarks } from '../../../src/features/world/landmarks.ts';
-import { hitRegionPoint, moveRegion, parseWorldRegions, regionAt } from '../../../src/features/world/regions.ts';
+import { hitRegionPoint, parseWorldRegions, regionAt } from '../../../src/features/world/regions.ts';
 import { encodeNewWork, WorkPackage } from '../../../src/features/persistence/work-package.ts';
 import { selectionLabel } from '../../../src/components/selection-label.ts';
 import { applyNameRangeCells, nameRangeCenter, transformNameRange, updateNameRangeCells } from '../../../src/features/labels/editor.ts';
@@ -129,9 +130,13 @@ test('地域ポイントは基準セルで検索し、左上への拡張に追�
   const nearby = [...state.regions, { id: 'front', position: { X: 7, Y: 8, SX: 0, SY: 0 } }];
   assert.equal(hitRegionPoint(nearby, { x: 7, y: 8.5 }, 4)?.id, 'front');
   const beforeMove = structuredClone(state), history = new History<typeof state>();
-  assert.equal(moveRegion(state.regions, 'region', { x: 12, y: 13 }, state.info.cols, state.info.rows), true);
-  assert.equal(moveRegion(state.regions, 'region', { x: -1, y: 13 }, state.info.cols, state.info.rows), false);
-  assert.equal(moveRegion(nearby, 'region', { x: 7, y: 8 }, state.info.cols, state.info.rows), false);
+  const moved = state.regions[0];
+  moved.position = snapWorldPosition({ x: 7.5, y: 8.5 }, state.info.cols, state.info.rows)!;
+  assert.equal(hasNearbyWorldPoint({ ...state, regions: nearby }, moved), true);
+  assert.equal(snapWorldPosition({ x: -1, y: 13 }, state.info.cols, state.info.rows), null);
+  moved.position = snapWorldPosition({ x: 12.5, y: 13.5 }, state.info.cols, state.info.rows)!;
+  assert.deepEqual(moved.position, point(12, 13, 1));
+  assert.equal(hasNearbyWorldPoint(state, moved), false);
   history.record(beforeMove, state); assert.deepEqual(history.undo(state), beforeMove);
 });
 test('地域ポイントの保存データはIDと座標の重複や範囲外を拒否する', /** 有効な座標と不正データを検証する。@param なし @returns なし */ () => {
@@ -403,4 +408,47 @@ test('1kmでの交点の位置をMCPに渡し、コメントは記号と重な�
   assert.deepEqual(worldCommentMarker(state, 16, comment), { x: 3.5 + 13 / 16, y: 4.5 + 13 / 16 });
   assert.deepEqual(worldCommentMarker(state, 16, { ...comment, position: point(4, 5, 1) }), { x: 4, y: 5 });
   assert.deepEqual(worldCommentMarker(state, 16, { ...comment, position: { ...position, X: 7 } }), { x: 6.5, y: 4.5 });
+});
+
+test('ワールドのドラッグ位置は最寄りのセル中央か保存可能な交点に揃える', /** 辺の中点、四隅と範囲外を検証する。@param なし @returns なし */ () => {
+  assert.deepEqual(snapWorldPosition({ x: 3.8, y: 4.9 }, 64, 64), { X: 4, Y: 5, SX: 0, SY: 0, anchor: 'corner' });
+  assert.deepEqual(snapWorldPosition({ x: 4.1, y: 5.45 }, 64, 64), point(4, 5, 1));
+  assert.deepEqual(snapWorldPosition({ x: 4, y: 5.5 }, 64, 64), point(4, 5, 1));
+  assert.deepEqual(snapWorldPosition({ x: 0, y: 0 }, 64, 64), { X: 0, Y: 0, SX: 0, SY: 0, anchor: 'corner' });
+  assert.deepEqual(snapWorldPosition({ x: 63.9, y: 63.9 }, 64, 64), point(63, 63, 1));
+  assert.equal(snapWorldPosition({ x: -0.1, y: 0 }, 64, 64), null);
+  assert.equal(snapWorldPosition({ x: 1, y: 64 }, 64, 64), null);
+});
+
+test('地域・目印・ワールドコメントの移動制限は実座標の直線距離で判定する', /** 自分自身と他図面のコメントを除外し、斜めと上下左右の境界を確認する。@param なし @returns なし */ () => {
+  const state = fixture();
+  const moved = { id: 'a', position: point(5, 5, 1) };
+  state.regions.push(moved);
+  const comment = { commentId: 'c', commentTarget: 'region' as const, scenarioItemId: 's', order: 0, memo: '', createdTimestamp: '', updatedTimestamp: '', position: point(5, 5, 1) };
+  state.commentData.comments.push(comment);
+  assert.equal(hasNearbyWorldPoint(state, moved), false);
+  for (const [x, y] of [[4, 5], [6, 5], [5, 4], [5, 6], [5, 5]]) {
+    state.regions.push({ id: 'other', position: point(x, y, 1) });
+    assert.equal(hasNearbyWorldPoint(state, moved), true);
+    state.regions.pop();
+  }
+  state.landmarks.push({ id: 'b', name: '港', subtitle: '', paletteId: 'standard', position: point(6, 6, 1) });
+  assert.equal(hasNearbyWorldPoint(state, moved), false);
+  state.landmarks[0].position.anchor = 'corner';
+  assert.equal(hasNearbyWorldPoint(state, moved), true);
+  state.landmarks.pop();
+  state.commentData.comments.push({ ...comment, commentTarget: 'world', position: { ...point(5, 5, 1), anchor: 'corner' } });
+  assert.equal(hasNearbyWorldPoint(state, moved), true);
+});
+
+test('新規配置はセル中央と四隅の交点にある地域をすべて検出する', /** 同じ位置の別地点と、自分自身を区別する。@param なし @returns なし */ () => {
+  const state = fixture();
+  const candidate = { position: point(5, 5, 1) };
+  assert.equal(hasNearbyWorldPoint(state, candidate), false);
+  state.regions.push({ id: 'a', position: candidate.position });
+  assert.equal(hasNearbyWorldPoint(state, candidate), true);
+  for (const [x, y] of [[5, 5], [6, 5], [5, 6], [6, 6]]) {
+    state.regions[0].position = { ...point(x, y, 1), anchor: 'corner' };
+    assert.equal(hasNearbyWorldPoint(state, candidate), true);
+  }
 });

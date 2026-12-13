@@ -214,8 +214,11 @@ async function inspectEditor(): Promise<void> {
       expect((await call('get_world_route',worldQuery)).structuredContent).toMatchObject({...worldTrip,source:'editor'});
       await page.locator('.world-tools [data-world-tool=select]').click();
       await dragWorld(page,[2,2],[3,2]);
+      await expect(page.locator('.world-status')).toContainText('1基準セル以内');
+      expect((await call('get_world_route',{...worldQuery,stops:[{regionId:TEST_REGION_ID},{landmarkId:landmark.id}]})).structuredContent).toEqual(worldTrip);
+      await dragWorld(page,[2,2],[4,2]);
       const movedTrip = (await call('get_world_route',{...worldQuery,stops:[{regionId:TEST_REGION_ID},{landmarkId:landmark.id}]})).structuredContent;
-      expect(movedTrip).toMatchObject({status:'ready',distanceMeters:22000,stops:[{point:{x:3.5,y:2.5}},{point:{x:14.5,y:2.5}}]});
+      expect(movedTrip).toMatchObject({status:'ready',distanceMeters:20000,stops:[{point:{x:4.5,y:2.5}},{point:{x:14.5,y:2.5}}]});
       await replayNativeHistory(app,page,'undo');
       await page.keyboard.press('Escape');
       expect((await call('get_world_route',{...worldQuery,stops:[{regionId:TEST_REGION_ID},{landmarkId:landmark.id}]})).structuredContent).toEqual(worldTrip);
