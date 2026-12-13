@@ -69,4 +69,4 @@
 - 地点ごとのルートを選び、行程を照会する [`candidates` / `queryRegion`](../../../../src/features/mcp/region-query.ts)
 - [`readRouteOrLayers`](../../../../src/features/mcp/region.ts)
 - [編集状態からの要求振り分け](../../../../src/app/editor.ts)
-- 単純交差での乗り換え制限、地域移動後のID指定とUndo、時間設定の切り替えと3段階の0分を確認する[製品版テスト「ローカルMCPで起動中の編集状態を取得し、再起動後に再接続する」](../../../../tests/ST/L6/mcp/mcp.tools.e2e.ts)
+- 単純交差での乗り換え制限、[地域の移動](../../L5/editor.world.md#地域目印コメントの位置)を拒否したときの経路保持、移動・Undo後のID指定と距離、時間設定の切り替えと3段階の0分を確認する[製品版テスト「ローカルMCPで起動中の編集状態を取得し、再起動後に再接続する」](../../../../tests/ST/L6/mcp/mcp.tools.e2e.ts)

@@ -160,10 +160,13 @@ test('作品パッケージを開いて地域ポイントを表示する', /** �
   const thumbnail = page.getByRole('img', { name: '地域のサムネイル' }); await expect(thumbnail).toBeVisible();
   await expect.poll(/** 画像の元寸法を確認する。@param なし @returns 画像寸法 */ async () => thumbnail.evaluate(/** 元画像の寸法を取得する。@param image 画像 @returns 縦横 */ image => [(image as HTMLImageElement).naturalWidth, (image as HTMLImageElement).naturalHeight])).toEqual([16, 16]);
   await dragWorld(page, [8, 12], [9, 12]);
+  await expect(page.locator('.world-status')).toContainText('1基準セル以内');
+  await expect(page.locator('.world-header [data-world-command=undo]')).toHaveAttribute('disabled', '');
+  await dragWorld(page, [8, 12], [10, 12]);
   const pending = page.waitForEvent('download'); await page.locator('.world-header').getByRole('button', { name: '保存', exact: true }).click();
   const saved = await pending, savedPath = await saved.path(); expect(savedPath).not.toBeNull();
   const updated = await WorkPackage.open(new Blob([new Uint8Array(await readFile(savedPath!))]));
-  assertRegionPosition(updated.regions[0].position, 9, 12);
+  assertRegionPosition(updated.regions[0].position, 10, 12);
   const copied = await updated.copyFiles();
   for (const path of paths.filter(/** 未編集の地域ファイルを選ぶ。@param item パス @returns 元の内容を維持するか */ item => item.startsWith('regions/'))) expect(copied.get(path)).toEqual(files.get(path));
   const persistedComments = JSON.parse(new TextDecoder().decode(copied.get('comments.json')));
@@ -178,7 +181,7 @@ test('作品パッケージを開いて地域ポイントを表示する', /** �
   expect(workers.filter(/** 間取り検証Workerを抽出する。@param url URL @returns 対象か */ url => url.includes('package-validation.worker'))).toHaveLength(0);
   expect(workers.filter(/** 作品検証Workerを抽出する。@param url URL @returns 対象か */ url => url.includes('region-validation.worker'))).toHaveLength(1);
   await selectChoice(page.locator('#north'), 'right'); await page.locator('[data-action=world-back]').click();
-  await expect(page.locator('.world-name')).toHaveText('形式参照用の作品'); await clickWorld(page, 9, 12); await expect(page.locator('.world-selection')).toContainText('地域：形式参照用の地域');
+  await expect(page.locator('.world-name')).toHaveText('形式参照用の作品'); await clickWorld(page, 10, 12); await expect(page.locator('.world-selection')).toContainText('地域：形式参照用の地域');
   await page.getByRole('button', { name: '地域を編集', exact: true }).click(); await expect(page.locator('#map-canvas')).toBeVisible();
   await expect(page.locator('#north')).toHaveValue('right');
   const afterReentry = await page.evaluate(/** 再入場後のWorkerを取得する。@param なし @returns URL一覧 */ () => (window as unknown as { workerUrls: string[] }).workerUrls);
