@@ -16,16 +16,18 @@ StoryMapEditorはApple Silicon搭載のMac向けです。下の表からアプ�
 
 | 保存形式 | 対応アプリ | 公式サンプル | 変換アプリ |
 | --- | --- | --- | --- |
-| [13.0](formats/smepkg/v13.0/package.md) | [StoryMapEditor 1.1.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.1.0) | [13.0をダウンロード](https://raw.githubusercontent.com/yubird/StoryMapEditor/refs/heads/main/formats/smepkg/v13.0/StoryMapEditor-Sample-13.0.smepkg) | [StoryMapConverter（同梱）](#storymapconverter) |
+| [13.0](formats/smepkg/v13.0/package.md) | [StoryMapEditor 1.1.1](https://github.com/yubird/StoryMapEditor/releases/tag/v1.1.1)・[1.1.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.1.0) | [13.0をダウンロード](https://raw.githubusercontent.com/yubird/StoryMapEditor/refs/heads/main/formats/smepkg/v13.0/StoryMapEditor-Sample-13.0.smepkg) | [StoryMapConverter（同梱）](#storymapconverter) |
 | [12.0](formats/smepkg/v12.0/package.md) | [StoryMapEditor 1.0.1](https://github.com/yubird/StoryMapEditor/releases/tag/v1.0.1)・[1.0.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.0.0) | [12.0をダウンロード](https://raw.githubusercontent.com/yubird/StoryMapEditor/refs/heads/main/formats/smepkg/v12.0/StoryMapEditor-Sample-12.0.smepkg) | 1.0.0と1.0.1の間では変換不要 |
 
-StoryMapEditor 1.1.0では、ワールドの新規作成時に1セル1kmを選べます。読み書きできる保存形式は **v13.0のみ** です。1.0.0・1.0.1で保存したv12.0の作品は、[StoryMapConverter](#storymapconverter)でv13.0に変換してから開いてください。
+StoryMapEditor 1.1.1では、ワールドの地域・目印・コメントをセル中央と格子の交点の間でドラッグして移動できます。1.1.0と同じく、ワールドの新規作成時に1セル1kmを選べます。
 
-1.1.0で公式サンプルを試すには、13.0の `.smepkg` ファイルをダウンロードし、本体の「作品を開く」で選んでください。12.0のサンプルでは、StoryMapConverterでの移行を試せます。[サンプルの利用条件](#公式サンプルデータ)もご確認ください。
+1.1.1と1.1.0が読み書きできる保存形式は **v13.0のみ** です。この2つの版の間では変換は不要です。1.0.0・1.0.1で保存したv12.0の作品は、[StoryMapConverter](#storymapconverter)でv13.0に変換してから開いてください。
+
+1.1.1で公式サンプルを試すには、13.0の `.smepkg` ファイルをダウンロードし、本体の「作品を開く」で選んでください。12.0のサンプルでは、StoryMapConverterでの移行を試せます。[サンプルの利用条件](#公式サンプルデータ)もご確認ください。
 
 ### StoryMapConverter
 
-StoryMapConverterは、StoryMapEditorの作品（`.smepkg`）を1件ずつ変換・修復し、元のファイルを残して別名で保存するMacアプリです。StoryMapEditor 1.1.0と同じDMGに収録しています。
+StoryMapConverterは、StoryMapEditorの作品（`.smepkg`）を1件ずつ変換・修復し、元のファイルを残して別名で保存するMacアプリです。StoryMapEditor 1.1.0以降のDMGに同梱しています。
 
 - **保存形式の更新**　初期設定ではワールドの縮尺を維持して、v12.0の作品をv13.0に変換します。
 - **ワールドの縮尺変更**　v13.0で保存するときは、実距離を保ったまま縮尺を細かくできます。たとえば、1セル2kmの地図を1セル1kmにすると、縦横のセル数がそれぞれ2倍になります。広域モードが新たに必要な場合は承認を求め、広域の上限を超える場合は変更できません。
@@ -33,10 +35,10 @@ StoryMapConverterは、StoryMapEditorの作品（`.smepkg`）を1件ずつ変換
 
 ### インストールと初回起動
 
-GitHub Releasesで同じ版の `.dmg` と `.dmg.sha256` を同じフォルダに保存してください。ターミナルでそのフォルダに移動し、次のコマンドで照合できます。例は1.1.0です。
+GitHub Releasesで同じ版の `.dmg` と `.dmg.sha256` を同じフォルダに保存してください。ターミナルでそのフォルダに移動し、次のコマンドで照合できます。例は1.1.1です。
 
 ```sh
-shasum -a 256 -c StoryMapEditor-1.1.0-arm64.dmg.sha256
+shasum -a 256 -c StoryMapEditor-1.1.1-arm64.dmg.sha256
 ```
 
 `OK` と表示されたらDMGを開き、StoryMapEditorを「アプリケーション」フォルダにドラッグします。作品の変換や修復を行う場合は、同じDMGからStoryMapConverterもコピーしてください。照合に失敗した場合は開かず、入手元とファイルを確認してください。

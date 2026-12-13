@@ -43,7 +43,7 @@
 | 1.0.0 初の正式版を公開（2026年12月13日） | [GitHub Releases v1.0.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.0.0) | [ダウンロードと保存形式](../../README.md#ダウンロードと保存形式)・[作品の上書き保護](../specs/L1/io.package-file.md#デスクトップでの上書き保護) |
 | 1.0.1 施設の登場状態の切り替えを修正（2026年12月13日マージ・公開） | [GitHub Releases v1.0.1](https://github.com/yubird/StoryMapEditor/releases/tag/v1.0.1) | [地域・間取りの基本操作](../specs/L5/editor.floorplan-editing.md) |
 | 1.1.0 ワールドに1km縮尺を追加し、StoryMapConverterを同梱（2026年12月13日マージ・公開） | [計画と完了記録](../history/1.1.0/README.md#完了記録)・[GitHub Releases v1.1.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.1.0) | [ワールド](../specs/L5/editor.world.md)・[保存形式v13.0](../specs/L1/io.package-file.md)・[形式移行・縮尺変更・修復](../specs/L5/converter/converter.conversion.md) |
-| 1.1.1 ワールドの地点をセル中央・交点にドラッグし、近すぎる新規配置と移動を拒否する（2026年12月13日マージ） | [計画と完了記録](../history/1.1.1/README.md#完了記録) | [ワールド](../specs/L5/editor.world.md)・[縮尺変更](../specs/L3/converter/converter.world-scale.md) |
+| 1.1.1 ワールドの地点をセル中央・交点にドラッグし、近すぎる新規配置と移動を拒否する（2026年12月13日マージ・公開） | [計画と完了記録](../history/1.1.1/README.md#完了記録)・[GitHub Releases v1.1.1](https://github.com/yubird/StoryMapEditor/releases/tag/v1.1.1) | [ワールド](../specs/L5/editor.world.md)・[縮尺変更](../specs/L3/converter/converter.world-scale.md) |
 
 [公式サンプル](../specs/L1/io.package-file.md#形式変更の検証)は保存形式12.0から各版の定義と一緒に管理する。作成・更新時は、作者のローカル環境にある `output/1.0.0/README.md`（Q6・AI13）を参照する。このファイルはGit管理外のため、リポジトリには含まれない。作業の詳細はこのファイル内に留める。
 
