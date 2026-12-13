@@ -8,7 +8,7 @@ import { readFile, readdir, mkdir, writeFile } from 'node:fs/promises';
 import { extractFile, listPackage } from '@electron/asar';
 import { WorkPackage } from '../../../../src/features/persistence/work-package.ts';
 import { createPackageZip } from '../../../../src/features/persistence/package-zip.ts';
-import { invokeMenu, menuStatus, buildingMenuState, quitApp, focusPage, documentWindowMenu } from '../../../helpers/desktop-editor.ts';
+import { invokeMenu, menuStatus, buildingMenuState, quitApp, focusPage, documentWindowMenu, waitForNativeMenu } from '../../../helpers/desktop-editor.ts';
 
 /** OS表示メニューだけで透過表示を切り替え、チェックと描画を同期する。@param なし @returns 完了 */
 async function nativeViewMenu():Promise<void>{
@@ -34,6 +34,7 @@ async function nativeViewMenu():Promise<void>{
  async function pixel(x:number,y:number):Promise<number[]>{const at=await canvasPoint(page,{x,y});return page.locator('#map-canvas').evaluate(/** 画面座標で採色する。@param canvas キャンバス @param at CSS座標 @returns RGBA */(canvas,at)=>{const c=canvas as HTMLCanvasElement,ratio=c.width/c.getBoundingClientRect().width;return [...c.getContext('2d')!.getImageData(Math.round(at.x*ratio),Math.round(at.y*ratio),1,1).data];},at);}
  /** 微小な描画差だけを許容する。@param actual 現在色 @param expected 元の色 @returns なし */
  function samePixel(actual:number[],expected:number[]):void{for(let i=0;i<4;i++)expect(Math.abs(actual[i]-expected[i])).toBeLessThanOrEqual(4);}
+ await waitForNativeMenu(application, 'show-lights');
  await application.evaluate(invokeMenu,'show-lights');
  await expect.poll(/** ネイティブメニューの光源表示を読む。@param なし @returns チェック状態 */ ()=>application.evaluate(/** 光源表示の状態を取得する。@param electron Electron API @returns 有効か */ ({Menu})=>Menu.getApplicationMenu()?.getMenuItemById('show-lights')?.checked)).toBe(true);
  await application.evaluate(invokeMenu,'settings');
@@ -58,6 +59,7 @@ async function nativeViewMenu():Promise<void>{
  await lightToggle.press('Space');
  await expect.poll(lightMenu).toEqual({name:'光源を非表示',checked:false});
  await settingsDialog.getByRole('button',{name:'閉じる'}).click();
+ await waitForNativeMenu(application, 'show-lights');
  await application.evaluate(invokeMenu,'show-lights');
  await expect.poll(lightMenu).toEqual({name:'光源を非表示',checked:true});
  expect(JSON.parse(await readFile(settingsPath,'utf8'))).toEqual({mcpPort:54812,other:'preserved',alwaysShowLights:true});
