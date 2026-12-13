@@ -4,7 +4,10 @@ import { readFile, stat } from 'node:fs/promises';
 import { PackageStore } from '../../src/features/persistence/package-store.ts';
 import { WorkPackage } from '../../src/features/persistence/work-package.ts';
 
-export const PUBLIC_SAMPLE_FIXTURE = 'tests/fixtures/sample.smepkg';
+import { officialSamplePath } from '../../scripts/official-sample.ts';
+import { TILED_WORK_FORMAT } from '../../src/features/persistence/work-tiles.ts';
+
+export const PUBLIC_SAMPLE_FIXTURE = officialSamplePath(TILED_WORK_FORMAT);
 
 /** OSのファイル選択結果を検証用パスに固定する。@param electron Electron API @param path 選択パス @returns なし */
 export function approveOpen({dialog}:typeof import('electron'),path:string):void{

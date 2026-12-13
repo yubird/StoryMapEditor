@@ -10,6 +10,22 @@ StoryMapEditor は、物語の舞台を方眼の地図と間取りに描き、�
 
 詳しい使い方は、アプリの「ガイド」メニューから「操作ガイド」を開いてください。
 
+## ダウンロードと保存形式
+
+Apple Silicon搭載のMac向けに、初版の公開を準備しています。公式サンプルをダウンロードしたら、StoryMapEditorの「作品を開く」で `.smepkg` ファイルを選んでください。
+
+| 保存形式 | 対応アプリ | 公式サンプル | 変換アプリ |
+| --- | --- | --- | --- |
+| [12.0](formats/smepkg/v12.0/package.md) | 0.35.4（開発版）・1.0.0（公開予定） | [12.0をダウンロード](https://raw.githubusercontent.com/yubird/StoryMapEditor/refs/heads/main/formats/smepkg/v12.0/StoryMapEditor-Sample-12.0.smepkg) | 初版のため対象外 |
+
+公式サンプルは保存形式12.0から提供します。[サンプルの利用条件](#公式サンプルデータ)もご確認ください。
+
+## MCP接続とキーチェーン
+
+AIアプリと連携するMCP機能は初期設定ではオフです。地図や間取りの編集・保存には、キーチェーンへのアクセス許可は必要ありません。
+
+MCPを有効にすると、StoryMapEditorは接続トークンの暗号化と復号にmacOSのキーチェーンを使います。初めて有効にするときやアプリの更新後に、macOSが「StoryMapEditor Safe Storage」へのアクセス許可を求めることがあります。「拒否」を選ぶと、MCP接続を開始または再開できない場合があります。
+
 ## 利用条件
 
 StoryMapEditorは無償で利用できます。個人・法人を問わず、非商用・商用のいずれの目的でも利用できます。
@@ -85,6 +101,25 @@ release/StoryMapEditor-darwin-arm64/StoryMapEditor.app
 
 編集環境や同梱方法は[アプリの画面とメニュー](docs/specs/L4/ui.application-menu.md)を参照する。
 
+### macOSで配布用DMGを作成する
+
+Apple SiliconのMacで、初回または依存関係の変更後に `npm ci` を実行し、リポジトリのルートで次を実行する。
+
+```sh
+npm run dmg
+```
+
+[DMG作成スクリプト](scripts/dmg.mjs)はビルドから実行する。`npm run package` の事前実行は不要で、既存の開発用 `.app` は上書きしない。配布用アプリをアドホック署名し、`StoryMapEditor.app` と `/Applications` へのリンクを収録する。作成後にDMGの整合性を検証し、読み取り専用でマウントしてアプリ版・arm64対応・署名・リンク先を確認してから取り出す。
+
+出力先は `release/StoryMapEditor-<アプリ版>-arm64.dmg` と、同名の末尾に `.sha256` を付けた照合用ファイル。版番号は `package.json` から取得する。同じ版を再作成すると上書きされる。次のコマンドで現在の版のDMGと照合できる。
+
+```sh
+version=$(node -p "require('./package.json').version")
+(cd release && shasum -a 256 -c "StoryMapEditor-${version}-arm64.dmg.sha256")
+```
+
+公式配布時は[リリースタグ](docs/specs/application-version.md#gitブランチと計画の進め方)と一致する変更のないソースから作成し、動作確認したDMGとその照合用ファイルを同じタグのGitHub Releasesに添付する。コマンドによるタグ作成やアップロードは行わない。Developer ID署名とAppleの公証は行っていないため、ダウンロードしたアプリの初回起動時にmacOSが警告を表示する場合がある。
+
 ## 機能と保存
 
 ワールド・地域・間取りを編集し、一つの作品ファイルとして保存できる。
@@ -120,10 +155,10 @@ PNG出力のテストは `npm test -- --layer L6`（範囲・画素寸法）、`
 
 レイヤー、ファイル名、fixture、実装・テストへのリンクの付け方は[仕様とテストの作成・更新ルール](docs/test-and-specification.md)を参照する。
 
-実データを用いた検証は[固定セーブの運用](docs/specs/L1/io.package-file.md#形式変更の検証)を参照する。
+公式サンプルを使った検証は[固定セーブの運用](docs/specs/L1/io.package-file.md#形式変更の検証)を参照する。
 
 ## ドキュメントとデータの管理
 
 文書の分類と索引は[文書一覧](docs/README.md)を参照する。
 
-保存形式の定義と参照用の雛形は `formats/` に置く。
+保存形式の定義、参照用の雛形、保存形式別の公式サンプルは [formats/](formats/) に置く。

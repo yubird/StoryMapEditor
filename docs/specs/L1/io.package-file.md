@@ -93,9 +93,11 @@
 
 ## 形式変更の検証
 
-公式サンプル（7地域、間取り5施設）を固定テスト用セーブとして `tests/fixtures/sample.smepkg` に置き、この1件だけGit管理する。現在の固定セーブは12.0で、製品版でWorker検証・全間取りへの入退場・別名保存後のコメント・間取りJSON保持・原本不変を検証する。Zstandardで保存した作品の読み込みと検証は、生成したテストデータでも確認する。
+保存形式12.0を初版とし、以降は `formatVersion` と `subsetVersion` の組（X.Y）ごとに `formats/smepkg/vX.Y/StoryMapEditor-Sample-X.Y.smepkg` を1件管理する。12.0未満は対象外。[12.0の公式サンプル](../../../formats/smepkg/v12.0/StoryMapEditor-Sample-12.0.smepkg)は7地域と5施設の間取りを含む。展開例の `sample_smepkg/` は引き続き別に管理する。
 
-保存形式を更新する際は、この固定セーブも更新対象に含める。合意した変換方法または検証済みの現行形式データへの差し替えにより、現在受理する形式へ更新し、上記の読み込み・保存検証を実行する。形式番号だけを書き換えて対応済みとは扱わない。テスト用の更新を理由に利用者のセーブを変更しない。
+- どちらかの番号を更新するときは旧版を残す。合意した方法で直前の公式サンプルを変換するか、検証済みの公開用データを用意する。番号だけの書き換えや、利用者の原本の変更は行わない。内容を確認した新しいファイルのパスを `.gitignore` の例外に加え、その版の `package.md` と[READMEの対応表](../../../README.md#ダウンロードと保存形式)から案内する。同じ形式内での修正は同じパスでGit履歴に残す。
+- 各版の公式サンプルの `manifest.json` にある `fileInfo.format` が配置先と一致することを確認する。旧版を保管しても現行アプリの受理範囲は変えない。
+- 現行の書出形式の公式サンプルを製品版テストの固定セーブとして直接使う。Workerによる全地域の検証、全間取りへの入退場、別名保存後のコメント・間取りJSON保持、原本不変を確認する。Zstandardで保存した作品の読み込みと検証は、生成したテストデータでも確認する。
 
 形式更新では保存往復、通常読み込みとWorker検証、未対応・不正な形式番号、必須項目の欠落、元ファイルの保護と指示された変換を確認する。Workerが保存形式に応じて窓の寸法を検証し、不正な建具を含む地域への遷移を停止すること、未表示間取りを必要な検証のうえ保持することも確認する。
 
@@ -129,6 +131,8 @@
 | 実装 | `encodePackageFiles / loadPackageFloorplan` | 間取りの保存元を引き継ぎ、必要な間取りを編集モデルへ復元する | [package-file.ts](../../../src/features/persistence/package-file.ts) |
 | 実装 | `parseTrackLines / validateTrackLines` | 線路端点と接続の保存値を検証する | [persistence.ts](../../../src/features/track/persistence.ts) |
 | テスト | パッケージの保存往復で間取り ID と施設の内容を維持する | 保存往復で施設と間取りの参照を維持する | [io.package-file.test.ts](../../../tests/UT/L1/io.package-file.test.ts) |
+| 実装 | `officialSamplePath` | 保存形式からテスト・配布共通の公式サンプルのパスを求める | [official-sample.ts](../../../scripts/official-sample.ts) |
+| テスト | v12.0以降の公式サンプルの保存形式が各版のフォルダ名と一致する | 初版と現行版の存在、各版の公式サンプルの目録を確認する | [io.package-file.test.ts](../../../tests/UT/L1/io.package-file.test.ts) |
 | テスト | 製品版Workerで公式サンプルの全地域を検証し全間取りへの入退場と別名保存を行う | 固定セーブの地域・間取りと別名保存を確認する | [editor.region-document.e2e.ts](../../../tests/ST/L5/desktop/editor.region-document.e2e.ts) |
 | テスト | 破損データと安全でないパスを拒否する | 壊れたZIPや不正なエントリ名の拒否を確認する | [io.package-zip.test.ts](../../../tests/UT/L1/io.package-zip.test.ts) |
 | テスト | JSONとして読めない間取りもマップ保存で元のバイト列を保持する | 未表示の間取りが不正な場合に元のバイト列を保持することを確認する | [io.package-file.test.ts](../../../tests/UT/L1/io.package-file.test.ts) |

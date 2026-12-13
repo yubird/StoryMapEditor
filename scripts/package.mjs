@@ -36,8 +36,8 @@ async function includeRuntimeNotices({ buildPath, electronVersion }) {
   await writeFile(join(destination, 'electron-version.txt'), `${electronVersion}\n`);
 }
 
-const paths = await packager({
-  dir: '.', name: 'StoryMapEditor', platform: 'darwin', arch: 'arm64', out: 'release', overwrite: true,
+const options = {
+  dir: '.', name: 'StoryMapEditor', platform: 'darwin', arch: 'arm64', overwrite: true,
   // 実行コードと同梱通知はビルド先に集約済み。開発用のルート項目はコピーしない。
   ignore: /^\/(?!dist(?:-desktop)?(?:\/|$)|package\.json$|THIRD_PARTY_NOTICES\.md$).+/,
   appBundleId: 'jp.yubird.storymapeditor', icon: 'src/assets/app-icon.icns', extraResource: ['src/assets/app-icon.png'],
@@ -46,5 +46,12 @@ const paths = await packager({
     UTExportedTypeDeclarations: [{ UTTypeIdentifier: 'jp.yubird.storymapeditor.package', UTTypeDescription: 'StoryMapEditorデータ', UTTypeConformsTo: ['public.data'], UTTypeTagSpecification: { 'public.filename-extension': ['smepkg'] } }],
   },
   afterExtract: [readRuntimeNotices, trimRuntimeLocales], afterCopy: [includeRuntimeNotices],
-});
-for (const path of paths) console.log(`アプリ出力: ${path}`);
+};
+
+/** Apple Silicon向けのアプリを作る。@param out 出力先 @param osxSign 配布用の署名設定（開発時は省略） @returns アプリを収めたフォルダ */
+export async function packageApp(out, osxSign) {
+  const [directory] = await packager({ ...options, out, osxSign });
+  return directory;
+}
+
+if (import.meta.main) console.log(`アプリ出力: ${await packageApp('release')}`);

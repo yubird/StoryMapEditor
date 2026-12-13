@@ -10,7 +10,26 @@ import { parseMapModel } from '../../../src/features/persistence/files.ts';
 import { packageFixture } from '../../helpers/package.ts';
 import { normalizeFurnitureNames } from '../../../src/features/placed-assets/name-history.ts';
 import { replacePalette } from '../../../src/features/palette/palette.ts';
-import { createPackageZip } from '../../../src/features/persistence/package-zip.ts';
+import { createPackageZip, PackageZip } from '../../../src/features/persistence/package-zip.ts';
+import { readdir, readFile } from 'node:fs/promises';
+import { officialSamplePath } from '../../../scripts/official-sample.ts';
+import { TILED_WORK_FORMAT } from '../../../src/features/persistence/work-tiles.ts';
+
+test('v12.0以降の公式サンプルの保存形式が各版のフォルダ名と一致する', /** 初版と現行版を含む各版の目録を確認する。@param なし @returns 検証完了 */ async () => {
+  const root = new URL('../../../', import.meta.url);
+  const folders = await readdir(new URL('formats/smepkg/', root));
+  strictEqual(folders.includes('v12.0'), true);
+  strictEqual(folders.includes(`v${TILED_WORK_FORMAT.formatVersion}.${TILED_WORK_FORMAT.subsetVersion}`), true);
+  for (const folder of folders) {
+    const match = /^v(\d+)\.(\d+)$/.exec(folder);
+    if (!match || Number(match[1]) < 12) continue;
+    const format = { formatVersion: Number(match[1]), subsetVersion: Number(match[2]) };
+    const path = officialSamplePath(format);
+    const zip = await PackageZip.open(new Blob([await readFile(new URL(path, root))]));
+    const manifest = JSON.parse(new TextDecoder().decode(await zip.read('manifest.json')));
+    deepStrictEqual(manifest.fileInfo.format, format, path);
+  }
+});
 
 test('パッケージの保存往復で間取り ID と施設の内容を維持する', /** 保存と再読み込みを検証する。@param なし @returns 検証完了 */ async () => {
   const doc = createDocument(16, 16), facility = addFacility(doc, 2, 2); facility.floorplan = createFloorplan(doc, facility, true);

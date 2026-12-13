@@ -15,6 +15,7 @@ import { packageFixture } from '../../../helpers/package.ts';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { WorkPackage } from '../../../../src/features/persistence/work-package.ts';
+import { TILED_WORK_FORMAT } from '../../../../src/features/persistence/work-tiles.ts';
 import { PUBLIC_SAMPLE_FIXTURE, approveOpen, approveSave, rejectSaveDialog, invokeMenu, waitForNativeMenu, replayNativeHistory, savedNativeDocument, menuStatus, buildingMenuState, quitApp, installRasterCounter, nativeRasterCount, resetNativeView, workRegionStore, viewerMenu, focusPage } from '../../../helpers/desktop-editor.ts';
 
 test('パッケージ版で地域を作成して作品へ保存する', /** 実アプリの地域作成と保存を確認する。@param なし @returns 完了 */ async () => {
@@ -633,7 +634,7 @@ async function nativeReferencePackage(path: string): Promise<void> {
     await focusPage(application,page); await application.evaluate(approveSave,savedPath); await savedNativeDocument(application,savedPath,'save-as');
     const savedWork=await WorkPackage.open(new Blob([await readFile(savedPath)])), saved=await savedWork.regionStore(regionId);
     const savedFiles=await savedWork.copyFiles(), manifest=JSON.parse(new TextDecoder().decode(savedFiles.get('manifest.json')));
-    expect(manifest.fileInfo.format).toEqual({formatVersion:12,subsetVersion:0});
+    expect(manifest.fileInfo.format).toEqual(TILED_WORK_FORMAT);
     expect(packageMapDocument(saved).tunnels).toEqual(doc.tunnels);
     expect(savedWork.commentData).toEqual(work.commentData);
     expect(savedWork.regions).toEqual(work.regions);

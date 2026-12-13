@@ -20,5 +20,5 @@ output/
 # 版ごとの開発用雛形は管理対象とする
 !formats/**/*.smepalette
 
-# 公式サンプルと同一の固定テスト用セーブ1件は管理対象とする
-!/tests/fixtures/sample.smepkg
+# 保存形式ごとに公開確認済みの公式サンプルだけを追加する
+!/formats/smepkg/v12.0/StoryMapEditor-Sample-12.0.smepkg
