@@ -281,6 +281,9 @@ export class EditorDocumentSession {
       const name = fileName ?? (file instanceof File ? file.name : '');
       if (!name.toLowerCase().endsWith('.smepkg')) throw new Error('開ける保存形式は .smepkg のみです。');
       const work = await readProject(file), world = work.drawingBase();
+      // File選択時もディスクを再読込せず、検証済みのスナップショットを照合元にする。
+      const digest = window.desktop && file instanceof File
+        ? new Uint8Array(await crypto.subtle.digest('SHA-256', await work.sourceBlob().arrayBuffer())) : undefined;
       if (!this.readOnly && (this.hasUnsavedWork())) {
         this.editor.feedback.finishLoading(indicator); const values = await this.editor.dialog.open('保存していない編集があります', [{ id: 'choice', label: '現在の編集', type: 'select', value: 'キャンセル', options: this.worldEditor ? ['キャンセル', '保存して開く', '破棄して開く'] : ['キャンセル', '破棄して開く'] }]);
         if (!values || values.choice === 'キャンセル') { this.editor.message('読み込みをキャンセルしました。'); return; }
@@ -290,7 +293,7 @@ export class EditorDocumentSession {
       this.worldEditor?.dispose(); this.worldEditor = null; this.workRegion = null;
       this.editor.route.clear(); this.editor.rails.tunnelEditor.reset(); this.editor.floorplan.close(); invalidateMapRendering(this.editor.doc); this.editor.history.clear(); this.editor.lineBrush.cancel();
       await this.editor.setViewMode(this.pendingOpenReadOnly);
-      if (nativePath) { await window.desktop?.acceptProjectPath(nativePath); this.hasProjectFile = true; } else this.hasProjectFile = await window.desktop?.setProjectFile(file instanceof File ? file : null) ?? false;
+      if (nativePath) { await window.desktop?.acceptProjectPath(nativePath); this.hasProjectFile = true; } else this.hasProjectFile = await window.desktop?.setProjectFile(file instanceof File ? file : null, digest) ?? false;
       invalidateFloorplanRendering();
       this.editor.doc = createDocument(); this.editor.modeBaseline = null; this.editor.mapView = null;
       this.packageStore = null; this.preparedFloorplans = undefined; this.packageIds.clear(); this.packageSources.clear(); this.editor.refreshPackageValidation();

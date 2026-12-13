@@ -3,6 +3,7 @@ import { selectChoice } from '../../../helpers/dropdown.ts';
 import { pngPath } from '../../../helpers/evidence.ts';
 import { enterRegionFromWorld, canvasPoint } from '../../../helpers/canvas.ts';
 import { createDocument } from '../../../../src/features/map/document.ts';
+import { parseMapModel } from '../../../../src/features/persistence/files.ts';
 import { encodeFixture } from '../../../helpers/package-codec.ts';
 import { test, expect, _electron } from '@playwright/test';
 import { mkdtemp, writeFile } from 'node:fs/promises';
@@ -16,7 +17,8 @@ async function nativeTunnel():Promise<void>{
   const doc=createDocument(32,32);for(let x=12;x<44;x++)for(let y=12;y<=16;y++)doc.paint[`${x},${y}`]='mountain';
   for(let x=13;x<44;x++) for(let y=20;y<32;y++) doc.paint[`${x},${y}`]='mountain';
   const tunnel = createEndpointTunnel({x:12,y:14.5}, {x:44,y:14.5}, 12);
-  setTunnelPath(tunnel, [tunnel.start, tunnel.end]); tunnel.portalSize = '中'; doc.tunnels = [tunnel];
+  setTunnelPath(tunnel, [tunnel.start, {x:20,y:14.5}, {x:28,y:13.5}, {x:36,y:14.5}, tunnel.end]);
+  tunnel.portalSize = '中'; tunnel.name = 'トンネル'; tunnel.subtitle = '備考'; doc.tunnels = [tunnel];
   doc.trackLines=[{id:'line',start:point(8,26,4),end:point(22,26,4)}];
   const directory=await mkdtemp(join(tmpdir(),'storymap-tunnel-')),path=join(directory,'tunnel.smepkg'),bytes=await encodeFixture(JSON.stringify(doc));await writeFile(path,bytes);
   const env:Record<string,string>={};for(const[key,value]of Object.entries(process.env))if(key!=='ELECTRON_RUN_AS_NODE'&&value!==undefined)env[key]=value;
@@ -88,7 +90,8 @@ async function nativeTunnel():Promise<void>{
     await page.keyboard.press('Escape'); await expect(page.getByRole('button',{name:'選択',exact:true})).toHaveAttribute('aria-pressed','true');
     await click(44,14.5); await expect(page.locator('#selection-info')).toContainText('トンネル');
     const beforeDeletion = await savedNativeDocument(application, path);
-    expect(beforeDeletion.tunnels).toHaveLength(1); expect(beforeDeletion.paint['23,26']).toBe('mountain');
+    expect(parseMapModel(JSON.stringify(beforeDeletion)).tunnels).toEqual([tunnel]);
+    expect(beforeDeletion.tunnels![0].controls).toHaveLength(3); expect(beforeDeletion.paint['23,26']).toBe('mountain');
     await page.getByRole('button',{name:'トンネルを削除',exact:true}).click();
     const afterDeletion = await savedNativeDocument(application, path);
     expect(afterDeletion.tunnels === undefined ? [] : afterDeletion.tunnels).toEqual([]);

@@ -32,7 +32,15 @@
 
 読み込み時は保存値と配置条件を検証し、同じ図面・階にある駅と施設、駅同士の占有分割セルの重複を拒否する。地域の一般施設同士の重なりは読み込める。地域と全階の分割数は4を要求し、1・2のデータは変換しない。建物の範囲、要確認状態、名称位置を保存し、階段・梯子との接続を失った地下・上層も読み込める。
 
-デスクトップの書き込みは同じディレクトリの一時ファイルに完了させてから置き換える。
+### デスクトップでの上書き保護
+
+作品の読み込みに成功したとき、ウィンドウごとに保存先と読み込んだバイト列のSHA-256を記憶する。ファイル選択、Finder指定、ファイル入力のいずれも同じ基準で扱う。開く操作の失敗や取消では照合元を切り替えない。作品に照合用の情報は書き込まない。
+
+保存先と同じディレクトリの一時ファイルに書き終え、元の保存先なら読み込み時または前回保存時のSHA-256と現在の内容を比較する。更新日時だけが変わっても内容が同じなら保存できる。「名前を付けて保存」で同じファイルを選んだ場合も照合する。別の保存先はOSでの選択後に作成・変更されていないか確認する。
+
+同じ一時領域を使うプロセス間ではSQLiteの書き手ロックで最終確認と置き換えを直列化する。ロック用ファイルには作品内容やパスを記録しない。置き換え直前にファイルの識別情報・状態変更時刻・サイズを再確認する。別のMacやこのロックを使わないアプリとの同時書き込みまでは排他できない。
+
+元の作品の内容が変わった場合や元のパスにファイルがない場合は上書きを止める。保存先がシンボリックリンクなどの通常ファイル以外の場合も置き換えない。失敗時は編集中の作品と照合元を保ち、別名保存できる。置き換え成功時だけ保存先とSHA-256を更新する。
 
 ## コメントの保存と移行
 
@@ -93,9 +101,11 @@
 
 ## 形式変更の検証
 
-実データ由来の固定テスト用セーブとして、2026-11-07時点の岡山城下を元にした作品（間取り2施設）を `tests/fixtures/okayama.smepkg` に置き、この1件だけGit管理する。現在の固定セーブは12.0で、製品版でWorker検証・全間取りへの入退場・別名保存後の間取りJSON保持・原本不変を検証する。Zstandardで保存した作品の読み込みと検証は、生成したテストデータでも確認する。
+保存形式12.0を初版とし、以降は `formatVersion` と `subsetVersion` の組（X.Y）ごとに `formats/smepkg/vX.Y/StoryMapEditor-Sample-X.Y.smepkg` を1件管理する。12.0未満は対象外。[12.0の公式サンプル](../../../formats/smepkg/v12.0/StoryMapEditor-Sample-12.0.smepkg)は7地域と5施設の間取りを含む。展開例の `sample_smepkg/` は引き続き別に管理する。
 
-保存形式を更新する際は、この固定セーブも更新対象に含める。合意した変換方法または検証済みの現行形式データへの差し替えにより、現在受理する形式へ更新し、上記の読み込み・保存検証を実行する。形式番号だけを書き換えて対応済みとは扱わない。テスト用の更新を理由に利用者のセーブを変更しない。
+- どちらかの番号を更新するときは旧版を残す。合意した方法で直前の公式サンプルを変換するか、検証済みの公開用データを用意する。番号だけの書き換えや、利用者の原本の変更は行わない。内容を確認した新しいファイルのパスを `.gitignore` の例外に加え、その版の `package.md` と[READMEの対応表](../../../README.md#ダウンロードと保存形式)から案内する。同じ形式内での修正は同じパスでGit履歴に残す。
+- 各版の公式サンプルの `manifest.json` にある `fileInfo.format` が配置先と一致することを確認する。旧版を保管しても現行アプリの受理範囲は変えない。
+- 現行の書出形式の公式サンプルを製品版テストの固定セーブとして直接使う。Workerによる全地域の検証、全間取りへの入退場、別名保存後のコメント・間取りJSON保持、原本不変を確認する。Zstandardで保存した作品の読み込みと検証は、生成したテストデータでも確認する。
 
 形式更新では保存往復、通常読み込みとWorker検証、未対応・不正な形式番号、必須項目の欠落、元ファイルの保護と指示された変換を確認する。Workerが保存形式に応じて窓の寸法を検証し、不正な建具を含む地域への遷移を停止すること、未表示間取りを必要な検証のうえ保持することも確認する。
 
@@ -122,14 +132,20 @@
 | 実装 | readLightPresets / saveLightPresets / readLights / saveLight | 光源プリセットと設置時の設定、壁の取付面を変換・検証する | [persistence.ts](../../../src/features/lights/persistence.ts) |
 | テスト | 12.0の地域と各階の配置光源は共有プリセット削除後も保存往復する | 地域・間取りと独立したプリセットの復元、光源のない作品の保存を確認する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
 | 実装 | readPackageFormat | マニフェストの形式番号が有効な整数か検証する | [package-format.ts](../../../src/features/persistence/package-format.ts) |
-| 実装 | saveFile | 一時ファイルの書き込み完了後に保存先を置き換える | [main.ts](../../../src/desktop/main.ts) |
+| 実装 | `saveFile / acceptProjectPath / setProjectFile` | ウィンドウごとの保存先と照合元を読み込み・保存の成功時に更新する | [main.ts](../../../src/desktop/main.ts) |
+| 実装 | `loadFile` | ファイル入力で読み込んだ作品のスナップショットから照合値を得る | [document-session.ts](../../../src/app/document-session.ts) |
+| 実装 | `projectFile / saveProject` | 内容の照合と置き換え直前の変更検知を行う | [project-save.ts](../../../src/desktop/project-save.ts) |
+| テスト | 同じ更新日時・サイズの外部変更と移動を検出し、別名保存後は新しい作品だけを更新する | 外部変更・移動時の原本保護と保存先の切替を確認する | [io.package-file.overwrite.test.ts](../../../tests/UT/L1/io.package-file.overwrite.test.ts) |
+| テスト | 同じ保存元に対する同時保存は一方だけが確定し、一時ファイルを残さない | 並行保存時の確定内容と後始末を確認する | [io.package-file.overwrite.test.ts](../../../tests/UT/L1/io.package-file.overwrite.test.ts) |
 | 実装 | `encodeNewWork / encodeWorld / encodeRegions` | 新規作品の作成と、既存の作品・地域をまとめた書き出しを処理する | [work-package.ts](../../../src/features/persistence/work-package.ts) |
 | 実装 | `PackageZip / createPackageZip` | ZIPの読み書きと、エントリ名・サイズ・破損の検証を行う | [package-zip.ts](../../../src/features/persistence/package-zip.ts) |
 | 実装 | `packEntry / unpackEntry` | 対象JSONのZstandard圧縮とフレームの検証・展開を行う | [work-compression.ts](../../../src/features/persistence/work-compression.ts) |
 | 実装 | `encodePackageFiles / loadPackageFloorplan` | 間取りの保存元を引き継ぎ、必要な間取りを編集モデルへ復元する | [package-file.ts](../../../src/features/persistence/package-file.ts) |
 | 実装 | `parseTrackLines / validateTrackLines` | 線路端点と接続の保存値を検証する | [persistence.ts](../../../src/features/track/persistence.ts) |
 | テスト | パッケージの保存往復で間取り ID と施設の内容を維持する | 保存往復で施設と間取りの参照を維持する | [io.package-file.test.ts](../../../tests/UT/L1/io.package-file.test.ts) |
-| テスト | 製品版Workerで固定セーブの岡山城下を検証し全間取りへの入退場と別名保存を行う | 固定セーブの地域・間取りと別名保存を確認する | [editor.region-document.e2e.ts](../../../tests/ST/L5/desktop/editor.region-document.e2e.ts) |
+| 実装 | `officialSamplePath` | 保存形式からテスト・配布共通の公式サンプルのパスを求める | [official-sample.ts](../../../scripts/official-sample.ts) |
+| テスト | v12.0以降の公式サンプルの保存形式が各版のフォルダ名と一致する | 初版と現行版の存在、各版の公式サンプルの目録を確認する | [io.package-file.test.ts](../../../tests/UT/L1/io.package-file.test.ts) |
+| テスト | 製品版Workerで公式サンプルの全地域を検証し全間取りへの入退場と別名保存を行う | 固定セーブの地域・間取りと別名保存を確認する | [editor.region-document.e2e.ts](../../../tests/ST/L5/desktop/editor.region-document.e2e.ts) |
 | テスト | 破損データと安全でないパスを拒否する | 壊れたZIPや不正なエントリ名の拒否を確認する | [io.package-zip.test.ts](../../../tests/UT/L1/io.package-zip.test.ts) |
 | テスト | JSONとして読めない間取りもマップ保存で元のバイト列を保持する | 未表示の間取りが不正な場合に元のバイト列を保持することを確認する | [io.package-file.test.ts](../../../tests/UT/L1/io.package-file.test.ts) |
 | テスト | 家具名索引の欠落は現行形式の必須条件違反として拒否する | 必須の家具名索引を欠いたデータの拒否を確認する | [io.package-file.test.ts](../../../tests/UT/L1/io.package-file.test.ts) |

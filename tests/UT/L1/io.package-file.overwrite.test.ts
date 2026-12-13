@@ -1,0 +1,45 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, readFile, readdir, rename, rm, utimes, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { projectFile, saveProject } from '../../../src/desktop/project-save.ts';
+
+test('同じ更新日時・サイズの外部変更と移動を検出し、別名保存後は新しい作品だけを更新する', /** 保存元を実ファイルで照合する。@param なし @returns 完了 */ async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'storymap-save-'));
+  const path = join(directory, 'work.smepkg'), alternate = join(directory, 'copy.smepkg');
+  const original = Buffer.from('abcd'), external = Buffer.from('abce'), edit = Buffer.from('wxyz');
+  try {
+    await writeFile(path, original);
+    await utimes(path, 100, 100);
+    const source = projectFile(path, await readFile(path));
+    await writeFile(path, external);
+    await utimes(path, 100, 100);
+    assert.equal(await saveProject(path, edit, source), null);
+    assert.deepEqual(await readFile(path), external);
+    await rename(path, join(directory, 'moved.smepkg'));
+    assert.equal(await saveProject(path, edit, source), null);
+    assert.deepEqual(await readdir(directory), ['moved.smepkg']);
+    const copy = await saveProject(alternate, edit, source);
+    assert.ok(copy);
+    await utimes(alternate, 200, 200);
+    const next = await saveProject(alternate, original, copy);
+    assert.deepEqual(next, projectFile(alternate, original));
+    assert.deepEqual(await readFile(alternate), original);
+    assert.deepEqual(await readFile(join(directory, 'moved.smepkg')), external);
+  } finally { await rm(directory, { recursive: true, force: true }); }
+});
+
+test('同じ保存元に対する同時保存は一方だけが確定し、一時ファイルを残さない', /** 並行して保存し、採用内容と残存ファイルを調べる。@param なし @returns 完了 */ async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'storymap-write-'));
+  try {
+    const path = join(directory, 'work.smepkg');
+    const first = await saveProject(path, Buffer.from('original'));
+    assert.ok(first);
+    const a = Buffer.from('first'), b = Buffer.from('second');
+    const [left, right] = await Promise.all([saveProject(path, a, first), saveProject(path, b, first)]);
+    assert.notEqual(Boolean(left), Boolean(right));
+    assert.deepEqual(await readFile(path), left ? a : b);
+    assert.deepEqual(await readdir(directory), ['work.smepkg']);
+  } finally { await rm(directory, { recursive: true, force: true }); }
+});

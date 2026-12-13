@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { WorkPackage } from '../../../../src/features/persistence/work-package.ts';
 import { createPackageZip } from '../../../../src/features/persistence/package-zip.ts';
-import { approveOpen, rejectSaveDialog, invokeMenu, savedNativeDocument, quitApp, focusPage } from '../../../helpers/desktop-editor.ts';
+import { approveOpen, approveSave, rejectSaveDialog, invokeMenu, waitForNativeMenu, savedNativeDocument, quitApp, focusPage } from '../../../helpers/desktop-editor.ts';
 
 test('作品を維持したまま開く選択を取り消し、作品を閉じる', /** 選択先と未保存保護、作品メニューの動作を確認する。@param なし @returns 完了 */ async () => {
   const env: Record<string, string> = {}; for (const [key, value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
@@ -182,4 +182,56 @@ test('製品版は未保存確認後も終了コード0で通常終了する', /
   const exited = new Promise<{ code:number|null; signal:NodeJS.Signals|null }>(/** 終了コードを記録する。@param resolve 完了通知 @returns なし */ resolve => application.process().once('exit', /** 終了を通知する。@param code 終了値 @param signal シグナル @returns なし */ (code,signal) => resolve({code,signal})));
   await application.evaluate(/** 未保存の破棄を選び、応答後に通常終了する。@param electron Electron API @returns なし */ ({app,dialog}) => { /** 破棄を選択する。@param なし @returns 選択番号 */ function discard():number{return 1;} dialog.showMessageBoxSync=discard; /** 終了を要求する。@param なし @returns なし */ function quit():void{app.quit();} setTimeout(quit,0); });
   expect(await exited).toEqual({code:0,signal:null});
+});
+
+test('別プロセスで更新された作品の上書きを止め、編集中の作品を別名保存できる', /** 同じ作品をOS選択とFinderから開く。@param なし @returns 完了 */ async () => {
+  test.setTimeout(60000);
+  const directory = await mkdtemp(join(tmpdir(), 'storymap-conflict-'));
+  const path = join(directory, 'work.smepkg'), copy = join(directory, 'copy.smepkg');
+  const executablePath = 'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor';
+  const env: Record<string, string> = {};
+  for (const [key, value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined && !key.startsWith('STORYMAP_')) env[key] = value;
+  env.STORYMAP_SETTINGS_DIR = join(directory, 'settings');
+  const apps: import('@playwright/test').ElectronApplication[] = [];
+  try {
+    await writeFile(path, await encodeFixture(JSON.stringify(createDocument(32, 32))));
+    for (const name of ['先発', '後発']) {
+      const app = await _electron.launch({ executablePath, env, args: ['--user-data-dir=' + join(directory, name)] });
+      apps.push(app);
+      const page = await app.firstWindow();
+      await expect(page.locator('#empty-map')).toBeVisible();
+      if (name === '先発') { await app.evaluate(approveOpen, path); await app.evaluate(invokeMenu, 'open'); }
+      else await app.evaluate(sendExternalFiles, [path]);
+      await page.locator('.world-toolbar [data-world-command=rename]').click();
+      await page.getByRole('dialog').getByLabel('作品名').fill(name);
+      await page.getByRole('dialog').getByRole('button', { name: '確定' }).click();
+      await expect(page.locator('.world-name')).toHaveText(name);
+    }
+    const [first, second] = apps;
+    const page = second.windows()[0];
+    await focusPage(first, first.windows()[0]);
+    await savedNativeDocument(first, path);
+    const newer = await readFile(path);
+    expect((await WorkPackage.open(new Blob([newer]))).drawingBase().info.name).toBe('先発');
+    await focusPage(second, page);
+    await waitForNativeMenu(second, 'save');
+    await second.evaluate(invokeMenu, 'save');
+    await expect(page.locator('.world-status')).toContainText('上書きしませんでした');
+    await expect(page.locator('.world-name')).toHaveText('後発');
+    expect(await readFile(path)).toEqual(newer);
+    await second.evaluate(approveSave, path);
+    await waitForNativeMenu(second, 'save-as');
+    await second.evaluate(invokeMenu, 'save-as');
+    await expect(page.locator('.world-status')).toContainText('上書きしませんでした');
+    await waitForNativeMenu(second, 'save-as');
+    await second.evaluate(approveSave, copy);
+    await savedNativeDocument(second, copy, 'save-as');
+    expect((await WorkPackage.open(new Blob([await readFile(copy)]))).drawingBase().info.name).toBe('後発');
+    await second.evaluate(rejectSaveDialog);
+    await savedNativeDocument(second, copy);
+    expect(await readFile(path)).toEqual(newer);
+  } finally {
+    for (const app of apps.reverse()) { await app.evaluate(quitApp); await app.close(); }
+    await rm(directory, { recursive: true, force: true });
+  }
 });

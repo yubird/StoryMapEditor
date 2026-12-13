@@ -1,0 +1,4 @@
+interface:
+  display_name: "StoryMapEditor リリース準備"
+  short_description: "マージ前の確認からリリースタグの照合、配布物と下書きの作成まで"
+  default_prompt: "$storymap-release で、現在の版のリリース準備と配布ファイルの確認を進めてください。"

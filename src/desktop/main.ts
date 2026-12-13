@@ -10,6 +10,7 @@ import { documentWindowTitles, type DocumentWindowTitle } from './window-list.js
 import { tmpdir } from 'node:os';
 import { Workspace } from './workspace.js';
 import { installWorkspaceIPC } from './workspace-ipc.js';
+import { conflictMessage, projectFile, saveProject, type ProjectFile } from './project-save.js';
 import { showAboutPanel } from './about.js';
 
 const mcpOwnership = reserveMcpOwnership();
@@ -29,8 +30,8 @@ function restoreLightDefault(): void {
   catch { /* 読めない場合は最後に適用した表示を維持する。 */ }
 }
 
-const projectPaths = new Map<number, string>();
-const selectedPaths = new Map<number, string>();
+const projectFiles = new Map<number, ProjectFile>();
+const selectedFiles = new Map<number, ProjectFile>();
 const textEditors = new Set<number>();
 const viewerWindows = new Set<number>();
 const readOnlyWindows = new Set<number>();
@@ -78,7 +79,7 @@ function createWindow(readOnly = false): void {
   refreshDocumentWindows();
 }
 /** 終了した画面の管理情報を破棄する。@param id WebContents ID @returns なし */
-function cleanupWindow(id: number): void { exportTargets.delete(id); workspace.releaseOwner(id); documentWindows.delete(id); viewerWindows.delete(id); readOnlyWindows.delete(id); states.delete(id); projectPaths.delete(id); selectedPaths.delete(id); textEditors.delete(id); externalReady.delete(id); if (externalTarget === id) externalTarget = undefined; if (!quitting) { refreshDocumentWindows(); dispatchExternal(); } }
+function cleanupWindow(id: number): void { exportTargets.delete(id); workspace.releaseOwner(id); documentWindows.delete(id); viewerWindows.delete(id); readOnlyWindows.delete(id); states.delete(id); projectFiles.delete(id); selectedFiles.delete(id); textEditors.delete(id); externalReady.delete(id); if (externalTarget === id) externalTarget = undefined; if (!quitting) { refreshDocumentWindows(); dispatchExternal(); } }
 /** Finderからの要求を編集画面の準備完了まで保持する。@param event OSイベント @param path 指定ファイル @returns なし */
 function externalOpen(event: Electron.Event, path: string): void { event.preventDefault(); externalBatch.push(path); if (externalTimer) clearTimeout(externalTimer); externalTimer = setTimeout(resolveExternalBatch, 200); }
 /** 近接して届いた複数指定を拒否し、単一指定だけを受け付ける。@param なし @returns なし */
@@ -101,11 +102,11 @@ function dispatchExternal(): void {
 async function takeExternal(event: Electron.IpcMainInvokeEvent): Promise<{name:string;content:Uint8Array;path:string} | {error:string}> {
   if (externalTarget !== event.sender.id || event.senderFrame !== event.sender.mainFrame || !event.senderFrame?.url.startsWith('file:')) throw new Error('ファイルの要求元が不正です。');
   const path = externalPath; if (!path) throw new Error('指定ファイルがありません。');
-  try { const info = await stat(path); if (!path.toLowerCase().endsWith('.smepkg') || !info.isFile() || info.size > 150 * 1024 * 1024) throw new Error('ファイルのサイズまたは種類が不正です。'); const content = await readFile(path); if (content.length > 150 * 1024 * 1024) throw new Error('ファイルのサイズが上限を超えています。'); selectedPaths.set(event.sender.id, path); return {name:basename(path),content:new Uint8Array(content.buffer,content.byteOffset,content.byteLength),path}; }
+  try { const info = await stat(path); if (!path.toLowerCase().endsWith('.smepkg') || !info.isFile() || info.size > 150 * 1024 * 1024) throw new Error('ファイルのサイズまたは種類が不正です。'); const content = await readFile(path); if (content.length > 150 * 1024 * 1024) throw new Error('ファイルのサイズが上限を超えています。'); selectedFiles.set(event.sender.id, projectFile(path, content)); return {name:basename(path),content:new Uint8Array(content.buffer,content.byteOffset,content.byteLength),path}; }
   catch { return {error:'ファイルを開けませんでした。ファイルの状態とアクセス権を確認してください。'}; }
 }
 /** 外部要求の完了を受けて次の要求へ進む。@param event 要求元 @returns なし */
-function finishExternal(event: Electron.IpcMainEvent): void { if (externalTarget !== event.sender.id || event.senderFrame !== event.sender.mainFrame) return; externalPath = undefined; selectedPaths.delete(event.sender.id); externalTarget = undefined; }
+function finishExternal(event: Electron.IpcMainEvent): void { if (externalTarget !== event.sender.id || event.senderFrame !== event.sender.mainFrame) return; externalPath = undefined; selectedFiles.delete(event.sender.id); externalTarget = undefined; }
 /** 編集画面の初期化完了を記録する。@param event 通知元 @returns なし */
 function externalEditorReady(event: Electron.IpcMainEvent): void { if (!documentWindows.has(event.sender.id) || event.senderFrame !== event.sender.mainFrame || !event.senderFrame?.url.startsWith('file:')) return; externalReady.add(event.sender.id); dispatchExternal(); }
 /** 同名番号・閲覧状態をタイトルとウィンドウ一覧へ反映する。@param なし @returns なし */
@@ -167,8 +168,8 @@ async function chooseExportTarget(event: Electron.IpcMainInvokeEvent, filename: 
   exportTargets.set(event.sender.id, target);
   return target;
 }
-/** ネイティブ保存ダイアログで選んだファイルへ保存する。@param event 要求元 @param payload 内容と保存名 @returns 保存結果 */
-async function saveFile(event: Electron.IpcMainInvokeEvent, payload: { content: string | Uint8Array; filename: string; format: 'smepkg' | 'png'; project?: 'save' | 'save-as'; exportToken?: string }): Promise<boolean> {
+/** ネイティブ保存ダイアログで選んだファイルへ保存する。@param event 要求元 @param payload 内容と保存名 @returns 保存結果または競合通知 */
+async function saveFile(event: Electron.IpcMainInvokeEvent, payload: { content: string | Uint8Array; filename: string; format: 'smepkg' | 'png'; project?: 'save' | 'save-as'; exportToken?: string }): Promise<boolean | string> {
   const window = BrowserWindow.fromWebContents(event.sender);
   if (!window || event.senderFrame !== event.sender.mainFrame || !event.senderFrame?.url.startsWith('file:')) throw new Error('保存の要求元が不正です。');
   if ((viewerWindows.has(event.sender.id) || readOnlyWindows.has(event.sender.id))) throw new Error('閲覧専用ウィンドウからは保存できません。');
@@ -176,9 +177,9 @@ async function saveFile(event: Electron.IpcMainInvokeEvent, payload: { content: 
   if (!payload || (!isBinary && typeof payload.content !== 'string') || typeof payload.filename !== 'string' || !['smepkg', 'png'].includes(payload.format)) throw new Error('保存内容が不正です。');
   if (payload.content.length > 150 * 1024 * 1024) throw new Error('保存内容が不正です。');
   const data = isBinary ? Buffer.from((payload.content as Uint8Array).buffer, (payload.content as Uint8Array).byteOffset, (payload.content as Uint8Array).byteLength) : Buffer.from(payload.content as string, 'base64');
-  const current = projectPaths.get(event.sender.id);
+  const current = projectFiles.get(event.sender.id);
   const document = payload.format === 'smepkg';
-  let path = document && payload.project === 'save' && current?.toLowerCase().endsWith(`.${payload.format}`) ? current : undefined;
+  let path = document && payload.project === 'save' && current?.path.toLowerCase().endsWith(`.${payload.format}`) ? current.path : undefined;
   if (payload.exportToken !== undefined) {
     const target = exportTargets.get(event.sender.id);
     if (!target || target.token !== payload.exportToken || payload.format !== 'png') throw new Error('保存先を再選択してください。');
@@ -186,28 +187,33 @@ async function saveFile(event: Electron.IpcMainInvokeEvent, payload: { content: 
     exportTargets.delete(event.sender.id);
   }
   if (!path) {
-    const result = await dialog.showSaveDialog(window, { title: payload.project === 'save-as' ? '名前を付けて保存' : '保存先を選択', defaultPath: payload.project && current ? current : basename(payload.filename), filters: [{ name: document ? 'StoryMapEditorデータ' : 'PNG画像', extensions: [payload.format] }] });
+    const result = await dialog.showSaveDialog(window, { title: payload.project === 'save-as' ? '名前を付けて保存' : '保存先を選択', defaultPath: payload.project && current ? current.path : basename(payload.filename), filters: [{ name: document ? 'StoryMapEditorデータ' : 'PNG画像', extensions: [payload.format] }] });
     if (result.canceled || !result.filePath) return false;
     path = result.filePath;
+  }
+  if (document) {
+    const saved = await saveProject(path, data, current);
+    if (!saved) return conflictMessage;
+    if (payload.project) projectFiles.set(event.sender.id, saved);
+    return true;
   }
   const temporary = join(dirname(path), `.${basename(path)}.${randomUUID()}.tmp`);
   try { await writeFile(temporary, data, { flag: 'wx' }); await rename(temporary, path); }
   finally { try { await unlink(temporary); } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; } }
-  if (document && payload.project) projectPaths.set(event.sender.id, path);
   return true;
 }
-/** 読み込み成功後のファイル、または新規文書の保存先を記憶する。@param event 要求元 @param path preloadが取得したファイルパス、新規ならnull @returns 実ファイルを登録できたか */
-function setProjectFile(event: Electron.IpcMainInvokeEvent, path: string | null): boolean {
+/** 読み込み成功後のファイル、または新規文書の保存先を記憶する。@param event 要求元 @param path preloadが取得したファイルパス、新規ならnull @param digest 読み込んだ作品のSHA-256 @returns 実ファイルを登録できたか */
+function setProjectFile(event: Electron.IpcMainInvokeEvent, path: string | null, digest?: Uint8Array): boolean {
   if (!BrowserWindow.fromWebContents(event.sender) || event.senderFrame !== event.sender.mainFrame || !event.senderFrame?.url.startsWith('file:')) throw new Error('ファイルの要求元が不正です。');
-  if (path === null || path === '') projectPaths.delete(event.sender.id);
-  else if (typeof path === 'string' && path.startsWith('/')) projectPaths.set(event.sender.id, path);
+  if (path === null || path === '') projectFiles.delete(event.sender.id);
+  else if (typeof path === 'string' && path.startsWith('/') && digest instanceof Uint8Array && digest.length === 32) projectFiles.set(event.sender.id, { path, digest: Buffer.from(digest).toString('hex') });
   else throw new Error('ファイルのパスが不正です。');
-  return projectPaths.has(event.sender.id);
+  return projectFiles.has(event.sender.id);
 }
 /** 閲覧中の登録済みファイルだけを選択画面なしで読み直す。@param event 要求元 @returns 最新内容または利用者向けの読み取りエラー */
 async function reloadProjectFile(event: Electron.IpcMainInvokeEvent): Promise<{ name: string; content: Uint8Array } | { error: string }> {
   if (!documentWindows.has(event.sender.id) || event.senderFrame !== event.sender.mainFrame || !event.senderFrame?.url.startsWith('file:') || !(viewerWindows.has(event.sender.id) || readOnlyWindows.has(event.sender.id))) throw new Error('閲覧専用ウィンドウからのみ再読み込みできます。');
-  const path = projectPaths.get(event.sender.id); if (!path) throw new Error('再読み込みするファイルがありません。');
+  const path = projectFiles.get(event.sender.id)?.path; if (!path) throw new Error('再読み込みするファイルがありません。');
   try {
     const info = await stat(path); if (!info.isFile() || info.size > 150 * 1024 * 1024) return { error: 'ファイルのサイズまたは種類が不正です。' };
     const content = await readFile(path); if (content.length > 150 * 1024 * 1024) return { error: 'ファイルのサイズが上限を超えています。' };
@@ -220,14 +226,15 @@ async function reloadProjectFile(event: Electron.IpcMainInvokeEvent): Promise<{ 
 /** OSのファイル選択を開き、選ばれたデータを画面へ渡す。@param event 要求元 @returns ファイル内容とパス、取消時はnull */
 async function chooseProjectFile(event:Electron.IpcMainInvokeEvent):Promise<{name:string;content:Uint8Array;path:string}|null>{
   const window=BrowserWindow.fromWebContents(event.sender);if(!window||event.senderFrame!==event.sender.mainFrame||!event.senderFrame?.url.startsWith('file:'))throw new Error('ファイルの要求元が不正です。');
-  selectedPaths.delete(event.sender.id);const current = projectPaths.get(event.sender.id); const result=await dialog.showOpenDialog(window,{title:'マップを開く',defaultPath: current ? dirname(current) : undefined,properties:['openFile'],filters:[{name:'StoryMapEditorデータ',extensions:['smepkg']}]});
+  selectedFiles.delete(event.sender.id);const current = projectFiles.get(event.sender.id); const result=await dialog.showOpenDialog(window,{title:'マップを開く',defaultPath: current ? dirname(current.path) : undefined,properties:['openFile'],filters:[{name:'StoryMapEditorデータ',extensions:['smepkg']}]});
   if(result.canceled||!result.filePaths[0])return null;const path=result.filePaths[0],info=await stat(path);if(!info.isFile()||info.size>150*1024*1024)throw new Error('ファイルのサイズまたは種類が不正です。');
-  const content=await readFile(path);if(content.length>150*1024*1024)throw new Error('ファイルのサイズが上限を超えています。');selectedPaths.set(event.sender.id,path);return{name:basename(path),content:new Uint8Array(content.buffer,content.byteOffset,content.byteLength),path};
+  const content=await readFile(path);if(content.length>150*1024*1024)throw new Error('ファイルのサイズが上限を超えています。');selectedFiles.set(event.sender.id,projectFile(path,content));return{name:basename(path),content:new Uint8Array(content.buffer,content.byteOffset,content.byteLength),path};
 }
 /** 選択済みのファイルを読み込み成功後に保存先として登録する。@param event 要求元 @param path 選択したパス @returns なし */
 function acceptProjectPath(event:Electron.IpcMainInvokeEvent,path:unknown):void {
-  if(!BrowserWindow.fromWebContents(event.sender)||event.senderFrame!==event.sender.mainFrame||!event.senderFrame?.url.startsWith('file:')||typeof path!=='string'||selectedPaths.get(event.sender.id)!==path)throw new Error('ファイルの要求元が不正です。');
-  projectPaths.set(event.sender.id,path);selectedPaths.delete(event.sender.id);
+  const selected = selectedFiles.get(event.sender.id);
+  if(!BrowserWindow.fromWebContents(event.sender)||event.senderFrame!==event.sender.mainFrame||!event.senderFrame?.url.startsWith('file:')||typeof path!=='string'||selected?.path!==path)throw new Error('ファイルの要求元が不正です。');
+  projectFiles.set(event.sender.id,selected);selectedFiles.delete(event.sender.id);
 }
 /** 現在の文書の閲覧専用状態をメインプロセスに保持する。@param event 要求元 @param value 閲覧専用か @returns なし */
 function setReadOnly(event:Electron.IpcMainInvokeEvent,value:unknown):void {
@@ -307,7 +314,7 @@ function applyCommandState(id:number,state?:Record<string,unknown>):void {
   const adjacent=menu?.getMenuItemById('adjacent-walls');if(adjacent){adjacent.enabled=!busy && values.floorplanActive===true;if(typeof values.adjacentWalls==='boolean')adjacent.checked=values.adjacentWalls;}
   const lights=menu?.getMenuItemById('show-lights');if(lights){lights.enabled=!busy && values.created===true && !values.worldActive;lights.checked=typeof values.showLights==='boolean' && values.showLights!==alwaysShowLights;}
   const building=menu?.getMenuItemById('building-names');if(building&&typeof values.buildingNames==='boolean')building.checked=values.buildingNames;
-  const reload=menu?.getMenuItemById('reload');if(reload)reload.enabled=!help && viewer && values.created===true && !busy && projectPaths.has(id);
+  const reload=menu?.getMenuItemById('reload');if(reload)reload.enabled=!help && viewer && values.created===true && !busy && projectFiles.has(id);
   const cut=menu?.getMenuItemById('cut');if(cut)cut.enabled=!busy && !viewer && values.cut===true;
   for(const name of ['save','save-as','export','undo','redo','rename','add-left','add-right','add-top','add-bottom','select-all','copy','paste']){const item=menu?.getMenuItemById(name);if(item)item.enabled=!busy && !viewer && !(values.worldActive && name==='export') && !!(name==='save'||name==='save-as'||name==='export'||name.startsWith('add-')?values.created:name==='select-all'?values.selectAll:values[name]);}
 }

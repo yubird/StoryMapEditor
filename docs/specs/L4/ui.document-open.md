@@ -12,7 +12,7 @@ Finderでの複数ファイルの同時指定には対応しない。近接し�
 
 アプリの `Info.plist` に `.smepkg` を対応ファイルとして定義し、既定アプリの変更は強制しない。Finderで「このアプリケーションで開く」の候補にStoryMapEditorが表示され、macOS標準の書類にアプリアイコンを重ねたアイコンが表示されることを確認済み。
 
-OSの「ファイル」から通常保存・別名保存・読み込みを行う。
+OSの「ファイル」から通常保存・別名保存・読み込みを行う。[上書き保護](../L1/io.package-file.md#デスクトップでの上書き保護)で保存を中止した場合はその旨を表示し、編集中の作品を保つ。別の名前で保存できる。
 
 ## 関連実装・テスト
 
@@ -24,6 +24,7 @@ OSの「ファイル」から通常保存・別名保存・読み込みを行う
 | 実装 | `readProject` | 保存形式を検証して作品を読み込む | [project-files.ts](../../../src/app/project-files.ts) |
 | 実装 | `InputDialog.open` | 未保存編集の確認を開き、最初の選択欄へフォーカスを置く | [dialog.ts](../../../src/components/dialog.ts) |
 | テスト | 作品を維持したまま開く選択を取り消し、作品を閉じる | 作品の選択取消と閉じる操作の保護を確認する | [ui.document-open.e2e.ts](../../../tests/ST/L4/desktop/ui.document-open.e2e.ts) |
+| テスト | 別プロセスで更新された作品の上書きを止め、編集中の作品を別名保存できる | 先に保存された内容と別名保存した編集の両方が残ることを確認する | [ui.document-open.e2e.ts](../../../tests/ST/L4/desktop/ui.document-open.e2e.ts) |
 | テスト | OSメニューのファイル選択・取消と選択元への通常保存 | ネイティブのファイル選択を取り消せることと選択元への上書き保存を確認する | [ui.document-open.e2e.ts](../../../tests/ST/L4/desktop/ui.document-open.e2e.ts) |
 | テスト | Finderで開いた作品の編集中に別ファイルを指定しても未保存変更と保存先を守る | Finderで別ファイルを指定したときに未保存編集と保存先を保護することを確認する | [ui.document-open.e2e.ts](../../../tests/ST/L4/desktop/ui.document-open.e2e.ts) |
 | テスト | ワールドの未保存編集をFinderからの切替時に取消または保存できる | キーボード操作後に開く確認の初期フォーカスとTab移動、取消・保存を確認する | [ui.document-open.e2e.ts](../../../tests/ST/L4/desktop/ui.document-open.e2e.ts) |

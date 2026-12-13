@@ -25,5 +25,5 @@
 | テスト | 製品版の作業領域をIPCで読み書きし、終了時に整理する | パッケージ版のIPCと作業領域の連携を確認する | [io.workspace.e2e.ts](../../../tests/ST/L2/desktop/io.workspace.e2e.ts) |
 | テスト | 作業領域の初期化に失敗した地域は入場できず、作品を開き直すと再試行できる | 初期化失敗時に入場を制限し、作品を開き直して再試行できることを確認する | [io.workspace.e2e.ts](../../../tests/ST/L2/desktop/io.workspace.e2e.ts) |
 | テスト | 検証済みの作業ファイルを読み戻して部屋を移動する | 作業領域で保持した間取りを読み戻し、部屋移動に使えることを確認する | [model.move-room.test.ts](../../../tests/ST/L3/model.move-room.test.ts) |
-| テスト | 製品版Workerで固定セーブの岡山城下を検証し全間取りへの入退場と別名保存を行う | 作業領域のモデル・目録・PNGを保存元と照合し、再入場・保存を確認する | [editor.region-document.e2e.ts](../../../tests/ST/L5/desktop/editor.region-document.e2e.ts) |
+| テスト | 製品版Workerで公式サンプルの全地域を検証し全間取りへの入退場と別名保存を行う | 作業領域のモデル・目録・PNGを保存元と照合し、再入場・保存を確認する | [editor.region-document.e2e.ts](../../../tests/ST/L5/desktop/editor.region-document.e2e.ts) |
 | テスト | 最新世代を直列に同期し、書き込み失敗後に編集を保持して再試行する | 履歴の同期失敗後に編集を保持して再試行できることを確認する | [model.work-history.test.ts](../../../tests/UT/L3/model.work-history.test.ts) |
