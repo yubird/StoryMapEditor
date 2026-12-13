@@ -16,10 +16,18 @@ StoryMapEditorはApple Silicon搭載のMac向けです。下の表から公開�
 
 | 保存形式 | 対応アプリ | 公式サンプル | 変換アプリ |
 | --- | --- | --- | --- |
-| [13.0](formats/smepkg/v13.0/package.md) | [1.1.0 開発中・公開未定](docs/plans/v1/minor-1.md) | [13.0の検証用サンプル](formats/smepkg/v13.0/StoryMapEditor-Sample-13.0.smepkg) | 計画中 |
+| [13.0](formats/smepkg/v13.0/package.md) | [1.1.0 開発中・公開未定](docs/plans/v1/minor-1.md) | [13.0の検証用サンプル](formats/smepkg/v13.0/StoryMapEditor-Sample-13.0.smepkg) | [StoryMapConverter（開発中）](#storymapconverter) |
 | [12.0](formats/smepkg/v12.0/package.md) | [StoryMapEditor 1.0.1](https://github.com/yubird/StoryMapEditor/releases/tag/v1.0.1)・[1.0.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.0.0) | [12.0をダウンロード](https://raw.githubusercontent.com/yubird/StoryMapEditor/refs/heads/main/formats/smepkg/v12.0/StoryMapEditor-Sample-12.0.smepkg) | 1.0.0からの変換は不要 |
 
 公式サンプルは保存形式12.0から提供します。ダウンロードした `.smepkg` ファイルは「作品を開く」で選んでください。[サンプルの利用条件](#公式サンプルデータ)もご確認ください。
+
+### StoryMapConverter
+
+StoryMapConverterは、StoryMapEditorの作品（`.smepkg`）を1件ずつ変換・修復し、元のファイルを残して別名で保存するMacアプリです。1.1.0向けに開発中で、公開済みの1.0.1には含まれていません。
+
+- **保存形式の更新**　初期設定ではワールドの縮尺を維持して、v12.0の作品をv13.0に変換します。
+- **ワールドの縮尺変更**　v13.0で保存するときは、実距離を保ったまま縮尺を細かくできます。たとえば、1セル2kmの地図を1セル1kmにすると、縦横のセル数がそれぞれ2倍になります。広域モードが新たに必要な場合は承認を求め、広域の上限を超える場合は変更できません。
+- **構造チェックと修復**　地域や間取りを検査し、家具の重なりなど一部の問題について修復候補を表示します。取り除く項目を選び、再検証に通った処置を承認すると保存できます。修復時は縮尺を維持します。形式の更新をオフにすれば、v12.0のまま修復できます。
 
 ### インストールと初回起動
 
@@ -49,13 +57,13 @@ MCPを有効にすると、StoryMapEditorは接続トークンの暗号化と復
 
 ## 利用条件
 
-StoryMapEditorは無償で利用できます。個人・法人を問わず、非商用・商用のいずれの目的でも利用できます。
+StoryMapEditorとStoryMapConverterは無償で利用できます。個人・法人を問わず、非商用・商用のいずれの目的でも利用できます。
 
-StoryMapEditorの作者はyubirdです。本体のうち作者が制作した部分の著作権は作者に、第三者のソフトウェアや素材の権利はそれぞれの権利者に帰属します。
+StoryMapEditorとStoryMapConverterの作者はyubirdです。本体のうち作者が制作した部分の著作権は作者に、第三者のソフトウェアや素材の権利はそれぞれの権利者に帰属します。
 
 ### 商用利用と成果物
 
-作成したマップデータや出力したPNG画像は、利用者が必要な権利を有する範囲で、公開・配布・販売できます。作者は利用者の成果物に権利を主張しません。作者への連絡や利用報告は不要です。
+作成・変換・修復したマップデータや出力したPNG画像は、利用者が必要な権利を有する範囲で、公開・配布・販売できます。作者は利用者の成果物に権利を主張しません。作者への連絡や利用報告は不要です。
 
 #### 画像・出版物
 
@@ -63,7 +71,7 @@ StoryMapEditorの作者はyubirdです。本体のうち作者が制作した部
 
 #### セーブデータの配布・販売
 
-セーブデータ（`.smepkg`）を配布・販売する場合は、StoryMapEditorで作成したことを明記してください。対応するアプリで開けるよう、作成に使ったStoryMapEditorのバージョンの併記を推奨します。
+セーブデータ（`.smepkg`）を配布・販売する場合は、StoryMapEditorで作成したことを明記してください。対応するアプリで開けるよう、作成に使ったStoryMapEditorのバージョンの併記を推奨します。StoryMapConverterで変換・修復したセーブデータにも同じ条件が適用されます。StoryMapConverterの使用表記は不要です。
 
 #### 公式サンプルデータ
 
@@ -81,25 +89,28 @@ StoryMapEditorの作者はyubirdです。本体のうち作者が制作した部
 
 ### 本体の再配布
 
-StoryMapEditorの公式版については、アプリ本体の再配布を禁止します。有償・無償を問わず、公式のアプリ本体を第三者へ配布したり、ダウンロードできる状態で公開したりしないでください。
+StoryMapEditorとStoryMapConverterの公式版については、アプリ本体の再配布を禁止します。有償・無償を問わず、公式のアプリ本体を第三者へ配布したり、ダウンロードできる状態で公開したりしないでください。
 
 この禁止は、利用者が作成した成果物の配布・販売には適用しません。また、第三者ソフトウェアについては、それぞれのライセンスに基づく権利を制限しません。
 
 #### ソースコードと改変版
 
-StoryMapEditorのソースコードのうち、作者が制作した部分は、自由に閲覧し、学習に利用できます。自分でビルドして利用すること、個人的に改変すること、他のソフトウェアにコードを流用することもできます。
+StoryMapEditorとStoryMapConverterのソースコードのうち、作者が制作した部分は、自由に閲覧し、学習に利用できます。自分でビルドして利用すること、個人的に改変すること、他のソフトウェアにコードを流用することもできます。
 
-改変版は、「StoryMapEditor」を名乗らないことを条件に、公開・再配布できます。
+改変版は、「StoryMapEditor」「StoryMapConverter」のいずれも名乗らないことを条件に、公開・再配布できます。
 
 第三者のソフトウェアや素材には、それぞれのライセンスが適用されます。
 
 ### 第三者ライセンス
 
-同梱ソフトウェアや素材の一覧と出典は[第三者通知](THIRD_PARTY_NOTICES.md)をご覧ください。利用条件と第三者ライセンスの全文は、アプリの「ガイド → ライセンス」からオフラインで確認できます。
+同梱ソフトウェアや素材の一覧と出典は[第三者通知](THIRD_PARTY_NOTICES.md)をご覧ください。両アプリ共通の利用条件と第三者ライセンスの全文は、次のメニューからオフラインで確認できます。
+
+- StoryMapEditorの「ガイド → ライセンス」
+- StoryMapConverterの「StoryMapConverter → ライセンス」
 
 ## お問い合わせ
 
-不具合の報告や改善の提案、機能の要望は [GitHub Issues](https://github.com/yubird/StoryMapEditor/issues) で受け付けています。対応するかどうかは作者が判断します。個人情報や未公開の作品データは投稿しないでください。
+不具合の報告や改善の提案、機能の要望は、プロジェクトの[GitHub Issues](https://github.com/yubird/StoryMapEditor/issues)で受け付けています。対応するかどうかは作者が判断します。個人情報や未公開の作品データは投稿しないでください。
 
 著作権などの権利に関するお問い合わせやセキュリティ上の問題の報告など、非公開でのご連絡は [storymapeditor.contact@gmail.com](mailto:storymapeditor.contact@gmail.com) までお願いします。
 

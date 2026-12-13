@@ -1,12 +1,65 @@
 import { expect, test } from '@playwright/test';
+import { extractFile, listPackage } from '@electron/asar';
 import { launchConverter } from '../../../../helpers/desktop-converter.ts';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { approveOpen, approveSave } from '../../../../helpers/desktop-editor.ts';
+import { approveOpen, approveSave, invokeMenu } from '../../../../helpers/desktop-editor.ts';
 import { pngPath } from '../../../../helpers/evidence.ts';
 import { selectChoice } from '../../../../helpers/dropdown.ts';
 import { officialSamplePath } from '../../../../../scripts/official-sample.ts';
 import { WorkPackage } from '../../../../../src/features/persistence/work-package.ts';
+
+test('変換アプリのOSメニューは日本語で必要な操作だけを表示する', /** 製品版のメニュー構成を照合する。@param なし @returns 完了 */ async () => {
+  const app = await launchConverter();
+  try {
+    await app.firstWindow();
+    const menus = await app.evaluate(/** メニュー名と操作を取得する。@param electron Electron API @returns メニュー別の項目 */ ({ Menu }) => {
+      const result: Record<string, string[]> = {};
+      for (const menu of Menu.getApplicationMenu()!.items) {
+        result[menu.label] = [];
+        for (const item of menu.submenu!.items) if (item.type !== 'separator') result[menu.label].push(item.label);
+      }
+      return result;
+    });
+    expect(menus).toEqual({
+      StoryMapConverter: ['StoryMapConverterについて', 'ライセンス', 'StoryMapConverterを隠す', 'StoryMapConverterを終了'],
+      編集: ['カット', 'コピー', 'ペースト', 'すべて選択'],
+      ウィンドウ: ['最小化', 'ウィンドウを閉じる'],
+    });
+  } finally { await app.close(); }
+});
+
+test('アプリメニューから共通ライセンスと同梱通知を開く', /** 操作ガイドを含めず通知を単独で表示する。@param なし @returns 完了 */ async () => {
+  const archive = 'release/StoryMapConverter-darwin-arm64/StoryMapConverter.app/Contents/Resources/app.asar';
+  const entries = listPackage(archive, { isPack: false });
+  expect(entries).not.toContain('/dist/help/index.html');
+  expect(extractFile(archive, 'dist/help/licenses.html')).toEqual(await readFile('src/assets/help/licenses.html'));
+  const app = await launchConverter();
+  try {
+    const main = await app.firstWindow();
+    const opened = app.waitForEvent('window');
+    await app.evaluate(invokeMenu, 'help-licenses');
+    const licenses = await opened;
+    await expect(licenses.getByRole('heading', { level: 1 })).toHaveText('StoryMapEditor・StoryMapConverter - ライセンス');
+    await expect(licenses.locator('#application')).toContainText('StoryMapEditorとStoryMapConverterは無償');
+    await expect(licenses.locator('#commercial')).toContainText('StoryMapConverterの使用表記は不要');
+    await expect(licenses.locator('#redistribution')).toContainText('StoryMapEditorとStoryMapConverterの公式版');
+    await licenses.screenshot({ path: pngPath('converter-licenses.png') });
+    for (const frame of await licenses.locator('#third-party iframe').all()) {
+      const src = await frame.getAttribute('src');
+      expect(src).toMatch(/^\.\/third-party\//);
+      expect(entries).toContain('/dist/help/' + src!.slice(2));
+    }
+    const electron = licenses.locator('iframe[src="./third-party/electron.txt"]');
+    await licenses.locator('details').filter({ has: electron }).locator('summary').click();
+    await expect(electron.contentFrame().locator('body')).toContainText('Electron contributors');
+    await app.evaluate(invokeMenu, 'help-licenses');
+    expect(app.windows()).toHaveLength(2);
+    await expect(electron).toBeVisible();
+    await licenses.close();
+    expect(main.isClosed()).toBe(false);
+  } finally { await app.close(); }
+});
 
 test('独立起動・保存取消・実行の排他・1kmへの移行と再読込', /** 公式サンプルを別名保存する。@param fixtures 実行環境 @param info 出力先 @returns 完了 */ async ({}, info) => {
   test.setTimeout(90000);

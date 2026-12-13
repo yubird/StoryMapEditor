@@ -29,7 +29,7 @@ function restrictRequest(details: Electron.OnBeforeRequestListenerDetails, callb
 }
 
 /** 操作ガイドまたはライセンスを開き、再選択時は既存画面を前面へ戻す。@param page 同梱ページ @param onFocus メニュー状態の更新処理 @param icon アプリアイコン @returns なし */
-export function openHelpPage(page: HelpPage, onFocus: (id: number) => void, icon: string): void {
+export function openHelpPage(page: HelpPage, onFocus?: (id: number) => void, icon?: string): void {
   const target = new URL(page, helpRoot);
   const existing = windows.get(page);
   if (existing && !existing.isDestroyed()) {
@@ -40,12 +40,12 @@ export function openHelpPage(page: HelpPage, onFocus: (id: number) => void, icon
   helpSession.webRequest.onBeforeRequest(restrictRequest);
   const window = new BrowserWindow({
     width: 1100, height: 820, minWidth: 640, minHeight: 480, fullscreenable: false,
-    title: `${page === 'index.html' ? '操作ガイド' : 'ライセンス'} — StoryMapEditor`, icon, backgroundColor: '#ffffff',
+    title: page === 'index.html' ? '操作ガイド — StoryMapEditor' : 'ライセンス', icon, backgroundColor: '#ffffff',
     webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, session: helpSession },
   });
   windows.set(page, window);
   /** フォーカス時に編集操作の無効状態を反映する。@param なし @returns なし */
-  function focused(): void { onFocus(window.webContents.id); }
+  function focused(): void { onFocus?.(window.webContents.id); }
   /** 閉じたヘルプの参照を解放する。@param なし @returns なし */
   function closed(): void { windows.delete(page); }
   window.on('focus', focused); window.on('closed', closed);

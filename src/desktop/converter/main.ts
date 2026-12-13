@@ -1,5 +1,6 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, type IpcMainInvokeEvent } from 'electron';
 import { basename, join } from 'node:path';
+import { isHelpWindow, openHelpPage } from '../help.js';
 import { snapshot, saveNew, type Source } from './files.js';
 
 app.setName('StoryMapConverter');
@@ -52,9 +53,36 @@ function save(event: IpcMainInvokeEvent, bytes: Uint8Array) {
   });
 }
 
+/** 両アプリ共通の利用条件と第三者通知を開く。@param なし @returns なし */
+function showLicenses(): void { openHelpPage('licenses.html'); }
+
+/** 変換画面を閉じたときにライセンス画面だけが残るのを防ぐ。@param なし @returns なし */
+function closeLicenses(): void {
+  for (const window of BrowserWindow.getAllWindows()) if (isHelpWindow(window.webContents.id)) window.close();
+}
+
 /** 専用ウィンドウと最小限のメニューを起動する。@param なし @returns 画面の読み込み完了 */
 async function start(): Promise<void> {
-  Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]));
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    { label: app.name, submenu: [
+      { role: 'about', label: app.name + 'について' },
+      { id: 'help-licenses', label: 'ライセンス', click: showLicenses },
+      { type: 'separator' },
+      { role: 'hide', label: app.name + 'を隠す' },
+      { role: 'quit', label: app.name + 'を終了' },
+    ] },
+    // 検証結果のコピーと、保存ダイアログでのファイル名編集に使う。
+    { label: '編集', submenu: [
+      { role: 'cut', label: 'カット' },
+      { role: 'copy', label: 'コピー' },
+      { role: 'paste', label: 'ペースト' },
+      { role: 'selectAll', label: 'すべて選択' },
+    ] },
+    { label: 'ウィンドウ', submenu: [
+      { role: 'minimize', label: '最小化' },
+      { role: 'close', label: 'ウィンドウを閉じる' },
+    ] },
+  ]));
   ipcMain.handle('converter:open', pick);
   ipcMain.handle('converter:select', select);
   ipcMain.handle('converter:save', save);
@@ -63,7 +91,8 @@ async function start(): Promise<void> {
   win.webContents.setWindowOpenHandler(/** 外部ウィンドウを拒否する。@param なし @returns 拒否 */ () => ({ action: 'deny' }));
   win.webContents.on('will-navigate', /** 画面遷移を防ぐ。@param event 遷移要求 @returns なし */ event => event.preventDefault());
   win.on('close', /** 保存処理を保護する。@param event 終了要求 @returns なし */ event => { if (busy) event.preventDefault(); });
-  await win.loadFile(join(import.meta.dirname, '../ui/index.html'));
+  win.on('closed', closeLicenses);
+  await win.loadFile(join(import.meta.dirname, '../../dist/index.html'));
 }
 app.on('window-all-closed', /** 変換アプリを終了する。@param なし @returns なし */ () => app.quit());
 void app.whenReady().then(start);

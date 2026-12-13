@@ -213,7 +213,7 @@ async function nativeHelpWorkflow(): Promise<void> {
     await expect(overview).toContainText('.smepkg');
     await expect(overview).toContainText('「StoryMapEditor」→「StoryMapEditorについて」');
     await expect(overview).toContainText('「データフォーマット」');
-    await expect(overview).toContainText(/正式リリース後.*変換するアプリを提供する予定/);
+    await expect(overview).toContainText(/StoryMapConverter.*旧形式の作品を新しい形式に変換.*別名で保存/);
     await expect(overview).not.toContainText(/\d+\.\d+/);
     await guide.setViewportSize({ width: 1100, height: 820 });
     await guide.screenshot({ path: pngPath('desktop-guide-about.png') });
@@ -339,7 +339,7 @@ async function nativeHelpWorkflow(): Promise<void> {
     await expect.poll(/** 再選択で既存ヘルプが復元されるか調べる。@param なし @returns 復元とフォーカス */ async () => guideWindow.evaluate(/** OS状態を読む。@param target 対象 @returns 前面に復元済みか */ (target) => !target.isMinimized() && target.isFocused())).toBe(true);
     const licenseOpened = application.waitForEvent('window'); await application.evaluate(invokeMenu, 'help-licenses'); const licenses = await licenseOpened;
     licenses.on('request', recordRequest); await focusPage(application, licenses);
-    await expect(licenses.getByRole('heading', { name: 'StoryMapEditor - ライセンス', exact: true })).toBeVisible();
+    await expect(licenses.getByRole('heading', { name: 'StoryMapEditor・StoryMapConverter - ライセンス', exact: true })).toBeVisible();
     await expect(licenses.getByRole('banner')).toHaveCSS('background-color', 'oklch(0.278 0.033 256.848)');
     await expect(licenses.getByRole('banner')).toHaveCSS('color', 'rgb(255, 255, 255)');
     await expect(licenses.getByRole('navigation').getByRole('link')).toHaveText(['利用条件', '商用利用と成果物', '本体の再配布', '第三者ライセンス']);
@@ -354,6 +354,7 @@ async function nativeHelpWorkflow(): Promise<void> {
     await expect(commercial).toContainText('作品に画像を掲載する場合、StoryMapEditorの使用表記は不要');
     await expect(commercial).toContainText('配布・販売する場合は、StoryMapEditorで作成したことを明記');
     await expect(commercial).toContainText('バージョンの併記を推奨');
+    await expect(commercial).toContainText('StoryMapConverterの使用表記は不要');
     await expect(licenses.locator('#responsibility')).toContainText('利用者の責任');
     await expect(licenses.locator('#responsibility')).toContainText('法令上免責できない責任には適用しません');
     await expect(licenses.locator('#redistribution')).toContainText('本体の再配布を禁止');

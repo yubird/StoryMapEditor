@@ -1,6 +1,6 @@
 {
   "extends": "./tsconfig.desktop.json",
-  "compilerOptions": { "rootDir": "src/desktop/converter", "outDir": "dist-format-conv/desktop" },
+  "compilerOptions": { "outDir": "dist-format-conv/dist-desktop" },
   "include": ["src/desktop/converter"],
   "exclude": []
 }

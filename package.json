@@ -11,7 +11,7 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "check": "tsc --noEmit && tsc -p tsconfig.desktop.json --noEmit && tsc -p tsconfig.converter.json --noEmit",
-    "converter:build": "tsc --noEmit && vite build src/app/converter --base=./ --outDir ../../../dist-format-conv/ui --emptyOutDir && tsc -p tsconfig.converter.json",
+    "converter:build": "tsc --noEmit && vite build src/app/converter --base=./ --outDir ../../../dist-format-conv/dist --emptyOutDir && node scripts/build-help.mjs converter && tailwindcss -i src/assets/help/style.css -o dist-format-conv/dist/help/style.css --minify && tsc -p tsconfig.converter.json",
     "converter:start": "npm run converter:build && node src/desktop/start.mjs converter",
     "converter:package": "npm run converter:build && node scripts/package.mjs converter",
     "test": "node scripts/run-node-tests.mjs UT",
