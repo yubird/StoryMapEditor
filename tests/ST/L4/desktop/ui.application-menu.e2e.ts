@@ -8,7 +8,7 @@ import { readFile, readdir, mkdir, writeFile } from 'node:fs/promises';
 import { extractFile, listPackage } from '@electron/asar';
 import { WorkPackage } from '../../../../src/features/persistence/work-package.ts';
 import { createPackageZip } from '../../../../src/features/persistence/package-zip.ts';
-import { invokeMenu, menuStatus, buildingMenuState, quitApp, focusPage, documentWindowMenu } from '../../../helpers/desktop-editor.ts';
+import { invokeMenu, menuStatus, buildingMenuState, quitApp, focusPage, documentWindowMenu, waitForNativeMenu } from '../../../helpers/desktop-editor.ts';
 
 /** OS表示メニューだけで透過表示を切り替え、チェックと描画を同期する。@param なし @returns 完了 */
 async function nativeViewMenu():Promise<void>{
@@ -34,6 +34,7 @@ async function nativeViewMenu():Promise<void>{
  async function pixel(x:number,y:number):Promise<number[]>{const at=await canvasPoint(page,{x,y});return page.locator('#map-canvas').evaluate(/** 画面座標で採色する。@param canvas キャンバス @param at CSS座標 @returns RGBA */(canvas,at)=>{const c=canvas as HTMLCanvasElement,ratio=c.width/c.getBoundingClientRect().width;return [...c.getContext('2d')!.getImageData(Math.round(at.x*ratio),Math.round(at.y*ratio),1,1).data];},at);}
  /** 微小な描画差だけを許容する。@param actual 現在色 @param expected 元の色 @returns なし */
  function samePixel(actual:number[],expected:number[]):void{for(let i=0;i<4;i++)expect(Math.abs(actual[i]-expected[i])).toBeLessThanOrEqual(4);}
+ await waitForNativeMenu(application, 'show-lights');
  await application.evaluate(invokeMenu,'show-lights');
  await expect.poll(/** ネイティブメニューの光源表示を読む。@param なし @returns チェック状態 */ ()=>application.evaluate(/** 光源表示の状態を取得する。@param electron Electron API @returns 有効か */ ({Menu})=>Menu.getApplicationMenu()?.getMenuItemById('show-lights')?.checked)).toBe(true);
  await application.evaluate(invokeMenu,'settings');
@@ -58,6 +59,7 @@ async function nativeViewMenu():Promise<void>{
  await lightToggle.press('Space');
  await expect.poll(lightMenu).toEqual({name:'光源を非表示',checked:false});
  await settingsDialog.getByRole('button',{name:'閉じる'}).click();
+ await waitForNativeMenu(application, 'show-lights');
  await application.evaluate(invokeMenu,'show-lights');
  await expect.poll(lightMenu).toEqual({name:'光源を非表示',checked:true});
  expect(JSON.parse(await readFile(settingsPath,'utf8'))).toEqual({mcpPort:54812,other:'preserved',alwaysShowLights:true});
@@ -213,7 +215,8 @@ async function nativeHelpWorkflow(): Promise<void> {
     await expect(overview).toContainText('.smepkg');
     await expect(overview).toContainText('「StoryMapEditor」→「StoryMapEditorについて」');
     await expect(overview).toContainText('「データフォーマット」');
-    await expect(overview).toContainText(/正式リリース後.*変換するアプリを提供する予定/);
+    await expect(overview).toContainText('旧形式の作品は直接開けません');
+    await expect(overview).toContainText(/StoryMapConverter.*旧形式の作品を新しい形式に変換.*別名で保存/);
     await expect(overview).not.toContainText(/\d+\.\d+/);
     await guide.setViewportSize({ width: 1100, height: 820 });
     await guide.screenshot({ path: pngPath('desktop-guide-about.png') });
@@ -339,7 +342,7 @@ async function nativeHelpWorkflow(): Promise<void> {
     await expect.poll(/** 再選択で既存ヘルプが復元されるか調べる。@param なし @returns 復元とフォーカス */ async () => guideWindow.evaluate(/** OS状態を読む。@param target 対象 @returns 前面に復元済みか */ (target) => !target.isMinimized() && target.isFocused())).toBe(true);
     const licenseOpened = application.waitForEvent('window'); await application.evaluate(invokeMenu, 'help-licenses'); const licenses = await licenseOpened;
     licenses.on('request', recordRequest); await focusPage(application, licenses);
-    await expect(licenses.getByRole('heading', { name: 'StoryMapEditor - ライセンス', exact: true })).toBeVisible();
+    await expect(licenses.getByRole('heading', { name: 'StoryMapEditor・StoryMapConverter - ライセンス', exact: true })).toBeVisible();
     await expect(licenses.getByRole('banner')).toHaveCSS('background-color', 'oklch(0.278 0.033 256.848)');
     await expect(licenses.getByRole('banner')).toHaveCSS('color', 'rgb(255, 255, 255)');
     await expect(licenses.getByRole('navigation').getByRole('link')).toHaveText(['利用条件', '商用利用と成果物', '本体の再配布', '第三者ライセンス']);
@@ -354,6 +357,7 @@ async function nativeHelpWorkflow(): Promise<void> {
     await expect(commercial).toContainText('作品に画像を掲載する場合、StoryMapEditorの使用表記は不要');
     await expect(commercial).toContainText('配布・販売する場合は、StoryMapEditorで作成したことを明記');
     await expect(commercial).toContainText('バージョンの併記を推奨');
+    await expect(commercial).toContainText('StoryMapConverterの使用表記は不要');
     await expect(licenses.locator('#responsibility')).toContainText('利用者の責任');
     await expect(licenses.locator('#responsibility')).toContainText('法令上免責できない責任には適用しません');
     await expect(licenses.locator('#redistribution')).toContainText('本体の再配布を禁止');
@@ -502,7 +506,7 @@ async function nativeAboutWorkflow(): Promise<void> {
   expect(packed.version).toBe(source.version);
   const plist = await readFile(`${bundle}/Contents/Info.plist`, 'utf8');
   expect(plist.match(/<key>CFBundleShortVersionString<\/key>\s*<string>([^<]+)<\/string>/)?.[1]).toBe(source.version);
-  const format = { formatVersion: 12, subsetVersion: 0 };
+  const format = { formatVersion: 13, subsetVersion: 0 };
   expect(JSON.parse(extractFile(archive, 'dist/about.json').toString()).dataFormat).toEqual(format);
   const env: Record<string, string> = {}; for (const [key, value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
   const application = await _electron.launch({ executablePath: `${bundle}/Contents/MacOS/StoryMapEditor`, env });

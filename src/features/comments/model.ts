@@ -1,9 +1,11 @@
+import { readWorldPosition, type WorldPosition } from '../world/position.ts';
+
 /** Scenarioの一層を表す。 */
 export interface ScenarioLayer { name: string; type: 'integer' | 'string'; optional?: boolean }
 /** Scenarioツリーの項目を表す。 */
 export interface ScenarioItem { id: string; parentId: string | null; value: number | string; order: number }
 /** コメントの保存先座標を表す。 */
-export interface CommentPosition { X: number; Y: number; SX: number; SY: number }
+export type CommentPosition = WorldPosition;
 /** 作品内のコメントを表す。 */
 export interface WorkComment {
   commentId: string;
@@ -96,9 +98,16 @@ export function parseCommentData(layersValue: unknown, dataValue: unknown, regio
     normalizeCommentText(comment.memo, tags);
     ids.add(comment.commentId);
     if (comment.memo.includes('\r') || !['world', 'region', 'floorplan'].includes(String(comment.commentTarget))) throw new Error(fail);
-    if (comment.commentTarget === 'world') { if (comment.regionId !== undefined || comment.floorplanId !== undefined || comment.floorId !== undefined || position.SX !== 0 || position.SY !== 0 || (position.X as number) >= cols || (position.Y as number) >= rows) throw new Error(fail); }
-    else { if (typeof comment.regionId !== 'string' || !regions.has(comment.regionId)) throw new Error(fail); if (comment.commentTarget === 'floorplan') { if (typeof comment.floorplanId !== 'string' || !regions.get(comment.regionId)!.includes(comment.floorplanId) || !Number.isInteger(comment.floorId)) throw new Error(fail); } else if (comment.floorplanId !== undefined || comment.floorId !== undefined) throw new Error(fail); }
-    for (const axis of ['X', 'Y', 'SX', 'SY']) if (!Number.isInteger(position[axis]) || (position[axis] as number) < 0) throw new Error(fail);
+    if (comment.commentTarget === 'world') {
+      if (comment.regionId !== undefined || comment.floorplanId !== undefined || comment.floorId !== undefined) throw new Error(fail);
+      fields.position = readWorldPosition(position, cols, rows, 'ワールドコメント');
+    } else {
+      if (position.anchor !== undefined || typeof comment.regionId !== 'string' || !regions.has(comment.regionId)) throw new Error(fail);
+      if (comment.commentTarget === 'floorplan') {
+        if (typeof comment.floorplanId !== 'string' || !regions.get(comment.regionId)!.includes(comment.floorplanId) || !Number.isInteger(comment.floorId)) throw new Error(fail);
+      } else if (comment.floorplanId !== undefined || comment.floorId !== undefined) throw new Error(fail);
+      for (const axis of ['X', 'Y', 'SX', 'SY']) if (!Number.isInteger(position[axis]) || (position[axis] as number) < 0) throw new Error(fail);
+    }
     for (const field of ['createdTimestamp', 'updatedTimestamp']) if (typeof comment[field] !== 'string' || !Number.isFinite(Date.parse(comment[field] as string))) throw new Error(fail);
     comments.push(fields as unknown as WorkComment);
   }

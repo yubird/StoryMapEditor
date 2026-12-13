@@ -3,6 +3,9 @@ import { lstatSync } from 'node:fs';
 import { lstat, mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import { CONVERTER_FORMATS, openForConversion } from '../../../../src/features/format-converter/package-file.ts';
+import { WorkPackage } from '../../../../src/features/persistence/work-package.ts';
+import { draftReleaseNotes, formatLabel } from '../../../../scripts/release-notes.ts';
 import { buildDmg } from '../../../../scripts/dmg.mjs';
 import { officialSamplePath } from '../../../../scripts/official-sample.ts';
 import { PackageZip } from '../../../../src/features/persistence/package-zip.ts';
@@ -25,40 +28,23 @@ function verifyTag(tag) {
   return head;
 }
 
-/** 公式サンプルの形式と配布元を照合する。@param format About表示用の保存形式 @param tag 本体タグ @param previewDir 試作本文の場所（正式版では省略） @returns 本文用のリンク先 */
+/** 公式サンプルの形式と配布元を照合する。@param format 対応する保存形式 @param tag 本体タグ @param previewDir 試作本文の場所（正式版では省略） @returns 本文用のリンク先 */
 async function sampleLink(format, tag, previewDir) {
   const path = officialSamplePath(format);
   if (!(await lstat(path)).isFile()) throw new Error('固定サンプルは通常ファイルに限ります。');
   const bytes = await readFile(path);
-  const zip = await PackageZip.open(new Blob([bytes]));
+  const input = new Blob([bytes]);
+  const zip = await PackageZip.open(input);
   const { fileInfo } = JSON.parse(new TextDecoder().decode(await zip.read('manifest.json')));
   if (fileInfo.format.formatVersion !== format.formatVersion || fileInfo.format.subsetVersion !== format.subsetVersion) {
-    throw new Error('サンプルと本体の保存形式が一致しません。');
+    throw new Error('サンプルの配置先と保存形式が一致しません。');
   }
+  await openForConversion(input);
   if (previewDir) return relative(previewDir, path);
   if (git('rev-parse', '--verify', 'refs/tags/' + tag + ':' + path) !== git('hash-object', '--', path)) {
     throw new Error('公式サンプルがリリースタグの内容と一致しません。');
   }
   return `https://raw.githubusercontent.com/yubird/StoryMapEditor/refs/tags/${tag}/${path}`;
-}
-
-/** 機械的に確定できる配布案内を作る。@param image DMG名 @param format 保存形式 @param sample 公式サンプルのリンク先 @param preview 試行か @returns 本文の下書き */
-function draft(image, format, sample, preview) {
-  const lines = [
-    '## ダウンロード',
-    '',
-    `Apple Silicon搭載のMac向けです。添付の \`${image}\` を開き、StoryMapEditorをApplicationsフォルダにドラッグしてください。`,
-    '',
-    'Developer ID署名とAppleの公証は行っていません。初回起動時にmacOSが警告を表示する場合があります。',
-    '',
-    '## セーブデータ',
-    '',
-    `この版で保存する形式は \`formatVersion ${format.formatVersion}\`、\`subsetVersion ${format.subsetVersion}\` です。`,
-    '',
-    `[公式サンプル（${format.formatVersion}.${format.subsetVersion}）をダウンロード](${sample})して、「作品を開く」から読み込めます。`,
-  ];
-  if (preview) lines.unshift('> 試作版の確認用です。公開には使用しないでください。', '');
-  return lines.join('\n') + '\n';
 }
 
 /** 版別の配布物とリリース本文の下書きを用意する。@param なし @returns 出力完了 */
@@ -84,20 +70,27 @@ async function prepare() {
 
   const stage = await mkdtemp(join(parent, preview ? 'release-preview-' + tag + '-' : '.preparing-' + tag + '-'));
   try {
-    execFileSync('npm', ['run', 'build'], { stdio: 'inherit' });
+    execFileSync('npm', ['run', 'build:apps'], { stdio: 'inherit' });
     const { dataFormat } = JSON.parse(await readFile('dist/about.json', 'utf8'));
-    const sample = await sampleLink(dataFormat, tag, preview ? stage : undefined);
+    const samples = [];
+    for (const format of CONVERTER_FORMATS) {
+      samples.push({ format, url: await sampleLink(format, tag, preview ? stage : undefined) });
+    }
+    const current = samples.find(/** 本体の書出形式を選ぶ。@param sample 公式サンプル @returns 現行形式か */ sample => formatLabel(sample.format) === formatLabel(dataFormat));
+    if (!current) throw new Error('変換アプリが本体の保存形式に対応していません。');
+    await WorkPackage.open(new Blob([await readFile(officialSamplePath(dataFormat))]));
+    const older = samples.filter(/** 変換対象だけを選ぶ。@param sample 公式サンプル @returns 旧形式か */ sample => sample !== current);
     const image = await buildDmg(stage);
     execFileSync('shasum', ['-a', '256', '-c', image + '.sha256'], { cwd: stage, stdio: 'inherit' });
     const sha256 = (await readFile(join(stage, image + '.sha256'), 'utf8')).split(' ')[0];
     const bytes = (await stat(join(stage, image))).size;
-    await writeFile(join(stage, 'release-notes.md'), draft(image, dataFormat, sample, preview), { flag: 'wx' });
+    await writeFile(join(stage, 'release-notes.md'), draftReleaseNotes(image, current, older, preview), { flag: 'wx' });
     if (!preview) {
       if (verifyTag(tag) !== commit) throw new Error('作成中に対象コミットが変わりました。');
       await rename(stage, destination);
     }
     console.log(JSON.stringify({ preview, title: 'StoryMapEditor ' + tag, commit, directory: preview ? stage : destination,
-      attachments: [image, image + '.sha256'], sample, bytes, sha256, dataFormat }, null, 2));
+      attachments: [image, image + '.sha256'], sample: current.url, samples, bytes, sha256, dataFormat }, null, 2));
   } catch (error) {
     await rm(stage, { recursive: true, force: true });
     throw error;

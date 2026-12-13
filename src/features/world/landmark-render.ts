@@ -1,3 +1,4 @@
+import { worldPoint } from './position.ts';
 import type { PaletteColor } from '../palette/palette.ts';
 import type { Cell } from '../../models/map.ts';
 import { landmarkAt, type WorldLandmark } from './landmarks.ts';
@@ -10,7 +11,8 @@ export function hitLandmark(landmarks: readonly WorldLandmark[], at: Cell, scale
   let hit: WorldLandmark | undefined, nearest = Infinity;
   const pad = flag.stroke / 2;
   for (const item of landmarks) {
-    const x = (at.x - item.position.X - .5) * scale, y = (at.y - item.position.Y - .5) * scale;
+    const p = worldPoint(item.position);
+    const x = (at.x - p.x) * scale, y = (at.y - p.y) * scale;
     if (x < flag.left - pad || x > flag.right + pad || Math.abs(y) > flag.height + pad) continue;
     const distance = x * x + y * y;
     if (distance <= nearest) { hit = item; nearest = distance; }
@@ -21,7 +23,8 @@ export function hitLandmark(landmarks: readonly WorldLandmark[], at: Cell, scale
 export function drawLandmarks(ctx: CanvasRenderingContext2D, landmarks: readonly WorldLandmark[], palette: readonly PaletteColor[], scale: number, ox: number, oy: number, selected: string | null, nameOpacity = 1): void {
   const transform = ctx.getTransform(), width = ctx.canvas.width / Math.abs(transform.a || 1), height = ctx.canvas.height / Math.abs(transform.d || 1);
   for (const item of landmarks) {
-    const x = ox + (item.position.X + .5) * scale, y = oy + (item.position.Y + .5) * scale;
+    const p = worldPoint(item.position);
+    const x = ox + p.x * scale, y = oy + p.y * scale;
     drawDirectionName(ctx, { ...item, warning: false, showLabel: item.showLabel ?? true }, scale, x, y, nameOpacity);
     if (x < -12 || y < -12 || x > width + 12 || y > height + 12) continue;
     const color = palette.find(/** 色IDを解決する。@param entry 色 @returns 一致するか */ entry => entry.id === item.paletteId)?.color ?? palette[0].color;

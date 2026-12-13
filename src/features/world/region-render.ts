@@ -1,3 +1,4 @@
+import { worldPoint } from './position.ts';
 import type { WorldRegion } from './regions.ts';
 import { drawDirectionName } from '../directions/appearance.ts';
 
@@ -5,7 +6,8 @@ import { drawDirectionName } from '../directions/appearance.ts';
 export function drawRegionPoints(ctx: CanvasRenderingContext2D, regions: readonly WorldRegion[], names: ReadonlyMap<string, { name: string } | null>, scale: number, ox: number, oy: number, selected: string | null, validation?: ReadonlyMap<string, { status: string }>, nameOpacity = 1): void {
   const transform = ctx.getTransform(), width = ctx.canvas.width / Math.abs(transform.a || 1), height = ctx.canvas.height / Math.abs(transform.d || 1);
   for (const region of regions) {
-    const x = ox + (region.position.X + .5) * scale, y = oy + (region.position.Y + .5) * scale;
+    const p = worldPoint(region.position);
+    const x = ox + p.x * scale, y = oy + p.y * scale;
     const name = region.name ?? names.get(region.id)?.name;
     if (name) drawDirectionName(ctx, { ...region, name, warning: false, showLabel: region.showLabel ?? true }, scale, x, y, nameOpacity);
     if (x < -12 || y < -12 || x > width + 12 || y > height + 12 || validation?.get(region.id)?.status === 'checking' || validation?.get(region.id)?.status === 'error') continue;

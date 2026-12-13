@@ -1,3 +1,4 @@
+import { worldPoint } from '../../features/world/position.ts';
 import { drawLandmarks } from '../../features/world/landmark-render.ts';
 import { drawRegionPoints } from '../../features/world/region-render.ts';
 import { type Cell, type CellKey } from '../../models/map.ts';
@@ -73,7 +74,8 @@ function renderRegionValidation(view: WorldViewport, ox: number, oy: number, wid
     let marker = remaining.get(region.id); remaining.delete(region.id);
     if (!marker) { marker = document.createElement('span'); marker.className = 'world-region-validation'; marker.dataset.regionId = region.id; marker.setAttribute('role', 'img'); layer.append(marker); }
     if (marker.dataset.state !== state.status) { marker.className = `world-region-validation ${state.status}`; marker.dataset.state = state.status; marker.textContent = state.status === 'error' ? '⚠️' : ''; }
-    const x = ox + (region.position.X + .5) * view.scale, y = oy + (region.position.Y + .5) * view.scale;
+    const p = worldPoint(region.position);
+    const x = ox + p.x * view.scale, y = oy + p.y * view.scale;
     marker.style.left = `${x - ruler}px`; marker.style.top = `${y - ruler}px`;
     marker.setAttribute('aria-label', `${region.name ?? view.regionSummaries.get(region.id)?.name ?? '地域'}: ${state.status === 'checking' ? '検証中' : `検証失敗：${state.error ?? '不明なエラー'}`}`);
   }

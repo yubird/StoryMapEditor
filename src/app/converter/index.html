@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:">
+  <title>StoryMapConverter</title>
+</head>
+<body>
+<main>
+  <header>
+    <svg aria-hidden="true" width="38" height="38" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+      <path d="M3 12 20 3 37 12 20 21Z" fill="#3d5c49"/><path d="m3 20 17 9 17-9M3 28l17 9 17-9"/>
+    </svg>
+    <h1>StoryMapConverter</h1><span id="version"></span>
+  </header>
+  <section>
+    <h2>入力ファイル</h2>
+    <div class="row"><div id="filename">未選択</div><span id="open"></span></div>
+    <input id="file" type="file" accept=".smepkg" hidden>
+  </section>
+  <section>
+    <h2>処理設定</h2>
+    <div class="settings">
+      <div id="switches"></div>
+      <div class="scale">ワールド縮尺<select id="scale" aria-label="ワールド縮尺"><option>維持</option></select></div>
+    </div>
+    <div id="wide" hidden><p>広域モードでは描画・編集・保存の負荷が増えます。</p></div>
+  </section>
+  <section>
+    <h2>変換内容 <span id="work"></span></h2>
+    <table>
+      <thead><tr><th></th><th>入力</th><th>出力予定</th></tr></thead>
+      <tbody>
+        <tr><th>保存形式</th><td>—</td><td>—</td></tr>
+        <tr><th>縮尺</th><td>—</td><td>—</td></tr>
+        <tr><th>列 × 行</th><td>—</td><td>—</td></tr>
+        <tr><th>実寸</th><td>—</td><td>—</td></tr>
+        <tr><th>広域承認</th><td>—</td><td>—</td></tr>
+      </tbody>
+    </table>
+  </section>
+  <ul id="issues" hidden></ul>
+  <section id="repairs" hidden>
+    <h2>修復候補 <span>縮尺は維持されます</span></h2>
+    <div id="choices"></div>
+  </section>
+  <footer><div id="status" role="status">入力ファイル未選択</div><div id="back"></div><div id="run"></div></footer>
+</main>
+<dialog aria-labelledby="progress"><div class="row"><span class="spinner"></span><strong id="progress" role="status"></strong></div></dialog>
+<script type="module" src="./main.ts"></script>
+</body>
+</html>

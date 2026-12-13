@@ -14,7 +14,7 @@ test('ワールドの設定、広域制限、表示と破棄', /** 新規作成�
   await page.locator('#empty-map').getByRole('button', { name: '新規作成', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByLabel('作品名', { exact: true })).toHaveValue('');
-  await expect(dialog.getByLabel('1セルの縮尺', { exact: true }).locator('option')).toHaveText(['2 km（地域間を細かく描く）', '4 km（複数地域を描く）', '8 km（広い範囲を描く）', '16 km（大陸規模を大まかに描く）']);
+  await expect(dialog.getByLabel('1セルの縮尺', { exact: true }).locator('option')).toHaveText(['1 km（近隣の地域を詳しく描く）', '2 km（地域間を細かく描く）', '4 km（複数地域を描く）', '8 km（広い範囲を描く）', '16 km（大陸規模を大まかに描く）']);
   const dropdown = dialog.locator('wa-dropdown'), trigger = dropdown.getByRole('button', { name: '1セルの縮尺を選択' });
   await trigger.click();
   await expect(dropdown.getByRole('menu')).toBeVisible();
@@ -30,6 +30,9 @@ test('ワールドの設定、広域制限、表示と破棄', /** 新規作成�
   await columns.locator('[part~=stepper-decrement]').click();
   await expect(dialog.getByText('描画範囲：512 km × 512 km')).toBeVisible();
   await dialog.getByLabel('作品名').fill('試験ワールド');
+  await selectChoice(dialog.getByLabel('1セルの縮尺'), '1');
+  await expect(dialog.getByText('描画範囲：256 km × 256 km')).toBeVisible();
+  await expect(dialog.getByRole('row', { name: /徒歩.*4 km\/h.*15分/ })).toBeVisible();
   await selectChoice(dialog.getByLabel('1セルの縮尺'), '4');
   await expect(dialog.getByText('描画範囲：1024 km × 1024 km')).toBeVisible();
   await expect(dialog.getByRole('row', { name: /騎乗.*10 km\/h.*24分/ })).toBeVisible();
@@ -58,6 +61,7 @@ test('新規ワールドから地域を作り編集して作品を保存し再�
     CanvasRenderingContext2D.prototype.fillText = /** 描画文字を記録して元の描画を行う。@param text 文字列 @param x 横位置 @param y 縦位置 @param maxWidth 最大幅 @returns なし */ function (text: string, x: number, y: number, maxWidth?: number): void { names.push(text); if (maxWidth === undefined) original.call(this, text, x, y); else original.call(this, text, x, y, maxWidth); };
   });
   await page.goto('/'); await page.locator('#empty-map').getByRole('button', { name: '新規作成', exact: true }).click();
+  await selectChoice(page.getByRole('dialog').getByLabel('1セルの縮尺'), '1');
   await page.getByRole('dialog').getByLabel('作品名').fill('保存試験'); await page.getByRole('dialog').getByRole('button', { name: '作成' }).click();
   await expect(page.locator('.world-header').getByRole('button', { name: '保存', exact: true })).toBeVisible();
   await expect(page.locator('.world-header').getByRole('button', { name: '新規作成', exact: true })).toBeVisible();
@@ -81,7 +85,8 @@ test('新規ワールドから地域を作り編集して作品を保存し再�
   const pending = page.waitForEvent('download'); await page.locator('.world-header [data-world-command=save]').click();
   const saved = await pending, savedPath = await saved.path(); expect(savedPath).not.toBeNull();
   const work = await WorkPackage.open(new Blob([new Uint8Array(await readFile(savedPath!))]));
-  const savedManifest = JSON.parse(new TextDecoder().decode((await work.copyFiles()).get('manifest.json'))); expect(savedManifest.fileInfo.format).toEqual({ formatVersion: 12, subsetVersion: 0 });
+  const savedManifest = JSON.parse(new TextDecoder().decode((await work.copyFiles()).get('manifest.json'))); expect(savedManifest.fileInfo.format).toEqual({ formatVersion: 13, subsetVersion: 0 });
+  expect(work.drawingBase().drawing.cellMeters).toBe(1000);
   expect(work.regions).toHaveLength(1); expect((await work.loadRegion(work.regions[0].id)).document.north).toBe('right'); expect((await work.loadRegion(work.regions[0].id)).document.name).toBe('変更した地域');
   expect(work.regions[0]).toMatchObject({ labelGap: 6, showLabel: false, fontSize: 28, labelSide: 'top', writing: 'vertical' });
   await expect(page.locator('.world-name')).toHaveText('保存試験');
@@ -111,7 +116,7 @@ test('地域Aの編集保存後も未表示の地域Bと間取りを保持する
   const { region, files } = await sampleWorkFiles(), plan = '10000000-0000-4000-8000-000000000001';
   const regionB = '20000000-0000-4000-8000-000000000002', planB = '10000000-0000-4000-8000-000000000002';
   const encoder = new TextEncoder(), decoder = new TextDecoder(), manifest = JSON.parse(decoder.decode(files.get('manifest.json'))), world = JSON.parse(decoder.decode(files.get('world.json')));
-  manifest.regions.push({ regionId: regionB, floorplans: [planB] }); world.drawingData.regionPoints.push({ regionId: regionB, labelGap: 0, position: { X: 12, Y: 12, SX: 0, SY: 0 } });
+  manifest.regions.push({ regionId: regionB, floorplans: [planB] }); world.drawingData.regionPoints.push({ regionId: regionB, labelGap: 0, position: { anchor: 'center', X: 12, Y: 12, SX: 0, SY: 0 } });
   world.indexes.furnitureNames[planB] = world.indexes.furnitureNames[plan];
   const regionData = JSON.parse(decoder.decode(files.get(`regions/${region}/region.json`))), floor = JSON.parse(decoder.decode(files.get(`regions/${region}/floorplans/${plan}.json`)));
   regionData.mapInfo.name = '地域B'; for (const facility of regionData.drawingData.facilities) if (facility.floorplanId === plan) facility.floorplanId = planB; floor.id = planB;
@@ -543,4 +548,42 @@ test('接続目印の移動による別ルートとの交差を許し、削除�
   expect(state.landmarks).toHaveLength(0);
   expect(state.drawing.routes).toHaveLength(2);
   expect(state.drawing.routes![0].points).toEqual([{x:4.5,y:8.5,regionId:state.regions[0].id},{x:18.5,y:16.5}]);
+});
+
+test('1kmの交点にルートを接続し地域と目印の移動後も交点を維持する', /** 交点の選択、移動、履歴と保存後の接続先を調べる。@param page 画面 @returns 完了 */ async ({ page }) => {
+  const { region, files } = await sampleWorkFiles();
+  const world = JSON.parse(new TextDecoder().decode(files.get('world.json')));
+  world.worldInfo.cellKilometers = 1;
+  const { regionPoints, landmarks } = world.drawingData;
+  regionPoints[0].position = { X: 4, Y: 4, SX: 0, SY: 0, anchor: 'corner' };
+  landmarks[0].position = { X: 12, Y: 4, SX: 0, SY: 0, anchor: 'corner' };
+  world.drawingData.routes = [];
+  files.set('world.json', new TextEncoder().encode(JSON.stringify(world)));
+  const buffer = Buffer.from(await (await createPackageZip(files)).arrayBuffer());
+  await page.goto('/');
+  await page.locator('#file').setInputFiles({ name: 'corners.smepkg', mimeType: 'application/x-smepkg', buffer });
+  const tools = page.locator('.world-tools');
+  await tools.locator('[data-world-tool=set-route]').click();
+  await clickWorld(page, 3.5, 3.5); await clickWorld(page, 11.5, 3.5);
+  await page.locator('.world-pen-actions').getByRole('button', { name: '確定', exact: true }).click();
+  await tools.locator('[data-world-tool=route]').click();
+  await clickWorld(page, 3.5, 3.5); await clickWorld(page, 11.5, 3.5);
+  await expect(page.locator('.world-selection')).toContainText('行程 8km');
+  await expect(page.locator('.world-selection')).toContainText('標準：約2時間');
+  await page.getByRole('button', { name: '計測', exact: true }).click();
+  await dragWorld(page, [2, 4], [5, 8]);
+  await expect(page.locator('.world-selection-distance')).toHaveText('5 セル / 5 km');
+  await tools.locator('[data-world-tool=select]').click();
+  await dragWorld(page, [3.5, 3.5], [3.5, 7.5]);
+  await dragWorld(page, [11.5, 3.5], [11.5, 7.5]);
+  const header = page.locator('.world-header');
+  await header.getByRole('button', { name: '戻す', exact: true }).click();
+  await header.getByRole('button', { name: 'やり直す', exact: true }).click();
+  const pending = page.waitForEvent('download');
+  await header.locator('[data-world-command=save]').click();
+  const saved = await WorkPackage.open(new Blob([new Uint8Array(await readFile(await (await pending).path()))]));
+  const state = saved.drawingBase();
+  expect(state.regions[0].position).toMatchObject({ X: 4, Y: 8, anchor: 'corner' });
+  expect(state.landmarks[0].position).toMatchObject({ X: 12, Y: 8, anchor: 'corner' });
+  expect(state.drawing.routes![0].points).toEqual([{ x: 4, y: 8, regionId: region }, { x: 12, y: 8, landmarkId: landmarks[0].id }]);
 });

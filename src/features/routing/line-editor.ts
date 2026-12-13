@@ -64,6 +64,8 @@ function center(p:RoutePoint):RoutePoint{return {...p,x:Math.floor(p.x)+.5,y:Mat
  * @returns 位置と接続先をそろえた端点
  */
 function endpointAt(lines: LineRoute[], p: RoutePoint, radius: number, exclude?: Cell): RoutePoint {
+  // 明示的に選んだ記号は格子交点も含めて位置と接続先を維持する。
+  if (p.regionId || p.landmarkId) return nearest(lines, p, 0, exclude) ?? p;
   const nearby = nearest(lines, p, radius, exclude);
   if (nearby) return nearby;
   const snapped = center(p);

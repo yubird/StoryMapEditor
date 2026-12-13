@@ -1,3 +1,4 @@
+import { matchesWorldPoint } from '../world/position.ts';
 import { validateUserPresetCount } from '../../models/presets.ts';
 import type { MapDrawing } from '../../models/map.ts';
 import type { WorldState } from '../world/editing.ts';
@@ -66,7 +67,7 @@ export function readRoutes(value: unknown, doc: MapDrawing, modes: readonly Trav
         const target = regionId !== undefined
           ? world.regions.find(/** 地域の参照先を探す。@param r 地域 @returns 一致するか */ r => r.id === regionId)
           : world.landmarks.find(/** 目印の参照先を探す。@param l 目印 @returns 一致するか */ l => l.id === landmarkId);
-        if (!target || x !== target.position.X + .5 || y !== target.position.Y + .5) throw new Error('ルートの接続先と位置が一致しません。');
+        if (!target || !matchesWorldPoint(target.position, point)) throw new Error('ルートの接続先と位置が一致しません。');
         if (regionId !== undefined) point.regionId = target.id;
         else point.landmarkId = target.id;
       }

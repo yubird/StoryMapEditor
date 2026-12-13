@@ -1,3 +1,5 @@
+import { worldPlaces } from '../../../src/features/mcp/places.ts';
+import { worldCommentMarker } from '../../../src/features/world/comment-marker.ts';
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import { worldCreationError } from '../../../src/features/world/model.ts';
@@ -25,7 +27,12 @@ test('地域・目印の縦書き名称の端と間隔を倍率に合わせて�
 });
 
 test('ワールドの寸法・縮尺・広域承認を検証する', /** 境界値と不正な入力を検証する。@param なし @returns なし */ () => {
-  assert.equal(worldCreationError('作品', 64, 2048, 2, false), '');
+  for (const km of [1, 2, 4, 8, 16]) {
+    for (const [size, wide, valid] of [[63,false,false],[64,false,true],[2048,false,true],[2049,false,false],[2049,true,true],[4096,true,true],[4097,true,false]] as const) {
+      assert.equal(worldCreationError('作品', size, 64, km, wide) === '', valid);
+      assert.equal(worldCreationError('作品', 64, size, km, wide) === '', valid);
+    }
+  }
   assert.notEqual(worldCreationError('作品', 2049, 64, 2, false), '');
   assert.equal(worldCreationError('作品', 4096, 4096, 16, true), '');
   for (const [name, x, y, km] of [[' ', 64, 64, 2], ['作品', 63, 64, 2], ['作品', 4097, 64, 2], ['作品', 64.5, 64, 2], ['作品', 64, 64, 3]] as const) assert.notEqual(worldCreationError(name, x, y, km, true), '');
@@ -42,7 +49,7 @@ import { point } from '../../../src/utils/grid.ts';
 /** 小さなワールドを作る。@param cols 列数 @returns 編集状態 */
 function fixture(cols = 256) { return worldState({ name: '作品', cols, rows: 256, cellKilometers: 4, north: 'top', wideWorldApproved: false }); }
 
-test('ワールドの操作対象と一致する頂点だけを地域・目印に接続する', /** 線分途中・セル中央以外・未操作の点と編集前の配列を保護する。@param なし @returns なし */ () => {
+test('ワールドの操作対象と一致する頂点だけを地域・目印に接続する', /** 線分途中・記号とずれた点・未操作の点と編集前の配列を保護する。@param なし @returns なし */ () => {
   const state = fixture(), center = {x:4.5,y:5.5}, flag = {x:9.5,y:5.5};
   state.regions.push({id:'a',position:point(4,5,1)},{id:'b',position:point(7,5,1)});
   state.landmarks.push({id:'port',name:'港',subtitle:'',paletteId:state.palette[0].id,position:point(9,5,1)});
@@ -128,8 +135,8 @@ test('地域ポイントは基準セルで検索し、左上への拡張に追�
   history.record(beforeMove, state); assert.deepEqual(history.undo(state), beforeMove);
 });
 test('地域ポイントの保存データはIDと座標の重複や範囲外を拒否する', /** 有効な座標と不正データを検証する。@param なし @returns なし */ () => {
-  const a = { regionId: '20000000-0000-4000-8000-000000000001', position: { X: 0, Y: 63, SX: 0, SY: 0 } };
-  const b = { regionId: '20000000-0000-4000-8000-000000000002', position: { X: 1, Y: 1, SX: 0, SY: 0 } };
+  const a = { regionId: '20000000-0000-4000-8000-000000000001', position: { anchor: 'center', X: 0, Y: 63, SX: 0, SY: 0 } };
+  const b = { regionId: '20000000-0000-4000-8000-000000000002', position: { anchor: 'center', X: 1, Y: 1, SX: 0, SY: 0 } };
   assert.equal(parseWorldRegions([a, b], 64, 64).length, 2);
   for (const data of [[a, a], [a, { ...b, position: a.position }], [{ ...a, position: { ...a.position, SX: 1 } }], [{ ...a, position: { ...a.position, Y: 64 } }], [{ ...a, regionId: 'invalid' }]]) {
     assert.throws(/** 不正な一覧を読み込む。@param なし @returns 検証結果 */ () => parseWorldRegions(data, 64, 64));
@@ -145,7 +152,7 @@ test('作品目録と地域ポイントの対応を確認し、未展開の地�
   const multi = new Map(files), encoder = new TextEncoder(), decoder = new TextDecoder();
   const manifestMulti = JSON.parse(decoder.decode(files.get('manifest.json'))), worldMulti = JSON.parse(decoder.decode(files.get('world.json')));
   manifestMulti.regions.push({ regionId: secondRegion, floorplans: [secondPlan] });
-  worldMulti.drawingData.regionPoints.push({ regionId: secondRegion, labelGap: 0, position: { X: 4, Y: 4, SX: 0, SY: 0 } });
+  worldMulti.drawingData.regionPoints.push({ regionId: secondRegion, labelGap: 0, position: { anchor: 'center', X: 4, Y: 4, SX: 0, SY: 0 } });
   worldMulti.indexes.furnitureNames[secondPlan] = worldMulti.indexes.furnitureNames[planId];
   const secondData = JSON.parse(decoder.decode(files.get(`regions/${regionId}/region.json`))); secondData.mapInfo.name = '第二地域';
   for (const facility of secondData.drawingData.facilities) if (facility.floorplanId === planId) facility.floorplanId = secondPlan;
@@ -190,7 +197,7 @@ test('作品目録と地域ポイントの対応を確認し、未展開の地�
   edited.document.directions[0].labelGap = 4.25;
   const planSources = new Map([[planId, edited.store]]);
   const savedWork = await WorkPackage.open(await editableWork.encodeRegion(regionId, edited.document, new Map(), planSources, files.get(`regions/${regionId}/thumbnail.png`)!, '2026-11-12T00:00:00.000Z'));
-  const savedManifest = JSON.parse(new TextDecoder().decode((await savedWork.copyFiles()).get('manifest.json'))); assert.deepEqual(savedManifest.fileInfo.format, { formatVersion: 12, subsetVersion: 0 });
+  const savedManifest = JSON.parse(new TextDecoder().decode((await savedWork.copyFiles()).get('manifest.json'))); assert.deepEqual(savedManifest.fileInfo.format, { formatVersion: 13, subsetVersion: 0 });
   const savedRegion = (await savedWork.loadRegion(regionId)).document;
   assert.equal(savedRegion.name, '編集した地域');
   assert.equal(savedRegion.directions[0].labelGap, 4.25);
@@ -234,7 +241,7 @@ test('作品目録と地域ポイントの対応を確認し、未展開の地�
   const spaced = await WorkPackage.open(await work.encodeWorld(restored, '2026-11-12T00:00:00.000Z'));
   assert.equal(spaced.drawingBase().landmarks[0].labelGap, 6.5);
   assert.deepEqual(updated.regions[0], { id: regionId, position: restored.regions[0].position, labelGap: 7.5, showLabel: false, fontSize: 28, labelSide: 'top', writing: 'vertical' });
-  const updatedManifest = JSON.parse(new TextDecoder().decode((await updated.copyFiles()).get('manifest.json'))); assert.deepEqual(updatedManifest.fileInfo.format, { formatVersion: 12, subsetVersion: 0 });
+  const updatedManifest = JSON.parse(new TextDecoder().decode((await updated.copyFiles()).get('manifest.json'))); assert.deepEqual(updatedManifest.fileInfo.format, { formatVersion: 13, subsetVersion: 0 });
   assert.equal(updated.drawingBase().info.name, '変更後'); assert.equal(updated.drawingBase().drawing.paint['3,3'], 'forest');
   const updatedFiles = await updated.copyFiles();
   for (const path of paths.filter(/** 編集しないファイルを選ぶ。@param item ファイル名 @returns 保存時に保持するか */ item => item.startsWith('regions/'))) assert.deepEqual(updatedFiles.get(path), files.get(path));
@@ -275,7 +282,7 @@ test('作品目録と地域ポイントの対応を確認し、未展開の地�
   await assert.rejects(WorkPackage.open(await createPackageZip(files)), /ファイル一覧/);
 });
 
-test('地域のない新規作品をv12.0のタイル形式に出力する', /** ワールドの塗りと目印を出力して読み戻す。@param なし @returns 完了 */ async () => {
+test('地域のない新規作品をv13.0のタイル形式に出力する', /** ワールドの塗りと目印を出力して読み戻す。@param なし @returns 完了 */ async () => {
   const state = fixture(); state.drawing.paint['2,3'] = 'mountain';
   state.landmarks.push({ id: '50000000-0000-4000-8000-000000000001', name: '関所', subtitle: '', paletteId: 'standard', position: point(4, 5, 1) });
   state.drawing.labels.push({ id: 'label', name: '北国', cells: ['4,5', '5,5'], label: point(4, 5, 1), fontSize: 20, paletteId: 'standard', fillColor: '#86ab70', showRange: true, translucent: true });
@@ -322,8 +329,8 @@ test('地域のない新規作品をv12.0のタイル形式に出力する', /**
 import { defaultWorldPalette, validateWorldPalette } from '../../../src/features/world/palette.ts';
 
 test('保存された目印の色参照・座標・重複を検証する', /** 有効な目印と不正な値を確認する。@param なし @returns なし */ () => {
-  const item = { id: '50000000-0000-4000-8000-000000000001', name: '関所', subtitle: '', paletteId: 'standard', position: { X: 0, Y: 63, SX: 0, SY: 0 } }, colors = new Set(['standard']);
-  assert.deepEqual(parseLandmarks([item], 64, 64, colors), [item]);
+  const item = { id: '50000000-0000-4000-8000-000000000001', name: '関所', subtitle: '', paletteId: 'standard', position: { anchor: 'center', X: 0, Y: 63, SX: 0, SY: 0 } }, colors = new Set(['standard']);
+  assert.deepEqual(parseLandmarks([item], 64, 64, colors), [{ ...item, position: point(0, 63, 1) }]);
   for (const values of [[item, item], [{ ...item, paletteId: 'missing' }], [{ ...item, subtitle: 'a\nb' }], [{ ...item, position: { ...item.position, Y: 64 } }], [{ ...item, position: { ...item.position, SX: 1 } }]]) assert.throws(/** 不正な保存値を読む。@param なし @returns 復元結果 */ () => parseLandmarks(values, 64, 64, colors));
 });
 
@@ -356,10 +363,10 @@ test('ワールドコメントとScenarioは保存往復し、範囲拡張に追
   assert.equal(second.drawingBase().commentData.comments[0].updatedTimestamp, '2026-11-12T00:00:00.000Z');
 });
 
-test('作品形式v12.0の表示位置は保存往復し旧形式と不正値を拒否する', /** 任意の表示位置と形式番号を検証する。@param なし @returns 完了 */ async () => {
+test('作品形式v13.0の表示位置は保存往復し旧形式と不正値を拒否する', /** 任意の表示位置と形式番号を検証する。@param なし @returns 完了 */ async () => {
   const state = fixture(); state.viewport = { zoom: 1.25, left: 140, top: 220 };
   const blob = await encodeNewWork(state, '2026-11-12T00:00:00.000Z'), work = await WorkPackage.open(blob); assert.deepEqual(work.drawingBase().viewport, state.viewport);
-  const original = await work.copyFiles(), manifest = JSON.parse(new TextDecoder().decode(original.get('manifest.json'))); assert.deepEqual(manifest.fileInfo.format, { formatVersion: 12, subsetVersion: 0 });
+  const original = await work.copyFiles(), manifest = JSON.parse(new TextDecoder().decode(original.get('manifest.json'))); assert.deepEqual(manifest.fileInfo.format, { formatVersion: 13, subsetVersion: 0 });
   for (const viewport of [null, {}, { zoom: 0, left: 1, top: 1 }, { zoom: 5, left: 1, top: 1 }, { zoom: 1, left: -1, top: 0 }, { zoom: 1, left: 0 }]) {
     const files = new Map(original), world = JSON.parse(new TextDecoder().decode(files.get('world.json'))); world.viewport = viewport; files.set('world.json', new TextEncoder().encode(JSON.stringify(world)));
     await assert.rejects(WorkPackage.open(await createPackageZip(files)), /不正/);
@@ -367,4 +374,33 @@ test('作品形式v12.0の表示位置は保存往復し旧形式と不正値を
   const old = new Map(original), world = JSON.parse(new TextDecoder().decode(old.get('world.json'))); delete world.viewport; manifest.fileInfo.format = { formatVersion: 6, subsetVersion: 0 }; old.delete('fixture-presets.json'); old.set('world.json', new TextEncoder().encode(JSON.stringify(world))); old.set('manifest.json', new TextEncoder().encode(JSON.stringify(manifest)));
   await assert.rejects(WorkPackage.open(await createPackageZip(old)), /保存形式/);
   manifest.fileInfo.format = { formatVersion: 6, subsetVersion: 1 }; old.set('manifest.json', new TextEncoder().encode(JSON.stringify(manifest))); await assert.rejects(WorkPackage.open(await createPackageZip(old)), /保存形式/);
+});
+
+test('同じ所属セルの交点と中央では一致する記号だけに接続する', /** 自由頂点からの再接続と交点の当たり判定を確認する。@param なし @returns なし */ () => {
+  const state = fixture(), corner = { x: 4, y: 5 }, center = { x: 4.5, y: 5.5 };
+  state.regions.push({ id: 'a', position: { ...point(4, 5, 1), anchor: 'corner' } });
+  state.landmarks.push({ id: 'b', name: '港', subtitle: '', paletteId: state.palette[0].id, position: point(4, 5, 1) });
+  const routes = [{ id: 'line', travelModeId: 'walk', speedPercent: 100, points: [corner, center] }];
+  connectWorldMarkers(state, routes, routes[0].points);
+  assert.deepEqual(routes[0].points, [{ ...corner, regionId: 'a' }, { ...center, landmarkId: 'b' }]);
+  assert.equal(hitRegionPoint(state.regions, center, 16), undefined);
+  assert.equal(hitRegionPoint(state.regions, corner, 16)?.id, 'a');
+});
+
+test('1kmでの交点の位置をMCPに渡し、コメントは記号と重なる場合だけずらす', /** 交点の実座標、ルート距離、コメント描画用の補正を確認する。@param なし @returns なし */ () => {
+  const state = worldState({ name: '作品', cols: 64, rows: 64, cellKilometers: 1, north: 'top', wideWorldApproved: false });
+  const position = { X: 4, Y: 5, SX: 0, SY: 0, anchor: 'corner' } as const;
+  state.regions.push({ id: 'a', position });
+  state.landmarks.push({ id: 'b', name: '港', subtitle: '', paletteId: state.palette[0].id, position: { ...position, X: 12 } });
+  state.drawing.routes = [{ id: 'line', travelModeId: 'walk', speedPercent: 100, points: [{ x: 4, y: 5, regionId: 'a' }, { x: 12, y: 5, landmarkId: 'b' }] }];
+  const result = worldPlaces(state, new Map(), 'get_place', { id: 'line' });
+  assert.equal(result.cellMeters, 1000);
+  assert.equal(result.places[0].properties?.distanceMeters, 8000);
+  const markers = worldPlaces(state, new Map(), 'find_places', {});
+  assert.deepEqual(markers.places.find(/** 地域を選ぶ。@param item 照会対象 @returns 一致するか */ item => item.id === 'a')?.point, { x: 4, y: 5 });
+  assert.deepEqual(markers.places.find(/** 目印を選ぶ。@param item 照会対象 @returns 一致するか */ item => item.id === 'b')?.point, { x: 12, y: 5 });
+  const comment = { commentId: 'c', commentTarget: 'world' as const, scenarioItemId: 's', order: 0, memo: '', createdTimestamp: '', updatedTimestamp: '', position };
+  assert.deepEqual(worldCommentMarker(state, 16, comment), { x: 3.5 + 13 / 16, y: 4.5 + 13 / 16 });
+  assert.deepEqual(worldCommentMarker(state, 16, { ...comment, position: point(4, 5, 1) }), { x: 4, y: 5 });
+  assert.deepEqual(worldCommentMarker(state, 16, { ...comment, position: { ...position, X: 7 } }), { x: 6.5, y: 4.5 });
 });

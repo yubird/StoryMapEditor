@@ -60,7 +60,7 @@ test('Scenarioの任意入力は第2層以降に明示し、必須層の前に�
 });
 test('Scenarioとコメントの参照・座標が不正なら拒否する', /** 読み込み時の構造を検証する。@param なし @returns なし */ () => {
   const layers = [{ name: '章', type: 'integer' }], id = '30000000-0000-4000-8000-000000000001';
-  const data = { scenarioItems: [{ id, parentId: null, value: 1, order: 0 }], comments: [{ commentId: '40000000-0000-4000-8000-000000000001', commentTarget: 'world', position: { X: 0, Y: 1, SX: 0, SY: 0 }, scenarioItemId: id, order: 0, memo: '', createdTimestamp: '2026-11-12T00:00:00.000Z', updatedTimestamp: '2026-11-12T00:00:00.000Z' }] };
+  const data = { scenarioItems: [{ id, parentId: null, value: 1, order: 0 }], comments: [{ commentId: '40000000-0000-4000-8000-000000000001', commentTarget: 'world', position: { anchor: 'center', X: 0, Y: 1, SX: 0, SY: 0 }, scenarioItemId: id, order: 0, memo: '', createdTimestamp: '2026-11-12T00:00:00.000Z', updatedTimestamp: '2026-11-12T00:00:00.000Z' }] };
   assert.equal(parseCommentData(layers, data, new Map(), 64, 64).data.comments.length, 1);
   const brokenParent = structuredClone(data); brokenParent.scenarioItems[0].parentId = id as never;
   assert.throws(/** 循環を拒否する。@param なし @returns なし */ () => parseCommentData(layers, brokenParent, new Map(), 64, 64));

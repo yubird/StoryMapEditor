@@ -1,0 +1,61 @@
+{
+  "worldInfo": {
+    "name": "試験ワールド",
+    "cols": 256,
+    "rows": 256,
+    "cellKilometers": 2,
+    "north": "top",
+    "wideWorldApproved": false
+  },
+  "drawingData": {
+    "labels": [],
+    "regionPoints": [
+      {
+        "regionId": "20000000-0000-4000-8000-000000000001",
+        "position": { "X": 2, "Y": 2, "SX": 0, "SY": 0, "anchor": "center" },
+        "labelGap": 0
+      }
+    ],
+    "landmarks": [
+      {
+        "id": "40000000-0000-4000-8000-000000000001",
+        "name": "東の港",
+        "subtitle": "",
+        "paletteId": "standard",
+        "position": { "X": 14, "Y": 2, "SX": 0, "SY": 0, "anchor": "corner" },
+        "labelGap": 0
+      },
+      {
+        "id": "40000000-0000-4000-8000-000000000002",
+        "name": "対岸の灯台",
+        "subtitle": "",
+        "paletteId": "standard",
+        "position": { "X": 8, "Y": 12, "SX": 0, "SY": 0, "anchor": "center" },
+        "labelGap": 0
+      }
+    ],
+    "routes": [
+      {
+        "id": "50000000-0000-4000-8000-000000000001",
+        "points": [
+          { "x": 2.5, "y": 2.5, "regionId": "20000000-0000-4000-8000-000000000001" },
+          { "x": 8.25, "y": 5.75 },
+          { "x": 14, "y": 2, "landmarkId": "40000000-0000-4000-8000-000000000001" }
+        ],
+        "travelModeId": "walk",
+        "speedPercent": 100
+      },
+      {
+        "id": "50000000-0000-4000-8000-000000000002",
+        "points": [
+          { "x": 8.25, "y": 5.75 },
+          { "x": 8.5, "y": 12.5, "landmarkId": "40000000-0000-4000-8000-000000000002" }
+        ],
+        "travelModeId": "30000000-0000-4000-8000-000000000001",
+        "speedPercent": 150
+      }
+    ]
+  },
+  "scenarioLayers": [],
+  "indexes": { "furnitureNames": {} }
+}

@@ -41,10 +41,15 @@ export function solidPng(width: number, height: number): Buffer {
 export function currentSampleFiles(files: TileFiles): TileFiles {
   const encoder = new TextEncoder(), decoder = new TextDecoder();
   for (const [path, bytes] of files) {
-    if (path !== 'manifest.json' && path !== 'world.json' && !(path.startsWith('regions/') && path.endsWith('.json'))) continue;
+    if (path !== 'manifest.json' && path !== 'comments.json' && path !== 'world.json' && !(path.startsWith('regions/') && path.endsWith('.json'))) continue;
     const data = JSON.parse(decoder.decode(bytes));
     if (path === 'manifest.json') data.fileInfo.format = TILED_WORK_FORMAT;
-    else if (path === 'world.json') data.drawingData.routes = [];
+    else if (path === 'world.json') {
+      data.drawingData.routes = [];
+      for (const marker of [...data.drawingData.regionPoints, ...data.drawingData.landmarks]) marker.position.anchor = 'center';
+    } else if (path === 'comments.json') {
+      for (const comment of data.comments) if (comment.commentTarget === 'world') comment.position.anchor = 'center';
+    }
     else if (path.endsWith('/region.json')) { delete data.drawingData.tunnels; data.drawingData.routes = []; }
     else for (const floor of floorDrawings(data).values()) delete floor.tunnels;
     files.set(path, encoder.encode(JSON.stringify(data)));
@@ -89,10 +94,12 @@ export async function encodeFixture(source: string | Uint8Array, routing: {world
   });
   const world = {
     worldInfo: { name: '試験ワールド', cols: 256, rows: 256, cellKilometers: 2, north: 'top', wideWorldApproved: false },
-    drawingData: { routes: routing.worldRoutes, paint: {}, trackLines: [], tunnels: [], labels: [], regionPoints: [{ regionId: TEST_REGION_ID, position: { X: 2, Y: 2, SX: 0, SY: 0 } }], landmarks: routing.landmarks ?? [] },
+    drawingData: { routes: routing.worldRoutes, paint: {}, trackLines: [], tunnels: [], labels: [], regionPoints: [{ regionId: TEST_REGION_ID, position: { X: 2, Y: 2, SX: 0, SY: 0, anchor: 'center' } }], landmarks: structuredClone(routing.landmarks ?? []) },
     scenarioLayers: workComments?.layers ?? [],
     indexes: { furnitureNames: regionManifest.furnitureNames },
   };
+  for (const landmark of world.drawingData.landmarks) landmark.position.anchor ??= 'center';
+  for (const comment of workComments?.data.comments ?? []) if (comment.commentTarget === 'world') comment.position.anchor ??= 'center';
   await saveDrawingTiles(entries, 'world', world.drawingData, world.worldInfo, 'world');
   write('world.json', world);
   write('palettes.json', { world: palettes.map, map: palettes.map, floorplan: palettes.floorplan });

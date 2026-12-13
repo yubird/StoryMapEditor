@@ -17,7 +17,7 @@
 | L3 | 編集モデルの更新、境界・配置判定、差分と履歴 | [部屋群の配置判定](specs/L3/model.move-room.md) |
 | L4 | 画面の状態、操作の可否、ダイアログ、閲覧・検証中の制御 | [地域・間取りの入場制限](specs/L4/ui.region-entry.md) |
 | L5 | 選択・ドラッグ・確定・取消を経た編集と保存結果 | [部屋群の操作](specs/L5/editor.move-room.md) |
-| L6 | PNG画像の出力、外部クライアントとの接続・認証、公開ツールの入出力 | [PNG出力](specs/L6/png/png.export.md)・[MCPツール一覧](specs/L6/mcp/README.md) |
+| L6 | PNG画像の出力、外部クライアントとの接続・認証、公開ツールの入出力、配布物 | [PNG出力](specs/L6/png/png.export.md)・[MCPツール一覧](specs/L6/mcp/README.md)・[配布手順](specs/application-version.md#gitブランチと計画の進め方) |
 
 仕様は `docs/specs/L{番号}/` に置き、各ルールの説明を主担当の仕様に集約する。関連レイヤーの仕様からはリンクでたどれるようにする。
 
@@ -29,6 +29,50 @@ PNG出力の範囲・寸法のUTは `tests/UT/L6/png/`、画面操作と出力�
 
 MCP経由の接続可否・認証・ツール応答を保証する製品版STは `tests/ST/L6/mcp/*.e2e.ts` に置き、`npm run test:mcp` で実行する。作品を開く、施設を選ぶ、接続設定を切り替えるといった画面操作は、照会対象や接続条件の準備として自動化する。
 
+### StoryMapConverterの仕様とテスト
+
+本体と同じレイヤー区分を使い、変換アプリ専用の仕様とテストは各レイヤー直下の `converter/` にまとめる。画面を使うSTではその下に実行環境を置く。各フォルダは最初の文書やテストを置くときに作る。
+
+| 対象 | 配置例 |
+| --- | --- |
+| 正式仕様 | `docs/specs/L4/converter/converter.application.md` |
+| UT | `tests/UT/L3/converter/converter.repair.test.ts` |
+| 画面なしのST | `tests/ST/L1/converter/converter.format-migration.test.ts` |
+| ブラウザのST | `tests/ST/L4/converter/browser/converter.application.spec.ts` |
+| デスクトップのST | `tests/ST/L4/converter/desktop/converter.application.e2e.ts` |
+
+保存構造、配置制約、ワールドの寸法上限など両アプリで共有する規則は既存の担当仕様を正本とする。変換アプリ側からはその仕様を参照し、形式間の変換、違反時の処置、承認と出力など固有の動作を記載する。共通処理のテストは担当レイヤーに残し、変換アプリを通した結果を確認するケースを `converter/` に置く。正式仕様を追加したら[仕様索引](specs/README.md)の該当レイヤーからリンクする。
+
+## 実装中の試験範囲
+
+[アプリ別コマンド](../README.md#検証)を使い、変更箇所に応じてレイヤー・ファイル・ケースを絞れる。対象はテストの配置で決める。各レイヤー直下の `converter/` は変換専用、それ以外は本体・共通とする。MCPは本体のみで扱う。
+
+| 変更箇所 | 確認する範囲 |
+| --- | --- |
+| 本体または変換アプリ固有の機能・画面 | 該当アプリの関連試験 |
+| 保存・検証、配置制約、座標・縮尺、共通UIやライブラリ | 共通処理の試験と、両アプリで影響を受ける操作。形式移行では変換後の作品を本体で開くところまで確認する |
+| 両アプリのビルド・パッケージ構成 | 両アプリの生成と起動、影響する同梱物・操作 |
+
+## 計画完了時とmainマージ前の全体試験
+
+計画完了時と `main` へのマージ前には、どちらのアプリを変更した場合も、取り込み対象の最終実装で以下の確認をそろえる。計画完了の指示を経ずにマージする場合も同じとする。派生作業を親の `release/X.Y.Z` に戻す段階では、実装中の試験範囲を使える。
+
+1. `npm run check` で型検査を行う。
+2. `npm test`（UT）、`npm run test:system`（画面なしST）、`npm run test:ui`（ブラウザ）を全件実行する。
+3. `npm run package` で両アプリを生成する。その出力を使って `npm run test:desktop`（デスクトップ）、`npm run test:mcp`（本体のMCP）を全件実行する。
+
+型検査・両アプリ生成の成功と、5スイートの全件成功を確認する。アプリ別・レイヤー別などの部分実行や `--list` の結果は全件成功に数えない。対象のコミットまたは作業ツリーの差分、使用したアプリ出力、各スイートの実行範囲と結果を照合し、次のように扱う。
+
+- 同じ実装・試験内容で成功を確認済みの結果は再利用する。計画完了後の履歴整理など、アプリや試験に影響しない文書だけの変更では再実行しない。
+- 追加修正や `main` の先行変更を反映したら、最終差分を確認する。影響する型検査・アプリ生成をやり直し、影響するスイートを全件再実行する。古いアプリでの結果は使わない。
+- 未実行・部分実行・結果不明のスイートは全件実行する。失敗した場合は原因を調べて解消し、影響するスイートの全件成功を確認してから先へ進む。
+
+### 同梱DMGの配布試験
+
+- [リリースノートのUT](../tests/UT/L6/release/release.notes.test.ts)は `npm test` に含む。実際にDMGをマウントして配布用アプリを起動する試験は、通常の5スイートと別に行う。
+- `release/X.Y.Z` で配布構成・署名・ビルド手順を変更した場合は、`main` マージ前に最終実装の試作DMGで確認する。正式配布時は変更範囲を問わず、タグから作り直した配布用DMGで確認する。
+- [リリース準備スキル](../.agents/skills/storymap-release/SKILL.md)で生成したDMGと同名の `.dmg.sha256` を同じフォルダに置き、`npm run test:dmg -- <DMGのパス>` を実行する。[配布試験](../scripts/verify-dmg.mjs)は検証対象のDMGから両アプリをコピーし、起動・版・ヘルプ・設定先の分離、公式サンプルの変換・保存往復と原本保持を確認する。結果をSHA-256と対応付け、別のDMGには流用しない。
+
 ## ファイル名
 
 仕様とテストに共通の `<分類>.<機能名>` を使う。機能名は半角英小文字・数字で、単語はハイフンでつなぐ。同じ機能を別のレイヤーで扱う際も機能名を合わせる。同じレイヤーの機能を分割する場合は `.<観点>` を付ける。
@@ -39,6 +83,8 @@ MCP経由の接続可否・認証・ツール応答を保証する製品版STは
 | `model` | 編集モデルの更新・判定 | `model.move-room.test.ts`、`model.move-room.collision.test.ts` |
 | `ui` | 表示、状態、操作の可否 | `ui.region-entry.spec.ts`、`ui.region-entry.e2e.ts` |
 | `editor` | 編集操作と図面・保存結果 | `editor.move-room.md`、`editor.move-room.spec.ts` |
+| `converter` | 各レイヤーのStoryMapConverter専用の仕様とテスト。形式の組ごとに分ける場合は観点に変換元と変換先を付ける | `converter.world-scale.md`、`converter.format-migration.v12-to-v13.test.ts` |
+| `release` | L6の配布物。運用は `docs/specs/application-version.md` に置く | `release.notes.test.ts` |
 | `png` | L6のPNG出力。仕様は `docs/specs/L6/png/` に置く | `png.export.md`、`png.export.test.ts`、`png.export.spec.ts`、`png.export.e2e.ts` |
 | `mcp` | L6のMCP接続とツール。仕様は `docs/specs/L6/mcp/` に置き、ツール名の単語をハイフンで結ぶ | `mcp.get-place.md`、`mcp.tools.e2e.ts` |
 

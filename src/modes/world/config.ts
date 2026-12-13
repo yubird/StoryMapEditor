@@ -9,7 +9,7 @@ export const WORLD_MAX = 4096;
 /** 新規ワールドの初期セル数。 */
 export const WORLD_INITIAL_SIZE = 256;
 /** ワールドで選択できる1セルの縮尺（km）。 */
-export const WORLD_SCALES = [2, 4, 8, 16] as const;
+export const WORLD_SCALES = [1, 2, 4, 8, 16] as const;
 
 /** ワールドモードの仕様定義まとめ。 */
 export const WORLD_MODE_CONFIG = {

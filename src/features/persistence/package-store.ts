@@ -167,7 +167,7 @@ export class PackageStore {
     const path = this.floorplanPath(id), plan = object(await readJson(this.zip, path));
     if (this.workTiles) for (const floor of floorDrawings(plan).values()) {
       if (floor.routes !== undefined) throw new Error('間取りにルートは保存できません。');
-      if (floor.tunnels !== undefined) throw new Error('12.0の間取りにトンネルは保存できません。');
+      if (floor.tunnels !== undefined) throw new Error('間取りにトンネルは保存できません。');
     }
     await this.workTiles?.restorePlan(path.slice(0, -5), plan, capture);
     return plan;

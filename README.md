@@ -12,13 +12,24 @@ StoryMapEditor は、物語の舞台を方眼の地図と間取りに描き、�
 
 ## ダウンロードと保存形式
 
-StoryMapEditorはApple Silicon搭載のMac向けです。下の表から対応するアプリを選ぶと、GitHub Releasesの配布ページが開きます。
+StoryMapEditorはApple Silicon搭載のMac向けです。下の表から公開済みのアプリを選ぶと、GitHub Releasesの配布ページが開きます。
 
 | 保存形式 | 対応アプリ | 公式サンプル | 変換アプリ |
 | --- | --- | --- | --- |
+| [13.0](formats/smepkg/v13.0/package.md) | [1.1.0 開発中・公開未定](docs/plans/v1/minor-1.md) | [13.0の検証用サンプル](formats/smepkg/v13.0/StoryMapEditor-Sample-13.0.smepkg) | [StoryMapConverter（開発中）](#storymapconverter) |
 | [12.0](formats/smepkg/v12.0/package.md) | [StoryMapEditor 1.0.1](https://github.com/yubird/StoryMapEditor/releases/tag/v1.0.1)・[1.0.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.0.0) | [12.0をダウンロード](https://raw.githubusercontent.com/yubird/StoryMapEditor/refs/heads/main/formats/smepkg/v12.0/StoryMapEditor-Sample-12.0.smepkg) | 1.0.0からの変換は不要 |
 
-公式サンプルは保存形式12.0から提供します。ダウンロードした `.smepkg` ファイルは「作品を開く」で選んでください。[サンプルの利用条件](#公式サンプルデータ)もご確認ください。
+StoryMapEditor 1.1.0の開発版が読み書きできるのは **v13.0のみ** です。1.0.0・1.0.1で保存したv12.0の作品は、[StoryMapConverter](#storymapconverter)でv13.0に変換してから開いてください。
+
+公式サンプルは保存形式12.0から提供します。ダウンロードした `.smepkg` ファイルは対応するアプリの「作品を開く」で選んでください。[サンプルの利用条件](#公式サンプルデータ)もご確認ください。
+
+### StoryMapConverter
+
+StoryMapConverterは、StoryMapEditorの作品（`.smepkg`）を1件ずつ変換・修復し、元のファイルを残して別名で保存するMacアプリです。開発中の1.1.0では、本体と同じDMGに収録しています。公開済みの1.0.1には含まれていません。
+
+- **保存形式の更新**　初期設定ではワールドの縮尺を維持して、v12.0の作品をv13.0に変換します。
+- **ワールドの縮尺変更**　v13.0で保存するときは、実距離を保ったまま縮尺を細かくできます。たとえば、1セル2kmの地図を1セル1kmにすると、縦横のセル数がそれぞれ2倍になります。広域モードが新たに必要な場合は承認を求め、広域の上限を超える場合は変更できません。
+- **構造チェックと修復**　地域や間取りを検査し、家具の重なりなど一部の問題について修復候補を表示します。取り除く項目を選び、再検証に通った処置を承認すると保存できます。修復時は縮尺を維持します。形式の更新をオフにすれば、v12.0のまま修復できます。
 
 ### インストールと初回起動
 
@@ -28,7 +39,7 @@ GitHub Releasesで同じ版の `.dmg` と `.dmg.sha256` を同じフォルダに
 shasum -a 256 -c StoryMapEditor-1.0.1-arm64.dmg.sha256
 ```
 
-`OK` と表示されたらDMGを開き、StoryMapEditorを「アプリケーション」フォルダにドラッグします。照合に失敗した場合は開かず、入手元とファイルを確認してください。
+`OK` と表示されたらDMGを開き、StoryMapEditorを「アプリケーション」フォルダにドラッグします。1.1.0の試作版で作品を変換する場合は、同じDMGからStoryMapConverterもコピーしてください。照合に失敗した場合は開かず、入手元とファイルを確認してください。
 
 Developer IDによる署名とAppleの公証は行っていません。初回起動時にmacOSが警告を表示する場合があります。入手元や警告の内容に不安がある場合は起動を中止し、[Appleの案内「Macでアプリを安全に開く」](https://support.apple.com/ja-jp/102445)をご確認ください。
 
@@ -48,13 +59,13 @@ MCPを有効にすると、StoryMapEditorは接続トークンの暗号化と復
 
 ## 利用条件
 
-StoryMapEditorは無償で利用できます。個人・法人を問わず、非商用・商用のいずれの目的でも利用できます。
+StoryMapEditorとStoryMapConverterは無償で利用できます。個人・法人を問わず、非商用・商用のいずれの目的でも利用できます。
 
-StoryMapEditorの作者はyubirdです。本体のうち作者が制作した部分の著作権は作者に、第三者のソフトウェアや素材の権利はそれぞれの権利者に帰属します。
+StoryMapEditorとStoryMapConverterの作者はyubirdです。本体のうち作者が制作した部分の著作権は作者に、第三者のソフトウェアや素材の権利はそれぞれの権利者に帰属します。
 
 ### 商用利用と成果物
 
-作成したマップデータや出力したPNG画像は、利用者が必要な権利を有する範囲で、公開・配布・販売できます。作者は利用者の成果物に権利を主張しません。作者への連絡や利用報告は不要です。
+作成・変換・修復したマップデータや出力したPNG画像は、利用者が必要な権利を有する範囲で、公開・配布・販売できます。作者は利用者の成果物に権利を主張しません。作者への連絡や利用報告は不要です。
 
 #### 画像・出版物
 
@@ -62,7 +73,7 @@ StoryMapEditorの作者はyubirdです。本体のうち作者が制作した部
 
 #### セーブデータの配布・販売
 
-セーブデータ（`.smepkg`）を配布・販売する場合は、StoryMapEditorで作成したことを明記してください。対応するアプリで開けるよう、作成に使ったStoryMapEditorのバージョンの併記を推奨します。
+セーブデータ（`.smepkg`）を配布・販売する場合は、StoryMapEditorで作成したことを明記してください。対応するアプリで開けるよう、作成に使ったStoryMapEditorのバージョンの併記を推奨します。StoryMapConverterで変換・修復したセーブデータにも同じ条件が適用されます。StoryMapConverterの使用表記は不要です。
 
 #### 公式サンプルデータ
 
@@ -80,25 +91,28 @@ StoryMapEditorの作者はyubirdです。本体のうち作者が制作した部
 
 ### 本体の再配布
 
-StoryMapEditorの公式版については、アプリ本体の再配布を禁止します。有償・無償を問わず、公式のアプリ本体を第三者へ配布したり、ダウンロードできる状態で公開したりしないでください。
+StoryMapEditorとStoryMapConverterの公式版については、アプリ本体の再配布を禁止します。有償・無償を問わず、公式のアプリ本体を第三者へ配布したり、ダウンロードできる状態で公開したりしないでください。
 
 この禁止は、利用者が作成した成果物の配布・販売には適用しません。また、第三者ソフトウェアについては、それぞれのライセンスに基づく権利を制限しません。
 
 #### ソースコードと改変版
 
-StoryMapEditorのソースコードのうち、作者が制作した部分は、自由に閲覧し、学習に利用できます。自分でビルドして利用すること、個人的に改変すること、他のソフトウェアにコードを流用することもできます。
+StoryMapEditorとStoryMapConverterのソースコードのうち、作者が制作した部分は、自由に閲覧し、学習に利用できます。自分でビルドして利用すること、個人的に改変すること、他のソフトウェアにコードを流用することもできます。
 
-改変版は、「StoryMapEditor」を名乗らないことを条件に、公開・再配布できます。
+改変版は、「StoryMapEditor」「StoryMapConverter」のいずれも名乗らないことを条件に、公開・再配布できます。
 
 第三者のソフトウェアや素材には、それぞれのライセンスが適用されます。
 
 ### 第三者ライセンス
 
-同梱ソフトウェアや素材の一覧と出典は[第三者通知](THIRD_PARTY_NOTICES.md)をご覧ください。利用条件と第三者ライセンスの全文は、アプリの「ガイド → ライセンス」からオフラインで確認できます。
+同梱ソフトウェアや素材の一覧と出典は[第三者通知](THIRD_PARTY_NOTICES.md)をご覧ください。両アプリ共通の利用条件と第三者ライセンスの全文は、次のメニューからオフラインで確認できます。
+
+- StoryMapEditorの「ガイド → ライセンス」
+- StoryMapConverterの「StoryMapConverter → ライセンス」
 
 ## お問い合わせ
 
-不具合の報告や改善の提案、機能の要望は [GitHub Issues](https://github.com/yubird/StoryMapEditor/issues) で受け付けています。対応するかどうかは作者が判断します。個人情報や未公開の作品データは投稿しないでください。
+不具合の報告や改善の提案、機能の要望は、プロジェクトの[GitHub Issues](https://github.com/yubird/StoryMapEditor/issues)で受け付けています。対応するかどうかは作者が判断します。個人情報や未公開の作品データは投稿しないでください。
 
 著作権などの権利に関するお問い合わせやセキュリティ上の問題の報告など、非公開でのご連絡は [storymapeditor.contact@gmail.com](mailto:storymapeditor.contact@gmail.com) までお願いします。
 
@@ -113,10 +127,11 @@ npm ci
 npm start
 ```
 
-`npm run package` でApple Silicon向けアプリを出力する。
+`npm run package` でApple Silicon向けの開発用アプリを2本出力する。開発中のStoryMapConverterだけを起動する場合は `npm run converter:start`、単体で出力する場合は `npm run converter:package` を使う。
 
 ```text
 release/StoryMapEditor-darwin-arm64/StoryMapEditor.app
+release/StoryMapConverter-darwin-arm64/StoryMapConverter.app
 ```
 
 編集環境や同梱方法は[アプリの画面とメニュー](docs/specs/L4/ui.application-menu.md)を参照する。
@@ -129,16 +144,17 @@ Apple SiliconのMacで、初回または依存関係の変更後に `npm ci` を
 npm run dmg
 ```
 
-[DMG作成スクリプト](scripts/dmg.mjs)はビルドから実行する。`npm run package` の事前実行は不要で、既存の開発用 `.app` は上書きしない。配布用アプリをアドホック署名し、`StoryMapEditor.app` と `/Applications` へのリンクを収録する。作成後にDMGの整合性を検証し、読み取り専用でマウントしてアプリ版・arm64対応・署名・リンク先を確認してから取り出す。
+[DMG作成スクリプト](scripts/dmg.mjs)はビルドから実行する。`npm run package` の事前実行は不要で、既存の開発用 `.app` は上書きしない。`npm run build:apps` で同じ版の両アプリをビルドして個別にアドホック署名し、`StoryMapEditor.app`、`StoryMapConverter.app` と `/Applications` へのリンクを収録する。作成後にDMGの整合性を検証し、読み取り専用でマウントして両アプリの版・Bundle ID・arm64対応・署名・ライセンス・作品の関連付け・リンク先を確認してから取り出す。
 
-出力先は `release/StoryMapEditor-<アプリ版>-arm64.dmg` と、同名の末尾に `.sha256` を付けた照合用ファイル。版番号は `package.json` から取得する。同じ版を再作成すると上書きされる。次のコマンドで現在の版のDMGと照合できる。
+出力先は `release/StoryMapEditor-<アプリ版>-arm64.dmg` と、同名の末尾に `.sha256` を付けた照合用ファイル。版番号は `package.json` から取得する。同じ版を再作成すると上書きされる。次のコマンドで照合し、DMGからコピーした両アプリを起動して公式サンプルの変換・別名保存・再読み込みを試験する。
 
 ```sh
 version=$(node -p "require('./package.json').version")
 (cd release && shasum -a 256 -c "StoryMapEditor-${version}-arm64.dmg.sha256")
+npm run test:dmg -- "release/StoryMapEditor-${version}-arm64.dmg"
 ```
 
-公式配布時は[リリースタグ](docs/specs/application-version.md#gitブランチと計画の進め方)と一致する変更のないソースから作成し、動作確認したDMGとその照合用ファイルを同じタグのGitHub Releasesに添付する。コマンドによるタグ作成やアップロードは行わない。Developer ID署名とAppleの公証は行っていないため、ダウンロードしたアプリの初回起動時にmacOSが警告を表示する場合がある。
+試作原稿も用意する場合と正式配布時は[リリース準備スキル](.agents/skills/storymap-release/SKILL.md)を使う。試作は `output/X.Y.Z/` 内の専用フォルダ、正式版は `release/vX.Y.Z/` に出力する。公式配布時は[リリースタグ](docs/specs/application-version.md#gitブランチと計画の進め方)と一致する変更のないソースから作成し、動作確認したDMGとその照合用ファイルを同じタグのGitHub Releasesに添付する。コマンドによるタグ作成やアップロードは行わない。Developer ID署名とAppleの公証は行っていないため、ダウンロードしたアプリの初回起動時にmacOSが警告を表示する場合がある。
 
 ## 機能と保存
 
@@ -153,25 +169,39 @@ version=$(node -p "require('./package.json').version")
 
 ## 検証
 
+実装中は変更箇所に応じてアプリ別に実行できます。各レイヤーの `converter/` 配下が変換専用で、共通処理のテストは本体側に含まれます。共通処理を変更したときは両アプリの関連試験を実行してください。
+
+| 試験 | 本体・共通 | 変換専用 | 全件 |
+| --- | --- | --- | --- |
+| 単体（UT） | `npm run test:editor` | `npm run test:converter` | `npm test` |
+| 画面なしST | `npm run test:system:editor` | `npm run test:system:converter` | `npm run test:system` |
+| ブラウザ | `npm run test:ui:editor` | `npm run test:ui:converter` | `npm run test:ui` |
+| デスクトップ | `npm run test:desktop:editor` | `npm run test:desktop:converter` | `npm run test:desktop` |
+| MCP | `npm run test:mcp` | 対象外 | `npm run test:mcp` |
+
+UTと画面なしSTでは `-- --layer L1` などを追加できます。例として `npm run test:converter -- --layer L1` は変換専用の保存・読み込みの単体テストを実行します。画面テストでは `-- --list` で対象を確認でき、`npm run test:ui:editor -- L6/png` のようにパスでも絞れます。
+
+ブラウザテストはPlaywrightが管理するChromiumをヘッドレスで実行します。初回とPlaywright更新時に `npx playwright install chromium` を実行してください。開発中に画面を手動で確認する場合は `npm run dev` を使います。
+
+デスクトップ試験の前には `npm run package` で両アプリを生成します。変換専用の試験だけを行う場合は `npm run converter:package` で変換アプリだけを生成できます。
+
+例えばPNG出力は `npm test -- --layer L6`（範囲・画素寸法）、`npm run test:ui:editor -- L6/png`（画面と画像）、`npm run test:desktop:editor -- L6/png`（保存先選択）で確認できます。
+
+### 全体試験
+
+[計画完了時とmainマージ前の全体試験](docs/test-and-specification.md#計画完了時とmainマージ前の全体試験)では、最終実装で次のすべてが成功したことを確認します。同じ実装で確認済みの結果は再利用できます。
+
 ```sh
 npm run check
 npm test
-npm test -- --layer L3
 npm run test:system
-npx playwright install chromium
 npm run test:ui
 npm run package
 npm run test:desktop
 npm run test:mcp
 ```
 
-`npm test` は全レイヤーのUT、`npm run test:system` は画面なしのSTを実行する。たとえば `npm run test:system -- --layer L2` で作業領域のSTを実行できる。画面テストの探索結果は、各コマンドへ `-- --list` を追加して確認できる。
-
-ブラウザテストは Playwright が管理する Chromium をヘッドレスで実行する。初回と Playwright の更新時に `npx playwright install chromium` を実行する。`npm run dev` は開発・UI検証用。デスクトップの画面テストは、本体を出力してから実行する。
-
-PNG出力のテストは `npm test -- --layer L6`（範囲・画素寸法）、`npm run test:ui -- L6/png`（画面と画像）、`npm run test:desktop -- L6/png`（配布版の保存先選択）で実行できる。
-
-`npm run test:mcp` は `release/` の製品版アプリを起動し、ローカルMCPの接続・認証・ツール応答を検証する。アプリ本体の変更後は先に `npm run package` を実行する。テストが専用の設定ディレクトリ、空きポート、トークン、試験用作品を用意するため、普段のMCP設定がオフでも実行できる。CodexやChatGPTへの接続設定は不要。[公開ツール一覧と個別の応答例](docs/specs/L6/mcp/README.md)
+`npm run test:mcp` は `release/` の本体アプリを起動し、ローカルMCPの接続・認証・ツール応答を検証します。テストが専用の設定ディレクトリ、空きポート、トークン、試験用作品を用意するため、普段のMCP設定がオフでも実行できます。CodexやChatGPTへの接続設定は不要です。[公開ツール一覧と個別の応答例](docs/specs/L6/mcp/README.md)
 
 レイヤー、ファイル名、fixture、実装・テストへのリンクの付け方は[仕様とテストの作成・更新ルール](docs/test-and-specification.md)を参照する。
 

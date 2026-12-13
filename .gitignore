@@ -2,7 +2,7 @@ node_modules/
 dist/
 dist-desktop/
 dist-format-conv/
-release/
+/release/
 .DS_Store
 test-results/
 output/
@@ -22,3 +22,4 @@ output/
 
 # 保存形式ごとに公開確認済みの公式サンプルだけを追加する
 !/formats/smepkg/v12.0/StoryMapEditor-Sample-12.0.smepkg
+!/formats/smepkg/v13.0/StoryMapEditor-Sample-13.0.smepkg
