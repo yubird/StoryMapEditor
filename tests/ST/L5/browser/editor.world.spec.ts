@@ -87,6 +87,7 @@ test('新規ワールドから地域を作り編集して作品を保存し再�
   const work = await WorkPackage.open(new Blob([new Uint8Array(await readFile(savedPath!))]));
   const savedManifest = JSON.parse(new TextDecoder().decode((await work.copyFiles()).get('manifest.json'))); expect(savedManifest.fileInfo.format).toEqual({ formatVersion: 13, subsetVersion: 0 });
   expect(work.drawingBase().drawing.cellMeters).toBe(1000);
+  expect(work.regions[0].position).toEqual({ X: 3, Y: 3, SX: 0, SY: 0 });
   expect(work.regions).toHaveLength(1); expect((await work.loadRegion(work.regions[0].id)).document.north).toBe('right'); expect((await work.loadRegion(work.regions[0].id)).document.name).toBe('変更した地域');
   expect(work.regions[0]).toMatchObject({ labelGap: 6, showLabel: false, fontSize: 28, labelSide: 'top', writing: 'vertical' });
   await expect(page.locator('.world-name')).toHaveText('保存試験');
@@ -586,4 +587,84 @@ test('1kmの交点にルートを接続し地域と目印の移動後も交点�
   expect(state.regions[0].position).toMatchObject({ X: 4, Y: 8, anchor: 'corner' });
   expect(state.landmarks[0].position).toMatchObject({ X: 12, Y: 8, anchor: 'corner' });
   expect(state.drawing.routes![0].points).toEqual([{ x: 4, y: 8, regionId: region }, { x: 12, y: 8, landmarkId: landmarks[0].id }]);
+});
+
+/** 交点の地域と中央の目印を含む作品を開く。@param page 画面 @param overlap 地域の移動先に同じルートの頂点を置くか @returns 接続先IDと元のコメント更新日時 */
+async function openSnapWorld(page: Page, overlap: boolean) {
+  const { region, files } = await sampleWorkFiles();
+  const world = JSON.parse(new TextDecoder().decode(files.get('world.json')));
+  const comments = JSON.parse(new TextDecoder().decode(files.get('comments.json')));
+  world.worldInfo.cellKilometers = 1;
+  const { regionPoints, landmarks } = world.drawingData;
+  regionPoints[0].position = { X: 4, Y: 4, SX: 0, SY: 0, anchor: 'corner' };
+  landmarks[0].position = { X: 12, Y: 4, SX: 0, SY: 0, anchor: 'center' };
+  const line = { travelModeId: 'walk', speedPercent: 100 };
+  const end = overlap ? { x: 4.5, y: 4.5 } : { x: 12.5, y: 4.5 };
+  world.drawingData.routes = [{ ...line, id: crypto.randomUUID(), points: [{ x: 4, y: 4, regionId: region }, end] }];
+  if (!overlap) world.drawingData.routes.push({ ...line, id: crypto.randomUUID(), points: [end, { x: 16, y: 8 }] });
+  files.set('world.json', new TextEncoder().encode(JSON.stringify(world)));
+  const buffer = Buffer.from(await (await createPackageZip(files)).arrayBuffer());
+  await page.goto('/');
+  await page.locator('#file').setInputFiles({ name: 'snap.smepkg', mimeType: 'application/x-smepkg', buffer });
+  await page.locator('.world-tools [data-world-tool=select]').click();
+  return { region, landmark: landmarks[0].id, updatedTimestamp: comments.comments[0].updatedTimestamp };
+}
+
+test('配置済みのスナップ位置を双方向に変更し所属セルとルート接続を保存する', /** 地域・目印・コメントの切り替えと履歴、未接続の共有点の追従も確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
+  const { region, landmark, updatedTimestamp } = await openSnapWorld(page, false);
+  const header = page.locator('.world-header');
+  await dragWorld(page, [3.5, 3.5], [4, 4]);
+  await header.locator('[data-world-command=undo]').click();
+  await clickWorld(page, 3.5, 3.5);
+  await expect(page.locator('.world-selection')).toContainText('地域');
+  await header.locator('[data-world-command=redo]').click();
+  await dragWorld(page, [12, 4], [11.5, 3.5]);
+  await dragWorld(page, [8, 12], [7.5, 11.5]);
+  await expect(page.locator('.world-selection')).toContainText('地域を訪れる。');
+  const pending = page.waitForEvent('download');
+  await header.locator('[data-world-command=save]').click();
+  const saved = await WorkPackage.open(new Blob([new Uint8Array(await readFile(await (await pending).path()))]));
+  const state = saved.drawingBase();
+  expect(state.regions[0].position).toEqual({ X: 4, Y: 4, SX: 0, SY: 0 });
+  expect(state.landmarks[0].position).toMatchObject({ X: 12, Y: 4, anchor: 'corner' });
+  expect(state.commentData.comments[0]).toMatchObject({ position: { X: 8, Y: 12, anchor: 'corner' }, updatedTimestamp });
+  const shared = { x: 12, y: 4, landmarkId: landmark };
+  expect(state.drawing.routes![0].points).toEqual([{ x: 4.5, y: 4.5, regionId: region }, shared]);
+  expect(state.drawing.routes![1].points).toEqual([shared, { x: 16, y: 8 }]);
+});
+
+test('スナップ位置の変更でルートの点が重なる場合は変更も履歴も残さない', /** 無効な移動を拒否し表示と選択を復元する。@param page 画面 @returns 完了 */ async ({ page }) => {
+  await openSnapWorld(page, true);
+  await dragWorld(page, [3.5, 3.5], [4, 4]);
+  await expect(page.locator('.world-status')).toContainText('同じルートの点は重ねられません。');
+  await clickWorld(page, 3.5, 3.5);
+  await expect(page.locator('.world-selection')).toContainText('地域');
+  await expect(page.locator('.world-header [data-world-command=undo]')).toHaveAttribute('disabled', '');
+  await expect(page.locator('.world-modified')).toBeHidden();
+});
+
+test('他の地点から1セル以内へのドラッグは拒否し、横1・縦1の移動先は許可する', /** 異種間の距離制限と通過、拒否後の位置・接続を保存して確かめる。@param page 画面 @returns 完了 */ async ({ page }) => {
+  const { region } = await openSnapWorld(page, false);
+  const header = page.locator('.world-header');
+  const status = page.locator('.world-status');
+  await dragWorld(page, [3.5, 3.5], [11, 4]);
+  await expect(status).toContainText('1基準セル以内');
+  await dragWorld(page, [12, 4], [8.5, 12.5]);
+  await expect(status).toContainText('1基準セル以内');
+  await dragWorld(page, [8, 12], [3.5, 4.5]);
+  await expect(status).toContainText('1基準セル以内');
+  await expect(header.locator('[data-world-command=undo]')).toHaveAttribute('disabled', '');
+  await expect(page.locator('.world-modified')).toBeHidden();
+  await dragWorld(page, [8, 12], [14, 0]);
+  await expect(header.locator('[data-world-command=undo]')).not.toHaveAttribute('disabled', '');
+  await dragWorld(page, [14, 0], [13, 5]);
+  await expect(status).not.toContainText('1基準セル以内');
+  const pending = page.waitForEvent('download');
+  await header.locator('[data-world-command=save]').click();
+  const saved = await WorkPackage.open(new Blob([new Uint8Array(await readFile(await (await pending).path()))]));
+  const state = saved.drawingBase();
+  expect(state.regions[0].position).toMatchObject({ X: 4, Y: 4, anchor: 'corner' });
+  expect(state.landmarks[0].position).toEqual({ X: 12, Y: 4, SX: 0, SY: 0 });
+  expect(state.commentData.comments[0].position).toEqual({ X: 13, Y: 5, SX: 0, SY: 0 });
+  expect(state.drawing.routes![0].points).toEqual([{ x: 4, y: 4, regionId: region }, { x: 12.5, y: 4.5 }]);
 });

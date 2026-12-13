@@ -19,14 +19,6 @@ export function hitRegionPoint(regions: readonly WorldRegion[], at: Cell, scale:
   return undefined;
 }
 
-/** 地域ポイントを空いている基準セルへ移動する。@param regions 地域ポイント @param id 移動する地域ID @param at 移動先 @param cols ワールド列数 @param rows ワールド行数 @returns 移動できたか */
-export function moveRegion(regions: WorldRegion[], id: string, at: Cell, cols: number, rows: number): boolean {
-  if (!Number.isInteger(at.x) || !Number.isInteger(at.y) || at.x < 0 || at.y < 0 || at.x >= cols || at.y >= rows || regionAt(regions, at, id)) return false;
-  const region = regions.find(/** 移動対象を探す。@param item 地域 @returns 一致するか */ item => item.id === id);
-  if (!region) return false;
-  region.position = { ...region.position, X: at.x, Y: at.y }; return true;
-}
-
 /** 保存データの地域ポイントを検証する。@param value 読み込んだ地域ポイント @param cols ワールドの列数 @param rows ワールドの行数 @returns 検証済みの地域ポイント */
 export function parseWorldRegions(value: unknown, cols: number, rows: number): WorldRegion[] {
   if (!Array.isArray(value)) throw new Error('地域ポイントの一覧が不正です。');

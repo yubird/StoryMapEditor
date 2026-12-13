@@ -1,4 +1,4 @@
-import { worldPoint } from '../../features/world/position.ts';
+import { matchesWorldPoint, snapWorldPosition, worldPoint } from '../../features/world/position.ts';
 import { drawSavedRoutes } from '../../features/routing/render.ts';
 import { walking, type LineRoute, type TravelMode, type RoutePoint } from '../../features/routing/network.ts';
 import { routeIssue } from '../../features/routing/geometry.ts';
@@ -37,7 +37,7 @@ import { landmarkAt, type WorldLandmark } from '../../features/world/landmarks.t
 import { drawLandmarks, hitLandmark } from '../../features/world/landmark-render.ts';
 import { drawRegionPoints } from '../../features/world/region-render.ts';
 import { hitWorldMarkerName } from '../../features/directions/appearance.ts';
-import { hitRegionPoint, moveRegion, regionAt, type WorldRegion } from '../../features/world/regions.ts';
+import { hitRegionPoint, regionAt, type WorldRegion } from '../../features/world/regions.ts';
 import { regionThumbnail } from '../../features/world/thumbnail.ts';
 import { createDocument } from '../../features/map/document.ts';
 import type { MapDocument } from '../../models/map.ts';
@@ -65,7 +65,7 @@ import { rectangularName } from '../../features/labels/resize.ts';
 import { CANVAS_METRICS, canvasToGrid, handleHit } from '../../features/canvas/metrics.ts';
 import { drawMeasurementOverlay, formatMeasurement } from '../../features/canvas/measurement.ts';
 import { canvasScrollAt, VIEW_MARGIN } from '../../features/canvas/viewport.ts';
-import { connectWorldMarkers, extendWorld, needsWideApproval, worldState, type WorldState } from '../../features/world/editing.ts';
+import { connectWorldMarkers, extendWorld, hasNearbyWorldPoint, needsWideApproval, worldState, type WorldState } from '../../features/world/editing.ts';
 import { WORLD_MAX, type WorldDocument } from '../../features/world/model.ts';
 import { encodeNewWork, WorkPackage } from '../../features/persistence/work-package.ts';
 import { type OpenWorkRegion } from '../../features/persistence/prepared-work.ts';
@@ -77,7 +77,8 @@ import { DEFAULT_FONT_SIZE } from '../../features/labels/defaults.ts';
 import type { EditorCommand } from '../../models/commands.ts';
 
 type WorldTool = 'set-route' | 'route' | 'comment' | 'region' | 'landmark' | 'select' | 'erase' | 'name' | 'name-brush' | 'name-place' | 'measure' | Paint;
-type Gesture = { start: Cell; last: Cell; before: WorldState; label?: NameRange; labelMode?: 'move' | 'resize' | 'label'; erase?: boolean; landmark?: WorldLandmark; region?: WorldRegion; comment?: WorkComment; pan?: { x: number; y: number; left: number; top: number } };
+type PointDrag = { item: WorldRegion | WorldLandmark | WorkComment; origin: Cell; offset: Cell; connection?: { regionId: string } | { landmarkId: string } };
+type Gesture = { start: Cell; last: Cell; before: WorldState; label?: NameRange; labelMode?: 'move' | 'resize' | 'label'; erase?: boolean; point?: PointDrag; pan?: { x: number; y: number; left: number; top: number } };
 
 /** 基準セルのみのワールド編集と画面を管理する。 */
 export class WorldEditor {
@@ -380,11 +381,24 @@ export class WorldEditor {
       this.selectedLandmark = null; this.selectedRegion = null; this.selectedLabel = null; this.selectedCell = null;
       const comment = hitCommentMarker(this.state.commentData.comments.filter(/** ワールド図面のコメントを残す。@param item コメント @returns ワールドのコメントか */ item => item.commentTarget === 'world'), at, this.scale, worldCommentMarker.bind(null, this.state, this.scale), false);
       const region = pointRegion ?? named?.region, landmark = flag ?? named?.landmark;
+      const item = comment ?? region ?? landmark;
       this.selectedComment = comment?.commentId ?? null;
-      if (comment) { if (!this.readOnly) this.gesture.comment = structuredClone(comment); }
-      else if (region) { this.selectedRegion = region.id; if (!this.readOnly) this.gesture.region = structuredClone(region); void this.loadRegionSummary(region.id); }
-      else if (landmark) { this.selectedLandmark = landmark.id; if (!this.readOnly) this.gesture.landmark = structuredClone(landmark); }
-      else {
+      if (item) {
+        let connection: PointDrag['connection'];
+        if (item === region) {
+          this.selectedRegion = region.id;
+          connection = { regionId: region.id };
+          void this.loadRegionSummary(region.id);
+        } else if (item === landmark) {
+          this.selectedLandmark = landmark.id;
+          connection = { landmarkId: landmark.id };
+        }
+        if (!this.readOnly) {
+          const origin = worldPoint(item.position);
+          this.gesture.point = { item, origin, offset: { x: origin.x - at.x, y: origin.y - at.y }, connection };
+          this.clearStatus();
+        }
+      } else {
         const label = this.labelAt(at);
         if (label) { this.selectedLabel = label.id; if (!this.readOnly) { this.gesture.label = structuredClone(label); this.gesture.labelMode = event.metaKey || event.ctrlKey ? 'label' : 'move'; if (this.gesture.labelMode === 'label') this.gesture.start = at; } }
         else this.selectedCell = inside ? start : null;
@@ -430,27 +444,27 @@ export class WorldEditor {
     }
     this.canvas.style.cursor = event.altKey ? 'grab' : '';
     if (this.tool === 'name-place') { this.placementPointer = event; this.placementShift = event.shiftKey; this.requestRender(); return; }
-    if (g && this.inside(at)) {
+    if (g?.point) {
+      this.previewPoint(g.point, at);
+    } else if (g && this.inside(at)) {
       const end = this.integer(at);
-      if (g.comment) {
-        const x = g.comment.position.X + end.x - g.start.x, y = g.comment.position.Y + end.y - g.start.y;
-        const item = this.state.commentData.comments.find(/** 移動するコメントを探す。@param comment コメント @returns 一致するか */ comment => comment.commentId === g.comment!.commentId);
-        if (item && this.inside({ x, y })) item.position = { ...item.position, X: x, Y: y };
-      } else if (g.region) {
-        moveRegion(this.state.regions, g.region.id, { x: g.region.position.X + end.x - g.start.x, y: g.region.position.Y + end.y - g.start.y }, doc.cols, doc.rows);
-      } else if (g.landmark) {
-        const x = g.landmark.position.X + end.x - g.start.x, y = g.landmark.position.Y + end.y - g.start.y;
-        if (this.inside({ x, y }) && !landmarkAt(this.state.landmarks, { x, y }, g.landmark.id)) {
-          const item = this.state.landmarks.find(/** 移動する目印を探す。@param marker 目印 @returns 一致するか */ marker => marker.id === g.landmark!.id)!; item.position = { ...item.position, X: x, Y: y };
-        }
-      } else if (g.label) {
+      if (g.label) {
         try { const moved = transformNameRange(g.label, g.labelMode ?? 'move', g.labelMode === 'label' ? at : end, g.start, doc, 'world'); const index = doc.labels.findIndex(/** 移動対象を探す。@param item 名称範囲 @returns 一致するか */ item => item.id === moved.id); doc.labels[index] = moved; } catch { /* 範囲外の候補は適用しない。 */ }
       } else if (this.tool === 'measure' && this.measure) { this.measure.end = { x: end.x + .5, y: end.y + .5 }; const label = this.measurementLabel(); inspectorDetail(this.root.querySelector('.world-selection-distance')!, label); this.notify(`距離：${label}`); }
       else if (Object.hasOwn(PAINTS, this.tool) || this.tool === 'erase' || this.tool === 'name-brush') this.paint(g.last, end, this.brushSize());
-      if (g.region || g.landmark) this.followRouteMarkers();
       g.last = end;
     }
     this.requestRender();
+  }
+
+  /** つかんだ位置を保って地点と接続ルートの仮位置を更新する。@param drag 移動対象 @param at ポインタ座標 @returns 有効な範囲内か */
+  private previewPoint(drag: PointDrag, at: Cell): boolean {
+    const position = snapWorldPosition({ x: at.x + drag.offset.x, y: at.y + drag.offset.y }, this.state.info.cols, this.state.info.rows);
+    if (!position) return false;
+    if (matchesWorldPoint(position, worldPoint(drag.item.position))) return true;
+    drag.item.position = position;
+    if (drag.connection) this.followRouteMarkers();
+    return true;
   }
 
   /** 一連の編集を確定する。@param event ポインタ @returns 完了 */
@@ -462,7 +476,18 @@ export class WorldEditor {
     if (this.tool === 'name') updateNameRangeCells(this.nameCells, rectangle(g.start, g.last), !!g.erase);
     if (this.tool === 'name') { this.update(); return; }
     if (this.tool === 'name-brush') { this.update(); return; }
-    if (g.region || g.landmark) this.connectMovedMarker(g);
+    if (g.point) {
+      const { item, origin, connection } = g.point;
+      if (!this.previewPoint(g.point, this.at(event))) { this.state = g.before; this.update(); return; }
+      if (matchesWorldPoint(item.position, origin)) { this.update(); return; }
+      if (hasNearbyWorldPoint(this.state, item)) {
+        this.state = g.before;
+        this.update();
+        this.notify('移動先から1基準セル以内に地域・目印・コメントがあります。');
+        return;
+      }
+      if (connection) this.connectMovedMarker(origin, worldPoint(item.position), connection);
+    }
     this.commit(g.before);
   }
   /** 編集前の状態へ戻してドラッグを取り消す。@param keepRouteDraft 保存時にルートの下書きを維持するか @returns なし */
@@ -866,21 +891,19 @@ export class WorldEditor {
   /**
    * 未接続の共有点が移動元に残っている場合も同じ操作で追従させる。
    * 離れていた記号を未接続の頂点へ戻した場合は移動先で結ぶ。途中で通過した頂点には接続しない。
-   * @param gesture 記号を動かした操作
+   * @param origin 移動前の実座標
+   * @param destination 移動後の実座標
+   * @param connection 地域または目印の接続先ID
    * @returns なし
    */
-  private connectMovedMarker(gesture: Gesture): void {
-    const original = gesture.region ?? gesture.landmark, routes = this.state.drawing.routes;
-    if (!original || !routes?.length) return;
-    const markers = gesture.region ? this.state.regions : this.state.landmarks;
-    const moved = markers.find(/** 移動先を探す。@param item 記号 @returns 移動対象か */ item => item.id === original.id);
-    if (!moved || (moved.position.X === original.position.X && moved.position.Y === original.position.Y)) return;
-    const anchor = gesture.region ? { regionId: original.id } : { landmarkId: original.id };
-    connectWorldMarkers(this.state, routes, [{ ...worldPoint(original.position), ...anchor }]);
+  private connectMovedMarker(origin: Cell, destination: Cell, connection: NonNullable<PointDrag['connection']>): void {
+    const routes = this.state.drawing.routes;
+    if (!routes?.length) return;
+    connectWorldMarkers(this.state, routes, [{ ...origin, ...connection }]);
     for (const line of routes) for (const p of line.points) {
-      if ((gesture.region ? p.regionId : p.landmarkId) === original.id) return;
+      if ('regionId' in connection ? p.regionId === connection.regionId : p.landmarkId === connection.landmarkId) return;
     }
-    connectWorldMarkers(this.state, routes, [{ ...worldPoint(moved.position), ...anchor }]);
+    connectWorldMarkers(this.state, routes, [{ ...destination, ...connection }]);
   }
 
   /** マーカーを移動したときは頂点を追従させ、削除時は接続だけを外す。@param なし @returns なし */

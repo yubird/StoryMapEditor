@@ -1,4 +1,4 @@
-import { matchesWorldPoint } from './position.ts';
+import { matchesWorldPoint, worldPoint, type WorldPosition } from './position.ts';
 import { shiftRoutes } from '../routing/geometry.ts';
 import { walking, type LineRoute, type RoutePoint, type TravelMode } from '../routing/network.ts';
 import type { Preset } from '../lights/model.ts';
@@ -13,6 +13,24 @@ import type { PaletteColor } from '../palette/palette.ts';
 import { WORLD_MAX, WORLD_STANDARD_MAX, type WorldDocument } from './model.ts';
 
 export interface WorldState { travelModes: TravelMode[]; lightPresets?: Preset[]; info: WorldDocument; drawing: MapDrawing; landmarks: WorldLandmark[]; regions: WorldRegion[]; palette: PaletteColor[]; scenarioLayers: ScenarioLayer[]; commentData: CommentData; viewport?: MapViewport }
+
+/**
+ * ドラッグ確定時に、移動した地点と他のワールド上の地点の間隔を調べる。
+ * @param world 移動先をプレビュー中のワールド
+ * @param moved 移動中の地域・目印・コメントの実体
+ * @returns 他の地点が1基準セル以内にあるか
+ */
+export function hasNearbyWorldPoint(world: WorldState, moved: { position: WorldPosition }): boolean {
+  const at = worldPoint(moved.position);
+  /** 自分自身を除いて実座標を比較する。@param other 比較する地点 @returns 近すぎるか */
+  function nearby(other: { position: WorldPosition }): boolean {
+    if (other === moved) return false;
+    const p = worldPoint(other.position);
+    return Math.hypot(p.x - at.x, p.y - at.y) <= 1;
+  }
+  return world.regions.some(nearby) || world.landmarks.some(nearby) ||
+    world.commentData.comments.some(/** ワールドコメントだけを調べる。@param item コメント @returns 近すぎるか */ item => item.commentTarget === 'world' && nearby(item));
+}
 
 /** 設定から空のワールド編集モデルを作る。@param info 作成設定 @returns 編集モデル */
 export function worldState(info: WorldDocument): WorldState {
