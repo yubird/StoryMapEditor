@@ -4,7 +4,7 @@
 
 | 計画・状態 | 計画詳細 | 対応する現行仕様 |
 | --- | --- | --- |
-| [Major 1](v1/README.md)・1.1.0 候補（本体実装中、変換アプリ計画中、公開未定） | [ワールドの1km縮尺と、縮尺の細分化・形式移行・修復に使えるStoryMapConverter](v1/minor-1.md) | [ワールド](../specs/L5/editor.world.md)・[保存と読み込み](../specs/L1/io.package-file.md)・[ルート](../specs/L5/editor.route-search.md) |
+| [Major 1](v1/README.md)・1.1.0 候補（本体実装中、変換アプリ実装中、公開未定） | [ワールドの1km縮尺と、縮尺の細分化・形式移行・修復に使えるStoryMapConverter](v1/minor-1.md) | [ワールド](../specs/L5/editor.world.md)・[保存と読み込み](../specs/L1/io.package-file.md)・[ルート](../specs/L5/editor.route-search.md) |
 
 ## 完了した計画への案内
 

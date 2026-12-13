@@ -1,6 +1,8 @@
 import { packager } from '@electron/packager';
 import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { buildNotices } from './build-help.mjs';
 
 let runtimeNotices;
 
@@ -54,4 +56,29 @@ export async function packageApp(out, osxSign) {
   return directory;
 }
 
-if (import.meta.main) console.log(`アプリ出力: ${await packageApp('release')}`);
+/** 変換アプリの起動先と共通ライセンスを配置する。@param options コピー先 @returns 完了 */
+async function configureConverter({ buildPath }) {
+  const path = join(buildPath, 'package.json');
+  const manifest = JSON.parse(await readFile(path, 'utf8'));
+  manifest.name = 'story-map-converter';
+  manifest.productName = 'StoryMapConverter';
+  manifest.main = 'dist-format-conv/desktop/main.js';
+  manifest.description = 'StoryMapEditorの作品の検証と変換';
+  await writeFile(path, JSON.stringify(manifest));
+  await buildNotices(pathToFileURL(join(buildPath, 'dist/help/third-party') + '/'));
+}
+
+/** 作品の関連付けを持たない変換アプリを作る。@param out 出力先 @param osxSign 配布用署名設定 @returns アプリを収めたフォルダ */
+export async function packageConverter(out, osxSign) {
+  const [directory] = await packager({
+    ...options, out, osxSign, name: 'StoryMapConverter', appBundleId: 'jp.yubird.storymapconverter',
+    ignore: /^\/(?!dist-format-conv(?:\/|$)|package\.json$|THIRD_PARTY_NOTICES\.md$).+/,
+    extendInfo: {}, afterCopy: [includeRuntimeNotices, configureConverter],
+  });
+  return directory;
+}
+
+if (import.meta.main) {
+  const build = process.argv[2] === 'converter' ? packageConverter : packageApp;
+  console.log(`アプリ出力: ${await build('release')}`);
+}

@@ -114,10 +114,11 @@ npm ci
 npm start
 ```
 
-`npm run package` でApple Silicon向けアプリを出力する。
+`npm run package` でApple Silicon向けの開発用アプリを2本出力する。開発中のStoryMapConverterだけを起動する場合は `npm run converter:start`、単体で出力する場合は `npm run converter:package` を使う。
 
 ```text
 release/StoryMapEditor-darwin-arm64/StoryMapEditor.app
+release/StoryMapConverter-darwin-arm64/StoryMapConverter.app
 ```
 
 編集環境や同梱方法は[アプリの画面とメニュー](docs/specs/L4/ui.application-menu.md)を参照する。

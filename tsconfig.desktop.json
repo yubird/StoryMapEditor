@@ -3,5 +3,6 @@
     "target": "ES2022", "module": "NodeNext", "moduleResolution": "NodeNext",
     "strict": true, "skipLibCheck": true, "outDir": "dist-desktop", "rootDir": "src/desktop"
   },
-  "include": ["src/desktop"]
+  "include": ["src/desktop"],
+  "exclude": ["src/desktop/converter"]
 }

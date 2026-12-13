@@ -5,7 +5,11 @@ export async function buildHelp() {
   const destination = new URL('../dist/help/', import.meta.url);
   await mkdir(destination, { recursive: true });
   await cp(new URL('../src/assets/help/', import.meta.url), destination, { recursive: true });
-  const notices = new URL('third-party/', destination);
+  await buildNotices(new URL('third-party/', destination));
+}
+
+/** 共通の依存ライブラリのライセンスを配置する。@param notices 出力先URL @returns コピー完了 */
+export async function buildNotices(notices) {
   await mkdir(notices, { recursive: true });
   await cp(new URL('../node_modules/tailwindcss/LICENSE', import.meta.url), new URL('tailwindcss.txt', notices));
   await cp(new URL('../src/assets/tabler/LICENSE', import.meta.url), new URL('tabler.txt', notices));
@@ -21,4 +25,4 @@ export async function buildHelp() {
   await cp(new URL('../node_modules/@hpcc-js/wasm-zstd/LICENSE', import.meta.url), new URL('wasm-zstd.txt', notices));
 }
 
-await buildHelp();
+if (import.meta.main) await buildHelp();

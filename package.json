@@ -10,7 +10,10 @@
   },
   "scripts": {
     "dev": "vite --host 127.0.0.1",
-    "check": "tsc --noEmit && tsc -p tsconfig.desktop.json --noEmit",
+    "check": "tsc --noEmit && tsc -p tsconfig.desktop.json --noEmit && tsc -p tsconfig.converter.json --noEmit",
+    "converter:build": "tsc --noEmit && vite build src/app/converter --base=./ --outDir ../../../dist-format-conv/ui --emptyOutDir && tsc -p tsconfig.converter.json",
+    "converter:start": "npm run converter:build && node src/desktop/start.mjs converter",
+    "converter:package": "npm run converter:build && node scripts/package.mjs converter",
     "test": "node scripts/run-node-tests.mjs UT",
     "test:system": "node scripts/run-node-tests.mjs ST",
     "test:ui": "playwright test",
@@ -19,7 +22,7 @@
     "build:help": "node scripts/build-help.mjs && tailwindcss -i src/assets/help/style.css -o dist/help/style.css --minify",
     "build": "npm run check && vite build && npm run build:help && node scripts/build-about.mjs && tsc -p tsconfig.desktop.json",
     "start": "npm run build && node src/desktop/start.mjs",
-    "package": "npm run build && node scripts/package.mjs",
+    "package": "npm run build && node scripts/package.mjs && npm run converter:package",
     "dmg": "npm run build && node scripts/dmg.mjs"
   },
   "devDependencies": {
