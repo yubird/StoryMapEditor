@@ -1,10 +1,11 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, type IpcMainInvokeEvent } from 'electron';
 import { basename, join } from 'node:path';
 import { isHelpWindow, openHelpPage } from '../help.js';
-import { snapshot, saveNew, type Source } from './files.js';
+import { snapshot, saveNew, recoverOutputs, type Source } from './files.js';
 
 app.setName('StoryMapConverter');
 app.setPath('userData', join(app.getPath('appData'), app.name));
+const journal = join(app.getPath('userData'), 'pending-outputs');
 const filters = [{ name: 'StoryMapEditor', extensions: ['smepkg'] }];
 let win: BrowserWindow;
 let source: Source | undefined, destination: string | undefined;
@@ -48,7 +49,7 @@ function save(event: IpcMainInvokeEvent, bytes: Uint8Array) {
     const path = destination;
     destination = undefined;
     if (!source || !path || !(bytes instanceof Uint8Array)) throw new Error('保存先が未指定です。');
-    await saveNew(source, path, bytes);
+    await saveNew(source, path, bytes, journal);
     return path;
   });
 }
@@ -63,6 +64,7 @@ function closeLicenses(): void {
 
 /** 専用ウィンドウと最小限のメニューを起動する。@param なし @returns 画面の読み込み完了 */
 async function start(): Promise<void> {
+  await recoverOutputs(journal);
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     { label: app.name, submenu: [
       { role: 'about', label: app.name + 'について' },

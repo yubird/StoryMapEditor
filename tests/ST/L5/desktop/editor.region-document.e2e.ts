@@ -1,3 +1,4 @@
+import { buildCandidate } from '../../../../src/features/format-converter/package-file.ts';
 import { officialSamplePath } from '../../../../scripts/official-sample.ts';
 import { pngPath } from '../../../helpers/evidence.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
@@ -530,8 +531,8 @@ async function nativePackageOpen(): Promise<void> {
 
 test('製品版でパッケージの保存・取消・アンロード後の再表示・別名保存を行う', nativePackageOpen);
 
-/** 固定テスト用セーブを製品版Workerで検証し、全施設の間取りと復帰を確認する。@param path 検証する作品 @param format 別名保存後も維持する形式 @returns 検証完了 */
-async function nativeReferencePackage(path: string, format: { formatVersion: number; subsetVersion: number } = TILED_WORK_FORMAT): Promise<void> {
+/** 固定テスト用セーブを製品版Workerで検証し、全施設の間取りと復帰を確認する。@param path 検証する作品 @returns 検証完了 */
+async function nativeReferencePackage(path: string): Promise<void> {
   test.setTimeout(120000);
   const before = await readFile(path);
   const work = await WorkPackage.open(new Blob([before])), regionId = work.regions[0].id, store = await work.regionStore(regionId), doc = packageMapDocument(store);
@@ -549,6 +550,10 @@ async function nativeReferencePackage(path: string, format: { formatVersion: num
   const application = await _electron.launch({ executablePath: 'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor', env });
   try {
     const page = await application.firstWindow();
+    if (path !== PUBLIC_SAMPLE_FIXTURE) {
+      await page.locator('#file').setInputFiles(officialSamplePath({ formatVersion: 12, subsetVersion: 0 }));
+      await expect(page.locator('#status')).toContainText('StoryMapConverterでv13.0に変換');
+    }
     const started = performance.now();
     await page.locator('#file').setInputFiles(path);
     await expect(page.getByLabel('ワールド表示キャンバス')).toBeVisible();
@@ -635,7 +640,7 @@ async function nativeReferencePackage(path: string, format: { formatVersion: num
     await focusPage(application,page); await application.evaluate(approveSave,savedPath); await savedNativeDocument(application,savedPath,'save-as');
     const savedWork=await WorkPackage.open(new Blob([await readFile(savedPath)])), saved=await savedWork.regionStore(regionId);
     const savedFiles=await savedWork.copyFiles(), manifest=JSON.parse(new TextDecoder().decode(savedFiles.get('manifest.json')));
-    expect(manifest.fileInfo.format).toEqual(format);
+    expect(manifest.fileInfo.format).toEqual(TILED_WORK_FORMAT);
     expect(packageMapDocument(saved).tunnels).toEqual(doc.tunnels);
     expect(savedWork.commentData).toEqual(work.commentData);
     expect(savedWork.regions).toEqual(work.regions);
@@ -715,9 +720,14 @@ async function nativeReferencePackage(path: string, format: { formatVersion: num
 
 test('製品版Workerで公式サンプルの全地域を検証し全間取りへの入退場と別名保存を行う', /** 固定セーブで入退場を検証する。@param なし @returns 完了 */ () => nativeReferencePackage(PUBLIC_SAMPLE_FIXTURE));
 
-test('移行確認中はv12.0の公式サンプルを製品版Workerで検証し同じ形式で別名保存する', /** 旧版での入退場と保存を検証する。@param なし @returns 完了 */ async () => {
-  const format = { formatVersion: 12, subsetVersion: 0 };
-  await nativeReferencePackage(officialSamplePath(format), format);
+test('v12.0の公式サンプルをv13.0に変換して製品版Workerで検証し別名保存する', /** 旧形式の案内と移行後の入退場・保存を検証する。@param fixtures 実行環境 @param info 出力先 @returns 完了 */ async ({}, info) => {
+  const path = officialSamplePath({ formatVersion: 12, subsetVersion: 0 });
+  const original = await readFile(path);
+  const output = info.outputPath('converted.smepkg');
+  const migrated = await buildCandidate(new Blob([original]), { migrate: true, scale: 2, approve: false, check: true });
+  await writeFile(output, new Uint8Array(await migrated.arrayBuffer()));
+  await nativeReferencePackage(output);
+  expect(await readFile(path)).toEqual(original);
 });
 
 test('13.0で地域のルートを退避しワールドから保存して開き直す', /** 未表示の地域からの移動手段参照、履歴、再入場を検証する。@param なし @returns 完了 */ async () => {

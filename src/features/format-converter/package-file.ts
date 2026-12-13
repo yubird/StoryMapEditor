@@ -10,12 +10,43 @@ import { placementRepairs, regionRepairs, type Repair } from './repair.ts';
 const decoder = new TextDecoder('utf-8', { fatal: true });
 const encoder = new TextEncoder();
 
+/** 変換対象の形式番号を検証する。@param value 目録の形式指定 @returns 対応する形式番号 */
+function converterVersion(value: unknown): 12 | 13 {
+  const { formatVersion: version, subsetVersion } = readPackageFormat(value);
+  if ((version !== 12 && version !== 13) || subsetVersion !== 0) throw new Error('保存形式 v' + version + '.' + subsetVersion + ' には対応していません。');
+  return version;
+}
+
+/** v12.0のセル中央を検証用のJSONだけに明示する。@param world ワールド @param comments コメント @returns なし */
+function prepareV12(world: Record<string, unknown>, comments: Record<string, unknown>): void {
+  if ((world.worldInfo as WorldDocument).cellKilometers === 1) throw new Error('ワールドの設定が不正です。');
+  const drawing = world.drawingData as Record<string, unknown>;
+  for (const list of [drawing.regionPoints, drawing.landmarks, comments.comments]) {
+    if (!Array.isArray(list)) continue; // 必須配列の欠落は共通検証で拒否する。
+    for (const item of list) {
+      if (list === comments.comments && item?.commentTarget !== 'world') continue;
+      const position = item?.position;
+      if (!position || typeof position !== 'object' || Array.isArray(position) || 'anchor' in position) throw new Error('v12.0の地点の座標が不正です。');
+      position.anchor = 'center';
+    }
+  }
+}
+
+/** 変換アプリだけで旧形式の検証方法を選ぶ。@param value 目録の形式指定 @returns 必要な場合のみ検証用の位置変換 */
+function checkInputFormat(value: unknown) {
+  return converterVersion(value) === 12 ? prepareV12 : undefined;
+}
+
+/** 原本と修復用のZIPは変更せず、両形式を共通の構造検証に通す。@param input 変換元 @returns 検証済みの作品 */
+export function openForConversion(input: Blob): Promise<WorkPackage> {
+  return WorkPackage.read(input, checkInputFormat);
+}
+
 /** 選択時は目録とワールド設定を調べ、地域と間取りは実行時に検査する。@param input 入力作品 @returns 比較用の情報 */
 export async function inspect(input: Blob): Promise<Summary> {
   const zip = await PackageZip.open(input);
   const manifest = JSON.parse(decoder.decode(await zip.read('manifest.json')));
-  const { formatVersion: version, subsetVersion } = readPackageFormat(manifest?.fileInfo?.format);
-  if ((version !== 12 && version !== 13) || subsetVersion !== 0) throw new Error('保存形式 v' + version + '.' + subsetVersion + ' には対応していません。');
+  const version = converterVersion(manifest?.fileInfo?.format);
   const info: WorldDocument = JSON.parse(decoder.decode(await zip.read('world.json')))?.worldInfo;
   if (typeof info?.name !== 'string' || typeof info.wideWorldApproved !== 'boolean' ||
       (version === 12 && info.cellKilometers === 1) ||

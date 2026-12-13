@@ -74,8 +74,8 @@ export function moveComment(comment: WorkComment, position: CommentPosition): Wo
   return { ...comment, position: { ...position } };
 }
 
-/** Scenarioとコメントの構造および作品目録への参照を検証する。@param layersValue 保存された層 @param dataValue 保存されたコメント @param regions 地域と間取りの目録 @param cols ワールド列数 @param rows ワールド行数 @param legacy v12.0の入力か @returns 検証済みデータ */
-export function parseCommentData(layersValue: unknown, dataValue: unknown, regions: ReadonlyMap<string, readonly string[]>, cols: number, rows: number, legacy = false): { layers: ScenarioLayer[]; data: CommentData } {
+/** Scenarioとコメントの構造および作品目録への参照を検証する。@param layersValue 保存された層 @param dataValue 保存されたコメント @param regions 地域と間取りの目録 @param cols ワールド列数 @param rows ワールド行数 @returns 検証済みデータ */
+export function parseCommentData(layersValue: unknown, dataValue: unknown, regions: ReadonlyMap<string, readonly string[]>, cols: number, rows: number): { layers: ScenarioLayer[]; data: CommentData } {
   /** JSONオブジェクトを確認する。@param value 入力値 @returns オブジェクト */
   function record(value: unknown): Record<string, unknown> { if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('コメントまたはScenarioが不正です。'); return value as Record<string, unknown>; }
   const fail = 'コメントまたはScenarioが不正です。';
@@ -100,7 +100,7 @@ export function parseCommentData(layersValue: unknown, dataValue: unknown, regio
     if (comment.memo.includes('\r') || !['world', 'region', 'floorplan'].includes(String(comment.commentTarget))) throw new Error(fail);
     if (comment.commentTarget === 'world') {
       if (comment.regionId !== undefined || comment.floorplanId !== undefined || comment.floorId !== undefined) throw new Error(fail);
-      fields.position = readWorldPosition(position, cols, rows, legacy, 'ワールドコメント');
+      fields.position = readWorldPosition(position, cols, rows, 'ワールドコメント');
     } else {
       if (position.anchor !== undefined || typeof comment.regionId !== 'string' || !regions.has(comment.regionId)) throw new Error(fail);
       if (comment.commentTarget === 'floorplan') {

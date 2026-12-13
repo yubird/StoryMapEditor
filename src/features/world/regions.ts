@@ -27,15 +27,15 @@ export function moveRegion(regions: WorldRegion[], id: string, at: Cell, cols: n
   region.position = { ...region.position, X: at.x, Y: at.y }; return true;
 }
 
-/** 保存データの地域ポイントを検証する。@param value 読み込んだ地域ポイント @param cols ワールドの列数 @param rows ワールドの行数 @param legacy v12.0の入力か @returns 検証済みの地域ポイント */
-export function parseWorldRegions(value: unknown, cols: number, rows: number, legacy = false): WorldRegion[] {
+/** 保存データの地域ポイントを検証する。@param value 読み込んだ地域ポイント @param cols ワールドの列数 @param rows ワールドの行数 @returns 検証済みの地域ポイント */
+export function parseWorldRegions(value: unknown, cols: number, rows: number): WorldRegion[] {
   if (!Array.isArray(value)) throw new Error('地域ポイントの一覧が不正です。');
   const ids = new Set<string>(), cells = new Set<string>(), result: WorldRegion[] = [];
   for (const raw of value) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('地域ポイントが不正です。');
     const entry = raw as Record<string, unknown>;
     if (typeof entry.regionId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(entry.regionId) || ids.has(entry.regionId.toLowerCase())) throw new Error('地域IDが不正または重複しています。');
-    const p = readWorldPosition(entry.position, cols, rows, legacy, '地域ポイント');
+    const p = readWorldPosition(entry.position, cols, rows, '地域ポイント');
     const cell = `${p.X},${p.Y}`;
     if (cells.has(cell)) throw new Error('同じセルに複数の地域があります。');
     ids.add(entry.regionId.toLowerCase()); cells.add(cell);

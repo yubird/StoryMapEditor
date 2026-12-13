@@ -57,12 +57,12 @@ function retainGrid(grids: Map<string, DrawingGrid>, path: string, grid?: Drawin
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const decoder = new TextDecoder('utf-8', { fatal: true });
-/** マニフェストが対応する作品形式を指定しているか検証する。@param value 保存形式番号 @returns 移行確認中のv12.0ならtrue */
-function isLegacyWork(value: unknown): boolean {
+/** マニフェストが対応する作品形式を指定しているか検証する。@param value 保存形式番号 @returns なし */
+function requireWorkFormat(value: unknown): void {
   const format = readPackageFormat(value), label = `v${format.formatVersion}.${format.subsetVersion}`;
-  if (format.formatVersion === TILED_WORK_FORMAT.formatVersion && format.subsetVersion === TILED_WORK_FORMAT.subsetVersion) return false;
-  if (format.formatVersion === 12 && format.subsetVersion === 0) return true;
-  const guidance = format.formatVersion >= TILED_WORK_FORMAT.formatVersion ? '対応する新しいStoryMapEditorへ更新してください。' : '対応形式はv12.0とv13.0です。';
+  if (format.formatVersion === TILED_WORK_FORMAT.formatVersion && format.subsetVersion === TILED_WORK_FORMAT.subsetVersion) return;
+  const guidance = format.formatVersion >= TILED_WORK_FORMAT.formatVersion ? '対応する新しいStoryMapEditorへ更新してください。'
+    : label === 'v12.0' ? 'StoryMapConverterでv13.0に変換してください。' : '対応形式はv13.0です。';
   throw new Error(`対応していない作品の保存形式 ${label} です。${guidance}`);
 }
 
@@ -74,41 +74,36 @@ function worldViewport(value: unknown): import('../../models/map.ts').MapViewpor
   return { zoom, left, top };
 }
 
-/* ワールドの新規作品にはv13.0を使い、移行確認中の既存作品は保存元の形式を維持する。 */
-/** 編集中の地点を保存形式に合わせる。@param position 編集位置 @param legacy v12.0へ保存するか @returns 保存位置 */
-function savedWorldPosition(position: WorldPosition, legacy: boolean): WorldPosition {
-  if (legacy) {
-    if (position.anchor !== undefined) throw new Error('v12.0にはワールドの位置指定を保存できません。');
-    return position;
-  }
+/** 編集中の地点を保存形式に合わせる。@param position 編集位置 @returns 保存位置 */
+function savedWorldPosition(position: WorldPosition): WorldPosition {
   return { ...position, anchor: position.anchor ?? 'center' };
 }
 
-/** コメントのうちワールド上の地点だけを保存形式に合わせる。@param data コメントと構成 @param legacy v12.0へ保存するか @returns 保存用のコメント一覧 */
-function savedComments(data: CommentData, legacy: boolean): CommentData {
+/** コメントのうちワールド上の地点だけを保存形式に合わせる。@param data コメントと構成 @returns 保存用のコメント一覧 */
+function savedComments(data: CommentData): CommentData {
   return { ...data, comments: data.comments.map(
     /** ワールド上の位置を明示する。@param item コメント @returns 保存用のコメント */
-    item => item.commentTarget === 'world' ? { ...item, position: savedWorldPosition(item.position, legacy) } : item
+    item => item.commentTarget === 'world' ? { ...item, position: savedWorldPosition(item.position) } : item
   ) };
 }
 
-/** 地域ポイントと目印を同一形式で出力する。@param state ワールド @param legacy v12.0へ保存するか @returns 保存用の記号一覧 */
-function savedMarkers(state: WorldState, legacy: boolean) {
+/** 地域ポイントと目印を同一形式で出力する。@param state ワールド @returns 保存用の記号一覧 */
+function savedMarkers(state: WorldState) {
   const regionPoints = state.regions.map(
     /** 地域の表示設定を保存する。@param region 地域 @returns 地域ポイント */
-    region => savedRegionPoint(region, legacy)
+    region => savedRegionPoint(region)
   );
   const landmarks = state.landmarks.map(
     /** 目印の位置を明示する。@param item 目印 @returns 保存用の目印 */
-    item => ({ ...item, position: savedWorldPosition(item.position, legacy) })
+    item => ({ ...item, position: savedWorldPosition(item.position) })
   );
   return { regionPoints, landmarks };
 }
 
-/** 地域ポイントの表示設定を作品形式に変換する。@param region 編集中の地域 @param legacy v12.0へ保存するか @returns 保存データ */
-function savedRegionPoint(region: WorldRegion, legacy: boolean): Record<string, unknown> {
+/** 地域ポイントの表示設定を作品形式に変換する。@param region 編集中の地域 @returns 保存データ */
+function savedRegionPoint(region: WorldRegion): Record<string, unknown> {
   const { id, position, fontSize, labelSide, writing } = region;
-  return { regionId: id, position: savedWorldPosition(position, legacy), labelGap: region.labelGap ?? 0, showLabel: region.showLabel ?? true, ...(fontSize === undefined ? {} : { fontSize }), ...(labelSide === undefined ? {} : { labelSide }), ...(writing === undefined ? {} : { writing }) };
+  return { regionId: id, position: savedWorldPosition(position), labelGap: region.labelGap ?? 0, showLabel: region.showLabel ?? true, ...(fontSize === undefined ? {} : { fontSize }), ...(labelSide === undefined ? {} : { labelSide }), ...(writing === undefined ? {} : { writing }) };
 }
 
 /** 地域のない新規作品を保存用ZIPへ変換する。@param state ワールド編集状態 @param savedTimestamp 保存日時 @returns 作品パッケージ */
@@ -117,7 +112,7 @@ export async function encodeNewWork(state: WorldState, savedTimestamp: string): 
   const info = state.info, error = worldCreationError(info.name, info.cols, info.rows, info.cellKilometers, info.wideWorldApproved);
   if (error) throw new Error(error);
   const palette = validateWorldPalette(state.palette);
-  const markers = savedMarkers(state, false);
+  const markers = savedMarkers(state);
   parseLandmarks(markers.landmarks, info.cols, info.rows, new Set(palette.map(/** 色IDを取り出す。@param entry 色 @returns ID */ entry => entry.id)));
   const commentData = { ...state.commentData };
   pruneUnusedScenarioItems(commentData);
@@ -131,7 +126,7 @@ export async function encodeNewWork(state: WorldState, savedTimestamp: string): 
     'travel-presets.json': saveTravelPresets(state.travelModes),
     'light-presets.json': saveLightPresets(state.lightPresets),
     'fixture-presets.json': { doors: [], windows: [] },
-    'comments.json': savedComments(commentData, false)
+    'comments.json': savedComments(commentData)
   };
   for (const [path, value] of Object.entries(documents)) files.set(path, encoder.encode(JSON.stringify(value)));
   const grids = new Map<string, DrawingGrid>(); retainGrid(grids, 'world', state.drawing.editGrid);
@@ -204,8 +199,13 @@ export class WorkPackage {
 
   /** 作品の構造と目録・地域ポイントの対応を検証する。@param file パッケージ @returns 未展開の地域を保持する作品 */
   static async open(file: Blob): Promise<WorkPackage> {
+    return WorkPackage.read(file, requireWorkFormat);
+  }
+
+  /** 形式を検査した後、共通の構造検証を行う。@param file パッケージ @param checkFormat 形式を検証し必要なら検証用JSONの変換処理を返す関数 @returns 検証済みの作品 */
+  static async read(file: Blob, checkFormat: (value: unknown) => void | ((world: Record<string, unknown>, comments: Record<string, unknown>) => void)): Promise<WorkPackage> {
     const zip = await PackageZip.open(file), manifest = object(await readJson(zip, 'manifest.json')), fileInfo = object(manifest.fileInfo);
-    const legacy = isLegacyWork(fileInfo.format);
+    const prepare = checkFormat(fileInfo.format);
     const timestamp = fileInfo.savedTimestamp;
     if (typeof timestamp !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(timestamp) || !Number.isFinite(Date.parse(timestamp)) || new Date(timestamp).toISOString() !== timestamp.replace(/Z$/, timestamp.includes('.') ? 'Z' : '.000Z')) throw new Error('作品の保存日時が不正です。');
     if (!Array.isArray(manifest.regions)) throw new Error('地域目録が不正です。');
@@ -232,9 +232,11 @@ export class WorkPackage {
     if (expected.size) throw new Error('作品パッケージのファイル一覧が不正です。');
     const tiles = new WorkTileArchive(tileNames, floorplans, zip.read.bind(zip));
     const world = object(await readJson(zip, 'world.json')), info = object(world.worldInfo), drawing = object(world.drawingData);
+    const comments = object(await readJson(zip, 'comments.json'));
+    prepare?.(world, comments);
     worldViewport(world.viewport);
-    if (typeof info.name !== 'string' || typeof info.cols !== 'number' || typeof info.rows !== 'number' || typeof info.cellKilometers !== 'number' || (legacy && info.cellKilometers === 1) || typeof info.wideWorldApproved !== 'boolean' || worldCreationError(info.name, info.cols, info.rows, info.cellKilometers, info.wideWorldApproved) || !['top', 'right', 'bottom', 'left'].includes(String(info.north))) throw new Error('ワールドの設定が不正です。');
-    const regions = parseWorldRegions(drawing.regionPoints, info.cols, info.rows, legacy);
+    if (typeof info.name !== 'string' || typeof info.cols !== 'number' || typeof info.rows !== 'number' || typeof info.cellKilometers !== 'number' || typeof info.wideWorldApproved !== 'boolean' || worldCreationError(info.name, info.cols, info.rows, info.cellKilometers, info.wideWorldApproved) || !['top', 'right', 'bottom', 'left'].includes(String(info.north))) throw new Error('ワールドの設定が不正です。');
+    const regions = parseWorldRegions(drawing.regionPoints, info.cols, info.rows);
     if (regions.length !== floorplans.size || regions.some(/** 目録にない地域を調べる。@param region 地域ポイント @returns 目録外ならtrue */ region => !floorplans.has(region.id))) throw new Error('地域ポイントと地域目録が一致しません。');
     const furnitureNames = object(object(world.indexes).furnitureNames);
     if (Object.keys(furnitureNames).length !== planIds.size) throw new Error('家具名索引と間取り目録が一致しません。');
@@ -244,9 +246,8 @@ export class WorkPackage {
     const palettes = object(await readJson(zip, 'palettes.json'));
     const palette = workPalette(palettes.world), colors = new Set(palette.map(/** パレットのIDを取り出す。@param entry 色 @returns 色ID */ entry => entry.id));
     workPalette(palettes.map); workPalette(palettes.floorplan);
-    const landmarks = parseLandmarks(drawing.landmarks, info.cols, info.rows, colors, legacy);
-    const comments = object(await readJson(zip, 'comments.json'));
-    const parsed = parseCommentData(world.scenarioLayers, comments, floorplans, info.cols, info.rows, legacy);
+    const landmarks = parseLandmarks(drawing.landmarks, info.cols, info.rows, colors);
+    const parsed = parseCommentData(world.scenarioLayers, comments, floorplans, info.cols, info.rows);
     const rawFixtures = object(await readJson(zip,'fixture-presets.json'));
     const fixturePresets = parsePresets(rawFixtures);
     const rawLights = object(await readJson(zip,'light-presets.json'));
@@ -395,10 +396,10 @@ export class WorkPackage {
       files.set(name, floor ? await floorBytesForSave(this.zip,name) : await this.zip.readForSave(name));
     }
     const encoder = new TextEncoder(), manifest = object(JSON.parse(decoder.decode(files.get('manifest.json'))));
-    const legacy = isLegacyWork(object(manifest.fileInfo).format);
+    requireWorkFormat(object(manifest.fileInfo).format);
     files.set('travel-presets.json',encoder.encode(JSON.stringify(saveTravelPresets(travelModes))));
     files.set('light-presets.json',encoder.encode(JSON.stringify(saveLightPresets(presets))));
-    if (this.removedUnusedScenarioItems) files.set('comments.json', new TextEncoder().encode(JSON.stringify(savedComments(this.commentData, legacy))));
+    if (this.removedUnusedScenarioItems) files.set('comments.json', new TextEncoder().encode(JSON.stringify(savedComments(this.commentData))));
     return files;
   }
 
@@ -498,18 +499,17 @@ export class WorkPackage {
     if (entry) entry.floorplans = plans;
     else (manifest.regions as unknown[]).push({ regionId: id, floorplans: plans });
     object(manifest.fileInfo).savedTimestamp = savedTimestamp;
-    const legacy = isLegacyWork(object(manifest.fileInfo).format);
     const world = object(JSON.parse(decoder.decode(files.get('world.json')!))), names = object(object(world.indexes).furnitureNames), newNames = object(regionManifest.furnitureNames);
     if (doc.workComments) world.scenarioLayers = structuredClone(doc.workComments.layers);
     pruneUnusedScenarioItems(comments);
-    files.set('comments.json', encoder.encode(JSON.stringify(savedComments(comments, legacy))));
+    files.set('comments.json', encoder.encode(JSON.stringify(savedComments(comments))));
     for (const plan of previous) delete names[plan];
     for (const plan of plans) names[plan] = newNames[plan];
     if (state) {
       world.worldInfo = state.info;
       if (state.viewport === undefined) delete world.viewport; else world.viewport = worldViewport(state.viewport);
       const drawing = object(world.drawingData);
-      delete drawing.trackLines; delete drawing.tunnels; Object.assign(drawing, { routes: state.drawing.routes ?? [], paint: state.drawing.paint, labels: structuredClone(state.drawing.labels), ...savedMarkers(state, legacy) });
+      delete drawing.trackLines; delete drawing.tunnels; Object.assign(drawing, { routes: state.drawing.routes ?? [], paint: state.drawing.paint, labels: structuredClone(state.drawing.labels), ...savedMarkers(state) });
       retainMaskIds(drawing, object(this.world.drawingData));
       await saveDrawingTiles(files, 'world', drawing, object(world.worldInfo), 'world', { source: grids.get('world'), target: state.drawing.editGrid });
       retainGrid(grids, 'world', state.drawing.editGrid);
@@ -525,7 +525,6 @@ export class WorkPackage {
     const files = await this.copyFilesForSave(state.lightPresets, state.travelModes), encoder = new TextEncoder(), grids = new Map(this.grids);
     const manifest = object(JSON.parse(decoder.decode(files.get('manifest.json')!))), info = object(manifest.fileInfo);
     info.savedTimestamp = savedTimestamp;
-    const legacy = isLegacyWork(info.format);
     const world = structuredClone(this.world), drawing = object(world.drawingData), palettes = object(JSON.parse(decoder.decode(files.get('palettes.json')!)));
     const index = object(object(world.indexes).furnitureNames), entries: { regionId: string; floorplans: readonly string[] }[] = [];
     const comments = structuredClone(state.commentData);
@@ -575,9 +574,9 @@ export class WorkPackage {
       }
     }
     manifest.regions = entries;
-    if (pruneUnusedScenarioItems(comments) || commentsChanged) files.set('comments.json', encoder.encode(JSON.stringify(savedComments(comments, legacy))));
+    if (pruneUnusedScenarioItems(comments) || commentsChanged) files.set('comments.json', encoder.encode(JSON.stringify(savedComments(comments))));
     world.worldInfo = state.info; world.scenarioLayers = state.scenarioLayers; if (state.viewport === undefined) delete world.viewport; else world.viewport = worldViewport(state.viewport);
-    delete drawing.trackLines; delete drawing.tunnels; Object.assign(drawing, { routes: state.drawing.routes ?? [], paint: state.drawing.paint, labels: structuredClone(state.drawing.labels), ...savedMarkers(state, legacy) });
+    delete drawing.trackLines; delete drawing.tunnels; Object.assign(drawing, { routes: state.drawing.routes ?? [], paint: state.drawing.paint, labels: structuredClone(state.drawing.labels), ...savedMarkers(state) });
     retainMaskIds(drawing, object(this.world.drawingData));
     await saveDrawingTiles(files, 'world', drawing, object(world.worldInfo), 'world', { source: grids.get('world'), target: state.drawing.editGrid });
     retainGrid(grids, 'world', state.drawing.editGrid);

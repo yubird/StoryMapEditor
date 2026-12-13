@@ -213,6 +213,7 @@ async function nativeHelpWorkflow(): Promise<void> {
     await expect(overview).toContainText('.smepkg');
     await expect(overview).toContainText('「StoryMapEditor」→「StoryMapEditorについて」');
     await expect(overview).toContainText('「データフォーマット」');
+    await expect(overview).toContainText('旧形式の作品は直接開けません');
     await expect(overview).toContainText(/StoryMapConverter.*旧形式の作品を新しい形式に変換.*別名で保存/);
     await expect(overview).not.toContainText(/\d+\.\d+/);
     await guide.setViewportSize({ width: 1100, height: 820 });

@@ -19,7 +19,9 @@ StoryMapEditorはApple Silicon搭載のMac向けです。下の表から公開�
 | [13.0](formats/smepkg/v13.0/package.md) | [1.1.0 開発中・公開未定](docs/plans/v1/minor-1.md) | [13.0の検証用サンプル](formats/smepkg/v13.0/StoryMapEditor-Sample-13.0.smepkg) | [StoryMapConverter（開発中）](#storymapconverter) |
 | [12.0](formats/smepkg/v12.0/package.md) | [StoryMapEditor 1.0.1](https://github.com/yubird/StoryMapEditor/releases/tag/v1.0.1)・[1.0.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.0.0) | [12.0をダウンロード](https://raw.githubusercontent.com/yubird/StoryMapEditor/refs/heads/main/formats/smepkg/v12.0/StoryMapEditor-Sample-12.0.smepkg) | 1.0.0からの変換は不要 |
 
-公式サンプルは保存形式12.0から提供します。ダウンロードした `.smepkg` ファイルは「作品を開く」で選んでください。[サンプルの利用条件](#公式サンプルデータ)もご確認ください。
+StoryMapEditor 1.1.0の開発版が読み書きできるのは **v13.0のみ** です。1.0.0・1.0.1で保存したv12.0の作品は、[StoryMapConverter](#storymapconverter)でv13.0に変換してから開いてください。
+
+公式サンプルは保存形式12.0から提供します。ダウンロードした `.smepkg` ファイルは対応するアプリの「作品を開く」で選んでください。[サンプルの利用条件](#公式サンプルデータ)もご確認ください。
 
 ### StoryMapConverter
 
@@ -166,25 +168,39 @@ version=$(node -p "require('./package.json').version")
 
 ## 検証
 
+実装中は変更箇所に応じてアプリ別に実行できます。各レイヤーの `converter/` 配下が変換専用で、共通処理のテストは本体側に含まれます。共通処理を変更したときは両アプリの関連試験を実行してください。
+
+| 試験 | 本体・共通 | 変換専用 | 全件 |
+| --- | --- | --- | --- |
+| 単体（UT） | `npm run test:editor` | `npm run test:converter` | `npm test` |
+| 画面なしST | `npm run test:system:editor` | `npm run test:system:converter` | `npm run test:system` |
+| ブラウザ | `npm run test:ui:editor` | `npm run test:ui:converter` | `npm run test:ui` |
+| デスクトップ | `npm run test:desktop:editor` | `npm run test:desktop:converter` | `npm run test:desktop` |
+| MCP | `npm run test:mcp` | 対象外 | `npm run test:mcp` |
+
+UTと画面なしSTでは `-- --layer L1` などを追加できます。例として `npm run test:converter -- --layer L1` は変換専用の保存・読み込みの単体テストを実行します。画面テストでは `-- --list` で対象を確認でき、`npm run test:ui:editor -- L6/png` のようにパスでも絞れます。
+
+ブラウザテストはPlaywrightが管理するChromiumをヘッドレスで実行します。初回とPlaywright更新時に `npx playwright install chromium` を実行してください。開発中に画面を手動で確認する場合は `npm run dev` を使います。
+
+デスクトップ試験の前には `npm run package` で両アプリを生成します。変換専用の試験だけを行う場合は `npm run converter:package` で変換アプリだけを生成できます。
+
+例えばPNG出力は `npm test -- --layer L6`（範囲・画素寸法）、`npm run test:ui:editor -- L6/png`（画面と画像）、`npm run test:desktop:editor -- L6/png`（保存先選択）で確認できます。
+
+### 全体試験
+
+[計画完了時とmainマージ前の全体試験](docs/test-and-specification.md#計画完了時とmainマージ前の全体試験)では、最終実装で次のすべてが成功したことを確認します。同じ実装で確認済みの結果は再利用できます。
+
 ```sh
 npm run check
 npm test
-npm test -- --layer L3
 npm run test:system
-npx playwright install chromium
 npm run test:ui
 npm run package
 npm run test:desktop
 npm run test:mcp
 ```
 
-`npm test` は全レイヤーのUT、`npm run test:system` は画面なしのSTを実行する。たとえば `npm run test:system -- --layer L2` で作業領域のSTを実行できる。画面テストの探索結果は、各コマンドへ `-- --list` を追加して確認できる。
-
-ブラウザテストは Playwright が管理する Chromium をヘッドレスで実行する。初回と Playwright の更新時に `npx playwright install chromium` を実行する。`npm run dev` は開発・UI検証用。デスクトップの画面テストは、本体を出力してから実行する。
-
-PNG出力のテストは `npm test -- --layer L6`（範囲・画素寸法）、`npm run test:ui -- L6/png`（画面と画像）、`npm run test:desktop -- L6/png`（配布版の保存先選択）で実行できる。
-
-`npm run test:mcp` は `release/` の製品版アプリを起動し、ローカルMCPの接続・認証・ツール応答を検証する。アプリ本体の変更後は先に `npm run package` を実行する。テストが専用の設定ディレクトリ、空きポート、トークン、試験用作品を用意するため、普段のMCP設定がオフでも実行できる。CodexやChatGPTへの接続設定は不要。[公開ツール一覧と個別の応答例](docs/specs/L6/mcp/README.md)
+`npm run test:mcp` は `release/` の本体アプリを起動し、ローカルMCPの接続・認証・ツール応答を検証します。テストが専用の設定ディレクトリ、空きポート、トークン、試験用作品を用意するため、普段のMCP設定がオフでも実行できます。CodexやChatGPTへの接続設定は不要です。[公開ツール一覧と個別の応答例](docs/specs/L6/mcp/README.md)
 
 レイヤー、ファイル名、fixture、実装・テストへのリンクの付け方は[仕様とテストの作成・更新ルール](docs/test-and-specification.md)を参照する。
 

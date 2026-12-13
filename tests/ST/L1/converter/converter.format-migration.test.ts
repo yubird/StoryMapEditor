@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { officialSamplePath } from '../../../../scripts/official-sample.ts';
-import { buildCandidate, inspect } from '../../../../src/features/format-converter/package-file.ts';
+import { buildCandidate, inspect, openForConversion } from '../../../../src/features/format-converter/package-file.ts';
 import { encodeNewWork, WorkPackage } from '../../../../src/features/persistence/work-package.ts';
 import { PackageZip } from '../../../../src/features/persistence/package-zip.ts';
 import { WORLD_SCALES } from '../../../../src/modes/world/config.ts';
@@ -13,7 +13,8 @@ const options = { scale: 1, approve: false, migrate: true, check: true };
 
 test('v12.0の移行・一括変換と段階変換でワールド・地域・間取りを保持する', /** 公式サンプルの全項目を照合する。@param なし @returns 完了 */ async () => {
   const source = new Blob([await readFile(officialSamplePath({ formatVersion: 12, subsetVersion: 0 }))]);
-  const original = (await WorkPackage.open(source)).drawingBase();
+  await assert.rejects(WorkPackage.open(source), /StoryMapConverter/);
+  const original = (await openForConversion(source)).drawingBase();
   const migrated = await buildCandidate(source, { ...options, scale: 2 });
   assert.equal((await inspect(migrated)).version, 13);
   assert.deepEqual((await WorkPackage.open(migrated)).drawingBase(), original);

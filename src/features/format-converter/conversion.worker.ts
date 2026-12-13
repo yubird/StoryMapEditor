@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
 import { WorkPackage } from '../persistence/work-package.ts';
-import { inspect, buildCandidate, diagnose, reason } from './package-file.ts';
+import { inspect, buildCandidate, diagnose, openForConversion, reason } from './package-file.ts';
 import type { Options, Summary } from './world-scale.ts';
 import { repairCopy, type Repair } from './repair.ts';
 
@@ -13,9 +13,8 @@ async function run(event: MessageEvent<Request>): Promise<void> {
     const { action, options } = event.data;
     const input = action === 'repair' ? await repairCopy(event.data.input, event.data.selected) : event.data.input;
     if (action === 'repair') postMessage({ stage: '再検証しています…' } satisfies Result);
-    const summary = await inspect(input);
-    if (action === 'inspect') { postMessage({ summary } satisfies Result); return; }
-    const work = await WorkPackage.open(input);
+    if (action === 'inspect') { postMessage({ summary: await inspect(input) } satisfies Result); return; }
+    const work = await openForConversion(input);
     work.drawingBase();
     if (action === 'check' || action === 'repair') {
       const repairs: Repair[] = [];

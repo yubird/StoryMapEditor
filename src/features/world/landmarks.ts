@@ -8,8 +8,8 @@ export function landmarkAt(landmarks: readonly WorldLandmark[], at: Cell, ignore
   return landmarks.find(/** 同じ基準セルの目印を探す。@param item 目印 @returns 一致するか */ item => item.id !== ignored && item.position.X === Math.floor(at.x) && item.position.Y === Math.floor(at.y));
 }
 
-/** 保存された目印を検証して復元する。@param value 保存値 @param cols ワールド列数 @param rows ワールド行数 @param colors 使用可能な色ID @param legacy v12.0の入力か @returns 復元した目印 */
-export function parseLandmarks(value: unknown, cols: number, rows: number, colors: ReadonlySet<string>, legacy = false): WorldLandmark[] {
+/** 保存された目印を検証して復元する。@param value 保存値 @param cols ワールド列数 @param rows ワールド行数 @param colors 使用可能な色ID @returns 復元した目印 */
+export function parseLandmarks(value: unknown, cols: number, rows: number, colors: ReadonlySet<string>): WorldLandmark[] {
   if (!Array.isArray(value)) throw new Error('目印一覧が不正です。');
   const ids = new Set<string>(), cells = new Set<string>(), result: WorldLandmark[] = [];
   for (const raw of value) {
@@ -17,7 +17,7 @@ export function parseLandmarks(value: unknown, cols: number, rows: number, color
     const item = raw as Record<string, unknown>;
     if (typeof item.id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(item.id) || ids.has(item.id)) throw new Error('目印IDが不正または重複しています。');
     if (typeof item.name !== 'string' || !item.name.trim() || item.name.length > 300 || typeof item.subtitle !== 'string' || item.subtitle.length > 300 || /[\r\n]/.test(item.subtitle) || typeof item.paletteId !== 'string' || !colors.has(item.paletteId)) throw new Error('目印の名称・補足・色が不正です。');
-    const p = readWorldPosition(item.position, cols, rows, legacy, '目印');
+    const p = readWorldPosition(item.position, cols, rows, '目印');
     const cell = `${p.X},${p.Y}`; if (cells.has(cell)) throw new Error('同じセルに複数の目印があります。');
     ids.add(item.id); cells.add(cell); result.push({ id: item.id, name: item.name, subtitle: item.subtitle, paletteId: item.paletteId, position: p, ...readDirectionAppearance(item) });
   }

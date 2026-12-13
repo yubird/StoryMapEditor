@@ -15,13 +15,13 @@ export function matchesWorldPoint(position: WorldPosition, at: Cell): boolean {
   return p.x === at.x && p.y === at.y;
 }
 
-/** ワールドの地点を保存形式に従って検証する。@param value 保存された位置 @param cols 列数 @param rows 行数 @param legacy v12.0の入力か @param subject エラーに表示する対象 @returns 編集用の位置 */
-export function readWorldPosition(value: unknown, cols: number, rows: number, legacy: boolean, subject: string): WorldPosition {
+/** ワールドの地点を保存形式に従って検証する。@param value 保存された位置 @param cols 列数 @param rows 行数 @param subject エラーに表示する対象 @returns 編集用の位置 */
+export function readWorldPosition(value: unknown, cols: number, rows: number, subject: string): WorldPosition {
   const error = subject + 'の座標が不正です。';
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error(error);
   const { X, Y, SX, SY, anchor } = value as Record<string, unknown>;
   if (typeof X !== 'number' || !Number.isInteger(X) || X < 0 || X >= cols ||
       typeof Y !== 'number' || !Number.isInteger(Y) || Y < 0 || Y >= rows || SX !== 0 || SY !== 0 ||
-      (legacy ? anchor !== undefined : anchor !== 'center' && anchor !== 'corner')) throw new Error(error);
+      (anchor !== 'center' && anchor !== 'corner')) throw new Error(error);
   return anchor === 'corner' ? { X, Y, SX, SY, anchor } : { X, Y, SX, SY };
 }

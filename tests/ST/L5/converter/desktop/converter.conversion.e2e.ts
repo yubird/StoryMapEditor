@@ -7,7 +7,7 @@ import { pngPath } from '../../../../helpers/evidence.ts';
 import { officialSamplePath } from '../../../../../scripts/official-sample.ts';
 import { PackageZip, createPackageZip } from '../../../../../src/features/persistence/package-zip.ts';
 import { savedFurnitureNames } from '../../../../../src/features/persistence/package-schema.ts';
-import { inspect } from '../../../../../src/features/format-converter/package-file.ts';
+import { inspect, openForConversion } from '../../../../../src/features/format-converter/package-file.ts';
 import { WorkPackage } from '../../../../../src/features/persistence/work-package.ts';
 
 /** 公開サンプルのコピーに3種類の違反を作る。@param version 入力形式 @returns 試験作品 */
@@ -81,7 +81,8 @@ for (const [from, to] of [[12, 12], [12, 13], [13, 13]]) {
       expect((await readFile(src)).equals(input)).toBeTruthy();
       const output = new Blob([await readFile(dest)]);
       expect((await inspect(output)).version).toBe(to);
-      const result = await WorkPackage.open(output);
+      if (to === 12) await expect(WorkPackage.open(output)).rejects.toThrow(/StoryMapConverter/);
+      const result = to === 12 ? await openForConversion(output) : await WorkPackage.open(output);
       expect(result.drawingBase().info.cellKilometers).toBe(2);
       const original = await PackageZip.open(new Blob([await readFile(officialSamplePath({ formatVersion: from, subsetVersion: 0 }))]));
       const after = await PackageZip.open(output);
