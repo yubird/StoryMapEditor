@@ -2,11 +2,7 @@
 
 ## 進行中の計画
 
-### 1.0.0 正式リリース準備（配布用DMGの作者確認待ち）
-
-GitHubでの一般公開に向けて、公開範囲とmacOS向け配布物を点検し、[作品の上書き保護](../specs/L1/io.package-file.md#デスクトップでの上書き保護)を含む動作を確認する。
-
-[公式サンプル](../specs/L1/io.package-file.md#形式変更の検証)は保存形式12.0から各版の定義と一緒に管理する。作成・更新時は、作者のローカル環境にある `output/1.0.0/README.md`（Q6・AI13）を参照する。このファイルはGit管理外のため、リポジトリには含まれない。作業の詳細はこのファイル内に留める。
+現在、進行中の計画はありません。
 
 ## 完了した計画への案内
 
@@ -41,6 +37,9 @@ GitHubでの一般公開に向けて、公開範囲とmacOS向け配布物を点
 | Phase.33：山・地域トンネルと徒歩ルート探索 | [完了記録](../history/phase-33.md#完了記録)・[Issue #2](https://github.com/yubird/StoryMapEditor/issues/2) | [地域トンネル](../specs/L5/editor.tunnel.md)・[徒歩ルート探索](../specs/L5/editor.route-search.md) |
 | Phase.34：ワールド・地域のルート設定と探索、移動手段別の所要時間 | [完了記録](../history/phase-34.md#完了記録)・[Issue #3](https://github.com/yubird/StoryMapEditor/issues/3) | [ルート設定と探索](../specs/L5/editor.route-search.md)・[移動手段](../specs/L4/ui.application-menu.md#移動手段設定)・[保存形式](../specs/L1/io.package-file.md#移動手段と設定ルートの保存)・[MCP](../specs/L6/mcp/README.md)・[PNG](../specs/L6/png/png.export.md) |
 | Phase.35 移動時間を伴わない移動手段、別ルートの交差と共有頂点の追従 | [完了記録](../history/phase-35.md#完了記録)・[Issue #4](https://github.com/yubird/StoryMapEditor/issues/4) | [移動手段設定](../specs/L4/ui.application-menu.md#移動手段設定)・[ルート設定と探索](../specs/L5/editor.route-search.md)・[ワールド](../specs/L5/editor.world.md)・[保存形式](../specs/L1/io.package-file.md#移動手段と設定ルートの保存)・[MCP](../specs/L6/mcp/mcp.get-world-route.md#設定ルートの区間と時間) |
+| 1.0.0 初の正式版を公開（2026年12月13日） | [GitHub Releases v1.0.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.0.0) | [ダウンロードと保存形式](../../README.md#ダウンロードと保存形式)・[作品の上書き保護](../specs/L1/io.package-file.md#デスクトップでの上書き保護) |
+
+[公式サンプル](../specs/L1/io.package-file.md#形式変更の検証)は保存形式12.0から各版の定義と一緒に管理する。作成・更新時は、作者のローカル環境にある `output/1.0.0/README.md`（Q6・AI13）を参照する。このファイルはGit管理外のため、リポジトリには含まれない。作業の詳細はこのファイル内に留める。
 
 ## 未定計画（GitHub Issues）
 
