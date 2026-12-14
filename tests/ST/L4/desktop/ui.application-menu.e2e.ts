@@ -262,6 +262,7 @@ async function nativeHelpWorkflow(): Promise<void> {
     await expect(mcpGuide.getByText(/ヘッダーを1行追加します/)).toContainText('Authorization');
     await expect(mcpGuide.locator('blockquote')).toContainText(/今開いている作品の名前.*どの画面/);
     await expect(mcpGuide.getByRole('listitem').filter({ hasText: '行灯のそばで足を止める場面' })).toContainText('窓と行灯の位置');
+    await expect(guide.locator('article[aria-labelledby=png-export]')).toContainText('文字や線のにじみをできる限り抑えます');
     await expect(guide.getByRole('table', { name: 'PNG出力' }).getByRole('rowheader')).toHaveText(['全体の概観', '現在の表示範囲', '選択物を中央']);
     await expect(guide.locator('#workspace img')).toHaveCount(4);
     await expect(guide.locator('#external img')).toHaveCount(2);

@@ -48,6 +48,8 @@ const workspace = {
   /** 作業セッションを破棄する。@param id セッションID @returns 完了 */
   release(id: string): Promise<void> { return ipcRenderer.invoke('workspace-release', id); },
 };
+/** 起動中のPNG出力項目を照会・更新する。@param changes 確定した項目、省略時は照会 @returns 保持中の設定 */
+function pngContent(changes?: Record<string,boolean>) { return ipcRenderer.invoke('png-content', changes); }
 /** PNGの保存先を選ぶ。@param filename 推奨名 @returns 保存先または取消 */
 function chooseExportTarget(filename: string) { return ipcRenderer.invoke('choose-export-target', filename); }
 /** 指定された返信ポートへ軽量な編集状態を一度だけ返す。@param read 編集状態の取得処理 @returns なし */
@@ -80,4 +82,4 @@ function lightDefault(enabled?: boolean): Promise<boolean> { return ipcRenderer.
 function onLightDefault(apply: (enabled: boolean) => void): void {
   ipcRenderer.on('light-default', /** 表示設定だけを渡す。@param _event 通知元 @param enabled 保存値 @returns なし */ (_event,enabled:boolean) => apply(enabled));
 }
-contextBridge.exposeInMainWorld('desktop', { lightDefault, onLightDefault, onSettings, mcpSettings, workspace, onMcpContext, chooseExportTarget, saveFile, setProjectFile, setReadOnly, chooseProjectFile, acceptProjectPath, reloadProjectFile, onAction, setCommandState, onExternalOpen, takeExternalFile });
+contextBridge.exposeInMainWorld('desktop', { lightDefault, onLightDefault, onSettings, mcpSettings, workspace, onMcpContext, pngContent, chooseExportTarget, saveFile, setProjectFile, setReadOnly, chooseProjectFile, acceptProjectPath, reloadProjectFile, onAction, setCommandState, onExternalOpen, takeExternalFile });

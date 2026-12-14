@@ -107,7 +107,7 @@ export class Editor {
   private commentList = new CommentList(this.commentListState.bind(this), this.commentListAction.bind(this));
   private commentTool = false;
   private selectedComment: string | null = null;
-  private commentDrag: { before: MapDocument; id: string; offset: Cell } | null = null;
+  private commentDrag: { id: string; offset: Cell; preview?: Cell } | null = null;
   private lines=new LineEditor(this.commitRoutes.bind(this), this.setRouteEditing.bind(this));
   private route = new RegionRoute();
   private feedback = new EditorFeedback(this.syncCommandState.bind(this));
@@ -370,7 +370,12 @@ export class Editor {
       } else if (doc) {
         data={mode:'region',drawing:doc,palette:doc.palettes.map};
       } else data={mode:'world',...worldData};
-      result=await renderMap(world.mcpImages,data,args,signal,center,targetBounds);
+      const model=(!this.session.worldActive && this.doc.workComments) || world.mcpComments();
+      const comments=model.data.comments.filter(
+        /** 対象図面の記号だけを選ぶ。@param item コメント @returns 対象か */
+        item=>item.commentTarget===diagram.mode && (diagram.mode==='world' || (item.regionId===diagram.regionId &&
+          (!plan || (item.floorplanId===(facility?.floorplanId ?? root?.id) && item.floorId===floorNumber(plan))))));
+      result=await renderMap(world.mcpImages,data,args,signal,center,targetBounds,comments);
     } else {
       const data=doc ? diagramPlaces(doc,plan,name,args,root,world.travelModes) : world.mcpPlaces(name,args);
       result=await readPlaces({name,args,data},signal);
@@ -420,7 +425,10 @@ export class Editor {
       region:{id:region.id, name:this.doc.name}, facility:plan && facility ? {id:facility.id, name:facility.name, floorplanId:facility.floorplanId ?? facility.floorplan?.id} : null,
       floor:plan ? {number:floorNumber(plan), name:plan.level} : null,
       north:this.doc.north, cellMeters:(plan ?? this.doc).cellMeters, selection,
-      viewport:editorViewport(this.stage, this.scale(), {workId:work.id, mode, regionId:region.id, facilityId:facility?.id, floorNumber:plan ? floorNumber(plan) : undefined}, plan ?? this.doc) };
+      viewport:editorViewport(this.stage, this.scale(), {workId:work.id, mode, regionId:region.id, facilityId:facility?.id, floorNumber:plan ? floorNumber(plan) : undefined}, plan ?? this.doc,{
+        includeBuildings:!!plan && this.floorplan.buildingsVisible, includeLights:this.lights.visible(this.erasingLights()),
+        includeAdjacentWalls:!!plan && !!this.floorplan.reference().adjacentWalls,
+      }) };
   }
 
   /** ファイル選択と競合する操作を検出する。@param なし @returns 操作中か */
@@ -1142,21 +1150,20 @@ export class Editor {
   }
   /** 現在の図面のコメントを返す。@param なし @returns コメント一覧 */
   private localComments(): WorkComment[] { const work = this.doc.workComments, plan = this.floorplan.plan(), facility = this.floorplan.facility(); return work?.data.comments.filter(/** 図面への所属を確認する。@param item コメント @returns 一致か */ item => item.regionId === work.regionId && (plan ? item.commentTarget === 'floorplan' && item.floorplanId === facility?.floorplanId && item.floorId === floorNumber(plan) : item.commentTarget === 'region')) ?? []; }
-  /** コメント用のセル位置を取得する。@param event ポインタ @param rect キャンバスの表示範囲 @returns 分割セル */
-  private commentPoint(event: PointerEvent, rect = this.canvas.getBoundingClientRect()): Cell { const view = this.floorplan.plan() ?? this.doc; return canvasToGrid({ x: event.clientX - rect.left, y: event.clientY - rect.top }, { x: this.stage.scrollLeft, y: this.stage.scrollTop }, this.scale(), view.division); }
-  /** コメントの選択または配置を開始する。@param event ポインタ @returns 処理したか */
-  private commentDown(event: PointerEvent): boolean {
-    if (!this.doc.workComments || this.measuring || this.lineBrush.editingShape || this.floorplan.buildingReview) return false;
-    const rect = this.canvas.getBoundingClientRect();
-    if (event.clientX - rect.left < CANVAS_METRICS.rulerPx || event.clientY - rect.top < CANVAS_METRICS.rulerPx) return false;
-    const plan = this.floorplan.plan(), view = plan ?? this.doc, cursor = this.commentPoint(event, rect);
+  /** つかんだ位置から分割セルのずれを補正し、図面内の移動先を求める。@param event ポインター位置 @param offset 記号までのずれ @returns 移動先。見出し・図面外なら未定義 */
+  private commentTarget(event: PointerEvent, offset: Cell): Cell | undefined {
+    const cursor = this.placementPoint(event);
+    if (!cursor) return;
+    const view = this.floorplan.plan() ?? this.doc;
+    const x = Math.floor(cursor.x) + offset.x, y = Math.floor(cursor.y) + offset.y;
+    if (x >= 0 && y >= 0 && x < view.cols * view.division && y < view.rows * view.division) return { x, y };
+  }
+  /** コメントの選択または配置を開始する。@param event ポインタ @param cursor 図面内の分割座標 @returns 処理したか */
+  private commentDown(event: PointerEvent, cursor: Cell): boolean {
+    if (!this.doc.workComments) return false;
+    const plan = this.floorplan.plan(), view = plan ?? this.doc;
     const at = { x: Math.floor(cursor.x), y: Math.floor(cursor.y) };
-    if (at.x < 0 || at.y < 0 || at.x >= view.cols * view.division || at.y >= view.rows * view.division) {
-      if (this.session.readOnly && this.selectedComment) { this.selectedComment = null; this.update(); }
-      return false;
-    }
     if (this.commentTool && !this.session.readOnly) { void this.editLocalComment(at).catch(this.saveError.bind(this)); return true; }
-    if ((plan ? this.floorplan.tool : this.tool) !== 'select') return false;
     const selected = hitCommentMarker(this.localComments(), cursor, this.scale() / view.division,
       /** コメントの位置を分割セルで返す。@param comment コメント @returns マーカーの位置 */ comment => position(comment.position, view.division));
     this.selectedComment = selected?.commentId ?? null;
@@ -1165,7 +1172,7 @@ export class Editor {
     this.canvas.focus();
     if (!this.session.readOnly) {
       const from = position(selected.position, view.division);
-      this.commentDrag = { before: editSnapshot(this.doc, this.floorplan.activeId ?? undefined), id: selected.commentId, offset: { x: from.x - at.x, y: from.y - at.y } };
+      this.commentDrag = { id: selected.commentId, offset: { x: from.x - at.x, y: from.y - at.y } };
       this.canvas.setPointerCapture(event.pointerId);
     }
     this.update(); return true;
@@ -1201,10 +1208,19 @@ export class Editor {
   }
   /** 現在図面のコメントを描画する。@param ctx 描画先 @returns なし */
   private drawLocalComments(ctx: CanvasRenderingContext2D): void {
-    const view = this.floorplan.plan() ?? this.doc, step = this.scale() / view.division;
+    const view = this.floorplan.plan() ?? this.doc, scale = this.scale(), step = scale / view.division;
     const origin = canvasOrigin({ x: this.stage.scrollLeft, y: this.stage.scrollTop });
-    this.lights.draw(ctx,origin,step,this.erasingLights());
-    for (const comment of this.localComments()) drawCommentMarker(ctx, position(comment.position, view.division), step, origin, comment.commentId === this.selectedComment);
+    const left = Math.max(CANVAS_METRICS.rulerPx, origin.x), top = Math.max(CANVAS_METRICS.rulerPx, origin.y);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(left, top, Math.max(0, origin.x + view.cols * scale - left), Math.max(0, origin.y + view.rows * scale - top));
+    ctx.clip();
+    this.lights.draw(ctx, origin, step, this.erasingLights());
+    for (const comment of this.localComments()) {
+      const preview = this.commentDrag?.id === comment.commentId ? this.commentDrag.preview : undefined;
+      drawCommentMarker(ctx, preview ?? position(comment.position, view.division), step, origin, comment.commentId === this.selectedComment);
+    }
+    ctx.restore();
   }
   /** 表示を左上の基準位置へ戻す。@param なし @returns なし */
   private resetView(): void { this.stage.scrollTo(VIEW_MARGIN, VIEW_MARGIN); this.render(); }
@@ -1900,16 +1916,30 @@ export class Editor {
   /** ドラッグ操作を開始する。@param event 開始イベント @returns なし */
   private down(event: PointerEvent): void {
     if (!this.created) return;
-    if (!event.altKey && event.button===0 && !this.lineBrush.editingShape && !this.floorplan.buildingReview && !this.measuring && !this.commentTool) {
-      const view=this.floorplan.plan() ?? this.doc;
-      const pick=(this.floorplan.plan()?this.floorplan.tool:this.tool)==='select';
-      if(this.lights.down(view,this.commentPoint(event),pick,this.erasingLights(),this.session.readOnly,this.message.bind(this),this.update.bind(this))) {
-        this.floorplan.selection=null;this.selection=null;this.selectedComment=null;this.canvas.focus();
-        if(this.lights.dragging)this.canvas.setPointerCapture(event.pointerId);
-        this.update();return;
+    if (!event.altKey && event.button === 0 && !this.lineBrush.editingShape && !this.floorplan.buildingReview && !this.measuring) {
+      const cursor = this.placementPoint(event);
+      const lightTool = this.lights.active || this.lights.pasting;
+      if (!cursor) {
+        if (lightTool) return;
+        if (this.lights.selected || this.selectedComment) {
+          this.lights.selected = undefined;
+          this.selectedComment = null;
+          this.update();
+        }
+        if (this.session.readOnly) return;
+      } else {
+        const plan = this.floorplan.plan(), pick = (plan ? this.floorplan.tool : this.tool) === 'select';
+        if (!lightTool && (pick || this.commentTool)) {
+          this.lights.selected = undefined;
+          if (this.commentDown(event, cursor)) return;
+        }
+        if (!this.commentTool && this.lights.down(plan ?? this.doc, cursor, pick, this.erasingLights(), this.session.readOnly, this.message.bind(this), this.update.bind(this))) {
+          this.floorplan.selection = null; this.selection = null; this.selectedComment = null; this.canvas.focus();
+          if (this.lights.dragging) this.canvas.setPointerCapture(event.pointerId);
+          this.update(); return;
+        }
       }
     }
-    if (!event.altKey && event.button === 0 && this.commentDown(event)) return;
     if (event.altKey && event.button === 0) { this.pan = { x: event.clientX, y: event.clientY, left: this.stage.scrollLeft, top: this.stage.scrollTop, moved: false }; this.canvas.setPointerCapture(event.pointerId); this.canvas.style.cursor = 'grabbing'; return; }
     if (this.measuring && event.button === 0) { const at = this.measurePoint(event); if (!at) return; this.measurement = { start: at, end: at, dragging: true, view: this.measureView() }; this.updateMeasurementDetails(); this.canvas.setPointerCapture(event.pointerId); this.requestRender(); return; }
     if (this.clipboard.pastePending && event.button === 0) { this.clipboard.pastePlaced(event); return; }
@@ -1959,16 +1989,13 @@ export class Editor {
   private move(event: PointerEvent): void {
     if (!this.created) return;
     if (!this.pan && (this.lights.active || this.lights.dragging || this.lights.pasting)) {
-      this.lights.preview=this.lights.candidate(this.floorplan.plan() ?? this.doc,this.commentPoint(event));
+      const cursor = this.placementPoint(event);
+      this.lights.preview = cursor && this.lights.candidate(this.floorplan.plan() ?? this.doc, cursor);
       this.requestRender();return;
     }
     if (this.commentDrag) {
-      const view = this.floorplan.plan() ?? this.doc, cursor = this.commentPoint(event), { id, offset } = this.commentDrag;
-      const x = Math.floor(cursor.x) + offset.x, y = Math.floor(cursor.y) + offset.y;
-      if (x >= 0 && y >= 0 && x < view.cols * view.division && y < view.rows * view.division) {
-        const comment = this.doc.workComments!.data.comments.find(/** 移動対象を探す。@param item コメント @returns 一致か */ item => item.commentId === id)!;
-        comment.position = point(x, y, view.division); this.update();
-      }
+      this.commentDrag.preview = this.commentTarget(event, this.commentDrag.offset);
+      this.requestRender();
       return;
     }
     if (this.clipboard.dragging()) { this.clipboard.moveCopyDrag(event); return; }
@@ -1987,12 +2014,26 @@ export class Editor {
   /** ドラッグを確定する。@param event 終了イベント @returns なし */
   private up(event: PointerEvent): void {
     if(this.lights.dragging) {
-      this.lights.drop(this.floorplan.plan() ?? this.doc,this.commentPoint(event),this.message.bind(this));
+      const cursor = this.placementPoint(event);
+      if (cursor) this.lights.drop(this.floorplan.plan() ?? this.doc, cursor, this.message.bind(this));
+      else this.lights.cancelPlacement();
       if(this.canvas.hasPointerCapture(event.pointerId))this.canvas.releasePointerCapture(event.pointerId);
       this.update();return;
     }
     if(!this.pan && (this.lights.active || this.lights.pasting))return;
-    if (this.commentDrag) { const before = this.commentDrag.before; this.commentDrag = null; if (this.canvas.hasPointerCapture(event.pointerId)) this.canvas.releasePointerCapture(event.pointerId); this.commit(before); return; }
+    if (this.commentDrag) {
+      const { id, offset } = this.commentDrag;
+      this.commentDrag = null;
+      if (this.canvas.hasPointerCapture(event.pointerId)) this.canvas.releasePointerCapture(event.pointerId);
+      const target = this.commentTarget(event, offset);
+      const comment = this.localComments().find(/** 移動対象を探す。@param item コメント @returns 一致か */ item => item.commentId === id);
+      if (!target || !comment) { this.update(); return; }
+      const division = (this.floorplan.plan() ?? this.doc).division, from = position(comment.position, division);
+      if (target.x === from.x && target.y === from.y) { this.update(); return; }
+      const before = editSnapshot(this.doc, this.floorplan.activeId ?? undefined);
+      comment.position = point(target.x, target.y, division);
+      this.commit(before); return;
+    }
     if (this.clipboard.dragging()) { this.clipboard.finishCopyDrag(event); return; }
     if (this.measuring && this.measurement?.dragging) { const at = this.measurePoint(event, true); if (at) this.measurement.end = at; this.measurement.dragging = false; this.updateMeasurementDetails(); if (this.canvas.hasPointerCapture(event.pointerId)) this.canvas.releasePointerCapture(event.pointerId); this.requestRender(); return; }
     if (this.pan) { const moved = this.pan.moved; this.pan = null; this.canvas.style.cursor = ''; if (this.canvas.hasPointerCapture(event.pointerId)) this.canvas.releasePointerCapture(event.pointerId);
@@ -2005,7 +2046,7 @@ export class Editor {
     this.regionPointer.up(event);
   }
   /** 中断された編集を元へ戻す。@param keepRouteDraft 保存時にルートの下書きを維持するか @returns なし */
-  private cancelGesture(keepRouteDraft = false): void { this.lines.cancel(keepRouteDraft); if (this.commentDrag) { this.doc = this.commentDrag.before; this.commentDrag = null; } this.rails.cancelGesture(); this.clipboard.cancelDrag(); if (this.measurement?.dragging) this.measurement = null; this.lineBrush.cancel(); this.clipboard.pastePending = false; this.pan = null; this.canvas.style.cursor = '';  this.floorplan.cancel(); this.regionPointer.cancel(); this.update(); }
+  private cancelGesture(keepRouteDraft = false): void { this.lines.cancel(keepRouteDraft); this.commentDrag = null; if (this.lights.dragging) this.lights.cancelPlacement(); this.rails.cancelGesture(); this.clipboard.cancelDrag(); if (this.measurement?.dragging) this.measurement = null; this.lineBrush.cancel(); this.clipboard.pastePending = false; this.pan = null; this.canvas.style.cursor = '';  this.floorplan.cancel(); this.regionPointer.cancel(); this.update(); }
   /** 対象に合わせた右クリックメニューを開く。@param event 右クリック @returns なし */
   private contextMenu(event: MouseEvent): void {
     delete element('#context').dataset.openedBy;

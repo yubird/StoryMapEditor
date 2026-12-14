@@ -156,6 +156,21 @@ function confirmClose(event: Electron.Event): void {
   const result = dialog.showMessageBoxSync({ type: 'question', buttons: ['編集に戻る', '保存せず終了'], defaultId: 0, cancelId: 0, message: '保存していない編集があります。' });
   if (result === 1) event.preventDefault(); else quitting = false;
 }
+const pngContent: Record<string,boolean> = {};
+/** アプリ終了までPNG出力のトグルだけを保持する。@param event 要求元 @param changes 表示中の確定項目、省略時は照会 @returns 起動中の設定 */
+function sessionPngContent(event: Electron.IpcMainInvokeEvent, changes?: Record<string,boolean>): Record<string,boolean> {
+  const id = event.sender.id;
+  if (!isDocumentWindow(id) || viewerWindows.has(id) || readOnlyWindows.has(id) || event.senderFrame !== event.sender.mainFrame || event.senderFrame?.url !== editorUrl.href) throw new Error('PNG出力の要求元が不正です。');
+  if (changes !== undefined) {
+    if (!changes || typeof changes !== 'object' || Array.isArray(changes)) throw new Error('出力項目が不正です。');
+    for (const [key,value] of Object.entries(changes)) {
+      if (!/^include[A-Z][a-zA-Z]*$/.test(key) || typeof value !== 'boolean') throw new Error('出力項目が不正です。');
+    }
+    Object.assign(pngContent,changes);
+  }
+  return pngContent;
+}
+
 const exportTargets = new Map<number, { token: string; path: string }>();
 /** 出力先を選び、要求元ウィンドウに限り使える識別子を発行する。@param event 要求元 @param filename 推奨保存名 @returns 保存先と識別子、取消時はnull */
 async function chooseExportTarget(event: Electron.IpcMainInvokeEvent, filename: string) {
@@ -256,6 +271,7 @@ function ready(): void {
   installWorkspaceIPC(workspace, editorUrl.href, isDocumentWindow);
   nativeTheme.themeSource = 'dark';
   app.dock?.setIcon(appIcon);
+  ipcMain.handle('png-content', sessionPngContent);
   ipcMain.handle('choose-export-target', chooseExportTarget);
   ipcMain.handle('save-file', saveFile);
   ipcMain.handle('project-file', setProjectFile);

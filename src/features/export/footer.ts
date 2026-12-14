@@ -1,3 +1,4 @@
+import { CANVAS_METRICS } from '../canvas/metrics.ts';
 import type { Edge } from '../../models/map.ts';
 import type { ExportFrame } from './frame.ts';
 
@@ -16,32 +17,37 @@ function rangeText(area: ExportFrame['area'], cell: NonNullable<ExportSummary['c
 
 /** PNGの下端に図面の概要と右寄せのアプリ表記を描く。@param ctx 描画先 @param frame 出力寸法 @param summary 方位と任意の基準セル寸法 @returns 描画完了 */
 export async function drawExportFooter(ctx: CanvasRenderingContext2D, frame: ExportFrame, summary: ExportSummary): Promise<void> {
-  const icon = new Image();
-  icon.src = new URL('../../assets/app-icon.png', import.meta.url).href;
-  await icon.decode();
-
-  const title = 'StoryMapEditor', iconSize = 20, padding = Math.min(16, frame.width / 12);
+  const unit = frame.footer / CANVAS_METRICS.export.footerPx;
+  const title = 'StoryMapEditor', iconSize = 20 * unit, padding = Math.min(16 * unit, frame.width / 12);
+  const font = `${12 * unit}px system-ui, sans-serif`;
   const available = frame.width - 2 * padding;
-  const detail = summary.cell ? rangeText(frame.area, summary.cell) : '';
+  const detail = frame.coordinates && summary.cell ? rangeText(frame.area, summary.cell) : '';
   ctx.fillStyle = '#fffef9';
-  ctx.fillRect(0, frame.height, frame.width, frame.footer);
+  // 図面のクリップと同じ画素境界から塗り、端数のある画素比でも継ぎ目を残さない。
+  const {width,height,ratio} = frame.pixels;
+  const top = Math.round(frame.height*ratio);
+  ctx.fillRect(0, top/ratio, width/ratio, (height-top)/ratio);
   ctx.textBaseline = 'middle';
-  ctx.font = '12px system-ui, sans-serif';
+  ctx.font = font;
   const summaryWidth = ctx.measureText(detail).width;
-  const titleFont = '600 12px system-ui, sans-serif';
+  const titleFont = '600 ' + font;
   ctx.font = titleFont;
-  const brandWidth = iconSize + 6 + ctx.measureText(title).width;
-  const stacked = Boolean(detail) && summaryWidth + padding + brandWidth > available;
+  const brandWidth = iconSize + 6 * unit + ctx.measureText(title).width;
+  const stacked = frame.brand && Boolean(detail) && summaryWidth + padding + brandWidth > available;
 
   if (detail) {
     ctx.save();
     ctx.translate(padding, frame.height + frame.footer * (stacked ? 0.25 : 0.5));
-    ctx.font = '12px system-ui, sans-serif';
+    ctx.font = font;
     ctx.fillStyle = '#242722';
     ctx.fillText(detail, 0, 0, available);
     ctx.restore();
   }
 
+  if (!frame.brand) return;
+  const icon = new Image();
+  icon.src = new URL('../../assets/app-icon.png', import.meta.url).href;
+  await icon.decode();
   ctx.save();
   ctx.translate(frame.width - padding, frame.height + frame.footer * (stacked ? 0.75 : 0.5));
   const brandScale = Math.min(1, available / brandWidth);

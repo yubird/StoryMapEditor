@@ -6,7 +6,7 @@ import { landmarkAt } from './landmarks.ts';
 import { regionAt } from './regions.ts';
 
 /** 地域ポイントや目印と重なるコメントを隣に描くための位置を返す。@param state ワールド @param scale 基準セルの画素幅 @param comment コメント @returns 表示用の基準セル座標 */
-export function worldCommentMarker(state: WorldState, scale: number, comment: WorkComment): Cell {
+export function worldCommentMarker(state: Pick<WorldState,'regions'|'landmarks'> & {info:{cols:number;rows:number}}, scale: number, comment: Pick<WorkComment,'position'>): Cell {
   const point = worldPoint(comment.position);
   // 共通のコメント描画・判定は指定位置に半セルを加えて中心を求める。
   const at = { x: point.x - .5, y: point.y - .5 };

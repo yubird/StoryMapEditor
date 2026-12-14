@@ -14,7 +14,7 @@ export const CANVAS_METRICS = {
   pen: { anchorSizePx: 8, handleRadiusPx: 2.5, closeRadiusPx: 8, closeHitRadiusPx: 10 },
   patterns: { trackSpacingBasePx: 8, lineBasePx: 1, connectionLineBasePx: 2, connectionMinLinePx: 1, connectionArrowBasePx: 32 / 14, connectionArrowMinPx: 2, connectionNumberMinPx: 7 },
   route: { radiusPx: 9, strokePx: 2, fontPx: 11 },
-  export: { maxImagePx: 4096, footerPx: 48 },
+  export: { maxImagePx: 4096, footerPx: 48, footerBaseWidthPx: 1024 },
 } as const;
 
 /** ズーム倍率を基準セルのCSS画素数へ換算する。@param zoom 倍率 @returns 基準セル画素数 */
@@ -23,6 +23,11 @@ export function cellPixels(zoom: number): number { return CANVAS_METRICS.baseCel
 export function scaledPixels(basePx: number, scale: number): number { return basePx * scale / CANVAS_METRICS.baseCellPx; }
 /** 分割セル1個をCSS画素へ換算する。@param scale 基準セル画素数 @param division 分割数 @returns 分割セル画素数 */
 export function gridPixels(scale: number, division: number): number { return scale / division; }
+/** 方眼の間隔が6画素以上になる分割数を返す。@param scale 基準セルの画素幅 @param division 元の分割数 @returns 非表示は0、基準線のみは1、分割線も描く場合は元の分割数 */
+export function visibleGridDivision(scale: number, division: number): number {
+  if (scale < 6) return 0;
+  return gridPixels(scale, division) >= 6 ? division : 1;
+}
 /** CSS画素の距離を分割セルへ換算する。@param pixels CSS画素距離 @param scale 基準セル画素数 @param division 分割数 @returns 分割セル距離 */
 export function pixelsToGrid(pixels: number, scale: number, division: number): number { return pixels / gridPixels(scale, division); }
 /** 保存された文字サイズを分割座標上の文字高へ換算する。@param fontSize 保存サイズ @param division 分割数 @returns 分割座標の文字高 */
@@ -62,9 +67,21 @@ export function canvasToGrid(at: Cell, scroll: Cell, scale: number, division: nu
 }
 /** CSS画素のキャンバス表示寸法をDPR付き描画バッファへ換算する。@param width CSS幅 @param height CSS高さ @param dpr デバイス画素比 @returns 描画バッファ寸法と倍率 */
 export function canvasBufferSize(width: number, height: number, dpr: number) { const ratio = Number.isFinite(dpr) && dpr > 0 ? dpr : 1; return { width: Math.round(width * ratio), height: Math.round(height * ratio), ratio }; }
-/** PNGを上限画素内へ収める。操作画面のズームとは独立する。@param cols 基準列数 @param rows 基準行数 @param detail 原寸詳細出力か @returns 基準セル当たりのPNG画素数 */
-export function exportScale(cols: number, rows: number, detail = false): number {
-  const m = CANVAS_METRICS.export; return detail ? CANVAS_METRICS.baseCellPx : Math.min(CANVAS_METRICS.baseCellPx, m.maxImagePx / cols, (m.maxImagePx - m.footerPx) / rows);
+/** 出力幅に比例するフッターの高さを求める。@param width 出力幅（整数画素） @returns 最低48pxの高さ */
+export function exportFooterHeight(width: number): number {
+  const { footerPx, footerBaseWidthPx } = CANVAS_METRICS.export;
+  return Math.round(footerPx * Math.max(1, width / footerBaseWidthPx));
+}
+
+/** 選択範囲の縦横比を保ち、フッターを含む画像を上限内へ収める。@param cols 基準列数 @param rows 基準行数 @param requested 指定した基準セル幅 @param includeFooter フッターの有無 @returns 基準セル当たりのPNG画素数 */
+export function exportScale(cols: number, rows: number, requested: number, includeFooter: boolean): number {
+  const { maxImagePx: max, footerPx, footerBaseWidthPx } = CANVAS_METRICS.export;
+  const scale = Math.min(requested, max / cols, (max - (includeFooter ? footerPx : 0)) / rows);
+  if (!includeFooter || Math.round(rows * scale) + exportFooterHeight(Math.round(cols * scale)) <= max) return scale;
+  // 図面高と幅に比例するフッター高を合わせて収め、両者の丸めで上限を超える場合だけ補正する。
+  const fit = Math.min(scale, max / (rows + cols * footerPx / footerBaseWidthPx));
+  const available = max - exportFooterHeight(Math.round(cols * fit));
+  return Math.round(rows * fit) > available ? available / rows : fit;
 }
 
 /** 設置物同士の吸着距離を分割座標で求める。小数位置をグリッドへ丸める誤差を拡大時も補正できる。@param scale 1mのCSS画素数 @param division 分割数 @returns 分割セル単位の吸着距離 */

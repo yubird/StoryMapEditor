@@ -1174,10 +1174,10 @@ export class WorldEditor {
     const options = await exportOptions(this.renameDialog,'world',state.info,exportView(this.stage,this.scale,center),[state.info.name]);
     if (!options) return;
     const blob = await renderPNG(options.frame, /** ワールドを描く。@param ctx 描画先 @param scale 倍率 @param ox 原点X @param oy 原点Y @returns なし */ (ctx,scale,ox,oy) => {
-      drawDocument(ctx,state.drawing,scale,ox,oy,true);
-      drawSavedRoutes(ctx,state.drawing,scale,ox,oy);
-      drawLandmarks(ctx,state.landmarks,state.palette,scale,ox,oy,null);
-      drawRegionPoints(ctx,state.regions,this.regionSummaries,scale,ox,oy,null);
+      drawDocument(ctx,state.drawing,scale,ox,oy,options.content);
+      if (options.content.includeRoutes) drawSavedRoutes(ctx,state.drawing,scale,ox,oy);
+      drawLandmarks(ctx,state.landmarks,state.palette,scale,ox,oy,null,Number(options.content.includeLandmarkNames));
+      drawRegionPoints(ctx,state.regions,this.regionSummaries,scale,ox,oy,null,undefined,Number(options.content.includeRegionNames));
     }, { north: state.info.north, cell: { size: state.info.cellKilometers, unit: 'km' } });
     if (await options.save(blob)) this.notify('PNGを書き出しました。');
   }

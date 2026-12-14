@@ -21,7 +21,7 @@ OSの「編集」から上下左右の端に空白の行・列を追加する。
 
 ## 方位
 
-ワールドと地域はそれぞれ独立した北の向きを持ち、右ペインで上・右・下・左を選ぶ。初期値は上。間取りの全階は所属地域の方位を引き継ぎ、同じ選択欄を変更不可で表示する。方位変更では要素の座標や形状を回転しない。保存・読み込み・Undo／Redoに対応し、[PNGのコンパス](../L6/png/png.export.md#画像に含める情報)に設定した北の向きを反映する。
+ワールドと地域はそれぞれ独立した北の向きを持ち、右ペインで上・右・下・左を選ぶ。初期値は上。間取りの全階は所属地域の方位を引き継ぎ、同じ選択欄を変更不可で表示する。方位変更では要素の座標や形状を回転しない。保存・読み込み・Undo／Redoに対応し、[PNGのコンパス](../L6/png/png.export.md#出力内容を設定)に設定した北の向きを反映する。
 
 ## 施設・駅の形状と名称
 
@@ -99,7 +99,7 @@ Shiftを押したままクリックすると候補を初期形状として名称
 | 実装 | `detectRoom / registerRoom` | 壁・塀で閉じた範囲を調べて部屋を登録する | [rooms.ts](../../../src/features/floorplan/rooms.ts) |
 | テスト | 施設の初回引き継ぎ・壁と建具・縮小確認・保存・方位・パンくず | 施設形状の引き継ぎと間取り編集を確認する | [editor.floorplan-editing.spec.ts](../../../tests/ST/L5/browser/editor.floorplan-editing.spec.ts) |
 | テスト | 塗り・4分割固定・削除・Undo・端追加 | 地域の基本操作を確認する | [editor.region-document.spec.ts](../../../tests/ST/L5/browser/editor.region-document.spec.ts) |
-| テスト | 方位4択・配置維持・Undo・再読込・PNG出力 | 地域の方位の切替、Undo、保存とPNGへの反映を確認する | [editor.region-document.spec.ts](../../../tests/ST/L5/browser/editor.region-document.spec.ts) |
+| テスト | 方位4択・配置維持・Undo・再読込・PNG出力 | 地域の方位の切替、Undo、保存、コンパスと座標概要を含むPNGの寸法を確認する | [editor.region-document.spec.ts](../../../tests/ST/L5/browser/editor.region-document.spec.ts) |
 | 実装 | `contextMenu` | 施設の右クリックメニューに登場状態の切替を表示する | [pointer-editing.ts](../../../src/modes/region/pointer-editing.ts) |
 | 実装 | `changeFacilityAppearance` | 右ペインと右クリックからの登場状態の変更を履歴に記録する | [editor.ts](../../../src/app/editor.ts) |
 | テスト | 施設の右クリックで登場状態を切り替え、右ペイン・保存・Undo／Redoに反映 | 双方向の切替とパレットの維持を確認する | [editor.facility-appearance.spec.ts](../../../tests/ST/L5/browser/editor.facility-appearance.spec.ts) |

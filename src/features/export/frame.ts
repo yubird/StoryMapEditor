@@ -1,6 +1,6 @@
 import type { Bounds, Cell, CellKey, GridPoint } from '../../models/map.ts';
 import { bounds, position } from '../../utils/grid.ts';
-import { CANVAS_METRICS, canvasOrigin } from '../canvas/metrics.ts';
+import { CANVAS_METRICS, canvasOrigin, exportFooterHeight, exportScale } from '../canvas/metrics.ts';
 
 import { drawExportCompass } from './compass.ts';
 import { drawExportFooter, type ExportSummary } from './footer.ts';
@@ -12,7 +12,12 @@ export const CENTER_SIZES = {
   region: { 近傍: 12, 周辺: 24, 広域: 48 },
   floorplan: { 近傍: 12, 周辺: 24, 広域: 36 },
 } as const;
-export interface ExportFrame { area: Bounds; scale: number; width: number; height: number; footer: number; compass: boolean }
+export interface ExportFrame {
+  area: Bounds; scale: number; width: number; height: number; footer: number;
+  coordinates: boolean; brand: boolean; compass: boolean;
+  /** フッター込みの保存寸法と、描画時の1pxに対する出力画素数。 */
+  pixels: { width: number; height: number; ratio: number };
+}
 export interface ExportView { area: Bounds; scale: number; center?: Cell }
 export type FrameRequest = { kind: 'whole' } | { kind: 'area'; area: Bounds } | { kind: 'view'; view: ExportView } | { kind: 'center'; center: Cell; size: keyof typeof CENTER_SIZES.world; zoom: number };
 
@@ -28,13 +33,16 @@ export function shapeCenter(item: { cells: CellKey[]; origin?: GridPoint }, divi
   return { x: (p.x+b.x+b.width/2)/division, y: (p.y+b.y+b.height/2)/division };
 }
 
-/** 出力要求を描画矩形・倍率・画像寸法へ解決する。@param mode 編集モード @param doc 地図寸法 @param request 範囲の指定 @param options フッターとコンパスの出力設定 @returns 描画条件 */
-export function exportFrame(mode: ExportMode, doc: { cols: number; rows: number }, request: FrameRequest, options: { includeSummary?: boolean; includeCompass?: boolean } = {}): ExportFrame {
-  const base = mode === 'world' ? 16 : CANVAS_METRICS.baseCellPx;
-  const footer = options.includeSummary ? CANVAS_METRICS.export.footerPx : 0, max = CANVAS_METRICS.export.maxImagePx;
+/** 原寸での基準セル幅を返す。@param mode 図面 @returns 画素数 */
+export function exportBase(mode:ExportMode):number { return mode==='world' ? 16 : CANVAS_METRICS.baseCellPx; }
+
+/** 出力要求を描画矩形・倍率・画像寸法へ解決する。@param mode 編集モード @param doc 地図寸法 @param request 範囲の指定 @param options 本体の出力倍率と付加表示 @returns 描画条件 */
+export function exportFrame(mode: ExportMode, doc: { cols: number; rows: number }, request: FrameRequest, options: { includeHighResolution?: boolean; includeCoordinates?: boolean; includeBrand?: boolean; includeCompass?: boolean; zoom?: number } = {}): ExportFrame {
+  const base = exportBase(mode);
+  const max = CANVAS_METRICS.export.maxImagePx;
   let area = { x: 0, y: 0, width: doc.cols, height: doc.rows }, scale: number = base;
   switch (request.kind) {
-    case 'whole': scale = Math.min(base, max/doc.cols, (max-footer)/doc.rows); break;
+    case 'whole': break;
     case 'area':
       area = request.area;
       if (mode === 'region' && (area.width > REGION_DETAIL_MAX_CELLS || area.height > REGION_DETAIL_MAX_CELLS)) throw new Error(`詳細PNGは${REGION_DETAIL_MAX_CELLS}列・行以内で指定してください。`);
@@ -48,19 +56,37 @@ export function exportFrame(mode: ExportMode, doc: { cols: number; rows: number 
       break;
     }
   }
-  const width = Math.round(area.width*scale), height = Math.round(area.height*scale);
+  if (options.zoom !== undefined) {
+    if (!Number.isFinite(options.zoom) || options.zoom<=0) throw new Error('倍率が範囲外です。');
+    scale = base * options.zoom;
+  }
+  const coordinates = mode !== 'floorplan' && !!options.includeCoordinates;
+  const brand = !!options.includeBrand, includeFooter = coordinates || brand;
+  if (options.zoom!==undefined || request.kind==='whole') scale=exportScale(area.width,area.height,scale,includeFooter);
+  let width = Math.round(area.width*scale), height = Math.round(area.height*scale);
+  const footer = includeFooter ? exportFooterHeight(width) : 0;
   if (![...Object.values(area),scale,width,height].every(Number.isFinite) || scale <= 0 || width < 1 || height < 1 || width > max || height+footer > max) throw new Error('出力寸法が範囲外です。範囲または倍率を確認してください。');
-  return { area, scale, width, height, footer, compass: options.includeCompass ?? false };
+  // 文字・方眼の表示判定は通常の倍率を使う。小数の範囲は丸め誤差も拡大しないよう保存時にだけ丸める。
+  let ratio = 1;
+  if (options.includeHighResolution && Math.max(width,height+footer) < max) {
+    width = area.width * scale;
+    height = area.height * scale;
+    ratio = max / Math.max(width,height+footer);
+  }
+  const pixels = { width: Math.round(width*ratio), height: Math.round((height+footer)*ratio), ratio };
+  return { area, scale, width, height, footer, coordinates, brand, compass: options.includeCompass ?? false, pixels };
 }
 
 /** 指定矩形をクリップしてPNGへ変換する。@param frame 描画条件 @param draw 図面描画 @param summary フッターの概要 @returns PNG */
 export async function renderPNG(frame: ExportFrame, draw: (ctx: CanvasRenderingContext2D, scale: number, ox: number, oy: number) => void, summary: ExportSummary): Promise<Blob> {
   const canvas = document.createElement('canvas');
-  canvas.width = frame.width; canvas.height = frame.height + frame.footer;
+  const {width,height,ratio} = frame.pixels;
+  canvas.width = width; canvas.height = height;
   try {
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('PNGを描画できません。');
-    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, frame.width, frame.height); ctx.clip();
+    ctx.scale(ratio,ratio);
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, width/ratio, Math.round(frame.height*ratio)/ratio); ctx.clip();
     draw(ctx, frame.scale, -frame.area.x*frame.scale, -frame.area.y*frame.scale);
     ctx.restore();
     if (frame.compass) await drawExportCompass(ctx, frame.width, frame.height, summary.north);

@@ -42,12 +42,12 @@ export function drawTunnelPart(ctx:CanvasRenderingContext2D,tunnel:Tunnel,part:T
   ctx.restore();
 }
 
-/** 各トンネルの確定した部位を順に描く。@param ctx 描画先 @param surface 編集面 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @param hiddenId 非表示ID @param selectedId 選択ID @returns なし */
-export function drawTunnels(ctx:CanvasRenderingContext2D,surface:TunnelSurface,scale:number,ox:number,oy:number,hiddenId?:string,selectedId?:string):void {
+/** 各トンネルの確定した部位を順に描く。@param ctx 描画先 @param surface 編集面 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @param hiddenId 非表示ID @param selectedId 選択ID @param names 名称・補足表示 @returns なし */
+export function drawTunnels(ctx:CanvasRenderingContext2D,surface:TunnelSurface,scale:number,ox:number,oy:number,hiddenId?:string,selectedId?:string,names=true):void {
   const step=scale/surface.division;
   for(const tunnel of surface.tunnels ?? []) {
     if(tunnel.id===hiddenId) continue;
-    for(const part of tunnelParts(tunnel)) drawTunnelPart(ctx,tunnel,part,step,scale,ox,oy,!!tunnel.controls && tunnel.id===selectedId);
+    for(const part of tunnelParts(tunnel)) if(names || (part!=='name' && part!=='subtitle')) drawTunnelPart(ctx,tunnel,part,step,scale,ox,oy,!!tunnel.controls && tunnel.id===selectedId);
   }
 }
 

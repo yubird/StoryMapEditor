@@ -36,3 +36,71 @@ async function overviewCache({ page }: { page: Page }): Promise<void> {
   }
 }
 test('縮小画像の再利用・セル更新・辞書差替え・施設変更・出力詳細経路', overviewCache);
+
+test('地域の概観でも施設の凹みと駅の穴を保ち、線路を施設・駅と坑口の奥に描く', /** 概観の切替前後とPNGの描画経路を照合する。@param fixture ブラウザ @returns 完了 */ async ({ page }) => {
+  await page.goto('/');
+  const samples = await page.evaluate(/** 凹みと穴の色、線路と輪郭・坑口の描画順を調べる。@param なし @returns 倍率別の描画結果 */ async () => {
+    const render = '/src/features/canvas/render.ts', model = '/src/features/map/document.ts';
+    const grid = '/src/utils/grid.ts', tunnels = '/src/features/tunnel/endpoints.ts';
+    const { drawDocument } = await import(render), { createDocument, addFacility } = await import(model);
+    const { point } = await import(grid), { createEndpointTunnel } = await import(tunnels);
+    const doc = createDocument(128, 64);
+    for (const left of [4, 28, 90]) {
+      const item = addFacility(doc, left, 8, left === 90 ? 'station' : 'facility');
+      item.cells = [];
+      for (let x = 0; x < 64; x++) for (let y = 0; y < 64; y++) {
+        if (x < 12 || y >= 52 || (left !== 4 && (x >= 52 || y < 12))) item.cells.push(x + ',' + y);
+        else doc.paint[(left * 4 + x) + ',' + (32 + y)] = left === 4 ? 'road' : 'water';
+      }
+    }
+    const track = { id: 'rail', start: point(208, 57, 4), end: point(359, 57, 4), endConnection: { stationId: doc.facilities[2].id } };
+    doc.trackLines = [track];
+    doc.tunnels = [createEndpointTunnel({ x: 256, y: 57.5 }, { x: 312, y: 57.5 }, 12)];
+    const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d')!;
+    canvas.width = 512; canvas.height = 256;
+    const samples = [], colors: string[] = [], original = CanvasRenderingContext2D.prototype.stroke;
+    let crosses: boolean | undefined;
+    /** 概観の合成面と最終画像に描く線の順番を記録する。@param args パス @returns なし */
+    function record(this: CanvasRenderingContext2D, ...args: unknown[]): void {
+      colors.push(String(this.strokeStyle));
+      if (this.strokeStyle === '#e5b93f') {
+        const probe = this.getTransform().transformPoint({ x: 220, y: 57.5 });
+        crosses = this.isPointInStroke(probe.x, probe.y);
+      }
+      Reflect.apply(original, this, args);
+    }
+    CanvasRenderingContext2D.prototype.stroke = record;
+    try {
+      for (const scale of [1, 1.984, 2, 2.048, 4]) {
+        for (const screen of [true, false]) {
+          // ブロックの縮小合成で変わる地色は同じ倍率・経路の下地と比較する。
+          drawDocument(ctx, { ...doc, facilities: [], trackLines: [] }, scale, 0, 0, screen);
+          const road = pixel(12, 16), water = pixel(36, 16), pond = pixel(98, 16);
+          colors.length = 0; crosses = undefined;
+          drawDocument(ctx, doc, scale, 0, 0, screen);
+          /** 基準セル位置のRGBを読む。@param x 列 @param y 行 @returns RGB */
+          function pixel(x: number, y: number): number[] { return [...ctx.getImageData(x * scale, y * scale, 1, 1).data].slice(0, 3); }
+          const trackIndex = colors.indexOf('#e5b93f'), outlineIndex = colors.indexOf('#60645b'), portalIndex = colors.indexOf('#595959');
+          const rail = crosses;
+          crosses = undefined;
+          track.start = point(240, 57, 4);
+          drawDocument(ctx, doc, scale, 0, 0, screen);
+          const moved = crosses;
+          track.start = point(208, 57, 4);
+          samples.push({ scale, screen, road, water, pond, trackIndex, outlineIndex, portalIndex, rail, moved,
+            notch: pixel(12, 16), yard: pixel(36, 16), station: pixel(98, 16), wall: pixel(5, 16) });
+        }
+      }
+    } finally { CanvasRenderingContext2D.prototype.stroke = original; }
+    return samples;
+  });
+  for (const sample of samples) {
+    expect(sample.road[0]).toBeLessThan(120);
+    expect(sample.water[2]).toBeGreaterThan(sample.water[0]);
+    expect(sample).toMatchObject({ notch: sample.road, yard: sample.water, station: sample.pond, wall: [255, 255, 255] });
+    expect(sample.trackIndex).toBeGreaterThanOrEqual(0);
+    expect(sample.outlineIndex).toBeGreaterThan(sample.trackIndex);
+    expect(sample.portalIndex).toBeGreaterThan(sample.outlineIndex);
+    expect(sample).toMatchObject({ rail: true, moved: false });
+  }
+});
