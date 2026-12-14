@@ -4,7 +4,7 @@
 
 | 計画・概要 | 進捗・検討資料 | 対応する現行仕様 |
 | --- | --- | --- |
-| 描画域仕様の整理：ワールド・地域・間取りの重なり順と表示条件を整理する | [文書整理中](work_20261214_drawing-area-spec/README.md) | [表示の重なり順](../specs/L4/ui.render-cache.md#表示の重なり順) |
+| 描画域仕様の整理：ワールド・地域・間取りの重なり順と表示条件を整理する | [仕様反映をユーザー確認済み](work_20261214_drawing-area-spec/README.md) | [描画域仕様](../specs/L4/ui.drawing-area.md) |
 
 リリースはパッチも含めて版ごとに、独立した計画は作業ごとに着手時に登録する。`main` にマージしたら完了欄に移す。[計画と作業フォルダの運用](../specs/application-version.md#文書の役割と保存形式との区別)
 
@@ -53,3 +53,8 @@
 - [#1 FinderのQuick Lookで .smepkg の地域概観をプレビューする](https://github.com/yubird/StoryMapEditor/issues/1)
 - [#5 Electrobun版を試作し、macOSでElectron版と比較する（PoC）](https://github.com/yubird/StoryMapEditor/issues/5)
 - [#6 ワールド・地域・間取りに画像を下書きとして表示できるレイヤーを追加する](https://github.com/yubird/StoryMapEditor/issues/6)
+- [#7 地域・間取りでコメントの中心をクリックすると背面の光源が選択される](https://github.com/yubird/StoryMapEditor/issues/7)
+- [#8 地域マップの概観で施設の凹みや穴が塗りつぶされ、線路の重なり順が変わる](https://github.com/yubird/StoryMapEditor/issues/8)
+- [#9 地域・間取りでコメントや光源が行列見出しに重なり、光源の操作判定も見出しに及ぶ](https://github.com/yubird/StoryMapEditor/issues/9)
+- [#10 間取りを縮小しても分割セル線が残り、方眼が図面を覆う](https://github.com/yubird/StoryMapEditor/issues/10)
+- [#11 PNG・MCP画像でワールドだけ出力倍率によって方眼線が入る](https://github.com/yubird/StoryMapEditor/issues/11)

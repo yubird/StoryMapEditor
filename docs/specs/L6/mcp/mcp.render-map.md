@@ -34,7 +34,9 @@ diagram＋kind=whole、diagram＋area、viewport 単独（pixelsPerCell 必須�
 
 地域トンネルのIDを中心に指定できる。確定した両坑口・点線・名称を描画し、その時点で画像に含まれる部位を [get_map_legend](mcp.get-map-legend.md) で照会できる。
 
-ワールド・地域では確定済みのルートを描く。編集用の下書き・制御点や探索結果の強調は含めない。設定ルートのIDを指定して描画し、[get_map_legend](mcp.get-map-legend.md) で線の色・移動手段ID・速度比率を照会できる。
+方眼・ルート・コメントの表示対象と建物・光源の合成順は[描画域仕様の閲覧と画像出力](../../L4/ui.drawing-area.md#閲覧と画像出力)を参照する。
+
+設定ルートのIDを指定して描画し、[get_map_legend](mcp.get-map-legend.md) で線の色・移動手段ID・速度比率を照会できる。
 
 ## 呼び出しと応答例
 
