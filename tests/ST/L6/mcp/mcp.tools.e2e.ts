@@ -182,6 +182,11 @@ async function inspectEditor(): Promise<void> {
       for (const name of ['get_editor_context','get_place']) {
         expect(listing).toContainEqual(expect.objectContaining({name,description:expect.stringMatching(/equivalentLedWatts.*同程度の明るさを持つLEDランプ/)}));
       }
+      for (const name of ['render_map','get_map_legend']) {
+        expect(listing).toContainEqual(expect.objectContaining({name,description:expect.stringMatching(/直近8件.*5分間.*壁灯.*床側/)}));
+      }
+      expect(listing).toContainEqual(expect.objectContaining({name:'get_map_legend',description:expect.stringMatching(/visible.*照会範囲.*pointContext.room.*markerVisible/)}));
+      expect(listing).toContainEqual(expect.objectContaining({name:'render_map',description:expect.stringMatching(/zoomPercentとsize.*中心指定.*専用/)}));
       await page.locator('#file').setInputFiles({name:'mcp.smepkg',mimeType:'application/x-smepkg',buffer});
       await expect(page.getByLabel('ワールド表示キャンバス')).toBeVisible();
       await expect(page.locator('#status')).toHaveText('作品を読み込みました。');
@@ -197,6 +202,13 @@ async function inspectEditor(): Promise<void> {
       const issues=await page.locator('.world-region-validation.error').evaluateAll(/** 作品検証時のエラーを読む。@param markers 失敗表示 @returns エラー各件 */ markers=>markers.map(/** 詳細を取得する。@param marker 表示 @returns 詳細 */ marker=>marker.getAttribute('aria-label')));
       expect(issues).toEqual([]);
       const worldQuery={diagram:world.viewport.diagram};
+      for (const [args,reason] of [
+        [{...worldQuery,kind:'whole',zoomPercent:200},/zoomPercent.*中心指定.*kind=whole.*省略/],
+        [{...worldQuery,area:{x:0,y:0,width:4,height:4},zoomPercent:150},/zoomPercent.*中心指定.*area.*省略/],
+        [{viewport:world.viewport,size:'近傍'},/size.*中心指定.*viewport.*省略/],
+      ] as const) {
+        expect(await call('render_map',args)).toMatchObject({isError:true,content:[{text:expect.stringMatching(reason)}]});
+      }
       expect((await call('find_places',{...worldQuery,kind:'route'})).structuredContent.places).toEqual(
         expect.arrayContaining([expect.objectContaining({id:worldLine.id}),expect.objectContaining({id:crossing.id})]));
       const viaCrossing = [{regionId:TEST_REGION_ID},{x:11.5,y:2.5},{x:11.5,y:6.5}];
@@ -516,6 +528,14 @@ async function inspectEditor(): Promise<void> {
         expect.objectContaining({kind:'grid',base:true,subdivision:true}),
         expect.objectContaining({kind:'room',textVisible:false,visible:false}),expect.objectContaining({kind:'building',visible:false}),
         expect.objectContaining({kind:'comment',id:floorMemo.commentId})]));
+      const roomImage=(await call('render_map',{diagram,area:{x:0,y:0,width:6,height:6},includeLights:true})).structuredContent;
+      const roomLegend=await call('get_map_legend',{renderId:roomImage.renderId,id:west.id});
+      expect(roomLegend.structuredContent.entries).toContainEqual(expect.objectContaining({kind:'room',id:west.id,visible:true,nameVisible:true}));
+      const corner=(await call('get_map_legend',{renderId:roomImage.renderId,point:{x:48,y:48}})).structuredContent;
+      expect(corner.pointContext.room.id).toBe(west.id);
+      expect(corner.entries).toContainEqual(expect.objectContaining({kind:'room',id:west.id,visible:false,nameVisible:false}));
+      const wallCell=(await call('get_map_legend',{renderId:roomImage.renderId,point:{x:159,y:84}})).structuredContent;
+      expect(wallCell.entries).toContainEqual(expect.objectContaining({kind:'light',id:lightId,markerVisible:true,surface:'壁・塀'}));
       const overview=(await call('get_floorplan_overview',{includeSiteShape:true})).structuredContent;
       expect(overview).toMatchObject({buildings:[{...registeredBuilding,floors:[{number:1,rooms:[{id:west.id}]},{number:2,rooms:[]}]}],
         floors:[{number:1,unassignedRooms:[{id:east.id}]},{number:2,unassignedRooms:[]}],site:{areaSquareMeters:(41*25-1)/16,bounds:{x:0,y:0,width:10.25,height:6.25}}});
@@ -607,6 +627,26 @@ async function inspectEditor(): Promise<void> {
       expect((await context()).structuredContent.selection).toMatchObject({kind:'light',id:lightId,surface:'壁・塀',equivalentLedWatts:5,heightCm:140,verticalContext:{levels:[{floorNumber:1,ceiling:expect.stringContaining('吹き抜けの可能性')},{floorNumber:2,enclosingBuilding:registeredBuilding}]}});
       await selectCanvasAt(page,{x:3,y:3});
       expect((await context()).structuredContent.selection).toMatchObject({kind:'room',id:west.id});
+      // モードをまたいで8件を保持し、凡例を読み直しても破棄順や有効期限は変わらない。
+      const time=Date.now();
+      await page.clock.setFixedTime(time);
+      const history=[];
+      for (const source of [worldQuery.diagram,regionDiagram,diagram,upperDiagram,diagram,regionDiagram,upperDiagram,diagram]) {
+        const rendered=await call('render_map',{diagram:source,area:{x:0,y:0,width:4,height:4}});
+        expect(rendered.isError,JSON.stringify(rendered.content).slice(0,250)).toBeFalsy();
+        history.push(rendered.structuredContent.renderId);
+      }
+      const oldest={renderId:history[0]},second={renderId:history[1]};
+      expect((await call('get_map_legend',oldest)).structuredContent).toMatchObject(oldest);
+      await page.clock.setFixedTime(time+60000);
+      const ninth=(await call('render_map',{workId,commentId:floorMemo.commentId,zoomPercent:200,size:'近傍'})).structuredContent;
+      expect(ninth).toMatchObject({zoomPercent:200,width:768});
+      expect(await call('get_map_legend',oldest)).toMatchObject({isError:true,content:[{text:expect.stringMatching(/直近8件.*5分.*render_map/)}]});
+      await page.clock.setFixedTime(time+299999);
+      expect((await call('get_map_legend',second)).structuredContent).toMatchObject(second);
+      await page.clock.setFixedTime(time+300000);
+      expect((await call('get_map_legend',second)).isError).toBe(true);
+      expect((await call('get_map_legend',{renderId:ninth.renderId})).structuredContent).toMatchObject({renderId:ninth.renderId});
       await verifyCancellation(page,endpoint,token,diagram,init);
     } finally { await app.evaluate(quitApp); await app.close(); }
     await expect.poll(/** アプリ終了後の切断を確かめる。@param なし @returns 接続が終了したか */ async () => {

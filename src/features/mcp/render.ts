@@ -80,7 +80,12 @@ function snapshot(data:RenderData,area:Bounds):RenderData {
 /** 指定した範囲をアプリと同じ倍率で解決して描画する。@param cache 作品の描画履歴 @param data 描画モデル @param args 指定範囲 @param signal 要求の寿命 @param center 解決済みの中心 @param targetBounds 中心対象の登録形状の外接矩形 @param markers 対象図面のコメント @returns PNGと範囲の情報 */
 export async function renderMap(cache:RenderCache,data:RenderData,args:RenderArgs,signal:AbortSignal,center?:Cell,targetBounds:Bounds|null=null,markers:WorkComment[]=[]) {
   const sources=Number(!!args.viewport)+Number(!!args.area)+Number(!!center)+Number(args.kind==='whole');
-  if (sources!==1 || (!center && (args.size || args.zoomPercent!==undefined))) throw new Error('全体・矩形・表示範囲・中心のいずれか一つを指定してください。');
+  if (sources!==1) throw new Error('全体・矩形・表示範囲・中心のいずれか一つを指定してください。');
+  if (!center && (args.size!==undefined || args.zoomPercent!==undefined)) {
+    const fields=args.zoomPercent===undefined?'size':args.size===undefined?'zoomPercent':'zoomPercent と size';
+    const source=args.viewport?'viewport':args.area?'area':'kind=whole';
+    throw new Error(`${fields} は中心指定（diagram と id、または workId と commentId）専用です。${source} では ${fields} を省略してください。`);
+  }
   const size=args.size ?? '近傍', zoomPercent=args.zoomPercent ?? 100;
   let request:FrameRequest;
   if (center) request={kind:'center',center,size,zoom:zoomPercent/100};
