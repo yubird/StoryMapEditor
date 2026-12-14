@@ -44,6 +44,7 @@
 | 1.0.1 施設の登場状態の切り替えを修正（2026年12月13日マージ・公開） | [GitHub Releases v1.0.1](https://github.com/yubird/StoryMapEditor/releases/tag/v1.0.1) | [地域・間取りの基本操作](../specs/L5/editor.floorplan-editing.md) |
 | 1.1.0 ワールドに1km縮尺を追加し、StoryMapConverterを同梱（2026年12月13日マージ・公開） | [計画と完了記録](../history/1.1.0/README.md#完了記録)・[GitHub Releases v1.1.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.1.0) | [ワールド](../specs/L5/editor.world.md)・[保存形式v13.0](../specs/L1/io.package-file.md)・[形式移行・縮尺変更・修復](../specs/L5/converter/converter.conversion.md) |
 | 1.1.1 ワールドの地点をセル中央・交点にドラッグし、近すぎる新規配置と移動を拒否する（2026年12月13日マージ・公開） | [計画と完了記録](../history/1.1.1/README.md#完了記録)・[GitHub Releases v1.1.1](https://github.com/yubird/StoryMapEditor/releases/tag/v1.1.1) | [ワールド](../specs/L5/editor.world.md)・[縮尺変更](../specs/L3/converter/converter.world-scale.md) |
+| 描画域仕様の整理（2026年12月14日マージ） ワールド・地域・間取りの描画順と表示条件を集約 | [計画と完了記録](../history/work_20261214_drawing-area-spec/README.md#完了記録)・[仕様照合レポート](../history/work_20261214_drawing-area-spec/report.md) | [描画域仕様](../specs/L4/ui.drawing-area.md) |
 
 [公式サンプル](../specs/L1/io.package-file.md#形式変更の検証)は保存形式12.0から各版の定義と一緒に管理する。作成・更新時は、作者のローカル環境にある `output/1.0.0/README.md`（Q6・AI13）を参照する。このファイルはGit管理外のため、リポジトリには含まれない。作業の詳細はこのファイル内に留める。
 
@@ -52,3 +53,9 @@
 - [#1 FinderのQuick Lookで .smepkg の地域概観をプレビューする](https://github.com/yubird/StoryMapEditor/issues/1)
 - [#5 Electrobun版を試作し、macOSでElectron版と比較する（PoC）](https://github.com/yubird/StoryMapEditor/issues/5)
 - [#6 ワールド・地域・間取りに画像を下書きとして表示できるレイヤーを追加する](https://github.com/yubird/StoryMapEditor/issues/6)
+- [#7 地域・間取りでコメントの中心をクリックすると背面の光源が選択される](https://github.com/yubird/StoryMapEditor/issues/7)
+- [#8 地域マップの概観で施設の凹みや穴が塗りつぶされ、線路の重なり順が変わる](https://github.com/yubird/StoryMapEditor/issues/8)
+- [#9 地域・間取りでコメントや光源が行列見出しに重なり、光源の操作判定も見出しに及ぶ](https://github.com/yubird/StoryMapEditor/issues/9)
+- [#10 間取りを縮小しても分割セル線が残り、方眼が図面を覆う](https://github.com/yubird/StoryMapEditor/issues/10)
+- [#11 PNG・MCP画像でワールドだけ出力倍率によって方眼線が入る](https://github.com/yubird/StoryMapEditor/issues/11)
+- [#12 【継続】機能を横断して現行仕様・実装・テストを照合し、保守しやすい形に整理する](https://github.com/yubird/StoryMapEditor/issues/12)
