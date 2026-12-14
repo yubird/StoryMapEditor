@@ -1,13 +1,20 @@
 import { snapObject } from '../../../src/features/placed-assets/object-snap.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CANVAS_METRICS, cellPixels, scaledPixels, gridPixels, pixelsToGrid, fontGridSize, wallMetrics, handleMetrics, handleHit, entranceMetrics, directionMetrics, canvasOrigin, canvasToGrid, canvasBufferSize } from '../../../src/features/canvas/metrics.ts';
+import { CANVAS_METRICS, cellPixels, scaledPixels, gridPixels, visibleGridDivision, pixelsToGrid, fontGridSize, wallMetrics, handleMetrics, handleHit, entranceMetrics, directionMetrics, canvasOrigin, canvasToGrid, canvasBufferSize } from '../../../src/features/canvas/metrics.ts';
 import { canvasScrollAt } from '../../../src/features/canvas/viewport.ts';
 import { createDocument, addFacility } from '../../../src/features/map/document.ts';
 import { createFloorplan } from '../../../src/features/floorplan/document.ts';
 import { makeObject } from '../../../src/features/placed-assets/objects.ts';
 import { objectOverlapsWall } from '../../../src/features/placed-assets/object-wall-snap.ts';
 import { point, position, rectangle } from '../../../src/utils/grid.ts';
+
+test('方眼は線間隔6画素以上の基準線と分割線だけを描く', /** 表示境界の両側を確認する。@param なし @returns なし */ () => {
+  for (const scale of [0, 2, 5.999, 6, 6.001, 23.999, 24, 24.001]) {
+    assert.equal(visibleGridDivision(scale, 1), scale < 6 ? 0 : 1);
+    assert.equal(visibleGridDivision(scale, 4), scale < 6 ? 0 : scale < 24 ? 1 : 4);
+  }
+});
 
 /** 倍率・分割・DPRを変えても図面座標と文字の図面寸法が変わらない。@param なし @returns なし */
 function coordinateInvariant(): void {

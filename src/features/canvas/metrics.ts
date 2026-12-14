@@ -23,6 +23,11 @@ export function cellPixels(zoom: number): number { return CANVAS_METRICS.baseCel
 export function scaledPixels(basePx: number, scale: number): number { return basePx * scale / CANVAS_METRICS.baseCellPx; }
 /** 分割セル1個をCSS画素へ換算する。@param scale 基準セル画素数 @param division 分割数 @returns 分割セル画素数 */
 export function gridPixels(scale: number, division: number): number { return scale / division; }
+/** 方眼の間隔が6画素以上になる分割数を返す。@param scale 基準セルの画素幅 @param division 元の分割数 @returns 非表示は0、基準線のみは1、分割線も描く場合は元の分割数 */
+export function visibleGridDivision(scale: number, division: number): number {
+  if (scale < 6) return 0;
+  return gridPixels(scale, division) >= 6 ? division : 1;
+}
 /** CSS画素の距離を分割セルへ換算する。@param pixels CSS画素距離 @param scale 基準セル画素数 @param division 分割数 @returns 分割セル距離 */
 export function pixelsToGrid(pixels: number, scale: number, division: number): number { return pixels / gridPixels(scale, division); }
 /** 保存された文字サイズを分割座標上の文字高へ換算する。@param fontSize 保存サイズ @param division 分割数 @returns 分割座標の文字高 */

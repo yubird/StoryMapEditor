@@ -100,6 +100,10 @@ test('閲覧専用でコメントと目印を選択し一覧ジャンプ後に�
   await canvas.click({ position: await canvasPoint(page, { x: 2.3, y: 12.375 }) });
   await expect(localInfo).toContainText('章全体に関わる場所。');
   await expect(page.getByRole('button', { name: 'コメントを編集', exact: true })).toHaveCount(0);
+  await canvas.click({ position: { x: 16, y: 96 } });
+  await expect(localInfo).not.toContainText('章全体に関わる場所。');
+  await canvas.click({ position: await canvasPoint(page, { x: 2.3, y: 12.375 }) });
+  await expect(localInfo).toContainText('章全体に関わる場所。');
   await canvas.click({ position: await canvasPoint(page, { x: 7.5, y: 12.5 }) });
   await expect(localInfo).not.toContainText('章全体に関わる場所。');
   await page.locator('#map-tools').getByRole('button', { name: '計測', exact: true }).click();

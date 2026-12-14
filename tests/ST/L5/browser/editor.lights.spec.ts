@@ -1,6 +1,12 @@
 import { enclosure, structureDocument } from '../../../helpers/structure.ts';
 import { deleteUpperFloor } from '../../../../src/features/floorplan/levels.ts';
-import { load } from '../../../helpers/editor-workspace.ts';
+import { standard } from '../../../../src/features/lights/model.ts';
+import { point } from '../../../../src/utils/grid.ts';
+import { WorkPackage } from '../../../../src/features/persistence/work-package.ts';
+import { parseMapModel } from '../../../../src/features/persistence/files.ts';
+import { commentFixture } from '../../../helpers/comment-fixture.ts';
+import { decodeFixture, TEST_REGION_ID } from '../../../helpers/package-codec.ts';
+import { load, downloadWork } from '../../../helpers/editor-workspace.ts';
 import { canvasPoint, selectFacility, switchFloor, enterFloorplan } from '../../../helpers/canvas.ts';
 import { clickCell as planClick, drag, chooseErase } from '../../../helpers/floorplan-editor.ts';
 import { test, expect, type Page } from '@playwright/test';
@@ -256,3 +262,98 @@ test('光源プリセットは標準の位置を保ち追加分を並べ替え�
   await rail.click(); await rail.click();
   await expect(names).toHaveText(['標準的な光源','変更した壁灯']);
 });
+
+for (const mode of ['region', 'floorplan'] as const) {
+  test((mode === 'region' ? '地域' : '間取り') + 'のコメントと光源を見た目順に選び、見出しと図面外への移動を取り消す', /** 重なり、クリップ、移動履歴と保存結果を調べる。@param fixture ブラウザ @returns 完了 */ async ({ page }) => {
+    const { region, facility, data } = commentFixture(), plan = facility.floorplan!, floor = mode === 'floorplan';
+    region.cols = region.rows = plan.cols = plan.rows = 64;
+    const view = floor ? plan : region;
+    const comment = data.comments.find(/** 対象図面のコメントを選ぶ。@param item コメント @returns 対象か */ item => item.commentTarget === mode)!;
+    comment.position = point(20, 20, 4);
+    view.lights = [{ ...standard, id: crypto.randomUUID(), cell: { x: 20, y: 20 }, edges: [], insets: {} }];
+    await page.addInitScript(/** 光源の常時表示だけデスクトップ起動時の通知を再現する。@param なし @returns なし */ () => {
+      Object.assign(window, { desktop: {
+        /** ブラウザ用の保存操作を維持して起動後に表示を通知する。@param apply 表示状態の反映 @returns なし */
+        onLightDefault(apply: (enabled: boolean) => void) {
+          delete window.desktop;
+          window.addEventListener('load', /** 光源を表示する。@param なし @returns なし */ () => apply(true), { once: true });
+        }
+      }});
+    });
+    await load(page, region);
+    if (floor) { await selectFacility(page, facility); await enterFloorplan(page); }
+    const tools = page.locator(floor ? '#plan-tools' : '#map-tools'), info = page.locator('#selection-info');
+    const canvas = page.locator('#map-canvas'), zoom = page.locator('#zoom input');
+    await zoom.fill('100'); await zoom.press('Enter');
+    /** 図面の表示を移して再描画を待つ。@param x 横スクロール @param y 縦スクロール @returns 完了 */
+    async function scroll(x: number, y: number) {
+      await page.locator('#stage').evaluate(/** 移動と描画を待つ。@param el ステージ @param pos 位置 @returns 完了 */ async (el, pos) => {
+        el.scrollTo(pos.x, pos.y);
+        await new Promise(requestAnimationFrame); await new Promise(requestAnimationFrame);
+      }, { x, y });
+    }
+    /** ルーラー上に記号がはみ出していないか比較する。@param top 上側か左側か @returns 見出しの一部の画素 */
+    async function ruler(top: boolean) {
+      return canvas.evaluate(/** 記号と重なる帯を取得する。@param el キャンバス @param horizontal 上側か @returns RGBA */
+        (el: HTMLCanvasElement, horizontal) => {
+          const ctx = el.getContext('2d')!;
+          return [...(horizontal ? ctx.getImageData(184, 27, 88, 5) : ctx.getImageData(27, 184, 5, 24)).data];
+        }, top);
+    }
+    /** キャンバス内の経由点を順にドラッグする。@param path ローカル座標列 @returns 完了 */
+    async function moveMarker(...path: [number, number][]) {
+      const box = (await canvas.boundingBox())!;
+      await page.mouse.move(box.x + path[0][0], box.y + path[0][1]); await page.mouse.down();
+      for (const [x, y] of path.slice(1)) await page.mouse.move(box.x + x, box.y + y, { steps: 4 });
+      await page.mouse.up();
+    }
+    /** 保存した作品から両方の座標を復元する。@param commentX コメントの分割列 @param lightX 光源の分割列 @returns 完了 */
+    async function checkSaved(commentX: number, lightX: number) {
+      const bytes = await downloadWork(page);
+      const work = await WorkPackage.open(new Blob([new Uint8Array(bytes)]));
+      await work.loadRegion(TEST_REGION_ID);
+      expect(work.commentData.comments.find(/** 移動対象を照合する。@param item コメント @returns 一致か */ item => item.commentId === comment.commentId)?.position).toEqual(point(commentX, 20, 4));
+      const doc = parseMapModel((await decodeFixture(bytes)).toString('utf8'));
+      expect((floor ? doc.facilities[0].floorplan! : doc).lights).toMatchObject([{ cell: { x: lightX, y: 20 } }]);
+      await expect(page.locator('#loading-dialog')).toBeHidden();
+    }
+    await scroll(480, 480);
+    await tools.getByRole('button', { name: '光源', exact: true }).click();
+    await canvas.click({ position: { x: 196, y: 196 } });
+    await expect(info).toContainText('光源');
+    await tools.getByRole('button', { name: '選択', exact: true }).click();
+    await moveMarker([196, 196], [260, 196]);
+    await expect(info).toContainText('コメント');
+    await canvas.click({ position: { x: 196, y: 196 } });
+    await expect(info).toContainText('光源');
+    const top = await ruler(true), left = await ruler(false);
+    await scroll(646, 480);
+    expect(await ruler(false)).toEqual(left);
+    await scroll(710, 480);
+    expect(await ruler(false)).toEqual(left);
+    await scroll(480, 646);
+    expect(await ruler(true)).toEqual(top);
+    await scroll(480, 640);
+    await moveMarker([260, 36], [260, 52], [260, 16]);
+    await moveMarker([196, 36], [196, 52], [196, 16]);
+    await scroll(480, 656);
+    await canvas.click({ position: { x: 196, y: 20 } });
+    await expect(info).toContainText('列');
+    await tools.getByRole('button', { name: '光源', exact: true }).click();
+    await canvas.click({ position: { x: 300, y: 20 } });
+    await expect(page.getByRole('dialog', { name: '光源を設置' })).toHaveCount(0);
+    await tools.getByRole('button', { name: '選択', exact: true }).click();
+    // 図面原点は (64,64)。ルーラーと図面の間にある余白で離す。
+    await scroll(448, 448);
+    await moveMarker([292, 228], [292, 100], [292, 48]);
+    await moveMarker([228, 228], [100, 228], [48, 228]);
+    await checkSaved(28, 20);
+    await page.locator('#undo').click();
+    await checkSaved(20, 20);
+    await page.locator('#redo').click();
+    await scroll(480, 640);
+    await moveMarker([260, 36], [260, 16], [292, 36]);
+    await moveMarker([196, 36], [196, 16], [228, 36]);
+    await checkSaved(32, 24);
+  });
+}

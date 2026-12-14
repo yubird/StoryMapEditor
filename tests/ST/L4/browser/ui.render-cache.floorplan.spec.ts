@@ -134,3 +134,38 @@ test('半ピクセルのパンに壁と塀の輪郭・接合部が追従する',
       }, plan);
     expect(results).toEqual([true, true]);
   });
+
+test('間取りと地域の方眼が同じ倍率で切り替わり、高DPIでも線の間隔を保つ', /** 実際の描画結果で基準線と分割線を比較する。@param fixture ブラウザ @returns 完了 */ async ({ page }) => {
+  await page.goto('/');
+  const samples = await page.evaluate(/** 無地の同じ範囲を縮小・再拡大して採色する。@param なし @returns モード別の線の有無 */ async () => {
+    const regionPath = '/src/features/canvas/render.ts', planPath = '/src/features/floorplan/render.ts';
+    const mapModel = '/src/features/map/document.ts', floorModel = '/src/features/floorplan/document.ts';
+    const { drawDocument } = await import(regionPath), { drawFloorplan } = await import(planPath);
+    const { createDocument, addFacility } = await import(mapModel), { createFloorplan } = await import(floorModel);
+    const doc = createDocument(64, 64), plan = createFloorplan(doc, addFacility(doc, 40, 40), false);
+    plan.site = []; plan.entrances = [];
+    const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d')!;
+    const results = [];
+    for (const dpr of [1, 2]) {
+      canvas.width = canvas.height = 128 * dpr;
+      ctx.scale(dpr, dpr);
+      for (const scale of [32, 24.01, 24, 23.99, 6.01, 6, 5.99, 4, 6, 24, 32]) {
+        for (const floor of [false, true]) {
+          if (floor) drawFloorplan(ctx, plan, scale, 0, 0, true);
+          else drawDocument(ctx, doc, scale, 0, 0, true);
+          /** 線を挟む画素の色を無地の背景と比較する。@param x CSS横位置 @returns 線の有無 */
+          function hasLine(x: number): boolean {
+            const row = Math.floor(2.5 * dpr), col = Math.round(x * dpr);
+            const data = ctx.getImageData(col - 1, row, 2, 1).data;
+            return data[0] < 255 || data[4] < 255;
+          }
+          results.push({ dpr, scale, floor, base: hasLine(scale * 2), sub: hasLine(scale * 2.5) });
+        }
+      }
+    }
+    return results;
+  });
+  for (const sample of samples) {
+    expect(sample).toMatchObject({ base: sample.scale >= 6, sub: sample.scale >= 24 });
+  }
+});

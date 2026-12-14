@@ -20,7 +20,7 @@ import type { LevelConnection } from './model.ts';
 import { facilityCells } from '../map/document.ts';
 import { drawTerrainCells } from '../canvas/terrain-paint.ts';
 import { landscape } from './environment.ts';
-import { drawEntranceMarker, drawStairs, drawTracks, drawPlacedAssets, drawPlacedLabels } from '../canvas/render.ts';
+import { drawGrid, drawEntranceMarker, drawStairs, drawTracks, drawPlacedAssets, drawPlacedLabels } from '../canvas/render.ts';
 import type { CellKey } from '../../models/map.ts';
 import { bounds, cell, position } from '../../utils/grid.ts';
 import { drawSelectionCorner, outline, outlineShape, drawShapeOutline } from '../canvas/render.ts';
@@ -43,11 +43,7 @@ export function drawFloorplan(ctx: CanvasRenderingContext2D, plan: Floorplan, sc
   const environment = landscape(plan);
   if (hiddenShapeId) environment.facilities = plan.stations.filter(/** 下書きの元の駅を除く。@param item 駅 @returns 描画するか */ item => item.id !== hiddenShapeId);
   drawTracks(ctx, environment, scale, ox, oy); drawTrackLines(ctx, plan, scale, ox, oy); drawPlacedAssets(ctx, environment, scale, ox, oy);
-  if (grid) {
-    const width = ctx.canvas.width / (globalThis.devicePixelRatio || 1), height = ctx.canvas.height / (globalThis.devicePixelRatio || 1);
-    for (let x = Math.max(0, Math.floor(-ox / step)); x <= Math.min(plan.cols * n, Math.ceil((width - ox) / step)); x++) { ctx.strokeStyle = x % n ? '#aeb5a52a' : '#858b7b55'; ctx.lineWidth = CANVAS_METRICS.stroke.gridPx; ctx.beginPath(); ctx.moveTo(ox + x * step, oy); ctx.lineTo(ox + x * step, oy + plan.rows * scale); ctx.stroke(); }
-    for (let y = Math.max(0, Math.floor(-oy / step)); y <= Math.min(plan.rows * n, Math.ceil((height - oy) / step)); y++) { ctx.strokeStyle = y % n ? '#aeb5a52a' : '#858b7b55'; ctx.lineWidth = CANVAS_METRICS.stroke.gridPx; ctx.beginPath(); ctx.moveTo(ox, oy + y * step); ctx.lineTo(ox + plan.cols * scale, oy + y * step); ctx.stroke(); }
-  }
+  if (grid) drawGrid(ctx, plan, scale, ox, oy);
   const view = canvasView(ctx, step, ox, oy), visibleObjects = [];
   for (const item of plan.objects) { if (item.id === hiddenShapeId) continue; const p = position(item.origin, n), b = planShape(item.cells).area; if (!grid || intersects({ ...b, x: b.x + p.x, y: b.y + p.y }, view)) visibleObjects.push(item); }
   ctx.save(); if (dimObjects) ctx.globalAlpha *= .35;
