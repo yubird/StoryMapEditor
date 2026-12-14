@@ -4,7 +4,7 @@
 
 | 計画・概要 | 進捗・検討資料 | 対応する現行仕様 |
 | --- | --- | --- |
-| 1.2.0 描画・選択・方眼の修正（#7〜#11）、PNG出力設定（#13）とMCP画像・凡例（#14）の拡張 | [実装中](1.2.0/README.md) | [描画域](../specs/L4/ui.drawing-area.md)・[PNG出力](../specs/L6/png/png.export.md)・[MCP画像](../specs/L6/mcp/mcp.render-map.md)・[凡例](../specs/L6/mcp/mcp.get-map-legend.md) |
+| 1.2.0 描画・選択・方眼の修正（#7〜#11）、PNG出力設定（#13）とMCP画像・凡例（#14）の拡張 | [マージ判断待ち](1.2.0/README.md) | [描画域](../specs/L4/ui.drawing-area.md)・[PNG出力](../specs/L6/png/png.export.md)・[MCP画像](../specs/L6/mcp/mcp.render-map.md)・[凡例](../specs/L6/mcp/mcp.get-map-legend.md) |
 
 リリースはパッチも含めて版ごとに、独立した計画は作業ごとに着手時に登録する。`main` にマージしたら完了欄に移す。[計画と作業フォルダの運用](../specs/application-version.md#文書の役割と保存形式との区別)
 

@@ -1,6 +1,6 @@
 # render_map
 
-図面全体、指定位置、保存コメントの場面をPNGで取得する。描画範囲の計算は[PNG出力](../png/png.export.md)と共通。 [ツール一覧](README.md)・[共通の接続・応答仕様](mcp.protocol.md)
+図面全体、矩形、表示範囲、場所やコメントを中心にした範囲をPNGで取得する。同じ `renderId` の [get_map_legend](mcp.get-map-legend.md) は、PNGに描いた全要素を網羅する。描画範囲の計算は[PNG出力](../png/png.export.md)と共通。 [ツール一覧](README.md)・[共通の接続・応答仕様](mcp.protocol.md)
 
 ## 入力
 
@@ -15,10 +15,28 @@
 | `viewport` | object | 任意 | get_editor_context が返した viewport。 |
 | `size` | string | 任意 | 中心からの範囲。近傍・周辺・広域。既定は近傍。 |
 | `zoomPercent` | number | 任意 | 中心指定時の画素密度。0より大きく300以下。既定100。 |
-| `includeLights` | boolean | 任意 | 地域・間取りの光源記号を重ねる。既定false。 |
-| `includeBuildings` | boolean | 任意 | 間取りの敷地境界・対象階の登録建物範囲と名称を重ねる。既定false。 |
+| `include…` | boolean | 任意 | 以下の表示項目。要求の直下に指定し、その画像にだけ適用する。 |
 
-diagram＋kind=whole、diagram＋area、viewport 単独（pixelsPerCell 必須）、diagram＋id、workId＋commentId のいずれか。size と zoomPercent は中心指定の場合に使う。
+`diagram` と `kind=whole`、`diagram` と `area`、取得済みの `viewport`（pixelsPerCell必須）、`diagram` と `id`、`workId` と `commentId` のいずれか一つを使う。要求直下の `size` と `zoomPercent` は後二者の中心指定専用。全体・矩形・表示範囲に付けると省略すべき引数と適用条件を返す。
+
+全体は100%から必要に応じて縮小する。矩形は図面内の整数の基準セル座標で100%固定、地域は最大120列×120行。表示範囲は取得した範囲と画素密度を使う。全体以外で幅または高さが4096pxを超えるとエラーになる。
+
+### 表示項目
+
+本体のPNG設定とは独立し、編集画面や次の要求には反映しない。下表は対象図面・階での既定値。表示範囲では [get_editor_context](mcp.get-editor-context.md) の `viewport.layers` より要求直下の明示指定を優先する。取得時の表示情報がなければ該当する3項目はオフ。
+
+| 指定 | 対象 | 表示範囲 | その他 |
+| --- | --- | --- | --- |
+| `includeGrid`・`includeComments` | 方眼・コメント記号 | オン | オフ |
+| `includeBuildings`・`includeLights`・`includeAdjacentWalls` | 間取りの建物表示、地域・間取りの光源、間取りの参考壁 | 取得時の状態 | オフ |
+| `includeRegionNames`・`includeLandmarkNames` | ワールドの地域名・目印名 | オン | オン |
+| `includeDirectionNames`・`includeTunnelNames` | 地域の行き先名・トンネル名 | オン | オン |
+| `includeLabelNames` | 全図面の名称範囲名 | オン | オン |
+| `includeFacilityNames`・`includeTracks` | 地域の施設・駅名と線路、間取り1階の駅名と線路 | オン | オン |
+| `includeRoomNames`・`includeObjectNames` | 間取りの部屋名・家具と景観名 | オン | オン |
+| `includeRoutes` | ワールド・地域の確定ルート | オン | オン |
+
+名称には補足を含む。建物表示は敷地境界・表示階の登録建物の輪郭と名称を重ねる。参考壁は地下では1階、上階では直下階が対象。壁灯の記号は設置面の床側だけに描く。コメント本文、選択枠、操作中の下書き、見出し、コンパス、フッターは含めない。
 
 ## 応答項目
 
@@ -26,7 +44,8 @@ diagram＋kind=whole、diagram＋area、viewport 単独（pixelsPerCell 必須�
 
 | 項目名 | 型 | 意味・出現条件 |
 | --- | --- | --- |
-| `renderId` | string | 同じ描画時点の凡例を引くID。作品ごとに直近3枚、各2分まで保持する。 |
+| `renderId` | string | 同じ描画時点の凡例を引くID。開いている作品の生成成功順で直近8件、各画像の生成から5分間保持。照会で順序・期限は変わらない。9件目で最古のIDを破棄し、作品を閉じるとすべて失効する。 |
+| `layers` / `gridDivision` | object / integer | 図面・階に適用した表示条件と、実際の方眼（0はなし、1は基準線のみ、4は分割線も表示）。線間隔6px未満の線は省略する。 |
 | `area` / `pixelsPerCell` / `width` / `height` | object / number / integer / integer | 描画した基準セル矩形、1基準セルあたりの画素数、PNGの画素寸法。 |
 | `center` / `size` / `nextSize` | object / string / string または null | 中心指定時の基準セル座標と範囲。次の範囲は近傍→周辺→広域の順。広域では null。 |
 | `id` / `commentId` / `zoomPercent` / `targetClipped` | string / string / number / boolean | 中心指定時に対応するID、画素密度の倍率、登録範囲の見切れ。全体・矩形・viewport 指定では中心指定の項目を省略する。 |
@@ -69,6 +88,14 @@ diagram＋kind=whole、diagram＋area、viewport 単独（pixelsPerCell 必須�
   "origin": "topLeftZeroBased",
   "renderId": "faf92f5f-5ac1-4005-96c6-ae2f651201f1",
   "area": {"x": -3.875, "y": -4.875, "width": 12, "height": 12},
+  "layers": {
+    "includeGrid": false, "includeComments": false, "includeBuildings": false,
+    "includeLights": false, "includeAdjacentWalls": false, "includeRegionNames": false,
+    "includeLandmarkNames": false, "includeDirectionNames": false, "includeLabelNames": true,
+    "includeFacilityNames": true, "includeTunnelNames": false, "includeRoomNames": true,
+    "includeObjectNames": true, "includeTracks": true, "includeRoutes": false
+  },
+  "gridDivision": 0,
   "pixelsPerCell": 32,
   "width": 384,
   "height": 384,
@@ -89,7 +116,10 @@ PNGは同じ結果の `content[1]` に入る。画像データを短縮した例
 
 ## 関連実装・テスト
 
+- [地点との重なりを考慮したコメント記号の位置 `worldCommentMarker`](../../../../src/features/world/comment-marker.ts)
 - [描画Workerの `drawSavedRoutes` 呼び出し](../../../../src/features/mcp/render.worker.ts)
-- [`renderMap`](../../../../src/features/mcp/render.ts)
+- [表示条件の解決 `renderLayers` と範囲判定 `renderMap`](../../../../src/features/mcp/render.ts)
 - [`RenderCache`](../../../../src/features/mcp/render-cache.ts)
 - [編集状態からの要求振り分け](../../../../src/app/editor.ts)・[製品版テスト「ローカルMCPで起動中の編集状態を取得し、再起動後に再接続する」](../../../../tests/ST/L6/mcp/mcp.tools.e2e.ts)
+- [`mcpTools` の引数と説明](../../../../src/desktop/mcp/tools.ts)
+- [単体試験「render_mapは範囲の競合と中心指定専用の引数を区別して案内する」](../../../../tests/UT/L6/mcp/mcp.render-map.test.ts)

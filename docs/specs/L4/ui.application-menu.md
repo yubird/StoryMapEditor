@@ -137,7 +137,7 @@ macOSパッケージに含めるElectronの言語データは日本語と英語�
 | 実装 | `applyCommandState` | 編集・閲覧モードと処理中の状態に合わせてOSメニューを切り替える | [main.ts](../../../src/desktop/main.ts) |
 | テスト | Aboutのアプリ番号と対応データフォーマットは配布物・保存処理に一致する | About・配布物の番号と対応保存形式の一致を確認する | [ui.application-menu.e2e.ts](../../../tests/ST/L4/desktop/ui.application-menu.e2e.ts) |
 | テスト | 左上のファイル編集アイコン・吹き出し・共通ショートカット・パンくず改名 | 共通メニュー操作と画面コマンドを確認する | [ui.application-menu.spec.ts](../../../tests/ST/L4/browser/ui.application-menu.spec.ts) |
-| テスト | 製品版のヘルプ・ライセンス表示と同梱通知・編集復帰 | 目次・章・節の切り替え、本文の階層表示、ツール画像、同梱通知の展開、編集メニューの復帰を確認する | [ui.application-menu.e2e.ts](../../../tests/ST/L4/desktop/ui.application-menu.e2e.ts) |
+| テスト | 製品版のヘルプ・ライセンス表示と同梱通知・編集復帰 | 目次・章・節の切り替え、本文の階層表示、PNG出力の方法と高精細化の説明、ツール画像、同梱通知の展開、編集メニューの復帰を確認する | [ui.application-menu.e2e.ts](../../../tests/ST/L4/desktop/ui.application-menu.e2e.ts) |
 | テスト | 配布物の言語データは日本語と英語に限定される | パッケージに日本語と英語の言語データだけが含まれることを確認する | [ui.application-menu.e2e.ts](../../../tests/ST/L4/desktop/ui.application-menu.e2e.ts) |
 | テスト | 表示メニューはOSに統一し隣接階透過と建物名表示を操作できる | ネイティブメニューで階層透過と建物名の表示を切り替えられることを確認する | [ui.application-menu.e2e.ts](../../../tests/ST/L4/desktop/ui.application-menu.e2e.ts) |
 | テスト | ツール吹き出しの全対象即時表示・SVGホバー・フェード・フォーカス・スクロール | アイコンのホバー・フォーカス・スクロールによる吹き出しの表示と解除を確認する | [ui.application-menu.spec.ts](../../../tests/ST/L4/browser/ui.application-menu.spec.ts) |
