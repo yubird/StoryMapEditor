@@ -58,3 +58,4 @@
 - [#9 地域・間取りでコメントや光源が行列見出しに重なり、光源の操作判定も見出しに及ぶ](https://github.com/yubird/StoryMapEditor/issues/9)
 - [#10 間取りを縮小しても分割セル線が残り、方眼が図面を覆う](https://github.com/yubird/StoryMapEditor/issues/10)
 - [#11 PNG・MCP画像でワールドだけ出力倍率によって方眼線が入る](https://github.com/yubird/StoryMapEditor/issues/11)
+- [#12 【継続】機能を横断して現行仕様・実装・テストを照合し、保守しやすい形に整理する](https://github.com/yubird/StoryMapEditor/issues/12)
