@@ -1,3 +1,4 @@
+import { openContent } from '../../../../helpers/png.ts';
 import { namedRegionFixture } from '../../../../helpers/package.ts';
 import { encodeFixture } from '../../../../helpers/package-codec.ts';
 import { test, expect, _electron } from '@playwright/test';
@@ -31,9 +32,15 @@ async function exportPNG():Promise<void> {
     await page.locator('#file').setInputFiles({ name: 'png.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(namedRegionFixture())) });
     await page.locator('.world-header').getByRole('button',{name:'PNG出力',exact:true}).click();
     const worldDialog = page.getByRole('dialog',{name:'PNG出力'});
-    const summary = worldDialog.getByRole('switch',{name:'描画範囲の概要を含める'});
+    const worldContent=await openContent(page);
+    const summary = worldContent.getByRole('switch',{name:'座標概要'});
     await expect(summary).toBeVisible();
     await expect(summary).not.toBeChecked();
+    await expect(worldContent.getByRole('switch',{name:'アイコンとアプリ名'})).not.toBeChecked();
+    await worldContent.getByRole('switch',{name:'高精細化'}).press('Space');
+    await summary.press('Space');
+    await worldContent.getByRole('switch',{name:'地域名'}).press('Space');
+    await worldContent.getByRole('button',{name:'確定'}).click();
     await page.keyboard.press('Escape');
     await expect(worldDialog).toBeHidden();
     await enterRegionFromWorld(page);
@@ -53,15 +60,67 @@ async function exportPNG():Promise<void> {
     const box = await field.boundingBox(), button = await choose.boundingBox();
     expect(box!.x + box!.width).toBeLessThan(button!.x);
     expect(Math.abs((box!.y + box!.height/2) - (button!.y + button!.height/2))).toBeLessThan(5);
-    await dialog.getByRole('switch',{name:'コンパスを表示する'}).press('Space');
-    await dialog.getByRole('switch',{name:'描画範囲の概要を含める'}).press('Space');
+    const settings=await openContent(page);
+    await settings.getByRole('switch',{name:'コンパスを表示する'}).press('Space');
+    await expect(settings.getByRole('switch',{name:'高精細化'})).toBeChecked();
+    await expect(settings.getByRole('switch',{name:'座標概要'})).toBeChecked();
+    await expect(settings.getByRole('switch',{name:'地域名'})).toHaveCount(0);
+    await settings.getByRole('switch',{name:'アイコンとアプリ名'}).press('Space');
+    await settings.getByRole('button',{name:'確定'}).click();
+    await expect(dialog.locator('output')).toContainText('3745 × 4096 px');
     await expect(save).toBeEnabled();
     await save.click();
     await expect.poll(/** 出力ファイルの先頭を読む。@param なし @returns PNG識別子 */ async () => {
       try { return (await readFile(path)).subarray(1,4).toString(); } catch { return ''; }
     },{timeout:15000}).toBe('PNG');
+    const png=await readFile(path);
+    expect([png.readUInt32BE(16),png.readUInt32BE(20)]).toEqual([3745,4096]);
+    await page.getByRole('button',{name:'PNG出力',exact:true}).click();
+    await expect(field).toHaveValue('');
+    await expect(save).toBeDisabled();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    const other=namedRegionFixture();
+    other.name='別の地域';
+    await page.locator('#file').setInputFiles({name:'other.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(other))});
+    await page.locator('.world-header').getByRole('button',{name:'PNG出力',exact:true}).click();
+    const reopened=await openContent(page);
+    for (const name of ['地域名','座標概要','コンパスを表示する','アイコンとアプリ名']) await expect(reopened.getByRole('switch',{name})).toBeChecked();
   } finally {
     await app.evaluate(quitApp); await app.close(); await rm(directory,{recursive:true,force:true});
   }
 }
 test('PNG出力の保存先は必須で、取消後に選んだパスへ一度だけ保存する',exportPNG);
+
+/** 編集画面の再作成とアプリの再起動で保持期間を確認する。@param なし @returns 完了 */
+async function pngSession():Promise<void> {
+  const directory=test.info().outputPath('png-settings');
+  await mkdir(directory,{recursive:true});
+  const env:Record<string,string>={};
+  for (const [key,value] of Object.entries(process.env)) if (key!=='ELECTRON_RUN_AS_NODE' && value!==undefined) env[key]=value;
+  env.STORYMAP_SETTINGS_DIR=directory;
+  const file={name:'session.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(namedRegionFixture()))};
+  for (const firstLaunch of [true,false]) {
+    const app=await _electron.launch({executablePath:'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor',env});
+    try {
+      const page=await app.firstWindow();
+      /** 作品を開き、出力項目を表示する。@param なし @returns 設定画面 */
+      async function openSettings() {
+        await page.locator('#file').setInputFiles(file);
+        await page.locator('.world-header').getByRole('button',{name:'PNG出力',exact:true}).click();
+        return openContent(page);
+      }
+      const settings=await openSettings();
+      await expect(settings.getByRole('switch',{checked:true})).toHaveCount(0);
+      if (firstLaunch) {
+        await settings.getByRole('switch',{name:'方眼を表示する'}).press('Space');
+        await settings.getByRole('button',{name:'確定'}).click();
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('dialog',{name:'PNG出力'})).toBeHidden();
+        await page.reload();
+        await expect((await openSettings()).getByRole('switch',{name:'方眼を表示する'})).toBeChecked();
+      }
+    } finally { await app.evaluate(quitApp); await app.close(); }
+  }
+}
+test('PNG出力の設定は編集画面を開き直しても残り、アプリを再起動すると全てオフに戻る',pngSession);

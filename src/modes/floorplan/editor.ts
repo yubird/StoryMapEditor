@@ -117,6 +117,8 @@ export class FloorplanEditor {
   connectionPreview: LevelConnection | null = null;
   private pillarTools?: FloorplanToolMenu;
   private structureTools?: FloorplanToolMenu;
+  /** 編集中の一時表示を含めて建物の重ね表示を判定する。@param なし @returns 表示中か */
+  get buildingsVisible():boolean { return this.showBuildingNames || this.tool==='structure' || !!this.buildingReview; }
   showBuildingNames = false;
   private connectionAnchor: Cell = { x: 0, y: 0 };
   private stairWidth: number = 1;

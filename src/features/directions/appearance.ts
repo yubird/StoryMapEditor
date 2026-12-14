@@ -18,7 +18,7 @@ export function readDirectionAppearance(raw: Record<string, unknown>): Direction
   return result;
 }
 /** 名称のフォントを設定して記号中心からの配置を求める。@param ctx 描画先 @param marker 表示設定 @param name 名称 @param scale 基準セル画素 @returns 文字の中心と寸法（CSS画素） */
-function directionNameLayout(ctx: CanvasRenderingContext2D, marker: DirectionAppearance, name: string, scale: number) {
+export function directionNameLayout(ctx: CanvasRenderingContext2D, marker: DirectionAppearance, name: string, scale: number) {
   const size = scaledPixels(marker.fontSize ?? DEFAULT_FONT_SIZE.map, scale), gap = directionMetrics(scale).gapPx + (marker.labelGap ?? 0) * scale / 32, side = marker.labelSide ?? 'right';
   ctx.font = `500 ${size}px system-ui, sans-serif`;
   const vertical = marker.writing === 'vertical', width = vertical ? size : ctx.measureText(name).width, height = vertical ? Array.from(name).length * size : size;

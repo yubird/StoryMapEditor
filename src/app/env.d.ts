@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
 import type { EditorCommand, CommandState } from '../models/commands.ts';
+import type { ExportContent } from '../features/export/content.ts';
 declare global {
 interface Window {
   desktop?: {
@@ -12,6 +13,7 @@ interface Window {
       discard(id: string, key: string): Promise<void>;
       release(id: string): Promise<void>;
     };
+    pngContent?(changes?: Partial<ExportContent>): Promise<Partial<ExportContent>>;
     chooseExportTarget?(filename: string): Promise<{ token: string; path: string } | null>;
     saveFile(content: string | Uint8Array, filename: string, format: 'smepkg' | 'png', project?: 'save' | 'save-as', exportToken?: string): Promise<boolean>;
     setProjectFile(file: File | null, digest?: Uint8Array): Promise<boolean>;

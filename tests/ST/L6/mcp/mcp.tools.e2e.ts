@@ -1,3 +1,4 @@
+import { openContent } from '../../../helpers/png.ts';
 import { createEndpointTunnel, setTunnelPath } from '../../../../src/features/tunnel/endpoints.ts';
 import { pngPath } from '../../../helpers/evidence.ts';
 import { enclosure } from '../../../helpers/structure.ts';
@@ -93,6 +94,8 @@ async function inspectEditor(): Promise<void> {
   const hiddenLabel={id:crypto.randomUUID(),name:'旧街道',label:point(16,16,4),cells:rectangle({x:8,y:12},{x:24,y:16}),
     fontSize:16,showRange:false,paletteId:doc.palettes.map[0].id};
   doc.labels.push(hiddenLabel);
+  const direction={id:crypto.randomUUID(),name:'街道の行き先',position:point(28,12,4),warning:false,showLabel:true,fontSize:18};
+  doc.directions.push(direction);
   for (let x=0;x<=30;x++) doc.paint[`${x},16`]=x<15?'road':'street';
   for (let y=12;y<16;y++) doc.paint[`10,${y}`]='road';
   doc.paint['9,12']='road';
@@ -308,10 +311,38 @@ async function inspectEditor(): Promise<void> {
       expect(mapLegend.entries).toEqual(expect.arrayContaining([
         expect.objectContaining({kind:'terrain',brush:'street'}),expect.objectContaining({kind:'track',id:doc.trackLines![0].id}),
         expect.objectContaining({kind:'label',id:hiddenLabel.id,background:'hidden',palette:{...doc.palettes.map[0]}})]));
+      const textArea={x:8,y:2,width:3,height:2};
+      const textOnly=(await call('render_map',{diagram:regionDiagram,area:textArea})).structuredContent;
+      expect((await call('get_map_legend',{renderId:textOnly.renderId,id:direction.id})).structuredContent.entries)
+        .toMatchObject([{kind:'direction',markerVisible:false,textVisible:true}]);
+      const crop=(await call('get_map_legend',{renderId:part.structuredContent.renderId,area:{x:216,y:88,width:16,height:16}})).structuredContent;
+      expect(crop.entries).toContainEqual(expect.objectContaining({kind:'direction',id:direction.id,markerVisible:true,textVisible:false}));
+      expect(crop.entries).not.toContainEqual(expect.objectContaining({kind:'track'}));
+      const noNames=(await call('render_map',{diagram:regionDiagram,kind:'whole',includeDirectionNames:false,includeTracks:false,includeTunnelNames:false})).structuredContent;
+      expect((await call('get_map_legend',{renderId:noNames.renderId,id:direction.id})).structuredContent.entries)
+        .toMatchObject([{kind:'direction',markerVisible:true,textVisible:false}]);
+      expect((await call('get_map_legend',{renderId:noNames.renderId,id:doc.trackLines![0].id})).structuredContent.total).toBe(0);
+      expect((await call('get_map_legend',{renderId:noNames.renderId,id:tunnel.id})).structuredContent.entries)
+        .toMatchObject([{parts:['path','start','end'],textVisible:false}]);
       const worldImage=await call('render_map',{workId,commentId:worldMemo.commentId});
       expect(worldImage.structuredContent).toMatchObject({diagram:world.viewport.diagram,center:{x:2.5,y:2.5}});
       const worldLegend=await call('get_map_legend',{renderId:worldImage.structuredContent.renderId,id:TEST_REGION_ID});
       expect(worldLegend.structuredContent.entries[0]).toMatchObject({kind:'region',name:doc.name});
+      expect(worldImage.structuredContent.layers).toMatchObject({includeComments:false,includeGrid:false,includeRegionNames:true});
+      const annotatedWorld=(await call('render_map',{viewport:world.viewport,includeRegionNames:false,includeRoutes:false})).structuredContent;
+      const worldEntries=(await call('get_map_legend',{renderId:annotatedWorld.renderId,limit:100})).structuredContent.entries;
+      expect(worldEntries).toContainEqual(expect.objectContaining({kind:'comment',id:worldMemo.commentId,markerVisible:true}));
+      expect(worldEntries).toContainEqual(expect.objectContaining({kind:'region',markerVisible:true,textVisible:false}));
+      expect(worldEntries).not.toContainEqual(expect.objectContaining({kind:'route'}));
+      expect((await call('get_map_legend',{renderId:worldImage.structuredContent.renderId,id:worldMemo.commentId})).structuredContent.total).toBe(0);
+      for (const [pixelsPerCell,gridDivision] of [[5.99,0],[6,1],[23.99,1],[24,4]]) {
+        const viewport={diagram:regionDiagram,area:{x:0,y:0,width:4,height:4},pixelsPerCell};
+        const legacy=(await call('render_map',{viewport})).structuredContent;
+        expect(legacy).toMatchObject({gridDivision,layers:{includeGrid:true,includeLights:false,includeComments:true}});
+        const entries=(await call('get_map_legend',{renderId:legacy.renderId})).structuredContent.entries;
+        if (gridDivision) expect(entries).toContainEqual(expect.objectContaining({kind:'grid',base:true,subdivision:gridDivision===4}));
+        else expect(entries).not.toContainEqual(expect.objectContaining({kind:'grid'}));
+      }
       const target={diagram:regionDiagram,id:large.id};
       const near=(await call('render_map',target)).structuredContent;
       expect(near).toMatchObject({id:large.id,targetClipped:true,size:'近傍',nextSize:'周辺',width:384});
@@ -441,7 +472,10 @@ async function inspectEditor(): Promise<void> {
       expect(moved.selection).toEqual(region.selection);
       expect(moved.viewport.area.x).toBeCloseTo(region.viewport.area.x + 64 / region.viewport.pixelsPerCell);
       expect(moved.viewport.area.y).toBeCloseTo(region.viewport.area.y + 32 / region.viewport.pixelsPerCell);
-      const displayedMap=await call('render_map',{viewport:moved.viewport});
+      const defaults=(await call('render_map',{viewport:moved.viewport})).structuredContent;
+      expect(defaults.layers).toMatchObject({...moved.viewport.layers,includeGrid:true,includeComments:true,includeRoutes:true,includeTracks:true});
+      const displayedMap=await call('render_map',{viewport:moved.viewport,includeComments:false,includeLights:false,includeGrid:false});
+      expect(displayedMap.structuredContent.layers).toMatchObject({includeGrid:false,includeComments:false,includeTracks:true,includeRoutes:true});
       expect(displayedMap.structuredContent).toMatchObject({width:moved.viewport.pixelWidth,height:moved.viewport.pixelHeight,area:moved.viewport.area});
       const viewportPath = pngPath(`mcp-viewport-${crypto.randomUUID()}.png`);
       await app.evaluate(/** PNG保存先を試験領域に固定する。@param electron Electron @param path 試験用パス @returns なし */ ({dialog},path)=>{
@@ -450,6 +484,9 @@ async function inspectEditor(): Promise<void> {
       await page.getByRole('button',{name:'PNG出力',exact:true}).click();
       const options=page.getByRole('dialog',{name:'PNG出力'});
       await selectChoice(options.getByLabel('出力方法',{exact:true}),'現在の表示範囲');
+      const settings=await openContent(page);
+      for (const label of ['行き先名','名称範囲名','施設・駅名','トンネル名','線路','ルート']) await settings.getByRole('switch',{name:label,exact:true}).press('Space');
+      await settings.getByRole('button',{name:'確定'}).click();
       await options.getByRole('button',{name:'参照…'}).click();
       await options.getByRole('button',{name:'確定'}).click();
       await expect.poll(/** PNGの書き込みを待つ。@param なし @returns ファイル長 */ async ()=> (await stat(viewportPath).catch(/** 未作成を検出する。@param なし @returns 空値 */ ()=>null))?.size ?? 0).toBeGreaterThan(0);
@@ -464,6 +501,21 @@ async function inspectEditor(): Promise<void> {
       const plan = (await context()).structuredContent;
       expect(plan).toMatchObject({work:world.work,mode:'floorplan',north:'right',facility:{id:facility.id,name:facility.name}, floor:{number:1,name:'1階'}});
       const diagram=plan.viewport.diagram;
+      const snapshot=(await call('render_map',{diagram,kind:'whole',includeGrid:true,includeComments:true,includeRoomNames:false})).structuredContent;
+      expect(snapshot).toMatchObject({gridDivision:4,layers:{includeRoomNames:false,includeComments:true,includeGrid:true}});
+      const allEntries=[];
+      let offset:number|null=0;
+      do {
+        const section:{total:number;entries:unknown[];nextOffset:number|null}=(await call('get_map_legend',{renderId:snapshot.renderId,offset,limit:9})).structuredContent;
+        allEntries.push(...section.entries);
+        offset=section.nextOffset;
+        if (offset===null) expect(allEntries.length).toBe(section.total);
+      } while (offset!==null);
+      expect(allEntries).toEqual(expect.arrayContaining([
+        expect.objectContaining({kind:'stairs'}),expect.objectContaining({kind:'site'}),
+        expect.objectContaining({kind:'grid',base:true,subdivision:true}),
+        expect.objectContaining({kind:'room',textVisible:false,visible:false}),expect.objectContaining({kind:'building',visible:false}),
+        expect.objectContaining({kind:'comment',id:floorMemo.commentId})]));
       const overview=(await call('get_floorplan_overview',{includeSiteShape:true})).structuredContent;
       expect(overview).toMatchObject({buildings:[{...registeredBuilding,floors:[{number:1,rooms:[{id:west.id}]},{number:2,rooms:[]}]}],
         floors:[{number:1,unassignedRooms:[{id:east.id}]},{number:2,unassignedRooms:[]}],site:{areaSquareMeters:(41*25-1)/16,bounds:{x:0,y:0,width:10.25,height:6.25}}});
@@ -488,6 +540,10 @@ async function inspectEditor(): Promise<void> {
         expect.objectContaining({ceiling:expect.stringContaining('吹き抜けの可能性'),subcells:63}),
         expect.objectContaining({ceiling:'屋根下の天井',subcells:192})]));
       const upperDiagram={...diagram,floorNumber:2};
+      const reference=(await call('render_map',{diagram:upperDiagram,kind:'whole',includeAdjacentWalls:true})).structuredContent;
+      expect(reference.layers).toMatchObject({includeAdjacentWalls:true,includeTracks:false,includeFacilityNames:false});
+      expect((await call('get_map_legend',{renderId:reference.renderId,limit:100})).structuredContent.entries)
+        .toContainEqual(expect.objectContaining({kind:'adjacentWall',floorNumber:1}));
       const loftLight=(await call('get_place',{diagram:upperDiagram,id:loftLightId})).structuredContent;
       expect(loftLight.verticalContext.levels).toMatchObject([
         {floorNumber:1,ceiling:expect.stringContaining('吹き抜けの可能性')},
@@ -544,6 +600,10 @@ async function inspectEditor(): Promise<void> {
       expect((await call('get_place',{diagram,id:east.id,details:true})).structuredContent).toMatchObject({counts:{lights:0},lights:[]});
       await page.locator('#plan-tools').getByRole('button',{name:'光源',exact:true}).click();
       await page.locator('#map-canvas').click({position:await canvasPoint(page,{x:4.875,y:2.625})});
+      const temporary=(await context()).structuredContent.viewport;
+      expect(temporary.layers.includeLights).toBe(true);
+      expect((await call('render_map',{viewport:temporary,includeLights:false})).structuredContent.layers.includeLights).toBe(false);
+      expect((await call('render_map',{viewport:temporary})).structuredContent.layers.includeLights).toBe(true);
       expect((await context()).structuredContent.selection).toMatchObject({kind:'light',id:lightId,surface:'壁・塀',equivalentLedWatts:5,heightCm:140,verticalContext:{levels:[{floorNumber:1,ceiling:expect.stringContaining('吹き抜けの可能性')},{floorNumber:2,enclosingBuilding:registeredBuilding}]}});
       await selectCanvasAt(page,{x:3,y:3});
       expect((await context()).structuredContent.selection).toMatchObject({kind:'room',id:west.id});

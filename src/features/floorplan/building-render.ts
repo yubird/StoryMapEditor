@@ -9,7 +9,7 @@ import { drawOutlinedText } from '../labels/writing.ts';
 import { scaledPixels } from '../canvas/metrics.ts';
 
 /** 表示階の幅で名称と補足を整形し、それぞれの文字矩形を求める。@param ctx 計測先 @param building 登録建物 @param available 使用可能幅（画素） @param size 名称の文字高 @returns 名称中心からの縦位置と各行の表示寸法 */
-function buildingLabelLines(ctx: CanvasRenderingContext2D, building: Pick<PlanBuilding,'name'|'subtitle'|'needsReview'>, available: number, size: number) {
+export function buildingLabelLines(ctx: CanvasRenderingContext2D, building: Pick<PlanBuilding,'name'|'subtitle'|'needsReview'>, available: number, size: number) {
   const font = `600 ${size}px sans-serif`, suffix = building.needsReview ? '（要確認）' : '';
   ctx.font = font;
   const suffixWidth = suffix ? ctx.measureText(suffix).width : 0;
@@ -30,6 +30,15 @@ export function drawBuildingLabel(ctx:CanvasRenderingContext2D,building:Pick<Pla
     ctx.font = line.font;
     drawOutlinedText(ctx, line.text, x, y + line.dy);
   }
+}
+/** 掲載用に表示階の建物名と補足だけを描く。@param ctx 描画先 @param root 1階 @param plan 対象階 @param scale 基準セル幅 @param ox 横原点 @param oy 縦原点 @returns なし */
+export function drawBuildingNames(ctx:CanvasRenderingContext2D,root:Floorplan,plan:Floorplan,scale:number,ox:number,oy:number):void {
+  ctx.save();
+  for (const building of root.buildings ?? []) {
+    const cells=buildingCells(root,building.selection,floorNumber(plan));
+    if (cells.size) drawBuildingLabel(ctx,{...building,needsReview:false},bounds(cells),scale/plan.division,scale,ox,oy,'#343e31');
+  }
+  ctx.restore();
 }
 /** 登録済み範囲と名称を現在階に重ねる。@param ctx 描画先 @param root 1階 @param plan 表示階 @param scale 1m画素 @param ox 横原点 @param oy 縦原点 @returns なし */
 export function drawBuildings(ctx:CanvasRenderingContext2D,root:Floorplan,plan:Floorplan,scale:number,ox:number,oy:number):void{

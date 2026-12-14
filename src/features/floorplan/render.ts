@@ -1,3 +1,4 @@
+import type { DrawingContent } from '../export/content.ts';
 import { drawTunnels } from '../tunnel/render.ts';
 import { drawTrackLines } from '../track/render.ts';
 import { connectionDisplayBounds } from './connection-display.ts';
@@ -27,8 +28,9 @@ import { drawSelectionCorner, outline, outlineShape, drawShapeOutline } from '..
 import { FLOOR_MATERIALS, type Floorplan, type PlanFixture, type PlanWall, type PlanRoom } from './model.ts';
 import { fixtureOffsets, wallLength } from './document.ts';
 
-/** 敷地・床・壁・建具・接続位置を描く。@param ctx 描画先 @param plan 間取り @param scale 1m画素 @param ox 横原点 @param oy 縦原点 @param grid 方眼 @param selected 選択ID @param preview 仮壁 @param fixturePreview 仮建具 @param connections 施設の接続 @param reference 編集用の敷地境界・隣接階の壁 @param pillarPreview 操作中の柱 @param hiddenTunnelId 編集中に非表示のトンネルID @param selectedFixtures 複数選択中の建具ID @param hiddenShapeId 下書き表示に置き換える対象ID @param readOnly 閲覧専用か @param dimObjects 光源配置中に家具・景観を薄く表示するか @returns なし */
-export function drawFloorplan(ctx: CanvasRenderingContext2D, plan: Floorplan, scale: number, ox: number, oy: number, grid: boolean, selected?: string, preview?: PlanWall, fixturePreview?: PlanFixture, connections: LevelConnection[] = plan.connections ?? [], reference: FloorplanReference = {}, pillarPreview?: PlanPillar, hiddenTunnelId?: string, selectedFixtures?: ReadonlySet<string>, hiddenShapeId?: string, readOnly = false, dimObjects = false): void {
+/** 敷地・床・壁・建具・接続位置を描く。@param ctx 描画先 @param plan 間取り @param scale 1m画素 @param ox 横原点 @param oy 縦原点 @param display 編集表示の有無または画像出力条件 @param selected 選択ID @param preview 仮壁 @param fixturePreview 仮建具 @param connections 施設の接続 @param reference 編集用の敷地境界・隣接階の壁 @param pillarPreview 操作中の柱 @param hiddenTunnelId 編集中に非表示のトンネルID @param selectedFixtures 複数選択中の建具ID @param hiddenShapeId 下書き表示に置き換える対象ID @param readOnly 閲覧専用か @param dimObjects 光源配置中に家具・景観を薄く表示するか @returns なし */
+export function drawFloorplan(ctx: CanvasRenderingContext2D, plan: Floorplan, scale: number, ox: number, oy: number, display: boolean | DrawingContent, selected?: string, preview?: PlanWall, fixturePreview?: PlanFixture, connections: LevelConnection[] = plan.connections ?? [], reference: FloorplanReference = {}, pillarPreview?: PlanPillar, hiddenTunnelId?: string, selectedFixtures?: ReadonlySet<string>, hiddenShapeId?: string, readOnly = false, dimObjects = false): void {
+  const grid=display===true, content=typeof display==='boolean'?undefined:display;
   const n = plan.division, step = gridPixels(scale, n);
   ctx.fillStyle = plan.level === '地下1階' ? '#686158' : '#fffef9'; ctx.fillRect(ox, oy, plan.cols * scale, plan.rows * scale);
   if (grid) drawPlanTerrain(ctx, plan, scale, ox, oy);
@@ -42,12 +44,14 @@ export function drawFloorplan(ctx: CanvasRenderingContext2D, plan: Floorplan, sc
   drawNameRanges(ctx, visibleLabels, n, scale, ox, oy);
   const environment = landscape(plan);
   if (hiddenShapeId) environment.facilities = plan.stations.filter(/** 下書きの元の駅を除く。@param item 駅 @returns 描画するか */ item => item.id !== hiddenShapeId);
-  drawTracks(ctx, environment, scale, ox, oy); drawTrackLines(ctx, plan, scale, ox, oy); drawPlacedAssets(ctx, environment, scale, ox, oy);
-  if (grid) drawGrid(ctx, plan, scale, ox, oy);
+  if (content?.includeTracks===false) environment.tracks={};
+  else { drawTracks(ctx, environment, scale, ox, oy); drawTrackLines(ctx, plan, scale, ox, oy); }
+  drawPlacedAssets(ctx, environment, scale, ox, oy);
+  if (content?.includeGrid ?? grid) drawGrid(ctx, plan, scale, ox, oy);
   const view = canvasView(ctx, step, ox, oy), visibleObjects = [];
   for (const item of plan.objects) { if (item.id === hiddenShapeId) continue; const p = position(item.origin, n), b = planShape(item.cells).area; if (!grid || intersects({ ...b, x: b.x + p.x, y: b.y + p.y }, view)) visibleObjects.push(item); }
   ctx.save(); if (dimObjects) ctx.globalAlpha *= .35;
-  drawObjects(ctx, { ...plan, objects: visibleObjects }, scale, ox, oy, grid, selected, readOnly); ctx.restore();
+  drawObjects(ctx, { ...plan, objects: visibleObjects }, scale, ox, oy, grid, selected, readOnly, content?.includeObjectNames); ctx.restore();
   const walls = preview ? [...plan.walls.filter(notPreview), preview] : plan.walls;
   /** 仮編集中の壁を除く。@param wall 壁 @returns 他の壁か */
   function notPreview(wall: PlanWall): boolean { return wall.id !== preview?.id; }
@@ -56,21 +60,21 @@ export function drawFloorplan(ctx: CanvasRenderingContext2D, plan: Floorplan, sc
   const fixtures = fixturePreview ? [...sourceFixtures.filter(notFixturePreview), fixturePreview] : sourceFixtures;
   /** 仮編集中の建具を除く。@param fixture 建具 @returns 他の建具か */
   function notFixturePreview(fixture: PlanFixture): boolean { return fixture.id !== fixturePreview?.id; }
-  if (grid) drawFloorplanReference(ctx, reference, scale, ox, oy);
+  if (grid || reference.adjacentWalls) drawFloorplanReference(ctx, reference, scale, ox, oy);
   drawWalls(ctx, walls, fixtures, n, scale, ox, oy, grid, selected, fixturePreview?.id, selectedFixtures, readOnly);
   drawPillars(ctx, plan, scale, ox, oy, grid ? selected : undefined, pillarPreview, readOnly);
   drawShapeOutline(ctx, plan.site, step, ox, oy, true);
   for (const connection of connections) { const levels = connectionLevels(connection); if (levels.includes(floorNumber(plan))) drawLevelConnections(ctx, [connection], scale, ox, oy, floorNumber(plan) === Math.min(...levels), false, true, walls, n); }
-  for (const label of visibleLabels) { if (grid && selected === label.id) { outline(ctx, label.cells, scale / plan.division, ox, oy, '#347daa'); drawNameAnchor(ctx, label.cells, step, ox, oy, readOnly); } drawLabel(ctx, label.name, label.label, label.fontSize, planShape(label.cells).area, plan, scale, ox, oy, label.writing, label.subtitle); }
-  drawPlacedLabels(ctx, environment, scale, ox, oy);
-  drawTunnels(ctx, plan, scale, ox, oy, hiddenTunnelId);
+  for (const label of visibleLabels) { if (grid && selected === label.id) { outline(ctx, label.cells, scale / plan.division, ox, oy, '#347daa'); drawNameAnchor(ctx, label.cells, step, ox, oy, readOnly); } if (content?.includeLabelNames!==false) drawLabel(ctx, label.name, label.label, label.fontSize, planShape(label.cells).area, plan, scale, ox, oy, label.writing, label.subtitle); }
+  drawPlacedLabels(ctx, environment, scale, ox, oy, content?.includeFacilityNames);
+  drawTunnels(ctx, plan, scale, ox, oy, hiddenTunnelId, undefined, content?.includeTunnelNames);
   for (const station of plan.stations) if (grid && station.id === selected) {
     outlineShape(ctx, station, n, step, ox, oy, '#2c7653');
     if (rectangularName(station.cells)) drawSelectionCorner(ctx, bounds(facilityCells(station, n)), step, ox, oy, readOnly, '#2c7653');
   }
   for (const room of plan.rooms) {
     if (grid && room.id === selected) drawRoomRegion(ctx, room.cells, scale, n, ox, oy);
-    drawRoomName(ctx, room, n, ox, oy, scale);
+    if (content?.includeRoomNames!==false) drawRoomName(ctx, room, n, ox, oy, scale);
   }
   for (const entrance of plan.entrances) if (entrance.x !== null && entrance.y !== null) drawEntranceMarker(ctx, ox + entrance.x * scale, oy + entrance.y * scale, entrance.side, entrance.number, scale);
 }

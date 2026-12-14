@@ -1,3 +1,4 @@
+import { painted } from './legend-visibility.ts';
 import type { Bounds, Cell } from '../../models/map.ts';
 import type { ExportFrame } from '../export/frame.ts';
 import { tunnelPath, type EndpointTunnel } from '../tunnel/endpoints.ts';
@@ -38,11 +39,9 @@ export function visibleTunnelParts(ctx:CanvasRenderingContext2D,tunnel:EndpointT
     if(part!=='name' && part!=='subtitle' && left<=b.x+ox && top<=b.y+oy && right>=b.x+ox+b.width && bottom>=b.y+oy+b.height) {
       parts.push(part);continue;
     }
-    scan: for(let y=top;y<bottom;y+=128) for(let x=left;x<right;x+=128) {
-      ctx.clearRect(0,0,128,128);drawTunnelPart(ctx,tunnel,part,step,scale,ox-x,oy-y);
-      const rgba=ctx.getImageData(0,0,Math.min(right-x,128),Math.min(bottom-y,128)).data;
-      for(let i=3;i<rgba.length;i+=4) if(rgba[i]) {parts.push(part);break scan;}
-    }
+    if (painted(ctx,pixels,{...b,x:b.x+ox,y:b.y+oy},
+      /** 画像の対象部位だけを再現する。@param x 左端 @param y 上端 @returns なし */
+      (x,y)=>drawTunnelPart(ctx,tunnel,part,step,scale,ox-x,oy-y))) parts.push(part);
   }
   return parts;
 }

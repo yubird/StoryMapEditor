@@ -34,6 +34,8 @@ function lightMount(setting: Setting, target: Candidate): Mount & {height?: numb
 
 /** 作品を開いている間の光源ツールの状態と編集操作。 */
 export class LightEditor {
+  /** 一時的に表示するツールを含めて光源の表示状態を返す。@param erasing 消去対象か @returns 表示中か */
+  visible(erasing:boolean):boolean { return this.active || this.shown || this.pasting || erasing; }
   active=false;
   shown=false;
   selected?: Light;
@@ -179,7 +181,7 @@ export class LightEditor {
   draw(ctx:CanvasRenderingContext2D,origin:Cell,step:number,erasing:boolean):void {
     const status=element('#light-guide-status');
     status.hidden=true;
-    if (!(this.active || this.shown || this.pasting || erasing)) return;
+    if (!this.visible(erasing)) return;
     for (const item of this.list()) drawLightMarker(ctx,origin,step,item,item===this.selected?'selected':'normal');
     if (this.preview && (this.active || this.pasting || this.dragging)) {
       const fixed = this.pasting ? this.copied : this.dragging ? this.selected : undefined;

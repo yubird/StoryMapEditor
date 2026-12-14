@@ -370,7 +370,12 @@ export class Editor {
       } else if (doc) {
         data={mode:'region',drawing:doc,palette:doc.palettes.map};
       } else data={mode:'world',...worldData};
-      result=await renderMap(world.mcpImages,data,args,signal,center,targetBounds);
+      const model=(!this.session.worldActive && this.doc.workComments) || world.mcpComments();
+      const comments=model.data.comments.filter(
+        /** 対象図面の記号だけを選ぶ。@param item コメント @returns 対象か */
+        item=>item.commentTarget===diagram.mode && (diagram.mode==='world' || (item.regionId===diagram.regionId &&
+          (!plan || (item.floorplanId===(facility?.floorplanId ?? root?.id) && item.floorId===floorNumber(plan))))));
+      result=await renderMap(world.mcpImages,data,args,signal,center,targetBounds,comments);
     } else {
       const data=doc ? diagramPlaces(doc,plan,name,args,root,world.travelModes) : world.mcpPlaces(name,args);
       result=await readPlaces({name,args,data},signal);
@@ -420,7 +425,10 @@ export class Editor {
       region:{id:region.id, name:this.doc.name}, facility:plan && facility ? {id:facility.id, name:facility.name, floorplanId:facility.floorplanId ?? facility.floorplan?.id} : null,
       floor:plan ? {number:floorNumber(plan), name:plan.level} : null,
       north:this.doc.north, cellMeters:(plan ?? this.doc).cellMeters, selection,
-      viewport:editorViewport(this.stage, this.scale(), {workId:work.id, mode, regionId:region.id, facilityId:facility?.id, floorNumber:plan ? floorNumber(plan) : undefined}, plan ?? this.doc) };
+      viewport:editorViewport(this.stage, this.scale(), {workId:work.id, mode, regionId:region.id, facilityId:facility?.id, floorNumber:plan ? floorNumber(plan) : undefined}, plan ?? this.doc,{
+        includeBuildings:!!plan && this.floorplan.buildingsVisible, includeLights:this.lights.visible(this.erasingLights()),
+        includeAdjacentWalls:!!plan && !!this.floorplan.reference().adjacentWalls,
+      }) };
   }
 
   /** ファイル選択と競合する操作を検出する。@param なし @returns 操作中か */
