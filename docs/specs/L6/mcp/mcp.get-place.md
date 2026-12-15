@@ -1,6 +1,6 @@
 # get_place
 
-場所IDから形状、所属、関連する建物・部屋・建具・光源を取得する。 [ツール一覧](README.md)・[共通の接続・応答仕様](mcp.protocol.md)
+場所IDから形状や所属、関連する建物・部屋・建具・光源を取得する。設定ルートでは登録経路と接続先も調べられる。 [ツール一覧](README.md)・[共通の接続・応答仕様](mcp.protocol.md)
 
 ## 入力
 
@@ -38,7 +38,14 @@
 
 地域の `kind: "tunnel"` は、両坑口の `start`・`end`、入口から並べた中間点 `controls`、坑口サイズ `portalSize`（小・中・大）を返す。座標は左上原点の基準セル単位。[トンネルの座標変換](../../../../src/features/mcp/tunnel-geometry.ts)
 
-ワールド・地域の `kind: "route"` は全長 `distanceMeters` と、[移動手段・速度比率](mcp.get-world-route.md#設定ルートの区間と時間)（`travelModeId`・`travelMode`・`speedPercent`）を返す。始点順の `vertices` には0始まりの `index`、`kind`（`start`・`control`・`end`）、基準セル座標 `point`、道路への接続 `roadConnected`、頂点を共有する他のルートの `connectedRouteIds` がある。地域・目印と接続した頂点は `regionId`・`landmarkId` の該当する方も持つ。
+### 設定ルートの登録経路
+
+ワールド・地域の `kind: "route"` は `details` を省略しても登録した経路全体を返す。[画像に写った区間](mcp.get-map-legend.md#画像内の位置と経路)からは同じIDと頂点番号で照合する。
+
+- 全体の `distanceMeters` は折れ線の全長。`travelModeId`・`travelMode`・`speedPercent` は[移動手段と速度比率](mcp.get-world-route.md#設定ルートの区間と時間)。全行程の所要時間には最上位の `travelReference.estimates` の各速度の `minutes` を使う。
+- `vertices` は始点から順に、0始まりの `index`、`kind`（`start`・`control`・`end`）、基準セル座標 `point`、道路への接続 `roadConnected` を持つ。ワールドの地域や目印に接続する場合は `regionId` または `landmarkId` と、取得できれば `objectName` が付く。
+- 各頂点の `connections` は同じ位置に登録頂点を持つ別ルートの `routeId`・`vertexIndex`・`kind` の配列。`connectedRouteIds` は相手のIDを返す。制御点での分岐もたどれる。線同士が交差するだけでは接続にならない。
+- `segments` は隣り合う登録頂点間を順方向に並べた区間。`routeId`、`fromVertexIndex`・`toVertexIndex`、基準セル座標 `from`・`to`、`distanceMeters`、`travelModeId`・`travelModeName`・`speedPercent`、`travelReference` を持つ。手段と速度比率は同じルート内で共通。所要時間は全体と各区間を独立して分単位に切り上げるため、区間の分数を合算すると全体と一致しない場合がある。
 
 ## 呼び出しと応答例
 
@@ -93,3 +100,5 @@
 - [`roomStructure`](../../../../src/features/mcp/room-structure.ts)
 - [`pointVerticalContext`](../../../../src/features/mcp/vertical-context.ts)
 - [編集状態からの要求振り分け](../../../../src/app/editor.ts)・[製品版テスト「ローカルMCPで起動中の編集状態を取得し、再起動後に再接続する」](../../../../tests/ST/L6/mcp/mcp.tools.e2e.ts)
+- [`addRoutes`・`worldPlaces`](../../../../src/features/mcp/places.ts) で設定ルートの詳細と接続先名を取得する。
+- [単体試験「同じ目印で分岐した馬車と徒歩をルートごとに比較する」](../../../../tests/UT/L6/mcp/mcp.render-map.test.ts) で共有頂点と所要時間を検証する。

@@ -46,6 +46,7 @@
 | 1.1.1 ワールドの地点をセル中央・交点にドラッグし、近すぎる新規配置と移動を拒否する（2026年12月13日マージ・公開） | [計画と完了記録](../history/1.1.1/README.md#完了記録)・[GitHub Releases v1.1.1](https://github.com/yubird/StoryMapEditor/releases/tag/v1.1.1) | [ワールド](../specs/L5/editor.world.md)・[縮尺変更](../specs/L3/converter/converter.world-scale.md) |
 | 描画域仕様の整理（2026年12月14日マージ） ワールド・地域・間取りの描画順と表示条件を集約 | [計画と完了記録](../history/work_20261214_drawing-area-spec/README.md#完了記録)・[仕様照合レポート](../history/work_20261214_drawing-area-spec/report.md) | [描画域仕様](../specs/L4/ui.drawing-area.md) |
 | 1.2.0 描画・選択・方眼の修正（#7〜#11）、PNG出力設定（#13）とMCP画像・凡例（#14）の拡張（2026年12月15日マージ・公開） | [計画と完了記録](../history/1.2.0/README.md#完了記録)・[GitHub Releases v1.2.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.2.0) | [描画域](../specs/L4/ui.drawing-area.md)・[PNG出力](../specs/L6/png/png.export.md)・[MCP画像](../specs/L6/mcp/mcp.render-map.md)・[凡例](../specs/L6/mcp/mcp.get-map-legend.md) |
+| 1.2.1 MCP画像の再レンダーを追加し、凡例のピクセル座標と設定ルートの識別を改善（#15、2026年12月15日マージ） | [計画と完了記録](../history/1.2.1/README.md#完了記録) | [MCP画像](../specs/L6/mcp/mcp.render-map.md)・[凡例](../specs/L6/mcp/mcp.get-map-legend.md)・[場所の詳細](../specs/L6/mcp/mcp.get-place.md) |
 
 [公式サンプル](../specs/L1/io.package-file.md#形式変更の検証)は保存形式12.0から各版の定義と一緒に管理する。作成・更新時は、作者のローカル環境にある `output/1.0.0/README.md`（Q6・AI13）を参照する。このファイルはGit管理外のため、リポジトリには含まれない。作業の詳細はこのファイル内に留める。
 
@@ -55,4 +56,4 @@
 - [#5 Electrobun版を試作し、macOSでElectron版と比較する（PoC）](https://github.com/yubird/StoryMapEditor/issues/5)
 - [#6 ワールド・地域・間取りに画像を下書きとして表示できるレイヤーを追加する](https://github.com/yubird/StoryMapEditor/issues/6)
 - [#12 【継続】機能を横断して現行仕様・実装・テストを照合し、保守しやすい形に整理する](https://github.com/yubird/StoryMapEditor/issues/12)
-- [#15 MCP凡例のピクセル座標を統一し、設定ルートの経路と接続先を識別できるようにする](https://github.com/yubird/StoryMapEditor/issues/15)
+- [#16 MCP凡例で同じ対象を一点照会できる画像内の代表画素を返す](https://github.com/yubird/StoryMapEditor/issues/16)

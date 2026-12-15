@@ -19,6 +19,8 @@ export class WorkHistory {
   private edits: WorkEdit[] = [];
   private cursor = 0;
   private revision = 0;
+  /** 保存だけでは進めない作品内の編集通番。 */
+  editSequence = 0;
   private bytes = 0;
   private baseRevision = 0;
   private saved: number | undefined;
@@ -56,6 +58,7 @@ export class WorkHistory {
       this.baseRevision = oldest.revision;
       this.bytes -= oldest.bytes;
     }
+    this.editSequence++;
     this.cursor = this.edits.length;
     this.changed();
     if (trimmed || future.length) this.onDiscard?.();
@@ -88,6 +91,7 @@ export class WorkHistory {
   /** 適用に成功した履歴位置へ移す。@param direction 操作方向 @returns なし */
   move(direction: HistoryDirection): void {
     if (!this.peek(direction)) return;
+    this.editSequence++;
     this.cursor += direction === 'undo' ? -1 : 1;
     this.changed();
   }
@@ -96,7 +100,7 @@ export class WorkHistory {
   markSaved(): void { this.saved = this.currentRevision(); this.otherChanges = false; this.changed(); }
 
   /** コメントの並べ替えなど履歴外の変更を記録する。@param なし @returns なし */
-  markOtherChange(): void { this.otherChanges = true; this.changed(); }
+  markOtherChange(): void { this.editSequence++; this.otherChanges = true; this.changed(); }
 
   /** 保存時点から編集が変わったか確認する。@param なし @returns 変更があればtrue */
   unsaved(): boolean { return this.otherChanges || this.saved !== this.currentRevision(); }

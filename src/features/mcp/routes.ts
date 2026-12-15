@@ -1,7 +1,7 @@
 import type { Bounds, Cell, MapDrawing } from '../../models/map.ts';
 import { key } from '../../utils/grid.ts';
 import { trackInCell } from '../track/geometry.ts';
-import { lengthOf, routeKey, type LineRoute, type TravelMode } from '../routing/network.ts';
+import { lengthOf, levels, travelMinutes, routeKey, type LineRoute, type TravelMode } from '../routing/network.ts';
 
 /** 頂点をMCPの基準セル座標へ変換する。@param line 設定ルート @param division 基準セルの分割数 @returns 始点から順に並んだ座標 */
 export function routePath(line: LineRoute, division: number): Cell[] {
@@ -25,25 +25,44 @@ export function routeSpeeds(line: LineRoute, modes: TravelMode[]) {
   return {travelModeId:line.travelModeId, travelMode, speedPercent:line.speedPercent};
 }
 
-/** 共有頂点と道路との接続を探索と同じ座標で求める。@param line 照会対象 @param doc 図面 @param modes 移動手段一覧 @returns ルート全長、設定と順序付きの頂点 */
-export function routeDetails(line: LineRoute, doc: MapDrawing, modes: TravelMode[]) {
-  const shared = new Map<string,string[]>();
+/** 登録順の頂点種別を求める。@param line ルート @param index 頂点番号 @returns 種別 */
+function vertexKind(line:LineRoute,index:number) {
+  return index===0?'start':index===line.points.length-1?'end':'control';
+}
+
+/** 登録線の距離・所要時間と共有頂点を求める。@param line 対象 @param doc 図面 @param modes 移動手段 @param names 接続地点名 @returns 全体と登録区間 */
+export function routeDetails(line:LineRoute,doc:MapDrawing,modes:TravelMode[],names?:ReadonlyMap<string,string>) {
+  const shared=new Map<string,{routeId:string;vertexIndex:number;kind:string}[]>();
   for (const other of doc.routes ?? []) {
-    if (other.id === line.id) continue;
-    for (const p of other.points) {
-      const at = routeKey(p), ids = shared.get(at) ?? [];
-      ids.push(other.id);
-      shared.set(at,ids);
+    if (other.id===line.id) continue;
+    for (const [vertexIndex,p] of other.points.entries()) {
+      const at=routeKey(p),items=shared.get(at) ?? [];
+      items.push({routeId:other.id,vertexIndex,kind:vertexKind(other,vertexIndex)});
+      shared.set(at,items);
     }
   }
-  const path = routePath(line,doc.division);
-  let distanceMeters = 0;
-  const vertices = line.points.map(/** 頂点の接続を記録する。@param p 分割座標 @param index 0始まりの頂点番号 @returns 接続と位置 */ (p,index) => {
-    if (index) distanceMeters += lengthOf(path[index-1],path[index])*doc.cellMeters;
-    const paint = doc.paint[key(Math.floor(p.x),Math.floor(p.y))];
-    return {index, kind:index===0?'start':index===path.length-1?'end':'control', point:path[index],
-      regionId:p.regionId,landmarkId:p.landmarkId,roadConnected:paint==='road'||paint==='street',
-      connectedRouteIds:shared.get(routeKey(p)) ?? []};
+  const path=routePath(line,doc.division),speed=routeSpeeds(line,modes);
+  const vertices=line.points.map(/** 頂点の接続を記録する。@param p 分割座標 @param index 頂点番号 @returns 接続と位置 */ (p,index)=>{
+    const paint=doc.paint[key(Math.floor(p.x),Math.floor(p.y))];
+    const connections=shared.get(routeKey(p)) ?? [];
+    return {index,kind:vertexKind(line,index),point:path[index],connections,
+      regionId:p.regionId,landmarkId:p.landmarkId,objectName:names?.get(p.regionId ?? p.landmarkId ?? ''),
+      roadConnected:paint==='road'||paint==='street',
+      connectedRouteIds:connections.map(/** 旧項目にIDを残す。@param item 接続 @returns ID */ item=>item.routeId)};
   });
-  return {vertices,distanceMeters,...routeSpeeds(line,modes)};
+  const edges=line.points.slice(1).map(/** 順方向の登録区間を作る。@param p 終点 @param i 始点番号 @returns 計測辺 */
+    (p,i)=>({from:routeKey(line.points[i]),to:routeKey(p),routeId:line.id}));
+  /** 区間と全体を独立に計算し、最後に分単位に丸める。@param parts 計測辺 @returns 速度別概算 */
+  function estimate(parts:typeof edges) {
+    const minutes=travelMinutes(parts,doc.cellMeters/doc.division,{routes:[line],modes:[speed.travelMode]});
+    return {estimates:levels.map(/** 速度名を付ける。@param name 名称 @param i 番号 @returns 所要分 */ (name,i)=>({name,minutes:minutes[i]}))};
+  }
+  let distanceMeters=0;
+  const segments=edges.map(/** 隣接頂点の詳細を作る。@param edge 計測辺 @param i 始点番号 @returns 区間 */ (edge,i)=>{
+    const from=path[i],to=path[i+1],distance=lengthOf(from,to)*doc.cellMeters;
+    distanceMeters+=distance;
+    return {routeId:line.id,fromVertexIndex:i,toVertexIndex:i+1,from,to,distanceMeters:distance,
+      travelModeId:line.travelModeId,travelModeName:speed.travelMode.name,speedPercent:line.speedPercent,travelReference:estimate([edge])};
+  });
+  return {vertices,segments,distanceMeters,travelReference:estimate(edges),...speed};
 }

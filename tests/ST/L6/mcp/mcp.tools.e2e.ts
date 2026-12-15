@@ -32,7 +32,7 @@ async function availablePort(): Promise<number> {
   return address.port;
 }
 
-/** 専用Workerの応答を保留し、HTTP切断とMCP取消通知が期限前にWorkerを終了することを確かめる。@param page 製品画面 @param endpoint 接続先 @param token 試験用認証値 @param diagram 図面 @param init 初期化引数 @returns 完了 */
+/** 専用Workerの応答を保留し、切断・取消と編集画面・サーバーそれぞれのタイムアウトを確認する。@param page 製品画面 @param endpoint 接続先 @param token 試験用認証値 @param diagram 図面 @param init 初期化引数 @returns 完了 */
 async function verifyCancellation(page:import('@playwright/test').Page,endpoint:string,token:string,diagram:unknown,init:unknown):Promise<void> {
   const headers={Authorization:'Bearer '+token,'Content-Type':'application/json'};
   /** MCP要求を送信する。@param body JSON-RPCメッセージ @param session セッションID @param signal クライアント切断 @returns HTTP応答 */
@@ -63,11 +63,26 @@ async function verifyCancellation(page:import('@playwright/test').Page,endpoint:
   const cancelled=send(query,first);
   await expect(page.locator('body')).toHaveAttribute('data-held','2');
   expect((await send({method:'notifications/cancelled',params:{requestId:2}},first)).status).toBe(202);
-  expect((await (await cancelled).json()).result.isError).toBe(true);
+  expect((await (await cancelled).json()).result).toMatchObject({isError:true,content:[{text:expect.stringMatching(/^\[MCP_CANCELLED\].*取り消/)}]});
   await expect(page.locator('body')).toHaveAttribute('data-ended','1',{timeout:1500});
   controller.abort();
   expect(await disconnected).toBeNull();
   await expect(page.locator('body')).toHaveAttribute('data-ended','2',{timeout:1500});
+  const editorTimeout=send(render,first);
+  await expect(page.locator('body')).toHaveAttribute('data-held','3');
+  await page.evaluate(/** 次の照会だけ編集画面側の期限を止め、サーバー側の期限まで保留する。@param なし @returns なし */ ()=>{
+    const timeout=AbortSignal.timeout;
+    AbortSignal.timeout=/** 照会以外のタイマーは変更しない。@param ms 待機時間 @returns 期限の通知 */ (ms)=>{
+      if (ms!==4500) return timeout.call(AbortSignal,ms);
+      AbortSignal.timeout=timeout;
+      return new AbortController().signal;
+    };
+  });
+  const serverTimeout=send(render,other);
+  await expect(page.locator('body')).toHaveAttribute('data-held','4');
+  expect((await (await editorTimeout).json()).result).toMatchObject({isError:true,content:[{text:expect.stringMatching(/^\[MCP_TIMEOUT\].*編集画面.*タイムアウト.*4\.5秒.*再試行/)}]});
+  expect((await (await serverTimeout).json()).result).toMatchObject({isError:true,content:[{text:expect.stringMatching(/^\[MCP_TIMEOUT\].*MCPサーバー.*タイムアウト.*5秒.*再試行/)}]});
+  await expect(page.locator('body')).toHaveAttribute('data-ended','4',{timeout:1500});
 }
 /** ローカルMCPの初期化・認証・未保存状態と終了後の再接続を確認する。@param なし @returns 完了 */
 async function inspectEditor(): Promise<void> {
@@ -186,7 +201,10 @@ async function inspectEditor(): Promise<void> {
         expect(listing).toContainEqual(expect.objectContaining({name,description:expect.stringMatching(/直近8件.*5分間.*壁灯.*床側/)}));
       }
       expect(listing).toContainEqual(expect.objectContaining({name:'get_map_legend',description:expect.stringMatching(/visible.*照会範囲.*pointContext.room.*markerVisible/)}));
-      expect(listing).toContainEqual(expect.objectContaining({name:'render_map',description:expect.stringMatching(/zoomPercentとsize.*中心指定.*専用/)}));
+      expect(listing).toContainEqual(expect.objectContaining({name:'get_map_legend',description:expect.stringMatching(/areaとrectは同じ矩形判定.*straightLineDistanceMeters.*centerPixel.*画像外.*x=width.*y=height/)}));
+      expect(listing).toContainEqual(expect.objectContaining({name:'render_map',description:expect.stringMatching(/再描画.*rect.*zoom.*hiddenLayers/)}));
+      expect(listing).toContainEqual(expect.objectContaining({name:'render_map',description:expect.stringMatching(/応答専用のzoomPercent.*実効倍率/)}));
+      expect(listing).toContainEqual(expect.objectContaining({name:'get_place',description:expect.stringMatching(/各区間.*分単位で切り上げ.*区間を合算せず.*最上位のtravelReference/)}));
       await page.locator('#file').setInputFiles({name:'mcp.smepkg',mimeType:'application/x-smepkg',buffer});
       await expect(page.getByLabel('ワールド表示キャンバス')).toBeVisible();
       await expect(page.locator('#status')).toHaveText('作品を読み込みました。');
@@ -202,12 +220,11 @@ async function inspectEditor(): Promise<void> {
       const issues=await page.locator('.world-region-validation.error').evaluateAll(/** 作品検証時のエラーを読む。@param markers 失敗表示 @returns エラー各件 */ markers=>markers.map(/** 詳細を取得する。@param marker 表示 @returns 詳細 */ marker=>marker.getAttribute('aria-label')));
       expect(issues).toEqual([]);
       const worldQuery={diagram:world.viewport.diagram};
-      for (const [args,reason] of [
-        [{...worldQuery,kind:'whole',zoomPercent:200},/zoomPercent.*中心指定.*kind=whole.*省略/],
-        [{...worldQuery,area:{x:0,y:0,width:4,height:4},zoomPercent:150},/zoomPercent.*中心指定.*area.*省略/],
-        [{viewport:world.viewport,size:'近傍'},/size.*中心指定.*viewport.*省略/],
-      ] as const) {
-        expect(await call('render_map',args)).toMatchObject({isError:true,content:[{text:expect.stringMatching(reason)}]});
+      for (const args of [{...worldQuery,kind:'whole',zoomPercent:200},{viewport:world.viewport,size:'近傍'},{...worldQuery,kind:'whole',imageSize:'超大'}]) {
+        expect((await (await request('tools/call',{name:'render_map',arguments:args})).json()).error.code).toBe(-32602);
+      }
+      for (const args of [{...worldQuery,kind:'whole',zoom:1},{...worldQuery,area:{x:0,y:0,width:4,height:4},zoom:1},{viewport:world.viewport,zoom:1}]) {
+        expect(await call('render_map',args)).toMatchObject({isError:true,content:[{text:expect.stringMatching(/zoomは中心指定/)}]});
       }
       expect((await call('find_places',{...worldQuery,kind:'route'})).structuredContent.places).toEqual(
         expect.arrayContaining([expect.objectContaining({id:worldLine.id}),expect.objectContaining({id:crossing.id})]));
@@ -218,6 +235,18 @@ async function inspectEditor(): Promise<void> {
       const lineDetail=(await call('get_place',{...worldQuery,id:worldLine.id})).structuredContent;
       expect(lineDetail).toMatchObject({kind:'route',distanceMeters:24000,travelMode:mode,speedPercent:200,
         vertices:[{index:0,kind:'start',regionId:TEST_REGION_ID},{index:1,kind:'control'},{index:2,kind:'end'}]});
+      expect(lineDetail.vertices[0].objectName).toBe(doc.name);
+      expect(lineDetail.vertices[2].objectName).toBe(landmark.name);
+      expect(lineDetail.travelReference.estimates[1].minutes).toBe(72);
+      expect(lineDetail.vertices[1].connections).toEqual([]);
+      const crossed=(await call('render_map',{...worldQuery,area:{x:11,y:2,width:1,height:1},includeRoutes:false})).structuredContent;
+      expect(crossed.zoomPercent).toBe(100);
+      expect(crossed.hiddenLayers).toContain('includeRoutes');
+      const lines=(await call('render_map',{renderId:crossed.renderId,includeRoutes:true})).structuredContent;
+      const intersection=(await call('get_map_legend',{renderId:lines.renderId,point:{x:8,y:8}})).structuredContent;
+      expect(intersection.entries).toEqual(expect.arrayContaining([
+        expect.objectContaining({id:worldLine.id,travelModeName:'馬車',segments:[expect.objectContaining({fromVertexIndex:1,toVertexIndex:2})]}),
+        expect.objectContaining({id:crossing.id,travelModeName:'徒歩'})]));
       const worldTrip=(await call('get_world_route',{...worldQuery,stops:[{regionId:TEST_REGION_ID},{landmarkId:landmark.id}]})).structuredContent;
       expect(worldTrip).toMatchObject({status:'ready',source:'requested',distanceMeters:24000,
         travelReference:{estimates:[{minutes:120},{minutes:72},{minutes:60}]},
@@ -266,10 +295,10 @@ async function inspectEditor(): Promise<void> {
       expect(image.isError,JSON.stringify(image.content).slice(0,500)).toBeFalsy();
       const png=Buffer.from(image.content.find(/** PNGを取得する。@param item MCP内容 @returns 画像か */ (item:{type:string})=>item.type==='image').data,'base64');
       expect(png.subarray(0,8)).toEqual(Buffer.from([137,80,78,71,13,10,26,10]));
-      expect([png.readUInt32BE(16),png.readUInt32BE(20)]).toEqual([384,384]);
+      expect([png.readUInt32BE(16),png.readUInt32BE(20)]).toEqual([452,420]);
       const {renderId}=image.structuredContent;
-      expect(image.structuredContent).toMatchObject({diagram:destination.diagram,center:destination.center,size:'近傍',nextSize:'周辺',zoomPercent:100,targetClipped:false});
-      const legend=await call('get_map_legend',{renderId,point:{x:188,y:188}});
+      expect(image.structuredContent).toMatchObject({diagram:destination.diagram,center:destination.center,imageSize:'中',pixelsPerCell:32,targetClipped:false});
+      const legend=await call('get_map_legend',{renderId,point:{x:64,y:32}});
       expect(legend.structuredContent?.entries,JSON.stringify(legend.content)).toContainEqual(expect.objectContaining({kind:'window',id:window.id,
         segments:expectedSegments,shutters:true}));
       expect(legend.structuredContent.fixtureReferenceNote).toContain('アプリの参考値');
@@ -302,24 +331,66 @@ async function inspectEditor(): Promise<void> {
       expect((await context()).structuredContent).toMatchObject({mode:'region',selection:{kind:'light',presetName:'標準的な光源',equivalentLedWatts:20,heightCm:140,position:{x:7,y:6}}});
       const outdoor=(await call('list_nearby',{diagram:regionDiagram,area:{x:7,y:6,width:1,height:1},kind:'light'})).structuredContent.places;
       expect(outdoor).toMatchObject([{name:'標準的な光源',equivalentLedWatts:20}]);
+      const broad=(await call('render_map',{diagram:regionDiagram,kind:'whole',includeFacilityNames:false})).structuredContent;
+      expect(broad.zoomPercent).toBeCloseTo(100*768/(32*Math.max(doc.cols,doc.rows)),2);
+      const spot={x:(7.125-broad.area.x)*broad.pixelsPerCell,y:(6.125-broad.area.y)*broad.pixelsPerCell};
+      const zoomSpot=(await call('render_map',{renderId:broad.renderId,point:spot,zoom:10})).structuredContent;
+      expect(zoomSpot.zoomPercent).toBeCloseTo(broad.zoomPercent+100,2);
+      expect(zoomSpot.hiddenLayers).toContain('includeLights');
+      const spotVisible=(await call('render_map',{renderId:zoomSpot.renderId,includeLights:true})).structuredContent;
+      expect(spotVisible.area).toEqual(zoomSpot.area);
+      expect(spotVisible.zoomPercent).toBe(zoomSpot.zoomPercent);
+      expect(spotVisible.hiddenLayers).not.toContain('includeLights');
+      expect((await call('get_map_legend',{renderId:spotVisible.renderId,id:outdoor[0].id})).structuredContent.total).toBe(1);
+      expect((await call('get_map_legend',{renderId:zoomSpot.renderId,rect:{p1:{x:0,y:0},p2:{x:8,y:8}}})).structuredContent.hiddenLayers).not.toContain('includeLights');
       const outdoorImage=(await call('render_map',{diagram:regionDiagram,id:outdoor[0].id,includeLights:true})).structuredContent;
       expect((await call('get_map_legend',{renderId:outdoorImage.renderId,id:outdoor[0].id})).structuredContent.entries).toMatchObject([{kind:'light',markerVisible:true}]);
       await page.getByRole('button',{name:'光源を削除'}).click();
       const authoredPoint={x:7.125,y:6.125}, patch={diagram:regionDiagram,area:{x:7,y:6,width:1,height:1}};
       const beforePaint=(await call('render_map',patch)).structuredContent;
+      const probePaint={renderId:beforePaint.renderId,point:{x:4,y:4}};
+      const initialPaint=(await call('get_map_legend',probePaint)).structuredContent;
+      expect(initialPaint).toMatchObject({changedSinceRender:false,revision:beforePaint.revision});
+      expect(initialPaint.entries).not.toContainEqual(expect.objectContaining({brush:'water'}));
+      const allLayers=(await call('render_map',{renderId:beforePaint.renderId,includeGrid:true,includeComments:true,includeLights:true})).structuredContent;
+      expect(allLayers.hiddenLayers).toEqual([]);
+      expect((await call('get_map_legend',{renderId:allLayers.renderId})).structuredContent.hiddenLayers).toEqual([]);
       await page.getByRole('button',{name:'水域',exact:true}).click();
       await page.locator('#brush-size').fill('1');
       await page.locator('#map-canvas').click({position:await canvasPoint(page,authoredPoint)});
+      const nextPage=(await call('get_map_legend',{renderId:spotVisible.renderId,offset:1,limit:1})).structuredContent;
+      expect(nextPage.changedSinceRender).toBe(true);
+      expect(nextPage.revision).toBeGreaterThan(spotVisible.revision);
       const afterPaint=(await call('render_map',patch)).structuredContent;
       const currentColors=(await call('get_map_legend',{renderId:afterPaint.renderId,point:{x:4,y:4}})).structuredContent.entries;
       expect(currentColors).toContainEqual(expect.objectContaining({brush:'water'}));
-      const earlierColors=(await call('get_map_legend',{renderId:beforePaint.renderId,point:{x:4,y:4}})).structuredContent.entries;
-      expect(earlierColors).not.toContainEqual(expect.objectContaining({brush:'water'}));
+      const earlier=(await call('get_map_legend',probePaint)).structuredContent;
+      expect(earlier).toMatchObject({changedSinceRender:true,sourceRenderedAt:beforePaint.queriedAt,revision:afterPaint.revision});
+      expect(earlier.entries).toEqual(currentColors);
+      const redraw=(await call('render_map',{renderId:beforePaint.renderId})).structuredContent;
+      expect(redraw).toMatchObject({changedSinceRender:true,area:beforePaint.area,revision:earlier.revision});
+      expect(redraw.renderId).not.toBe(beforePaint.renderId);
+      const probeRedraw={...probePaint,renderId:redraw.renderId};
+      expect((await call('get_map_legend',probeRedraw)).structuredContent).toMatchObject({
+        changedSinceRender:false,sourceRenderedAt:redraw.queriedAt,revision:redraw.revision,entries:currentColors});
+      await page.locator('#undo').click();
+      const undone=(await call('get_map_legend',probeRedraw)).structuredContent;
+      expect(undone).toMatchObject({changedSinceRender:true,entries:initialPaint.entries});
+      expect(undone.revision).toBeGreaterThan(redraw.revision);
+      await page.locator('#redo').click();
+      const redone=(await call('get_map_legend',probeRedraw)).structuredContent;
+      expect(redone).toMatchObject({changedSinceRender:true,entries:currentColors});
+      expect(redone.revision).toBeGreaterThan(undone.revision);
       await page.locator('#undo').click();
       const start={x:.125,y:4.125},end={x:7.625,y:4.125},via={x:2.625,y:3.125};
       const part=await call('render_map',{diagram:regionDiagram,area:{x:0,y:0,width:8,height:5}});
       expect(part.structuredContent).toMatchObject({width:256,height:160,north:'right'});
       const mapLegend=(await call('get_map_legend',{renderId:part.structuredContent.renderId,point:{x:148,y:132}})).structuredContent;
+      const rect={p1:{x:148,y:132},p2:{x:148,y:132}};
+      const same=(await call('get_map_legend',{renderId:part.structuredContent.renderId,rect})).structuredContent;
+      expect(same.straightLineDistanceMeters).toBe(0);
+      expect(mapLegend).not.toHaveProperty('straightLineDistanceMeters');
+      expect(same).toMatchObject({entries:mapLegend.entries,groups:mapLegend.groups,hiddenLayers:mapLegend.hiddenLayers,changedSinceRender:false});
       expect(mapLegend.entries).toEqual(expect.arrayContaining([
         expect.objectContaining({kind:'terrain',brush:'street'}),expect.objectContaining({kind:'track',id:doc.trackLines![0].id}),
         expect.objectContaining({kind:'label',id:hiddenLabel.id,background:'hidden',palette:{...doc.palettes.map[0]}})]));
@@ -327,10 +398,28 @@ async function inspectEditor(): Promise<void> {
       const textOnly=(await call('render_map',{diagram:regionDiagram,area:textArea})).structuredContent;
       expect((await call('get_map_legend',{renderId:textOnly.renderId,id:direction.id})).structuredContent.entries)
         .toMatchObject([{kind:'direction',markerVisible:false,textVisible:true}]);
+      const selectedBox={renderId:part.structuredContent.renderId,rect:{p1:{x:231,y:103},p2:{x:216,y:88}}};
+      const boxLegend=(await call('get_map_legend',selectedBox)).structuredContent;
+      expect(boxLegend.straightLineDistanceMeters).toBeCloseTo(Math.hypot(15,15)*part.structuredContent.metersPerPixel);
+      const boxImage=(await call('render_map',selectedBox)).structuredContent;
+      expect(boxImage.area).toEqual(boxLegend.area);
+      expect(boxImage.pixelsPerCell).toBe(96);
+      expect(boxImage.zoomPercent).toBe(300);
+      const measured=(await call('get_map_legend',{renderId:boxImage.renderId,rect:{p1:{x:0,y:0},p2:{x:3,y:4}}})).structuredContent;
+      expect(measured.pixelArea).toEqual({x:0,y:0,width:4,height:5});
+      expect(measured.straightLineDistanceMeters).toBeCloseTo(5*boxImage.metersPerPixel);
+      expect((await call('render_map',{...selectedBox,zoom:1})).isError).toBe(true);
       const crop=(await call('get_map_legend',{renderId:part.structuredContent.renderId,area:{x:216,y:88,width:16,height:16}})).structuredContent;
+      expect(crop).not.toHaveProperty('straightLineDistanceMeters');
+      expect(boxLegend).toMatchObject({entries:crop.entries,hiddenLayers:crop.hiddenLayers,total:crop.total,groups:crop.groups});
       expect(crop.entries).toContainEqual(expect.objectContaining({kind:'direction',id:direction.id,markerVisible:true,textVisible:false}));
       expect(crop.entries).not.toContainEqual(expect.objectContaining({kind:'track'}));
       const noNames=(await call('render_map',{diagram:regionDiagram,kind:'whole',includeDirectionNames:false,includeTracks:false,includeTunnelNames:false})).structuredContent;
+      expect(noNames.hiddenLayers).toEqual(expect.arrayContaining(['includeDirectionNames','includeTracks','includeTunnelNames']));
+      const more=(await call('render_map',{renderId:noNames.renderId,includeTracks:true})).structuredContent;
+      expect(more).toMatchObject({layers:{includeTracks:true,includeDirectionNames:false},area:noNames.area,changedSinceRender:false});
+      expect(more.hiddenLayers).not.toContain('includeTracks');
+      expect((await call('get_map_legend',{renderId:more.renderId,id:doc.trackLines![0].id})).structuredContent.total).toBe(1);
       expect((await call('get_map_legend',{renderId:noNames.renderId,id:direction.id})).structuredContent.entries)
         .toMatchObject([{kind:'direction',markerVisible:true,textVisible:false}]);
       expect((await call('get_map_legend',{renderId:noNames.renderId,id:doc.trackLines![0].id})).structuredContent.total).toBe(0);
@@ -350,6 +439,7 @@ async function inspectEditor(): Promise<void> {
       for (const [pixelsPerCell,gridDivision] of [[5.99,0],[6,1],[23.99,1],[24,4]]) {
         const viewport={diagram:regionDiagram,area:{x:0,y:0,width:4,height:4},pixelsPerCell};
         const legacy=(await call('render_map',{viewport})).structuredContent;
+        expect(legacy.zoomPercent).toBeCloseTo(pixelsPerCell/32*100,2);
         expect(legacy).toMatchObject({gridDivision,layers:{includeGrid:true,includeLights:false,includeComments:true}});
         const entries=(await call('get_map_legend',{renderId:legacy.renderId})).structuredContent.entries;
         if (gridDivision) expect(entries).toContainEqual(expect.objectContaining({kind:'grid',base:true,subdivision:gridDivision===4}));
@@ -357,22 +447,43 @@ async function inspectEditor(): Promise<void> {
       }
       const target={diagram:regionDiagram,id:large.id};
       const near=(await call('render_map',target)).structuredContent;
-      expect(near).toMatchObject({id:large.id,targetClipped:true,size:'近傍',nextSize:'周辺',width:384});
-      const zoomed=(await call('render_map',{...target,zoomPercent:200})).structuredContent;
-      expect(zoomed).toMatchObject({targetClipped:true,area:near.area,center:near.center,width:768});
-      const wider=(await call('render_map',{...target,size:near.nextSize})).structuredContent;
-      expect(wider).toMatchObject({targetClipped:false,center:near.center,area:{width:24,height:24},zoomPercent:100});
+      expect(near).toMatchObject({id:large.id,targetClipped:false,imageSize:'中',width:768});
+      const zoomed=(await call('render_map',{renderId:near.renderId,zoom:10})).structuredContent;
+      expect(zoomed).toMatchObject({area:{width:12},center:near.center,width:768,pixelsPerCell:64});
+      const closer=(await call('render_map',{...target,zoom:10})).structuredContent;
+      expect(closer).toMatchObject({targetClipped:true,area:zoomed.area});
+      const wider=(await call('render_map',{renderId:zoomed.renderId,zoom:0})).structuredContent;
+      expect(wider).toMatchObject({center:near.center,area:near.area,pixelsPerCell:32,zoomPercent:100});
+      const shifted=(await call('render_map',{renderId:near.renderId,point:{x:32,y:64},zoom:1})).structuredContent;
+      expect(shifted).toMatchObject({center:{x:near.area.x+1,y:near.area.y+2},pixelsPerCell:35.2,zoomPercent:110});
       expect(part.structuredContent).not.toHaveProperty('targetClipped');
       const routeQuery={diagram:regionDiagram};
       expect((await call('get_world_route',routeQuery)).isError).toBe(true);
       const routeDetail=(await call('get_place',{...routeQuery,id:regional.id})).structuredContent;
       expect(routeDetail).toMatchObject({distanceMeters:40,travelMode:mode,vertices:[
         {index:0,roadConnected:true},{index:1,roadConnected:false,connectedRouteIds:[branch.id]},{index:2,roadConnected:true}]});
+      expect(routeDetail.vertices[1].connections).toContainEqual(expect.objectContaining({routeId:branch.id,vertexIndex:0,kind:'start'}));
+      expect(routeDetail.segments[0]).toMatchObject({fromVertexIndex:0,toVertexIndex:1,distanceMeters:20,travelModeName:mode.name});
+      expect(routeDetail.travelReference.estimates[1].minutes).toBe(1);
+      expect(routeDetail.segments).toHaveLength(2);
+      for (const segment of routeDetail.segments) expect(segment.travelReference.estimates[1].minutes).toBe(1);
       const from={x:5.125,y:10.875},to={x:3.125,y:10.875},control={x:4.125,y:11.625};
       expect((await call('inspect_region_layers',{...routeQuery,point:from})).structuredContent.routes).toEqual([{id:regional.id,vertexIndices:[]}]);
       expect((await call('list_nearby',{...routeQuery,kind:'route',area:{...from,width:.125,height:.125}})).structuredContent.total).toBe(1);
       const routeImage=(await call('render_map',{...routeQuery,id:regional.id})).structuredContent;
       expect((await call('get_map_legend',{renderId:routeImage.renderId,id:regional.id})).structuredContent.entries).toMatchObject([{kind:'route',speedPercent:200}]);
+      const clipped=(await call('render_map',{...routeQuery,area:{x:3,y:10,width:1,height:2}})).structuredContent;
+      const routePart=(await call('get_map_legend',{renderId:clipped.renderId,id:regional.id})).structuredContent.entries[0];
+      expect(routePart).toMatchObject({travelModeName:mode.name,segments:[{fromVertexIndex:0,toVertexIndex:1,startClipped:true,endClipped:true}]});
+      expect(routePart.segments[0].startPixel.x).toBeCloseTo(0);
+      expect(routePart.segments[0].endPixel.x).toBeCloseTo(32);
+      const edge=routePart.segments[0].endPixel;
+      for (const tool of ['get_map_legend','render_map']) {
+        const outside=await call(tool,{renderId:clipped.renderId,point:{x:clipped.width,y:edge.y}});
+        expect(outside).toMatchObject({isError:true,content:[{text:expect.stringMatching(/0 ≤ x < 32、0 ≤ y < 64/)}]});
+      }
+      const lastColumn=(await call('get_map_legend',{renderId:clipped.renderId,point:{x:clipped.width-1,y:edge.y}})).structuredContent;
+      expect(lastColumn.entries).toContainEqual(expect.objectContaining({kind:'route',id:regional.id}));
       const reverseLine=(await call('get_region_route',{...routeQuery,stops:[from,to]})).structuredContent;
       expect(reverseLine).toMatchObject({status:'ready',distanceMeters:20,sections:[{kind:'route',direction:'reverse',routeId:regional.id,
         fromVertexIndex:null,toVertexIndex:null,from,to,path:[from,control,to],distanceMeters:20,travelMode:mode,speedPercent:200}]});
@@ -472,7 +583,7 @@ async function inspectEditor(): Promise<void> {
       await page.getByRole('button',{name:'選択',exact:true}).click();await clickMap(portalA);
       await page.getByRole('button',{name:'トンネルを削除',exact:true}).click();
       expect((await call('get_place',tunnelQuery)).isError).toBe(true);
-      expect((await call('get_map_legend',{renderId:photo.renderId,id:tunnel.id})).structuredContent.total).toBe(1);
+      expect((await call('get_map_legend',{renderId:photo.renderId,id:tunnel.id})).structuredContent).toMatchObject({total:0,changedSinceRender:true});
       await selectFacility(page,facility,doc.division);
       const region = (await context()).structuredContent;
       expect(region).toMatchObject({work:world.work,mode:'region', north:'right', selection:{kind:'facility',id:facility.id,name:facility.name}});
@@ -514,6 +625,8 @@ async function inspectEditor(): Promise<void> {
       expect(plan).toMatchObject({work:world.work,mode:'floorplan',north:'right',facility:{id:facility.id,name:facility.name}, floor:{number:1,name:'1階'}});
       const diagram=plan.viewport.diagram;
       const snapshot=(await call('render_map',{diagram,kind:'whole',includeGrid:true,includeComments:true,includeRoomNames:false})).structuredContent;
+      expect(snapshot.hiddenLayers).toEqual(expect.arrayContaining(['includeRoomNames','includeBuildings','includeLights']));
+      expect((await call('get_map_legend',{renderId:snapshot.renderId})).structuredContent.hiddenLayers).toEqual(snapshot.hiddenLayers);
       expect(snapshot).toMatchObject({gridDivision:4,layers:{includeRoomNames:false,includeComments:true,includeGrid:true}});
       const allEntries=[];
       let offset:number|null=0;
@@ -526,14 +639,23 @@ async function inspectEditor(): Promise<void> {
       expect(allEntries).toEqual(expect.arrayContaining([
         expect.objectContaining({kind:'stairs'}),expect.objectContaining({kind:'site'}),
         expect.objectContaining({kind:'grid',base:true,subdivision:true}),
-        expect.objectContaining({kind:'room',textVisible:false,visible:false}),expect.objectContaining({kind:'building',visible:false}),
+
         expect.objectContaining({kind:'comment',id:floorMemo.commentId})]));
+      for (const kind of ['room','building','light']) expect(allEntries).not.toContainEqual(expect.objectContaining({kind}));
+      expect(allEntries).not.toContainEqual(expect.objectContaining({visible:false}));
+      const hiddenPoint=(await call('get_map_legend',{renderId:snapshot.renderId,point:{x:48,y:48}})).structuredContent.pointContext;
+      expect(hiddenPoint).not.toHaveProperty('room');
+      expect(hiddenPoint).not.toHaveProperty('building');
+      for (const level of hiddenPoint.verticalContext.levels) {
+        expect(level).not.toHaveProperty('enclosingBuilding');
+        expect(level).not.toHaveProperty('inRegisteredRoom');
+      }
       const roomImage=(await call('render_map',{diagram,area:{x:0,y:0,width:6,height:6},includeLights:true})).structuredContent;
       const roomLegend=await call('get_map_legend',{renderId:roomImage.renderId,id:west.id});
       expect(roomLegend.structuredContent.entries).toContainEqual(expect.objectContaining({kind:'room',id:west.id,visible:true,nameVisible:true}));
       const corner=(await call('get_map_legend',{renderId:roomImage.renderId,point:{x:48,y:48}})).structuredContent;
       expect(corner.pointContext.room.id).toBe(west.id);
-      expect(corner.entries).toContainEqual(expect.objectContaining({kind:'room',id:west.id,visible:false,nameVisible:false}));
+      expect(corner.entries).not.toContainEqual(expect.objectContaining({kind:'room',id:west.id}));
       const wallCell=(await call('get_map_legend',{renderId:roomImage.renderId,point:{x:159,y:84}})).structuredContent;
       expect(wallCell.entries).toContainEqual(expect.objectContaining({kind:'light',id:lightId,markerVisible:true,surface:'壁・塀'}));
       const overview=(await call('get_floorplan_overview',{includeSiteShape:true})).structuredContent;
@@ -568,10 +690,10 @@ async function inspectEditor(): Promise<void> {
       expect(loftLight.verticalContext.levels).toMatchObject([
         {floorNumber:1,ceiling:expect.stringContaining('吹き抜けの可能性')},
         {floorNumber:2,floorMaterial:null,enclosedByWalls:true,enclosingBuilding:registeredBuilding,ceiling:'屋根下の天井'}]);
-      const loftRender=await call('render_map',{diagram:upperDiagram,id:loftLightId,includeLights:true});
+      const loftRender=await call('render_map',{diagram:upperDiagram,id:loftLightId,includeLights:true,includeBuildings:true});
       expect(loftRender.isError,loftRender.content[0]?.text).toBeFalsy();
       const loftImage=loftRender.structuredContent;
-      const loftLegend=(await call('get_map_legend',{renderId:loftImage.renderId,point:{x:loftImage.width/2,y:loftImage.height/2}})).structuredContent;
+      const loftLegend=(await call('get_map_legend',{renderId:loftImage.renderId,point:{x:(loftImage.center.x-loftImage.area.x)*loftImage.pixelsPerCell,y:(loftImage.center.y-loftImage.area.y)*loftImage.pixelsPerCell}})).structuredContent;
       expect(loftLegend.pointContext.verticalContext).toEqual(loftLight.verticalContext);
       const corridor={x:1,y:0,width:8,height:1};
       const lamps=(await call('list_nearby',{diagram,id:west.id,kind:'light'})).structuredContent.places;
@@ -598,7 +720,10 @@ async function inspectEditor(): Promise<void> {
       const lightEntry=(await call('get_map_legend',{renderId:corridorRenderId,id:corridorId})).structuredContent.entries[0];
       expect(lightEntry).toMatchObject({kind:'light',presetName:'回廊の行灯',registeredRoom:null,markerVisible:true});
       const pointLegend=(await call('get_map_legend',{renderId:corridorRenderId,point:lightEntry.centerPixel})).structuredContent;
-      expect(pointLegend.pointContext).toMatchObject({verticalContext:{levels:[{floorNumber:1,ceiling:'屋根下の天井'},{floorNumber:2,ceiling:'天井の根拠なし'}]},inSite:true,building:registeredBuilding,room:null,floorMaterial:'wood'});
+      expect(pointLegend.pointContext).toMatchObject({verticalContext:{levels:[{floorNumber:1,ceiling:'屋根下の天井'},{floorNumber:2,ceiling:'天井の根拠なし'}]},inSite:true,room:null,floorMaterial:'wood'});
+      expect(pointLegend.pointContext).not.toHaveProperty('building');
+      const markedBuilding=(await call('render_map',{renderId:corridorRenderId,includeBuildings:true})).structuredContent;
+      expect((await call('get_map_legend',{renderId:markedBuilding.renderId,point:lightEntry.centerPixel})).structuredContent.pointContext.building).toEqual(registeredBuilding);
       const probe=pointLegend.entries;
       expect(probe).toContainEqual(expect.objectContaining({id:corridorId}));
       expect(probe).toContainEqual(expect.objectContaining({kind:'floor',material:'wood'}));
@@ -639,13 +764,15 @@ async function inspectEditor(): Promise<void> {
       const oldest={renderId:history[0]},second={renderId:history[1]};
       expect((await call('get_map_legend',oldest)).structuredContent).toMatchObject(oldest);
       await page.clock.setFixedTime(time+60000);
-      const ninth=(await call('render_map',{workId,commentId:floorMemo.commentId,zoomPercent:200,size:'近傍'})).structuredContent;
-      expect(ninth).toMatchObject({zoomPercent:200,width:768});
-      expect(await call('get_map_legend',oldest)).toMatchObject({isError:true,content:[{text:expect.stringMatching(/直近8件.*5分.*render_map/)}]});
+      const ninth=(await call('render_map',{workId,commentId:floorMemo.commentId,zoom:10})).structuredContent;
+      expect(ninth).toMatchObject({pixelsPerCell:64,width:520});
+      expect(await call('get_map_legend',oldest)).toMatchObject({isError:true,content:[{text:expect.stringMatching(/^\[RENDER_ID_INVALID\].*直近8件.*5分.*render_map/)}]});
       await page.clock.setFixedTime(time+299999);
       expect((await call('get_map_legend',second)).structuredContent).toMatchObject(second);
       await page.clock.setFixedTime(time+300000);
-      expect((await call('get_map_legend',second)).isError).toBe(true);
+      for (const name of ['get_map_legend','render_map']) {
+        expect(await call(name,second)).toMatchObject({isError:true,content:[{text:expect.stringMatching(/^\[RENDER_ID_EXPIRED\].*5分.*有効期限.*render_map.*新しいrenderId/)}]});
+      }
       expect((await call('get_map_legend',{renderId:ninth.renderId})).structuredContent).toMatchObject({renderId:ninth.renderId});
       await verifyCancellation(page,endpoint,token,diagram,init);
     } finally { await app.evaluate(quitApp); await app.close(); }

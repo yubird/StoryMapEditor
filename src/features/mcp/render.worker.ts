@@ -1,3 +1,4 @@
+import { mapLegend } from './legend.ts';
 import { drawSavedRoutes } from '../routing/render.ts';
 import { bounds } from '../../utils/grid.ts';
 import { drawBuildingLabel } from '../floorplan/building-render.ts';
@@ -11,7 +12,7 @@ import type { RenderResult } from './render-cache.ts';
 import { drawCommentMarker } from '../comments/marker.ts';
 import { adjacentLevel, type RenderJob } from './render.ts';
 
-/** 描画後はPNGと圧縮した凡例用データを渡し、描画キャッシュを残さない。@param event 要求時点の図面と表示範囲 @returns 転送完了 */
+/** 描画後はPNGと追加表示できる項目を渡し、描画キャッシュを残さない。@param event 要求時点の図面と表示範囲 @returns 転送完了 */
 self.onmessage=async function(event:MessageEvent<{job:RenderJob}>):Promise<void> {
   const snapshot=event.data.job;
   const {data,frame,layers,comments}=snapshot, {scale,area}=frame, canvas=new OffscreenCanvas(frame.width,frame.height);
@@ -49,14 +50,11 @@ self.onmessage=async function(event:MessageEvent<{job:RenderJob}>):Promise<void>
       const drawing=data.mode==='floorplan' ? data.plan : data.drawing;
       for (const light of drawing.lights ?? []) drawLightMarker(ctx,{x:ox,y:oy},scale/drawing.division,light,'normal');
     }
-    for (const comment of comments) drawCommentMarker(ctx,comment.at,scale/surface.division,{x:ox,y:oy},false);
+    if (layers.includeComments) for (const comment of comments) drawCommentMarker(ctx,comment.at,scale/surface.division,{x:ox,y:oy},false);
     ctx.restore();
     const png=await (await canvas.convertToBlob({type:'image/png'})).arrayBuffer();
-    // 地域名の参照表だけがMapなので、順序付きの組にして保存する。
-    const stored=data.mode==='world'?{...snapshot,data:{...data,names:[...data.names]}}:snapshot;
-    const stream=new Response(JSON.stringify(stored)).body!.pipeThrough(new CompressionStream('gzip'));
-    const value:RenderResult={png,snapshot:await new Response(stream).arrayBuffer()};
-    self.postMessage({value},{transfer:[value.png,value.snapshot]});
+    const value:RenderResult={png,hiddenLayers:mapLegend(snapshot,{},true).hiddenLayers};
+    self.postMessage({value},{transfer:[png]});
   } catch(error) {self.postMessage({error:error instanceof Error ? error.message : 'PNGを生成できませんでした。'});}
   finally {canvas.width=canvas.height=0;}
 };

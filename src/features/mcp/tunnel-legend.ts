@@ -6,7 +6,7 @@ import { tunnelPortal } from '../tunnel/portal.ts';
 import { drawTunnelPart, tunnelParts, tunnelText, type TunnelPart } from '../tunnel/render.ts';
 
 /** 各部位の描画を含む画素範囲を絞り込む。@param ctx 文字計測用 @param tunnel トンネル @param part 対象部位 @param step 分割セル画素 @param scale 基準セル画素 @returns 図面原点からの画素範囲 */
-function partBounds(ctx:CanvasRenderingContext2D,tunnel:EndpointTunnel,part:TunnelPart,step:number,scale:number):Bounds {
+export function partBounds(ctx:CanvasRenderingContext2D,tunnel:EndpointTunnel,part:TunnelPart,step:number,scale:number):Bounds {
   if(part==='name' || part==='subtitle') {
     const {x,y,size}=tunnelText(tunnel,part,step,scale);
     ctx.font=`${size}px sans-serif`;

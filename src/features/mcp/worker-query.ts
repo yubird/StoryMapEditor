@@ -4,7 +4,8 @@ export async function waitForQuery<T>(signal:AbortSignal,start:(resolve:(value:T
   let abort:(()=>void)|undefined;
   try {
     return await new Promise<T>(/** 取消を監視してから要求を送る。@param resolve 成功 @param reject 失敗 @returns なし */ (resolve,reject)=>{
-      abort=reject.bind(null,new Error('照会が取り消されたか、時間内に終わりませんでした。'));
+      // 開始前のthrowIfAbortedと同じ理由を編集画面に返す。
+      abort=/** 中断理由を伝える。@param なし @returns なし */ ()=>reject(signal.reason);
       signal.addEventListener('abort',abort,{once:true});
       start(resolve,reject);
     });
