@@ -96,6 +96,7 @@ import { createPlacementCheck } from '../features/brush/tracks.ts';
 import { NORTH_DIRECTIONS } from '../features/map/orientation.ts';
 
 type Selection = RegionSelection;
+const MCP_QUERY_TIMEOUT_MS=4500;
 
 export class Editor {
   doc = createDocument();
@@ -230,7 +231,18 @@ export class Editor {
     window.desktop?.onAction(this.menuAction.bind(this));
     element('#browser-edit').hidden = !!window.desktop;
     this.update();
-    window.desktop?.onMcpContext?.(this.mcpQuery.bind(this));
+    window.desktop?.onMcpContext?.(
+      /** IPCへ渡す前に照会の時間切れと取消を区別する。@param name ツール名 @param args 照会条件 @param onCancel 取消の購読 @returns 照会結果 */
+      async (name,args,onCancel)=>{
+        try { return await this.mcpQuery(name,args,onCancel); }
+        catch (error) {
+          if (error instanceof DOMException && error.name==='TimeoutError')
+            throw new Error(`[MCP_TIMEOUT] 編集画面での照会がタイムアウトしました（${MCP_QUERY_TIMEOUT_MS/1000}秒）。少し待って同じ条件で再試行してください。`);
+          if (error instanceof DOMException && error.name==='AbortError')
+            throw new Error('[MCP_CANCELLED] 照会が取り消されました。');
+          throw error;
+        }
+      });
     window.desktop?.onExternalOpen(this.files.openExternal.bind(this.files));
   }
   /** 表示中の編集または別地域の退避データから指定階を読む。@param diagram 作品内図面 @param signal 要求の寿命 @param floorplanId コメントが記録した間取りID @returns 地域・施設・階の読み取り元 */
@@ -299,7 +311,7 @@ export class Editor {
     const context=this.mcpContext(), world=this.session.worldEditor!;
     const controller=new AbortController();
     onCancel(controller.abort.bind(controller));
-    const signal=AbortSignal.any([controller.signal,world.mcpLifetime.signal,AbortSignal.timeout(4500)]);
+    const signal=AbortSignal.any([controller.signal,world.mcpLifetime.signal,AbortSignal.timeout(MCP_QUERY_TIMEOUT_MS)]);
     signal.throwIfAborted();
     if (name==='get_editor_context') {
       const root=this.floorplan.facility()?.floorplan, light=this.lights.selected;

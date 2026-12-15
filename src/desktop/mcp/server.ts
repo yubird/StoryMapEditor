@@ -6,6 +6,7 @@ import { DEFAULT_MCP_PORT, validMcpPort } from './port.js';
 import { accepts, mcpTools, PORT_IN_USE_EXIT } from './tools.js';
 
 const versions = ['2025-11-25', '2025-06-18', '2025-03-26'];
+const EDITOR_RESPONSE_TIMEOUT_MS=5000;
 const port = Number(process.env.STORYMAP_MCP_PORT ?? DEFAULT_MCP_PORT);
 const verifier = process.env.STORYMAP_MCP_DIGEST;
 if (!verifier || !/^[0-9a-f]{64}$/.test(verifier) || !validMcpPort(port)) throw new Error('MCPのポートまたはトークンの設定が不正です。');
@@ -38,8 +39,15 @@ function readContext(name:string, args:unknown, signal: AbortSignal): Promise<{v
       channel?.close();
       resolve(result);
     }
-    /** タイムアウトまたは切断を通知する。@param なし @returns なし */
-    function abort(): void { if (!pending.has(id)) return; channel?.postMessage('cancel'); finish({error:'編集画面への問い合わせが終了しました。'}); }
+    /** 応答待ちの時間切れ、要求の取消、編集画面との切断を区別する。@param なし @returns なし */
+    function abort(): void {
+      if (!pending.has(id)) return;
+      channel?.postMessage('cancel');
+      if (signal.reason?.name==='TimeoutError')
+        finish({error:`[MCP_TIMEOUT] MCPサーバーで編集画面の応答待ちがタイムアウトしました（${EDITOR_RESPONSE_TIMEOUT_MS/1000}秒）。少し待って同じ条件で再試行してください。`});
+      else if (signal.aborted) finish({error:'[MCP_CANCELLED] 照会が取り消されました。'});
+      else finish({error:'[MCP_DISCONNECTED] 編集画面との接続が切れました。'});
+    }
     pending.set(id, /** 編集画面からの返信を受ける。@param reply 個別ポート @returns なし */ reply => {
       channel = reply;
       reply.once('message', /** 現在地を確定する。@param event 現在地またはエラー @returns なし */ event => finish(event.data));
@@ -122,7 +130,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         let reply;
         try {
           if (res.destroyed) controller.abort();
-          reply=await readContext(tool.name,args,AbortSignal.any([controller.signal,AbortSignal.timeout(5000)]));
+          reply=await readContext(tool.name,args,AbortSignal.any([controller.signal,AbortSignal.timeout(EDITOR_RESPONSE_TIMEOUT_MS)]));
         } finally {calls.delete(call);res.off('close',abort);}
         if (tool.name==='render_map' && reply.value) {
           const {png,...metadata}=reply.value;

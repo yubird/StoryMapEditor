@@ -32,7 +32,7 @@ async function availablePort(): Promise<number> {
   return address.port;
 }
 
-/** 専用Workerの応答を保留し、HTTP切断とMCP取消通知が期限前にWorkerを終了することを確かめる。@param page 製品画面 @param endpoint 接続先 @param token 試験用認証値 @param diagram 図面 @param init 初期化引数 @returns 完了 */
+/** 専用Workerの応答を保留し、切断・取消と編集画面・サーバーそれぞれのタイムアウトを確認する。@param page 製品画面 @param endpoint 接続先 @param token 試験用認証値 @param diagram 図面 @param init 初期化引数 @returns 完了 */
 async function verifyCancellation(page:import('@playwright/test').Page,endpoint:string,token:string,diagram:unknown,init:unknown):Promise<void> {
   const headers={Authorization:'Bearer '+token,'Content-Type':'application/json'};
   /** MCP要求を送信する。@param body JSON-RPCメッセージ @param session セッションID @param signal クライアント切断 @returns HTTP応答 */
@@ -63,11 +63,26 @@ async function verifyCancellation(page:import('@playwright/test').Page,endpoint:
   const cancelled=send(query,first);
   await expect(page.locator('body')).toHaveAttribute('data-held','2');
   expect((await send({method:'notifications/cancelled',params:{requestId:2}},first)).status).toBe(202);
-  expect((await (await cancelled).json()).result.isError).toBe(true);
+  expect((await (await cancelled).json()).result).toMatchObject({isError:true,content:[{text:expect.stringMatching(/^\[MCP_CANCELLED\].*取り消/)}]});
   await expect(page.locator('body')).toHaveAttribute('data-ended','1',{timeout:1500});
   controller.abort();
   expect(await disconnected).toBeNull();
   await expect(page.locator('body')).toHaveAttribute('data-ended','2',{timeout:1500});
+  const editorTimeout=send(render,first);
+  await expect(page.locator('body')).toHaveAttribute('data-held','3');
+  await page.evaluate(/** 次の照会だけ編集画面側の期限を止め、サーバー側の期限まで保留する。@param なし @returns なし */ ()=>{
+    const timeout=AbortSignal.timeout;
+    AbortSignal.timeout=/** 照会以外のタイマーは変更しない。@param ms 待機時間 @returns 期限の通知 */ (ms)=>{
+      if (ms!==4500) return timeout.call(AbortSignal,ms);
+      AbortSignal.timeout=timeout;
+      return new AbortController().signal;
+    };
+  });
+  const serverTimeout=send(render,other);
+  await expect(page.locator('body')).toHaveAttribute('data-held','4');
+  expect((await (await editorTimeout).json()).result).toMatchObject({isError:true,content:[{text:expect.stringMatching(/^\[MCP_TIMEOUT\].*編集画面.*タイムアウト.*4\.5秒.*再試行/)}]});
+  expect((await (await serverTimeout).json()).result).toMatchObject({isError:true,content:[{text:expect.stringMatching(/^\[MCP_TIMEOUT\].*MCPサーバー.*タイムアウト.*5秒.*再試行/)}]});
+  await expect(page.locator('body')).toHaveAttribute('data-ended','4',{timeout:1500});
 }
 /** ローカルMCPの初期化・認証・未保存状態と終了後の再接続を確認する。@param なし @returns 完了 */
 async function inspectEditor(): Promise<void> {
@@ -751,11 +766,13 @@ async function inspectEditor(): Promise<void> {
       await page.clock.setFixedTime(time+60000);
       const ninth=(await call('render_map',{workId,commentId:floorMemo.commentId,zoom:10})).structuredContent;
       expect(ninth).toMatchObject({pixelsPerCell:64,width:520});
-      expect(await call('get_map_legend',oldest)).toMatchObject({isError:true,content:[{text:expect.stringMatching(/直近8件.*5分.*render_map/)}]});
+      expect(await call('get_map_legend',oldest)).toMatchObject({isError:true,content:[{text:expect.stringMatching(/^\[RENDER_ID_INVALID\].*直近8件.*5分.*render_map/)}]});
       await page.clock.setFixedTime(time+299999);
       expect((await call('get_map_legend',second)).structuredContent).toMatchObject(second);
       await page.clock.setFixedTime(time+300000);
-      expect((await call('get_map_legend',second)).isError).toBe(true);
+      for (const name of ['get_map_legend','render_map']) {
+        expect(await call(name,second)).toMatchObject({isError:true,content:[{text:expect.stringMatching(/^\[RENDER_ID_EXPIRED\].*5分.*有効期限.*render_map.*新しいrenderId/)}]});
+      }
       expect((await call('get_map_legend',{renderId:ninth.renderId})).structuredContent).toMatchObject({renderId:ninth.renderId});
       await verifyCancellation(page,endpoint,token,diagram,init);
     } finally { await app.evaluate(quitApp); await app.close(); }

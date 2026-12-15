@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createDocument } from '../../../../src/features/map/document.ts';
 import { RenderCache } from '../../../../src/features/mcp/render-cache.ts';
+import { waitForQuery } from '../../../../src/features/mcp/worker-query.ts';
 import { renderMap, type RenderArgs } from '../../../../src/features/mcp/render.ts';
 import {checkImagePoint,effectiveZoomPercent,imageView,pixelDistanceMeters,pixelRect,imageSizes} from '../../../../src/features/mcp/image-frame.ts';
 import {clipSegment} from '../../../../src/features/mcp/pixel-path.ts';
@@ -26,6 +27,20 @@ async function renderArguments():Promise<void> {
   cache.dispose();
 }
 test('render_mapは範囲の競合と中心指定専用の引数を区別して案内する',renderArguments);
+
+test('描画開始前と応答待ちの中断で時間切れと取消の理由を保持する',/** 中断理由と開始回数を確認する。@param なし @returns 検証完了 */ async ()=>{
+  for (const name of ['TimeoutError','AbortError']) {
+    const controller=new AbortController(),reason=new DOMException('中断',name);
+    let started=0;
+    /** 応答を保留して開始を数える。@param なし @returns なし */
+    function hold():void { started++; }
+    const pending=waitForQuery(controller.signal,hold);
+    controller.abort(reason);
+    await assert.rejects(pending,{name});
+    await assert.rejects(waitForQuery(controller.signal,hold),{name});
+    assert.equal(started,1);
+  }
+});
 
 test('画像の目標サイズ・相対ズーム・標準復帰と図面端',/** 表示枠を確認する。引数なし。@returns なし */ ()=>{
   const doc={cols:256,rows:256},c={x:128,y:128};
