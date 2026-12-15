@@ -4,6 +4,7 @@
 
 | 計画・概要 | 進捗・検討資料 | 対応する現行仕様 |
 | --- | --- | --- |
+| 1.2.1 MCP画像の再レンダーを追加し、凡例のピクセル座標と設定ルートの識別を改善（#15） | [計画中](1.2.1/README.md) | [MCP画像](../specs/L6/mcp/mcp.render-map.md)・[凡例](../specs/L6/mcp/mcp.get-map-legend.md)・[場所の詳細](../specs/L6/mcp/mcp.get-place.md) |
 
 リリースはパッチも含めて版ごとに、独立した計画は作業ごとに着手時に登録する。`main` にマージしたら完了欄に移す。[計画と作業フォルダの運用](../specs/application-version.md#文書の役割と保存形式との区別)
 
@@ -55,4 +56,3 @@
 - [#5 Electrobun版を試作し、macOSでElectron版と比較する（PoC）](https://github.com/yubird/StoryMapEditor/issues/5)
 - [#6 ワールド・地域・間取りに画像を下書きとして表示できるレイヤーを追加する](https://github.com/yubird/StoryMapEditor/issues/6)
 - [#12 【継続】機能を横断して現行仕様・実装・テストを照合し、保守しやすい形に整理する](https://github.com/yubird/StoryMapEditor/issues/12)
-- [#15 MCP凡例のピクセル座標を統一し、設定ルートの経路と接続先を識別できるようにする](https://github.com/yubird/StoryMapEditor/issues/15)
