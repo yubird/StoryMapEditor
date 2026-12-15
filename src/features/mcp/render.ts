@@ -1,3 +1,7 @@
+import { runQuery } from './worker-query.ts';
+import { effectiveZoomPercent, imageView, type ImageSize, type PixelRect } from './image-frame.ts';
+import type { ImageRecord, LegendArgs } from './render-cache.ts';
+import type { TravelMode } from '../routing/network.ts';
 import { floorNumber } from '../floorplan/floors.ts';
 import { visibleGridDivision } from '../canvas/metrics.ts';
 import type { DrawingContent } from '../export/content.ts';
@@ -11,7 +15,7 @@ import type { Bounds, Cell, CellKey, MapDrawing, MapDocument, Facility } from '.
 import type { Floorplan, LevelConnection } from '../floorplan/model.ts';
 import type { WorldState } from '../world/editing.ts';
 import type { PaletteColor } from '../palette/palette.ts';
-import { exportFrame, type ExportFrame, type FrameRequest } from '../export/frame.ts';
+import type { ExportFrame } from '../export/frame.ts';
 import type { Diagram, PlaceArgs } from './places.ts';
 import { key } from '../../utils/grid.ts';
 import type { RenderCache } from './render-cache.ts';
@@ -21,8 +25,8 @@ export type RenderData =
   | {mode:'region'; drawing:MapDrawing & Pick<MapDocument,'lights'>; palette:PaletteColor[]}
   | {mode:'floorplan'; plan:Floorplan; levels:ReturnType<typeof verticalLevels>; registration:ReturnType<typeof floorRegistration>; connections:LevelConnection[]; palette:PaletteColor[]};
 export interface RenderLayers extends DrawingContent, ViewLayers {includeComments:boolean}
-export interface RenderArgs extends PlaceArgs, Partial<RenderLayers> {includeSiteShape?:boolean; kind?:string; commentId?:string; zoomPercent?:number;viewport?:{diagram:Diagram;area:Bounds;pixelsPerCell?:number;layers?:Partial<ViewLayers>}}
-export interface RenderJob {data:RenderData; frame:ExportFrame; layers:RenderLayers; comments:{id:string;at:Cell}[]}
+export interface RenderArgs extends PlaceArgs, Partial<RenderLayers> {includeSiteShape?:boolean; kind?:string; commentId?:string; zoom?:number; imageSize?:ImageSize; renderId?:string; point?:Cell; rect?:PixelRect;viewport?:{diagram:Diagram;area:Bounds;pixelsPerCell?:number;layers?:Partial<ViewLayers>}}
+export interface RenderJob {modes:TravelMode[]; data:RenderData; frame:ExportFrame; layers:RenderLayers; comments:{id:string;at:Cell}[]}
 
 /** 対象階に対応する参考壁を取り出す。@param data 描画時点の情報 @returns 隣接階の壁と分割数 */
 export function adjacentLevel(data:RenderData) {
@@ -77,32 +81,47 @@ function snapshot(data:RenderData,area:Bounds):RenderData {
   const {name,cols,rows,cellMeters,division,north,trackLines,directions,labels,tunnels,routes,facilities}=data.drawing;
   return {...data,drawing:{name,cols,rows,cellMeters,division,north,trackLines,directions,labels,tunnels,routes,paint,stairs,tracks,...(data.mode==='region' && {lights:data.drawing.lights}),facilities:facilities.map(drawnFacility)}};
 }
-/** 指定した範囲をアプリと同じ倍率で解決して描画する。@param cache 作品の描画履歴 @param data 描画モデル @param args 指定範囲 @param signal 要求の寿命 @param center 解決済みの中心 @param targetBounds 中心対象の登録形状の外接矩形 @param markers 対象図面のコメント @returns PNGと範囲の情報 */
-export async function renderMap(cache:RenderCache,data:RenderData,args:RenderArgs,signal:AbortSignal,center?:Cell,targetBounds:Bounds|null=null,markers:WorkComment[]=[]) {
-  const sources=Number(!!args.viewport)+Number(!!args.area)+Number(!!center)+Number(args.kind==='whole');
-  if (sources!==1) throw new Error('全体・矩形・表示範囲・中心のいずれか一つを指定してください。');
-  if (!center && (args.size!==undefined || args.zoomPercent!==undefined)) {
-    const fields=args.zoomPercent===undefined?'size':args.size===undefined?'zoomPercent':'zoomPercent と size';
-    const source=args.viewport?'viewport':args.area?'area':'kind=whole';
-    throw new Error(`${fields} は中心指定（diagram と id、または workId と commentId）専用です。${source} では ${fields} を省略してください。`);
-  }
-  const size=args.size ?? '近傍', zoomPercent=args.zoomPercent ?? 100;
-  let request:FrameRequest;
-  if (center) request={kind:'center',center,size,zoom:zoomPercent/100};
-  else if (args.area) request={kind:'area',area:args.area};
-  else if (args.viewport) {
-    if (!args.viewport.pixelsPerCell) throw new Error('取得済みviewportのpixelsPerCellが必要です。');
-    request={kind:'view',view:{area:args.viewport.area,scale:args.viewport.pixelsPerCell}};
-  } else request={kind:'whole'};
-  const frame=exportFrame(data.mode,data.mode==='floorplan'?data.plan:data.drawing,request);
-  const {area}=frame;
+/** 最新の図面から描画と凡例の共通入力を作る。@param data 図面 @param frame 表示枠 @param layers 表示条件 @param markers コメント @param modes 移動手段 @returns Workerへの入力 */
+function makeJob(data:RenderData,frame:ExportFrame,layers:RenderLayers,markers:WorkComment[],modes:TravelMode[]):RenderJob {
+  const drawing=data.mode==='floorplan'?data.plan:data.drawing;
+  const comments=markers.map(
+    /** 表示オフの通知にも使う記号位置。@param item コメント @returns IDと位置 */
+    item=>({id:item.commentId,at:data.mode==='world'?worldCommentMarker({...data,info:drawing},frame.scale,item):position(item.position,drawing.division)}));
+  return {data:snapshot(data,frame.area),frame,layers,comments,modes};
+}
+
+/** 元画像以降の作品編集を検出する。@param revision 今回の通番 @param source 元画像 @returns 応答に添える時点情報 */
+function timing(revision:number,source?:ImageRecord) {
+  return {queriedAt:new Date().toISOString(),revision,...(source && {sourceRenderedAt:source.queriedAt,changedSinceRender:source.revision!==revision})};
+}
+
+export interface ImageContext {diagram:Diagram; revision:number; modes:TravelMode[]; markers:WorkComment[]; source?:ImageRecord}
+
+/** 元画像の表示条件で現在の図面を照会する。@param data 最新図面 @param args 照会条件 @param signal 取消 @param context 参照情報 @returns 時刻付き凡例 */
+export async function readLegend(data:RenderData,args:LegendArgs,signal:AbortSignal,context:ImageContext) {
+  const {source,modes,markers,revision}=context;
+  if (!source) throw new Error('renderIdを指定してください。');
+  const stamp=timing(revision,source);
+  const job=makeJob(data,source.frame,source.layers,markers,modes);
+  const worker=new Worker(new URL('./legend.worker.ts',import.meta.url),{type:'module'});
+  return {...await runQuery(worker,{job,args},signal),...stamp,renderId:args.renderId};
+}
+
+/** 範囲を解決して現在の図面を描く。@param cache 作品の履歴 @param data 図面 @param args 指定条件 @param signal 取消 @param center 場所中心 @param targetBounds 対象矩形 @param context 照会元 @returns 画像と条件 */
+export async function renderMap(cache:RenderCache,data:RenderData,args:RenderArgs,signal:AbortSignal,center:Cell|undefined,targetBounds:Bounds|null,context:ImageContext) {
+  const drawing=data.mode==='floorplan'?data.plan:data.drawing;
+  const {source}=context;
+  const view=imageView(data.mode,drawing,args,center,source);
+  const {frame,imageSize}=view,{area}=frame;
   const targetClipped=targetBounds!==null && (targetBounds.x<area.x || targetBounds.y<area.y ||
     targetBounds.x+targetBounds.width>area.x+area.width || targetBounds.y+targetBounds.height>area.y+area.height);
-  const layers=renderLayers(args,data), drawing=data.mode==='floorplan'?data.plan:data.drawing;
-  const comments=layers.includeComments?markers.map(
-    /** 本文を渡さず、表示位置を画面と同じ規則で求める。@param item コメント @returns 記号の情報 */
-    item=>({id:item.commentId,at:data.mode==='world'?worldCommentMarker({...data,info:drawing},frame.scale,item):position(item.position,drawing.division)})):[];
-  const image=await cache.render({data:snapshot(data,area),frame,layers,comments},signal);
-  return {...image,layers,gridDivision:layers.includeGrid?visibleGridDivision(frame.scale,drawing.division):0,area:frame.area,pixelsPerCell:frame.scale,width:frame.width,height:frame.height,
-    ...(center && {center,targetClipped,id:args.id,commentId:args.commentId,zoomPercent,size,nextSize:size==='近傍'?'周辺':size==='周辺'?'広域':null})};
+  const layers=renderLayers({...source?.layers,...args},data);
+  const stamp=timing(context.revision,source);
+  const job=makeJob(data,frame,layers,context.markers,context.modes);
+  const record:ImageRecord={frame,imageSize,center:view.center,cropSize:view.cropSize,layers,diagram:context.diagram,revision:stamp.revision,queriedAt:stamp.queriedAt};
+  const image=await cache.render(job,record,signal);
+  return {...image,...stamp,imageSize,layers,gridDivision:layers.includeGrid?visibleGridDivision(frame.scale,drawing.division):0,
+    area,zoomPercent:effectiveZoomPercent(data.mode,frame.scale),pixelsPerCell:frame.scale,
+    metersPerPixel:drawing.cellMeters/frame.scale,width:frame.width,height:frame.height,
+    center:view.center,...(center && {targetClipped,id:args.id,commentId:args.commentId})};
 }

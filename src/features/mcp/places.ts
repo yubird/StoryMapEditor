@@ -36,13 +36,13 @@ function addShapes(places:Place[],items:(Shape & {kind?:string})[],kind:string,n
   }
 }
 /* ルートは固有名を持たないため、検索名には種類を表示する。 */
-/** 図面の確定ルートを照会対象に加える。@param places 検索対象 @param doc 図面 @param modes 移動手段 @param name 照会名 @param args 照会条件 @returns なし */
-function addRoutes(places:Place[],doc:MapDrawing,modes:TravelMode[],name:string,args:PlaceArgs):void {
+/** 図面の確定ルートを照会対象に加える。@param places 検索対象 @param doc 図面 @param modes 移動手段 @param name 照会名 @param args 照会条件 @param names 地域・目印名 @returns なし */
+function addRoutes(places:Place[],doc:MapDrawing,modes:TravelMode[],name:string,args:PlaceArgs,names?:ReadonlyMap<string,string>):void {
   for (const line of doc.routes ?? []) {
     if (line.id!==args.id && (name==='get_place' || args.kind && args.kind!=='route')) continue;
     const place:Place={id:line.id,kind:'route',name:'ルート'};
     if (name!=='find_places') place.path=routePath(line,doc.division);
-    if (name==='get_place') place.properties=routeDetails(line,doc,modes);
+    if (name==='get_place') place.properties=routeDetails(line,doc,modes,names);
     places.push(place);
   }
 }
@@ -113,7 +113,12 @@ export function diagramPlaces(doc:MapDocument, plan:Floorplan | null | undefined
 export function worldPlaces(world:WorldState, names:ReadonlyMap<string,{name:string}|null>, name:string,args:PlaceArgs):PlaceData {
   const places:Place[]=[];
   addShapes(places,world.drawing.labels,'label',name,args);
-  addRoutes(places,world.drawing,world.travelModes,name,args);
+  const objectNames=new Map<string,string>();
+  if (name==='get_place') for (const item of [...world.regions,...world.landmarks]) {
+    const title=item.name || names.get(item.id)?.name;
+    if (title) objectNames.set(item.id,title);
+  }
+  addRoutes(places,world.drawing,world.travelModes,name,args,objectNames);
   for (const [kind,items] of [['region',world.regions],['landmark',world.landmarks]] as const) {
     for (const item of items) places.push({kind,id:item.id,name:item.name || names.get(item.id)?.name || '',subtitle:'subtitle' in item ? String(item.subtitle) : undefined,
       point:worldPoint(item.position)});

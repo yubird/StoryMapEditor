@@ -9,7 +9,9 @@ test('作品履歴は位置をまたぎ、保存時点と分岐後の編集を�
   const region = { kind: 'region', regionId: 'region' } as const;
   assert.equal(history.record(world, {}, { cell: 'water' }), true);
   assert.equal(history.record(region, { north: 'up' }, { north: 'right' }), true);
+  assert.equal(history.editSequence,2);
   history.markSaved();
+  assert.equal(history.editSequence,2);
   assert.deepEqual(history.peek('undo')?.position, region);
   history.move('undo');
   assert.equal(history.unsaved(), true);
@@ -17,10 +19,13 @@ test('作品履歴は位置をまたぎ、保存時点と分岐後の編集を�
   assert.deepEqual(worldEdit.position, world);
   assert.deepEqual(restore({ cell: 'water' }, worldEdit.delta, 'before'), {});
   history.move('redo');
+  assert.equal(history.editSequence,4);
   assert.equal(history.unsaved(), false);
   history.move('undo');
   assert.equal(history.record(region, { north: 'up' }, { north: 'left' }), true);
   assert.equal(history.peek('redo'), undefined);
+  history.markOtherChange();
+  assert.equal(history.editSequence,7);
   assert.equal(history.unsaved(), true);
 });
 

@@ -10,7 +10,7 @@ import { LightEditor } from '../features/lights/editor.ts';
 import { openLightPresets } from '../features/lights/presets.ts';
 import type { LegendArgs } from '../features/mcp/render-cache.ts';
 import { geometry } from '../features/mcp/place-geometry.ts';
-import { renderMap, type RenderArgs, type RenderData } from '../features/mcp/render.ts';
+import { readLegend, renderMap, type RenderArgs, type RenderData } from '../features/mcp/render.ts';
 import { runQuery } from '../features/mcp/worker-query.ts';
 import type { CommentArgs } from '../features/mcp/comments.worker.ts';
 import { readRouteOrLayers, type RegionArgs } from '../features/mcp/region.ts';
@@ -308,13 +308,16 @@ export class Editor {
       }
       return context;
     }
-    if (name==='get_map_legend') return world.mcpImages.legend(args,signal);
+    const legend=name==='get_map_legend';
+    const source=(legend || name==='render_map') && args.renderId!==undefined ? world.mcpImages.lookup(args.renderId) : undefined;
+    if (source && !legend && (args.diagram || args.viewport || args.commentId!==undefined || args.id!==undefined || args.workId!==undefined || args.kind || args.area))
+      throw new Error('renderIdと初回の描画範囲は併用できません。');
     if (name==='list_comments' || name==='get_comment') return (await this.mcpComments(args,signal)).value;
     if (name==='list_nearby') {
       const sources=Number(args.id!==undefined)+Number(!!args.viewport)+Number(!!args.area);
       if (sources!==1 || (args.viewport && args.diagram) || (args.size && !args.id)) throw new Error('対象ID・矩形・表示範囲のいずれか一つを指定してください。');
     }
-    let diagram=args.diagram ?? args.viewport?.diagram, center:Cell|undefined;
+    let diagram=source?.diagram ?? args.diagram ?? args.viewport?.diagram, center:Cell|undefined;
     if (name==='get_floorplan_overview') diagram ??= context.viewport.diagram;
     let commentDiagram:Awaited<ReturnType<Editor['mcpLocalDiagram']>>|undefined;
     if (name==='render_map' && args.commentId!==undefined) {
@@ -352,10 +355,10 @@ export class Editor {
     if (name==='get_floorplan_overview') {
       if (!root || !plan) throw new Error('対象施設の間取り図面を指定してください。');
       result={...floorplanOverview(root,diagram,args.includeSiteShape),ceilingRule:CEILING_RULE};
-    } else if (name==='render_map') {
+    } else if (name==='render_map' || legend) {
       if (args.includeBuildings && !plan) throw new Error('建物の重ね表示には間取り図面を指定してください。');
       let targetBounds:ReturnType<typeof geometry>['bounds']=null;
-      if (args.id!==undefined) {
+      if (!legend && args.id!==undefined) {
         const places=doc ? diagramPlaces(doc,plan,'get_place',args,root,world.travelModes) : world.mcpPlaces('get_place',args);
         const match=places.places.find(/** 中心にする対象を特定する。@param place 場所 @returns 一致するか */ place=>place.id===args.id);
         if (match?.kind==='building' && !match.cells?.length) throw new Error('この階に建物の登録範囲がありません。');
@@ -375,7 +378,9 @@ export class Editor {
         /** 対象図面の記号だけを選ぶ。@param item コメント @returns 対象か */
         item=>item.commentTarget===diagram.mode && (diagram.mode==='world' || (item.regionId===diagram.regionId &&
           (!plan || (item.floorplanId===(facility?.floorplanId ?? root?.id) && item.floorId===floorNumber(plan))))));
-      result=await renderMap(world.mcpImages,data,args,signal,center,targetBounds,comments);
+      const imageContext={source,diagram,revision:world.workHistory?.editSequence ?? 0,modes:world.travelModes,markers:comments};
+      if (legend) return readLegend(data,args,signal,imageContext);
+      result=await renderMap(world.mcpImages,data,args,signal,center,targetBounds,imageContext);
     } else {
       const data=doc ? diagramPlaces(doc,plan,name,args,root,world.travelModes) : world.mcpPlaces(name,args);
       result=await readPlaces({name,args,data},signal);
