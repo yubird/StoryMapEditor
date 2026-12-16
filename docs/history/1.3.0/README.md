@@ -224,8 +224,16 @@ Q1〜Q4は引継ぎ元で回答済み。実装前調査で追加したQ5〜Q8と
 
 ## 完了記録
 
-2026年12月17日、ユーザーの指示で `release/1.3.0` の `3b321e1` を `main` に統合した。対応したIssueは [#17](https://github.com/yubird/StoryMapEditor/issues/17) と [#18](https://github.com/yubird/StoryMapEditor/issues/18)。この記録はマージ時点のもの。
+2026年12月17日、ユーザーの指示で `release/1.3.0` の `3b321e1` を `main` に統合した。対応したIssueは [#17](https://github.com/yubird/StoryMapEditor/issues/17) と [#18](https://github.com/yubird/StoryMapEditor/issues/18)。
 
 - [建物の登録と選択](../../specs/L5/editor.structure-selection.md)で、棟ごとの操作と自動更新・要確認を分けた。[接続の撤去](../../specs/L5/editor.connections.md#選択移動撤去)で切り離された階を残し、別の位置から再接続できる。範囲は[履歴](../../specs/L3/model.work-history.md)、[PNG出力](../../specs/L6/png/png.export.md)、[MCP照会](../../specs/L6/mcp/mcp.get-floorplan-overview.md#建物範囲の参照)でも同じ判定を使う。
 - [保存・退避](../../specs/L1/io.package-file.md)前に展開済みの間取りの各階を検証し、天井を超える建具の修正を求める。保存項目や解釈を変更せず、保存形式はv13.0を維持した。変換アプリの対応形式・変換手順は変更なし。
-- マージ前の全体試験・操作ガイドの同梱確認はAI13のとおり。StoryMapEditor 1.3.0とStoryMapConverter 1.3.0をmacOS 27.2.1、Apple M6、メモリ32GBのMacで確認した。配布構成・署名方法・ビルド手順に変更はなく、正式DMGはタグ確定後に別途検証する。
+- マージ前の全体試験・操作ガイドの同梱確認はAI13のとおり。StoryMapEditor 1.3.0とStoryMapConverter 1.3.0をmacOS 27.2.1、Apple M6、メモリ32GBのMacで確認した。配布構成・署名方法・ビルド手順に変更はない。
+
+### 正式配布物と公開後の確認
+
+[マージコミット `f8840b3`](https://github.com/yubird/StoryMapEditor/commit/f8840b3d7455e764f9ae75dcfa4b871fd5a4d686) に付けたタグ `v1.3.0` から、両アプリを同梱したDMGを生成した。[配布試験](../../test-and-specification.md#同梱dmgの配布試験)で両アプリの署名・関連付け・同梱通知、同時起動、公式サンプルのv12.0からv13.0への変換、別名保存と再読み込みを確認した。
+
+2026年12月17日 1時25分（日本時間）に [StoryMapEditor v1.3.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.3.0) が公開された。GitHub Releasesで最新の正式版として表示され、改行をそろえた本文が原稿と一致することを確認した。
+
+認証なしでダウンロードした `StoryMapEditor-1.3.0-arm64.dmg`（250,546,176バイト）と `.dmg.sha256` は、配布試験に使ったファイルとそれぞれバイト単位で一致した。DMGのSHA-256は `5d6a04b3d670dd3963f0858bf10a673f6d6e88e3dd1e08399f47d5ff7cde3baf`。リリース本文と[READMEの対応表](../../../README.md#ダウンロードと保存形式)から取得したv12.0・v13.0の公式サンプルも、それぞれタグに収録したファイルと一致した。
