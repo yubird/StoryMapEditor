@@ -1,6 +1,8 @@
-import { fixtureReviewDocument } from '../../../helpers/structure.ts';
+import { selectStructure } from '../../../../src/features/floorplan/structure-selection.ts';
+import { clickCell, drag as dragCell } from '../../../helpers/floorplan-editor.ts';
+import { fixtureReviewDocument, structureDocument } from '../../../helpers/structure.ts';
 import { pngPath } from '../../../helpers/evidence.ts';
-import { canvasPoint, selectFacility, enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
+import { switchFloor, canvasPoint, selectFacility, enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { encodeFixture } from '../../../helpers/package-codec.ts';
 import { test, expect, _electron, type ElectronApplication, type Page } from '@playwright/test';
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
@@ -186,3 +188,68 @@ test('製品版で建具確認の取消は元ファイルを保ち、修正後�
       await expect(page.locator('#plan-tools')).toBeVisible();
     } finally { await app.evaluate(quitApp); await app.close(); }
   });
+
+for (const entry of ['OSメニュー','パレット']) {
+  test('製品版で階段を付け替えた直後に'+entry+'から既存棟を最初のクリックで選べる',
+    /** 建物選択・保存を挟まず再接続し、階をまたぐ所属を検証する。@param なし @returns 完了 */
+    async () => {
+      const doc = structureDocument(), root = doc.facilities[0].floorplan!, anchor = {x:10,y:10};
+      root.buildings = [{id:'main',name:'本館',subtitle:'',anchor,label:{x:20,y:20},fontSize:16,
+        selection:selectStructure(root,1,anchor)!,needsReview:false}];
+      const env: Record<string,string> = {STORYMAP_SETTINGS_DIR:test.info().outputPath('settings')};
+      for (const [key,value] of Object.entries(process.env)) if (!(key in env) && key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
+      const app = await _electron.launch({executablePath:'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor',env});
+      try {
+        const page = await app.firstWindow();
+        await focusPage(app,page);
+        await page.locator('#file').setInputFiles({name:'reconnect.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(doc))});
+        await expect(page.locator('#status')).toContainText('読み込みました');
+        await enterRegionFromWorld(page);
+        await selectFacility(page,doc.facilities[0],doc.division);
+        await enterFloorplan(page);
+        await clickCell(page,13,13);
+        await page.getByRole('button',{name:'階段を削除',exact:true}).click();
+        const dialog = page.getByRole('dialog');
+        await expect(dialog).toContainText('3階');
+        await dialog.getByRole('button',{name:'接続を撤去'}).click();
+        await page.getByRole('button',{name:'階段を置く',exact:true}).click();
+        await page.getByRole('button',{name:'上層へ',exact:true}).click();
+        await dragCell(page,[12,18],[24,18]);
+        await page.getByRole('button',{name:'設置を確定',exact:true}).click();
+        await switchFloor(page,'2階');
+        await page.evaluate(/** Worker応答後の最初の描画を待つ。@param なし @returns なし */ () => {
+          const send = Worker.prototype.postMessage;
+          Worker.prototype.postMessage = /** 建物探索の完了だけを検出する。@param value 要求 @param args 転送指定 @returns なし */
+            function(this:Worker,value:unknown,...args:unknown[]) {
+              if (value && typeof value === 'object' && 'origins' in value) {
+                this.addEventListener('message', /** 描画を予約する。@param なし @returns なし */ () => {
+                  requestAnimationFrame(/** 応答を記録する。@param なし @returns なし */ () => { document.body.dataset.rangeReady = 'true'; });
+                },{once:true});
+              }
+              Reflect.apply(send,this,[value,...args]);
+            };
+        });
+        if (entry === 'OSメニュー') {
+          await waitForNativeMenu(app,'building-names');
+          await app.evaluate(invokeMenu,'building-names');
+        } else await selectStructureMode(app,page);
+        await expect(page.locator('body')).toHaveAttribute('data-range-ready','true');
+        await clickCell(page,26,10);
+        await expect(dialog).toBeHidden();
+        await expect(page.locator('#selection-info')).toContainText('本館');
+        await expect(page.getByRole('button',{name:'建物を移動',exact:true})).toBeEnabled();
+        await expect(page.getByRole('button',{name:'範囲を確認',exact:true})).toHaveCount(0);
+        const path = join(await mkdtemp(join(tmpdir(),'storymap-reconnect-')),'reconnected.smepkg');
+        await app.evaluate(approveSave,path);
+        const saved = (await savedNativeDocument(app,path,'save-as')).facilities[0].floorplan!;
+        const connection = saved.connections!.find(/** 1階から2階への階段を取る。@param item 接続 @returns 新設階段か */ item => item.sourceLevel===1 && item.target===2)!;
+        expect(connection.origin).not.toEqual(root.connections![0].origin);
+        expect(saved.buildings).toHaveLength(1);
+        const building = saved.buildings![0];
+        expect(building.needsReview).toBe(false);
+        expect(building.selection.connections).toContain(connection.id);
+        expect(building.selection.connections).not.toContain('up');
+        expect(building.selection.levels[3].floors.length).toBeGreaterThan(0);
+      } finally { await app.evaluate(quitApp); await app.close(); }
+    });
+}

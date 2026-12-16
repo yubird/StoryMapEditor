@@ -394,7 +394,7 @@ test('建物選択時の遅い判定を中断でき、再選択で一度だけ�
   async ({ page }) => {
     await open(page, structureDocument());
     await registerBuilding(page);
-    await page.evaluate(countRangeChecks,true);
+    await page.evaluate(countRangeChecks,'retry' as const);
     await page.getByRole('button',{name:'板張り',exact:true}).click();
     await click(page, 32.5, 10.5);
     await expect(page.locator('body')).not.toHaveAttribute('data-range-checks');
@@ -402,11 +402,44 @@ test('建物選択時の遅い判定を中断でき、再選択で一度だけ�
     await expect(page.locator('#status')).toContainText('構造を確認中です…');
     await click(page,10,10);
     await expect(page.locator('#selection-info')).toContainText('選択されていません');
+    const stage = page.locator('#stage');
+    /** 表示位置を取得する。@param なし @returns 左上の座標 */
+    function position() {
+      return stage.evaluate(/** スクロール量を読む。@param el 表示領域 @returns 座標 */ el => ({x:el.scrollLeft,y:el.scrollTop}));
+    }
+    const start = await position();
+    await page.mouse.wheel(0,40);
+    await expect.poll(position).toMatchObject({y:start.y+40});
+    const box = (await page.locator('#map-canvas').boundingBox())!;
+    await page.mouse.move(box.x+230,box.y+210);
+    await page.keyboard.down('Alt');
+    await page.mouse.down();
+    await page.mouse.move(box.x+190,box.y+210,{steps:4});
+    await page.mouse.up();
+    await page.keyboard.up('Alt');
+    await expect.poll(position).toMatchObject({x:start.x+40});
     await page.getByRole('button',{name:'拡大',exact:true}).click();
+    await expect(page.locator('#zoom input')).toHaveValue('125');
+    await expect(page.locator('#status')).toContainText('構造を確認中です…');
+    await page.getByRole('button',{name:'縮小',exact:true}).click();
+    await expect(page.locator('#zoom input')).toHaveValue('100');
+    await stage.evaluate(/** 本館を元の表示位置に戻す。@param el 表示領域 @param at 座標 @returns なし */
+      (el,at) => el.scrollTo(at.x,at.y), start);
+    await expect.poll(position).toEqual(start);
     await page.getByRole('button',{name:'板張り',exact:true}).click();
     await expect(page.locator('#status')).not.toContainText('構造を確認中です…');
     await mode(page);
     await expect(page.locator('body')).toHaveAttribute('data-range-checks','2');
+    await expect(page.locator('#status')).toContainText('構造を確認中です…');
+    await page.evaluate(/** 取り消した初回の応答を再試行中に返す。@param なし @returns なし */ () => {
+      document.dispatchEvent(new Event('late-range'));
+    });
+    await click(page,10,10);
+    await expect(page.locator('#selection-info')).toContainText('選択されていません');
+    await expect(page.locator('#status')).toContainText('構造を確認中です…');
+    await page.evaluate(/** 2回目の判定を続行する。@param なし @returns なし */ () => {
+      document.dispatchEvent(new Event('resume-range'));
+    });
     await expect.poll(/** 反映後の追加床を選択する。@param なし @returns 選択表示 */ async () => {
       await click(page,32.5,10.5);
       return page.locator('#selection-info').textContent();
@@ -620,15 +653,26 @@ test('建具確認中は建具設定だけを開いて窓を追加し、下書�
   });
 
 
-/** 範囲探索だけを数え、最初の応答の取消も再現する。@param stall 最初の送信を止めるか @returns なし */
-function countRangeChecks(stall: boolean): void {
+/** 範囲探索だけを数え、最初の応答の取消も再現する。@param stall 初回の保留指定。retryでは再試行も保留して遅延応答を再現する @returns なし */
+function countRangeChecks(stall: boolean | 'retry'): void {
   const original = Worker.prototype.postMessage;
   Worker.prototype.postMessage = /** Workerへの範囲判定要求を数える。@param value 要求 @param args 転送指定 @returns なし */
     function(this: Worker, value: unknown, ...args: unknown[]) {
       if (value && typeof value === 'object' && 'origins' in value) {
         const data = document.body.dataset;
         data.rangeChecks = String(Number(data.rangeChecks ?? 0) + 1);
-        if (stall && data.rangeChecks === '1') return;
+        if (stall && data.rangeChecks === '1') {
+          if (stall === 'retry') document.addEventListener('late-range',
+            /** 取消後に古い応答が届く状況を作る。@param なし @returns なし */
+            () => { this.dispatchEvent(new MessageEvent('message',{data:{}})); },{once:true});
+          return;
+        }
+        if (stall === 'retry' && data.rangeChecks === '2') {
+          document.addEventListener('resume-range',
+            /** 再試行の要求を渡す。@param なし @returns なし */
+            () => Reflect.apply(original,this,[value,...args]),{once:true});
+          return;
+        }
       }
       Reflect.apply(original,this,[value,...args]);
     };
