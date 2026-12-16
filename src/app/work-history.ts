@@ -26,6 +26,7 @@ interface WorkHistoryHost {
   mapView: { zoom: number; left: number; top: number } | null;
   cancelGesture(): void;
   stageCurrentRegion(leavingRegion: boolean): Promise<void>;
+  needsFixtureRepair(): Promise<boolean>;
   refreshPackageValidation(): void;
   returnToWorld(prepare?: () => Promise<void>): Promise<void>;
   update(): void;
@@ -96,6 +97,9 @@ export class WorkHistoryController {
         if (facility && !facility.floorplan) this.host.selectFacility(facility.id);
         this.host.clearFloorplanBaseline();
         invalidateFloorplanRendering();
+      } else if (target.kind === 'presets' && this.host.workRegion && await this.host.needsFixtureRepair()) {
+        // 退避できない間取りは開いたままにし、原因の編集まで続けてUndoできるようにする。
+        await editor.applyPresetHistory(edit, direction);
       } else {
         if (target.kind === 'presets') {
           if (this.host.workRegion) await this.host.returnToWorld(editor.applyPresetHistory.bind(editor, edit, direction));
@@ -117,7 +121,7 @@ export class WorkHistoryController {
     if (await this.host.refreshPanel()) return;
     if (target.kind === 'world' && target.palette) void editor.showHistoryPalette().catch(this.host.saveError);
     if (target.kind === 'region' && target.palette) void this.host.editColorPalette().catch(this.host.saveError);
-    if (target.kind === 'presets') void editor.showFixturePresets().catch(this.host.saveError);
+    if (target.kind === 'presets' && this.host.worldActive) void editor.showFixturePresets().catch(this.host.saveError);
   }
 
   /** 地域を切り替える前に履歴の読み込みと書き込みを完了する。@param current 地域モデル @param sources 間取りの保存元 @param edit 適用する履歴 @param direction 操作方向 @returns 復元した地域モデル */

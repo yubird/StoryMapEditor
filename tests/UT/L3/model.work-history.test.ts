@@ -111,3 +111,46 @@ test('大きな地域の塗り差分は16 MiB付近で古い履歴から整理�
   assert.equal(history.peek('redo')?.revision, 3);
   assert.deepEqual(restore(painted, last.delta, 'after'), empty);
 });
+
+test('履歴の途中で派生値を確定しても編集通番・保存位置・Redoを保つ',
+  /** 前後の差分を両方向に戻して確かめる。@param なし @returns なし */
+  () => {
+    const history = new WorkHistory(true);
+    const first = { floor: 1, cells: [1] }, middle = { floor: 2, cells: [1] };
+    const last = { floor: 3, cells: [1,2,3] }, calculated = { floor: 2, cells: [1,2] };
+    const pos = {kind:'region' as const, regionId:'A'};
+    history.record(pos,first,middle);
+    history.record(pos,middle,last);
+    history.markSaved();
+    history.move('undo');
+    const seq = history.editSequence;
+    history.amend(middle,calculated);
+    assert.equal(history.editSequence,seq);
+    assert.ok(history.unsaved());
+    assert.deepEqual(restore(calculated,history.peek('undo')!.delta,'before'),first);
+    assert.deepEqual(restore(first,history.peek('undo')!.delta,'after'),calculated);
+    assert.deepEqual(restore(calculated,history.peek('redo')!.delta,'after'),last);
+    history.move('redo');
+    assert.equal(history.unsaved(),false);
+    assert.deepEqual(restore(last,history.peek('undo')!.delta,'before'),calculated);
+  });
+
+test('建具プリセットの確定を挟んでも範囲の反映は図面の差分だけを更新する',
+  /** プリセットの履歴と図面の前後の差分を調べる。@param なし @returns なし */
+  () => {
+    const history = new WorkHistory(true);
+    const pos = {kind:'region' as const,regionId:'A'};
+    const before = {cells:[1]}, edited = {cells:[1,2]}, calculated = {...edited,area:2};
+    history.record(pos,before,edited);
+    const original = history.peek('undo');
+    history.record({kind:'presets'},{windows:[]},{windows:['new']});
+    const presets = history.peek('undo')!, delta = structuredClone(presets.delta);
+    assert.equal(history.regionHistory.peek('undo'),original);
+    history.regionHistory.amend(edited,calculated);
+    assert.deepEqual(presets.delta,delta);
+    assert.deepEqual(restore(calculated,original!.delta,'before'),before);
+    history.move('undo');
+    assert.equal(history.regionHistory.peek('redo'),undefined);
+    assert.equal(history.peek('redo'),presets);
+    assert.deepEqual(restore(before,original!.delta,'after'),calculated);
+  });

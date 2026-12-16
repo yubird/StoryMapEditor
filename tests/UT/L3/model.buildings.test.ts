@@ -1,9 +1,11 @@
+import { calculateBuildingRanges, structureInventory } from '../../../src/features/floorplan/building-ranges.ts';
+import { restore } from '../../../src/features/history/history.ts';
 import {floorplanOverview} from '../../../src/features/mcp/floorplan-overview.ts';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {enclosure, structureDocument} from '../../helpers/structure.ts';
 import {reconcileBuildingHeights,buildingLabelCenter,buildingAt,confirmedBuildingSelection,detectBuilding,updateBuilding,validateBuildingOverlap,reviewEditedBuildings,type PlanBuilding} from '../../../src/features/floorplan/buildings.ts';
-import {selectStructure} from '../../../src/features/floorplan/structure-selection.ts';
+import {selectStructure,structureLevels} from '../../../src/features/floorplan/structure-selection.ts';
 import {deleteBuildingLevel,placeStructure,deleteStructure} from '../../../src/features/floorplan/structure-edit.ts';
 import {parseMapModel} from '../../../src/features/persistence/files.ts';
 import {installConnection} from '../../../src/features/floorplan/levels.ts';
@@ -30,9 +32,18 @@ test('接続する登録済み建物は明示的な併合でだけ統合する',
 /** 別階の平面重複を拒否し登録名と移動先を保持する。@param なし @returns なし */
 function placement():void{const root=structureDocument().facilities[0].floorplan!,building=register(root),selection=building.selection;const moved=placeStructure(root,selection,{x:48,y:48},false);assert.deepEqual(moved.buildings![0].anchor,{x:58,y:58});assert.equal(moved.buildings![0].name,'A');assert.deepEqual(detectBuilding(moved,moved.buildings![0]),moved.buildings![0].selection);const copied=placeStructure(root,selection,{x:48,y:48},true);assert.equal(copied.buildings!.length,2);assert.notEqual(copied.buildings![0].id,copied.buildings![1].id);const removed=deleteStructure(root,selection);assert.equal(removed.buildings!.length,0);const candidate=structuredClone(selection);assert.throws(/** 同一投影の別登録を拒否する。@param なし @returns なし */()=>validateBuildingOverlap(root,candidate),/重な/);}
 test('建物の移動コピー削除は登録情報を追従し平面重複を拒否する',placement);
-/** 孤立した地下を1階の空き敷地に移す。@param なし @returns なし */
-function groundMove():void{const root=structureDocument().facilities[0].floorplan!;removeLayout(root,root.connections![2]);const selection=selectStructure(root,0,{x:22,y:26})!;assert.throws(/** 既存の景観との衝突を拒否する。@param なし @returns 配置結果 */()=>placeStructure(root,selection,{x:64,y:64},false,false,true),/景観/);const next=placeStructure(root,selection,{x:64,y:40},false,false,true);assert.equal(next.floors['86,66'],'earth');assert.equal(next.basement!.floors['22,26'],undefined);assert.equal(next.basement!.site.length,0);}
-test('孤立した地下構造を1階の空いた敷地へ移動する',groundMove);
+/** 1階と切れた地下のみを削除して地上を残す。@param なし @returns なし */
+function orphanDeletion(): void {
+  const root = structureDocument().facilities[0].floorplan!;
+  removeLayout(root, root.connections![2]);
+  const selection = selectStructure(root, 0, {x:22,y:26})!;
+  assert.deepEqual(structureLevels(selection), [0]);
+  const next = deleteStructure(root, selection);
+  assert.equal(next.basement, undefined);
+  assert.deepEqual(next.floors, root.floors);
+  assert.deepEqual(next.upperFloors, root.upperFloors);
+}
+test('孤立した地下構造を削除して地上の構造を残す', orphanDeletion);
 
 /** 複数棟がある同じ階から一棟だけ削除する。@param なし @returns なし */
 function buildingLevelDeletion():void{
@@ -120,7 +131,7 @@ function registeredOverview():void {
 }
 test('MCPの建物一覧は地下・上階・別棟の登録時の部屋IDと未所属を区別する',registeredOverview);
 
-test('異なる高さの棟を併合すると配置済み建具と天井灯を同じ下書きで更新する', /** 元の棟と共有設定を保持する。@param なし @returns なし */ () => {
+test('異なる高さの棟の併合で実寸建具を保持し、天井灯の高さを更新する', /** 元の棟と共有設定を保持する。@param なし @returns なし */ () => {
   const root = structureDocument().facilities[0].floorplan!;
   register(root).ceilingHeightCm = 220;
   register(root,'B',62,10).ceilingHeightCm = 280;
@@ -130,9 +141,9 @@ test('異なる高さの棟を併合すると配置済み建具と天井灯を�
   for (let x=32; x<60; x++) root.floors[`${x},10`]='wood';
   const next = structuredClone(root);
   updateBuilding(next,'A',['B']);
-  assert.equal(reconcileBuildingHeights(root,next,next.buildings![0].selection),true);
+  assert.equal(reconcileBuildingHeights(root,next,next.buildings![0].selection),false);
   assert.equal(next.buildings![0].ceilingHeightCm,280);
-  assert.equal(next.fixtures[0].configuration!.openingHeightCm,140);
+  assert.deepEqual(next.fixtures[0].configuration,config);
   assert.equal(next.lights![0].height,280);
   assert.equal(root.buildings!.length,2);
   assert.equal(root.lights![0].height,220);
@@ -208,3 +219,118 @@ test('棟の天井高編集は全階の追従対象を換算し、収まる実�
     assert.deepEqual(next.lights!.slice(1), root.lights.slice(1));
   }
 });
+
+test('部屋・家具・名称範囲の表示だけの変更では建物の確認状態を維持する',
+  /** 所属に関係する編集が同時にあれば検知する。@param なし @returns なし */
+  () => {
+    const before = structureDocument(), root = before.facilities[0].floorplan!;
+    register(root);
+    register(root,'B',62,10).needsReview = true;
+    const after = structuredClone(before), next = after.facilities[0].floorplan!;
+    for (const item of [next.rooms[0],next.objects[0],next.labels![0]]) {
+      item.name = '改名';
+      item.writing = 'vertical';
+      item.fontSize = 20;
+      item.label = {X:3,Y:3,SX:0,SY:0};
+    }
+    next.rooms[0].subtitle = '補足';
+    assert.equal(reviewEditedBuildings(before,after),false);
+    assert.deepEqual(next.buildings,root.buildings);
+    next.objects[0].origin.X++;
+    assert.equal(reviewEditedBuildings(before,after),true);
+    assert.ok(next.buildings![0].needsReview);
+    const removed = structuredClone(before);
+    removed.facilities[0].floorplan!.rooms = [];
+    assert.equal(reviewEditedBuildings(before,removed),true);
+  });
+
+/** 登録済みの一棟を判定し、算出結果を複製へ適用する。@param before 編集前の図面 @param root 編集後の図面 @returns 算出後 */
+function automaticRange(before: Floorplan, root: Floorplan): Floorplan {
+  root.buildings![0].needsReview = true;
+  const { delta } = calculateBuildingRanges({ root, origins: new Map([['A',structureInventory(before)]]) });
+  return delta ? restore(root,delta,'after') as Floorplan : root;
+}
+
+test('撤去された家具を所属から外し、同時に増設した床を取り込む',
+  /** 旧登録を変更せずに範囲を更新する。@param なし @returns なし */
+  () => {
+    const root = structureDocument().facilities[0].floorplan!;
+    register(root);
+    const next = structuredClone(root);
+    next.objects.shift();
+    next.floors['32,10'] = 'wood';
+    const result = automaticRange(root, next).buildings![0];
+    assert.equal(result.needsReview, false);
+    assert.ok(result.selection.levels[1].floors.includes('32,10'));
+    assert.ok(!result.selection.levels[1].objects.includes('desk'));
+    assert.ok(next.buildings![0].selection.levels[1].objects.includes('desk'));
+  });
+
+test('階段撤去で残った階の分離を保留し、別位置で再接続すると警告を解除する',
+  /** 新旧の接続IDと穴が異なる場合にも再接続を認識する。@param なし @returns なし */
+  () => {
+    const root = structureDocument().facilities[0].floorplan!;
+    register(root);
+    const next = structuredClone(root);
+    removeLayout(next, next.connections![0]);
+    assert.equal(automaticRange(root, next).buildings![0].needsReview, true);
+    installConnection(next, { ...root.connections![0], id:'new', origin:{x:3,y:4}, previousFloors:{} });
+    const result = automaticRange(root, next).buildings![0];
+    assert.equal(result.needsReview, false);
+    assert.ok(result.selection.connections.includes('new'));
+    assert.ok(!result.selection.connections.includes('up'));
+    assert.ok(result.selection.levels[3].floors.length);
+  });
+
+test('既存の未登録構造や他の登録棟への接続を勝手に確定しない',
+  /** 新しい通路で別構造を接続する。@param なし @returns なし */
+  () => {
+    for (const registered of [false,true]) {
+      const root = structureDocument().facilities[0].floorplan!;
+      register(root);
+      if (registered) register(root,'B',62,10);
+      const next = structuredClone(root);
+      for (let x = 32; x < 60; x++) next.floors[`${x},10`] = 'wood';
+      const result = automaticRange(root,next).buildings![0];
+      assert.equal(result.needsReview,true);
+      assert.deepEqual(result.selection, root.buildings![0].selection);
+    }
+  });
+
+test('自動範囲の候補だけで実寸窓が超過すると、参照用の範囲と要修正の下書きを分ける',
+  /** 高さの超過を併合・分離の判断とは別に保持する。@param なし @returns なし */
+  () => {
+    const root = structureDocument().facilities[0].floorplan!;
+    register(root).ceilingHeightCm = 200;
+    const next = structuredClone(root), wall = {id:'new',kind:'wall' as const,start:{X:8,Y:3,SX:0,SY:0},end:{X:10,Y:3,SX:0,SY:0}};
+    next.walls.push(wall);
+    const fixture = makeFixture(wall,4,'window',2,4);
+    fixture.configuration = {fitToCeiling:false,treatment:'opening',sillHeightCm:100,openingHeightCm:110};
+    next.fixtures.push(fixture);
+    next.buildings![0].needsReview = true;
+    const {delta,repair} = calculateBuildingRanges({root:next,origins:new Map([['A',structureInventory(root)]])});
+    assert.equal(delta,undefined);
+    assert.ok(repair);
+    const draft = restore(next,repair,'after') as Floorplan;
+    assert.equal(draft.buildings![0].needsReview,false);
+    assert.ok(draft.buildings![0].selection.levels[1].walls.includes(wall.id));
+    assert.deepEqual(draft.fixtures.at(-1)!.configuration,fixture.configuration);
+    assert.equal(next.buildings![0].needsReview,true);
+    assert.ok(!next.buildings![0].selection.levels[1].walls.includes(wall.id));
+  });
+
+test('建具だけを追加・編集・削除しても所属を再探索せず、親壁の変更は検出する',
+  /** 配置寸法と構造変更を区別する。@param なし @returns なし */
+  () => {
+    const before = structureDocument(), root = before.facilities[0].floorplan!;
+    register(root).ceilingHeightCm = 250;
+    const after = structuredClone(before), plan = after.facilities[0].floorplan!;
+    plan.fixtures.push(makeFixture(plan.walls[0],4,'door',8,3));
+    assert.equal(reviewEditedBuildings(before,after),false);
+    plan.fixtures[0].configuration = {treatment:'opening',fitToCeiling:false,sillHeightCm:100,openingHeightCm:140};
+    assert.equal(reviewEditedBuildings(before,after),false);
+    plan.fixtures.length = 0;
+    assert.equal(reviewEditedBuildings(before,after),false);
+    plan.walls.shift();
+    assert.equal(reviewEditedBuildings(before,after),true);
+  });

@@ -1,5 +1,5 @@
 import type { PaletteReferenceChange } from '../palette/history-references.ts';
-import { difference, type Delta } from './history.ts';
+import { amendPosition, difference, type Delta } from './history.ts';
 import type { Floorplan } from '../floorplan/model.ts';
 
 export type HistoryDirection = 'undo' | 'redo';
@@ -51,18 +51,53 @@ export class WorkHistory {
     const bytes = encoder.encode(JSON.stringify({ position, delta, paletteReferences })).byteLength;
     this.edits.push({ position, delta, paletteReferences, revision: ++this.revision, bytes });
     this.bytes += bytes;
-    let trimmed = false;
-    while (this.edits.length > 1 && (this.edits.length > MAX_HISTORY || this.bytes > this.maxBytes)) {
-      const oldest = this.edits.shift()!;
-      trimmed = true;
-      this.baseRevision = oldest.revision;
-      this.bytes -= oldest.bytes;
-    }
-    this.editSequence++;
     this.cursor = this.edits.length;
+    const trimmed = this.trim();
+    this.editSequence++;
     this.changed();
     if (trimmed || future.length) this.onDiscard?.();
     return true;
+  }
+
+  /** 件数と差分容量の上限を適用する。@param なし @returns 古い履歴を外したか */
+  private trim(): boolean {
+    let trimmed = false;
+    while (this.edits.length > 1 && this.cursor > 0 && (this.edits.length > MAX_HISTORY || this.bytes > this.maxBytes)) {
+      const oldest = this.edits.shift()!;
+      trimmed = true;
+      this.cursor--;
+      this.baseRevision = oldest.revision;
+      this.bytes -= oldest.bytes;
+    }
+    return trimmed;
+  }
+
+  /** 建具プリセットの確定は間取りの状態を変えないため、範囲算出では図面の履歴位置だけを使う。 */
+  readonly regionHistory = { peek: this.peekRegion.bind(this), amend: this.amend.bind(this) };
+
+  /** 共有プリセットの変更を挟んだ前後の図面編集を得る。@param direction 復元方向 @returns 隣接する図面編集 */
+  private peekRegion(direction: HistoryDirection): WorkEdit | undefined {
+    const step = direction === 'undo' ? -1 : 1;
+    let index = this.cursor + (step < 0 ? -1 : 0);
+    while (this.edits[index]?.position.kind === 'presets') index += step;
+    const edit = this.edits[index];
+    return edit?.position.kind === 'region' ? edit : undefined;
+  }
+
+  /** 算出結果を既存の履歴位置へ反映し、編集通番・保存位置・Redoを維持する。
+   * @param current 現在の地域 @param next 算出済みの地域 @returns なし */
+  amend(current: unknown, next: unknown): void {
+    const previous = this.peekRegion('undo'), following = this.peekRegion('redo');
+    amendPosition(current, next, previous, following);
+    for (const edit of [previous, following]) {
+      if (!edit) continue;
+      const { position, delta, paletteReferences } = edit;
+      const bytes = encoder.encode(JSON.stringify({ position, delta, paletteReferences })).byteLength;
+      this.bytes += bytes - edit.bytes;
+      edit.bytes = bytes;
+    }
+    if (this.trim()) this.onDiscard?.();
+    this.changed();
   }
 
   /** 適用前に対象を取得する。@param direction 操作方向 @returns 対象の編集 */

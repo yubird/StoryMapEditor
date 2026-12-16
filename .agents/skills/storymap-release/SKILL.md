@@ -9,7 +9,7 @@ description: StoryMapEditorの「リリース準備」「リリースタグを�
 
 ## 1. マージ前に整理する
 
-- [版番号とGit運用](../../../docs/specs/application-version.md)の「Gitブランチと計画の進め方」節に従い、ルートでブランチ・差分・未追跡ファイルと対象作業を確認する。`work/` から直接リリースしない。派生作業 `work/X.Y.Z_<作業名>` は親の `release/X.Y.Z` に戻す。独立作業 `work/<作業名>` から公開に移る場合は予定版を決めて別途 `release/X.Y.Z` を作る。
+- [版番号とGit運用](../../../docs/specs/application-version.md)の「Gitブランチと計画の進め方」節に従い、ルートでブランチ・差分・未追跡ファイルと対象作業を確認する。`work/` から直接リリースしない。派生作業 `work/X.Y.Z_<作業名>` は親の `release/X.Y.Z` に戻す。独立作業 `work/YYYYMMDD_<作業名>` から公開に移る場合は予定版を決めて別途 `release/X.Y.Z` を作る。
 - `release/X.Y.Z` の番号と、`package.json` の版、`package-lock.json` のルート・プロジェクトの版、予定タグ `vX.Y.Z` の番号を照合する。初回出力時に予定版を反映し、途中の修正や再ビルドでは増やさない。不一致があればマージ前に原因を確認する。非公開メモ、原本や加工内容を公開資料に転記しない。
 - 1.1.0以降はパッチや片方だけの改修でも、StoryMapEditorとStoryMapConverterを同じ版・同じタグで毎回ビルドし、1枚のDMGで配布する。変換アプリだけの版・タグ・配布物を作らない。
 - 前回の正式リリースをmainの第一親上の本体タグと公開記録から特定する。更新版は前回タグから対象までの差分、関連する計画・履歴、GitHubプラグインで確認した対応Issueを突き合わせる。初版は現行機能を要約する。パッチも独立した版の計画として扱う。`docs/plans/X.Y.Z/README.md` と同じ版の `output/X.Y.Z/` を使い、マージ後は `docs/history/X.Y.Z/README.md` を参照する。

@@ -32,6 +32,8 @@ export class ExtensionPanels {
   private readonly buttons = new Map<PanelId, ReturnType<typeof themedButton>>();
   private active: Session | null = null;
   private confirming = false;
+  private switching = false;
+  private allowedDuringReview?: PanelId;
 
   /** 右端のボタン列を準備する。@param toggle クリックしたパネルの開閉処理 @returns 拡張パネル管理 */
   constructor(toggle: (id: PanelId) => void) {
@@ -77,6 +79,7 @@ export class ExtensionPanels {
     if (closeOnly || this.active) return;
     const session: Session = { id };
     this.active = session;
+    this.syncInert();
     session.done = this.run(session, start);
     return session.done;
   }
@@ -117,9 +120,24 @@ export class ExtensionPanels {
 
   /** 図面の切り替え中はパネルの入力を止める。@param inert 図面を切り替え中か @returns なし */
   setInert(inert: boolean): void {
-    this.host.inert = inert;
-    this.rail.inert = inert;
+    this.switching = inert;
+    this.syncInert();
   }
+
+  /** 確認中に使えるパネルを限定する。@param id 操作可能なパネル。省略時は制限解除 @returns なし */
+  restrictTo(id?: PanelId): void {
+    this.allowedDuringReview = id;
+    this.syncInert();
+  }
+
+  /** 退避前の確認中も許可されたパネルを開閉できるようにする。@param なし @returns なし */
+  private syncInert(): void {
+    this.rail.inert = this.switching && !this.allowedDuringReview;
+    this.host.inert = this.allowedDuringReview ? this.active?.id !== this.allowedDuringReview : this.switching;
+  }
+
+  /** パネルの確定処理が進行中か調べる。@param なし @returns 確定中か */
+  busy(): boolean { return !!this.active?.view?.busy?.(); }
 
   /** 展開幅と選択状態を維持し、表示先のデータでパネルの内容を更新する。@param reopen 表示先のデータで開き直す処理 @returns 既にパネルが開いていたか */
   async refresh(reopen: (id: PanelId) => void): Promise<boolean> {

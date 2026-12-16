@@ -6,6 +6,8 @@
 
 `WorkHistory.editSequence` は作品を開いたときに0から始まる編集通番。履歴への変更記録、Undo、Redo、履歴外の変更通知で進む。保存だけでは変わらず、Undoで以前の内容に戻っても番号は戻らない。[MCP画像と凡例](../L6/mcp/mcp.render-map.md#画像の参照時点)ではこの値を `revision` として照合する。
 
+[建物範囲の自動反映](../L5/editor.structure-selection.md#編集後の確認)では現在位置に接するUndo・Redoの差分を補正する。新しい履歴項目は作らず、編集通番・保存位置・Redoを保つ。途中で確定した建具プリセットを図面の差分で上書きしない。手動で確定した範囲変更と、それに伴う建具の修正はまとめて1件とする。
+
 差分の同期と保存元の保持は[作業領域](../L2/io.workspace.md#作品の作業領域と読み込み)、モードをまたぐ操作や保存時点の表示は[作品のUndo／Redo](../L5/editor.work-history.md#作品のundoredo)を参照する。
 
 ## 関連実装・テスト
@@ -13,8 +15,13 @@
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
 | 実装 | `WorkHistory` | 作品内の位置、履歴分岐、件数と容量を管理する | [work-history.ts](../../../src/features/history/work-history.ts) |
+| 実装 | `amendPosition` | 現在位置の前後の差分に自動確定した範囲を組み込む | [history.ts](../../../src/features/history/history.ts) |
+| 実装 | `amend` | 履歴位置を維持したまま図面の差分を補正する | [work-history.ts](../../../src/features/history/work-history.ts) |
+| 実装 | `peekRegion` | 対象地域の履歴位置を調べる | [work-history.ts](../../../src/features/history/work-history.ts) |
 | テスト | 作品履歴は位置をまたぎ、保存時点と分岐後の編集を区別する | 編集通番と保存・取消・やり直し・履歴外の変更を照合する | [model.work-history.test.ts](../../../tests/UT/L3/model.work-history.test.ts) |
 | テスト | 大きな地域の塗り差分は16 MiB付近で古い履歴から整理する | 容量上限付近の履歴整理と差分の復元を確認する | [model.work-history.test.ts](../../../tests/UT/L3/model.work-history.test.ts) |
 | テスト | 容量を超える大きな編集は最新の一件を残す | 最新の一件だけで容量上限を超えても履歴に残ることを確認する | [model.work-history.test.ts](../../../tests/UT/L3/model.work-history.test.ts) |
 | テスト | 履歴の上限を超えても残っている最古の時点を識別する | 件数上限を超えた場合に最古の復元可能な位置を識別することを確認する | [model.work-history.test.ts](../../../tests/UT/L3/model.work-history.test.ts) |
 | テスト | UndoとRedoの双方から参照される保存元を保持し分岐で解放する | 履歴から参照中の保存元を保持し、分岐後に不要な保存元を解放することを確認する | [model.work-history.test.ts](../../../tests/UT/L3/model.work-history.test.ts) |
+| テスト | 履歴の途中で派生値を確定しても編集通番・保存位置・Redoを保つ | 履歴位置と編集通番の維持を検証する | [model.work-history.test.ts](../../../tests/UT/L3/model.work-history.test.ts) |
+| テスト | 建具プリセットの確定を挟んでも範囲の反映は図面の差分だけを更新する | 図面以外のプリセット変更の保持を検証する | [model.work-history.test.ts](../../../tests/UT/L3/model.work-history.test.ts) |

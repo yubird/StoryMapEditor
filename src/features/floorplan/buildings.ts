@@ -1,5 +1,5 @@
 import { enclosedByWalls, roomAt } from './rooms.ts';
-import { ceilingHeight, scaleConfiguration } from '../fixture-presets/model.ts';
+import { ceilingHeight, MAX_CEILING_CM, MIN_CEILING_CM, scaleConfiguration } from '../fixture-presets/model.ts';
 import type { Cell, CellKey } from '../../models/map.ts';
 import type { StructureSelection } from './structure-selection.ts';
 import type { Floorplan, PlanFixture } from './model.ts';
@@ -46,6 +46,28 @@ export function fixtureCeilingAt(root: Floorplan, plan: Floorplan, fixture: Plan
   return null;
 }
 
+export interface FixtureHeightIssue {
+  level: number;
+  fixtureId: string;
+  kind: PlanFixture['kind'];
+  topCm: number;
+  ceilingCm: number;
+}
+
+/** 実際の所属と屋内外から、指定階で上端が収まらない建具を集める。@param root 建物登録を持つ1階 @param floor 対象階 @returns 超過した建具とその実寸 */
+export function fixtureHeightIssues(root: Floorplan, floor: Floorplan): FixtureHeightIssue[] {
+  const issues: FixtureHeightIssue[] = [];
+  for (const fixture of floor.fixtures) {
+    const config = fixture.configuration;
+    if (!config) continue;
+    const topCm = config.sillHeightCm + config.openingHeightCm;
+    if (topCm <= MIN_CEILING_CM) continue;
+    const ceilingCm = fixtureCeilingAt(root, floor, fixture) ?? MAX_CEILING_CM;
+    if (topCm > ceilingCm) issues.push({ level: floorNumber(floor), fixtureId: fixture.id, kind: fixture.kind, topCm, ceilingCm });
+  }
+  return issues;
+}
+
 /** セルの所属棟に設定された天井高を返す。@param root 1階 @param level 階番号 @param at 分割セル @returns 天井高cm */
 export function cellCeiling(root: Floorplan, level: number, at: Cell): number {
   const direct = buildingAt(root, level, at);
@@ -76,9 +98,13 @@ export function reconcileBuildingHeights(before: Floorplan, after: Floorplan, se
       const top = config.sillHeightCm + config.openingHeightCm;
       const fixed = config.fitToCeiling === false;
       if (operation === 'height' && (!included || fixed && top <= next)) continue;
-      if (operation !== 'register' && fixed && included) confirm = true;
+      if (operation === 'height' && fixed && included) confirm = true;
+      if (operation === 'range' && fixed) {
+        if (included && top > next) confirm = true;
+        continue;
+      }
       if (old === next && (!included || top <= next)) continue;
-      if (included && (operation !== 'register' || !fixed)) fixture.configuration = scaleConfiguration(fixture.kind, config, next, Math.max(old, top));
+      if ((included || operation === 'range' && old !== next) && (operation === 'height' || !fixed)) fixture.configuration = scaleConfiguration(fixture.kind, config, next, Math.max(old, top));
       else if (top > (fixtureCeilingAt(after,plan,fixture) ?? 300)) throw new Error('建具の実寸が変更後の天井高を超えます。先に建具の寸法を変更してください。');
     }
     for (const light of plan.lights ?? []) {
@@ -108,7 +134,7 @@ export function confirmedBuildingSelection(building: PlanBuilding): StructureSel
 interface BuildingSeed { at: Cell; wallId?: string; pillarId?: string }
 
 /** 現在も残る登録要素から、範囲更新の出発点を決める。@param root 敷地の1階 @param building 前回確定した建物 @returns 探索する位置と構造要素 */
-function buildingSeed(root: Floorplan, building: PlanBuilding): BuildingSeed {
+export function buildingSeed(root: Floorplan, building: Pick<PlanBuilding, 'anchor' | 'anchorWallId' | 'selection'>): BuildingSeed {
   const part = building.selection.levels[1];
   const origin = building.anchor;
   const originalFloor = key(Math.floor(origin.x), Math.floor(origin.y));
@@ -220,20 +246,29 @@ export function buildingAt(root:Floorplan,level:number,at:Cell,wallId?:string):P
   for(const building of root.buildings??[]){const part=building.selection.levels[level];if(part&&(part.floors.includes(value)||part.site.includes(value)||wallId&&part.walls.includes(wallId)))return building;}
   return undefined;
 }
+// 戸と窓の所属は親壁で決まる。建具だけの編集では接続範囲を変えない。
+const membershipGroups = ['walls','pillars','objects','rooms','labels'] as const;
+type MembershipItem = NonNullable<Floorplan[typeof membershipGroups[number]]>[number];
+
+/** 表示設定を除き、IDごとに建物への所属に関わる部分を比較する。@param item 階の構成要素 @returns 比較対象 */
+function membershipShape(item: MembershipItem): string {
+  if ('cells' in item) return JSON.stringify('origin' in item ? [item.origin, item.cells] : item.cells);
+  return JSON.stringify(item);
+}
+
 /** 編集で変わった要素のセルを収集する。@param old 編集前階 @param next 編集後階 @returns 変更セル */
 function changedCells(old:Floorplan|undefined,next:Floorplan|undefined):Set<CellKey>{
   const result=new Set<CellKey>();
   if(!old&&!next)return result;
   if(old?.level==='地下1階'||next?.level==='地下1階'){const previous=new Set(old?.site??[]),current=new Set(next?.site??[]);for(const at of previous)if(!current.has(at))result.add(at);for(const at of current)if(!previous.has(at))result.add(at);}
   for(const kind of ['floors'] as const)for(const at of new Set([...Object.keys(old?.[kind]??{}),...Object.keys(next?.[kind]??{})]))if(old?.[kind][at as CellKey]!==next?.[kind][at as CellKey])result.add(at as CellKey);
-  for(const kind of ['walls','pillars','objects','rooms','labels','fixtures'] as const){
-    const previous=new Map<string,unknown>();for(const item of old?.[kind]??[])previous.set(item.id,item);
-    const current=new Map<string,unknown>();for(const item of next?.[kind]??[])current.set(item.id,item);
-    for(const id of new Set([...previous.keys(),...current.keys()]))if(JSON.stringify(previous.get(id))!==JSON.stringify(current.get(id))){
+  for(const kind of membershipGroups){
+    const previous=new Map<string,string>();for(const item of old?.[kind]??[])previous.set(item.id,membershipShape(item));
+    const current=new Map<string,string>();for(const item of next?.[kind]??[])current.set(item.id,membershipShape(item));
+    for(const id of new Set([...previous.keys(),...current.keys()]))if(previous.get(id)!==current.get(id)){
       for(const plan of [old,next]){if(!plan)continue;
-        if(kind==='walls'||kind==='fixtures'){
-          const source=kind==='walls'?id:plan.fixtures.find(/** 建具を照合する。@param item 建具 @returns 一致か */item=>item.id===id)?.parentId;
-          const wall=plan.walls.find(/** 壁を照合する。@param item 壁 @returns 一致か */item=>item.id===source);if(!wall||wall.kind==='fence')continue;
+        if(kind==='walls'){
+          const wall=plan.walls.find(/** 壁を照合する。@param item 壁 @returns 一致か */item=>item.id===id);if(!wall||wall.kind==='fence')continue;
           const a=position(wall.start,plan.division),b=position(wall.end,plan.division),dx=Math.sign(b.x-a.x),dy=Math.sign(b.y-a.y),length=Math.abs(b.x-a.x)+Math.abs(b.y-a.y);
           for(let i=0;i<=length;i++){const x=a.x+dx*i,y=a.y+dy*i;for(const value of [key(x,y),key(x-1,y),key(x,y-1),key(x-1,y-1)])result.add(value);}
         }else if(kind==='pillars'){for(const item of plan.pillars??[])if(item.id===id)for(const value of pillarCells(item,plan.division))result.add(value);}
@@ -244,10 +279,10 @@ function changedCells(old:Floorplan|undefined,next:Floorplan|undefined):Set<Cell
   }
   return result;
 }
-/** 局所的な編集箇所と登録範囲を比較し再探索せず確認待ちにする。@param before 編集前 @param after 編集後 @returns 新たな確認待ちがあるか */
-export function reviewEditedBuildings(before:MapDocument,after:MapDocument):boolean {
+/** 局所的な編集箇所と登録範囲を比較し再探索せず確認待ちにする。@param before 編集前 @param after 編集後 @param affectedIds 再判定する棟IDの収集先 @param pending 未算出の棟 @returns 新たな確認待ちがあるか */
+export function reviewEditedBuildings(before:MapDocument,after:MapDocument,affectedIds?: Set<string>, pending?: ReadonlyMap<string, unknown>):boolean {
   let changed=false;
-  for(const facility of after.facilities){const root=facility.floorplan,old=before.facilities.find(/** 元施設を探す。@param item 施設 @returns 一致か */item=>item.id===facility.id)?.floorplan;if(!root?.buildings?.length||!old)continue;
+  for(const facility of after.facilities){const root=facility.floorplan,old=before.facilities.find(/** 元施設を探す。@param item 施設 @returns 一致か */item=>item.id===facility.id)?.floorplan;if(!root?.buildings?.length||!old||old===root)continue;
     // 描画域の行列変更は全階の空白に限定され、登録範囲も座標補正済みなので確認状態を維持する。
     if(root.division===old.division&&(root.cols!==old.cols||root.rows!==old.rows))continue;
     const changes=new Map<number,Set<CellKey>>();
@@ -255,10 +290,16 @@ export function reviewEditedBuildings(before:MapDocument,after:MapDocument):bool
     const previousConnections=new Map<string,string>(),currentConnections=new Map<string,string>();for(const connection of old.connections??[])previousConnections.set(connection.id,JSON.stringify(connection));for(const connection of root.connections??[])currentConnections.set(connection.id,JSON.stringify(connection));
     for(const plan of [old,root])for(const connection of plan.connections??[]){if(previousConnections.get(connection.id)===currentConnections.get(connection.id))continue;for(const level of [connection.sourceLevel,connection.target]){const set=changes.get(level)??new Set<CellKey>();const x=Math.floor(connection.origin.x*root.division),y=Math.floor(connection.origin.y*root.division);set.add(key(x,y));changes.set(level,set);}}
 
-    for(const building of root.buildings){const previous=old.buildings?.find(/** 元登録を探す。@param item 建物 @returns 一致か */item=>item.id===building.id);if(!previous||building.needsReview||JSON.stringify(previous)!==JSON.stringify(building))continue;
-      let affected=root.division!==old.division;
-      for(const [level,values]of changes){const cells=buildingCells(old,previous.selection,level);for(const value of values){const at=cell(value);for(const near of [value,key(at.x-1,at.y),key(at.x+1,at.y),key(at.x,at.y-1),key(at.x,at.y+1)])if(cells.has(near))affected=true;}}
-      if(affected){building.needsReview=true;changed=true;}
+    // 未算出の増築部分は前回の登録範囲外まで延びるため、構造が変わったら結果を再利用しない。
+    let structuralEdit = false;
+    for (const values of changes.values()) if (values.size) structuralEdit = true;
+    for(const building of root.buildings){const previous=old.buildings?.find(/** 元登録を探す。@param item 建物 @returns 一致か */item=>item.id===building.id);if(!previous||JSON.stringify(previous)!==JSON.stringify(building))continue;
+      let affected = root.division !== old.division || structuralEdit && !!pending?.has(building.id);
+      for(const [level,values]of changes){if(!values.size)continue;const cells=buildingCells(old,previous.selection,level);for(const value of values){const at=cell(value);for(const near of [value,key(at.x-1,at.y),key(at.x+1,at.y),key(at.x,at.y-1),key(at.x,at.y+1)])if(cells.has(near))affected=true;}}
+      if (affected) {
+        affectedIds?.add(building.id);
+        if (!building.needsReview) { building.needsReview = true; changed = true; }
+      }
     }
   }
   return changed;

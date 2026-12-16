@@ -14,6 +14,8 @@ StoryMapEditor は、物語の舞台を方眼の地図と間取りに描き、�
 
 StoryMapEditorはApple Silicon搭載のMac向けです。下の表からアプリのバージョンを選ぶと、GitHub Releasesの配布ページが開きます。
 
+**アプリのバージョンと保存形式（データフォーマット）のバージョンは、それぞれ独立して管理しています。**
+
 | 保存形式 | 対応アプリ | 公式サンプル | 変換アプリ |
 | --- | --- | --- | --- |
 | [13.0](formats/smepkg/v13.0/package.md) | [StoryMapEditor 1.2.1](https://github.com/yubird/StoryMapEditor/releases/tag/v1.2.1)・[1.2.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.2.0)・[1.1.1](https://github.com/yubird/StoryMapEditor/releases/tag/v1.1.1)・[1.1.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.1.0) | [13.0をダウンロード](https://raw.githubusercontent.com/yubird/StoryMapEditor/refs/heads/main/formats/smepkg/v13.0/StoryMapEditor-Sample-13.0.smepkg) | [StoryMapConverter（同梱）](#storymapconverter) |
@@ -57,7 +59,7 @@ StoryMapEditorとStoryMapConverterは、Developer IDによる署名とAppleの�
 
 ### 動作確認済み環境
 
-StoryMapEditor 1.2.1とStoryMapConverter 1.2.1をmacOS 27.2.1、Apple M6、メモリ32GBのMacで確認しました。ほかのApple Silicon搭載Macでの動作や、対応するmacOSの下限は未確認です。
+StoryMapEditor 1.3.0とStoryMapConverter 1.3.0をmacOS 27.2.1、Apple M6、メモリ32GBのMacで確認しました。ほかのApple Silicon搭載Macでの動作や、対応するmacOSの下限は未確認です。
 
 ### 同じ作品を複数のアプリで開くとき
 

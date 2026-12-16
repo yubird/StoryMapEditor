@@ -47,6 +47,8 @@
 | 描画域仕様の整理（2026年12月14日マージ） ワールド・地域・間取りの描画順と表示条件を集約 | [計画と完了記録](../history/work_20261214_drawing-area-spec/README.md#完了記録)・[仕様照合レポート](../history/work_20261214_drawing-area-spec/report.md) | [描画域仕様](../specs/L4/ui.drawing-area.md) |
 | 1.2.0 描画・選択・方眼の修正（#7〜#11）、PNG出力設定（#13）とMCP画像・凡例（#14）の拡張（2026年12月15日マージ・公開） | [計画と完了記録](../history/1.2.0/README.md#完了記録)・[GitHub Releases v1.2.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.2.0) | [描画域](../specs/L4/ui.drawing-area.md)・[PNG出力](../specs/L6/png/png.export.md)・[MCP画像](../specs/L6/mcp/mcp.render-map.md)・[凡例](../specs/L6/mcp/mcp.get-map-legend.md) |
 | 1.2.1 MCP画像の再レンダーを追加し、凡例のピクセル座標と設定ルートの識別を改善（#15、2026年12月15日マージ・公開） | [計画と完了記録](../history/1.2.1/README.md#完了記録)・[GitHub Releases v1.2.1](https://github.com/yubird/StoryMapEditor/releases/tag/v1.2.1) | [MCP画像](../specs/L6/mcp/mcp.render-map.md)・[凡例](../specs/L6/mcp/mcp.get-map-legend.md)・[場所の詳細](../specs/L6/mcp/mcp.get-place.md) |
+| 建物登録の見直し。利用者の操作と登録範囲の判定を整理し、1.3.0に引き継ぎ（[#17](https://github.com/yubird/StoryMapEditor/issues/17)） | [調査と決定事項](../history/work_20261216_building-registration/README.md#完了記録) | [建物の登録と構造選択](../specs/L5/editor.structure-selection.md) |
+| 1.3.0 建物の選択と範囲更新を改善（[#17](https://github.com/yubird/StoryMapEditor/issues/17)）、天井高を超える建具を保存する不具合を修正（[#18](https://github.com/yubird/StoryMapEditor/issues/18)、2026年12月17日マージ） | [計画と完了記録](../history/1.3.0/README.md#完了記録) | [建物の登録と構造選択](../specs/L5/editor.structure-selection.md)・[階段・梯子](../specs/L5/editor.connections.md)・[保存](../specs/L1/io.package-file.md) |
 
 [公式サンプル](../specs/L1/io.package-file.md#形式変更の検証)は保存形式12.0から各版の定義と一緒に管理する。作成・更新時は、作者のローカル環境にある `output/1.0.0/README.md`（Q6・AI13）を参照する。このファイルはGit管理外のため、リポジトリには含まれない。作業の詳細はこのファイル内に留める。
 

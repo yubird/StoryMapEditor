@@ -1,4 +1,5 @@
 import { walking } from '../../features/routing/network.ts';
+import { validateRegionHeights } from '../../features/floorplan/persistence.ts';
 import type { TravelReference } from '../../features/history/work-history.ts';
 import { regionThumbnail } from '../../features/world/thumbnail.ts';
 import type { MapDocument } from '../../models/map.ts';
@@ -65,6 +66,7 @@ export class WorldWorkStorage {
   /** 地域を退避し、確定後に作品の共有編集情報を更新する。@param id 地域ID @param doc 地域と編集中の間取り @param ids 間取りID @param sources 未展開間取りの保存元 @param leavingRegion ワールドへ戻るか @returns 完了 */
   async stageRegion(id: string, doc: MapDocument, ids: ReadonlyMap<string, string>, sources: ReadonlyMap<string, PackageStore>, leavingRegion: boolean): Promise<void> {
     await this.host.workHistory?.sync();
+    validateRegionHeights(doc);
     if (this.drafts) await this.drafts.stage(`region-${id}`, JSON.stringify(doc));
     this.regionDrafts.set(id, { document: this.drafts ? undefined : structuredClone(doc), ids: new Map(ids), sources: new Map(sources) });
     this.rememberTravelModes(id, doc);
@@ -327,11 +329,11 @@ export class WorldWorkStorage {
     this.draftPresets = presets;
   }
 
-  /** 編集中の作品へ共有プリセットを確定する。@param presets 確定する一覧 @returns 確定できたか */
-  async saveFixturePresets(presets: PresetCollection): Promise<boolean> {
-    if (this.usesDrafts()) {
+  /** 編集中の作品へ共有プリセットを確定する。@param presets 確定する一覧 @param deferSave 建具確認中は作業領域がなくても作品の保存を保留するか @returns 確定できたか */
+  async saveFixturePresets(presets: PresetCollection, deferSave = false): Promise<boolean> {
+    if (this.usesDrafts() || deferSave) {
       const previous = this.fixturePresets();
-      await this.drafts!.stage('shared', JSON.stringify(presets));
+      await this.drafts?.stage('shared', JSON.stringify(presets));
       this.host.workHistory?.record({ kind: 'presets' }, previous, presets);
       this.draftPresets = structuredClone(presets);
       this.host.notify('建具プリセットを更新しました。');
@@ -346,7 +348,7 @@ export class WorldWorkStorage {
     const base = await WorkPackage.open(this.source ? await this.source.encodeWorld(snapshot, timestamp, this.regionArchive, this.routeAssignments) : await encodeNewWork(snapshot, timestamp));
     const blob = await base.replaceFixturePresets(presets), source = await WorkPackage.open(blob);
     if (!await download(blob, `${snapshot.info.name}.smepkg`, 'save')) return false;
-    this.source = source; this.savedSnapshot = JSON.stringify(this.host.state); this.host.notify('作品を保存しました。'); return true;
+    this.source = source; this.draftPresets = undefined; this.savedSnapshot = JSON.stringify(this.host.state); this.host.notify('作品を保存しました。'); return true;
   }
   /** 地域から作品全体を保存し、成功した保存元を引き継ぐ。@param id 地域ID @param doc 編集文書 @param ids 施設と間取りの対応 @param sources 間取りの保存元 @param mode 保存方法 @param presets 保存する共有建具プリセット @returns 保存後の作品と地域保存元、取消時はnull */
   async saveRegion(id: string, doc: MapDocument, ids: ReadonlyMap<string, string>, sources: ReadonlyMap<string, PackageStore>, mode: 'save' | 'save-as', presets?: PresetCollection): Promise<{ work: WorkPackage; store: PackageStore } | null> {
@@ -409,7 +411,7 @@ export class WorldWorkStorage {
   /** 作品を保存中か確認する。@param なし @returns 保存中ならtrue */
   isSaving(): boolean { return this.saving; }
   /** 最後に保存した状態との差分を調べる。@param なし @returns 未保存の変更があるか */
-  hasUnsavedChanges(): boolean { return !this.host.readOnly && (this.host.workHistory?.unsaved() ?? (this.hasRegionDrafts() || this.savedSnapshot === null || this.savedSnapshot !== JSON.stringify(this.host.state))); }
+  hasUnsavedChanges(): boolean { return !this.host.readOnly && (this.host.workHistory?.unsaved() ?? (!!this.draftPresets || this.hasRegionDrafts() || this.savedSnapshot === null || this.savedSnapshot !== JSON.stringify(this.host.state))); }
 
   /** 履歴の書き込みを止めてから編集用セッションを解放する。@param なし @returns 完了 */
   async dispose(): Promise<void> {

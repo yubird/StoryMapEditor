@@ -24,18 +24,34 @@ export function restore(value: Value, delta: Delta, side: 'before' | 'after'): V
   return result;
 }
 
+export interface HistoryEntry { delta: Delta }
+
+/** 派生値を反映した位置を挟む差分だけを更新し、前後の編集結果を維持する。
+ * @param current 自動反映前 @param next 自動反映後 @param previous 直前の編集 @param following やり直し対象 @returns なし */
+export function amendPosition(current: unknown, next: unknown, previous?: HistoryEntry, following?: HistoryEntry): void {
+  const left = previous && restore(current, previous.delta, 'before');
+  const right = following && restore(current, following.delta, 'after');
+  if (previous) previous.delta = difference(left, next) ?? { children: {} };
+  if (following) following.delta = difference(next, right) ?? { children: {} };
+}
+
 export class History<T = MapDocument> {
-  private past: Delta[] = [];
-  private future: Delta[] = [];
+  private past: HistoryEntry[] = [];
+  private future: HistoryEntry[] = [];
+  /** 現在位置に隣接する編集を取得する。@param direction 復元方向 @returns 対象の編集 */
+  peek(direction: 'undo' | 'redo'): HistoryEntry | undefined { return (direction === 'undo' ? this.past : this.future).at(-1); }
+  /** 編集を追加せず現在位置の派生値を確定する。@param current 反映前 @param next 反映後 @returns なし */
+  amend(current: T, next: T): void { amendPosition(current, next, this.peek('undo'), this.peek('redo')); }
+
   /** 編集前後の差分を履歴に積む。@param before 編集前文書 @param after 編集後文書 @returns 変更を記録したか */
   record(before: T, after: T): boolean {
     const delta = difference(before, after); if (!delta) return false;
-    this.past.push(delta); if (this.past.length > 40) this.past.shift(); this.future = []; return true;
+    this.past.push({ delta }); if (this.past.length > 40) this.past.shift(); this.future = []; return true;
   }
   /** 一つ前の状態へ戻す。@param doc 現在文書 @returns 復元文書 */
-  undo(doc: T): T { const previous = this.past.pop(); if (!previous) return doc; this.future.push(previous); return restore(doc, previous, 'before') as T; }
+  undo(doc: T): T { const previous = this.past.pop(); if (!previous) return doc; this.future.push(previous); return restore(doc, previous.delta, 'before') as T; }
   /** 取り消した編集を戻す。@param doc 現在文書 @returns 復元文書 */
-  redo(doc: T): T { const next = this.future.pop(); if (!next) return doc; this.past.push(next); return restore(doc, next, 'after') as T; }
+  redo(doc: T): T { const next = this.future.pop(); if (!next) return doc; this.past.push(next); return restore(doc, next.delta, 'after') as T; }
   /** 履歴を初期化する。@param なし @returns なし */
   clear(): void { this.past = []; this.future = []; }
   /** Undoが可能かを返す。@param なし @returns 可否 */

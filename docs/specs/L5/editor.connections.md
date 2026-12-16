@@ -18,11 +18,9 @@ B1F〜5Fの隣接階を接続する。設置元は床材が必要で、部屋登
 
 選択ツールで接続の本体をドラッグすると、表示しているどちらの階からでも分割セル単位で移動できる。階段は向き・長さ・幅を保持する。梯子は親壁に沿って動き、親壁の移動にも追従する。設置条件を満たさなければ元へ戻す。回転操作は設けない。選択した接続は右ペインの「階段を削除」「梯子を削除」から撤去できる。
 
-親壁の削除、または短縮で取り付け範囲を失うと梯子も撤去する。所属する登録済み建物が要確認なら、撤去前に範囲更新を求めて操作を戻す。
+親壁の削除や短縮で取り付け範囲を失うと梯子も撤去する。直接削除、消しゴム、親壁の編集のいずれでも、変更前に1階とつながっていた構造が変更後に切り離されるかを調べる。同じ構造に別経路が残れば警告しない。離れた棟の接続は代替経路に数えない。
 
-確認済みの登録建物で、最後の接続を失う上層が1階層だけなら、対象範囲を表示して確認後にその建物の上層を削除する。2階層以上が切り離される場合は撤去を拒否し、最上層からの削除を求める。同じ階の別建物は削除しない。
-
-地下への最後の接続は確認後に撤去するが、地下構造・掘削空間は残す。未登録構造では、接続先が切り離される旨を警告し、上層・地下とも構造を残す。切り離された構造の扱いは[建物と構造選択](editor.structure-selection.md#階段梯子の撤去)を参照する。
+登録の有無や階数によらず、最後の接続を失うときは「最後の接続を撤去」に対象の階をまとめて表示する。取り消すと親壁を含めて編集前に戻る。「接続を撤去」で上階や地下の構造と掘削範囲を残す。別位置への付け替えや、分離後に残った構造の扱いは[建物の範囲確認](editor.structure-selection.md#編集後の確認)と[未登録構造の削除](editor.structure-selection.md#階段梯子の撤去)を参照する。
 
 自動生成した踊り場の床と地下の掘削範囲は接続撤去後も残す。未編集の自動生成壁は、他の梯子・建具に使用されていなければ撤去する。
 
@@ -49,8 +47,13 @@ B1F〜5Fの隣接階を接続する。設置元は床材が必要で、部屋登
 | 実装 | `FloorplanEditor` | 階層接続の設置、ドラッグ移動と撤去を処理する | [editor.ts](../../../src/modes/floorplan/editor.ts) |
 | 実装 | `installLayout / removeLayout / validateLayouts` | 階層接続の配置と検証、撤去時の床の復元を扱う | [connection-layout.ts](../../../src/features/floorplan/connection-layout.ts) |
 | 実装 | `centeredConnectionOrigin` | ドラッグ開始位置から配置幅の中央を基準に設置位置を求める | [connection-placement.ts](../../../src/features/floorplan/connection-placement.ts) |
+| 実装 | `detachedLevels` | 操作前後で1階から到達できなくなる階を抽出する | [structure-selection.ts](../../../src/features/floorplan/structure-selection.ts) |
+| 実装 | `confirmLastConnectionRemoval` | 切り離される階を示し、取消時は親壁の編集も戻す | [editor.ts](../../../src/modes/floorplan/editor.ts) |
 | テスト | 新階段はドラッグで3m・分割始点・可変幅を決め出口床と通常移動を保存する | 可変幅と出口の床を持つ階段の配置・保存を確認する | [editor.connection-layout.spec.ts](../../../tests/ST/L5/browser/editor.connection-layout.spec.ts) |
 | テスト | 梯子は壁面ドラッグで設置し壁沿い移動と親壁削除の取消・階層確認・Undoに対応 | 親壁に付く梯子の設置、移動と親壁削除の取消・Undoを確認する | [editor.connection-layout.spec.ts](../../../tests/ST/L5/browser/editor.connection-layout.spec.ts) |
 | テスト | 長さ省略の階段を保持して階段の追加・保存・再読込ができる | 長さを持たない既存階段を保持し、新しい階段と一緒に保存・再読込できることを確認する | [editor.connection-layout.spec.ts](../../../tests/ST/L5/browser/editor.connection-layout.spec.ts) |
 | テスト | Commandドラッグで両階から接続移動・床保持・遮蔽物と他接続は警告取消・Undo／Redo | 両階からの移動、床の保持、競合時の取消とUndo／Redoを確認する | [editor.levels.spec.ts](../../../tests/ST/L5/browser/editor.levels.spec.ts) |
 | テスト | 階段と角の梯子は壁を覆わず配置範囲内に収まり画面・PNG・高DPIで一致する | 壁に接した接続を、画面・高DPI・PNGで同じ範囲内に描けることを確認する | [ui.connections.display.spec.ts](../../../tests/ST/L4/browser/ui.connections.display.spec.ts) |
+| テスト | 最後の梯子の撤去で複数の上層を残し、階削除は上から行う・取消・消しゴム | 複数階を切り離す警告と撤去後の構造保持を検証する | [editor.upper-floors.spec.ts](../../../tests/ST/L5/browser/editor.upper-floors.spec.ts) |
+| テスト | 同じ構造の別経路が残れば警告せず、離れた棟の接続は代替に数えない | 接続経路を棟ごとに区別する | [model.structure.test.ts](../../../tests/UT/L3/model.structure.test.ts) |
+| テスト | 登録の有無にかかわらず最後の接続を外した階だけをまとめて警告する | 切り離される階の抽出と警告の範囲を検証する | [model.structure.test.ts](../../../tests/UT/L3/model.structure.test.ts) |

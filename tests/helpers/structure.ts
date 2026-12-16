@@ -1,3 +1,5 @@
+import { selectStructure } from '../../src/features/floorplan/structure-selection.ts';
+import { removeLayout } from '../../src/features/floorplan/connection-layout.ts';
 import { makeTestFixture as makeFixture } from './package-codec.ts';
 import { createDocument, addFacility } from '../../src/features/map/document.ts';
 import { createFloorplan } from '../../src/features/floorplan/document.ts';
@@ -19,4 +21,27 @@ export function structureDocument(){
  const basement=root.basement!;basement.site=rectangle({x:20,y:24},{x:31,y:31});for(const value of basement.site)basement.floors[value]='earth';enclosure(basement,'basement',20,24,32,32);registerRoom(basement,{x:22,y:26},'地下室');
  for(const value of rectangle({x:60,y:8},{x:67,y:15}))root.floors[value]='stone';enclosure(root,'separate',60,8,68,16);
  root.paint['10,10']='forest';root.paint['58,58']='water';root.paint['57,57']='forest';root.paint['100,100']='forest';return doc;
+}
+
+
+/** 1階は床追加、2・3階は分離の確定で実寸窓が天井を超える間取りを作る。@param なし @returns 検証用地域 */
+export function fixtureReviewDocument() {
+  const doc = structureDocument(), facility = doc.facilities[0], root = facility.floorplan!;
+  doc.name = '建具確認用';
+  facility.name = '本館';
+  const [second, third] = root.upperFloors!;
+  for (const at of rectangle({x:8,y:8},{x:31,y:31})) third.floors[at] ??= 'wood';
+  const top = enclosure(third,'top',12,8,32,32)[0];
+  const outside: PlanWall = { id:'outside',kind:'wall',start:point(40,16,4),end:point(56,16,4) };
+  root.walls.push(outside);
+  for (const [plan,wall] of [[root,outside],[second,second.walls[0]],[third,top]] as const) {
+    const fixture = makeFixture(wall,4,'window',2,4);
+    fixture.configuration = {fitToCeiling:false,treatment:'opening',sillHeightCm:100,openingHeightCm:150};
+    plan.fixtures.push(fixture);
+  }
+  const anchor = {x:10,y:10};
+  root.buildings = [{ id:'main', name:'本館', subtitle:'', label:{x:20,y:20}, anchor, fontSize:16, ceilingHeightCm:280,
+    selection:selectStructure(root,1,anchor)!, needsReview:true }];
+  removeLayout(root,root.connections![0]);
+  return doc;
 }

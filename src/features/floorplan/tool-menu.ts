@@ -1,3 +1,5 @@
+import { ToolTooltip } from '../../components/tool-tooltip.ts';
+
 /** 間取りのパレットボタンを長押ししてサブツールを選ぶメニュー。 */
 export class FloorplanToolMenu {
   private readonly button: HTMLElement;
@@ -44,6 +46,7 @@ export class FloorplanToolMenu {
   /** ボタンの右側にメニューを開く。@param なし @returns なし */
   private open(): void {
     const rect = this.button.getBoundingClientRect();
+    ToolTooltip.shared().hide();
     this.suppressClick = true;
     this.menu.style.left = `${rect.right + 4}px`;
     this.menu.style.top = `${Math.min(rect.top, window.innerHeight - 100)}px`;

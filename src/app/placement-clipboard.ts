@@ -21,6 +21,7 @@ import { placementError } from '../features/brush/tracks.ts';
 import type { RegionSelection } from '../modes/region/editor.ts';
 
 interface ClipboardHost {
+  preparePlacement(): Promise<boolean> | undefined;
   readonly floorplan: FloorplanEditor;
   selection: RegionSelection;
   doc: MapDocument;
@@ -46,6 +47,19 @@ export class PlacementClipboard {
   private copied: { item: Facility | PlanObject | PlanPillar | PlanFixture; horizontal?: boolean; division: Division; meters: number; mode: 'map' | 'plan' } | null = null;
   private dragCopy: { previous: PlacementClipboard['copied']; x: number; y: number; shiftX: number; shiftY: number } | null = null;
   pastePending = false;
+  private preparing?: Promise<boolean>;
+
+  /** 建具の貼付先候補を調べる前に一度だけ所属を確認する。@param なし @returns なし */
+  beginPaste(): void {
+    this.pastePending = true;
+    const ready = this.preparing = this.copied && 'parentId' in this.copied.item ? this.host.preparePlacement() : undefined;
+    if (ready) void ready.then(/** 取消後のガイドを復活させない。@param ok 配置を続けるか @returns なし */ ok => {
+      if (this.preparing !== ready) return;
+      this.preparing = undefined;
+      if (!ok) { this.cancelDrag(); this.pastePending = false; }
+      this.host.requestRender();
+    });
+  }
   private pasteGuidePointer:{clientX:number;clientY:number}|null=null;
   private pastePreview:{item:PlanObject|PlanPillar|PlanFixture;issue:string|null}|null=null;
 
@@ -87,6 +101,7 @@ export class PlacementClipboard {
   hidePasteGuide():void{this.pasteGuidePointer=null;this.pastePreview=null;element('#paste-guide-status').hidden=true;if(this.pastePending)this.host.requestRender();}
   /** ガイドと配置可否の案内を描く。@param ctx 描画先 @returns なし */
   drawPasteGuide(ctx:CanvasRenderingContext2D):void{
+    if (this.preparing) { element('#paste-guide-status').hidden = true; return; }
     this.updatePastePreview();const preview=this.pastePreview,plan=this.host.floorplan.plan(),status=element('#paste-guide-status');
     status.hidden=!preview;if(!preview||!plan){if(plan && this.pastePending && this.pasteGuidePointer && this.copied && 'parentId' in this.copied.item){status.hidden=false;status.classList.add('invalid');status.dataset.valid='false';status.textContent='同じ向きの設置可能な壁を選んでください。';}return;}
     if('parentId'in preview.item){const fixture=preview.item,wall=plan.walls.find(/** 親壁を照合する。@param wall 壁 @returns 親か */ wall=>wall.id===fixture.parentId);if(wall)drawFixturePasteGuide(ctx,fixture,wall,plan.division,this.host.scale(),CANVAS_METRICS.rulerPx+VIEW_MARGIN-this.host.stage.scrollLeft,CANVAS_METRICS.rulerPx+VIEW_MARGIN-this.host.stage.scrollTop,!preview.issue);}else if('width'in preview.item)drawPillarPasteGuide(ctx,preview.item,plan.division,this.host.scale(),CANVAS_METRICS.rulerPx+VIEW_MARGIN-this.host.stage.scrollLeft,CANVAS_METRICS.rulerPx+VIEW_MARGIN-this.host.stage.scrollTop,!preview.issue);else drawObjectPasteGuide(ctx,preview.item,plan.division,this.host.scale(),CANVAS_METRICS.rulerPx+VIEW_MARGIN-this.host.stage.scrollLeft,CANVAS_METRICS.rulerPx+VIEW_MARGIN-this.host.stage.scrollTop,!preview.issue);
@@ -100,8 +115,10 @@ export class PlacementClipboard {
     const before=structuredClone(this.host.doc),item=structuredClone(preview.item);
     try{if('parentId'in item){plan.fixtures.push(item);this.host.floorplan.selection={kind:'fixture',id:item.id};}else if('width'in item){plan.pillars??=[];plan.pillars.push(item);this.host.floorplan.selection={kind:'pillar',id:item.id};}else{plan.objects.push(item);if(!this.host.doc.objectNames[item.kind].includes(item.name))this.host.doc.objectNames[item.kind].push(item.name);this.host.floorplan.selection={kind:'object',id:item.id};}validateLevels(this.host.floorplan.facility()!.floorplan!);this.host.floorplan.tool='select';this.pastePending=false;this.pastePreview=null;this.host.canvas.focus();this.host.commit(before);this.host.message(`「${'name'in item?item.name:'parentId'in item?(item.kind==='window'?'窓':'戸'):'柱'}」を複製しました。`);}catch(error){this.host.doc=before;this.host.update();this.host.message((error as Error).message,true);}
   }
-  /** クリックした原点へコピーを配置し、制約と履歴を確定する。@param event 配置クリック @returns なし */
-  pastePlaced(event: PointerEvent): void {
+  /** クリックした原点へコピーを配置し、制約と履歴を確定する。@param event 配置クリック @returns 貼り付け処理の完了 */
+  async pastePlaced(event: PointerEvent): Promise<void> {
+    if (this.preparing && !await this.preparing) return;
+    if (!this.pastePending) return;
     if (!this.canPaste() || !this.copied) { this.pastePending = false; return; }
     if(this.host.floorplan.plan()&&('color'in this.copied.item||'width'in this.copied.item||'parentId'in this.copied.item)){this.pasteObjectPreview(event);return;}
     if ('parentId' in this.copied.item) return;
@@ -130,8 +147,9 @@ export class PlacementClipboard {
     const drag=this.dragCopy; if(!drag)return;
     this.pasteGuidePointer={clientX:event.clientX+drag.shiftX,clientY:event.clientY+drag.shiftY};this.host.requestRender();
   }
-  /** 複製ドラッグを終了して直前のクリップボードを復元する。@param event 終了ポインタ @returns なし */
-  finishCopyDrag(event: PointerEvent): void {
+  /** 複製ドラッグを終了して直前のクリップボードを復元する。@param event 終了ポインタ @returns 複製処理の完了 */
+  async finishCopyDrag(event: PointerEvent): Promise<void> {
+    if (this.preparing && !await this.preparing) return;
     const drag=this.dragCopy; if(!drag)return;this.moveCopyDrag(event);this.updatePastePreview();
     if(Math.hypot(event.clientX-drag.x,event.clientY-drag.y)>=4 && this.pastePreview && !this.pastePreview.issue) this.pasteObjectPreviewAtPointer();
     else if(this.pastePreview?.issue) this.host.message(this.pastePreview.issue,true);
@@ -146,7 +164,7 @@ export class PlacementClipboard {
     const step = this.host.scale() / division;
     this.dragCopy = { previous: this.copied, x: event.clientX, y: event.clientY, shiftX: (anchor.x - at.x) * step, shiftY: (anchor.y - at.y) * step };
     this.copied = { item: structuredClone(item), horizontal, division, meters: 1, mode: 'plan' };
-    this.pastePending = true;
+    this.beginPaste();
     this.host.canvas.setPointerCapture(event.pointerId);
     this.moveCopyDrag(event);
   }

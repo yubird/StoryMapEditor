@@ -1,7 +1,9 @@
 import { openContent } from '../../../helpers/png.ts';
 import { createEndpointTunnel, setTunnelPath } from '../../../../src/features/tunnel/endpoints.ts';
 import { pngPath } from '../../../helpers/evidence.ts';
-import { enclosure } from '../../../helpers/structure.ts';
+import { clickCell } from '../../../helpers/floorplan-editor.ts';
+import { selectStructure } from '../../../../src/features/floorplan/structure-selection.ts';
+import { enclosure, structureDocument, fixtureReviewDocument } from '../../../helpers/structure.ts';
 import { installConnection } from '../../../../src/features/floorplan/levels.ts';
 import { test, expect, _electron } from '@playwright/test';
 import { readFile, stat, writeFile } from 'node:fs/promises';
@@ -17,7 +19,7 @@ import { clickWorld, dragWorld } from '../../../helpers/world-editor.ts';
 import { encodeFixture, makeTestFixture, TEST_REGION_ID } from '../../../helpers/package-codec.ts';
 import { canvasPoint, enterRegionFromWorld, selectFacility, selectCanvasAt, enterFloorplan } from '../../../helpers/canvas.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
-import { invokeMenu, quitApp, replayNativeHistory } from '../../../helpers/desktop-editor.ts';
+import { approveSave, savedNativeDocument, waitForNativeMenu, invokeMenu, quitApp, replayNativeHistory } from '../../../helpers/desktop-editor.ts';
 
 /** ローカル試験専用の空きポートを取得する。@param なし @returns 解放済みのポート番号 */
 async function availablePort(): Promise<number> {
@@ -774,6 +776,38 @@ async function inspectEditor(): Promise<void> {
         expect(await call(name,second)).toMatchObject({isError:true,content:[{text:expect.stringMatching(/^\[RENDER_ID_EXPIRED\].*5分.*有効期限.*render_map.*新しいrenderId/)}]});
       }
       expect((await call('get_map_legend',{renderId:ninth.renderId})).structuredContent).toMatchObject({renderId:ninth.renderId});
+      // この間取りは、登録外の既存壁につながるため自動確定しない。
+      await page.evaluate(/** 建物範囲の算出回数を記録する。@param なし @returns なし */ () => {
+        const send = Worker.prototype.postMessage;
+        document.body.dataset.buildingChecks = '0';
+        Worker.prototype.postMessage = /** 実際のWorkerに要求を渡す。@param value 要求内容 @param args 転送設定 @returns なし */
+          function(this: Worker, value: unknown, ...args: unknown[]) {
+            if (value && typeof value === 'object' && 'origins' in value) {
+              document.body.dataset.buildingChecks = String(Number(document.body.dataset.buildingChecks) + 1);
+            }
+            Reflect.apply(send, this, [value, ...args]);
+          };
+      });
+      await page.getByRole('button',{name:'石敷き',exact:true}).click();
+      await page.locator('#map-canvas').click({position:await canvasPoint(page,{x:3,y:.5})});
+      const edited = (await context()).structuredContent;
+      await call('find_places',{diagram,query:'母屋'});
+      await expect(page.locator('body')).toHaveAttribute('data-building-checks','0');
+      const [ranges, room] = await Promise.all([
+        call('get_floorplan_overview',{diagram}), call('get_place',{diagram,id:west.id}),
+      ]);
+      expect(ranges.structuredContent.buildings[0]).toMatchObject({id:mainId,needsReview:true});
+      expect(room.structuredContent.registeredBuilding).toMatchObject({id:mainId,needsReview:true});
+      await call('list_nearby',{viewport:edited.viewport});
+      expect((await context()).structuredContent).toEqual(edited);
+      await expect(page.locator('body')).toHaveAttribute('data-building-checks','1');
+      await app.evaluate(invokeMenu,'building-names');
+      await expect(page.locator('#selection-tool')).toContainText('建物を選択');
+      await page.locator('#map-canvas').click({position:await canvasPoint(page,{x:3,y:.5})});
+      await expect(page.getByRole('button',{name:'範囲を確認',exact:true})).toBeVisible();
+      await expect(page.locator('body')).toHaveAttribute('data-building-checks','1');
+      await replayNativeHistory(app,page,'undo');
+      expect((await call('get_floorplan_overview',{diagram})).structuredContent.buildings[0].needsReview).toBe(false);
       await verifyCancellation(page,endpoint,token,diagram,init);
     } finally { await app.evaluate(quitApp); await app.close(); }
     await expect.poll(/** アプリ終了後の切断を確かめる。@param なし @returns 接続が終了したか */ async () => {
@@ -1015,3 +1049,118 @@ async function multipleInstances():Promise<void> {
   } finally { for (const app of running) await close(app); }
 }
 test('複数起動では先発だけがMCPを管理し、後発は編集を続け再起動時に担当できる',multipleInstances);
+
+
+test('MCPの建物範囲は別図面と区別し、再編集・取消後の結果を破棄して保存時も建具を検証する',
+  /** 別階の照会と編集画面、保存処理で算出の共有と破棄を確認する。@param なし @returns 完了 */
+  async () => {
+    const port = await availablePort(), token = randomBytes(32).toString('hex');
+    const env: Record<string,string> = {STORYMAP_SETTINGS_DIR:test.info().outputPath('settings'), STORYMAP_MCP_TOKEN:token, STORYMAP_MCP_PORT:String(port)};
+    for (const [key,value] of Object.entries(process.env)) if (!(key in env) && key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
+    const headers: Record<string,string> = {Authorization:'Bearer '+token,'Content-Type':'application/json'};
+    let id = 0;
+    /** 同じセッションから要求と通知を送る。@param message JSON-RPC本文 @returns HTTP応答 */
+    function send(message:object) {
+      return fetch('http://127.0.0.1:'+port+'/mcp',{method:'POST',headers,body:JSON.stringify({jsonrpc:'2.0',...message}),signal:AbortSignal.timeout(6000)});
+    }
+    /** 読み取りツールを実行する。@param name ツール名 @param args 引数 @returns ツールの応答 */
+    async function call(name:string,args:object = {}) {
+      return (await (await send({id:++id,method:'tools/call',params:{name,arguments:args}})).json()).result;
+    }
+    const doc = structureDocument(), facility = doc.facilities[0], root = facility.floorplan!;
+    const other = addFacility(doc,12,12);
+    other.floorplan = createFloorplan(doc,other,false);
+    const outside = fixtureReviewDocument().facilities[0].floorplan!;
+    root.walls.push(outside.walls.at(-1)!);
+    root.fixtures.push(outside.fixtures.at(-1)!);
+    const anchor = {x:10,y:10}, mainId = crypto.randomUUID();
+    root.buildings = [{id:mainId,name:'本館',subtitle:'',label:{x:20,y:20},anchor,fontSize:16,ceilingHeightCm:280,
+      selection:selectStructure(root,1,anchor)!,needsReview:false}];
+    const app = await _electron.launch({executablePath:'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor',env});
+    try {
+      const page = await app.firstWindow(), body = page.locator('body');
+      await expect.poll(/** 待受開始を待つ。@param なし @returns セッションを取得したか */ async () => {
+        try {
+          const response = await send({id:++id,method:'initialize',params:{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'range test',version:'1'}}});
+          headers['Mcp-Session-Id'] = response.headers.get('Mcp-Session-Id')!;
+          return !!headers['Mcp-Session-Id'];
+        } catch { return false; }
+      }).toBe(true);
+      await page.locator('#file').setInputFiles({name:'range.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(doc))});
+      await expect(page.locator('#status')).toContainText('読み込みました');
+      await enterRegionFromWorld(page);
+      await selectFacility(page,facility,doc.division);
+      await enterFloorplan(page);
+      await page.evaluate(/** 最初の2回だけ実Workerへの送信を保留する。@param なし @returns なし */ () => {
+        const post = Worker.prototype.postMessage, terminate = Worker.prototype.terminate;
+        const counts = document.body.dataset, held = new WeakSet<Worker>();
+        counts.checks = counts.ended = '0';
+        Worker.prototype.postMessage = /** 算出要求を数える。@param value 要求 @param options 転送指定 @returns なし */
+          function(value,options) {
+            if (value && typeof value === 'object' && 'origins' in value) {
+              counts.checks = String(Number(counts.checks)+1);
+              if (Number(counts.checks) <= 2) {
+                held.add(this);
+                const snapshot = structuredClone(value);
+                document.addEventListener('release-range', /** 再編集前の要求を送る。@param なし @returns なし */ () => {
+                  if (held.delete(this)) Reflect.apply(post,this,[snapshot,options]);
+                },{once:true});
+                return;
+              }
+            }
+            Reflect.apply(post,this,[value,options]);
+          };
+        Worker.prototype.terminate = /** 保留中の取消を数える。@param なし @returns なし */ function() {
+          if (held.delete(this)) counts.ended = String(Number(counts.ended)+1);
+          terminate.call(this);
+        };
+      });
+      await page.getByRole('button',{name:'板張り',exact:true}).click();
+      await clickCell(page,32.5,10.5);
+      const diagram = (await call('get_editor_context')).structuredContent.viewport.diagram;
+      const upper = {...diagram,floorNumber:2};
+      const separate = await call('get_floorplan_overview',{diagram:{...diagram,facilityId:other.id}});
+      expect(separate.structuredContent).toMatchObject({buildings:[],floors:[{number:1}]});
+      await expect(body).toHaveAttribute('data-checks','0');
+      const stale = call('get_floorplan_overview',{diagram:upper});
+      await expect(body).toHaveAttribute('data-checks','1');
+      await clickCell(page,36.5,10.5);
+      await page.evaluate(/** 遅延応答を再現する。@param なし @returns なし */ () => { document.dispatchEvent(new Event('release-range')); });
+      expect(await stale).toMatchObject({isError:true,content:[{text:expect.stringContaining('間取りが変更されました')}]});
+
+      const before = (await call('get_editor_context')).structuredContent;
+      const cancelled = call('get_floorplan_overview',{diagram:upper}), requestId = id;
+      await expect(body).toHaveAttribute('data-checks','2');
+      expect((await send({method:'notifications/cancelled',params:{requestId}})).status).toBe(202);
+      expect(await cancelled).toMatchObject({isError:true,content:[{text:expect.stringContaining('[MCP_CANCELLED]')}]});
+      await expect(body).toHaveAttribute('data-ended','1');
+      const overview = (await call('get_floorplan_overview',{diagram:upper})).structuredContent;
+      expect(overview.buildings).toMatchObject([{id:mainId,needsReview:false}]);
+      expect((await call('get_floorplan_overview',{diagram})).structuredContent.buildings).toEqual(overview.buildings);
+      const room = await call('get_place',{diagram:upper,id:root.upperFloors![0].rooms[0].id});
+      expect(room.structuredContent.registeredBuilding).toMatchObject({id:mainId,needsReview:false});
+      expect((await call('get_editor_context')).structuredContent).toEqual(before);
+      await expect(body).toHaveAttribute('data-checks','3');
+
+      const path = test.info().outputPath('range.smepkg');
+      await app.evaluate(approveSave,path);
+      const saved = await savedNativeDocument(app,path,'save-as');
+      expect(saved.facilities[0].floorplan!.buildings![0].selection.levels[1].floors).toContain('36,10');
+      await expect(body).toHaveAttribute('data-checks','3');
+      const bytes = await readFile(path);
+      // 本館の範囲を広げ、離れた窓にも床を敷いて保存時の高さ検証を必要にする。
+      await clickCell(page,32.5,20.5);
+      await clickCell(page,44.5,16.5);
+      const invalid = await call('get_floorplan_overview',{diagram});
+      expect(invalid.structuredContent.buildings[0].id).toBe(mainId);
+      await expect(body).toHaveAttribute('data-checks','4');
+      await expect(page.getByRole('dialog')).toBeHidden();
+      await waitForNativeMenu(app,'save');
+      await app.evaluate(invokeMenu,'save');
+      await expect(page.getByRole('dialog')).toContainText('1階に1件');
+      await expect(body).toHaveAttribute('data-checks','4');
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toBeHidden();
+      expect(await readFile(path)).toEqual(bytes);
+    } finally { await app.evaluate(quitApp); await app.close(); }
+  });

@@ -34,6 +34,8 @@
 
 読み込み時は保存値と配置条件を検証し、同じ図面・階にある駅と施設、駅同士の占有分割セルの重複を拒否する。地域の一般施設同士の重なりは読み込める。地域と全階の分割数は4を要求し、1・2のデータは変換しない。建物の範囲、要確認状態、名称位置を保存し、階段・梯子との接続を失った地下・上層も読み込める。
 
+保存・別名保存・地域の退避では未計算の建物範囲を判定し、書き出す地域の展開済みの間取りを全階検証する。未展開の間取りは保存元を引き継ぐ。建物選択の利用や棟の登録の有無にかかわらず、戸・窓の上端が設置先の天井を超える状態では書き込まない。編集中の間取りで超過があれば[建具確認](../L5/editor.structure-selection.md#天井高と建具確認)を行い、修正後に再検証して元の操作を再開する。取消時は元ファイルを上書きせず、編集中の内容を保持する。併合・分離の判断を保留したままでも、保存内容が有効なら要確認の状態で保存できる。未計算の印や照会用の算出結果は保存項目に含めない。
+
 ### デスクトップでの上書き保護
 
 作品の読み込みに成功したとき、ウィンドウごとに保存先と読み込んだバイト列のSHA-256を記憶する。ファイル選択、Finder指定、ファイル入力のいずれも同じ基準で扱う。開く操作の失敗や取消では照合元を切り替えない。作品に照合用の情報は書き込まない。
@@ -116,6 +118,10 @@
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
 | 実装 | `readPoint / readCells` | 地域と配置物の座標、表示位置、相対セルの読み込みに共通の検証を使う | [map-values.ts](../../../src/features/persistence/map-values.ts) |
+| 実装 | `validateRegionHeights / validateFloorplanHeights` | 地域書き出し前と読み込み時に各階の高さを検証する | [persistence.ts](../../../src/features/floorplan/persistence.ts) |
+| 実装 | `fixtureHeightIssues` | 設置先の天井高を超える建具を検出する | [buildings.ts](../../../src/features/floorplan/buildings.ts) |
+| 実装 | `heightDraft` | 保存・退避前に修正対象の間取りを取り出す | [document-session.ts](../../../src/app/document-session.ts) |
+| 実装 | `checkBeforeLeaving / needsFixtureRepair` | 間取りを離れる前の確認と退避の可否を判定する | [document-session.ts](../../../src/app/document-session.ts) |
 | テスト | 地域のない新規作品をv13.0のタイル形式に出力する | 新規作品の形式番号とタイル目録を検証する | [model.world.test.ts](../../../tests/UT/L3/model.world.test.ts) |
 | テスト | 作品形式v13.0の表示位置は保存往復し旧形式と不正値を拒否する | 表示位置の復元と形式・値の拒否条件を確認する | [model.world.test.ts](../../../tests/UT/L3/model.world.test.ts) |
 | テスト | 13.0の地域トンネルは定義サンプルを復元し、形式違い・必須項目の欠落・不正な座標を拒否する | 山トンネルの復元と保存形式の境界を検証する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
@@ -180,3 +186,6 @@
 | テスト | 形式と異なる縮尺、位置指定、接続座標を拒否する | 形式別の位置と接続の条件を検証する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
 | テスト | v13.0のワールドコメントに限り中央または交点を必須とする | 対象ごとの位置指定を確認する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
 | テスト | v12.0の公式サンプルをv13.0に変換して製品版Workerで検証し別名保存する | 移行案内、変換後の地域入場と再保存を確認する | [editor.region-document.e2e.ts](../../../tests/ST/L5/desktop/editor.region-document.e2e.ts) |
+| テスト | 地下と上階の建具も各階の高さで検証する | 地上階と異なる設置高の検証 | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
+| テスト | 壁接続で親壁IDが変わった窓は要確認でも実際の所属で検証し、再探索後は保存できる | 親壁が変わった場合の所属と保存可否を検証する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
+| テスト | 未登録の屋外窓が床の追加で天井を超えたら書き出しを止め、修正後は保存往復できる | 床の増設で生じる不正な保存を防ぐ | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |

@@ -29,6 +29,8 @@
 
 ### 間取りで対象の種類によって加わる項目
 
+所属を調べる時点と確認待ちの扱いは[建物範囲の参照](mcp.get-floorplan-overview.md#建物範囲の参照)に従う。
+
 | 対象 | 項目名と読み方 |
 | --- | --- |
 | 部屋 | `counts.walls / fences / doors / windows / lights` は件数。`details: true` の `walls[]` は壁ID、端点、長さ、部屋基準の方角、壁を共有する相手を記録する。 |

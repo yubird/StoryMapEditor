@@ -16,6 +16,8 @@ Shift＋クリックで同じ種類の戸同士または窓同士を複数選択
 
 ## 建具プリセット
 
+[建具確認モード](editor.structure-selection.md#天井高と建具確認)では「建具を設定」内の「建具設定を開く」または右端の「建具設定」から、対象の戸・窓と設置先の天井高に合わせてプリセットを追加できる。確定後はその場で適用でき、建具修正を取り消しても作品内のプリセットは保持する。確認中は作品ファイルへの保存を保留する。
+
 右端の[拡張パネル](../L4/ui.application-menu.md#拡張パネル)の「建具設定」で作品共通のプリセットを管理する。作品を開いていないときは無効。戸と窓はそれぞれ標準を含めて40件まで登録できる。各一覧の先頭には編集・移動・削除できない標準プリセットを置く。表示名は「標準的な木戸」（開口高さ180cm、全面木板）と「標準的な格子窓」（開口下端80cm、高さ60cm、全面格子）。標準プリセットはアプリ内で管理し、作品にはユーザー作成分だけを保存する。
 
 追加したプリセットは編集・並べ替え・削除できる。名称は必須、256文字以内で、戸同士・窓同士それぞれで重複できず、半角・全角の空白のみは不可。それ以外の文字制約はない。表示枠に収まらない名前は「…」で省略し、保存値は省略しない。
@@ -71,6 +73,10 @@ Shift＋クリックで同じ種類の戸同士または窓同士を複数選択
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
 | 実装 | `presetDimensions / scaleConfiguration` | 寸法の追従指定を読み、設置先の天井高と素材境界から配置時の実寸を求める | [model.ts](../../../src/features/fixture-presets/model.ts) |
+| 実装 | `openReviewPresets / allowReviewFinish` | 修正対象に合わせたプリセット画面と確認モードの終了を制御する | [editor.ts](../../../src/app/editor.ts) |
+| 実装 | `restrictTo / syncInert` | 建具確認中に利用できる拡張パネルを建具設定に絞る | [extension-panels.ts](../../../src/app/extension-panels.ts) |
+| 実装 | `saveFixturePresets` | 建具確認中はプリセットの変更を保持してファイルへの保存を保留する | [work-storage.ts](../../../src/modes/world/work-storage.ts) |
+| 実装 | `beginPaste` | 建具の貼り付け先を調べる前に範囲の判定を開始する | [placement-clipboard.ts](../../../src/app/placement-clipboard.ts) |
 | テスト | 狭い建具設定で窓の寸法を編集し、一覧の先頭8件と天井高への追従状態を確認できる | パネル幅、一覧表示件数、追従の表示を確認する | [editor.fixture-preset-editor.spec.ts](../../../tests/ST/L5/browser/editor.fixture-preset-editor.spec.ts) |
 | テスト | 設置先天井高を変えて追従比率と実寸窓の超過を試算する | プレビューの実寸・超過表示と、試算時の入力値保持を確認する | [editor.fixture-preset-editor.spec.ts](../../../tests/ST/L5/browser/editor.fixture-preset-editor.spec.ts) |
 | テスト | 天井高追従は10cm刻みの素材段合計を維持し、実寸指定は設置先上限を守る | 追従時の丸めと実寸指定の配置境界を検証する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
@@ -91,5 +97,8 @@ Shift＋クリックで同じ種類の戸同士または窓同士を複数選択
 | テスト | 戸の貼付と窓・柱のドラッグ複製を保存・Undoする | 戸のペーストと窓のドラッグ複製を保存してUndoできることを確認する | [editor.pillars.spec.ts](../../../tests/ST/L5/browser/editor.pillars.spec.ts) |
 | テスト | 13.0間取りに配置した戸は初期設定を保存する | 初期設定と配置した戸の保存内容を照合する | [editor.fixture-preset-world.spec.ts](../../../tests/ST/L5/browser/editor.fixture-preset-world.spec.ts) |
 | テスト | 12.0作品を配布アプリで開いて建具設定と地域を表示する | 既存作品の建具設定と地域への入場を配布版で確認する | [editor.fixture-presets.e2e.ts](../../../tests/ST/L5/desktop/editor.fixture-presets.e2e.ts) |
+| テスト | 増築後の建具設定は判定待ちをEscapeで取り消し、再試行で実寸窓を選べる | 建具の待機取消と再試行を検証する | [editor.structure.spec.ts](../../../tests/ST/L5/browser/editor.structure.spec.ts) |
+| テスト | 増築直後の窓と戸は一度の探索で250cmに追従し、実寸窓の適用と別の増築先への貼付にも使える | 増築先の高さと再探索回数を検証する | [editor.structure.spec.ts](../../../tests/ST/L5/browser/editor.structure.spec.ts) |
+| テスト | 建具確認中は建具設定だけを開いて窓を追加し、下書きに適用して保存できる | 確認中のプリセット追加と反映を検証する | [editor.structure.spec.ts](../../../tests/ST/L5/browser/editor.structure.spec.ts) |
 | 実装 | `savePreset` | 戸と窓の上限到達後も登録済みの編集を認める | [collection.ts](../../../src/features/fixture-presets/collection.ts) |
 | 実装 | `parsePresets` | 読み込み時に戸・窓の追加件数を別々に検証する | [persistence.ts](../../../src/features/fixture-presets/persistence.ts) |

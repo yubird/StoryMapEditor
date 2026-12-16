@@ -1,3 +1,4 @@
+import { ceilingHeight } from '../../features/fixture-presets/model.ts';
 import { mountDropdown } from '../../components/themed-dropdown.ts';
 import { themedButton } from '../../components/themed-button.ts';
 import { inspectorSelection } from '../../components/inspector-details.ts';
@@ -41,7 +42,7 @@ interface InspectorState {
   selectedRoomIds(): string[];
   matchesSelection(item: { id: string }): boolean;
   buildingReviewControls(actions: HTMLElement, info: HTMLElement): void;
-  buildingNameControls(actions: HTMLElement): void;
+  buildingControls(actions: HTMLElement): void;
   roomControls(actions: HTMLElement): void;
   changeConnectionWidth(event: Event): void;
 }
@@ -82,15 +83,22 @@ export function renderFloorplanInspector(view: InspectorState): void {
     actionButton(actions, 'plan-connection-confirm', '設置を確定'); (actions.lastElementChild as HTMLButtonElement).disabled = !valid;
     actionButton(actions, 'plan-connection-cancel', 'キャンセル'); return;
   }
-  if (view.tool === 'structure') { inspectorSelection(info, view.structureSelection ? '構造' : '選択されていません'); return; }
+  if (view.tool === 'structure') {
+    const building = view.selectedBuilding();
+    if (building) {
+      inspectorSelection(info, '建物', building.name, building.subtitle,
+        `天井高 ${ceilingHeight(building.ceilingHeightCm)}cm${building.needsReview ? ' · 要確認' : ''}`);
+      view.buildingControls(actions);
+    } else {
+      inspectorSelection(info, view.structureSelection ? `建物を${view.structureOperation}中` : '選択されていません');
+    }
+    return;
+  }
   if (view.selection?.kind === 'connection') {
     const id = view.selection.id;
     const connection = view.root.connections?.find(/** 選択した接続を探す。@param item 接続 @returns 一致するか */ item => item.id === id);
     const name = connection?.kind === 'ladder' ? '梯子' : '階段';
     inspectorSelection(info, name); actionButton(actions, 'plan-delete', `${name}を削除`); return;
-  }
-  if(view.selection?.kind==='building'){
-    const building=view.selectedBuilding();if(building){inspectorSelection(info, '建物', building.name, building.subtitle, building.needsReview ? '要確認' : '');info.style.whiteSpace='pre-line';view.buildingNameControls(actions);return;}
   }
   const object = view.selected();
   if (view.selection?.kind === 'rooms') {

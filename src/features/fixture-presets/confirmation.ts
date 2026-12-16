@@ -7,7 +7,7 @@ import { presetDimensions, type Configuration, type FixtureKind, type Preset } f
 /** 確認対象の建具に固有の設定。 */
 export interface FixtureConfirmationItem { ceilingHeightCm?: number | null; configuration: Configuration; widthMeters: number; shutters?: boolean }
 /** 確認画面で変更された項目。省略された項目は元の値を保持する。 */
-export interface FixtureConfirmationResult { configuration?: Configuration; shutters?: boolean }
+export interface FixtureConfirmationResult { configuration?: Configuration; shutters?: boolean; openPresets?: boolean }
 
 /** 配置済み建具とプリセットを確認し、適用内容を選ぶモーダル。 */
 export class FixtureConfirmation {
@@ -19,6 +19,7 @@ export class FixtureConfirmation {
   private configuration?: Configuration;
   private shutters?: boolean;
   private readOnly = false;
+  private presetOnly = false;
   private resolver: ((result: FixtureConfirmationResult | null) => void) | null = null;
 
   /** モーダルを用意する。@param なし @returns なし */
@@ -27,9 +28,10 @@ export class FixtureConfirmation {
     this.dialog.addEventListener('cancel', this.cancel.bind(this)); document.body.append(this.dialog);
   }
 
-  /** 選択中の建具を確認し、確定された変更を返す。@param kind 建具種類 @param fixtures 確認する建具 @param presets 同種のプリセット一覧 @param readOnly 閲覧専用か @returns 変更内容、キャンセルならnull */
-  open(kind: FixtureKind, fixtures: FixtureConfirmationItem[], presets: Preset[], readOnly = false): Promise<FixtureConfirmationResult | null> {
+  /** 選択中の建具を確認し、確定された変更を返す。@param kind 建具種類 @param fixtures 確認する建具 @param presets 同種のプリセット一覧 @param readOnly 閲覧専用か @param presetOnly 寸法修正のためプリセット変更に限定するか @returns 変更内容、キャンセルならnull */
+  open(kind: FixtureKind, fixtures: FixtureConfirmationItem[], presets: Preset[], readOnly = false, presetOnly = false): Promise<FixtureConfirmationResult | null> {
     if (this.dialog.open || !fixtures.length) return Promise.resolve(null);
+    this.presetOnly = presetOnly;
     this.kind = kind; this.fixtures = structuredClone(fixtures); this.presets = structuredClone(presets); this.selectedId = null; this.configuration = undefined; this.shutters = undefined; this.readOnly = readOnly; this.dialog.classList.toggle('fixture-confirmation-readonly', readOnly);
     this.render(); this.dialog.showModal(); return new Promise(this.capture.bind(this));
   }
@@ -44,6 +46,7 @@ export class FixtureConfirmation {
     const layout = document.createElement('div'); layout.className = 'fixture-confirmation-layout';
     const list = document.createElement('section'); list.className = 'fixture-confirmation-list'; list.setAttribute('aria-label', 'プリセット一覧');
     const listTitle = document.createElement('h3'); listTitle.textContent = 'プリセット'; list.append(listTitle);
+    if (this.presetOnly) list.append(this.button('建具設定を開く', this.openPresets.bind(this)));
     for (const preset of this.presets) {
       list.append(fixturePresetButton(preset, preset.id === this.selectedId, this.select.bind(this, preset.id)));
     }
@@ -70,7 +73,7 @@ export class FixtureConfirmation {
     }
     detail.append(previews);
     if (this.kind === 'window' && this.readOnly) { const note = document.createElement('p'); note.textContent = this.fixtures[0].shutters ? '雨戸機構あり' : '雨戸機構なし'; detail.append(note); }
-    else if (this.kind === 'window') {
+    else if (this.kind === 'window' && !this.presetOnly) {
       const first = this.fixtures[0].shutters === true;
       const control = themedSwitch('雨戸機構あり', this.shutters ?? first);
       if (this.shutters === undefined && this.fixtures.some(
@@ -80,8 +83,14 @@ export class FixtureConfirmation {
       detail.append(control);
     }
     if (!this.readOnly) { detail.append(this.button('プリセットを適用', this.apply.bind(this), !selected || exceeds)); layout.append(list); } layout.append(detail);
-    const footer = document.createElement('div'); footer.className = 'dialog-actions'; if (this.readOnly) footer.append(this.button('閉じる', this.cancel.bind(this))); else footer.append(this.button('キャンセル', this.cancel.bind(this)), this.button('確定', this.confirm.bind(this)));
+    const footer = document.createElement('div'); footer.className = 'dialog-actions'; if (this.readOnly) footer.append(this.button('閉じる', this.cancel.bind(this))); else footer.append(this.button('キャンセル', this.cancel.bind(this)), this.button('確定', this.confirm.bind(this), this.presetOnly && !this.configuration));
     this.dialog.replaceChildren(title, layout, footer);
+  }
+  /** 配置寸法は未変更のまま作品共通のプリセット編集に移る。@param なし @returns なし */
+  private openPresets(): void {
+    this.dialog.close();
+    this.resolver?.({openPresets: true});
+    this.resolver = null;
   }
   /** 一覧で選んだプリセットをプレビューする。@param id プリセットID @returns なし */
   private select(id: string): void { this.selectedId = id; this.render(); }
