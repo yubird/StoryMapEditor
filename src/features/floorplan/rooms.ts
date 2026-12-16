@@ -67,6 +67,35 @@ export function enclosedByWalls(plan: Pick<Floorplan,'walls'|'division'>, at: Ce
   for (const value of found.cells) region.cells.set(value, found.closed);
   return found.closed;
 }
+/** 選択壁の外接矩形内で、同じ閉塞領域は一度だけ調べる。判定結果は今回の構造探索だけで使う。
+ * @param plan 対象階 @param walls 選択壁のID @returns セルが選択壁だけに囲まれているかを判定する関数
+ */
+export function structureEnclosure(plan: Floorplan, walls: ReadonlySet<string>): (value: CellKey) => boolean {
+  let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+  for (const wall of plan.walls) {
+    if (!walls.has(wall.id)) continue;
+    const a = position(wall.start, plan.division), b = position(wall.end, plan.division);
+    left = Math.min(left,a.x,b.x); right = Math.max(right,a.x,b.x);
+    top = Math.min(top,a.y,b.y); bottom = Math.max(bottom,a.y,b.y);
+  }
+  const checked = new Map<CellKey, boolean>();
+  let barriers: Map<string, Unit[]> | undefined;
+  /** 外周に別の構造の壁や塀があれば同伴させない。@param value 分割セル @returns 選択構造の内側か */
+  return function contains(value: CellKey): boolean {
+    const known = checked.get(value);
+    if (known !== undefined) return known;
+    const at = cell(value);
+    if (at.x < left || at.x >= right || at.y < top || at.y >= bottom) return false;
+    barriers ??= wallBarriers(plan);
+    const found = flood(at, barriers, right, bottom, left, top);
+    const room = found.closed && analyzeRoomCells(plan, [...found.cells], false, barriers);
+    const inside = !!room && room.portions.length > 0 && room.portions.every(
+      /** 仕切りも含めて所属を確認する。@param part 壁区間 @returns 選択中か */ part => walls.has(part.wallId));
+    for (const visited of found.cells) checked.set(visited, inside);
+    return inside;
+  };
+}
+
 /** クリックした一つの閉塞空間を認識する。床材や建具の種類は境界を変えない。@param plan 間取り @param at 室内セル @param sharing 他の登録部屋との共有壁を識別するか @returns 閉塞範囲、開放されていればnull */
 export function detectRoom(plan: Floorplan, at: Cell, sharing = true): RoomSelection | null {
   const width = plan.cols * plan.division, height = plan.rows * plan.division;

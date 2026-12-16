@@ -23,8 +23,8 @@ export class InputDialog {
     document.body.append(this.element);
     this.element.addEventListener('cancel', this.cancel.bind(this));
   }
-  /** 入力項目を表示する。@param title 見出し @param fields 項目 @param note 補足 @param liveNote 入力に応じた補足の文字列または表示要素 @param submitLabel 実行ボタンの表示文 @param extraFields 機能固有の入力欄の生成処理 @param mount 埋め込み先、省略時はモーダル @param readOnly 入力を閲覧専用にするか @param apply パネルの確定処理 @returns 確定値、キャンセルまたは閲覧専用ならnull */
-  async open(title: string, fields: Field[], note = '', liveNote?: LiveNote, submitLabel = '確定', extraFields?: () => HTMLElement, mount?: MountPanel, readOnly = false, apply?: (values: Record<string, string>) => boolean): Promise<Record<string, string> | null> {
+  /** 入力項目を表示する。@param title 見出し @param fields 項目 @param note 補足 @param liveNote 入力に応じた補足の文字列または表示要素 @param submitLabel 実行ボタンの表示文または実行と取消の表示文 @param extraFields 機能固有の入力欄の生成処理 @param mount 埋め込み先、省略時はモーダル @param readOnly 入力を閲覧専用にするか @param apply パネルの確定処理 @returns 確定値、キャンセルまたは閲覧専用ならnull */
+  async open(title: string, fields: Field[], note = '', liveNote?: LiveNote, submitLabel: string | { submit: string; cancel: string; secondary?: string } = '確定', extraFields?: () => HTMLElement, mount?: MountPanel, readOnly = false, apply?: (values: Record<string, string>) => boolean): Promise<Record<string, string> | null> {
     this.noteGenerator = liveNote ?? null;
     if (mount) this.element.setAttribute('aria-label', title);
     this.element.toggleAttribute('data-read-only', readOnly);
@@ -112,9 +112,10 @@ export class InputDialog {
     if (extraFields) form.append(extraFields());
     const help = document.createElement(liveNote ? 'div' : 'p'); help.className = 'dialog-note'; help.textContent = note; form.append(help);
     const footer = document.createElement('div'); footer.className = 'dialog-actions';
-    const cancel = themedButton(readOnly ? '閉じる' : 'キャンセル');
+    const labels = typeof submitLabel === 'string' ? { submit: submitLabel, cancel: 'キャンセル' } : submitLabel;
+    const cancel = themedButton(readOnly ? '閉じる' : labels.cancel);
     cancel.addEventListener('click', this.cancel.bind(this));
-    const submit = document.createElement('button'); submit.type = 'submit'; submit.className = 'primary'; submit.textContent = submitLabel;
+    const submit = document.createElement('button'); submit.type = 'submit'; submit.className = 'primary'; submit.textContent = labels.submit;
     if (mount) {
       if (!readOnly) {
         submit.hidden = true;
@@ -135,7 +136,9 @@ export class InputDialog {
       submit.hidden = true;
       submit.disabled = readOnly;
       if (!this.themed) footer.append(cancel);
-      if (!readOnly) footer.append(themedButton(submitLabel, form.requestSubmit.bind(form), true));
+      if (!readOnly && labels.secondary) footer.append(themedButton(labels.secondary,
+        /** 入力の確定とは別の選択を返す。@param なし @returns なし */ () => this.finish({ secondary: 'true' })));
+      if (!readOnly) footer.append(themedButton(labels.submit, form.requestSubmit.bind(form), true));
       footer.append(submit); form.append(footer);
       form.addEventListener('submit', this.submit.bind(this, readOnly));
       if (!readOnly) form.addEventListener('input', this.updateNote.bind(this));

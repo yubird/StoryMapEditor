@@ -28,7 +28,7 @@ export function drawFloorplanViewport(
   if (editor.gesture?.mode === 'name-range' || editor.gesture?.mode === 'stairs-range') outline(ctx, rectangle(editor.gesture.start, editor.gesture.last), scale / plan.division, ox, oy, '#447953');
   if (editor.selection?.kind === 'terrain' || editor.selection?.kind === 'floor') outline(ctx, editor.selection.cells, scale / plan.division, ox, oy, '#2c7653');
   if (editor.selection?.kind === 'floor') drawNameAnchor(ctx, editor.selection.cells, scale / plan.division, ox, oy, readOnly);
-  if(editor.buildingsVisible)drawBuildings(ctx,editor.facility()!.floorplan!,plan,scale,ox,oy);
+  if(editor.buildingsVisible && !editor.checkingBuildings)drawBuildings(ctx,editor.facility()!.floorplan!,plan,scale,ox,oy,editor.selection?.kind==='building' ? editor.selection.id : undefined);
   const structure=(editor.structureConfirmation??editor.structureSelection)?.levels[floorNumber(plan)];
   if(structure)drawStructureSelection(ctx,plan,[...new Set([...structure.floors,...structure.site])],structure.walls,scale,ox,oy);
   if(editor.structurePreview){const preview=floorAt(editor.structurePreview,floorNumber(plan));if(preview)drawRoomPreview(ctx,preview,scale,ox,oy);drawLevelConnections(ctx,floorConnections(editor.structurePreview,floorNumber(plan)),scale,ox,oy,false,true,true,preview?.walls??[],plan.division);}

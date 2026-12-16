@@ -1095,8 +1095,8 @@ export class WorldEditor {
   fixturePresets(): PresetCollection { return this.storage.fixturePresets(); }
   /** 履歴から建具プリセットを復元して作業領域へ確定する。@param edit 履歴 @param direction 操作方向 @returns 完了 */
   applyPresetHistory(edit: WorkEdit, direction: HistoryDirection): Promise<void> { return this.storage.applyPresetHistory(edit, direction); }
-  /** 編集中の作品へ共有プリセットを確定する。@param presets 確定する一覧 @returns 確定できたか */
-  saveFixturePresets(presets: PresetCollection): Promise<boolean> { return this.storage.saveFixturePresets(presets); }
+  /** 編集中の作品へ共有プリセットを確定する。@param presets 確定する一覧 @param deferSave 作品の保存を確認完了まで保留するか @returns 確定できたか */
+  saveFixturePresets(presets: PresetCollection, deferSave = false): Promise<boolean> { return this.storage.saveFixturePresets(presets, deferSave); }
   /** 地域から作品全体を保存し、成功した保存元を引き継ぐ。@param id 地域ID @param doc 編集文書 @param ids 施設と間取りの対応 @param sources 間取りの保存元 @param mode 保存方法 @param presets 保存する共有建具プリセット @returns 保存後の作品と地域保存元、取消時はnull */
   saveRegion(id: string, doc: MapDocument, ids: ReadonlyMap<string, string>, sources: ReadonlyMap<string, PackageStore>, mode: 'save' | 'save-as', presets?: PresetCollection): Promise<{ work: WorkPackage; store: PackageStore } | null> { return this.storage.saveRegion(id, doc, ids, sources, mode, presets); }
   /** 作品の全体を検証して保存する。@param mode 保存方法 @returns 保存できたか */

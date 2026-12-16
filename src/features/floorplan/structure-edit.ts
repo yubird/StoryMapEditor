@@ -1,7 +1,7 @@
 import type { Cell, CellKey, GridPoint } from '../../models/map.ts';
 import type { Floorplan } from './model.ts';
 import type { StructureSelection } from './structure-selection.ts';
-import { allFloors, floorNumber, floorAt, unreachableUpperFloors, emptyFloor, MAX_FLOOR } from './floors.ts';
+import { allFloors, floorNumber, floorAt, unreachableUpperFloors } from './floors.ts';
 import { cell, key, point, position } from '../../utils/grid.ts';
 import { removeConnection, validateLevels } from './levels.ts';
 import { parseFloorplan } from './persistence.ts';
@@ -11,7 +11,7 @@ import { roomMatches } from './rooms.ts';
 import { objectCells } from '../placed-assets/objects.ts';
 import { pillarCells } from './pillars.ts';
 import { buildingCells, updateBuilding, confirmedBuildingSelection, validateBuildingOverlap, connectsBuilding } from './buildings.ts';
-import { selectStructure } from './structure-selection.ts';
+import { selectStructure, structureLevels } from './structure-selection.ts';
 
 /** 選択構造を元に残す内容と配置する内容に分離する。@param root 元1階 @param selection 選択内容 @param copy 元に残すか @returns 残置と配置内容 */
 export function structureContents(root:Floorplan,selection:StructureSelection,copy:boolean):{stationary:Floorplan;moving:Floorplan} {
@@ -41,21 +41,10 @@ export function structureContents(root:Floorplan,selection:StructureSelection,co
  return{stationary,moving};
 }
 /** 構造を全階一括で移動またはコピーする。@param root 1階 @param selection 選択構造 @param delta 分割座標の移動量 @param copy コピーか @param preview 検証を省いたプレビューだけか @returns 配置結果またはプレビュー */
-export function placeStructure(root:Floorplan,selection:StructureSelection,delta:Cell,copy:boolean,preview=false,ground=false):Floorplan {
+export function placeStructure(root:Floorplan,selection:StructureSelection,delta:Cell,copy:boolean,preview=false):Floorplan {
  for(const building of root.buildings??[])if(connectsBuilding(selection,building))confirmedBuildingSelection(building);
  if(!Number.isInteger(delta.x)||!Number.isInteger(delta.y))throw new Error('構造は分割セル刻みで移動してください。');
- const contents=structureContents(root,selection,copy),stationary=contents.stationary,n=root.division,ids=new Map<string,string>();let moving=contents.moving;
- if(ground){
-  const levels:number[]=[];for(const [level,part]of Object.entries(selection.levels))if(part.floors.length||part.walls.length||part.site.length||part.pillars.length)levels.push(Number(level));
-  const offset=1-Math.min(...levels),rebased=emptyFloor(root,1);rebased.connections=structuredClone(moving.connections??[]);
-  for(const c of rebased.connections){c.sourceLevel+=offset;c.target+=offset;}
-  for(const level of levels){const target=level+offset;if(target>MAX_FLOOR)throw new Error('移動先の階数上限を超えます。');const plan=structuredClone(floorAt(moving,level)!);delete plan.basement;delete plan.upperFloors;delete plan.buildings;delete plan.connections;plan.level=`${target}階`;plan.site=[...root.site];
-   if(target===1)Object.assign(rebased,plan);else{rebased.upperFloors??=[];rebased.upperFloors.push(plan);}
-   if(!floorAt(stationary,target)){stationary.upperFloors??=[];stationary.upperFloors.push(emptyFloor(root,target));}
-  }
-  moving=rebased;
- }
-
+ const contents=structureContents(root,selection,copy),stationary=contents.stationary,n=root.division,ids=new Map<string,string>(),moving=contents.moving;
  /** コピー用IDを割り当てる。@param id 元ID @returns 新IDまたは元ID */
  function remap(id:string):string {if(!copy)return id;if(!ids.has(id))ids.set(id,crypto.randomUUID());return ids.get(id)!;}
  /** セルを平行移動する。@param value セル @returns 移動先 */
@@ -127,7 +116,7 @@ export function deleteBuildingLevel(root:Floorplan,id:string,level:number):Floor
  const building=root.buildings?.find(/** 対象登録を探す。@param item 建物 @returns 一致か */item=>item.id===id);
  if(!building||building.needsReview)throw new Error('建物の範囲を更新してください。');
  if(level<=1||!building.selection.levels[level])throw new Error('削除する上層構造がありません。');
- for(const [number,part]of Object.entries(building.selection.levels))if(Number(number)>level&&(part.floors.length||part.walls.length||part.pillars.length))throw new Error('先に上の階の構造を削除してください。');
+ if(structureLevels(building.selection).at(-1)! > level)throw new Error('先に上の階の構造を削除してください。');
  const candidate=structuredClone(root);
  for(const connection of [...candidate.connections??[]])if(building.selection.connections.includes(connection.id)&&(connection.sourceLevel===level||connection.target===level))removeConnection(candidate,connection.id);
  const selection:StructureSelection={levels:{[level]:structuredClone(building.selection.levels[level])},connections:[],count:building.selection.count},next=deleteStructure(candidate,selection);

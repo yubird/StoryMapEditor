@@ -3,7 +3,7 @@ import { readLights } from '../lights/persistence.ts';
 import type { Facility, MapDocument } from '../../models/map.ts';
 import type { Floorplan } from '../floorplan/model.ts';
 import { allFloors } from '../floorplan/floors.ts';
-import { parseFloorplan, restoreFloorplan } from '../floorplan/persistence.ts';
+import { parseFloorplan, restoreFloorplan, validateRegionHeights } from '../floorplan/persistence.ts';
 import { preparePalette } from '../palette/palette.ts';
 import { projectJSON } from './serialization.ts';
 import { splitPackage, unpackFloor } from './package-schema.ts';
@@ -18,6 +18,7 @@ export async function encodePackage(doc: MapDocument, ids: ReadonlyMap<string, s
 
 /** 地域の保存用ファイルを生成し、未展開の間取りも引き継ぐ。@param doc 保存文書 @param ids 施設と間取りの対応 @param source 未展開の間取りの保存元 @param copy 未展開間取りの専用コピー処理 @returns 地域のファイル一覧 */
 export async function encodePackageFiles(doc: MapDocument, ids: ReadonlyMap<string, string>, source?: PackageStore | ReadonlyMap<string, PackageStore>, copy?: (id: string, store: PackageStore) => Promise<Uint8Array<ArrayBuffer> | undefined>): Promise<Map<string, Uint8Array<ArrayBuffer>>> {
+  validateRegionHeights(doc);
   const canonical = JSON.parse(projectJSON(doc)) as Record<string, unknown>;
   const documents = splitPackage(canonical, new Date().toISOString(), ids), files = new Map<string, Uint8Array<ArrayBuffer>>(), encoder = new TextEncoder();
   const manifest = object(documents['manifest.json']), namesIndex = object(manifest.furnitureNames);

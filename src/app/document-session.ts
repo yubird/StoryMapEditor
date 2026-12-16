@@ -1,3 +1,6 @@
+import type { Floorplan } from '../features/floorplan/model.ts';
+import { exceedsCeiling } from '../modes/floorplan/fixture-review.ts';
+import type { BuildingUpdates } from '../features/floorplan/building-updates.ts';
 import { PlacementClipboard } from './placement-clipboard.ts';
 import { ExtensionPanels } from './extension-panels.ts';
 import { WorkHistoryController } from './work-history.ts';
@@ -35,6 +38,7 @@ interface SessionEditor {
   readonly rails: RailTools;
   readonly floorplan: FloorplanEditor;
   readonly history: History;
+  prepareBuildings(): ReturnType<BuildingUpdates['prepare']>;
   readonly lineBrush: BrushLineTool;
   readonly feedback: EditorFeedback;
   readonly paletteEditor: PaletteEditor;
@@ -168,11 +172,35 @@ export class EditorDocumentSession {
     if (loaded.document.viewport) { this.editor.stage.scrollTo(loaded.document.viewport.left, loaded.document.viewport.top); this.editor.render(); } else this.editor.resetView();
     } finally { this.editor.feedback.finishLoading(indicator); }
   }
+  /** 自動更新後と未登録部分の両方から、編集中の要修正図面を得る。
+   * @param ranges 確定前の算出結果 @returns 修正対象。超過がなければ未定義 */
+  private heightDraft(ranges: Awaited<ReturnType<BuildingUpdates['prepare']>>): Floorplan | undefined {
+    if (ranges.draft) return ranges.draft;
+    const id = this.editor.floorplan.activeId;
+    const root = id && ranges.document.facilities.find(
+      /** 現在の間取りに対応する施設を取得する。@param item 施設 @returns 編集対象か */ item => item.id === id)?.floorplan;
+    return root && exceedsCeiling(root) ? root : undefined;
+  }
+
+  /** プリセット履歴のために間取りを離れると建具修正が必要になるか調べる。@param なし @returns 退避できない状態か */
+  async needsFixtureRepair(): Promise<boolean> {
+    return !!this.editor.floorplan.plan() && !!this.heightDraft(await this.editor.prepareBuildings());
+  }
+
+  /** 退避せずに間取りを閉じる場合も同じ高さ検証を行う。@param なし @returns 退避・移動を続けられるか */
+  async checkBeforeLeaving(): Promise<boolean> {
+    if (!this.editor.floorplan.plan() || this.readOnly) return true;
+    const draft = this.heightDraft(await this.editor.prepareBuildings());
+    return !draft || this.editor.floorplan.repairFixtures(draft);
+  }
+
   /** 表示中の地域と未保存の間取りを作品の作業領域に退避する。@param leavingRegion ワールドへ戻るか @returns 完了 */
   async stageCurrentRegion(leavingRegion: boolean): Promise<void> {
     const region = this.workRegion!, editor = this.worldEditor!;
     const viewport = this.editor.floorplan.plan() && this.editor.mapView ? this.editor.mapView : { zoom: this.editor.zoom, left: this.editor.stage.scrollLeft, top: this.editor.stage.scrollTop };
-    await editor.stageRegion(region.id, { ...this.editor.doc, viewport }, this.packageIds, this.packageSources, leavingRegion);
+    const ranges = await this.editor.prepareBuildings();
+    await editor.stageRegion(region.id, { ...ranges.document, viewport }, this.packageIds, this.packageSources, leavingRegion);
+    ranges.apply?.();
   }
 
   /** 地域の変更を退避し、ワールド表示へ戻る。@param prepare 遷移確定前に必要な処理、省略可能 @returns 完了 */
@@ -182,7 +210,10 @@ export class EditorDocumentSession {
     this.editor.switchingMode = true; this.editor.panels.setInert(true);
     try {
       this.editor.cancelGesture();
-      if (!this.readOnly && this.editor.dirty) await this.stageCurrentRegion(true);
+      if (!this.readOnly && this.editor.dirty) {
+        if (!await this.checkBeforeLeaving()) return;
+        await this.stageCurrentRegion(true);
+      }
       if (prepare) await prepare();
       this.editor.feedback.clearStatus();
       this.editor.route.clear(); this.editor.floorplan.close(); this.editor.floorplan.activeId = null; this.editor.history.clear(); this.preparedFloorplans = undefined; this.packageStore = null; this.packageSources.clear(); this.packageIds.clear(); this.editor.refreshPackageValidation();
@@ -194,20 +225,36 @@ export class EditorDocumentSession {
 
   /** 地域と全間取りをパッケージへ書き出す。@param mode 通常保存または別名保存 @param presets 更新する建具プリセット @returns 保存成功か、取消ならfalse */
   async save(mode: 'save' | 'save-as' = 'save', presets?: PresetCollection): Promise<boolean> {
-    return this.editor.feedback.withSaveProgress(this.writeRegion.bind(this, mode, presets));
+    let saved = false;
+    try {
+      for (;;) {
+        let repair: Floorplan | undefined;
+        saved = await this.editor.feedback.withSaveProgress(
+          /** 修正が必要なら保存中のダイアログを閉じてから確認に移る。@param なし @returns 書き出し成功か */
+          async () => {
+            this.editor.cancelGesture(true);
+            normalizeFurnitureNames(this.editor.doc);
+            const ranges = await this.editor.prepareBuildings();
+            repair = this.heightDraft(ranges);
+            return repair ? false : this.writeRegion(mode, ranges, presets);
+          });
+        if (!repair || !await this.editor.floorplan.repairFixtures(repair)) return saved;
+      }
+    } finally {
+      // 保存のために保留した建物表示を、取消・失敗時にも再開する。
+      if (!saved && this.editor.floorplan.tool === 'structure') this.editor.update();
+    }
   }
-  /** 編集中の地域と間取りを作品として保存する。@param mode 保存方法 @param presets 更新する建具プリセット @returns 保存成功か */
-  private async writeRegion(mode: 'save' | 'save-as', presets?: PresetCollection): Promise<boolean> {
-    this.editor.cancelGesture(true);
-    normalizeFurnitureNames(this.editor.doc);
+  /** 編集中の地域と間取りを作品として保存する。@param mode 保存方法 @param ranges 検証済みの下書き @param presets 更新する建具プリセット @returns 保存成功か */
+  private async writeRegion(mode: 'save' | 'save-as', ranges: Awaited<ReturnType<BuildingUpdates['prepare']>>, presets?: PresetCollection): Promise<boolean> {
     const snapshot = JSON.stringify(this.editor.doc);
     const viewport = this.editor.floorplan.plan() && this.editor.mapView ? { ...this.editor.mapView } : { zoom: this.editor.zoom, left: this.editor.stage.scrollLeft, top: this.editor.stage.scrollTop };
     if (!this.workRegion || !this.worldEditor) throw new Error('地域単体の保存は廃止されました。ワールドから作品として保存してください。');
-    const saved = await this.worldEditor.saveRegion(this.workRegion.id, { ...this.editor.doc, viewport }, this.packageIds, this.packageSources, mode, presets);
+    const saved = await this.worldEditor.saveRegion(this.workRegion.id, { ...ranges.document, viewport }, this.packageIds, this.packageSources, mode, presets);
     if (!saved) return false;
     const nextStore = saved.store;
     if (window.desktop) this.hasProjectFile = true;
-    if (JSON.stringify(this.editor.doc) === snapshot) this.editor.dirty = false;
+    if (JSON.stringify(this.editor.doc) === snapshot) { ranges.apply?.(); this.editor.dirty = false; }
     if (nextStore) {
       this.preparedFloorplans = undefined; this.packageStore = nextStore; this.packageIds = packageFloorplanIds(nextStore.region);
       for (const id of this.packageIds.values()) this.packageSources.set(id, nextStore);

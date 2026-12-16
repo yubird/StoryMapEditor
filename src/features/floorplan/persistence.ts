@@ -1,4 +1,4 @@
-import { cellCeiling, fixtureCeilingAt } from './buildings.ts';
+import { cellCeiling, fixtureHeightIssues } from './buildings.ts';
 import { candidate, lightPointer } from '../lights/model.ts';
 import { ceilingHeight } from '../fixture-presets/model.ts';
 import { parseTunnels } from '../tunnel/persistence.ts';
@@ -22,7 +22,7 @@ import { stationOccupancyError } from '../brush/tracks.ts';
 import { landscape } from './environment.ts';
 import { PAINTS } from '../../models/map.ts';
 import { FIXTURE_MATERIALS, type FixtureMaterialId } from './materials.ts';
-import type { CellKey, Division, Edge, GridPoint } from '../../models/map.ts';
+import type { CellKey, Division, Edge, GridPoint, MapDocument } from '../../models/map.ts';
 import { cell, position } from '../../utils/grid.ts';
 import { fixtureOffsets, wallLength } from './document.ts';
 import { FLOOR_MATERIALS, type FloorMaterial, type Floorplan, type PlanFixture, type PlanWall } from './model.ts';
@@ -190,11 +190,25 @@ function buildFloorplan(value: unknown, underground: boolean | number, validate:
   plan.tunnels = parseTunnels(raw.tunnels, plan); if (plan.tunnels === undefined) delete plan.tunnels;
   if (validate) validatePillars(plan);
   if (raw.lights !== undefined) plan.lights = structuredClone(raw.lights as Floorplan['lights']);
-  if (validate && !underground) for (const floor of allFloors(plan)) {
+  if (validate && !underground) validateFloorplanHeights(plan);
+  return plan;
+}
+
+/** 退避・保存する地域の展開済み間取りを検証する。未展開の間取りは元ファイルを引き継ぐ。@param doc 対象地域 @returns なし */
+export function validateRegionHeights(doc: MapDocument): void {
+  for (const facility of doc.facilities) {
+    if (facility.floorplan) validateFloorplanHeights(facility.floorplan, facility.name);
+  }
+}
+
+/** 読み込みと書き出しで全階の建具・光源に同じ高さ制約を適用する。@param plan 建物の所属を反映した1階 @param facilityName 書き出し時に示す施設名 @returns なし */
+function validateFloorplanHeights(plan: Floorplan, facilityName?: string): void {
+  for (const floor of allFloors(plan)) {
     const level = floorNumber(floor);
-    for (const fixture of floor.fixtures) {
-      const config = fixture.configuration;
-      if (config && config.sillHeightCm + config.openingHeightCm > (fixtureCeilingAt(plan,floor,fixture) ?? 300)) throw new Error('開口部の高さが設置先の天井を超えています。');
+    const [issue] = fixtureHeightIssues(plan, floor);
+    if (issue) {
+      const location = facilityName === undefined ? '' : `「${facilityName}」${floor.level}の${issue.kind === 'window' ? '窓' : '戸'}（上端${issue.topCm}cm／天井高${issue.ceilingCm}cm）`;
+      throw new Error(location + '開口部の高さが設置先の天井を超えています。');
     }
     for (const light of floor.lights ?? []) {
       if (light.surface === '天井') {
@@ -202,7 +216,6 @@ function buildFloorplan(value: unknown, underground: boolean | number, validate:
       } else if ((light.height ?? 0) > 180 && candidate(floor,lightPointer(light),plan).indoor) throw new Error('屋内の光源の設置高は180cmまでです。');
     }
   }
-  return plan;
 }
 
 /** 名前位置を符号付き相対座標として検証する。@param value 保存値 @param plan 間取り @returns 検証済み位置 */

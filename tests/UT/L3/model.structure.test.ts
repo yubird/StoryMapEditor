@@ -5,10 +5,10 @@ import {point,rectangle} from '../../../src/utils/grid.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { structureDocument } from '../../helpers/structure.ts';
-import { selectStructure } from '../../../src/features/floorplan/structure-selection.ts';
+import { detachedLevels, selectStructure } from '../../../src/features/floorplan/structure-selection.ts';
 import { placeStructure, deleteStructure } from '../../../src/features/floorplan/structure-edit.ts';
 import { floorAt } from '../../../src/features/floorplan/floors.ts';
-import { validateLevels } from '../../../src/features/floorplan/levels.ts';
+import { installConnection, removeConnection, validateLevels } from '../../../src/features/floorplan/levels.ts';
 import { removeLayout } from '../../../src/features/floorplan/connection-layout.ts';
 import { parseMapModel } from '../../../src/features/persistence/files.ts';
 import { position } from '../../../src/utils/grid.ts';
@@ -61,3 +61,54 @@ function excludeFences():void{
  const courtyard=structureDocument().facilities[0].floorplan!;for(const [id,a,b]of [['ft',[80,40],[88,40]],['fr',[88,40],[88,48]],['fb',[88,48],[80,48]],['fl',[80,48],[80,40]]]as[string,number[],number[]][])courtyard.walls.push({id,kind:'fence',start:point(a[0],a[1],4),end:point(b[0],b[1],4)});assert.equal(detectRoom(courtyard,{x:84,y:44})!.cells.length,64);
 }
 test('塀は壁・床・柱と接しても建物をつながず登録と移動削除に含めず部屋境界は維持する',excludeFences);
+
+test('登録の有無にかかわらず最後の接続を外した階だけをまとめて警告する',
+  /** 地下と複数上層を切り離し、残った上層の接続を確認する。@param なし @returns なし */
+  () => {
+    const root = structureDocument().facilities[0].floorplan!, next = structuredClone(root);
+    removeConnection(next,'up');
+    assert.deepEqual(detachedLevels(root,next),['2階','3階']);
+    removeConnection(next,'down');
+    assert.deepEqual(detachedLevels(root,next),['地下1階','2階','3階']);
+    assert.equal(next.connections!.length,1);
+    assert.equal(next.connections![0].id,'ladder');
+    const anchor = {x:10,y:10};
+    root.buildings = [{id:'main',name:'本館',label:anchor,anchor,fontSize:12,subtitle:'',needsReview:true,selection:selectStructure(root,1,anchor)!}];
+    assert.deepEqual(detachedLevels(root,next),['地下1階','2階','3階']);
+    validateLevels(next);
+  });
+
+test('同じ構造の別経路が残れば警告せず、離れた棟の接続は代替に数えない',
+  /** 同一階にある二つの接続の到達範囲を比べる。@param なし @returns なし */
+  () => {
+    const root = structureDocument().facilities[0].floorplan!;
+    const stairs = {id:'spare',kind:'stairs' as const,stairKind:'steep' as const,length:2,width:1,direction:'right' as const,sourceLevel:1,target:2,previousFloors:{}};
+    installConnection(root,{...stairs,origin:{x:3,y:5}});
+    const next = structuredClone(root);
+    removeConnection(next,'up');
+    assert.deepEqual(detachedLevels(root,next),[]);
+    removeConnection(root,'spare');
+    installConnection(root,{...stairs,origin:{x:15,y:2}});
+    const separate = structuredClone(root);
+    removeConnection(separate,'up');
+    assert.deepEqual(detachedLevels(root,separate),['2階','3階']);
+  });
+
+test('床材のない閉塞領域では同じ空間の家具をまとめて同伴し、壁を開くと外す',
+  /** 閉塞判定を別の探索に持ち越さず、範囲のまたがりも検出する。@param なし @returns なし */
+  () => {
+    const root = structureDocument().facilities[0].floorplan!;
+    root.rooms = []; root.floors = {}; root.connections = []; root.upperFloors = []; delete root.basement;
+    const table = root.objects[0];
+    root.objects.push({...table,id:'second',origin:point(22,18,4)});
+    const wall = root.walls[0];
+    /** 同じ壁を起点に再探索する。@param なし @returns 同伴する設置物のID */
+    function objects(): string[] {
+      return selectStructure(root,1,{x:8,y:8},wall.id)!.levels[1].objects;
+    }
+    assert.deepEqual(objects(),['desk','second']);
+    table.origin = point(31,10,4);
+    assert.throws(objects,/またがっています/);
+    root.walls.splice(1,1);
+    assert.deepEqual(objects(),[]);
+  });

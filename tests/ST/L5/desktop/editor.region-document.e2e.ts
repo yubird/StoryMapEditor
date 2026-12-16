@@ -203,8 +203,8 @@ async function nativeWorkflow(): Promise<void> {
     await expect.poll(cutEnabled).toBe(false);
     /** 画面から反映された表示メニューの状態を読む。@param なし @returns チェック状態 */
     async function readBuildingMenu():Promise<boolean>{return application.evaluate(buildingMenuState);}
-    await application.evaluate(invokeMenu,'building-names');await expect.poll(readBuildingMenu).toBe(true);
-    await application.evaluate(invokeMenu,'building-names');await expect.poll(readBuildingMenu).toBe(false);
+    await expect.poll(readBuildingMenu).toBe(false);
+    expect(await application.evaluate(/** 間取り以外では切り替え不可。@param electron OSメニュー @returns 有効か */ ({Menu}) => Menu.getApplicationMenu()?.getMenuItemById('building-names')?.enabled)).toBe(false);
     await page.evaluate(installRasterCounter);
     await page.getByRole('button', { name: '水域', exact: true }).click(); await page.locator('#map-canvas').click({ position: { x: 60, y: 60 } });
     await expect.poll(readNativeRaster).toBeGreaterThan(0);

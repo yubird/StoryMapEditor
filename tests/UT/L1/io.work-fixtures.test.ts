@@ -6,13 +6,18 @@ import { validateWorkFixtures, validateWorkFloorFixtures } from '../../../src/fe
 import { ceilingHeight, presetDimensions, validateConfiguration, defaultPresets } from '../../../src/features/fixture-presets/model.ts';
 import { unpackFloor } from '../../../src/features/persistence/package-schema.ts';
 import { preparePalette } from '../../../src/features/palette/palette.ts';
-import { parseFloorplan } from '../../../src/features/floorplan/persistence.ts';
+import { structureDocument } from '../../helpers/structure.ts';
+import { point } from '../../../src/utils/grid.ts';
+import { connectWalls } from '../../../src/features/floorplan/connect.ts';
+import { selectStructure } from '../../../src/features/floorplan/structure-selection.ts';
+import { fixtureHeightIssues, reviewEditedBuildings, updateBuilding } from '../../../src/features/floorplan/buildings.ts';
+import { parseFloorplan, validateRegionHeights } from '../../../src/features/floorplan/persistence.ts';
 import { extendWorld } from '../../../src/features/world/editing.ts';
 import { addEdge } from '../../../src/features/map/document.ts';
 import { openForConversion } from '../../../src/features/format-converter/package-file.ts';
 import { WorkPackage } from '../../../src/features/persistence/work-package.ts';
-import { loadPackageFloorplan } from '../../../src/features/persistence/package-file.ts';
-import { fillUserPresets, currentSampleFiles, decodeFixture, encodeFixture, solidPng } from '../../helpers/package-codec.ts';
+import { loadPackageFloorplan, packageFloorplanIds } from '../../../src/features/persistence/package-file.ts';
+import { makeTestFixture, fillUserPresets, currentSampleFiles, decodeFixture, encodeFixture, solidPng } from '../../helpers/package-codec.ts';
 
 /** サンプルの全ファイルをZIP作成用に読む。@param subset サブセット番号 @param version 形式番号 @returns パス別バイト列 */
 function sampleFiles(subset = 0, version = 9): Map<string, Uint8Array<ArrayBuffer>> {
@@ -469,3 +474,73 @@ test('v13.0のワールドコメントに限り中央または交点を必須と
     await assert.rejects(WorkPackage.open(invalid), /コメント/);
   }
 });
+
+test('未登録の屋外窓が床の追加で天井を超えたら書き出しを止め、修正後は保存往復できる',
+  /** 検証に失敗しても元作品と編集内容を保つ。@param なし @returns 完了 */
+  async () => {
+    const doc = structureDocument(), root = doc.facilities[0].floorplan!;
+    const wall = { id: 'outside', kind: 'wall' as const, start: point(80,80,4), end: point(96,80,4) };
+    root.walls.push(wall);
+    const window = makeTestFixture(wall,4,'window',2,4);
+    window.configuration = { fitToCeiling:false, treatment:'opening', sillHeightCm:100, openingHeightCm:150 };
+    root.fixtures.push(window);
+    const work = await WorkPackage.open(new Blob([await encodeFixture(JSON.stringify(doc))]));
+    const id = work.regions[0].id, ids = packageFloorplanIds((await work.regionStore(id)).region);
+    const thumbnail = await work.thumbnailBytes(id);
+    /** 現在の編集状態で作品を組み立てる。@param なし @returns 保存候補 */
+    function save(): Promise<Blob> { return work.encodeRegion(id,doc,ids,new Map(),thumbnail,new Date().toISOString()); }
+    await validateWorkFixtures(await save());
+    root.floors['84,80'] = 'wood';
+    const before = structuredClone(doc);
+    assert.throws(/** 退避前の検証を試す。@param なし @returns なし */ () => validateRegionHeights(doc), /1階の窓.*250cm.*220cm/);
+    await assert.rejects(save(), /1階の窓.*250cm.*220cm/);
+    assert.deepEqual(doc, before);
+    const original = await work.loadRegion(id);
+    assert.equal((await loadPackageFloorplan(original.document,original.document.facilities[0],original.store)).floors['84,80'],undefined);
+    window.configuration.openingHeightCm = 120;
+    const saved = await save();
+    await validateWorkFixtures(saved);
+    const restored = await (await WorkPackage.open(saved)).loadRegion(id);
+    const plan = await loadPackageFloorplan(restored.document, restored.document.facilities[0],restored.store);
+    assert.equal(plan.floors['84,80'],'wood');
+    assert.deepEqual(plan.fixtures.at(-1)!.configuration,window.configuration);
+  });
+
+test('壁接続で親壁IDが変わった窓は要確認でも実際の所属で検証し、再探索後は保存できる',
+  /** 登録範囲の更新だけで解消する超過を確かめる。@param なし @returns なし */
+  () => {
+    const doc = structureDocument(), root = doc.facilities[0].floorplan!, anchor = {x:10,y:10};
+    root.walls.unshift({id:'earlier',kind:'wall',start:point(36,8,4),end:point(44,8,4)});
+    root.buildings = [{id:'A',anchor,label:anchor,name:'母屋',subtitle:'',fontSize:16,ceilingHeightCm:260,
+      needsReview:false,selection:selectStructure(root,1,anchor)!}];
+    root.fixtures[0].configuration = {fitToCeiling:false,treatment:'opening',sillHeightCm:100,openingHeightCm:150};
+    const before = structuredClone(doc);
+    root.walls.push({id:'bridge',kind:'wall',start:point(32,8,4),end:point(36,8,4)});
+    Object.assign(root,connectWalls(root).plan);
+    assert.equal(reviewEditedBuildings(before,doc),true);
+    assert.equal(root.fixtures[0].parentId,'earlier');
+    assert.throws(/** 前回の登録では収まらない。@param なし @returns なし */ () => validateRegionHeights(doc),/250cm.*220cm/);
+    updateBuilding(root,'A');
+    validateRegionHeights(doc);
+    assert.equal(root.fixtures[0].configuration.openingHeightCm,150);
+  });
+
+test('地下と上階の建具も各階の高さで検証する',
+  /** 同じ上端でも登録時と未登録時で違う判定を確認する。@param なし @returns なし */
+  () => {
+    const doc = structureDocument(), root = doc.facilities[0].floorplan!, anchor = {x:10,y:10};
+    const building = {id:'A',anchor,label:anchor,name:'母屋',subtitle:'',fontSize:16,ceilingHeightCm:260,
+      needsReview:true,selection:selectStructure(root,1,anchor)!};
+    root.buildings = [building];
+    for (const floor of [root.basement!,root.upperFloors![0]]) {
+      const window = makeTestFixture(floor.walls[0],4,'window',2,4);
+      window.configuration = {fitToCeiling:false,treatment:'opening',sillHeightCm:100,openingHeightCm:150};
+      floor.fixtures = [window];
+      validateRegionHeights(doc);
+      building.ceilingHeightCm = 220;
+      assert.deepEqual(fixtureHeightIssues(root,floor),[{level:floor===root.basement?0:2,fixtureId:window.id,kind:'window',topCm:250,ceilingCm:220}]);
+      assert.throws(/** 表示していない階の超過を検出する。@param なし @returns なし */ () => validateRegionHeights(doc),new RegExp(floor.level+'の窓'));
+      building.ceilingHeightCm = 260;
+      floor.fixtures = [];
+    }
+  });

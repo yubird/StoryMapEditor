@@ -25,6 +25,7 @@ export class FixturePresetEditor {
   private kind: FixtureKind = 'door';
   private selected = 0;
   private draft: Preset | null = null;
+  private initialCeiling = 220;
   private previewCeiling = 220;
   private fresh = false;
   private pendingMaterial = false;
@@ -41,12 +42,12 @@ export class FixturePresetEditor {
     this.dialog.addEventListener('cancel', this.cancel.bind(this)); document.body.append(this.dialog);
   }
 
-  /** 一覧を開く。確定後の保存に失敗した場合は画面と変更内容を保持する。@param collection 現在の一覧 @param save 作品全体を保存する処理、省略時は参照専用 @param mount 埋め込み先 @returns 編集完了 */
-  async open(collection: PresetCollection, save?: (collection: PresetCollection) => Promise<boolean>, mount?: MountPanel): Promise<void> {
+  /** 一覧を開く。確定後の保存に失敗した場合は画面と変更内容を保持する。@param collection 現在の一覧 @param save 作品全体を保存する処理、省略時は参照専用 @param mount 埋め込み先 @param target 建具確認中の種類と設置先天井高 @returns 編集完了 */
+  async open(collection: PresetCollection, save?: (collection: PresetCollection) => Promise<boolean>, mount?: MountPanel, target?: { kind: FixtureKind; ceilingCm: number }): Promise<void> {
     if (this.dialog.open) return;
-    this.previewCeiling = 220;
+    this.initialCeiling = target?.ceilingCm ?? 220;
     this.embedded = !!mount;
-    this.collection = structuredClone(collection); this.committed = this.collection; this.kind = 'door'; this.selected = 0; this.draft = null; this.fresh = false; this.pendingMaterial = false; this.openingDefined = true; this.message = ''; this.save = save;
+    this.collection = structuredClone(collection); this.committed = this.collection; this.kind = target?.kind ?? 'door'; this.selected = 0; this.draft = null; this.fresh = false; this.pendingMaterial = false; this.openingDefined = true; this.message = ''; this.save = save;
     this.render();
     mount?.({ element: this.dialog, dirty: this.hasDraft.bind(this), discard: this.close.bind(this), busy: this.isBusy.bind(this) });
     if (mount) this.dialog.show(); else this.dialog.showModal();
@@ -107,7 +108,7 @@ export class FixturePresetEditor {
     }
     const detail = document.createElement('section'); detail.className = 'fixture-preset-detail';
     const current = this.draft ?? this.list()[this.selected];
-    if (!this.draft) this.previewCeiling = 220;
+    if (!this.draft) this.previewCeiling = this.initialCeiling;
     const actual = this.dimensions(current.configuration);
     const preview = fixturePreview(this.kind, actual, { wallOnly: !!this.draft && !this.openingDefined, ceiling: this.previewCeiling });
     if (this.draft && this.openingDefined) {

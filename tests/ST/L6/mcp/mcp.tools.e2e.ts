@@ -774,6 +774,38 @@ async function inspectEditor(): Promise<void> {
         expect(await call(name,second)).toMatchObject({isError:true,content:[{text:expect.stringMatching(/^\[RENDER_ID_EXPIRED\].*5分.*有効期限.*render_map.*新しいrenderId/)}]});
       }
       expect((await call('get_map_legend',{renderId:ninth.renderId})).structuredContent).toMatchObject({renderId:ninth.renderId});
+      // この間取りは、登録外の既存壁につながるため自動確定しない。
+      await page.evaluate(/** 建物範囲の算出回数を記録する。@param なし @returns なし */ () => {
+        const send = Worker.prototype.postMessage;
+        document.body.dataset.buildingChecks = '0';
+        Worker.prototype.postMessage = /** 実際のWorkerに要求を渡す。@param value 要求内容 @param args 転送設定 @returns なし */
+          function(this: Worker, value: unknown, ...args: unknown[]) {
+            if (value && typeof value === 'object' && 'origins' in value) {
+              document.body.dataset.buildingChecks = String(Number(document.body.dataset.buildingChecks) + 1);
+            }
+            Reflect.apply(send, this, [value, ...args]);
+          };
+      });
+      await page.getByRole('button',{name:'石敷き',exact:true}).click();
+      await page.locator('#map-canvas').click({position:await canvasPoint(page,{x:3,y:.5})});
+      const edited = (await context()).structuredContent;
+      await call('find_places',{diagram,query:'母屋'});
+      await expect(page.locator('body')).toHaveAttribute('data-building-checks','0');
+      const [ranges, room] = await Promise.all([
+        call('get_floorplan_overview',{diagram}), call('get_place',{diagram,id:west.id}),
+      ]);
+      expect(ranges.structuredContent.buildings[0]).toMatchObject({id:mainId,needsReview:true});
+      expect(room.structuredContent.registeredBuilding).toMatchObject({id:mainId,needsReview:true});
+      await call('list_nearby',{viewport:edited.viewport});
+      expect((await context()).structuredContent).toEqual(edited);
+      await expect(page.locator('body')).toHaveAttribute('data-building-checks','1');
+      await app.evaluate(invokeMenu,'building-names');
+      await expect(page.locator('#selection-tool')).toContainText('建物を選択');
+      await page.locator('#map-canvas').click({position:await canvasPoint(page,{x:3,y:.5})});
+      await expect(page.getByRole('button',{name:'範囲を確認',exact:true})).toBeVisible();
+      await expect(page.locator('body')).toHaveAttribute('data-building-checks','1');
+      await replayNativeHistory(app,page,'undo');
+      expect((await call('get_floorplan_overview',{diagram})).structuredContent.buildings[0].needsReview).toBe(false);
       await verifyCancellation(page,endpoint,token,diagram,init);
     } finally { await app.evaluate(quitApp); await app.close(); }
     await expect.poll(/** アプリ終了後の切断を確かめる。@param なし @returns 接続が終了したか */ async () => {
