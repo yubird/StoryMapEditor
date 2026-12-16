@@ -4,7 +4,7 @@
 
 | 計画・概要 | 進捗・検討資料 | 対応する現行仕様 |
 | --- | --- | --- |
-| 1.3.0 建物登録・選択操作と範囲確認の改善（[#17](https://github.com/yubird/StoryMapEditor/issues/17)） | [リリース計画](1.3.0/README.md) | [建物の登録と構造選択](../specs/L5/editor.structure-selection.md)・[階段・梯子](../specs/L5/editor.connections.md) |
+| 1.3.0 建物登録・選択操作と範囲確認の改善（[#17](https://github.com/yubird/StoryMapEditor/issues/17)）、建具の高さ超過で保存後に間取りを開けなくなる不具合の修正（[#18](https://github.com/yubird/StoryMapEditor/issues/18)） | [リリース計画](1.3.0/README.md) | [建物の登録と構造選択](../specs/L5/editor.structure-selection.md)・[階段・梯子](../specs/L5/editor.connections.md) |
 | 建物登録の見直し。登録範囲と編集後の確認手順を整理 | [現状整理・検討点](work_20261216_building-registration/README.md) | [建物の登録と構造選択](../specs/L5/editor.structure-selection.md) |
 
 リリースはパッチも含めて版ごとに、独立した計画は作業ごとに着手時に登録する。`main` にマージしたら完了欄に移す。[計画と作業フォルダの運用](../specs/application-version.md#文書の役割と保存形式との区別)
