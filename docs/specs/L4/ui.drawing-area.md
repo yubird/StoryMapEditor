@@ -140,7 +140,7 @@
 | F000 | 外側の背景 | BOTTOM |
 
 - 階によって使える要素が異なる。駅・線路は1階。隣接階の参考壁には塀を含めない。F450とF430は1階には出さない。[階層と参考表示](../L5/editor.floorplan-editing.md#階層と参考表示)・[間取りの駅](../L5/editor.placed-objects.md#間取りの駅)
-- F810は「建物名を表示」が有効なとき、構造選択中、または建物の確認中に描く。F700の部屋名も薄くなる。未登録の構造に印は付けず、要確認の建物には前回登録時の範囲を使う。構造選択と部屋のプレビューはその上に載る。[建物名の表示](../L5/editor.structure-selection.md#建物名の表示)
+- F810は「建物を選択」の範囲判定後と建物確認中に描く。選択中の棟以外は薄くする。建具確認中は建物表示を止め、対象の戸・窓に黄色の警告マークを重ねる。F700の部屋名も薄くなる。未登録の構造に印は付けず、要確認の建物には前回登録時の範囲を使う。構造選択と部屋のプレビューはその上に載る。[建物名の表示](../L5/editor.structure-selection.md#建物名の表示)
 - 壁・塀は外枠と内側の辺を図面上で丸めて接合部をそろえ、パンの移動量は小数のまま適用する。
 - 壁・建具・柱の仮形状は本体の描画に組み込む。すべての選択表示が最前面に来るわけではない。部屋移動時は床、家具、壁、建具、柱、部屋の強調と名称をまとめて半透明で再描画する。
 - 共通処理にトンネルの描画呼び出しは残るが、[現行の保存仕様](../L1/io.package-file.md)で間取りにトンネルは保存しない。通常の表示対象には数えない。
@@ -255,6 +255,7 @@
 | 実装 | `exportPNG` / `renderMapPNG` / `exportEditorPNG` / `self.onmessage` | 出力時の方眼指定、確定ルート、MCP追加描画 | [ワールド](../../../src/modes/world/editor.ts)・[地域](../../../src/features/export/map-png.ts)・[間取り](../../../src/features/export/editor-png.ts)・[MCP](../../../src/features/mcp/render.worker.ts) |
 | 実装 | `visibleGridDivision` | 線間隔ごとの方眼判定 | [metrics.ts](../../../src/features/canvas/metrics.ts) |
 | 実装 | `commentDown / commentTarget / LightEditor` | 選択優先順と移動先の判定 | [editor.ts](../../../src/app/editor.ts)・[光源](../../../src/features/lights/editor.ts) |
+| 実装 | `drawBuildings / buildingNameHit` | 選択中の棟を強調し、表示した名前の当たり範囲を求める | [building-render.ts](../../../src/features/floorplan/building-render.ts) |
 | テスト | ルート設定中だけ地域名と目印名を薄くし、ルートと制御点を手前に描く | ワールドの文字の濃さと設定中の順序 | [editor.world.spec.ts](../../../tests/ST/L5/browser/editor.world.spec.ts) |
 | テスト | 縮小画像の再利用・セル更新・辞書差替え・施設変更・出力詳細経路 | 地域の概観画像の更新と出力時の経路 | [ui.render-cache.overview.spec.ts](../../../tests/ST/L4/browser/ui.render-cache.overview.spec.ts) |
 | テスト | 半ピクセルのパンに壁と塀の輪郭・接合部が追従する | 高密度画面でパン前後の接合部を比較 | [ui.render-cache.floorplan.spec.ts](../../../tests/ST/L4/browser/ui.render-cache.floorplan.spec.ts) |

@@ -2,7 +2,7 @@
 
 ## 実行環境とメニュー
 
-macOSアプリ `StoryMapEditor.app` を利用対象とする。OSの「ファイル」「編集」「ウィンドウ」「表示」「ガイド」メニューを使う。ファイル操作・Undo／Redoは最上段のコマンドバーからも実行できる。ワールド・地域・間取りの共通アイコンにマウスを合わせると、無効な状態でも操作名と、割り当てがある場合はショートカットを表示する。アプリ内に「表示」メニューは置かない。「表示」には「隣接階層の壁を透過表示」、光源の表示切り替え、「建物名を表示」がある。「設定…」の「光源を常に表示」は初期値オフで、MCP設定と同じ `~/.storymap/settings.json` に保存する。通常時は「光源を表示」、常時表示がオンなら「光源を非表示」でウィンドウごとに一時切り替えできる。操作中の[光源の表示条件](ui.drawing-area.md#画面上の補助表示)は描画域仕様を参照する。開発者ツールのメニュー項目は設けず、全画面表示は無効にする。右下の常設「操作メモ」は廃止している。
+macOSアプリ `StoryMapEditor.app` を利用対象とする。OSの「ファイル」「編集」「ウィンドウ」「表示」「ガイド」メニューを使う。ファイル操作・Undo／Redoは最上段のコマンドバーからも実行できる。ワールド・地域・間取りの共通アイコンにマウスを合わせると、無効な状態でも操作名と、割り当てがある場合はショートカットを表示する。アプリ内に「表示」メニューは置かない。「表示」には「隣接階層の壁を透過表示」、光源の表示切り替え、「建物名を表示」がある。建物名の項目は間取りで使え、チェックは[建物選択ツール](../L5/editor.structure-selection.md#建物名の表示)に連動する。オフにすると通常の選択に戻る。「設定…」の「光源を常に表示」は初期値オフで、MCP設定と同じ `~/.storymap/settings.json` に保存する。通常時は「光源を表示」、常時表示がオンなら「光源を非表示」でウィンドウごとに一時切り替えできる。操作中の[光源の表示条件](ui.drawing-area.md#画面上の補助表示)は描画域仕様を参照する。開発者ツールのメニュー項目は設けず、全画面表示は無効にする。右下の常設「操作メモ」は廃止している。
 
 ネイティブメニューの固定項目は日本語で表示する。OS標準の項目も「StoryMapEditorについて」「StoryMapEditorを終了」「カット」「最小化」「すべてを手前に移動」と明示する。Command+Wは作品を開いている場合「作品を閉じる」、未読込時は「ウィンドウを閉じる」として扱う。アプリ名やPNGなどの表記はそのままとする。
 
@@ -122,7 +122,7 @@ macOSパッケージに含めるElectronの言語データは日本語と英語�
 | 実装 | `ExtensionPanels` | 拡張パネルの開閉・切り替えと未確定編集の確認を管理する | [extension-panels.ts](../../../src/app/extension-panels.ts) |
 | 実装 | `mountEditorShell` | 編集画面のヘッダー、ツール、キャンバスとダイアログを組み立てる | [editor-shell.ts](../../../src/app/editor-shell.ts) |
 | 実装 | `installMenu` | 「ガイド」に操作ガイド・ライセンスを配置する | [main.ts](../../../src/desktop/main.ts) |
-| 実装 | `closeSelectedMenu` | 子項目を選択した後に目次を閉じる | [navigation.js](../../../src/assets/help/navigation.js) |
+| 実装 | `showPage` | 操作ガイドの目次と章の表示を切り替え、リンク先の見出しにフォーカスを移す | [navigation.js](../../../src/assets/help/navigation.js) |
 | 実装 | `buildHelp` | 同梱ページ、画面例、採用版の通知をビルド先に配置する | [build-help.mjs](../../../scripts/build-help.mjs) |
 | 実装 | `readRuntimeNotices / includeRuntimeNotices` | Electron配布物から通知を取り込み、アプリに同梱する | [package.mjs](../../../scripts/package.mjs) |
 | テスト | StoryMapEditor.appの起動とネイティブ保存 | 起動時のメニュー順とネイティブ保存を確認する | [editor.region-document.e2e.ts](../../../tests/ST/L5/desktop/editor.region-document.e2e.ts) |

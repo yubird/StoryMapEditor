@@ -277,8 +277,11 @@ test('地域の検証失敗を表示しパレット削除を拒否する', /** �
   const colors = JSON.parse(decoder.decode(files.get('palettes.json'))); colors.world.push({ id: 'extra', name: '追加色', color: '#123456' }); files.set('palettes.json', encoder.encode(JSON.stringify(colors)));
   await page.goto('/'); const chooser = page.waitForEvent('filechooser'); await page.locator('#empty-map').getByRole('button', { name: '作品を開く', exact: true }).click();
   await (await chooser).setFiles({ name: 'broken-region.smepkg', mimeType: 'application/x-smepkg', buffer: Buffer.from(await (await createPackageZip(files)).arrayBuffer()) });
-  await expect(page.locator('.world-name')).toHaveText('形式参照用の作品'); await clickWorld(page, 8, 12); await expect(page.locator('.world-info [data-selection-details]')).toContainText('検証失敗');
+  await expect(page.locator('.world-name')).toHaveText('形式参照用の作品');
+  // 地域の選択で通知が消えるため、Workerからの失敗通知を先に確認する。
   await expect(page.locator('.world-status')).toContainText('地域の検証に失敗しました。形式参照用の地域');
+  await clickWorld(page, 8, 12);
+  await expect(page.locator('.world-info [data-selection-details]')).toContainText('検証失敗');
   await expect(page.locator(`.world-region-validation[data-region-id="${region}"]`)).toHaveAttribute('data-state', 'error');
   await expect(page.locator(`.world-region-validation[data-region-id="${region}"]`)).toHaveText('⚠️');
   await checkMarkerClipping(page, region);
