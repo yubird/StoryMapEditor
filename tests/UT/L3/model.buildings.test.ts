@@ -318,3 +318,19 @@ test('自動範囲の候補だけで実寸窓が超過すると、参照用の�
     assert.equal(next.buildings![0].needsReview,true);
     assert.ok(!next.buildings![0].selection.levels[1].walls.includes(wall.id));
   });
+
+test('建具だけを追加・編集・削除しても所属を再探索せず、親壁の変更は検出する',
+  /** 配置寸法と構造変更を区別する。@param なし @returns なし */
+  () => {
+    const before = structureDocument(), root = before.facilities[0].floorplan!;
+    register(root).ceilingHeightCm = 250;
+    const after = structuredClone(before), plan = after.facilities[0].floorplan!;
+    plan.fixtures.push(makeFixture(plan.walls[0],4,'door',8,3));
+    assert.equal(reviewEditedBuildings(before,after),false);
+    plan.fixtures[0].configuration = {treatment:'opening',fitToCeiling:false,sillHeightCm:100,openingHeightCm:140};
+    assert.equal(reviewEditedBuildings(before,after),false);
+    plan.fixtures.length = 0;
+    assert.equal(reviewEditedBuildings(before,after),false);
+    plan.walls.shift();
+    assert.equal(reviewEditedBuildings(before,after),true);
+  });

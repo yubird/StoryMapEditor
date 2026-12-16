@@ -1,3 +1,4 @@
+import { selectStructure } from '../../../../src/features/floorplan/structure-selection.ts';
 import { enclosure, structureDocument } from '../../../helpers/structure.ts';
 import { deleteUpperFloor } from '../../../../src/features/floorplan/levels.ts';
 import { standard } from '../../../../src/features/lights/model.ts';
@@ -357,3 +358,44 @@ for (const mode of ['region', 'floorplan'] as const) {
     await checkSaved(32, 24);
   });
 }
+
+test('増築直後の天井灯は設置・移動・貼付・編集で更新後の天井高を使う',
+  /** 保存を挟まずに増築を重ね、表示と確定済みの高さを確認する。@param context 画面 @returns 完了 */
+  async ({page}) => {
+    const doc = structureDocument(), root = doc.facilities[0].floorplan!, anchor = {x:10,y:10};
+    root.buildings = [{id:'main',name:'本館',subtitle:'',anchor,label:{x:20,y:20},fontSize:16,
+      ceilingHeightCm:250, selection:selectStructure(root,1,anchor)!,needsReview:false}];
+    await load(page,doc);
+    await selectFacility(page,doc.facilities[0]);
+    await enterFloorplan(page);
+    await addPresets(page,'天井');
+    const tools = page.locator('#plan-tools'), details = page.locator('#selection-details');
+    /** 右へ一列増築して光源ツールに戻す。@param x 追加床の列 @returns 完了 */
+    async function extend(x:number): Promise<void> {
+      await tools.getByRole('button',{name:'板張り',exact:true}).click();
+      await planClick(page,x+.5,10.5);
+      await tools.getByRole('button',{name:'光源',exact:true}).click();
+    }
+    await extend(32);
+    await planClick(page,33.5,10.5);
+    await expect(page.getByRole('dialog',{name:'光源を設置'})).toContainText('天井 · 250 cm');
+    await pick(page,'天井灯');
+    await expect(details).toContainText('250 cm');
+    await extend(36);
+    await drag(page,[33.5,10.5],[37.5,10.5]);
+    await expect(details).toContainText('250 cm');
+    await page.keyboard.press('Control+c');
+    await extend(40);
+    await page.keyboard.press('Control+v');
+    await planClick(page,41.5,10.5);
+    await expect(details).toContainText('250 cm');
+    await extend(44);
+    await planClick(page,41.5,10.5);
+    await page.getByRole('button',{name:'光源を編集'}).click();
+    const dialog = page.getByRole('dialog',{name:'光源を編集'});
+    await expect(dialog).toContainText('天井 · 250 cm');
+    await dialog.getByRole('button',{name:'天井灯',exact:true}).click();
+    const result = (await saved(page)).facilities[0].floorplan!;
+    expect(result.lights).toMatchObject([{cell:{x:37,y:10},height:250},{cell:{x:41,y:10},height:250}]);
+    expect(result.buildings![0].selection.levels[1].floors).toContain('44,10');
+  });

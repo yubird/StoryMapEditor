@@ -13,6 +13,8 @@ export interface RangeHistory {
 interface Pending {
   id: string;
   origins: Map<string, StructureInventory>;
+  /** 建具の修正待ちを残したまま、配置に使える範囲だけ反映したか。 */
+  placementReady?: boolean;
 }
 
 interface Transition { before?: Pending; after?: Pending }
@@ -45,7 +47,9 @@ export class BuildingUpdates {
       // 同伴する天井灯の高さや、配列の添字を使う差分も編集時点に固定する。
       let touched = root.cols !== old.cols || root.rows !== old.rows || root.buildings.length !== old.buildings?.length;
       if (base && !touched) for (const floor of allFloors(root)) {
-        if (JSON.stringify(floor.lights) !== JSON.stringify(floorAt(old, floorNumber(floor))?.lights)) touched = true;
+        const previous = floorAt(old, floorNumber(floor));
+        if (JSON.stringify(floor.lights) !== JSON.stringify(previous?.lights) ||
+            JSON.stringify(floor.fixtures) !== JSON.stringify(previous?.fixtures)) touched = true;
       }
       for (const building of root.buildings) {
         if (!building.needsReview) continue;
@@ -56,7 +60,8 @@ export class BuildingUpdates {
         } else if (original) origins.set(building.id, original);
       }
       if (!origins.size) continue;
-      return { before: prior, after: !touched && base?.origins.size === origins.size ? base : { id: root.id, origins } };
+      if (!touched && base?.origins.size === origins.size) return { before:prior, after:base };
+      return { before:prior, after:{ id:root.id, origins, placementReady:base?.placementReady && !affected.size } };
     }
     return { before: prior };
   }
@@ -146,8 +151,10 @@ export class BuildingUpdates {
         history.amend(doc, document);
         facility.floorplan = next;
       }
-      if (previous) this.transitions.set(previous, {before:this.transitions.get(previous)?.before});
-      if (following) this.transitions.set(following, {after:this.transitions.get(following)?.after});
+      // 設置時は安全な差分だけを反映する。修正待ちの棟は建物選択・保存時の確認対象に残す。
+      const remaining = repair ? { ...pending, placementReady: true } : undefined;
+      if (previous) this.transitions.set(previous, {before:this.transitions.get(previous)?.before, after:remaining});
+      if (following) this.transitions.set(following, {before:remaining, after:this.transitions.get(following)?.after});
     };
     return { document, apply, draft };
   }

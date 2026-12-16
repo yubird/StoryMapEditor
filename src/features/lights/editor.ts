@@ -47,8 +47,9 @@ export class LightEditor {
   private work='';
   private diagram='';
 
-  /** 編集施設の各階を参照する。@param root 編集施設の1階 @param view 現在の図面 @param beginEdit 履歴を確定する処理を準備する @returns 光源エディタ */
-  constructor(private readonly root: () => Floorplan | undefined, private readonly view: () => View, private readonly beginEdit: () => () => void) {}
+  /** 編集施設の各階を参照する。@param root 編集施設の1階 @param view 現在の図面 @param beginEdit 履歴を確定する処理を準備する @param preparePlacement 設置先の天井高を更新する処理 @returns 光源エディタ */
+  constructor(private readonly root: () => Floorplan | undefined, private readonly view: () => View, private readonly beginEdit: () => () => void,
+    private readonly preparePlacement: () => Promise<boolean> | undefined) {}
 
   /** 予告と確定に共通する設置候補を作る。@param view 図面 @param at 分割座標 @returns 設置候補 */
   candidate(view: View, at: Cell): Candidate {
@@ -111,8 +112,8 @@ export class LightEditor {
     this.preview=undefined;
     commit();
   }
-  /** 位置を押して選択・配置・消去する。@param view 図面 @param at ポインタ @param selecting 選択ツール @param erasing 消しゴム @param readonly 閲覧専用か @param notify エラー通知 @param refresh 選択確定後の再描画 @returns 操作したか */
-  down(view:View,at:Cell,selecting:boolean,erasing:boolean,readonly:boolean,notify:(text:string,error:boolean)=>void,refresh:()=>void):boolean {
+  /** 位置を押して選択・配置・消去する。@param view 図面 @param at ポインタ @param selecting 選択ツール @param erasing 消しゴム @param readonly 閲覧専用か @param notify エラー通知 @param refresh 選択確定後の再描画 @returns 操作したか、貼付の確定を待つ場合は完了通知 */
+  down(view:View,at:Cell,selecting:boolean,erasing:boolean,readonly:boolean,notify:(text:string,error:boolean)=>void,refresh:()=>void):boolean | Promise<void> {
     if (erasing || !(this.active || this.pasting || selecting && this.shown)) {this.selected=undefined;return false;}
     const target=this.candidate(view,at);
     const found=this.list().find(/** セル内の光源を選ぶ。@param item 光源 @returns 一致するか */ item=>item.cell.x===target.cell.x && item.cell.y===target.cell.y);
@@ -120,19 +121,48 @@ export class LightEditor {
     this.selected=undefined;
     if (readonly || !(this.active || this.pasting)) return false;
     const copied = this.pasting ? this.copied : undefined;
+    const ready = this.prepareCeiling(view, copied);
+    if (ready) {
+      const placement = ready.then(/** 更新後の候補で配置する。@param ok 判定成功 @returns なし */ ok => {
+        if (ok) this.offer(this.candidate(this.view(),at),copied,notify,refresh);
+      });
+      if (copied) return placement;
+    } else this.offer(target,copied,notify,refresh);
+    return true;
+  }
+
+  /** 天井の設置面を使う可能性がある操作だけに限定する。
+   * @param view 対象図面 @param fixed 移動・貼付時の固定設定 @returns 所属判定が必要なときだけ完了待ち */
+  private prepareCeiling(view: View, fixed?: Setting): Promise<boolean> | undefined {
+    if (!('walls' in view)) return;
+    const ceiling = fixed ? fixed.surface === '天井' : this.presets.some(
+      /** 天井設置を選べるか調べる。@param preset 候補 @returns 天井灯か */ preset => preset.surface === '天井');
+    if (ceiling) return this.preparePlacement();
+  }
+
+  /** 設置先の判定結果でコピーを配置するか、プリセットを選ぶ。
+   * @param target 設置先 @param copied コピー設定 @param notify エラー通知 @param refresh 描画更新 @returns なし */
+  private offer(target: Candidate, copied: Setting | undefined, notify: (text:string,error:boolean)=>void, refresh:()=>void): void {
     const issue = copied ? placementIssue(copied,target) : target.issue;
-    if (issue) {notify(issue,true);return true;}
+    if (issue) {notify(issue,true);return;}
     if (copied) this.place(copied,target);
     else pickLightPreset('光源を設置',this.presets,target, /** 選んだ設定で配置する。@param preset 選択値 @returns なし */ preset => {
       this.place(preset,target);
       refresh();
     });
-    return true;
   }
-  /** ドラッグ先に移動する。@param view 図面 @param at ポインタ @param notify エラー通知 @returns なし */
-  drop(view:View,at:Cell,notify:(text:string,error:boolean)=>void):void {
-    const light=this.selected;
-    if (light && this.preview) {
+  /** ドラッグ先に移動する。@param view 図面 @param at ポインタ @param notify エラー通知 @returns 設置先の判定と移動の完了 */
+  async drop(view:View,at:Cell,notify:(text:string,error:boolean)=>void):Promise<void> {
+    let light = this.selected;
+    const moving = this.preview;
+    this.dragging=false;this.preview=undefined;
+    if (light && moving) {
+      const ready = this.prepareCeiling(view,light);
+      if (ready) {
+        if (!await ready || this.selected?.id !== light.id) return;
+        light = this.selected;
+        view = this.view();
+      }
       const target=this.candidate(view,at), issue=placementIssue(light,target);
       if (issue) notify(issue,true);
       else {
@@ -142,7 +172,6 @@ export class LightEditor {
         commit();
       }
     }
-    this.dragging=false;this.preview=undefined;
   }
   /** 選択中の光源を消す。@param なし @returns なし */
   remove():void {
@@ -167,8 +196,14 @@ export class LightEditor {
     if (readonly) return;
     actions.append(themedButton('光源を編集',this.edit.bind(this,view,light,refresh)),themedButton('光源を削除',/** 選択した光源を削除する。@param なし @returns なし */ ()=>{this.remove();refresh();}));
   }
-  /** 一覧から適合する設定を選び適用する。@param view 図面 @param light 対象 @param refresh 再描画 @returns なし */
-  private edit(view:View,light:Light,refresh:()=>void):void {
+  /** 一覧から適合する設定を選び適用する。@param view 図面 @param light 対象 @param refresh 再描画 @returns 一覧表示の準備完了 */
+  private async edit(view:View,light:Light,refresh:()=>void):Promise<void> {
+    const ready = this.prepareCeiling(view);
+    if (ready) {
+      if (!await ready || this.selected?.id !== light.id) return;
+      light = this.selected;
+      view = this.view();
+    }
     const target=this.candidate(view,lightPointer(light));
     pickLightPreset('光源を編集',this.presets,target, /** 設定だけを上書きする。@param p 選んだプリセット @returns なし */ p => {
       const commit=this.beginEdit();

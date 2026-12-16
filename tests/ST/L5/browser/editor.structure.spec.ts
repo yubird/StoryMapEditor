@@ -10,8 +10,16 @@ import {fixtureReviewDocument,structureDocument} from '../../../helpers/structur
 import { switchFloor, canvasPoint,selectFacility,enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import type {MapDocument} from '../../../../src/models/map.ts';
 import { WorkPackage } from '../../../../src/features/persistence/work-package.ts';
-/** 検証用文書を読み込む。@param page 画面 @param doc 文書 @returns 完了 */
-async function open(page:Page,doc:MapDocument):Promise<void>{await page.goto('/');await page.locator('#file').setInputFiles({name:'structure.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(doc))});await enterRegionFromWorld(page);await selectFacility(page,doc.facilities[0],doc.division);await enterFloorplan(page);}
+/** 検証用文書を読み込む。@param page 画面 @param doc 文書 @param highWindow 上端240cmの実寸窓を追加するか @returns 完了 */
+async function open(page:Page,doc:MapDocument,highWindow=false):Promise<void>{
+  let buffer = await encodeFixture(JSON.stringify(doc));
+  if (highWindow) {
+    const work = await WorkPackage.open(new Blob([buffer]));
+    const presets = work.fixturePresets;
+    presets.windows.push({id:crypto.randomUUID(),name:'高窓',configuration:{fitToCeiling:false,treatment:'opening',sillHeightCm:100,openingHeightCm:140}});
+    buffer = Buffer.from(await (await work.replaceFixturePresets(presets)).arrayBuffer());
+  }
+  await page.goto('/');await page.locator('#file').setInputFiles({name:'structure.smepkg',mimeType:'application/x-smepkg',buffer});await enterRegionFromWorld(page);await selectFacility(page,doc.facilities[0],doc.division);await enterFloorplan(page);}
 /** 選択ツールを長押しして構造モードを選ぶ。@param page 画面 @returns 完了 */
 async function mode(page:Page):Promise<void>{await openModes(page);await page.getByRole('menuitem',{name:'建物を選択',exact:true}).click();}
 /** 選択モードのメニューを長押しで開く。@param page 画面 @returns 完了 */
@@ -386,18 +394,7 @@ test('建物選択時の遅い判定を中断でき、再選択で一度だけ�
   async ({ page }) => {
     await open(page, structureDocument());
     await registerBuilding(page);
-    await page.evaluate(/** 最初の判定だけ送信を保留する。@param なし @returns なし */ () => {
-      const original = Worker.prototype.postMessage;
-      Worker.prototype.postMessage = /** 判定要求を数える。@param value 要求 @param args 転送設定 @returns なし */
-        function(this: Worker, value: unknown, ...args: unknown[]) {
-          if (value && typeof value === 'object' && 'origins' in value) {
-            const data = document.body.dataset;
-            data.rangeChecks = String(Number(data.rangeChecks ?? 0) + 1);
-            if (data.rangeChecks === '1') return;
-          }
-          Reflect.apply(original, this, [value, ...args]);
-        };
-    });
+    await page.evaluate(countRangeChecks,true);
     await page.getByRole('button',{name:'板張り',exact:true}).click();
     await click(page, 32.5, 10.5);
     await expect(page.locator('body')).not.toHaveAttribute('data-range-checks');
@@ -620,4 +617,116 @@ test('建具確認中は建具設定だけを開いて窓を追加し、下書�
     const result = await loadPackageFloorplan(document,document.facilities[0],store);
     expect(result.fixtures.at(-1)!.configuration).toMatchObject({treatment:'opening',sillHeightCm:80,openingHeightCm:60});
     expect(downloads).toHaveLength(1);
+  });
+
+
+/** 範囲探索だけを数え、最初の応答の取消も再現する。@param stall 最初の送信を止めるか @returns なし */
+function countRangeChecks(stall: boolean): void {
+  const original = Worker.prototype.postMessage;
+  Worker.prototype.postMessage = /** Workerへの範囲判定要求を数える。@param value 要求 @param args 転送指定 @returns なし */
+    function(this: Worker, value: unknown, ...args: unknown[]) {
+      if (value && typeof value === 'object' && 'origins' in value) {
+        const data = document.body.dataset;
+        data.rangeChecks = String(Number(data.rangeChecks ?? 0) + 1);
+        if (stall && data.rangeChecks === '1') return;
+      }
+      Reflect.apply(original,this,[value,...args]);
+    };
+}
+
+/** 本館から右に床と壁を延ばす。@param page 画面 @param y 壁の行 @returns 完了 */
+async function extendForFixtures(page: Page, y: number): Promise<void> {
+  await page.getByRole('button',{name:'板張り',exact:true}).click();
+  await drag(page,[32.5,y+.5],[51.5,y+.5]);
+  await page.getByRole('button',{name:'壁を描く',exact:true}).click();
+  await drag(page,[32,y],[52,y]);
+}
+
+test('増築直後の窓と戸は一度の探索で250cmに追従し、実寸窓の適用と別の増築先への貼付にも使える',
+  /** 保存時の補正より前に高さと探索回数を検証する。@param context 画面 @returns 完了 */
+  async ({page}) => {
+    await open(page,structureDocument(),true);
+    await registerBuilding(page,10,10,'本館',250);
+    await page.evaluate(countRangeChecks,false);
+    await extendForFixtures(page,12);
+    const body = page.locator('body');
+    const select = page.locator('#plan-tools [data-plan-tool=select]');
+    await page.getByRole('button',{name:'窓を置く',exact:true}).click();
+    await expect(body).not.toHaveAttribute('data-range-checks');
+    await drag(page,[34,12],[38,12]);
+    await expect(body).toHaveAttribute('data-range-checks','1');
+    await expect(page.locator('#selection-info')).toContainText('窓');
+    await drag(page,[40,12],[44,12]);
+    await page.getByRole('button',{name:'戸を置く',exact:true}).click();
+    await drag(page,[46,12],[50,12]);
+    await select.click();
+    await click(page,36,12);
+    await page.getByRole('button',{name:'建具を設定'}).click();
+    const dialog = page.getByRole('dialog',{name:'建具を設定'});
+    await expect(dialog).toContainText('開口下端 90cm・高さ 70cm');
+    await dialog.getByRole('button',{name:'高窓',exact:true}).click();
+    await dialog.getByRole('button',{name:'プリセットを適用'}).click();
+    await dialog.getByRole('button',{name:'確定',exact:true}).click();
+    await expect(body).toHaveAttribute('data-range-checks','1');
+    await page.keyboard.press('Control+c');
+    await extendForFixtures(page,20);
+    await select.click();
+    await page.keyboard.press('Control+v');
+    await click(page,36,20);
+    await expect(page.locator('#status')).toContainText('複製しました');
+    await expect(body).toHaveAttribute('data-range-checks','2');
+    const root = (await saved(page)).facilities[0].floorplan!;
+    expect(root.fixtures).toHaveLength(5);
+    expect(root.fixtures.at(-1)?.configuration).toMatchObject({sillHeightCm:100,openingHeightCm:140});
+    expect(root.fixtures[3].configuration?.openingHeightCm).toBe(200);
+    await page.locator('#undo').click();
+    const undone = (await saved(page)).facilities[0].floorplan!;
+    expect(undone.fixtures).toHaveLength(4);
+    expect(undone.buildings).toEqual(root.buildings);
+    await page.locator('#redo').click();
+    expect((await saved(page)).facilities[0].floorplan).toEqual(root);
+    await expect(body).toHaveAttribute('data-range-checks','2');
+  });
+
+test('増築後の建具設定は判定待ちをEscapeで取り消し、再試行で実寸窓を選べる',
+  /** 判定待ちに古い高さで設定画面を開かない。@param context 画面 @returns 完了 */
+  async ({page}) => {
+    await open(page,structureDocument(),true);
+    await registerBuilding(page,10,10,'本館',250);
+    await page.evaluate(countRangeChecks,true);
+    await extendForFixtures(page,12);
+    await page.locator('#plan-tools [data-plan-tool=select]').click();
+    await click(page,12,8);
+    const edit = page.getByRole('button',{name:'建具を設定'}), dialog = page.getByRole('dialog');
+    await edit.click();
+    await expect(page.locator('#status')).toContainText('構造を確認中です…');
+    await expect(dialog).toBeHidden();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#status')).not.toContainText('構造を確認中です…');
+    await edit.click();
+    await dialog.getByRole('button',{name:'高窓',exact:true}).click();
+    await expect(dialog.getByRole('button',{name:'プリセットを適用'})).toBeEnabled();
+    await expect(page.locator('body')).toHaveAttribute('data-range-checks','2');
+  });
+
+test('増築で二棟がつながったまま建具を設置しても旧所属を保ち、確認モードを開かない',
+  /** 本館250cm・離れ200cm・未確定部分220cmの戸を比べる。@param context 画面 @returns 完了 */
+  async ({page}) => {
+    await open(page,structureDocument());
+    await registerBuilding(page,10,10,'本館',250);
+    await registerBuilding(page,62,10,'離れ',200);
+    await page.evaluate(countRangeChecks,false);
+    await extendForFixtures(page,12);
+    await page.getByRole('button',{name:'板張り',exact:true}).click();
+    await drag(page,[52,12],[60,12]);
+    await page.getByRole('button',{name:'戸を置く',exact:true}).click();
+    for (const [x,y] of [[20,8],[62,8],[40,12]]) {
+      await drag(page,[x,y],[x+4,y]);
+      await expect(page.getByRole('dialog')).toBeHidden();
+      await expect(page.locator('#selection-info')).toContainText('戸');
+    }
+    const root = (await saved(page)).facilities[0].floorplan!;
+    expect(root.buildings).toMatchObject([{name:'本館',needsReview:true},{name:'離れ',needsReview:true}]);
+    expect(root.fixtures.slice(1).map(/** 戸の高さを得る。@param item 建具 @returns 高さ */ item => item.configuration?.openingHeightCm)).toEqual([200,160,180]);
+    await expect(page.locator('body')).toHaveAttribute('data-range-checks','1');
   });

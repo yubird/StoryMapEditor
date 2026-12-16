@@ -104,7 +104,8 @@ export class Editor {
   private created = false;
   private lights: LightEditor = new LightEditor(/** 編集中の施設の間取りを返す。@param なし @returns 施設の1階 */ () => this.floorplan.facility()?.floorplan,
     /** 編集中の図面を返す。@param なし @returns 現在図面 */ () => this.floorplan.plan() ?? this.doc,
-    /** 編集前の図面を履歴用に保持する。@param なし @returns 編集確定処理 */ () => this.commit.bind(this,editSnapshot(this.doc,this.floorplan.activeId ?? undefined)));
+    /** 編集前の図面を履歴用に保持する。@param なし @returns 編集確定処理 */ () => this.commit.bind(this,editSnapshot(this.doc,this.floorplan.activeId ?? undefined)),
+    this.preparePlacement.bind(this));
   private panels = new ExtensionPanels(this.togglePanel.bind(this));
   private commentList = new CommentList(this.commentListState.bind(this), this.commentListAction.bind(this));
   private commentTool = false;
@@ -127,8 +128,11 @@ export class Editor {
   private fixturePresetEditor = new FixturePresetEditor();
   private history = new History();
   private readonly buildingUpdates = new BuildingUpdates();
+  private placementCheck?: AbortController;
+  private placementWrite?: Promise<void>;
   private rangeCheck?: { root: Floorplan; abort: AbortController; timer: ReturnType<typeof setTimeout> };
   private floorplan: FloorplanEditor = new FloorplanEditor({
+    preparePlacement: this.preparePlacement.bind(this),
     openFixturePresets: this.openReviewPresets.bind(this),
     presetBusy: this.panels.busy.bind(this.panels),
     allowReviewFinish: this.allowReviewFinish.bind(this),
@@ -692,6 +696,8 @@ export class Editor {
   }
   /** ファイル・編集の操作を一箇所で実行する。@param action 操作名 @returns 完了 */
   private async runCommand(action: EditorCommand): Promise<void> {
+    if (this.placementWrite) await this.placementWrite;
+    this.placementCheck?.abort();
     if(this.session.readOnly && !['new','open','open-readonly','close-work','reload','adjacent-walls','show-lights','building-names','palette'].includes(action))return;
     if(this.session.standaloneViewer && ['new','open-readonly'].includes(action))return;
     if(this.floorplan.buildingReview){this.syncCommandState();return;}
@@ -722,7 +728,7 @@ export class Editor {
     if (action==='copy' && this.lights.selected) {this.lights.copied=structuredClone(this.lights.selected);this.syncCommandState();return;}
     if (action==='paste' && this.lights.copied) {this.lights.pasting=true;this.canvas.focus();this.update();return;}
     if (action === 'copy') { this.lights.copied=undefined; await this.clipboard.copyPlaced(); return; }
-    if (action === 'paste') { if (!this.clipboard.canPaste()) return; this.measuring = false; this.measurement = null; this.cancelGesture(); this.clipboard.pastePending = true; this.canvas.focus(); this.message('貼り付け先を選択中'); this.syncCommandState();this.requestRender(); return; }
+    if (action === 'paste') { if (!this.clipboard.canPaste()) return; this.measuring = false; this.measurement = null; this.cancelGesture(); this.clipboard.beginPaste(); this.canvas.focus(); this.message('貼り付け先を選択中'); this.syncCommandState();this.requestRender(); return; }
     if (action === 'select-all') {
       this.cancelGesture(); window.getSelection()?.removeAllRanges(); this.canvas.focus(); this.nameCells.clear(); this.selection = null;
       if (this.floorplan.plan()) { this.floorplan.nameCells.clear(); this.floorplan.tool = 'select'; this.floorplan.selection = { kind: 'all' }; }
@@ -779,6 +785,7 @@ export class Editor {
   private createClipboard(): PlacementClipboard {
     const editor = this;
     return new PlacementClipboard({
+      preparePlacement: this.preparePlacement.bind(this),
       floorplan: this.floorplan, feedback: this.feedback, canvas: this.canvas, stage: this.stage,
       /** 現在の地域文書を取得する。@param なし @returns 地域文書 */
       get doc() { return editor.doc; },
@@ -1030,6 +1037,65 @@ export class Editor {
     return this.buildingUpdates.preview(this.rangeHistory(), root, signal);
   }
 
+  /** ポインタを離した後の配置確定がコピーや保存に追い越されないようにする。
+   * @param task 配置操作 @returns なし */
+  private finishPlacement(task: Promise<void>): void {
+    const write = task.catch(this.saveError.bind(this));
+    if (!this.placementCheck) return;
+    this.placementWrite = write;
+    void write.finally(/** 終了した配置だけ待機を解除する。@param なし @returns なし */ () => {
+      if (this.placementWrite === write) this.placementWrite = undefined;
+    });
+  }
+
+  /** 配置前に未算出の所属を解決する。既に判定済みなら同期操作のまま進める。
+   * @param なし @returns 待機が必要な場合のみ、操作を続けられるかの判定 */
+  private preparePlacement(): Promise<boolean> | undefined {
+    const plan = this.floorplan.plan(), root = this.floorplan.facility()?.floorplan;
+    if (!plan || !root || this.session.readOnly || this.floorplan.buildingReview) return;
+    const history = this.rangeHistory(), pending = this.buildingUpdates.pending(history);
+    if (!pending || pending.id !== root.id || pending.placementReady) return;
+    this.placementCheck?.abort();
+    const abort = this.placementCheck = new AbortController();
+    return this.resolvePlacement(history, plan, abort);
+  }
+
+  /** 遅い建物判定だけを表示する。@param signal 操作の寿命 @returns 表示用タイマー */
+  private rangeTimer(signal: AbortSignal): ReturnType<typeof setTimeout> {
+    return setTimeout(/** 操作が継続中か確認する。@param なし @returns なし */ () => {
+      if (!signal.aborted) element('#status').textContent = '構造を確認中です…';
+    }, 150);
+  }
+
+  /** 操作が続いている場合だけ範囲を反映し、再生成された光源を選び直す。
+   * @param history 図面の履歴 @param plan 操作開始時の階 @param abort 待機の取消 @returns 操作を続けてよいか */
+  private async resolvePlacement(history: RangeHistory, plan: Floorplan, abort: AbortController): Promise<boolean> {
+    const timer = this.rangeTimer(abort.signal);
+    try {
+      const result = await this.buildingUpdates.prepare(history, this.doc, abort.signal);
+      if (abort.signal.aborted || this.floorplan.plan() !== plan || this.switchingMode ||
+          this.feedback.saving || this.feedback.loading || this.floorplan.buildingReview) return false;
+      result.apply?.();
+      if (this.floorplan.plan() !== plan) {
+        const id = this.lights.selected?.id;
+        if (id) this.lights.selected = this.floorplan.plan()?.lights?.find(
+          /** 選択中の光源を照合する。@param item 更新後の光源 @returns 同じ光源か */ item => item.id === id);
+        invalidateFloorplanRendering();
+        this.update();
+      }
+      return true;
+    } catch (error) {
+      if (!abort.signal.aborted) this.message((error as Error).message, true);
+      return false;
+    } finally {
+      clearTimeout(timer);
+      if (this.placementCheck === abort) {
+        this.placementCheck = undefined;
+        if (element('#status').textContent === '構造を確認中です…') element('#status').textContent = '';
+      }
+    }
+  }
+
   /** 図面変更・別ツールへの切替時に待機表示と選択要求を破棄する。@param なし @returns なし */
   private stopRangeCheck(): void {
     if (!this.rangeCheck) return;
@@ -1051,9 +1117,7 @@ export class Editor {
     if (root === this.rangeCheck?.root) return;
     this.stopRangeCheck();
     const abort = new AbortController();
-    const timer = setTimeout(/** 遅い判定だけ表示する。@param なし @returns なし */ () => {
-      if (!abort.signal.aborted) element('#status').textContent = '構造を確認中です…';
-    }, 150);
+    const timer = this.rangeTimer(abort.signal);
     this.rangeCheck = { root, abort, timer };
     this.floorplan.checkingBuildings = true;
     this.floorplan.selection = null;
@@ -1794,6 +1858,10 @@ export class Editor {
   private async click(event: MouseEvent): Promise<void> {
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button, wa-button'); element('#context').hidden = true; if (!button || button.disabled || button.closest('.extension-panel, .extension-panel-rail')) return;
     const palette = button.closest<HTMLElement>('#map-tools, #plan-tools');
+    if (palette || button.dataset.action?.startsWith('plan-') || button.dataset.action === 'map-back') {
+      if (this.placementWrite) await this.placementWrite;
+      this.placementCheck?.abort();
+    }
     if (palette && (this.session.worldActive || !canUsePaletteTool(palette, button, this.toolPaletteContext()))) return;
     try {
       if (this.lineBrush.editingShape && (button.dataset.action === 'map-back' || button.dataset.action === 'world-back' || button.dataset.action?.startsWith('plan-level-'))) this.lineBrush.closeShape();
@@ -2007,6 +2075,15 @@ export class Editor {
   }
   /** 開いているメニューまたは図面の操作を一段階だけ取り消す。@param なし @returns なし */
   private cancelEditorStep(): void {
+    if (this.placementCheck) {
+      this.placementCheck.abort();
+      this.clipboard.cancelDrag();
+      this.clipboard.pastePending = false;
+      this.lights.cancelPlacement();
+      focusToolCanvas(this.canvas);
+      this.update();
+      return;
+    }
     const menu = element('#context');
     if (!menu.hidden) {
       menu.hidden = true;
@@ -2065,6 +2142,10 @@ export class Editor {
   /** ドラッグ操作を開始する。@param event 開始イベント @returns なし */
   private down(event: PointerEvent): void {
     if (!this.created) return;
+    if (event.button === 0 && !event.altKey) {
+      if (this.placementWrite) return;
+      if (!this.clipboard.pastePending) this.placementCheck?.abort();
+    }
     if (!event.altKey && event.button === 0 && !this.lineBrush.editingShape && !this.floorplan.buildingReview && !this.measuring) {
       const cursor = this.placementPoint(event);
       const lightTool = this.lights.active || this.lights.pasting;
@@ -2082,7 +2163,9 @@ export class Editor {
           this.lights.selected = undefined;
           if (this.commentDown(event, cursor)) return;
         }
-        if (!this.commentTool && this.lights.down(plan ?? this.doc, cursor, pick, this.erasingLights(), this.session.readOnly, this.message.bind(this), this.update.bind(this))) {
+        const light = !this.commentTool && this.lights.down(plan ?? this.doc, cursor, pick, this.erasingLights(), this.session.readOnly, this.message.bind(this), this.update.bind(this));
+        if (light) {
+          if (light instanceof Promise) this.finishPlacement(light);
           this.floorplan.selection = null; this.selection = null; this.selectedComment = null; this.canvas.focus();
           if (this.lights.dragging) this.canvas.setPointerCapture(event.pointerId);
           this.update(); return;
@@ -2091,7 +2174,7 @@ export class Editor {
     }
     if (event.altKey && event.button === 0) { this.pan = { x: event.clientX, y: event.clientY, left: this.stage.scrollLeft, top: this.stage.scrollTop, moved: false }; this.canvas.setPointerCapture(event.pointerId); this.canvas.style.cursor = 'grabbing'; return; }
     if (this.measuring && event.button === 0) { const at = this.measurePoint(event); if (!at) return; this.measurement = { start: at, end: at, dragging: true, view: this.measureView() }; this.updateMeasurementDetails(); this.canvas.setPointerCapture(event.pointerId); this.requestRender(); return; }
-    if (this.clipboard.pastePending && event.button === 0) { this.clipboard.pastePlaced(event); return; }
+    if (this.clipboard.pastePending && event.button === 0) { this.finishPlacement(this.clipboard.pastePlaced(event)); return; }
     const plan = this.floorplan.plan();
     if (this.lineBrush.editingShape) return;
     if (!plan && this.placingNew() && event.button === 0) {
@@ -2164,7 +2247,7 @@ export class Editor {
   private up(event: PointerEvent): void {
     if(this.lights.dragging) {
       const cursor = this.placementPoint(event);
-      if (cursor) this.lights.drop(this.floorplan.plan() ?? this.doc, cursor, this.message.bind(this));
+      if (cursor) this.finishPlacement(this.lights.drop(this.floorplan.plan() ?? this.doc, cursor, this.message.bind(this)));
       else this.lights.cancelPlacement();
       if(this.canvas.hasPointerCapture(event.pointerId))this.canvas.releasePointerCapture(event.pointerId);
       this.update();return;
@@ -2183,7 +2266,7 @@ export class Editor {
       comment.position = point(target.x, target.y, division);
       this.commit(before); return;
     }
-    if (this.clipboard.dragging()) { this.clipboard.finishCopyDrag(event); return; }
+    if (this.clipboard.dragging()) { this.finishPlacement(this.clipboard.finishCopyDrag(event)); return; }
     if (this.measuring && this.measurement?.dragging) { const at = this.measurePoint(event, true); if (at) this.measurement.end = at; this.measurement.dragging = false; this.updateMeasurementDetails(); if (this.canvas.hasPointerCapture(event.pointerId)) this.canvas.releasePointerCapture(event.pointerId); this.requestRender(); return; }
     if (this.pan) { const moved = this.pan.moved; this.pan = null; this.canvas.style.cursor = ''; if (this.canvas.hasPointerCapture(event.pointerId)) this.canvas.releasePointerCapture(event.pointerId);
       if (!moved && !this.floorplan.plan() && (this.tool === 'name' || this.tool === 'name-brush')) { const p = this.at(event); if (this.inside(p)) updateNameRangeCells(this.nameCells, connectedPaint(this.doc, key(p.x, p.y)), false); this.update(); } return; }
@@ -2191,13 +2274,14 @@ export class Editor {
     if(this.lines.up(this.message.bind(this))){this.update();return;}
     if (this.rails.tunnelUp(event)) return;
     if (this.rails.trackUp(event)) return;
-    if (this.floorplan.plan()) { void this.floorplan.up(event).catch(this.saveError.bind(this)); return; }
+    if (this.floorplan.plan()) { this.finishPlacement(this.floorplan.up(event)); return; }
     this.regionPointer.up(event);
   }
   /** 中断された編集を元へ戻す。@param keepRouteDraft 保存時にルートの下書きを維持するか @returns なし */
-  private cancelGesture(keepRouteDraft = false): void { this.lines.cancel(keepRouteDraft); this.commentDrag = null; if (this.lights.dragging) this.lights.cancelPlacement(); this.rails.cancelGesture(); this.clipboard.cancelDrag(); if (this.measurement?.dragging) this.measurement = null; this.lineBrush.cancel(); this.clipboard.pastePending = false; this.pan = null; this.canvas.style.cursor = '';  this.floorplan.cancel(); this.regionPointer.cancel(); this.update(); }
+  private cancelGesture(keepRouteDraft = false): void { this.placementCheck?.abort(); this.lines.cancel(keepRouteDraft); this.commentDrag = null; if (this.lights.dragging) this.lights.cancelPlacement(); this.rails.cancelGesture(); this.clipboard.cancelDrag(); if (this.measurement?.dragging) this.measurement = null; this.lineBrush.cancel(); this.clipboard.pastePending = false; this.pan = null; this.canvas.style.cursor = '';  this.floorplan.cancel(); this.regionPointer.cancel(); this.update(); }
   /** 対象に合わせた右クリックメニューを開く。@param event 右クリック @returns なし */
   private contextMenu(event: MouseEvent): void {
+    this.placementCheck?.abort();
     delete element('#context').dataset.openedBy;
     if(this.session.readOnly){event.preventDefault();return;}
     this.selectedComment = null;

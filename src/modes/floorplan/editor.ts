@@ -69,6 +69,7 @@ import { addPlanEdge, createFloorplan, deletePlanLines, fixtureOffsets, makeFixt
 import { type FloorMaterial, type Floorplan, type PlanFixture, type PlanRoom, type PlanWall } from '../../features/floorplan/model.ts';
 
 interface Host {
+  preparePlacement(): Promise<boolean> | undefined;
   fixtureBlocked(fixture: PlanFixture, wall: PlanWall, division: number): boolean;
   terrainStairIssue(view: Floorplan, cells: CellKey[]): string;
   lightConnectionIssue(root: Floorplan, connection: LevelConnection): string;
@@ -614,6 +615,8 @@ export class FloorplanEditor {
   private fixtureCeiling(fixture: PlanFixture): number | null { return fixtureCeilingAt(this.facility()!.floorplan!, this.plan()!, fixture); }
   /** 選択中の同種建具を確認し、プリセットと雨戸の変更を履歴に記録する。@param なし @returns 完了 */
   private async confirmFixtures(): Promise<void> {
+    const ready = this.host.preparePlacement();
+    if (ready && !await ready) return;
     const fixtures = this.selectedFixtures(), collection = this.host.fixturePresets(); if (!fixtures.length) return;
     if (fixtures.length === 1 && (!collection || !fixtures[0].configuration)) { await this.editLegacyFixtureSettings(fixtures[0]); return; }
     if (!collection) return;
@@ -1131,7 +1134,7 @@ export class FloorplanEditor {
   /** 壁編集と建具の削除確認を確定する。@param event 終了 @returns 操作完了 */
   async up(event: PointerEvent): Promise<void> {
     if(this.buildingReview)return;
-    const pending = this.gesture, plan = this.plan(); if (!pending || !plan) return; const g = pending;
+    const pending = this.gesture; let plan = this.plan(); if (!pending || !plan) return; const g = pending;
     if(g.mode==='building-label'){this.move(event);this.gesture=null;const canvas=element<HTMLCanvasElement>('#map-canvas');if(canvas.hasPointerCapture(event.pointerId))canvas.releasePointerCapture(event.pointerId);this.host.commit(g.before);return;}
     if(g.mode==='structure-move') {
       this.move(event);this.gesture=null;const canvas=element<HTMLCanvasElement>('#map-canvas');if(canvas.hasPointerCapture(event.pointerId))canvas.releasePointerCapture(event.pointerId);this.structure.structurePreview=null;
@@ -1195,6 +1198,13 @@ export class FloorplanEditor {
       try { this.validateFixture(parent, range.start, range.end - range.start, g.fixture.id); }
       catch (error) { this.host.replace(g.before); this.host.refresh(); this.host.notify((error as Error).message, true); return; }
       if (g.mode === 'fixture') {
+        const ready = this.host.preparePlacement();
+        if (ready) {
+          if (!await ready) { this.host.refresh(); return; }
+          // 配置前の範囲更新は直前の編集に属する。今回のUndoでは建具だけを戻す。
+          plan = this.plan()!;
+          g.before = editSnapshot(this.host.document(), this.activeId!);
+        }
         const presets = this.host.fixturePresets();
         if (presets) {
           const list = g.fixture.kind === 'door' ? presets.doors : presets.windows;
