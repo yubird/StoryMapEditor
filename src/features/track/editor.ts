@@ -6,6 +6,8 @@ import { drawTrackLines } from './render.ts';
 
 /** 地域と間取りが共有する線路の操作状態。文書の変更確定はホストへ返す。 */
 export class TrackEditor {
+  /** フィルターの変更を止める未確定操作があるか調べる。@param なし @returns 作業中か */
+  get editing():boolean { return !!(this.start || this.resize); }
   selected: string | null = null;
   private start: { point: GridPoint; connection?: TrackConnection } | null = null;
   private preview: TrackSegment | null = null;

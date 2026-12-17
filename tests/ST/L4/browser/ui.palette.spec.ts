@@ -152,6 +152,9 @@ test('三つのモードで共通パレットを開き現在のタブだけ編�
   await expect(dialog).toBeVisible();
   await clickWorld(page, 8, 12); await expect(page.getByRole('button', { name: '地域を編集' })).toBeEnabled(); await page.getByRole('button', { name: '地域を編集' }).click();
   await expect(page.locator('#map-tools .section h3')).toHaveText(['操作','地形','通行','設置物']); await expect(page.locator('#map-tools [data-action=comment-tool]')).toHaveAttribute('data-icon','message-circle');
+  await expect(page.locator('#map-tools [data-icon=road] .road-badge')).toHaveText(['主','副']);
+  await expect(page.locator('#map-tools [data-icon=road] .swatch')).toHaveCount(2);
+  await expect(page.locator('#map-tools [data-tool=gravel] svg')).toHaveAttribute('stroke-width', '1');
   await expectNameTag(page, '#map-tools');
   await expectPanelIcons(page, '.workspace .extension-panel-rail');
   await expect(page.locator('.shell .toolbar')).toHaveCSS('background-color', 'rgb(40, 44, 50)');

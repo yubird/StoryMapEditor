@@ -1,3 +1,4 @@
+import { excluded } from '../../features/selection-filter/model.ts';
 import { refreshEntrances } from '../../features/placed-assets/entrances.ts';
 import { PlacementClipboard } from '../../app/placement-clipboard.ts';
 import { element } from '../../utils/element.ts';
@@ -75,7 +76,7 @@ export class RegionPointerEditing {
   /** 行き先名と警告理由をテキストとして表示する。@param event ポインタ @returns なし */
   private showDirectionTooltip(event: PointerEvent): void {
     const rect = this.host.canvas.getBoundingClientRect(), tooltip = element('#direction-tooltip');
-    const marker = event.clientX - rect.left >= CANVAS_METRICS.rulerPx && event.clientY - rect.top >= CANVAS_METRICS.rulerPx ? directionAt(this.host.doc, this.host.pointerPosition(event), this.host.scale()) : undefined;
+    const marker = event.clientX - rect.left >= CANVAS_METRICS.rulerPx && event.clientY - rect.top >= CANVAS_METRICS.rulerPx ? (excluded.has('direction') ? undefined : directionAt(this.host.doc, this.host.pointerPosition(event), this.host.scale())) : undefined;
     if (!marker || this.gesture) { tooltip.hidden = true; return; }
     tooltip.textContent = marker.name + (marker.warning ? ' — ⚠️ 行き先の設置箇所の塗りが変更されたか、施設が重なっています。選択・編集で有効な場所へ移動すると解除します。' : '');
     tooltip.style.left = `${Math.max(8, Math.min(event.clientX + 12, window.innerWidth - 300))}px`; tooltip.style.top = `${Math.min(event.clientY + 16, window.innerHeight - 100)}px`; tooltip.hidden = false;
@@ -124,7 +125,7 @@ export class RegionPointerEditing {
       const facility = this.host.region.facilityAt(p), hit = this.host.region.labelAt(this.host.pointerPosition(event)) ?? (facility ? { kind: 'facility' as const, id: facility.id } : this.host.region.nameRangeAt(p));
       if (hit && 'id' in hit) { const ids = new Set(this.host.selection?.kind === 'multiple' ? this.host.selection.ids : this.host.selection && 'id' in this.host.selection && this.host.selection.kind !== 'direction' ? [this.host.selection.id] : []); if (ids.has(hit.id)) ids.delete(hit.id); else ids.add(hit.id); this.host.selectMultiple([...ids]); this.host.update(); return; }
     }
-    const marker = localX >= CANVAS_METRICS.rulerPx && localY >= CANVAS_METRICS.rulerPx ? directionAt(this.host.doc, this.host.pointerPosition(event), this.host.scale()) : undefined;
+    const marker = localX >= CANVAS_METRICS.rulerPx && localY >= CANVAS_METRICS.rulerPx ? (excluded.has('direction') ? undefined : directionAt(this.host.doc, this.host.pointerPosition(event), this.host.scale())) : undefined;
     if (localX >= CANVAS_METRICS.rulerPx && localY >= CANVAS_METRICS.rulerPx && this.host.inside(p) && this.host.tool === 'direction') { void this.host.region.editDirection(this.host.pointerPosition(event), marker?.id).catch(this.host.saveError); return; }
     if (marker && this.host.tool === 'select') {
       this.host.selection = { kind: 'direction', id: marker.id }; this.gesture = { mode: 'direction', start: p, last: p, before: editSnapshot(this.host.doc), target: marker.id, fine: true, erase: false };
@@ -253,7 +254,7 @@ export class RegionPointerEditing {
     event.preventDefault(); const rect = this.host.canvas.getBoundingClientRect(), p = this.host.at(event), menu = element('#context');
     if (event.clientY - rect.top < CANVAS_METRICS.rulerPx) this.host.selection = selectLine(this.host.selection?.kind === 'line' ? this.host.selection : null, 'x', Math.floor(p.x / this.host.doc.division), event.shiftKey, true);
     else if (event.clientX - rect.left < CANVAS_METRICS.rulerPx) this.host.selection = selectLine(this.host.selection?.kind === 'line' ? this.host.selection : null, 'y', Math.floor(p.y / this.host.doc.division), event.shiftKey, true);
-    else if (this.host.selection?.kind !== 'multiple' && !(this.host.selection?.kind === 'line' && lineContainsCell(this.host.selection, p, this.host.doc.division))) { const marker = directionAt(this.host.doc, this.host.pointerPosition(event), this.host.scale()), facility = this.host.region.entranceAt(event)?.facility ?? this.host.region.facilityAt(p); if (marker) this.host.selection = { kind: 'direction', id: marker.id }; else if (facility) this.host.selection = { kind: 'facility', id: facility.id }; else this.host.selection = this.host.region.labelAt(this.host.pointerPosition(event)) ?? this.host.region.nameRangeAt(p) ?? this.host.region.terrainAt(p); }
+    else if (this.host.selection?.kind !== 'multiple' && !(this.host.selection?.kind === 'line' && lineContainsCell(this.host.selection, p, this.host.doc.division))) { const marker = (excluded.has('direction') ? undefined : directionAt(this.host.doc, this.host.pointerPosition(event), this.host.scale())), facility = this.host.region.entranceAt(event)?.facility ?? this.host.region.facilityAt(p); if (marker) this.host.selection = { kind: 'direction', id: marker.id }; else if (facility) this.host.selection = { kind: 'facility', id: facility.id }; else this.host.selection = this.host.region.labelAt(this.host.pointerPosition(event)) ?? this.host.region.nameRangeAt(p) ?? this.host.region.terrainAt(p); }
     this.host.update(); menu.replaceChildren();
     if (this.host.selection?.kind === 'line') this.host.actionButton(menu, 'delete', this.host.selection.axis === 'x' ? '列を削除' : '行を削除');
     else if (this.host.selection?.kind === 'multiple') { this.host.actionButton(menu, 'bulk-font', '文字サイズを統一'); this.host.actionButton(menu, 'palette-select', '色を選択'); this.host.actionButton(menu, 'delete', '選択した対象を削除'); }

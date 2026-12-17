@@ -1,3 +1,4 @@
+import { excluded, selectableFacility } from '../features/selection-filter/model.ts';
 import { EditorFeedback } from './editor-feedback.ts';
 import { element } from '../utils/element.ts';
 import type {PlanFixture} from '../features/floorplan/model.ts';
@@ -87,7 +88,13 @@ export class PlacementClipboard {
     this.host.message(`「${'name'in item?item.name:'parentId'in item?(item.kind==='window'?'窓':'戸'):'柱'}」をコピーしました。ペーストで配置先を指定できます。`); this.host.syncCommandState();
   }
   /** 現在のモードと縮尺でコピー内容を貼り付けられるか調べる。@param なし @returns 貼付可能か */
-  canPaste(): boolean { const plan = this.host.floorplan.plan(); return this.host.created && !!this.copied && this.copied.mode === (plan ? 'plan' : 'map') && this.copied.meters === (plan ? 1 : this.host.doc.cellMeters); }
+  canPaste(): boolean {
+    const plan = this.host.floorplan.plan(), copy = this.copied;
+    if (!this.host.created || !copy || copy.mode !== (plan ? 'plan' : 'map')) return false;
+    if (plan && excluded.has('kind' in copy.item ? copy.item.kind : 'pillar')) return false;
+    if (!plan && 'kind' in copy.item && !selectableFacility(copy.item)) return false;
+    return copy.meters === (plan ? 1 : this.host.doc.cellMeters);
+  }
   /** カーソル位置と同じ候補を作り配置可否を保持する。@param event 最新のポインタ、省略時は保持位置 @returns なし */
   private updatePastePreview(event?:MouseEvent):void{
     if(event)this.pasteGuidePointer={clientX:event.clientX,clientY:event.clientY};this.pastePreview=null;

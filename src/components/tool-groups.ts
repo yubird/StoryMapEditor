@@ -13,6 +13,7 @@ export interface ToolPaletteContext {
   hasConnectionFloor?: boolean;
   hasComments?: boolean;
   locked?: boolean;
+  excluded?: ReadonlySet<string>;
 }
 
 interface PaletteTool {
@@ -111,7 +112,8 @@ export function getToolAvailability(context: ToolPaletteContext, mode: string, i
     const level = context.level ?? 1;
     if (tool.floor === 'ground' && level !== 1 || tool.floor === 'basement' && level !== 0 || tool.floor === 'above-ground' && level === 0) return 'hidden';
   }
-  return state.disabled || context.locked || tool.requiresFloor && !context.hasConnectionFloor ? 'disabled' : 'enabled';
+  const blocked = context.excluded?.has(id) && (id !== 'wall' || context.excluded.has('pillar'));
+  return state.disabled || blocked || context.locked || tool.requiresFloor && !context.hasConnectionFloor ? 'disabled' : 'enabled';
 }
 
 /** 定義されたツールを共通の順序で組み立てる。@param root パレットの入れ物 @param mode 対象図面 @returns なし */
@@ -166,4 +168,20 @@ export function updateToolPalette(root: HTMLElement, context: ToolPaletteContext
 /** パレット上の操作が現在の画面で許可されるか調べる。@param root パレット @param button 操作ボタン @param context 現在の画面 @returns 操作可能か */
 export function canUsePaletteTool(root: HTMLElement, button: HTMLElement, context: ToolPaletteContext): boolean {
   return getToolAvailability(context, root.dataset.toolPalette!, button.dataset.paletteTool ?? '') === 'enabled';
+}
+
+/** パレットの並びと色を保って全図面の選択対象を取り出す。@param なし @returns グループと選択項目 */
+export function selectionFilterGroups() {
+  const result: [string, PaletteTool[]][] = [];
+  for (const [title, items] of groups) {
+    if (title === '操作') continue;
+    const entries: PaletteTool[] = [];
+    for (const item of items) {
+      if (['route','track-connect','plan-connect','dig','fill','light'].includes(item.id)) continue;
+      entries.push(item);
+      if (item.id === 'wall') entries.push({ id:'pillar', label:'柱', modes:plan });
+    }
+    if (entries.length) result.push([title, entries]);
+  }
+  return result;
 }

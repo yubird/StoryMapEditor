@@ -9,6 +9,32 @@ import { TILED_WORK_FORMAT } from '../../src/features/persistence/work-tiles.ts'
 
 export const PUBLIC_SAMPLE_FIXTURE = officialSamplePath(TILED_WORK_FORMAT);
 
+/** 同梱ヘルプの独立表示と、タイトルのドラッグ領域とリンクの分離を調べる。@param application 試験対象アプリ @param page 操作ガイドまたはライセンス @returns 完了 */
+export async function expectHelpTitleBar(application: ElectronApplication, page: Page): Promise<void> {
+  const window = await application.browserWindow(page);
+  expect(await window.evaluate(/** 標準タイトルバーと親子関係の有無を読む。@param w 閲覧画面 @returns 画面の状態 */ w => ({
+    inset: w.getContentBounds().y - w.getBounds().y, independent: w.getParentWindow() === null, top: w.isAlwaysOnTop(),
+  }))).toEqual({ inset: 0, independent: true, top: false });
+  const banner = page.getByRole('banner');
+  const titleBar = banner.locator('h1'), menu = banner.locator('nav, .guide-bar');
+  await expect(titleBar).toHaveCSS('-webkit-app-region', 'drag');
+  await expect(titleBar).toHaveCSS('height', '42px');
+  expect((await titleBar.boundingBox())!.width).toBe(await page.evaluate(/** スクロールバーを含む画面幅を読む。@param なし @returns 幅 */ () => innerWidth));
+  await expect(menu).toHaveCSS('-webkit-app-region', 'no-drag');
+  if (await menu.isVisible()) {
+    const top = (await titleBar.boundingBox())!, lower = (await menu.boundingBox())!;
+    expect(lower.y).toBeGreaterThanOrEqual(top.y + top.height);
+  }
+  for (const link of await banner.locator('a').all()) await expect(link).toHaveCSS('-webkit-app-region', 'no-drag');
+  await expect(page.locator('main')).toHaveCSS('-webkit-app-region', 'none');
+  const title = await titleBar.evaluate(/** OSボタンと重ならないか文字の位置を取得する。@param h 見出し @returns 文字の左端 */ h => {
+    const range = document.createRange();
+    range.selectNodeContents(h);
+    return range.getBoundingClientRect().left;
+  });
+  expect(title).toBeGreaterThanOrEqual(80);
+}
+
 /** OSのファイル選択結果を検証用パスに固定する。@param electron Electron API @param path 選択パス @returns なし */
 export function approveOpen({dialog}:typeof import('electron'),path:string):void{
   /** ネイティブ選択の設定を確認してファイルを返す。@param args ダイアログ引数 @returns 選択結果 */

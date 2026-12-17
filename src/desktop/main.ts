@@ -1,12 +1,14 @@
 import { readAppSettings, updateAppSettings } from './app-settings.js';
 import { installMcpSettings, reserveMcpOwnership } from './mcp/settings.js';
-import { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, systemPreferences } from 'electron';
+import { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, screen, systemPreferences } from 'electron';
 import { readFile, stat, writeFile, rename, unlink } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { isHelpWindow, openHelpPage } from './help.js';
 import { documentWindowTitles, type DocumentWindowTitle } from './window-list.js';
+import { filterBounds } from './auxiliary-position.js';
+import { auxiliaryTitleBarStyle as titleBarStyle, showAuxiliaryWindow, watchAuxiliaryPosition } from './auxiliary-window.js';
 import { tmpdir } from 'node:os';
 import { Workspace } from './workspace.js';
 import { installWorkspaceIPC } from './workspace-ipc.js';
@@ -79,7 +81,7 @@ function createWindow(readOnly = false): void {
   refreshDocumentWindows();
 }
 /** 終了した画面の管理情報を破棄する。@param id WebContents ID @returns なし */
-function cleanupWindow(id: number): void { exportTargets.delete(id); workspace.releaseOwner(id); documentWindows.delete(id); viewerWindows.delete(id); readOnlyWindows.delete(id); states.delete(id); projectFiles.delete(id); selectedFiles.delete(id); textEditors.delete(id); externalReady.delete(id); if (externalTarget === id) externalTarget = undefined; if (!quitting) { refreshDocumentWindows(); dispatchExternal(); } }
+function cleanupWindow(id: number): void { filterStates.delete(id); filterPanels.get(id)?.destroy(); exportTargets.delete(id); workspace.releaseOwner(id); documentWindows.delete(id); viewerWindows.delete(id); readOnlyWindows.delete(id); states.delete(id); projectFiles.delete(id); selectedFiles.delete(id); textEditors.delete(id); externalReady.delete(id); if (externalTarget === id) externalTarget = undefined; if (!quitting) { refreshDocumentWindows(); dispatchExternal(); } }
 /** Finderからの要求を編集画面の準備完了まで保持する。@param event OSイベント @param path 指定ファイル @returns なし */
 function externalOpen(event: Electron.Event, path: string): void { event.preventDefault(); externalBatch.push(path); if (externalTimer) clearTimeout(externalTimer); externalTimer = setTimeout(resolveExternalBatch, 200); }
 /** 近接して届いた複数指定を拒否し、単一指定だけを受け付ける。@param なし @returns なし */
@@ -283,6 +285,8 @@ function ready(): void {
   ipcMain.on('external-editor-ready', externalEditorReady);
   ipcMain.on('external-open-finished', finishExternal);
   ipcMain.on('editor-state', commandState);
+  ipcMain.on('filter-state', syncPanel);
+  ipcMain.on('filter-change', requestFilter);
   ipcMain.handle('light-default', /** 光源の表示設定を読み書きする。@param event 文書ウィンドウ @param enabled 新しい値、未指定なら照会 @returns 保存値 */ (event,enabled?:boolean) => {
     if (!isDocumentWindow(event.sender.id) || event.senderFrame !== event.sender.mainFrame || event.senderFrame?.url.split('?')[0] !== editorUrl.href) throw new Error('設定操作の要求元が不正です。');
     if (enabled !== undefined && typeof enabled !== 'boolean') throw new Error('設定値が不正です。');
@@ -305,7 +309,7 @@ function installMenu(): void {
     { label: 'ファイル', submenu: [{ id: 'new', label: '新規作成', accelerator: 'CmdOrCtrl+N', click: menuCommand.bind(null, 'new') }, { id: 'open', label: '作品を開く', accelerator: 'CmdOrCtrl+O', click: menuCommand.bind(null, 'open') }, { id: 'open-readonly', label: '作品を閲覧専用で開く', click: menuCommand.bind(null, 'open-readonly') }, { id: 'reload', label: 'マップを再読み込み', enabled: false, click: menuCommand.bind(null, 'reload') }, { id: 'save', label: '保存', enabled: false, accelerator: 'CmdOrCtrl+S', click: menuCommand.bind(null, 'save') }, { id: 'save-as', label: '名前を付けて保存', enabled: false, accelerator: 'CmdOrCtrl+Shift+S', click: menuCommand.bind(null, 'save-as') }, { type: 'separator' }, { id: 'export', label: 'PNG出力', enabled: false, accelerator: 'CmdOrCtrl+Shift+E', click: menuCommand.bind(null, 'export') }, { type: 'separator' }, { id: 'close-work', label: 'ウィンドウを閉じる', accelerator: 'CmdOrCtrl+W', click: closeWorkOrWindow }] },
     { label: '編集', submenu: [{ id: 'undo', label: '戻す', enabled: false, accelerator: 'CmdOrCtrl+Z', click: menuCommand.bind(null, 'undo') }, { id: 'redo', label: 'やり直す', enabled: false, accelerator: 'CmdOrCtrl+Shift+Z', click: menuCommand.bind(null, 'redo') }, { id: 'rename', label: 'マップ名を変更', enabled: false, click: menuCommand.bind(null, 'rename') }, { type: 'separator' }, { id: 'add-left', label: '左に列を追加', enabled: false, click: menuCommand.bind(null, 'add-left') }, { id: 'add-right', label: '右に列を追加', enabled: false, click: menuCommand.bind(null, 'add-right') }, { id: 'add-top', label: '上に行を追加', enabled: false, click: menuCommand.bind(null, 'add-top') }, { id: 'add-bottom', label: '下に行を追加', enabled: false, click: menuCommand.bind(null, 'add-bottom') }, { type: 'separator' }, { id: 'cut', role: 'cut', label: 'カット', enabled: false }, { id: 'copy', label: 'コピー', enabled: false, accelerator: 'CmdOrCtrl+C', click: menuCommand.bind(null, 'copy') }, { id: 'paste', label: 'ペースト', enabled: false, accelerator: 'CmdOrCtrl+V', click: menuCommand.bind(null, 'paste') }, { id: 'select-all', label: 'すべて選択', enabled: false, accelerator: 'CmdOrCtrl+A', click: menuCommand.bind(null, 'select-all') }] },
     { label: 'ウィンドウ', submenu: [{ id: 'new-viewer', label: '閲覧専用ウィンドウを開く', click: createViewer }, { type: 'separator' }, { role: 'minimize', label: '最小化' }, { role: 'front', label: 'すべてを手前に移動' }, { type: 'separator' }, ...windowTitles.map(/** マップウィンドウを切り替える項目を作る。@param item ウィンドウの表示情報 @returns メニュー項目 */ (item): Electron.MenuItemConstructorOptions => ({ id: `window-${item.id}`, label: item.title, type: 'checkbox', click: activateDocumentWindow.bind(null, item.id) }))] },
-    { label: '表示', submenu: [{id:'adjacent-walls',label:'隣接階層の壁を透過表示',type:'checkbox',checked:true,enabled:false,click:menuCommand.bind(null,'adjacent-walls')},{id:'show-lights',label:alwaysShowLights?'光源を非表示':'光源を表示',type:'checkbox',enabled:false,click:menuCommand.bind(null,'show-lights')},{id:'building-names',label:'建物名を表示',type:'checkbox',enabled:false,click:menuCommand.bind(null,'building-names')}] },
+    { label: '表示', submenu: [{id:'selection-filter',label:'選択フィルター…',enabled:false,click:openFilter},{type:'separator'},{id:'adjacent-walls',label:'隣接階層の壁を透過表示',type:'checkbox',checked:true,enabled:false,click:menuCommand.bind(null,'adjacent-walls')},{id:'show-lights',label:alwaysShowLights?'光源を非表示':'光源を表示',type:'checkbox',enabled:false,click:menuCommand.bind(null,'show-lights')},{id:'building-names',label:'建物名を表示',type:'checkbox',enabled:false,click:menuCommand.bind(null,'building-names')}] },
     { label: 'ガイド', submenu: [{ id: 'help-guide', label: '操作ガイド', click: showGuide }, { id: 'help-licenses', label: 'ライセンス', click: showLicenses }] },
   ]));
   const focused = BrowserWindow.getFocusedWindow(); if (focused) refreshWindowMenu(focused.webContents.id);
@@ -324,9 +328,11 @@ function commandState(event: Electron.IpcMainEvent, state: unknown): void {
 /** アクティブな画面の種類と状態をネイティブメニューへ反映する。@param id WebContents ID @param state 画面状態 @returns なし */
 function applyCommandState(id:number,state?:Record<string,unknown>):void {
   if (quitting) return;
-  const values=state??{},busy=values.busy===true,standalone=viewerWindows.has(id),help=isHelpWindow(id),viewer=help||standalone||readOnlyWindows.has(id),menu=Menu.getApplicationMenu();
+  const values=state??{},busy=values.busy===true,standalone=viewerWindows.has(id),help=isHelpWindow(id)||!documentWindows.has(id),viewer=help||standalone||readOnlyWindows.has(id),menu=Menu.getApplicationMenu();
   for(const name of ['new','open','open-readonly']){const item=menu?.getMenuItemById(name);if(item)item.enabled=!help && !busy && values.buildingReview!==true && (!standalone || (name!=='new' && name!=='open-readonly'));}
   const close = menu?.getMenuItemById('close-work'); if (close) { close.label = !help && values.created === true ? '作品を閉じる' : 'ウィンドウを閉じる'; close.enabled = !busy && values.buildingReview !== true; }
+  const filter=menu?.getMenuItemById('selection-filter');
+  if(filter) filter.enabled=!!values.created && !busy && documentWindows.has(id);
   const adjacent=menu?.getMenuItemById('adjacent-walls');if(adjacent){adjacent.enabled=!busy && values.floorplanActive===true;if(typeof values.adjacentWalls==='boolean')adjacent.checked=values.adjacentWalls;}
   const lights=menu?.getMenuItemById('show-lights');if(lights){lights.enabled=!busy && values.created===true && !values.worldActive;lights.checked=typeof values.showLights==='boolean' && values.showLights!==alwaysShowLights;}
   const building=menu?.getMenuItemById('building-names');if (building) {
@@ -356,3 +362,61 @@ app.on('window-all-closed', closeAll);
 function beginQuit(): void { quitting = true; }
 app.on('before-quit', beginQuit);
 app.on('will-quit', closeWorkspace);
+
+const filterPanels = new Map<number, BrowserWindow>();
+const filterStates = new Map<number, unknown>();
+/** 作品ごとに一つだけ独立した選択フィルターを開く。@param item メニュー項目 @param focused 操作元 @returns なし */
+function openFilter(item: Electron.MenuItem, focused?: Electron.BaseWindow): void {
+  const owner = focused instanceof BrowserWindow ? focused : BrowserWindow.getFocusedWindow();
+  if (!owner || !item.enabled) return;
+  const id = owner.webContents.id;
+  if (!documentWindows.has(id)) return;
+  const existing = filterPanels.get(id);
+  if (existing) { showAuxiliaryWindow(existing, owner); return; }
+  const bounds = owner.getBounds();
+  const panel = new BrowserWindow({
+    ...filterBounds(bounds, screen.getDisplayMatching(bounds).workArea),
+    show: false, minWidth: 292, minHeight: 290, title: '選択フィルター', titleBarStyle,
+    fullscreenable: false, maximizable: false, backgroundColor: '#282c32',
+    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, preload: fileURLToPath(new URL('./filter-preload.cjs',import.meta.url)) },
+  });
+  watchAuxiliaryPosition(panel, owner);
+  filterPanels.set(id,panel);
+  panel.on('focus',refreshWindowMenu.bind(null,panel.webContents.id));
+  panel.on('closed', /** 作品との関連を解除する。@param なし @returns なし */ () => { filterPanels.delete(id); });
+  panel.webContents.setWindowOpenHandler(rejectWindow);
+  panel.webContents.on('will-navigate',rejectNavigation);
+  panel.webContents.on('will-prevent-unload', /** 未確定のフィルターを破棄するか確認する。@param event 終了阻止イベント @returns なし */ event => {
+    if (quitting || dialog.showMessageBoxSync(panel, {
+      type: 'question', message: '選択フィルターの未確定の変更を破棄しますか？',
+      buttons: ['編集に戻る', '破棄して閉じる'], defaultId: 0, cancelId: 0,
+    }) === 1) event.preventDefault();
+  });
+  panel.webContents.on('did-finish-load', /** 初期状態を渡してから表示する。@param なし @returns なし */ () => {
+    if (filterStates.has(id)) panel.webContents.send('filter-state',filterStates.get(id));
+    panel.show();
+  });
+  void panel.loadFile(fileURLToPath(new URL('../dist/index.html',import.meta.url)),{query:{view:'filter', titleBarStyle}});
+}
+/** 作品の状態を対応するフィルターだけに転送する。@param event 送信元 @param state 表示状態、作品を閉じたときはnull @returns なし */
+function syncPanel(event: Electron.IpcMainEvent, state: unknown): void {
+  const id = event.sender.id;
+  if (!documentWindows.has(id) || event.senderFrame !== event.sender.mainFrame) return;
+  if (state === null) {
+    filterStates.delete(id);
+    filterPanels.get(id)?.destroy();
+    return;
+  }
+  filterStates.set(id,state);
+  filterPanels.get(id)?.webContents.send('filter-state',state);
+}
+/** フィルターからの操作を作成元の編集画面に限定する。@param event 送信元 @param off 対象外の全項目 @param session 作品の読み込み番号 @returns なし */
+function requestFilter(event: Electron.IpcMainEvent, off: unknown, session: unknown): void {
+  if (event.senderFrame !== event.sender.mainFrame || !Array.isArray(off) || !Number.isSafeInteger(session)) return;
+  for (const item of off) if (typeof item !== 'string') return;
+  for (const [id, panel] of filterPanels) {
+    if (panel.isDestroyed() || panel.webContents !== event.sender) continue;
+    documentWindows.get(id)?.webContents.send('filter-change', off, session);
+    return;
+  }
+}

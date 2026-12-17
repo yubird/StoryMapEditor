@@ -78,6 +78,8 @@ export class LineEditor {
   constructor(private changed:(before:LineRoute[])=>void, private setEditing:(active:boolean)=>void) {}
   book:RouteBook={routes:[],modes:[]};
   selected?:LineRoute;
+  /** フィルターの変更を止める未確定操作があるか調べる。@param なし @returns 作業中か */
+  get editing():boolean { return !!(this.start || this.pending || this.drag); }
   private start?: RoutePoint;
   // 新規は追加する1本だけ、再編集は分岐の追従も取り消せるよう全ルートを図面と同じ順に保持する。
   private pending?: { lines: LineRoute[]; index: number; error?: string };

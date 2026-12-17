@@ -1,3 +1,4 @@
+import { resetSelectionFilter } from '../features/selection-filter/model.ts';
 import type { Floorplan } from '../features/floorplan/model.ts';
 import { exceedsCeiling } from '../modes/floorplan/fixture-review.ts';
 import type { BuildingUpdates } from '../features/floorplan/building-updates.ts';
@@ -107,10 +108,14 @@ export class EditorDocumentSession {
     this.editor.doc = createDocument(); this.editor.created = false; this.editor.dirty = false; this.editor.modeBaseline = null; this.editor.mapView = null;
     this.editor.history.clear(); this.editor.clearRegionSelection(); this.editor.update();
     this.editor.lineBrush.cancel(); this.worldActive = true;
+    resetSelectionFilter();
     this.worldEditor = showWorld(world, this.closeWorld.bind(this), this.editor.feedback.withSaveProgress.bind(this.editor.feedback), undefined, this.openWorkRegion.bind(this), this.editor.menuAction, this.editor.paletteEditor, false, false, this.editor.panels);
   }
   /** 一時ワールドを閉じて元の画面に戻す。@param なし @returns なし */
-  private closeWorld(): void { this.editor.feedback.clearStatus(); this.worldEditor = null; this.worldActive = false; this.hasProjectFile = false; void window.desktop?.setProjectFile(null); this.editor.update(); }
+  private closeWorld(): void {
+    resetSelectionFilter();
+    window.desktop?.filterState?.(null);
+    this.editor.feedback.clearStatus(); this.worldEditor = null; this.worldActive = false; this.hasProjectFile = false; void window.desktop?.setProjectFile(null); this.editor.update(); }
   /** 地域・間取りの未保存編集を確認して作品を閉じる。@param なし @returns 完了 */
   async closeWork(): Promise<void> {
     if (!this.worldEditor || !this.workRegion || this.editor.feedback.loading || this.editor.feedback.saving || this.editor.switchingMode) return;
@@ -293,6 +298,7 @@ export class EditorDocumentSession {
       if (next && store && facility?.floorplanId) facility.floorplan = await loadPackageFloorplan(next, facility, store, true);
       await this.editor.setViewMode(true);
       this.worldEditor?.dispose();
+      resetSelectionFilter();
       this.worldEditor = showWorld(world, this.closeWorld.bind(this), this.editor.feedback.withSaveProgress.bind(this.editor.feedback), work, this.openWorkRegion.bind(this), this.editor.menuAction, this.editor.paletteEditor, true, this.hasProjectFile, this.editor.panels);
       if (regionId && next && store) {
         this.worldEditor.suspend(); this.worldActive = false; this.workRegion = { id: regionId, worldName: world.info.name };
@@ -344,7 +350,7 @@ export class EditorDocumentSession {
       invalidateFloorplanRendering();
       this.editor.doc = createDocument(); this.editor.modeBaseline = null; this.editor.mapView = null;
       this.packageStore = null; this.preparedFloorplans = undefined; this.packageIds.clear(); this.packageSources.clear(); this.editor.refreshPackageValidation();
-      this.editor.created = false; this.editor.dirty = false; this.worldActive = true; this.worldEditor = showWorld(world, this.closeWorld.bind(this), this.editor.feedback.withSaveProgress.bind(this.editor.feedback), work, this.openWorkRegion.bind(this), this.editor.menuAction, this.editor.paletteEditor, this.pendingOpenReadOnly, this.hasProjectFile, this.editor.panels);
+      this.editor.created = false; this.editor.dirty = false; this.worldActive = true; resetSelectionFilter(); this.worldEditor = showWorld(world, this.closeWorld.bind(this), this.editor.feedback.withSaveProgress.bind(this.editor.feedback), work, this.openWorkRegion.bind(this), this.editor.menuAction, this.editor.paletteEditor, this.pendingOpenReadOnly, this.hasProjectFile, this.editor.panels);
       element('#status').textContent = '作品を読み込みました。';
     } catch (error) { this.editor.message(error instanceof Error ? error.message : 'ファイルを開けませんでした。', true); }
     finally { this.editor.feedback.finishLoading(indicator); }

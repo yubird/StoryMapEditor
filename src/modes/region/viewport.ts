@@ -1,3 +1,4 @@
+import { excluded, filteredOpacity } from '../../features/selection-filter/model.ts';
 import { CANVAS_METRICS, directionMetrics } from '../../features/canvas/metrics.ts';
 import { lineRange } from '../../features/canvas/line-selection.ts';
 import { drawDocument, drawRulers, drawSelectionCorner, outline, outlineShape } from '../../features/canvas/render.ts';
@@ -55,9 +56,12 @@ export function renderRegion(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasEl
   const oy = CANVAS_METRICS.rulerPx + VIEW_MARGIN - s.scrollTop;
   const step = s.scale / s.doc.division;
   renderSiteWarnings(warnings, s.doc, s.scale, ox, oy, s.width, s.height);
-  drawDocument(ctx, s.doc, s.scale, ox, oy, true, s.tunnelHiddenId, s.hiddenShapeId, s.selectedTunnelId);
+  drawDocument(ctx, s.doc, s.scale, ox, oy, true, s.tunnelHiddenId, s.hiddenShapeId, s.selectedTunnelId, excluded.size ? excluded : undefined);
   renderPlanValidation(ctx, warnings, s.doc, s.planValidation, s.scale, ox, oy, s.width, s.height);
+  ctx.save();
+  if (excluded.has('set-route')) ctx.globalAlpha *= filteredOpacity;
   s.lines.draw(ctx,step,ox,oy,s.tool==='route'||s.tool==='set-route');
+  ctx.restore();
   if (s.tool === 'route') drawRoute(ctx, s.route.walk?.roads ?? [], s.route.stops, step, ox, oy, s.route.walk?.edges ?? [], s.doc.tunnels ?? []);
   if (s.selection?.kind === 'terrain') {
     ctx.fillStyle = '#538f6638';

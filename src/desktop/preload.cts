@@ -82,4 +82,13 @@ function lightDefault(enabled?: boolean): Promise<boolean> { return ipcRenderer.
 function onLightDefault(apply: (enabled: boolean) => void): void {
   ipcRenderer.on('light-default', /** 表示設定だけを渡す。@param _event 通知元 @param enabled 保存値 @returns なし */ (_event,enabled:boolean) => apply(enabled));
 }
-contextBridge.exposeInMainWorld('desktop', { lightDefault, onLightDefault, onSettings, mcpSettings, workspace, onMcpContext, pngContent, chooseExportTarget, saveFile, setProjectFile, setReadOnly, chooseProjectFile, acceptProjectPath, reloadProjectFile, onAction, setCommandState, onExternalOpen, takeExternalFile });
+contextBridge.exposeInMainWorld('desktop', { onFilterChange, filterState, lightDefault, onLightDefault, onSettings, mcpSettings, workspace, onMcpContext, pngContent, chooseExportTarget, saveFile, setProjectFile, setReadOnly, chooseProjectFile, acceptProjectPath, reloadProjectFile, onAction, setCommandState, onExternalOpen, takeExternalFile });
+
+/** フィルターウィンドウの操作を編集画面へ送る。@param apply フィルター変更処理 @returns なし */
+function onFilterChange(apply: (off: string[], session: number) => void): void {
+  ipcRenderer.on('filter-change', receive);
+  /** 確定する状態を渡す。@param event IPC受信 @param off 対象外の全項目 @param session 作品の読み込み番号 @returns なし */
+  function receive(event: Electron.IpcRendererEvent, off: string[], session: number): void { apply(off, session); }
+}
+/** フィルターウィンドウの表示を同期する。@param state 表示条件 @returns なし */
+function filterState(state: unknown): void { ipcRenderer.send('filter-state', state); }

@@ -1,3 +1,4 @@
+import { excluded, selectableFacility } from '../../features/selection-filter/model.ts';
 import { addEntrance } from '../../features/placed-assets/entrances.ts';
 import { themedButton } from '../../components/themed-button.ts';
 import { pointPositionFields, nameSettingsFields, selectedLabelSide } from '../../features/labels/settings-fields.ts';
@@ -182,8 +183,8 @@ export class RegionEditor {
   /** ラベルをクリックで見つける。@param p セル @returns ラベルの選択情報 */
   labelAt(p: Cell): RegionSelection {
     const doc = this.host.doc(), all: Array<{ kind: 'facility' | 'label'; object: Facility | NameRange }> = [];
-    for (const f of doc.facilities) all.push({ kind: 'facility', object: f });
-    for (const l of doc.labels) all.push({ kind: 'label', object: l });
+    for (const f of doc.facilities) if (selectableFacility(f)) all.push({ kind: 'facility', object: f });
+    if (!excluded.has('name-place')) for (const l of doc.labels) all.push({ kind: 'label', object: l });
     const ctx = document.querySelector<HTMLCanvasElement>('#map-canvas')!.getContext('2d')!;
     for (const item of all.reverse()) {
       if (drawnLabelHit(ctx, item.object, doc.division, this.host.scale(), p)) return { kind: item.kind, id: item.object.id };
@@ -192,18 +193,19 @@ export class RegionEditor {
   }
 
   /** 指定地形の同種連続範囲を取得する。@param p 分割セル @returns 地形選択、対象外ならnull */
-  terrainAt(p: Cell): RegionSelection { return selectTerrain(this.host.doc(), p); }
+  terrainAt(p: Cell): RegionSelection { const selection = selectTerrain(this.host.doc(), p); return selection && excluded.has(selection.paint) ? null : selection; }
 
   /** 名称範囲のセルから対象を探す。@param p セル @returns 選択情報 */
-  nameRangeAt(p: Cell): RegionSelection { const doc = this.host.doc(), label = shapeAt(doc.labels, p, doc.division); return label ? { kind: 'label', id: label.id } : null; }
+  nameRangeAt(p: Cell): RegionSelection { if (excluded.has('name-place')) return null; const doc = this.host.doc(), label = shapeAt(doc.labels, p, doc.division); return label ? { kind: 'label', id: label.id } : null; }
 
   /** セルの施設を上から見つける。@param p セル @returns 施設 */
-  facilityAt(p: Cell): Facility | undefined { const doc = this.host.doc(); return shapeAt(doc.facilities, p, doc.division); }
+  facilityAt(p: Cell): Facility | undefined { const doc = this.host.doc(); const item = shapeAt(doc.facilities, p, doc.division); return item && selectableFacility(item) ? item : undefined; }
 
   /** ポインタが指す出入り口を表示上の大きさで探す。@param event ポインタイベント @returns 施設と出入り口番号 */
   entranceAt(event: MouseEvent): { facility: Facility; index: number } | undefined {
     const doc = this.host.doc(), p = this.host.pointerPosition(event), n = doc.division, scale = this.host.scale(), tolerance = entranceMetrics(scale).hitRadiusPx;
     for (let i = doc.facilities.length - 1; i >= 0; i--) {
+      if (!selectableFacility(doc.facilities[i])) continue;
       const facility = doc.facilities[i], origin = position(facility.origin, n); let nearest = tolerance, found: number | undefined;
       for (let index = facility.entrances.length - 1; index >= 0; index--) {
         const entrance = facility.entrances[index], dx = (p.x - origin.x - entrance.x * n) * scale / n, dy = (p.y - origin.y - entrance.y * n) * scale / n;

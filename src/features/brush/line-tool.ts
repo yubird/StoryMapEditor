@@ -18,6 +18,8 @@ export interface LineBrushContext {
 
 /** パレット長押しの描き方選択と直線・ペン曲線・塗りつぶしを管理する。 */
 export class BrushLineTool {
+  /** フィルターの変更を止める未確定操作があるか調べる。@param なし @returns 作業中か */
+  get editing():boolean { return !!(this.shape || this.pending || this.drag || this.pen.active()); }
   private events = new AbortController();
   private pen: BrushPenTool;
   private modes = new Map<string, BrushMode>();

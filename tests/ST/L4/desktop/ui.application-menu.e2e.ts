@@ -8,7 +8,7 @@ import { readFile, readdir, mkdir, writeFile } from 'node:fs/promises';
 import { extractFile, listPackage } from '@electron/asar';
 import { WorkPackage } from '../../../../src/features/persistence/work-package.ts';
 import { createPackageZip } from '../../../../src/features/persistence/package-zip.ts';
-import { invokeMenu, menuStatus, buildingMenuState, quitApp, focusPage, documentWindowMenu, waitForNativeMenu } from '../../../helpers/desktop-editor.ts';
+import { invokeMenu, menuStatus, buildingMenuState, quitApp, focusPage, documentWindowMenu, waitForNativeMenu, expectHelpTitleBar } from '../../../helpers/desktop-editor.ts';
 
 /** OS表示メニューだけで透過表示を切り替え、チェックと描画を同期する。@param なし @returns 完了 */
 async function nativeViewMenu():Promise<void>{
@@ -22,7 +22,7 @@ async function nativeViewMenu():Promise<void>{
  const application=await _electron.launch(launchOptions);
  try{
  const viewConfiguration=await application.evaluate(/** 表示メニューと全画面設定を読む。@param electron Electron API @returns 表示項目と全画面の可否 */({Menu,BrowserWindow,systemPreferences})=>({automaticFullscreenItem:systemPreferences.getUserDefault('NSFullScreenMenuItemEverywhere','boolean'),items:Menu.getApplicationMenu()!.items.find(/** 表示メニューを探す。@param item メニュー項目 @returns 表示メニューか */item=>item.label==='表示')!.submenu!.items.map(/** 項目名を読む。@param item メニュー項目 @returns 項目名 */item=>item.label),fullscreenable:BrowserWindow.getAllWindows()[0].isFullScreenable()}));
- expect(viewConfiguration.items).toEqual(['隣接階層の壁を透過表示','光源を表示','建物名を表示']);expect(viewConfiguration.fullscreenable).toBe(false);expect(viewConfiguration.automaticFullscreenItem).toBe(false);
+ expect(viewConfiguration.items).toEqual(['選択フィルター…','','隣接階層の壁を透過表示','光源を表示','建物名を表示']);expect(viewConfiguration.fullscreenable).toBe(false);expect(viewConfiguration.automaticFullscreenItem).toBe(false);
  const page=await application.firstWindow(),doc=structureDocument();doc.facilities[0].floorplan!.walls.push({id:'reference-only-wall',kind:'wall',start:point(40,40,4),end:point(48,40,4)},{id:'reference-only-fence',kind:'fence',start:point(40,56,4),end:point(48,56,4)});await page.locator('#file').setInputFiles({name:'view.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(doc))});await expect(page.locator('#status')).toContainText('読み込みました');await expect(page.getByRole('button',{name:'表示',exact:true})).toHaveCount(0);await enterRegionFromWorld(page);await selectFacility(page,doc.facilities[0],doc.division);await enterFloorplan(page);await switchFloor(page, '地下1階');
  /** OSの透過表示チェックを読む。@param なし @returns チェック状態 */
  async function checked():Promise<boolean>{return application.evaluate(/** OS表示メニューの状態を取得する。@param electron Electron API @returns チェック状態 */({Menu})=>Menu.getApplicationMenu()?.getMenuItemById('adjacent-walls')?.checked??false);}
@@ -183,10 +183,12 @@ async function nativeHelpWorkflow(): Promise<void> {
     await expect(navigation).toBeVisible();
     await expect(visibleChapter).toHaveCount(0);
     await expect(home).toBeHidden();
+    await expect(guide.locator('.guide-bar')).toBeHidden();
     await expect(navigation.getByRole('listitem')).toHaveCount(pages.length);
     for (const width of [1100, 640]) {
       await guide.setViewportSize({ width, height: width === 640 ? 480 : 820 });
-      expect(await guide.evaluate(/** 目次が表示幅に収まるか調べる。@param なし @returns 横スクロールの要否 */ () => document.documentElement.scrollWidth > innerWidth)).toBe(false);
+      await expectHelpTitleBar(application, guide);
+      expect(await guide.locator('main').evaluate(/** 目次が表示幅に収まるか調べる。@param main 本文 @returns 横スクロールの要否 */ main => main.scrollWidth > main.clientWidth || document.documentElement.scrollWidth > innerWidth)).toBe(false);
       await guide.screenshot({ path: pngPath(width === 640 ? 'desktop-guide-compact.png' : 'desktop-guide.png') });
     }
     await guide.setViewportSize({ width: 640, height: 700 });
@@ -204,13 +206,16 @@ async function nativeHelpWorkflow(): Promise<void> {
         await expect(guide.locator('#chapter-name')).toHaveText('第' + (index + 1) + '章　' + name);
         await expect(target).toBeInViewport();
         await expect(home).toBeInViewport();
+        expect((await guide.locator('header > h1').boundingBox())!.y).toBe(0);
         await home.click();
         await expect(navigation).toBeVisible();
+        await expect(guide.locator('main')).toHaveJSProperty('scrollTop', 0);
       }
     }
     const about = navigation.getByRole('link', { name: 'StoryMapEditorについて' });
     await about.press('Enter');
     await expect(guide.locator('#about h2')).toBeFocused();
+    await expectHelpTitleBar(application, guide);
     const overview = guide.locator('#about');
     await expect(overview).toContainText('.smepkg');
     await expect(overview).toContainText('「StoryMapEditor」→「StoryMapEditorについて」');
@@ -219,6 +224,7 @@ async function nativeHelpWorkflow(): Promise<void> {
     await expect(overview).toContainText(/StoryMapConverter.*旧形式の作品を新しい形式に変換.*別名で保存/);
     await expect(overview).not.toContainText(/\d+\.\d+/);
     await guide.setViewportSize({ width: 1100, height: 820 });
+    await expectHelpTitleBar(application, guide);
     await guide.screenshot({ path: pngPath('desktop-guide-about.png') });
     await guide.setViewportSize({ width: 640, height: 700 });
     const previous = guide.locator('a[rel="prev"]');
@@ -331,19 +337,29 @@ async function nativeHelpWorkflow(): Promise<void> {
           return image.naturalWidth > 0 && image.getBoundingClientRect().right <= document.documentElement.clientWidth;
         })).toBe(true);
       }
-      expect(await guide.evaluate(/** 各章の横方向のはみ出しを確認する。@param なし @returns はみ出しているか */ () => document.documentElement.scrollWidth > innerWidth)).toBe(false);
+      expect(await guide.locator('main').evaluate(/** 各章の横方向のはみ出しを確認する。@param main 本文 @returns はみ出しているか */ main => main.scrollWidth > main.clientWidth || document.documentElement.scrollWidth > innerWidth)).toBe(false);
     }
     await home.click();
     await guide.setViewportSize({ width: 1100, height: 820 });
     await navigation.locator('a[href="#tools-routes"]').click();
     await expect(guide.locator('#tools-routes')).toBeInViewport();
+    expect((await guide.locator('#tools-routes').boundingBox())!.y).toBeGreaterThanOrEqual((await guide.getByRole('banner').boundingBox())!.height);
     await guide.screenshot({ path: pngPath('desktop-guide-routes.png') });
     await guideWindow.evaluate(/** ヘルプを最小化する。@param target 対象 @returns なし */ (target) => target.minimize());
     await focusPage(application, editor); await application.evaluate(invokeMenu, 'help-guide'); await expect.poll(windowCount).toBe(2);
     await expect.poll(/** 再選択で既存ヘルプが復元されるか調べる。@param なし @returns 復元とフォーカス */ async () => guideWindow.evaluate(/** OS状態を読む。@param target 対象 @returns 前面に復元済みか */ (target) => !target.isMinimized() && target.isFocused())).toBe(true);
+    await expect(guide.locator('#tools-routes')).toBeInViewport();
     const licenseOpened = application.waitForEvent('window'); await application.evaluate(invokeMenu, 'help-licenses'); const licenses = await licenseOpened;
     licenses.on('request', recordRequest); await focusPage(application, licenses);
     await expect(licenses.getByRole('heading', { name: 'StoryMapEditor・StoryMapConverter - ライセンス', exact: true })).toBeVisible();
+    await expectHelpTitleBar(application, licenses);
+    await licenses.setViewportSize({ width: 640, height: 480 });
+    await expectHelpTitleBar(application, licenses);
+    await licenses.getByRole('link', { name: '商用利用と成果物', exact: true }).click();
+    await expect(licenses.locator('#commercial')).toBeInViewport();
+    expect((await licenses.locator('#commercial').boundingBox())!.y).toBeGreaterThanOrEqual((await licenses.getByRole('banner').boundingBox())!.height);
+    await licenses.screenshot({ path: pngPath('desktop-licenses-compact.png'), scale: 'css' });
+    await licenses.setViewportSize({ width: 1100, height: 820 });
     await expect(licenses.getByRole('banner')).toHaveCSS('background-color', 'oklch(0.278 0.033 256.848)');
     await expect(licenses.getByRole('banner')).toHaveCSS('color', 'rgb(255, 255, 255)');
     await expect(licenses.getByRole('navigation').getByRole('link')).toHaveText(['利用条件', '商用利用と成果物', '本体の再配布', '第三者ライセンス']);
@@ -396,6 +412,8 @@ async function nativeHelpWorkflow(): Promise<void> {
       await expect(toggle).toBeFocused();
       await expect(licenses).toHaveURL(listingUrl);
     }
+    const fullHeight = await licenses.locator('main').evaluate(/** 本文全体を証跡に収める高さを測る。@param main 本文 @returns ヘッダーを含む高さ */ main => main.getBoundingClientRect().top + main.scrollHeight);
+    await licenses.setViewportSize({ width: 1100, height: fullHeight });
     await licenses.screenshot({ path: pngPath('desktop-licenses.png'), fullPage: true });
     expect(networkRequests).toEqual([]);
     await guide.close(); await licenses.close(); await focusPage(application, editor);
@@ -533,3 +551,394 @@ async function nativeAboutWorkflow(): Promise<void> {
 }
 
 test('Aboutのアプリ番号と対応データフォーマットは配布物・保存処理に一致する', nativeAboutWorkflow);
+
+/** 作品との関連を保ちながら、移動と前後関係を独立させる。@param なし @returns 完了 */
+async function independentFilterWindow(): Promise<void> {
+  const env: Record<string,string> = { ...process.env as Record<string,string>, STORYMAP_SETTINGS_DIR: test.info().outputPath('independent-filter-settings') };
+  delete env.ELECTRON_RUN_AS_NODE;
+  await mkdir(env.STORYMAP_SETTINGS_DIR, { recursive: true });
+  const application = await _electron.launch({ executablePath: 'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor', env });
+  try {
+    const page = await application.firstWindow();
+    await page.locator('#file').setInputFiles({ name: 'independent.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(createDocument())) });
+    await expect(page.locator('#status')).toContainText('読み込みました');
+    await waitForNativeMenu(application, 'selection-filter');
+    const opened = application.waitForEvent('window');
+    await application.evaluate(invokeMenu, 'selection-filter');
+    const panel = await opened;
+    await expect(panel.locator('wa-checkbox').first()).toBeVisible();
+    const filter = await application.browserWindow(panel);
+    const owner = await application.browserWindow(page);
+    const initial = await filter.evaluate(/** OSの親子関係と配置を読む。@param w フィルター @returns 表示状態 */ w => ({
+      independent: w.getParentWindow() === null, top: w.isAlwaysOnTop(), bounds: w.getBounds(),
+    }));
+    expect(initial.independent).toBe(true);
+    expect(initial.top).toBe(false);
+    const header = panel.locator('.filter-panel > header');
+    await expect(header).toHaveText('選択フィルター');
+    await expect(header).toHaveCSS('-webkit-app-region', 'drag');
+    await expect(header).toHaveCSS('height', '42px');
+    expect(await filter.evaluate(/** OS標準タイトルバーとの二重表示を調べる。@param w フィルター @returns 上端の余白 */ w =>
+      w.getContentBounds().y - w.getBounds().y)).toBe(0);
+    await focusPage(application, page);
+    await owner.evaluate(/** 作品だけを移動する。@param w 作品 @returns なし */ w => {
+      const { x, y } = w.getBounds();
+      w.setPosition(x + 50, y);
+    });
+    expect(await filter.evaluate(/** 移動後の配置を読む。@param w フィルター @returns 範囲 */ w => w.getBounds())).toEqual(initial.bounds);
+    await waitForNativeMenu(application, 'selection-filter');
+    await application.evaluate(invokeMenu, 'selection-filter');
+    await expect.poll(/** 同じ画面の再表示を待つ。@param なし @returns フォーカスの有無 */ () =>
+      filter.evaluate(/** 前面の画面を確認する。@param w フィルター @returns 選択中か */ w => w.isFocused())).toBe(true);
+    expect(application.windows()).toHaveLength(2);
+    if (initial.bounds.height === 810) {
+      expect(await panel.locator('main').evaluate(/** 標準の高さで全項目が収まるか調べる。@param list 一覧 @returns はみ出した高さ */ list =>
+        list.scrollHeight - list.clientHeight)).toBe(0);
+    }
+    await filter.evaluate(/** 最小サイズに縮める。@param w フィルター @returns なし */ w => {
+      const [width, height] = w.getMinimumSize();
+      w.setSize(width, height);
+    });
+    await expect(header).toHaveCSS('width', '292px');
+    expect(await panel.locator('main').evaluate(/** 最小幅でアイコンと文字が一覧に収まるか調べる。@param list 一覧 @returns 横のはみ出し */ list =>
+      list.scrollWidth - list.clientWidth)).toBe(0);
+    const titleBounds = await header.boundingBox(), reset = panel.getByRole('button', { name: 'リセット' });
+    const resetBounds = await reset.boundingBox();
+    const last = panel.locator('section > wa-checkbox').last();
+    await expect(last).not.toBeInViewport();
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toBeInViewport();
+    expect(await header.boundingBox()).toEqual(titleBounds);
+    expect(await reset.boundingBox()).toEqual(resetBounds);
+    await expect(reset).toBeInViewport();
+    await last.hover();
+    const hint = panel.getByRole('tooltip');
+    await expect(hint).toBeVisible();
+    const hintBounds = (await hint.boundingBox())!;
+    expect(hintBounds.y + hintBounds.height).toBeLessThan((await panel.locator('footer').boundingBox())!.y);
+    await last.click();
+    await expect(panel.getByRole('button',{name:'確定'})).toBeEnabled();
+    await expect(panel.getByRole('button',{name:'キャンセル'})).toBeVisible();
+    expect(await panel.locator('footer').evaluate(/** 最小幅でも下部の3操作が収まるか調べる。@param bar 操作欄 @returns 横のはみ出し */ bar =>
+      bar.scrollWidth - bar.clientWidth)).toBe(0);
+    await panel.mouse.move(5,5);
+    await panel.screenshot({ path: pngPath('filter-title-minimum.png'), scale: 'css', animations:'disabled' });
+    await focusPage(application, page);
+    await waitForNativeMenu(application, 'close-work');
+    const closed = panel.waitForEvent('close');
+    await application.evaluate(invokeMenu, 'close-work');
+    await closed;
+    expect(page.isClosed()).toBe(false);
+  } finally { await application.evaluate(quitApp); await application.close(); }
+}
+test('選択フィルターは独立して移動し、メニューで再表示でき、作品とともに閉じる', independentFilterWindow);
+
+/** 地域の選択フィルターで施設の背面を塗り、設定の維持と編集中のロックを確認する。@param なし @returns 完了 */
+async function selectionFilterWindow():Promise<void> {
+  const {addFacility}=await import('../../../../src/features/map/document.ts');
+  const {canvasPoint}=await import('../../../helpers/canvas.ts');
+  const env:Record<string,string>={};
+  for(const [key,value] of Object.entries(process.env)) if(key!=='ELECTRON_RUN_AS_NODE' && value!==undefined) env[key]=value;
+  env.STORYMAP_SETTINGS_DIR=test.info().outputPath('filter-settings');
+  await mkdir(env.STORYMAP_SETTINGS_DIR,{recursive:true});
+  const application=await _electron.launch({executablePath:'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor',env});
+  try {
+    const page=await application.firstWindow(),doc=createDocument(),facility=addFacility(doc,2,2);
+    facility.name='倉庫';
+    await page.locator('#file').setInputFiles({name:'filter.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(doc))});
+    await expect(page.locator('#status')).toContainText('読み込みました');
+    /** 選択フィルターをメニューから開く。@param なし @returns 操作対象 */
+    async function openPanel():Promise<Page>{
+      await focusPage(application,page);
+      await waitForNativeMenu(application,'selection-filter');
+      const opened=application.waitForEvent('window');
+      await application.evaluate(invokeMenu,'selection-filter');
+      const panel=await opened;
+      await expect(panel.locator('wa-checkbox').first()).toBeVisible();
+      return panel;
+    }
+    const panel=await openPanel();
+    await expect(panel.locator('section > wa-checkbox')).toHaveCount(34);
+    await expect(panel.locator('h2 wa-checkbox')).toHaveCount(5);
+    await expect(panel.locator('section > wa-checkbox > .filter-icon[aria-hidden=true] > svg')).toHaveCount(34);
+    await expect(panel.locator('h2 .filter-icon, .swatch')).toHaveCount(0);
+    await expect(panel.getByText('柱',{exact:true}).locator('.filter-icon')).toHaveAttribute('data-icon','square');
+    await expect(panel.getByText('砂利',{exact:true}).locator('.filter-icon svg')).toHaveAttribute('stroke-width','1');
+    await expect(panel.getByText('土',{exact:true}).locator('.filter-icon svg')).toHaveAttribute('stroke-width','2');
+    await expect(panel.locator('.filter-icon[data-icon=road] .road-badge')).toHaveText(['主','副']);
+    await expect(panel.getByRole('checkbox',{name:'その他の道',exact:true})).toBeChecked();
+    const tooltip = panel.getByRole('tooltip');
+    const water = panel.getByText('水域',{exact:true}), mountain = panel.getByText('山',{exact:true});
+    const waterIcon = water.locator('.filter-icon');
+    await expect(waterIcon).toHaveAttribute('data-icon','droplet');
+    await waterIcon.hover();
+    await expect(tooltip).toHaveText('ワールド・地域・間取りに適用されます');
+    await panel.screenshot({path:pngPath('filter-modes.png'),scale:'css'});
+    await mountain.locator('[part=control]').hover();
+    await expect(tooltip).toHaveText('ワールド・地域に適用されます');
+    await panel.getByText('通行',{exact:true}).hover();
+    await expect(tooltip).toBeHidden();
+    await panel.getByRole('checkbox',{name:'街道',exact:true}).focus();
+    await expect(tooltip).toHaveText('地域・間取りに適用されます');
+    await panel.getByText('家具',{exact:true}).hover();
+    await expect(tooltip).toHaveText('間取りに適用されます');
+    const confirm=panel.getByRole('button',{name:'確定'}), cancel=panel.getByRole('button',{name:'キャンセル'});
+    const reset=panel.getByRole('button',{name:'リセット'});
+    await expect(confirm).toBeDisabled();
+    await expect(cancel).toBeHidden();
+    await waterIcon.click();
+    await expect(confirm).toBeEnabled();
+    await expect(page.locator('.world-tools [data-world-tool=water]')).not.toHaveAttribute('disabled','');
+    await panel.getByText('施設',{exact:true}).click();
+    await enterRegionFromWorld(page);
+    await expect(panel.getByRole('checkbox',{name:'水域',exact:true})).not.toBeChecked();
+    await expect(page.locator('#map-tools [data-tool=water]')).not.toHaveAttribute('disabled','');
+    await expect(page.locator('#map-tools [data-tool=facility]')).not.toHaveAttribute('disabled','');
+    await confirm.click();
+    await expect(page.locator('#map-tools [data-tool=water]')).toHaveAttribute('disabled','');
+    await expect(page.locator('#map-tools [data-tool=facility]')).toHaveAttribute('disabled','');
+    await expect(confirm).toBeDisabled();
+    await water.click();
+    await mountain.click();
+    await expect(page.locator('#map-tools [data-tool=water]')).toHaveAttribute('disabled','');
+    await expect(page.locator('#map-tools [data-tool=mountain]')).not.toHaveAttribute('disabled','');
+    await confirm.click();
+    await expect(page.locator('#map-tools [data-tool=water]')).not.toHaveAttribute('disabled','');
+    await expect(page.locator('#map-tools [data-tool=mountain]')).toHaveAttribute('disabled','');
+    await water.click();
+    await reset.click();
+    await expect(panel.locator('section > wa-checkbox').getByRole('checkbox',{checked:true})).toHaveCount(34);
+    await expect(cancel).toBeHidden();
+    await expect(page.locator('#map-tools [data-tool=facility]')).not.toHaveAttribute('disabled','');
+    const canvas=page.locator('#map-canvas'), at=await canvasPoint(page,{x:2.2,y:2.2});
+    /** 背面の塗りと復元を同じ画素で比べる。@param なし @returns RGB */
+    async function pixel():Promise<number[]> {
+      return canvas.evaluate(/** 描画バッファで採色する。@param el キャンバス @param pos CSS位置 @returns RGB */ (el,pos)=>{
+        const c=el as HTMLCanvasElement,d=c.width/c.getBoundingClientRect().width;
+        return [...c.getContext('2d')!.getImageData(pos.x*d,pos.y*d,1,1).data].slice(0,3);
+      },at);
+    }
+    const group=panel.getByRole('checkbox',{name:'設置物',exact:true}), box=panel.getByRole('checkbox',{name:'施設',exact:true});
+    const facilityTool=page.locator('#map-tools [data-tool=facility]').getByRole('button');
+    await panel.getByText('設置物',{exact:true}).click();
+    await expect(facilityTool).toBeEnabled();
+    await confirm.click();
+    await expect(facilityTool).toBeDisabled();
+    await expect(page.locator('#map-tools [data-tool=direction]').getByRole('button')).toBeDisabled();
+    await panel.getByRole('button',{name:'リセット'}).click();
+    await expect(facilityTool).toBeEnabled();
+    await selectFacility(page,facility,doc.division);
+    await focusPage(application,page);
+    await canvas.focus();
+    await waitForNativeMenu(application,'copy');
+    await application.evaluate(invokeMenu,'copy');
+    await expect(page.locator('#status')).toContainText('倉庫」をコピーしました');
+    await waitForNativeMenu(application,'paste');
+    await panel.getByText('施設',{exact:true}).click();
+    await expect(group).toHaveAttribute('aria-checked','mixed');
+    await expect(facilityTool).toBeEnabled();
+    await expect(page.locator('#selection-actions [data-action=object-name]')).toBeVisible();
+    await panel.mouse.move(5,5);
+    await panel.screenshot({path:pngPath('filter-draft.png'),scale:'css',animations:'disabled'});
+    await cancel.click();
+    await expect(group).toBeChecked();
+    await expect(box).toBeChecked();
+    await water.click();
+    await reset.click();
+    await expect(panel.getByRole('checkbox',{name:'水域',exact:true})).toBeChecked();
+    await expect(page.locator('#selection-actions [data-action=object-name]')).toBeVisible();
+    await expect(confirm).toBeDisabled();
+    await expect(cancel).toBeHidden();
+    await panel.getByText('施設',{exact:true}).click();
+    await confirm.click();
+    await expect(facilityTool).toBeDisabled();
+    await expect(page.locator('#selection-actions [data-action=object-name]')).toBeHidden();
+    await focusPage(application,page);
+    await canvas.focus();
+    await waitForNativeMenu(application,'selection-filter');
+    await expect.poll(/** ペーストの有効状態を取得する。@param なし @returns 貼付可能か */ () =>
+      application.evaluate(/** 編集メニューを調べる。@param electron Electron API @returns ペーストの状態 */
+        ({Menu}) => Menu.getApplicationMenu()?.getMenuItemById('paste')?.enabled)).toBe(false);
+    await panel.screenshot({path:pngPath('selection-filter.png')});
+    await canvas.click({position:at});
+    await expect(page.locator('#selection-actions [data-action=object-name]')).toBeHidden();
+    const before=await pixel();
+    await page.locator('#map-tools [data-tool=water]').click();
+    await canvas.click({position:at});
+    await expect.poll(pixel).not.toEqual(before);
+    const painted=await pixel();
+    await water.click();
+    await expect(confirm).toBeEnabled();
+    expect(await pixel()).toEqual(painted);
+    await water.click();
+    await expect(confirm).toBeDisabled();
+    await water.click();
+    await confirm.click();
+    await expect.poll(pixel).not.toEqual(painted);
+    const faded=await pixel();
+    await water.click();
+    await expect(confirm).toBeEnabled();
+    expect(await pixel()).toEqual(faded);
+    await confirm.click();
+    await expect.poll(pixel).toEqual(painted);
+    await mountain.click();
+    await page.locator('#undo').click();
+    await expect.poll(pixel).toEqual(before);
+    await expect(box).not.toBeChecked();
+    await page.locator('#map-tools [data-tool=track]').click();
+    await canvas.click({position:await canvasPoint(page,{x:5.25,y:5.25})});
+    await expect(panel.getByText('編集作業中')).toBeVisible();
+    await expect(box).toBeDisabled();
+    for (const label of ['リセット','キャンセル','確定']) {
+      await expect(panel.locator('footer wa-button').filter({hasText:label})).toHaveAttribute('disabled','');
+    }
+    const header = panel.locator('.filter-panel > header'), lock = panel.locator('.filter-lock');
+    await expect(header).toHaveCSS('-webkit-app-region','drag');
+    expect((await lock.boundingBox())!.y).toBe((await header.boundingBox())!.height);
+    await panel.screenshot({path:pngPath('selection-filter-lock.png'),animations:'disabled'});
+    await page.keyboard.press('Escape');
+    await expect(panel.getByText('編集作業中')).toBeHidden();
+    await expect(confirm).toBeEnabled();
+    await expect(panel.getByRole('checkbox',{name:'山',exact:true})).not.toBeChecked();
+    const prompts = await application.evaluateHandle(/** 破棄確認で一度戻り、二度目に破棄する。@param electron Electron API @returns 確認メッセージ */ ({dialog}) => {
+      const messages: string[] = [];
+      /** ネイティブ確認の文面を記録して応答する。@param args ダイアログ引数 @returns ボタン番号 */
+      function answer(...args: unknown[]): number {
+        messages.push((args.at(-1) as Electron.MessageBoxSyncOptions).message);
+        return messages.length === 1 ? 0 : 1;
+      }
+      dialog.showMessageBoxSync = answer;
+      return messages;
+    });
+    const windowHandle = await application.browserWindow(panel);
+    await windowHandle.evaluate(/** 未確定のまま閉じようとする。@param w フィルター @returns なし */ w => w.close());
+    await expect.poll(/** 破棄確認を待つ。@param なし @returns メッセージ一覧 */ () => prompts.jsonValue()).toEqual([expect.stringContaining('選択フィルター')]);
+    await expect(confirm).toBeEnabled();
+    await expect(panel.getByRole('checkbox',{name:'山',exact:true})).not.toBeChecked();
+    const closed=panel.waitForEvent('close');
+    await windowHandle.evaluate(/** 破棄を選んで閉じる。@param w フィルター @returns なし */ w => w.close());
+    await closed;
+    expect(await prompts.jsonValue()).toHaveLength(2);
+    const again=await openPanel();
+    await expect(again.getByRole('checkbox',{name:'山',exact:true})).toBeChecked();
+    await expect(again.getByRole('checkbox',{name:'施設',exact:true})).not.toBeChecked();
+    await again.getByRole('checkbox',{name:'設置物',exact:true}).press('Space');
+    await expect(facilityTool).toBeDisabled();
+    await again.getByRole('button',{name:'確定'}).click();
+    await expect(facilityTool).toBeEnabled();
+    await selectFacility(page,facility,doc.division);
+    await focusPage(application,page);
+    await canvas.focus();
+    await waitForNativeMenu(application,'paste');
+  } finally { await application.evaluate(quitApp); await application.close(); }
+}
+test('地域の選択フィルターは施設の背面編集・Undo・一括切り替え・作図ロックに対応する',selectionFilterWindow);
+
+/** ワールドから間取りまで同じフィルターを保ち、家具越しに床を選択する。@param なし @returns 完了 */
+async function sharedFilterFloorplan():Promise<void> {
+  const {createFloorplan}=await import('../../../../src/features/floorplan/document.ts');
+  const {addFacility}=await import('../../../../src/features/map/document.ts');
+  const {makeObject}=await import('../../../../src/features/placed-assets/objects.ts');
+  const {rectangle}=await import('../../../../src/utils/grid.ts');
+  const {canvasPoint,returnToMap}=await import('../../../helpers/canvas.ts');
+  const env:Record<string,string>={};
+  for (const [key,value] of Object.entries(process.env)) if (key!=='ELECTRON_RUN_AS_NODE' && value!==undefined) env[key]=value;
+  env.STORYMAP_SETTINGS_DIR=test.info().outputPath('shared-filter-settings');
+  await mkdir(env.STORYMAP_SETTINGS_DIR,{recursive:true});
+  const application=await _electron.launch({executablePath:'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor',env});
+  try {
+    const page=await application.firstWindow(),doc=createDocument(),facility=addFacility(doc,2,2);
+    const plan=facility.floorplan=createFloorplan(doc,facility,false);
+    plan.entrances=[];
+    plan.site=rectangle({x:0,y:0},{x:47,y:47});
+    for(const cell of plan.site) plan.floors[cell]='wood';
+    const desk=makeObject('furniture',2,2,plan.division);
+    desk.paletteId=doc.palettes.floorplan[0].id;
+    desk.color=doc.palettes.floorplan[0].color;
+    plan.objects.push(desk);
+    const file={name:'shared.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(doc))};
+    await page.locator('#file').setInputFiles(file);
+    await expect(page.getByLabel('ワールド表示キャンバス')).toBeVisible();
+    await waitForNativeMenu(application,'selection-filter');
+    const opened=application.waitForEvent('window');
+    await application.evaluate(invokeMenu,'selection-filter');
+    const panel=await opened;
+    const confirm=panel.getByRole('button',{name:'確定'});
+    await panel.getByText('水域',{exact:true}).click();
+    await confirm.click();
+    await expect(page.locator('.world-tools [data-world-tool=water]')).toHaveAttribute('disabled','');
+    await panel.getByText('山',{exact:true}).click();
+    await expect(confirm).toBeEnabled();
+    const previous=await page.locator('.world-header').elementHandle();
+    await page.locator('#file').setInputFiles({...file,name:'reopened.smepkg'});
+    await expect.poll(/** 作品の切り替えと確認メッセージを確認する。@param なし @returns 読み込み結果 */ () =>
+      page.evaluate(/** 表示中の状態を取得する。@param header 元作品のヘッダー @returns 状態 */ header =>
+        header?.isConnected ? document.querySelector('dialog[open]')?.textContent ?? document.querySelector('#status')?.textContent : '更新済み', previous)).toBe('更新済み');
+    await expect(page.locator('.world-tools [data-world-tool=water]')).not.toHaveAttribute('disabled','');
+    await expect(panel.locator('section > wa-checkbox').getByRole('checkbox',{checked:true})).toHaveCount(34);
+    await expect(confirm).toBeDisabled();
+    await panel.mouse.move(5,5);
+    await panel.screenshot({path:pngPath('filter-all.png'),scale:'css',animations:'disabled'});
+    await panel.getByText('山',{exact:true}).click();
+    await expect(confirm).toBeEnabled();
+    await page.locator('#file').setInputFiles(file);
+    await expect(panel.locator('section > wa-checkbox').getByRole('checkbox',{checked:true})).toHaveCount(34);
+    await expect(confirm).toBeDisabled();
+    const furniture=panel.getByText('家具',{exact:true});
+    await furniture.click();
+    await enterRegionFromWorld(page);
+    await expect(panel.locator('wa-checkbox').first()).toBeVisible();
+    await selectFacility(page,doc.facilities[0],doc.division);
+    await enterFloorplan(page);
+    const tool=page.locator('#plan-tools [data-plan-tool=furniture]'), canvas=page.locator('#map-canvas');
+    await expect(tool).not.toHaveAttribute('disabled','');
+    await expect(panel.getByRole('checkbox',{name:'家具',exact:true})).not.toBeChecked();
+    await confirm.click();
+    await expect(tool).toHaveAttribute('disabled','');
+    const at=await canvasPoint(page,{x:2.62,y:2.62});
+    await canvas.click({position:at});
+    await expect(page.locator('#selection-actions [data-action=plan-floor-shape]')).toBeVisible();
+    const {eraser}=await import('../../../helpers/editor-workspace.ts');
+    await eraser(page,['objects','floors']);
+    /** 同じ位置で家具と床の合成色を取得する。@param なし @returns RGB */
+    async function sample():Promise<number[]> {
+      return canvas.evaluate(/** 画面座標を描画バッファに変換する。@param el 図面 @param pos CSS座標 @returns RGB */ (el,pos)=>{
+        const c=el as HTMLCanvasElement,d=c.width/c.getBoundingClientRect().width;
+        return [...c.getContext('2d')!.getImageData(pos.x*d,pos.y*d,1,1).data].slice(0,3);
+      },at);
+    }
+    const dimmed=await sample();
+    await canvas.click({position:at,modifiers:['Shift']});
+    await expect.poll(sample).not.toEqual(dimmed);
+    await expect(page.locator('#undo')).toBeEnabled();
+    await page.locator('#undo').click();
+    await expect.poll(sample).toEqual(dimmed);
+    await expect(tool).toHaveAttribute('disabled','');
+    await page.locator('#plan-tools [data-plan-tool=select]').click();
+    await furniture.click();
+    await confirm.click();
+    await expect(tool).not.toHaveAttribute('disabled','');
+    await expect.poll(sample).not.toEqual(dimmed);
+    await canvas.click({position:at});
+    await expect(page.locator('#selection-actions [data-action=plan-object-settings]')).toBeVisible();
+    await panel.getByText('壁',{exact:true}).click();
+    await confirm.click();
+    const wall=page.locator('#plan-tools [data-plan-tool=wall]');
+    await expect(wall).not.toHaveAttribute('disabled','');
+    await wall.click();
+    await expect(wall).toHaveClass(/active/);
+    await panel.getByText('柱',{exact:true}).click();
+    await confirm.click();
+    await expect(wall).toHaveAttribute('disabled','');
+    await panel.getByText('地形',{exact:true}).click();
+    await confirm.click();
+    await expect(page.locator('#plan-tools [data-plan-tool=water]')).toHaveAttribute('disabled','');
+    await returnToMap(page);
+    await expect(page.locator('#map-tools [data-tool=water]')).toHaveAttribute('disabled','');
+    await page.locator('[data-action=world-back]').click();
+    await expect(page.locator('.world-view')).toBeVisible();
+    await expect(page.locator('.world-tools [data-world-tool=water]')).toHaveAttribute('disabled','');
+    await expect(panel.locator('section > wa-checkbox')).toHaveCount(34);
+  } finally { await application.evaluate(quitApp); await application.close(); }
+}
+test('選択フィルターはワールド・地域・間取りで共有し、作品を開くと初期化する',sharedFilterFloorplan);

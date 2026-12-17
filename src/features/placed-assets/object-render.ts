@@ -1,3 +1,4 @@
+import { filteredOpacity } from '../selection-filter/model.ts';
 import { objectDisplayName } from './object-name.ts';
 import { scaledPixels, objectTextStroke } from '../canvas/metrics.ts';
 import { rectangularName } from '../labels/resize.ts';
@@ -9,11 +10,13 @@ import type { PlanObject } from './objects.ts';
 import { position } from '../../utils/grid.ts';
 import { drawSelectionCorner, outline } from '../canvas/render.ts';
 
-/** 汎用設置物と形状内に収めた名称を描く。編集・PNGで共用する。@param ctx 描画先 @param plan 間取り @param scale 基準セル画素 @param ox 原点横 @param oy 原点縦 @param grid 編集表示 @param selected 選択ID @param readOnly 閲覧専用か @param names 名称表示 @returns なし */
-export function drawObjects(ctx: CanvasRenderingContext2D, plan: Floorplan, scale: number, ox: number, oy: number, grid: boolean, selected?: string, readOnly = false, names=true): void {
+/** 汎用設置物と形状内に収めた名称を描く。編集・PNGで共用する。@param ctx 描画先 @param plan 間取り @param scale 基準セル画素 @param ox 原点横 @param oy 原点縦 @param grid 編集表示 @param selected 選択ID @param readOnly 閲覧専用か @param names 名称表示 @param filter 選択対象外の種類 @returns なし */
+export function drawObjects(ctx: CanvasRenderingContext2D, plan: Floorplan, scale: number, ox: number, oy: number, grid: boolean, selected?: string, readOnly = false, names=true, filter?:ReadonlySet<string>): void {
   const step = scale / plan.division;
   for (const item of plan.objects) {
-    const cells = item.cells, origin = position(item.origin, plan.division), x = ox + origin.x * step, y = oy + origin.y * step; ctx.save(); ctx.fillStyle = item.color;
+    const cells = item.cells, origin = position(item.origin, plan.division), x = ox + origin.x * step, y = oy + origin.y * step; ctx.save();
+    if (filter?.has(item.kind)) ctx.globalAlpha *= filteredOpacity;
+    ctx.fillStyle = item.color;
     ctx.save(); ctx.translate(x, y); ctx.scale(step, step); ctx.fill(facilityFillPath(cells, step)); ctx.restore();
     outline(ctx, cells, step, x, y, item.id === selected ? '#226e48' : '#4b4945');
     if (grid && selected === item.id && rectangularName(item.cells)) drawSelectionCorner(ctx, shapeBounds(cells), step, x, y, readOnly, '#226e48');
