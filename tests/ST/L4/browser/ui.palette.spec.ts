@@ -25,9 +25,9 @@ for (const readOnly of [false, true]) {
     await expectTools('#plan-tools', ['選択', '計測'], '水域');
     if (!readOnly) {
       const palette = page.locator('#plan-tools');
-      await expect(palette.getByRole('button', { name: '線路を再接続', exact: true })).toBeEnabled();
+      await expect(palette.getByRole('button', { name: '線路の再接続', exact: true })).toBeEnabled();
       await switchFloor(page, '2階');
-      await expect(palette.getByRole('button', { name: '線路を再接続', exact: true })).toHaveCount(0);
+      await expect(palette.getByRole('button', { name: '線路の再接続', exact: true })).toHaveCount(0);
       await expect(palette.getByRole('button', { name: '水域', exact: true })).toHaveCount(0);
       await expect(palette.getByRole('button', { name: '家具', exact: true })).toBeEnabled();
     }
@@ -72,7 +72,7 @@ test('色を選ぶ共通一覧は約10件の高さで残りの色をスクロー
   await chooseLastColor();
   await confirm.click();
 
-  await page.getByRole('button', { name: '名称範囲を置く', exact: true }).click();
+  await page.getByRole('button', { name: '名称範囲', exact: true }).click();
   await clickCell(page, 32, 20);
   await expect(dialog.getByRole('heading', { name: '名称範囲を設定', exact: true })).toBeVisible();
   await chooseLastColor();
@@ -296,7 +296,7 @@ test('ワールドの共通アイコンパレットと描画域右上のブラ�
   expect(area.x + area.width - box.x - box.width).toBeCloseTo(22, 0);
   expect(box.y - area.y).toBeCloseTo(CANVAS_METRICS.rulerPx + 12, 0);
   await tools.getByRole('button', { name: '消しゴム', exact: true }).click(); await expect(panel.getByRole('group', { name: '消去対象' })).toBeVisible();
-  for (const name of ['選択', '名称範囲を置く', '計測']) { await tools.getByRole('button', { name, exact: true }).click(); await expect(panel).toBeHidden(); }
+  for (const name of ['選択', '名称範囲', '計測']) { await tools.getByRole('button', { name, exact: true }).click(); await expect(panel).toBeHidden(); }
   await page.setViewportSize({ width: 1000, height: 720 }); await tools.getByRole('button', { name: '水域', exact: true }).click(); await expect(panel).toBeVisible();
   const narrowArea = (await page.locator('.world-map-area').boundingBox())!, narrowPanel = (await panel.boundingBox())!;
   expect(narrowArea.x + narrowArea.width - narrowPanel.x - narrowPanel.width).toBeCloseTo(22, 0);
@@ -309,7 +309,7 @@ async function expectNameTag(page: Page, selector: string): Promise<void> {
   const placement = tools.locator('.section').filter({ has: page.getByRole('heading', { name: '設置物', exact: true }) });
   const tag = placement.locator('[data-icon=tag]');
   await expect(tag.locator('svg')).toBeVisible();
-  await expect(tag.getByRole('button')).toHaveAccessibleName('名称範囲を置く');
+  await expect(tag.getByRole('button')).toHaveAccessibleName('名称範囲');
   for (const name of ['四角形で範囲選択', 'ブラシで範囲選択', '範囲に名称を設定', '範囲選択をクリア']) {
     await expect(tools.getByRole('button', { name, exact: true })).toHaveCount(0);
   }
@@ -323,7 +323,7 @@ test('ワールドのパレットは共通グループ順と指定アイコン�
   await expect(page.locator('.world-tools [data-world-tool=stone]')).toHaveCount(0);
   await expect(page.locator('.world-tools [data-world-tool=set-route]')).toHaveAttribute('data-icon','arrow-fork');
   await expect(page.locator('.world-tools [data-world-tool=route]')).toBeEnabled();
-  for (const name of ['街道', 'その他の道', 'トンネルを設置', '線路を描く', '線路を再接続']) await expect(page.locator('.world-tools').getByRole('button', { name, exact: true })).toHaveCount(0);
+  for (const name of ['街道', 'その他の道', 'トンネル', '線路', '線路の再接続']) await expect(page.locator('.world-tools').getByRole('button', { name, exact: true })).toHaveCount(0);
 });
 
 test('拡張パネルを右端で開閉し、未確定の編集は切替・閉じる操作で確認する', /** 配置と排他的な状態、3種類の入力の破棄と取消を確認する。@param fixtures ブラウザ画面 @returns 完了 */ async ({ page }) => {

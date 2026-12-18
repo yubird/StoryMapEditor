@@ -20,7 +20,7 @@ async function open(page:Page,doc:MapDocument):Promise<void>{await page.goto('/'
 /** 基準セル座標でドラッグする。@param page 画面 @param a 始点 @param b 終点 @returns 完了 */
 async function drag(page:Page,a:[number,number],b:[number,number]):Promise<void>{const from=await canvasPoint(page,{x:a[0],y:a[1]}),to=await canvasPoint(page,{x:b[0],y:b[1]}),box=(await page.locator('#map-canvas').boundingBox())!;await page.mouse.move(box.x+from.x,box.y+from.y);await page.mouse.down();await page.mouse.move(box.x+to.x,box.y+to.y,{steps:5});await page.mouse.up();}
 /** 長押しメニューから矩形柱を選ぶ。@param page 画面 @returns 完了 */
-async function pillarTool(page:Page):Promise<void>{await page.getByRole('button',{name:'壁を描く',exact:true}).hover();await page.mouse.down();await expect(page.getByRole('menu',{name:'壁の描き方'})).toBeVisible();await page.mouse.up();await page.getByRole('menuitem',{name:'柱（矩形）',exact:true}).click();}
+async function pillarTool(page:Page):Promise<void>{await page.getByRole('button',{name:'壁',exact:true}).hover();await page.mouse.down();await expect(page.getByRole('menu',{name:'壁の描き方'})).toBeVisible();await page.mouse.up();await page.getByRole('menuitem',{name:'柱（矩形）',exact:true}).click();}
 /** 設置・移動・拡縮・床保護・個別削除・保存・履歴と描画を検証する。@param fixture 画面 @returns 完了 */
 async function workflow({page}:{page:Page}):Promise<void>{
  const doc=documentWithFloor();await open(page,doc);await pillarTool(page);await drag(page,[.5,.5],[1,1]);await expect(page.locator('#toast')).toContainText('床材');expect((await saved(page, true)).facilities[0].floorplan!.pillars).toBeUndefined();
@@ -34,7 +34,7 @@ test('壁長押しから矩形柱を配置・移動・拡縮・削除し、床�
 /** 壁と柱が接続しても柱の占有に戸・窓を取り付けられない。@param fixture 画面 @returns 完了 */
 async function fixturesAndPng({page}:{page:Page}):Promise<void>{
  const doc=documentWithFloor(),plan=doc.facilities[0].floorplan!;plan.pillars=[{id:'pillar',origin:point(8,8,4),width:2,height:4}];plan.walls=[{id:'wall',kind:'wall',start:point(4,10,4),end:point(16,10,4)}];await open(page,doc);
- for(const name of ['戸を置く','窓を置く']){await page.getByRole('button',{name,exact:true}).click();await drag(page,[2,2.5],[2.5,2.5]);await expect(page.locator('#toast')).toContainText('柱');expect((await saved(page, true)).facilities[0].floorplan!.fixtures).toEqual([]);}
+ for(const name of ['戸','窓']){await page.getByRole('button',{name,exact:true}).click();await drag(page,[2,2.5],[2.5,2.5]);await expect(page.locator('#toast')).toContainText('柱');expect((await saved(page, true)).facilities[0].floorplan!.fixtures).toEqual([]);}
  const waiting=page.waitForEvent('download');await page.getByRole('button',{name:'PNG出力',exact:true}).click(); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();const file=await waiting,bytes=await readFile((await file.path())!);expect(bytes.readUInt32BE(16)).toBe(512);
  const pixel=await page.evaluate(
   /** PNGの柱内部を読む。接続壁の輪郭が柱内部へ線として残らないことも確認する。@param encoded PNG @returns RGB */

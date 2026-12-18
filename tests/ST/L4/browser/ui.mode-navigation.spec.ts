@@ -150,7 +150,7 @@ async function historyBoundary({ page }: { page: Page }): Promise<void> {
   await page.locator('#selection-actions').getByRole('button', { name: '間取りを編集', exact: true }).click();
   await page.getByRole('button', { name: '履歴を破棄して切り替える', exact: true }).click();
   await expect(page.locator('#undo').getByRole('button')).toBeDisabled(); await expect(page.locator('#redo').getByRole('button')).toBeDisabled();
-  await page.getByRole('button', { name: '壁を描く', exact: true }).click();
+  await page.getByRole('button', { name: '壁', exact: true }).click();
   const canvas = await page.locator('#map-canvas').boundingBox();
   await page.mouse.move(canvas!.x + 100, canvas!.y + 100); await page.mouse.down();
   await page.mouse.move(canvas!.x + 200, canvas!.y + 100); await page.mouse.up();
@@ -248,7 +248,7 @@ test('各図面で待機中のツールをEscapeで解除し、キー入力を�
     if (mode === 'floorplan') { await selectFacility(page, facility); await enterFloorplan(page); }
     const palette = page.locator(mode === 'world' ? '.world-tools' : mode === 'region' ? '#map-tools' : '#plan-tools');
     const canvas = mode === 'world' ? page.getByLabel('ワールド表示キャンバス') : page.locator('#map-canvas');
-    for (const name of ['名称範囲を置く', '水域', '計測']) {
+    for (const name of ['名称範囲', '水域', '計測']) {
       const tool = palette.getByRole('button', { name, exact: true });
       await tool.click(); await expect(tool).toHaveAttribute('aria-pressed', 'true');
       await page.keyboard.press('Escape');

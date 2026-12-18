@@ -61,24 +61,24 @@ const groups: readonly [string, readonly PaletteTool[]][] = [
   ['地形', [terrain('water', all), terrain('forest', all), terrain('mountain', ['world', 'region']), terrain('earth', all), terrain('gravel', all), terrain('stone', local)]],
   ['通行', [
     terrain('road', local), terrain('street', local),
-    { id: 'track', label: '線路を描く', modes: local, color: TRACK_COLOR, floor: 'ground' },
+    { id: 'track', label: '線路', modes: local, color: TRACK_COLOR, floor: 'ground' },
     { id: 'stairs', label: '段差', modes: local, floor: 'ground' },
-    { id: 'station', label: '駅を置く', modes: local, color: STATION_COLOR, draggable: true, floor: 'ground' },
-    { id: 'tunnel', label: 'トンネルを設置', modes: ['region'] },
+    { id: 'station', label: '駅', modes: local, color: STATION_COLOR, draggable: true, floor: 'ground' },
+    { id: 'tunnel', label: 'トンネル', modes: ['region'] },
     { id: 'set-route', label: 'ルート設定', modes: ['world','region'] },
     { id: 'route', label: 'ルート探索', modes: ['world','region'] },
-    { id: 'track-connect', label: '線路を再接続', modes: local, action: 'track-connect', floor: 'ground' },
+    { id: 'track-connect', label: '線路の再接続', modes: local, action: 'track-connect', floor: 'ground' },
   ]],
   ['建築', [
-    { id: 'site', label: '敷地を塗る', modes: plan, floor: 'ground' },
-    { id: 'wall', label: '壁を描く', modes: plan },
-    { id: 'fence', label: '塀を描く', modes: plan, floor: 'ground' },
+    { id: 'site', label: '敷地', modes: plan, floor: 'ground' },
+    { id: 'wall', label: '壁', modes: plan },
+    { id: 'fence', label: '塀', modes: plan, floor: 'ground' },
     { id: 'plan-connect', label: '塀・壁の再接続', modes: plan, action: 'plan-connect' },
-    { id: 'door', label: '戸を置く', modes: plan },
-    { id: 'window', label: '窓を置く', modes: plan, floor: 'above-ground' },
-    { id: 'level-stairs', label: '階段を置く', modes: plan, floor: 'above-ground', requiresFloor: true },
-    { id: 'ladder', label: '梯子を置く', modes: plan, floor: 'above-ground', requiresFloor: true },
-    { id: 'room', label: '部屋を設定', modes: plan },
+    { id: 'door', label: '戸', modes: plan },
+    { id: 'window', label: '窓', modes: plan, floor: 'above-ground' },
+    { id: 'level-stairs', label: '階段', modes: plan, floor: 'above-ground', requiresFloor: true },
+    { id: 'ladder', label: '梯子', modes: plan, floor: 'above-ground', requiresFloor: true },
+    { id: 'room', label: '部屋', modes: plan },
     { id: 'dig', label: '掘る', modes: plan, floor: 'basement' },
     { id: 'fill', label: '埋める', modes: plan, floor: 'basement' },
   ]],
@@ -94,7 +94,7 @@ const groups: readonly [string, readonly PaletteTool[]][] = [
     { id: 'furniture', label: '家具', modes: plan, draggable: true },
     { id: 'landscape', label: '景観', modes: plan, draggable: true, floor: 'ground' },
     { id: 'light', label: '光源', modes: local, action: 'light' },
-    { id: 'name-place', label: '名称範囲を置く', modes: all },
+    { id: 'name-place', label: '名称範囲', modes: all },
   ]],
 ];
 
@@ -178,7 +178,7 @@ export function selectionFilterGroups() {
     const entries: PaletteTool[] = [];
     for (const item of items) {
       if (['route','track-connect','plan-connect','dig','fill','light'].includes(item.id)) continue;
-      entries.push(item);
+      entries.push(item.id === 'set-route' ? { ...item, label: '設定ルート' } : item);
       if (item.id === 'wall') entries.push({ id:'pillar', label:'柱', modes:plan });
     }
     if (entries.length) result.push([title, entries]);

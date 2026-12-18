@@ -11,7 +11,7 @@ import { openPackage } from '../../../helpers/package-open.ts';
 
 /** 敷地を一箇所追加して未保存変更を作る。@param page 画面 @param x 基準セル X @returns 完了 */
 async function editSite(page: Page, x = 1): Promise<void> {
-  await page.getByRole('button', { name: '敷地を塗る', exact: true }).click();
+  await page.getByRole('button', { name: '敷地', exact: true }).click();
   await page.locator('#map-canvas').click({ position: await canvasPoint(page, { x: x + .5, y: 1.5 }) });
   await expect(page.locator('#undo').getByRole('button')).toBeEnabled();
 }

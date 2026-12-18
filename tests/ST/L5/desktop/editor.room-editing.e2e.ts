@@ -34,7 +34,7 @@ async function nativeCompositeRoom():Promise<void>{
     async function click(x:number,y:number,shift=false):Promise<void>{await page.locator('#map-canvas').click({position:{x:32+(x+.5)*8,y:32+(y+.5)*8},modifiers:shift?['Shift']:[]});}
     /** ネイティブ保存を読み取る。@param なし @returns 文書 */
     async function saved():Promise<typeof doc>{return savedNativeDocument(application,path);}
-    await page.locator('#plan-tools').getByRole('button',{name:'部屋を設定',exact:true}).click();await click(6,10);
+    await page.locator('#plan-tools').getByRole('button',{name:'部屋',exact:true}).click();await click(6,10);
     await expect(page.getByRole('dialog')).toHaveCount(0);await expect(page.locator('#selection-details')).toContainText('6㎡');expect((await saved()).facilities[0].floorplan!.rooms).toHaveLength(0);
     // 保存で未確定の範囲選択を終了するため、構成操作の基点を選び直す。
     await click(6,10);await expect(page.locator('#selection-details')).toContainText('6㎡');

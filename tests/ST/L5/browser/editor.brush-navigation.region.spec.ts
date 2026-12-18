@@ -20,7 +20,7 @@ async function brushWorkflow({ page }: { page: Page }): Promise<void> {
   expect(painted.paint['8,8']).toBe('water'); expect(painted.paint['9,9']).toBe('water'); expect(painted.paint['10,10']).toBeUndefined();
   expect(painted.paint['12,12']).toBe('water'); expect(painted.paint['13,12']).toBeUndefined(); expect(painted.paint['17,16']).toBe('water');
   await slider.fill('2'); await chooseErase(page, 'terrain'); await clickCell(page, 4, 4);
-  await page.getByRole('button', { name: '名称範囲を置く', exact: true }).click(); await clickCell(page, 20, 20);
+  await page.getByRole('button', { name: '名称範囲', exact: true }).click(); await clickCell(page, 20, 20);
   await page.getByRole('dialog').locator('input[name=name]').fill('範囲'); await confirm(page);
   await page.getByRole('button', { name: '形状を変更', exact: true }).click();
   const palette = page.getByRole('group', { name: '形状変更パレット' });

@@ -682,7 +682,7 @@ function countRangeChecks(stall: boolean | 'retry'): void {
 async function extendForFixtures(page: Page, y: number): Promise<void> {
   await page.getByRole('button',{name:'板張り',exact:true}).click();
   await drag(page,[32.5,y+.5],[51.5,y+.5]);
-  await page.getByRole('button',{name:'壁を描く',exact:true}).click();
+  await page.getByRole('button',{name:'壁',exact:true}).click();
   await drag(page,[32,y],[52,y]);
 }
 
@@ -695,13 +695,13 @@ test('増築直後の窓と戸は一度の探索で250cmに追従し、実寸窓
     await extendForFixtures(page,12);
     const body = page.locator('body');
     const select = page.locator('#plan-tools [data-plan-tool=select]');
-    await page.getByRole('button',{name:'窓を置く',exact:true}).click();
+    await page.getByRole('button',{name:'窓',exact:true}).click();
     await expect(body).not.toHaveAttribute('data-range-checks');
     await drag(page,[34,12],[38,12]);
     await expect(body).toHaveAttribute('data-range-checks','1');
     await expect(page.locator('#selection-info')).toContainText('窓');
     await drag(page,[40,12],[44,12]);
-    await page.getByRole('button',{name:'戸を置く',exact:true}).click();
+    await page.getByRole('button',{name:'戸',exact:true}).click();
     await drag(page,[46,12],[50,12]);
     await select.click();
     await click(page,36,12);
@@ -763,7 +763,7 @@ test('増築で二棟がつながったまま建具を設置しても旧所属�
     await extendForFixtures(page,12);
     await page.getByRole('button',{name:'板張り',exact:true}).click();
     await drag(page,[52,12],[60,12]);
-    await page.getByRole('button',{name:'戸を置く',exact:true}).click();
+    await page.getByRole('button',{name:'戸',exact:true}).click();
     for (const [x,y] of [[20,8],[62,8],[40,12]]) {
       await drag(page,[x,y],[x+4,y]);
       await expect(page.getByRole('dialog')).toBeHidden();

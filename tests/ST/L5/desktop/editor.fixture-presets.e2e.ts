@@ -114,7 +114,7 @@ async function desktopFixtureSelection(): Promise<void> {
     const open = page.getByRole('button', { name: '地域を編集', exact: true }); await expect(open).toBeEnabled({ timeout: 30000 }); await open.click(); await expect(page.locator('#map-canvas')).toBeVisible({ timeout: 30000 });
     await selectFacility(page, facility); await enterFloorplan(page);
     await page.locator('#stage').evaluate(/** 間取り左上を表示する。@param node ステージ @param margin 余白 @returns なし */ (node, margin) => node.scrollTo(margin, margin), VIEW_MARGIN);
-    await page.getByRole('button', { name: '窓を置く', exact: true }).click();
+    await page.getByRole('button', { name: '窓', exact: true }).click();
     const map = (await page.locator('#map-canvas').boundingBox())!, from = await canvasPoint(page, { x: 3, y: 8 }), to = await canvasPoint(page, { x: 4, y: 8 });
     await page.mouse.move(map.x + from.x, map.y + from.y); await page.mouse.down(); await page.mouse.move(map.x + to.x, map.y + to.y, { steps: 8 }); await page.mouse.up();
     await page.locator('#plan-tools').getByRole('button', { name: '選択', exact: true }).click();

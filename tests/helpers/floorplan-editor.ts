@@ -73,7 +73,7 @@ export async function begin(page: Page): Promise<void> {
 
 /** 閉塞した領域を部屋として登録する。@param page 画面 @param x セルX @param y セルY @param name 部屋名 @returns 完了 */
 export async function setRoom(page: Page, x: number, y: number, name: string): Promise<void> {
-  await page.locator('#plan-tools').getByRole('button', { name: '部屋を設定', exact: true }).click(); await clickCell(page, x, y); await page.getByRole('button', { name: '部屋として登録', exact: true }).click();
+  await page.locator('#plan-tools').getByRole('button', { name: '部屋', exact: true }).click(); await clickCell(page, x, y); await page.getByRole('button', { name: '部屋として登録', exact: true }).click();
   await page.getByRole('dialog').locator('input[name=name]').fill(name); await confirm(page);
 }
 

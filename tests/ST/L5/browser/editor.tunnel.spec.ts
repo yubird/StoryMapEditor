@@ -67,9 +67,9 @@ test('間取りではトンネルを設置できない', /** 地域から間取�
   await page.goto('/');
   await page.locator('#file').setInputFiles({name:'house.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(doc))});
   await enterRegionFromWorld(page);
-  await expect(page.getByRole('button',{name:'トンネルを設置',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'トンネル',exact:true})).toBeVisible();
   await selectFacility(page,facility); await enterFloorplan(page);
-  await expect(page.getByRole('button',{name:'トンネルを設置',exact:true})).toBeHidden();
+  await expect(page.getByRole('button',{name:'トンネル',exact:true})).toBeHidden();
 });
 
 test('地域でトンネルを空白列の削除とUndo・Redoに追従する', /** 空白列の削除と履歴操作後の坑口と名称を比較する。@param fixture 画面 @returns 完了 */ async ({page}) => {

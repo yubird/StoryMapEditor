@@ -72,7 +72,7 @@ async function subtitles({page}:{page:Page}):Promise<void>{
     const doc=createDocument(16,16),facility=addFacility(doc,2,2);facility.floorplan=createFloorplan(doc,facility,false);facility.floorplan.entrances=[];
     await page.goto('/');await page.locator('#file').setInputFiles({name:'subtitle.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(doc))});await enterRegionFromWorld(page);
     if(floor){await selectFacility(page, facility, doc.division);await enterFloorplan(page);}
-    await page.locator('#stage').evaluate(resetView,VIEW_MARGIN);await page.getByRole('button', { name:'名称範囲を置く', exact:true }).click();
+    await page.locator('#stage').evaluate(resetView,VIEW_MARGIN);await page.getByRole('button', { name:'名称範囲', exact:true }).click();
     await page.locator('#map-canvas').click({ position:{ x:190, y:190 } });
     const dialog=page.getByRole('dialog');await expect(dialog.getByLabel(`フォントサイズ（${floor ? 4 : 8}〜72）`)).toHaveValue(floor ? '16' : '20');await expect(dialog.getByRole('switch', { name: '名称範囲を常に表示', exact: true })).toBeChecked();await expect(dialog.getByRole('switch', { name: '半透明', exact: true })).not.toBeChecked();await dialog.getByLabel('名称',{exact:true}).fill('信濃屋');await dialog.getByLabel('補足',{exact:true}).fill('神通具');await dialog.getByRole('button',{name:'確定',exact:true}).click();
     let result=await saved(page, true),label=(floor?result.facilities[0].floorplan!.labels!:result.labels)[0];expect(label).toMatchObject({name:'信濃屋',subtitle:'神通具',fontSize:floor?16:20,showRange:true,translucent:false});

@@ -106,7 +106,7 @@ test('2m幅の街道・道への設置と左右にはみ出す移動・保存', 
 async function pointWorkflow({ page }: { page: Page }): Promise<void> {
   const doc = createDocument(16, 16); addFacility(doc, 1, 1, 'station');
   await load(page, doc); await expect(page.getByRole('button', { name: 'ポイントを上塗り', exact: true })).toHaveCount(0); await expect(page.getByRole('button', { name: '複線を上塗り', exact: true })).toHaveCount(0);
-  await page.getByRole('button', { name: '線路を描く', exact: true }).click(); await clickCell(page, 12, 12); await clickCell(page, 24, 16); await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: '線路', exact: true }).click(); await clickCell(page, 12, 12); await clickCell(page, 24, 16); await page.keyboard.press('Enter');
   const result = await saved(page); expect(result.trackLines).toHaveLength(1); expect(result.facilities[0].kind).toBe('station');
   await eraser(page, ['tracks']); await clickCell(page, 12, 12); expect((await saved(page)).trackLines).toHaveLength(0);
 }

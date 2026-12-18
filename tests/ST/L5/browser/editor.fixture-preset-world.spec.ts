@@ -150,7 +150,7 @@ async function placeFixture({ page }: { page: Page }): Promise<void> {
   const region = JSON.parse(readFileSync(new URL('../../../../formats/smepkg/v9.0/sample_smepkg/regions/20000000-0000-4000-8000-000000000001/region.json', import.meta.url), 'utf8'));
   await selectFacility(page, region.drawingData.facilities[0]); await enterFloorplan(page);
   await page.locator('#stage').evaluate(/** 間取り左上を表示する。@param node ステージ @param margin スクロール値 @returns なし */ (node, margin) => node.scrollTo(margin, margin), VIEW_MARGIN);
-  await page.getByRole('button', { name: '戸を置く', exact: true }).click();
+  await page.getByRole('button', { name: '戸', exact: true }).click();
   await expect(page.getByLabel('配置するプリセット')).toHaveCount(0);
   const map = (await page.locator('#map-canvas').boundingBox())!, from = await canvasPoint(page, { x: 3, y: 1 }), to = await canvasPoint(page, { x: 4, y: 1 });
   await page.mouse.move(map.x + from.x, map.y + from.y); await page.mouse.down(); await page.mouse.move(map.x + to.x, map.y + to.y, { steps: 8 }); await page.mouse.up();
@@ -170,7 +170,7 @@ async function placeFixture({ page }: { page: Page }): Promise<void> {
   await page.getByRole('button', { name: '戻す', exact: true }).click(); await page.locator('#plan-tools').getByRole('button', { name: '選択', exact: true }).click(); await selectCanvasAt(page, { x: 3.5, y: 1 });
   await page.getByRole('button', { name: '建具を設定', exact: true }).click(); confirmation = page.getByRole('dialog', { name: '建具を設定' }); await expect(confirmation.locator('.fixture-confirmation-preview').first().locator('image')).toHaveCount(0); await confirmation.getByRole('button', { name: 'キャンセル', exact: true }).click();
   await page.getByRole('button', { name: 'やり直す', exact: true }).click();
-  await page.getByRole('button', { name: '戸を置く', exact: true }).click();
+  await page.getByRole('button', { name: '戸', exact: true }).click();
   const secondFrom = await canvasPoint(page, { x: 5, y: 1 }), secondTo = await canvasPoint(page, { x: 6, y: 1 });
   await page.mouse.move(map.x + secondFrom.x, map.y + secondFrom.y); await page.mouse.down(); await page.mouse.move(map.x + secondTo.x, map.y + secondTo.y, { steps: 8 }); await page.mouse.up();
   await page.getByRole('button', { name: '建具を設定', exact: true }).click(); confirmation = page.getByRole('dialog', { name: '建具を設定' }); await choosePreset(page, '開口の戸'); await confirmation.getByRole('button', { name: '確定', exact: true }).click();
@@ -191,7 +191,7 @@ async function placeFixture({ page }: { page: Page }): Promise<void> {
   await page.locator('#map-canvas').click({ position: second, modifiers: ['Shift'] }); await expect(page.locator('#selection-info')).not.toContainText('複数の戸');
   await page.locator('#map-canvas').click({ position: second, modifiers: ['Shift'] }); await expect(page.locator('#selection-info')).toContainText('複数の戸');
   await page.getByRole('button', { name: '建具を設定', exact: true }).click(); confirmation = page.getByRole('dialog', { name: '建具を設定' }); await expect(confirmation.getByRole('heading', { name: '複数の戸' })).toBeVisible(); await choosePreset(page, '標準的な木戸'); await confirmation.getByRole('button', { name: '確定', exact: true }).click();
-  await page.getByRole('button', { name: '窓を置く', exact: true }).click(); await expect(page.getByRole('switch', { name: '雨戸機構あり', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: '窓', exact: true }).click(); await expect(page.getByRole('switch', { name: '雨戸機構あり', exact: true })).toHaveCount(0);
   const windowFrom = await canvasPoint(page, { x: 3, y: 8 }), windowTo = await canvasPoint(page, { x: 4, y: 8 });
   await page.mouse.move(map.x + windowFrom.x, map.y + windowFrom.y); await page.mouse.down(); await page.mouse.move(map.x + windowTo.x, map.y + windowTo.y, { steps: 8 }); await page.mouse.up();
   await page.getByRole('button', { name: '建具を設定', exact: true }).click(); confirmation = page.getByRole('dialog', { name: '建具を設定' }); await expectShutterLayout(page); await expect(confirmation.getByRole('switch', { name: '雨戸機構あり', exact: true })).toBeChecked(); await confirmation.getByRole('switch', { name: '雨戸機構あり', exact: true }).press('Space'); await confirmation.getByRole('button', { name: '確定', exact: true }).click();

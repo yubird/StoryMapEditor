@@ -336,7 +336,7 @@ test('ワールドの現在の表示範囲を画面と同じ寸法のPNGで出�
 /** 部屋中心の3段階と倍率を通常の出力操作で照合する。@param fixture 画面 @returns 完了 */
 async function centeredRoomPNG({ page }: { page: Page }): Promise<void> {
   await begin(page); await confirm(page);
-  await page.getByRole('button', { name: '壁を描く', exact: true }).click();
+  await page.getByRole('button', { name: '壁', exact: true }).click();
   const corners: [number,number][] = [[8,8],[16,8],[16,16],[8,16]];
   for (let i = 0; i < corners.length; i++) await drag(page,corners[i],corners[(i+1)%4]);
   await setRoom(page,10,10,'客間');

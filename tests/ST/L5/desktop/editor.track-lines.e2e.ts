@@ -19,10 +19,10 @@ async function nativeTracksWorkflow(): Promise<void> {
     const page = await application.firstWindow(), directory = await mkdtemp(join(tmpdir(), 'storymap-track-')), path = join(directory, 'tracks.smepkg'), doc = createDocument(32, 32), facility = addFacility(doc, 1, 1);
     facility.floorplan = createFloorplan(doc, facility, false);
     await page.locator('#file').setInputFiles({ name: 'tracks.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) }); await expect(page.locator('#status')).toContainText('読み込みました'); await enterRegionFromWorld(page);
-    await page.getByRole('button', { name: '線路を描く', exact: true }).click(); await draw();
+    await page.getByRole('button', { name: '線路', exact: true }).click(); await draw();
     await application.evaluate(approveSave, path); let saved = await savedNativeDocument(application, path, 'save-as'); expect(saved.trackLines).toHaveLength(2);
     await selectFacility(page, facility); await enterFloorplan(page); await page.locator('#stage').evaluate(/** 左上へ表示する。@param stage 領域 @returns なし */ (stage, margin) => stage.scrollTo(margin, margin), VIEW_MARGIN);
-    await page.getByRole('button', { name: '線路を描く', exact: true }).click(); await draw();
+    await page.getByRole('button', { name: '線路', exact: true }).click(); await draw();
     saved = await savedNativeDocument(application, path); expect(saved.facilities[0].floorplan!.trackLines).toHaveLength(2);
     await page.screenshot({ path: pngPath('desktop-tracks.png') });
     /** 現在の画面で連続する2区間を描く。@param なし @returns 完了 */

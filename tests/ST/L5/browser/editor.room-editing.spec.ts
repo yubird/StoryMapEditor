@@ -8,9 +8,9 @@ import { confirm, clickCell, drag, saved, begin, setRoom } from '../../../helper
 
 /** 床なしで登録・取消・改名・解除・コピー・保存再読込が可能か確認する。@param fixture 画面 @returns 検証完了 */
 async function registrationWorkflow({ page }: { page: Page }): Promise<void> {
-  await begin(page); await confirm(page); await page.getByRole('button', { name: '壁を描く', exact: true }).click();
+  await begin(page); await confirm(page); await page.getByRole('button', { name: '壁', exact: true }).click();
   for (const [a, b] of [[[8, 8], [12, 8]], [[12, 8], [12, 12]], [[12, 12], [8, 12]], [[8, 12], [8, 8]]] as [number[], number[]][]) await drag(page, a as [number, number], b as [number, number]);
-  await page.locator('#plan-tools').getByRole('button', { name: '部屋を設定', exact: true }).click(); await clickCell(page, 9, 9); await page.getByRole('button', { name: '部屋として登録', exact: true }).click(); await page.screenshot({ path: pngPath('room-registration.png') }); await page.getByRole('dialog').getByRole('button', { name: 'キャンセル' }).click(); expect((await saved(page)).facilities[0].floorplan!.rooms).toHaveLength(0);
+  await page.locator('#plan-tools').getByRole('button', { name: '部屋', exact: true }).click(); await clickCell(page, 9, 9); await page.getByRole('button', { name: '部屋として登録', exact: true }).click(); await page.screenshot({ path: pngPath('room-registration.png') }); await page.getByRole('dialog').getByRole('button', { name: 'キャンセル' }).click(); expect((await saved(page)).facilities[0].floorplan!.rooms).toHaveLength(0);
   await setRoom(page, 9, 9, '床なしの部屋'); await page.getByRole('button', { name: '表示を設定', exact: true }).click(); await page.getByRole('dialog').locator('input[name=name]').fill('客間'); await confirm(page);
   const original = (await saved(page)).facilities[0].floorplan!; expect(original.floors).toEqual({}); expect(original.rooms[0].name).toBe('客間');
   await expect(page.locator('#selection-details')).toContainText('1㎡\n江戸間なら おおよそ0.6畳\n京間なら おおよそ0.5畳');
@@ -31,10 +31,10 @@ test('床なし部屋の登録取消・改名・解除・コピー・保存再�
 /** 部屋名と床材のクリックを分け、空の部屋名を登録・改名できないことを確認する。@param fixture 画面 @returns 検証完了 */
 async function roomNameSelectionWorkflow({ page }: { page: Page }): Promise<void> {
   await begin(page); await confirm(page);
-  await page.getByRole('button', { name: '壁を描く', exact: true }).click();
+  await page.getByRole('button', { name: '壁', exact: true }).click();
   for (const [a, b] of [[[4,4],[20,4]], [[20,4],[20,20]], [[20,20],[4,20]], [[4,20],[4,4]]] as [number[], number[]][]) await drag(page, a as [number, number], b as [number, number]);
   await page.getByRole('button', { name: '畳', exact: true }).click(); await clickCell(page, 6, 6);
-  await page.locator('#plan-tools').getByRole('button', { name: '部屋を設定', exact: true }).click(); await clickCell(page, 6, 6); await page.getByRole('button', { name: '部屋として登録', exact: true }).click();
+  await page.locator('#plan-tools').getByRole('button', { name: '部屋', exact: true }).click(); await clickCell(page, 6, 6); await page.getByRole('button', { name: '部屋として登録', exact: true }).click();
   const name = page.getByRole('dialog').locator('input[name=name]');
   await expect(name).toHaveAttribute('required', '');
   await name.fill(''); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click(); await expect(page.getByRole('dialog')).toBeVisible();

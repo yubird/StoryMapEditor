@@ -8,8 +8,6 @@ import type { FilterState } from './model.ts';
 import './panel.css';
 
 const modeNames = { world:'ワールド', region:'地域', floorplan:'間取り' };
-const labels: Record<string,string> = {
-  site:'敷地', wall:'壁', fence:'塀', door:'戸', window:'窓', 'level-stairs':'階段', ladder:'梯子', room:'部屋', track:'線路', station:'駅', tunnel:'トンネル', 'set-route':'設定ルート', 'name-place':'名称範囲' };
 
 /** 選択フィルターの独立ウィンドウを構築する。@param なし @returns なし */
 export function mountFilterPanel(): void {
@@ -86,7 +84,7 @@ export function mountFilterPanel(): void {
     heading.append(checkbox(title,ids));
     section.append(heading);
     for (const item of entries) {
-      const box = checkbox(labels[item.id] ?? item.label,[item.id],item.id);
+      const box = checkbox(item.label,[item.id],item.id);
       const names = item.modes.map(/** 適用先を日本語にする。@param mode 図面 @returns 表示名 */ mode => modeNames[mode]);
       box.dataset.tooltip = names.join('・') + 'に適用されます';
       ToolTooltip.shared().attach(box);
