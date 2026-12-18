@@ -247,11 +247,15 @@ async function chooseProjectFile(event:Electron.IpcMainInvokeEvent):Promise<{nam
   if(result.canceled||!result.filePaths[0])return null;const path=result.filePaths[0],info=await stat(path);if(!info.isFile()||info.size>150*1024*1024)throw new Error('ファイルのサイズまたは種類が不正です。');
   const content=await readFile(path);if(content.length>150*1024*1024)throw new Error('ファイルのサイズが上限を超えています。');selectedFiles.set(event.sender.id,projectFile(path,content));return{name:basename(path),content:new Uint8Array(content.buffer,content.byteOffset,content.byteLength),path};
 }
-/** 選択済みのファイルを読み込み成功後に保存先として登録する。@param event 要求元 @param path 選択したパス @returns なし */
-function acceptProjectPath(event:Electron.IpcMainInvokeEvent,path:unknown):void {
+/** 選択済みのファイルを読み込み成功後に保存先として登録する。@param event 要求元 @param path 選択したパス @param savedBeforeOpen 切替前に保存したか @returns 直前の保存内容を使うか */
+function acceptProjectPath(event:Electron.IpcMainInvokeEvent,path:unknown,savedBeforeOpen:unknown):boolean {
   const selected = selectedFiles.get(event.sender.id);
   if(!BrowserWindow.fromWebContents(event.sender)||event.senderFrame!==event.sender.mainFrame||!event.senderFrame?.url.startsWith('file:')||typeof path!=='string'||selected?.path!==path)throw new Error('ファイルの要求元が不正です。');
-  projectFiles.set(event.sender.id,selected);selectedFiles.delete(event.sender.id);
+  selectedFiles.delete(event.sender.id);
+  // 選択後に同じパスへ保存した場合は、保存前の照合値へ巻き戻さない。
+  if (savedBeforeOpen === true && projectFiles.get(event.sender.id)?.path === path) return true;
+  projectFiles.set(event.sender.id,selected);
+  return false;
 }
 /** 現在の文書の閲覧専用状態をメインプロセスに保持する。@param event 要求元 @param value 閲覧専用か @returns なし */
 function setReadOnly(event:Electron.IpcMainInvokeEvent,value:unknown):void {

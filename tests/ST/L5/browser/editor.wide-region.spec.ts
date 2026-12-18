@@ -10,8 +10,8 @@ import { readFile } from 'node:fs/promises';
 import { createDocument, addFacility } from '../../../../src/features/map/document.ts';
 import { key, point } from '../../../../src/utils/grid.ts';
 
-/** 表示中の入力を確定する。@param page 画面 @returns 完了 */
-async function confirm(page: Page): Promise<void> { await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click(); }
+/** 地域または間取りの作成を確定する。@param page 画面 @returns 完了 */
+async function confirm(page: Page): Promise<void> { await page.getByRole('dialog').getByRole('button', { name: '作成', exact: true }).click(); }
 /** 入力ファイルを開く。@param page 画面 @param doc 文書 @returns 完了 */
 async function load(page: Page, doc: ReturnType<typeof createDocument>): Promise<void> {
   await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'phase7.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page);

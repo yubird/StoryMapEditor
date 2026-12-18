@@ -26,8 +26,8 @@ export function installSaveStub(): void {
   async function setReadOnly(): Promise<void> {}
   /** ファイル選択のスタブ。@param なし @returns 取消 */
   async function chooseProjectFile(): Promise<null> { return null; }
-  /** パス確定のスタブ。@param なし @returns 完了 */
-  async function acceptProjectPath(): Promise<void> {}
+  /** パス確定のスタブ。@param なし @returns 直前の保存内容を使わない */
+  async function acceptProjectPath(): Promise<boolean> { return false; }
   /** 閲覧ファイルを持たないスタブでは再読み込みを拒否する。@param なし @returns 失敗 */
   async function reloadProjectFile(): Promise<never> { throw new Error('再読み込み元がありません。'); }
   /** 状態通知を受ける。@param なし @returns なし */

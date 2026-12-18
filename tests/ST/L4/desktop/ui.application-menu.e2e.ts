@@ -58,7 +58,7 @@ async function nativeViewMenu():Promise<void>{
  await expect.poll(lightMenu).toEqual({name:'光源を表示',checked:false});
  await lightToggle.press('Space');
  await expect.poll(lightMenu).toEqual({name:'光源を非表示',checked:false});
- await settingsDialog.getByRole('button',{name:'閉じる'}).click();
+ await settingsDialog.locator('.dialog-actions').getByRole('button',{name:'閉じる'}).click();
  await waitForNativeMenu(application, 'show-lights');
  await application.evaluate(invokeMenu,'show-lights');
  await expect.poll(lightMenu).toEqual({name:'光源を非表示',checked:true});
@@ -108,8 +108,8 @@ async function nativeHelpWorkflow(): Promise<void> {
     const rename = editor.locator('.world-name').getByRole('button');
     await rename.click();
     const renameDialog = editor.getByRole('dialog', { name: '作品名を変更' });
-    await expect(renameDialog.getByRole('button', { name: '閉じる' })).toBeVisible();
-    await expect(renameDialog.locator('wa-button svg')).toBeVisible();
+    await expect(renameDialog.locator('.dialog-actions').getByRole('button', { name: 'キャンセル' })).toBeVisible();
+    await expect(renameDialog.getByRole('button', { name: '閉じる' })).toHaveCount(0);
     await expect(renameDialog.locator('wa-button.themed-primary').getByRole('button', { name: '確定' })).toHaveCSS('background-color', 'rgb(70, 107, 80)');
     await editor.screenshot({ path: pngPath('world-rename.png') });
     await renameDialog.getByLabel('作品名').press('Escape');
@@ -137,7 +137,7 @@ async function nativeHelpWorkflow(): Promise<void> {
     await expect(fixtureDialog).toBeVisible();
     await fixtureToggle.click();
     await expect(fixtureDialog).toBeHidden();
-    await editor.getByRole('button', { name: '地域', exact: true }).click(); await editor.getByLabel('ワールド表示キャンバス').click({ position: { x: 104, y: 104 } }); await editor.getByRole('dialog').getByLabel('地域名').fill('地域'); await editor.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click(); await editor.getByRole('button', { name: '地域を編集', exact: true }).click(); await expect(editor.locator('#map-canvas')).toBeVisible();
+    await editor.getByRole('button', { name: '地域', exact: true }).click(); await editor.getByLabel('ワールド表示キャンバス').click({ position: { x: 104, y: 104 } }); await editor.getByRole('dialog').getByLabel('地域名').fill('地域'); await editor.getByRole('dialog').getByRole('button', { name: '作成', exact: true }).click(); await editor.getByRole('button', { name: '地域を編集', exact: true }).click(); await expect(editor.locator('#map-canvas')).toBeVisible();
     await selectChoice(editor.locator('#north'), 'right'); await expect(editor.locator('.region-modified')).toBeVisible();
     const helpMenu = await application.evaluate(
       /** ネイティブ検索を有効にするロールとヘルプ項目を読む。@param electron Electron API @returns ロールと項目名 */
@@ -942,3 +942,42 @@ async function sharedFilterFloorplan():Promise<void> {
   } finally { await application.evaluate(quitApp); await application.close(); }
 }
 test('選択フィルターはワールド・地域・間取りで共有し、作品を開くと初期化する',sharedFilterFloorplan);
+
+test('コメント一覧から移動するとコメントだけをオンに戻し、他の確定値と下書きを保つ', /** 全図面の選択とフィルターの同期を確認する。@param fixtures 試験環境 @param info 出力先 @returns 完了 */ async ({},info) => {
+  const {commentFixture} = await import('../../../helpers/comment-fixture.ts');
+  const {region} = commentFixture();
+  const env: Record<string,string> = { STORYMAP_SETTINGS_DIR: info.outputPath('settings') };
+  for (const [key,value] of Object.entries(process.env)) if (value !== undefined && key !== 'ELECTRON_RUN_AS_NODE' && !key.startsWith('STORYMAP_')) env[key] = value;
+  const app = await _electron.launch({ executablePath:'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor', env, args:['--user-data-dir='+info.outputPath('profile')] });
+  try {
+    const page = await app.firstWindow();
+    await page.locator('#file').setInputFiles({name:'comments.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(region))});
+    await expect(page.locator('.world-name')).toBeVisible();
+    await waitForNativeMenu(app,'selection-filter');
+    const opened = app.waitForEvent('window');
+    await app.evaluate(invokeMenu,'selection-filter');
+    const panel = await opened;
+    const comment = panel.getByRole('checkbox',{name:'コメント',exact:true});
+    const water = panel.getByRole('checkbox',{name:'水域',exact:true});
+    const mountain = panel.getByRole('checkbox',{name:'山',exact:true});
+    const confirm = panel.getByRole('button',{name:'確定'});
+    await page.locator('.extension-panel-rail [data-panel=comments-list]').click();
+    await panel.getByText('水域',{exact:true}).click();
+    for (const memo of ['ワールドの場面','地域の場面','1階の場面']) {
+      await panel.getByText('コメント',{exact:true}).click();
+      await confirm.click();
+      await expect(confirm).toBeDisabled();
+      await panel.getByText('山',{exact:true}).click();
+      await expect(confirm).toBeEnabled();
+      await page.locator('.comment-list-row').filter({hasText:memo}).getByRole('button',{name:'位置に移動'}).click();
+      await expect(page.locator(memo === 'ワールドの場面'?'.world-selection':'#selection-info')).toContainText(memo);
+      await expect(comment).toBeChecked();
+      await expect(water).not.toBeChecked();
+      await expect(mountain).not.toBeChecked();
+      await panel.getByRole('button',{name:'キャンセル'}).click();
+      await expect(mountain).toBeChecked();
+      await expect(water).not.toBeChecked();
+      await expect(comment).toBeChecked();
+    }
+  } finally { await app.evaluate(quitApp); await app.close(); }
+});

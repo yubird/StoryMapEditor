@@ -609,12 +609,12 @@ export class Editor {
   }
   /** メニューとキー操作を共通の編集処理へ渡す。@param action 操作名 @returns なし */
   private menuAction(action: EditorCommand): void {
-    if (this.workHistory.applyingWorkHistory || this.feedback.saving) return;
+    if (this.workHistory.applyingWorkHistory || this.feedback.saving || this.session.worldActive && this.session.worldEditor?.isSaving()) return;
     if ((action === 'copy' || action === 'paste') && this.textFocused()) { document.execCommand(action); return; }
     if (action === 'select-all' && this.textFocused()) { document.execCommand('selectAll'); return; }
     if ((action === 'undo' || action === 'redo') && this.textFocused()) { document.execCommand(action); return; }
     if (action === 'open' || action === 'open-readonly') { if (document.querySelector('dialog[open]:not(.embedded-panel)')) return; if (window.desktop) void this.files.openNative(action).catch(this.saveError.bind(this)); else void this.runCommand(action).catch(this.saveError.bind(this)); return; }
-    if (this.session.worldActive && action !== 'reload') { void this.session.worldEditor?.command(action); return; }
+    if (this.session.worldActive && action !== 'reload' && action !== 'new' && action !== 'close-work') { void this.session.worldEditor?.command(action); return; }
     if (!document.querySelector('dialog[open]:not(.embedded-panel)')) void this.runCommand(action).catch(this.saveError.bind(this));
   }
   /** ワールドの履歴操作を作品の編集順へ接続する。@param event 操作方向の通知 @returns なし */
@@ -818,7 +818,7 @@ export class Editor {
         const at = position(marker.position,n);
         center = {x:(at.x+.5)/n, y:(at.y+.5)/n};
       }
-      await exportEditorPNG(this.session.workRegion!.worldName,this.document.bind(this),this.floorplan,this.renameDialog,exportView(this.stage,this.scale(),center),this.message.bind(this),this.previewBuildings.bind(this));
+      await exportEditorPNG(this.session.workRegion!.worldName,this.document.bind(this),this.floorplan,this.dialog,exportView(this.stage,this.scale(),center),this.message.bind(this),this.previewBuildings.bind(this));
     }
     if ((action === 'undo' || action === 'redo') && this.session.worldEditor?.workHistory) { await this.workHistory.replayWorkHistory(action); return; }
     if ((action === 'undo' && this.canReplay('undo')) || (action === 'redo' && this.canReplay('redo'))) {
@@ -1372,6 +1372,10 @@ export class Editor {
   }
   /** 編集中の作品から一覧状態を作る。@param なし @returns 一覧の状態 */
   private commentListState(): CommentListState { const state = this.session.worldEditor?.commentsState() ?? { layers: [], data: { scenarioItems: [], comments: [] }, locked: [] }; if (!this.session.worldActive && this.doc.workComments) { state.layers = this.doc.workComments.layers; state.data = this.doc.workComments.data; state.locked = state.locked.filter(/** 現在の地域は個別に検証する。@param id コメントID @returns ロックか */ id => state.data.comments.find(/** コメントを探す。@param item コメント @returns 一致か */ item => item.commentId === id)?.regionId !== this.session.workRegion?.id); for (const item of state.data.comments) if (item.regionId === this.session.workRegion?.id && item.commentTarget === 'floorplan') { const facility = this.doc.facilities.find(/** 間取りの施設を探す。@param entry 施設 @returns 一致か */ entry => entry.floorplanId === item.floorplanId); if (!facility || this.planValidation(facility) && this.planValidation(facility)!.status !== 'ready') state.locked.push(item.commentId); } } return { ...state, readOnly: this.session.readOnly }; }
+  /** 一覧から移動先を選択できた場合だけコメントを通常表示に戻す。@param なし @returns なし */
+  private enableCommentForJump(): void {
+    if (excluded.delete('comment')) this.syncFilter(true);
+  }
   /** 一覧の並べ替えと位置への移動を処理する。@param action 操作 @returns 完了 */
   private async commentListAction(action: CommentListAction): Promise<void> {
     if (document.querySelector('dialog[open]:not(.embedded-panel)') || this.feedback.loading || this.feedback.saving || this.switchingMode || this.floorplan.buildingReview) return;
@@ -1382,6 +1386,7 @@ export class Editor {
       if (!this.session.worldActive) await this.session.returnToWorld();
       if (this.session.worldActive) {
         this.feedback.clearStatus();
+        this.enableCommentForJump();
         this.session.worldEditor?.jumpWorldComment(comment);
       }
       return;
@@ -1393,6 +1398,7 @@ export class Editor {
     if (comment.commentTarget === 'floorplan') { const facility = this.doc.facilities.find(/** 対象の施設を探す。@param item 施設 @returns 一致か */ item => item.floorplanId === comment.floorplanId); if (!facility || !this.canOpenPackagePlan(facility)) return; if (!this.floorplan.plan()) await this.openFloorplan(facility); if (this.floorplan.facility()?.floorplanId !== comment.floorplanId) return; const floor = floorAt(facility.floorplan!, comment.floorId!); if (!floor) return; this.floorplan.activeLevel = floor.level; this.floorplan.tool = 'select'; }
     this.feedback.clearStatus();
     this.measuring = false; this.measurement = null; this.tool = 'select'; this.route.clear();
+    this.enableCommentForJump();
     this.commentTool = false; this.selectedComment = comment.commentId; this.selection = null; this.floorplan.selection = null;
     this.update();
     const view = this.floorplan.plan() ?? this.doc, p = position(comment.position, view.division);

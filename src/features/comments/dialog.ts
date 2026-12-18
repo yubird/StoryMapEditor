@@ -61,7 +61,7 @@ export async function commentDialog(dialog: InputDialog, layers: ScenarioLayer[]
   const values = await dialog.open(original ? 'コメントを編集' : 'コメントを作成', [
     ...layers.map(/** Scenarioの値欄を作る。@param layer 層 @param index 層番号 @returns 入力欄 */ (layer, index) => ({ id: `layer${index}`, label: `${layer.name}（${layer.type === 'integer' ? '整数' : '文字列'}）${layer.optional ? '（任意）' : ''}`, required: !layer.optional, value: path[index] === undefined ? '' : String(path[index]), type: layer.type === 'integer' ? 'number' as const : 'text' as const })),
     { id: 'memo', label: 'メモ', value: original?.memo ?? '', type: 'textarea', rows: 5, required: false }
-  ], '', undefined, '確定', /** 補足欄を生成する。@param なし @returns 入力グループ */ () => tagFields(original?.tags ?? []));
+  ], '', undefined, original ? '確定' : '作成', /** 補足欄を生成する。@param なし @returns 入力グループ */ () => tagFields(original?.tags ?? []));
   if (!values) return null;
   const tags: string[] = [];
   for (const [name, value] of Object.entries(values)) if (name.startsWith(tagFieldPrefix)) tags.push(value);

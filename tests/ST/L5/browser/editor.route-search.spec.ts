@@ -507,7 +507,7 @@ test('地域の丸印から外れてもセル中央で一致する端点は接�
   const tools = page.locator('.world-tools'), dialog = page.getByRole('dialog');
   await tools.locator('[data-world-tool=region]').click(); await clickWorld(page,10,8);
   await dialog.getByLabel('地域名').fill('乗換地点');
-  await dialog.getByRole('button',{name:'確定',exact:true}).click();
+  await dialog.getByRole('button',{name:'作成',exact:true}).click();
   await expect(page.locator('.world-selection')).toContainText('乗換地点');
   await tools.locator('[data-world-tool=set-route]').click();
   const ok = page.locator('.world-pen-actions').getByRole('button',{name:'確定',exact:true});

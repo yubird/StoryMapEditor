@@ -57,7 +57,7 @@ async function roundtrip({ page }: { page: Page }): Promise<void> {
   }
   await page.locator('#map-name [data-action=rename]').click();
   await expect(page.getByRole('dialog', { name: '地域名を変更' }).getByLabel('名前')).toHaveValue(doc.name);
-  await page.getByRole('dialog', { name: '地域名を変更' }).getByRole('button', { name: '閉じる', exact: true }).click();
+  await page.getByRole('dialog', { name: '地域名を変更' }).getByRole('button', { name: 'キャンセル', exact: true }).click();
   expect(await scroll(page)).toEqual(original);
 }
 test('間取りは主入口を表示し、地域へ戻るたびに元のズームとスクロールを復元する', roundtrip);

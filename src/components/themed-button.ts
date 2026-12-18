@@ -1,5 +1,4 @@
 import WaButton from '@awesome.me/webawesome/dist/components/button/button.js';
-import closeIcon from '../assets/tabler/x.svg?raw';
 
 export type EditorButton = HTMLButtonElement | WaButton;
 
@@ -38,16 +37,6 @@ export function upgradeButton(source: HTMLButtonElement): WaButton {
   replacement.replaceChildren(...source.childNodes);
   source.replaceWith(replacement);
   return replacement;
-}
-
-/** Tablerアイコンとアクセシブル名を持つ閉じるボタンを作る。@param close 閉じる処理 @returns 閉じるボタン */
-export function themedCloseButton(close: () => void): WaButton {
-  const button = themedButton('閉じる', close);
-  button.className = 'themed-close';
-  button.setAttribute('title', '閉じる');
-  button.innerHTML = `${closeIcon}<span>閉じる</span>`;
-  button.querySelector('svg')!.setAttribute('aria-hidden', 'true');
-  return button;
 }
 
 /** 共通テーマに従う操作ボタンを作成する。@param label ボタンの表示名 @param action 操作 @param primary 主操作か @returns Web Awesomeのボタン */

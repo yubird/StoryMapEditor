@@ -195,7 +195,8 @@ test('ワールドの共通テーマで選択・無効・フォーカスを区�
   const rename = page.locator('.world-name').getByRole('button');
   await rename.click();
   const modal = page.getByRole('dialog', { name: '作品名を変更' });
-  const modalClose = modal.getByRole('button', { name: '閉じる', exact: true });
+  const modalClose = modal.locator('.dialog-actions').getByRole('button', { name: 'キャンセル', exact: true });
+  await expect(modal.getByRole('button', { name: '閉じる' })).toHaveCount(0);
   const input = modal.getByLabel('作品名');
   await expect(input).toBeFocused();
   await expect(modal.locator('wa-input [part~=input-wrapper]')).toHaveCSS('outline-color', focusColor);
@@ -203,6 +204,8 @@ test('ワールドの共通テーマで選択・無効・フォーカスを区�
   const primary = modal.getByRole('button', { name: '確定' });
   await expect(modal.locator('wa-button.themed-primary')).toBeVisible();
   await expect(primary).toHaveCSS('background-color', 'rgb(70, 107, 80)');
+  await page.keyboard.press('Tab');
+  await expect(modalClose).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(primary).toBeFocused();
   await expect(primary).toHaveCSS('outline-color', focusColor);

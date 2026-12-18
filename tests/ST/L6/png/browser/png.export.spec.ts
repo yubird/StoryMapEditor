@@ -134,8 +134,14 @@ async function contentResult({page}:{page:Page}):Promise<void> {
   settings=await openContent(page);
   await setSwitch(settings.getByRole('switch',{name:'座標概要'}),false);
   await settings.getByRole('button',{name:'キャンセル'}).click();
-  await dialog.getByRole('button',{name:'閉じる'}).click();
+  await selectChoice(dialog.getByLabel('出力方法',{exact:true}),'現在の表示範囲');
+  await dialog.getByRole('spinbutton',{name:'倍率（%）'}).fill('75');
+  await expect(dialog.getByRole('button',{name:'閉じる'})).toHaveCount(0);
+  await dialog.locator('.dialog-actions').getByRole('button',{name:'キャンセル'}).click();
+  await expect(page.locator('dialog:modal')).toHaveCount(0);
   await page.getByRole('button',{name:'PNG出力',exact:true}).click();
+  await expect(dialog.locator('select[name=mode]')).toHaveValue('全体の概観');
+  await expect(dialog.getByRole('spinbutton',{name:'倍率（%）'})).toHaveValue('100');
   const repeated=page.waitForEvent('download');
   await confirm(page);
   const next=await readFile((await (await repeated).path())!);
@@ -201,7 +207,7 @@ async function floorContent({page}:{page:Page}):Promise<void> {
   const region=await openContent(page);
   for (const name of ['座標概要','線路','施設・駅名']) await setSwitch(region.getByRole('switch',{name}),true);
   await region.getByRole('button',{name:'確定'}).click();
-  await dialog.getByRole('button',{name:'閉じる'}).click();
+  await dialog.getByRole('button',{name:'キャンセル'}).click();
   await selectFacility(page,doc.facilities[0],doc.division);
   await enterFloorplan(page);
   await switchFloor(page,'2階');
@@ -211,7 +217,7 @@ async function floorContent({page}:{page:Page}):Promise<void> {
   for (const name of ['座標概要','線路','駅名']) await expect(upper.getByRole('switch',{name})).toHaveCount(0);
   await setSwitch(upper.getByRole('switch',{name:'建物名'}),true);
   await upper.getByRole('button',{name:'確定'}).click();
-  await dialog.getByRole('button',{name:'閉じる'}).click();
+  await dialog.getByRole('button',{name:'キャンセル'}).click();
   await switchFloor(page,'1階');
   await open.click();
   const first=await openContent(page);

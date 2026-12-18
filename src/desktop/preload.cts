@@ -20,8 +20,8 @@ function setProjectFile(file: File | null, digest?: Uint8Array): Promise<boolean
 function setReadOnly(value: boolean): Promise<void> { return ipcRenderer.invoke('set-read-only', value); }
 /** ネイティブでファイルを選択する。@param なし @returns 選択した内容またはnull */
 function chooseProjectFile():Promise<{name:string;content:string|Uint8Array;path:string}|null>{return ipcRenderer.invoke('choose-project-file');}
-/** 選択済みのファイルを保存先に確定する。@param path 選択されたパス @returns 反映完了 */
-function acceptProjectPath(path:string):Promise<void>{return ipcRenderer.invoke('accept-project-path',path);}
+/** 選択済みのファイルを保存先に確定する。@param path 選択されたパス @param savedBeforeOpen 切替前に保存したか @returns 直前の保存内容を開くか */
+function acceptProjectPath(path:string, savedBeforeOpen:boolean):Promise<boolean>{return ipcRenderer.invoke('accept-project-path',path,savedBeforeOpen);}
 /** 登録済みの閲覧ファイルを読み直す。@param なし @returns 最新内容または読み取りエラー */
 function reloadProjectFile(): Promise<{ name: string; content: string | Uint8Array } | { error: string }> { return ipcRenderer.invoke('reload-project-file'); }
 /** Finderからの単一ファイル要求を編集画面へ接続する。@param callback 要求の受け手 @returns なし */

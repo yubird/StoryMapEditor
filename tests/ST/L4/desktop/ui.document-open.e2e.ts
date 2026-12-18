@@ -1,3 +1,4 @@
+import { pngPath } from '../../../helpers/evidence.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { selectFacility, enterFloorplan, enterRegionFromWorld, canvasPoint } from '../../../helpers/canvas.ts';
 import { createDocument, addFacility } from '../../../../src/features/map/document.ts';
@@ -27,13 +28,43 @@ test('作品を維持したまま開く選択を取り消し、作品を閉じ�
     await page.locator('.world-toolbar [data-world-command=rename]').click(); await page.getByRole('dialog').getByLabel('作品名').fill('未保存'); await page.getByRole('dialog').getByRole('button', { name: '確定' }).click();
     await application.evaluate(invokeMenu, 'open'); await expect(page.locator('.world-name')).toHaveText('未保存');
     await expect.poll(/** 閉じる項目を取得する。@param なし @returns 名称とショートカット */ async () => application.evaluate(/** 閉じる項目の状態を返す。@param electron Electron API @returns 名称とキー */ ({ Menu }) => { const item = Menu.getApplicationMenu()!.getMenuItemById('close-work')!; return [item.label, item.accelerator]; })).toEqual(['作品を閉じる', 'CmdOrCtrl+W']);
-    await application.evaluate(invokeMenu, 'close-work'); await expect(page.getByRole('dialog').getByRole('button', { name: '閉じる前の操作を選択', exact: true })).toBeVisible(); await page.getByRole('dialog').getByRole('button', { name: 'キャンセル' }).click(); await expect(page.locator('.world-name')).toHaveText('未保存');
-    await application.evaluate(invokeMenu, 'close-work'); await selectChoice(page.getByRole('dialog').locator('select[name=choice]'), '変更を破棄して閉じる'); await page.getByRole('dialog').getByRole('button', { name: '実行' }).click(); await expect(page.locator('#empty-map')).toBeVisible();
+    await application.evaluate(invokeMenu, 'close-work'); await expect(page.getByRole('dialog').getByRole('button', { name: '保存して閉じる', exact: true })).toBeVisible(); await page.getByRole('dialog').getByRole('button', { name: 'キャンセル' }).click(); await expect(page.locator('.world-name')).toHaveText('未保存');
+    await application.evaluate(invokeMenu, 'close-work'); await page.getByRole('dialog').getByRole('button', { name: '保存せず閉じる' }).click(); await expect(page.locator('#empty-map')).toBeVisible();
     await expect.poll(/** 未読込時の項目名を取得する。@param なし @returns 項目名 */ async () => application.evaluate(/** 閉じる項目の名称を返す。@param electron Electron API @returns 名称 */ ({ Menu }) => Menu.getApplicationMenu()!.getMenuItemById('close-work')!.label)).toBe('ウィンドウを閉じる');
     await application.evaluate(approveOpen, path); await application.evaluate(invokeMenu, 'open'); await enterRegionFromWorld(page); await selectChoice(page.locator('#north'), 'right');
-    await application.evaluate(invokeMenu, 'close-work'); await expect(page.getByRole('dialog').getByRole('button', { name: '閉じる前の操作を選択', exact: true })).toBeVisible(); await page.getByRole('dialog').getByRole('button', { name: 'キャンセル' }).click(); await expect(page.locator('#north')).toHaveValue('right');
-    await application.evaluate(invokeMenu, 'close-work'); await selectChoice(page.getByRole('dialog').locator('select[name=choice]'), '変更を破棄して閉じる'); await page.getByRole('dialog').getByRole('button', { name: '実行' }).click(); await expect(page.locator('#empty-map')).toBeVisible();
+    await application.evaluate(invokeMenu, 'close-work'); await expect(page.getByRole('dialog').getByRole('button', { name: '保存して閉じる', exact: true })).toBeVisible(); await page.getByRole('dialog').getByRole('button', { name: 'キャンセル' }).click(); await expect(page.locator('#north')).toHaveValue('right');
+    await application.evaluate(invokeMenu, 'close-work'); await page.getByRole('dialog').getByRole('button', { name: '保存せず閉じる' }).click(); await expect(page.locator('#empty-map')).toBeVisible();
 
+  } finally { await application.evaluate(quitApp); await application.close(); }
+});
+
+test('保存して閉じる途中で保存先の選択を取り消すと作品と未保存の編集が残る', /** 保存の取消後にもう一度閉じて保存できることを確認する。@param fixture 試験環境 @param info 出力先 @returns 完了 */ async ({}, info) => {
+  const env: Record<string, string> = {};
+  for (const [key, value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
+  const application = await _electron.launch({ executablePath: 'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor', env });
+  try {
+    const page = await application.firstWindow();
+    await page.locator('#empty-map').getByRole('button', { name: '新規作成', exact: true }).click();
+    await page.getByRole('dialog').getByLabel('作品名').fill('保存先の取消');
+    await page.getByRole('dialog').getByRole('button', { name: '作成', exact: true }).click();
+    await expect(page.locator('.world-name')).toHaveText('保存先の取消');
+    await application.evaluate(/** 保存先選択を取り消す。@param electron Electron API @returns なし */ ({ dialog }) => {
+      dialog.showSaveDialog = /** 保存先を指定せずに返す。@param なし @returns 取消結果 */ async () => ({ canceled: true, filePath: '' });
+    });
+    const modal = page.getByRole('dialog', { name: '作品を閉じる' });
+    await application.evaluate(invokeMenu, 'close-work');
+    await expect(modal.getByRole('button', { name: 'キャンセル' })).toBeFocused();
+    const save = modal.getByRole('button', { name: '保存して閉じる' });
+    await modal.screenshot({ path: pngPath('unsaved-close.png') });
+    await save.click();
+    await expect(page.locator('dialog:modal')).toHaveCount(0);
+    await expect(page.locator('.world-name')).toHaveText('保存先の取消');
+    const path = info.outputPath('save-and-close.smepkg');
+    await application.evaluate(approveSave, path);
+    await application.evaluate(invokeMenu, 'close-work');
+    await save.click();
+    await expect(page.locator('#empty-map')).toBeVisible();
+    expect((await WorkPackage.open(new Blob([await readFile(path)]))).drawingBase().info.name).toBe('保存先の取消');
   } finally { await application.evaluate(quitApp); await application.close(); }
 });
 
@@ -56,8 +87,9 @@ test('地域から新規作品の作成を取り消し、編集を保存して�
     const confirm = page.getByRole('dialog'); await confirm.getByRole('button', { name: 'キャンセル' }).click();
     await expect(page.locator('#north')).toHaveValue('right');
     await page.locator('.header-actions [data-action=new]').click();
-    await selectChoice(confirm.locator('select[name=choice]'), '保存して作成');
-    await confirm.getByRole('button', { name: '確定' }).click();
+    await expect(confirm.locator('select')).toHaveCount(0);
+    await expect(confirm.locator('.dialog-actions wa-button')).toHaveText(['保存せず作成', 'キャンセル', '保存して作成']);
+    await confirm.getByRole('button', { name: '保存して作成' }).click();
     await page.getByRole('dialog').getByLabel('作品名').fill('新しい作品');
     await page.getByRole('dialog').getByRole('button', { name: '作成' }).click();
     await expect(page.locator('.world-name')).toHaveText('新しい作品');
@@ -109,14 +141,14 @@ test('ワールドの未保存編集をFinderからの切替時に取消また�
     await application.evaluate(sendExternalFiles, [broken]); await expect(page.locator('.world-status')).toContainText('不正'); await expect(page.locator('.world-name')).toHaveText('試験ワールド');
     await page.keyboard.press('Tab');
     await application.evaluate(sendExternalFiles, [next]);
-    const dialog = page.locator('dialog:modal').filter({ has: page.getByRole('heading', { name: '保存していない編集があります', exact: true }) });
-    const choice = dialog.getByRole('button', { name: '現在の編集を選択', exact: true });
+    const dialog = page.locator('dialog:modal').filter({ has: page.getByRole('heading', { name: '作品を開く', exact: true }) });
+    const cancel = dialog.getByRole('button', { name: 'キャンセル', exact: true });
     await expect(dialog).toHaveCSS('outline-style', 'none');
-    await expect(choice).toBeFocused();
+    await expect(cancel).toBeFocused();
     await page.keyboard.press('Tab');
-    await expect(dialog.getByRole('button', { name: 'キャンセル', exact: true })).toBeFocused();
+    await expect(dialog.getByRole('button', { name: '保存して開く', exact: true })).toBeFocused();
     await page.keyboard.press('Escape'); await expect(page.locator('.world-name')).toHaveText('試験ワールド');
-    await application.evaluate(rejectSaveDialog); await application.evaluate(sendExternalFiles, [next]); await expect(dialog).toBeVisible(); await selectChoice(dialog.locator('select[name=choice]'), '保存して開く'); await dialog.getByRole('button', { name: '確定', exact: true }).click(); await expect(page.locator('.world-name')).toHaveText('切替先');
+    await application.evaluate(rejectSaveDialog); await application.evaluate(sendExternalFiles, [next]); await expect(dialog).toBeVisible(); await dialog.getByRole('button', { name: '保存して開く', exact: true }).click(); await expect(page.locator('.world-name')).toHaveText('切替先');
     const saved = await WorkPackage.open(new Blob([await readFile(original)])); expect(Object.values(saved.drawingBase().drawing.paint)).toContain('forest');
   } finally { await application.evaluate(quitApp); await application.close(); }
 });
@@ -132,12 +164,12 @@ test('間取りの未保存編集をFinderからの切替時に取消または�
     const page = await application.firstWindow(); await application.evaluate(sendExternalFiles, [original]); await enterRegionFromWorld(page); await selectFacility(page, facility, doc.division); await enterFloorplan(page);
     await page.getByRole('button', { name: '板張り', exact: true }).click(); await page.locator('#map-canvas').click({ position: await canvasPoint(page, { x: 1.125, y: 1.125 }) }); await expect(page.locator('.region-modified')).toBeVisible();
     await application.evaluate(sendExternalFiles, [next]);
-    const dialog = page.locator('dialog:modal').filter({ has: page.getByRole('heading', { name: '保存していない編集があります', exact: true }) });
-    const choice = dialog.getByRole('button', { name: '現在の編集を選択', exact: true });
+    const dialog = page.locator('dialog:modal').filter({ has: page.getByRole('heading', { name: '作品を開く', exact: true }) });
+    const cancel = dialog.getByRole('button', { name: 'キャンセル', exact: true });
     await expect(dialog).toHaveCSS('outline-style', 'none');
-    await expect(choice).toBeFocused();
+    await expect(cancel).toBeFocused();
     await page.keyboard.press('Escape'); await expect(page.locator('#plan-tools')).toBeVisible(); await expect(page.locator('.region-modified')).toBeVisible();
-    await application.evaluate(rejectSaveDialog); await application.evaluate(sendExternalFiles, [next]); await expect(dialog).toBeVisible(); await selectChoice(dialog.locator('select[name=choice]'), '保存して開く'); await dialog.getByRole('button', { name: '確定', exact: true }).click(); await expect(page.locator('.world-name')).toHaveText('切替先');
+    await application.evaluate(rejectSaveDialog); await application.evaluate(sendExternalFiles, [next]); await expect(dialog).toBeVisible(); await dialog.getByRole('button', { name: '保存して開く', exact: true }).click(); await expect(page.locator('.world-name')).toHaveText('切替先');
     const saved = JSON.parse((await decodeFixture(await readFile(original))).toString()); expect(Object.values(saved.facilities[0].floorplan.floors)).toContain('wood');
   } finally { await application.evaluate(quitApp); await application.close(); }
 });
@@ -234,4 +266,36 @@ test('別プロセスで更新された作品の上書きを止め、編集中�
     for (const app of apps.reverse()) { await app.evaluate(quitApp); await app.close(); }
     await rm(directory, { recursive: true, force: true });
   }
+});
+
+test('同じ作品を保存して開くと最新の編集を表示し、再度上書きできる', /** 同じ保存先での読込と競合判定を調べる。@param fixtures 試験環境 @param info 出力先 @returns 完了 */ async ({},info) => {
+  const path = info.outputPath('same.smepkg');
+  await writeFile(path, await encodeFixture(JSON.stringify(createDocument(32,32))));
+  const env: Record<string,string> = { STORYMAP_SETTINGS_DIR: info.outputPath('settings') };
+  for (const [key,value] of Object.entries(process.env)) if (value !== undefined && key !== 'ELECTRON_RUN_AS_NODE' && !key.startsWith('STORYMAP_')) env[key] = value;
+  const app = await _electron.launch({ executablePath:'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor', env });
+  try {
+    const page = await app.firstWindow(), dialog = page.getByRole('dialog');
+    await expect(page.locator('#empty-map')).toBeVisible();
+    await app.evaluate(approveOpen,path);
+    await app.evaluate(invokeMenu,'open');
+    await rename('保存後');
+    const old = await page.locator('.world-header').elementHandle();
+    await app.evaluate(invokeMenu,'open');
+    await expect(dialog.getByRole('heading')).toHaveText('作品を開く');
+    await dialog.getByRole('button',{name:'保存して開く',exact:true}).click();
+    await old!.waitForElementState('hidden');
+    expect((await WorkPackage.open(new Blob([await readFile(path)]))).drawingBase().info.name).toBe('保存後');
+    await expect(page.locator('.world-name')).toHaveText('保存後');
+    await rename('二度目');
+    await savedNativeDocument(app,path);
+    expect((await WorkPackage.open(new Blob([await readFile(path)]))).drawingBase().info.name).toBe('二度目');
+    /** 作品名を変更する。@param name 新しい名前 @returns 完了 */
+    async function rename(name:string): Promise<void> {
+      await page.locator('.world-toolbar [data-world-command=rename]').click();
+      await dialog.getByLabel('作品名').fill(name);
+      await dialog.getByRole('button',{name:'確定',exact:true}).click();
+      await expect(page.locator('.world-name')).toHaveText(name);
+    }
+  } finally { await app.evaluate(quitApp); await app.close(); }
 });

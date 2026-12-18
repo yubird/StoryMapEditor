@@ -144,8 +144,8 @@ export class WorldEditor {
   private keyListener = this.keyboard.bind(this);
   private cacheListener = this.requestRender.bind(this);
 
-  /** ワールドのツール・画面・イベントを作成する。@param info 新規設定または復元済み状態 @param onClose 閉じた後の処理 @param withSaveProgress 共通の保存中表示 @param source 作品の保存元 @param onRegion 地域編集へ移る処理 @param onGlobal ファイル操作 @param paletteEditor 共通パレット画面 @param readOnly 閲覧専用で開くか @param hasProjectFile 再読込可能なファイルパスがあるか @param panels 共通の拡張パネル @returns 編集画面 */
-  constructor(info: WorldDocument | WorldState, private onClose: () => void, withSaveProgress: (save: () => Promise<boolean>) => Promise<boolean>, source?: WorkPackage, private onRegion?: OpenWorkRegion, private onGlobal?: (action: EditorCommand) => void, paletteEditor?: PaletteEditor, private readOnly = false, private hasProjectFile = false, panels?: ExtensionPanels) {
+  /** ワールドのツール・画面・イベントを作成する。@param info 新規設定または復元済み状態 @param withSaveProgress 共通の保存中表示 @param source 作品の保存元 @param onRegion 地域編集へ移る処理 @param onGlobal ファイル操作 @param paletteEditor 共通パレット画面 @param readOnly 閲覧専用で開くか @param hasProjectFile 再読込可能なファイルパスがあるか @param panels 共通の拡張パネル @returns 編集画面 */
+  constructor(info: WorldDocument | WorldState, withSaveProgress: (save: () => Promise<boolean>) => Promise<boolean>, source?: WorkPackage, private onRegion?: OpenWorkRegion, private onGlobal?: (action: EditorCommand) => void, paletteEditor?: PaletteEditor, private readOnly = false, private hasProjectFile = false, panels?: ExtensionPanels) {
     this.panels = panels ?? new ExtensionPanels(this.toggleStandalonePanel.bind(this));
     this.paletteEditor = paletteEditor ?? new PaletteEditor();
     this.state = 'drawing' in info ? structuredClone(info) : worldState(info);
@@ -268,12 +268,10 @@ export class WorldEditor {
     if (this.storage.saving || document.querySelector('dialog[open]:modal')) return;
     if (this.readOnly && !['new', 'open', 'open-readonly', 'reload', 'zoom-in', 'zoom-out', 'zoom-fit', 'open-region', 'palette', 'fixture-presets', 'scenario', 'close', 'close-work'].includes(action)) return;
     try {
-      if (action === 'reload') { this.onGlobal?.('reload'); return; }
-      if (action === 'open' || action === 'open-readonly') { this.onGlobal?.(action); return; }
-      if (action === 'new') { await this.close(); if (this.closed) this.onGlobal?.(action); return; }
+      if (action === 'reload' || action === 'open' || action === 'open-readonly' || action === 'new') { this.onGlobal?.(action); return; }
+      if (action === 'close' || action === 'close-work') { this.onGlobal?.('close-work'); return; }
       if (action === 'export') { await this.exportPNG(); return; }
       if (action === 'open-region' && this.selectedRegion && this.storage.source && this.onRegion && this.validation.states.get(this.selectedRegion)?.status === 'ready') { await this.openRegion(this.selectedRegion); return; }
-      if (action === 'close' || action === 'close-work') { await this.close(); return; }
       if (action.startsWith('zoom-')) { this.zoom(action); return; }
       if (action === 'undo' || action === 'redo') {
         if (this.brush.editingShape) { this.brush.replayShape(action); this.update(); return; }
@@ -496,7 +494,7 @@ export class WorldEditor {
     this.commit(g.before);
   }
   /** 編集前の状態へ戻してドラッグを取り消す。@param keepRouteDraft 保存時にルートの下書きを維持するか @returns なし */
-  private cancelGesture(keepRouteDraft = false): void { this.lines.cancel(keepRouteDraft); if (this.gesture) { this.state = this.gesture.before; this.gesture = null; } this.canvas.style.cursor = ''; this.requestRender(); }
+  cancelGesture(keepRouteDraft = false): void { this.lines.cancel(keepRouteDraft); if (this.gesture) { this.state = this.gesture.before; this.gesture = null; } this.canvas.style.cursor = ''; this.requestRender(); }
 
   /** 連続ブラシで塗りまたは対象別の消去を行う。@param start 前回セル @param end 今回セル @param size ブラシの辺長 @returns なし */
   private paint(start: Cell, end: Cell, size: number): void {
@@ -1087,7 +1085,7 @@ export class WorldEditor {
         { id: 'name', label: '地域名', value: '新しい地域' },
         { id: 'cols', label: `列数（${MAP_MIN_SIZE}〜${MAP_MAX_SIZE}）`, value: String(MAP_INITIAL_SIZE), type: 'number', min: MAP_MIN_SIZE, max: MAP_MAX_SIZE },
         { id: 'rows', label: `行数（${MAP_MIN_SIZE}〜${MAP_MAX_SIZE}）`, value: String(MAP_INITIAL_SIZE), type: 'number', min: MAP_MIN_SIZE, max: MAP_MAX_SIZE },
-      ], '', regionCreateNote);
+      ], '', regionCreateNote, '作成');
       if (!values) return;
       if (!values.name.trim() || values.name.trim().length > 300) throw new Error('地域名は1〜300文字で入力してください。');
       const doc = createDocument(Number(values.cols), Number(values.rows)); doc.name = values.name.trim();
@@ -1131,6 +1129,11 @@ export class WorldEditor {
     const saved = await this.storage.save(mode);
     if (this.brush.editingShape) this.requestRender();
     return saved;
+  }
+  /** 切替前の保存に成功した時点の作品を再表示用に渡す。@param なし @returns 保存済み作品 */
+  savedWork(): WorkPackage {
+    if (!this.storage.source) throw new Error('保存済みの作品を取得できませんでした。');
+    return this.storage.source;
   }
   /** 作品を保存中か確認する。@param なし @returns 保存中ならtrue */
   isSaving(): boolean { return this.storage.isSaving(); }
@@ -1198,7 +1201,7 @@ export class WorldEditor {
     const location = comment ? comment.position : marker?.position;
     const at = this.selectedCell;
     const center = label ? shapeCenter(label,1) : location ? worldPoint(location) : at ? {x:at.x+.5,y:at.y+.5} : undefined;
-    const options = await exportOptions(this.renameDialog,'world',state.info,exportView(this.stage,this.scale,center),[state.info.name]);
+    const options = await exportOptions(this.dialog,'world',state.info,exportView(this.stage,this.scale,center),[state.info.name]);
     if (!options) return;
     const blob = await renderPNG(options.frame, /** ワールドを描く。@param ctx 描画先 @param scale 倍率 @param ox 原点X @param oy 原点Y @returns なし */ (ctx,scale,ox,oy) => {
       drawDocument(ctx,state.drawing,scale,ox,oy,options.content);
@@ -1353,19 +1356,6 @@ export class WorldEditor {
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') { event.preventDefault(); void this.command(event.shiftKey ? 'redo' : 'undo'); }
     else if (event.key === 'Delete' || event.key === 'Backspace') { event.preventDefault(); if (!this.brush.editingShape) void this.remove(); }
   }
-  /** 破棄を確認してワールド画面を閉じる。@param なし @returns 完了 */
-  private async close(): Promise<void> {
-    if (!await this.panels.dismiss()) return;
-    this.cancelGesture();
-    if (this.hasUnsavedChanges()) {
-      const values = await this.dialog.open('ワールドの編集を保存しますか？', [{ id: 'choice', label: '閉じる前の操作', type: 'select', value: '保存して閉じる', options: ['保存して閉じる', '変更を破棄して閉じる'] }], '保存すると作品全体を保存します。キャンセルするとワールドに残ります。', undefined, '実行');
-      if (!values) return;
-      if (values.choice === '保存して閉じる' && (!await this.save('save') || this.hasUnsavedChanges())) return;
-    }
-    this.dispose();
-    document.querySelector<HTMLElement>('.shell')!.style.display = ''; this.onClose();
-  }
-
   /** 確認なしでワールド画面と関連リソースを破棄する。@param なし @returns なし */
   dispose(): void {
     this.route.clear();this.mcpLifetime.abort();

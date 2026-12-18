@@ -59,3 +59,4 @@
 - [#5 Electrobun版を試作し、macOSでElectron版と比較する（PoC）](https://github.com/yubird/StoryMapEditor/issues/5)
 - [#6 ワールド・地域・間取りに画像を下書きとして表示できるレイヤーを追加する](https://github.com/yubird/StoryMapEditor/issues/6)
 - [#12 【継続】機能を横断して現行仕様・実装・テストを照合し、保守しやすい形に整理する](https://github.com/yubird/StoryMapEditor/issues/12)
+- [#20 地域の低倍率表示で地形を塗り戻すと部分再描画後に微小な色差が残る](https://github.com/yubird/StoryMapEditor/issues/20)

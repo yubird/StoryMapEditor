@@ -35,7 +35,7 @@ test('パッケージ版で地域を作成して作品へ保存する', /** 実�
     await page.getByLabel('ワールド表示キャンバス').click({ position: { x: 168, y: 168 } });
     await page.getByRole('dialog').getByLabel('名称', { exact: true }).fill('北方'); await selectChoice(page.getByRole('dialog').getByLabel('文字方向'), '縦書き'); await page.getByRole('dialog').getByRole('switch', { name: '半透明', exact: true }).press('Space'); await page.getByRole('dialog').getByRole('button', { name: '確定' }).click();
     await page.getByRole('button', { name: '地域', exact: true }).click(); await page.getByLabel('ワールド表示キャンバス').click({ position: { x: 104, y: 104 } });
-    await page.getByRole('dialog').getByLabel('地域名').fill('地域'); await page.getByRole('dialog').getByRole('button', { name: '確定' }).click();
+    await page.getByRole('dialog').getByLabel('地域名').fill('地域'); await page.getByRole('dialog').getByRole('button', { name: '作成' }).click();
     const enterAt = performance.now();
     await page.getByRole('button', { name: '地域を編集', exact: true }).click();
     await expect(page.locator('#map-tools')).toBeVisible();
@@ -65,7 +65,7 @@ test('パッケージ版で地域を作成して作品へ保存する', /** 実�
     await page.getByRole('button', { name: '地域', exact: true }).click();
     await page.getByLabel('ワールド表示キャンバス').click({ position: { x: 136, y: 104 } });
     await page.getByRole('dialog').getByLabel('地域名').fill('第二地域');
-    await page.getByRole('dialog').getByRole('button', { name: '確定' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: '作成' }).click();
     await page.getByRole('button', { name: '地域を編集', exact: true }).click();
     await selectChoice(page.locator('#north'), 'left');
     await page.locator('[data-action=world-back]').click();
@@ -199,7 +199,7 @@ async function nativeWorkflow(): Promise<void> {
     await application.evaluate(invokeMenu, 'paste'); await expect(mapNameInput).toHaveValue('文字コピー確認'); await mapNameInput.fill('新しい地域マップ');
     await page.getByRole('dialog').getByRole('button', { name: '作成', exact: true }).click();
     await page.getByRole('button', { name: '地域', exact: true }).click(); await page.getByLabel('ワールド表示キャンバス').click({ position: { x: 104, y: 104 } });
-    await page.getByRole('dialog').getByLabel('地域名').fill('新しい地域マップ'); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click(); await page.getByRole('button', { name: '地域を編集', exact: true }).click(); await expect(page.locator('#map-canvas')).toBeVisible();
+    await page.getByRole('dialog').getByLabel('地域名').fill('新しい地域マップ'); await page.getByRole('dialog').getByRole('button', { name: '作成', exact: true }).click(); await page.getByRole('button', { name: '地域を編集', exact: true }).click(); await expect(page.locator('#map-canvas')).toBeVisible();
     await expect.poll(cutEnabled).toBe(false);
     /** 画面から反映された表示メニューの状態を読む。@param なし @returns チェック状態 */
     async function readBuildingMenu():Promise<boolean>{return application.evaluate(buildingMenuState);}
@@ -253,7 +253,7 @@ async function nativeWorkflow(): Promise<void> {
     await page.getByRole('button', { name: '選択', exact: true }).click();
     await page.locator('#map-canvas').click({ position: { x: 120, y: 120 } });
     await expect(page.locator('#selection-info')).toContainText('施設');
-    await page.getByRole('button', { name: '間取りを編集', exact: true }).click(); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
+    await page.getByRole('button', { name: '間取りを編集', exact: true }).click(); await page.getByRole('dialog').getByRole('button', { name: '作成', exact: true }).click();
     await expect(page.locator('#map-name')).toContainText('施設'); await expect(page.locator('.level-breadcrumb [slot=trigger], .level-breadcrumb:not(:has(wa-dropdown))')).toHaveText('1階'); await page.locator('#stage').evaluate(resetNativeView, VIEW_MARGIN);
     await application.evaluate(invokeMenu, 'add-bottom'); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click(); await expect(page.locator('#map-info')).toContainText('10 × 11');
     await replayNativeHistory(application, page, 'undo'); await expect(page.locator('#map-info')).toContainText('10 × 10');

@@ -8,13 +8,13 @@ import { join } from 'node:path';
 import { quitApp } from '../../../../helpers/desktop-editor.ts';
 import { enterRegionFromWorld } from '../../../../helpers/canvas.ts';
 
-/** 保存先を取り消してから選び、実行時の二重ダイアログを検出する。@param electron Electron @param path 検証用PNG @returns なし */
+/** 保存先の取消・選択・再選択を返し、実行時の二重ダイアログを検出する。@param electron Electron @param path 検証用PNG @returns なし */
 function mockPicker({dialog}:typeof import('electron'),path:string):void {
   let picks = 0;
   dialog.showSaveDialog = /** 保存先を順に返す。@param args ダイアログ設定 @returns 選択結果 */ async (...args:unknown[]) => {
     const options = args.at(-1) as Electron.SaveDialogOptions;
     if (!/^\d{4}-\d{2}-\d{2}_.+_試験地域\.png$/.test(options.defaultPath ?? '')) throw new Error(`初期名が不正です：${options.defaultPath}`);
-    if (options.filters?.[0].extensions[0] !== 'png' || ++picks > 2) throw new Error('予期しない保存ダイアログです。');
+    if (options.filters?.[0].extensions[0] !== 'png' || ++picks > 3) throw new Error('予期しない保存ダイアログです。');
     return {canceled:picks===1,filePath:picks===1?'':path};
   };
 }
@@ -41,6 +41,7 @@ async function exportPNG():Promise<void> {
     await summary.press('Space');
     await worldContent.getByRole('switch',{name:'地域名'}).press('Space');
     await worldContent.getByRole('button',{name:'確定'}).click();
+    await worldDialog.getByRole('spinbutton',{name:'倍率（%）'}).fill('75');
     await page.keyboard.press('Escape');
     await expect(worldDialog).toBeHidden();
     await enterRegionFromWorld(page);
@@ -51,6 +52,16 @@ async function exportPNG():Promise<void> {
     await choose.click(); await expect(save).toBeDisabled();
     await choose.click();
     const field = dialog.getByRole('textbox',{name:'保存先',exact:true});
+    await expect(field).toHaveValue(path);
+    await dialog.getByRole('spinbutton',{name:'倍率（%）'}).fill('50');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('dialog:modal')).toHaveCount(0);
+    await expect(readFile(path)).rejects.toMatchObject({code:'ENOENT'});
+    await page.getByRole('button',{name:'PNG出力',exact:true}).click();
+    await expect(field).toHaveValue('');
+    await expect(save).toBeDisabled();
+    await expect(dialog.getByRole('spinbutton',{name:'倍率（%）'})).toHaveValue('100');
+    await choose.click();
     await expect(field).toHaveValue(path);
     await expect(field).toHaveAttribute('readonly','');
     await expect(field).toHaveAttribute('title',path);

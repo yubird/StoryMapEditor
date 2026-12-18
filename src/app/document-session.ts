@@ -90,14 +90,32 @@ export class EditorDocumentSession {
     this.pendingOpenReadOnly = standaloneViewer;
   }
 
+  /** 全モードで作品の切替前に未保存の編集を確認し、必要なら保存する。@param action 続ける操作 @param indicator 読込中だけ一時的に閉じる進捗画面 @returns 続行、保存後の続行、または操作の中止 */
+  private async confirmUnsaved(action: '作成' | '開く' | '閉じる', indicator?: HTMLDialogElement): Promise<'continue' | 'saved' | 'stop'> {
+    if (this.readOnly || !this.hasUnsavedWork()) return 'continue';
+    if (indicator) this.editor.feedback.finishLoading(indicator);
+    const title = { 作成: '新しい作品を作成', 開く: '作品を開く', 閉じる: '作品を閉じる' }[action];
+    const answer = await this.editor.dialog.open(title, [], '現在の作品に保存していない編集があります。', undefined, {
+      secondary: `保存せず${action}`, submit: this.worldEditor ? `保存して${action}` : null,
+    });
+    if (!answer) {
+      if (indicator) this.editor.message('読み込みをキャンセルしました。');
+      return 'stop';
+    }
+    if (!answer.secondary) {
+      const saved = this.worldActive ? await this.worldEditor!.save('save') : await this.save();
+      if (!saved || this.hasUnsavedWork()) return 'stop';
+    }
+    if (indicator) await this.editor.feedback.resumeLoading(indicator);
+    return answer.secondary ? 'continue' : 'saved';
+  }
+
   /** 新規マップの入力を受け付ける。@param なし @returns 操作完了 */
   async newMap(): Promise<void> {
     if (!await this.editor.panels.dismiss()) return;
-    if (this.hasUnsavedWork()) {
-      const choice = await this.editor.dialog.open('新しい作品を作成', [{ id: 'choice', label: '現在の編集', value: 'キャンセル', type: 'select', options: ['キャンセル', '保存して作成', '編集を破棄して作成'] }]);
-      if (!choice || choice.choice === 'キャンセル') return;
-      if (choice.choice === '保存して作成' && !(this.worldActive ? await this.worldEditor!.save('save') : await this.save())) return;
-    }
+    if (this.worldActive) this.worldEditor!.cancelGesture();
+    if (await this.confirmUnsaved('作成') === 'stop') return;
+    if (this.worldActive) this.closeWorld();
     const world = await createWorldDialog(); if (!world) return;
     this.editor.feedback.clearStatus();
     await this.editor.setViewMode(false); await window.desktop?.setProjectFile(null); this.hasProjectFile = false;
@@ -109,24 +127,28 @@ export class EditorDocumentSession {
     this.editor.history.clear(); this.editor.clearRegionSelection(); this.editor.update();
     this.editor.lineBrush.cancel(); this.worldActive = true;
     resetSelectionFilter();
-    this.worldEditor = showWorld(world, this.closeWorld.bind(this), this.editor.feedback.withSaveProgress.bind(this.editor.feedback), undefined, this.openWorkRegion.bind(this), this.editor.menuAction, this.editor.paletteEditor, false, false, this.editor.panels);
+    this.worldEditor = showWorld(world, this.editor.feedback.withSaveProgress.bind(this.editor.feedback), undefined, this.openWorkRegion.bind(this), this.editor.menuAction, this.editor.paletteEditor, false, false, this.editor.panels);
   }
   /** 一時ワールドを閉じて元の画面に戻す。@param なし @returns なし */
   private closeWorld(): void {
+    this.worldEditor?.dispose();
+    if (this.worldActive) document.querySelector<HTMLElement>('.shell')!.style.display = '';
     resetSelectionFilter();
     window.desktop?.filterState?.(null);
     this.editor.feedback.clearStatus(); this.worldEditor = null; this.worldActive = false; this.hasProjectFile = false; void window.desktop?.setProjectFile(null); this.editor.update(); }
-  /** 地域・間取りの未保存編集を確認して作品を閉じる。@param なし @returns 完了 */
+  /** 全モードで作品を閉じ、未作成画面へ戻る。@param なし @returns 完了 */
   async closeWork(): Promise<void> {
-    if (!this.worldEditor || !this.workRegion || this.editor.feedback.loading || this.editor.feedback.saving || this.editor.switchingMode) return;
+    if (!this.worldEditor || this.editor.feedback.loading || this.editor.feedback.saving || this.editor.switchingMode) return;
     if (!await this.editor.panels.dismiss()) return;
-    if (!this.readOnly && (this.hasUnsavedWork())) {
-      const values = await this.editor.dialog.open('作品の編集を保存しますか？', [{ id: 'choice', label: '閉じる前の操作', type: 'select', value: '保存して閉じる', options: ['保存して閉じる', '変更を破棄して閉じる'] }], 'キャンセルすると編集中の画面に残ります。', undefined, '実行');
-      if (!values || values.choice === '保存して閉じる' && !await this.save()) return;
+    if (this.worldActive) this.worldEditor.cancelGesture();
+    if (await this.confirmUnsaved('閉じる') === 'stop') return;
+    if (!this.worldActive) {
+      this.editor.route.clear(); this.editor.floorplan.close(); this.editor.floorplan.activeId = null; this.editor.history.clear(); this.preparedFloorplans = undefined;
+      this.packageStore = null; this.packageIds.clear(); this.packageSources.clear(); this.editor.refreshPackageValidation();
+      invalidateMapRendering(this.editor.doc);
+      this.editor.doc = createDocument(); this.editor.created = false; this.editor.dirty = false; this.workRegion = null;
     }
-    this.editor.route.clear(); this.editor.floorplan.close(); this.editor.floorplan.activeId = null; this.editor.history.clear(); this.preparedFloorplans = undefined; this.packageStore = null; this.packageSources.clear(); this.packageIds.clear(); this.editor.refreshPackageValidation();
-    invalidateMapRendering(this.editor.doc);
-    this.editor.doc = createDocument(); this.editor.created = false; this.editor.dirty = false; this.workRegion = null; this.worldEditor.dispose(); this.closeWorld();
+    this.closeWorld();
   }
   /** 作品内の地域を通常の編集画面へ読み込む。@param id 地域ID @param prepareSource 作品の保存元を準備する処理 @param worldName 作品名 @param verified 検証済み間取りID @param prepared 確定済み編集モデル @returns 完了 */
   private async openWorkRegion(id: string, prepareSource: () => Promise<WorkPackage>, worldName: string, verified: readonly string[], prepared?: PreparedRegion): Promise<void> {
@@ -299,7 +321,7 @@ export class EditorDocumentSession {
       await this.editor.setViewMode(true);
       this.worldEditor?.dispose();
       resetSelectionFilter();
-      this.worldEditor = showWorld(world, this.closeWorld.bind(this), this.editor.feedback.withSaveProgress.bind(this.editor.feedback), work, this.openWorkRegion.bind(this), this.editor.menuAction, this.editor.paletteEditor, true, this.hasProjectFile, this.editor.panels);
+      this.worldEditor = showWorld(world, this.editor.feedback.withSaveProgress.bind(this.editor.feedback), work, this.openWorkRegion.bind(this), this.editor.menuAction, this.editor.paletteEditor, true, this.hasProjectFile, this.editor.panels);
       if (regionId && next && store) {
         this.worldEditor.suspend(); this.worldActive = false; this.workRegion = { id: regionId, worldName: world.info.name };
         next.workComments = { regionId, layers: world.scenarioLayers, data: structuredClone(work.commentData) };
@@ -333,24 +355,25 @@ export class EditorDocumentSession {
       await this.editor.feedback.loadingPaint();
       const name = fileName ?? (file instanceof File ? file.name : '');
       if (!name.toLowerCase().endsWith('.smepkg')) throw new Error('開ける保存形式は .smepkg のみです。');
-      const work = await readProject(file), world = work.drawingBase();
+      let work = await readProject(file), world = work.drawingBase();
       // File選択時もディスクを再読込せず、検証済みのスナップショットを照合元にする。
       const digest = window.desktop && file instanceof File
         ? new Uint8Array(await crypto.subtle.digest('SHA-256', await work.sourceBlob().arrayBuffer())) : undefined;
-      if (!this.readOnly && (this.hasUnsavedWork())) {
-        this.editor.feedback.finishLoading(indicator); const values = await this.editor.dialog.open('保存していない編集があります', [{ id: 'choice', label: '現在の編集', type: 'select', value: 'キャンセル', options: this.worldEditor ? ['キャンセル', '保存して開く', '破棄して開く'] : ['キャンセル', '破棄して開く'] }]);
-        if (!values || values.choice === 'キャンセル') { this.editor.message('読み込みをキャンセルしました。'); return; }
-        if (values.choice === '保存して開く' && !(this.worldActive ? await this.worldEditor!.save('save') : await this.save())) return;
-        await this.editor.feedback.resumeLoading(indicator);
+      const decision = await this.confirmUnsaved('開く', indicator);
+      if (decision === 'stop') return;
+      if (nativePath && await window.desktop?.acceptProjectPath(nativePath, decision === 'saved')) {
+        // 読み込み後に上書きした作品は、保存時に検証済みの内容で開き直す。
+        work = this.worldEditor!.savedWork();
+        world = work.drawingBase();
       }
       this.worldEditor?.dispose(); this.worldEditor = null; this.workRegion = null;
       this.editor.route.clear(); this.editor.rails.tunnelEditor.reset(); this.editor.floorplan.close(); invalidateMapRendering(this.editor.doc); this.editor.history.clear(); this.editor.lineBrush.cancel();
       await this.editor.setViewMode(this.pendingOpenReadOnly);
-      if (nativePath) { await window.desktop?.acceptProjectPath(nativePath); this.hasProjectFile = true; } else this.hasProjectFile = await window.desktop?.setProjectFile(file instanceof File ? file : null, digest) ?? false;
+      this.hasProjectFile = nativePath ? true : await window.desktop?.setProjectFile(file instanceof File ? file : null, digest) ?? false;
       invalidateFloorplanRendering();
       this.editor.doc = createDocument(); this.editor.modeBaseline = null; this.editor.mapView = null;
       this.packageStore = null; this.preparedFloorplans = undefined; this.packageIds.clear(); this.packageSources.clear(); this.editor.refreshPackageValidation();
-      this.editor.created = false; this.editor.dirty = false; this.worldActive = true; resetSelectionFilter(); this.worldEditor = showWorld(world, this.closeWorld.bind(this), this.editor.feedback.withSaveProgress.bind(this.editor.feedback), work, this.openWorkRegion.bind(this), this.editor.menuAction, this.editor.paletteEditor, this.pendingOpenReadOnly, this.hasProjectFile, this.editor.panels);
+      this.editor.created = false; this.editor.dirty = false; this.worldActive = true; resetSelectionFilter(); this.worldEditor = showWorld(world, this.editor.feedback.withSaveProgress.bind(this.editor.feedback), work, this.openWorkRegion.bind(this), this.editor.menuAction, this.editor.paletteEditor, this.pendingOpenReadOnly, this.hasProjectFile, this.editor.panels);
       element('#status').textContent = '作品を読み込みました。';
     } catch (error) { this.editor.message(error instanceof Error ? error.message : 'ファイルを開けませんでした。', true); }
     finally { this.editor.feedback.finishLoading(indicator); }

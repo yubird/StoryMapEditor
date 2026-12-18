@@ -111,14 +111,24 @@ export function mountFilterPanel(): void {
       box.disabled = busy;
     }
   }
-  /** 作品の切り替えと確定時のみ下書きを更新し、ロックの変化では保持する。@param state 本体の確定値と編集状態 @returns なし */
+  /** 作品の切り替え・確定・一覧からの移動を同期し、ロック中は下書きを保つ。@param state 本体の確定値と編集状態 @returns なし */
   function sync(state: FilterState): void {
     const previous = committed;
-    const changed = previous?.session !== state.session ||
-      previous.off.length !== state.off.length ||
-      state.off.some(/** 本体で新たに除外された項目を探す。@param id 項目 @returns 追加されたか */ id => !previous.off.includes(id));
-    if (changed) draft = new Set(state.off);
-    if (changed || state.locked) pending = false;
+    if (previous?.session !== state.session) {
+      draft = new Set(state.off);
+      pending = false;
+    } else {
+      // 一覧からの移動ではコメントだけが変わる。ほかの未確定のチェックを保つ。
+      const changed = previous.off.length !== state.off.length ||
+        state.off.some(/** 新たな対象外を探す。@param id 項目 @returns 追加されたか */ id => !previous.off.includes(id));
+      if (pending && changed) {
+        draft = new Set(state.off);
+        pending = false;
+      } else if (previous.off.includes('comment') && !state.off.includes('comment')) {
+        draft.delete('comment');
+      }
+    }
+    if (state.locked) pending = false;
     committed = state;
     render();
   }

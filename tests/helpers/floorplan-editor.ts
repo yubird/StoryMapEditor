@@ -16,7 +16,9 @@ export async function chooseErase(page: Page, target: string): Promise<void> {
 
 /** 入力を確定する。@param page 画面 @returns 完了 */
 export async function confirm(page: Page): Promise<void> {
-  await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  const creating = await dialog.getByRole('heading', { name: /^(地域|間取り|コメント)を作成$/ }).isVisible();
+  await dialog.getByRole('button', { name: creating ? '作成' : '確定', exact: true }).click();
   if (await page.locator('#plan-tools').isVisible()) await page.locator('#stage').evaluate(
     /** 座標指定の操作に合わせて間取りの左上を表示する。@param stage スクロール領域 @param margin 表示余白 @returns なし */
     (stage, margin) => { stage.scrollTo(margin, margin); }, VIEW_MARGIN);

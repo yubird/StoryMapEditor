@@ -331,7 +331,7 @@ export class FloorplanEditor {
       const oversized = exceedsSiteLimit(this.host.document(), facility);
       const values = await this.host.dialog.open('間取りを作成', [
         { id: 'inherit', label: '施設の形状・道への接続', type: 'select', value: oversized ? '引き継がない' : '引き継ぐ', options: ['引き継ぐ', '引き継がない'], disabledOptions: oversized ? ['引き継ぐ'] : [] },
-      ], oversized ? SITE_LIMIT_MESSAGE : '');
+      ], oversized ? SITE_LIMIT_MESSAGE : '', undefined, '作成');
       if (!values) return;
       this.host.clearStatus();
       const plan = createFloorplan(this.host.document(), facility, values.inherit === '引き継ぐ', 4), before = editSnapshot(this.host.document(), this.activeId!);

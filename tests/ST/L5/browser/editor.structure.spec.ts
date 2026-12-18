@@ -50,7 +50,7 @@ test('上階から構造を移動し地下から全階削除・取消・Undo',mo
 test('別の2階構造が残る場合は削除した構造の位置にコメントが残る', /** 構造削除後の階・床・コメントの保存結果を確認する。@param fixture 画面 @returns 完了 */ async ({ page }) => {
  await open(page,structureDocument());await registerBuilding(page);await mode(page);await click(page,10,10);await operation(page,'コピー');await drag(page,[10,10],[58,58]);
  await switchFloor(page, '2階');await page.locator('#plan-tools [data-action=comment-tool]').click();const dialog=page.getByRole('dialog');await dialog.getByLabel('第1層の名称').fill('話');await dialog.getByRole('button',{name:'確定',exact:true}).click();await page.locator('.extension-panel-rail [data-panel=scenario-settings]').click();
- await click(page,12,12);await dialog.getByLabel('話（整数）').fill('1');await dialog.getByLabel('メモ').fill('削除する構造のコメント');await dialog.getByRole('button',{name:'確定',exact:true}).click();
+ await click(page,12,12);await dialog.getByLabel('話（整数）').fill('1');await dialog.getByLabel('メモ').fill('削除する構造のコメント');await dialog.getByRole('button',{name:'作成',exact:true}).click();
  await page.locator('#plan-tools [data-plan-tool=select]').click();await mode(page);await click(page,10,10);await operation(page,'削除');await dialog.getByRole('button',{name:'削除',exact:true}).click();
  const wait=page.waitForEvent('download');await page.getByRole('button',{name:'保存',exact:true}).click();const work=await WorkPackage.open(new Blob([new Uint8Array(await readFile((await (await wait).path())!))]));
  const region=work.regions[0].id,{ document, store }=await work.loadRegion(region);
@@ -119,7 +119,7 @@ test('孤立地下は閉じると残り、1回の確認で削除してUndoでき
     await expect(dialog).toContainText('1階の構造とつながっていないため、建物として登録できません。');
     await expect(dialog).toContainText('地下1階の選択範囲');
     await expect(dialog.getByRole('button')).toHaveCount(2);
-    await dialog.getByRole('button',{name:'閉じる'}).click();
+    await dialog.getByRole('button',{name:'キャンセル'}).click();
     expect((await saved(page)).facilities[0].floorplan!.basement).toEqual(root.basement);
     await click(page,22,26);
     await dialog.getByRole('button',{name:'構造物を削除'}).click();

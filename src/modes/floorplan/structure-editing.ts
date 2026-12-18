@@ -108,7 +108,7 @@ export class FloorplanStructureEditing {
         const names = levels.map(/** 削除対象の階名を返す。@param level 階番号 @returns 階名 */ level => floorAt(root, level)!.level);
         const answer = await this.host.dialog.open('未登録の構造物', [],
           `1階の構造とつながっていないため、建物として登録できません。\n${names.join('・')}の選択範囲をまとめて削除しますか？`, undefined,
-          { cancel: '閉じる', submit: '構造物を削除' });
+          '構造物を削除');
         if (answer) this.apply(deleteStructure(root, detected));
         return;
       }

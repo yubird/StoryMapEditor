@@ -21,7 +21,11 @@ export async function clickCell(page: Page, x: number, y: number, modifiers: Arr
 }
 
 /** ダイアログを確定する。@param page 画面 @returns 操作完了 */
-export async function confirm(page: Page): Promise<void> { await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click(); }
+export async function confirm(page: Page): Promise<void> {
+  const dialog = page.getByRole('dialog');
+  const creating = await dialog.getByRole('heading', { name: /^(地域|間取り|コメント)を作成$/ }).isVisible();
+  await dialog.getByRole('button', { name: creating ? '作成' : '確定', exact: true }).click();
+}
 
 /** 現在の保存ファイルを取り出す。@param page 画面 @returns 文書 */
 export async function saved(page: Page): Promise<MapDocument> {
