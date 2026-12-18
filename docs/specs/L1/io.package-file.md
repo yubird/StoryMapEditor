@@ -154,6 +154,8 @@
 | 実装 | `officialSamplePath` | 保存形式からテスト・配布共通の公式サンプルのパスを求める | [official-sample.ts](../../../scripts/official-sample.ts) |
 | テスト | v12.0以降の公式サンプルの保存形式が各版のフォルダ名と一致する | 初版と現行版の存在、各版の公式サンプルの目録を確認する | [io.package-file.test.ts](../../../tests/UT/L1/io.package-file.test.ts) |
 | テスト | 製品版Workerで公式サンプルの全地域を検証し全間取りへの入退場と別名保存を行う | 固定セーブの地域・間取りと別名保存を確認する | [editor.region-document.e2e.ts](../../../tests/ST/L5/desktop/editor.region-document.e2e.ts) |
+| テスト | Node.js が作った ZIP の DEFLATE と STORE を個別に読める | アプリとは別の実装で作った ZIP の圧縮・非圧縮項目と日本語の名前を検証する | [io.package-zip.test.ts](../../../tests/UT/L1/io.package-zip.test.ts) |
+| テスト | v13.0 の ZIP と Zstandard フレームを Node.js と双方向に読み書きできる | 項目名、STORE 格納、圧縮した JSON の内容を独立に照合する | [io.package-zip.test.ts](../../../tests/UT/L1/io.package-zip.test.ts) |
 | テスト | 破損データと安全でないパスを拒否する | 壊れたZIPや不正なエントリ名の拒否を確認する | [io.package-zip.test.ts](../../../tests/UT/L1/io.package-zip.test.ts) |
 | テスト | JSONとして読めない間取りもマップ保存で元のバイト列を保持する | 未表示の間取りが不正な場合に元のバイト列を保持することを確認する | [io.package-file.test.ts](../../../tests/UT/L1/io.package-file.test.ts) |
 | テスト | 家具名索引の欠落は現行形式の必須条件違反として拒否する | 必須の家具名索引を欠いたデータの拒否を確認する | [io.package-file.test.ts](../../../tests/UT/L1/io.package-file.test.ts) |

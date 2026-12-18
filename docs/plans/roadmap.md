@@ -4,6 +4,7 @@
 
 | 計画・概要 | 進捗・検討資料 | 対応する現行仕様 |
 | --- | --- | --- |
+| 1.4.1 開発・実行環境の更新 | [リリース準備中](1.4.1/README.md) | [版番号と Git 運用](../specs/application-version.md)・[試験方針](../test-and-specification.md) |
 | 開発・実行環境の一括更新と性能比較 | [A〜C 検証済み、1.4.1 に採用](work_20261218_typescript71/README.md) | [試験方針](../test-and-specification.md) |
 
 リリースはパッチも含めて版ごとに、独立した計画は作業ごとに着手時に登録する。`main` にマージしたら完了欄に移す。[計画と作業フォルダの運用](../specs/application-version.md#文書の役割と保存形式との区別)
@@ -52,7 +53,7 @@
 | 1.3.0 建物の選択と範囲更新を改善（[#17](https://github.com/yubird/StoryMapEditor/issues/17)）、天井高を超える建具を保存する不具合を修正（[#18](https://github.com/yubird/StoryMapEditor/issues/18)、2026年12月17日マージ・公開） | [計画と完了記録](../history/1.3.0/README.md#完了記録)・[GitHub Releases v1.3.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.3.0) | [建物の登録と構造選択](../specs/L5/editor.structure-selection.md)・[階段・梯子](../specs/L5/editor.connections.md)・[保存](../specs/L1/io.package-file.md) |
 | 1.4.0 選択フィルターとMCP画像への反映（[#19](https://github.com/yubird/StoryMapEditor/issues/19)、2026年12月18日マージ・公開） | [計画と完了記録](../history/1.4.0/README.md#完了記録)・[GitHub Releases v1.4.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.4.0)・[画面とMCPの対応表](../history/1.4.0/README.md#編集画面とmcpの対応表) | [表示メニュー](../specs/L4/ui.application-menu.md#選択フィルター)・[描画域](../specs/L4/ui.drawing-area.md#画面上の補助表示)・[MCP画像](../specs/L6/mcp/mcp.render-map.md#表示項目) |
 
-[公式サンプル](../specs/L1/io.package-file.md#形式変更の検証)は保存形式12.0から各版の定義と一緒に管理する。作成・更新時は、作者のローカル環境にある `output/1.0.0/README.md`（Q6・AI13）を参照する。このファイルはGit管理外のため、リポジトリには含まれない。作業の詳細はこのファイル内に留める。
+公式サンプルは保存形式12.0から各版の定義と一緒に管理する。作成・更新時は保存仕様の[形式変更の検証](../specs/L1/io.package-file.md#形式変更の検証)に従う。
 
 ## 未定計画（GitHub Issues）
 

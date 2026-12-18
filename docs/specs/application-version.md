@@ -26,6 +26,7 @@
 - 確認後の4操作をまとめて指示する場合は、[開発ブランチのコミット・pushからmainへのマージ・pushまでのスキル](../../.agents/skills/storymap-integrate-main/SKILL.md)を使う。
 - 公開する版は取り込み前にブランチ名の番号、アプリ版、予定タグの番号が一致することを確認する。例えば `release/1.0.2` のアプリ版は `1.0.2`、タグは `main` へのマージコミットに付ける `v1.0.2` とする。
 - 1.1.0以降はStoryMapEditorとStoryMapConverterを共通のアプリ版とタグで管理する。パッチや片方だけの改修でも両方を同じソースの版からビルドし、個別にアドホック署名して1枚のDMGに収録する。`.smepkg` の関連付けは本体だけに持たせる。変換アプリの対応形式はアプリ版から推測しない。
+- 両アプリのビルドで Vite の `.vite/manifest.json` を出力する。デスクトップ試験では各アプリの Worker ソースとマニフェストのエントリーを照合し、生成ファイルが app.asar 内の同じパスに同じ内容で収録されたことを検証する。マニフェストは配布物から除く。
 - [リリース準備スキル](../../.agents/skills/storymap-release/SKILL.md)で、マージ前に版・変更点・動作確認済み環境を照合する。タグ確定後は `release/v{Major}.{Minor}.{Patch}/` に配布物とGitHub Releasesに貼り付ける本文をまとめる。添付はDMGとSHA-256照合ファイルの2点とし、[公式サンプル](L1/io.package-file.md#形式変更の検証)は本文から本体タグ内の該当ファイルへリンクする。[READMEの対応表](../../README.md#ダウンロードと保存形式)では各保存形式のmain上のサンプルを案内する。タグ作成・送信、公開設定の変更、リリースの公開はそれぞれユーザーの指示に従う。
 - [配布試験](../test-and-specification.md#同梱dmgの配布試験)で対象のDMGを確認する。リリースノートは全体の概要と必要な移行案内に続けて、本体と変換アプリの改修内容、サンプルファイル、ダウンロードとインストール、動作確認済み環境を掲載する。変更のないアプリも節を残し「改修なし。」と記載する。
 
@@ -76,3 +77,6 @@ Major・Minor・Patchは次のアプリ版を決めるために使う。どの�
 | 実装 | `record-version.mjs` / `prepare` | 作業コミットの記録先と試作時の出力先を検査する | [record-version.mjs](../../.agents/skills/storymap-commit/scripts/record-version.mjs)・[prepare.mjs](../../.agents/skills/storymap-release/scripts/prepare.mjs) |
 | テスト | 版と作業開始日で出力先を判定し、旧形式の記録も読み取れる | 日付、作業名、旧形式の受理と不正なパスの拒否を確認する | [release.work-folder.test.ts](../../tests/UT/L6/release/release.work-folder.test.ts) |
 | テスト | 親版・派生作業・独立作業の版記録を分離する | 版の不一致や派生作業による親版の記録先の指定を拒否する | [release.work-folder.test.ts](../../tests/UT/L6/release/release.work-folder.test.ts) |
+| 実装 | `packageApp / packageConverter / configureConverter` | 本体と変換アプリを個別に生成し、検証用のマニフェストを除く | [package.mjs](../../scripts/package.mjs) |
+| テスト | 本体の全 Worker をビルド時の内容で同梱する | 本体の Worker の網羅性と内容を照合する | [release.workers.e2e.ts](../../tests/ST/L6/release/desktop/release.workers.e2e.ts) |
+| テスト | 変換アプリの全 Worker をビルド時の内容で同梱する | 変換専用の Worker の網羅性と内容を照合する | [converter.workers.e2e.ts](../../tests/ST/L6/converter/desktop/converter.workers.e2e.ts) |
