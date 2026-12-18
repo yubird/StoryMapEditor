@@ -4,7 +4,7 @@
 
 | 計画・概要 | 進捗・検討資料 | 対応する現行仕様 |
 | --- | --- | --- |
-| 開発・実行環境の一括更新と性能比較 | [A・B 検証済み、C 未着手](work_20261218_typescript71/README.md) | [試験方針](../test-and-specification.md) |
+| 開発・実行環境の一括更新と性能比較 | [A〜C 検証済み、1.4.1 に採用](work_20261218_typescript71/README.md) | [試験方針](../test-and-specification.md) |
 
 リリースはパッチも含めて版ごとに、独立した計画は作業ごとに着手時に登録する。`main` にマージしたら完了欄に移す。[計画と作業フォルダの運用](../specs/application-version.md#文書の役割と保存形式との区別)
 

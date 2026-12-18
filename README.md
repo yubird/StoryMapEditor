@@ -198,9 +198,11 @@ npm run test:dmg -- "release/StoryMapEditor-${version}-arm64.dmg"
 
 UTと画面なしSTでは `-- --layer L1` などを追加できます。例として `npm run test:converter -- --layer L1` は変換専用の保存・読み込みの単体テストを実行します。画面テストでは `-- --list` で対象を確認でき、`npm run test:ui:editor -- L6/png` のようにパスでも絞れます。
 
+ブラウザ・デスクトップ・MCP で失敗を追う場合は、例えば `npm run test:ui -- --reporter=failures` とすると、成功した各ケースの進捗を省き、失敗と再試行で成功したケース、最後の集計を表示します。実行対象や再試行回数は変わりません。
+
 ブラウザテストはPlaywrightが管理するChromiumをヘッドレスで実行します。初回とPlaywright更新時に `npx playwright install chromium` を実行してください。開発中に画面を手動で確認する場合は `npm run dev` を使います。
 
-デスクトップ試験の前には `npm run package` で両アプリを生成します。変換専用の試験だけを行う場合は `npm run converter:package` で変換アプリだけを生成できます。
+デスクトップ試験の前には `npm run package` で両アプリを生成します。変換専用の試験だけを行う場合は `npm run converter:package` で変換アプリだけを生成できます。Worker の同梱試験では、生成時の `.vite/manifest.json` とアプリ内のファイルを照合します。試験前にビルドし直した場合は、同じソースでパッケージも再生成してください。
 
 例えばPNG出力は `npm test -- --layer L6`（範囲・画素寸法）、`npm run test:ui:editor -- L6/png`（画面と画像）、`npm run test:desktop:editor -- L6/png`（保存先選択）で確認できます。
 
