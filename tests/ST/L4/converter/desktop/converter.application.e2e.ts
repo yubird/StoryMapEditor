@@ -34,6 +34,7 @@ test('アプリメニューから共通ライセンスと同梱通知を開く',
   const entries = listPackage(archive, { isPack: false });
   expect(entries).not.toContain('/dist/help/index.html');
   expect(extractFile(archive, 'dist/help/licenses.html')).toEqual(await readFile('src/assets/help/licenses.html'));
+  expect(extractFile(archive, 'dist/help/third-party/wasm-zstd-notices.txt')).toEqual(await readFile('node_modules/@hpcc-js/wasm-zstd/THIRD-PARTY-NOTICES.txt'));
   const app = await launchConverter();
   try {
     const main = await app.firstWindow();

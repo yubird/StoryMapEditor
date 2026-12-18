@@ -143,7 +143,7 @@ macOSパッケージに含めるElectronの言語データは日本語と英語�
 | 実装 | `mountEditorShell` | 編集画面のヘッダー、ツール、キャンバスとダイアログを組み立てる | [editor-shell.ts](../../../src/app/editor-shell.ts) |
 | 実装 | `installMenu` | 「ガイド」に操作ガイド・ライセンスを配置する | [main.ts](../../../src/desktop/main.ts) |
 | 実装 | `showPage` | 操作ガイドの目次と章の表示を切り替え、リンク先の見出しにフォーカスを移す | [navigation.js](../../../src/assets/help/navigation.js) |
-| 実装 | `buildHelp` | 同梱ページ、画面例、採用版の通知をビルド先に配置する | [build-help.mjs](../../../scripts/build-help.mjs) |
+| 実装 | `buildHelp / buildNotices` | 同梱ページ、画面例、wasm-zstd を含む採用版の通知をビルド先に配置する | [build-help.mjs](../../../scripts/build-help.mjs) |
 | 実装 | `readRuntimeNotices / includeRuntimeNotices` | Electron配布物から通知を取り込み、アプリに同梱する | [package.mjs](../../../scripts/package.mjs) |
 | テスト | StoryMapEditor.appの起動とネイティブ保存 | 起動時のメニュー順とネイティブ保存を確認する | [editor.region-document.e2e.ts](../../../tests/ST/L5/desktop/editor.region-document.e2e.ts) |
 | 実装 | openHelpPage | アプリ同梱の操作ガイドとライセンスを表示する | [help.ts](../../../src/desktop/help.ts) |
@@ -164,6 +164,7 @@ macOSパッケージに含めるElectronの言語データは日本語と英語�
 | テスト | 編集でカラーパレットを展開したまま図面を往復する | 建具設定・光源プリセット・移動手段設定にも同じケースを適用し、各図面で「追加する」がスクロール領域の直下に接することを確認する | [ui.palette.spec.ts](../../../tests/ST/L4/browser/ui.palette.spec.ts) |
 | テスト | 編集のツール表示と有効状態をワールド・地域・間取りで切り替える | 未オープンから編集までのツールの表示と有効状態を確認する | [ui.palette.spec.ts](../../../tests/ST/L4/browser/ui.palette.spec.ts) |
 | テスト | 閲覧のツール表示と有効状態をワールド・地域・間取りで切り替える | 閲覧専用の各図面で利用できるツールと表示を確認する | [ui.palette.spec.ts](../../../tests/ST/L4/browser/ui.palette.spec.ts) |
+| テスト | 間取りのパンくずで施設名を変更し、未保存のまま地域へ戻る | パンくずからの改名、図面を切り替えたときの倍率表示と数値が横スクロールなしで収まることを確認する | [ui.mode-navigation.spec.ts](../../../tests/ST/L4/browser/ui.mode-navigation.spec.ts) |
 | テスト | 右ペインの項目名と値を3モードで縦に揃える | 見出しの区切り、値の字下げ、操作の縦並びを確認する | [ui.mode-navigation.spec.ts](../../../tests/ST/L4/browser/ui.mode-navigation.spec.ts) |
 | テスト | 各図面で待機中のツールをEscapeで解除し、キー入力を図面に戻す | 3モードで名称範囲・水域・計測を解除し、選択表示、ツールチップ、続くEnterの入力先を確認する | [ui.mode-navigation.spec.ts](../../../tests/ST/L4/browser/ui.mode-navigation.spec.ts) |
 | テスト | ツールとワールド・地域・間取り・階を切り替えると前のステータスを消す | 切り替え前の状態や通知を切り替え先に残さないことを確認する | [ui.region-entry.spec.ts](../../../tests/ST/L4/browser/ui.region-entry.spec.ts) |

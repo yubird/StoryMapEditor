@@ -10,10 +10,14 @@ test('製品版の作業領域をIPCで読み書きし、終了時に整理す�
   const env = { ...process.env, TMPDIR: directory };
   delete (env as NodeJS.ProcessEnv).ELECTRON_RUN_AS_NODE;
   try {
+    const settings = join(test.info().project.outputDir, 'app-settings');
+    expect(process.env.STORYMAP_SETTINGS_DIR).toBe(settings);
+    expect(process.env.STORYMAP_MCP_TOKEN === undefined).toBe(true);
     const application = await _electron.launch({ executablePath: 'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor', env });
     const root = join(directory, 'jp.yubird.storymapeditor-workspace');
     try {
       const page = await application.firstWindow();
+      expect(await readdir(settings)).toContain('mcp-owner.sqlite');
       const result = await page.evaluate(/** 文書画面から正規のIPCを利用する。@param なし @returns 読み戻した値 */ async () => {
         const workspace = window.desktop!.workspace!;
         const first = await workspace.create();

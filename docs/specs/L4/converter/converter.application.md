@@ -15,5 +15,5 @@ OSメニューは日本語。アプリメニューの「ライセンス」から
 | テスト | 形式の表示、検査のみ、入力の切替と不正入力後の復帰 | 入力の切替と検査を確認する | [converter.application.spec.ts](../../../../tests/ST/L4/converter/browser/converter.application.spec.ts) |
 | テスト | 広域の承認は縮尺切替と再読込で解除される | 承認の解除を確認する | [converter.application.spec.ts](../../../../tests/ST/L4/converter/browser/converter.application.spec.ts) |
 | テスト | 変換アプリのOSメニューは日本語で必要な操作だけを表示する | メニュー構成を確認する | [converter.application.e2e.ts](../../../../tests/ST/L4/converter/desktop/converter.application.e2e.ts) |
-| テスト | アプリメニューから共通ライセンスと同梱通知を開く | 共通ライセンスを開く | [converter.application.e2e.ts](../../../../tests/ST/L4/converter/desktop/converter.application.e2e.ts) |
+| テスト | アプリメニューから共通ライセンスと同梱通知を開く | 共通ライセンスを開き、wasm-zstd を含む同梱通知を照合する | [converter.application.e2e.ts](../../../../tests/ST/L4/converter/desktop/converter.application.e2e.ts) |
 | テスト | 独立起動・保存取消・実行の排他・1kmへの移行と再読込 | 二重実行を防ぎ保存取消後に再試行できることを確認する | [converter.application.e2e.ts](../../../../tests/ST/L4/converter/desktop/converter.application.e2e.ts) |

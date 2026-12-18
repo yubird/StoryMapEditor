@@ -22,7 +22,7 @@
 | 実装 | `installWorkspaceIPC` | ウィンドウからの作業領域の読み書き・解放を所有者別の処理につなぐ | [workspace-ipc.ts](../../../src/desktop/workspace-ipc.ts) |
 | 実装 | `PreparedWork.stage / region / dispose` | 編集状態の退避、準備済みモデルの読込と作業領域の解放を行う | [prepared-work.ts](../../../src/features/persistence/prepared-work.ts) |
 | テスト | 作業セッションの世代、所有者、書き込み失敗と終了時の整理 | 作業ファイルの世代、所有者、書き込み失敗と整理を確認する | [io.workspace.test.ts](../../../tests/ST/L2/io.workspace.test.ts) |
-| テスト | 製品版の作業領域をIPCで読み書きし、終了時に整理する | パッケージ版のIPCと作業領域の連携を確認する | [io.workspace.e2e.ts](../../../tests/ST/L2/desktop/io.workspace.e2e.ts) |
+| テスト | 製品版の作業領域をIPCで読み書きし、終了時に整理する | 試験専用の設定先と担当ロックの作成、パッケージ版のIPCと作業領域の連携を確認する | [io.workspace.e2e.ts](../../../tests/ST/L2/desktop/io.workspace.e2e.ts) |
 | テスト | 作業領域の初期化に失敗した地域は入場できず、作品を開き直すと再試行できる | 初期化失敗時に入場を制限し、作品を開き直して再試行できることを確認する | [io.workspace.e2e.ts](../../../tests/ST/L2/desktop/io.workspace.e2e.ts) |
 | テスト | 検証済みの作業ファイルを読み戻して部屋を移動する | 作業領域で保持した間取りを読み戻し、部屋移動に使えることを確認する | [model.move-room.test.ts](../../../tests/ST/L3/model.move-room.test.ts) |
 | テスト | 製品版Workerで公式サンプルの全地域を検証し全間取りへの入退場と別名保存を行う | 作業領域のモデル・目録・PNGを保存元と照合し、再入場・保存を確認する | [editor.region-document.e2e.ts](../../../tests/ST/L5/desktop/editor.region-document.e2e.ts) |

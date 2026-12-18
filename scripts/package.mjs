@@ -1,6 +1,6 @@
 import { packager } from '@electron/packager';
 import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 
 let runtimeNotices;
 
@@ -39,7 +39,7 @@ async function includeRuntimeNotices({ buildPath, electronVersion }) {
 const options = {
   dir: '.', name: 'StoryMapEditor', platform: 'darwin', arch: 'arm64', overwrite: true,
   // 実行コードと同梱通知はビルド先に集約済み。開発用のルート項目はコピーしない。
-  ignore: /^\/(?!dist(?:-desktop)?(?:\/|$)|package\.json$|THIRD_PARTY_NOTICES\.md$).+/,
+  ignore: [/^\/(?!dist(?:-desktop)?(?:\/|$)|package\.json$|THIRD_PARTY_NOTICES\.md$).+/, /^\/dist\/\.vite(?:\/|$)/],
   appBundleId: 'jp.yubird.storymapeditor', icon: 'src/assets/app-icon.icns', extraResource: ['src/assets/app-icon.png'],
   extendInfo: {
     CFBundleDocumentTypes: [{ CFBundleTypeName: 'StoryMapEditorデータ', CFBundleTypeRole: 'Editor', LSHandlerRank: 'Alternate', LSItemContentTypes: ['jp.yubird.storymapeditor.package'] }],
@@ -64,8 +64,10 @@ async function configureConverter(options) {
   manifest.main = 'dist-desktop/converter/main.js';
   manifest.description = 'StoryMapEditorの作品の検証と変換';
   await writeFile(path, JSON.stringify(manifest));
+  /** Vite の検証用マニフェストは配布物から除く。@param source コピー元 @returns 同梱するか */
+  function includeFile(source) { return basename(source) !== '.vite'; }
   for (const directory of ['dist', 'dist-desktop']) {
-    await cp(new URL(`../dist-format-conv/${directory}/`, import.meta.url), join(buildPath, directory), { recursive: true });
+    await cp(new URL(`../dist-format-conv/${directory}/`, import.meta.url), join(buildPath, directory), { recursive: true, filter: includeFile });
   }
   await includeRuntimeNotices(options);
 }

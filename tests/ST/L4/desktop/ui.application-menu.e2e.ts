@@ -89,6 +89,7 @@ async function nativeHelpWorkflow(): Promise<void> {
     expect(extractFile(archive, `dist/help/third-party/${packed}`)).toEqual(await readFile(`${root}/${source}`));
   }
   expect(extractFile(archive, 'dist/help/third-party/tabler.txt')).toEqual(await readFile('src/assets/tabler/LICENSE'));
+  expect(extractFile(archive, 'dist/help/third-party/wasm-zstd-notices.txt')).toEqual(await readFile('node_modules/@hpcc-js/wasm-zstd/THIRD-PARTY-NOTICES.txt'));
   expect(extractFile(archive, 'dist/help/third-party/webawesome.txt')).toEqual(await readFile('node_modules/@awesome.me/webawesome/LICENSE.md'));
   expect(extractFile(archive, 'dist/help/third-party/vite.txt')).toEqual(await readFile('node_modules/vite/LICENSE.md'));
   const env: Record<string, string> = {};
@@ -402,6 +403,7 @@ async function nativeHelpWorkflow(): Promise<void> {
       ['lit.txt', 'BSD 3-Clause License'], ['lit-html.txt', 'BSD 3-Clause License'],
       ['shoelace-localize.txt', 'A Beautiful Site'], ['electron.txt', 'Electron contributors'],
       ['LICENSES.chromium.html', 'Chromium software'], ['wasm-zstd.txt', 'Apache License'],
+      ['wasm-zstd-notices.txt', 'Emscripten 7.0.1 runtime'],
       ['floating-ui.txt', 'Floating UI contributors'], ['composed-offset-position.txt', 'composed-offset-position contributors'],
       ['nanoid.txt', 'Andrey Sitnik'], ['lit-context.txt', '2021 Google LLC'], ['cc-by-4.0.txt', 'Attribution 4.0 International'],
       ['mantle.txt', 'Bitswift'], ['reactiveobjc.txt', '2012 - 2016, GitHub'], ['fzstd.txt', 'Arjun Barrett'],
@@ -412,7 +414,8 @@ async function nativeHelpWorkflow(): Promise<void> {
     const sourceInfo = licenses.locator('details').filter({ hasText: 'FFmpegのソースコード情報' });
     await sourceInfo.locator('summary').click();
     await expect(sourceInfo.locator('code').last()).toBeVisible();
-    await expect(sourceInfo).toContainText('v44.12.0/patches/ffmpeg');
+    await expect(sourceInfo).toContainText('ffmpeg/+/9db86ce5b5b454dfc96c435f9f0723012980c37f');
+    await expect(sourceInfo).toContainText('v45.8.2/patches/ffmpeg');
     await sourceInfo.locator('summary').click();
     for (const [file, text] of notices) {
       const frame = licenses.locator(`iframe[src="./third-party/${file}"]`);
