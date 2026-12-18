@@ -18,7 +18,7 @@ StoryMapEditorはApple Silicon搭載のMac向けです。下の表から公開�
 
 | 保存形式 | 対応アプリ | 公式サンプル | 変換アプリ |
 | --- | --- | --- | --- |
-| [13.0](formats/smepkg/v13.0/package.md) | StoryMapEditor 1.4.0（準備中）・[1.3.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.3.0)・[1.2.1](https://github.com/yubird/StoryMapEditor/releases/tag/v1.2.1)・[1.2.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.2.0)・[1.1.1](https://github.com/yubird/StoryMapEditor/releases/tag/v1.1.1)・[1.1.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.1.0) | [13.0をダウンロード](https://raw.githubusercontent.com/yubird/StoryMapEditor/refs/heads/main/formats/smepkg/v13.0/StoryMapEditor-Sample-13.0.smepkg) | [StoryMapConverter（同梱）](#storymapconverter) |
+| [13.0](formats/smepkg/v13.0/package.md) | [StoryMapEditor 1.4.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.4.0)・[1.3.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.3.0)・[1.2.1](https://github.com/yubird/StoryMapEditor/releases/tag/v1.2.1)・[1.2.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.2.0)・[1.1.1](https://github.com/yubird/StoryMapEditor/releases/tag/v1.1.1)・[1.1.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.1.0) | [13.0をダウンロード](https://raw.githubusercontent.com/yubird/StoryMapEditor/refs/heads/main/formats/smepkg/v13.0/StoryMapEditor-Sample-13.0.smepkg) | [StoryMapConverter（同梱）](#storymapconverter) |
 | [12.0](formats/smepkg/v12.0/package.md) | [StoryMapEditor 1.0.1](https://github.com/yubird/StoryMapEditor/releases/tag/v1.0.1)・[1.0.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.0.0) | [12.0をダウンロード](https://raw.githubusercontent.com/yubird/StoryMapEditor/refs/heads/main/formats/smepkg/v12.0/StoryMapEditor-Sample-12.0.smepkg) | 1.0.0と1.0.1の間では変換不要 |
 
 StoryMapEditor 1.4.0の「表示 → 選択フィルター…」では、施設を動かさずに背面の地形を編集できます。「施設」のチェックを外して確定すると、施設が薄くなり、下の地形を選べます。設定はモードを移動しても保たれ、作品を開き直すと全項目がオンに戻ります。通常のPNG出力には影響しません。
@@ -39,10 +39,10 @@ StoryMapConverterは、StoryMapEditorの作品（`.smepkg`）を1件ずつ変換
 
 ### インストールと初回起動
 
-GitHub Releasesで同じ版の `.dmg` と `.dmg.sha256` を同じフォルダに保存してください。ターミナルでそのフォルダに移動し、次のコマンドで照合できます。例は1.3.0です。
+GitHub Releasesで同じ版の `.dmg` と `.dmg.sha256` を同じフォルダに保存してください。ターミナルでそのフォルダに移動し、次のコマンドで照合できます。例は1.4.0です。
 
 ```sh
-shasum -a 256 -c StoryMapEditor-1.3.0-arm64.dmg.sha256
+shasum -a 256 -c StoryMapEditor-1.4.0-arm64.dmg.sha256
 ```
 
 `OK` と表示されたらDMGを開き、StoryMapEditorを「アプリケーション」フォルダにドラッグします。作品の変換や修復を行う場合は、同じDMGからStoryMapConverterもコピーしてください。照合に失敗した場合は開かず、入手元とファイルを確認してください。
