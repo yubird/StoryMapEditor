@@ -177,7 +177,7 @@ async function nativeHelpWorkflow(): Promise<void> {
     const home = guide.getByRole('banner').getByRole('link', { name: '目次', exact: true });
     const pages = [
       ['about', 'StoryMapEditorについて', 0], ['modes', 'モードについて', 3],
-      ['workspace', '画面の見方', 4], ['tools', 'ツール別操作', 11], ['extensions', '拡張パネル', 6],
+      ['workspace', '画面の見方', 5], ['tools', 'ツール別操作', 11], ['extensions', '拡張パネル', 6],
       ['external', '外部連携機能', 2]
     ] as const;
     await expect(navigation).toBeVisible();
@@ -212,6 +212,18 @@ async function nativeHelpWorkflow(): Promise<void> {
         await expect(guide.locator('main')).toHaveJSProperty('scrollTop', 0);
       }
     }
+    await navigation.locator('a[href="#selection-filter"]').click();
+    const filterExample = guide.locator('#workspace .grid').filter({ has: guide.locator('img[src="./screens/selection-filter.png"]') });
+    await expect(filterExample.getByRole('img', { name: /「施設」だけチェックを外した状態/ })).toBeVisible();
+    await expect(filterExample).toContainText('その下の地形を直接選べる');
+    for (const width of [1100, 640]) {
+      await guide.setViewportSize({ width, height: 700 });
+      await guide.locator('#selection-filter').evaluate(/** 見出しから使用例を表示する。@param heading 節の見出し @returns なし */ heading => heading.scrollIntoView());
+      await guide.screenshot({ path: pngPath('desktop-guide-selection-filter-' + width + '.png'), scale: 'css' });
+    }
+    await filterExample.getByRole('link', { name: '消しゴムの消去対象' }).click();
+    await expect(guide.locator('#tools-eraser')).toBeInViewport();
+    await home.click();
     const about = navigation.getByRole('link', { name: 'StoryMapEditorについて' });
     await about.press('Enter');
     await expect(guide.locator('#about h2')).toBeFocused();
@@ -270,7 +282,11 @@ async function nativeHelpWorkflow(): Promise<void> {
     await expect(mcpGuide.getByRole('listitem').filter({ hasText: '行灯のそばで足を止める場面' })).toContainText('窓と行灯の位置');
     await expect(guide.locator('article[aria-labelledby=png-export]')).toContainText('文字や線のにじみをできる限り抑えます');
     await expect(guide.getByRole('table', { name: 'PNG出力' }).getByRole('rowheader')).toHaveText(['全体の概観', '現在の表示範囲', '選択物を中央']);
-    await expect(guide.locator('#workspace img')).toHaveCount(4);
+    await expect(guide.locator('#workspace img')).toHaveCount(5);
+    await expect(guide.locator('#selection-filter')).toHaveText('選択フィルター');
+    await expect(guide.locator('#selection-filter + p')).toContainText('「表示」→「選択フィルター…」');
+    await expect(guide.locator('#tools-eraser')).toContainText('薄くしたものも「消去対象」');
+    await expect(guide.locator('article[aria-labelledby=png-export]')).toContainText('PNGには通常の濃さ');
     await expect(guide.locator('#external img')).toHaveCount(2);
     await expect(guide.locator('#modes img')).toHaveCount(4);
     await expect(guide.locator('#extensions img')).toHaveCount(7);
@@ -780,6 +796,17 @@ async function selectionFilterWindow():Promise<void> {
     await expect(confirm).toBeEnabled();
     expect(await pixel()).toEqual(faded);
     await confirm.click();
+    await expect.poll(pixel).toEqual(painted);
+    // 背面の塗りを残して施設を再表示し、同じ場所を選択できることと再び透かした色を照合する。
+    await panel.getByText('施設',{exact:true}).click();
+    await confirm.click();
+    await expect(facilityTool).toBeEnabled();
+    await expect.poll(pixel).not.toEqual(painted);
+    await selectFacility(page,facility,doc.division);
+    await expect(page.locator('#selection-actions [data-action=object-name]')).toBeVisible();
+    await panel.getByText('施設',{exact:true}).click();
+    await confirm.click();
+    await expect(facilityTool).toBeDisabled();
     await expect.poll(pixel).toEqual(painted);
     await mountain.click();
     await page.locator('#undo').click();

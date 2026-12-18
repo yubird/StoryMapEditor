@@ -41,6 +41,7 @@
           <div class="topic-links">
             <a href="#overview">画面全体</a>
             <a href="#palette">ツールパレット</a>
+            <a href="#selection-filter">選択フィルター</a>
             <a href="#inspector">右ペイン</a>
             <a href="#panels">拡張パネルバー</a>
           </div>
@@ -155,6 +156,17 @@
         <div>
           <p>地図の左側で、これから使うツールを選びます。画像では「操作」の左上にある矢印が緑色で、選択ツールが有効です。この状態で地図の施設をクリックすると、右ペインに施設情報が出ます。</p>
           <p>地形を描くときは「地形」、道や線路を描くときは「通行」から選びます。ワールドと地域では「通行」に<a href="#tools-routes">ルート設定・ルート探索</a>もあります。アイコンにポインターを合わせるとツール名を確認できます。並ぶツールはワールド・地域・間取りで異なります。</p>
+        </div>
+      </div>
+      <h3 id="selection-filter">選択フィルター</h3>
+      <p><strong>「表示」→「選択フィルター…」</strong>で、選択対象を一時的に絞り込めます。</p>
+      <div class="grid items-start gap-4 md:grid-cols-[auto_1fr] md:gap-6 mt-3">
+        <img src="./screens/selection-filter.png" width="338" class="aspect-[338/216] object-cover object-bottom" alt="選択フィルターの「設置物」で「施設」だけチェックを外した状態。右下に「確定」ボタン。">
+        <div>
+          <p class="mt-0"><strong>施設を動かさずに地形を塗り直す</strong></p>
+          <p>「施設」のチェックを外して「確定」。施設が薄くなり、その下の地形を直接選べるようになります。</p>
+          <p>「リセット」で全項目がオンに戻ります。</p>
+          <p class="text-sm text-gray-700"><a href="#tools-eraser">消しゴムの消去対象</a>は別の設定です。</p>
         </div>
       </div>
       <h3 id="inspector">右ペイン</h3>
@@ -526,7 +538,8 @@
         <h3>消去・削除</h3>
         <div class="tool-entry">
           <img src="./screens/tools/erase.png" width="38" height="37" alt="">
-          <div><h4>消しゴム</h4><p>「消去対象」で消したい種類を選び、図面をなぞります。地形だけを消したいときは道路などのチェックを外します。「光源」だけを選ぶと、普段は隠している光源も表示され、同じ位置の家具や床を残して消せます。線路を対象にすると、触れた線分全体が消えます。</p></div>
+          <div><h4>消しゴム</h4><p>「消去対象」で消したい種類を選び、図面をなぞります。地形だけを消したいときは道路などのチェックを外します。「光源」だけを選ぶと、普段は隠している光源も表示され、同じ位置の家具や床を残して消せます。線路を対象にすると、触れた線分全体が消えます。</p>
+          <p><a href="#selection-filter">選択フィルター</a>で薄くしたものも「消去対象」に含まれていれば消えます。誤って消したときは⌘Zでその操作を取り消せます。フィルターの設定は変わりません。</p></div>
         </div>
         <figure class="mt-3">
           <img src="./screens/tools/erase-targets.png" width="198" height="104" alt="地域の消去対象。地形・街道・その他の道がオン、光源・線路・行き先・段差がオフになっている。">
@@ -636,7 +649,7 @@
       <h2>外部連携機能</h2>
       <article aria-labelledby="png-export">
         <h3 id="png-export">PNG出力</h3>
-        <p>編集中の図面を1枚のPNG画像に保存します。間取りでは、今開いている階が対象です。</p>
+        <p>編集中の図面を1枚のPNG画像に保存します。間取りでは、今開いている階が対象です。<a href="#selection-filter">選択フィルター</a>で薄くしたものも、PNGには通常の濃さで出力されます。</p>
         <p>画面上部の「PNG出力」で範囲と倍率を選びます。名前や方眼を入れるときは「出力内容を設定」を開きます。</p>
         <div class="guide-group">
           <h4>出力方法と倍率</h4>

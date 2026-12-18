@@ -12,20 +12,22 @@ StoryMapEditor は、物語の舞台を方眼の地図と間取りに描き、�
 
 ## ダウンロードと保存形式
 
-StoryMapEditorはApple Silicon搭載のMac向けです。下の表からアプリのバージョンを選ぶと、GitHub Releasesの配布ページが開きます。
+StoryMapEditorはApple Silicon搭載のMac向けです。下の表から公開済みのバージョンを選ぶと、GitHub Releasesの配布ページが開きます。
 
 **アプリのバージョンと保存形式（データフォーマット）のバージョンは、それぞれ独立して管理しています。**
 
 | 保存形式 | 対応アプリ | 公式サンプル | 変換アプリ |
 | --- | --- | --- | --- |
-| [13.0](formats/smepkg/v13.0/package.md) | [StoryMapEditor 1.3.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.3.0)・[1.2.1](https://github.com/yubird/StoryMapEditor/releases/tag/v1.2.1)・[1.2.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.2.0)・[1.1.1](https://github.com/yubird/StoryMapEditor/releases/tag/v1.1.1)・[1.1.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.1.0) | [13.0をダウンロード](https://raw.githubusercontent.com/yubird/StoryMapEditor/refs/heads/main/formats/smepkg/v13.0/StoryMapEditor-Sample-13.0.smepkg) | [StoryMapConverter（同梱）](#storymapconverter) |
+| [13.0](formats/smepkg/v13.0/package.md) | StoryMapEditor 1.4.0（準備中）・[1.3.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.3.0)・[1.2.1](https://github.com/yubird/StoryMapEditor/releases/tag/v1.2.1)・[1.2.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.2.0)・[1.1.1](https://github.com/yubird/StoryMapEditor/releases/tag/v1.1.1)・[1.1.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.1.0) | [13.0をダウンロード](https://raw.githubusercontent.com/yubird/StoryMapEditor/refs/heads/main/formats/smepkg/v13.0/StoryMapEditor-Sample-13.0.smepkg) | [StoryMapConverter（同梱）](#storymapconverter) |
 | [12.0](formats/smepkg/v12.0/package.md) | [StoryMapEditor 1.0.1](https://github.com/yubird/StoryMapEditor/releases/tag/v1.0.1)・[1.0.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.0.0) | [12.0をダウンロード](https://raw.githubusercontent.com/yubird/StoryMapEditor/refs/heads/main/formats/smepkg/v12.0/StoryMapEditor-Sample-12.0.smepkg) | 1.0.0と1.0.1の間では変換不要 |
 
-StoryMapEditor 1.3.0では、間取りで建物を登録すると、階段や梯子でつながる複数の階をまとめて移動・コピーできます。たとえば、部屋を増築すると、「建物を選択」に切り替えたときや保存時に建物の範囲が自動で広がります。天井を超える戸や窓も保存前に見つけて修正できます。
+StoryMapEditor 1.4.0の「表示 → 選択フィルター…」では、施設を動かさずに背面の地形を編集できます。「施設」のチェックを外して確定すると、施設が薄くなり、下の地形を選べます。設定はモードを移動しても保たれ、作品を開き直すと全項目がオンに戻ります。通常のPNG出力には影響しません。
 
-1.3.0・1.2.1・1.2.0・1.1.1・1.1.0が読み書きできる保存形式は **v13.0のみ** です。これらの版の間で変換は不要です。1.0.0・1.0.1で保存したv12.0の作品は、[StoryMapConverter](#storymapconverter)でv13.0に変換してから開いてください。
+1.3.0以降では、間取りで建物を登録すると、階段や梯子でつながる複数の階をまとめて移動・コピーできます。たとえば、部屋を増築すると、「建物を選択」に切り替えたときや保存時に建物の範囲が自動で広がります。天井を超える戸や窓も保存前に見つけて修正できます。
 
-1.3.0で公式サンプルを試すには、13.0の `.smepkg` ファイルをダウンロードし、本体の「作品を開く」で選んでください。12.0のサンプルでは、StoryMapConverterでの移行を試せます。[サンプルの利用条件](#公式サンプルデータ)もご確認ください。
+1.4.0・1.3.0・1.2.1・1.2.0・1.1.1・1.1.0が読み書きできる保存形式は **v13.0のみ** です。これらの版の間で変換は不要です。1.0.0・1.0.1で保存したv12.0の作品は、[StoryMapConverter](#storymapconverter)でv13.0に変換してから開いてください。
+
+1.4.0で公式サンプルを試すには、13.0の `.smepkg` ファイルをダウンロードし、本体の「作品を開く」で選んでください。12.0のサンプルでは、StoryMapConverterでの移行を試せます。[サンプルの利用条件](#公式サンプルデータ)もご確認ください。
 
 ### StoryMapConverter
 
@@ -59,7 +61,7 @@ StoryMapEditorとStoryMapConverterは、Developer IDによる署名とAppleの�
 
 ### 動作確認済み環境
 
-StoryMapEditor 1.3.0とStoryMapConverter 1.3.0をmacOS 27.2.1、Apple M6、メモリ32GBのMacで確認しました。ほかのApple Silicon搭載Macでの動作や、対応するmacOSの下限は未確認です。
+StoryMapEditor 1.4.0とStoryMapConverter 1.4.0をmacOS 27.2.1、Apple M6、メモリ32GBのMacで確認しました。ほかのApple Silicon搭載Macでの動作や、対応するmacOSの下限は未確認です。
 
 ### 同じ作品を複数のアプリで開くとき
 
@@ -174,6 +176,7 @@ npm run test:dmg -- "release/StoryMapEditor-${version}-arm64.dmg"
 
 ワールド・地域・間取りを編集し、一つの作品ファイルとして保存できる。
 
+- [選択フィルター](docs/specs/L4/ui.application-menu.md#選択フィルター)・[MCP画像への反映と個別指定](docs/specs/L6/mcp/mcp.render-map.md#表示項目)
 - [ワールドと地域の操作](docs/specs/L5/editor.world.md)
 - [地域・間取りの基本操作](docs/specs/L5/editor.floorplan-editing.md)
 - [PNG出力](docs/specs/L6/png/png.export.md)・[MCP接続](docs/specs/L6/mcp/README.md)

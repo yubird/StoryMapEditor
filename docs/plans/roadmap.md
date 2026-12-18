@@ -4,7 +4,7 @@
 
 | 計画・概要 | 進捗・検討資料 | 対応する現行仕様 |
 | --- | --- | --- |
-| 1.4.0 選択フィルターとMCP画像への反映（[#19](https://github.com/yubird/StoryMapEditor/issues/19)） | [実装中](1.4.0/README.md)・[画面とMCPの対応表](1.4.0/README.md#編集画面とmcpの対応表) | [表示メニュー](../specs/L4/ui.application-menu.md)・[描画域](../specs/L4/ui.drawing-area.md)・[MCP画像](../specs/L6/mcp/mcp.render-map.md#表示項目) |
+| 1.4.0 選択フィルターとMCP画像への反映（[#19](https://github.com/yubird/StoryMapEditor/issues/19)） | [リリース前確認中](1.4.0/README.md)・[画面とMCPの対応表](1.4.0/README.md#編集画面とmcpの対応表) | [表示メニュー](../specs/L4/ui.application-menu.md#選択フィルター)・[描画域](../specs/L4/ui.drawing-area.md#画面上の補助表示)・[MCP画像](../specs/L6/mcp/mcp.render-map.md#表示項目) |
 
 リリースはパッチも含めて版ごとに、独立した計画は作業ごとに着手時に登録する。`main` にマージしたら完了欄に移す。[計画と作業フォルダの運用](../specs/application-version.md#文書の役割と保存形式との区別)
 

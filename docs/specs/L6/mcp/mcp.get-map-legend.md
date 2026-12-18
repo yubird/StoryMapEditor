@@ -31,6 +31,7 @@
 | `renderId` / `coordinateUnit` / `pixelOrigin` | string | 描画ID、応答の座標単位 baseCell、入力画素座標の原点 topLeft。 |
 | `pixelArea` / `straightLineDistanceMeters` | object / number | 照会した画素矩形と、`rect` の場合の直線距離（m）。 |
 | `layers` / `gridDivision` / `hiddenLayers` | object / integer / string[] | 元画像の表示条件・方眼の分割数と、照会範囲で追加表示できる設定名。 |
+| `selectionFilter` | object | 適用時だけ、取得時の対象外と画像で薄くする種類を返す。[表示状態と所属](#表示状態と所属)を参照。 |
 | `queriedAt` / `revision` / `sourceRenderedAt` / `changedSinceRender` | string / integer / string / boolean | [画像の参照時点](mcp.render-map.md#画像の参照時点)に従う。今回の時刻と編集通番、元画像の時刻と編集の有無。 |
 | `area` / `groups` | object / object[] | 入力画素を図面へ変換した矩形と、種別・色・パレット・表示状態別の集計（kind・count・visible、該当時は color・palette）。 |
 | `entries` | object[] | ページ内の凡例。kind と対象に応じてID・名称・色・描画位置や設定を含む。光源の markerVisible は記号の表示状態。建具の素材段・開閉値は照会時点の値。 |
@@ -39,6 +40,8 @@
 
 ### 表示状態と所属
 
+- [get_editor_context](mcp.get-editor-context.md#応答項目) で取得した[選択フィルター](../../L4/ui.application-menu.md#選択フィルター)を適用した画像に限り、[render_map](mcp.render-map.md#表示項目) と同じ `selectionFilter` を返す。`excluded`・`dimmed` は設定であり、照会範囲内の存在は `entries`・`groups` で判断する。
+- [薄く描いた要素](../../L4/ui.drawing-area.md#画面上の補助表示)も明細・集計に含める。選択対象外の種類を描いた場合は両方に `filterId`（種類ID）、`excluded: true`、`dimmed` を付ける。本体を個別指定でオンに戻すと `dimmed: false` になる。反映中にこれらの項目がなければ通常の濃さで、フィルター対象の種類なら選択可能。薄い表示だけでは `hiddenLayers` に含めない。
 - `entries`・`groups`・`total` には、元の表示条件で照会範囲に描かれる要素だけを含める。`visible` は true。ほかの要素に覆われたかどうかは判定しない。集計と `hiddenLayers` はページ分割前の条件で求める。
 - `hiddenLayers` は、該当する部位があるのに画像の表示設定がオフになっている `include…` 名の重複なしの配列。対象なしなら空配列。非表示の対象の名称や件数は列挙しない。倍率のために省略された方眼などは対象外。必要な項目を true にして同じ `renderId` から再描画する。
 - 形状・記号・名称・補足は `shapeVisible`・`markerVisible`・`nameVisible`・`subtitleVisible` などで区別する。施設名がオフでも形状が該当すれば登録名を返す。部屋名がオフなら部屋の凡例と `pointContext.room`、建物表示がオフなら建物の凡例と `pointContext.building` を省き、上下階の所属情報も対応する設定に合わせる。

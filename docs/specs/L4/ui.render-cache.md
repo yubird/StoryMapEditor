@@ -12,6 +12,8 @@
 
 ## 地域マップ
 
+[選択フィルターによる薄い表示](ui.drawing-area.md#画面上の補助表示)が必要なブロックでは、通常画像とは別に直近の条件の作業画像を1枚保持する。対象の種類、ブロックの更新番号、画像寸法を照合して再利用し、作業画像も共通のLRU予算に含める。
+
 ワールド・地域の画像ブロックの大きさは[描画域と座標](ui.drawing-area.md#描画域と座標)を参照する。地域では地形・段差の塗り／消去で対象ブロックの更新番号を進める。現在の解像度では変更部分を補修できる場合に画像を再利用し、その他の解像度の古い画像を無効化する。画像はブロック・更新番号・解像度帯で保持する。解像度は16〜1024pxの2のべき乗とする。
 
 低倍率の概観は文書ごとに一枚保持する。通常ブラシでは変更ブロック部分をクリップして、下地・名称範囲・線路・施設と駅を順に重ね直す。線路の端点や接続の変更、施設や名称範囲の移動・形状変更、描画範囲・分割・辞書の差し替えでは全体を再構築する。
@@ -81,6 +83,7 @@
 | テスト | 座標・文字高は0.2〜300%・4分割・DPR1〜3で図面上の値を維持 | 倍率・分割数・DPRが変わっても座標の往復と文字高の換算が整合することを確認する | [model.canvas-metrics.test.ts](../../../tests/UT/L3/model.canvas-metrics.test.ts) |
 | テスト | 全倍率・4分割で壁の描画幅と選択・吸着範囲が整合する | 壁の描画と当たり判定・吸着の幅を比較する | [model.canvas-metrics.test.ts](../../../tests/UT/L3/model.canvas-metrics.test.ts) |
 | テスト | ハンドル・出入り口三角・行き先の描画端が操作範囲内に収まる | 描画されたマーカーの端を指して操作できる範囲を確認する | [model.canvas-metrics.test.ts](../../../tests/UT/L3/model.canvas-metrics.test.ts) |
+| 実装 | `filteredBlock` | 通常画像を保ったまま、種類に応じて地形・段差・線路の濃さを切り替える | [render.ts](../../../src/features/canvas/render.ts) |
 | 実装 | `drawDocument` | 表示範囲に応じた詳細画像・概観画像を生成し、描画に再利用する | [render.ts](../../../src/features/canvas/render.ts) |
 | 実装 | `retainImage / forgetImage` | 共通の画像容量を管理し、追い出すCanvasとImageBitmapを解放する | [image-budget.ts](../../../src/features/canvas/image-budget.ts) |
 | 実装 | `requestRaster / cancelRasterWork` | 描画Workerへ画像生成を依頼し、離脱時などに生成を取り消す | [raster.ts](../../../src/features/canvas/raster.ts) |

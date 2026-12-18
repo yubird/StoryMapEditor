@@ -2,6 +2,8 @@
 
 ワールド・地域・間取りの図面を1回の操作で1枚のPNGに保存する。間取りは表示中の階が対象。方眼・ルート・編集時の補助表示などの出力対象は[描画域仕様の閲覧と画像出力](../../L4/ui.drawing-area.md#閲覧と画像出力)を参照する。
 
+[選択フィルター](../../L4/ui.application-menu.md#選択フィルター)で薄くした対象も、出力対象なら通常の濃さで描く。出力方法や倍率を変更した後も、下部の「キャンセル」で未確定の編集の破棄確認を出さずに閉じる。
+
 ## 出力範囲と倍率
 
 - 「全体の概観」は図面全体を対象とし、初期倍率は100%。
@@ -74,7 +76,7 @@
 | テスト | ワールドの現在の表示範囲を画面と同じ寸法のPNGで出力 | 表示範囲の画素寸法 | [png.export.spec.ts](../../../../tests/ST/L6/png/browser/png.export.spec.ts) |
 | テスト | 作成画面とPNG出力 | 新規地域の実寸とPNGの形式・幅を確認する | [png.export.spec.ts](../../../../tests/ST/L6/png/browser/png.export.spec.ts) |
 | テスト | 線路の細い黄色線・背景の保持とPNG出力 | 線路と行き先の描画を画面とPNGの画素で確認する | [png.export.spec.ts](../../../../tests/ST/L6/png/browser/png.export.spec.ts) |
-| テスト | PNG設定の取消・自動縮小と方眼の表示結果 | 画面設定と保存画像の照合 | [png.export.spec.ts](../../../../tests/ST/L6/png/browser/png.export.spec.ts) |
+| テスト | PNG設定の取消・自動縮小と方眼の表示結果 | 条件変更後の確認なしの取消、画面設定と保存画像の照合 | [png.export.spec.ts](../../../../tests/ST/L6/png/browser/png.export.spec.ts) |
 | テスト | 高精細化は間取りの部屋名を高解像度で描き直し、方眼と表示倍率を保つ | 画面設定と保存画像の照合 | [png.export.spec.ts](../../../../tests/ST/L6/png/browser/png.export.spec.ts) |
 | テスト | PNG出力で地域と間取りの共通項目を引き継ぎ、別の階で非表示の項目も保持する | 図面や階を切り替えたときの表示と確定値 | [png.export.spec.ts](../../../../tests/ST/L6/png/browser/png.export.spec.ts) |
 | テスト | 3モードのPNGを採色し方眼の6pxと24pxの境界・建物名と補足だけの出力を確認する | 画面設定と保存画像の照合 | [png.export.spec.ts](../../../../tests/ST/L6/png/browser/png.export.spec.ts) |
