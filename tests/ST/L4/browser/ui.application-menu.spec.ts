@@ -13,7 +13,7 @@ async function tooltipWorkflow({ page }: { page: Page }): Promise<void> {
   await load(page, createDocument());
   const select = page.getByRole('button', { name: '選択', exact: true }); await select.hover();
   await expect(tooltip).toHaveClass(/visible/); await expect(tooltip).toContainText('選択');
-  for (const name of ['土', '石垣', '水域', '線路を描く', '施設']) {
+  for (const name of ['土', '石垣', '水域', '線路', '駅', 'トンネル', '線路の再接続', '施設', '名称範囲']) {
     const button = page.locator(`#map-tools wa-button[data-label="${name}"]`); await button.hover();
     await expect(button.getByRole('button')).toHaveAccessibleName(name);
     await expect(button).not.toHaveAttribute('title'); await expect(tooltip).toHaveAttribute('aria-hidden', 'false'); await expect(tooltip.locator('strong')).toHaveText(name); await expect(tooltip).toHaveCSS('opacity', '1');

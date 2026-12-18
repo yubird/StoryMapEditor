@@ -3,7 +3,13 @@ import type { EditorCommand, CommandState } from '../models/commands.ts';
 import type { ExportContent } from '../features/export/content.ts';
 declare global {
 interface Window {
+  filterPanel?: {
+    listen(apply:(state: import('../features/selection-filter/model.ts').FilterState)=>void):void;
+    change(off:string[], session:number):void;
+  };
   desktop?: {
+    onFilterChange?(apply:(off:string[], session:number)=>void):void;
+    filterState?(state:import('../features/selection-filter/model.ts').FilterState | null):void;
     workspace?: {
       create(): Promise<string>;
       read(id: string, key: string): Promise<{ generation: number; content: string } | null>;
@@ -19,7 +25,7 @@ interface Window {
     setProjectFile(file: File | null, digest?: Uint8Array): Promise<boolean>;
     setReadOnly(value: boolean): Promise<void>;
     chooseProjectFile(): Promise<{name:string;content:string|Uint8Array;path:string}|null>;
-    acceptProjectPath(path:string): Promise<void>;
+    acceptProjectPath(path:string, savedBeforeOpen:boolean): Promise<boolean>;
     reloadProjectFile(): Promise<{ name: string; content: string | Uint8Array } | { error: string }>;
     setCommandState(state: CommandState): void;
     onAction(callback: (action: EditorCommand) => void): void;

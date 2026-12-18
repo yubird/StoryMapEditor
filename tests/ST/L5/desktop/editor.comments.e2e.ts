@@ -38,7 +38,7 @@ test('階段撤去とUndo／Redoで上階とコメント一覧を保持する', 
       await page.locator('#map-canvas').click({ position: await canvasPoint(page, floor.at) });
       await dialog.getByLabel('話（整数）').fill('1');
       await dialog.getByLabel('メモ').fill(floor.memo);
-      await dialog.getByRole('button', { name: '確定', exact: true }).click();
+      await dialog.getByRole('button', { name: '作成', exact: true }).click();
       await expect(dialog).toBeHidden();
     }
     await page.locator('#plan-tools [data-plan-tool=select]').click();
@@ -93,7 +93,7 @@ test('製品版は右端のボタンでコメント一覧を開く', /** メニ�
     await scenario.getByLabel('第1層の名称').fill('話');
     await scenario.getByRole('button', { name: '確定', exact: true }).click();
     await scenarioToggle.click();
-    await page.getByLabel('ワールド表示キャンバス').click({ position: { x: 120, y: 120 } }); await page.locator('dialog:modal').getByLabel('話（整数）').fill('1'); await page.locator('dialog:modal').getByLabel('メモ').fill('実アプリのコメント'); await page.locator('dialog:modal').getByRole('button', { name: '確定' }).click();
+    await page.getByLabel('ワールド表示キャンバス').click({ position: { x: 120, y: 120 } }); await page.locator('dialog:modal').getByLabel('話（整数）').fill('1'); await page.locator('dialog:modal').getByLabel('メモ').fill('実アプリのコメント'); await page.locator('dialog:modal').getByRole('button', { name: '作成' }).click();
     stage = 'コメントとシナリオ構成のUndo／Redo';
     const worldUndo = page.locator('.world-header [data-world-command=undo]');
     const worldRedo = page.locator('.world-header [data-world-command=redo]');

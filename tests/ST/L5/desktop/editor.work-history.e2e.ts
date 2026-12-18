@@ -82,7 +82,7 @@ test('UndoとRedoはワールドと地域をまたぎ保存時点に戻る', /**
     await expect(page.locator('#redo').getByRole('button')).toBeDisabled();
     await selectFacility(page, facility);
     await enterFloorplan(page);
-    await page.getByRole('button', { name: '敷地を塗る', exact: true }).click();
+    await page.getByRole('button', { name: '敷地', exact: true }).click();
     await page.locator('#map-canvas').click({ position: await canvasPoint(page, { x: 1.5, y: 1.5 }) });
     await switchFloor(page, '2階');
     await expect(page.locator('#map-name')).toContainText('2階');

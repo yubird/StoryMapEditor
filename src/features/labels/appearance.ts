@@ -36,7 +36,7 @@ export function drawNameRanges(ctx: CanvasRenderingContext2D, labels: NameRange[
   const step = scale / division;
   for (const label of labels) {
     if (!label.showRange) continue;
-    ctx.save(); ctx.fillStyle = label.fillColor ?? '#86ab70'; ctx.globalAlpha = label.translucent === false ? 1 : .35; ctx.save(); ctx.translate(ox, oy); ctx.scale(step, step);
-    ctx.fill(shapePaths(label.cells).fill); ctx.restore(); ctx.globalAlpha = 1; outline(ctx, label.cells, step, ox, oy, label.fillColor ?? '#86ab70'); ctx.restore();
+    ctx.save(); ctx.fillStyle = label.fillColor ?? '#86ab70'; const alpha = ctx.globalAlpha; ctx.globalAlpha *= label.translucent === false ? 1 : .35; ctx.save(); ctx.translate(ox, oy); ctx.scale(step, step);
+    ctx.fill(shapePaths(label.cells).fill); ctx.restore(); ctx.globalAlpha = alpha; outline(ctx, label.cells, step, ox, oy, label.fillColor ?? '#86ab70'); ctx.restore();
   }
 }

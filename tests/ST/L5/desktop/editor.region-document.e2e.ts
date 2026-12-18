@@ -31,11 +31,11 @@ test('パッケージ版で地域を作成して作品へ保存する', /** 実�
     await expect(measure).toBeDisabled();
     await application.evaluate(approveSave, path); await application.evaluate(invokeMenu, 'new');
     await page.getByRole('dialog').getByLabel('作品名').fill('作品'); await page.getByRole('dialog').getByRole('button', { name: '作成' }).click();
-    await page.getByRole('button', { name: '名称範囲を置く', exact: true }).click();
+    await page.getByRole('button', { name: '名称範囲', exact: true }).click();
     await page.getByLabel('ワールド表示キャンバス').click({ position: { x: 168, y: 168 } });
     await page.getByRole('dialog').getByLabel('名称', { exact: true }).fill('北方'); await selectChoice(page.getByRole('dialog').getByLabel('文字方向'), '縦書き'); await page.getByRole('dialog').getByRole('switch', { name: '半透明', exact: true }).press('Space'); await page.getByRole('dialog').getByRole('button', { name: '確定' }).click();
     await page.getByRole('button', { name: '地域', exact: true }).click(); await page.getByLabel('ワールド表示キャンバス').click({ position: { x: 104, y: 104 } });
-    await page.getByRole('dialog').getByLabel('地域名').fill('地域'); await page.getByRole('dialog').getByRole('button', { name: '確定' }).click();
+    await page.getByRole('dialog').getByLabel('地域名').fill('地域'); await page.getByRole('dialog').getByRole('button', { name: '作成' }).click();
     const enterAt = performance.now();
     await page.getByRole('button', { name: '地域を編集', exact: true }).click();
     await expect(page.locator('#map-tools')).toBeVisible();
@@ -65,7 +65,7 @@ test('パッケージ版で地域を作成して作品へ保存する', /** 実�
     await page.getByRole('button', { name: '地域', exact: true }).click();
     await page.getByLabel('ワールド表示キャンバス').click({ position: { x: 136, y: 104 } });
     await page.getByRole('dialog').getByLabel('地域名').fill('第二地域');
-    await page.getByRole('dialog').getByRole('button', { name: '確定' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: '作成' }).click();
     await page.getByRole('button', { name: '地域を編集', exact: true }).click();
     await selectChoice(page.locator('#north'), 'left');
     await page.locator('[data-action=world-back]').click();
@@ -125,7 +125,7 @@ test('パッケージ版でワールドを作成して表示する', /** 出力�
     await page.getByRole('button', { name: '選択', exact: true }).click(); await canvas.click({ position: { x: 128, y: 256 } }); await expect(page.locator('.world-selection')).toHaveText('森林・林');
     await expect(page.locator('.world-tools [data-world-tool=set-route]')).toHaveAttribute('data-icon','arrow-fork');
     await expect(page.locator('.world-tools [data-world-tool=route]')).toBeEnabled();
-    for (const name of ['街道', 'その他の道', '線路を描く', 'トンネルを設置', '線路を再接続']) await expect(page.locator('.world-tools').getByRole('button', { name, exact: true })).toHaveCount(0);
+    for (const name of ['街道', 'その他の道', '線路', 'トンネル', '線路の再接続']) await expect(page.locator('.world-tools').getByRole('button', { name, exact: true })).toHaveCount(0);
     await page.getByRole('button', { name: '目印', exact: true }).click(); await canvas.click({ position: { x: 256, y: 288 } });
     await page.getByRole('dialog').getByLabel('名称', { exact: true }).fill('関所'); await page.getByRole('dialog').getByLabel('補足', { exact: true }).fill('北の目印'); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
     await expect(page.locator('.world-selection')).toContainText('目印：関所');
@@ -199,7 +199,7 @@ async function nativeWorkflow(): Promise<void> {
     await application.evaluate(invokeMenu, 'paste'); await expect(mapNameInput).toHaveValue('文字コピー確認'); await mapNameInput.fill('新しい地域マップ');
     await page.getByRole('dialog').getByRole('button', { name: '作成', exact: true }).click();
     await page.getByRole('button', { name: '地域', exact: true }).click(); await page.getByLabel('ワールド表示キャンバス').click({ position: { x: 104, y: 104 } });
-    await page.getByRole('dialog').getByLabel('地域名').fill('新しい地域マップ'); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click(); await page.getByRole('button', { name: '地域を編集', exact: true }).click(); await expect(page.locator('#map-canvas')).toBeVisible();
+    await page.getByRole('dialog').getByLabel('地域名').fill('新しい地域マップ'); await page.getByRole('dialog').getByRole('button', { name: '作成', exact: true }).click(); await page.getByRole('button', { name: '地域を編集', exact: true }).click(); await expect(page.locator('#map-canvas')).toBeVisible();
     await expect.poll(cutEnabled).toBe(false);
     /** 画面から反映された表示メニューの状態を読む。@param なし @returns チェック状態 */
     async function readBuildingMenu():Promise<boolean>{return application.evaluate(buildingMenuState);}
@@ -253,7 +253,7 @@ async function nativeWorkflow(): Promise<void> {
     await page.getByRole('button', { name: '選択', exact: true }).click();
     await page.locator('#map-canvas').click({ position: { x: 120, y: 120 } });
     await expect(page.locator('#selection-info')).toContainText('施設');
-    await page.getByRole('button', { name: '間取りを編集', exact: true }).click(); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
+    await page.getByRole('button', { name: '間取りを編集', exact: true }).click(); await page.getByRole('dialog').getByRole('button', { name: '作成', exact: true }).click();
     await expect(page.locator('#map-name')).toContainText('施設'); await expect(page.locator('.level-breadcrumb [slot=trigger], .level-breadcrumb:not(:has(wa-dropdown))')).toHaveText('1階'); await page.locator('#stage').evaluate(resetNativeView, VIEW_MARGIN);
     await application.evaluate(invokeMenu, 'add-bottom'); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click(); await expect(page.locator('#map-info')).toContainText('10 × 11');
     await replayNativeHistory(application, page, 'undo'); await expect(page.locator('#map-info')).toContainText('10 × 10');
@@ -478,7 +478,7 @@ async function nativePackageOpen(): Promise<void> {
     await expect(page.locator('#status')).toContainText('作品を読み込みました'); await enterRegionFromWorld(page); await expect(page.locator('#map-name')).toContainText(doc.name);
     await application.evaluate(rejectSaveDialog);
     await selectFacility(page, facility); await enterFloorplan(page); await expect(page.locator('#map-name')).toContainText(facility.name);
-    await page.getByRole('button', { name: '敷地を塗る', exact: true }).click(); await page.locator('#map-canvas').click({ position: await canvasPoint(page, { x: 1.5, y: 1.5 }) });
+    await page.getByRole('button', { name: '敷地', exact: true }).click(); await page.locator('#map-canvas').click({ position: await canvasPoint(page, { x: 1.5, y: 1.5 }) });
     await page.locator('[data-action=map-back]').click();
 
     await expect(page.locator('#map-tools')).toBeVisible(); await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -490,7 +490,7 @@ async function nativePackageOpen(): Promise<void> {
     const stored = await workRegionStore(new Blob([await readFile(path)])), saved = parseMapModel(JSON.stringify(joinPackage(await stored.allDocuments())));
     expect(packageFloorplanIds(stored.region)).toEqual(ids); expect(saved.facilities[0].floorplan!.site.length).toBeGreaterThan(facility.floorplan!.site.length); expect(saved.facilities[1].floorplan!.objects[0].name).toBe('棚');
     await selectFacility(page, facility); await enterFloorplan(page);
-    await page.getByRole('button', { name: '敷地を塗る', exact: true }).click(); await page.locator('#map-canvas').click({ position: await canvasPoint(page, { x: 3.5, y: 1.5 }) });
+    await page.getByRole('button', { name: '敷地', exact: true }).click(); await page.locator('#map-canvas').click({ position: await canvasPoint(page, { x: 3.5, y: 1.5 }) });
     const beforeFailure = await readFile(path); await application.evaluate(approvePackageSave, join(directory, 'missing', 'failure.smepkg')); await invokeSave('save-as');
     await expect(page.locator('#toast')).toContainText('ENOENT'); await expect(page.locator('#loading-dialog')).toBeHidden(); await expect(page.locator('#plan-tools')).toBeVisible(); await expect(page.locator('#undo').getByRole('button')).toBeEnabled(); expect(await readFile(path)).toEqual(beforeFailure);
     await page.evaluate(/** 次回保存で保存先の選択を必要にする。@param なし @returns 完了 */ async () => { await window.desktop!.setProjectFile(null); }); await application.evaluate(cancelSave);

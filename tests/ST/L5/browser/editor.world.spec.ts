@@ -50,7 +50,7 @@ test('ワールドの設定、広域制限、表示と破棄', /** 新規作成�
   await expect(page.getByLabel('ワールド表示キャンバス')).toBeVisible();
   await page.getByRole('button', { name: '全体表示' }).click();
   await page.locator('.world-header').getByRole('button', { name: '新規作成' }).click();
-  await selectChoice(page.getByRole('dialog').getByLabel('閉じる前の操作'), '変更を破棄して閉じる'); await page.getByRole('dialog').getByRole('button', { name: '実行' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: '保存せず作成' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'キャンセル' }).click();
   await expect(page.locator('#empty-map')).toBeVisible();
 });
@@ -67,7 +67,7 @@ test('新規ワールドから地域を作り編集して作品を保存し再�
   await expect(page.locator('.world-header').getByRole('button', { name: '新規作成', exact: true })).toBeVisible();
   await page.getByRole('button', { name: '地域', exact: true }).click(); await clickWorld(page, 3, 3);
   await expect(page.getByRole('dialog').getByLabel('列数（16〜2048）', { exact: true })).toHaveValue('128'); await expect(page.getByRole('dialog').getByLabel('行数（16〜2048）', { exact: true })).toHaveValue('128');
-  await page.getByRole('dialog').getByLabel('地域名').fill('最初の地域'); await page.getByRole('dialog').getByRole('button', { name: '確定' }).click();
+  await page.getByRole('dialog').getByLabel('地域名').fill('最初の地域'); await page.getByRole('dialog').getByRole('button', { name: '作成' }).click();
   await expect(page.locator('.world-selection')).toContainText('最初の地域');
   await expect.poll(/** 地域名がキャンバスに描かれたか調べる。@param なし @returns 描画済みか */ async () => page.evaluate(/** 描画された名称を返す。@param なし @returns 名称一覧 */ () => (window as unknown as { drawnNames: string[] }).drawnNames.includes('最初の地域'))).toBe(true);
   await expect(page.locator('.world-info .inspector-edit wa-button:visible')).toHaveText(['地域を編集', '表示を設定', '地域を削除']);
@@ -213,7 +213,7 @@ test('地域ポイントを選択して移動しUndoする', /** 地域の重な
     const state = editing.worldState({ name: '地域テスト', cols: 64, rows: 64, cellKilometers: 2, north: 'top', wideWorldApproved: false });
     state.regions.push({ id: 'a', position: { X: 2, Y: 2, SX: 0, SY: 0 } }, { id: 'b', position: { X: 5, Y: 2, SX: 0, SY: 0 } });
     state.landmarks.push({ id: 'marker', name: '目印', subtitle: '', paletteId: 'standard', position: { X: 2, Y: 2, SX: 0, SY: 0 } });
-    view.showWorld(state, /** 画面を閉じる通知。@param なし @returns なし */ () => {});
+    view.showWorld(state, /** 試験画面では保存処理をそのまま実行する。@param save 保存処理 @returns 保存結果 */ (save: () => Promise<boolean>) => save());
   });
   await expect(page.getByLabel('ワールド表示キャンバス')).toBeVisible();
   await clickWorld(page, 2, 2); await expect(page.locator('.world-selection')).toHaveText('地域');
@@ -246,7 +246,7 @@ test('ワールドのブラシ・履歴・計測・名称範囲と拡張の座�
   await page.keyboard.press('Escape');
   await expect(page.locator('[data-world-tool=select]')).toHaveClass(/active/); await expect(page.locator('[data-world-tool=measure]')).not.toHaveClass(/active/);
   await expect(page.locator('.world-selection')).toHaveText('選択されていません'); await expect(page.locator('.world-status')).toHaveText('計測を解除しました。');
-  await page.getByRole('button', { name: '名称範囲を置く', exact: true }).click(); await clickWorld(page, 2, 10);
+  await page.getByRole('button', { name: '名称範囲', exact: true }).click(); await clickWorld(page, 2, 10);
   await expect(page.locator('.world-status')).toBeEmpty();
   await page.getByRole('dialog').getByLabel('名称', { exact: true }).fill('北の国'); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
   await dragWorld(page, [2.5, 10.5], [6, 12]);
@@ -269,7 +269,7 @@ test('ワールドのブラシ・履歴・計測・名称範囲と拡張の座�
 });
 
 test('ワールドの名称範囲を共通設定で編集し保存して戻す', /** 表示設定・文字移動・ブラシ編集と保存を検証する。@param page 画面 @returns 完了 */ async ({ page }) => {
-  await beginWorld(page); await page.getByRole('button', { name: '名称範囲を置く', exact: true }).click(); await clickWorld(page, 3, 3);
+  await beginWorld(page); await page.getByRole('button', { name: '名称範囲', exact: true }).click(); await clickWorld(page, 3, 3);
   let dialog = page.getByRole('dialog'); await dialog.getByLabel('名称', { exact: true }).fill('北方'); await dialog.getByLabel('補足', { exact: true }).fill('山地');
   await selectChoice(dialog.getByLabel('文字方向'), '縦書き'); await dialog.getByRole('switch', { name: '半透明', exact: true }).press('Space'); await dialog.getByLabel('フォントサイズ（8〜72）').fill('24'); await dialog.getByRole('button', { name: '確定' }).click();
   await dragWorld(page, [3.5, 3.5], [6, 6]);
@@ -331,7 +331,7 @@ test('ワールドの共通ブラシで直線・ペン曲線・閉塞塗りつ�
   await page.getByRole('button', { name: '戻す', exact: true }).click();
   await expect.poll(/** 境界を残して内部の塗りだけ戻す。@param なし @returns RGBA */ () => worldPixel(page, 15, 9)).toEqual([255, 254, 249, 255]);
   await clickWorld(page, 1, 20); await expect(page.locator('.world-status')).toContainText('閉じた範囲がありません');
-  await page.getByRole('button', { name: '名称範囲を置く', exact: true }).click();
+  await page.getByRole('button', { name: '名称範囲', exact: true }).click();
   const inside = await worldCell(page, 15, 9);
   await page.mouse.move(inside.x, inside.y);
   /** 通常の1セル候補の隣の色を読む。@param なし @returns 隣の画素 */
@@ -354,7 +354,7 @@ test('ワールドの共通ブラシで直線・ペン曲線・閉塞塗りつ�
   expect(drawing.labels[0].cells).toHaveLength(25);
   expect(drawing.labels[0].cells).toContain('16,9');
   await page.getByRole('button', { name: '戻す', exact: true }).click();
-  await page.locator('.world-header').getByRole('button', { name: '新規作成' }).click(); await selectChoice(page.getByRole('dialog').getByLabel('閉じる前の操作'), '変更を破棄して閉じる'); await page.getByRole('dialog').getByRole('button', { name: '実行' }).click();
+  await page.locator('.world-header').getByRole('button', { name: '新規作成' }).click(); await page.getByRole('dialog').getByRole('button', { name: '保存せず作成' }).click();
   await page.getByRole('dialog').getByLabel('作品名').fill('次のワールド'); await page.getByRole('dialog').getByRole('button', { name: '作成' }).click();
   await worldBrushMode(page, '森林・林', '直線'); await clickWorld(page, 2, 2); await clickWorld(page, 4, 2);
   await expect.poll(/** 再作成後も以前のイベントに妨げられず塗れるか確認する。@param なし @returns RGBA */ () => worldPixel(page, 3, 2)).toEqual([226, 239, 217, 255]);
@@ -378,7 +378,7 @@ async function draftAcrossNames(page: Page): Promise<void> {
   const tools = page.locator('.world-tools'), dialog = page.getByRole('dialog');
   const confirm = dialog.getByRole('button', { name: '確定', exact: true });
   await tools.locator('[data-world-tool=region]').click(); await clickWorld(page, 4, 8);
-  await dialog.getByLabel('地域名').fill('城下町の港'); await confirm.click();
+  await dialog.getByLabel('地域名').fill('城下町の港'); await dialog.getByRole('button', { name: '作成', exact: true }).click();
   await tools.locator('[data-world-tool=landmark]').click(); await clickWorld(page, 18, 8);
   await dialog.getByLabel('名称', { exact: true }).fill('対岸の灯台');
   await selectChoice(dialog.getByLabel('表示位置'), '左'); await confirm.click();
@@ -499,7 +499,7 @@ test('ワールドの1セル配置・空形状の拒否・地形の矩形ブラ�
   const canvas = page.getByLabel('ワールド表示キャンバス');
   const at = await worldCell(page, 14, 9);
   const blank = await worldPixel(page, 14, 9);
-  await page.getByRole('button', { name: '名称範囲を置く', exact: true }).click();
+  await page.getByRole('button', { name: '名称範囲', exact: true }).click();
   await page.mouse.move(at.x, at.y);
   await expect.poll(/** 仮配置の描画を待つ。@param なし @returns 仮配置中央の画素 */ () => worldPixel(page, 14, 9)).not.toEqual(blank);
   expect(await worldPixel(page, 15, 9)).toEqual(blank);

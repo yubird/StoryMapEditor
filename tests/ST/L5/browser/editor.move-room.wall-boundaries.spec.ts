@@ -11,9 +11,9 @@ async function dragRoom(page: Page): Promise<void> {
 /** 部屋移動の半透明表示・共有壁選択・マージ・取消・履歴を確認する。@param fixture 画面 @returns 検証完了 */
 async function roomWorkflow({ page }: { page: Page }): Promise<void> {
   await begin(page); await confirm(page);
-  await page.getByRole('button', { name: '壁を描く', exact: true }).click();
+  await page.getByRole('button', { name: '壁', exact: true }).click();
   for (const [a, b] of [[[4, 4], [12, 4]], [[12, 4], [12, 8]], [[12, 8], [4, 8]], [[4, 8], [4, 4]], [[8, 8], [8, 4]], [[16, 16], [16, 12]]] as [number[], number[]][]) await drag(page, a as [number, number], b as [number, number]);
-  await page.getByRole('button', { name: '戸を置く', exact: true }).click(); await drag(page, [8, 7], [8, 5]);
+  await page.getByRole('button', { name: '戸', exact: true }).click(); await drag(page, [8, 7], [8, 5]);
   await page.getByRole('button', { name: '畳', exact: true }).click(); await clickCell(page, 5, 5, true); await clickCell(page, 9, 5, true);
   await page.locator('#plan-tools').getByRole('button', { name: '選択', exact: true }).click();
   await setRoom(page, 5, 5, '左室'); await setRoom(page, 9, 5, '右室');
@@ -36,12 +36,12 @@ test('閉塞部屋の移動・共有壁コピー・移動先マージ・取消�
 
 /** 閉じた敷地と廊下に接する部屋では、区切り壁のみ残して側壁と建具を移動する。@param fixture 画面 @returns 検証完了 */
 async function partitionWorkflow({ page }: { page: Page }): Promise<void> {
-  await begin(page); await confirm(page); await page.getByRole('button', { name: '壁を描く', exact: true }).click();
+  await begin(page); await confirm(page); await page.getByRole('button', { name: '壁', exact: true }).click();
   for (const [a, b] of [[[4, 4], [24, 4]], [[24, 4], [24, 24]], [[24, 24], [4, 24]], [[4, 24], [4, 4]], [[8, 8], [12, 8]], [[12, 8], [12, 16]], [[12, 16], [8, 16]], [[8, 16], [8, 8]], [[8, 12], [12, 12]], [[4, 8], [8, 8]], [[4, 16], [8, 16]]] as [number[], number[]][]) await drag(page, a as [number, number], b as [number, number]);
   await page.getByRole('button', { name: '畳', exact: true }).click(); await clickCell(page, 9, 9); await clickCell(page, 9, 13);
   await page.getByRole('button', { name: '板張り', exact: true }).click(); await clickCell(page, 5, 9); await clickCell(page, 5, 13);
-  await page.getByRole('button', { name: '戸を置く', exact: true }).click(); await drag(page, [8, 13], [8, 15]);
-  await page.getByRole('button', { name: '窓を置く', exact: true }).click(); await drag(page, [12, 13], [12, 15]);
+  await page.getByRole('button', { name: '戸', exact: true }).click(); await drag(page, [8, 13], [8, 15]);
+  await page.getByRole('button', { name: '窓', exact: true }).click(); await drag(page, [12, 13], [12, 15]);
   await page.locator('#plan-tools').getByRole('button', { name: '選択', exact: true }).click();
   await setRoom(page, 9, 9, '上の部屋'); await setRoom(page, 9, 13, '下の部屋');
   const original = (await saved(page)).facilities[0].floorplan!;

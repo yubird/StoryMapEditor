@@ -4,9 +4,9 @@ import { confirm, drag, saved, applyOpeningPreset, begin } from '../../../helper
 /** 建具ツールを切り替えず連続配置し、失敗・履歴操作でも維持する。@param fixture 画面 @returns 検証完了 */
 async function continuousFixtures({ page }: { page: Page }): Promise<void> {
   await begin(page); await confirm(page);
-  await page.getByRole('button', { name: '壁を描く', exact: true }).click(); await drag(page, [4, 8], [24, 8]);
-  await page.getByRole('button', { name: '塀を描く', exact: true }).click(); await drag(page, [4, 20], [24, 20]);
-  for (const [tool, name, y] of [['door', '戸を置く', 8], ['window', '窓を置く', 8], ['door', '戸を置く', 20]] as const) {
+  await page.getByRole('button', { name: '壁', exact: true }).click(); await drag(page, [4, 8], [24, 8]);
+  await page.getByRole('button', { name: '塀', exact: true }).click(); await drag(page, [4, 20], [24, 20]);
+  for (const [tool, name, y] of [['door', '戸', 8], ['window', '窓', 8], ['door', '戸', 20]] as const) {
     const button = page.getByRole('button', { name, exact: true }); await button.click();
     const start = tool === 'window' ? 14 : 6;
     await drag(page, [start, y], [start + 2, y]); await expect(page.locator(`#plan-tools [data-plan-tool=${tool}]`)).toHaveClass(/active/);
@@ -26,11 +26,11 @@ test('戸ツールで壁の戸と塀の門を連続配置し、重複拒否とUn
 /** 長押し・キーボードで素材を選び、連続配置と種類別の記憶・取消を確認する。@param fixture 画面 @returns 検証完了 */
 async function fixtureSubtools({ page }: { page: Page }): Promise<void> {
   await begin(page); await confirm(page);
-  await page.getByRole('button', { name: '壁を描く', exact: true }).click(); await drag(page,[4,8],[28,8]);
-  await page.getByRole('button', { name: '塀を描く', exact: true }).click(); await drag(page,[4,20],[28,20]);
+  await page.getByRole('button', { name: '壁', exact: true }).click(); await drag(page,[4,8],[28,8]);
+  await page.getByRole('button', { name: '塀', exact: true }).click(); await drag(page,[4,20],[28,20]);
   await expect(page.getByRole('button', { name: '門を置く', exact: true })).toHaveCount(0);
   await expect(page.locator('#fixture-material-menu')).toHaveCount(0);
-  await page.getByRole('button', { name: '戸を置く', exact: true }).click();
+  await page.getByRole('button', { name: '戸', exact: true }).click();
   await drag(page,[6,8],[10,8]); await drag(page,[6,20],[10,20]);
   let plan=(await saved(page)).facilities[0].floorplan!; expect(plan.fixtures).toHaveLength(2);
   for (const fixture of plan.fixtures) { expect(fixture.kind).toBe('door'); expect(fixture.configuration?.treatment).toBe('materials'); }

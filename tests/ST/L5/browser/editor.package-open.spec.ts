@@ -11,7 +11,7 @@ import { openPackage } from '../../../helpers/package-open.ts';
 
 /** 敷地を一箇所追加して未保存変更を作る。@param page 画面 @param x 基準セル X @returns 完了 */
 async function editSite(page: Page, x = 1): Promise<void> {
-  await page.getByRole('button', { name: '敷地を塗る', exact: true }).click();
+  await page.getByRole('button', { name: '敷地', exact: true }).click();
   await page.locator('#map-canvas').click({ position: await canvasPoint(page, { x: x + .5, y: 1.5 }) });
   await expect(page.locator('#undo').getByRole('button')).toBeEnabled();
 }
@@ -80,7 +80,7 @@ test('再編集と未表示の間取りを含む地域保存', /** 保存後の�
 
 test('未保存の初回間取りへの再入場と明示保存', /** 新規間取りの保存状態を確認する。@param fixture 画面 @returns 完了 */ async ({ page }) => {
   const doc = packageFixture(), facility = addFacility(doc, 12, 10); facility.name = '新規施設'; await openPackage(page, doc);
-  await selectFacility(page, facility); await requestFloorplan(page); await selectChoice(page.getByRole('dialog').getByRole('combobox', { includeHidden: true }), '引き継がない'); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
+  await selectFacility(page, facility); await requestFloorplan(page); await selectChoice(page.getByRole('dialog').getByRole('combobox', { includeHidden: true }), '引き継がない'); await page.getByRole('dialog').getByRole('button', { name: '作成', exact: true }).click();
   await returnToMap(page); await expect(page.locator('#map-tools')).toBeVisible();
   await selectFacility(page, facility); await enterFloorplan(page); await expect(page.locator('#map-name')).toContainText('新規施設');
   await page.locator('[data-action=save]').first().click(); await expect(page.locator('#status')).toHaveText('保存ファイルを書き出しました。');

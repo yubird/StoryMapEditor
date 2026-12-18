@@ -24,7 +24,7 @@ test('床材を選択して面積・畳数を表示し削除すると敷地に�
 async function floorTransformWorkflow({ page }: { page: Page }): Promise<void> {
   await begin(page); await confirm(page);
   await page.getByRole('button', { name: '板張り', exact: true }).click(); await clickCell(page, 8, 8); await clickCell(page, 24, 8);
-  await page.getByRole('button', { name: '壁を描く', exact: true }).click(); await drag(page, [14,4], [14,20]);
+  await page.getByRole('button', { name: '壁', exact: true }).click(); await drag(page, [14,4], [14,20]);
   await page.locator('#plan-tools').getByRole('button', { name: '選択', exact: true }).click();
   await drag(page, [9,9], [17,9]);
   let plan = (await saved(page)).facilities[0].floorplan!;

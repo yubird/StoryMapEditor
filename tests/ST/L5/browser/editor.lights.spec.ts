@@ -136,7 +136,7 @@ async ({page}) => {
   await dialog.getByRole('button',{name:'キャンセル'}).click();
   await planClick(page,22.5,8.2);
   await pick(page,'壁・塀灯');
-  await page.getByRole('button',{name:'窓を置く',exact:true}).click();
+  await page.getByRole('button',{name:'窓',exact:true}).click();
   await drag(page,[21,8],[25,8]);
   await expect(page.locator('#status')).toContainText('壁面光源に重なる');
   await page.locator('#plan-tools').getByRole('button',{name:'光源',exact:true}).click();
@@ -150,7 +150,7 @@ async ({page}) => {
   await planClick(page,20.5,20.5);
   await pick(page,'標準的な光源');
   await expect(page.locator('#selection-details')).toContainText('地面・床');
-  await page.getByRole('button',{name:'階段を置く',exact:true}).click();
+  await page.getByRole('button',{name:'階段',exact:true}).click();
   await page.getByRole('button',{name:'上層へ',exact:true}).click();
   await drag(page,[16,20],[24,20]);
   await expect(page.locator('#selection-actions')).toContainText('光源に重なる');

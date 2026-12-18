@@ -1,3 +1,4 @@
+import { excluded, filteredOpacity } from '../../features/selection-filter/model.ts';
 import { worldPoint } from '../../features/world/position.ts';
 import { drawLandmarks } from '../../features/world/landmark-render.ts';
 import { drawRegionPoints } from '../../features/world/region-render.ts';
@@ -45,18 +46,27 @@ export function renderWorldViewport(view: WorldViewport): void {
   const ctx = view.ctx, x = CANVAS_METRICS.rulerPx + VIEW_MARGIN - view.stage.scrollLeft, y = CANVAS_METRICS.rulerPx + VIEW_MARGIN - view.stage.scrollTop;
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0); ctx.fillStyle = '#202328'; ctx.fillRect(0, 0, width, height);
   const ruler = CANVAS_METRICS.rulerPx;
-  ctx.save(); ctx.beginPath(); ctx.rect(ruler, ruler, width - ruler, height - ruler); ctx.clip(); drawDocument(ctx, doc, view.scale, x, y, true, undefined, view.brush.shapeId);
+  ctx.save(); ctx.beginPath(); ctx.rect(ruler, ruler, width - ruler, height - ruler); ctx.clip(); drawDocument(ctx, doc, view.scale, x, y, true, undefined, view.brush.shapeId, undefined, excluded.size ? excluded : undefined);
   const label = doc.labels.find(/** 選択した範囲を描く。@param item 名称範囲 @returns 対象か */ item => item.id === view.selectedLabel); if (label) { outline(ctx, label.cells, view.scale, x, y, '#26734c'); drawNameAnchor(ctx, label.cells, view.scale, x, y, view.readOnly); }
   if (view.nameCells.size) outline(ctx, [...view.nameCells], view.scale, x, y, '#26734c');
   if (view.gesture && view.tool === 'name') { const a = view.gesture.start, b = view.gesture.last; ctx.strokeStyle = '#26734c'; ctx.lineWidth = 2; ctx.strokeRect(x + Math.min(a.x, b.x) * view.scale, y + Math.min(a.y, b.y) * view.scale, (Math.abs(a.x - b.x) + 1) * view.scale, (Math.abs(a.y - b.y) + 1) * view.scale); }
   const settingRoute = view.tool === 'set-route';
   const nameOpacity = settingRoute ? .35 : 1;
   if (!settingRoute) view.drawLines(x, y);
+  ctx.save();
+  if (excluded.has('landmark')) ctx.globalAlpha *= filteredOpacity;
   drawLandmarks(ctx, view.state.landmarks, view.state.palette, view.scale, x, y, view.selectedLandmark, nameOpacity);
+  ctx.restore();
   view.drawMeasurement(x, y);
   view.drawPlacement(x, y);
+  ctx.save();
+  if (excluded.has('region')) ctx.globalAlpha *= filteredOpacity;
   drawRegionPoints(ctx, view.state.regions, view.regionSummaries, view.scale, x, y, view.selectedRegion, view.regionValidation, nameOpacity);
+  ctx.restore();
+  ctx.save();
+  if (excluded.has('comment')) ctx.globalAlpha *= filteredOpacity;
   for (const comment of view.state.commentData.comments) if (comment.commentTarget === 'world') drawCommentMarker(ctx, worldCommentMarker(view.state, view.scale, comment), view.scale, { x, y }, comment.commentId === view.selectedComment);
+  ctx.restore();
   if (settingRoute) view.drawLines(x, y);
   renderRegionValidation(view, x, y, width, height);
   ctx.restore(); view.brush.draw(ctx); drawRulers(ctx, doc, view.scale, view.stage.scrollLeft - VIEW_MARGIN, view.stage.scrollTop - VIEW_MARGIN, width, height);

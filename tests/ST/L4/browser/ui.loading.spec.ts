@@ -22,7 +22,7 @@ async function loadingFeedback({ page }: { page: Page }): Promise<void> {
   await expect(page.locator('#toast')).toHaveClass('toast error'); await expect(indicator).not.toBeVisible(); await expect(page.locator('#map-name')).toContainText(doc.name);
   await page.getByRole('button', { name: '水域', exact: true }).click(); await page.locator('#map-canvas').click({ position: { x: 36, y: 36 } });
   await page.locator('#file').setInputFiles(file); await expect(page.getByRole('dialog')).toContainText('保存していない編集があります'); await expect(indicator).not.toBeVisible();
-  await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click(); await expect(page.locator('#status')).toHaveText('読み込みをキャンセルしました。'); await expect(page.locator('#toast')).toHaveText('読み込みをキャンセルしました。'); await expect(page.locator('#toast')).toBeVisible(); await expect(page.locator('#undo').getByRole('button')).toBeEnabled();
+  await page.getByRole('dialog').getByRole('button', { name: 'キャンセル', exact: true }).click(); await expect(page.locator('#status')).toHaveText('読み込みをキャンセルしました。'); await expect(page.locator('#toast')).toHaveText('読み込みをキャンセルしました。'); await expect(page.locator('#toast')).toBeVisible(); await expect(page.locator('#undo').getByRole('button')).toBeEnabled();
   /** ファイルの最初のチャンクを明示的に解放するまで遅延させる。@param なし @returns なし */
   function delayRead(): void {
     const original = Blob.prototype.stream; const gate = new Promise<void>(hold);

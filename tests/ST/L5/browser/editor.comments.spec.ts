@@ -180,8 +180,8 @@ test('任意入力のコメントは入力した最下層に所属し保存さ�
   await dialog.getByRole('switch', { name: '第3層を追加', exact: true }).press('Space'); await dialog.getByLabel('第3層の名称').fill('シーン'); await selectChoice(dialog.getByLabel('第3層の型'), '文字列');
   await dialog.getByRole('switch', { name: '第3層は任意入力', exact: true }).press('Space'); await dialog.getByRole('button', { name: '確定' }).click();
   await page.locator('.extension-panel-rail [data-panel=scenario-settings]').click();
-  await clickWorld(page, 4, 5); await dialog.getByLabel('章（整数）').fill('1'); await dialog.getByLabel('話（整数）').fill('2'); await dialog.getByLabel('メモ').fill('場面なし'); await dialog.getByRole('button', { name: '確定' }).click();
-  await clickWorld(page, 6, 5); await dialog.getByLabel('章（整数）').fill('1'); await dialog.getByLabel('話（整数）').fill('2'); await dialog.getByLabel('シーン（文字列）（任意）').fill('出会い'); await dialog.getByLabel('メモ').fill('場面あり'); await dialog.getByRole('button', { name: '確定' }).click();
+  await clickWorld(page, 4, 5); await dialog.getByLabel('章（整数）').fill('1'); await dialog.getByLabel('話（整数）').fill('2'); await dialog.getByLabel('メモ').fill('場面なし'); await dialog.getByRole('button', { name: '作成' }).click();
+  await clickWorld(page, 6, 5); await dialog.getByLabel('章（整数）').fill('1'); await dialog.getByLabel('話（整数）').fill('2'); await dialog.getByLabel('シーン（文字列）（任意）').fill('出会い'); await dialog.getByLabel('メモ').fill('場面あり'); await dialog.getByRole('button', { name: '作成' }).click();
   await page.locator('.extension-panel-rail').getByRole('button', { name: 'コメント一覧', exact: true }).click();
   const list = page.locator('.comment-list');
   const episode = list.getByText('話：2', { exact: true }).locator('..');
@@ -208,12 +208,12 @@ test('コメントには設定済みの全層を型に応じて入力する', /*
   await expect(scene).toHaveAttribute('type', 'text');
   await expect(dialog.getByLabel('メモ')).toHaveAttribute('rows', '5');
   await chapter.fill('1');
-  await dialog.getByRole('button', { name: '確定' }).click();
+  await dialog.getByRole('button', { name: '作成' }).click();
   await expect(dialog).toBeVisible();
   expect(await scene.evaluate(/** 必須欄が未入力か確認する。@param input 入力欄 @returns 未入力か */ (input: HTMLInputElement) => input.validity.valueMissing)).toBe(true);
   await scene.fill('出会い');
   await dialog.getByLabel('メモ').fill(`  短い\nメモ  `);
-  await dialog.getByRole('button', { name: '確定' }).click();
+  await dialog.getByRole('button', { name: '作成' }).click();
   await expect(dialog).toBeHidden();
   await page.getByRole('button', { name: '選択', exact: true }).click(); await clickWorld(page, 4, 5);
   await expect(page.locator('.world-selection')).toContainText('コメント：1/出会い');
@@ -265,7 +265,7 @@ test('ワールドでScenarioとコメントを作成し保存して読み直す
   await expect(add).toBeDisabled();
   await editor.getByRole('button', { name: '補足 3を削除' }).click();
   await expect(add).toBeEnabled();
-  await page.getByRole('dialog').getByRole('button', { name: '確定' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: '作成' }).click();
   await page.getByRole('button', { name: '選択', exact: true }).click(); await clickWorld(page, 4, 5);
   await expect(page.locator('.world-selection')).toContainText('一行目');
   await page.locator('.world-header [data-world-command=undo]').click();
@@ -313,7 +313,7 @@ test('地域と間取りで初回シナリオ構成・コメント保存・一�
   await page.locator('#map-tools [data-action=comment-tool]').click(); const dialog = page.getByRole('dialog'); await expect(dialog.getByRole('heading')).toHaveText('シナリオ構成'); await dialog.getByLabel('第1層の名称').fill('話'); await dialog.getByRole('button', { name: '確定' }).click();
   await page.locator('.extension-panel-rail [data-panel=scenario-settings]').click();
   await expect(page.locator('#map-tools [data-action=comment-tool]')).toHaveClass(/active/); await expect(page.locator('#map-tools [data-tool=select]')).not.toHaveClass(/active/);
-  const p = await canvasPoint(page, { x: 1.125, y: 1.125 }); await page.locator('#map-canvas').click({ position: p }); await dialog.getByLabel('話（整数）').fill('1'); await dialog.getByLabel('メモ').fill('地域コメント'); await dialog.getByRole('button', { name: '確定' }).click();
+  const p = await canvasPoint(page, { x: 1.125, y: 1.125 }); await page.locator('#map-canvas').click({ position: p }); await dialog.getByLabel('話（整数）').fill('1'); await dialog.getByLabel('メモ').fill('地域コメント'); await dialog.getByRole('button', { name: '作成' }).click();
   await expect(page.locator('#selection-info')).toContainText('コメント：1');
   const progress = page.locator('#loading-dialog');
   let saved = await saveCommentFixture(page);
@@ -331,7 +331,7 @@ test('地域と間取りで初回シナリオ構成・コメント保存・一�
   await selectFacility(page, facility); await enterFloorplan(page);
   await page.locator('#plan-tools [data-action=comment-tool]').click();
   await expect(page.locator('#plan-tools [data-action=comment-tool]')).toHaveClass(/active/); await expect(page.locator('#plan-tools [data-plan-tool=select]')).not.toHaveClass(/active/);
-  const q = await canvasPoint(page, { x: 2.125, y: 2.125 }); await page.locator('#map-canvas').click({ position: q }); await dialog.getByLabel('話（整数）').fill('2'); await dialog.getByLabel('メモ').fill('間取りコメント'); await dialog.getByRole('button', { name: '確定' }).click();
+  const q = await canvasPoint(page, { x: 2.125, y: 2.125 }); await page.locator('#map-canvas').click({ position: q }); await dialog.getByLabel('話（整数）').fill('2'); await dialog.getByLabel('メモ').fill('間取りコメント'); await dialog.getByRole('button', { name: '作成' }).click();
   saved = await saveCommentFixture(page);
   await expect(progress).toBeHidden();
   expect(saved.commentData.comments[1]).toMatchObject({ commentTarget: 'floorplan', regionId: TEST_REGION_ID, floorplanId: facility.floorplanId, floorId: 1, memo: '間取りコメント' });

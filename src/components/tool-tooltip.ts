@@ -28,7 +28,10 @@ export class ToolTooltip {
     const button = event.currentTarget as HTMLElement;
     this.hide(); this.owner = button;
     const row = document.createElement('div'); row.className = 'tool-tooltip-name';
-    const icon = button.querySelector('svg')?.cloneNode(true); if (icon) { const preview = document.createElement('span'); preview.className = 'tool-tooltip-icon'; preview.append(icon); const badge = button.querySelector('.tool-badge')?.cloneNode(true); if (badge) preview.append(badge); row.append(preview); }
+    const filterList = button.closest('.filter-panel main');
+    const vertical = !!filterList;
+    const icon = vertical ? null : button.querySelector('svg')?.cloneNode(true);
+    if (icon) { const preview = document.createElement('span'); preview.className = 'tool-tooltip-icon'; preview.append(icon); const badge = button.querySelector('.tool-badge')?.cloneNode(true); if (badge) preview.append(badge); row.append(preview); }
     const name = document.createElement('strong'); name.textContent = button.dataset.tooltip ?? button.getAttribute('aria-label'); row.append(name);
     this.bubble.replaceChildren(row);
     const shortcut = button.dataset.shortcut ?? (button.hasAttribute('data-brush-menu') ? '長押し / ↓' : '');
@@ -41,9 +44,11 @@ export class ToolTooltip {
     this.bubble.setAttribute('aria-hidden', 'false'); button.setAttribute('aria-describedby', this.bubble.id);
     this.bubble.classList.add('visible');
     const rect = button.getBoundingClientRect(), width = this.bubble.offsetWidth, height = this.bubble.offsetHeight;
-    const below = !!button.closest('.header'); this.bubble.classList.toggle('opens-below', below);
-    if (below) {
-      const left = Math.max(8, Math.min(window.innerWidth - width - 8, rect.left)), top = rect.bottom + 10;
+    const below = filterList ? rect.bottom + height + 12 <= filterList.getBoundingClientRect().bottom : !!button.closest('.header');
+    this.bubble.classList.toggle('opens-below', below);
+    this.bubble.classList.toggle('opens-above', vertical && !below);
+    if (below || vertical) {
+      const left = Math.max(8, Math.min(window.innerWidth - width - 8, rect.left)), top = below ? rect.bottom + 10 : rect.top - height - 10;
       this.bubble.style.left = `${left}px`; this.bubble.style.top = `${top}px`; this.bubble.style.setProperty('--tooltip-arrow-x', `${Math.max(10, rect.left + rect.width / 2 - left)}px`); this.bubble.classList.remove('opens-left'); return;
     }
     const left = rect.right + 12 + width <= window.innerWidth - 8 ? rect.right + 12 : Math.max(8, rect.left - width - 12);

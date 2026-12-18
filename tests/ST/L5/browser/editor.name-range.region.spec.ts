@@ -36,7 +36,7 @@ test('名称範囲の初期配置は1基準セルをプレビューし名称の�
     }, position);
   }
   const before = await pixel();
-  await page.getByRole('button', { name: '名称範囲を置く', exact: true }).click();
+  await page.getByRole('button', { name: '名称範囲', exact: true }).click();
   await canvas.hover({ position });
   await expect.poll(pixel).not.toEqual(before);
   await clickCell(page, 9, 14);

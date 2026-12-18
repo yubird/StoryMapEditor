@@ -48,10 +48,9 @@ test('製品版の作品読込状態と閲覧専用ワールドのフロート�
       if (!readOnly) await selectChoice(page.locator('#north'), 'right');
       await focusPage(application, page); await application.evaluate(approveOpen, nextPath); await application.evaluate(invokeMenu, readOnly ? 'open-readonly' : 'open');
       if (!readOnly) {
-        const dialog = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: '保存していない編集があります', exact: true }) });
-        await expect(dialog.getByRole('button', { name: '現在の編集を選択', exact: true })).toBeVisible();
-        await selectChoice(dialog.locator('select[name=choice]'), '破棄して開く');
-        await dialog.getByRole('button', { name: '確定', exact: true }).click();
+        const dialog = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: '作品を開く', exact: true }) });
+        await expect(dialog.getByRole('button', { name: 'キャンセル', exact: true })).toBeFocused();
+        await dialog.getByRole('button', { name: '保存せず開く', exact: true }).click();
       }
       await expect(page.locator('.world-name')).toHaveText('次の作品');
     } finally { await application.evaluate(quitApp); await application.close(); }
@@ -92,7 +91,7 @@ async function readOnlyWindow():Promise<void>{
   await viewer.locator('#map-canvas').click({position:await canvasPoint(viewer,{x:10.5,y:10.5})});await expect(viewer.getByRole('button',{name:'間取りなし',exact:true})).toBeDisabled();
   const canvas=viewer.locator('#map-canvas'),p=await canvasPoint(viewer,{x:4.5,y:4.5});await canvas.click({position:p});await expect(viewer.getByRole('button',{name:'間取りを閲覧',exact:true})).toBeVisible();
   await viewer.keyboard.press('Delete');await viewer.keyboard.press('Meta+c');await viewer.keyboard.press('Meta+v');await expect(viewer.locator('#undo')).toHaveAttribute('disabled', '');
-  await viewer.getByRole('button',{name:'間取りを閲覧',exact:true}).click();await expect(viewer.locator('#map-name')).toContainText('1階');await expect(viewer.getByRole('button',{name:'計測',exact:true})).toBeVisible();await expect(viewer.getByRole('button',{name:'壁を描く',exact:true})).toBeHidden();
+  await viewer.getByRole('button',{name:'間取りを閲覧',exact:true}).click();await expect(viewer.locator('#map-name')).toContainText('1階');await expect(viewer.getByRole('button',{name:'計測',exact:true})).toBeVisible();await expect(viewer.getByRole('button',{name:'壁',exact:true})).toBeHidden();
   await viewer.locator('[data-action=map-back]').click();await expect(viewer.locator('#map-name')).not.toContainText('1階');await expect(editor.locator('#map-name')).not.toContainText('1階');
   await application.evaluate(focusView,false);await expect.poll(async()=>application.evaluate(viewerMenu)).toMatchObject({new:true,open:true,save:true});await selectChoice(editor.locator('#north'), 'right');await expect(viewer.locator('#north')).toHaveValue('top');await application.evaluate(focusView,true);await expect.poll(async()=>application.evaluate(viewerMenu)).toMatchObject({new:false,save:false});
   await viewer.close();await expect(editor.locator('#map-canvas')).toBeVisible();
@@ -121,7 +120,7 @@ async function mainReadOnlyWorkflow():Promise<void>{
   await selectChoice(page.locator('#north'), 'right');await expect(page.locator('.region-modified')).toBeVisible();
   await application.evaluate(approveOpen,invalidPath);await application.evaluate(invokeMenu,'open-readonly');await expect(page.locator('#toast')).toContainText('不正');await expect(page.locator('body')).not.toHaveClass(/read-only/);await expect(page.locator('#north')).toHaveValue('right');
   await chooseDocument(application,page.locator('.header-actions [data-action=open-readonly]'),doc);await expect(page.getByRole('dialog')).toContainText('保存していない編集があります');await page.keyboard.press('Escape');await expect(page.locator('body')).not.toHaveClass(/read-only/);await expect(page.locator('#north')).toHaveValue('right');await expect(page.locator('.region-modified')).toBeVisible();
-  await application.evaluate(approveOpen,validPath);await application.evaluate(invokeMenu,'open-readonly');await expect(page.getByRole('dialog').getByRole('button', { name: '現在の編集を選択', exact: true })).toBeVisible();await selectChoice(page.locator('dialog:modal select[name=choice]'), '破棄して開く');await page.getByRole('dialog').getByRole('button',{name:'確定',exact:true}).click();await expect(page.locator('body')).toHaveClass(/read-only/);await enterRegionFromWorld(page,true);await expect(page.locator('#north')).toHaveValue('top');
+  await application.evaluate(approveOpen,validPath);await application.evaluate(invokeMenu,'open-readonly');await page.getByRole('dialog').getByRole('button',{name:'保存せず開く',exact:true}).click();await expect(page.locator('body')).toHaveClass(/read-only/);await enterRegionFromWorld(page,true);await expect(page.locator('#north')).toHaveValue('top');
   await page.locator('[data-action=world-back]').click();await page.locator('.world-header [data-world-command=new]').click();await expect(page.getByRole('dialog')).toBeVisible();await page.keyboard.press('Escape');await expect(page.locator('body')).toHaveClass(/read-only/);
   await page.locator('#empty-map [data-action=new]').click();await page.getByRole('dialog').getByLabel('作品名').fill('新しい作品');await page.getByRole('dialog').getByRole('button',{name:'作成',exact:true}).click();await expect(page.locator('body')).not.toHaveClass(/read-only/);await expect.poll(async()=>application.evaluate(viewerMenu)).toMatchObject({save:true});
  }finally{await application.evaluate(quitApp);await application.close();}

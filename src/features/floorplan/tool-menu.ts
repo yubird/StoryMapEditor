@@ -1,3 +1,4 @@
+import { excluded } from '../selection-filter/model.ts';
 import { ToolTooltip } from '../../components/tool-tooltip.ts';
 
 /** 間取りのパレットボタンを長押ししてサブツールを選ぶメニュー。 */
@@ -45,6 +46,7 @@ export class FloorplanToolMenu {
 
   /** ボタンの右側にメニューを開く。@param なし @returns なし */
   private open(): void {
+    for (const option of this.menu.querySelectorAll('button')) option.disabled = excluded.has(option.dataset.planTool!);
     const rect = this.button.getBoundingClientRect();
     ToolTooltip.shared().hide();
     this.suppressClick = true;

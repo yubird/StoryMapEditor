@@ -28,7 +28,7 @@ async function selectAllWorkflow({ page }: { page: Page }): Promise<void> {
   await page.locator('#map-name [data-action=rename]').click(); const input = page.getByRole('dialog').getByLabel('名前', { exact: true }); await input.fill('名称の全選択'); await input.press('Meta+a'); expect(await input.evaluate(
     /** 入力内の選択幅を読む。@param node 入力欄 @returns 選択幅 */
     (node) => (node as HTMLInputElement).selectionEnd! - (node as HTMLInputElement).selectionStart!
-  )).toBe(6); await page.getByRole('dialog').getByRole('button', { name: '閉じる' }).click();
+  )).toBe(6); await page.getByRole('dialog').getByRole('button', { name: 'キャンセル' }).click();
   await page.getByRole('button', { name: '破棄', exact: true }).click();
   await page.locator('#map-canvas').click({ position: { x: 110, y: 110 }, button: 'right' }); await page.locator('#context').getByRole('button', { name: '間取りを編集' }).click(); await page.getByRole('button', { name: '履歴を破棄して切り替える', exact: true }).click(); await expect(page.locator('#plan-tools')).toBeVisible(); await page.locator('#stage').evaluate(/** 固定座標の操作に向けて原点へ移す。@param stage 表示領域 @param margin 余白 @returns なし */ (stage, margin) => stage.scrollTo(margin, margin), CANVAS_METRICS.viewMarginPx); await page.locator('#map-canvas').focus(); await page.keyboard.press('Meta+a'); await expect(page.locator('#selection-info')).toHaveText('編集領域内をすべて選択'); await page.screenshot({ path: pngPath('select-all.png') });
   await page.keyboard.press('Delete'); const emptyPlan = (await saved(page)).facilities[0].floorplan!; expect(emptyPlan.site).toEqual([]); expect(emptyPlan.floors).toEqual({}); expect(emptyPlan).not.toHaveProperty('walkable'); expect(emptyPlan.cols).toBe(plan.cols); expect(emptyPlan.id).toBe(plan.id);

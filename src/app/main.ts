@@ -3,8 +3,11 @@ import { Editor } from './editor.ts';
 import { mountEditorShell } from './editor-shell.ts';
 import '../assets/editor.css';
 import '../assets/editor-colors.css';
+import { mountFilterPanel } from '../features/selection-filter/panel.ts';
 
-mountEditorShell();
-new Editor();
-
-window.desktop?.onSettings?.(openSettings);
+if (window.filterPanel) mountFilterPanel();
+else {
+  mountEditorShell();
+  new Editor();
+  window.desktop?.onSettings?.(openSettings);
+}

@@ -20,7 +20,7 @@ async function workflow(page: Page, mode: 'map' | 'plan'): Promise<void> {
   const doc = createDocument(32, 32), facility = addFacility(doc, 1, 1); facility.floorplan = createFloorplan(doc, facility, false);
   await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'tracks.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page);
   if (mode === 'plan') { await selectFacility(page, facility); await enterFloorplan(page); await page.locator('#stage').evaluate(/** 左上へ表示する。@param stage 領域 @returns なし */ (stage, margin) => stage.scrollTo(margin, margin), VIEW_MARGIN); }
-  await page.getByRole('button', { name: '線路を描く', exact: true }).click();
+  await page.getByRole('button', { name: '線路', exact: true }).click();
   await click(page, 12, 12); await click(page, 12, 12); await expect(page.locator('#toast')).toContainText('別の分割セル');
   await click(page, 28, 12); await click(page, 36, 20); await click(page, 48, 20); await page.keyboard.press('Enter');
   let result = await saved(page), surface = mode === 'map' ? result : result.facilities[0].floorplan!; expect(surface.trackLines).toHaveLength(3);
@@ -46,7 +46,7 @@ async function stationConnection(page: Page, mode: 'map' | 'plan'): Promise<void
   const plan = facility.floorplan, station = mode === 'map' ? addFacility(doc, 8, 8, 'station') : addFacility({ ...plan, facilities: plan.stations }, 8, 8, 'station', 'floorplan');
   await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'station.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page);
   if (mode === 'plan') { await selectFacility(page, facility); await enterFloorplan(page); await page.locator('#stage').evaluate(/** 左上を表示する。@param stage 領域 @returns なし */ (stage, margin) => stage.scrollTo(margin, margin), VIEW_MARGIN); }
-  await page.getByRole('button', { name: '線路を描く', exact: true }).click(); await click(page, 20, 33);
+  await page.getByRole('button', { name: '線路', exact: true }).click(); await click(page, 20, 33);
   const edge = await canvasPoint(page, { x: 32 / 4, y: 33.5 / 4 }); await page.locator('#map-canvas').click({ position: edge }); await page.keyboard.press('Enter');
   let result = await saved(page), surface = mode === 'map' ? result : result.facilities[0].floorplan!;
   expect(surface.trackLines![0].endConnection).toEqual({ stationId: station.id });
@@ -60,7 +60,7 @@ test('間取りの駅外周へ接続し駅削除で接続を解除する', /** �
 async function facilityConnection({ page }: { page: Page }): Promise<void> {
   const doc = createDocument(32, 32), facility = addFacility(doc, 8, 8);
   await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'facility.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page);
-  await page.getByRole('button', { name: '線路を描く', exact: true }).click(); await click(page, 20, 33);
+  await page.getByRole('button', { name: '線路', exact: true }).click(); await click(page, 20, 33);
   const edge = await canvasPoint(page, { x: 32 / 4, y: 33.5 / 4 }); await page.locator('#map-canvas').click({ position: edge }); await page.keyboard.press('Enter');
   const result = await saved(page); expect(result.trackLines![0].endConnection).toEqual({ facilityId: facility.id });
   await page.locator('#file').setInputFiles({ name: 'facility-roundtrip.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(result)) }); await enterRegionFromWorld(page);
@@ -114,7 +114,7 @@ async function rightClickCancel(page: Page, mode: 'map' | 'plan'): Promise<void>
   const doc = createDocument(32, 32), facility = addFacility(doc, 1, 1); facility.floorplan = createFloorplan(doc, facility, false);
   await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'cancel.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page);
   if (mode === 'plan') { await selectFacility(page, facility); await enterFloorplan(page); await page.locator('#stage').evaluate(/** 左上を表示する。@param stage 領域 @returns なし */ (stage, margin) => stage.scrollTo(margin, margin), VIEW_MARGIN); }
-  const tool = page.getByRole('button', { name: '線路を描く', exact: true }); await tool.click();
+  const tool = page.getByRole('button', { name: '線路', exact: true }); await tool.click();
   await click(page, 12, 12); await cancelAt(20, 20);
   await click(page, 12, 24); await click(page, 28, 24); await page.keyboard.press('Enter');
   await click(page, 12, 36); await click(page, 20, 36); await click(page, 28, 40); await cancelAt(36, 44);
@@ -137,7 +137,7 @@ async function stationRestrictions(page: Page, mode: 'map' | 'plan'): Promise<vo
   const plan = facility.floorplan, station = mode === 'map' ? addFacility(doc, 8, 8, 'station') : addFacility({ ...plan, facilities: plan.stations }, 8, 8, 'station', 'floorplan');
   await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'station-limits.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page);
   if (mode === 'plan') { await selectFacility(page, facility); await enterFloorplan(page); await page.locator('#stage').evaluate(/** 左上を表示する。@param stage 領域 @param margin 余白 @returns なし */ (stage, margin) => stage.scrollTo(margin, margin), VIEW_MARGIN); }
-  await page.getByRole('button', { name: '線路を描く', exact: true }).click();
+  await page.getByRole('button', { name: '線路', exact: true }).click();
   for (const [start, end] of [[[20, 33], [34, 33]], [[20, 33], [40, 33]], [[34, 33], [20, 33]]] as const) {
     await click(page, start[0], start[1]); await click(page, end[0], end[1]); await expect(page.locator('#toast')).toContainText('駅'); await page.keyboard.press('Escape');
   }
@@ -160,7 +160,7 @@ async function movedStationDisconnect(page: Page, mode: 'map' | 'plan'): Promise
   const plan = facility.floorplan, station = mode === 'map' ? addFacility(doc, 8, 8, 'station') : addFacility({ ...plan, facilities: plan.stations }, 8, 8, 'station', 'floorplan');
   await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'station-move.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page);
   if (mode === 'plan') { await selectFacility(page, facility); await enterFloorplan(page); await page.locator('#stage').evaluate(/** 左上を表示する。@param stage 領域 @param margin 余白 @returns なし */ (stage, margin) => stage.scrollTo(margin, margin), VIEW_MARGIN); }
-  await page.getByRole('button', { name: '線路を描く', exact: true }).click(); await click(page, 20, 33); await click(page, 31, 33); await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: '線路', exact: true }).click(); await click(page, 20, 33); await click(page, 31, 33); await page.keyboard.press('Enter');
   let result = await saved(page), surface = mode === 'map' ? result : result.facilities[0].floorplan!;
   expect(surface.trackLines![0].end).toEqual({ X: 7, Y: 8, SX: 3, SY: 1 }); expect(surface.trackLines![0].endConnection).toEqual({ stationId: station.id });
   await page.getByRole('button', { name: '選択', exact: true }).click();

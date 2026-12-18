@@ -14,9 +14,9 @@ async function assetWorkflow({ page }: { page: Page }): Promise<void> {
   await page.getByRole('switch', { name: '登場済み', exact: true }).press('Space');
   await page.getByRole('button', { name: '形状を変更', exact: true }).click();
   await expect(page.getByRole('slider', { name: 'ブラシサイズ' })).toBeVisible(); await expect(page.locator('#brush-size')).toHaveValue('4'); await clickCell(page, 5, 9); await page.getByRole('button', { name: '形状を確定' }).click(); expect((await saved(page)).facilities[0].cells).toHaveLength(32);
-  await page.getByRole('button', { name: '名称範囲を置く', exact: true }).click(); await clickCell(page, 8, 8);
+  await page.getByRole('button', { name: '名称範囲', exact: true }).click(); await clickCell(page, 8, 8);
   await page.getByRole('dialog').locator('input[name=name]').fill('旭川'); await confirm(page);
-  await page.getByRole('button', { name: '名称範囲を置く', exact: true }).click(); await clickCell(page, 8, 8);
+  await page.getByRole('button', { name: '名称範囲', exact: true }).click(); await clickCell(page, 8, 8);
   await page.getByRole('dialog').locator('input[name=name]').fill('橋の区間'); await confirm(page);
   const doc = await saved(page); expect(doc.facilities[0]).not.toHaveProperty('brushed'); expect(doc.facilities[0].origin.X).toBe(2); expect(doc.facilities[0].cells).toContain('-1,0'); expect(doc.facilities[0].appeared).toBe(true);
   expect(doc.labels).toHaveLength(2); expect(doc.labels[0].cells).toContain(doc.labels[1].cells[0]);

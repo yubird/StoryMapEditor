@@ -1,3 +1,4 @@
+import { filteredOpacity } from '../selection-filter/model.ts';
 import { drawingSurface, drawingContext, type CanvasSurface } from '../canvas/surface.ts';
 import { CANVAS_METRICS } from '../canvas/metrics.ts';
 import { retainImage, touchImage, forgetImage, releaseCanvasSurface } from '../canvas/image-budget.ts';
@@ -9,7 +10,7 @@ import { FLOOR_MATERIALS, type Floorplan, type PlanWall } from './model.ts';
 
 interface Shape { area: Bounds; anchor: Cell; edges: number[][] }
 export interface WallGeometry { start: Cell; end: Cell; connectedStart: boolean; connectedEnd: boolean; junctionStart: boolean; junctionEnd: boolean }
-interface Run { x: number; y: number; width: number; color: string }
+interface Run { kind: string; x: number; y: number; width: number; color: string }
 interface Tile { x: number; y: number; layers: Run[][] }
 interface Terrain { tiles: Map<CellKey, Tile>; division: number; site: Set<CellKey>; siteRef: CellKey[]; paint: Floorplan['paint']; floors: Floorplan['floors']; dirty: Set<CellKey> }
 interface Image { canvas: CanvasSurface | ImageBitmap; bytes: number; key: string; variants: Map<string, Image> }
@@ -47,7 +48,8 @@ function rebuildBrushTile(plan: Floorplan, cached: Terrain, id: CellKey): void {
     for (let x = p.x * span; x < Math.min((p.x + 1) * span, plan.cols * plan.division); x++) {
       const at = key(x,y), paint = plan.paint[at], floor = plan.floors[at], color = layer === 0 ? undefined : layer === 1 ? paint ? PAINTS[paint].color : undefined : floor ? floor === 'hole' ? '#22252b' : FLOOR_MATERIALS[floor].color : undefined;
       if (!color) { run = undefined; continue; }
-      if (run && run.color === color) run.width++; else { run = {x,y,width:1,color}; tile.layers[layer].push(run); }
+      const kind = layer === 1 ? paint! : 'floor-' + floor;
+      if (run && run.kind === kind) run.width++; else { run = {x,y,width:1,color,kind}; tile.layers[layer].push(run); }
     }
   }
   if (tile.layers.some(hasRuns)) cached.tiles.set(id,tile); else cached.tiles.delete(id);
@@ -119,8 +121,9 @@ function terrain(plan: Floorplan): Terrain {
     for (const [at, color] of layers[layer]) { const p = cell(at), row = rows.get(p.y) ?? []; row.push({ x: p.x, color }); rows.set(p.y, row); }
     for (const [y, row] of rows) { row.sort(compareX); let run: Run | undefined;
       for (const item of row) { const x = Math.floor(item.x / span), ty = Math.floor(y / span), id = key(x, ty); let tile = tiles.get(id); if (!tile) { tile = { x, y: ty, layers: [[], [], []] }; tiles.set(id, tile); }
-        if (run && run.x + run.width === item.x && run.color === item.color && Math.floor(run.x / span) === x) run.width++;
-        else { run = { x: item.x, y, width: 1, color: item.color }; tile.layers[layer].push(run); }
+        const at = key(item.x, y), kind = layer === 1 ? plan.paint[at]! : 'floor-' + plan.floors[at];
+        if (run && run.x + run.width === item.x && run.kind === kind && Math.floor(run.x / span) === x) run.width++;
+        else { run = { x: item.x, y, width: 1, kind, color: item.color }; tile.layers[layer].push(run); }
       }
     }
   }
@@ -129,17 +132,26 @@ function terrain(plan: Floorplan): Terrain {
 /** セルを列順にする。@param a セル @param b セル @returns 比較値 */
 function compareX(a: { x: number }, b: { x: number }): number { return a.x - b.x; }
 
-/** 画面内の下地ブロックを描く。画像は共通の予算で再利用する。@param ctx 描画先 @param plan 間取り @param scale 1m画素 @param ox 原点X @param oy 原点Y @returns なし */
-export function drawPlanTerrain(ctx: CanvasRenderingContext2D, plan: Floorplan, scale: number, ox: number, oy: number): void {
+/** 画面内の下地ブロックを描く。画像は共通の予算で再利用する。@param ctx 描画先 @param plan 間取り @param scale 1m画素 @param ox 原点X @param oy 原点Y @param filter 選択対象外の種類 @returns なし */
+export function drawPlanTerrain(ctx: CanvasRenderingContext2D, plan: Floorplan, scale: number, ox: number, oy: number, filter?:ReadonlySet<string>): void {
+  const masks = ['', '', ''];
+  if (filter) for (const id of [...filter].sort()) {
+    if (id in PAINTS) masks[1] += ',' + id;
+    if (id.startsWith('floor-')) masks[2] += ',' + id;
+  }
   const blocks = terrain(plan), span = TILE_METERS * plan.division, view = canvasView(ctx, scale / plan.division, ox, oy, 2), ratio = Math.abs(ctx.getTransform().a) || 1;
   const left = Math.max(0, Math.floor(view.x / span)), top = Math.max(0, Math.floor(view.y / span)), right = Math.min(Math.ceil(plan.cols / TILE_METERS) - 1, Math.floor((view.x + view.width) / span)), bottom = Math.min(Math.ceil(plan.rows / TILE_METERS) - 1, Math.floor((view.y + view.height) / span));
   // レイヤー間の重なりをブロック境界でも保つため、各層を別々に描く。
   for (let layer = 0; layer < 3; layer++) for (let y = top; y <= bottom; y++) for (let x = left; x <= right; x++) {
     const tile = blocks.tiles.get(key(x, y)); if (!tile?.layers[layer].length) continue;
     // 層ごとの画像を安定したキーで保持する。
-    const runs = tile.layers[layer], imageKey = `${scale.toPrecision(12)}:${ratio.toPrecision(12)}`;
-    let variants = imageVariants.get(runs); if (!variants) { variants = new Map(); imageVariants.set(runs, variants); }
+    const source = tile.layers[layer], imageKey = masks[layer] + `${scale.toPrecision(12)}:${ratio.toPrecision(12)}`;
+    let variants = imageVariants.get(source); if (!variants) { variants = new Map(); imageVariants.set(source, variants); }
     let image = variants.get(imageKey);
+    const runs = !image && masks[layer] ? source.map(
+      /** 元の連続セルを保持し、描画に使う色にだけアルファ値を付ける。@param run 横連続セル @returns 表示用のセル */
+      run => filter?.has(run.kind) ? {...run,color:run.color + Math.round(filteredOpacity * 255).toString(16).padStart(2,'0')} : run
+    ) : source;
     if (TILE_METERS * scale * ratio > 2048) {
       const step = scale / plan.division;
       for (const run of runs) { ctx.fillStyle = run.color; ctx.fillRect(ox + run.x * step, oy + run.y * step, run.width * step + CANVAS_METRICS.stroke.cellBleedPx, step + CANVAS_METRICS.stroke.cellBleedPx); }
@@ -147,13 +159,13 @@ export function drawPlanTerrain(ctx: CanvasRenderingContext2D, plan: Floorplan, 
     }
     if (!image) {
       const pixels = Math.ceil(TILE_METERS * scale * ratio + ratio), step = scale / plan.division;
-      let waiting = pendingImages.get(runs); if (!waiting) { waiting = new Map(); pendingImages.set(runs, waiting); }
+      let waiting = pendingImages.get(source); if (!waiting) { waiting = new Map(); pendingImages.set(source, waiting); }
       if (!waiting.has(imageKey)) {
         const token = {}, target = variants, pending = waiting; pending.set(imageKey, token);
         /** 無効化前の画像は破棄し、現在のブロック画像だけを登録する。@param bitmap 完成画像 @returns なし */
         function complete(bitmap?: ImageBitmap): void {
-          if (pendingImages.get(runs) !== pending || pending.get(imageKey) !== token) { bitmap?.close(); return; } pending.delete(imageKey);
-          if (!bitmap) return; if (imageVariants.get(runs) !== target) { bitmap.close(); return; }
+          if (pendingImages.get(source) !== pending || pending.get(imageKey) !== token) { bitmap?.close(); return; } pending.delete(imageKey);
+          if (!bitmap) return; if (imageVariants.get(source) !== target) { bitmap.close(); return; }
           const generated: Image = { canvas: bitmap, bytes: pixels * pixels * 4, key: imageKey, variants: target }; target.set(imageKey, generated); rememberImage(generated);
         }
         if (!requestRaster(ctx, token, { kind: 'runs', pixels, ratio, step, x: x * span, y: y * span, runs }, complete)) pending.delete(imageKey);

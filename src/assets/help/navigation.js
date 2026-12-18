@@ -41,7 +41,7 @@ function showPage() {
   const heading = destination.querySelector('h2, h3, h4') ?? destination;
   heading.tabIndex = -1;
   if (location.hash) heading.focus({ preventScroll: true });
-  if (destination === page) window.scrollTo(0, 0);
+  if (destination === page) document.getElementById('main').scrollTo(0, 0);
   else destination.scrollIntoView({ block: 'start' });
 }
 

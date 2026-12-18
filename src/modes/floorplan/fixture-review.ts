@@ -83,7 +83,7 @@ export class FixtureReview {
     const count = this.targets.length;
     const summary = '天井高に収まらない建具が' + count + '件あります。\n' + counts(this.targets);
     const answer = await this.host.dialog.open('建具の高さを確認', [], summary + '\n' + details(this.targets[0]), undefined,
-      {submit:'確認する', cancel:'キャンセル', secondary:'対象の建具をすべて取り除く'});
+      {submit:'確認する', secondary:'対象の建具をすべて取り除く'});
     if (!answer) return false;
     if (answer.secondary) {
       const names = this.targets.map(details);

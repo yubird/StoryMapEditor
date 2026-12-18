@@ -1,5 +1,6 @@
 import { BrowserWindow, session } from 'electron';
 import { fileURLToPath } from 'node:url';
+import { auxiliaryTitleBarStyle, showAuxiliaryWindow, watchAuxiliaryPosition } from './auxiliary-window.js';
 
 type HelpPage = 'index.html' | 'licenses.html';
 const windows = new Map<HelpPage, BrowserWindow>();
@@ -34,15 +35,17 @@ export function openHelpPage(page: HelpPage, onFocus?: (id: number) => void, ico
   const existing = windows.get(page);
   if (existing && !existing.isDestroyed()) {
     if (existing.webContents.getURL().split('#')[0] !== target.href) void existing.loadFile(fileURLToPath(target));
-    if (existing.isMinimized()) existing.restore(); existing.show(); existing.focus(); return;
+    showAuxiliaryWindow(existing);
+    return;
   }
   const helpSession = session.fromPartition('help');
   helpSession.webRequest.onBeforeRequest(restrictRequest);
   const window = new BrowserWindow({
-    width: 1100, height: 820, minWidth: 640, minHeight: 480, fullscreenable: false,
+    titleBarStyle: auxiliaryTitleBarStyle, width: 1100, height: 820, minWidth: 640, minHeight: 480, fullscreenable: false,
     title: page === 'index.html' ? '操作ガイド — StoryMapEditor' : 'ライセンス', icon, backgroundColor: '#ffffff',
     webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, session: helpSession },
   });
+  watchAuxiliaryPosition(window);
   windows.set(page, window);
   /** フォーカス時に編集操作の無効状態を反映する。@param なし @returns なし */
   function focused(): void { onFocus?.(window.webContents.id); }

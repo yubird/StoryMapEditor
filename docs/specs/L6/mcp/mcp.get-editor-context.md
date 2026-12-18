@@ -16,17 +16,20 @@
 | `region` / `facility` / `floor` | object または null | 地域・施設は id と name、施設には floorplanId、階には number と name。地域では facility と floor は null。ワールドではこれらの項目を省略する。 |
 | `north` / `cellKilometers` / `cellMeters` | string / number | 北を指す画面方向。ワールドは基準セル幅を km、地域・間取りは m で返す。 |
 | `selection` | object または null | 選択なしは null。種類は kind。対象に応じて id・name、複数選択は count・ids（先頭100件）・truncated、地形等は material・cellCount。選択光源は設置時の設定を含み、間取りでは verticalContext を返す。 |
-| `viewport` | object | diagram、area、layers、pixelsPerCell、zoomPercent、pixelWidth、pixelHeight と座標の単位・原点。cellsOneBasedInclusive は実在セルの開始・終了列行（両端を含む）。表示範囲が図面と重ならない場合は null。 |
+| `objectVisibility` | array | [選択フィルター](../../L4/ui.application-menu.md#選択フィルター)の全34項目。種類ID `id`、表示名 `label`、グループ `group`、適用モード `modes`、確定済みの選択可否 `selectable`、画像用の個別指定名 `override`（指定なしは null）、対象 `scope`（本体 object・文字 names・指定なし none）。 |
+| `viewport` | object | diagram、area、layers、excludedObjects、pixelsPerCell、zoomPercent、pixelWidth、pixelHeight と座標の単位・原点。cellsOneBasedInclusive は実在セルの開始・終了列行（両端を含む）。表示範囲が図面と重ならない場合は null。 |
 
 地域トンネルの選択は `selection.kind: "tunnel"` と作品内のIDを返す。`part` は入口なら `start`、出口なら `end`、名称・補足からの選択なら `whole`。
 
 ワールド・地域で確定ルートを選択しているときの `selection` は `kind: "route"` と `id` を持つ。選択中の線と探索結果は別に照会する。[ワールドの行程](mcp.get-world-route.md)・[地域の行程](mcp.get-region-route.md)
 
+`viewport.excludedObjects` は `selectable: false` の種類ID一覧。個々の施設などのIDや、画面内にある要素の一覧とは異なる。[render_map の表示項目](mcp.render-map.md#表示項目)に従って `useEditorVisibility: true` を指定すると、[描画域](../../L4/ui.drawing-area.md#画面上の補助表示)の薄い表示を画像と[凡例](mcp.get-map-legend.md#表示状態と所属)に反映できる。
+
 `viewport.layers` は取得時の建物表示（`includeBuildings`）、光源（`includeLights`）、隣接階の参考壁（`includeAdjacentWalls`）の真偽値。ツールによる一時表示も含む。[render_map](mcp.render-map.md) に渡すと、要求ごとに各項目を上書きできる。
 
 ## 呼び出しと応答例
 
-テスト作品での `arguments` と、対応する `result.structuredContent`。
+テスト作品での `arguments` と、対応する `result.structuredContent`（`objectVisibility` は先頭の1件だけ抜粋）。
 
 ```json
 {}
@@ -40,7 +43,9 @@
   "north": "top",
   "cellKilometers": 2,
   "selection": null,
+  "objectVisibility": [{"id":"water","label":"水域","group":"地形","modes":["world","region","floorplan"],"override":null,"scope":"none","selectable":true}],
   "viewport": {
+    "excludedObjects": [],
     "diagram": {"workId": "218e82ec-80ba-49a8-ab0b-94fb98d83ec4", "mode": "world"},
     "area": {"x": 0, "y": 0, "width": 56.6875, "height": 43.6875},
     "coordinateUnit": "baseCell",
@@ -57,5 +62,6 @@
 
 ## 関連実装・テスト
 
+- [全モードの項目と確定値 `objectVisibility`](../../../../src/features/mcp/object-visibility.ts)
 - [`editorViewport`](../../../../src/features/mcp/context.ts)
 - [編集状態からの要求振り分け](../../../../src/app/editor.ts)・[製品版テスト「ローカルMCPで起動中の編集状態を取得し、再起動後に再接続する」](../../../../tests/ST/L6/mcp/mcp.tools.e2e.ts)

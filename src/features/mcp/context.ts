@@ -1,3 +1,4 @@
+import { excluded } from '../selection-filter/model.ts';
 import { CANVAS_METRICS } from '../canvas/metrics.ts';
 import { exportView, type ExportMode } from '../export/frame.ts';
 
@@ -10,7 +11,7 @@ export function editorViewport(stage: HTMLElement, scale: number, diagram: Diagr
   const startColumn = Math.max(1, Math.floor(area.x) + 1), startRow = Math.max(1, Math.floor(area.y) + 1);
   const endColumn = Math.min(doc.cols, Math.ceil(area.x + area.width)), endRow = Math.min(doc.rows, Math.ceil(area.y + area.height));
   return {
-    diagram, area, layers, coordinateUnit: 'baseCell', origin: 'topLeftZeroBased', pixelsPerCell: scale,
+    diagram, area, layers, excludedObjects:[...excluded], coordinateUnit: 'baseCell', origin: 'topLeftZeroBased', pixelsPerCell: scale,
     zoomPercent: 100 * scale / (diagram.mode === 'world' ? 16 : CANVAS_METRICS.baseCellPx),
     pixelWidth: Math.round(area.width * scale), pixelHeight: Math.round(area.height * scale),
     cellsOneBasedInclusive: startColumn <= endColumn && startRow <= endRow ? {startColumn, startRow, endColumn, endRow} : null,

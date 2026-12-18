@@ -1,3 +1,4 @@
+import { excluded } from '../../features/selection-filter/model.ts';
 import { CANVAS_METRICS } from '../../features/canvas/metrics.ts';
 import { drawRulers, outline, outlineShape } from '../../features/canvas/render.ts';
 import { showResizeSize } from '../../features/canvas/resize-size.ts';
@@ -21,7 +22,7 @@ export function drawFloorplanViewport(
   drawAllSelection: (cols: number, rows: number, width: number, height: number) => void, readOnly: boolean, dimObjects = false,
 ): void {
   const ox = CANVAS_METRICS.rulerPx + VIEW_MARGIN - left, oy = CANVAS_METRICS.rulerPx + VIEW_MARGIN - top;
-  drawFloorplan(ctx, plan, scale, ox, oy, true, !hiddenShapeId && editor.selection && 'id' in editor.selection ? editor.selection.id : undefined, editor.gesture?.wall, editor.gesture?.fixture, editor.connections(), editor.reference(), editor.gesture?.pillar, hiddenTunnel, editor.selection?.kind === 'multiple' ? new Set(editor.selection.ids) : undefined, hiddenShapeId, readOnly, dimObjects);
+  drawFloorplan(ctx, plan, scale, ox, oy, true, !hiddenShapeId && editor.selection && 'id' in editor.selection ? editor.selection.id : undefined, editor.gesture?.wall, editor.gesture?.fixture, editor.connections(), editor.reference(), editor.gesture?.pillar, hiddenTunnel, editor.selection?.kind === 'multiple' ? new Set(editor.selection.ids) : undefined, hiddenShapeId, readOnly, dimObjects, excluded.size ? excluded : undefined);
   if (editor.gesture?.mode === 'connection-move') drawLevelConnections(ctx, [editor.gesture.connection!], scale, ox, oy, editor.isLowerSide(editor.gesture.connection!), true, !editor.gesture.notice, plan.walls, plan.division);
   if (editor.connectionPreview) drawLevelConnections(ctx, [editor.connectionPreview], scale, ox, oy, editor.isLowerSide(editor.connectionPreview), true, !editor.lightConnectionIssue(editor.connectionPreview) && canPlaceConnection(editor.facility()!.floorplan!, editor.connectionPreview), plan.walls, plan.division);
   if (editor.nameCells.size) outline(ctx, [...editor.nameCells], scale / plan.division, ox, oy, '#4c8d61');

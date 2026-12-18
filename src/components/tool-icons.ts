@@ -9,9 +9,28 @@ const icons: Record<string, string> = {
   road: 'road', street: 'road', water: 'droplet', forest: 'trees', mountain: 'mountain', earth: 'grain', gravel: 'grain', furniture: 'sofa', landscape: 'plant', stone: 'border-outer',
   direction: 'arrow-move-up', 'track-point': 'track', track: 'track', 'track-double': 'track', stairs: 'baseline-density-small', facility: 'building', station: 'train',
   dig: 'shovel', fill: 'shovel', ladder: 'ladder', 'level-stairs': 'stairs', site: 'box-margin', 'floor-wood': 'background', 'floor-tatami': 'layout-grid', 'floor-earth': 'grain', 'floor-stone': 'grid-4x4',
-  wall: 'wall', fence: 'fence', door: 'door', window: 'window',
+  wall: 'wall', pillar: 'square', fence: 'fence', door: 'door', window: 'window',
   light: 'brightness-up', 'name-place': 'tag',
 };
+
+/** パレットと選択フィルターの共通アイコンに線幅とバッジを反映する。@param target アイコンの表示先 @param tool ツールID @param swatch パレットだけに添える色見本 @returns なし */
+export function renderToolIcon(target: HTMLElement, tool: string, swatch?: Node): void {
+  const iconName = icons[tool] ?? 'square';
+  target.dataset.icon = iconName;
+  target.innerHTML = assets[`../assets/tabler/${iconName}.svg`] ?? '';
+  if (tool === 'gravel') target.querySelector('svg')?.setAttribute('stroke-width', '1');
+  if (swatch) target.append(swatch);
+  target.classList.toggle('has-tool-badge', !!badges[tool]);
+  if (badges[tool]) {
+    const badge = document.createElement('span');
+    badge.className = 'tool-badge';
+    if (tool === 'road' || tool === 'street') badge.classList.add('road-badge');
+    badge.textContent = badges[tool];
+    badge.setAttribute('aria-hidden', 'true');
+    target.append(badge);
+  }
+}
+
 /** パレットのボタンを名称付きのTablerアイコンへ置き換える。@param なし @returns なし */
 export function decorateTools(): void {
   decorateToolPalette(document);
@@ -39,13 +58,10 @@ export function decorateToolPalette(root: ParentNode): void {
   for (const original of root.querySelectorAll<EditorButton>('#map-tools button, #plan-tools button, .world-tools [data-world-tool], .world-tools [data-world-command]')) {
     if (original.dataset.iconReady) continue;
     const button = original instanceof HTMLButtonElement ? upgradeButton(original) : original;
-    const name = button.textContent!.trim(), tool = button.dataset.tool ?? button.dataset.planTool ?? button.dataset.worldTool ?? button.dataset.worldCommand ?? button.dataset.action ?? '', iconName = icons[tool] ?? 'square', icon = assets[`../assets/tabler/${iconName}.svg`];
-    const swatch = button.querySelector('.swatch')?.cloneNode(true);
-    button.dataset.icon = iconName; labelButton(button, name); button.dataset.tooltip = name; tooltip.attach(button);
-    button.replaceChildren(); if (icon) button.innerHTML = icon;
-    if (tool === 'gravel') button.querySelector('svg')?.setAttribute('stroke-width', '1');
-    if (swatch) button.append(swatch);
-    if (badges[tool]) { const badge = document.createElement('span'); badge.className = 'tool-badge'; badge.textContent = badges[tool]; if (tool === 'road' || tool === 'street') badge.classList.add('road-badge'); badge.setAttribute('aria-hidden', 'true'); button.append(badge); button.classList.add('has-tool-badge'); }
+    const name = button.textContent!.trim();
+    const tool = button.dataset.paletteTool ?? button.dataset.tool ?? button.dataset.planTool ?? button.dataset.worldTool ?? button.dataset.worldCommand ?? button.dataset.action ?? '';
+    labelButton(button, name); button.dataset.tooltip = name; tooltip.attach(button);
+    renderToolIcon(button, tool, button.querySelector('.swatch') ?? undefined);
     button.classList.add('icon-tool'); button.dataset.iconReady = 'true';
   }
 }

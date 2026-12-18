@@ -27,8 +27,8 @@ async function nativeFixtureSettings():Promise<void>{
     async function click(x:number,y:number):Promise<void>{await page.locator('#map-canvas').click({position:{x:32+x*8,y:32+y*8}});}
     /** 分割セル位置間をドラッグする。@param a 始点 @param b 終点 @returns 完了 */
     async function drag(a:number[],b:number[]):Promise<void>{const box=(await page.locator('#map-canvas').boundingBox())!;await page.mouse.move(box.x+32+a[0]*8,box.y+32+a[1]*8);await page.mouse.down();await page.mouse.move(box.x+32+b[0]*8,box.y+32+b[1]*8,{steps:8});await page.mouse.up();}
-    await page.getByRole('button',{name:'窓を置く',exact:true}).click();await drag([8,8],[12,8]);
-    await page.getByRole('button',{name:'戸を置く',exact:true}).click();await drag([8,16],[12,16]);await drag([16,24],[20,24]);
+    await page.getByRole('button',{name:'窓',exact:true}).click();await drag([8,8],[12,8]);
+    await page.getByRole('button',{name:'戸',exact:true}).click();await drag([8,16],[12,16]);await drag([16,24],[20,24]);
     await page.locator('#plan-tools').getByRole('button',{name:'選択',exact:true}).click();await click(10,8);
     await page.getByRole('button',{name:'建具を設定',exact:true}).click();let dialog=page.getByRole('dialog',{name:'建具を設定'});
     await expect(dialog.getByRole('img',{name:'窓の正面図'})).toBeVisible();await expect(dialog.getByRole('switch', { name: '雨戸機構あり', exact: true })).toBeChecked();

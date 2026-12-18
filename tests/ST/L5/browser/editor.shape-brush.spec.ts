@@ -107,7 +107,7 @@ test('5種類とも形状編集の確定後に現在の矩形だけを右下ガ�
 
 test('形状パレットの直線・ペン曲線・塗りつぶしとEscapeは同じ下書きに作用する', /** 下書きの描き方と取消を確認する。@param fixture 画面 @returns 完了 */ async ({ page }) => {
   await startMap(page);
-  await page.getByRole('button', { name: '名称範囲を置く', exact: true }).click();
+  await page.getByRole('button', { name: '名称範囲', exact: true }).click();
   await clickCell(page, 12, 20);
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('名称', { exact: true }).fill('ブラシ範囲');
@@ -176,7 +176,7 @@ test('間取りの駅は設置物との重なりを拒否し、名称の取消�
   const { doc } = setup();
   await load(page, doc);
   await openPlan(page);
-  await page.getByRole('button', { name: '駅を置く', exact: true }).click();
+  await page.getByRole('button', { name: '駅', exact: true }).click();
   await clickCell(page, 16, 20);
   await expect(page.locator('#toast')).toContainText('他の設置物・駅と重なる');
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -193,7 +193,7 @@ test('間取りの駅は設置物との重なりを拒否し、名称の取消�
   expect(station.origin).toEqual(point(28, 24, 4));
   expect(station.cells).toHaveLength(16);
 
-  await page.getByRole('button', { name: '名称範囲を置く', exact: true }).click();
+  await page.getByRole('button', { name: '名称範囲', exact: true }).click();
   await clickCell(page, 37, 25);
   await dialog.getByLabel('名称', { exact: true }).fill('駅前広場');
   await dialog.getByRole('button', { name: '確定', exact: true }).click();
@@ -211,7 +211,7 @@ test('Shift設置は地形・名称範囲・施設が囲む内側を初期形状
     cells: rectangle({ x: 13, y: 13 }, { x: 13, y: 15 }) });
   addFacility(doc, 2, 4);
   doc.paint['12,16'] = 'road';
-  for (const name of ['名称範囲を置く', '施設', '駅を置く']) {
+  for (const name of ['名称範囲', '施設', '駅']) {
     await load(page, doc);
     await page.getByRole('button', { name, exact: true }).click();
     await clickCell(page, 16, 9, ['Shift']);
@@ -221,7 +221,7 @@ test('Shift設置は地形・名称範囲・施設が囲む内側を初期形状
     await dialog.getByLabel('名称', { exact: true }).fill('囲いの内側');
     await dialog.getByRole('button', { name: '確定', exact: true }).click();
     const result = await saved(page);
-    const cells = name === '名称範囲を置く' ? result.labels.at(-1)!.cells : facilityCells(result.facilities.at(-1)!, result.division);
+    const cells = name === '名称範囲' ? result.labels.at(-1)!.cells : facilityCells(result.facilities.at(-1)!, result.division);
     expect(cells.sort()).toEqual([...interior].sort());
   }
 });
@@ -232,7 +232,7 @@ test('間取りのShift設置は床材で囲んだ範囲を駅と名称範囲に
   for (const at of rectangle({ x: 33, y: 13 }, { x: 39, y: 16 })) {
     if (!interior.includes(at)) plan.floors[at] = 'wood';
   }
-  for (const name of ['名称範囲を置く', '駅を置く']) {
+  for (const name of ['名称範囲', '駅']) {
     await load(page, doc);
     await openPlan(page);
     await page.getByRole('button', { name, exact: true }).click();
@@ -241,7 +241,7 @@ test('間取りのShift設置は床材で囲んだ範囲を駅と名称範囲に
     await dialog.getByLabel('名称', { exact: true }).fill('囲まれた範囲');
     await dialog.getByRole('button', { name: '確定', exact: true }).click();
     const result = (await saved(page)).facilities[0].floorplan!;
-    const cells = name === '名称範囲を置く' ? result.labels!.at(-1)!.cells : facilityCells(result.stations.at(-1)!, result.division);
+    const cells = name === '名称範囲' ? result.labels!.at(-1)!.cells : facilityCells(result.stations.at(-1)!, result.division);
     expect(cells.sort()).toEqual([...interior].sort());
   }
 });

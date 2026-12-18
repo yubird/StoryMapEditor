@@ -1,16 +1,21 @@
+import { filteredOpacity } from '../selection-filter/model.ts';
 import { CANVAS_METRICS, scaledPixels, gridPixels } from './metrics.ts';
 import type { Landscape } from '../brush/environment.ts';
 import { PAINTS, TRACK_COLOR, type MapDocument, type CellKey } from '../../models/map.ts';
 import { cell } from '../../utils/grid.ts';
 
-/** 地形を、図面の分割数で指定色のセルとして描く。@param ctx 描画先 @param paint セルごとの地形 @param division 基準セル1辺の分割数 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @param bleed 継ぎ目を防ぐ画素の重なり @returns なし */
-export function drawTerrainCells(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, paint: MapDocument['paint'], division: number, scale: number, ox: number, oy: number, bleed: number): void {
+/** 地形を、図面の分割数で指定色のセルとして描く。@param ctx 描画先 @param paint セルごとの地形 @param division 基準セル1辺の分割数 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @param filter 不透明度マスクの対象 @param bleed 継ぎ目を防ぐ画素の重なり @returns なし */
+export function drawTerrainCells(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, paint: MapDocument['paint'], division: number, scale: number, ox: number, oy: number, bleed: number, filter?:ReadonlySet<string>): void {
+  const alpha = ctx.globalAlpha;
   const step = gridPixels(scale, division), extent = step + bleed;
   for (const value in paint) {
     const at = cell(value as CellKey);
-    ctx.fillStyle = PAINTS[paint[value as CellKey]!].color;
+    const kind = paint[value as CellKey]!;
+    if (filter) ctx.globalAlpha = alpha * (filter.has(kind) ? filteredOpacity : 1);
+    ctx.fillStyle = PAINTS[kind].color;
     ctx.fillRect(ox + at.x * step, oy + at.y * step, extent, extent);
   }
+  if (filter) ctx.globalAlpha = alpha;
 }
 
 /** 線路を黄色の無地、複線を斜線、ポイントをX模様で描く。@param ctx 描画先 @param doc 地図 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @param overlay 背景を塗らずポイント模様のみ描くか @returns なし */

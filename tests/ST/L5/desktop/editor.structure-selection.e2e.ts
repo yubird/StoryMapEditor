@@ -212,7 +212,7 @@ for (const entry of ['OSメニュー','パレット']) {
         const dialog = page.getByRole('dialog');
         await expect(dialog).toContainText('3階');
         await dialog.getByRole('button',{name:'接続を撤去'}).click();
-        await page.getByRole('button',{name:'階段を置く',exact:true}).click();
+        await page.getByRole('button',{name:'階段',exact:true}).click();
         await page.getByRole('button',{name:'上層へ',exact:true}).click();
         await dragCell(page,[12,18],[24,18]);
         await page.getByRole('button',{name:'設置を確定',exact:true}).click();

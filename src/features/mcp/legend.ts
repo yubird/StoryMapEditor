@@ -34,7 +34,7 @@ function overlaps(a:Bounds,b:Bounds):boolean {
   return a.x<b.x+b.width && a.y<b.y+b.height && a.x+a.width>b.x && a.y+a.height>b.y;
 }
 /** 画像上の座標を元の図面に戻し、該当する登録データを読む。@param job 描画時点の図面 @param args 画像上の条件 @param notifyOnly 追加表示候補のみ調べるか @returns 色・位置・名称・建具の設定 */
-export function mapLegend({frame,data,layers,comments,modes}:RenderJob,args:LegendArgs,notifyOnly=false) {
+export function mapLegend({frame,data,layers,comments,modes,selectionFilter}:RenderJob,args:LegendArgs,notifyOnly=false) {
   if ([args.point,args.area,args.rect,args.id].filter(/** 指定済みの条件を数える。@param v 条件 @returns 指定済みか */ v=>v!==undefined).length>1) throw new Error('一点・矩形・対象IDは個別に指定してください。');
   if (args.point) checkImagePoint(args.point,frame);
   const pixels=args.rect ? pixelRect(args.rect,frame) : args.point ? {x:Math.floor(args.point.x),y:Math.floor(args.point.y),width:1,height:1} : args.area ?? {x:0,y:0,width:frame.width,height:frame.height};
@@ -48,15 +48,17 @@ export function mapLegend({frame,data,layers,comments,modes}:RenderJob,args:Lege
     return layers[layer];
   }
   const drawing=data.mode==='floorplan'?data.plan:data.drawing, n=drawing.division;
-  const results:Record<string,unknown>[]=[], groups=new Map<string,{kind:string;color?:unknown;palette?:unknown;count:number;visible:boolean}>();
+  const results:Record<string,unknown>[]=[], groups=new Map<string,{kind:string;color?:unknown;palette?:unknown;count:number;visible:boolean;filterId?:string;excluded?:boolean;dimmed?:boolean}>();
   const offset=args.offset ?? 0,limit=args.limit ?? 30;
   let total=0;
-  /** ページ内の結果と集計を保持する。@param entry 該当する図形・色 @returns なし */
-  function add(entry:Record<string,unknown>&{kind:string}) {
+  /** ページ内の結果と集計を保持する。@param entry 該当する図形・色 @param filterId 対応する選択フィルター項目 @returns なし */
+  function add(entry:Record<string,unknown>&{kind:string},filterId=entry.kind) {
     if (notifyOnly || entry.visible===false) return;
     if (args.id!==undefined && entry.id!==args.id && entry.parentId!==args.id) return;
-    const {kind,color,palette}=entry, visible=true, groupKey=JSON.stringify([kind,color,palette]), group=groups.get(groupKey);
-    if (group) group.count++; else groups.set(groupKey,{kind,color,palette,count:1,visible});
+    const state=selectionFilter?.excluded.includes(filterId)
+      ? {filterId,excluded:true,dimmed:selectionFilter.dimmed.includes(filterId)} : undefined;
+    const {kind,color,palette}=entry, visible=true, groupKey=JSON.stringify([kind,color,palette,state]), group=groups.get(groupKey);
+    if (group) group.count++; else groups.set(groupKey,{kind,color,palette,count:1,visible,...state});
     if (total>=offset && total<offset+limit) {
       const box=entry.bounds as Bounds|undefined;
       const center=(entry.center ?? entry.point) as Cell|undefined;
@@ -64,7 +66,7 @@ export function mapLegend({frame,data,layers,comments,modes}:RenderJob,args:Lege
       if (center) entry.centerPixel=pixel(center);
       if (entry.start) entry.startPixel=pixel(entry.start as Cell);
       if (entry.end) entry.endPixel=pixel(entry.end as Cell);
-      results.push({...entry,visible});
+      results.push({...entry,visible,...state});
     }
     total++;
   }
@@ -103,7 +105,7 @@ export function mapLegend({frame,data,layers,comments,modes}:RenderJob,args:Lege
       const x=gridLines(area.x,area.width,drawing.cols),y=gridLines(area.y,area.height,drawing.rows);
       if (show('includeGrid',x.base || y.base || x.sub || y.sub)) add({kind:'grid',base:x.base || y.base,subdivision:x.sub || y.sub,division:gridDivision});
     }
-    if (!notifyOnly) for (const [direction,subcells] of counts(drawing.stairs ?? {})) add({kind:'terrainStairs',direction,subcells});
+    if (!notifyOnly) for (const [direction,subcells] of counts(drawing.stairs ?? {})) add({kind:'terrainStairs',direction,subcells},'stairs');
     if (rail) {
       const types=new Map<string,number>();
       for (const [k,track] of Object.entries(drawing.tracks)) {
@@ -112,11 +114,11 @@ export function mapLegend({frame,data,layers,comments,modes}:RenderJob,args:Lege
         const type=track.kind+(track.point?'-point':'');
         types.set(type,(types.get(type) ?? 0)+1);
       }
-      for (const [type,subcells] of types) if (show('includeTracks',true)) add({kind:'trackCells',type,subcells,color:TRACK_COLOR});
+      for (const [type,subcells] of types) if (show('includeTracks',true)) add({kind:'trackCells',type,subcells,color:TRACK_COLOR},'track');
     }
-    if (!notifyOnly) for (const [brush,subcells] of counts(drawing.paint)) add({kind:'terrain',brush,...PAINTS[brush],subcells});
+    if (!notifyOnly) for (const [brush,subcells] of counts(drawing.paint)) add({kind:'terrain',brush,...PAINTS[brush],subcells},brush);
     if (!notifyOnly && data.mode==='floorplan') for (const [material,subcells] of counts(data.plan.floors)) {
-      add({kind:'floor',material,...(material==='hole'?{name:'穴',color:'#22252b'}:FLOOR_MATERIALS[material]),subcells});
+      add({kind:'floor',material,...(material==='hole'?{name:'穴',color:'#22252b'}:FLOOR_MATERIALS[material]),subcells},'floor-'+material);
     }
   }
   const ctx=drawingContext(new OffscreenCanvas(128,128));
@@ -144,10 +146,10 @@ export function mapLegend({frame,data,layers,comments,modes}:RenderJob,args:Lege
     const p=pixel(point), layout=directionNameLayout(ctx,item,name,scale);
     return textHit({...layout,text:name,x:p.x+layout.dx,y:p.y+layout.dy},item.writing);
   }
-  /** 出入り口の番号と外向き三角を返す。@param point 基準座標 @param side 向き @param number 表示番号 @param parentId 所属施設 @returns なし */
-  function entrance(point:Cell,side:string,number:number,parentId?:string) {
+  /** 出入り口の番号と外向き三角を返す。@param point 基準座標 @param side 向き @param number 表示番号 @param parentId 所属施設 @param parentKind 所属施設のフィルター項目 @returns なし */
+  function entrance(point:Cell,side:string,number:number,parentId?:string,parentKind?:string) {
     const m=entranceMetrics(scale), p=pixel(point),r=m.radiusPx+m.strokePx/2;
-    if (overlaps(pixels,{x:p.x-r,y:p.y-r,width:2*r,height:2*r})) add({kind:'entrance',parentId,number,side,point});
+    if (overlaps(pixels,{x:p.x-r,y:p.y-r,width:2*r,height:2*r})) add({kind:'entrance',parentId,number,side,point},parentKind);
   }
   for (const {id,at:location} of comments) {
     const point={x:(location.x+.5)/n,y:(location.y+.5)/n};
@@ -158,7 +160,7 @@ export function mapLegend({frame,data,layers,comments,modes}:RenderJob,args:Lege
     const lines=labelLines(ctx,label,bounds(label.cells),drawing,scale,ox,oy);
     const text=names('includeLabelNames',label.id,lines[0] && textHit(lines[0],label.writing),lines[1] && textHit(lines[1],label.writing));
     if (registered || text.textVisible) add({kind:'label',id:label.id,name:label.name,subtitle:label.subtitle,bounds:geometry(place,n).bounds,labelPosition,
-      shapeVisible,...text,visible:shapeVisible || text.textVisible,background:!label.showRange?'hidden':label.translucent===false?'opaque':'translucent',color:label.fillColor ?? '#86ab70',palette:palette(label.paletteId)});
+      shapeVisible,...text,visible:shapeVisible || text.textVisible,background:!label.showRange?'hidden':label.translucent===false?'opaque':'translucent',color:label.fillColor ?? '#86ab70',palette:palette(label.paletteId)},'name-place');
   }
   /** 面形状の候補を実際のセルで照合する。@param place 名称・形状 @param text 文字表示 @param color 使用色 @param paletteId パレットID @returns なし */
   function shape(place:Place,text:ReturnType<typeof textFlags>,color?:string,paletteId?:string) {
@@ -171,7 +173,7 @@ export function mapLegend({frame,data,layers,comments,modes}:RenderJob,args:Lege
     const lines=rail?labelLines(ctx,item,{...b,x:b.x+origin.x,y:b.y+origin.y},drawing,scale,ox,oy,item.kind):[];
     shape(item,names('includeFacilityNames',item.id,lines[0] && textHit(lines[0],item.writing),lines[1] && textHit(lines[1],item.writing)),item.fillColor ?? (item.kind==='station'?STATION_COLOR:'#fff'),item.paletteId);
     if (data.mode==='floorplan' || scale>=12) for (const [index,e] of item.entrances.entries()) {
-      entrance({x:origin.x/n+e.x,y:origin.y/n+e.y},e.side,index+1,item.id);
+      entrance({x:origin.x/n+e.x,y:origin.y/n+e.y},e.side,index+1,item.id,item.kind);
     }
   }
   /** 描画線と交差した区間だけを元画像で切り出す。@param path 基準セル頂点 @param pad 線の半幅 @returns 頂点番号と画素区間 */
@@ -194,7 +196,7 @@ export function mapLegend({frame,data,layers,comments,modes}:RenderJob,args:Lege
     if (!show('includeRoutes',parts.length>0,route.id)) continue;
     const mode=modes.find(/** 移動手段を照合する。@param m 候補 @returns 一致するか */ m=>m.id===route.travelModeId);
     add({kind:'route',id:route.id,name:'ルート',color:ROUTE_COLOR,travelModeId:route.travelModeId,travelModeName:mode?.name,
-      speedPercent:route.speedPercent,segments:parts,startPixel:pixel(path[0]),endPixel:pixel(path[path.length-1])});
+      speedPercent:route.speedPercent,segments:parts,startPixel:pixel(path[0]),endPixel:pixel(path[path.length-1])},'set-route');
   }
   if(data.mode==='region' && drawing.tunnels?.length) {
     const mask=drawingContext(new OffscreenCanvas(128,128));
@@ -299,7 +301,7 @@ export function mapLegend({frame,data,layers,comments,modes}:RenderJob,args:Lege
     const floor=floorNumber(data.plan);
     for (const connection of data.connections) {
       const levels=connectionLevels(connection),rect=connectionDisplayBounds(connection,data.plan.walls,n);
-      if (levels.includes(floor) && overlaps(area,rect)) add({kind:connection.kind,id:connection.id,bounds:rect,levels,direction:floor===Math.min(...levels)?'up':'down'});
+      if (levels.includes(floor) && overlaps(area,rect)) add({kind:connection.kind,id:connection.id,bounds:rect,levels,direction:floor===Math.min(...levels)?'up':'down'},connection.kind==='stairs'?'level-stairs':'ladder');
     }
     for (const e of data.plan.entrances) if (e.x!==null && e.y!==null) entrance({x:e.x,y:e.y},e.side,e.number);
     {
@@ -326,7 +328,7 @@ export function mapLegend({frame,data,layers,comments,modes}:RenderJob,args:Lege
     }
   }
   const hasFixtures = results.some(/** このページに建具の明細があるか調べる。@param entry 凡例の項目 @returns 戸または窓なら真 */ entry => entry.kind === 'door' || entry.kind === 'window');
-  return {layers,hiddenLayers:[...hidden],pixelArea:pixels,gridDivision:layers.includeGrid?gridDivision:0,
+  return {layers,...(selectionFilter && {selectionFilter}),hiddenLayers:[...hidden],pixelArea:pixels,gridDivision:layers.includeGrid?gridDivision:0,
     ...(args.rect && {straightLineDistanceMeters:pixelDistanceMeters(args.rect,drawing.cellMeters/frame.scale)}),
     pointContext,fixtureReferenceNote:hasFixtures ? FIXTURE_REFERENCE_NOTE : undefined,coordinateUnit:'baseCell',pixelOrigin:'topLeft',area,groups:[...groups.values()],entries:results,total,nextOffset:offset+limit<total?offset+limit:null};
 }

@@ -209,6 +209,10 @@
 
 ## 画面上の補助表示
 
+[選択フィルター](ui.application-menu.md#選択フィルター)でオフを確定した種類は、通常の不透明度の20%で描く。クリック・ホバー・右クリックなどの対象から外し、背面の選択と編集を可能にする。既存の配置・衝突判定は維持する。消しゴムは独自の消去対象に従うので、対象に含む種類は薄くても消える。Undoで復元してもフィルターは変わらない。
+
+地形・床材はセルの種類と対象外の集合をマスクとして使い、通常画像を保持する。地域ではブロックごとに直近の条件の画像を再利用し、間取りでは横方向に連続する同種のセルの描画色に透明度を反映する。施設などの配置物は背景に重ねるときに濃さを調整する。
+
 地域・間取りでは、画面本体と選択表示を描いた後に、線路などの編集表示、光源、コメント、計測、貼り付け候補（間取り）、新規配置候補、ブラシの順で重ねる。ブラシの形状下書きや塗りつぶし予告は対象ツールを使用中だけ表示する。
 
 光源は表示設定が有効なときに描く。光源ツールの使用中、光源の貼り付け中、または消しゴムで光源を消去対象にしているときは、設定にかかわらず描く。コメントは光源より手前。通常の選択では重なった位置のコメントを優先し、光源ツールでは光源を操作できる。
@@ -223,6 +227,7 @@
 
 | 項目 | 編集画面 | 閲覧専用画面 | PNG書き出し | MCP `render_map` |
 | --- | --- | --- | --- | --- |
+| 選択フィルター | 確定値を反映 | 確定値を反映 | 反映しない | [取得時の確定値](../L6/mcp/mcp.get-editor-context.md#応答項目)を[表示項目](../L6/mcp/mcp.render-map.md#表示項目)で指定した場合に反映し、[凡例](../L6/mcp/mcp.get-map-legend.md#表示状態と所属)でも識別 |
 | 方眼 | 間隔6 CSS px以上 | 同左 | 個別指定、間隔6px以上 | 個別指定、間隔6px以上 |
 | ワールド・地域の概観 | 倍率判定 | 同左 | 常に詳細経路 | 常に詳細経路 |
 | 地域の出入り口・確定トンネルの形状 | 表示条件に従う | 同左 | 同左 | 同左 |
@@ -247,6 +252,8 @@
 
 | 種別 | 処理名・ケース名 | 概要 | 参照先 |
 | --- | --- | --- | --- |
+| 実装 | `filteredOpacity` / `drawMapBlock` / `drawPlanTerrain` | 薄い表示の不透明度と下地の描き分け | [model.ts](../../../src/features/selection-filter/model.ts)・[render.ts](../../../src/features/canvas/render.ts)・[render-cache.ts](../../../src/features/floorplan/render-cache.ts) |
+| テスト | 地域の選択フィルターは施設の背面編集・Undo・一括切り替え・作図ロックに対応する | 背面の塗り、施設の再選択、Undoと設定の維持 | [ui.application-menu.e2e.ts](../../../tests/ST/L4/desktop/ui.application-menu.e2e.ts) |
 | 実装 | `CANVAS_METRICS` / `MAP_BLOCK_SIZE` / `SUBTITLE_SCALE` | 方眼・背景余白・文字の寸法、地図ブロックと補足の倍率 | [metrics.ts](../../../src/features/canvas/metrics.ts)・[map-blocks.ts](../../../src/features/canvas/map-blocks.ts)・[defaults.ts](../../../src/features/labels/defaults.ts) |
 | 実装 | `drawDocument` / `drawOverview` / `drawMapBlock` | 詳細と概観の分岐、方眼、文字、下地画像の合成 | [render.ts](../../../src/features/canvas/render.ts) |
 | 実装 | `renderWorldViewport` / `renderRegion` / `drawFloorplanViewport` | 地図本体の前後に加える画面表示 | [ワールド](../../../src/modes/world/viewport.ts)・[地域](../../../src/modes/region/viewport.ts)・[間取り](../../../src/modes/floorplan/viewport.ts) |

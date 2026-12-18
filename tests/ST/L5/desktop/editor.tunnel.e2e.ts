@@ -25,7 +25,7 @@ async function nativeTunnel():Promise<void>{
   const application=await _electron.launch({executablePath:'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor',env});
   try{
     const page=await application.firstWindow();await expect(page.locator('#empty-map')).toBeVisible();await focusPage(application,page);await application.evaluate(approveOpen,path);await application.evaluate(invokeMenu,'open');await expect(page.locator('#status')).toContainText('読み込みました');await enterRegionFromWorld(page);
-    await page.getByRole('button',{name:'トンネルを設置',exact:true}).click();
+    await page.getByRole('button',{name:'トンネル',exact:true}).click();
     const canvas=page.locator('#map-canvas');
     /** 分割セル座標を押す。@param x 横位置 @param y 縦位置 @returns 完了 */
     async function click(x:number,y:number):Promise<void> { await canvas.click({position:await canvasPoint(page,{x:x/4,y:y/4})}); }
@@ -86,7 +86,7 @@ async function nativeTunnel():Promise<void>{
     await expect(page.locator('#status')).toContainText('坑口を置けない');
     await page.mouse.move(box.x+movedPortal.x,box.y+movedPortal.y);
     await expect.poll(highlightedPortal.bind(null,movedPortal)).toBe(true);
-    await page.keyboard.press('Escape'); await expect(page.getByRole('button',{name:'トンネルを設置',exact:true})).toHaveAttribute('aria-pressed','true');
+    await page.keyboard.press('Escape'); await expect(page.getByRole('button',{name:'トンネル',exact:true})).toHaveAttribute('aria-pressed','true');
     await page.keyboard.press('Escape'); await expect(page.getByRole('button',{name:'選択',exact:true})).toHaveAttribute('aria-pressed','true');
     await click(44,14.5); await expect(page.locator('#selection-info')).toContainText('トンネル');
     const beforeDeletion = await savedNativeDocument(application, path);
@@ -120,7 +120,7 @@ test('12.0の山トンネルを確定・再編集・保存して開き直す', /
     }
     await open();
     const canvas = page.locator('#map-canvas'), actions = page.locator('#selection-actions');
-    const tool = page.getByRole('button',{name:'トンネルを設置',exact:true});
+    const tool = page.getByRole('button',{name:'トンネル',exact:true});
     /** 地域の分割座標をクリックする。@param x 横位置 @param y 縦位置 @returns 完了 */
     async function click(x:number,y:number): Promise<void> { await canvas.click({position:await canvasPoint(page,{x:x/4,y:y/4})}); }
     await tool.click(); await click(12,22.5); await click(44,22.5);

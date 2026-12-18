@@ -3,7 +3,7 @@ import { mountDropdown, syncDropdown } from './themed-dropdown.ts';
 import { labelInput, numberStepperIcons, WaInput, WaNumberInput, WaTextarea } from './themed-input.ts';
 import type { MountPanel } from '../app/extension-panels.ts';
 import { paletteList } from '../features/palette/list.ts';
-import { pressButton, themedButton, themedCloseButton } from './themed-button.ts';
+import { pressButton, themedButton } from './themed-button.ts';
 import { PanelActions } from './panel-actions.ts';
 import { themedSwitch } from './themed-switch.ts';
 import WaSwitch from '@awesome.me/webawesome/dist/components/switch/switch.js';
@@ -17,25 +17,18 @@ export class InputDialog {
   private noteGenerator: LiveNote | null = null;
   private initialValues = '';
   private closeConfirmation?: InputDialog;
-  /** 入力ダイアログを初期化する。@param themed 共通テーマの確認版を使うか @returns ダイアログ */
-  constructor(private readonly themed = false) {
-    if (themed) this.element.classList.add('themed-editor-dialog');
+  /** 入力ダイアログを初期化する。@param confirmDiscard 変更された入力の破棄を確認するか @returns ダイアログ */
+  constructor(private readonly confirmDiscard = false) {
     document.body.append(this.element);
     this.element.addEventListener('cancel', this.cancel.bind(this));
   }
-  /** 入力項目を表示する。@param title 見出し @param fields 項目 @param note 補足 @param liveNote 入力に応じた補足の文字列または表示要素 @param submitLabel 実行ボタンの表示文または実行と取消の表示文 @param extraFields 機能固有の入力欄の生成処理 @param mount 埋め込み先、省略時はモーダル @param readOnly 入力を閲覧専用にするか @param apply パネルの確定処理 @returns 確定値、キャンセルまたは閲覧専用ならnull */
-  async open(title: string, fields: Field[], note = '', liveNote?: LiveNote, submitLabel: string | { submit: string; cancel: string; secondary?: string } = '確定', extraFields?: () => HTMLElement, mount?: MountPanel, readOnly = false, apply?: (values: Record<string, string>) => boolean): Promise<Record<string, string> | null> {
+  /** 入力項目を表示する。@param title 見出し @param fields 項目 @param note 補足 @param liveNote 入力に応じた補足の文字列または表示要素 @param submitLabel 主操作の表示文または主操作と別の処置の表示文 @param extraFields 機能固有の入力欄の生成処理 @param mount 埋め込み先、省略時はモーダル @param readOnly 入力を閲覧専用にするか @param apply パネルの確定処理 @returns 確定値、キャンセルまたは閲覧専用ならnull */
+  async open(title: string, fields: Field[], note = '', liveNote?: LiveNote, submitLabel: string | { submit: string | null; secondary: string } = '確定', extraFields?: () => HTMLElement, mount?: MountPanel, readOnly = false, apply?: (values: Record<string, string>) => boolean): Promise<Record<string, string> | null> {
     this.noteGenerator = liveNote ?? null;
-    if (mount) this.element.setAttribute('aria-label', title);
+    this.element.setAttribute('aria-label', title);
     this.element.toggleAttribute('data-read-only', readOnly);
     this.element.replaceChildren(); const form = document.createElement('form'), heading = document.createElement('h2'); heading.textContent = title;
-    if (this.themed && !mount) {
-      this.element.setAttribute('aria-label', title);
-      const header = document.createElement('div');
-      header.className = 'themed-dialog-header';
-      header.append(heading, themedCloseButton(this.requestClose.bind(this)));
-      form.append(header);
-    } else form.append(heading);
+    form.append(heading);
     for (const field of fields) {
       if (field.type === 'hidden') {
         const state = document.createElement('input');
@@ -112,8 +105,8 @@ export class InputDialog {
     if (extraFields) form.append(extraFields());
     const help = document.createElement(liveNote ? 'div' : 'p'); help.className = 'dialog-note'; help.textContent = note; form.append(help);
     const footer = document.createElement('div'); footer.className = 'dialog-actions';
-    const labels = typeof submitLabel === 'string' ? { submit: submitLabel, cancel: 'キャンセル' } : submitLabel;
-    const cancel = themedButton(readOnly ? '閉じる' : labels.cancel);
+    const labels = typeof submitLabel === 'string' ? { submit: submitLabel, secondary: undefined } : submitLabel;
+    const cancel = themedButton(readOnly ? '閉じる' : 'キャンセル');
     cancel.addEventListener('click', this.cancel.bind(this));
     const submit = document.createElement('button'); submit.type = 'submit'; submit.className = 'primary'; submit.textContent = labels.submit;
     if (mount) {
@@ -134,25 +127,30 @@ export class InputDialog {
       }
     } else {
       submit.hidden = true;
-      submit.disabled = readOnly;
-      if (!this.themed) footer.append(cancel);
-      if (!readOnly && labels.secondary) footer.append(themedButton(labels.secondary,
-        /** 入力の確定とは別の選択を返す。@param なし @returns なし */ () => this.finish({ secondary: 'true' })));
-      if (!readOnly) footer.append(themedButton(labels.submit, form.requestSubmit.bind(form), true));
+      submit.disabled = readOnly || !labels.submit;
+      if (!readOnly && labels.secondary) {
+        const secondary = themedButton(labels.secondary,
+          /** 主操作とは別の処置を返す。@param なし @returns なし */ () => this.finish({ secondary: 'true' }));
+        secondary.classList.add('dialog-secondary');
+        footer.append(secondary);
+      }
+      footer.append(cancel);
+      if (!readOnly && labels.submit) footer.append(themedButton(labels.submit, form.requestSubmit.bind(form), true));
       footer.append(submit); form.append(footer);
-      form.addEventListener('submit', this.submit.bind(this, readOnly));
+      form.addEventListener('submit', this.submit.bind(this, readOnly || !labels.submit));
       if (!readOnly) form.addEventListener('input', this.updateNote.bind(this));
     }
     if (!readOnly) form.addEventListener('change', /** スイッチの変更をフォームの更新処理へ渡す。@param event 変更 @returns なし */ event => {
       if (event.target instanceof HTMLElement && event.target.matches('wa-switch')) form.dispatchEvent(new Event('input'));
     });
     this.element.append(form); this.updateNote();
-    if (this.themed) {
+    if (this.confirmDiscard) {
       form.querySelector('input:not([type=hidden]), wa-input, wa-number-input, wa-textarea, wa-switch, textarea, .editor-dropdown wa-button')?.setAttribute('autofocus', '');
       this.initialValues = JSON.stringify(this.values(form));
     }
     if (readOnly) {
-      for (const control of form.querySelectorAll<HTMLInputElement | HTMLButtonElement | HTMLSelectElement | HTMLTextAreaElement | WaSwitch | WaInput | WaNumberInput | WaTextarea>('input, button, select, textarea, wa-switch, wa-input, wa-number-input, wa-textarea')) {
+      for (const control of form.querySelectorAll<HTMLInputElement | HTMLButtonElement | HTMLSelectElement | HTMLTextAreaElement | ReturnType<typeof themedButton> | WaSwitch | WaInput | WaNumberInput | WaTextarea>('input, button, select, textarea, wa-switch, wa-input, wa-number-input, wa-textarea')) {
+        if (control === cancel) continue;
         control.disabled = true;
         if (control instanceof HTMLSelectElement) syncDropdown(control);
       }
@@ -165,7 +163,7 @@ export class InputDialog {
       const firstField = readOnly ? null : form.querySelector<HTMLElement>(
         ':is(wa-input, wa-number-input, wa-textarea, wa-switch, .editor-dropdown > wa-button, .palette-list > wa-button, input:not([type=hidden]), textarea):not([disabled], [hidden], [hidden] *)'
       );
-      const focusTarget = firstField ?? form.querySelector<HTMLElement>('.themed-close, .dialog-actions > wa-button:not([disabled], [hidden])');
+      const focusTarget = firstField ?? cancel;
       if (focusTarget && 'updateComplete' in focusTarget) await focusTarget.updateComplete;
       this.element.showModal();
       focusTarget?.focus();
@@ -202,7 +200,7 @@ export class InputDialog {
       const control = (form.querySelector<WaSwitch>(`wa-switch[name="${CSS.escape(id)}"]`) ?? form.elements.namedItem(id)) as HTMLInputElement | HTMLSelectElement | WaSwitch;
       const shown = (control.matches('wa-switch') ? String((control as WaSwitch).checked) : control.value) === label.dataset.showValue;
       label.hidden = !shown;
-      const dependent = label.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | WaSwitch | WaInput | WaNumberInput | WaTextarea>('input, select, textarea, wa-switch, wa-input, wa-number-input, wa-textarea')!;
+      const dependent = label.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | ReturnType<typeof themedButton> | WaSwitch | WaInput | WaNumberInput | WaTextarea>('input, select, textarea, wa-switch, wa-input, wa-number-input, wa-textarea')!;
       dependent.disabled = !shown;
       if (dependent instanceof HTMLSelectElement) syncDropdown(dependent);
     }
@@ -226,14 +224,14 @@ export class InputDialog {
   }
   /** Promiseの解決処理を保持する。@param resolve 結果コールバック @returns なし */
   private capture(resolve: (result: Record<string, string> | null) => void): void { this.resolver = resolve; }
-  /** 編集モードで入力値を返して閉じる。@param readOnly 閲覧専用か @param event フォームイベント @returns なし */
-  private submit(readOnly: boolean, event: SubmitEvent): void {
-    event.preventDefault(); const form = event.target as HTMLFormElement; if (readOnly || !form.reportValidity()) return;
+  /** 編集モードで入力値を返して閉じる。@param blocked 主操作が無効か @param event フォームイベント @returns なし */
+  private submit(blocked: boolean, event: SubmitEvent): void {
+    event.preventDefault(); const form = event.target as HTMLFormElement; if (blocked || !form.reportValidity()) return;
     const values = this.values(form);
     this.finish(values);
   }
   /** 入力を取り消す。@param event キャンセルイベント @returns なし */
-  private cancel(event: Event): void { event.preventDefault(); if (this.themed) void this.requestClose(); else this.finish(null); }
+  private cancel(event: Event): void { event.preventDefault(); if (this.confirmDiscard) void this.requestClose(); else this.finish(null); }
   /** 入力を変更していたら破棄を確認して閉じる。@param なし @returns 破棄確認の完了 */
   private async requestClose(): Promise<void> {
     const form = this.element.querySelector('form')!;
