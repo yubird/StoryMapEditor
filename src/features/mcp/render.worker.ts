@@ -1,3 +1,4 @@
+import { filteredOpacity } from '../selection-filter/model.ts';
 import { mapLegend } from './legend.ts';
 import { drawSavedRoutes } from '../routing/render.ts';
 import { bounds } from '../../utils/grid.ts';
@@ -16,19 +17,27 @@ import { adjacentLevel, type RenderJob } from './render.ts';
 self.onmessage=async function(event:MessageEvent<{job:RenderJob}>):Promise<void> {
   const snapshot=event.data.job;
   const {data,frame,layers,comments}=snapshot, {scale,area}=frame, canvas=new OffscreenCanvas(frame.width,frame.height);
+  const filter=snapshot.selectionFilter?.dimmed.length ? new Set(snapshot.selectionFilter.dimmed) : undefined;
+  /** 独立して重ねる記号と線の濃さを決める。@param id フィルター項目 @returns 不透明度 */
+  function opacity(id:string):number { return filter?.has(id) ? filteredOpacity : 1; }
   try {
     const ctx=drawingContext(canvas), ox=-area.x*scale, oy=-area.y*scale;
     if (data.mode==='floorplan') {
       const adjacentWalls=layers.includeAdjacentWalls?adjacentLevel(data):undefined;
-      drawFloorplan(ctx,data.plan,scale,ox,oy,layers,undefined,undefined,undefined,data.connections,{adjacentWalls});
+      drawFloorplan(ctx,data.plan,scale,ox,oy,layers,undefined,undefined,undefined,data.connections,{adjacentWalls},undefined,undefined,undefined,undefined,false,false,filter);
     }
     else {
-      drawDocument(ctx,data.drawing,scale,ox,oy,layers);
+      drawDocument(ctx,data.drawing,scale,ox,oy,layers,undefined,undefined,undefined,filter);
+      ctx.save();
+      ctx.globalAlpha=opacity('set-route');
       if (layers.includeRoutes) drawSavedRoutes(ctx,data.drawing,scale,ox,oy);
       if (data.mode==='world') {
+        ctx.globalAlpha=opacity('landmark');
         drawLandmarks(ctx,data.landmarks,data.palette,scale,ox,oy,null,Number(layers.includeLandmarkNames));
+        ctx.globalAlpha=opacity('region');
         drawRegionPoints(ctx,data.regions,data.names,scale,ox,oy,null,undefined,Number(layers.includeRegionNames));
       }
+      ctx.restore();
     }
     if (layers.includeBuildings && data.mode==='floorplan') {
       const {site,buildings}=data.registration, step=scale/data.plan.division;
@@ -50,6 +59,7 @@ self.onmessage=async function(event:MessageEvent<{job:RenderJob}>):Promise<void>
       const drawing=data.mode==='floorplan' ? data.plan : data.drawing;
       for (const light of drawing.lights ?? []) drawLightMarker(ctx,{x:ox,y:oy},scale/drawing.division,light,'normal');
     }
+    ctx.globalAlpha=opacity('comment');
     if (layers.includeComments) for (const comment of comments) drawCommentMarker(ctx,comment.at,scale/surface.division,{x:ox,y:oy},false);
     ctx.restore();
     const png=await (await canvas.convertToBlob({type:'image/png'})).arrayBuffer();

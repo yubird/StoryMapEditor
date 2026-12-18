@@ -60,3 +60,4 @@
 - [#6 ワールド・地域・間取りに画像を下書きとして表示できるレイヤーを追加する](https://github.com/yubird/StoryMapEditor/issues/6)
 - [#12 【継続】機能を横断して現行仕様・実装・テストを照合し、保守しやすい形に整理する](https://github.com/yubird/StoryMapEditor/issues/12)
 - [#20 地域の低倍率表示で地形を塗り戻すと部分再描画後に微小な色差が残る](https://github.com/yubird/StoryMapEditor/issues/20)
+- [#21 MCP画像で施設本体を薄くしたまま施設名だけ通常の濃さで表示できるようにする](https://github.com/yubird/StoryMapEditor/issues/21)

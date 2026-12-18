@@ -1,3 +1,4 @@
+import { activeFilter, imageFilter, type ImageFilter } from './object-visibility.ts';
 import { runQuery } from './worker-query.ts';
 import { effectiveZoomPercent, imageView, type ImageSize, type PixelRect } from './image-frame.ts';
 import type { ImageRecord, LegendArgs } from './render-cache.ts';
@@ -25,8 +26,8 @@ export type RenderData =
   | {mode:'region'; drawing:MapDrawing & Pick<MapDocument,'lights'>; palette:PaletteColor[]}
   | {mode:'floorplan'; plan:Floorplan; levels:ReturnType<typeof verticalLevels>; registration:ReturnType<typeof floorRegistration>; connections:LevelConnection[]; palette:PaletteColor[]};
 export interface RenderLayers extends DrawingContent, ViewLayers {includeComments:boolean}
-export interface RenderArgs extends PlaceArgs, Partial<RenderLayers> {includeSiteShape?:boolean; kind?:string; commentId?:string; zoom?:number; imageSize?:ImageSize; renderId?:string; point?:Cell; rect?:PixelRect;viewport?:{diagram:Diagram;area:Bounds;pixelsPerCell?:number;layers?:Partial<ViewLayers>}}
-export interface RenderJob {modes:TravelMode[]; data:RenderData; frame:ExportFrame; layers:RenderLayers; comments:{id:string;at:Cell}[]}
+export interface RenderArgs extends PlaceArgs, Partial<RenderLayers> {useEditorVisibility?:boolean; resetOverrides?:boolean; includeSiteShape?:boolean; kind?:string; commentId?:string; zoom?:number; imageSize?:ImageSize; renderId?:string; point?:Cell; rect?:PixelRect;viewport?:{diagram:Diagram;area:Bounds;pixelsPerCell?:number;layers?:Partial<ViewLayers>;excludedObjects?:string[]}}
+export interface RenderJob {selectionFilter?:ImageFilter; modes:TravelMode[]; data:RenderData; frame:ExportFrame; layers:RenderLayers; comments:{id:string;at:Cell}[]}
 
 /** 対象階に対応する参考壁を取り出す。@param data 描画時点の情報 @returns 隣接階の壁と分割数 */
 export function adjacentLevel(data:RenderData) {
@@ -81,13 +82,13 @@ function snapshot(data:RenderData,area:Bounds):RenderData {
   const {name,cols,rows,cellMeters,division,north,trackLines,directions,labels,tunnels,routes,facilities}=data.drawing;
   return {...data,drawing:{name,cols,rows,cellMeters,division,north,trackLines,directions,labels,tunnels,routes,paint,stairs,tracks,...(data.mode==='region' && {lights:data.drawing.lights}),facilities:facilities.map(drawnFacility)}};
 }
-/** 最新の図面から描画と凡例の共通入力を作る。@param data 図面 @param frame 表示枠 @param layers 表示条件 @param markers コメント @param modes 移動手段 @returns Workerへの入力 */
-function makeJob(data:RenderData,frame:ExportFrame,layers:RenderLayers,markers:WorkComment[],modes:TravelMode[]):RenderJob {
+/** 最新の図面から描画と凡例の共通入力を作る。@param data 図面 @param frame 表示枠 @param layers 表示条件 @param markers コメント @param modes 移動手段 @param selectionFilter 画像固有の選択フィルター @returns Workerへの入力 */
+function makeJob(data:RenderData,frame:ExportFrame,layers:RenderLayers,markers:WorkComment[],modes:TravelMode[],selectionFilter?:ImageFilter):RenderJob {
   const drawing=data.mode==='floorplan'?data.plan:data.drawing;
   const comments=markers.map(
     /** 表示オフの通知にも使う記号位置。@param item コメント @returns IDと位置 */
     item=>({id:item.commentId,at:data.mode==='world'?worldCommentMarker({...data,info:drawing},frame.scale,item):position(item.position,drawing.division)}));
-  return {data:snapshot(data,frame.area),frame,layers,comments,modes};
+  return {data:snapshot(data,frame.area),frame,layers,comments,modes,selectionFilter};
 }
 
 /** 元画像以降の作品編集を検出する。@param revision 今回の通番 @param source 元画像 @returns 応答に添える時点情報 */
@@ -102,7 +103,7 @@ export async function readLegend(data:RenderData,args:LegendArgs,signal:AbortSig
   const {source,modes,markers,revision}=context;
   if (!source) throw new Error('renderIdを指定してください。');
   const stamp=timing(revision,source);
-  const job=makeJob(data,source.frame,source.layers,markers,modes);
+  const job=makeJob(data,source.frame,source.layers,markers,modes,activeFilter(source.filterState));
   const worker=new Worker(new URL('./legend.worker.ts',import.meta.url),{type:'module'});
   return {...await runQuery(worker,{job,args},signal),...stamp,renderId:args.renderId};
 }
@@ -111,16 +112,22 @@ export async function readLegend(data:RenderData,args:LegendArgs,signal:AbortSig
 export async function renderMap(cache:RenderCache,data:RenderData,args:RenderArgs,signal:AbortSignal,center:Cell|undefined,targetBounds:Bounds|null,context:ImageContext) {
   const drawing=data.mode==='floorplan'?data.plan:data.drawing;
   const {source}=context;
+  if (args.resetOverrides && !source) throw new Error('resetOverrides:trueはrenderIdを指定した再描画でのみ使用できます。');
   const view=imageView(data.mode,drawing,args,center,source);
   const {frame,imageSize}=view,{area}=frame;
   const targetClipped=targetBounds!==null && (targetBounds.x<area.x || targetBounds.y<area.y ||
     targetBounds.x+targetBounds.width>area.x+area.width || targetBounds.y+targetBounds.height>area.y+area.height);
-  const layers=renderLayers({...source?.layers,...args},data);
+  const filterState=imageFilter(args,data.mode,source?.filterState);
+  const selectionFilter=activeFilter(filterState);
+  // 初回の明示指定も解除できるよう、取得時の補助表示を含む既定値を全世代に引き継ぐ。
+  const baseLayers=source?.baseLayers ?? renderLayers({viewport:args.viewport},data);
+  const inherited=args.resetOverrides ? baseLayers : source?.layers;
+  const layers=renderLayers({...inherited,...args},data);
   const stamp=timing(context.revision,source);
-  const job=makeJob(data,frame,layers,context.markers,context.modes);
-  const record:ImageRecord={frame,imageSize,center:view.center,cropSize:view.cropSize,layers,diagram:context.diagram,revision:stamp.revision,queriedAt:stamp.queriedAt};
+  const job=makeJob(data,frame,layers,context.markers,context.modes,selectionFilter);
+  const record:ImageRecord={frame,imageSize,center:view.center,cropSize:view.cropSize,baseLayers,layers,filterState,diagram:context.diagram,revision:stamp.revision,queriedAt:stamp.queriedAt};
   const image=await cache.render(job,record,signal);
-  return {...image,...stamp,imageSize,layers,gridDivision:layers.includeGrid?visibleGridDivision(frame.scale,drawing.division):0,
+  return {...image,...stamp,imageSize,layers,...(selectionFilter && {selectionFilter}),gridDivision:layers.includeGrid?visibleGridDivision(frame.scale,drawing.division):0,
     area,zoomPercent:effectiveZoomPercent(data.mode,frame.scale),pixelsPerCell:frame.scale,
     metersPerPixel:drawing.cellMeters/frame.scale,width:frame.width,height:frame.height,
     center:view.center,...(center && {targetClipped,id:args.id,commentId:args.commentId})};

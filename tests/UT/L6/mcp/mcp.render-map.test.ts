@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createDocument } from '../../../../src/features/map/document.ts';
+import { activeFilter, imageFilter, objectVisibility } from '../../../../src/features/mcp/object-visibility.ts';
 import { RenderCache } from '../../../../src/features/mcp/render-cache.ts';
 import { waitForQuery } from '../../../../src/features/mcp/worker-query.ts';
 import { renderMap, type RenderArgs } from '../../../../src/features/mcp/render.ts';
@@ -8,6 +9,51 @@ import {checkImagePoint,effectiveZoomPercent,imageView,pixelDistanceMeters,pixel
 import {clipSegment} from '../../../../src/features/mcp/pixel-path.ts';
 import {routeDetails} from '../../../../src/features/mcp/routes.ts';
 import {walking} from '../../../../src/features/routing/network.ts';
+
+test('選択フィルターの全項目で適用モードと本体・名称指定の優先範囲を区別する',
+  /** すべてオフの取得結果で、初回と再描画の優先関係を照合する。@param なし @returns なし */
+  () => {
+    const ids=objectVisibility([]).map(/** 全項目を対象外にする。@param item 公開項目 @returns 項目ID */ item=>item.id);
+    assert.equal(new Set(ids).size,34);
+    const states=objectVisibility(ids);
+    const direct=['track','set-route','comment'];
+    const names=['facility','station','region','landmark','direction','tunnel','name-place','room','furniture','landscape'];
+    for (const item of states) {
+      assert.equal(item.selectable,false);
+      assert.equal(item.scope,direct.includes(item.id)?'object':names.includes(item.id)?'names':'none');
+    }
+    for (const mode of ['world','region','floorplan'] as const) {
+      const viewport={diagram:{workId:'work',mode},area:{x:0,y:0,width:3,height:3},pixelsPerCell:32,excludedObjects:ids};
+      const first=imageFilter({viewport,useEditorVisibility:true},mode)!;
+      const normal=imageFilter({viewport},mode);
+      assert.equal(activeFilter(normal),undefined);
+      assert.deepEqual(imageFilter({useEditorVisibility:true},mode,normal),first);
+      const disabled=imageFilter({useEditorVisibility:false},mode,first);
+      assert.deepEqual(disabled,normal);
+      assert.deepEqual(imageFilter({},mode,disabled),normal);
+      assert.deepEqual(imageFilter({useEditorVisibility:true},mode,disabled),first);
+      const override:RenderArgs={includeTracks:true,includeComments:true,includeRoutes:true,includeRoomNames:true,
+        includeObjectNames:true,includeFacilityNames:true,includeLandmarkNames:true,includeRegionNames:true,
+        includeLabelNames:true,includeTunnelNames:true,includeDirectionNames:true};
+      const next=imageFilter(override,mode,first)!;
+      assert.deepEqual(imageFilter({...override,viewport,useEditorVisibility:true},mode),next);
+      assert.deepEqual(imageFilter({},mode,next),next);
+      const overridden=imageFilter({...override,useEditorVisibility:false},mode,first);
+      assert.equal(activeFilter(overridden),undefined);
+      assert.deepEqual(imageFilter({useEditorVisibility:true},mode,overridden),next);
+      assert.deepEqual(imageFilter({resetOverrides:false},mode,next),next);
+      assert.deepEqual(imageFilter({resetOverrides:true},mode,next),first);
+      assert.deepEqual(imageFilter({resetOverrides:true},mode,overridden),normal);
+      assert.deepEqual(imageFilter({resetOverrides:true,useEditorVisibility:true},mode,overridden),first);
+      assert.deepEqual(imageFilter({resetOverrides:true,includeComments:true},mode,next),
+        imageFilter({includeComments:true},mode,first));
+      assert.deepEqual(next.filter.excluded,ids);
+      for (const {id,modes} of states) {
+        assert.equal(first.filter.dimmed.includes(id),modes.includes(mode));
+        assert.equal(next.filter.dimmed.includes(id),modes.includes(mode) && !direct.includes(id));
+      }
+    }
+  });
 
 /** 範囲の競合と、単独の範囲に付いた中心指定専用の引数を区別する。@param なし @returns 検証完了 */
 async function renderArguments():Promise<void> {
@@ -21,6 +67,7 @@ async function renderArguments():Promise<void> {
   }
   const ranges:RenderArgs[]=[{diagram,kind:'whole'},{diagram,area},{viewport}];
   for (const args of ranges) {
+    await assert.rejects(renderMap(cache,data,{...args,resetOverrides:true},signal,undefined,null,context),/resetOverrides.*renderId/);
     await assert.rejects(renderMap(cache,data,{...args,zoom:1},signal,undefined,null,context),/zoomは中心指定/);
     await assert.rejects(renderMap(cache,data,{...args,point:{x:0,y:0}},signal,undefined,null,context),/renderId/);
   }

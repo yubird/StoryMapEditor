@@ -19,7 +19,7 @@ import { clickWorld, dragWorld } from '../../../helpers/world-editor.ts';
 import { encodeFixture, makeTestFixture, TEST_REGION_ID } from '../../../helpers/package-codec.ts';
 import { canvasPoint, enterRegionFromWorld, selectFacility, selectCanvasAt, enterFloorplan } from '../../../helpers/canvas.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
-import { approveSave, savedNativeDocument, waitForNativeMenu, invokeMenu, quitApp, replayNativeHistory } from '../../../helpers/desktop-editor.ts';
+import { focusPage, approveSave, savedNativeDocument, waitForNativeMenu, invokeMenu, quitApp, replayNativeHistory } from '../../../helpers/desktop-editor.ts';
 
 /** ローカル試験専用の空きポートを取得する。@param なし @returns 解放済みのポート番号 */
 async function availablePort(): Promise<number> {
@@ -195,6 +195,13 @@ async function inspectEditor(): Promise<void> {
       expect((await request('tools/list',{}, {Origin:'https://example.org'})).status).toBe(403);
       const listing = (await (await request('tools/list')).json()).result.tools;
       expect(listing.map(/** 公開名を取り出す。@param tool ツール定義 @returns 物理名 */ (tool: { name: string }) => tool.name).sort()).toEqual(['find_places','get_comment','get_editor_context','get_floorplan_overview','get_map_legend','get_place','get_region_route','get_world_route','inspect_region_layers','list_comments','list_nearby','render_map']);
+      expect(listing).toContainEqual(expect.objectContaining({name:'get_editor_context',description:expect.stringMatching(/excludedObjects.*種類ID.*objectVisibility/)}));
+      expect(listing).toContainEqual(expect.objectContaining({name:'render_map',description:expect.stringMatching(/useEditorVisibility.*diagram・commentId.*renderId.*falseで解除.*rectの範囲.*画素座標/)}));
+      expect(listing).toContainEqual(expect.objectContaining({name:'get_map_legend',description:expect.stringMatching(/selectionFilter.excluded.*種類ID.*両方省略.*通常の濃さ/)}));
+      expect(listing).toContainEqual(expect.objectContaining({name:'render_map',description:expect.stringMatching(/include各項目.*継承.*useEditorVisibilityでは個別指定は解除されない.*resetOverrides/)}));
+      for (const name of ['render_map','get_map_legend']) {
+        expect(listing).toContainEqual(expect.objectContaining({name,description:expect.stringMatching(/selectionFilter.dimmed.*設定.*存在するとは限らない.*entries・groups/)}));
+      }
       expect(listing).toContainEqual(expect.objectContaining({name:'get_editor_context', annotations:expect.objectContaining({readOnlyHint:true})}));
       for (const name of ['get_editor_context','get_place']) {
         expect(listing).toContainEqual(expect.objectContaining({name,description:expect.stringMatching(/equivalentLedWatts.*同程度の明るさを持つLEDランプ/)}));
@@ -309,6 +316,59 @@ async function inspectEditor(): Promise<void> {
       expect((await call('get_map_legend',{renderId:'missing'})).isError).toBe(true);
       expect((await call('find_places',{diagram:destination.diagram,kind:'room'})).structuredContent.total).toBe(2);
       expect((await context()).structuredContent).toEqual(world);
+      expect(world.objectVisibility).toHaveLength(34);
+      expect(world.objectVisibility).toEqual(expect.arrayContaining([
+        expect.objectContaining({id:'water',label:'水域',group:'地形',modes:['world','region','floorplan'],override:null,scope:'none',selectable:true}),
+        expect.objectContaining({id:'facility',modes:['region'],override:'includeFacilityNames',scope:'names'}),
+        expect.objectContaining({id:'station',modes:['region','floorplan'],override:'includeFacilityNames',scope:'names'}),
+        expect.objectContaining({id:'set-route',override:'includeRoutes',scope:'object'}),
+        expect.objectContaining({id:'pillar',modes:['floorplan'],override:null}),
+      ]));
+      /** 確定値で画像を取得し、画面のリセット後も元画像の条件を照会する。@param labels オフにする項目名 @returns 確定時の表示範囲と画像 */
+      async function captureFilter(labels:string[]) {
+        await focusPage(app,page);
+        await waitForNativeMenu(app,'selection-filter');
+        const opened=app.waitForEvent('window');
+        await app.evaluate(invokeMenu,'selection-filter');
+        const filterPanel=await opened;
+        for (const label of labels) await filterPanel.locator('section > wa-checkbox').filter({hasText:label}).click({timeout:4000});
+        expect((await context()).structuredContent.viewport.excludedObjects).toEqual([]);
+        const confirm=filterPanel.getByRole('button',{name:'確定'});
+        await confirm.click();
+        await expect(confirm).toBeDisabled();
+        const captured=(await context()).structuredContent;
+        for (const label of labels) expect(captured.objectVisibility).toContainEqual(expect.objectContaining({label,selectable:false}));
+        expect(captured.viewport.excludedObjects).toHaveLength(labels.length);
+        const image=await call('render_map',{viewport:captured.viewport,useEditorVisibility:true});
+        expect(image.structuredContent.selectionFilter.excluded).toEqual(captured.viewport.excludedObjects);
+        expect((await context()).structuredContent).toEqual(captured);
+        await filterPanel.getByRole('button',{name:'リセット'}).click();
+        await expect.poll(/** 本体で確定したリセットを待つ。@param なし @returns 対象外ID */ async ()=>(await context()).structuredContent.viewport.excludedObjects).toEqual([]);
+        await expect(filterPanel.getByRole('checkbox',{name:labels[0],exact:true})).toBeChecked();
+        const closed=filterPanel.waitForEvent('close');
+        await (await app.browserWindow(filterPanel)).evaluate(/** 通常のウィンドウ操作で閉じる。@param win フィルター @returns なし */ win=>win.close());
+        await closed;
+        await focusPage(app,page);
+        return {viewport:captured.viewport,image};
+      }
+      const {viewport:worldView,image:dimWorld}=await captureFilter(['地域','設定ルート','コメント']);
+      const originalLegend=(await call('get_map_legend',{renderId:dimWorld.structuredContent.renderId})).structuredContent;
+      expect(originalLegend.entries).toContainEqual(expect.objectContaining({kind:'route',filterId:'set-route',dimmed:true}));
+      const worldFilter=await call('render_map',{viewport:worldView,useEditorVisibility:true,includeRoutes:true,includeComments:false});
+      expect(worldFilter.structuredContent.selectionFilter.dimmed).toEqual(['region']);
+      const worldFilterLegend=(await call('get_map_legend',{renderId:worldFilter.structuredContent.renderId})).structuredContent;
+      expect(worldFilterLegend.entries).toEqual(expect.arrayContaining([
+        expect.objectContaining({kind:'region',dimmed:true,excluded:true}),
+        expect.objectContaining({kind:'route',dimmed:false,excluded:true})]));
+      expect(worldFilterLegend.hiddenLayers).toContain('includeComments');
+      const keptWorld=await call('render_map',{renderId:worldFilter.structuredContent.renderId,useEditorVisibility:true,resetOverrides:false});
+      expect(imageData(keptWorld)===imageData(worldFilter)).toBe(true);
+      const resetWorld=await call('render_map',{renderId:keptWorld.structuredContent.renderId,resetOverrides:true});
+      expect(imageData(resetWorld)===imageData(dimWorld)).toBe(true);
+      const resetLegend=(await call('get_map_legend',{renderId:resetWorld.structuredContent.renderId})).structuredContent;
+      expect(resetLegend).toMatchObject({layers:originalLegend.layers,entries:originalLegend.entries,groups:originalLegend.groups});
+      expect((await call('render_map',{viewport:worldView,resetOverrides:true})).isError).toBe(true);
+      expect((await context()).structuredContent).toEqual(world);
       const travelPanel = page.locator('[data-panel=travel-modes]');
       await travelPanel.click();
       await page.locator('#extension-panel').getByRole('button',{name:'馬車を削除'}).click();
@@ -327,6 +387,73 @@ async function inspectEditor(): Promise<void> {
       await enterRegionFromWorld(page);
       await selectChoice(page.locator('#north'),'right');
       const regionDiagram=(await context()).structuredContent.viewport.diagram;
+      const {viewport:captured,image:faded}=await captureFilter(['施設','線路','街道']);
+      const normal=await call('render_map',{viewport:captured});
+      expect(normal.structuredContent).not.toHaveProperty('selectionFilter');
+      expect(imageData(await call('render_map',{viewport:captured,useEditorVisibility:false}))).toBe(imageData(normal));
+      expect(imageData(await call('render_map',{viewport:captured,useEditorVisibility:true}))===imageData(faded)).toBe(true);
+      expect(faded.structuredContent.selectionFilter.dimmed).toEqual(['road','track','facility']);
+      expect(imageData(faded)===imageData(normal)).toBe(false);
+      const filteredId=faded.structuredContent.renderId;
+      const fadedLegend=(await call('get_map_legend',{renderId:filteredId})).structuredContent;
+      expect(fadedLegend.selectionFilter).toEqual(faded.structuredContent.selectionFilter);
+      expect(fadedLegend.hiddenLayers).not.toContain('includeTracks');
+      expect(fadedLegend.entries).toEqual(expect.arrayContaining([
+        expect.objectContaining({kind:'terrain',brush:'road',dimmed:true}),
+        expect.objectContaining({kind:'track',dimmed:true}),
+        expect.objectContaining({kind:'facility',id:facility.id,dimmed:true,excluded:true,textVisible:true})]));
+      expect(fadedLegend.groups).toContainEqual(expect.objectContaining({kind:'track',dimmed:true,count:1}));
+      const suppressed=(await call('render_map',{renderId:filteredId,includeTracks:false,includeFacilityNames:false})).structuredContent;
+      expect(suppressed.hiddenLayers).toEqual(expect.arrayContaining(['includeTracks','includeFacilityNames']));
+      const shapes=(await call('get_map_legend',{renderId:suppressed.renderId})).structuredContent;
+      expect(shapes.groups).not.toContainEqual(expect.objectContaining({kind:'track'}));
+      expect(shapes.entries).toContainEqual(expect.objectContaining({id:facility.id,dimmed:true,shapeVisible:true,textVisible:false}));
+      const restored=(await call('render_map',{renderId:suppressed.renderId,includeTracks:true,includeFacilityNames:true})).structuredContent;
+      const restoredLegend=(await call('get_map_legend',{renderId:restored.renderId})).structuredContent;
+      expect(restoredLegend.entries).toEqual(expect.arrayContaining([
+        expect.objectContaining({kind:'track',excluded:true,dimmed:false}),
+        expect.objectContaining({id:facility.id,dimmed:true,textVisible:true})]));
+      expect(imageData(await call('render_map',{renderId:filteredId}))===imageData(faded)).toBe(true);
+      const toggled=await call('render_map',{renderId:normal.structuredContent.renderId,useEditorVisibility:true});
+      expect(imageData(toggled)===imageData(faded)).toBe(true);
+      const focus=fadedLegend.entries.find(/** 切り出す施設を探す。@param item 凡例 @returns 対象施設か */ (item:{id?:string})=>item.id===facility.id).centerPixel;
+      const filterRect={p1:{x:Math.max(0,Math.floor(focus.x)-60),y:Math.max(0,Math.floor(focus.y)-60)},
+        p2:{x:Math.floor(focus.x)+60,y:Math.floor(focus.y)+60}};
+      const cropped=await call('render_map',{renderId:toggled.structuredContent.renderId,rect:filterRect,includeFacilityNames:false});
+      const {renderId:cropId,area:cropArea,width:cropWidth,height:cropHeight,pixelsPerCell:cropScale}=cropped.structuredContent;
+      expect(cropScale).toBeGreaterThan(captured.pixelsPerCell);
+      const unfiltered=await call('render_map',{renderId:cropId,useEditorVisibility:false});
+      expect(unfiltered.structuredContent).toMatchObject({area:cropArea,width:cropWidth,height:cropHeight,pixelsPerCell:cropScale,layers:{includeFacilityNames:false}});
+      expect(unfiltered.structuredContent).not.toHaveProperty('selectionFilter');
+      expect(imageData(unfiltered)===imageData(cropped)).toBe(false);
+      const clearId=unfiltered.structuredContent.renderId;
+      const plainLegend=(await call('get_map_legend',{renderId:clearId,id:facility.id})).structuredContent;
+      expect(plainLegend).not.toHaveProperty('selectionFilter');
+      expect(plainLegend.entries[0]).toMatchObject({kind:'facility',shapeVisible:true,textVisible:false});
+      expect(plainLegend.entries[0]).not.toHaveProperty('dimmed');
+      const inherited=await call('render_map',{renderId:clearId});
+      expect(imageData(inherited)===imageData(unfiltered)).toBe(true);
+      const reapplied=await call('render_map',{renderId:inherited.structuredContent.renderId,useEditorVisibility:true});
+      expect(imageData(reapplied)===imageData(cropped)).toBe(true);
+      for (const ref of [cropId,reapplied.structuredContent.renderId]) {
+        const legend=(await call('get_map_legend',{renderId:ref,id:facility.id})).structuredContent;
+        expect(legend.entries[0]).toMatchObject({kind:'facility',dimmed:true,excluded:true,textVisible:false});
+      }
+      const baselineCrop=await call('render_map',{renderId:toggled.structuredContent.renderId,rect:filterRect});
+      const hiddenCrop=await call('render_map',{renderId:reapplied.structuredContent.renderId,includeTracks:false,includeGrid:false,useEditorVisibility:false});
+      const resetCrop=await call('render_map',{renderId:hiddenCrop.structuredContent.renderId,resetOverrides:true,useEditorVisibility:true});
+      expect(resetCrop.structuredContent).toMatchObject({area:cropArea,width:cropWidth,height:cropHeight,pixelsPerCell:cropScale,
+        layers:baselineCrop.structuredContent.layers,selectionFilter:faded.structuredContent.selectionFilter});
+      expect(imageData(resetCrop)===imageData(baselineCrop)).toBe(true);
+      const resetNames=await call('render_map',{renderId:hiddenCrop.structuredContent.renderId,resetOverrides:true,useEditorVisibility:true,includeFacilityNames:false});
+      expect(imageData(resetNames)===imageData(cropped)).toBe(true);
+      const legacyImage=(await call('render_map',{viewport:{...captured,excludedObjects:undefined}})).structuredContent;
+      expect((await call('render_map',{renderId:legacyImage.renderId,useEditorVisibility:true})).content[0].text).toMatch(/viewport.*renderId/);
+      for (const invalid of [{workId,commentId:worldMemo.commentId},{diagram:regionDiagram,kind:'whole'},{viewport:{...captured,excludedObjects:undefined}},
+          {viewport:{...captured,excludedObjects:['unknown']}},{viewport:{...captured,excludedObjects:['track','track']}}]) {
+        expect((await call('render_map',{...invalid,useEditorVisibility:true})).isError).toBe(true);
+      }
+      expect((await context()).structuredContent.viewport.excludedObjects).toEqual([]);
       await page.locator('#map-tools').getByRole('button',{name:'光源',exact:true}).click();
       await page.locator('#map-canvas').click({position:await canvasPoint(page,{x:7.125,y:6.125})});
       await page.getByRole('dialog',{name:'光源を設置'}).getByRole('button',{name:'標準的な光源',exact:true}).click();
@@ -626,6 +753,14 @@ async function inspectEditor(): Promise<void> {
       const plan = (await context()).structuredContent;
       expect(plan).toMatchObject({work:world.work,mode:'floorplan',north:'right',facility:{id:facility.id,name:facility.name}, floor:{number:1,name:'1階'}});
       const diagram=plan.viewport.diagram;
+      const {viewport:floorView,image:dimPlan}=await captureFilter(['板張り','部屋','階段','コメント']);
+      expect(imageData(dimPlan)===imageData(await call('render_map',{viewport:floorView}))).toBe(false);
+      const planLegend=(await call('get_map_legend',{renderId:dimPlan.structuredContent.renderId,limit:100})).structuredContent;
+      expect(planLegend.entries).toEqual(expect.arrayContaining([
+        expect.objectContaining({kind:'floor',material:'wood',filterId:'floor-wood',dimmed:true}),
+        expect.objectContaining({kind:'stairs',filterId:'level-stairs',dimmed:true}),
+        expect.objectContaining({kind:'room',dimmed:true}),
+        expect.objectContaining({kind:'comment',dimmed:true})]));
       const snapshot=(await call('render_map',{diagram,kind:'whole',includeGrid:true,includeComments:true,includeRoomNames:false})).structuredContent;
       expect(snapshot.hiddenLayers).toEqual(expect.arrayContaining(['includeRoomNames','includeBuildings','includeLights']));
       expect((await call('get_map_legend',{renderId:snapshot.renderId})).structuredContent.hiddenLayers).toEqual(snapshot.hiddenLayers);
@@ -749,7 +884,11 @@ async function inspectEditor(): Promise<void> {
       await page.locator('#map-canvas').click({position:await canvasPoint(page,{x:4.875,y:2.625})});
       const temporary=(await context()).structuredContent.viewport;
       expect(temporary.layers.includeLights).toBe(true);
-      expect((await call('render_map',{viewport:temporary,includeLights:false})).structuredContent.layers.includeLights).toBe(false);
+      const noLights=(await call('render_map',{viewport:temporary,includeLights:false})).structuredContent;
+      expect(noLights.layers.includeLights).toBe(false);
+      const resetLights=(await call('render_map',{renderId:noLights.renderId,resetOverrides:true})).structuredContent;
+      expect(resetLights.layers.includeLights).toBe(true);
+      expect(resetLights).not.toHaveProperty('selectionFilter');
       expect((await call('render_map',{viewport:temporary})).structuredContent.layers.includeLights).toBe(true);
       expect((await context()).structuredContent.selection).toMatchObject({kind:'light',id:lightId,surface:'壁・塀',equivalentLedWatts:5,heightCm:140,verticalContext:{levels:[{floorNumber:1,ceiling:expect.stringContaining('吹き抜けの可能性')},{floorNumber:2,enclosingBuilding:registeredBuilding}]}});
       await selectCanvasAt(page,{x:3,y:3});

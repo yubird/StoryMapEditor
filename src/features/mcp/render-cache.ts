@@ -1,3 +1,4 @@
+import type { ImageFilterState } from './object-visibility.ts';
 import { runQuery } from './worker-query.ts';
 import type { ImageView, PixelRect } from './image-frame.ts';
 import type { Diagram } from './places.ts';
@@ -7,7 +8,7 @@ import type { Bounds, Cell } from '../../models/map.ts';
 export interface LegendArgs {renderId?:string; point?:Cell; rect?:PixelRect; area?:Bounds; id?:string; offset?:number; limit?:number}
 export interface RenderResult {png:ArrayBuffer; hiddenLayers:string[]}
 export interface ImageRecord extends ImageView {
-  diagram:Diagram; layers:RenderLayers; queriedAt:string; revision:number;
+  diagram:Diagram; baseLayers:RenderLayers; layers:RenderLayers; filterState?:ImageFilterState; queriedAt:string; revision:number;
 }
 
 const MAX_IMAGES=8, LIFETIME_MINUTES=5, LIFETIME_MS=LIFETIME_MINUTES*60*1000;

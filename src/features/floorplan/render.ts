@@ -39,8 +39,13 @@ export function drawFloorplan(ctx: CanvasRenderingContext2D, plan: Floorplan, sc
   ctx.fillStyle = plan.level === '地下1階' ? '#686158' : '#fffef9'; ctx.fillRect(ox, oy, plan.cols * scale, plan.rows * scale);
   if (grid) drawPlanTerrain(ctx, plan, scale, ox, oy, filter);
   else {
-    drawTerrainCells(ctx, plan.paint, n, scale, ox, oy, CANVAS_METRICS.stroke.cellBleedPx);
-    for (const [value, state] of Object.entries(plan.floors)) { const p = cell(value as CellKey); ctx.fillStyle = state === 'hole' ? '#22252b' : FLOOR_MATERIALS[state!].color; ctx.fillRect(ox + p.x * step, oy + p.y * step, step + CANVAS_METRICS.stroke.cellBleedPx, step + CANVAS_METRICS.stroke.cellBleedPx); }
+    drawTerrainCells(ctx, plan.paint, n, scale, ox, oy, CANVAS_METRICS.stroke.cellBleedPx, filter);
+    for (const [value, state] of Object.entries(plan.floors)) {
+      const p = cell(value as CellKey);
+      if (filter) opacity('floor-' + state);
+      ctx.fillStyle = state === 'hole' ? '#22252b' : FLOOR_MATERIALS[state!].color;
+      ctx.fillRect(ox + p.x * step, oy + p.y * step, step + CANVAS_METRICS.stroke.cellBleedPx, step + CANVAS_METRICS.stroke.cellBleedPx);
+    }
   }
   opacity('stairs');
   drawStairs(ctx, { paint: plan.paint, stairs: plan.stairs ?? {}, division: n }, scale, ox, oy);

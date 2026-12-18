@@ -15,6 +15,7 @@ import { runQuery } from '../features/mcp/worker-query.ts';
 import type { CommentArgs } from '../features/mcp/comments.worker.ts';
 import { readRouteOrLayers, type RegionArgs } from '../features/mcp/region.ts';
 import { diagramPlaces, readPlaces, sameDiagram, type Diagram } from '../features/mcp/places.ts';
+import { objectVisibility } from '../features/mcp/object-visibility.ts';
 import { editorViewport } from '../features/mcp/context.ts';
 import { refreshEntrances } from '../features/placed-assets/entrances.ts';
 import { drawInitialPlacement, placementCells, nameFacilityPlacement, placedGuide } from '../features/placed-assets/initial-placement.ts';
@@ -333,11 +334,12 @@ export class Editor {
     const signal=AbortSignal.any([controller.signal,world.mcpLifetime.signal,AbortSignal.timeout(MCP_QUERY_TIMEOUT_MS)]);
     signal.throwIfAborted();
     if (name==='get_editor_context') {
+      const visibility=objectVisibility(context.viewport.excludedObjects);
       const root=this.floorplan.facility()?.floorplan, light=this.lights.selected;
       if (context.mode==='floorplan' && root && light && context.selection?.kind==='light') {
-        return {...context,selection:{...context.selection,verticalContext:pointVerticalContext(verticalLevels(await this.previewBuildings(root, signal)),light.cell)}};
+        return {...context,objectVisibility:visibility,selection:{...context.selection,verticalContext:pointVerticalContext(verticalLevels(await this.previewBuildings(root, signal)),light.cell)}};
       }
-      return context;
+      return {...context,objectVisibility:visibility};
     }
     const legend=name==='get_map_legend';
     const source=(legend || name==='render_map') && args.renderId!==undefined ? world.mcpImages.lookup(args.renderId) : undefined;
