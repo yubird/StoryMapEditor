@@ -136,7 +136,7 @@ StoryMapEditorとStoryMapConverterのソースコードのうち、作者が制�
 
 ## 起動とアプリ出力
 
-開発・ビルドには Node.js 26 系を使用する。Volta を使うと、このプロジェクトでは `package.json` に指定した 26.14.0 が選ばれる。
+開発・ビルドには Node.js 26 系を使用する。Volta を使うと、このプロジェクトでは `package.json` に指定した 26.15.1 が選ばれる。
 
 ```sh
 npm ci

@@ -37,6 +37,7 @@ export async function buildNotices(notices) {
   await cp(new URL('../node_modules/@shoelace-style/localize/LICENSE.md', import.meta.url), new URL('shoelace-localize.txt', notices));
   await cp(new URL('../node_modules/vite/LICENSE.md', import.meta.url), new URL('vite.txt', notices));
   await cp(new URL('../node_modules/@hpcc-js/wasm-zstd/LICENSE', import.meta.url), new URL('wasm-zstd.txt', notices));
+  await cp(new URL('../node_modules/@hpcc-js/wasm-zstd/THIRD-PARTY-NOTICES.txt', import.meta.url), new URL('wasm-zstd-notices.txt', notices));
 }
 
 if (import.meta.main) await buildHelp(process.argv[2] === 'converter');

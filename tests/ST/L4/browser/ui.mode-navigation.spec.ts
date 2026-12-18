@@ -25,9 +25,14 @@ async function expectZoomTextFits(input: import('@playwright/test').Locator): Pr
     document.body.append(text);
     const required = text.getBoundingClientRect().width;
     text.remove();
-    return { required, available: field.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) };
+    // Chromium の版によって数値欄の clientWidth に余白を含むかが異なる。
+    const available = field.getBoundingClientRect().width
+      - parseFloat(style.borderLeftWidth) - parseFloat(style.borderRightWidth)
+      - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    return { required, available, overflow: field.scrollWidth - field.clientWidth };
   });
   expect(widths.available).toBeGreaterThanOrEqual(widths.required);
+  expect(widths.overflow).toBe(0);
 }
 /** 主入口が表示中心へ来ることを検証する。@param page 画面 @param entrance 主入口 @returns 完了 */
 async function centered(page: Page, entrance: { x: number | null; y: number | null }): Promise<void> {
