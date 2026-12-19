@@ -1,14 +1,18 @@
 import { PORT_IN_USE_EXIT } from './tools.js';
 import { MessageChannelMain, utilityProcess, type BrowserWindow } from 'electron';
-import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
-/** 明示的に有効化されたローカルMCPを別プロセスで開始する。@param getEditor 編集対象の解決 @param editorUrl 許可する編集画面URL @param version アプリ番号 @param token ローカル接続用の認証値 @param port ローカル待受ポート @returns プロセスと待受開始通知 */
-export function startMcp(getEditor: () => BrowserWindow | undefined, editorUrl: string, version: string, token: string, port: number) {
-  if (token.length < 32) throw new Error('MCPトークンの長さが不正です。');
+/** 保存した照合値の形式を確認する。@param value 設定値 @returns SHA-256の小文字16進表記か */
+export function validMcpDigest(value:unknown):value is string {
+  return typeof value === 'string' && /^[0-9a-f]{64}$/.test(value);
+}
+
+/** 明示的に有効化されたローカルMCPを別プロセスで開始する。@param getEditor 編集対象の解決 @param editorUrl 許可する編集画面URL @param version アプリ番号 @param digest 認証ヘッダーのSHA-256照合値 @param port ローカル待受ポート @returns プロセスと待受開始通知 */
+export function startMcp(getEditor: () => BrowserWindow | undefined, editorUrl: string, version: string, digest: string, port: number) {
+  if (!validMcpDigest(digest)) throw new Error('MCPの認証情報が不正です。');
   const env = {...process.env, STORYMAP_MCP_PORT:String(port)} as NodeJS.ProcessEnv;
   delete env.STORYMAP_MCP_TOKEN;
-  env.STORYMAP_MCP_DIGEST = createHash('sha256').update('Bearer ' + token).digest('hex');
+  env.STORYMAP_MCP_DIGEST = digest;
   const child = utilityProcess.fork(fileURLToPath(new URL('./server.js', import.meta.url)), [version], {serviceName:'StoryMapEditor MCP', env});
   child.on('message', /** 問い合わせ専用ポートを編集画面へ渡す。@param message 独立プロセスの要求 @returns なし */ message => {
     if (!message || !Number.isSafeInteger(message.id)) return;

@@ -40,7 +40,7 @@ interface Window {
     lightDefault?(enabled?: boolean): Promise<boolean>;
     onLightDefault?(apply: (enabled: boolean) => void): void;
     onSettings?(open: () => void): void;
-    mcpSettings?(action: 'read' | 'enable' | 'disable' | 'copy' | 'port', port?: number): Promise<{port:number; enabled:boolean; listening:boolean; locked:boolean; secondary:boolean; issue:string; endpoint:string}>;
+    mcpSettings?(action: 'read' | 'enable' | 'disable' | 'reissue' | 'port', port?: number): Promise<{copied:boolean; port:number; enabled:boolean; listening:boolean; locked:boolean; secondary:boolean; issue:string; endpoint:string}>;
     onMcpContext?(callback: (name:string, args:import('../features/mcp/render.ts').RenderArgs & import('../features/mcp/region.ts').RegionArgs & import('../features/mcp/comments.worker.ts').CommentArgs & import('../features/mcp/render-cache.ts').LegendArgs, onCancel:(cancel:()=>void)=>void) => unknown): void;
     onExternalOpen(callback: () => Promise<void>): void;
     takeExternalFile(): Promise<{name:string;content:string|Uint8Array;path:string}|{error:string}>;

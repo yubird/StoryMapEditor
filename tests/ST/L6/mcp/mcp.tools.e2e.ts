@@ -7,9 +7,10 @@ import { selectStructure } from '../../../../src/features/floorplan/structure-se
 import { enclosure, structureDocument, fixtureReviewDocument } from '../../../helpers/structure.ts';
 import { installConnection } from '../../../../src/features/floorplan/levels.ts';
 import { test, expect, _electron } from '@playwright/test';
-import { readFile, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
+import { DatabaseSync } from 'node:sqlite';
 import { createServer } from 'node:net';
 import { once } from 'node:events';
 import { createDocument, addFacility, recenterFacility } from '../../../../src/features/map/document.ts';
@@ -985,11 +986,18 @@ async function inspectEditor(): Promise<void> {
 }
 test('ローカルMCPで起動中の編集状態を取得し、再起動後に再接続する',inspectEditor);
 
+/** 用意した試験トークンだけをメモリにコピーし、OSのクリップボードには触れない。@param electron Electron API @returns なし */
+function mockClipboard({clipboard}:typeof import('electron')):void {
+  let copied = '';
+  clipboard.writeText = /** 試験用のコピーを受ける。@param value 認証値 @returns 完了 */ async value => { copied = value; };
+  clipboard.readText = /** コピー結果を読む。@param なし @returns 認証値 */ async () => copied;
+}
+
 /** 通常起動で設定の切替・認証・再起動・失効を確かめる。@param なし @returns 完了 */
 async function menuSettings(): Promise<void> {
+  test.setTimeout(60000);
   const port = await availablePort();
-  const initialEndpoint = 'http://127.0.0.1:' + port + '/mcp';
-  let endpoint = initialEndpoint;
+  let endpoint = 'http://127.0.0.1:' + port + '/mcp';
   const directory = test.info().outputPath('profile', '.storymap');
   const env: Record<string,string> = {STORYMAP_SETTINGS_DIR:directory, STORYMAP_MCP_PORT:String(port)};
   for (const [key,value] of Object.entries(process.env)) if (!(key in env) && value !== undefined) env[key] = value;
@@ -1002,89 +1010,108 @@ async function menuSettings(): Promise<void> {
   }
   let original = '';
   const path = join(directory, 'settings.json');
-  for (const launch of [1,2,3,4,5]) {
-    if (launch === 4) endpoint = initialEndpoint;
-    if (launch === 4) await writeFile(path, JSON.stringify({mcpEnabled:true, mcpToken:original, mcpPort:1023, other:'preserved'}));
-    if (launch === 5) await writeFile(path, JSON.stringify({mcpEnabled:true, mcpTokenEncrypted:'broken'}));
-    const app = await _electron.launch({executablePath:'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor', args:['--use-mock-keychain'], env});
+  for (const launch of [1,2,3]) {
+    const app = await _electron.launch({executablePath:'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor', env});
     try {
       const page = await app.firstWindow();
       await page.waitForLoadState();
-      await app.evaluate(/** OSのクリップボードを試験用メモリに置く。@param electron Electron API @returns なし */ ({clipboard}) => {
-        let copied = '';
-        clipboard.writeText = /** テスト用にコピーを受ける。@param value 認証値 @returns 完了 */ async value => { copied = value; };
-        clipboard.readText = /** コピー結果を読む。@param なし @returns 認証値 */ async () => copied;
-      });
+      await app.evaluate(mockClipboard);
       await app.evaluate(invokeMenu,'settings');
       const dialog = page.getByRole('dialog', {name:'設定',exact:true});
       const mcp = dialog.getByRole('region',{name:'MCP連携'});
+      const switchLabel = mcp.getByText('MCP機能を有効化',{exact:true});
       const toggle = mcp.getByRole('switch', {name:'MCP機能を有効化'});
-      const copy = mcp.getByRole('button', {name:'接続トークンをコピー'});
+      const reissue = mcp.getByRole('button', {name:'接続トークンを再発行'});
       const portField = mcp.getByLabel('ポート番号', {exact:true});
       const applyPort = mcp.getByRole('button', {name:'適用',exact:true});
-      await expect(toggle).toBeEnabled();
-      if (launch === 5) {
-        await expect(toggle).toBeChecked();
-        await expect(copy).toBeHidden();
-        await expect(dialog.getByRole('status')).toContainText('復元できません');
-        expect(await ping(original)).toBe(0);
-        await dialog.getByText('MCP機能を有効化', {exact:true}).click();
-        await expect(toggle).not.toBeChecked();
+      const status = mcp.getByRole('status');
+      /** クリップボードの試験値を読む。@param なし @returns コピーされた値 */
+      async function copied():Promise<string> {
+        return app.evaluate(/** テスト用メモリから読み出す。@param electron Electron API @returns コピー値 */ ({clipboard}) => clipboard.readText());
+      }
+      /** 発行と再発行の確認画面で確定する。@param renew 再発行するか @returns 完了 */
+      async function issue(renew:boolean):Promise<void> {
+        await (renew ? reissue : switchLabel).click();
+        const prompt = page.getByRole('dialog',{name:renew?'接続トークンを再発行しますか？':'MCP機能を有効にしますか？'});
+        await expect(prompt).toContainText('あとから同じトークンをコピーすることはできません');
+        if (renew) await expect(prompt).toContainText('すべての接続先でトークンの更新が必要');
+        await prompt.getByRole('button',{name:renew?'再発行してコピー':'発行してコピー',exact:true}).click();
         await expect(toggle).toBeEnabled();
-      } else if (launch === 4 || launch === 2) {
+      }
+      await expect(toggle).toBeEnabled();
+      await expect(mcp.getByRole('button',{name:'接続トークンをコピー'})).toHaveCount(0);
+      if (launch === 2) {
         await expect(toggle).toBeChecked();
         await expect(mcp.getByLabel('ローカル接続先')).toHaveValue(endpoint);
-        if (launch === 2) {
-          const switchBox = (await toggle.boundingBox())!;
-          const portBox = (await mcp.locator('.mcp-port').boundingBox())!;
-          expect(portBox.x).toBeGreaterThan(switchBox.x);
-          for (const field of [mcp.locator('wa-input'),copy]) {
-            expect((await field.boundingBox())!.x).toBeCloseTo(portBox.x,0);
-          }
-          await dialog.screenshot({path:test.info().outputPath('settings-enabled.png'),scale:'css',animations:'disabled'});
-          const window = await app.browserWindow(page);
-          await window.evaluate(/** 最小寸法で操作欄の収まりを確認する。@param win 本体 @returns なし */ win=>win.setSize(960,640));
-          await expect(dialog.getByRole('button',{name:'閉じる'})).toBeInViewport({ratio:1});
+        const switchBox = (await toggle.boundingBox())!;
+        const portBox = (await mcp.locator('.mcp-port').boundingBox())!;
+        expect(portBox.x).toBeGreaterThan(switchBox.x);
+        for (const field of [mcp.locator('wa-input'),reissue]) {
+          expect((await field.boundingBox())!.x).toBeCloseTo(portBox.x,0);
         }
+        await dialog.screenshot({path:test.info().outputPath('settings-enabled.png'),scale:'css',animations:'disabled'});
+        const mainWindow = await app.browserWindow(page);
+        await mainWindow.evaluate(/** 最小寸法で操作欄の収まりを確認する。@param win 本体 @returns なし */ win=>win.setSize(960,640));
+        await expect(dialog.getByRole('button',{name:'閉じる'})).toBeInViewport({ratio:1});
         expect(await ping(original)).toBe(200);
-        await copy.click();
-        await expect(dialog.getByRole('status')).toContainText('コピーしました');
-        const matches = await app.evaluate(/** 再起動後のコピー値を照合する。@param electron Electron API @param expected 想定トークン @returns 同じ値か */ async ({clipboard}, expected) => await clipboard.readText() === expected, original);
-        expect(matches).toBe(true);
-        if (launch === 2) {
-          await dialog.getByText('MCP機能を有効化', {exact:true}).click();
-          await expect(copy).toBeHidden();
-          await expect(portField).toBeHidden();
-          await expect(mcp.getByLabel('ローカル接続先')).toBeHidden();
-          await expect(mcp.getByRole('heading',{name:'MCP連携'})).toBeVisible();
-          expect(await ping(original)).toBe(0);
-        }
+        await expect(page.evaluate(/** 廃止した再コピー操作が拒否されることを確認する。@param なし @returns 操作結果 */ () =>
+          Reflect.apply(window.desktop!.mcpSettings!,undefined,['copy']))).rejects.toThrow('操作が不正');
+        await reissue.click();
+        const prompt = page.getByRole('dialog',{name:'接続トークンを再発行しますか？'});
+        await expect(prompt).toContainText('失効');
+        await prompt.screenshot({path:test.info().outputPath('reissue.png'),scale:'css',animations:'disabled'});
+        await page.keyboard.press('Escape');
+        await expect(prompt).toBeHidden();
+        expect(await ping(original)).toBe(200);
+        expect(await copied()).toBe('');
+        // 設定ファイルを更新できない間は元の待受とトークンを維持する。
+        const before = await readFile(path);
+        const lock = new DatabaseSync(join(directory,'settings-write.sqlite'));
+        try {
+          lock.exec('BEGIN IMMEDIATE');
+          await issue(true);
+          await expect(status).toContainText('保存できません');
+          expect((await readFile(path)).equals(before)).toBe(true);
+          expect(await copied()).toBe('');
+          expect(await ping(original)).toBe(200);
+        } finally { lock.close(); }
+        await issue(true);
+        await expect(status).toContainText('コピーしました');
+        const renewed = await copied();
+        expect(await ping(renewed)).toBe(200);
+        expect(await ping(original)).toBe(401);
+        original = renewed;
+        await switchLabel.click();
+        await page.getByRole('dialog',{name:'MCP機能を無効にしますか？'}).getByRole('button',{name:'キャンセル'}).click();
+        await expect(toggle).toBeChecked();
+        expect(await ping(original)).toBe(200);
+        await switchLabel.click();
+        await page.getByRole('button',{name:'無効にする',exact:true}).click();
+        await expect(reissue).toBeHidden();
+        await expect(portField).toBeHidden();
+        await expect(mcp.getByLabel('ローカル接続先')).toBeHidden();
+        await expect(mcp.getByRole('heading',{name:'MCP連携'})).toBeVisible();
+        expect(await ping(original)).toBe(0);
       } else {
         await expect(toggle).not.toBeChecked();
-        await expect(copy).toBeHidden();
+        await expect(reissue).toBeHidden();
         expect(await ping()).toBe(0);
         await expect(portField).toBeHidden();
         if (launch === 1) {
-          await app.evaluate(/** 暗号化できない状態を一度だけ再現する。@param electron Electron API @returns なし */ ({safeStorage}) => {
-            const available = safeStorage.isAsyncEncryptionAvailable;
-            safeStorage.isAsyncEncryptionAvailable = /** 次の照会で通常動作に戻す。@param なし @returns 暗号化不可 */ async () => {
-              safeStorage.isAsyncEncryptionAvailable = available;
-              return false;
-            };
-          });
-          await dialog.getByText('MCP機能を有効化', {exact:true}).click();
-          await expect(dialog.getByRole('status')).toContainText('暗号化できません');
+          await switchLabel.click();
+          await page.getByRole('dialog',{name:'MCP機能を有効にしますか？'}).getByRole('button',{name:'キャンセル'}).click();
           await expect(toggle).not.toBeChecked();
-          expect(await ping()).toBe(0);
+          expect(await copied()).toBe('');
           await expect(stat(path)).rejects.toMatchObject({code:'ENOENT'});
           const busy = createServer();
           busy.listen(port, '127.0.0.1');
           await once(busy, 'listening');
           try {
-            await dialog.getByText('MCP機能を有効化', {exact:true}).click();
-            await expect(dialog.getByRole('status')).toContainText(`ポート${port}は使用中です`);
+            await issue(false);
+            await expect(status).toContainText(`ポート${port}は使用中です`);
+            await expect(status).toContainText('コピーしました');
+            original = await copied();
             await expect(toggle).toBeChecked();
-            await expect(copy).toBeHidden();
             await expect(portField).toHaveValue(String(port));
             const steppers = dialog.locator('wa-number-input');
             for (const number of [1023, 1024, 8080, 65535, 65536]) {
@@ -1101,9 +1128,6 @@ async function menuSettings(): Promise<void> {
             await portField.fill(String(free));
             await applyPort.click();
             await expect(dialog.getByLabel('ローカル接続先')).toHaveValue(endpoint);
-            await copy.click();
-            await expect(dialog.getByRole('status')).toContainText('コピーしました');
-            const sameToken = await app.evaluate(/** 接続試験用の認証値を取得する。@param electron Electron API @returns 試験トークン */ ({clipboard}) => clipboard.readText());
             for (const invalid of [1023, 65536]) {
               const state = await page.evaluate(/** 設定窓口に範囲外の番号を直接渡す。@param number 検証する値 @returns 設定結果 */ number => window.desktop!.mcpSettings!('port', number), invalid);
               expect(state.issue).toContain('1024〜65535');
@@ -1113,51 +1137,124 @@ async function menuSettings(): Promise<void> {
             await applyPort.click();
             await expect(dialog.getByRole('status')).toContainText(`ポート${port}は使用中です`);
             await expect(portField).toHaveValue(String(free));
-            expect(await ping(sameToken)).toBe(200);
+            expect(await ping(original)).toBe(200);
             const previousEndpoint = endpoint;
             const next = await availablePort();
             endpoint = 'http://127.0.0.1:' + next + '/mcp';
             await portField.fill(String(next));
             await applyPort.click();
             await expect(dialog.getByLabel('ローカル接続先')).toHaveValue(endpoint);
-            expect(await ping(sameToken)).toBe(200);
-            expect(await ping(sameToken, previousEndpoint)).toBe(0);
+            expect(await ping(original)).toBe(200);
+            expect(await ping(original, previousEndpoint)).toBe(0);
           } finally {
             const closed = once(busy, 'close');
             busy.close();
             await closed;
           }
         } else {
-          await dialog.getByText('MCP機能を有効化', {exact:true}).click();
+          await app.evaluate(/** コピー不能時の状態を確認する。@param electron Electron API @returns なし */ ({clipboard})=>{
+            clipboard.writeText = /** 書き込みエラーを再現する。@param なし @returns 失敗 */ async () => { throw new Error('clipboard unavailable'); };
+          });
+          await issue(false);
+          await expect(status).toContainText('コピーできませんでした');
+          expect(await copied()).toBe('');
+          expect(await ping(original)).toBe(401);
+          await app.evaluate(mockClipboard);
+          await issue(true);
+          await expect(status).toContainText('コピーしました');
+          expect(await ping(original)).toBe(401);
+          original = await copied();
         }
-        await expect(copy).toBeEnabled();
-        await expect(dialog.getByLabel('ローカル接続先')).toHaveValue(endpoint);
-        await copy.click();
-        await expect(dialog.getByRole('status')).toContainText('コピーしました');
-        const value = await app.evaluate(/** ローカルクライアント側でコピーを読む。@param electron Electron API @returns 認証値 */ ({clipboard}) => clipboard.readText());
-        expect(await ping(value)).toBe(200);
-        expect(await ping(original)).toBe(401);
-        original = value;
+        await expect(reissue).toBeEnabled();
+        await expect(mcp.getByLabel('ローカル接続先')).toHaveValue(endpoint);
+        expect(await ping(original)).toBe(200);
       }
       expect((await stat(path)).mode & 0o777).toBe(0o600);
       const saved = JSON.parse(await readFile(path, 'utf8'));
-      expect('mcpToken' in saved).toBe(false);
+      const enabled = launch !== 2;
+      const digest = createHash('sha256').update('Bearer '+original).digest('hex');
+      expect(Object.keys(saved).sort()).toEqual(enabled ? ['mcpEnabled','mcpPort','mcpTokenDigest'] : ['mcpEnabled','mcpPort']);
       expect(JSON.stringify(saved).includes(original)).toBe(false);
-      const enabled = launch !== 2 && launch !== 5;
       expect(saved.mcpEnabled).toBe(enabled);
-      expect(typeof saved.mcpTokenEncrypted).toBe(enabled ? 'string' : 'undefined');
       if (enabled) {
-        const matches = await app.evaluate(/** 保存した暗号文の復号結果を照合する。@param electron Electron API @param input 暗号文と認証に使った値 @returns 同じトークンか */ async ({safeStorage}, input) => {
-          const {result} = await safeStorage.decryptStringAsync(Buffer.from(input.encrypted, 'base64'));
-          return result === input.token;
-        }, {encrypted:saved.mcpTokenEncrypted, token:original});
-        expect(matches).toBe(true);
+        expect(saved.mcpTokenDigest === digest).toBe(true);
+        expect(await ping(digest)).toBe(401);
       }
-      if (launch === 4) expect(saved.other).toBe('preserved');
+      const state = await page.evaluate(/** 設定画面の応答に秘密値がないことを調べる。@param なし @returns 応答の文字列表現 */ async () =>
+        JSON.stringify(await window.desktop!.mcpSettings!('read')));
+      expect(state.includes(original) || state.includes(digest)).toBe(false);
     } finally { await app.evaluate(quitApp); await app.close(); }
   }
 }
 test('設定メニューでMCPを許可してトークンをコピーし、再起動と失効を確認する', menuSettings);
+
+/** 旧版の設定を移行し、別の設定とポートを保ったまま新しい認証へ切り替える。@param なし @returns 完了 */
+async function migrateSettings():Promise<void> {
+  test.setTimeout(60000);
+  const directory = test.info().outputPath('upgrade'), path = join(directory,'settings.json');
+  await mkdir(directory,{recursive:true});
+  const port = await availablePort(), old = randomBytes(32).toString('hex');
+  const env:Record<string,string> = {STORYMAP_SETTINGS_DIR:directory,STORYMAP_MCP_PORT:String(await availablePort()),STORYMAP_MCP_TOKEN:old};
+  for (const [key,value] of Object.entries(process.env)) {
+    if (!(key in env) && key!=='ELECTRON_RUN_AS_NODE' && value!==undefined) env[key]=value;
+  }
+  const other = {mcpPort:port,alwaysShowLights:true,other:'preserved'};
+  const encrypted = {mcpTokenEncrypted:'旧版の暗号文'};
+  const digest = createHash('sha256').update('Bearer '+old).digest('hex');
+  const input = [
+    {auth:encrypted,locked:true},
+    {auth:encrypted,locked:false},
+    {auth:{mcpToken:old},locked:false},
+    {auth:{...encrypted,mcpTokenDigest:digest},locked:false},
+    {auth:{mcpTokenDigest:'invalid'},locked:false}
+  ];
+  for (const {auth,locked} of input) {
+    const initial = JSON.stringify({...other,mcpEnabled:true,...auth});
+    await writeFile(path,initial);
+    const lock = locked ? new DatabaseSync(join(directory,'settings-write.sqlite')) : undefined;
+    lock?.exec('BEGIN IMMEDIATE');
+    const app = await _electron.launch({executablePath:'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor',env});
+    try {
+      const page = await app.firstWindow();
+      await expect(page.locator('#empty-map')).toBeVisible();
+      await app.evaluate(mockClipboard);
+      await app.evaluate(invokeMenu,'settings');
+      const dialog = page.getByRole('dialog',{name:'設定',exact:true});
+      const toggle = dialog.getByRole('switch',{name:'MCP機能を有効化'});
+      const state = await page.evaluate(/** 待受と移行結果を調べる。@param なし @returns 設定の表示値 */ () => window.desktop!.mcpSettings!('read'));
+      expect(state).toMatchObject({enabled:false,listening:false,port,locked});
+      await expect(toggle).not.toBeChecked();
+      await expect(dialog.getByRole('switch',{name:'光源を常に表示'})).toBeChecked();
+      const endpoint = 'http://127.0.0.1:'+port+'/mcp';
+      /** 旧値・新値を使った疎通を確認する。@param token 認証値 @returns HTTPステータスか未起動の0 */
+      async function status(token:string):Promise<number> {
+        try {
+          return (await fetch(endpoint,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+            body:JSON.stringify({jsonrpc:'2.0',id:1,method:'ping'}),signal:AbortSignal.timeout(2000)})).status;
+        } catch { return 0; }
+      }
+      expect(await status(old)).toBe(0);
+      if (locked) {
+        await expect(toggle).toBeDisabled();
+        await expect(dialog.getByRole('status')).toContainText('設定を更新できません');
+        expect((await readFile(path,'utf8'))===initial).toBe(true);
+        continue;
+      }
+      expect(JSON.parse(await readFile(path,'utf8'))).toEqual({...other,mcpEnabled:false});
+      await dialog.getByText('MCP機能を有効化',{exact:true}).click();
+      await page.getByRole('button',{name:'発行してコピー',exact:true}).click();
+      await expect(dialog.getByRole('status')).toContainText('コピーしました');
+      await expect(dialog.getByLabel('ローカル接続先')).toBeVisible();
+      await expect(dialog.getByLabel('ローカル接続先')).toHaveValue(endpoint);
+      const value = await app.evaluate(/** 発行直後の試験値を取得する。@param electron Electron API @returns 試験値 */ ({clipboard})=>clipboard.readText());
+      expect(await status(old)).toBe(401);
+      expect(await status(value)).toBe(200);
+      expect(JSON.parse(await readFile(path,'utf8'))).toEqual({...other,mcpEnabled:true,
+        mcpTokenDigest:createHash('sha256').update('Bearer '+value).digest('hex')});
+    } finally { lock?.close(); await app.evaluate(quitApp); await app.close(); }
+  }
+}
+test('MCPの旧暗号文・平文と不正な照合値を引き継がず、移行失敗時も待受を開始しない',migrateSettings);
 
 /** 同じ設定を使う複数起動で待受の担当とトークンが維持されることを確かめる。@param なし @returns 完了 */
 async function multipleInstances():Promise<void> {
@@ -1170,7 +1267,7 @@ async function multipleInstances():Promise<void> {
   /** 同じ設定を使って製品版の独立したプロセスを起動する。@param profile 試験用Chromiumプロファイル @returns アプリと編集画面 */
   async function launch(profile:string) {
     const app=await _electron.launch({executablePath:'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor',
-      args:['--use-mock-keychain','--user-data-dir='+test.info().outputPath(profile)],env});
+      args:['--user-data-dir='+test.info().outputPath(profile)],env});
     running.add(app);
     const page=await app.firstWindow();
     await page.waitForLoadState();
@@ -1184,8 +1281,8 @@ async function multipleInstances():Promise<void> {
     await expect(dialog.getByRole('status')).toContainText('先に起動したStoryMapEditor');
     await expect(dialog.getByRole('switch',{name:'MCP機能を有効化'})).toBeDisabled();
     await expect(dialog.getByRole('switch',{name:'MCP機能を有効化'})).not.toBeChecked();
-    await expect(dialog.getByRole('button',{name:'接続トークンをコピー'})).toBeDisabled();
-    for (const action of ['enable','disable','copy'] as const) {
+    await expect(dialog.getByRole('button',{name:'接続トークンを再発行'})).toBeHidden();
+    for (const action of ['enable','disable','reissue','port'] as const) {
       await expect(page.evaluate(/** 画面外からの設定操作を試す。@param action IPC操作 @returns 操作結果 */ action=>window.desktop!.mcpSettings!(action),action)).rejects.toThrow('先に起動したStoryMapEditor');
     }
     await page.keyboard.press('Escape');
@@ -1210,8 +1307,10 @@ async function multipleInstances():Promise<void> {
     await expect(second.page.locator('#north')).toHaveValue('right');
     await first.app.evaluate(invokeMenu,'settings');
     const firstDialog=first.page.getByRole('dialog',{name:'設定',exact:true});
+    await first.app.evaluate(mockClipboard);
     await firstDialog.getByText('MCP機能を有効化',{exact:true}).click();
-    await expect(firstDialog.getByRole('button',{name:'接続トークンをコピー'})).toBeEnabled();
+    await first.page.getByRole('button',{name:'発行してコピー',exact:true}).click();
+    await expect(firstDialog.getByRole('button',{name:'接続トークンを再発行'})).toBeEnabled();
     const path=join(directory,'settings.json'), saved=await readFile(path);
     const third=await launch('third'); // オンを保存済みでも後発側は復元しない。
     await checkSecondary(third);
@@ -1227,7 +1326,7 @@ async function multipleInstances():Promise<void> {
     await restarted.app.evaluate(invokeMenu,'settings');
     const dialog=restarted.page.getByRole('dialog',{name:'設定',exact:true});
     await expect(dialog.getByRole('switch',{name:'MCP機能を有効化'})).toBeChecked();
-    await expect(dialog.getByRole('button',{name:'接続トークンをコピー'})).toBeEnabled();
+    await expect(dialog.getByRole('button',{name:'接続トークンを再発行'})).toBeEnabled();
     expect(await probe()).toBe(401);
     expect((await readFile(path)).equals(saved)).toBe(true);
   } finally { for (const app of running) await close(app); }

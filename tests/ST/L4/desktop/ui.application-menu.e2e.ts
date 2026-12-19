@@ -288,6 +288,11 @@ async function nativeHelpWorkflow(): Promise<void> {
     const mcpGuide = guide.getByRole('article', { name: 'MCP接続', exact: true });
     await expect(mcpGuide.getByRole('row', { name: /URL/ }).filter({ hasText: '127.0.0.1:39291/mcp' })).toHaveCount(1);
     await expect(mcpGuide).toContainText('「MCP連携」の「MCP機能を有効化」');
+    await expect(mcpGuide).toContainText('以前の接続トークンは失効し、MCPはオフ');
+    await expect(mcpGuide).toContainText('トークンをコピーできるのは発行時だけ');
+    await expect(mcpGuide).toContainText('「接続トークンを再発行」から「再発行してコピー」');
+    await expect(mcpGuide).toContainText(/401.*認証欄とBearerの指定/);
+    await expect(mcpGuide).not.toContainText(/キーチェーン|Safe Storage|コピーし直し/);
     await expect(mcpGuide.getByText(/ポート番号は.*1024〜65535/)).toContainText('39291');
     const step = mcpGuide.locator('#mcp-client');
     const example = mcpGuide.getByRole('heading', { level: 5, name: 'ChatGPTでの設定例（Mac版 26.1215.40051時点）' });

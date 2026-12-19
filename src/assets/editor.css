@@ -513,6 +513,7 @@ wa-button.palette-row::part(label) { display: grid; grid-template-columns: 28px 
 #app-settings .mcp-details { margin-inline-start: 34px; }
 #app-settings .mcp-port { margin-top: 16px; }
 #app-settings .mcp-port > wa-number-input { flex: 1; min-width: 0; }
+#app-settings .mcp-details wa-input[hidden] + wa-button { margin-top: 10px; }
 #app-settings .mcp-details wa-input { display: block; margin: 16px 0 10px; }
 #app-settings > .dialog-actions { padding-top: 16px; border-top: 1px solid var(--editor-divider); }
 
