@@ -257,8 +257,9 @@ async function nativeHelpWorkflow(): Promise<void> {
     await expect(mcpGuide.getByRole('row', { name: /URL/ }).filter({ hasText: '127.0.0.1:39291/mcp' })).toHaveCount(1);
     await expect(mcpGuide.getByText(/ポート番号は.*1024〜65535/)).toContainText('39291');
     const step = mcpGuide.locator('#mcp-client');
-    const example = mcpGuide.getByRole('heading', { level: 5, name: 'ChatGPTでの設定例（Mac版 26.1201.41126時点）' });
+    const example = mcpGuide.getByRole('heading', { level: 5, name: 'ChatGPTでの設定例（Mac版 26.1215.40051時点）' });
     await expect(example).toBeVisible();
+    await expect(mcpGuide.getByText('通常のChatGPTで、StoryMapEditorへのMCP接続とツールの使用を確認しています。')).toBeVisible();
     for (const width of [1100, 640]) {
       await guide.setViewportSize({ width, height: 820 });
       await step.evaluate(/** 手順の先頭を固定バーの下に表示する。@param heading 手順の見出し @returns なし */ heading => heading.scrollIntoView());

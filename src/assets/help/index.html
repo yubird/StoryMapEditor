@@ -746,7 +746,8 @@
           </table>
           <p><strong>「ヘッダー」のキーと値を入力する画面なら、</strong>ヘッダーを1行追加します。キーは <code>Authorization</code>、値は <code>Bearer</code> に半角スペースを1つ入れ、その後ろにトークンを貼り付けます。この方法では「Bearerトークン環境変数」と「環境変数からのヘッダー」は空欄にします。</p>
           <p>環境変数で設定する場合は、AIアプリから読める環境変数（例 <code>STORYMAPEDITOR_BEARER_TOKEN</code>）にトークンの値を設定し、「Bearerトークン環境変数」欄にはその変数名を入力します。認証方法はどれか1つを使い、接続設定を保存して有効にします。</p>
-          <h5>ChatGPTでの設定例（Mac版 26.1201.41126時点）</h5>
+          <h5>ChatGPTでの設定例（Mac版 26.1215.40051時点）</h5>
+          <p>通常のChatGPTで、StoryMapEditorへのMCP接続とツールの使用を確認しています。</p>
           <p>ChatGPTの「設定」を開き、左側の「連携」にある「プラグイン」を選びます。「MCP」タブに切り替え、右上の「追加」から、URLを指定するMCPサーバーを登録します。</p>
           <figure class="mt-3">
             <img src="./screens/chatgpt-mcp-add.png" width="1664" height="336" alt="ChatGPTのプラグイン設定。MCPタブが選択され、右上に「追加」がある。">
@@ -760,7 +761,7 @@
         </div>
         <div class="guide-group">
           <h4>3. 作品を開いて、同じ場所が見えるか確かめる</h4>
-          <p>StoryMapEditorで「作品を開く」から作品を開き、そのまま起動しておきます。AIアプリで登録した接続が使える会話を開き、次の文を送ります。上記のChatGPTではWorkモードで確認しています。</p>
+          <p>StoryMapEditorで「作品を開く」から作品を開き、そのまま起動しておきます。AIアプリで登録した接続が使える会話を開き、次の文を送ります。</p>
           <blockquote class="mt-2 border-l-2 border-gray-300 pl-3">この世界の地図、どこまで見えてる？　StoryMapEditorで今開いている作品の名前と、どの画面が見えているか教えて。</blockquote>
           <p>返ってきた作品名と画面が手元の表示に合えば、接続できています。</p>
           <p>地域で施設を1つ選んで、「今選んだ施設の名前を教えて。周りの地図も見せて」と続けることもできます。</p>

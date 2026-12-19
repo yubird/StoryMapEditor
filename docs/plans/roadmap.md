@@ -4,6 +4,7 @@
 
 | 計画・概要 | 進捗・検討資料 | 対応する現行仕様 |
 | --- | --- | --- |
+| 1.5.0 下書き画像レイヤー（#6）、MCP認証とChatGPT設定例の更新、地域の色差修正（#20） | [#6 仕様検討中・MCP移行方針決定](1.5.0/README.md) | [MCP設定](../specs/L4/ui.application-menu.md)・ [描画順](../specs/L4/ui.drawing-area.md)・[保存](../specs/L1/io.package-file.md)・[描画キャッシュ](../specs/L4/ui.render-cache.md) |
 
 リリースはパッチも含めて版ごとに、独立した計画は作業ごとに着手時に登録する。`main` にマージしたら完了欄に移す。[計画と作業フォルダの運用](../specs/application-version.md#文書の役割と保存形式との区別)
 
@@ -59,7 +60,5 @@
 
 - [#1 FinderのQuick Lookで .smepkg の地域概観をプレビューする](https://github.com/yubird/StoryMapEditor/issues/1)
 - [#5 Electrobun版を試作し、macOSでElectron版と比較する（PoC）](https://github.com/yubird/StoryMapEditor/issues/5)
-- [#6 ワールド・地域・間取りに画像を下書きとして表示できるレイヤーを追加する](https://github.com/yubird/StoryMapEditor/issues/6)
 - [#12 【継続】機能を横断して現行仕様・実装・テストを照合し、保守しやすい形に整理する](https://github.com/yubird/StoryMapEditor/issues/12)
-- [#20 地域の低倍率表示で地形を塗り戻すと部分再描画後に微小な色差が残る](https://github.com/yubird/StoryMapEditor/issues/20)
 - [#21 MCP画像で施設本体を薄くしたまま施設名だけ通常の濃さで表示できるようにする](https://github.com/yubird/StoryMapEditor/issues/21)
