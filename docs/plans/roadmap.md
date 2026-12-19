@@ -61,4 +61,7 @@
 - [#1 FinderのQuick Lookで .smepkg の地域概観をプレビューする](https://github.com/yubird/StoryMapEditor/issues/1)
 - [#5 Electrobun版を試作し、macOSでElectron版と比較する（PoC）](https://github.com/yubird/StoryMapEditor/issues/5)
 - [#12 【継続】機能を横断して現行仕様・実装・テストを照合し、保守しやすい形に整理する](https://github.com/yubird/StoryMapEditor/issues/12)
+  - [#24 モード間実装と設計精査](https://github.com/yubird/StoryMapEditor/issues/24)
 - [#21 MCP画像で施設本体を薄くしたまま施設名だけ通常の濃さで表示できるようにする](https://github.com/yubird/StoryMapEditor/issues/21)
+- [#22 閲覧専用モードの廃止と複数ウィンドウの必要性を検討する](https://github.com/yubird/StoryMapEditor/issues/22)
+- [#23 複数作品をタブで開き、タブごとに上書き保護を切り替える案を検討する](https://github.com/yubird/StoryMapEditor/issues/23)
