@@ -1,6 +1,6 @@
 # .smepkg v13.1（StoryMapEditor 1.5.0向け）
 
-[1.5.0の計画](../../../docs/plans/1.5.0/README.md)のQ8・Q11・Q12に基づく保存形式の定義。開発版の本体で読み書きに対応。現行の公開版は[v13.0](../v13.0/package.md)を使用する。
+StoryMapEditor 1.5.0で保存する形式。[v13.0](../v13.0/package.md)も直接読み込める。[本体の保存と読み込み](../../../docs/specs/L1/io.package-file.md)を参照する。
 
 ## パッケージ構成
 

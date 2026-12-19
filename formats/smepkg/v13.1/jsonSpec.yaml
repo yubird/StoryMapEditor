@@ -1,4 +1,4 @@
-status: StoryMapEditor 1.5.0向けv13.1の項目定義（開発版の本体で読み書きに対応）。下書き画像の格納方法・数値表現はpackage.mdを参照。
+status: StoryMapEditor 1.5.0向けv13.1の項目定義。下書き画像の格納方法・数値表現はpackage.mdを参照。
 purpose: 人が読む項目説明。JSON Schemaではない。パスはZstandard展開後の名前。保存時の圧縮対象とファイル構成はpackage.mdを参照。
 format: {formatVersion: 13, subsetVersion: 1}
 notation:

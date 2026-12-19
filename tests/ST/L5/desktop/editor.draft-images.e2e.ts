@@ -1,13 +1,17 @@
 import { test, expect, _electron, type Page } from '@playwright/test';
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, truncate } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { approveSave, focusPage, invokeMenu, quitApp, replayNativeHistory, waitForNativeMenu } from '../../../helpers/desktop-editor.ts';
+import { crc32 } from 'node:zlib';
+import { approveSave, focusPage, invokeMenu, quitApp, replayNativeHistory, resetNativeView, waitForNativeMenu } from '../../../helpers/desktop-editor.ts';
 import { DraftRegistry } from '../../../../src/desktop/draft-images.ts';
 import { WorkPackage } from '../../../../src/features/persistence/work-package.ts';
 import { encodeTilePng } from '../../../../src/features/persistence/tile-png.ts';
 import { sampleWorkFiles, clickWorld, worldCell } from '../../../helpers/world-editor.ts';
 import { createPackageZip } from '../../../../src/features/persistence/package-zip.ts';
-import { canvasPoint } from '../../../helpers/canvas.ts';
+import { structureDocument } from '../../../helpers/structure.ts';
+import { encodeFixture } from '../../../helpers/package-codec.ts';
+import { VIEW_MARGIN } from '../../../../src/features/canvas/viewport.ts';
+import { canvasPoint, enterRegionFromWorld, enterFloorplan, selectFacility, switchFloor } from '../../../helpers/canvas.ts';
 
 /** 下書きの登録先を試験ごとに分けて本体を起動する。@param directory 設定の保存先 @returns 起動した本体 */
 function launchEditor(directory:string) {
@@ -487,6 +491,12 @@ test('下書き画像の差し替え時に管理一覧・パネル・描画の�
     async function refocus():Promise<void> {
       await page.evaluate(/** ウィンドウのフォーカスを通知する。@param なし @returns なし */ ()=>{window.dispatchEvent(new Event('focus'));});
     }
+    const tooLarge=128*1024*1024+1;
+    await truncate(file,tooLarge);
+    await panel.getByText('追加する',{exact:true}).click();
+    await expect(panel).toContainText('128MiB以下');
+    await expect(panel.locator('.fixture-preset-row')).toHaveCount(0);
+    await writeFile(file,green);
     await panel.getByText('追加する',{exact:true}).click();
     await expect(thumbnail).toBeVisible();
     const original=await thumbnail.getAttribute('src'), id=await panel.locator('.fixture-preset-row').getAttribute('data-draft-id');
@@ -522,10 +532,17 @@ test('下書き画像の差し替え時に管理一覧・パネル・描画の�
     await expect(manager).toContainText('参照可能');
     await expect(manager.getByRole('checkbox')).toBeChecked();
     await expect.poll(color).toBeLessThan(background-40);
-    // チャンク構造を保ったままIHDRのビット深度を壊し、本体のデコード検査も通す。
+    // CRCは合わせてビット深度だけを壊し、本体のデコード検査で拒否させる。
     const broken=Buffer.from(green);
     broken[24]=0;
+    broken.writeUInt32BE(crc32(broken.subarray(12,29)),29);
     await writeFile(file,broken);
+    await refocus();
+    await expect(manager).toContainText('参照不可');
+    await writeFile(file,green);
+    await refocus();
+    await expect(manager).toContainText('参照可能');
+    await truncate(file,tooLarge);
     await refocus();
     await expect(manager).toContainText('参照不可');
     await manager.getByText('閉じる').click();
@@ -534,6 +551,9 @@ test('下書き画像の差し替え時に管理一覧・パネル・描画の�
     await expect(toggle).not.toBeChecked();
     await expect(thumbnail).toBeHidden();
     await expect.poll(color).toBe(background);
+    await panel.getByText('再指定',{exact:true}).click();
+    await expect(panel).toContainText('128MiB以下');
+    await expect(panel.locator('.fixture-preset-row')).toHaveAttribute('data-draft-id',id!);
 
     const missing=join(directory,'missing.smepkg');
     await app.evaluate(approveSave,missing);
@@ -624,4 +644,135 @@ test('下書き画像の管理は空でも高さを保ち、登録行だけを�
     expect(await layout()).toEqual(small);
     await close.click();
   } finally {await app.evaluate(quitApp);await app.close();}
+});
+
+test('途中の空白行列を削除・Undo・Redoしても配置を保ち、間取りの全階で画像を共有する',/** 4階層の作品を編集し、設定の異なる環境でも開く。@param fixtures 実行環境 @param info 試験出力 @returns 完了 */ async ({},info)=>{
+  test.setTimeout(90000);
+  const directory=resolve(info.outputDir),first=join(directory,'first'),second=join(directory,'second');
+  await mkdir(first,{recursive:true});
+  await mkdir(second,{recursive:true});
+  const original=join(first,'first.png'),other=join(first,'other.png'),copy=join(second,'copy.png');
+  const png=await encodeTilePng(32,32,new Uint8Array(1024).fill(1),['#000000','#ff0000']);
+  await writeFile(original,png);
+  const wide=await encodeTilePng(32,16,new Uint8Array(512).fill(1),['#000000','#00ff00']);
+  // Exif Orientation 6（時計回り90度）を付けても、元の横長の画素配置で表示する。
+  const exif=Buffer.from('0000001a6558496649492a0008000000010012010300010000000600000000000000b7481129','hex');
+  const rotated=Buffer.concat([wide.subarray(0,33),exif,wide.subarray(33)]);
+  await writeFile(other,rotated);
+  await writeFile(copy,png);
+  const doc=structureDocument(), app=await launchEditor(first);
+  /** ダイアログで試験用PNGを選ぶ。@param editor 本体 @param path 画像パス @returns 完了 */
+  async function choose(editor:typeof app,path:string):Promise<void>{
+    await editor.evaluate(/** 選択結果を設定する。@param electron API @param file 画像 @returns なし */ ({dialog},file)=>{
+      dialog.showOpenDialog=/** 単一画像を返す。@param なし @returns 選択結果 */ async ()=>({canceled:false,filePaths:[file]});
+    },path);
+  }
+  /** 指定名で保存し、ディスク上の配置を読み直す。@param editor 本体 @param path 保存先 @returns 下書き設定 */
+  async function save(editor:typeof app,path:string){
+    await waitForNativeMenu(editor,'save-as');
+    await editor.evaluate(approveSave,path);
+    await editor.evaluate(invokeMenu,'save-as');
+    await expect.poll(/** 保存先を確認する。@param なし @returns 作品サイズ */ async ()=>{try{return (await readFile(path)).length;}catch{return 0;}}).toBeGreaterThan(0);
+    return (await WorkPackage.open(new Blob([await readFile(path)]))).drawingBase().draftImages!;
+  }
+  const transfer=join(directory,'transfer.smepkg');
+  try {
+    const page=await app.firstWindow(), panel=page.locator('.draft-panel');
+    await page.locator('#file').setInputFiles({name:'levels.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(doc))});
+    await expect(page.locator('#status')).toContainText('読み込みました');
+    await page.locator('[data-panel=draft-images]').click();
+    await choose(app,original);
+    await panel.getByText('追加する',{exact:true}).click();
+    await panel.getByText('現在のワールドに割り当て').click();
+    await enterRegionFromWorld(page);
+    await panel.getByText('現在の地域に割り当て').click();
+    /** 端に空白を2つ足し、その内側だけ削除する。@param mode 図面 @param size 元の一辺 @returns 完了 */
+    async function editGrid(mode:string,size:number):Promise<void>{
+      const before=await save(app,join(directory,mode+'-before.smepkg'));
+      const info=page.locator('#map-info');
+      for(const edge of ['add-left','add-top']){
+        await waitForNativeMenu(app,edge);
+        await app.evaluate(invokeMenu,edge);
+        await page.getByRole('dialog').locator('input[name=count]').fill('2');
+        await page.getByRole('dialog').getByRole('button',{name:'確定',exact:true}).click();
+      }
+      await expect(info).toContainText((size+2)+' × '+(size+2));
+      for (const column of [true,false]){
+        await page.locator('#stage').evaluate(resetNativeView,VIEW_MARGIN);
+        const p=await canvasPoint(page,{x:1.5,y:1.5});
+        await page.locator('#map-canvas').click({position:column?{x:p.x,y:16}:{x:16,y:p.y}});
+        await page.keyboard.press('Delete');
+        await expect(info).toContainText((size+1)+' × '+(column?size+2:size+1));
+      }
+      for(const action of ['delete','undo','redo'] as const){
+        if(action!=='delete') {
+          await replayNativeHistory(app,page,action);
+          await replayNativeHistory(app,page,action);
+        }
+        const n=size+(action==='undo'?2:1);
+        await expect(info).toContainText(n+' × '+n);
+        expect(await save(app,join(directory,mode+'-'+action+'.smepkg'))).toEqual(before);
+      }
+      for(let i=0;i<4;i++)await replayNativeHistory(app,page,'undo');
+      await expect(info).toContainText(size+' × '+size);
+    }
+    await editGrid('region',doc.cols);
+    await selectFacility(page,doc.facilities[0],doc.division);
+    await enterFloorplan(page);
+    await panel.getByText('現在の間取りに割り当て').click();
+    /** 各階の割り当てと実際に読み込んだ画像の比率を確認する。@param name 画像名 @param aspect 縦横比 @returns 完了 */
+    async function checkLevels(name:string,aspect:number):Promise<void>{
+      for(const level of ['地下1階','2階','3階','1階']){
+        await switchFloor(page,level);
+        await expect(panel.locator('.draft-current')).toHaveText(name);
+        await expect(panel.getByRole('switch')).toBeChecked();
+        await panel.getByRole('button',{name:'下書き画像を調整'}).click();
+        const frame=page.locator('.draft-frame');
+        await expect(frame).toBeVisible();
+        const box=(await frame.boundingBox())!;
+        expect(box.width/box.height).toBeCloseTo(aspect,2);
+        await page.keyboard.press('Escape');
+        await expect(frame).toHaveCount(0);
+      }
+    }
+    await checkLevels('下書き1',1);
+    await choose(app,other);
+    await panel.getByText('追加する',{exact:true}).click();
+    const thumbnail=panel.locator('.draft-thumbnail');
+    await expect.poll(/** サムネイルの元寸法を確認する。@param なし @returns 幅と高さ */ async ()=>thumbnail.evaluate(
+      /** 画像本来の大きさを読む。@param img サムネイル @returns 寸法 */ (img:HTMLImageElement)=>[img.naturalWidth,img.naturalHeight]
+    )).toEqual([32,16]);
+    await panel.getByText('現在の間取りに割り当て').click();
+    await checkLevels('下書き2',2);
+    expect(await readFile(other)).toEqual(rotated);
+    await editGrid('plan',doc.facilities[0].floorplan!.cols);
+    const saved=await save(app,transfer);
+    expect(saved.placements).toHaveLength(3);
+    expect(saved.placements).toContainEqual(expect.objectContaining({target:'floorplan',imageId:saved.images[1].id}));
+  } finally {await app.evaluate(quitApp);await app.close();}
+  const bytes=await readFile(transfer), previous=(await WorkPackage.open(new Blob([bytes]))).drawingBase().draftImages!;
+  const destination=await launchEditor(second);
+  try {
+    const page=await destination.firstWindow(), panel=page.locator('.draft-panel');
+    await page.locator('#file').setInputFiles(transfer);
+    await expect(page.locator('#status')).toContainText('読み込みました');
+    await page.locator('[data-panel=draft-images]').click();
+    await expect(panel.locator('.fixture-preset-name')).toHaveText(['下書き1（参照不可）','下書き2（参照不可）']);
+    await expect(panel.getByRole('switch')).toBeDisabled();
+    await expect(panel.getByRole('switch')).not.toBeChecked();
+    expect(await save(destination,join(second,'missing.smepkg'))).toEqual(previous);
+    await choose(destination,copy);
+    await panel.locator('.fixture-preset-name').first().click();
+    await panel.getByText('再指定',{exact:true}).click();
+    await expect(panel.getByRole('switch')).toBeChecked();
+    const next=await save(destination,join(second,'relinked.smepkg'));
+    const id=next.images[0].id,old=previous.images[0].id;
+    expect(id).not.toBe(old);
+    const expected=structuredClone(previous);
+    expected.images[0].id=id;
+    for(const placement of expected.placements)if(placement.imageId===old)placement.imageId=id;
+    expect(next).toEqual(expected);
+    expect(await readFile(transfer)).toEqual(bytes);
+    expect((await new DraftRegistry(first).list([old]))[0].available).toBe(true);
+  } finally {await destination.evaluate(quitApp);await destination.close();}
 });

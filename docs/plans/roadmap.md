@@ -4,7 +4,7 @@
 
 | 計画・概要 | 進捗・検討資料 | 対応する現行仕様 |
 | --- | --- | --- |
-| 1.5.0 下書き画像レイヤー（#6）、MCP認証とChatGPT設定例の更新、地域の色差修正（#20） | [#6 本体確認待ち・新トークンでのMCP疎通確認済み](1.5.0/README.md) | [MCP設定](../specs/L4/ui.application-menu.md)・ [描画順](../specs/L4/ui.drawing-area.md)・[保存](../specs/L1/io.package-file.md)・[描画キャッシュ](../specs/L4/ui.render-cache.md) |
+| 1.5.0 下書き画像レイヤー（#6）、MCP認証とChatGPT設定例の更新、地域の色差修正（#20） | [本体・変換アプリのマージ前確認](1.5.0/README.md) | [MCP設定](../specs/L4/ui.application-menu.md)・ [描画順](../specs/L4/ui.drawing-area.md)・[保存](../specs/L1/io.package-file.md)・[描画キャッシュ](../specs/L4/ui.render-cache.md) |
 
 リリースはパッチも含めて版ごとに、独立した計画は作業ごとに着手時に登録する。`main` にマージしたら完了欄に移す。[計画と作業フォルダの運用](../specs/application-version.md#文書の役割と保存形式との区別)
 

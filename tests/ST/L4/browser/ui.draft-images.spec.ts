@@ -35,3 +35,59 @@ test('下書きは背景の上で透過し、通常・低倍率とも地形の�
     expect(s.output).toBe(s.plainOutput);
   }
 });
+
+test('ワールド・地域・間取りで種類別の透過とリセットを切り替えても下書きの不透明度を保つ',/** 下書きの有無で画素を比較する。@param fixtures ブラウザ @returns 完了 */ async ({page})=>{
+  await page.goto('/');
+  const results=await page.evaluate(/** 地形2種と床材2種を別々に切り替える。@param なし @returns 条件ごとの比較結果 */ async ()=>{
+    const mapPath='/src/features/map/document.ts',planPath='/src/features/floorplan/document.ts',worldPath='/src/features/world/editing.ts';
+    const renderPath='/src/features/canvas/render.ts',floorPath='/src/features/floorplan/render.ts',filterPath='/src/features/selection-filter/model.ts';
+    const {createDocument,addFacility}=await import(mapPath),{createFloorplan}=await import(planPath),{worldState}=await import(worldPath);
+    const {drawDocument}=await import(renderPath),{drawFloorplan}=await import(floorPath),filter=await import(filterPath);
+    const region=createDocument(64,64), plan=createFloorplan(region,addFacility(region,40,40),false);
+    const world=worldState({name:'試験',cols:64,rows:64,north:'top',cellKilometers:2,wideWorldApproved:false}).drawing;
+    const canvas=document.createElement('canvas');canvas.width=canvas.height=384;
+    const ctx=canvas.getContext('2d')!;
+    ctx.fillStyle='red';ctx.fillRect(0,0,384,384);
+    const layer={image:await createImageBitmap(canvas),placement:{x:0,y:0,baseWidth:12,scale:1,rotation:0,opacity:30}};
+    const samples=[];
+    for (const [mode,doc] of [['world',world],['region',region],['floorplan',plan]] as const) {
+      const floor=mode==='floorplan',keys=floor?['floor-wood','floor-tatami']:['water','forest'];
+      for(let y=2*doc.division;y<6*doc.division;y++) for(let x=2*doc.division;x<8*doc.division;x++){
+        const first=x<5*doc.division;
+        if(floor)doc.floors[x+','+y]=first?'wood':'tatami';
+        else doc.paint[x+','+y]=first?'water':'forest';
+      }
+      /** 空白と塗りつぶしの中央を採色する。@param draft 下書きあり @returns 緑成分 */
+      function sample(draft:boolean):number[]{
+        const hidden=filter.displayExcluded.size?filter.displayExcluded:undefined, image=draft?layer:undefined;
+        if(floor)drawFloorplan(ctx,doc,32,0,0,true,undefined,undefined,undefined,[],{},undefined,undefined,undefined,undefined,false,false,hidden,image);
+        else drawDocument(ctx,doc,32,0,0,true,undefined,undefined,undefined,hidden,image);
+        return [3,6,9].map(/** グリッド線を避ける。@param x 列 @returns 緑成分 */ x=>ctx.getImageData(x*32+12,108,1,1).data[1]);
+      }
+      filter.resetSelectionFilter();
+      const original=sample(true);
+      for (const off of [[],[keys[0]],[keys[1]],keys]) {
+        const restore=filter.beginDraftFilter(new Set(off));
+        const shown=sample(true),plain=sample(false);
+        restore();
+        filter.excluded.add(keys[0]);
+        const normal=sample(true);
+        filter.resetSelectionFilter();
+        samples.push({mode,off,keys,shown,plain,original,normal,reset:sample(true)});
+      }
+    }
+    layer.image.close();
+    return samples;
+  });
+  for (const s of results) {
+    expect(s.reset,s.mode).toEqual(s.original);
+    expect(s.shown[2]).toBe(s.original[2]);
+    expect(s.shown[2]).toBeLessThan(s.plain[2]);
+    expect(s.normal[1]).toBe(s.original[1]);
+    expect(s.normal[0]).not.toBe(s.original[0]);
+    for (const [i,key] of s.keys.entries()) {
+      if(s.off.includes(key))expect(s.shown[i],s.mode+' '+key).toBeLessThan(s.plain[i]);
+      else expect(s.shown[i],s.mode+' '+key).toBe(s.plain[i]);
+    }
+  }
+});

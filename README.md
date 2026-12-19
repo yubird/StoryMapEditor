@@ -12,12 +12,12 @@ StoryMapEditor は、物語の舞台を方眼の地図と間取りに描き、�
 
 ## ダウンロードと保存形式
 
-**[StoryMapEditor 1.4.1 をダウンロード](https://github.com/yubird/StoryMapEditor/releases/tag/v1.4.1)**（Apple Silicon搭載のMac向け）　[インストールと初回起動](#インストールと初回起動)
+**[StoryMapEditor 1.5.0 をダウンロード](https://github.com/yubird/StoryMapEditor/releases/tag/v1.5.0)**（Apple Silicon搭載のMac向け）　[インストールと初回起動](#インストールと初回起動)
 
 <details>
 <summary>過去のバージョンをダウンロード</summary>
 
-- [1.4.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.4.0)　[1.3.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.3.0)
+- [1.4.1](https://github.com/yubird/StoryMapEditor/releases/tag/v1.4.1)　[1.4.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.4.0)　[1.3.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.3.0)
 - [1.2.1](https://github.com/yubird/StoryMapEditor/releases/tag/v1.2.1)　[1.2.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.2.0)
 - [1.1.1](https://github.com/yubird/StoryMapEditor/releases/tag/v1.1.1)　[1.1.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.1.0)
 - [1.0.1](https://github.com/yubird/StoryMapEditor/releases/tag/v1.0.1)　[1.0.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.0.0)
@@ -30,7 +30,7 @@ StoryMapEditor は、物語の舞台を方眼の地図と間取りに描き、�
 
 | StoryMapEditor | 直接開ける形式 | 保存する形式 | [StoryMapConverter](#storymapconverter) での変換 |
 | --- | --- | --- | --- |
-| 1.5.0（開発中） | v13.0、v13.1 | v13.1 | v12.0、v13.0 → v13.1 |
+| 1.5.0 | v13.0、v13.1 | v13.1 | v12.0、v13.0 → v13.1 |
 | 1.1.0〜1.4.1 | v13.0 | v13.0 | v12.0 → v13.0 |
 | 1.0.0〜1.0.1 | v12.0 | v12.0 | 同梱なし |
 
@@ -38,11 +38,11 @@ StoryMapEditor は、物語の舞台を方眼の地図と間取りに描き、�
 
 ### 保存形式別の公式サンプル
 
-公開版1.4.1で試す場合は、**v13.0** をダウンロードし、本体の「作品を開く」で選んでください。v12.0のサンプルでは、同梱のStoryMapConverterで形式変換を試せます。
+1.5.0では **v13.1** と **v13.0** を「作品を開く」で直接開けます。v13.1のサンプルに下書き画像は登録されていません。手元のPNGを使う場合は、操作ガイドの「下書き画像」を参照してください。v12.0とv13.0のサンプルでは、同梱のStoryMapConverterで形式変換を試せます。
 
 | 保存形式 | 公式サンプル | 形式の仕様 |
 | --- | --- | --- |
-| v13.1（開発中） | [v13.1のサンプル](formats/smepkg/v13.1/StoryMapEditor-Sample-13.1.smepkg) | [v13.1の仕様](formats/smepkg/v13.1/package.md) |
+| v13.1 | [v13.1をダウンロード](https://raw.githubusercontent.com/yubird/StoryMapEditor/refs/heads/main/formats/smepkg/v13.1/StoryMapEditor-Sample-13.1.smepkg) | [v13.1の仕様](formats/smepkg/v13.1/package.md) |
 | v13.0 | [v13.0をダウンロード](https://raw.githubusercontent.com/yubird/StoryMapEditor/refs/heads/main/formats/smepkg/v13.0/StoryMapEditor-Sample-13.0.smepkg) | [v13.0の仕様](formats/smepkg/v13.0/package.md) |
 | v12.0 | [v12.0をダウンロード](https://raw.githubusercontent.com/yubird/StoryMapEditor/refs/heads/main/formats/smepkg/v12.0/StoryMapEditor-Sample-12.0.smepkg) | [v12.0の仕様](formats/smepkg/v12.0/package.md) |
 
@@ -56,14 +56,14 @@ StoryMapEditor 1.1.0以降のDMGに同梱しています。元の作品を残し
 - **ワールドの縮尺変更**　実距離を保ったまま縮尺を細かくできます。たとえば、1セル2kmの地図を1セル1kmにすると、縦横のセル数がそれぞれ2倍になります。広域モードが新たに必要な場合は承認を求め、広域の上限を超える場合は変更できません。
 - **構造チェックと修復**　家具の重なりなど、作品内の問題を検査します。修復する項目を選び、再検証後に承認すると保存できます。修復時は縮尺を維持します。形式の更新をオフにすると、元の保存形式のまま修復できます。
 
-開発版1.5.0では、v13.1の下書き画像の割り当てや調整値も図面ごとに検査・修復できます。端末に画像ファイルがなくても、作品内の設定が正しければ修復は不要です。
+1.5.0では、v13.1の下書き画像の割り当てや調整値も図面ごとに検査・修復できます。端末に画像ファイルがなくても、作品内の設定が正しければ修復は不要です。変換結果の検証に成功すると、保存先を一度だけ尋ねます。
 
 ### インストールと初回起動
 
-GitHub Releasesで同じ版の `.dmg` と `.dmg.sha256` を同じフォルダに保存してください。ターミナルでそのフォルダに移動し、次のコマンドで照合できます。例は1.4.1です。
+GitHub Releasesで同じ版の `.dmg` と `.dmg.sha256` を同じフォルダに保存してください。ターミナルでそのフォルダに移動し、次のコマンドで照合できます。例は1.5.0です。
 
 ```sh
-shasum -a 256 -c StoryMapEditor-1.4.1-arm64.dmg.sha256
+shasum -a 256 -c StoryMapEditor-1.5.0-arm64.dmg.sha256
 ```
 
 `OK` と表示されたらDMGを開き、StoryMapEditorを「アプリケーション」フォルダにドラッグします。作品の変換や修復を行う場合は、同じDMGからStoryMapConverterもコピーしてください。照合に失敗した場合は開かず、入手元とファイルを確認してください。
@@ -82,7 +82,7 @@ StoryMapEditorとStoryMapConverterは、Developer IDによる署名とAppleの�
 
 ### 動作確認済み環境
 
-StoryMapEditor 1.4.1とStoryMapConverter 1.4.1をmacOS 27.2.1、Apple M6、メモリ32GBのMacで確認しました。ほかのApple Silicon搭載Macでの動作や、対応するmacOSの下限は未確認です。
+StoryMapEditor 1.5.0とStoryMapConverter 1.5.0をmacOS 27.2.1、Apple M6、メモリ32GBのMacで確認しました。ほかのApple Silicon搭載Macでの動作や、対応するmacOSの下限は未確認です。
 
 ### 同じ作品を複数のアプリで開くとき
 
@@ -198,6 +198,8 @@ npm run test:dmg -- "release/StoryMapEditor-${version}-arm64.dmg"
 ## 機能と保存
 
 ワールド・地域・間取りを編集し、一つの作品ファイルとして保存できます。
+
+1.5.0から、[下書き画像](docs/specs/L4/ui.application-menu.md#下書き画像)パネルで手元の地図や間取り図を重ねて描けます。画像は端末上のファイルを参照します。作品には別名や配置を保存し、画像本体やファイルパスは含めません。
 
 StoryMapEditor 1.4.0以降の「表示 → 選択フィルター…」では、施設を動かさずに背面の地形を編集できます。「施設」のチェックを外して確定すると、施設が薄くなり、下の地形を選べます。設定はモードを移動しても保たれ、作品を開き直すと全項目がオンに戻ります。通常のPNG出力には影響しません。
 

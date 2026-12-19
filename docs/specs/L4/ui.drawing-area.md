@@ -60,6 +60,7 @@
 | W200 | 基準セル線 | 分割線なし。[倍率条件](#倍率と概観)による |
 | W150 | 名称範囲の塗り・輪郭 | 表示指定のある範囲 |
 | W100 | 地形 | セルの色をブロック画像にまとめる |
+| W075 | [下書き画像](ui.application-menu.md#下書き画像) | 編集専用。元の透過に図面別の不透明度を掛け、描画域で切り抜く |
 | W050 | 図面背景 | 未塗装部分に見える地色 |
 | W000 | 外側の背景 | BOTTOM |
 
@@ -93,6 +94,7 @@
 | R250 | 線路 | [線路の表示](#線路の表示)に従い、地形を残して上に描く |
 | R200 | 名称範囲の塗り・輪郭 | 線路の奥。非表示でもR450は別判定 |
 | R100 | 地形・道路・段差 | 同じセルの地形色は1種類。街道・その他の道もこの色を使い、段差の模様を重ねて画像化 |
+| R075 | [下書き画像](ui.application-menu.md#下書き画像) | 編集専用。元の透過に図面別の不透明度を掛け、描画域で切り抜く |
 | R050 | 図面背景 | 未塗装部分の地色 |
 | R000 | 外側の背景 | BOTTOM |
 
@@ -136,6 +138,7 @@
 | F180 | 段差 | 下地に重ねる段の模様。階層接続の階段とは別 |
 | F150 | 床材・穴 | 床材色または穴の色。地形とは別に描く |
 | F100 | 地形・道路 | 地形と道路のセル色 |
+| F075 | [下書き画像](ui.application-menu.md#下書き画像) | 編集専用。元の透過に図面別の不透明度を掛け、描画域で切り抜く |
 | F050 | 図面背景 | 地下1階のみ背景色が異なる |
 | F000 | 外側の背景 | BOTTOM |
 
@@ -223,6 +226,8 @@
 
 ## 閲覧と画像出力
 
+下書き画像は編集時の図面背景と地形の間に描く。閲覧専用画面、PNG出力、MCPの画像・凡例には含めない。
+
 画面と画像は同じ描画処理を部分的に共有する。画面で見えている補助表示がそのまま出力されるとは限らない。
 
 | 項目 | 編集画面 | 閲覧専用画面 | PNG書き出し | MCP `render_map` |
@@ -252,6 +257,8 @@
 
 | 種別 | 処理名・ケース名 | 概要 | 参照先 |
 | --- | --- | --- | --- |
+| 実装 | drawDraft | 位置・倍率・回転・透過と描画範囲 | [render.ts](../../../src/features/draft-images/render.ts) |
+| テスト | ワールド・地域・間取りで種類別の透過とリセットを切り替えても下書きの不透明度を保つ | 3モードの画素比較 | [ui.draft-images.spec.ts](../../../tests/ST/L4/browser/ui.draft-images.spec.ts) |
 | 実装 | `filteredOpacity` / `drawMapBlock` / `drawPlanTerrain` | 薄い表示の不透明度と下地の描き分け | [model.ts](../../../src/features/selection-filter/model.ts)・[render.ts](../../../src/features/canvas/render.ts)・[render-cache.ts](../../../src/features/floorplan/render-cache.ts) |
 | テスト | 地域の選択フィルターは施設の背面編集・Undo・一括切り替え・作図ロックに対応する | 背面の塗り、施設の再選択、Undoと設定の維持 | [ui.application-menu.e2e.ts](../../../tests/ST/L4/desktop/ui.application-menu.e2e.ts) |
 | 実装 | `CANVAS_METRICS` / `MAP_BLOCK_SIZE` / `SUBTITLE_SCALE` | 方眼・背景余白・文字の寸法、地図ブロックと補足の倍率 | [metrics.ts](../../../src/features/canvas/metrics.ts)・[map-blocks.ts](../../../src/features/canvas/map-blocks.ts)・[defaults.ts](../../../src/features/labels/defaults.ts) |

@@ -10,6 +10,8 @@
 
 差分の同期と保存元の保持は[作業領域](../L2/io.workspace.md#作品の作業領域と読み込み)、モードをまたぐ操作や保存時点の表示は[作品のUndo／Redo](../L5/editor.work-history.md#作品のundoredo)を参照する。
 
+[下書き画像](../L4/ui.application-menu.md#下書き画像)の配置変更は図面と変更前後の配置を保持する。再指定時はUndo・Redo両方の旧UUIDを新UUIDに置換する。削除時は対象への参照を外し、差がなくなった履歴を除く。
+
 ## 関連実装・テスト
 
 | 種別 | 処理名 | 概要 | リンク |
@@ -25,3 +27,5 @@
 | テスト | UndoとRedoの双方から参照される保存元を保持し分岐で解放する | 履歴から参照中の保存元を保持し、分岐後に不要な保存元を解放することを確認する | [model.work-history.test.ts](../../../tests/UT/L3/model.work-history.test.ts) |
 | テスト | 履歴の途中で派生値を確定しても編集通番・保存位置・Redoを保つ | 履歴位置と編集通番の維持を検証する | [model.work-history.test.ts](../../../tests/UT/L3/model.work-history.test.ts) |
 | テスト | 建具プリセットの確定を挟んでも範囲の反映は図面の差分だけを更新する | 図面以外のプリセット変更の保持を検証する | [model.work-history.test.ts](../../../tests/UT/L3/model.work-history.test.ts) |
+| 実装 | replaceDraftId | 下書きの再指定・削除を履歴へ反映する | [work-history.ts](../../../src/features/history/work-history.ts) |
+| テスト | 画像の再指定と削除をUndo・Redoの両側に反映し、消えた図面を保存しない | 画像の参照を置き換え、無効な履歴を除く | [model.draft-images.test.ts](../../../tests/UT/L3/model.draft-images.test.ts) |
