@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { officialSamplePath } from '../../../../scripts/official-sample.ts';
 import { buildCandidate, inspect, openForConversion } from '../../../../src/features/format-converter/package-file.ts';
-import { encodeNewWork, WorkPackage } from '../../../../src/features/persistence/work-package.ts';
+import { encodeV130 } from '../../../helpers/converter-work.ts';
+import { WorkPackage } from '../../../../src/features/persistence/work-package.ts';
 import { PackageZip } from '../../../../src/features/persistence/package-zip.ts';
 import { WORLD_SCALES } from '../../../../src/modes/world/config.ts';
 import { worldState } from '../../../../src/features/world/editing.ts';
@@ -57,7 +58,7 @@ test('全縮尺のタイル端と広域承認を保存往復で検証する', /*
     const state = worldState({ cols: 129, rows: 64, cellKilometers: from, name: '端', north: 'top', wideWorldApproved: false });
     state.drawing.paint['128,63'] = 'forest';
     state.drawing.paint['127,63'] = 'water';
-    const source = await encodeNewWork(state, time);
+    const source = await encodeV130(state, time);
     for (const to of WORLD_SCALES) if (to < from) {
       const factor = from / to, approve = 129 * factor > 2048;
       if (approve) await assert.rejects(buildCandidate(source, { ...options, scale: to }), /広域/);
@@ -70,5 +71,5 @@ test('全縮尺のタイル端と広域承認を保存往復で検証する', /*
     }
   }
   const huge = worldState({ cols: 64, rows: 2049, cellKilometers: 2, name: '上限', north: 'top', wideWorldApproved: true });
-  await assert.rejects(buildCandidate(await encodeNewWork(huge, time), { ...options, approve: true }), /寸法/);
+  await assert.rejects(buildCandidate(await encodeV130(huge, time), { ...options, approve: true }), /寸法/);
 });

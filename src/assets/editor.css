@@ -473,10 +473,10 @@ wa-button.palette-row::part(label) { display: grid; grid-template-columns: 28px 
 .entrance-settings > div > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 
 .brush-mode-menu wa-button svg { width:20px; height:20px; flex:none; }
-.workspace.shape-editing, .world-main.shape-editing { --tools-width:0px; }
-.workspace.shape-editing > .sidebar:not(.inspector), .world-main.shape-editing > .world-tools { display:none; }
-.shape-editing > .map-area { grid-column:2; }
-.shape-editing > :is(.inspector, .world-info) { grid-column:3; }
+.workspace:is(.shape-editing,.draft-editing), .world-main:is(.shape-editing,.draft-editing) { --tools-width:0px; }
+.workspace:is(.shape-editing,.draft-editing) > .sidebar:not(.inspector), .world-main:is(.shape-editing,.draft-editing) > .world-tools { display:none; }
+:is(.shape-editing,.draft-editing) > .map-area { grid-column:2; }
+:is(.shape-editing,.draft-editing) > :is(.inspector, .world-info) { grid-column:3; }
 .shape-editing .canvas-tool-overlays { z-index:6; }
 .shape-palette {
   display:flex;
@@ -506,11 +506,15 @@ wa-button.palette-row::part(label) { display: grid; grid-template-columns: 28px 
   pointer-events:none;
 }
 
-#app-settings > wa-switch { display: block; width: fit-content; }
-#app-settings > wa-switch ~ wa-switch { margin-top: 12px; }
+#app-settings section + section { margin-top: 22px; }
+#app-settings .section-heading { margin-bottom: 12px; }
+#app-settings wa-switch { display: block; width: fit-content; }
+#app-settings wa-button + wa-switch { margin-top: 12px; }
+#app-settings .mcp-details { margin-inline-start: 34px; }
 #app-settings .mcp-port { margin-top: 16px; }
 #app-settings .mcp-port > wa-number-input { flex: 1; min-width: 0; }
-#app-settings > wa-input { display: block; margin: 16px 0 10px; }
+#app-settings .mcp-details wa-input { display: block; margin: 16px 0 10px; }
+#app-settings > .dialog-actions { padding-top: 16px; border-top: 1px solid var(--editor-divider); }
 
 .light-preset-fields { display: grid; gap: 12px; margin-block: 16px; }
 .light-preset-fields > label { display: grid; gap: 4px; }

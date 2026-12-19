@@ -1,6 +1,7 @@
 import { labelButton, pressButton, themedButton } from '../components/themed-button.ts';
 import { InputDialog } from '../components/dialog.ts';
 import { ToolTooltip } from '../components/tool-tooltip.ts';
+import draftIcon from '../assets/tabler/photo-edit.svg?raw';
 import paletteIcon from '../assets/tabler/palette.svg?raw';
 import fixtureIcon from '../assets/tabler/home-2.svg?raw';
 import scenarioIcon from '../assets/tabler/book.svg?raw';
@@ -12,6 +13,7 @@ import runIcon from '../assets/tabler/run.svg?raw';
 
 const panels = [
   ['palette', 'カラーパレット', 'palette', paletteIcon],
+  ['draft-images', '下書き画像', 'photo-edit', draftIcon],
   ['travel-modes', '移動手段設定', 'run', runIcon],
   ['fixture-presets', '建具設定', 'home-2', fixtureIcon],
   ['light-presets', '光源プリセット', 'bulb', lightIcon],

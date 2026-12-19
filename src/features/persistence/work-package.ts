@@ -1,3 +1,4 @@
+import { savedDrafts, validateDraftImages, type DraftImages } from '../draft-images/model.ts';
 import type { WorldPosition } from '../world/position.ts';
 import { readRoutes, readTravelPresets, saveTravelPresets } from '../routing/persistence.ts';
 import type { TravelMode, LineRoute } from '../routing/network.ts';
@@ -60,9 +61,9 @@ const decoder = new TextDecoder('utf-8', { fatal: true });
 /** マニフェストが対応する作品形式を指定しているか検証する。@param value 保存形式番号 @returns なし */
 function requireWorkFormat(value: unknown): void {
   const format = readPackageFormat(value), label = `v${format.formatVersion}.${format.subsetVersion}`;
-  if (format.formatVersion === TILED_WORK_FORMAT.formatVersion && format.subsetVersion === TILED_WORK_FORMAT.subsetVersion) return;
+  if (format.formatVersion === TILED_WORK_FORMAT.formatVersion && (format.subsetVersion === 0 || format.subsetVersion === TILED_WORK_FORMAT.subsetVersion)) return;
   const guidance = format.formatVersion >= TILED_WORK_FORMAT.formatVersion ? '対応する新しいStoryMapEditorへ更新してください。'
-    : label === 'v12.0' ? 'StoryMapConverterでv13.0に変換してください。' : '対応形式はv13.0です。';
+    : label === 'v12.0' ? 'StoryMapConverterで変換してください。対応形式はv13.0とv13.1です。' : '対応形式はv13.0とv13.1です。';
   throw new Error(`対応していない作品の保存形式 ${label} です。${guidance}`);
 }
 
@@ -121,7 +122,7 @@ export async function encodeNewWork(state: WorldState, savedTimestamp: string): 
   await saveDrawingTiles(files, 'world', drawingData, object(info), 'world');
   const documents: Record<string, unknown> = {
     'manifest.json': { fileInfo: { format: { ...TILED_WORK_FORMAT }, savedTimestamp }, regions: [] },
-    'world.json': { worldInfo: info, ...(state.viewport === undefined ? {} : { viewport: worldViewport(state.viewport) }), drawingData, scenarioLayers: state.scenarioLayers, indexes: { furnitureNames: {} } },
+    'world.json': { worldInfo: info, draftImages: savedDrafts(state.draftImages, []), ...(state.viewport === undefined ? {} : { viewport: worldViewport(state.viewport) }), drawingData, scenarioLayers: state.scenarioLayers, indexes: { furnitureNames: {} } },
     'palettes.json': { world: state.palette, ...defaultPalettes() },
     'travel-presets.json': saveTravelPresets(state.travelModes),
     'light-presets.json': saveLightPresets(state.lightPresets),
@@ -233,6 +234,10 @@ export class WorkPackage {
     const tiles = new WorkTileArchive(tileNames, floorplans, zip.read.bind(zip));
     const world = object(await readJson(zip, 'world.json')), info = object(world.worldInfo), drawing = object(world.drawingData);
     const comments = object(await readJson(zip, 'comments.json'));
+    if ('draftImages' in world) {
+      if (readPackageFormat(fileInfo.format).subsetVersion !== 1) throw new Error('この保存形式では下書き画像を使用できません。');
+      validateDraftImages(world.draftImages, floorplans, planIds);
+    }
     prepare?.(world, comments);
     worldViewport(world.viewport);
     if (typeof info.name !== 'string' || typeof info.cols !== 'number' || typeof info.rows !== 'number' || typeof info.cellKilometers !== 'number' || typeof info.wideWorldApproved !== 'boolean' || worldCreationError(info.name, info.cols, info.rows, info.cellKilometers, info.wideWorldApproved) || !['top', 'right', 'bottom', 'left'].includes(String(info.north))) throw new Error('ワールドの設定が不正です。');
@@ -388,7 +393,7 @@ export class WorkPackage {
     return files;
   }
 
-  /** 元の形式を維持して共有プリセットを保存用コピーへ反映する。@param presets 保存する光源プリセット @param travelModes 作品の移動手段 @returns 保存用ファイル一覧 */
+  /** 保存用コピーの形式を更新し、共有プリセットを反映する。@param presets 保存する光源プリセット @param travelModes 作品の移動手段 @returns 保存用ファイル一覧 */
   private async copyFilesForSave(presets = this.lightPresets, travelModes = this.travelModes): Promise<Map<string, Uint8Array<ArrayBuffer>>> {
     const files: TileFiles = new Map();
     for (const name of this.zip.names()) {
@@ -397,6 +402,8 @@ export class WorkPackage {
     }
     const encoder = new TextEncoder(), manifest = object(JSON.parse(decoder.decode(files.get('manifest.json'))));
     requireWorkFormat(object(manifest.fileInfo).format);
+    object(manifest.fileInfo).format = TILED_WORK_FORMAT;
+    files.set('manifest.json',encoder.encode(JSON.stringify(manifest)));
     files.set('travel-presets.json',encoder.encode(JSON.stringify(saveTravelPresets(travelModes))));
     files.set('light-presets.json',encoder.encode(JSON.stringify(saveLightPresets(presets))));
     if (this.removedUnusedScenarioItems) files.set('comments.json', new TextEncoder().encode(JSON.stringify(savedComments(this.commentData))));
@@ -408,8 +415,8 @@ export class WorkPackage {
     return this.encodeRegions([{ id, doc, ids, sources, thumbnail }], savedTimestamp, removedFloorplan, state);
   }
 
-  /** 複数地域の変更を一つの作品に組み立てる。@param updates 地域の更新一覧 @param savedTimestamp 保存日時 @param removedFloorplan 削除色のID @param state 新規地域を含むワールド状態 @returns 検証済み作品 */
-  async encodeRegions(updates: Iterable<WorkRegionUpdate> | AsyncIterable<WorkRegionUpdate>, savedTimestamp: string, removedFloorplan: ReadonlySet<string> = new Set(), state?: WorldState): Promise<Blob> {
+  /** 複数地域の変更を一つの作品に組み立てる。@param drafts 退避した新規間取りを含む最終配置 @param updates 地域の更新一覧 @param savedTimestamp 保存日時 @param removedFloorplan 削除色のID @param state 新規地域を含むワールド状態 @returns 検証済み作品 */
+  async encodeRegions(updates: Iterable<WorkRegionUpdate> | AsyncIterable<WorkRegionUpdate>, savedTimestamp: string, removedFloorplan: ReadonlySet<string> = new Set(), state?: WorldState, drafts = state ? state.draftImages : this.world.draftImages as DraftImages | undefined): Promise<Blob> {
     let files: Map<string, Uint8Array<ArrayBuffer>> | undefined;
     const changed = new Set<string>(), grids = new Map(this.grids);
     for await (const update of updates) {
@@ -418,6 +425,9 @@ export class WorkPackage {
       changed.add(update.id);
     }
     if (!files) return this.sourceBlob();
+    const world = JSON.parse(decoder.decode(files.get('world.json'))), manifest = JSON.parse(decoder.decode(files.get('manifest.json')));
+    world.draftImages = savedDrafts(drafts, manifest.regions);
+    files.set('world.json', new TextEncoder().encode(JSON.stringify(world)));
     const blob = await zipWithGrids(files, grids), restored = await WorkPackage.open(blob);
     for (const id of changed) { await restored.thumbnailBytes(id); await restored.loadRegion(id); }
     return blob;
@@ -574,6 +584,7 @@ export class WorkPackage {
       }
     }
     manifest.regions = entries;
+    world.draftImages = savedDrafts(state.draftImages, entries);
     if (pruneUnusedScenarioItems(comments) || commentsChanged) files.set('comments.json', encoder.encode(JSON.stringify(savedComments(comments))));
     world.worldInfo = state.info; world.scenarioLayers = state.scenarioLayers; if (state.viewport === undefined) delete world.viewport; else world.viewport = worldViewport(state.viewport);
     delete drawing.trackLines; delete drawing.tunnels; Object.assign(drawing, { routes: state.drawing.routes ?? [], paint: state.drawing.paint, labels: structuredClone(state.drawing.labels), ...savedMarkers(state) });
@@ -612,6 +623,7 @@ export class WorkPackage {
       if (appearance.paletteId && !this.palette.some(/** 色参照を確認する。@param entry 色 @returns 一致するか */ entry => entry.id === appearance.paletteId)) throw new Error('名称範囲のパレット参照が不正です。');
       ids.add(label.id); state.drawing.labels.push({ ...appearance, ...readWriting(label.writing), id: label.id, name: label.name, cells: [...cells], label: { X: position.X as number, Y: position.Y as number, SX: position.SX, SY: position.SY }, fontSize: label.fontSize });
     }
+    if (this.world.draftImages) state.draftImages = structuredClone(this.world.draftImages as DraftImages);
     state.scenarioLayers = structuredClone(this.world.scenarioLayers as ScenarioLayer[]); state.commentData = structuredClone(this.commentData); const viewport = worldViewport(this.world.viewport); if (viewport) state.viewport = viewport;
     state.drawing.editGrid = this.grids.get('world') ?? {};
     state.travelModes = structuredClone(this.travelModes); state.drawing.routes = structuredClone(this.routes);

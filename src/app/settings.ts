@@ -1,10 +1,23 @@
+import { manageDrafts } from '../features/draft-images/manager.ts';
 import { MIN_MCP_PORT, MAX_MCP_PORT } from '../desktop/mcp/port.ts';
 import { themedSwitch } from '../components/themed-switch.ts';
 import { themedButton } from '../components/themed-button.ts';
 import { WaInput, WaNumberInput, labelInput, numberStepperIcons } from '../components/themed-input.ts';
 
-/** ネイティブメニューからアプリ共通の設定を開く。@param なし @returns 初期状態の反映完了 */
-export async function openSettings(): Promise<void> {
+/** 設定項目を共通の区切り見出しでまとめる。@param id 見出しの識別子 @param name 分類名 @param fields 表示順に並べた項目 @returns 設定グループ */
+function settingsSection(id: string, name: string, ...fields: HTMLElement[]): HTMLElement {
+  const section = document.createElement('section');
+  const heading = document.createElement('h3');
+  heading.id = id;
+  heading.className = 'section-heading';
+  heading.textContent = name;
+  section.setAttribute('aria-labelledby', id);
+  section.append(heading, ...fields);
+  return section;
+}
+
+/** ネイティブメニューからアプリ共通の設定を開く。@param draftIds 現在の作品の登録ID @returns 初期状態の反映完了 */
+export async function openSettings(draftIds:()=>Set<string>): Promise<void> {
   const request = window.desktop?.mcpSettings;
   if (!request || document.querySelector('#app-settings')) return;
   const dialog = document.createElement('dialog');
@@ -43,7 +56,15 @@ export async function openSettings(): Promise<void> {
   const status = document.createElement('p');
   status.className = 'dialog-note';
   status.setAttribute('role', 'status');
-  dialog.append(title, lights, lightStatus, toggle, portRow, endpoint, copy, status, footer);
+  const drafts = themedButton('下書き画像の管理',manageDrafts.bind(null,draftIds));
+  const details = document.createElement('div');
+  details.className = 'mcp-details';
+  details.append(portRow, endpoint, copy, status);
+  dialog.append(title,
+    settingsSection('settings-general', '一般', drafts, lights, lightStatus),
+    settingsSection('settings-mcp', 'MCP連携', toggle, details),
+    footer
+  );
   document.body.append(dialog);
   dialog.addEventListener('close', dialog.remove.bind(dialog), {once:true});
   toggle.addEventListener('change', /** 変更を即時反映する。@param なし @returns なし */ () => { void apply(toggle.checked ? 'enable' : 'disable'); });

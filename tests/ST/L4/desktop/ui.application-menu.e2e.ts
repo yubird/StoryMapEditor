@@ -39,10 +39,20 @@ async function nativeViewMenu():Promise<void>{
  await expect.poll(/** ネイティブメニューの光源表示を読む。@param なし @returns チェック状態 */ ()=>application.evaluate(/** 光源表示の状態を取得する。@param electron Electron API @returns 有効か */ ({Menu})=>Menu.getApplicationMenu()?.getMenuItemById('show-lights')?.checked)).toBe(true);
  await application.evaluate(invokeMenu,'settings');
  const settingsDialog = page.getByRole('dialog',{name:'設定',exact:true});
- const lightToggle = settingsDialog.getByRole('switch',{name:'光源を常に表示'});
+ await expect(settingsDialog.getByRole('heading',{level:3})).toHaveText(['一般','MCP連携']);
+ const general = settingsDialog.getByRole('region',{name:'一般'});
+ const mcp = settingsDialog.getByRole('region',{name:'MCP連携'});
+ const lightToggle = general.getByRole('switch',{name:'光源を常に表示'});
  await expect(lightToggle).not.toBeChecked();
- const mcpToggle = settingsDialog.getByRole('switch',{name:'MCP機能を有効化'});
+ const mcpToggle = mcp.getByRole('switch',{name:'MCP機能を有効化'});
+ const drafts = general.getByRole('button',{name:'下書き画像の管理'});
+ await expect(mcpToggle).not.toBeChecked();
+ await expect(mcp.getByLabel('ポート番号')).toBeHidden();
+ await expect(settingsDialog.locator(':scope > .dialog-actions')).toHaveCSS('border-top-width','1px');
+ const draftBox = (await drafts.boundingBox())!;
  const lightBox = (await lightToggle.boundingBox())!, mcpBox = (await mcpToggle.boundingBox())!;
+ expect(draftBox.x).toBeCloseTo(lightBox.x,0);
+ expect(lightBox.y - draftBox.y - draftBox.height).toBeGreaterThanOrEqual(12);
  expect(mcpBox.y).toBeGreaterThan(lightBox.y + lightBox.height);
  expect(mcpBox.x).toBeCloseTo(lightBox.x,0);
  await lightToggle.press('Space');
@@ -178,7 +188,7 @@ async function nativeHelpWorkflow(): Promise<void> {
     const home = guide.getByRole('banner').getByRole('link', { name: '目次', exact: true });
     const pages = [
       ['about', 'StoryMapEditorについて', 0], ['modes', 'モードについて', 3],
-      ['workspace', '画面の見方', 5], ['tools', 'ツール別操作', 11], ['extensions', '拡張パネル', 6],
+      ['workspace', '画面の見方', 6], ['tools', 'ツール別操作', 11], ['extensions', '拡張パネル', 7],
       ['external', '外部連携機能', 2]
     ] as const;
     await expect(navigation).toBeVisible();
@@ -225,6 +235,28 @@ async function nativeHelpWorkflow(): Promise<void> {
     await filterExample.getByRole('link', { name: '消しゴムの消去対象' }).click();
     await expect(guide.locator('#tools-eraser')).toBeInViewport();
     await home.click();
+    const draftGuide = guide.locator('#extension-drafts');
+    const management = guide.locator('#draft-management');
+    await expect(draftGuide.locator('img')).toHaveCount(4);
+    await expect(draftGuide).toContainText('画像ファイル自体はセーブデータに含まれません');
+    await expect(draftGuide).toContainText('設定画面で登録を削除する必要はありません');
+    await expect(management).toContainText('「一般」の「下書き画像の管理」');
+    await expect(management.locator('img')).toHaveCount(2);
+    for (const width of [1100, 640]) {
+      await guide.setViewportSize({ width, height: 820 });
+      await navigation.locator('a[href="#extension-drafts"]').click();
+      await expect(draftGuide.locator('h3')).toBeInViewport();
+      await guide.screenshot({ path: pngPath('desktop-guide-drafts-' + width + '.png'), scale: 'css' });
+      await draftGuide.getByRole('link', { name: '参照不可' }).click();
+      await expect(guide.locator('#draft-relink')).toBeInViewport();
+      await draftGuide.getByRole('link', { name: '下書き画像の管理' }).click();
+      await expect(management.locator('h3')).toBeInViewport();
+      await guide.screenshot({ path: pngPath('desktop-guide-management-' + width + '.png'), scale: 'css' });
+      await management.getByRole('link', { name: '下書き画像を再指定' }).click();
+      await expect(guide.locator('#draft-relink')).toBeInViewport();
+      await expect(visibleChapter).toHaveId('extensions');
+      await home.click();
+    }
     const about = navigation.getByRole('link', { name: 'StoryMapEditorについて' });
     await about.press('Enter');
     await expect(guide.locator('#about h2')).toBeFocused();
@@ -233,9 +265,9 @@ async function nativeHelpWorkflow(): Promise<void> {
     await expect(overview).toContainText('.smepkg');
     await expect(overview).toContainText('「StoryMapEditor」→「StoryMapEditorについて」');
     await expect(overview).toContainText('「データフォーマット」');
-    await expect(overview).toContainText('旧形式の作品は直接開けません');
+    await expect(overview).toContainText('v13.0とv13.1の作品を直接開けます');
     await expect(overview).toContainText(/StoryMapConverter.*旧形式の作品を新しい形式に変換.*別名で保存/);
-    await expect(overview).not.toContainText(/\d+\.\d+/);
+    await expect(overview).toContainText('保存するとv13.1になります');
     await guide.setViewportSize({ width: 1100, height: 820 });
     await expectHelpTitleBar(application, guide);
     await guide.screenshot({ path: pngPath('desktop-guide-about.png') });
@@ -255,6 +287,7 @@ async function nativeHelpWorkflow(): Promise<void> {
     await expect(visibleChapter.locator('h3')).toHaveText(['PNG出力', 'MCP接続']);
     const mcpGuide = guide.getByRole('article', { name: 'MCP接続', exact: true });
     await expect(mcpGuide.getByRole('row', { name: /URL/ }).filter({ hasText: '127.0.0.1:39291/mcp' })).toHaveCount(1);
+    await expect(mcpGuide).toContainText('「MCP連携」の「MCP機能を有効化」');
     await expect(mcpGuide.getByText(/ポート番号は.*1024〜65535/)).toContainText('39291');
     const step = mcpGuide.locator('#mcp-client');
     const example = mcpGuide.getByRole('heading', { level: 5, name: 'ChatGPTでの設定例（Mac版 26.1215.40051時点）' });
@@ -284,14 +317,14 @@ async function nativeHelpWorkflow(): Promise<void> {
     await expect(mcpGuide.getByRole('listitem').filter({ hasText: '行灯のそばで足を止める場面' })).toContainText('窓と行灯の位置');
     await expect(guide.locator('article[aria-labelledby=png-export]')).toContainText('文字や線のにじみをできる限り抑えます');
     await expect(guide.getByRole('table', { name: 'PNG出力' }).getByRole('rowheader')).toHaveText(['全体の概観', '現在の表示範囲', '選択物を中央']);
-    await expect(guide.locator('#workspace img')).toHaveCount(5);
+    await expect(guide.locator('#workspace img')).toHaveCount(7);
     await expect(guide.locator('#selection-filter')).toHaveText('選択フィルター');
     await expect(guide.locator('#selection-filter + p')).toContainText('「表示」→「選択フィルター…」');
     await expect(guide.locator('#tools-eraser')).toContainText('薄くしたものも「消去対象」');
     await expect(guide.locator('article[aria-labelledby=png-export]')).toContainText('PNGには通常の濃さ');
     await expect(guide.locator('#external img')).toHaveCount(2);
     await expect(guide.locator('#modes img')).toHaveCount(4);
-    await expect(guide.locator('#extensions img')).toHaveCount(7);
+    await expect(guide.locator('#extensions img')).toHaveCount(11);
     const scenarioGuide = guide.locator('#extension-scenario');
     await expect(scenarioGuide.locator('h4')).toHaveText(['初めて設定する', '確定した層を変更・削除する']);
     await expect(scenarioGuide.locator('img').first()).toHaveAttribute('src', './screens/extension-scenario-setup.png');
@@ -545,7 +578,7 @@ async function nativeAboutWorkflow(): Promise<void> {
   expect(packed.version).toBe(source.version);
   const plist = await readFile(`${bundle}/Contents/Info.plist`, 'utf8');
   expect(plist.match(/<key>CFBundleShortVersionString<\/key>\s*<string>([^<]+)<\/string>/)?.[1]).toBe(source.version);
-  const format = { formatVersion: 13, subsetVersion: 0 };
+  const format = { formatVersion: 13, subsetVersion: 1 };
   expect(JSON.parse(extractFile(archive, 'dist/about.json').toString()).dataFormat).toEqual(format);
   const env: Record<string, string> = {}; for (const [key, value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
   const application = await _electron.launch({ executablePath: `${bundle}/Contents/MacOS/StoryMapEditor`, env });

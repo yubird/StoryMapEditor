@@ -1,6 +1,7 @@
+import { DraftRegistry } from './draft-images.js';
 import { readAppSettings, updateAppSettings } from './app-settings.js';
 import { installMcpSettings, reserveMcpOwnership } from './mcp/settings.js';
-import { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, screen, systemPreferences } from 'electron';
+import { app, BrowserWindow, Menu, dialog, ipcMain, nativeImage, nativeTheme, screen, systemPreferences } from 'electron';
 import { readFile, stat, writeFile, rename, unlink } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -291,6 +292,34 @@ function ready(): void {
   ipcMain.on('editor-state', commandState);
   ipcMain.on('filter-state', syncPanel);
   ipcMain.on('filter-change', requestFilter);
+  const drafts = new DraftRegistry(mcpOwnership.directory);
+  ipcMain.handle('draft-images', /** 信頼する文書画面からの下書き操作を受け取る。@param event 送信元 @param action 操作 @param value 登録IDまたは削除一覧 @returns 操作結果 */ async (event,action:string,value:unknown) => {
+    const win = documentWindows.get(event.sender.id);
+    if (!win || event.senderFrame !== event.sender.mainFrame || event.senderFrame?.url.split('?')[0] !== editorUrl.href) throw new Error('下書き画像の要求元が不正です。');
+    if (action === 'list') return drafts.list();
+    if (action === 'remove' && Array.isArray(value)) {
+      drafts.remove(value);
+      for (const target of documentWindows.values()) target.webContents.send('draft-removed',value);
+      return;
+    }
+    if (viewerWindows.has(event.sender.id) || readOnlyWindows.has(event.sender.id)) throw new Error('閲覧専用です。');
+    if (action === 'load' && typeof value === 'string') return drafts.load(value);
+    if (action === 'thumbnail' && typeof value === 'string') {
+      const image = nativeImage.createFromBuffer(await drafts.load(value,false));
+      if (image.isEmpty()) throw new Error('PNG画像を読み込めません。');
+      const {width,height} = image.getSize();
+      const scale = Math.min(1,640/width,320/height);
+      return (scale === 1 ? image : image.resize({
+        width:Math.max(1,Math.round(width*scale)),height:Math.max(1,Math.round(height*scale))
+      })).toDataURL();
+    }
+    if (action !== 'choose') throw new Error('不正な下書き画像操作です。');
+    const result = await dialog.showOpenDialog(win,{title:'下書き画像を選択',properties:['openFile'],filters:[{name:'PNG',extensions:['png']}]});
+    if (result.canceled) return null;
+    const path = result.filePaths[0], bytes = await drafts.png(path);
+    if (nativeImage.createFromBuffer(bytes).isEmpty()) throw new Error('PNG画像を読み込めません。');
+    return {id:drafts.add(path)};
+  });
   ipcMain.handle('light-default', /** 光源の表示設定を読み書きする。@param event 文書ウィンドウ @param enabled 新しい値、未指定なら照会 @returns 保存値 */ (event,enabled?:boolean) => {
     if (!isDocumentWindow(event.sender.id) || event.senderFrame !== event.sender.mainFrame || event.senderFrame?.url.split('?')[0] !== editorUrl.href) throw new Error('設定操作の要求元が不正です。');
     if (enabled !== undefined && typeof enabled !== 'boolean') throw new Error('設定値が不正です。');

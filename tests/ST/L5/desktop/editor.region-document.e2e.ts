@@ -552,7 +552,7 @@ async function nativeReferencePackage(path: string): Promise<void> {
     const page = await application.firstWindow();
     if (path !== PUBLIC_SAMPLE_FIXTURE) {
       await page.locator('#file').setInputFiles(officialSamplePath({ formatVersion: 12, subsetVersion: 0 }));
-      await expect(page.locator('#status')).toContainText('StoryMapConverterでv13.0に変換');
+      await expect(page.locator('#status')).toContainText('StoryMapConverterで変換してください。対応形式はv13.0とv13.1です。');
     }
     const started = performance.now();
     await page.locator('#file').setInputFiles(path);

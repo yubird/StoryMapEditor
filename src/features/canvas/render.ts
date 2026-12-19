@@ -1,3 +1,4 @@
+import { drawDraft, type DraftLayer } from '../draft-images/render.ts';
 import { filteredOpacity } from '../selection-filter/model.ts';
 import { drawingSurface, drawingContext, type CanvasSurface } from './surface.ts';
 import { fitLabelLine, labelLength } from '../labels/fit.ts';
@@ -130,12 +131,13 @@ export function drawGrid(ctx: CanvasRenderingContext2D, doc: Pick<MapDrawing, 'c
   }
 }
 
-/** 地図だけを描画する。@param ctx 描画先 @param doc 地図 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @param display 編集時の方眼指定または画像出力条件 @param hiddenTunnelId 編集中に非表示のトンネルID @param hiddenShapeId 下書き表示に置き換える対象ID @param selectedTunnelId 選択中の地域トンネルID @param filter 薄く表示する種類 @returns なし */
-export function drawDocument(ctx: CanvasRenderingContext2D, doc: MapDrawing, scale: number, ox: number, oy: number, display: boolean | DrawingContent, hiddenTunnelId?: string, hiddenShapeId?: string, selectedTunnelId?: string, filter?: ReadonlySet<string>): void {
+/** 地図だけを描画する。@param draft 編集用の下書き @param ctx 描画先 @param doc 地図 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @param display 編集時の方眼指定または画像出力条件 @param hiddenTunnelId 編集中に非表示のトンネルID @param hiddenShapeId 下書き表示に置き換える対象ID @param selectedTunnelId 選択中の地域トンネルID @param filter 薄く表示する種類 @returns なし */
+export function drawDocument(ctx: CanvasRenderingContext2D, doc: MapDrawing, scale: number, ox: number, oy: number, display: boolean | DrawingContent, hiddenTunnelId?: string, hiddenShapeId?: string, selectedTunnelId?: string, filter?: ReadonlySet<string>, draft?: DraftLayer): void {
   const content=typeof display==='boolean'?undefined:display;
   const grid=content?.includeGrid ?? display===true;
   if (content && !content.includeTracks && (doc.trackLines?.length || Object.keys(doc.tracks).length)) doc={...doc,tracks:{},trackLines:[]};
   ctx.fillStyle = '#fffef9'; ctx.fillRect(ox, oy, doc.cols * scale, doc.rows * scale);
+  if (display === true && draft) drawDraft(ctx,doc,scale,ox,oy,draft);
   if (display===true && scale < 2 && !hiddenShapeId) { drawOverview(ctx, doc, scale, ox, oy, filter); drawMarkers(); return; }
   const transform = ctx.getTransform(), width = ctx.canvas.width / Math.abs(transform.a || 1), height = ctx.canvas.height / Math.abs(transform.d || 1);
   const area = { x: -ox / scale - 1, y: -oy / scale - 1, width: width / scale + 2, height: height / scale + 2 };
@@ -270,7 +272,7 @@ function drawOverview(ctx: CanvasRenderingContext2D, doc: MapDrawing, scale: num
     const canvas = image?.canvas ?? drawingSurface(); if (full) { canvas.width = doc.cols; canvas.height = doc.rows; }
     const tile = drawingContext(canvas); tile.save();
     if (!full) { tile.beginPath(); for (const block of changed) tile.rect(block.x * index.size,block.y * index.size,index.size,index.size); tile.clip(); }
-    tile.fillStyle = '#fffef9'; tile.fillRect(0, 0, doc.cols, doc.rows);
+    tile.clearRect(0, 0, doc.cols, doc.rows);
     const blocks = new Map<MapBlock, number>();
     for (const block of index.blocks.values()) { if (full || changed.has(block)) drawMapBlock(tile, block, doc.division, index.size, 1, 0, 0, filter); blocks.set(block, block.revision); }
     if (filter?.has('name-place')) tile.globalAlpha = filteredOpacity;
@@ -287,7 +289,8 @@ function drawOverview(ctx: CanvasRenderingContext2D, doc: MapDrawing, scale: num
 }
 /** 変更ブロックだけ画像を生成し、表示移動では再利用する。@param ctx 描画先 @param block ブロック @param division 分割数 @param size 基準セルの辺長 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @param filter 選択対象外の種類 @returns なし */
 function drawMapBlock(ctx: CanvasRenderingContext2D, block: MapBlock, division: Division, size: number, scale: number, ox: number, oy: number, filter?:ReadonlySet<string>): void {
-  const pixels = Math.min(1024, Math.max(16, 2 ** Math.ceil(Math.log2(size * scale * Math.abs(ctx.getTransform().a || 1)))));
+  // 縮小時も分割セルを最低1画素で塗り、同一セル内の端数合成で下書きが透けるのを防ぐ。
+  const pixels = Math.min(1024, Math.max(16, size * division, 2 ** Math.ceil(Math.log2(size * scale * Math.abs(ctx.getTransform().a || 1)))));
   if (filter && filteredBlock(ctx,block,division,size,pixels,scale,ox,oy,filter)) return;
   let group = blockImages.get(block);
   if (!group) { group = {revision: block.revision, variants: new Map(), pending: new Map()}; blockImages.set(block,group); }

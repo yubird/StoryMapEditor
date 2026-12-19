@@ -74,6 +74,28 @@ button:disabled { opacity: .5; }
   outline-offset: var(--wa-focus-ring-offset);
 }
 
+wa-checkbox::part(control) { position: relative; background: #24282e; border-color: #788793; }
+wa-checkbox:state(checked)::part(control),
+wa-checkbox:state(indeterminate)::part(control) { background: #40644e; border-color: #84ad90; }
+/* 同梱版でも外部アイコンの読み込みに依存せず、全選択・一部選択を区別する。 */
+wa-checkbox::part(icon) { display: none; }
+wa-checkbox::part(control)::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  box-sizing: border-box;
+  width: 10px;
+  height: 2px;
+  border-radius: 1px;
+}
+wa-checkbox:state(checked)::part(control)::after {
+  height: 6px;
+  border: solid #fff;
+  border-width: 0 0 2px 2px;
+  transform: translateY(-1px) rotate(-45deg);
+}
+wa-checkbox:state(indeterminate)::part(control)::after { background: #fff; }
+
 wa-button:is(.active, [aria-pressed=true], [data-tab-selected=true])::part(button) {
   background: var(--wa-color-brand-fill-normal);
   border-color: var(--wa-color-brand-border-normal);

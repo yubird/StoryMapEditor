@@ -1,3 +1,4 @@
+import { encodeTilePng } from '../../../../src/features/persistence/tile-png.ts';
 import { openContent } from '../../../helpers/png.ts';
 import { createEndpointTunnel, setTunnelPath } from '../../../../src/features/tunnel/endpoints.ts';
 import { pngPath } from '../../../helpers/evidence.ts';
@@ -947,6 +948,34 @@ async function inspectEditor(): Promise<void> {
       await expect(page.locator('body')).toHaveAttribute('data-building-checks','1');
       await replayNativeHistory(app,page,'undo');
       expect((await call('get_floorplan_overview',{diagram})).structuredContent.buildings[0].needsReview).toBe(false);
+      const imageFile=test.info().outputPath('private-draft.png');
+      await writeFile(imageFile,await encodeTilePng(64,64,new Uint8Array(64*64).fill(1),['#000000','#ff0000']));
+      await app.evaluate(/** 作図用の画像を選ぶ。@param electron API @param path 画像 @returns なし */ ({dialog},path)=>{
+        dialog.showOpenDialog=/** 選択結果を返す。@param なし @returns PNGファイル */ async ()=>({canceled:false,filePaths:[path]});
+      },imageFile);
+      await page.locator('[data-panel=draft-images]').click();
+      const draftPanel=page.locator('.draft-panel');
+      await draftPanel.getByText('追加する',{exact:true}).click();
+      await expect(draftPanel.locator('.fixture-preset-row')).toHaveCount(1);
+      const privateId=(await draftPanel.locator('.fixture-preset-row').getAttribute('data-draft-id'))!;
+      const draftViewport=(await context()).structuredContent.viewport;
+      const baseline=await call('render_map',{viewport:draftViewport,useEditorVisibility:true});
+      await draftPanel.getByText('現在の間取りに割り当て').click();
+      await expect(draftPanel.getByRole('switch')).toBeChecked();
+      const withDraft=await call('render_map',{viewport:draftViewport,useEditorVisibility:true});
+      expect(imageData(withDraft)===imageData(baseline)).toBe(true);
+      const published=JSON.stringify([await context(),withDraft.structuredContent,await call('get_map_legend',{renderId:withDraft.structuredContent.renderId})]);
+      for (const privateValue of [privateId,'private-draft.png','下書き1','draftImages']) expect(published).not.toContain(privateValue);
+      await draftPanel.getByText('下書き画像を調整',{exact:true}).click();
+      await expect(page.locator('.draft-area')).toBeVisible();
+      await draftPanel.locator('.draft-filter').getByText('建築',{exact:true}).click();
+      const adjusting=(await context()).structuredContent;
+      expect(adjusting.viewport.excludedObjects).toEqual(draftViewport.excludedObjects);
+      const during=await call('render_map',{viewport:draftViewport,useEditorVisibility:true});
+      expect(imageData(during)===imageData(baseline)).toBe(true);
+      await page.keyboard.press('Escape');
+      await expect(page.locator('.draft-area')).toHaveCount(0);
+      await page.locator('[data-panel=draft-images]').click();
       await verifyCancellation(page,endpoint,token,diagram,init);
     } finally { await app.evaluate(quitApp); await app.close(); }
     await expect.poll(/** アプリ終了後の切断を確かめる。@param なし @returns 接続が終了したか */ async () => {
@@ -988,10 +1017,11 @@ async function menuSettings(): Promise<void> {
       });
       await app.evaluate(invokeMenu,'settings');
       const dialog = page.getByRole('dialog', {name:'設定',exact:true});
-      const toggle = dialog.getByRole('switch', {name:'MCP機能を有効化'});
-      const copy = dialog.getByRole('button', {name:'接続トークンをコピー'});
-      const portField = dialog.getByLabel('ポート番号', {exact:true});
-      const applyPort = dialog.getByRole('button', {name:'適用',exact:true});
+      const mcp = dialog.getByRole('region',{name:'MCP連携'});
+      const toggle = mcp.getByRole('switch', {name:'MCP機能を有効化'});
+      const copy = mcp.getByRole('button', {name:'接続トークンをコピー'});
+      const portField = mcp.getByLabel('ポート番号', {exact:true});
+      const applyPort = mcp.getByRole('button', {name:'適用',exact:true});
       await expect(toggle).toBeEnabled();
       if (launch === 5) {
         await expect(toggle).toBeChecked();
@@ -1003,7 +1033,19 @@ async function menuSettings(): Promise<void> {
         await expect(toggle).toBeEnabled();
       } else if (launch === 4 || launch === 2) {
         await expect(toggle).toBeChecked();
-        await expect(dialog.getByLabel('ローカル接続先')).toHaveValue(endpoint);
+        await expect(mcp.getByLabel('ローカル接続先')).toHaveValue(endpoint);
+        if (launch === 2) {
+          const switchBox = (await toggle.boundingBox())!;
+          const portBox = (await mcp.locator('.mcp-port').boundingBox())!;
+          expect(portBox.x).toBeGreaterThan(switchBox.x);
+          for (const field of [mcp.locator('wa-input'),copy]) {
+            expect((await field.boundingBox())!.x).toBeCloseTo(portBox.x,0);
+          }
+          await dialog.screenshot({path:test.info().outputPath('settings-enabled.png'),scale:'css',animations:'disabled'});
+          const window = await app.browserWindow(page);
+          await window.evaluate(/** 最小寸法で操作欄の収まりを確認する。@param win 本体 @returns なし */ win=>win.setSize(960,640));
+          await expect(dialog.getByRole('button',{name:'閉じる'})).toBeInViewport({ratio:1});
+        }
         expect(await ping(original)).toBe(200);
         await copy.click();
         await expect(dialog.getByRole('status')).toContainText('コピーしました');
@@ -1012,6 +1054,9 @@ async function menuSettings(): Promise<void> {
         if (launch === 2) {
           await dialog.getByText('MCP機能を有効化', {exact:true}).click();
           await expect(copy).toBeHidden();
+          await expect(portField).toBeHidden();
+          await expect(mcp.getByLabel('ローカル接続先')).toBeHidden();
+          await expect(mcp.getByRole('heading',{name:'MCP連携'})).toBeVisible();
           expect(await ping(original)).toBe(0);
         }
       } else {

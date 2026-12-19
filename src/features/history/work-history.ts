@@ -1,3 +1,4 @@
+import type { DraftPlacement, DraftTarget } from '../draft-images/model.ts';
 import type { PaletteReferenceChange } from '../palette/history-references.ts';
 import { amendPosition, difference, type Delta } from './history.ts';
 import type { Floorplan } from '../floorplan/model.ts';
@@ -7,6 +8,7 @@ export type TravelReference = { regionId: string; routeId: string; modeId: strin
 export type WorkPosition =
   | { kind: 'world'; palette?: true; travelReferences?: TravelReference[] }
   | { kind: 'presets' }
+  | { kind: 'draft'; diagram: DraftTarget }
   | { kind: 'region'; regionId: string; palette?: true; floor?: { facilityId: string; level: Floorplan['level'] } };
 export type WorkEdit = { position: WorkPosition; delta: Delta; paletteReferences?: PaletteReferenceChange[]; revision: number; bytes: number };
 
@@ -44,8 +46,10 @@ export class WorkHistory {
 
   /** 一操作の差分を記録し、Redo側を破棄する。@param position 編集位置 @param before 編集前 @param after 編集後 @param paletteReferences 他の図面も含む色参照差分 @returns 履歴を追加したか */
   record(position: WorkPosition, before: unknown, after: unknown, paletteReferences?: PaletteReferenceChange[]): boolean {
-    const delta = difference(before, after);
-    if (!delta) return false;
+    // 下書きの参照先は履歴外の再指定・削除でも更新するため、図面1件を両側に保持する。
+    const change = difference(before, after);
+    if (!change) return false;
+    const delta = position.kind === 'draft' ? structuredClone({before,after}) : change;
     const future = this.edits.splice(this.cursor);
     for (const discarded of future) this.bytes -= discarded.bytes;
     const bytes = encoder.encode(JSON.stringify({ position, delta, paletteReferences })).byteLength;
@@ -57,6 +61,26 @@ export class WorkHistory {
     this.changed();
     if (trimmed || future.length) this.onDiscard?.();
     return true;
+  }
+
+  /** 再指定・削除後に古い画像への参照を復元しない。@param id 旧ID @param replacement 再指定先。削除時は省略 @returns なし */
+  replaceDraftId(id: string, replacement?: string): void {
+    for (let i = this.edits.length - 1; i >= 0; i--) {
+      const edit = this.edits[i], delta = edit.delta;
+      if (edit.position.kind !== 'draft' || !('before' in delta)) continue;
+      for (const side of ['before','after'] as const) {
+        const placement = delta[side] as DraftPlacement | undefined;
+        if (placement?.imageId !== id) continue;
+        if (replacement) placement.imageId = replacement;
+        else delta[side] = undefined;
+      }
+      if (!delta.before && !delta.after) {
+        this.edits.splice(i,1);
+        this.bytes -= edit.bytes;
+        if (i < this.cursor) this.cursor--;
+      }
+    }
+    this.markOtherChange();
   }
 
   /** 件数と差分容量の上限を適用する。@param なし @returns 古い履歴を外したか */
@@ -79,7 +103,7 @@ export class WorkHistory {
   private peekRegion(direction: HistoryDirection): WorkEdit | undefined {
     const step = direction === 'undo' ? -1 : 1;
     let index = this.cursor + (step < 0 ? -1 : 0);
-    while (this.edits[index]?.position.kind === 'presets') index += step;
+    while (this.edits[index]?.position.kind === 'presets' || this.edits[index]?.position.kind === 'draft') index += step;
     const edit = this.edits[index];
     return edit?.position.kind === 'region' ? edit : undefined;
   }

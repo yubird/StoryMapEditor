@@ -29,6 +29,14 @@ interface Window {
     reloadProjectFile(): Promise<{ name: string; content: string | Uint8Array } | { error: string }>;
     setCommandState(state: CommandState): void;
     onAction(callback: (action: EditorCommand) => void): void;
+    draftImages?: {
+      (action:'list'): Promise<{id:string;imagePath:string;lastUsedAt:string;available:boolean}[]>;
+      (action:'choose'): Promise<{id:string} | null>;
+      (action:'thumbnail',id:string): Promise<string>;
+      (action:'load',id:string): Promise<Uint8Array<ArrayBuffer>>;
+      (action:'remove',ids:string[]): Promise<void>;
+    };
+    onDraftRemoved?(apply:(ids:string[])=>void):void;
     lightDefault?(enabled?: boolean): Promise<boolean>;
     onLightDefault?(apply: (enabled: boolean) => void): void;
     onSettings?(open: () => void): void;

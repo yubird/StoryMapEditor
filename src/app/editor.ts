@@ -40,7 +40,7 @@ import { exportView, shapeCenter } from '../features/export/frame.ts';
 import { exportEditorPNG } from '../features/export/editor-png.ts';
 import { EditorFeedback } from './editor-feedback.ts';
 import { element } from '../utils/element.ts';
-import { excluded, filteredOpacity, filterSession, publishFilter, selectableFacility } from '../features/selection-filter/model.ts';
+import { excluded, displayExcluded, filteredOpacity, filterSession, publishFilter, selectableFacility } from '../features/selection-filter/model.ts';
 import { selectionFilterGroups, canUsePaletteTool, mountToolPalette, updateToolPalette, type ToolPaletteContext } from '../components/tool-groups.ts';
 import { CommentList, reorderCommentList, type CommentListAction, type CommentListState } from '../features/comments/list.ts';
 import { commentDialog } from '../features/comments/dialog.ts';
@@ -201,6 +201,10 @@ export class Editor {
 
   /** 画面のイベントと初期表示を用意する。@param なし @returns 編集画面 */
   constructor() {
+    window.addEventListener('focus',/** 他アプリで移動した画像の参照状態を調べる。@param なし @returns なし */ () => {
+      void this.session.worldEditor?.draftImages.checkReferences().catch(this.saveError.bind(this));
+    });
+    window.desktop?.onDraftRemoved?.(/** 全作品のローカル参照を無効にする。@param ids 登録ID @returns なし */ ids=>this.session.worldEditor?.draftImages.removed(ids));
     window.desktop?.onLightDefault?.(/** 通常の表示状態を設定に合わせる。@param enabled 設定値 @returns なし */ enabled => {
       this.lights.shown = enabled;
       if (!this.session.worldActive) this.update();
@@ -709,7 +713,7 @@ export class Editor {
   /** フィルターを一括確定し、対象外になった選択とツールを解除する。@param off 対象外の全項目 @param session 作品の読み込み番号 @returns なし */
   private changeFilter(off: string[], session: number): void {
     if (!this.created && !this.session.worldActive) return;
-    if (session !== filterSession || this.filterLocked()) { this.syncFilter(true); return; }
+    if (session !== filterSession || displayExcluded !== excluded || this.filterLocked()) { this.syncFilter(true); return; }
     const next = new Set(off);
     excluded.clear();
     for (const [,items] of selectionFilterGroups()) for (const {id} of items) {
@@ -756,6 +760,7 @@ export class Editor {
   }
   /** ファイル・編集の操作を一箇所で実行する。@param action 操作名 @returns 完了 */
   private async runCommand(action: EditorCommand): Promise<void> {
+    if (this.session.worldEditor?.draftImages.adjusting) return;
     if (this.placementWrite) await this.placementWrite;
     this.placementCheck?.abort();
     if(this.session.readOnly && !['new','open','open-readonly','close-work','reload','adjacent-walls','show-lights','building-names','palette'].includes(action))return;
@@ -1296,6 +1301,7 @@ export class Editor {
   /** 地域・間取りで各パネルを利用できるか確認する。@param id パネル @returns 利用できるか */
   private panelAvailable(id: PanelId): boolean {
     if (!this.created) return false;
+    if(id==='draft-images')return !!this.session.worldEditor;
     if(id==='travel-modes')return !!this.session.worldEditor;
     if (id === 'palette') return true;
     if (id === 'light-presets') return true;
@@ -1313,6 +1319,14 @@ export class Editor {
     if (!this.session.worldActive && !this.panelAvailable(id)) return;
     if (id === 'comments-list') return this.panels.open(id, this.commentList.open.bind(this.commentList), toggle);
     if (this.session.worldActive) return this.session.worldEditor?.openPanel(id, toggle);
+    if (id==='draft-images' && this.session.worldEditor && this.session.workRegion) {
+      const world=this.session.worldEditor, region=this.session.workRegion;
+      return this.panels.open(id,world.draftImages.open.bind(world.draftImages,{
+        name:/** 現在の図面名を得る。@param なし @returns 施設名または地域名 */ ()=>this.floorplan.plan() ? this.floorplan.facility()!.name : this.doc.name,
+        target:this.draftTarget(),grid:this.floorplan.plan() ?? this.doc,canvas:this.canvas,stage:this.stage,
+        scale:this.scale.bind(this),render:this.requestRender.bind(this),update:this.update.bind(this)
+      },world.draftUsages.bind(world,{id:region.id,doc:this.doc})),toggle);
+    }
     if(id==='travel-modes' && this.session.worldEditor && this.session.workRegion) return this.session.worldEditor.travelPanel(toggle, { id: this.session.workRegion.id, doc: this.doc }, this.update.bind(this));
     if (id === 'light-presets') {
       const world = this.session.worldEditor;
@@ -1476,7 +1490,7 @@ export class Editor {
     ctx.rect(left, top, Math.max(0, origin.x + view.cols * scale - left), Math.max(0, origin.y + view.rows * scale - top));
     ctx.clip();
     this.lights.draw(ctx, origin, step, this.erasingLights());
-    if (excluded.has('comment')) ctx.globalAlpha *= filteredOpacity;
+    if (displayExcluded.has('comment')) ctx.globalAlpha *= filteredOpacity;
     for (const comment of this.localComments()) {
       const preview = this.commentDrag?.id === comment.commentId ? this.commentDrag.preview : undefined;
       drawCommentMarker(ctx, preview ?? position(comment.position, view.division), step, origin, comment.commentId === this.selectedComment);
@@ -1815,7 +1829,16 @@ export class Editor {
     this.extent.style.width = `${Math.max(view.cols * this.scale(), this.stage.clientWidth) + CANVAS_METRICS.rulerPx * 2 + VIEW_MARGIN * 2}px`;
     this.extent.style.height = `${Math.max(view.rows * this.scale(), this.stage.clientHeight) + CANVAS_METRICS.rulerPx * 2 + VIEW_MARGIN * 2}px`;
   }
-  /** 見えている領域だけのキャンバスを描く。@param なし @returns なし */
+  /** 現在の作品で登録中の下書きIDを設定画面へ渡す。@param なし @returns 登録ID */
+  draftIds():Set<string> { return this.session.worldEditor?.draftImages.ids() ?? new Set(); }
+
+  /** 間取り全階で同じIDを使う。@param なし @returns 編集中の図面 */
+  private draftTarget():import('../features/draft-images/model.ts').DraftTarget {
+    const planId=this.floorplan.plan() && this.floorplan.facility()?.floorplanId;
+    return planId ? {target:'floorplan',targetId:planId} : {target:'region',targetId:this.session.workRegion!.id};
+  }
+
+  /** 編集中の図面を描画する。@param なし @returns なし */
   private render(): void {
     this.syncFilter();
     if (this.renderFrame !== null) { cancelAnimationFrame(this.renderFrame); this.renderFrame = null; }
@@ -1831,6 +1854,8 @@ export class Editor {
     warnings.hidden = !!plan && !review;
     if (!review && warnings.querySelector('.fixture-warning')) warnings.replaceChildren();
     const sizeLabel = element('#resize-size'); sizeLabel.hidden = true;
+    const draft=this.session.workRegion && !this.session.readOnly && (!plan || this.floorplan.facility()?.floorplanId)
+      ? this.session.worldEditor?.draftImages.layer(this.draftTarget(),this.requestRender.bind(this)) : undefined;
     if (plan) {
       const buffer = canvasBufferSize(width, height, window.devicePixelRatio), dpr = buffer.ratio;
       this.canvas.style.width = `${width}px`; this.canvas.style.height = `${height}px`; this.canvas.width = buffer.width; this.canvas.height = buffer.height;
@@ -1838,7 +1863,7 @@ export class Editor {
       const displayed = review ? floorAt(review.root, floorNumber(plan))! : plan;
       drawFloorplanViewport(ctx, displayed, this.floorplan, this.scale(), {
         left: this.stage.scrollLeft, top: this.stage.scrollTop, width, height,
-      }, sizeLabel, undefined, this.lineBrush.shapeId, this.drawAllSelection.bind(this), this.session.readOnly,this.lights.active);
+      }, sizeLabel, undefined, this.lineBrush.shapeId, this.drawAllSelection.bind(this), this.session.readOnly,this.lights.active,draft);
       const { x: ox, y: oy } = canvasOrigin({ x: this.stage.scrollLeft, y: this.stage.scrollTop });
       review?.markers(warnings, this.scale(), ox, oy);
       this.rails.trackEditor.draw(ctx, plan, this.scale(), ox, oy);
@@ -1847,6 +1872,7 @@ export class Editor {
     }
     const object = this.selected();
     renderRegion(this.context, this.canvas, warnings, sizeLabel, {
+      draft,
       doc: this.doc,
       scale: this.scale(),
       scrollLeft: this.stage.scrollLeft,
