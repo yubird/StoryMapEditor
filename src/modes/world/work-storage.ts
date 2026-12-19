@@ -63,6 +63,9 @@ export class WorldWorkStorage {
   /** デスクトップの作業領域でモード移動できるか返す。@param なし @returns 作業領域を使うならtrue */
   usesDrafts(): boolean { return !!this.drafts && !this.host.readOnly; }
 
+  /** 入場済み地域に未保存の退避データがあるか確認する。@param id 地域ID @returns 退避済みか */
+  hasDraftFor(id:string):boolean {return this.regionDrafts.has(id);}
+
   /** 地域を退避し、確定後に作品の共有編集情報を更新する。@param id 地域ID @param doc 地域と編集中の間取り @param ids 間取りID @param sources 未展開間取りの保存元 @param leavingRegion ワールドへ戻るか @returns 完了 */
   async stageRegion(id: string, doc: MapDocument, ids: ReadonlyMap<string, string>, sources: ReadonlyMap<string, PackageStore>, leavingRegion: boolean): Promise<void> {
     await this.host.workHistory?.sync();
@@ -361,7 +364,7 @@ export class WorldWorkStorage {
       const removed = await this.removedPaletteIds(base, doc.palettes);
       if (removed.map.size || removed.floorplan.size) base = await base.replaceSharedPalettes(doc.palettes, regionThumbnail);
       const active = { id, doc, ids, sources, thumbnail: await regionThumbnail(doc) };
-      let blob = await base.encodeRegions(this.regionUpdates(base, active), timestamp, removed.floorplan);
+      let blob = await base.encodeRegions(this.regionUpdates(base, active), timestamp, removed.floorplan, undefined, this.host.state.draftImages);
       const pendingPresets = presets ?? this.draftPresets;
       if (pendingPresets) blob = await (await WorkPackage.open(blob)).replaceFixturePresets(pendingPresets);
       const source = await WorkPackage.open(blob), store = await source.regionStore(id);
@@ -402,7 +405,7 @@ export class WorldWorkStorage {
     const removed = this.draftPalettes && await this.removedPaletteIds(base, this.draftPalettes);
     const activeDraft = base.regions.some(/** 保存対象に退避地域があるか確認する。@param region 地域 @returns 退避済みならtrue */ (region) => this.regionDrafts.has(region.id));
     if (this.draftPalettes && removed && (removed.map.size || removed.floorplan.size || !activeDraft)) base = await base.replaceSharedPalettes(this.draftPalettes, regionThumbnail);
-    blob = await base.encodeRegions(this.regionUpdates(base), timestamp, removed?.floorplan);
+    blob = await base.encodeRegions(this.regionUpdates(base), timestamp, removed?.floorplan, undefined, snapshot.draftImages);
     if (this.draftPresets) blob = await (await WorkPackage.open(blob)).replaceFixturePresets(this.draftPresets);
     const source = await WorkPackage.open(blob);
     if (!await download(blob, `${snapshot.info.name}.smepkg`, mode)) return false;

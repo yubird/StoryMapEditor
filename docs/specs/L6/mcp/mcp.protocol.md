@@ -2,6 +2,8 @@
 
 ## 接続
 
+下書き画像は編集画面だけで利用する。MCPの応答、レンダー画像、凡例には画像・別名・UUID・端末のパス・割り当て状態を含めない。調整中の一時フィルターも対象外。
+
 アプリでMCPを有効にすると、同じMacのクライアントから読み取り専用のツールを呼び出せる。標準のURLは `http://127.0.0.1:39291/mcp`。各要求は `POST`、`Content-Type: application/json`、`Authorization: Bearer <トークン>` を使う。Host は待受先の `127.0.0.1:ポート`、Origin を送る場合は同じHTTPオリジンを指定する。ポート設定・トークンの取得と失効は[設定画面の仕様](../../L4/ui.application-menu.md#mcp接続と作品の照会)を参照する。
 
 1. JSON-RPC 2.0 の `initialize` に `protocolVersion`、`capabilities` オブジェクト、`clientInfo`（文字列の `name`・`version`）を渡す。対応するプロトコル版は `2025-11-25`、`2025-06-18`、`2025-03-26`。未対応版を提示した場合は最初の版を返す。応答の `serverInfo` はアプリ名・アプリ版、`capabilities.tools` は空オブジェクト。
@@ -70,6 +72,6 @@ HTTP受付と認証は独立プロセスで行う。各ツール呼び出しは�
 - [アプリ側の起動と通信ポートの中継](../../../../src/desktop/mcp/process.ts)・[HTTP受付とJSON-RPC応答](../../../../src/desktop/mcp/server.ts)・[公開ツールと入力検証](../../../../src/desktop/mcp/tools.ts)
 - [設定・トークンと担当プロセス](../../../../src/desktop/mcp/settings.ts)・[ポートの範囲](../../../../src/desktop/mcp/port.ts)
 - [編集画面の要求振り分け](../../../../src/app/editor.ts)・[Workerの取消と終了処理](../../../../src/features/mcp/worker-query.ts)
-- [製品版MCPテスト](../../../../tests/ST/L6/mcp/mcp.tools.e2e.ts)で「ローカルMCPで起動中の編集状態を取得し、再起動後に再接続する」「設定メニューでMCPを許可してトークンをコピーし、再起動と失効を確認する」「複数起動では先発だけがMCPを管理し、後発は編集を続け再起動時に担当できる」を検証する。
+- [製品版MCPテスト](../../../../tests/ST/L6/mcp/mcp.tools.e2e.ts)で「ローカルMCPで起動中の編集状態を取得し、再起動後に再接続する」「設定メニューでMCPを許可してトークンをコピーし、再起動と失効を確認する」「MCPの旧暗号文・平文と不正な照合値を引き継がず、移行失敗時も待受を開始しない」「複数起動では先発だけがMCPを管理し、後発は編集を続け再起動時に担当できる」を検証する。
 - [`readContext`](../../../../src/desktop/mcp/server.ts) と [`waitForQuery`](../../../../src/features/mcp/worker-query.ts) が応答待ちを終了し、[`RenderCache.lookup`](../../../../src/features/mcp/render-cache.ts) が画像IDの失効理由を判定する。
 - [単体試験「描画開始前と応答待ちの中断で時間切れと取消の理由を保持する」](../../../../tests/UT/L6/mcp/mcp.render-map.test.ts) と上記の製品版MCPテストで、中断理由の伝達とサーバーから返る識別子を確認する。

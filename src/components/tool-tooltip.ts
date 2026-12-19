@@ -28,7 +28,7 @@ export class ToolTooltip {
     const button = event.currentTarget as HTMLElement;
     this.hide(); this.owner = button;
     const row = document.createElement('div'); row.className = 'tool-tooltip-name';
-    const filterList = button.closest('.filter-panel main');
+    const filterList = button.closest('.filter-checks');
     const vertical = !!filterList;
     const icon = vertical ? null : button.querySelector('svg')?.cloneNode(true);
     if (icon) { const preview = document.createElement('span'); preview.className = 'tool-tooltip-icon'; preview.append(icon); const badge = button.querySelector('.tool-badge')?.cloneNode(true); if (badge) preview.append(badge); row.append(preview); }

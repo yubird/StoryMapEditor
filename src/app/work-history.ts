@@ -57,7 +57,9 @@ export class WorkHistoryController {
     const target = edit.position;
     try {
       await history.sync();
-      if (target.kind === 'region') {
+      if (target.kind === 'draft') {
+        editor.draftImages.replay(edit,direction);
+      } else if (target.kind === 'region') {
         if (target.regionId !== this.host.workRegion?.id) {
           this.host.cancelGesture();
           if (this.host.workRegion && this.host.dirty) await this.host.stageCurrentRegion(true);

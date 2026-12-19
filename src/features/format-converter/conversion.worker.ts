@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
 import { WorkPackage } from '../persistence/work-package.ts';
-import { inspect, buildCandidate, diagnose, openForConversion, reason } from './package-file.ts';
+import { inspect, buildCandidate, checkForRepairs, diagnose, openForConversion, reason } from './package-file.ts';
 import type { Options, Summary } from './world-scale.ts';
 import { repairCopy, type Repair } from './repair.ts';
 
@@ -14,15 +14,13 @@ async function run(event: MessageEvent<Request>): Promise<void> {
     const input = action === 'repair' ? await repairCopy(event.data.input, event.data.selected) : event.data.input;
     if (action === 'repair') postMessage({ stage: '再検証しています…' } satisfies Result);
     if (action === 'inspect') { postMessage({ summary: await inspect(input) } satisfies Result); return; }
-    const work = await openForConversion(input);
-    work.drawingBase();
     if (action === 'check' || action === 'repair') {
-      const repairs: Repair[] = [];
-      const errors = await diagnose(work, repairs);
+      const { errors, repairs } = await checkForRepairs(input);
       if (action === 'repair' && !errors.length) postMessage({ output: input } satisfies Result);
       else postMessage({ errors, repairs } satisfies Result);
       return;
     }
+    (await openForConversion(input)).drawingBase();
     const output = await buildCandidate(input, options);
     postMessage({ stage: '再検証しています…' } satisfies Result);
     const restored = await WorkPackage.open(output);

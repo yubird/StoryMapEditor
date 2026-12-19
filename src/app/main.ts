@@ -8,6 +8,6 @@ import { mountFilterPanel } from '../features/selection-filter/panel.ts';
 if (window.filterPanel) mountFilterPanel();
 else {
   mountEditorShell();
-  new Editor();
-  window.desktop?.onSettings?.(openSettings);
+  const editor = new Editor();
+  window.desktop?.onSettings?.(openSettings.bind(null,editor.draftController.bind(editor)));
 }

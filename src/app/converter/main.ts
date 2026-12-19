@@ -3,7 +3,7 @@ import { themedButton } from '../../components/themed-button.ts';
 import { themedSwitch } from '../../components/themed-switch.ts';
 import { mountDropdown, syncDropdown } from '../../components/themed-dropdown.ts';
 import { WORLD_SCALES } from '../../modes/world/config.ts';
-import { preview, type Summary, type Options } from '../../features/format-converter/world-scale.ts';
+import { formatNumber, preview, type Summary, type Options } from '../../features/format-converter/world-scale.ts';
 import type { Request, Result } from '../../features/format-converter/conversion.worker.ts';
 import type { Repair } from '../../features/format-converter/repair.ts';
 import './style.css';
@@ -12,8 +12,7 @@ declare global {
   interface Window {
     converter?: {
       open(): Promise<{ name: string; bytes: Uint8Array<ArrayBuffer> } | null>;
-      select(scale: number, version: number, repaired: boolean): Promise<boolean>;
-      save(bytes: Uint8Array<ArrayBuffer>): Promise<string>;
+      save(bytes: Uint8Array<ArrayBuffer>, scale: number, version: string, repaired: boolean): Promise<string | null>;
     };
   }
 }
@@ -24,7 +23,8 @@ const dialog = document.querySelector('dialog')!;
 const file = element('file') as HTMLInputElement, scale = element('scale') as HTMLSelectElement;
 const open = themedButton('作品を開く', choose), run = themedButton('実行', execute, true);
 const back = themedButton('戻る', leaveRepair);
-const migrate = themedSwitch('最新バージョン（v13.0）に変換', true);
+const latest = '13.1';
+const migrate = themedSwitch('最新バージョン（v' + latest + '）に変換', true);
 const check = themedSwitch('構造エラーをチェックする', true);
 const approve = themedSwitch('広域モードの利用を承認する', false);
 let selected: { input: Blob; summary: Summary } | undefined;
@@ -89,7 +89,7 @@ function render(): void {
   back.disabled = busy;
   run.textContent = verified ? '修復を承認' : repairing ? '再検証' : '実行';
   check.disabled = busy || !info || repairing;
-  migrate.disabled = busy || info?.version !== 12 || repairing;
+  migrate.disabled = busy || !info || formatNumber(info) === latest || repairing;
   if (!migrate.checked) scale.selectedIndex = 0;
   scale.disabled = busy || !migrate.checked || scale.length < 2 || repairing;
   syncDropdown(scale);
@@ -98,14 +98,14 @@ function render(): void {
   run.disabled = true;
   if (!info) return;
   const config = options(), target = preview(info, config.scale);
-  const change = (info.version === 12 && config.migrate) || target.factor > 1;
+  const change = (formatNumber(info) !== latest && config.migrate) || target.factor > 1;
   element('wide').hidden = !target.approval;
   run.disabled = busy || target.exceeds || (target.approval && !config.approve) || (!change && !config.check);
   if (repairing) run.disabled = busy || !selectedRepairs().length;
   const km = info.cellKilometers, wide = info.wideWorldApproved ? '承認済み' : 'なし';
   const distance = info.cols * km + ' × ' + info.rows * km + ' km';
   const rows = [
-    ['v' + info.version + '.0', config.migrate ? 'v13.0' : 'v12.0'],
+    ['v' + formatNumber(info), 'v' + (config.migrate ? latest : formatNumber(info))],
     [km + ' km', config.scale + ' km'],
     [info.cols + ' × ' + info.rows, target.cols + ' × ' + target.rows],
     [distance, distance],
@@ -209,7 +209,7 @@ function leaveRepair(): void {
   run.focus();
 }
 
-/** 再検証で見つかった新たな候補を未選択で追加する。@param items 個別に除去できる候補 @returns なし */
+/** 再検証で見つかった新たな候補を未選択で追加する。@param items 個別に修復できる候補 @returns なし */
 function showRepairs(items: Repair[]): void {
   if (!items.length) return;
   // 同じ施設の境界違反は初回にすべて列挙済み。部分削除後の番号で原本の候補を上書きしない。
@@ -222,7 +222,8 @@ function showRepairs(items: Repair[]): void {
     if (item.kind === 'entrance' && knownEntrances.has(JSON.stringify([item.region, item.id]))) continue;
     let exists = false;
     for (const old of choices.keys()) {
-      if (item.region !== old.region || item.kind !== old.kind || item.id !== old.id) continue;
+      if (item.kind !== old.kind || item.id !== old.id) continue;
+      if (item.kind !== 'draft' && old.kind !== 'draft' && item.region !== old.region) continue;
       if (item.kind === 'object' && old.kind === 'object' && (old.plan !== item.plan || old.floor !== item.floor)) continue;
       if (item.kind === 'entrance' && old.kind === 'entrance' && old.index !== item.index) continue;
       exists = true;
@@ -236,7 +237,7 @@ function showRepairs(items: Repair[]): void {
     control.addEventListener('change', /** 選択が変われば再検証を必須にする。@param なし @returns なし */ () => {
       verified = undefined;
       render();
-      status('削除対象 ' + selectedRepairs().length + ' 件・未検証');
+      status('修復対象 ' + selectedRepairs().length + ' 件・未検証');
     });
     choices.set(item, control);
     element('choices').append(control);
@@ -247,6 +248,7 @@ function showRepairs(items: Repair[]): void {
 function execute(): void {
   if (busy || run.disabled || !selected) return;
   const { input, summary } = selected, config = options();
+  const destination = config.migrate ? latest : formatNumber(summary);
   void locked(/** エラー時には保存せず終了する。@param なし @returns 処理完了 */ async () => {
     status('');
     if (choices.size && !verified) {
@@ -258,7 +260,7 @@ function execute(): void {
         status('未解決のエラー ' + result.errors.length + ' 件', 'error', result.errors);
       } else if ('output' in result) {
         verified = result.output;
-        status('再検証に成功しました。選択した ' + items.length + ' 件を削除・v' + (config.migrate ? 13 : summary.version) + '.0 で別名保存', 'success');
+        status('再検証に成功しました。選択した ' + items.length + ' 件を修復・v' + destination + ' で別名保存', 'success');
       }
       return;
     }
@@ -272,13 +274,11 @@ function execute(): void {
         return;
       }
     }
-    const convert = (config.migrate && summary.version === 12) || config.scale !== summary.cellKilometers;
+    const convert = destination !== formatNumber(summary) || config.scale !== summary.cellKilometers;
     if (!convert && !verified) {
       status('構造エラーはありません。', 'success'); return;
     }
     if (!window.converter) { status('別名保存はデスクトップ版で利用できます。'); return; }
-    await stage('保存先を確認しています…');
-    if (!await window.converter.select(config.scale, config.migrate ? 13 : summary.version, !!verified)) { status('保存を取り消しました。'); return; }
     let output = verified;
     if (convert) {
       await stage('変換しています…');
@@ -288,8 +288,9 @@ function execute(): void {
       else throw new Error('変換結果を取得できません。');
     }
     if (!output) throw new Error('再検証が必要です。');
-    await stage('保存しています…');
-    const path = await window.converter.save(new Uint8Array(await output.arrayBuffer()));
+    await stage('別名で保存しています…');
+    const path = await window.converter.save(new Uint8Array(await output.arrayBuffer()), config.scale, destination, !!verified);
+    if (path === null) { status('保存を取り消しました。'); return; }
     clearRepairs();
     status('保存しました　' + path, 'success');
   });

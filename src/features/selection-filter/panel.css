@@ -19,18 +19,18 @@
   app-region: drag;
 }
 .filter-panel main { grid-row: 2; overflow: auto; padding: 14px 16px; }
-.filter-panel section {
+.filter-checks section {
   display: grid;
   grid-template-columns: repeat(2,minmax(0,1fr));
   gap: 10px 8px;
   padding-left: 14px;
 }
-.filter-panel section + section { margin-top: 17px; }
-.filter-panel h2 { display: flex; align-items: center; gap: 12px; grid-column: 1/-1; margin: 0 0 2px -14px; }
-.filter-panel h2::after { content: ''; flex: 1; border-top: 1px solid var(--editor-divider-strong); }
-.filter-panel wa-checkbox { font-size: 13px; line-height: 1.4; }
-.filter-panel h2 wa-checkbox::part(label) { font-weight: 650; font-size: 14px; }
-.filter-panel section > wa-checkbox::part(label) { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.filter-checks section + section { margin-top: 17px; }
+.filter-checks :is(h2,h4) { display: flex; align-items: center; gap: 12px; grid-column: 1/-1; margin: 0 0 2px -14px; }
+.filter-checks :is(h2,h4)::after { content: ''; flex: 1; border-top: 1px solid var(--editor-divider-strong); }
+.filter-checks wa-checkbox { font-size: 13px; line-height: 1.4; }
+.filter-checks :is(h2,h4) wa-checkbox::part(label) { font-weight: 650; font-size: 14px; }
+.filter-checks section > wa-checkbox::part(label) { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .filter-icon { display: inline-flex; position: relative; flex: none; }
 .filter-icon svg { width: 18px; height: 18px; }
 .filter-icon .road-badge {
@@ -48,25 +48,4 @@
 .filter-panel footer .themed-primary::part(base) { min-inline-size: 60px; }
 .filter-panel .filter-lock:not([hidden]) { display: grid; place-items: center; position: absolute; grid-row: 2 / 4; inset: 0; background: #191c2080; backdrop-filter: grayscale(1); }
 .filter-panel .filter-lock strong { background: #252a30; border: 1px solid var(--editor-divider-strong); padding: 10px 20px; border-radius: 7px; }
-.filter-panel wa-checkbox::part(control) { position: relative; background: #24282e; border-color: #788793; }
-.filter-panel wa-checkbox:state(checked)::part(control),
-.filter-panel wa-checkbox:state(indeterminate)::part(control) { background: #40644e; border-color: #84ad90; }
-/* 同梱版でも外部アイコンの読み込みに依存せず、全選択・一部選択を区別する。 */
-.filter-panel wa-checkbox::part(icon) { display: none; }
-.filter-panel wa-checkbox::part(control)::after {
-  content: '';
-  position: absolute;
-  pointer-events: none;
-  box-sizing: border-box;
-  width: 10px;
-  height: 2px;
-  border-radius: 1px;
-}
-.filter-panel wa-checkbox:state(checked)::part(control)::after {
-  height: 6px;
-  border: solid #fff;
-  border-width: 0 0 2px 2px;
-  transform: translateY(-1px) rotate(-45deg);
-}
-.filter-panel wa-checkbox:state(indeterminate)::part(control)::after { background: #fff; }
 .tool-tooltip.opens-above::before { left: var(--tooltip-arrow-x); top: auto; bottom: -6px; transform: translateX(-50%) rotate(-45deg); }

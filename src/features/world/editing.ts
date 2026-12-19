@@ -12,7 +12,7 @@ import { defaultWorldPalette } from './palette.ts';
 import type { PaletteColor } from '../palette/palette.ts';
 import { WORLD_MAX, WORLD_STANDARD_MAX, type WorldDocument } from './model.ts';
 
-export interface WorldState { travelModes: TravelMode[]; lightPresets?: Preset[]; info: WorldDocument; drawing: MapDrawing; landmarks: WorldLandmark[]; regions: WorldRegion[]; palette: PaletteColor[]; scenarioLayers: ScenarioLayer[]; commentData: CommentData; viewport?: MapViewport }
+export interface WorldState { draftImages?: import('../draft-images/model.ts').DraftImages; travelModes: TravelMode[]; lightPresets?: Preset[]; info: WorldDocument; drawing: MapDrawing; landmarks: WorldLandmark[]; regions: WorldRegion[]; palette: PaletteColor[]; scenarioLayers: ScenarioLayer[]; commentData: CommentData; viewport?: MapViewport }
 
 /**
  * 新規配置またはドラッグの確定時に、他のワールド上の地点との間隔を調べる。

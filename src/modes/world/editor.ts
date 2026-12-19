@@ -1,4 +1,6 @@
-import { excluded, filteredOpacity, publishFilter } from '../../features/selection-filter/model.ts';
+import { DraftController } from '../../features/draft-images/controller.ts';
+import type { DraftPlacement } from '../../features/draft-images/model.ts';
+import { excluded, displayExcluded, filteredOpacity, publishFilter } from '../../features/selection-filter/model.ts';
 import { matchesWorldPoint, snapWorldPosition, worldPoint, type WorldPosition } from '../../features/world/position.ts';
 import { drawSavedRoutes } from '../../features/routing/render.ts';
 import { walking, type LineRoute, type TravelMode, type RoutePoint } from '../../features/routing/network.ts';
@@ -95,6 +97,7 @@ export class WorldEditor {
   }
   private readonly mcpWorkId = crypto.randomUUID();
   private state: WorldState;
+  readonly draftImages: DraftController;
   private readonly storage: WorldWorkStorage;
   private root = document.createElement('section');
   private stage: HTMLElement;
@@ -164,6 +167,7 @@ export class WorldEditor {
     }, source);
     const drafts = this.storage.drafts;
     if (drafts && !this.readOnly) this.workHistory = new WorkHistory(!!source, drafts.stage.bind(drafts, 'history'), undefined, this.storage.pruneHistorySources.bind(this.storage));
+    this.draftImages = new DraftController(/** 履歴適用後のモデルを取得する。@param なし @returns 現在の作品 */ () => this.state, this.workHistory ?? this.history,readOnly);
     this.root.className = readOnly ? 'world-view world-read-only' : 'world-view';
     this.root.innerHTML = `<header class="world-header header ui-surface ui-divider"></header>
       <div class="world-toolbar ui-surface ui-divider"><wa-breadcrumb class="world-name" label="編集中の場所"><wa-breadcrumb-item><wa-button slot="start" appearance="filled-outlined" data-world-command="rename"></wa-button></wa-breadcrumb-item></wa-breadcrumb><wa-button appearance="filled-outlined" type="button" data-world-command="zoom-out" data-zoom-label="縮小">−</wa-button><wa-number-input class="world-zoom zoom-value" inputmode="decimal" step="0.1" without-steppers><span slot="end" aria-hidden="true">%</span></wa-number-input><wa-button appearance="filled-outlined" type="button" data-world-command="zoom-in" data-zoom-label="拡大">＋</wa-button><wa-button appearance="filled-outlined" type="button" data-world-command="zoom-fit">全体表示</wa-button></div>
@@ -265,6 +269,7 @@ export class WorldEditor {
 
   /** UIやネイティブメニューから操作を実行する。@param action 操作ID @returns 完了 */
   async command(action: string): Promise<void> {
+    if (this.draftImages.adjusting && !action.startsWith('zoom-')) return;
     if (this.storage.saving || document.querySelector('dialog[open]:modal')) return;
     if (this.readOnly && !['new', 'open', 'open-readonly', 'reload', 'zoom-in', 'zoom-out', 'zoom-fit', 'open-region', 'palette', 'fixture-presets', 'scenario', 'close', 'close-work'].includes(action)) return;
     try {
@@ -701,10 +706,39 @@ export class WorldEditor {
 
   /** ワールド側の拡張パネルを開く。@param id パネル @param toggle 同じパネルを閉じるか @returns 表示完了 */
   openPanel(id: Exclude<PanelId, 'comments-list'>, toggle = false): Promise<void> {
+    if (id === 'draft-images') return this.panels.open(id,this.draftImages.open.bind(this.draftImages,{
+      name:/** 最新の作品名を得る。@param なし @returns 作品名 */ ()=>this.state.info.name,
+      target:{target:'world'},grid:this.state.info,canvas:this.canvas,stage:this.stage,
+      scale:/** 現在のセル幅を得る。@param なし @returns 表示幅 */ ()=>this.scale,
+      render:this.requestRender.bind(this),update:this.update.bind(this)
+    },this.draftUsages.bind(this,undefined)),toggle);
     if (id === 'travel-modes') return this.travelPanel(toggle);
     if (id === 'light-presets') return this.panels.open(id,openLightPresets.bind(null,this.lightPresets,this.readOnly,this.setLightPresets.bind(this)),toggle);
     const start = id === 'palette' ? this.editPalette : id === 'fixture-presets' ? this.editFixturePresets : this.editScenario;
     return this.panels.open(id, start.bind(this), toggle);
+  }
+
+  /** 最新の地域名・施設名で下書きの全使用先を列挙する。@param active 編集中の地域 @param places 対象の割り当て @returns 表示名一覧 */
+  async draftUsages(active:{id:string;doc:MapDocument}|undefined,places:DraftPlacement[]):Promise<string[]> {
+    const names:string[]=[], floors=new Set<string>(), regions=new Set<string>();
+    for (const p of places) {
+      if (p.target==='world') names.push('ワールド');
+      else (p.target==='region'?regions:floors).add(p.targetId);
+    }
+    for (const region of this.state.regions) {
+      const id=region.id, current=active?.id===id?active.doc:undefined;
+      const name=current?.name ?? region.name ?? this.validation.states.get(id)?.name ?? id;
+      if (regions.has(id)) names.push(name);
+      if (!floors.size) continue;
+      if (!current && !this.storage.hasDraftFor(id) && !this.storage.regionArchive.get(id)?.floorplans.get(id)?.some(/** 関係する地域を選ぶ。@param plan 間取りID @returns 使用中か */ plan=>floors.has(plan))) continue;
+      try {
+        const doc=current ?? (await this.storage.readRegion(id,true)).document;
+        for (const item of doc.facilities) if (item.floorplanId && floors.delete(item.floorplanId)) names.push((region.name ?? doc.name)+' ＞ '+item.name);
+      } catch {
+        for (const plan of this.storage.source?.floorplans.get(id) ?? []) if (floors.delete(plan)) names.push(name+' ＞ '+plan);
+      }
+    }
+    return names;
   }
 
   /** コメント操作に先立ってシナリオ構成を開く。@param なし @returns 編集完了 */
@@ -802,6 +836,11 @@ export class WorldEditor {
     const previous = this.state, approved = previous.info.wideWorldApproved;
     const previousComments = structuredClone(previous.commentData);
     const entry = edit ?? this.history.peek(direction);
+    if (entry?.position.kind==='draft') {
+      this.draftImages.replay(entry,direction);
+      if (!edit) this.history.move(direction);
+      return;
+    }
     if (!entry || entry.position.kind !== 'world') return;
     this.state = restore(previous, entry.delta, direction === 'undo' ? 'before' : 'after') as WorldState;
     if (entry.position.travelReferences) this.storage.changeTravelModes(entry.position.travelReferences, direction === 'undo');
@@ -1249,6 +1288,7 @@ export class WorldEditor {
     this.frame = null;
     if (!this.suspended) publishFilter(this.filterLocked());
     renderWorldViewport({
+      draft:this.draftImages.layer({target:'world'},this.requestRender.bind(this)),
       drawLines:this.drawLines.bind(this),root: this.root, stage: this.stage, extent: this.extent, canvas: this.canvas, ctx: this.ctx,
       state: this.state, scale: this.scale, readOnly: this.readOnly, tool: this.tool, nameCells: this.nameCells, gesture: this.gesture, drawPlacement: this.drawPlacementGuide.bind(this),
       selectedLabel: this.brush.editingShape ? null : this.selectedLabel, selectedLandmark: this.selectedLandmark, selectedComment: this.selectedComment, selectedRegion: this.selectedRegion,
@@ -1263,7 +1303,7 @@ export class WorldEditor {
   /** 設定ルートと探索中の行程を描く。@param x 原点横 @param y 原点縦 @returns なし */
   private drawLines(x:number,y:number){
     this.ctx.save();
-    if (excluded.has('set-route')) this.ctx.globalAlpha *= filteredOpacity;
+    if (displayExcluded.has('set-route')) this.ctx.globalAlpha *= filteredOpacity;
     this.lines.draw(this.ctx,this.scale,x,y,this.tool==='set-route'||this.tool==='route');
     this.ctx.restore();
     if(this.tool==='route')drawRoute(this.ctx,[],this.route.stops,this.scale,x,y,this.route.walk?.edges??[],[]);
@@ -1359,6 +1399,7 @@ export class WorldEditor {
   /** 確認なしでワールド画面と関連リソースを破棄する。@param なし @returns なし */
   dispose(): void {
     this.route.clear();this.mcpLifetime.abort();
+    this.draftImages.release();
     this.mcpImages.dispose();
     this.validation.dispose();
     void this.storage.dispose().catch(/** 作業領域の整理失敗を記録する。@param error 整理エラー @returns なし */ (error) => console.error(error));

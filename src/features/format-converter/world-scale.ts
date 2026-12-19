@@ -5,7 +5,12 @@ import { PAINTS } from '../../models/map.ts';
 import { decodeTilePng, encodeTilePng } from '../persistence/tile-png.ts';
 import type { TileFiles } from '../persistence/work-tiles.ts';
 
-export interface Summary extends WorldDocument { version: 12 | 13 }
+export interface Summary extends WorldDocument { version: 12 | 13; subsetVersion: 0 | 1 }
+
+/** 表示と保存候補名に両方の形式番号を使う。@param input 入力作品 @returns 形式番号 */
+export function formatNumber(input: Summary): string {
+  return input.version + '.' + input.subsetVersion;
+}
 export interface Options { migrate: boolean; scale: number; approve: boolean; check: boolean }
 
 /** 変更後の寸法と承認の要否を画面・変換処理で共通に判定する。@param input 検証済み入力 @param scale 出力のkm単位 @returns 変更結果と制限 */

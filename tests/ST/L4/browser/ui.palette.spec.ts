@@ -108,7 +108,7 @@ test('色を選ぶ共通一覧は約10件の高さで残りの色をスクロー
 
 /** 拡張パネルのアイコンと名称の表示を確認する。@param page 画面 @param selector 対象のボタン列 @returns 完了 */
 async function expectPanelIcons(page: Page, selector: string): Promise<void> {
-  for (const [name, icon] of [['カラーパレット', 'palette'], ['移動手段設定', 'run'], ['建具設定', 'home-2'], ['光源プリセット', 'bulb'], ['シナリオ構成', 'book'], ['コメント一覧', 'message']]) {
+  for (const [name, icon] of [['カラーパレット', 'palette'], ['下書き画像', 'photo-edit'], ['移動手段設定', 'run'], ['建具設定', 'home-2'], ['光源プリセット', 'bulb'], ['シナリオ構成', 'book'], ['コメント一覧', 'message']]) {
     const button = page.locator(selector).locator(`wa-button[data-label=${JSON.stringify(name)}]`); await expect(button).toHaveAttribute('data-icon', icon); await expect(button.locator('svg')).toBeVisible(); await expect(button).toHaveCSS('width', '36px'); await expect(button).toHaveCSS('height', '36px'); await button.hover(); await expect(page.getByRole('tooltip')).toContainText(name);
   }
 }
@@ -338,8 +338,8 @@ test('拡張パネルを右端で開閉し、未確定の編集は切替・閉�
   const width = (await canvas.boundingBox())!.width, right = (await inspector.boundingBox())!.width;
   const normalColor = await palette.evaluate(/** 通常の背景色を取得する。@param button ボタン @returns 背景色 */ button => getComputedStyle(button).backgroundColor);
 
-  await expect(rail.getByRole('button')).toHaveCount(6);
-  for (const [index, button] of [palette, rail.getByRole('button',{name:'移動手段設定'}), fixtures, rail.getByRole('button', {name:'光源プリセット'}), scenario, comments].entries()) {
+  await expect(rail.getByRole('button')).toHaveCount(7);
+  for (const [index, button] of [palette, rail.getByRole('button',{name:'下書き画像'}), rail.getByRole('button',{name:'移動手段設定'}), fixtures, rail.getByRole('button', {name:'光源プリセット'}), scenario, comments].entries()) {
     expect((await button.boundingBox())!.y).toBeGreaterThanOrEqual((await palette.boundingBox())!.y + index * 36);
     await expect(button).toHaveAttribute('aria-pressed', 'false');
   }
@@ -401,7 +401,7 @@ test('拡張パネルを右端で開閉し、未確定の編集は切替・閉�
 });
 
 for (const readOnly of [false, true]) for (const [id, name] of [
-  ['palette', 'カラーパレット'], ['travel-modes','移動手段設定'], ['fixture-presets', '建具設定'], ['light-presets', '光源プリセット'], ['scenario-settings', 'シナリオ構成'], ['comments-list', 'コメント一覧'],
+  ['palette', 'カラーパレット'], ['draft-images','下書き画像'], ['travel-modes','移動手段設定'], ['fixture-presets', '建具設定'], ['light-presets', '光源プリセット'], ['scenario-settings', 'シナリオ構成'], ['comments-list', 'コメント一覧'],
 ] as const) {
   test(`${readOnly ? '閲覧専用' : '編集'}で${name}を展開したまま図面を往復する`, /** ワールドと地域・間取りの往復で同じパネルが開いているか確認する。@param fixtures ブラウザ画面 @returns 完了 */ async ({ page }) => {
     const { files } = await sampleWorkFiles();
@@ -417,7 +417,7 @@ for (const readOnly of [false, true]) for (const [id, name] of [
       await expect(page.locator(`${workspace} > .extension-panel`)).toBeVisible();
       await expect(panel.getByRole('heading', { name, exact: true })).toBeVisible();
       if (id === 'palette') await expect(panel.getByRole('tab', { name: mode, exact: true })).toHaveAttribute('aria-selected', 'true');
-      if (!readOnly && ['palette', 'travel-modes','fixture-presets', 'light-presets'].includes(id)) {
+      if (!readOnly && ['palette', 'draft-images', 'travel-modes','fixture-presets', 'light-presets'].includes(id)) {
         const list = panel.locator('.palette-list, .fixture-preset-list');
         const add = list.locator('+ wa-button');
         await expect(add.getByRole('button', { name: '追加する', exact: true })).toBeVisible();

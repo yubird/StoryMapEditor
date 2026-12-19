@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { officialSamplePath } from '../../../../../scripts/official-sample.ts';
 import { selectChoice } from '../../../../helpers/dropdown.ts';
-import { encodeNewWork } from '../../../../../src/features/persistence/work-package.ts';
+import { encodeV130 } from '../../../../helpers/converter-work.ts';
 import { worldState } from '../../../../../src/features/world/editing.ts';
 
 test('形式の表示、検査のみ、入力の切替と不正入力後の復帰', /** 各入力に応じて設定と結果を切り替える。@param fixtures ブラウザ @returns 完了 */ async ({ page }) => {
@@ -26,6 +26,13 @@ test('形式の表示、検査のみ、入力の切替と不正入力後の復�
   await expect(run).toHaveJSProperty('disabled', true);
   await file.setInputFiles(officialSamplePath({ formatVersion: 13, subsetVersion: 0 }));
   await expect(page.locator('td').first()).toHaveText('v13.0');
+  await expect(page.locator('td').nth(1)).toHaveText('v13.1');
+  await expect(switches.first()).toHaveJSProperty('disabled', false);
+  await switches.first().click();
+  await expect(page.locator('td').nth(1)).toHaveText('v13.0');
+  await file.setInputFiles(officialSamplePath({ formatVersion: 13, subsetVersion: 1 }));
+  await expect(page.locator('td').first()).toHaveText('v13.1');
+  await expect(page.locator('td').nth(1)).toHaveText('v13.1');
   await expect(switches.first()).toHaveJSProperty('disabled', true);
   await expect(run).toHaveJSProperty('disabled', false);
 });
@@ -33,7 +40,7 @@ test('形式の表示、検査のみ、入力の切替と不正入力後の復�
 test('広域の承認は縮尺切替と再読込で解除される', /** 生成した作品で上限を確認する。@param fixtures ブラウザ @returns 完了 */ async ({ page }) => {
   await page.goto('/src/app/converter/');
   const state = worldState({ name: '広域試験', cellKilometers: 8, cols: 1500, rows: 600, north: 'top', wideWorldApproved: false });
-  const input = await encodeNewWork(state, new Date().toISOString());
+  const input = await encodeV130(state, new Date().toISOString());
   const file = { name: 'wide.smepkg', mimeType: 'application/zip', buffer: Buffer.from(await input.arrayBuffer()) };
   const scale = page.locator('#scale'), run = page.locator('#run wa-button'), approve = page.locator('#wide wa-switch');
   await page.locator('#file').setInputFiles(file);

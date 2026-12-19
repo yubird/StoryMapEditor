@@ -8,11 +8,13 @@
 
 ## `.smepkg` 内部ファイル目録
 
-内部ファイル目録の正本は[保存形式v13.0の定義](../../../formats/smepkg/v13.0/package.md#パッケージ構成)とする。各ファイルの項目や型は[現行の項目定義](../../../formats/smepkg/v13.0/jsonSpec.yaml)を参照する。
+1.4.1の内部ファイル目録は[保存形式v13.0の定義](../../../formats/smepkg/v13.0/package.md#パッケージ構成)、1.5.0の本体が保存する目録は[保存形式v13.1の定義](../../../formats/smepkg/v13.1/package.md#パッケージ構成)を参照する。各ファイルの項目や型はそれぞれの版の `jsonSpec.yaml` で定める。
 
 この節のリンクは、保存形式の改訂時に本体が保存する最新版へ更新する。過去版の定義とサンプルは、上位の [`formats/smepkg/`](../../../formats/smepkg/) から対象バージョンのフォルダを開いて確認できる。
 
-本体の通常読み込みと地域検証Workerは `formatVersion: 13`・`subsetVersion: 0` の組だけを受理する。新規・通常・別名保存もv13.0を使う。未対応の作品は形式番号を示して拒否し、元ファイルと開いていた作品を保持する。v12.0の作品は[StoryMapConverterによる移行](converter/converter.format-migration.md)を案内する。
+1.4.1の読み書きはv13.0のみ。1.5.0の本体の通常読み込みと地域検証Workerは `formatVersion: 13` かつ `subsetVersion` が0または1の組を受理する。新規・通常・別名保存には下書きの有無にかかわらずv13.1を使う。未対応の作品は形式番号を示して拒否し、元ファイルと開いていた作品を保持する。v12.0の作品は[StoryMapConverterによる移行](converter/converter.format-migration.md)を案内する。
+
+v13.1では `world.json` に任意の [`draftImages`](../../../formats/smepkg/v13.1/package.md#図面と画像の対応) を追加した。既存の項目の意味と必須条件は変わらず、v13.0をそのまま読み込める。画像の登録がなければ項目を省略する。登録があればUUIDと別名、図面別の割り当て・表示・調整値を保存し、作品内の参照と値を検証する。元のPNGやそのパスは格納しない。Mac側で画像を参照できなくても作品は有効で、保存時にも割り当てと表示設定を保つ。
 
 ワールドの地域・目印・ワールド対象のコメントの位置には `anchor` が必須。`center` はセル中央、`corner` は所属セルの左上交点を表す。どちらも `SX`・`SY` は0。地域・間取りのコメントでは `anchor` を指定しない。接続済みルートの頂点は[ワールド上の実際の位置](../L5/editor.world.md#ワールドと地域の編集)と一致させる。
 
@@ -87,7 +89,7 @@
 
 パッケージの形式番号・項目形式・配置条件を満たす必要がある。編集用モデルには保存形式の `version` を持たせず、形式番号はマニフェストだけで管理する。
 
-名称中心は親原点相対の分割セル座標で保存する。名称範囲・部屋はセル集合の最小X・最小Y、施設・駅・家具・景観は本体原点、登録建物は1階の探索基準、トンネルは始点を使う。トンネルの両端は個別の図面座標を持ち、隣の頂点から向きを復元する。点に付く名称は表示側と追加間隔 `labelGap` から描画時に位置を算出する。小数や10を超える間隔も保持できる。設定画面で入力できる値は[名称の位置と中央配置](../L5/editor.text-settings.md#名称の位置と中央配置)を参照する。間取りの通行可能域とそのタイルは保存対象から除く。[名称座標の変換](../../../src/features/persistence/label-coordinates.ts)・[図面タイル](../../../src/features/persistence/work-tiles.ts)・[現行形式の項目定義](../../../formats/smepkg/v13.0/jsonSpec.yaml)
+名称中心は親原点相対の分割セル座標で保存する。名称範囲・部屋はセル集合の最小X・最小Y、施設・駅・家具・景観は本体原点、登録建物は1階の探索基準、トンネルは始点を使う。トンネルの両端は個別の図面座標を持ち、隣の頂点から向きを復元する。点に付く名称は表示側と追加間隔 `labelGap` から描画時に位置を算出する。小数や10を超える間隔も保持できる。設定画面で入力できる値は[名称の位置と中央配置](../L5/editor.text-settings.md#名称の位置と中央配置)を参照する。間取りの通行可能域とそのタイルは保存対象から除く。[名称座標の変換](../../../src/features/persistence/label-coordinates.ts)・[図面タイル](../../../src/features/persistence/work-tiles.ts)・[v13.1の項目定義](../../../formats/smepkg/v13.1/jsonSpec.yaml)
 
 ## 保存時の正規化
 
@@ -122,8 +124,8 @@
 | 実装 | `fixtureHeightIssues` | 設置先の天井高を超える建具を検出する | [buildings.ts](../../../src/features/floorplan/buildings.ts) |
 | 実装 | `heightDraft` | 保存・退避前に修正対象の間取りを取り出す | [document-session.ts](../../../src/app/document-session.ts) |
 | 実装 | `checkBeforeLeaving / needsFixtureRepair` | 間取りを離れる前の確認と退避の可否を判定する | [document-session.ts](../../../src/app/document-session.ts) |
-| テスト | 地域のない新規作品をv13.0のタイル形式に出力する | 新規作品の形式番号とタイル目録を検証する | [model.world.test.ts](../../../tests/UT/L3/model.world.test.ts) |
-| テスト | 作品形式v13.0の表示位置は保存往復し旧形式と不正値を拒否する | 表示位置の復元と形式・値の拒否条件を確認する | [model.world.test.ts](../../../tests/UT/L3/model.world.test.ts) |
+| テスト | 地域のない新規作品をv13.1のタイル形式に出力する | 新規作品の形式番号とタイル目録を検証する | [model.world.test.ts](../../../tests/UT/L3/model.world.test.ts) |
+| テスト | 作品形式v13.1の表示位置は保存往復し旧形式と不正値を拒否する | 表示位置の復元と形式・値の拒否条件を確認する | [model.world.test.ts](../../../tests/UT/L3/model.world.test.ts) |
 | テスト | 13.0の地域トンネルは定義サンプルを復元し、形式違い・必須項目の欠落・不正な座標を拒否する | 山トンネルの復元と保存形式の境界を検証する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
 | テスト | 13.0の登録棟・建具の実寸・天井灯は読み込みと再保存で維持される | 棟の天井高と配置時の寸法を保存往復で照合する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
 | テスト | 作品の通常読込は不正な形式番号と未対応の番号の組を拒否する | 不正な番号と未対応の組を区別して拒否する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
@@ -184,10 +186,12 @@
 | テスト | 旧作品形式は画面と地域検証Workerで拒否する | v12.0などの旧形式と未対応の番号の組の拒否と開いている作品の維持を確認する | [editor.fixture-preset-world.spec.ts](../../../tests/ST/L5/browser/editor.fixture-preset-world.spec.ts) |
 | 実装 | `readWorldPosition` | 中央・交点の必須指定とワールド内の座標を検証する | [position.ts](../../../src/features/world/position.ts) |
 | テスト | 本体はv12.0を拒否し、変換アプリだけが旧形式を検証できる | 本体と変換アプリの受理範囲を区別する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
-| テスト | v13.0の再保存は形式とワールドの位置指定を維持する | 本体の保存で位置指定を維持する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
+| 実装 | validateDraftImages・savedDrafts | 下書き画像の登録・図面参照・数値を検証し、削除済みの図面を保存対象から除く | [model.ts](../../../src/features/draft-images/model.ts) |
+| テスト | v13.1の下書き設定は別名・負座標・非表示・倍率上限を保持する | 保存往復と不正な設定の拒否を確認する | [io.draft-images.test.ts](../../../tests/UT/L1/io.draft-images.test.ts) |
+| テスト | v13.0の再保存はv13.1でワールドの位置指定を維持する | 本体の保存で位置指定を維持する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
 | テスト | 形式と異なる縮尺、位置指定、接続座標を拒否する | 形式別の位置と接続の条件を検証する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
 | テスト | v13.0のワールドコメントに限り中央または交点を必須とする | 対象ごとの位置指定を確認する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
-| テスト | v12.0の公式サンプルをv13.0に変換して製品版Workerで検証し別名保存する | 移行案内、変換後の地域入場と再保存を確認する | [editor.region-document.e2e.ts](../../../tests/ST/L5/desktop/editor.region-document.e2e.ts) |
+| テスト | v12.0の公式サンプルをv13.1に変換して製品版Workerで検証し別名保存する | 移行案内、変換後の地域入場と再保存を確認する | [editor.region-document.e2e.ts](../../../tests/ST/L5/desktop/editor.region-document.e2e.ts) |
 | テスト | 地下と上階の建具も各階の高さで検証する | 地上階と異なる設置高の検証 | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
 | テスト | 壁接続で親壁IDが変わった窓は要確認でも実際の所属で検証し、再探索後は保存できる | 親壁が変わった場合の所属と保存可否を検証する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
 | テスト | 未登録の屋外窓が床の追加で天井を超えたら書き出しを止め、修正後は保存往復できる | 床の増設で生じる不正な保存を防ぐ | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |

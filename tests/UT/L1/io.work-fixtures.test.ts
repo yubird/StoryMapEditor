@@ -155,7 +155,7 @@ test('作品の通常読込は不正な形式番号と未対応の番号の組�
     { formatVersion: 7, subsetVersion: -1 },
     { formatVersion: 7, subsetVersion: Number.MAX_SAFE_INTEGER + 1 },
   ];
-  const unsupported = [0, 1, 2, 3].map(/** 旧作品の形式番号を作る。@param subsetVersion サブセット番号 @returns 未対応の組 */ subsetVersion => ({ formatVersion: 9, subsetVersion })).concat([{ formatVersion: 12, subsetVersion: 0 }, { formatVersion: 13, subsetVersion: 1 }, { formatVersion: 14, subsetVersion: 0 }, { formatVersion: 12, subsetVersion: 1 }, { formatVersion: 11, subsetVersion: 0 }, { formatVersion: 11, subsetVersion: 1 }, { formatVersion: 10, subsetVersion: 0 }, { formatVersion: 10, subsetVersion: 1 }, { formatVersion: 8, subsetVersion: 0 }, { formatVersion: 9, subsetVersion: 4 }, { formatVersion: 6, subsetVersion: 1 }, { formatVersion: 7, subsetVersion: 0 }, { formatVersion: 7, subsetVersion: 1 }, { formatVersion: 8, subsetVersion: 1 }]);
+  const unsupported = [0, 1, 2, 3].map(/** 旧作品の形式番号を作る。@param subsetVersion サブセット番号 @returns 未対応の組 */ subsetVersion => ({ formatVersion: 9, subsetVersion })).concat([{ formatVersion: 12, subsetVersion: 0 }, { formatVersion: 13, subsetVersion: 2 }, { formatVersion: 14, subsetVersion: 0 }, { formatVersion: 12, subsetVersion: 1 }, { formatVersion: 11, subsetVersion: 0 }, { formatVersion: 11, subsetVersion: 1 }, { formatVersion: 10, subsetVersion: 0 }, { formatVersion: 10, subsetVersion: 1 }, { formatVersion: 8, subsetVersion: 0 }, { formatVersion: 9, subsetVersion: 4 }, { formatVersion: 6, subsetVersion: 1 }, { formatVersion: 7, subsetVersion: 0 }, { formatVersion: 7, subsetVersion: 1 }, { formatVersion: 8, subsetVersion: 1 }]);
   for (const [formats, reason] of [[invalidFormats, /番号が不正/], [unsupported, /対応していない作品の保存形式/]] as const) {
     for (const format of formats) {
       const blob = await changedZip('manifest.json', /** 形式番号を試験値へ差し替える。@param manifest マニフェスト @returns なし */ manifest => { manifest.fileInfo.format = format; });
@@ -183,7 +183,7 @@ test('13.0の地域と各階の配置光源は共有プリセット削除後も�
   const upgraded = await WorkPackage.open(await old.encodeWorld(old.drawingBase(),new Date().toISOString()));
   const files = await upgraded.copyFiles(), decoder = new TextDecoder();
   assert.deepEqual(JSON.parse(decoder.decode(files.get('light-presets.json'))),{presets:[]});
-  assert.deepEqual(JSON.parse(decoder.decode(files.get('manifest.json'))).fileInfo.format,{formatVersion:13,subsetVersion:0});
+  assert.deepEqual(JSON.parse(decoder.decode(files.get('manifest.json'))).fileInfo.format,{formatVersion:13,subsetVersion:1});
 });
 
 test('13.0は欠落したプリセット一覧、不正な光源位置と取付面を拒否する', /** 読み込みの異常系を確認する。@param なし @returns 完了 */ async () => {
@@ -416,12 +416,12 @@ test('13.0の戸・窓・光源・移動手段は各40件を保存往復し、�
 
 test('本体はv12.0を拒否し、変換アプリだけが旧形式を検証できる', /** 旧形式を本体経由で再保存できないことも検証する。@param なし @returns 完了 */ async () => {
   const input = await createPackageZip(sampleFiles(0, 12));
-  await assert.rejects(WorkPackage.open(input), /v12.0.*StoryMapConverter.*v13.0/);
+  await assert.rejects(WorkPackage.open(input), /v12.0.*StoryMapConverter.*v13.1/);
   const work = await openForConversion(input);
   await assert.rejects(work.encodeWorld(work.drawingBase(), new Date().toISOString()), /v12.0/);
 });
 
-test('v13.0の再保存は形式とワールドの位置指定を維持する', /** ワールドの再保存と地域保存の両経路を確認する。@param なし @returns 完了 */ async () => {
+test('v13.0の再保存はv13.1でワールドの位置指定を維持する', /** ワールドの再保存と地域保存の両経路を確認する。@param なし @returns 完了 */ async () => {
   const timestamp = '2026-12-13T00:00:00.000Z', decoder = new TextDecoder();
   const work = await WorkPackage.open(await createPackageZip(sampleFiles(0, 13)));
   const state = work.drawingBase(), id = state.regions[0].id;
@@ -432,7 +432,7 @@ test('v13.0の再保存は形式とワールドの位置指定を維持する', 
   for (const saved of [world, region]) {
     const files = await saved.copyFiles();
     const manifest = JSON.parse(decoder.decode(files.get('manifest.json')));
-    assert.deepEqual(manifest.fileInfo.format, { formatVersion: 13, subsetVersion: 0 });
+    assert.deepEqual(manifest.fileInfo.format, { formatVersion: 13, subsetVersion: 1 });
     const drawing = JSON.parse(decoder.decode(files.get('world.json'))).drawingData;
     assert.equal(drawing.regionPoints[0].position.anchor, 'center');
     assert.equal(drawing.landmarks[0].position.anchor, 'corner');

@@ -82,7 +82,13 @@ function lightDefault(enabled?: boolean): Promise<boolean> { return ipcRenderer.
 function onLightDefault(apply: (enabled: boolean) => void): void {
   ipcRenderer.on('light-default', /** 表示設定だけを渡す。@param _event 通知元 @param enabled 保存値 @returns なし */ (_event,enabled:boolean) => apply(enabled));
 }
-contextBridge.exposeInMainWorld('desktop', { onFilterChange, filterState, lightDefault, onLightDefault, onSettings, mcpSettings, workspace, onMcpContext, pngContent, chooseExportTarget, saveFile, setProjectFile, setReadOnly, chooseProjectFile, acceptProjectPath, reloadProjectFile, onAction, setCommandState, onExternalOpen, takeExternalFile });
+/** 画像ファイルの選択とIDによる読み込みを依頼する。@param action 操作 @param value 登録IDまたは削除対象 @returns 操作結果 */
+function draftImages(action:string,value?:string|string[]) { return ipcRenderer.invoke('draft-images',action,value); }
+/** 他の文書を含む登録削除を反映する。@param apply 削除通知先 @returns なし */
+function onDraftRemoved(apply:(ids:string[])=>void):void {
+  ipcRenderer.on('draft-removed', /** IDだけ通知する。@param _event 送信元 @param ids ID一覧 @returns なし */ (_event,ids:string[])=>apply(ids));
+}
+contextBridge.exposeInMainWorld('desktop', { draftImages, onDraftRemoved, onFilterChange, filterState, lightDefault, onLightDefault, onSettings, mcpSettings, workspace, onMcpContext, pngContent, chooseExportTarget, saveFile, setProjectFile, setReadOnly, chooseProjectFile, acceptProjectPath, reloadProjectFile, onAction, setCommandState, onExternalOpen, takeExternalFile });
 
 /** フィルターウィンドウの操作を編集画面へ送る。@param apply フィルター変更処理 @returns なし */
 function onFilterChange(apply: (off: string[], session: number) => void): void {

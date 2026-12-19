@@ -336,7 +336,7 @@ export class FloorplanEditor {
       this.host.clearStatus();
       const plan = createFloorplan(this.host.document(), facility, values.inherit === '引き継ぐ', 4), before = editSnapshot(this.host.document(), this.activeId!);
       if (this.host.document().editGrid) plan.editGrid = {};
-      facility.floorplan = plan; this.host.commit(before);
+      facility.floorplan = plan; facility.floorplanId ??= crypto.randomUUID(); this.host.commit(before);
     } else this.host.clearStatus();
     this.nameCells.clear(); this.activeId = facility.id; this.activeLevel = '1階'; this.brushSize = facility.floorplan!.division; this.connectionPreview = null; this.selection = null; this.tool = 'select'; this.host.refresh();
   }

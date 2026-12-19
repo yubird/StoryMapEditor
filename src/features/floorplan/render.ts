@@ -27,16 +27,18 @@ import type { CellKey } from '../../models/map.ts';
 import { bounds, cell, position } from '../../utils/grid.ts';
 import { drawSelectionCorner, outline, outlineShape, drawShapeOutline } from '../canvas/render.ts';
 import { FLOOR_MATERIALS, type Floorplan, type PlanFixture, type PlanWall, type PlanRoom } from './model.ts';
+import { drawDraft, type DraftLayer } from '../draft-images/render.ts';
 import { fixtureOffsets, wallLength } from './document.ts';
 
-/** 敷地・床・壁・建具・接続位置を描く。@param ctx 描画先 @param plan 間取り @param scale 1m画素 @param ox 横原点 @param oy 縦原点 @param display 編集表示の有無または画像出力条件 @param selected 選択ID @param preview 仮壁 @param fixturePreview 仮建具 @param connections 施設の接続 @param reference 編集用の敷地境界・隣接階の壁 @param pillarPreview 操作中の柱 @param hiddenTunnelId 編集中に非表示のトンネルID @param selectedFixtures 複数選択中の建具ID @param hiddenShapeId 下書き表示に置き換える対象ID @param readOnly 閲覧専用か @param dimObjects 光源配置中に家具・景観を薄く表示するか @param filter 選択対象外の種類 @returns なし */
-export function drawFloorplan(ctx: CanvasRenderingContext2D, plan: Floorplan, scale: number, ox: number, oy: number, display: boolean | DrawingContent, selected?: string, preview?: PlanWall, fixturePreview?: PlanFixture, connections: LevelConnection[] = plan.connections ?? [], reference: FloorplanReference = {}, pillarPreview?: PlanPillar, hiddenTunnelId?: string, selectedFixtures?: ReadonlySet<string>, hiddenShapeId?: string, readOnly = false, dimObjects = false, filter?:ReadonlySet<string>): void {
+/** 敷地・床・壁・建具・接続位置を描く。@param draft 編集用の下書き @param ctx 描画先 @param plan 間取り @param scale 1m画素 @param ox 横原点 @param oy 縦原点 @param display 編集表示の有無または画像出力条件 @param selected 選択ID @param preview 仮壁 @param fixturePreview 仮建具 @param connections 施設の接続 @param reference 編集用の敷地境界・隣接階の壁 @param pillarPreview 操作中の柱 @param hiddenTunnelId 編集中に非表示のトンネルID @param selectedFixtures 複数選択中の建具ID @param hiddenShapeId 下書き表示に置き換える対象ID @param readOnly 閲覧専用か @param dimObjects 光源配置中に家具・景観を薄く表示するか @param filter 選択対象外の種類 @returns なし */
+export function drawFloorplan(ctx: CanvasRenderingContext2D, plan: Floorplan, scale: number, ox: number, oy: number, display: boolean | DrawingContent, selected?: string, preview?: PlanWall, fixturePreview?: PlanFixture, connections: LevelConnection[] = plan.connections ?? [], reference: FloorplanReference = {}, pillarPreview?: PlanPillar, hiddenTunnelId?: string, selectedFixtures?: ReadonlySet<string>, hiddenShapeId?: string, readOnly = false, dimObjects = false, filter?:ReadonlySet<string>, draft?:DraftLayer): void {
   const alpha = ctx.globalAlpha;
   /** 各種類を合成前に薄く描く。@param kind 項目ID @returns なし */
   function opacity(kind: string): void { ctx.globalAlpha = alpha * (filter?.has(kind) ? filteredOpacity : 1); }
   const grid=display===true, content=typeof display==='boolean'?undefined:display;
   const n = plan.division, step = gridPixels(scale, n);
   ctx.fillStyle = plan.level === '地下1階' ? '#686158' : '#fffef9'; ctx.fillRect(ox, oy, plan.cols * scale, plan.rows * scale);
+  if (grid && !readOnly && draft) drawDraft(ctx,plan,scale,ox,oy,draft);
   if (grid) drawPlanTerrain(ctx, plan, scale, ox, oy, filter);
   else {
     drawTerrainCells(ctx, plan.paint, n, scale, ox, oy, CANVAS_METRICS.stroke.cellBleedPx, filter);

@@ -29,10 +29,18 @@ interface Window {
     reloadProjectFile(): Promise<{ name: string; content: string | Uint8Array } | { error: string }>;
     setCommandState(state: CommandState): void;
     onAction(callback: (action: EditorCommand) => void): void;
+    draftImages?: {
+      (action:'list',ids?:string[]): Promise<{id:string;imagePath:string;lastUsedAt:string;available:boolean;stamp?:string}[]>;
+      (action:'choose'): Promise<{id:string;stamp:string} | null>;
+      (action:'thumbnail',id:string): Promise<string>;
+      (action:'load',id:string): Promise<Uint8Array<ArrayBuffer>>;
+      (action:'remove',ids:string[]): Promise<void>;
+    };
+    onDraftRemoved?(apply:(ids:string[])=>void):void;
     lightDefault?(enabled?: boolean): Promise<boolean>;
     onLightDefault?(apply: (enabled: boolean) => void): void;
     onSettings?(open: () => void): void;
-    mcpSettings?(action: 'read' | 'enable' | 'disable' | 'copy' | 'port', port?: number): Promise<{port:number; enabled:boolean; listening:boolean; locked:boolean; secondary:boolean; issue:string; endpoint:string}>;
+    mcpSettings?(action: 'read' | 'enable' | 'disable' | 'reissue' | 'port', port?: number): Promise<{copied:boolean; port:number; enabled:boolean; listening:boolean; locked:boolean; secondary:boolean; issue:string; endpoint:string}>;
     onMcpContext?(callback: (name:string, args:import('../features/mcp/render.ts').RenderArgs & import('../features/mcp/region.ts').RegionArgs & import('../features/mcp/comments.worker.ts').CommentArgs & import('../features/mcp/render-cache.ts').LegendArgs, onCancel:(cancel:()=>void)=>void) => unknown): void;
     onExternalOpen(callback: () => Promise<void>): void;
     takeExternalFile(): Promise<{name:string;content:string|Uint8Array;path:string}|{error:string}>;

@@ -104,3 +104,38 @@ test('地域の概観でも施設の凹みと駅の穴を保ち、線路を施�
     expect(sample).toMatchObject({ rail: true, moved: false });
   }
 });
+
+test('地域の概観で地形を塗り戻すと初期表示と再構築後の全画素に一致する',
+  /** 部分補修で生じる色差を検出する。@param fixture ブラウザ @returns 完了 */
+  async ({ page }) => {
+    await page.goto('/');
+    const result = await page.evaluate(
+      /** 同じ辞書を更新し、最終表示のRGBAを比較する。@param なし @returns 各段階の差の有無 */
+      async () => {
+        const renderPath = '/src/features/canvas/render.ts', mapPath = '/src/features/map/document.ts', blockPath = '/src/features/canvas/map-blocks.ts';
+        const { drawDocument, invalidateMapRendering } = await import(renderPath);
+        const { createDocument } = await import(mapPath), { invalidateMapCell } = await import(blockPath);
+        const doc = createDocument(64, 64, 4), canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 64;
+        const ctx = canvas.getContext('2d')!;
+        for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) doc.paint[`${x},${y}`] = x % 32 < 16 ? 'water' : 'forest';
+
+        /** 左上を塗り替えて概観を描く。@param kind 変更する地形。省略時は描画のみ @returns 表示画素 */
+        function draw(kind?: 'mountain' | 'water'): Uint8ClampedArray {
+          if (kind) for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+            const key = `${x},${y}`;
+            doc.paint[key] = kind;
+            invalidateMapCell(doc, key);
+          }
+          drawDocument(ctx, doc, 1, 0, 0, true);
+          return ctx.getImageData(0, 0, 64, 64).data;
+        }
+        const before = draw(), changed = draw('mountain'), restored = draw('water');
+        invalidateMapRendering(doc);
+        const rebuilt = draw();
+        /** 初期画像との違いを調べる。@param value 成分値 @param index 成分位置 @returns 初期値と異なるか */
+        function differs(value: number, index: number): boolean { return value !== before[index]; }
+        return { changed: changed.some(differs), restored: restored.some(differs), rebuilt: rebuilt.some(differs) };
+      });
+    expect(result).toEqual({ changed: true, restored: false, rebuilt: false });
+  });
