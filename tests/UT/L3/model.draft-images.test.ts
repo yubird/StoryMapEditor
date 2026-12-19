@@ -8,6 +8,45 @@ import {encodeTilePng} from '../../../src/features/persistence/tile-png.ts';
 import {WorkHistory} from '../../../src/features/history/work-history.ts';
 import {fitDraft,savedDrafts} from '../../../src/features/draft-images/model.ts';
 
+test('登録後に差し替えた画像を一覧・描画・サムネイルで同じ条件で検査する',/** 同じパスの複数登録と復旧時の状態を確認する。@param なし @returns 完了 */ async ()=>{
+  const dir=await mkdtemp(join(tmpdir(),'draft-recheck-')), path=join(dir,'地図.png');
+  try {
+    let decodes=0;
+    const png=Buffer.from(await encodeTilePng(4096,1,new Uint8Array(4096)));
+    const registry=new DraftRegistry(dir,/** デコードの回数と入力を検査する。@param bytes 画像 @returns 正常な画像か */ bytes=>{
+      decodes++;
+      return bytes.equals(png);
+    });
+    await writeFile(path,png);
+    const first=await registry.register(path), second=registry.add(path);
+    const table=join(dir,'draft-images.json'), before=await readFile(table);
+    assert.equal((await registry.list([second]))[0].id,second);
+    assert.equal((await registry.list())[0].stamp,first.stamp);
+    assert.equal(decodes,1);
+    const broken=Buffer.from(png);
+    broken[broken.length-1]^=1;
+    for (const invalid of [
+      await encodeTilePng(4097,1,new Uint8Array(4097)),
+      await encodeTilePng(1,4097,new Uint8Array(4097)),
+      Buffer.concat([png.subarray(0,33),Buffer.from('000000006163544c00000000','hex'),png.subarray(33)]),
+      Buffer.from('not png'),broken
+    ]) {
+      await writeFile(path,invalid);
+      const rows=await registry.list();
+      assert.equal(rows.length,2);
+      for (const row of rows) assert.equal(row.available,false);
+      await assert.rejects(registry.load(first.id));
+      await assert.rejects(registry.load(second,false));
+      await assert.rejects(registry.register(path));
+    }
+    await rm(path);
+    assert.equal((await registry.list())[0].available,false);
+    await writeFile(path,png);
+    for (const row of await registry.list()) assert.equal(row.available,true);
+    assert.deepEqual(await readFile(table),before);
+  } finally {await rm(dir,{recursive:true,force:true});}
+});
+
 test('下書きは静止PNGの寸法を検査し、壊れた対応表や元画像を上書きしない',/** ローカル登録を独立した一時フォルダで照合する。@param なし @returns 完了 */ async ()=>{
   const dir=await mkdtemp(join(tmpdir(),'draft-images-')), path=join(dir,'地図.png'), table=join(dir,'draft-images.json');
   try {

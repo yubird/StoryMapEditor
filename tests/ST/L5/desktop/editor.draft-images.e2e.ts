@@ -453,6 +453,111 @@ test('下書き画像の割り当て・調整・参照切れと再指定を3モ�
   } finally {await app.evaluate(quitApp);await app.close();}
 });
 
+test('下書き画像の差し替え時に管理一覧・パネル・描画の参照状態をそろえ、保存した配置を維持する', /** 登録済みの外部ファイルだけを変更する。@param fixtures 実行環境 @param info 試験出力 @returns 完了 */ async ({},info)=>{
+  const directory=resolve(info.outputDir), file=join(directory,'draft.png');
+  await mkdir(directory,{recursive:true});
+  const green=await encodeTilePng(64,64,new Uint8Array(4096).fill(1),['#000000','#00ff00']);
+  const red=await encodeTilePng(64,64,new Uint8Array(4096).fill(1),['#000000','#ff0000']);
+  await writeFile(file,green);
+  const app=await launchEditor(directory);
+  try {
+    const page=await app.firstWindow();
+    page.setDefaultTimeout(5000);
+    await page.locator('#empty-map').getByRole('button',{name:'新規作成',exact:true}).click();
+    const create=page.getByRole('dialog');
+    await create.getByLabel('作品名').fill('画像の参照確認');
+    await create.getByLabel('列数').fill('64');
+    await create.getByLabel('行数').fill('64');
+    await create.getByRole('button',{name:'作成',exact:true}).click();
+    await page.locator('[data-panel=draft-images]').click();
+    const panel=page.locator('.draft-panel'), toggle=panel.getByRole('switch'), thumbnail=panel.locator('.draft-thumbnail');
+    await app.evaluate(/** 選択対象を固定する。@param electron API @param path 画像パス @returns なし */ ({dialog},path)=>{
+      dialog.showOpenDialog=/** 画像を選択する。@param なし @returns 選択結果 */ async ()=>({canceled:false,filePaths:[path]});
+    },file);
+    /** 画像がある位置の赤と緑の差を取得する。@param なし @returns 色差 */
+    async function color():Promise<number> {
+      const point=await worldCell(page,6,6);
+      return page.getByLabel('ワールド表示キャンバス').evaluate(/** セル中央の画素を読む。@param element キャンバス @param p 画面位置 @returns 色差 */ (element,p)=>{
+        const canvas=element as HTMLCanvasElement, r=canvas.getBoundingClientRect();
+        const pixel=canvas.getContext('2d')!.getImageData((p.x-r.x)*canvas.width/r.width,(p.y-r.y)*canvas.height/r.height,1,1).data;
+        return pixel[0]-pixel[1];
+      },point);
+    }
+    /** 別アプリから戻ったときの再確認を起動する。@param なし @returns 完了 */
+    async function refocus():Promise<void> {
+      await page.evaluate(/** ウィンドウのフォーカスを通知する。@param なし @returns なし */ ()=>{window.dispatchEvent(new Event('focus'));});
+    }
+    await panel.getByText('追加する',{exact:true}).click();
+    await expect(thumbnail).toBeVisible();
+    const original=await thumbnail.getAttribute('src'), id=await panel.locator('.fixture-preset-row').getAttribute('data-draft-id');
+    const background=await color();
+    await panel.getByText('現在のワールドに割り当て').click();
+    await expect.poll(color).toBeLessThan(background-40);
+    await writeFile(file,red);
+    await refocus();
+    await expect.poll(color).toBeGreaterThan(background+40);
+    await expect(thumbnail).toBeVisible();
+    expect(await thumbnail.getAttribute('src')).not.toBe(original);
+
+    const adjust=panel.getByRole('button',{name:'下書き画像を調整'}), controls=panel.locator('.draft-settings');
+    await adjust.click();
+    await controls.getByRole('slider').fill('55');
+    await writeFile(file,green);
+    await refocus();
+    await expect.poll(color).toBeLessThan(background-100);
+    await expect(controls.getByRole('slider')).toHaveValue('55');
+    await controls.getByRole('button',{name:'確定',exact:true}).click();
+
+    await writeFile(file,await encodeTilePng(4097,1,new Uint8Array(4097)));
+    await app.evaluate(invokeMenu,'settings');
+    const settings=page.locator('#app-settings'), manager=page.locator('.draft-manager');
+    await settings.getByRole('button',{name:'下書き画像の管理'}).click();
+    await expect(manager).toContainText('登録あり');
+    await expect(manager).toContainText('参照不可');
+    await expect(panel.locator('.draft-current')).toContainText('参照不可');
+    await expect.poll(color).toBe(background);
+    await manager.locator('wa-checkbox').click();
+    await writeFile(file,green);
+    await refocus();
+    await expect(manager).toContainText('参照可能');
+    await expect(manager.getByRole('checkbox')).toBeChecked();
+    await expect.poll(color).toBeLessThan(background-40);
+    // チャンク構造を保ったままIHDRのビット深度を壊し、本体のデコード検査も通す。
+    const broken=Buffer.from(green);
+    broken[24]=0;
+    await writeFile(file,broken);
+    await refocus();
+    await expect(manager).toContainText('参照不可');
+    await manager.getByText('閉じる').click();
+    await settings.getByText('閉じる').click();
+    await expect(toggle).toBeDisabled();
+    await expect(toggle).not.toBeChecked();
+    await expect(thumbnail).toBeHidden();
+    await expect.poll(color).toBe(background);
+
+    const missing=join(directory,'missing.smepkg');
+    await app.evaluate(approveSave,missing);
+    await app.evaluate(invokeMenu,'save-as');
+    await expect.poll(/** 保存完了を確認する。@param なし @returns ファイルサイズ */ async ()=>{try{return (await readFile(missing)).length;}catch{return 0;}}).toBeGreaterThan(0);
+    const saved=(await WorkPackage.open(new Blob([await readFile(missing)]))).drawingBase().draftImages!;
+    expect(saved.images).toEqual([{id,name:'下書き1'}]);
+    expect(saved.placements).toEqual([expect.objectContaining({imageId:id,target:'world',visible:true,x:0,y:0,baseWidth:64,scale:1,rotation:0,opacity:55})]);
+    await writeFile(file,green);
+    await refocus();
+    await expect(toggle).toBeChecked();
+    await expect(thumbnail).toBeVisible();
+    await expect.poll(color).toBeLessThan(background-100);
+    await adjust.click();
+    await expect(controls.getByRole('slider')).toHaveValue('55');
+    await writeFile(file,await encodeTilePng(1,4097,new Uint8Array(4097)));
+    await refocus();
+    await expect(toggle).toBeDisabled();
+    await expect(page.locator('.draft-overlay')).toHaveCount(0);
+    await expect(panel.getByText('再指定',{exact:true})).toBeEnabled();
+    await expect.poll(color).toBe(background);
+  } finally {await app.evaluate(quitApp);await app.close();}
+});
+
 test('下書き画像の管理は空でも高さを保ち、登録行だけをスクロールできる', /** 登録件数と画面寸法を変えて表示を検証する。@param fixtures 実行環境 @param info 試験出力 @returns 完了 */ async ({},info)=>{
   const directory=resolve(info.outputDir), registry=new DraftRegistry(directory);
   await mkdir(directory,{recursive:true});

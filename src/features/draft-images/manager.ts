@@ -1,11 +1,13 @@
 import WaCheckbox from '@awesome.me/webawesome/dist/components/checkbox/checkbox.js';
 import { themedButton } from '../../components/themed-button.ts';
 import { InputDialog } from '../../components/dialog.ts';
+import type { DraftController } from './controller.ts';
 
+export type CurrentDrafts=()=>DraftController|undefined;
 let confirmation: InputDialog | undefined;
 
-/** Mac内の登録だけを一覧表示し、選択した登録を削除する。@param draftIds 現在の作品にある画像ID @returns 完了 */
-export async function manageDrafts(draftIds:()=>Set<string>):Promise<void> {
+/** Mac内の登録だけを一覧表示し、選択した登録を削除する。@param currentDrafts 現在の作品の下書き管理 @returns 完了 */
+export async function manageDrafts(currentDrafts:CurrentDrafts):Promise<void> {
   const request=window.desktop?.draftImages;
   if (!request) return;
   const dialog=document.createElement('dialog');
@@ -18,8 +20,13 @@ export async function manageDrafts(draftIds:()=>Set<string>):Promise<void> {
   const selected=themedButton('選択した登録を削除',remove.bind(null,false)), all=themedButton('すべての登録を削除',remove.bind(null,true));
   dialog.querySelector('.dialog-actions')!.append(selected,all,themedButton('閉じる',dialog.close.bind(dialog)));
   document.body.append(dialog);
-  dialog.onclose=dialog.remove.bind(dialog);
+  let revision=0;
+  dialog.onclose=/** 管理画面を閉じたら再確認を止める。@param なし @returns なし */ ()=>{
+    window.removeEventListener('focus',refresh);
+    dialog.remove();
+  };
   dialog.showModal();
+  window.addEventListener('focus',refresh);
   await refresh();
 
   /** 同じパスでも登録ごとに削除対象を取得する。@param every 全件を対象にするか @returns 登録IDの一覧 */
@@ -38,14 +45,19 @@ export async function manageDrafts(draftIds:()=>Set<string>):Promise<void> {
   }
   /** 最新の対応表を再読込する。@param なし @returns 完了 */
   async function refresh():Promise<void> {
+    const token=++revision;
     selected.disabled=all.disabled=true;
-    body.replaceChildren();
     try {
-      const rows=await request!('list'), ids=draftIds();
+      const controller=currentDrafts();
+      const rows=await (controller?.checkReferences(true) ?? request!('list'));
+      if (!dialog.open || revision!==token) return;
+      const ids=controller?.ids(), checked=new Set(registrationIds(false));
+      body.replaceChildren();
       for (const item of rows) {
         const tr=body.insertRow(), check=new WaCheckbox(), path=document.createElement('bdi');
         check.size='small';
         check.value=item.id;
+        check.checked=checked.has(item.id);
         path.title=item.imagePath;
         path.dir='ltr';
         path.textContent=item.imagePath;
@@ -54,11 +66,16 @@ export async function manageDrafts(draftIds:()=>Set<string>):Promise<void> {
         tr.insertCell().append(check);
         tr.insertCell().textContent=new Date(item.lastUsedAt).toLocaleDateString('ja-JP');
         tr.insertCell().textContent=item.available?'参照可能':'参照不可';
-        tr.insertCell().textContent=ids.has(item.id)?'登録あり':'—';
+        tr.insertCell().textContent=ids?.has(item.id)?'登録あり':'—';
       }
       all.disabled=!rows.length;
-      status.textContent=rows.length?'登録 '+rows.length+'件':'登録なし';
-    } catch {status.textContent='下書き画像の対応表を読み込めません。';}
+      if (rows.length) updateSelection();
+      else status.textContent='登録なし';
+    } catch {
+      if (revision!==token) return;
+      body.replaceChildren();
+      status.textContent='下書き画像の対応表を読み込めません。';
+    }
   }
   /** 表示した登録だけを削除する。@param every 全件か @returns 完了 */
   async function remove(every:boolean):Promise<void> {

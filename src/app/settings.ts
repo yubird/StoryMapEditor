@@ -1,5 +1,5 @@
 import { InputDialog } from '../components/dialog.ts';
-import { manageDrafts } from '../features/draft-images/manager.ts';
+import { manageDrafts, type CurrentDrafts } from '../features/draft-images/manager.ts';
 import { MIN_MCP_PORT, MAX_MCP_PORT } from '../desktop/mcp/port.ts';
 import { themedSwitch } from '../components/themed-switch.ts';
 import { themedButton } from '../components/themed-button.ts';
@@ -19,8 +19,8 @@ function settingsSection(id: string, name: string, ...fields: HTMLElement[]): HT
   return section;
 }
 
-/** ネイティブメニューからアプリ共通の設定を開く。@param draftIds 現在の作品の登録ID @returns 初期状態の反映完了 */
-export async function openSettings(draftIds:()=>Set<string>): Promise<void> {
+/** ネイティブメニューからアプリ共通の設定を開く。@param currentDrafts 現在の作品の下書き管理 @returns 初期状態の反映完了 */
+export async function openSettings(currentDrafts:CurrentDrafts): Promise<void> {
   const request = window.desktop?.mcpSettings;
   if (!request || document.querySelector('#app-settings')) return;
   const dialog = document.createElement('dialog');
@@ -59,7 +59,7 @@ export async function openSettings(draftIds:()=>Set<string>): Promise<void> {
   const status = document.createElement('p');
   status.className = 'dialog-note';
   status.setAttribute('role', 'status');
-  const drafts = themedButton('下書き画像の管理',manageDrafts.bind(null,draftIds));
+  const drafts = themedButton('下書き画像の管理',manageDrafts.bind(null,currentDrafts));
   const details = document.createElement('div');
   details.className = 'mcp-details';
   details.append(portRow, endpoint, reissue, status);

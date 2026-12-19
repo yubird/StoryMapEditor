@@ -9,5 +9,5 @@ if (window.filterPanel) mountFilterPanel();
 else {
   mountEditorShell();
   const editor = new Editor();
-  window.desktop?.onSettings?.(openSettings.bind(null,editor.draftIds.bind(editor)));
+  window.desktop?.onSettings?.(openSettings.bind(null,editor.draftController.bind(editor)));
 }

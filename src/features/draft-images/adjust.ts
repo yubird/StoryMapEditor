@@ -21,6 +21,8 @@ export interface DraftView {
 type Point = {x:number;y:number};
 export interface DraftAdjustment {
   sync():void;
+  /** 差し替え後の画像寸法を反映する。@param image 新しい画像 @returns なし */
+  updateImage(image:ImageBitmap):void;
   dirty():boolean;
   close():void;
 }
@@ -28,8 +30,9 @@ export interface DraftAdjustment {
 /** 拡張パネルと図面上のハンドルで仮配置を編集する。@param view 図面 @param p 仮配置 @param image 元画像 @param controls パネルの操作欄 @param finish 確定・取消処理 @returns 編集中の表示と破棄処理 */
 export function adjustDraft(view:DraftView,p:DraftPlacement,image:ImageBitmap,controls:HTMLElement,finish:(apply:boolean)=>void):DraftAdjustment {
   const {stage,canvas}=view, workspace=stage.closest<HTMLElement>('.workspace, .world-main')!;
-  const initial={...p}, aspect=image.height/image.width;
-  const defaults=fitDraft(view.target,p.imageId,view.grid,image);
+  const initial={...p};
+  let aspect=image.height/image.width;
+  let defaults=fitDraft(view.target,p.imageId,view.grid,image);
   const paused=workspace.parentElement!.querySelectorAll<HTMLElement>(
     ':scope > .header:not([inert]), :scope > div > wa-breadcrumb:not([inert]), :scope > main > :is(.inspector,.world-info):not([inert])');
   for (const element of paused) element.inert=true;
@@ -161,5 +164,11 @@ export function adjustDraft(view:DraftView,p:DraftPlacement,image:ImageBitmap,co
     controls.replaceChildren();
     focusToolCanvas(canvas);
   }
-  return {sync,close,dirty};
+  /** 仮配置を保ったまま調整枠と初期化先を更新する。@param replacement 新しい画像 @returns なし */
+  function updateImage(replacement:ImageBitmap):void {
+    aspect=replacement.height/replacement.width;
+    defaults=fitDraft(view.target,p.imageId,view.grid,replacement);
+    draw();
+  }
+  return {sync,close,dirty,updateImage};
 }

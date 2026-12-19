@@ -292,11 +292,12 @@ function ready(): void {
   ipcMain.on('editor-state', commandState);
   ipcMain.on('filter-state', syncPanel);
   ipcMain.on('filter-change', requestFilter);
-  const drafts = new DraftRegistry(mcpOwnership.directory);
+  const drafts = new DraftRegistry(mcpOwnership.directory,
+    /** 本体で画像を展開できるか確認する。@param bytes 静止PNG @returns 読み込み可能か */ bytes=>!nativeImage.createFromBuffer(bytes).isEmpty());
   ipcMain.handle('draft-images', /** 信頼する文書画面からの下書き操作を受け取る。@param event 送信元 @param action 操作 @param value 登録IDまたは削除一覧 @returns 操作結果 */ async (event,action:string,value:unknown) => {
     const win = documentWindows.get(event.sender.id);
     if (!win || event.senderFrame !== event.sender.mainFrame || event.senderFrame?.url.split('?')[0] !== editorUrl.href) throw new Error('下書き画像の要求元が不正です。');
-    if (action === 'list') return drafts.list();
+    if (action === 'list') return drafts.list(Array.isArray(value)?value:undefined);
     if (action === 'remove' && Array.isArray(value)) {
       drafts.remove(value);
       for (const target of documentWindows.values()) target.webContents.send('draft-removed',value);
@@ -316,9 +317,7 @@ function ready(): void {
     if (action !== 'choose') throw new Error('不正な下書き画像操作です。');
     const result = await dialog.showOpenDialog(win,{title:'下書き画像を選択',properties:['openFile'],filters:[{name:'PNG',extensions:['png']}]});
     if (result.canceled) return null;
-    const path = result.filePaths[0], bytes = await drafts.png(path);
-    if (nativeImage.createFromBuffer(bytes).isEmpty()) throw new Error('PNG画像を読み込めません。');
-    return {id:drafts.add(path)};
+    return drafts.register(result.filePaths[0]);
   });
   ipcMain.handle('light-default', /** 光源の表示設定を読み書きする。@param event 文書ウィンドウ @param enabled 新しい値、未指定なら照会 @returns 保存値 */ (event,enabled?:boolean) => {
     if (!isDocumentWindow(event.sender.id) || event.senderFrame !== event.sender.mainFrame || event.senderFrame?.url.split('?')[0] !== editorUrl.href) throw new Error('設定操作の要求元が不正です。');

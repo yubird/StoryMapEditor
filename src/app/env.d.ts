@@ -30,8 +30,8 @@ interface Window {
     setCommandState(state: CommandState): void;
     onAction(callback: (action: EditorCommand) => void): void;
     draftImages?: {
-      (action:'list'): Promise<{id:string;imagePath:string;lastUsedAt:string;available:boolean}[]>;
-      (action:'choose'): Promise<{id:string} | null>;
+      (action:'list',ids?:string[]): Promise<{id:string;imagePath:string;lastUsedAt:string;available:boolean;stamp?:string}[]>;
+      (action:'choose'): Promise<{id:string;stamp:string} | null>;
       (action:'thumbnail',id:string): Promise<string>;
       (action:'load',id:string): Promise<Uint8Array<ArrayBuffer>>;
       (action:'remove',ids:string[]): Promise<void>;

@@ -31,8 +31,15 @@ export function checkDraftPng(bytes: Buffer): void {
 export class DraftRegistry {
   private readonly directory: string;
   private readonly path: string;
-  /** 対応表の場所を決める。@param directory アプリ設定フォルダ @returns 対応表 */
-  constructor(directory: string) { this.directory=directory; this.path = join(directory,'draft-images.json'); }
+  private readonly verified = new Map<string,string>();
+  private readonly canDecode?: (bytes:Buffer)=>boolean;
+
+  /** 対応表の場所を決める。@param directory アプリ設定フォルダ @param canDecode 本体の画像デコーダーによる検査 @returns 対応表 */
+  constructor(directory: string, canDecode?: (bytes:Buffer)=>boolean) {
+    this.directory=directory;
+    this.path=join(directory,'draft-images.json');
+    this.canDecode=canDecode;
+  }
 
   /** 破損した対応表を空の一覧で上書きしない。@param なし @returns 登録一覧 */
   private read(): Registry {
@@ -62,23 +69,54 @@ export class DraftRegistry {
     } finally { lock.close(); rmSync(temporary,{force:true}); }
   }
 
-  /** 設定画面と拡張パネル用の参照状態を取得する。@param なし @returns 登録一覧 */
-  async list() {
-    const result = [];
-    for (const [id,entry] of Object.entries(this.read())) {
-      let available = false;
-      try { available = (await stat(entry.imagePath)).isFile(); } catch { /* 参照不可の登録も残す。 */ }
-      result.push({id,...entry,available});
+  /** 同じパスでの上書きとファイルの置き換えを検出する。@param path 画像パス @returns ファイルの識別情報と更新状態 */
+  private async stamp(path:string):Promise<string> {
+    const file=await stat(path,{bigint:true});
+    if (!file.isFile()) throw new Error('画像ファイルがありません。');
+    return [file.dev,file.ino,file.size,file.mtimeNs,file.ctimeNs].join('/');
+  }
+
+  /** 寸法・形式の検査後、変更のあった画像だけ展開できるか調べる。@param path 画像パス @param stamp 読み込み前の更新状態 @returns 静止PNG */
+  private async png(path:string,stamp:string):Promise<Buffer> {
+    const contents=await readFile(path);
+    checkDraftPng(contents);
+    if (this.verified.get(path)!==stamp) {
+      if (this.canDecode && !this.canDecode(contents)) throw new Error('PNG画像を読み込めません。');
+      this.verified.set(path,stamp);
+    }
+    return contents;
+  }
+
+  /** 最終使用日を変更せず、同一パスは一覧内で一度だけ調べる。@param ids 作品の登録ID。省略時は全件 @returns 参照状態付き登録一覧 */
+  async list(ids?:string[]) {
+    const result=[], entries=Object.entries(this.read()), selected=ids && new Set(ids);
+    const paths=new Set(entries.map(/** 登録中のパスを集める。@param pair 登録 @returns 画像パス */ ([,entry])=>entry.imagePath));
+    for (const path of this.verified.keys()) if (!paths.has(path)) this.verified.delete(path);
+    const checked=new Map<string,string|undefined>();
+    for (const [id,entry] of entries) {
+      if (selected && !selected.has(id)) continue;
+      const path=entry.imagePath;
+      if (!checked.has(path)) {
+        try {
+          const stamp=await this.stamp(path);
+          if (this.verified.get(path)!==stamp) await this.png(path,stamp);
+          checked.set(path,stamp);
+        } catch {
+          this.verified.delete(path);
+          checked.set(path,undefined);
+        }
+      }
+      const stamp=checked.get(path);
+      result.push({id,...entry,available:stamp!==undefined,stamp});
     }
     return result;
   }
 
-  /** ファイル選択と登録済みIDの参照に同じ検査を適用する。@param path ローカルパス @returns 静止PNG */
-  async png(path: string): Promise<Buffer> {
-    if (!(await stat(path)).isFile()) throw new Error('画像ファイルがありません。');
-    const contents = await readFile(path);
-    checkDraftPng(contents);
-    return contents;
+  /** 選択した画像を検証して登録する。@param path 選択したパス @returns 新規IDと検証時の更新状態 */
+  async register(path:string) {
+    const stamp=await this.stamp(path);
+    await this.png(path,stamp);
+    return {id:this.add(path),stamp};
   }
 
   /** 選択・検証済みのファイルに新規IDを与える。@param imagePath 利用者が選択したパス @returns 新規ID */
@@ -92,7 +130,7 @@ export class DraftRegistry {
   async load(id: string, recordUse = true): Promise<Buffer> {
     const entry = uuid.test(id) && this.read()[id];
     if (!entry) throw new Error('未登録の下書き画像です。');
-    const bytes = await this.png(entry.imagePath);
+    const bytes = await this.png(entry.imagePath,await this.stamp(entry.imagePath));
     if (!recordUse) {
       if (this.read()[id]?.imagePath !== entry.imagePath) throw new Error('登録が変更されました。');
       return bytes;

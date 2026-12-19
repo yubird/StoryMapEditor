@@ -32,7 +32,7 @@ export class DraftController {
   private refresh?: () => void;
   private revision = 0;
   private registryRevision = 0;
-  private available = new Set<string>();
+  private available = new Map<string,string|undefined>();
 
   /** 作品に紐付ける。@param state 現在のモデル @param history 作品履歴 @param readOnly 閲覧専用か @returns 管理状態 */
   constructor(private state:()=>WorldState, private history:WorkHistory, private readOnly:boolean) {}
@@ -85,20 +85,23 @@ export class DraftController {
     this.redraw?.();
   }
 
-  /** 別のMac・ファイル移動・他プロセスでの登録削除を反映する。@param なし @returns 完了 */
-  async checkReferences():Promise<void> {
+  /** 作品と設定画面に同じ検査結果を反映する。@param all 設定画面用に全登録を取得するか @returns 確認した登録一覧 */
+  async checkReferences(all=false) {
     const request=window.desktop?.draftImages, ids=this.ids();
-    if (!request || this.readOnly || !ids.size || this.preview) return;
+    if (!request || !all && (this.readOnly || !ids.size)) return [];
     const revision=++this.registryRevision;
-    const rows=await request('list');
-    if (revision!==this.registryRevision) return;
-    this.available.clear();
-    for (const row of rows) if (ids.has(row.id) && row.available) this.available.add(row.id);
+    const rows=await request('list',all?undefined:[...ids]);
+    if (this.readOnly || revision!==this.registryRevision) return rows;
+    const next=new Map<string,string|undefined>();
+    for (const row of rows) if (ids.has(row.id) && row.available) next.set(row.id,row.stamp);
+    const active=this.cached?.id ?? this.loading;
+    if (active && (!next.has(active) || next.get(active)!==this.available.get(active))) this.release();
+    this.available=next;
     this.unavailable.clear();
-    for (const id of ids) if (!this.available.has(id)) this.unavailable.add(id);
-    if (this.cached && !this.available.has(this.cached.id) || this.loading && !this.available.has(this.loading)) this.release();
+    for (const id of ids) if (!next.has(id)) this.unavailable.add(id);
     this.refresh?.();
     this.redraw?.();
+    return rows;
   }
 
   /** 表示中の画像だけ非同期に展開する。@param id 登録ID @param token 読み込み世代 @returns 完了 */
@@ -107,8 +110,9 @@ export class DraftController {
       const bytes=await window.desktop!.draftImages!('load',id);
       const image=await createImageBitmap(new Blob([bytes],{type:'image/png'}));
       if (token!==this.revision) { image.close();return; }
-      this.available.add(id);
+      if (!this.available.has(id)) this.available.set(id,undefined);
       this.cached={id,image};
+      this.adjustment?.updateImage(image);
     } catch {
       if (token!==this.revision) return;
       this.unavailable.add(id);
@@ -152,7 +156,7 @@ export class DraftController {
     const heading=root.querySelector<HTMLElement>('h3')!,status=document.createElement('p');
     status.setAttribute('role','status');
     const locked=this.readOnly || !request;
-    let editing=false, order:DraftImage[]|undefined, thumbnailId:string|undefined;
+    let editing=false, order:DraftImage[]|undefined, thumbnailKey:string|undefined, thumbnailRevision=0;
     const controller=this, target=view.target, title={world:'ワールド',region:'地域',floorplan:'間取り'}[target.target];
     let busy=false, closed=false;
     const dialog=DraftController.dialog ??= new InputDialog();
@@ -187,7 +191,7 @@ export class DraftController {
         controller.history.markOtherChange();
       }
       controller.registryRevision++;
-      controller.available.add(id);
+      controller.available.set(id,choice.stamp);
       controller.selected=id;
       view.update();
     }
@@ -326,18 +330,20 @@ export class DraftController {
     }
     /** 選択画像だけを縮小表示し、切り替え前の読込結果を無視する。@param id 参照できる登録ID @returns 完了 */
     async function showThumbnail(id?:string):Promise<void> {
-      if (thumbnailId===id) return;
-      thumbnailId=id;
+      const key=id && id+'/'+controller.available.get(id);
+      if (thumbnailKey===key) return;
+      thumbnailKey=key;
+      const revision=++thumbnailRevision;
       thumbnail.hidden=true;
       thumbnail.removeAttribute('src');
       if (!id || !request) return;
       try {
         const src=await request('thumbnail',id);
-        if (closed || id!==thumbnailId) return;
+        if (closed || revision!==thumbnailRevision) return;
         thumbnail.src=src;
         thumbnail.hidden=false;
       } catch {
-        if (!closed && id===thumbnailId) controller.removed([id]);
+        if (!closed && revision===thumbnailRevision) controller.removed([id]);
       }
     }
     /** プリセットと共通の行、移動ボタン、削除ボタンを表示する。@param なし @returns なし */

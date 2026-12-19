@@ -202,6 +202,7 @@ export class Editor {
   /** 画面のイベントと初期表示を用意する。@param なし @returns 編集画面 */
   constructor() {
     window.addEventListener('focus',/** 他アプリで移動した画像の参照状態を調べる。@param なし @returns なし */ () => {
+      if (document.querySelector('.draft-manager[open]')) return;
       void this.session.worldEditor?.draftImages.checkReferences().catch(this.saveError.bind(this));
     });
     window.desktop?.onDraftRemoved?.(/** 全作品のローカル参照を無効にする。@param ids 登録ID @returns なし */ ids=>this.session.worldEditor?.draftImages.removed(ids));
@@ -1829,8 +1830,8 @@ export class Editor {
     this.extent.style.width = `${Math.max(view.cols * this.scale(), this.stage.clientWidth) + CANVAS_METRICS.rulerPx * 2 + VIEW_MARGIN * 2}px`;
     this.extent.style.height = `${Math.max(view.rows * this.scale(), this.stage.clientHeight) + CANVAS_METRICS.rulerPx * 2 + VIEW_MARGIN * 2}px`;
   }
-  /** 現在の作品で登録中の下書きIDを設定画面へ渡す。@param なし @returns 登録ID */
-  draftIds():Set<string> { return this.session.worldEditor?.draftImages.ids() ?? new Set(); }
+  /** 設定画面の参照確認を現在の作品にも反映する。@param なし @returns 開いている作品の下書き管理 */
+  draftController() { return this.session.worldEditor?.draftImages; }
 
   /** 間取り全階で同じIDを使う。@param なし @returns 編集中の図面 */
   private draftTarget():import('../features/draft-images/model.ts').DraftTarget {
