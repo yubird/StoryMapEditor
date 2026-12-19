@@ -1,0 +1,84 @@
+{
+  "worldInfo": {
+    "name": "試験ワールド",
+    "cols": 256,
+    "rows": 256,
+    "cellKilometers": 2,
+    "north": "top",
+    "wideWorldApproved": false
+  },
+  "drawingData": {
+    "labels": [],
+    "regionPoints": [
+      {
+        "regionId": "20000000-0000-4000-8000-000000000001",
+        "position": { "X": 2, "Y": 2, "SX": 0, "SY": 0, "anchor": "center" },
+        "labelGap": 0
+      }
+    ],
+    "landmarks": [
+      {
+        "id": "40000000-0000-4000-8000-000000000001",
+        "name": "東の港",
+        "subtitle": "",
+        "paletteId": "standard",
+        "position": { "X": 14, "Y": 2, "SX": 0, "SY": 0, "anchor": "corner" },
+        "labelGap": 0
+      },
+      {
+        "id": "40000000-0000-4000-8000-000000000002",
+        "name": "対岸の灯台",
+        "subtitle": "",
+        "paletteId": "standard",
+        "position": { "X": 8, "Y": 12, "SX": 0, "SY": 0, "anchor": "center" },
+        "labelGap": 0
+      }
+    ],
+    "routes": [
+      {
+        "id": "50000000-0000-4000-8000-000000000001",
+        "points": [
+          { "x": 2.5, "y": 2.5, "regionId": "20000000-0000-4000-8000-000000000001" },
+          { "x": 8.25, "y": 5.75 },
+          { "x": 14, "y": 2, "landmarkId": "40000000-0000-4000-8000-000000000001" }
+        ],
+        "travelModeId": "walk",
+        "speedPercent": 100
+      },
+      {
+        "id": "50000000-0000-4000-8000-000000000002",
+        "points": [
+          { "x": 8.25, "y": 5.75 },
+          { "x": 8.5, "y": 12.5, "landmarkId": "40000000-0000-4000-8000-000000000002" }
+        ],
+        "travelModeId": "30000000-0000-4000-8000-000000000001",
+        "speedPercent": 150
+      }
+    ]
+  },
+  "draftImages": {
+    "images": [
+      { "id": "60000000-0000-4000-8000-000000000001", "name": "港の原図" },
+      { "id": "60000000-0000-4000-8000-000000000002", "name": "未配置の下書き" }
+    ],
+    "placements": [
+      {
+        "target": "world",
+        "imageId": "60000000-0000-4000-8000-000000000001",
+        "visible": false,
+        "x": 0, "y": 64, "baseWidth": 256, "scale": 1,
+        "rotation": 0, "opacity": 30
+      },
+      {
+        "target": "region",
+        "targetId": "20000000-0000-4000-8000-000000000001",
+        "imageId": "60000000-0000-4000-8000-000000000001",
+        "visible": true,
+        "x": -3, "y": 4.5, "baseWidth": 24, "scale": 1.25,
+        "rotation": 345, "opacity": 45
+      }
+    ]
+  },
+  "scenarioLayers": [],
+  "indexes": { "furnitureNames": {} }
+}
