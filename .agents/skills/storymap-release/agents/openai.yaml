@@ -1,4 +1,4 @@
 interface:
   display_name: "StoryMapEditor リリース準備"
-  short_description: "両アプリの同梱DMG作成・配布試験とアプリ別のリリースノート作成"
-  default_prompt: "$storymap-release で、現在の版のリリース準備と配布ファイルの確認を進めてください。"
+  short_description: "mainへの反映とタグのpushから同梱DMGの配布試験・リリースノート案まで"
+  default_prompt: "$storymap-release で、リリース準備まで進めて。"
