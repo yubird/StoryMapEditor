@@ -191,7 +191,7 @@ v13.1では `world.json` に任意の [`draftImages`](../../../formats/smepkg/v1
 | テスト | v13.0の再保存はv13.1でワールドの位置指定を維持する | 本体の保存で位置指定を維持する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
 | テスト | 形式と異なる縮尺、位置指定、接続座標を拒否する | 形式別の位置と接続の条件を検証する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
 | テスト | v13.0のワールドコメントに限り中央または交点を必須とする | 対象ごとの位置指定を確認する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
-| テスト | v12.0の公式サンプルをv13.0に変換して製品版Workerで検証し別名保存する | 移行案内、変換後の地域入場と再保存を確認する | [editor.region-document.e2e.ts](../../../tests/ST/L5/desktop/editor.region-document.e2e.ts) |
+| テスト | v12.0の公式サンプルをv13.1に変換して製品版Workerで検証し別名保存する | 移行案内、変換後の地域入場と再保存を確認する | [editor.region-document.e2e.ts](../../../tests/ST/L5/desktop/editor.region-document.e2e.ts) |
 | テスト | 地下と上階の建具も各階の高さで検証する | 地上階と異なる設置高の検証 | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
 | テスト | 壁接続で親壁IDが変わった窓は要確認でも実際の所属で検証し、再探索後は保存できる | 親壁が変わった場合の所属と保存可否を検証する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
 | テスト | 未登録の屋外窓が床の追加で天井を超えたら書き出しを止め、修正後は保存往復できる | 床の増設で生じる不正な保存を防ぐ | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |

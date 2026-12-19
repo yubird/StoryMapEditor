@@ -30,8 +30,26 @@ function exact(value: unknown, keys: string[]): boolean {
     keys.every(/** 自身の項目を確認する。@param key 項目 @returns 存在するか */ key => Object.hasOwn(value, key));
 }
 
-/** 作品内部だけで登録・割り当ての構造と参照を検証する。@param value 下書き項目 @param regions 地域別の間取り目録 @param floors 作品内の間取りID @returns なし */
-export function validateDraftImages(value: unknown, regions: ReadonlyMap<string, readonly string[]>, floors: ReadonlySet<string>): asserts value is DraftImages {
+export type DraftField = 'imageId' | 'position' | 'baseWidth' | 'visible' | 'scale' | 'rotation' | 'opacity';
+export type DraftIssue = { diagram: DraftTarget; fields: DraftField[] };
+
+/** 端末上の画像に依存しない配置の不正項目を列挙する。@param p 検査する配置 @param ids 作品の画像一覧にあるID @returns 不正な項目 */
+export function invalidDraftFields(p: DraftPlacement, ids: ReadonlySet<string>): DraftField[] {
+  const fields: DraftField[] = [];
+  if (!ids.has(p.imageId)) fields.push('imageId');
+  if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) fields.push('position');
+  const widthValid = Number.isFinite(p.baseWidth) && p.baseWidth > 0;
+  if (!widthValid) fields.push('baseWidth');
+  if (typeof p.visible !== 'boolean') fields.push('visible');
+  if (!Number.isFinite(p.scale) || p.scale <= 0 || p.scale > 10 || (widthValid && !Number.isFinite(p.scale * p.baseWidth))) fields.push('scale');
+  if (!Number.isInteger(p.rotation) || p.rotation < 0 || p.rotation > 359) fields.push('rotation');
+  if (!Number.isInteger(p.opacity) || p.opacity < 20 || p.opacity > 70 || p.opacity % 5) fields.push('opacity');
+  return fields;
+}
+
+/** 一覧と図面の一意性を検証し、特定できる図面ごとの問題を返す。@param value 下書き項目 @param regions 地域別の間取り目録 @param floors 作品内の間取りID @returns 不正な配置の一覧 */
+export function inspectDraftImages(value: unknown, regions: ReadonlyMap<string, readonly string[]>, floors: ReadonlySet<string>): DraftIssue[] {
+  const issues: DraftIssue[] = [];
   const data = value as DraftImages;
   if (!exact(value, ['images', 'placements']) || !Array.isArray(data.images) || !data.images.length || !Array.isArray(data.placements)) throw new Error('下書き画像の一覧が不正です。');
   const ids = new Set<string>(), targets = new Set<string>();
@@ -43,16 +61,23 @@ export function validateDraftImages(value: unknown, regions: ReadonlyMap<string,
   for (const p of data.placements) {
     const keys = ['target','imageId','visible','x','y','baseWidth','scale','rotation','opacity'];
     if (p?.target !== 'world') keys.push('targetId');
-    if (!exact(p, keys) || !ids.has(p.imageId) || typeof p.visible !== 'boolean' ||
-        !(p.target === 'world' || p.target === 'region' && regions.has(p.targetId) || p.target === 'floorplan' && floors.has(p.targetId)) ||
-        !Number.isFinite(p.x) || !Number.isFinite(p.y) || !Number.isFinite(p.baseWidth) || p.baseWidth <= 0 ||
-        !Number.isFinite(p.scale) || p.scale <= 0 || p.scale > 10 || !Number.isFinite(p.scale * p.baseWidth) ||
-        !Number.isInteger(p.rotation) || p.rotation < 0 || p.rotation > 359 ||
-        !Number.isInteger(p.opacity) || p.opacity < 20 || p.opacity > 70 || p.opacity % 5) throw new Error('下書き画像の割り当てが不正です。');
+    if (!p || !(p.target === 'world' || p.target === 'region' && regions.has(p.targetId) || p.target === 'floorplan' && floors.has(p.targetId)) ||
+        Object.keys(p).some(/** 未定義のキーを拒否する。@param key 項目名 @returns 未定義か */ key => !keys.includes(key))) throw new Error('下書き画像の割り当てが不正です。');
     const key = p.target + '/' + (p.targetId ?? '');
     if (targets.has(key)) throw new Error('下書き画像の割り当てが重複しています。');
     targets.add(key);
+    const fields = invalidDraftFields(p, ids);
+    if (fields.length) {
+      const diagram: DraftTarget = p.target === 'world' ? { target: 'world' } : { target: p.target, targetId: p.targetId };
+      issues.push({ diagram, fields });
+    }
   }
+  return issues;
+}
+
+/** 本体では不正な配置を一つでも含む作品を拒否する。@param value 下書き項目 @param regions 地域別の間取り目録 @param floors 作品内の間取りID @returns なし */
+export function validateDraftImages(value: unknown, regions: ReadonlyMap<string, readonly string[]>, floors: ReadonlySet<string>): asserts value is DraftImages {
+  if (inspectDraftImages(value, regions, floors).length) throw new Error('下書き画像の割り当てが不正です。');
 }
 
 /** 削除した図面の配置を保存対象から外す。@param data 編集状態 @param entries 今回書き出す目録 @returns 保存する下書き項目 */

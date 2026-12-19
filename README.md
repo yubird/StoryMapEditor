@@ -12,31 +12,51 @@ StoryMapEditor は、物語の舞台を方眼の地図と間取りに描き、�
 
 ## ダウンロードと保存形式
 
-StoryMapEditorはApple Silicon搭載のMac向けです。下の表から公開済みのバージョンを選ぶと、GitHub Releasesの配布ページが開きます。
+**[StoryMapEditor 1.4.1 をダウンロード](https://github.com/yubird/StoryMapEditor/releases/tag/v1.4.1)**（Apple Silicon搭載のMac向け）　[インストールと初回起動](#インストールと初回起動)
 
-**アプリのバージョンと保存形式（データフォーマット）のバージョンは、それぞれ独立して管理しています。**
+<details>
+<summary>過去のバージョンをダウンロード</summary>
 
-| 保存形式 | 対応アプリ | 公式サンプル | 変換アプリ |
+- [1.4.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.4.0)　[1.3.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.3.0)
+- [1.2.1](https://github.com/yubird/StoryMapEditor/releases/tag/v1.2.1)　[1.2.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.2.0)
+- [1.1.1](https://github.com/yubird/StoryMapEditor/releases/tag/v1.1.1)　[1.1.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.1.0)
+- [1.0.1](https://github.com/yubird/StoryMapEditor/releases/tag/v1.0.1)　[1.0.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.0.0)
+
+</details>
+
+### アプリごとの対応形式
+
+アプリのバージョンと作品ファイル（`.smepkg`）の保存形式には、それぞれ別の番号を使っています。
+
+| StoryMapEditor | 直接開ける形式 | 保存する形式 | [StoryMapConverter](#storymapconverter) での変換 |
 | --- | --- | --- | --- |
-| [13.1](formats/smepkg/v13.1/package.md) | StoryMapEditor 1.5.0（開発中） | [13.1のサンプル](formats/smepkg/v13.1/StoryMapEditor-Sample-13.1.smepkg) | 開発中 |
-| [13.0](formats/smepkg/v13.0/package.md) | [StoryMapEditor 1.4.1](https://github.com/yubird/StoryMapEditor/releases/tag/v1.4.1)・[1.4.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.4.0)・[1.3.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.3.0)・[1.2.1](https://github.com/yubird/StoryMapEditor/releases/tag/v1.2.1)・[1.2.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.2.0)・[1.1.1](https://github.com/yubird/StoryMapEditor/releases/tag/v1.1.1)・[1.1.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.1.0) | [13.0をダウンロード](https://raw.githubusercontent.com/yubird/StoryMapEditor/refs/heads/main/formats/smepkg/v13.0/StoryMapEditor-Sample-13.0.smepkg) | [StoryMapConverter（同梱）](#storymapconverter) |
-| [12.0](formats/smepkg/v12.0/package.md) | [StoryMapEditor 1.0.1](https://github.com/yubird/StoryMapEditor/releases/tag/v1.0.1)・[1.0.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.0.0) | [12.0をダウンロード](https://raw.githubusercontent.com/yubird/StoryMapEditor/refs/heads/main/formats/smepkg/v12.0/StoryMapEditor-Sample-12.0.smepkg) | 1.0.0と1.0.1の間では変換不要 |
+| 1.5.0（開発中） | v13.0、v13.1 | v13.1 | v12.0、v13.0 → v13.1 |
+| 1.1.0〜1.4.1 | v13.0 | v13.0 | v12.0 → v13.0 |
+| 1.0.0〜1.0.1 | v12.0 | v12.0 | 同梱なし |
 
-StoryMapEditor 1.4.0以降の「表示 → 選択フィルター…」では、施設を動かさずに背面の地形を編集できます。「施設」のチェックを外して確定すると、施設が薄くなり、下の地形を選べます。設定はモードを移動しても保たれ、作品を開き直すと全項目がオンに戻ります。通常のPNG出力には影響しません。
+1.5.0でv13.0の作品を開いて保存すると、1.4.1では開けないv13.1になります。**1.4.1でも使う場合は「名前を付けて保存」で原本を残してください。**
 
-1.3.0以降では、間取りで建物を登録すると、階段や梯子でつながる複数の階をまとめて移動・コピーできます。たとえば、部屋を増築すると、「建物を選択」に切り替えたときや保存時に建物の範囲が自動で広がります。天井を超える戸や窓も保存前に見つけて修正できます。
+### 保存形式別の公式サンプル
 
-1.4.1・1.4.0・1.3.0・1.2.1・1.2.0・1.1.1・1.1.0が読み書きできる保存形式は **v13.0のみ** です。これらの版の間で変換は不要です。1.0.0・1.0.1で保存したv12.0の作品は、[StoryMapConverter](#storymapconverter)でv13.0に変換してから開いてください。
+公開版1.4.1で試す場合は、**v13.0** をダウンロードし、本体の「作品を開く」で選んでください。v12.0のサンプルでは、同梱のStoryMapConverterで形式変換を試せます。
 
-1.4.1で公式サンプルを試すには、13.0の `.smepkg` ファイルをダウンロードし、本体の「作品を開く」で選んでください。12.0のサンプルでは、StoryMapConverterでの移行を試せます。[サンプルの利用条件](#公式サンプルデータ)もご確認ください。
+| 保存形式 | 公式サンプル | 形式の仕様 |
+| --- | --- | --- |
+| v13.1（開発中） | [v13.1のサンプル](formats/smepkg/v13.1/StoryMapEditor-Sample-13.1.smepkg) | [v13.1の仕様](formats/smepkg/v13.1/package.md) |
+| v13.0 | [v13.0をダウンロード](https://raw.githubusercontent.com/yubird/StoryMapEditor/refs/heads/main/formats/smepkg/v13.0/StoryMapEditor-Sample-13.0.smepkg) | [v13.0の仕様](formats/smepkg/v13.0/package.md) |
+| v12.0 | [v12.0をダウンロード](https://raw.githubusercontent.com/yubird/StoryMapEditor/refs/heads/main/formats/smepkg/v12.0/StoryMapEditor-Sample-12.0.smepkg) | [v12.0の仕様](formats/smepkg/v12.0/package.md) |
+
+[公式サンプルの利用条件](#公式サンプルデータ)
 
 ### StoryMapConverter
 
-StoryMapConverterは、StoryMapEditorの作品（`.smepkg`）を1件ずつ変換・修復し、元のファイルを残して別名で保存するMacアプリです。StoryMapEditor 1.1.0以降のDMGに同梱しています。
+StoryMapEditor 1.1.0以降のDMGに同梱しています。元の作品を残して、変換・修復した作品を別名で保存できます。
 
-- **保存形式の更新**　初期設定ではワールドの縮尺を維持して、v12.0の作品をv13.0に変換します。
-- **ワールドの縮尺変更**　v13.0で保存するときは、実距離を保ったまま縮尺を細かくできます。たとえば、1セル2kmの地図を1セル1kmにすると、縦横のセル数がそれぞれ2倍になります。広域モードが新たに必要な場合は承認を求め、広域の上限を超える場合は変更できません。
-- **構造チェックと修復**　地域や間取りを検査し、家具の重なりなど一部の問題について修復候補を表示します。取り除く項目を選び、再検証に通った処置を承認すると保存できます。修復時は縮尺を維持します。形式の更新をオフにすれば、v12.0のまま修復できます。
+- **保存形式の更新**　初期設定ではワールドの縮尺を維持し、同梱のStoryMapEditorが保存する形式に更新します。
+- **ワールドの縮尺変更**　実距離を保ったまま縮尺を細かくできます。たとえば、1セル2kmの地図を1セル1kmにすると、縦横のセル数がそれぞれ2倍になります。広域モードが新たに必要な場合は承認を求め、広域の上限を超える場合は変更できません。
+- **構造チェックと修復**　家具の重なりなど、作品内の問題を検査します。修復する項目を選び、再検証後に承認すると保存できます。修復時は縮尺を維持します。形式の更新をオフにすると、元の保存形式のまま修復できます。
+
+開発版1.5.0では、v13.1の下書き画像の割り当てや調整値も図面ごとに検査・修復できます。端末に画像ファイルがなくても、作品内の設定が正しければ修復は不要です。
 
 ### インストールと初回起動
 
@@ -177,14 +197,18 @@ npm run test:dmg -- "release/StoryMapEditor-${version}-arm64.dmg"
 
 ## 機能と保存
 
-ワールド・地域・間取りを編集し、一つの作品ファイルとして保存できる。
+ワールド・地域・間取りを編集し、一つの作品ファイルとして保存できます。
+
+StoryMapEditor 1.4.0以降の「表示 → 選択フィルター…」では、施設を動かさずに背面の地形を編集できます。「施設」のチェックを外して確定すると、施設が薄くなり、下の地形を選べます。設定はモードを移動しても保たれ、作品を開き直すと全項目がオンに戻ります。通常のPNG出力には影響しません。
+
+1.3.0以降では、間取りで建物を登録すると、階段や梯子でつながる複数の階をまとめて移動・コピーできます。たとえば、部屋を増築すると、「建物を選択」に切り替えたときや保存時に建物の範囲が自動で広がります。天井を超える戸や窓も保存前に見つけて修正できます。
 
 - [選択フィルター](docs/specs/L4/ui.application-menu.md#選択フィルター)・[MCP画像への反映と個別指定](docs/specs/L6/mcp/mcp.render-map.md#表示項目)
 - [ワールドと地域の操作](docs/specs/L5/editor.world.md)
 - [地域・間取りの基本操作](docs/specs/L5/editor.floorplan-editing.md)
 - [PNG出力](docs/specs/L6/png/png.export.md)・[MCP接続](docs/specs/L6/mcp/README.md)
 - [閲覧専用モード](docs/specs/L4/ui.read-only.md)
-- [作品の保存形式（v13.0）](formats/smepkg/v13.0/package.md)・[保存と読み込みの仕組み](docs/specs/L1/io.package-file.md)
+- [アプリごとの対応形式](#アプリごとの対応形式)・[保存形式別の公式サンプル](#保存形式別の公式サンプル)・[保存と読み込みの仕組み](docs/specs/L1/io.package-file.md)
 - [アプリバージョンとGit運用](docs/specs/application-version.md)
 
 ## 検証

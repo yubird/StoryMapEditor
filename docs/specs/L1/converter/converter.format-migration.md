@@ -11,3 +11,5 @@ v12.0では1kmや位置の `anchor` 指定を拒否する。検証用のコピ�
 | 実装 | `converterVersion` / `prepareV12` / `buildCandidate` | 受理範囲と出力形式を判定する | [package-file.ts](../../../../src/features/format-converter/package-file.ts) |
 | 実装 | `run` | 変換結果を読み直して検証する | [conversion.worker.ts](../../../../src/features/format-converter/conversion.worker.ts) |
 | テスト | v12.0の移行・一括変換と段階変換でワールド・地域・間取りを保持する | 一括変換と段階変換を比較する | [converter.format-migration.test.ts](../../../../tests/ST/L1/converter/converter.format-migration.test.ts) |
+| テスト | v13.0を縮尺維持でv13.1に更新し、目録以外の内容を変えない | 目録以外の全項目を比較する | [converter.format-migration.test.ts](../../../../tests/ST/L1/converter/converter.format-migration.test.ts) |
+| テスト | v13.1の細分化でワールドの下書きだけを同じ実距離に保つ | 下書きの座標・初期幅と他図面の設定を照合する | [converter.format-migration.test.ts](../../../../tests/ST/L1/converter/converter.format-migration.test.ts) |

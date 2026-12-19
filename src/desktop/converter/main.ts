@@ -8,7 +8,7 @@ app.setPath('userData', join(app.getPath('appData'), app.name));
 const journal = join(app.getPath('userData'), 'pending-outputs');
 const filters = [{ name: 'StoryMapEditor', extensions: ['smepkg'] }];
 let win: BrowserWindow;
-let source: Source | undefined, destination: string | undefined;
+let source: Source | undefined;
 let busy = false;
 
 /** 表示中の専用画面からの要求を一度だけ受ける。@param event 呼び出し元 @param job 実行内容 @returns 処理結果 */
@@ -23,34 +23,23 @@ async function chooseInput() {
   const selected = await dialog.showOpenDialog(win, { filters, properties: ['openFile'] });
   if (selected.canceled) return null;
   const path = selected.filePaths[0], { bytes, signature } = await snapshot(path);
-  source = { path, signature }; destination = undefined;
+  source = { path, signature };
   return { name: basename(path), bytes };
 }
 
 /** 開く要求を処理する。@param event 呼び出し元 @returns 選択結果 */
 function pick(event: IpcMainInvokeEvent) { return exclusive(event, chooseInput); }
 
-/** 保存候補を表示し、選択結果を一回限り保持する。@param event 呼び出し元 @param scale 変換後の縮尺 @param version 出力形式 @param repaired 修復済みか @returns 保存先が決まったか */
-function select(event: IpcMainInvokeEvent, scale: number, version: number, repaired: boolean) {
-  return exclusive(event, /** 保存先を選ぶ。@param なし @returns 選択できたか */ async () => {
-    if (!source || !Number.isSafeInteger(scale) || ![12, 13].includes(version)) throw new Error('入力または縮尺が不正です。');
-    destination = undefined;
-    const defaultPath = source.path.replace(/\.smepkg$/i, '') + '-v' + version + '.0-' + scale + 'km' + (repaired ? '-修復' : '') + '.smepkg';
+/** 再検証後に保存先の選択から書き込みまでを一度の要求で行う。@param event 呼び出し元 @param bytes 出力内容 @param scale 変換後の縮尺 @param version 出力形式 @param repaired 修復済みか @returns 保存先、取消時はnull */
+function save(event: IpcMainInvokeEvent, bytes: Uint8Array, scale: number, version: string, repaired: boolean) {
+  return exclusive(event, /** 新規ファイルの確定まで他の操作を受け付けない。@param なし @returns 保存先、取消時はnull */ async () => {
+    if (!source || !(bytes instanceof Uint8Array) || !bytes.length || !Number.isSafeInteger(scale) ||
+        !['12.0', '13.0', '13.1'].includes(version) || typeof repaired !== 'boolean') throw new Error('保存内容または出力設定が不正です。');
+    const defaultPath = source.path.replace(/\.smepkg$/i, '') + '-v' + version + '-' + scale + 'km' + (repaired ? '-修復' : '') + '.smepkg';
     const selected = await dialog.showSaveDialog(win, { defaultPath, filters });
-    if (selected.canceled) return false;
-    destination = selected.filePath;
-    return true;
-  });
-}
-
-/** 選択済みの出力先に別名保存する。@param event 呼び出し元 @param bytes 再検証済みの内容 @returns 保存先 */
-function save(event: IpcMainInvokeEvent, bytes: Uint8Array) {
-  return exclusive(event, /** 保存先を消費する。@param なし @returns 保存先 */ async () => {
-    const path = destination;
-    destination = undefined;
-    if (!source || !path || !(bytes instanceof Uint8Array)) throw new Error('保存先が未指定です。');
-    await saveNew(source, path, bytes, journal);
-    return path;
+    if (selected.canceled) return null;
+    await saveNew(source, selected.filePath, bytes, journal);
+    return selected.filePath;
   });
 }
 
@@ -86,7 +75,6 @@ async function start(): Promise<void> {
     ] },
   ]));
   ipcMain.handle('converter:open', pick);
-  ipcMain.handle('converter:select', select);
   ipcMain.handle('converter:save', save);
   win = new BrowserWindow({ width: 820, height: 680, minWidth: 650, minHeight: 600, backgroundColor: '#202328',
     webPreferences: { preload: join(import.meta.dirname, 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false } });

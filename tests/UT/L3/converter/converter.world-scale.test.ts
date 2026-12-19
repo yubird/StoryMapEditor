@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { convertPosition, preview, type Summary } from '../../../../src/features/format-converter/world-scale.ts';
 import { WORLD_SCALES } from '../../../../src/modes/world/config.ts';
 
-const input: Summary = { name: '検証', version: 13, north: 'top', cols: 64, rows: 64, cellKilometers: 2, wideWorldApproved: false };
+const input: Summary = { name: '検証', version: 13, subsetVersion: 0, north: 'top', cols: 64, rows: 64, cellKilometers: 2, wideWorldApproved: false };
 
 test('全10通りの詳細化で実寸、中央と交点の位置を維持する', /** 直接と段階変換を比べる。@param なし @returns なし */ () => {
   let count = 0;

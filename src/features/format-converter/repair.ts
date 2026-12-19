@@ -8,11 +8,70 @@ import { savedFurnitureNames } from '../persistence/package-schema.ts';
 import { floorDrawings } from '../persistence/work-tiles.ts';
 import type { WorkPackage } from '../persistence/work-package.ts';
 import type { LineRoute } from '../routing/network.ts';
+import { invalidDraftFields, type DraftImages, type DraftField, type DraftIssue, type DraftTarget } from '../draft-images/model.ts';
 
 type Target = { kind: 'route'; id: string }
   | { kind: 'entrance'; id: string; index: number; entry: FacilityEntrance }
   | { kind: 'object'; id: string; plan: string; floor: number };
-export type Repair = Target & { region: string; subject: string; detail: string };
+type RegionRepair = Target & { region: string; subject: string; detail: string };
+type DraftRepair = { kind: 'draft'; id: string; fields: DraftField[]; subject: string; detail: string };
+export type Repair = RegionRepair | DraftRepair;
+
+const adjustments = {
+  rotation: { value: 0, action: '回転角を0°に戻します。' },
+  opacity: { value: 30, action: '不透明度を30%に戻します。' },
+  scale: { value: 1, action: '拡大率を1倍に戻します。' },
+  visible: { value: false, action: '表示をオフにします。' },
+};
+const reasons: Record<DraftField, string> = {
+  imageId: '画像IDが作品の画像一覧にありません。',
+  position: '位置の座標が不正です。',
+  baseWidth: '初期幅が不正です。',
+  rotation: '回転角が0〜359°の整数ではありません。',
+  opacity: '不透明度が20〜70%の5%刻みではありません。',
+  scale: '拡大率が0倍を超え10倍以下の範囲に収まらないか、表示幅が不正です。',
+  visible: '表示設定が不正です。',
+};
+
+/** 図面種別を含む識別子で再検証時も同じ割り当てを追跡する。@param diagram 図面 @returns 識別子 */
+function diagramId(diagram: DraftTarget): string {
+  return diagram.target + '/' + (diagram.targetId ?? '');
+}
+
+/** 復元に必要な情報が失われているか調べる。@param fields 不正な項目 @returns 解除が必要か */
+function needsRemoval(fields: DraftField[]): boolean {
+  return fields.includes('imageId') || fields.includes('position') || fields.includes('baseWidth');
+}
+
+/** 図面ごとに原因と適用する処置をまとめる。@param issue 検出した問題 @param location 対象図面の名前 @returns 選択候補 */
+export function draftRepair(issue: DraftIssue, location: string): DraftRepair {
+  const { diagram, fields } = issue;
+  const subject = location + ' / 下書き画像';
+  let detail = '';
+  for (const field of fields) detail += reasons[field];
+  if (needsRemoval(fields)) detail += 'この図面の割り当てを解除します。';
+  else for (const field of fields) if (field in adjustments) detail += adjustments[field as keyof typeof adjustments].action;
+  return { kind: 'draft', id: diagramId(diagram), fields, subject, detail };
+}
+
+/** 原本で対象と不正項目を再照合し、選択された配置だけを修復する。@param data 作品内の下書き @param selected 図面ごとの選択 @returns なし */
+function repairDrafts(data: DraftImages, selected: Map<string, DraftRepair>): void {
+  const ids = new Set(data.images.map(/** 登録を照合する。@param image 画像 @returns UUID */ image => image.id));
+  const found = new Set<string>();
+  data.placements = data.placements.filter(/** 復元困難な配置のみ除く。@param placement 原本の配置 @returns 維持するか */ placement => {
+    const id = diagramId(placement), item = selected.get(id);
+    if (!item) return true;
+    const fields = invalidDraftFields(placement, ids);
+    if (found.has(id) || !fields.length || fields.join() !== item.fields.join()) throw new Error('下書き画像の修復対象が一致しません。');
+    found.add(id);
+    if (needsRemoval(fields)) return false;
+    for (const field of fields) {
+      if (field in adjustments) Object.assign(placement, { [field]: adjustments[field as keyof typeof adjustments].value });
+    }
+    return true;
+  });
+  if (found.size !== selected.size) throw new Error('下書き画像の修復対象がありません。');
+}
 
 /** 読み込めなかった地域から一意に特定できる経路・出入り口を探す。@param work 診断元 @param region 地域ID @returns 削除候補 */
 export async function regionRepairs(work: WorkPackage, region: string): Promise<Repair[]> {
@@ -88,8 +147,12 @@ export async function repairCopy(input: Blob, selected: Repair[]): Promise<Blob>
   for (const path of zip.names()) files.set(path, await zip.readForSave(path));
   const manifest = JSON.parse(decoder.decode(await zip.read('manifest.json')));
   const world = JSON.parse(decoder.decode(await zip.read('world.json')));
-  const groups = new Map<string, Repair[]>();
+  const groups = new Map<string, RegionRepair[]>(), drafts = new Map<string, DraftRepair>();
   for (const item of selected) {
+    if (item.kind === 'draft') {
+      drafts.set(item.id, item);
+      continue;
+    }
     const path = 'regions/' + item.region + '/' + (item.kind === 'object' ? 'floorplans/' + item.plan : 'region') + '.json';
     const group = groups.get(path) ?? [];
     group.push(item);
@@ -118,7 +181,12 @@ export async function repairCopy(input: Blob, selected: Repair[]): Promise<Blob>
     if (data.floorplan) world.indexes.furnitureNames[data.id] = savedFurnitureNames(data.floorplan);
     files.set(path, encoder.encode(JSON.stringify(data)));
   }
-  if (updateNames) files.set('world.json', encoder.encode(JSON.stringify(world)));
+  if (drafts.size) {
+    const format = manifest.fileInfo.format;
+    if (format.formatVersion !== 13 || format.subsetVersion !== 1 || !world.draftImages) throw new Error('下書き画像の修復対象がありません。');
+    repairDrafts(world.draftImages, drafts);
+  }
+  if (updateNames || drafts.size) files.set('world.json', encoder.encode(JSON.stringify(world)));
   manifest.fileInfo.savedTimestamp = new Date().toISOString();
   files.set('manifest.json', encoder.encode(JSON.stringify(manifest)));
   return createPackageZip(files, true, true);

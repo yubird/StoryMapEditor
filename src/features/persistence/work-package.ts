@@ -1,4 +1,4 @@
-import { savedDrafts, validateDraftImages, type DraftImages } from '../draft-images/model.ts';
+import { savedDrafts, validateDraftImages, inspectDraftImages, type DraftIssue, type DraftImages } from '../draft-images/model.ts';
 import type { WorldPosition } from '../world/position.ts';
 import { readRoutes, readTravelPresets, saveTravelPresets } from '../routing/persistence.ts';
 import type { TravelMode, LineRoute } from '../routing/network.ts';
@@ -203,8 +203,8 @@ export class WorkPackage {
     return WorkPackage.read(file, requireWorkFormat);
   }
 
-  /** 形式を検査した後、共通の構造検証を行う。@param file パッケージ @param checkFormat 形式を検証し必要なら検証用JSONの変換処理を返す関数 @returns 検証済みの作品 */
-  static async read(file: Blob, checkFormat: (value: unknown) => void | ((world: Record<string, unknown>, comments: Record<string, unknown>) => void)): Promise<WorkPackage> {
+  /** 形式を検査した後、共通の構造検証を行う。@param file パッケージ @param checkFormat 形式を検証し必要なら検証用JSONの変換処理を返す関数 @param draftIssues 変換アプリの診断時だけ不正配置を収集する配列 @returns 検証済みの作品 */
+  static async read(file: Blob, checkFormat: (value: unknown) => void | ((world: Record<string, unknown>, comments: Record<string, unknown>) => void), draftIssues?: DraftIssue[]): Promise<WorkPackage> {
     const zip = await PackageZip.open(file), manifest = object(await readJson(zip, 'manifest.json')), fileInfo = object(manifest.fileInfo);
     const prepare = checkFormat(fileInfo.format);
     const timestamp = fileInfo.savedTimestamp;
@@ -236,7 +236,12 @@ export class WorkPackage {
     const comments = object(await readJson(zip, 'comments.json'));
     if ('draftImages' in world) {
       if (readPackageFormat(fileInfo.format).subsetVersion !== 1) throw new Error('この保存形式では下書き画像を使用できません。');
-      validateDraftImages(world.draftImages, floorplans, planIds);
+      if (draftIssues) {
+        const issues = inspectDraftImages(world.draftImages, floorplans, planIds);
+        for (const issue of issues) draftIssues.push(issue);
+        // 診断専用のモデルに不正な値を渡さない。原本のZIPは修復時まで変更しない。
+        if (issues.length) delete world.draftImages;
+      } else validateDraftImages(world.draftImages, floorplans, planIds);
     }
     prepare?.(world, comments);
     worldViewport(world.viewport);

@@ -10,4 +10,6 @@
 | --- | --- | --- | --- |
 | 実装 | `diagnose` | 地域・間取りを検査する | [package-file.ts](../../../../src/features/format-converter/package-file.ts) |
 | 実装 | `regionRepairs` / `placementRepairs` / `repairCopy` | 候補を列挙し、選択した項目だけをコピーから取り除く | [repair.ts](../../../../src/features/format-converter/repair.ts) |
-| テスト | 選択修復・承認後の別名保存 v12 → v12、v12 → v13、v13 → v13 | 未解決時の保存禁止、選択した項目の除去と原本保持を確認する | [converter.conversion.e2e.ts](../../../../tests/ST/L5/converter/desktop/converter.conversion.e2e.ts) |
+| 実装 | `draftRepair` / `repairDrafts` | 下書きの配置ごとに不正項目と処置を示し、選択分をコピーに適用する | [repair.ts](../../../../src/features/format-converter/repair.ts) |
+| テスト | v13.1の下書き画像を図面ごとに選択修復し、未解決のまま保存しない | 不正な調整値の初期化、割り当て解除、正常な配置の維持を確認する | [converter.conversion.e2e.ts](../../../../tests/ST/L5/converter/desktop/converter.conversion.e2e.ts) |
+| テスト | 選択修復・承認後の別名保存 v12.0 → v12.0、v12.0 → v13.1、v13.0 → v13.0、v13.0 → v13.1 | 未解決時の保存禁止、選択した項目の除去と原本保持を確認する | [converter.conversion.e2e.ts](../../../../tests/ST/L5/converter/desktop/converter.conversion.e2e.ts) |

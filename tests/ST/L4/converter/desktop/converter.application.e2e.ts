@@ -1,12 +1,13 @@
 import { expect, test } from '@playwright/test';
 import { extractFile, listPackage } from '@electron/asar';
-import { launchConverter } from '../../../../helpers/desktop-converter.ts';
-import { readFile } from 'node:fs/promises';
+import { launchConverter, recordSaveDialogs } from '../../../../helpers/desktop-converter.ts';
+import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { approveOpen, approveSave, invokeMenu, expectHelpTitleBar } from '../../../../helpers/desktop-editor.ts';
 import { pngPath } from '../../../../helpers/evidence.ts';
 import { selectChoice } from '../../../../helpers/dropdown.ts';
 import { officialSamplePath } from '../../../../../scripts/official-sample.ts';
+import { createPackageZip } from '../../../../../src/features/persistence/package-zip.ts';
 import { WorkPackage } from '../../../../../src/features/persistence/work-package.ts';
 
 test('変換アプリのOSメニューは日本語で必要な操作だけを表示する', /** 製品版のメニュー構成を照合する。@param なし @returns 完了 */ async () => {
@@ -66,6 +67,34 @@ test('アプリメニューから共通ライセンスと同梱通知を開く',
   } finally { await app.close(); }
 });
 
+test('通常の形式変換では再検証成功後にだけ保存先を一度確認する', /** 事前検査オフでも変換失敗時には保存先を尋ねない。@param fixtures 実行環境 @param info 試験用出力先 @returns 完了 */ async ({}, info) => {
+  test.setTimeout(60000);
+  const original = resolve(officialSamplePath({ formatVersion: 13, subsetVersion: 0 }));
+  const work = await WorkPackage.open(new Blob([await readFile(original)]));
+  const files = await work.copyFiles(), invalid = info.outputPath('invalid.smepkg'), path = info.outputPath('converted.smepkg');
+  // 目録とワールドは有効なまま、変換結果の地域検証で失敗させる。
+  files.set('regions/' + work.regions[0].id + '/region.json', new TextEncoder().encode('{}'));
+  await writeFile(invalid, new Uint8Array(await (await createPackageZip(files)).arrayBuffer()));
+  const app = await launchConverter();
+  try {
+    const page = await app.firstWindow(), open = page.locator('#open wa-button'), run = page.locator('#run wa-button');
+    await app.evaluate(approveSave, path);
+    const prompts = await app.evaluateHandle(recordSaveDialogs);
+    await app.evaluate(approveOpen, invalid);
+    await open.click();
+    await page.locator('#switches wa-switch').last().click();
+    await run.click();
+    await expect(page.locator('#status')).toContainText('変換できませんでした', { timeout: 25000 });
+    expect(await prompts.jsonValue()).toEqual([]);
+    await app.evaluate(approveOpen, original);
+    await open.click();
+    await run.click();
+    await expect(page.locator('#status')).toHaveText('保存しました　' + path, { timeout: 30000 });
+    expect(await prompts.jsonValue()).toEqual([original.replace(/\.smepkg$/, '-v13.1-2km.smepkg')]);
+    expect((await WorkPackage.open(new Blob([await readFile(path)]))).drawingBase().info).toEqual(work.drawingBase().info);
+  } finally { await app.close(); }
+});
+
 test('独立起動・保存取消・実行の排他・1kmへの移行と再読込', /** 公式サンプルを別名保存する。@param fixtures 実行環境 @param info 出力先 @returns 完了 */ async ({}, info) => {
   test.setTimeout(90000);
   const app = await launchConverter();
@@ -76,7 +105,7 @@ test('独立起動・保存取消・実行の排他・1kmへの移行と再読�
     await app.evaluate(approveOpen, original);
     await page.locator('#open wa-button').click();
     await expect(page.locator('tbody tr').first()).toContainText('v12.0');
-    await expect(page.locator('tbody tr').first()).toContainText('v13.0');
+    await expect(page.locator('tbody tr').first()).toContainText('v13.1');
     await selectChoice(page.locator('#scale'), '1');
     await expect(page.locator('wa-dropdown-item').last()).toBeHidden();
     await expect(page.locator('tbody')).toContainText('940 × 580');
@@ -84,15 +113,19 @@ test('独立起動・保存取消・実行の排他・1kmへの移行と再読�
     await app.evaluate(/** 保存先選択を取り消す。@param electron Electron API @returns なし */ ({ dialog }) => {
       dialog.showSaveDialog = /** 取消結果を返す。@param なし @returns 取消 */ async () => ({ canceled: true, filePath: '' });
     });
+    const cancelled = await app.evaluateHandle(recordSaveDialogs);
     const run = page.locator('#run wa-button');
     await run.click();
     await expect(page.locator('dialog')).toBeVisible();
     await page.keyboard.press('Escape');
     await page.keyboard.press('Enter');
     await expect(page.locator('#status')).toContainText('取り消し', { timeout: 30000 });
+    expect(await cancelled.jsonValue()).toHaveLength(1);
     await app.evaluate(approveSave, path);
+    const prompts = await app.evaluateHandle(recordSaveDialogs);
     await run.dblclick();
     await expect(page.locator('#status')).toContainText('保存しました', { timeout: 40000 });
+    expect(await prompts.jsonValue()).toEqual([original.replace(/\.smepkg$/, '-v13.1-1km.smepkg')]);
     const result = await WorkPackage.open(new Blob([await readFile(path)]));
     expect(result.drawingBase().info).toMatchObject({ cellKilometers: 1, cols: 940, rows: 580 });
     expect(before.equals(await readFile(original))).toBeTruthy();
