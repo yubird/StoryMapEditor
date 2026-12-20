@@ -10,7 +10,7 @@ import { applyPreset, parseFixtureSettings, type PresetFixture } from '../../../
 /** 初期値と素材定義が戸・窓の制約に合い、呼び出し間で独立することを確認する。@param なし @returns なし */
 function defaults(): void {
   const presets = defaultPresets(); validateConfiguration('door', presets.doors[0].configuration); validateConfiguration('window', presets.windows[0].configuration);
-  assert.equal(Object.keys(MATERIALS).length, 17); presets.doors[0].name = '変更'; assert.equal(defaultPresets().doors[0].name, '標準的な木戸');
+  assert.equal(Object.keys(MATERIALS).length, 40); presets.doors[0].name = '変更'; assert.equal(defaultPresets().doors[0].name, '標準的な木戸');
 }
 
 /** 高さと素材分割の境界および素材の種類制約を確認する。@param なし @returns なし */
@@ -138,3 +138,27 @@ test('建具プリセットの保存値を検証する', persistence);
 test('建具プリセットの素材と開口を編集する', editing);
 test('建具プリセット一覧の変更と初期値の保護', collection);
 test('配置済み建具の状態とプリセット適用', placedFixture);
+
+test('取っ手の左右と新素材を往復し、開放段への設置と未知IDを拒否する', /** 設定を戸・窓で検証する。引数なし @returns なし */ () => {
+  for (const kind of ['door','window'] as const) {
+    const config: Configuration = { treatment:'materials', openingHeightCm:180, sillHeightCm:0,
+      segments:[{materialId:'earth',heightCm:60},{materialId:'beam-fade',heightCm:60},{materialId:'shoji-glass',heightCm:60}],
+      handle:{id:'sensor',side:'left'} };
+    const preset = {id:crypto.randomUUID(),name:'光線',configuration:config};
+    const list = savePreset(defaultPresets(),kind,preset);
+    assert.deepEqual(parsePresets(serializePresets(list)),list);
+    const placed = {kind,configuration:config,bodyState:'closed',...(kind==='door'?{}:{shutters:false,shutterState:null})};
+    assert.deepEqual(parseFixtureSettings(placed).configuration, config);
+    config.segments[1].materialId = 'open';
+    assert.throws(/** 開放を検証する。引数なし @returns なし */ () => validateConfiguration(kind,config),/取っ手/);
+    config.segments[1].materialId = 'wood';
+    config.segments[0]={materialId:'open',heightCm:90};
+    config.segments[1].heightCm=30;
+    assert.throws(/** 台座が開放に重なる。引数なし @returns なし */ () => validateConfiguration(kind,config),/取っ手/);
+    config.segments[0].materialId='glass';
+    validateConfiguration(kind,config);
+    for (const handle of [null,{id:'unknown',side:'left'},{id:'sensor',side:'center'},{id:'bar'}]) {
+      assert.throws(/** 不正な取っ手を検証する。引数なし @returns 解析結果 */ () => parseFixtureSettings({...placed,configuration:{...config,handle}}));
+    }
+  }
+});

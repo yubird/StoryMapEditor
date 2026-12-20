@@ -61,9 +61,9 @@ const decoder = new TextDecoder('utf-8', { fatal: true });
 /** マニフェストが対応する作品形式を指定しているか検証する。@param value 保存形式番号 @returns なし */
 function requireWorkFormat(value: unknown): void {
   const format = readPackageFormat(value), label = `v${format.formatVersion}.${format.subsetVersion}`;
-  if (format.formatVersion === TILED_WORK_FORMAT.formatVersion && (format.subsetVersion === 0 || format.subsetVersion === TILED_WORK_FORMAT.subsetVersion)) return;
+  if (format.formatVersion === TILED_WORK_FORMAT.formatVersion && (format.subsetVersion === 0 || format.subsetVersion === 1 || format.subsetVersion === TILED_WORK_FORMAT.subsetVersion)) return;
   const guidance = format.formatVersion >= TILED_WORK_FORMAT.formatVersion ? '対応する新しいStoryMapEditorへ更新してください。'
-    : label === 'v12.0' ? 'StoryMapConverterで変換してください。対応形式はv13.0とv13.1です。' : '対応形式はv13.0とv13.1です。';
+    : label === 'v12.0' ? 'StoryMapConverterで変換してください。対応形式はv13.0・v13.1・v13.2です。' : '対応形式はv13.0・v13.1・v13.2です。';
   throw new Error(`対応していない作品の保存形式 ${label} です。${guidance}`);
 }
 
@@ -235,7 +235,7 @@ export class WorkPackage {
     const world = object(await readJson(zip, 'world.json')), info = object(world.worldInfo), drawing = object(world.drawingData);
     const comments = object(await readJson(zip, 'comments.json'));
     if ('draftImages' in world) {
-      if (readPackageFormat(fileInfo.format).subsetVersion !== 1) throw new Error('この保存形式では下書き画像を使用できません。');
+      if (readPackageFormat(fileInfo.format).subsetVersion === 0) throw new Error('この保存形式では下書き画像を使用できません。');
       if (draftIssues) {
         const issues = inspectDraftImages(world.draftImages, floorplans, planIds);
         for (const issue of issues) draftIssues.push(issue);

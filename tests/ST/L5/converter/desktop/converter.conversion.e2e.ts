@@ -40,10 +40,10 @@ async function broken(version: number): Promise<Blob> {
   return createPackageZip(files, true, true);
 }
 
-test('v13.1の下書き画像を図面ごとに選択修復し、未解決のまま保存しない', /** 外部画像を持たない作品で調整値の初期化と割り当て解除を検証する。@param fixtures 実行環境 @param info 出力先 @returns 完了 */ async ({}, info) => {
+test('v13.2の下書き画像を図面ごとに選択修復し、未解決のまま保存しない', /** 外部画像を持たない作品で調整値の初期化と割り当て解除を検証する。@param fixtures 実行環境 @param info 出力先 @returns 完了 */ async ({}, info) => {
   test.setTimeout(90000);
   const src = info.outputPath('draft.smepkg'), dest = info.outputPath('repaired.smepkg');
-  const original = await WorkPackage.open(new Blob([await readFile(officialSamplePath({ formatVersion: 13, subsetVersion: 1 }))]));
+  const original = await WorkPackage.open(new Blob([await readFile(officialSamplePath({ formatVersion: 13, subsetVersion: 2 }))]));
   const files = await original.copyFiles(), world = JSON.parse(new TextDecoder().decode(files.get('world.json')));
   const imageId = crypto.randomUUID(), images = [{ id: imageId, name: '共通原図' }, { id: crypto.randomUUID(), name: '未使用' }];
   const base = { imageId, visible: true, x: -127.25, y: 10000.5, baseWidth: 942.5, scale: 3.25, opacity: 55, rotation: 28 };
@@ -65,7 +65,7 @@ test('v13.1の下書き画像を図面ごとに選択修復し、未解決のま
     await app.evaluate(approveSave, dest);
     const prompts = await app.evaluateHandle(recordSaveDialogs);
     await page.locator('#open wa-button').click();
-    await expect(page.locator('tbody tr').first().locator('td')).toHaveText(['v13.1', 'v13.1']);
+    await expect(page.locator('tbody tr').first().locator('td')).toHaveText(['v13.2', 'v13.2']);
     await run.click();
     const items = page.locator('#choices wa-switch');
     await expect(items).toHaveCount(5, { timeout: 30000 });
@@ -83,7 +83,7 @@ test('v13.1の下書き画像を図面ごとに選択修復し、未解決のま
     for (const reason of ['拡大率を1倍', '画像ID', '位置の座標', '初期幅']) await items.filter({ hasText: reason }).click();
     await run.click();
     await expect(run).toHaveText('修復を承認', { timeout: 30000 });
-    await expect(status).toContainText('5 件を修復・v13.1');
+    await expect(status).toContainText('5 件を修復・v13.2');
     expect(await prompts.jsonValue()).toHaveLength(0);
     expect(await readdir(dirname(src))).not.toContain('repaired.smepkg');
     await run.click();
@@ -97,11 +97,11 @@ test('v13.1の下書き画像を図面ごとに選択修復し、未解決のま
     await page.locator('#open wa-button').click();
     await run.click();
     await expect(status).toHaveText('構造エラーはありません。', { timeout: 30000 });
-    expect(await prompts.jsonValue()).toEqual([src.replace(/\.smepkg$/, '-v13.1-2km-修復.smepkg')]);
+    expect(await prompts.jsonValue()).toEqual([src.replace(/\.smepkg$/, '-v13.2-2km-修復.smepkg')]);
   } finally { await app.close(); }
 });
 
-for (const [from, to, subset] of [[12, 12, 0], [12, 13, 1], [13, 13, 0], [13, 13, 1]]) {
+for (const [from, to, subset] of [[12, 12, 0], [12, 13, 2], [13, 13, 0], [13, 13, 2]]) {
   test('選択修復・承認後の別名保存 v' + from + '.0 → v' + to + '.' + subset, /** 選択した追加分のみ除く。@param fixtures 実行環境 @param info 試験専用の出力先 @returns 完了 */ async ({}, info) => {
     test.setTimeout(120000);
     const src = info.outputPath('broken.smepkg'), dest = info.outputPath('repaired.smepkg');

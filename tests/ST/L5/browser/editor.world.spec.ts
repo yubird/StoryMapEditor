@@ -85,7 +85,7 @@ test('新規ワールドから地域を作り編集して作品を保存し再�
   const pending = page.waitForEvent('download'); await page.locator('.world-header [data-world-command=save]').click();
   const saved = await pending, savedPath = await saved.path(); expect(savedPath).not.toBeNull();
   const work = await WorkPackage.open(new Blob([new Uint8Array(await readFile(savedPath!))]));
-  const savedManifest = JSON.parse(new TextDecoder().decode((await work.copyFiles()).get('manifest.json'))); expect(savedManifest.fileInfo.format).toEqual({ formatVersion: 13, subsetVersion: 1 });
+  const savedManifest = JSON.parse(new TextDecoder().decode((await work.copyFiles()).get('manifest.json'))); expect(savedManifest.fileInfo.format).toEqual({ formatVersion: 13, subsetVersion: 2 });
   expect(work.drawingBase().drawing.cellMeters).toBe(1000);
   expect(work.regions[0].position).toEqual({ X: 3, Y: 3, SX: 0, SY: 0 });
   expect(work.regions).toHaveLength(1); expect((await work.loadRegion(work.regions[0].id)).document.north).toBe('right'); expect((await work.loadRegion(work.regions[0].id)).document.name).toBe('変更した地域');

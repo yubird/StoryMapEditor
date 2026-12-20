@@ -1,6 +1,16 @@
 import { startMap } from '../../../helpers/region-editor.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page, type Locator } from '@playwright/test';
+
+/** クリック領域、円と×の描画中心を両軸で比較する。@param button 削除ボタン @returns なし */
+async function expectCenteredRemove(button: Locator): Promise<void> {
+  const bounds = (await button.boundingBox())!;
+  for (const selector of ['circle', 'path']) {
+    const shape = (await button.locator(selector).boundingBox())!;
+    expect(shape.x + shape.width / 2).toBeCloseTo(bounds.x + bounds.width / 2, 2);
+    expect(shape.y + shape.height / 2).toBeCloseTo(bounds.y + bounds.height / 2, 2);
+  }
+}
 
 /** 編集画面をテスト用の保存処理で開く。@param page ページ @param failFirst 初回の書き込みを失敗させるか @returns なし */
 async function openEditor(page: Page, failFirst = false): Promise<void> {
@@ -47,7 +57,30 @@ async function editorTest({ page }: { page: Page }): Promise<void> {
   await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2 + 24); await page.mouse.up();
   await expect(dialog.locator('svg.fixture-preset-preview image').first()).toHaveAttribute('height', '110');
   await expect(dialog.locator('.fixture-preset-segments > div').nth(1)).toHaveCSS('border-top-style', 'solid');
-  await dialog.getByRole('button', { name: '格子を削除', exact: true }).click();
+  await expect(dialog.locator('.fixture-preset-detail .section-heading')).toHaveText(['開口寸法','素材と取っ手']);
+  const topHeight = dialog.getByLabel('1段目の高さ（cm）');
+  await expect(topHeight).toHaveValue('110');
+  await topHeight.fill('120'); await topHeight.blur();
+  const heightInput = dialog.locator('.fixture-segment-height input');
+  expect(await heightInput.first().evaluate(/** 数値が欠けていないか測る。@param input 高さ入力 @returns 横方向の超過 */ input => input.scrollWidth - input.clientWidth)).toBeLessThanOrEqual(1);
+  const segments = dialog.locator('.fixture-preset-segments > div');
+  await expect(segments.last()).toContainText('60');
+  await dialog.getByRole('button',{name:'格子を下へ'}).click();
+  await expect(segments.first()).toContainText('木板');
+  await expect(topHeight).toHaveValue('60');
+  await dialog.getByRole('button',{name:'格子を上へ'}).click();
+  const remove = dialog.getByRole('button', { name: '格子を削除', exact: true });
+  await page.mouse.move(0, 0);
+  const upper = (await dialog.locator('[data-segment="0"]').boundingBox())!;
+  expect((await remove.boundingBox())!.x).toBeGreaterThan(upper.x + upper.width);
+  await expectCenteredRemove(remove);
+  await expect(remove.locator('circle')).toHaveCSS('stroke', 'rgba(0, 0, 0, 0)');
+  const bounds = await remove.boundingBox();
+  await remove.hover();
+  await expectCenteredRemove(remove);
+  await expect(remove.locator('circle')).not.toHaveCSS('stroke', 'rgba(0, 0, 0, 0)');
+  expect(await remove.boundingBox()).toEqual(bounds);
+  await remove.click();
   await expect(dialog.locator('svg.fixture-preset-preview image')).toHaveCount(1); await expect(dialog.locator('svg.fixture-preset-preview image').first()).toHaveAttribute('height', '180');
   await dialog.getByRole('button', { name: '木板を削除', exact: true }).click(); await expect(dialog.locator('svg.fixture-preset-preview image')).toHaveCount(0);
   await dialog.getByRole('button', { name: '確定', exact: true }).click(); await expect(dialog.getByRole('status')).toHaveText('開口部に素材を配置してください。');
@@ -172,7 +205,7 @@ test('狭い建具設定で窓の寸法を編集し、一覧の先頭8件と天�
     if (i === 1) {
       await panel.getByRole('switch', { name: '天井高に合わせる' }).press('Space');
       const dimensions = panel.locator('.fixture-preset-dimensions wa-number-input');
-      const sill = (await dimensions.first().boundingBox())!, height = (await dimensions.last().boundingBox())!;
+      const sill = (await dimensions.first().boundingBox())!, height = (await dimensions.nth(1).boundingBox())!;
       expect(height.y).toBeGreaterThanOrEqual(sill.y + sill.height);
       const name = (await panel.locator('wa-input').boundingBox())!, toggle = (await panel.locator('.fixture-ceiling-toggle').boundingBox())!;
       const caption = (await panel.getByText('実寸', { exact: true }).boundingBox())!;
@@ -195,4 +228,70 @@ test('狭い建具設定で窓の寸法を編集し、一覧の先頭8件と天�
   await rows.last().getByRole('button').click();
   await expect(rows.last().getByRole('button')).toBeFocused();
   await expect(panel.locator('.preset-summary dd').first()).toHaveText('試験窓8');
+});
+
+test('素材見本と取っ手を選び、プレビューの×で段を外す', /** 画像と保存結果を確認する。@param fixtures ブラウザ @returns 完了 */ async ({page}) => {
+  await openEditor(page);
+  const dialog=page.getByRole('dialog',{name:'建具設定'});
+  await dialog.getByRole('button',{name:'追加する'}).click();
+  await dialog.getByRole('textbox',{name:'プリセット名'}).fill('見本');
+  await dialog.getByRole('button',{name:'開口部を設ける'}).click();
+  await selectChoice(dialog.getByLabel('開口部の処理'),'materials');
+  const palette=dialog.locator('.fixture-preset-materials');
+  await expect(palette.locator('img')).toHaveCount(39);
+  const columns = await palette.locator('wa-button').evaluateAll(/** 素材の左端を比較する。@param buttons 素材一覧 @returns 列数 */ buttons => {
+    const positions = new Set<number>();
+    for (const button of buttons) positions.add(button.getBoundingClientRect().left);
+    return positions.size;
+  });
+  expect(columns).toBe(1);
+  await palette.locator('img[src]').evaluateAll(/** 全画像を復号する。@param images 見本 @returns 完了 */ async images => {
+    for (const image of images) await (image as HTMLImageElement).decode();
+  });
+  await palette.getByRole('button',{name:'光線（減衰）'}).click();
+  const toggle=dialog.locator('wa-switch').filter({hasText:'取っ手'});
+  /** 正面図の素材から見た削除ボタンの位置を測る。引数なし @returns 右端と上端からの距離 */
+  async function removePosition(): Promise<number[]> {
+    const segment = (await dialog.locator('[data-segment="0"]').boundingBox())!;
+    const button = (await dialog.locator('.fixture-remove').boundingBox())!;
+    return [button.x - segment.x - segment.width, button.y - segment.y];
+  }
+  const [gap, top] = await removePosition();
+  expect(gap).toBeGreaterThan(0);
+  const offset = [expect.closeTo(gap, 2), expect.closeTo(top, 2)];
+  await toggle.click();
+  expect(await removePosition()).toEqual(offset);
+  await expect(dialog.locator('[data-fitting=round]')).toHaveAttribute('width', '9.2');
+  await expectCenteredRemove(dialog.locator('.fixture-remove'));
+  const fittings = dialog.locator('.fixture-fittings');
+  await expect(fittings.locator('wa-button')).toHaveCount(9);
+  await expect(fittings).toHaveCSS('grid-template-columns', /^\S+px \S+px$/);
+  const sensor = fittings.getByRole('button',{name:'タッチセンサー'});
+  await sensor.scrollIntoViewIfNeeded();
+  /** 一覧と編集画面の表示位置を取得する。引数なし @returns 各スクロール位置 */
+  async function positions(): Promise<number[]> {
+    return dialog.evaluate(/** 表示位置を読み取る。@param element 編集画面 @returns スクロール位置 */ element =>
+      [element.scrollTop, element.querySelector('.fixture-fittings')!.scrollTop, element.querySelector('.fixture-preset-materials')!.scrollTop]);
+  }
+  const before = await positions();
+  expect(before[1]).toBeGreaterThan(0);
+  await sensor.click();
+  expect(await positions()).toEqual(before);
+  await fittings.getByRole('button',{name:'レバーハンドル'}).click();
+  await expect(dialog.locator('[data-fitting=lever]')).toHaveCount(1);
+  expect(await positions()).toEqual(before);
+  await sensor.click();
+  await dialog.getByRole('button',{name:'左',exact:true}).click();
+  expect(await positions()).toEqual(before);
+  await expect(dialog.locator('[data-fitting=sensor]')).toHaveAttribute('transform',/scale\(-1/);
+  expect(await removePosition()).toEqual(offset);
+  await palette.getByRole('button',{name:'開放',exact:true}).click();
+  await expect(dialog.getByRole('status')).toContainText('取り付け可能');
+  await dialog.locator('.fixture-preview-edit').getByRole('button',{name:'開放を削除'}).click();
+  await expect(dialog.locator('[data-fitting=sensor]')).toHaveCount(1);
+  await toggle.click();
+  await expect(dialog.locator('.fixture-fittings')).toHaveCount(0);
+  await toggle.click();
+  await dialog.getByRole('button',{name:'確定',exact:true}).click();
+  await expect(dialog.locator('[data-fitting=round]')).toHaveCount(1);
 });

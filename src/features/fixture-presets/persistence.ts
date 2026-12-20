@@ -29,6 +29,11 @@ export function parseConfiguration(kind: FixtureKind, value: unknown, windowTopL
     if (typeof raw.fitToCeiling !== 'boolean') throw new Error('建具の天井高追従の指定が不正です。');
     config.fitToCeiling = raw.fitToCeiling;
   }
+  if ('handle' in raw) {
+    const handle = object(raw.handle);
+    if (typeof handle.id !== 'string' || (handle.side !== 'left' && handle.side !== 'right')) throw new Error('取っ手の設定が不正です。');
+    config.handle = { id: handle.id as import('./model.ts').Handle['id'], side: handle.side };
+  }
   validateConfiguration(kind, config, windowTopLimit); return config;
 }
 

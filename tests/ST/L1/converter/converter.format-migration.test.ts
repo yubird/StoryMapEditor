@@ -18,7 +18,7 @@ test('v12.0の移行・一括変換と段階変換でワールド・地域・間
   const original = (await openForConversion(source)).drawingBase();
   const migrated = await buildCandidate(source, { ...options, scale: 2 });
   assert.equal((await inspect(migrated)).version, 13);
-  assert.equal((await inspect(migrated)).subsetVersion, 1);
+  assert.equal((await inspect(migrated)).subsetVersion, 2);
   assert.deepEqual((await WorkPackage.open(migrated)).drawingBase(), original);
   const direct = await buildCandidate(source, options);
   const result = (await WorkPackage.open(direct)).drawingBase();
@@ -53,14 +53,14 @@ test('v12.0の移行・一括変換と段階変換でワールド・地域・間
   }
 });
 
-test('v13.0を縮尺維持でv13.1に更新し、目録以外の内容を変えない', /** 公式サンプルを照合し形式維持と再変換も検査する。@param なし @returns 完了 */ async () => {
+test('v13.0を縮尺維持でv13.2に更新し、目録以外の内容を変えない', /** 公式サンプルを照合し形式維持と再変換も検査する。@param なし @returns 完了 */ async () => {
   const source = new Blob([await readFile(officialSamplePath({ formatVersion: 13, subsetVersion: 0 }))]);
   const summary = await inspect(source), config = { ...options, scale: summary.cellKilometers };
   assert.equal(summary.subsetVersion, 0);
   await assert.rejects(buildCandidate(source, { ...config, migrate: false }), /形式更新/);
   const output = await buildCandidate(source, config);
   const before = await PackageZip.open(source), after = await PackageZip.open(output);
-  assert.deepEqual(await inspect(output), { ...summary, subsetVersion: 1 });
+  assert.deepEqual(await inspect(output), { ...summary, subsetVersion: 2 });
   assert.equal('draftImages' in (await WorkPackage.open(output)).world, false);
   for (const path of before.names()) if (path !== 'manifest.json') assert.deepEqual(await after.readForSave(path), await before.readForSave(path), path);
   await assert.rejects(buildCandidate(output, config), /変更がありません/);
@@ -80,7 +80,7 @@ test('v13.1の細分化でワールドの下書きだけを同じ実距離に保
   const factor = (await inspect(source)).cellKilometers;
   assert.ok(factor > 1);
   const output = await buildCandidate(source, options);
-  assert.equal((await inspect(output)).subsetVersion, 1);
+  assert.equal((await inspect(output)).subsetVersion, 2);
   assert.deepEqual((await WorkPackage.open(output)).drawingBase().draftImages, { images, placements: [
     { ...p, target: 'world', x: p.x * factor, y: p.y * factor, baseWidth: p.baseWidth * factor }, region, floor,
   ] });

@@ -16,6 +16,7 @@ const encoder = new TextEncoder();
 export const CONVERTER_FORMATS = [
   { formatVersion: 12, subsetVersion: 0 },
   { formatVersion: 13, subsetVersion: 0 },
+  { formatVersion: 13, subsetVersion: 1 },
   TILED_WORK_FORMAT,
 ] as const;
 
@@ -148,8 +149,8 @@ export async function buildCandidate(input: Blob, options: Options): Promise<Blo
   }
   if (manifest.fileInfo.format.subsetVersion === 0) {
     if ('draftImages' in world) throw new Error('この保存形式では下書き画像を使用できません。');
-    manifest.fileInfo.format = TILED_WORK_FORMAT;
   }
+  manifest.fileInfo.format = TILED_WORK_FORMAT;
   manifest.fileInfo.savedTimestamp = new Date().toISOString();
   if (factor > 1) {
     for (const item of [...drawing.regionPoints, ...drawing.landmarks]) item.position = convertPosition(item.position, factor);

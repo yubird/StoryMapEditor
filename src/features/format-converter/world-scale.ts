@@ -5,7 +5,7 @@ import { PAINTS } from '../../models/map.ts';
 import { decodeTilePng, encodeTilePng } from '../persistence/tile-png.ts';
 import type { TileFiles } from '../persistence/work-tiles.ts';
 
-export interface Summary extends WorldDocument { version: 12 | 13; subsetVersion: 0 | 1 }
+export interface Summary extends WorldDocument { version: 12 | 13; subsetVersion: 0 | 1 | 2 }
 
 /** 表示と保存候補名に両方の形式番号を使う。@param input 入力作品 @returns 形式番号 */
 export function formatNumber(input: Summary): string {

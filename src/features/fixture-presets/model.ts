@@ -1,30 +1,81 @@
 /** 建具プリセットで共有する素材と将来の計算向けの概算値。 */
 export const MATERIALS = {
   wood: { name: '木板', light: 0, diffusion: 'none', wind: 0, splittable: true, description: '木の板を張った面。' },
+  'wood-horizontal': { name: '横板', light: 0, diffusion: 'none', wind: 0, splittable: true, description: '横板。横向きの目地。' },
+  'wood-panel': { name: '框組み板', light: 0, diffusion: 'none', wind: 0, splittable: true, description: '框組み板。二つの鏡板と面取り。' },
+  'wood-banded': { name: '補強入り木板', light: 0, diffusion: 'none', wind: 0, splittable: true, description: '補強入り木板。帯鉄と鋲。' },
+  'wood-peep': { name: '格子窓付き木板', light: 0.1, diffusion: 'low', wind: 0.1, splittable: true, description: '格子窓付き木板。上寄りの格子窓。' },
+  'wood-banded-peep': { name: '補強・格子窓付き木板', light: 0.1, diffusion: 'low', wind: 0.1, splittable: true, description: '補強・格子窓付き木板。帯鉄と鋲。' },
   shoji: { name: '障子', light: .4, diffusion: 'high', wind: 0, splittable: true, description: '障子紙が光を柔らかく通す面。' },
-  fusuma: { name: '襖紙', light: 0, diffusion: 'none', wind: 0, splittable: true, description: '襖紙を張った不透明な面。' },
-  lattice: { name: '格子', light: .8, diffusion: 'low', wind: .8, splittable: true, description: '隙間のある格子。' },
   'lattice-shoji': { name: '格子付き障子', light: .3, diffusion: 'high', wind: 0, splittable: true, description: '格子の意匠がある障子。' },
+  'shoji-horizontal': { name: '横繁障子', light: 0.4, diffusion: 'high', wind: 0, splittable: true, description: '横繁障子。横桟を密に配置。' },
+  'shoji-glass': { name: 'ガラス入り障子', light: 0.4, diffusion: 'high', wind: 0, splittable: true, description: 'ガラス入り障子。細い組子。' },
+  'shoji-round': { name: '丸窓付き障子', light: 0.4, diffusion: 'high', wind: 0, splittable: true, description: '丸窓付き障子。細い組子。' },
+  'shoji-diamond': { name: '菱組み障子', light: 0.4, diffusion: 'high', wind: 0, splittable: true, description: '菱組み障子。斜めに交差する組子。' },
+  fusuma: { name: '襖紙', light: 0, diffusion: 'none', wind: 0, splittable: true, description: '襖紙を張った不透明な面。' },
+  'fusuma-plain': { name: '無地襖紙', light: 0, diffusion: 'none', wind: 0, splittable: true, description: '無地襖紙。紙の繊維だけを残す。' },
+  'fusuma-gold': { name: '金砂子の襖紙', light: 0, diffusion: 'none', wind: 0, splittable: true, description: '金砂子の襖紙。対角に流れる金箔。' },
+  'fusuma-bamboo': { name: '笹の襖紙', light: 0, diffusion: 'none', wind: 0, splittable: true, description: '笹の襖紙。下端から伸びる笹。' },
+  'fusuma-wave': { name: '青海波の襖紙', light: 0, diffusion: 'none', wind: 0, splittable: true, description: '青海波の襖紙。下半分に波紋。' },
+  'fusuma-plum': { name: '梅の襖紙', light: 0, diffusion: 'none', wind: 0, splittable: true, description: '梅の襖紙。枝と紅白の花。' },
+  'fusuma-grass': { name: '若草ぼかしの襖紙', light: 0, diffusion: 'none', wind: 0, splittable: true, description: '若草ぼかしの襖紙。下部に淡い若草色のぼかし。' },
+  'fusuma-pink': { name: '薄紅ぼかしの襖紙', light: 0, diffusion: 'none', wind: 0, splittable: true, description: '薄紅ぼかしの襖紙。下部に淡い薄紅のぼかし。' },
+  lattice: { name: '格子', light: .8, diffusion: 'low', wind: .8, splittable: true, description: '隙間のある格子。' },
+  'lattice-fine': { name: '細格子', light: 0.55, diffusion: 'low', wind: 0.55, splittable: true, description: '細格子。密な細い縦桟。' },
   bamboo: { name: '竹組み', light: .2, diffusion: 'low', wind: .2, splittable: true, description: '竹を並べたり組んだりした面。' },
   komai: { name: '小舞（下地窓）', light: .7, diffusion: 'low', wind: .7, splittable: false, description: '竹や葦を組んだ下地窓の意匠。' },
-  'iron-grille': { name: '鉄格子', light: .8, diffusion: 'low', wind: .8, splittable: true, description: '鉄の格子越しに光と風を通す面。' },
-  'stained-glass': { name: 'ステンドグラス', light: .6, diffusion: 'high', wind: 0, splittable: true, description: '色ガラスを組み合わせた面。' },
-  iron: { name: '鉄板', light: 0, diffusion: 'none', wind: 0, splittable: true, description: '鉄板で覆われた面。' },
-  plaster: { name: '土・漆喰', light: 0, diffusion: 'none', wind: 0, splittable: false, description: '土や漆喰で仕上げた面で、蔵造りなどに適す。' },
   muso: { name: '無双板', light: .2, diffusion: 'low', wind: .2, splittable: true, description: '板をずらして隙間を調整する意匠。' },
+  'louver': { name: '鎧板', light: 0.1, diffusion: 'low', wind: 0.35, splittable: true, description: '鎧板。傾いた横羽根と影。' },
   glass: { name: 'ガラス', light: .75, diffusion: 'low', wind: 0, splittable: true, description: '透明なガラスの面。' },
   'frosted-glass': { name: 'すりガラス', light: .6, diffusion: 'high', wind: 0, splittable: true, description: '光を柔らかく通すすりガラスの面。' },
-  mesh: { name: '網', light: .4, diffusion: 'low', wind: .3, splittable: true, description: '細かい網目の面。' },
   'lattice-glass': { name: '格子付きガラス', light: .6, diffusion: 'low', wind: 0, splittable: true, description: '格子の意匠があるガラス面。' },
+  'glass-reeded': { name: '縦縞ガラス', light: 0.6, diffusion: 'high', wind: 0, splittable: true, description: '縦縞ガラス。縦筋の屈折。' },
+  'stained-glass': { name: 'ステンドグラス', light: .6, diffusion: 'high', wind: 0, splittable: true, description: '色ガラスを組み合わせた面。' },
+  'glass-wired': { name: '網入りガラス', light: 0.7, diffusion: 'low', wind: 0, splittable: true, description: '網入りガラス。斜めの金属線。' },
+  plaster: { name: '土・漆喰', light: 0, diffusion: 'none', wind: 0, splittable: false, description: '土や漆喰で仕上げた面で、蔵造りなどに適す。' },
+  'earth': { name: '土塗り', light: 0, diffusion: 'none', wind: 0, splittable: true, description: '土塗り。砂粒と藁すさ。' },
+  iron: { name: '鉄板', light: 0, diffusion: 'none', wind: 0, splittable: true, description: '鉄板で覆われた面。' },
+  'iron-grille': { name: '鉄格子', light: .8, diffusion: 'low', wind: .8, splittable: true, description: '鉄の格子越しに光と風を通す面。' },
+  mesh: { name: '網', light: .4, diffusion: 'low', wind: .3, splittable: true, description: '細かい網目の面。' },
   open: { name: '開放', light: 1, diffusion: 'none', wind: 1, splittable: true, description: '開口部が開放されている状態。' },
+  'beam-fade': { name: '光線（減衰）', light: 1, diffusion: 'none', wind: 1, splittable: true, description: '光線（減衰）。下端に近づくにつれて光が薄れ、消える。' },
+  'beam-steady': { name: '光線（均一）', light: 1, diffusion: 'none', wind: 1, splittable: true, description: '光線（均一）。下端まで同じ明るさで光線が続く。' },
 } as const;
 
 export type FixtureKind = 'door' | 'window';
 export type MaterialId = keyof typeof MATERIALS;
 export interface Segment { materialId: MaterialId; heightCm: number }
-export type Configuration = { fitToCeiling?: boolean; sillHeightCm: number; openingHeightCm: number } & ({ treatment: 'opening' } | { treatment: 'materials'; segments: Segment[] });
+export const HANDLES = {
+  round: { name: '丸引手', width: 8, height: 8, placement: 'face' },
+  square: { name: '角引手', width: 8, height: 8, placement: 'face' },
+  boat: { name: '舟底引手', width: 5, height: 14, placement: 'frame' },
+  inset: { name: '長方形引手', width: 6, height: 14, placement: 'frame' },
+  ring: { name: '輪取っ手', width: 12, height: 16, placement: 'face' },
+  knob: { name: '丸ドアノブ', width: 9, height: 9, placement: 'face' },
+  lever: { name: 'レバーハンドル', width: 16, height: 8, placement: 'face' },
+  bar: { name: '縦棒ハンドル', width: 6, height: 22, placement: 'face' },
+  sensor: { name: 'タッチセンサー', width: 9, height: 15, placement: 'face' },
+} as const satisfies Record<string, { name: string; width: number; height: number; placement: 'face' | 'frame' }>;
+export type Handle = { id: keyof typeof HANDLES; side: 'left' | 'right' };
+export type Configuration = { handle?: Handle; fitToCeiling?: boolean; sillHeightCm: number; openingHeightCm: number } & ({ treatment: 'opening' } | { treatment: 'materials'; segments: Segment[] });
 export interface Preset { id: string; name: string; configuration: Configuration }
 export interface PresetCollection { doors: Preset[]; windows: Preset[] }
+
+/** 取っ手の中心を開口上端から測る。@param height 開口高 @returns 中心位置（cm） */
+export function handleCenter(height: number): number { return height / 2; }
+
+/** 台座の高さに開放段が重ならないか判定する。@param config 建具設定 @param id 取っ手ID @returns 取り付け可能なら真 */
+export function canMountHandle(config: Configuration, id: Handle['id']): boolean {
+  if (config.treatment !== 'materials' || !Object.hasOwn(HANDLES, id)) return false;
+  const center = handleCenter(config.openingHeightCm), radius = HANDLES[id].height / 2;
+  let top = 0;
+  for (const segment of config.segments) {
+    const bottom = top + segment.heightCm;
+    if (segment.materialId === 'open' && top < center + radius && bottom > center - radius) return false;
+    top = bottom;
+  }
+  return true;
+}
 
 /** 固定プリセットには表示用の名称を返す。@param preset プリセット @returns 表示名 */
 export function presetDisplayName(preset: Preset): string {
@@ -80,6 +131,11 @@ export function presetDimensions(kind: FixtureKind, config: Configuration, targe
 export function validateConfiguration(kind: FixtureKind, config: Configuration, windowTopLimit = config.fitToCeiling === false ? MAX_CEILING_CM : FIXTURE_CEILING_HEIGHT_CM): void {
   const { sillHeightCm: sill, openingHeightCm: height } = config;
   if (!Number.isInteger(sill) || !Number.isInteger(height) || sill < 0 || sill % 10 || height % 10 || height < (kind === 'door' ? 60 : 30) || (kind === 'door' && sill !== 0) || sill + height > windowTopLimit) throw new Error('開口部の高さが不正です。');
+  if ('handle' in config) {
+    const handle = config.handle;
+    if (!handle || !Object.hasOwn(HANDLES, handle.id) || !['left','right'].includes(handle.side)) throw new Error('取っ手の設定が不正です。');
+    if (config.treatment !== 'materials') throw new Error('開口に取っ手は指定できません。');
+  }
   if (config.treatment === 'opening') { if ('segments' in config) throw new Error('素材なしの開口に素材は指定できません。'); return; }
   if (config.treatment !== 'materials' || !Array.isArray(config.segments) || config.segments.length < 1 || config.segments.length > 3 || (config.segments.length > 1 && height < config.segments.length * 30)) throw new Error('素材の分割数が不正です。');
   let total = 0;
@@ -87,6 +143,7 @@ export function validateConfiguration(kind: FixtureKind, config: Configuration, 
     if (!Object.hasOwn(MATERIALS, segment.materialId) || (kind === 'door' && segment.materialId === 'komai') || (config.segments.length > 1 && !MATERIALS[segment.materialId].splittable) || !Number.isInteger(segment.heightCm) || segment.heightCm < 10 || segment.heightCm % 10) throw new Error('素材または高さが不正です。');
     total += segment.heightCm;
   }
+  if (config.handle && !canMountHandle(config, config.handle.id)) throw new Error('取っ手の位置に開放部分があります。');
   if (total !== height) throw new Error('素材の高さの合計が開口高さと一致しません。');
 }
 

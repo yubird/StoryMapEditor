@@ -30,7 +30,7 @@ test('原本、既存ファイル、リンク、外部変更を保護する', /*
 });
 
 test('未対応の番号、欠落、壊れた入力を拒否する', /** 形式判定を検証する。@param なし @returns 完了 */ async () => {
-  for (const [formatVersion, subsetVersion] of [[11, 0], [12, 1], [13, 2], [14, 0], [13, -1], []]) {
+  for (const [formatVersion, subsetVersion] of [[11, 0], [12, 1], [13, 3], [14, 0], [13, -1], []]) {
     const manifest = { fileInfo: { format: { formatVersion, subsetVersion } } };
     const zip = await createPackageZip(new Map([['manifest.json', new TextEncoder().encode(JSON.stringify(manifest))]]));
     await assert.rejects(inspect(zip), /対応していません|番号が不正/);
