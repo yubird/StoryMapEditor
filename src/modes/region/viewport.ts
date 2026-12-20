@@ -25,7 +25,6 @@ export interface RegionRenderState {
   width: number;
   height: number;
   dpr: number;
-  readOnly: boolean;
   tool: Tool;
   selection: RegionSelection;
   nameCells: ReadonlySet<CellKey>;
@@ -85,9 +84,9 @@ export function renderRegion(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasEl
   if (s.selected) {
     const cells = 'origin' in s.selected ? facilityCells(s.selected, s.doc.division) : s.selected.cells;
     outlineShape(ctx, s.selected, s.doc.division, step, ox, oy, '#2c7653');
-    if (!('origin' in s.selected) && s.tool === 'select') drawNameAnchor(ctx, cells, step, ox, oy, s.readOnly);
+    if (!('origin' in s.selected) && s.tool === 'select') drawNameAnchor(ctx, cells, step, ox, oy);
     if ('origin' in s.selected && rectangularName(s.selected.cells)) {
-      drawSelectionCorner(ctx, bounds(cells), step, ox, oy, s.readOnly);
+      drawSelectionCorner(ctx, bounds(cells), step, ox, oy);
     }
   }
   drawRulers(ctx, s.doc, s.scale, s.scrollLeft - VIEW_MARGIN, s.scrollTop - VIEW_MARGIN, s.width, s.height);

@@ -31,19 +31,11 @@ export function outline(ctx: CanvasRenderingContext2D, cells: CellKey[], step: n
 export function outlineShape(ctx: CanvasRenderingContext2D, item: { cells: CellKey[]; origin?: GridPoint }, division: number, step: number, ox: number, oy: number, color: string): void {
   const p = item.origin ? position(item.origin, division) : { x: 0, y: 0 }; outline(ctx, item.cells, step, ox + p.x * step, oy + p.y * step, color);
 }
-/** 矩形の角へ選択表示を描く。@param ctx 描画先 @param area 矩形の外形 @param step セル画素 @param ox 横原点 @param oy 縦原点 @param readOnly 閲覧専用か @param color 選択色 @returns なし */
-export function drawSelectionCorner(ctx: CanvasRenderingContext2D, area: Bounds, step: number, ox: number, oy: number, readOnly: boolean, color = '#2d7252'): void {
+/** 矩形の角へ選択表示を描く。@param ctx 描画先 @param area 矩形の外形 @param step セル画素 @param ox 横原点 @param oy 縦原点 @param color 選択色 @returns なし */
+export function drawSelectionCorner(ctx: CanvasRenderingContext2D, area: Bounds, step: number, ox: number, oy: number, color = '#2d7252'): void {
   const right = ox + (area.x + area.width) * step, top = oy + area.y * step, handle = handleMetrics();
   ctx.fillStyle = color;
-  if (readOnly) {
-    const size = Math.min(handle.sizePx, area.width * step, area.height * step);
-    ctx.beginPath();
-    ctx.moveTo(right - size, top);
-    ctx.lineTo(right, top);
-    ctx.lineTo(right, top + size);
-    ctx.closePath();
-    ctx.fill();
-  } else ctx.fillRect(right - handle.halfPx, top + area.height * step - handle.halfPx, handle.sizePx, handle.sizePx);
+  ctx.fillRect(right - handle.halfPx, top + area.height * step - handle.halfPx, handle.sizePx, handle.sizePx);
 }
 /** 名称本文の表示文字と画面上の範囲を求める。@param ctx 文字計測先 @param name 名称 @param p 表示点 @param fontSize 文字サイズ @param b 表示範囲 @param doc 分割数 @param scale 基準セル画素 @param ox 横原点 @param oy 縦原点 @param writing 文字方向 @param kind 施設の種類 @returns 表示範囲と描画設定、非表示ならnull */
 export function labelLayout(ctx: CanvasRenderingContext2D, name: string, p: GridPoint, fontSize: number, b: Bounds, doc: Pick<MapDrawing, 'division'>, scale: number, ox: number, oy: number, writing?: Writing, kind?: Facility['kind']): { text: string; size: number; available: number; x: number; y: number; width: number; height: number } | null {
@@ -391,7 +383,6 @@ export function drawShapeOutline(ctx: CanvasRenderingContext2D, values: CellKey[
   }
   ctx.save(); ctx.translate(x, y); ctx.scale(step, step); ctx.strokeStyle = '#60645b'; ctx.lineWidth = (overview ? 1.5 * unit : 1.5) / step; ctx.stroke(paths.edge); ctx.restore();
 }
-
 
 interface FilterTile { signature:string; revision:number; pixels:number; canvas:CanvasSurface }
 const filteredTiles = new WeakMap<MapBlock, FilterTile>();

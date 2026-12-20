@@ -3,12 +3,11 @@ import { PAINTS, STATION_COLOR, TRACK_COLOR, type Paint } from '../models/map.ts
 import type { EditorButton } from './themed-button.ts';
 
 type ToolPaletteMode = 'world' | 'region' | 'floorplan';
-type ToolPaletteState = 'unopened' | `${ToolPaletteMode}-${'edit' | 'read'}`;
+type ToolPaletteState = 'unopened' | `${ToolPaletteMode}-edit`;
 type Availability = 'hidden' | 'disabled' | 'enabled';
 
 export interface ToolPaletteContext {
   state: ToolPaletteState;
-  readOnlyStartup?: boolean;
   level?: number;
   hasConnectionFloor?: boolean;
   hasComments?: boolean;
@@ -33,17 +32,12 @@ const local = ['region', 'floorplan'] as const;
 const world = ['world'] as const;
 const region = ['region'] as const;
 const plan = ['floorplan'] as const;
-const readTools = ['select', 'measure'];
-const readRegionTools = [...readTools, 'route'];
 
-const states: Record<ToolPaletteState, { mode: ToolPaletteMode; only?: readonly string[]; disabled?: boolean }> = {
+const states: Record<ToolPaletteState, { mode: ToolPaletteMode; disabled?: boolean }> = {
   unopened: { mode: 'region', disabled: true },
   'world-edit': { mode: 'world' },
-  'world-read': { mode: 'world', only: readRegionTools },
   'region-edit': { mode: 'region' },
-  'region-read': { mode: 'region', only: readRegionTools },
   'floorplan-edit': { mode: 'floorplan' },
-  'floorplan-read': { mode: 'floorplan', only: readTools },
 };
 
 /** 地形の名前と色を使うパレット項目を作る。@param id 地形 @param modes 掲載する図面 @returns ツール定義 */
@@ -105,8 +99,6 @@ for (const [, entries] of groups) for (const tool of entries) tools.set(tool.id,
 export function getToolAvailability(context: ToolPaletteContext, mode: string, id: string): Availability {
   const state = states[context.state], tool = tools.get(id);
   if (!tool || state.mode !== mode || !tool.modes.includes(state.mode)) return 'hidden';
-  const only = context.state === 'unopened' && context.readOnlyStartup ? readRegionTools : state.only;
-  if (only && !only.includes(id)) return 'hidden';
   if (tool.requiresComments && mode !== 'world' && !context.hasComments) return 'hidden';
   if (mode === 'floorplan' && tool.floor) {
     const level = context.level ?? 1;

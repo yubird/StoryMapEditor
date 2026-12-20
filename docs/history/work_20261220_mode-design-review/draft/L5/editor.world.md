@@ -23,5 +23,5 @@
 | --- | --- | --- | --- |
 | 実装 | `loadFile`・`openWorkRegion`・`returnToWorld` | 作品を開き、ワールドと地域の表示を切り替える | [作品の開閉](../../../../../src/app/document-session.ts) |
 | 実装 | `openRegion`・`suspend`・`resume` | 地域へ移動し、ワールドの表示位置を保持する | [ワールド](../../../../../src/modes/world/editor.ts) |
-| テスト | 製品版の作品読込状態と閲覧専用ワールドのフロート表示 | 通常と閲覧専用での読み込みを確認する | [閲覧専用](../../../../../tests/ST/L4/desktop/ui.read-only.e2e.ts) |
+| テスト | 製品版の作品読込状態と閲覧専用ワールドのフロート表示 | 通常と閲覧専用での読み込みを確認する | [閲覧専用](https://github.com/yubird/StoryMapEditor/blob/4d403e7595fee3c8c849eb2c74304c17a460e5d9/tests/ST/L4/desktop/ui.read-only.e2e.ts) |
 | テスト | ワールドの下書きで線分重複を迂回し、確定前の変更を破棄できる | ルート下書きの修正と取消を確認する | [ルート設定](../../../../../tests/ST/L5/browser/editor.route-search.spec.ts) |

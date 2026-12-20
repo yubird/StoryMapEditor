@@ -34,8 +34,8 @@ export class DraftController {
   private registryRevision = 0;
   private available = new Map<string,string|undefined>();
 
-  /** 作品に紐付ける。@param state 現在のモデル @param history 作品履歴 @param readOnly 閲覧専用か @returns 管理状態 */
-  constructor(private state:()=>WorldState, private history:WorkHistory, private readOnly:boolean) {}
+  /** 作品に紐付ける。@param state 現在のモデル @param history 作品履歴 @returns 管理状態 */
+  constructor(private state:()=>WorldState, private history:WorkHistory) {}
 
   /** 設定画面での登録照合に使う。@param なし @returns 作品の登録ID */
   ids(): Set<string> {
@@ -88,10 +88,10 @@ export class DraftController {
   /** 作品と設定画面に同じ検査結果を反映する。@param all 設定画面用に全登録を取得するか @returns 確認した登録一覧 */
   async checkReferences(all=false) {
     const request=window.desktop?.draftImages, ids=this.ids();
-    if (!request || !all && (this.readOnly || !ids.size)) return [];
+    if (!request || !all && !ids.size) return [];
     const revision=++this.registryRevision;
     const rows=await request('list',all?undefined:[...ids]);
-    if (this.readOnly || revision!==this.registryRevision) return rows;
+    if (revision!==this.registryRevision) return rows;
     const next=new Map<string,string|undefined>();
     for (const row of rows) if (ids.has(row.id) && row.available) next.set(row.id,row.stamp);
     const active=this.cached?.id ?? this.loading;
@@ -124,7 +124,7 @@ export class DraftController {
 
   /** 編集キャンバスにだけ原画像を渡す。@param target 図面 @param render 読み込み完了時の再描画 @returns 表示可能な下書き */
   layer(target:DraftTarget,render:()=>void):DraftLayer|undefined {
-    if (this.readOnly) return;
+
     this.redraw=render;
     this.syncView?.();
     const p=this.preview ?? this.current(target);
@@ -155,14 +155,14 @@ export class DraftController {
     const controls=root.querySelector<HTMLElement>('.draft-controls')!,adjustControls=root.querySelector<HTMLElement>('.draft-settings')!;
     const heading=root.querySelector<HTMLElement>('h3')!,status=document.createElement('p');
     status.setAttribute('role','status');
-    const locked=this.readOnly || !request;
+    const locked=!request;
     let editing=false, order:DraftImage[]|undefined, thumbnailKey:string|undefined, thumbnailRevision=0;
     const controller=this, target=view.target, title={world:'ワールド',region:'地域',floorplan:'間取り'}[target.target];
     let busy=false, closed=false;
     const dialog=DraftController.dialog ??= new InputDialog();
     /** パネル操作を直列化する。@param action 編集操作 @returns 完了 */
     async function run(action:()=>Promise<void>):Promise<void> {
-      if (busy || closed || controller.readOnly || !request) return;
+      if (busy || closed || !request) return;
       busy=true;
       root.inert=true;
       status.textContent='';
@@ -382,7 +382,7 @@ export class DraftController {
     }
     /** 参照不可の場合に状態を添える。@param item 登録 @returns 表示名 */
     function displayName(item:DraftImage):string {
-      return item.name+(usable(item.id)||controller.readOnly?'':'（参照不可）');
+      return item.name+(usable(item.id)?'':'（参照不可）');
     }
     /** 図面名とハンドルを描画時に同期する。@param なし @returns なし */
     function syncView():void {
@@ -402,11 +402,10 @@ export class DraftController {
       gallery.hidden=tuning;
       adjustControls.hidden=!tuning;
       controls.hidden=tuning || locked;
-      toggle.hidden=tuning || controller.readOnly;
+      toggle.hidden=tuning;
       toggle.disabled=locked || editing || !p || !usable(p.imageId);
       toggle.checked=!!p?.visible && usable(p.imageId) && !locked;
       current.textContent=active?displayName(active):'未設定';
-      add.hidden=controller.readOnly;
       add.disabled=editing || locked;
       detail.hidden=!item;
       edit.parentElement!.hidden=locked || editing;

@@ -150,7 +150,7 @@ export class FixtureReview {
       const {fixture, floor, kind, ceilingCm} = target;
       const range = fixtureOffsets(fixture, floor.division);
       const values = await this.confirmation.open(kind, [{configuration: fixture.configuration!, ceilingHeightCm: ceilingCm,
-        widthMeters: (range.end - range.start) / floor.division}], kind === 'door' ? presets.doors : presets.windows, false, true);
+        widthMeters: (range.end - range.start) / floor.division}], kind === 'door' ? presets.doors : presets.windows, true);
       if (values?.openPresets) { this.host.openFixturePresets(); return; }
       if (!values?.configuration) return;
       fixture.configuration = presetDimensions(kind, values.configuration, ceilingCm);

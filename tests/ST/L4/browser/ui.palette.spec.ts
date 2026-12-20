@@ -9,38 +9,35 @@ import { sampleWorkFiles, beginWorld, clickWorld } from '../../../helpers/world-
 import { addFacility, createDocument } from '../../../../src/features/map/document.ts';
 import { CANVAS_METRICS } from '../../../../src/features/canvas/metrics.ts';
 
-for (const readOnly of [false, true]) {
-  test(`${readOnly ? '閲覧' : '編集'}のツール表示と有効状態をワールド・地域・間取りで切り替える`, /** 各モードで表示される操作を確認する。@param fixture 画面 @returns 完了 */ async ({ page }) => {
-    const { files } = await sampleWorkFiles(), blob = await createPackageZip(files);
-    await page.goto('/');
-    const chooser = page.waitForEvent('filechooser');
-    await page.locator('#empty-map').getByRole('button', { name: readOnly ? '作品を閲覧専用で開く' : '作品を開く', exact: true }).click();
-    await (await chooser).setFiles({ name: 'tools.smepkg', mimeType: 'application/x-smepkg', buffer: Buffer.from(await blob.arrayBuffer()) });
-    await expectTools('.world-tools', ['選択', '計測', 'ルート探索'], '地域');
-    await clickWorld(page, 8, 12);
-    await page.getByRole('button', { name: readOnly ? '地域を閲覧' : '地域を編集', exact: true }).click();
-    await expectTools('#map-tools', ['選択', '計測', 'ルート探索'], '水域');
-    await page.locator('#map-canvas').click({ position: await canvasPoint(page, { x: 2.5, y: 2.5 }) });
-    await page.getByRole('button', { name: readOnly ? '間取りを閲覧' : '間取りを編集', exact: true }).click();
-    await expectTools('#plan-tools', ['選択', '計測'], '水域');
-    if (!readOnly) {
-      const palette = page.locator('#plan-tools');
-      await expect(palette.getByRole('button', { name: '線路の再接続', exact: true })).toBeEnabled();
-      await switchFloor(page, '2階');
-      await expect(palette.getByRole('button', { name: '線路の再接続', exact: true })).toHaveCount(0);
-      await expect(palette.getByRole('button', { name: '水域', exact: true })).toHaveCount(0);
-      await expect(palette.getByRole('button', { name: '家具', exact: true })).toBeEnabled();
-    }
+test(`編集のツール表示と有効状態をワールド・地域・間取りで切り替える`, /** 各モードで表示される操作を確認する。@param fixture 画面 @returns 完了 */ async ({ page }) => {
+  const { files } = await sampleWorkFiles(), blob = await createPackageZip(files);
+  await page.goto('/');
+  const chooser = page.waitForEvent('filechooser');
+  await page.locator('#empty-map').getByRole('button', { name: '作品を開く', exact: true }).click();
+  await (await chooser).setFiles({ name: 'tools.smepkg', mimeType: 'application/x-smepkg', buffer: Buffer.from(await blob.arrayBuffer()) });
+  await expectTools('.world-tools', ['選択', '計測', 'ルート探索'], '地域');
+  await clickWorld(page, 8, 12);
+  await page.getByRole('button', { name: '地域を編集', exact: true }).click();
+  await expectTools('#map-tools', ['選択', '計測', 'ルート探索'], '水域');
+  await page.locator('#map-canvas').click({ position: await canvasPoint(page, { x: 2.5, y: 2.5 }) });
+  await page.getByRole('button', { name: '間取りを編集', exact: true }).click();
+  await expectTools('#plan-tools', ['選択', '計測'], '水域');
+  {
+    const palette = page.locator('#plan-tools');
+    await expect(palette.getByRole('button', { name: '線路の再接続', exact: true })).toBeEnabled();
+    await switchFloor(page, '2階');
+    await expect(palette.getByRole('button', { name: '線路の再接続', exact: true })).toHaveCount(0);
+    await expect(palette.getByRole('button', { name: '水域', exact: true })).toHaveCount(0);
+    await expect(palette.getByRole('button', { name: '家具', exact: true })).toBeEnabled();
+  }
 
-    /** 使用できる共通ツールと編集用ツールの表示を調べる。@param selector パレット @param common 閲覧でも使えるツール @param editTool 編集用の代表ツール @returns 完了 */
-    async function expectTools(selector: string, common: string[], editTool: string): Promise<void> {
-      const palette = page.locator(selector);
-      for (const name of common) await expect(palette.getByRole('button', { name, exact: true })).toBeEnabled();
-      if (readOnly) await expect(palette.getByRole('button')).toHaveCount(common.length);
-      else await expect(palette.getByRole('button', { name: editTool, exact: true })).toBeEnabled();
-    }
-  });
-}
+  /** 使用できる共通ツールと編集用ツールの表示を調べる。@param selector パレット @param common 共通ツール @param editTool 編集用の代表ツール @returns 完了 */
+  async function expectTools(selector: string, common: string[], editTool: string): Promise<void> {
+    const palette = page.locator(selector);
+    for (const name of common) await expect(palette.getByRole('button', { name, exact: true })).toBeEnabled();
+    await expect(palette.getByRole('button', { name: editTool, exact: true })).toBeEnabled();
+  }
+});
 
 test('色を選ぶ共通一覧は約10件の高さで残りの色をスクロールできる', /** 単独の色選択と設定フォームで表示範囲と選択を確認する。@param fixture 画面 @returns 完了 */ async ({ page }) => {
   await page.setViewportSize({ width: 1360, height: 1100 });
@@ -400,15 +397,15 @@ test('拡張パネルを右端で開閉し、未確定の編集は切替・閉�
   await expect(panel).toBeHidden();
 });
 
-for (const readOnly of [false, true]) for (const [id, name] of [
+for (const [id, name] of [
   ['palette', 'カラーパレット'], ['draft-images','下書き画像'], ['travel-modes','移動手段設定'], ['fixture-presets', '建具設定'], ['light-presets', '光源プリセット'], ['scenario-settings', 'シナリオ構成'], ['comments-list', 'コメント一覧'],
 ] as const) {
-  test(`${readOnly ? '閲覧専用' : '編集'}で${name}を展開したまま図面を往復する`, /** ワールドと地域・間取りの往復で同じパネルが開いているか確認する。@param fixtures ブラウザ画面 @returns 完了 */ async ({ page }) => {
+  test(`編集で${name}を展開したまま図面を往復する`, /** ワールドと地域・間取りの往復で同じパネルが開いているか確認する。@param fixtures ブラウザ画面 @returns 完了 */ async ({ page }) => {
     const { files } = await sampleWorkFiles();
     const blob = await createPackageZip(files);
     await page.goto('/');
     const chooser = page.waitForEvent('filechooser');
-    await page.locator('#empty-map').getByRole('button', { name: readOnly ? '作品を閲覧専用で開く' : '作品を開く', exact: true }).click();
+    await page.locator('#empty-map').getByRole('button', { name: '作品を開く', exact: true }).click();
     await (await chooser).setFiles({ name: 'panels.smepkg', mimeType: 'application/x-smepkg', buffer: Buffer.from(await blob.arrayBuffer()) });
     const button = page.locator(`.extension-panel-rail [data-panel="${id}"]`);
     const panel = page.locator('.extension-panel');
@@ -417,7 +414,7 @@ for (const readOnly of [false, true]) for (const [id, name] of [
       await expect(page.locator(`${workspace} > .extension-panel`)).toBeVisible();
       await expect(panel.getByRole('heading', { name, exact: true })).toBeVisible();
       if (id === 'palette') await expect(panel.getByRole('tab', { name: mode, exact: true })).toHaveAttribute('aria-selected', 'true');
-      if (!readOnly && ['palette', 'draft-images', 'travel-modes','fixture-presets', 'light-presets'].includes(id)) {
+      if (['palette', 'draft-images', 'travel-modes','fixture-presets', 'light-presets'].includes(id)) {
         const list = panel.locator('.palette-list, .fixture-preset-list');
         const add = list.locator('+ wa-button');
         await expect(add.getByRole('button', { name: '追加する', exact: true })).toBeVisible();
@@ -428,12 +425,12 @@ for (const readOnly of [false, true]) for (const [id, name] of [
       await expect(page.locator('.extension-panel-rail wa-button[aria-pressed=true]')).toHaveCount(1);
     }
     await clickWorld(page, 8, 12);
-    const openRegion = page.getByRole('button', { name: readOnly ? '地域を閲覧' : '地域を編集', exact: true });
+    const openRegion = page.getByRole('button', { name: '地域を編集', exact: true });
     await expect(openRegion).toBeEnabled();
     await button.click();
     await expectPanel('.world-main', 'ワールド');
 
-    if (id === 'scenario-settings' && !readOnly) {
+    if (id === 'scenario-settings') {
       const layer = panel.getByLabel('第1層の名称');
       const original = await layer.inputValue();
       await layer.fill('未確定の層');
@@ -452,7 +449,7 @@ for (const readOnly of [false, true]) for (const [id, name] of [
     }
 
     await page.locator('#map-canvas').click({ position: await canvasPoint(page, { x: 2.5, y: 2.5 }) });
-    await page.getByRole('button', { name: readOnly ? '間取りを閲覧' : '間取りを編集', exact: true }).click();
+    await page.getByRole('button', { name: '間取りを編集', exact: true }).click();
     await expect(page.locator('#plan-tools')).toBeVisible();
     await expectPanel('.workspace', '間取り');
 

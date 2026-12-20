@@ -1,11 +1,12 @@
-import { saved } from '../../../helpers/region-editor.ts';
+import { dragCells, saved } from '../../../helpers/region-editor.ts';
 import { pngPath } from '../../../helpers/evidence.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { setSwitch } from '../../../helpers/switch.ts';
-import { enterRegionFromWorld } from "../../../helpers/canvas.ts";
+import { enterFloorplan, enterRegionFromWorld, selectFacility } from "../../../helpers/canvas.ts";
 import { test, expect, type Page } from '@playwright/test';
 import { encodeFixture } from '../../../helpers/package-codec.ts';
 import { addFacility, createDocument } from '../../../../src/features/map/document.ts';
+import { standard } from '../../../../src/features/lights/model.ts';
 import { createFloorplan } from '../../../../src/features/floorplan/document.ts';
 import { key, rectangle } from '../../../../src/utils/grid.ts';
 import type { MapDocument } from '../../../../src/models/map.ts';
@@ -133,3 +134,39 @@ async function terrainStepsWorkflow({ page }: { page: Page }): Promise<void> {
   expect(result.facilities[0].floorplan!.paint['5,5']).toBe('street');
 }
 test('間取りの段差の上塗り・履歴・個別消去', terrainStepsWorkflow);
+
+for (const mode of ['地域', '間取り1階']) {
+  for (const terrain of ['street', 'forest'] as const) {
+    const outcome = terrain === 'street' ? '街道上の光源と重なる範囲全体を拒否する' : '森の光源を除いて街道に段差を描く';
+    test(mode + 'の段差操作：' + outcome, /** 光源の下地に応じた段差の判定と保存結果を検証する。@param fixture 画面 @returns 完了 */
+      async ({ page }) => {
+        const doc = createDocument(16, 16, 4);
+        const facility = mode === '間取り1階' ? addFacility(doc, 3, 3) : undefined;
+        if (facility) facility.floorplan = createFloorplan(doc, facility, false);
+        const view = facility?.floorplan ?? doc;
+        const cells = rectangle({ x: 4, y: 4 }, { x: 7, y: 7 });
+        for (const at of cells) view.paint[at] = 'street';
+        view.paint['5,5'] = terrain;
+        view.lights = [{ ...standard, id: crypto.randomUUID(), cell: { x: 5, y: 5 }, edges: [], insets: {} }];
+        await load(page, doc);
+        if (facility) {
+          await selectFacility(page, facility, doc.division);
+          await enterFloorplan(page);
+          await page.locator('#plan-tools [data-plan-tool="stairs"]').click();
+          await drag(page, [4, 4], [7, 7]);
+        } else {
+          await page.getByRole('button', { name: '段差', exact: true }).click();
+          await dragCells(page, [4, 4], [7, 7]);
+        }
+        if (terrain === 'street') await expect(page.locator('#status')).toHaveText('光源に重なる位置には段差を配置できません。');
+        const result = await saved(page);
+        const actual = facility ? result.facilities[0].floorplan! : result;
+        expect(actual.paint).toEqual(view.paint);
+        expect(actual.lights).toEqual(view.lights);
+        const expected = new Set(cells);
+        if (terrain === 'street') expected.clear();
+        else expected.delete('5,5');
+        expect(new Set(Object.keys(actual.stairs ?? {}))).toEqual(expected);
+      });
+  }
+}

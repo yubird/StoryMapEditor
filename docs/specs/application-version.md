@@ -76,6 +76,7 @@ Major・Minor・Patchは次のアプリ版を決めるために使う。どの�
 | リリース `release/X.Y.Z`（パッチを含む） | `docs/plans/X.Y.Z/` | `docs/history/X.Y.Z/` | `output/X.Y.Z/` |
 | リリース予定のない作業・調査 | `docs/plans/work_YYYYMMDD_作業名/` | `docs/history/work_YYYYMMDD_作業名/` | `output/work_YYYYMMDD_作業名/` |
 
+- `npm run dmg` の単独DMGと照合用ファイルは、上表の作業別出力先にある `dmg/` に置く。リリースと派生作業はブランチとアプリ版の一致を確認する。main、タグ、ソース展開時は `output/work_YYYYMMDD_dmg/dmg/` を使う。正式配布物は `release/vX.Y.Z/` に置く。
 - 例えば `release/1.1.1` の計画と出力には `1.1.1/`、2026年12月16日に始めた `work/20261216_building-registration` には `work_20261216_building-registration/` を使う。着手前の版・作業の行やフォルダは作らない。
 - 作業ブランチに切り替えて着手したら、[開発ロードマップ](../plans/roadmap.md)の進行中に1行を置き、`docs/plans/<フォルダ名>/README.md` へリンクする。目的、範囲、進捗、確認事項はこのファイルにまとめられる。詳しい計画を分ける場合は `plan.md`、検討資料なども同じフォルダ内に置き、READMEから案内する。単発で資料を残さない調査は出力だけを同じ命名規則で管理する。
 - 派生作業 `work/X.Y.Z_<作業名>` の資料は親版に含める。分ける場合は `docs/plans/X.Y.Z/<作業名>/` と `output/X.Y.Z/<作業名>/` を使う。親に取り込んでも親版は進行中のままとし、マージ時は親版と一緒に履歴化する。
@@ -88,6 +89,8 @@ Major・Minor・Patchは次のアプリ版を決めるために使う。どの�
 
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
+| 実装 | `dmgWorkFolder` | 単独DMGの出力先を作業ごとに決め、リリースと派生作業の版を照合する | [work-folder.ts](../../scripts/work-folder.ts)・[dmg.mjs](../../scripts/dmg.mjs) |
+| テスト | 単独DMGは親版、派生作業、独立作業、単発作業を分けて版違いを拒否する | 出力先の決定と不正な版・日付の拒否を確認する | [release.work-folder.test.ts](../../tests/UT/L6/release/release.work-folder.test.ts) |
 | 実装 | `isWorkFolder` / `isRecordFolder` | 版、作業開始日と作業名、旧形式の名前を判定し、派生作業の記録先を親版と分ける | [work-folder.ts](../../scripts/work-folder.ts) |
 | 実装 | `record-version.mjs` / `prepare` | 作業コミットの記録先と試作時の出力先を検査する | [record-version.mjs](../../.agents/skills/storymap-commit/scripts/record-version.mjs)・[prepare.mjs](../../.agents/skills/storymap-release/scripts/prepare.mjs) |
 | テスト | 版と作業開始日で出力先を判定し、旧形式の記録も読み取れる | 日付、作業名、旧形式の受理と不正なパスの拒否を確認する | [release.work-folder.test.ts](../../tests/UT/L6/release/release.work-folder.test.ts) |

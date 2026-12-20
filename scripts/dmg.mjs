@@ -1,3 +1,4 @@
+import { dmgWorkFolder } from './work-folder.ts';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -145,4 +146,32 @@ export async function buildDmg(output) {
   }
 }
 
-if (import.meta.main) await buildDmg(resolve('release'));
+/** 単独ビルドの作業記録を初回だけ作成し、既存の記録を保持する。
+ * @param なし
+ * @returns DMGの出力ディレクトリ
+ */
+async function standaloneDirectory() {
+  const { version } = JSON.parse(await readFile('package.json', 'utf8'));
+  const branch = spawnSync('git', ['branch', '--show-current'], { encoding: 'utf8' }).stdout?.trim() || '';
+  const day = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10).replaceAll('-', '');
+  const work = dmgWorkFolder(branch, version, day);
+  let directory = resolve('output');
+  for (const part of ['', ...work.split('/'), 'dmg']) {
+    directory = join(directory, part);
+    await mkdir(directory, { recursive: true });
+    if (!(await lstat(directory)).isDirectory()) throw new Error('出力先には実ディレクトリが必要です。');
+    if (directory !== resolve('output', work)) continue;
+    const file = join(directory, 'version.json');
+    const record = { branch: branch || null, status: 'in_progress', commit: null, committedAt: null, mergeCommit: null, mergedAt: null };
+    try {
+      await writeFile(file, JSON.stringify(record, null, 2) + '\n', { flag: 'wx' });
+    } catch (error) {
+      if (error.code !== 'EEXIST' || !(await lstat(file)).isFile()) throw error;
+      const previous = JSON.parse(await readFile(file, 'utf8'));
+      if (previous.branch !== record.branch || previous.status !== 'in_progress') throw new Error('別の作業または完了済みの出力先です。');
+    }
+  }
+  return directory;
+}
+
+if (import.meta.main) await buildDmg(await standaloneDirectory());

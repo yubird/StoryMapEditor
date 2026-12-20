@@ -12,9 +12,9 @@ Step 1 の調査記録。対象は StoryMapEditor の3図面。現行文書と�
 | --- | --- | --- | --- | --- |
 | 図面の往復 | 地域ポイントから地域へ | 施設・駅から間取りへ、ワールドへ戻る | 階を切り替え、地域へ戻る | [遷移と表示復元](../../specs/L5/editor.world.md#モードの移動と保存) → [入場制限](../../specs/L4/ui.region-entry.md)。閲覧中は未作成の間取りを作らない |
 | 編集時の履歴 | 作品内で共有 | 作品内で共有 | 階をまたいで共有 | [作品履歴](../../specs/L5/editor.work-history.md)のデスクトップ版。ブラウザ検証の履歴は別に扱う |
-| 閲覧時の移動・参照 | 地域・目印・コメント、ルート探索 | 施設・コメント、ルート探索 | 階・コメント、隣接階の壁表示 | [閲覧専用](../../specs/L4/ui.read-only.md) → [表示条件](../../specs/L4/ui.drawing-area.md#閲覧と画像出力)。選択と新規配置を分ける |
+| 閲覧時の移動・参照 | 地域・目印・コメント、ルート探索 | 施設・コメント、ルート探索 | 階・コメント、隣接階の壁表示 | [閲覧専用](https://github.com/yubird/StoryMapEditor/blob/4d403e7595fee3c8c849eb2c74304c17a460e5d9/docs/specs/L4/ui.read-only.md) → [表示条件](https://github.com/yubird/StoryMapEditor/blob/4d403e7595fee3c8c849eb2c74304c17a460e5d9/docs/specs/L4/ui.drawing-area.md#閲覧と画像出力)。選択と新規配置を分ける |
 | 色の管理 | ワールド用 | 地域間で共有 | 間取り間で共有 | [カラーパレット](../../specs/L5/editor.brush-fill-and-palettes.md#カラーパレット)。編集時も他モードのタブは参照用 |
-| 開閉・保存・再読み込み | 作品単位 | 同左 | 同左 | [開閉](../../specs/L4/ui.document-open.md) → [退避](../../specs/L2/io.workspace.md)・[保存](../../specs/L1/io.package-file.md)。[閲覧ファイルの再読み込み](../../specs/L4/ui.read-only.md#閲覧ファイルの再読み込み)は親と専用ウィンドウを分けて照合する |
+| 開閉・保存・再読み込み | 作品単位 | 同左 | 同左 | [開閉](../../specs/L4/ui.document-open.md) → [退避](../../specs/L2/io.workspace.md)・[保存](../../specs/L1/io.package-file.md)。[閲覧ファイルの再読み込み](https://github.com/yubird/StoryMapEditor/blob/4d403e7595fee3c8c849eb2c74304c17a460e5d9/docs/specs/L4/ui.read-only.md#閲覧ファイルの再読み込み)は親と専用ウィンドウを分けて照合する |
 
 [表示バーと右ペイン](../../specs/L4/ui.application-menu.md#表示バーと右ペイン)、[選択フィルター](../../specs/L4/ui.application-menu.md#選択フィルター)、[拡張パネル](../../specs/L4/ui.application-menu.md#拡張パネル)、メニューとキー入力はパレット外の入口。例えば、閲覧中もコメント一覧から移動できることと、コメントを新規配置できることは別の問いになる。
 
@@ -84,7 +84,7 @@ Step 1 の調査記録。対象は StoryMapEditor の3図面。現行文書と�
 | 操作 | 計測 | ○ | ○ | 全階 | [計測](../../specs/L5/editor.floorplan-editing.md#計測) |
 | 通行 | ルート探索 | ○ | ○ | ― | [ルート探索](../../specs/L5/editor.route-search.md#ルート探索) |
 
-未オープンは図面移動前の独立した状態。地域用の構成を基に表示分を無効化し、閲覧専用起動なら表示候補も閲覧用に絞る。[閲覧専用の表示](../../specs/L4/ui.read-only.md#閲覧専用の表示)と実際の入力経路は [D03](review.md#d03-表示と入力) を参照。
+未オープンは図面移動前の独立した状態。地域用の構成を基に表示分を無効化し、閲覧専用起動なら表示候補も閲覧用に絞る。[閲覧専用の表示](https://github.com/yubird/StoryMapEditor/blob/4d403e7595fee3c8c849eb2c74304c17a460e5d9/docs/specs/L4/ui.read-only.md#閲覧専用の表示)と実際の入力経路は [D03](review.md#d03-表示と入力) を参照。
 
 ### 表を読むときの例外
 
@@ -150,7 +150,7 @@ Step 1 の調査記録。対象は StoryMapEditor の3図面。現行文書と�
 - **同じ名称でも保持先を見る。** 間取りの土と土間はともに `earth`、石垣と石敷きはともに `stone`。それぞれ `paint` と `floors` の別データで、同じセルに保持できる。段差の `stairs` と階段の `connections[].kind` が `stairs` の場合も別物。[編集モデル](../../specs/L3/model.document.md#編集モデルの責務と識別)・[地図の型](../../../src/models/map.ts)・[間取りの型](../../../src/features/floorplan/model.ts)・[家具と景観の型](../../../src/features/placed-assets/objects.ts)
 - **一つの対象が複数の描画先を持つ。** 地域の駅は面 R300、文字 R400、出入り口があれば R500。間取りの駅に出入り口はなく、F750 は施設の出入り口。名称範囲も塗りと文字が方眼線を挟む。[駅の仕様](../../specs/L5/editor.placed-objects.md#間取りの駅)・[地域の drawDocument](../../../src/features/canvas/render.ts)・[間取りの drawFloorplan](../../../src/features/floorplan/render.ts)
 - **操作中は描画先が変わる。** ワールドのルートは設定中だけ W400 から W850 へ移る。地域は R650 に下書きも描く。線路の仮線・選択表示は R730／F860。ブラシ予告は W900／R900／F950。壁の副メニュー「柱」は壁と別の F520。「建物を選択」の建物表示は F810。[ワールドの合成](../../../src/modes/world/viewport.ts)・[地域の合成](../../../src/modes/region/viewport.ts)・[間取りの合成](../../../src/modes/floorplan/viewport.ts)・[光源・コメントなどの最終合成](../../../src/app/editor.ts)
-- **描画順から選択順や出力可否を推定しない。** [選択フィルター](../../specs/L4/ui.application-menu.md#選択フィルター)は種類ごとに作用し、[消しゴム](../../specs/L5/editor.floorplan-editing.md#消しゴム)は独自の対象を持つ。[概観](../../specs/L4/ui.drawing-area.md#概観の構成)・[PNGとMCP](../../specs/L4/ui.drawing-area.md#閲覧と画像出力)・[MCPの個別指定](../../specs/L6/mcp/mcp.render-map.md#選択フィルターと個別指定の対応)は各仕様を参照する。
+- **描画順から選択順や出力可否を推定しない。** [選択フィルター](../../specs/L4/ui.application-menu.md#選択フィルター)は種類ごとに作用し、[消しゴム](../../specs/L5/editor.floorplan-editing.md#消しゴム)は独自の対象を持つ。[概観](../../specs/L4/ui.drawing-area.md#概観の構成)・[PNGとMCP](https://github.com/yubird/StoryMapEditor/blob/4d403e7595fee3c8c849eb2c74304c17a460e5d9/docs/specs/L4/ui.drawing-area.md#閲覧と画像出力)・[MCPの個別指定](../../specs/L6/mcp/mcp.render-map.md#選択フィルターと個別指定の対応)は各仕様を参照する。
 
 ### 道路と段差の照合
 
@@ -174,7 +174,7 @@ Step 1 の調査記録。対象は StoryMapEditor の3図面。現行文書と�
 
 | 現行の記載先・関係 | 正式仕様での扱い | 照合結果・残す境界 |
 | --- | --- | --- |
-| [L4 ツールパレット](../../specs/L4/ui.application-menu.md#ツールパレット)・[閲覧専用](../../specs/L4/ui.read-only.md)・[L5 ワールドのツール](../../specs/L5/editor.world.md#ワールドのツールとルート接続) | 集約 ｜ [モード一覧](../../specs/L4/ui.modes.md)に可否を置き、各図面と閲覧用パレットから参照 | [D03](review.md#d03-表示と入力)。編集43行、閲覧3行を確認。パレットの配置、閲覧ウィンドウの制限、地点の編集は元の担当に残す |
+| [L4 ツールパレット](../../specs/L4/ui.application-menu.md#ツールパレット)・[閲覧専用](https://github.com/yubird/StoryMapEditor/blob/4d403e7595fee3c8c849eb2c74304c17a460e5d9/docs/specs/L4/ui.read-only.md)・[L5 ワールドのツール](../../specs/L5/editor.world.md#ワールドのツールとルート接続) | 集約 ｜ [モード一覧](../../specs/L4/ui.modes.md)に可否を置き、各図面と閲覧用パレットから参照 | [D03](review.md#d03-表示と入力)。編集43行、閲覧3行を確認。パレットの配置、閲覧ウィンドウの制限、地点の編集は元の担当に残す |
 | [DESIGN の通常ブラシ](../../../DESIGN.md#通常ブラシの描き方) ↔ [L5 描き方の選択](../../specs/L5/editor.pen-brush.md#描き方の選択) | 集約 ｜ [描き方と確定](../../specs/L5/editor.brush.md#描き方と確定)を入口にする | [D05](review.md#d05-選択と取消)。長押し・↓とフォーカスは DESIGN、パスと確定条件は L5。重なる説明はリンクに置換 |
 | [L5 描画域と編集刻み](../../specs/L5/editor.floorplan-editing.md#描画域と編集刻み) ↔ [塗りつぶし](../../specs/L5/editor.brush-fill-and-palettes.md#塗りつぶし) | 集約 ｜ [ブラシのサイズ](../../specs/L5/editor.brush.md#サイズと塗る単位)から各図面の刻みを参照 | 図面の寸法と分割数は維持。ブラシ幅の換算例と塗りつぶしの適用範囲を区別 |
 | [L5 ペン曲線](../../specs/L5/editor.pen-brush.md#ペン曲線の操作)・[塗りつぶしとパレット](../../specs/L5/editor.brush-fill-and-palettes.md) | 維持 ｜ 描き方と境界は既存節、[モード一覧](../../specs/L4/ui.modes.md#編集時)から色管理へ案内 | 形状編集中は下書き、通常描画は作品の履歴。ペン曲線の手順は元の節に残す |
@@ -189,7 +189,7 @@ Step 1 の調査記録。対象は StoryMapEditor の3図面。現行文書と�
 | [ワールドと地域](../../specs/L5/editor.world.md)・[地域と間取り](../../specs/L5/editor.floorplan-editing.md) | 案内追加 ｜ [ワールド](../../specs/L5/editor.world.md)と[間取り](../../specs/L5/editor.floorplan-editing.md)は既存資料を更新し、[地域](../../specs/L5/editor.region.md)は独立した入口を設ける | [D01](review.md#d01-開く操作)・[D02](review.md#d02-図面の往復)。入場条件・移動・表示復元を各モードに転記しない |
 | [施設・駅](../../specs/L5/editor.floorplan-editing.md#施設駅の形状と名称)・[設置物](../../specs/L5/editor.placed-objects.md#設置移動)・[下書き画像](../../specs/L4/ui.application-menu.md#下書き画像) | 移設 ｜ [設置物の入口](../../specs/L5/editor.placements.md)、[施設形状変更](../../specs/L5/editor.facility-shape.md)、[下書き画像調整](../../specs/L5/editor.draft-image-adjustment.md)から固有条件を参照 | 施設・駅の配置判定、画像の登録・割り当ては維持。専用操作の説明は各状態に寄せる。駅の所属は通行のまま |
 | [建物の登録と構造選択](../../specs/L5/editor.structure-selection.md#移動コピー削除)・[壁・部屋](../../specs/L5/editor.floorplan-editing.md#壁部屋) | 移設 ｜ [建物の配置](../../specs/L5/editor.building-placement.md)、[範囲・建具確認](../../specs/L5/editor.building-review.md)、[床材・部屋の範囲編集](../../specs/L5/editor.range-editing.md) | 登録・探索・併合条件、削除と建具の高さは既存節に維持。移動先の確定や取消を状態に集約。[D06](review.md#d06-確認中の表示メニュー)の表示差は [#25](https://github.com/yubird/StoryMapEditor/issues/25) で確認 |
-| [閲覧ファイルの再読み込み](../../specs/L4/ui.read-only.md#閲覧ファイルの再読み込み) | 維持 ｜ [D10](review.md#d10-閲覧ファイルの再読み込み)の差は調査記録に残す | 地域・間取りの復帰条件をワールドに広げない。無効表示と位置復元は [#27](https://github.com/yubird/StoryMapEditor/issues/27) で確認 |
+| [閲覧ファイルの再読み込み](https://github.com/yubird/StoryMapEditor/blob/4d403e7595fee3c8c849eb2c74304c17a460e5d9/docs/specs/L4/ui.read-only.md#閲覧ファイルの再読み込み) | 維持 ｜ [D10](review.md#d10-閲覧ファイルの再読み込み)の差は調査記録に残す | 地域・間取りの復帰条件をワールドに広げない。無効表示と位置復元は [#27](https://github.com/yubird/StoryMapEditor/issues/27) で確認 |
 
 ## 実装と試験をたどる例
 
@@ -200,4 +200,4 @@ Step 1 の調査記録。対象は StoryMapEditor の3図面。現行文書と�
 | 配置グループと設定の表示 | [mountToolPalette / updateToolPalette / canUsePaletteTool](../../../src/components/tool-groups.ts) | [地域・間取りの画面試験](../../../tests/ST/L4/browser/ui.mode-navigation.camera.spec.ts)は施設と駅の所属や水域選択時の設定欄を確認。全状態の保証には使わない |
 | 地形と床材の区別 | [間取りのブラシ](../../../src/modes/floorplan/brush.ts)・[素材の定義](../../../src/models/map.ts) | [sharedBrushes](../../../tests/UT/L3/model.plan-environment.test.ts) は塗りデータの共有や土と土間の区別を確認。ボタン表示の根拠とは分ける |
 | 図面別の描き方 | [BrushLineTool](../../../src/features/brush/line-tool.ts)・[ワールドの brushContext](../../../src/modes/world/editor.ts) | [ワールドの共通ブラシ](../../../tests/ST/L5/browser/editor.world.spec.ts)・[地域と間取りのサイズ](../../../tests/ST/L5/browser/editor.brush-size.spec.ts)・[塗りつぶしと Shift](../../../tests/ST/L5/browser/editor.fill-palette.spec.ts)・[ペン曲線](../../../tests/ST/L5/browser/editor.pen-brush.spec.ts) |
-| 閲覧時に残る操作 | [ワールド](../../../src/modes/world/editor.ts)・[地域と間取り](../../../src/app/editor.ts) | [閲覧時の選択と解除](../../../tests/ST/L4/browser/ui.read-only.spec.ts)。新規配置や保存の抑止は別に調べる |
+| 閲覧時に残る操作 | [ワールド](../../../src/modes/world/editor.ts)・[地域と間取り](../../../src/app/editor.ts) | [閲覧時の選択と解除](https://github.com/yubird/StoryMapEditor/blob/4d403e7595fee3c8c849eb2c74304c17a460e5d9/tests/ST/L4/browser/ui.read-only.spec.ts)。新規配置や保存の抑止は別に調べる |

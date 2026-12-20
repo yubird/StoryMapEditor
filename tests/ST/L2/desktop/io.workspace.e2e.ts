@@ -27,17 +27,26 @@ test('製品版の作業領域をIPCで読み書きし、終了時に整理す�
         return { session: first, data: await workspace.read(first, 'world') };
       });
       expect(result.data).toEqual({ generation: 1, content: '作業中' });
-      const opened = application.waitForEvent('window');
-      await application.evaluate(/** 閲覧ウィンドウを標準メニューから開く。@param electron Electron API @returns なし */ ({ Menu, BrowserWindow }) => {
-        const target = BrowserWindow.getAllWindows()[0];
-        Menu.getApplicationMenu()!.getMenuItemById('new-viewer')!.click(undefined, target, undefined);
-      });
-      const viewer = await opened;
-      await expect(viewer.locator('body')).toHaveClass(/read-only/);
-      const isolated = viewer.evaluate(/** 別ウィンドウに属するセッションの読み込みを試す。@param id 先に開いた画面のセッション @returns 読み込み結果 */ (id) => window.desktop!.workspace!.read(id, 'world'), result.session);
-      await expect(isolated).rejects.toThrow('作業セッションが無効です。');
+      const other = await _electron.launch({ executablePath: 'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor', env });
+      try {
+        const secondPage = await other.firstWindow();
+        await secondPage.evaluate(/** 別プロセスで独立した領域を作る。@param なし @returns 完了 */ async () => {
+          const workspace = window.desktop!.workspace!;
+          await workspace.write(await workspace.create(), 'world', 0, '別作品');
+        });
+        expect(await readdir(root)).toHaveLength(2);
+        const isolated = secondPage.evaluate(/** 他プロセスのセッションを指定する。@param id 先に開いた作品のセッション @returns 読み込み結果 */
+          id => window.desktop!.workspace!.read(id, 'world'), result.session);
+        await expect(isolated).rejects.toThrow('作業セッションが無効です。');
+      } finally { await other.close(); }
       const original = await page.evaluate(/** 元ウィンドウのデータを再確認する。@param id セッションID @returns 作業データ */ (id) => window.desktop!.workspace!.read(id, 'world'), result.session);
       expect(original).toEqual(result.data);
+      const updated = await page.evaluate(/** 他プロセス終了後も書き込めるか調べる。@param id セッションID @returns 更新後の作業データ */ async id => {
+        const workspace = window.desktop!.workspace!;
+        await workspace.write(id, 'world', 1, '更新後');
+        return workspace.read(id, 'world');
+      }, result.session);
+      expect(updated).toEqual({ generation: 2, content: '更新後' });
       expect(await readdir(root)).toHaveLength(1);
     } finally {
       await application.close();

@@ -142,8 +142,8 @@ export function resetNativeView(stage:HTMLElement,margin:number):void{stage.scro
 /** 作品パッケージの最初の地域を検証用ストアとして開く。@param file 作品データ @returns 地域ストア */
 export async function workRegionStore(file: Blob): Promise<PackageStore> { const work = await WorkPackage.open(file); return work.regionStore(work.regions[0].id); }
 
-/** アクティブウィンドウの閲覧用メニュー状態を読む。@param electron Electron API @returns 操作状態 */
-export function viewerMenu({Menu}:typeof import('electron')):Record<string,boolean>{const menu=Menu.getApplicationMenu()!;const result:Record<string,boolean>={};for(const id of ['new','open','save','save-as','undo','redo','copy','paste','cut','select-all'])result[id]=!!menu.getMenuItemById(id)?.enabled;return result;}
+/** アクティブウィンドウの編集メニュー状態を読む。@param electron Electron API @returns 操作状態 */
+export function editMenuState({Menu}:typeof import('electron')):Record<string,boolean>{const menu=Menu.getApplicationMenu()!;const result:Record<string,boolean>={};for(const id of ['new','open','save','save-as','undo','redo','copy','paste','cut','select-all'])result[id]=!!menu.getMenuItemById(id)?.enabled;return result;}
 
 /** 指定画面を前面へ出す。@param application アプリ @param page 対象画面 @returns 完了 */
 export async function focusPage(application: ElectronApplication, page: Page): Promise<void> {
@@ -151,10 +151,4 @@ export async function focusPage(application: ElectronApplication, page: Page): P
   await application.evaluate(/** OS上でアプリを前面に戻す。@param electron Electron API @returns なし */ ({ app }) => app.focus({ steal: true }));
   await window.evaluate(/** 画面へフォーカスする。@param target 対象ウィンドウ @returns なし */ (target) => target.focus());
   await expect.poll(/** OSの非同期なフォーカス移動を待つ。@param なし @returns フォーカス済みか */ async () => window.evaluate(/** 対象のフォーカス状態を読む。@param target ウィンドウ @returns フォーカス中か */ (target) => target.isFocused())).toBe(true);
-}
-
-/** マップウィンドウ一覧の表示名・選択状態・対象IDを取得する。@param electron Electron API @returns 作成順の一覧 */
-export function documentWindowMenu({ Menu }: typeof import('electron')): { id: string; label: string; checked: boolean }[] {
-  const menu = Menu.getApplicationMenu()!.items.find(/** ウィンドウメニューを探す。@param item メニュー @returns 該当するか */ (item) => item.label === 'ウィンドウ')!.submenu!;
-  return menu.items.filter(/** 動的なマップ項目だけを残す。@param item メニュー項目 @returns 一覧項目か */ (item) => item.id?.startsWith('window-') ?? false).map(/** 一覧を検証用に取り出す。@param item 項目 @returns 表示状態 */ (item) => ({ id: item.id, label: item.label, checked: item.checked }));
 }

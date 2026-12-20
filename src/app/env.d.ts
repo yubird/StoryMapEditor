@@ -23,10 +23,8 @@ interface Window {
     chooseExportTarget?(filename: string): Promise<{ token: string; path: string } | null>;
     saveFile(content: string | Uint8Array, filename: string, format: 'smepkg' | 'png', project?: 'save' | 'save-as', exportToken?: string): Promise<boolean>;
     setProjectFile(file: File | null, digest?: Uint8Array): Promise<boolean>;
-    setReadOnly(value: boolean): Promise<void>;
     chooseProjectFile(): Promise<{name:string;content:string|Uint8Array;path:string}|null>;
     acceptProjectPath(path:string, savedBeforeOpen:boolean): Promise<boolean>;
-    reloadProjectFile(): Promise<{ name: string; content: string | Uint8Array } | { error: string }>;
     setCommandState(state: CommandState): void;
     onAction(callback: (action: EditorCommand) => void): void;
     draftImages?: {

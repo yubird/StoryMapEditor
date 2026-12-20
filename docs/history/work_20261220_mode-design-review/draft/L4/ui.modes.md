@@ -1,6 +1,6 @@
 # モード一覧
 
-> 草案 ｜ [作品を開く](../../../../specs/L4/ui.document-open.md) ｜ [図面の移動と保存](../../../../specs/L5/editor.world.md#モードの移動と保存) ｜ [作品の履歴](../../../../specs/L5/editor.work-history.md) ｜ [閲覧と再読み込み](../../../../specs/L4/ui.read-only.md)
+> 草案 ｜ [作品を開く](../../../../specs/L4/ui.document-open.md) ｜ [図面の移動と保存](../../../../specs/L5/editor.world.md#モードの移動と保存) ｜ [作品の履歴](../../../../specs/L5/editor.work-history.md) ｜ [閲覧と再読み込み](https://github.com/yubird/StoryMapEditor/blob/4d403e7595fee3c8c849eb2c74304c17a460e5d9/docs/specs/L4/ui.read-only.md)
 
 | モード | 主な用途 |
 | --- | --- |
@@ -72,7 +72,7 @@
 | 操作 | 計測 | ○ | ○ | ○ | [計測](../../../../specs/L5/editor.floorplan-editing.md#計測) |
 | 通行 | ルート探索 | ○ | ○ | ― | [ルート探索](../../../../specs/L5/editor.route-search.md#ルート探索) |
 
-図面の移動、設定の参照、ファイルの再読み込みは[閲覧専用の表示](../../../../specs/L4/ui.read-only.md#閲覧専用の表示)を参照。
+図面の移動、設定の参照、ファイルの再読み込みは[閲覧専用の表示](https://github.com/yubird/StoryMapEditor/blob/4d403e7595fee3c8c849eb2c74304c17a460e5d9/docs/specs/L4/ui.read-only.md#閲覧専用の表示)を参照。
 
 ## 状態
 

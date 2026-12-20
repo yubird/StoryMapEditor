@@ -4,7 +4,7 @@ import { selectFacility, enterFloorplan, enterRegionFromWorld, canvasPoint } fro
 import { createDocument, addFacility } from '../../../../src/features/map/document.ts';
 import { createFloorplan } from '../../../../src/features/floorplan/document.ts';
 import { encodeFixture, decodeFixture } from '../../../helpers/package-codec.ts';
-import { test, expect, _electron } from '@playwright/test';
+import { test, expect, _electron, type Page, type Locator } from '@playwright/test';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { singleFloorplanFixture, packageFixture } from '../../../helpers/package.ts';
 import { join } from 'node:path';
@@ -298,4 +298,48 @@ test('同じ作品を保存して開くと最新の編集を表示し、再度�
       await expect(page.locator('.world-name')).toHaveText(name);
     }
   } finally { await app.evaluate(quitApp); await app.close(); }
+});
+
+/** ネイティブの画面切替後にボタンへポインターを入れ、吹き出しを確認する。@param page 画面 @param button 操作ボタン @param command 表示する操作名 @returns 完了 */
+async function expectCommandTooltip(page: Page, button: Locator, command: string): Promise<void> {
+  await expect(/** 画面切替直後に消えた場合は実際のホバーをやり直す。@param なし @returns 完了 */ async () => {
+    await page.mouse.move(0, 0);
+    const bounds = (await button.boundingBox())!;
+    await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+    await expect(page.getByRole('tooltip')).toContainText(command, { timeout: 500 });
+  }).toPass({ timeout: 5000 });
+}
+
+test('製品版で作品を同じウィンドウに開き、切替時に未保存の編集を確認する', /** 作品を開くメニューと読込後の表示を確認する。@param なし @returns 完了 */ async () => {
+  const env: Record<string, string> = {}; for (const [key, value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
+  const directory = await mkdtemp(join(tmpdir(), 'storymap-view-layout-')), path = join(directory, 'work.smepkg'), initial = await WorkPackage.open(new Blob([new Uint8Array(await encodeFixture(JSON.stringify(createDocument())))])), files = await initial.copyFiles();
+  const regionName = (await initial.regionSummary(initial.regions[0].id)).name;
+  const world = JSON.parse(new TextDecoder().decode(files.get('world.json'))); world.drawingData.regionPoints[0].position = { anchor: 'center', X: 20, Y: 20, SX: 0, SY: 0 }; files.set('world.json', new TextEncoder().encode(JSON.stringify(world))); await writeFile(path, new Uint8Array(await (await createPackageZip(files)).arrayBuffer()));
+  const nextPath = join(directory, 'next.smepkg'); world.worldInfo.name = '次の作品'; files.set('world.json', new TextEncoder().encode(JSON.stringify(world))); await writeFile(nextPath, new Uint8Array(await (await createPackageZip(files)).arrayBuffer()));
+  const application = await _electron.launch({ executablePath: 'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor', env });
+  try {
+    const page = await application.firstWindow(); await expect(page.locator('#empty-map')).toBeVisible(); await focusPage(application, page); await application.evaluate(approveOpen, path); await application.evaluate(invokeMenu, 'open'); await expect(page.getByLabel('ワールド表示キャンバス')).toBeVisible();
+    await expect(page.locator('.world-tools')).toHaveCSS('position', 'static');
+    await expect(page.locator('[data-action=open-readonly], [data-action=reload], [data-world-command=open-readonly], [data-world-command=reload]')).toHaveCount(0);
+    expect(await application.evaluate(/** 廃止したメニューを探す。@param electron Electron API @returns 残存ID */ ({ Menu }) =>
+      ['open-readonly', 'reload', 'new-viewer'].filter(/** メニュー項目の存在を調べる。@param id 操作名 @returns 存在するか */ id => !!Menu.getApplicationMenu()?.getMenuItemById(id)))).toEqual([]);
+    expect(await page.evaluate(/** 廃止したIPCの公開有無を調べる。@param なし @returns 公開されているか */ () => 'setReadOnly' in window.desktop! || 'reloadProjectFile' in window.desktop!)).toBe(false);
+    await expect(page.locator('#status')).toHaveText('作品を読み込みました。'); const canvas = (await page.getByLabel('ワールド表示キャンバス').boundingBox())!; await page.mouse.click(canvas.x + 32 + 20.5 * 16, canvas.y + 32 + 20.5 * 16);
+    const open = page.getByRole('button', { name: '地域を編集', exact: true }); await expect(open).toBeEnabled();
+    const command = '戻す';
+    const worldButton = page.locator('.world-header').getByRole('button', { name: command, exact: true });
+    await expect(worldButton).toBeDisabled();
+    await expectCommandTooltip(page, worldButton, command);
+    await open.click(); await expect(page.locator('#map-tools')).toBeVisible(); await expect(page.locator('#map-name')).toContainText(regionName); await expect(page.locator('#status')).toBeEmpty(); await expect(page.locator('#toast')).toBeHidden();
+    await expectCommandTooltip(page, page.locator('.shell .header').getByRole('button', { name: command, exact: true }), command);
+    await selectChoice(page.locator('#north'), 'right');
+    await focusPage(application, page); await application.evaluate(approveOpen, nextPath); await application.evaluate(invokeMenu, 'open');
+    {
+      const dialog = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: '作品を開く', exact: true }) });
+      await expect(dialog.getByRole('button', { name: 'キャンセル', exact: true })).toBeFocused();
+      await dialog.getByRole('button', { name: '保存せず開く', exact: true }).click();
+    }
+    await expect(page.locator('.world-name')).toHaveText('次の作品');
+    expect(application.windows()).toHaveLength(1);
+  } finally { await application.evaluate(quitApp); await application.close(); await rm(directory, { recursive: true, force: true }); }
 });

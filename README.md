@@ -12,11 +12,12 @@ StoryMapEditor は、物語の舞台を方眼の地図と間取りに描き、�
 
 ## ダウンロードと保存形式
 
-**[StoryMapEditor 1.5.0 をダウンロード](https://github.com/yubird/StoryMapEditor/releases/tag/v1.5.0)**（Apple Silicon搭載のMac向け）　[インストールと初回起動](#インストールと初回起動)
+**[StoryMapEditor 1.6.0 をダウンロード](https://github.com/yubird/StoryMapEditor/releases/tag/v1.6.0)**（Apple Silicon搭載のMac向け）　[インストールと初回起動](#インストールと初回起動)
 
 <details>
 <summary>過去のバージョンをダウンロード</summary>
 
+- [1.5.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.5.0)
 - [1.4.1](https://github.com/yubird/StoryMapEditor/releases/tag/v1.4.1)　[1.4.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.4.0)　[1.3.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.3.0)
 - [1.2.1](https://github.com/yubird/StoryMapEditor/releases/tag/v1.2.1)　[1.2.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.2.0)
 - [1.1.1](https://github.com/yubird/StoryMapEditor/releases/tag/v1.1.1)　[1.1.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.1.0)
@@ -30,15 +31,15 @@ StoryMapEditor は、物語の舞台を方眼の地図と間取りに描き、�
 
 | StoryMapEditor | 直接開ける形式 | 保存する形式 | [StoryMapConverter](#storymapconverter) での変換 |
 | --- | --- | --- | --- |
-| 1.5.0 | v13.0、v13.1 | v13.1 | v12.0、v13.0 → v13.1 |
+| 1.5.0〜1.6.0 | v13.0、v13.1 | v13.1 | v12.0、v13.0 → v13.1 |
 | 1.1.0〜1.4.1 | v13.0 | v13.0 | v12.0 → v13.0 |
 | 1.0.0〜1.0.1 | v12.0 | v12.0 | 同梱なし |
 
-1.5.0でv13.0の作品を開いて保存すると、1.4.1では開けないv13.1になります。**1.4.1でも使う場合は「名前を付けて保存」で原本を残してください。**
+1.5.0以降でv13.0の作品を開いて保存すると、1.4.1では開けないv13.1になります。**1.4.1でも使う場合は「名前を付けて保存」で原本を残してください。**
 
 ### 保存形式別の公式サンプル
 
-1.5.0では **v13.1** と **v13.0** を「作品を開く」で直接開けます。v13.1のサンプルに下書き画像は登録されていません。手元のPNGを使う場合は、操作ガイドの「下書き画像」を参照してください。v12.0とv13.0のサンプルでは、同梱のStoryMapConverterで形式変換を試せます。
+1.6.0では **v13.1** と **v13.0** を「作品を開く」で直接開けます。v13.1のサンプルに下書き画像は登録されていません。手元のPNGを使う場合は、操作ガイドの「下書き画像」を参照してください。v12.0とv13.0のサンプルでは、同梱のStoryMapConverterで形式変換を試せます。
 
 | 保存形式 | 公式サンプル | 形式の仕様 |
 | --- | --- | --- |
@@ -56,14 +57,14 @@ StoryMapEditor 1.1.0以降のDMGに同梱しています。元の作品を残し
 - **ワールドの縮尺変更**　実距離を保ったまま縮尺を細かくできます。たとえば、1セル2kmの地図を1セル1kmにすると、縦横のセル数がそれぞれ2倍になります。広域モードが新たに必要な場合は承認を求め、広域の上限を超える場合は変更できません。
 - **構造チェックと修復**　家具の重なりなど、作品内の問題を検査します。修復する項目を選び、再検証後に承認すると保存できます。修復時は縮尺を維持します。形式の更新をオフにすると、元の保存形式のまま修復できます。
 
-1.5.0では、v13.1の下書き画像の割り当てや調整値も図面ごとに検査・修復できます。端末に画像ファイルがなくても、作品内の設定が正しければ修復は不要です。変換結果の検証に成功すると、保存先を一度だけ尋ねます。
+1.5.0以降では、v13.1の下書き画像の割り当てや調整値も図面ごとに検査・修復できます。端末に画像ファイルがなくても、作品内の設定が正しければ修復は不要です。変換結果の検証に成功すると、保存先を一度だけ尋ねます。
 
 ### インストールと初回起動
 
-GitHub Releasesで同じ版の `.dmg` と `.dmg.sha256` を同じフォルダに保存してください。ターミナルでそのフォルダに移動し、次のコマンドで照合できます。例は1.5.0です。
+GitHub Releasesで同じ版の `.dmg` と `.dmg.sha256` を同じフォルダに保存してください。ターミナルでそのフォルダに移動し、次のコマンドで照合できます。例は1.6.0です。
 
 ```sh
-shasum -a 256 -c StoryMapEditor-1.5.0-arm64.dmg.sha256
+shasum -a 256 -c StoryMapEditor-1.6.0-arm64.dmg.sha256
 ```
 
 `OK` と表示されたらDMGを開き、StoryMapEditorを「アプリケーション」フォルダにドラッグします。作品の変換や修復を行う場合は、同じDMGからStoryMapConverterもコピーしてください。照合に失敗した場合は開かず、入手元とファイルを確認してください。
@@ -82,11 +83,13 @@ StoryMapEditorとStoryMapConverterは、Developer IDによる署名とAppleの�
 
 ### 動作確認済み環境
 
-StoryMapEditor 1.5.0とStoryMapConverter 1.5.0をmacOS 27.2.1、Apple M6、メモリ32GBのMacで確認しました。ほかのApple Silicon搭載Macでの動作や、対応するmacOSの下限は未確認です。
+StoryMapEditor 1.6.0とStoryMapConverter 1.6.0をmacOS 27.2.1、Apple M6、メモリ32GBのMacで確認しました。ほかのApple Silicon搭載Macでの動作や、対応するmacOSの下限は未確認です。
 
-### 同じ作品を複数のアプリで開くとき
+### 作品の切り替えと上書き保護
 
-開いた作品がほかで更新されると、上書きを中止します。編集中の内容を残すには「ファイル」→「名前を付けて保存」で別のファイル名を選んでください。参照するだけなら「作品を閲覧専用で開く」を使えます。
+1.6.0では「作品を閲覧専用で開く」と「閲覧専用ウィンドウを開く」を廃止しました。アプリ一つにつき、開ける作品は一つです。「ファイル」→「作品を開く」で別の作品を選ぶと、同じウィンドウで切り替わります。
+
+開いた作品がほかで更新されると、上書きを中止します。編集中の内容を残すには「ファイル」→「名前を付けて保存」で別のファイル名を選んでください。
 
 ## MCP接続とトークン
 
@@ -185,12 +188,13 @@ npm run dmg
 
 [DMG作成スクリプト](scripts/dmg.mjs)はビルドから実行する。`npm run package` の事前実行は不要で、既存の開発用 `.app` は上書きしない。`npm run build:apps` で同じ版の両アプリをビルドして個別にアドホック署名し、`StoryMapEditor.app`、`StoryMapConverter.app` と `/Applications` へのリンクを収録する。作成後にDMGの整合性を検証し、読み取り専用でマウントして両アプリの版・Bundle ID・arm64対応・署名・ライセンス・作品の関連付け・リンク先を確認してから取り出す。
 
-出力先は `release/StoryMapEditor-<アプリ版>-arm64.dmg` と、同名の末尾に `.sha256` を付けた照合用ファイル。版番号は `package.json` から取得する。同じ版を再作成すると上書きされる。次のコマンドで照合し、DMGからコピーした両アプリを起動して公式サンプルの変換・別名保存・再読み込みを試験する。
+単独作成の出力先は `output/<作業フォルダ>/dmg/StoryMapEditor-<アプリ版>-arm64.dmg` と、同名の末尾に `.sha256` を付けた照合用ファイル。版番号は `package.json` から取得する。同じ版を再作成すると上書きされる。リリースブランチでは版番号、派生・独立作業では[作業別のフォルダ名](docs/specs/application-version.md#文書の役割と保存形式との区別)を使う。main やタグ、ソース展開時は `work_YYYYMMDD_dmg`（作成日の日本時間）を使う。次の例はリリースブランチ用。ほかの場合は `dir` を出力ログのディレクトリに合わせる。照合後、DMGからコピーした両アプリを起動して公式サンプルの変換・別名保存・再読み込みを試験する。
 
 ```sh
 version=$(node -p "require('./package.json').version")
-(cd release && shasum -a 256 -c "StoryMapEditor-${version}-arm64.dmg.sha256")
-npm run test:dmg -- "release/StoryMapEditor-${version}-arm64.dmg"
+dir="output/${version}/dmg"
+(cd "$dir" && shasum -a 256 -c "StoryMapEditor-${version}-arm64.dmg.sha256")
+npm run test:dmg -- "$dir/StoryMapEditor-${version}-arm64.dmg"
 ```
 
 試作原稿も用意する場合と正式配布時は[リリース準備スキル](.agents/skills/storymap-release/SKILL.md)を使う。試作は `output/X.Y.Z/` 内の専用フォルダ、正式版は `release/vX.Y.Z/` に出力する。公式配布時は[リリースタグ](docs/specs/application-version.md#gitブランチと計画の進め方)と一致する変更のないソースから作成し、動作確認したDMGとその照合用ファイルを同じタグのGitHub Releasesに添付する。コマンドによるタグ作成やアップロードは行わない。Developer ID署名とAppleの公証は行っていないため、ダウンロードしたアプリの初回起動時にmacOSが警告を表示する場合がある。
@@ -209,7 +213,7 @@ StoryMapEditor 1.4.0以降の「表示 → 選択フィルター…」では、�
 - [ワールドと地域の操作](docs/specs/L5/editor.world.md)
 - [地域・間取りの基本操作](docs/specs/L5/editor.floorplan-editing.md)
 - [PNG出力](docs/specs/L6/png/png.export.md)・[MCP接続](docs/specs/L6/mcp/README.md)
-- [閲覧専用モード](docs/specs/L4/ui.read-only.md)
+- [作品を開く・閉じる](docs/specs/L4/ui.document-open.md)
 - [アプリごとの対応形式](#アプリごとの対応形式)・[保存形式別の公式サンプル](#保存形式別の公式サンプル)・[保存と読み込みの仕組み](docs/specs/L1/io.package-file.md)
 - [アプリバージョンとGit運用](docs/specs/application-version.md)
 

@@ -12,8 +12,8 @@ export function resizeNameRange(initial: NameRange, at: Cell): NameRange {
   const b = bounds(initial.cells), cells = rectangle({ x: b.x, y: b.y }, { x: Math.max(b.x, Math.floor(at.x)), y: Math.max(b.y, Math.floor(at.y)) });
   return { ...initial, cells };
 }
-/** 矩形の名称範囲に選択表示を描く。@param ctx 描画先 @param cells 範囲 @param step 分割セル画素 @param ox 横原点 @param oy 縦原点 @param readOnly 閲覧専用か @returns なし */
-export function drawNameAnchor(ctx: CanvasRenderingContext2D, cells: CellKey[], step: number, ox: number, oy: number, readOnly: boolean): void {
+/** 矩形の名称範囲に選択表示を描く。@param ctx 描画先 @param cells 範囲 @param step 分割セル画素 @param ox 横原点 @param oy 縦原点 @returns なし */
+export function drawNameAnchor(ctx: CanvasRenderingContext2D, cells: CellKey[], step: number, ox: number, oy: number): void {
   if (!rectangularName(cells)) return;
-  drawSelectionCorner(ctx, bounds(cells), step, ox, oy, readOnly);
+  drawSelectionCorner(ctx, bounds(cells), step, ox, oy);
 }

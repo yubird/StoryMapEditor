@@ -6,7 +6,7 @@ import type { CommentData, ScenarioLayer } from './model.ts';
 import { compareCommentOrder } from './editing.ts';
 import { ToolTooltip } from '../../components/tool-tooltip.ts';
 import jumpIcon from '../../assets/tabler/arrow-forward-up.svg?raw';
-export interface CommentListState { layers: ScenarioLayer[]; data: CommentData; locked: string[]; readOnly: boolean }
+export interface CommentListState { layers: ScenarioLayer[]; data: CommentData; locked: string[] }
 export type CommentListAction = { kind: 'jump'; id: string } | { kind: 'reorder'; id: string; target: string; placement: 'before' | 'after' };
 const commentListMarkup = '<h2>コメント一覧</h2><p role="status"></p><wa-tree selection="leaf" aria-label="コメント一覧"></wa-tree>';
 
@@ -139,7 +139,7 @@ function createCommentTree(element: HTMLElement, dispatch: (action: CommentListA
         const group = new WaTreeItem(), heading = document.createElement('span');
         group.expanded = !collapsed.has(item.id); group.dataset.id = item.id; group.dataset.listEntry = ''; group.dataset.entryType = 'branch';
         heading.className = 'comment-list-branch';
-        heading.draggable = !state.readOnly; heading.dataset.id = item.id; heading.textContent = `${state.layers[depth]?.name ?? ''}：${item.value}`;
+        heading.draggable = true; heading.dataset.id = item.id; heading.textContent = `${state.layers[depth]?.name ?? ''}：${item.value}`;
         /** 展開状態を取り外し後も保持する。@param event 開閉イベント @returns なし */
         function rememberDisclosure(event: Event): void {
           if (event.target !== group || drag) return;
@@ -150,7 +150,7 @@ function createCommentTree(element: HTMLElement, dispatch: (action: CommentListA
         for (const comment of state.data.comments.filter(/** 項目のコメントを選ぶ。@param comment コメント @returns 所属か */ comment => comment.scenarioItemId === item.id).sort(compareCommentOrder)) {
           const entry = new WaTreeItem(), row = document.createElement('div'), memo = themedButton(''), text = document.createElement('span'), jump = themedButton('位置に移動');
           entry.dataset.id = comment.commentId; entry.dataset.listEntry = ''; entry.dataset.entryType = 'comment';
-          row.className = 'comment-list-row'; row.dataset.id = comment.commentId; row.draggable = !state.readOnly;
+          row.className = 'comment-list-row'; row.dataset.id = comment.commentId; row.draggable = true;
           memo.classList.add('comment-list-memo'); text.className = 'comment-list-text'; memo.append(text);
           const tags = comment.tags?.length ? document.createElement('span') : null;
           if (tags) {

@@ -1,11 +1,10 @@
 import { WorkPackage } from '../features/persistence/work-package.ts';
 
-type Load = (file: Blob, readOnly?: boolean, nativePath?: string, fileName?: string) => Promise<void>;
+type Load = (file: Blob, nativePath?: string, fileName?: string) => Promise<void>;
 
 interface ProjectFileHost {
   busy(): boolean;
   loading(): boolean;
-  standaloneViewer: boolean;
   load: Load;
   syncCommands(): void;
   notify(message: string, error?: boolean): void;
@@ -28,7 +27,7 @@ export class ProjectFiles {
       const selected = await window.desktop!.takeExternalFile();
       if ('error' in selected) { this.host.notify(selected.error, true); return; }
       const bytes = decodeBinary(selected.content);
-      await this.host.load(new Blob([bytes], { type: 'application/x-smepkg' }), false, selected.path, selected.name);
+      await this.host.load(new Blob([bytes], { type: 'application/x-smepkg' }), selected.path, selected.name);
     } catch (error) {
       this.host.notify(error instanceof Error ? error.message : 'ファイルを開けませんでした。', true);
     } finally {
@@ -37,16 +36,16 @@ export class ProjectFiles {
     }
   }
 
-  /** OSメニューからネイティブ選択画面を開く。@param action 編集または閲覧専用で開く操作 @returns 完了 */
-  async openNative(action: 'open' | 'open-readonly'): Promise<void> {
-    if (this.host.busy() || this.choosing || this.host.standaloneViewer && action === 'open-readonly') return;
+  /** OSメニューからネイティブ選択画面を開く。@param なし @returns 完了 */
+  async openNative(): Promise<void> {
+    if (this.host.busy() || this.choosing) return;
     this.choosing = true;
     this.host.syncCommands();
     try {
       const selected = await window.desktop!.chooseProjectFile();
       if (!selected) return;
       const bytes = decodeBinary(selected.content);
-      await this.host.load(new Blob([bytes], { type: 'application/x-smepkg' }), this.host.standaloneViewer || action === 'open-readonly', selected.path, selected.name);
+      await this.host.load(new Blob([bytes], { type: 'application/x-smepkg' }), selected.path, selected.name);
     } finally {
       this.choosing = false;
       this.host.syncCommands();

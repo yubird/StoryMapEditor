@@ -32,7 +32,7 @@ export class FixturePresetEditor {
   private openingDefined = true;
   private busy = false;
   private message = '';
-  private save?: (collection: PresetCollection) => Promise<boolean>;
+  private save!: (collection: PresetCollection) => Promise<boolean>;
   private drag: { type: 'top' | 'bottom' | 'boundary' | 'segment'; index: number; startY: number; config: Configuration } | null = null;
   private draggedMaterial: MaterialId | null = null;
 
@@ -42,8 +42,8 @@ export class FixturePresetEditor {
     this.dialog.addEventListener('cancel', this.cancel.bind(this)); document.body.append(this.dialog);
   }
 
-  /** 一覧を開く。確定後の保存に失敗した場合は画面と変更内容を保持する。@param collection 現在の一覧 @param save 作品全体を保存する処理、省略時は参照専用 @param mount 埋め込み先 @param target 建具確認中の種類と設置先天井高 @returns 編集完了 */
-  async open(collection: PresetCollection, save?: (collection: PresetCollection) => Promise<boolean>, mount?: MountPanel, target?: { kind: FixtureKind; ceilingCm: number }): Promise<void> {
+  /** 一覧を開く。確定後の保存に失敗した場合は画面と変更内容を保持する。@param collection 現在の一覧 @param save 作品全体を保存する処理 @param mount 埋め込み先 @param target 建具確認中の種類と設置先天井高 @returns 編集完了 */
+  async open(collection: PresetCollection, save: (collection: PresetCollection) => Promise<boolean>, mount?: MountPanel, target?: { kind: FixtureKind; ceilingCm: number }): Promise<void> {
     if (this.dialog.open) return;
     this.initialCeiling = target?.ceilingCm ?? 220;
     this.embedded = !!mount;
@@ -56,7 +56,7 @@ export class FixturePresetEditor {
 
   /** 新規入力、既存プリセットの仮編集、一覧の差分を調べる。@param なし @returns 未確定の編集があるか */
   private hasDraft(): boolean {
-    return !!this.save && (this.hasPresetDraft() || JSON.stringify(this.collection) !== JSON.stringify(this.committed));
+    return this.hasPresetDraft() || JSON.stringify(this.collection) !== JSON.stringify(this.committed);
   }
   /** 個別編集で入力に差分があるか調べる。@param なし @returns 個別の変更があるか */
   private hasPresetDraft(): boolean {
@@ -93,7 +93,7 @@ export class FixturePresetEditor {
       const select = fixturePresetButton(item, index === this.selected && !this.fresh, this.select.bind(this, index));
       select.disabled = !!this.draft || this.busy;
       row.append(select);
-      if (this.save && index > 0) {
+      if (index > 0) {
         const up = this.button('↑', this.reorder.bind(this, item.id, -1), !!this.draft || index === 1); labelButton(up, `${item.name}を上へ`);
         const down = this.button('↓', this.reorder.bind(this, item.id, 1), !!this.draft || index === this.list().length - 1); labelButton(down, `${item.name}を下へ`);
         const remove = this.button('×', this.remove.bind(this, item.id), !!this.draft); labelButton(remove, `${item.name}を削除`); row.append(up, down, remove);
@@ -101,11 +101,9 @@ export class FixturePresetEditor {
       list.append(row);
     });
     const group = document.createElement('div'); group.className = 'panel-list-group'; group.append(list);
-    if (this.save) {
-      const add = themedButton('追加する', this.add.bind(this));
-      add.disabled = !!this.draft || this.busy || this.list(this.committed).length >= PRESET_LIMIT;
-      group.append(add);
-    }
+    const add = themedButton('追加する', this.add.bind(this));
+    add.disabled = !!this.draft || this.busy || this.list(this.committed).length >= PRESET_LIMIT;
+    group.append(add);
     const detail = document.createElement('section'); detail.className = 'fixture-preset-detail';
     const current = this.draft ?? this.list()[this.selected];
     if (!this.draft) this.previewCeiling = this.initialCeiling;
@@ -136,19 +134,18 @@ export class FixturePresetEditor {
       rows.push(['開口高さ', actual.openingHeightCm + ' cm'], ['素材', actual.treatment === 'opening' ? '開口部のまま' :
         actual.segments.map(/** 素材と寸法を示す。@param segment 素材 @returns 表示値 */ segment => MATERIALS[segment.materialId].name + ' ' + segment.heightCm + ' cm').join('／')]);
       detail.append(presetSummary(rows), preview);
-      if (this.save) detail.append(this.button('編集', this.edit.bind(this), this.selected === 0));
+      detail.append(this.button('編集', this.edit.bind(this), this.selected === 0));
     }
     layout.append(group, detail);
     const status = document.createElement('p'); status.setAttribute('role', 'status'); status.textContent = this.message;
     const footer = document.createElement('div'); footer.className = 'dialog-actions';
     this.actions = undefined;
-    if (this.embedded && this.save) {
+    if (this.embedded) {
       const draft = !!this.draft;
       this.actions = new PanelActions(draft ? this.commitDraft.bind(this) : this.commitAll.bind(this), draft ? this.cancelDraft.bind(this) : this.resetCollection.bind(this));
       footer.append(this.actions.element);
       this.syncActions();
-    } else if (!this.save && !this.embedded) footer.append(this.button('閉じる', this.close.bind(this)));
-    else if (this.save) {
+    } else {
       const apply = this.draft ? this.commitDraft : this.commitAll;
       const primary = themedButton('確定', apply.bind(this), true);
       primary.disabled = this.busy;
@@ -415,7 +412,7 @@ export class FixturePresetEditor {
   }
   /** 作業中の一覧を作品全体に保存する。@param next 更新候補 @returns 保存できたか */
   private async persist(next: PresetCollection): Promise<boolean> {
-    if (this.busy || !this.save) return false; this.busy = true; this.render();
+    if (this.busy) return false; this.busy = true; this.render();
     try { if (!await this.save(structuredClone(next))) { this.message = '保存できませんでした。'; return false; } this.committed = next; this.message = ''; return true; }
     catch (error) { this.message = error instanceof Error ? error.message : '保存できませんでした。'; return false; }
     finally { this.busy = false; }

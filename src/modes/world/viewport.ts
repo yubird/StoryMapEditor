@@ -23,7 +23,6 @@ interface WorldViewport {
   ctx: CanvasRenderingContext2D;
   state: WorldState;
   scale: number;
-  readOnly: boolean;
   tool: string;
   selectedLabel: string | null;
   selectedLandmark: string | null;
@@ -48,7 +47,7 @@ export function renderWorldViewport(view: WorldViewport): void {
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0); ctx.fillStyle = '#202328'; ctx.fillRect(0, 0, width, height);
   const ruler = CANVAS_METRICS.rulerPx;
   ctx.save(); ctx.beginPath(); ctx.rect(ruler, ruler, width - ruler, height - ruler); ctx.clip(); drawDocument(ctx, doc, view.scale, x, y, true, undefined, view.brush.shapeId, undefined, displayExcluded.size ? displayExcluded : undefined,view.draft);
-  const label = doc.labels.find(/** 選択した範囲を描く。@param item 名称範囲 @returns 対象か */ item => item.id === view.selectedLabel); if (label) { outline(ctx, label.cells, view.scale, x, y, '#26734c'); drawNameAnchor(ctx, label.cells, view.scale, x, y, view.readOnly); }
+  const label = doc.labels.find(/** 選択した範囲を描く。@param item 名称範囲 @returns 対象か */ item => item.id === view.selectedLabel); if (label) { outline(ctx, label.cells, view.scale, x, y, '#26734c'); drawNameAnchor(ctx, label.cells, view.scale, x, y); }
   if (view.nameCells.size) outline(ctx, [...view.nameCells], view.scale, x, y, '#26734c');
   if (view.gesture && view.tool === 'name') { const a = view.gesture.start, b = view.gesture.last; ctx.strokeStyle = '#26734c'; ctx.lineWidth = 2; ctx.strokeRect(x + Math.min(a.x, b.x) * view.scale, y + Math.min(a.y, b.y) * view.scale, (Math.abs(a.x - b.x) + 1) * view.scale, (Math.abs(a.y - b.y) + 1) * view.scale); }
   const settingRoute = view.tool === 'set-route';

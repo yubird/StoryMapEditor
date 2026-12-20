@@ -80,16 +80,16 @@ export async function requestFloorplan(page: Page): Promise<void> {
   ).toBe(true);
 }
 
-/** 作品を開いた後のワールド画面から対象地域へ入る。@param page 画面 @param readOnly 閲覧専用か @returns 完了 */
-export async function enterRegionFromWorld(page: Page, readOnly = false): Promise<void> {
+/** 作品を開いた後のワールド画面から対象地域へ入る。@param page 画面 @returns 完了 */
+export async function enterRegionFromWorld(page: Page): Promise<void> {
   const canvas = page.getByLabel('ワールド表示キャンバス');
   await expect(canvas).toBeVisible();
-  const offset = VIEW_MARGIN - (readOnly ? 200 : 0), stage = page.locator('.world-stage'); await stage.evaluate(/** 試験用地域ポイントを表示範囲に戻す。@param element 表示領域 @param margin スクロール位置 @returns なし */ (element, margin) => element.scrollTo(margin, margin), offset);
+  const offset = VIEW_MARGIN, stage = page.locator('.world-stage'); await stage.evaluate(/** 試験用地域ポイントを表示範囲に戻す。@param element 表示領域 @param margin スクロール位置 @returns なし */ (element, margin) => element.scrollTo(margin, margin), offset);
   await expect.poll(/** ワールドのスクロール位置を確認する。@param なし @returns 左上位置 */ () => stage.evaluate(/** 左上位置を読む。@param element 表示領域 @returns 座標 */ element => [element.scrollLeft, element.scrollTop])).toEqual([offset, offset]);
   const box = (await canvas.boundingBox())!;
   const zoom = Number((await page.locator('.world-zoom').locator('input').inputValue()).replace('%', '')) / 100, scale = 16 * zoom;
   await page.mouse.click(box.x + CANVAS_METRICS.rulerPx + VIEW_MARGIN - offset + 2.5 * scale, box.y + CANVAS_METRICS.rulerPx + VIEW_MARGIN - offset + 2.5 * scale);
-  const openBtn = page.getByRole('button', { name: readOnly ? '地域を閲覧' : '地域を編集', exact: true });
+  const openBtn = page.getByRole('button', { name: '地域を編集', exact: true });
   await expect(openBtn).toBeEnabled({ timeout: 30000 });
   await openBtn.click();
   await expect(page.locator('#map-canvas')).toBeVisible({ timeout: 30000 });

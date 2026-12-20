@@ -56,14 +56,14 @@ export class LightEditor {
     return candidate(view,at,'walls' in view ? this.root() : undefined);
   }
 
-  /** 地形階段を描く範囲に既設光源があるか確認する。@param view 図面 @param cells 対象範囲 @returns 拒否理由または空文字 */
+  /** 段差を描く範囲に既設光源があるか確認する。@param view 図面 @param cells 対象範囲 @returns 拒否理由または空文字 */
   terrainStairIssue(view: View, cells: CellKey[]): string {
     const lights = view.lights;
     if (!lights?.length) return '';
     const area = new Set(cells);
     for (const light of lights) {
       const at = key(light.cell.x,light.cell.y);
-      if (area.has(at) && supportsStairs(view.paint[at])) return '光源に重なる位置には階段を配置できません。';
+      if (area.has(at) && supportsStairs(view.paint[at])) return '光源に重なる位置には段差を配置できません。';
     }
     return '';
   }
@@ -112,14 +112,14 @@ export class LightEditor {
     this.preview=undefined;
     commit();
   }
-  /** 位置を押して選択・配置・消去する。@param view 図面 @param at ポインタ @param selecting 選択ツール @param erasing 消しゴム @param readonly 閲覧専用か @param notify エラー通知 @param refresh 選択確定後の再描画 @returns 操作したか、貼付の確定を待つ場合は完了通知 */
-  down(view:View,at:Cell,selecting:boolean,erasing:boolean,readonly:boolean,notify:(text:string,error:boolean)=>void,refresh:()=>void):boolean | Promise<void> {
+  /** 位置を押して選択・配置・消去する。@param view 図面 @param at ポインタ @param selecting 選択ツール @param erasing 消しゴム @param notify エラー通知 @param refresh 選択確定後の再描画 @returns 操作したか、貼付の確定を待つ場合は完了通知 */
+  down(view:View,at:Cell,selecting:boolean,erasing:boolean,notify:(text:string,error:boolean)=>void,refresh:()=>void):boolean | Promise<void> {
     if (erasing || !(this.active || this.pasting || selecting && this.shown)) {this.selected=undefined;return false;}
     const target=this.candidate(view,at);
     const found=this.list().find(/** セル内の光源を選ぶ。@param item 光源 @returns 一致するか */ item=>item.cell.x===target.cell.x && item.cell.y===target.cell.y);
-    if (found && !this.pasting) { this.selected=found; this.dragging=!readonly; this.preview=undefined; return true; }
+    if (found && !this.pasting) { this.selected=found; this.dragging=true; this.preview=undefined; return true; }
     this.selected=undefined;
-    if (readonly || !(this.active || this.pasting)) return false;
+    if (!(this.active || this.pasting)) return false;
     const copied = this.pasting ? this.copied : undefined;
     const ready = this.prepareCeiling(view, copied);
     if (ready) {
@@ -182,8 +182,8 @@ export class LightEditor {
     this.selected = undefined;
     commit();
   }
-  /** 右ペインの選択と編集欄を更新する。@param view 図面 @param readonly 閲覧専用か @param refresh 再描画 @returns なし */
-  inspect(view:View,readonly:boolean,refresh:()=>void):void {
+  /** 右ペインの選択と編集欄を更新する。@param view 図面 @param refresh 再描画 @returns なし */
+  inspect(view:View,refresh:()=>void):void {
     if (!(this.selected || this.active)) return;
     if(this.active) {element('#brush-controls').hidden=true;for(const b of document.querySelectorAll('#map-tools .active,#plan-tools .active')) b.classList.remove('active');}
     for(const b of document.querySelectorAll('[data-action="light"]')) b.classList.toggle('active',this.active);
@@ -193,7 +193,6 @@ export class LightEditor {
     const light=this.selected;
     if (!light) { element('#selection-info').textContent='選択されていません';return; }
     inspectorSelection(element('#selection-info'),'光源',light.name,undefined,details(light));
-    if (readonly) return;
     actions.append(themedButton('光源を編集',this.edit.bind(this,view,light,refresh)),themedButton('光源を削除',/** 選択した光源を削除する。@param なし @returns なし */ ()=>{this.remove();refresh();}));
   }
   /** 一覧から適合する設定を選び適用する。@param view 図面 @param light 対象 @param refresh 再描画 @returns 一覧表示の準備完了 */

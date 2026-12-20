@@ -15,7 +15,7 @@
 | 通行 | [ルートの新規作成・再編集](editor.route-search.md#ルート設定) ｜ [地域・目印への接続](#ワールドのツールとルート接続) ｜ [ルート探索](editor.route-search.md#ルート探索) |
 | 設置物 | [設置物の一覧](editor.placements.md) ｜ [地域・目印・コメントの位置](#地域目印コメントの位置) ｜ [名称範囲の形状変更](../../../DESIGN.md#名称範囲と範囲を持つ設置物) |
 
-[下書き画像調整状態](editor.draft-image-adjustment.md) ｜ [閲覧専用時に使えるツール](../L4/ui.modes.md#閲覧専用時)
+[下書き画像調整状態](editor.draft-image-adjustment.md)
 
 ## ワールドと地域の編集
 
@@ -102,5 +102,5 @@
 | テスト | 1kmの交点にルートを接続し地域と目印の移動後も交点を維持する | 移動と接続の保持を確認する | [editor.world.spec.ts](../../../tests/ST/L5/browser/editor.world.spec.ts) |
 | 実装 | `loadFile`・`openWorkRegion`・`returnToWorld` | 作品を開き、編集状態を保持してワールドと地域を行き来する | [作品の開閉](../../../src/app/document-session.ts) |
 | 実装 | `openRegion`・`suspend`・`resume` | 地域へ移動し、ワールドの表示位置を保持する | [ワールド](../../../src/modes/world/editor.ts) |
-| テスト | 製品版の作品読込状態と閲覧専用ワールドのフロート表示 | 通常と閲覧専用での読み込みを確認する | [閲覧専用](../../../tests/ST/L4/desktop/ui.read-only.e2e.ts) |
+| テスト | 作品読込後の状態表示と編集用パレットを確認する | ワールドを開いて地域へ移るまでの状態表示とパレットを確認する | [ui.region-entry.spec.ts](../../../tests/ST/L4/browser/ui.region-entry.spec.ts) |
 | テスト | ワールドの下書きで線分重複を迂回し、確定前の変更を破棄できる | ルート下書きの修正と取消を確認する | [ルート設定](../../../tests/ST/L5/browser/editor.route-search.spec.ts) |

@@ -9,7 +9,7 @@
 | 移動 | 入口と移動後の状態 |
 | --- | --- |
 | ワールドから地域へ | [地域ポイント](../../../../specs/L5/editor.world.md#ワールドのツールとルート接続)から開く。検証状況による制限は[地域と間取りの入場制限](../../../../specs/L4/ui.region-entry.md)を参照。 |
-| 地域から間取りへ | 施設または駅から開く。[初回作成時の敷地の引き継ぎ](../../../../specs/L5/editor.floorplan-editing.md#描画域と編集刻み)と[閲覧時の制限](../../../../specs/L4/ui.read-only.md#閲覧専用の表示)がある。 |
+| 地域から間取りへ | 施設または駅から開く。[初回作成時の敷地の引き継ぎ](../../../../specs/L5/editor.floorplan-editing.md#描画域と編集刻み)と[閲覧時の制限](https://github.com/yubird/StoryMapEditor/blob/4d403e7595fee3c8c849eb2c74304c17a460e5d9/docs/specs/L4/ui.read-only.md#閲覧専用の表示)がある。 |
 | 上位の図面へ | [表示バーのパンくず](../../../../specs/L4/ui.application-menu.md#表示バーと右ペイン)から戻る。倍率・表示位置・未保存の編集は[モードの移動と保存](../../../../specs/L5/editor.world.md#モードの移動と保存)を参照。 |
 
 ## 下書き画像

@@ -87,12 +87,10 @@ interface Host {
   presetBusy(): boolean;
   allowReviewFinish(): Promise<boolean>;
   fixturePresets(): import('../../features/fixture-presets/model.ts').PresetCollection | undefined;
-  readOnly(): boolean;
 }
 type PlanTool = 'tunnel' | 'structure' | ObjectKind | 'name' | 'name-brush' | 'name-place' | 'dig' | 'fill' | 'level-stairs' | 'ladder' | 'stairs' | 'room' | 'select' | 'cut' | 'site' | 'site-erase' | 'floor-erase' | `floor-${FloorMaterial}` | EnvironmentTool | 'station' | 'wall' | 'fence' | 'pillar' | PlanFixture['kind'];
 type Selection = {kind:'building';id:string} | {kind:'structure'} | { kind: 'rooms'; ids: string[] } | { kind: 'floor'; material: FloorMaterial; cells: CellKey[] } | TerrainSelection | { kind: 'multiple'; ids: string[] } | { kind: 'object' | 'label' | 'connection' | 'station' | 'room' | 'wall' | 'fixture' | 'pillar'; id: string } | LineSelection | { kind: 'all' } | null;
 interface Gesture { buildingLabel?:PlanBuilding; chooseRoomOperation?: boolean; roomIds?: string[]; pillar?: PlanPillar; originalPillar?: PlanPillar; roomLabel?: PlanRoom; floor?: Extract<Selection, { kind: 'floor' }>; placement?: PlacementCheck; erase?: boolean; object?: PlanObject; label?: NameRange; before: MapDocument; connection?: LevelConnection; entranceId?: string; station?: Facility; mode: 'building-label' | 'structure-move' | 'room-axis' | 'connection-create' | 'pillar-create' | 'pillar-move' | 'pillar-resize' | 'room-label' | 'floor-move' | 'floor-resize' | 'object-move' | 'object-resize' | 'object-label' | 'name-range' | 'stairs-range' | 'name-label' | 'name-move' | 'name-resize' | 'connection-move' | 'entrance' | 'station-move' | 'station-resize' | 'station-label' | 'room' | 'paint' | 'wall' | 'resize' | 'move' | 'fixture' | 'fixture-resize'; start: Cell; last: Cell; fine: boolean; wall?: PlanWall; fixture?: PlanFixture; anchor?: 'start' | 'end'; offset?: number; skipped?: boolean; delta?: Cell; notice?: string }
-
 
 /** 画面要素を取得する。@param selector セレクタ @returns 要素 */
 function element<T extends HTMLElement>(selector: string): T { return document.querySelector<T>(selector)!; }
@@ -433,7 +431,7 @@ export class FloorplanEditor {
   /** 右ペインと右クリックで同じ建物操作を使う。@param actions 追加先 @returns なし */
   private buildingControls(actions: HTMLElement): void {
     const building = this.selectedBuilding();
-    if (!building || this.host.readOnly()) return;
+    if (!building) return;
     this.button(actions, 'plan-building-settings', '建物を設定');
     this.button(actions, 'plan-building-name', '表示を設定');
     this.button(actions, 'plan-building-center', '名称を中央に戻す');
@@ -636,7 +634,7 @@ export class FloorplanEditor {
   }
   /** 既存の種類・開口・板戸設定を下書きで編集する。@param fixture 建具 @returns 完了 */
   private async editLegacyFixtureSettings(fixture: PlanFixture): Promise<void> {
-    if (this.host.readOnly()) return;
+
     const content = document.createElement('div');
     content.className = 'inspector-actions';
     let draft = fixture;
@@ -668,7 +666,7 @@ export class FloorplanEditor {
     const kind = fixtures[0].kind; if (fixtures.some(/** 種類を確認する。@param item 建具 @returns 異なるか */ item => item.kind !== kind || !item.configuration)) return;
     const choices = kind === 'door' ? collection.doors : collection.windows;
     const division = this.plan()!.division;
-    const values = await this.fixtureConfirmation.open(kind, fixtures.map(/** 確認画面へ渡す値を作る。@param item 建具 @returns 確認用設定 */ item => { const range = fixtureOffsets(item, division); return { ceilingHeightCm:this.fixtureCeiling(item),configuration: item.configuration!, widthMeters: (range.end - range.start) / division, ...(item.kind === 'window' ? { shutters: item.shutters } : {}) }; }), choices, this.host.readOnly());
+    const values = await this.fixtureConfirmation.open(kind, fixtures.map(/** 確認画面へ渡す値を作る。@param item 建具 @returns 確認用設定 */ item => { const range = fixtureOffsets(item, division); return { ceilingHeightCm:this.fixtureCeiling(item),configuration: item.configuration!, widthMeters: (range.end - range.start) / division, ...(item.kind === 'window' ? { shutters: item.shutters } : {}) }; }), choices);
     if (!values) return;
     const changed = fixtures.some(/** 変更の有無を調べる。@param item 建具 @returns 異なるか */ item => (values.configuration !== undefined && JSON.stringify(presetDimensions(kind,values.configuration,this.fixtureCeiling(item) ?? 220)) !== JSON.stringify(item.configuration)) || (kind === 'window' && values.shutters !== undefined && values.shutters !== item.shutters));
     if (!changed) return;
@@ -847,22 +845,6 @@ export class FloorplanEditor {
   }
   /** 表示階の占有範囲から接続を探す。@param at 分割セル位置 @returns 接続または未定義 */
   private connectionAt(at: Cell): LevelConnection | undefined { const plan = this.plan()!, value = key(Math.floor(at.x), Math.floor(at.y)); for (const connection of this.connections()) if (layoutLevelCells(connection,floorNumber(plan),plan.division).includes(value)) return connection; return undefined; }
-  /** 編集を伴わずクリック位置の要素を選択する。@param event ポインタ @returns なし */
-  selectReadOnly(event: PointerEvent): void {
-    const plan=this.plan();if(!plan || event.button!==0)return;const at=this.at(event);
-    if(at.x<0||at.y<0||at.x>plan.cols*plan.division||at.y>plan.rows*plan.division)return;
-    if (this.tool === 'structure') {
-      const building = this.buildingNameAt(at) ?? this.structure.registeredAt(at);
-      this.selection = building ? { kind: 'building', id: building.id } : null;
-      this.host.refresh();
-      return;
-    }
-    const pillar=excluded.has('pillar') ? undefined : pillarAt(plan,at),object=this.objectAt(at),station=this.stationAt(at) ?? this.stationNameAt(at),room=this.roomNameAt(at),wall=this.selectableWall(at),fixture=wall&&this.fixtureAt(wall,at);
-    const labels = excluded.has('name-place') ? [] : plan.labels ?? [];
-    const label = [...labels].reverse().find(/** 描画した文字を選ぶ。@param item 名称範囲 @returns 文字に命中したか */ item => this.nameTextHit(item, at)) ?? shapeAt(labels, at, plan.division);
-    this.selection=pillar?{kind:'pillar',id:pillar.id}:object?{kind:'object',id:object.id}:station?{kind:'station',id:station.id}:room?{kind:'room',id:room.id}:fixture?{kind:'fixture',id:fixture.id}:wall?{kind:'wall',id:wall.id}:label?{kind:'label',id:label.id}:this.floorAt(at)??this.terrainAt(plan,at);
-    this.host.refresh();
-  }
   /** ポインタ操作を開始する。@param event 開始 @returns 操作完了 */
   async down(event: PointerEvent): Promise<void> {
     if(this.buildingReview || this.checkingBuildings)return;

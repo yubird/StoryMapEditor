@@ -12,7 +12,7 @@ async function expectFileCommandTooltips(page: Page, selector: string): Promise<
   const header = page.locator(selector);
   const tooltip = page.getByRole('tooltip');
   for (const [name, shortcut] of [
-    ['新規作成', '⌘N'], ['作品を開く', '⌘O'], ['作品を閲覧専用で開く', ''],
+    ['新規作成', '⌘N'], ['作品を開く', '⌘O'],
     ['保存', '⌘S'], ['PNG出力', '⌘⇧E'], ['戻す', '⌘Z'], ['やり直す', '⌘⇧Z'],
   ]) {
     const button = header.locator(`wa-button[data-tooltip=${JSON.stringify(name)}]`);
@@ -34,50 +34,41 @@ test('検証中はワールドパレットを削除できない', /** 削除制�
   const dialog = page.locator('.palette-editor:visible'); await dialog.locator('[data-palette-remove]').last().click(); await expect(dialog.getByRole('status')).toContainText('検証中'); await expect(dialog.locator('.palette-row')).toHaveCount(2); await dialog.getByRole('button', { name: 'キャンセル', exact: true }).click();
 });
 
-for (const readOnly of [false, true]) {
-  test(`作品読込後の状態表示と${readOnly ? '閲覧用のフロート操作' : '編集用パレット'}を確認する`, /** 作品から地域に移るまでの画面を確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
-    const { files } = await sampleWorkFiles(), blob = await createPackageZip(files); await page.goto('/');
-    const chooser = page.waitForEvent('filechooser'); await page.locator('#empty-map').getByRole('button', { name: readOnly ? '作品を閲覧専用で開く' : '作品を開く', exact: true }).click();
-    await (await chooser).setFiles({ name: 'work.smepkg', mimeType: 'application/x-smepkg', buffer: Buffer.from(await blob.arrayBuffer()) }); await expect(page.getByLabel('ワールド表示キャンバス')).toBeVisible();
-    await expect.poll(/** 初期の図面位置を調べる。@param なし @returns 表示位置 */ () => page.locator('.world-stage').evaluate(/** スクロール位置を取る。@param stage 表示枠 @returns 左上 */ stage => [stage.scrollLeft, stage.scrollTop])).toEqual([480, 480]);
-    await expect(page.locator('.world-status')).not.toContainText('読み込んでいます'); await expect(page.locator('#status')).toHaveText('作品を読み込みました。'); await expect(page.locator('#toast')).toBeHidden();
-    const tools = page.locator('.world-tools'), main = page.locator('.world-main'), map = page.locator('.world-map-area'), info = page.locator('.world-info');
-    if (readOnly) {
-      await expect(tools).toHaveCSS('position', 'absolute'); const mainBox = (await main.boundingBox())!, mapBox = (await map.boundingBox())!, toolBox = (await tools.boundingBox())!, infoBox = (await info.boundingBox())!;
-      expect(mapBox.x).toBe(mainBox.x); expect(infoBox.x).toBe(mapBox.x + mapBox.width); expect(toolBox.x).toBeGreaterThan(mapBox.x); expect(toolBox.x + toolBox.width).toBeLessThan(infoBox.x);
-      const visible = tools.locator('button:visible'); await expect(visible).toHaveCount(3);
-      for (const name of ['選択', '計測', 'ルート探索']) await expect(tools.getByRole('button', { name, exact: true })).toBeVisible();
-      await tools.getByRole('button', { name: '計測', exact: true }).click(); await expect(tools.getByRole('button', { name: '計測', exact: true })).toHaveAttribute('aria-pressed', 'true');
-      await tools.getByRole('button', { name: '選択', exact: true }).click();
-    } else {
-      await expect(tools).toHaveCSS('position', 'static'); const mainBox = (await main.boundingBox())!, mapBox = (await map.boundingBox())!; expect(mapBox.x).toBeGreaterThan(mainBox.x);
-      const header = page.locator('.world-header');
-      await expect(header.getByRole('button', { name: '戻す', exact: true })).toBeDisabled();
-      await expect(header.getByRole('button', { name: 'やり直す', exact: true })).toBeDisabled();
-      await expectFileCommandTooltips(page, '.world-header');
-    }
-    await clickWorld(page, 8, 12); const open = page.getByRole('button', { name: readOnly ? '地域を閲覧' : '地域を編集', exact: true }); await expect(open).toBeEnabled(); await open.click();
-    const status = page.locator('#status');
-    await expect(page.locator('#map-tools')).toBeVisible(); await expect(status).toBeEmpty(); await expect(page.locator('#toast')).toBeHidden();
-    if (!readOnly) await expectFileCommandTooltips(page, '.shell .header');
-    const work = await WorkPackage.open(blob), facility = (await work.loadRegion(work.regions[0].id)).document.facilities.find(/** 間取り付き施設を探す。@param item 施設 @returns 間取りがあるか */ item => !!item.floorplanId)!;
-    await page.locator('#map-canvas').click({ position: await canvasPoint(page, { x: 2.5, y: 2.5 }) });
-    await page.getByRole('button', { name: readOnly ? '間取りを閲覧' : '間取りを編集', exact: true }).click();
-    await expect(page.locator('#plan-tools')).toBeVisible();
-    if (!readOnly) await expectFileCommandTooltips(page, '.shell .header');
-    await expect(page.locator('#map-name')).toContainText(`${facility.name}`); await expect(page.locator('.level-breadcrumb [slot=trigger], .level-breadcrumb:not(:has(wa-dropdown))')).toHaveText('1階');
-    await expect(status).toBeEmpty();
-    await expect(page.locator('#toast')).toBeHidden();
-    await switchFloor(page, '2階');
-    await expect(page.locator('#map-name')).toContainText(`${facility.name}`); await expect(page.locator('.level-breadcrumb [slot=trigger], .level-breadcrumb:not(:has(wa-dropdown))')).toHaveText('2階');
-    await expect(status).toBeEmpty();
-    await page.locator('[data-action=map-back]').click();
-    await expect(page.locator('#map-tools')).toBeVisible();
-    await expect(page.locator('#map-name [data-action=rename]')).toHaveText('形式参照用の地域');
-    await expect(status).toBeEmpty();
-    await expect(page.locator('#toast')).toBeHidden();
-  });
-}
+test(`作品読込後の状態表示と編集用パレットを確認する`, /** 作品から地域に移るまでの画面を確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
+  const { files } = await sampleWorkFiles(), blob = await createPackageZip(files); await page.goto('/');
+  const chooser = page.waitForEvent('filechooser'); await page.locator('#empty-map').getByRole('button', { name: '作品を開く', exact: true }).click();
+  await (await chooser).setFiles({ name: 'work.smepkg', mimeType: 'application/x-smepkg', buffer: Buffer.from(await blob.arrayBuffer()) }); await expect(page.getByLabel('ワールド表示キャンバス')).toBeVisible();
+  await expect.poll(/** 初期の図面位置を調べる。@param なし @returns 表示位置 */ () => page.locator('.world-stage').evaluate(/** スクロール位置を取る。@param stage 表示枠 @returns 左上 */ stage => [stage.scrollLeft, stage.scrollTop])).toEqual([480, 480]);
+  await expect(page.locator('.world-status')).not.toContainText('読み込んでいます'); await expect(page.locator('#status')).toHaveText('作品を読み込みました。'); await expect(page.locator('#toast')).toBeHidden();
+  const tools = page.locator('.world-tools'), main = page.locator('.world-main'), map = page.locator('.world-map-area');
+  {
+    await expect(tools).toHaveCSS('position', 'static'); const mainBox = (await main.boundingBox())!, mapBox = (await map.boundingBox())!; expect(mapBox.x).toBeGreaterThan(mainBox.x);
+    const header = page.locator('.world-header');
+    await expect(header.getByRole('button', { name: '戻す', exact: true })).toBeDisabled();
+    await expect(header.getByRole('button', { name: 'やり直す', exact: true })).toBeDisabled();
+    await expectFileCommandTooltips(page, '.world-header');
+  }
+  await clickWorld(page, 8, 12); const open = page.getByRole('button', { name: '地域を編集', exact: true }); await expect(open).toBeEnabled(); await open.click();
+  const status = page.locator('#status');
+  await expect(page.locator('#map-tools')).toBeVisible(); await expect(status).toBeEmpty(); await expect(page.locator('#toast')).toBeHidden();
+  await expectFileCommandTooltips(page, '.shell .header');
+  const work = await WorkPackage.open(blob), facility = (await work.loadRegion(work.regions[0].id)).document.facilities.find(/** 間取り付き施設を探す。@param item 施設 @returns 間取りがあるか */ item => !!item.floorplanId)!;
+  await page.locator('#map-canvas').click({ position: await canvasPoint(page, { x: 2.5, y: 2.5 }) });
+  await page.getByRole('button', { name: '間取りを編集', exact: true }).click();
+  await expect(page.locator('#plan-tools')).toBeVisible();
+  await expectFileCommandTooltips(page, '.shell .header');
+  await expect(page.locator('#map-name')).toContainText(`${facility.name}`); await expect(page.locator('.level-breadcrumb [slot=trigger], .level-breadcrumb:not(:has(wa-dropdown))')).toHaveText('1階');
+  await expect(status).toBeEmpty();
+  await expect(page.locator('#toast')).toBeHidden();
+  await switchFloor(page, '2階');
+  await expect(page.locator('#map-name')).toContainText(`${facility.name}`); await expect(page.locator('.level-breadcrumb [slot=trigger], .level-breadcrumb:not(:has(wa-dropdown))')).toHaveText('2階');
+  await expect(status).toBeEmpty();
+  await page.locator('[data-action=map-back]').click();
+  await expect(page.locator('#map-tools')).toBeVisible();
+  await expect(page.locator('#map-name [data-action=rename]')).toHaveText('形式参照用の地域');
+  await expect(status).toBeEmpty();
+  await expect(page.locator('#toast')).toBeHidden();
+});
 
 test('ツールとワールド・地域・間取り・階を切り替えると前のステータスを消す', /** 切替前にエラーや操作の案内を実際に表示させる。@param fixture 画面 @returns 完了 */ async ({ page }) => {
   const { files } = await sampleWorkFiles(), blob = await createPackageZip(files);

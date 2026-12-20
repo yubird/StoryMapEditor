@@ -9,7 +9,7 @@ import { packageFixture } from '../../../helpers/package.ts';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { WorkPackage } from '../../../../src/features/persistence/work-package.ts';
-import { quitApp, workRegionStore, viewerMenu } from '../../../helpers/desktop-editor.ts';
+import { quitApp, workRegionStore, editMenuState } from '../../../helpers/desktop-editor.ts';
 
 /** アプリの上部ボタンから地域パレットを操作する。@param なし @returns 検証完了 */
 async function nativePalette(): Promise<void> {
@@ -23,7 +23,7 @@ async function nativePalette(): Promise<void> {
     await page.locator('.extension-panel-rail').getByRole('button', { name: 'カラーパレット', exact: true }).click(); await expect(page.getByRole('dialog').getByRole('heading')).toHaveText('カラーパレット');
     await expect(page.getByRole('dialog').locator('.palette-row')).toHaveCount(1);
     await page.getByRole('dialog').locator('.fixture-preset-name').first().focus();
-    await expect.poll(/** 一覧の選択ボタンではカットを禁止する。@param なし @returns 有効状態 */ async () => (await application.evaluate(viewerMenu)).cut).toBe(false);
+    await expect.poll(/** 一覧の選択ボタンではカットを禁止する。@param なし @returns 有効状態 */ async () => (await application.evaluate(editMenuState)).cut).toBe(false);
     await page.getByRole('dialog').getByRole('button', { name: '追加する', exact: true }).click();
     await page.getByRole('dialog').getByRole('textbox', { name: '名称' }).fill('ネイティブ色');
     await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();

@@ -15,20 +15,20 @@ import type { FloorplanEditor } from './editor.ts';
 
 interface Viewport { left: number; top: number; width: number; height: number }
 
-/** 間取りの画面と選択ガイドを描く。@param ctx 描画先 @param plan 表示する階 @param editor 間取りの操作状態 @param scale 基準セルの表示幅 @param viewport 表示範囲 @param sizeLabel 拡縮寸法の表示先 @param hiddenTunnel 仮表示で隠すトンネルID @param hiddenShapeId 下書き表示に置き換える対象ID @param drawAllSelection 全体選択の表示処理 @param readOnly 閲覧専用か @param dimObjects 光源配置中に家具・景観を薄く表示するか @param draft 編集用の下書き @returns なし */
+/** 間取りの画面と選択ガイドを描く。@param ctx 描画先 @param plan 表示する階 @param editor 間取りの操作状態 @param scale 基準セルの表示幅 @param viewport 表示範囲 @param sizeLabel 拡縮寸法の表示先 @param hiddenTunnel 仮表示で隠すトンネルID @param hiddenShapeId 下書き表示に置き換える対象ID @param drawAllSelection 全体選択の表示処理 @param dimObjects 光源配置中に家具・景観を薄く表示するか @param draft 編集用の下書き @returns なし */
 export function drawFloorplanViewport(
   ctx: CanvasRenderingContext2D, plan: Floorplan, editor: FloorplanEditor, scale: number,
   { left, top, width, height }: Viewport, sizeLabel: HTMLElement, hiddenTunnel: string | undefined, hiddenShapeId: string | undefined,
-  drawAllSelection: (cols: number, rows: number, width: number, height: number) => void, readOnly: boolean, dimObjects = false, draft?: import('../../features/draft-images/render.ts').DraftLayer,
+  drawAllSelection: (cols: number, rows: number, width: number, height: number) => void, dimObjects = false, draft?: import('../../features/draft-images/render.ts').DraftLayer,
 ): void {
   const ox = CANVAS_METRICS.rulerPx + VIEW_MARGIN - left, oy = CANVAS_METRICS.rulerPx + VIEW_MARGIN - top;
-  drawFloorplan(ctx, plan, scale, ox, oy, true, !hiddenShapeId && editor.selection && 'id' in editor.selection ? editor.selection.id : undefined, editor.gesture?.wall, editor.gesture?.fixture, editor.connections(), editor.reference(), editor.gesture?.pillar, hiddenTunnel, editor.selection?.kind === 'multiple' ? new Set(editor.selection.ids) : undefined, hiddenShapeId, readOnly, dimObjects, displayExcluded.size ? displayExcluded : undefined,draft);
+  drawFloorplan(ctx, plan, scale, ox, oy, true, !hiddenShapeId && editor.selection && 'id' in editor.selection ? editor.selection.id : undefined, editor.gesture?.wall, editor.gesture?.fixture, editor.connections(), editor.reference(), editor.gesture?.pillar, hiddenTunnel, editor.selection?.kind === 'multiple' ? new Set(editor.selection.ids) : undefined, hiddenShapeId, dimObjects, displayExcluded.size ? displayExcluded : undefined,draft);
   if (editor.gesture?.mode === 'connection-move') drawLevelConnections(ctx, [editor.gesture.connection!], scale, ox, oy, editor.isLowerSide(editor.gesture.connection!), true, !editor.gesture.notice, plan.walls, plan.division);
   if (editor.connectionPreview) drawLevelConnections(ctx, [editor.connectionPreview], scale, ox, oy, editor.isLowerSide(editor.connectionPreview), true, !editor.lightConnectionIssue(editor.connectionPreview) && canPlaceConnection(editor.facility()!.floorplan!, editor.connectionPreview), plan.walls, plan.division);
   if (editor.nameCells.size) outline(ctx, [...editor.nameCells], scale / plan.division, ox, oy, '#4c8d61');
   if (editor.gesture?.mode === 'name-range' || editor.gesture?.mode === 'stairs-range') outline(ctx, rectangle(editor.gesture.start, editor.gesture.last), scale / plan.division, ox, oy, '#447953');
   if (editor.selection?.kind === 'terrain' || editor.selection?.kind === 'floor') outline(ctx, editor.selection.cells, scale / plan.division, ox, oy, '#2c7653');
-  if (editor.selection?.kind === 'floor') drawNameAnchor(ctx, editor.selection.cells, scale / plan.division, ox, oy, readOnly);
+  if (editor.selection?.kind === 'floor') drawNameAnchor(ctx, editor.selection.cells, scale / plan.division, ox, oy);
   if(editor.buildingsVisible && !editor.checkingBuildings)drawBuildings(ctx,editor.facility()!.floorplan!,plan,scale,ox,oy,editor.selection?.kind==='building' ? editor.selection.id : undefined);
   const structure=(editor.structureConfirmation??editor.structureSelection)?.levels[floorNumber(plan)];
   if(structure)drawStructureSelection(ctx,plan,[...new Set([...structure.floors,...structure.site])],structure.walls,scale,ox,oy);
