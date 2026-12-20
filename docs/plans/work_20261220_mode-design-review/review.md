@@ -1,6 +1,6 @@
 # モード間の操作と実装の照合
 
-[計画の確認事項](README.md#ai側確認事項) ｜ [モード一覧の草案](draft/L4/ui.modes.md) ｜ [移行対応表](inventory.md#移行対応表)
+[計画の確認事項](README.md#ai側確認事項) ｜ [モード一覧の草案](../../specs/L4/ui.modes.md) ｜ [移行対応表](inventory.md#移行対応表) ｜ [正式仕様](../../specs/L4/ui.modes.md)
 
 対象は [#24](https://github.com/yubird/StoryMapEditor/issues/24)、アプリ 1.5.0、分岐元 `163fe72cd41fd3cc69fde49d294a0e704ca362c5`。試作を記録した `3b323d6` までアプリの変更はない。[親 Issue の照合手順](https://github.com/yubird/StoryMapEditor/issues/12)に沿って、仕様判断と動作確認を分ける。以下の「試験」は既存の試験コードが確認している範囲。今回実行したのは[パレットの判定比較](#パレットの判定比較)と文書検査。実機での再現は未確認。
 
@@ -68,7 +68,7 @@
 
 #### パレットの判定比較
 
-Node.js 26.15.1 で [モード一覧](draft/L4/ui.modes.md)の43行をツールIDに対応付け、各条件でボタンとセクションを模したオブジェクトに表示更新を適用。非表示・無効・受付の値を期待値と比較し **3,542件すべて一致**。実際のクリック、キー操作、DOMのフォーカスや配置結果は含まない。
+Node.js 26.15.1 で [モード一覧](../../specs/L4/ui.modes.md)の43行をツールIDに対応付け、各条件でボタンとセクションを模したオブジェクトに表示更新を適用。非表示・無効・受付の値を期待値と比較し **3,542件すべて一致**。実際のクリック、キー操作、DOMのフォーカスや配置結果は含まない。
 
 | 条件 | 件数 | 期待値 |
 | --- | ---: | --- |
@@ -85,21 +85,21 @@ Node.js 26.15.1 で [モード一覧](draft/L4/ui.modes.md)の43行をツールI
 
 ### D05 選択と取消
 
-**共通規則と状態ごとの例外**。[図面ツールのEscape操作](../../../DESIGN.md#図面ツールのescape操作)と[状態一覧](draft/L4/ui.modes.md#状態)。
+**共通規則と状態ごとの例外**。[図面ツールのEscape操作](../../../DESIGN.md#図面ツールのescape操作)と[状態一覧](../../specs/L4/ui.modes.md#状態)。
 
 [ワールドの keyboard](../../../src/modes/world/editor.ts) と [地域・間取りの cancelEditorStep](../../../src/app/editor.ts) はメニュー、作図や計測の入力、待機中のツールを区別する。図面へキー入力を戻す処理を共有し、メニューを開いたボタンへ戻る例外がある。[ルートの cancel](../../../src/features/routing/line-editor.ts) は新規下書きと再編集を区別。[間取りの cancelRangeEdit](../../../src/modes/floorplan/editor.ts) は床材と部屋の復帰先を区別する。単純な一括リセットにはまとめない。
 
-[待機中の Escape と次の Enter](../../../tests/ST/L4/browser/ui.mode-navigation.spec.ts)、[形状パレットの1手と全体取消](../../../tests/ST/L5/browser/editor.shape-brush.spec.ts)、[ルートの確定・取消](../../../tests/ST/L5/browser/editor.route-search.spec.ts)を確認。貼り付けは[設置物](draft/L5/editor.placements.md#貼り付け先選択状態)、棟と部屋は[間取り](draft/L5/editor.floorplan-editing.md#建物)から各操作へ進む。
+[待機中の Escape と次の Enter](../../../tests/ST/L4/browser/ui.mode-navigation.spec.ts)、[形状パレットの1手と全体取消](../../../tests/ST/L5/browser/editor.shape-brush.spec.ts)、[ルートの確定・取消](../../../tests/ST/L5/browser/editor.route-search.spec.ts)を確認。貼り付けは[設置物](../../specs/L5/editor.placements.md#貼り付け先選択状態)、棟と部屋は[間取り](../../specs/L5/editor.floorplan-editing.md#建物)から各操作へ進む。
 
 ### D06 確認中の表示メニュー
 
-**有効表示と受付の不一致候補**。[建物の範囲確認](../../specs/L5/editor.structure-selection.md#編集後の確認)と[建具確認](draft/L5/editor.building-review.md#建具確認状態)の間も、[syncCommandState](../../../src/app/editor.ts) は `floorplanActive` を真で通知する。[applyCommandState](../../../src/desktop/main.ts) は「隣接階層の壁を透過表示」を間取り表示中かつ処理待ちでなければ有効にする。「建物名」と違い確認中を除外していない。画面側の `runCommand` は確認中なら切替処理の前に戻る。
+**有効表示と受付の不一致候補**。[建物の範囲確認](../../specs/L5/editor.structure-selection.md#編集後の確認)と[建具確認](../../specs/L5/editor.building-review.md#建具確認状態)の間も、[syncCommandState](../../../src/app/editor.ts) は `floorplanActive` を真で通知する。[applyCommandState](../../../src/desktop/main.ts) は「隣接階層の壁を透過表示」を間取り表示中かつ処理待ちでなければ有効にする。「建物名」と違い確認中を除外していない。画面側の `runCommand` は確認中なら切替処理の前に戻る。
 
 [製品版の確認中メニュー試験](../../../tests/ST/L4/desktop/ui.floorplan-entry.e2e.ts)の `confirmationMenuState` に `adjacent-walls` は含まれない。確認前・確認中・取消後の3点で有効表示、チェック、図面の壁を比較したい。現行の操作制限を維持する場合はメニューも無効にする案。アプリ変更は別途判断する。
 
 ### D07 段差と光源
 
-**操作の記載不足と用語の相違**。[段差の下地](draft/L5/editor.terrain.md#段差の下地)は[地域](../../../src/modes/region/pointer-editing.ts)と[間取り](../../../src/modes/floorplan/editor.ts)の矩形入力から [terrainStairIssue](../../../src/features/lights/editor.ts) と [paintStairs](../../../src/features/brush/stairs.ts) に進む。対象外の下地はそこだけ飛ばす。対象となる下地に光源が重なると矩形全体を拒否する。拒否理由は「階段」と表示するため、階をつなぐ道具と混同しやすい。
+**操作の記載不足と用語の相違**。[段差の下地](../../specs/L5/editor.terrain.md#段差の下地)は[地域](../../../src/modes/region/pointer-editing.ts)と[間取り](../../../src/modes/floorplan/editor.ts)の矩形入力から [terrainStairIssue](../../../src/features/lights/editor.ts) と [paintStairs](../../../src/features/brush/stairs.ts) に進む。対象外の下地はそこだけ飛ばす。対象となる下地に光源が重なると矩形全体を拒否する。拒否理由は「階段」と表示するため、階をつなぐ道具と混同しやすい。
 
 [地域の矩形試験](../../../tests/ST/L5/browser/editor.brush-navigation.region.spec.ts)と[間取りの上塗り試験](../../../tests/ST/L5/browser/editor.directions-and-stairs.spec.ts)が根拠。[光源と階段の試験](../../../tests/ST/L5/browser/editor.lights.spec.ts)は階層接続を扱う。道路上の光源を含む矩形と、対象外の下地にだけ光源がある矩形の比較は別途必要。用語修正の候補は「段差」。
 
@@ -138,4 +138,4 @@ Node.js 26.15.1 で [モード一覧](draft/L4/ui.modes.md)の43行をツールI
 | --- | --- |
 | 文書だけで整理できる | [D01](#d01-開く操作)・[D02](#d02-図面の往復) は既存の開閉と移動へリンク。[D03](#d03-表示と入力)・[D04](#d04-敷地と地形) は主ボタンの可否と階ごとの条件を分担。[D05](#d05-選択と取消) は個別の状態から共通操作へ案内。[D07](#d07-段差と光源) は段差の指定方法を追記。[D08](#d08-作品履歴と未保存判定)・[D09](#d09-退避と保存) は既存の役割を維持。 |
 | 既存動作を保つ実装整理の候補 | [D01](#d01-開く操作)・[D03](#d03-表示と入力) の閲覧コマンドは OS、ワールド、地域・間取りに許可一覧がある。共通の操作名と図面・ウィンドウ固有の例外を表で検証できる。ファイル操作時の権限確認は残す。パレットの判定はすでに共通で、再実装は不要。 |
-| 挙動・表示の判断が必要 | [D06](#d06-確認中の表示メニュー)・[D07](#d07-段差と光源) の文言と [D10](#d10-閲覧ファイルの再読み込み) の復元・無効表示。Q3 の文書反映と分け、未確認の動きを仕様として固定しない。 |
+| 挙動・表示の判断が必要 | [D06](#d06-確認中の表示メニュー)・[D07](#d07-段差と光源) の文言と [D10](#d10-閲覧ファイルの再読み込み) の復元・無効表示。Q3 の文書反映と分け、[各 Issue](#修正と不具合の疑い)で確認する。 |
