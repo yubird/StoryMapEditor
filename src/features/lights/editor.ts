@@ -56,14 +56,14 @@ export class LightEditor {
     return candidate(view,at,'walls' in view ? this.root() : undefined);
   }
 
-  /** 地形階段を描く範囲に既設光源があるか確認する。@param view 図面 @param cells 対象範囲 @returns 拒否理由または空文字 */
+  /** 段差を描く範囲に既設光源があるか確認する。@param view 図面 @param cells 対象範囲 @returns 拒否理由または空文字 */
   terrainStairIssue(view: View, cells: CellKey[]): string {
     const lights = view.lights;
     if (!lights?.length) return '';
     const area = new Set(cells);
     for (const light of lights) {
       const at = key(light.cell.x,light.cell.y);
-      if (area.has(at) && supportsStairs(view.paint[at])) return '光源に重なる位置には階段を配置できません。';
+      if (area.has(at) && supportsStairs(view.paint[at])) return '光源に重なる位置には段差を配置できません。';
     }
     return '';
   }

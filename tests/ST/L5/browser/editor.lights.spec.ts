@@ -153,7 +153,7 @@ async ({page}) => {
   await page.getByRole('button',{name:'階段',exact:true}).click();
   await page.getByRole('button',{name:'上層へ',exact:true}).click();
   await drag(page,[16,20],[24,20]);
-  await expect(page.locator('#selection-actions')).toContainText('光源に重なる');
+  await expect(page.locator('#selection-actions')).toContainText('光源に重なる位置には階段・梯子を配置できません。');
   await expect(page.getByRole('button',{name:'設置を確定'})).toBeDisabled();
 });
 
