@@ -1,6 +1,6 @@
 # 間取りの範囲編集
 
-試作版 ｜ [状態一覧](../L4/ui.modes.md#状態) ｜ [間取りモード](editor.floorplan-editing.md)
+草案 ｜ [状態一覧](../L4/ui.modes.md#状態) ｜ [間取りモード](editor.floorplan-editing.md)
 
 ## 床材形状変更状態
 

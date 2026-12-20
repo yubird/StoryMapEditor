@@ -4,7 +4,7 @@
 
 | 計画・概要 | 進捗・検討資料 | 対応する現行仕様 |
 | --- | --- | --- |
-| [#24 モード間実装と設計精査](https://github.com/yubird/StoryMapEditor/issues/24) モード別の可否と共通仕様・例外の記載先を整理 | [全体展開・実装精査中](work_20261220_mode-design-review/README.md) | [機能別仕様の索引](../specs/README.md)・[閲覧専用](../specs/L4/ui.read-only.md) |
+| [#24 モード間実装と設計精査](https://github.com/yubird/StoryMapEditor/issues/24) モード別の可否と共通仕様・例外の記載先を整理 | [正式仕様への反映中](work_20261220_mode-design-review/README.md#正式反映の範囲) | [機能別仕様の索引](../specs/README.md)・[閲覧専用](../specs/L4/ui.read-only.md) |
 
 リリースはパッチも含めて版ごとに、独立した計画は作業ごとに着手時に登録する。`main` にマージしたら完了欄に移す。[計画と作業フォルダの運用](../specs/application-version.md#文書の役割と保存形式との区別)
 
@@ -65,3 +65,6 @@
 - [#21 MCP画像で施設本体を薄くしたまま施設名だけ通常の濃さで表示できるようにする](https://github.com/yubird/StoryMapEditor/issues/21)
 - [#22 閲覧専用モードの廃止と複数ウィンドウの必要性を検討する](https://github.com/yubird/StoryMapEditor/issues/22)
 - [#23 複数作品をタブで開き、タブごとに上書き保護を切り替える案を検討する](https://github.com/yubird/StoryMapEditor/issues/23)
+- [#25 建物・建具の確認中に「隣接階層の壁を透過表示」が有効でも切り替わらない可能性](https://github.com/yubird/StoryMapEditor/issues/25)
+- [#26 「段差」が光源と重なったときの拒否メッセージに「階段」と表示される可能性](https://github.com/yubird/StoryMapEditor/issues/26)
+- [#27 閲覧専用ワールドの再読み込みで表示位置が戻り、処理中の無効表示も他の図面と異なる可能性](https://github.com/yubird/StoryMapEditor/issues/27)

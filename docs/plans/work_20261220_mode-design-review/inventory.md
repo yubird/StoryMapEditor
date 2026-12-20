@@ -2,9 +2,9 @@
 
 [計画と調査基準](README.md#進め方) ｜ [全体構成案](README.md#全体構成案) ｜ [現行仕様の索引](../../specs/README.md)
 
-[モード別の利用条件](#パレットの所属と表示条件) ｜ [ツールと描画レイヤーの対応](#ツールと描画レイヤーの対応) ｜ [道路と段差の照合](#道路と段差の照合) ｜ [移行候補](#移行対応表の下調べ)
+[モード別の利用条件](#パレットの所属と表示条件) ｜ [ツールと描画レイヤーの対応](#ツールと描画レイヤーの対応) ｜ [道路と段差の照合](#道路と段差の照合) ｜ [移行対応表](#移行対応表)
 
-Step 1 の調査記録。対象は StoryMapEditor の3図面。現行文書とパレット定義の対応を整理した。操作が最後まで成功するか、差異が意図されたものかは Step 4 で照合する。
+Step 1 の調査記録。対象は StoryMapEditor の3図面。現行文書とパレット定義の対応を整理した。操作の受付・モード間の差は[照合結果](review.md)を参照。
 
 ## 図面をまたぐ機能
 
@@ -43,7 +43,7 @@ Step 1 の調査記録。対象は StoryMapEditor の3図面。現行文書と�
 | 通行 | 街道 | ― | ○ | 1階 | [描き方](../../specs/L5/editor.pen-brush.md#描き方の選択)・[道路の表示](../../specs/L4/ui.drawing-area.md#下地の画像化) |
 | 通行 | その他の道 | ― | ○ | 1階 | [描き方](../../specs/L5/editor.pen-brush.md#描き方の選択)・[道路の表示](../../specs/L4/ui.drawing-area.md#下地の画像化) |
 | 通行 | 線路 | ― | ○ | 1階 | [線路](../../specs/L5/editor.track-lines.md#線路) |
-| 通行 | 段差 | ― | ○ | 1階 | [段差の表示](../../specs/L4/ui.drawing-area.md#主要レイヤーの比較)・[操作の照合候補](#移行対応表の下調べ) |
+| 通行 | 段差 | ― | ○ | 1階 | [段差の表示](../../specs/L4/ui.drawing-area.md#主要レイヤーの比較)・[操作の移行先](#移行対応表) |
 | 通行 | 駅 | ― | ○ | 1階 | [施設・駅](../../specs/L5/editor.floorplan-editing.md#施設駅の形状と名称)・[間取りの駅](../../specs/L5/editor.placed-objects.md#間取りの駅) |
 | 通行 | トンネル | ― | ○ | ― | [トンネル](../../specs/L5/editor.tunnel.md) |
 | 通行 | ルート設定 | ○ | ○ | ― | [ルート設定](../../specs/L5/editor.route-search.md#ルート設定) |
@@ -84,7 +84,7 @@ Step 1 の調査記録。対象は StoryMapEditor の3図面。現行文書と�
 | 操作 | 計測 | ○ | ○ | 全階 | [計測](../../specs/L5/editor.floorplan-editing.md#計測) |
 | 通行 | ルート探索 | ○ | ○ | ― | [ルート探索](../../specs/L5/editor.route-search.md#ルート探索) |
 
-未オープンは図面移動前の独立した状態。地域用の構成を基に表示分を無効化し、閲覧専用起動なら表示候補も閲覧用に絞る。[閲覧専用の表示](../../specs/L4/ui.read-only.md#閲覧専用の表示)と実際の入力経路は Step 4 で照合する。
+未オープンは図面移動前の独立した状態。地域用の構成を基に表示分を無効化し、閲覧専用起動なら表示候補も閲覧用に絞る。[閲覧専用の表示](../../specs/L4/ui.read-only.md#閲覧専用の表示)と実際の入力経路は [D03](review.md#d03-表示と入力) を参照。
 
 ### 表を読むときの例外
 
@@ -168,24 +168,28 @@ Step 1 の調査記録。対象は StoryMapEditor の3図面。現行文書と�
 
 **検証範囲**。対応表は現行の描画域仕様とモデル・描画コードの照合結果。追加で地形・道路8素材について下地判定、連続地形の対象、消去3区分、塗り替え64通りを関数単位で確認した。[地域文書](../../../tests/UT/L3/model.region-document.test.ts)・[間取りの周辺環境](../../../tests/UT/L3/model.plan-environment.test.ts)・[間取りの段差](../../../tests/UT/L3/model.terrain-steps.test.ts)の既存UTは計21件成功。画面での重なりやクリック順は実機未検証。
 
-## 移行対応表の下調べ
+## 移行対応表
 
-現行の[レイヤーと配置](../../test-and-specification.md#レイヤーと配置)を維持する。以下は移行候補。Step 5 で旧節ごとの移行先と確認結果を記入する。上の表ですでに個別機能の参照先を示した文書は、固有の説明を原則維持する。
+[レイヤーと配置](../../test-and-specification.md#レイヤーと配置)に沿って Step 5 で照合した反映案。D04 は正式仕様に反映済み。変更する箇所を下表に示す。上の[主ボタン一覧](#編集時)からリンクした個別仕様のうち、下表に移設の指定がない節は維持する。
 
-| 現行の記載先・関係 | 担当と移行候補 | 照合する点 |
+| 現行の記載先・関係 | Q3 の反映案 | 照合結果・残す境界 |
 | --- | --- | --- |
-| [L4 ツールパレット](../../specs/L4/ui.application-menu.md#ツールパレット)・[閲覧専用](../../specs/L4/ui.read-only.md)・[L5 ワールドのツール](../../specs/L5/editor.world.md#ワールドのツールとルート接続) | 図面別の可否をモード一覧に集約。表示場所・ウィンドウ固有の挙動・地点操作はそれぞれの担当に残す | 閲覧時のルート探索と設定、コメント選択と新規配置を区別 |
-| [DESIGN の通常ブラシ](../../../DESIGN.md#通常ブラシの描き方) ↔ [L5 描き方の選択](../../specs/L5/editor.pen-brush.md#描き方の選択) | 長押し・↓・フォーカス復帰、矩形のプレビュー・確定の説明が重なる。UI配置とフォーカスは DESIGN、描画確定は L5 に集約する案 | [Escape の共通規則](../../../DESIGN.md#図面ツールのescape操作)と各ツール固有の取消対象を区別 |
-| [L5 描画域と編集刻み](../../specs/L5/editor.floorplan-editing.md#描画域と編集刻み) ↔ [塗りつぶし](../../specs/L5/editor.brush-fill-and-palettes.md#塗りつぶし) | サイズと Shift 予告を相互参照。ブラシ系共通仕様からサイズ・描き方・塗りつぶしをたどれるようにする | ワールドは基準セル、地域・間取りは分割セル。地域の空白、間取りの壁・塀、ワールドの境界を分けて確認 |
-| [L5 ペン曲線](../../specs/L5/editor.pen-brush.md#ペン曲線の操作)・[塗りつぶしとパレット](../../specs/L5/editor.brush-fill-and-palettes.md) | ペンのパス、塗りつぶしの境界は各節を維持。色管理と複数選択はブラシ以外からも節へ直接案内 | 同じ資料内でも適用範囲が異なる。形状変更の下書きと通常描画の確定先を区別 |
-| [L5 床材](../../specs/L5/editor.floorplan-editing.md#床材)・[L3 編集モデル](../../specs/L3/model.document.md#編集モデルの責務と識別)・[パレット判定](../../../src/components/tool-groups.ts) | **要照合**。床材の節は全階で敷地・床材・地形を個別編集すると記載。敷地・地形ボタンは1階のみ | モデルの保持、上層への追従、直接入力の可否を分ける。意図は未確認。表の結果だけで仕様を修正しない |
-| [L4 段差の描画](../../specs/L4/ui.drawing-area.md#地域マップ)・[L5 消去対象](../../specs/L5/editor.floorplan-editing.md#消しゴム)・[操作ガイド](../../../src/assets/help/index.html) | **記載先の確認候補**。段差の向き・範囲指定はガイドや試験に手掛かりがあり、L5 では消去対象に登場する | [地域の段差](../../../tests/ST/L5/browser/editor.brush-navigation.region.spec.ts)と[間取りの段差](../../../tests/ST/L5/browser/editor.directions-and-stairs.spec.ts)を照合。階段とは別に扱う |
-| [L5 山とトンネル](../../specs/L5/editor.tunnel.md#トンネル)・[線路](../../specs/L5/editor.track-lines.md) | 山の一覧から地域のトンネル制約へリンク。坑口の追従、経路分断時の拒否条件はトンネル側に残す | 山の描き方に固有差があるか、他機能からの制約かを区別 |
-| [L4 描画域](../../specs/L4/ui.drawing-area.md)・[描画キャッシュ](../../specs/L4/ui.render-cache.md) | 表示順・描画条件と再利用条件を維持 | 表示とクリック可否を混同しない。操作側からレイヤーや節を指定 |
-| [L3 局所検証](../../specs/L3/model.local-validation.md)・[部屋移動](../../specs/L3/model.move-room.md)・[隣接階コピー](../../specs/L3/model.copy-room-between-levels.md) | 配置判定とモデル更新を維持。L5 には入力と結果を残す | 部屋群・建物全体・階の違い |
-| [L5 履歴操作](../../specs/L5/editor.work-history.md) → [L3 編集差分](../../specs/L3/model.work-history.md) → [L2 作業領域](../../specs/L2/io.workspace.md) | 操作の単位、保持する差分、退避を分担。L4 の開閉と閲覧から参照 | 保存後の Undo、未保存判定、退避失敗時の復帰と再読み込みを区別 |
-| [L1 作品](../../specs/L1/io.package-file.md)・[パレット](../../specs/L1/io.palette-file.md) | 保存形式・互換性を維持。ツール別資料から保存条件にリンク | 色の編集と保存構造を分ける |
-| [L6 PNG](../../specs/L6/png/png.export.md)・[MCP 一覧](../../specs/L6/mcp/README.md)・[共通応答](../../specs/L6/mcp/mcp.protocol.md) | 出力・外部照会の担当を維持 | 図面表示との相違が関係するときだけ参照。変換アプリ専用仕様も今回の再編対象外 |
+| [L4 ツールパレット](../../specs/L4/ui.application-menu.md#ツールパレット)・[閲覧専用](../../specs/L4/ui.read-only.md)・[L5 ワールドのツール](../../specs/L5/editor.world.md#ワールドのツールとルート接続) | 集約 ｜ [モード一覧](draft/L4/ui.modes.md)に可否を置き、各図面と閲覧用パレットから参照 | [D03](review.md#d03-表示と入力)。編集43行、閲覧3行を確認。パレットの配置、閲覧ウィンドウの制限、地点の編集は元の担当に残す |
+| [DESIGN の通常ブラシ](../../../DESIGN.md#通常ブラシの描き方) ↔ [L5 描き方の選択](../../specs/L5/editor.pen-brush.md#描き方の選択) | 集約 ｜ [描き方と確定](draft/L5/editor.brush.md#描き方と確定)を入口にする | [D05](review.md#d05-選択と取消)。長押し・↓とフォーカスは DESIGN、パスと確定条件は L5。重なる説明はリンクに置換 |
+| [L5 描画域と編集刻み](../../specs/L5/editor.floorplan-editing.md#描画域と編集刻み) ↔ [塗りつぶし](../../specs/L5/editor.brush-fill-and-palettes.md#塗りつぶし) | 集約 ｜ [ブラシのサイズ](draft/L5/editor.brush.md#サイズと塗る単位)から各図面の刻みを参照 | 図面の寸法と分割数は維持。ブラシ幅の換算例と塗りつぶしの適用範囲を区別 |
+| [L5 ペン曲線](../../specs/L5/editor.pen-brush.md#ペン曲線の操作)・[塗りつぶしとパレット](../../specs/L5/editor.brush-fill-and-palettes.md) | 維持 ｜ 描き方と境界は既存節、[モード一覧](draft/L4/ui.modes.md#編集時)から色管理へ案内 | 形状編集中は下書き、通常描画は作品の履歴。ペン曲線の手順は元の節に残す |
+| [L5 床材](../../specs/L5/editor.floorplan-editing.md#床材)・[L3 編集モデル](../../specs/L3/model.document.md#編集モデルの責務と識別)・[パレット判定](../../../src/components/tool-groups.ts) | 反映済み ｜ [階ごとの編集範囲](../../specs/L5/editor.floorplan-editing.md#階ごとの編集範囲)と[床材](../../specs/L5/editor.floorplan-editing.md#床材) | [D04](review.md#d04-敷地と地形)。全階で個別編集できるという記述を床材に限定。敷地追従の定義は L3 に残す |
+| [L4 段差の描画](../../specs/L4/ui.drawing-area.md#地域マップ)・[L5 消去対象](../../specs/L5/editor.floorplan-editing.md#消しゴム)・[操作ガイド](../../../src/assets/help/index.html) | 集約 ｜ [段差の下地](draft/L5/editor.terrain.md#段差の下地)に入力と制約、両図面の試験を追加 | [D07](review.md#d07-段差と光源)。描画順と消去対象は維持。拒否文言は [#26](https://github.com/yubird/StoryMapEditor/issues/26) で確認 |
+| [L5 山とトンネル](../../specs/L5/editor.tunnel.md#トンネル)・[線路](../../specs/L5/editor.track-lines.md) | 維持 ｜ [地形ブラシ](draft/L5/editor.terrain.md)の山からトンネルへ案内 | 坑口の追従・経路分断の拒否、線路との接続は固有の条件。山専用の描き方は追加しない |
+| [L4 描画域](../../specs/L4/ui.drawing-area.md)・[描画キャッシュ](../../specs/L4/ui.render-cache.md) | 維持 ｜ 描画順・表示条件・再利用条件は L4 | [描画先の照合](#ツールと描画レイヤーの対応)。地形・建築・設置物の各節から対象の描画番号を参照 |
+| [L3 局所検証](../../specs/L3/model.local-validation.md)・[部屋移動](../../specs/L3/model.move-room.md)・[隣接階コピー](../../specs/L3/model.copy-room-between-levels.md) | 維持 ｜ 判定とモデル更新は L3、[部屋](draft/L5/editor.floorplan-editing.md#部屋)から L5 の配置へ案内 | 現在の階の配置、隣の階へのコピー、棟全体の操作は確定時点が異なる |
+| [L5 履歴操作](../../specs/L5/editor.work-history.md) → [L3 編集差分](../../specs/L3/model.work-history.md) → [L2 作業領域](../../specs/L2/io.workspace.md) | 維持 ｜ 操作と復帰は L5、差分と保存位置は L3、退避は L2 | [D08](review.md#d08-作品履歴と未保存判定)・[D09](review.md#d09-退避と保存)。退避しても保存位置は変わらない |
+| [L1 作品](../../specs/L1/io.package-file.md)・[パレット](../../specs/L1/io.palette-file.md) | 維持 ｜ 保存形式・互換性は L1 | 画面での編集と作品への書き出しを区別。保存項目・受理範囲は変更なし |
+| [L6 PNG](../../specs/L6/png/png.export.md)・[MCP 一覧](../../specs/L6/mcp/README.md)・[共通応答](../../specs/L6/mcp/mcp.protocol.md) | 維持 ｜ PNG・MCP・変換アプリは再編対象外 | 画面の選択順から出力可否を推定しない。描画域の出力条件を参照 |
+| [ワールドと地域](../../specs/L5/editor.world.md)・[地域と間取り](../../specs/L5/editor.floorplan-editing.md) | 案内追加 ｜ [ワールド](draft/L5/editor.world.md)と[間取り](draft/L5/editor.floorplan-editing.md)は既存資料を更新し、[地域](draft/L5/editor.region.md)は独立した入口を設ける | [D01](review.md#d01-開く操作)・[D02](review.md#d02-図面の往復)。入場条件・移動・表示復元を各モードに転記しない |
+| [施設・駅](../../specs/L5/editor.floorplan-editing.md#施設駅の形状と名称)・[設置物](../../specs/L5/editor.placed-objects.md#設置移動)・[下書き画像](../../specs/L4/ui.application-menu.md#下書き画像) | 移設 ｜ [設置物の入口](draft/L5/editor.placements.md)、[施設形状変更](draft/L5/editor.facility-shape.md)、[下書き画像調整](draft/L5/editor.draft-image-adjustment.md)から固有条件を参照 | 施設・駅の配置判定、画像の登録・割り当ては維持。専用操作の説明は各状態に寄せる。駅の所属は通行のまま |
+| [建物の登録と構造選択](../../specs/L5/editor.structure-selection.md#移動コピー削除)・[壁・部屋](../../specs/L5/editor.floorplan-editing.md#壁部屋) | 移設 ｜ [建物の配置](draft/L5/editor.building-placement.md)、[範囲・建具確認](draft/L5/editor.building-review.md)、[床材・部屋の範囲編集](draft/L5/editor.range-editing.md) | 登録・探索・併合条件、削除と建具の高さは既存節に維持。移動先の確定や取消を状態に集約。[D06](review.md#d06-確認中の表示メニュー)の表示差は [#25](https://github.com/yubird/StoryMapEditor/issues/25) で確認 |
+| [閲覧ファイルの再読み込み](../../specs/L4/ui.read-only.md#閲覧ファイルの再読み込み) | 要判断 ｜ [D10](review.md#d10-閲覧ファイルの再読み込み)の差は調査記録に残す | 地域・間取りの復帰条件をワールドに広げない。無効表示と位置復元は [#27](https://github.com/yubird/StoryMapEditor/issues/27) で確認 |
 
 ## 実装と試験をたどる例
 

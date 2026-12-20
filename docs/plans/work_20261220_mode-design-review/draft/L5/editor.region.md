@@ -1,6 +1,6 @@
 # 地域モード
 
-試作版 ｜ [モード一覧](../L4/ui.modes.md) ｜ [ワールド](../../../../specs/L5/editor.world.md) ｜ [間取り](editor.floorplan-editing.md)
+草案 ｜ [モード一覧](../L4/ui.modes.md) ｜ [ワールド](editor.world.md) ｜ [間取り](editor.floorplan-editing.md)
 
 地域はワールド上の一地点を詳しく描く図面。ワールドの地形を塗り替えても、地域の地形は変わらない。地域の縮尺と編集単位は[描画域と編集刻み](../../../../specs/L5/editor.floorplan-editing.md#描画域と編集刻み)に従う。
 
@@ -28,14 +28,13 @@
 
 ### 通行
 
-- 地面に描くものは[道路ブラシ](editor.terrain.md#道路ブラシ)と[段差の下地](editor.terrain.md#段差の下地)を参照。
+- [道路ブラシ](editor.terrain.md#道路ブラシ) ｜ [段差の向きと範囲](editor.terrain.md#段差の下地)
 - [線路と駅の接続](../../../../specs/L5/editor.track-lines.md#施設駅の外周への接続) ｜ [山とトンネル](../../../../specs/L5/editor.tunnel.md#トンネル) ｜ [ルート設定と探索](../../../../specs/L5/editor.route-search.md)
+- [線路の再接続](../../../../specs/L5/editor.track-lines.md#伸縮削除統合) ｜ [駅の形状](../../../../specs/L5/editor.floorplan-editing.md#施設駅の形状と名称)
 
 ### 設置物
 
-[コメント](../../../../specs/L5/editor.comments.md) ｜ [行き先](../../../../specs/L5/editor.text-settings.md#行き先) ｜ [施設](../../../../specs/L5/editor.floorplan-editing.md#施設駅の形状と名称) ｜ [光源](../../../../specs/L5/editor.placed-objects.md#光源) ｜ [名称範囲](../../../../specs/L5/editor.text-settings.md#名称範囲)
-
-施設の輪郭を描き直すときの操作と確定条件は[施設形状変更状態](editor.facility-shape.md)を参照。駅と名称範囲の輪郭も[形状変更パレットの共通操作](../../../../../DESIGN.md#名称範囲と範囲を持つ設置物)に従う。
+[設置物の一覧と配置条件](editor.placements.md) ｜ [施設形状変更状態](editor.facility-shape.md) ｜ [貼り付け先選択状態](editor.placements.md#貼り付け先選択状態)
 
 ## 関連実装・テスト
 

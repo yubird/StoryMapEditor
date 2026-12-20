@@ -1,6 +1,6 @@
 # 建物の移動・コピー
 
-試作版 ｜ [状態一覧](../L4/ui.modes.md#状態) ｜ [間取りモード](editor.floorplan-editing.md#建物) ｜ [建物の登録](../../../../specs/L5/editor.structure-selection.md#登録)
+草案 ｜ [状態一覧](../L4/ui.modes.md#状態) ｜ [間取りモード](editor.floorplan-editing.md#建物) ｜ [建物の登録](../../../../specs/L5/editor.structure-selection.md#登録)
 
 「建物を選択」で登録済みの一棟を選び、右ペインまたは右クリックメニューから開始する。[要確認の棟](../../../../specs/L5/editor.structure-selection.md#編集後の確認)は先に[範囲を確認](editor.building-review.md#建物範囲確認状態)する。
 

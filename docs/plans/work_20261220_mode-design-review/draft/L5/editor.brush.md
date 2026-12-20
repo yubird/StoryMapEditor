@@ -1,6 +1,6 @@
 # ブラシ系共通仕様
 
-試作版 ｜ [モード一覧](../L4/ui.modes.md) ｜ [地形ブラシ](editor.terrain.md) ｜ [道路ブラシ](editor.terrain.md#道路ブラシ)
+草案 ｜ [モード一覧](../L4/ui.modes.md) ｜ [地形ブラシ](editor.terrain.md) ｜ [道路ブラシ](editor.terrain.md#道路ブラシ)
 
 ## サイズと塗る単位
 

@@ -1,6 +1,6 @@
 # 地形ブラシ
 
-試作版 ｜ [モード別の利用条件](../L4/ui.modes.md#編集時) ｜ [地域モード](editor.region.md) ｜ [ブラシ系共通仕様](editor.brush.md)
+草案 ｜ [モード別の利用条件](../L4/ui.modes.md#編集時) ｜ [地域モード](editor.region.md) ｜ [ブラシ系共通仕様](editor.brush.md)
 
 | ツール | 基本仕様 | 関連する条件 |
 | --- | --- | --- |
@@ -34,7 +34,9 @@
 
 ## 段差の下地
 
-段差を重ねられるのは **石垣・街道・その他の道**。指定した範囲に水域などが混じると、その部分には段差が付かない。
+「段差の向き」で縦・横を選び、図面上の矩形をドラッグして離すと範囲が決まる。階をつなぐ[階段](../../../../specs/L5/editor.connections.md#階段)とは用途が異なる。
+
+段差を重ねられるのは **石垣・街道・その他の道**。指定した範囲に水域などが混じると、その部分には段差が付かない。段差が付くセルに[光源](../../../../specs/L5/editor.placed-objects.md#光源)がある場合は範囲全体を反映しない。
 
 | 編集例 | 結果 |
 | --- | --- |
@@ -60,3 +62,6 @@
 | 実装 | `eraseEnvironment` | 地形と道路2種の消去対象を区別する | [消去判定](../../../../../src/features/brush/environment.ts) |
 | テスト | 段差の四角形指定・方向・下地・消去・保存・履歴 | 地域で異なる素材をまたぐ範囲と段差の向きを確認する | [地域の段差](../../../../../tests/ST/L5/browser/editor.brush-navigation.region.spec.ts) |
 | テスト | 間取りの段差の下地・保存・行列変更 | その他の道を水域に変えたときの段差の除去を確認する | [間取りの段差](../../../../../tests/UT/L3/model.terrain-steps.test.ts) |
+| 実装 | `terrainStairIssue` | 段差を重ねられる下地と光源の重なりを範囲単位で調べる | [光源](../../../../../src/features/lights/editor.ts) |
+| 実装 | `RegionPointerEditing`・`FloorplanEditor` | ドラッグ範囲を検査し、選んだ向きの段差を反映する | [地域](../../../../../src/modes/region/pointer-editing.ts)・[間取り](../../../../../src/modes/floorplan/editor.ts) |
+| テスト | 間取りの段差の上塗り・履歴・個別消去 | 間取りでの重ね描きと消去を確認する | [間取り](../../../../../tests/ST/L5/browser/editor.directions-and-stairs.spec.ts) |

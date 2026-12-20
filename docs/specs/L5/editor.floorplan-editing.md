@@ -63,7 +63,7 @@ Shiftを押したままクリックすると候補を初期形状として名称
 
 ## 床材
 
-通常床材は板張り・畳・土間・石敷き。全階で敷地・床材・地形を個別に編集する。道路の敷設や部屋の登録でも通行可能域は生成しない。[間取りモデル](../../../src/features/floorplan/model.ts)・[ブラシ操作](../../../src/modes/floorplan/brush.ts)
+板張り・畳・土間・石敷きの通常床材は、地下を含む各階で独立して編集できる。敷地と地形の扱いは[階ごとの編集範囲](#階ごとの編集範囲)を参照する。道路の敷設や部屋の登録でも通行可能域は生成しない。[間取りモデル](../../../src/features/floorplan/model.ts)・[ブラシ操作](../../../src/modes/floorplan/brush.ts)
 
 ## 消しゴム
 
@@ -88,6 +88,10 @@ Shiftを押したままクリックすると候補を初期形状として名称
 
 主な実装：`src/app/editor.ts`、`src/desktop/main.ts`、`src/modes/floorplan/editor.ts`、`src/features/floorplan/document.ts`。
 
+### 階ごとの編集範囲
+
+「敷地」ツールと地形ブラシを使えるのは1階だけ。上層の敷地は[1階の敷地に追従する](../L3/model.document.md#編集モデルの責務と識別)。地下1階では、1階の敷地内で「掘る」「埋める」を使って掘削範囲を変える。
+
 ## 関連実装・テスト
 
 | 種別 | 処理名 | 概要 | リンク |
@@ -95,6 +99,8 @@ Shiftを押したままクリックすると候補を初期形状として名称
 | 実装 | `placementCells / drawInitialPlacement` | 3モード共通の初期形状と配置候補の描画 | [initial-placement.ts](../../../src/features/placed-assets/initial-placement.ts) |
 | テスト | Shift設置は地形・名称範囲・施設が囲む内側を初期形状にする | 囲いを構成するセルを除き、候補と保存形状を照合する | [editor.shape-brush.spec.ts](../../../tests/ST/L5/browser/editor.shape-brush.spec.ts) |
 | 実装 | `Editor / FloorplanEditor` | 地域と間取りのツール操作を処理する | [editor.ts](../../../src/app/editor.ts)、[editor.ts](../../../src/modes/floorplan/editor.ts) |
+| 実装 | `getToolAvailability` | 表示階に応じて敷地・地形・床材・掘削ツールの利用可否を判定する | [tool-groups.ts](../../../src/components/tool-groups.ts) |
+| 実装 | `syncUpperSites` | 上層の床と部屋を確認し、各上層の敷地を1階にそろえる | [floors.ts](../../../src/features/floorplan/floors.ts) |
 | 実装 | `inheritPlanEntrances / movePlanEntrance` | 間取りへの出入り口の継承と境界上への移動を扱う | [entrances.ts](../../../src/features/floorplan/entrances.ts) |
 | 実装 | `detectRoom / registerRoom` | 壁・塀で閉じた範囲を調べて部屋を登録する | [rooms.ts](../../../src/features/floorplan/rooms.ts) |
 | テスト | 施設の初回引き継ぎ・壁と建具・縮小確認・保存・方位・パンくず | 施設形状の引き継ぎと間取り編集を確認する | [editor.floorplan-editing.spec.ts](../../../tests/ST/L5/browser/editor.floorplan-editing.spec.ts) |
@@ -113,4 +119,5 @@ Shiftを押したままクリックすると候補を初期形状として名称
 | テスト | 床材を壁越しに移動・右下アンカーで拡縮し既存床材との重複を拒否 | 床材の移動・拡縮と既存床材との重複拒否を確認する | [editor.floor-materials.spec.ts](../../../tests/ST/L5/browser/editor.floor-materials.spec.ts) |
 | テスト | 9.0では通行指定を除き床を編集・保存できる | 廃止したツール・消去項目がなく、床の編集・保存・Undo・再読込ができることを確認する | [editor.walkability.spec.ts](../../../tests/ST/L5/browser/editor.walkability.spec.ts) |
 | テスト | 共通消しゴムの建具即時削除・敷地拒否・複合消去・一括Undo | 消しゴムの対象指定と複合消去のUndoを確認する | [editor.erase-and-roads.spec.ts](../../../tests/ST/L5/browser/editor.erase-and-roads.spec.ts) |
-| テスト | 2〜5階の解放・上限の上り無効・下り接続・参考表示・保存PNG | 階の解放と上限、隣接階の参考表示、保存とPNGを確認する | [editor.upper-floors.spec.ts](../../../tests/ST/L5/browser/editor.upper-floors.spec.ts) |
+| テスト | 2〜5階の解放・上限の上り無効・下り接続・参考表示・保存PNG | 階の解放と上限、上層での敷地・水域の非表示、隣接階の参考表示、保存とPNGを確認する | [editor.upper-floors.spec.ts](../../../tests/ST/L5/browser/editor.upper-floors.spec.ts) |
+| テスト | 全階で通行指定の編集を廃止し上階の床を独立に編集できる | 上階での床材の追加・消去とUndoを確認する | [editor.upper-floors.spec.ts](../../../tests/ST/L5/browser/editor.upper-floors.spec.ts) |
