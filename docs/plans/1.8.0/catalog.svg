@@ -1,12 +1,28 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1210" height="1600" viewBox="0 0 1210 1600">
 <title>建具素材見本帳 36案</title>
 <defs>
+<linearGradient id="board-face">
+<stop offset="0" stop-color="#834b2b"/>
+<stop offset="0.055" stop-color="#cc915d"/>
+<stop offset="0.1" stop-color="#bf8351"/>
+<stop offset="0.9" stop-color="#b97c4b"/>
+<stop offset="1" stop-color="#764224"/>
+</linearGradient>
 <linearGradient id="oak" >
 <stop offset="0" stop-color="#754125"/>
 <stop offset="0.25" stop-color="#bf8050"/>
 <stop offset="0.5" stop-color="#ce955e"/>
 <stop offset="0.75" stop-color="#a3663a"/>
 <stop offset="1" stop-color="#65371d"/>
+</linearGradient>
+<linearGradient id="slat-face" x2="0" y2="1">
+<stop offset="0" stop-color="#744022"/>
+<stop offset="0.14" stop-color="#a56537"/>
+<stop offset="0.88" stop-color="#b47645"/>
+<stop offset="0.88" stop-color="#d69a60"/>
+<stop offset="0.92" stop-color="#d69a60"/>
+<stop offset="0.92" stop-color="#3e281d"/>
+<stop offset="1" stop-color="#3e281d"/>
 </linearGradient>
 <linearGradient id="rail" x2="0" y2="1">
 <stop offset="0" stop-color="#d69a60"/>
@@ -75,35 +91,35 @@
 <title>木板</title>
 <g transform="scale(1.45)">
 <g clip-path="url(#inside)">
-<rect x="0" y="0" width="15" height="120" fill="url(#oak)" opacity="1"/>
+<rect x="0" y="0" width="15" height="120" fill="url(#board-face)" opacity="1"/>
 <g transform="translate(0 0)">
 <path d="M4 132Q1 58 6 21T11 132M6 132Q8 0 10 132M2 0L1 105" fill="none" stroke="#82412388" stroke-width="0.55"/>
 </g>
-<rect x="15" y="0" width="15" height="120" fill="url(#oak)" opacity="1"/>
+<rect x="15" y="0" width="15" height="120" fill="url(#board-face)" opacity="1"/>
 <g transform="translate(15 -9)">
 <path d="M4 132Q1 58 6 21T11 132M6 132Q8 0 10 132M2 0L1 105" fill="none" stroke="#82412388" stroke-width="0.55"/>
 </g>
-<rect x="30" y="0" width="15" height="120" fill="url(#oak)" opacity="1"/>
+<rect x="30" y="0" width="15" height="120" fill="url(#board-face)" opacity="1"/>
 <g transform="translate(30 0)">
 <path d="M4 132Q1 58 6 21T11 132M6 132Q8 0 10 132M2 0L1 105" fill="none" stroke="#82412388" stroke-width="0.55"/>
 </g>
-<rect x="45" y="0" width="15" height="120" fill="url(#oak)" opacity="1"/>
+<rect x="45" y="0" width="15" height="120" fill="url(#board-face)" opacity="1"/>
 <g transform="translate(45 -9)">
 <path d="M4 132Q1 58 6 21T11 132M6 132Q8 0 10 132M2 0L1 105" fill="none" stroke="#82412388" stroke-width="0.55"/>
 </g>
-<rect x="60" y="0" width="15" height="120" fill="url(#oak)" opacity="1"/>
+<rect x="60" y="0" width="15" height="120" fill="url(#board-face)" opacity="1"/>
 <g transform="translate(60 0)">
 <path d="M4 132Q1 58 6 21T11 132M6 132Q8 0 10 132M2 0L1 105" fill="none" stroke="#82412388" stroke-width="0.55"/>
 </g>
-<rect x="75" y="0" width="15" height="120" fill="url(#oak)" opacity="1"/>
+<rect x="75" y="0" width="15" height="120" fill="url(#board-face)" opacity="1"/>
 <g transform="translate(75 -9)">
 <path d="M4 132Q1 58 6 21T11 132M6 132Q8 0 10 132M2 0L1 105" fill="none" stroke="#82412388" stroke-width="0.55"/>
 </g>
-<rect x="90" y="0" width="15" height="120" fill="url(#oak)" opacity="1"/>
+<rect x="90" y="0" width="15" height="120" fill="url(#board-face)" opacity="1"/>
 <g transform="translate(90 0)">
 <path d="M4 132Q1 58 6 21T11 132M6 132Q8 0 10 132M2 0L1 105" fill="none" stroke="#82412388" stroke-width="0.55"/>
 </g>
-<rect x="105" y="0" width="15" height="120" fill="url(#oak)" opacity="1"/>
+<rect x="105" y="0" width="15" height="120" fill="url(#board-face)" opacity="1"/>
 <g transform="translate(105 -9)">
 <path d="M4 132Q1 58 6 21T11 132M6 132Q8 0 10 132M2 0L1 105" fill="none" stroke="#82412388" stroke-width="0.55"/>
 </g>
@@ -137,35 +153,35 @@
 <g transform="scale(1.45)">
 <g clip-path="url(#inside)">
 <g transform="rotate(90 60 60)">
-<rect x="0" y="0" width="15" height="120" fill="url(#oak)" opacity="1"/>
+<rect x="0" y="0" width="15" height="120" fill="url(#board-face)" opacity="1"/>
 <g transform="translate(0 0)">
 <path d="M4 132Q1 58 6 21T11 132M6 132Q8 0 10 132M2 0L1 105" fill="none" stroke="#82412388" stroke-width="0.55"/>
 </g>
-<rect x="15" y="0" width="15" height="120" fill="url(#oak)" opacity="1"/>
+<rect x="15" y="0" width="15" height="120" fill="url(#board-face)" opacity="1"/>
 <g transform="translate(15 -9)">
 <path d="M4 132Q1 58 6 21T11 132M6 132Q8 0 10 132M2 0L1 105" fill="none" stroke="#82412388" stroke-width="0.55"/>
 </g>
-<rect x="30" y="0" width="15" height="120" fill="url(#oak)" opacity="1"/>
+<rect x="30" y="0" width="15" height="120" fill="url(#board-face)" opacity="1"/>
 <g transform="translate(30 0)">
 <path d="M4 132Q1 58 6 21T11 132M6 132Q8 0 10 132M2 0L1 105" fill="none" stroke="#82412388" stroke-width="0.55"/>
 </g>
-<rect x="45" y="0" width="15" height="120" fill="url(#oak)" opacity="1"/>
+<rect x="45" y="0" width="15" height="120" fill="url(#board-face)" opacity="1"/>
 <g transform="translate(45 -9)">
 <path d="M4 132Q1 58 6 21T11 132M6 132Q8 0 10 132M2 0L1 105" fill="none" stroke="#82412388" stroke-width="0.55"/>
 </g>
-<rect x="60" y="0" width="15" height="120" fill="url(#oak)" opacity="1"/>
+<rect x="60" y="0" width="15" height="120" fill="url(#board-face)" opacity="1"/>
 <g transform="translate(60 0)">
 <path d="M4 132Q1 58 6 21T11 132M6 132Q8 0 10 132M2 0L1 105" fill="none" stroke="#82412388" stroke-width="0.55"/>
 </g>
-<rect x="75" y="0" width="15" height="120" fill="url(#oak)" opacity="1"/>
+<rect x="75" y="0" width="15" height="120" fill="url(#board-face)" opacity="1"/>
 <g transform="translate(75 -9)">
 <path d="M4 132Q1 58 6 21T11 132M6 132Q8 0 10 132M2 0L1 105" fill="none" stroke="#82412388" stroke-width="0.55"/>
 </g>
-<rect x="90" y="0" width="15" height="120" fill="url(#oak)" opacity="1"/>
+<rect x="90" y="0" width="15" height="120" fill="url(#board-face)" opacity="1"/>
 <g transform="translate(90 0)">
 <path d="M4 132Q1 58 6 21T11 132M6 132Q8 0 10 132M2 0L1 105" fill="none" stroke="#82412388" stroke-width="0.55"/>
 </g>
-<rect x="105" y="0" width="15" height="120" fill="url(#oak)" opacity="1"/>
+<rect x="105" y="0" width="15" height="120" fill="url(#board-face)" opacity="1"/>
 <g transform="translate(105 -9)">
 <path d="M4 132Q1 58 6 21T11 132M6 132Q8 0 10 132M2 0L1 105" fill="none" stroke="#82412388" stroke-width="0.55"/>
 </g>
@@ -237,35 +253,35 @@
 <title>補強入り木板</title>
 <g transform="scale(1.45)">
 <g clip-path="url(#inside)">
-<rect x="0" y="0" width="15" height="120" fill="url(#oak)" opacity="1"/>
+<rect x="0" y="0" width="15" height="120" fill="url(#board-face)" opacity="1"/>
 <g transform="translate(0 0)">
 <path d="M4 132Q1 58 6 21T11 132M6 132Q8 0 10 132M2 0L1 105" fill="none" stroke="#82412388" stroke-width="0.55"/>
 </g>
-<rect x="15" y="0" width="15" height="120" fill="url(#oak)" opacity="1"/>
+<rect x="15" y="0" width="15" height="120" fill="url(#board-face)" opacity="1"/>
 <g transform="translate(15 -9)">
 <path d="M4 132Q1 58 6 21T11 132M6 132Q8 0 10 132M2 0L1 105" fill="none" stroke="#82412388" stroke-width="0.55"/>
 </g>
-<rect x="30" y="0" width="15" height="120" fill="url(#oak)" opacity="1"/>
+<rect x="30" y="0" width="15" height="120" fill="url(#board-face)" opacity="1"/>
 <g transform="translate(30 0)">
 <path d="M4 132Q1 58 6 21T11 132M6 132Q8 0 10 132M2 0L1 105" fill="none" stroke="#82412388" stroke-width="0.55"/>
 </g>
-<rect x="45" y="0" width="15" height="120" fill="url(#oak)" opacity="1"/>
+<rect x="45" y="0" width="15" height="120" fill="url(#board-face)" opacity="1"/>
 <g transform="translate(45 -9)">
 <path d="M4 132Q1 58 6 21T11 132M6 132Q8 0 10 132M2 0L1 105" fill="none" stroke="#82412388" stroke-width="0.55"/>
 </g>
-<rect x="60" y="0" width="15" height="120" fill="url(#oak)" opacity="1"/>
+<rect x="60" y="0" width="15" height="120" fill="url(#board-face)" opacity="1"/>
 <g transform="translate(60 0)">
 <path d="M4 132Q1 58 6 21T11 132M6 132Q8 0 10 132M2 0L1 105" fill="none" stroke="#82412388" stroke-width="0.55"/>
 </g>
-<rect x="75" y="0" width="15" height="120" fill="url(#oak)" opacity="1"/>
+<rect x="75" y="0" width="15" height="120" fill="url(#board-face)" opacity="1"/>
 <g transform="translate(75 -9)">
 <path d="M4 132Q1 58 6 21T11 132M6 132Q8 0 10 132M2 0L1 105" fill="none" stroke="#82412388" stroke-width="0.55"/>
 </g>
-<rect x="90" y="0" width="15" height="120" fill="url(#oak)" opacity="1"/>
+<rect x="90" y="0" width="15" height="120" fill="url(#board-face)" opacity="1"/>
 <g transform="translate(90 0)">
 <path d="M4 132Q1 58 6 21T11 132M6 132Q8 0 10 132M2 0L1 105" fill="none" stroke="#82412388" stroke-width="0.55"/>
 </g>
-<rect x="105" y="0" width="15" height="120" fill="url(#oak)" opacity="1"/>
+<rect x="105" y="0" width="15" height="120" fill="url(#board-face)" opacity="1"/>
 <g transform="translate(105 -9)">
 <path d="M4 132Q1 58 6 21T11 132M6 132Q8 0 10 132M2 0L1 105" fill="none" stroke="#82412388" stroke-width="0.55"/>
 </g>
@@ -328,35 +344,35 @@
 <title>格子窓付き木板</title>
 <g transform="scale(1.45)">
 <g clip-path="url(#inside)">
-<rect x="0" y="0" width="15" height="120" fill="url(#oak)" opacity="1"/>
+<rect x="0" y="0" width="15" height="120" fill="url(#board-face)" opacity="1"/>
 <g transform="translate(0 0)">
 <path d="M4 132Q1 58 6 21T11 132M6 132Q8 0 10 132M2 0L1 105" fill="none" stroke="#82412388" stroke-width="0.55"/>
 </g>
-<rect x="15" y="0" width="15" height="120" fill="url(#oak)" opacity="1"/>
+<rect x="15" y="0" width="15" height="120" fill="url(#board-face)" opacity="1"/>
 <g transform="translate(15 -9)">
 <path d="M4 132Q1 58 6 21T11 132M6 132Q8 0 10 132M2 0L1 105" fill="none" stroke="#82412388" stroke-width="0.55"/>
 </g>
-<rect x="30" y="0" width="15" height="120" fill="url(#oak)" opacity="1"/>
+<rect x="30" y="0" width="15" height="120" fill="url(#board-face)" opacity="1"/>
 <g transform="translate(30 0)">
 <path d="M4 132Q1 58 6 21T11 132M6 132Q8 0 10 132M2 0L1 105" fill="none" stroke="#82412388" stroke-width="0.55"/>
 </g>
-<rect x="45" y="0" width="15" height="120" fill="url(#oak)" opacity="1"/>
+<rect x="45" y="0" width="15" height="120" fill="url(#board-face)" opacity="1"/>
 <g transform="translate(45 -9)">
 <path d="M4 132Q1 58 6 21T11 132M6 132Q8 0 10 132M2 0L1 105" fill="none" stroke="#82412388" stroke-width="0.55"/>
 </g>
-<rect x="60" y="0" width="15" height="120" fill="url(#oak)" opacity="1"/>
+<rect x="60" y="0" width="15" height="120" fill="url(#board-face)" opacity="1"/>
 <g transform="translate(60 0)">
 <path d="M4 132Q1 58 6 21T11 132M6 132Q8 0 10 132M2 0L1 105" fill="none" stroke="#82412388" stroke-width="0.55"/>
 </g>
-<rect x="75" y="0" width="15" height="120" fill="url(#oak)" opacity="1"/>
+<rect x="75" y="0" width="15" height="120" fill="url(#board-face)" opacity="1"/>
 <g transform="translate(75 -9)">
 <path d="M4 132Q1 58 6 21T11 132M6 132Q8 0 10 132M2 0L1 105" fill="none" stroke="#82412388" stroke-width="0.55"/>
 </g>
-<rect x="90" y="0" width="15" height="120" fill="url(#oak)" opacity="1"/>
+<rect x="90" y="0" width="15" height="120" fill="url(#board-face)" opacity="1"/>
 <g transform="translate(90 0)">
 <path d="M4 132Q1 58 6 21T11 132M6 132Q8 0 10 132M2 0L1 105" fill="none" stroke="#82412388" stroke-width="0.55"/>
 </g>
-<rect x="105" y="0" width="15" height="120" fill="url(#oak)" opacity="1"/>
+<rect x="105" y="0" width="15" height="120" fill="url(#board-face)" opacity="1"/>
 <g transform="translate(105 -9)">
 <path d="M4 132Q1 58 6 21T11 132M6 132Q8 0 10 132M2 0L1 105" fill="none" stroke="#82412388" stroke-width="0.55"/>
 </g>
@@ -398,35 +414,35 @@
 <title>補強・格子窓付き木板</title>
 <g transform="scale(1.45)">
 <g clip-path="url(#inside)">
-<rect x="0" y="0" width="15" height="120" fill="url(#oak)" opacity="1"/>
+<rect x="0" y="0" width="15" height="120" fill="url(#board-face)" opacity="1"/>
 <g transform="translate(0 0)">
 <path d="M4 132Q1 58 6 21T11 132M6 132Q8 0 10 132M2 0L1 105" fill="none" stroke="#82412388" stroke-width="0.55"/>
 </g>
-<rect x="15" y="0" width="15" height="120" fill="url(#oak)" opacity="1"/>
+<rect x="15" y="0" width="15" height="120" fill="url(#board-face)" opacity="1"/>
 <g transform="translate(15 -9)">
 <path d="M4 132Q1 58 6 21T11 132M6 132Q8 0 10 132M2 0L1 105" fill="none" stroke="#82412388" stroke-width="0.55"/>
 </g>
-<rect x="30" y="0" width="15" height="120" fill="url(#oak)" opacity="1"/>
+<rect x="30" y="0" width="15" height="120" fill="url(#board-face)" opacity="1"/>
 <g transform="translate(30 0)">
 <path d="M4 132Q1 58 6 21T11 132M6 132Q8 0 10 132M2 0L1 105" fill="none" stroke="#82412388" stroke-width="0.55"/>
 </g>
-<rect x="45" y="0" width="15" height="120" fill="url(#oak)" opacity="1"/>
+<rect x="45" y="0" width="15" height="120" fill="url(#board-face)" opacity="1"/>
 <g transform="translate(45 -9)">
 <path d="M4 132Q1 58 6 21T11 132M6 132Q8 0 10 132M2 0L1 105" fill="none" stroke="#82412388" stroke-width="0.55"/>
 </g>
-<rect x="60" y="0" width="15" height="120" fill="url(#oak)" opacity="1"/>
+<rect x="60" y="0" width="15" height="120" fill="url(#board-face)" opacity="1"/>
 <g transform="translate(60 0)">
 <path d="M4 132Q1 58 6 21T11 132M6 132Q8 0 10 132M2 0L1 105" fill="none" stroke="#82412388" stroke-width="0.55"/>
 </g>
-<rect x="75" y="0" width="15" height="120" fill="url(#oak)" opacity="1"/>
+<rect x="75" y="0" width="15" height="120" fill="url(#board-face)" opacity="1"/>
 <g transform="translate(75 -9)">
 <path d="M4 132Q1 58 6 21T11 132M6 132Q8 0 10 132M2 0L1 105" fill="none" stroke="#82412388" stroke-width="0.55"/>
 </g>
-<rect x="90" y="0" width="15" height="120" fill="url(#oak)" opacity="1"/>
+<rect x="90" y="0" width="15" height="120" fill="url(#board-face)" opacity="1"/>
 <g transform="translate(90 0)">
 <path d="M4 132Q1 58 6 21T11 132M6 132Q8 0 10 132M2 0L1 105" fill="none" stroke="#82412388" stroke-width="0.55"/>
 </g>
-<rect x="105" y="0" width="15" height="120" fill="url(#oak)" opacity="1"/>
+<rect x="105" y="0" width="15" height="120" fill="url(#board-face)" opacity="1"/>
 <g transform="translate(105 -9)">
 <path d="M4 132Q1 58 6 21T11 132M6 132Q8 0 10 132M2 0L1 105" fill="none" stroke="#82412388" stroke-width="0.55"/>
 </g>
@@ -2475,31 +2491,31 @@
 <rect x="0" y="0" width="120" height="120" fill="#d8eaf0" opacity="1"/>
 <rect x="4" y="0" width="9" height="120" fill="#965b36" opacity="1"/>
 <rect x="6" y="0" width="4" height="120" fill="#432214" opacity="1"/>
-<rect x="0" y="0" width="8" height="120" fill="url(#oak)" opacity="1"/>
+<rect x="0" y="0" width="8" height="120" fill="url(#board-face)" opacity="1"/>
 <rect x="18" y="0" width="9" height="120" fill="#965b36" opacity="1"/>
 <rect x="20" y="0" width="4" height="120" fill="#432214" opacity="1"/>
-<rect x="14" y="0" width="8" height="120" fill="url(#oak)" opacity="1"/>
+<rect x="14" y="0" width="8" height="120" fill="url(#board-face)" opacity="1"/>
 <rect x="32" y="0" width="9" height="120" fill="#965b36" opacity="1"/>
 <rect x="34" y="0" width="4" height="120" fill="#432214" opacity="1"/>
-<rect x="28" y="0" width="8" height="120" fill="url(#oak)" opacity="1"/>
+<rect x="28" y="0" width="8" height="120" fill="url(#board-face)" opacity="1"/>
 <rect x="46" y="0" width="9" height="120" fill="#965b36" opacity="1"/>
 <rect x="48" y="0" width="4" height="120" fill="#432214" opacity="1"/>
-<rect x="42" y="0" width="8" height="120" fill="url(#oak)" opacity="1"/>
+<rect x="42" y="0" width="8" height="120" fill="url(#board-face)" opacity="1"/>
 <rect x="60" y="0" width="9" height="120" fill="#965b36" opacity="1"/>
 <rect x="62" y="0" width="4" height="120" fill="#432214" opacity="1"/>
-<rect x="56" y="0" width="8" height="120" fill="url(#oak)" opacity="1"/>
+<rect x="56" y="0" width="8" height="120" fill="url(#board-face)" opacity="1"/>
 <rect x="74" y="0" width="9" height="120" fill="#965b36" opacity="1"/>
 <rect x="76" y="0" width="4" height="120" fill="#432214" opacity="1"/>
-<rect x="70" y="0" width="8" height="120" fill="url(#oak)" opacity="1"/>
+<rect x="70" y="0" width="8" height="120" fill="url(#board-face)" opacity="1"/>
 <rect x="88" y="0" width="9" height="120" fill="#965b36" opacity="1"/>
 <rect x="90" y="0" width="4" height="120" fill="#432214" opacity="1"/>
-<rect x="84" y="0" width="8" height="120" fill="url(#oak)" opacity="1"/>
+<rect x="84" y="0" width="8" height="120" fill="url(#board-face)" opacity="1"/>
 <rect x="102" y="0" width="9" height="120" fill="#965b36" opacity="1"/>
 <rect x="104" y="0" width="4" height="120" fill="#432214" opacity="1"/>
-<rect x="98" y="0" width="8" height="120" fill="url(#oak)" opacity="1"/>
+<rect x="98" y="0" width="8" height="120" fill="url(#board-face)" opacity="1"/>
 <rect x="116" y="0" width="9" height="120" fill="#965b36" opacity="1"/>
 <rect x="118" y="0" width="4" height="120" fill="#432214" opacity="1"/>
-<rect x="112" y="0" width="8" height="120" fill="url(#oak)" opacity="1"/>
+<rect x="112" y="0" width="8" height="120" fill="url(#board-face)" opacity="1"/>
 <rect x="0" y="4" width="120" height="12" fill="#513222" opacity="1"/>
 <rect x="0" y="104" width="120" height="12" fill="#513222" opacity="1"/>
 <rect x="0" y="4" width="120" height="8" fill="url(#rail)" opacity="1"/>
@@ -2537,24 +2553,16 @@
 <title>鎧板</title>
 <g transform="scale(1.45)">
 <g clip-path="url(#inside)">
-<rect x="0" y="0" width="120" height="14" fill="#3e281d" opacity="1"/>
-<rect x="0" y="0" width="120" height="10" fill="url(#rail)" opacity="1"/>
-<rect x="0" y="14" width="120" height="14" fill="#3e281d" opacity="1"/>
-<rect x="0" y="14" width="120" height="10" fill="url(#rail)" opacity="1"/>
-<rect x="0" y="28" width="120" height="14" fill="#3e281d" opacity="1"/>
-<rect x="0" y="28" width="120" height="10" fill="url(#rail)" opacity="1"/>
-<rect x="0" y="42" width="120" height="14" fill="#3e281d" opacity="1"/>
-<rect x="0" y="42" width="120" height="10" fill="url(#rail)" opacity="1"/>
-<rect x="0" y="56" width="120" height="14" fill="#3e281d" opacity="1"/>
-<rect x="0" y="56" width="120" height="10" fill="url(#rail)" opacity="1"/>
-<rect x="0" y="70" width="120" height="14" fill="#3e281d" opacity="1"/>
-<rect x="0" y="70" width="120" height="10" fill="url(#rail)" opacity="1"/>
-<rect x="0" y="84" width="120" height="14" fill="#3e281d" opacity="1"/>
-<rect x="0" y="84" width="120" height="10" fill="url(#rail)" opacity="1"/>
-<rect x="0" y="98" width="120" height="14" fill="#3e281d" opacity="1"/>
-<rect x="0" y="98" width="120" height="10" fill="url(#rail)" opacity="1"/>
-<rect x="0" y="112" width="120" height="14" fill="#3e281d" opacity="1"/>
-<rect x="0" y="112" width="120" height="10" fill="url(#rail)" opacity="1"/>
+<rect x="0" y="0" width="120" height="12" fill="url(#slat-face)"/>
+<rect x="0" y="12" width="120" height="12" fill="url(#slat-face)"/>
+<rect x="0" y="24" width="120" height="12" fill="url(#slat-face)"/>
+<rect x="0" y="36" width="120" height="12" fill="url(#slat-face)"/>
+<rect x="0" y="48" width="120" height="12" fill="url(#slat-face)"/>
+<rect x="0" y="60" width="120" height="12" fill="url(#slat-face)"/>
+<rect x="0" y="72" width="120" height="12" fill="url(#slat-face)"/>
+<rect x="0" y="84" width="120" height="12" fill="url(#slat-face)"/>
+<rect x="0" y="96" width="120" height="12" fill="url(#slat-face)"/>
+<rect x="0" y="108" width="120" height="12" fill="url(#slat-face)"/>
 </g>
 <g transform="rotate(0 60 60)">
 <path d="M0 0H120L115 5H5Z" fill="url(#rail)" stroke="#3f2b2077" stroke-width="0.6"/>
