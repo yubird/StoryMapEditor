@@ -60,6 +60,12 @@ test('保存して閉じる途中で保存先の選択を取り消すと作品�
     await expect(page.locator('dialog:modal')).toHaveCount(0);
     await expect(page.locator('.world-name')).toHaveText('保存先の取消');
     const path = info.outputPath('save-and-close.smepkg');
+    // 保存先の取消後、画面のダイアログが消えてからOSメニューの更新が届く。
+    await expect.poll(/** 閉じる操作の復帰を確認する。@param なし @returns メニューの有効状態 */ () =>
+      application.evaluate(/** 作品を閉じる項目を調べる。@param electron Electron API @returns 有効状態 */ ({ Menu }) =>
+        Menu.getApplicationMenu()?.getMenuItemById('close-work')?.enabled
+      )
+    ).toBe(true);
     await application.evaluate(approveSave, path);
     await application.evaluate(invokeMenu, 'close-work');
     await save.click();
