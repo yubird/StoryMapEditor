@@ -365,7 +365,7 @@ function applyCommandState(id:number,state?:Record<string,unknown>):void {
   const close = menu?.getMenuItemById('close-work'); if (close) { close.label = !help && values.created === true ? '作品を閉じる' : 'ウィンドウを閉じる'; close.enabled = !busy && values.buildingReview !== true; }
   const filter=menu?.getMenuItemById('selection-filter');
   if(filter) filter.enabled=!!values.created && !busy && documentWindows.has(id);
-  const adjacent=menu?.getMenuItemById('adjacent-walls');if(adjacent){adjacent.enabled=!busy && values.floorplanActive===true;if(typeof values.adjacentWalls==='boolean')adjacent.checked=values.adjacentWalls;}
+  const adjacent=menu?.getMenuItemById('adjacent-walls');if(adjacent){adjacent.enabled=!busy && values.floorplanActive===true && values.buildingReview!==true;if(typeof values.adjacentWalls==='boolean')adjacent.checked=values.adjacentWalls;}
   const lights=menu?.getMenuItemById('show-lights');if(lights){lights.enabled=!busy && values.created===true && !values.worldActive;lights.checked=typeof values.showLights==='boolean' && values.showLights!==alwaysShowLights;}
   const building=menu?.getMenuItemById('building-names');if (building) {
     building.enabled = !help && !busy && values.floorplanActive === true && values.buildingReview !== true;
