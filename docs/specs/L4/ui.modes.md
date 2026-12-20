@@ -66,6 +66,8 @@
 
 ## 状態
 
+図面の切替時は「選択」に戻る。各モードでの表示位置と一時状態の扱いは[モードの移動と保存](../L5/editor.world.md#モードの移動と保存)を参照。
+
 同じ図面モードの中で、操作対象や使える機能が一時的に変わる場面を「状態」と呼ぶ。以下は編集時に入る状態。操作の制限や Escape の働きは各リンク先を参照。
 
 ### ルートと貼り付け
@@ -109,5 +111,6 @@
 | 実装 | `getToolAvailability`・`updateToolPalette`・`canUsePaletteTool` | 図面・階・選択フィルターなどから表示と受付を判定する | [ツールパレット](../../../src/components/tool-groups.ts) |
 | 実装 | `toolPaletteContext` | 各図面からパレットに渡す条件を組み立てる | [ワールド](../../../src/modes/world/editor.ts)・[地域と間取り](../../../src/app/editor.ts) |
 | テスト | アイコン・配置グループ・条件付き設定・両モードの範囲外パンとポインタ基準ズーム | 地域と間取りでの所属グループと設定欄を確認する | [パレット表示](../../../tests/ST/L4/browser/ui.mode-navigation.camera.spec.ts) |
+| テスト | 地域からワールドを経て再入場すると探索・計測・ブラシを解除して選択に戻る | 往復後のパレットと右ペイン、右クリックからの入場を確認する | [モード移動](../../../tests/ST/L4/browser/ui.mode-navigation.spec.ts) |
 | テスト | 各図面で待機中のツールをEscapeで解除し、キー入力を図面に戻す | 待機中の取消と次の入力先を確認する | [モード移動](../../../tests/ST/L4/browser/ui.mode-navigation.spec.ts) |
 | テスト | 編集のツール表示と有効状態をワールド・地域・間取りで切り替える | 各図面の代表ツールと、間取りの2階で水域・線路の再接続が消え、家具が使えることを確認する | [ui.palette.spec.ts](../../../tests/ST/L4/browser/ui.palette.spec.ts) |

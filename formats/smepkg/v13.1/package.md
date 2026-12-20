@@ -1,6 +1,6 @@
-# .smepkg v13.1（StoryMapEditor 1.5.0〜1.6.0向け）
+# .smepkg v13.1（StoryMapEditor 1.5.0〜1.7.0向け）
 
-StoryMapEditor 1.5.0と1.6.0で保存する形式。[v13.0](../v13.0/package.md)も直接読み込める。[本体の保存と読み込み](../../../docs/specs/L1/io.package-file.md)を参照する。
+StoryMapEditor 1.5.0〜1.7.0で保存する形式。[v13.0](../v13.0/package.md)も直接読み込める。[本体の保存と読み込み](../../../docs/specs/L1/io.package-file.md)を参照する。
 
 ## パッケージ構成
 
