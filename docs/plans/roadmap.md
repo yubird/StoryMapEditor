@@ -53,6 +53,7 @@
 | 開発・実行環境の一括更新と性能比較（1.4.1 に採用） | [A〜C の検証と採用記録](../history/work_20261218_typescript71/README.md) | [試験方針](../test-and-specification.md) |
 | 1.4.1 開発・実行環境の更新（2026年12月19日マージ・公開） | [計画と完了記録](../history/1.4.1/README.md#完了記録)・[GitHub Releases v1.4.1](https://github.com/yubird/StoryMapEditor/releases/tag/v1.4.1) | [版番号と Git 運用](../specs/application-version.md)・[保存](../specs/L1/io.package-file.md) |
 | 1.5.0 下書き画像（#6）、MCP認証とChatGPT設定例の更新、地域の色差修正（#20）（2026年12月19日マージ・公開） | [計画と完了記録](../history/1.5.0/README.md#完了記録)・[GitHub Releases v1.5.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.5.0) | [下書き画像・MCP設定](../specs/L4/ui.application-menu.md)・[保存](../specs/L1/io.package-file.md)・[変換](../specs/L5/converter/converter.conversion.md)・[描画キャッシュ](../specs/L4/ui.render-cache.md) |
+| [#24 モード間実装と設計精査](https://github.com/yubird/StoryMapEditor/issues/24) モード別の可否と共通仕様・例外の記載先を整理（2026年12月20日マージ） | [計画と完了記録](../history/work_20261220_mode-design-review/README.md#完了記録) | [モード一覧](../specs/L4/ui.modes.md)・[機能別仕様の索引](../specs/README.md) |
 
 公式サンプルは保存形式12.0から各版の定義と一緒に管理する。作成・更新時は保存仕様の[形式変更の検証](../specs/L1/io.package-file.md#形式変更の検証)に従う。
 
@@ -61,7 +62,9 @@
 - [#1 FinderのQuick Lookで .smepkg の地域概観をプレビューする](https://github.com/yubird/StoryMapEditor/issues/1)
 - [#5 Electrobun版を試作し、macOSでElectron版と比較する（PoC）](https://github.com/yubird/StoryMapEditor/issues/5)
 - [#12 【継続】機能を横断して現行仕様・実装・テストを照合し、保守しやすい形に整理する](https://github.com/yubird/StoryMapEditor/issues/12)
-  - [#24 モード間実装と設計精査](https://github.com/yubird/StoryMapEditor/issues/24)
 - [#21 MCP画像で施設本体を薄くしたまま施設名だけ通常の濃さで表示できるようにする](https://github.com/yubird/StoryMapEditor/issues/21)
 - [#22 閲覧専用モードの廃止と複数ウィンドウの必要性を検討する](https://github.com/yubird/StoryMapEditor/issues/22)
 - [#23 複数作品をタブで開き、タブごとに上書き保護を切り替える案を検討する](https://github.com/yubird/StoryMapEditor/issues/23)
+- [#25 建物・建具の確認中に「隣接階層の壁を透過表示」が有効でも切り替わらない可能性](https://github.com/yubird/StoryMapEditor/issues/25)
+- [#26 「段差」が光源と重なったときの拒否メッセージに「階段」と表示される可能性](https://github.com/yubird/StoryMapEditor/issues/26)
+- [#27 閲覧専用ワールドの再読み込みで表示位置が戻り、処理中の無効表示も他の図面と異なる可能性](https://github.com/yubird/StoryMapEditor/issues/27)

@@ -1,5 +1,22 @@
 # ワールドと地域の操作
 
+[モード一覧](../L4/ui.modes.md) ｜ [地域モード](editor.region.md)
+
+## 作品を開いて地域へ進む
+
+作品を開くと、まずワールドを表示する。地域ポイントを選び、[検証が済んだ地域](../L4/ui.region-entry.md)を開く。地域から戻るときの操作と未保存の編集の扱いは[モードの移動と保存](#モードの移動と保存)を参照。
+
+## ツールを探す
+
+| グループ | 操作と関連仕様 |
+| --- | --- |
+| 操作 | [選択と取消](../../../DESIGN.md#共通入力と取消) ｜ [計測](editor.floorplan-editing.md#計測) ｜ [消去対象](editor.floorplan-editing.md#消しゴム) |
+| 地形 | [地形ブラシ](editor.terrain.md) ｜ [ワールドのセル単位](editor.brush.md#サイズと塗る単位) ｜ [名称範囲への変換](editor.terrain-to-name-range.md) |
+| 通行 | [ルートの新規作成・再編集](editor.route-search.md#ルート設定) ｜ [地域・目印への接続](#ワールドのツールとルート接続) ｜ [ルート探索](editor.route-search.md#ルート探索) |
+| 設置物 | [設置物の一覧](editor.placements.md) ｜ [地域・目印・コメントの位置](#地域目印コメントの位置) ｜ [名称範囲の形状変更](../../../DESIGN.md#名称範囲と範囲を持つ設置物) |
+
+[下書き画像調整状態](editor.draft-image-adjustment.md) ｜ [閲覧専用時に使えるツール](../L4/ui.modes.md#閲覧専用時)
+
 ## ワールドと地域の編集
 
 新規作成はワールドから始める。作品名、1セルの縮尺、列数・行数を指定し、ワールド1つと複数の地域・間取りを一つの作品として扱う。作品名は作成後に変更できる。縮尺は1・2・4・8・16kmから選び、初期値は2km。作成後は本体で変更できない。[StoryMapConverter](../L3/converter/converter.world-scale.md)で実距離を維持して細かい縮尺に変更できる。作成画面は指定した範囲の縦横の距離と、徒歩・騎乗・船・自動車の1セル当たりの移動時間を表示する。時間は休憩・地形・天候を含まない参考値である。
@@ -21,7 +38,7 @@
 
 ### ワールドのツールとルート接続
 
-ワールドでは選択、地形ブラシ、消しゴム、名称範囲、計測、目印、地域、コメントを使う。[ルート設定と探索](editor.route-search.md)も使える。街道・その他の道・線路・トンネルの作成は地域で行う。目印は名称・補足・表示位置・パレット色を持つ。選択して移動でき、右ペインの「表示を設定」「色を選択」「目印を削除」を使える。地域ポイントと目印の表示側・文字方向・文字サイズ・常時表示・追加間隔は[点の名称の仕様](editor.text-settings.md#名称の位置と中央配置)に従う。同じセルには目印を一つ配置でき、行・列の追加に追従する。
+目印は名称・補足・表示位置・パレット色を持つ。選択して移動でき、右ペインの「表示を設定」「色を選択」「目印を削除」を使える。地域ポイントと目印の表示側・文字方向・文字サイズ・常時表示・追加間隔は[点の名称の仕様](editor.text-settings.md#名称の位置と中央配置)に従う。同じセルには目印を一つ配置でき、行・列の追加に追従する。
 
 選択ツールでは、地域や目印の記号に加えて表示中の名称もクリックできる。文字の位置・方向・サイズ・間隔と倍率を考慮し、ルートと重なるときは名称を優先する。ルートの作図・探索で地点を指定するときは記号を使う。コメント・地点・ルートの重なり順とルート設定中の名称の濃さは[ワールドの描画順](../L4/ui.drawing-area.md#ワールド)を参照する。
 
@@ -42,7 +59,6 @@
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
 | テスト | 計測のEscapeはドラッグを取り消し、未計測から選択に戻る | 計測の状態に応じた取消と選択ツールへの復帰を確認する | [editor.world.spec.ts](../../../tests/ST/L5/browser/editor.world.spec.ts) |
-| 実装 | `DocumentSession.openWorkRegion / returnToWorld` | ワールドと地域の間で編集状態を保持して移動する | [document-session.ts](../../../src/app/document-session.ts) |
 | テスト | ワールドの設定、広域制限、表示と破棄 | ワールドの作成・編集を確認する | [editor.world.spec.ts](../../../tests/ST/L5/browser/editor.world.spec.ts) |
 | テスト | 地域ポイントを選択して移動しUndoする | 地域ポイントの重複拒否と移動・Undoを確認する | [editor.world.spec.ts](../../../tests/ST/L5/browser/editor.world.spec.ts) |
 | テスト | 目印の配置・名称補足・ワールド色・移動・拡張・削除Undo | 目印の色、名称、移動、拡張への追従と削除Undoを確認する | [editor.world.spec.ts](../../../tests/ST/L5/browser/editor.world.spec.ts) |
@@ -84,3 +100,7 @@
 | テスト | 同じ所属セルの交点と中央では一致する記号だけに接続する | セル中央と交点の接続を区別する | [model.world.test.ts](../../../tests/UT/L3/model.world.test.ts) |
 | テスト | 1kmでの交点の位置をMCPに渡し、コメントは記号と重なる場合だけずらす | MCPの座標とコメント位置を確認する | [model.world.test.ts](../../../tests/UT/L3/model.world.test.ts) |
 | テスト | 1kmの交点にルートを接続し地域と目印の移動後も交点を維持する | 移動と接続の保持を確認する | [editor.world.spec.ts](../../../tests/ST/L5/browser/editor.world.spec.ts) |
+| 実装 | `loadFile`・`openWorkRegion`・`returnToWorld` | 作品を開き、編集状態を保持してワールドと地域を行き来する | [作品の開閉](../../../src/app/document-session.ts) |
+| 実装 | `openRegion`・`suspend`・`resume` | 地域へ移動し、ワールドの表示位置を保持する | [ワールド](../../../src/modes/world/editor.ts) |
+| テスト | 製品版の作品読込状態と閲覧専用ワールドのフロート表示 | 通常と閲覧専用での読み込みを確認する | [閲覧専用](../../../tests/ST/L4/desktop/ui.read-only.e2e.ts) |
+| テスト | ワールドの下書きで線分重複を迂回し、確定前の変更を破棄できる | ルート下書きの修正と取消を確認する | [ルート設定](../../../tests/ST/L5/browser/editor.route-search.spec.ts) |

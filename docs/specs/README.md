@@ -35,6 +35,7 @@ StoryMapConverter専用の仕様は、[仕様とテストの配置規則](../tes
 
 ## L4 アプリUI制御
 
+- [モード一覧](L4/ui.modes.md)（[編集時](L4/ui.modes.md#編集時)・[閲覧専用時](L4/ui.modes.md#閲覧専用時)・[状態](L4/ui.modes.md#状態)）
 - [アプリの画面とメニュー](L4/ui.application-menu.md)（[MCP接続設定](L4/ui.application-menu.md#mcp接続と作品の照会)）
 - [作品を開く・閉じる](L4/ui.document-open.md)
 - [閲覧専用モード](L4/ui.read-only.md)
@@ -48,11 +49,21 @@ StoryMapConverter専用の仕様は、[仕様とテストの配置規則](../tes
 
 ## L5 アプリ上での編集操作
 
+### 図面と共通操作
+
+- [ワールド](L5/editor.world.md)・[地域](L5/editor.region.md)・[間取り](L5/editor.floorplan-editing.md)（[図面の移動と保存](L5/editor.world.md#モードの移動と保存)）
+- [ブラシ系共通仕様](L5/editor.brush.md)・[地形ブラシと道路・段差](L5/editor.terrain.md)
+- [設置物の一覧・形状変更・貼り付け](L5/editor.placements.md)
+- [施設形状変更状態](L5/editor.facility-shape.md)・[下書き画像調整状態](L5/editor.draft-image-adjustment.md)
+- [床材の形状変更と部屋の範囲選択](L5/editor.range-editing.md)
+- [建物の移動・コピー](L5/editor.building-placement.md)・[建物の範囲と建具の確認](L5/editor.building-review.md)
+
+### 機能別の仕様
+
 - [ブラシの塗りつぶしと名前付きパレット](L5/editor.brush-fill-and-palettes.md)
 - [コメントと一覧の操作](L5/editor.comments.md)
 - [階段・梯子の配置](L5/editor.connections.md)
 - [戸・窓の配置と設定](L5/editor.fixtures.md)
-- [地域・間取りの基本編集](L5/editor.floorplan-editing.md)
 - [部屋群の移動・コピー・鏡面](L5/editor.move-room.md)
 - [ブラシのペン曲線モード](L5/editor.pen-brush.md)
 - [間取りの柱](L5/editor.pillars.md)
@@ -64,7 +75,6 @@ StoryMapConverter専用の仕様は、[仕様とテストの配置規則](../tes
 - [地域・間取りの線路編集](L5/editor.track-lines.md)
 - [地域のトンネル編集](L5/editor.tunnel.md)
 - [作品内の履歴操作](L5/editor.work-history.md)
-- [ワールドと地域の操作](L5/editor.world.md)
 
 ### StoryMapConverter
 
