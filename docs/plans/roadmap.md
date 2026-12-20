@@ -4,7 +4,7 @@
 
 | 計画・概要 | 進捗・検討資料 | 対応する現行仕様 |
 | --- | --- | --- |
-| 1.6.0 閲覧専用モードの見直し（#22）、隣接階の壁の表示（#25）、段差の拒否文言（#26）、再読み込み（#27・要確認）、DMG出力と保管 | [実装中](1.6.0/README.md) | [閲覧専用](../specs/L4/ui.read-only.md)・[建物・建具](../specs/L5/editor.structure-selection.md)・[地形](../specs/L5/editor.terrain.md) |
+| 1.6.0 閲覧専用モードと複数作品ウィンドウの廃止（#22）、隣接階の壁の表示（#25）、段差の拒否文言（#26）、再読み込みの廃止確認（#27）、DMG出力と保管 | [実装中](1.6.0/README.md) | [閲覧専用](../specs/L4/ui.read-only.md)・[建物・建具](../specs/L5/editor.structure-selection.md)・[地形](../specs/L5/editor.terrain.md) |
 
 リリースはパッチも含めて版ごとに、独立した計画は作業ごとに着手時に登録する。`main` にマージしたら完了欄に移す。[計画と作業フォルダの運用](../specs/application-version.md#文書の役割と保存形式との区別)
 
