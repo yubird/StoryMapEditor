@@ -8,7 +8,7 @@ import type { Preset } from '../lights/model.ts';
 import { isCompressedEntry, unpackEntry } from './work-compression.ts';
 import type { DrawingGrid } from '../canvas/drawing-grid.ts';
 import { createPackageZip, PackageZip } from './package-zip.ts';
-import { readPackageFormat } from './package-format.ts';
+import { readPackageFormat, supportsDraftImages, type PackageFormat } from './package-format.ts';
 import { parseWorldRegions, type WorldRegion } from '../world/regions.ts';
 import { worldCreationError } from '../world/model.ts';
 import { parseCommentData, pruneUnusedScenarioItems, type CommentData, type ScenarioLayer } from '../comments/model.ts';
@@ -61,9 +61,9 @@ const decoder = new TextDecoder('utf-8', { fatal: true });
 /** マニフェストが対応する作品形式を指定しているか検証する。@param value 保存形式番号 @returns なし */
 function requireWorkFormat(value: unknown): void {
   const format = readPackageFormat(value), label = `v${format.formatVersion}.${format.subsetVersion}`;
-  if (format.formatVersion === TILED_WORK_FORMAT.formatVersion && (format.subsetVersion === 0 || format.subsetVersion === 1 || format.subsetVersion === TILED_WORK_FORMAT.subsetVersion)) return;
+  if (format.formatVersion === TILED_WORK_FORMAT.formatVersion && format.subsetVersion === TILED_WORK_FORMAT.subsetVersion) return;
   const guidance = format.formatVersion >= TILED_WORK_FORMAT.formatVersion ? '対応する新しいStoryMapEditorへ更新してください。'
-    : label === 'v12.0' ? 'StoryMapConverterで変換してください。対応形式はv13.0・v13.1・v13.2です。' : '対応形式はv13.0・v13.1・v13.2です。';
+    : ['v12.0', 'v13.0', 'v13.1'].includes(label) ? 'StoryMapConverterで変換してください。対応形式はv14.0です。' : '対応形式はv14.0です。';
   throw new Error(`対応していない作品の保存形式 ${label} です。${guidance}`);
 }
 
@@ -180,6 +180,7 @@ export class WorkPackage {
   private readonly zip: PackageZip;
   readonly world: Record<string, unknown>;
   readonly regions: WorldRegion[];
+  readonly format: PackageFormat;
   readonly floorplans: ReadonlyMap<string, readonly string[]>;
   readonly palette: PaletteColor[];
   readonly landmarks: WorldLandmark[];
@@ -191,9 +192,9 @@ export class WorkPackage {
   readonly tiles: WorkTileArchive;
   private readonly grids: ReadonlyMap<string, DrawingGrid>;
   private readonly removedUnusedScenarioItems: boolean;
-  /** 目録と作品を保持する。@param zip 保存元 @param world ワールドJSON @param regions 地域ポイント @param floorplans 地域ごとの間取りID @param palette ワールド用パレット @param landmarks 目印 @param commentData コメント @param travelModes 作品の移動手段 @param routes ワールドのルート @param lightPresets 光源プリセット @param fixturePresets 建具プリセット @param tiles タイルの保存元 @param grids 編集座標の対応 @returns なし */
-  private constructor(zip: PackageZip, world: Record<string, unknown>, regions: WorldRegion[], floorplans: ReadonlyMap<string, readonly string[]>, palette: PaletteColor[], landmarks: WorldLandmark[], commentData: CommentData, travelModes: TravelMode[], routes: LineRoute[], lightPresets: Preset[], fixturePresets: PresetCollection, tiles: WorkTileArchive, grids: ReadonlyMap<string, DrawingGrid>) {
-    this.travelModes = travelModes; this.routes = routes;
+  /** 目録と作品を保持する。@param format 読み込み時の形式 @param zip 保存元 @param world ワールドJSON @param regions 地域ポイント @param floorplans 地域ごとの間取りID @param palette ワールド用パレット @param landmarks 目印 @param commentData コメント @param travelModes 作品の移動手段 @param routes ワールドのルート @param lightPresets 光源プリセット @param fixturePresets 建具プリセット @param tiles タイルの保存元 @param grids 編集座標の対応 @returns なし */
+  private constructor(format: PackageFormat, zip: PackageZip, world: Record<string, unknown>, regions: WorldRegion[], floorplans: ReadonlyMap<string, readonly string[]>, palette: PaletteColor[], landmarks: WorldLandmark[], commentData: CommentData, travelModes: TravelMode[], routes: LineRoute[], lightPresets: Preset[], fixturePresets: PresetCollection, tiles: WorkTileArchive, grids: ReadonlyMap<string, DrawingGrid>) {
+    this.format = format; this.travelModes = travelModes; this.routes = routes;
     this.removedUnusedScenarioItems = pruneUnusedScenarioItems(commentData);
     this.commentData = commentData; this.zip = zip; this.world = world; this.regions = regions; this.floorplans = floorplans; this.palette = palette; this.landmarks = landmarks; this.lightPresets = lightPresets; this.fixturePresets = fixturePresets; this.tiles = tiles; this.grids = grids;
   }
@@ -203,8 +204,8 @@ export class WorkPackage {
     return WorkPackage.read(file, requireWorkFormat);
   }
 
-  /** 形式を検査した後、共通の構造検証を行う。@param file パッケージ @param checkFormat 形式を検証し必要なら検証用JSONの変換処理を返す関数 @param draftIssues 変換アプリの診断時だけ不正配置を収集する配列 @returns 検証済みの作品 */
-  static async read(file: Blob, checkFormat: (value: unknown) => void | ((world: Record<string, unknown>, comments: Record<string, unknown>) => void), draftIssues?: DraftIssue[]): Promise<WorkPackage> {
+  /** 形式を検査した後、共通の構造検証を行う。@param file パッケージ @param checkFormat 形式を検証し必要なら検証用JSONの変換処理を返す関数 @param draftIssues 変換アプリの診断時だけ不正配置を収集する配列 @param checkLegacyPresets 旧形式のプリセット検証 @returns 検証済みの作品 */
+  static async read(file: Blob, checkFormat: (value: unknown) => void | ((world: Record<string, unknown>, comments: Record<string, unknown>) => void), draftIssues?: DraftIssue[], checkLegacyPresets?: (value: unknown) => void): Promise<WorkPackage> {
     const zip = await PackageZip.open(file), manifest = object(await readJson(zip, 'manifest.json')), fileInfo = object(manifest.fileInfo);
     const prepare = checkFormat(fileInfo.format);
     const timestamp = fileInfo.savedTimestamp;
@@ -235,7 +236,7 @@ export class WorkPackage {
     const world = object(await readJson(zip, 'world.json')), info = object(world.worldInfo), drawing = object(world.drawingData);
     const comments = object(await readJson(zip, 'comments.json'));
     if ('draftImages' in world) {
-      if (readPackageFormat(fileInfo.format).subsetVersion === 0) throw new Error('この保存形式では下書き画像を使用できません。');
+      if (!supportsDraftImages(readPackageFormat(fileInfo.format))) throw new Error('この保存形式では下書き画像を使用できません。');
       if (draftIssues) {
         const issues = inspectDraftImages(world.draftImages, floorplans, planIds);
         for (const issue of issues) draftIssues.push(issue);
@@ -259,13 +260,14 @@ export class WorkPackage {
     const landmarks = parseLandmarks(drawing.landmarks, info.cols, info.rows, colors);
     const parsed = parseCommentData(world.scenarioLayers, comments, floorplans, info.cols, info.rows);
     const rawFixtures = object(await readJson(zip,'fixture-presets.json'));
+    if (readPackageFormat(fileInfo.format).formatVersion !== TILED_WORK_FORMAT.formatVersion) checkLegacyPresets?.(rawFixtures);
     const fixturePresets = parsePresets(rawFixtures);
     const rawLights = object(await readJson(zip,'light-presets.json'));
     const lightPresets = readLightPresets(rawLights);
     const travelModes = readTravelPresets(await readJson(zip, 'travel-presets.json'));
     const routes = readRoutes(drawing.routes, worldState(info as unknown as WorldDocument).drawing, travelModes, { regions, landmarks });
     await tiles.restore('world', drawing, info, 'world');
-    return new WorkPackage(zip, world, regions, floorplans, palette, landmarks, parsed.data, travelModes, routes, lightPresets, fixturePresets, tiles, gridsByPackage.get(file) ?? new Map());
+    return new WorkPackage(readPackageFormat(fileInfo.format), zip, world, regions, floorplans, palette, landmarks, parsed.data, travelModes, routes, lightPresets, fixturePresets, tiles, gridsByPackage.get(file) ?? new Map());
   }
 
   /** 目録にある地域ファイルを展開する。@param id 地域ID @returns 地域JSONのバイト列 */

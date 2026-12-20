@@ -12,8 +12,8 @@ export const MATERIALS = {
   'shoji-glass': { name: 'ガラス入り障子', light: 0.4, diffusion: 'high', wind: 0, splittable: true, description: 'ガラス入り障子。細い組子。' },
   'shoji-round': { name: '丸窓付き障子', light: 0.4, diffusion: 'high', wind: 0, splittable: true, description: '丸窓付き障子。細い組子。' },
   'shoji-diamond': { name: '菱組み障子', light: 0.4, diffusion: 'high', wind: 0, splittable: true, description: '菱組み障子。斜めに交差する組子。' },
-  fusuma: { name: '襖紙', light: 0, diffusion: 'none', wind: 0, splittable: true, description: '襖紙を張った不透明な面。' },
-  'fusuma-plain': { name: '無地襖紙', light: 0, diffusion: 'none', wind: 0, splittable: true, description: '無地襖紙。紙の繊維だけを残す。' },
+  fusuma: { name: '襖紙', light: 0, diffusion: 'none', wind: 0, splittable: true, description: '無地の襖紙。紙の繊維だけを残す。' },
+  'fusuma-mountain': { name: '遠山の襖紙', light: 0, diffusion: 'none', wind: 0, splittable: true, description: '淡い遠山と霞を描いた襖紙。' },
   'fusuma-gold': { name: '金砂子の襖紙', light: 0, diffusion: 'none', wind: 0, splittable: true, description: '金砂子の襖紙。対角に流れる金箔。' },
   'fusuma-bamboo': { name: '笹の襖紙', light: 0, diffusion: 'none', wind: 0, splittable: true, description: '笹の襖紙。下端から伸びる笹。' },
   'fusuma-wave': { name: '青海波の襖紙', light: 0, diffusion: 'none', wind: 0, splittable: true, description: '青海波の襖紙。下半分に波紋。' },
@@ -169,3 +169,9 @@ export function validatePresetName(name: string, others: readonly string[]): voi
   if (typeof name !== 'string' || !name.replace(/[ \u3000]/g, '') || Array.from(name).length > 256) throw new Error('プリセット名を256文字以内で入力してください。');
   if (others.includes(name)) throw new Error('同じ名前のプリセットがあります。');
 }
+
+/** 公開済みのv12.0・v13.0・v13.1で保存できる素材。 */
+export const LEGACY_MATERIAL_IDS: ReadonlySet<string> = new Set<MaterialId>([
+  'wood', 'shoji', 'fusuma', 'lattice', 'lattice-shoji', 'bamboo', 'komai', 'iron', 'plaster',
+  'muso', 'glass', 'frosted-glass', 'mesh', 'lattice-glass', 'open', 'iron-grille', 'stained-glass',
+]);

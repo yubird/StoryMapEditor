@@ -38,7 +38,7 @@ async function nativeFixtureSettings():Promise<void>{
     await application.evaluate(approveSave,path);await application.evaluate(invokeMenu,'save');await expect(page.locator('.region-modified')).toBeHidden();
     const saved=JSON.parse((await decodeFixture(await readFile(path))).toString()),fixtures=saved.facilities[0].floorplan.fixtures;
     expect(fixtures).toHaveLength(4);for(const item of fixtures)expect(item).not.toHaveProperty('fixtureVersion');
-    expect(fixtures[1].kind).toBe('window');expect(fixtures[1].configuration).toMatchObject({sillHeightCm:80,openingHeightCm:60,treatment:'materials'});expect(fixtures[1].shutters).toBe(false);expect(fixtures[1].shutterState).toBeNull();
+    expect(fixtures[1].kind).toBe('window');expect(fixtures[1].configuration).toMatchObject({sillHeightCm:80,openingHeightCm:60,treatment:'materials'});expect(fixtures[1].shutters).toBe(false);expect(fixtures[1]).not.toHaveProperty('shutterState');
     expect(fixtures[2].configuration).toMatchObject({sillHeightCm:0,openingHeightCm:180,treatment:'materials'});
     await page.locator('#file').setInputFiles({name:'normalized.smepkg',mimeType:'application/x-smepkg',buffer:await readFile(path)});await expect(page.locator('#status')).toContainText('読み込みました');await enterRegionFromWorld(page);
     await page.locator('#stage').evaluate(resetNativeView,VIEW_MARGIN);await page.locator('#map-canvas').click({position:{x:112,y:112}});await page.getByRole('button',{name:'間取りを編集',exact:true}).click();await page.locator('#stage').evaluate(resetNativeView,VIEW_MARGIN);

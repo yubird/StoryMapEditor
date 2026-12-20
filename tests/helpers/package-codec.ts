@@ -19,8 +19,8 @@ export const TEST_REGION_ID = '20000000-0000-4000-8000-000000000001';
 /** 標準構成を明示したテスト用建具を作る。@param wall 親壁 @param division 分割数 @param kind 種類 @param offset 始点 @param length 長さ @returns 建具 */
 export function makeTestFixture(wall: PlanWall, division: number, kind: PlanFixture['kind'], offset: number, length: number): PlanFixture {
   const fixture = makeFixture(wall, division, kind, offset, length), defaults = defaultPresets();
-  fixture.configuration = structuredClone((kind === 'door' ? defaults.doors : defaults.windows)[0].configuration); fixture.bodyState = 'closed';
-  if (kind === 'window') { fixture.shutters = true; fixture.shutterState = 'open'; }
+  fixture.configuration = structuredClone((kind === 'door' ? defaults.doors : defaults.windows)[0].configuration);
+  if (kind === 'window') { fixture.shutters = true; }
   return fixture;
 }
 
@@ -56,6 +56,22 @@ export function currentSampleFiles(files: TileFiles): TileFiles {
   }
   files.set('travel-presets.json', encoder.encode(JSON.stringify({ presets: [] })));
   if (!files.has('light-presets.json')) files.set('light-presets.json', encoder.encode(JSON.stringify({ presets: [] })));
+  return upgradeFixtureFiles(files);
+}
+
+/** 旧展開例の建具を現行試験用に変換する。@param files 展開済みファイル @returns 現行の入力 */
+export function upgradeFixtureFiles(files: TileFiles): TileFiles {
+  const decoder = new TextDecoder(), encoder = new TextEncoder();
+  for (const [path, bytes] of files) {
+    if (path !== 'manifest.json' && !(path.startsWith('regions/') && path.includes('/floorplans/') && path.endsWith('.json'))) continue;
+    const data = JSON.parse(decoder.decode(bytes));
+    if (path === 'manifest.json') data.fileInfo.format = TILED_WORK_FORMAT;
+    else for (const floor of floorDrawings(data).values()) for (const item of floor.fixtures as Record<string, unknown>[]) {
+      delete item.bodyState;
+      delete item.shutterState;
+    }
+    files.set(path, encoder.encode(JSON.stringify(data)));
+  }
   return files;
 }
 

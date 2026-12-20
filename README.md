@@ -31,12 +31,12 @@ StoryMapEditor は、物語の舞台を方眼の地図と間取りに描き、�
 
 | StoryMapEditor | 直接開ける形式 | 保存する形式 | [StoryMapConverter](#storymapconverter) での変換 |
 | --- | --- | --- | --- |
-| 1.8.0（開発中） | v13.0、v13.1、v13.2 | v13.2 | v12.0、v13.0、v13.1 → v13.2 |
+| 1.8.0（開発中） | v14.0 | v14.0 | v12.0、v13.0、v13.1 → v14.0 |
 | 1.5.0〜1.7.0 | v13.0、v13.1 | v13.1 | v12.0、v13.0 → v13.1 |
 | 1.1.0〜1.4.1 | v13.0 | v13.0 | v12.0 → v13.0 |
 | 1.0.0〜1.0.1 | v12.0 | v12.0 | 同梱なし |
 
-1.8.0では、新しい建具を使わない作品も保存するとv13.2になります。**1.7.0以前でも使う場合は「名前を付けて保存」で原本を残してください。**
+1.8.0ではv14.0だけを直接開けます。**旧作品は原本を残し、StoryMapConverterで別名のv14.0に変換してください。** 戸・窓と雨戸の開閉状態は削除され、雨戸の有無は残ります。1.7.0以前ではv14.0を開けません。
 
 1.5.0〜1.7.0でv13.0の作品を開いて保存すると、1.4.1では開けないv13.1になります。**1.4.1でも使う場合は「名前を付けて保存」で原本を残してください。**
 
@@ -46,7 +46,7 @@ StoryMapEditor は、物語の舞台を方眼の地図と間取りに描き、�
 
 | 保存形式 | 公式サンプル | 形式の仕様 |
 | --- | --- | --- |
-| v13.2 | [v13.2のサンプル](formats/smepkg/v13.2/StoryMapEditor-Sample-13.2.smepkg) | [v13.2の仕様](formats/smepkg/v13.2/package.md) |
+| v14.0 | [v14.0のサンプル](formats/smepkg/v14.0/StoryMapEditor-Sample-14.0.smepkg) | [v14.0の仕様](formats/smepkg/v14.0/package.md) |
 | v13.1 | [v13.1をダウンロード](https://raw.githubusercontent.com/yubird/StoryMapEditor/refs/heads/main/formats/smepkg/v13.1/StoryMapEditor-Sample-13.1.smepkg) | [v13.1の仕様](formats/smepkg/v13.1/package.md) |
 | v13.0 | [v13.0をダウンロード](https://raw.githubusercontent.com/yubird/StoryMapEditor/refs/heads/main/formats/smepkg/v13.0/StoryMapEditor-Sample-13.0.smepkg) | [v13.0の仕様](formats/smepkg/v13.0/package.md) |
 | v12.0 | [v12.0をダウンロード](https://raw.githubusercontent.com/yubird/StoryMapEditor/refs/heads/main/formats/smepkg/v12.0/StoryMapEditor-Sample-12.0.smepkg) | [v12.0の仕様](formats/smepkg/v12.0/package.md) |
@@ -61,7 +61,7 @@ StoryMapEditor 1.1.0以降のDMGに同梱しています。元の作品を残し
 - **ワールドの縮尺変更**　実距離を保ったまま縮尺を細かくできます。たとえば、1セル2kmの地図を1セル1kmにすると、縦横のセル数がそれぞれ2倍になります。広域モードが新たに必要な場合は承認を求め、広域の上限を超える場合は変更できません。
 - **構造チェックと修復**　家具の重なりなど、作品内の問題を検査します。修復する項目を選び、再検証後に承認すると保存できます。修復時は縮尺を維持します。形式の更新をオフにすると、元の保存形式のまま修復できます。
 
-1.5.0以降では、v13.1の下書き画像の割り当てや調整値も図面ごとに検査・修復できます。端末に画像ファイルがなくても、作品内の設定が正しければ修復は不要です。変換結果の検証に成功すると、保存先を一度だけ尋ねます。
+1.5.0以降では、対応する保存形式の下書き画像の割り当てや調整値も図面ごとに検査・修復できます。端末に画像ファイルがなくても、作品内の設定が正しければ修復は不要です。変換結果の検証に成功すると、保存先を一度だけ尋ねます。
 
 ### インストールと初回起動
 

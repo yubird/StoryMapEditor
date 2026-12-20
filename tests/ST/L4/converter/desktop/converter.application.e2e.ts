@@ -1,3 +1,4 @@
+import { openForConversion } from '../../../../../src/features/format-converter/package-file.ts';
 import { expect, test } from '@playwright/test';
 import { extractFile, listPackage } from '@electron/asar';
 import { launchConverter, recordSaveDialogs } from '../../../../helpers/desktop-converter.ts';
@@ -70,7 +71,7 @@ test('アプリメニューから共通ライセンスと同梱通知を開く',
 test('通常の形式変換では再検証成功後にだけ保存先を一度確認する', /** 事前検査オフでも変換失敗時には保存先を尋ねない。@param fixtures 実行環境 @param info 試験用出力先 @returns 完了 */ async ({}, info) => {
   test.setTimeout(60000);
   const original = resolve(officialSamplePath({ formatVersion: 13, subsetVersion: 0 }));
-  const work = await WorkPackage.open(new Blob([await readFile(original)]));
+  const work = await openForConversion(new Blob([await readFile(original)]));
   const files = await work.copyFiles(), invalid = info.outputPath('invalid.smepkg'), path = info.outputPath('converted.smepkg');
   // 目録とワールドは有効なまま、変換結果の地域検証で失敗させる。
   files.set('regions/' + work.regions[0].id + '/region.json', new TextEncoder().encode('{}'));
@@ -90,7 +91,7 @@ test('通常の形式変換では再検証成功後にだけ保存先を一度�
     await open.click();
     await run.click();
     await expect(page.locator('#status')).toHaveText('保存しました　' + path, { timeout: 30000 });
-    expect(await prompts.jsonValue()).toEqual([original.replace(/\.smepkg$/, '-v13.2-2km.smepkg')]);
+    expect(await prompts.jsonValue()).toEqual([original.replace(/\.smepkg$/, '-v14.0-2km.smepkg')]);
     expect((await WorkPackage.open(new Blob([await readFile(path)]))).drawingBase().info).toEqual(work.drawingBase().info);
   } finally { await app.close(); }
 });
@@ -105,7 +106,7 @@ test('独立起動・保存取消・実行の排他・1kmへの移行と再読�
     await app.evaluate(approveOpen, original);
     await page.locator('#open wa-button').click();
     await expect(page.locator('tbody tr').first()).toContainText('v12.0');
-    await expect(page.locator('tbody tr').first()).toContainText('v13.2');
+    await expect(page.locator('tbody tr').first()).toContainText('v14.0');
     await selectChoice(page.locator('#scale'), '1');
     await expect(page.locator('wa-dropdown-item').last()).toBeHidden();
     await expect(page.locator('tbody')).toContainText('940 × 580');
@@ -125,7 +126,7 @@ test('独立起動・保存取消・実行の排他・1kmへの移行と再読�
     const prompts = await app.evaluateHandle(recordSaveDialogs);
     await run.dblclick();
     await expect(page.locator('#status')).toContainText('保存しました', { timeout: 40000 });
-    expect(await prompts.jsonValue()).toEqual([original.replace(/\.smepkg$/, '-v13.2-1km.smepkg')]);
+    expect(await prompts.jsonValue()).toEqual([original.replace(/\.smepkg$/, '-v14.0-1km.smepkg')]);
     const result = await WorkPackage.open(new Blob([await readFile(path)]));
     expect(result.drawingBase().info).toMatchObject({ cellKilometers: 1, cols: 940, rows: 580 });
     expect(before.equals(await readFile(original))).toBeTruthy();

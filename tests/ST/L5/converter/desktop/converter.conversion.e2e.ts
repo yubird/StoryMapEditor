@@ -40,10 +40,10 @@ async function broken(version: number): Promise<Blob> {
   return createPackageZip(files, true, true);
 }
 
-test('v13.2の下書き画像を図面ごとに選択修復し、未解決のまま保存しない', /** 外部画像を持たない作品で調整値の初期化と割り当て解除を検証する。@param fixtures 実行環境 @param info 出力先 @returns 完了 */ async ({}, info) => {
+test('v14.0の下書き画像を図面ごとに選択修復し、未解決のまま保存しない', /** 外部画像を持たない作品で調整値の初期化と割り当て解除を検証する。@param fixtures 実行環境 @param info 出力先 @returns 完了 */ async ({}, info) => {
   test.setTimeout(90000);
   const src = info.outputPath('draft.smepkg'), dest = info.outputPath('repaired.smepkg');
-  const original = await WorkPackage.open(new Blob([await readFile(officialSamplePath({ formatVersion: 13, subsetVersion: 2 }))]));
+  const original = await WorkPackage.open(new Blob([await readFile(officialSamplePath({ formatVersion: 14, subsetVersion: 0 }))]));
   const files = await original.copyFiles(), world = JSON.parse(new TextDecoder().decode(files.get('world.json')));
   const [regionId, [planId]] = original.floorplans.entries().next().value!;
   const planPath = `regions/${regionId}/floorplans/${planId}.json`;
@@ -70,7 +70,7 @@ test('v13.2の下書き画像を図面ごとに選択修復し、未解決のま
     await app.evaluate(approveSave, dest);
     const prompts = await app.evaluateHandle(recordSaveDialogs);
     await page.locator('#open wa-button').click();
-    await expect(page.locator('tbody tr').first().locator('td')).toHaveText(['v13.2', 'v13.2']);
+    await expect(page.locator('tbody tr').first().locator('td')).toHaveText(['v14.0', 'v14.0']);
     await run.click();
     const items = page.locator('#choices wa-switch');
     await expect(items).toHaveCount(5, { timeout: 30000 });
@@ -88,7 +88,7 @@ test('v13.2の下書き画像を図面ごとに選択修復し、未解決のま
     for (const reason of ['拡大率を1倍', '画像ID', '位置の座標', '初期幅']) await items.filter({ hasText: reason }).click();
     await run.click();
     await expect(run).toHaveText('修復を承認', { timeout: 30000 });
-    await expect(status).toContainText('5 件を修復・v13.2');
+    await expect(status).toContainText('5 件を修復・v14.0');
     expect(await prompts.jsonValue()).toHaveLength(0);
     expect(await readdir(dirname(src))).not.toContain('repaired.smepkg');
     await run.click();
@@ -104,11 +104,11 @@ test('v13.2の下書き画像を図面ごとに選択修復し、未解決のま
     await page.locator('#open wa-button').click();
     await run.click();
     await expect(status).toHaveText('構造エラーはありません。', { timeout: 30000 });
-    expect(await prompts.jsonValue()).toEqual([src.replace(/\.smepkg$/, '-v13.2-2km-修復.smepkg')]);
+    expect(await prompts.jsonValue()).toEqual([src.replace(/\.smepkg$/, '-v14.0-2km-修復.smepkg')]);
   } finally { await app.close(); }
 });
 
-for (const [from, to, subset] of [[12, 12, 0], [12, 13, 2], [13, 13, 0], [13, 13, 2]]) {
+for (const [from, to, subset] of [[12, 12, 0], [12, 14, 0], [13, 13, 0], [13, 14, 0]]) {
   test('選択修復・承認後の別名保存 v' + from + '.0 → v' + to + '.' + subset, /** 選択した追加分のみ除く。@param fixtures 実行環境 @param info 試験専用の出力先 @returns 完了 */ async ({}, info) => {
     test.setTimeout(120000);
     const src = info.outputPath('broken.smepkg'), dest = info.outputPath('repaired.smepkg');
@@ -121,7 +121,7 @@ for (const [from, to, subset] of [[12, 12, 0], [12, 13, 2], [13, 13, 0], [13, 13
       await app.evaluate(approveSave, dest);
       await page.locator('#open wa-button').click();
       await expect(page.locator('td').first()).toHaveText('v' + from + '.0');
-      if (!subset) await page.locator('#switches wa-switch').first().click();
+      if (from === to) await page.locator('#switches wa-switch').first().click();
       await run.click();
       const items = page.locator('#choices wa-switch');
       await expect(run).toHaveText('再検証', { timeout: 30000 });
@@ -149,13 +149,21 @@ for (const [from, to, subset] of [[12, 12, 0], [12, 13, 2], [13, 13, 0], [13, 13
       expect((await readFile(src)).equals(input)).toBeTruthy();
       const output = new Blob([await readFile(dest)]);
       expect(await inspect(output)).toMatchObject({ version: to, subsetVersion: subset });
-      if (to === 12) await expect(WorkPackage.open(output)).rejects.toThrow(/StoryMapConverter/);
-      const result = to === 12 ? await openForConversion(output) : await WorkPackage.open(output);
+      if (to !== 14) await expect(WorkPackage.open(output)).rejects.toThrow(/StoryMapConverter/);
+      const result = to !== 14 ? await openForConversion(output) : await WorkPackage.open(output);
       expect(result.drawingBase().info.cellKilometers).toBe(2);
       const original = await PackageZip.open(new Blob([await readFile(officialSamplePath({ formatVersion: from, subsetVersion: 0 }))]));
       const after = await PackageZip.open(output);
       for (const path of original.names()) if (path.startsWith('regions/') && path.endsWith('.json')) {
-        expect(JSON.parse(new TextDecoder().decode(await after.read(path)))).toEqual(JSON.parse(new TextDecoder().decode(await original.read(path))));
+        const expected = JSON.parse(new TextDecoder().decode(await original.read(path)));
+        if (to === 14 && expected.floorplan) {
+          const root = expected.floorplan;
+          for (const floor of [root, root.basement, ...(root.upperFloors ?? [])]) for (const fixture of floor?.fixtures ?? []) {
+            delete fixture.bodyState;
+            delete fixture.shutterState;
+          }
+        }
+        expect(JSON.parse(new TextDecoder().decode(await after.read(path)))).toEqual(expected);
       }
     } finally { await app.close(); }
   });

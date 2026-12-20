@@ -1,6 +1,6 @@
-status: StoryMapEditor 1.8.0向けv13.2の項目定義。下書き画像の格納方法・数値表現はpackage.mdを参照。
+status: StoryMapEditor 1.8.0向けv14.0の項目定義。下書き画像の格納方法・数値表現はpackage.mdを参照。
 purpose: 人が読む項目説明。JSON Schemaではない。パスはZstandard展開後の名前。保存時の圧縮対象とファイル構成はpackage.mdを参照。
-format: {formatVersion: 13, subsetVersion: 2}
+format: {formatVersion: 14, subsetVersion: 0}
 notation:
   required: trueは必須、falseは任意。条件付きの項目はconditionを参照。
   references: ref・itemsの名前はこのファイル内のdefinitionsを参照する。建具設定は各ファイルに展開する。
@@ -14,8 +14,8 @@ files:
           format:
             required: true
             fields:
-              formatVersion: {type: integer, required: true, value: 13}
-              subsetVersion: {type: integer, required: true, value: 2}
+              formatVersion: {type: integer, required: true, value: 14}
+              subsetVersion: {type: integer, required: true, value: 0}
           savedTimestamp: {type: string, required: true, description: UTCのISO 8601形式の実在する日時。秒またはミリ秒まで記録する}
       regions:
         type: array
@@ -515,9 +515,7 @@ definitions:
               materialId: {type: string, required: true, description: 共通定義に存在する完成アセットID}
               heightCm: {type: integer, required: true, multipleOf: 10, description: 10cm以上、10cm刻み}
       sourcePresetName: {type: string, required: false, description: 適用時点のプリセット名。空白のみ不可、256文字以内。未記録なら省略}
-      bodyState: {type: string, required: true, values: [open, closed], description: 本体状態。初期値はclosed}
       shutters: {type: boolean, condition: 窓で必須。戸では指定しない}
-      shutterState: {type: 'string | null', condition: 窓で必須。戸では指定しない, description: 雨戸ありはopenまたはclosed（初期値open）、なしはnull}
   room:
     fields:
       id: {type: string, required: true, description: 部屋ID}

@@ -10,14 +10,13 @@ import { CANVAS_METRICS } from '../../../../src/features/canvas/metrics.ts';
 import { canvasPoint, enterFloorplan, selectCanvasAt, selectFacility } from '../../../helpers/canvas.ts';
 import { clickWorld, sampleWorkFiles } from '../../../helpers/world-editor.ts';
 
-/** 建具のある13.0サンプルを作品ZIPにする。@param なし @returns 圧縮データ */
+/** 建具のある14.0サンプルを作品ZIPにする。@param なし @returns 圧縮データ */
 async function sample(custom = false): Promise<Buffer> {
   const { files } = await sampleWorkFiles();
   if (custom) {
     const presets = JSON.parse(new TextDecoder().decode(files.get('fixture-presets.json')!)); presets.doors.push({ id: '12345678-1234-4123-8123-123456789abc', name: '開口の戸', configuration: { sillHeightCm: 0, openingHeightCm: 180, treatment: 'opening' } });
     presets.doors.push({id:crypto.randomUUID(),name:'同じ木戸',configuration:defaultPresets().doors[0].configuration});
     files.set('fixture-presets.json', new TextEncoder().encode(JSON.stringify(presets)));
-    const path = 'regions/20000000-0000-4000-8000-000000000001/floorplans/10000000-0000-4000-8000-000000000001.json', plan = JSON.parse(new TextDecoder().decode(files.get(path)!)); plan.floorplan.fixtures[0].shutterState = 'closed'; files.set(path, new TextEncoder().encode(JSON.stringify(plan)));
   }
   return Buffer.from(await (await createPackageZip(files)).arrayBuffer());
 }
@@ -27,7 +26,7 @@ async function rejectOldWork({ page }: { page: Page }): Promise<void> {
   const work = await WorkPackage.open(new Blob([new Uint8Array(await sample())])), original = await work.copyFiles(); await page.goto('/');
   await page.locator('#file').setInputFiles({name:'current.smepkg',mimeType:'application/x-smepkg',buffer:await sample()});
   await expect(page.getByLabel('ワールド表示キャンバス')).toBeVisible();
-  for (const [formatVersion, subsetVersion] of [[7,0], [7,1], [9,0], [9,1], [9,2], [9,3], [10,1], [11,0], [11,1], [12,0], [12,1], [13,3], [14,0]]) {
+  for (const [formatVersion, subsetVersion] of [[7,0], [7,1], [9,0], [9,1], [9,2], [9,3], [10,1], [11,0], [11,1], [12,0], [12,1], [13,0], [13,1], [13,2], [13,3], [14,1], [15,0]]) {
     const files = new Map(original), manifest = JSON.parse(new TextDecoder().decode(files.get('manifest.json')!));
     manifest.fileInfo.format = { formatVersion, subsetVersion }; files.set('manifest.json', new TextEncoder().encode(JSON.stringify(manifest)));
     const bytes = Buffer.from(await (await createPackageZip(files)).arrayBuffer()), message = `対応していない作品の保存形式 v${formatVersion}.${subsetVersion}`;
@@ -53,7 +52,7 @@ test('地域検証Workerは窓上端と反映元プリセット名の上限を�
     const files = await source.copyFiles(), saved = JSON.parse(new TextDecoder().decode(files.get(path)!));
     if (name !== undefined) {
       const manifest = JSON.parse(new TextDecoder().decode(files.get('manifest.json')));
-      manifest.fileInfo.format = {formatVersion: 13, subsetVersion: 2};
+      manifest.fileInfo.format = {formatVersion: 14, subsetVersion: 0};
       files.set('manifest.json', new TextEncoder().encode(JSON.stringify(manifest)));
       saved.floorplan.fixtures[0].sourcePresetName = name;
     }
@@ -118,7 +117,7 @@ async function choosePreset(page: Page, name: string): Promise<void> {
   await dialog.getByRole('button', { name: 'プリセットを適用', exact: true }).click();
 }
 
-/** 13.0間取りに戸を配置して保存し、初期設定を復元する。@param context テスト環境 @returns なし */
+/** 14.0間取りに戸を配置して保存し、初期設定を復元する。@param context テスト環境 @returns なし */
 async function placeFixture({ page }: { page: Page }): Promise<void> {
   await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'v7.smepkg', mimeType: 'application/x-smepkg', buffer: await sample(true) });
   const canvas = page.getByLabel('ワールド表示キャンバス'); await expect(canvas).toBeVisible();
@@ -192,7 +191,7 @@ async function placeFixture({ page }: { page: Page }): Promise<void> {
   const intermediateDownload = page.waitForEvent('download'); await page.getByRole('button', { name: '保存', exact: true }).click(); const intermediate = await intermediateDownload;
   const intermediateWork = await WorkPackage.open(new Blob([await readFile((await intermediate.path())!)]));
   const intermediatePlan = JSON.parse(new TextDecoder().decode(await intermediateWork.floorplanBytes('20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001'))).floorplan;
-  expect(intermediatePlan.fixtures[0].shutterState).toBe('closed'); expect(intermediatePlan.fixtures[3].shutterState).toBeNull();
+  expect(intermediatePlan.fixtures[0]).not.toHaveProperty('shutterState'); expect(intermediatePlan.fixtures[3]).not.toHaveProperty('shutterState');
   await page.getByRole('button', { name: '建具を設定', exact: true }).click(); confirmation = page.getByRole('dialog', { name: '建具を設定' }); await expect(confirmation.getByText('混在', { exact: true })).toBeVisible();
   await confirmation.getByRole('switch', { name: '雨戸機構あり', exact: true }).press('Space'); await expect(confirmation.getByRole('switch', { name: '雨戸機構あり', exact: true })).not.toBeChecked(); await confirmation.getByRole('button', { name: '確定', exact: true }).click();
   await page.getByRole('button', { name: '戻す', exact: true }).click(); await page.locator('#plan-tools').getByRole('button', { name: '選択', exact: true }).click();
@@ -206,6 +205,6 @@ async function placeFixture({ page }: { page: Page }): Promise<void> {
   expect(plan.fixtures[2].sourcePresetName).toBe('同じ木戸');
   expect(plan.fixtures[0].sourcePresetName).toBe('標準的な格子窓');
   expect(plan.fixtures[3].sourcePresetName).toBe('標準的な格子窓');
-  expect(plan.fixtures).toHaveLength(4); expect(plan.fixtures[1].configuration).toEqual(work.fixturePresets!.doors[0].configuration); expect(plan.fixtures[2].configuration).toEqual(work.fixturePresets!.doors[0].configuration); expect(plan.fixtures[1].bodyState).toBe('closed'); expect(plan.fixtures[0].shutters).toBe(false); expect(plan.fixtures[0].shutterState).toBeNull(); expect(plan.fixtures[3].shutters).toBe(false); expect(plan.fixtures[3].shutterState).toBeNull();
+  expect(plan.fixtures).toHaveLength(4); expect(plan.fixtures[1].configuration).toEqual(work.fixturePresets!.doors[0].configuration); expect(plan.fixtures[2].configuration).toEqual(work.fixturePresets!.doors[0].configuration); expect(plan.fixtures[1]).not.toHaveProperty('bodyState'); expect(plan.fixtures[0].shutters).toBe(false); expect(plan.fixtures[0]).not.toHaveProperty('shutterState'); expect(plan.fixtures[3].shutters).toBe(false); expect(plan.fixtures[3]).not.toHaveProperty('shutterState');
 }
-test('13.0間取りに配置した戸は初期設定を保存する', placeFixture);
+test('14.0間取りに配置した戸は初期設定を保存する', placeFixture);

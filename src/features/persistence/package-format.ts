@@ -18,3 +18,9 @@ export function requirePackageFormat(value: unknown): PackageFormat {
   if (format.subsetVersion > PACKAGE_FORMAT.subsetVersion) throw new Error(`対応していない新しいサブセット ${label} です。一部の機能が制限される可能性があり、この版では安全な保存を保証できないため開けません。新しいStoryMapEditorへ更新してください。`);
   return format;
 }
+
+/** 下書き画像を保存できる形式の組を確認する。@param format 目録の形式 @returns 下書き対応の有無 */
+export function supportsDraftImages(format: PackageFormat): boolean {
+  return (format.formatVersion === 13 && format.subsetVersion === 1) ||
+    (format.formatVersion === 14 && format.subsetVersion === 0);
+}

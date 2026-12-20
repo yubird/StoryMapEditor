@@ -329,7 +329,7 @@ async function inspectEditor(): Promise<void> {
       expect(batch.content).toHaveLength(1);
       expect(batch.structuredContent.fixtures).toMatchObject([
         {id:leftWindow.id,sourcePresetName:null,handle:{id:'round',name:'丸引手',previewSide:'left'}},
-        {id:window.id,...expectedWindow,segments:expectedSegments,shutters:true,shutterState:'open'},
+        {id:window.id,...expectedWindow,segments:expectedSegments,shutters:true},
         {id:eastDoor.id,sourcePresetName:eastDoor.sourcePresetName,handle:{id:'wood-pull',name:'木製棒引手',previewSide:'right'},widthMeters:1},
       ]);
       for (const text of ['アプリの参考値','previewSide','代表正面図','幅5m']) expect(batch.structuredContent.fixtureReferenceNote).toContain(text);
@@ -347,6 +347,9 @@ async function inspectEditor(): Promise<void> {
       expect(front.structuredContent).toMatchObject({id:window.id,kind:'window',sourcePresetName:window.sourcePresetName,widthMeters:1,sillHeightCm:80,openingHeightCm:60,ceilingHeightCm:220});
       expect(front.structuredContent).not.toHaveProperty('renderId');
       expect(front.structuredContent).not.toHaveProperty('segments');
+      for (const response of [front, batch]) for (const text of ['作品設定や本文', '基準となる状態', '場面ごとの開閉状態', '素通し']) {
+        expect(response.structuredContent.fixtureReferenceNote).toContain(text);
+      }
       expect(front.content).toHaveLength(2);
       expect(front.content[1]).toMatchObject({type:'image',mimeType:'image/png'});
       const frontBytes=Buffer.from(front.content[1].data,'base64');
@@ -871,7 +874,7 @@ async function inspectEditor(): Promise<void> {
       const detail=(await call('get_place',{diagram,id:selected.selection.id,details:true})).structuredContent;
       expect(detail).toMatchObject({registeredBuilding,fixtureReferenceNote:legend.structuredContent.fixtureReferenceNote,region:region.region,facility:plan.facility,areaSquareMeters:16,center:{x:3,y:3},widthMeters:4,heightMeters:4,
         lights:[{id:lightId,presetName:'読書灯',equivalentLedWatts:5,heightCm:140},{heightIsReference:false,heightCm:220}],counts:{walls:4,doors:0,windows:1,lights:2},adjacentRooms:[{id:east.id}],fixtures:[{id:window.id,directions:['西'],
-          ...windowSummary,bodyState:'closed',shutters:true,shutterState:'open'}]});
+          ...windowSummary,shutters:true}]});
       expect(detail.fixtures[0]).not.toHaveProperty('segments');
       expect(detail.fixtures[0]).not.toHaveProperty('handle');
       const roomFixture=await call('get_fixtures',{diagram:detail.diagram,ids:[detail.fixtures[0].id]});
@@ -911,6 +914,11 @@ async function inspectEditor(): Promise<void> {
       expect(matching.places).toMatchObject([{id:window.id,name:'窓',sourcePresetName:window.sourcePresetName}]);
       const nearby=(await call('list_nearby',{diagram,area:{x:1,y:0,width:2,height:2},kind:'window'})).structuredContent;
       expect(nearby.places).toMatchObject([{id:window.id,...windowSummary}]);
+      for (const item of [nearby.places[0], direct, detail.fixtures[0], discovered, batch.structuredContent.fixtures[1]]) {
+        expect(item.shutters).toBe(true);
+        expect(item).not.toHaveProperty('bodyState');
+        expect(item).not.toHaveProperty('shutterState');
+      }
       expect(nearby.places[0]).not.toHaveProperty('segments');
       const doors=(await call('list_nearby',{diagram,area:{x:8.95,y:2.2,width:.1,height:.1},kind:'door'})).structuredContent.places;
       expect(doors).toMatchObject([{id:eastDoor.id,widthMeters:1}]);

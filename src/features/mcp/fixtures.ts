@@ -4,10 +4,13 @@ import { HANDLES, MATERIALS } from '../fixture-presets/model.ts';
 import type { Floorplan, PlanFixture, PlanWall } from '../floorplan/model.ts';
 
 export const FIXTURE_REFERENCE_NOTE =
-  'widthMetersは開口全体の幅です。正面図は代表的な意匠です。例えば幅5mの開口に襖が複数枚入ることがあります。実際の枚数・各枚の幅・横分割・開閉方式は未記録です。';
+  'widthMetersは開口全体の幅です。正面図は代表的な意匠です。例えば幅5mの開口に襖が複数枚入ることがあります。実際の枚数・各枚の幅・横分割・開閉方式は未記録です。' +
+  '素材や意匠は作品のイメージに合わせて選ぶものです。正面図の色・模様・質感・形状などの細部は作中の設定と一致するとは限りません。既存の作品設定や本文を優先してください。' +
+  '正面図と光・風の参考値は各素材の基準となる状態を示し、雨戸による遮蔽は含みません。雨戸は機構の有無だけを記録し、場面ごとの開閉状態は管理していません。' +
+  'openingは本体がなく視線・光・風を遮らない素通しの開口です。外枠や雨戸機構は独立しています。';
 const DETAIL_NOTE = FIXTURE_REFERENCE_NOTE +
   'sourcePresetNameは適用時点の名称（不明ならnull）、handleは取っ手の設定（設定なしはnull）です。previewSideは代表正面図上の左右で、実際の個数や開口全体・各枚での位置は確定できません。' +
-  '素材は上段から順に記載。光透過率・風透過率は0〜1（1は100%）、光拡散はnone・low・highで表したアプリの参考値です。室内の照度・室温・風量は算出していません。本体と雨戸の開閉状態は保存値で、現在のアプリでは操作できません。';
+  '素材は上段から順に記載。光透過率・風透過率は0〜1（1は100%）、光拡散はnone・low・highで表したアプリの参考値です。室内の照度・室温・風量は算出していません。';
 
 /** 親壁からの相対位置を図面上の基準セル座標へ変換する。@param fixture 建具 @param wall 親壁 @param division 分割数 @returns 始点と終点 */
 export function fixtureSpan(fixture:PlanFixture, wall:PlanWall, division:number) {
@@ -27,8 +30,8 @@ function fixtureInfo(fixture: PlanFixture, start: Cell, end: Cell) {
     id: fixture.id, parentWallId: fixture.parentId, kind: fixture.kind, start, end,
     widthMeters: Math.hypot(end.x - start.x, end.y - start.y), sourcePresetName: fixture.sourcePresetName ?? null,
     sillHeightCm: config?.sillHeightCm ?? fixture.sillHeightCm, openingHeightCm: config?.openingHeightCm ?? fixture.openingHeightCm,
-    treatment: config?.treatment, bodyState: fixture.bodyState,
-    ...(fixture.kind === 'window' && { shutters: fixture.shutters, shutterState: fixture.shutterState }),
+    treatment: config?.treatment,
+    ...(fixture.kind === 'window' && { shutters: fixture.shutters }),
   };
 }
 
@@ -65,7 +68,7 @@ function describeFixture(fixture: PlanFixture, start: Cell, end: Cell) {
       return { ...segment, name: material.name, description: material.description, lightTransmission: material.light,
         lightDiffusion: material.diffusion, windTransmission: material.wind };
     }
-  ) : undefined;
+  ) : [];
   return { ...fixtureInfo(fixture, start, end), segments, material: config ? undefined : fixture.material,
     handle: handle ? { id: handle.id, name: HANDLES[handle.id].name, previewSide: handle.side } : null };
 }

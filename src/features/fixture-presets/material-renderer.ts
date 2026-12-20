@@ -15,7 +15,7 @@ const assets: Record<MaterialId, Asset | null> = {
   shoji: ['paper','wood',['screen']], 'lattice-shoji': ['paper','wood',['screen','heavy']],
   'shoji-horizontal': ['paper','wood',['fine']], 'shoji-glass': ['paper','wood',['screen'],'window'],
   'shoji-round': ['paper','wood',['screen'],'round'], 'shoji-diamond': ['paper','wood',['diamond']],
-  fusuma: ['paper','black',['mountain']], 'fusuma-plain': ['paper','black'],
+  fusuma: ['paper','black'], 'fusuma-mountain': ['paper','black',['mountain']],
   'fusuma-gold': ['gold','black'], 'fusuma-bamboo': ['paper','black',['bamboo']],
   'fusuma-wave': ['waves-paper','black',['waves']], 'fusuma-plum': ['plum-paper','black',['plum']],
   'fusuma-grass': ['grass','black'], 'fusuma-pink': ['pink','black'],

@@ -23,7 +23,7 @@ const dialog = document.querySelector('dialog')!;
 const file = element('file') as HTMLInputElement, scale = element('scale') as HTMLSelectElement;
 const open = themedButton('作品を開く', choose), run = themedButton('実行', execute, true);
 const back = themedButton('戻る', leaveRepair);
-const latest = '13.2';
+const latest = '14.0';
 const migrate = themedSwitch('最新バージョン（v' + latest + '）に変換', true);
 const check = themedSwitch('構造エラーをチェックする', true);
 const approve = themedSwitch('広域モードの利用を承認する', false);

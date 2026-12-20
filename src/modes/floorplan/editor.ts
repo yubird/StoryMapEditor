@@ -680,7 +680,7 @@ export class FloorplanEditor {
         fixture.configuration = presetDimensions(kind,preset.configuration,this.fixtureCeiling(fixture) ?? 220);
         fixture.sourcePresetName = preset.name;
       }
-      if (fixture.kind === 'window' && values.shutters !== undefined && values.shutters !== fixture.shutters) { fixture.shutters = values.shutters; fixture.shutterState = values.shutters ? 'open' : null; }
+      if (fixture.kind === 'window' && values.shutters !== undefined && values.shutters !== fixture.shutters) { fixture.shutters = values.shutters; }
     }
     this.host.commit(before);
   }
@@ -1254,8 +1254,8 @@ export class FloorplanEditor {
           const list = g.fixture.kind === 'door' ? presets.doors : presets.windows;
           const preset = list[0];
           g.fixture.sourcePresetName = preset.name;
-          g.fixture.configuration = presetDimensions(g.fixture.kind,preset.configuration,this.fixtureCeiling(g.fixture) ?? 220); g.fixture.bodyState = 'closed';
-          if (g.fixture.kind === 'window') { g.fixture.shutters = true; g.fixture.shutterState = 'open'; }
+          g.fixture.configuration = presetDimensions(g.fixture.kind,preset.configuration,this.fixtureCeiling(g.fixture) ?? 220);
+          if (g.fixture.kind === 'window') { g.fixture.shutters = true; }
         }
       }
       plan.fixtures = plan.fixtures.filter(otherFixture);

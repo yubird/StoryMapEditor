@@ -1,5 +1,6 @@
 import { TILED_WORK_FORMAT } from '../persistence/work-tiles.ts';
-import { readPackageFormat } from '../persistence/package-format.ts';
+import { checkLegacyPresets, migrateFloorFixtures } from './fixtures.ts';
+import { readPackageFormat, supportsDraftImages } from '../persistence/package-format.ts';
 import { PackageZip, createPackageZip } from '../persistence/package-zip.ts';
 import { WorkPackage } from '../persistence/work-package.ts';
 import { restorePackageFloorplan } from '../persistence/package-file.ts';
@@ -51,7 +52,7 @@ function checkInputFormat(value: unknown) {
 
 /** 原本と修復用のZIPは変更せず、各形式を共通の構造検証に通す。@param input 変換元 @returns 検証済みの作品 */
 export function openForConversion(input: Blob): Promise<WorkPackage> {
-  return WorkPackage.read(input, checkInputFormat);
+  return WorkPackage.read(input, checkInputFormat, undefined, checkLegacyPresets);
 }
 
 /** 選択時は目録とワールド設定を調べ、地域と間取りは実行時に検査する。@param input 入力作品 @returns 比較用の情報 */
@@ -74,7 +75,7 @@ export function reason(error: unknown): string {
 /** 修復可能な下書きの問題があっても地域と間取りを最後まで検査する。@param input 入力または修復後のコピー @returns 未解決の問題と修復候補 */
 export async function checkForRepairs(input: Blob) {
   const issues: DraftIssue[] = [], repairs: Repair[] = [];
-  const work = await WorkPackage.read(input, checkInputFormat, issues);
+  const work = await WorkPackage.read(input, checkInputFormat, issues, checkLegacyPresets);
   work.drawingBase();
   const errors = await diagnose(work, repairs, issues);
   return { errors, repairs };
@@ -94,7 +95,8 @@ export async function diagnose(work: WorkPackage, repairs?: Repair[], issues: Dr
         if (issues.length) locations.set('floorplan/' + id, name + ' / 間取り「' + facility.name + '」');
         try {
           const saved = await store.floorplan(id, facility.id) as { floorplan: unknown };
-          validateWorkFloorFixtures(saved);
+          if (work.format.formatVersion === 14) validateWorkFloorFixtures(saved);
+          else migrateFloorFixtures(saved);
           const palettes = store.palettesFor(id);
           try { restorePackageFloorplan(doc, saved.floorplan, palettes, false); }
           catch (error) {
@@ -145,9 +147,17 @@ export async function buildCandidate(input: Blob, options: Options): Promise<Blo
   const drawing = world.drawingData;
   if (info.version === 12) {
     prepareV12(world, comments);
-    manifest.fileInfo.format = { formatVersion: 13, subsetVersion: 0 };
   }
-  if (manifest.fileInfo.format.subsetVersion === 0) {
+  if (!latest) {
+    checkLegacyPresets(JSON.parse(decoder.decode(await zip.read('fixture-presets.json'))));
+    for (const region of manifest.regions) for (const id of region.floorplans) {
+      const path = `regions/${region.regionId}/floorplans/${id}.json`;
+      const saved = JSON.parse(decoder.decode(await zip.read(path)));
+      migrateFloorFixtures(saved);
+      files.set(path, encoder.encode(JSON.stringify(saved)));
+    }
+  }
+  if (!supportsDraftImages(manifest.fileInfo.format)) {
     if ('draftImages' in world) throw new Error('この保存形式では下書き画像を使用できません。');
   }
   manifest.fileInfo.format = TILED_WORK_FORMAT;
