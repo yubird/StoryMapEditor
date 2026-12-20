@@ -1,6 +1,6 @@
 # モード一覧
 
-[作品を開く](ui.document-open.md) ｜ [図面の移動と保存](../L5/editor.world.md#モードの移動と保存) ｜ [作品の履歴](../L5/editor.work-history.md) ｜ [閲覧と再読み込み](ui.read-only.md)
+[作品を開く](ui.document-open.md) ｜ [図面の移動と保存](../L5/editor.world.md#モードの移動と保存) ｜ [作品の履歴](../L5/editor.work-history.md)
 
 | モード | 主な用途 |
 | --- | --- |
@@ -8,7 +8,7 @@
 | [地域](../L5/editor.region.md) | 一つの地域を詳しく描き、道や線路を通して施設や駅を配置する。 |
 | [間取り](../L5/editor.floorplan-editing.md) | 施設や駅の敷地と周辺を描き、階ごとに部屋や建具、家具を配置する。 |
 
-[編集時](#編集時) ｜ [閲覧専用時](#閲覧専用時) ｜ [状態](#状態)
+[編集時](#編集時) ｜ [状態](#状態)
 
 表はツールパレットの主ボタンを示す。○ は利用可、― は対象外。間取りの「1階」は1階のみ、「地上階」は1階以上、「地下」は地下1階。作品を開く前は[図面ツールが無効](ui.application-menu.md#ツールパレット)になる。
 
@@ -64,16 +64,6 @@
 
 [描画順と表示条件](ui.drawing-area.md) ｜ [設定パネル](ui.application-menu.md#拡張パネル) ｜ [カラーパレット](../L5/editor.brush-fill-and-palettes.md#カラーパレット)
 
-## 閲覧専用時
-
-| グループ | ツール | ワールド | 地域 | 間取り | 仕様 |
-| --- | --- | :---: | :---: | :---: | --- |
-| 操作 | 選択 | ○ | ○ | ○ | [選択と取消](../../../DESIGN.md#共通入力と取消) |
-| 操作 | 計測 | ○ | ○ | ○ | [計測](../L5/editor.floorplan-editing.md#計測) |
-| 通行 | ルート探索 | ○ | ○ | ― | [ルート探索](../L5/editor.route-search.md#ルート探索) |
-
-図面の移動、設定の参照、ファイルの再読み込みは[閲覧専用の表示](ui.read-only.md#閲覧専用の表示)を参照。
-
 ## 状態
 
 同じ図面モードの中で、操作対象や使える機能が一時的に変わる場面を「状態」と呼ぶ。以下は編集時に入る状態。操作の制限や Escape の働きは各リンク先を参照。
@@ -116,10 +106,8 @@
 
 | 種別 | 処理名・ケース名 | 概要 | リンク |
 | --- | --- | --- | --- |
-| 実装 | `getToolAvailability`・`updateToolPalette`・`canUsePaletteTool` | 図面・閲覧区分・階・選択フィルターなどから表示と受付を判定する | [ツールパレット](../../../src/components/tool-groups.ts) |
+| 実装 | `getToolAvailability`・`updateToolPalette`・`canUsePaletteTool` | 図面・階・選択フィルターなどから表示と受付を判定する | [ツールパレット](../../../src/components/tool-groups.ts) |
 | 実装 | `toolPaletteContext` | 各図面からパレットに渡す条件を組み立てる | [ワールド](../../../src/modes/world/editor.ts)・[地域と間取り](../../../src/app/editor.ts) |
 | テスト | アイコン・配置グループ・条件付き設定・両モードの範囲外パンとポインタ基準ズーム | 地域と間取りでの所属グループと設定欄を確認する | [パレット表示](../../../tests/ST/L4/browser/ui.mode-navigation.camera.spec.ts) |
 | テスト | 各図面で待機中のツールをEscapeで解除し、キー入力を図面に戻す | 待機中の取消と次の入力先を確認する | [モード移動](../../../tests/ST/L4/browser/ui.mode-navigation.spec.ts) |
-| テスト | 閲覧専用ウィンドウは独立して開き編集操作を禁止する | 閲覧時の操作制限を確認する | [閲覧専用](../../../tests/ST/L4/desktop/ui.read-only.e2e.ts) |
 | テスト | 編集のツール表示と有効状態をワールド・地域・間取りで切り替える | 各図面の代表ツールと、間取りの2階で水域・線路の再接続が消え、家具が使えることを確認する | [ui.palette.spec.ts](../../../tests/ST/L4/browser/ui.palette.spec.ts) |
-| テスト | 閲覧のツール表示と有効状態をワールド・地域・間取りで切り替える | 各図面で閲覧用のツールだけが表示され、すべて使えることを確認する | [ui.palette.spec.ts](../../../tests/ST/L4/browser/ui.palette.spec.ts) |

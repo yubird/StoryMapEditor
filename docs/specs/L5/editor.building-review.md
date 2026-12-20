@@ -2,7 +2,7 @@
 
 [状態一覧](../L4/ui.modes.md#状態) ｜ [間取りモード](editor.floorplan-editing.md#建物)
 
-どちらの確認中も左のツールパレットは表示されたまま無効になる。階を切り替えたり、図面を移動・拡大縮小したりして対象を確認できる。通常の作図、保存、Undo／Redo は使えない。
+どちらの確認中も左のツールパレットは表示されたまま無効になる。階を切り替えたり、図面を移動・拡大縮小したりして対象を確認できる。通常の作図、保存、Undo／Redo は使えない。[表示メニュー](../L4/ui.application-menu.md#実行環境とメニュー)の「隣接階層の壁を透過表示」は、確認開始時のチェック状態を保ったまま無効になる。確認を確定または取り消すと再び切り替えられる。
 
 ## 建物範囲確認状態
 
@@ -33,6 +33,8 @@
 | --- | --- | --- | --- |
 | 実装 | `confirmBuildingReview`・`cancelBuildingReview` | 併合の警告、建具検査への引き渡し、更新の確定と取消を扱う | [建物操作](../../../src/modes/floorplan/structure-editing.ts) |
 | 実装 | `reviewFixtures`・`FixtureReview` | 建具の下書きを使って修正と再検査を行い、呼び出し元に結果を返す | [間取り](../../../src/modes/floorplan/editor.ts)・[建具確認](../../../src/modes/floorplan/fixture-review.ts) |
+| 実装 | `applyCommandState` | 建物・建具の確認中は隣接階の壁の表示切替を無効にする | [OSメニュー](../../../src/desktop/main.ts) |
+| テスト | 製品版の建物確認モードは編集メニューを無効化してEscapeで復帰する | 両確認中のメニューと透過表示のチェック、取消後の復帰を確認する | [ui.floorplan-entry.e2e.ts](../../../tests/ST/L4/desktop/ui.floorplan-entry.e2e.ts) |
 | テスト | 建物確認モードは階層と倍率を変更できパレットと編集を止めEscapeで取消する | 確認中の操作制限と取消後の階を確認する | [建物操作](../../../tests/ST/L5/browser/editor.structure.spec.ts) |
 | テスト | 建具確認中は建具設定だけを開いて窓を追加し、下書きに適用して保存できる | 設定パネルの制限と下書きへの適用を確認する | [建具確認](../../../tests/ST/L5/browser/editor.structure.spec.ts) |
 | テスト | 製品版で建具確認の取消は元ファイルを保ち、修正後に別名保存と上書き保存を再開する | 取消時のファイル保持と保存の再開を確認する | [デスクトップ](../../../tests/ST/L5/desktop/editor.structure-selection.e2e.ts) |

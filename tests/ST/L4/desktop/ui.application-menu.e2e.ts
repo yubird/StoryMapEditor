@@ -275,7 +275,12 @@ async function nativeHelpWorkflow(): Promise<void> {
     await expect(previous).toBeHidden();
     await next.click();
     await expect(visibleChapter).toHaveId('modes');
-    await expect(guide.locator('#editing + p + p')).toContainText('ワールドと地域では、閲覧中もルート探索');
+    await expect(guide.locator('#editing + p')).toContainText('別の作品を選ぶと、同じウィンドウで切り替わります');
+    await expect(guide.locator('#editing + p + p a[href="#route-search"]')).toHaveText('ルート探索');
+    await expect(guide.locator('main')).not.toContainText(/閲覧専用|閲覧モード/);
+    await expect(guide.locator('img[src$="/mode-view.png"]')).toHaveCount(0);
+    await expect(guide.locator('#building-review').locator('..')).toContainText('「隣接階層の壁を透過表示」を切り替えられません');
+    await expect(guide.locator('main')).toContainText('段差が付く場所に光源があると、指定範囲全体に段差を配置できません');
     await expect(guide.locator('#scale + table')).toContainText('0.25 m');
     await previous.click();
     await guide.locator('#about a[href="#png-export"]').click();
@@ -326,7 +331,10 @@ async function nativeHelpWorkflow(): Promise<void> {
     await expect(guide.locator('#tools-eraser')).toContainText('薄くしたものも「消去対象」');
     await expect(guide.locator('article[aria-labelledby=png-export]')).toContainText('PNGには通常の濃さ');
     await expect(guide.locator('#external img')).toHaveCount(2);
-    await expect(guide.locator('#modes img')).toHaveCount(4);
+    await expect(guide.locator('#modes img')).toHaveCount(3);
+    for (const mode of ['world', 'region', 'floorplan']) {
+      await expect(guide.locator(`#modes img[src="./screens/mode-${mode}.png"]`)).toHaveCount(1);
+    }
     await expect(guide.locator('#extensions img')).toHaveCount(11);
     const scenarioGuide = guide.locator('#extension-scenario');
     await expect(scenarioGuide.locator('h4')).toHaveText(['初めて設定する', '確定した層を変更・削除する']);

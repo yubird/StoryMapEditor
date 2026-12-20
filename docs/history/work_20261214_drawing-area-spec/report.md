@@ -14,7 +14,7 @@
 | [D02](#d02) | △ 記載が曖昧 | [F550・F150・F100](../../specs/L4/ui.drawing-area.md#間取り) | [間取りのキャッシュ](../../specs/L4/ui.render-cache.md#間取り)は敷地・地形・床を列挙。実際に色を付ける下地は地形と床。敷地は二重の外周線 | 記載を整理。描画域に見た目、キャッシュに所属判定と画像の違いを残す |
 | [D03](#d03) | ＋ 記載なし | [方眼と背景](../../specs/L4/ui.drawing-area.md#方眼線の表示条件) | [共通寸法](../../specs/L4/ui.render-cache.md#描画寸法と操作判定)と[編集刻み](../../specs/L5/editor.floorplan-editing.md#描画域と編集刻み)に方眼の前後関係・省略境界や背景色の一覧がない | 描画域仕様の比較表・倍率表に集約。実寸と入力判定は既存資料を参照 |
 | [D04](#d04) | ↔ 一部記載 | [概観への切替](../../specs/L4/ui.drawing-area.md#概観の構成) | [地域の概観](../../specs/L4/ui.render-cache.md#地域マップ)と[重なり順](../../specs/L4/ui.render-cache.md#表示の重なり順)は実装と整合。ワールドへの適用、切替値、形状編集中の例外が不足 | 描画域仕様に順序と条件を整理。キャッシュには再生成条件を残す |
-| [D05](#d05) | ＋ 記載なし | [画面・PNG・MCPの比較](../../specs/L4/ui.drawing-area.md#閲覧と画像出力) | [PNG](../../specs/L6/png/png.export.md)・[MCP](../../specs/L6/mcp/mcp.render-map.md)に方眼と概観のモード差の一覧がない。ワールドのみ出力時も倍率判定あり | 描画域仕様の出力比較表に整理。各出力仕様から参照する |
+| [D05](#d05) | ＋ 記載なし | [画面・PNG・MCPの比較](https://github.com/yubird/StoryMapEditor/blob/4d403e7595fee3c8c849eb2c74304c17a460e5d9/docs/specs/L4/ui.drawing-area.md#閲覧と画像出力) | [PNG](../../specs/L6/png/png.export.md)・[MCP](../../specs/L6/mcp/mcp.render-map.md)に方眼と概観のモード差の一覧がない。ワールドのみ出力時も倍率判定あり | 描画域仕様の出力比較表に整理。各出力仕様から参照する |
 | [D06](#d06) | ＋ 記載なし | [R800・R750・F880・F870](../../specs/L4/ui.drawing-area.md#画面上の補助表示) | [光源](../../specs/L5/editor.placed-objects.md#光源)・[コメント](../../specs/L5/editor.comments.md)は操作を説明。光源、コメント、計測、配置候補の相互の前後関係がない | 描画域仕様の表に整理。ツールの操作は既存資料に残す |
 | [D07](#d07) | ＋ 記載なし | [文字と出入り口の省略](../../specs/L4/ui.drawing-area.md#文字と塗りの表示条件) | [文字設定](../../specs/L5/editor.text-settings.md#名称の位置と中央配置)・[出入り口](../../specs/L5/editor.floorplan-editing.md#施設と間取りの出入り口)に換算文字高7 px、地域の基準セル12 pxの境界がない | 描画域仕様に条件と適用対象を整理。文字の収め方・設置方法は既存資料を参照 |
 | [D08](#d08) | ↔ 一部記載 | [下地の画像化](../../specs/L4/ui.drawing-area.md#下地の画像化) | [描画キャッシュ](../../specs/L4/ui.render-cache.md)は線路の別描画を説明。地域の段差は地形画像内、間取りの段差は床より手前という違いが分散 | 画像化の範囲を描画域仕様に集約。メモリと更新手順は既存資料を参照 |
@@ -54,7 +54,7 @@
 
 ### D05
 
-**画像出力の方眼指定**　[出力比較表](../../specs/L4/ui.drawing-area.md#閲覧と画像出力)
+**画像出力の方眼指定**　[出力比較表](https://github.com/yubird/StoryMapEditor/blob/4d403e7595fee3c8c849eb2c74304c17a460e5d9/docs/specs/L4/ui.drawing-area.md#閲覧と画像出力)
 
 [ワールド](../../../src/modes/world/editor.ts)は `drawDocument` の方眼指定が有効。[地域](../../../src/features/export/map-png.ts)と[間取り](../../../src/features/export/editor-png.ts)では無効。[MCP](../../../src/features/mcp/render.worker.ts)も同じ組み合わせで、建物と光源の追加は個別指定。既存の「編集枠は含めない」だけでは方眼まで除外するとは決まらないため、実装違反とは判定していない。
 
@@ -100,7 +100,7 @@
 | --- | --- | --- | --- |
 | [描画キャッシュ](../../specs/L4/ui.render-cache.md#表示の重なり順) | 置換 | [主要レイヤー](../../specs/L4/ui.drawing-area.md#主要レイヤーの比較)・[概観](../../specs/L4/ui.drawing-area.md#概観の構成)・[下地](../../specs/L4/ui.drawing-area.md#下地の画像化) | 更新・再利用、メモリ管理、処理の共通寸法。旧見出しには参照案内を残す |
 | [画面とメニュー](../../specs/L4/ui.application-menu.md#表示バーと右ペイン) | 併用 | [座標と倍率の基準](../../specs/L4/ui.drawing-area.md#描画域と座標)・[方眼](../../specs/L4/ui.drawing-area.md#方眼線の表示条件) | ズーム操作、倍率欄の表示・入力方法 |
-| [閲覧専用](../../specs/L4/ui.read-only.md#閲覧専用の表示) | 併用 | [閲覧と出力](../../specs/L4/ui.drawing-area.md#閲覧と画像出力) | 閲覧中に使える操作・禁止操作、再読み込み |
+| [閲覧専用](https://github.com/yubird/StoryMapEditor/blob/4d403e7595fee3c8c849eb2c74304c17a460e5d9/docs/specs/L4/ui.read-only.md#閲覧専用の表示) | 併用 | [閲覧と出力](https://github.com/yubird/StoryMapEditor/blob/4d403e7595fee3c8c849eb2c74304c17a460e5d9/docs/specs/L4/ui.drawing-area.md#閲覧と画像出力) | 閲覧中に使える操作・禁止操作、再読み込み |
 | [入場制限](../../specs/L4/ui.region-entry.md) | 追加 | [ワールド](../../specs/L4/ui.drawing-area.md#ワールド)・[地域](../../specs/L4/ui.drawing-area.md#地域マップ) | 検証状態、入場可否、エラー対応 |
 | [ワールド](../../specs/L5/editor.world.md#ワールドのツールとルート接続) | 併用 | [ワールドの地点とルート](../../specs/L4/ui.drawing-area.md#ワールド) | 名称とルートが重なる場合のクリック判定、作図・接続方法 |
 | [地域・間取りの基本編集](../../specs/L5/editor.floorplan-editing.md) | 併用 | [地域](../../specs/L4/ui.drawing-area.md#地域マップ)・[間取り](../../specs/L4/ui.drawing-area.md#間取り)・[省略条件](../../specs/L4/ui.drawing-area.md#文字と塗りの表示条件) | セルの実寸・編集刻み、施設の登録、出入り口と階の操作、表示切替方法 |
@@ -113,6 +113,6 @@
 | [柱](../../specs/L5/editor.pillars.md)・[建具](../../specs/L5/editor.fixtures.md)・[階段と梯子](../../specs/L5/editor.connections.md) | 追加 | [間取りの構造物](../../specs/L4/ui.drawing-area.md#間取り) | 寸法、取り付け条件、親子関係、壁との接触判定 |
 | [部屋の移動](../../specs/L5/editor.move-room.md)・[建物名の表示](../../specs/L5/editor.structure-selection.md#建物名の表示) | 併用 | [間取りの仮表示と建物表示](../../specs/L4/ui.drawing-area.md#間取り) | 移動・選択・登録の操作と確定条件 |
 | [ブラシとパレット](../../specs/L5/editor.brush-fill-and-palettes.md)・[ペン曲線](../../specs/L5/editor.pen-brush.md) | 追加 | [ワールド](../../specs/L4/ui.drawing-area.md#ワールド)・[画面上の補助表示](../../specs/L4/ui.drawing-area.md#画面上の補助表示) | 作図手順、確定・取消、塗りつぶし対象 |
-| [PNG出力](../../specs/L6/png/png.export.md)・[MCP画像取得](../../specs/L6/mcp/mcp.render-map.md) | 併用 | [閲覧と画像出力](../../specs/L4/ui.drawing-area.md#閲覧と画像出力) | 出力範囲・サイズ、保存先、オプションの指定方法、入出力仕様 |
+| [PNG出力](../../specs/L6/png/png.export.md)・[MCP画像取得](../../specs/L6/mcp/mcp.render-map.md) | 併用 | [閲覧と画像出力](https://github.com/yubird/StoryMapEditor/blob/4d403e7595fee3c8c849eb2c74304c17a460e5d9/docs/specs/L4/ui.drawing-area.md#閲覧と画像出力) | 出力範囲・サイズ、保存先、オプションの指定方法、入出力仕様 |
 
 [仕様索引](../../specs/README.md)に描画域仕様を追加し、[作業版の索引](ui.drawing-area.md)には照合番号を、本レポートには分類と判断根拠を残した。

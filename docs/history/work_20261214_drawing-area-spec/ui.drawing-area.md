@@ -48,7 +48,7 @@
 
 ## 閲覧と画像出力
 
-[閲覧と画像出力の仕様](../../specs/L4/ui.drawing-area.md#閲覧と画像出力) ｜ [D05](report.md#d05)
+[閲覧と画像出力の仕様](https://github.com/yubird/StoryMapEditor/blob/4d403e7595fee3c8c849eb2c74304c17a460e5d9/docs/specs/L4/ui.drawing-area.md#閲覧と画像出力) ｜ [D05](report.md#d05)
 
 ## 関連実装・テスト
 

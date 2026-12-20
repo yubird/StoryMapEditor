@@ -4,7 +4,7 @@
 
 | 計画・概要 | 進捗・検討資料 | 対応する現行仕様 |
 | --- | --- | --- |
-| 1.6.0 閲覧専用モードと複数作品ウィンドウの廃止（#22）、隣接階の壁の表示（#25）、段差の拒否文言（#26）、再読み込みの廃止確認（#27）、DMG出力と保管 | [実装中](1.6.0/README.md) | [閲覧専用](../specs/L4/ui.read-only.md)・[建物・建具](../specs/L5/editor.structure-selection.md)・[地形](../specs/L5/editor.terrain.md) |
+| 1.6.0 閲覧専用モードと複数作品ウィンドウの廃止（#22）、隣接階の壁の表示（#25）、段差の拒否文言（#26）、再読み込みの廃止確認（#27）、DMG出力と保管 | [差分確認待ち](1.6.0/README.md) | [作品の切替](../specs/L4/ui.document-open.md)・[建物・建具](../specs/L5/editor.building-review.md)・[地形](../specs/L5/editor.terrain.md) |
 
 リリースはパッチも含めて版ごとに、独立した計画は作業ごとに着手時に登録する。`main` にマージしたら完了欄に移す。[計画と作業フォルダの運用](../specs/application-version.md#文書の役割と保存形式との区別)
 
@@ -16,7 +16,7 @@
 | Phase.8：Excel等から地域マップを移行 | [移行完了記録](../history/data-migration.md#phase8完了)・[当時の詳細方針](../history/phase-8-migration.md) | [地域の描画域と編集](../specs/L5/editor.floorplan-editing.md#描画域と編集刻み)・[名称範囲と行き先](../specs/L5/editor.text-settings.md) |
 | Phase.9：間取りを移行し、建具設定等を整備 | [間取り移行の完了記録](../history/data-migration.md#phase9完了)・[建具移行記録](../history/phase9-fixture-transition.md) | [間取りの基本操作](../specs/L5/editor.floorplan-editing.md#壁部屋)・[建具](../specs/L5/editor.fixtures.md)・[階層接続](../specs/L5/editor.connections.md) |
 | Phase.10：パッケージ保存と読み込みを改善 | [開発記録](../history/roadmap.md#phase10セーブデータ形式と読み込み改善) | [保存・読み込みと編集モデル](../specs/L1/io.package-file.md) |
-| Phase.11：閲覧専用表示・計測・柱と建具のコピー | [開発記録](../history/roadmap.md#phase11閲覧専用表示計測柱と建具のコピー) | [閲覧専用](../specs/L4/ui.read-only.md#閲覧専用の表示)・[計測](../specs/L5/editor.floorplan-editing.md#計測)・[柱のコピー](../specs/L5/editor.pillars.md)・[建具のコピー](../specs/L5/editor.fixtures.md#コピーとペースト) |
+| Phase.11：閲覧専用表示・計測・柱と建具のコピー | [開発記録](../history/roadmap.md#phase11閲覧専用表示計測柱と建具のコピー) | [計測](../specs/L5/editor.floorplan-editing.md#計測)・[柱のコピー](../specs/L5/editor.pillars.md)・[建具のコピー](../specs/L5/editor.fixtures.md#コピーとペースト) |
 | Phase.12：地域・間取りの軌道を線分で表現 | [開発記録](../history/roadmap.md#phase12地域マップ間取りの軌道表現) | [軌道の操作・制約](../specs/L5/editor.track-lines.md#線路)・[軌道の保存](../specs/L1/io.package-file.md#線路の保存) |
 | Phase.13：メニュー・About・ヘルプ等を整備 | [開発記録](../history/roadmap.md#phase13メニュー改善) | [実行環境とメニュー](../specs/L4/ui.application-menu.md#実行環境とメニュー)・[About](../specs/L4/ui.application-menu.md#storymapeditorについて)・[ヘルプ](../specs/L4/ui.application-menu.md#ヘルプとライセンス) |
 | Phase.14：保存形式と独立した変換アプリを整備 | [開発記録](../history/roadmap.md#phase14保存形式の互換性と変換)・[実データの変換確認](../history/data-migration.md#phase14の変換確認用データ) | [保存形式・受理範囲](../specs/L1/io.package-file.md) |
@@ -24,13 +24,13 @@
 | Phase.16：macOSのファイル関連付けとアイコン | [開発記録](../history/roadmap.md#phase16macosのファイル関連付けとアイコン) | [文書を開く](../specs/L4/ui.document-open.md#文書を開く) |
 | Phase.17：ワールド作品・コメントと複数地域 | [計画と開発記録](../history/roadmap.md#phase17ワールドモードとコメント)・[移植記録](../history/data-migration.md#phase17-step-7既存地域の作品への移植) | [ワールドと地域](../specs/L5/editor.world.md#ワールドと地域の編集)・[コメント](../specs/L5/editor.comments.md#コメントとシナリオ構成)・[保存形式](../specs/L1/io.package-file.md#smepkg-内部ファイル目録) |
 | Phase.18：建具プリセット | [開発記録](../history/roadmap.md#phase18建具プリセット)・[移行記録](../history/data-migration.md#phase18建具プリセット形式への移行) | [建具](../specs/L5/editor.fixtures.md)・[保存形式](../specs/L1/io.package-file.md#smepkg-内部ファイル目録) |
-| Phase.19：作業領域、モードをまたぐ編集・保存とUndo／Redo、閲覧専用の見直し | [開発記録](../history/roadmap.md#phase19編集状態保存履歴の見直し) | [編集と履歴](../specs/L5/editor.world.md#モードの移動と保存)・[作業領域](../specs/L2/io.workspace.md#作品の作業領域と読み込み)・[閲覧専用](../specs/L4/ui.read-only.md#閲覧専用の表示) |
+| Phase.19：作業領域、モードをまたぐ編集・保存とUndo／Redo、閲覧専用の見直し | [開発記録](../history/roadmap.md#phase19編集状態保存履歴の見直し) | [編集と履歴](../specs/L5/editor.world.md#モードの移動と保存)・[作業領域](../specs/L2/io.workspace.md#作品の作業領域と読み込み) |
 | Phase.20：仕様とテストのレイヤー別整理 | [計画・照合・検証の記録](../history/roadmap.md#phase20-テスト実装とドキュメント整理) | [正式仕様の索引](../specs/README.md)・[仕様とテストの運用](../test-and-specification.md) |
 | Phase.21：コメント一覧・補足・窓の開口上端を改善 | [計画・判断・実績](../history/roadmap.md#phase21-コメント一覧と補足の改善) | [コメント](../specs/L5/editor.comments.md#コメントとシナリオ構成)・[保存形式と移行](../specs/L1/io.package-file.md#コメントの保存と移行)・[建具](../specs/L5/editor.fixtures.md#開口と素材の編集) |
 | Phase.22：ブラウザテスト環境の切り替えとデスクトップテストの安定化 | [判断・検証結果](../history/roadmap.md#phase22-テストの外部ブラウザ依存) | [検証手順](../../README.md#検証) |
 | Phase.23：拡張パネルと地域再入場時の検証表示 | [計画・実績](../history/roadmap.md#phase23-拡張パネル) | [拡張パネル](../specs/L4/ui.application-menu.md#拡張パネル)・[地域への入場](../specs/L4/ui.region-entry.md) |
 | Phase.24：モード間処理の共通化、PNGタイルとZstandardによる保存・読み込みの改善 | [計画・判断・実績](../history/roadmap.md#phase24-コードのリファクタリングと性能の見直し)・[セーブ移行](../history/data-migration.md#phase24-v80へのセーブ移行) | [保存仕様](../specs/L1/io.package-file.md)・[作業領域](../specs/L2/io.workspace.md)・[描画仕様](../specs/L4/ui.render-cache.md) |
-| Phase.25：配色・画面構成・操作部品、配置・形状変更、ブラシ、閲覧時の選択表示を統一 | [開発履歴](../history/roadmap.md#phase25-デザインと操作の統一)・[計画と検証結果](../history/phase-25.md) | [デザイン基準](../../DESIGN.md)・[アプリの画面とメニュー](../specs/L4/ui.application-menu.md)・[名称範囲](../specs/L5/editor.text-settings.md#名称範囲)・[ブラシ](../specs/L5/editor.pen-brush.md#描き方の選択)・[閲覧専用](../specs/L4/ui.read-only.md#閲覧専用の表示) |
+| Phase.25：配色・画面構成・操作部品、配置・形状変更、ブラシ、閲覧時の選択表示を統一 | [開発履歴](../history/roadmap.md#phase25-デザインと操作の統一)・[計画と検証結果](../history/phase-25.md) | [デザイン基準](../../DESIGN.md)・[アプリの画面とメニュー](../specs/L4/ui.application-menu.md)・[名称範囲](../specs/L5/editor.text-settings.md#名称範囲)・[ブラシ](../specs/L5/editor.pen-brush.md#描き方の選択) |
 | Phase.26：通行可能域の廃止・坑口ペア・名称座標の整理とパン描画 | [計画と実績](../history/phase-26.md) | [間取り](../specs/L5/editor.floorplan-editing.md)・[隧道](../specs/L5/editor.tunnel.md)・[名称](../specs/L5/editor.text-settings.md)・[保存](../specs/L1/io.package-file.md)・[描画](../specs/L4/ui.render-cache.md) |
 | Phase.27：ポイント名称の間隔調整、数値入力のホイール操作、閉塞範囲への設置とブラシの塗りつぶし予告 | [計画と完了記録](../history/phase-27.md#完了記録) | [名称のオフセット](../specs/L5/editor.text-settings.md#名称の位置と中央配置)・[数値フォーム](../specs/L4/ui.application-menu.md#数値フォーム)・[閉塞範囲への設置](../specs/L5/editor.floorplan-editing.md#閉塞範囲への設置)・[塗りつぶし](../specs/L5/editor.brush-fill-and-palettes.md#塗りつぶし) |
 | Phase.28：操作ガイドとライセンスの整備 | [計画と完了記録](../history/phase-28.md#完了記録) | [ガイドメニュー・同梱ページ](../specs/L4/ui.application-menu.md#ヘルプとライセンス) |

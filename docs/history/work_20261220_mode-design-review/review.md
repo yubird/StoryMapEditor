@@ -40,11 +40,11 @@
 
 ### D01 開く操作
 
-**意図した差**。[文書を開く](../../specs/L4/ui.document-open.md)・[閲覧専用の表示](../../specs/L4/ui.read-only.md#閲覧専用の表示)。
+**意図した差**。[文書を開く](../../specs/L4/ui.document-open.md)・[閲覧専用の表示](https://github.com/yubird/StoryMapEditor/blob/4d403e7595fee3c8c849eb2c74304c17a460e5d9/docs/specs/L4/ui.read-only.md#閲覧専用の表示)。
 
 - [ウィンドウ生成とメニュー](../../../src/desktop/main.ts)の `createWindow`・`applyCommandState` は閲覧専用で起動したウィンドウと、親で現在閲覧中のウィンドウを区別する。前者は新規作成不可。「作品を開く」も閲覧専用になる。親は別の作品を編集用に開ける。
 - [openNative](../../../src/app/project-files.ts) → [loadFile](../../../src/app/document-session.ts) → [setViewMode](../../../src/app/editor.ts)。読み込みと未保存確認を経てワールドへ切り替える。専用ウィンドウの制限は開くときと表示切替時の両方で適用する。
-- [親・専用ウィンドウの試験](../../../tests/ST/L4/desktop/ui.read-only.e2e.ts)の `mainReadOnlyWorkflow`・`readOnlyWindow` は未保存保護と独立した閲覧を扱う。親の閲覧状態とウィンドウ種別の区別を残す。
+- [親・専用ウィンドウの試験](https://github.com/yubird/StoryMapEditor/blob/4d403e7595fee3c8c849eb2c74304c17a460e5d9/tests/ST/L4/desktop/ui.read-only.e2e.ts)の `mainReadOnlyWorkflow`・`readOnlyWindow` は未保存保護と独立した閲覧を扱う。親の閲覧状態とウィンドウ種別の区別を残す。
 
 ### D02 図面の往復
 
@@ -62,9 +62,9 @@
 
 [定義と判定](../../../src/components/tool-groups.ts)で `updateToolPalette` と `canUsePaletteTool` は同じ `getToolAvailability` を呼ぶ。[ワールド](../../../src/modes/world/editor.ts)と[地域・間取り](../../../src/app/editor.ts)がそれぞれ `toolPaletteContext` を組み立てる。ボタンを押すと再判定し、地域・間取りのパレットからドラッグを始めるときも再判定する。壁だけを除外しても柱の入口を保つ。壁と柱の両方を除外すると無効になる。
 
-閲覧用の図面入力はワールドで選択・計測・探索に限定。地域では探索時に位置指定を受け付け、間取りでは [selectReadOnly](../../../src/modes/floorplan/editor.ts) に分岐する。[閲覧時の矩形の角印](../../specs/L4/ui.drawing-area.md#閲覧と画像出力)は選択表示。編集ハンドルとは異なる。設定パネルの値の参照と変更可否は[閲覧専用の表示](../../specs/L4/ui.read-only.md#閲覧専用の表示)を参照。
+閲覧用の図面入力はワールドで選択・計測・探索に限定。地域では探索時に位置指定を受け付け、間取りでは [selectReadOnly](../../../src/modes/floorplan/editor.ts) に分岐する。[閲覧時の矩形の角印](https://github.com/yubird/StoryMapEditor/blob/4d403e7595fee3c8c849eb2c74304c17a460e5d9/docs/specs/L4/ui.drawing-area.md#閲覧と画像出力)は選択表示。編集ハンドルとは異なる。設定パネルの値の参照と変更可否は[閲覧専用の表示](https://github.com/yubird/StoryMapEditor/blob/4d403e7595fee3c8c849eb2c74304c17a460e5d9/docs/specs/L4/ui.read-only.md#閲覧専用の表示)を参照。
 
-[アイコンと条件付き設定](../../../tests/ST/L4/browser/ui.mode-navigation.camera.spec.ts)、[閲覧の角印・コメント選択](../../../tests/ST/L4/browser/ui.read-only.spec.ts)、[フィルターの図面間共有](../../../tests/ST/L4/desktop/ui.application-menu.e2e.ts)が対象。ツールの有効化だけで配置可能とは判断しない。
+[アイコンと条件付き設定](../../../tests/ST/L4/browser/ui.mode-navigation.camera.spec.ts)、[閲覧の角印・コメント選択](https://github.com/yubird/StoryMapEditor/blob/4d403e7595fee3c8c849eb2c74304c17a460e5d9/tests/ST/L4/browser/ui.read-only.spec.ts)、[フィルターの図面間共有](../../../tests/ST/L4/desktop/ui.application-menu.e2e.ts)が対象。ツールの有効化だけで配置可能とは判断しない。
 
 #### パレットの判定比較
 
@@ -123,14 +123,14 @@ Node.js 26.15.1 で [モード一覧](../../specs/L4/ui.modes.md)の43行をツ�
 
 ### D10 閲覧ファイルの再読み込み
 
-**復帰先の記載不足・判定の差**。[閲覧ファイルの再読み込み](../../specs/L4/ui.read-only.md#閲覧ファイルの再読み込み)と [reloadMap](../../../src/app/document-session.ts) を比較した。
+**復帰先の記載不足・判定の差**。[閲覧ファイルの再読み込み](https://github.com/yubird/StoryMapEditor/blob/4d403e7595fee3c8c849eb2c74304c17a460e5d9/docs/specs/L4/ui.read-only.md#閲覧ファイルの再読み込み)と [reloadMap](../../../src/app/document-session.ts) を比較した。
 
 - [OS側の reloadProjectFile](../../../src/desktop/main.ts) は閲覧中のウィンドウに登録した実ファイルを読む。地域が残っていれば読み込み、対象施設に間取りがあれば先に検証する。読み込み・検証失敗時は表示中の文書を置き換えない。成功後は[setViewMode](../../../src/app/editor.ts)で計測や探索を解除し、選択フィルターも初期化する。
 - 地域・間取りの復帰時は直前の倍率・位置を使用。階だけ消えたら同施設の1階、施設や間取りが消えたら地域の入場前の表示に戻る。地域自体がなければワールドを表示する。
 - ワールドで読み直す場合、[WorldEditor の初期化](../../../src/modes/world/editor.ts)は読み込んだ作品の `viewport` または初期表示を使う。直前のワールド表示を引き継ぐ経路は確認できない。「倍率とスクロール位置は維持」の適用先をワールドまで広げるかは未決。保存時とは別の位置に移動してから読み直すケースと、閲覧地域自体が消えたケースを切り分ける。
 - [地域・間取りの syncCommandState](../../../src/app/editor.ts) は読み込み・保存・モード切替・ファイル選択中も無効化する。[ワールド](../../../src/modes/world/editor.ts)の再読み込みボタンは閲覧・デスクトップ・実ファイルの有無、OSへの `busy` 通知は保存中を判定する。共通の `reloadMap` で重複実行は抑止する。ダイアログによる入力抑止とボタン自体の無効表示は別に確認する。
 
-[製品版の nativeReloadWorkflow](../../../tests/ST/L4/desktop/ui.read-only.e2e.ts) は地域から再読み込みの二重実行抑止、間取りの階・倍率、階・間取り・施設の消失、不正データや移動済みファイルからの復帰を確認する。ワールド単独の倍率・位置と、地域消失時の復帰はこの試験の範囲外。
+[製品版の nativeReloadWorkflow](https://github.com/yubird/StoryMapEditor/blob/4d403e7595fee3c8c849eb2c74304c17a460e5d9/tests/ST/L4/desktop/ui.read-only.e2e.ts) は地域から再読み込みの二重実行抑止、間取りの階・倍率、階・間取り・施設の消失、不正データや移動済みファイルからの復帰を確認する。ワールド単独の倍率・位置と、地域消失時の復帰はこの試験の範囲外。
 
 ## AI4 変更の切り分け
 

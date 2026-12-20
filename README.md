@@ -84,9 +84,11 @@ StoryMapEditorとStoryMapConverterは、Developer IDによる署名とAppleの�
 
 StoryMapEditor 1.5.0とStoryMapConverter 1.5.0をmacOS 27.2.1、Apple M6、メモリ32GBのMacで確認しました。ほかのApple Silicon搭載Macでの動作や、対応するmacOSの下限は未確認です。
 
-### 同じ作品を複数のアプリで開くとき
+### 作品の切り替えと上書き保護
 
-開いた作品がほかで更新されると、上書きを中止します。編集中の内容を残すには「ファイル」→「名前を付けて保存」で別のファイル名を選んでください。参照するだけなら「作品を閲覧専用で開く」を使えます。
+1.6.0では「作品を閲覧専用で開く」と「閲覧専用ウィンドウを開く」を廃止しました。アプリ一つにつき、開ける作品は一つです。「ファイル」→「作品を開く」で別の作品を選ぶと、同じウィンドウで切り替わります。
+
+開いた作品がほかで更新されると、上書きを中止します。編集中の内容を残すには「ファイル」→「名前を付けて保存」で別のファイル名を選んでください。
 
 ## MCP接続とトークン
 
@@ -210,7 +212,7 @@ StoryMapEditor 1.4.0以降の「表示 → 選択フィルター…」では、�
 - [ワールドと地域の操作](docs/specs/L5/editor.world.md)
 - [地域・間取りの基本操作](docs/specs/L5/editor.floorplan-editing.md)
 - [PNG出力](docs/specs/L6/png/png.export.md)・[MCP接続](docs/specs/L6/mcp/README.md)
-- [閲覧専用モード](docs/specs/L4/ui.read-only.md)
+- [作品を開く・閉じる](docs/specs/L4/ui.document-open.md)
 - [アプリごとの対応形式](#アプリごとの対応形式)・[保存形式別の公式サンプル](#保存形式別の公式サンプル)・[保存と読み込みの仕組み](docs/specs/L1/io.package-file.md)
 - [アプリバージョンとGit運用](docs/specs/application-version.md)
 
