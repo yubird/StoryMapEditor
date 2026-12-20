@@ -1,3 +1,4 @@
+import { RouteFeedback } from '../features/routing/feedback.ts';
 import {LineEditor} from '../features/routing/line-editor.ts';
 import type { LineRoute } from '../features/routing/network.ts';
 import { routeIssue } from '../features/routing/geometry.ts';
@@ -217,6 +218,7 @@ export class Editor {
     document.addEventListener('keydown', this.placementModifier.bind(this));
     document.addEventListener('keyup', this.placementModifier.bind(this));
     document.addEventListener('click', this.click.bind(this)); document.addEventListener('keydown', this.keyboard.bind(this));
+    this.route.feedback = new RouteFeedback(this.canvas);
     this.canvas.addEventListener('pointerdown', this.down.bind(this)); this.canvas.addEventListener('pointermove', this.move.bind(this));
     this.canvas.addEventListener('pointerleave', this.regionPointer.hideDirectionTooltip.bind(this.regionPointer));this.canvas.addEventListener('pointerleave',this.clipboard.hidePasteGuide.bind(this.clipboard));
     this.canvas.addEventListener('pointerleave', this.clearPlacementGuide.bind(this));
@@ -947,6 +949,7 @@ export class Editor {
       get brushSize() { return editor.brushSize; },
       /** ブラシ幅を更新する。@param value 設定する値 @returns なし */
       set brushSize(value: number) { editor.brushSize = value; },
+      resetRegionTools: this.resetRegionTools.bind(this),
       resetEditingTools: this.resetEditingTools.bind(this), refreshPackageValidation: this.refreshPackageValidation.bind(this),
       update: this.update.bind(this), menuAction: this.menuAction.bind(this), refreshPanel: this.refreshPanel.bind(this),
       render: this.render.bind(this), resetView: this.resetView.bind(this), cancelGesture: this.cancelGesture.bind(this),
@@ -1519,6 +1522,7 @@ export class Editor {
     this.modeBaselineDirty = this.dirty; this.modeBaseline = this.floorplanSnapshot(facility);
     await this.floorplan.open(facility);
     const plan = this.floorplan.plan(); if (!plan) { this.modeBaseline = null; return; }
+    this.resetRegionTools();
     this.history.clear(); this.prunePackageSources(); this.mapView = view; this.zoom = 1; this.update();
     await this.refreshPanel();
     for (const entrance of plan.entrances) if (entrance.number === 1 && entrance.x !== null && entrance.y !== null) {
@@ -1541,7 +1545,7 @@ export class Editor {
     else if (this.buildingUpdates.pending(this.rangeHistory())) (await this.prepareBuildings()).apply?.();
     if (!changed && this.modeBaseline !== null) this.dirty = this.modeBaselineDirty;
     this.feedback.clearStatus();
-    const view = this.mapView; this.rails.tunnelEditor.reset(); this.floorplan.close(); this.history.clear(); this.selection = null;
+    const view = this.mapView; this.floorplan.close(); this.resetRegionTools(); this.history.clear();
     if (this.session.packageStore && facility.floorplanId && !changed && !this.modeHadFloorplan && !this.dirty) unloadPackageFloorplan(facility);
     this.prunePackageSources();
     this.modeBaseline = null; this.clipboard.clear(); invalidateFloorplanRendering();
@@ -2115,7 +2119,19 @@ export class Editor {
   /** 作品切替時に編集ツールを初期化する。@param なし @returns なし */
   private resetEditingTools(): void {
     document.title=documentTitle();element('#named-palette-panel').hidden=false;
-    this.rails.trackEditor.reset();this.measuring=false;this.measurement=null;this.tool='select';this.route.clear();
+    this.resetRegionTools();
+  }
+  /** 図面の切替が確定したら地域のツールと一時入力を一緒に解除する。@param なし @returns なし */
+  private resetRegionTools(): void {
+    this.tool = 'select';
+    this.lines.reset();
+    this.route.clear();
+    this.measuring = false;
+    this.measurement = null;
+    this.clearCommentSelection();
+    this.clearRegionSelection();
+    this.rails.trackEditor.reset();
+    this.rails.tunnelEditor.reset();
   }
   /** 未保存の編集を閉じる前に確認する。@param event 終了イベント @returns なし */
   private beforeUnload(event: BeforeUnloadEvent): void { if (this.session.hasUnsavedWork()) { event.preventDefault(); event.returnValue = ''; } }

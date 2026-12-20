@@ -1,3 +1,4 @@
+import type { RouteFeedback } from './feedback.ts';
 import { formatRouteDistance, formatRouteTime } from './format.ts';
 import {nearLine,routeKey,levels,travelMinutes,walking,type RouteBook} from './network.ts';
 import { cell } from '../../utils/grid.ts';
@@ -37,7 +38,12 @@ export abstract class RouteSession {
   private stopRouteIds: (string | undefined)[]=[];
   walk: RegionWalk | null = null;
   stops: CellKey[] = [];
-  busy = false;
+  feedback?: RouteFeedback;
+  private searching = false;
+  /** 探索の実行状態を返す。@param なし @returns 探索中か */
+  get busy():boolean { return this.searching; }
+  /** 画面の処理中表示と状態を同期する。@param value 探索中か @returns なし */
+  private set busy(value:boolean) { this.searching=value; this.feedback?.setBusy(value); }
   addingWaypoint = false;
   warning = '';
   private worker: Worker | null = null;
@@ -63,7 +69,7 @@ export abstract class RouteSession {
       return;
     }
     at=stop;
-    if (!this.stops.length) { this.stops = [at]; this.stopRouteIds=[hit?.line.id]; this.warning = ''; changed(); return; }
+    if (!this.stops.length) { this.stops = [at]; this.feedback?.begin(at); this.stopRouteIds=[hit?.line.id]; this.warning = ''; changed(); return; }
     if (this.stops.includes(at)) { this.warning = '別の位置を選んでください。'; changed(); return; }
     let editedIndex: number;
     if (this.stops.length === 1) { this.stops.push(at); editedIndex = 1; }
@@ -76,15 +82,37 @@ export abstract class RouteSession {
     else this.stopRouteIds[editedIndex]=hit?.line.id;
     this.retryIndex = null; this.addingWaypoint = false;
     this.warning = ''; this.busy = true; this.walk = null; changed();
-    this.worker?.terminate(); this.worker = this.createWorker();
-    this.worker.onmessage = completed; this.worker.onerror = failed;
-    const roads: CellKey[] = []; for (const [key, value] of Object.entries(doc?.paint ?? {})) if (value === 'road' || value === 'street') roads.push(key as CellKey);
-    this.worker.postMessage({roads,lines:this.book?.routes??[],stopRouteIds:this.stopRouteIds, stops:this.stops, tunnels:doc?.tunnels ?? []}); const session = this;
+    const session = this;
+    let worker: Worker | undefined;
+    try {
+      worker = this.worker = this.createWorker();
+      worker.onmessage = completed;
+      worker.onerror = failed;
+      worker.onmessageerror = failed;
+      const roads: CellKey[] = [];
+      for (const [key, value] of Object.entries(doc?.paint ?? {})) {
+        if (value === 'road' || value === 'street') roads.push(key as CellKey);
+      }
+      worker.postMessage({roads,lines:this.book?.routes??[],stopRouteIds:this.stopRouteIds,stops:this.stops,tunnels:doc?.tunnels ?? []});
+    } catch { failed(); }
+
+    /** 取消済みの応答を除き、表示と再試行位置を確定する。@param walk 探索結果 @param warning 警告文 @returns なし */
+    function finish(walk: RegionWalk | null, warning: string): void {
+      if (worker && session.worker !== worker) return;
+      worker?.terminate();
+      session.worker = null;
+      session.busy = false;
+      session.walk = walk;
+      session.retryIndex = walk ? null : editedIndex;
+      session.warning = warning;
+      changed();
+    }
     /** 結果を一時表示へ反映する。@param event 経路 @returns なし */
-    function completed(event: MessageEvent<RegionWalk | null>): void { session.busy = false; session.walk=event.data;
-      session.retryIndex = event.data ? null : editedIndex; session.warning = event.data ? '' : session.book?.routes.length ? '指定地点を結ぶ経路がありません。' : '到達できる道路経路がありません。'; session.worker?.terminate(); session.worker = null; changed(); }
+    function completed(event: MessageEvent<RegionWalk | null>): void {
+      finish(event.data, event.data ? '' : session.book?.routes.length ? '指定地点を結ぶ経路がありません。' : '到達できる道路経路がありません。');
+    }
     /** 探索失敗を通知する。@param なし @returns なし */
-    function failed(): void { session.busy = false; session.retryIndex = editedIndex; session.warning = 'ルート探索に失敗しました。'; session.worker?.terminate(); session.worker = null; changed(); }
+    function failed(): void { finish(null, 'ルート探索に失敗しました。'); }
   }
   /** 距離・移動手段と3段階の所要時間を表示する。@param doc 探索した図面 @returns 右ペインの表示内容 */
   description(doc: Pick<MapDrawing, 'cellMeters' | 'division'>): DocumentFragment {

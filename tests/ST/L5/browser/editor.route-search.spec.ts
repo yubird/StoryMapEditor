@@ -362,7 +362,13 @@ test('ワールドの長距離探索は速度ごとに週間・日・時間を�
   await dialog.locator('wa-number-input input').fill('10');
   await dialog.getByRole('button',{name:'確定'}).click();
   await tools.locator('[data-world-tool=route]').click();
-  await clickWorld(page,3,5);await clickWorld(page,33,5);
+  await clickWorld(page,3,5);
+  await expect(info).toContainText('到着点を選択中');
+  const hover=await worldCell(page,12,7);
+  await page.mouse.move(hover.x,hover.y);
+  await expect(page.locator('.world-map-area .route-guide')).toBeVisible();
+  await clickWorld(page,33,5);
+  await expect(page.locator('.world-map-area .route-guide')).toBeHidden();
   await expect(info).toContainText('行程 60km');
   await expect(info).toContainText('低速：約1週間と1日');
   await expect(info).toContainText('標準：約6日と6時間');
@@ -777,4 +783,56 @@ test('行程の移動手段を通過順に並べ、別の手段を挟んだ徒�
   await expect(region.getByRole('listitem')).toHaveText(['徒歩',ship.name+' 120%',ship.name+' 80%']);
   expect(await region.evaluate(/** 長い英数字が横へはみ出さないか調べる。@param el 情報欄 @returns 幅に収まるか */ el => el.scrollWidth <= el.clientWidth)).toBe(true);
   await region.screenshot({path:pngPath('journey-region.png')});
+});
+
+test('到着点の仮線と探索中の連打・取消・再探索', /** Workerの返答を保留し一時表示を確かめる。@param fixture 画面 @returns 完了 */ async ({page})=>{
+  const doc=createDocument(16,16);
+  for(let x=0;x<=30;x++)doc.paint[`${x},4`]='road';
+  await page.goto('/');
+  await page.locator('#file').setInputFiles({name:'progress.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(doc))});
+  await enterRegionFromWorld(page);
+  const canvas=page.locator('#map-canvas'),guide=page.locator('.map-area:visible .route-guide'),progress=page.locator('.map-area:visible .route-progress');
+  await page.getByRole('button',{name:'ルート探索',exact:true}).click();
+  await page.evaluate(/** 最初の探索を保留し、次の送信を失敗させる。@param なし @returns なし */ ()=>{
+    const send=Worker.prototype.postMessage;
+    document.body.dataset.searches='0';
+    Worker.prototype.postMessage=/** ルート要求を数える。@param value 要求 @param args 転送設定 @returns なし */ function(value,...args:unknown[]){
+      if(value?.stops && value?.roads){
+        const n=Number(document.body.dataset.searches)+1;
+        document.body.dataset.searches=String(n);
+        if(n===1)return;
+        if(n===2)throw new Error('探索要求の送信失敗');
+      }
+      Reflect.apply(send,this,[value,...args]);
+    };
+  });
+  await click(page,0,4);
+  await canvas.hover({position:{x:116,y:68}});
+  await expect(guide).toBeVisible();
+  await expect(guide).toHaveCSS('width','71px');
+  await page.mouse.move(0,0);
+  await expect(guide).toBeHidden();
+  await click(page,12,6);
+  await expect(guide).toBeVisible();
+  await expect(page.locator('body')).toHaveAttribute('data-searches','0');
+  await click(page,30,4);
+  await expect(progress).toBeVisible();
+  await expect(guide).toBeHidden();
+  await expect(canvas).toHaveCSS('cursor','progress');
+  await click(page,10,4);
+  await expect(page.locator('body')).toHaveAttribute('data-searches','1');
+  await page.keyboard.press('Escape');
+  await expect(progress).toBeHidden();
+  await expect(canvas).not.toHaveCSS('cursor','progress');
+  await expect(page.locator('#selection-info')).toContainText('出発点を選択中');
+  await click(page,0,4);await click(page,30,4);
+  await expect(page.locator('#selection-info')).toContainText('ルート探索に失敗しました。');
+  await expect(progress).toBeHidden();
+  await expect(canvas).not.toHaveCSS('cursor','progress');
+  await click(page,30,4);
+  await expect(page.locator('#selection-info')).toContainText('別の位置を選んでください。');
+  await click(page,29,4);
+  await expect(page.locator('#selection-info')).toContainText('行程 58m');
+  await expect(page.locator('body')).toHaveAttribute('data-searches','3');
+  await expect(progress).toBeHidden();
 });

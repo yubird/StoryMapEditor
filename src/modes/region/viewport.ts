@@ -62,6 +62,7 @@ export function renderRegion(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasEl
   if (displayExcluded.has('set-route')) ctx.globalAlpha *= filteredOpacity;
   s.lines.draw(ctx,step,ox,oy,s.tool==='route'||s.tool==='set-route');
   ctx.restore();
+  if (s.tool === 'route') s.route.feedback?.layout(ox,oy,step,s.doc.cols*s.scale,s.doc.rows*s.scale);
   if (s.tool === 'route') drawRoute(ctx, s.route.walk?.roads ?? [], s.route.stops, step, ox, oy, s.route.walk?.edges ?? [], s.doc.tunnels ?? []);
   if (s.selection?.kind === 'terrain') {
     ctx.fillStyle = '#538f6638';

@@ -1,53 +1,133 @@
 import type {Cell,CellKey} from '../../models/map.ts';
-import {key} from '../../utils/grid.ts';
+import {cell,key} from '../../utils/grid.ts';
 
-type Interval=[number,number];
-/** 道路外セルの内部を横切る角度だけを取り除く。境界角に一点触れる方向は残す。@param ranges 可能な傾き @param lo 下端 @param hi 上端 @returns 残った傾き */
-function exclude(ranges:Interval[],lo:number,hi:number):Interval[] {
-  const result:Interval[]=[];
-  for (const [a,b] of ranges) {
-    if (hi<=a || lo>=b) {result.push([a,b]);continue;}
-    if(a<=lo) result.push([a,lo]);
-    if(b>=hi) result.push([hi,b]);
-  }
-  return result;
-}
-/** 一度も道路外へ出ていない方向と、一度まで許す方向を更新する。@param clear 全て道路の傾き @param allowed 道路外1セルまでの傾き @param lo セルの下端角 @param hi セルの上端角 @returns 道路外1セルまでの傾き */
-function allowOne(clear:Interval[],allowed:Interval[],lo:number,hi:number):Interval[] {
-  const next=exclude(allowed,lo,hi);
-  for(const [a,b] of clear) {
-    const left=Math.max(lo,a),right=Math.min(hi,b);
-    if(left<=right) next.push([left,right]);
-  }
-  next.sort(/** 傾きの開始順に並べる。@param a 区間 @param b 区間 @returns 開始位置の差 */ (a,b)=>a[0]-b[0]);
-  const merged:Interval[]=[];
-  for(const part of next) {
-    const last=merged.at(-1);
-    if(last && last[1]>=part[0]) last[1]=Math.max(last[1],part[1]);else merged.push(part);
-  }
-  return merged;
+export interface RoadCell extends Cell {
+  at:CellKey;
+  group:number;
+  /** costが属する経由区間。別区間の探索では無効。 */
+  leg:number;
+  cost:number;
 }
 
-/** 8方向の扇形を近い列から走査し、道路外を2セル通る方向の先を枝刈りする。@param origin 道路中心 @param roads 道路 @param bounds 全道路の外接範囲 @param visit 計測先候補を受け取る処理 @returns なし */
-export function visibleRoadCandidates(origin:Cell,roads:Set<CellKey>,bounds:{left:number;right:number;top:number;bottom:number},visit:(at:CellKey)=>void):void {
-  for(const vertical of [false,true]) for(const sign of [-1,1]) for(const side of [-1,1]) {
-    const depth=vertical ? (sign<0?origin.y-bounds.top:bounds.bottom-origin.y) : (sign<0?origin.x-bounds.left:bounds.right-origin.x);
-    let clear:Interval[]=[[0,1]], allowed:Interval[]=[[0,1]];
+/** 探索ごとの道路索引。密な地域は配列で引き、広く疎な地域では道路だけを保持する。 */
+export class RoadGrid {
+  readonly cells=new Map<CellKey,RoadCell>();
+  private readonly grid?: (RoadCell|undefined)[];
+  readonly left:number;
+  readonly top:number;
+  readonly right:number;
+  readonly bottom:number;
+  private readonly width:number;
+
+  /** 道路を索引化し、辺でつながる成分に番号を付ける。@param roads 道路セル @returns 道路索引 */
+  constructor(roads:Set<CellKey>){
+    let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
+    for(const at of roads){
+      const {x,y}=cell(at);
+      this.cells.set(at,{x,y,at,group:0,leg:0,cost:Infinity});
+      left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);
+    }
+    this.left=left;this.top=top;this.right=right;this.bottom=bottom;
+    this.width=right-left+1;
+    const area=this.width*(bottom-top+1);
+    // 外接範囲の空きが多いときは配列を省き、密な場合も参照を400万個までに抑える。
+    if(roads.size && area<=Math.min(4_000_000,roads.size*32)){
+      this.grid=new Array(area);
+      for(const p of this.cells.values())this.grid[(p.y-top)*this.width+p.x-left]=p;
+    }
+    let group=0;
+    const queue:RoadCell[]=[];
+    /** 未訪問の道路を現在の成分に加える。@param p 隣のセル @returns なし */
+    function add(p:RoadCell|undefined):void{
+      if(p && !p.group){p.group=group;queue.push(p);}
+    }
+    for(const first of this.cells.values()){
+      if(first.group)continue;
+      group++;queue.length=0;add(first);
+      for(let i=0;i<queue.length;i++){
+        const {x,y}=queue[i];
+        add(this.get(x-1,y));add(this.get(x+1,y));add(this.get(x,y-1));add(this.get(x,y+1));
+      }
+    }
+  }
+
+  /** 範囲外を隣の行に巻き込まない。@param x 列 @param y 行 @returns 道路または未定義 */
+  get(x:number,y:number):RoadCell|undefined{
+    if(x<this.left||x>this.right||y<this.top||y>this.bottom)return;
+    return this.grid?this.grid[(y-this.top)*this.width+x-this.left]:this.cells.get(key(x,y));
+  }
+}
+
+// 傾きの閉区間を下端・上端の順に並べる。点だけ残る区間も角に触れる方向として有効。
+/** 開区間を除いた部分を順に書き、道路外を初めて通る部分だけ内側に残す。
+ * @param source 更新前の区間 @param dest 出力先 @param lo 下端 @param hi 上端
+ * @param clear まだ道路外を通っていない区間 @returns なし */
+function clip(source:number[],dest:number[],lo:number,hi:number,clear?:number[]):void{
+  let n=0;
+  for(let i=0;i<source.length;i+=2){
+    const a=source[i],b=source[i+1];
+    if(hi<=a||lo>=b){dest[n++]=a;dest[n++]=b;continue;}
+    if(a<=lo){dest[n++]=a;dest[n++]=lo;}
+    if(clear)for(let j=0;j<clear.length;j+=2){
+      const left=Math.max(a,lo,clear[j]),right=Math.min(b,hi,clear[j+1]);
+      if(left>right)continue;
+      if(n && dest[n-1]===left)dest[n-1]=right;
+      else {dest[n++]=left;dest[n++]=right;}
+    }
+    if(b>=hi){
+      if(n && dest[n-1]===hi)dest[n-1]=b;
+      else {dest[n++]=hi;dest[n++]=b;}
+    }
+  }
+  dest.length=n;
+}
+
+/** 8方向を走査し道路外を2セル通る方向の先を除く。@param origin 道路中心 @param roads 道路索引 @param visit 計測先候補を受け取る処理 @returns なし */
+export function visibleRoadCandidates(origin:RoadCell,roads:RoadGrid,visit:(road:RoadCell)=>void):void {
+  let clear:number[]=[],allowed:number[]=[],temp:number[]=[],spare:number[]=[];
+  const entering:number[]=[];
+  for(let vertical=0;vertical<2;vertical++)for(let sign=-1;sign<=1;sign+=2)for(let side=-1;side<=1;side+=2){
+    const depth=vertical ? (sign<0?origin.y-roads.top:roads.bottom-origin.y) : (sign<0?origin.x-roads.left:roads.right-origin.x);
+    clear.length=allowed.length=2;clear[0]=allowed[0]=0;clear[1]=allowed[1]=1;
     for(let d=1;d<=depth && allowed.length;d++) {
-      const entering=allowed;
+      // 同じ列の途中で角度が減っても、この列の候補は列に入った時点の区間で選ぶ。
+      const count=allowed.length;
+      const lower=allowed[0],upper=allowed[1];
+      if(count>2)for(let i=0;i<count;i++)entering[i]=allowed[i];
       let previous=-1;
-      for(const [a,b] of entering) {
-        const first=Math.max(previous+1,0,Math.ceil(a*(d-.5)-.5));
-        const last=Math.min(d,Math.floor(b*(d+.5)+.5));
+      for(let i=0;i<count;i+=2) {
+        const first=Math.max(previous+1,0,Math.ceil((count===2?lower:entering[i])*(d-.5)-.5));
+        const last=Math.min(d,Math.floor((count===2?upper:entering[i+1])*(d+.5)+.5));
         for(let k=first;k<=last;k++) {
-          const at=key(origin.x+(vertical?side*k:sign*d),origin.y+(vertical?sign*d:side*k));
-          if(roads.has(at)) {
-            // 軸と対角は隣の扇形と重なる。
-            if((k!==0||side===1) && (k!==d||!vertical)) visit(at);
+          const p=roads.get(origin.x+(vertical?side*k:sign*d),origin.y+(vertical?sign*d:side*k));
+          if(p) {
+            // 列の入口で候補の中心方向が既に遮られていれば、端だけが見える道路は除く。
+            if(count===2 && (k/d<lower || k/d>upper))continue;
+            if(p.group===origin.group && (k!==0||side===1) && (k!==d||!vertical)) visit(p);
           } else {
             const lo=(k-.5)/(d+.5),hi=(k+.5)/(d-.5);
-            allowed=allowOne(clear,allowed,lo,hi);
-            clear=exclude(clear,lo,hi);
+            // 遮蔽範囲が残った角度を外れるとき、または片側だけを削るときは配列を作り直さない。
+            if(!allowed.length || lo>=allowed[allowed.length-1] || hi<=allowed[0])continue;
+            // 全方向が未遮蔽なら最初の1セルでは許容範囲が変わらない。
+            if(clear.length===2 && clear[0]===0 && clear[1]===1){
+              if(lo<0)clear[0]=hi;
+              else if(hi>1)clear[1]=lo;
+              else {clear[1]=lo;clear[2]=hi;clear[3]=1;}
+              continue;
+            }
+            if(allowed.length===2 && !clear.length){
+              if(lo<allowed[0]){
+                if(hi>allowed[1])allowed.length=0;
+                else allowed[0]=hi;
+                continue;
+              }
+              if(hi>allowed[1]){allowed[1]=lo;continue;}
+            }
+            clip(allowed,temp,lo,hi,clear);
+            const old=allowed;allowed=temp;temp=old;
+            if(!clear.length)continue;
+            clip(clear,spare,lo,hi);
+            const before=clear;clear=spare;spare=before;
           }
         }
         previous=Math.max(previous,last);

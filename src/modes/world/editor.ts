@@ -1,3 +1,4 @@
+import { RouteFeedback } from '../../features/routing/feedback.ts';
 import { DraftController } from '../../features/draft-images/controller.ts';
 import type { DraftPlacement } from '../../features/draft-images/model.ts';
 import { excluded, displayExcluded, filteredOpacity, publishFilter } from '../../features/selection-filter/model.ts';
@@ -204,6 +205,7 @@ export class WorldEditor {
     this.brush.registerMenuTriggers(this.root);
     document.addEventListener('pen-brush-change', this.penListener);
     this.root.addEventListener('click', this.click.bind(this)); this.root.addEventListener('change', this.change.bind(this)); this.root.addEventListener('input', this.input.bind(this));
+    this.route.feedback = new RouteFeedback(this.canvas);
     this.canvas.addEventListener('pointerdown', this.down.bind(this)); this.canvas.addEventListener('pointermove', this.move.bind(this)); this.canvas.addEventListener('pointerup', this.up.bind(this)); this.canvas.addEventListener('pointercancel', this.cancelGesture.bind(this, false));
     this.canvas.addEventListener('contextmenu', this.contextMenu.bind(this));
     this.canvas.addEventListener('pointerleave', this.clearPlacementGuide.bind(this));
@@ -1275,7 +1277,17 @@ export class WorldEditor {
   /** 表示更新を次のフレームへまとめる。@param なし @returns なし */
   private requestRender(): void { if (this.closed || this.suspended || this.frame !== null) return; this.frame = requestAnimationFrame(this.render.bind(this)); }
   /** 地域への遷移中はワールドを保持して操作を休止する。@param なし @returns なし */
-  suspend(): void { this.lines.reset();this.route.clear();this.cancelGesture(); this.brush.closeShape(); this.brush.cancel(); this.suspendedViewport = { zoom: this.scale / 16, left: this.stage.scrollLeft, top: this.stage.scrollTop }; this.suspended = true; this.root.style.display = 'none'; window.removeEventListener('keydown', this.keyListener); window.removeEventListener('keyup', this.keyListener); document.removeEventListener('pen-brush-change', this.penListener); this.resize.disconnect(); if (this.frame !== null) cancelAnimationFrame(this.frame); this.frame = null; }
+  suspend(): void {
+    this.cancelGesture();
+    this.brush.closeShape();
+    this.brush.cancel();
+    this.tool = 'select';
+    this.lines.reset();
+    this.route.clear();
+    this.measure = null;
+    this.nameCells.clear();
+    this.placementPointer = null;
+    this.suspendedViewport = { zoom: this.scale / 16, left: this.stage.scrollLeft, top: this.stage.scrollTop }; this.suspended = true; this.root.style.display = 'none'; window.removeEventListener('keydown', this.keyListener); window.removeEventListener('keyup', this.keyListener); document.removeEventListener('pen-brush-change', this.penListener); this.resize.disconnect(); if (this.frame !== null) cancelAnimationFrame(this.frame); this.frame = null; }
   /** 保持していたワールドの表示と操作を再開する。@param なし @returns なし */
   resume(): void { this.clearStatus(); this.attachPanels(); this.suspended = false; this.root.style.display = ''; document.querySelector<HTMLElement>('.shell')!.style.display = 'none'; if (this.suspendedViewport) this.stage.scrollTo(this.suspendedViewport.left, this.suspendedViewport.top); this.suspendedViewport = null; window.addEventListener('keydown', this.keyListener); window.addEventListener('keyup', this.keyListener); document.addEventListener('pen-brush-change', this.penListener); this.resize.observe(this.stage); this.applyFilter(); if (this.storage.hasRegionDrafts()) this.notify('未保存の編集を作業領域に保持しています。'); }
   /** 現在のワールドをキャンバスへ表示する。@param なし @returns なし */
@@ -1301,6 +1313,7 @@ export class WorldEditor {
     if (displayExcluded.has('set-route')) this.ctx.globalAlpha *= filteredOpacity;
     this.lines.draw(this.ctx,this.scale,x,y,this.tool==='set-route'||this.tool==='route');
     this.ctx.restore();
+    if(this.tool==='route')this.route.feedback?.layout(x,y,this.scale,this.state.drawing.cols*this.scale,this.state.drawing.rows*this.scale);
     if(this.tool==='route')drawRoute(this.ctx,[],this.route.stops,this.scale,x,y,this.route.walk?.edges??[],[]);
   }
 

@@ -214,3 +214,15 @@ test('時間を伴わない区間は距離や方向にかかわらず0分で通�
     {from:'40002,0',to:'80002,0',routeId:'gate'},{from:'80002,0',to:'80032,0',routeId:'car'}],1000,book);
   assert.deepEqual(minutes,[85,60,47]);
 });
+
+test('遠い橋を経由する道路で密な索引と疎な索引が同じ行程を返す', /** 外接範囲の端と複数区間を確認する。@param なし @returns なし */ ()=>{
+  const map=roads('#...#','#...#','#...#','#...#','#...#','#...#','#####');
+  const stops:CellKey[]=['0,0','4,0','0,2'];
+  const walk=findRegionWalk(map,stops)!;
+  assert.ok(walk.distance>20);
+  assert.equal(walk.roads.filter(/** 橋の中央か判定する。@param at セル @returns 中央か */ at=>at==='2,6').length,2);
+  map.add('100000,100000');
+  assert.deepEqual(findRegionWalk(map,stops),walk);
+  assert.equal(findRegionWalk(map,['0,0','100000,100000']),null);
+  assert.equal(findRegionWalk(roads('..#','#..'),['2,0','0,1']),null);
+});

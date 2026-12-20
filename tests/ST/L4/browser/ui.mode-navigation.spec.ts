@@ -51,6 +51,7 @@ async function roundtrip({ page }: { page: Page }): Promise<void> {
   await expect(page.locator('#map-info dt')).toHaveText(['セル', '基準セル', '広さ']);
   await page.getByRole('button', { name: '拡大', exact: true }).click(); await page.locator('#stage').evaluate(pan); const original = await scroll(page); await expect(page.locator('#zoom').locator('input')).toHaveValue('125');
   for (let i = 0; i < 2; i++) {
+    await page.locator('#map-tools').getByRole('button',{name:'ルート探索',exact:true}).click();
     const x = VIEW_MARGIN + 32 + 20.5 * 40 - original.left, y = VIEW_MARGIN + 32 + 20.5 * 40 - original.top;
     await page.locator('#map-canvas').click({ button: 'right', position: { x, y } }); await page.locator('#context').getByRole('button', { name: '間取りを編集', exact: true }).click();
     await expect(page).toHaveTitle('StoryMapEditor - 長船屋');
@@ -59,6 +60,7 @@ async function roundtrip({ page }: { page: Page }): Promise<void> {
     await expect(page.locator('#map-name')).toContainText('1階'); await expect(page.locator('#zoom').locator('input')).toHaveValue('100'); await centered(page, entrance);
     await page.getByRole('button', { name: '縮小', exact: true }).click(); await page.locator('#stage').evaluate(pan);
     await page.locator('[data-action=map-back]').click(); await expect(page.locator('#zoom').locator('input')).toHaveValue('125'); expect(await scroll(page)).toEqual(original);
+    await expect(page.locator('#map-tools [data-tool=select]')).toHaveAttribute('aria-pressed','true');
   }
   await page.locator('#map-name [data-action=rename]').click();
   await expect(page.getByRole('dialog', { name: '地域名を変更' }).getByLabel('名前')).toHaveValue(doc.name);
@@ -266,4 +268,37 @@ test('各図面で待機中のツールをEscapeで解除し、キー入力を�
       await expect(tool).toHaveAttribute('aria-pressed', 'false');
     }
   }
+});
+
+test('地域からワールドを経て再入場すると探索・計測・ブラシを解除して選択に戻る', /** 選択ツール、右ペインと次の入力を確認する。@param fixture 画面 @returns 完了 */ async ({page})=>{
+  const doc=createDocument(32,32);
+  for(let x=0;x<=12;x++)doc.paint[`${x},4`]='road';
+  await page.goto('/');
+  await page.locator('#file').setInputFiles({name:'roundtrip.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(doc))});
+  await enterRegionFromWorld(page);
+  const palette=page.locator('#map-tools'),info=page.locator('#selection-info'),canvas=page.locator('#map-canvas');
+  for(const name of ['ルート探索','計測','水域']){
+    await palette.getByRole('button',{name,exact:true}).click();
+    if(name==='ルート探索'){
+      await canvas.click({position:{x:36,y:68}});
+      await canvas.click({position:{x:132,y:68}});
+      await expect(info).toContainText('行程 24m');
+    }
+    await page.locator('[data-action=world-back]').click();
+    await expect(page.locator('.world-tools [data-world-tool=select]')).toHaveAttribute('aria-pressed','true');
+    await enterRegionFromWorld(page);
+    await expect(palette.getByRole('button',{name:'選択',exact:true})).toHaveAttribute('aria-pressed','true');
+    await expect(palette.locator('.active')).toHaveCount(1);
+    await expect(info).toHaveText('選択されていません');
+    await expect(page.getByRole('button',{name:'ルート探索を解除'})).toHaveCount(0);
+    await canvas.click({position:{x:36,y:68}});
+    await expect(info).not.toContainText('到着点');
+  }
+  await page.locator('[data-action=world-back]').click();
+  await page.locator('.world-tools [data-world-tool=route]').click();
+  await page.getByLabel('ワールド表示キャンバス').click({button:'right',position:{x:72,y:72}});
+  await page.locator('.world-context [data-world-command=open-region]').click();
+  await page.locator('[data-action=world-back]').click();
+  await expect(page.locator('.world-tools [data-world-tool=select]')).toHaveAttribute('aria-pressed','true');
+  await expect(page.locator('.world-info').getByRole('button',{name:'ルート探索を解除'})).toHaveCount(0);
 });
