@@ -22,11 +22,10 @@ export class InputDialog {
     document.body.append(this.element);
     this.element.addEventListener('cancel', this.cancel.bind(this));
   }
-  /** 入力項目を表示する。@param title 見出し @param fields 項目 @param note 補足 @param liveNote 入力に応じた補足の文字列または表示要素 @param submitLabel 主操作の表示文または主操作と別の処置の表示文 @param extraFields 機能固有の入力欄の生成処理 @param mount 埋め込み先、省略時はモーダル @param readOnly 入力を閲覧専用にするか @param apply パネルの確定処理 @returns 確定値、キャンセルまたは閲覧専用ならnull */
-  async open(title: string, fields: Field[], note = '', liveNote?: LiveNote, submitLabel: string | { submit: string | null; secondary: string } = '確定', extraFields?: () => HTMLElement, mount?: MountPanel, readOnly = false, apply?: (values: Record<string, string>) => boolean): Promise<Record<string, string> | null> {
+  /** 入力項目を表示する。@param title 見出し @param fields 項目 @param note 補足 @param liveNote 入力に応じた補足の文字列または表示要素 @param submitLabel 主操作の表示文または主操作と別の処置の表示文 @param extraFields 機能固有の入力欄の生成処理 @param mount 埋め込み先、省略時はモーダル @param apply パネルの確定処理 @returns 確定値、キャンセルならnull */
+  async open(title: string, fields: Field[], note = '', liveNote?: LiveNote, submitLabel: string | { submit: string | null; secondary: string } = '確定', extraFields?: () => HTMLElement, mount?: MountPanel, apply?: (values: Record<string, string>) => boolean): Promise<Record<string, string> | null> {
     this.noteGenerator = liveNote ?? null;
     this.element.setAttribute('aria-label', title);
-    this.element.toggleAttribute('data-read-only', readOnly);
     this.element.replaceChildren(); const form = document.createElement('form'), heading = document.createElement('h2'); heading.textContent = title;
     form.append(heading);
     for (const field of fields) {
@@ -75,7 +74,7 @@ export class InputDialog {
         else input.maxlength = 300;
         label.className = 'dialog-input-field';
         label.append(input);
-        if (field.labelAction && !readOnly) label.append(field.labelAction);
+        if (field.labelAction) label.append(field.labelAction);
         form.append(label);
         if (input instanceof WaInput && field.suggestions?.length) void attachSuggestions(input, field.suggestions);
         continue;
@@ -106,41 +105,39 @@ export class InputDialog {
     const help = document.createElement(liveNote ? 'div' : 'p'); help.className = 'dialog-note'; help.textContent = note; form.append(help);
     const footer = document.createElement('div'); footer.className = 'dialog-actions';
     const labels = typeof submitLabel === 'string' ? { submit: submitLabel, secondary: undefined } : submitLabel;
-    const cancel = themedButton(readOnly ? '閉じる' : 'キャンセル');
+    const cancel = themedButton('キャンセル');
     cancel.addEventListener('click', this.cancel.bind(this));
     const submit = document.createElement('button'); submit.type = 'submit'; submit.className = 'primary'; submit.textContent = labels.submit;
     if (mount) {
-      if (!readOnly) {
-        submit.hidden = true;
-        const actions = new PanelActions(form.requestSubmit.bind(form), this.resetPanel.bind(this, form, fields));
-        footer.append(actions.element, submit);
-        form.append(footer);
-        /** 現在の値を確定済みの値と比較する。@param なし @returns 編集があるか */
-        const dirty = (): boolean => this.initialValues !== JSON.stringify(this.values(form));
-        form.addEventListener('input', /** ボタンの状態を更新する。@param なし @returns なし */ () => { this.updateNote(); actions.update(dirty()); });
-        form.addEventListener('submit', /** 入力を検証してパネルに反映する。@param event 送信 @returns なし */ event => {
-          event.preventDefault();
-          if (!dirty() || !form.reportValidity() || !apply?.(this.values(form))) return;
-          this.initialValues = JSON.stringify(this.values(form));
-          actions.update(false);
-        });
-      }
+      submit.hidden = true;
+      const actions = new PanelActions(form.requestSubmit.bind(form), this.resetPanel.bind(this, form, fields));
+      footer.append(actions.element, submit);
+      form.append(footer);
+      /** 現在の値を確定済みの値と比較する。@param なし @returns 編集があるか */
+      const dirty = (): boolean => this.initialValues !== JSON.stringify(this.values(form));
+      form.addEventListener('input', /** ボタンの状態を更新する。@param なし @returns なし */ () => { this.updateNote(); actions.update(dirty()); });
+      form.addEventListener('submit', /** 入力を検証してパネルに反映する。@param event 送信 @returns なし */ event => {
+        event.preventDefault();
+        if (!dirty() || !form.reportValidity() || !apply?.(this.values(form))) return;
+        this.initialValues = JSON.stringify(this.values(form));
+        actions.update(false);
+      });
     } else {
       submit.hidden = true;
-      submit.disabled = readOnly || !labels.submit;
-      if (!readOnly && labels.secondary) {
+      submit.disabled = !labels.submit;
+      if (labels.secondary) {
         const secondary = themedButton(labels.secondary,
           /** 主操作とは別の処置を返す。@param なし @returns なし */ () => this.finish({ secondary: 'true' }));
         secondary.classList.add('dialog-secondary');
         footer.append(secondary);
       }
       footer.append(cancel);
-      if (!readOnly && labels.submit) footer.append(themedButton(labels.submit, form.requestSubmit.bind(form), true));
+      if (labels.submit) footer.append(themedButton(labels.submit, form.requestSubmit.bind(form), true));
       footer.append(submit); form.append(footer);
-      form.addEventListener('submit', this.submit.bind(this, readOnly || !labels.submit));
-      if (!readOnly) form.addEventListener('input', this.updateNote.bind(this));
+      form.addEventListener('submit', this.submit.bind(this, !labels.submit));
+      form.addEventListener('input', this.updateNote.bind(this));
     }
-    if (!readOnly) form.addEventListener('change', /** スイッチの変更をフォームの更新処理へ渡す。@param event 変更 @returns なし */ event => {
+    form.addEventListener('change', /** スイッチの変更をフォームの更新処理へ渡す。@param event 変更 @returns なし */ event => {
       if (event.target instanceof HTMLElement && event.target.matches('wa-switch')) form.dispatchEvent(new Event('input'));
     });
     this.element.append(form); this.updateNote();
@@ -148,19 +145,13 @@ export class InputDialog {
       form.querySelector('input:not([type=hidden]), wa-input, wa-number-input, wa-textarea, wa-switch, textarea, .editor-dropdown wa-button')?.setAttribute('autofocus', '');
       this.initialValues = JSON.stringify(this.values(form));
     }
-    if (readOnly) {
-      for (const control of form.querySelectorAll<HTMLInputElement | HTMLButtonElement | HTMLSelectElement | HTMLTextAreaElement | ReturnType<typeof themedButton> | WaSwitch | WaInput | WaNumberInput | WaTextarea>('input, button, select, textarea, wa-switch, wa-input, wa-number-input, wa-textarea')) {
-        if (control === cancel) continue;
-        control.disabled = true;
-        if (control instanceof HTMLSelectElement) syncDropdown(control);
-      }
-    }
+
     if (mount) {
       this.initialValues = JSON.stringify(this.values(form));
-      mount({ element: this.element, dirty: /** 初期値と比較する。@param なし @returns 変更があるか */ () => !readOnly && JSON.stringify(this.values(form)) !== this.initialValues, discard: this.finish.bind(this, null) });
+      mount({ element: this.element, dirty: /** 初期値と比較する。@param なし @returns 変更があるか */ () => JSON.stringify(this.values(form)) !== this.initialValues, discard: this.finish.bind(this, null) });
       this.element.show();
     } else {
-      const firstField = readOnly ? null : form.querySelector<HTMLElement>(
+      const firstField = form.querySelector<HTMLElement>(
         ':is(wa-input, wa-number-input, wa-textarea, wa-switch, .editor-dropdown > wa-button, .palette-list > wa-button, input:not([type=hidden]), textarea):not([disabled], [hidden], [hidden] *)'
       );
       const focusTarget = firstField ?? cancel;

@@ -24,7 +24,7 @@ self.onmessage=async function(event:MessageEvent<{job:RenderJob}>):Promise<void>
     const ctx=drawingContext(canvas), ox=-area.x*scale, oy=-area.y*scale;
     if (data.mode==='floorplan') {
       const adjacentWalls=layers.includeAdjacentWalls?adjacentLevel(data):undefined;
-      drawFloorplan(ctx,data.plan,scale,ox,oy,layers,undefined,undefined,undefined,data.connections,{adjacentWalls},undefined,undefined,undefined,undefined,false,false,filter);
+      drawFloorplan(ctx,data.plan,scale,ox,oy,layers,undefined,undefined,undefined,data.connections,{adjacentWalls},undefined,undefined,undefined,undefined,false,filter);
     }
     else {
       drawDocument(ctx,data.drawing,scale,ox,oy,layers,undefined,undefined,undefined,filter);

@@ -18,7 +18,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { WorkPackage } from '../../../../src/features/persistence/work-package.ts';
 import { TILED_WORK_FORMAT } from '../../../../src/features/persistence/work-tiles.ts';
-import { PUBLIC_SAMPLE_FIXTURE, approveOpen, approveSave, rejectSaveDialog, invokeMenu, waitForNativeMenu, replayNativeHistory, savedNativeDocument, menuStatus, buildingMenuState, quitApp, installRasterCounter, nativeRasterCount, resetNativeView, workRegionStore, viewerMenu, focusPage } from '../../../helpers/desktop-editor.ts';
+import { PUBLIC_SAMPLE_FIXTURE, approveOpen, approveSave, rejectSaveDialog, invokeMenu, waitForNativeMenu, replayNativeHistory, savedNativeDocument, menuStatus, buildingMenuState, quitApp, installRasterCounter, nativeRasterCount, resetNativeView, workRegionStore, editMenuState, focusPage } from '../../../helpers/desktop-editor.ts';
 
 test('パッケージ版で地域を作成して作品へ保存する', /** 実アプリの地域作成と保存を確認する。@param なし @returns 完了 */ async () => {
   const env: Record<string, string> = {}; for (const [key, value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
@@ -190,11 +190,11 @@ async function nativeWorkflow(): Promise<void> {
     expect(initialMenus.labels).toEqual(['StoryMapEditor', 'ファイル', '編集', 'ウィンドウ', '表示', 'ガイド']);
     expect(initialMenus.about).toBe('StoryMapEditorについて');
     expect(initialMenus.roleLabels).toMatchObject({ quit: 'StoryMapEditorを終了', cut: 'カット', minimize: '最小化', front: 'すべてを手前に移動' });
-    expect((await application.evaluate(viewerMenu)).cut).toBe(false);
+    expect((await application.evaluate(editMenuState)).cut).toBe(false);
     await expect(page.locator('#map-canvas')).toBeHidden(); await application.evaluate(invokeMenu, 'new');
     const mapNameInput = page.getByRole('dialog').locator('input[name=name]'); await mapNameInput.fill('文字コピー確認'); await mapNameInput.press('Meta+a'); await application.evaluate(invokeMenu, 'copy'); await mapNameInput.fill(''); await application.evaluate(invokeMenu, 'paste'); await expect(mapNameInput).toHaveValue('文字コピー確認');
     /** カットの有効状態を取得する。@param なし @returns 文字入力中ならtrue */
-    async function cutEnabled(): Promise<boolean> { return (await application.evaluate(viewerMenu)).cut; }
+    async function cutEnabled(): Promise<boolean> { return (await application.evaluate(editMenuState)).cut; }
     await expect.poll(cutEnabled).toBe(true); await mapNameInput.press('Meta+a'); await mapNameInput.press('Meta+x'); await expect(mapNameInput).toHaveValue('');
     await application.evaluate(invokeMenu, 'paste'); await expect(mapNameInput).toHaveValue('文字コピー確認'); await mapNameInput.fill('新しい地域マップ');
     await page.getByRole('dialog').getByRole('button', { name: '作成', exact: true }).click();

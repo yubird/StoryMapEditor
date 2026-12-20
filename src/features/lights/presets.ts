@@ -19,8 +19,8 @@ function choice(name: string, values: string[], value: string, labels = values) 
   return {label, select};
 }
 
-/** 光源プリセットの下書きを既存の拡張パネルに表示する。@param presets 作品内の一覧 @param readOnly 閲覧専用か @param save 確定する処理 @param mount パネルの取り付け先 @returns 閉じるまでの処理 */
-export async function openLightPresets(presets: Preset[], readOnly: boolean, save: (next: Preset[]) => void, mount: MountPanel): Promise<void> {
+/** 光源プリセットの下書きを既存の拡張パネルに表示する。@param presets 作品内の一覧 @param save 確定する処理 @param mount パネルの取り付け先 @returns 閉じるまでの処理 */
+export async function openLightPresets(presets: Preset[], save: (next: Preset[]) => void, mount: MountPanel): Promise<void> {
   const dialog = document.createElement('dialog'), form = document.createElement('form');
   dialog.className = 'fixture-preset-editor'; dialog.setAttribute('aria-label','光源プリセット'); dialog.append(form);
   let draft = structuredClone(presets), index = 0;
@@ -90,7 +90,7 @@ export async function openLightPresets(presets: Preset[], readOnly: boolean, sav
     for (const [i,preset] of draft.entries()) {
       const button=themedButton(preset.name,select.bind(null,i)); button.className='fixture-preset-name';
       button.disabled = !!item; pressButton(button, i === index && (!item || item.id === preset.id)); const row=document.createElement('div'); row.className='fixture-preset-row'; row.append(button);
-      if (i && !readOnly) {
+      if (i) {
         const up=themedButton('↑',move.bind(null,i,-1)), down=themedButton('↓',move.bind(null,i,1)), del=themedButton('×',remove.bind(null,i));
         labelButton(up,preset.name+'を上へ'); labelButton(down,preset.name+'を下へ'); labelButton(del,preset.name+'を削除');
         up.disabled=!!item || i===1; down.disabled=!!item || i===draft.length-1; del.disabled=!!item; row.append(up,down,del);
@@ -99,19 +99,17 @@ export async function openLightPresets(presets: Preset[], readOnly: boolean, sav
     }
     const current=item ?? draft[index];
     const group = document.createElement('div'); group.className = 'panel-list-group'; group.append(list);
-    if (!readOnly) { const plus=themedButton('追加する',add); plus.disabled=!!item || presets.length >= PRESET_LIMIT; group.append(plus); }
+    const plus=themedButton('追加する',add); plus.disabled=!!item || presets.length >= PRESET_LIMIT; group.append(plus);
     const detail=document.createElement('section'); detail.className='fixture-preset-detail light-preset-fields';
     if (item) detail.append(...fields(item));
     else {
       detail.append(presetSummary([['名称', current.name], ['設置面', current.surface],
         ['高さ', current.surface === '天井' ? '設置先の天井高' : current.height + ' cm'], ['明るさの目安', ledBrightnessLabel(current.watts)]]));
-      if (!readOnly) {
-        const button = themedButton('編集', edit);
-        button.disabled = index === 0;
-        detail.append(button);
-      }
+      const button = themedButton('編集', edit);
+      button.disabled = index === 0;
+      detail.append(button);
     }
-    form.replaceChildren(heading,group,detail); if (!readOnly) form.append(actions.element); refresh();
+    form.replaceChildren(heading,group,detail); form.append(actions.element); refresh();
   }
   /** 個別編集用の入力欄を作る。@param current 編集中の光源 @returns 入力欄 */
   function fields(current: Preset): HTMLElement[] {

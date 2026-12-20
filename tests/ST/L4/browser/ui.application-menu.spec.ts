@@ -41,8 +41,8 @@ async function headerWorkflow({ page }: { page: Page }): Promise<void> {
       /** 操作名を読む。@param button ボタン @returns ID */
       (button) => (button as HTMLButtonElement).dataset.action
     )
-  )).toEqual(['new', 'open', 'open-readonly', 'reload', 'save', 'export', 'undo', 'redo']);
-  await expect(page.locator('.header-actions svg')).toHaveCount(8); await expect(page.locator('.header-actions [data-action=reload]')).toBeHidden(); await expect(page.locator('.header [data-action=new]').getByRole('button')).toHaveAccessibleName('新規作成');
+  )).toEqual(['new', 'open', 'save', 'export', 'undo', 'redo']);
+  await expect(page.locator('.header-actions svg')).toHaveCount(6); await expect(page.locator('.header-actions [data-action=reload]')).toHaveCount(0); await expect(page.locator('.header [data-action=new]').getByRole('button')).toHaveAccessibleName('新規作成');
   await page.locator('.header [data-action=new]').hover(); const tooltip = page.getByRole('tooltip'); await expect(tooltip.locator('strong')).toHaveText('新規作成'); await expect(tooltip).toHaveClass(/opens-below/);
   await page.keyboard.press('Meta+n'); await expect(page.getByRole('dialog')).toBeVisible(); await page.keyboard.press('Meta+n'); await expect(page.getByRole('dialog')).toHaveCount(1);
   await page.getByRole('dialog').getByRole('button', { name: 'キャンセル', exact: true }).click();

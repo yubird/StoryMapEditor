@@ -19,11 +19,9 @@ import { PreparedWork } from '../../features/persistence/prepared-work.ts';
 import { WorldRegionValidation } from './region-validation.ts';
 import { download } from '../../features/persistence/files.ts';
 
-
 interface WorldStorageHost {
   readonly state: WorldState;
   readonly workHistory: WorkHistory | undefined;
-  readonly readOnly: boolean;
   readonly validation: WorldRegionValidation;
   readonly dialog: InputDialog;
   readonly brush: BrushLineTool;
@@ -61,7 +59,7 @@ export class WorldWorkStorage {
   }
 
   /** デスクトップの作業領域でモード移動できるか返す。@param なし @returns 作業領域を使うならtrue */
-  usesDrafts(): boolean { return !!this.drafts && !this.host.readOnly; }
+  usesDrafts(): boolean { return !!this.drafts; }
 
   /** 入場済み地域に未保存の退避データがあるか確認する。@param id 地域ID @returns 退避済みか */
   hasDraftFor(id:string):boolean {return this.regionDrafts.has(id);}
@@ -414,7 +412,7 @@ export class WorldWorkStorage {
   /** 作品を保存中か確認する。@param なし @returns 保存中ならtrue */
   isSaving(): boolean { return this.saving; }
   /** 最後に保存した状態との差分を調べる。@param なし @returns 未保存の変更があるか */
-  hasUnsavedChanges(): boolean { return !this.host.readOnly && (this.host.workHistory?.unsaved() ?? (!!this.draftPresets || this.hasRegionDrafts() || this.savedSnapshot === null || this.savedSnapshot !== JSON.stringify(this.host.state))); }
+  hasUnsavedChanges(): boolean { return (this.host.workHistory?.unsaved() ?? (!!this.draftPresets || this.hasRegionDrafts() || this.savedSnapshot === null || this.savedSnapshot !== JSON.stringify(this.host.state))); }
 
   /** 履歴の書き込みを止めてから編集用セッションを解放する。@param なし @returns 完了 */
   async dispose(): Promise<void> {

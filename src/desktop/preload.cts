@@ -7,23 +7,19 @@ async function saveFile(content: string | Uint8Array, filename: string, format: 
   return result;
 }
 /** ネイティブメニューの操作を編集画面へ届ける。@param callback 操作の受け手 @returns なし */
-function onAction(callback: (action: 'close-work' | 'new' | 'open' | 'open-readonly' | 'reload' | 'save' | 'save-as' | 'export' | 'undo' | 'redo' | 'adjacent-walls' | 'show-lights' | 'building-names' | 'palette' | 'rename' | 'add-left' | 'add-right' | 'add-top' | 'add-bottom' | 'select-all' | 'copy' | 'paste') => void): void {
+function onAction(callback: (action: 'close-work' | 'new' | 'open' | 'save' | 'save-as' | 'export' | 'undo' | 'redo' | 'adjacent-walls' | 'show-lights' | 'building-names' | 'palette' | 'rename' | 'add-left' | 'add-right' | 'add-top' | 'add-bottom' | 'select-all' | 'copy' | 'paste') => void): void {
   /** 既知の編集操作だけを転送する。@param event メッセージ @param action 操作名 @returns なし */
-  function receive(event: Electron.IpcRendererEvent, action: unknown): void { void event; if (action === 'close-work' || action === 'adjacent-walls' || action === 'show-lights' || action === 'building-names' || action === 'new' || action === 'open' || action === 'open-readonly' || action === 'reload' || action === 'save' || action === 'save-as' || action === 'export' || action === 'undo' || action === 'redo' || action === 'palette' || action === 'rename' || action === 'add-left' || action === 'add-right' || action === 'add-top' || action === 'add-bottom' || action === 'select-all' || action === 'copy' || action === 'paste') callback(action); }
+  function receive(event: Electron.IpcRendererEvent, action: unknown): void { void event; if (action === 'close-work' || action === 'adjacent-walls' || action === 'show-lights' || action === 'building-names' || action === 'new' || action === 'open' || action === 'save' || action === 'save-as' || action === 'export' || action === 'undo' || action === 'redo' || action === 'palette' || action === 'rename' || action === 'add-left' || action === 'add-right' || action === 'add-top' || action === 'add-bottom' || action === 'select-all' || action === 'copy' || action === 'paste') callback(action); }
   ipcRenderer.on('editor-action', receive);
 }
 /** メニューの有効状態を編集画面に合わせる。@param state 作成・履歴・改名状態 @returns なし */
-function setCommandState(state: { created: boolean; undo: boolean; redo: boolean; rename: boolean; selectAll: boolean; copy: boolean; paste: boolean; textEditing: boolean; cut: boolean; adjacentWalls?:boolean; floorplanActive?:boolean; showLights?:boolean; buildingNames?:boolean; buildingReview?:boolean; mapName: string | null; busy: boolean }): void { ipcRenderer.send('editor-state', state); }
+function setCommandState(state: { created: boolean; undo: boolean; redo: boolean; rename: boolean; selectAll: boolean; copy: boolean; paste: boolean; textEditing: boolean; cut: boolean; adjacentWalls?:boolean; floorplanActive?:boolean; showLights?:boolean; buildingNames?:boolean; buildingReview?:boolean; busy: boolean }): void { ipcRenderer.send('editor-state', state); }
 /** 読み込み済みファイルの実パスをメインへ渡す。@param file 読み込みファイル、新規ならnull @param digest 読込時のSHA-256 @returns 実ファイルを登録できたか */
 function setProjectFile(file: File | null, digest?: Uint8Array): Promise<boolean> { return ipcRenderer.invoke('project-file', file ? webUtils.getPathForFile(file) : null, digest); }
-/** ウィンドウの閲覧状態をメインプロセスに反映する。@param value 閲覧専用か @returns 反映完了 */
-function setReadOnly(value: boolean): Promise<void> { return ipcRenderer.invoke('set-read-only', value); }
 /** ネイティブでファイルを選択する。@param なし @returns 選択した内容またはnull */
 function chooseProjectFile():Promise<{name:string;content:string|Uint8Array;path:string}|null>{return ipcRenderer.invoke('choose-project-file');}
 /** 選択済みのファイルを保存先に確定する。@param path 選択されたパス @param savedBeforeOpen 切替前に保存したか @returns 直前の保存内容を開くか */
 function acceptProjectPath(path:string, savedBeforeOpen:boolean):Promise<boolean>{return ipcRenderer.invoke('accept-project-path',path,savedBeforeOpen);}
-/** 登録済みの閲覧ファイルを読み直す。@param なし @returns 最新内容または読み取りエラー */
-function reloadProjectFile(): Promise<{ name: string; content: string | Uint8Array } | { error: string }> { return ipcRenderer.invoke('reload-project-file'); }
 /** Finderからの単一ファイル要求を編集画面へ接続する。@param callback 要求の受け手 @returns なし */
 function onExternalOpen(callback: () => Promise<void>): void {
   /** 要求の処理が終わったことをメインへ知らせる。@param なし @returns 完了 */
@@ -88,7 +84,7 @@ function draftImages(action:string,value?:string|string[]) { return ipcRenderer.
 function onDraftRemoved(apply:(ids:string[])=>void):void {
   ipcRenderer.on('draft-removed', /** IDだけ通知する。@param _event 送信元 @param ids ID一覧 @returns なし */ (_event,ids:string[])=>apply(ids));
 }
-contextBridge.exposeInMainWorld('desktop', { draftImages, onDraftRemoved, onFilterChange, filterState, lightDefault, onLightDefault, onSettings, mcpSettings, workspace, onMcpContext, pngContent, chooseExportTarget, saveFile, setProjectFile, setReadOnly, chooseProjectFile, acceptProjectPath, reloadProjectFile, onAction, setCommandState, onExternalOpen, takeExternalFile });
+contextBridge.exposeInMainWorld('desktop', { draftImages, onDraftRemoved, onFilterChange, filterState, lightDefault, onLightDefault, onSettings, mcpSettings, workspace, onMcpContext, pngContent, chooseExportTarget, saveFile, setProjectFile, chooseProjectFile, acceptProjectPath, onAction, setCommandState, onExternalOpen, takeExternalFile });
 
 /** フィルターウィンドウの操作を編集画面へ送る。@param apply フィルター変更処理 @returns なし */
 function onFilterChange(apply: (off: string[], session: number) => void): void {

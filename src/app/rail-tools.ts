@@ -27,7 +27,6 @@ interface RailToolHost {
   readonly dialog: InputDialog;
   readonly floorplan: FloorplanEditor;
   readonly doc: MapDocument;
-  readonly readOnly: boolean;
   readonly measuring: boolean;
   readonly tool: Tool;
   setTunnelTool(tool: 'select' | 'tunnel'): void;
@@ -55,7 +54,7 @@ export class RailTools {
   /** トンネルの選択と設置操作を処理する。@param event ポインタ @returns 処理したか */
   tunnelDown(event: PointerEvent): boolean {
     const plan = this.host.floorplan.plan(), tool = plan ? this.host.floorplan.tool : this.host.tool;
-    if (this.host.readOnly || this.host.measuring || this.host.floorplan.buildingReview || event.button !== 0 || plan && plan.level !== '1階' || !['select','tunnel'].includes(tool)) return false;
+    if (this.host.measuring || this.host.floorplan.buildingReview || event.button !== 0 || plan && plan.level !== '1階' || !['select','tunnel'].includes(tool)) return false;
     const surface = this.tunnelSurface(), at = this.trackPointer(event), tolerance = tunnelHitTolerance(this.host.scale() / surface.division), rect = this.host.canvas.getBoundingClientRect();
     if (event.clientX - rect.left < CANVAS_METRICS.rulerPx || event.clientY - rect.top < CANVAS_METRICS.rulerPx) return false;
     this.tunnelEditor.view(this.host.measureView());
@@ -105,7 +104,7 @@ export class RailTools {
   }
   /** ドラッグ中の坑口または名称中心を更新する。@param event ポインタ @returns 処理したか */
   tunnelMove(event: PointerEvent): boolean {
-    if (this.host.readOnly) return false;
+
     const surface = this.tunnelSurface(), at = this.trackPointer(event);
     if (!this.host.floorplan.plan() && !this.host.measuring && this.host.tool === 'tunnel') {
       this.tunnelEditor.mountain.move(this.host.doc, at);
@@ -166,7 +165,7 @@ export class RailTools {
   }
   /** 配置条件を満たす下書きを一つの履歴操作として反映する。@param なし @returns なし */
   confirmPath(): void {
-    if (this.host.readOnly || this.host.floorplan.plan()) return;
+    if (this.host.floorplan.plan()) return;
     const doc = this.host.doc, draft = this.tunnelEditor.mountain;
     const issue = draft.issue(doc);
     if (issue) { this.host.message(issue,true); this.host.canvas.focus(); return; }
@@ -229,7 +228,7 @@ export class RailTools {
   /** 両モード共通で線路クリックを処理する。@param event ポインタ @returns 操作を処理したか */
   trackDown(event: PointerEvent): boolean {
     const plan = this.host.floorplan.plan(), tool = plan ? this.host.floorplan.tool : this.host.tool;
-    if (event.button !== 0 || this.host.readOnly || plan && plan.level !== '1階' || !['track', 'select'].includes(tool) || this.host.floorplan.buildingReview) return false;
+    if (event.button !== 0 || plan && plan.level !== '1階' || !['track', 'select'].includes(tool) || this.host.floorplan.buildingReview) return false;
     this.trackEditor.view(this.host.measureView());
     const at = this.trackPointer(event), surface = this.trackSurface(), rect = this.host.canvas.getBoundingClientRect();
     if (event.clientX - rect.left < CANVAS_METRICS.rulerPx || event.clientY - rect.top < CANVAS_METRICS.rulerPx || at.x < 0 || at.y < 0 || at.x >= surface.cols * surface.division || at.y >= surface.rows * surface.division) return false;

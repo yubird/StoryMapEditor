@@ -138,7 +138,7 @@ export class Editor {
     openFixturePresets: this.openReviewPresets.bind(this),
     presetBusy: this.panels.busy.bind(this.panels),
     allowReviewFinish: this.allowReviewFinish.bind(this),
-    centerFixture: this.centerFixture.bind(this), fixtureBlocked: this.lights.fixtureBlocked.bind(this.lights), terrainStairIssue: this.lights.terrainStairIssue.bind(this.lights), lightConnectionIssue: /** 光源と接続候補の重なりを調べる。@param root 施設 @param connection 候補 @returns 拒否理由 */ (root,connection) => this.lights.connectionIssue(root,connection), document: this.document.bind(this), replace: this.replace.bind(this), commit: this.commit.bind(this), refresh: this.refreshFloorplan.bind(this), notify: this.message.bind(this), clearStatus: this.feedback.clearStatus.bind(this.feedback), dialog: this.dialog, scale: this.scale.bind(this), fixturePresets: this.currentFixturePresets.bind(this), readOnly: this.isReadOnly.bind(this) });
+    centerFixture: this.centerFixture.bind(this), fixtureBlocked: this.lights.fixtureBlocked.bind(this.lights), terrainStairIssue: this.lights.terrainStairIssue.bind(this.lights), lightConnectionIssue: /** 光源と接続候補の重なりを調べる。@param root 施設 @param connection 候補 @returns 拒否理由 */ (root,connection) => this.lights.connectionIssue(root,connection), document: this.document.bind(this), replace: this.replace.bind(this), commit: this.commit.bind(this), refresh: this.refreshFloorplan.bind(this), notify: this.message.bind(this), clearStatus: this.feedback.clearStatus.bind(this.feedback), dialog: this.dialog, scale: this.scale.bind(this), fixturePresets: this.currentFixturePresets.bind(this) });
   private regionHost = this.createRegionHost();
   private region = new RegionEditor(this.regionHost);
   private lineBrush = new BrushLineTool(this.canvas, this.lineBrushContext.bind(this), this.lineBrushEligible.bind(this), this.requestRender.bind(this), this.feedback.clearStatus.bind(this.feedback));
@@ -191,7 +191,6 @@ export class Editor {
   private files = new ProjectFiles({
     busy: this.fileOpenBusy.bind(this),
     loading: this.isLoading.bind(this),
-    standaloneViewer: this.session.standaloneViewer,
     load: this.session.loadFile.bind(this.session),
     syncCommands: this.syncCommandState.bind(this),
     notify: this.message.bind(this),
@@ -231,8 +230,6 @@ export class Editor {
     this.canvas.addEventListener('pointerup', this.up.bind(this)); this.canvas.addEventListener('pointercancel', this.cancelGesture.bind(this, false));
     this.stage.addEventListener('wheel', this.wheel.bind(this), { passive: false });
     element('#erase-targets').addEventListener('change', this.eraseChange.bind(this));
-    document.body.classList.toggle('read-only',this.session.readOnly); document.body.classList.toggle('standalone-viewer',this.session.standaloneViewer);
-    if(this.session.readOnly){document.body.style.setProperty('--viewer-ruler-size',`${CANVAS_METRICS.rulerPx}px`);document.title=documentTitle();element('#empty-map h2').textContent='閲覧する作品を開く';element('#empty-map p').textContent='作品データを開いてください。';}
     mountToolPalette(element('#map-tools'), 'region');
     mountToolPalette(element('#plan-tools'), 'floorplan');
     decorateTools(); this.lineBrush.registerMenuTriggers(element('.workspace')); this.floorplan.setupTools();
@@ -517,13 +514,13 @@ export class Editor {
 
   /** 現在のモードのパレット編集を処理する。@param mount 埋め込み先 @param restoring 遷移先で表示を継続するか @returns 編集完了 */
   private async editPalettePanel(mount: MountPanel, restoring = false): Promise<void> {
-    if (!restoring && !this.session.readOnly && this.session.workRegion && this.session.worldEditor?.validatingRegions()) {
+    if (!restoring && this.session.workRegion && this.session.worldEditor?.validatingRegions()) {
       this.message('地域・間取りを検証中のため、共有パレットは検証が終わってから編集してください。', true);
       return;
     }
     const scope = this.floorplan.plan() ? 'floorplan' : 'map';
     const world = this.session.workRegion && this.session.worldEditor ? { entries: this.session.worldEditor.worldPalette(), sharedUsages: this.sharedPaletteUsages.bind(this) } : undefined;
-    await this.paletteEditor.open(this.doc.palettes, scope, undefined, world, this.session.readOnly, mount, this.applyPalettePanel.bind(this, scope));
+    await this.paletteEditor.open(this.doc.palettes, scope, undefined, world, mount, this.applyPalettePanel.bind(this, scope));
   }
 
   /** パレットの変更を反映し、必要な保存の結果を返す。@param scope 編集モード @param result 入力内容 @returns 反映できたか */
@@ -605,7 +602,7 @@ export class Editor {
   }
   /** 直線ブラシの対象とキャンバス表示情報を返す。@param なし @returns ブラシ情報、対象外ならnull */
   private lineBrushContext(): LineBrushContext | null {
-    if (this.session.worldActive || !this.created || this.session.readOnly || this.measuring || this.commentTool || this.clipboard.pastePending || !!this.floorplan.buildingReview || document.querySelector('dialog[open]:not(.embedded-panel)')) return null;
+    if (this.session.worldActive || !this.created || this.measuring || this.commentTool || this.clipboard.pastePending || !!this.floorplan.buildingReview || document.querySelector('dialog[open]:not(.embedded-panel)')) return null;
     const plan = this.floorplan.plan(), view = plan ?? this.doc, tool = plan ? this.floorplan.tool : this.tool;
     const floorShape = !!plan && !!this.floorplan.editingFloor;
     if (!floorShape && !this.lineBrush.editingShape && !this.supportsLineBrush(tool)) return null;
@@ -620,8 +617,8 @@ export class Editor {
     if ((action === 'copy' || action === 'paste') && this.textFocused()) { document.execCommand(action); return; }
     if (action === 'select-all' && this.textFocused()) { document.execCommand('selectAll'); return; }
     if ((action === 'undo' || action === 'redo') && this.textFocused()) { document.execCommand(action); return; }
-    if (action === 'open' || action === 'open-readonly') { if (document.querySelector('dialog[open]:not(.embedded-panel)')) return; if (window.desktop) void this.files.openNative(action).catch(this.saveError.bind(this)); else void this.runCommand(action).catch(this.saveError.bind(this)); return; }
-    if (this.session.worldActive && action !== 'reload' && action !== 'new' && action !== 'close-work') { void this.session.worldEditor?.command(action); return; }
+    if (action === 'open') { if (document.querySelector('dialog[open]:not(.embedded-panel)')) return; if (window.desktop) void this.files.openNative().catch(this.saveError.bind(this)); else void this.runCommand(action).catch(this.saveError.bind(this)); return; }
+    if (this.session.worldActive && action !== 'new' && action !== 'close-work') { void this.session.worldEditor?.command(action); return; }
     if (!document.querySelector('dialog[open]:not(.embedded-panel)')) void this.runCommand(action).catch(this.saveError.bind(this));
   }
   /** ワールドの履歴操作を作品の編集順へ接続する。@param event 操作方向の通知 @returns なし */
@@ -755,17 +752,14 @@ export class Editor {
     if (this.session.worldActive) { this.session.worldEditor?.syncCommands(); return; }
     const text = this.textFocused(), reviewing=!!this.floorplan.buildingReview, focused=document.activeElement;
     const cut = text && (!isThemedTextInput(focused) || !focused.readonly && !focused.disabled) && (!(focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement) || !focused.readOnly && !focused.disabled);
-    const reload = element<HTMLButtonElement>('.header-actions [data-action=reload]'); reload.hidden = !this.session.readOnly; reload.disabled = !this.session.readOnly || !this.created || !this.session.hasProjectFile || this.feedback.loading || this.feedback.saving || this.switchingMode || this.files.choosing;
-    document.title = documentTitle(this.created ? this.floorplan.facility()?.name ?? this.doc.name : undefined, this.session.readOnly);
-    window.desktop?.setCommandState({ created: this.created&&!reviewing, undo: !reviewing&&(text || this.created && this.canReplay('undo')), redo: !reviewing&&(text || this.created && this.canReplay('redo')), rename: !reviewing&&this.created && !this.floorplan.plan(), selectAll: !reviewing&&(this.created || text), copy: !reviewing&&(text || !!this.lights.selected || !!this.clipboard.copyTarget()), paste: !reviewing&&(text || !!this.lights.copied || this.clipboard.canPaste()), textEditing: !reviewing&&text, cut:!reviewing&&cut, adjacentWalls:this.floorplan.showAdjacentWalls,floorplanActive:!!this.floorplan.plan(),showLights:this.lights.shown,buildingNames:!!this.floorplan.plan() && this.floorplan.buildingsVisible,buildingReview:reviewing, mapName:this.created ? this.doc.name : null, busy:this.feedback.loading||this.feedback.saving||this.switchingMode||this.files.choosing });
+    document.title = documentTitle(this.created ? this.floorplan.facility()?.name ?? this.doc.name : undefined);
+    window.desktop?.setCommandState({ created: this.created&&!reviewing, undo: !reviewing&&(text || this.created && this.canReplay('undo')), redo: !reviewing&&(text || this.created && this.canReplay('redo')), rename: !reviewing&&this.created && !this.floorplan.plan(), selectAll: !reviewing&&(this.created || text), copy: !reviewing&&(text || !!this.lights.selected || !!this.clipboard.copyTarget()), paste: !reviewing&&(text || !!this.lights.copied || this.clipboard.canPaste()), textEditing: !reviewing&&text, cut:!reviewing&&cut, adjacentWalls:this.floorplan.showAdjacentWalls,floorplanActive:!!this.floorplan.plan(),showLights:this.lights.shown,buildingNames:!!this.floorplan.plan() && this.floorplan.buildingsVisible,buildingReview:reviewing, busy:this.feedback.loading||this.feedback.saving||this.switchingMode||this.files.choosing });
   }
   /** ファイル・編集の操作を一箇所で実行する。@param action 操作名 @returns 完了 */
   private async runCommand(action: EditorCommand): Promise<void> {
     if (this.session.worldEditor?.draftImages.adjusting) return;
     if (this.placementWrite) await this.placementWrite;
     this.placementCheck?.abort();
-    if(this.session.readOnly && !['new','open','open-readonly','close-work','reload','adjacent-walls','show-lights','building-names','palette'].includes(action))return;
-    if(this.session.standaloneViewer && ['new','open-readonly'].includes(action))return;
     if(this.floorplan.buildingReview){this.syncCommandState();return;}
     if (this.tool === 'route' && ['undo','redo','paste','new','open'].includes(action)) this.endRoute();
     if (this.feedback.saving || this.feedback.loading || this.switchingMode) return;
@@ -782,8 +776,7 @@ export class Editor {
     }
     if (action === 'new') { await this.session.newMap(); return; }
     if (action === 'close-work') { await this.session.closeWork(); return; }
-    if (action === 'open' || action === 'open-readonly') { if (window.desktop) { await this.files.openNative(action); return; } this.session.pendingOpenReadOnly = this.session.standaloneViewer || action === 'open-readonly'; element<HTMLInputElement>('#file').value = ''; element('#file').click(); return; }
-    if (action === 'reload') { await this.session.reloadMap(); return; }
+    if (action === 'open') { if (window.desktop) { await this.files.openNative(); return; } element<HTMLInputElement>('#file').value = ''; element('#file').click(); return; }
     if (!this.created) return;
     if (action === 'palette') { await this.editColorPalette(); return; }
     if (this.lineBrush.editingShape) {
@@ -954,12 +947,12 @@ export class Editor {
       get brushSize() { return editor.brushSize; },
       /** ブラシ幅を更新する。@param value 設定する値 @returns なし */
       set brushSize(value: number) { editor.brushSize = value; },
-      setViewMode: this.setViewMode.bind(this), refreshPackageValidation: this.refreshPackageValidation.bind(this),
+      resetEditingTools: this.resetEditingTools.bind(this), refreshPackageValidation: this.refreshPackageValidation.bind(this),
       update: this.update.bind(this), menuAction: this.menuAction.bind(this), refreshPanel: this.refreshPanel.bind(this),
       render: this.render.bind(this), resetView: this.resetView.bind(this), cancelGesture: this.cancelGesture.bind(this),
       syncCommandState: this.syncCommandState.bind(this), message: this.message.bind(this), floorplanSnapshot: this.floorplanSnapshot.bind(this),
       clearCommentSelection: this.clearCommentSelection.bind(this), clearRegionSelection: this.clearRegionSelection.bind(this),
-    }, new URLSearchParams(window.location.search).get('view') === 'readonly');
+    });
   }
 
   /** 地域に入る際に直前のコメント選択を解く。@param なし @returns なし */
@@ -985,7 +978,7 @@ export class Editor {
   /** マップ名の右クリックに改名操作を表示する。@param event 右クリック @returns なし */
   private breadcrumbMenu(event: MouseEvent): void {
     event.preventDefault();
-    if (!this.created || this.session.readOnly || this.floorplan.buildingReview || !(event.target as HTMLElement).closest('[data-action="rename"]')) return;
+    if (!this.created || this.floorplan.buildingReview || !(event.target as HTMLElement).closest('[data-action="rename"]')) return;
     const menu = element('#context'); menu.replaceChildren(); this.actionButton(menu, 'rename', '名前変更');
     menu.dataset.openedBy = 'rename'; menu.hidden = false;
     menu.style.left = `${Math.max(0, Math.min(event.clientX, window.innerWidth - menu.offsetWidth))}px`; menu.style.top = `${Math.max(0, Math.min(event.clientY, window.innerHeight - menu.offsetHeight))}px`;
@@ -1074,13 +1067,12 @@ export class Editor {
   }
   /** 開いている作品・階の状態をパレットの判定へ渡す。@param plan 現在の階 @returns パレットの判定条件 */
   private toolPaletteContext(plan = this.floorplan.plan()): ToolPaletteContext {
-    const readOnly = this.session.readOnly;
-    if (!this.created) return { state: 'unopened', readOnlyStartup: readOnly };
+    if (!this.created) return { state: 'unopened' };
     const locked = this.lineBrush.editingShape || !!this.floorplan.buildingReview;
     const hasComments = !!this.doc.workComments;
     return plan
-      ? { state: readOnly ? 'floorplan-read' : 'floorplan-edit', level: floorNumber(plan), hasConnectionFloor: this.floorplan.hasConnectionFloor(), hasComments, locked, excluded }
-      : { state: readOnly ? 'region-read' : 'region-edit', hasComments, locked, excluded };
+      ? { state: 'floorplan-edit', level: floorNumber(plan), hasConnectionFloor: this.floorplan.hasConnectionFloor(), hasComments, locked, excluded }
+      : { state: 'region-edit', hasComments, locked, excluded };
   }
   /** 確認中の建具を画面中央に表示する。@param at 基準セル単位の位置 @returns なし */
   private centerFixture(at: Cell): void {
@@ -1118,7 +1110,7 @@ export class Editor {
    * @param なし @returns 待機が必要な場合のみ、操作を続けられるかの判定 */
   private preparePlacement(): Promise<boolean> | undefined {
     const plan = this.floorplan.plan(), root = this.floorplan.facility()?.floorplan;
-    if (!plan || !root || this.session.readOnly || this.floorplan.buildingReview) return;
+    if (!plan || !root || this.floorplan.buildingReview) return;
     const history = this.rangeHistory(), pending = this.buildingUpdates.pending(history);
     if (!pending || pending.id !== root.id || pending.placementReady) return;
     this.placementCheck?.abort();
@@ -1237,12 +1229,12 @@ export class Editor {
     }
     const mapCrumb = document.createElement('wa-breadcrumb-item');
     const mapButton = themedButton(this.created ? this.doc.name : 'マップ未作成');
-    mapButton.dataset.action = plan ? 'map-back' : 'rename'; mapButton.slot = 'start'; mapButton.disabled = !this.created || this.session.readOnly && !plan;
+    mapButton.dataset.action = plan ? 'map-back' : 'rename'; mapButton.slot = 'start'; mapButton.disabled = !this.created;
     if (!plan) mapCrumb.setAttribute('aria-current', 'page');
     mapCrumb.append(mapButton); crumbs.append(mapCrumb);
     if (plan) {
       const facility = this.floorplan.facility()!, location = document.createElement('wa-breadcrumb-item'), name = themedButton(facility.name);
-      name.slot = 'start'; name.dataset.action = 'rename'; name.disabled = this.session.readOnly;
+      name.slot = 'start'; name.dataset.action = 'rename';
       location.setAttribute('aria-current', 'page'); location.append(name);
       crumbs.append(location, levelBreadcrumb(this.floorplan.buildingReview?.root ?? facility.floorplan!, plan.level, this.changeBreadcrumbFloor.bind(this)));
     }
@@ -1270,8 +1262,8 @@ export class Editor {
     inspectorDetail(element('#selection-details'), '');
     this.renderSelectionControls();
     this.rails.trackEditor.view(this.measureView()); if (plan) this.floorplan.update(!!toolContext.hasConnectionFloor); else this.inspector(); this.rails.trackInspector(); this.rails.tunnelInspector(); this.updateBrushControls(); if (!this.lineBrush.editingShape) this.lineBrush.controls(element('#selection-actions')); renderPalette(element('#named-palette-panel'), this.paletteTargets().length > 1 ? this.paletteTarget() : undefined);this.commentInspector();
-    if(!plan&&!this.session.readOnly)this.lines.inspector(element('#selection-info'),element('#selection-actions'),this.dialog,this.update.bind(this),this.doc.cellMeters/this.doc.division,this.finishRoute.bind(this));
-    this.lockReviewControls(); if(this.session.readOnly)this.updateReadOnly(); this.lineBrush.shapeControls(element('#selection-actions'), this.update.bind(this)); this.render();
+    if(!plan)this.lines.inspector(element('#selection-info'),element('#selection-actions'),this.dialog,this.update.bind(this),this.doc.cellMeters/this.doc.division,this.finishRoute.bind(this));
+    this.lockReviewControls(); this.lineBrush.shapeControls(element('#selection-actions'), this.update.bind(this)); this.render();
     const palette = element(plan ? '#plan-tools' : '#map-tools');
     for (const button of palette.querySelectorAll<ReturnType<typeof themedButton>>('wa-button:is([data-tool], [data-plan-tool], [data-action=light], [data-action=comment-tool], [data-action=measure])')) {
       if (button.dataset.action === 'light') button.classList.toggle('active', this.lights.active);
@@ -1284,7 +1276,7 @@ export class Editor {
     element('#selection-tool').textContent = this.lineBrush.editingShape ? '形状変更' : this.measuring ? '計測' : [activeTool?.closest('.section')?.querySelector('h3')?.textContent, toolName].filter(Boolean).join(' / ');
     this.updateMeasurementDetails();
     this.canvas.classList.toggle('light-cursor',this.lights.active || this.lights.pasting);
-    this.lights.inspect(view,this.session.readOnly,this.update.bind(this));
+    this.lights.inspect(view,this.update.bind(this));
   }
   /** パンくずの一覧から階を切り替える。@param action 選択した階の操作ID @returns 完了 */
   private async changeBreadcrumbFloor(action: string): Promise<void> {
@@ -1331,7 +1323,7 @@ export class Editor {
     if(id==='travel-modes' && this.session.worldEditor && this.session.workRegion) return this.session.worldEditor.travelPanel(toggle, { id: this.session.workRegion.id, doc: this.doc }, this.update.bind(this));
     if (id === 'light-presets') {
       const world = this.session.worldEditor;
-      if (world) return this.panels.open(id,openLightPresets.bind(null,world.lightPresets,this.session.readOnly,
+      if (world) return this.panels.open(id,openLightPresets.bind(null,world.lightPresets,
         /** 作品に反映し、開いている図面でも確定値を使う。@param next 一覧 @returns なし */ next => {world.setLightPresets(next);this.update();}),toggle);
       return;
     }
@@ -1367,14 +1359,14 @@ export class Editor {
   /** 作品の建具プリセットを開く。@param mount 埋め込み先 @returns 編集完了 */
   private async editFixturePresets(mount: MountPanel): Promise<void> {
     const presets = this.session.worldEditor?.fixturePresets();
-    if (presets) await this.fixturePresetEditor.open(presets, this.session.readOnly ? undefined : this.saveFixturePresets.bind(this), mount, this.floorplan.fixtureReview?.presetTarget);
+    if (presets) await this.fixturePresetEditor.open(presets, this.saveFixturePresets.bind(this), mount, this.floorplan.fixtureReview?.presetTarget);
   }
 
   /** シナリオ構成を開き、確定結果を図面へ反映する。@param mount 埋め込み先 @returns 編集完了 */
   private async editScenario(mount: MountPanel): Promise<void> {
     const work = this.doc.workComments;
     if (!work) return;
-    await scenarioDialog(new InputDialog(), work.layers, this.message.bind(this), work.data, mount, this.session.readOnly, this.applyScenario.bind(this));
+    await scenarioDialog(new InputDialog(), work.layers, this.message.bind(this), work.data, mount, this.applyScenario.bind(this));
   }
 
   /** 確定した構成を反映し、開いたままフォームを更新する。@param layers シナリオ構成 @returns なし */
@@ -1388,7 +1380,7 @@ export class Editor {
     queueMicrotask(/** フォームの確定処理後に表示を更新する。@param なし @returns なし */ () => { void this.refreshPanel(); });
   }
   /** 編集中の作品から一覧状態を作る。@param なし @returns 一覧の状態 */
-  private commentListState(): CommentListState { const state = this.session.worldEditor?.commentsState() ?? { layers: [], data: { scenarioItems: [], comments: [] }, locked: [] }; if (!this.session.worldActive && this.doc.workComments) { state.layers = this.doc.workComments.layers; state.data = this.doc.workComments.data; state.locked = state.locked.filter(/** 現在の地域は個別に検証する。@param id コメントID @returns ロックか */ id => state.data.comments.find(/** コメントを探す。@param item コメント @returns 一致か */ item => item.commentId === id)?.regionId !== this.session.workRegion?.id); for (const item of state.data.comments) if (item.regionId === this.session.workRegion?.id && item.commentTarget === 'floorplan') { const facility = this.doc.facilities.find(/** 間取りの施設を探す。@param entry 施設 @returns 一致か */ entry => entry.floorplanId === item.floorplanId); if (!facility || this.planValidation(facility) && this.planValidation(facility)!.status !== 'ready') state.locked.push(item.commentId); } } return { ...state, readOnly: this.session.readOnly }; }
+  private commentListState(): CommentListState { const state = this.session.worldEditor?.commentsState() ?? { layers: [], data: { scenarioItems: [], comments: [] }, locked: [] }; if (!this.session.worldActive && this.doc.workComments) { state.layers = this.doc.workComments.layers; state.data = this.doc.workComments.data; state.locked = state.locked.filter(/** 現在の地域は個別に検証する。@param id コメントID @returns ロックか */ id => state.data.comments.find(/** コメントを探す。@param item コメント @returns 一致か */ item => item.commentId === id)?.regionId !== this.session.workRegion?.id); for (const item of state.data.comments) if (item.regionId === this.session.workRegion?.id && item.commentTarget === 'floorplan') { const facility = this.doc.facilities.find(/** 間取りの施設を探す。@param entry 施設 @returns 一致か */ entry => entry.floorplanId === item.floorplanId); if (!facility || this.planValidation(facility) && this.planValidation(facility)!.status !== 'ready') state.locked.push(item.commentId); } } return state; }
   /** 一覧から移動先を選択できた場合だけコメントを通常表示に戻す。@param なし @returns なし */
   private enableCommentForJump(): void {
     if (excluded.delete('comment')) this.syncFilter(true);
@@ -1397,7 +1389,7 @@ export class Editor {
   private async commentListAction(action: CommentListAction): Promise<void> {
     if (document.querySelector('dialog[open]:not(.embedded-panel)') || this.feedback.loading || this.feedback.saving || this.switchingMode || this.floorplan.buildingReview) return;
     const state = this.commentListState();
-    if (action.kind === 'reorder') { if (this.session.readOnly || !reorderCommentList(state.data, action)) return; this.session.worldEditor?.workHistory?.markOtherChange(); if (this.session.worldActive) this.session.worldEditor?.setCommentOrder(state.data); else { this.doc.workComments!.data = state.data; this.dirty = true; this.update(); } return; }
+    if (action.kind === 'reorder') { if (!reorderCommentList(state.data, action)) return; this.session.worldEditor?.workHistory?.markOtherChange(); if (this.session.worldActive) this.session.worldEditor?.setCommentOrder(state.data); else { this.doc.workComments!.data = state.data; this.dirty = true; this.update(); } return; }
     const comment = state.data.comments.find(/** 対象を探す。@param item コメント @returns 一致か */ item => item.commentId === action.id); if (!comment || state.locked.includes(comment.commentId)) return;
     if (comment.commentTarget === 'world') {
       if (!this.session.worldActive) await this.session.returnToWorld();
@@ -1438,18 +1430,16 @@ export class Editor {
     if (!this.doc.workComments || excluded.has('comment')) return false;
     const plan = this.floorplan.plan(), view = plan ?? this.doc;
     const at = { x: Math.floor(cursor.x), y: Math.floor(cursor.y) };
-    if (this.commentTool && !this.session.readOnly) { void this.editLocalComment(at).catch(this.saveError.bind(this)); return true; }
+    if (this.commentTool) { void this.editLocalComment(at).catch(this.saveError.bind(this)); return true; }
     const selected = hitCommentMarker(this.localComments(), cursor, this.scale() / view.division,
       /** コメントの位置を分割セルで返す。@param comment コメント @returns マーカーの位置 */ comment => position(comment.position, view.division));
     this.selectedComment = selected?.commentId ?? null;
     if (!selected) return false;
     this.selection = null; this.floorplan.selection = null;
     this.canvas.focus();
-    if (!this.session.readOnly) {
-      const from = position(selected.position, view.division);
-      this.commentDrag = { id: selected.commentId, offset: { x: from.x - at.x, y: from.y - at.y } };
-      this.canvas.setPointerCapture(event.pointerId);
-    }
+    const from = position(selected.position, view.division);
+    this.commentDrag = { id: selected.commentId, offset: { x: from.x - at.x, y: from.y - at.y } };
+    this.canvas.setPointerCapture(event.pointerId);
     this.update(); return true;
   }
   /** 地域または間取りのコメントを編集する。@param at 新規のセル、省略時は選択対象 @returns 完了 */
@@ -1475,7 +1465,7 @@ export class Editor {
     const comment = this.localComments().find(/** 選択を探す。@param item コメント @returns 一致か */ item => item.commentId === this.selectedComment); if (!comment) return;
     element('#selection-controls').replaceChildren();
     const info = element('#selection-info'), actions = element('#selection-actions'); inspectorSelection(info, 'コメント', scenarioPath(this.doc.workComments!.data, comment.scenarioItemId).join('/')); const memo = commentPreviewElement(comment.memo); if (memo) info.append(memo); actions.replaceChildren();
-    if (!this.session.readOnly) for (const [action, name] of [['comment-edit', 'コメントを編集'], ['comment-delete', 'コメントを削除']]) this.actionButton(actions, action, name);
+    for (const [action, name] of [['comment-edit', 'コメントを編集'], ['comment-delete', 'コメントを削除']]) this.actionButton(actions, action, name);
   }
   /** 消去対象に光源が含まれるか判定する。@param なし @returns 有効か */
   private erasingLights():boolean {
@@ -1503,7 +1493,7 @@ export class Editor {
   /** 地域の表示状態を保持して間取りを開き、主入口へ表示を合わせる。@param facility 開く施設 @returns 操作完了 */
   private async openFloorplan(facility: Facility): Promise<void> {
     if (this.switchingMode || this.feedback.loading || this.feedback.saving) return;
-    if (this.session.readOnly && !facility.floorplan && !facility.floorplanId) { this.message('この施設に間取りはありません。',true); return; }
+
     if (!this.canOpenPackagePlan(facility)) return;
     if (!await this.panels.allowModeChange() || !await this.confirmModeChange('間取り')) return;
     this.switchingMode = true; this.panels.setInert(true);
@@ -1561,16 +1551,6 @@ export class Editor {
     if (view) { this.stage.scrollTo(view.left, view.top); this.render(); } else this.resetView();
     this.mapView = null;
     } finally { this.switchingMode = false; this.panels.setInert(false); this.syncRangeCheck(); this.syncCommandState(); }
-  }
-  /** 閲覧に必要な選択情報と階切替だけを残す。@param なし @returns なし */
-  private updateReadOnly(): void {
-    element('#named-palette-panel').hidden=true;element<HTMLSelectElement>('#north').disabled=true;syncDropdown(element('#north'));
-    const openPlan=element('#selection-actions').querySelector<HTMLButtonElement>('[data-action=floorplan]');if(openPlan){const facility=this.selected();const available=!!facility && 'origin' in facility && !!(facility.floorplan || facility.floorplanId);openPlan.textContent=available?'間取りを閲覧':'間取りなし';if(!available)openPlan.disabled=true;}
-    for(const control of element('#selection-actions').querySelectorAll<HTMLElement>('button, wa-button, input, select, textarea, wa-switch, wa-dropdown, p, section')) {
-      if(control instanceof HTMLParagraphElement && control.getAttribute('role')==='status')continue;
-      if(control.matches('button, wa-button') && (control.dataset.action==='floorplan' || control.dataset.action==='plan-fixture-confirm' || control.dataset.action?.startsWith('plan-level-') || control.dataset.action==='route-waypoint' || control.dataset.action==='route-clear'))continue;
-      control.hidden=true;
-    }
   }
   /** 間取りと共有編集項目を文字列で保持する。@param facility 対象施設 @returns 比較・復元用スナップショット */
   private floorplanSnapshot(facility: Facility): string {
@@ -1781,7 +1761,7 @@ export class Editor {
   private renderSelectionControls(): void {
     const host = element('#selection-controls');
     const object = this.selected();
-    if (this.lineBrush.editingShape || this.session.readOnly || this.floorplan.plan() || !object || !('origin' in object) || object.kind === 'station') {
+    if (this.lineBrush.editingShape || this.floorplan.plan() || !object || !('origin' in object) || object.kind === 'station') {
       host.replaceChildren();
       return;
     }
@@ -1801,7 +1781,7 @@ export class Editor {
   /** 選択施設の登場状態を履歴へ記録する。@param id 施設ID @param appeared 変更後の登場状態 @returns なし */
   private changeFacilityAppearance(id: string, appeared: boolean): void {
     const facility = this.selected();
-    if (this.session.readOnly || !facility || !('origin' in facility) || facility.kind === 'station' || facility.id !== id || facility.appeared === appeared) return;
+    if (!facility || !('origin' in facility) || facility.kind === 'station' || facility.id !== id || facility.appeared === appeared) return;
     const before = editSnapshot(this.doc, undefined, id);
     facility.appeared = appeared;
     this.commit(before);
@@ -1855,7 +1835,7 @@ export class Editor {
     warnings.hidden = !!plan && !review;
     if (!review && warnings.querySelector('.fixture-warning')) warnings.replaceChildren();
     const sizeLabel = element('#resize-size'); sizeLabel.hidden = true;
-    const draft=this.session.workRegion && !this.session.readOnly && (!plan || this.floorplan.facility()?.floorplanId)
+    const draft=this.session.workRegion && (!plan || this.floorplan.facility()?.floorplanId)
       ? this.session.worldEditor?.draftImages.layer(this.draftTarget(),this.requestRender.bind(this)) : undefined;
     if (plan) {
       const buffer = canvasBufferSize(width, height, window.devicePixelRatio), dpr = buffer.ratio;
@@ -1864,7 +1844,7 @@ export class Editor {
       const displayed = review ? floorAt(review.root, floorNumber(plan))! : plan;
       drawFloorplanViewport(ctx, displayed, this.floorplan, this.scale(), {
         left: this.stage.scrollLeft, top: this.stage.scrollTop, width, height,
-      }, sizeLabel, undefined, this.lineBrush.shapeId, this.drawAllSelection.bind(this), this.session.readOnly,this.lights.active,draft);
+      }, sizeLabel, undefined, this.lineBrush.shapeId, this.drawAllSelection.bind(this), this.lights.active,draft);
       const { x: ox, y: oy } = canvasOrigin({ x: this.stage.scrollLeft, y: this.stage.scrollTop });
       review?.markers(warnings, this.scale(), ox, oy);
       this.rails.trackEditor.draw(ctx, plan, this.scale(), ox, oy);
@@ -1881,7 +1861,6 @@ export class Editor {
       width,
       height,
       dpr: canvasBufferSize(width, height, window.devicePixelRatio).ratio,
-      readOnly: this.session.readOnly,
       tool: this.tool,
       selection: this.selection,
       nameCells: this.nameCells,
@@ -1906,8 +1885,6 @@ export class Editor {
       canvas: this.canvas, context: this.context, stage: this.stage, dialog: this.dialog, floorplan: this.floorplan,
       /** 現在の地域を返す。@param なし @returns 編集モデル */
       get doc() { return editor.doc; },
-      /** 閲覧専用か返す。@param なし @returns 閲覧専用ならtrue */
-      get readOnly() { return editor.session.readOnly; },
       /** 計測中か返す。@param なし @returns 計測中ならtrue */
       get measuring() { return editor.measuring; },
       /** 地域の操作ツールを返す。@param なし @returns ツール */
@@ -1969,12 +1946,12 @@ export class Editor {
       if (this.lineBrush.editingShape && (button.dataset.tool || button.dataset.planTool || ['edit-menu', 'comment-tool'].includes(button.dataset.action ?? ''))) return;
       if (palette || ['map-back','floorplan','world-back'].includes(button.dataset.action ?? '')) this.lights.reset();
       if (this.floorplan.tool === 'structure' && ['comment-tool', 'measure', 'light'].includes(button.dataset.action ?? '')) this.selectTool();
-      if (button.dataset.action === 'light' && !this.session.readOnly && !this.lineBrush.editingShape) {
+      if (button.dataset.action === 'light' && !this.lineBrush.editingShape) {
         this.cancelGesture(); this.commentTool=false; this.selectedComment=null; this.measuring=false;
         this.tool='select'; this.floorplan.tool='select'; this.selection=null; this.floorplan.selection=null;
         this.lights.active=true;this.update();return;
       }
-      if (button.dataset.action === 'comment-tool' && !this.session.readOnly) {
+      if (button.dataset.action === 'comment-tool') {
         if (!this.doc.workComments) return;
         this.feedback.clearStatus();
         if (!this.doc.workComments.layers.length) {
@@ -1986,11 +1963,10 @@ export class Editor {
         }
         this.lines.reset(); this.commentTool = true; this.selectedComment = null; this.measuring = false; this.nameCells.clear(); this.floorplan.editingFloor = null; this.rails.trackEditor.reset(); this.rails.tunnelEditor.reset(); this.update(); return;
       }
-      if (button.dataset.action === 'comment-edit' && !this.session.readOnly) { await this.editLocalComment(); return; }
-      if (button.dataset.action === 'comment-delete' && !this.session.readOnly) { const before = editSnapshot(this.doc, this.floorplan.activeId ?? undefined); this.doc.workComments!.data.comments = this.doc.workComments!.data.comments.filter(/** 選択外を残す。@param item コメント @returns 残すか */ item => item.commentId !== this.selectedComment); this.selectedComment = null; this.commit(before); return; }
+      if (button.dataset.action === 'comment-edit') { await this.editLocalComment(); return; }
+      if (button.dataset.action === 'comment-delete') { const before = editSnapshot(this.doc, this.floorplan.activeId ?? undefined); this.doc.workComments!.data.comments = this.doc.workComments!.data.comments.filter(/** 選択外を残す。@param item コメント @returns 残すか */ item => item.commentId !== this.selectedComment); this.selectedComment = null; this.commit(before); return; }
       if (button.dataset.tool || button.dataset.planTool || button.dataset.action === 'map-back' || button.dataset.action === 'floorplan' || button.dataset.action?.startsWith('plan-level-')) { this.commentTool = false; this.selectedComment = null; }
       if (button.dataset.action === 'world-back') { await this.session.returnToWorld(); return; }
-      if(this.session.readOnly&&!palette){const action=button.dataset.action;if(!(action==='new'||action==='open'||action==='open-readonly'||action==='reload'||action==='map-back'||action==='floorplan'||action==='plan-fixture-confirm'||action==='zoom-in'||action==='zoom-out'||action==='zoom-fit'||action==='route-waypoint'||action==='route-clear'||action==='palette'||action?.startsWith('plan-level-')||button.dataset.planTool==='select'||button.dataset.planTool==='structure'))return;}
       if(this.floorplan.buildingReview){const action=button.dataset.action;if(!action||!(action.startsWith('plan-level-')||action.startsWith('plan-review-')||['plan-building-review-confirm','plan-building-review-cancel','zoom-in','zoom-out','zoom-fit'].includes(action)))return;}
       if (button.dataset.action === 'track-connect' && this.created) { const before = editSnapshot(this.doc, this.floorplan.activeId ?? undefined), count = connectTracks(this.rails.trackSurface()); this.selectTool(); focusToolCanvas(this.canvas); this.commit(before); this.message(`線路を接続しました（${count}区間を統合）。`); return; }
       if (button.dataset.action === 'tunnel-confirm') { this.rails.confirmPath(); return; }
@@ -2008,8 +1984,8 @@ export class Editor {
       if (button.dataset.tool || button.dataset.planTool || button.dataset.action?.startsWith('plan-') || button.dataset.action === 'map-back' || button.dataset.action === 'floorplan') this.clipboard.pastePending = false;
       if (button.dataset.action === 'map-back') { await this.returnToMap(); return; }
       if (button.dataset.action === 'edit-menu') { this.browserEditMenu(button); return; }
-      if (!this.created && button.dataset.action !== 'new' && button.dataset.action !== 'open' && button.dataset.action !== 'open-readonly') return;
-      if (!this.session.readOnly && ['plan-object-shape', 'plan-station-shape', 'plan-edit-range'].includes(button.dataset.action ?? '')) { this.beginShape(); return; }
+      if (!this.created && button.dataset.action !== 'new' && button.dataset.action !== 'open') return;
+      if (['plan-object-shape', 'plan-station-shape', 'plan-edit-range'].includes(button.dataset.action ?? '')) { this.beginShape(); return; }
       if (this.floorplan.plan() && button.dataset.action === 'plan-connect') {
         const result = await this.floorplan.reconnectWalls();
         if (result === 'cancelled') return;
@@ -2128,8 +2104,6 @@ export class Editor {
   private notSelected(item: { id: string }): boolean { return !this.matchesSelection(item); }
   /** 編集中の作品の建具プリセットを得る。@param なし @returns 一覧または未対応 */
   private currentFixturePresets(): PresetCollection | undefined { return this.session.worldEditor?.fixturePresets(); }
-  /** 現在の画面が閲覧専用か返す。@param なし @returns 閲覧専用か */
-  private isReadOnly(): boolean { return this.session.readOnly; }
   /** 共有の建具プリセットを作品の編集状態へ確定する。@param presets 更新する一覧 @returns 確定成功か */
   private async saveFixturePresets(presets: PresetCollection): Promise<boolean> {
     const world = this.session.worldEditor;
@@ -2138,10 +2112,8 @@ export class Editor {
     }
     return this.session.save('save', presets);
   }
-  /** 文書の閲覧・編集モードを画面とデスクトップ側へ反映する。@param value 閲覧専用か @returns 反映完了 */
-  private async setViewMode(value:boolean):Promise<void>{
-    const readOnly=this.session.standaloneViewer||value;await window.desktop?.setReadOnly(readOnly);this.session.readOnly=readOnly;this.session.pendingOpenReadOnly=readOnly;
-    document.body.classList.toggle('read-only',readOnly);document.body.style.setProperty('--viewer-ruler-size',`${CANVAS_METRICS.rulerPx}px`);
+  /** 作品切替時に編集ツールを初期化する。@param なし @returns なし */
+  private resetEditingTools(): void {
     document.title=documentTitle();element('#named-palette-panel').hidden=false;
     this.rails.trackEditor.reset();this.measuring=false;this.measurement=null;this.tool='select';this.route.clear();
   }
@@ -2157,7 +2129,7 @@ export class Editor {
       const key = event.key.toLowerCase(); if ((key === 'c' || key === 'v') && this.textFocused()) return; const action = key === 'n' ? 'new' : key === 'o' ? 'open' : key === 's' ? event.shiftKey ? 'save-as' : 'save' : key === 'e' && event.shiftKey ? 'export' : key === 'z' ? event.shiftKey ? 'redo' : 'undo' : key === 'a' ? 'select-all' : key === 'c' ? 'copy' : key === 'v' ? 'paste' : undefined;
       if (action) { event.preventDefault(); this.menuAction(action); return; }
     }
-    if (this.session.readOnly && (event.key === 'Delete' || event.key === 'Backspace')) { event.preventDefault(); return; }
+
     if (!this.created || isThemedTextInput(event.target as Element) || event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement || event.target instanceof HTMLTextAreaElement) return;
     try {
       if (event.key === 'Escape') { event.preventDefault(); this.cancelEditorStep(); return; }
@@ -2170,7 +2142,7 @@ export class Editor {
       }
       if (event.key === 'Enter' && (event.target as Element).closest('button, wa-button')) return;
       if ((event.key === 'Delete' || event.key === 'Backspace') && this.rails.tunnelEditor.selection(this.rails.tunnelSurface())) { event.preventDefault(); this.rails.deleteTunnel(); return; }
-      if (event.key === 'Enter' && !this.session.readOnly) { const result = this.rails.trackEditor.confirm(this.rails.trackSurface()); if (result.handled) { event.preventDefault(); if (result.issue) this.message(result.issue, true); else if (result.candidates && this.rails.applyTrackCandidates(result.candidates)) { this.rails.trackEditor.cancel(); this.update(); } return; } }
+      if (event.key === 'Enter') { const result = this.rails.trackEditor.confirm(this.rails.trackSurface()); if (result.handled) { event.preventDefault(); if (result.issue) this.message(result.issue, true); else if (result.candidates && this.rails.applyTrackCandidates(result.candidates)) { this.rails.trackEditor.cancel(); this.update(); } return; } }
       if ((event.key === 'Delete' || event.key === 'Backspace') && this.rails.trackEditor.selection(this.rails.trackSurface())) { event.preventDefault(); this.rails.deleteTrack(); return; }
       if (event.key === 'Delete' || event.key === 'Backspace') { event.preventDefault(); if (this.floorplan.plan()) void this.floorplan.remove().catch(this.saveError.bind(this)); else void this.removeSelected().catch(this.saveError.bind(this)); }
     } catch (error) { this.message((error as Error).message, true); }
@@ -2233,14 +2205,6 @@ export class Editor {
   private saveError(error: Error): void { this.message(error.message, true); }
   /** 一時探索を破棄して選択ツールへ戻る。@param なし @returns なし */
   private endRoute(): void { this.route.clear(); this.tool = 'select'; this.selection = null; this.update(); }
-  /** ラベルをクリックで見つける。@param p セル @returns ラベルの選択情報 */
-  private labelAt(p: Cell): Selection { return this.region.labelAt(p); }
-  /** 指定地形の同種連続範囲を取得する。既存オブジェクトより選択優先度を下げる。@param p 分割セル @returns 地形選択、対象外ならnull */
-  private terrainAt(p: Cell): Selection { return this.region.terrainAt(p); }
-  /** 名称範囲のセルから対象を探す。@param p セル @returns 選択情報 */
-  private nameRangeAt(p: Cell): Selection { return this.region.nameRangeAt(p); }
-  /** セルの施設を上から見つける。@param p セル @returns 施設 */
-  private facilityAt(p: Cell): Facility | undefined { return this.region.facilityAt(p); }
   /** ドラッグ操作を開始する。@param event 開始イベント @returns なし */
   private down(event: PointerEvent): void {
     if (!this.created) return;
@@ -2258,14 +2222,14 @@ export class Editor {
           this.selectedComment = null;
           this.update();
         }
-        if (this.session.readOnly) return;
+
       } else {
         const plan = this.floorplan.plan(), pick = (plan ? this.floorplan.tool : this.tool) === 'select';
         if (!lightTool && (pick || this.commentTool)) {
           this.lights.selected = undefined;
           if (this.commentDown(event, cursor)) return;
         }
-        const light = !this.commentTool && this.lights.down(plan ?? this.doc, cursor, pick, this.erasingLights(), this.session.readOnly, this.message.bind(this), this.update.bind(this));
+        const light = !this.commentTool && this.lights.down(plan ?? this.doc, cursor, pick, this.erasingLights(), this.message.bind(this), this.update.bind(this));
         if (light) {
           if (light instanceof Promise) this.finishPlacement(light);
           this.floorplan.selection = null; this.selection = null; this.selectedComment = null; this.canvas.focus();
@@ -2289,7 +2253,7 @@ export class Editor {
       }
       return;
     }
-    if (!this.session.readOnly && plan && event.button === 0 && event.shiftKey && (event.metaKey || event.ctrlKey) && !this.measuring) {
+    if (plan && event.button === 0 && event.shiftKey && (event.metaKey || event.ctrlKey) && !this.measuring) {
       const rect=this.canvas.getBoundingClientRect(), at=canvasToGrid({x:event.clientX-rect.left,y:event.clientY-rect.top},{x:this.stage.scrollLeft,y:this.stage.scrollTop},this.scale(),plan.division), item=this.floorplan.copyItemAt(at);
       if (item) {
         let anchor: Cell, horizontal: boolean | undefined;
@@ -2298,7 +2262,7 @@ export class Editor {
         this.clipboard.startDrag(event, item, horizontal, at, anchor, plan.division); return;
       }
     }
-    if(!plan&&!excluded.has('set-route')&&!this.session.readOnly&&event.button===0&&!event.shiftKey&&(this.tool==='set-route'||this.tool==='select')){
+    if(!plan&&!excluded.has('set-route')&&event.button===0&&!event.shiftKey&&(this.tool==='set-route'||this.tool==='select')){
       const p=this.pointerPosition(event),rect=this.canvas.getBoundingClientRect();
       if(this.inside(p)&&event.clientX-rect.left>=CANVAS_METRICS.rulerPx&&event.clientY-rect.top>=CANVAS_METRICS.rulerPx&&
         this.lines.down(p,this.scale()/this.doc.division,this.tool==='set-route',this.shapeIssue.bind(this))){
@@ -2309,8 +2273,7 @@ export class Editor {
     }
     if ((plan || !excluded.has('tunnel')) && this.rails.tunnelDown(event)) return;
     if (!excluded.has('track') && this.rails.trackDown(event)) return;
-    if (this.session.readOnly && this.floorplan.plan()) { this.floorplan.selectReadOnly(event); return; }
-    if (this.session.readOnly && this.tool !== 'route') { if(event.button===0){const p=this.at(event);if(this.inside(p)){const facility=this.facilityAt(p);this.selection=facility?{kind:'facility',id:facility.id}:this.labelAt(this.pointerPosition(event))??this.nameRangeAt(p)??this.terrainAt(p);this.update();}} return; }
+
     if (plan && this.placingNew() && event.button === 0) {
       if (!this.placementPoint(event)) return;
       this.placementPointer = event; this.placementShift = event.shiftKey;
@@ -2336,7 +2299,7 @@ export class Editor {
     if (this.measuring && this.measurement?.dragging) { const at = this.measurePoint(event, true); if (at) this.measurement.end = at; this.updateMeasurementDetails(); this.requestRender(); return; }
     this.clipboard.setPointer(event);if(this.clipboard.pastePending&&!this.pan){this.regionPointer.hideDirectionTooltip();this.requestRender();return;}
     if (this.pan) { const dx = event.clientX - this.pan.x, dy = event.clientY - this.pan.y; this.pan.moved ||= Math.hypot(dx, dy) > 3; this.stage.scrollTo(this.pan.left - dx, this.pan.top - dy); this.render(); return; }
-    if (this.session.readOnly) return;
+
     if (this.placingNew()) { this.placementPointer = event; this.placementShift = event.shiftKey; this.regionPointer.hideDirectionTooltip(); this.requestRender(); return; }
     if (this.lineBrush.editingShape) return;
     if(!this.floorplan.plan()&&!excluded.has('set-route')&&this.inside(this.pointerPosition(event))&&this.lines.move(this.pointerPosition(event),this.scale()/this.doc.division)){this.requestRender();return;}
@@ -2372,7 +2335,7 @@ export class Editor {
     if (this.measuring && this.measurement?.dragging) { const at = this.measurePoint(event, true); if (at) this.measurement.end = at; this.measurement.dragging = false; this.updateMeasurementDetails(); if (this.canvas.hasPointerCapture(event.pointerId)) this.canvas.releasePointerCapture(event.pointerId); this.requestRender(); return; }
     if (this.pan) { const moved = this.pan.moved; this.pan = null; this.canvas.style.cursor = ''; if (this.canvas.hasPointerCapture(event.pointerId)) this.canvas.releasePointerCapture(event.pointerId);
       if (!moved && !this.floorplan.plan() && (this.tool === 'name' || this.tool === 'name-brush')) { const p = this.at(event); if (this.inside(p)) updateNameRangeCells(this.nameCells, connectedPaint(this.doc, key(p.x, p.y)), false); this.update(); } return; }
-    if (this.session.readOnly) return;
+
     if(this.lines.up(this.message.bind(this))){this.update();return;}
     if (this.rails.tunnelUp(event)) return;
     if (this.rails.trackUp(event)) return;
@@ -2385,7 +2348,7 @@ export class Editor {
   private contextMenu(event: MouseEvent): void {
     this.placementCheck?.abort();
     delete element('#context').dataset.openedBy;
-    if(this.session.readOnly){event.preventDefault();return;}
+
     this.selectedComment = null;
     if (!this.created || this.lineBrush.editingShape || this.placingNew()) { event.preventDefault(); return; }
     if(!this.floorplan.plan()&&!excluded.has('set-route')&&this.lines.context(this.pointerPosition(event),this.scale()/this.doc.division,this.shapeIssue.bind(this))){event.preventDefault();this.update();return;}
@@ -2402,10 +2365,10 @@ export class Editor {
     event.dataTransfer?.setData('text/plain', `storymap:${button.dataset.paletteTool}`);
   }
   /** キャンバスへのドロップを受け付ける。@param event ドラッグ @returns なし */
-  private dragOver(event: DragEvent): void { if(this.session.readOnly){event.preventDefault();return;} event.preventDefault(); if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy'; }
+  private dragOver(event: DragEvent): void { event.preventDefault(); if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy'; }
   /** 設置物の初期配置ツールを使っているか判定する。@param なし @returns 配置中か */
   private placingNew(): boolean {
-    if (this.session.readOnly || this.measuring || this.commentTool || this.clipboard.pastePending || this.lineBrush.editingShape) return false;
+    if (this.measuring || this.commentTool || this.clipboard.pastePending || this.lineBrush.editingShape) return false;
     return this.floorplan.plan() ? ['name-place', 'station', 'furniture', 'landscape'].includes(this.floorplan.tool) : ['name-place', 'station', 'facility'].includes(this.tool);
   }
 
@@ -2478,7 +2441,7 @@ export class Editor {
   }
 
   /** 施設を指定セルへドロップする。@param event ドロップ @returns なし */
-  private drop(event: DragEvent): void { if(this.session.readOnly || this.lineBrush.editingShape){event.preventDefault();return;}
+  private drop(event: DragEvent): void { if(this.lineBrush.editingShape){event.preventDefault();return;}
     if(this.floorplan.buildingReview){event.preventDefault();return;}
     event.preventDefault(); if (!this.created) return; if (this.floorplan.plan()) { void this.floorplan.drop(event).catch(this.saveError.bind(this)); return; } const data = event.dataTransfer?.getData('text/plain'); if (data !== 'storymap:facility' && data !== 'storymap:station') return;
     if (excluded.has(data.slice('storymap:'.length))) return;

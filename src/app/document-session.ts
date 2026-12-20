@@ -6,7 +6,7 @@ import { PlacementClipboard } from './placement-clipboard.ts';
 import { ExtensionPanels } from './extension-panels.ts';
 import { WorkHistoryController } from './work-history.ts';
 import { RailTools } from './rail-tools.ts';
-import { ProjectFiles, decodeBinary, readProject } from './project-files.ts';
+import { ProjectFiles, readProject } from './project-files.ts';
 import { EditorFeedback } from './editor-feedback.ts';
 import { element } from '../utils/element.ts';
 import { createWorldDialog } from '../features/world/creation.ts';
@@ -14,7 +14,6 @@ import { showWorld } from '../modes/world/view.ts';
 import type { WorkPackage } from '../features/persistence/work-package.ts';
 import type { WorldEditor } from '../modes/world/editor.ts';
 import { normalizeFurnitureNames } from '../features/placed-assets/name-history.ts';
-import { floorAt, floorNumber } from '../features/floorplan/floors.ts';
 import { RegionRoute } from '../features/map/route.ts';
 import { PaletteEditor } from '../features/palette/editor.ts';
 import type { PresetCollection } from '../features/fixture-presets/model.ts';
@@ -29,8 +28,7 @@ import { History } from '../features/history/history.ts';
 import { invalidateMapRendering } from '../features/canvas/render.ts';
 import { PackageStore } from '../features/persistence/package-store.ts';
 import type { PreparedRegion } from '../features/persistence/prepared-work.ts';
-import { loadPackageFloorplan, packageFloorplanIds, packageMapDocument } from '../features/persistence/package-file.ts';
-
+import { packageFloorplanIds, packageMapDocument } from '../features/persistence/package-file.ts';
 
 interface SessionEditor {
   readonly panels: ExtensionPanels;
@@ -56,7 +54,7 @@ interface SessionEditor {
   zoom: number;
   switchingMode: boolean;
   brushSize: number;
-  setViewMode(value: boolean): Promise<void>;
+  resetEditingTools(): void;
   refreshPackageValidation(verified?: { source: PackageStore; plans: readonly string[] }): void;
   update(): void;
   menuAction(action: EditorCommand): void;
@@ -73,9 +71,6 @@ interface SessionEditor {
 
 /** 作品ファイルとワールド・地域間の入退場を管理する。 */
 export class EditorDocumentSession {
-  readOnly: boolean;
-  pendingOpenReadOnly: boolean;
-  hasProjectFile = false;
   worldActive = false;
   worldEditor: WorldEditor | null = null;
   workRegion: { id: string; worldName: string } | null = null;
@@ -84,15 +79,12 @@ export class EditorDocumentSession {
   packageIds = new Map<string, string>();
   packageSources = new Map<string, PackageStore>();
 
-  /** 文書操作を編集画面につなぐ。@param editor 編集画面との接続 @param standaloneViewer 閲覧専用ウィンドウか @returns なし */
-  constructor(private readonly editor: SessionEditor, readonly standaloneViewer: boolean) {
-    this.readOnly = standaloneViewer;
-    this.pendingOpenReadOnly = standaloneViewer;
-  }
+  /** 文書操作を編集画面につなぐ。@param editor 編集画面との接続 @returns なし */
+  constructor(private readonly editor: SessionEditor) {}
 
   /** 全モードで作品の切替前に未保存の編集を確認し、必要なら保存する。@param action 続ける操作 @param indicator 読込中だけ一時的に閉じる進捗画面 @returns 続行、保存後の続行、または操作の中止 */
   private async confirmUnsaved(action: '作成' | '開く' | '閉じる', indicator?: HTMLDialogElement): Promise<'continue' | 'saved' | 'stop'> {
-    if (this.readOnly || !this.hasUnsavedWork()) return 'continue';
+    if (!this.hasUnsavedWork()) return 'continue';
     if (indicator) this.editor.feedback.finishLoading(indicator);
     const title = { 作成: '新しい作品を作成', 開く: '作品を開く', 閉じる: '作品を閉じる' }[action];
     const answer = await this.editor.dialog.open(title, [], '現在の作品に保存していない編集があります。', undefined, {
@@ -118,7 +110,7 @@ export class EditorDocumentSession {
     if (this.worldActive) this.closeWorld();
     const world = await createWorldDialog(); if (!world) return;
     this.editor.feedback.clearStatus();
-    await this.editor.setViewMode(false); await window.desktop?.setProjectFile(null); this.hasProjectFile = false;
+    this.editor.resetEditingTools(); await window.desktop?.setProjectFile(null);
     this.worldEditor?.dispose(); this.worldEditor = null; this.workRegion = null; this.preparedFloorplans = undefined;
     this.editor.route.clear(); this.editor.rails.tunnelEditor.reset(); this.editor.floorplan.close(); this.editor.floorplan.activeId = null;
     this.packageStore = null; this.packageIds.clear(); this.packageSources.clear(); this.editor.refreshPackageValidation();
@@ -127,7 +119,7 @@ export class EditorDocumentSession {
     this.editor.history.clear(); this.editor.clearRegionSelection(); this.editor.update();
     this.editor.lineBrush.cancel(); this.worldActive = true;
     resetSelectionFilter();
-    this.worldEditor = showWorld(world, this.editor.feedback.withSaveProgress.bind(this.editor.feedback), undefined, this.openWorkRegion.bind(this), this.editor.menuAction, this.editor.paletteEditor, false, false, this.editor.panels);
+    this.worldEditor = showWorld(world, this.editor.feedback.withSaveProgress.bind(this.editor.feedback), undefined, this.openWorkRegion.bind(this), this.editor.menuAction, this.editor.paletteEditor, this.editor.panels);
   }
   /** 一時ワールドを閉じて元の画面に戻す。@param なし @returns なし */
   private closeWorld(): void {
@@ -135,7 +127,7 @@ export class EditorDocumentSession {
     if (this.worldActive) document.querySelector<HTMLElement>('.shell')!.style.display = '';
     resetSelectionFilter();
     window.desktop?.filterState?.(null);
-    this.editor.feedback.clearStatus(); this.worldEditor = null; this.worldActive = false; this.hasProjectFile = false; void window.desktop?.setProjectFile(null); this.editor.update(); }
+    this.editor.feedback.clearStatus(); this.worldEditor = null; this.worldActive = false; void window.desktop?.setProjectFile(null); this.editor.update(); }
   /** 全モードで作品を閉じ、未作成画面へ戻る。@param なし @returns 完了 */
   async closeWork(): Promise<void> {
     if (!this.worldEditor || this.editor.feedback.loading || this.editor.feedback.saving || this.editor.switchingMode) return;
@@ -167,12 +159,10 @@ export class EditorDocumentSession {
       if (grid) loaded.document.editGrid = grid;
     }
     const originalPalette = JSON.stringify(loaded.document.palettes.floorplan);
-    if (!this.readOnly) {
-      const shared = editor.commentsState();
-      loaded.document.workComments = { regionId: id, layers: shared.layers, data: shared.data };
-      loaded.document.name = editor.regionName(id) ?? loaded.document.name;
-      editor.applyDraftPalettes(loaded.document);
-    } else loaded.document.workComments = { regionId: id, layers: source.drawingBase().scenarioLayers, data: structuredClone(source.commentData) };
+    const shared = editor.commentsState();
+    loaded.document.workComments = { regionId: id, layers: shared.layers, data: shared.data };
+    loaded.document.name = editor.regionName(id) ?? loaded.document.name;
+    editor.applyDraftPalettes(loaded.document);
     if (this.editor.workHistory.historyRegionReplay) {
       const sources = new Map(editor.historySources(id));
       for (const planId of packageFloorplanIds(loaded.store.region).values()) sources.set(planId, loaded.store);
@@ -216,7 +206,7 @@ export class EditorDocumentSession {
 
   /** 退避せずに間取りを閉じる場合も同じ高さ検証を行う。@param なし @returns 退避・移動を続けられるか */
   async checkBeforeLeaving(): Promise<boolean> {
-    if (!this.editor.floorplan.plan() || this.readOnly) return true;
+    if (!this.editor.floorplan.plan()) return true;
     const draft = this.heightDraft(await this.editor.prepareBuildings());
     return !draft || this.editor.floorplan.repairFixtures(draft);
   }
@@ -237,7 +227,7 @@ export class EditorDocumentSession {
     this.editor.switchingMode = true; this.editor.panels.setInert(true);
     try {
       this.editor.cancelGesture();
-      if (!this.readOnly && this.editor.dirty) {
+      if (this.editor.dirty) {
         if (!await this.checkBeforeLeaving()) return;
         await this.stageCurrentRegion(true);
       }
@@ -280,7 +270,6 @@ export class EditorDocumentSession {
     const saved = await this.worldEditor.saveRegion(this.workRegion.id, { ...ranges.document, viewport }, this.packageIds, this.packageSources, mode, presets);
     if (!saved) return false;
     const nextStore = saved.store;
-    if (window.desktop) this.hasProjectFile = true;
     if (JSON.stringify(this.editor.doc) === snapshot) { ranges.apply?.(); this.editor.dirty = false; }
     if (nextStore) {
       this.preparedFloorplans = undefined; this.packageStore = nextStore; this.packageIds = packageFloorplanIds(nextStore.region);
@@ -302,53 +291,8 @@ export class EditorDocumentSession {
     this.editor.floorplan.activeId = null; this.editor.mapView = null; this.editor.created = true; this.editor.doc = next; this.editor.brushSize = next.division;
     this.editor.history.clear(); this.editor.clearRegionSelection(); this.editor.dirty = false; this.editor.zoom = next.viewport?.zoom ?? 1;
   }
-  /** 閲覧ファイルの最新内容を検証し、表示中の間取りと表示位置を可能な範囲で維持する。@param なし @returns 再読み込み完了 */
-  async reloadMap(): Promise<void> {
-    if (!this.readOnly || !this.editor.created && !this.worldActive || !this.hasProjectFile || !window.desktop || this.editor.feedback.loading || this.editor.feedback.saving || this.editor.switchingMode || this.editor.files.choosing) return;
-    const regionId = this.workRegion?.id, view = { zoom: this.editor.zoom, left: this.editor.stage.scrollLeft, top: this.editor.stage.scrollTop }, mapView = this.editor.mapView;
-    const activeId = this.editor.floorplan.activeId, activeLevel = this.editor.floorplan.activeLevel;
-    const indicator = this.editor.feedback.beginLoading('閲覧中のファイルを再読み込みしています');
-    try {
-      if (!await this.editor.panels.dismiss()) return;
-      await this.editor.feedback.loadingPaint();
-      const file = await window.desktop.reloadProjectFile(); if ('error' in file) { this.editor.message(file.error, true); return; }
-      const bytes = decodeBinary(file.content);
-      const work = await readProject(new Blob([bytes])), world = work.drawingBase();
-      const loaded = regionId && world.regions.some(/** 同じ地域が残っているか調べる。@param region 地域 @returns 一致するか */ region => region.id === regionId) ? await work.loadRegion(regionId) : null;
-      const next = loaded?.document, store = loaded?.store;
-      const facility = next?.facilities.find(/** 閲覧中だった施設を探す。@param item 施設 @returns 同一施設か */ item => item.id === activeId);
-      if (next && store && facility?.floorplanId) facility.floorplan = await loadPackageFloorplan(next, facility, store, true);
-      await this.editor.setViewMode(true);
-      this.worldEditor?.dispose();
-      resetSelectionFilter();
-      this.worldEditor = showWorld(world, this.editor.feedback.withSaveProgress.bind(this.editor.feedback), work, this.openWorkRegion.bind(this), this.editor.menuAction, this.editor.paletteEditor, true, this.hasProjectFile, this.editor.panels);
-      if (regionId && next && store) {
-        this.worldEditor.suspend(); this.worldActive = false; this.workRegion = { id: regionId, worldName: world.info.name };
-        next.workComments = { regionId, layers: world.scenarioLayers, data: structuredClone(work.commentData) };
-        this.installLoadedPackage(next, store);
-        const restored = facility?.floorplan;
-        if (facility && restored) {
-          this.editor.floorplan.activeId = facility.id; this.editor.floorplan.activeLevel = floorAt(restored, floorNumber({ level: activeLevel })) ? activeLevel : '1階';
-          this.editor.floorplan.brushSize = restored.division; this.editor.mapView = mapView; this.editor.modeBaselineDirty = false; this.editor.modeBaseline = this.editor.floorplanSnapshot(facility);
-        }
-        document.querySelector<HTMLElement>('.shell')!.style.display = '';
-        const viewport = activeId && !restored ? mapView ?? next.viewport : view;
-        this.editor.zoom = viewport?.zoom ?? 1; this.editor.update();
-        if (viewport) { this.editor.stage.scrollTo(viewport.left, viewport.top); this.editor.render(); } else this.editor.resetView();
-        this.editor.refreshPackageValidation();
-      } else {
-        this.editor.floorplan.close(); invalidateFloorplanRendering(); invalidateMapRendering(this.editor.doc);
-        this.editor.doc = createDocument(); this.editor.modeBaseline = null; this.editor.mapView = null;
-        this.packageStore = null; this.preparedFloorplans = undefined; this.packageIds.clear(); this.packageSources.clear(); this.editor.refreshPackageValidation();
-        this.workRegion = null; this.editor.created = false; this.editor.dirty = false; this.worldActive = true;
-      }
-      this.editor.message('作品を再読み込みしました。');
-    } catch (error) { this.editor.message(error instanceof Error ? error.message : '作品を再読み込みできませんでした。', true); }
-    finally { this.editor.feedback.finishLoading(indicator); }
-  }
-  /** 指定ファイルを検証して読み込み、成功時だけ保存先を切り替える。@param file 選択ファイル @param readOnly ファイル選択時に指定したモード @param nativePath OS選択時のパス @param fileName Blob時のファイル名 @returns 操作完了 */
-  async loadFile(file: Blob, readOnly?: boolean, nativePath?: string, fileName?: string): Promise<void> {
-    if (readOnly !== undefined) this.pendingOpenReadOnly = readOnly;
+  /** 指定ファイルを検証して読み込み、成功時だけ保存先を切り替える。@param file 選択ファイル @param nativePath OS選択時のパス @param fileName Blob時のファイル名 @returns 操作完了 */
+  async loadFile(file: Blob, nativePath?: string, fileName?: string): Promise<void> {
     if (this.editor.feedback.loading || !await this.editor.panels.dismiss()) return;
     const indicator = this.editor.feedback.beginLoading('マップを開く準備をしています');
     try {
@@ -368,12 +312,12 @@ export class EditorDocumentSession {
       }
       this.worldEditor?.dispose(); this.worldEditor = null; this.workRegion = null;
       this.editor.route.clear(); this.editor.rails.tunnelEditor.reset(); this.editor.floorplan.close(); invalidateMapRendering(this.editor.doc); this.editor.history.clear(); this.editor.lineBrush.cancel();
-      await this.editor.setViewMode(this.pendingOpenReadOnly);
-      this.hasProjectFile = nativePath ? true : await window.desktop?.setProjectFile(file instanceof File ? file : null, digest) ?? false;
+      this.editor.resetEditingTools();
+      if (!nativePath) await window.desktop?.setProjectFile(file instanceof File ? file : null, digest);
       invalidateFloorplanRendering();
       this.editor.doc = createDocument(); this.editor.modeBaseline = null; this.editor.mapView = null;
       this.packageStore = null; this.preparedFloorplans = undefined; this.packageIds.clear(); this.packageSources.clear(); this.editor.refreshPackageValidation();
-      this.editor.created = false; this.editor.dirty = false; this.worldActive = true; resetSelectionFilter(); this.worldEditor = showWorld(world, this.editor.feedback.withSaveProgress.bind(this.editor.feedback), work, this.openWorkRegion.bind(this), this.editor.menuAction, this.editor.paletteEditor, this.pendingOpenReadOnly, this.hasProjectFile, this.editor.panels);
+      this.editor.created = false; this.editor.dirty = false; this.worldActive = true; resetSelectionFilter(); this.worldEditor = showWorld(world, this.editor.feedback.withSaveProgress.bind(this.editor.feedback), work, this.openWorkRegion.bind(this), this.editor.menuAction, this.editor.paletteEditor, this.editor.panels);
       element('#status').textContent = '作品を読み込みました。';
     } catch (error) { this.editor.message(error instanceof Error ? error.message : 'ファイルを開けませんでした。', true); }
     finally { this.editor.feedback.finishLoading(indicator); }

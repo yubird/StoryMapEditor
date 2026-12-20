@@ -60,7 +60,7 @@ test('ワールド・地域・間取りで種類別の透過とリセットを�
       /** 空白と塗りつぶしの中央を採色する。@param draft 下書きあり @returns 緑成分 */
       function sample(draft:boolean):number[]{
         const hidden=filter.displayExcluded.size?filter.displayExcluded:undefined, image=draft?layer:undefined;
-        if(floor)drawFloorplan(ctx,doc,32,0,0,true,undefined,undefined,undefined,[],{},undefined,undefined,undefined,undefined,false,false,hidden,image);
+        if(floor)drawFloorplan(ctx,doc,32,0,0,true,undefined,undefined,undefined,[],{},undefined,undefined,undefined,undefined,false,hidden,image);
         else drawDocument(ctx,doc,32,0,0,true,undefined,undefined,undefined,hidden,image);
         return [3,6,9].map(/** グリッド線を避ける。@param x 列 @returns 緑成分 */ x=>ctx.getImageData(x*32+12,108,1,1).data[1]);
       }

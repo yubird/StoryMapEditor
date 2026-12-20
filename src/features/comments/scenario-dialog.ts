@@ -4,12 +4,12 @@ import type { MountPanel } from '../../app/extension-panels.ts';
 import type { Field, InputDialog } from '../../components/dialog.ts';
 import type { ScenarioLayer } from './model.ts';
 
-/** Scenario構成を入力する。@param dialog 入力フォーム @param current 現在の層 @param notify 入力エラー通知 @param data コメントの使用状況 @param mount 埋め込み先 @param readOnly 閲覧専用か @param apply パネルでの構成の反映処理 @returns 確定値、パネル終了・取消・不正時はnull */
-export async function scenarioDialog(dialog: InputDialog, current: ScenarioLayer[], notify: (message: string) => void, data?: import('./model.ts').CommentData, mount?: MountPanel, readOnly = false, apply?: (layers: ScenarioLayer[]) => void): Promise<ScenarioLayer[] | null> {
+/** Scenario構成を入力する。@param dialog 入力フォーム @param current 現在の層 @param notify 入力エラー通知 @param data コメントの使用状況 @param mount 埋め込み先 @param apply パネルでの構成の反映処理 @returns 確定値、パネル終了・取消・不正時はnull */
+export async function scenarioDialog(dialog: InputDialog, current: ScenarioLayer[], notify: (message: string) => void, data?: import('./model.ts').CommentData, mount?: MountPanel, apply?: (layers: ScenarioLayer[]) => void): Promise<ScenarioLayer[] | null> {
   const layers = structuredClone(current);
   const fields: Field[] = [];
   const removals = new Map<number, ReturnType<typeof themedButton>>();
-  const depth = !readOnly && layers.length > 1 ? usedScenarioDepth(data) : 0;
+  const depth = layers.length > 1 ? usedScenarioDepth(data) : 0;
   const note = layers.length ? '' : 'シナリオ構成は未設定です。';
   const childMessage = '下位の層があるため削除できません。';
   const usedMessage = 'この層にコメントがあるため削除できません。';
@@ -18,12 +18,10 @@ export async function scenarioDialog(dialog: InputDialog, current: ScenarioLayer
     let labelAction: ReturnType<typeof themedButton> | undefined;
     if (index > 0 && layer) {
       fields.push({ id, label: '', type: 'hidden', value: 'true' });
-      if (!readOnly) {
-        labelAction = themedButton('×', remove.bind(null, index));
-        labelAction.classList.add('scenario-remove');
-        labelButton(labelAction, `第${index + 1}層を削除`);
-        removals.set(index, labelAction);
-      }
+      labelAction = themedButton('×', remove.bind(null, index));
+      labelAction.classList.add('scenario-remove');
+      labelButton(labelAction, `第${index + 1}層を削除`);
+      removals.set(index, labelAction);
     } else if (index > 0) {
       const showWhen = index === 2 && layers[1] ? { id: 'enabled1', value: 'true' } : undefined;
       fields.push({ id, label: `第${index + 1}層を追加`, type: 'switch', value: 'false', showWhen });
@@ -34,7 +32,7 @@ export async function scenarioDialog(dialog: InputDialog, current: ScenarioLayer
     const type = layer?.type === 'string' ? '文字列' : '整数';
     fields.push({ id: `type${index}`, label: `第${index + 1}層の型${layer ? '（変更不可）' : ''}`, value: type, type: 'select', options: layer ? [type] : ['整数', '文字列'], showWhen });
   }
-  const values = await dialog.open('シナリオ構成', fields, note, removals.size ? updateButtons : undefined, '確定', undefined, mount, readOnly, submit);
+  const values = await dialog.open('シナリオ構成', fields, note, removals.size ? updateButtons : undefined, '確定', undefined, mount, submit);
   return values ? readLayers(values) : null;
 
   /** 下書きの層数に合わせて削除の可否を示す。@param values 入力値 @returns パネルの補足 */

@@ -22,14 +22,10 @@ export function installSaveStub(): void {
   }
   /** ファイル選択の通知を受ける。@param なし @returns 完了 */
   async function setProjectFile(): Promise<boolean> { return false; }
-  /** 閲覧状態の通知を受ける。@param なし @returns 完了 */
-  async function setReadOnly(): Promise<void> {}
   /** ファイル選択のスタブ。@param なし @returns 取消 */
   async function chooseProjectFile(): Promise<null> { return null; }
   /** パス確定のスタブ。@param なし @returns 直前の保存内容を使わない */
   async function acceptProjectPath(): Promise<boolean> { return false; }
-  /** 閲覧ファイルを持たないスタブでは再読み込みを拒否する。@param なし @returns 失敗 */
-  async function reloadProjectFile(): Promise<never> { throw new Error('再読み込み元がありません。'); }
   /** 状態通知を受ける。@param なし @returns なし */
   function setCommandState(): void {}
   /** メニュー通知を受ける。@param なし @returns なし */
@@ -38,7 +34,7 @@ export function installSaveStub(): void {
   function onExternalOpen(): void {}
   /** Finderのファイルを持たないスタブ。@param なし @returns エラー */
   async function takeExternalFile(): Promise<{error:string}> { return {error:'ファイルがありません。'}; }
-  window.desktop = { saveFile, setProjectFile, setReadOnly, chooseProjectFile, acceptProjectPath, reloadProjectFile, setCommandState, onAction, onExternalOpen, takeExternalFile };
+  window.desktop = { saveFile, setProjectFile, chooseProjectFile, acceptProjectPath, setCommandState, onAction, onExternalOpen, takeExternalFile };
 }
 
 /** 試験用作品パッケージを開き、保存結果の制御と地域画面への遷移を準備する。@param page 画面 @param doc 地域文書 @param enter 地域まで入るか @returns 完了 */

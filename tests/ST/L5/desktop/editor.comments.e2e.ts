@@ -114,7 +114,7 @@ test('製品版は右端のボタンでコメント一覧を開く', /** メニ�
     stage = 'ウィンドウメニューと右端ボタン';
     const windowItems = await application.evaluate(/** ウィンドウメニューの表示名を得る。@param electron Electron API @returns メニュー項目名 */ ({ Menu }) =>
       Menu.getApplicationMenu()?.items.find(/** ウィンドウメニューを探す。@param item メニュー @returns 一致するか */ item => item.label === 'ウィンドウ')?.submenu?.items.map(/** 項目名を返す。@param item 項目 @returns 表示名 */ item => item.label) ?? []);
-    expect(windowItems).toContain('閲覧専用ウィンドウを開く');
+    expect(windowItems).not.toContain('閲覧専用ウィンドウを開く');
     expect(windowItems).not.toContain('コメント一覧');
     const button = page.locator('.extension-panel-rail [data-panel=comments-list]');
     await button.click();
