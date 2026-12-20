@@ -59,6 +59,7 @@ async function workRoundtrip(): Promise<void> {
   assert.deepEqual(work.fixturePresets, defaultPresets());
   const regionId = work.regions[0].id, loaded = await work.loadRegion(regionId), facility = loaded.document.facilities.find(/** 間取りを持つ施設を探す。@param item 施設 @returns 対象か */ item => !!item.floorplanId);
   assert.ok(facility); const floor = await loadPackageFloorplan(loaded.document, facility, loaded.store, false, 40);
+  assert.equal('sourcePresetName' in floor.fixtures[0], false);
   assert.deepEqual(floor.fixtures[0].configuration, defaultPresets().windows[0].configuration);
   const reparsed = parseFloorplan(structuredClone(floor)); assert.deepEqual(reparsed.fixtures[0].configuration, floor.fixtures[0].configuration); assert.equal(reparsed.fixtures[0].shutterState, floor.fixtures[0].shutterState);
   const saved = await WorkPackage.open(await work.encodeWorld(work.drawingBase(), '2026-11-15T00:00:00.000Z'));
@@ -73,14 +74,17 @@ async function workRoundtrip(): Promise<void> {
   assert.equal(recolored.fixturePresets?.doors[1].name, '新しい戸'); assert.deepEqual(await recolored.paletteUsages('floorplan', 'desk-brown'), []);
   facility.floorplan = floor;
   const testDocument = structuredClone(loaded.document), testFixture = testDocument.facilities.find(/** 対象施設を探す。@param item 施設 @returns 一致するか */ item => item.id === facility.id)!.floorplan!.fixtures[0];
+  testFixture.sourcePresetName = '明かり窓';
   testFixture.configuration = { sillHeightCm: 50, openingHeightCm: 110, treatment: 'opening' }; testFixture.bodyState = 'open'; testFixture.shutterState = 'closed';
   const testRoundtrip = JSON.parse((await decodeFixture(await encodeFixture(JSON.stringify(testDocument)))).toString()), savedFixture = testRoundtrip.facilities.find(/** 対象施設を探す。@param item 施設 @returns 一致するか */ (item: { id: string }) => item.id === facility.id).floorplan.fixtures[0];
+  assert.equal(savedFixture.sourcePresetName, '明かり窓');
   assert.deepEqual(savedFixture.configuration, testFixture.configuration); assert.equal(savedFixture.bodyState, 'open'); assert.equal(savedFixture.shutterState, 'closed');
   delete testFixture.configuration; await assert.rejects(encodeFixture(JSON.stringify(testDocument)));
   const sources = new Map<string, typeof loaded.store>(); for (const item of loaded.document.facilities) if (item.floorplanId) sources.set(item.floorplanId, loaded.store);
   const blob = await work.encodeRegion(regionId, loaded.document, new Map(), sources, await work.thumbnailBytes(regionId), '2026-11-15T00:00:00.000Z');
   const restored = await WorkPackage.open(blob), again = await restored.loadRegion(regionId), restoredFacility = again.document.facilities.find(/** 同一施設を探す。@param item 施設 @returns 一致するか */ item => item.id === facility.id)!;
   const result = await loadPackageFloorplan(again.document, restoredFacility, again.store, false, 40);
+  assert.equal('sourcePresetName' in result.fixtures[0], false);
   assert.deepEqual(result.fixtures[0].configuration, floor.fixtures[0].configuration); assert.equal(result.fixtures[0].bodyState, 'closed'); assert.equal(result.fixtures[0].shutterState, 'open');
 }
 

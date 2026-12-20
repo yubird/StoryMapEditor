@@ -7,7 +7,7 @@ import { CANVAS_METRICS } from '../../../../src/features/canvas/metrics.ts';
 import { VIEW_MARGIN } from '../../../../src/features/canvas/viewport.ts';
 import { createDocument, addFacility } from '../../../../src/features/map/document.ts';
 import { createFloorplan } from '../../../../src/features/floorplan/document.ts';
-import { encodeFixture } from '../../../helpers/package-codec.ts';
+import { makeTestFixture, encodeFixture } from '../../../helpers/package-codec.ts';
 import { test, expect, _electron } from '@playwright/test';
 import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { packageFloorplanIds, packageMapDocument, loadPackageFloorplan } from '../../../../src/features/persistence/package-file.ts';
@@ -462,6 +462,11 @@ function approvePackageSave({ dialog }: typeof import('electron'), path: string)
 /** 製品版でパッケージを編集し、保存・再読込・取消・別名保存を確認する。@param なし @returns 検証完了 */
 async function nativePackageOpen(): Promise<void> {
   const doc = packageFixture(), facility = doc.facilities[0], directory = await mkdtemp(join(tmpdir(), 'smepkg-desktop-')), path = join(directory, 'test.smepkg');
+  const { point } = await import('../../../../src/utils/grid.ts');
+  const plan = facility.floorplan!;
+  const wall = {id:crypto.randomUUID(),kind:'wall' as const,start:point(4,4,4),end:point(12,4,4)};
+  plan.walls.push(wall);
+  plan.fixtures.push({...makeTestFixture(wall,4,'window',1,4),sourcePresetName:'中庭の窓'});
   const original = await encodeFixture(JSON.stringify(doc)); await writeFile(path, original);
   const originalStore = await workRegionStore(new Blob([new Uint8Array(original)])), ids = packageFloorplanIds(originalStore.region);
   const env: Record<string, string> = {};
@@ -488,6 +493,7 @@ async function nativePackageOpen(): Promise<void> {
     await page.locator('[data-action=map-back]').click(); await expect(page.locator('#map-tools')).toBeVisible();
     await invokeSave('save'); await expect(page.locator('#status')).toHaveText('保存ファイルを書き出しました。');
     const stored = await workRegionStore(new Blob([await readFile(path)])), saved = parseMapModel(JSON.stringify(joinPackage(await stored.allDocuments())));
+    expect(saved.facilities[0].floorplan!.fixtures[0].sourcePresetName).toBe('中庭の窓');
     expect(packageFloorplanIds(stored.region)).toEqual(ids); expect(saved.facilities[0].floorplan!.site.length).toBeGreaterThan(facility.floorplan!.site.length); expect(saved.facilities[1].floorplan!.objects[0].name).toBe('棚');
     await selectFacility(page, facility); await enterFloorplan(page);
     await page.getByRole('button', { name: '敷地', exact: true }).click(); await page.locator('#map-canvas').click({ position: await canvasPoint(page, { x: 3.5, y: 1.5 }) });
@@ -509,6 +515,7 @@ async function nativePackageOpen(): Promise<void> {
     await expect(page.locator('#status')).toBeEmpty();
     const copyStore = await workRegionStore(new Blob([await readFile(copied)])); expect(packageFloorplanIds(copyStore.region)).toEqual(ids);
     const copyDoc = parseMapModel(JSON.stringify(joinPackage(await copyStore.allDocuments()))); expect(copyDoc.facilities[0].floorplan!.site.length).toBeGreaterThan(saved.facilities[0].floorplan!.site.length);
+    expect(copyDoc.facilities[0].floorplan!.fixtures[0].sourcePresetName).toBe('中庭の窓');
     const another = join(directory, 'save-as.smepkg'); await application.evaluate(approvePackageSave, another); await invokeSave('save-as');
     /** 別名保存したファイルの書き込み完了を待つ。@param なし @returns 完了したか */
     async function savedAsReady(): Promise<boolean> { try { await workRegionStore(new Blob([await readFile(another)])); return true; } catch { return false; } }

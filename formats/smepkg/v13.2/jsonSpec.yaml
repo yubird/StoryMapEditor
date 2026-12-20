@@ -514,6 +514,7 @@ definitions:
             items:
               materialId: {type: string, required: true, description: 共通定義に存在する完成アセットID}
               heightCm: {type: integer, required: true, multipleOf: 10, description: 10cm以上、10cm刻み}
+      sourcePresetName: {type: string, required: false, description: 適用時点のプリセット名。空白のみ不可、256文字以内。未記録なら省略}
       bodyState: {type: string, required: true, values: [open, closed], description: 本体状態。初期値はclosed}
       shutters: {type: boolean, condition: 窓で必須。戸では指定しない}
       shutterState: {type: 'string | null', condition: 窓で必須。戸では指定しない, description: 雨戸ありはopenまたはclosed（初期値open）、なしはnull}

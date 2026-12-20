@@ -4,7 +4,7 @@
 
 | 計画・概要 | 進捗・検討資料 | 対応する現行仕様 |
 | --- | --- | --- |
-| 1.8.0 建具アセットの刷新・取っ手設定・保存形式v13.2対応 | [実施計画](1.8.0/README.md) | [戸・窓](../specs/L5/editor.fixtures.md)・[保存](../specs/L1/io.package-file.md)・[変換](../specs/L1/converter/converter.format-migration.md) |
+| 1.8.0 建具アセットの刷新・取っ手設定・MCP建具情報の拡張・保存形式v13.2対応 | [実施計画](1.8.0/README.md) | [戸・窓](../specs/L5/editor.fixtures.md)・[保存](../specs/L1/io.package-file.md)・[変換](../specs/L1/converter/converter.format-migration.md)・[MCPの場所詳細](../specs/L6/mcp/mcp.get-place.md) |
 | 建具の素材アセット見直し（1.8.0へ引き継ぎ） | [設計検討](work_20261220_tategu-materials/README.md) | [戸・窓の配置と設定](../specs/L5/editor.fixtures.md) |
 
 リリースはパッチも含めて版ごとに、独立した計画は作業ごとに着手時に登録する。`main` にマージしたら完了欄に移す。[計画と作業フォルダの運用](../specs/application-version.md#文書の役割と保存形式との区別)

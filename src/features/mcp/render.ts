@@ -105,7 +105,7 @@ export async function readLegend(data:RenderData,args:LegendArgs,signal:AbortSig
   const stamp=timing(revision,source);
   const job=makeJob(data,source.frame,source.layers,markers,modes,activeFilter(source.filterState));
   const worker=new Worker(new URL('./legend.worker.ts',import.meta.url),{type:'module'});
-  return {...await runQuery(worker,{job,args},signal),...stamp,renderId:args.renderId};
+  return {...await runQuery(worker,{job,args},signal),...stamp,diagram:source.diagram,renderId:args.renderId};
 }
 
 /** 範囲を解決して現在の図面を描く。@param cache 作品の履歴 @param data 図面 @param args 指定条件 @param signal 取消 @param center 場所中心 @param targetBounds 対象矩形 @param context 照会元 @returns 画像と条件 */

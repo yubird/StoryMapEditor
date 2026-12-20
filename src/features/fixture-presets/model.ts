@@ -24,14 +24,14 @@ export const MATERIALS = {
   'lattice-fine': { name: '細格子', light: 0.55, diffusion: 'low', wind: 0.55, splittable: true, description: '細格子。密な細い縦桟。' },
   bamboo: { name: '竹組み', light: .2, diffusion: 'low', wind: .2, splittable: true, description: '竹を並べたり組んだりした面。' },
   komai: { name: '小舞（下地窓）', light: .7, diffusion: 'low', wind: .7, splittable: false, description: '竹や葦を組んだ下地窓の意匠。' },
-  'awning-board': { name: '突き上げ板', light: .5, diffusion: 'none', wind: .5, splittable: true, description: '左右の木の棒で半開きに支えた板戸。窓専用・取っ手不可。' },
-  muso: { name: '無双板', light: .2, diffusion: 'low', wind: .2, splittable: true, description: '板をずらして隙間を調整する意匠。' },
+  'awning-board': { name: '突き上げ板', blocksHandle: true, light: .5, diffusion: 'none', wind: .5, splittable: true, description: '左右の木の棒で半開きに支えた板戸。窓専用・取っ手不可。' },
+  muso: { name: '無双板', blocksHandle: true, light: .2, diffusion: 'low', wind: .2, splittable: true, description: '板をずらして隙間を調整する意匠。' },
   'louver': { name: '鎧板', light: 0.1, diffusion: 'low', wind: 0.35, splittable: true, description: '鎧板。傾いた横羽根と影。' },
   glass: { name: 'ガラス', light: .75, diffusion: 'low', wind: 0, splittable: true, description: '透明なガラスの面。' },
   'frosted-glass': { name: 'すりガラス', light: .6, diffusion: 'high', wind: 0, splittable: true, description: '光を柔らかく通すすりガラスの面。' },
   'lattice-glass': { name: '格子付きガラス', light: .6, diffusion: 'low', wind: 0, splittable: true, description: '格子の意匠があるガラス面。' },
   'glass-reeded': { name: '縦縞ガラス', light: 0.6, diffusion: 'high', wind: 0, splittable: true, description: '縦縞ガラス。縦筋の屈折。' },
-  'stained-glass': { name: 'ステンドグラス', light: .6, diffusion: 'high', wind: 0, splittable: true, description: '色ガラスを組み合わせた面。' },
+  'stained-glass': { name: 'ステンドグラス', blocksHandle: true, light: .6, diffusion: 'high', wind: 0, splittable: true, description: '色ガラスを組み合わせた面。' },
   'glass-wired': { name: '網入りガラス', light: 0.7, diffusion: 'low', wind: 0, splittable: true, description: '網入りガラス。斜めの金属線。' },
   plaster: { name: '土・漆喰', light: 0, diffusion: 'none', wind: 0, splittable: false, description: '土や漆喰で仕上げた面で、蔵造りなどに適す。' },
   'earth': { name: '土塗り', light: 0, diffusion: 'none', wind: 0, splittable: true, description: '土塗り。砂粒と藁すさ。' },
@@ -72,16 +72,18 @@ export interface PresetCollection { doors: Preset[]; windows: Preset[] }
 /** 取っ手の中心を開口上端から測る。@param height 開口高 @returns 中心位置（cm） */
 export function handleCenter(height: number): number { return height / 2; }
 
-/** 窓全体への取っ手設置を制限する突き上げ板を調べる。@param config 建具設定 @returns いずれかの段に突き上げ板があるか */
-export function hasAwningBoard(config: Configuration): boolean {
-  return config.treatment === 'materials' && config.segments.some(
-    /** 突き上げ板の段を判定する。@param segment 素材段 @returns 突き上げ板なら真 */
-    segment => segment.materialId === 'awning-board');
+/** 建具全体に取っ手を付けられなくする素材を上段から探す。@param config 建具設定 @returns 最初の該当素材のID。制限がなければundefined */
+export function handleBlockingMaterial(config: Configuration): MaterialId | undefined {
+  if (config.treatment !== 'materials') return undefined;
+  for (const { materialId } of config.segments) {
+    const material = MATERIALS[materialId];
+    if ('blocksHandle' in material && material.blocksHandle) return materialId;
+  }
 }
 
-/** 突き上げ板の有無と台座への開放段の重なりを判定する。@param config 建具設定 @param id 取っ手ID @returns 取り付け可能なら真 */
+/** 建具全体の素材制約と台座への開放段の重なりを判定する。@param config 建具設定 @param id 取っ手ID @returns 取り付け可能なら真 */
 export function canMountHandle(config: Configuration, id: Handle['id']): boolean {
-  if (config.treatment !== 'materials' || !Object.hasOwn(HANDLES, id) || hasAwningBoard(config)) return false;
+  if (config.treatment !== 'materials' || !Object.hasOwn(HANDLES, id) || handleBlockingMaterial(config)) return false;
   const center = handleCenter(config.openingHeightCm), radius = HANDLES[id].height / 2;
   let top = 0;
   for (const segment of config.segments) {
@@ -100,7 +102,7 @@ export function presetDisplayName(preset: Preset): string {
 /** 固定初期プリセットを新しい独立したデータとして返す。@param なし @returns 初期一覧 */
 export function defaultPresets(): PresetCollection {
   return {
-    doors: [{ id: 'default-door', name: '標準的な木戸', configuration: { sillHeightCm: 0, openingHeightCm: 180, treatment: 'materials', segments: [{ materialId: 'wood', heightCm: 180 }] } }],
+    doors: [{ id: 'default-door', name: '標準的な木戸', configuration: { sillHeightCm: 0, openingHeightCm: 180, treatment: 'materials', segments: [{ materialId: 'wood', heightCm: 180 }], handle: { id: 'wood-pull', side: 'right' } } }],
     windows: [{ id: 'default-window', name: '標準的な格子窓', configuration: { sillHeightCm: 80, openingHeightCm: 60, treatment: 'materials', segments: [{ materialId: 'lattice', heightCm: 60 }] } }],
   };
 }

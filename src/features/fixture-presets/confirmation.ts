@@ -7,7 +7,7 @@ import { canMountHandle, presetDimensions, type Configuration, type FixtureKind,
 /** 確認対象の建具に固有の設定。 */
 export interface FixtureConfirmationItem { ceilingHeightCm?: number | null; configuration: Configuration; widthMeters: number; shutters?: boolean }
 /** 確認画面で変更された項目。省略された項目は元の値を保持する。 */
-export interface FixtureConfirmationResult { configuration?: Configuration; shutters?: boolean; openPresets?: boolean }
+export interface FixtureConfirmationResult { preset?: Preset; shutters?: boolean; openPresets?: boolean }
 
 /** 配置済み建具とプリセットを確認し、適用内容を選ぶモーダル。 */
 export class FixtureConfirmation {
@@ -16,7 +16,7 @@ export class FixtureConfirmation {
   private fixtures: FixtureConfirmationItem[] = [];
   private presets: Preset[] = [];
   private selectedId: string | null = null;
-  private configuration?: Configuration;
+  private appliedPreset?: Preset;
   private shutters?: boolean;
   private presetOnly = false;
   private resolver: ((result: FixtureConfirmationResult | null) => void) | null = null;
@@ -31,7 +31,7 @@ export class FixtureConfirmation {
   open(kind: FixtureKind, fixtures: FixtureConfirmationItem[], presets: Preset[], presetOnly = false): Promise<FixtureConfirmationResult | null> {
     if (this.dialog.open || !fixtures.length) return Promise.resolve(null);
     this.presetOnly = presetOnly;
-    this.kind = kind; this.fixtures = structuredClone(fixtures); this.presets = structuredClone(presets); this.selectedId = null; this.configuration = undefined; this.shutters = undefined;
+    this.kind = kind; this.fixtures = structuredClone(fixtures); this.presets = structuredClone(presets); this.selectedId = null; this.appliedPreset = undefined; this.shutters = undefined;
     this.render(); this.dialog.showModal(); return new Promise(this.capture.bind(this));
   }
 
@@ -52,9 +52,9 @@ export class FixtureConfirmation {
     const detail = document.createElement('section'); detail.className = 'fixture-confirmation-detail';
     const previews = document.createElement('div'); previews.className = 'fixture-confirmation-previews';
     const current = document.createElement('div'); current.className = 'fixture-confirmation-preview';
-    const currentTitle = document.createElement('h3'); currentTitle.textContent = this.configuration ? '変更後の建具' : this.fixtures.length === 1 ? '現在の建具' : `複数の${this.kind === 'door' ? '戸' : '窓'}`; current.append(currentTitle);
+    const currentTitle = document.createElement('h3'); currentTitle.textContent = this.appliedPreset ? '変更後の建具' : this.fixtures.length === 1 ? '現在の建具' : `複数の${this.kind === 'door' ? '戸' : '窓'}`; current.append(currentTitle);
     const ceiling = this.fixtures[0].ceilingHeightCm ?? 220;
-    const currentConfiguration = this.configuration ? presetDimensions(this.kind,this.configuration,ceiling) : (this.fixtures.length === 1 ? this.fixtures[0].configuration : undefined);
+    const currentConfiguration = this.appliedPreset ? presetDimensions(this.kind,this.appliedPreset.configuration,ceiling) : (this.fixtures.length === 1 ? this.fixtures[0].configuration : undefined);
     if (currentConfiguration) {
       current.append(fixturePreview(this.kind, currentConfiguration, { ceiling, comparison: true }));
       const details = document.createElement('p'); details.textContent = `${this.fixtures.length === 1 ? `幅 ${this.fixtures[0].widthMeters}m・` : ''}開口下端 ${currentConfiguration.sillHeightCm}cm・高さ ${currentConfiguration.openingHeightCm}cm`; current.append(details);
@@ -86,7 +86,7 @@ export class FixtureConfirmation {
       detail.append(control);
     }
     detail.append(this.button('プリセットを適用', this.apply.bind(this), !selected || exceeds || unsupported)); layout.append(list); layout.append(detail);
-    const footer = document.createElement('div'); footer.className = 'dialog-actions'; footer.append(this.button('キャンセル', this.cancel.bind(this)), this.button('確定', this.confirm.bind(this), this.presetOnly && !this.configuration));
+    const footer = document.createElement('div'); footer.className = 'dialog-actions'; footer.append(this.button('キャンセル', this.cancel.bind(this)), this.button('確定', this.confirm.bind(this), this.presetOnly && !this.appliedPreset));
     this.dialog.replaceChildren(title, layout, footer);
   }
   /** 配置寸法は未変更のまま作品共通のプリセット編集に移る。@param なし @returns なし */
@@ -102,14 +102,14 @@ export class FixtureConfirmation {
   /** 選択した設定を変更候補にコピーする。@param なし @returns なし */
   private apply(): void {
     const preset = this.presets.find(/** 選択したプリセットを探す。@param item プリセット @returns 一致するか */ item => item.id === this.selectedId);
-    if (!preset) return; this.configuration = structuredClone(preset.configuration); this.render();
+    if (!preset) return; this.appliedPreset = preset; this.render();
   }
   /** Promiseの受け手を保持する。@param resolve 完了時の受け手 @returns なし */
   private capture(resolve: (result: FixtureConfirmationResult | null) => void): void { this.resolver = resolve; }
   /** 変更候補を返して閉じる。@param なし @returns なし */
   private confirm(): void {
     const result: FixtureConfirmationResult = {};
-    if (this.configuration) result.configuration = structuredClone(this.configuration);
+    if (this.appliedPreset) result.preset = structuredClone(this.appliedPreset);
     if (this.shutters !== undefined) result.shutters = this.shutters;
     this.dialog.close(); this.resolver?.(result); this.resolver = null;
   }

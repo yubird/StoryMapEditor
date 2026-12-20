@@ -45,11 +45,16 @@ test('v13.2の下書き画像を図面ごとに選択修復し、未解決のま
   const src = info.outputPath('draft.smepkg'), dest = info.outputPath('repaired.smepkg');
   const original = await WorkPackage.open(new Blob([await readFile(officialSamplePath({ formatVersion: 13, subsetVersion: 2 }))]));
   const files = await original.copyFiles(), world = JSON.parse(new TextDecoder().decode(files.get('world.json')));
+  const [regionId, [planId]] = original.floorplans.entries().next().value!;
+  const planPath = `regions/${regionId}/floorplans/${planId}.json`;
+  const plan = JSON.parse(new TextDecoder().decode(files.get(planPath)));
+  plan.floorplan.fixtures[0].sourcePresetName = '修復前の建具';
+  files.set(planPath, new TextEncoder().encode(JSON.stringify(plan)));
   const imageId = crypto.randomUUID(), images = [{ id: imageId, name: '共通原図' }, { id: crypto.randomUUID(), name: '未使用' }];
   const base = { imageId, visible: true, x: -127.25, y: 10000.5, baseWidth: 942.5, scale: 3.25, opacity: 55, rotation: 28 };
   const worldDraft = { ...base, target: 'world', rotation: 1.2, opacity: 80 };
   const region = { ...base, target: 'region', targetId: original.regions[0].id, scale: 15, visible: 'on' };
-  const floor = { ...base, target: 'floorplan', targetId: [...original.floorplans.values()].flat()[0], imageId: crypto.randomUUID() };
+  const floor = { ...base, target: 'floorplan', targetId: planId, imageId: crypto.randomUUID() };
   const intact = { ...base, target: 'region', targetId: original.regions[1].id };
   const badPosition = { ...base, target: 'region', targetId: original.regions[2].id, x: null };
   const badWidth = { ...base, target: 'region', targetId: original.regions[3].id, baseWidth: 0 };
@@ -90,6 +95,8 @@ test('v13.2の下書き画像を図面ごとに選択修復し、未解決のま
     await expect(status).toContainText('保存しました', { timeout: 30000 });
     expect((await readFile(src)).equals(input)).toBe(true);
     const output = await WorkPackage.open(new Blob([await readFile(dest)]));
+    const repairedPlan = JSON.parse(new TextDecoder().decode(await output.floorplanBytes(regionId, planId)));
+    expect(repairedPlan.floorplan.fixtures[0].sourcePresetName).toBe('修復前の建具');
     expect(output.drawingBase().draftImages).toEqual({ images, placements: [
       { ...worldDraft, opacity: 30, rotation: 0 }, { ...region, scale: 1, visible: false }, intact,
     ] });

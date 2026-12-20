@@ -3,7 +3,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 
 import { DEFAULT_MCP_PORT, validMcpPort } from './port.js';
-import { accepts, mcpTools, PORT_IN_USE_EXIT } from './tools.js';
+import { accepts, MAX_FIXTURE_IDS, mcpTools, PORT_IN_USE_EXIT } from './tools.js';
 
 const versions = ['2025-11-25', '2025-06-18', '2025-03-26'];
 const EDITOR_RESPONSE_TIMEOUT_MS=5000;
@@ -121,6 +121,8 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       case 'tools/call': {
         const tool = record(params) && mcpTools.find(/** 公開名を照合する。@param item 定義 @returns 一致するか */ item => item.name === params.name);
         const args = record(params) && params.arguments !== undefined ? params.arguments : {};
+        if (tool && tool.name==='get_fixtures' && record(args) && Array.isArray(args.ids) && args.ids.length>MAX_FIXTURE_IDS)
+          return send(res,200,failure(id,-32602,`建具IDは1回に${MAX_FIXTURE_IDS}件までです。分けて照会してください。`));
         if (!tool || !accepts(args,tool.inputSchema)) return send(res,200,failure(id,-32602,'Unknown tool or invalid arguments'));
         if (calls.size>=8) return send(res,429);
         const controller=new AbortController(), call={session,id,controller};
@@ -132,7 +134,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
           if (res.destroyed) controller.abort();
           reply=await readContext(tool.name,args,AbortSignal.any([controller.signal,AbortSignal.timeout(EDITOR_RESPONSE_TIMEOUT_MS)]));
         } finally {calls.delete(call);res.off('close',abort);}
-        if (tool.name==='render_map' && reply.value) {
+        if ((tool.name==='render_map' || tool.name==='render_fixture') && reply.value) {
           const {png,...metadata}=reply.value;
           if (!(png instanceof ArrayBuffer)) throw new Error('PNGの受信に失敗しました。');
           result={structuredContent:metadata,content:[{type:'text',text:JSON.stringify(metadata)},{type:'image',mimeType:'image/png',data:Buffer.from(png).toString('base64')}]};

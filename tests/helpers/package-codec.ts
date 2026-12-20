@@ -120,8 +120,8 @@ export async function encodeFixture(source: string | Uint8Array, routing: {world
     function convert(floor: Record<string, unknown>): void {
       delete floor.editGrid;
       floor.fixtures = (floor.fixtures as Record<string, unknown>[]).map(/** 試験用建具を変換する。@param fixture 建具 @returns 保存用建具 */ fixture => {
-        const settings = parseFixtureSettings(fixture), result = { id: fixture.id, parentId: fixture.parentId, kind: settings.kind, start: fixture.start, end: fixture.end, configuration: settings.configuration, bodyState: settings.bodyState };
-        return settings.kind === 'window' ? { ...result, shutters: settings.shutters, shutterState: settings.shutterState } : result;
+        const { kind, ...settings } = parseFixtureSettings(fixture);
+        return { id: fixture.id, parentId: fixture.parentId, kind, start: fixture.start, end: fixture.end, ...settings };
       });
       if (floor.basement) convert(floor.basement as Record<string, unknown>);
       if (Array.isArray(floor.upperFloors)) for (const upper of floor.upperFloors) convert(upper as Record<string, unknown>);

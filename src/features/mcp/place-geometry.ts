@@ -4,7 +4,8 @@ import { pointVerticalContext, roomVerticalContext } from './vertical-context.ts
 import type { Bounds, Cell } from '../../models/map.ts';
 import { bounds, cell, position } from '../../utils/grid.ts';
 import { CENTER_SIZES } from '../export/frame.ts';
-import { FIXTURE_REFERENCE_NOTE, roomStructure } from './room-structure.ts';
+import { roomStructure } from './room-structure.ts';
+import { FIXTURE_REFERENCE_NOTE } from './fixtures.ts';
 import type { Place, PlaceRequest } from './places.ts';
 
 import { bearing } from './bearing.ts';
@@ -46,7 +47,7 @@ export function intersects(place:Place,n:number,area:Bounds):boolean {
   return false;
 }
 /** 対象の識別と作品内表記を返す。@param place 登録対象 @returns 場所の識別情報 */
-function identity(place:Place) {return {id:place.id,kind:place.kind,name:place.name,subtitle:place.subtitle};}
+function identity(place:Place) {return {id:place.id,kind:place.kind,name:place.name,subtitle:place.subtitle,...(place.sourcePresetName !== undefined && {sourcePresetName:place.sourcePresetName})};}
 /** ページと次の開始位置を返す。@param items 結果 @param offset 開始位置 @param limit 件数 @returns 一覧 */
 function page<T>(items:T[],offset=0,limit=30) {
   const end=offset+limit;
@@ -60,7 +61,7 @@ export function queryPlaces({name,args,data}:PlaceRequest):Record<string,unknown
   if (name==='find_places') {
     const query=(args.query ?? '').normalize('NFKC').toLowerCase();
     const found=places.filter(/** 種別と名前・補足で絞る。@param item 場所 @returns 一致するか */ item =>
-      (!kind || item.kind===kind) && (item.id===args.query || [item.name,item.subtitle ?? ''].some(/** 部分一致を調べる。@param part 表記 @returns 一致するか */ part=>part.normalize('NFKC').toLowerCase().includes(query))));
+      (!kind || item.kind===kind) && (item.id===args.query || [item.name,item.subtitle ?? '',item.sourcePresetName ?? ''].some(/** 部分一致を調べる。@param part 表記 @returns 一致するか */ part=>part.normalize('NFKC').toLowerCase().includes(query))));
     return page(found.map(identity),offset,limit);
   }
   const structure=subject && subject.kind==='room' ? roomStructure(subject,data) : undefined;

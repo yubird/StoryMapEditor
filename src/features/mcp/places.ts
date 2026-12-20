@@ -8,7 +8,8 @@ import { buildingDetail, footprint, roomBuildings } from './floorplan-overview.t
 import { floorNumber } from '../floorplan/floors.ts';
 import { key } from '../../utils/grid.ts';
 import { CANVAS_METRICS } from '../canvas/metrics.ts';
-import { FIXTURE_REFERENCE_NOTE, describeFixture, fixtureSpan, lightLocation } from './room-structure.ts';
+import { lightLocation } from './room-structure.ts';
+import { FIXTURE_REFERENCE_NOTE, fixtureSummary, fixtureSpan } from './fixtures.ts';
 import { runQuery } from './worker-query.ts';
 import type { Bounds, Cell, CellKey, Edge, GridPoint, MapDocument } from '../../models/map.ts';
 import type { Floorplan, PlanFixture, PlanWall } from '../floorplan/model.ts';
@@ -21,7 +22,7 @@ export interface PlaceArgs {
   diagram?:Diagram; viewport?:{diagram:Diagram;area:Bounds}; area?:Bounds; id?:string;
   size?:keyof typeof CENTER_SIZES.world; query?:string; kind?:string; details?:boolean; offset?:number; limit?:number;
 }
-export interface Place extends Named {path?:Cell[]; tunnel?:TunnelGeometry; kind:string; subtitle?:string; cells?:CellKey[]; origin?:GridPoint; point?:Cell; extent?:Bounds; properties?:Record<string,unknown>}
+export interface Place extends Named {sourcePresetName?:string|null; path?:Cell[]; tunnel?:TunnelGeometry; kind:string; subtitle?:string; cells?:CellKey[]; origin?:GridPoint; point?:Cell; extent?:Bounds; properties?:Record<string,unknown>}
 export interface PlaceData {levels?:ReturnType<typeof verticalLevels>; lights?: NonNullable<Floorplan['lights']>; places:Place[]; division:number; cellMeters:number; north:Edge; walls:PlanWall[]; fixtures:PlanFixture[]}
 export interface PlaceRequest {name:string; args:PlaceArgs; data:PlaceData}
 type Shape = Named & {subtitle?:string; cells:CellKey[]; origin?:GridPoint};
@@ -77,14 +78,16 @@ export function diagramPlaces(doc:MapDocument, plan:Floorplan | null | undefined
       if (!needed(fixture.id,fixture.kind)) continue;
       const wall=walls.get(fixture.parentId);
       if (!wall) continue;
-      const span=fixtureSpan(fixture,wall,plan.division), {start,end}=span;
+      const identity={kind:fixture.kind,id:fixture.id,name:fixture.kind==='window'?'窓':'戸',sourcePresetName:fixture.sourcePresetName ?? null};
+      if (name==='find_places') { places.push(identity); continue; }
+      const {start,end}=fixtureSpan(fixture,wall,plan.division);
       const half=CANVAS_METRICS.wall.thicknessMeters/2, vertical=start.x===end.x;
       const extent={x:Math.min(start.x,end.x)-(vertical ? half : 0),y:Math.min(start.y,end.y)-(vertical ? 0 : half),
         width:vertical ? half*2 : Math.abs(start.x-end.x),height:vertical ? Math.abs(start.y-end.y) : half*2};
-      places.push({kind:fixture.kind,id:fixture.id,name:fixture.kind==='window'?'窓':'戸',extent,
-        properties:name==='get_place' && args.details
-          ? {...describeFixture(fixture,start,end,[]),fixtureReferenceNote:FIXTURE_REFERENCE_NOTE}
-          : {...span,widthMeters:Math.hypot(end.x-start.x,end.y-start.y)}});
+      const properties = name==='get_place' && !args.details
+        ? {start,end,widthMeters:Math.hypot(end.x-start.x,end.y-start.y)}
+        : {...fixtureSummary(fixture,start,end),...(name==='get_place' && {fixtureReferenceNote:FIXTURE_REFERENCE_NOTE})};
+      places.push({...identity,extent,properties});
     }
   }
   if (!plan) addRoutes(places,doc,modes,name,args);

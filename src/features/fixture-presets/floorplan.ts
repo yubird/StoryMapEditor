@@ -36,9 +36,7 @@ export function parseFloorFixtures(value: unknown, floor: FixtureFloorContext, w
     if ((!dx && !dy) || (dx && dy) || p.x !== dx * first || p.y !== dy * first || q.x !== dx * last || q.y !== dy * last || first >= last || last > length) throw new Error('建具が親壁の範囲外です。');
     const ranges = occupied.get(wall.id) ?? [];
     if (ranges.some(/** 既存建具との重なりを調べる。@param range 配置済み範囲 @returns 重なるか */ range => first < range.end && last > range.start)) throw new Error('建具が重複しています。');
-    const common = { id: raw.id, parentId: raw.parentId, start, end, configuration: settings.configuration, bodyState: settings.bodyState };
-    if (settings.kind === 'door') result.push({ ...common, kind: 'door' });
-    else result.push({ ...common, kind: 'window', shutters: settings.shutters!, shutterState: settings.shutterState! });
+    result.push({ id: raw.id, parentId: raw.parentId, start, end, ...settings });
     ids.add(raw.id); ranges.push({ start: first, end: last }); occupied.set(wall.id, ranges);
   }
   return result;

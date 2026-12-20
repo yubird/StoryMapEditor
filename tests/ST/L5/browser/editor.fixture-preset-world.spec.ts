@@ -3,6 +3,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { createPackageZip } from '../../../../src/features/persistence/package-zip.ts';
+import { defaultPresets } from '../../../../src/features/fixture-presets/model.ts';
 import { WorkPackage } from '../../../../src/features/persistence/work-package.ts';
 import { VIEW_MARGIN } from '../../../../src/features/canvas/viewport.ts';
 import { CANVAS_METRICS } from '../../../../src/features/canvas/metrics.ts';
@@ -13,7 +14,9 @@ import { clickWorld, sampleWorkFiles } from '../../../helpers/world-editor.ts';
 async function sample(custom = false): Promise<Buffer> {
   const { files } = await sampleWorkFiles();
   if (custom) {
-    const presets = JSON.parse(new TextDecoder().decode(files.get('fixture-presets.json')!)); presets.doors.push({ id: '12345678-1234-4123-8123-123456789abc', name: '開口の戸', configuration: { sillHeightCm: 0, openingHeightCm: 180, treatment: 'opening' } }); files.set('fixture-presets.json', new TextEncoder().encode(JSON.stringify(presets)));
+    const presets = JSON.parse(new TextDecoder().decode(files.get('fixture-presets.json')!)); presets.doors.push({ id: '12345678-1234-4123-8123-123456789abc', name: '開口の戸', configuration: { sillHeightCm: 0, openingHeightCm: 180, treatment: 'opening' } });
+    presets.doors.push({id:crypto.randomUUID(),name:'同じ木戸',configuration:defaultPresets().doors[0].configuration});
+    files.set('fixture-presets.json', new TextEncoder().encode(JSON.stringify(presets)));
     const path = 'regions/20000000-0000-4000-8000-000000000001/floorplans/10000000-0000-4000-8000-000000000001.json', plan = JSON.parse(new TextDecoder().decode(files.get(path)!)); plan.floorplan.fixtures[0].shutterState = 'closed'; files.set(path, new TextEncoder().encode(JSON.stringify(plan)));
   }
   return Buffer.from(await (await createPackageZip(files)).arrayBuffer());
@@ -43,11 +46,17 @@ async function rejectOldWork({ page }: { page: Page }): Promise<void> {
 }
 test('旧作品形式は画面と地域検証Workerで拒否する', rejectOldWork);
 
-test('地域検証Workerは13.0の天井に届く窓を許可し、上限超過を拒否する', /** 保存形式に応じた窓の上端を実際の入場判定で確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
+test('地域検証Workerは窓上端と反映元プリセット名の上限を判定する', /** 旧作品と名称付きの現行作品を実際の入場判定で確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
   const source = await WorkPackage.open(new Blob([new Uint8Array(await sample())]));
   const region = source.regions[0].id, plan = source.floorplans.get(region)![0], path = `regions/${region}/floorplans/${plan}.json`;
-  for (const [sill, accepted] of [[190, true], [200, false]] as const) {
+  for (const [sill, accepted, name] of [[190, true], [200, false], [190, true, '窓'.repeat(256)], [190, false, '窓'.repeat(257)]] as const) {
     const files = await source.copyFiles(), saved = JSON.parse(new TextDecoder().decode(files.get(path)!));
+    if (name !== undefined) {
+      const manifest = JSON.parse(new TextDecoder().decode(files.get('manifest.json')));
+      manifest.fileInfo.format = {formatVersion: 13, subsetVersion: 2};
+      files.set('manifest.json', new TextEncoder().encode(JSON.stringify(manifest)));
+      saved.floorplan.fixtures[0].sourcePresetName = name;
+    }
     saved.floorplan.fixtures[0].configuration = { sillHeightCm: sill, openingHeightCm: 30, treatment: 'opening' };
     files.set(path, new TextEncoder().encode(JSON.stringify(saved)));
     await page.goto('/');
@@ -127,7 +136,7 @@ async function placeFixture({ page }: { page: Page }): Promise<void> {
   await expect(page.locator('#selection-actions')).not.toContainText('開口部のまま');
   await page.getByRole('button', { name: '建具を設定', exact: true }).click();
   let confirmation = page.getByRole('dialog', { name: '建具を設定' }); await expect(confirmation.getByRole('heading', { name: '現在の建具' })).toBeVisible();
-  await expect(confirmation.locator('.fixture-confirmation-preview').first().locator('image')).toHaveCount(1); await choosePreset(page, '開口の戸'); await confirmation.getByRole('button', { name: '確定', exact: true }).click();
+  await expect(confirmation.locator('.fixture-confirmation-preview').first().locator('[data-fitting=wood-pull]')).toHaveCount(1); await choosePreset(page, '開口の戸'); await confirmation.getByRole('button', { name: '確定', exact: true }).click();
   await page.getByRole('button', { name: '建具を設定', exact: true }).click(); confirmation = page.getByRole('dialog', { name: '建具を設定' });
   await expect(confirmation.locator('.fixture-confirmation-preview').first().locator('image')).toHaveCount(0); await expect(confirmation.getByRole('button', { name: '編集', exact: true })).toHaveCount(0);
   await confirmation.getByRole('button', { name: '標準的な木戸', exact: true }).click();
@@ -136,7 +145,7 @@ async function placeFixture({ page }: { page: Page }): Promise<void> {
   await expect(confirmation.locator('.fixture-confirmation-preview').nth(1).locator('p')).toContainText('開口下端 0cm・高さ 180cm');
   await confirmation.getByRole('button', { name: 'キャンセル', exact: true }).click();
   await page.getByRole('button', { name: '建具を設定', exact: true }).click(); confirmation = page.getByRole('dialog', { name: '建具を設定' }); await expect(confirmation.locator('.fixture-confirmation-preview').first().locator('image')).toHaveCount(0);
-  await choosePreset(page, '標準的な木戸'); await expect(confirmation.locator('.fixture-confirmation-preview').first().locator('image')).toHaveCount(1); await confirmation.getByRole('button', { name: '確定', exact: true }).click();
+  await choosePreset(page, '標準的な木戸'); await expect(confirmation.locator('.fixture-confirmation-preview').first().locator('[data-fitting=wood-pull]')).toHaveCount(1); await confirmation.getByRole('button', { name: '確定', exact: true }).click();
   await page.getByRole('button', { name: '戻す', exact: true }).click(); await page.locator('#plan-tools').getByRole('button', { name: '選択', exact: true }).click(); await selectCanvasAt(page, { x: 3.5, y: 1 });
   await page.getByRole('button', { name: '建具を設定', exact: true }).click(); confirmation = page.getByRole('dialog', { name: '建具を設定' }); await expect(confirmation.locator('.fixture-confirmation-preview').first().locator('image')).toHaveCount(0); await confirmation.getByRole('button', { name: 'キャンセル', exact: true }).click();
   await page.getByRole('button', { name: 'やり直す', exact: true }).click();
@@ -161,6 +170,11 @@ async function placeFixture({ page }: { page: Page }): Promise<void> {
   await page.locator('#map-canvas').click({ position: second, modifiers: ['Shift'] }); await expect(page.locator('#selection-info')).not.toContainText('複数の戸');
   await page.locator('#map-canvas').click({ position: second, modifiers: ['Shift'] }); await expect(page.locator('#selection-info')).toContainText('複数の戸');
   await page.getByRole('button', { name: '建具を設定', exact: true }).click(); confirmation = page.getByRole('dialog', { name: '建具を設定' }); await expect(confirmation.getByRole('heading', { name: '複数の戸' })).toBeVisible(); await choosePreset(page, '標準的な木戸'); await confirmation.getByRole('button', { name: '確定', exact: true }).click();
+  // 名称だけが違うプリセットを適用し、確定前に別の候補を閲覧する。
+  await page.getByRole('button', { name: '建具を設定', exact: true }).click();
+  await choosePreset(page, '同じ木戸');
+  await confirmation.getByRole('button',{name:'開口の戸',exact:true}).click();
+  await confirmation.getByRole('button',{name:'確定',exact:true}).click();
   await page.getByRole('button', { name: '窓', exact: true }).click(); await expect(page.getByRole('switch', { name: '雨戸機構あり', exact: true })).toHaveCount(0);
   const windowFrom = await canvasPoint(page, { x: 3, y: 8 }), windowTo = await canvasPoint(page, { x: 4, y: 8 });
   await page.mouse.move(map.x + windowFrom.x, map.y + windowFrom.y); await page.mouse.down(); await page.mouse.move(map.x + windowTo.x, map.y + windowTo.y, { steps: 8 }); await page.mouse.up();
@@ -188,6 +202,10 @@ async function placeFixture({ page }: { page: Page }): Promise<void> {
   const work = await WorkPackage.open(new Blob([await readFile((await file.path())!)]));
   const planId = '10000000-0000-4000-8000-000000000001', regionId = '20000000-0000-4000-8000-000000000001';
   const plan = JSON.parse(new TextDecoder().decode(await work.floorplanBytes(regionId, planId))).floorplan;
+  expect(plan.fixtures[1].sourcePresetName).toBe('同じ木戸');
+  expect(plan.fixtures[2].sourcePresetName).toBe('同じ木戸');
+  expect(plan.fixtures[0].sourcePresetName).toBe('標準的な格子窓');
+  expect(plan.fixtures[3].sourcePresetName).toBe('標準的な格子窓');
   expect(plan.fixtures).toHaveLength(4); expect(plan.fixtures[1].configuration).toEqual(work.fixturePresets!.doors[0].configuration); expect(plan.fixtures[2].configuration).toEqual(work.fixturePresets!.doors[0].configuration); expect(plan.fixtures[1].bodyState).toBe('closed'); expect(plan.fixtures[0].shutters).toBe(false); expect(plan.fixtures[0].shutterState).toBeNull(); expect(plan.fixtures[3].shutters).toBe(false); expect(plan.fixtures[3].shutterState).toBeNull();
 }
 test('13.0間取りに配置した戸は初期設定を保存する', placeFixture);

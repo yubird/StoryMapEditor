@@ -23,7 +23,8 @@ import { labelLines } from '../canvas/render.ts';
 import { drawingContext } from '../canvas/surface.ts';
 import { FLOOR_MATERIALS } from '../floorplan/model.ts';
 import { trackInCell, trackPath } from '../track/geometry.ts';
-import { describeFixture, fixtureSpan, lightLocation, FIXTURE_REFERENCE_NOTE } from './room-structure.ts';
+import { lightLocation } from './room-structure.ts';
+import { fixtureSummary, fixtureSpan, FIXTURE_REFERENCE_NOTE } from './fixtures.ts';
 import { geometry, intersects } from './place-geometry.ts';
 import type { Place } from './places.ts';
 import type { LegendArgs } from './render-cache.ts';
@@ -324,7 +325,7 @@ export function mapLegend({frame,data,layers,comments,modes,selectionFilter}:Ren
       const wall=walls.get(fixture.parentId);
       if (!wall) continue;
       const {start,end}=fixtureSpan(fixture,wall,n);
-      if (line(start,end,half)) add({...describeFixture(fixture,start,end,[]),color:fixture.kind==='window'?'#b5e2f2':'#fff1d6',startPixel:pixel(start),endPixel:pixel(end)});
+      if (line(start,end,half)) add({...fixtureSummary(fixture,start,end),color:fixture.kind==='window'?'#b5e2f2':'#fff1d6',startPixel:pixel(start),endPixel:pixel(end)});
     }
   }
   const hasFixtures = results.some(/** このページに建具の明細があるか調べる。@param entry 凡例の項目 @returns 戸または窓なら真 */ entry => entry.kind === 'door' || entry.kind === 'window');

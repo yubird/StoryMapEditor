@@ -10,7 +10,7 @@ import { PanelActions } from '../../components/panel-actions.ts';
 import { deletePreset, movePreset, savePreset } from './collection.ts';
 import { moveSegment, removeSegment, resizeBoundary, resizeOpening, splitSegment } from './editing.ts';
 import { materialImage, handleImage } from './material-renderer.ts';
-import { HANDLES, allowsMaterial, hasAwningBoard, canMountHandle, type Handle, ceilingHeight, presetDimensions, validateConfiguration, MIN_CEILING_CM, MAX_CEILING_CM, MATERIALS, presetDisplayName, type Configuration, type FixtureKind, type MaterialId, type Preset, type PresetCollection } from './model.ts';
+import { HANDLES, allowsMaterial, handleBlockingMaterial, canMountHandle, type Handle, ceilingHeight, presetDimensions, validateConfiguration, MIN_CEILING_CM, MAX_CEILING_CM, MATERIALS, presetDisplayName, type Configuration, type FixtureKind, type MaterialId, type Preset, type PresetCollection } from './model.ts';
 import { fixturePresetButton, fixturePreview } from './preview.ts';
 import doorIcon from '../../assets/tabler/door.svg?raw';
 import windowIcon from '../../assets/tabler/window.svg?raw';
@@ -33,6 +33,7 @@ export class FixturePresetEditor {
   private pendingMaterial = false;
   private openingDefined = true;
   private busy = false;
+  private pendingScroll?: { panel: number; list: number; materials: number; fittings: number };
   private message = '';
   private save!: (collection: PresetCollection) => Promise<boolean>;
   private drag: { type: 'top' | 'bottom' | 'boundary' | 'segment'; index: number; startY: number; config: Configuration } | null = null;
@@ -85,16 +86,20 @@ export class FixturePresetEditor {
     if (this.message) return this.message;
     if (!this.draft || !this.fitting) return '';
     const config = this.draft.configuration;
-    if (hasAwningBoard(config)) return '突き上げ板を含む窓には取っ手を設置できません。';
+    const blockedBy = handleBlockingMaterial(config);
+    if (blockedBy) return `${MATERIALS[blockedBy].name}を含む建具には取っ手を設置できません。`;
     return canMountHandle(config, this.fitting.id) ? '' : '取っ手の位置に取り付け可能な素材がありません。';
   }
-  /** 編集画面全体を再描画する。@param なし @returns なし */
-  private render(): void {
+  /** 編集画面全体を再描画する。@param position 一覧位置の維持、種類切替時の初期化、移動行の表示 @returns なし */
+  private render(position: 'keep' | 'reset' | 'reorder' = 'keep'): void {
     const panel = this.dialog.closest('.extension-panel') ?? this.dialog;
-    const panelScroll = panel.scrollTop;
-    const listScroll = this.dialog.querySelector('.fixture-preset-list')?.scrollTop ?? 0;
-    const scroll = this.dialog.querySelector('.fixture-preset-materials')?.scrollTop ?? 0;
-    const fittingScroll = this.dialog.querySelector('.fixture-fittings')?.scrollTop ?? 0;
+    // 保存開始と完了が同じフレームに重なっても、復元前の位置で上書きしない。
+    const scroll = this.pendingScroll = !this.dialog.open || position === 'reset' ? undefined : this.pendingScroll ?? {
+      panel: panel.scrollTop,
+      list: this.dialog.querySelector('.fixture-preset-list')?.scrollTop ?? 0,
+      materials: this.dialog.querySelector('.fixture-preset-materials')?.scrollTop ?? 0,
+      fittings: this.dialog.querySelector('.fixture-fittings')?.scrollTop ?? 0,
+    };
     const heading = document.createElement('h2'); heading.textContent = '建具設定';
     const tabs = document.createElement('div'); tabs.className = 'fixture-preset-tabs'; tabs.setAttribute('role', 'tablist');
     for (const [kind, label] of [['door', '戸'], ['window', '窓']] as const) {
@@ -185,18 +190,25 @@ export class FixturePresetEditor {
     footer.inert = this.busy;
     this.dialog.replaceChildren(heading, tabs, layout, status, footer);
     // Web Awesome の描画前は一覧の高さが足りず、scrollTop が 0 に丸められる。
-    if (this.draft) requestAnimationFrame(/** 編集中の各欄の表示位置を描画後に戻す。引数なし @returns なし */ () => {
+    if (scroll) requestAnimationFrame(/** 各欄の表示位置を描画後に戻す。引数なし @returns なし */ () => {
       if (layout.parentElement !== this.dialog || !this.dialog.open) return;
-      list.scrollTop = listScroll;
+      this.pendingScroll = undefined;
+      list.scrollTop = scroll.list;
+      if (position === 'reorder') {
+        const row = list.children[this.selected].getBoundingClientRect();
+        const bounds = list.getBoundingClientRect();
+        if (row.top < bounds.top) list.scrollTop += row.top - bounds.top;
+        else if (row.bottom > bounds.bottom) list.scrollTop += row.bottom - bounds.bottom;
+      }
       const palette = detail.querySelector('.fixture-preset-materials');
-      if (palette) palette.scrollTop = scroll;
+      if (palette) palette.scrollTop = scroll.materials;
       const fittings = detail.querySelector('.fixture-fittings');
-      if (fittings) fittings.scrollTop = fittingScroll;
-      panel.scrollTop = panelScroll;
+      if (fittings) fittings.scrollTop = scroll.fittings;
+      panel.scrollTop = scroll.panel;
     });
   }
   /** 建具種類を切り替える。@param kind 切り替え先 @returns なし */
-  private switchKind(kind: FixtureKind): void { this.kind = kind; this.selected = 0; this.message = ''; this.render(); void this.focusSelection('.fixture-preset-tabs [data-tab-selected=true]'); }
+  private switchKind(kind: FixtureKind): void { this.kind = kind; this.selected = 0; this.message = ''; this.render('reset'); void this.focusSelection('.fixture-preset-tabs [data-tab-selected=true]'); }
   /** 一覧の選択を変更する。@param index 選択位置 @returns なし */
   private select(index: number): void { this.selected = index; this.message = ''; this.render(); void this.focusSelection('.fixture-preset-name[aria-pressed=true]'); }
   /** 再描画した選択ボタンの準備が整ったらキーボードフォーカスを戻す。@param selector 選択中ボタンのセレクター @returns フォーカス更新完了 */
@@ -563,7 +575,8 @@ export class FixturePresetEditor {
   /** 作業中の一覧を並べ替える。@param id 対象ID @param direction 方向 @returns なし */
   private reorder(id: string, direction: -1 | 1): void {
     try { this.collection = movePreset(this.collection, this.kind, id, direction); this.selected = this.list().findIndex(/** 移動したIDを探す。@param item プリセット @returns 一致するか */ item => item.id === id); this.message = ''; }
-    catch (error) { this.message = error instanceof Error ? error.message : '並べ替えできません。'; } this.render();
+    catch (error) { this.message = error instanceof Error ? error.message : '並べ替えできません。'; }
+    this.render('reorder');
   }
   /** 作業中の一覧から削除する。@param id 対象ID @returns なし */
   private remove(id: string): void {
