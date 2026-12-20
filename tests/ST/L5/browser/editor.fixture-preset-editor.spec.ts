@@ -222,7 +222,16 @@ test('狭い建具設定で窓の寸法を編集し、一覧の先頭8件と天�
   await expect(icon).toBeVisible();
   expect(await icon.innerHTML()).not.toBe(await rows.first().locator('svg[slot=start]').innerHTML());
   const list = panel.locator('.fixture-preset-list');
-  const bounds = (await list.boundingBox())!, eighth = (await rows.nth(7).boundingBox())!, ninth = (await rows.nth(8).boundingBox())!;
+  // 保存中の8行と確定後の9行でパネルの高さが変わるため、確定後の同じ描画で測定する。
+  await expect(panel.locator('.preset-summary dd').first()).toHaveText('試験窓8');
+  await expect(rows).toHaveCount(9);
+  const [bounds, eighth, ninth] = await list.evaluate(/** 一覧と末尾2行の座標をまとめて取得する。@param el 一覧 @returns 各領域の縦位置と高さ */ el => {
+    const items = el.querySelectorAll('.fixture-preset-name');
+    return [el, items[7], items[8]].map(/** 縦位置と高さを抽出する。@param item 測定対象 @returns 縦位置と高さ */ item => {
+      const {y,height} = item.getBoundingClientRect();
+      return {y,height};
+    });
+  });
   expect(eighth.y + eighth.height).toBeLessThanOrEqual(bounds.y + bounds.height);
   expect(ninth.y).toBeGreaterThanOrEqual(bounds.y + bounds.height - 1);
   await rows.last().getByRole('button').click();
@@ -239,6 +248,7 @@ test('素材見本と取っ手を選び、プレビューの×で段を外す', 
   await selectChoice(dialog.getByLabel('開口部の処理'),'materials');
   const palette=dialog.locator('.fixture-preset-materials');
   await expect(palette.locator('img')).toHaveCount(39);
+  await expect(palette.getByRole('button',{name:'突き上げ板'})).toHaveCount(0);
   const columns = await palette.locator('wa-button').evaluateAll(/** 素材の左端を比較する。@param buttons 素材一覧 @returns 列数 */ buttons => {
     const positions = new Set<number>();
     for (const button of buttons) positions.add(button.getBoundingClientRect().left);
@@ -264,8 +274,12 @@ test('素材見本と取っ手を選び、プレビューの×で段を外す', 
   await expect(dialog.locator('[data-fitting=round]')).toHaveAttribute('width', '9.2');
   await expectCenteredRemove(dialog.locator('.fixture-remove'));
   const fittings = dialog.locator('.fixture-fittings');
-  await expect(fittings.locator('wa-button')).toHaveCount(9);
+  await expect(fittings.locator('wa-button')).toHaveCount(10);
   await expect(fittings).toHaveCSS('grid-template-columns', /^\S+px \S+px$/);
+  await expect(fittings.getByRole('button').nth(2)).toHaveAccessibleName('舟底引手');
+  await expect(fittings.getByRole('button').nth(3)).toHaveAccessibleName('木製棒引手');
+  await fittings.getByRole('button',{name:'木製棒引手'}).click();
+  await expect(dialog.locator('[data-fitting=wood-pull]')).toHaveAttribute('width','4.6');
   const sensor = fittings.getByRole('button',{name:'タッチセンサー'});
   await sensor.scrollIntoViewIfNeeded();
   /** 一覧と編集画面の表示位置を取得する。引数なし @returns 各スクロール位置 */
@@ -294,4 +308,90 @@ test('素材見本と取っ手を選び、プレビューの×で段を外す', 
   await toggle.click();
   await dialog.getByRole('button',{name:'確定',exact:true}).click();
   await expect(dialog.locator('[data-fitting=round]')).toHaveCount(1);
+});
+
+test('窓の突き上げ板は取っ手を無効にし、確定した窓に残る', /** 窓専用素材の選択と再表示を確認する。@param context ブラウザ @returns 完了 */ async ({page}) => {
+  await openEditor(page);
+  const dialog = page.getByRole('dialog',{name:'建具設定'});
+  await dialog.getByRole('tab',{name:'窓'}).click();
+  await dialog.getByRole('button',{name:'追加する'}).click();
+  await dialog.getByRole('textbox',{name:'プリセット名'}).fill('突き上げ窓');
+  await dialog.getByRole('button',{name:'開口部を設ける'}).click();
+  await selectChoice(dialog.getByLabel('開口部の処理'),'materials');
+  await dialog.getByRole('button',{name:'突き上げ板',exact:true}).click();
+  await expect(dialog.locator('wa-switch').filter({hasText:'取っ手'})).toHaveJSProperty('disabled',true);
+  await dialog.getByRole('button',{name:'確定',exact:true}).click();
+  await expect(dialog.locator('.preset-summary')).toContainText('突き上げ板');
+});
+
+test('取っ手を選んだ窓に突き上げ板を追加すると、解除まで確定を止める', /** 分割した窓の制約と復帰を確認する。@param context ブラウザ @returns 完了 */ async ({page}) => {
+  await openEditor(page);
+  const dialog = page.getByRole('dialog',{name:'建具設定'});
+  await dialog.getByRole('tab',{name:'窓'}).click();
+  await dialog.getByRole('button',{name:'追加する'}).click();
+  await dialog.getByRole('textbox',{name:'プリセット名'}).fill('上下窓');
+  await dialog.getByRole('button',{name:'開口部を設ける'}).click();
+  await selectChoice(dialog.getByLabel('開口部の処理'),'materials');
+  await dialog.getByRole('button',{name:'木板',exact:true}).click();
+  const toggle = dialog.locator('wa-switch').filter({hasText:'取っ手'});
+  await toggle.click();
+  await dialog.getByRole('button',{name:'突き上げ板',exact:true}).click();
+  await expect(dialog.getByRole('status')).toContainText('突き上げ板');
+  const confirm = dialog.getByRole('button',{name:'確定',exact:true});
+  await confirm.click();
+  await expect(dialog.getByRole('status')).toContainText('取っ手');
+  await toggle.click();
+  await confirm.click();
+  await expect(dialog.locator('.preset-summary')).toContainText('突き上げ板');
+});
+
+test('窓の開口高さと分割比率を調整しても拡張パネルと素材一覧の位置を保つ', /** 数値とドラッグでの再描画を検証する。@param context ブラウザ @returns 完了 */ async ({page}) => {
+  await page.setViewportSize({width:1280,height:640});
+  await startMap(page);
+  await page.locator('[data-panel=fixture-presets]').click();
+  const panel = page.locator('#extension-panel');
+  await panel.getByRole('tab',{name:'窓'}).click();
+  await panel.getByRole('button',{name:'追加する'}).click();
+  await panel.getByRole('button',{name:'開口部を設ける'}).click();
+  await selectChoice(panel.getByLabel('開口部の処理'),'materials');
+  await panel.getByRole('button',{name:'突き上げ板',exact:true}).click();
+  await panel.getByRole('button',{name:'鎧板',exact:true}).click();
+
+  /** 描画後のスクロール位置を取得する。@param bottom パネルを下端に合わせるか @returns パネルと素材一覧の位置 */
+  async function positions(bottom = false): Promise<number[]> {
+    return panel.evaluate(/** 画面の更新を待って測る。@param el パネル @param end 下端に移動するか @returns スクロール位置 */ async (el,end) => {
+      if (end) { el.scrollTop = el.scrollHeight; el.querySelector('.fixture-preset-materials')!.scrollTop = 350; }
+      await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame);
+      return [el.scrollTop, el.querySelector('.fixture-preset-materials')!.scrollTop];
+    }, bottom);
+  }
+  for (const [label,value] of [['開口高さ（cm）','80'],['1段目の高さ（cm）','50']]) {
+    const input = panel.getByLabel(label);
+    await input.fill(value);
+    const before = await positions(true);
+    expect(Math.min(...before)).toBeGreaterThan(0);
+    await input.blur();
+    await expect(input).toHaveValue(value);
+    expect(await positions()).toEqual(before);
+  }
+  const stepper = panel.locator('.fixture-segment-height wa-number-input').first();
+  for (const [direction,value] of [['increment','60'],['decrement','50']]) {
+    const button = stepper.locator(`[part~=stepper-${direction}]`);
+    await button.scrollIntoViewIfNeeded();
+    const before = await positions();
+    await button.click();
+    await expect(panel.getByLabel('1段目の高さ（cm）')).toHaveValue(value);
+    expect(await positions()).toEqual(before);
+  }
+  const boundary = panel.locator('[data-handle=boundary]');
+  await boundary.scrollIntoViewIfNeeded();
+  const before = await positions();
+  const box = (await boundary.boundingBox())!;
+  await page.mouse.move(box.x + box.width/2,box.y + box.height/2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width/2,box.y + box.height/2 - 9);
+  await page.mouse.up();
+  await expect(panel.getByLabel('1段目の高さ（cm）')).toHaveValue('40');
+  expect(await positions()).toEqual(before);
 });

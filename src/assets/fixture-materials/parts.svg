@@ -150,6 +150,20 @@
 <use xlink:href="#lamp" x="235"/>
 <use xlink:href="#lamp" x="285"/>
   </g>
+
+<linearGradient id="awning-shade" x2="0" y2="1">
+ <stop stop-color="#381b0c" stop-opacity=".64"/><stop offset=".44" stop-color="#52260e" stop-opacity=".17"/><stop offset="1" stop-color="#411c08" stop-opacity="0"/>
+</linearGradient>
+<g id="awning-prop">
+ <path d="M-3.2 33H3.2V37.7H-3.2Z" fill="#391f11"/>
+ <path d="M-3.2 37.7H3.2V33" stroke="#d19961" stroke-width=".55" fill="none"/>
+ <path d="M-2.25 80H3.7L5.7 81.4H-1Z" fill="#462819" opacity=".45"/>
+ <path d="M-2 35H2L2.5 81.8H-1.3V79.6H-2.5Z" fill="#af7141" stroke="#593015" stroke-width=".45"/>
+ <path d="M.95 35H2L2.5 81.8H1.2Z" fill="#693a1e"/>
+ <path d="M-1.55 38L-2 79" stroke="#e1a96c" stroke-width=".48"/>
+ <path d="M-2 35H2V38L-2 39Z" fill="#462715" opacity=".71"/>
+ <path d="M-1.3 79.6H1.2L2.5 81.8H-1.3Z" fill="#77411f"/>
+</g>
 </defs>
 <g id="part-boards">
 <rect x="0" y="0" width="15" height="120" fill="url(#board-face)" opacity="1"/>
@@ -1642,6 +1656,59 @@
 <g transform="translate(99.285 99.285)">
 <path d="M-4 -4L4 4M-4 4L4 -4" fill="none" stroke="#503222" stroke-width="1.65"/>
 </g>
+</g>
+<g id="part-awning">
+<rect width="120" height="80" fill="#d8eaf0"/>
+<path d="M0 0H120L107 42H13Z" fill="#532e1a"/>
+<path d="M0 0h15L24.75 39H13Z" fill="#bc7f4c" stroke="#673516" stroke-width=".52"/>
+ <g transform="matrix(1 0 0.2916666666666667 1 7.5 0)" fill="none" stroke="#7d4121" stroke-width=".4" opacity=".65">
+ <path d="M-4 0Q-5 15 -3 39M-2 40Q-5 10 0 6Q4 10 2 41M0 39Q-2 10 .6 13T1 39M4 0Q3 6 4 14T4 39"/>
+ <path d="M-6.6 0L-5 39" stroke="#f0bd81" stroke-width=".7"/>
+ </g>
+<path d="M15 0h15L36.5 39H24.75Z" fill="#c38954" stroke="#673516" stroke-width=".52"/>
+ <g transform="matrix(1 0 0.20833333333333334 1 22.5 0)" fill="none" stroke="#7d4121" stroke-width=".4" opacity=".65">
+ <path d="M-4 0Q-5 15 -3 39M-2 40Q-5 17 0 13Q4 17 2 41M0 39Q-2 17 .6 20T1 39M4 0Q3 6 4 14T4 39"/>
+ <path d="M-6.6 0L-5 39" stroke="#f0bd81" stroke-width=".7"/>
+ </g>
+<path d="M30 0h15L48.25 39H36.5Z" fill="#b77946" stroke="#673516" stroke-width=".52"/>
+ <g transform="matrix(1 0 0.125 1 37.5 0)" fill="none" stroke="#7d4121" stroke-width=".4" opacity=".65">
+ <path d="M-4 0Q-5 15 -3 39M-2 40Q-5 24 0 20Q4 24 2 41M0 39Q-2 24 .6 27T1 39M4 0Q3 6 4 14T4 39"/>
+ <path d="M-6.6 0L-5 39" stroke="#f0bd81" stroke-width=".7"/>
+ </g>
+<path d="M45 0h15L60 39H48.25Z" fill="#c58a55" stroke="#673516" stroke-width=".52"/>
+ <g transform="matrix(1 0 0.041666666666666664 1 52.5 0)" fill="none" stroke="#7d4121" stroke-width=".4" opacity=".65">
+ <path d="M-4 0Q-5 15 -3 39M-2 40Q-5 15 0 11Q4 15 2 41M0 39Q-2 15 .6 18T1 39M4 0Q3 6 4 14T4 39"/>
+ <path d="M-6.6 0L-5 39" stroke="#f0bd81" stroke-width=".7"/>
+ </g>
+<path d="M60 0h15L71.75 39H60Z" fill="#bc7f4c" stroke="#673516" stroke-width=".52"/>
+ <g transform="matrix(1 0 -0.041666666666666664 1 67.5 0)" fill="none" stroke="#7d4121" stroke-width=".4" opacity=".65">
+ <path d="M-4 0Q-5 15 -3 39M-2 40Q-5 22 0 18Q4 22 2 41M0 39Q-2 22 .6 25T1 39M4 0Q3 6 4 14T4 39"/>
+ <path d="M-6.6 0L-5 39" stroke="#f0bd81" stroke-width=".7"/>
+ </g>
+<path d="M75 0h15L83.5 39H71.75Z" fill="#c38954" stroke="#673516" stroke-width=".52"/>
+ <g transform="matrix(1 0 -0.125 1 82.5 0)" fill="none" stroke="#7d4121" stroke-width=".4" opacity=".65">
+ <path d="M-4 0Q-5 15 -3 39M-2 40Q-5 13 0 9Q4 13 2 41M0 39Q-2 13 .6 16T1 39M4 0Q3 6 4 14T4 39"/>
+ <path d="M-6.6 0L-5 39" stroke="#f0bd81" stroke-width=".7"/>
+ </g>
+<path d="M90 0h15L95.25 39H83.5Z" fill="#b77946" stroke="#673516" stroke-width=".52"/>
+ <g transform="matrix(1 0 -0.20833333333333334 1 97.5 0)" fill="none" stroke="#7d4121" stroke-width=".4" opacity=".65">
+ <path d="M-4 0Q-5 15 -3 39M-2 40Q-5 20 0 16Q4 20 2 41M0 39Q-2 20 .6 23T1 39M4 0Q3 6 4 14T4 39"/>
+ <path d="M-6.6 0L-5 39" stroke="#f0bd81" stroke-width=".7"/>
+ </g>
+<path d="M105 0h15L107 39H95.25Z" fill="#c58a55" stroke="#673516" stroke-width=".52"/>
+ <g transform="matrix(1 0 -0.2916666666666667 1 112.5 0)" fill="none" stroke="#7d4121" stroke-width=".4" opacity=".65">
+ <path d="M-4 0Q-5 15 -3 39M-2 40Q-5 11 0 7Q4 11 2 41M0 39Q-2 11 .6 14T1 39M4 0Q3 6 4 14T4 39"/>
+ <path d="M-6.6 0L-5 39" stroke="#f0bd81" stroke-width=".7"/>
+ </g>
+
+<path d="M1 3H119L117 8H3Z" fill="#976035" stroke="#5b311a" stroke-width=".7"/>
+<path d="M0 0H120L107 39H13Z" fill="url(#awning-shade)"/>
+<path d="M10 31H110L107.5 38.5H12.5Z" fill="#a56537" stroke="#5c311a" stroke-width=".65"/>
+<path d="M10.5 31.5H109.5M13 39H107" stroke="#db9c60" stroke-width=".65"/>
+<path d="M13 39.5H107V42H13Z" fill="#60351c"/>
+
+<rect width="120" height="80" fill="none" stroke="#4b301c" stroke-width="1.5"/>
+<use xlink:href="#awning-prop" transform="translate(25 35) skewX(-16) translate(0 -35)"/><use xlink:href="#awning-prop" transform="translate(95 35) skewX(16) translate(0 -35)"/>
 </g>
 <g id="part-muso">
 <rect x="0" y="0" width="120" height="120" fill="#d8eaf0" opacity="1"/>

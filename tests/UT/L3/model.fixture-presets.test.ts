@@ -10,7 +10,7 @@ import { applyPreset, parseFixtureSettings, type PresetFixture } from '../../../
 /** 初期値と素材定義が戸・窓の制約に合い、呼び出し間で独立することを確認する。@param なし @returns なし */
 function defaults(): void {
   const presets = defaultPresets(); validateConfiguration('door', presets.doors[0].configuration); validateConfiguration('window', presets.windows[0].configuration);
-  assert.equal(Object.keys(MATERIALS).length, 40); presets.doors[0].name = '変更'; assert.equal(defaultPresets().doors[0].name, '標準的な木戸');
+  assert.equal(Object.keys(MATERIALS).length, 41); presets.doors[0].name = '変更'; assert.equal(defaultPresets().doors[0].name, '標準的な木戸');
 }
 
 /** 高さと素材分割の境界および素材の種類制約を確認する。@param なし @returns なし */
@@ -160,5 +160,37 @@ test('取っ手の左右と新素材を往復し、開放段への設置と未�
     for (const handle of [null,{id:'unknown',side:'left'},{id:'sensor',side:'center'},{id:'bar'}]) {
       assert.throws(/** 不正な取っ手を検証する。引数なし @returns 解析結果 */ () => parseFixtureSettings({...placed,configuration:{...config,handle}}));
     }
+  }
+});
+
+test('突き上げ板は窓で保存・復元でき、戸と取っ手付きの窓では拒否する', /** 単独と上下分割の保存制約を確認する。引数なし @returns なし */ () => {
+  for (const heightCm of [80,20]) {
+    const config: Configuration = {treatment:'materials', sillHeightCm:0, openingHeightCm:80,
+      segments:[{materialId:'awning-board',heightCm}]};
+    if (heightCm < 80) config.segments.push({materialId:'wood',heightCm:60});
+    const preset = {id:crypto.randomUUID(), name:'突き上げ窓', configuration:config};
+    const list = savePreset(defaultPresets(),'window',preset);
+    assert.deepEqual(parsePresets(serializePresets(list)),list);
+    const placed = {kind:'window',configuration:config,bodyState:'closed',shutters:false,shutterState:null};
+    assert.deepEqual(parseFixtureSettings(placed).configuration, config);
+    assert.throws(/** 戸への指定を検証する。引数なし @returns なし */ () => validateConfiguration('door',config), /素材/);
+    config.handle = {id:'round',side:'right'};
+    assert.throws(/** 取っ手付きの窓を読み込む。引数なし @returns 配置設定 */ () => parseFixtureSettings(placed), /取っ手/);
+  }
+});
+
+test('木製棒引手は目隠し木戸で左右を復元し、開放に掛かると拒否する', /** 高さ24cmの引手と上下の開放を確認する。引数なし @returns なし */ () => {
+  for (const side of ['left','right'] as const) {
+    const configuration: Configuration = {treatment:'materials', sillHeightCm:0, openingHeightCm:180,
+      segments:[{materialId:'open',heightCm:20},{materialId:'wood',heightCm:150},{materialId:'open',heightCm:10}],
+      handle:{id:'wood-pull',side}};
+    const preset = {id:crypto.randomUUID(), name:'目隠し木戸', configuration};
+    const list = savePreset(defaultPresets(),'door',preset);
+    assert.deepEqual(parsePresets(serializePresets(list)),list);
+    const placed = {kind:'door', configuration, bodyState:'closed'};
+    assert.deepEqual(parseFixtureSettings(placed).configuration,configuration);
+    assert.throws(/** 中央の板を20cmに狭める。引数なし @returns 変更結果 */ () =>
+      validateConfiguration('door',{...configuration,segments:[{materialId:'open',heightCm:80},
+        {materialId:'wood',heightCm:20},{materialId:'open',heightCm:80}]}), /取っ手/);
   }
 });

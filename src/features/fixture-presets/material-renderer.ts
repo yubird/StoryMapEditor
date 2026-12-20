@@ -4,7 +4,7 @@ import { HANDLES, type Handle, type MaterialId } from './model.ts';
 
 type Part = 'boards' | 'horizontal' | 'panels' | 'bands' | 'peep' | 'paper' | 'screen' | 'heavy' | 'fine'
   | 'diamond' | 'window' | 'round' | 'mountain' | 'gold' | 'bamboo' | 'waves-paper' | 'plum-paper' | 'waves' | 'plum' | 'grass' | 'pink'
-  | 'lattice' | 'thin' | 'poles' | 'komai' | 'muso' | 'slat' | 'glass' | 'frost' | 'bars' | 'reeded'
+  | 'lattice' | 'thin' | 'poles' | 'komai' | 'awning' | 'muso' | 'slat' | 'glass' | 'frost' | 'bars' | 'reeded'
   | 'stained' | 'wire' | 'plaster' | 'earth' | 'metal' | 'grille' | 'mesh' | 'steady' | 'fade';
 type Frame = 'wood' | 'dark' | 'black' | 'iron' | 'clay' | 'white' | 'green' | 'integral';
 type Asset = [base: Part, frame: Frame, decoration?: Part[], cutout?: Part];
@@ -20,7 +20,7 @@ const assets: Record<MaterialId, Asset | null> = {
   'fusuma-wave': ['waves-paper','black',['waves']], 'fusuma-plum': ['plum-paper','black',['plum']],
   'fusuma-grass': ['grass','black'], 'fusuma-pink': ['pink','black'],
   lattice: ['lattice','wood'], 'lattice-fine': ['thin','dark'], bamboo: ['poles','green'],
-  komai: ['komai','clay'], muso: ['muso','wood'], louver: ['slat','wood'],
+  komai: ['komai','clay'], 'awning-board': ['awning','integral'], muso: ['muso','wood'], louver: ['slat','wood'],
   glass: ['glass','wood'], 'frosted-glass': ['frost','wood'], 'lattice-glass': ['glass','wood',['bars']],
   'glass-reeded': ['reeded','wood'], 'stained-glass': ['stained','dark'], 'glass-wired': ['glass','iron',['wire']],
   plaster: ['plaster','white'], earth: ['earth','clay'], iron: ['metal','iron'], 'iron-grille': ['grille','iron'],
@@ -32,8 +32,8 @@ const library = parser.parseFromString(parts, 'image/svg+xml');
 const handles = parser.parseFromString(fittings,'image/svg+xml');
 const cache = new Map<string,string>();
 
-/** 必要な部品とその参照先だけを独立した画像にする。@param doc 部品集 @param box 表示範囲 @param content 合成内容 @returns 画像URL */
-function imageUrl(doc: Document, box: string, content: string): string {
+/** 必要な部品とその参照先だけを独立した画像にする。@param doc 部品集 @param box 表示範囲 @param content 合成内容 @param aspect 画像枠との縦横比の合わせ方 @returns 画像URL */
+function imageUrl(doc: Document, box: string, content: string, aspect = 'none'): string {
   const used = new Set<string>();
   /** 参照先の定義を一度ずつ収集する。@param markup 描画断片 @returns 定義 */
   function dependencies(markup: string): string {
@@ -49,13 +49,15 @@ function imageUrl(doc: Document, box: string, content: string): string {
     }
     return defs;
   }
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="${box}" preserveAspectRatio="none"><defs>${dependencies(content)}</defs>${content}</svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="${box}" preserveAspectRatio="${aspect}"><defs>${dependencies(content)}</defs>${content}</svg>`;
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 }
 
 /** 部品ごとの伸縮と基準位置を適用する。@param part 部品名 @param height 段の高さ @param frameWidth 上下の枠幅 @returns 描画するSVG */
 function layer(part: Part, height: number, frameWidth: number): string {
   const use = `<use xlink:href="#part-${part}"/>`;
+  // 下枠に掛けた棒の先端までを段内に収める。
+  if (part === 'awning') return `<g transform="scale(1 ${height/82})">${use}</g>`;
   const inner = height - 2 * frameWidth;
   if (part === 'screen' || part === 'fine' || part === 'heavy') {
     // 格子付き障子の太い横桟と中央の組子をそろえるため、通常の障子は偶数に分割する。
@@ -105,6 +107,7 @@ export function materialFrameWidth(id: MaterialId, height: number): number {
   const asset = assets[id];
   if (!asset) return 0;
   const frame = asset[1];
+  if (asset[0] === 'awning') return .75;
   // 光線の枠はSVG部品内の幅320に対して左右各9。
   if (frame === 'integral') return 120 * 9 / 320;
   return Math.min(frame === 'black' ? 3 : 5, height / 5);
@@ -138,8 +141,11 @@ export function handleImage(id: Handle['id']): string {
   const saved = cache.get(id);
   if (saved) return saved;
   const { height } = HANDLES[id];
-  const box = id==='lever' ? '-65 -31 130 62' : height<=9 ? '-44 -44 88 88' : '-40 -63 80 126';
-  const url = imageUrl(handles,box,`<use xlink:href="#${id}"/>`);
+  const box = id === 'wood-pull' ? '0 0 40 240'
+    : id === 'lever' ? '-65 -31 130 62'
+    : height <= 9 ? '-44 -44 88 88' : '-40 -63 80 126';
+  // 木製棒引手は正方形の見本でも細長い角材の比率を保つ。
+  const url = imageUrl(handles,box,`<use xlink:href="#${id}"/>`,id === 'wood-pull' ? 'xMidYMid meet' : 'none');
   cache.set(id,url);
   return url;
 }

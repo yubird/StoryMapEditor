@@ -92,7 +92,7 @@ test('全建具素材の代表寸法と取っ手のSVGを読み込める', /** �
     }
     return [materials, urls.length - materials];
   });
-  expect(counts).toEqual([39 * 5, 9]);
+  expect(counts).toEqual([40 * 5, 10]);
 });
 
 test('面付けの丸引手は左右とも枠の内側から建具幅の2％離す', /** 素材と段境界ごとの余白を確認する。@param context ブラウザ @returns 完了 */ async ({page}) => {

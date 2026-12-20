@@ -24,6 +24,7 @@ export const MATERIALS = {
   'lattice-fine': { name: '細格子', light: 0.55, diffusion: 'low', wind: 0.55, splittable: true, description: '細格子。密な細い縦桟。' },
   bamboo: { name: '竹組み', light: .2, diffusion: 'low', wind: .2, splittable: true, description: '竹を並べたり組んだりした面。' },
   komai: { name: '小舞（下地窓）', light: .7, diffusion: 'low', wind: .7, splittable: false, description: '竹や葦を組んだ下地窓の意匠。' },
+  'awning-board': { name: '突き上げ板', light: .5, diffusion: 'none', wind: .5, splittable: true, description: '左右の木の棒で半開きに支えた板戸。窓専用・取っ手不可。' },
   muso: { name: '無双板', light: .2, diffusion: 'low', wind: .2, splittable: true, description: '板をずらして隙間を調整する意匠。' },
   'louver': { name: '鎧板', light: 0.1, diffusion: 'low', wind: 0.35, splittable: true, description: '鎧板。傾いた横羽根と影。' },
   glass: { name: 'ガラス', light: .75, diffusion: 'low', wind: 0, splittable: true, description: '透明なガラスの面。' },
@@ -44,11 +45,18 @@ export const MATERIALS = {
 
 export type FixtureKind = 'door' | 'window';
 export type MaterialId = keyof typeof MATERIALS;
+
+/** 素材一覧・ドロップ・読み込みに共通の戸窓制約を判定する。@param kind 建具種類 @param id 素材ID @returns この建具で使用できる素材か */
+export function allowsMaterial(kind: FixtureKind, id: string): id is MaterialId {
+  return Object.hasOwn(MATERIALS, id) && (kind === 'window' || (id !== 'komai' && id !== 'awning-board'));
+}
+
 export interface Segment { materialId: MaterialId; heightCm: number }
 export const HANDLES = {
   round: { name: '丸引手', width: 8, height: 8, placement: 'face' },
   square: { name: '角引手', width: 8, height: 8, placement: 'face' },
   boat: { name: '舟底引手', width: 5, height: 14, placement: 'frame' },
+  'wood-pull': { name: '木製棒引手', width: 4, height: 24, placement: 'face' },
   inset: { name: '長方形引手', width: 6, height: 14, placement: 'frame' },
   ring: { name: '輪取っ手', width: 12, height: 16, placement: 'face' },
   knob: { name: '丸ドアノブ', width: 9, height: 9, placement: 'face' },
@@ -64,9 +72,16 @@ export interface PresetCollection { doors: Preset[]; windows: Preset[] }
 /** 取っ手の中心を開口上端から測る。@param height 開口高 @returns 中心位置（cm） */
 export function handleCenter(height: number): number { return height / 2; }
 
-/** 台座の高さに開放段が重ならないか判定する。@param config 建具設定 @param id 取っ手ID @returns 取り付け可能なら真 */
+/** 窓全体への取っ手設置を制限する突き上げ板を調べる。@param config 建具設定 @returns いずれかの段に突き上げ板があるか */
+export function hasAwningBoard(config: Configuration): boolean {
+  return config.treatment === 'materials' && config.segments.some(
+    /** 突き上げ板の段を判定する。@param segment 素材段 @returns 突き上げ板なら真 */
+    segment => segment.materialId === 'awning-board');
+}
+
+/** 突き上げ板の有無と台座への開放段の重なりを判定する。@param config 建具設定 @param id 取っ手ID @returns 取り付け可能なら真 */
 export function canMountHandle(config: Configuration, id: Handle['id']): boolean {
-  if (config.treatment !== 'materials' || !Object.hasOwn(HANDLES, id)) return false;
+  if (config.treatment !== 'materials' || !Object.hasOwn(HANDLES, id) || hasAwningBoard(config)) return false;
   const center = handleCenter(config.openingHeightCm), radius = HANDLES[id].height / 2;
   let top = 0;
   for (const segment of config.segments) {
@@ -140,10 +155,10 @@ export function validateConfiguration(kind: FixtureKind, config: Configuration, 
   if (config.treatment !== 'materials' || !Array.isArray(config.segments) || config.segments.length < 1 || config.segments.length > 3 || (config.segments.length > 1 && height < config.segments.length * 30)) throw new Error('素材の分割数が不正です。');
   let total = 0;
   for (const segment of config.segments) {
-    if (!Object.hasOwn(MATERIALS, segment.materialId) || (kind === 'door' && segment.materialId === 'komai') || (config.segments.length > 1 && !MATERIALS[segment.materialId].splittable) || !Number.isInteger(segment.heightCm) || segment.heightCm < 10 || segment.heightCm % 10) throw new Error('素材または高さが不正です。');
+    if (!allowsMaterial(kind, segment.materialId) || (config.segments.length > 1 && !MATERIALS[segment.materialId].splittable) || !Number.isInteger(segment.heightCm) || segment.heightCm < 10 || segment.heightCm % 10) throw new Error('素材または高さが不正です。');
     total += segment.heightCm;
   }
-  if (config.handle && !canMountHandle(config, config.handle.id)) throw new Error('取っ手の位置に開放部分があります。');
+  if (config.handle && !canMountHandle(config, config.handle.id)) throw new Error('この素材の組み合わせに取っ手は設置できません。');
   if (total !== height) throw new Error('素材の高さの合計が開口高さと一致しません。');
 }
 
