@@ -54,7 +54,7 @@
 | 1.4.1 開発・実行環境の更新（2026年12月19日マージ・公開） | [計画と完了記録](../history/1.4.1/README.md#完了記録)・[GitHub Releases v1.4.1](https://github.com/yubird/StoryMapEditor/releases/tag/v1.4.1) | [版番号と Git 運用](../specs/application-version.md)・[保存](../specs/L1/io.package-file.md) |
 | 1.5.0 下書き画像（#6）、MCP認証とChatGPT設定例の更新、地域の色差修正（#20）（2026年12月19日マージ・公開） | [計画と完了記録](../history/1.5.0/README.md#完了記録)・[GitHub Releases v1.5.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.5.0) | [下書き画像・MCP設定](../specs/L4/ui.application-menu.md)・[保存](../specs/L1/io.package-file.md)・[変換](../specs/L5/converter/converter.conversion.md)・[描画キャッシュ](../specs/L4/ui.render-cache.md) |
 | [#24 モード間実装と設計精査](https://github.com/yubird/StoryMapEditor/issues/24) モード別の可否と共通仕様・例外の記載先を整理（2026年12月20日マージ） | [計画と完了記録](../history/work_20261220_mode-design-review/README.md#完了記録) | [モード一覧](../specs/L4/ui.modes.md)・[機能別仕様の索引](../specs/README.md) |
-| 1.6.0 閲覧専用モードと複数作品ウィンドウの廃止（#22）、隣接階の壁の表示（#25）、段差の拒否文言（#26）、再読み込みの廃止確認（#27）、DMG出力と保管（2026年12月20日マージ） | [計画と完了記録](../history/1.6.0/README.md#完了記録) | [作品の切替](../specs/L4/ui.document-open.md)・[建物・建具](../specs/L5/editor.building-review.md)・[地形](../specs/L5/editor.terrain.md) |
+| 1.6.0 閲覧専用モードと複数作品ウィンドウの廃止（#22）、隣接階の壁の表示（#25）、段差の拒否文言（#26）、再読み込みの廃止確認（#27）、DMG出力と保管（2026年12月20日マージ・公開） | [計画と完了記録](../history/1.6.0/README.md#完了記録)・[GitHub Releases v1.6.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.6.0) | [作品の切替](../specs/L4/ui.document-open.md)・[建物・建具](../specs/L5/editor.building-review.md)・[地形](../specs/L5/editor.terrain.md) |
 
 公式サンプルは保存形式12.0から各版の定義と一緒に管理する。作成・更新時は保存仕様の[形式変更の検証](../specs/L1/io.package-file.md#形式変更の検証)に従う。
 
