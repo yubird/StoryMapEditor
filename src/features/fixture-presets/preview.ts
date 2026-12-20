@@ -73,7 +73,9 @@ export function fixturePreview(kind: FixtureKind, config: Configuration, options
   if (wallOnly) { addBoundaries(svg, ceiling, bandHeight, ceilingLabel); return svg; }
   svg.append(element('rect', { x, y: top, width, height: config.openingHeightCm, fill: '#d8eaf0' }));
   const center = top + handleCenter(config.openingHeightCm);
-  const halfHeight = handle ? HANDLES[handle.id].height * HANDLE_PREVIEW_SCALE / 2 : 0;
+  const fitting = handle && HANDLES[handle.id];
+  const heightScale = fitting?.placement === 'frame' ? 1.1 : handle?.id === 'square' ? 1.3 : 1;
+  const halfHeight = fitting ? fitting.height * HANDLE_PREVIEW_SCALE * heightScale / 2 : 0;
   let frameWidth = 0;
   if (config.treatment === 'materials') {
     let y = top;
@@ -90,19 +92,18 @@ export function fixturePreview(kind: FixtureKind, config: Configuration, options
       y += segment.heightCm;
     }
   }
-  if (handle && canMountHandle(config,handle.id)) {
-    const fitting = HANDLES[handle.id];
-    const w = fitting.width * HANDLE_PREVIEW_SCALE;
+  if (handle && fitting && canMountHandle(config,handle.id)) {
+    const w = fitting.width * HANDLE_PREVIEW_SCALE * (fitting.placement === 'frame' ? 1.2 : 1);
     const transform = handle.side === 'left' ? `translate(${x+width} 0) scale(-1 1)` : `translate(${x} 0)`;
     let inset = frameWidth + width * HANDLE_FRAME_GAP_RATIO;
     if (fitting.placement === 'frame') {
       // 枠付けは台座を含めた縦枠の中心に置き、足りない幅を建具の内側だけに補う。
-      const mountWidth = Math.max(frameWidth, w + 1);
+      const mountWidth = Math.max(frameWidth, w + 3.2);
       inset = (mountWidth - w) / 2;
       if (mountWidth > frameWidth) {
         svg.append(element('rect', { 'data-fitting-base': handle.id, transform,
-          x:width-mountWidth, y:center-halfHeight, width:mountWidth, height:2*halfHeight,
-          rx:0.8, fill:'#49382d' }));
+          x:width-mountWidth, y:center-halfHeight-2.2, width:mountWidth, height:2*halfHeight+4.4,
+          rx:1.1, fill:'#73482c', stroke:'#492e1c', 'stroke-width':.45 }));
       }
     }
     svg.append(element('image', { 'data-fitting': handle.id, href:handleImage(handle.id), width:w, height:2*halfHeight,

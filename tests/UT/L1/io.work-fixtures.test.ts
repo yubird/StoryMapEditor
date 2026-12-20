@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { createPackageZip } from '../../../src/features/persistence/package-zip.ts';
 import { validateWorkFixtures, validateWorkFloorFixtures } from '../../../src/features/persistence/work-fixtures.ts';
-import { ceilingHeight, presetDimensions, validateConfiguration, defaultPresets } from '../../../src/features/fixture-presets/model.ts';
+import { ceilingHeight, presetDimensions, validateConfiguration, defaultPresets, LEGACY_MATERIAL_IDS } from '../../../src/features/fixture-presets/model.ts';
 import { unpackFloor } from '../../../src/features/persistence/package-schema.ts';
 import { preparePalette } from '../../../src/features/palette/palette.ts';
 import { structureDocument } from '../../helpers/structure.ts';
@@ -121,6 +121,23 @@ test('14.0で旧コメント項目と不正な補足を拒否する', /** 旧コ
     const invalid = await changedZip('comments.json', /** タグに不正値を設定する。@param value コメントJSON @returns なし */ value => { value.comments[0].tags = tags; });
     await assert.rejects(WorkPackage.open(invalid), /補足|コメント/);
   }
+});
+
+test('14.0の木材6種と輪取っ手を戸と窓で保存し、両アプリで読み込む', /** 木材の許可範囲と保存値を確認する。@param なし @returns 完了 */ async () => {
+  const work = await WorkPackage.open(await createPackageZip(sampleFiles()));
+  const presets = defaultPresets();
+  for (const materialId of ['wood-oiled','wood-studded','wood-riveted','wood-aged','wood-strapped','wood-hinged'] as const) {
+    assert.equal(LEGACY_MATERIAL_IDS.has(materialId), false);
+    for (const list of [presets.doors, presets.windows]) {
+      list.push({ id: crypto.randomUUID(), name: materialId, configuration: {
+        sillHeightCm: 0, openingHeightCm: 90, treatment: 'materials', handle: { id: 'ring', side: 'left' },
+        segments: [{ materialId: 'glass', heightCm: 10 }, { materialId, heightCm: 80 }],
+      } });
+    }
+  }
+  const saved = await work.replaceFixturePresets(presets);
+  assert.deepEqual((await WorkPackage.open(saved)).fixturePresets, presets);
+  assert.deepEqual((await openForConversion(saved)).fixturePresets, presets);
 });
 
 test('14.0で天井に届く窓プリセットと配置済みの窓を保存できる', /** 220cmと天井を超えるケースを検証する。@param なし @returns 完了 */ async () => {

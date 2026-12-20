@@ -1,5 +1,57 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
 <defs>
+<linearGradient id="oak-oil">
+  <stop stop-color="#60351e"/><stop offset=".1" stop-color="#995b32"/><stop offset=".55" stop-color="#aa7046"/>
+  <stop offset=".94" stop-color="#905630"/><stop offset="1" stop-color="#67391c"/>
+</linearGradient>
+<linearGradient id="oak-age" x2=".05" y2="1">
+  <stop stop-color="#29180e" stop-opacity=".45"/><stop offset=".49" stop-color="#89735f" stop-opacity=".13"/>
+  <stop offset="1" stop-color="#acaaa0" stop-opacity=".65"/>
+</linearGradient>
+<linearGradient id="oak-iron" x2="0" y2="1">
+  <stop stop-color="#6d6962"/><stop offset=".15" stop-color="#3d3b38"/>
+  <stop offset=".82" stop-color="#272524"/><stop offset="1" stop-color="#141312"/>
+</linearGradient>
+<radialGradient id="oak-black" cx=".32" cy=".22" r=".75">
+  <stop stop-color="#82817b"/><stop offset=".32" stop-color="#414040"/><stop offset=".72" stop-color="#242325"/><stop offset="1" stop-color="#100f10"/>
+</radialGradient>
+<g id="oak-stud">
+  <ellipse cx=".4" cy="1" rx="2.5" ry="2.3" fill="#25150e" opacity=".55"/>
+  <circle r="2.2" fill="url(#oak-black)" stroke="#171310" stroke-width=".32"/>
+  <path d="M-1.6 -.65Q-1.3 -1.6 -.28 -1.7" fill="none" stroke="#cac6bd" stroke-width=".35"/>
+</g>
+<g id="part-strap">
+  <rect y="-4" width="120" height="9.5" rx="1" fill="#1c0e07" opacity=".7"/>
+  <rect y="-4.5" width="120" height="9" fill="url(#oak-iron)"/>
+</g>
+<path id="oak-arrow" d="M0 -7H6L10 -4 36 -2.7 42 -5 51 0 42 5 36 2.7 10 4 6 7H0Z" fill="url(#oak-iron)" stroke="#241c16" stroke-width=".7"/>
+<g id="part-hinges"><use xlink:href="#oak-arrow"/><use xlink:href="#oak-arrow" transform="translate(120 0) scale(-1 1)"/></g>
+<g id="oak-plank" fill="none">
+  <rect width="15" height="120" fill="url(#oak-oil)"/>
+  <path stroke="#311608" stroke-width=".42" opacity=".19" d="M2 2q.7 14 0 32t0 26M4 30q-.7 18 0 43t0 40M8 0q.4 21 0 37t0 17M9 47q.7 9 0 26t0 47M11 17q-.7 14 0 29t0 57M13 66q.4 24 0 54"/>
+  <path stroke="#f5cd9b" stroke-width=".42" opacity=".17" d="M3 55q-.5 21 0 30t0 35M6 7q-.6 22 0 38t0 36M10 2q.4 4 0 22t0 31M12 14q-.5 7 0 36t0 46M7 75q-.3 17 0 45"/>
+  <path stroke="#311608" stroke-width=".23" opacity=".32" d="M5 0q.5 36 0 53t0 67M7 14q.4 16 0 56M12 77v43M2 69v44M13 0q-.3 15 0 51"/>
+  <path d="M.3 0V120" stroke="#2f190f" stroke-width=".67"/><path d="M1 0V120" stroke="#ffc18a" opacity=".38" stroke-width=".42"/>
+</g>
+<g id="oak-knot">
+  <path d="M0 -13q0 7 -1.4 11t1.4 5q2-2 1-4t-1-12" fill="none" stroke="#492815" opacity=".38" stroke-width=".36"/>
+  <ellipse rx=".91" ry="1.5" fill="#381c10" opacity=".63"/>
+</g>
+<g id="part-oiled">
+  <use xlink:href="#oak-plank"/><use xlink:href="#oak-plank" transform="translate(15 120) scale(1 -1)"/>
+  <use xlink:href="#oak-plank" x="30"/><use xlink:href="#oak-plank" x="45"/>
+  <use xlink:href="#oak-plank" transform="translate(60 120) scale(1 -1)"/><use xlink:href="#oak-plank" x="75"/>
+  <use xlink:href="#oak-plank" x="90"/><use xlink:href="#oak-plank" transform="translate(105 120) scale(1 -1)"/>
+  <path fill="#ecb77c" opacity=".13" d="M0 0h15v120H0ZM45 0h15v120H45ZM90 0h15v120H90Z"/>
+  <path fill="#2c180d" opacity=".16" d="M15 0h15v120H15ZM75 0h15v120H75ZM105 0h15v120H105Z"/>
+  <use xlink:href="#oak-knot" x="9" y="32"/><use xlink:href="#oak-knot" x="25" y="73"/>
+  <use xlink:href="#oak-knot" x="39" y="38"/><use xlink:href="#oak-knot" x="50" y="95"/>
+  <use xlink:href="#oak-knot" x="65" y="52"/><use xlink:href="#oak-knot" x="80" y="44"/>
+  <use xlink:href="#oak-knot" x="98" y="35"/><use xlink:href="#oak-knot" x="114" y="96"/>
+  <rect width="120" height="120" stroke="#341c11" stroke-width="1.5" fill="none"/>
+</g>
+<g id="part-aged"><use xlink:href="#part-oiled"/><rect width="120" height="120" fill="url(#oak-age)"/></g>
+
 <linearGradient id="board-face">
 <stop offset="0" stop-color="#834b2b"/>
 <stop offset="0.055" stop-color="#cc915d"/>

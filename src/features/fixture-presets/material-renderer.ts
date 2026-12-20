@@ -2,7 +2,8 @@ import parts from '../../assets/fixture-materials/parts.svg?raw';
 import fittings from '../../assets/fixture-materials/handles.svg?raw';
 import { HANDLES, type Handle, type MaterialId } from './model.ts';
 
-type Part = 'boards' | 'horizontal' | 'panels' | 'bands' | 'peep' | 'paper' | 'screen' | 'heavy' | 'fine'
+type Hardware = 'studs' | 'rivet' | 'strap' | 'hinges';
+type Part = 'oiled' | 'aged' | Hardware | 'boards' | 'horizontal' | 'panels' | 'bands' | 'peep' | 'paper' | 'screen' | 'heavy' | 'fine'
   | 'diamond' | 'window' | 'round' | 'mountain' | 'gold' | 'bamboo' | 'waves-paper' | 'plum-paper' | 'waves' | 'plum' | 'grass' | 'pink'
   | 'lattice' | 'thin' | 'poles' | 'komai' | 'awning' | 'muso' | 'slat' | 'glass' | 'frost' | 'bars' | 'reeded'
   | 'stained' | 'wire' | 'plaster' | 'earth' | 'metal' | 'grille' | 'mesh' | 'steady' | 'fade';
@@ -12,6 +13,9 @@ const assets: Record<MaterialId, Asset | null> = {
   wood: ['boards','wood'], 'wood-horizontal': ['horizontal','wood'], 'wood-panel': ['panels','dark'],
   'wood-banded': ['boards','wood',['bands']], 'wood-peep': ['boards','wood',[],'peep'],
   'wood-banded-peep': ['boards','wood',['bands'],'peep'],
+  'wood-oiled': ['oiled','integral'], 'wood-studded': ['oiled','integral',['studs']],
+  'wood-riveted': ['oiled','integral',['rivet']], 'wood-aged': ['aged','integral',['rivet']],
+  'wood-strapped': ['oiled','integral',['strap']], 'wood-hinged': ['oiled','integral',['hinges']],
   shoji: ['paper','wood',['screen']], 'lattice-shoji': ['paper','wood',['screen','heavy']],
   'shoji-horizontal': ['paper','wood',['fine']], 'shoji-glass': ['paper','wood',['screen'],'window'],
   'shoji-round': ['paper','wood',['screen'],'round'], 'shoji-diamond': ['paper','wood',['diamond']],
@@ -53,8 +57,36 @@ function imageUrl(doc: Document, box: string, content: string, aspect = 'none'):
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 }
 
+/** 鋲と金具を板の高さに合わせて並べ、短い段では鋲の丸みを保って縮小する。
+ * @param part 金具の種類 @param height 段の高さ @returns 金具のSVG */
+function woodHardware(part: Hardware, height: number): string {
+  const rows = part === 'rivet' ? [14,62,116,166] : part === 'hinges' ? [30,150] : [32,148];
+  const scale = Math.min(1, height / 50);
+  let content = '';
+  /** 丸頭の鋲を配置する。@param x 横位置 @param y 縦位置 @param size 鋲の相対径 @returns なし */
+  function stud(x: number, y: number, size: number): void {
+    content += `<use xlink:href="#oak-stud" transform="translate(${x} ${y}) scale(${size * scale})"/>`;
+  }
+  for (const row of rows) {
+    const y = height * row / 180;
+    if (part === 'strap' || part === 'hinges') {
+      content += `<use xlink:href="#part-${part}" transform="translate(0 ${y}) scale(1 ${scale})"/>`;
+    }
+    if (part === 'hinges') {
+      for (const x of [5,16,29,42,78,91,104,115]) stud(x, y, .72);
+    } else {
+      for (let i = 0; i < 8; i++) stud(i * 15 + 7.5, y, part === 'studs' ? .82 : 1);
+    }
+  }
+  if (part === 'rivet') {
+    for (const x of [4,116]) for (const row of [35,88,141]) stud(x, height * row / 180, .77);
+  }
+  return content;
+}
+
 /** 部品ごとの伸縮と基準位置を適用する。@param part 部品名 @param height 段の高さ @param frameWidth 上下の枠幅 @returns 描画するSVG */
 function layer(part: Part, height: number, frameWidth: number): string {
+  if (part === 'studs' || part === 'rivet' || part === 'strap' || part === 'hinges') return woodHardware(part, height);
   const use = `<use xlink:href="#part-${part}"/>`;
   // 下枠に掛けた棒の先端までを段内に収める。
   if (part === 'awning') return `<g transform="scale(1 ${height/82})">${use}</g>`;
@@ -108,6 +140,8 @@ export function materialFrameWidth(id: MaterialId, height: number): number {
   if (!asset) return 0;
   const frame = asset[1];
   if (asset[0] === 'awning') return .75;
+  // オイル木板の両端は鋲を打つ余白として木肌を残す。
+  if (asset[0] === 'oiled' || asset[0] === 'aged') return 5;
   // 光線の枠はSVG部品内の幅320に対して左右各9。
   if (frame === 'integral') return 120 * 9 / 320;
   return Math.min(frame === 'black' ? 3 : 5, height / 5);

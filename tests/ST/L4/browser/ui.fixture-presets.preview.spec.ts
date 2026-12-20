@@ -92,7 +92,7 @@ test('全建具素材の代表寸法と取っ手のSVGを読み込める', /** �
     }
     return [materials, urls.length - materials];
   });
-  expect(counts).toEqual([40 * 5, 10]);
+  expect(counts).toEqual([46 * 5, 10]);
 });
 
 test('面付けの丸引手は左右とも枠の内側から建具幅の2％離す', /** 素材と段境界ごとの余白を確認する。@param context ブラウザ @returns 完了 */ async ({page}) => {
@@ -131,14 +131,20 @@ test('舟底・長方形引手は左右の縦枠に収まり、台座の中央�
       const surface = svg.querySelector('[data-segment]')!.getBoundingClientRect();
       const base = svg.querySelector('[data-fitting-base]')!.getBoundingClientRect();
       const handle = svg.querySelector('[data-fitting]')!.getBoundingClientRect();
-      result.push({edge:base[side] - surface[side], left:handle.left-base.left, right:base.right-handle.right});
+      const unit = surface.width / 120;
+      result.push({edge:base[side] - surface[side], left:(handle.left-base.left)/unit, right:(base.right-handle.right)/unit,
+        top:(handle.top-base.top)/unit, bottom:(base.bottom-handle.bottom)/unit, height:handle.height/unit, width:handle.width/unit, id});
       svg.remove();
     }
     return result;
   });
   for (const mount of mounts) {
     expect(mount.edge).toBeCloseTo(0, 3);
-    expect(mount.left).toBeGreaterThan(0);
+    expect(mount.left).toBeCloseTo(1.6, 3);
+    expect(mount.top).toBeCloseTo(2.2, 3);
+    expect(mount.bottom).toBeCloseTo(2.2, 3);
+    expect(mount.height).toBeCloseTo(14 * 1.15 * 1.1, 3);
+    expect(mount.width).toBeCloseTo((mount.id === 'boat' ? 5 : 6) * 1.15 * 1.2, 3);
     expect(mount.left).toBeCloseTo(mount.right, 3);
   }
 });
@@ -241,4 +247,40 @@ test('開口の外枠は戸で三方、窓で四方を囲み、素材を入れ�
   for (const [index,result] of results.entries()) {
     expect(result).toEqual({left:true, right:true, head:true, sill:index>=2, segments:index%2, wallOnly:false});
   }
+});
+
+test('角引手は縦長、縦棒ハンドルは握りだけを太くし、鋲と輪の間に余白を残す', /** 表示寸法と鋲の位置を確認する。@param context ブラウザ @returns 完了 */ async ({page}) => {
+  await page.goto('/');
+  const result = await page.evaluate(/** 正面図の取っ手とSVG部品を測定する。@param なし @returns 表示寸法と左右の間隔 */ async () => {
+    const modulePath = '/src/features/fixture-presets/preview.ts';
+    const { fixturePreview } = await import(modulePath);
+    const sizes: number[][] = [], gaps: number[] = [];
+    let grip = 0;
+    for (const id of ['square','bar','round','wood-pull','ring']) for (const side of ['left','right']) {
+      const svg: SVGSVGElement = fixturePreview('door', {sillHeightCm:0, openingHeightCm:180, treatment:'materials',
+        segments:[{materialId:'wood-aged',heightCm:180}],handle:{id,side}});
+      const fitting = svg.querySelector('image[data-fitting]')!;
+      const width = Number(fitting.getAttribute('width'));
+      if (side === 'left') sizes.push([width, Number(fitting.getAttribute('height'))]);
+      if (id === 'bar') {
+        const doc = new DOMParser().parseFromString(decodeURIComponent(fitting.getAttribute('href')!.split(',')[1]),'image/svg+xml');
+        grip = Number(doc.querySelector('#bar rect')!.getAttribute('width'));
+      }
+      if (id === 'ring') {
+        document.body.append(svg);
+        const surface = svg.querySelector('[data-segment]')!.getBoundingClientRect();
+        const ring = fitting.getBoundingClientRect();
+        const inset = side === 'left' ? ring.left - surface.left : surface.right - ring.right;
+        gaps.push(inset * 120 / surface.width - (4 + 2.2 * .77));
+        svg.remove();
+      }
+    }
+    return {sizes,grip,gaps};
+  });
+  expect(result.grip).toBe(32);
+  for (const [index,[w,h]] of [[8,10.4],[6,22],[8,8],[4,24],[12,16]].entries()) {
+    expect(result.sizes[index][0]).toBeCloseTo(w * 1.15);
+    expect(result.sizes[index][1]).toBeCloseTo(h * 1.15);
+  }
+  for (const gap of result.gaps) expect(gap).toBeGreaterThan(1);
 });

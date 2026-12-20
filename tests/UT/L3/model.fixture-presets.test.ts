@@ -14,7 +14,7 @@ function defaults(): void {
   assert.equal(presets.windows[0].configuration.handle, undefined);
   const existing = { kind: 'door', configuration: { sillHeightCm: 0, openingHeightCm: 180, treatment: 'materials', segments: [{ materialId: 'wood', heightCm: 180 }] } };
   assert.deepEqual(parseFixtureSettings(existing), existing);
-  assert.equal(Object.keys(MATERIALS).length, 41); presets.doors[0].name = '変更'; assert.equal(defaultPresets().doors[0].name, '標準的な木戸');
+  assert.equal(Object.keys(MATERIALS).length, 47); presets.doors[0].name = '変更'; assert.equal(defaultPresets().doors[0].name, '標準的な木戸');
 }
 
 /** 高さと素材分割の境界および素材の種類制約を確認する。@param なし @returns なし */

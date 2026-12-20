@@ -57,20 +57,22 @@ async function editorTest({ page }: { page: Page }): Promise<void> {
   const boundary = dialog.locator('[data-handle=boundary]'), box = await boundary.boundingBox();
   expect(box).not.toBeNull();
   await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2); await page.mouse.down();
-  await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2 + 24); await page.mouse.up();
+  await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2 + 24);
+  const heights = dialog.locator('.fixture-segment-height');
+  await expect(heights).toHaveText(['110 cm','70 cm']);
+  await page.mouse.up();
   await expect(dialog.locator('svg.fixture-preset-preview image').first()).toHaveAttribute('height', '110');
   await expect(dialog.locator('.fixture-preset-segments > div').nth(1)).toHaveCSS('border-top-style', 'solid');
   await expect(dialog.locator('.fixture-preset-detail .section-heading')).toHaveText(['開口寸法','素材と取っ手']);
-  const topHeight = dialog.getByLabel('1段目の高さ（cm）');
-  await expect(topHeight).toHaveValue('110');
-  await topHeight.fill('120'); await topHeight.blur();
-  const heightInput = dialog.locator('.fixture-segment-height input');
-  expect(await heightInput.first().evaluate(/** 数値が欠けていないか測る。@param input 高さ入力 @returns 横方向の超過 */ input => input.scrollWidth - input.clientWidth)).toBeLessThanOrEqual(1);
+  await expect(dialog.locator('.fixture-preset-segments wa-number-input')).toHaveCount(0);
+  await boundary.press('ArrowDown');
+  await expect(boundary).toBeFocused();
+  await expect(heights).toHaveText(['120 cm','60 cm']);
   const segments = dialog.locator('.fixture-preset-segments > div');
   await expect(segments.last()).toContainText('60');
   await dialog.getByRole('button',{name:'格子を下へ'}).click();
   await expect(segments.first()).toContainText('木板');
-  await expect(topHeight).toHaveValue('60');
+  await expect(heights).toHaveText(['60 cm','120 cm']);
   await dialog.getByRole('button',{name:'格子を上へ'}).click();
   const remove = dialog.getByRole('button', { name: '格子を削除', exact: true });
   await page.mouse.move(0, 0);
@@ -291,7 +293,7 @@ test('素材見本と取っ手を選び、プレビューの×で段を外す', 
   await dialog.getByRole('button',{name:'開口部を設ける'}).click();
   await selectChoice(dialog.getByLabel('開口部の処理'),'materials');
   const palette=dialog.locator('.fixture-preset-materials');
-  await expect(palette.locator('img')).toHaveCount(39);
+  await expect(palette.locator('img')).toHaveCount(45);
   await expect(palette.getByRole('button',{name:'突き上げ板'})).toHaveCount(0);
   const columns = await palette.locator('wa-button').evaluateAll(/** 素材の左端を比較する。@param buttons 素材一覧 @returns 列数 */ buttons => {
     const positions = new Set<number>();
@@ -437,25 +439,22 @@ test('窓の開口高さと分割比率を調整しても拡張パネルと素�
       return [el.scrollTop, el.querySelector('.fixture-preset-materials')!.scrollTop];
     }, bottom);
   }
-  for (const [label,value] of [['開口高さ（cm）','80'],['1段目の高さ（cm）','50']]) {
-    const input = panel.getByLabel(label);
-    await input.fill(value);
-    const before = await positions(true);
-    expect(Math.min(...before)).toBeGreaterThan(0);
-    await input.blur();
-    await expect(input).toHaveValue(value);
-    expect(await positions()).toEqual(before);
-  }
-  const stepper = panel.locator('.fixture-segment-height wa-number-input').first();
-  for (const [direction,value] of [['increment','60'],['decrement','50']]) {
-    const button = stepper.locator(`[part~=stepper-${direction}]`);
-    await button.scrollIntoViewIfNeeded();
-    const before = await positions();
-    await button.click();
-    await expect(panel.getByLabel('1段目の高さ（cm）')).toHaveValue(value);
-    expect(await positions()).toEqual(before);
-  }
+  const input = panel.getByLabel('開口高さ（cm）');
+  await input.fill('80');
+  const initial = await positions(true);
+  expect(Math.min(...initial)).toBeGreaterThan(0);
+  await input.blur();
+  await expect(input).toHaveValue('80');
+  expect(await positions()).toEqual(initial);
   const boundary = panel.locator('[data-handle=boundary]');
+  await boundary.scrollIntoViewIfNeeded();
+  const heights = panel.locator('.fixture-segment-height');
+  for (const [key, upper] of [['ArrowDown',40],['ArrowDown',50],['ArrowDown',60],['ArrowUp',50]] as const) {
+    const start = await positions();
+    await boundary.press(key);
+    await expect(heights).toHaveText([upper + ' cm', (80-upper) + ' cm']);
+    expect(await positions()).toEqual(start);
+  }
   await boundary.scrollIntoViewIfNeeded();
   const before = await positions();
   const box = (await boundary.boundingBox())!;
@@ -463,6 +462,47 @@ test('窓の開口高さと分割比率を調整しても拡張パネルと素�
   await page.mouse.down();
   await page.mouse.move(box.x + box.width/2,box.y + box.height/2 - 9);
   await page.mouse.up();
-  await expect(panel.getByLabel('1段目の高さ（cm）')).toHaveValue('40');
+  await expect(heights).toHaveText(['40 cm','40 cm']);
   expect(await positions()).toEqual(before);
+});
+
+test('戸と窓の素材を分類で絞り、表示位置・段・輪取っ手を保つ', /** 分類別の件数と切替後の編集を確認する。@param context ブラウザ @returns 完了 */ async ({page}) => {
+  await openEditor(page);
+  const dialog = page.getByRole('dialog',{name:'建具設定'});
+  const filter = dialog.locator('select[aria-label="素材の分類"]');
+  const palette = dialog.locator('.fixture-preset-materials');
+  for (const kind of ['戸','窓']) {
+    await dialog.getByRole('tab',{name:kind,exact:true}).click();
+    await dialog.getByRole('button',{name:'追加する'}).click();
+    await dialog.getByRole('button',{name:'開口部を設ける'}).click();
+    await expect(filter).toHaveCount(0);
+    await selectChoice(dialog.getByLabel('開口部の処理'),'materials');
+    await expect(filter).toHaveValue('すべて');
+    await expect(palette.locator('wa-button')).toHaveCount(kind === '戸' ? 45 : 47);
+    for (const [group, count] of [['障子',6],['襖紙',8],['格子・通風',kind === '戸' ? 5 : 7],['金属・塗り',5],['開放・光線',3],['木材',12]] as const) {
+      await selectChoice(filter,group);
+      await expect(palette.locator('wa-button')).toHaveCount(count);
+    }
+    await palette.getByRole('button',{name:'矢尻金具付き木板'}).click();
+    await dialog.locator('wa-switch').filter({hasText:'取っ手'}).click();
+    await dialog.getByRole('button',{name:'輪取っ手',exact:true}).click();
+    const top = await palette.evaluate(/** 一覧の下部までの移動量を読む。@param el 一覧 @returns 表示位置 */ el => el.scrollTop);
+    expect(top).toBeGreaterThan(0);
+    await selectChoice(filter,'ガラス');
+    await expect(palette.locator('wa-button')).toHaveCount(6);
+    await expect(palette).toHaveJSProperty('scrollTop',0);
+    const preview = dialog.locator('svg.fixture-preset-preview');
+    await preview.scrollIntoViewIfNeeded();
+    const box = (await preview.boundingBox())!;
+    // 戸・窓どちらも開口の上半分に入り、移動中のドラッグ開始とガイド表示を経る。
+    await palette.getByRole('button',{name:'格子付きガラス'}).dragTo(preview, {
+      targetPosition: { x:box.width/2, y:box.height*.42 }, steps:12,
+    });
+    await expect(dialog.locator('[data-segment]')).toHaveCount(2);
+    await selectChoice(filter,'木材');
+    await expect(palette).toHaveJSProperty('scrollTop',top);
+    await expect(dialog.locator('.fixture-preset-segments > div > span')).toHaveText(['格子付きガラス','矢尻金具付き木板']);
+    await expect(dialog.locator('[data-fitting=ring]')).toHaveCount(1);
+    await dialog.getByRole('button',{name:'キャンセル',exact:true}).click();
+  }
 });
