@@ -55,6 +55,7 @@ interface SessionEditor {
   switchingMode: boolean;
   brushSize: number;
   resetEditingTools(): void;
+  resetRegionTools(): void;
   refreshPackageValidation(verified?: { source: PackageStore; plans: readonly string[] }): void;
   update(): void;
   menuAction(action: EditorCommand): void;
@@ -233,7 +234,7 @@ export class EditorDocumentSession {
       }
       if (prepare) await prepare();
       this.editor.feedback.clearStatus();
-      this.editor.route.clear(); this.editor.floorplan.close(); this.editor.floorplan.activeId = null; this.editor.history.clear(); this.preparedFloorplans = undefined; this.packageStore = null; this.packageSources.clear(); this.packageIds.clear(); this.editor.refreshPackageValidation();
+      this.editor.resetRegionTools(); this.editor.floorplan.close(); this.editor.floorplan.activeId = null; this.editor.history.clear(); this.preparedFloorplans = undefined; this.packageStore = null; this.packageSources.clear(); this.packageIds.clear(); this.editor.refreshPackageValidation();
       invalidateMapRendering(this.editor.doc);
       this.editor.doc = createDocument(); this.editor.created = false; this.editor.dirty = false; this.workRegion = null; this.worldActive = true; this.worldEditor.resume();
       if (!this.editor.workHistory.applyingWorkHistory) await this.editor.refreshPanel();
