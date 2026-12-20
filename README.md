@@ -185,12 +185,13 @@ npm run dmg
 
 [DMG作成スクリプト](scripts/dmg.mjs)はビルドから実行する。`npm run package` の事前実行は不要で、既存の開発用 `.app` は上書きしない。`npm run build:apps` で同じ版の両アプリをビルドして個別にアドホック署名し、`StoryMapEditor.app`、`StoryMapConverter.app` と `/Applications` へのリンクを収録する。作成後にDMGの整合性を検証し、読み取り専用でマウントして両アプリの版・Bundle ID・arm64対応・署名・ライセンス・作品の関連付け・リンク先を確認してから取り出す。
 
-出力先は `release/StoryMapEditor-<アプリ版>-arm64.dmg` と、同名の末尾に `.sha256` を付けた照合用ファイル。版番号は `package.json` から取得する。同じ版を再作成すると上書きされる。次のコマンドで照合し、DMGからコピーした両アプリを起動して公式サンプルの変換・別名保存・再読み込みを試験する。
+単独作成の出力先は `output/<作業フォルダ>/dmg/StoryMapEditor-<アプリ版>-arm64.dmg` と、同名の末尾に `.sha256` を付けた照合用ファイル。版番号は `package.json` から取得する。同じ版を再作成すると上書きされる。リリースブランチでは版番号、派生・独立作業では[作業別のフォルダ名](docs/specs/application-version.md#文書の役割と保存形式との区別)を使う。main やタグ、ソース展開時は `work_YYYYMMDD_dmg`（作成日の日本時間）を使う。次の例はリリースブランチ用。ほかの場合は `dir` を出力ログのディレクトリに合わせる。照合後、DMGからコピーした両アプリを起動して公式サンプルの変換・別名保存・再読み込みを試験する。
 
 ```sh
 version=$(node -p "require('./package.json').version")
-(cd release && shasum -a 256 -c "StoryMapEditor-${version}-arm64.dmg.sha256")
-npm run test:dmg -- "release/StoryMapEditor-${version}-arm64.dmg"
+dir="output/${version}/dmg"
+(cd "$dir" && shasum -a 256 -c "StoryMapEditor-${version}-arm64.dmg.sha256")
+npm run test:dmg -- "$dir/StoryMapEditor-${version}-arm64.dmg"
 ```
 
 試作原稿も用意する場合と正式配布時は[リリース準備スキル](.agents/skills/storymap-release/SKILL.md)を使う。試作は `output/X.Y.Z/` 内の専用フォルダ、正式版は `release/vX.Y.Z/` に出力する。公式配布時は[リリースタグ](docs/specs/application-version.md#gitブランチと計画の進め方)と一致する変更のないソースから作成し、動作確認したDMGとその照合用ファイルを同じタグのGitHub Releasesに添付する。コマンドによるタグ作成やアップロードは行わない。Developer ID署名とAppleの公証は行っていないため、ダウンロードしたアプリの初回起動時にmacOSが警告を表示する場合がある。

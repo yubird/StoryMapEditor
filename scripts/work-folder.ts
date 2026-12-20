@@ -24,3 +24,21 @@ export function isRecordFolder(work: string, branch: string): boolean {
   if (child) return task.test(child[2]) && work === child[1] + '/' + child[2];
   return isWorkFolder(work) && work.startsWith('work_');
 }
+
+/** 単独DMGの作業フォルダを決める。
+ * @param branch 現在のブランチ。タグやソース展開時は空文字
+ * @param version アプリの版番号
+ * @param day 作業開始日の日本時間（YYYYMMDD）
+ * @returns outputからの相対作業パス
+ */
+export function dmgWorkFolder(branch: string, version: string, day: string): string {
+  if (!release.test(version)) throw new Error('アプリ版が不正です。');
+  if (branch.startsWith('release/') || /^work\/\d+\./.test(branch)) {
+    const work = branch.startsWith('release/') ? version : branch.slice(5).replace('_', '/');
+    if (!isRecordFolder(work, branch) || work.split('/')[0] !== version) throw new Error('ブランチとアプリ版を確認してください。');
+    return work;
+  }
+  const work = branch.startsWith('work/') ? 'work_' + branch.slice(5) : 'work_' + day + '_dmg';
+  if (!isWorkFolder(work)) throw new Error('作業名と日付を確認してください。');
+  return work;
+}
