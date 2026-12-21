@@ -23,7 +23,7 @@
 | `widthMeters` / `heightMeters` / `areaSquareMeters` | number または null | 幅・高さ（m）、実セルから算出した面積（㎡）。対象の形状に応じて null。 |
 | `childDiagram` / `floors` | object / object[] | 地域・間取りを持つ施設から下位図面を参照する。施設で details が true のときは各階の図面、建物では登録部屋を含む階一覧と needsReview を返す。 |
 | `registeredBuilding` / `adjacentRooms` / `counts` | object または null / object[] / object | 部屋の所属建物、壁を共有する隣室、建具・光源などの件数。未所属は null。 |
-| `walls` / `fixtures` / `lights` | object[] | 部屋で details が true のときの壁区間・建具・光源の明細。建具の segments は素材・高さ・光透過率・光拡散・風透過率。fixtureReferenceNote は素材参考値の説明。建具IDでも details で素材段や開閉状態を取得できる。 |
+| `walls` / `fixtures` / `lights` | object[] | 部屋で details が true のときの壁区間・建具・光源の明細。建具は素材名を含む概要と部屋から見た方角を返す。段と取っ手の詳細は `get_fixtures` で照会する。 |
 | `position` / `surface` / `presetName` / `equivalentLedWatts` / `heightCm` | object / string / string / number / number | 光源の設置位置・設置面・設置時の名称・同程度の明るさを持つLEDランプの消費電力（W）・高さ（cm）。設置条件により高さの扱いが異なる。 |
 | `verticalContext` | object | 間取りの部屋・光源について全階の同じ平面位置を照合する。部屋では状態別の分割セル数・外接矩形・代表点、光源では各階の床材・壁の囲み・天井の根拠。 |
 
@@ -34,7 +34,7 @@
 | 対象 | 項目名と読み方 |
 | --- | --- |
 | 部屋 | `counts.walls / fences / doors / windows / lights` は件数。`details: true` の `walls[]` は壁ID、端点、長さ、部屋基準の方角、壁を共有する相手を記録する。 |
-| 戸・窓 | `start / end` は端点。`details: true` で `parentWallId`、`sillHeightCm / openingHeightCm`、`treatment`、`segments[]`、開閉状態を取得できる。各段の `materialId / name / heightCm` は素材と高さ、`lightTransmission / lightDiffusion / windTransmission` は光透過率・光拡散・風透過率。透過率は0〜1の素材参考値。 |
+| 戸・窓 | `start / end` は端点、`widthMeters` は開口全幅。`details: true` では[建具の概要](#建具の照会)と `fixtureReferenceNote` を返す。 |
 | 光源 | `registeredRoom` は設置セルが属する部屋、`floorMaterial` は床材。天井灯の `heightCm` は設置先の天井高を表す実寸で、`heightIsReference: false` が付く。 |
 | 部屋・光源 | `verticalContext.rule` は天井の判定規則。`levels[]` は階別で、光源は `floorNumber / floorMaterial / enclosedByWalls / enclosingBuilding / inRegisteredRoom / ceiling` を返す。部屋はそれらの組合せを `groups[]` にまとめ、`subcells / samplePoint / bounds` で広さと位置を示す。 |
 
@@ -48,6 +48,24 @@
 - `vertices` は始点から順に、0始まりの `index`、`kind`（`start`・`control`・`end`）、基準セル座標 `point`、道路への接続 `roadConnected` を持つ。ワールドの地域や目印に接続する場合は `regionId` または `landmarkId` と、取得できれば `objectName` が付く。
 - 各頂点の `connections` は同じ位置に登録頂点を持つ別ルートの `routeId`・`vertexIndex`・`kind` の配列。`connectedRouteIds` は相手のIDを返す。制御点での分岐もたどれる。線同士が交差するだけでは接続にならない。
 - `segments` は隣り合う登録頂点間を順方向に並べた区間。`routeId`、`fromVertexIndex`・`toVertexIndex`、基準セル座標 `from`・`to`、`distanceMeters`、`travelModeId`・`travelModeName`・`speedPercent`、`travelReference` を持つ。手段と速度比率は同じルート内で共通。所要時間は全体と各区間を独立して分単位に切り上げるため、区間の分数を合算すると全体と一致しない場合がある。
+
+## 建具の照会
+
+戸・窓の詳細指定、部屋の `fixtures[]`、[凡例](mcp.get-map-legend.md)、[周辺](mcp.list-nearby.md)に共通の概要は、配置ごとの `id`、`kind`、親壁の `parentWallId`、端点、開口全幅、反映元の `sourcePresetName`（適用時の名称、未記録なら null）、開口下端と高さ `sillHeightCm / openingHeightCm`、`treatment`、上から順の素材名 `materials[]`。窓の `shutters` は雨戸の有無を示す。戸・窓・雨戸の開閉状態は管理しない。
+
+次の2ツールは間取りの `diagram`（`workId`、`mode: "floorplan"`、`regionId`、`facilityId`、`floorNumber`）と配置済みの建具IDを使う。呼び出し時点の作品を参照する。プリセットIDや描画IDは使わない。
+
+### get_fixtures
+
+同じ階の `ids` を1〜10件指定する。`fixtures[]` は重複を含め指定順。空配列や型違いは引数エラー。11件以上は分けて照会する。別階・不明IDが混じる場合は部分結果を返さない。
+
+位置・寸法・反映元名などに加え、`handle`（なしは null、ありは `id / name / previewSide`）と上から順の `segments[]` を返す。各段に `materialId / name / description / heightCm` と `lightTransmission / lightDiffusion / windTransmission` を含む。透過率は0〜1、拡散は none・low・high。素材なしの開口は `treatment: "opening"` で素材名と段が各照会で空配列になる。素材「開放」は単独でも `materials` の段として `open` と高さが残る。
+
+### render_fixture
+
+`id` で1件を指定し、[代表正面図](../../L5/editor.fixtures.md#開口と素材の編集)のPNGを1枚取得する。応答にはID・種別・反映元名、画像の幅と高さ、開口寸法、設置先と描画用の天井高 `ceilingHeightCm / previewCeilingHeightCm` を含む。
+
+両ツールの `fixtureReferenceNote` は意匠と寸法の読み方を示す。実際の枚数・横分割・開閉方式や各戸の取っ手位置は確定できない。取っ手の左右は正面図上の位置。光と風は雨戸の遮蔽を含まない素材の参考値であり、色や模様などは作品の設定と本文を優先する。
 
 ## 呼び出しと応答例
 
@@ -96,6 +114,10 @@
 ```
 
 ## 関連実装・テスト
+
+- [ツール定義](../../../../src/desktop/mcp/tools.ts)と[応答の組み立て](../../../../src/desktop/mcp/server.ts)で件数とPNGの返却方法を定める。
+- [`fixtureSummary`・`getFixtures`](../../../../src/features/mcp/fixtures.ts) が概要と詳細を分け、[`renderFixture`](../../../../src/features/mcp/render-fixture.ts) が正面図を生成する。
+- [建具照会の単体試験](../../../../tests/UT/L6/mcp/mcp.get-fixtures.test.ts)で10件の順序、開口と開放段、雨戸の有無と参考値を検証する。
 
 - [`routeDetails`・`routePath`](../../../../src/features/mcp/routes.ts)
 - [`queryPlaces`](../../../../src/features/mcp/place-geometry.ts)

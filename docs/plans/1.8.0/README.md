@@ -10,7 +10,7 @@
 2. [素材の再検討](fixture-adjustments.md#素材の再検討)と[大型の掘り込み引手](fixture-adjustments.md#取っ手の追加検討)の採用方針を `3330df6f` に記録し、Q13〜Q24をまとめて反映し、素材確認後に `a9804fed` でコミットした。実装版の確認用に `output/1.8.0/material-review/implemented.html` を出力した。
 3. [再検討分の検証結果](#再検討分の検証結果)を参照。素材の見た目と移行版の作品は作者確認済み。
 4. 戸・窓の新規作成で初めから開口と素材一覧を表示する変更を実装した（Q25・AI16）。[編集画面](#編集画面)の操作は作者確認済み。
-5. マージ前に正式仕様への反映と関連実装・テストの照合、操作ガイド・ライセンス照合、全体試験を行う。マージは指示待ち。
+5. `f21a1589` でMCPの説明も修正（AI17）。マージに向け、[戸・窓](../../specs/L5/editor.fixtures.md)、[保存](../../specs/L1/io.package-file.md)、[変換](../../specs/L1/converter/converter.format-migration.md)、[MCPの建具照会](../../specs/L6/mcp/mcp.get-place.md#建具の照会)と関連テストを照合した。最終確認環境は両アプリ1.8.0、macOS 27.2.1、Apple M6、メモリ32GB。
 
 ## リリースノートの方針
 

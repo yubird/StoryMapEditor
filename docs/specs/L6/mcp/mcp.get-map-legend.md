@@ -34,7 +34,8 @@
 | `selectionFilter` | object | 適用時だけ、取得時の対象外と画像で薄くする種類を返す。[表示状態と所属](#表示状態と所属)を参照。 |
 | `queriedAt` / `revision` / `sourceRenderedAt` / `changedSinceRender` | string / integer / string / boolean | [画像の参照時点](mcp.render-map.md#画像の参照時点)に従う。今回の時刻と編集通番、元画像の時刻と編集の有無。 |
 | `area` / `groups` | object / object[] | 入力画素を図面へ変換した矩形と、種別・色・パレット・表示状態別の集計（kind・count・visible、該当時は color・palette）。 |
-| `entries` | object[] | ページ内の凡例。kind と対象に応じてID・名称・色・描画位置や設定を含む。光源の markerVisible は記号の表示状態。建具の素材段・開閉値は照会時点の値。 |
+| `diagram` | object | 元画像の図面。建具のIDと組み合わせて `get_fixtures` や `render_fixture` に渡せる。 |
+| `entries` | object[] | ページ内の凡例。kind と対象に応じてID・名称・色・描画位置や設定を含む。光源の markerVisible は記号の表示状態。建具は照会時点の[概要](mcp.get-place.md#建具の照会)を含む。 |
 | `pointContext` / `fixtureReferenceNote` | object / string | 間取りの `point` または同一点の `rect` では inSite・building・room・floorMaterial と各階の verticalContext。建具に該当する場合は参考値の読み方も返す。建具の各段と上下階の項目は [get_place](mcp.get-place.md) を参照する。 |
 | `total` / `nextOffset` | integer / integer または null | 凡例の総件数と次ページ。 |
 
