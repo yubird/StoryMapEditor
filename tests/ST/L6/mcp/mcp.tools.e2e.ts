@@ -212,6 +212,10 @@ async function inspectEditor(): Promise<void> {
         expect(listing).toContainEqual(expect.objectContaining({name,description:expect.stringMatching(/selectionFilter.dimmed.*設定.*存在するとは限らない.*entries・groups/)}));
       }
       expect(listing).toContainEqual(expect.objectContaining({name:'get_editor_context', annotations:expect.objectContaining({readOnlyHint:true})}));
+      for (const name of ['get_fixtures','get_place']) {
+        expect(listing).toContainEqual(expect.objectContaining({name,description:expect.stringMatching(/窓のshutters.*雨戸の有無.*開閉状態は返さない/)}));
+        expect(listing).not.toContainEqual(expect.objectContaining({name,description:expect.stringContaining('開閉の保存値')}));
+      }
       for (const name of ['get_editor_context','get_place']) {
         expect(listing).toContainEqual(expect.objectContaining({name,description:expect.stringMatching(/equivalentLedWatts.*同程度の明るさを持つLEDランプ/)}));
       }
