@@ -1,3 +1,5 @@
+import { draftJSON } from '../../features/persistence/serialization.ts';
+import { cloneDrawing } from '../../models/tile-layer.ts';
 import { walking } from '../../features/routing/network.ts';
 import { validateRegionHeights } from '../../features/floorplan/persistence.ts';
 import type { TravelReference } from '../../features/history/work-history.ts';
@@ -68,8 +70,8 @@ export class WorldWorkStorage {
   async stageRegion(id: string, doc: MapDocument, ids: ReadonlyMap<string, string>, sources: ReadonlyMap<string, PackageStore>, leavingRegion: boolean): Promise<void> {
     await this.host.workHistory?.sync();
     validateRegionHeights(doc);
-    if (this.drafts) await this.drafts.stage(`region-${id}`, JSON.stringify(doc));
-    this.regionDrafts.set(id, { document: this.drafts ? undefined : structuredClone(doc), ids: new Map(ids), sources: new Map(sources) });
+    if (this.drafts) await this.drafts.stage(`region-${id}`, draftJSON(doc));
+    this.regionDrafts.set(id, { document: this.drafts ? undefined : cloneDrawing(doc), ids: new Map(ids), sources: new Map(sources) });
     this.rememberTravelModes(id, doc);
     if (!leavingRegion) return;
     this.draftPalettes = structuredClone(doc.palettes);
@@ -163,7 +165,7 @@ export class WorldWorkStorage {
   async stagedRegion(id: string): Promise<{ document: MapDocument; ids: Map<string, string>; sources: Map<string, PackageStore> } | undefined> {
     const references = this.regionDrafts.get(id);
     if (!references) return undefined;
-    const document = references.document ? structuredClone(references.document) : await this.drafts!.draftRegion(references.fileId ?? id);
+    const document = references.document ? cloneDrawing(references.document) : await this.drafts!.draftRegion(references.fileId ?? id);
     this.applyTravelModes(id, document);
     return { ...references, document };
   }
@@ -202,7 +204,7 @@ export class WorldWorkStorage {
     const result: PaletteReferenceChange[] = [];
     for (const { id } of this.host.state.regions) {
       const active = id === regionId;
-      const region = active ? { document: structuredClone(current), sources } : await this.readRegion(id);
+      const region = active ? { document: cloneDrawing(current), sources } : await this.readRegion(id);
       if (removed.floorplan.size) await this.loadPalettePlans(region.document, region.sources);
       for (const { facilityId, key, item } of paletteTargets(region.document)) {
         const scope = facilityId ? 'floorplan' : 'map';
@@ -236,7 +238,7 @@ export class WorldWorkStorage {
       const alternate = this.paletteStageIds.get(id) ?? crypto.randomUUID();
       this.paletteStageIds.set(id, alternate);
       const fileId = this.regionDrafts.get(id)?.fileId === alternate ? id : alternate;
-      await this.drafts!.stage(`region-${fileId}`, JSON.stringify(region.document));
+      await this.drafts!.stage(`region-${fileId}`, draftJSON(region.document));
       pending.set(id, { fileId, ids: region.ids, sources: region.sources });
     }
     for (const [id, draft] of pending) this.regionDrafts.set(id, draft);

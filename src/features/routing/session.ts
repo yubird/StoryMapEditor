@@ -1,3 +1,4 @@
+import { tileLayer } from '../../models/tile-layer.ts';
 import type { RouteFeedback } from './feedback.ts';
 import { formatRouteDistance, formatRouteTime } from './format.ts';
 import {nearLine,routeKey,levels,travelMinutes,walking,type RouteBook} from './network.ts';
@@ -90,7 +91,11 @@ export abstract class RouteSession {
       worker.onerror = failed;
       worker.onmessageerror = failed;
       const roads: CellKey[] = [];
-      for (const [key, value] of Object.entries(doc?.paint ?? {})) {
+      const terrain = tileLayer(doc?.paint);
+      if (terrain) terrain.visit(/** 道だけを探索へ渡す。@param x 列 @param y 行 @param value 素材 @returns なし */ (x,y,value) => {
+        if (value === 'road' || value === 'street') roads.push(`${x},${y}`);
+      });
+      else for (const [key, value] of Object.entries(doc?.paint ?? {})) {
         if (value === 'road' || value === 'street') roads.push(key as CellKey);
       }
       worker.postMessage({roads,lines:this.book?.routes??[],stopRouteIds:this.stopRouteIds,stops:this.stops,tunnels:doc?.tunnels ?? []});

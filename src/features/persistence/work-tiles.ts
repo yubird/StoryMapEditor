@@ -1,3 +1,4 @@
+import { pixelView, tileLayer, type PixelTile } from '../../models/tile-layer.ts';
 import { convertLabelCoordinates } from './label-coordinates.ts';
 import { unpackEntry } from './work-compression.ts';
 import { PAINTS } from '../../models/map.ts';
@@ -91,11 +92,17 @@ function checkedLayer(value: unknown, index: Index, colors: Record<string, strin
   return value as Layer;
 }
 
-/** レイヤーを目録の座標に展開する。@param read タイル取得 @param prefix レイヤーパス @param layer タイル一覧 @param verified 検証済みの一式か @returns 編集用セル */
-async function restoreLayer(read: ReadTileFile, prefix: string, layer: Layer, verified: boolean): Promise<Record<string, string> | string[]> {
+/** レイヤーを目録の座標に展開する。@param read タイル取得 @param prefix レイヤーパス @param layer タイル一覧 @param verified 検証済みの一式か @param numeric 画素を保持するか @returns 編集用セル */
+async function restoreLayer(read: ReadTileFile, prefix: string, layer: Layer, verified: boolean, numeric: boolean): Promise<unknown> {
+  const tiles: PixelTile[] = [];
   const entries: Record<string, string> = {}, cells: string[] = [], palette = layer.palette;
   for (const { tileId, x, y, width, height } of layer.tiles) {
     const pixels = await decodeTilePng(await read(prefix + '/' + tileId + '.png'), width, height, palette?.length ?? 0, verified);
+    if (numeric) {
+      if (!verified && !pixels.some(Boolean)) throw new Error('全画素が空のタイルがあります。');
+      tiles.push({ x, y, width, height, pixels });
+      continue;
+    }
     let occupied = false;
     for (let i = 0; i < pixels.length; i++) {
       const value = pixels[i];
@@ -107,18 +114,18 @@ async function restoreLayer(read: ReadTileFile, prefix: string, layer: Layer, ve
     }
     if (!verified && !occupied) throw new Error('全画素が空のタイルがあります。');
   }
-  return palette ? entries : cells;
+  return numeric ? pixelView({tiles,palette}) : palette ? entries : cells;
 }
 
-/** 図面のタイルを編集用のセル表現に復元する。@param read ファイル取得 @param path 図面パス @param drawing 図面の編集項目 @param dimensions 図面寸法 @param kind 図面の種類 @param verified 検証済みの同一ファイルを読むか @returns 完了 */
-export async function restoreDrawingTiles(read: ReadTileFile, path: string, drawing: Document, dimensions: Document, kind: Kind, verified = false): Promise<void> {
+/** 図面のタイルを編集用のセル表現に復元する。@param read ファイル取得 @param path 図面パス @param drawing 図面の編集項目 @param dimensions 図面寸法 @param kind 図面の種類 @param verified 検証済みの同一ファイルを読むか @param numeric 検証時も画素を保持するか @returns 完了 */
+export async function restoreDrawingTiles(read: ReadTileFile, path: string, drawing: Document, dimensions: Document, kind: Kind, verified = false, numeric = verified || kind === 'world'): Promise<void> {
   const base = 'tiles/' + path + '/', raw = JSON.parse(decoder.decode(await read(base + 'index.json')));
   const index = verified ? raw as Index : checkedIndex(raw, drawingIndex(dimensions, kind)), layers = definitions(kind), ranges = labels(drawing);
   if (!verified && (Object.keys(index.layers).length !== layers.length || Object.keys(index.labelMasks).length !== ranges.length)) throw new Error('図面とタイル目録のレイヤーが一致しません。');
   for (const { path: layerPath, field, colors } of layers) {
     if (Object.hasOwn(drawing, field)) throw new Error('図面JSONにタイル対象のセルデータがあります。');
     const layer = verified ? index.layers[layerPath] : checkedLayer(index.layers[layerPath], index, colors, layerPath);
-    drawing[field] = await restoreLayer(read, base + layerPath, layer, verified);
+    drawing[field] = await restoreLayer(read, base + layerPath, layer, verified, numeric);
   }
   const maskIds = new Set<string>();
   for (const range of ranges) {
@@ -126,7 +133,7 @@ export async function restoreDrawingTiles(read: ReadTileFile, path: string, draw
     if (typeof maskId !== 'string' || !maskUuid.test(maskId) || maskIds.has(maskId) || Object.hasOwn(range, 'cells')) throw new Error('名称範囲のマスク参照が不正です。');
     maskIds.add(maskId);
     const layer = verified ? index.labelMasks[maskId] : checkedLayer(index.labelMasks[maskId], index, undefined, 'labels');
-    range.cells = await restoreLayer(read, base + 'labels/' + maskId, layer, verified);
+    range.cells = await restoreLayer(read, base + 'labels/' + maskId, layer, verified, numeric);
   }
   if (!verified) {
     if (kind === 'floor' && 'walkable' in drawing) throw new Error('間取りには通行可能域を保存できません。');
@@ -172,9 +179,15 @@ function moveInterval(start: number, size: number, limit: number, division: numb
 
 /** 編集したレイヤーを前回のタイルIDと領域を使って保存する。@param source 前回のファイル @param output 新しいファイル @param path レイヤーのパス @param index 図面目録 @param data セルデータ @param mapping 行・列編集後の位置対応 @param colors 素材色、省略時はマスク @param previous 前回のレイヤー目録 @returns 保存したレイヤー目録 */
 async function saveLayer(source: TileFiles, output: TileFiles, path: string, index: Index, data: unknown, mapping: PixelMapping, colors?: Record<string, string>, previous?: Layer): Promise<Layer> {
-  const cells = colors ? Object.entries(object(data)) : (data as string[]).map(/** マスクのセルを値に変換する。@param cell セル @returns セルと値 */ cell => [cell, 255] as const);
+  const numeric = tileLayer(data);
+  const cells = numeric ? [] : colors ? Object.entries(object(data)) : (data as string[]).map(/** マスクのセルを値に変換する。@param cell セル @returns セルと値 */ cell => [cell, 255] as const);
   const palette = colors ? [...(previous?.palette ?? [null, ...Object.keys(colors).filter(/** 山は使用時に追加する。@param id 素材ID @returns 初期パレットに含めるか */ id => id !== 'mountain')])] : undefined;
   if (palette && colors) {
+    if (numeric) {
+      const used = new Set<string>();
+      numeric.visit(/** 初出素材の順序を得る。@param _x 列 @param _y 行 @param material 素材 @returns なし */ (_x,_y,material) => { used.add(material); });
+      for (const id of used) if (Object.hasOwn(colors,id) && !palette.includes(id)) palette.push(id);
+    }
     for (const [, material] of cells) {
       if (typeof material === 'string' && Object.hasOwn(colors, material) && !palette.includes(material)) palette.push(material);
     }
@@ -200,10 +213,30 @@ async function saveLayer(source: TileFiles, output: TileFiles, path: string, ind
     }
   }
   let nextId = highestId < Number.MAX_SAFE_INTEGER ? highestId + 1 : 1;
-  for (const [key, material] of cells) {
+  if (numeric) {
+    if (!!colors !== !!numeric.data.palette) throw new Error('タイルの種類が一致しません。');
+    const remap = numeric.data.palette?.map(/** 保存先の番号へ変換する。@param id 素材 @returns 保存番号 */ id => palette!.indexOf(id));
+    for (const t of numeric.data.tiles) {
+      const group = existing.get(Math.floor(t.x/tileSize)+','+Math.floor(t.y/tileSize));
+      const match = group?.find(/** 前回と同じ矩形を探す。@param entry 候補 @returns 同じ矩形か */ ({tile}) =>
+        tile.x === t.x && tile.y === t.y && tile.width === t.width && tile.height === t.height);
+      if (match && (!remap || remap.every(/** 番号の互換を調べる。@param v 新番号 @param i 旧番号 @returns 一致するか */ (v,i) => v === i))) {
+        if (t.pixels.some(Boolean)) { match.pixels = new Uint8Array(t.pixels); used.add(match); }
+        continue;
+      }
+      for (let i=0; i<t.pixels.length; i++) {
+        const v = t.pixels[i];
+        if (v) put(t.x+i%t.width,t.y+Math.floor(i/t.width),remap ? remap[v] : 255);
+      }
+    }
+  } else for (const [key, material] of cells) {
     const [x, y] = key.split(',').map(Number);
-    const value = palette ? palette.indexOf(material as string) : 255;
-    if (!Number.isSafeInteger(x) || !Number.isSafeInteger(y) || x < 0 || y < 0 || x >= index.width || y >= index.height || key !== x + ',' + y || value < 1) throw new Error('タイルへ保存するセルが不正です。');
+    if (key !== x + ',' + y) throw new Error('タイルへ保存するセルが不正です。');
+    put(x,y,palette ? palette.indexOf(material as string) : 255);
+  }
+  /** 位置やパレットが変わった画素を保存先へ配置する。@param x 列 @param y 行 @param value 保存番号 @returns なし */
+  function put(x:number,y:number,value:number): void {
+    if (!Number.isSafeInteger(x) || !Number.isSafeInteger(y) || x < 0 || y < 0 || x >= index.width || y >= index.height || !Number.isInteger(value) || value < 1) throw new Error('タイルへ保存するセルが不正です。');
     const col = Math.floor(x / tileSize), row = Math.floor(y / tileSize), block = col + ',' + row;
     const old = existing.get(block) ?? [];
     let entry = old.find(/** セルを含む既存タイルを選ぶ。@param candidate タイル @returns セルを含むか */ candidate => contains(candidate.tile, x, y));
@@ -342,7 +375,7 @@ export class WorkTileArchive {
   async restore(path: string, drawing: Document, dimensions: Document, kind: Kind, capture?: TileFiles): Promise<void> {
     const expected = new Set(this.entries.get(path));
     const read = this.read;
-    await restoreDrawingTiles(load, path, drawing, dimensions, kind);
+    await restoreDrawingTiles(load, path, drawing, dimensions, kind, false, kind === 'world' || !!capture);
     if (expected.size) throw new Error('図面に目録外のタイルファイルがあります。');
     /** 目録で使ったファイルを取り除いてから読む。@param name ファイルパス @returns 展開済みバイト列 */
     async function load(name: string): Promise<Uint8Array<ArrayBuffer>> {

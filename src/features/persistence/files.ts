@@ -1,3 +1,4 @@
+import { cloneDrawing, tileLayer } from '../../models/tile-layer.ts';
 import { PRESET_LIMIT } from '../../models/presets.ts';
 import { readRoutes } from '../routing/persistence.ts';
 import { walking, type TravelMode } from '../routing/network.ts';
@@ -38,7 +39,13 @@ export function parseMapModelValue(source: unknown, paletteMaximum: 20 | typeof 
     for (const value of names[kind]) { const name = text(value).trim(); if (!name || doc.objectNames[kind].includes(name)) throw new Error('設置物の名称履歴が不正です。'); doc.objectNames[kind].push(name); }
   }
   const paint = object(raw.paint);
-  for (const [value, material] of Object.entries(paint)) {
+  const pixels = tileLayer(paint);
+  if (pixels) {
+    pixels.visit(/** 座標系と素材を編集モデルの制約でも確認する。@param x 列 @param y 行 @param id 素材 @returns なし */ (x,y,id) => {
+      if (x<0 || y<0 || x>=doc.cols*doc.division || y>=doc.rows*doc.division || !Object.hasOwn(PAINTS,id)) throw new Error('塗りの種類が不正です。');
+    });
+    doc.paint = cloneDrawing(paint) as typeof doc.paint;
+  } else for (const [value, material] of Object.entries(paint)) {
     const at = readCells([value], doc)[0]; if (typeof material !== 'string' || !Object.hasOwn(PAINTS, material)) throw new Error('塗りの種類が不正です。'); doc.paint[at] = material as keyof typeof PAINTS;
   }
   for (const [value, state] of Object.entries(object(raw.tracks ?? {}))) {

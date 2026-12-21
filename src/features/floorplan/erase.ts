@@ -1,3 +1,4 @@
+import { cloneDrawing } from '../../models/tile-layer.ts';
 import { point, position } from '../../utils/grid.ts';
 import { fixtureOffsets, wallLength } from './document.ts';
 import type { Floorplan, PlanWall } from './model.ts';
@@ -24,7 +25,7 @@ export function cutWall(source: Floorplan, wallId: string, offset: number): Floo
 }
 /** 残す区間ごとに親壁と建具の相対座標を再構成する。@param source 元の間取り @param wall 元の壁 @param ranges 残す始点・終点の距離 @returns 編集候補と削除建具数 */
 function partitionWall(source: Floorplan, wall: PlanWall, ranges: number[][]): { plan: Floorplan; removedFixtures: number } {
-  const plan = structuredClone(source), n = source.division;
+  const plan = cloneDrawing(source), n = source.division;
   const origin = position(wall.start, n), end = position(wall.end, n), dx = Math.sign(end.x - origin.x), dy = Math.sign(end.y - origin.y);
   const pieces: { wall: PlanWall; start: number; end: number }[] = [];
   for (const [start, stop] of ranges) {
@@ -32,7 +33,7 @@ function partitionWall(source: Floorplan, wall: PlanWall, ranges: number[][]): {
     pieces.push({ start, end: stop, wall: { ...wall, id: pieces.length ? crypto.randomUUID() : wall.id, start: point(origin.x + dx * start, origin.y + dy * start, n), end: point(origin.x + dx * stop, origin.y + dy * stop, n) } });
   }
   plan.walls = [];
-  for (const item of source.walls) { if (item.id === wall.id) for (const piece of pieces) plan.walls.push(piece.wall); else plan.walls.push(structuredClone(item)); }
+  for (const item of source.walls) { if (item.id === wall.id) for (const piece of pieces) plan.walls.push(piece.wall); else plan.walls.push(cloneDrawing(item)); }
   plan.fixtures = []; let removedFixtures = 0;
   for (const fixture of source.fixtures) {
     if (fixture.parentId !== wall.id) { plan.fixtures.push(structuredClone(fixture)); continue; }

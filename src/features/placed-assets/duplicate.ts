@@ -1,3 +1,4 @@
+import { cloneDrawing } from '../../models/tile-layer.ts';
 import { objectLabelPosition } from './objects.ts';
 import type { Cell, CellKey, Division, Facility } from '../../models/map.ts';
 import type { PlanObject } from './objects.ts';
@@ -32,7 +33,7 @@ function renewPlanIds(item: Facility): void {
 }
 /** 設置物・施設の形状と名称位置を保ち、新しい原点へ独立したコピーを作る。@param source コピー元 @param oldDivision コピー時の分割数 @param division 貼付先の分割数 @param origin 貼付先の原点（サブガイド） @returns コピー @throws 粗い刻みへ変換できない形状 */
 export function duplicatePlaced<T extends Facility | PlanObject>(source: T, oldDivision: Division, division: Division, origin: Cell): T {
-  const item = structuredClone(source), original = position(source.origin, oldDivision), label = position(source.label, oldDivision), shape: Partial<Record<CellKey, string>> = {};
+  const item = cloneDrawing(source), original = position(source.origin, oldDivision), label = position(source.label, oldDivision), shape: Partial<Record<CellKey, string>> = {};
   for (const at of source.cells) shape[at] = 'occupied'; item.cells = Object.keys(resample(shape, oldDivision, division)) as CellKey[];
   item.id = crypto.randomUUID(); item.origin = point(origin.x, origin.y, division);
   if ('floorplanId' in item) delete item.floorplanId;

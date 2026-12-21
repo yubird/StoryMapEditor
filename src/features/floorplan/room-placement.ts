@@ -1,3 +1,4 @@
+import { cloneDrawing } from '../../models/tile-layer.ts';
 import { placeRoomLights } from '../lights/model.ts';
 import { validatePillars, pillarCells } from './pillars.ts';
 import { validateObjects } from '../placed-assets/objects.ts';
@@ -19,7 +20,7 @@ export function placeRegisteredRoom(source: Floorplan, id: string, delta: Cell, 
   const plan = merge ? mergeRoomWalls(candidate, ids) : candidate, retained: PlanRoom[] = [], released: string[] = [];
   for (const item of source.rooms) {
     if (item.id === id && !copyWhole) continue;
-    if (roomMatches(source, item) && !roomMatches(plan, item)) released.push(item.name); else retained.push(structuredClone(item));
+    if (roomMatches(source, item) && !roomMatches(plan, item)) released.push(item.name); else retained.push(cloneDrawing(item));
   }
   const cells: CellKey[] = []; for (const value of room.cells) { const at = cell(value); cells.push(key(at.x + delta.x, at.y + delta.y)); }
   const placed = { ...room, id: copyWhole ? crypto.randomUUID() : room.id, name: room.name, cells };

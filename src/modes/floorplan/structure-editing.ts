@@ -1,3 +1,4 @@
+import { cloneDrawing } from '../../models/tile-layer.ts';
 import { ceilingHeight, MIN_CEILING_CM, MAX_CEILING_CM } from '../../features/fixture-presets/model.ts';
 import { roomAt } from '../../features/floorplan/rooms.ts';
 import { reconcileBuildingHeights, buildingLabelCenter, buildingAt, buildingSeed, confirmedBuildingSelection, validateBuildingOverlap, detectBuilding, connectsBuilding, updateBuilding, type PlanBuilding } from '../../features/floorplan/buildings.ts';
@@ -124,7 +125,7 @@ export class FloorplanStructureEditing {
       if (!name || name.length > 300) throw new Error('建物名を1〜300文字で入力してください。');
       if (!Number.isFinite(fontSize) || fontSize < 4 || fontSize > 72) throw new Error('文字サイズは4〜72で指定してください。');
       validateBuildingOverlap(root, detected);
-      const next = structuredClone(root), id = crypto.randomUUID();
+      const next = cloneDrawing(root), id = crypto.randomUUID();
       (next.buildings ??= []).push({ name, subtitle: values.subtitle.trim(), fontSize, ceilingHeightCm: height, id, anchor: seed.at,
         ...(seed.wallId ? { anchorWallId: seed.wallId } : {}), selection: detected, needsReview: false, label: buildingLabelCenter(root, detected) });
       reconcileBuildingHeights(root, next, detected, 'register');
@@ -164,7 +165,7 @@ export class FloorplanStructureEditing {
       if (!values) return;
       const height = ceilingHeight(Number(values.ceiling));
       if (height === oldHeight) return;
-      const next = structuredClone(root);
+      const next = cloneDrawing(root);
       const edited = next.buildings!.find(/** 対象棟を探す。@param item 登録棟 @returns 同じ棟か */ item => item.id === building.id)!;
       edited.ceilingHeightCm = height;
       if (reconcileBuildingHeights(root, next, edited.selection, 'height')) {
@@ -228,7 +229,7 @@ export class FloorplanStructureEditing {
     const review=this.buildingReview;if(!review)return;
     if(this.editor.facility()?.floorplan!==review.root){this.cancelBuildingReview();throw new Error('間取りが変更されたため、もう一度範囲を確認してください。');}
     if(review.merged.length){const answer=await this.host.dialog.open('建物を併合',[],`建物「${review.name}」に${review.merged.map(/** 併合相手を説明する。@param item 建物 @returns 名称 */item=>`「${item.name}」`).join('、')}を併合します。接続先の建物は独立管理されなくなり、名称と補足が失われます。`,undefined,'併合する');if(!answer)return;}
-    const next=structuredClone(review.root);updateBuilding(next,review.buildingId,review.merged.map(/** 承認されたIDを得る。@param item 建物 @returns ID */item=>item.id),review.candidate);
+    const next=cloneDrawing(review.root);updateBuilding(next,review.buildingId,review.merged.map(/** 承認されたIDを得る。@param item 建物 @returns ID */item=>item.id),review.candidate);
     reconcileBuildingHeights(review.root, next, review.candidate);
     if (!await this.editor.reviewFixtures(next)) { this.cancelBuildingReview(); return; }
     const before=editSnapshot(this.host.document(),this.editor.activeId!);

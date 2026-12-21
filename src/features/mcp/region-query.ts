@@ -1,3 +1,4 @@
+import { tileLayer } from '../../models/tile-layer.ts';
 import { routeInArea, routeSpeeds } from './routes.ts';
 import { levels, nearLine, routeKey, travelMinutes, type LineRoute } from '../routing/network.ts';
 import { tunnelGeometry, tunnelPartsIn } from './tunnel-geometry.ts';
@@ -111,7 +112,14 @@ function inspectArea(args:RegionArgs,surface:Surface,paint:PaintLayer,tracks:Tra
   if (right<=left || bottom<=top) throw new Error('範囲が地域と重なりません。');
   const counts=new Map<Paint,number>();
   let unpainted=(Math.ceil(right)-Math.floor(left))*(Math.ceil(bottom)-Math.floor(top));
-  for (const [at,kind] of Object.entries(paint)) {
+  const numeric = tileLayer(paint);
+  if (numeric) numeric.visit(/** 矩形に重なる地形を集計する。@param x 列 @param y 行 @param id 地形 @returns なし */ (x,y,id) => {
+    if (x+1>left && x<right && y+1>top && y<bottom) {
+      counts.set(id as Paint,(counts.get(id as Paint) ?? 0)+1);
+      unpainted--;
+    }
+  });
+  else for (const [at,kind] of Object.entries(paint)) {
     const p=cell(at as CellKey);
     if (kind && p.x+1>left && p.x<right && p.y+1>top && p.y<bottom) {counts.set(kind,(counts.get(kind) ?? 0)+1);unpainted--;}
   }
@@ -189,7 +197,11 @@ export function queryRegion({name,args,surface,current}:RegionRequest,paint:Pain
   let walk=current.walk;
   if (args.stops) {
     const roads=new Set<CellKey>();
-    for (const [at,kind] of Object.entries(paint)) if (kind==='road' || kind==='street') roads.add(at as CellKey);
+    const numeric = tileLayer(paint);
+    if (numeric) numeric.visit(/** 探索対象の道を抽出する。@param x 列 @param y 行 @param id 素材 @returns なし */ (x,y,id) => {
+      if (id==='road' || id==='street') roads.add(`${x},${y}`);
+    });
+    else for (const [at,kind] of Object.entries(paint)) if (kind==='road' || kind==='street') roads.add(at as CellKey);
     const used:CellKey[]=[], stopRouteIds: (string | undefined)[]=[];
     stops=[];
     for (const stop of args.stops) {

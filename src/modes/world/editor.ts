@@ -1,3 +1,6 @@
+import { draftJSON } from '../../features/persistence/serialization.ts';
+import { tileDrawing } from '../../models/tile-layer.ts';
+import { cloneDrawing } from '../../models/tile-layer.ts';
 import { RouteFeedback } from '../../features/routing/feedback.ts';
 import { DraftController } from '../../features/draft-images/controller.ts';
 import type { DraftPlacement } from '../../features/draft-images/model.ts';
@@ -56,7 +59,7 @@ import { PAINTS, type Cell, type CellKey, type Edge, type NameRange, type Paint 
 import { bounds, center, key, point, rectangle } from '../../utils/grid.ts';
 import { drawDocument, invalidateMapRendering, drawnLabelHit, reuseMapRendering } from '../../features/canvas/render.ts';
 import { invalidateMapCell } from '../../features/canvas/map-blocks.ts';
-import { paintTerrain } from '../../features/brush/stairs.ts';
+import { paintTerrain, paintTerrainAt } from '../../features/brush/stairs.ts';
 import { BrushLineTool, type LineBrushContext } from '../../features/brush/line-tool.ts';
 import { lineFootprint } from '../../features/brush/line.ts';
 import { isBrushReplay } from '../../features/brush/replay.ts';
@@ -92,7 +95,7 @@ export class WorldEditor {
   get lightPresets(): Preset[] { return this.state.lightPresets ?? [{...standard}]; }
   /** 確定した光源プリセットを作品履歴に記録する。@param presets 共有一覧 @returns なし */
   setLightPresets(presets: Preset[]): void {
-    const before = structuredClone(this.state);
+    const before = cloneDrawing(this.state);
     this.state.lightPresets = structuredClone(presets);
     this.commit(before);
   }
@@ -152,7 +155,8 @@ export class WorldEditor {
   constructor(info: WorldDocument | WorldState, withSaveProgress: (save: () => Promise<boolean>) => Promise<boolean>, source?: WorkPackage, private onRegion?: OpenWorkRegion, private onGlobal?: (action: EditorCommand) => void, paletteEditor?: PaletteEditor, panels?: ExtensionPanels) {
     this.panels = panels ?? new ExtensionPanels(this.toggleStandalonePanel.bind(this));
     this.paletteEditor = paletteEditor ?? new PaletteEditor();
-    this.state = 'drawing' in info ? structuredClone(info) : worldState(info);
+    this.state = 'drawing' in info ? cloneDrawing(info) : worldState(info);
+    tileDrawing(this.state.drawing);
     if (!source) this.state.drawing.editGrid ??= {};
     const editor = this;
     this.storage = new WorldWorkStorage({
@@ -247,7 +251,7 @@ export class WorldEditor {
       this.cancelGesture(); this.brush.cancel();
       if (this.storage.drafts) {
         await this.workHistory?.sync();
-        await this.storage.drafts.stage('world', JSON.stringify(this.stateWithViewport()));
+        await this.storage.drafts.stage('world', draftJSON(this.stateWithViewport()));
       }
       return source.floorplans.has(id) ? source : this.storage.regionArchive.get(id)!;
     }, this.state.info.name, this.validation.verifiedPlans.get(id) ?? [], prepared);
@@ -289,7 +293,7 @@ export class WorldEditor {
       if (action.startsWith('add-')) { await this.extend(action.slice(4) as Edge); return; }
       if (action === 'rename') {
         const values = await this.renameDialog.open('作品名を変更', [{ id: 'name', label: '作品名', value: this.state.info.name }]);
-        if (values?.name.trim()) { const before = structuredClone(this.state); this.state.info.name = this.state.drawing.name = values.name.trim(); this.commit(before); } return;
+        if (values?.name.trim()) { const before = cloneDrawing(this.state); this.state.info.name = this.state.drawing.name = values.name.trim(); this.commit(before); } return;
       }
       if (action === 'scenario') { await this.configureScenario(); return; }
       if (action === 'palette') { await this.showHistoryPalette(); return; }
@@ -298,11 +302,11 @@ export class WorldEditor {
       if (action === 'palette-select') { await this.selectPaletteColor(); return; }
       if (action === 'name-center') {
         const label = this.state.drawing.labels.find(/** 選択範囲を探す。@param item 範囲 @returns 選択中か */ item => item.id === this.selectedLabel);
-        if (label) { const before = structuredClone(this.state); label.label = center(label.cells, 1); this.commit(before); }
+        if (label) { const before = cloneDrawing(this.state); label.label = center(label.cells, 1); this.commit(before); }
         return;
       }
       if (action === 'name-edit' && this.selectedLabel) { this.beginShape(); return; }
-      if (action === 'name-font' && this.selectedLabel) { const label = this.state.drawing.labels.find(/** 対象を探す。@param item 名称範囲 @returns 一致するか */ item => item.id === this.selectedLabel); if (label) { const size = await editNameRangeFont(this.dialog, 'world', label); if (size !== null) { const before = structuredClone(this.state); label.fontSize = size; this.commit(before); } } return; }
+      if (action === 'name-font' && this.selectedLabel) { const label = this.state.drawing.labels.find(/** 対象を探す。@param item 名称範囲 @returns 一致するか */ item => item.id === this.selectedLabel); if (label) { const size = await editNameRangeFont(this.dialog, 'world', label); if (size !== null) { const before = cloneDrawing(this.state); label.fontSize = size; this.commit(before); } } return; }
       if (action === 'name-make' && this.nameCells.size) { await this.createLabel([...this.nameCells]); return; }
       if (action === 'name-clear') { this.nameCells.clear(); this.update(); return; }
       if (action === 'terrain-to-name' && !excluded.has('name-place') && this.selectedCell) { await this.createLabel([key(this.selectedCell.x, this.selectedCell.y)], true); return; }
@@ -316,7 +320,7 @@ export class WorldEditor {
 
     if (this.storage.saving) { this.update(); return; }
     if (event.target !== this.root.querySelector('select')) return;
-    const before = structuredClone(this.state); this.state.info.north = this.state.drawing.north = (event.target as HTMLSelectElement).value as Edge; this.commit(before);
+    const before = cloneDrawing(this.state); this.state.info.north = this.state.drawing.north = (event.target as HTMLSelectElement).value as Edge; this.commit(before);
   }
   /** ブラシサイズの表示を更新する。@param なし @returns なし */
   private input(): void { const size = this.brushSize(), distance = size * this.state.info.cellKilometers; this.root.querySelector('.world-brush-size')!.textContent = `${size}セル`; this.root.querySelector('.world-brush-info')!.textContent = `${size} × ${size}セル（${distance} km × ${distance} km）`; this.requestRender(); }
@@ -376,7 +380,7 @@ export class WorldEditor {
       void this.placePoint(this.tool, this.integer(at));
       return;
     }
-    const before = structuredClone(this.state), start = this.integer(at); this.gesture = { start, last: start, before };
+    const before = cloneDrawing(this.state), start = this.integer(at); this.gesture = { start, last: start, before };
     if (panning) { this.gesture.pan = { x: event.clientX, y: event.clientY, left: this.stage.scrollLeft, top: this.stage.scrollTop }; this.canvas.style.cursor = 'grabbing'; return; }
     const doc = this.state.drawing;
     if (this.tool === 'name' || this.tool === 'name-brush') {
@@ -384,7 +388,7 @@ export class WorldEditor {
     }
     if (this.tool === 'select') {
       const selected = doc.labels.find(/** 選択中の範囲を探す。@param item 名称範囲 @returns 一致するか */ item => item.id === this.selectedLabel);
-      if (selected && rectangularName(selected.cells) && !event.metaKey && !event.ctrlKey) { const b = bounds(selected.cells); if (handleHit((at.x - b.x - b.width) * this.scale, (at.y - b.y - b.height) * this.scale)) { this.gesture.label = structuredClone(selected); this.gesture.labelMode = 'resize'; this.update(); return; } }
+      if (selected && rectangularName(selected.cells) && !event.metaKey && !event.ctrlKey) { const b = bounds(selected.cells); if (handleHit((at.x - b.x - b.width) * this.scale, (at.y - b.y - b.height) * this.scale)) { this.gesture.label = cloneDrawing(selected); this.gesture.labelMode = 'resize'; this.update(); return; } }
       this.selectedLandmark = null; this.selectedRegion = null; this.selectedLabel = null; this.selectedCell = null;
       const comment = excluded.has('comment') ? undefined : hitCommentMarker(this.state.commentData.comments.filter(/** ワールド図面のコメントを残す。@param item コメント @returns ワールドのコメントか */ item => item.commentTarget === 'world'), at, this.scale, worldCommentMarker.bind(null, this.state, this.scale), false);
       const region = pointRegion ?? named?.region, landmark = flag ?? named?.landmark;
@@ -405,7 +409,7 @@ export class WorldEditor {
         this.clearStatus();
       } else {
         const label = this.labelAt(at);
-        if (label) { this.selectedLabel = label.id; this.gesture.label = structuredClone(label); this.gesture.labelMode = event.metaKey || event.ctrlKey ? 'label' : 'move'; if (this.gesture.labelMode === 'label') this.gesture.start = at; }
+        if (label) { this.selectedLabel = label.id; this.gesture.label = cloneDrawing(label); this.gesture.labelMode = event.metaKey || event.ctrlKey ? 'label' : 'move'; if (this.gesture.labelMode === 'label') this.gesture.start = at; }
         else this.selectedCell = inside && !excluded.has(doc.paint[key(start.x,start.y)] ?? '') ? start : null;
       }
     } else if (this.tool === 'measure') this.measure = { start: { x: start.x + .5, y: start.y + .5 }, end: { x: start.x + .5, y: start.y + .5 } };
@@ -515,9 +519,9 @@ export class WorldEditor {
       if (this.tool === 'name-brush') {
         updateNameRangeCells(this.nameCells, [at], !!this.gesture?.erase);
         invalidateMapCell(doc, at);
-      } else if (this.tool !== 'erase') paintTerrain(doc, at, this.tool as Paint);
+      } else if (this.tool !== 'erase') paintTerrainAt(doc,x,y,this.tool as Paint);
       else {
-        if (erased.has('terrain')) paintTerrain(doc, at);
+        if (erased.has('terrain')) paintTerrainAt(doc,x,y);
         else invalidateMapCell(doc, at);
         if (erased.has('landmark')) this.state.landmarks = this.state.landmarks.filter(/** ブラシに含まれる目印を除く。@param item 目印 @returns 残すか */ item => item.position.X !== x || item.position.Y !== y);
       }
@@ -537,7 +541,7 @@ export class WorldEditor {
   /** 共通ペンが確定した範囲を一度の履歴へ反映する。@param cells 塗るセル @returns なし */
   /** ペンや矩形の確定セルを一操作として塗る。@param cells 塗るセル @returns なし */
   private applyPen(cells: CellKey[]): void {
-    const before = structuredClone(this.state);
+    const before = cloneDrawing(this.state);
     this.paintCells(cells);
     if (this.tool === 'name-brush') this.update(); else this.commit(before);
   }
@@ -566,7 +570,7 @@ export class WorldEditor {
   private applyShape(id: string, cells: CellKey[]): void {
     const label = this.state.drawing.labels.find(/** 編集対象を探す。@param item 名称範囲 @returns 一致するか */ item => item.id === id);
     if (!label) throw new Error('形状編集の対象が切り替わりました。');
-    const before = structuredClone(this.state);
+    const before = cloneDrawing(this.state);
     applyNameRangeCells(label, new Set(cells), 1, 'world');
     this.commit(before);
   }
@@ -596,7 +600,7 @@ export class WorldEditor {
   /** 選択したセルから名称範囲を作成する。@param cells 範囲セル @param convertTerrain 元の地形を消すか @returns 完了 */
   private async createLabel(cells: CellKey[], convertTerrain = false): Promise<void> {
     const label = await editNameRange(this.dialog, 'world', this.state.palette, cells, 1, undefined, convertTerrain ? '地形を名称範囲に変換' : '名称範囲'); if (!label) return;
-    const before = structuredClone(this.state); if (convertTerrain) { for (const at of cells) paintTerrain(this.state.drawing, at); this.selectedCell = null; } this.state.drawing.labels.push(label); this.nameCells.clear(); this.selectedLabel = label.id; this.tool = 'select'; this.commit(before);
+    const before = cloneDrawing(this.state); if (convertTerrain) { for (const at of cells) paintTerrain(this.state.drawing, at); this.selectedCell = null; } this.state.drawing.labels.push(label); this.nameCells.clear(); this.selectedLabel = label.id; this.tool = 'select'; this.commit(before);
   }
   /** セル中央からの距離を確認して新規配置を始める。既存の目印はその場で編集する。@param tool 配置ツール @param at 基準セル @returns 完了 */
   private async placePoint(tool: 'region' | 'landmark' | 'comment', at: Cell): Promise<void> {
@@ -619,7 +623,7 @@ export class WorldEditor {
     if (creating) fields.push({ id: 'palette', label: '色（ワールド用パレット）', type: 'palette', value: item.paletteId, palette: this.state.palette });
     const values = await this.dialog.open(creating ? '目印を置く' : '表示を設定', fields);
     if (!values?.name.trim()) return;
-    const before = structuredClone(this.state);
+    const before = cloneDrawing(this.state);
     item.name = values.name.trim(); item.subtitle = values.subtitle.trim();
     item.writing = selectedWriting(values.writing); item.fontSize = Number(values.size); item.labelSide = selectedLabelSide(values.labelSide);
     if (values.labelGap) item.labelGap = Number(values.labelGap);
@@ -662,7 +666,7 @@ export class WorldEditor {
   /** パレットをワールドの参照先へ反映する。@param result 確定したパレット @returns 反映できたか */
   private applyWorldPalette({ world: entries }: PaletteEditResult): boolean {
     if (!entries) return false;
-    const before = structuredClone(this.state), colors = new Map(entries.map(/** 色IDの対応を作る。@param item 色 @returns IDと定義 */ item => [item.id, item])); this.state.palette = entries;
+    const before = cloneDrawing(this.state), colors = new Map(entries.map(/** 色IDの対応を作る。@param item 色 @returns IDと定義 */ item => [item.id, item])); this.state.palette = entries;
     for (const item of this.state.landmarks) if (!colors.has(item.paletteId)) item.paletteId = entries[0].id;
     for (const item of this.state.drawing.labels) { const color = colors.get(item.paletteId ?? 'standard') ?? entries[0]; item.paletteId = color.id; item.fillColor = color.color; }
     this.commit(before);
@@ -750,7 +754,7 @@ export class WorldEditor {
 
   /** 確定した構成を反映し、開いたままフォームを更新する。@param layers シナリオ構成 @returns なし */
   private applyScenario(layers: WorldState['scenarioLayers']): void {
-    const before = structuredClone(this.state);
+    const before = cloneDrawing(this.state);
     this.state.scenarioLayers = layers;
     trimScenarioItems(this.state.commentData, layers.length);
     this.commit(before);
@@ -764,7 +768,7 @@ export class WorldEditor {
     try {
       const original = 'commentId' in target ? target : undefined;
       const input = await commentDialog(this.dialog, layers, data, original); if (!input) return;
-      const before = structuredClone(this.state);
+      const before = cloneDrawing(this.state);
       applyComment(data, input, target, original);
       this.commit(before);
     } catch (error) { this.notify(error instanceof Error ? error.message : 'コメントを作成できません。'); }
@@ -778,14 +782,14 @@ export class WorldEditor {
     if (region) {
       const name = region.name ?? this.regionSummaries.get(region.id)?.name; if (!name) throw new Error('地域の名称を読み込めません。');
       const values = await this.dialog.open('表示を設定', nameSettingsFields(name, { writing: region.writing, size: { value: region.fontSize ?? DEFAULT_FONT_SIZE.map, minimum: 8 }, section: '地域', display: [{ id: 'showLabel', label: '名称を常に表示', type: 'switch', value: String(region.showLabel ?? true) }, ...pointPositionFields(region.labelSide, region.labelGap)] })); if (!values?.name.trim()) return;
-      const before = structuredClone(this.state); region.name = values.name.trim(); region.writing = selectedWriting(values.writing); region.fontSize = Number(values.size); region.labelSide = selectedLabelSide(values.labelSide);
+      const before = cloneDrawing(this.state); region.name = values.name.trim(); region.writing = selectedWriting(values.writing); region.fontSize = Number(values.size); region.labelSide = selectedLabelSide(values.labelSide);
       if (values.labelGap) region.labelGap = Number(values.labelGap);
       region.showLabel = values.showLabel === 'true'; this.commit(before); return;
     }
     const landmark = this.state.landmarks.find(/** 選択中の目印を探す。@param item 目印 @returns 一致するか */ item => item.id === this.selectedLandmark);
     if (landmark) { await this.editLandmark(landmark); return; }
     const label = this.state.drawing.labels.find(/** 選択中の名称を探す。@param item 名称範囲 @returns 対象か */ item => item.id === this.selectedLabel);
-    if (label) { const edited = await editNameRange(this.dialog, 'world', this.state.palette, label.cells, 1, label, '表示を設定'); if (edited) { const before = structuredClone(this.state); Object.assign(label, edited); this.commit(before); } return; }
+    if (label) { const edited = await editNameRange(this.dialog, 'world', this.state.palette, label.cells, 1, label, '表示を設定'); if (edited) { const before = cloneDrawing(this.state); Object.assign(label, edited); this.commit(before); } return; }
   }
   /** 選択中の目印または名称範囲にパレットの色を設定する。@param なし @returns 完了 */
   private async selectPaletteColor(): Promise<void> {
@@ -796,14 +800,14 @@ export class WorldEditor {
     if (!values) return;
     const color = this.state.palette.find(/** 選ばれた色定義を取得する。@param entry 色 @returns 一致するか */ entry => entry.id === values.palette);
     if (!color) return;
-    const before = structuredClone(this.state);
+    const before = cloneDrawing(this.state);
     if (landmark) landmark.paletteId = color.id;
     if (label) { label.paletteId = color.id; label.fillColor = color.color; }
     this.commit(before);
   }
   /** 選択した要素を削除する。@param なし @returns 完了 */
   private async remove(): Promise<void> {
-    const before = structuredClone(this.state), doc = this.state.drawing;
+    const before = cloneDrawing(this.state), doc = this.state.drawing;
     if (this.selectedComment) { this.state.commentData.comments = this.state.commentData.comments.filter(/** 選択したコメントを除く。@param item コメント @returns 残すか */ item => item.commentId !== this.selectedComment); this.selectedComment = null; }
     else if (this.selectedRegion) {
       const id = this.selectedRegion, name = this.regionSummaries.get(id)?.name ?? id;
@@ -827,7 +831,7 @@ export class WorldEditor {
       const choice = await this.dialog.open('広域ワールドへの拡張', [{ id: 'approved', label: '負荷の増大を理解し、広域ワールドを許可する', value: 'false', type: 'switch' }], '2049セル以上では描画・編集・保存時の負荷が増大する可能性があります。', undefined, '拡張');
       if (choice?.approved !== 'true') return; approved = true;
     }
-    this.measure = null; const before = structuredClone(this.state); extendWorld(this.state, edge, count, approved); this.selectedCell = null; this.commit(before);
+    this.measure = null; const before = cloneDrawing(this.state); extendWorld(this.state, edge, count, approved); this.selectedCell = null; this.commit(before);
   }
   /** 操作を戻したワールドを表示する。@param direction 操作方向 @param edit 作品履歴の対象 @returns なし */
   applyWorldHistory(direction: HistoryDirection, edit?: WorkEdit): void {
@@ -893,7 +897,7 @@ export class WorldEditor {
       }
       const drawing = editor.state.drawing;
       const before = { ...editor.state, drawing: { ...drawing, routes: structuredClone(drawing.routes) } };
-      editor.state.travelModes = structuredClone(next);
+      editor.state.travelModes = cloneDrawing(next);
       for (const line of drawing.routes ?? []) if (removed.has(line.travelModeId)) line.travelModeId = walking.id;
       for (const line of active?.doc.routes ?? []) if (removed.has(line.travelModeId)) line.travelModeId = walking.id;
       editor.storage.changeTravelModes(travelReferences, false);
@@ -970,6 +974,7 @@ export class WorldEditor {
 
   /** 整合性を保ち変更を履歴へ記録する。@param before 編集前 @returns なし */
   private commit(before: WorldState): void {
+    tileDrawing(this.state.drawing);
     if (this.state.drawing.routes?.length) {
       this.followRouteMarkers();
       const error = routeIssue(this.state.drawing.routes, this.state.drawing);
@@ -1125,10 +1130,10 @@ export class WorldEditor {
       if (!values) return;
       if (!values.name.trim() || values.name.trim().length > 300) throw new Error('地域名は1〜300文字で入力してください。');
       const doc = createDocument(Number(values.cols), Number(values.rows)); doc.name = values.name.trim();
-      const before = structuredClone(this.state), timestamp = new Date().toISOString();
-      const base = this.storage.source ? await WorkPackage.open(await this.storage.source.encodeWorld(this.storage.snapshotBeforeDrafts(structuredClone(before)), timestamp, this.storage.regionArchive, this.storage.routeAssignments)) : await WorkPackage.open(await encodeNewWork(before, timestamp));
+      const before = cloneDrawing(this.state), timestamp = new Date().toISOString();
+      const base = this.storage.source ? await WorkPackage.open(await this.storage.source.encodeWorld(this.storage.snapshotBeforeDrafts(cloneDrawing(before)), timestamp, this.storage.regionArchive, this.storage.routeAssignments)) : await WorkPackage.open(await encodeNewWork(before, timestamp));
       doc.palettes = await base.sharedPalettes();
-      const id = crypto.randomUUID(), next = structuredClone(before); next.regions.push({ id, position });
+      const id = crypto.randomUUID(), next = cloneDrawing(before); next.regions.push({ id, position });
       const source = await WorkPackage.open(await base.encodeRegion(id, doc, new Map(), new Map(), await regionThumbnail(doc), timestamp, next));
       this.storage.source = source; this.storage.regionArchive.set(id, source); this.state = next; this.validation.states.set(id, { status: 'ready', routeModes: new Map(), name: doc.name }); this.validation.verifiedPlans.set(id, []);
       this.commit(before); this.tool = 'select'; this.selectedRegion = id; await this.loadRegionSummary(id); this.update();
@@ -1255,7 +1260,7 @@ export class WorldEditor {
     return this.fixturePresetEditor.open(this.fixturePresets(), this.saveFixturePresets.bind(this), mount);
   }
   /** 現在の表示位置を保存用の状態へ添える。@param なし @returns 保存用ワールド */
-  private stateWithViewport(): WorldState { return { ...structuredClone(this.state), viewport: this.suspendedViewport ?? { zoom: this.scale / 16, left: this.stage.scrollLeft, top: this.stage.scrollTop } }; }
+  private stateWithViewport(): WorldState { return { ...cloneDrawing(this.state), viewport: this.suspendedViewport ?? { zoom: this.scale / 16, left: this.stage.scrollLeft, top: this.stage.scrollTop } }; }
   /** 選択した地域の概要を保存元から取得する。@param id 地域ID @returns 完了 */
   private async loadRegionSummary(id: string): Promise<void> {
     const source = this.storage.source?.floorplans.has(id) ? this.storage.source : this.storage.regionArchive.get(id);

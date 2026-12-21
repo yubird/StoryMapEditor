@@ -1,3 +1,4 @@
+import { cloneDrawing } from '../../models/tile-layer.ts';
 import { editDrawingGrid, extendDrawingGrid } from '../canvas/drawing-grid.ts';
 import { shiftTunnels, tunnelIntersectsRange } from '../tunnel/grid.ts';
 import { shiftTrackLines, trackOccupiesAxis } from '../track/geometry.ts';
@@ -137,7 +138,7 @@ export function deletePlanLines(plan: Floorplan, axis: 'x' | 'y', start: number,
   const field = axis === 'x' ? 'cols' : 'rows';
   if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end < start || end >= plan[field]) throw new Error('削除対象がありません。');
   if (plan[field] - (end - start + 1) < PLAN_MIN_SIZE) throw new Error(`列数・行数は${PLAN_MIN_SIZE}未満にできません。`);
-  const next = structuredClone(plan);
+  const next = cloneDrawing(plan);
   editDrawingGrid(next, axis, start, end - start + 1);
   for (let index = end; index >= start; index--) removePlanLine(next, axis, index, false);
   Object.assign(plan, next);

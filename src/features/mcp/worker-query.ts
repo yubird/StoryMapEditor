@@ -1,3 +1,4 @@
+import { workerDrawing } from '../../models/tile-layer.ts';
 /** 取消済みの仕事を開始せず、実行中は取消と応答の早い方で終了する。@param signal 要求の寿命 @param start Workerへの送信処理 @returns 応答 */
 export async function waitForQuery<T>(signal:AbortSignal,start:(resolve:(value:T)=>void,reject:(reason:unknown)=>void)=>void):Promise<T> {
   signal.throwIfAborted();
@@ -20,7 +21,7 @@ export async function runQuery<T = Record<string,unknown>>(worker:Worker,request
         if (event.data.error) reject(new Error(event.data.error)); else resolve(event.data.value);
       };
       worker.onerror = /** Worker障害を要求元に返す。@param なし @returns なし */ () => reject(new Error('データを照会できませんでした。'));
-      worker.postMessage(request);
+      worker.postMessage(workerDrawing(request));
     });
   } finally { worker.terminate(); }
 }

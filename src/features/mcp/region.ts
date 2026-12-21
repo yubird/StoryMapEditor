@@ -1,3 +1,4 @@
+import { workerDrawing } from '../../models/tile-layer.ts';
 import type { RouteBook } from '../routing/network.ts';
 import type { Bounds, Cell, CellKey, Facility, MapDocument, MapDrawing } from '../../models/map.ts';
 import { waitForQuery } from './worker-query.ts';
@@ -61,7 +62,7 @@ export async function readRouteOrLayers(name:string,args:RegionArgs,doc:MapDrawi
             while (cursor<blocks.length) {
               const {block,revision}=blocks[cursor++];
               if (block.revision!==revision) throw new Error('照会中に道路・地形が編集されました。もう一度取得してください。');
-              worker.postMessage({paint:block.paint});
+              worker.postMessage(workerDrawing({paint:block.paint}));
               if (cursor<blocks.length && performance.now()>=until) {next=setTimeout(transfer,0);return;}
             }
             worker.postMessage({finish:true});

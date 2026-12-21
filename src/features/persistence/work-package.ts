@@ -1,3 +1,4 @@
+import { cloneDrawing, tileLayer } from '../../models/tile-layer.ts';
 import { savedDrafts, validateDraftImages, inspectDraftImages, type DraftIssue, type DraftImages } from '../draft-images/model.ts';
 import type { WorldPosition } from '../world/position.ts';
 import { readRoutes, readTravelPresets, saveTravelPresets } from '../routing/persistence.ts';
@@ -25,6 +26,7 @@ import { readRangeAppearance } from '../labels/appearance.ts';
 import { readWriting } from '../labels/writing.ts';
 import { MAP_MIN_SIZE, MAP_MAX_SIZE } from '../map/limits.ts';
 import { PackageStore, floorBytesForSave, writtenWorkPackages } from './package-store.ts';
+import { SavedLayers } from './serialization.ts';
 import { encodePackageFiles, packageFloorplanIds, packageMapDocument } from './package-file.ts';
 import type { MapDocument } from '../../models/map.ts';
 import { parsePresets, serializePresets } from '../fixture-presets/persistence.ts';
@@ -117,7 +119,7 @@ export async function encodeNewWork(state: WorldState, savedTimestamp: string): 
   parseLandmarks(markers.landmarks, info.cols, info.rows, new Set(palette.map(/** 色IDを取り出す。@param entry 色 @returns ID */ entry => entry.id)));
   const commentData = { ...state.commentData };
   pruneUnusedScenarioItems(commentData);
-  const drawingData = { routes: state.drawing.routes ?? [], paint: state.drawing.paint, labels: structuredClone(state.drawing.labels), ...markers };
+  const drawingData = { routes: state.drawing.routes ?? [], paint: state.drawing.paint, labels: cloneDrawing(state.drawing.labels), ...markers };
   const files: TileFiles = new Map(), encoder = new TextEncoder();
   await saveDrawingTiles(files, 'world', drawingData, object(info), 'world');
   const documents: Record<string, unknown> = {
@@ -456,7 +458,8 @@ export class WorkPackage {
       palettes[scope] = next;
     }
     const regionPath = `regions/${id}`, inheritedTiles: TileFiles = new Map(), copiedPlans = new Set<string>();
-    const regionFiles = await encodePackageFiles(doc, ids, sources, copyPlan);
+    const layers = new SavedLayers();
+    const regionFiles = await encodePackageFiles(doc, ids, sources, copyPlan, layers);
     /** タイル付きの未編集間取りを元のバイト列のまま引き継ぐ。@param plan 間取りID @param store 保存元 @returns 引き継いだメタデータ */
     async function copyPlan(plan: string, store: PackageStore): Promise<Uint8Array<ArrayBuffer> | undefined> {
       const data = await store.copyTiledFloorplan(plan, `${regionPath}/floorplans/${plan}`, inheritedTiles);
@@ -482,6 +485,7 @@ export class WorkPackage {
     const regionName = regionPath + '/region.json';
     let regionBytes = regionFiles.get('region.json')!;
     const data = object(JSON.parse(decoder.decode(regionBytes))), drawing = object(data.drawingData), original = files.get(regionName);
+    layers.attach(drawing);
     drawing.routes = doc.routes ?? [];
     checkWorkTunnels(drawing.tunnels, true);
     const savedPlanIds = packageFloorplanIds(data);
@@ -507,6 +511,7 @@ export class WorkPackage {
       const original = JSON.parse(decoder.decode(await unpackEntry(bytes))), data = serializeFixtureFloorplan(original);
       const changedPalette = removedFloorplan.size > 0 && replaceSavedPaletteReferences(object(data.floorplan), true, removedFloorplan, doc.palettes.floorplan[0].id);
       if (!copiedPlans.has(plan)) {
+        if (editedPlans.has(plan)) for (const floor of floorDrawings(data).values()) layers.attach(floor);
         const prior = previousFiles.get(plan);
         await writeTiledPlan(files, planPath, data, prior && JSON.parse(decoder.decode(await unpackEntry(prior))), { source: grids.get(planPath), target: grid });
       }
@@ -526,7 +531,7 @@ export class WorkPackage {
       world.worldInfo = state.info;
       if (state.viewport === undefined) delete world.viewport; else world.viewport = worldViewport(state.viewport);
       const drawing = object(world.drawingData);
-      delete drawing.trackLines; delete drawing.tunnels; Object.assign(drawing, { routes: state.drawing.routes ?? [], paint: state.drawing.paint, labels: structuredClone(state.drawing.labels), ...savedMarkers(state) });
+      delete drawing.trackLines; delete drawing.tunnels; Object.assign(drawing, { routes: state.drawing.routes ?? [], paint: state.drawing.paint, labels: cloneDrawing(state.drawing.labels), ...savedMarkers(state) });
       retainMaskIds(drawing, object(this.world.drawingData));
       await saveDrawingTiles(files, 'world', drawing, object(world.worldInfo), 'world', { source: grids.get('world'), target: state.drawing.editGrid });
       retainGrid(grids, 'world', state.drawing.editGrid);
@@ -542,7 +547,7 @@ export class WorkPackage {
     const files = await this.copyFilesForSave(state.lightPresets, state.travelModes), encoder = new TextEncoder(), grids = new Map(this.grids);
     const manifest = object(JSON.parse(decoder.decode(files.get('manifest.json')!))), info = object(manifest.fileInfo);
     info.savedTimestamp = savedTimestamp;
-    const world = structuredClone(this.world), drawing = object(world.drawingData), palettes = object(JSON.parse(decoder.decode(files.get('palettes.json')!)));
+    const world = cloneDrawing(this.world), drawing = object(world.drawingData), palettes = object(JSON.parse(decoder.decode(files.get('palettes.json')!)));
     const index = object(object(world.indexes).furnitureNames), entries: { regionId: string; floorplans: readonly string[] }[] = [];
     const comments = structuredClone(state.commentData);
     let commentsChanged = JSON.stringify(comments) !== JSON.stringify(this.commentData);
@@ -594,7 +599,7 @@ export class WorkPackage {
     world.draftImages = savedDrafts(state.draftImages, entries);
     if (pruneUnusedScenarioItems(comments) || commentsChanged) files.set('comments.json', encoder.encode(JSON.stringify(savedComments(comments))));
     world.worldInfo = state.info; world.scenarioLayers = state.scenarioLayers; if (state.viewport === undefined) delete world.viewport; else world.viewport = worldViewport(state.viewport);
-    delete drawing.trackLines; delete drawing.tunnels; Object.assign(drawing, { routes: state.drawing.routes ?? [], paint: state.drawing.paint, labels: structuredClone(state.drawing.labels), ...savedMarkers(state) });
+    delete drawing.trackLines; delete drawing.tunnels; Object.assign(drawing, { routes: state.drawing.routes ?? [], paint: state.drawing.paint, labels: cloneDrawing(state.drawing.labels), ...savedMarkers(state) });
     retainMaskIds(drawing, object(this.world.drawingData));
     await saveDrawingTiles(files, 'world', drawing, object(world.worldInfo), 'world', { source: grids.get('world'), target: state.drawing.editGrid });
     retainGrid(grids, 'world', state.drawing.editGrid);
@@ -605,10 +610,16 @@ export class WorkPackage {
     return blob;
   }
 
-  /** 保存されたワールドの地形と線路を検証する。@param なし @returns 編集状態の基礎 */
-  drawingBase(): WorldState {
+  /** 保存されたワールドの地形と線路を検証する。@param numeric 編集用に画素配列を維持するか @returns 編集状態の基礎 */
+  drawingBase(numeric = false): WorldState {
     const state = worldState(this.world.worldInfo as unknown as WorldDocument), raw = object(this.world.drawingData), paint = object(raw.paint);
-    for (const [key, value] of Object.entries(paint)) {
+    // 目録・パレット・PNGの検証はWorkTileArchive.restoreで完了している。
+    const terrain = tileLayer(paint);
+    if (numeric && terrain) state.drawing.paint = cloneDrawing(paint) as typeof state.drawing.paint;
+    else if (terrain) terrain.visit(/** 通常の読込結果を組み立てる。@param x 列 @param y 行 @param id 素材 @returns なし */ (x,y,id) => {
+      state.drawing.paint[`${x},${y}`] = id as Paint;
+    });
+    else for (const [key, value] of Object.entries(paint)) {
       const match = /^(0|[1-9]\d*),(0|[1-9]\d*)$/.exec(key);
       if (!match || Number(match[1]) >= state.info.cols || Number(match[2]) >= state.info.rows || typeof value !== 'string' || !['water', 'forest', 'mountain', 'earth', 'gravel'].includes(value)) throw new Error('ワールドの地形が不正です。');
       state.drawing.paint[key as CellKey] = value as Paint;
@@ -620,7 +631,7 @@ export class WorkPackage {
       if (typeof label.id !== 'string' || !label.id || ids.has(label.id) || typeof label.name !== 'string' || label.name.length > 300 || typeof label.fontSize !== 'number' || !Number.isInteger(label.fontSize) || label.fontSize < 8 || label.fontSize > 72 || !Array.isArray(label.cells) || !label.cells.length) throw new Error('名称範囲が不正です。');
       if (!Number.isInteger(position.X) || !Number.isInteger(position.Y) || (position.X as number) < 0 || (position.Y as number) < 0 || (position.X as number) >= state.info.cols || (position.Y as number) >= state.info.rows || typeof position.SX !== 'number' || !(position.SX >= 0 && position.SX < 1) || typeof position.SY !== 'number' || !(position.SY >= 0 && position.SY < 1)) throw new Error('名称範囲の表示位置が不正です。');
       const cells = new Set<CellKey>();
-      for (const cell of label.cells) {
+      if (!numeric || !tileLayer(label.cells)) for (const cell of label.cells) {
         if (typeof cell !== 'string') throw new Error('名称範囲のセルが不正です。');
         const match = /^(0|[1-9]\d*),(0|[1-9]\d*)$/.exec(cell);
         if (!match || Number(match[1]) >= state.info.cols || Number(match[2]) >= state.info.rows || cells.has(cell as CellKey)) throw new Error('名称範囲のセルが不正です。');
@@ -628,7 +639,7 @@ export class WorkPackage {
       }
       const appearance = readRangeAppearance(label);
       if (appearance.paletteId && !this.palette.some(/** 色参照を確認する。@param entry 色 @returns 一致するか */ entry => entry.id === appearance.paletteId)) throw new Error('名称範囲のパレット参照が不正です。');
-      ids.add(label.id); state.drawing.labels.push({ ...appearance, ...readWriting(label.writing), id: label.id, name: label.name, cells: [...cells], label: { X: position.X as number, Y: position.Y as number, SX: position.SX, SY: position.SY }, fontSize: label.fontSize });
+      ids.add(label.id); state.drawing.labels.push({ ...appearance, ...readWriting(label.writing), id: label.id, name: label.name, cells: numeric && tileLayer(label.cells) ? cloneDrawing(label.cells) : [...cells], label: { X: position.X as number, Y: position.Y as number, SX: position.SX, SY: position.SY }, fontSize: label.fontSize });
     }
     if (this.world.draftImages) state.draftImages = structuredClone(this.world.draftImages as DraftImages);
     state.scenarioLayers = structuredClone(this.world.scenarioLayers as ScenarioLayer[]); state.commentData = structuredClone(this.commentData); const viewport = worldViewport(this.world.viewport); if (viewport) state.viewport = viewport;

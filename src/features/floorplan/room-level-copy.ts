@@ -1,3 +1,4 @@
+import { cloneDrawing } from '../../models/tile-layer.ts';
 import { placeRoomLights } from '../lights/model.ts';
 import type { CellKey } from '../../models/map.ts';
 import type { Floorplan } from './model.ts';
@@ -30,7 +31,7 @@ export function copyRoomsToLevel(root:Floorplan,sourceLevel:number,targetLevel:n
  for(const value of Object.keys(moving.floors)as CellKey[])if(destination.floors[value])throw new Error('コピー先に床材があります。');
  validateRoomPlacement(destination,{cells,portions:[]},{x:0,y:0},destination,moving,false);
  for(const room of destination.rooms)for(const value of room.cells)if(occupied.has(value))throw new Error('コピー先が登録済みの部屋と重なります。');
- const next=structuredClone(root),target=floorAt(next,targetLevel)!;
+ const next=cloneDrawing(root),target=floorAt(next,targetLevel)!;
  Object.assign(target.floors,moving.floors);target.walls.push(...moving.walls);target.fixtures.push(...moving.fixtures);target.objects.push(...moving.objects);target.rooms.push(...moving.rooms);if(moving.labels?.length)target.labels=[...target.labels??[],...moving.labels];if(moving.pillars?.length)target.pillars=[...target.pillars??[],...moving.pillars];
  for(const room of moving.rooms)if(!roomMatches(target,room))throw new Error('コピー先で部屋の閉塞範囲を維持できません。');
  placeRoomLights(target,moving.lights,next);

@@ -1,3 +1,4 @@
+import { cloneDrawing } from '../../models/tile-layer.ts';
 import type { Cell, CellKey, GridPoint } from '../../models/map.ts';
 import type { Floorplan } from './model.ts';
 import type { StructureSelection } from './structure-selection.ts';
@@ -15,17 +16,17 @@ import { selectStructure, structureLevels } from './structure-selection.ts';
 
 /** 選択構造を元に残す内容と配置する内容に分離する。@param root 元1階 @param selection 選択内容 @param copy 元に残すか @returns 残置と配置内容 */
 export function structureContents(root:Floorplan,selection:StructureSelection,copy:boolean):{stationary:Floorplan;moving:Floorplan} {
- const stationary=structuredClone(root),moving=structuredClone(root);
+ const stationary=cloneDrawing(root),moving=cloneDrawing(root);
  for(const s of allFloors(stationary)){
   const l=floorNumber(s),m=floorAt(moving,l)!,sel=selection.levels[l],floorCells=new Set(sel?.floors??[]),siteCells=new Set(sel?.site??[]);
   m.floors={};for(const value of floorCells){m.floors[value]=s.floors[value];if(!copy)delete s.floors[value];}
   const walls=new Set(sel?.walls??[]);m.walls=[];m.fixtures=[];m.objects=[];m.rooms=[];m.labels=[];m.pillars=[];m.paint={};m.tracks={};m.trackLines=[];m.stations=[];m.entrances=[];
-  s.walls=s.walls.filter(/** 選択壁を抽出する。@param item 壁 @returns 残すか */item=>{if(!walls.has(item.id))return true;m.walls.push(structuredClone(item));return copy;});
-  s.fixtures=s.fixtures.filter(/** 壁付属建具を抽出する。@param item 建具 @returns 残すか */item=>{if(!walls.has(item.parentId))return true;m.fixtures.push(structuredClone(item));return copy;});
-  s.objects=s.objects.filter(/** 家具・景観を抽出する。@param item 設置物 @returns 残すか */item=>{if(!sel?.objects.includes(item.id))return true;m.objects.push(structuredClone(item));return copy;});
-  s.rooms=s.rooms.filter(/** 部屋を抽出する。@param item 部屋 @returns 残すか */item=>{if(!sel?.rooms.includes(item.id))return true;m.rooms.push(structuredClone(item));return copy;});
-  if(s.labels)s.labels=s.labels.filter(/** 名称を抽出する。@param item 名称 @returns 残すか */item=>{if(!sel?.labels.includes(item.id))return true;m.labels!.push(structuredClone(item));return copy;});
-  if(s.pillars)s.pillars=s.pillars.filter(/** 柱を抽出する。@param item 柱 @returns 残すか */item=>{if(!sel?.pillars.includes(item.id))return true;m.pillars!.push(structuredClone(item));return copy;});
+  s.walls=s.walls.filter(/** 選択壁を抽出する。@param item 壁 @returns 残すか */item=>{if(!walls.has(item.id))return true;m.walls.push(cloneDrawing(item));return copy;});
+  s.fixtures=s.fixtures.filter(/** 壁付属建具を抽出する。@param item 建具 @returns 残すか */item=>{if(!walls.has(item.parentId))return true;m.fixtures.push(cloneDrawing(item));return copy;});
+  s.objects=s.objects.filter(/** 家具・景観を抽出する。@param item 設置物 @returns 残すか */item=>{if(!sel?.objects.includes(item.id))return true;m.objects.push(cloneDrawing(item));return copy;});
+  s.rooms=s.rooms.filter(/** 部屋を抽出する。@param item 部屋 @returns 残すか */item=>{if(!sel?.rooms.includes(item.id))return true;m.rooms.push(cloneDrawing(item));return copy;});
+  if(s.labels)s.labels=s.labels.filter(/** 名称を抽出する。@param item 名称 @returns 残すか */item=>{if(!sel?.labels.includes(item.id))return true;m.labels!.push(cloneDrawing(item));return copy;});
+  if(s.pillars)s.pillars=s.pillars.filter(/** 柱を抽出する。@param item 柱 @returns 残すか */item=>{if(!sel?.pillars.includes(item.id))return true;m.pillars!.push(cloneDrawing(item));return copy;});
   if (s.lights?.length) {
     const cells = buildingCells(root,selection,l);
     for (const room of m.rooms) for (const value of room.cells) cells.add(value);
@@ -37,7 +38,7 @@ export function structureContents(root:Floorplan,selection:StructureSelection,co
   }
   if(l===0){m.site=[...siteCells];if(!copy)s.site=s.site.filter(/** 選択外の掘削を残す。@param value セル @returns 残すか */value=>!siteCells.has(value));}
  }
- moving.connections=[];stationary.connections=(stationary.connections??[]).filter(/** 階層接続を抽出する。@param item 接続 @returns 残すか */item=>{if(!selection.connections.includes(item.id))return true;moving.connections!.push(structuredClone(item));return copy;});
+ moving.connections=[];stationary.connections=(stationary.connections??[]).filter(/** 階層接続を抽出する。@param item 接続 @returns 残すか */item=>{if(!selection.connections.includes(item.id))return true;moving.connections!.push(cloneDrawing(item));return copy;});
  return{stationary,moving};
 }
 /** 構造を全階一括で移動またはコピーする。@param root 1階 @param selection 選択構造 @param delta 分割座標の移動量 @param copy コピーか @param preview 検証を省いたプレビューだけか @returns 配置結果またはプレビュー */
@@ -117,7 +118,7 @@ export function deleteBuildingLevel(root:Floorplan,id:string,level:number):Floor
  if(!building||building.needsReview)throw new Error('建物の範囲を更新してください。');
  if(level<=1||!building.selection.levels[level])throw new Error('削除する上層構造がありません。');
  if(structureLevels(building.selection).at(-1)! > level)throw new Error('先に上の階の構造を削除してください。');
- const candidate=structuredClone(root);
+ const candidate=cloneDrawing(root);
  for(const connection of [...candidate.connections??[]])if(building.selection.connections.includes(connection.id)&&(connection.sourceLevel===level||connection.target===level))removeConnection(candidate,connection.id);
  const selection:StructureSelection={levels:{[level]:structuredClone(building.selection.levels[level])},connections:[],count:building.selection.count},next=deleteStructure(candidate,selection);
  next.buildings=structuredClone(root.buildings);

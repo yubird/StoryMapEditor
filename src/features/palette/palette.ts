@@ -68,8 +68,8 @@ export function replacePalette(doc: MapDocument, scope: PaletteScope, entries: P
   for (const target of coloredItems(doc)) if (target.scope === scope && target.item.paletteId && !ids.has(target.item.paletteId)) target.item.paletteId = validated[scope][0].id;
   syncPaletteColors(doc);
 }
-/** 保存用に表示色を除き、パレット参照だけを残す。@param doc 文書 @returns JSON文字列 */
-export function paletteJSON(doc: MapDocument): string {
+/** 保存用に表示色を除き、パレット参照だけを残す。@param doc 文書 @param separate 別に保存する層を参照に置換する処理 @returns JSON文字列 */
+export function paletteJSON(doc: MapDocument, separate?: (value:object)=>unknown): string {
   const scopes = new WeakMap<object, PaletteScope>();
   for (const { scope, item } of coloredItems(doc)) if ('color' in item || !('origin' in item) || item.paletteId) scopes.set(item, scope);
   /** 派生色と旧履歴を除き、色付き要素だけ参照形式へ変換する。@param key 属性名 @param value 値 @returns 保存値 */
@@ -79,7 +79,7 @@ export function paletteJSON(doc: MapDocument): string {
       const item = value as ColoredItem, entry = paletteColor(doc, scopes.get(value)!, item.paletteId);
       return { ...value, paletteId: entry.id, color: undefined, fillColor: undefined };
     }
-    return value;
+    return separate && value && typeof value === 'object' ? separate(value) : value;
   }
   return JSON.stringify(doc, replace);
 }

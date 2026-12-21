@@ -1,3 +1,4 @@
+import { cloneDrawing } from '../../models/tile-layer.ts';
 import { excluded, selectableFacility } from '../../features/selection-filter/model.ts';
 import { addEntrance } from '../../features/placed-assets/entrances.ts';
 import { themedButton } from '../../components/themed-button.ts';
@@ -52,7 +53,7 @@ export class RegionEditor {
     if (!max) throw new Error(`上限${MAP_MAX_SIZE}に達しているため追加できません。`);
     const values = await this.host.dialog.open('空白の行・列を追加', [{ id: 'count', label: `追加数（最大${max}）`, value: '1', type: 'number', min: 1, max }]);
     if (!values) return;
-    const before = structuredClone(doc); addEdge(doc, edge, Number(values.count));
+    const before = cloneDrawing(doc); addEdge(doc, edge, Number(values.count));
     this.host.setSelection(null); this.host.clearNameCells(); this.host.commit(before);
   }
 
@@ -65,8 +66,8 @@ export class RegionEditor {
     const cells = terrain ? [...terrain.cells] : [...nameCells];
     const label = await editNameRange(this.host.dialog, 'map', doc.palettes.map, cells, doc.division, undefined, terrain ? '地形を名称範囲に変換' : '名称範囲を設定');
     if (!label) return;
-    const before = structuredClone(doc);
-    if (terrain) { doc.paint = { ...doc.paint }; for (const at of cells) { delete doc.paint[at]; delete doc.stairs[at]; } }
+    const before = cloneDrawing(doc);
+    if (terrain) { doc.paint = cloneDrawing(doc.paint); for (const at of cells) { delete doc.paint[at]; delete doc.stairs[at]; } }
     doc.labels.push(label);
     this.host.clearNameCells();
     this.host.setSelection({ kind: 'label', id: label.id }); this.host.setTool('select'); this.host.commit(before);
@@ -78,16 +79,16 @@ export class RegionEditor {
     if (!('origin' in object)) {
       if (action === 'font') {
         const size = await editNameRangeFont(this.host.dialog, 'map', object);
-        if (size !== null) { const before = structuredClone(doc); object.fontSize = size; this.host.commit(before); }
+        if (size !== null) { const before = cloneDrawing(doc); object.fontSize = size; this.host.commit(before); }
       } else {
         const edited = await editNameRange(this.host.dialog, 'map', doc.palettes.map, object.cells, doc.division, object, '表示を設定');
-        if (edited) { const before = structuredClone(doc); Object.assign(object, edited); this.host.commit(before); }
+        if (edited) { const before = cloneDrawing(doc); Object.assign(object, edited); this.host.commit(before); }
       }
       return;
     }
     const values = await this.host.dialog.open(action === 'font' ? 'フォントサイズ' : '表示を設定', action === 'font' ? [{ id: 'size', label: 'フォントサイズ（8〜72）', value: String(object.fontSize), type: 'number', min: 8, max: 72 }] : nameSettingsFields(object.name, { subtitle: object.subtitle ?? '', writing: object.writing, section: object.kind === 'station' ? '駅' : '施設', size: { value: object.fontSize, minimum: 8 } }));
     if (!values) return;
-    const before = structuredClone(doc);
+    const before = cloneDrawing(doc);
     if (action === 'font') object.fontSize = Number(values.size);
     else { object.name = values.name; object.subtitle = values.subtitle.trim(); object.writing = selectedWriting(values.writing); object.fontSize = Number(values.size); }
     this.host.commit(before);
@@ -152,7 +153,7 @@ export class RegionEditor {
     if (existing) { await this.editDirectionDisplay(existing); return; }
     const values = await this.host.dialog.open('行き先を設定', [{ id: 'name', label: '行き先', value: '' }]);
     if (!values) return; const name = values.name.trim(); if (!name) { this.host.message('行き先を入力してください。', true); return; }
-    const before = structuredClone(doc);
+    const before = cloneDrawing(doc);
     const marker: DirectionMarker = { id: crypto.randomUUID(), name, position: point(0, 0, doc.division), warning: false, showLabel: false, fontSize: DEFAULT_FONT_SIZE.map, labelSide: 'right' };
     if (!moveDirection(doc, marker, at)) return;
     doc.directions.push(marker); this.host.setSelection({ kind: 'direction', id: marker.id });

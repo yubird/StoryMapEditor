@@ -1,3 +1,4 @@
+import { cloneDrawing } from '../../models/tile-layer.ts';
 import { editDrawingGrid } from '../canvas/drawing-grid.ts';
 import { shiftComments } from '../comments/grid.ts';
 import { pruneUnusedScenarioItems } from '../comments/model.ts';
@@ -34,7 +35,7 @@ export function deleteMapLines(doc: MapDocument, axis: 'x' | 'y', start: number,
   const occupied = mapLinesOccupied(doc, axis, start, end);
   if (occupied && !removeContents) throw new Error('アセット・塗り・名称範囲があるため削除できません。対象を削除してから、もう一度試してください。');
   if (occupied && start !== 0 && end !== doc[field] - 1) throw new Error('内容を含む行・列の削除は、マップの端まで選択してください。');
-  const next = structuredClone(doc);
+  const next = cloneDrawing(doc);
   if (removeContents && next.workComments) {
     const { data, regionId } = next.workComments, pointAxis = axis === 'x' ? 'X' : 'Y';
     const comments = data.comments.filter(/** 確認済みの削除範囲以外を残す。@param item コメント @returns 残すか */ item => item.commentTarget !== 'region' || item.regionId !== regionId || item.position[pointAxis] < start || item.position[pointAxis] > end);
@@ -67,7 +68,7 @@ export function deleteMapLines(doc: MapDocument, axis: 'x' | 'y', start: number,
     for (const value of original) { const target = moveCell(value); if (target) kept.push(target); }
     if (!kept.length) continue;
     if (kept.length !== original.length) throw new Error(`施設「${facility.name}」が削除範囲をまたいでいます。施設を移動するか、施設全体を範囲に含めてください。`);
-    const moved = structuredClone(facility); moved.origin = movePoint(moved.origin); moved.label = movePoint(moved.label);
+    const moved = cloneDrawing(facility); moved.origin = movePoint(moved.origin); moved.label = movePoint(moved.label);
     const origin = position(moved.origin, n); moved.cells = [];
     for (const value of kept) { const p = cell(value); moved.cells.push(key(p.x - origin.x, p.y - origin.y)); }
     next.facilities.push(moved);
@@ -82,7 +83,7 @@ export function deleteMapLines(doc: MapDocument, axis: 'x' | 'y', start: number,
     const limit = (doc[field] - count) * n;
     if (at[axis] >= limit) at[axis] = limit - .5;
     at[axis] = Math.max(0, at[axis]);
-    next.labels.push({ ...structuredClone(label), cells, label: point(at.x, at.y, n) });
+    next.labels.push({ ...cloneDrawing(label), cells, label: point(at.x, at.y, n) });
   }
   next.directions = [];
   for (const marker of doc.directions) { const p = position(marker.position, n)[axis]; if (p >= low && p < high) continue; next.directions.push({ ...structuredClone(marker), position: movePoint(marker.position) }); }

@@ -1,3 +1,4 @@
+import { cloneDrawing } from '../../models/tile-layer.ts';
 import { placeRoomLights } from '../lights/model.ts';
 import type { Cell, CellKey, GridPoint } from '../../models/map.ts';
 import type { Floorplan } from './model.ts';
@@ -46,7 +47,7 @@ export function roomGroupContents(source: Floorplan, ids: string[], delta: Cell,
   for (const pillar of moving.pillars ?? []) { const at = transform(position(pillar.origin, n)); pillar.origin = point(at.x - (mirror?.axis === 'x' ? pillar.width : 0), at.y - (mirror?.axis === 'y' ? pillar.height : 0), n); }
   moving.rooms = rooms.map(/** 部屋登録を変換する。@param room 元部屋 @returns 配置部屋 */ room => { const at = transform(roomLabelPosition(room, n)); return { ...structuredClone(room), id: copy ? crypto.randomUUID() : room.id, name: room.name, cells: transformCells(room.cells), label: point(at.x, at.y, n) }; });
   moving.labels = []; const labelIds = new Set<string>();
-  for (const label of source.labels ?? []) { const count = label.cells.filter(/** 範囲内を数える。@param at セル @returns 範囲内か */ at => selected.has(at)).length; if (!count) continue; if (count !== label.cells.length) throw new Error('部屋群の境界をまたぐ名称範囲があります。先に範囲を調整してください。'); labelIds.add(label.id); moving.labels.push({ ...structuredClone(label), id: copy ? crypto.randomUUID() : label.id, cells: transformCells(label.cells), label: transformPoint(label.label) }); }
+  for (const label of source.labels ?? []) { const count = label.cells.filter(/** 範囲内を数える。@param at セル @returns 範囲内か */ at => selected.has(at)).length; if (!count) continue; if (count !== label.cells.length) throw new Error('部屋群の境界をまたぐ名称範囲があります。先に範囲を調整してください。'); labelIds.add(label.id); moving.labels.push({ ...cloneDrawing(label), id: copy ? crypto.randomUUID() : label.id, cells: transformCells(label.cells), label: transformPoint(label.label) }); }
   if (!copy && source.labels) contents.stationary.labels = source.labels.filter(/** 同伴しない名称を残す。@param label 名称 @returns 残すか */ label => !labelIds.has(label.id));
   return { ...contents, cells: transformCells(cells) };
 }

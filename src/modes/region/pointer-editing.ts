@@ -1,3 +1,4 @@
+import { cloneDrawing } from '../../models/tile-layer.ts';
 import { excluded } from '../../features/selection-filter/model.ts';
 import { refreshEntrances } from '../../features/placed-assets/entrances.ts';
 import { PlacementClipboard } from '../../app/placement-clipboard.ts';
@@ -17,11 +18,11 @@ import { invalidateMapCell } from '../../features/canvas/map-blocks.ts';
 import { type EraseTarget } from '../../components/eraser-controls.ts';
 import { eraseEnvironment, isEnvironmentTool, paintEnvironment } from '../../features/brush/environment.ts';
 import { RegionEditor } from '../../modes/region/editor.ts';
-import { type Cell, type CellKey, type DirectionMarker, type Facility, type MapDocument, type NameRange, type Tool } from '../../models/map.ts';
+import { PAINTS, type Paint, type Cell, type CellKey, type DirectionMarker, type Facility, type MapDocument, type NameRange, type Tool } from '../../models/map.ts';
 import { bounds, cell, columnName, key, point, position, rectangle } from '../../utils/grid.ts';
 import { connectedPaint, facilityCells } from '../../features/map/document.ts';
 import { nearestEntrance } from '../../features/placed-assets/entrances.ts';
-import { paintStairs } from '../../features/brush/stairs.ts';
+import { paintStairs, paintTerrainAt } from '../../features/brush/stairs.ts';
 import { eraseTrackPoint, stationsError, createPlacementCheck, type PlacementCheck } from '../../features/brush/tracks.ts';
 
 import type { RegionSelection } from './editor.ts';
@@ -94,6 +95,10 @@ export class RegionPointerEditing {
     const start = stairs ? { x: Math.floor(p.x / size) * size, y: Math.floor(p.y / size) * size } : { x: p.x - Math.floor((size - 1) / 2), y: p.y - Math.floor((size - 1) / 2) };
     for (let dy = 0; dy < size; dy++) for (let dx = 0; dx < size; dx++) {
       if (!this.host.inside({ x: start.x + dx, y: start.y + dy })) continue;
+      if (Object.hasOwn(PAINTS,this.host.tool)) {
+        paintTerrainAt(this.host.doc,start.x+dx,start.y+dy,this.host.tool as Paint);
+        continue;
+      }
       const value = key(start.x + dx, start.y + dy);
       if (this.host.tool === 'name-brush') updateNameRangeCells(this.host.nameCells, [value], g.erase);
       else if (this.host.tool === 'erase') {
@@ -152,7 +157,7 @@ export class RegionPointerEditing {
       const selected = this.host.selected();
       if (selected && !('origin' in selected) && rectangularName(selected.cells) && !event.metaKey && !event.ctrlKey) {
         const b = bounds(selected.cells), at = this.host.pointerPosition(event), step = this.host.scale() / n;
-        if (handleHit((at.x - b.x - b.width) * step, (at.y - b.y - b.height) * step)) this.gesture = { mode: 'name-resize', start: p, last: p, before, initial: structuredClone(selected), fine: true, erase: false };
+        if (handleHit((at.x - b.x - b.width) * step, (at.y - b.y - b.height) * step)) this.gesture = { mode: 'name-resize', start: p, last: p, before, initial: cloneDrawing(selected), fine: true, erase: false };
       }
       if (selected && 'origin' in selected && rectangularName(selected.cells) && !event.metaKey && !event.ctrlKey) {
         const b = bounds(facilityCells(selected, n)), at = this.host.pointerPosition(event), step = this.host.scale() / n;
@@ -167,9 +172,9 @@ export class RegionPointerEditing {
         } else if (modifying && !prefersRange && (facility || label?.kind === 'facility')) {
           const target = label?.kind === 'facility' ? label.id : facility!.id;
           this.host.selection = { kind: 'facility', id: target };
-          this.gesture = { mode: 'label', start: p, last: p, before, target, initial: this.host.selected() && 'origin' in this.host.selected()! ? regionFacilitySnapshot(this.host.selected() as Facility) : structuredClone(this.host.selected()), fine: true, erase: false };
+          this.gesture = { mode: 'label', start: p, last: p, before, target, initial: this.host.selected() && 'origin' in this.host.selected()! ? regionFacilitySnapshot(this.host.selected() as Facility) : cloneDrawing(this.host.selected()), fine: true, erase: false };
         } else if (label?.kind === 'facility') { this.host.selection = label; }
-        else if (label) { this.host.selection = label; this.gesture = { mode: modifying ? 'label' : 'name-move', start: p, last: p, before, target: 'id' in label ? label.id : undefined, initial: this.host.selected() && 'origin' in this.host.selected()! ? regionFacilitySnapshot(this.host.selected() as Facility) : structuredClone(this.host.selected()), fine: modifying || event.shiftKey, erase: false }; }
+        else if (label) { this.host.selection = label; this.gesture = { mode: modifying ? 'label' : 'name-move', start: p, last: p, before, target: 'id' in label ? label.id : undefined, initial: this.host.selected() && 'origin' in this.host.selected()! ? regionFacilitySnapshot(this.host.selected() as Facility) : cloneDrawing(this.host.selected()), fine: modifying || event.shiftKey, erase: false }; }
         else { const facility = this.host.region.facilityAt(p); this.host.selection = facility ? { kind: 'facility', id: facility.id } : this.host.region.terrainAt(p); }
       }
     }

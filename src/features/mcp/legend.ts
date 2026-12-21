@@ -1,3 +1,4 @@
+import { tileLayer } from '../../models/tile-layer.ts';
 import { checkImagePoint, diagramArea, pixelDistanceMeters, pixelRect } from './image-frame.ts';
 import { clipSegment } from './pixel-path.ts';
 import { tunnelGeometry } from './tunnel-geometry.ts';
@@ -86,7 +87,11 @@ export function mapLegend({frame,data,layers,comments,modes,selectionFilter}:Ren
   /** 塗りのある分割セル数を種別で数える。@param layer セルごとの種別 @returns 種別とセル数 */
   function counts<T extends string>(layer:Partial<Record<CellKey,T>>):Map<T,number> {
     const tally=new Map<T,number>();
-    for (const [k,value] of Object.entries(layer) as [CellKey,T][]) {
+    const numeric = tileLayer(layer);
+    if (numeric) numeric.visit(/** 表示範囲内の画素を素材別に数える。@param x 列 @param y 行 @param id 素材 @returns なし */ (x,y,id) => {
+      if (overlaps(area,{x:x/n,y:y/n,width:1/n,height:1/n})) tally.set(id as T,(tally.get(id as T) ?? 0)+1);
+    });
+    else for (const [k,value] of Object.entries(layer) as [CellKey,T][]) {
       const p=cell(k);
       if (overlaps(area,{x:p.x/n,y:p.y/n,width:1/n,height:1/n})) tally.set(value,(tally.get(value) ?? 0)+1);
     }
