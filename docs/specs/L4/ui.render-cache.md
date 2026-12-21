@@ -1,5 +1,7 @@
 # 描画キャッシュ・共通寸法
 
+地図の地形・段差は[数値タイル](../L3/model.document.md#数値タイル)から描画用ブロックの範囲を切り出す。素材の塗り替えでは元の順序を保ち、新規追加や消去後の再追加は末尾で描く。境界の重ね描きが画面やPNG出力で変わらないようにする。
+
 部分キャッシュ更新は通常の下地ブラシに限定する。壁接続・部屋変更・名称移動などの複雑な操作を、変更セルだけの更新へ無理に当てはめない。
 
 ## 共通の規則
@@ -81,6 +83,7 @@
 
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
+| 実装 | `MapBlocks / invalidateMapPixel` | 描画用の範囲を索引化し、画素変更を対象ブロックに通知する | [map-blocks.ts](../../../src/features/canvas/map-blocks.ts) |
 | テスト | 地域の概観で地形を塗り戻すと初期表示と再構築後の全画素に一致する | 低倍率の部分更新と再構築を比較 | [ui.render-cache.overview.spec.ts](../../../tests/ST/L4/browser/ui.render-cache.overview.spec.ts) |
 | 実装 | `CANVAS_METRICS / canvasToGrid / exportScale` | 描画、入力判定、PNG出力に共通する寸法と換算 | [metrics.ts](../../../src/features/canvas/metrics.ts) |
 | テスト | 座標・文字高は0.2〜300%・4分割・DPR1〜3で図面上の値を維持 | 倍率・分割数・DPRが変わっても座標の往復と文字高の換算が整合することを確認する | [model.canvas-metrics.test.ts](../../../tests/UT/L3/model.canvas-metrics.test.ts) |
