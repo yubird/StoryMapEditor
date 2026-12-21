@@ -1,3 +1,4 @@
+import { receivedDrawing } from '../../models/tile-layer.ts';
 import { filteredOpacity } from '../selection-filter/model.ts';
 import { mapLegend } from './legend.ts';
 import { drawSavedRoutes } from '../routing/render.ts';
@@ -15,7 +16,7 @@ import { adjacentLevel, type RenderJob } from './render.ts';
 
 /** 描画後はPNGと追加表示できる項目を渡し、描画キャッシュを残さない。@param event 要求時点の図面と表示範囲 @returns 転送完了 */
 self.onmessage=async function(event:MessageEvent<{job:RenderJob}>):Promise<void> {
-  const snapshot=event.data.job;
+  const snapshot=receivedDrawing(event.data.job);
   const {data,frame,layers,comments}=snapshot, {scale,area}=frame, canvas=new OffscreenCanvas(frame.width,frame.height);
   const filter=snapshot.selectionFilter?.dimmed.length ? new Set(snapshot.selectionFilter.dimmed) : undefined;
   /** 独立して重ねる記号と線の濃さを決める。@param id フィルター項目 @returns 不透明度 */

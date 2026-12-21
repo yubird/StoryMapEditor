@@ -1,3 +1,4 @@
+import { cloneDrawing } from '../../models/tile-layer.ts';
 import { point, position } from '../../utils/grid.ts';
 import type { Floorplan, PlanWall } from './model.ts';
 
@@ -22,7 +23,7 @@ export function connectWalls(source: Floorplan): { plan: Floorplan; count: numbe
   }
   /** 同一直線上の区間を並べる。@param a 前要素 @param b 後要素 @returns 始点・終点・元順の差 */
   function compare(a: Interval, b: Interval): number { return a.low - b.low || a.high - b.high || a.index - b.index; }
-  const plan = structuredClone(source), replacements = new Map<string, PlanWall>(), consumed = new Set<string>(), parents = new Map<string, { original: PlanWall; merged: PlanWall }>(); let count = 0;
+  const plan = cloneDrawing(source), replacements = new Map<string, PlanWall>(), consumed = new Set<string>(), parents = new Map<string, { original: PlanWall; merged: PlanWall }>(); let count = 0;
   for (const chain of chains) {
     let base = chain[0]; for (const item of chain) if (item.index < base.index) base = item;
     const a = position(base.wall.start, n), b = position(base.wall.end, n), dx = Math.sign(b.x - a.x), dy = Math.sign(b.y - a.y);

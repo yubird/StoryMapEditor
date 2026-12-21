@@ -84,6 +84,8 @@
 
 ### 画像の参照時点
 
+地図の素材層は[数値タイル](../../L3/model.document.md#数値タイル)から描画範囲を取り出す。全体を使う場合は編集時の列挙順を保つ。部分描画では周囲を含めて図面内に収めた矩形が65,536分割セル以下ならブロック内を行・列順で描き、それを超えるときは元の列挙順を保って切り出す。
+
 画像の代わりに、描画条件と読み取り時点の情報を保持する。凡例・再描画はどちらも要求時点の作品を使い、未保存の編集も反映する。`changedSinceRender` は[作品全体の編集通番](../../L3/model.work-history.md)で判定する。別図面の編集でも変わり得るため、true のときは画像を取り直して結果を照合する。対象図面が削除されていた場合はエラーを返す。期限切れと処理時間超過の違いは[照会エラー](mcp.protocol.md#照会エラー)を参照。
 
 方眼・ルート・コメントの表示対象と建物・光源の合成順は[描画域仕様の画面表示と画像出力](../../L4/ui.drawing-area.md#画面表示と画像出力)を参照する。
@@ -127,7 +129,7 @@ PNGは各応答の `content[1]` に入る。画像データを短縮した例を
 
 - [地点との重なりを考慮したコメント記号の位置 `worldCommentMarker`](../../../../src/features/world/comment-marker.ts)
 - [描画Workerの `drawSavedRoutes` 呼び出し](../../../../src/features/mcp/render.worker.ts)
-- [表示条件の解決 `renderLayers` と範囲判定 `renderMap`](../../../../src/features/mcp/render.ts)
+- [表示条件の解決 `renderLayers` と範囲判定 `renderMap`、素材層の切り出し `croppedLayer`](../../../../src/features/mcp/render.ts)
 - [`imageView`・`effectiveZoomPercent`](../../../../src/features/mcp/image-frame.ts) で倍率・矩形・画像寸法を決定し、[`exportFrame`](../../../../src/features/export/frame.ts) で出力枠を設定する。
 - [`imageFilter`・`activeFilter`](../../../../src/features/mcp/object-visibility.ts) と[単体試験「選択フィルターの全項目で適用モードと本体・名称指定の優先範囲を区別する」](../../../../tests/UT/L6/mcp/mcp.render-map.test.ts)
 - [`RenderCache`](../../../../src/features/mcp/render-cache.ts)

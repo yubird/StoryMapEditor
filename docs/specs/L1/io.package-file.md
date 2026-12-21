@@ -8,11 +8,11 @@
 
 ## `.smepkg` 内部ファイル目録
 
-1.8.0のファイル構成は[保存形式v14.0の定義](../../../formats/smepkg/v14.0/package.md#パッケージ構成)、各項目と型は[項目定義](../../../formats/smepkg/v14.0/jsonSpec.yaml)を参照する。
+1.8.0・1.8.1のファイル構成は[保存形式v14.0の定義](../../../formats/smepkg/v14.0/package.md#パッケージ構成)、各項目と型は[項目定義](../../../formats/smepkg/v14.0/jsonSpec.yaml)を参照する。
 
 この節のリンクは、保存形式の改訂時に本体が保存する最新版へ更新する。過去版の定義とサンプルは、上位の [`formats/smepkg/`](../../../formats/smepkg/) から対象バージョンのフォルダを開いて確認できる。
 
-1.8.0の本体と地域検証Workerは `formatVersion: 14`、`subsetVersion: 0` の組だけを受理する。新規・通常・別名保存には一律v14.0を使う。未対応の作品は形式番号を示して拒否し、元ファイルと開いていた作品を保持する。v12.0・v13.0・v13.1の作品は[StoryMapConverterで別名のv14.0へ変換](converter/converter.format-migration.md)する。旧アプリはv14.0を開けない。
+1.8.0・1.8.1の本体と地域検証Workerは `formatVersion: 14`、`subsetVersion: 0` の組だけを受理する。新規・通常・別名保存には一律v14.0を使う。未対応の作品は形式番号を示して拒否し、元ファイルと開いていた作品を保持する。v12.0・v13.0・v13.1の作品は[StoryMapConverterで別名のv14.0へ変換](converter/converter.format-migration.md)する。1.7.0以前の本体はv14.0を開けない。
 
 v13.1から引き継ぐ `world.json` の [`draftImages`](../../../formats/smepkg/v13.1/package.md#図面と画像の対応) は任意。画像の登録がなければ項目を省略する。登録があればUUIDと別名、図面別の割り当て・表示・調整値を保存し、作品内の参照と値を検証する。元のPNGやそのパスは格納しない。Mac側で画像を参照できなくても作品は有効で、保存時にも割り当てと表示設定を保つ。
 
@@ -74,6 +74,10 @@ v13.1から引き継ぐ `world.json` の [`draftImages`](../../../formats/smepkg
 
 ## パッケージ内の項目とモデル復元
 
+検証済みの図面を開くときは、目録の位置・寸法と展開した画素から[数値タイル](../L3/model.document.md#数値タイル)を復元する。保存先と矩形・パレットの対応が同じ場合は画素をまとめて使う。異なる場合は座標と素材IDから保存先の画素を求める。保存元PNGの再利用には画素内容の一致も必要となる。
+
+保存処理の中間JSONから数値層を分離した場合も、座標と素材IDやマスクのセルを展開した場合の相当量を地域の100 MiB制限に算入する。中間処理の層番号を作品には書き出さない。
+
 パッケージ内のJSONから編集モデルを作る際、次の項目処理を行う。これらは `.storymap` ファイルの読み込み経路ではない。
 
 | 対象 | 現在の扱い |
@@ -119,6 +123,11 @@ v13.1から引き継ぐ `world.json` の [`draftImages`](../../../formats/smepkg
 
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
+| 実装 | `restoreDrawingTiles / saveDrawingTiles` | 目録と画素から各層を復元し、保存時に矩形・素材・画素を照合する | [work-tiles.ts](../../../src/features/persistence/work-tiles.ts) |
+| 実装 | `projectJSON / SavedLayers` | 保存用JSONとタイルを分け、展開相当量を含めて容量を確認する | [serialization.ts](../../../src/features/persistence/serialization.ts) |
+| テスト | 数値層の階と重複マスクを作品へ直接戻し、保存前の差分を再読込後に適用する | 各階の保存往復と履歴の適用を確認する | [io.package-file.tiles.test.ts](../../../tests/UT/L1/io.package-file.tiles.test.ts) |
+| テスト | 任意位置の画素をまたぐ追加と消去で別の矩形や複製を変更しない | 矩形境界での編集と複製の独立性を確認する | [io.package-file.tiles.test.ts](../../../tests/UT/L1/io.package-file.tiles.test.ts) |
+| テスト | 描画用の切り出しもマスクの退避も編集時の順番を保つ | 切り出しと退避・復元の列挙順を確認する | [io.package-file.tiles.test.ts](../../../tests/UT/L1/io.package-file.tiles.test.ts) |
 | 実装 | `requirePackageFormat / supportsDraftImages` | 形式番号を検証し、下書き画像の対応を判定する | [package-format.ts](../../../src/features/persistence/package-format.ts) |
 | 実装 | `serializeFixtureFloorplan` | 配置済み建具を保存用の構成に変換する | [serialization.ts](../../../src/features/fixture-presets/serialization.ts) |
 | テスト | 14.0の追加素材と大型引手・輪取っ手を戸と窓で保存し、両アプリで読み込む | 素材と取っ手の保持を確認する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |

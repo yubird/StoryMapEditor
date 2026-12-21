@@ -1,3 +1,4 @@
+import { cloneDrawing } from '../../models/tile-layer.ts';
 import { layoutCells, layoutLevelCells, canInstallLayout, installLayout, removeLayout, validateLayouts } from './connection-layout.ts';
 import { pillarCells, validatePillars } from './pillars.ts';
 import { objectCells, validateObjects } from '../placed-assets/objects.ts';
@@ -72,7 +73,7 @@ export function validateLevels(root: Floorplan): void {
 }
 /** 接続を移動し、元データを保護して移動後の配置を検証する。@param root 1階 @param id 接続ID @param origin 移動先の原点m @returns 移動後の1階 */
 export function moveConnection(root: Floorplan, id: string, origin: Cell): Floorplan {
-  const next = structuredClone(root), index = (next.connections ?? []).findIndex(matches);
+  const next = cloneDrawing(root), index = (next.connections ?? []).findIndex(matches);
   if (index < 0) throw new Error('移動する階段・梯子が見つかりません。');
   const connection = structuredClone(next.connections![index]); removeLayout(next, connection); connection.origin = { ...origin };
   installLayout(next, connection); const installed = next.connections!.pop()!; next.connections!.splice(index, 0, installed); validateLevels(next); return next;

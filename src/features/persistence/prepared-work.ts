@@ -1,3 +1,4 @@
+import { draftDocument } from './serialization.ts';
 import type { MapDocument } from '../../models/map.ts';
 import type { Floorplan } from '../floorplan/model.ts';
 import type { WorkPackage } from './work-package.ts';
@@ -55,7 +56,7 @@ export class PreparedWork {
   async draftRegion(id: string): Promise<MapDocument> {
     const data = this.session && await this.workspace.read(await this.session, `region-${id}`);
     if (!data) throw new Error('編集途中の地域を読み込めません。');
-    return JSON.parse(data.content) as MapDocument;
+    return draftDocument(data.content);
   }
 
   /** 確定済み地域と間取りの読込口を返す。@param id 地域ID @returns 編集用地域 */

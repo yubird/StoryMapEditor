@@ -1,3 +1,7 @@
+import { cloneDrawing, pixelView, receivedDrawing, tileDrawing, tiledMask, tileLayer, workerDrawing } from '../../../src/models/tile-layer.ts';
+import type { CellKey } from '../../../src/models/map.ts';
+import { History } from '../../../src/features/history/history.ts';
+import { draftDocument, draftJSON, projectJSON, SavedLayers } from '../../../src/features/persistence/serialization.ts';
 import { currentSampleFiles } from '../../helpers/package-codec.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -259,4 +263,91 @@ test('地域の外周と空白列、間取りの空白列の削除で横切る�
   assert.deepEqual(restored.document.editGrid, loaded.document.editGrid);
   assert.equal(new TextDecoder().decode(after.get(regionPath + '/region.json')).includes('editGrid'), false);
   assert.equal(new TextDecoder().decode(after.get(regionPath + '/floorplans/' + planId + '.json')).includes('editGrid'), false);
+});
+
+test('数値層の階と重複マスクを作品へ直接戻し、保存前の差分を再読込後に適用する', /** 全層の往復と差分の独立性を確認する。@param なし @returns 完了 */ async () => {
+  const work = await WorkPackage.open(await createPackageZip(await sampleFiles(), true));
+  const id = work.regions[0].id, {document,store} = await work.loadRegion(id);
+  const facility = document.facilities.find(/** 間取りを探す。@param f 施設 @returns 間取りがあるか */ f => f.floorplanId)!;
+  const plan = facility.floorplan = await loadPackageFloorplan(document,facility,store,false,40);
+  const original = structuredClone(document);
+  tileDrawing(document);
+  for (const data of [document.paint,document.stairs,document.labels[0].cells,plan.site,plan.floors,plan.paint,plan.basement!.site,plan.upperFloors![0].floors]) assert.ok(tileLayer(data));
+  assert.deepEqual(JSON.parse(JSON.stringify(document)), JSON.parse(JSON.stringify(original)));
+  const separated = new SavedLayers();
+  const compact = projectJSON(document,separated);
+  assert.equal(new Blob([compact]).size + separated.extraBytes,new Blob([projectJSON(original)]).size);
+  const draft = draftDocument(draftJSON(document));
+  assert.ok(tileLayer(draft.paint));
+  assert.deepEqual(JSON.parse(JSON.stringify(draft)),JSON.parse(JSON.stringify(original)));
+  const before = cloneDrawing(document);
+  const at = '1,1';
+  document.paint[at] = 'road';
+  document.stairs[at] = 'horizontal';
+  const wood = (Object.keys(plan.floors) as CellKey[]).find(/** 木の床を探す。@param key 座標 @returns 木の床か */ key => plan.floors[key] === 'wood')!;
+  plan.floors[wood] = 'tatami';
+  const history = new History<typeof document>();
+  assert.ok(history.record(before,document));
+  const request = receivedDrawing(structuredClone(workerDrawing(document)) as typeof document);
+  request.paint[at] = 'water';
+  assert.equal(document.paint[at],'road');
+  assert.deepEqual([...request.labels[0].cells],original.labels[0].cells);
+  const blob = await work.encodeRegion(id,document,new Map(),new Map(),await work.thumbnailBytes(id),date);
+  const reopened = await WorkPackage.open(blob), loaded = await reopened.loadRegion(id);
+  const next = loaded.document.facilities.find(/** 保存した施設を探す。@param f 施設 @returns 同じ施設か */ f => f.id === facility.id)!;
+  next.floorplan = await loadPackageFloorplan(loaded.document,next,loaded.store,false,40);
+  assert.equal(next.floorplan.floors[wood],'tatami');
+  assert.deepEqual(next.floorplan.site,original.facilities.find(/** 元の施設を探す。@param f 施設 @returns 同じ施設か */ f=>f.id===facility.id)!.floorplan!.site);
+  tileDrawing(loaded.document);
+  const undone = history.undo(loaded.document);
+  assert.equal(undone.paint[at],original.paint[at]);
+  assert.equal(undone.stairs[at],original.stairs[at]);
+  assert.equal(undone.facilities.find(/** 元の施設を探す。@param f 施設 @returns 同じ施設か */ f=>f.id===facility.id)!.floorplan!.floors[wood],'wood');
+  const redone = history.redo(undone);
+  assert.equal(redone.paint[at],'road');
+  assert.equal(redone.stairs[at],'horizontal');
+  assert.ok(tileLayer(redone.paint));
+});
+
+test('任意位置の画素をまたぐ追加と消去で別の矩形や複製を変更しない', /** 区画内外で照合する。@param なし @returns なし */ () => {
+  const data = {palette:[null,'forest'], tiles:[
+    {x:126,y:3,width:4,height:1,pixels:Uint8Array.of(1,0,0,1)},
+    {x:131,y:3,width:1,height:1,pixels:Uint8Array.of(1)}
+  ]};
+  const doc = createDocument(64,32);
+  doc.paint = pixelView(data) as typeof doc.paint;
+  const before = cloneDrawing(doc);
+  doc.paint['130,3'] = 'mountain';
+  doc.paint['128,3'] = 'street';
+  delete doc.paint['126,3'];
+  assert.equal(data.tiles[0].pixels[0],0);
+  assert.equal(before.paint['126,3'],'forest');
+  assert.deepEqual({...doc.paint},{'128,3':'street','129,3':'forest','130,3':'mountain','131,3':'forest'});
+  const sparse = pixelView({tiles:[{x:127,y:2,width:128,height:128,pixels:new Uint8Array(16384).fill(255,1,2)}]});
+  assert.deepEqual(Array.from(sparse as CellKey[]),['128,2']);
+  assert.equal(tileLayer(sparse)!.data.tiles[0].pixels.length,1);
+  const mask = tiledMask(['130,3','2,5','129,3']);
+  assert.ok(mask.includes('129,3'));
+  assert.deepEqual([...mask],['130,3','2,5','129,3']);
+});
+
+test('描画用の切り出しもマスクの退避も編集時の順番を保つ', /** 境界色と表示順に関わる追加・塗り替え・再追加を調べる。@param なし @returns なし */ () => {
+  const doc = createDocument(64,32);
+  doc.paint = pixelView({palette:[null,'forest'],tiles:[
+    {x:126,y:3,width:4,height:1,pixels:Uint8Array.of(1,0,0,1)}
+  ]}) as typeof doc.paint;
+  doc.paint['128,3']='road';
+  doc.paint['127,3']='earth';
+  doc.paint['129,3']='water';
+  const layer = tileLayer(doc.paint)!;
+  assert.deepEqual(Object.keys(layer.crop({x:126,y:3,width:4,height:1})),['126,3','129,3','128,3','127,3']);
+  delete doc.paint['126,3'];
+  doc.paint['126,3']='street';
+  const draft = draftDocument(draftJSON(doc));
+  assert.deepEqual(Object.keys(draft.paint),['129,3','128,3','127,3','126,3']);
+  const edited = tileLayer(draft.paint)!;
+  for (let x=126;x<130;x++) edited.set(x,3);
+  edited.prune();
+  assert.equal(edited.data.tiles.length,0);
+  assert.equal(edited.get(129,3),undefined);
 });

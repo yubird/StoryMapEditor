@@ -1,3 +1,4 @@
+import { cloneDrawing } from '../models/tile-layer.ts';
 import { excluded, selectableFacility } from '../features/selection-filter/model.ts';
 import { EditorFeedback } from './editor-feedback.ts';
 import { element } from '../utils/element.ts';
@@ -76,7 +77,7 @@ export class PlacementClipboard {
   /** 対象を独立したクリップボードへ保存し、施設の間取りも必要時に取得する。@param なし @returns 完了 */
   async copyPlaced(): Promise<void> {
     this.host.cancelGesture(); const item = this.copyTarget(); if (!item) return;
-    const plan = this.host.floorplan.plan(), copy = structuredClone(item);
+    const plan = this.host.floorplan.plan(), copy = cloneDrawing(item);
     if ('floorplanId' in copy && copy.floorplanId && !copy.floorplan && this.host.packageStore) {
       if (!this.host.canOpenPackagePlan(copy)) return;
       const indicator = this.host.feedback.beginLoading('間取りをコピーする準備をしています');
@@ -119,7 +120,7 @@ export class PlacementClipboard {
   private pasteObjectPreview(event:PointerEvent):void{
     this.updatePastePreview(event);const preview=this.pastePreview,plan=this.host.floorplan.plan();if(!preview||!plan)return;
     if(preview.issue){this.host.message(`${/重な|塞|柱|出口/.test(preview.issue)?'障害物があります。':''}${preview.issue}`,true);this.host.requestRender();return;}
-    const before=structuredClone(this.host.doc),item=structuredClone(preview.item);
+    const before=cloneDrawing(this.host.doc),item=structuredClone(preview.item);
     try{if('parentId'in item){plan.fixtures.push(item);this.host.floorplan.selection={kind:'fixture',id:item.id};}else if('width'in item){plan.pillars??=[];plan.pillars.push(item);this.host.floorplan.selection={kind:'pillar',id:item.id};}else{plan.objects.push(item);if(!this.host.doc.objectNames[item.kind].includes(item.name))this.host.doc.objectNames[item.kind].push(item.name);this.host.floorplan.selection={kind:'object',id:item.id};}validateLevels(this.host.floorplan.facility()!.floorplan!);this.host.floorplan.tool='select';this.pastePending=false;this.pastePreview=null;this.host.canvas.focus();this.host.commit(before);this.host.message(`「${'name'in item?item.name:'parentId'in item?(item.kind==='window'?'窓':'戸'):'柱'}」を複製しました。`);}catch(error){this.host.doc=before;this.host.update();this.host.message((error as Error).message,true);}
   }
   /** クリックした原点へコピーを配置し、制約と履歴を確定する。@param event 配置クリック @returns 貼り付け処理の完了 */
@@ -133,7 +134,7 @@ export class PlacementClipboard {
     const plan = this.host.floorplan.plan(), view = plan ?? this.host.doc, rect = this.host.canvas.getBoundingClientRect(), step = this.host.scale() / view.division;
     if (event.clientX - rect.left < CANVAS_METRICS.rulerPx || event.clientY - rect.top < CANVAS_METRICS.rulerPx) return;
     const at = { x: Math.floor((event.clientX - rect.left + this.host.stage.scrollLeft - VIEW_MARGIN - CANVAS_METRICS.rulerPx) / step), y: Math.floor((event.clientY - rect.top + this.host.stage.scrollTop - VIEW_MARGIN - CANVAS_METRICS.rulerPx) / step) }, snap = event.shiftKey ? 1 : view.division, origin = { x: Math.floor(at.x / snap) * snap, y: Math.floor(at.y / snap) * snap };
-    const before = structuredClone(this.host.doc);
+    const before = cloneDrawing(this.host.doc);
     try {
       const item = duplicatePlaced(this.copied.item, this.copied.division, view.division, origin);
       if (!duplicateInside(item, view)) throw new Error('描画領域内に貼り付けてください。');
@@ -170,7 +171,7 @@ export class PlacementClipboard {
   startDrag(event: PointerEvent, item: PlanPillar | PlanFixture, horizontal: boolean | undefined, at: Cell, anchor: Cell, division: Division): void {
     const step = this.host.scale() / division;
     this.dragCopy = { previous: this.copied, x: event.clientX, y: event.clientY, shiftX: (anchor.x - at.x) * step, shiftY: (anchor.y - at.y) * step };
-    this.copied = { item: structuredClone(item), horizontal, division, meters: 1, mode: 'plan' };
+    this.copied = { item: cloneDrawing(item), horizontal, division, meters: 1, mode: 'plan' };
     this.beginPaste();
     this.host.canvas.setPointerCapture(event.pointerId);
     this.moveCopyDrag(event);

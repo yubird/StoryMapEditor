@@ -2,7 +2,7 @@
 
 ## 進行中の計画
 
-現在進行中の計画はありません。
+現在、進行中の計画はない。
 
 リリースはパッチも含めて版ごとに、独立した計画は作業ごとに着手時に登録する。`main` にマージしたら完了欄に移す。[計画と作業フォルダの運用](../specs/application-version.md#文書の役割と保存形式との区別)
 
@@ -57,6 +57,8 @@
 | 1.7.0 ルート探索の高速化・仮線と探索中表示・モード切替時の選択ツール復帰（#28、2026年12月20日マージ・公開） | [計画と完了記録](../history/1.7.0/README.md#完了記録)・[GitHub Releases v1.7.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.7.0) | [ルート探索](../specs/L5/editor.route-search.md#ルート探索)・[モードの移動](../specs/L5/editor.world.md#モードの移動と保存) |
 | 建具の素材アセット見直し（1.8.0に引き継ぎ） | [設計検討](../history/work_20261220_tategu-materials/README.md) | [戸・窓の配置と設定](../specs/L5/editor.fixtures.md) |
 | 1.8.0 建具の刷新・MCP建具照会・開閉状態の廃止と保存形式v14.0への移行（2026年12月21日マージ・公開） | [計画と完了記録](../history/1.8.0/README.md#完了記録)・[GitHub Releases v1.8.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.8.0) | [戸・窓](../specs/L5/editor.fixtures.md)・[保存](../specs/L1/io.package-file.md)・[変換](../specs/L1/converter/converter.format-migration.md)・[MCP](../specs/L6/mcp/mcp.get-place.md#建具の照会) |
+| 地形タイルの読み込みと編集速度の予備検証（1.8.1に引き継ぎ） | [比較結果と再現方法](../history/work_20261221_route-search-review/README.md) | [保存仕様](../specs/L1/io.package-file.md)・[探索](../specs/L5/editor.route-search.md) |
+| 1.8.1 全タイル層の編集データを数値タイルに移行（2026年12月21日マージ） | [計画と完了記録](../history/1.8.1/README.md#完了記録) | [編集モデル](../specs/L3/model.document.md#数値タイル)・[保存](../specs/L1/io.package-file.md)・[描画](../specs/L4/ui.render-cache.md) |
 
 公式サンプルは保存形式12.0から各版の定義と一緒に管理する。作成・更新時は保存仕様の[形式変更の検証](../specs/L1/io.package-file.md#形式変更の検証)に従う。
 
@@ -67,3 +69,4 @@
 - [#12 【継続】機能を横断して現行仕様・実装・テストを照合し、保守しやすい形に整理する](https://github.com/yubird/StoryMapEditor/issues/12)
 - [#21 MCP画像で施設本体を薄くしたまま施設名だけ通常の濃さで表示できるようにする](https://github.com/yubird/StoryMapEditor/issues/21)
 - [#23 複数作品をタブで開き、タブごとに上書き保護を切り替える案を検討する](https://github.com/yubird/StoryMapEditor/issues/23)
+- [#30 地域のルート探索をさらに高速化し、経由地が多い場合のMCPタイムアウトを減らせるか検討する](https://github.com/yubird/StoryMapEditor/issues/30)

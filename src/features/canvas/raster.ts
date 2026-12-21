@@ -1,3 +1,4 @@
+import { workerDrawing } from '../../models/tile-layer.ts';
 import type { RasterJob, RasterResult } from './raster-protocol.ts';
 interface Work { id: number; job: RasterJob; complete: (image?: ImageBitmap) => void }
 const pending = new Map<object, Work>();
@@ -10,7 +11,7 @@ function pump(): void {
   if (!active && !pending.size) { for (const resolve of idle.splice(0)) resolve(); return; }
   if (!worker || active) return;
   const key = [...pending.keys()].at(-1)!; active = pending.get(key)!; pending.delete(key);
-  try { worker.postMessage({ id: active.id, job: active.job }); } catch { fail(); }
+  try { worker.postMessage({ id: active.id, job: active.job.kind === 'map' ? workerDrawing(active.job) : active.job }); } catch { fail(); }
 }
 /** Worker障害時は同期描画へ戻し、待機状態を解消する。@param なし @returns なし */
 function fail(): void {

@@ -1,3 +1,4 @@
+import { cloneDrawing } from '../../models/tile-layer.ts';
 import { adjacentRoomCopyLevels, copyRoomsToLevel } from '../../features/floorplan/room-level-copy.ts';
 import { roomGroupContents, placeRoomGroup, type MirrorAxis } from '../../features/floorplan/room-group.ts';
 import { layoutLevelCells } from '../../features/floorplan/connection-layout.ts';
@@ -128,7 +129,7 @@ export class FloorplanRoomEditing {
       subtitleField(existing?.subtitle), writingField(existing?.writing),
     ], '選択した閉塞空間を一部屋にまとめます。内部の仕切り壁・建具も移動・コピーの対象になります。');
     if (!values) return;
-    const before = editSnapshot(this.host.document(), this.editor.activeId!), candidate = structuredClone(plan);
+    const before = editSnapshot(this.host.document(), this.editor.activeId!), candidate = cloneDrawing(plan);
     const room = registerRoomCells(candidate, cells, values.name, this.roomDraftId ?? undefined, values.subtitle);
     room.writing = selectedWriting(values.writing); this.editor.replacePlan(candidate);
     this.roomRegionPreview = null; this.roomDraftId = null; this.editor.selection = { kind: 'room', id: room.id }; this.editor.tool = 'select'; this.host.commit(before);
@@ -153,7 +154,7 @@ export class FloorplanRoomEditing {
     if(!values)return;
     if(g.chooseRoomOperation){operation=values.operation as '移動'|'コピー';copy=operation==='コピー';}
     const candidate=placeRoomGroup(source,g.roomIds!,g.delta!,mirror,copy,values.copy==='true',values.merge==='true',this.editor.facility()?.floorplan);
-    const root=structuredClone(this.editor.facility()!.floorplan!);this.editor.setFloor(root,candidate.plan);validateLevels(root);this.editor.replacePlan(candidate.plan);this.editor.selection=null;this.roomAxis=null;this.choosingRoomAxis=false;this.host.commit(g.before);
+    const root=cloneDrawing(this.editor.facility()!.floorplan!);this.editor.setFloor(root,candidate.plan);validateLevels(root);this.editor.replacePlan(candidate.plan);this.editor.selection=null;this.roomAxis=null;this.choosingRoomAxis=false;this.host.commit(g.before);
     this.host.notify(candidate.released.length?`配置しました。「${candidate.released.join('」「')}」の部屋設定を解除しました。`:`${g.roomIds!.length}部屋を${mirror?'鏡面':''}${operation}しました。`,!!candidate.released.length);
   }
   /** 部屋の配置条件を確認し、一括で確定する。@param g 部屋ドラッグ @returns 操作完了 */

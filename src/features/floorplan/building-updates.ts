@@ -1,3 +1,4 @@
+import { workerDrawing } from '../../models/tile-layer.ts';
 import type { MapDocument } from '../../models/map.ts';
 import { restore, type HistoryEntry } from '../history/history.ts';
 import { allFloors, floorAt, floorNumber } from './floors.ts';
@@ -83,7 +84,7 @@ export class BuildingUpdates {
         worker.addEventListener('error', fail);
         worker.addEventListener('messageerror', fail);
         worker.onmessage = /** 判定差分を渡す。@param event 差分 @returns なし */ (event: MessageEvent<RangeResult>) => resolve(event.data);
-        worker.postMessage({root, origins: pending.origins} satisfies RangeRequest);
+        worker.postMessage(workerDrawing({root, origins: pending.origins} satisfies RangeRequest));
       });
     const job = { worker, result, users: 0, done: false };
     this.jobs.set(pending, job);

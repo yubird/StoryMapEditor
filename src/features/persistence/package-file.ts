@@ -1,3 +1,4 @@
+import { cloneDrawing } from '../../models/tile-layer.ts';
 import { PRESET_LIMIT } from '../../models/presets.ts';
 import { readLights } from '../lights/persistence.ts';
 import type { Facility, MapDocument } from '../../models/map.ts';
@@ -5,7 +6,7 @@ import type { Floorplan } from '../floorplan/model.ts';
 import { allFloors } from '../floorplan/floors.ts';
 import { parseFloorplan, restoreFloorplan, validateRegionHeights } from '../floorplan/persistence.ts';
 import { preparePalette } from '../palette/palette.ts';
-import { projectJSON } from './serialization.ts';
+import { projectJSON, type SavedLayers } from './serialization.ts';
 import { splitPackage, unpackFloor } from './package-schema.ts';
 import { createPackageZip } from './package-zip.ts';
 import { PackageStore } from './package-store.ts';
@@ -16,10 +17,10 @@ export async function encodePackage(doc: MapDocument, ids: ReadonlyMap<string, s
   return createPackageZip(await encodePackageFiles(doc, ids, source));
 }
 
-/** 地域の保存用ファイルを生成し、未展開の間取りも引き継ぐ。@param doc 保存文書 @param ids 施設と間取りの対応 @param source 未展開の間取りの保存元 @param copy 未展開間取りの専用コピー処理 @returns 地域のファイル一覧 */
-export async function encodePackageFiles(doc: MapDocument, ids: ReadonlyMap<string, string>, source?: PackageStore | ReadonlyMap<string, PackageStore>, copy?: (id: string, store: PackageStore) => Promise<Uint8Array<ArrayBuffer> | undefined>): Promise<Map<string, Uint8Array<ArrayBuffer>>> {
+/** 地域の保存用ファイルを生成し、未展開の間取りも引き継ぐ。@param doc 保存文書 @param ids 施設と間取りの対応 @param source 未展開の間取りの保存元 @param copy 未展開間取りの専用コピー処理 @param layers PNGへ分離する編集層 @returns 地域のファイル一覧 */
+export async function encodePackageFiles(doc: MapDocument, ids: ReadonlyMap<string, string>, source?: PackageStore | ReadonlyMap<string, PackageStore>, copy?: (id: string, store: PackageStore) => Promise<Uint8Array<ArrayBuffer> | undefined>, layers?: SavedLayers): Promise<Map<string, Uint8Array<ArrayBuffer>>> {
   validateRegionHeights(doc);
-  const canonical = JSON.parse(projectJSON(doc)) as Record<string, unknown>;
+  const canonical = JSON.parse(projectJSON(doc,layers)) as Record<string, unknown>;
   const documents = splitPackage(canonical, new Date().toISOString(), ids), files = new Map<string, Uint8Array<ArrayBuffer>>(), encoder = new TextEncoder();
   const manifest = object(documents['manifest.json']), namesIndex = object(manifest.furnitureNames);
   const usedNames = new Set<string>();
@@ -89,7 +90,7 @@ export async function loadPackageFloorplan(doc: MapDocument, facility: Facility,
 
 /** 保存済み間取りを、保存元パレットと現在の地域パレットを考慮して復元する。@param doc 地域文書 @param value 全階を含む保存間取り @param sourcePalettes 保存元パレット @param validated 配置検証を省略するか @param paletteMaximum 標準色を含む上限 @returns 復元した全階の間取り */
 export function restorePackageFloorplan(doc: MapDocument, value: unknown, sourcePalettes: unknown, validated = false, paletteMaximum: 20 | typeof PRESET_LIMIT = PRESET_LIMIT): Floorplan {
-  const raw = unpackFloor(structuredClone(value));
+  const raw = unpackFloor(cloneDrawing(value));
   const current = new Set<string>(); for (const entry of doc.palettes.floorplan) current.add(entry.id);
   const source = object(sourcePalettes), original = new Set<string>();
   if (!Array.isArray(source.floorplan)) throw new Error('保存元のパレットが不正です。');

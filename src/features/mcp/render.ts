@@ -1,3 +1,5 @@
+import { MAP_BLOCK_SIZE } from '../canvas/map-blocks.ts';
+import { pixelView, tileLayer, type PixelTile } from '../../models/tile-layer.ts';
 import { activeFilter, imageFilter, type ImageFilter } from './object-visibility.ts';
 import { runQuery } from './worker-query.ts';
 import { effectiveZoomPercent, imageView, type ImageSize, type PixelRect } from './image-frame.ts';
@@ -62,7 +64,26 @@ function drawnFacility(facility:Facility):Facility {
 function croppedLayer<T>(source:Partial<Record<CellKey,T>>,area:Bounds,doc:{division:number;cols:number;rows:number}) {
   const n=doc.division,left=Math.max(0,Math.floor(area.x*n)-1),top=Math.max(0,Math.floor(area.y*n)-1);
   const right=Math.min(doc.cols*n,Math.ceil((area.x+area.width)*n)+1),bottom=Math.min(doc.rows*n,Math.ceil((area.y+area.height)*n)+1);
-  if ((right-left)*(bottom-top)>65536 || left===0 && top===0 && right===doc.cols*n && bottom===doc.rows*n) return source;
+  if (left===0 && top===0 && right===doc.cols*n && bottom===doc.rows*n) return source;
+  const numeric = tileLayer(source);
+  if (numeric) {
+    const area = {x:left,y:top,width:right-left,height:bottom-top};
+    if (area.width*area.height>65536) return numeric.crop(area) as Partial<Record<CellKey,T>>;
+    // 旧来の小範囲抽出は全体描画と異なり、編集順によらず行・列順で重ねる。
+    const palette = numeric.data.palette!, tiles:PixelTile[] = [];
+    const span = MAP_BLOCK_SIZE*n;
+    for (let y=top; y<bottom; y+=span-y%span) for (let x=left; x<right; x+=span-x%span) {
+      const width=Math.min(right-x,span-x%span),height=Math.min(bottom-y,span-y%span);
+      const pixels=new Uint8Array(width*height);
+      for (let j=0; j<height; j++) for (let i=0; i<width; i++) {
+        const id = numeric.get(x+i,y+j);
+        if (id) pixels[j*width+i] = palette.indexOf(id);
+      }
+      if (pixels.some(Boolean)) tiles.push({x,y,width,height,pixels});
+    }
+    return pixelView({tiles,palette:palette.slice()}) as Partial<Record<CellKey,T>>;
+  }
+  if ((right-left)*(bottom-top)>65536) return source;
   const layer:Partial<Record<CellKey,T>>={};
   for (let y=top;y<bottom;y++) for (let x=left;x<right;x++) {
     const k=key(x,y);

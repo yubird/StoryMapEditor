@@ -1,3 +1,5 @@
+import { difference } from '../features/history/history.ts';
+import { cloneDrawing, tileDrawing } from '../models/tile-layer.ts';
 import { resetSelectionFilter } from '../features/selection-filter/model.ts';
 import type { Floorplan } from '../features/floorplan/model.ts';
 import { exceedsCeiling } from '../modes/floorplan/fixture-review.ts';
@@ -159,6 +161,7 @@ export class EditorDocumentSession {
       const grid = loaded.store.editGrid();
       if (grid) loaded.document.editGrid = grid;
     }
+    tileDrawing(loaded.document);
     const originalPalette = JSON.stringify(loaded.document.palettes.floorplan);
     const shared = editor.commentsState();
     loaded.document.workComments = { regionId: id, layers: shared.layers, data: shared.data };
@@ -265,13 +268,13 @@ export class EditorDocumentSession {
   }
   /** 編集中の地域と間取りを作品として保存する。@param mode 保存方法 @param ranges 検証済みの下書き @param presets 更新する建具プリセット @returns 保存成功か */
   private async writeRegion(mode: 'save' | 'save-as', ranges: Awaited<ReturnType<BuildingUpdates['prepare']>>, presets?: PresetCollection): Promise<boolean> {
-    const snapshot = JSON.stringify(this.editor.doc);
+    const snapshot = cloneDrawing(this.editor.doc);
     const viewport = this.editor.floorplan.plan() && this.editor.mapView ? { ...this.editor.mapView } : { zoom: this.editor.zoom, left: this.editor.stage.scrollLeft, top: this.editor.stage.scrollTop };
     if (!this.workRegion || !this.worldEditor) throw new Error('地域単体の保存は廃止されました。ワールドから作品として保存してください。');
     const saved = await this.worldEditor.saveRegion(this.workRegion.id, { ...ranges.document, viewport }, this.packageIds, this.packageSources, mode, presets);
     if (!saved) return false;
     const nextStore = saved.store;
-    if (JSON.stringify(this.editor.doc) === snapshot) { ranges.apply?.(); this.editor.dirty = false; }
+    if (!difference(snapshot,this.editor.doc)) { ranges.apply?.(); this.editor.dirty = false; }
     if (nextStore) {
       this.preparedFloorplans = undefined; this.packageStore = nextStore; this.packageIds = packageFloorplanIds(nextStore.region);
       for (const id of this.packageIds.values()) this.packageSources.set(id, nextStore);
@@ -300,7 +303,7 @@ export class EditorDocumentSession {
       await this.editor.feedback.loadingPaint();
       const name = fileName ?? (file instanceof File ? file.name : '');
       if (!name.toLowerCase().endsWith('.smepkg')) throw new Error('開ける保存形式は .smepkg のみです。');
-      let work = await readProject(file), world = work.drawingBase();
+      let work = await readProject(file), world = work.drawingBase(true);
       // File選択時もディスクを再読込せず、検証済みのスナップショットを照合元にする。
       const digest = window.desktop && file instanceof File
         ? new Uint8Array(await crypto.subtle.digest('SHA-256', await work.sourceBlob().arrayBuffer())) : undefined;
@@ -309,7 +312,7 @@ export class EditorDocumentSession {
       if (nativePath && await window.desktop?.acceptProjectPath(nativePath, decision === 'saved')) {
         // 読み込み後に上書きした作品は、保存時に検証済みの内容で開き直す。
         work = this.worldEditor!.savedWork();
-        world = work.drawingBase();
+        world = work.drawingBase(true);
       }
       this.worldEditor?.dispose(); this.worldEditor = null; this.workRegion = null;
       this.editor.route.clear(); this.editor.rails.tunnelEditor.reset(); this.editor.floorplan.close(); invalidateMapRendering(this.editor.doc); this.editor.history.clear(); this.editor.lineBrush.cancel();

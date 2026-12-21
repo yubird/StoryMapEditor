@@ -1,3 +1,4 @@
+import { cloneDrawing } from '../../models/tile-layer.ts';
 import { pillarCells, type PlanPillar } from './pillars.ts';
 import { objectCells } from '../placed-assets/objects.ts';
 import type { Cell, CellKey } from '../../models/map.ts';
@@ -137,7 +138,7 @@ function analyzeRoomCells(plan: Floorplan, cells: CellKey[], sharing: boolean, b
 function ascending(a: number, b: number): number { return a - b; }
 /** 部屋境界の区間で壁を分け、残置内容と移動内容を作る。@param source 元間取り @param room 部屋 @param delta 移動量 @param copyShared 共有部分を残すか @param copyWhole 部屋全体をコピーするか @returns 残置内容と移動内容 */
 export function roomContents(source: Floorplan, room: RoomSelection, delta: Cell, copyShared: boolean, copyWhole = false): { stationary: Floorplan; moving: Floorplan } {
-  const stationary = structuredClone(source), moving = structuredClone(source), n = source.division;
+  const stationary = cloneDrawing(source), moving = cloneDrawing(source), n = source.division;
   stationary.walls = []; stationary.fixtures = []; moving.walls = []; moving.fixtures = []; moving.floors = {}; moving.site = []; moving.entrances = []; moving.rooms = [];
   const roomCells = new Set(room.cells);
   if (source.lights) {
@@ -156,8 +157,8 @@ export function roomContents(source: Floorplan, room: RoomSelection, delta: Cell
   for (const item of source.objects) {
     const cells = objectCells(item, n); let inside = 0; for (const at of cells) if (roomCells.has(at)) inside++;
     if (inside && inside !== cells.length) throw new Error('部屋の境界をまたぐ設置物があります。先に形状を調整してください。');
-    if (!inside || copyWhole) stationary.objects.push(structuredClone(item));
-    if (inside) { const moved = structuredClone(item), origin = position(item.origin, n); if (copyWhole) moved.id = crypto.randomUUID(); moved.origin = point(origin.x + delta.x, origin.y + delta.y, n); moving.objects.push(moved); }
+    if (!inside || copyWhole) stationary.objects.push(cloneDrawing(item));
+    if (inside) { const moved = cloneDrawing(item), origin = position(item.origin, n); if (copyWhole) moved.id = crypto.randomUUID(); moved.origin = point(origin.x + delta.x, origin.y + delta.y, n); moving.objects.push(moved); }
   }
   if (source.pillars) {
     stationary.pillars = []; moving.pillars = [];
@@ -194,7 +195,7 @@ export function roomContents(source: Floorplan, room: RoomSelection, delta: Cell
       }
     }
   }
-  return { stationary: copyWhole ? structuredClone(source) : stationary, moving };
+  return { stationary: copyWhole ? cloneDrawing(source) : stationary, moving };
 }
 /** 移動先の敷地・床・交差・平行間隔を検証する。@param source 元間取り @param room 部屋 @param delta 移動量 @param stationary 残置内容 @param moving 移動内容 @param allowMerge 同種の重なりを許すか @returns なし */
 export function validateRoomPlacement(source: Floorplan, room: RoomSelection, delta: Cell, stationary: Floorplan, moving: Floorplan, allowMerge: boolean): void {

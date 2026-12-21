@@ -1,3 +1,4 @@
+import { cloneDrawing, tileLayer } from '../../models/tile-layer.ts';
 import { cellCeiling, fixtureHeightIssues } from './buildings.ts';
 import { candidate, lightPointer } from '../lights/model.ts';
 import { ceilingHeight } from '../fixture-presets/model.ts';
@@ -65,11 +66,23 @@ function buildFloorplan(value: unknown, underground: boolean | number, validate:
   for (const item of array(raw.site, max)) plan.site.push(readCell(item, plan));
   if (new Set(plan.site).size !== plan.site.length) throw new Error('敷地セルが重複しています。');
   if ('walkable' in raw) throw new Error('間取りには通行可能域を保存できません。');
-  for (const [value, state] of Object.entries(object(raw.floors))) {
+  const floors = tileLayer(raw.floors);
+  if (floors) {
+    floors.visit(/** 編集モデルの範囲と床材を検証する。@param x 列 @param y 行 @param id 床材 @returns なし */ (x,y,id) => {
+      if (x<0 || y<0 || x>=plan.cols*plan.division || y>=plan.rows*plan.division || id !== 'hole' && !Object.hasOwn(FLOOR_MATERIALS,id)) throw new Error('床素材が不正です。');
+    });
+    plan.floors = cloneDrawing(raw.floors) as typeof plan.floors;
+  } else for (const [value, state] of Object.entries(object(raw.floors))) {
     const at = readCell(value, plan);
     if (typeof state !== 'string' || state !== 'hole' && !Object.hasOwn(FLOOR_MATERIALS, state)) throw new Error('床素材が不正です。'); plan.floors[at] = state as FloorMaterial;
   }
-  for (const [value, paint] of Object.entries(object(raw.paint))) { if (typeof paint !== 'string' || paint === 'mountain' || !Object.hasOwn(PAINTS, paint)) throw new Error('地形が不正です。'); plan.paint[readCell(value, plan)] = paint as keyof typeof PAINTS; }
+  const terrain = tileLayer(raw.paint);
+  if (terrain) {
+    terrain.visit(/** 編集可能な地形を検証する。@param x 列 @param y 行 @param id 地形 @returns なし */ (x,y,id) => {
+      if (x<0 || y<0 || x>=plan.cols*plan.division || y>=plan.rows*plan.division || id === 'mountain' || !Object.hasOwn(PAINTS,id)) throw new Error('地形が不正です。');
+    });
+    plan.paint = cloneDrawing(raw.paint) as typeof plan.paint;
+  } else for (const [value, paint] of Object.entries(object(raw.paint))) { if (typeof paint !== 'string' || paint === 'mountain' || !Object.hasOwn(PAINTS, paint)) throw new Error('地形が不正です。'); plan.paint[readCell(value, plan)] = paint as keyof typeof PAINTS; }
   if (raw.stairs !== undefined) plan.stairs = {};
   for (const [value, direction] of Object.entries(object(raw.stairs ?? {}))) { const at = readCell(value, plan); if ((direction !== 'horizontal' && direction !== 'vertical') || !supportsStairs(plan.paint[at]) || plan.level !== '1階') throw new Error('段差の向き・下地が不正です。'); plan.stairs![at] = direction; }
   for (const [value, state] of Object.entries(object(raw.tracks ?? {}))) { const track = object(state); if ((track.kind !== 'single' && track.kind !== 'double')) throw new Error('線路の設定が不正です。'); if (track.point !== undefined && typeof track.point !== 'boolean') throw new Error('線路ポイントの設定が不正です。'); plan.tracks[readCell(value, plan)] = { kind: track.kind, ...(track.point === undefined ? {} : { point: track.point }) }; }

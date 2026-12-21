@@ -1,3 +1,4 @@
+import { tileLayer, tiledMaterials } from '../../models/tile-layer.ts';
 import { CANVAS_METRICS } from './metrics.ts';
 import { stationLabelBounds } from '../placed-assets/station-label.ts';
 import type { Bounds, CellKey, Facility, MapDrawing, NameRange } from '../../models/map.ts';
@@ -34,7 +35,32 @@ export class MapBlocks {
   private rebuild(): void {
     this.blocks.clear(); this.assets.clear(); this.entries.clear();
     this.paint = this.doc.paint; this.stairs = this.doc.stairs; this.tracks = this.doc.tracks; this.division = this.doc.division;
-    for (const layer of [this.paint, this.stairs, this.tracks]) for (const value in layer) this.updateCell(value as CellKey);
+    const terrain = tileLayer(this.paint), stairs = tileLayer(this.stairs);
+    if (!terrain || !stairs) {
+      for (const layer of [this.paint, this.stairs, this.tracks]) for (const value in layer) this.updateCell(value as CellKey);
+      return;
+    }
+    const span = this.size*this.division;
+    for (const field of ['paint','stairs'] as const) {
+      const source = field === 'paint' ? terrain : stairs;
+      let current: MapBlock | undefined;
+      source.visit(/** 文字列のセル索引を作らず数値のまま描画用に分ける。@param x 列 @param y 行 @returns なし */ (x,y) => {
+        const col = Math.floor(x/span), row = Math.floor(y/span);
+        if (!current || current.x !== col || current.y !== row) {
+          const k = key(col,row);
+          current = this.blocks.get(k);
+          if (!current) {
+            const area = {x:col*span,y:row*span,width:span,height:span};
+            current = {x:col,y:row,count:0,revision:0,paint:terrain.crop(area) as MapBlock['paint'],
+              stairs:stairs.crop(area) as MapBlock['stairs'],tracks:{},changes:new Map()};
+            this.blocks.set(k,current);
+          }
+        }
+        if (field === 'paint' || !terrain.get(x,y)) current.count++;
+
+      });
+    }
+    for (const value in this.tracks) this.updateCell(value as CellKey);
   }
   /** 辞書の差し替え時だけ再構築する。@param なし @returns なし */
   sync(): void {
@@ -46,7 +72,7 @@ export class MapBlocks {
     let block = this.blocks.get(id);
     const paint = this.doc.paint[value], stairs = this.doc.stairs[value], tracks = this.doc.tracks[value];
     if (!block && !paint && !stairs && !tracks) return;
-    if (!block) { block = { x, y, revision: 0, count: 0, changes: new Map(), paint: {}, stairs: {}, tracks: {} }; this.blocks.set(id, block); }
+    if (!block) { block = { x, y, revision: 0, count: 0, changes: new Map(), paint: tileLayer(this.paint) ? tiledMaterials({}) : {}, stairs: tileLayer(this.stairs) ? tiledMaterials({}) : {}, tracks: {} }; this.blocks.set(id, block); }
     const occupied = !!(block.paint[value] || block.stairs[value] || block.tracks[value]);
     if (paint) block.paint[value] = paint; else delete block.paint[value];
     if (stairs) block.stairs[value] = stairs; else delete block.stairs[value];
@@ -115,3 +141,9 @@ export function reuseMapBlocks(before: MapDrawing, after: MapDrawing): boolean {
 }
 /** 編集済みセルだけ既存索引に通知する。未描画文書は読込時にまとめて索引化する。@param doc 編集文書 @param value 変更セル @returns なし */
 export function invalidateMapCell(doc: object, value: CellKey): void { const index = indexes.get(doc); if (index) { index.sync(); index.updateCell(value); } }
+
+/** 描画済みの図面だけ変更画素を通知する。@param doc 図面 @param x 列 @param y 行 @returns なし */
+export function invalidateMapPixel(doc:object,x:number,y:number):void {
+  const index = indexes.get(doc);
+  if (index) { index.sync(); index.updateCell(key(x,y)); }
+}

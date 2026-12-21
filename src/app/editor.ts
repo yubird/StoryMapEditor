@@ -1,3 +1,5 @@
+import { tileDrawing } from '../models/tile-layer.ts';
+import { cloneDrawing } from '../models/tile-layer.ts';
 import { RouteFeedback } from '../features/routing/feedback.ts';
 import {LineEditor} from '../features/routing/line-editor.ts';
 import type { LineRoute } from '../features/routing/network.ts';
@@ -509,12 +511,12 @@ export class Editor {
     const minimum=this.floorplan.plan()?MIN_FONT_SIZE.floorplan:MIN_FONT_SIZE.map;
     const values = await this.dialog.open('文字サイズを統一', [{ id: 'size', label: `フォントサイズ（${minimum}〜72）`, value: String(items[0].fontSize), type: 'number', min: minimum, max: 72 }]); if (!values) return;
     const size = Number(values.size); if (!Number.isInteger(size) || size < minimum || size > 72) throw new Error(`文字サイズは${minimum}〜72の整数で設定してください。`);
-    const before = structuredClone(this.doc); for (const item of items) item.fontSize = size; this.commit(before);
+    const before = cloneDrawing(this.doc); for (const item of items) item.fontSize = size; this.commit(before);
   }
   private async selectPaletteColor(): Promise<void> {
     const scope = this.floorplan.plan() ? 'floorplan' : 'map', targets = this.paletteTargets(); if (!targets.length) return;
     const values = await this.dialog.open('色を選択', [{ ...paletteField(this.doc, scope, this.paletteTarget()?.paletteId), label: '' }]); if (!values) return;
-    const before = structuredClone(this.doc); for (const target of targets) applyPalette(this.doc, scope, target, values.paletteId); this.commit(before);
+    const before = cloneDrawing(this.doc); for (const target of targets) applyPalette(this.doc, scope, target, values.paletteId); this.commit(before);
   }
   /** 編集メニューや履歴から同じパレット一覧を開く。@param なし @returns 操作完了 */
   private editColorPalette(): Promise<void> { return this.panels.open('palette', this.editPalettePanel.bind(this)); }
@@ -535,7 +537,7 @@ export class Editor {
     const removed = !!this.session.workRegion && (['map', 'floorplan'] as const).some(/** 削除色を調べる。@param kind パレット区分 @returns 削除があるか */ kind => this.doc.palettes[kind].some(/** 元の色を調べる。@param color 元の色 @returns 削除されたか */ color => !result.palettes[kind].some(/** IDを比較する。@param item 新しい色 @returns 一致するか */ item => item.id === color.id)));
     if (removed && !this.session.worldEditor?.usesDrafts()) {
       if (!await this.dialog.open('色の削除を保存', [], '作品全体を保存し、現在のUndo／Redo履歴を消去します。保存後は色の削除を取り消せません。', undefined, '保存する')) return false;
-      const before = this.doc, candidate = structuredClone(this.doc), wasDirty = this.dirty;
+      const before = this.doc, candidate = cloneDrawing(this.doc), wasDirty = this.dirty;
       replacePalette(candidate, scope, result.palettes[scope]);
       this.doc = candidate;
       let saved = false;
@@ -544,7 +546,7 @@ export class Editor {
       if (saved) { this.history.clear(); this.update(); }
       return saved;
     }
-    const before = structuredClone(this.doc);
+    const before = cloneDrawing(this.doc);
     let paletteReferences: PaletteReferenceChange[] | undefined;
     if (removed && this.session.workRegion && this.session.worldEditor) {
       const indicator = this.feedback.beginLoading('色の使用箇所を確認しています');
@@ -590,7 +592,7 @@ export class Editor {
   private applyPen(cells: CellKey[]): void {
     if (this.floorplan.plan()) { this.floorplan.applyBrushCells(cells); return; }
     try {
-      const before = structuredClone(this.doc);
+      const before = cloneDrawing(this.doc);
       if (this.tool === 'name-brush') updateNameRangeCells(this.nameCells, cells, false);
       else if (isEnvironmentTool(this.tool)) for (const value of cells) paintEnvironment(this.doc, value, this.tool);
       if (JSON.stringify(before) !== JSON.stringify(this.doc)) this.commit(before); else this.update();
@@ -1045,6 +1047,7 @@ export class Editor {
   }
   /** 編集前の文書を履歴へ保存する。@param before 編集前 @param brush ブラシの下地更新を通知済みか @param paletteReferences 色削除に伴う参照差分 @returns なし */
   private commit(before: MapDocument, brush = false, paletteReferences?: PaletteReferenceChange[]): void {
+    tileDrawing(this.doc);
     if (!this.floorplan.plan()) {
       const issue = reconcileMountainTunnels(before,this.doc) || routeIssue(this.doc.routes ?? [], this.doc);
       if (issue) {
@@ -1521,6 +1524,7 @@ export class Editor {
           if (grid) plan.editGrid = grid;
           facility.floorplan = plan;
         } else facility.floorplan = await loadPackageFloorplan(this.doc, facility, store, true);
+        tileDrawing(facility.floorplan);
       }
       finally { this.feedback.finishLoading(indicator); }
     }
@@ -2095,7 +2099,7 @@ export class Editor {
         this.selection = selected;
       }
     }
-    const before = structuredClone(this.doc);
+    const before = cloneDrawing(this.doc);
     if (this.selection.kind === 'multiple') { const ids = new Set(this.selection.ids); this.doc.facilities = this.doc.facilities.filter(
       /** 選択外の施設を残す。@param item 施設 @returns 残すか */
       (item) => !ids.has(item.id)); this.doc.labels = this.doc.labels.filter(
@@ -2103,7 +2107,7 @@ export class Editor {
       (item) => !ids.has(item.id)); }
     else if (this.selection.kind === 'all') { this.doc.paint = {}; this.doc.trackLines = []; this.doc.tracks = {}; this.doc.stairs = {}; this.doc.facilities = []; this.doc.labels = []; this.doc.directions = []; }
     else if (this.selection.kind === 'line') { const range = lineRange(this.selection); deleteMapLines(this.doc, this.selection.axis, range.start, range.end, true); }
-    else if (this.selection.kind === 'terrain') { this.doc.paint = { ...this.doc.paint }; for (const at of this.selection.cells) paintTerrain(this.doc, at); }
+    else if (this.selection.kind === 'terrain') { this.doc.paint = cloneDrawing(this.doc.paint); for (const at of this.selection.cells) paintTerrain(this.doc, at); }
     else if (this.selection.kind === 'direction') this.doc.directions = this.doc.directions.filter(this.notSelected.bind(this));
     else if (this.selection.kind === 'facility') this.doc.facilities = this.doc.facilities.filter(this.notSelected.bind(this));
     else this.doc.labels = this.doc.labels.filter(this.notSelected.bind(this));

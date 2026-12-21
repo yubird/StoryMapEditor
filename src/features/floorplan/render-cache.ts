@@ -1,3 +1,4 @@
+import { tileLayer } from '../../models/tile-layer.ts';
 import { filteredOpacity } from '../selection-filter/model.ts';
 import { drawingSurface, drawingContext, type CanvasSurface } from '../canvas/surface.ts';
 import { CANVAS_METRICS } from '../canvas/metrics.ts';
@@ -113,15 +114,22 @@ function terrain(plan: Floorplan): Terrain {
   const cached = terrains.get(plan);
   if (cached?.division === plan.division && cached.siteRef === plan.site && cached.paint === plan.paint && cached.floors === plan.floors) { for (const id of cached.dirty) rebuildBrushTile(plan,cached,id); cached.dirty.clear(); return cached; }
   if (cached) for (const tile of cached.tiles.values()) discardTileImages(tile);
-  const span = TILE_METERS * plan.division, tiles = new Map<CellKey, Tile>(), layers: Array<Map<CellKey, string>> = [new Map(), new Map(), new Map()];
-  for (const [at, paint] of Object.entries(plan.paint)) if (paint) layers[1].set(at as CellKey, PAINTS[paint].color);
-  for (const [at, floor] of Object.entries(plan.floors)) if (floor) layers[2].set(at as CellKey, floor === 'hole' ? '#22252b' : FLOOR_MATERIALS[floor].color);
-  for (let layer = 0; layer < layers.length; layer++) {
-    const rows = new Map<number, Array<{ x: number; color: string }>>();
-    for (const [at, color] of layers[layer]) { const p = cell(at), row = rows.get(p.y) ?? []; row.push({ x: p.x, color }); rows.set(p.y, row); }
+  const span = TILE_METERS * plan.division, tiles = new Map<CellKey, Tile>();
+  for (const layer of [1,2]) {
+    const rows = new Map<number, Array<{ x: number; color: string; kind: string }>>();
+    const source = layer === 1 ? plan.paint : plan.floors, numeric = tileLayer(source);
+    /** 行内でまとめられるように色と位置を登録する。@param x 列 @param y 行 @param id 素材 @returns なし */
+    function add(x:number,y:number,id:string):void {
+      const row = rows.get(y) ?? [];
+      const color = layer === 1 ? PAINTS[id as keyof typeof PAINTS].color : id === 'hole' ? '#22252b' : FLOOR_MATERIALS[id as keyof typeof FLOOR_MATERIALS].color;
+      row.push({x,color,kind:layer === 1 ? id : 'floor-'+id});
+      rows.set(y,row);
+    }
+    if (numeric) numeric.visit(add);
+    else for (const [key,id] of Object.entries(source)) if (id) { const p = cell(key as CellKey); add(p.x,p.y,id); }
     for (const [y, row] of rows) { row.sort(compareX); let run: Run | undefined;
       for (const item of row) { const x = Math.floor(item.x / span), ty = Math.floor(y / span), id = key(x, ty); let tile = tiles.get(id); if (!tile) { tile = { x, y: ty, layers: [[], [], []] }; tiles.set(id, tile); }
-        const at = key(item.x, y), kind = layer === 1 ? plan.paint[at]! : 'floor-' + plan.floors[at];
+        const kind = item.kind;
         if (run && run.x + run.width === item.x && run.kind === kind && Math.floor(run.x / span) === x) run.width++;
         else { run = { x: item.x, y, width: 1, kind, color: item.color }; tile.layers[layer].push(run); }
       }

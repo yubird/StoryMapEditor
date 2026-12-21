@@ -1,3 +1,4 @@
+import { tileLayer } from '../../models/tile-layer.ts';
 import { filteredOpacity } from '../selection-filter/model.ts';
 import { CANVAS_METRICS, scaledPixels, gridPixels } from './metrics.ts';
 import type { Landscape } from '../brush/environment.ts';
@@ -8,7 +9,13 @@ import { cell } from '../../utils/grid.ts';
 export function drawTerrainCells(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, paint: MapDocument['paint'], division: number, scale: number, ox: number, oy: number, bleed: number, filter?:ReadonlySet<string>): void {
   const alpha = ctx.globalAlpha;
   const step = gridPixels(scale, division), extent = step + bleed;
-  for (const value in paint) {
+  const layer = tileLayer(paint);
+  if (layer) layer.visit(/** 数値タイルを直接描画する。@param x 列 @param y 行 @param kind 地形 @returns なし */ (x,y,kind) => {
+    if (filter) ctx.globalAlpha = alpha * (filter.has(kind) ? filteredOpacity : 1);
+    ctx.fillStyle = PAINTS[kind as keyof typeof PAINTS].color;
+    ctx.fillRect(ox+x*step,oy+y*step,extent,extent);
+  });
+  else for (const value in paint) {
     const at = cell(value as CellKey);
     const kind = paint[value as CellKey]!;
     if (filter) ctx.globalAlpha = alpha * (filter.has(kind) ? filteredOpacity : 1);

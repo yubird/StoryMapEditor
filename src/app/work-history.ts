@@ -1,3 +1,4 @@
+import { cloneDrawing } from '../models/tile-layer.ts';
 import { reuseMapRendering } from '../features/canvas/render.ts';
 import { retainCommentOrder } from '../features/comments/editing.ts';
 import { floorAt, floorNumber } from '../features/floorplan/floors.ts';
@@ -143,7 +144,7 @@ export class WorkHistoryController {
     const side = direction === 'undo' ? 'before' : 'after';
     let next = restore(before, edit.delta, side) as MapDocument;
     if (edit.paletteReferences?.length) {
-      next = structuredClone(next);
+      next = cloneDrawing(next);
       const update = this.host.worldEditor!.replayPaletteReferences.bind(this.host.worldEditor!, target.regionId, next, sources, edit.paletteReferences, side);
       if (this.host.feedback.loading) await update();
       else {
