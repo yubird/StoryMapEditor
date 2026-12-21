@@ -56,7 +56,7 @@
 | 1.6.0 閲覧専用モードと複数作品ウィンドウの廃止（#22）、隣接階の壁の表示（#25）、段差の拒否文言（#26）、再読み込みの廃止確認（#27）、DMG出力と保管（2026年12月20日マージ・公開） | [計画と完了記録](../history/1.6.0/README.md#完了記録)・[GitHub Releases v1.6.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.6.0) | [作品の切替](../specs/L4/ui.document-open.md)・[建物・建具](../specs/L5/editor.building-review.md)・[地形](../specs/L5/editor.terrain.md) |
 | 1.7.0 ルート探索の高速化・仮線と探索中表示・モード切替時の選択ツール復帰（#28、2026年12月20日マージ・公開） | [計画と完了記録](../history/1.7.0/README.md#完了記録)・[GitHub Releases v1.7.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.7.0) | [ルート探索](../specs/L5/editor.route-search.md#ルート探索)・[モードの移動](../specs/L5/editor.world.md#モードの移動と保存) |
 | 建具の素材アセット見直し（1.8.0に引き継ぎ） | [設計検討](../history/work_20261220_tategu-materials/README.md) | [戸・窓の配置と設定](../specs/L5/editor.fixtures.md) |
-| 1.8.0 建具の刷新・MCP建具照会・開閉状態の廃止と保存形式v14.0への移行（2026年12月21日マージ） | [計画と完了記録](../history/1.8.0/README.md#完了記録) | [戸・窓](../specs/L5/editor.fixtures.md)・[保存](../specs/L1/io.package-file.md)・[変換](../specs/L1/converter/converter.format-migration.md)・[MCP](../specs/L6/mcp/mcp.get-place.md#建具の照会) |
+| 1.8.0 建具の刷新・MCP建具照会・開閉状態の廃止と保存形式v14.0への移行（2026年12月21日マージ・公開） | [計画と完了記録](../history/1.8.0/README.md#完了記録)・[GitHub Releases v1.8.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.8.0) | [戸・窓](../specs/L5/editor.fixtures.md)・[保存](../specs/L1/io.package-file.md)・[変換](../specs/L1/converter/converter.format-migration.md)・[MCP](../specs/L6/mcp/mcp.get-place.md#建具の照会) |
 
 公式サンプルは保存形式12.0から各版の定義と一緒に管理する。作成・更新時は保存仕様の[形式変更の検証](../specs/L1/io.package-file.md#形式変更の検証)に従う。
 
