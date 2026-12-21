@@ -293,7 +293,7 @@ test('素材見本と取っ手を選び、プレビューの×で段を外す', 
   await dialog.getByRole('button',{name:'開口部を設ける'}).click();
   await selectChoice(dialog.getByLabel('開口部の処理'),'materials');
   const palette=dialog.locator('.fixture-preset-materials');
-  await expect(palette.locator('img')).toHaveCount(45);
+  await expect(palette.locator('img')).toHaveCount(44);
   await expect(palette.getByRole('button',{name:'突き上げ板'})).toHaveCount(0);
   const columns = await palette.locator('wa-button').evaluateAll(/** 素材の左端を比較する。@param buttons 素材一覧 @returns 列数 */ buttons => {
     const positions = new Set<number>();
@@ -320,10 +320,14 @@ test('素材見本と取っ手を選び、プレビューの×で段を外す', 
   await expect(dialog.locator('[data-fitting=round]')).toHaveAttribute('width', '9.2');
   await expectCenteredRemove(dialog.locator('.fixture-remove'));
   const fittings = dialog.locator('.fixture-fittings');
-  await expect(fittings.locator('wa-button')).toHaveCount(10);
+  await expect(fittings.locator('wa-button')).toHaveCount(12);
   await expect(fittings).toHaveCSS('grid-template-columns', /^\S+px \S+px$/);
   await expect(fittings.getByRole('button').nth(2)).toHaveAccessibleName('舟底引手');
   await expect(fittings.getByRole('button').nth(3)).toHaveAccessibleName('木製棒引手');
+  for (const [name, id] of [['大型角引手','deep-inset'],['角型掘込ハンドル','recessed-pull']]) {
+    await fittings.getByRole('button',{name}).click();
+    await expect(dialog.locator(`[data-fitting="${id}"]`)).toHaveCount(1);
+  }
   await fittings.getByRole('button',{name:'木製棒引手'}).click();
   await expect(dialog.locator('[data-fitting=wood-pull]')).toHaveAttribute('width','4.6');
   const sensor = fittings.getByRole('button',{name:'タッチセンサー'});
@@ -478,12 +482,12 @@ test('戸と窓の素材を分類で絞り、表示位置・段・輪取っ手�
     await expect(filter).toHaveCount(0);
     await selectChoice(dialog.getByLabel('開口部の処理'),'materials');
     await expect(filter).toHaveValue('すべて');
-    await expect(palette.locator('wa-button')).toHaveCount(kind === '戸' ? 45 : 47);
-    for (const [group, count] of [['障子',6],['襖紙',8],['格子・通風',kind === '戸' ? 5 : 7],['金属・塗り',5],['開放・光線',3],['木材',12]] as const) {
+    await expect(palette.locator('wa-button')).toHaveCount(kind === '戸' ? 44 : 46);
+    for (const [group, count] of [['障子',6],['襖紙',8],['格子・通風',kind === '戸' ? 6 : 8],['金属・塗り',6],['開放・光線',3],['木材',9]] as const) {
       await selectChoice(filter,group);
       await expect(palette.locator('wa-button')).toHaveCount(count);
     }
-    await palette.getByRole('button',{name:'矢尻金具付き木板'}).click();
+    await palette.getByRole('button',{name:'帯鉄付きオイル木板'}).click();
     await dialog.locator('wa-switch').filter({hasText:'取っ手'}).click();
     await dialog.getByRole('button',{name:'輪取っ手',exact:true}).click();
     const top = await palette.evaluate(/** 一覧の下部までの移動量を読む。@param el 一覧 @returns 表示位置 */ el => el.scrollTop);
@@ -501,7 +505,7 @@ test('戸と窓の素材を分類で絞り、表示位置・段・輪取っ手�
     await expect(dialog.locator('[data-segment]')).toHaveCount(2);
     await selectChoice(filter,'木材');
     await expect(palette).toHaveJSProperty('scrollTop',top);
-    await expect(dialog.locator('.fixture-preset-segments > div > span')).toHaveText(['格子付きガラス','矢尻金具付き木板']);
+    await expect(dialog.locator('.fixture-preset-segments > div > span')).toHaveText(['格子付きガラス','帯鉄付きオイル木板']);
     await expect(dialog.locator('[data-fitting=ring]')).toHaveCount(1);
     await dialog.getByRole('button',{name:'キャンセル',exact:true}).click();
   }

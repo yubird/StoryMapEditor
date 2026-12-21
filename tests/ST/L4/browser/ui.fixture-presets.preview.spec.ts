@@ -85,14 +85,21 @@ test('全建具素材の代表寸法と取っ手のSVGを読み込める', /** �
     }
     const materials = urls.length;
     for (const id of Object.keys(HANDLES)) urls.push(handleImage(id));
+    const parser = new DOMParser();
     for (const url of urls) {
+      const source = decodeURIComponent(url.split(',')[1]);
+      const doc = parser.parseFromString(source, 'image/svg+xml');
+      if (/NaN|undefined|Infinity/.test(source)) throw new Error('SVGの座標または色が不正です');
+      for (const match of source.matchAll(/(?:url\(#|href="#)([\w-]+)/g)) {
+        if (!doc.getElementById(match[1])) throw new Error('参照先のないSVG部品 ' + match[1]);
+      }
       const image = new Image();
       image.src = url;
       await image.decode();
     }
     return [materials, urls.length - materials];
   });
-  expect(counts).toEqual([46 * 5, 10]);
+  expect(counts).toEqual([45 * 5, 12]);
 });
 
 test('面付けの丸引手は左右とも枠の内側から建具幅の2％離す', /** 素材と段境界ごとの余白を確認する。@param context ブラウザ @returns 完了 */ async ({page}) => {
@@ -149,14 +156,14 @@ test('舟底・長方形引手は左右の縦枠に収まり、台座の中央�
   }
 });
 
-test('障子の横桟は等間隔で木板の格子窓は補強帯の間に収まる', /** 各段の高さで描画済みのSVGを測る。@param context ブラウザ @returns 完了 */ async ({page}) => {
+test('格子・障子の横桟は等間隔で木板の格子窓は補強帯の間に収まる', /** 各段の高さで描画済みのSVGを測る。@param context ブラウザ @returns 完了 */ async ({page}) => {
   await page.goto('/');
   const failures = await page.evaluate(/** 桟の間隔と帯鉄からの余白を調べる。引数なし @returns 不整合のある素材と高さ */ async () => {
     const modulePath = '/src/features/fixture-presets/material-renderer.ts';
     const {materialImage} = await import(modulePath);
     const errors: string[] = [];
     for (let height = 10; height <= 300; height += 10) {
-      for (const id of ['shoji','lattice-shoji','shoji-horizontal','shoji-glass','shoji-round','wood-banded-peep']) {
+      for (const id of ['shoji','lattice-shoji','shoji-horizontal','shoji-glass','shoji-round','wood-banded-peep','lattice','iron-grille','lattice-glass']) {
         const url: string = materialImage(id, height);
         const svg = new DOMParser().parseFromString(decodeURIComponent(url.split(',')[1]), 'image/svg+xml').documentElement;
         svg.setAttribute('width','120');
@@ -173,8 +180,12 @@ test('障子の横桟は等間隔で木板の格子窓は補強帯の間に収�
           const [window] = parts.get('#part-peep')!;
           if (!(upper.bottom < window.top && window.top < window.bottom && window.bottom < lower.top)) errors.push(id + height);
         } else {
-          const rails = parts.get(id === 'shoji-horizontal' ? '#part-fine-rail' : '#part-screen-rail') ?? [];
-          if (height >= 90 && rails.length < 3) errors.push(id + height);
+          const lattice = ['lattice','iron-grille','lattice-glass'].includes(id);
+          const key = id === 'lattice' ? 'lattice' : id === 'iron-grille' ? 'grille' : 'bars';
+          const part = lattice ? key : id === 'shoji-horizontal' ? 'fine' : 'screen';
+          const rails = parts.get('#part-' + part + '-rail') ?? [];
+          const count = (part === 'bars' ? 3 : 2) * Math.max(1, Math.round(height / 120));
+          if (lattice ? rails.length !== count : height >= 90 && rails.length < 3) errors.push(id + height);
           for (let i = 2; i < rails.length; i++) {
             if (Math.abs(rails[i].top - 2 * rails[i-1].top + rails[i-2].top) > 0.01) errors.push(id + height);
           }
@@ -256,9 +267,9 @@ test('角引手は縦長、縦棒ハンドルは握りだけを太くし、鋲�
     const { fixturePreview } = await import(modulePath);
     const sizes: number[][] = [], gaps: number[] = [];
     let grip = 0;
-    for (const id of ['square','bar','round','wood-pull','ring']) for (const side of ['left','right']) {
+    for (const id of ['square','bar','round','wood-pull','ring','deep-inset','recessed-pull']) for (const side of ['left','right']) {
       const svg: SVGSVGElement = fixturePreview('door', {sillHeightCm:0, openingHeightCm:180, treatment:'materials',
-        segments:[{materialId:'wood-aged',heightCm:180}],handle:{id,side}});
+        segments:[{materialId:'wood-studded',heightCm:180}],handle:{id,side}});
       const fitting = svg.querySelector('image[data-fitting]')!;
       const width = Number(fitting.getAttribute('width'));
       if (side === 'left') sizes.push([width, Number(fitting.getAttribute('height'))]);
@@ -271,16 +282,50 @@ test('角引手は縦長、縦棒ハンドルは握りだけを太くし、鋲�
         const surface = svg.querySelector('[data-segment]')!.getBoundingClientRect();
         const ring = fitting.getBoundingClientRect();
         const inset = side === 'left' ? ring.left - surface.left : surface.right - ring.right;
-        gaps.push(inset * 120 / surface.width - (4 + 2.2 * .77));
+        gaps.push(inset * 120 / surface.width - 5);
+        gaps.push(Math.min(ring.top - surface.top, surface.bottom - ring.bottom) * 180 / surface.height - (32 + 2.2 * .82));
         svg.remove();
       }
     }
     return {sizes,grip,gaps};
   });
   expect(result.grip).toBe(32);
-  for (const [index,[w,h]] of [[8,10.4],[6,22],[8,8],[4,24],[12,16]].entries()) {
+  for (const [index,[w,h]] of [[8,10.4],[6,22],[8,8],[4,24],[12,16],[16,30],[18,28]].entries()) {
     expect(result.sizes[index][0]).toBeCloseTo(w * 1.15);
     expect(result.sizes[index][1]).toBeCloseTo(h * 1.15);
   }
   for (const gap of result.gaps) expect(gap).toBeGreaterThan(1);
+});
+
+test('竹組みの色と鉄板・漆喰の金具を素材ごとに切り替える', /** 全面と短い窓で竹・金具・小舞の本数と間隔を確認する。@param context ブラウザ @returns 完了 */ async ({page}) => {
+  await page.goto('/');
+  const results = await page.evaluate(/** 生成画像の部品を数える。@param なし @returns 寸法別の検証結果 */ async () => {
+    const modulePath = '/src/features/fixture-presets/material-renderer.ts';
+    const {materialImage} = await import(modulePath);
+    const parser = new DOMParser();
+    const rows = [];
+    for (const h of [60,180]) {
+      /** 指定した素材の描画要素を取得する。@param id 素材ID @returns SVG文書 */
+      function surface(id: string): Document {
+        return parser.parseFromString(decodeURIComponent(materialImage(id,h).split(',')[1]), 'image/svg+xml');
+      }
+      const bamboo = surface('bamboo'), amber = surface('bamboo-amber'), komai = surface('komai');
+      const rails = komai.querySelectorAll('rect[fill="url(#rear)"]');
+      const gap = (h - 10) / (rails.length + 1);
+      let even = true;
+      for (const [i, rail] of rails.entries()) {
+        const center = Number(rail.getAttribute('y')) + Number(rail.getAttribute('height')) / 2;
+        if (Math.abs(center - 5 - gap * (i + 1)) > .002) even = false;
+      }
+      rows.push([
+        bamboo.querySelectorAll('rect[fill="url(#b)"]').length, amber.querySelectorAll('rect[fill="url(#b)"]').length,
+        bamboo.getElementById('b')!.outerHTML !== amber.getElementById('b')!.outerHTML,
+        komai.querySelectorAll('rect[fill="url(#cane)"]').length, rails.length, even,
+        surface('iron').querySelectorAll('use[href="#rivet"]').length, surface('iron-banded').querySelectorAll('use[href="#rivet"]').length,
+        surface('plaster').querySelectorAll('use[fill="url(#blacksmith)"]').length, surface('plaster-corners').querySelectorAll('use[fill="url(#blacksmith)"]').length,
+      ]);
+    }
+    return rows;
+  });
+  expect(results).toEqual([[17,17,true,12,6,true,0,7,0,4], [17,17,true,12,12,true,0,14,0,4]]);
 });

@@ -123,21 +123,36 @@ test('14.0で旧コメント項目と不正な補足を拒否する', /** 旧コ
   }
 });
 
-test('14.0の木材6種と輪取っ手を戸と窓で保存し、両アプリで読み込む', /** 木材の許可範囲と保存値を確認する。@param なし @returns 完了 */ async () => {
+test('14.0の追加素材と大型引手・輪取っ手を戸と窓で保存し、両アプリで読み込む', /** 素材と取っ手の許可範囲と保存値を確認する。@param なし @returns 完了 */ async () => {
   const work = await WorkPackage.open(await createPackageZip(sampleFiles()));
   const presets = defaultPresets();
-  for (const materialId of ['wood-oiled','wood-studded','wood-riveted','wood-aged','wood-strapped','wood-hinged'] as const) {
+  for (const materialId of ['wood-oiled','wood-studded','wood-strapped','bamboo-amber','plaster-corners','iron-banded'] as const) {
     assert.equal(LEGACY_MATERIAL_IDS.has(materialId), false);
     for (const list of [presets.doors, presets.windows]) {
-      list.push({ id: crypto.randomUUID(), name: materialId, configuration: {
-        sillHeightCm: 0, openingHeightCm: 90, treatment: 'materials', handle: { id: 'ring', side: 'left' },
-        segments: [{ materialId: 'glass', heightCm: 10 }, { materialId, heightCm: 80 }],
-      } });
+      for (const id of ['ring', 'deep-inset', 'recessed-pull'] as const) {
+        list.push({ id: crypto.randomUUID(), name: materialId + '-' + id, configuration: {
+          sillHeightCm: 0, openingHeightCm: 90, treatment: 'materials', handle: { id, side: id === 'deep-inset' ? 'right' : 'left' },
+          segments: materialId === 'plaster-corners' ? [{materialId, heightCm:90}]
+            : [{ materialId: 'glass', heightCm: 10 }, { materialId, heightCm: 80 }],
+        } });
+      }
     }
   }
   const saved = await work.replaceFixturePresets(presets);
   assert.deepEqual((await WorkPackage.open(saved)).fixturePresets, presets);
   assert.deepEqual((await openForConversion(saved)).fixturePresets, presets);
+});
+
+test('14.0の廃止素材を両アプリで拒否する', /** 廃止IDを別の素材に置換しないことを確認する。@param なし @returns 完了 */ async () => {
+  for (const materialId of ['wood-riveted','wood-aged','wood-hinged','earth']) {
+    const blob = await changedZip('fixture-presets.json', /** 指定の素材を含む戸を追加する。@param data 作品のプリセット @returns なし */ data => {
+      data.doors.push({id:crypto.randomUUID(), name:'廃止素材の戸', configuration:{
+        sillHeightCm:0, openingHeightCm:180, treatment:'materials', segments:[{materialId, heightCm:180}],
+      }});
+    });
+    await assert.rejects(WorkPackage.open(blob), /素材|建具/);
+    await assert.rejects(openForConversion(blob), /素材|建具/);
+  }
 });
 
 test('14.0で天井に届く窓プリセットと配置済みの窓を保存できる', /** 220cmと天井を超えるケースを検証する。@param なし @returns 完了 */ async () => {

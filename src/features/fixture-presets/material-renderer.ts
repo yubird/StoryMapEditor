@@ -1,44 +1,63 @@
 import parts from '../../assets/fixture-materials/parts.svg?raw';
 import fittings from '../../assets/fixture-materials/handles.svg?raw';
 import { HANDLES, type Handle, type MaterialId } from './model.ts';
+import { bambooScreen, komai, muso, singlePanel } from './material-wood.ts';
+import { ironPlate, plaster, stainedGlass } from './material-finishes.ts';
 
-type Hardware = 'studs' | 'rivet' | 'strap' | 'hinges';
-type Part = 'oiled' | 'aged' | Hardware | 'boards' | 'horizontal' | 'panels' | 'bands' | 'peep' | 'paper' | 'screen' | 'heavy' | 'fine'
-  | 'diamond' | 'window' | 'round' | 'mountain' | 'gold' | 'bamboo' | 'waves-paper' | 'plum-paper' | 'waves' | 'plum' | 'grass' | 'pink'
-  | 'lattice' | 'thin' | 'poles' | 'komai' | 'awning' | 'muso' | 'slat' | 'glass' | 'frost' | 'bars' | 'reeded'
-  | 'stained' | 'wire' | 'plaster' | 'earth' | 'metal' | 'grille' | 'mesh' | 'steady' | 'fade';
-type Frame = 'wood' | 'dark' | 'black' | 'iron' | 'clay' | 'white' | 'green' | 'integral';
-type Asset = [base: Part, frame: Frame, decoration?: Part[], cutout?: Part];
+const patterns = {
+  // 地色、絵の濃度、ぼかし幅、地色を入れ始める高さの比率
+  mountain: ['#e5eae4', .43, 1.4, .56], gold: ['#eedeb8', .49, .62, .08],
+  bamboo: ['#e9edd9', .38, 1.05, .42], waves: ['#e1eae6', .36, .31, .57],
+  plum: ['#f9e6df', .52, .32, .37], grass: ['#d4dfa7', .13, 4.4, .49], pink: ['#f3c9c0', .13, 4.4, .49],
+} as const;
+type Pattern = keyof typeof patterns;
+type Hardware = 'studs' | 'strap';
+type Part = Pattern | Hardware | 'oiled' | 'boards' | 'horizontal' | 'bands' | 'peep' | 'paper' | 'screen' | 'heavy' | 'fine'
+  | 'diamond' | 'window' | 'round' | 'lattice' | 'thin' | 'awning' | 'slat' | 'glass' | 'frost' | 'bars' | 'reeded'
+  | 'wire' | 'grille' | 'mesh' | 'steady' | 'fade';
+type Frame = 'wood' | 'dark' | 'black' | 'iron' | 'integral';
+type LayeredAsset = [base: Part, frame: Frame, decoration?: Part[], cutout?: Part];
+type Asset = LayeredAsset | { draw: (height: number, variant?: boolean) => string; minHeight?: number; variant?: boolean };
 const assets: Record<MaterialId, Asset | null> = {
-  wood: ['boards','wood'], 'wood-horizontal': ['horizontal','wood'], 'wood-panel': ['panels','dark'],
+  wood: ['boards','wood'], 'wood-horizontal': ['horizontal','wood'], 'wood-panel': {draw:singlePanel},
   'wood-banded': ['boards','wood',['bands']], 'wood-peep': ['boards','wood',[],'peep'],
   'wood-banded-peep': ['boards','wood',['bands'],'peep'],
   'wood-oiled': ['oiled','integral'], 'wood-studded': ['oiled','integral',['studs']],
-  'wood-riveted': ['oiled','integral',['rivet']], 'wood-aged': ['aged','integral',['rivet']],
-  'wood-strapped': ['oiled','integral',['strap']], 'wood-hinged': ['oiled','integral',['hinges']],
+  'wood-strapped': ['oiled','integral',['strap']],
   shoji: ['paper','wood',['screen']], 'lattice-shoji': ['paper','wood',['screen','heavy']],
   'shoji-horizontal': ['paper','wood',['fine']], 'shoji-glass': ['paper','wood',['screen'],'window'],
   'shoji-round': ['paper','wood',['screen'],'round'], 'shoji-diamond': ['paper','wood',['diamond']],
-  fusuma: ['paper','black'], 'fusuma-mountain': ['paper','black',['mountain']],
-  'fusuma-gold': ['gold','black'], 'fusuma-bamboo': ['paper','black',['bamboo']],
-  'fusuma-wave': ['waves-paper','black',['waves']], 'fusuma-plum': ['plum-paper','black',['plum']],
+  fusuma: ['paper','black'], 'fusuma-mountain': ['mountain','black'],
+  'fusuma-gold': ['gold','black'], 'fusuma-bamboo': ['bamboo','black'],
+  'fusuma-wave': ['waves','black'], 'fusuma-plum': ['plum','black'],
   'fusuma-grass': ['grass','black'], 'fusuma-pink': ['pink','black'],
-  lattice: ['lattice','wood'], 'lattice-fine': ['thin','dark'], bamboo: ['poles','green'],
-  komai: ['komai','clay'], 'awning-board': ['awning','integral'], muso: ['muso','wood'], louver: ['slat','wood'],
+  lattice: ['lattice','wood'], 'lattice-fine': ['thin','dark'],
+  bamboo: {draw:bambooScreen,minHeight:30}, 'bamboo-amber': {draw:bambooScreen,minHeight:30,variant:true},
+  komai: {draw:komai,minHeight:30}, 'awning-board': ['awning','integral'], muso: {draw:muso}, louver: ['slat','wood'],
   glass: ['glass','wood'], 'frosted-glass': ['frost','wood'], 'lattice-glass': ['glass','wood',['bars']],
-  'glass-reeded': ['reeded','wood'], 'stained-glass': ['stained','dark'], 'glass-wired': ['glass','iron',['wire']],
-  plaster: ['plaster','white'], earth: ['earth','clay'], iron: ['metal','iron'], 'iron-grille': ['grille','iron'],
+  'glass-reeded': ['reeded','wood'], 'stained-glass': {draw:stainedGlass}, 'glass-wired': ['glass','iron',['wire']],
+  plaster: {draw:plaster,minHeight:30}, 'plaster-corners': {draw:plaster,minHeight:30,variant:true},
+  iron: {draw:ironPlate,minHeight:30}, 'iron-banded': {draw:ironPlate,minHeight:30,variant:true},
+  'iron-grille': ['grille','iron'],
   mesh: ['mesh','iron'], open: null, 'beam-fade': ['fade','integral'], 'beam-steady': ['steady','integral'],
 };
-const colors = { wood:'url(#oak)', dark:'#513222', black:'#302c2a', iron:'url(#steel)', clay:'#95653e', white:'#ccc4ae', green:'#686731' };
+const colors = { wood:'url(#oak)', dark:'#513222', black:'#302c2a', iron:'url(#steel)' };
 const parser = new DOMParser();
 const library = parser.parseFromString(parts, 'image/svg+xml');
 const handles = parser.parseFromString(fittings,'image/svg+xml');
 const cache = new Map<string,string>();
 
+/** SVG断片を独立した画像にする。@param box 描画範囲 @param content 定義と画像本体 @param aspect 枠との縦横比の合わせ方 @returns 画像URL */
+function svgUrl(box: string, content: string, aspect = 'none'): string {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="${box}" preserveAspectRatio="${aspect}">${content}</svg>`;
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
+
 /** 必要な部品とその参照先だけを独立した画像にする。@param doc 部品集 @param box 表示範囲 @param content 合成内容 @param aspect 画像枠との縦横比の合わせ方 @returns 画像URL */
 function imageUrl(doc: Document, box: string, content: string, aspect = 'none'): string {
   const used = new Set<string>();
+  // 段の寸法に合わせて組み立てたマスクなどは既に画像内にある。
+  for (const local of content.matchAll(/id="([\w-]+)"/g)) used.add(local[1]);
   /** 参照先の定義を一度ずつ収集する。@param markup 描画断片 @returns 定義 */
   function dependencies(markup: string): string {
     let defs = '';
@@ -53,40 +72,58 @@ function imageUrl(doc: Document, box: string, content: string, aspect = 'none'):
     }
     return defs;
   }
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="${box}" preserveAspectRatio="${aspect}"><defs>${dependencies(content)}</defs>${content}</svg>`;
-  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  return svgUrl(box, `<defs>${dependencies(content)}</defs>${content}`, aspect);
 }
 
 /** 鋲と金具を板の高さに合わせて並べ、短い段では鋲の丸みを保って縮小する。
  * @param part 金具の種類 @param height 段の高さ @returns 金具のSVG */
 function woodHardware(part: Hardware, height: number): string {
-  const rows = part === 'rivet' ? [14,62,116,166] : part === 'hinges' ? [30,150] : [32,148];
   const scale = Math.min(1, height / 50);
   let content = '';
-  /** 丸頭の鋲を配置する。@param x 横位置 @param y 縦位置 @param size 鋲の相対径 @returns なし */
-  function stud(x: number, y: number, size: number): void {
-    content += `<use xlink:href="#oak-stud" transform="translate(${x} ${y}) scale(${size * scale})"/>`;
-  }
-  for (const row of rows) {
+  for (const row of [32,148]) {
     const y = height * row / 180;
-    if (part === 'strap' || part === 'hinges') {
-      content += `<use xlink:href="#part-${part}" transform="translate(0 ${y}) scale(1 ${scale})"/>`;
+    if (part === 'strap') content += `<use xlink:href="#part-strap" transform="translate(0 ${y}) scale(1 ${scale})"/>`;
+    const size = part === 'studs' ? .82 : 1;
+    for (let i = 0; i < 8; i++) {
+      content += `<use xlink:href="#oak-stud" transform="translate(${i * 15 + 7.5} ${y}) scale(${size * scale})"/>`;
     }
-    if (part === 'hinges') {
-      for (const x of [5,16,29,42,78,91,104,115]) stud(x, y, .72);
-    } else {
-      for (let i = 0; i < 8; i++) stud(i * 15 + 7.5, y, part === 'studs' ? .82 : 1);
-    }
-  }
-  if (part === 'rivet') {
-    for (const x of [4,116]) for (const row of [35,88,141]) stud(x, height * row / 180, .77);
   }
   return content;
 }
 
+/**
+ * 不透明な和紙に地色と絵のにじみを重ねる。金砂子は対角、ほかは下部に向けて濃くする。
+ * @param pattern 柄 @param h 高さ @returns 黒縁を除く襖紙
+ */
+function tintedPaper(pattern: Pattern, h: number): string {
+  const [ink, alpha, blur, start] = patterns[pattern];
+  const plain = pattern === 'grass' || pattern === 'pink';
+  const gold = pattern === 'gold';
+  const art = plain
+    ? `<ellipse cx="22" cy="101" rx="42" ry="7" fill="${ink}"/><ellipse cx="88" cy="115" rx="72" ry="11" fill="#fffdf0"/>`
+    : `<use xlink:href="#part-${pattern}"/>`;
+  const artHeight = gold || plain ? h : Math.min(h, 120);
+  const stops = gold
+    ? '<stop stop-color="white" stop-opacity="0"/><stop offset=".47" stop-color="white"/><stop offset=".54" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/>'
+    : `<stop offset="${start-.08}" stop-color="white" stop-opacity="0"/><stop offset=".94" stop-color="white"/>`;
+  return `<defs>
+    <linearGradient id="tint" x2="0" y2="1"><stop offset="${start}" stop-color="${ink}" stop-opacity="0"/>
+      <stop offset="1" stop-color="${ink}" stop-opacity="${plain ? .87 : .57}"/></linearGradient>
+    <filter id="wash" x="-30%" y="-40%" width="160%" height="180%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="${blur}"/></filter>
+    <linearGradient id="mist" x2="${gold ? .9 : 0}" y2="1">${stops}</linearGradient>
+    <mask id="fading" maskUnits="userSpaceOnUse" width="120" height="${h}" x="0" y="0"><rect width="120" height="${h}" fill="url(#mist)"/></mask>
+    </defs>
+    <rect width="120" height="${h}" fill="#fff9ec"/><rect width="120" height="${h}" fill="url(#tint)"/>
+    <g opacity="${alpha}" mask="url(#fading)"><g filter="url(#wash)">
+      <g transform="translate(0 ${h-artHeight}) scale(1 ${artHeight/120})">${art}</g>
+    </g></g>
+    <rect width="120" height="${h}" fill="url(#fiber)" opacity=".135"/>`;
+}
+
 /** 部品ごとの伸縮と基準位置を適用する。@param part 部品名 @param height 段の高さ @param frameWidth 上下の枠幅 @returns 描画するSVG */
 function layer(part: Part, height: number, frameWidth: number): string {
-  if (part === 'studs' || part === 'rivet' || part === 'strap' || part === 'hinges') return woodHardware(part, height);
+  if (part === 'studs' || part === 'strap') return woodHardware(part, height);
+  if (Object.hasOwn(patterns, part)) return tintedPaper(part as Pattern, height);
   const use = `<use xlink:href="#part-${part}"/>`;
   // 下枠に掛けた棒の先端までを段内に収める。
   if (part === 'awning') return `<g transform="scale(1 ${height/82})">${use}</g>`;
@@ -117,14 +154,22 @@ function layer(part: Part, height: number, frameWidth: number): string {
     const center = frameWidth + Math.max(inner * 0.31, clearance + 20 * scale);
     return `<g transform="translate(60 ${center}) scale(${scale}) translate(-60 -49)">${use}</g>`;
   }
-  if (['lattice','thin','grille','bars','komai','slat','horizontal','diamond','wire','mesh'].includes(part)) {
+  if (part === 'lattice' || part === 'grille' || part === 'bars') {
+    const repeats = Math.max(1, Math.round(height / 120));
+    const rows = (part === 'bars' ? 3 : 2) * repeats;
+    const posts = `<g transform="scale(1 ${height/120})">${use}</g>`;
+    let rails = '';
+    for (let i = 1; i <= rows; i++) {
+      const y = frameWidth + inner * i / (rows + 1);
+      rails += `<use xlink:href="#part-${part}-rail" transform="translate(0 ${y}) scale(1 ${height/(120*repeats)})"/>`;
+    }
+    return part === 'lattice' ? `<rect width="120" height="${height}" fill="#d8eaf0"/>${rails}${posts}` : posts + rails;
+  }
+  if (['thin','slat','horizontal','diamond','wire','mesh'].includes(part)) {
     const count = Math.max(1, Math.round(height / 120));
     let rows = '';
     for (let i=0; i<count; i++) rows += `<g transform="translate(0 ${i*120})">${use}</g>`;
     return `<g transform="scale(1 ${height/(count*120)})">${rows}</g>`;
-  }
-  if (['mountain','bamboo','plum','waves'].includes(part)) {
-    return `<g transform="translate(0 ${height-120})">${use}</g>`;
   }
   if (part === 'window' || part === 'round') {
     const scale = Math.min(1, (height-4)/(part==='round'?84:56));
@@ -138,10 +183,15 @@ function layer(part: Part, height: number, frameWidth: number): string {
 export function materialFrameWidth(id: MaterialId, height: number): number {
   const asset = assets[id];
   if (!asset) return 0;
+  if ('draw' in asset) {
+    if (id === 'wood-panel') return Math.min(8, height * .18);
+    if (id === 'muso') return 6;
+    return asset.minHeight ? 5 : Math.min(5, height / 5);
+  }
   const frame = asset[1];
   if (asset[0] === 'awning') return .75;
   // オイル木板の両端は鋲を打つ余白として木肌を残す。
-  if (asset[0] === 'oiled' || asset[0] === 'aged') return 5;
+  if (asset[0] === 'oiled') return 5;
   // 光線の枠はSVG部品内の幅320に対して左右各9。
   if (frame === 'integral') return 120 * 9 / 320;
   return Math.min(frame === 'black' ? 3 : 5, height / 5);
@@ -154,7 +204,23 @@ export function materialImage(id: MaterialId, height: number): string {
   const key = id + ':' + height;
   const saved = cache.get(key);
   if (saved) return saved;
-  const [base,frame,decoration=[],cutout] = asset;
+  // 短い段では横幅を維持し、上下の枠と装飾を含む全体を高さに収める。
+  let url: string;
+  if ('draw' in asset) {
+    const h = Math.max(height, asset.minHeight ?? 0);
+    // 木目や擦れの座標に長い小数が連続するため、画像化前に小数第3位までに収める。
+    const content = asset.draw(h, asset.variant).replace(/(\.\d{3})\d+/g, '$1');
+    url = svgUrl('0 0 120 ' + h, content);
+  } else {
+    url = layeredImage(id, height, asset);
+  }
+  if (cache.size >= 128) cache.delete(cache.keys().next().value!);
+  cache.set(key, url);
+  return url;
+}
+
+/** 素材の部品を枠の内側で合成する。@param id 素材ID @param height 段の高さ @param asset 部品の構成 @returns 画像URL */
+function layeredImage(id: MaterialId, height: number, [base,frame,decoration=[],cutout]: LayeredAsset): string {
   const w = materialFrameWidth(id, height);
   let content = layer(base,height,w);
   for (const part of decoration) content += layer(part,height,w);
@@ -165,21 +231,21 @@ export function materialImage(id: MaterialId, height: number): string {
       <rect width="120" height="${w}" fill="${rail}"/><rect y="${height-w}" width="120" height="${w}" fill="${rail}"/>
       <rect x="${w}" y="${w}" width="${120-2*w}" height="${height-2*w}" fill="none" stroke="#3e281d" stroke-width=".8"/>`;
   }
-  const url = imageUrl(library, '0 0 120 ' + height, content);
-  cache.set(key,url);
-  return url;
+  return imageUrl(library, '0 0 120 ' + height, content);
 }
 
 /** 取っ手を台座込みで作る。@param id 取っ手 @returns 画像URL */
 export function handleImage(id: Handle['id']): string {
   const saved = cache.get(id);
   if (saved) return saved;
-  const { height } = HANDLES[id];
-  const box = id === 'wood-pull' ? '0 0 40 240'
+  const { width, height } = HANDLES[id];
+  const deep = id === 'deep-inset' || id === 'recessed-pull';
+  const box = deep ? `${-width*5} ${-height*5} ${width*10} ${height*10}`
+    : id === 'wood-pull' ? '0 0 40 240'
     : id === 'lever' ? '-65 -31 130 62'
     : height <= 9 ? '-44 -44 88 88' : '-40 -63 80 126';
-  // 木製棒引手は正方形の見本でも細長い角材の比率を保つ。
-  const url = imageUrl(handles,box,`<use xlink:href="#${id}"/>`,id === 'wood-pull' ? 'xMidYMid meet' : 'none');
+  // 木製棒引手と大型の掘り込み引手は正方形の見本でも実寸の比率を保つ。
+  const url = imageUrl(handles,box,`<use xlink:href="#${id}"/>`,deep || id === 'wood-pull' ? 'xMidYMid meet' : 'none');
   cache.set(id,url);
   return url;
 }

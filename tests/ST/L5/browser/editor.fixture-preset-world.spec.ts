@@ -45,10 +45,10 @@ async function rejectOldWork({ page }: { page: Page }): Promise<void> {
 }
 test('旧作品形式は画面と地域検証Workerで拒否する', rejectOldWork);
 
-test('地域検証Workerは窓上端・反映元名の上限と木材IDを判定する', /** 旧作品と名称付きの現行作品を実際の入場判定で確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
+test('地域検証Workerは窓上端・反映元名の上限と素材IDを判定する', /** 旧作品と名称付きの現行作品を実際の入場判定で確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
   const source = await WorkPackage.open(new Blob([new Uint8Array(await sample())]));
   const region = source.regions[0].id, plan = source.floorplans.get(region)![0], path = `regions/${region}/floorplans/${plan}.json`;
-  for (const [sill, accepted, name, materialId] of [[190, true, undefined, 'wood-aged'], [190, false, undefined, 'wood-unknown'], [190, true], [200, false], [190, true, '窓'.repeat(256)], [190, false, '窓'.repeat(257)]] as const) {
+  for (const [sill, accepted, name, materialId] of [[190, true, undefined, 'iron-banded'], [190, false, undefined, 'wood-aged'], [190, false, undefined, 'wood-unknown'], [190, true], [200, false], [190, true, '窓'.repeat(256)], [190, false, '窓'.repeat(257)]] as const) {
     const files = await source.copyFiles(), saved = JSON.parse(new TextDecoder().decode(files.get(path)!));
     if (name !== undefined) {
       const manifest = JSON.parse(new TextDecoder().decode(files.get('manifest.json')));

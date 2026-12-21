@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { defaultPresets, MATERIALS, validateConfiguration, validatePresetName, type Configuration } from '../../../src/features/fixture-presets/model.ts';
+import { defaultPresets, MATERIALS, HANDLES, canMountHandle, validateConfiguration, validatePresetName, type Configuration } from '../../../src/features/fixture-presets/model.ts';
 import { parsePresets, serializePresets } from '../../../src/features/fixture-presets/persistence.ts';
 import { readFileSync } from 'node:fs';
 import { moveSegment, removeSegment, resizeBoundary, resizeOpening, splitSegment } from '../../../src/features/fixture-presets/editing.ts';
@@ -14,7 +14,7 @@ function defaults(): void {
   assert.equal(presets.windows[0].configuration.handle, undefined);
   const existing = { kind: 'door', configuration: { sillHeightCm: 0, openingHeightCm: 180, treatment: 'materials', segments: [{ materialId: 'wood', heightCm: 180 }] } };
   assert.deepEqual(parseFixtureSettings(existing), existing);
-  assert.equal(Object.keys(MATERIALS).length, 47); presets.doors[0].name = '変更'; assert.equal(defaultPresets().doors[0].name, '標準的な木戸');
+  assert.equal(Object.keys(MATERIALS).length, 46); presets.doors[0].name = '変更'; assert.equal(defaultPresets().doors[0].name, '標準的な木戸');
 }
 
 /** 高さと素材分割の境界および素材の種類制約を確認する。@param なし @returns なし */
@@ -160,7 +160,7 @@ test('配置済み建具の状態とプリセット適用', placedFixture);
 test('取っ手の左右と新素材を往復し、開放段への設置と未知IDを拒否する', /** 設定を戸・窓で検証する。引数なし @returns なし */ () => {
   for (const kind of ['door','window'] as const) {
     const config: Configuration = { treatment:'materials', openingHeightCm:180, sillHeightCm:0,
-      segments:[{materialId:'earth',heightCm:60},{materialId:'beam-fade',heightCm:60},{materialId:'shoji-glass',heightCm:60}],
+      segments:[{materialId:'bamboo-amber',heightCm:60},{materialId:'beam-fade',heightCm:60},{materialId:'shoji-glass',heightCm:60}],
       handle:{id:'sensor',side:'left'} };
     const preset = {id:crypto.randomUUID(),name:'光線',configuration:config};
     const list = savePreset(defaultPresets(),kind,preset);
@@ -229,5 +229,18 @@ test('木製棒引手は目隠し木戸で左右を復元し、開放に掛か�
     assert.throws(/** 中央の板を20cmに狭める。引数なし @returns 変更結果 */ () =>
       validateConfiguration('door',{...configuration,segments:[{materialId:'open',heightCm:80},
         {materialId:'wood',heightCm:20},{materialId:'open',heightCm:80}]}), /取っ手/);
+  }
+});
+
+test('大型引手は木材にも設置でき、開放と取っ手不可の素材は既存の制約に従う', /** 台座の高さに応じた重なりを確認する。@param なし @returns なし */ () => {
+  assert.equal(Object.keys(HANDLES).length, 12);
+  for (const id of ['deep-inset', 'recessed-pull'] as const) {
+    const config: Configuration = { sillHeightCm: 0, openingHeightCm: 90, treatment: 'materials',
+      segments: [{materialId:'open', heightCm:30}, {materialId:'wood', heightCm:60}] };
+    assert.ok(canMountHandle(config, id));
+    config.segments = [{materialId:'open', heightCm:40}, {materialId:'wood', heightCm:50}];
+    assert.ok(!canMountHandle(config, id));
+    config.segments = [{materialId:'stained-glass', heightCm:90}];
+    assert.ok(!canMountHandle(config, id));
   }
 });
