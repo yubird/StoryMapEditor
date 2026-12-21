@@ -630,7 +630,6 @@ test('建具確認中は建具設定だけを開いて窓を追加し、下書�
     await expect(presets.getByRole('button',{name:'標準的な格子窓'})).toBeVisible();
     await presets.getByRole('button',{name:'追加する'}).click();
     await presets.getByRole('textbox',{name:'プリセット名'}).fill('確認中の窓');
-    await presets.getByRole('button',{name:'開口部を設ける'}).click();
     await presets.getByRole('button',{name:'確定',exact:true}).click();
     await expect(presets.getByRole('button',{name:'確認中の窓',exact:true})).toBeVisible();
     await expect(page.locator('#selection-info')).toContainText('残り1件');

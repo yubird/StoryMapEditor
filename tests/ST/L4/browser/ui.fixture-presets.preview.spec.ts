@@ -227,7 +227,7 @@ test('襖紙は絵柄より高い段でも全面を覆う', /** 開口背景が�
   expect(transparent).toEqual([]);
 });
 
-test('開口の外枠は戸で三方、窓で四方を囲み、素材を入れても残る', /** 床側の枠、壁だけの状態、素材との重なりを確認する。@param context ブラウザ @returns 完了 */ async ({page}) => {
+test('開口の外枠は戸で三方、窓で四方を囲み、素材を入れても残る', /** 床側の枠、開口状態、素材との重なりを確認する。@param context ブラウザ @returns 完了 */ async ({page}) => {
   await page.goto('/');
   const results = await page.evaluate(/** 外枠の各辺に線があるか調べる。引数なし @returns 各状態の描画結果 */ async () => {
     const path = '/src/features/fixture-presets/preview.ts';
@@ -248,7 +248,6 @@ test('開口の外枠は戸で三方、窓で四方を囲み、素材を入れ�
           head:frame.isPointInStroke(new DOMPoint(100,bottom-122)),
           sill:frame.isPointInStroke(new DOMPoint(100,bottom+2)),
           segments:svg.querySelectorAll('[data-segment]').length,
-          wallOnly:!!fixturePreview(kind,config,{wallOnly:true}).querySelector('[data-opening-frame]'),
         });
         svg.remove();
       }
@@ -256,7 +255,7 @@ test('開口の外枠は戸で三方、窓で四方を囲み、素材を入れ�
     return checks;
   });
   for (const [index,result] of results.entries()) {
-    expect(result).toEqual({left:true, right:true, head:true, sill:index>=2, segments:index%2, wallOnly:false});
+    expect(result).toEqual({left:true, right:true, head:true, sill:index>=2, segments:index%2});
   }
 });
 

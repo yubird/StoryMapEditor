@@ -78,7 +78,6 @@ async function worldEditor({ page }: { page: Page }): Promise<void> {
   await page.locator('.extension-panel-rail').getByRole('button', { name: '建具設定' }).click();
   const dialog = page.getByRole('dialog', { name: '建具設定' }); await dialog.getByRole('button', { name: '追加する' }).click();
   await dialog.getByRole('textbox', { name: 'プリセット名' }).fill('試験用の戸');
-  await dialog.getByRole('button', { name: '開口部を設ける' }).click();
   const download = page.waitForEvent('download');
   await dialog.getByRole('button', { name: '確定', exact: true }).click();
   const file = await download;
@@ -100,7 +99,6 @@ async function regionEditor({ page }: { page: Page }): Promise<void> {
   await expect(page.locator('.extension-panel-rail').getByRole('button', { name: '建具設定' })).toBeEnabled();
   await page.locator('.extension-panel-rail').getByRole('button', { name: '建具設定' }).click();
   const dialog = page.getByRole('dialog', { name: '建具設定' }); await dialog.getByRole('button', { name: '追加する' }).click(); await dialog.getByRole('textbox', { name: 'プリセット名' }).fill('地域の戸');
-  await dialog.getByRole('button', { name: '開口部を設ける' }).click();
   const download = page.waitForEvent('download');
   await dialog.getByRole('button', { name: '確定', exact: true }).click();
   const file = await download;

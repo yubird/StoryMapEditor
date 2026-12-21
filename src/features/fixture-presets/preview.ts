@@ -57,9 +57,9 @@ function addOpeningFrame(svg: SVGSVGElement, kind: FixtureKind, x: number, top: 
   svg.style.setProperty('--opening-right', `${100 * (x + width + OPENING_FRAME_WIDTH) / svg.viewBox.baseVal.width}%`);
 }
 
-/** 建具の正面図を作る。寸法はcmに対応し、幅は編集用の固定幅とする。@param kind 戸または窓 @param config 開口と素材 @param options 設置先天井高、壁のみの表示、プリセット比較表示の指定 @returns アクセシブルなSVG */
-export function fixturePreview(kind: FixtureKind, config: Configuration, options: { ceiling?: number; wallOnly?: boolean; comparison?: boolean } = {}): SVGSVGElement {
-  const { ceiling = 220, wallOnly = false, comparison = false } = options;
+/** 建具の正面図を作る。寸法はcmに対応し、幅は編集用の固定幅とする。@param kind 戸または窓 @param config 開口と素材 @param options 設置先天井高、プリセット比較表示の指定 @returns アクセシブルなSVG */
+export function fixturePreview(kind: FixtureKind, config: Configuration, options: { ceiling?: number; comparison?: boolean } = {}): SVGSVGElement {
+  const { ceiling = 220, comparison = false } = options;
   const {handle, ...dimensions} = config;
   validateConfiguration(kind, dimensions, 300);
   const width = 120, x = 40, top = ceiling - config.sillHeightCm - config.openingHeightCm;
@@ -70,7 +70,6 @@ export function fixturePreview(kind: FixtureKind, config: Configuration, options
   svg.classList.add('fixture-preset-preview');
   if (comparison) svg.setAttribute('aria-description', ceilingLabel);
   svg.append(element('rect', { x: 0, y: 0, width: 200, height: ceiling, fill: '#d8d3c6' }));
-  if (wallOnly) { addBoundaries(svg, ceiling, bandHeight, ceilingLabel); return svg; }
   svg.append(element('rect', { x, y: top, width, height: config.openingHeightCm, fill: '#d8eaf0' }));
   const center = top + handleCenter(config.openingHeightCm);
   const fitting = handle && HANDLES[handle.id];

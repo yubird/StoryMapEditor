@@ -1,5 +1,4 @@
 import { expectShutterLayout } from '../../../helpers/floorplan-editor.ts';
-import { selectChoice } from '../../../helpers/dropdown.ts';
 import { test, expect, _electron, type ElectronApplication } from '@playwright/test';
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { sampleWorkFiles } from '../../../helpers/world-editor.ts';
@@ -53,8 +52,8 @@ async function desktopWorkflow(): Promise<void> {
     await page.locator('.extension-panel-rail').getByRole('button', { name: '建具設定' }).click(); const dialog = page.getByRole('dialog', { name: '建具設定' });
     await expect(dialog.getByRole('button', { name: '標準的な木戸', exact: true })).toBeVisible();
     await expect(dialog.locator('svg.fixture-preset-preview rect').nth(1)).toHaveAttribute('width', '120'); await expect(dialog.locator('svg.fixture-preset-preview text')).toHaveText(['天井', '床']);
-    await dialog.getByRole('button', { name: '追加する' }).click(); await dialog.getByRole('button', { name: '開口部を設ける' }).click();
-    await selectChoice(dialog.getByLabel('開口部の処理'), 'materials'); await dialog.getByRole('button', { name: '木板', exact: true }).click();
+    await dialog.getByRole('button', { name: '追加する' }).click();
+    await dialog.getByRole('button', { name: '木板', exact: true }).click();
     await dialog.getByRole('button', { name: '木板を削除', exact: true }).click(); await expect(dialog.locator('svg.fixture-preset-preview image')).toHaveCount(0);
     await dialog.getByRole('button', { name: 'キャンセル', exact: true }).click();
     await expect(dialog.getByRole('button', { name: '確定', exact: true })).toBeDisabled();
@@ -62,7 +61,6 @@ async function desktopWorkflow(): Promise<void> {
     await expect(dialog).toBeVisible();
     await dialog.getByRole('button', { name: '追加する' }).click();
     await dialog.getByLabel('プリセット名').fill('作業中の木戸');
-    await dialog.getByRole('button', { name: '開口部を設ける' }).click();
     await dialog.getByRole('button', { name: '確定', exact: true }).click();
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole('button', { name: '確定', exact: true })).toBeDisabled();

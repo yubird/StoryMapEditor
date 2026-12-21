@@ -220,7 +220,6 @@ dialog input[type=color] { width: 100%; height: 38px; padding: 3px; }
 .fixture-preset-dimensions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: 8px; }
 .fixture-preset-dimensions wa-number-input::part(input) { padding-inline: 4px; }
 .fixture-preset-detail wa-number-input { min-width: 0; width: 100%; }
-.fixture-material-selectors { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: 8px; }
 .fixture-preset-preview [data-handle=boundary]:focus-visible { outline: 2px solid #246dff; stroke: white; stroke-width: 1.5; }
 .fixture-picker { display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:center; min-width:0; }
 .fixture-picker .fixture-preset-materials { flex:1 1 160px; grid-template-columns:minmax(0,1fr); min-width:0; max-height:220px; }

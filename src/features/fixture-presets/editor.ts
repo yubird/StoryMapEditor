@@ -33,10 +33,8 @@ export class FixturePresetEditor {
   private previewCeiling = 220;
   private fitting?: Handle;
   private fresh = false;
-  private pendingMaterial = false;
   private category: MaterialCategory = 'すべて';
   private readonly categoryScroll = new Map<MaterialCategory, number>();
-  private openingDefined = true;
   private busy = false;
   private pendingScroll?: { panel: number; list: number; materials: number; fittings: number };
   private message = '';
@@ -55,7 +53,7 @@ export class FixturePresetEditor {
     if (this.dialog.open) return;
     this.initialCeiling = target?.ceilingCm ?? 220;
     this.embedded = !!mount;
-    this.collection = structuredClone(collection); this.committed = this.collection; this.kind = target?.kind ?? 'door'; this.selected = 0; this.draft = null; this.fresh = false; this.pendingMaterial = false; this.openingDefined = true; this.message = ''; this.save = save;
+    this.collection = structuredClone(collection); this.committed = this.collection; this.kind = target?.kind ?? 'door'; this.selected = 0; this.draft = null; this.fresh = false; this.message = ''; this.save = save;
     this.render();
     mount?.({ element: this.dialog, dirty: this.hasDraft.bind(this), discard: this.close.bind(this), busy: this.isBusy.bind(this) });
     if (mount) this.dialog.show(); else this.dialog.showModal();
@@ -68,7 +66,7 @@ export class FixturePresetEditor {
   }
   /** 個別編集で入力に差分があるか調べる。@param なし @returns 個別の変更があるか */
   private hasPresetDraft(): boolean {
-    return this.fresh || this.pendingMaterial || !!this.draft && JSON.stringify(this.withFitting(this.draft)) !== JSON.stringify(this.list()[this.selected]);
+    return this.fresh || !!this.draft && JSON.stringify(this.withFitting(this.draft)) !== JSON.stringify(this.list()[this.selected]);
   }
   /** 作品への書き込み中か返す。@param なし @returns 処理中か */
   private isBusy(): boolean { return this.busy; }
@@ -138,32 +136,29 @@ export class FixturePresetEditor {
     if (!this.draft) this.previewCeiling = this.initialCeiling;
     const actual = this.dimensions(current.configuration);
     if (this.draft && this.fitting) actual.handle = this.fitting;
-    const preview = fixturePreview(this.kind, actual, { wallOnly: !!this.draft && !this.openingDefined, ceiling: this.previewCeiling });
-    if (this.draft && this.openingDefined) {
+    const preview = fixturePreview(this.kind, actual, { ceiling: this.previewCeiling });
+    if (this.draft) {
       preview.addEventListener('dragover', this.dragOver.bind(this)); preview.addEventListener('dragleave', this.dragLeave.bind(this)); preview.addEventListener('drop', this.dropMaterial.bind(this));
       preview.addEventListener('pointermove', this.moveHandle.bind(this)); preview.addEventListener('pointerup', this.endHandle.bind(this)); preview.addEventListener('pointercancel', this.cancelHandle.bind(this));
       this.addHandles(preview, actual);
-    }
-    if (this.draft) {
       const ceiling = this.numberField('設置先天井高（cm）', this.previewCeiling, /** 試算する天井高を変更する。@param value 高さ @returns なし */ value => this.run(/** 数値を検証する。@param なし @returns なし */ () => { this.previewCeiling = ceilingHeight(value); }));
       ceiling.min = MIN_CEILING_CM; ceiling.max = MAX_CEILING_CM;
       const picker = document.createElement('div');
       picker.className = 'fixture-picker';
       picker.append(this.previewControls(preview,actual));
-      if (this.openingDefined && (actual.treatment === 'materials' || this.pendingMaterial)) this.appendMaterials(picker);
+      this.appendMaterials(picker);
       const name = new WaInput(); name.label = 'プリセット名'; name.value = presetDisplayName(current); name.disabled = this.busy;
       name.addEventListener('input', this.nameChanged.bind(this)); detail.append(name);
-      if (!this.openingDefined) detail.append(ceiling, picker, this.button('開口部を設ける', this.defineOpening.bind(this)));
-      else {
-        const config = this.draft.configuration;
-        this.renderControls(detail, config, ceiling);
-        detail.append(picker);
-        const note = document.createElement('div');
-        note.className = 'fixture-estimate';
-        this.updateEstimate(note, actual);
-        detail.append(note);
-        if (config.treatment === 'materials') this.appendSegments(detail, config);
-        if (config.treatment === 'materials' || this.fitting) this.appendFittings(detail, config);
+      const config = this.draft.configuration;
+      this.renderControls(detail, config, ceiling);
+      detail.append(picker);
+      const note = document.createElement('div');
+      note.className = 'fixture-estimate';
+      this.updateEstimate(note, actual);
+      detail.append(note);
+      if (config.treatment === 'materials') {
+        this.appendSegments(detail, config);
+        this.appendFittings(detail, config);
       }
     } else {
       const rows: [string, string][] = [['名称', presetDisplayName(current)], ['天井高に合わせる', actual.fitToCeiling === false ? 'OFF' : 'ON']];
@@ -220,17 +215,15 @@ export class FixturePresetEditor {
     await focusRendered(button);
   }
 
-  /** 新しい空の編集対象を作る。@param なし @returns なし */
+  /** 初期寸法の開口部で新規編集を始める。@param なし @returns なし */
   private add(): void {
-    this.fitting = undefined; this.fresh = true; this.openingDefined = false; this.draft = { id: crypto.randomUUID(), name: '', configuration: { fitToCeiling: true, sillHeightCm: this.kind === 'door' ? 0 : 80, openingHeightCm: this.kind === 'door' ? 180 : 60, treatment: 'opening' } }; this.message = ''; this.render();
+    this.fitting = undefined; this.fresh = true; this.draft = { id: crypto.randomUUID(), name: '', configuration: { fitToCeiling: true, sillHeightCm: this.kind === 'door' ? 0 : 80, openingHeightCm: this.kind === 'door' ? 180 : 60, treatment: 'opening' } }; this.message = ''; this.render();
   }
   /** 選択中の追加プリセットの編集を始める。@param なし @returns なし */
-  private edit(): void { if (this.selected === 0) return; this.fresh = false; this.openingDefined = true; this.draft = structuredClone(this.list()[this.selected]);
+  private edit(): void { if (this.selected === 0) return; this.fresh = false; this.draft = structuredClone(this.list()[this.selected]);
     this.fitting = this.draft.configuration.handle;
     delete this.draft.configuration.handle;
     this.render(); }
-  /** 新規プリセットに初期寸法の開口部を設ける。@param なし @returns なし */
-  private defineOpening(): void { this.openingDefined = true; this.message = ''; this.render(); }
   /** 入力中の名前を保持する。@param event 入力イベント @returns なし */
   private nameChanged(event: Event): void {
     if (this.draft) this.draft.name = (event.currentTarget as WaInput).value ?? '';
@@ -260,32 +253,21 @@ export class FixturePresetEditor {
     if (this.kind === 'window') dimensions.append(this.numberField('開口下端（cm）', config.sillHeightCm, this.resize.bind(this, 'sill')));
     dimensions.append(this.numberField('開口高さ（cm）', config.openingHeightCm, this.resize.bind(this, 'height')), ceiling);
     parent.append(dimensions, this.sectionHeading('素材と取っ手'));
-    const treatment = document.createElement('select'); treatment.setAttribute('aria-label', '開口部の処理');
-    for (const [value, label] of [['opening', '開口部のまま'], ['materials', '素材を決める']] as const) { const option = document.createElement('option'); option.value = value; option.textContent = label; treatment.append(option); }
-    const selectors = document.createElement('div');
-    selectors.className = 'fixture-material-selectors';
-    parent.append(selectors);
-    treatment.value = this.pendingMaterial ? 'materials' : config.treatment;
-    treatment.addEventListener('change', this.treatmentChanged.bind(this));
-    selectors.append(treatment);
-    mountDropdown(treatment, '開口部の処理');
-    if (treatment.value === 'materials') {
-      const filter = document.createElement('select');
-      filter.setAttribute('aria-label', '素材の分類');
-      for (const category of categories) filter.add(new Option(category, category));
-      filter.value = this.category;
-      filter.addEventListener('change', /** 編集内容とフォーカスを保ち、候補だけを更新する。@param なし @returns なし */ () => {
-        const section = parent.querySelector<HTMLElement>('.fixture-preset-materials')!;
-        this.categoryScroll.set(this.category, section.scrollTop);
-        this.category = categories[filter.selectedIndex];
-        this.fillMaterials(section);
-        const top = this.categoryScroll.get(this.category) ?? 0;
-        if (this.pendingScroll) this.pendingScroll.materials = top;
-        requestAnimationFrame(/** 見本の描画後に分類別の位置へ戻す。@param なし @returns なし */ () => { section.scrollTop = top; });
-      });
-      selectors.append(filter);
-      mountDropdown(filter, '素材の分類');
-    }
+    const filter = document.createElement('select');
+    filter.setAttribute('aria-label', '素材の分類');
+    for (const category of categories) filter.add(new Option(category, category));
+    filter.value = this.category;
+    filter.addEventListener('change', /** 編集内容とフォーカスを保ち、候補だけを更新する。@param なし @returns なし */ () => {
+      const section = parent.querySelector<HTMLElement>('.fixture-preset-materials')!;
+      this.categoryScroll.set(this.category, section.scrollTop);
+      this.category = categories[filter.selectedIndex];
+      this.fillMaterials(section);
+      const top = this.categoryScroll.get(this.category) ?? 0;
+      if (this.pendingScroll) this.pendingScroll.materials = top;
+      requestAnimationFrame(/** 見本の描画後に分類別の位置へ戻す。@param なし @returns なし */ () => { section.scrollTop = top; });
+    });
+    parent.append(filter);
+    mountDropdown(filter, '素材の分類');
   }
 
   /** 段ごとに素材名、高さと並べ替えを揃える。@param parent 表示先 @param config 素材構成 @returns なし */
@@ -448,8 +430,14 @@ export class FixturePresetEditor {
   }
   /** 素材の上下順を変更する。@param from 移動元 @param to 移動先 @returns なし */
   private moveMaterial(from: number, to: number): void { this.run(/** 素材を移動する。@param なし @returns なし */ () => { this.draft!.configuration = moveSegment(this.kind, this.draft!.configuration, from, to); }); }
-  /** 素材を外し、最後の素材なら再配置を待つ。@param index 素材の位置 @returns なし */
-  private removeMaterial(index: number): void { this.run(/** 素材を削除する。@param なし @returns なし */ () => { this.draft!.configuration = removeSegment(this.kind, this.draft!.configuration, index); this.pendingMaterial = this.draft!.configuration.treatment === 'opening'; }); }
+  /** 最後の段を外したら取っ手も外し、寸法を保った開口部に戻す。@param index 外す段 @returns なし */
+  private removeMaterial(index: number): void {
+    this.run(/** 段の削除結果を編集中の設定に適用する。@param なし @returns なし */ () => {
+      const draft = this.draft!;
+      draft.configuration = removeSegment(this.kind, draft.configuration, index);
+      if (draft.configuration.treatment === 'opening') this.fitting = undefined;
+    });
+  }
   /** 試算中の設置先での実寸を返す。@param config 基準寸法 @returns プレビュー寸法 */
   private dimensions(config: Configuration): Configuration { return presetDimensions(this.kind, config, this.previewCeiling); }
   /** 正面図に開口・境界・素材位置のドラッグ領域を重ねる。@param svg 正面図 @param config 設定 @returns なし */
@@ -536,12 +524,6 @@ export class FixturePresetEditor {
     if (!this.drag || !this.draft) return; this.draft.configuration = this.drag.config; this.drag = null;
     const svg = event.currentTarget as SVGSVGElement; if (svg.hasPointerCapture(event.pointerId)) svg.releasePointerCapture(event.pointerId); this.render();
   }
-  /** 開口処理を変更する。素材方式では次に素材を選択する。@param event 選択イベント @returns なし */
-  private treatmentChanged(event: Event): void {
-    const value = (event.currentTarget as HTMLSelectElement).value, config = this.draft!.configuration;
-    if (value === 'opening') { this.pendingMaterial = false; this.draft!.configuration = { fitToCeiling: config.fitToCeiling ?? true, sillHeightCm: config.sillHeightCm, openingHeightCm: config.openingHeightCm, treatment: 'opening' }; this.render(); return; }
-    this.pendingMaterial = true; this.render();
-  }
   /** 使用可能な素材一覧を指定先に表示する。@param parent 表示先 @returns なし */
   private appendMaterials(parent: HTMLElement): void {
     const section = document.createElement('div'); section.className = 'fixture-options fixture-preset-materials'; section.setAttribute('aria-label', '素材一覧');
@@ -551,30 +533,41 @@ export class FixturePresetEditor {
   /** 建具種別と分類に合う見本を並べる。@param section 素材一覧 @returns なし */
   private fillMaterials(section: HTMLElement): void {
     section.replaceChildren();
+    // 押下後に一覧やパネルがスクロールすると、dragstart が隣の見本から発火することがある。
+    let pressed: HTMLElement | undefined;
+    /** 押した見本をドラッグ元にする。@param event ドラッグ開始 @returns なし */
+    const startDrag = (event: DragEvent): void => {
+      const source = pressed ?? event.currentTarget as HTMLElement;
+      pressed = undefined;
+      const id = source.dataset.materialId;
+      if (!event.dataTransfer || !id || !allowsMaterial(this.kind, id)) return;
+      if (source !== event.currentTarget) event.dataTransfer.setDragImage(source, source.offsetWidth / 2, source.offsetHeight / 2);
+      this.draggedMaterial = id;
+      event.dataTransfer.setData('text/plain', id);
+      event.dataTransfer.effectAllowed = 'copy';
+    };
     for (const [id, item] of Object.entries(MATERIALS)) {
       if (!allowsMaterial(this.kind, id) || (this.category !== 'すべて' && item.category !== this.category)) continue;
       const button = this.button(item.name, this.addMaterial.bind(this, id)); button.title = item.description;
       this.thumbnail(button,materialImage(id,120));
       section.append(button);
-      button.draggable = true; button.dataset.materialId = id; button.addEventListener('dragstart', this.startMaterialDrag.bind(this)); button.addEventListener('dragend', this.endMaterialDrag.bind(this));
+      button.draggable = true;
+      button.dataset.materialId = id;
+      button.addEventListener('pointerdown', /** ドラッグ前の見本を記録する。@param なし @returns なし */ () => { pressed = button; });
+      button.addEventListener('dragstart', startDrag);
+      button.addEventListener('dragend', this.endMaterialDrag.bind(this));
     }
   }
   /** 最初の素材を開口全面に配置する。@param id 素材ID @returns なし */
   private addMaterial(id: MaterialId): void {
     this.run(/** 素材を配置する。@param なし @returns なし */ () => {
       const config = this.draft!.configuration;
-      if (config.treatment === 'opening') { this.draft!.configuration = { fitToCeiling: config.fitToCeiling ?? true, sillHeightCm: config.sillHeightCm, openingHeightCm: config.openingHeightCm, treatment: 'materials', segments: [{ materialId: id, heightCm: config.openingHeightCm }] }; this.pendingMaterial = false; }
+      if (config.treatment === 'opening') { this.draft!.configuration = { fitToCeiling: config.fitToCeiling ?? true, sillHeightCm: config.sillHeightCm, openingHeightCm: config.openingHeightCm, treatment: 'materials', segments: [{ materialId: id, heightCm: config.openingHeightCm }] }; }
       else {
         const index = config.segments.length - 1, height = Math.floor(config.segments[index].heightCm / 20) * 10;
         this.draft!.configuration = splitSegment(this.kind, config, index, id, height, false);
       }
     });
-  }
-  /** 素材IDをドラッグ操作へ載せる。@param event ドラッグ開始 @returns なし */
-  private startMaterialDrag(event: DragEvent): void {
-    const id = (event.currentTarget as HTMLElement).dataset.materialId;
-    if (!event.dataTransfer || !id || !allowsMaterial(this.kind, id)) return;
-    this.draggedMaterial = id; event.dataTransfer.setData('text/plain', id); event.dataTransfer.effectAllowed = 'copy';
   }
   /** ドラッグ終了時にガイドを消す。@param なし @returns なし */
   private endMaterialDrag(): void { this.draggedMaterial = null; this.dialog.querySelector('[data-drop-guide]')?.remove(); }
@@ -617,13 +610,11 @@ export class FixturePresetEditor {
     this.run(/** 対象素材を分割する。@param なし @returns なし */ () => { const base = this.draft!.configuration; if (base.treatment !== 'materials') return; this.draft!.configuration = splitSegment(this.kind, base, index, id, Math.floor(base.segments[index].heightCm / 20) * 10, before); });
   }
   /** 未確定のプリセット編集を破棄する。@param なし @returns なし */
-  private cancelDraft(): void { this.draft = null; this.fresh = false; this.pendingMaterial = false; this.message = ''; this.render(); }
+  private cancelDraft(): void { this.draft = null; this.fresh = false; this.message = ''; this.render(); }
   /** 個別の追加・変更だけを作品へ確定し、一覧の未確定操作を保つ。@param なし @returns 書き込み完了 */
   private async commitDraft(): Promise<void> {
     const draft = this.draft && this.withFitting(this.draft);
     if (!draft || this.busy) return;
-    if (!this.openingDefined) { this.message = '先に開口部を設けてください。'; this.render(); return; }
-    if (this.pendingMaterial) { this.message = '開口部に素材を配置してください。'; this.render(); return; }
     try {
       const next = savePreset(this.committed, this.kind, draft);
       const listDraft = this.collection === this.committed ? next : savePreset(this.collection, this.kind, draft);
