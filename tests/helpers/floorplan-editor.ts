@@ -50,7 +50,6 @@ export async function applyOpeningPreset(page: Page, kind: 'door' | 'window'): P
   const editor = page.getByRole('dialog', { name: '建具設定' }); if (kind === 'window') await editor.getByRole('tab', { name: '窓' }).click();
   if (!await editor.getByRole('button', { name: '試験用開口', exact: true }).count()) {
     await editor.getByRole('button', { name: '追加する' }).click(); await editor.getByRole('textbox', { name: 'プリセット名' }).fill('試験用開口');
-    await editor.getByRole('button', { name: '開口部を設ける' }).click();
     const download = page.waitForEvent('download'); await editor.getByRole('button', { name: '確定', exact: true }).click(); await download;
     await expect(editor.getByRole('button', { name: '試験用開口', exact: true })).toBeVisible();
   }

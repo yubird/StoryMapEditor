@@ -1,3 +1,4 @@
+import { openForConversion } from '../../../src/features/format-converter/package-file.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { extendWorld, worldState } from '../../../src/features/world/editing.ts';
@@ -5,7 +6,7 @@ import { encodeNewWork, WorkPackage } from '../../../src/features/persistence/wo
 import { createPackageZip } from '../../../src/features/persistence/package-zip.ts';
 import { fitDraft, validateDraftImages } from '../../../src/features/draft-images/model.ts';
 
-test('v13.1の下書き設定は別名・負座標・非表示・倍率上限を保持する', /** 保存往復と不正な読み込みを調べる。@param なし @returns 完了 */ async () => {
+test('v14.0の下書き設定は別名・負座標・非表示・倍率上限を保持する', /** 保存往復と不正な読み込みを調べる。@param なし @returns 完了 */ async () => {
   const state = worldState({ name:'試験', cols:64, rows:128, north:'top', cellKilometers:2, wideWorldApproved:false });
   const id = crypto.randomUUID(), name = 'あ'.repeat(300);
   const placement = fitDraft({target:'world'},id,state.info,{width:200,height:100});
@@ -20,10 +21,10 @@ test('v13.1の下書き設定は別名・負座標・非表示・倍率上限を
   assert.deepEqual(work.drawingBase().draftImages,data);
   const files = await work.copyFiles(), encoder = new TextEncoder(), decoder = new TextDecoder();
   const world = JSON.parse(decoder.decode(files.get('world.json'))), manifest = JSON.parse(decoder.decode(files.get('manifest.json')));
-  manifest.fileInfo.format.subsetVersion=0;
+  manifest.fileInfo.format = { formatVersion: 13, subsetVersion: 0 };
   files.set('manifest.json',encoder.encode(JSON.stringify(manifest)));
-  await assert.rejects(WorkPackage.open(await createPackageZip(files)),/下書き/);
-  manifest.fileInfo.format.subsetVersion=1;
+  await assert.rejects(openForConversion(await createPackageZip(files)),/下書き/);
+  manifest.fileInfo.format = { formatVersion: 14, subsetVersion: 0 };
   files.set('manifest.json',encoder.encode(JSON.stringify(manifest)));
   for (const invalid of [null,{}, {images:[],placements:[]}, {...data, imagePath:'/private'}, {...data,images:[{id,name:' '}]}, {...data,images:[{id,name:name+'1'}]}, {...data,images:[{id,name:'a\nb'}]}, {...data,images:[data.images[0],data.images[0]]}, {...data,placements:[placement,placement]}]) {
     world.draftImages=invalid;

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { defaultPresets, MATERIALS, validateConfiguration, validatePresetName, type Configuration } from '../../../src/features/fixture-presets/model.ts';
+import { defaultPresets, MATERIALS, HANDLES, canMountHandle, validateConfiguration, validatePresetName, type Configuration } from '../../../src/features/fixture-presets/model.ts';
 import { parsePresets, serializePresets } from '../../../src/features/fixture-presets/persistence.ts';
 import { readFileSync } from 'node:fs';
 import { moveSegment, removeSegment, resizeBoundary, resizeOpening, splitSegment } from '../../../src/features/fixture-presets/editing.ts';
@@ -10,7 +10,11 @@ import { applyPreset, parseFixtureSettings, type PresetFixture } from '../../../
 /** 初期値と素材定義が戸・窓の制約に合い、呼び出し間で独立することを確認する。@param なし @returns なし */
 function defaults(): void {
   const presets = defaultPresets(); validateConfiguration('door', presets.doors[0].configuration); validateConfiguration('window', presets.windows[0].configuration);
-  assert.equal(Object.keys(MATERIALS).length, 17); presets.doors[0].name = '変更'; assert.equal(defaultPresets().doors[0].name, '標準的な木戸');
+  assert.deepEqual(presets.doors[0].configuration.handle, { id: 'wood-pull', side: 'right' });
+  assert.equal(presets.windows[0].configuration.handle, undefined);
+  const existing = { kind: 'door', configuration: { sillHeightCm: 0, openingHeightCm: 180, treatment: 'materials', segments: [{ materialId: 'wood', heightCm: 180 }] } };
+  assert.deepEqual(parseFixtureSettings(existing), existing);
+  assert.equal(Object.keys(MATERIALS).length, 46); presets.doors[0].name = '変更'; assert.equal(defaultPresets().doors[0].name, '標準的な木戸');
 }
 
 /** 高さと素材分割の境界および素材の種類制約を確認する。@param なし @returns なし */
@@ -66,9 +70,10 @@ function persistence(): void {
 
 /** 素材の分割・寸法・順序を変更し、元データと制約を保つことを確認する。@param なし @returns なし */
 function editing(): void {
-  const original = defaultPresets().doors[0].configuration;
+  const original: Configuration = { sillHeightCm: 0, openingHeightCm: 180, treatment: 'materials', segments: [{ materialId: 'wood', heightCm: 180 }] };
+  const before = structuredClone(original);
   const split = splitSegment('door', original, 0, 'open', 40, false);
-  assert.deepEqual(original, defaultPresets().doors[0].configuration);
+  assert.deepEqual(original, before);
   const resized = resizeBoundary('door', split, 0, 100);
   assert.equal(resized.treatment, 'materials'); if (resized.treatment !== 'materials') return;
   assert.deepEqual(resized.segments.map(/** 高さを取り出す。@param item 要素 @returns 高さ */ item => item.heightCm), [100, 80]);
@@ -113,15 +118,28 @@ function collection(): void {
   assert.throws(deleteDefault); assert.throws(moveAboveDefault); assert.throws(duplicate); assert.throws(duplicateId); assert.throws(duplicateDisplayName);
 }
 
-/** 建具の開閉状態とプリセット適用時のコピーを確認する。@param なし @returns なし */
+/** 建具の雨戸の有無とプリセット適用時のコピーを確認する。@param なし @returns なし */
 function placedFixture(): void {
   const defaults = defaultPresets(), point = { X: 0, Y: 0, SX: 0, SY: 0 };
-  const fixture: PresetFixture = { id: 'window', parentId: 'wall', kind: 'window', start: point, end: { ...point, SX: 2 }, configuration: defaults.windows[0].configuration, bodyState: 'open', shutters: true, shutterState: 'closed' };
-  assert.deepEqual(parseFixtureSettings(fixture), { kind: 'window', configuration: defaults.windows[0].configuration, bodyState: 'open', shutters: true, shutterState: 'closed' });
-  assert.equal(parseFixtureSettings({ ...fixture, shutters: false, shutterState: null }).shutterState, null);
+  const fixture: PresetFixture = { id: 'window', parentId: 'wall', kind: 'window', start: point, end: { ...point, SX: 2 }, configuration: defaults.windows[0].configuration, shutters: true };
+  assert.deepEqual(parseFixtureSettings(fixture), { kind: 'window', configuration: defaults.windows[0].configuration, shutters: true });
+  const withoutShutters = parseFixtureSettings({ ...fixture, shutters: false });
+  assert.equal(withoutShutters.kind, 'window');
+  assert.equal(withoutShutters.shutters, false);
   const preset = structuredClone(defaults.windows[0]); preset.configuration = { sillHeightCm: 190, openingHeightCm: 30, treatment: 'opening' };
   const result = applyPreset(fixture, 'window', preset); assert.equal(result.kind, 'window'); if (result.kind !== 'window') throw new Error('建具の種類が変わりました。');
-  assert.equal(result.shutters, true); assert.equal(result.shutterState, 'closed'); assert.equal(result.bodyState, 'open'); assert.deepEqual(result.end, fixture.end);
+  assert.equal(result.sourcePresetName, preset.name);
+  const renamed = {...preset, id:crypto.randomUUID(), name:'欄間窓'};
+  const custom = savePreset(defaults,'window',renamed);
+  const placed = applyPreset(result,'window',custom.windows[1]);
+  const changed = savePreset(custom,'window',{...renamed,name:'明かり窓'});
+  assert.equal(placed.sourcePresetName,'欄間窓');
+  assert.deepEqual(deletePreset(changed,'window',renamed.id),defaults);
+  assert.equal(parseFixtureSettings(placed).sourcePresetName,'欄間窓');
+  for (const sourcePresetName of [null, 42, '', '　', 'あ'.repeat(257)]) {
+    assert.throws(/** 不正な反映元名称で読み込む。引数なし @returns 建具設定 */ () => parseFixtureSettings({...fixture,sourcePresetName}), /プリセット名/);
+  }
+  assert.equal(result.shutters, true); assert.equal('shutterState' in result, false); assert.equal('bodyState' in result, false); assert.deepEqual(result.end, fixture.end);
   preset.configuration.sillHeightCm = 10; assert.equal(result.configuration.sillHeightCm, 190); assert.equal(fixture.configuration.sillHeightCm, 80);
   /** 種類違いの適用を試す。@param なし @returns なし */
   function mismatch(): void { applyPreset(fixture, 'door', defaults.doors[0]); }
@@ -138,3 +156,91 @@ test('建具プリセットの保存値を検証する', persistence);
 test('建具プリセットの素材と開口を編集する', editing);
 test('建具プリセット一覧の変更と初期値の保護', collection);
 test('配置済み建具の状態とプリセット適用', placedFixture);
+
+test('取っ手の左右と新素材を往復し、開放段への設置と未知IDを拒否する', /** 設定を戸・窓で検証する。引数なし @returns なし */ () => {
+  for (const kind of ['door','window'] as const) {
+    const config: Configuration = { treatment:'materials', openingHeightCm:180, sillHeightCm:0,
+      segments:[{materialId:'bamboo-amber',heightCm:60},{materialId:'beam-fade',heightCm:60},{materialId:'shoji-glass',heightCm:60}],
+      handle:{id:'sensor',side:'left'} };
+    const preset = {id:crypto.randomUUID(),name:'光線',configuration:config};
+    const list = savePreset(defaultPresets(),kind,preset);
+    assert.deepEqual(parsePresets(serializePresets(list)),list);
+    const placed = {kind,configuration:config,...(kind==='door'?{}:{shutters:false})};
+    assert.deepEqual(parseFixtureSettings(placed).configuration, config);
+    config.segments[1].materialId = 'open';
+    assert.throws(/** 開放を検証する。引数なし @returns なし */ () => validateConfiguration(kind,config),/取っ手/);
+    config.segments[1].materialId = 'wood';
+    config.segments[0]={materialId:'open',heightCm:90};
+    config.segments[1].heightCm=30;
+    assert.throws(/** 台座が開放に重なる。引数なし @returns なし */ () => validateConfiguration(kind,config),/取っ手/);
+    config.segments[0].materialId='glass';
+    validateConfiguration(kind,config);
+    for (const handle of [null,{id:'unknown',side:'left'},{id:'sensor',side:'center'},{id:'bar'}]) {
+      assert.throws(/** 不正な取っ手を検証する。引数なし @returns 解析結果 */ () => parseFixtureSettings({...placed,configuration:{...config,handle}}));
+    }
+  }
+});
+
+test('突き上げ板は窓で保存・復元でき、戸と取っ手付きの窓では拒否する', /** 単独と上下分割の保存制約を確認する。引数なし @returns なし */ () => {
+  for (const heightCm of [80,20]) {
+    const config: Configuration = {treatment:'materials', sillHeightCm:0, openingHeightCm:80,
+      segments:[{materialId:'awning-board',heightCm}]};
+    if (heightCm < 80) config.segments.push({materialId:'wood',heightCm:60});
+    const preset = {id:crypto.randomUUID(), name:'突き上げ窓', configuration:config};
+    const list = savePreset(defaultPresets(),'window',preset);
+    assert.deepEqual(parsePresets(serializePresets(list)),list);
+    const placed = {kind:'window',configuration:config,shutters:false};
+    assert.deepEqual(parseFixtureSettings(placed).configuration, config);
+    assert.throws(/** 戸への指定を検証する。引数なし @returns なし */ () => validateConfiguration('door',config), /素材/);
+    config.handle = {id:'round',side:'right'};
+    assert.throws(/** 取っ手付きの窓を読み込む。引数なし @returns 配置設定 */ () => parseFixtureSettings(placed), /取っ手/);
+  }
+});
+
+test('無双板・ステンドグラスは単独でも別の段が取っ手の下地でも取っ手不可', /** 戸・窓の保存と配置済み建具の復元を確認する。@param なし @returns なし */ () => {
+  for (const kind of ['door', 'window'] as const) {
+    for (const materialId of ['muso', 'stained-glass'] as const) {
+      for (const heightCm of [120, 20]) {
+        const configuration: Configuration = { treatment: 'materials', sillHeightCm: 0, openingHeightCm: 120, segments: [{ materialId, heightCm }] };
+        if (heightCm === 20) configuration.segments.push({ materialId: 'wood', heightCm: 100 });
+        const preset = { id: crypto.randomUUID(), name: MATERIALS[materialId].name, configuration };
+        const list = savePreset(defaultPresets(), kind, preset);
+        assert.deepEqual(parsePresets(serializePresets(list)), list);
+        const placed = { kind, configuration, ...(kind === 'window' && { shutters: false }) };
+        assert.deepEqual(parseFixtureSettings(placed).configuration, configuration);
+        configuration.handle = { id: 'sensor', side: 'left' };
+        assert.throws(/** 取っ手付きの保存を試す。@param なし @returns プリセット一覧 */ () => savePreset(defaultPresets(), kind, preset), /取っ手/);
+        assert.throws(/** 取っ手付きの建具を読み込む。@param なし @returns 配置設定 */ () => parseFixtureSettings(placed), /取っ手/);
+      }
+    }
+  }
+});
+
+test('木製棒引手は目隠し木戸で左右を復元し、開放に掛かると拒否する', /** 高さ24cmの引手と上下の開放を確認する。引数なし @returns なし */ () => {
+  for (const side of ['left','right'] as const) {
+    const configuration: Configuration = {treatment:'materials', sillHeightCm:0, openingHeightCm:180,
+      segments:[{materialId:'open',heightCm:20},{materialId:'wood',heightCm:150},{materialId:'open',heightCm:10}],
+      handle:{id:'wood-pull',side}};
+    const preset = {id:crypto.randomUUID(), name:'目隠し木戸', configuration};
+    const list = savePreset(defaultPresets(),'door',preset);
+    assert.deepEqual(parsePresets(serializePresets(list)),list);
+    const placed = {kind:'door', configuration};
+    assert.deepEqual(parseFixtureSettings(placed).configuration,configuration);
+    assert.throws(/** 中央の板を20cmに狭める。引数なし @returns 変更結果 */ () =>
+      validateConfiguration('door',{...configuration,segments:[{materialId:'open',heightCm:80},
+        {materialId:'wood',heightCm:20},{materialId:'open',heightCm:80}]}), /取っ手/);
+  }
+});
+
+test('大型引手は木材にも設置でき、開放と取っ手不可の素材は既存の制約に従う', /** 台座の高さに応じた重なりを確認する。@param なし @returns なし */ () => {
+  assert.equal(Object.keys(HANDLES).length, 12);
+  for (const id of ['deep-inset', 'recessed-pull'] as const) {
+    const config: Configuration = { sillHeightCm: 0, openingHeightCm: 90, treatment: 'materials',
+      segments: [{materialId:'open', heightCm:30}, {materialId:'wood', heightCm:60}] };
+    assert.ok(canMountHandle(config, id));
+    config.segments = [{materialId:'open', heightCm:40}, {materialId:'wood', heightCm:50}];
+    assert.ok(!canMountHandle(config, id));
+    config.segments = [{materialId:'stained-glass', heightCm:90}];
+    assert.ok(!canMountHandle(config, id));
+  }
+});

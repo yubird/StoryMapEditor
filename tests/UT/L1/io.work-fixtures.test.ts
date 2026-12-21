@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { createPackageZip } from '../../../src/features/persistence/package-zip.ts';
 import { validateWorkFixtures, validateWorkFloorFixtures } from '../../../src/features/persistence/work-fixtures.ts';
-import { ceilingHeight, presetDimensions, validateConfiguration, defaultPresets } from '../../../src/features/fixture-presets/model.ts';
+import { ceilingHeight, presetDimensions, validateConfiguration, defaultPresets, LEGACY_MATERIAL_IDS } from '../../../src/features/fixture-presets/model.ts';
 import { unpackFloor } from '../../../src/features/persistence/package-schema.ts';
 import { preparePalette } from '../../../src/features/palette/palette.ts';
 import { structureDocument } from '../../helpers/structure.ts';
@@ -14,13 +14,13 @@ import { fixtureHeightIssues, reviewEditedBuildings, updateBuilding } from '../.
 import { parseFloorplan, validateRegionHeights } from '../../../src/features/floorplan/persistence.ts';
 import { extendWorld } from '../../../src/features/world/editing.ts';
 import { addEdge } from '../../../src/features/map/document.ts';
-import { openForConversion } from '../../../src/features/format-converter/package-file.ts';
+import { buildCandidate, inspect, openForConversion } from '../../../src/features/format-converter/package-file.ts';
 import { WorkPackage } from '../../../src/features/persistence/work-package.ts';
 import { loadPackageFloorplan, packageFloorplanIds } from '../../../src/features/persistence/package-file.ts';
-import { makeTestFixture, fillUserPresets, currentSampleFiles, decodeFixture, encodeFixture, solidPng } from '../../helpers/package-codec.ts';
+import { upgradeFixtureFiles, makeTestFixture, fillUserPresets, currentSampleFiles, decodeFixture, encodeFixture, solidPng } from '../../helpers/package-codec.ts';
 
-/** サンプルの全ファイルをZIP作成用に読む。@param subset サブセット番号 @param version 形式番号 @returns パス別バイト列 */
-function sampleFiles(subset = 0, version = 9): Map<string, Uint8Array<ArrayBuffer>> {
+/** サンプルの全ファイルをZIP作成用に読む。@param subset サブセット番号 @param version 形式番号 @param original v13.0の展開例を加工せずに使うか @returns パス別バイト列 */
+function sampleFiles(subset = 0, version = 9, original = false): Map<string, Uint8Array<ArrayBuffer>> {
   const root = new URL(`../../../formats/smepkg/v${version}.${subset}/sample_smepkg/`, import.meta.url), result = new Map<string, Uint8Array<ArrayBuffer>>();
   /** サンプルディレクトリを再帰してファイルを追加する。@param path 相対ディレクトリ @returns なし */
   function visit(path: string): void {
@@ -29,7 +29,9 @@ function sampleFiles(subset = 0, version = 9): Map<string, Uint8Array<ArrayBuffe
       if (entry.isDirectory()) visit(`${name}/`); else result.set(name, new Uint8Array(readFileSync(new URL(name, root))));
     }
   }
-  visit(''); return version >= 10 ? result : currentSampleFiles(result);
+  visit('');
+  if (!original && version === 13) return upgradeFixtureFiles(result);
+  return version >= 10 ? result : currentSampleFiles(result);
 }
 
 /** ファイルのJSONを変更してZIPを作る。@param path 対象ファイル @param mutate 変更処理 @returns ZIP */
@@ -41,7 +43,7 @@ async function changedZip(path: string, mutate: (data: any) => void): Promise<Bl
 /** サンプルのプリセットと各階を確認する。@param なし @returns なし */
 async function sample(): Promise<void> { assert.deepEqual(await validateWorkFixtures(await createPackageZip(sampleFiles())), defaultPresets()); }
 
-/** 建具を間取りモデルに復元して設定と開閉状態を保持する。@param なし @returns なし */
+/** 建具を間取りモデルに復元して設定と雨戸の有無を保持する。@param なし @returns なし */
 async function loadFloor(): Promise<void> {
   const files = sampleFiles(), decoder = new TextDecoder();
   const path = 'regions/20000000-0000-4000-8000-000000000001/floorplans/10000000-0000-4000-8000-000000000001.json';
@@ -50,7 +52,7 @@ async function loadFloor(): Promise<void> {
   const hydrated = await store.floorplan(saved.id, saved.facilityId) as typeof saved;
   const raw = unpackFloor(hydrated.floorplan); preparePalette({ palettes, facilities: [{ floorplan: raw }] }, 40);
   const fixture = parseFloorplan(raw).fixtures[0];
-  assert.deepEqual(fixture.configuration, defaultPresets().windows[0].configuration); assert.equal(fixture.bodyState, 'closed'); assert.equal(fixture.shutters, true); assert.equal(fixture.shutterState, 'open');
+  assert.deepEqual(fixture.configuration, defaultPresets().windows[0].configuration); assert.equal('bodyState' in fixture, false); assert.equal(fixture.shutters, true); assert.equal('shutterState' in fixture, false);
 }
 
 /** 作品の通常読込・地域読込・ワールド保存で建具を維持する。@param なし @returns なし */
@@ -59,8 +61,9 @@ async function workRoundtrip(): Promise<void> {
   assert.deepEqual(work.fixturePresets, defaultPresets());
   const regionId = work.regions[0].id, loaded = await work.loadRegion(regionId), facility = loaded.document.facilities.find(/** 間取りを持つ施設を探す。@param item 施設 @returns 対象か */ item => !!item.floorplanId);
   assert.ok(facility); const floor = await loadPackageFloorplan(loaded.document, facility, loaded.store, false, 40);
+  assert.equal('sourcePresetName' in floor.fixtures[0], false);
   assert.deepEqual(floor.fixtures[0].configuration, defaultPresets().windows[0].configuration);
-  const reparsed = parseFloorplan(structuredClone(floor)); assert.deepEqual(reparsed.fixtures[0].configuration, floor.fixtures[0].configuration); assert.equal(reparsed.fixtures[0].shutterState, floor.fixtures[0].shutterState);
+  const reparsed = parseFloorplan(structuredClone(floor)); assert.deepEqual(reparsed.fixtures[0].configuration, floor.fixtures[0].configuration); assert.equal(reparsed.fixtures[0].shutters, floor.fixtures[0].shutters);
   const saved = await WorkPackage.open(await work.encodeWorld(work.drawingBase(), '2026-11-15T00:00:00.000Z'));
   assert.deepEqual(saved.fixturePresets, defaultPresets()); assert.deepEqual(await saved.floorplanBytes(regionId, facility.floorplanId!), await work.floorplanBytes(regionId, facility.floorplanId!));
   const presets = defaultPresets(); presets.doors.push({ ...structuredClone(presets.doors[0]), id: '12345678-1234-4123-8123-123456789abc', name: '新しい戸' });
@@ -73,15 +76,18 @@ async function workRoundtrip(): Promise<void> {
   assert.equal(recolored.fixturePresets?.doors[1].name, '新しい戸'); assert.deepEqual(await recolored.paletteUsages('floorplan', 'desk-brown'), []);
   facility.floorplan = floor;
   const testDocument = structuredClone(loaded.document), testFixture = testDocument.facilities.find(/** 対象施設を探す。@param item 施設 @returns 一致するか */ item => item.id === facility.id)!.floorplan!.fixtures[0];
-  testFixture.configuration = { sillHeightCm: 50, openingHeightCm: 110, treatment: 'opening' }; testFixture.bodyState = 'open'; testFixture.shutterState = 'closed';
+  testFixture.sourcePresetName = '明かり窓';
+  testFixture.configuration = { sillHeightCm: 50, openingHeightCm: 110, treatment: 'opening' };
   const testRoundtrip = JSON.parse((await decodeFixture(await encodeFixture(JSON.stringify(testDocument)))).toString()), savedFixture = testRoundtrip.facilities.find(/** 対象施設を探す。@param item 施設 @returns 一致するか */ (item: { id: string }) => item.id === facility.id).floorplan.fixtures[0];
-  assert.deepEqual(savedFixture.configuration, testFixture.configuration); assert.equal(savedFixture.bodyState, 'open'); assert.equal(savedFixture.shutterState, 'closed');
+  assert.equal(savedFixture.sourcePresetName, '明かり窓');
+  assert.deepEqual(savedFixture.configuration, testFixture.configuration); assert.equal('bodyState' in savedFixture, false); assert.equal('shutterState' in savedFixture, false);
   delete testFixture.configuration; await assert.rejects(encodeFixture(JSON.stringify(testDocument)));
   const sources = new Map<string, typeof loaded.store>(); for (const item of loaded.document.facilities) if (item.floorplanId) sources.set(item.floorplanId, loaded.store);
   const blob = await work.encodeRegion(regionId, loaded.document, new Map(), sources, await work.thumbnailBytes(regionId), '2026-11-15T00:00:00.000Z');
   const restored = await WorkPackage.open(blob), again = await restored.loadRegion(regionId), restoredFacility = again.document.facilities.find(/** 同一施設を探す。@param item 施設 @returns 一致するか */ item => item.id === facility.id)!;
   const result = await loadPackageFloorplan(again.document, restoredFacility, again.store, false, 40);
-  assert.deepEqual(result.fixtures[0].configuration, floor.fixtures[0].configuration); assert.equal(result.fixtures[0].bodyState, 'closed'); assert.equal(result.fixtures[0].shutterState, 'open');
+  assert.equal('sourcePresetName' in result.fixtures[0], false);
+  assert.deepEqual(result.fixtures[0].configuration, floor.fixtures[0].configuration); assert.equal('bodyState' in result.fixtures[0], false); assert.equal('shutterState' in result.fixtures[0], false);
 }
 
 /** 必須ファイル、形式番号、各階建具の異常を拒否する。@param なし @returns なし */
@@ -93,7 +99,7 @@ async function invalid(): Promise<void> {
   const badFormat = await changedZip('manifest.json', /** 不正な番号にする。@param data マニフェスト @returns なし */ data => { data.fileInfo.format.subsetVersion = 4; });
   await assert.rejects(validateWorkFixtures(badFormat), /保存形式/);
   const plan = 'regions/20000000-0000-4000-8000-000000000001/floorplans/10000000-0000-4000-8000-000000000001.json';
-  const badFixture = await changedZip(plan, /** 雨戸の状態を不正にする。@param data 間取り @returns なし */ data => { data.floorplan.fixtures[0].shutters = false; });
+  const badFixture = await changedZip(plan, /** 雨戸の状態を不正にする。@param data 間取り @returns なし */ data => { delete data.floorplan.fixtures[0].shutters; });
   await assert.rejects(validateWorkFixtures(badFixture), /雨戸/);
   const noConfiguration = JSON.parse(new TextDecoder().decode(sampleFiles().get(plan)!));
   delete noConfiguration.floorplan.fixtures[0].configuration;
@@ -108,7 +114,7 @@ test('間取りの建具設定を編集モデルに読み込む', loadFloor);
 test('作品の通常読込とワールド保存で建具を保持する', workRoundtrip);
 test('作品のプリセット・形式・各階の建具の不正を拒否する', invalid);
 
-test('13.0で旧コメント項目と不正な補足を拒否する', /** 旧コメント項目と不正な配列を拒否する。@param なし @returns 完了 */ async () => {
+test('14.0で旧コメント項目と不正な補足を拒否する', /** 旧コメント項目と不正な配列を拒否する。@param なし @returns 完了 */ async () => {
   const old = await changedZip('comments.json', /** 廃止済みのファイル名を設定する。@param value コメントJSON @returns なし */ value => { value.comments[0].fileName = 'chapter1/002.txt'; });
   await assert.rejects(WorkPackage.open(old), /コメント/);
   for (const tags of [null, 'タグ', [null], ['　'], ['改\n行'], Array(6).fill('タグ')]) {
@@ -117,7 +123,39 @@ test('13.0で旧コメント項目と不正な補足を拒否する', /** 旧コ
   }
 });
 
-test('13.0で天井に届く窓プリセットと配置済みの窓を保存できる', /** 220cmと天井を超えるケースを検証する。@param なし @returns 完了 */ async () => {
+test('14.0の追加素材と大型引手・輪取っ手を戸と窓で保存し、両アプリで読み込む', /** 素材と取っ手の許可範囲と保存値を確認する。@param なし @returns 完了 */ async () => {
+  const work = await WorkPackage.open(await createPackageZip(sampleFiles()));
+  const presets = defaultPresets();
+  for (const materialId of ['wood-oiled','wood-studded','wood-strapped','bamboo-amber','plaster-corners','iron-banded'] as const) {
+    assert.equal(LEGACY_MATERIAL_IDS.has(materialId), false);
+    for (const list of [presets.doors, presets.windows]) {
+      for (const id of ['ring', 'deep-inset', 'recessed-pull'] as const) {
+        list.push({ id: crypto.randomUUID(), name: materialId + '-' + id, configuration: {
+          sillHeightCm: 0, openingHeightCm: 90, treatment: 'materials', handle: { id, side: id === 'deep-inset' ? 'right' : 'left' },
+          segments: materialId === 'plaster-corners' ? [{materialId, heightCm:90}]
+            : [{ materialId: 'glass', heightCm: 10 }, { materialId, heightCm: 80 }],
+        } });
+      }
+    }
+  }
+  const saved = await work.replaceFixturePresets(presets);
+  assert.deepEqual((await WorkPackage.open(saved)).fixturePresets, presets);
+  assert.deepEqual((await openForConversion(saved)).fixturePresets, presets);
+});
+
+test('14.0の廃止素材を両アプリで拒否する', /** 廃止IDを別の素材に置換しないことを確認する。@param なし @returns 完了 */ async () => {
+  for (const materialId of ['wood-riveted','wood-aged','wood-hinged','earth']) {
+    const blob = await changedZip('fixture-presets.json', /** 指定の素材を含む戸を追加する。@param data 作品のプリセット @returns なし */ data => {
+      data.doors.push({id:crypto.randomUUID(), name:'廃止素材の戸', configuration:{
+        sillHeightCm:0, openingHeightCm:180, treatment:'materials', segments:[{materialId, heightCm:180}],
+      }});
+    });
+    await assert.rejects(WorkPackage.open(blob), /素材|建具/);
+    await assert.rejects(openForConversion(blob), /素材|建具/);
+  }
+});
+
+test('14.0で天井に届く窓プリセットと配置済みの窓を保存できる', /** 220cmと天井を超えるケースを検証する。@param なし @returns 完了 */ async () => {
   const path = 'regions/20000000-0000-4000-8000-000000000001/floorplans/10000000-0000-4000-8000-000000000001.json';
   const configuration = { sillHeightCm: 190, openingHeightCm: 30, treatment: 'opening' } as const;
   const blob = await changedZip(path, /** 窓を天井へ移す。@param value 間取り @returns なし */ value => { value.floorplan.fixtures[0].configuration = configuration; });
@@ -155,7 +193,7 @@ test('作品の通常読込は不正な形式番号と未対応の番号の組�
     { formatVersion: 7, subsetVersion: -1 },
     { formatVersion: 7, subsetVersion: Number.MAX_SAFE_INTEGER + 1 },
   ];
-  const unsupported = [0, 1, 2, 3].map(/** 旧作品の形式番号を作る。@param subsetVersion サブセット番号 @returns 未対応の組 */ subsetVersion => ({ formatVersion: 9, subsetVersion })).concat([{ formatVersion: 12, subsetVersion: 0 }, { formatVersion: 13, subsetVersion: 2 }, { formatVersion: 14, subsetVersion: 0 }, { formatVersion: 12, subsetVersion: 1 }, { formatVersion: 11, subsetVersion: 0 }, { formatVersion: 11, subsetVersion: 1 }, { formatVersion: 10, subsetVersion: 0 }, { formatVersion: 10, subsetVersion: 1 }, { formatVersion: 8, subsetVersion: 0 }, { formatVersion: 9, subsetVersion: 4 }, { formatVersion: 6, subsetVersion: 1 }, { formatVersion: 7, subsetVersion: 0 }, { formatVersion: 7, subsetVersion: 1 }, { formatVersion: 8, subsetVersion: 1 }]);
+  const unsupported = [0, 1, 2, 3].map(/** 旧作品の形式番号を作る。@param subsetVersion サブセット番号 @returns 未対応の組 */ subsetVersion => ({ formatVersion: 9, subsetVersion })).concat([{ formatVersion: 12, subsetVersion: 0 }, { formatVersion: 13, subsetVersion: 3 }, { formatVersion: 14, subsetVersion: 1 }, { formatVersion: 13, subsetVersion: 0 }, { formatVersion: 13, subsetVersion: 1 }, { formatVersion: 15, subsetVersion: 0 }, { formatVersion: 12, subsetVersion: 1 }, { formatVersion: 11, subsetVersion: 0 }, { formatVersion: 11, subsetVersion: 1 }, { formatVersion: 10, subsetVersion: 0 }, { formatVersion: 10, subsetVersion: 1 }, { formatVersion: 8, subsetVersion: 0 }, { formatVersion: 9, subsetVersion: 4 }, { formatVersion: 6, subsetVersion: 1 }, { formatVersion: 7, subsetVersion: 0 }, { formatVersion: 7, subsetVersion: 1 }, { formatVersion: 8, subsetVersion: 1 }]);
   for (const [formats, reason] of [[invalidFormats, /番号が不正/], [unsupported, /対応していない作品の保存形式/]] as const) {
     for (const format of formats) {
       const blob = await changedZip('manifest.json', /** 形式番号を試験値へ差し替える。@param manifest マニフェスト @returns なし */ manifest => { manifest.fileInfo.format = format; });
@@ -164,7 +202,7 @@ test('作品の通常読込は不正な形式番号と未対応の番号の組�
   }
 });
 
-test('13.0の地域と各階の配置光源は共有プリセット削除後も保存往復する', /** 展開した間取りの再保存と光源のない作品の保存を確認する。@param なし @returns 完了 */ async () => {
+test('14.0の地域と各階の配置光源は共有プリセット削除後も保存往復する', /** 展開した間取りの再保存と光源のない作品の保存を確認する。@param なし @returns 完了 */ async () => {
   const work = await WorkPackage.open(await createPackageZip(sampleFiles(1)));
   assert.equal(work.lightPresets.length,3);
   const regionId = work.regions[0].id, loaded = await work.loadRegion(regionId);
@@ -183,10 +221,10 @@ test('13.0の地域と各階の配置光源は共有プリセット削除後も�
   const upgraded = await WorkPackage.open(await old.encodeWorld(old.drawingBase(),new Date().toISOString()));
   const files = await upgraded.copyFiles(), decoder = new TextDecoder();
   assert.deepEqual(JSON.parse(decoder.decode(files.get('light-presets.json'))),{presets:[]});
-  assert.deepEqual(JSON.parse(decoder.decode(files.get('manifest.json'))).fileInfo.format,{formatVersion:13,subsetVersion:1});
+  assert.deepEqual(JSON.parse(decoder.decode(files.get('manifest.json'))).fileInfo.format,{formatVersion:14,subsetVersion:0});
 });
 
-test('13.0は欠落したプリセット一覧、不正な光源位置と取付面を拒否する', /** 読み込みの異常系を確認する。@param なし @returns 完了 */ async () => {
+test('14.0は欠落したプリセット一覧、不正な光源位置と取付面を拒否する', /** 読み込みの異常系を確認する。@param なし @returns 完了 */ async () => {
   const files=sampleFiles(1), encoder=new TextEncoder(), decoder=new TextDecoder();
   files.delete('light-presets.json');
   await assert.rejects(WorkPackage.open(await createPackageZip(files)),/ファイル一覧/);
@@ -205,7 +243,7 @@ test('13.0は欠落したプリセット一覧、不正な光源位置と取付�
   assert.throws(/** 不正な角を検証する。@param なし @returns 復元結果 */ () => unpackFloor(floor),/光源/);
 });
 
-test('13.0の登録棟・建具の実寸・天井灯は読み込みと再保存で維持される', /** 展開サンプルを通常経路で往復する。@param なし @returns 完了 */ async () => {
+test('14.0の登録棟・建具の実寸・天井灯は読み込みと再保存で維持される', /** 展開サンプルを通常経路で往復する。@param なし @returns 完了 */ async () => {
   const blob = await createPackageZip(sampleFiles(2));
   const work = await WorkPackage.open(blob);
   const saved = await work.encodeWorld(work.drawingBase(),new Date().toISOString());
@@ -250,13 +288,13 @@ test('未展開の天井灯も別名保存で高さを明記し、所属棟と�
   await assert.rejects(validateWorkFixtures(await createPackageZip(latest)),/天井光源/);
 });
 
-test('13.0の間取りは旧坑口の一覧を拒否する', /** 間取りの内容を確認する通常の検証経路で拒否されることを確認する。@param なし @returns 完了 */ async () => {
+test('14.0の間取りは旧坑口の一覧を拒否する', /** 間取りの内容を確認する通常の検証経路で拒否されることを確認する。@param なし @returns 完了 */ async () => {
   const path = 'regions/20000000-0000-4000-8000-000000000001/floorplans/10000000-0000-4000-8000-000000000001.json';
   const blob = await changedZip(path, /** 廃止した項目を追加する。@param data 間取りJSON @returns なし */ data => { data.floorplan.tunnels = []; });
   await assert.rejects(validateWorkFixtures(blob), /間取りにトンネル/);
 });
 
-test('13.0の地域トンネルは定義サンプルを復元し、形式違い・必須項目の欠落・不正な座標を拒否する', /** 通常読み込みとWorker共通の地域検証を確かめる。@param なし @returns 完了 */ async () => {
+test('14.0の地域トンネルは定義サンプルを復元し、形式違い・必須項目の欠落・不正な座標を拒否する', /** 通常読み込みとWorker共通の地域検証を確かめる。@param なし @returns 完了 */ async () => {
   const work = await WorkPackage.open(await createPackageZip(sampleFiles(0,13)));
   const id = work.regions[0].id, path = `regions/${id}/region.json`;
   const {document} = await work.loadRegion(id);
@@ -286,7 +324,7 @@ test('13.0の地域トンネルは定義サンプルを復元し、形式違い�
   await assert.rejects(WorkPackage.open(await createPackageZip(files)),/対応していない/);
 });
 
-test('13.0の標準移動手段を保存せず、ワールドと地域のルートを再編集して保存する', /** 共有頂点とプリセットの参照を保存往復する。@param なし @returns 完了 */ async () => {
+test('14.0の標準移動手段を保存せず、ワールドと地域のルートを再編集して保存する', /** 共有頂点とプリセットの参照を保存往復する。@param なし @returns 完了 */ async () => {
   const files = sampleFiles(0, 13), work = await WorkPackage.open(await createPackageZip(files));
   const state = work.drawingBase(), id = work.regions[0].id;
   assert.equal(state.travelModes.length, 2);
@@ -330,7 +368,7 @@ test('13.0の標準移動手段を保存せず、ワールドと地域のルー�
   assert.deepEqual((await standard.loadRegion(id)).document.routes, []);
 });
 
-test('13.0は必須配列の欠落、標準の上書き、不正な速度・形状・接続を拒否する', /** 読み込み時に欠損を初期値で補わないことを検証する。@param なし @returns 完了 */ async () => {
+test('14.0は必須配列の欠落、標準の上書き、不正な速度・形状・接続を拒否する', /** 読み込み時に欠損を初期値で補わないことを検証する。@param なし @returns 完了 */ async () => {
   const files = sampleFiles(0, 13), decoder = new TextDecoder(), encoder = new TextEncoder();
   const world = JSON.parse(decoder.decode(files.get('world.json'))), [a,b] = world.drawingData.routes;
   const path = 'travel-presets.json', [mode] = JSON.parse(decoder.decode(files.get(path))).presets;
@@ -377,7 +415,7 @@ test('13.0は必須配列の欠落、標準の上書き、不正な速度・形�
   await assert.rejects(store.floorplan(floor.id, floor.facilityId), /ルート/);
 });
 
-test('13.0の戸・窓・光源・移動手段は各40件を保存往復し、標準込み41件を拒否する', /** 各一覧の上限と標準分の除外を検証する。@param なし @returns 完了 */ async () => {
+test('14.0の戸・窓・光源・移動手段は各40件を保存往復し、標準込み41件を拒否する', /** 各一覧の上限と標準分の除外を検証する。@param なし @returns 完了 */ async () => {
   const files = sampleFiles();
   fillUserPresets(files, 39);
   const work = await WorkPackage.open(await createPackageZip(files));
@@ -416,14 +454,16 @@ test('13.0の戸・窓・光源・移動手段は各40件を保存往復し、�
 
 test('本体はv12.0を拒否し、変換アプリだけが旧形式を検証できる', /** 旧形式を本体経由で再保存できないことも検証する。@param なし @returns 完了 */ async () => {
   const input = await createPackageZip(sampleFiles(0, 12));
-  await assert.rejects(WorkPackage.open(input), /v12.0.*StoryMapConverter.*v13.1/);
+  await assert.rejects(WorkPackage.open(input), /v12.0.*StoryMapConverter.*v14.0/);
   const work = await openForConversion(input);
   await assert.rejects(work.encodeWorld(work.drawingBase(), new Date().toISOString()), /v12.0/);
 });
 
-test('v13.0の再保存はv13.1でワールドの位置指定を維持する', /** ワールドの再保存と地域保存の両経路を確認する。@param なし @returns 完了 */ async () => {
+test('v13.0からの変換後はv14.0でワールドの位置指定を維持する', /** ワールドの再保存と地域保存の両経路を確認する。@param なし @returns 完了 */ async () => {
   const timestamp = '2026-12-13T00:00:00.000Z', decoder = new TextDecoder();
-  const work = await WorkPackage.open(await createPackageZip(sampleFiles(0, 13)));
+  const input = await createPackageZip(sampleFiles(0, 13, true));
+  await assert.rejects(WorkPackage.open(input), /StoryMapConverter/);
+  const work = await WorkPackage.open(await buildCandidate(input, { scale: (await inspect(input)).cellKilometers, migrate: true, approve: false, check: true }));
   const state = work.drawingBase(), id = state.regions[0].id;
   extendWorld(state, 'left', 1);
   const world = await WorkPackage.open(await work.encodeWorld(state, timestamp));
@@ -432,7 +472,7 @@ test('v13.0の再保存はv13.1でワールドの位置指定を維持する', /
   for (const saved of [world, region]) {
     const files = await saved.copyFiles();
     const manifest = JSON.parse(decoder.decode(files.get('manifest.json')));
-    assert.deepEqual(manifest.fileInfo.format, { formatVersion: 13, subsetVersion: 1 });
+    assert.deepEqual(manifest.fileInfo.format, { formatVersion: 14, subsetVersion: 0 });
     const drawing = JSON.parse(decoder.decode(files.get('world.json'))).drawingData;
     assert.equal(drawing.regionPoints[0].position.anchor, 'center');
     assert.equal(drawing.landmarks[0].position.anchor, 'corner');
@@ -443,8 +483,8 @@ test('v13.0の再保存はv13.1でワールドの位置指定を維持する', /
 
 test('形式と異なる縮尺、位置指定、接続座標を拒否する', /** v12.0に新仕様を混入させず、v13.0の必須指定を検証する。@param なし @returns 完了 */ async () => {
   for (const version of [12, 13]) {
-    const read = version === 12 ? openForConversion : WorkPackage.open;
-    const files = sampleFiles(0, version), raw = new TextDecoder().decode(files.get('world.json'));
+    const read = openForConversion;
+    const files = sampleFiles(0, version, true), raw = new TextDecoder().decode(files.get('world.json'));
     for (const kind of ['regionPoints', 'landmarks']) {
       for (const anchor of version === 12 ? ['center', 'corner'] : [undefined, null, 'other']) {
         const world = JSON.parse(raw);
@@ -461,7 +501,7 @@ test('形式と異なる縮尺、位置指定、接続座標を拒否する', /*
   }
 });
 
-test('v13.0のワールドコメントに限り中央または交点を必須とする', /** 編集した交点の保存と対象ごとの不正な位置指定を確認する。@param なし @returns 完了 */ async () => {
+test('v14.0のワールドコメントに限り中央または交点を必須とする', /** 編集した交点の保存と対象ごとの不正な位置指定を確認する。@param なし @returns 完了 */ async () => {
   const blob = await changedZip('comments.json', /** ワールドコメントを交点にする。@param data コメント一覧 @returns なし */ data => { data.comments[0].position.anchor = 'corner'; });
   const work = await WorkPackage.open(blob), state = work.drawingBase();
   state.commentData.comments[0].position.X++;

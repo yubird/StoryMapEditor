@@ -157,12 +157,19 @@ async function inspectEditor(): Promise<void> {
   loft.lights=[{id:loftLightId,cell:{x:16,y:11},surface:'天井',name:'吊行灯',watts:5,edges:[],insets:{}}];
   const window=makeTestFixture(floor.walls[0],4,'window',2,4);
   window.configuration={sillHeightCm:80,openingHeightCm:60,treatment:'materials',segments:[{materialId:'shoji',heightCm:30},{materialId:'lattice',heightCm:30}]};
+  window.sourcePresetName='格子腰の障子窓';
+  window.configuration.handle={id:'wood-pull',side:'right'};
+  const windowSummary = {sourcePresetName:'格子腰の障子窓',materials:['障子','格子'],widthMeters:1,sillHeightCm:80,openingHeightCm:60};
+  const expectedWindow = {sourcePresetName:'格子腰の障子窓',handle:{id:'wood-pull',name:'木製棒引手',previewSide:'right'}};
   const expectedSegments = [
-    {materialId:'shoji',name:'障子',heightCm:30,lightTransmission:0.4,lightDiffusion:'high',windTransmission:0},
-    {materialId:'lattice',name:'格子',heightCm:30,lightTransmission:0.8,lightDiffusion:'low',windTransmission:0.8},
+    {materialId:'shoji',name:'障子',description:'障子紙が光を柔らかく通す面。',heightCm:30,lightTransmission:0.4,lightDiffusion:'high',windTransmission:0},
+    {materialId:'lattice',name:'格子',description:'隙間のある格子。',heightCm:30,lightTransmission:0.8,lightDiffusion:'low',windTransmission:0.8},
   ];
   const eastDoor=makeTestFixture(floor.walls[1],4,'door',4,4);
-  floor.fixtures=[eastDoor,window,makeTestFixture(floor.walls[0],4,'window',22,4)];
+  eastDoor.sourcePresetName='標準的な木戸';
+  const leftWindow=makeTestFixture(floor.walls[0],4,'window',22,4);
+  leftWindow.configuration!.handle={id:'round',side:'left'};
+  floor.fixtures=[eastDoor,window,leftWindow];
   facility.floorplanId=crypto.randomUUID();
   const chapter=crypto.randomUUID(), scene=crypto.randomUUID(), other=crypto.randomUUID();
   const floorMemo={commentId:crypto.randomUUID(),commentTarget:'floorplan' as const,regionId:TEST_REGION_ID,floorplanId:facility.floorplanId,floorId:1,
@@ -196,7 +203,7 @@ async function inspectEditor(): Promise<void> {
       expect((await request('tools/list',{}, {Authorization:'Bearer invalid'})).status).toBe(401);
       expect((await request('tools/list',{}, {Origin:'https://example.org'})).status).toBe(403);
       const listing = (await (await request('tools/list')).json()).result.tools;
-      expect(listing.map(/** 公開名を取り出す。@param tool ツール定義 @returns 物理名 */ (tool: { name: string }) => tool.name).sort()).toEqual(['find_places','get_comment','get_editor_context','get_floorplan_overview','get_map_legend','get_place','get_region_route','get_world_route','inspect_region_layers','list_comments','list_nearby','render_map']);
+      expect(listing.map(/** 公開名を取り出す。@param tool ツール定義 @returns 物理名 */ (tool: { name: string }) => tool.name).sort()).toEqual(['find_places','get_comment','get_editor_context','get_fixtures','get_floorplan_overview','get_map_legend','get_place','get_region_route','get_world_route','inspect_region_layers','list_comments','list_nearby','render_fixture','render_map']);
       expect(listing).toContainEqual(expect.objectContaining({name:'get_editor_context',description:expect.stringMatching(/excludedObjects.*種類ID.*objectVisibility/)}));
       expect(listing).toContainEqual(expect.objectContaining({name:'render_map',description:expect.stringMatching(/useEditorVisibility.*diagram・commentId.*renderId.*falseで解除.*rectの範囲.*画素座標/)}));
       expect(listing).toContainEqual(expect.objectContaining({name:'get_map_legend',description:expect.stringMatching(/selectionFilter.excluded.*種類ID.*両方省略.*通常の濃さ/)}));
@@ -205,6 +212,10 @@ async function inspectEditor(): Promise<void> {
         expect(listing).toContainEqual(expect.objectContaining({name,description:expect.stringMatching(/selectionFilter.dimmed.*設定.*存在するとは限らない.*entries・groups/)}));
       }
       expect(listing).toContainEqual(expect.objectContaining({name:'get_editor_context', annotations:expect.objectContaining({readOnlyHint:true})}));
+      for (const name of ['get_fixtures','get_place']) {
+        expect(listing).toContainEqual(expect.objectContaining({name,description:expect.stringMatching(/窓のshutters.*雨戸の有無.*開閉状態は返さない/)}));
+        expect(listing).not.toContainEqual(expect.objectContaining({name,description:expect.stringContaining('開閉の保存値')}));
+      }
       for (const name of ['get_editor_context','get_place']) {
         expect(listing).toContainEqual(expect.objectContaining({name,description:expect.stringMatching(/equivalentLedWatts.*同程度の明るさを持つLEDランプ/)}));
       }
@@ -310,9 +321,63 @@ async function inspectEditor(): Promise<void> {
       const {renderId}=image.structuredContent;
       expect(image.structuredContent).toMatchObject({diagram:destination.diagram,center:destination.center,imageSize:'中',pixelsPerCell:32,targetClipped:false});
       const legend=await call('get_map_legend',{renderId,point:{x:64,y:32}});
-      expect(legend.structuredContent?.entries,JSON.stringify(legend.content)).toContainEqual(expect.objectContaining({kind:'window',id:window.id,
-        segments:expectedSegments,shutters:true}));
-      expect(legend.structuredContent.fixtureReferenceNote).toContain('アプリの参考値');
+      const fixtureDiagram = legend.structuredContent.diagram;
+      expect(fixtureDiagram).toEqual(image.structuredContent.diagram);
+      const discovered = legend.structuredContent.entries.find(/** 凡例から窓を探す。@param entry 凡例 @returns 窓か */ (entry:{kind:string}) => entry.kind==='window');
+      expect(discovered).toMatchObject({id:window.id,...windowSummary,shutters:true});
+      expect(discovered).not.toHaveProperty('segments');
+      expect(discovered).not.toHaveProperty('handle');
+      const note = legend.structuredContent.fixtureReferenceNote;
+      for (const text of ['開口全体の幅','幅5m','複数枚']) expect(note).toContain(text);
+      const batch = await call('get_fixtures',{diagram:fixtureDiagram,ids:[leftWindow.id,discovered.id,eastDoor.id]});
+      expect(batch.content).toHaveLength(1);
+      expect(batch.structuredContent.fixtures).toMatchObject([
+        {id:leftWindow.id,sourcePresetName:null,handle:{id:'round',name:'丸引手',previewSide:'left'}},
+        {id:window.id,...expectedWindow,segments:expectedSegments,shutters:true},
+        {id:eastDoor.id,sourcePresetName:eastDoor.sourcePresetName,handle:{id:'wood-pull',name:'木製棒引手',previewSide:'right'},widthMeters:1},
+      ]);
+      for (const text of ['アプリの参考値','previewSide','代表正面図','幅5m']) expect(batch.structuredContent.fixtureReferenceNote).toContain(text);
+      const ten = Array(10).fill(window.id);
+      expect((await call('get_fixtures',{diagram:fixtureDiagram,ids:ten})).structuredContent.fixtures).toHaveLength(10);
+      for (const ids of [[],[...ten,eastDoor.id],[null]]) {
+        const invalid=await (await request('tools/call',{name:'get_fixtures',arguments:{diagram:fixtureDiagram,ids}})).json();
+        expect(invalid.error.code).toBe(-32602);
+        if (ids.length>10) expect(invalid.error.message).toContain('分けて');
+      }
+      expect((await call('get_fixtures',{diagram:fixtureDiagram,ids:[window.id,west.id]})).isError).toBe(true);
+      expect((await call('render_fixture',{diagram:{...fixtureDiagram,floorNumber:2},id:window.id})).isError).toBe(true);
+      const front=await call('render_fixture',{diagram:fixtureDiagram,id:discovered.id});
+      expect(front.isError,front.content[0].text).toBeFalsy();
+      expect(front.structuredContent).toMatchObject({id:window.id,kind:'window',sourcePresetName:window.sourcePresetName,widthMeters:1,sillHeightCm:80,openingHeightCm:60,ceilingHeightCm:220});
+      expect(front.structuredContent).not.toHaveProperty('renderId');
+      expect(front.structuredContent).not.toHaveProperty('segments');
+      for (const response of [front, batch]) for (const text of ['作品設定や本文', '基準となる状態', '場面ごとの開閉状態', '素通し']) {
+        expect(response.structuredContent.fixtureReferenceNote).toContain(text);
+      }
+      expect(front.content).toHaveLength(2);
+      expect(front.content[1]).toMatchObject({type:'image',mimeType:'image/png'});
+      const frontBytes=Buffer.from(front.content[1].data,'base64');
+      await writeFile(pngPath('mcp-window.png'),frontBytes);
+      expect([frontBytes.readUInt32BE(16),frontBytes.readUInt32BE(20)]).toEqual([front.structuredContent.width,front.structuredContent.height]);
+      const surfaces=await app.evaluate(/** 開口背景だけの画像を検出する。@param electron 画像復号API @param data 窓のPNG @returns 各段内側の色数 */
+        ({nativeImage},data:string) => {
+          const front=nativeImage.createFromBuffer(Buffer.from(data,'base64'));
+          const {width,height}=front.getSize();
+          const bitmap=front.toBitmap();
+          /** 各段の枠を除き、中央付近の色を数える。@param y 開口段の中心の高さ @returns 色数 */
+          function colors(y:number) {
+            const values=new Set<number>();
+            for (let row=y-15; row<y+15; row++) {
+              for (let x=width/3; x<width*2/3; x++) values.add(bitmap.readUInt32LE((row*width+x)*4));
+            }
+            return values.size;
+          }
+          return [colors(height/2-45),colors(height/2+45)];
+        },front.content[1].data);
+      for (const count of surfaces) expect(count).toBeGreaterThan(5);
+      const doorFront=await call('render_fixture',{diagram:fixtureDiagram,id:eastDoor.id});
+      expect(doorFront.structuredContent).toMatchObject({id:eastDoor.id,kind:'door',sourcePresetName:eastDoor.sourcePresetName});
+      await writeFile(pngPath('mcp-door.png'),Buffer.from(doorFront.content[1].data,'base64'));
       expect((await call('get_map_legend',{renderId,id:window.id})).structuredContent.total).toBe(1);
       expect((await call('get_map_legend',{renderId,point:{x:500,y:100}})).isError).toBe(true);
       expect((await call('get_map_legend',{renderId:'missing'})).isError).toBe(true);
@@ -812,8 +877,12 @@ async function inspectEditor(): Promise<void> {
       expect(selected.selection).toMatchObject({kind:'room',id:west.id});
       const detail=(await call('get_place',{diagram,id:selected.selection.id,details:true})).structuredContent;
       expect(detail).toMatchObject({registeredBuilding,fixtureReferenceNote:legend.structuredContent.fixtureReferenceNote,region:region.region,facility:plan.facility,areaSquareMeters:16,center:{x:3,y:3},widthMeters:4,heightMeters:4,
-        lights:[{id:lightId,presetName:'読書灯',equivalentLedWatts:5,heightCm:140},{heightIsReference:false,heightCm:220}],counts:{walls:4,doors:0,windows:1,lights:2},adjacentRooms:[{id:east.id}],fixtures:[{id:window.id,widthMeters:1,directions:['西'],sillHeightCm:80,
-          segments:expectedSegments,bodyState:'closed',shutters:true,shutterState:'open'}]});
+        lights:[{id:lightId,presetName:'読書灯',equivalentLedWatts:5,heightCm:140},{heightIsReference:false,heightCm:220}],counts:{walls:4,doors:0,windows:1,lights:2},adjacentRooms:[{id:east.id}],fixtures:[{id:window.id,directions:['西'],
+          ...windowSummary,shutters:true}]});
+      expect(detail.fixtures[0]).not.toHaveProperty('segments');
+      expect(detail.fixtures[0]).not.toHaveProperty('handle');
+      const roomFixture=await call('get_fixtures',{diagram:detail.diagram,ids:[detail.fixtures[0].id]});
+      expect(roomFixture.structuredContent.fixtures).toEqual([batch.structuredContent.fixtures[1]]);
       expect(overview.ceilingRule).toContain('直上階の通常の床材は直下階の天井');
       const distribution=detail.verticalContext.levels[0].groups;
       expect(distribution).toEqual(expect.arrayContaining([
@@ -841,10 +910,23 @@ async function inspectEditor(): Promise<void> {
       expect((await call('list_nearby',{diagram,area:corridor,kind:'light'})).structuredContent.places).toMatchObject([{id:corridorId}]);
       expect((await call('get_place',{diagram,id:corridorId,details:true})).structuredContent).toMatchObject({name:'回廊の行灯',heightCm:40});
       expect((await call('list_nearby',{diagram,id:corridorId,kind:'window'})).structuredContent.places).toContainEqual(expect.objectContaining({id:window.id,kind:'window'}));
-      expect((await call('get_place',{diagram,id:window.id,details:true})).structuredContent).toMatchObject({kind:'window',segments:expectedSegments});
+      const direct=(await call('get_place',{diagram,id:window.id,details:true})).structuredContent;
+      expect(direct).toMatchObject({kind:'window',...windowSummary,fixtureReferenceNote:note});
+      expect(direct).not.toHaveProperty('segments');
+      expect(direct).not.toHaveProperty('handle');
+      const matching=(await call('find_places',{diagram,query:'格子腰',kind:'window'})).structuredContent;
+      expect(matching.places).toMatchObject([{id:window.id,name:'窓',sourcePresetName:window.sourcePresetName}]);
+      const nearby=(await call('list_nearby',{diagram,area:{x:1,y:0,width:2,height:2},kind:'window'})).structuredContent;
+      expect(nearby.places).toMatchObject([{id:window.id,...windowSummary}]);
+      for (const item of [nearby.places[0], direct, detail.fixtures[0], discovered, batch.structuredContent.fixtures[1]]) {
+        expect(item.shutters).toBe(true);
+        expect(item).not.toHaveProperty('bodyState');
+        expect(item).not.toHaveProperty('shutterState');
+      }
+      expect(nearby.places[0]).not.toHaveProperty('segments');
       const doors=(await call('list_nearby',{diagram,area:{x:8.95,y:2.2,width:.1,height:.1},kind:'door'})).structuredContent.places;
       expect(doors).toMatchObject([{id:eastDoor.id,widthMeters:1}]);
-      expect((await call('get_place',{diagram,id:eastDoor.id,details:true})).structuredContent).toMatchObject({kind:'door',widthMeters:1});
+      expect((await call('get_place',{diagram,id:eastDoor.id,details:true})).structuredContent).toMatchObject({kind:'door',widthMeters:1,materials:['木板'],sourcePresetName:eastDoor.sourcePresetName});
       const baseImage=await call('render_map',{diagram,area:corridor});
       const markedImage=await call('render_map',{diagram,area:corridor,includeLights:true});
       expect(markedImage.isError).toBeFalsy();

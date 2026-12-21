@@ -7,7 +7,7 @@ import { CANVAS_METRICS } from '../../../../src/features/canvas/metrics.ts';
 import { VIEW_MARGIN } from '../../../../src/features/canvas/viewport.ts';
 import { createDocument, addFacility } from '../../../../src/features/map/document.ts';
 import { createFloorplan } from '../../../../src/features/floorplan/document.ts';
-import { encodeFixture } from '../../../helpers/package-codec.ts';
+import { makeTestFixture, encodeFixture } from '../../../helpers/package-codec.ts';
 import { test, expect, _electron } from '@playwright/test';
 import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { packageFloorplanIds, packageMapDocument, loadPackageFloorplan } from '../../../../src/features/persistence/package-file.ts';
@@ -82,7 +82,7 @@ test('パッケージ版で地域を作成して作品へ保存する', /** 実�
     await expect(page.locator('.world-status')).toHaveText('作品を保存しました。');
     if (process.env.STORYMAP_PHASE19_MEASURE === '1') console.info('[Phase.19 Step 3]', JSON.stringify({ enterMs, saveMs: Math.round(performance.now() - saveAt), bytes }));
     const work = await WorkPackage.open(new Blob([new Uint8Array(await readFile(path))]));
-    const manifest = JSON.parse(new TextDecoder().decode((await work.copyFiles()).get('manifest.json'))); expect(manifest.fileInfo.format).toEqual({ formatVersion: 13, subsetVersion: 1 });
+    const manifest = JSON.parse(new TextDecoder().decode((await work.copyFiles()).get('manifest.json'))); expect(manifest.fileInfo.format).toEqual({ formatVersion: 14, subsetVersion: 0 });
     expect(work.regions).toHaveLength(2); expect((await work.loadRegion(work.regions[1].id)).document.north).toBe('left'); expect((await work.loadRegion(work.regions[0].id)).document.north).toBe('right'); expect(work.drawingBase().drawing.labels[0]).toMatchObject({ name: '北方', writing: 'vertical', translucent: true });
   } finally { await application.evaluate(quitApp); await application.close(); }
 });
@@ -462,6 +462,11 @@ function approvePackageSave({ dialog }: typeof import('electron'), path: string)
 /** 製品版でパッケージを編集し、保存・再読込・取消・別名保存を確認する。@param なし @returns 検証完了 */
 async function nativePackageOpen(): Promise<void> {
   const doc = packageFixture(), facility = doc.facilities[0], directory = await mkdtemp(join(tmpdir(), 'smepkg-desktop-')), path = join(directory, 'test.smepkg');
+  const { point } = await import('../../../../src/utils/grid.ts');
+  const plan = facility.floorplan!;
+  const wall = {id:crypto.randomUUID(),kind:'wall' as const,start:point(4,4,4),end:point(12,4,4)};
+  plan.walls.push(wall);
+  plan.fixtures.push({...makeTestFixture(wall,4,'window',1,4),sourcePresetName:'中庭の窓'});
   const original = await encodeFixture(JSON.stringify(doc)); await writeFile(path, original);
   const originalStore = await workRegionStore(new Blob([new Uint8Array(original)])), ids = packageFloorplanIds(originalStore.region);
   const env: Record<string, string> = {};
@@ -488,6 +493,7 @@ async function nativePackageOpen(): Promise<void> {
     await page.locator('[data-action=map-back]').click(); await expect(page.locator('#map-tools')).toBeVisible();
     await invokeSave('save'); await expect(page.locator('#status')).toHaveText('保存ファイルを書き出しました。');
     const stored = await workRegionStore(new Blob([await readFile(path)])), saved = parseMapModel(JSON.stringify(joinPackage(await stored.allDocuments())));
+    expect(saved.facilities[0].floorplan!.fixtures[0].sourcePresetName).toBe('中庭の窓');
     expect(packageFloorplanIds(stored.region)).toEqual(ids); expect(saved.facilities[0].floorplan!.site.length).toBeGreaterThan(facility.floorplan!.site.length); expect(saved.facilities[1].floorplan!.objects[0].name).toBe('棚');
     await selectFacility(page, facility); await enterFloorplan(page);
     await page.getByRole('button', { name: '敷地', exact: true }).click(); await page.locator('#map-canvas').click({ position: await canvasPoint(page, { x: 3.5, y: 1.5 }) });
@@ -509,6 +515,7 @@ async function nativePackageOpen(): Promise<void> {
     await expect(page.locator('#status')).toBeEmpty();
     const copyStore = await workRegionStore(new Blob([await readFile(copied)])); expect(packageFloorplanIds(copyStore.region)).toEqual(ids);
     const copyDoc = parseMapModel(JSON.stringify(joinPackage(await copyStore.allDocuments()))); expect(copyDoc.facilities[0].floorplan!.site.length).toBeGreaterThan(saved.facilities[0].floorplan!.site.length);
+    expect(copyDoc.facilities[0].floorplan!.fixtures[0].sourcePresetName).toBe('中庭の窓');
     const another = join(directory, 'save-as.smepkg'); await application.evaluate(approvePackageSave, another); await invokeSave('save-as');
     /** 別名保存したファイルの書き込み完了を待つ。@param なし @returns 完了したか */
     async function savedAsReady(): Promise<boolean> { try { await workRegionStore(new Blob([await readFile(another)])); return true; } catch { return false; } }
@@ -552,7 +559,7 @@ async function nativeReferencePackage(path: string): Promise<void> {
     const page = await application.firstWindow();
     if (path !== PUBLIC_SAMPLE_FIXTURE) {
       await page.locator('#file').setInputFiles(officialSamplePath({ formatVersion: 12, subsetVersion: 0 }));
-      await expect(page.locator('#status')).toContainText('StoryMapConverterで変換してください。対応形式はv13.0とv13.1です。');
+      await expect(page.locator('#status')).toContainText('StoryMapConverterで変換してください。対応形式はv14.0です。');
     }
     const started = performance.now();
     await page.locator('#file').setInputFiles(path);
@@ -720,7 +727,7 @@ async function nativeReferencePackage(path: string): Promise<void> {
 
 test('製品版Workerで公式サンプルの全地域を検証し全間取りへの入退場と別名保存を行う', /** 固定セーブで入退場を検証する。@param なし @returns 完了 */ () => nativeReferencePackage(PUBLIC_SAMPLE_FIXTURE));
 
-test('v12.0の公式サンプルをv13.1に変換して製品版Workerで検証し別名保存する', /** 旧形式の案内と移行後の入退場・保存を検証する。@param fixtures 実行環境 @param info 出力先 @returns 完了 */ async ({}, info) => {
+test('v12.0の公式サンプルをv14.0に変換して製品版Workerで検証し別名保存する', /** 旧形式の案内と移行後の入退場・保存を検証する。@param fixtures 実行環境 @param info 出力先 @returns 完了 */ async ({}, info) => {
   const path = officialSamplePath({ formatVersion: 12, subsetVersion: 0 });
   const original = await readFile(path);
   const output = info.outputPath('converted.smepkg');
@@ -730,7 +737,7 @@ test('v12.0の公式サンプルをv13.1に変換して製品版Workerで検証�
   expect(await readFile(path)).toEqual(original);
 });
 
-test('13.0で地域のルートを退避しワールドから保存して開き直す', /** 未表示の地域からの移動手段参照、履歴、再入場を検証する。@param なし @returns 完了 */ async () => {
+test('14.0で地域のルートを退避しワールドから保存して開き直す', /** 未表示の地域からの移動手段参照、履歴、再入場を検証する。@param なし @returns 完了 */ async () => {
   const env: Record<string,string> = {};
   for (const [key,value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
   const directory = await mkdtemp(join(tmpdir(), 'storymap-routes-')), path = join(directory, 'routes.smepkg');

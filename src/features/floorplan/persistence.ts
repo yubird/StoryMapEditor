@@ -89,7 +89,7 @@ function buildFloorplan(value: unknown, underground: boolean | number, validate:
     const fixture: PlanFixture = { id: text(f.id), parentId: text(f.parentId), kind: f.kind, start: readPoint(f.start, plan, true), end: readPoint(f.end, plan, true), materialId: settings ? (f.kind === 'door' ? 'wood-door' : 'lattice-window') : text(f.materialId) as FixtureMaterialId, material: settings ? (f.kind === 'door' ? '木戸' : '格子') : text(f.material), transparency: settings ? (f.kind === 'door' ? 0 : .5) : number(f.transparency, 0, 1),
       ...(f.waistHeightCm === undefined ? {} : { waistHeightCm: number(f.waistHeightCm, 0, 220) }),
       ...(settings && f.kind === 'window' ? { sillHeightCm: 80, openingHeightCm: 60 } : { ...(f.sillHeightCm === undefined ? {} : { sillHeightCm: number(f.sillHeightCm, 0, 220) }), ...(f.openingHeightCm === undefined ? {} : { openingHeightCm: number(f.openingHeightCm, 0, 220) }) }),
-      ...(f.shutters === undefined ? {} : { shutters: f.shutters as boolean }), ...(settings ? { configuration: settings.configuration, bodyState: settings.bodyState, ...(settings.kind === 'window' ? { shutterState: settings.shutterState } : {}) } : {}) };
+      ...(f.shutters === undefined ? {} : { shutters: f.shutters as boolean }), ...settings };
     if ('fixtureVersion' in f) throw new Error('5.0ではfixtureVersionを含めることはできません。');
     validateFixtureSettings(fixture);
     {

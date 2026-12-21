@@ -17,8 +17,8 @@ test('v12.0の移行・一括変換と段階変換でワールド・地域・間
   await assert.rejects(WorkPackage.open(source), /StoryMapConverter/);
   const original = (await openForConversion(source)).drawingBase();
   const migrated = await buildCandidate(source, { ...options, scale: 2 });
-  assert.equal((await inspect(migrated)).version, 13);
-  assert.equal((await inspect(migrated)).subsetVersion, 1);
+  assert.equal((await inspect(migrated)).version, 14);
+  assert.equal((await inspect(migrated)).subsetVersion, 0);
   assert.deepEqual((await WorkPackage.open(migrated)).drawingBase(), original);
   const direct = await buildCandidate(source, options);
   const result = (await WorkPackage.open(direct)).drawingBase();
@@ -49,20 +49,20 @@ test('v12.0の移行・一括変換と段階変換でワールド・地域・間
   }
   const before = await PackageZip.open(source), after = await PackageZip.open(direct);
   for (const path of before.names()) if (!path.startsWith('tiles/world/') && !['manifest.json', 'world.json', 'comments.json'].includes(path)) {
-    assert.deepEqual(await after.readForSave(path), await before.readForSave(path), path);
+    await compareEntry(before, after, path);
   }
 });
 
-test('v13.0を縮尺維持でv13.1に更新し、目録以外の内容を変えない', /** 公式サンプルを照合し形式維持と再変換も検査する。@param なし @returns 完了 */ async () => {
+test('v13.0を縮尺維持でv14.0に更新し、目録と開閉項目以外の内容を維持する', /** 公式サンプルを照合し形式維持と再変換も検査する。@param なし @returns 完了 */ async () => {
   const source = new Blob([await readFile(officialSamplePath({ formatVersion: 13, subsetVersion: 0 }))]);
   const summary = await inspect(source), config = { ...options, scale: summary.cellKilometers };
   assert.equal(summary.subsetVersion, 0);
   await assert.rejects(buildCandidate(source, { ...config, migrate: false }), /形式更新/);
   const output = await buildCandidate(source, config);
   const before = await PackageZip.open(source), after = await PackageZip.open(output);
-  assert.deepEqual(await inspect(output), { ...summary, subsetVersion: 1 });
+  assert.deepEqual(await inspect(output), { ...summary, version: 14, subsetVersion: 0 });
   assert.equal('draftImages' in (await WorkPackage.open(output)).world, false);
-  for (const path of before.names()) if (path !== 'manifest.json') assert.deepEqual(await after.readForSave(path), await before.readForSave(path), path);
+  for (const path of before.names()) if (path !== 'manifest.json') await compareEntry(before, after, path);
   await assert.rejects(buildCandidate(output, config), /変更がありません/);
 });
 
@@ -80,7 +80,7 @@ test('v13.1の細分化でワールドの下書きだけを同じ実距離に保
   const factor = (await inspect(source)).cellKilometers;
   assert.ok(factor > 1);
   const output = await buildCandidate(source, options);
-  assert.equal((await inspect(output)).subsetVersion, 1);
+  assert.equal((await inspect(output)).subsetVersion, 0);
   assert.deepEqual((await WorkPackage.open(output)).drawingBase().draftImages, { images, placements: [
     { ...p, target: 'world', x: p.x * factor, y: p.y * factor, baseWidth: p.baseWidth * factor }, region, floor,
   ] });
@@ -106,4 +106,44 @@ test('全縮尺のタイル端と広域承認を保存往復で検証する', /*
   }
   const huge = worldState({ cols: 64, rows: 2049, cellKilometers: 2, name: '上限', north: 'top', wideWorldApproved: true });
   await assert.rejects(buildCandidate(await encodeV130(huge, time), { ...options, approve: true }), /寸法/);
+});
+
+/** 開閉値以外の全項目を旧作品と比較する。@param before 元ZIP @param after 変換後ZIP @param path 作品内のパス @returns 完了 */
+async function compareEntry(before: PackageZip, after: PackageZip, path: string): Promise<void> {
+  if (!path.startsWith('regions/') || !path.includes('/floorplans/') || !path.endsWith('.json')) {
+    assert.deepEqual(await after.readForSave(path), await before.readForSave(path), path);
+    return;
+  }
+  const decoder = new TextDecoder(), expected = JSON.parse(decoder.decode(await before.read(path)));
+  const root = expected.floorplan;
+  for (const floor of [root, root.basement, ...(root.upperFloors ?? [])]) for (const item of floor?.fixtures ?? []) {
+    delete item.bodyState;
+    delete item.shutterState;
+  }
+  assert.deepEqual(JSON.parse(decoder.decode(await after.read(path))), expected, path);
+}
+
+test('旧作品の開閉値と建具IDを変換前に検査し原本を保持する', /** 不正な入力を移行で消さないことを確認する。@param なし @returns 完了 */ async () => {
+  const source = new Blob([await readFile(officialSamplePath({ formatVersion: 13, subsetVersion: 1 }))]);
+  const work = await openForConversion(source), files = await work.copyFiles();
+  const decoder = new TextDecoder(), encoder = new TextEncoder();
+  for (const [path, bytes] of files) {
+    if (!path.startsWith('regions/') || !path.includes('/floorplans/') || !path.endsWith('.json')) continue;
+    const data = JSON.parse(decoder.decode(bytes));
+    const window = data.floorplan.fixtures.find(/** 窓を探す。@param item 建具 @returns 窓か */ (item: {kind:string}) => item.kind === 'window');
+    if (!window) continue;
+    for (const changes of [{bodyState:undefined}, {bodyState:'other'}, {shutterState:undefined}, {shutters:false, shutterState:'open'}, {shutters:undefined}, {sourcePresetName:'後発項目'},
+      {configuration:{sillHeightCm:0,openingHeightCm:120,treatment:'materials',segments:[{materialId:'fusuma-mountain',heightCm:120}]}}]) {
+      const original = structuredClone(window);
+      Object.assign(window, changes);
+      files.set(path, encoder.encode(JSON.stringify(data)));
+      const invalid = await createPackageZip(files), before = await invalid.arrayBuffer();
+      await assert.rejects(buildCandidate(invalid, {...options, scale:2}), /建具|雨戸/);
+      assert.deepEqual(await invalid.arrayBuffer(), before);
+      delete window.sourcePresetName;
+      Object.assign(window, original);
+    }
+    return;
+  }
+  assert.fail('検証用の窓がありません。');
 });

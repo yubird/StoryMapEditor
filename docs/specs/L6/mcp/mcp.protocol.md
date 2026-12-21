@@ -12,7 +12,7 @@
 
 ## 応答の読み方
 
-通常の成功は `result.structuredContent` が結果オブジェクト、`result.content[0].text` は同じオブジェクトのJSON文字列。PNGを返す `render_map` は画像を2番目の要素に含む。以下は成功結果の構造を示す抜粋（実際の現在地応答には作品・選択・表示範囲なども含む）。
+通常の成功は `result.structuredContent` が結果オブジェクト、`result.content[0].text` は同じオブジェクトのJSON文字列。PNGを返す `render_map` と `render_fixture` は画像を2番目の要素に含む。以下は成功結果の構造を示す抜粋（実際の現在地応答には作品・選択・表示範囲なども含む）。
 
 ```json
 {"jsonrpc":"2.0","id":1,"result":{"structuredContent":{"mode":"world"},"content":[{"type":"text","text":"{\"mode\":\"world\"}"}]}}

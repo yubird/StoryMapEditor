@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="760" height="542" viewBox="0 0 760 542">
+<title>光線のある開口　減衰と均一の比較</title>
+<defs>
+  <linearGradient id="edge">
+    <stop stop-color="#172630"/><stop offset=".35" stop-color="#607786"/><stop offset=".6" stop-color="#394f61"/><stop offset="1" stop-color="#13232d"/>
+  </linearGradient>
+  <linearGradient id="light">
+    <stop stop-color="#00bfff" stop-opacity="0"/><stop offset=".35" stop-color="#00c4f0" stop-opacity=".45"/>
+    <stop offset=".45" stop-color="#008cb4"/><stop offset=".48" stop-color="#3dfbff"/>
+    <stop offset=".49" stop-color="#fff"/><stop offset=".51" stop-color="#fff"/>
+    <stop offset=".52" stop-color="#3dfbff"/><stop offset=".55" stop-color="#008cb4"/>
+    <stop offset=".65" stop-color="#00c4f0" stop-opacity=".45"/><stop offset="1" stop-color="#00bfff" stop-opacity="0"/>
+  </linearGradient>
+  <linearGradient id="falloff" x2="0" y2="1">
+    <stop stop-color="white"/><stop offset=".18" stop-color="white" stop-opacity=".95"/>
+    <stop offset=".56" stop-color="white" stop-opacity=".5"/><stop offset=".94" stop-color="white" stop-opacity="0"/>
+  </linearGradient>
+  <mask id="fade"><rect x="0" y="0" width="320" height="420" fill="url(#falloff)"/></mask>
+  <radialGradient id="halo">
+    <stop stop-color="white"/><stop offset=".28" stop-color="#70ffff" stop-opacity=".95"/><stop offset="1" stop-color="#08cafa" stop-opacity="0"/>
+  </radialGradient>
+  <g id="frame">
+    <rect width="320" height="420" fill="#243543"/>
+    <rect x="9" y="22" width="302" height="389" fill="#d8eaf0"/>
+    <rect width="9" height="420" fill="url(#edge)"/><rect x="311" width="9" height="420" fill="url(#edge)"/>
+    <path d="M10 3H310M10 414H310" stroke="#80929a"/>
+    <path d="M12 18H308" stroke="#0f1b28" stroke-width="7"/>
+  </g>
+  <g id="rays">
+    <rect x="12" y="22" width="46" height="389" fill="url(#light)"/>
+    <rect x="62" y="22" width="46" height="389" fill="url(#light)"/>
+    <rect x="112" y="22" width="46" height="389" fill="url(#light)"/>
+    <rect x="162" y="22" width="46" height="389" fill="url(#light)"/>
+    <rect x="212" y="22" width="46" height="389" fill="url(#light)"/>
+    <rect x="262" y="22" width="46" height="389" fill="url(#light)"/>
+  </g>
+  <g id="lamp">
+    <rect x="-13" y="9" width="26" height="13" rx="2" fill="url(#edge)"/>
+    <ellipse cy="22" rx="22" ry="11" fill="url(#halo)"/>
+    <rect x="-8" y="19" width="16" height="3" rx="1.5" fill="#f3ffff"/>
+  </g>
+  <g id="source">
+    <use xlink:href="#lamp" x="35"/><use xlink:href="#lamp" x="85"/><use xlink:href="#lamp" x="135"/>
+    <use xlink:href="#lamp" x="185"/><use xlink:href="#lamp" x="235"/><use xlink:href="#lamp" x="285"/>
+  </g>
+</defs>
+<rect width="760" height="542" fill="#f7f5ef"/>
+<g transform="translate(40 34)">
+  <use xlink:href="#frame"/><g mask="url(#fade)"><use xlink:href="#rays"/></g><use xlink:href="#source"/>
+</g>
+<g transform="translate(400 34)">
+  <use xlink:href="#frame"/><use xlink:href="#rays"/><use xlink:href="#source"/>
+</g>
+<g text-anchor="middle" font-size="19" font-family="Helvetica Neue,Hiragino Sans,sans-serif" font-weight="600" fill="#244e49">
+  <text x="200" y="500">G1　光線（減衰）</text><text x="560" y="500">G2　光線（均一）</text>
+</g>
+</svg>

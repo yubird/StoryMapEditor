@@ -34,7 +34,7 @@ function pick(event: IpcMainInvokeEvent) { return exclusive(event, chooseInput);
 function save(event: IpcMainInvokeEvent, bytes: Uint8Array, scale: number, version: string, repaired: boolean) {
   return exclusive(event, /** 新規ファイルの確定まで他の操作を受け付けない。@param なし @returns 保存先、取消時はnull */ async () => {
     if (!source || !(bytes instanceof Uint8Array) || !bytes.length || !Number.isSafeInteger(scale) ||
-        !['12.0', '13.0', '13.1'].includes(version) || typeof repaired !== 'boolean') throw new Error('保存内容または出力設定が不正です。');
+        !['12.0', '13.0', '13.1', '14.0'].includes(version) || typeof repaired !== 'boolean') throw new Error('保存内容または出力設定が不正です。');
     const defaultPath = source.path.replace(/\.smepkg$/i, '') + '-v' + version + '-' + scale + 'km' + (repaired ? '-修復' : '') + '.smepkg';
     const selected = await dialog.showSaveDialog(win, { defaultPath, filters });
     if (selected.canceled) return null;

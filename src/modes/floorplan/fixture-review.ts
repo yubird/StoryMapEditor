@@ -152,8 +152,9 @@ export class FixtureReview {
       const values = await this.confirmation.open(kind, [{configuration: fixture.configuration!, ceilingHeightCm: ceilingCm,
         widthMeters: (range.end - range.start) / floor.division}], kind === 'door' ? presets.doors : presets.windows, true);
       if (values?.openPresets) { this.host.openFixturePresets(); return; }
-      if (!values?.configuration) return;
-      fixture.configuration = presetDimensions(kind, values.configuration, ceilingCm);
+      if (!values?.preset) return;
+      fixture.configuration = presetDimensions(kind, values.preset.configuration, ceilingCm);
+      fixture.sourcePresetName = values.preset.name;
     } else return;
     this.scan();
     this.show(this.index);

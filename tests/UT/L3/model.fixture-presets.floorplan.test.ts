@@ -6,7 +6,9 @@ import { parseFloorFixtures } from '../../../src/features/fixture-presets/floorp
 /** v9.0サンプルの間取りを読み込む。@param なし @returns サンプルの階 */
 function sampleFloor(): { cols: number; rows: number; division: 4; walls: import('../../../src/features/floorplan/model.ts').PlanWall[]; fixtures: Record<string, unknown>[] } {
   const path = new URL('../../../formats/smepkg/v9.0/sample_smepkg/regions/20000000-0000-4000-8000-000000000001/floorplans/10000000-0000-4000-8000-000000000001.json', import.meta.url);
-  return JSON.parse(readFileSync(path, 'utf8')).floorplan;
+  const floor = JSON.parse(readFileSync(path, 'utf8')).floorplan;
+  for (const item of floor.fixtures) { delete item.bodyState; delete item.shutterState; }
+  return floor;
 }
 
 /** v9.0のサンプル建具と往復したJSONを検証する。@param なし @returns なし */

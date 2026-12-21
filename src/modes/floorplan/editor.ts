@@ -668,12 +668,19 @@ export class FloorplanEditor {
     const division = this.plan()!.division;
     const values = await this.fixtureConfirmation.open(kind, fixtures.map(/** 確認画面へ渡す値を作る。@param item 建具 @returns 確認用設定 */ item => { const range = fixtureOffsets(item, division); return { ceilingHeightCm:this.fixtureCeiling(item),configuration: item.configuration!, widthMeters: (range.end - range.start) / division, ...(item.kind === 'window' ? { shutters: item.shutters } : {}) }; }), choices);
     if (!values) return;
-    const changed = fixtures.some(/** 変更の有無を調べる。@param item 建具 @returns 異なるか */ item => (values.configuration !== undefined && JSON.stringify(presetDimensions(kind,values.configuration,this.fixtureCeiling(item) ?? 220)) !== JSON.stringify(item.configuration)) || (kind === 'window' && values.shutters !== undefined && values.shutters !== item.shutters));
+    const { preset } = values;
+    const changed = fixtures.some(/** 適用名だけの変更も検出する。@param item 建具 @returns 変更があるか */ item =>
+      (preset && (item.sourcePresetName !== preset.name ||
+        JSON.stringify(presetDimensions(kind,preset.configuration,this.fixtureCeiling(item) ?? 220)) !== JSON.stringify(item.configuration))) ||
+      (kind === 'window' && values.shutters !== undefined && values.shutters !== item.shutters));
     if (!changed) return;
     const before = editSnapshot(this.host.document(), this.activeId!);
     for (const fixture of fixtures) {
-      if (values.configuration) fixture.configuration = presetDimensions(kind,values.configuration,this.fixtureCeiling(fixture) ?? 220);
-      if (fixture.kind === 'window' && values.shutters !== undefined && values.shutters !== fixture.shutters) { fixture.shutters = values.shutters; fixture.shutterState = values.shutters ? 'open' : null; }
+      if (preset) {
+        fixture.configuration = presetDimensions(kind,preset.configuration,this.fixtureCeiling(fixture) ?? 220);
+        fixture.sourcePresetName = preset.name;
+      }
+      if (fixture.kind === 'window' && values.shutters !== undefined && values.shutters !== fixture.shutters) { fixture.shutters = values.shutters; }
     }
     this.host.commit(before);
   }
@@ -1246,8 +1253,9 @@ export class FloorplanEditor {
         if (presets) {
           const list = g.fixture.kind === 'door' ? presets.doors : presets.windows;
           const preset = list[0];
-          g.fixture.configuration = presetDimensions(g.fixture.kind,preset.configuration,this.fixtureCeiling(g.fixture) ?? 220); g.fixture.bodyState = 'closed';
-          if (g.fixture.kind === 'window') { g.fixture.shutters = true; g.fixture.shutterState = 'open'; }
+          g.fixture.sourcePresetName = preset.name;
+          g.fixture.configuration = presetDimensions(g.fixture.kind,preset.configuration,this.fixtureCeiling(g.fixture) ?? 220);
+          if (g.fixture.kind === 'window') { g.fixture.shutters = true; }
         }
       }
       plan.fixtures = plan.fixtures.filter(otherFixture);

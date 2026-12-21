@@ -81,7 +81,6 @@ test('戸・窓・光源・移動手段は標準込み各40件で追加だけを
     await expect(add).toBeEnabled();
     await add.click();
     await panel.getByRole('textbox', { name: 'プリセット名' }).fill(name + '追加');
-    if (id === 'fixture-presets') await panel.getByRole('button', { name: '開口部を設ける' }).click();
     await apply.click();
     await expect(rows).toHaveCount(40);
     await expect(add).toBeDisabled();

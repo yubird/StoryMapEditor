@@ -143,7 +143,6 @@ test('製品版で建具確認の取消は元ファイルを保ち、修正後�
       await expect(presets.getByRole('button',{name:'標準的な格子窓'})).toBeVisible();
       await presets.getByRole('button',{name:'追加する'}).click();
       await presets.getByRole('textbox',{name:'プリセット名'}).fill('低い窓');
-      await presets.getByRole('button',{name:'開口部を設ける'}).click();
       await presets.getByRole('button',{name:'確定',exact:true}).click();
       await expect(presets.getByRole('button',{name:'低い窓',exact:true})).toBeVisible();
       await panel.getByRole('button',{name:'建具を取り除く'}).click();

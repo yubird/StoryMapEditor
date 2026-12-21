@@ -6,6 +6,8 @@ import { reconcileMountainTunnels } from '../features/tunnel/terrain-edit.ts';
 import { focusToolCanvas } from '../components/tool-tooltip.ts';
 import { CEILING_RULE, pointVerticalContext, verticalLevels } from '../features/mcp/vertical-context.ts';
 import { floorplanOverview, floorRegistration } from '../features/mcp/floorplan-overview.ts';
+import { getFixtures } from '../features/mcp/fixtures.ts';
+import { renderFixture } from '../features/mcp/render-fixture.ts';
 import { describeLight } from '../features/mcp/room-structure.ts';
 import { LightEditor } from '../features/lights/editor.ts';
 import { openLightPresets } from '../features/lights/presets.ts';
@@ -331,7 +333,7 @@ export class Editor {
   }
 
   /** 作品と図面を照合し、編集操作から独立して問い合わせる。@param name ツール名 @param args 検証済みの引数 @param onCancel 接続元の取消を購読する処理 @returns 要求時点の結果 */
-  private async mcpQuery(name:string,args:RenderArgs & RegionArgs & CommentArgs & LegendArgs,onCancel:(cancel:()=>void)=>void) {
+  private async mcpQuery(name:string,args:RenderArgs & RegionArgs & CommentArgs & LegendArgs & {ids?:string[]},onCancel:(cancel:()=>void)=>void) {
     const context=this.mcpContext(), world=this.session.worldEditor!;
     const controller=new AbortController();
     onCancel(controller.abort.bind(controller));
@@ -385,7 +387,7 @@ export class Editor {
     const {doc,facility}=local ?? {};
     let {root, plan}=local ?? {};
     if (root && plan && doc === this.doc && !source && (name === 'get_floorplan_overview' || name === 'get_place' ||
-        name === 'list_nearby' || legend || name === 'render_map' && (args.includeBuildings || args.id !== undefined || args.viewport?.layers?.includeBuildings))) {
+        name === 'list_nearby' || name === 'render_fixture' || legend || name === 'render_map' && (args.includeBuildings || args.id !== undefined || args.viewport?.layers?.includeBuildings))) {
       root = await this.previewBuildings(root, signal);
       plan = floorAt(root, floorNumber(plan));
       signal.throwIfAborted();
@@ -399,6 +401,9 @@ export class Editor {
     if (name==='get_floorplan_overview') {
       if (!root || !plan) throw new Error('対象施設の間取り図面を指定してください。');
       result={...floorplanOverview(root,diagram,args.includeSiteShape),ceilingRule:CEILING_RULE};
+    } else if (name==='get_fixtures' || name==='render_fixture') {
+      if (!root || !plan) throw new Error('建具のある間取り図面を指定してください。');
+      result = name==='get_fixtures' ? getFixtures(plan,args.ids!) : await renderFixture(root,plan,args.id!,signal);
     } else if (name==='render_map' || legend) {
       if (args.includeBuildings && !plan) throw new Error('建物の重ね表示には間取り図面を指定してください。');
       let targetBounds:ReturnType<typeof geometry>['bounds']=null;

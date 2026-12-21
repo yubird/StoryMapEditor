@@ -13,10 +13,9 @@ export function serializeFixtureFloorplan(value: unknown): Record<string, unknow
   function visit(value: unknown): void {
     const floor = object(value); if (!Array.isArray(floor.fixtures)) throw new Error('建具一覧が不正です。');
     floor.fixtures = floor.fixtures.map(/** 一件の建具を保存形式にする。@param value 建具 @returns 保存用建具 */ value => {
-      const fixture = object(value), settings = parseFixtureSettings(fixture);
+      const fixture = object(value), { kind, ...settings } = parseFixtureSettings(fixture);
       if (typeof fixture.id !== 'string' || typeof fixture.parentId !== 'string' || !fixture.start || !fixture.end) throw new Error('建具のIDまたは座標が不正です。');
-      const common = { id: fixture.id, parentId: fixture.parentId, kind: settings.kind, start: fixture.start, end: fixture.end, configuration: settings.configuration, bodyState: settings.bodyState };
-      return settings.kind === 'door' ? common : { ...common, shutters: settings.shutters, shutterState: settings.shutterState };
+      return { id: fixture.id, parentId: fixture.parentId, kind, start: fixture.start, end: fixture.end, ...settings };
     });
     if (floor.basement !== undefined) visit(floor.basement);
     if (floor.upperFloors !== undefined) { if (!Array.isArray(floor.upperFloors)) throw new Error('上層階が不正です。'); for (const upper of floor.upperFloors) visit(upper); }

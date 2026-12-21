@@ -1,3 +1,4 @@
+import { supportsDraftImages } from '../persistence/package-format.ts';
 import type { Facility, FacilityEntrance } from '../../models/map.ts';
 import type { Floorplan } from '../floorplan/model.ts';
 import { allFloors, floorNumber } from '../floorplan/floors.ts';
@@ -183,7 +184,7 @@ export async function repairCopy(input: Blob, selected: Repair[]): Promise<Blob>
   }
   if (drafts.size) {
     const format = manifest.fileInfo.format;
-    if (format.formatVersion !== 13 || format.subsetVersion !== 1 || !world.draftImages) throw new Error('下書き画像の修復対象がありません。');
+    if (!supportsDraftImages(format) || !world.draftImages) throw new Error('下書き画像の修復対象がありません。');
     repairDrafts(world.draftImages, drafts);
   }
   if (updateNames || drafts.size) files.set('world.json', encoder.encode(JSON.stringify(world)));

@@ -263,9 +263,9 @@ async function nativeHelpWorkflow(): Promise<void> {
     await expect(overview).toContainText('.smepkg');
     await expect(overview).toContainText('「StoryMapEditor」→「StoryMapEditorについて」');
     await expect(overview).toContainText('「データフォーマット」');
-    await expect(overview).toContainText('v13.0とv13.1の作品を直接開けます');
+    await expect(overview).toContainText('v14.0の作品を直接開けます');
     await expect(overview).toContainText(/StoryMapConverter.*旧形式の作品を新しい形式に変換.*別名で保存/);
-    await expect(overview).toContainText('保存するとv13.1になります');
+    await expect(overview).toContainText('旧版ではv14.0を開けません');
     await guide.setViewportSize({ width: 1100, height: 820 });
     await expectHelpTitleBar(application, guide);
     await guide.screenshot({ path: pngPath('desktop-guide-about.png') });
@@ -552,7 +552,7 @@ async function nativeAboutWorkflow(): Promise<void> {
   expect(packed.version).toBe(source.version);
   const plist = await readFile(`${bundle}/Contents/Info.plist`, 'utf8');
   expect(plist.match(/<key>CFBundleShortVersionString<\/key>\s*<string>([^<]+)<\/string>/)?.[1]).toBe(source.version);
-  const format = { formatVersion: 13, subsetVersion: 1 };
+  const format = { formatVersion: 14, subsetVersion: 0 };
   expect(JSON.parse(extractFile(archive, 'dist/about.json').toString()).dataFormat).toEqual(format);
   const env: Record<string, string> = {}; for (const [key, value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
   const application = await _electron.launch({ executablePath: `${bundle}/Contents/MacOS/StoryMapEditor`, env });

@@ -230,7 +230,6 @@ test('未保存の共有色をワールドで参照でき、プリセットUndo�
     const fixtures = page.getByRole('dialog', { name: '建具設定' });
     await fixtures.getByRole('button', { name: '追加する' }).click();
     await fixtures.getByLabel('プリセット名').fill('失敗検証用プリセット');
-    await fixtures.getByRole('button', { name: '開口部を設ける' }).click();
     await fixtures.getByRole('button', { name: '確定', exact: true }).click();
     await expect(fixtures.getByRole('button', { name: '確定', exact: true })).toBeDisabled();
     await page.locator('.extension-panel-rail [data-panel=fixture-presets]').click();
