@@ -2,6 +2,7 @@
 
 ## 進行中の計画
 
+- [1.8.1 全タイル層の編集データを数値タイルに移行](1.8.1/README.md)（[#29](https://github.com/yubird/StoryMapEditor/issues/29)）・[保存仕様](../specs/L1/io.package-file.md)・[編集モデル](../specs/L3/model.document.md)・[描画キャッシュ](../specs/L4/ui.render-cache.md)
 - [地形タイルの読み込みと編集速度の検証](./work_20261221_route-search-review/README.md)（#29 の予備検証）・[保存仕様](../specs/L1/io.package-file.md)・[ルート探索](../specs/L5/editor.route-search.md)
 
 リリースはパッチも含めて版ごとに、独立した計画は作業ごとに着手時に登録する。`main` にマージしたら完了欄に移す。[計画と作業フォルダの運用](../specs/application-version.md#文書の役割と保存形式との区別)
@@ -67,4 +68,3 @@
 - [#12 【継続】機能を横断して現行仕様・実装・テストを照合し、保守しやすい形に整理する](https://github.com/yubird/StoryMapEditor/issues/12)
 - [#21 MCP画像で施設本体を薄くしたまま施設名だけ通常の濃さで表示できるようにする](https://github.com/yubird/StoryMapEditor/issues/21)
 - [#23 複数作品をタブで開き、タブごとに上書き保護を切り替える案を検討する](https://github.com/yubird/StoryMapEditor/issues/23)
-- [#29 地形の塗りをメモリ上でも数値タイルで扱い、読み込み・編集・保存・ルート探索の変換コストを減らせるか検討する](https://github.com/yubird/StoryMapEditor/issues/29)
