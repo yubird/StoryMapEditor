@@ -58,7 +58,7 @@
 | 建具の素材アセット見直し（1.8.0に引き継ぎ） | [設計検討](../history/work_20261220_tategu-materials/README.md) | [戸・窓の配置と設定](../specs/L5/editor.fixtures.md) |
 | 1.8.0 建具の刷新・MCP建具照会・開閉状態の廃止と保存形式v14.0への移行（2026年12月21日マージ・公開） | [計画と完了記録](../history/1.8.0/README.md#完了記録)・[GitHub Releases v1.8.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.8.0) | [戸・窓](../specs/L5/editor.fixtures.md)・[保存](../specs/L1/io.package-file.md)・[変換](../specs/L1/converter/converter.format-migration.md)・[MCP](../specs/L6/mcp/mcp.get-place.md#建具の照会) |
 | 地形タイルの読み込みと編集速度の予備検証（1.8.1に引き継ぎ） | [比較結果と再現方法](../history/work_20261221_route-search-review/README.md) | [保存仕様](../specs/L1/io.package-file.md)・[探索](../specs/L5/editor.route-search.md) |
-| 1.8.1 全タイル層の編集データを数値タイルに移行（2026年12月21日マージ） | [計画と完了記録](../history/1.8.1/README.md#完了記録) | [編集モデル](../specs/L3/model.document.md#数値タイル)・[保存](../specs/L1/io.package-file.md)・[描画](../specs/L4/ui.render-cache.md) |
+| 1.8.1 全タイル層の編集データを数値タイルに移行（2026年12月21日マージ・公開） | [計画と完了記録](../history/1.8.1/README.md#完了記録)・[GitHub Releases v1.8.1](https://github.com/yubird/StoryMapEditor/releases/tag/v1.8.1) | [編集モデル](../specs/L3/model.document.md#数値タイル)・[保存](../specs/L1/io.package-file.md)・[描画](../specs/L4/ui.render-cache.md) |
 
 公式サンプルは保存形式12.0から各版の定義と一緒に管理する。作成・更新時は保存仕様の[形式変更の検証](../specs/L1/io.package-file.md#形式変更の検証)に従う。
 
