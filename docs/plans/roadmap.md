@@ -59,6 +59,8 @@
 | 1.8.0 建具の刷新・MCP建具照会・開閉状態の廃止と保存形式v14.0への移行（2026年12月21日マージ・公開） | [計画と完了記録](../history/1.8.0/README.md#完了記録)・[GitHub Releases v1.8.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.8.0) | [戸・窓](../specs/L5/editor.fixtures.md)・[保存](../specs/L1/io.package-file.md)・[変換](../specs/L1/converter/converter.format-migration.md)・[MCP](../specs/L6/mcp/mcp.get-place.md#建具の照会) |
 | 地形タイルの読み込みと編集速度の予備検証（1.8.1に引き継ぎ） | [比較結果と再現方法](../history/work_20261221_route-search-review/README.md) | [保存仕様](../specs/L1/io.package-file.md)・[探索](../specs/L5/editor.route-search.md) |
 | 1.8.1 全タイル層の編集データを数値タイルに移行（2026年12月21日マージ・公開） | [計画と完了記録](../history/1.8.1/README.md#完了記録)・[GitHub Releases v1.8.1](https://github.com/yubird/StoryMapEditor/releases/tag/v1.8.1) | [編集モデル](../specs/L3/model.document.md#数値タイル)・[保存](../specs/L1/io.package-file.md)・[描画](../specs/L4/ui.render-cache.md) |
+| TypeScript 7.1 の Content Mappers の適用調査と導入見送り（2026年12月22日マージ） | [調査結果と判断](../history/work_20261222_content-mappers/README.md#完了記録) | [仕様とテストの運用](../test-and-specification.md) |
+| 1.8.1 のデータフローと作品の保全の予備調査（2026年12月22日マージ、後続調査は [#31](https://github.com/yubird/StoryMapEditor/issues/31)） | [予備調査と設計方針](../history/work_20261222_data-flow/README.md#完了記録) | [保存](../specs/L1/io.package-file.md)・[作業領域](../specs/L2/io.workspace.md)・[編集モデル](../specs/L3/model.document.md) |
 
 公式サンプルは保存形式12.0から各版の定義と一緒に管理する。作成・更新時は保存仕様の[形式変更の検証](../specs/L1/io.package-file.md#形式変更の検証)に従う。
 
@@ -70,3 +72,4 @@
 - [#21 MCP画像で施設本体を薄くしたまま施設名だけ通常の濃さで表示できるようにする](https://github.com/yubird/StoryMapEditor/issues/21)
 - [#23 複数作品をタブで開き、タブごとに上書き保護を切り替える案を検討する](https://github.com/yubird/StoryMapEditor/issues/23)
 - [#30 地域のルート探索をさらに高速化し、経由地が多い場合のMCPタイムアウトを減らせるか検討する](https://github.com/yubird/StoryMapEditor/issues/30)
+- [#31 作品データの状態と変更権限を整理し、レイヤー間・レイヤー内の受け渡し規則を設計する](https://github.com/yubird/StoryMapEditor/issues/31)

@@ -6,6 +6,8 @@
 
 ## 版・作業ごとの完了記録
 
+- [作品データの保全とレイヤー設計の予備調査](work_20261222_data-flow/README.md#完了記録)
+- [TypeScript 7.1 の Content Mappers の適用調査と導入見送り](work_20261222_content-mappers/README.md#完了記録)
 - [1.8.1 全タイル層の編集データを数値タイルに移行](1.8.1/README.md#完了記録)
 - [地形タイルの読み込みと編集速度の予備検証](work_20261221_route-search-review/README.md)
 - [1.8.0 建具の刷新・MCP建具照会・保存形式v14.0への移行](1.8.0/README.md#完了記録)
