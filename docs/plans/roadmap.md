@@ -2,7 +2,9 @@
 
 ## 進行中の計画
 
-現在、進行中の計画はない。
+| 進行中の計画・概要 | 計画・進捗 | 対応する現行仕様 |
+| --- | --- | --- |
+| 1.8.2 作品データの変更権限と受け渡しを整理し、保存・履歴を中心に実装と試験を見直す（[#31](https://github.com/yubird/StoryMapEditor/issues/31)） | [計画中](1.8.2/README.md) | [保存](../specs/L1/io.package-file.md)・[作業領域](../specs/L2/io.workspace.md)・[履歴](../specs/L3/model.work-history.md)・[試験の選定](../test-and-specification.md#実装中の試験範囲) |
 
 リリースはパッチも含めて版ごとに、独立した計画は作業ごとに着手時に登録する。`main` にマージしたら完了欄に移す。[計画と作業フォルダの運用](../specs/application-version.md#文書の役割と保存形式との区別)
 
@@ -72,4 +74,3 @@
 - [#21 MCP画像で施設本体を薄くしたまま施設名だけ通常の濃さで表示できるようにする](https://github.com/yubird/StoryMapEditor/issues/21)
 - [#23 複数作品をタブで開き、タブごとに上書き保護を切り替える案を検討する](https://github.com/yubird/StoryMapEditor/issues/23)
 - [#30 地域のルート探索をさらに高速化し、経由地が多い場合のMCPタイムアウトを減らせるか検討する](https://github.com/yubird/StoryMapEditor/issues/30)
-- [#31 作品データの状態と変更権限を整理し、レイヤー間・レイヤー内の受け渡し規則を設計する](https://github.com/yubird/StoryMapEditor/issues/31)
