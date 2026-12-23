@@ -1,13 +1,16 @@
+/**
+ * @file 検証済みの地域・間取りと編集中の退避データを作品ごとに管理する。
+ * @see [作業領域](../../../docs/specs/L2/io.workspace.md)
+ * @see [地域と間取りの入場制限](../../../docs/specs/L4/ui.region-entry.md)
+ */
 import { draftDocument } from './serialization.ts';
 import type { MapDocument } from '../../models/map.ts';
 import type { Floorplan } from '../floorplan/model.ts';
-import type { WorkPackage } from './work-package.ts';
 import { modelFloors, restoreDrawingTiles } from './work-tiles.ts';
 
 export type PreparedTileFiles = [string, Uint8Array<ArrayBuffer>][];
 
 export type PreparedRegion = { document: MapDocument; readFloorplan: (id: string) => Promise<Floorplan> };
-export type OpenWorkRegion = (id: string, source: () => Promise<WorkPackage>, name: string, verified: readonly string[], prepared?: PreparedRegion) => Promise<void>;
 type Workspace = NonNullable<NonNullable<Window['desktop']>['workspace']>;
 
 /** 検証済みの編集モデルを、作品を開いた時点のセッションに保持する。 */

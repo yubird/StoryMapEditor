@@ -18,11 +18,14 @@
 
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
+| テスト | 置換前の失敗と置換後の応答途絶を区別し、Undo分岐後の別名保存を開き直す | 保存位置と履歴の分岐、元の作品と別名保存先の内容を確認する | [editor.work-history.e2e.ts](../../../tests/ST/L5/desktop/editor.work-history.e2e.ts) |
+| テスト | 共有色のUndoで退避に失敗したら他地域の編集を止めて原本を保つ | 退避失敗時の原本と画面を確認する | [editor.palette.e2e.ts](../../../tests/ST/L5/desktop/editor.palette.e2e.ts) |
+| テスト | 未保存の共有色を保持して地域からプリセットの追加をUndoできる | 共有色とUndo後の設定を確認する | [editor.palette.e2e.ts](../../../tests/ST/L5/desktop/editor.palette.e2e.ts) |
 | 実装 | WorkHistory | 作品内の位置と編集差分を管理する | [work-history.ts](../../../src/features/history/work-history.ts) |
 | 実装 | `WorkHistoryController.replayWorkHistory` | 履歴を適用して該当する地域・階へ移り、失敗時は元の表示と履歴位置を維持する | [work-history.ts](../../../src/app/work-history.ts) |
 | テスト | 作品履歴は位置をまたぎ、保存時点と分岐後の編集を区別する | 作品内の時系列と履歴分岐を確認する | [model.work-history.test.ts](../../../tests/UT/L3/model.work-history.test.ts) |
 | テスト | UndoとRedoはワールドと地域をまたぎ保存時点に戻る | モード移動を伴うUndo／Redoを確認する | [editor.work-history.e2e.ts](../../../tests/ST/L5/desktop/editor.work-history.e2e.ts) |
 | テスト | 地域と間取りへ入った時点をUndo／Redoの境界にする | 作業領域を使わないブラウザで切替の確認・取消と履歴の初期化を確認する | [ui.mode-navigation.spec.ts](../../../tests/ST/L4/browser/ui.mode-navigation.spec.ts) |
 | テスト | 本体の履歴上限40件とワールド・施設削除をまたぐUndo・Redoを確認する | 製品版で41件の編集を行い、最古の履歴の破棄、地域をまたぐUndo／Redo、履歴分岐後の保存を確認する | [editor.work-history.e2e.ts](../../../tests/ST/L5/desktop/editor.work-history.e2e.ts) |
-| テスト | 未保存の共有色をワールドで参照でき、プリセットUndo失敗時は地域に残る | プリセットのUndoに失敗した場合に地域の表示を保持し、再試行できることを確認する | [editor.palette.e2e.ts](../../../tests/ST/L5/desktop/editor.palette.e2e.ts) |
+| テスト | 未保存の共有色をワールドで参照でき、プリセットUndo失敗時は地域に残る | プリセットのUndoに失敗した場合に地域の表示を保持し、未保存のまま閉じる操作を選べることを確認する | [editor.palette.e2e.ts](../../../tests/ST/L5/desktop/editor.palette.e2e.ts) |
 | テスト | 階段撤去とUndo／Redoで上階とコメント一覧を保持する | 接続を撤去しても上階が残り、履歴操作をまたいでコメント一覧を保持することを確認する | [editor.comments.e2e.ts](../../../tests/ST/L5/desktop/editor.comments.e2e.ts) |

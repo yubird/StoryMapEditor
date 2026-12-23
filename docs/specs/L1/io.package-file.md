@@ -123,6 +123,8 @@ v13.1から引き継ぐ `world.json` の [`draftImages`](../../../formats/smepkg
 
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
+| 実装 | `saveFile / confirmProjectSave / matchesSavedProject` | 置換直後の記録と保存先の内容から要求の結果を照合する | [preload.cts](../../../src/desktop/preload.cts)・[main.ts](../../../src/desktop/main.ts)・[project-save.ts](../../../src/desktop/project-save.ts) |
+| テスト | ワールドの別名保存を再照合できない場合は未保存を保ち、別の保存先を選べる | 外部変更後の上書き防止と別名保存を確認する | [editor.work-history.e2e.ts](../../../tests/ST/L5/desktop/editor.work-history.e2e.ts) |
 | 実装 | `restoreDrawingTiles / saveDrawingTiles` | 目録と画素から各層を復元し、保存時に矩形・素材・画素を照合する | [work-tiles.ts](../../../src/features/persistence/work-tiles.ts) |
 | 実装 | `projectJSON / SavedLayers` | 保存用JSONとタイルを分け、展開相当量を含めて容量を確認する | [serialization.ts](../../../src/features/persistence/serialization.ts) |
 | テスト | 数値層の階と重複マスクを作品へ直接戻し、保存前の差分を再読込後に適用する | 各階の保存往復と履歴の適用を確認する | [io.package-file.tiles.test.ts](../../../tests/UT/L1/io.package-file.tiles.test.ts) |

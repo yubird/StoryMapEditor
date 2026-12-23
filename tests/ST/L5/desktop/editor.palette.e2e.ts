@@ -1,3 +1,7 @@
+/**
+ * @file 共有色・プリセットの保存と履歴、退避に失敗した作品の操作制限を確認する。
+ * @see [作品の履歴](../../../../docs/specs/L5/editor.work-history.md)
+ */
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { selectFacility, enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { createDocument } from '../../../../src/features/map/document.ts';
@@ -9,7 +13,7 @@ import { packageFixture } from '../../../helpers/package.ts';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { WorkPackage } from '../../../../src/features/persistence/work-package.ts';
-import { quitApp, workRegionStore, editMenuState } from '../../../helpers/desktop-editor.ts';
+import { quitApp, workRegionStore, editMenuState, invokeMenu } from '../../../helpers/desktop-editor.ts';
 
 /** アプリの上部ボタンから地域パレットを操作する。@param なし @returns 検証完了 */
 async function nativePalette(): Promise<void> {
@@ -75,7 +79,8 @@ test('共有色の削除は作品への明示保存で反映する', /** 作業�
   } finally { await application.evaluate(quitApp); await application.close(); }
 });
 
-test('共有の間取り色を削除して保存しても他地域の参照をUndoで戻せる', /** 複数地域と未展開間取りの共有色を保存往復で確認する。@param なし @returns 完了 */ async () => {
+for (const fail of [false, true]) test(fail ? '共有色のUndoで退避に失敗したら他地域の編集を止めて原本を保つ' :
+  '共有の間取り色を削除して保存しても他地域の参照をUndoで戻せる', /** 複数地域と未展開間取りの共有色を保存往復で確認する。@param なし @returns 完了 */ async () => {
   const directory = await mkdtemp(join(tmpdir(), 'smepkg-palette-history-')), path = join(directory, 'work.smepkg');
   const doc = packageFixture(), work = await WorkPackage.open(new Blob([new Uint8Array(await encodeFixture(JSON.stringify(doc)))]));
   const firstId = work.regions[0].id, secondId = crypto.randomUUID(), world = work.drawingBase();
@@ -159,7 +164,7 @@ test('共有の間取り色を削除して保存しても他地域の参照をUn
     await expect(page.locator('#map-name')).toContainText('第二地域');
     await expect(page.locator('#north')).toHaveValue('right');
     const savedBytes = await readFile(path);
-    await application.evaluate(/** 他地域の色参照を書き込む段階だけ容量不足にする。@param electron Electron API @param name 地域名 @returns なし */ ({ app }, name) => {
+    if (fail) await application.evaluate(/** 他地域の色参照を書き込む段階だけ容量不足にする。@param electron Electron API @param name 地域名 @returns なし */ ({ app }, name) => {
       const fileSystem = process.getBuiltinModule('node:fs/promises')!;
       const { syncBuiltinESMExports } = process.getBuiltinModule('node:module')!;
       const original = fileSystem.writeFile;
@@ -176,14 +181,15 @@ test('共有の間取り色を削除して保存しても他地域の参照をUn
       syncBuiltinESMExports();
     }, '第二地域');
     await page.locator('#undo').click();
-    await expect(page.locator('#toast')).toContainText('ENOSPC: 色参照の作業ファイルへの書き込みに失敗');
-    await expect(page.locator('#map-name')).toContainText('第二地域');
-    await expect(page.locator('#north')).toHaveValue('right');
-    await expect(page.locator('#undo').getByRole('button')).toBeEnabled();
-    await expect(page.locator('#redo').getByRole('button')).toBeDisabled();
-    await expect(palette).toBeHidden();
-    expect(await readFile(path)).toEqual(savedBytes);
-    await page.locator('#undo').click();
+    if (fail) {
+      await expect(page.locator('#toast')).toContainText('ENOSPC: 色参照の作業ファイルへの書き込みに失敗');
+      await expect(page.locator('#map-name')).toContainText('第二地域');
+      await expect(page.locator('#north')).toHaveValue('right');
+      await expect(page.locator('.shell')).toHaveAttribute('inert', '');
+      await expect(palette).toBeHidden();
+      expect(await readFile(path)).toEqual(savedBytes);
+      return;
+    }
     await expect(palette).toBeVisible();
     await expect(page.locator('#map-name')).toContainText(doc.facilities[0].name);
     await page.locator('.extension-panel-rail [data-panel=palette]').click();
@@ -202,7 +208,8 @@ test('共有の間取り色を削除して保存しても他地域の参照をUn
   }
 });
 
-test('未保存の共有色をワールドで参照でき、プリセットUndo失敗時は地域に残る', /** 保存前の共有設定と失敗後の画面維持を確認する。@param なし @returns 完了 */ async () => {
+for (const fail of [false, true]) test(fail ? '未保存の共有色をワールドで参照でき、プリセットUndo失敗時は地域に残る' :
+  '未保存の共有色を保持して地域からプリセットの追加をUndoできる', /** 保存前の共有設定と失敗後の画面維持を確認する。@param なし @returns 完了 */ async () => {
   const directory = await mkdtemp(join(tmpdir(), 'storymap-phase19-audit-'));
   const path = join(directory, 'test.smepkg');
   await writeFile(path, await encodeFixture(JSON.stringify(packageFixture())));
@@ -238,20 +245,39 @@ test('未保存の共有色をワールドで参照でき、プリセットUndo�
     await expect(palette.locator('.fixture-preset-name').last()).toHaveText('未保存の地域色');
     await page.locator('.extension-panel-rail [data-panel=palette]').click();
 
-    const root = join(directory, 'jp.yubird.storymapeditor-workspace');
-    const run = join(root, (await readdir(root))[0]);
-    let shared = '';
-    for (const id of await readdir(run)) if ((await readdir(join(run, id))).includes('shared.json')) shared = join(run, id, 'shared.json');
-    expect(shared).not.toBe('');
-    await rename(shared, shared + '.saved');
-    await mkdir(shared);
-    await page.locator('#undo').click();
-    await expect(page.locator('#toast')).toContainText(/EISDIR|ディレクトリ/);
-    await expect(page.locator('#map-tools')).toBeVisible();
-    await expect(page.locator('#undo').getByRole('button')).toBeEnabled();
-    await expect(fixtures).toBeHidden();
-    await rm(shared, { recursive: true });
-    await rename(shared + '.saved', shared);
+    if (fail) {
+      const root = join(directory, 'jp.yubird.storymapeditor-workspace');
+      const run = join(root, (await readdir(root))[0]);
+      let shared = '';
+      for (const id of await readdir(run)) if ((await readdir(join(run, id))).includes('shared.json')) shared = join(run, id, 'shared.json');
+      expect(shared).not.toBe('');
+      await rename(shared, shared + '.saved');
+      await mkdir(shared);
+      await page.locator('#undo').click();
+      await expect(page.locator('#toast')).toContainText(/EISDIR|ディレクトリ/);
+      await expect(page.locator('#map-tools')).toBeVisible();
+      await expect(fixtures).toBeHidden();
+      await expect(page.locator('.shell')).toHaveAttribute('inert', '');
+      await expect(page.locator('#toast')).toContainText('停止');
+      await page.keyboard.press('Meta+z');
+      await page.keyboard.press('Meta+s');
+      await expect(page.locator('#map-tools')).toBeVisible();
+      await expect.poll(/** OSの保存・履歴と閉じるの可否を調べる。@param なし @returns 各メニューの有効状態 */
+        () => app.evaluate(/** OSメニューを読む。@param electron Electron API @returns 有効状態 */
+          ({ Menu }) => ['save','save-as','undo','redo','close-work'].map(
+            /** 各項目を取得する。@param id 操作名 @returns 実行できるか */ id => Menu.getApplicationMenu()?.getMenuItemById(id)?.enabled)))
+        .toEqual([false, false, false, false, true]);
+      await app.evaluate(invokeMenu, 'close-work');
+      const dialog = page.getByRole('dialog', { name: '作品を閉じる' });
+      await expect(dialog.getByRole('button', { name: '保存して閉じる', exact: true })).toHaveCount(0);
+      await dialog.getByRole('button', { name: 'キャンセル' }).click();
+      await expect(page.locator('.shell')).toHaveAttribute('inert', '');
+      await app.evaluate(invokeMenu, 'close-work');
+      await dialog.getByRole('button', { name: '保存せず閉じる' }).click();
+      await expect(page.locator('#empty-map')).toBeVisible();
+      await expect(page.locator('.shell')).not.toHaveAttribute('inert', '');
+      return;
+    }
     await page.locator('#undo').click();
     await expect(page.locator('.world-view')).toBeVisible();
     await expect(fixtures).toBeVisible();

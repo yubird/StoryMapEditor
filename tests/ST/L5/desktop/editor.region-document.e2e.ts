@@ -1,3 +1,7 @@
+/**
+ * @file 製品版での地域の作成、退避、再入場と作品保存を確認する。
+ * @see [作業領域](../../../../docs/specs/L2/io.workspace.md)
+ */
 import { buildCandidate } from '../../../../src/features/format-converter/package-file.ts';
 import { officialSamplePath } from '../../../../scripts/official-sample.ts';
 import { pngPath } from '../../../helpers/evidence.ts';
@@ -20,7 +24,8 @@ import { WorkPackage } from '../../../../src/features/persistence/work-package.t
 import { TILED_WORK_FORMAT } from '../../../../src/features/persistence/work-tiles.ts';
 import { PUBLIC_SAMPLE_FIXTURE, approveOpen, approveSave, rejectSaveDialog, invokeMenu, waitForNativeMenu, replayNativeHistory, savedNativeDocument, menuStatus, buildingMenuState, quitApp, installRasterCounter, nativeRasterCount, resetNativeView, workRegionStore, editMenuState, focusPage } from '../../../helpers/desktop-editor.ts';
 
-test('パッケージ版で地域を作成して作品へ保存する', /** 実アプリの地域作成と保存を確認する。@param なし @returns 完了 */ async () => {
+for (const fail of [false, true]) test(fail ? '地域から戻る際の退避失敗で編集・移動・保存を停止する' :
+  'パッケージ版で地域を作成して作品へ保存する', /** 実アプリの地域作成と保存を確認する。@param なし @returns 完了 */ async () => {
   const env: Record<string, string> = {}; for (const [key, value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
   const directory = await mkdtemp(join(tmpdir(), 'storymap-work-')), path = join(directory, 'work.smepkg');
   env.TMPDIR = directory;
@@ -49,15 +54,42 @@ test('パッケージ版で地域を作成して作品へ保存する', /** 実�
     const root = join(directory, 'jp.yubird.storymapeditor-workspace');
     const [run] = await readdir(root), [session] = await readdir(join(root, run));
     const working = join(root, run, session);
-    const worldFile = JSON.parse(await readFile(join(working, 'world.json'), 'utf8'));
-    const firstId = JSON.parse(worldFile.content).regions[0].id;
-    const blocked = join(working, `region-${firstId}.json`);
-    await mkdir(blocked);
-    await page.locator('[data-action=world-back]').click();
-    await expect(page.locator('#toast')).toContainText('EISDIR');
-    await expect(page.locator('#north')).toHaveValue('right');
-    await expect(page.locator('#undo').getByRole('button')).toBeEnabled();
-    await rm(blocked, { recursive: true });
+    if (fail) {
+      const worldFile = JSON.parse(await readFile(join(working, 'world.json'), 'utf8'));
+      const firstId = JSON.parse(worldFile.content).regions[0].id;
+      const blocked = join(working, `region-${firstId}.json`);
+      await mkdir(blocked);
+      await page.locator('[data-action=world-back]').click();
+      await expect(page.locator('#toast')).toContainText(/EISDIR|ディレクトリ/);
+      await expect(page.locator('.shell')).toHaveAttribute('inert', '');
+      await rm(blocked, { recursive: true });
+      await page.keyboard.press('Meta+z');
+      await page.keyboard.press('Meta+s');
+      await expect(page.locator('#north')).toHaveValue('right');
+      await expect(page.locator('#map-tools')).toBeVisible();
+      await expect(page.locator('.shell')).toHaveAttribute('inert', '');
+      await expect(readFile(path)).rejects.toMatchObject({ code: 'ENOENT' });
+      const buttons = await application.evaluate(
+        /** 閉じる確認をキャンセルし選択肢を取得する。@param electron Electron API @returns 確認ダイアログのボタン */
+        ({ BrowserWindow, dialog }) => new Promise<string[] | undefined>(
+          /** ウィンドウを閉じて確認を待つ。@param resolve 選択肢の通知 @returns なし */
+          resolve => {
+            const original = dialog.showMessageBoxSync;
+            dialog.showMessageBoxSync = /** 先頭のキャンセルを選ぶ。@param args 確認内容と任意の親画面 @returns ボタン番号 */
+              (...args: [Electron.MessageBoxSyncOptions] | [Electron.BaseWindow, Electron.MessageBoxSyncOptions]) => {
+                dialog.showMessageBoxSync = original;
+                resolve((args.length === 1 ? args[0] : args[1]).buttons);
+                return 0;
+              };
+            BrowserWindow.getAllWindows()[0].close();
+          }));
+      expect(buttons).toEqual(['キャンセル', '保存せず閉じる']);
+      await expect(page.locator('.shell')).toHaveAttribute('inert', '');
+      await application.evaluate(invokeMenu, 'close-work');
+      await page.getByRole('button', { name: '保存せず閉じる' }).click();
+      await expect(page.locator('#empty-map')).toBeVisible();
+      return;
+    }
     await page.locator('[data-action=world-back]').click();
     await expect(page.locator('.world-name')).toBeVisible(); await expect(page.locator('.world-name')).toHaveText('作品');
     await expect(page.getByRole('dialog')).toHaveCount(0);

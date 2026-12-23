@@ -1,8 +1,12 @@
+/**
+ * @file 配置物を複製し、施設の未展開の間取りもコピーに含める。
+ * @see [作業領域](../../docs/specs/L2/io.workspace.md)
+ */
 import { cloneDrawing } from '../models/tile-layer.ts';
 import { excluded, selectableFacility } from '../features/selection-filter/model.ts';
 import { EditorFeedback } from './editor-feedback.ts';
 import { element } from '../utils/element.ts';
-import type {PlanFixture} from '../features/floorplan/model.ts';
+import type {Floorplan, PlanFixture} from '../features/floorplan/model.ts';
 import type {PlanPillar} from '../features/floorplan/pillars.ts';
 import { objectPasteCandidate, objectPasteIssue, drawObjectPasteGuide, pillarPasteCandidate, pillarPasteIssue, drawPillarPasteGuide, drawFixturePasteGuide } from '../features/placed-assets/paste-preview.ts';
 import { CANVAS_METRICS } from '../features/canvas/metrics.ts';
@@ -16,8 +20,6 @@ import { FloorplanEditor } from '../modes/floorplan/editor.ts';
 import { type Cell, type Division, type Facility, type MapDocument, type Tool } from '../models/map.ts';
 import { position } from '../utils/grid.ts';
 import { facilityCells } from '../features/map/document.ts';
-import { PackageStore } from '../features/persistence/package-store.ts';
-import { loadPackageFloorplan } from '../features/persistence/package-file.ts';
 import { placementError } from '../features/brush/tracks.ts';
 
 import type { RegionSelection } from '../modes/region/editor.ts';
@@ -27,7 +29,6 @@ interface ClipboardHost {
   readonly floorplan: FloorplanEditor;
   selection: RegionSelection;
   doc: MapDocument;
-  readonly packageStore: PackageStore | null;
   readonly feedback: EditorFeedback;
   readonly canvas: HTMLCanvasElement;
   readonly stage: HTMLElement;
@@ -35,7 +36,7 @@ interface ClipboardHost {
   tool: Tool;
   cancelGesture(): void;
   canOpenPackagePlan(facility: Facility): boolean;
-  packageSource(facility: Facility): PackageStore;
+  readFloorplan(facility: Facility): Promise<Floorplan>;
   scale(): number;
   commit(before: MapDocument): void;
   message(message: string, error?: boolean): void;
@@ -78,10 +79,10 @@ export class PlacementClipboard {
   async copyPlaced(): Promise<void> {
     this.host.cancelGesture(); const item = this.copyTarget(); if (!item) return;
     const plan = this.host.floorplan.plan(), copy = cloneDrawing(item);
-    if ('floorplanId' in copy && copy.floorplanId && !copy.floorplan && this.host.packageStore) {
+    if ('floorplanId' in copy && copy.floorplanId && !copy.floorplan) {
       if (!this.host.canOpenPackagePlan(copy)) return;
       const indicator = this.host.feedback.beginLoading('間取りをコピーする準備をしています');
-      try { await this.host.feedback.loadingPaint(); copy.floorplan = await loadPackageFloorplan(this.host.doc, copy, this.host.packageSource(copy), true); }
+      try { await this.host.feedback.loadingPaint(); copy.floorplan = await this.host.readFloorplan(copy); }
       finally { this.host.feedback.finishLoading(indicator); }
     }
     const parent = plan && 'parentId' in copy ? plan.walls.find(/** 親壁を探す。@param wall 壁 @returns 親か */ wall => wall.id === copy.parentId) : undefined;

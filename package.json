@@ -1,6 +1,6 @@
 {
   "name": "story-map-editor",
-  "version": "1.8.1",
+  "version": "1.8.2",
   "private": true,
   "description": "物語執筆用の地域マップ編集アプリ",
   "type": "module",
@@ -17,6 +17,7 @@
     "test": "node scripts/run-node-tests.mjs UT",
     "test:editor": "node scripts/run-node-tests.mjs UT --app editor",
     "test:converter": "node scripts/run-node-tests.mjs UT --app converter",
+    "test:route": "node scripts/run-test-route.mjs",
     "test:system": "node scripts/run-node-tests.mjs ST",
     "test:system:editor": "node scripts/run-node-tests.mjs ST --app editor",
     "test:system:converter": "node scripts/run-node-tests.mjs ST --app converter",
@@ -33,7 +34,9 @@
     "build:apps": "npm run build && npm run converter:build",
     "start": "npm run build && node src/desktop/start.mjs",
     "package": "npm run build:apps && node scripts/package.mjs && node scripts/package.mjs converter",
-    "dmg": "npm run build:apps && node scripts/dmg.mjs"
+    "dmg": "npm run build:apps && node scripts/dmg.mjs",
+    "check:references": "node scripts/check-references.mjs",
+    "check:dependencies": "node scripts/check-dependencies.mjs"
   },
   "devDependencies": {
     "@awesome.me/webawesome": "3.16.0",
@@ -42,6 +45,7 @@
     "@tailwindcss/cli": "4.3.5",
     "@types/node": "26.6.12",
     "electron": "45.8.2",
+    "rolldown": "1.5.1",
     "tailwindcss": "4.3.5",
     "typescript": "7.1.2",
     "vite": "8.4.4"

@@ -1,3 +1,7 @@
+/**
+ * @file 地域の検証状態に応じた入場・パレット操作の制限と画面表示を確認する。
+ * @see [地域と間取りの入場制限](../../../../docs/specs/L4/ui.region-entry.md)
+ */
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
@@ -25,14 +29,6 @@ async function expectFileCommandTooltips(page: Page, selector: string): Promise<
   await header.locator('.toolbar-separator').hover();
   await expect(tooltip).toHaveCount(0);
 }
-
-test('検証中はワールドパレットを削除できない', /** 削除制限を表示して色を保持する。@param page 画面 @returns 完了 */ async ({ page }) => {
-  await page.goto('/'); await page.evaluate(/** 削除制限付きのパレットを開く。@param なし @returns 完了 */ async () => {
-    const path = '/src/features/palette/editor.ts', module = await import(/* @vite-ignore */ path), standard = [{ id: 'standard', name: '標準色', color: '#86ab70' }];
-    void new module.PaletteEditor().open({ map: standard, floorplan: standard }, 'world', 40, { entries: [...standard, { id: 'a', name: '色', color: '#123456' }], deletionIssue: /** 削除制限を返す。@param なし @returns 理由 */ () => '地域を検証中のため削除できません。' });
-  });
-  const dialog = page.locator('.palette-editor:visible'); await dialog.locator('[data-palette-remove]').last().click(); await expect(dialog.getByRole('status')).toContainText('検証中'); await expect(dialog.locator('.palette-row')).toHaveCount(2); await dialog.getByRole('button', { name: 'キャンセル', exact: true }).click();
-});
 
 test(`作品読込後の状態表示と編集用パレットを確認する`, /** 作品から地域に移るまでの画面を確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
   const { files } = await sampleWorkFiles(), blob = await createPackageZip(files); await page.goto('/');
@@ -205,7 +201,11 @@ test('地域の検証状態と遷移中の読み込みを表示する', /** 検�
       Reflect.apply(original, this, options === undefined ? [message] : [message, options]);
     };
   });
-  const { region, files } = await sampleWorkFiles(); await page.goto('/'); const chooser = page.waitForEvent('filechooser');
+  const { region, files } = await sampleWorkFiles();
+  const colors = JSON.parse(new TextDecoder().decode(files.get('palettes.json')));
+  colors.world.push({ id: 'extra', name: '追加色', color: '#123456' });
+  files.set('palettes.json', new TextEncoder().encode(JSON.stringify(colors)));
+  await page.goto('/'); const chooser = page.waitForEvent('filechooser');
   await page.locator('#empty-map').getByRole('button', { name: '作品を開く', exact: true }).click();
   await (await chooser).setFiles({ name: 'work.smepkg', mimeType: 'application/x-smepkg', buffer: Buffer.from(await (await createPackageZip(files)).arrayBuffer()) });
   const marker = page.locator(`.world-region-validation[data-region-id="${region}"]`); await expect(marker).toHaveAttribute('data-state', 'checking');
@@ -219,6 +219,14 @@ test('地域の検証状態と遷移中の読み込みを表示する', /** 検�
   await expect.poll(/** マーカーがスクロールへ追従したか調べる。@param なし @returns 横位置 */ async () => marker.evaluate(/** 現在位置を取る。@param element 表示要素 @returns 横位置 */ element => (element as HTMLElement).style.left)).not.toBe(beforeScroll);
   expect(await marker.evaluate(/** スクロール後もアニメーションが維持されるか調べる。@param element 表示要素 @returns 同一か */ element => { const target = window as unknown as { regionMarker: Element; regionAnimation: Animation }; return element === target.regionMarker && element.getAnimations({ subtree: true })[0] === target.regionAnimation; })).toBe(true);
   await checkMarkerClipping(page, region);
+  await page.getByRole('button', { name: 'カラーパレット', exact: true }).click();
+  const palette = page.locator('.palette-editor:visible');
+  await palette.getByRole('button', { name: '追加色を削除', exact: true }).click();
+  await expect(palette.getByRole('status')).toContainText('地域を検証中のため');
+  await expect(palette.locator('.palette-row')).toHaveCount(2);
+  await expect(palette.locator('[data-palette-id=extra] .fixture-preset-name')).toHaveText('追加色');
+  await page.locator('.extension-panel-rail [data-panel=palette]').click();
+  await expect(palette).toBeHidden();
   await page.evaluate(/** 地域検証を開始する。@param なし @returns なし */ () => (window as unknown as { releaseRegion: () => void }).releaseRegion());
   await expect(marker).toHaveCount(0); await expect(page.getByRole('button', { name: '地域を編集' })).toBeEnabled();
   await page.evaluate(/** 読込表示の描画フレームを保留する。@param なし @returns なし */ () => {

@@ -1,3 +1,7 @@
+/**
+ * @file 作品をまたがず、現在の作品内の履歴を復元して操作先の画面と同期する。
+ * @see [作品内の履歴操作](../../docs/specs/L5/editor.work-history.md)
+ */
 import { cloneDrawing } from '../models/tile-layer.ts';
 import { reuseMapRendering } from '../features/canvas/render.ts';
 import { retainCommentOrder } from '../features/comments/editing.ts';
@@ -50,7 +54,7 @@ export class WorkHistoryController {
   /** 必要な図面を準備してから作品履歴を適用する。@param direction 操作方向 @returns 完了 */
   async replayWorkHistory(direction: HistoryDirection): Promise<void> {
     const editor = this.host.worldEditor, history = editor?.workHistory, edit = history?.peek(direction);
-    if (!editor || !history || !edit || this.applyingWorkHistory || this.host.feedback.loading || this.host.feedback.saving || this.host.switchingMode || editor.isSaving() || document.querySelector('dialog[open]:not(.embedded-panel)')) return;
+    if (!editor || editor.workSession?.stopped || !history || !edit || this.applyingWorkHistory || this.host.feedback.loading || this.host.feedback.saving || this.host.switchingMode || editor.isSaving() || document.querySelector('dialog[open]:not(.embedded-panel)')) return;
     this.applyingWorkHistory = true;
     editor.setHistoryBusy(true);
     const shell = document.querySelector<HTMLElement>('.shell')!;
@@ -118,7 +122,7 @@ export class WorkHistoryController {
       this.applyingWorkHistory = false;
       this.historyRegionReplay = undefined;
       editor.setHistoryBusy(false);
-      shell.inert = false;
+      shell.inert = !!editor.workSession?.stopped;
       this.host.syncCommandState();
     }
     if (await this.host.refreshPanel()) return;

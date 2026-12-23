@@ -1,9 +1,13 @@
+/**
+ * @file 作品の上書き保護、置換後の照合と同時書込を確認する。
+ * @see [保存・読み込みと互換処理](../../../docs/specs/L1/io.package-file.md)
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, readdir, rename, rm, utimes, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { projectFile, saveProject } from '../../../src/desktop/project-save.ts';
+import { matchesSavedProject, projectFile, saveProject } from '../../../src/desktop/project-save.ts';
 
 test('同じ更新日時・サイズの外部変更と移動を検出し、別名保存後は新しい作品だけを更新する', /** 保存元を実ファイルで照合する。@param なし @returns 完了 */ async () => {
   const directory = await mkdtemp(join(tmpdir(), 'storymap-save-'));
@@ -13,18 +17,25 @@ test('同じ更新日時・サイズの外部変更と移動を検出し、別�
     await writeFile(path, original);
     await utimes(path, 100, 100);
     const source = projectFile(path, await readFile(path));
+    assert.equal(await matchesSavedProject(source), true);
     await writeFile(path, external);
     await utimes(path, 100, 100);
+    assert.equal(await matchesSavedProject(source), false);
     assert.equal(await saveProject(path, edit, source), null);
     assert.deepEqual(await readFile(path), external);
     await rename(path, join(directory, 'moved.smepkg'));
+    assert.equal(await matchesSavedProject(source), false);
     assert.equal(await saveProject(path, edit, source), null);
     assert.deepEqual(await readdir(directory), ['moved.smepkg']);
-    const copy = await saveProject(alternate, edit, source);
+    let receipt;
+    const copy = await saveProject(alternate, edit, source,
+      /** 置換後の記録を受け取る。@param saved 照合元 @returns なし */ saved => { receipt = saved; });
+    assert.equal(receipt, copy);
     assert.ok(copy);
     await utimes(alternate, 200, 200);
     const next = await saveProject(alternate, original, copy);
     assert.deepEqual(next, projectFile(alternate, original));
+    assert.equal(await matchesSavedProject(copy), false);
     assert.deepEqual(await readFile(alternate), original);
     assert.deepEqual(await readFile(join(directory, 'moved.smepkg')), external);
   } finally { await rm(directory, { recursive: true, force: true }); }

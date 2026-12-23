@@ -1,3 +1,7 @@
+/**
+ * @file 製品版試験で保存先、対象ウィンドウ、OSメニューと保存結果を扱う。
+ * @see [アプリの画面とメニュー](../../docs/specs/L4/ui.application-menu.md)
+ */
 import { joinPackage } from '../../src/features/persistence/package-schema.ts';
 import { expect, type Page, type ElectronApplication } from '@playwright/test';
 import { readFile, stat } from 'node:fs/promises';
@@ -64,7 +68,8 @@ export function rejectSaveDialog({ dialog }: typeof import('electron')): void {
 export function invokeMenu({ Menu, BrowserWindow }: typeof import('electron'), id: string): void {
   const item = Menu.getApplicationMenu()?.getMenuItemById(id); if (!item?.enabled) throw new Error(`メニュー操作が無効です: ${id}`);
   const window = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]; if (!window) throw new Error('メニュー操作の対象ウィンドウがありません。');
-  window.focus(); item.click(undefined, window, undefined);
+  if (!window.isFocused()) window.focus();
+  item.click(undefined, window, undefined);
 }
 
 /** Electron側にメニューの有効状態が反映されるまで待つ。@param application アプリ @param id メニューID @returns 完了 */
@@ -148,6 +153,7 @@ export function editMenuState({Menu}:typeof import('electron')):Record<string,bo
 /** 指定画面を前面へ出す。@param application アプリ @param page 対象画面 @returns 完了 */
 export async function focusPage(application: ElectronApplication, page: Page): Promise<void> {
   const window = await application.browserWindow(page);
+  if (await window.evaluate(/** 既に対象画面が前面か確認する。@param target ウィンドウ @returns フォーカス中か */ target => target.isFocused())) return;
   await application.evaluate(/** OS上でアプリを前面に戻す。@param electron Electron API @returns なし */ ({ app }) => app.focus({ steal: true }));
   await window.evaluate(/** 画面へフォーカスする。@param target 対象ウィンドウ @returns なし */ (target) => target.focus());
   await expect.poll(/** OSの非同期なフォーカス移動を待つ。@param なし @returns フォーカス済みか */ async () => window.evaluate(/** 対象のフォーカス状態を読む。@param target ウィンドウ @returns フォーカス中か */ (target) => target.isFocused())).toBe(true);

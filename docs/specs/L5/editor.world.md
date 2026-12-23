@@ -60,6 +60,7 @@
 
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
+| 実装 | `showWorld` | ワールド画面に地域入場と共通操作の呼出先を渡す | [view.ts](../../../src/modes/world/view.ts) |
 | テスト | 計測のEscapeはドラッグを取り消し、未計測から選択に戻る | 計測の状態に応じた取消と選択ツールへの復帰を確認する | [editor.world.spec.ts](../../../tests/ST/L5/browser/editor.world.spec.ts) |
 | テスト | ワールドの設定、広域制限、表示と破棄 | ワールドの作成・編集を確認する | [editor.world.spec.ts](../../../tests/ST/L5/browser/editor.world.spec.ts) |
 | テスト | 地域ポイントを選択して移動しUndoする | 地域ポイントの重複拒否と移動・Undoを確認する | [editor.world.spec.ts](../../../tests/ST/L5/browser/editor.world.spec.ts) |

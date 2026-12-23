@@ -1,10 +1,33 @@
+/**
+ * @file 本体の画面とデスクトップをつなぎ、応答を受け取れなかった保存を再照会する。
+ * @see [保存・読み込みと互換処理](../../docs/specs/L1/io.package-file.md)
+ * @see [アプリの画面とメニュー](../../docs/specs/L4/ui.application-menu.md)
+ */
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
+
+let uncertainSave = false;
+const uncertainMessage = '保存結果を確認できませんでした。上書きを停止しました。';
 
 /** ユーザ指定の保存先へファイルを書き出す。@param content 内容 @param filename 保存名 @param format 形式 @param project 文書の保存方式 @param exportToken 選択済み出力先 @returns 保存完了か、キャンセルならfalse */
 async function saveFile(content: string | Uint8Array, filename: string, format: 'smepkg' | 'png', project?: 'save' | 'save-as', exportToken?: string): Promise<boolean> {
-  const result = await ipcRenderer.invoke('save-file', { content, filename, format, project, exportToken });
+  if (uncertainSave && project === 'save' && format === 'smepkg') throw new Error(uncertainMessage);
+  const request = project && format === 'smepkg' ? crypto.randomUUID() : undefined;
+  let result: boolean | string;
+  try {
+    result = await ipcRenderer.invoke('save-file', { content, filename, format, project, exportToken, request });
+  } catch (error) {
+    if (!request) throw error;
+    const confirmed = await ipcRenderer.invoke('confirm-project-save', request).catch(
+      /** 応答がない場合は未確認とする。@param なし @returns 未確認 */ () => false);
+    if (confirmed !== true) {
+      uncertainSave = true;
+      throw new Error(uncertainMessage, { cause: error });
+    }
+    result = true;
+  }
   if (typeof result === 'string') throw new Error(result);
-  return result;
+  if (request && result === true) uncertainSave = false;
+  return result === true;
 }
 /** ネイティブメニューの操作を編集画面へ届ける。@param callback 操作の受け手 @returns なし */
 function onAction(callback: (action: 'close-work' | 'new' | 'open' | 'save' | 'save-as' | 'export' | 'undo' | 'redo' | 'adjacent-walls' | 'show-lights' | 'building-names' | 'palette' | 'rename' | 'add-left' | 'add-right' | 'add-top' | 'add-bottom' | 'select-all' | 'copy' | 'paste') => void): void {
@@ -13,9 +36,13 @@ function onAction(callback: (action: 'close-work' | 'new' | 'open' | 'save' | 's
   ipcRenderer.on('editor-action', receive);
 }
 /** メニューの有効状態を編集画面に合わせる。@param state 作成・履歴・改名状態 @returns なし */
-function setCommandState(state: { created: boolean; undo: boolean; redo: boolean; rename: boolean; selectAll: boolean; copy: boolean; paste: boolean; textEditing: boolean; cut: boolean; adjacentWalls?:boolean; floorplanActive?:boolean; showLights?:boolean; buildingNames?:boolean; buildingReview?:boolean; busy: boolean }): void { ipcRenderer.send('editor-state', state); }
+function setCommandState(state: { created: boolean; undo: boolean; redo: boolean; rename: boolean; selectAll: boolean; copy: boolean; paste: boolean; textEditing: boolean; cut: boolean; adjacentWalls?:boolean; floorplanActive?:boolean; showLights?:boolean; buildingNames?:boolean; buildingReview?:boolean; stopped?:boolean; busy: boolean }): void { ipcRenderer.send('editor-state', state); }
 /** 読み込み済みファイルの実パスをメインへ渡す。@param file 読み込みファイル、新規ならnull @param digest 読込時のSHA-256 @returns 実ファイルを登録できたか */
-function setProjectFile(file: File | null, digest?: Uint8Array): Promise<boolean> { return ipcRenderer.invoke('project-file', file ? webUtils.getPathForFile(file) : null, digest); }
+async function setProjectFile(file: File | null, digest?: Uint8Array): Promise<boolean> {
+  const result = await ipcRenderer.invoke('project-file', file ? webUtils.getPathForFile(file) : null, digest);
+  uncertainSave = false;
+  return result;
+}
 /** ネイティブでファイルを選択する。@param なし @returns 選択した内容またはnull */
 function chooseProjectFile():Promise<{name:string;content:string|Uint8Array;path:string}|null>{return ipcRenderer.invoke('choose-project-file');}
 /** 選択済みのファイルを保存先に確定する。@param path 選択されたパス @param savedBeforeOpen 切替前に保存したか @returns 直前の保存内容を開くか */

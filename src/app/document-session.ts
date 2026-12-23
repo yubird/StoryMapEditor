@@ -1,3 +1,8 @@
+/**
+ * @file 作品の開閉、地域への入退場と編集セッションの状態を管理する。
+ * @see [作業領域](../../docs/specs/L2/io.workspace.md)
+ * @see [地域と間取りの入場制限](../../docs/specs/L4/ui.region-entry.md)
+ */
 import { difference } from '../features/history/history.ts';
 import { cloneDrawing, tileDrawing } from '../models/tile-layer.ts';
 import { resetSelectionFilter } from '../features/selection-filter/model.ts';
@@ -13,7 +18,7 @@ import { EditorFeedback } from './editor-feedback.ts';
 import { element } from '../utils/element.ts';
 import { createWorldDialog } from '../features/world/creation.ts';
 import { showWorld } from '../modes/world/view.ts';
-import type { WorkPackage } from '../features/persistence/work-package.ts';
+import { readRegionFloorplan, type PreparedFloorplans, type RegionEntry } from '../features/persistence/region-read.ts';
 import type { WorldEditor } from '../modes/world/editor.ts';
 import { normalizeFurnitureNames } from '../features/placed-assets/name-history.ts';
 import { RegionRoute } from '../features/map/route.ts';
@@ -29,7 +34,6 @@ import { createDocument } from '../features/map/document.ts';
 import { History } from '../features/history/history.ts';
 import { invalidateMapRendering } from '../features/canvas/render.ts';
 import { PackageStore } from '../features/persistence/package-store.ts';
-import type { PreparedRegion } from '../features/persistence/prepared-work.ts';
 import { packageFloorplanIds, packageMapDocument } from '../features/persistence/package-file.ts';
 
 interface SessionEditor {
@@ -77,7 +81,7 @@ export class EditorDocumentSession {
   worldActive = false;
   worldEditor: WorldEditor | null = null;
   workRegion: { id: string; worldName: string } | null = null;
-  preparedFloorplans?: { store: PackageStore; palette: string; region: PreparedRegion };
+  private preparedFloorplans?: PreparedFloorplans;
   packageStore: PackageStore | null = null;
   packageIds = new Map<string, string>();
   packageSources = new Map<string, PackageStore>();
@@ -85,13 +89,47 @@ export class EditorDocumentSession {
   /** 文書操作を編集画面につなぐ。@param editor 編集画面との接続 @returns なし */
   constructor(private readonly editor: SessionEditor) {}
 
+  /** 入場・コピー・照会に必要な検証済みの間取りを読む。@param facility 未展開の施設 @param other 照会対象が別地域の場合の読取元 @returns 間取り全階 */
+  async readFloorplan(facility: Facility, other?: { document: MapDocument; sources: ReadonlyMap<string, PackageStore> }): Promise<Floorplan> {
+    if (other) return readRegionFloorplan(other.document, facility, other.sources);
+    if (!this.packageStore) throw new Error('間取りの保存元がありません。');
+    return readRegionFloorplan(this.editor.doc, facility, this.packageSources, this.preparedFloorplans);
+  }
+
+  /** この作品への入力と保存を許可できるか調べる。@param なし @returns 作業データの異常で停止中か */
+  get stopped(): boolean { return !!this.worldEditor?.workSession?.stopped; }
+
+  /** 作品を開くごとに停止の通知を接続する。@param なし @returns なし */
+  private watchSession(): void {
+    const world = this.worldEditor, session = world?.workSession;
+    if (!world || !session) return;
+    session.onStop = /** 停止した作品だけをロックする。@param error 最初の失敗 @returns なし */ error => {
+      if (this.worldEditor !== world) return;
+      element<HTMLElement>('.shell').inert = true;
+      world.setHistoryBusy(true);
+      this.editor.panels.setInert(true);
+      this.editor.message(error.message, true);
+      this.editor.syncCommandState();
+    };
+  }
+
+  /** 作品と一緒に停止状態を解放する。@param なし @returns なし */
+  private releaseWorld(): void {
+    if (this.stopped) {
+      element<HTMLElement>('.shell').inert = false;
+      this.editor.panels.setInert(false);
+    }
+    this.worldEditor?.dispose();
+    this.worldEditor = null;
+  }
+
   /** 全モードで作品の切替前に未保存の編集を確認し、必要なら保存する。@param action 続ける操作 @param indicator 読込中だけ一時的に閉じる進捗画面 @returns 続行、保存後の続行、または操作の中止 */
   private async confirmUnsaved(action: '作成' | '開く' | '閉じる', indicator?: HTMLDialogElement): Promise<'continue' | 'saved' | 'stop'> {
     if (!this.hasUnsavedWork()) return 'continue';
     if (indicator) this.editor.feedback.finishLoading(indicator);
     const title = { 作成: '新しい作品を作成', 開く: '作品を開く', 閉じる: '作品を閉じる' }[action];
     const answer = await this.editor.dialog.open(title, [], '現在の作品に保存していない編集があります。', undefined, {
-      secondary: `保存せず${action}`, submit: this.worldEditor ? `保存して${action}` : null,
+      secondary: `保存せず${action}`, submit: this.worldEditor && !this.stopped ? `保存して${action}` : null,
     });
     if (!answer) {
       if (indicator) this.editor.message('読み込みをキャンセルしました。');
@@ -114,7 +152,7 @@ export class EditorDocumentSession {
     const world = await createWorldDialog(); if (!world) return;
     this.editor.feedback.clearStatus();
     this.editor.resetEditingTools(); await window.desktop?.setProjectFile(null);
-    this.worldEditor?.dispose(); this.worldEditor = null; this.workRegion = null; this.preparedFloorplans = undefined;
+    this.releaseWorld(); this.workRegion = null; this.preparedFloorplans = undefined;
     this.editor.route.clear(); this.editor.rails.tunnelEditor.reset(); this.editor.floorplan.close(); this.editor.floorplan.activeId = null;
     this.packageStore = null; this.packageIds.clear(); this.packageSources.clear(); this.editor.refreshPackageValidation();
     invalidateMapRendering(this.editor.doc);
@@ -123,14 +161,15 @@ export class EditorDocumentSession {
     this.editor.lineBrush.cancel(); this.worldActive = true;
     resetSelectionFilter();
     this.worldEditor = showWorld(world, this.editor.feedback.withSaveProgress.bind(this.editor.feedback), undefined, this.openWorkRegion.bind(this), this.editor.menuAction, this.editor.paletteEditor, this.editor.panels);
+    this.watchSession();
   }
   /** 一時ワールドを閉じて元の画面に戻す。@param なし @returns なし */
   private closeWorld(): void {
-    this.worldEditor?.dispose();
+    this.releaseWorld();
     if (this.worldActive) document.querySelector<HTMLElement>('.shell')!.style.display = '';
     resetSelectionFilter();
     window.desktop?.filterState?.(null);
-    this.editor.feedback.clearStatus(); this.worldEditor = null; this.worldActive = false; void window.desktop?.setProjectFile(null); this.editor.update(); }
+    this.editor.feedback.clearStatus(); this.worldActive = false; void window.desktop?.setProjectFile(null); this.editor.update(); }
   /** 全モードで作品を閉じ、未作成画面へ戻る。@param なし @returns 完了 */
   async closeWork(): Promise<void> {
     if (!this.worldEditor || this.editor.feedback.loading || this.editor.feedback.saving || this.editor.switchingMode) return;
@@ -145,19 +184,17 @@ export class EditorDocumentSession {
     }
     this.closeWorld();
   }
-  /** 作品内の地域を通常の編集画面へ読み込む。@param id 地域ID @param prepareSource 作品の保存元を準備する処理 @param worldName 作品名 @param verified 検証済み間取りID @param prepared 確定済み編集モデル @returns 完了 */
-  private async openWorkRegion(id: string, prepareSource: () => Promise<WorkPackage>, worldName: string, verified: readonly string[], prepared?: PreparedRegion): Promise<void> {
-    if (!await this.editor.panels.allowModeChange()) return;
+  /** 作品内の地域を通常の編集画面へ読み込む。@param id 地域ID @param load 退避と読込を行う処理 @param worldName 作品名 @param verified 検証済み間取りID @returns 完了 */
+  private async openWorkRegion(id: string, load: () => Promise<RegionEntry | undefined>, worldName: string, verified: readonly string[]): Promise<void> {
+    const editor = this.worldEditor;
+    if (this.stopped || !editor || !await this.editor.panels.allowModeChange()) return;
     const indicator = this.editor.feedback.beginLoading('地域を開く準備をしています');
     try {
     await this.editor.feedback.loadingPaint();
-    const source = await prepareSource();
-    const editor = this.worldEditor!;
-    const draft = await editor.stagedRegion(id);
-    const model = draft?.document ?? prepared?.document;
-    const loaded = model ? { document: model, store: await source.regionStore(id, undefined, false) } : await source.loadRegion(id);
-    if (!draft) editor.applyTravelModes(id, loaded.document);
-    if (prepared && !draft) {
+    const loaded = await load();
+    if (!loaded || this.worldEditor !== editor) return;
+    const { draft, prepared } = loaded;
+    if (prepared) {
       const grid = loaded.store.editGrid();
       if (grid) loaded.document.editGrid = grid;
     }
@@ -183,7 +220,7 @@ export class EditorDocumentSession {
       for (const [planId, store] of draft.sources) this.packageSources.set(planId, store);
       this.editor.dirty = true;
     }
-    this.preparedFloorplans = prepared && !draft ? { store: loaded.store, palette: originalPalette, region: prepared } : undefined;
+    this.preparedFloorplans = prepared ? { store: loaded.store, palette: originalPalette, region: prepared } : undefined;
     const retained = editor.historySources(id);
     if (retained) for (const [planId, original] of retained) if (!this.packageSources.has(planId)) this.packageSources.set(planId, original);
     editor.rememberHistorySources(id, this.packageSources);
@@ -226,7 +263,7 @@ export class EditorDocumentSession {
 
   /** 地域の変更を退避し、ワールド表示へ戻る。@param prepare 遷移確定前に必要な処理、省略可能 @returns 完了 */
   async returnToWorld(prepare?: () => Promise<void>): Promise<void> {
-    if (!this.workRegion || !this.worldEditor || this.editor.switchingMode || this.editor.feedback.loading || this.editor.feedback.saving) return;
+    if (this.stopped || !this.workRegion || !this.worldEditor || this.editor.switchingMode || this.editor.feedback.loading || this.editor.feedback.saving) return;
     if (!await this.editor.panels.allowModeChange()) return;
     this.editor.switchingMode = true; this.editor.panels.setInert(true);
     try {
@@ -241,11 +278,12 @@ export class EditorDocumentSession {
       invalidateMapRendering(this.editor.doc);
       this.editor.doc = createDocument(); this.editor.created = false; this.editor.dirty = false; this.workRegion = null; this.worldActive = true; this.worldEditor.resume();
       if (!this.editor.workHistory.applyingWorkHistory) await this.editor.refreshPanel();
-    } finally { this.editor.switchingMode = false; this.editor.panels.setInert(false); this.editor.syncCommandState(); }
+    } finally { this.editor.switchingMode = false; this.editor.panels.setInert(this.stopped); this.editor.syncCommandState(); }
   }
 
   /** 地域と全間取りをパッケージへ書き出す。@param mode 通常保存または別名保存 @param presets 更新する建具プリセット @returns 保存成功か、取消ならfalse */
   async save(mode: 'save' | 'save-as' = 'save', presets?: PresetCollection): Promise<boolean> {
+    if (this.stopped) return false;
     let saved = false;
     try {
       for (;;) {
@@ -314,7 +352,7 @@ export class EditorDocumentSession {
         work = this.worldEditor!.savedWork();
         world = work.drawingBase(true);
       }
-      this.worldEditor?.dispose(); this.worldEditor = null; this.workRegion = null;
+      this.releaseWorld(); this.workRegion = null;
       this.editor.route.clear(); this.editor.rails.tunnelEditor.reset(); this.editor.floorplan.close(); invalidateMapRendering(this.editor.doc); this.editor.history.clear(); this.editor.lineBrush.cancel();
       this.editor.resetEditingTools();
       if (!nativePath) await window.desktop?.setProjectFile(file instanceof File ? file : null, digest);
@@ -322,6 +360,7 @@ export class EditorDocumentSession {
       this.editor.doc = createDocument(); this.editor.modeBaseline = null; this.editor.mapView = null;
       this.packageStore = null; this.preparedFloorplans = undefined; this.packageIds.clear(); this.packageSources.clear(); this.editor.refreshPackageValidation();
       this.editor.created = false; this.editor.dirty = false; this.worldActive = true; resetSelectionFilter(); this.worldEditor = showWorld(world, this.editor.feedback.withSaveProgress.bind(this.editor.feedback), work, this.openWorkRegion.bind(this), this.editor.menuAction, this.editor.paletteEditor, this.editor.panels);
+      this.watchSession();
       element('#status').textContent = '作品を読み込みました。';
     } catch (error) { this.editor.message(error instanceof Error ? error.message : 'ファイルを開けませんでした。', true); }
     finally { this.editor.feedback.finishLoading(indicator); }

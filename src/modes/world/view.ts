@@ -1,9 +1,13 @@
+/**
+ * @file ワールド画面を作成し、地域への入場と全体操作の呼び出し先を接続する。
+ * @see [ワールド](../../../docs/specs/L5/editor.world.md)
+ */
 import type { ExtensionPanels } from '../../app/extension-panels.ts';
 import type { WorldDocument } from '../../features/world/model.ts';
 import { WorldEditor } from './editor.ts';
 import type { WorldState } from '../../features/world/editing.ts';
 import type { WorkPackage } from '../../features/persistence/work-package.ts';
-import type { OpenWorkRegion } from '../../features/persistence/prepared-work.ts';
+import type { OpenWorkRegion } from '../../features/persistence/region-read.ts';
 import type { EditorCommand } from '../../models/commands.ts';
 import type { PaletteEditor } from '../../features/palette/editor.ts';
 

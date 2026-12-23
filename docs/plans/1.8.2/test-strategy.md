@@ -2,7 +2,7 @@
 
 起点は [#31](https://github.com/yubird/StoryMapEditor/issues/31)（親 [#12](https://github.com/yubird/StoryMapEditor/issues/12)）。[1.8.2 計画](README.md)・[Step 1 調査結果](investigation.md#照合結果と改修範囲)・[Step 2 設計方針](architecture.md)
 
-**Q4で試験の構成とデータの受け渡し方針を採用。** UT／STとL1〜L6の現行ディレクトリを使う。実行する試験は `tests/routes/` で選び、[前段の結果は同じST内で引き継ぐ](#データを引き継ぐ試験)。[先行改修の範囲](#先行改修の範囲)は確認待ち。試験と製品の改修は未着手。
+**Q4で試験の構成とデータの受け渡し方針を採用。** UT／STとL1〜L6の現行ディレクトリを使う。実行する試験は `tests/routes/` で選び、[前段の結果は同じST内で引き継ぐ](#データを引き継ぐ試験)。[先行改修の範囲](#先行改修の範囲)を決定し、[Step 4](implementation.md)で試行した。
 
 ## 選定時に報告する試験の変更見込み
 
@@ -37,37 +37,24 @@ npm run test:system -- --layer L2
 - **残す**　ブラウザの[保存応答の差し替え](../../../tests/helpers/package-open.ts)と[製品版の実保存](../../../tests/helpers/desktop-editor.ts)のように、片方でしか検出できない不具合があれば両方残す。独立した操作を件数のために長いシナリオにまとめない。
 - **追加する**　既存ケースの拡張で不足を補えないときに新設する。期待値の更新だけなら件数の増減には含めない。廃止時は実行定義と仕様からの参照も点検する。
 
-**Step 4の統合候補**　[地域入場のブラウザ試験](../../../tests/ST/L4/browser/ui.region-entry.spec.ts)の「検証中はワールドパレットを削除できない」は削除制限の理由を直接渡している。「地域の検証状態と遷移中の読み込みを表示する」は実際に検証を保留できる。この間に色の削除を試し、拒否理由と色の保持を安定して確認できれば、単独ケースを廃止する。検証失敗時の削除制限は別条件として残す。
+**Step 4の統合例**　[地域入場のブラウザ試験](../../../tests/ST/L4/browser/ui.region-entry.spec.ts)の「検証中はワールドパレットを削除できない」は削除制限の理由を直接渡している。「地域の検証状態と遷移中の読み込みを表示する」は実際に検証を保留できる。この間に色の削除を試し、拒否理由と色の保持を3回連続で確認し、ユーザーの指示どおり単独ケースを廃止した。検証失敗時の削除制限は別条件として残す。
 
 ## レイヤーをまたぐ試験の実行定義
 
 **採用方針（Q4）**　`tests/routes/` は実行対象の組み合わせを管理する。試験本体はUT／STの各レイヤーに残し、同じファイルを複数の組み合わせから参照できる。現行の[Node.jsの探索範囲](../../../scripts/run-node-tests.mjs)と[Playwrightの探索範囲](../../../playwright.config.ts)には定義ファイルが含まれない。
 
-以下は用途ごとにJSONを1つ置き、共通コマンドから呼び出す実装例。ファイルとコマンドは未実装。
+Step 4で[地域の再入場と照会](../../../tests/routes/region-entry.json)から導入した。`npm run test:route -- region-entry --list` で対象を確認し、`--list` を外すと実行する。デスクトップ・MCPには変更を含むアプリを用意する。
 
 | 置き場所 | 役割 |
 | --- | --- |
-| [package.json](../../../package.json) | 共通の入口 `"test:route": "node scripts/run-test-route.mjs"` を1件追加する。 |
+| [package.json](../../../package.json) | 共通の入口 `"test:route": "node scripts/run-test-route.mjs"` を1件設ける。 |
 | `tests/routes/*.json` | 何を確認する組み合わせか、どの試験ファイルを実行するかを書く。パスは `tests/` 起点。 |
-| `scripts/run-test-route.mjs` | 名前から定義を読み、既存の配置に従って実行環境ごとにファイルをまとめ、Node.jsとPlaywrightを呼び分ける。 |
+| [実行スクリプト](../../../scripts/run-test-route.mjs) | 名前から定義を読み、既存の配置に従って実行環境ごとにファイルをまとめ、Node.jsとPlaywrightを呼び分ける。 |
 | [選定表](#変更別の選定表) | その組み合わせをいつ使い、どこまで広げるかを示す。導入後は構成ファイルの一覧をJSONに集約する。 |
 
-例として、保存と履歴を画面まで確認する `tests/routes/history-save.json` は次のようになる。
+[保存と履歴](../../../tests/routes/history-save.json)と[地域入場と照会](../../../tests/routes/region-entry.json)を実装した。両方を実行した場合、重複するファイルはそれぞれの定義で実行する。
 
-```json
-{
-  "description": "保存前後の履歴位置、作業領域への同期、保存中の操作制限、保存後のUndoを確認する",
-  "files": [
-    "UT/L3/model.work-history.test.ts",
-    "ST/L2/io.workspace.test.ts",
-    "ST/L4/browser/ui.save-progress.spec.ts",
-    "ST/L5/browser/editor.work-history.spec.ts",
-    "ST/L5/desktop/editor.work-history.e2e.ts"
-  ]
-}
-```
-
-- `npm run test:route -- history-save --list` で対象ファイルと実行環境を事前確認し、`npm run test:route -- history-save` で実行する案。未定義名・存在しないファイル・対象0件はエラーとし、同じファイルは一度だけ実行する。どれか一つでも失敗すれば全体を失敗とする。
+- `npm run test:route -- history-save --list` で対象ファイルと実行環境を事前確認し、`npm run test:route -- history-save` で実行する。未定義名・存在しないファイル・対象0件はエラーとし、同じファイルは一度だけ実行する。どれか一つでも失敗すれば全体を失敗とする。
 - ファイル単位の選定から始める。例えば部屋移動では、[L3のUT](../../../tests/UT/L3/model.move-room.test.ts)と[同じL3の画面なしST](../../../tests/ST/L3/model.move-room.test.ts)もパスで区別できる。
 - 実行定義には独立した試験も、下記の一連の操作を通すSTも含められる。ファイルの列挙順に意味を持たせない。
 
@@ -114,7 +101,7 @@ npm run test:system -- --layer L2
 | 順 | 変更単位と理由 | 完了を判断する条件 |
 | --- | --- | --- |
 | 1 | [地域の再入場と照会（D02）](investigation.md#地域の再入場)。同じ「現在」を要求しても読み出す順序が異なる。読み取り窓口をこの2経路で試す。 | 入場制限を守り、有効な退避があれば不要な検証済みデータを読まない。画面とMCPで同じ変更を確認できる。 |
-| 2 | [一時保存の失敗（Q13）](architecture.md#複数のデータにまたがる編集と一時保存の失敗)。作品セッションの判定を退避・履歴同期とつなぐ。既存の画面試験2件で期待値が変わる。 | 失敗した操作を部分確定せず、確定済みの編集を保つ。エラー表示を閉じても対象作品の編集・履歴操作・移動が止まり、通常の保存取消では止まらない。 |
+| 2 | [一時保存の失敗（Q13）](architecture.md#複数のデータにまたがる編集と一時保存の失敗)。作品セッションの判定を退避・履歴同期とつなぐ。パレット2件と地域作成1件で期待値が変わる。 | 失敗した操作を部分確定せず、確定済みの編集を保つ。エラー表示を閉じても対象作品の編集・履歴操作・移動が止まり、通常の保存取消では止まらない。 |
 | 3 | [作品保存と履歴（D01・D06）](investigation.md#保存の境界)。ワールド・地域の保存結果を同じ条件で判定する。置換後の応答途絶はまず再現と照合の可否を確認する。 | 保存成功を確認した時点だけ保存位置を更新する。結果不明のまま再書込しない。原本と別名保存先を[一連の操作](#一つの作品で確認すること)で照合する。 |
 
 1と2は作業領域、3は作品ファイルへの保存が主な対象。各単位で再現試験を先に置き、個別に評価・切り戻しできるようにする。D01で実IPCの成功を証明できない場合は、未確定の扱いと残る条件を報告し、推測で保存済みにしない。
@@ -129,7 +116,7 @@ npm run test:system -- --layer L2
 | --- | --- | --- |
 | [履歴の未保存判定](../../../src/features/history/work-history.ts) | [履歴UT](../../../tests/UT/L3/model.work-history.test.ts)で保存位置へ戻る、Redo、分岐後の破棄。`node --test tests/UT/L3/model.work-history.test.ts` | 同期世代に触れたら次の行のL2を追加。[保存表示](../../../tests/ST/L4/browser/ui.save-progress.spec.ts)や[Undo後の再保存](../../../tests/ST/L5/browser/editor.work-history.spec.ts)まで変えたら`npm run test:ui:editor -- ui.save-progress editor.work-history`。モードをまたぐなら[製品版の履歴](../../../tests/ST/L5/desktop/editor.work-history.e2e.ts)を`npm run test:desktop:editor -- editor.work-history`で追加。 |
 | [作業領域](../../../src/desktop/workspace.ts)の読み書き・世代 | [画面なしST](../../../tests/ST/L2/io.workspace.test.ts)で所有者・旧世代保護・書込失敗。`npm run test:system -- --layer L2` | IPCや解放に及べば[実際の作業領域](../../../tests/ST/L2/desktop/io.workspace.e2e.ts)を`npm run test:desktop:editor -- io.workspace`で確認。退避失敗が画面に届く場合はQ13も追加。 |
-| [画面の入場](../../../src/modes/world/editor.ts)・[照会の読み取り](../../../src/modes/world/work-storage.ts) | 新設候補の読取順UTと[再入場](../../../tests/ST/L5/browser/editor.package-open.spec.ts)・[入場制限](../../../tests/ST/L4/browser/ui.region-entry.spec.ts)。`npm run test:ui:editor -- editor.package-open ui.region-entry` | ディスク退避と再読込は`npm run test:desktop:editor -- io.workspace editor.region-document`。非表示地域の照会と編集通番には[実クライアント](../../../tests/ST/L6/mcp/mcp.tools.e2e.ts)で`npm run test:mcp`。 |
+| [画面の入場](../../../src/modes/world/editor.ts)・[照会の読み取り](../../../src/modes/world/work-storage.ts) | [読取順UT](../../../tests/UT/L2/io.region-read.test.ts)と[再入場](../../../tests/ST/L5/browser/editor.package-open.spec.ts)・[入場制限](../../../tests/ST/L4/browser/ui.region-entry.spec.ts)。`npm run test:ui:editor -- editor.package-open ui.region-entry` | ディスク退避と再読込は`npm run test:desktop:editor -- io.workspace editor.region-document`。非表示地域の照会と編集通番には[実クライアント](../../../tests/ST/L6/mcp/mcp.tools.e2e.ts)で`npm run test:mcp`。 |
 | [作品セッション](../../../src/app/document-session.ts)・[履歴適用](../../../src/app/work-history.ts) | [判定表](#作品セッションの判定表)をUTにする。既存の[保存取消と作品切替](../../../tests/ST/L4/desktop/ui.document-open.e2e.ts)は`npm run test:desktop:editor -- ui.document-open` | [色参照の書込失敗](../../../tests/ST/L5/desktop/editor.palette.e2e.ts)と[OSメニューの抑止](../../../tests/ST/L4/desktop/ui.save-progress.e2e.ts)を`npm run test:desktop:editor -- editor.palette editor.work-history ui.save-progress`で確認。階・モードの切替条件には`npm run test:ui:editor -- ui.mode-navigation`を追加。 |
 | [作品の置換](../../../src/desktop/project-save.ts)・保存成功の通知 | [競合・同時保存](../../../tests/UT/L1/io.package-file.overwrite.test.ts)を`node --test tests/UT/L1/io.package-file.overwrite.test.ts`で確認。保存候補が変わるなら[タイル往復](../../../tests/UT/L1/io.package-file.tiles.test.ts)も同じコマンドに追加。 | 画面への応答は`npm run test:ui:editor -- editor.package-open ui.save-progress`。OSの保存先・置換結果・履歴には`npm run test:desktop:editor -- ui.document-open ui.save-progress editor.work-history`。変換側の[新規保存](../../../tests/UT/L1/converter/converter.package-file.test.ts)には上書き成功を適用しない。 |
 | [部屋群の配置](../../../src/features/floorplan/room-group.ts)（応用例） | [不正配置・壁灯の同伴](../../../tests/UT/L3/model.move-room.test.ts)を`node --test tests/UT/L3/model.move-room.test.ts` | 検証済みの作業ファイルからの復元には[画面なしST](../../../tests/ST/L3/model.move-room.test.ts)を`npm run test:system -- --layer L3`。操作の確定・取消・Undoには[鏡面コピー](../../../tests/ST/L5/browser/editor.move-room.spec.ts)と共有壁を`npm run test:ui:editor -- editor.move-room`で確認。 |
@@ -148,19 +135,20 @@ npm run test:system -- --layer L2
 | 退避済み・未保存 | 移動可。再入場では最新の退避を使用 | 未保存確認を維持。閉じる際の保存取消では元の画面で編集を続ける |
 | 保存処理中 | 二重実行と移動を抑止 | 終了要求を保留し、処理後に再判定する案を検証 |
 | 作品ファイルの保存取消・保存先だけの失敗 | 編集可。現在位置と保存位置を保つ | 原本を保護。保存し直せる。置換の成否不明はD01で区別 |
-| 一時保存失敗・作業データの不整合（Q13） | 一度通知し、その作品の編集・移動・Undo／Redoを停止。通知を閉じても解除しない | 整合性を保証できなければ書き出さない。閉じる・終了時の未保存確認は維持。取消後も停止を維持 |
+| 一時保存失敗・作業データの不整合（Q13） | 一度通知し、その作品の編集・移動・Undo／Redoを停止。通知を閉じても解除しない | 通常・別名とも保存不可（Q17）。未保存確認は「キャンセル」「保存せず閉じる」。キャンセル後も停止を維持 |
 | 保存位置に戻り、履歴外の変更もない | 移動可。Undo／Redoの可否は残る履歴に従う | 未保存の確認は不要。作品を開き直すと新しい履歴になる |
 
 ### 現行試験から変更する期待値
 
-[パレットの製品版試験](../../../tests/ST/L5/desktop/editor.palette.e2e.ts)の次の2件は、失敗後もUndoが有効で再実行できることを確認している。Q13を実装する単位で変更し、成功経路の検証を残す。
+[パレットの製品版試験](../../../tests/ST/L5/desktop/editor.palette.e2e.ts)2件と[地域作成の製品版試験](../../../tests/ST/L5/desktop/editor.region-document.e2e.ts)1件は、一時保存の失敗から継続する前提だった。Q13・Q17に合わせて正常時と異常時を分けた。
 
 | ケース | 引き継ぐ検証 | 変更・追加する検証 |
 | --- | --- | --- |
 | 共有の間取り色を削除して保存しても他地域の参照をUndoで戻せる | 別地域の色参照、方角、原本のバイト列、失敗時の画面を保護 | 容量不足を模擬した後は停止を確認。両地域の参照が戻り保存できることは障害を入れない経路で独立して確認 |
 | 未保存の共有色をワールドで参照でき、プリセットUndo失敗時は地域に残る | 未保存色の共有、元の地域と履歴位置の維持 | 共有設定の退避失敗後は停止。正常なUndoで設定を開き追加項目が消える検証を別経路に残す。退避方式の変更後は失敗を起こす箇所も再選定 |
+| パッケージ版で地域を作成して作品へ保存する | 2地域を往復し地域ごとの方角を保存する | 戻るときの退避失敗を独立させ、移動・保存停止と未保存確認のキャンセルを検証 |
 
-[同期失敗後の再試行UT](../../../tests/UT/L3/model.work-history.test.ts)と[旧世代を保つST](../../../tests/ST/L2/io.workspace.test.ts)は下位処理の保証として維持する。編集確定後に履歴同期だけが失敗する場合は、確定した履歴1件を残したまま停止する連携試験を追加する。外部削除からの復旧経路は作らない。Step 7では[履歴操作の現行仕様](../../specs/L5/editor.work-history.md)の再試行条件も更新する。
+[同期失敗後の再試行UT](../../../tests/UT/L3/model.work-history.test.ts)と[旧世代を保つST](../../../tests/ST/L2/io.workspace.test.ts)は下位処理の保証として維持する。編集確定後に履歴同期だけが失敗する場合は、確定した履歴1件を残したまま停止する[連携試験](../../../tests/ST/L4/ui.workspace-stop.test.ts)を追加した。外部削除からの復旧経路は作らない。Step 7では[履歴操作の現行仕様](../../specs/L5/editor.work-history.md)の再試行条件も更新する。
 
 ## 一つの作品で確認すること
 
@@ -230,7 +218,7 @@ npm run test:mcp -- --list
 
 | 対象 | 機械的に確認 | 人・AIの確認 |
 | --- | --- | --- |
-| `npm run check:references`（新設候補） | 仕様から実装・試験、冒頭の`@see`から仕様へ相対パスと章を解決。リンク切れと導入対象の`@file`欠落はエラー。移動・改名・片方向・対象外の例で検証 | 片方向の参照、担当仕様がない補助処理、概要と処理・ケースの一致を確認。全体設計へのリンクはStep 7の新設後に検証 |
+| `npm run check:references`（試行中） | 仕様から実装・試験、冒頭の`@see`から仕様へ相対パスと章を解決。リンク切れと導入対象の`@file`欠落はエラー。移動・改名・片方向・対象外の例で検証 | 片方向の参照、担当仕様がない補助処理、概要と処理・ケースの一致を確認。全体設計へのリンクはStep 7の新設後に検証 |
 | [依存関係チェック](README.md#依存関係のチェックと警告) | 直接のimport、`window.desktop.workspace`等の利用候補、型参照、`@todo`と`@allowDependency`を抽出。導入前と変更後で比較 | [間取り取得](../../../src/app/editor.ts)を例に実際の呼び出しと権限を追う。共通窓口経由・初期化・例外の範囲内外を区別し、迂回を警告。対応は利用者が判断 |
 
 Step 5では保存・履歴の同じ変更例で、仕様と試験を特定するまでの検索回数、開いたファイル数、実行時間、見落としと誤警告を比較する。性能は[計画書](README.md)のStep 5にある公式サンプルと疎・密の図面での評価方法に従う。利用者には別施設へのUndoの待ち時間と、異常時に停止した操作が表示から分かるかを確認する。

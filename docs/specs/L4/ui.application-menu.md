@@ -141,6 +141,8 @@ macOSパッケージに含めるElectronの言語データは日本語と英語�
 
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
+| 実装 | `CommandState / applyCommandState / confirmClose` | 作品の状態に従ってメニューと終了確認を切り替える | [commands.ts](../../../src/models/commands.ts)・[main.ts](../../../src/desktop/main.ts) |
+| テスト補助 | `invokeMenu / focusPage` | 対象ウィンドウの選択とネイティブメニューの実行を補助する | [desktop-editor.ts](../../../tests/helpers/desktop-editor.ts) |
 | 実装 | DraftRegistry・readDraftFile・checkDraftPng | 端末の登録、容量制限、デコード前の付加情報除去 | [draft-images.ts](../../../src/desktop/draft-images.ts) |
 | 実装 | DraftController | 登録、割り当て、表示と再指定 | [controller.ts](../../../src/features/draft-images/controller.ts) |
 | 実装 | manageDrafts | 端末の一覧と削除 | [manager.ts](../../../src/features/draft-images/manager.ts) |

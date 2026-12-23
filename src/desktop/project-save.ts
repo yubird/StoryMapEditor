@@ -1,3 +1,7 @@
+/**
+ * @file 作品の保存先を照合し、競合を検出して一時ファイルから置換する。
+ * @see [保存・読み込みと互換処理](../../docs/specs/L1/io.package-file.md)
+ */
 import { createHash, randomUUID } from 'node:crypto';
 import { createReadStream, type BigIntStats } from 'node:fs';
 import { lstat, rename, unlink, writeFile } from 'node:fs/promises';
@@ -43,13 +47,20 @@ async function mayReplace(path: string, info: BigIntStats | undefined, current?:
   return hash.digest('hex') === current.digest;
 }
 
+/** 置換済みの保存候補が現在も同じ保存先にあるか確認する。@param saved 置換時の記録 @returns 内容と照合中の状態が一致するか */
+export async function matchesSavedProject(saved: ProjectFile): Promise<boolean> {
+  const info = await fileInfo(saved.path);
+  return !!info && await mayReplace(saved.path, info, saved) && unchanged(info, await fileInfo(saved.path));
+}
+
 /** 一時ファイルを書き終え、同じMacの利用者の別プロセスと照合・置換が重ならないようにする。
  * @param path 保存先
  * @param data 保存内容
  * @param current 編集中の作品の照合元
+ * @param replaced 置換に成功した直後の照合元を記録する処理
  * @returns 成功後の照合元、競合時はnull
  */
-export async function saveProject(path: string, data: Uint8Array, current?: ProjectFile): Promise<ProjectFile | null> {
+export async function saveProject(path: string, data: Uint8Array, current?: ProjectFile, replaced?: (saved: ProjectFile) => void): Promise<ProjectFile | null> {
   const selected = await fileInfo(path);
   const next = projectFile(path, data);
   const temporary = join(dirname(path), `.${basename(path)}.${randomUUID()}.tmp`);
@@ -70,6 +81,7 @@ export async function saveProject(path: string, data: Uint8Array, current?: Proj
       }
       if (!unchanged(selected, await fileInfo(path))) return null;
       await rename(temporary, path);
+      replaced?.(next);
       return next;
     } finally { lock.close(); }
   } finally {

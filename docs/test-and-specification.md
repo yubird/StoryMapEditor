@@ -53,6 +53,8 @@ MCP経由の接続可否・認証・ツール応答を保証する製品版STは
 | 保存・検証、配置制約、座標・縮尺、共通UIやライブラリ | 共通処理の試験と、両アプリで影響を受ける操作。形式移行では変換後の作品を本体で開くところまで確認する |
 | 両アプリのビルド・パッケージ構成 | 両アプリの生成と起動、影響する同梱物・操作 |
 
+[組み合わせ試験](../scripts/run-test-route.mjs)は `npm run test:route -- 名前 --list` で対象を確認し、`--list` を外して実行する。定義は[地域入場](../tests/routes/region-entry.json)と[保存・履歴](../tests/routes/history-save.json)。製品版試験を含む場合は対象のアプリを先に生成する。
+
 ## 計画完了時とmainマージ前の全体試験
 
 パッチを含む `main` へのマージ前と、独立した計画の完了時には、どちらのアプリを変更した場合も、取り込み対象の最終実装で以下の確認をそろえる。リリース計画はマージ成立で完了するため、マージ前の確認を完了時の確認にも使う。派生作業を親の `release/X.Y.Z` に戻す段階では、実装中の試験範囲を使える。
@@ -127,6 +129,8 @@ MCP経由の接続可否・認証・ツール応答を保証する製品版STは
 | --- | --- | --- | --- |
 | 実装 | `placeRoomGroup` | 部屋群と付随要素の配置結果を作る | [room-group.ts](../src/features/floorplan/room-group.ts) |
 | テスト | 部屋群の通常移動と不正配置の原子性 | 通常移動の結果と、不正配置で元が保たれることを確認する | [model.move-room.test.ts](../tests/UT/L3/model.move-room.test.ts) |
+
+保存・履歴で試行中の[参照検査](../scripts/check-references.mjs)は `npm run check:references` で実行する。[依存候補の抽出](../scripts/check-dependencies.mjs)は `npm run check:dependencies -- --base HEAD` で変更前と照合する。どちらも通常の型検査とは別に実行する。
 
 ## 更新手順
 

@@ -1,4 +1,8 @@
-import { draftJSON } from '../../features/persistence/serialization.ts';
+/**
+ * @file ワールドでの編集操作と地域への入場・照会を調整する。
+ * @see [作業領域](../../../docs/specs/L2/io.workspace.md)
+ * @see [地域と間取りの入場制限](../../../docs/specs/L4/ui.region-entry.md)
+ */
 import { tileDrawing } from '../../models/tile-layer.ts';
 import { cloneDrawing } from '../../models/tile-layer.ts';
 import { RouteFeedback } from '../../features/routing/feedback.ts';
@@ -75,7 +79,7 @@ import { canvasScrollAt, VIEW_MARGIN } from '../../features/canvas/viewport.ts';
 import { connectWorldMarkers, extendWorld, hasNearbyWorldPoint, needsWideApproval, worldState, type WorldState } from '../../features/world/editing.ts';
 import { WORLD_MAX, type WorldDocument } from '../../features/world/model.ts';
 import { encodeNewWork, WorkPackage } from '../../features/persistence/work-package.ts';
-import { type OpenWorkRegion } from '../../features/persistence/prepared-work.ts';
+import { type OpenWorkRegion } from '../../features/persistence/region-read.ts';
 import { WorldRegionValidation } from './region-validation.ts';
 import { exportOptions } from '../../features/export/options.ts';
 import { exportView, renderPNG, shapeCenter } from '../../features/export/frame.ts';
@@ -239,22 +243,24 @@ export class WorldEditor {
     await this.command(button.dataset.worldCommand ?? '');
   }
 
+  /** 作品に属する退避セッションを返す。@param なし @returns 退避非対応の環境では未定義 */
+  get workSession() { return this.storage.drafts; }
+
   /** 作品を準備して指定地域へ移る。@param id 地域ID @returns 完了 */
   private async openRegion(id: string): Promise<void> {
-    const source = this.storage.source!, onRegion = this.onRegion!;
-    const prepared = await this.validation.preparedRegion(id, source, this.storage.regionArchive.get(id));
-    if (this.closed || this.storage.source !== source || !this.state.regions.some(/** 移動先の地域が残っているか調べる。@param region 地域 @returns 対象ならtrue */ (region) => region.id === id)) return;
-    const name = this.state.regions.find(/** 地域の編集中の名称を探す。@param region 地域 @returns 対象ならtrue */ (region) => region.id === id)?.name;
-    if (prepared && name !== undefined) prepared.document.name = name;
-    await onRegion(id, /** 地域用の作品を準備する。@param なし @returns 作品 */ async () => {
-
+    const source = this.storage.source, onRegion = this.onRegion;
+    /** 読込中に作品や移動先が変わっていないか確認する。@param なし @returns 入場できるか */
+    const current = (): boolean => !this.closed && !this.workSession?.stopped && this.storage.source === source && this.validation.states.get(id)?.status === 'ready'
+      && this.state.regions.some(/** 所属を確認する。@param region 地域 @returns 対象か */ region => region.id === id);
+    if (!source || !onRegion || !current()) return;
+    await onRegion(id, /** 移動元を退避してから地域を読み込む。@param なし @returns 入場する地域、対象変更時は未定義 */ async () => {
+      if (!current()) return;
       this.cancelGesture(); this.brush.cancel();
-      if (this.storage.drafts) {
-        await this.workHistory?.sync();
-        await this.storage.drafts.stage('world', draftJSON(this.stateWithViewport()));
-      }
-      return source.floorplans.has(id) ? source : this.storage.regionArchive.get(id)!;
-    }, this.state.info.name, this.validation.verifiedPlans.get(id) ?? [], prepared);
+      await this.storage.stageWorld();
+      if (!current()) return;
+      const loaded = await this.storage.regionForEntry(id);
+      return current() ? loaded : undefined;
+    }, this.state.info.name, this.validation.verifiedPlans.get(id) ?? []);
   }
 
   /** 地域または名称範囲の右クリックから操作メニューを開く。@param event 右クリック @returns なし */
@@ -275,6 +281,7 @@ export class WorldEditor {
 
   /** UIやネイティブメニューから操作を実行する。@param action 操作ID @returns 完了 */
   async command(action: string): Promise<void> {
+    if (this.workSession?.stopped) return;
     if (this.draftImages.adjusting && !action.startsWith('zoom-')) return;
     if (this.storage.saving || document.querySelector('dialog[open]:modal')) return;
     try {
@@ -649,7 +656,7 @@ export class WorldEditor {
   showHistoryPalette(): Promise<void> { return this.openPanel('palette'); }
 
   /** 履歴遷移中のポインタ入力を止める。@param value 遷移中か @returns なし */
-  setHistoryBusy(value: boolean): void { this.root.inert = value; }
+  setHistoryBusy(value: boolean): void { this.root.inert = value || !!this.workSession?.stopped; }
 
   /** 共通パレットを開き、編集の確定時にワールドの参照先へ反映する。@param mount 埋め込み先 @returns 完了 */
   private async editPalette(mount: MountPanel): Promise<void> {
@@ -855,9 +862,6 @@ export class WorldEditor {
 
   /** 現在の作品に属する移動手段を得る。@param なし @returns 標準を含む一覧 */
   get travelModes(): TravelMode[] { return this.state.travelModes; }
-
-  /** 開いた地域へ未保存の移動手段の変更を適用する。@param id 地域ID @param doc 読み込み直後の図面 @returns なし */
-  applyTravelModes(id: string, doc: MapDocument): void { this.storage.applyTravelModes(id, doc); }
 
   /** 表示中の編集と未表示の地域の参照を合わせて移動手段を編集する。@param toggle 再選択時に閉じるか @param active 表示中の地域 @param refresh 地域の再描画 @returns パネル終了 */
   travelPanel(toggle: boolean, active?: { id: string; doc: MapDocument }, refresh?: () => void): Promise<void> {
@@ -1104,7 +1108,7 @@ export class WorldEditor {
     if (this.suspended) return;
     publishFilter(this.filterLocked());
     const focused = document.activeElement, text = isThemedTextInput(focused) || focused instanceof HTMLTextAreaElement || focused instanceof HTMLInputElement && !['range', 'checkbox', 'color'].includes(focused.type);
-    window.desktop?.setCommandState({ created: true, worldActive: true, undo: text || !!this.canReplay('undo'), redo: text || !!this.canReplay('redo'), rename: true, selectAll: text, copy: text, paste: text, textEditing: text, cut: text, busy: this.storage.saving });
+    window.desktop?.setCommandState({ created: true, stopped: this.workSession?.stopped, worldActive: true, undo: text || !!this.canReplay('undo'), redo: text || !!this.canReplay('redo'), rename: true, selectAll: text, copy: text, paste: text, textEditing: text, cut: text, busy: this.storage.saving });
   }
   /** 案内を画面に表示する。@param text 案内文 @returns なし */
   notify(text: string): void { this.root.querySelector('.world-status')!.textContent = text; }
@@ -1147,8 +1151,6 @@ export class WorldEditor {
   rememberHistorySources(regionId: string, sources: ReadonlyMap<string, PackageStore>): void { return this.storage.rememberHistorySources(regionId, sources); }
   /** 現在の保存元にない間取りを履歴から復元するときに使用する。@param regionId 地域ID @returns 元データの対応 */
   historySources(regionId: string): ReadonlyMap<string, PackageStore> | undefined { return this.storage.historySources(regionId); }
-  /** 編集用の地域と参照先を取得する。@param id 地域ID @returns 退避した地域と参照先 */
-  stagedRegion(id: string): Promise<{ document: MapDocument; ids: Map<string, string>; sources: Map<string, PackageStore> } | undefined> { return this.storage.stagedRegion(id); }
   /** 削除直前の使用箇所を現在の退避データも含めて記録する。@param regionId 編集中の地域 @param current 編集中の文書 @param sources 間取りの保存元 @param next 確定するパレット @returns 削除される色の使用箇所 */
   paletteRemovalReferences(regionId: string, current: MapDocument, sources: ReadonlyMap<string, PackageStore>, next: MapDocument['palettes']): Promise<PaletteReferenceChange[]> { return this.storage.paletteRemovalReferences(regionId, current, sources, next); }
   /** 色参照を拾い直し、成功した地域をまとめて退避先に登録する。@param regionId 表示中の地域 @param current 復元候補 @param sources 間取りの保存元 @param changes 作品全体の色参照差分 @param side 復元する側 @returns 完了 */
@@ -1360,6 +1362,7 @@ export class WorldEditor {
   private wheel(event: WheelEvent): void { if (event.ctrlKey || event.metaKey) { event.preventDefault(); this.zoom(event.deltaY < 0 ? 'zoom-in' : 'zoom-out'); } }
   /** 編集用ショートカットを処理する。@param event キー入力 @returns なし */
   private keyboard(event: KeyboardEvent): void {
+    if (this.workSession?.stopped) return;
     if (event.key === 'Shift' && this.placementPointer && this.tool === 'name-place') {
       this.placementShift = event.shiftKey;
       this.requestRender();

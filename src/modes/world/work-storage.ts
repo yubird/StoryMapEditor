@@ -1,3 +1,8 @@
+/**
+ * @file ワールドの保存と地域の退避を管理し、入場・照会に必要な編集状態を返す。
+ * @see [作業領域](../../../docs/specs/L2/io.workspace.md)
+ * @see [地域と間取りの入場制限](../../../docs/specs/L4/ui.region-entry.md)
+ */
 import { draftJSON } from '../../features/persistence/serialization.ts';
 import { cloneDrawing } from '../../models/tile-layer.ts';
 import { walking } from '../../features/routing/network.ts';
@@ -17,6 +22,8 @@ import { WorkHistory, type HistoryDirection, type WorkEdit } from '../../feature
 import { restore } from '../../features/history/history.ts';
 import { type WorldState } from '../../features/world/editing.ts';
 import { encodeNewWork, WorkPackage, type WorkRegionUpdate } from '../../features/persistence/work-package.ts';
+import { selectRegion, type RegionDraft, type RegionEntry } from '../../features/persistence/region-read.ts';
+import { WorkSession } from '../../features/persistence/work-session.ts';
 import { PreparedWork } from '../../features/persistence/prepared-work.ts';
 import { WorldRegionValidation } from './region-validation.ts';
 import { download } from '../../features/persistence/files.ts';
@@ -40,7 +47,8 @@ interface WorldStorageHost {
 
 /** ワールドの作品保存、地域の退避、履歴が参照する保存元を管理する。 */
 export class WorldWorkStorage {
-  readonly drafts = window.desktop?.workspace ? new PreparedWork(window.desktop.workspace) : undefined;
+  private readonly area = window.desktop?.workspace ? new PreparedWork(window.desktop.workspace) : undefined;
+  readonly drafts = this.area ? new WorkSession(this.area) : undefined;
   private readonly historicalSources = new Map<string, Map<string, PackageStore>>();
   private readonly paletteStageIds = new Map<string, string>();
   private readonly regionDrafts = new Map<string, { fileId?: string; document?: MapDocument; ids: Map<string, string>; sources: Map<string, PackageStore> }>();
@@ -62,6 +70,13 @@ export class WorldWorkStorage {
 
   /** デスクトップの作業領域でモード移動できるか返す。@param なし @returns 作業領域を使うならtrue */
   usesDrafts(): boolean { return !!this.drafts; }
+
+  /** 地域へ移る前にワールドと履歴を退避する。@param なし @returns 完了 */
+  async stageWorld(): Promise<void> {
+    if (!this.drafts) return;
+    await this.host.workHistory?.sync();
+    await this.drafts.stage('world', draftJSON(this.host.stateWithViewport()));
+  }
 
   /** 入場済み地域に未保存の退避データがあるか確認する。@param id 地域ID @returns 退避済みか */
   hasDraftFor(id:string):boolean {return this.regionDrafts.has(id);}
@@ -111,7 +126,7 @@ export class WorldWorkStorage {
    * @param doc 読み込んだ図面
    * @returns なし
    */
-  applyTravelModes(id: string, doc: MapDocument): void {
+  private applyTravelModes(id: string, doc: MapDocument): void {
     const changes = this.routeAssignments.get(id);
     if (!changes) return;
     for (const line of doc.routes ?? []) line.travelModeId = changes.get(line.id) ?? line.travelModeId;
@@ -155,14 +170,14 @@ export class WorldWorkStorage {
   /** 作品へ反映済みまたは参照されなくなった地域の退避を消す。@param id 地域ID @returns なし */
   private discardRegionDraft(id: string): void {
     this.regionDrafts.delete(id);
-    this.drafts?.discard(`region-${id}`);
+    this.area?.discard(`region-${id}`);
     const alternate = this.paletteStageIds.get(id);
-    if (alternate) this.drafts?.discard(`region-${alternate}`);
+    if (alternate) this.area?.discard(`region-${alternate}`);
     this.paletteStageIds.delete(id);
   }
 
   /** 編集用の地域と参照先を取得する。@param id 地域ID @returns 退避した地域と参照先 */
-  async stagedRegion(id: string): Promise<{ document: MapDocument; ids: Map<string, string>; sources: Map<string, PackageStore> } | undefined> {
+  private async stagedRegion(id: string): Promise<RegionDraft | undefined> {
     const references = this.regionDrafts.get(id);
     if (!references) return undefined;
     const document = references.document ? cloneDrawing(references.document) : await this.drafts!.draftRegion(references.fileId ?? id);
@@ -170,15 +185,38 @@ export class WorldWorkStorage {
     return { ...references, document };
   }
 
-  /** 地域の現在のモデルと未展開間取りの保存元を得る。@param id 地域ID @param usePrepared 検証済みの描画モデルを優先するか @returns 地域の編集データ */
-  async readRegion(id: string,usePrepared=false): Promise<{ document: MapDocument; ids: Map<string, string>; sources: Map<string, PackageStore> }> {
-    const draft = await this.stagedRegion(id);
-    if (draft) return draft;
+  /** 入場と照会で同じ順序で地域を読む。退避に含まれる参照先はそのまま保持する。
+   * @param id 地域ID @param usePrepared 検証済みのモデルを再利用するか @returns 退避または保存元を伴う地域 */
+  private async regionContent(id: string, usePrepared: boolean): Promise<RegionDraft | RegionEntry> {
+    const source = this.source?.floorplans.has(id) ? this.source : this.regionArchive.get(id);
+    const archived = this.regionArchive.get(id);
+    const selected = await selectRegion(
+      /** 未保存の地域を優先する。@param なし @returns 退避した地域 */ () => this.stagedRegion(id),
+      usePrepared && source ?
+        /** 保存元との一致を確認して読む。@param なし @returns 検証済み地域 */ () => this.host.validation.preparedRegion(id, source, archived)
+        : undefined);
+    if (selected.kind === 'draft') return selected.draft;
+    if (!source) throw new Error('地域の保存元がありません。');
+    const loaded = selected.kind === 'prepared'
+      ? { document: selected.prepared.document, prepared: selected.prepared, store: await source.regionStore(id, undefined, false) }
+      : await source.loadRegion(id);
+    this.applyTravelModes(id, loaded.document);
+    return loaded;
+  }
+
+  /** 地域編集に必要な保存元を補う。@param id 地域ID @returns 地域、保存元、退避または検証済みの参照 */
+  async regionForEntry(id: string): Promise<RegionEntry> {
+    const loaded = await this.regionContent(id, true);
+    if ('store' in loaded) return loaded;
     const source = this.source?.floorplans.has(id) ? this.source : this.regionArchive.get(id);
     if (!source) throw new Error('地域の保存元がありません。');
-    const prepared = usePrepared && await this.host.validation.preparedRegion(id,source,this.regionArchive.get(id));
-    const loaded = prepared ? {document:prepared.document,store:await source.regionStore(id,undefined,false)} : await source.loadRegion(id);
-    this.applyTravelModes(id, loaded.document);
+    return { document: loaded.document, draft: loaded, store: await source.regionStore(id, undefined, false) };
+  }
+
+  /** 地域の現在のモデルと未展開間取りの保存元を得る。@param id 地域ID @param usePrepared 検証済みのモデルを再利用するか @returns 地域の編集データ */
+  async readRegion(id: string, usePrepared = false): Promise<RegionDraft> {
+    const loaded = await this.regionContent(id, usePrepared);
+    if (!('store' in loaded)) return loaded;
     const ids = packageFloorplanIds(loaded.store.region), sources = new Map<string, PackageStore>();
     for (const planId of ids.values()) sources.set(planId, loaded.store);
     return { document: loaded.document, ids, sources };
@@ -350,12 +388,30 @@ export class WorldWorkStorage {
     const snapshot = this.host.stateWithViewport(), timestamp = new Date().toISOString();
     const base = await WorkPackage.open(this.source ? await this.source.encodeWorld(snapshot, timestamp, this.regionArchive, this.routeAssignments) : await encodeNewWork(snapshot, timestamp));
     const blob = await base.replaceFixturePresets(presets), source = await WorkPackage.open(blob);
-    if (!await download(blob, `${snapshot.info.name}.smepkg`, 'save')) return false;
+    if (this.drafts?.stopped || !await download(blob, `${snapshot.info.name}.smepkg`, 'save')) return false;
     this.source = source; this.draftPresets = undefined; this.savedSnapshot = JSON.stringify(this.host.state); this.host.notify('作品を保存しました。'); return true;
   }
+  /** 保存成功が確認できた場合だけ作品と履歴の保存位置を進める。
+   * @param blob 保存する内容 @param mode 保存方法 @param source 保存後に使う作品 @param regionId 表示中の地域 @returns 確定できたか */
+  private async commitSave(blob: Blob, mode: 'save' | 'save-as', source: WorkPackage, regionId?: string): Promise<boolean> {
+    if (this.drafts?.stopped || !await download(blob, `${this.host.state.info.name}.smepkg`, mode)) return false;
+    this.host.state.commentData = structuredClone(source.commentData);
+    if (regionId) this.host.state.scenarioLayers = source.drawingBase().scenarioLayers;
+    this.source = source;
+    this.acceptDrafts(source);
+    if (regionId) {
+      this.regionArchive.set(regionId, source);
+      const region = this.host.state.regions.find(/** 保存地域を探す。@param item 地域 @returns 対象か */ item => item.id === regionId);
+      if (region) delete region.name;
+    }
+    this.savedSnapshot = JSON.stringify(this.host.state);
+    this.host.workHistory?.markSaved();
+    return true;
+  }
+
   /** 地域から作品全体を保存し、成功した保存元を引き継ぐ。@param id 地域ID @param doc 編集文書 @param ids 施設と間取りの対応 @param sources 間取りの保存元 @param mode 保存方法 @param presets 保存する共有建具プリセット @returns 保存後の作品と地域保存元、取消時はnull */
   async saveRegion(id: string, doc: MapDocument, ids: ReadonlyMap<string, string>, sources: ReadonlyMap<string, PackageStore>, mode: 'save' | 'save-as', presets?: PresetCollection): Promise<{ work: WorkPackage; store: PackageStore } | null> {
-    if (!this.source || this.saving) return null;
+    if (!this.source || this.saving || this.drafts?.stopped) return null;
     if (!await this.confirmDeletedRegions()) return null;
     this.saving = true;
     try {
@@ -368,9 +424,7 @@ export class WorldWorkStorage {
       const pendingPresets = presets ?? this.draftPresets;
       if (pendingPresets) blob = await (await WorkPackage.open(blob)).replaceFixturePresets(pendingPresets);
       const source = await WorkPackage.open(blob), store = await source.regionStore(id);
-      if (!await download(blob, `${this.host.state.info.name}.smepkg`, mode)) return null;
-      this.host.state.commentData = structuredClone(source.commentData); this.host.state.scenarioLayers = source.drawingBase().scenarioLayers;
-      this.source = source; this.acceptDrafts(source); this.regionArchive.set(id, source); const region = this.host.state.regions.find(/** 保存地域を探す。@param entry 地域 @returns 一致するか */ entry => entry.id === id); if (region) delete region.name; this.savedSnapshot = JSON.stringify(this.host.state); this.host.workHistory?.markSaved();
+      if (!await this.commitSave(blob, mode, source, id)) return null;
       const url = this.host.regionThumbnails.get(id); if (url) URL.revokeObjectURL(url);
       this.host.regionThumbnails.delete(id); this.host.regionSummaries.delete(id); void this.host.loadRegionSummary(id);
       this.host.validation.verifiedPlans.set(id, [...(source.floorplans.get(id) ?? [])]); this.rememberTravelModes(id, doc);
@@ -383,7 +437,7 @@ export class WorldWorkStorage {
   }
   /** 削除を確認し、共通表示を使ってワールドの保存処理を実行する。@param save 保存処理 @returns 保存成功か */
   private async saveWithProgress(save: () => Promise<boolean>): Promise<boolean> {
-    if (this.saving) return false;
+    if (this.saving || this.drafts?.stopped) return false;
     this.saving = true;
     this.host.syncCommands();
     try {
@@ -408,8 +462,8 @@ export class WorldWorkStorage {
     blob = await base.encodeRegions(this.regionUpdates(base), timestamp, removed?.floorplan, undefined, snapshot.draftImages);
     if (this.draftPresets) blob = await (await WorkPackage.open(blob)).replaceFixturePresets(this.draftPresets);
     const source = await WorkPackage.open(blob);
-    if (!await download(blob, `${snapshot.info.name}.smepkg`, mode)) return false;
-    this.source = source; this.host.state.commentData = structuredClone(source.commentData); this.acceptDrafts(source); this.savedSnapshot = JSON.stringify(this.host.state); this.host.workHistory?.markSaved(); this.host.update(); this.host.notify('作品を保存しました。'); return true;
+    if (!await this.commitSave(blob, mode, source)) return false;
+    this.host.update(); this.host.notify('作品を保存しました。'); return true;
   }
   /** 作品を保存中か確認する。@param なし @returns 保存中ならtrue */
   isSaving(): boolean { return this.saving; }
@@ -418,8 +472,9 @@ export class WorldWorkStorage {
 
   /** 履歴の書き込みを止めてから編集用セッションを解放する。@param なし @returns 完了 */
   async dispose(): Promise<void> {
+    if (this.drafts) this.drafts.onStop = undefined;
     await this.host.workHistory?.dispose();
-    await this.drafts?.dispose();
+    await this.area?.dispose();
   }
 
   /** 退避中の地域があるか返す。@param なし @returns 退避地域があるか */
