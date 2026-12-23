@@ -188,9 +188,10 @@ export class EditorDocumentSession {
   private async openWorkRegion(id: string, load: () => Promise<RegionEntry | undefined>, worldName: string, verified: readonly string[]): Promise<void> {
     const editor = this.worldEditor;
     if (this.stopped || !editor || !await this.editor.panels.allowModeChange()) return;
-    const indicator = this.editor.feedback.beginLoading('地域を開く準備をしています');
+    const replay = this.editor.workHistory.historyRegionReplay;
+    const indicator = replay ? this.editor.feedback.beginHistoryLoading() : this.editor.feedback.beginLoading('地域を開く準備をしています');
     try {
-    await this.editor.feedback.loadingPaint();
+    if (!replay) await this.editor.feedback.loadingPaint();
     const loaded = await load();
     if (!loaded || this.worldEditor !== editor) return;
     const { draft, prepared } = loaded;

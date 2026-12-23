@@ -19,7 +19,9 @@
 | 実装 | `EditorDocumentSession.openWorkRegion / Editor.openFloorplan` | 準備状態を確認して対象の図面を開く | [document-session.ts](../../../src/app/document-session.ts)・[editor.ts](../../../src/app/editor.ts) |
 | 実装 | `Editor.validationChanged / updatePlanAction` | 間取りの検証結果を操作欄と開いているメニューに反映する | [editor.ts](../../../src/app/editor.ts) |
 | 実装 | `validate` | 地域と配下の間取りやサムネイルを検証し、その結果を通知する | [region-validation.worker.ts](../../../src/features/world/region-validation.worker.ts) |
+| 実装 | `EditorFeedback.beginHistoryLoading / finishLoading` | 地域をまたぐ履歴復元の操作制限と進行表示を管理する | [editor-feedback.ts](../../../src/app/editor-feedback.ts) |
 | 実装 | `EditorFeedback.withSaveProgress` | 進行表示を開き、操作を抑止し、成功時に保存完了通知を表示する | [editor-feedback.ts](../../../src/app/editor-feedback.ts) |
+| テスト | 地域の履歴復元は即時に操作を止め、長い処理だけ進行表示を開く | 短い処理の表示取消と長い処理の表示・終了を確認する | [ui.region-entry.spec.ts](../../../tests/ST/L4/browser/ui.region-entry.spec.ts) |
 | テスト | 地域の検証失敗を表示しパレット削除を拒否する | 失敗通知、選択後の詳細と警告印、検証失敗時の色の削除制限を確認する | [ui.region-entry.spec.ts](../../../tests/ST/L4/browser/ui.region-entry.spec.ts) |
 | テスト | StoryMapEditor.appの起動とネイティブ保存 | 保存直後の検証を保留して施設の右クリックメニューを開き、検証完了後にそのまま間取りへ入れることを確認する | [editor.region-document.e2e.ts](../../../tests/ST/L5/desktop/editor.region-document.e2e.ts) |
 | テスト | Workerの検証中は地域をロックし、検証完了後に開ける | Zstandard版の地域と間取りの検証・入場、エラー時のロックと保存を確認する | [ui.region-entry.package-open.spec.ts](../../../tests/ST/L4/browser/ui.region-entry.package-open.spec.ts) |

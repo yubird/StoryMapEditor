@@ -12,6 +12,7 @@ const pilot = [
   'scripts/run-test-route.mjs',
   'src/app/document-session.ts',
   'src/app/editor.ts',
+  'src/app/editor-feedback.ts',
   'src/app/placement-clipboard.ts',
   'src/app/work-history.ts',
   'src/desktop/main.ts',

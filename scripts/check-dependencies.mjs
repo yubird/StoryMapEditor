@@ -17,6 +17,7 @@ function collect(file, source) {
   const { program, comments, errors } = parseSync(file, source);
   if (errors.length) throw new Error(file + ' ' + errors[0].message);
   const hits = new Map();
+  const reportedReceivers = new WeakSet();
   /** 同じ処理内でも参照回数が増えたら区別する。@param start 位置 @param scope 呼出元 @param kind 分類 @param name 対象 @returns なし */
   function record(start, scope, kind, name) {
     const key = [scope || 'ファイル', kind, name].join(' ');
@@ -35,12 +36,18 @@ function collect(file, source) {
         node.specifiers.every(/** 型だけか調べる。@param item 参照 @returns 型の指定 */ item => item.importKind === 'type'));
       record(node.start, scope, types ? '型' : 'import', node.source.value);
     }
-    if (node.type === 'MemberExpression' && /^(workspace|preparedFloorplans|draftRegion|readFloorplan|loadRegion|regionStore|saveFile|openFile)$/.test(node.property.name)) {
+    if (node.type === 'MemberExpression' && !reportedReceivers.has(node) && /^(workspace|preparedFloorplans|draftRegion|readFloorplan|loadRegion|regionStore|saveFile|openFile)$/.test(node.property.name)) {
       record(node.start, scope, '参照', source.slice(node.start, node.end));
     }
     if (node.type === 'CallExpression') {
       const call = source.slice(node.callee.start, node.callee.end);
-      if (/(?:\bdrafts[?!]?\.stage|\bworkspace[?!]?\.\w+|\bWorkPackage\.open|\bloadPackageFloorplan)$/.test(call)) record(node.start, scope, '呼出', call);
+      // DOMのレイアウト用workspaceとは区別する。直接呼んだ場合は参照元と呼出先を二重に数えない。
+      if (/\bworkspace[?!]?\.(?:create|read|write|stage|readPrepared|writePrepared|discard|release|releaseOwner|close|sweep)$/.test(call)) {
+        if (node.callee.type === 'MemberExpression') reportedReceivers.add(node.callee.object);
+        record(node.start, scope, '呼出', call);
+      } else if (/(?:\bdrafts[?!]?\.stage|\bWorkPackage\.open|\bloadPackageFloorplan|\.(?:floorplan|encodeRegion|encodeWorld))$/.test(call)) {
+        record(node.start, scope, '呼出', call);
+      }
     }
     for (const value of Object.values(node)) {
       if (Array.isArray(value)) { for (const child of value) visit(child, scope); }

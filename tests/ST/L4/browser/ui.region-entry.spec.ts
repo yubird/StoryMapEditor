@@ -339,3 +339,37 @@ test('13.0の地域ルートの移動手段が存在しないとWorkerが入場�
   await expect(page.locator('.world-info [data-selection-details]')).toContainText('ルートの移動手段');
   await expect(page.getByRole('button', { name: '地域を編集', exact: true })).toBeDisabled();
 });
+
+test('地域の履歴復元は即時に操作を止め、長い処理だけ進行表示を開く',
+  /** 早期完了時の表示取消と処理中の表示を同じ画面で確認する。@param fixture 画面 @returns 完了 */
+  async ({ page }) => {
+    await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+    await page.goto('/');
+    const dialog = page.locator('#loading-dialog');
+    await dialog.waitFor({ state: 'attached' });
+    await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
+    const feedback = await page.evaluateHandle(
+      /** 実際の進行表示に接続する。@param なし @returns 表示の管理元 */
+      async () => {
+        const path = '/src/app/editor-feedback.ts';
+        const { EditorFeedback } = await import(/* @vite-ignore */ path);
+        return new EditorFeedback(/** OSメニューは使用しない。@param なし @returns なし */ () => {});
+      });
+    for (const long of [false, true]) {
+      const indicator = await feedback.evaluateHandle(
+        /** 履歴の読込を始める。@param ui 表示の管理元 @returns 進行表示 */ ui => ui.beginHistoryLoading());
+      expect(await feedback.evaluate(/** 操作制限を読む。@param ui 表示の管理元 @returns 制限中か */ ui => ui.loading)).toBe(true);
+      await page.clock.fastForward(199);
+      await expect(dialog).toBeHidden();
+      if (long) {
+        await page.clock.fastForward(1);
+        await expect(dialog).toBeVisible();
+        await expect(page.getByRole('dialog')).toHaveCount(1);
+      }
+      await feedback.evaluate(/** 処理を終了する。@param ui 表示の管理元 @param target 進行表示 @returns なし */
+        (ui, target) => ui.finishLoading(target), indicator);
+      await page.clock.fastForward(250);
+      await expect(dialog).toBeHidden();
+      expect(await feedback.evaluate(/** 操作再開を確認する。@param ui 表示の管理元 @returns 制限中か */ ui => ui.loading)).toBe(false);
+    }
+  });

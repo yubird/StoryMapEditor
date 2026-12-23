@@ -1,8 +1,13 @@
+/**
+ * @file 編集画面の状態通知、処理中の操作制限と進行表示を管理する。
+ * @see [地域と間取りの入場制限](../../docs/specs/L4/ui.region-entry.md)
+ */
 import { element } from '../utils/element.ts';
 
 export class EditorFeedback {
   loading = false;
   saving = false;
+  private historyTimer?: ReturnType<typeof setTimeout>;
   private toastTimer: ReturnType<typeof setTimeout> | undefined;
 
   /** 通知と処理中ダイアログを管理する。@param syncCommands メニュー状態を更新する処理 @returns なし */
@@ -43,6 +48,17 @@ export class EditorFeedback {
     return indicator;
   }
 
+  /** 地域をまたぐ履歴復元では操作をすぐ抑止し、長引いた場合だけ進行表示を開く。@param なし @returns 終了時に閉じるダイアログ */
+  beginHistoryLoading(): HTMLDialogElement {
+    const indicator = element<HTMLDialogElement>('#loading-dialog');
+    this.loading = true;
+    this.syncCommands();
+    this.historyTimer = setTimeout(
+      /** 短い復元の完了時には予約を取り消す。@param なし @returns なし */
+      () => { this.beginLoading('地域を開く準備をしています', '履歴を復元しています…'); }, 200);
+    return indicator;
+  }
+
   /** 確認ダイアログから処理中の表示へ戻す。@param indicator 対象ダイアログ @returns 描画後の完了 */
   async resumeLoading(indicator: HTMLDialogElement): Promise<void> {
     this.loading = true;
@@ -53,7 +69,9 @@ export class EditorFeedback {
 
   /** 処理中の表示を終了する。@param indicator 対象ダイアログ @returns なし */
   finishLoading(indicator: HTMLDialogElement): void {
-    indicator.close();
+    clearTimeout(this.historyTimer);
+    this.historyTimer = undefined;
+    if (indicator.open) indicator.close();
     this.loading = false;
     this.syncCommands();
   }
