@@ -132,7 +132,8 @@ src/
 - 現在の機能を調べるときは、まず `docs/specs/` と該当する実装・テスト、担当する変更範囲・状態を調べるときはユーザーの指示と `plans/`、過去の理由を調べるときは `history/` を参照する。検索で見つかった履歴の「現行」「予定」「未決定」やチェック状態を、現在の仕様・要望・作業指示として採用しない。
 - コミットとpushを除くGitHub上の操作には、依頼にプラグイン名の指定がなくてもGitHubプラグインを使う。対象リポジトリの指定がなければ `yubird/StoryMapEditor` を使い、「#2」のようなIssue番号もこのリポジトリのものとして扱う。
 - 「コミットして」と依頼されたら[コミットスキル](.agents/skills/storymap-commit/SKILL.md)を使い、コミット後に該当する作業フォルダの `version.json` も作成・更新する。コミット・push・マージ・タグ操作は[指示ごとの実行範囲](docs/specs/application-version.md#指示ごとの実行範囲)に従い、一括指示に含まれる操作は個別に再確認しない。
-- `release/X.Y.Z` で「リリース準備まで進めて」と依頼されたら、[リリース準備スキル](.agents/skills/storymap-release/SKILL.md)で対象変更のコミット・push、全体試験、`main` へのマージ・push、対応Issueの完了処理、タグの作成・push、正式DMGの作成・配布試験、照合ファイルとリリースノート案の引き渡しまで進める。GitHub Releasesの下書き作成・公開は含めない。
+- `main` への反映を含む依頼では、[開発ブランチのpush前に確認すること](docs/test-and-specification.md#開発ブランチのpush前に確認すること)に従い、全体試験の完了・成功を確認して結果をユーザーに報告するまで、pushもその権限承認要求も行わない。
+- `release/X.Y.Z` で「リリース準備まで進めて」と依頼されたら、[リリース準備スキル](.agents/skills/storymap-release/SKILL.md)で対象変更のローカルコミット、全体試験と結果報告、開発ブランチのpush、`main` へのマージ・push、対応Issueの完了処理、タグの作成・push、正式DMGの作成・配布試験、照合ファイルとリリースノート案の引き渡しまで進める。GitHub Releasesの下書き作成・公開は含めない。
 
 ### Phaseと進捗の記載
 

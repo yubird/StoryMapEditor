@@ -4,7 +4,7 @@
 
 | 進行中の計画・概要 | 計画・進捗 | 対応する現行仕様 |
 | --- | --- | --- |
-| 1.8.2 作品データの変更権限と受け渡しを整理し、保存・履歴を中心に実装と試験を見直す（[#31](https://github.com/yubird/StoryMapEditor/issues/31)） | [Step 2完了・次は試験設計](1.8.2/README.md)・[Step 1の結果](1.8.2/investigation.md)・[Step 2の設計方針](1.8.2/architecture.md) | [保存](../specs/L1/io.package-file.md)・[作業領域](../specs/L2/io.workspace.md)・[履歴](../specs/L3/model.work-history.md)・[試験の選定](../test-and-specification.md#実装中の試験範囲) |
+| 1.8.2 作品データの変更権限と受け渡しを整理し、保存・履歴を中心に実装と試験を見直す（[#31](https://github.com/yubird/StoryMapEditor/issues/31)） | [先行改修の範囲を確認待ち](1.8.2/README.md)・[Step 1の結果](1.8.2/investigation.md)・[Step 2の設計方針](1.8.2/architecture.md)・[Step 3の試験選定表](1.8.2/test-strategy.md) | [保存](../specs/L1/io.package-file.md)・[作業領域](../specs/L2/io.workspace.md)・[履歴](../specs/L3/model.work-history.md)・[試験の選定](../test-and-specification.md#実装中の試験範囲) |
 
 リリースはパッチも含めて版ごとに、独立した計画は作業ごとに着手時に登録する。`main` にマージしたら完了欄に移す。[計画と作業フォルダの運用](../specs/application-version.md#文書の役割と保存形式との区別)
 
