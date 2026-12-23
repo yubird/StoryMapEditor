@@ -1,3 +1,7 @@
+/**
+ * @file 地域と間取りを順に検証し、作業領域に渡すモデルごとに受信確認を待つ。
+ * @see [作品の作業領域](../../../docs/specs/L2/io.workspace.md)
+ */
 /// <reference lib="webworker" />
 import { WorkPackage } from '../persistence/work-package.ts';
 import { restorePackageFloorplan } from '../persistence/package-file.ts';

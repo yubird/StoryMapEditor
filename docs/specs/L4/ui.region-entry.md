@@ -18,6 +18,7 @@
 | --- | --- | --- | --- |
 | 実装 | `EditorDocumentSession.openWorkRegion / Editor.openFloorplan` | 準備状態を確認して対象の図面を開く | [document-session.ts](../../../src/app/document-session.ts)・[editor.ts](../../../src/app/editor.ts) |
 | 実装 | `Editor.validationChanged / updatePlanAction` | 間取りの検証結果を操作欄と開いているメニューに反映する | [editor.ts](../../../src/app/editor.ts) |
+| 実装 | `WorldRegionValidation.begin` | 地域の検証結果から入場状態を更新し、失敗を画面へ伝える | [region-validation.ts](../../../src/modes/world/region-validation.ts) |
 | 実装 | `validate` | 地域と配下の間取りやサムネイルを検証し、その結果を通知する | [region-validation.worker.ts](../../../src/features/world/region-validation.worker.ts) |
 | 実装 | `EditorFeedback.beginHistoryLoading / finishLoading` | 地域をまたぐ履歴復元の操作制限と進行表示を管理する | [editor-feedback.ts](../../../src/app/editor-feedback.ts) |
 | 実装 | `EditorFeedback.withSaveProgress` | 進行表示を開き、操作を抑止し、成功時に保存完了通知を表示する | [editor-feedback.ts](../../../src/app/editor-feedback.ts) |
@@ -32,5 +33,7 @@
 | テスト | 読込中表示・Escape抑止・成功と破損と未保存取消後の復帰 | 読み込み中の進捗枠、Escapeによる中断の抑止、成功・失敗・取消後の復帰を確認する | [ui.loading.spec.ts](../../../tests/ST/L4/browser/ui.loading.spec.ts) |
 | テスト | ワールドの別名保存中は共通表示を出しOSメニューを止め成功時に完了通知を出す | 進捗ダイアログのフォーカス枠と保存先選択中の操作抑止、取消と保存完了通知を確認する | [ui.save-progress.e2e.ts](../../../tests/ST/L4/desktop/ui.save-progress.e2e.ts) |
 | テスト | 地域の検証状態と遷移中の読み込みを表示する | 検証待ちと移行中の表示、入場制限、検証中のパレット削除拒否と色の保持を確認する | [ui.region-entry.spec.ts](../../../tests/ST/L4/browser/ui.region-entry.spec.ts) |
+| テスト | 保存元の変わった地域のエラーは通知せず、同じ作品の他地域の失敗は伝える | 同じWorkerからの失敗を地域別に照合する | [ui.region-validation.test.ts](../../../tests/ST/L4/ui.region-validation.test.ts) |
+| テスト | Worker全体の失敗は現在の検証対象に限り、停止後の結果を無視する | 作品全体のエラーとWorker停止時の通知・状態更新を確認する | [ui.region-validation.test.ts](../../../tests/ST/L4/ui.region-validation.test.ts) |
 | テスト | 地域の検証Worker停止後に届いた結果では入場を許可しない | 終了したWorkerの古い結果で入場可能にならないことを確認する | [ui.region-entry.spec.ts](../../../tests/ST/L4/browser/ui.region-entry.spec.ts) |
 | テスト | 間取りへの入場とアンロード後の再入場で読み込み表示を出す | 保存元から取得する間取りの初回入場・再入場で表示が出て、Escapeでも取得中は閉じないことを確認する | [ui.floorplan-entry.spec.ts](../../../tests/ST/L4/browser/ui.floorplan-entry.spec.ts) |

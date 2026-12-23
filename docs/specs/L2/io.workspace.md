@@ -31,9 +31,11 @@
 | 実装 | `draftJSON / draftDocument` | 編集中の地域を数値層の順序とともに退避・復元する | [serialization.ts](../../../src/features/persistence/serialization.ts) |
 | 実装 | Workspace.create / read / write / sweep | 所有者別に作業領域を確保し、世代を確認して読み書き・整理する | [workspace.ts](../../../src/desktop/workspace.ts) |
 | 実装 | PreparedWork.write | 作業データを記録する | [prepared-work.ts](../../../src/features/persistence/prepared-work.ts) |
+| 実装 | `WorldRegionValidation.begin / preparedRegion / dispose` | 検証結果を作業領域へ渡し、保存元に応じて再利用・解放する | [region-validation.ts](../../../src/modes/world/region-validation.ts) |
 | 実装 | `validate / deliver` | 検証済みモデルと目録・PNGを単位ごとに渡す | [region-validation.worker.ts](../../../src/features/world/region-validation.worker.ts) |
 | 実装 | `installWorkspaceIPC` | ウィンドウからの作業領域の読み書き・解放を所有者別の処理につなぐ | [workspace-ipc.ts](../../../src/desktop/workspace-ipc.ts) |
 | 実装 | `PreparedWork.stage / region / dispose` | 編集状態の退避、準備済みモデルの読込と作業領域の解放を行う | [prepared-work.ts](../../../src/features/persistence/prepared-work.ts) |
+| テスト | 退避待ちに古くなった結果は破棄し、次の地域へ進む応答だけを返す | 保存元の交代、終了と間取り書込失敗時に、後続の応答と入場可否を確認する | [ui.region-validation.test.ts](../../../tests/ST/L4/ui.region-validation.test.ts) |
 | テスト | 作業セッションの世代、所有者、書き込み失敗と終了時の整理 | 作業ファイルの世代、所有者、書き込み失敗と整理を確認する | [io.workspace.test.ts](../../../tests/ST/L2/io.workspace.test.ts) |
 | テスト | 製品版の作業領域をIPCで読み書きし、終了時に整理する | 同じ一時領域で2プロセスを起動し、他方のセッションの読み込み拒否、片方の終了後の読み書き・世代更新と終了時の整理を確認する | [io.workspace.e2e.ts](../../../tests/ST/L2/desktop/io.workspace.e2e.ts) |
 | テスト | 作業領域の初期化に失敗した地域は入場できず、作品を開き直すと再試行できる | 初期化失敗時に入場を制限し、作品を開き直して再試行できることを確認する | [io.workspace.e2e.ts](../../../tests/ST/L2/desktop/io.workspace.e2e.ts) |

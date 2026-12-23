@@ -1,3 +1,7 @@
+/**
+ * @file 作品ごとの一時領域を管理し、所有者と書き込み世代を照合する。
+ * @see [作品の作業領域](../../docs/specs/L2/io.workspace.md)
+ */
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { readFile, rename, rm, unlink, writeFile } from 'node:fs/promises';

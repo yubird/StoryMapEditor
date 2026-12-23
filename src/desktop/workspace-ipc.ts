@@ -1,3 +1,7 @@
+/**
+ * @file 文書ウィンドウからの作業領域の要求を確認し、所有者を指定して処理を渡す。
+ * @see [作品の作業領域](../../docs/specs/L2/io.workspace.md)
+ */
 import { ipcMain, type IpcMainInvokeEvent } from 'electron';
 import { Workspace } from './workspace.js';
 

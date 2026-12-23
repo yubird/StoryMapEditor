@@ -1,5 +1,5 @@
 /**
- * @file 保存・履歴で導入済みのファイル概要、仕様への参照と逆方向のリンクを点検する。
+ * @file 保存・履歴・地域検証で導入済みのファイル概要、仕様への参照と逆方向のリンクを点検する。
  * @see [レイヤーと配置](../docs/test-and-specification.md#レイヤーと配置)
  */
 import { readFileSync, statSync } from 'node:fs';
@@ -18,14 +18,21 @@ const pilot = [
   'src/desktop/main.ts',
   'src/desktop/preload.cts',
   'src/desktop/project-save.ts',
+  'src/desktop/workspace-ipc.ts',
+  'src/desktop/workspace.ts',
   'src/features/persistence/prepared-work.ts',
   'src/features/persistence/region-read.ts',
   'src/features/persistence/work-session.ts',
+  'src/features/world/region-validation.worker.ts',
   'src/models/commands.ts',
   'src/modes/world/editor.ts',
+  'src/modes/world/region-validation.ts',
   'src/modes/world/view.ts',
   'src/modes/world/work-storage.ts',
+  'tests/ST/L2/desktop/io.workspace.e2e.ts',
+  'tests/ST/L2/io.workspace.test.ts',
   'tests/ST/L4/browser/ui.region-entry.spec.ts',
+  'tests/ST/L4/ui.region-validation.test.ts',
   'tests/ST/L4/ui.workspace-stop.test.ts',
   'tests/ST/L5/browser/editor.package-open.spec.ts',
   'tests/ST/L5/desktop/editor.palette.e2e.ts',
