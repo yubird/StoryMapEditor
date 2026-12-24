@@ -50,6 +50,7 @@
 | 初期作品を作る | [openFixture](../../../tests/helpers/editor-workspace.ts) | 条件を設定したモデルを [encodeFixture](../../../tests/helpers/package-codec.ts) で作品にして選択する。旧版原本の検証には使わない。 |
 | 保存結果を引き継ぐ | [downloadWork](../../../tests/helpers/editor-workspace.ts) | 保存ボタンを押して作品のバイト列を取得する。どの操作の直後で保存するかは各ケースが決める。 |
 | 内容を比較する | `readSavedModel` | 保持したバイト列を解析する。[地域](../../../tests/helpers/region-editor.ts)は比較用JSON、[間取り](../../../tests/helpers/floorplan-editor.ts)は表示位置を除いたJSON、[共通](../../../tests/helpers/editor-workspace.ts)はモデルとして解析し表示位置の有無を選ぶ。保存内容だけを確認する箇所は従来の `saved(page)` を使える。 |
+| 保存用の表現を比較する | [readSavedProject](../../../tests/helpers/editor-workspace.ts) | 保存した作品を読み、間取りを含む地域を `projectJSON` で保存用の表現に戻して表示位置を除く。パレットの参照や通行指定を確認する。再読込には元のバイト列を使う。 |
 | 同じ作品を開く | [openSavedWork](../../../tests/helpers/editor-workspace.ts) | 保持したバイト列をファイル選択へ直接渡す。画面リロード、[地域・施設への入場と表示位置](../../../tests/helpers/canvas.ts)はケースに合わせて行う。 |
 
 例えば[床の編集](../../../tests/ST/L5/browser/editor.walkability.spec.ts)ではUndo前のバイト列を変数に保持する。Undo後の画面で再度保存しても、先に保持した作品を開ける。比較用モデルから作り直すと、地域IDや日時が試験用の値に置き換わり、実際の保存結果を検証できない。
@@ -108,8 +109,8 @@ Q22で合意した48件すべての受け渡しを変更した。
 | [editor.directions-and-stairs.spec.ts](../../../tests/ST/L5/browser/editor.directions-and-stairs.spec.ts) | 行き先を辺中央へ設置し交差点へドラッグ・Undo/Redo・4分割と保存 | 地域と道路を生成 | 位置と分割座標 |
 | [editor.directions-and-stairs.spec.ts](../../../tests/ST/L5/browser/editor.directions-and-stairs.spec.ts) | 2m幅の街道・道への設置と左右にはみ出す移動・保存 | 地域と道路を生成 | 道幅と警告状態 |
 | [editor.facility-resize.spec.ts](../../../tests/ST/L5/browser/editor.facility-resize.spec.ts) | 駅・施設の出入り口は個別追加削除・0個保存・再追加・Undo／Redoが可能 | 駅・施設を生成 | 出入り口0件の状態と再追加 |
-| [editor.fill-palette.spec.ts](../../../tests/ST/L5/browser/editor.fill-palette.spec.ts) | 名前付きパレットの管理・使用中の複数要素への反映・モード分離・参照保存 | 施設と間取りを生成 | 名前付き色と使用先 |
-| [editor.fill-palette.spec.ts](../../../tests/ST/L5/browser/editor.fill-palette.spec.ts) | 新規部屋と敷地内の道は通行指定を追加せず保存できる | 施設と間取りを生成 | 敷地内の道と通行指定の有無 |
+| [editor.palette.spec.ts](../../../tests/ST/L5/browser/editor.palette.spec.ts) | 名前付きパレットの管理・使用中の複数要素への反映・モード分離・参照保存 | 施設と間取りを生成 | 名前付き色と使用先 |
+| [editor.walkability.spec.ts](../../../tests/ST/L5/browser/editor.walkability.spec.ts) | 新規部屋と敷地内の道は通行指定を追加せず保存できる | 施設と間取りを生成 | 敷地内の道と通行指定の有無 |
 | [editor.name-to-facility.spec.ts](../../../tests/ST/L5/browser/editor.name-to-facility.spec.ts) | 名称範囲から未登場・出入り口なしの施設に変換し保存と履歴を維持 | 名称範囲のある地域を生成 | 変換した施設と出入り口 |
 | [editor.range-appearance.spec.ts](../../../tests/ST/L5/browser/editor.range-appearance.spec.ts) | 地域の名称範囲：常時表示・名前付き色・半透明・Undo・PNG・保存 | 地域または間取りを生成 | 名称範囲と色・表示 |
 | [editor.range-appearance.spec.ts](../../../tests/ST/L5/browser/editor.range-appearance.spec.ts) | 間取りの名称範囲：常時表示・名前付き色・半透明・Undo・PNG・保存 | 地域または間取りを生成 | 名称範囲と色・表示 |

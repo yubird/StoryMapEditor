@@ -4,7 +4,7 @@
  */
 import { parseFloorplan, restoreFloorplan } from '../../../src/features/floorplan/persistence.ts';
 import { test } from 'node:test';
-import { deepStrictEqual, strictEqual, rejects, throws } from 'node:assert/strict';
+import assert, { deepStrictEqual, strictEqual, rejects, throws } from 'node:assert/strict';
 import { createDocument, addFacility } from '../../../src/features/map/document.ts';
 import { createFloorplan } from '../../../src/features/floorplan/document.ts';
 import { encodePackage, packageFloorplanIds, packageMapDocument, loadPackageFloorplan, unloadPackageFloorplan } from '../../../src/features/persistence/package-file.ts';
@@ -18,6 +18,9 @@ import { createPackageZip, PackageZip } from '../../../src/features/persistence/
 import { readdir, readFile } from 'node:fs/promises';
 import { officialSamplePath } from '../../../scripts/official-sample.ts';
 import { TILED_WORK_FORMAT } from '../../../src/features/persistence/work-tiles.ts';
+import { WorkPackage } from '../../../src/features/persistence/work-package.ts';
+import { fillUserPresets } from '../../helpers/package-codec.ts';
+import { sampleFiles } from '../../helpers/package-sample.ts';
 
 test('v12.0以降の公式サンプルの保存形式が各版のフォルダ名と一致する', /** 初版と現行版を含む各版の目録を確認する。@param なし @returns 検証完了 */ async () => {
   const root = new URL('../../../', import.meta.url);
@@ -133,4 +136,41 @@ test('JSONとして読めない間取りもマップ保存で元のバイト列�
   await rejects(/** JSON構文エラーを確認する。@param なし @returns 検証 */ () => loadPackageFloorplan(doc, doc.facilities[0], source));
   const saved = await PackageStore.open(await encodePackage(doc, packageFloorplanIds(source.region), source));
   deepStrictEqual(await saved.floorplanBytes(id), files.get(path));
+});
+
+test('14.0の戸・窓・光源・移動手段は各40件を保存往復し、標準込み41件を拒否する', /** 各一覧の上限と標準分の除外を検証する。@param なし @returns 完了 */ async () => {
+  const files = sampleFiles();
+  fillUserPresets(files, 39);
+  const work = await WorkPackage.open(await createPackageZip(files));
+  const updated = await WorkPackage.open(await work.replaceFixturePresets(work.fixturePresets));
+  const saved = await WorkPackage.open(await updated.encodeWorld(updated.drawingBase(), new Date().toISOString()));
+  assert.equal(saved.fixturePresets.doors.length, 40);
+  assert.equal(saved.fixturePresets.windows.length, 40);
+  assert.equal(saved.lightPresets.length, 40);
+  assert.equal(saved.travelModes.length, 40);
+  const data = await saved.copyFiles();
+  for (const [path, key, message] of [
+    ['fixture-presets.json','doors',/戸のプリセット.*40件/],
+    ['fixture-presets.json','windows',/窓のプリセット.*40件/],
+    ['light-presets.json','presets',/光源プリセット.*40件/],
+    ['travel-presets.json','presets',/移動手段.*40件/]
+  ] as const) {
+    const raw = JSON.parse(new TextDecoder().decode(data.get(path)));
+    assert.equal(raw[key].length, 39);
+    raw[key].push({ ...raw[key][0], id: crypto.randomUUID(), name: '超過' });
+    const bad = new Map(data);
+    bad.set(path, new TextEncoder().encode(JSON.stringify(raw)));
+    await assert.rejects(WorkPackage.open(await createPackageZip(bad)), message);
+  }
+  for (const kind of ['doors', 'windows'] as const) {
+    const fixtures = structuredClone(saved.fixturePresets);
+    fixtures[kind].push({ ...fixtures[kind][1], id: crypto.randomUUID(), name: '超過' });
+    await assert.rejects(saved.replaceFixturePresets(fixtures), /40件/);
+  }
+  for (const key of ['lightPresets', 'travelModes'] as const) {
+    const state = saved.drawingBase();
+    if (key === 'lightPresets') state.lightPresets!.push({ ...saved.lightPresets[1], id: crypto.randomUUID() });
+    else state.travelModes.push({ ...saved.travelModes[1], id: crypto.randomUUID() });
+    await assert.rejects(saved.encodeWorld(state, new Date().toISOString()), /40件/);
+  }
 });

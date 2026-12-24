@@ -23,7 +23,7 @@
 | 実装 | `amendPosition` | 現在位置の前後の差分に自動確定した範囲を組み込む | [history.ts](../../../src/features/history/history.ts) |
 | 実装 | `amend` | 履歴位置を維持したまま図面の差分を補正する | [work-history.ts](../../../src/features/history/work-history.ts) |
 | 実装 | `peekRegion` | 対象地域の履歴位置を調べる | [work-history.ts](../../../src/features/history/work-history.ts) |
-| テスト | 共通のモード別スナップショットと履歴復元 | 変更していないデータを共有して履歴を復元する | [model.shared-performance.test.ts](../../../tests/UT/L3/model.shared-performance.test.ts) |
+| テスト | 共通のモード別スナップショットと履歴復元 | 変更していないデータを共有して履歴を復元する | [model.history.test.ts](../../../tests/UT/L3/model.history.test.ts) |
 | テスト | 作品履歴は位置をまたぎ、保存時点と分岐後の編集を区別する | 編集通番と保存・取消・やり直し・履歴外の変更を照合する | [model.work-history.test.ts](../../../tests/UT/L3/model.work-history.test.ts) |
 | テスト | 大きな地域の塗り差分は16 MiB付近で古い履歴から整理する | 容量上限付近の履歴整理と差分の復元を確認する | [model.work-history.test.ts](../../../tests/UT/L3/model.work-history.test.ts) |
 | テスト | 容量を超える大きな編集は最新の一件を残す | 最新の一件だけで容量上限を超えても履歴に残ることを確認する | [model.work-history.test.ts](../../../tests/UT/L3/model.work-history.test.ts) |
@@ -32,4 +32,4 @@
 | テスト | 履歴の途中で派生値を確定しても編集通番・保存位置・Redoを保つ | 履歴位置と編集通番の維持を検証する | [model.work-history.test.ts](../../../tests/UT/L3/model.work-history.test.ts) |
 | テスト | 建具プリセットの確定を挟んでも範囲の反映は図面の差分だけを更新する | 図面以外のプリセット変更の保持を検証する | [model.work-history.test.ts](../../../tests/UT/L3/model.work-history.test.ts) |
 | 実装 | replaceDraftId | 下書きの再指定・削除を履歴へ反映する | [work-history.ts](../../../src/features/history/work-history.ts) |
-| テスト | 画像の再指定と削除をUndo・Redoの両側に反映し、消えた図面を保存しない | 画像の参照を置き換え、無効な履歴を除く | [model.draft-images.test.ts](../../../tests/UT/L3/model.draft-images.test.ts) |
+| テスト | 画像の再指定と削除をUndo・Redoの両側に反映し、消えた図面を保存しない | 画像の参照を置き換え、無効な履歴を除く | [model.work-history.test.ts](../../../tests/UT/L3/model.work-history.test.ts) |

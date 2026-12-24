@@ -1,8 +1,11 @@
 /**
  * @file ブラウザ試験で初期作品の生成、作品の保存、比較用の解析とファイル選択を扱う。
+ * @see [fixtureと補助処理](../../docs/test-and-specification.md#fixtureと補助処理)
  */
 import { setSwitch } from './switch.ts';
 import { enterFloorplan, enterRegionFromWorld } from './canvas.ts';
+import { readPackageModel } from './package.ts';
+import { projectJSON } from '../../src/features/persistence/serialization.ts';
 import { parseMapModel } from '../../src/features/persistence/files.ts';
 import { CANVAS_METRICS } from '../../src/features/canvas/metrics.ts';
 import { decodeFixture, encodeFixture } from './package-codec.ts';
@@ -37,6 +40,18 @@ export async function openSavedWork(page: Page, buffer: Buffer, name = 'saved.sm
  */
 export async function openFixture(page: Page, doc: MapDocument, name = 'fixture.smepkg'): Promise<void> {
   await openSavedWork(page, await encodeFixture(JSON.stringify(doc)), name);
+}
+
+/** 作品を保存し、表示位置を除いた保存用の表現で比較する。@param page 画面 @returns 比較用の地域文書 */
+export async function savedProject(page: Page): Promise<MapDocument> {
+  return readSavedProject(await downloadWork(page));
+}
+
+/** 保存した地域と間取りを復元し、色参照などを保存用JSONの形で取り出す。@param work 作品のバイト列 @returns 表示位置を除いた地域 */
+export async function readSavedProject(work: Buffer<ArrayBuffer>): Promise<MapDocument> {
+  const doc = JSON.parse(projectJSON(await readPackageModel(new Blob([work]))));
+  delete doc.viewport;
+  return doc;
 }
 
 /** 保存した作品を比較用に解析する。@param work 作品のバイト列 @param withViewport 表示状態を含めるか @returns 比較用の文書 */

@@ -35,17 +35,19 @@ npm run test:system -- --layer L2
 
 ## 試験ファイルの分割候補
 
-Q24で全試験の目的と仕様参照を点検した。下表は独立した目的を特定できた代表例。**分割の実施は未決定。** ケースの移動を提案するときは移動元と移動先、入力の準備、引き継ぐ期待結果、試験ルートと仕様リンクへの影響を示す。
+Q24で候補とした7ファイルをQ25のA案で整理した。**分ける基準は、入力を独立して用意でき、期待結果を別々に判定できること。** 同じ機能で使う試験を同居させる場合も、個々のケースを結合するかは別に判断する。移動前に対象と移管先、初期入力、後続で使う結果、実行ルートと仕様リンクへの影響を示す。
 
-| 優先して確認するファイル | 分けられる目的 | 判断の根拠 |
+| 段階と対象 | 整理後の配置と件数 | 残す検証の違い |
 | --- | --- | --- |
-| [共通処理のUT](../../../tests/UT/L3/model.shared-performance.test.ts) | 履歴の復元、形状検索の更新、ブラシの無変更判定 | 3件とも入力を独立に作る。それぞれ履歴・索引・ブラシの変更で選びたい。既存の同目的のUTに移せるかを先に確認する。 |
-| [塗りつぶしとパレットのST](../../../tests/ST/L5/browser/editor.fill-palette.spec.ts) | 塗りつぶしの境界、共有色の編集、通行指定を生成しない保存 | パレットの操作が要らない保存試験が2件あり、機能名から見つけにくい。 |
-| [作品形式のUT](../../../tests/UT/L1/io.work-fixtures.test.ts) | 建具の読込・保存、トンネルやルートの受理条件、旧形式の扱い | 建具の設定変更と経路の保存形式変更で見るべきケースが違う。サンプルの準備を共有できても同じファイルである必要はない。 |
-| [製品版メニューのST](../../../tests/ST/L4/desktop/ui.application-menu.e2e.ts) | 選択フィルターの操作、ヘルプ表示、同梱言語・版の照合 | 配布物を検査する条件と、編集中の画面操作を検査する条件が異なる。 |
-| [地域モデルのUT](../../../tests/UT/L3/model.region-document.test.ts) | 行列編集、出入り口の配置、線路や方位の保存検証 | 行列操作がなくても成立する配置・保存のケースを分けられる。 |
-| [行き先と線路のUT](../../../tests/UT/L3/model.directions-and-track-tiles.test.ts) | 行き先の下地判定、分岐線の切断、保存形式の分割数 | 同じ図面上でも入力の条件と期待値が独立している。 |
-| [下書き画像のUT](../../../tests/UT/L3/model.draft-images.test.ts) | 画像ファイルの受理、再指定・削除後の履歴 | 履歴の試験は画像のデコードや読取上限の検査から独立している。 |
+| ① 塗りつぶしとパレット 12件 | [塗りつぶし](../../../tests/ST/L5/browser/editor.brush-fill.spec.ts)3、[パレット](../../../tests/ST/L5/browser/editor.palette.spec.ts)7、[通行指定](../../../tests/ST/L5/browser/editor.walkability.spec.ts)2 | 塗りつぶし後の作図再開、色の参照、敷地と道路の保存を区別する。色参照や通行指定は[保存した作品を復元して保存用の表現で比較する](../../../tests/helpers/editor-workspace.ts)。 |
+| ① 行き先と線路 6件 | [行き先](../../../tests/UT/L3/model.directions.test.ts)4、[線路](../../../tests/UT/L3/model.track-segments.test.ts)1、[分割数](../../../tests/UT/L3/model.map-model.test.ts)1 | 下地判定、分岐線の切断、図面を読む条件を区別する。 |
+| ① 下書き画像 7件 | [画像の受理](../../../tests/UT/L3/model.draft-images.test.ts)6、[作品履歴](../../../tests/UT/L3/model.work-history.test.ts)1 | 再指定と削除は画像IDの履歴を検証するため、[保存・履歴](../../../tests/routes/history-save.json)の対象にもなる。 |
+| ② 共通処理 3件 | [図面履歴](../../../tests/UT/L3/model.history.test.ts)、[形状検索](../../../tests/UT/L3/model.shape-index.test.ts)、[形状ブラシ](../../../tests/UT/L3/model.shape-brush.test.ts)各1 | 編集範囲外の参照共有、索引の更新、塗り直しで変更がない場合の扱いを個別に選べる。 |
+| ② 地域モデル 16件 | [行列と方位](../../../tests/UT/L3/model.region-document.test.ts)4、[寸法](../../../tests/UT/L3/model.wide-region.test.ts)1、[座標](../../../tests/UT/L3/model.object-coordinates.test.ts)1、[地形選択](../../../tests/UT/L3/model.terrain-selection.test.ts)1、[保存復元](../../../tests/UT/L3/model.map-model.test.ts)2、[図面履歴](../../../tests/UT/L3/model.history.test.ts)1、[出入り口](../../../tests/UT/L3/model.entrances.region.test.ts)2、[線路と駅](../../../tests/UT/L3/model.track-segments.test.ts)3、[段差](../../../tests/UT/L3/model.terrain-steps.test.ts)1 | Q26のA案で地域サイズは独立維持。初期状態が2,048列×16行の上下限と、2,047列から1列追加した直後の上限をそれぞれ検証する。 |
+| ③ 作品形式 27件 | [建具](../../../tests/UT/L1/io.work-fixtures.test.ts)11、[コメント](../../../tests/UT/L1/io.package-file.comments.test.ts)3、[形式](../../../tests/UT/L1/io.package-file.format.test.ts)4、[光源](../../../tests/UT/L1/io.package-file.lights.test.ts)4、[トンネル](../../../tests/UT/L1/io.package-file.tunnels.test.ts)2、[ルート](../../../tests/UT/L1/io.package-file.routes.test.ts)2、[共通の上限](../../../tests/UT/L1/io.package-file.test.ts)1 | [版別サンプルの読込と加工](../../../tests/helpers/package-sample.ts)を共有する。棟・窓と天井灯の保存往復や、4種類のプリセット上限を同じ作品で調べるケースは分断しない。 |
+| ④ 製品版メニュー 8件 | [OSメニューとAbout](../../../tests/ST/L4/desktop/ui.application-menu.e2e.ts)2、[ガイドとライセンス](../../../tests/ST/L4/desktop/ui.application-menu.help.e2e.ts)1、[選択フィルター](../../../tests/ST/L4/desktop/ui.application-menu.selection-filter.e2e.ts)4、[同梱言語](../../../tests/ST/L6/release/desktop/release.locales.e2e.ts)1 | 画面を開かずに配布物の内容を調べる同梱言語だけをL6へ移した。 |
+
+**操作ガイドの分担（Q27）**　説明と機能の一致、目次や本文のリンク先、掲載画像・キャプションの妥当性は[操作ガイド・ライセンス照合スキル](../../../.agents/skills/storymap-review-guide-license/SKILL.md)で確認する。製品版STでは章数・章名・本文・掲載画像数を固定しない。実際の目次から各章・節を開き、通常幅と狭い幅で画像の読み込み、横幅、末尾までのスクロール、前後の章と目次への移動を調べる。閲覧中の権限制限・通信、ウィンドウ復元、ライセンスの同梱と表示、閉じた後の未保存状態とUndoも同じ編集セッションで検証する。
 
 一方、[PNGの保存先選択と取消](../../../tests/ST/L6/png/desktop/png.export.e2e.ts)では、出力した図面をそのまま使い未保存確認とUndoを検証する。別の図面で後半を始めると、PNG出力が履歴を増やした場合に検出できない。この操作列は維持する。
 
@@ -115,7 +117,7 @@ Step 4で[地域の再入場と照会](../../../tests/routes/region-entry.json)�
 **試験中にほかのアプリからフォーカスを奪う回数を、検証内容と安定性を保てる範囲で減らす（Q14）。** 全件のバックグラウンド化や実行コマンドの分割は前提にしない。
 
 - Step 4では[保存・履歴の試験](../../../tests/ST/L5/desktop/editor.work-history.e2e.ts)で、[共通ヘルパー](../../../tests/helpers/desktop-editor.ts)の `focusPage` や `invokeMenu` が操作のたびに前面化する必要があるかを確認する。対象画面を直接指定でき、結果が変わらない箇所から再取得を減らす。
-- [ヘルプや選択フィルターのフォーカス移動](../../../tests/ST/L4/desktop/ui.application-menu.e2e.ts)など、前面化自体の検証や正しい入力先の確保に必要な処理は残す。製品の通常起動やメニューの動作は変えない。
+- [ヘルプ](../../../tests/ST/L4/desktop/ui.application-menu.help.e2e.ts)や[選択フィルター](../../../tests/ST/L4/desktop/ui.application-menu.selection-filter.e2e.ts)のフォーカス移動など、前面化自体の検証や正しい入力先の確保に必要な処理は残す。製品の通常起動やメニューの動作は変えない。
 - [Step 5の比較結果](evaluation.md#デスクトップ試験のフォーカス)を参照。同じ操作列で、実行中に別アプリから試験アプリへフォーカスが移った回数と、繰り返し実行時の成否を比較する。前面化を省くと検証が欠けたり不安定になったりする箇所は従来の動作を維持する。
 
 ## 先行改修の範囲

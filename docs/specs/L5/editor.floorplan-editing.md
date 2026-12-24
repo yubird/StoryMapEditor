@@ -164,6 +164,7 @@ Shiftを押したままクリックすると候補を初期形状として名称
 | 実装 | `placementCells / drawInitialPlacement` | 3モード共通の初期形状と配置候補の描画 | [initial-placement.ts](../../../src/features/placed-assets/initial-placement.ts) |
 | 実装 | `formatShapeMeasurements` | 占有面積と外接寸法を求める | [area.ts](../../../src/features/canvas/area.ts) |
 | 実装 | `resizeWallFixtures` | 伸縮後の壁に残る建具と除く建具を分ける | [wall-resize.ts](../../../src/features/floorplan/wall-resize.ts) |
+| テスト | 施設出入り口の方向・上限・形状追従・保存検証 | 地域の施設外形と出入り口の配置条件を照合する | [model.entrances.region.test.ts](../../../tests/UT/L3/model.entrances.region.test.ts) |
 | テスト | 地域のShift列選択・外周切詰め・キャンセル・Undo/Redo | 連続した列を選択して外周を削除し、取消と再実行の結果を比べる | [ui.line-selection.spec.ts](../../../tests/ST/L4/browser/ui.line-selection.spec.ts) |
 | テスト | 道路だけ・地形だけ・両方の消去を地域と間取りで選択 | 地形と道路が重なる位置で対象を選び分ける | [editor.erase-roads.spec.ts](../../../tests/ST/L5/browser/editor.erase-roads.spec.ts) |
 | テスト | 施設・地域の駅のアンカー操作中に基準セルと分割セル数を表示 | 外接寸法を基準セルと端数に分けて表示する | [editor.resize-size.spec.ts](../../../tests/ST/L5/browser/editor.resize-size.spec.ts) |

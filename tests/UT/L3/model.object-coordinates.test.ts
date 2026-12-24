@@ -1,12 +1,12 @@
 /**
- * @file 設置物の位置や図面の分割数が変わっても形状に対する名称の位置を保つことを確認する。
+ * @file 施設の原点より左にあるセルや設置物の名称位置を図面の座標に正しく換算できることを確認する。
  * @see [編集モデル](../../../docs/specs/L3/model.document.md)
  */
 import { snapObject } from '../../../src/features/placed-assets/object-snap.ts';
 import { applyPalette } from '../../../src/features/palette/palette.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createDocument, addFacility } from '../../../src/features/map/document.ts';
+import { createDocument, addFacility, facilityCells } from '../../../src/features/map/document.ts';
 import { createFloorplan, addPlanEdge } from '../../../src/features/floorplan/document.ts';
 import { makeObject, normalizeObject, objectLabelPosition, objectBounds, objectContains, objectCells, objectPlacementError, objectsOverlap } from '../../../src/features/placed-assets/objects.ts';
 import { objectOverlapsWall, WALL_THICKNESS_METERS } from '../../../src/features/placed-assets/object-wall-snap.ts';
@@ -16,7 +16,7 @@ import { encodePackage } from '../../../src/features/persistence/package-file.ts
 import { readPackageModel } from '../../helpers/package.ts';
 import { History } from '../../../src/features/history/history.ts';
 import { cell, point, position, rectangle } from '../../../src/utils/grid.ts';
-import type { Division } from '../../../src/models/map.ts';
+import { type Division } from '../../../src/models/map.ts';
 
 /** 全面床の検証用文書を用意する。@param n 分割数 @returns 文書と間取り */
 function setup(n: Division = 4) {
@@ -112,3 +112,7 @@ async function anchoredEditing(): Promise<void> {
   assert.equal(before.x + before.width, after.x + after.width); assert.equal(before.y + before.height, after.y + after.height); assert.deepEqual(resized.label, snapped.label); assert.equal(objectOverlapsWall(plan, resized), false);
 }
 test('小数位置の左上ブラシ拡張と右下の壁を固定したサイズ変更', anchoredEditing);
+
+/** 固定原点から左に伸びる形状を保持する。@param なし @returns なし */
+function negativeShape(): void { const doc = createDocument(16, 16), f = addFacility(doc, 3, 3); f.cells.push('-1,0'); assert.equal(f.origin.X, 3); assert.equal(f.cells.length, 17); assert.equal(facilityCells(f, 4).includes('11,12'), true); }
+test('ブラシ形状は固定原点より左にも伸ばせる', negativeShape);

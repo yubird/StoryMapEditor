@@ -1,5 +1,6 @@
 /**
  * @file 図面の座標変換、施設選択と地域・間取り・階の移動を補助する。
+ * @see [fixtureと補助処理](../../docs/test-and-specification.md#fixtureと補助処理)
  */
 import { dropdownFor } from './dropdown.ts';
 import { expect, type Page } from '@playwright/test';
@@ -116,6 +117,11 @@ export async function enterFirstFloorplan(page: Page, doc: MapDocument): Promise
  */
 export async function enterFirstFloorplanAtOrigin(page: Page, doc: MapDocument): Promise<void> {
   await enterFirstFloorplan(page, doc);
+  await resetStage(page);
+}
+
+/** 分割セルの操作に合わせて図面の原点を表示する。@param page 画面 @returns スクロール完了 */
+export async function resetStage(page: Page): Promise<void> {
   await page.locator('#stage').evaluate(
     /** 原点を表示する。@param stage スクロール領域 @param margin 余白 @returns なし */
     (stage, margin) => stage.scrollTo(margin, margin), CANVAS_METRICS.viewMarginPx);

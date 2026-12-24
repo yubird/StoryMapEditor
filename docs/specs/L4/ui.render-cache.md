@@ -84,7 +84,7 @@
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
 | 実装 | `shapePaths / connectedEdge` | 形状の塗りと輪郭をまとめ、二重枠の角をつなぐ | [shape-paths.ts](../../../src/features/canvas/shape-paths.ts) |
-| テスト | 共通のブロック形状検索と編集後の更新 | 形状の編集後に検索結果が更新されることを確認する | [model.shared-performance.test.ts](../../../tests/UT/L3/model.shared-performance.test.ts) |
+| テスト | 共通のブロック形状検索と編集後の更新 | 形状の編集後に検索結果が更新されることを確認する | [model.shape-index.test.ts](../../../tests/UT/L3/model.shape-index.test.ts) |
 | テスト | 製品版で地域・間取りのWorker画像生成 | 製品版で地域と間取りの画像生成回数を確認する | [ui.render-cache.worker.e2e.ts](../../../tests/ST/L4/desktop/ui.render-cache.worker.e2e.ts) |
 | テスト | 地域ブラシの生成待ちでも隣接する半透明名称範囲はちらつかない | 画像生成の前後でブラシに隣接する名称範囲の画素を比較する | [ui.render-cache.flicker.spec.ts](../../../tests/ST/L4/browser/ui.render-cache.flicker.spec.ts) |
 | テスト | 間取りの壁端キャッシュはT字・連続壁・逆向きと編集後の無効化に対応する | 壁の接合部の形状と編集後の再計算を照合する | [model.render-cache.floorplan.test.ts](../../../tests/UT/L3/model.render-cache.floorplan.test.ts) |

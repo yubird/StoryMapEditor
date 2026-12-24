@@ -1,8 +1,8 @@
 /**
- * @file 線路の線分を編集しても分岐や駅との接続が整合することを確認する。
+ * @file 線路の編集・保存で分岐と駅の接続や配置条件を保つことを確認する。
  * @see [地域・間取りの線路編集](../../../docs/specs/L5/editor.track-lines.md)
  */
-import { placementError, createPlacementCheck } from '../../../src/features/brush/tracks.ts';
+import { placementError, createPlacementCheck, roadPassable, stationError, stationsError } from '../../../src/features/brush/tracks.ts';
 import { blankFillBoundary } from '../../../src/features/brush/fill.ts';
 import { duplicatePlaced } from '../../../src/features/placed-assets/duplicate.ts';
 import { createFloorplan } from '../../../src/features/floorplan/document.ts';
@@ -10,13 +10,15 @@ import { createPackageZip } from '../../../src/features/persistence/package-zip.
 import { joinPackage } from '../../../src/features/persistence/package-schema.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createDocument, addFacility, addEdge, deleteLine } from '../../../src/features/map/document.ts';
+import { createDocument, addFacility, addEdge, deleteLine, recenterFacility } from '../../../src/features/map/document.ts';
 import { point } from '../../../src/utils/grid.ts';
-import { trackEndpoint, trackPath, hitTrack, cleanTrackConnections, connectTracks, syncStationConnections, trackSegmentError, snapTrackEndpoint } from '../../../src/features/track/geometry.ts';
+import { trackEndpoint, trackPath, hitTrack, cleanTrackConnections, connectTracks, syncStationConnections, trackSegmentError, snapTrackEndpoint, eraseTrackCell } from '../../../src/features/track/geometry.ts';
 import { parseTrackLines, validateTrackLines } from '../../../src/features/track/persistence.ts';
 import { encodePackage, packageMapDocument, loadPackageFloorplan } from '../../../src/features/persistence/package-file.ts';
 import { PackageStore } from '../../../src/features/persistence/package-store.ts';
-import type { TrackSegment } from '../../../src/features/track/model.ts';
+import { type TrackSegment } from '../../../src/features/track/model.ts';
+import { readPackageModel } from '../../helpers/package.ts';
+import { parseMapModel } from '../../../src/features/persistence/files.ts';
 
 /** 分割セル座標から試験線を作る。@param id ID @param ax 始点列 @param ay 始点行 @param bx 終点列 @param by 終点行 @returns 線路 */
 function line(id: string, ax: number, ay: number, bx: number, by: number): TrackSegment { return { id, start: point(ax, ay, 4), end: point(bx, by, 4) }; }
@@ -222,3 +224,55 @@ async function stationEditPersistence(): Promise<void> {
   const loaded = await loadPackageFloorplan(restored, target, store); assert.deepEqual(loaded.trackLines![0].endConnection, { stationId: inside.id });
 }
 test('駅側の自動接続は地域・間取りで保存再読込できる', stationEditPersistence);
+
+/** 分岐を線分で表し、両モードの保存と独立した消去を確認する。@param なし @returns 完了 */
+async function trackPoints(): Promise<void> {
+  const doc = createDocument(16, 16), facility = addFacility(doc, 2, 2), plan = createFloorplan(doc, facility, false); facility.floorplan = plan;
+  for (const surface of [doc, plan]) surface.trackLines = [
+    { id: 'main', start: point(4, 4, 4), end: point(20, 4, 4) },
+    { id: 'branch', start: point(12, 4, 4), end: point(12, 16, 4), startConnection: { trackId: 'main' } },
+  ];
+  assert.deepEqual(await readPackageModel(await encodePackage(doc, new Map())), doc);
+  eraseTrackCell(doc, { x: 6, y: 4 }); assert.equal(doc.trackLines!.length, 1); assert.equal(doc.trackLines![0].startConnection, undefined); assert.equal(plan.trackLines!.length, 2);
+}
+test('分岐線の両モード保存と分岐元の消去・接続解除', trackPoints);
+
+/** 道の上の線路と分断設定・行列編集を検証する。@param なし @returns なし */
+function trackData(): void {
+  const doc = createDocument(20, 20); doc.paint['4,4'] = 'road'; doc.trackLines = [{ id: 'rail', start: point(4, 4, 4), end: point(5, 4, 4) }];
+  assert.equal(roadPassable(doc, '4,4'), true);
+  assert.equal(doc.paint['4,4'], 'road'); assert.throws(deleteTrackColumn, /削除できません/);
+  /** 線路のある列を削除する。@param なし @returns なし */
+  function deleteTrackColumn(): void { deleteLine(doc, 'x', 1); }
+  addEdge(doc, 'left', 1); addEdge(doc, 'top', 1); assert.deepEqual(doc.trackLines![0].start, point(8, 8, 4));
+  const restored = parseMapModel(JSON.stringify(doc)); assert.deepEqual(restored, doc);
+}
+/** 駅の自由配置と施設衝突・範囲外の制約を検証する。@param なし @returns なし */
+function stationData(): void {
+  const doc = createDocument();
+  const station = addFacility(doc, 2, 2, 'station'); assert.equal(station.cells.length, 16); assert.deepEqual(station.entrances, []); assert.equal(stationError(doc, station), undefined);
+  assert.equal(placementError(doc, { ...station, origin: point(16, 8, 4) }), undefined);
+  const offTrack = addFacility(doc, 4, 4, 'station'); assert.equal(stationError(doc, offTrack), undefined);
+  const facility = addFacility(doc, 4, 2);
+  assert.match(placementError(doc, { ...station, origin: facility.origin })!, /他の施設/);
+  assert.match(placementError(doc, { ...facility, origin: station.origin })!, /他の施設/);
+  assert.equal(placementError(doc, { ...station, cells: ['4,4'] }), undefined);
+  assert.match(placementError(doc, { ...station, origin: point(-1, 8, 4) })!, /範囲外/);
+  station.cells.push('-1,0'); recenterFacility(station, 4); assert.equal(stationError(doc, station), undefined);
+  assert.equal(stationsError(doc), undefined);
+}
+/** モデルの項目省略と線路・駅の不正値拒否を検証する。@param なし @returns なし */
+function trackPersistence(): void {
+  const doc = createDocument(); addFacility(doc, 2, 2);
+  const raw = JSON.parse(JSON.stringify(doc)); delete raw.tracks; delete raw.facilities[0].kind;
+  assert.throws(badTrack); raw.facilities[0].kind = 'facility';
+  raw.tracks = { '8,8': { kind: 'single', axis: 'y' } };
+  assert.deepEqual(parseMapModel(JSON.stringify(raw)).tracks, { '8,8': { kind: 'single' } });
+  raw.tracks = { '8,8': { kind: 'triple' } }; assert.throws(badTrack, /線路/);
+  /** 不正な線路種別を読み込む。@param なし @returns なし */
+  function badTrack(): void { parseMapModel(JSON.stringify(raw)); }
+  raw.tracks = {}; raw.facilities[0].kind = 'station'; assert.equal(parseMapModel(JSON.stringify(raw)).facilities[0].kind, 'station');
+}
+test('線路は道を分断せず、現形式の読込・行列編集に対応', trackData);
+test('駅は線路外に配置でき施設衝突と範囲外を拒否', stationData);
+test('線路・駅の保存検証と項目省略の拒否', trackPersistence);

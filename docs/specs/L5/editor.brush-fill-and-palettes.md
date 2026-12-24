@@ -43,12 +43,12 @@
 | 実装 | `enclosedFill / blankFillBoundary` | 閉塞したセル集合を求め、空白地形では地形や線路などを境界にする | [fill.ts](../../../src/features/brush/fill.ts) |
 | 実装 | `BrushLineTool.plannedFill` | 通常・Shiftの予定範囲を描画とクリックで共用する | [line-tool.ts](../../../src/features/brush/line-tool.ts) |
 | 実装 | `floorplanFillCells` | 床材・敷地などのブラシ状態から候補を求める | [brush.ts](../../../src/modes/floorplan/brush.ts) |
-| テスト | 通常とShiftの塗りつぶしはクリック前に内側だけを表示し、元の描き方を保持する | 予定範囲・確定結果・Undoを確認する | [editor.fill-palette.spec.ts](../../../tests/ST/L5/browser/editor.fill-palette.spec.ts) |
+| テスト | 通常とShiftの塗りつぶしはクリック前に内側だけを表示し、元の描き方を保持する | 予定範囲・確定結果・Undoを確認する | [editor.brush-fill.spec.ts](../../../tests/ST/L5/browser/editor.brush-fill.spec.ts) |
 | 実装 | `floorplanFill` | 間取りの壁・塀や描画対象に応じた塗りつぶし範囲を求める | [floorplan-fill.ts](../../../src/features/brush/floorplan-fill.ts) |
 | 実装 | `PaletteEditor` | モード別の一覧、確定・取消を扱う | [editor.ts](../../../src/features/palette/editor.ts) |
 | 実装 | `paletteList` | 色見本と名称を縦のボタングループに並べ、編集一覧も組み立てる | [list.ts](../../../src/features/palette/list.ts) |
-| テスト | 地域・間取りで同じブラシの閉塞内を塗りつぶし、開放拒否とUndo／Redo | 閉塞範囲の塗りつぶしと開放範囲の拒否を確認する | [editor.fill-palette.spec.ts](../../../tests/ST/L5/browser/editor.fill-palette.spec.ts) |
-| テスト | パレット削除の影響調査中を表示し、5件以上は件数でまとめる | 色削除時の使用箇所調査と件数表示を確認する | [editor.fill-palette.spec.ts](../../../tests/ST/L5/browser/editor.fill-palette.spec.ts) |
+| テスト | 地域・間取りで同じブラシの閉塞内を塗りつぶし、開放拒否とUndo／Redo | 閉塞範囲の塗りつぶしと開放範囲の拒否を確認する | [editor.brush-fill.spec.ts](../../../tests/ST/L5/browser/editor.brush-fill.spec.ts) |
+| テスト | パレット削除の影響調査中を表示し、5件以上は件数でまとめる | 色削除時の使用箇所調査と件数表示を確認する | [editor.palette.spec.ts](../../../tests/ST/L5/browser/editor.palette.spec.ts) |
 | テスト | 三つのモードで共通パレットを開き現在のタブだけ編集する | 現在モードのタブだけ編集できることを確認する | [ui.palette.spec.ts](../../../tests/ST/L4/browser/ui.palette.spec.ts) |
 | テスト | 作品用パレット編集は標準色込み40色で追加を止める | 標準色を含む登録数の上限を確認する | [editor.palette.spec.ts](../../../tests/ST/L5/browser/editor.palette.spec.ts) |
 | テスト | 作品目録と地域ポイントの対応を確認し、未展開の地域と間取りを取得する | 色の照会でタイルを展開せず、保存した使用箇所を取得できることを確認する | [model.world.test.ts](../../../tests/UT/L3/model.world.test.ts) |
