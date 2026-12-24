@@ -1,10 +1,12 @@
 /**
- * @file アプリのTypeScriptを解析し、コーディング規約の違反を全件または比較元からの増分で報告する。
+ * @file アプリのTypeScriptをBiomeと関数コメントの規約に沿って検査・整形する。
  * @see [コーディング規約](../docs/coding-standards.md#書式の検査)
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
-import { parseArgs } from 'node:util';
+import { lstatSync, readFileSync, writeFileSync } from 'node:fs';
+import { matchesGlob } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { diff, parseArgs } from 'node:util';
 import { parseSync } from 'rolldown/utils';
 
 /** 引数名を型注釈、初期値、コンストラクタの修飾子から分ける。@param param 引数 @returns 名前。分割代入は未定義 */
@@ -15,8 +17,8 @@ function parameterName(param) {
   return param.name;
 }
 
-/** 実装のある関数と文を検査する。@param file ファイル名 @param source コード @returns 行番号、規則、該当行の一覧 */
-function check(file, source) {
+/** 関数コメントを検査する。@param file ファイル名 @param source コード @param edits 改行候補の記録先 @param bindings 関数ごとのコメント記録先 @returns 指摘一覧 */
+function checkDocs(file, source, edits, bindings) {
   const { program, comments, errors } = parseSync(file, source);
   if (errors.length) throw new Error(file + ' ' + errors[0].message);
   const lines = source.split('\n');
@@ -24,19 +26,13 @@ function check(file, source) {
   for (const text of lines) starts.push(starts.at(-1) + text.length + 1);
   const findings = [];
   const docs = new Map();
-  let code = '';
-  let offset = 0;
   // コメントの後の最初のトークンに結び付け、文字列内のコメント風の記述は扱わない。
   for (const comment of comments) {
-    // 引数の前後にあるコメント中の括弧やカンマを区切りと誤認しない。
-    code += source.slice(offset, comment.start) + ' '.repeat(comment.end - comment.start);
-    offset = comment.end;
     if (comment.type !== 'Block' || !comment.value.startsWith('*') || /@file\b/.test(comment.value)) continue;
     let pos = comment.end;
     while (pos < source.length && /\s/.test(source[pos])) pos++;
     docs.set(pos, comment);
   }
-  code += source.slice(offset);
 
   /** 文字位置に対応する0始まりの行を探す。@param pos 文字位置 @returns 行の添字 */
   function line(pos) {
@@ -58,12 +54,25 @@ function check(file, source) {
   /** コメントの改行と引数の対応を調べる。@param node 関数 @param start 宣言開始位置 @returns なし */
   function checkDoc(node, start) {
     const doc = docs.get(node.start) ?? docs.get(start);
+    // 関数の出現順で照合し、件数が変わらないコメントの移動も検出する。
+    bindings?.push(doc?.value.slice(1).replace(/^[ \t]*\*[ \t]?/gm, '').replace(/\s/g, '') ?? null);
     if (!doc) return report(start, '関数のJSDocがない');
     const body = doc.value.slice(1).replace(/^[ \t]*\*[ \t]?/gm, '').trim();
     const tags = [...body.matchAll(/@(param|returns)\b([^@\n]*)/g)];
-    if (lines[line(doc.start)].trim() !== '/**' || lines[line(doc.end - 1)].trim() !== '*/' ||
+    // 条件演算子内のコールバックでは、Biomeが「? /**」を同じ行に置く。
+    if (!/^\*[ \t]*\r?\n/.test(doc.value) || lines[line(doc.end - 1)].trim() !== '*/' ||
         /[^\s][ \t]*@(?:param|returns)\b/.test(body)) {
       report(doc.start, 'JSDocの開始・概要・各タグ・終了を別の行にする');
+      // 既存の説明とタグをそのまま残す。コード例の改行は手で確認する。
+      if (edits && !/@example\b|```/.test(body)) {
+        const parts = body.split(/\s*(?=@(?:param|returns|throws)\b)|\r?\n/);
+        const prefix = source.slice(starts[line(doc.start)], doc.start).trim() ? '\n' : '';
+        const suffix = source.slice(doc.end, starts[line(doc.end) + 1]).trim() ? '\n' : '';
+        edits.push({ start: doc.start, end: doc.end, text: prefix + '/**\n * ' + parts.join('\n * ') + '\n */' + suffix });
+      }
+    } else if (edits && source.slice(starts[line(doc.start)], doc.start).trimEnd().endsWith(',')) {
+      // 引数の区切り直後のJSDocは改行を補わないと、再整形で前の引数へ移ることがある。
+      edits.push({ start: doc.start, end: doc.start, text: '\n' });
     }
     if (!body || body.startsWith('@')) report(doc.start, '関数の概要がない');
     const params = [];
@@ -90,65 +99,10 @@ function check(file, source) {
     )) report(doc.start, '@paramの数・定義順・説明を確認する');
   }
 
-  /** 指定行の先頭の空白を取得する。@param index 行の添字 @returns 字下げ */
-  function indent(index) {
-    return lines[index].match(/^[ \t]*/)[0];
-  }
-
-  /** 複数行に折り返した引数の配置を調べる。@param node 関数 @returns なし */
-  function checkParams(node) {
-    const args = node.params;
-    if (!args.length) return;
-    const open = code.lastIndexOf('(', args[0].start - 1);
-    const close = code.indexOf(')', args.at(-1).end);
-    if (open < node.start || close > (node.returnType?.start ?? node.body.start) || close < 0 || line(open) === line(close)) return;
-    let previous = open;
-    for (const arg of args) {
-      if (line(previous) === line(arg.start)) report(arg.start, '折り返した引数は1行1引数にする');
-      else if (indent(line(arg.start)) !== indent(line(open)) + '  ') report(arg.start, '引数を半角スペース2つで字下げする');
-      previous = arg.end - 1;
-    }
-    if (line(previous) === line(close)) report(close, '引数の閉じ括弧の前で改行する');
-    if (args.at(-1).type !== 'RestElement' && !code.slice(previous + 1, close).includes(',')) {
-      report(previous, '折り返した最後の引数にカンマを付ける');
-    }
-  }
-
-  /** ブロックの改行と宣言からの字下げを確認する。@param block 本体 @param kind 種別 @param start 宣言の先頭 @returns なし */
-  function checkBlock(block, kind, start) {
-    const first = block.body[0]?.start ?? block.end - 1;
-    const last = block.body.at(-1)?.end ?? block.start + 1;
-    if (line(block.start) === line(first) || line(last - 1) === line(block.end - 1)) {
-      report(block.start, kind + 'の本体を改行する');
-    }
-    const expected = indent(line(start)) + '  ';
-    for (const statement of block.body) {
-      const index = line(statement.start);
-      if (statement.start === starts[index] + indent(index).length && indent(index) !== expected) {
-        report(statement.start, kind + 'の本体を半角スペース2つで字下げする');
-      }
-    }
-  }
-
   /** 入れ子を含め宣言と文を走査する。@param node 構文要素 @param start コメントが付く宣言位置 @returns なし */
   function visit(node, start = node.start) {
     if (['FunctionDeclaration', 'ArrowFunctionExpression', 'FunctionExpression'].includes(node.type) && node.body) {
       checkDoc(node, start);
-      checkParams(node);
-      if (node.body.type === 'BlockStatement') checkBlock(node.body, '関数', node.start);
-    }
-    if (node.type === 'IfStatement') {
-      if (node.consequent.type !== 'BlockStatement') report(node.start, 'ifの本体を波括弧で囲む');
-      else checkBlock(node.consequent, 'if', node.start);
-      if (node.alternate?.type === 'BlockStatement') checkBlock(node.alternate, 'else', node.start);
-      else if (node.alternate && node.alternate.type !== 'IfStatement') report(node.alternate.start, 'elseの本体を波括弧で囲む');
-    }
-    if (node.type === 'VariableDeclaration' && node.declarations.length > 1) report(node.start, '変数を1つずつ宣言する');
-    const statements = node.type === 'SwitchCase' ? node.consequent : node.body;
-    if (['Program', 'BlockStatement', 'SwitchCase', 'StaticBlock'].includes(node.type)) {
-      for (let i = 1; i < statements.length; i++) {
-        if (line(statements[i - 1].end - 1) === line(statements[i].start)) report(statements[i].start, '文ごとに改行する');
-      }
     }
     for (const [key, value] of Object.entries(node)) {
       if (Array.isArray(value)) {
@@ -183,38 +137,135 @@ function added(current, before) {
   });
 }
 
-/** 全体、指定ファイル、または作業差分を検査する。@param なし @returns 違反ありなら1、なしなら0 */
+const cli = fileURLToPath(import.meta.resolve('@biomejs/biome/bin/biome'));
+const { files: { includes } } = JSON.parse(readFileSync(new URL('../biome.json', import.meta.url), 'utf8'));
+
+/** Biomeと同じ対象をGitの一覧から選ぶ。@param file 相対パス @returns 検査対象か */
+function included(file) {
+  let include = false;
+  for (const pattern of includes) {
+    if (matchesGlob(file, pattern.replace(/^!/, ''))) include = !pattern.startsWith('!');
+  }
+  return include && lstatSync(file, { throwIfNoEntry: false })?.isFile();
+}
+
+/** 標準入力のコピーだけを整形する。@param file 相対パス @param source 入力 @param unsafe 規則の修正も試すか @returns 整形結果 */
+function transform(file, source, unsafe) {
+  const args = unsafe ? ['check', '--unsafe'] : ['format'];
+  return execFileSync(process.execPath, [cli, ...args, '--write', '--stdin-file-path', file], {
+    input: source, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024,
+  });
+}
+
+/** 整形後に置き換わる行を比較する。@param file 相対パス @param source 入力 @returns コメントとBiomeの指摘 */
+function inspectChanges(file, source) {
+  const hits = checkDocs(file, source);
+  const formatted = transform(file, source, true);
+  const lines = source.split('\n');
+  let index = 0;
+  for (const [kind, text] of diff(lines, formatted.split('\n'))) {
+    if (kind === 1) hits.push({ line: index + 1, column: 1, rule: 'Biome', key: 'Biome\n' + text });
+    if (kind !== -1) index++;
+  }
+  if (formatted !== source && !hits.some(/** 置換行があるか調べる。@param hit 指摘 @returns Biomeの指摘か */ hit => hit.rule === 'Biome')) {
+    hits.push({ line: 1, column: 1, rule: 'Biome', key: 'Biome\n追加行' });
+  }
+  return hits;
+}
+
+/** ファイル全体の検査ではBiomeが返す規則名と位置を使う。@param paths 対象一覧 @returns ファイル別の指摘 */
+function inspectFiles(paths) {
+  const results = new Map();
+  if (!paths.length) return results;
+  let output;
+  try {
+    output = execFileSync(process.execPath, [cli, 'check', '--reporter=json', '--max-diagnostics=none', ...paths],
+      { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });
+  } catch (error) {
+    if (error.status !== 1 || !error.stdout) throw error;
+    output = error.stdout;
+  }
+  const { diagnostics, summary } = JSON.parse(output);
+  if (summary.skipped || summary.diagnosticsNotPrinted || summary.unchanged !== paths.length) throw new Error('Biomeの検査対象を確認してください。');
+  for (const { category, location, message } of diagnostics) {
+    if (category !== 'format' && !category.startsWith('lint/')) throw new Error(location.path + ' ' + message);
+    if (!results.has(location.path)) results.set(location.path, []);
+    results.get(location.path).push({ ...location.start, rule: category });
+  }
+  return results;
+}
+
+/** コメントの位置変更による改行の副作用を検出する。@param file パス @param source コード @returns 位置を除いた構文木 */
+function syntax(file, source) {
+  const { program, errors } = parseSync(file, source);
+  if (errors.length) throw new Error(file + ' ' + errors[0].message);
+  return JSON.stringify(program, /** 位置情報を除外する。@param key キー @param value 値 @returns 比較値 */
+    (key, value) => key === 'start' || key === 'end' ? undefined : typeof value === 'bigint' ? String(value) : value);
+}
+
+/** JSDocを分けてからBiomeを適用し、コメントの対応が崩れたら止める。@param file パス @param source コード @param unsafe 規則の修正も含めるか @returns 整形結果 */
+function format(file, source, unsafe) {
+  const edits = [];
+  const before = [], after = [];
+  checkDocs(file, source, edits, before);
+  let input = source;
+  for (const { start, end, text } of edits.reverse()) input = input.slice(0, start) + text + input.slice(end);
+  if (edits.length && syntax(file, source) !== syntax(file, input)) throw new Error(file + ' コメントの改行で構文が変わりました。');
+  const output = transform(file, input, unsafe);
+  checkDocs(file, output, undefined, after);
+  if (JSON.stringify(before) !== JSON.stringify(after)) throw new Error(file + ' 整形で関数とコメントの対応が変わりました。');
+  return output;
+}
+
+/** 対象を選択し検査または整形する。@param なし @returns 指摘ありなら1、なしなら0 */
 function run() {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: {
     all: { type: 'boolean' }, base: { type: 'string' }, details: { type: 'boolean' },
+    write: { type: 'boolean' }, unsafe: { type: 'boolean' },
   } });
   if (values.all && values.base !== undefined) throw new Error('--all と --base は併用できません。');
+  if (values.unsafe && !values.write) throw new Error('--unsafe は整形時のみ指定できます。');
   const full = values.all || (positionals.length && values.base === undefined);
-  const paths = new Set();
-  for (const file of git('ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', 'src').split('\0')) {
-    if (!/\.[cm]?tsx?$/.test(file) || /\.(?:d|spec|test|e2e)\.[cm]?tsx?$/.test(file)) continue;
-    if (!/\/(?:tests|__tests__|scripts)\//.test(file) && existsSync(file)) paths.add(file);
-  }
+  const paths = new Set(git('ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', 'src').split('\0').filter(included));
   for (const file of positionals) if (!paths.has(file)) throw new Error('対象外のパス ' + file);
   const base = full ? null : git('rev-parse', '--verify', '--end-of-options', (values.base ?? 'HEAD') + '^{commit}').trim();
   const changed = base && new Set(git('diff', '--name-only', '-z', '--no-renames', base, '--', 'src').split('\0'));
   const old = base && new Set(git('ls-tree', '-rz', '--name-only', base, '--', 'src').split('\0'));
-  const totals = new Map();
-  let count = 0, files = 0;
+  const selected = [];
   for (const file of positionals.length ? new Set(positionals) : paths) {
-    if (base && old.has(file) && !changed.has(file)) continue;
-    files++;
-    let hits = check(file, readFileSync(file, 'utf8'));
-    if (base && old.has(file)) hits = added(hits, check(file, git('show', base + ':' + file)));
+    if (!base || !old.has(file) || changed.has(file)) selected.push(file);
+  }
+  if (values.write) {
+    const updates = new Map();
+    for (const file of selected) {
+      const source = readFileSync(file, 'utf8');
+      const result = format(file, source, values.unsafe);
+      if (result !== source) updates.set(file, { source, result });
+    }
+    for (const [file, { source, result }] of updates) {
+      if (readFileSync(file, 'utf8') !== source) throw new Error(file + ' 整形中にファイルが変更されました。');
+      writeFileSync(file, result);
+    }
+    console.log('整形対象', selected.length, 'ファイル、変更', updates.size, 'ファイル');
+    return 0;
+  }
+  const diagnostics = full && inspectFiles(selected);
+  const totals = new Map();
+  let count = 0;
+  for (const file of selected) {
+    const source = readFileSync(file, 'utf8');
+    let hits = full ? [...(diagnostics.get(file) ?? []), ...checkDocs(file, source)] : inspectChanges(file, source);
+    if (base && old.has(file)) hits = added(hits, inspectChanges(file, git('show', base + ':' + file)));
     for (const hit of hits) {
       totals.set(hit.rule, (totals.get(hit.rule) ?? 0) + 1);
       count++;
-      if (count <= 20 || values.details) console.log(file + ':' + hit.line + ':' + hit.column, hit.rule);
+      const path = hit.line ? file + ':' + hit.line + ':' + hit.column : file;
+      if (count <= 20 || values.details) console.log(path, hit.rule);
     }
   }
   if (!values.details && count > 20) console.log('先頭20件を表示。全件の表示には --details を指定してください。');
   for (const [rule, total] of totals) console.log(total, rule);
-  console.log(full ? '全件' : '差分', files, 'ファイル、指摘', count, '件');
+  console.log(full ? '全件' : '差分', selected.length, 'ファイル、指摘', count, '件');
   return count ? 1 : 0;
 }
 

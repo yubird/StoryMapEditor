@@ -264,7 +264,7 @@ npm run test:mcp
 
 `npm run test:mcp` は `release/` の本体アプリを起動し、ローカルMCPの接続・認証・ツール応答を検証します。テストが専用の設定ディレクトリ、空きポート、トークン、試験用作品を用意するため、普段のMCP設定がオフでも実行できます。CodexやChatGPTへの接続設定は不要です。[公開ツール一覧と個別の応答例](docs/specs/L6/mcp/README.md)
 
-アプリのロジックを変更したときは、`npm run check:style` で作業中の差分を確認できます。比較元や対象ファイルの指定は[コーディング規約の書式の検査](docs/coding-standards.md#書式の検査)を参照してください。
+アプリのロジックを変更したときは、`npm run check:style` で差分を検査し、`npm run format` で変更したファイルを整形できます。対象の指定と自動修正の範囲は[コーディング規約](docs/coding-standards.md#書式の検査)を参照してください。
 
 レイヤー、ファイル名、fixture、実装・テストへのリンクの付け方は[仕様とテストの作成・更新ルール](docs/test-and-specification.md)を参照する。
 

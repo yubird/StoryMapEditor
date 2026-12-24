@@ -1,0 +1,32 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "files": {
+    "includes": [
+      "src/**/*.{ts,tsx,cts,mts}",
+      "!src/**/*.{d,spec,test,e2e}.{ts,tsx,cts,mts}",
+      "!src/**/{tests,__tests__,scripts}/**"
+    ]
+  },
+  "formatter": {
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 120
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "single",
+      "quoteProperties": "preserve",
+      "arrowParentheses": "asNeeded"
+    }
+  },
+  "assist": { "enabled": false },
+  "linter": {
+    "rules": {
+      "preset": "none",
+      "style": {
+        "useBlockStatements": "error",
+        "useSingleVarDeclarator": "error"
+      }
+    }
+  }
+}
