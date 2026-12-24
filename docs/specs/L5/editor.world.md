@@ -63,6 +63,7 @@
 | 実装 | `showWorld` | ワールド画面に地域入場と共通操作の呼出先を渡す | [view.ts](../../../src/modes/world/view.ts) |
 | 実装 | `WorldEditor.addRegion / loadRegionSummary` | 作成の入力を受け、選択と概要・サムネイルの表示を更新する | [editor.ts](../../../src/modes/world/editor.ts) |
 | 実装 | `WorldWorkStorage.addRegion / worldBeforeDrafts / regionPreview` | 地域追加と保存の土台を組み立て、概要とサムネイルを同じ保存元から取得する | [work-storage.ts](../../../src/modes/world/work-storage.ts) |
+| テスト | ワールドのブラシ・履歴・計測・名称範囲と拡張の座標追従 | ドラッグの始点と終点の色が1回のUndo／Redoで戻り、再適用されることを確認する | [editor.world.spec.ts](../../../tests/ST/L5/browser/editor.world.spec.ts) |
 | テスト | 計測のEscapeはドラッグを取り消し、未計測から選択に戻る | 計測の状態に応じた取消と選択ツールへの復帰を確認する | [editor.world.spec.ts](../../../tests/ST/L5/browser/editor.world.spec.ts) |
 | テスト | 地域作成の途中で失敗しても同じ位置に再作成でき、履歴は一件だけ残る | 失敗後の再試行、Undo・Redoと保存した地域の件数・名前を確認する | [editor.world.spec.ts](../../../tests/ST/L5/browser/editor.world.spec.ts) |
 | テスト | ワールドの設定、広域制限、表示と破棄 | ワールドの作成・編集を確認する | [editor.world.spec.ts](../../../tests/ST/L5/browser/editor.world.spec.ts) |

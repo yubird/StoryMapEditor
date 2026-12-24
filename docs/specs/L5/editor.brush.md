@@ -38,6 +38,7 @@
 | --- | --- | --- | --- |
 | 実装 | `BrushLineTool` | 描き方の切り替え、予告、確定と取消を扱う | [共通ブラシ](../../../src/features/brush/line-tool.ts) |
 | 実装 | `brushContext`・`lineBrushContext` | 図面とツールに応じてセルの寸法と使える描き方を渡す | [ワールド](../../../src/modes/world/editor.ts)・[地域と間取り](../../../src/app/editor.ts) |
+| テスト | ブラシ長押しの直線選択・斜めプレビュー・取消・確定・Undo／Redo・フリー復帰 | 地域と間取りで25セルの連続塗りを1回で戻し、次のドラッグをEscapeで取り消してもやり直せることを保存結果で確認する | [editor.brush-line.spec.ts](../../../tests/ST/L5/browser/editor.brush-line.spec.ts) |
 | テスト | ワールドの1セル配置・空形状の拒否・地形の矩形ブラシを確認する | 森林・林を矩形で塗り、保存した範囲が3×3セルになることを確認する | [ワールド](../../../tests/ST/L5/browser/editor.world.spec.ts) |
 | テスト | ワールドの共通ブラシで直線・ペン曲線・閉塞塗りつぶしとUndoを使う | 確定前の状態と履歴を確認する | [ワールド](../../../tests/ST/L5/browser/editor.world.spec.ts) |
 | テスト | 地域・間取りのブラシは基準セル標準で1〜8分割セルを選び5×5・8×8を塗れる | 幅と実際のセル数を確認する | [ブラシサイズ](../../../tests/ST/L5/browser/editor.brush-size.spec.ts) |

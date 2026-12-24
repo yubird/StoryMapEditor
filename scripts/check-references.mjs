@@ -40,6 +40,8 @@ const pilot = [
   'tests/ST/L4/ui.region-validation.test.ts',
   'tests/ST/L4/ui.workspace-stop.test.ts',
   'tests/ST/L5/browser/editor.package-open.spec.ts',
+  'tests/ST/L5/browser/editor.brush-line.spec.ts',
+  'tests/ST/L5/browser/editor.move-room.spec.ts',
   'tests/ST/L5/browser/editor.world.spec.ts',
   'tests/ST/L5/desktop/editor.draft-images.e2e.ts',
   'tests/ST/L5/desktop/editor.palette.e2e.ts',

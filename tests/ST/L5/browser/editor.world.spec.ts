@@ -280,12 +280,16 @@ test('地域ポイントを選択して移動しUndoする', /** 地域の重な
 
 test('ワールドのブラシ・履歴・計測・名称範囲と拡張の座標追従', /** 編集手順と結果を検証する。@param page 画面 @returns 完了 */ async ({ page }) => {
   await beginWorld(page);
-  await page.getByRole('button', { name: '森林・林', exact: true }).click(); await clickWorld(page, 2, 2);
+  await page.getByRole('button', { name: '森林・林', exact: true }).click();
+  await dragWorld(page, [2, 2], [18, 2]);
+  await expect.poll(/** 終点の描画を確認する。@param なし @returns RGBA */ () => worldPixel(page, 18, 2)).toEqual([226, 239, 217, 255]);
   await expect.poll(/** ブラシが画面へ反映されるまで待つ。@param なし @returns RGBA */ () => worldPixel(page, 2, 2)).toEqual([226, 239, 217, 255]);
   await page.getByRole('button', { name: '選択', exact: true }).click(); await clickWorld(page, 2, 2); await expect(page.locator('.world-selection')).toHaveText('森林・林');
   await page.getByRole('button', { name: '戻す', exact: true }).click(); await clickWorld(page, 2, 2); await expect(page.locator('.world-selection')).toHaveText('選択されていません');
+  await expect.poll(/** 1回で終点まで元に戻る。@param なし @returns RGBA */ () => worldPixel(page, 18, 2)).toEqual([255, 254, 249, 255]);
   await expect.poll(/** Undo後の描画を確認する。@param なし @returns RGBA */ () => worldPixel(page, 2, 2)).toEqual([255, 254, 249, 255]);
   await page.getByRole('button', { name: 'やり直す', exact: true }).click(); await clickWorld(page, 2, 2); await expect(page.locator('.world-selection')).toHaveText('森林・林');
+  await expect.poll(/** 1回で終点まで再適用される。@param なし @returns RGBA */ () => worldPixel(page, 18, 2)).toEqual([226, 239, 217, 255]);
   await page.getByRole('button', { name: '計測', exact: true }).click(); await dragWorld(page, [2, 4], [5, 8]); await expect(page.locator('.world-status')).toHaveText('距離：5 セル / 10 km'); await expect(page.locator('.world-selection-distance')).toHaveText('5 セル / 10 km');
   await page.screenshot({ path: pngPath('world-measurement.png') });
   await page.getByLabel('ワールド表示キャンバス').press('Escape');

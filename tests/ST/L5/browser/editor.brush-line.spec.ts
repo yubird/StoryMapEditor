@@ -1,3 +1,8 @@
+/**
+ * @file 地域と間取りでブラシの描き方を切り替え、入力途中の取消と一操作の履歴を確認する。
+ * @see [ブラシ操作](../../../../docs/specs/L5/editor.brush.md)
+ * @see [描き方の選択](../../../../docs/specs/L5/editor.pen-brush.md)
+ */
 import { saved } from '../../../helpers/editor-workspace.ts';
 import { pngPath } from '../../../helpers/evidence.ts';
 import { selectFacility, enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
@@ -45,12 +50,35 @@ async function lines({ page }: { page: Page }): Promise<void> {
     await page.mouse.click(ax, ay); await page.mouse.move(bx, by);
     await page.screenshot({ path: pngPath(`brush-line-${planMode ? 'plan' : 'map'}-preview.png`) });
     await page.mouse.click(bx, by);
-    let result = await saved(page); const paint = planMode ? result.facilities[0].floorplan!.paint : result.paint;
+    const result = await saved(page); const paint = planMode ? result.facilities[0].floorplan!.paint : result.paint;
     expect(Object.keys(paint)).toHaveLength(7); expect(paint['40,40']).toBe('forest'); expect(paint['46,43']).toBe('forest'); expect(paint['43,42']).toBe('forest');
     await page.getByRole('button', { name: '戻す', exact: true }).click(); expect(await saved(page)).toEqual(doc);
     await page.getByRole('button', { name: 'やり直す', exact: true }).click(); expect(await saved(page)).toEqual(result);
-    await mode(page, 'フリー'); await page.mouse.click(ax + 12 * 8, ay);
-    result = await saved(page); expect(Object.keys(planMode ? result.facilities[0].floorplan!.paint : result.paint)).toHaveLength(8);
+    await mode(page, 'フリー');
+    await expect(page.locator('#map-canvas')).toHaveAttribute('data-brush-mode', 'free');
+    const undo = page.getByRole('button', { name: '戻す', exact: true });
+    const redo = page.getByRole('button', { name: 'やり直す', exact: true });
+    /** 連続した25セルを通り、ポインタを押したままにする。@param なし @returns 移動完了 */
+    async function stroke(): Promise<void> {
+      await page.mouse.move(ax - 12 * 8, ay + 8 * 8);
+      await page.mouse.down();
+      await page.mouse.move(ax + 12 * 8, ay + 8 * 8, { steps: 12 });
+    }
+    await stroke();
+    await page.mouse.up();
+    const painted = await saved(page);
+    const cells = planMode ? painted.facilities[0].floorplan!.paint : painted.paint;
+    expect(Object.keys(cells)).toHaveLength(7 + 25);
+    for (let x = 28; x <= 52; x++) expect(cells[`${x},48`]).toBe('forest');
+    await undo.click();
+    expect(await saved(page)).toEqual(result);
+    await stroke();
+    await page.keyboard.press('Escape');
+    await page.mouse.up();
+    await expect(redo).toBeEnabled();
+    expect(await saved(page)).toEqual(result);
+    await redo.click();
+    expect(await saved(page)).toEqual(painted);
   }
 }
 test('ブラシ長押しの直線選択・斜めプレビュー・取消・確定・Undo／Redo・フリー復帰', lines);
