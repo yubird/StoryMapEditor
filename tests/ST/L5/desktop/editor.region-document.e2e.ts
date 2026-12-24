@@ -284,7 +284,16 @@ async function nativeWorkflow(): Promise<void> {
     await application.evaluate(cancelSave); await application.evaluate(invokeMenu, 'save-as'); await page.waitForTimeout(100);
     await application.evaluate(rejectSaveDialog);
     await page.getByRole('button', { name: '施設', exact: true }).click(); await page.locator('#map-canvas').click({ position: { x: 120, y: 120 } }); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
-    await application.evaluate(invokeMenu, 'copy'); await expect(page.locator('#status')).toContainText('コピーしました'); await application.evaluate(invokeMenu, 'paste'); await expect(page.locator('#status')).toContainText('貼り付け先'); await page.locator('#map-canvas').click({ position: { x: 240, y: 120 } }); await expect(page.locator('#status')).toContainText('複製しました'); await replayNativeHistory(application, page, 'undo');
+    await focusPage(application, page);
+    await waitForNativeMenu(application, 'copy');
+    await application.evaluate(invokeMenu, 'copy');
+    await expect(page.locator('#status')).toContainText('コピーしました');
+    await waitForNativeMenu(application, 'paste');
+    await application.evaluate(invokeMenu, 'paste');
+    await expect(page.locator('#status')).toContainText('貼り付け先');
+    await page.locator('#map-canvas').click({ position: { x: 240, y: 120 } });
+    await expect(page.locator('#status')).toContainText('複製しました');
+    await replayNativeHistory(application, page, 'undo');
     await page.getByRole('button', { name: '選択', exact: true }).click();
     await page.locator('#map-canvas').click({ position: { x: 120, y: 120 } });
     await expect(page.locator('#selection-info')).toContainText('施設');

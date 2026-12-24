@@ -233,6 +233,7 @@ for (const entry of ['OSメニュー','パレット']) {
             };
         });
         if (entry === 'OSメニュー') {
+          await focusPage(app,page);
           await waitForNativeMenu(app,'building-names');
           await app.evaluate(invokeMenu,'building-names');
         } else await selectStructureMode(app,page);
