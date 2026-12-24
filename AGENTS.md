@@ -1,12 +1,8 @@
 # コード記述ルール
 
-関数・メソッド・アロー関数には、JSDocに準じた形式のコメントを付与する。コメントには以下を記載する。
+関数・メソッド・アロー関数のコメント、自作ファイル冒頭のJSDoc、アプリのロジックにおける関数定義と本体の書式は、[コーディング規約](docs/coding-standards.md)に従う。
 
-- 概要：関数が何を行うか。
-- 引数：各引数の意味を`@param`で記載する。引数がない場合は、その旨を記載する。
-- 返却値：返却値の意味を`@returns`で記載する。返却値がない場合も、その旨を記載する。
-
-自作ファイルの冒頭は[ファイル概要と仕様参照](docs/test-and-specification.md#ファイル概要と仕様参照)に従う。保存・履歴や作品データの受け渡しを扱うときは[全体設計](docs/specs/architecture.md)を確認し、設計時、実装中、コミット前、計画完了・マージ前に[依存関係の点検](docs/test-and-specification.md#依存関係の点検)に従って[確認スキル](.agents/skills/storymap-check-dependencies/SKILL.md)を使う。
+保存・履歴や作品データの受け渡しを扱うときは[全体設計](docs/specs/architecture.md)を確認し、設計時、実装中、コミット前、計画完了・マージ前に[依存関係の点検](docs/test-and-specification.md#依存関係の点検)に従って[確認スキル](.agents/skills/storymap-check-dependencies/SKILL.md)を使う。
 
 ## UI実装のルール
 
