@@ -1,13 +1,15 @@
-import { saved } from '../../../helpers/editor-workspace.ts';
+/**
+ * @file 地下階の開放・撤去と階段や梯子の移動、各階の復元を確認する。
+ * @see [階段・梯子の配置](../../../../docs/specs/L5/editor.connections.md)
+ */
+import { saved, readSavedModel, downloadWork, openSavedWork, openFixture } from '../../../helpers/editor-workspace.ts';
 import { pngPath } from '../../../helpers/evidence.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { setSwitch } from '../../../helpers/switch.ts';
 import { sortFixtureMasks } from '../../../helpers/package-codec.ts';
 import { parseMapModel } from '../../../../src/features/persistence/files.ts';
-import { switchFloor, selectFacility, enterFloorplan, canvasPoint, enterRegionFromWorld } from '../../../helpers/canvas.ts';
-import { CANVAS_METRICS } from '../../../../src/features/canvas/metrics.ts';
+import { switchFloor, canvasPoint, enterFirstFloorplanAtOrigin } from '../../../helpers/canvas.ts';
 import { test, expect, type Page } from '@playwright/test';
-import { encodeFixture } from '../../../helpers/package-codec.ts';
 import { createDocument, addFacility } from '../../../../src/features/map/document.ts';
 import { createFloorplan } from '../../../../src/features/floorplan/document.ts';
 import { installConnection } from '../../../../src/features/floorplan/levels.ts';
@@ -34,9 +36,9 @@ function documentWithPlan(built = true): MapDocument {
 }
 /** 文書を読み込んで施設の間取りを開く。@param page 画面 @param doc 文書 @returns 完了 */
 async function open(page: Page, doc: MapDocument): Promise<void> {
-  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'levels.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page);
-  await selectFacility(page,doc.facilities[0],doc.division);await enterFloorplan(page);
-  await page.locator('#stage').evaluate(/** 基準座標の操作に合わせて表示原点へ戻す。@param stage 表示領域 @param margin 余白 @returns なし */(stage,margin)=>stage.scrollTo(margin,margin),CANVAS_METRICS.viewMarginPx);
+  await page.goto('/');
+  await openFixture(page, doc, 'levels.smepkg');
+  await enterFirstFloorplanAtOrigin(page, doc);
 }
 /** 基準セルをクリックする。@param page 画面 @param x 基準列 @param y 基準行 @returns 完了 */
 async function clickCell(page: Page, x: number, y: number): Promise<void> { await page.locator('#map-canvas').click({ position: await canvasPoint(page, { x: x + .25, y: y + .25 }) }); }
@@ -88,9 +90,13 @@ async function workflow({ page }: { page: Page }): Promise<void> {
   await switchFloor(page, '1階'); await page.getByRole('button', { name: '選択', exact: true }).click(); await clickCell(page, 5, 5); await page.locator('#selection-actions').getByRole('button', { name: /^(階段|梯子)を削除$/ }).click();
   await expect(page.getByRole('dialog')).toContainText('構造と掘った空間は残ります'); await page.getByRole('dialog').getByRole('button', { name: 'キャンセル' }).click(); expect(await saved(page)).toEqual(doc);
   await page.locator('#selection-actions').getByRole('button', { name: /^(階段|梯子)を削除$/ }).click(); await page.getByRole('dialog').getByRole('button', { name: '接続を撤去' }).click();
-  let removed = await saved(page); expect(removed.facilities[0].floorplan!.floors).toEqual(initial.facilities[0].floorplan!.floors); expect(removed.facilities[0].floorplan!.basement).toEqual(doc.facilities[0].floorplan!.basement);
+  const savedWork = await downloadWork(page);
+  let removed = await readSavedModel(savedWork); expect(removed.facilities[0].floorplan!.floors).toEqual(initial.facilities[0].floorplan!.floors); expect(removed.facilities[0].floorplan!.basement).toEqual(doc.facilities[0].floorplan!.basement);
   await page.getByRole('button', { name: '戻す', exact: true }).click(); expect(await saved(page)).toEqual(doc); await page.getByRole('button', { name: 'やり直す', exact: true }).click(); expect(await saved(page)).toEqual(removed);
-  await open(page, removed); await switchFloor(page, '地下1階'); expect(await saved(page)).toEqual(removed);
+  await page.goto('/');
+  await openSavedWork(page, savedWork, 'levels.smepkg');
+  await enterFirstFloorplanAtOrigin(page, removed);
+  await switchFloor(page, '地下1階'); expect(await saved(page)).toEqual(removed);
 }
 /** 未建築・範囲外を拒否し、長押し種別と向きプレビューを検証する。@param fixture 画面 @returns 完了 */
 async function placement({ page }: { page: Page }): Promise<void> {
@@ -180,13 +186,17 @@ async function halfWidthWorkflow({ page }: { page: Page }): Promise<void> {
   const stairs=page.getByRole('button',{name:'階段',exact:true});await stairs.click();await selectChoice(page.getByLabel('配置幅（m）',{exact:true}), '0.5');await drag(page,[5.25,5],[5.25,8]);await page.getByRole('button',{name:'設置を確定'}).click();
   await stairs.click();await drag(page,[4.75,7],[4.75,4]);await page.getByRole('button',{name:'設置を確定'}).click();
   const ladder=page.getByRole('button',{name:'梯子',exact:true});await ladder.click();await selectChoice(page.getByLabel('配置幅（m）',{exact:true}), '0.5');await drag(page,[7,5],[8,5]);await page.getByRole('button',{name:'設置を確定'}).click();
-  const doc = await saved(page), root = doc.facilities[0].floorplan!;
+  const savedWork = await downloadWork(page);
+  const doc = await readSavedModel(savedWork), root = doc.facilities[0].floorplan!;
   expect(root.connections).toHaveLength(3); for (const c of root.connections!) expect(c.width).toBe(0.5);
   expect(Object.values(root.floors).filter(isHole)).toHaveLength(52);
   /** 穴の床を数える。@param floor 床材 @returns 穴か */
   function isHole(floor: unknown): boolean { return floor === 'hole'; }
   await page.screenshot({ path: pngPath('phase4-half-width.png') });
-  await open(page, doc); expect(await saved(page)).toEqual(doc);
+  await page.goto('/');
+  await openSavedWork(page, savedWork, 'levels.smepkg');
+  await enterFirstFloorplanAtOrigin(page, doc);
+  expect(await saved(page)).toEqual(doc);
 
 }
 test('半幅の逆向き階段を隣接配置・半幅梯子・保存と再読込', halfWidthWorkflow);
@@ -212,7 +222,11 @@ async function moveWorkflow({ page }: { page: Page }): Promise<void> {
   await dragConnection(page, [6.5, 5.5], [7.5, 5.5]); await expect(page.locator('#toast')).toContainText('壁への取り付け・他の接続や建具との重なり'); expect(await saved(page)).toEqual(moved);
   await dragConnection(page, [6.5, 5.5], [9.5, 5.5]); await expect(page.locator('#toast')).toContainText('重なり'); expect(await saved(page)).toEqual(moved);
   await switchFloor(page, '地下1階'); await dragConnection(page, [6.5, 5.5], [8.5, 5.5]);
-  const undergroundMoved = await saved(page); expect(undergroundMoved.facilities[0].floorplan!.connections![0].origin).toEqual({ x: 8, y: 5 }); expect(undergroundMoved.facilities[0].floorplan!.basement!.floors).toEqual(root.basement!.floors);
-  await open(page, undergroundMoved); expect(await saved(page)).toEqual(undergroundMoved);
+  const savedWork = await downloadWork(page);
+  const undergroundMoved = await readSavedModel(savedWork); expect(undergroundMoved.facilities[0].floorplan!.connections![0].origin).toEqual({ x: 8, y: 5 }); expect(undergroundMoved.facilities[0].floorplan!.basement!.floors).toEqual(root.basement!.floors);
+  await page.goto('/');
+  await openSavedWork(page, savedWork, 'levels.smepkg');
+  await enterFirstFloorplanAtOrigin(page, undergroundMoved);
+  expect(await saved(page)).toEqual(undergroundMoved);
 }
 test('Commandドラッグで両階から接続移動・床保持・遮蔽物と他接続は警告取消・Undo／Redo', moveWorkflow);

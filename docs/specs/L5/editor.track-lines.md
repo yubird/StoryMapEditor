@@ -54,6 +54,7 @@ Enterによる一括確定は全区間を1回のUndo／Redoで戻せる。伸縮
 | 実装 | `TrackEditor` | 線分の入力、一括確定・取消と選択・編集を処理する | [editor.ts](../../../src/features/track/editor.ts) |
 | 実装 | `RailTools.trackDown / applyTrackCandidates` | 地域と間取りで線路の入力を受け、確定した線分を適用する | [rail-tools.ts](../../../src/app/rail-tools.ts) |
 | 実装 | `trackSegmentError / stationTrackError` | 駅や施設への侵入や不正な重複などを検証する | [geometry.ts](../../../src/features/track/geometry.ts) |
+| テスト | 線路線と駅の自由配置・衝突拒否・形状・消去・保存 | 保存した作品を開き、線路消去後の駅と地域を確認する | [editor.track-lines.region.spec.ts](../../../tests/ST/L5/browser/editor.track-lines.region.spec.ts) |
 | テスト | 地域で線路を連続描画・分岐・伸縮・削除Undo・保存往復 | 画面上の線路配置と編集の結果を確認する | [editor.track-lines.spec.ts](../../../tests/ST/L5/browser/editor.track-lines.spec.ts) |
 | テスト | 間取りで線路を連続描画・分岐・伸縮・削除Undo・保存往復 | 間取りの線分の入力・分岐・伸縮と保存往復を確認する | [editor.track-lines.spec.ts](../../../tests/ST/L5/browser/editor.track-lines.spec.ts) |
 | テスト | 地域の線路をEnterで一括確定し右クリック・Escapeで作成中の全区間を取消 | 地域の連続入力を一括で確定し、右クリックやEscapeで取り消せることを確認する | [editor.track-lines.spec.ts](../../../tests/ST/L5/browser/editor.track-lines.spec.ts) |

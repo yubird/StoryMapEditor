@@ -2,28 +2,23 @@
  * @file 部屋群の選択、移動・コピー、同伴物の取消と履歴、保存後の再入場を確認する。
  * @see [部屋群の移動](../../../../docs/specs/L5/editor.move-room.md)
  */
-import { downloadWork } from '../../../helpers/editor-workspace.ts';
+import { downloadWork, openFixture, openSavedWork } from '../../../helpers/editor-workspace.ts';
 import { saved } from '../../../helpers/floorplan-editor.ts';
 import { pngPath } from '../../../helpers/evidence.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { test, expect, type Page } from '@playwright/test';
-import { encodeFixture } from '../../../helpers/package-codec.ts';
 import { roomGroupDocument } from '../../../helpers/room-group.ts';
-import { canvasPoint, selectFacility, enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
+import { canvasPoint, enterFirstFloorplan } from '../../../helpers/canvas.ts';
 import type { MapDocument } from '../../../../src/models/map.ts';
 /** 分割座標をクリックする。@param page 画面 @param x 列 @param y 行 @param shift 追加選択 @returns 完了 */
 async function click(page:Page,x:number,y:number,shift=false):Promise<void>{await page.locator('#map-canvas').click({position:await canvasPoint(page,{x:x/4,y:y/4}),modifiers:shift?['Shift']:[]});}
 /** 分割座標をドラッグする。@param page 画面 @param a 始点 @param b 終点 @returns 完了 */
 async function drag(page:Page,a:[number,number],b:[number,number]):Promise<void>{const box=(await page.locator('#map-canvas').boundingBox())!,start=await canvasPoint(page,{x:a[0]/4,y:a[1]/4}),end=await canvasPoint(page,{x:b[0]/4,y:b[1]/4});await page.mouse.move(box.x+start.x,box.y+start.y);await page.mouse.down();await page.mouse.move(box.x+end.x,box.y+end.y,{steps:5});await page.mouse.up();}
-/** 試験開始時のみ作品を生成し、再入場では保存したバイト列をそのまま開く。
- * @param page 画面 @param doc 施設選択に使う文書 @param savedWork アプリが保存した作品 @returns 完了 */
-async function open(page: Page, doc: MapDocument, savedWork?: Buffer): Promise<void> {
+/** 試験用作品を作り最初の間取りを開く。@param page 画面 @param doc 初期状態 @returns 入場完了 */
+async function open(page: Page, doc: MapDocument): Promise<void> {
   await page.goto('/');
-  const buffer = savedWork ?? await encodeFixture(JSON.stringify(doc));
-  await page.locator('#file').setInputFiles({ name: 'group.smepkg', mimeType: 'application/x-smepkg', buffer });
-  await enterRegionFromWorld(page);
-  await selectFacility(page, doc.facilities[0], doc.division);
-  await enterFloorplan(page);
+  await openFixture(page, doc, 'group.smepkg');
+  await enterFirstFloorplan(page, doc);
 }
 /** 複数選択から反転候補をドラッグし取消・確定・履歴・再読込を確認する。@param fixture 画面 @returns 完了 */
 async function mirrorWorkflow({page}:{page:Page}):Promise<void>{
@@ -57,7 +52,9 @@ async function mirrorWorkflow({page}:{page:Page}):Promise<void>{
  expect((await saved(page)).facilities[0].floorplan).toEqual(original.facilities[0].floorplan);
  await page.getByRole('button', { name: 'やり直す', exact: true }).click();
  const restored = await downloadWork(page);
- await open(page, doc, restored);
+ await page.goto('/');
+ await openSavedWork(page, restored, 'group.smepkg');
+ await enterFirstFloorplan(page, doc);
  expect((await saved(page)).facilities[0].floorplan).toEqual(copied.facilities[0].floorplan);
 }
 /** 横軸で反転移動し、そのまま確定する。@param fixture 画面 @returns 完了 */

@@ -1,21 +1,29 @@
-import { saved } from '../../../helpers/editor-workspace.ts';
+/**
+ * @file 柱の配置・移動・拡縮と、部屋に同伴する柱の保存を検証する。
+ * @see [間取りの柱](../../../../docs/specs/L5/editor.pillars.md)
+ */
+import { saved, readSavedModel, downloadWork, openSavedWork, openFixture } from '../../../helpers/editor-workspace.ts';
 import { pngPath } from '../../../helpers/evidence.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { setSwitch } from '../../../helpers/switch.ts';
 import { makeTestFixture as makeFixture } from '../../../helpers/package-codec.ts';
 import {test,expect,type Page} from '@playwright/test';
-import { encodeFixture } from '../../../helpers/package-codec.ts';
 import {readFile} from 'node:fs/promises';
 import {createDocument,addFacility} from '../../../../src/features/map/document.ts';
 import {createFloorplan} from '../../../../src/features/floorplan/document.ts';
 import {point,rectangle} from '../../../../src/utils/grid.ts';
-import { selectFacility,enterFloorplan,canvasPoint, enterRegionFromWorld } from '../../../helpers/canvas.ts';
+import { canvasPoint, enterFirstFloorplan } from '../../../helpers/canvas.ts';
 import type {MapDocument} from '../../../../src/models/map.ts';
 
 /** 柱の検証用に床のある間取りを作る。@param なし @returns 文書 */
 function documentWithFloor():MapDocument{const doc=createDocument(),facility=addFacility(doc,2,2),plan=createFloorplan(doc,facility,false);facility.floorplan=plan;plan.entrances=[];plan.site=rectangle({x:0,y:0},{x:63,y:63});for(const at of rectangle({x:8,y:8},{x:47,y:47}))plan.floors[at]='wood';return doc;}
 /** 文書を読み込んで既存間取りを開く。@param page 画面 @param doc 文書 @returns 完了 */
-async function open(page:Page,doc:MapDocument):Promise<void>{await page.goto('/');await page.locator('#file').setInputFiles({name:'pillars.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(doc))});await expect(page.locator('#loading-dialog')).toBeHidden();await enterRegionFromWorld(page);await selectFacility(page,doc.facilities[0],doc.division);await enterFloorplan(page);}
+async function open(page: Page, doc: MapDocument): Promise<void> {
+  await page.goto('/');
+  await openFixture(page, doc, 'pillars.smepkg');
+  await expect(page.locator('#loading-dialog')).toBeHidden();
+  await enterFirstFloorplan(page, doc);
+}
 
 /** 基準セル座標でドラッグする。@param page 画面 @param a 始点 @param b 終点 @returns 完了 */
 async function drag(page:Page,a:[number,number],b:[number,number]):Promise<void>{const from=await canvasPoint(page,{x:a[0],y:a[1]}),to=await canvasPoint(page,{x:b[0],y:b[1]}),box=(await page.locator('#map-canvas').boundingBox())!;await page.mouse.move(box.x+from.x,box.y+from.y);await page.mouse.down();await page.mouse.move(box.x+to.x,box.y+to.y,{steps:5});await page.mouse.up();}
@@ -28,7 +36,13 @@ async function workflow({page}:{page:Page}):Promise<void>{
  const color=await page.locator('#map-canvas').evaluate(/** 柱の内側の塗りを読む。@param canvas キャンバス @returns RGB */canvas=>Array.from((canvas as HTMLCanvasElement).getContext('2d')!.getImageData(104,112,1,1).data).slice(0,3));expect(color).toEqual([111,159,201]);
  await drag(page,[2.25,2.5],[4.25,2.5]);expect((await saved(page, true)).facilities[0].floorplan!.pillars![0].origin).toEqual(point(16,8,4));await drag(page,[4.5,3],[5,3.5]);plan=(await saved(page, true)).facilities[0].floorplan!;expect(plan.pillars![0]).toMatchObject({width:4,height:6});const floors=structuredClone(plan.floors);
  await page.getByRole('button',{name:'消しゴム',exact:true}).click();for(const box of await page.locator('[data-erase-target]').all())await setSwitch(box.getByRole('switch'), await box.getAttribute('data-erase-target')==='floors');await page.locator('#brush-size').fill('1');await page.locator('#map-canvas').click({position:await canvasPoint(page,{x:4.5,y:2.5})});await expect(page.locator('#toast')).toContainText('柱');expect((await saved(page, true)).facilities[0].floorplan!.floors).toEqual(floors);
- result=await saved(page, true);await open(page,result);await page.locator('#map-canvas').click({position:await canvasPoint(page,{x:4.5,y:2.75})});await page.getByRole('button',{name:'柱を削除',exact:true}).click();plan=(await saved(page, true)).facilities[0].floorplan!;expect(plan.pillars).toEqual([]);expect(plan.floors).toEqual(floors);await page.getByRole('button',{name:'戻す',exact:true}).click();expect((await saved(page, true)).facilities[0].floorplan!.pillars).toHaveLength(1);await page.getByRole('button',{name:'やり直す',exact:true}).click();expect((await saved(page, true)).facilities[0].floorplan!.pillars).toEqual([]);
+ const savedWork = await downloadWork(page);
+ result = await readSavedModel(savedWork, true);
+ await page.goto('/');
+ await openSavedWork(page, savedWork, 'pillars.smepkg');
+ await expect(page.locator('#loading-dialog')).toBeHidden();
+ await enterFirstFloorplan(page, result);
+ await page.locator('#map-canvas').click({position:await canvasPoint(page,{x:4.5,y:2.75})});await page.getByRole('button',{name:'柱を削除',exact:true}).click();plan=(await saved(page, true)).facilities[0].floorplan!;expect(plan.pillars).toEqual([]);expect(plan.floors).toEqual(floors);await page.getByRole('button',{name:'戻す',exact:true}).click();expect((await saved(page, true)).facilities[0].floorplan!.pillars).toHaveLength(1);await page.getByRole('button',{name:'やり直す',exact:true}).click();expect((await saved(page, true)).facilities[0].floorplan!.pillars).toEqual([]);
 }
 test('壁長押しから矩形柱を配置・移動・拡縮・削除し、床・保存・履歴を保持する',workflow);
 /** 壁と柱が接続しても柱の占有に戸・窓を取り付けられない。@param fixture 画面 @returns 完了 */
@@ -48,9 +62,15 @@ test('柱には戸・窓を設置できず、壁色でPNGへ出力する',fixtur
 async function halfCellWorkflow({page}:{page:Page}):Promise<void>{
  await open(page,documentWithFloor());await pillarTool(page);await drag(page,[2.125,2.125],[2.5,2.5]);let result=await saved(page, true),pillar=result.facilities[0].floorplan!.pillars![0];expect(pillar).toMatchObject({origin:point(8.5,8.5,4),width:1.5,height:1.5});await page.getByRole('button',{name:'選択',exact:true}).click();
  await drag(page,[2.25,2.25],[3.375,2.375]);pillar=(await saved(page, true)).facilities[0].floorplan!.pillars![0];expect(pillar.origin).toEqual(point(13,9,4));
- await drag(page,[3.625,2.625],[3.875,2.875]);result=await saved(page, true);expect(result.facilities[0].floorplan!.pillars![0]).toMatchObject({width:2.5,height:2.5});
+ await drag(page,[3.625,2.625],[3.875,2.875]);
+ const savedWork = await downloadWork(page);
+ result = await readSavedModel(savedWork, true);expect(result.facilities[0].floorplan!.pillars![0]).toMatchObject({width:2.5,height:2.5});
  await page.getByRole('button',{name:'戻す',exact:true}).click();expect((await saved(page, true)).facilities[0].floorplan!.pillars![0].width).toBe(1.5);await page.getByRole('button',{name:'やり直す',exact:true}).click();expect((await saved(page, true)).facilities[0].floorplan!.pillars![0].width).toBe(2.5);
- await open(page,result);await page.locator('#map-canvas').click({position:await canvasPoint(page,{x:3.5,y:2.5})});await expect(page.locator('#selection-info')).toContainText('柱');expect((await saved(page, true)).facilities[0].floorplan!.pillars).toEqual(result.facilities[0].floorplan!.pillars);
+ await page.goto('/');
+ await openSavedWork(page, savedWork, 'pillars.smepkg');
+ await expect(page.locator('#loading-dialog')).toBeHidden();
+ await enterFirstFloorplan(page, result);
+ await page.locator('#map-canvas').click({position:await canvasPoint(page,{x:3.5,y:2.5})});await expect(page.locator('#selection-info')).toContainText('柱');expect((await saved(page, true)).facilities[0].floorplan!.pillars).toEqual(result.facilities[0].floorplan!.pillars);
 }
 test('柱を分割セル中心から半セル刻みで作成・移動・サイズ変更し保存する',halfCellWorkflow);
 
@@ -75,7 +95,13 @@ async function roomWithPillar({page}:{page:Page}):Promise<void>{
   const result=(await saved(page, true)).facilities[0].floorplan!;expect(result.rooms).toHaveLength(copy?2:1);expect(result.pillars).toHaveLength(copy?2:1);expect(result.rooms.at(-1)!.cells).toHaveLength(64);expect(result.pillars!.at(-1)!.origin).toEqual(point(27.5,11.5,4));
   if(copy){expect(result.pillars![0].id).not.toBe(result.pillars![1].id);await page.getByRole('button',{name:'戻す',exact:true}).click();}
  }
- const result=await saved(page, true);await open(page,result);expect((await saved(page, true)).facilities[0].floorplan!.rooms[0].cells).toHaveLength(64);
+ const savedWork = await downloadWork(page);
+ const result = await readSavedModel(savedWork, true);
+ await page.goto('/');
+ await openSavedWork(page, savedWork, 'pillars.smepkg');
+ await expect(page.locator('#loading-dialog')).toBeHidden();
+ await enterFirstFloorplan(page, result);
+ expect((await saved(page, true)).facilities[0].floorplan!.rooms[0].cells).toHaveLength(64);
 }
 test('柱の下も部屋範囲に含め、部屋コピー・移動・保存を維持する',roomWithPillar);
 

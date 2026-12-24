@@ -1,4 +1,8 @@
-import { downloadWork } from '../../../helpers/editor-workspace.ts';
+/**
+ * @file 塗りつぶしの範囲、共有色の使用先とパレットの編集・保存を確認する。
+ * @see [ブラシの塗りつぶしと名前付きパレット](../../../../docs/specs/L5/editor.brush-fill-and-palettes.md)
+ */
+import { downloadWork, openSavedWork, openFixture } from '../../../helpers/editor-workspace.ts';
 import { pngPath } from '../../../helpers/evidence.ts';
 import { setSwitch } from '../../../helpers/switch.ts';
 import { readPackageModel } from '../../../helpers/package.ts';
@@ -6,7 +10,7 @@ import { projectJSON } from '../../../../src/features/persistence/serialization.
 import { enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { selectFacility, selectCanvasAt } from '../../../helpers/canvas.ts';
 import { test, expect, type Page } from '@playwright/test';
-import { encodeFixture, decodeFixture } from '../../../helpers/package-codec.ts';
+import { decodeFixture } from '../../../helpers/package-codec.ts';
 import { readFile } from 'node:fs/promises';
 import { createDocument, addFacility } from '../../../../src/features/map/document.ts';
 import { createFloorplan } from '../../../../src/features/floorplan/document.ts';
@@ -18,9 +22,21 @@ import { key, point, rectangle } from '../../../../src/utils/grid.ts';
 import type { MapDocument } from '../../../../src/models/map.ts';
 
 /** 保存された生のJSONから、別テストで検証する表示位置を除いて読む。@param page 画面 @returns JSON文書 */
-async function saved(page: Page): Promise<any> { const doc = JSON.parse(projectJSON(await readPackageModel(new Blob([await downloadWork(page)])))); delete doc.viewport; return doc; }
+async function saved(page: Page): Promise<MapDocument> {
+  return readSavedModel(await downloadWork(page));
+}
+/** パレットの参照を比較できる形で保存結果を読む。@param work 作品のバイト列 @returns 表示位置を除いた地域 */
+async function readSavedModel(work: Buffer<ArrayBuffer>): Promise<MapDocument> {
+  const doc = JSON.parse(projectJSON(await readPackageModel(new Blob([work]))));
+  delete doc.viewport;
+  return doc;
+}
 /** 文書を読み込む。@param page 画面 @param doc 文書 @returns 完了 */
-async function load(page: Page, doc: MapDocument): Promise<void> { await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'test.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page); }
+async function load(page: Page, doc: MapDocument): Promise<void> {
+  await page.goto('/');
+  await openFixture(page, doc, 'test.smepkg');
+  await enterRegionFromWorld(page);
+}
 /** 先頭を表示する。@param page 画面 @returns 完了 */
 async function reset(page: Page): Promise<void> { await page.locator('#stage').evaluate(/** 原点へ戻す。@param stage 領域 @param margin 余白 @returns なし */ (stage, margin) => { stage.scrollLeft = margin; stage.scrollTop = margin; }, VIEW_MARGIN); }
 /** 分割セルをクリックする。@param page 画面 @param x 列 @param y 行 @returns 完了 */
@@ -80,10 +96,15 @@ async function colors({ page }: { page: Page }): Promise<void> {
   await panel.locator('[name=color]').fill('#336699');
   await page.screenshot({ path: pngPath('palette-editor.png') });
   await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
-  const raw = await saved(page), parsed = parseMapModel(JSON.stringify(raw)); expect(raw.facilities[0].floorplan.objects[0].color).toBeUndefined(); expect(raw.objectColors).toBeUndefined(); expect(raw.labels[0].fillColor).toBeUndefined(); expect(raw.labels[0].paletteId).toBeTruthy();
+  const savedWork = await downloadWork(page);
+  const raw = await readSavedModel(savedWork), parsed = parseMapModel(JSON.stringify(raw)); expect(raw.facilities[0].floorplan!.objects[0].color).toBeUndefined(); expect(raw.objectColors).toBeUndefined(); expect(raw.labels[0].fillColor).toBeUndefined(); expect(raw.labels[0].paletteId).toBeTruthy();
   expect(parsed.facilities[0].floorplan!.objects[0].color).toBe('#336699'); expect(parsed.facilities[0].floorplan!.objects[1].color).toBe('#336699'); expect(parsed.labels[0].fillColor).toBe('#aa5533'); expect(raw.palettes.floorplan).toHaveLength(2); expect(raw.palettes.map).toHaveLength(2);
   await page.getByRole('button', { name: '戻す', exact: true }).click(); const restored = parseMapModel(JSON.stringify(await saved(page))); expect(restored.facilities[0].floorplan!.objects[0].color).toBe('#86ab70'); expect(restored.palettes.floorplan[1].name).toBe('石色');
-  await page.getByRole('button', { name: 'やり直す', exact: true }).click(); await load(page, parsed); expect(parseMapModel(JSON.stringify(await saved(page)))).toEqual(parsed);
+  await page.getByRole('button', { name: 'やり直す', exact: true }).click();
+  await page.goto('/');
+  await openSavedWork(page, savedWork, 'test.smepkg');
+  await enterRegionFromWorld(page);
+  expect(parseMapModel(JSON.stringify(await saved(page)))).toEqual(parsed);
 }
 test('名前付きパレットの管理・使用中の複数要素への反映・モード分離・参照保存', colors);
 
@@ -133,7 +154,7 @@ async function reorderColors({page}:{page:Page}):Promise<void>{
     await expect(dialog.getByRole('img', {name:'変更Bの色見本'})).toHaveCSS('background-color', 'rgb(171, 205, 239)');
     await dialog.getByRole('button',{name:'キャンセル',exact:true}).click();
     expect((await saved(page)).palettes[scope][2]).toEqual({id:'b',name:'変更B',color:'#abcdef'});
-    await expect(dialog).toBeVisible();await expect(dialog.locator('.palette-row').nth(1)).toHaveAttribute('data-palette-id','a');await dialog.locator('[data-palette-id=b] [data-palette-move=down]').click();await dialog.getByRole('button',{name:'確定',exact:true}).click();const result=await saved(page);expect(result.palettes[scope].map(paletteId)).toEqual(['standard','a','c','b']);expect(scope==='map'?result.facilities[0].paletteId:result.facilities[0].floorplan.objects[0].paletteId).toBe('b');await page.locator('#undo').click();expect((await saved(page)).palettes[scope].map(paletteId)).toEqual(['standard','a','b','c']);
+    await expect(dialog).toBeVisible();await expect(dialog.locator('.palette-row').nth(1)).toHaveAttribute('data-palette-id','a');await dialog.locator('[data-palette-id=b] [data-palette-move=down]').click();await dialog.getByRole('button',{name:'確定',exact:true}).click();const result=await saved(page);expect(result.palettes[scope].map(paletteId)).toEqual(['standard','a','c','b']);expect(scope==='map'?result.facilities[0].paletteId:result.facilities[0].floorplan!.objects[0].paletteId).toBe('b');await page.locator('#undo').click();expect((await saved(page)).palettes[scope].map(paletteId)).toEqual(['standard','a','b','c']);
   }
   /** 色IDを取得する。@param entry 色 @returns ID */
   function paletteId(entry:{id:string}):string{return entry.id;}
@@ -205,18 +226,23 @@ test('色メニューは右ボタンの解放後も開き、選択・外側押�
 
 test('新規部屋と敷地内の道は通行指定を追加せず保存できる', /** 部屋登録・道の描画・消去・履歴を確認する。@param fixture 画面 @returns 完了 */ async ({page})=>{
   const doc=createDocument(),facility=addFacility(doc,2,2),plan=createFloorplan(doc,facility,false);facility.floorplan=plan;plan.entrances=[];plan.site=rectangle({x:0,y:0},{x:47,y:47});plan.walls=[{id:'top',kind:'wall',start:point(4,4,4),end:point(8,4,4)},{id:'right',kind:'wall',start:point(8,4,4),end:point(8,8,4)},{id:'bottom',kind:'wall',start:point(8,8,4),end:point(4,8,4)},{id:'left',kind:'wall',start:point(4,8,4),end:point(4,4,4)}];
-  await load(page,doc);await selectFacility(page,facility);await enterFloorplan(page);await reset(page);await page.getByRole('button',{name:'部屋',exact:true}).click();await clickCell(page,5,5);await page.getByRole('button',{name:'部屋として登録',exact:true}).click();await page.getByLabel('部屋名',{exact:true}).fill('部屋');await page.getByRole('dialog').getByRole('button',{name:'確定',exact:true}).click();let result=await saved(page);expect(result.facilities[0].floorplan.rooms).toHaveLength(1);expect(result.facilities[0].floorplan).not.toHaveProperty('walkable');
-  await page.getByRole('button',{name:'街道',exact:true}).click();await page.locator('#brush-size').fill('1');await clickCell(page,12,5);result=await saved(page);expect(result.facilities[0].floorplan).not.toHaveProperty('walkable');expect(result.facilities[0].floorplan.paint['12,5']).toBe('road');
-  await page.locator('#undo').click();expect((await saved(page)).facilities[0].floorplan.paint['12,5']).toBeUndefined();
-  await page.locator('#redo').click();result=await saved(page);expect(result.facilities[0].floorplan.paint['12,5']).toBe('road');
-  await load(page,result);await selectFacility(page,facility);await enterFloorplan(page);result=await saved(page);expect(result.facilities[0].floorplan).not.toHaveProperty('walkable');
+  await load(page,doc);await selectFacility(page,facility);await enterFloorplan(page);await reset(page);await page.getByRole('button',{name:'部屋',exact:true}).click();await clickCell(page,5,5);await page.getByRole('button',{name:'部屋として登録',exact:true}).click();await page.getByLabel('部屋名',{exact:true}).fill('部屋');await page.getByRole('dialog').getByRole('button',{name:'確定',exact:true}).click();let result=await saved(page);expect(result.facilities[0].floorplan!.rooms).toHaveLength(1);expect(result.facilities[0].floorplan).not.toHaveProperty('walkable');
+  await page.getByRole('button',{name:'街道',exact:true}).click();await page.locator('#brush-size').fill('1');await clickCell(page,12,5);result=await saved(page);expect(result.facilities[0].floorplan).not.toHaveProperty('walkable');expect(result.facilities[0].floorplan!.paint['12,5']).toBe('road');
+  await page.locator('#undo').click();expect((await saved(page)).facilities[0].floorplan!.paint['12,5']).toBeUndefined();
+  await page.locator('#redo').click();
+  const savedWork = await downloadWork(page);
+  result = await readSavedModel(savedWork);expect(result.facilities[0].floorplan!.paint['12,5']).toBe('road');
+  await page.goto('/');
+  await openSavedWork(page, savedWork, 'test.smepkg');
+  await enterRegionFromWorld(page);
+  await selectFacility(page,facility);await enterFloorplan(page);result=await saved(page);expect(result.facilities[0].floorplan).not.toHaveProperty('walkable');
 });
 
 test('敷地と道を重ねても通行指定は生成されない', /** 道の種類と敷地の内外を確認する。@param fixture 画面 @returns 完了 */ async ({page})=>{
   const doc=createDocument(),facility=addFacility(doc,2,2),plan=createFloorplan(doc,facility,false);facility.floorplan=plan;plan.entrances=[];plan.site=rectangle({x:0,y:0},{x:7,y:7});plan.paint['10,5']='road';plan.paint['11,5']='street';
   await load(page,doc);await selectFacility(page,facility);await enterFloorplan(page);await reset(page);await page.getByRole('button',{name:'敷地',exact:true}).click();await page.locator('#brush-size').fill('1');await clickCell(page,10,5);await clickCell(page,11,5);
-  let result=await saved(page);expect(result.facilities[0].floorplan.site).toEqual(expect.arrayContaining(['10,5','11,5']));expect(result.facilities[0].floorplan).not.toHaveProperty('walkable');
-  await page.getByRole('button',{name:'その他の道',exact:true}).click();await clickCell(page,5,5);await clickCell(page,20,5);result=await saved(page);expect(result.facilities[0].floorplan.paint['5,5']).toBe('street');expect(result.facilities[0].floorplan).not.toHaveProperty('walkable');expect(result.facilities[0].floorplan.paint['20,5']).toBe('street');
+  let result=await saved(page);expect(result.facilities[0].floorplan!.site).toEqual(expect.arrayContaining(['10,5','11,5']));expect(result.facilities[0].floorplan).not.toHaveProperty('walkable');
+  await page.getByRole('button',{name:'その他の道',exact:true}).click();await clickCell(page,5,5);await clickCell(page,20,5);result=await saved(page);expect(result.facilities[0].floorplan!.paint['5,5']).toBe('street');expect(result.facilities[0].floorplan).not.toHaveProperty('walkable');expect(result.facilities[0].floorplan!.paint['20,5']).toBe('street');
 });
 
 test('パレット削除の影響調査中を表示し、5件以上は件数でまとめる', /** 非同期調査の案内と使用箇所の表示境界を確認する。@param fixture ブラウザ画面 @returns 完了 */ async ({ page }) => {

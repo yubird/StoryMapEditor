@@ -1,10 +1,14 @@
-import { dragCells, saved } from '../../../helpers/region-editor.ts';
+/**
+ * @file 行き先の設置・移動と、道幅や下地に応じた段差の編集を確認する。
+ * @see [地形ブラシ](../../../../docs/specs/L5/editor.terrain.md)
+ */
+import { downloadWork, openSavedWork, openFixture } from '../../../helpers/editor-workspace.ts';
+import { dragCells, saved, readSavedModel } from '../../../helpers/region-editor.ts';
 import { pngPath } from '../../../helpers/evidence.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { setSwitch } from '../../../helpers/switch.ts';
 import { enterFloorplan, enterRegionFromWorld, selectFacility } from "../../../helpers/canvas.ts";
 import { test, expect, type Page } from '@playwright/test';
-import { encodeFixture } from '../../../helpers/package-codec.ts';
 import { addFacility, createDocument } from '../../../../src/features/map/document.ts';
 import { standard } from '../../../../src/features/lights/model.ts';
 import { createFloorplan } from '../../../../src/features/floorplan/document.ts';
@@ -13,7 +17,8 @@ import type { MapDocument } from '../../../../src/models/map.ts';
 
 /** テスト用の圧縮文書を開く。@param page 画面 @param doc 文書 @returns 完了 */
 async function load(page: Page, doc: MapDocument): Promise<void> {
-  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'phase8.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) });
+  await page.goto('/');
+  await openFixture(page, doc, 'phase8.smepkg');
   await enterRegionFromWorld(page);
 }
 /** 消しゴムの対象を選ぶ。@param page 画面 @param targets 対象 @returns 完了 */
@@ -46,8 +51,13 @@ async function directionWorkflow({ page }: { page: Page }): Promise<void> {
   const canvas = page.locator('#map-canvas'); await canvas.hover({ position: { x: 100, y: 100 } }); await expect(page.locator('#direction-tooltip')).toContainText('西大寺へ'); await expect(page.locator('#direction-tooltip')).toContainText('⚠️');
   await drag(page, [8, 8], [20, 20]); result = await saved(page); expect(result.directions[0].warning).toBe(true); expect(result.directions[0].position.X).toBe(2);
   await drag(page, [8, 8], [12, 12]); result = await saved(page); expect(result.directions[0].warning).toBe(false); expect(result.directions[0].position).toEqual({ X: 3, Y: 3, SX: .5, SY: .5 });
-  await drag(page, [12, 12], [8, 12]); result = await saved(page); expect(result.directions[0].position.X).toBe(2);
-  await load(page, result); expect((await saved(page)).directions).toEqual(result.directions);
+  await drag(page, [12, 12], [8, 12]);
+  const savedWork = await downloadWork(page);
+  result = await readSavedModel(savedWork); expect(result.directions[0].position.X).toBe(2);
+  await page.goto('/');
+  await openSavedWork(page, savedWork, 'phase8.smepkg');
+  await enterRegionFromWorld(page);
+  expect((await saved(page)).directions).toEqual(result.directions);
   await page.screenshot({ path: pngPath('phase8-directions.png') });
   await page.getByRole('button', { name: '施設', exact: true }).click(); await clickCell(page, 8, 12); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
   const covered = await saved(page); expect(covered.directions[0].warning).toBe(false); expect(covered.directions[0].position).toEqual(result.directions[0].position);
@@ -78,7 +88,12 @@ async function snapWorkflow({ page }: { page: Page }): Promise<void> {
   await page.locator('#undo').click(); expect((await saved(page)).directions[0].position).toEqual(edge);
   await page.locator('#redo').click(); expect((await saved(page)).directions[0].position).toEqual(intersection);
   await expect(page.locator('#division')).toHaveCount(0);
-  const result = await saved(page); await load(page, result); expect((await saved(page)).directions[0].position).toEqual(intersection);
+  const savedWork = await downloadWork(page);
+  const result = await readSavedModel(savedWork);
+  await page.goto('/');
+  await openSavedWork(page, savedWork, 'phase8.smepkg');
+  await enterRegionFromWorld(page);
+  expect((await saved(page)).directions[0].position).toEqual(intersection);
 }
 test('行き先を辺中央へ設置し交差点へドラッグ・Undo/Redo・4分割と保存', snapWorkflow);
 
@@ -98,8 +113,12 @@ async function narrowRoadWorkflow({ page }: { page: Page }): Promise<void> {
     const result = await saved(page); expect(result.directions[0].warning).toBe(false);
     expect(result.directions[0].position).toEqual({ X: Math.floor(to[0] / 4), Y: Math.floor(to[1] / 4), SX: to[0] % 4, SY: to[1] % 4 });
   }
-  const result = await saved(page); expect(result.directions).toHaveLength(2); expect(result.directions[1].warning).toBe(false);
-  await load(page, result); expect((await saved(page)).directions).toEqual(result.directions);
+  const savedWork = await downloadWork(page);
+  const result = await readSavedModel(savedWork); expect(result.directions).toHaveLength(2); expect(result.directions[1].warning).toBe(false);
+  await page.goto('/');
+  await openSavedWork(page, savedWork, 'phase8.smepkg');
+  await enterRegionFromWorld(page);
+  expect((await saved(page)).directions).toEqual(result.directions);
 }
 test('2m幅の街道・道への設置と左右にはみ出す移動・保存', narrowRoadWorkflow);
 

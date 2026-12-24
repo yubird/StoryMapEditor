@@ -1,9 +1,12 @@
-import { saved } from '../../../helpers/editor-workspace.ts';
+/**
+ * @file 地域と間取りの名称範囲の色、表示、PNG出力と保存結果を確認する。
+ * @see [文字表示と行き先の設定](../../../../docs/specs/L5/editor.text-settings.md)
+ */
+import { saved, readSavedModel, downloadWork, openSavedWork, openFixture } from '../../../helpers/editor-workspace.ts';
 import { pngPath } from '../../../helpers/evidence.ts';
 import { enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { selectCanvasAt } from '../../../helpers/canvas.ts';
 import { test, expect, type Page } from '@playwright/test';
-import { encodeFixture } from '../../../helpers/package-codec.ts';
 import { readFile } from 'node:fs/promises';
 import { createDocument, addFacility } from '../../../../src/features/map/document.ts';
 import { createFloorplan } from '../../../../src/features/floorplan/document.ts';
@@ -28,7 +31,7 @@ async function workflow(page: Page, mode: 'map' | 'plan'): Promise<void> {
   const doc = createDocument(16, 16), label: NameRange = { id: 'district', name: '鍛冶屋街', cells: rectangle({ x: 8, y: 8 }, { x: 23, y: 31 }), label: point(16, 20, 4), fontSize: 18 }; doc.palettes[mode === 'map' ? 'map' : 'floorplan'].push({ id: 'red', name: '赤', color: '#ff0000' });
   if (mode === 'map') doc.labels = [label];
   else { const f = addFacility(doc, 2, 2), plan = createFloorplan(doc, f, false); f.floorplan = plan; plan.entrances = []; plan.labels = [label]; }
-  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'appearance.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page);
+  await page.goto('/'); await openFixture(page, doc, 'appearance.smepkg'); await enterRegionFromWorld(page);
   if (mode === 'plan') { await page.locator('#map-canvas').click({ position: { x: 110, y: 110 }, button: 'right' }); await enterFloorplan(page); }
   const original = await pixel(page);
   await selectCanvasAt(page, { x: 4, y: 5 }); await page.getByRole('button', { name: '表示を設定', exact: true }).click();
@@ -50,11 +53,14 @@ async function workflow(page: Page, mode: 'map' | 'plan'): Promise<void> {
   await page.locator('#undo').click(); expect(await pixel(page)).toEqual(translucent); await page.locator('#redo').click(); expect(await pixel(page)).toEqual([255, 0, 0]);
   await selectCanvasAt(page, { x: 4, y: 5 }); await page.getByRole('button', { name: '表示を設定', exact: true }).click(); await page.getByRole('switch', { name: '名称範囲を常に表示', exact: true }).press('Space'); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
   await page.getByRole('button', { name: '選択', exact: true }).click(); expect(await pixel(page)).toEqual(original); await page.locator('#undo').click(); expect(await pixel(page)).toEqual([255, 0, 0]);
-  result = await saved(page, true); await page.screenshot({ path: pngPath(`range-appearance-${mode}.png`) });
+  const savedWork = await downloadWork(page);
+  result = await readSavedModel(savedWork, true); await page.screenshot({ path: pngPath(`range-appearance-${mode}.png`) });
   const pending = page.waitForEvent('download'); await page.getByRole('button', { name: 'PNG出力', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
   const png = await readFile((await (await pending).path())!); expect(png.subarray(1, 4).toString()).toBe('PNG'); expect(await page.evaluate(pngPixel, png.toString('base64'))).toEqual([255, 0, 0]);
-  await page.reload(); await page.locator('#file').setInputFiles({ name: 'roundtrip.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(result)) }); await enterRegionFromWorld(page); expect(await saved(page, true)).toEqual(result);
+  await page.reload();
+  await openSavedWork(page, savedWork, 'roundtrip.smepkg');
+  await enterRegionFromWorld(page); expect(await saved(page, true)).toEqual(result);
   /** モードに対応する名称を返す。@param current 文書 @returns 名称一覧 */
   function labels(current: MapDocument): NameRange[] { return mode === 'map' ? current.labels : current.facilities[0].floorplan!.labels!; }
 }

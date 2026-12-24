@@ -160,6 +160,8 @@ Shiftを押したままクリックすると候補を初期形状として名称
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
 | 実装 | `placementCells / drawInitialPlacement` | 3モード共通の初期形状と配置候補の描画 | [initial-placement.ts](../../../src/features/placed-assets/initial-placement.ts) |
+| テスト | 名称範囲から未登場・出入り口なしの施設に変換し保存と履歴を維持 | 保存した作品を開き、変換した施設と出入り口を確認する | [editor.name-to-facility.spec.ts](../../../tests/ST/L5/browser/editor.name-to-facility.spec.ts) |
+| テスト | 駅・施設の出入り口は個別追加削除・0個保存・再追加・Undo／Redoが可能 | 保存した作品を開き、出入り口0件の状態と再追加を確認する | [editor.facility-resize.spec.ts](../../../tests/ST/L5/browser/editor.facility-resize.spec.ts) |
 | テスト | Shift設置は地形・名称範囲・施設が囲む内側を初期形状にする | 囲いを構成するセルを除き、候補と保存形状を照合する | [editor.shape-brush.spec.ts](../../../tests/ST/L5/browser/editor.shape-brush.spec.ts) |
 | 実装 | `Editor / FloorplanEditor` | 地域と間取りのツール操作を処理する | [editor.ts](../../../src/app/editor.ts)、[editor.ts](../../../src/modes/floorplan/editor.ts) |
 | 実装 | `getToolAvailability` | 表示階に応じて敷地・地形・床材・掘削ツールの利用可否を判定する | [tool-groups.ts](../../../src/components/tool-groups.ts) |

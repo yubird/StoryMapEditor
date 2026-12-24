@@ -1,7 +1,10 @@
-import { saved } from '../../../helpers/editor-workspace.ts';
+/**
+ * @file 施設の拡縮と駅・施設の出入り口の削除、保存と再追加を確認する。
+ * @see [地域・間取りの基本編集](../../../../docs/specs/L5/editor.floorplan-editing.md)
+ */
+import { saved, readSavedModel, downloadWork, openSavedWork, openFixture } from '../../../helpers/editor-workspace.ts';
 import { selectFacility, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { test, expect, type Page } from '@playwright/test';
-import { encodeFixture } from '../../../helpers/package-codec.ts';
 import { createDocument, addFacility } from '../../../../src/features/map/document.ts';
 import { defaultEntrance } from '../../../../src/features/placed-assets/entrances.ts';
 import { VIEW_MARGIN } from '../../../../src/features/canvas/viewport.ts';
@@ -11,7 +14,7 @@ import { VIEW_MARGIN } from '../../../../src/features/canvas/viewport.ts';
 async function resizeFacility({ page }: { page: Page }): Promise<void> {
   const doc = createDocument(50, 50), facility = addFacility(doc, 2, 2);
   await page.goto('/');
-  await page.locator('#file').setInputFiles({ name: 'resize.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) });
+  await openFixture(page, doc, 'resize.smepkg');
   await enterRegionFromWorld(page);
   await selectFacility(page, facility, doc.division);
   await page.locator('#stage').evaluate(
@@ -37,7 +40,7 @@ async function editEntrances({ page }: { page: Page }): Promise<void> {
     const facility = addFacility(doc, 2, 2, kind);
     const mainEntrance = defaultEntrance(facility, doc.division);
     await page.goto('/');
-    await page.locator('#file').setInputFiles({ name: 'entrances.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) });
+    await openFixture(page, doc, 'entrances.smepkg');
     await enterRegionFromWorld(page);
     await selectFacility(page, facility, doc.division);
     await expect(page.locator('#selection-actions wa-button')).toHaveText(['間取りを編集', '表示を設定', '名称を中央に戻す', '色を選択', '形状を変更', '出入り口の設定', kind === 'station' ? '駅を削除' : '施設を削除']);
@@ -52,12 +55,13 @@ async function editEntrances({ page }: { page: Page }): Promise<void> {
     await settings.click(); await dialog.getByRole('button', { name: '出入り口2を削除', exact: true }).click(); await confirm.click();
     expect((await saved(page, true)).facilities[0].entrances).toHaveLength(1);
     await settings.click(); await dialog.getByRole('button', { name: 'メインの出入り口を削除', exact: true }).click(); await confirm.click();
-    const empty = await saved(page, true); expect(empty.facilities[0].entrances).toEqual([]);
+    const savedWork = await downloadWork(page);
+    const empty = await readSavedModel(savedWork, true); expect(empty.facilities[0].entrances).toEqual([]);
     await page.getByRole('button', { name: '戻す', exact: true }).click();
     expect((await saved(page, true)).facilities[0].entrances).toHaveLength(1);
     await page.getByRole('button', { name: 'やり直す', exact: true }).click();
     expect((await saved(page, true)).facilities[0].entrances).toEqual([]);
-    await page.locator('#file').setInputFiles({ name: 'empty.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(empty)) });
+    await openSavedWork(page, savedWork, 'empty.smepkg');
     await enterRegionFromWorld(page);
     await selectFacility(page, facility, doc.division);
     await settings.click(); await add.click(); await confirm.click();

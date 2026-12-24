@@ -1,13 +1,16 @@
+/**
+ * @file 地域の施設配置・形状・出入り口と名称範囲の保存を確認する。
+ * @see [地域・間取りの基本編集](../../../../docs/specs/L5/editor.floorplan-editing.md)
+ */
+import { downloadWork, openSavedWork } from '../../../helpers/editor-workspace.ts';
 import { pngPath } from '../../../helpers/evidence.ts';
 import { selectFacility, enterRegionFromWorld } from '../../../helpers/canvas.ts';
-import { encodeFixture } from '../../../helpers/package-codec.ts';
 import { test, expect, type Page } from '@playwright/test';
-import { createDocument } from '../../../../src/features/map/document.ts';
-import { startMap, clickCell, confirm, saved, dragCells } from '../../../helpers/region-editor.ts';
+import { startMap, clickCell, confirm, saved, dragCells, readSavedModel } from '../../../helpers/region-editor.ts';
 
 /** 施設の編集と名称範囲の重なりを検証する。@param fixture 画面 @returns 検証完了 */
 async function assetWorkflow({ page }: { page: Page }): Promise<void> {
-  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'region.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(createDocument())) }); await enterRegionFromWorld(page);
+  await startMap(page);
   await page.getByRole('button', { name: '施設', exact: true }).click(); await clickCell(page, 8, 8); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
   await page.getByRole('button', { name: '表示を設定', exact: true }).click(); await page.getByRole('dialog').locator('input[name=name]').fill('京橋'); await page.getByRole('dialog').getByLabel('補足', { exact: true }).fill('橋の補足'); await confirm(page);
   await expect(page.locator('#selection-info')).toContainText('施設：京橋（橋の補足）');
@@ -18,10 +21,12 @@ async function assetWorkflow({ page }: { page: Page }): Promise<void> {
   await page.getByRole('dialog').locator('input[name=name]').fill('旭川'); await confirm(page);
   await page.getByRole('button', { name: '名称範囲', exact: true }).click(); await clickCell(page, 8, 8);
   await page.getByRole('dialog').locator('input[name=name]').fill('橋の区間'); await confirm(page);
-  const doc = await saved(page); expect(doc.facilities[0]).not.toHaveProperty('brushed'); expect(doc.facilities[0].origin.X).toBe(2); expect(doc.facilities[0].cells).toContain('-1,0'); expect(doc.facilities[0].appeared).toBe(true);
+  const savedWork = await downloadWork(page);
+  const doc = await readSavedModel(savedWork); expect(doc.facilities[0]).not.toHaveProperty('brushed'); expect(doc.facilities[0].origin.X).toBe(2); expect(doc.facilities[0].cells).toContain('-1,0'); expect(doc.facilities[0].appeared).toBe(true);
   expect(doc.labels).toHaveLength(2); expect(doc.labels[0].cells).toContain(doc.labels[1].cells[0]);
-  const file = await encodeFixture(JSON.stringify(doc)); await page.locator('#file').setInputFiles({ name: 'test.smepkg', mimeType: 'application/x-smepkg', buffer: file });
-  await enterRegionFromWorld(page); const restored = await saved(page); expect(restored).toEqual(doc);
+  await openSavedWork(page, savedWork, 'test.smepkg');
+  await enterRegionFromWorld(page);
+  const restored = await saved(page); expect(restored).toEqual(doc);
   await page.screenshot({ path: pngPath('editor.png') });
 }
 
@@ -82,9 +87,11 @@ async function entranceWorkflow({ page }: { page: Page }): Promise<void> {
   await page.screenshot({ path: pngPath('entrances.png') });
   const extra = full.facilities[0].entrances[1];
   await dragEntrance(page, [16 + extra.x * 4, 12 + extra.y * 4], [18, 16]);
-  const movedExtra = await saved(page); expect(movedExtra.facilities[0].entrances[1]).toEqual({ x: .5, y: 1, side: 'bottom', automatic: false });
-  const input = await encodeFixture(JSON.stringify(movedExtra)); await page.locator('#file').setInputFiles({ name: 'entrances.smepkg', mimeType: 'application/x-smepkg', buffer: input });
-  await enterRegionFromWorld(page); expect(await saved(page)).toEqual(movedExtra);
+  const savedWork = await downloadWork(page);
+  const movedExtra = await readSavedModel(savedWork); expect(movedExtra.facilities[0].entrances[1]).toEqual({ x: .5, y: 1, side: 'bottom', automatic: false });
+  await openSavedWork(page, savedWork, 'entrances.smepkg');
+  await enterRegionFromWorld(page);
+  expect(await saved(page)).toEqual(movedExtra);
   await selectFacility(page, full.facilities[0]); await page.getByRole('button', { name: '出入り口の設定' }).click();
   for (const number of [4, 3, 2]) await page.getByRole('dialog').getByRole('button', { name: `出入り口${number}を削除`, exact: true }).click();
   await confirm(page);
