@@ -9,6 +9,7 @@ import { dirname, join, normalize } from 'node:path';
 const pilot = [
   'scripts/check-dependencies.mjs',
   'scripts/check-references.mjs',
+  'scripts/check-style.mjs',
   'scripts/run-test-route.mjs',
   'src/app/document-session.ts',
   'src/app/editor.ts',
@@ -115,7 +116,8 @@ for (const file of files) {
   for (const [, link] of refs) {
     const spec = resolveLink(file, link);
     if (spec.startsWith('docs/specs/') && spec.endsWith('.md')) hasSpec = true;
-    if (!/^docs\/(?:specs\/.+|test-and-specification)\.md$/.test(spec)) fail(file, '参照範囲外 ' + link);
+    const codingRule = spec === 'docs/coding-standards.md' && /^(?:scripts|tests\/helpers)\//.test(normalize(file));
+    if (!codingRule && !/^docs\/(?:specs\/.+|test-and-specification)\.md$/.test(spec)) fail(file, '参照範囲外 ' + link);
     else if (statSync(spec, { throwIfNoEntry: false })?.isFile() && backlinks(spec).has(normalize(file))) linked = true;
   }
   if (test && refs.length && !hasSpec) fail(file, '試験が保証する動作の仕様への参照なし');

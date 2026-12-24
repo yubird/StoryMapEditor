@@ -36,6 +36,7 @@
     "package": "npm run build:apps && node scripts/package.mjs && node scripts/package.mjs converter",
     "dmg": "npm run build:apps && node scripts/dmg.mjs",
     "check:references": "node scripts/check-references.mjs",
+    "check:style": "node scripts/check-style.mjs",
     "check:dependencies": "node scripts/check-dependencies.mjs"
   },
   "devDependencies": {
