@@ -1,5 +1,6 @@
 /**
  * @file 作品をまたがず、現在の作品内の履歴を復元して操作先の画面と同期する。
+ * @see [作品の編集と保存の全体設計](../../docs/specs/architecture.md)
  * @see [作品内の履歴操作](../../docs/specs/L5/editor.work-history.md)
  */
 import { cloneDrawing } from '../models/tile-layer.ts';

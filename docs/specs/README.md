@@ -2,6 +2,8 @@
 
 このフォルダは現行の正式仕様をまとめる。機能の操作・制約と実装方針を、保証する動作に対応するレイヤーから参照できる。各仕様の「関連実装・テスト」に検証箇所を示す。完了した計画の判断経緯や当時の検証結果は[開発・移行履歴の索引](../history/README.md)から探せる。
 
+[作品の編集と保存の全体設計](architecture.md)から、機能間の依存方向、データの寿命、変更権限と確定・失敗時の扱いを確認できる。
+
 [文書全体の入口](../README.md)・[アプリの版番号とGit運用](application-version.md)・[仕様とテストの作成・更新ルール](../test-and-specification.md)
 
 StoryMapConverter専用の仕様は、[仕様とテストの配置規則](../test-and-specification.md#storymapconverterの仕様とテスト)に従い、各レイヤーの `converter/` に置く。下記の各レイヤーでは「StoryMapConverter」の小見出しに専用仕様へのリンクをまとめる。両アプリで共有する規則は既存の担当仕様を参照する。

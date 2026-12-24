@@ -1,3 +1,7 @@
+/**
+ * @file ブラウザで作品を開き、保存の成否を制御して出力内容を調べる。
+ * @see [fixtureと補助処理](../../docs/test-and-specification.md#fixtureと補助処理)
+ */
 import { type Page } from '@playwright/test';
 import { PackageZip } from '../../src/features/persistence/package-zip.ts';
 import { WorkPackage } from '../../src/features/persistence/work-package.ts';

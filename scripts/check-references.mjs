@@ -22,6 +22,10 @@ const pilot = [
   'src/desktop/workspace-ipc.ts',
   'src/desktop/workspace.ts',
   'src/features/canvas/shape-paths.ts',
+  'src/features/fixture-presets/floorplan.ts',
+  'src/features/fixture-presets/serialization.ts',
+  'src/features/floorplan/persistence.ts',
+  'src/features/history/work-history.ts',
   'src/features/persistence/package-store.ts',
   'src/features/persistence/prepared-work.ts',
   'src/features/persistence/region-read.ts',
@@ -38,6 +42,8 @@ const pilot = [
   'tests/helpers/desktop-editor.ts',
   'tests/helpers/editor-workspace.ts',
   'tests/helpers/floorplan-editor.ts',
+  'tests/helpers/package-open.ts',
+  'tests/helpers/package-sample.ts',
   'tests/helpers/region-editor.ts',
 ];
 

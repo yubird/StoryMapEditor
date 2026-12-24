@@ -94,7 +94,9 @@ StoryMapEditor 1.8.1とStoryMapConverter 1.8.1をmacOS 27.2.1、Apple M6、メ�
 
 1.6.0では「作品を閲覧専用で開く」と「閲覧専用ウィンドウを開く」を廃止しました。アプリ一つにつき、開ける作品は一つです。「ファイル」→「作品を開く」で別の作品を選ぶと、同じウィンドウで切り替わります。
 
-開いた作品がほかで更新されると、上書きを中止します。編集中の内容を残すには「ファイル」→「名前を付けて保存」で別のファイル名を選んでください。
+開いた作品がほかで更新された場合や、保存結果を確認できなかった場合は、上書きを止めます。編集中の内容を残すには「ファイル」→「名前を付けて保存」で新しいファイル名を選んでください。
+
+「この作品の編集・移動・保存を停止しました」と表示された場合は、作業用データを読み書きできないため、別名保存もできません。作品を閉じると、作品ファイルに保存していない変更は失われます。
 
 ## MCP接続とトークン
 
@@ -233,6 +235,8 @@ StoryMapEditor 1.4.0以降の「表示 → 選択フィルター…」では、�
 | ブラウザ | `npm run test:ui:editor` | `npm run test:ui:converter` | `npm run test:ui` |
 | デスクトップ | `npm run test:desktop:editor` | `npm run test:desktop:converter` | `npm run test:desktop` |
 | MCP | `npm run test:mcp` | 対象外 | `npm run test:mcp` |
+
+保存・履歴や地域入場を複数のレイヤーで確認する場合は[組み合わせ試験](docs/test-and-specification.md#実装中の試験範囲)を使えます。仕様リンクと依存関係の検査は[実装・テストへの参照](docs/test-and-specification.md#実装テストへの参照)を参照してください。
 
 UTと画面なしSTでは `-- --layer L1` などを追加できます。例として `npm run test:converter -- --layer L1` は変換専用の保存・読み込みの単体テストを実行します。画面テストでは `-- --list` で対象を確認でき、`npm run test:ui:editor -- L6/png` のようにパスでも絞れます。
 

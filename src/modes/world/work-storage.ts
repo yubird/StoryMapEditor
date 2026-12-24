@@ -1,5 +1,6 @@
 /**
  * @file ワールドの保存と地域の退避を管理し、入場・照会に必要な編集状態を返す。
+ * @see [作品の編集と保存の全体設計](../../../docs/specs/architecture.md)
  * @see [作業領域](../../../docs/specs/L2/io.workspace.md)
  * @see [地域と間取りの入場制限](../../../docs/specs/L4/ui.region-entry.md)
  * @see [共有色の使用箇所](../../../docs/specs/L5/editor.brush-fill-and-palettes.md)

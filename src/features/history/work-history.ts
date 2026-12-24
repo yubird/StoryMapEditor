@@ -1,3 +1,7 @@
+/**
+ * @file 作品の操作差分と保存位置を管理し、履歴の変更を順に同期する。
+ * @see [作品の編集差分と履歴](../../../docs/specs/L3/model.work-history.md)
+ */
 import type { DraftPlacement, DraftTarget } from '../draft-images/model.ts';
 import type { PaletteReferenceChange } from '../palette/history-references.ts';
 import { amendPosition, difference, type Delta } from './history.ts';

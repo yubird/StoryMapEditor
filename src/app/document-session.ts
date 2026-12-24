@@ -1,5 +1,6 @@
 /**
  * @file 作品の開閉、地域への入退場と編集セッションの状態を管理する。
+ * @see [作品の編集と保存の全体設計](../../docs/specs/architecture.md)
  * @see [作業領域](../../docs/specs/L2/io.workspace.md)
  * @see [地域と間取りの入場制限](../../docs/specs/L4/ui.region-entry.md)
  */

@@ -1,3 +1,7 @@
+/**
+ * @file 配置済み建具を保存用の構成に変換する。
+ * @see [保存・読み込みと互換処理](../../../docs/specs/L1/io.package-file.md)
+ */
 import { parseFixtureSettings } from './fixture.ts';
 
 /** 間取りデータのオブジェクトを取得する。@param value 保存値 @returns オブジェクト */

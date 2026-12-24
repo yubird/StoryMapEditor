@@ -1,3 +1,7 @@
+/**
+ * @file 間取りを復元し、各階の構造と高さを検証する。
+ * @see [保存・読み込みと互換処理](../../../docs/specs/L1/io.package-file.md)
+ */
 import { cloneDrawing, tileLayer } from '../../models/tile-layer.ts';
 import { cellCeiling, fixtureHeightIssues } from './buildings.ts';
 import { candidate, lightPointer } from '../lights/model.ts';

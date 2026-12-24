@@ -1,3 +1,7 @@
+/**
+ * @file 階の壁と寸法に照らして配置済み建具を検証する。
+ * @see [保存・読み込みと互換処理](../../../docs/specs/L1/io.package-file.md)
+ */
 import type { Division, GridPoint } from '../../models/map.ts';
 import type { PlanWall } from '../floorplan/model.ts';
 import { position } from '../../utils/grid.ts';
