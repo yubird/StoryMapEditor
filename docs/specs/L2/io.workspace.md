@@ -18,23 +18,24 @@
 
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
-| 実装 | `selectRegion / readRegionFloorplan` | 地域の読取順と、検証済み間取りを再利用できる条件を判定する | [region-read.ts](../../../src/features/persistence/region-read.ts) |
+| 実装 | `selectRegion / readRegionFloorplan / regionForSave` | 地域・間取りの読取順を決め、保存対象の地域に退避した全階を合成する | [region-read.ts](../../../src/features/persistence/region-read.ts) |
 | 実装 | `WorldWorkStorage.regionContent / readRegion` | 再入場と照会で地域の退避内容と間取りの参照先を取得する | [work-storage.ts](../../../src/modes/world/work-storage.ts) |
 | 実装 | `WorldEditor.openRegion / mcpRegion` | 地域を開く操作と外部照会を受け付ける | [editor.ts](../../../src/modes/world/editor.ts) |
-| 実装 | `EditorDocumentSession.readFloorplan / PlacementClipboard.copyPlaced` | 画面と施設コピーに未展開の間取りを渡す | [document-session.ts](../../../src/app/document-session.ts)・[placement-clipboard.ts](../../../src/app/placement-clipboard.ts) |
-| 実装 | `WorkSession.stage / draftRegion` | 作品ごとに退避と読込の成否を管理する | [work-session.ts](../../../src/features/persistence/work-session.ts) |
+| 実装 | `EditorDocumentSession.readFloorplan / prepareFloorplanExit / PlacementClipboard.copyPlaced` | 画面と施設コピーに全階を渡し、退出時に地域の索引へ戻す | [document-session.ts](../../../src/app/document-session.ts)・[placement-clipboard.ts](../../../src/app/placement-clipboard.ts) |
+| 実装 | `WorkSession.stageRegion / draftRegion / draftFloorplan` | 全階と地域の書込後に退避先を公開し、作品単位で失敗を管理する | [work-session.ts](../../../src/features/persistence/work-session.ts) |
 | テスト | 退避があれば検証済みデータを読まず、間取りの参照も引き継ぐ | 地域の読取順と失敗時の扱いを確認する | [io.region-read.test.ts](../../../tests/UT/L2/io.region-read.test.ts) |
 | テスト | 間取りは保存元とパレットがともに一致した場合だけ検証結果を使う | 同じ間取りIDを持つ異なる保存元、保存元の欠落と変更後の共有色を確認する | [io.region-read.test.ts](../../../tests/UT/L2/io.region-read.test.ts) |
 | テスト | 明示保存の取消・失敗後も編集を保持して間取り・地域・ワールドを往復する | 退避後の再入場と保存を確認する | [editor.package-open.spec.ts](../../../tests/ST/L5/browser/editor.package-open.spec.ts) |
+| テスト | 全階の退避後に地域の書き込みが失敗したら施設を公開せず作品を停止する | 途中失敗で画面側の全階を保ち、後続の書き込みを止める | [ui.workspace-stop.test.ts](../../../tests/ST/L4/ui.workspace-stop.test.ts) |
 | テスト | 確定後の履歴同期だけが失敗しても履歴を一件保ち、その作品への書き込みを止める | 確定済みの編集と履歴位置を確認する | [ui.workspace-stop.test.ts](../../../tests/ST/L4/ui.workspace-stop.test.ts) |
 | テスト | 地域から戻る際の退避失敗で編集・移動・保存を停止する | 地域の表示と未保存の終了確認を検証する | [editor.region-document.e2e.ts](../../../tests/ST/L5/desktop/editor.region-document.e2e.ts) |
-| 実装 | `draftJSON / draftDocument` | 編集中の地域を数値層の順序とともに退避・復元する | [serialization.ts](../../../src/features/persistence/serialization.ts) |
+| 実装 | `draftJSON / draftDocument` | 編集中の地域・間取りを数値層の順序とともに退避・復元する | [serialization.ts](../../../src/features/persistence/serialization.ts) |
 | 実装 | Workspace.create / read / write / sweep | 所有者別に作業領域を確保し、世代を確認して読み書き・整理する | [workspace.ts](../../../src/desktop/workspace.ts) |
 | 実装 | PreparedWork.write | 作業データを記録する | [prepared-work.ts](../../../src/features/persistence/prepared-work.ts) |
 | 実装 | `WorldRegionValidation.begin / preparedRegion / dispose` | 検証結果を作業領域へ渡し、保存元に応じて再利用・解放する | [region-validation.ts](../../../src/modes/world/region-validation.ts) |
 | 実装 | `validate / deliver` | 検証済みモデルと目録・PNGを単位ごとに渡す | [region-validation.worker.ts](../../../src/features/world/region-validation.worker.ts) |
 | 実装 | `installWorkspaceIPC` | ウィンドウからの作業領域の読み書き・解放を所有者別の処理につなぐ | [workspace-ipc.ts](../../../src/desktop/workspace-ipc.ts) |
-| 実装 | `PreparedWork.stage / region / dispose` | 編集状態の退避、準備済みモデルの読込と作業領域の解放を行う | [prepared-work.ts](../../../src/features/persistence/prepared-work.ts) |
+| 実装 | `PreparedWork.stage / draftFloorplan / region / dispose` | 編集状態の退避、準備済みモデルの読込と作業領域の解放を行う | [prepared-work.ts](../../../src/features/persistence/prepared-work.ts) |
 | テスト | 退避待ちに古くなった結果は破棄し、次の地域へ進む応答だけを返す | 保存元の交代、終了と間取り書込失敗時に、後続の応答と入場可否を確認する | [ui.region-validation.test.ts](../../../tests/ST/L4/ui.region-validation.test.ts) |
 | テスト | 作業セッションの世代、所有者、書き込み失敗と終了時の整理 | 作業ファイルの世代、所有者、書き込み失敗と整理を確認する | [io.workspace.test.ts](../../../tests/ST/L2/io.workspace.test.ts) |
 | テスト | 製品版の作業領域をIPCで読み書きし、終了時に整理する | 同じ一時領域で2プロセスを起動し、他方のセッションの読み込み拒否、片方の終了後の読み書き・世代更新と終了時の整理を確認する | [io.workspace.e2e.ts](../../../tests/ST/L2/desktop/io.workspace.e2e.ts) |

@@ -24,6 +24,7 @@
 | 実装 | WorkHistory | 作品内の位置と編集差分を管理する | [work-history.ts](../../../src/features/history/work-history.ts) |
 | 実装 | `WorkHistoryController.replayWorkHistory / restoreRegionHistory` | 履歴に対応する保存元で間取りを復元し、失敗時は元の表示と履歴位置を維持する | [work-history.ts](../../../src/app/work-history.ts) |
 | テスト | 作品履歴は位置をまたぎ、保存時点と分岐後の編集を区別する | 作品内の時系列と履歴分岐を確認する | [model.work-history.test.ts](../../../tests/UT/L3/model.work-history.test.ts) |
+| テスト | 未編集の第二施設から第一施設へUndo・Redoし全階の退避をワールドで保存する | 施設ごとの退避、履歴の適用先、保存後の両施設を照合する | [editor.work-history.e2e.ts](../../../tests/ST/L5/desktop/editor.work-history.e2e.ts) |
 | テスト | UndoとRedoはワールドと地域をまたぎ保存時点に戻る | モード移動を伴うUndo／Redoを確認する | [editor.work-history.e2e.ts](../../../tests/ST/L5/desktop/editor.work-history.e2e.ts) |
 | テスト | 地域と間取りへ入った時点をUndo／Redoの境界にする | 作業領域を使わないブラウザで切替の確認・取消と履歴の初期化を確認する | [ui.mode-navigation.spec.ts](../../../tests/ST/L4/browser/ui.mode-navigation.spec.ts) |
 | テスト | 本体の履歴上限40件とワールド・施設削除をまたぐUndo・Redoを確認する | 製品版で41件の編集を行い、最古の履歴の破棄、地域をまたぐUndo／Redo、履歴分岐後の保存を確認する | [editor.work-history.e2e.ts](../../../tests/ST/L5/desktop/editor.work-history.e2e.ts) |

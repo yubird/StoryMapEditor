@@ -83,6 +83,8 @@
 
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
+| 実装 | `shapePaths / connectedEdge` | 形状の塗りと輪郭をまとめ、二重枠の角をつなぐ | [shape-paths.ts](../../../src/features/canvas/shape-paths.ts) |
+| テスト | 形状キャッシュ：再利用・置換・穴・施設の移動と色変更 | 通常配列と数値層の二重枠、形状の再利用と置換を画素で照合する | [ui.shape-paths.spec.ts](../../../tests/ST/L4/browser/ui.shape-paths.spec.ts) |
 | 実装 | `MapBlocks / invalidateMapPixel` | 描画用の範囲を索引化し、画素変更を対象ブロックに通知する | [map-blocks.ts](../../../src/features/canvas/map-blocks.ts) |
 | テスト | 地域の概観で地形を塗り戻すと初期表示と再構築後の全画素に一致する | 低倍率の部分更新と再構築を比較 | [ui.render-cache.overview.spec.ts](../../../tests/ST/L4/browser/ui.render-cache.overview.spec.ts) |
 | 実装 | `CANVAS_METRICS / canvasToGrid / exportScale` | 描画、入力判定、PNG出力に共通する寸法と換算 | [metrics.ts](../../../src/features/canvas/metrics.ts) |

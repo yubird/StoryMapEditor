@@ -7,7 +7,7 @@ import { element } from '../utils/element.ts';
 export class EditorFeedback {
   loading = false;
   saving = false;
-  private historyTimer?: ReturnType<typeof setTimeout>;
+  private loadingTimer?: ReturnType<typeof setTimeout>;
   private toastTimer: ReturnType<typeof setTimeout> | undefined;
 
   /** 通知と処理中ダイアログを管理する。@param syncCommands メニュー状態を更新する処理 @returns なし */
@@ -50,12 +50,17 @@ export class EditorFeedback {
 
   /** 地域をまたぐ履歴復元では操作をすぐ抑止し、長引いた場合だけ進行表示を開く。@param なし @returns 終了時に閉じるダイアログ */
   beginHistoryLoading(): HTMLDialogElement {
+    return this.beginDeferredLoading('地域を開く準備をしています', '履歴を復元しています…');
+  }
+
+  /** 復元中の操作を抑止し、短時間なら表示を省く。@param detail 説明 @param message 状態表示 @returns 終了時に閉じるダイアログ */
+  beginDeferredLoading(detail: string, message = '読み込んでいます…'): HTMLDialogElement {
     const indicator = element<HTMLDialogElement>('#loading-dialog');
     this.loading = true;
     this.syncCommands();
-    this.historyTimer = setTimeout(
+    this.loadingTimer = setTimeout(
       /** 短い復元の完了時には予約を取り消す。@param なし @returns なし */
-      () => { this.beginLoading('地域を開く準備をしています', '履歴を復元しています…'); }, 200);
+      () => { this.beginLoading(detail, message); }, 200);
     return indicator;
   }
 
@@ -69,8 +74,8 @@ export class EditorFeedback {
 
   /** 処理中の表示を終了する。@param indicator 対象ダイアログ @returns なし */
   finishLoading(indicator: HTMLDialogElement): void {
-    clearTimeout(this.historyTimer);
-    this.historyTimer = undefined;
+    clearTimeout(this.loadingTimer);
+    this.loadingTimer = undefined;
     if (indicator.open) indicator.close();
     this.loading = false;
     this.syncCommands();

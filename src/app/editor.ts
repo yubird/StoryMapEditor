@@ -103,7 +103,6 @@ import type { HistoryDirection, WorkPosition } from '../features/history/work-hi
 import { History } from '../features/history/history.ts';
 import { reuseMapRendering } from '../features/canvas/render.ts';
 import { PackageStore } from '../features/persistence/package-store.ts';
-import { unloadPackageFloorplan } from '../features/persistence/package-file.ts';
 import { paintTerrain } from '../features/brush/stairs.ts';
 import { createPlacementCheck } from '../features/brush/tracks.ts';
 import { NORTH_DIRECTIONS } from '../features/map/orientation.ts';
@@ -126,7 +125,7 @@ export class Editor {
   private lines=new LineEditor(this.commitRoutes.bind(this), this.setRouteEditing.bind(this));
   private route = new RegionRoute();
   private feedback = new EditorFeedback(this.syncCommandState.bind(this));
-  private modeBaseline: string | null = null;
+  private modeBaseline: string | number | null = null;
   private modeBaselineDirty = false;
   private modeHadFloorplan = false;
   private switchingMode = false;
@@ -687,6 +686,7 @@ export class Editor {
       set mapView(view) { editor.mapView = view; },
       cancelGesture: this.cancelGesture.bind(this), /** 現在の地域を履歴用に退避する。@param leavingRegion ワールドへ戻るか @returns 完了 */
       stageCurrentRegion: leavingRegion => this.session.stageCurrentRegion(leavingRegion),
+      prepareFloorplanExit: this.prepareFloorplanExit.bind(this),
       /** 間取りを開いたままプリセット履歴を適用する必要があるか調べる。@param なし @returns 退避に修正が必要か */
       needsFixtureRepair: () => this.session.needsFixtureRepair(),
       refreshPackageValidation: this.refreshPackageValidation.bind(this), /** 地域の履歴を保持してワールドへ戻る。@param prepare 遷移前の処理 @returns 完了 */
@@ -942,7 +942,7 @@ export class Editor {
       /** 入場時の間取りの状態を取得する。@param なし @returns 入場時の間取りの状態 */
       get modeBaseline() { return editor.modeBaseline; },
       /** 入場時の間取りの状態を更新する。@param value 設定する値 @returns なし */
-      set modeBaseline(value: string | null) { editor.modeBaseline = value; },
+      set modeBaseline(value: string | number | null) { editor.modeBaseline = value; },
       /** 間取り入場時の未保存状態を取得する。@param なし @returns 間取り入場時の未保存状態 */
       get modeBaselineDirty() { return editor.modeBaselineDirty; },
       /** 間取り入場時の未保存状態を更新する。@param value 設定する値 @returns なし */
@@ -1520,9 +1520,10 @@ export class Editor {
     const view = { zoom: this.zoom, left: this.stage.scrollLeft, top: this.stage.scrollTop };
     this.modeHadFloorplan = !!facility.floorplan;
     if (facility.floorplanId && !facility.floorplan) {
-      const indicator = this.feedback.beginLoading('間取りを開く準備をしています');
+      const deferred = this.session.worldEditor?.usesDrafts(), detail = '間取りを開く準備をしています';
+      const indicator = deferred ? this.feedback.beginDeferredLoading(detail) : this.feedback.beginLoading(detail);
       try {
-        await this.feedback.loadingPaint();
+        if (!deferred) await this.feedback.loadingPaint();
         facility.floorplan = await this.session.readFloorplan(facility);
         tileDrawing(facility.floorplan);
       }
@@ -1540,6 +1541,18 @@ export class Editor {
     this.resetView();
     } finally { this.switchingMode = false; this.panels.setInert(this.session.stopped); this.syncCommandState(); }
   }
+  /** 履歴復元直後は比較元がないため、現在の全階を確定してから離れる。
+   * @param facility 退出する施設 @returns 更新の可能性があるか */
+  private floorplanChanged(facility: Facility): boolean {
+    return this.modeBaseline === null || this.floorplanSnapshot(facility) !== this.modeBaseline;
+  }
+
+  /** 間取りの履歴から別の編集位置へ移る準備をする。@param なし @returns 復元元の地域 */
+  private async prepareFloorplanExit(): Promise<MapDocument> {
+    const facility = this.floorplan.facility();
+    return facility ? this.session.prepareFloorplanExit(this.floorplanChanged(facility) || this.modeHadFloorplan && this.dirty) : this.doc;
+  }
+
   /** 間取りを閉じ、移動元の地域の倍率とスクロールを復元する。@param なし @returns なし */
   private async returnToMap(): Promise<void> {
     if (!this.floorplan.plan() || this.switchingMode || this.feedback.loading || this.feedback.saving) return;
@@ -1548,14 +1561,15 @@ export class Editor {
     try {
     this.cancelGesture();
     const facility = this.floorplan.facility()!;
-    const changed = this.modeBaseline !== null && this.floorplanSnapshot(facility) !== this.modeBaseline;
+    const changed = this.floorplanChanged(facility);
     if (changed && !await this.session.checkBeforeLeaving()) return;
-    if (changed && this.session.worldEditor?.usesDrafts() && this.session.workRegion) await this.session.stageCurrentRegion(false);
-    else if (this.buildingUpdates.pending(this.rangeHistory())) (await this.prepareBuildings()).apply?.();
+    const next = await this.session.prepareFloorplanExit(changed || this.modeHadFloorplan && this.dirty);
+    if (next === this.doc && this.buildingUpdates.pending(this.rangeHistory())) (await this.prepareBuildings()).apply?.();
     if (!changed && this.modeBaseline !== null) this.dirty = this.modeBaselineDirty;
     this.feedback.clearStatus();
     const view = this.mapView; this.floorplan.close(); this.resetRegionTools(); this.history.clear();
-    if (this.session.packageStore && facility.floorplanId && !changed && !this.modeHadFloorplan && !this.dirty) unloadPackageFloorplan(facility);
+    if (next !== this.doc) this.doc.facilities = next.facilities;
+    else if (this.session.packageStore && facility.floorplanId && !changed && !this.modeHadFloorplan && !this.dirty) delete facility.floorplan;
     this.prunePackageSources();
     this.modeBaseline = null; this.clipboard.clear(); invalidateFloorplanRendering();
     if (view) this.zoom = view.zoom;
@@ -1565,8 +1579,11 @@ export class Editor {
     this.mapView = null;
     } finally { this.switchingMode = false; this.panels.setInert(this.session.stopped); this.syncRangeCheck(); this.syncCommandState(); }
   }
-  /** 間取りと共有編集項目を文字列で保持する。@param facility 対象施設 @returns 比較・復元用スナップショット */
-  private floorplanSnapshot(facility: Facility): string {
+  /** 作品履歴があれば履歴外の変更も含む編集通番で比較する。個別履歴だけの環境では内容を比較する。
+   * @param facility 対象施設 @returns 入場時または保存時の比較基準 */
+  private floorplanSnapshot(facility: Facility): string | number {
+    const history = this.session.worldEditor?.workHistory;
+    if (history) return history.editSequence;
     const colors: [string, string | null, string | null][] = [];
     for (const item of [...this.doc.facilities, ...this.doc.labels]) colors.push([item.id, item.paletteId ?? null, item.fillColor ?? null]);
     return JSON.stringify({ name: facility.name, workComments: this.doc.workComments, floorplan: facility.floorplan ?? null, palettes: this.doc.palettes, objectNames: this.doc.objectNames, objectColors: this.doc.objectColors, colors });
@@ -1600,7 +1617,7 @@ export class Editor {
   }
   /** 未表示の保存済み間取りの検証状態を返す。@param facility 施設 @returns 状態、検証不要ならnull */
   private planValidation(facility: Facility): ValidationState | null {
-    if (!facility.floorplanId || facility.floorplan) return null;
+    if (!facility.floorplanId || facility.floorplan || this.session.hasDraftFloorplan(facility)) return null;
     const source = this.session.packageSources.get(facility.floorplanId);
     return source ? this.packageValidation.get(source)?.state(facility.floorplanId) ?? { status: 'checking' } : { status: 'error', error: '間取りの保存元がありません。' };
   }

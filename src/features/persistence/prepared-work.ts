@@ -62,6 +62,13 @@ export class PreparedWork {
     return draftDocument(data.content);
   }
 
+  /** 施設を離れた時点の全階を読み戻す。@param id 間取りID @returns 退避した全階 */
+  async draftFloorplan(id: string): Promise<Floorplan> {
+    const data = this.session && await this.workspace.read(await this.session, `floorplan-${id}`);
+    if (!data) throw new Error('編集途中の間取りを読み込めません。');
+    return draftDocument<Floorplan>(data.content);
+  }
+
   /** 確定済み地域と間取りの読込口を返す。@param id 地域ID @returns 編集用地域 */
   async region(id: string): Promise<PreparedRegion> {
     const document = await this.readTiled(`region-${id}`, id) as unknown as MapDocument;

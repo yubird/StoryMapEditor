@@ -4,16 +4,28 @@
  * @see [上書き保護](../../../../docs/specs/L1/io.package-file.md#デスクトップでの上書き保護)
  */
 import { selectChoice } from '../../../helpers/dropdown.ts';
-import { switchFloor, selectFacility, enterFloorplan, enterRegionFromWorld, canvasPoint } from '../../../helpers/canvas.ts';
+import { returnToMap, switchFloor, selectFacility, enterFloorplan, enterRegionFromWorld, canvasPoint } from '../../../helpers/canvas.ts';
 import { encodeFixture } from '../../../helpers/package-codec.ts';
 import { test, expect, _electron } from '@playwright/test';
 import { mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { packageFixture, readPackageModel } from '../../../helpers/package.ts';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { draftDocument } from '../../../../src/features/persistence/serialization.ts';
+import type { Floorplan } from '../../../../src/features/floorplan/model.ts';
 import { emptyFloor } from '../../../../src/features/floorplan/floors.ts';
 import { WorkPackage } from '../../../../src/features/persistence/work-package.ts';
 import { replayNativeHistory, savedNativeDocument, quitApp, focusPage, approveSave, invokeMenu, waitForNativeMenu } from '../../../helpers/desktop-editor.ts';
+
+/** 検証済みデータと区別して編集用のセッションを取得する。@param directory テストの作業先 @returns 編集用ディレクトリ */
+async function editingDirectory(directory: string): Promise<string> {
+  const root = join(directory, 'jp.yubird.storymapeditor-workspace'), [run] = await readdir(root);
+  for (const id of await readdir(join(root, run))) {
+    const session = join(root, run, id);
+    if ((await readdir(session)).includes('world.json')) return session;
+  }
+  throw new Error('編集用セッションがありません。');
+}
 
 test('UndoとRedoはワールドと地域をまたぎ保存時点に戻る', /** 作品内の操作順と画面遷移を検証する。@param なし @returns 完了 */ async () => {
   const directory = await mkdtemp(join(tmpdir(), 'storymap-history-desktop-')), path = join(directory, 'work.smepkg');
@@ -52,21 +64,14 @@ test('UndoとRedoはワールドと地域をまたぎ保存時点に戻る', /**
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.locator('.world-modified')).toBeHidden();
     expect(await readFile(path)).toEqual(original);
-    const root = join(directory, 'jp.yubird.storymapeditor-workspace');
-    const [run] = await readdir(root);
-    const runDirectory = join(root, run);
-    const sessions = await readdir(runDirectory);
-    let historyFile: string | undefined;
-    for (const session of sessions) {
-      if ((await readdir(join(runDirectory, session))).includes('world.json')) historyFile = join(runDirectory, session, 'history.json');
-    }
-    expect(historyFile).toBeDefined();
+    const working = await editingDirectory(directory);
+    const historyFile = join(working, 'history.json');
     await expect.poll(/** 2回のUndo後の履歴ファイルを確認する。@param なし @returns 履歴位置 */ async () => {
-      const stored = JSON.parse(await readFile(historyFile!, 'utf8'));
+      const stored = JSON.parse(await readFile(historyFile, 'utf8'));
       return JSON.parse(stored.content).cursor;
     }).toBe(0);
     if (process.env.STORYMAP_PHASE19_MEASURE === '1') {
-      console.info('[Phase.19 履歴同期]', JSON.stringify({ undoMs, historyBytes: (await stat(historyFile!)).size }));
+      console.info('[Phase.19 履歴同期]', JSON.stringify({ undoMs, historyBytes: (await stat(historyFile)).size }));
     }
     await page.locator('[data-world-command=redo]').click();
     await expect(canvas).toBeVisible();
@@ -91,11 +96,16 @@ test('UndoとRedoはワールドと地域をまたぎ保存時点に戻る', /**
     await page.locator('#map-canvas').click({ position: await canvasPoint(page, { x: 1.5, y: 1.5 }) });
     await switchFloor(page, '2階');
     await expect(page.locator('#map-name')).toContainText('2階');
+    const planId = saved.floorplans.get(saved.regions[0].id)![0];
+    const draftPath = join(working, `floorplan-${planId}.json`);
+    await expect(stat(draftPath)).rejects.toMatchObject({ code: 'ENOENT' });
     await page.locator('#undo').click();
     await expect(page.locator('#map-name')).toContainText('1階');
     await page.locator('#redo').click();
-    await page.locator('[data-action=map-back]').click();
-    await expect(page.locator('#map-tools')).toBeVisible();
+    await returnToMap(page);
+    const draft = draftDocument<Floorplan>(JSON.parse(await readFile(draftPath, 'utf8')).content);
+    expect(draft.upperFloors).toHaveLength(1);
+    expect(draft.site.length).toBeGreaterThan(facility.floorplan!.site.length);
     await page.locator('[data-action=world-back]').click();
     await expect(canvas).toBeVisible();
     await page.locator('[data-world-tool=select]').click();
@@ -298,5 +308,65 @@ test('ワールドの別名保存を再照合できない場合は未保存を�
       expect(await readFile(path)).toEqual(original);
     } finally {
       await app.evaluate(quitApp); await app.close(); await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+test('未編集の第二施設から第一施設へUndo・Redoし全階の退避をワールドで保存する',
+  /** 別施設からの履歴移動と保存後の両施設を照合する。@param なし @returns 完了 */ async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'storymap-plan-history-')), path = join(directory, 'work.smepkg');
+    const fixture = packageFixture(), [first, second] = fixture.facilities;
+    first.floorplan!.upperFloors = [emptyFloor(first.floorplan!, 2)];
+    const original = Buffer.from(await encodeFixture(JSON.stringify(fixture)));
+    await writeFile(path, original);
+    const env: Record<string, string> = {};
+    for (const [key, value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
+    env.TMPDIR = directory;
+    const application = await _electron.launch({ executablePath: 'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor', env });
+    try {
+      const page = await application.firstWindow();
+      await page.locator('#file').setInputFiles(path);
+      await enterRegionFromWorld(page);
+      await selectFacility(page, first);
+      await enterFloorplan(page);
+      await page.getByRole('button', { name: '敷地', exact: true }).click();
+      await page.locator('#map-canvas').click({ position: await canvasPoint(page, { x: 1.5, y: 1.5 }) });
+      await returnToMap(page);
+      const work = await WorkPackage.open(new Blob([original])), regionId = work.regions[0].id;
+      const [planId, otherId] = work.floorplans.get(regionId)!;
+      const working = await editingDirectory(directory);
+      /** 地域と施設を別々に読み、退避時点の全階を取り出す。@param key 退避キー @returns 編集データ */
+      async function staged(key: string): Promise<string> {
+        return JSON.parse(await readFile(join(working, key + '.json'), 'utf8')).content;
+      }
+      const index = draftDocument(await staged('region-' + regionId)).facilities[0];
+      expect(index.floorplan).toBeUndefined();
+      expect(index.floorplanId).toBe(planId);
+      expect(index.floorplanFurnitureNames).toEqual(['机']);
+      const edited = draftDocument<Floorplan>(await staged('floorplan-' + planId));
+      expect(edited.site.length).toBeGreaterThan(first.floorplan!.site.length);
+      for (const action of ['undo', 'redo']) {
+        await selectFacility(page, second);
+        await enterFloorplan(page);
+        await expect(page.locator('#map-name')).toContainText(second.name);
+        await page.locator('#' + action).click();
+        await expect(page.locator('#map-name')).toContainText(first.name);
+        await returnToMap(page);
+        const draft = draftDocument<Floorplan>(await staged('floorplan-' + planId));
+        expect([...draft.site]).toEqual(action === 'undo' ? first.floorplan!.site : [...edited.site]);
+        expect(draft.upperFloors).toHaveLength(1);
+        await expect(stat(join(working, `floorplan-${otherId}.json`))).rejects.toMatchObject({ code: 'ENOENT' });
+      }
+      expect(await readFile(path)).toEqual(original);
+      await page.locator('[data-action=world-back]').click();
+      await page.locator('.world-header [data-world-command=save]').click();
+      await expect(page.locator('.world-status')).toHaveText('作品を保存しました。');
+      const saved = await readPackageModel(new Blob([await readFile(path)]));
+      // PNGからは座標順に復元される。退避中の追加順は上のUndo・Redoで照合する。
+      expect([...saved.facilities[0].floorplan!.site].sort()).toEqual([...edited.site].sort());
+      expect(saved.facilities[0].floorplan!.upperFloors).toHaveLength(1);
+      expect(saved.facilities[1].floorplan).toEqual((await readPackageModel(new Blob([original]))).facilities[1].floorplan);
+    } finally {
+      await application.evaluate(quitApp); await application.close();
+      await rm(directory, { recursive: true, force: true });
     }
   });

@@ -25,7 +25,7 @@ import { WorkHistory, type HistoryDirection, type WorkEdit } from '../../feature
 import { restore } from '../../features/history/history.ts';
 import { type WorldState } from '../../features/world/editing.ts';
 import { encodeNewWork, WorkPackage, type WorkRegionUpdate } from '../../features/persistence/work-package.ts';
-import { readRegionFloorplan, regionPaletteUsages, selectRegion, type RegionDraft, type RegionEntry } from '../../features/persistence/region-read.ts';
+import { readRegionFloorplan, regionForSave, regionPaletteUsages, selectRegion, type RegionDraft, type RegionEntry } from '../../features/persistence/region-read.ts';
 import { WorkSession } from '../../features/persistence/work-session.ts';
 import { PreparedWork } from '../../features/persistence/prepared-work.ts';
 import { WorldRegionValidation } from './region-validation.ts';
@@ -122,7 +122,7 @@ export class WorldWorkStorage {
   async stageRegion(id: string, doc: MapDocument, ids: ReadonlyMap<string, string>, sources: ReadonlyMap<string, PackageStore>, leavingRegion: boolean): Promise<void> {
     await this.host.workHistory?.sync();
     validateRegionHeights(doc);
-    if (this.drafts) await this.drafts.stage(`region-${id}`, draftJSON(doc));
+    if (this.drafts) await this.drafts.stageRegion(id, doc);
     this.regionDrafts.set(id, { document: this.drafts ? undefined : cloneDrawing(doc), ids: new Map(ids), sources: new Map(sources) });
     this.rememberTravelModes(id, doc);
     if (!leavingRegion) return;
@@ -294,19 +294,19 @@ export class WorldWorkStorage {
       if (region.id === regionId) continue;
       const draft = await this.stagedRegion(region.id);
       const usages = draft
-        ? await regionPaletteUsages(draft.document, draft.sources, scope, paletteId, region.name)
+        ? await regionPaletteUsages(draft.document, draft.sources, scope, paletteId, region.name, this.drafts)
         : await this.regionSource(region.id)?.regionPaletteUsages(region.id, scope, paletteId, region.name);
       if (!usages) throw new Error('地域の保存元がありません。');
       for (const name of usages) names.push(name);
     }
-    return names.concat(await regionPaletteUsages(current, sources, scope, paletteId));
+    return names.concat(await regionPaletteUsages(current, sources, scope, paletteId, current.name, this.drafts));
   }
 
   /** 対象となる未展開間取りだけを読み込む。@param doc 地域文書 @param sources 間取りの保存元 @param facilities 対象施設、省略時は全施設 @returns 完了 */
   private async loadPalettePlans(doc: MapDocument, sources: ReadonlyMap<string, PackageStore>, facilities?: ReadonlySet<string>): Promise<void> {
     for (const facility of doc.facilities) {
       if (facility.floorplan || !facility.floorplanId || facilities && !facilities.has(facility.id)) continue;
-      facility.floorplan = await readRegionFloorplan(doc, facility, sources);
+      facility.floorplan = await readRegionFloorplan(doc, facility, sources, undefined, this.drafts);
     }
   }
 
@@ -354,7 +354,7 @@ export class WorldWorkStorage {
       const alternate = this.paletteStageIds.get(id) ?? crypto.randomUUID();
       this.paletteStageIds.set(id, alternate);
       const fileId = this.regionDrafts.get(id)?.fileId === alternate ? id : alternate;
-      await this.drafts!.stage(`region-${fileId}`, draftJSON(region.document));
+      await this.drafts!.stageRegion(fileId, region.document);
       pending.set(id, { fileId, ids: region.ids, sources: region.sources });
     }
     for (const [id, draft] of pending) this.regionDrafts.set(id, draft);
@@ -408,9 +408,9 @@ export class WorldWorkStorage {
       comments = comments.filter(/** 今回書き換える地域以外を残す。@param comment コメント @returns 残すならtrue */ (comment) => comment.regionId !== id);
       comments.push(...shared.data.comments.filter(/** 今回書き換える地域のコメントを得る。@param comment コメント @returns 対象ならtrue */ (comment) => comment.regionId === id));
       doc.workComments = { regionId: id, layers: shared.layers, data: { ...shared.data, comments } };
-      yield { id, doc, ids: draft.ids, sources: draft.sources, thumbnail: await regionThumbnail(doc) };
+      yield { id, doc: await regionForSave(doc, this.drafts), ids: draft.ids, sources: draft.sources, thumbnail: await regionThumbnail(doc) };
     }
-    if (active) yield active;
+    if (active) yield { ...active, doc: await regionForSave(active.doc, this.drafts) };
   }
 
   /** 保存に成功した作品を基準にし、使用済みの未保存情報を整理する。@param source 保存した作品 @returns なし */
@@ -427,7 +427,10 @@ export class WorldWorkStorage {
       this.host.regionThumbnails.delete(id); this.host.regionSummaries.delete(id);
       void this.host.loadRegionSummary(id);
     }
-    for (const id of source.floorplans.keys()) this.discardRegionDraft(id);
+    for (const [id, plans] of source.floorplans) {
+      this.drafts?.discardFloorplans(plans);
+      this.discardRegionDraft(id);
+    }
     this.pruneHistorySources();
     this.draftPalettes = undefined;
     this.draftPresets = undefined;

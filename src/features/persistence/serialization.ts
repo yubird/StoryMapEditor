@@ -1,3 +1,8 @@
+/**
+ * @file 保存用の図面とセッション内の退避用データをそれぞれ変換する。
+ * @see [作業領域](../../../docs/specs/L2/io.workspace.md)
+ */
+import type { Floorplan } from '../floorplan/model.ts';
 import { cloneDrawing, pixelView, tileLayer } from '../../models/tile-layer.ts';
 import { allFloors } from '../floorplan/floors.ts';
 import { furnitureNames } from '../placed-assets/name-history.ts';
@@ -65,13 +70,31 @@ export function draftJSON(value:unknown): string {
   }
 }
 
-/** セッション内で退避した地域を復元する。作品の読込には使わない。@param json 作業領域のJSON @returns 地域文書 */
-export function draftDocument(json:string): MapDocument {
-  return JSON.parse(json,/** 退避矩形から入力時の画素を復元する。@param _key 属性名 @param item 退避項目 @returns 編集項目 */ (_key,item) => {
-    if (!Array.isArray(item?.drawingPixels)) return item;
-    for (const tile of item.drawingPixels) tile.pixels = decode(tile.pixels);
-    return pixelView({tiles:item.drawingPixels, palette:item.palette, appended:item.appended && new Set(item.appended), order:item.order === undefined ? undefined : new Uint32Array(decode(item.order).buffer)});
-  });
+/** セッション内で退避した地域または全階を復元する。作品の読込には使わない。@param json 作業領域のJSON @returns 退避した編集モデル */
+export function draftDocument<T extends MapDocument | Floorplan = MapDocument>(json:string): T {
+  const document = JSON.parse(json);
+  restoreLayers(document);
+  return document;
+
+  /** セルごとの復元コールバックを避け、数値層だけを編集用に置き換える。
+   * @param parent 復元中の図面またはその一部 @returns なし */
+  function restoreLayers(parent: Record<string, unknown>): void {
+    for (const key in parent) {
+      const child = parent[key];
+      if (!child || typeof child !== 'object') continue;
+      const item = child as Record<string, unknown>;
+      if (!Array.isArray(item.drawingPixels)) {
+        restoreLayers(item);
+        continue;
+      }
+      for (const tile of item.drawingPixels) tile.pixels = decode(tile.pixels);
+      parent[key] = pixelView({
+        tiles: item.drawingPixels, palette: item.palette as (string | null)[] | undefined,
+        appended: Array.isArray(item.appended) ? new Set<number>(item.appended) : undefined,
+        order: item.order === undefined ? undefined : new Uint32Array(decode(item.order as string).buffer),
+      });
+    }
+  }
   /** Base64をバイト列に戻す。@param encoded 退避文字列 @returns バイト列 */
   function decode(encoded:string):Uint8Array<ArrayBuffer> {
     const binary = atob(encoded), result = new Uint8Array(binary.length);

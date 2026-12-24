@@ -18,6 +18,7 @@ import { EditorFeedback } from './editor-feedback.ts';
 import { element } from '../utils/element.ts';
 import { createWorldDialog } from '../features/world/creation.ts';
 import { showWorld } from '../modes/world/view.ts';
+import { facilityIndex } from '../features/persistence/work-session.ts';
 import { readRegionFloorplan, type PreparedFloorplans, type RegionEntry } from '../features/persistence/region-read.ts';
 import type { WorldEditor } from '../modes/world/editor.ts';
 import { normalizeFurnitureNames } from '../features/placed-assets/name-history.ts';
@@ -54,7 +55,7 @@ interface SessionEditor {
   doc: MapDocument;
   created: boolean;
   dirty: boolean;
-  modeBaseline: string | null;
+  modeBaseline: string | number | null;
   modeBaselineDirty: boolean;
   mapView: MapDocument['viewport'] | null;
   zoom: number;
@@ -71,7 +72,7 @@ interface SessionEditor {
   cancelGesture(keepRouteDraft?: boolean): void;
   syncCommandState(): void;
   message(message: string, error?: boolean): void;
-  floorplanSnapshot(facility: Facility): string;
+  floorplanSnapshot(facility: Facility): string | number;
   clearCommentSelection(): void;
   clearRegionSelection(): void;
 }
@@ -91,9 +92,25 @@ export class EditorDocumentSession {
 
   /** 入場・コピー・照会に必要な検証済みの間取りを読む。@param facility 未展開の施設 @param other 照会対象が別地域の場合の読取元 @returns 間取り全階 */
   async readFloorplan(facility: Facility, other?: { document: MapDocument; sources: ReadonlyMap<string, PackageStore> }): Promise<Floorplan> {
-    if (other) return readRegionFloorplan(other.document, facility, other.sources);
+    if (other) return readRegionFloorplan(other.document, facility, other.sources, undefined, this.worldEditor?.workSession);
     if (!this.packageStore) throw new Error('間取りの保存元がありません。');
-    return readRegionFloorplan(this.editor.doc, facility, this.packageSources, this.preparedFloorplans);
+    return readRegionFloorplan(this.editor.doc, facility, this.packageSources, this.preparedFloorplans, this.worldEditor?.workSession);
+  }
+
+  /** 未保存の全階を作業領域から復元できるか調べる。@param facility 対象施設 @returns 退避済みか */
+  hasDraftFloorplan(facility: Facility): boolean {
+    return !!facility.floorplanId && !!this.worldEditor?.workSession?.hasFloorplan(facility.floorplanId);
+  }
+
+  /** 画面はそのままに、離れる施設を索引に置き換えた地域を用意する。
+   * @param needsWrite 退出前に編集内容の確定が必要か @returns 退出成功後に使える地域 */
+  async prepareFloorplanExit(needsWrite: boolean): Promise<MapDocument> {
+    const doc = this.editor.doc, active = this.editor.floorplan.facility();
+    if (!active?.floorplan || !this.worldEditor?.usesDrafts() || !this.workRegion) return doc;
+    if (needsWrite) await this.stageCurrentRegion(false);
+    const facilities = doc.facilities.slice();
+    facilities[facilities.indexOf(active)] = facilityIndex(active);
+    return { ...doc, facilities };
   }
 
   /** この作品への入力と保存を許可できるか調べる。@param なし @returns 作業データの異常で停止中か */

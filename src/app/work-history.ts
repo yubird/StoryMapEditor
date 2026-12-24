@@ -32,6 +32,7 @@ interface WorkHistoryHost {
   mapView: { zoom: number; left: number; top: number } | null;
   cancelGesture(): void;
   stageCurrentRegion(leavingRegion: boolean): Promise<void>;
+  prepareFloorplanExit(): Promise<MapDocument>;
   needsFixtureRepair(): Promise<boolean>;
   refreshPackageValidation(): void;
   returnToWorld(prepare?: () => Promise<void>): Promise<void>;
@@ -75,7 +76,9 @@ export class WorkHistoryController {
         } else {
           this.host.cancelGesture();
           const before = this.host.doc;
-          this.host.doc = await this.restoreRegionHistory(before, this.host.packageSources, edit, direction);
+          const active = this.host.floorplan.activeId;
+          const current = active && active !== target.floor?.facilityId ? await this.host.prepareFloorplanExit() : before;
+          this.host.doc = await this.restoreRegionHistory(current, this.host.packageSources, edit, direction);
           reuseMapRendering(before, this.host.doc);
         }
         const next = this.host.doc;
@@ -90,7 +93,7 @@ export class WorkHistoryController {
         const facility = target.floor && next.facilities.find(/** 復元された施設を探す。@param item 施設 @returns 一致するか */ (item) => item.id === target.floor!.facilityId);
         if (facility?.floorplan && target.floor) {
           if (this.host.floorplan.activeId !== facility.id) {
-            this.host.mapView = { zoom: this.host.zoom, left: this.host.stage.scrollLeft, top: this.host.stage.scrollTop };
+            this.host.mapView ??= { zoom: this.host.zoom, left: this.host.stage.scrollLeft, top: this.host.stage.scrollTop };
             await this.host.floorplan.open(facility);
           }
           const floor = floorAt(facility.floorplan, floorNumber(target.floor));

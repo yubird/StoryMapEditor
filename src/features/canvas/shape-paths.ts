@@ -1,3 +1,8 @@
+/**
+ * @file 施設・敷地のセルから塗りと外周を作り、形状を置き換えるまで再利用する。
+ * @see [描画キャッシュ](../../../docs/specs/L4/ui.render-cache.md)
+ */
+import { tileLayer } from '../../models/tile-layer.ts';
 import { CANVAS_METRICS } from './metrics.ts';
 import type { CellKey } from '../../models/map.ts';
 import { cell, key } from '../../utils/grid.ts';
@@ -8,13 +13,35 @@ const shapes = new WeakMap<CellKey[], ShapePaths>();
 /** 塗りの横連続区間と外周を分割セル座標で保持する。@param cells 形状配列 @returns 再利用する描画形状 */
 export function shapePaths(cells: CellKey[]): ShapePaths {
   const cached = shapes.get(cells); if (cached && cached.length === cells.length) return cached;
-  const fill = new Path2D(), edge = new Path2D(), set = new Set(cells), rows = new Map<number, number[]>(), runs: number[][] = [];
-  for (const value of set) {
-    const { x, y } = cell(value); let row = rows.get(y); if (!row) { row = []; rows.set(y, row); } row.push(x);
-    if (!set.has(key(x - 1, y))) { edge.moveTo(x, y); edge.lineTo(x, y + 1); }
-    if (!set.has(key(x + 1, y))) { edge.moveTo(x + 1, y); edge.lineTo(x + 1, y + 1); }
-    if (!set.has(key(x, y - 1))) { edge.moveTo(x, y); edge.lineTo(x + 1, y); }
-    if (!set.has(key(x, y + 1))) { edge.moveTo(x, y + 1); edge.lineTo(x + 1, y + 1); }
+  const fill = new Path2D(), edge = new Path2D(), rows = new Map<number, number[]>(), runs: number[][] = [];
+  const edges = new Map<CellKey, Map<number, CellKey>>();
+  const layer = tileLayer(cells);
+  const set = layer ? undefined : new Set(cells);
+  if (layer) {
+    // 復元直後の敷地は数値層を直接走査し、全セル分の座標文字列と集合を作らない。
+    layer.visit(collect);
+  } else {
+    for (const value of set!) {
+      const { x, y } = cell(value);
+      collect(x, y);
+    }
+  }
+  /** 隣接セルを同じ表現で調べる。@param x 列 @param y 行 @returns 所属するか */
+  function occupied(x: number, y: number): boolean { return layer ? !!layer.get(x, y) : set!.has(key(x, y)); }
+  /** 塗りの行と単線・二重枠の外周を同じ走査で集める。@param x 列 @param y 行 @returns なし */
+  function collect(x: number, y: number): void {
+    let row = rows.get(y);
+    if (!row) { row = []; rows.set(y, row); }
+    row.push(x);
+    if (!occupied(x, y - 1)) { edge.moveTo(x, y); edge.lineTo(x + 1, y); add(x, y, 0); }
+    if (!occupied(x + 1, y)) { edge.moveTo(x + 1, y); edge.lineTo(x + 1, y + 1); add(x + 1, y, 1); }
+    if (!occupied(x, y + 1)) { edge.moveTo(x, y + 1); edge.lineTo(x + 1, y + 1); add(x + 1, y + 1, 2); }
+    if (!occupied(x - 1, y)) { edge.moveTo(x, y); edge.lineTo(x, y + 1); add(x, y + 1, 3); }
+  }
+  /** 内部が右側になる向きで境界区間を登録する。@param x 始点横 @param y 始点縦 @param direction 右・下・左・上の向き @returns なし */
+  function add(x: number, y: number, direction: number): void {
+    const start = key(x, y), end = key(x + [1, 0, -1, 0][direction], y + [0, 1, 0, -1][direction]);
+    let outgoing = edges.get(start); if (!outgoing) { outgoing = new Map(); edges.set(start, outgoing); } outgoing.set(direction, end);
   }
   for (const [y, row] of rows) {
     row.sort(compareCoordinates); let start = row[0], end = start;
@@ -23,7 +50,7 @@ export function shapePaths(cells: CellKey[]): ShapePaths {
       runs.push([start, y, end - start + 1]); fill.rect(start, y, end - start + 1, 1); start = end = row[i];
     }
   }
-  const result = { length: cells.length, fill, edge, joinedEdge: connectedEdge(set), runs, padded: new Map<number, Path2D>() }; shapes.set(cells, result); return result;
+  const result = { length: cells.length, fill, edge, joinedEdge: connectedEdge(edges), runs, padded: new Map<number, Path2D>() }; shapes.set(cells, result); return result;
 }
 /** 横座標を昇順にする。@param a 左値 @param b 右値 @returns 比較結果 */
 function compareCoordinates(a: number, b: number): number { return a - b; }
@@ -38,21 +65,9 @@ export function facilityFillPath(cells: CellKey[], step: number): Path2D {
   return path;
 }
 
-/** セル外周を向き付きの閉曲線として接続し、角にも線の結合を適用できるようにする。@param cells セル集合 @returns 穴と離れた領域を含む閉じた外周 */
-function connectedEdge(cells: ReadonlySet<CellKey>): Path2D {
-  const edges = new Map<CellKey, Map<number, CellKey>>(), path = new Path2D();
-  /** 内部が右側になる向きで境界区間を登録する。@param x 始点横 @param y 始点縦 @param direction 右・下・左・上の向き @returns なし */
-  function add(x: number, y: number, direction: number): void {
-    const start = key(x, y), end = key(x + [1, 0, -1, 0][direction], y + [0, 1, 0, -1][direction]);
-    let outgoing = edges.get(start); if (!outgoing) { outgoing = new Map(); edges.set(start, outgoing); } outgoing.set(direction, end);
-  }
-  for (const value of cells) {
-    const { x, y } = cell(value);
-    if (!cells.has(key(x, y - 1))) add(x, y, 0);
-    if (!cells.has(key(x + 1, y))) add(x + 1, y, 1);
-    if (!cells.has(key(x, y + 1))) add(x + 1, y + 1, 2);
-    if (!cells.has(key(x - 1, y))) add(x, y + 1, 3);
-  }
+/** セル外周を向き付きの閉曲線として接続し、角にも線の結合を適用できるようにする。@param edges 境界区間。接続した区間から取り除く @returns 穴と離れた領域を含む閉じた外周 */
+function connectedEdge(edges: Map<CellKey, Map<number, CellKey>>): Path2D {
+  const path = new Path2D();
   while (edges.size) {
     const start = edges.keys().next().value!, point = cell(start); path.moveTo(point.x, point.y);
     let current = start, direction = edges.get(start)!.keys().next().value!;

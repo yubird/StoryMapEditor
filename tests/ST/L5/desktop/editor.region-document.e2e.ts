@@ -525,6 +525,8 @@ async function nativePackageOpen(): Promise<void> {
     await page.locator('[data-action=map-back]').click(); await expect(page.locator('#map-tools')).toBeVisible();
     await invokeSave('save'); await expect(page.locator('#status')).toHaveText('保存ファイルを書き出しました。');
     const stored = await workRegionStore(new Blob([await readFile(path)])), saved = parseMapModel(JSON.stringify(joinPackage(await stored.allDocuments())));
+    const untouched = doc.facilities[1], untouchedId = ids.get(untouched.id)!;
+    expect(await stored.floorplan(untouchedId, untouched.id)).toEqual(await originalStore.floorplan(untouchedId, untouched.id));
     expect(saved.facilities[0].floorplan!.fixtures[0].sourcePresetName).toBe('中庭の窓');
     expect(packageFloorplanIds(stored.region)).toEqual(ids); expect(saved.facilities[0].floorplan!.site.length).toBeGreaterThan(facility.floorplan!.site.length); expect(saved.facilities[1].floorplan!.objects[0].name).toBe('棚');
     await selectFacility(page, facility); await enterFloorplan(page);
