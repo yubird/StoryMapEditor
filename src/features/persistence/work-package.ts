@@ -1055,11 +1055,11 @@ export class WorkPackage {
 
   /**
    * 複数地域の変更を一つの作品に組み立てる。
-   * @param drafts 退避した新規間取りを含む最終配置
    * @param updates 地域の更新一覧
    * @param savedTimestamp 保存日時
    * @param removedFloorplan 削除色のID
    * @param state 新規地域を含むワールド状態
+   * @param drafts 作品に保存する下書き画像。省略時は指定したワールド状態または保存元の下書き画像を使う
    * @returns 検証済み作品
    */
   async encodeRegions(

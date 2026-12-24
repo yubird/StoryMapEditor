@@ -82,14 +82,16 @@ function checkDocs(file, source, edits, bindings) {
       else params.push(value.trim());
     }
     if (!returns) report(doc.start, '@returnsの説明がない');
-    if (!node.params.length) {
+    // 先頭のthisは関数内のthisの型を指定するため、呼び出し時の引数には数えない。
+    const args = node.params[0]?.name === 'this' ? node.params.slice(1) : node.params;
+    if (!args.length) {
       if ((!params.length && !/引数(?:は|が)?(?:なし|ない|ありません)/.test(body)) || params.length > 1 || params[0] === '') {
         report(doc.start, '引数がない旨を記載する');
       }
       return;
     }
     // 分割代入に任意の説明名が付く場合は、名前の一致を要求しない。
-    if (params.length !== node.params.length || node.params.some(
+    if (params.length !== args.length || args.some(
       /** 名前と説明を照合する。@param param 引数 @param index 定義順 @returns 不一致か */
       (param, index) => {
         const name = parameterName(param);

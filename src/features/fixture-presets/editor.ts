@@ -544,15 +544,15 @@ export class FixturePresetEditor {
     dimensions.className = 'fixture-preset-dimensions';
     const fit = themedSwitch('天井高に合わせる', config.fitToCeiling !== false);
     fit.className = 'fixture-ceiling-toggle';
-    fit.addEventListener('change', /**
-     * 追従を切り替える。
+    /**
+     * 天井高への追従を切り替える。
      * @param なし
      * @returns なし
      */
-    () =>
+    const onFitChange = () =>
       this.run(
         /**
-         * 基準寸法を確認する。
+         * 切り替え後の寸法を検証して下書きに反映する。
          * @param なし
          * @returns なし
          */
@@ -561,7 +561,8 @@ export class FixturePresetEditor {
           validateConfiguration(this.kind, next);
           this.draft!.configuration = next;
         },
-      ));
+      );
+    fit.addEventListener('change', onFitChange);
     const caption = document.createElement('span');
     caption.textContent = config.fitToCeiling === false ? '実寸' : '基準天井高220cmでの寸法';
     caption.className = 'fixture-dimension-caption';

@@ -12,8 +12,8 @@ let disabled = false;
 let serial = 0;
 const idle: Array<() => void> = [];
 /**
- * 表示キャッシュ完成を通知する。データや履歴は変更しない。
- * @param なし
+ * 表示キャッシュの完成時や同期描画への切り替え時に再描画を通知する。
+ * @param kind 完成した描画ジョブの種類。同期描画に戻す場合は省略
  * @returns なし
  */
 function redraw(kind?: RasterJob['kind']): void {

@@ -220,8 +220,8 @@ export function fixturePreview(
 
 /**
  * 壁の上下に天井と床の帯を表示する。
- * @param ceiling 天井高
  * @param svg 表示先
+ * @param ceiling 天井高
  * @param bandHeight 帯の高さ
  * @param ceilingLabel 天井帯に表示する文字列
  * @returns なし

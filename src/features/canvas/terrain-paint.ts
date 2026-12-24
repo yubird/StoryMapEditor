@@ -13,8 +13,8 @@ import { cell } from '../../utils/grid.ts';
  * @param scale 基準セル画素
  * @param ox 横原点
  * @param oy 縦原点
- * @param filter 不透明度マスクの対象
  * @param bleed 継ぎ目を防ぐ画素の重なり
+ * @param filter 不透明度マスクの対象
  * @returns なし
  */
 export function drawTerrainCells(

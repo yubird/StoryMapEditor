@@ -1103,6 +1103,11 @@ export class Editor {
     }
     this.commit(before);
   }
+  /**
+   * 地域または間取りのパレットから選んだ色を選択中の対象に適用し、変更を履歴に記録する。
+   * @param なし
+   * @returns 色の選択処理の完了
+   */
   private async selectPaletteColor(): Promise<void> {
     const scope = this.floorplan.plan() ? 'floorplan' : 'map';
     const targets = this.paletteTargets();

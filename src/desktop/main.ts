@@ -1081,6 +1081,8 @@ function installMenu(): void {
 /**
  * メニューの操作を編集画面へ送る。
  * @param action 操作名
+ * @param _item Electronが渡す選択済みのメニュー項目（未使用）
+ * @param focusedWindow メニュー操作時にフォーカスがあるウィンドウ
  * @returns なし
  */
 function menuCommand(

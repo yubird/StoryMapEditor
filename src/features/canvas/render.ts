@@ -402,7 +402,6 @@ export function drawGrid(
 
 /**
  * 地図だけを描画する。
- * @param draft 編集用の下書き
  * @param ctx 描画先
  * @param doc 地図
  * @param scale 基準セル画素
@@ -413,6 +412,7 @@ export function drawGrid(
  * @param hiddenShapeId 下書き表示に置き換える対象ID
  * @param selectedTunnelId 選択中の地域トンネルID
  * @param filter 薄く表示する種類
+ * @param draft 編集用の下書き
  * @returns なし
  */
 export function drawDocument(
@@ -641,13 +641,13 @@ function facilityOpacity(item: Facility, filter?: ReadonlySet<string>): number {
 
 /**
  * 施設・駅の塗りと外周を共通描画する。
- * @param filter 対象外の種類
  * @param ctx 描画先
  * @param doc 配置一覧
  * @param scale 基準セル画素
  * @param ox 横原点
  * @param oy 縦原点
  * @param overview 概観用の細線で描くか
+ * @param filter 対象外の種類
  * @returns なし
  */
 export function drawPlacedAssets(

@@ -166,8 +166,8 @@ export function cellCeiling(root: Floorplan, level: number, at: Cell): number {
  * 登録・範囲更新・天井高編集に伴う配置寸法を下書きに反映する。
  * @param before 更新前
  * @param after 建物更新後の下書き
- * @param operation 変更の種類
  * @param selection 確定する範囲
+ * @param operation 変更の種類
  * @returns 実寸指定の建具が確認対象か
  */
 export function reconcileBuildingHeights(

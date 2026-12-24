@@ -46,7 +46,6 @@ import { fixtureOffsets, wallLength } from './document.ts';
 
 /**
  * 敷地・床・壁・建具・接続位置を描く。
- * @param draft 編集用の下書き
  * @param ctx 描画先
  * @param plan 間取り
  * @param scale 1m画素
@@ -64,6 +63,7 @@ import { fixtureOffsets, wallLength } from './document.ts';
  * @param hiddenShapeId 下書き表示に置き換える対象ID
  * @param dimObjects 光源配置中に家具・景観を薄く表示するか
  * @param filter 選択対象外の種類
+ * @param draft 編集用の下書き
  * @returns なし
  */
 export function drawFloorplan(
