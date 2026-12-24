@@ -62,7 +62,7 @@
 | 1.8.1 全タイル層の編集データを数値タイルに移行（2026年12月21日マージ・公開） | [計画と完了記録](../history/1.8.1/README.md#完了記録)・[GitHub Releases v1.8.1](https://github.com/yubird/StoryMapEditor/releases/tag/v1.8.1) | [編集モデル](../specs/L3/model.document.md#数値タイル)・[保存](../specs/L1/io.package-file.md)・[描画](../specs/L4/ui.render-cache.md) |
 | TypeScript 7.1 の Content Mappers の適用調査と導入見送り（2026年12月22日マージ） | [調査結果と判断](../history/work_20261222_content-mappers/README.md#完了記録) | [仕様とテストの運用](../test-and-specification.md) |
 | 1.8.1 のデータフローと作品の保全の予備調査（2026年12月22日マージ、後続調査は [#31](https://github.com/yubird/StoryMapEditor/issues/31)） | [予備調査と設計方針](../history/work_20261222_data-flow/README.md#完了記録) | [保存](../specs/L1/io.package-file.md)・[作業領域](../specs/L2/io.workspace.md)・[編集モデル](../specs/L3/model.document.md) |
-| 1.8.2 作品データの変更権限と受け渡し、保存・履歴の実装と試験を見直し（2026年12月25日マージ・[#31](https://github.com/yubird/StoryMapEditor/issues/31)） | [計画と完了記録](../history/1.8.2/README.md#完了記録) | [全体設計](../specs/architecture.md)・[保存](../specs/L1/io.package-file.md)・[作業領域](../specs/L2/io.workspace.md)・[履歴](../specs/L3/model.work-history.md)・[試験の選定](../test-and-specification.md#実装中の試験範囲) |
+| 1.8.2 作品データの変更権限と受け渡し、保存・履歴の実装と試験を見直し（2026年12月25日マージ・公開・[#31](https://github.com/yubird/StoryMapEditor/issues/31)） | [計画と完了記録](../history/1.8.2/README.md#完了記録)・[GitHub Releases v1.8.2](https://github.com/yubird/StoryMapEditor/releases/tag/v1.8.2) | [全体設計](../specs/architecture.md)・[保存](../specs/L1/io.package-file.md)・[作業領域](../specs/L2/io.workspace.md)・[履歴](../specs/L3/model.work-history.md)・[試験の選定](../test-and-specification.md#実装中の試験範囲) |
 
 公式サンプルは保存形式12.0から各版の定義と一緒に管理する。作成・更新時は保存仕様の[形式変更の検証](../specs/L1/io.package-file.md#形式変更の検証)に従う。
 
