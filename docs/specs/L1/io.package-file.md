@@ -8,11 +8,11 @@
 
 ## `.smepkg` 内部ファイル目録
 
-1.8.0・1.8.1のファイル構成は[保存形式v14.0の定義](../../../formats/smepkg/v14.0/package.md#パッケージ構成)、各項目と型は[項目定義](../../../formats/smepkg/v14.0/jsonSpec.yaml)を参照する。
+1.8.0〜1.8.2のファイル構成は[保存形式v14.0の定義](../../../formats/smepkg/v14.0/package.md#パッケージ構成)、各項目と型は[項目定義](../../../formats/smepkg/v14.0/jsonSpec.yaml)を参照する。
 
 この節のリンクは、保存形式の改訂時に本体が保存する最新版へ更新する。過去版の定義とサンプルは、上位の [`formats/smepkg/`](../../../formats/smepkg/) から対象バージョンのフォルダを開いて確認できる。
 
-1.8.0・1.8.1の本体と地域検証Workerは `formatVersion: 14`、`subsetVersion: 0` の組だけを受理する。新規・通常・別名保存には一律v14.0を使う。未対応の作品は形式番号を示して拒否し、元ファイルと開いていた作品を保持する。v12.0・v13.0・v13.1の作品は[StoryMapConverterで別名のv14.0へ変換](converter/converter.format-migration.md)する。1.7.0以前の本体はv14.0を開けない。
+1.8.0〜1.8.2の本体と地域検証Workerは `formatVersion: 14`、`subsetVersion: 0` の組だけを受理する。新規・通常・別名保存には一律v14.0を使う。未対応の作品は形式番号を示して拒否し、元ファイルと開いていた作品を保持する。v12.0・v13.0・v13.1の作品は[StoryMapConverterで別名のv14.0へ変換](converter/converter.format-migration.md)する。1.7.0以前の本体はv14.0を開けない。
 
 v13.1から引き継ぐ `world.json` の [`draftImages`](../../../formats/smepkg/v13.1/package.md#図面と画像の対応) は任意。画像の登録がなければ項目を省略する。登録があればUUIDと別名、図面別の割り当て・表示・調整値を保存し、作品内の参照と値を検証する。元のPNGやそのパスは格納しない。Mac側で画像を参照できなくても作品は有効で、保存時にも割り当てと表示設定を保つ。
 

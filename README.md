@@ -12,7 +12,7 @@ StoryMapEditor は、物語の舞台を方眼の地図と間取りに描き、�
 
 ## ダウンロードと保存形式
 
-**[StoryMapEditor 1.8.1 をダウンロード](https://github.com/yubird/StoryMapEditor/releases/tag/v1.8.1)**（Apple Silicon搭載のMac向け）　[インストールと初回起動](#インストールと初回起動)
+**[StoryMapEditor 1.8.2 をダウンロード](https://github.com/yubird/StoryMapEditor/releases/tag/v1.8.2)**（Apple Silicon搭載のMac向け）　[インストールと初回起動](#インストールと初回起動)
 
 <details>
 <summary>過去のバージョンをダウンロード</summary>
@@ -32,18 +32,18 @@ StoryMapEditor は、物語の舞台を方眼の地図と間取りに描き、�
 
 | StoryMapEditor | 直接開ける形式 | 保存する形式 | [StoryMapConverter](#storymapconverter) での変換 |
 | --- | --- | --- | --- |
-| 1.8.0〜1.8.1 | v14.0 | v14.0 | v12.0、v13.0、v13.1 → v14.0 |
+| 1.8.0〜1.8.2 | v14.0 | v14.0 | v12.0、v13.0、v13.1 → v14.0 |
 | 1.5.0〜1.7.0 | v13.0、v13.1 | v13.1 | v12.0、v13.0 → v13.1 |
 | 1.1.0〜1.4.1 | v13.0 | v13.0 | v12.0 → v13.0 |
 | 1.0.0〜1.0.1 | v12.0 | v12.0 | 同梱なし |
 
-1.8.1ではv14.0だけを直接開けます。**旧作品は原本を残し、StoryMapConverterで別名のv14.0に変換してください。** 戸・窓と雨戸の開閉状態は削除され、雨戸の有無は残ります。1.7.0以前ではv14.0を開けません。
+1.8.2ではv14.0だけを直接開けます。**旧作品は原本を残し、StoryMapConverterで別名のv14.0に変換してください。** 戸・窓と雨戸の開閉状態は削除され、雨戸の有無は残ります。1.7.0以前ではv14.0を開けません。
 
 1.5.0〜1.7.0でv13.0の作品を開いて保存すると、1.4.1では開けないv13.1になります。**1.4.1でも使う場合は「名前を付けて保存」で原本を残してください。**
 
 ### 保存形式別の公式サンプル
 
-1.8.1では **v14.0** の公式サンプルを「作品を開く」で直接開けます。v12.0・v13.0・v13.1のサンプルは、同梱のStoryMapConverterでv14.0に変換してから開いてください。
+1.8.2では **v14.0** の公式サンプルを「作品を開く」で直接開けます。v12.0・v13.0・v13.1のサンプルは、同梱のStoryMapConverterでv14.0に変換してから開いてください。
 
 | 保存形式 | 公式サンプル | 形式の仕様 |
 | --- | --- | --- |
@@ -66,10 +66,10 @@ StoryMapEditor 1.1.0以降のDMGに同梱しています。元の作品を残し
 
 ### インストールと初回起動
 
-GitHub Releasesで同じ版の `.dmg` と `.dmg.sha256` を同じフォルダに保存してください。ターミナルでそのフォルダに移動し、次のコマンドで照合できます。例は1.8.1です。
+GitHub Releasesで同じ版の `.dmg` と `.dmg.sha256` を同じフォルダに保存してください。ターミナルでそのフォルダに移動し、次のコマンドで照合できます。例は1.8.2です。
 
 ```sh
-shasum -a 256 -c StoryMapEditor-1.8.1-arm64.dmg.sha256
+shasum -a 256 -c StoryMapEditor-1.8.2-arm64.dmg.sha256
 ```
 
 `OK` と表示されたらDMGを開き、StoryMapEditorを「アプリケーション」フォルダにドラッグします。作品の変換や修復を行う場合は、同じDMGからStoryMapConverterもコピーしてください。照合に失敗した場合は開かず、入手元とファイルを確認してください。
@@ -88,7 +88,7 @@ StoryMapEditorとStoryMapConverterは、Developer IDによる署名とAppleの�
 
 ### 動作確認済み環境
 
-StoryMapEditor 1.8.1とStoryMapConverter 1.8.1をmacOS 27.2.1、Apple M6、メモリ32GBのMacで確認しました。ほかのApple Silicon搭載Macでの動作や、対応するmacOSの下限は未確認です。
+StoryMapEditor 1.8.2とStoryMapConverter 1.8.2をmacOS 27.2.1、Apple M6、メモリ32GBのMacで確認しました。ほかのApple Silicon搭載Macでの動作や、対応するmacOSの下限は未確認です。
 
 ### 作品の切り替えと上書き保護
 
