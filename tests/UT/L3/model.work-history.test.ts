@@ -1,3 +1,7 @@
+/**
+ * @file 作品履歴の分岐と保存位置、容量制限、同期失敗時の編集保持と保存元の解放条件を確認する。
+ * @see [作品の編集差分と履歴](../../../docs/specs/L3/model.work-history.md)
+ */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { restore } from '../../../src/features/history/history.ts';

@@ -1,3 +1,7 @@
+/**
+ * @file 戸と窓のプリセットの一覧操作と個別編集、確定と取消、保存失敗時の入力保持を確認する。
+ * @see [戸・窓の配置と設定](../../../../docs/specs/L5/editor.fixtures.md)
+ */
 import { startMap } from '../../../helpers/region-editor.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { test, expect, type Page, type Locator } from '@playwright/test';

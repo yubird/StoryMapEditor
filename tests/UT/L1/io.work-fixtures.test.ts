@@ -1,3 +1,8 @@
+/**
+ * @file 作品の建具とプリセットの保存往復、形式ごとの受理条件や各階の配置制約を確認する。
+ * @see [保存・読み込みと互換処理](../../../docs/specs/L1/io.package-file.md)
+ * @see [戸・窓の配置と設定](../../../docs/specs/L5/editor.fixtures.md)
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';

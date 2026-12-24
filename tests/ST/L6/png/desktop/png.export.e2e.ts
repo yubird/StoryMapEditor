@@ -1,3 +1,8 @@
+/**
+ * @file PNGの出力先と表示設定、出力前後の未保存状態と操作履歴を確認する。
+ * @see [PNG出力](../../../../../docs/specs/L6/png/png.export.md)
+ */
+import { selectChoice } from '../../../../helpers/dropdown.ts';
 import { openContent } from '../../../../helpers/png.ts';
 import { namedRegionFixture } from '../../../../helpers/package.ts';
 import { encodeFixture } from '../../../../helpers/package-codec.ts';
@@ -45,6 +50,9 @@ async function exportPNG():Promise<void> {
     await page.keyboard.press('Escape');
     await expect(worldDialog).toBeHidden();
     await enterRegionFromWorld(page);
+    const north = page.locator('#north');
+    await expect(north).toHaveValue('top');
+    await selectChoice(north, 'right');
     await app.evaluate(mockPicker,path);
     await page.getByRole('button',{name:'PNG出力',exact:true}).click();
     const dialog = page.getByRole('dialog',{name:'PNG出力'}), choose = dialog.getByRole('button',{name:'参照…'}), save = dialog.getByRole('button',{name:'確定'});
@@ -57,6 +65,7 @@ async function exportPNG():Promise<void> {
     await page.keyboard.press('Escape');
     await expect(page.locator('dialog:modal')).toHaveCount(0);
     await expect(readFile(path)).rejects.toMatchObject({code:'ENOENT'});
+    await expect(north).toHaveValue('right');
     await page.getByRole('button',{name:'PNG出力',exact:true}).click();
     await expect(field).toHaveValue('');
     await expect(save).toBeDisabled();
@@ -93,7 +102,16 @@ async function exportPNG():Promise<void> {
     await expect(dialog).toBeHidden();
     const other=namedRegionFixture();
     other.name='別の地域';
-    await page.locator('#file').setInputFiles({name:'other.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(other))});
+    const next = { name: 'other.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(other)) };
+    // PNG出力後も編集は未保存。出力が履歴を増やさず、方位を一度戻せば別作品に移れる。
+    await page.locator('#file').setInputFiles(next);
+    const confirm = page.getByRole('dialog', { name: '作品を開く' });
+    await expect(confirm).toContainText('保存していない編集があります');
+    await confirm.getByRole('button', { name: 'キャンセル' }).click();
+    await expect(north).toHaveValue('right');
+    await page.locator('#undo').click();
+    await expect(north).toHaveValue('top');
+    await page.locator('#file').setInputFiles(next);
     await page.locator('.world-header').getByRole('button',{name:'PNG出力',exact:true}).click();
     const reopened=await openContent(page);
     for (const name of ['地域名','座標概要','コンパスを表示する','アイコンとアプリ名']) await expect(reopened.getByRole('switch',{name})).toBeChecked();

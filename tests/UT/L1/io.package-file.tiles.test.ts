@@ -1,3 +1,7 @@
+/**
+ * @file 作品内のタイルと圧縮項目の検証、未編集部分の保持と再読込後の編集差分の適用を確認する。
+ * @see [保存・読み込みと互換処理](../../../docs/specs/L1/io.package-file.md)
+ */
 import { cloneDrawing, pixelView, receivedDrawing, tileDrawing, tiledMask, tileLayer, workerDrawing } from '../../../src/models/tile-layer.ts';
 import type { CellKey } from '../../../src/models/map.ts';
 import { History } from '../../../src/features/history/history.ts';

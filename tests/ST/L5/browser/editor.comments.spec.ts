@@ -1,3 +1,7 @@
+/**
+ * @file 章構成とコメントの編集・保存、階や施設、地域を削除したときに消えるコメントの範囲を確認する。
+ * @see [コメントと一覧の操作](../../../../docs/specs/L5/editor.comments.md)
+ */
 import { pngPath } from '../../../helpers/evidence.ts';
 import { singleFloorplanFixture } from '../../../helpers/package.ts';
 import { encodeFixture, TEST_REGION_ID } from '../../../helpers/package-codec.ts';

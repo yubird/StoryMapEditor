@@ -80,5 +80,5 @@
 | テスト | 高精細化は間取りの部屋名を高解像度で描き直し、方眼と表示倍率を保つ | 画面設定と保存画像の照合 | [png.export.spec.ts](../../../../tests/ST/L6/png/browser/png.export.spec.ts) |
 | テスト | PNG出力で地域と間取りの共通項目を引き継ぎ、別の階で非表示の項目も保持する | 図面や階を切り替えたときの表示と確定値 | [png.export.spec.ts](../../../../tests/ST/L6/png/browser/png.export.spec.ts) |
 | テスト | 3モードのPNGを採色し方眼の6pxと24pxの境界・建物名と補足だけの出力を確認する | 画面設定と保存画像の照合 | [png.export.spec.ts](../../../../tests/ST/L6/png/browser/png.export.spec.ts) |
-| テスト | PNG出力の保存先は必須で、取消後に選んだパスへ一度だけ保存する | 製品版の保存先選択と取消・保存 | [png.export.e2e.ts](../../../../tests/ST/L6/png/desktop/png.export.e2e.ts) |
+| テスト | PNG出力の保存先は必須で、取消後に選んだパスへ一度だけ保存する | 製品版の保存先選択と取消・保存、出力後の未保存確認と1回のUndoを検証する | [png.export.e2e.ts](../../../../tests/ST/L6/png/desktop/png.export.e2e.ts) |
 | テスト | PNG出力の設定は編集画面を開き直しても残り、アプリを再起動すると全てオフに戻る | 確定項目の保持と初期化 | [png.export.e2e.ts](../../../../tests/ST/L6/png/desktop/png.export.e2e.ts) |

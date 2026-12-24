@@ -1,3 +1,8 @@
+/**
+ * @file 検証済みの間取りを作業領域から読み戻し、部屋群を移動できることを確認する。
+ * @see [部屋群の配置判定とモデル更新](../../../docs/specs/L3/model.move-room.md)
+ * @see [作品の作業領域](../../../docs/specs/L2/io.workspace.md)
+ */
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';

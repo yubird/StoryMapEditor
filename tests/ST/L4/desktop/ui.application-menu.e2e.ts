@@ -1,3 +1,7 @@
+/**
+ * @file 製品版のメニューと編集画面の連動、ヘルプやライセンスの表示、同梱言語と版情報を確認する。
+ * @see [アプリの画面とメニュー](../../../../docs/specs/L4/ui.application-menu.md)
+ */
 import { pngPath } from '../../../helpers/evidence.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { switchFloor, selectFacility, enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';

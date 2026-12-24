@@ -1,3 +1,7 @@
+/**
+ * @file MCPの画像照会で描画範囲や倍率、表示対象の指定と、取消・時間切れ時の応答を確認する。
+ * @see [MCPの画像照会](../../../../docs/specs/L6/mcp/mcp.render-map.md)
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createDocument } from '../../../../src/features/map/document.ts';

@@ -1,3 +1,7 @@
+/**
+ * @file 地域と間取り全階から保存色の参照を抽出し、削除色だけを置き換えて他の属性を保つことを確認する。
+ * @see [パレットの保存形式](../../../docs/specs/L1/io.palette-file.md)
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { savedPaletteReferences, replaceSavedPaletteReferences } from '../../../src/features/palette/saved-references.ts';

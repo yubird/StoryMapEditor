@@ -1,3 +1,7 @@
+/**
+ * @file ブラシで変更したブロックだけを更新し、倍率の復帰や間取りの履歴操作後に地域画像を再利用できることを確認する。
+ * @see [描画キャッシュ・共通寸法](../../../../docs/specs/L4/ui.render-cache.md)
+ */
 import { selectFacility, enterFloorplan, canvasPoint, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { encodeFixture } from '../../../helpers/package-codec.ts';

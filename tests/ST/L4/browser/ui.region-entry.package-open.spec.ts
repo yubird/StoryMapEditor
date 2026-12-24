@@ -1,3 +1,7 @@
+/**
+ * @file 作品を開いた後の地域入場制限と、検証に失敗した間取りを保存時にも保持することを確認する。
+ * @see [地域と間取りの入場制限](../../../../docs/specs/L4/ui.region-entry.md)
+ */
 import { test, expect } from '@playwright/test';
 import { createPackageZip } from '../../../../src/features/persistence/package-zip.ts';
 import { WorkPackage } from '../../../../src/features/persistence/work-package.ts';

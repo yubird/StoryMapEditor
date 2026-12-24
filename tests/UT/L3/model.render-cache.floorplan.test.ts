@@ -1,3 +1,7 @@
+/**
+ * @file 間取りの編集や履歴操作に応じて壁端と部屋の輪郭を更新し、地域索引や敷地を再利用する条件を確認する。
+ * @see [描画キャッシュ・共通寸法](../../../docs/specs/L4/ui.render-cache.md)
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { invalidateFloorplanRendering, planShape, planWallGeometry } from '../../../src/features/floorplan/render-cache.ts';

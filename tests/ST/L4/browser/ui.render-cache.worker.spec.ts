@@ -1,3 +1,7 @@
+/**
+ * @file 地域と間取りの画像生成で古い応答や離脱時の要求を破棄し、障害時に同期描画へ戻ることを確認する。
+ * @see [描画キャッシュ・共通寸法](../../../../docs/specs/L4/ui.render-cache.md)
+ */
 import { test, expect, type Page } from '@playwright/test';
 /** 両モードの画像生成と変更直後の古い画像破棄を確認する。@param fixture 画面 @returns 完了 */
 async function workerCase({ page }: { page: Page }): Promise<void> {

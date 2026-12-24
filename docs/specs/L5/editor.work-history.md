@@ -18,6 +18,7 @@
 
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
+| テスト | 保存ショートカット後もUndoして再保存できる | 保存後に塗りを戻し、再保存した作品の内容とやり直しを確認する | [editor.work-history.spec.ts](../../../tests/ST/L5/browser/editor.work-history.spec.ts) |
 | テスト | 置換前の失敗と置換後の応答途絶を区別し、Undo分岐後の別名保存を開き直す | 保存位置と履歴の分岐、元の作品と別名保存先の内容を確認する | [editor.work-history.e2e.ts](../../../tests/ST/L5/desktop/editor.work-history.e2e.ts) |
 | テスト | 共有色のUndoで退避に失敗したら他地域の編集を止めて原本を保つ | 退避失敗時の原本と画面を確認する | [editor.palette.e2e.ts](../../../tests/ST/L5/desktop/editor.palette.e2e.ts) |
 | テスト | 未保存の共有色を保持して地域からプリセットの追加をUndoできる | 共有色とUndo後の設定を確認する | [editor.palette.e2e.ts](../../../tests/ST/L5/desktop/editor.palette.e2e.ts) |

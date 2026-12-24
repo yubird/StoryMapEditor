@@ -1,3 +1,7 @@
+/**
+ * @file 公式サンプルの形式と作品の保存往復、個別に読み込む地域や間取りの内容と参照の保持を確認する。
+ * @see [保存・読み込みと互換処理](../../../docs/specs/L1/io.package-file.md)
+ */
 import { parseFloorplan, restoreFloorplan } from '../../../src/features/floorplan/persistence.ts';
 import { test } from 'node:test';
 import { deepStrictEqual, strictEqual, rejects, throws } from 'node:assert/strict';

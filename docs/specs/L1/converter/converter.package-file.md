@@ -14,4 +14,4 @@
 | 実装 | `snapshot` / `saveNew` / `recoverOutputs` | 入力を再照合し、新規確定と一時名の回収を行う | [files.ts](../../../../src/desktop/converter/files.ts) |
 | テスト | 原本、既存ファイル、リンク、外部変更を保護する | 原本保護と保存先の競合を確認する | [converter.package-file.test.ts](../../../../tests/UT/L1/converter/converter.package-file.test.ts) |
 | テスト | 未対応の番号、欠落、壊れた入力を拒否する | 不正入力を拒否する | [converter.package-file.test.ts](../../../../tests/UT/L1/converter/converter.package-file.test.ts) |
-| テスト | 保存確定の前後で終了したプロセスの一時名だけを次回起動時に回収する | 終了時点とファイルの所有者を区別する | [converter.package-file.test.ts](../../../../tests/UT/L1/converter/converter.package-file.test.ts) |
+| テスト | 保存確定の前後で終了したプロセスの一時名だけを次回起動時に回収する | 終了時点と所有者を区別し、一時名・回収記録の削除失敗後も保存結果と同名拒否を保つことを確認する | [converter.package-file.test.ts](../../../../tests/UT/L1/converter/converter.package-file.test.ts) |

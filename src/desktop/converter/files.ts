@@ -1,3 +1,7 @@
+/**
+ * @file 変換元を再照合し、別名保存の確定と中断した一時ファイルの回収を行う。
+ * @see [変換アプリの入力と別名保存](../../../docs/specs/L1/converter/converter.package-file.md)
+ */
 import { createHash, randomUUID } from 'node:crypto';
 import { link, lstat, mkdir, open, readdir, readFile, stat, unlink, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, join } from 'node:path';
@@ -87,7 +91,12 @@ export async function saveNew(source: Source, path: string, bytes: Uint8Array, j
       throw error;
     }
   } finally {
-    if (pending) await removeOwned(temp, pending.identity);
-    if (recorded) await unlink(record);
+    // 保存結果は新しい名前の確定で決まる。後片付けの失敗で元のエラーも上書きしない。
+    try {
+      if (pending) await removeOwned(temp, pending.identity);
+      if (recorded) await unlink(record);
+    } catch {
+      // 一時名を消せなければ記録も残し、次回起動時に recoverOutputs で照合し直す。
+    }
   }
 }

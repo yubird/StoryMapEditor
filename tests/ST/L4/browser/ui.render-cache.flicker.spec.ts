@@ -1,3 +1,7 @@
+/**
+ * @file ブラシで塗った地域の画像生成を待つ間も、隣接する半透明の名称範囲がちらつかないことを確認する。
+ * @see [描画キャッシュ・共通寸法](../../../../docs/specs/L4/ui.render-cache.md)
+ */
 import { test, expect, type Page } from '@playwright/test';
 /** 編集セル以外の名称範囲が画像生成待ちと完成後で同じ画素を保つか調べる。@param fixture 画面 @returns 完了 */
 async function stableRanges({ page }: { page: Page }): Promise<void> {

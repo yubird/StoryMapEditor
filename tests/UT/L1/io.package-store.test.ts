@@ -1,3 +1,7 @@
+/**
+ * @file 地域と間取りの個別読込と作品の復元、施設IDの不一致や旧地域形式の拒否を確認する。
+ * @see [保存・読み込みと互換処理](../../../docs/specs/L1/io.package-file.md)
+ */
 import { test } from 'node:test';
 import { deepStrictEqual, rejects } from 'node:assert/strict';
 import { PackageStore } from '../../../src/features/persistence/package-store.ts';

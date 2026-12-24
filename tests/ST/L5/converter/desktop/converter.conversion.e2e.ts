@@ -1,3 +1,8 @@
+/**
+ * @file 製品版で図面ごとの修復、未解決時の保存抑止、承認後の別名保存と変換結果を確認する。
+ * @see [StoryMapConverterの変換・修復と出力](../../../../../docs/specs/L5/converter/converter.conversion.md)
+ * @see [StoryMapConverterの構造エラーの選択修復](../../../../../docs/specs/L3/converter/converter.repair.md)
+ */
 import { expect, test } from '@playwright/test';
 import { launchConverter, recordSaveDialogs } from '../../../../helpers/desktop-converter.ts';
 import { readFile, writeFile, readdir } from 'node:fs/promises';

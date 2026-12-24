@@ -1,3 +1,7 @@
+/**
+ * @file 部屋群の移動・鏡面コピーで相対位置と付随情報を保ち、不正配置では変更を残さないことを確認する。
+ * @see [部屋群の配置判定とモデル更新](../../../docs/specs/L3/model.move-room.md)
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { roomGroupDocument } from '../../helpers/room-group.ts';

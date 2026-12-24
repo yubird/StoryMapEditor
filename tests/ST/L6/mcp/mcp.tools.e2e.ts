@@ -1,3 +1,8 @@
+/**
+ * @file 製品版のMCP接続と認証、編集中の作品の照会、古い計算結果の破棄と再起動後の再接続を確認する。
+ * @see [MCPの接続・認証と共通の応答形式](../../../../docs/specs/L6/mcp/mcp.protocol.md)
+ * @see [MCPツール一覧](../../../../docs/specs/L6/mcp/README.md)
+ */
 import { encodeTilePng } from '../../../../src/features/persistence/tile-png.ts';
 import { openContent } from '../../../helpers/png.ts';
 import { createEndpointTunnel, setTunnelPath } from '../../../../src/features/tunnel/endpoints.ts';

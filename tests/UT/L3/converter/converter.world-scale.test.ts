@@ -1,3 +1,7 @@
+/**
+ * @file ワールドの縮尺変更で実寸と位置を保ち、広域化の承認要否と寸法の上限を判定できることを確認する。
+ * @see [StoryMapConverterのワールド縮尺の変更](../../../../docs/specs/L3/converter/converter.world-scale.md)
+ */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { convertPosition, preview, type Summary } from '../../../../src/features/format-converter/world-scale.ts';

@@ -1,3 +1,7 @@
+/**
+ * @file 下書き画像の別名、負座標、非表示状態と倍率の保存往復、不正な設定の拒否を確認する。
+ * @see [保存・読み込みと互換処理](../../../docs/specs/L1/io.package-file.md)
+ */
 import { openForConversion } from '../../../src/features/format-converter/package-file.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

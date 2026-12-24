@@ -1,3 +1,7 @@
+/**
+ * @file 間取りの検証表示が施設名の向きや表示状態に応じた位置に出ることを確認する。
+ * @see [地域と間取りの入場制限](../../../../docs/specs/L4/ui.region-entry.md)
+ */
 import { test, expect } from '@playwright/test';
 
 test('検証表示は施設外形ではなく、横書き・縦書きの名称と非表示時の名称位置に追従する', /** 名称の配置と表示範囲に対する位置を検証する。@param fixture 画面 @returns 完了 */ async ({ page }) => {

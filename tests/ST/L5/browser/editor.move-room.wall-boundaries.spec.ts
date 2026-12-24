@@ -1,3 +1,7 @@
+/**
+ * @file 部屋の移動とコピーで共有壁や側壁に付随する建具の扱い、移動先との結合や取消を確認する。
+ * @see [部屋群の移動・コピー・鏡面](../../../../docs/specs/L5/editor.move-room.md)
+ */
 import { pngPath } from '../../../helpers/evidence.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { test, expect, type Page } from '@playwright/test';

@@ -1,3 +1,7 @@
+/**
+ * @file 変換元と既存出力の保護、別名保存の確定と一時ファイルの回収を検証する。
+ * @see [変換アプリの入力と別名保存](../../../../docs/specs/L1/converter/converter.package-file.md)
+ */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
@@ -46,26 +50,41 @@ test('保存確定の前後で終了したプロセスの一時名だけを次�
     await recoverOutputs(journal);
     const directory = join(root, 'output');
     await mkdir(directory);
-    for (const mode of ['before', 'after', 'replaced', 'symlink', 'active', 'offline']) {
+    for (const mode of ['before', 'after', 'replaced', 'symlink', 'active', 'offline', 'temp', 'record', 'conflict']) {
       const dest = join(directory, mode + '.smepkg');
+      const cleanupFailure = ['temp', 'record', 'conflict'].includes(mode);
+      if (mode === 'conflict') await writeFile(dest, 'existing');
       const child = spawnSync(process.execPath, ['--input-type=module', '-e', `
+        import assert from 'node:assert/strict';
         import fs from 'node:fs/promises';
         import { syncBuiltinESMExports } from 'node:module';
         import { snapshot, saveNew } from './src/desktop/converter/files.ts';
         const [input, dest, journal, mode] = process.argv.slice(1);
-        const link = fs.link;
-        /** 確定操作の直前か直後で終了する。@param temp 一時名 @param output 確定名 @returns なし */
-        fs.link = async function interrupt(temp, output) {
-          if (mode === 'after') await link(temp, output);
-          process.exit(77);
-        };
+        if (['temp', 'record', 'conflict'].includes(mode)) {
+          const unlink = fs.unlink;
+          /** 一時名か回収記録の削除だけを失敗させる。@param path 削除先 @returns 削除完了 */
+          fs.unlink = async function failCleanup(path) {
+            if (path.endsWith(mode === 'record' ? '.json' : '.tmp')) throw new Error('削除失敗');
+            await unlink(path);
+          };
+        } else {
+          const link = fs.link;
+          /** 確定操作の直前か直後で終了する。@param temp 一時名 @param output 確定名 @returns なし */
+          fs.link = async function interrupt(temp, output) {
+            if (mode === 'after') await link(temp, output);
+            process.exit(77);
+          };
+        }
         syncBuiltinESMExports();
-        await saveNew({ path: input, signature: (await snapshot(input)).signature }, dest, Buffer.from('converted'), journal);
+        const saving = saveNew({ path: input, signature: (await snapshot(input)).signature }, dest, Buffer.from('converted'), journal);
+        if (mode === 'conflict') await assert.rejects(saving, /同名/);
+        else await saving;
       `, input, dest, journal, mode], { encoding: 'utf8' });
-      assert.equal(child.status, 77, child.stderr);
+      assert.equal(child.status, cleanupFailure ? 0 : 77, child.stderr);
       const [name] = await readdir(journal), record = join(journal, name);
       const temp = join(directory, '.storymap-' + name.slice(0, -5) + '.tmp');
-      assert.equal(await readFile(temp, 'utf8'), 'converted');
+      if (mode === 'record') await assert.rejects(readFile(temp), { code: 'ENOENT' });
+      else assert.equal(await readFile(temp, 'utf8'), 'converted');
       if (mode === 'replaced' || mode === 'symlink') {
         await rename(temp, dest);
         if (mode === 'replaced') await writeFile(temp, 'other');
@@ -89,7 +108,8 @@ test('保存確定の前後で終了したプロセスの一時名だけを次�
       await recoverOutputs(journal);
       assert.deepEqual(await readdir(journal), []);
       assert.equal(await readFile(input, 'utf8'), 'original');
-      if (mode === 'after') assert.equal(await readFile(dest, 'utf8'), 'converted');
+      if (mode === 'conflict') assert.equal(await readFile(dest, 'utf8'), 'existing');
+      else if (mode === 'after' || cleanupFailure) assert.equal(await readFile(dest, 'utf8'), 'converted');
       if (mode === 'replaced') assert.equal(await readFile(temp, 'utf8'), 'other');
       else if (mode === 'symlink') assert.equal(await readFile(temp, 'utf8'), 'original');
       else assert.ok(!(await readdir(directory)).includes('.storymap-' + name.slice(0, -5) + '.tmp'));

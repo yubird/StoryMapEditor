@@ -1,3 +1,7 @@
+/**
+ * @file 製品版で地域と間取りを順に開き、両方でWorkerが描画用の画像を生成することを確認する。
+ * @see [描画キャッシュ・共通寸法](../../../../docs/specs/L4/ui.render-cache.md)
+ */
 import { selectFacility, enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { createDocument, addFacility } from '../../../../src/features/map/document.ts';
 import { createFloorplan } from '../../../../src/features/floorplan/document.ts';

@@ -1,3 +1,7 @@
+/**
+ * @file 各モードのPNG出力範囲と画素寸法、表示項目や倍率の設定が出力画像に反映されることを確認する。
+ * @see [PNG出力](../../../../../docs/specs/L6/png/png.export.md)
+ */
 import { test, expect, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { createDocument } from '../../../../../src/features/map/document.ts';

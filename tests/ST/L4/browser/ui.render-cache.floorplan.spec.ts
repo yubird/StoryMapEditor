@@ -1,3 +1,8 @@
+/**
+ * @file 間取り下地の更新と再利用、パンやズーム、高密度表示とPNG出力での輪郭や方眼の描画を確認する。
+ * @see [描画キャッシュ・共通寸法](../../../../docs/specs/L4/ui.render-cache.md)
+ * @see [描画域仕様](../../../../docs/specs/L4/ui.drawing-area.md)
+ */
 import { selectFacility, enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { CANVAS_METRICS } from '../../../../src/features/canvas/metrics.ts';
 import { test, expect, type Page } from '@playwright/test';

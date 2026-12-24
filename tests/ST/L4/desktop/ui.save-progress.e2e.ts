@@ -1,3 +1,7 @@
+/**
+ * @file 製品版でワールドを別名保存する間の進行表示とOSメニューの抑止、成功時の通知を確認する。
+ * @see [地域と間取りの入場制限](../../../../docs/specs/L4/ui.region-entry.md)
+ */
 import { test, expect, _electron } from '@playwright/test';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';

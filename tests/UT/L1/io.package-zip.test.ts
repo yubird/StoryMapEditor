@@ -1,3 +1,7 @@
+/**
+ * @file 作品内の圧縮項目の個別読込、破損や不正なパスの拒否、Node.jsとの相互読込を確認する。
+ * @see [保存・読み込みと互換処理](../../../docs/specs/L1/io.package-file.md)
+ */
 import { createZipArchiveSync, ZipBuffer, ZipEntry, zstdCompressSync, zstdDecompressSync } from 'node:zlib';
 import { test } from 'node:test';
 import { deepStrictEqual, rejects, strictEqual } from 'node:assert/strict';

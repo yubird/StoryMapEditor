@@ -1,3 +1,8 @@
+/**
+ * @file モードの切替時に表示位置や未保存の編集を保ち、ブラウザの履歴と入力先を切り替える動作を確認する。
+ * @see [モード一覧](../../../../docs/specs/L4/ui.modes.md)
+ * @see [作品内の履歴操作](../../../../docs/specs/L5/editor.work-history.md)
+ */
 import { singleFloorplanFixture } from '../../../helpers/package.ts';
 import { selectFacility, enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { test, expect, type Page } from '@playwright/test';

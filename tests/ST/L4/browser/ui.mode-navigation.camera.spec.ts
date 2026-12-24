@@ -1,3 +1,7 @@
+/**
+ * @file モード別のツールと設定の表示、図面外へのパンとポインタ位置を基準にしたズームを確認する。
+ * @see [モード一覧](../../../../docs/specs/L4/ui.modes.md)
+ */
 import { pngPath } from '../../../helpers/evidence.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { createDocument, addFacility } from '../../../../src/features/map/document.ts';
