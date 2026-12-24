@@ -221,7 +221,7 @@ for (const fail of [false, true]) test(fail ? '共有色のUndoで退避に失�
 
 for (const fail of [false, true]) test(fail ? '未保存の共有色をワールドで参照でき、プリセットUndo失敗時は地域に残る' :
   '未保存の共有色を保持して地域からプリセットの追加をUndoできる', /** 保存前の共有設定と失敗後の画面維持を確認する。@param なし @returns 完了 */ async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'storymap-phase19-audit-'));
+  const directory = await mkdtemp(join(tmpdir(), 'storymap-palette-undo-'));
   const path = join(directory, 'test.smepkg');
   await writeFile(path, await encodeFixture(JSON.stringify(packageFixture())));
   const env: Record<string, string> = { TMPDIR: directory };

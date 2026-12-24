@@ -18,7 +18,7 @@ import type { MapDocument } from '../../../../src/models/map.ts';
 /** テスト用の圧縮文書を開く。@param page 画面 @param doc 文書 @returns 完了 */
 async function load(page: Page, doc: MapDocument): Promise<void> {
   await page.goto('/');
-  await openFixture(page, doc, 'phase8.smepkg');
+  await openFixture(page, doc, 'directions-and-stairs.smepkg');
   await enterRegionFromWorld(page);
 }
 /** 消しゴムの対象を選ぶ。@param page 画面 @param targets 対象 @returns 完了 */
@@ -55,10 +55,10 @@ async function directionWorkflow({ page }: { page: Page }): Promise<void> {
   const savedWork = await downloadWork(page);
   result = await readSavedModel(savedWork); expect(result.directions[0].position.X).toBe(2);
   await page.goto('/');
-  await openSavedWork(page, savedWork, 'phase8.smepkg');
+  await openSavedWork(page, savedWork, 'directions-and-stairs.smepkg');
   await enterRegionFromWorld(page);
   expect((await saved(page)).directions).toEqual(result.directions);
-  await page.screenshot({ path: pngPath('phase8-directions.png') });
+  await page.screenshot({ path: pngPath('region-directions.png') });
   await page.getByRole('button', { name: '施設', exact: true }).click(); await clickCell(page, 8, 12); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
   const covered = await saved(page); expect(covered.directions[0].warning).toBe(false); expect(covered.directions[0].position).toEqual(result.directions[0].position);
   await page.locator('#undo').click(); expect((await saved(page)).directions).toEqual(result.directions);
@@ -91,7 +91,7 @@ async function snapWorkflow({ page }: { page: Page }): Promise<void> {
   const savedWork = await downloadWork(page);
   const result = await readSavedModel(savedWork);
   await page.goto('/');
-  await openSavedWork(page, savedWork, 'phase8.smepkg');
+  await openSavedWork(page, savedWork, 'directions-and-stairs.smepkg');
   await enterRegionFromWorld(page);
   expect((await saved(page)).directions[0].position).toEqual(intersection);
 }
@@ -116,7 +116,7 @@ async function narrowRoadWorkflow({ page }: { page: Page }): Promise<void> {
   const savedWork = await downloadWork(page);
   const result = await readSavedModel(savedWork); expect(result.directions).toHaveLength(2); expect(result.directions[1].warning).toBe(false);
   await page.goto('/');
-  await openSavedWork(page, savedWork, 'phase8.smepkg');
+  await openSavedWork(page, savedWork, 'directions-and-stairs.smepkg');
   await enterRegionFromWorld(page);
   expect((await saved(page)).directions).toEqual(result.directions);
 }

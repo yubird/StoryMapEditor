@@ -33,7 +33,7 @@ test('14.0の地域と各階の配置光源は共有プリセット削除後も�
   assert.deepEqual(JSON.parse(decoder.decode(files.get('manifest.json'))).fileInfo.format,{formatVersion:14,subsetVersion:0});
 });
 
-test('14.0は欠落したプリセット一覧、不正な光源位置と取付面を拒否する', /** 読み込みの異常系を確認する。@param なし @returns 完了 */ async () => {
+test('光源プリセット一覧の欠落と不正な光源位置・取付面を拒否する', /** 読み込みの異常系を確認する。@param なし @returns 完了 */ async () => {
   const files=sampleFiles(1), encoder=new TextEncoder(), decoder=new TextDecoder();
   files.delete('light-presets.json');
   await assert.rejects(WorkPackage.open(await createPackageZip(files)),/ファイル一覧/);
@@ -52,7 +52,7 @@ test('14.0は欠落したプリセット一覧、不正な光源位置と取付�
   assert.throws(/** 不正な角を検証する。@param なし @returns 復元結果 */ () => unpackFloor(floor),/光源/);
 });
 
-test('14.0の登録棟・建具の実寸・天井灯は読み込みと再保存で維持される', /** 展開サンプルを通常経路で往復する。@param なし @returns 完了 */ async () => {
+test('登録棟・建具の実寸・天井灯は読み込みと再保存で維持される', /** 展開サンプルを通常経路で往復する。@param なし @returns 完了 */ async () => {
   const blob = await createPackageZip(sampleFiles(2));
   const work = await WorkPackage.open(blob);
   const saved = await work.encodeWorld(work.drawingBase(),new Date().toISOString());

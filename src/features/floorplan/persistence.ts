@@ -95,7 +95,7 @@ function buildFloorplan(value: unknown, underground: boolean | number, validate:
     ids.add(wall.id); plan.walls.push(wall);
   }
   const occupied = new Map<string, Array<{ start: number; end: number }>>();
-  if (Array.isArray(raw.fixtures) && raw.fixtures.some(/** v7.0建具を検出する。@param value 建具 @returns 設定を持つか */ value => !!value && typeof value === 'object' && 'configuration' in value) && !raw.fixtures.every(/** 編集モデルの表示属性を確認する。@param value 建具 @returns 表示属性を持つか */ value => !!value && typeof value === 'object' && 'materialId' in value)) parseFloorFixtures(raw.fixtures, plan);
+  if (Array.isArray(raw.fixtures) && raw.fixtures.some(/** 設定を持つ建具を検出する。@param value 建具 @returns 設定を持つか */ value => !!value && typeof value === 'object' && 'configuration' in value) && !raw.fixtures.every(/** 編集モデルの表示属性を確認する。@param value 建具 @returns 表示属性を持つか */ value => !!value && typeof value === 'object' && 'materialId' in value)) parseFloorFixtures(raw.fixtures, plan);
   for (const item of array(raw.fixtures, 100000)) {
     const f = object(item); if (f.kind !== 'door' && f.kind !== 'window') throw new Error('建具の種類が不正です。');
     const settings = f.configuration === undefined ? undefined : parseFixtureSettings(f);

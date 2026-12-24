@@ -96,7 +96,7 @@ test('間取りの建具設定を編集モデルに読み込む', loadFloor);
 test('作品の通常読込とワールド保存で建具を保持する', workRoundtrip);
 test('作品のプリセット・形式・各階の建具の不正を拒否する', invalid);
 
-test('14.0の追加素材と大型引手・輪取っ手を戸と窓で保存し、両アプリで読み込む', /** 素材と取っ手の許可範囲と保存値を確認する。@param なし @returns 完了 */ async () => {
+test('戸・窓の素材と大型引手・輪取っ手を保存し、両アプリで読み込む', /** 素材と取っ手の許可範囲と保存値を確認する。@param なし @returns 完了 */ async () => {
   const work = await WorkPackage.open(await createPackageZip(sampleFiles()));
   const presets = defaultPresets();
   for (const materialId of ['wood-oiled','wood-studded','wood-strapped','bamboo-amber','plaster-corners','iron-banded'] as const) {
@@ -116,7 +116,7 @@ test('14.0の追加素材と大型引手・輪取っ手を戸と窓で保存し�
   assert.deepEqual((await openForConversion(saved)).fixturePresets, presets);
 });
 
-test('14.0の廃止素材を両アプリで拒否する', /** 廃止IDを別の素材に置換しないことを確認する。@param なし @returns 完了 */ async () => {
+test('廃止した建具素材を両アプリで拒否する', /** 廃止IDを別の素材に置換しないことを確認する。@param なし @returns 完了 */ async () => {
   for (const materialId of ['wood-riveted','wood-aged','wood-hinged','earth']) {
     const blob = await changedZip('fixture-presets.json', /** 指定の素材を含む戸を追加する。@param data 作品のプリセット @returns なし */ data => {
       data.doors.push({id:crypto.randomUUID(), name:'廃止素材の戸', configuration:{
@@ -128,7 +128,7 @@ test('14.0の廃止素材を両アプリで拒否する', /** 廃止IDを別の�
   }
 });
 
-test('14.0で天井に届く窓プリセットと配置済みの窓を保存できる', /** 220cmと天井を超えるケースを検証する。@param なし @returns 完了 */ async () => {
+test('天井に届く窓プリセットと配置済みの窓を保存できる', /** 220cmと天井を超えるケースを検証する。@param なし @returns 完了 */ async () => {
   const path = 'regions/20000000-0000-4000-8000-000000000001/floorplans/10000000-0000-4000-8000-000000000001.json';
   const configuration = { sillHeightCm: 190, openingHeightCm: 30, treatment: 'opening' } as const;
   const blob = await changedZip(path, /** 窓を天井へ移す。@param value 間取り @returns なし */ value => { value.floorplan.fixtures[0].configuration = configuration; });

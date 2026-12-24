@@ -3,7 +3,7 @@ import type { PlanWall } from '../floorplan/model.ts';
 import { position } from '../../utils/grid.ts';
 import { parseFixtureSettings, type PresetFixture } from './fixture.ts';
 
-/** v7.0の各階にある建具一覧を検証するための親壁と寸法。 */
+/** 各階にある建具一覧を検証するための親壁と寸法。 */
 export interface FixtureFloorContext { cols: number; rows: number; division: Division; walls: readonly PlanWall[] }
 
 /** 建具の保存値をオブジェクトとして取得する。@param value 保存値 @returns オブジェクト */
@@ -21,13 +21,13 @@ function readPoint(value: unknown, floor: FixtureFloorContext): GridPoint {
   return result;
 }
 
-/** v7.0建具を読み込み、種類・状態・親・座標・重複を検証する。@param value 保存された建具一覧 @param floor 親壁と図面寸法 @param windowTopLimit 保存形式に応じた窓上端の上限 @returns 独立した建具一覧 */
+/** 配置済みの建具を読み込み、種類・状態・親・座標・重複を検証する。@param value 保存された建具一覧 @param floor 親壁と図面寸法 @param windowTopLimit 保存形式に応じた窓上端の上限 @returns 独立した建具一覧 */
 export function parseFloorFixtures(value: unknown, floor: FixtureFloorContext, windowTopLimit?: number): PresetFixture[] {
   if (!Array.isArray(value) || value.length > 100000) throw new Error('建具一覧が不正です。');
   const ids = new Set(floor.walls.map(/** 壁IDを取得する。@param wall 壁 @returns ID */ wall => wall.id)), occupied = new Map<string, Array<{ start: number; end: number }>>(), result: PresetFixture[] = [];
   for (const item of value) {
     const raw = object(item), settings = parseFixtureSettings(raw, windowTopLimit);
-    for (const key of ['fixtureVersion', 'material', 'materialId', 'transparency', 'waistHeightCm', 'sillHeightCm', 'openingHeightCm']) if (key in raw) throw new Error('v7.0の建具に旧形式の項目は指定できません。');
+    for (const key of ['fixtureVersion', 'material', 'materialId', 'transparency', 'waistHeightCm', 'sillHeightCm', 'openingHeightCm']) if (key in raw) throw new Error('建具に旧形式の項目は指定できません。');
     if (typeof raw.id !== 'string' || !raw.id || raw.id.length > 300 || ids.has(raw.id) || typeof raw.parentId !== 'string' || !raw.parentId || raw.parentId.length > 300) throw new Error('建具のIDまたは親が不正です。');
     const wall = floor.walls.find(/** 親壁を探す。@param item 壁 @returns 一致するか */ item => item.id === raw.parentId);
     if (!wall || (settings.kind === 'window' && wall.kind !== 'wall')) throw new Error('建具の親が不正です。');

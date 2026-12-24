@@ -23,7 +23,7 @@ async function tooltipWorkflow({ page }: { page: Page }): Promise<void> {
     await expect(button).not.toHaveAttribute('title'); await expect(tooltip).toHaveAttribute('aria-hidden', 'false'); await expect(tooltip.locator('strong')).toHaveText(name); await expect(tooltip).toHaveCSS('opacity', '1');
     await button.locator('svg').hover(); await expect(tooltip.locator('strong')).toHaveText(name);
   }
-  await expect(tooltip).not.toContainText('ドラッグで配置'); await page.screenshot({ path: pngPath('phase3-tooltip.png') });
+  await expect(tooltip).not.toContainText('ドラッグで配置'); await page.screenshot({ path: pngPath('toolbar-tooltip.png') });
   const palette = page.locator('.extension-panel-rail [data-panel=palette]');
   await palette.locator('svg').hover();
   await expect(tooltip.locator('strong')).toHaveText('カラーパレット');

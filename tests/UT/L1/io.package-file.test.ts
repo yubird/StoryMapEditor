@@ -138,7 +138,7 @@ test('JSONとして読めない間取りもマップ保存で元のバイト列�
   deepStrictEqual(await saved.floorplanBytes(id), files.get(path));
 });
 
-test('14.0の戸・窓・光源・移動手段は各40件を保存往復し、標準込み41件を拒否する', /** 各一覧の上限と標準分の除外を検証する。@param なし @returns 完了 */ async () => {
+test('戸・窓・光源・移動手段は各40件を保存往復し、標準込み41件を拒否する', /** 各一覧の上限と標準分の除外を検証する。@param なし @returns 完了 */ async () => {
   const files = sampleFiles();
   fillUserPresets(files, 39);
   const work = await WorkPackage.open(await createPackageZip(files));

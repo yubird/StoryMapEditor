@@ -15,7 +15,7 @@ import { CANVAS_METRICS } from '../../../../src/features/canvas/metrics.ts';
 import { canvasPoint, enterFloorplan, selectCanvasAt, selectFacility } from '../../../helpers/canvas.ts';
 import { clickWorld, sampleWorkFiles } from '../../../helpers/world-editor.ts';
 
-/** 建具のある14.0サンプルを作品ZIPにする。@param なし @returns 圧縮データ */
+/** 建具のあるサンプルを作品ZIPにする。@param custom 試験用の戸を追加するか @returns 圧縮データ */
 async function sample(custom = false): Promise<Buffer> {
   const { files } = await sampleWorkFiles();
   if (custom) {
@@ -77,7 +77,7 @@ test('地域検証Workerは窓上端・反映元名の上限と素材IDを判定
 /** ワールドからプリセットを追加して作品全体を保存し、保存結果を再確認する。@param context テスト環境 @returns なし */
 async function worldEditor({ page }: { page: Page }): Promise<void> {
   await page.goto('/'); await expect(page.locator('.extension-panel-rail').getByRole('button', { name: '建具設定' })).toBeDisabled();
-  await page.locator('#file').setInputFiles({ name: 'v7.smepkg', mimeType: 'application/x-smepkg', buffer: await sample() });
+  await page.locator('#file').setInputFiles({ name: 'fixture-presets.smepkg', mimeType: 'application/x-smepkg', buffer: await sample() });
   await expect(page.getByLabel('ワールド表示キャンバス')).toBeVisible();
   await expect(page.locator('.extension-panel-rail').getByRole('button', { name: '建具設定' })).toBeEnabled();
   await page.locator('.extension-panel-rail').getByRole('button', { name: '建具設定' }).click();
@@ -95,7 +95,7 @@ test('ワールドから建具プリセットを作品に保存する', worldEdi
 
 /** 地域画面からプリセット変更と地域をまとめて保存する。@param context テスト環境 @returns なし */
 async function regionEditor({ page }: { page: Page }): Promise<void> {
-  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'v7.smepkg', mimeType: 'application/x-smepkg', buffer: await sample() });
+  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'fixture-presets.smepkg', mimeType: 'application/x-smepkg', buffer: await sample() });
   const canvas = page.getByLabel('ワールド表示キャンバス'); await expect(canvas).toBeVisible();
   const stage = page.locator('.world-stage'); await stage.evaluate(/** 作品の左上を表示する。@param node ステージ @param margin スクロール値 @returns なし */ (node, margin) => node.scrollTo(margin, margin), VIEW_MARGIN);
   const box = (await canvas.boundingBox())!, zoom = Number((await page.locator('.world-zoom').locator('input').inputValue()).replace('%', '')) / 100, scale = 16 * zoom;
@@ -121,9 +121,9 @@ async function choosePreset(page: Page, name: string): Promise<void> {
   await dialog.getByRole('button', { name: 'プリセットを適用', exact: true }).click();
 }
 
-/** 14.0間取りに戸を配置して保存し、初期設定を復元する。@param context テスト環境 @returns なし */
+/** 間取りに戸を配置して保存し、初期設定を復元する。@param context テスト環境 @returns なし */
 async function placeFixture({ page }: { page: Page }): Promise<void> {
-  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'v7.smepkg', mimeType: 'application/x-smepkg', buffer: await sample(true) });
+  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'fixture-presets.smepkg', mimeType: 'application/x-smepkg', buffer: await sample(true) });
   const canvas = page.getByLabel('ワールド表示キャンバス'); await expect(canvas).toBeVisible();
   await page.locator('.world-stage').evaluate(/** 作品の左上を表示する。@param node ステージ @param margin スクロール値 @returns なし */ (node, margin) => node.scrollTo(margin, margin), VIEW_MARGIN);
   const box = (await canvas.boundingBox())!, scale = 16 * Number((await page.locator('.world-zoom').locator('input').inputValue()).replace('%', '')) / 100;
@@ -211,4 +211,4 @@ async function placeFixture({ page }: { page: Page }): Promise<void> {
   expect(plan.fixtures[3].sourcePresetName).toBe('標準的な格子窓');
   expect(plan.fixtures).toHaveLength(4); expect(plan.fixtures[1].configuration).toEqual(work.fixturePresets!.doors[0].configuration); expect(plan.fixtures[2].configuration).toEqual(work.fixturePresets!.doors[0].configuration); expect(plan.fixtures[1]).not.toHaveProperty('bodyState'); expect(plan.fixtures[0].shutters).toBe(false); expect(plan.fixtures[0]).not.toHaveProperty('shutterState'); expect(plan.fixtures[3].shutters).toBe(false); expect(plan.fixtures[3]).not.toHaveProperty('shutterState');
 }
-test('14.0間取りに配置した戸は初期設定を保存する', placeFixture);
+test('間取りに配置した戸は初期設定を保存する', placeFixture);

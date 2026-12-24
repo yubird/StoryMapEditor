@@ -69,7 +69,7 @@ export async function saved(page: Page, withViewport = false): Promise<MapDocume
 /** 初期条件のモデルから作品を作り地域を開く。@param page 画面 @param doc 文書 @returns 完了 */
 export async function load(page: Page, doc: MapDocument): Promise<void> {
   await page.goto('/');
-  await openFixture(page, doc, 'phase3.smepkg');
+  await openFixture(page, doc);
   await enterRegionFromWorld(page);
 }
 

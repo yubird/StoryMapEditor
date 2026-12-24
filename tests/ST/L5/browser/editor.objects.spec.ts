@@ -60,7 +60,7 @@ async function workflow({ page }: { page: Page }): Promise<void> {
   const savedWork = await downloadWork(page);
   doc = await readSavedModel(savedWork); expect(doc.objectNames.landscape).toEqual(['植え込み']); expect(doc.objectNames.furniture).toHaveLength(1); expect(doc.objectColors).toEqual([]); expect(doc.facilities[0].floorplan!.objects[1].writing).toBe('vertical'); expect(doc.facilities[0].floorplan!.objects[2].cells).toHaveLength(16);
   await page.getByRole('button', { name: '戻す', exact: true }).click(); expect((await saved(page)).facilities[0].floorplan!.objects).toHaveLength(2); await page.getByRole('button', { name: 'やり直す', exact: true }).click(); expect(await saved(page)).toEqual(doc);
-  await page.screenshot({ path: pngPath('phase6-objects.png') }); const wait = page.waitForEvent('download'); await page.getByRole('button', { name: 'PNG出力' }).click(); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click(); expect((await wait).suggestedFilename()).toMatch(/^\d{4}-\d{2}-\d{2}_試験ワールド_新しい地域マップ_施設\.png$/);
+  await page.screenshot({ path: pngPath('placed-objects.png') }); const wait = page.waitForEvent('download'); await page.getByRole('button', { name: 'PNG出力' }).click(); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click(); expect((await wait).suggestedFilename()).toMatch(/^\d{4}-\d{2}-\d{2}_試験ワールド_新しい地域マップ_施設\.png$/);
   await page.goto('/');
   await openSavedWork(page, savedWork, 'objects.smepkg');
   await enterObjectPlan(page);

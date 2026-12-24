@@ -9,7 +9,7 @@ import { createDocument, addFacility } from '../../../src/features/map/document.
 import { createFloorplan } from '../../../src/features/floorplan/document.ts';
 import { parseFloorplan } from '../../../src/features/floorplan/persistence.ts';
 
-/** 9.0の各階で廃止項目を拒否し、敷地・床材を独立に保存する。@param なし @returns なし */
+/** 各階で廃止した通行指定を拒否し、敷地・床材を独立に保存する。@param なし @returns なし */
 function persistence(): void {
   const doc = createDocument(), plan = createFloorplan(doc, addFacility(doc, 1, 1), false);
   plan.site = ['2,2']; plan.floors['2,2'] = 'stone'; refreshPlanEntrances(plan);

@@ -299,7 +299,7 @@ test('作品目録と地域ポイントの対応を確認し、未展開の地�
   await assert.rejects(WorkPackage.open(await createPackageZip(files)), /ファイル一覧/);
 });
 
-test('地域のない新規作品をv14.0のタイル形式に出力する', /** ワールドの塗りと目印を出力して読み戻す。@param なし @returns 完了 */ async () => {
+test('地域のない新規作品をタイル形式に出力する', /** ワールドの塗りと目印を出力して読み戻す。@param なし @returns 完了 */ async () => {
   const state = fixture(); state.drawing.paint['2,3'] = 'mountain';
   state.landmarks.push({ id: '50000000-0000-4000-8000-000000000001', name: '関所', subtitle: '', paletteId: 'standard', position: point(4, 5, 1) });
   state.drawing.labels.push({ id: 'label', name: '北国', cells: ['4,5', '5,5'], label: point(4, 5, 1), fontSize: 20, paletteId: 'standard', fillColor: '#86ab70', showRange: true, translucent: true });

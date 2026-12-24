@@ -9,13 +9,13 @@ import { validateWorkFixtures } from '../../../src/features/persistence/work-fix
 import { WorkPackage } from '../../../src/features/persistence/work-package.ts';
 import { sampleFiles, changedZip } from '../../helpers/package-sample.ts';
 
-test('14.0の間取りは旧坑口の一覧を拒否する', /** 間取りの内容を確認する通常の検証経路で拒否されることを確認する。@param なし @returns 完了 */ async () => {
+test('間取りに残った旧坑口の一覧を拒否する', /** 間取りの内容を確認する通常の検証経路で拒否されることを確認する。@param なし @returns 完了 */ async () => {
   const path = 'regions/20000000-0000-4000-8000-000000000001/floorplans/10000000-0000-4000-8000-000000000001.json';
   const blob = await changedZip(path, /** 廃止した項目を追加する。@param data 間取りJSON @returns なし */ data => { data.floorplan.tunnels = []; });
   await assert.rejects(validateWorkFixtures(blob), /間取りにトンネル/);
 });
 
-test('14.0の地域トンネルは定義サンプルを復元し、形式違い・必須項目の欠落・不正な座標を拒否する', /** 通常読み込みとWorker共通の地域検証を確かめる。@param なし @returns 完了 */ async () => {
+test('地域トンネルの定義サンプルを復元し、形式違い・必須項目の欠落・不正な座標を拒否する', /** 通常読み込みとWorker共通の地域検証を確かめる。@param なし @returns 完了 */ async () => {
   const work = await WorkPackage.open(await createPackageZip(sampleFiles(0,13)));
   const id = work.regions[0].id, path = `regions/${id}/region.json`;
   const {document} = await work.loadRegion(id);

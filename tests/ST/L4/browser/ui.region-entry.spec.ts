@@ -316,7 +316,7 @@ test('配下の間取りが不正な地域への遷移をワールドで止め�
   await expect(page.locator('.world-info [data-selection-details]')).toContainText('検証失敗'); await expect(page.getByRole('button', { name: '地域を編集', exact: true })).toBeDisabled();
 });
 
-test('建具設定が欠けたv9.0地域への遷移をWorkerで止める', /** 建具の必須設定の欠落を検出する。@param page 画面 @returns 完了 */ async ({ page }) => {
+test('建具設定が欠けた間取りを含む地域への入場をWorkerが止める', /** 建具の必須設定の欠落を検出する。@param page 画面 @returns 完了 */ async ({ page }) => {
   const { files, paths } = await sampleWorkFiles(), path = paths.find(/** 間取りファイルを選ぶ。@param value パス @returns 間取りか */ value => value.startsWith('regions/') && value.includes('/floorplans/'))!;
   const raw = JSON.parse(new TextDecoder().decode(files.get(path))); for (const fixture of raw.floorplan.fixtures) delete fixture.configuration;
   files.set(path, new TextEncoder().encode(JSON.stringify(raw))); await page.goto('/');
@@ -328,7 +328,7 @@ test('建具設定が欠けたv9.0地域への遷移をWorkerで止める', /** 
 /** 地域ポイントの保存座標を確認する。@param position 座標 @param x 基準列 @param y 基準行 @returns なし */
 function assertRegionPosition(position: { X: number; Y: number; SX: number; SY: number }, x: number, y: number): void { expect(position).toEqual({ X: x, Y: y, SX: 0, SY: 0 }); }
 
-test('13.0の地域ルートの移動手段が存在しないとWorkerが入場を止める', /** 未表示地域も作品の追加手段を参照する。@param page ブラウザ @returns 完了 */ async ({ page }) => {
+test('地域ルートの移動手段が存在しないとWorkerが入場を止める', /** 未表示地域も作品の追加手段を参照する。@param page ブラウザ @returns 完了 */ async ({ page }) => {
   const { files, region } = await sampleWorkFiles(), path = `regions/${region}/region.json`;
   const raw = JSON.parse(new TextDecoder().decode(files.get(path)));
   raw.drawingData.routes = [{ id: crypto.randomUUID(), points: [{ x: .5, y: .5 }, { x: 1.5, y: .5 }], travelModeId: crypto.randomUUID(), speedPercent: 100 }];

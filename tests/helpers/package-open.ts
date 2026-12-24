@@ -45,7 +45,7 @@ export async function openPackage(page: Page, doc: MapDocument, enter = true): P
   if (enter) await enterRegionFromWorld(page);
 }
 
-/** v6.0作品パッケージ内の全エントリを展開して編集用に返す。@param bytes 作品パッケージバイト列 @returns パスとバイト列の対応、地域ID、間取りID */
+/** 作品パッケージ内の全エントリを展開して編集用に返す。@param bytes 作品パッケージバイト列 @returns パスとバイト列の対応、地域ID、間取りID */
 export async function unpackWorkEntries(bytes: Uint8Array<ArrayBuffer>): Promise<{ entries: Map<string, Uint8Array<ArrayBuffer>>; regionId: string; floorplanIds: string[] }> {
   const blob = new Blob([bytes]), zip = await PackageZip.open(blob), work = await WorkPackage.open(blob);
   const regionId = work.regions[0].id, floorplanIds = [...(work.floorplans.get(regionId) ?? [])];

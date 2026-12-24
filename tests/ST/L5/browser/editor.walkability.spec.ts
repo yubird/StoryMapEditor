@@ -32,12 +32,12 @@ async function walkableWorkflow({ page }: { page: Page }): Promise<void> {
   await page.locator('#undo').click();
   expect((await saved(page)).facilities[0].floorplan!.floors).toEqual({});
   await page.goto('/');
-  await openSavedWork(page, beforeUndo, 'phase3.smepkg');
+  await openSavedWork(page, beforeUndo);
   await enterRegionFromWorld(page);
   await openPlan(page);
   expect((await saved(page)).facilities[0].floorplan).toEqual(floor);
 }
-test('9.0では通行指定を除き床を編集・保存できる', walkableWorkflow);
+test('床を編集・保存しても下地を保ち、通行指定を追加しない', walkableWorkflow);
 
 test('新規部屋と敷地内の道は通行指定を追加せず保存できる', /** 部屋登録・道の描画・消去・履歴を確認する。@param fixture 画面 @returns 完了 */ async ({page})=>{
   const doc=createDocument(),facility=addFacility(doc,2,2),plan=createFloorplan(doc,facility,false);facility.floorplan=plan;plan.entrances=[];plan.site=rectangle({x:0,y:0},{x:47,y:47});plan.walls=[{id:'top',kind:'wall',start:point(4,4,4),end:point(8,4,4)},{id:'right',kind:'wall',start:point(8,4,4),end:point(8,8,4)},{id:'bottom',kind:'wall',start:point(8,8,4),end:point(4,8,4)},{id:'left',kind:'wall',start:point(4,8,4),end:point(4,4,4)}];

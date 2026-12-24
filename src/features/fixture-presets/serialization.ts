@@ -2,7 +2,7 @@ import { parseFixtureSettings } from './fixture.ts';
 
 /** 間取りデータのオブジェクトを取得する。@param value 保存値 @returns オブジェクト */
 function object(value: unknown): Record<string, unknown> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('v7.0の間取りデータが不正です。');
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('間取りデータが不正です。');
   return value as Record<string, unknown>;
 }
 

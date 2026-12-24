@@ -98,7 +98,7 @@ Q22で合意した48件すべての受け渡しを変更した。
 | [editor.pillars.spec.ts](../../../tests/ST/L5/browser/editor.pillars.spec.ts) | 柱を分割セル中心から半セル刻みで作成・移動・サイズ変更し保存する | 床のある間取りを生成 | 分割位置と寸法 |
 | [editor.pillars.spec.ts](../../../tests/ST/L5/browser/editor.pillars.spec.ts) | 柱の下も部屋範囲に含め、部屋コピー・移動・保存を維持する | 床のある間取りを生成 | 部屋に同伴する柱 |
 | [editor.walls.spec.ts](../../../tests/ST/L5/browser/editor.walls.spec.ts) | 壁・塀の通常ドラッグ移動・建具追従・交差取消・間隔制限・カット・素材選択・保存 | 新規地域から画面で施設を作成 | 移動・切断した壁と建具 |
-| [editor.walkability.spec.ts](../../../tests/ST/L5/browser/editor.walkability.spec.ts) | 9.0では通行指定を除き床を編集・保存できる | 下地付きの間取りを生成 | Undo前に保存した床と下地 |
+| [editor.walkability.spec.ts](../../../tests/ST/L5/browser/editor.walkability.spec.ts) | 床を編集・保存しても下地を保ち、通行指定を追加しない | 下地付きの間取りを生成 | Undo前に保存した床と下地 |
 
 ### 第3段階 地域と表示設定・線路（12ファイル・21件）
 

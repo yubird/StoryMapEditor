@@ -1,6 +1,9 @@
 /**
  * @file 製品版での地域の作成、退避、再入場と作品保存を確認する。
  * @see [作業領域](../../../../docs/specs/L2/io.workspace.md)
+ *
+ * @remarks STORYMAP_TEST_MEASURE=1 で、地域作成・保存、作品読込・図面入場、地域削除のUndoの所要時間（ms）を標準出力に記録する。
+ * 作業容量（バイト）や読込時のプロセス別メモリも出力する。未指定または1以外では計測ログを出さず、合否条件は変わらない。
  */
 import { buildCandidate } from '../../../../src/features/format-converter/package-file.ts';
 import { officialSamplePath } from '../../../../scripts/official-sample.ts';
@@ -112,7 +115,7 @@ for (const fail of [false, true]) test(fail ? '地域から戻る際の退避失
     const saveAt = performance.now();
     await page.locator('.world-header [data-world-command=save]').click();
     await expect(page.locator('.world-status')).toHaveText('作品を保存しました。');
-    if (process.env.STORYMAP_PHASE19_MEASURE === '1') console.info('[Phase.19 Step 3]', JSON.stringify({ enterMs, saveMs: Math.round(performance.now() - saveAt), bytes }));
+    if (process.env.STORYMAP_TEST_MEASURE === '1') console.info('[地域作成・作品保存]', JSON.stringify({ enterMs, saveMs: Math.round(performance.now() - saveAt), bytes }));
     const work = await WorkPackage.open(new Blob([new Uint8Array(await readFile(path))]));
     const manifest = JSON.parse(new TextDecoder().decode((await work.copyFiles()).get('manifest.json'))); expect(manifest.fileInfo.format).toEqual({ formatVersion: 14, subsetVersion: 0 });
     expect(work.regions).toHaveLength(2); expect((await work.loadRegion(work.regions[1].id)).document.north).toBe('left'); expect((await work.loadRegion(work.regions[0].id)).document.north).toBe('right'); expect(work.drawingBase().drawing.labels[0]).toMatchObject({ name: '北方', writing: 'vertical', translucent: true });
@@ -671,11 +674,11 @@ async function nativeReferencePackage(path: string): Promise<void> {
     }
     let visited = await visitFloorplans(doc);
     expect(visited).toBe(2);
-    if (process.env.STORYMAP_PHASE19_MEASURE === '1') {
+    if (process.env.STORYMAP_TEST_MEASURE === '1') {
       let bytes = 0;
       for (const file of await readdir(working!, { recursive: true, withFileTypes: true })) if (file.isFile()) bytes += (await stat(join(file.parentPath, file.name))).size;
       const memory = await application.evaluate(/** Electronのプロセス別メモリを読む。@param electron Electron API @returns プロセス別メモリ */ ({ app }) => app.getAppMetrics());
-      console.info('[Phase.19 Step 2]', JSON.stringify({ worldMs: Math.round(worldAt - started), readyMs: Math.round(readyAt - worldAt), regionMs: Math.round(regionAt - readyAt), floorplanMs: floorplanTimes, bytes, memory }));
+      console.info('[作品読込・図面入場]', JSON.stringify({ worldMs: Math.round(worldAt - started), readyMs: Math.round(readyAt - worldAt), regionMs: Math.round(regionAt - readyAt), floorplanMs: floorplanTimes, bytes, memory }));
     }
     const savedPath=join(temporary,'sample.smepkg');
     await focusPage(application,page); await application.evaluate(approveSave,savedPath); await savedNativeDocument(application,savedPath,'save-as');
@@ -751,7 +754,7 @@ async function nativeReferencePackage(path: string): Promise<void> {
       visited += await visitFloorplans(map);
     }
     expect(visited).toBe(5);
-    if (process.env.STORYMAP_PHASE19_MEASURE === '1') console.info('[Phase.19 地域削除のUndo]', JSON.stringify({ restoreMs, reenteredMs }));
+    if (process.env.STORYMAP_TEST_MEASURE === '1') console.info('[地域削除のUndo]', JSON.stringify({ restoreMs, reenteredMs }));
     expect(await readFile(path)).toEqual(before);
   } finally {
     await application.evaluate(quitApp); await application.close();
@@ -771,7 +774,7 @@ test('v12.0の公式サンプルをv14.0に変換して製品版Workerで検証�
   expect(await readFile(path)).toEqual(original);
 });
 
-test('14.0で地域のルートを退避しワールドから保存して開き直す', /** 未表示の地域からの移動手段参照、履歴、再入場を検証する。@param なし @returns 完了 */ async () => {
+test('地域のルートを退避しワールドから保存して開き直す', /** 未表示の地域からの移動手段参照、履歴、再入場を検証する。@param なし @returns 完了 */ async () => {
   const env: Record<string,string> = {};
   for (const [key,value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
   const directory = await mkdtemp(join(tmpdir(), 'storymap-routes-')), path = join(directory, 'routes.smepkg');

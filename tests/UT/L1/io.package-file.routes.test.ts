@@ -11,7 +11,7 @@ import { WorkPackage } from '../../../src/features/persistence/work-package.ts';
 import { solidPng } from '../../helpers/package-codec.ts';
 import { sampleFiles } from '../../helpers/package-sample.ts';
 
-test('14.0の標準移動手段を保存せず、ワールドと地域のルートを再編集して保存する', /** 共有頂点とプリセットの参照を保存往復する。@param なし @returns 完了 */ async () => {
+test('標準移動手段を保存せず、ワールドと地域のルートを再編集して保存する', /** 共有頂点とプリセットの参照を保存往復する。@param なし @returns 完了 */ async () => {
   const files = sampleFiles(0, 13), work = await WorkPackage.open(await createPackageZip(files));
   const state = work.drawingBase(), id = work.regions[0].id;
   assert.equal(state.travelModes.length, 2);
@@ -55,7 +55,7 @@ test('14.0の標準移動手段を保存せず、ワールドと地域のルー�
   assert.deepEqual((await standard.loadRegion(id)).document.routes, []);
 });
 
-test('14.0は必須配列の欠落、標準の上書き、不正な速度・形状・接続を拒否する', /** 読み込み時に欠損を初期値で補わないことを検証する。@param なし @returns 完了 */ async () => {
+test('ルートの必須配列の欠落、標準移動手段の上書き、不正な速度・形状・接続を拒否する', /** 読み込み時に欠損を初期値で補わないことを検証する。@param なし @returns 完了 */ async () => {
   const files = sampleFiles(0, 13), decoder = new TextDecoder(), encoder = new TextEncoder();
   const world = JSON.parse(decoder.decode(files.get('world.json'))), [a,b] = world.drawingData.routes;
   const path = 'travel-presets.json', [mode] = JSON.parse(decoder.decode(files.get(path))).presets;

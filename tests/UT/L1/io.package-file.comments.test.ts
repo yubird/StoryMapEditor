@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { WorkPackage } from '../../../src/features/persistence/work-package.ts';
 import { changedZip } from '../../helpers/package-sample.ts';
 
-test('14.0で旧コメント項目と不正な補足を拒否する', /** 旧コメント項目と不正な配列を拒否する。@param なし @returns 完了 */ async () => {
+test('旧コメント項目と不正な補足を拒否する', /** 旧コメント項目と不正な配列を拒否する。@param なし @returns 完了 */ async () => {
   const old = await changedZip('comments.json', /** 廃止済みのファイル名を設定する。@param value コメントJSON @returns なし */ value => { value.comments[0].fileName = 'chapter1/002.txt'; });
   await assert.rejects(WorkPackage.open(old), /コメント/);
   for (const tags of [null, 'タグ', [null], ['　'], ['改\n行'], Array(6).fill('タグ')]) {
@@ -30,7 +30,7 @@ test('既存作品に残った空の構成を読込時に除き、次回保存�
   assert.deepEqual(JSON.parse(decoder.decode((await saved.copyFiles()).get('comments.json'))), expected);
 });
 
-test('v14.0のワールドコメントに限り中央または交点を必須とする', /** 編集した交点の保存と対象ごとの不正な位置指定を確認する。@param なし @returns 完了 */ async () => {
+test('ワールドコメントに限り中央または交点を必須とする', /** 編集した交点の保存と対象ごとの不正な位置指定を確認する。@param なし @returns 完了 */ async () => {
   const blob = await changedZip('comments.json', /** ワールドコメントを交点にする。@param data コメント一覧 @returns なし */ data => { data.comments[0].position.anchor = 'corner'; });
   const work = await WorkPackage.open(blob), state = work.drawingBase();
   state.commentData.comments[0].position.X++;

@@ -2,6 +2,9 @@
  * @file 保存の成否とモードをまたぐ履歴位置、分岐後の保存結果を製品版で照合する。
  * @see [作品の履歴](../../../../docs/specs/L5/editor.work-history.md)
  * @see [上書き保護](../../../../docs/specs/L1/io.package-file.md#デスクトップでの上書き保護)
+ *
+ * @remarks STORYMAP_TEST_MEASURE=1 で、地域からワールドに戻るUndoの所要時間（ms）と同期後の履歴ファイル容量（バイト）を標準出力に記録する。
+ * 未指定または1以外では計測ログを出さず、合否条件は変わらない。
  */
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { returnToMap, switchFloor, selectFacility, enterFloorplan, enterRegionFromWorld, canvasPoint } from '../../../helpers/canvas.ts';
@@ -70,8 +73,8 @@ test('UndoとRedoはワールドと地域をまたぎ保存時点に戻る', /**
       const stored = JSON.parse(await readFile(historyFile, 'utf8'));
       return JSON.parse(stored.content).cursor;
     }).toBe(0);
-    if (process.env.STORYMAP_PHASE19_MEASURE === '1') {
-      console.info('[Phase.19 履歴同期]', JSON.stringify({ undoMs, historyBytes: (await stat(historyFile)).size }));
+    if (process.env.STORYMAP_TEST_MEASURE === '1') {
+      console.info('[履歴同期]', JSON.stringify({ undoMs, historyBytes: (await stat(historyFile)).size }));
     }
     await page.locator('[data-world-command=redo]').click();
     await expect(canvas).toBeVisible();
