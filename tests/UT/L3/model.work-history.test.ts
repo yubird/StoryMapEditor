@@ -1,7 +1,12 @@
+/**
+ * @file 作品履歴の分岐・容量制限・同期失敗に応じた編集内容の保持と、保存元や下書き画像の解放条件を確認する。
+ * @see [作品の編集差分と履歴](../../../docs/specs/L3/model.work-history.md)
+ */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { restore } from '../../../src/features/history/history.ts';
 import { WorkHistory } from '../../../src/features/history/work-history.ts';
+import { fitDraft, savedDrafts } from '../../../src/features/draft-images/model.ts';
 
 test('作品履歴は位置をまたぎ、保存時点と分岐後の編集を区別する', /** 操作順、保存後の取消、Redoの分岐を確認する。@param なし @returns なし */ () => {
   const history = new WorkHistory(true);
@@ -154,3 +159,23 @@ test('建具プリセットの確定を挟んでも範囲の反映は図面の�
     assert.equal(history.peek('redo'),presets);
     assert.deepEqual(restore(before,original!.delta,'after'),calculated);
   });
+
+test('画像の再指定と削除をUndo・Redoの両側に反映し、消えた図面を保存しない',/** 削除した登録を参照する履歴を検査する。@param なし @returns なし */ ()=>{
+  const history=new WorkHistory(true), diagram={target:'floorplan' as const,targetId:crypto.randomUUID()};
+  const first=fitDraft(diagram,crypto.randomUUID(),{cols:60,rows:30},{width:100,height:300});
+  assert.deepEqual([first.x,first.y,first.baseWidth],[25,0,10]);
+  const second={...first,imageId:crypto.randomUUID()}, next=crypto.randomUUID();
+  history.record({kind:'draft',diagram},undefined,first);
+  history.record({kind:'draft',diagram},first,second);
+  history.record({kind:'draft',diagram},second,undefined);
+  history.move('undo');
+  history.replaceDraftId(first.imageId,next);
+  assert.deepEqual(history.peek('undo')!.delta,{before:{...first,imageId:next},after:second});
+  history.replaceDraftId(second.imageId);
+  assert.equal(history.peek('redo'),undefined);
+  assert.deepEqual(history.peek('undo')!.delta,{before:{...first,imageId:next},after:undefined});
+  history.replaceDraftId(next);
+  assert.equal(history.peek('undo'),undefined);
+  const images=[{id:first.imageId,name:'原図'}];
+  assert.deepEqual(savedDrafts({images,placements:[first]},[]),{images,placements:[]});
+});

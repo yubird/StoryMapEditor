@@ -1,3 +1,7 @@
+/**
+ * @file 旧作品を一括または段階的に変換し、縮尺変更後の位置と各図面の内容、原本の保護を確認する。
+ * @see [StoryMapConverterの保存形式の移行](../../../../docs/specs/L1/converter/converter.format-migration.md)
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';

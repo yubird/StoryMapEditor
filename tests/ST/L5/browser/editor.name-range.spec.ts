@@ -1,3 +1,7 @@
+/**
+ * @file 地域と間取りで名称範囲の形を編集しても同じ範囲として扱えることを確認する。
+ * @see [文字表示と行き先の設定](../../../../docs/specs/L5/editor.text-settings.md)
+ */
 import { saved } from '../../../helpers/region-editor.ts';
 import { pngPath } from '../../../helpers/evidence.ts';
 import { enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';

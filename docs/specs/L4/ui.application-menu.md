@@ -141,6 +141,8 @@ macOSパッケージに含めるElectronの言語データは日本語と英語�
 
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
+| 実装 | `CommandState / applyCommandState / confirmClose` | 作品の状態に従ってメニューと終了確認を切り替える | [commands.ts](../../../src/models/commands.ts)・[main.ts](../../../src/desktop/main.ts) |
+| テスト補助 | `invokeMenu / focusPage` | 対象ウィンドウの選択とネイティブメニューの実行を補助する | [desktop-editor.ts](../../../tests/helpers/desktop-editor.ts) |
 | 実装 | DraftRegistry・readDraftFile・checkDraftPng | 端末の登録、容量制限、デコード前の付加情報除去 | [draft-images.ts](../../../src/desktop/draft-images.ts) |
 | 実装 | DraftController | 登録、割り当て、表示と再指定 | [controller.ts](../../../src/features/draft-images/controller.ts) |
 | 実装 | manageDrafts | 端末の一覧と削除 | [manager.ts](../../../src/features/draft-images/manager.ts) |
@@ -154,9 +156,9 @@ macOSパッケージに含めるElectronの言語データは日本語と英語�
 | 実装 | `showAuxiliaryWindow` / `watchAuxiliaryPosition` / `titleReachable` | 独立ウィンドウの再表示と画面外からの復帰 | [auxiliary-window.ts](../../../src/desktop/auxiliary-window.ts)・[auxiliary-position.ts](../../../src/desktop/auxiliary-position.ts) |
 | テスト | 選択フィルターは別画面の配置を保ち、操作できない位置から作品側へ戻せる | 選択フィルターの配置と画面切断後の復帰位置 | [ui.auxiliary-position.test.ts](../../../tests/UT/L4/ui.auxiliary-position.test.ts) |
 | テスト | 操作ガイドとライセンスは画面外から作業領域内へ戻せる | 負座標と狭い作業領域での復帰位置 | [ui.auxiliary-position.test.ts](../../../tests/UT/L4/ui.auxiliary-position.test.ts) |
-| テスト | 選択フィルターは独立して移動し、メニューで再表示でき、作品とともに閉じる | 独立移動と再表示 | [ui.application-menu.e2e.ts](../../../tests/ST/L4/desktop/ui.application-menu.e2e.ts) |
-| テスト | 選択フィルターはワールド・地域・間取りで共有し、作品を開くと初期化する | モード移動と作品の切り替え | [ui.application-menu.e2e.ts](../../../tests/ST/L4/desktop/ui.application-menu.e2e.ts) |
-| テスト | コメント一覧から移動するとコメントだけをオンに戻し、他の確定値と下書きを保つ | 一覧からの移動と設定の同期 | [ui.application-menu.e2e.ts](../../../tests/ST/L4/desktop/ui.application-menu.e2e.ts) |
+| テスト | 選択フィルターは独立して移動し、メニューで再表示でき、作品とともに閉じる | 独立移動と再表示 | [ui.application-menu.selection-filter.e2e.ts](../../../tests/ST/L4/desktop/ui.application-menu.selection-filter.e2e.ts) |
+| テスト | 選択フィルターはワールド・地域・間取りで共有し、作品を開くと初期化する | モード移動と作品の切り替え | [ui.application-menu.selection-filter.e2e.ts](../../../tests/ST/L4/desktop/ui.application-menu.selection-filter.e2e.ts) |
+| テスト | コメント一覧から移動するとコメントだけをオンに戻し、他の確定値と下書きを保つ | 一覧からの移動と設定の同期 | [ui.application-menu.selection-filter.e2e.ts](../../../tests/ST/L4/desktop/ui.application-menu.selection-filter.e2e.ts) |
 | 実装 | `travelPanel` / `openTravelModes` | 使用箇所を集計し、警告後に一覧の変更と割り当てを一括確定する | [editor.ts](../../../src/modes/world/editor.ts)・[presets.ts](../../../src/features/routing/presets.ts) |
 | テスト | ワールドで移動手段とルートを作成し、曲げて経由探索する | 削除の警告、取消と確定、比率維持、Undo／Redoを確認する | [editor.route-search.spec.ts](../../../tests/ST/L5/browser/editor.route-search.spec.ts) |
 | テスト | 移動手段の削除はワールドと未表示地域の使用本数を分けて該当ルートだけを置換する | 使用箇所ごとの本数と、対象外のルートを維持した保存・復元を確認する | [editor.route-search.spec.ts](../../../tests/ST/L5/browser/editor.route-search.spec.ts) |
@@ -189,8 +191,8 @@ macOSパッケージに含めるElectronの言語データは日本語と英語�
 | 実装 | `applyCommandState` | 表示中の図面や確認中・処理中の状態に合わせてOSメニューを切り替える | [main.ts](../../../src/desktop/main.ts) |
 | テスト | Aboutのアプリ番号と対応データフォーマットは配布物・保存処理に一致する | About・配布物の番号と対応保存形式の一致を確認する | [ui.application-menu.e2e.ts](../../../tests/ST/L4/desktop/ui.application-menu.e2e.ts) |
 | テスト | 左上のファイル編集アイコン・吹き出し・共通ショートカット・パンくず改名 | 共通メニュー操作と画面コマンドを確認する | [ui.application-menu.spec.ts](../../../tests/ST/L4/browser/ui.application-menu.spec.ts) |
-| テスト | 製品版のヘルプ・ライセンス表示と同梱通知・編集復帰 | 目次・章・節の切り替え、作品の切替案内と3図面の画像、段差と建物・建具確認時の制限、PNG出力の方法と高精細化の説明、ツール画像、同梱通知の展開、編集メニューの復帰を確認する | [ui.application-menu.e2e.ts](../../../tests/ST/L4/desktop/ui.application-menu.e2e.ts) |
-| テスト | 配布物の言語データは日本語と英語に限定される | パッケージに日本語と英語の言語データだけが含まれることを確認する | [ui.application-menu.e2e.ts](../../../tests/ST/L4/desktop/ui.application-menu.e2e.ts) |
+| テスト | 製品版のヘルプ・ライセンス表示と同梱通知・編集復帰 | 目次と章・節の移動、幅別の末尾表示、通信・権限制限、同梱通知の展開と編集復帰を確認する | [ui.application-menu.help.e2e.ts](../../../tests/ST/L4/desktop/ui.application-menu.help.e2e.ts) |
+| テスト | 配布物の言語データは日本語と英語に限定される | パッケージに日本語と英語の言語データだけが含まれることを確認する | [release.locales.e2e.ts](../../../tests/ST/L6/release/desktop/release.locales.e2e.ts) |
 | テスト | 表示メニューはOSに統一し隣接階透過と建物名表示を操作できる | ネイティブメニューで階層透過と建物名の表示を切り替えられることを確認する | [ui.application-menu.e2e.ts](../../../tests/ST/L4/desktop/ui.application-menu.e2e.ts) |
 | テスト | ツール吹き出しの全対象即時表示・SVGホバー・フェード・フォーカス・スクロール | アイコンのホバー・フォーカス・スクロールによる吹き出しの表示と解除を確認する | [ui.application-menu.spec.ts](../../../tests/ST/L4/browser/ui.application-menu.spec.ts) |
 | テスト | 編集でカラーパレットを展開したまま図面を往復する | 建具設定・光源プリセット・移動手段設定にも同じケースを適用し、各図面で「追加する」がスクロール領域の直下に接することを確認する | [ui.palette.spec.ts](../../../tests/ST/L4/browser/ui.palette.spec.ts) |

@@ -37,7 +37,7 @@
 | 指示 | 実行範囲 |
 | --- | --- |
 | 「コミットして」 | 対象変更のローカルコミットと作業記録の更新まで。 |
-| 「mainに反映して」 | `main` に直接取り込む作業について、対象変更のコミット・push、全体試験と文書整理、`main` へのマージ・push、対応済みIssueへのコメントとクローズまで。タグは付けない。 |
+| 「mainに反映して」 | `main` に直接取り込む作業について、対象変更のローカルコミット、[全体試験の確認・結果報告](../test-and-specification.md#開発ブランチのpush前に確認すること)、開発ブランチのpush、文書整理と`main` へのマージ・push、対応済みIssueへのコメントとクローズまで。タグは付けない。 |
 | 「リリースの試作をして」 | ローカルで試作DMGを作成し、配布試験とリリースノート案の作成まで行う。Gitの履歴・ブランチ・タグやGitHubは変更しない。 |
 | 「リリース準備まで進めて」 | 現在のブランチが `release/X.Y.Z` のとき、その版の未コミット分を含めて「mainに反映して」の全工程を行う。続けてマージコミットに注釈付きタグ `vX.Y.Z` を作成・pushし、タグから正式DMGとSHA-256照合ファイルを作成する。配布試験後、リリースノート案とともにローカルで引き渡す。 |
 
@@ -90,6 +90,7 @@ Major・Minor・Patchは次のアプリ版を決めるために使う。どの�
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
 | 実装 | `dmgWorkFolder` | 単独DMGの出力先を作業ごとに決め、リリースと派生作業の版を照合する | [work-folder.ts](../../scripts/work-folder.ts)・[dmg.mjs](../../scripts/dmg.mjs) |
+| テスト | 本体用と変換用のサンプルと同梱DMGの照合方法を案内する | 両アプリの利用者に必要な配布情報を照合する | [release.notes.test.ts](../../tests/UT/L6/release/release.notes.test.ts) |
 | テスト | 単独DMGは親版、派生作業、独立作業、単発作業を分けて版違いを拒否する | 出力先の決定と不正な版・日付の拒否を確認する | [release.work-folder.test.ts](../../tests/UT/L6/release/release.work-folder.test.ts) |
 | 実装 | `isWorkFolder` / `isRecordFolder` | 版、作業開始日と作業名、旧形式の名前を判定し、派生作業の記録先を親版と分ける | [work-folder.ts](../../scripts/work-folder.ts) |
 | 実装 | `record-version.mjs` / `prepare` | 作業コミットの記録先と試作時の出力先を検査する | [record-version.mjs](../../.agents/skills/storymap-commit/scripts/record-version.mjs)・[prepare.mjs](../../.agents/skills/storymap-release/scripts/prepare.mjs) |

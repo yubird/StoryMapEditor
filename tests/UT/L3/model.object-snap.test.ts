@@ -1,3 +1,7 @@
+/**
+ * @file 家具や景観を移動するときに壁や同種の設置物の辺へ吸着する条件を確認する。
+ * @see [家具・景観・駅と光源](../../../docs/specs/L5/editor.placed-objects.md)
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createDocument, addFacility } from '../../../src/features/map/document.ts';

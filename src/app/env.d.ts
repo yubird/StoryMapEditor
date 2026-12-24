@@ -1,3 +1,7 @@
+/**
+ * @file 編集画面から利用するデスクトップ機能とブラウザの型を宣言する。
+ * @see [作品の保存と読み込み](../../docs/specs/L1/io.package-file.md)
+ */
 /// <reference types="vite/client" />
 import type { EditorCommand, CommandState } from '../models/commands.ts';
 import type { ExportContent } from '../features/export/content.ts';
@@ -20,8 +24,9 @@ interface Window {
       release(id: string): Promise<void>;
     };
     pngContent?(changes?: Partial<ExportContent>): Promise<Partial<ExportContent>>;
+    chooseProjectTarget?(filename: string, mode: 'save' | 'save-as'): Promise<string | null>;
     chooseExportTarget?(filename: string): Promise<{ token: string; path: string } | null>;
-    saveFile(content: string | Uint8Array, filename: string, format: 'smepkg' | 'png', project?: 'save' | 'save-as', exportToken?: string): Promise<boolean>;
+    saveFile(content: string | Uint8Array, filename: string, format: 'smepkg' | 'png', project?: 'save' | 'save-as', targetToken?: string): Promise<boolean>;
     setProjectFile(file: File | null, digest?: Uint8Array): Promise<boolean>;
     chooseProjectFile(): Promise<{name:string;content:string|Uint8Array;path:string}|null>;
     acceptProjectPath(path:string, savedBeforeOpen:boolean): Promise<boolean>;

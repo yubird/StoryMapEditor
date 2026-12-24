@@ -1,3 +1,10 @@
+/**
+ * @file 製品版での地域の作成、退避、再入場と作品保存を確認する。
+ * @see [作業領域](../../../../docs/specs/L2/io.workspace.md)
+ *
+ * @remarks STORYMAP_TEST_MEASURE=1 で、地域作成・保存、作品読込・図面入場、地域削除のUndoの所要時間（ms）を標準出力に記録する。
+ * 作業容量（バイト）や読込時のプロセス別メモリも出力する。未指定または1以外では計測ログを出さず、合否条件は変わらない。
+ */
 import { buildCandidate } from '../../../../src/features/format-converter/package-file.ts';
 import { officialSamplePath } from '../../../../scripts/official-sample.ts';
 import { pngPath } from '../../../helpers/evidence.ts';
@@ -20,7 +27,8 @@ import { WorkPackage } from '../../../../src/features/persistence/work-package.t
 import { TILED_WORK_FORMAT } from '../../../../src/features/persistence/work-tiles.ts';
 import { PUBLIC_SAMPLE_FIXTURE, approveOpen, approveSave, rejectSaveDialog, invokeMenu, waitForNativeMenu, replayNativeHistory, savedNativeDocument, menuStatus, buildingMenuState, quitApp, installRasterCounter, nativeRasterCount, resetNativeView, workRegionStore, editMenuState, focusPage } from '../../../helpers/desktop-editor.ts';
 
-test('パッケージ版で地域を作成して作品へ保存する', /** 実アプリの地域作成と保存を確認する。@param なし @returns 完了 */ async () => {
+for (const fail of [false, true]) test(fail ? '地域から戻る際の退避失敗で編集・移動・保存を停止する' :
+  'パッケージ版で地域を作成して作品へ保存する', /** 実アプリの地域作成と保存を確認する。@param なし @returns 完了 */ async () => {
   const env: Record<string, string> = {}; for (const [key, value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
   const directory = await mkdtemp(join(tmpdir(), 'storymap-work-')), path = join(directory, 'work.smepkg');
   env.TMPDIR = directory;
@@ -49,15 +57,42 @@ test('パッケージ版で地域を作成して作品へ保存する', /** 実�
     const root = join(directory, 'jp.yubird.storymapeditor-workspace');
     const [run] = await readdir(root), [session] = await readdir(join(root, run));
     const working = join(root, run, session);
-    const worldFile = JSON.parse(await readFile(join(working, 'world.json'), 'utf8'));
-    const firstId = JSON.parse(worldFile.content).regions[0].id;
-    const blocked = join(working, `region-${firstId}.json`);
-    await mkdir(blocked);
-    await page.locator('[data-action=world-back]').click();
-    await expect(page.locator('#toast')).toContainText('EISDIR');
-    await expect(page.locator('#north')).toHaveValue('right');
-    await expect(page.locator('#undo').getByRole('button')).toBeEnabled();
-    await rm(blocked, { recursive: true });
+    if (fail) {
+      const worldFile = JSON.parse(await readFile(join(working, 'world.json'), 'utf8'));
+      const firstId = JSON.parse(worldFile.content).regions[0].id;
+      const blocked = join(working, `region-${firstId}.json`);
+      await mkdir(blocked);
+      await page.locator('[data-action=world-back]').click();
+      await expect(page.locator('#toast')).toContainText(/EISDIR|ディレクトリ/);
+      await expect(page.locator('.shell')).toHaveAttribute('inert', '');
+      await rm(blocked, { recursive: true });
+      await page.keyboard.press('Meta+z');
+      await page.keyboard.press('Meta+s');
+      await expect(page.locator('#north')).toHaveValue('right');
+      await expect(page.locator('#map-tools')).toBeVisible();
+      await expect(page.locator('.shell')).toHaveAttribute('inert', '');
+      await expect(readFile(path)).rejects.toMatchObject({ code: 'ENOENT' });
+      const buttons = await application.evaluate(
+        /** 閉じる確認をキャンセルし選択肢を取得する。@param electron Electron API @returns 確認ダイアログのボタン */
+        ({ BrowserWindow, dialog }) => new Promise<string[] | undefined>(
+          /** ウィンドウを閉じて確認を待つ。@param resolve 選択肢の通知 @returns なし */
+          resolve => {
+            const original = dialog.showMessageBoxSync;
+            dialog.showMessageBoxSync = /** 先頭のキャンセルを選ぶ。@param args 確認内容と任意の親画面 @returns ボタン番号 */
+              (...args: [Electron.MessageBoxSyncOptions] | [Electron.BaseWindow, Electron.MessageBoxSyncOptions]) => {
+                dialog.showMessageBoxSync = original;
+                resolve((args.length === 1 ? args[0] : args[1]).buttons);
+                return 0;
+              };
+            BrowserWindow.getAllWindows()[0].close();
+          }));
+      expect(buttons).toEqual(['キャンセル', '保存せず閉じる']);
+      await expect(page.locator('.shell')).toHaveAttribute('inert', '');
+      await application.evaluate(invokeMenu, 'close-work');
+      await page.getByRole('button', { name: '保存せず閉じる' }).click();
+      await expect(page.locator('#empty-map')).toBeVisible();
+      return;
+    }
     await page.locator('[data-action=world-back]').click();
     await expect(page.locator('.world-name')).toBeVisible(); await expect(page.locator('.world-name')).toHaveText('作品');
     await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -80,7 +115,7 @@ test('パッケージ版で地域を作成して作品へ保存する', /** 実�
     const saveAt = performance.now();
     await page.locator('.world-header [data-world-command=save]').click();
     await expect(page.locator('.world-status')).toHaveText('作品を保存しました。');
-    if (process.env.STORYMAP_PHASE19_MEASURE === '1') console.info('[Phase.19 Step 3]', JSON.stringify({ enterMs, saveMs: Math.round(performance.now() - saveAt), bytes }));
+    if (process.env.STORYMAP_TEST_MEASURE === '1') console.info('[地域作成・作品保存]', JSON.stringify({ enterMs, saveMs: Math.round(performance.now() - saveAt), bytes }));
     const work = await WorkPackage.open(new Blob([new Uint8Array(await readFile(path))]));
     const manifest = JSON.parse(new TextDecoder().decode((await work.copyFiles()).get('manifest.json'))); expect(manifest.fileInfo.format).toEqual({ formatVersion: 14, subsetVersion: 0 });
     expect(work.regions).toHaveLength(2); expect((await work.loadRegion(work.regions[1].id)).document.north).toBe('left'); expect((await work.loadRegion(work.regions[0].id)).document.north).toBe('right'); expect(work.drawingBase().drawing.labels[0]).toMatchObject({ name: '北方', writing: 'vertical', translucent: true });
@@ -249,7 +284,16 @@ async function nativeWorkflow(): Promise<void> {
     await application.evaluate(cancelSave); await application.evaluate(invokeMenu, 'save-as'); await page.waitForTimeout(100);
     await application.evaluate(rejectSaveDialog);
     await page.getByRole('button', { name: '施設', exact: true }).click(); await page.locator('#map-canvas').click({ position: { x: 120, y: 120 } }); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
-    await application.evaluate(invokeMenu, 'copy'); await expect(page.locator('#status')).toContainText('コピーしました'); await application.evaluate(invokeMenu, 'paste'); await expect(page.locator('#status')).toContainText('貼り付け先'); await page.locator('#map-canvas').click({ position: { x: 240, y: 120 } }); await expect(page.locator('#status')).toContainText('複製しました'); await replayNativeHistory(application, page, 'undo');
+    await focusPage(application, page);
+    await waitForNativeMenu(application, 'copy');
+    await application.evaluate(invokeMenu, 'copy');
+    await expect(page.locator('#status')).toContainText('コピーしました');
+    await waitForNativeMenu(application, 'paste');
+    await application.evaluate(invokeMenu, 'paste');
+    await expect(page.locator('#status')).toContainText('貼り付け先');
+    await page.locator('#map-canvas').click({ position: { x: 240, y: 120 } });
+    await expect(page.locator('#status')).toContainText('複製しました');
+    await replayNativeHistory(application, page, 'undo');
     await page.getByRole('button', { name: '選択', exact: true }).click();
     await page.locator('#map-canvas').click({ position: { x: 120, y: 120 } });
     await expect(page.locator('#selection-info')).toContainText('施設');
@@ -493,6 +537,8 @@ async function nativePackageOpen(): Promise<void> {
     await page.locator('[data-action=map-back]').click(); await expect(page.locator('#map-tools')).toBeVisible();
     await invokeSave('save'); await expect(page.locator('#status')).toHaveText('保存ファイルを書き出しました。');
     const stored = await workRegionStore(new Blob([await readFile(path)])), saved = parseMapModel(JSON.stringify(joinPackage(await stored.allDocuments())));
+    const untouched = doc.facilities[1], untouchedId = ids.get(untouched.id)!;
+    expect(await stored.floorplan(untouchedId, untouched.id)).toEqual(await originalStore.floorplan(untouchedId, untouched.id));
     expect(saved.facilities[0].floorplan!.fixtures[0].sourcePresetName).toBe('中庭の窓');
     expect(packageFloorplanIds(stored.region)).toEqual(ids); expect(saved.facilities[0].floorplan!.site.length).toBeGreaterThan(facility.floorplan!.site.length); expect(saved.facilities[1].floorplan!.objects[0].name).toBe('棚');
     await selectFacility(page, facility); await enterFloorplan(page);
@@ -637,11 +683,11 @@ async function nativeReferencePackage(path: string): Promise<void> {
     }
     let visited = await visitFloorplans(doc);
     expect(visited).toBe(2);
-    if (process.env.STORYMAP_PHASE19_MEASURE === '1') {
+    if (process.env.STORYMAP_TEST_MEASURE === '1') {
       let bytes = 0;
       for (const file of await readdir(working!, { recursive: true, withFileTypes: true })) if (file.isFile()) bytes += (await stat(join(file.parentPath, file.name))).size;
       const memory = await application.evaluate(/** Electronのプロセス別メモリを読む。@param electron Electron API @returns プロセス別メモリ */ ({ app }) => app.getAppMetrics());
-      console.info('[Phase.19 Step 2]', JSON.stringify({ worldMs: Math.round(worldAt - started), readyMs: Math.round(readyAt - worldAt), regionMs: Math.round(regionAt - readyAt), floorplanMs: floorplanTimes, bytes, memory }));
+      console.info('[作品読込・図面入場]', JSON.stringify({ worldMs: Math.round(worldAt - started), readyMs: Math.round(readyAt - worldAt), regionMs: Math.round(regionAt - readyAt), floorplanMs: floorplanTimes, bytes, memory }));
     }
     const savedPath=join(temporary,'sample.smepkg');
     await focusPage(application,page); await application.evaluate(approveSave,savedPath); await savedNativeDocument(application,savedPath,'save-as');
@@ -717,7 +763,7 @@ async function nativeReferencePackage(path: string): Promise<void> {
       visited += await visitFloorplans(map);
     }
     expect(visited).toBe(5);
-    if (process.env.STORYMAP_PHASE19_MEASURE === '1') console.info('[Phase.19 地域削除のUndo]', JSON.stringify({ restoreMs, reenteredMs }));
+    if (process.env.STORYMAP_TEST_MEASURE === '1') console.info('[地域削除のUndo]', JSON.stringify({ restoreMs, reenteredMs }));
     expect(await readFile(path)).toEqual(before);
   } finally {
     await application.evaluate(quitApp); await application.close();
@@ -737,7 +783,7 @@ test('v12.0の公式サンプルをv14.0に変換して製品版Workerで検証�
   expect(await readFile(path)).toEqual(original);
 });
 
-test('14.0で地域のルートを退避しワールドから保存して開き直す', /** 未表示の地域からの移動手段参照、履歴、再入場を検証する。@param なし @returns 完了 */ async () => {
+test('地域のルートを退避しワールドから保存して開き直す', /** 未表示の地域からの移動手段参照、履歴、再入場を検証する。@param なし @returns 完了 */ async () => {
   const env: Record<string,string> = {};
   for (const [key,value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
   const directory = await mkdtemp(join(tmpdir(), 'storymap-routes-')), path = join(directory, 'routes.smepkg');

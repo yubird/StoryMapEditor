@@ -1,20 +1,37 @@
+/**
+ * @file 部屋群の選択、移動・コピー、同伴物の取消と履歴、保存後の再入場を確認する。
+ * @see [部屋群の移動](../../../../docs/specs/L5/editor.move-room.md)
+ */
+import { downloadWork, openFixture, openSavedWork } from '../../../helpers/editor-workspace.ts';
 import { saved } from '../../../helpers/floorplan-editor.ts';
 import { pngPath } from '../../../helpers/evidence.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { test, expect, type Page } from '@playwright/test';
-import { encodeFixture } from '../../../helpers/package-codec.ts';
 import { roomGroupDocument } from '../../../helpers/room-group.ts';
-import { canvasPoint, selectFacility, enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
+import { canvasPoint, enterFirstFloorplan } from '../../../helpers/canvas.ts';
 import type { MapDocument } from '../../../../src/models/map.ts';
 /** 分割座標をクリックする。@param page 画面 @param x 列 @param y 行 @param shift 追加選択 @returns 完了 */
 async function click(page:Page,x:number,y:number,shift=false):Promise<void>{await page.locator('#map-canvas').click({position:await canvasPoint(page,{x:x/4,y:y/4}),modifiers:shift?['Shift']:[]});}
 /** 分割座標をドラッグする。@param page 画面 @param a 始点 @param b 終点 @returns 完了 */
 async function drag(page:Page,a:[number,number],b:[number,number]):Promise<void>{const box=(await page.locator('#map-canvas').boundingBox())!,start=await canvasPoint(page,{x:a[0]/4,y:a[1]/4}),end=await canvasPoint(page,{x:b[0]/4,y:b[1]/4});await page.mouse.move(box.x+start.x,box.y+start.y);await page.mouse.down();await page.mouse.move(box.x+end.x,box.y+end.y,{steps:5});await page.mouse.up();}
-/** 文書を読み込み間取りを開く。@param page 画面 @param doc 文書 @returns 完了 */
-async function open(page:Page,doc:MapDocument):Promise<void>{await page.goto('/');await page.locator('#file').setInputFiles({name:'group.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(doc))});await enterRegionFromWorld(page);await selectFacility(page,doc.facilities[0],doc.division);await enterFloorplan(page);}
+/** 試験用作品を作り最初の間取りを開く。@param page 画面 @param doc 初期状態 @returns 入場完了 */
+async function open(page: Page, doc: MapDocument): Promise<void> {
+  await page.goto('/');
+  await openFixture(page, doc, 'group.smepkg');
+  await enterFirstFloorplan(page, doc);
+}
 /** 複数選択から反転候補をドラッグし取消・確定・履歴・再読込を確認する。@param fixture 画面 @returns 完了 */
 async function mirrorWorkflow({page}:{page:Page}):Promise<void>{
- const doc=roomGroupDocument();await open(page,doc);const original=await saved(page);
+ const doc = roomGroupDocument();
+ // 通常の選択ツールで、非表示の壁灯を共有壁の左室側に置いた状態から始める。
+ const lightId = crypto.randomUUID();
+ doc.facilities[0].floorplan!.lights = [{
+   id: lightId, name: '壁灯', surface: '壁・塀', height: 140, watts: 5,
+   cell: { x: 15, y: 9 }, edges: ['right'], insets: { right: .375 },
+ }];
+ await open(page, doc);
+ const original = await saved(page);
+ await expect(page.getByRole('button', { name: '戻す', exact: true })).toBeDisabled();
  await click(page,12,12);await click(page,20,12,true);await expect(page.locator('#selection-info')).toContainText('2部屋');await click(page,20,12,true);await expect(page.locator('#selection-info')).toContainText('1部屋');await click(page,20,12,true);
  await expect(page.locator('#selection-actions').getByRole('combobox', { includeHidden: true })).toHaveCount(0);await expect(page.locator('#selection-actions').getByRole('switch',{name:'鏡面',exact:true})).toHaveCount(0);
  await page.getByRole('button',{name:'コピーと移動',exact:true}).click();await page.getByRole('dialog').getByRole('switch',{name:'鏡面',exact:true}).press('Space');await page.getByRole('dialog').getByRole('button',{name:'キャンセル',exact:true}).click();await expect(page.getByRole('button',{name:'基準線を選択',exact:true})).toHaveCount(0);expect((await saved(page)).facilities[0].floorplan).toEqual(original.facilities[0].floorplan);
@@ -24,7 +41,21 @@ async function mirrorWorkflow({page}:{page:Page}):Promise<void>{
  // 保存で未確定の鏡面候補を終了したため、コピー操作と基準線を作り直す。
  await page.getByRole('button',{name:'選択',exact:true}).click();await click(page,12,12);await click(page,20,12,true);await expect(page.locator('#selection-info')).toContainText('2部屋');await page.getByRole('button',{name:'コピーと移動',exact:true}).click();await selectChoice(page.getByRole('dialog').getByRole('combobox', { includeHidden: true,name:'操作',exact:true}), 'コピー');await page.getByRole('dialog').getByRole('switch',{name:'鏡面',exact:true}).press('Space');await page.getByRole('button',{name:'操作を開始',exact:true}).click();await drag(page,[32,24],[32,32]);
  await drag(page,[52,12],[56,20]);await page.getByRole('button',{name:'配置を確定',exact:true}).click();const copied=await saved(page);expect(copied.facilities[0].floorplan!.rooms).toHaveLength(4);expect(copied.facilities[0].floorplan!.rooms.map(/** コピー後の部屋名を確認する。@param room 部屋 @returns 名前 */room=>room.name)).toEqual(['左室','右室','左室','右室']);expect(copied.facilities[0].floorplan!.floors['59,16']).toBe('tatami');expect(copied.facilities[0].floorplan!.fixtures).toHaveLength(4);
- await page.getByRole('button',{name:'戻す',exact:true}).click();expect((await saved(page)).facilities[0].floorplan).toEqual(original.facilities[0].floorplan);await page.getByRole('button',{name:'やり直す',exact:true}).click();expect((await saved(page)).facilities[0].floorplan).toEqual(copied.facilities[0].floorplan);await open(page,copied);expect((await saved(page)).facilities[0].floorplan).toEqual(copied.facilities[0].floorplan);
+ const lights = copied.facilities[0].floorplan!.lights!;
+ expect(lights).toHaveLength(2);
+ expect(lights[0]).toEqual(original.facilities[0].floorplan!.lights![0]);
+ expect(lights[1].id).not.toBe(lightId);
+ expect(lights[1]).toMatchObject({ cell: { x: 52, y: 17 }, edges: ['left'], insets: { left: .375 } });
+ const undo = page.getByRole('button', { name: '戻す', exact: true });
+ await undo.click();
+ await expect(undo).toBeDisabled();
+ expect((await saved(page)).facilities[0].floorplan).toEqual(original.facilities[0].floorplan);
+ await page.getByRole('button', { name: 'やり直す', exact: true }).click();
+ const restored = await downloadWork(page);
+ await page.goto('/');
+ await openSavedWork(page, restored, 'group.smepkg');
+ await enterFirstFloorplan(page, doc);
+ expect((await saved(page)).facilities[0].floorplan).toEqual(copied.facilities[0].floorplan);
 }
 /** 横軸で反転移動し、そのまま確定する。@param fixture 画面 @returns 完了 */
 async function mirrorMove({page}:{page:Page}):Promise<void>{await open(page,roomGroupDocument());await click(page,12,12);await click(page,20,12,true);await page.getByRole('button',{name:'コピーと移動',exact:true}).click();await page.getByRole('dialog').getByRole('switch',{name:'鏡面',exact:true}).press('Space');await page.getByRole('button',{name:'操作を開始',exact:true}).click();await drag(page,[30,24],[38,24]);await page.getByRole('button',{name:'この位置で配置'}).click();await page.getByRole('button',{name:'配置を確定',exact:true}).click();const plan=(await saved(page)).facilities[0].floorplan!;expect(plan.rooms).toHaveLength(2);expect(plan.floors['8,8']).toBeUndefined();expect(plan.floors['8,39']).toBe('tatami');await click(page,12,36);await expect(page.getByRole('button',{name:'コピーと移動',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:/基準線を/})).toHaveCount(0);await expect(page.getByRole('button',{name:'この位置で配置'})).toHaveCount(0);await page.getByRole('button',{name:'コピーと移動',exact:true}).click();await expect(page.getByRole('dialog').getByRole('switch',{name:'鏡面',exact:true})).not.toBeChecked();await page.getByRole('dialog').getByRole('switch',{name:'鏡面',exact:true}).press('Space');await page.getByRole('dialog').getByRole('button',{name:'キャンセル',exact:true}).click();await expect(page.getByRole('button',{name:/基準線を/})).toHaveCount(0);}

@@ -1,3 +1,7 @@
+/**
+ * @file 建具プリセットの設定値と組み合わせが登録条件を満たすことを確認する。
+ * @see [戸・窓の配置と設定](../../../docs/specs/L5/editor.fixtures.md)
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { defaultPresets, MATERIALS, HANDLES, canMountHandle, validateConfiguration, validatePresetName, type Configuration } from '../../../src/features/fixture-presets/model.ts';

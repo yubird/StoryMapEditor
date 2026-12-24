@@ -46,6 +46,12 @@
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
 | 実装 | `drawOutlinedText / drawNameText` | 縁取りと本文を重ね、書字方向に合わせて描画する | [writing.ts](../../../src/features/labels/writing.ts) |
+| テスト | 行き先の全塗り対応・水域施設拒否・下地変更警告・同位置維持・移動解除 | 下地を変更した後の行き先の警告と位置を確認する | [model.directions.test.ts](../../../tests/UT/L3/model.directions.test.ts) |
+| テスト | 間取りの部屋・家具・名称・駅は最小4で保存できる | 間取りに固有の最小文字サイズで保存する | [model.font-minimum.test.ts](../../../tests/UT/L3/model.font-minimum.test.ts) |
+| テスト | 新規文字サイズ（マップ20・間取り16）・範囲初期表示と既存設定の維持 | 既存の文字設定と新規配置の初期値を区別する | [model.text-settings.test.ts](../../../tests/UT/L3/model.text-settings.test.ts) |
+| テスト | 施設と街道名称の縦書き・Undo/Redo・保存再読込 | 保存した作品を開き、地域の縦書きを確認する | [editor.writing.spec.ts](../../../tests/ST/L5/browser/editor.writing.spec.ts) |
+| テスト | 間取りの名称範囲の縦書き・保存再読込 | 保存した作品を開き、間取りの縦書きを確認する | [editor.writing.spec.ts](../../../tests/ST/L5/browser/editor.writing.spec.ts) |
+| テスト | 部屋名は分割セル未満でドラッグでき、小数位置を保存・履歴・再読込で維持する | 保存した作品を開き、部屋名の小数位置を確認する | [editor.room-labels.spec.ts](../../../tests/ST/L5/browser/editor.room-labels.spec.ts) |
 | テスト | 縦書きは一文字ずつ描画し縦方向で省略する | 縦書きの省略、横書き・縦書きの丸い縁取りと描画後の状態復元を確認する | [model.writing.test.ts](../../../tests/UT/L3/model.writing.test.ts) |
 | テスト | 既存の小数オフセットは他の設定だけを変えても保存値を保つ | 設定画面を通して旧来の値を保持する | [editor.text-settings.spec.ts](../../../tests/ST/L5/browser/editor.text-settings.spec.ts) |
 | 実装 | `refreshDirectionWarnings` | 施設などの配置変更後に行き先の配置警告を更新する | [markers.ts](../../../src/features/directions/markers.ts) |

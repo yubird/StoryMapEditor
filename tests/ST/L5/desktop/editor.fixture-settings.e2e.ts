@@ -1,3 +1,7 @@
+/**
+ * @file 製品版で標準建具を配置し、確認画面で変えた設定を保存して復元できることを確認する。
+ * @see [戸・窓の配置と設定](../../../../docs/specs/L5/editor.fixtures.md)
+ */
 import { enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { VIEW_MARGIN } from '../../../../src/features/canvas/viewport.ts';
 import { createDocument, addFacility } from '../../../../src/features/map/document.ts';

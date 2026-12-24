@@ -1,3 +1,7 @@
+/**
+ * @file 駅の形状変更で配置できない範囲が守られ、確定した変更を戻せることを確認する。
+ * @see [地域・間取りの基本編集](../../../../docs/specs/L5/editor.floorplan-editing.md)
+ */
 import { saved } from '../../../helpers/editor-workspace.ts';
 import { enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { selectFacility } from '../../../helpers/canvas.ts';

@@ -1,4 +1,8 @@
-import { saved } from '../../../helpers/editor-workspace.ts';
+/**
+ * @file 家具や景観の配置、吸着、形状と保存後の名称・座標を確認する。
+ * @see [家具・景観・駅と光源](../../../../docs/specs/L5/editor.placed-objects.md)
+ */
+import { saved, readSavedModel, downloadWork, openSavedWork, openFixture } from '../../../helpers/editor-workspace.ts';
 import { pngPath } from '../../../helpers/evidence.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { setSwitch } from '../../../helpers/switch.ts';
@@ -8,7 +12,6 @@ import {position} from '../../../../src/utils/grid.ts';
 import { VIEW_MARGIN } from '../../../../src/features/canvas/viewport.ts';
 import { applyPalette } from '../../../../src/features/palette/palette.ts';
 import { test, expect, type Page } from '@playwright/test';
-import { encodeFixture } from '../../../helpers/package-codec.ts';
 import { createDocument, addFacility } from '../../../../src/features/map/document.ts';
 import { createFloorplan } from '../../../../src/features/floorplan/document.ts';
 import { makeObject } from '../../../../src/features/placed-assets/objects.ts';
@@ -18,7 +21,22 @@ import type { MapDocument } from '../../../../src/models/map.ts';
 /** 床材と屋外を含む文書を作る。@param なし @returns 文書 */
 function documentWithPlan(): MapDocument { const doc = createDocument(); for (const color of ['#b17443', '#599653', '#777777', '#888888', '#b88c65']) doc.palettes.floorplan.push({ id: color.slice(1), name: `テスト色${color}`, color }); const f = addFacility(doc, 2, 2), plan = createFloorplan(doc, f, false); f.floorplan = plan; plan.entrances = []; for (let y = 4; y < 48; y++) for (let x = 4; x < 48; x++) { plan.site.push(key(x, y)); if (x < 28) plan.floors[key(x, y)] = 'wood'; } return doc; }
 /** 文書を読み込んで間取りを開く。@param page 画面 @param doc 文書 @returns 完了 */
-async function open(page: Page, doc: MapDocument): Promise<void> { for (const item of doc.facilities[0].floorplan?.objects ?? []) { let id = doc.palettes.floorplan[0].id; for (const entry of doc.palettes.floorplan) if (entry.color === item.color) id = entry.id; applyPalette(doc, 'floorplan', item, id); } await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'objects.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page); await page.locator('#map-canvas').click({ position: { x: 110, y: 110 }, button: 'right' }); await enterFloorplan(page); }
+async function open(page: Page, doc: MapDocument): Promise<void> {
+  for (const item of doc.facilities[0].floorplan?.objects ?? []) {
+    let id = doc.palettes.floorplan[0].id;
+    for (const entry of doc.palettes.floorplan) if (entry.color === item.color) id = entry.id;
+    applyPalette(doc, 'floorplan', item, id);
+  }
+  await page.goto('/');
+  await openFixture(page, doc, 'objects.smepkg');
+  await enterObjectPlan(page);
+}
+/** 選択した作品の施設を右クリックして開く。@param page 画面 @returns 入場完了 */
+async function enterObjectPlan(page: Page): Promise<void> {
+  await enterRegionFromWorld(page);
+  await page.locator('#map-canvas').click({ position: { x: 110, y: 110 }, button: 'right' });
+  await enterFloorplan(page);
+}
 /** 基準セルをクリックする。@param page 画面 @param x 列 @param y 行 @returns 完了 */
 async function clickCell(page: Page, x: number, y: number): Promise<void> { await page.locator('#map-canvas').click({ position: { x: 32 + (x + .5) * 32, y: 32 + (y + .5) * 32 } }); }
 /** 設置物を入力して確定する。@param page 画面 @param name 名称 @param color 色 @returns 完了 */
@@ -38,9 +56,15 @@ async function workflow({ page }: { page: Page }): Promise<void> {
   await drag(page, [4.5, 4.5], [5.5, 4.5]);
   expect((await saved(page)).facilities[0].floorplan!.objects[0].cells).toHaveLength(32);
   await page.getByRole('button', { name: '家具', exact: true }).click(); await clickCell(page, 3, 5); await page.getByLabel('名称', { exact: true }).click(); await expect(page.getByRole('option', { name: '長いテーブル名称' })).toBeVisible(); await page.keyboard.press('Escape'); await selectChoice(page.getByLabel('文字方向', { exact: true }), '縦書き'); await configure(page, '長いテーブル名称', '#b17443');
-  await page.getByRole('button', { name: '景観', exact: true }).click(); await clickCell(page, 8, 3); await configure(page, '植え込み', '#599653'); doc = await saved(page); expect(doc.objectNames.landscape).toEqual(['植え込み']); expect(doc.objectNames.furniture).toHaveLength(1); expect(doc.objectColors).toEqual([]); expect(doc.facilities[0].floorplan!.objects[1].writing).toBe('vertical'); expect(doc.facilities[0].floorplan!.objects[2].cells).toHaveLength(16);
+  await page.getByRole('button', { name: '景観', exact: true }).click(); await clickCell(page, 8, 3); await configure(page, '植え込み', '#599653');
+  const savedWork = await downloadWork(page);
+  doc = await readSavedModel(savedWork); expect(doc.objectNames.landscape).toEqual(['植え込み']); expect(doc.objectNames.furniture).toHaveLength(1); expect(doc.objectColors).toEqual([]); expect(doc.facilities[0].floorplan!.objects[1].writing).toBe('vertical'); expect(doc.facilities[0].floorplan!.objects[2].cells).toHaveLength(16);
   await page.getByRole('button', { name: '戻す', exact: true }).click(); expect((await saved(page)).facilities[0].floorplan!.objects).toHaveLength(2); await page.getByRole('button', { name: 'やり直す', exact: true }).click(); expect(await saved(page)).toEqual(doc);
-  await page.screenshot({ path: pngPath('phase6-objects.png') }); const wait = page.waitForEvent('download'); await page.getByRole('button', { name: 'PNG出力' }).click(); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click(); expect((await wait).suggestedFilename()).toMatch(/^\d{4}-\d{2}-\d{2}_試験ワールド_新しい地域マップ_施設\.png$/); await open(page, doc); expect(await saved(page)).toEqual(doc);
+  await page.screenshot({ path: pngPath('placed-objects.png') }); const wait = page.waitForEvent('download'); await page.getByRole('button', { name: 'PNG出力' }).click(); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click(); expect((await wait).suggestedFilename()).toMatch(/^\d{4}-\d{2}-\d{2}_試験ワールド_新しい地域マップ_施設\.png$/);
+  await page.goto('/');
+  await openSavedWork(page, savedWork, 'objects.smepkg');
+  await enterObjectPlan(page);
+  expect(await saved(page)).toEqual(doc);
 }
 test('家具・景観のサイズ名称色・名称の補完候補・縦書き・保存PNG・Undo／Redo', workflow);
 /** 段付き家具の名称を中央に戻し、表示できる座標の保存とUndoを確認する。@param fixture ブラウザ @returns 完了 */
@@ -130,7 +154,7 @@ test('家具・景観のコピーとペースト、独立ID・配置制約・取
 
 /** 施設は間取りも独立複製し、重複配置を拒否する。@param fixture 画面 @returns 完了 */
 async function copyingFacilities({ page }: { page: Page }): Promise<void> {
-  const doc = documentWithPlan(); for (const item of doc.facilities[0].floorplan?.objects ?? []) { let id = doc.palettes.floorplan[0].id; for (const entry of doc.palettes.floorplan) if (entry.color === item.color) id = entry.id; applyPalette(doc, 'floorplan', item, id); } await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'copy.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page);
+  const doc = documentWithPlan(); for (const item of doc.facilities[0].floorplan?.objects ?? []) { let id = doc.palettes.floorplan[0].id; for (const entry of doc.palettes.floorplan) if (entry.color === item.color) id = entry.id; applyPalette(doc, 'floorplan', item, id); } await page.goto('/'); await openFixture(page, doc, 'copy.smepkg'); await enterRegionFromWorld(page);
   await clickCell(page, 2, 2); await expect(page.locator('#selection-actions [data-action=floorplan]')).toBeEnabled(); await page.keyboard.press('Meta+c'); await expect(page.locator('#status')).toContainText('コピーしました'); await page.keyboard.press('Meta+v'); await clickCell(page, 2, 2); await expect(page.locator('#toast')).toContainText('重ならない'); expect(await saved(page)).toEqual(doc); await page.keyboard.press('Meta+v'); await clickCell(page, 6, 2);
   const result = await saved(page); expect(result.facilities).toHaveLength(2); expect(result.facilities[1].id).not.toBe(result.facilities[0].id); expect(result.facilities[1].floorplan!.id).not.toBe(result.facilities[0].floorplan!.id); expect(result.facilities[1].floorplan!.floors).toEqual(result.facilities[0].floorplan!.floors);
   await page.getByRole('button', { name: '戻す', exact: true }).click(); expect(await saved(page)).toEqual(doc);
@@ -185,9 +209,13 @@ async function wallSnapping({ page }: { page: Page }): Promise<void> {
     await drag(page, [4.09375, 4], [4.59375, 4.25]); snapped = (await saved(page)).facilities[0].floorplan!.objects[0];
     expect(snapped.cells).toHaveLength(30); expect(snapped.label).toEqual(manualLabel); expect(snapped.origin.SX).toBe(.375);
     await page.getByRole('button', { name: '形状を変更', exact: true }).click(); await page.locator('#brush-size').fill('1'); await page.locator('#brush-size').dispatchEvent('input'); await clickCell(page, 5, 3); await page.getByRole('button', { name: '形状を確定', exact: true }).click();
-    loaded = await saved(page); snapped = loaded.facilities[0].floorplan!.objects[0]; expect(snapped.label).toEqual(manualLabel); expect(snapped.cells.length).toBeGreaterThan(30);
+    const savedWork = await downloadWork(page);
+    loaded = await readSavedModel(savedWork); snapped = loaded.facilities[0].floorplan!.objects[0]; expect(snapped.label).toEqual(manualLabel); expect(snapped.cells.length).toBeGreaterThan(30);
     for (const at of snapped.cells) expect(at).toMatch(/^\d+,\d+$/);
-    await open(page, loaded); expect((await saved(page)).facilities[0].floorplan!.objects[0]).toEqual(snapped);
+    await page.goto('/');
+    await openSavedWork(page, savedWork, 'objects.smepkg');
+    await enterObjectPlan(page);
+    expect((await saved(page)).facilities[0].floorplan!.objects[0]).toEqual(snapped);
     await clickCell(page, 3, 3); await page.getByRole('button', { name: '名称を中央に戻す', exact: true }).click(); expect((await saved(page)).facilities[0].floorplan!.objects[0].label).not.toEqual(manualLabel);
     await page.locator('#map-canvas').screenshot({ path: pngPath(`wall-snap-${kind}.png`) });
   }
@@ -250,8 +278,12 @@ async function neighboringObjects({ page }: { page: Page }): Promise<void> {
     await scaledDrag(page,scale,[6.5,3.5],[5.5,3.5]);let result=await saved(page),snapped=result.facilities[0].floorplan!.objects[1];expect(snapped.origin).toEqual({X:5,Y:3,SX:.375,SY:.375});expect(snapped.label).toEqual(item.label);expect(snapped.cells).toEqual(item.cells);
     await page.getByRole('button',{name:'戻す',exact:true}).click();expect((await saved(page)).facilities[0].floorplan!.objects[1].origin).toEqual(item.origin);await page.getByRole('button',{name:'やり直す',exact:true}).click();
     await scaledDrag(page,scale,[5.5,3.5],[5.5,3.5]);await page.keyboard.press('Meta+c');await page.keyboard.press('Meta+v');const canvas=page.locator('#map-canvas'),box=(await canvas.boundingBox())!,targetPosition={x:32+6.5*scale,y:32+3.5*scale};await page.mouse.move(box.x+targetPosition.x,box.y+targetPosition.y);await expect(page.locator('#paste-guide-status')).toHaveAttribute('data-origin','26,14');await canvas.click({position:targetPosition});
-    result=await saved(page);expect(result.facilities[0].floorplan!.objects).toHaveLength(3);expect(result.facilities[0].floorplan!.objects[2].origin).toEqual({X:6,Y:3,SX:2,SY:2});expect(result.facilities[0].floorplan!.objects[2].label).toEqual(item.label);
-    await open(page,result);expect((await saved(page)).facilities[0].floorplan!.objects).toEqual(result.facilities[0].floorplan!.objects);
+    const savedWork = await downloadWork(page);
+    result = await readSavedModel(savedWork);expect(result.facilities[0].floorplan!.objects).toHaveLength(3);expect(result.facilities[0].floorplan!.objects[2].origin).toEqual({X:6,Y:3,SX:2,SY:2});expect(result.facilities[0].floorplan!.objects[2].label).toEqual(item.label);
+    await page.goto('/');
+    await openSavedWork(page, savedWork, 'objects.smepkg');
+    await enterObjectPlan(page);
+    expect((await saved(page)).facilities[0].floorplan!.objects).toEqual(result.facilities[0].floorplan!.objects);
   }
 }
 test('家具同士・景観同士を100%と300%で壁沿いに寄せ、コピー・保存・履歴を維持する',neighboringObjects);

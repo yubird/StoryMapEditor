@@ -1,3 +1,7 @@
+/**
+ * @file 地下への階段と梯子の出口で許可する床や外周壁と、通行を妨げる配置を区別する。
+ * @see [階段・梯子の配置](../../../docs/specs/L5/editor.connections.md)
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createDocument, addFacility } from '../../../src/features/map/document.ts';

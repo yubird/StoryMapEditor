@@ -1,3 +1,7 @@
+/**
+ * @file モード別のツールと設定の表示、図面外へのパンとポインタ位置を基準にしたズームを確認する。
+ * @see [モード一覧](../../../../docs/specs/L4/ui.modes.md)
+ */
 import { pngPath } from '../../../helpers/evidence.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { createDocument, addFacility } from '../../../../src/features/map/document.ts';
@@ -28,7 +32,7 @@ async function navigation({ page }: { page: Page }): Promise<void> {
     await page.mouse.click(coords.x, coords.y); const edited = await saved(page), paint = mode === 'map' ? edited.paint : edited.facilities[0].floorplan!.paint; expect(paint['4,4']).toBe('water');
     await page.getByRole('button', { name: '選択', exact: true }).click(); await expect(page.locator('#brush-controls')).toBeHidden();
   }
-  await page.screenshot({ path: pngPath('phase3-navigation.png') });
+  await page.screenshot({ path: pngPath('mode-navigation.png') });
 }
 
 test('アイコン・配置グループ・条件付き設定・両モードの範囲外パンとポインタ基準ズーム', navigation);

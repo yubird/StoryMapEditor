@@ -1,3 +1,7 @@
+/**
+ * @file 地域を開くときに保存済みの表示位置と倍率、または初期表示を適用することを確認する。
+ * @see [地域モード](../../../../docs/specs/L5/editor.region.md)
+ */
 import { selectFacility, enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { encodeFixture, decodeFixture } from '../../../helpers/package-codec.ts';

@@ -1,13 +1,15 @@
-import {test} from 'node:test';
+/**
+ * @file 下書き画像の取込・再検査で原本を保護し、表示用データと区別することを確認する。
+ * @see [アプリの画面とメニュー](../../../docs/specs/L4/ui.application-menu.md)
+ */
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {join} from 'node:path';
-import {tmpdir} from 'node:os';
-import {crc32,deflateSync} from 'node:zlib';
-import {mkdtemp,open,truncate,writeFile,readFile,rm} from 'node:fs/promises';
-import {DraftRegistry,checkDraftPng} from '../../../src/desktop/draft-images.ts';
-import {encodeTilePng} from '../../../src/features/persistence/tile-png.ts';
-import {WorkHistory} from '../../../src/features/history/work-history.ts';
-import {fitDraft,savedDrafts} from '../../../src/features/draft-images/model.ts';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { crc32, deflateSync } from 'node:zlib';
+import { mkdtemp, open, truncate, writeFile, readFile, rm } from 'node:fs/promises';
+import { DraftRegistry, checkDraftPng } from '../../../src/desktop/draft-images.ts';
+import { encodeTilePng } from '../../../src/features/persistence/tile-png.ts';
 
 /** 試験用のPNGチャンクを組み立てる。@param type 種類 @param data 本文 @returns CRC付きのチャンク */
 function chunk(type:string,data:Buffer):Buffer {
@@ -191,24 +193,4 @@ test('下書きは静止PNGの寸法を検査し、壊れた対応表や元画�
     assert.throws(/** 破損時の追加を試す。@param なし @returns 登録ID */ ()=>a.add(path),/対応表/);
     assert.equal(await readFile(table,'utf8'),'{');
   } finally {await rm(dir,{recursive:true,force:true});}
-});
-
-test('画像の再指定と削除をUndo・Redoの両側に反映し、消えた図面を保存しない',/** 削除した登録を参照する履歴を検査する。@param なし @returns なし */ ()=>{
-  const history=new WorkHistory(true), diagram={target:'floorplan' as const,targetId:crypto.randomUUID()};
-  const first=fitDraft(diagram,crypto.randomUUID(),{cols:60,rows:30},{width:100,height:300});
-  assert.deepEqual([first.x,first.y,first.baseWidth],[25,0,10]);
-  const second={...first,imageId:crypto.randomUUID()}, next=crypto.randomUUID();
-  history.record({kind:'draft',diagram},undefined,first);
-  history.record({kind:'draft',diagram},first,second);
-  history.record({kind:'draft',diagram},second,undefined);
-  history.move('undo');
-  history.replaceDraftId(first.imageId,next);
-  assert.deepEqual(history.peek('undo')!.delta,{before:{...first,imageId:next},after:second});
-  history.replaceDraftId(second.imageId);
-  assert.equal(history.peek('redo'),undefined);
-  assert.deepEqual(history.peek('undo')!.delta,{before:{...first,imageId:next},after:undefined});
-  history.replaceDraftId(next);
-  assert.equal(history.peek('undo'),undefined);
-  const images=[{id:first.imageId,name:'原図'}];
-  assert.deepEqual(savedDrafts({images,placements:[first]},[]),{images,placements:[]});
 });

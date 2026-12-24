@@ -1,3 +1,7 @@
+/**
+ * @file 配置要素を通常のドラッグで分割セル単位に動かし、元に戻せることを確認する。
+ * @see [ブラシの塗りつぶしと名前付きパレット](../../../../docs/specs/L5/editor.brush-fill-and-palettes.md)
+ */
 import { saved } from '../../../helpers/editor-workspace.ts';
 import { enterFloorplan, selectFacility, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { test, expect, type Page } from '@playwright/test';

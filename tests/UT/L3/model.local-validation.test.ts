@@ -1,3 +1,7 @@
+/**
+ * @file 間取りの変更に関係する範囲だけを検査して衝突を見落とさないことを確認する。
+ * @see [間取りの局所検証](../../../docs/specs/L3/model.local-validation.md)
+ */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {roomGroupDocument} from '../../helpers/room-group.ts';

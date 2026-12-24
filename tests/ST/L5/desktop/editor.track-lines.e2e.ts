@@ -1,3 +1,7 @@
+/**
+ * @file 製品版で地域と間取りに描いた線路が作品に保存されることを確認する。
+ * @see [地域・間取りの線路編集](../../../../docs/specs/L5/editor.track-lines.md)
+ */
 import { pngPath } from '../../../helpers/evidence.ts';
 import { selectFacility, enterFloorplan, enterRegionFromWorld, canvasPoint } from '../../../helpers/canvas.ts';
 import { VIEW_MARGIN } from '../../../../src/features/canvas/viewport.ts';

@@ -1,3 +1,7 @@
+/**
+ * @file 各モードの保存中に編集を止め、失敗後に操作を再開でき、成功時に完了を通知することを確認する。
+ * @see [地域と間取りの入場制限](../../../../docs/specs/L4/ui.region-entry.md)
+ */
 import { test, expect } from '@playwright/test';
 import { enterFloorplan, selectFacility } from '../../../helpers/canvas.ts';
 import { packageFixture } from '../../../helpers/package.ts';

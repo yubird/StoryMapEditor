@@ -1,12 +1,16 @@
+/**
+ * @file 地域の方位と配置、編集履歴、保存後の復元とPNG出力を確認する。
+ * @see [地域・間取りの基本編集](../../../../docs/specs/L5/editor.floorplan-editing.md)
+ */
+import { downloadWork, openSavedWork } from '../../../helpers/editor-workspace.ts';
 import { openContent } from '../../../helpers/png.ts';
 import { pngPath } from '../../../helpers/evidence.ts';
 import { setSwitch } from '../../../helpers/switch.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { enterRegionFromWorld } from '../../../helpers/canvas.ts';
-import { encodeFixture } from '../../../helpers/package-codec.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { readFile, writeFile } from 'node:fs/promises';
-import { startMap, clickCell, confirm, saved, dragCells } from '../../../helpers/region-editor.ts';
+import { startMap, clickCell, confirm, saved, dragCells, readSavedModel } from '../../../helpers/region-editor.ts';
 
 /** 塗り・拒否・履歴・行列移動を操作で検証する。@param fixture 画面 @returns 検証完了 */
 async function gridWorkflow({ page }: { page: Page }): Promise<void> {
@@ -44,9 +48,12 @@ async function orientationWorkflow({ page }: { page: Page }): Promise<void> {
   }
   await page.getByRole('button', { name: '戻す', exact: true }).click(); await expect(north).toHaveValue('left');
   await page.getByRole('button', { name: 'やり直す', exact: true }).click(); await expect(north).toHaveValue('top');
-  await selectChoice(north, 'right'); const doc = await saved(page);
-  await page.locator('#file').setInputFiles({ name: 'north.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) });
-  await enterRegionFromWorld(page); await expect(north).toHaveValue('right'); expect(await saved(page)).toEqual(doc);
+  await selectChoice(north, 'right');
+  const savedWork = await downloadWork(page);
+  const doc = await readSavedModel(savedWork);
+  await openSavedWork(page, savedWork, 'north.smepkg');
+  await enterRegionFromWorld(page);
+  await expect(north).toHaveValue('right'); expect(await saved(page)).toEqual(doc);
   await page.screenshot({ path: pngPath('orientation.png') });
   const waiting = page.waitForEvent('download'); await page.getByRole('button', { name: 'PNG出力' }).click();
   const settings=await openContent(page);

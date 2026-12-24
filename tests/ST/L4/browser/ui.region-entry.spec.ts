@@ -1,3 +1,7 @@
+/**
+ * @file 地域の検証状態に応じた入場・パレット操作の制限と画面表示を確認する。
+ * @see [地域と間取りの入場制限](../../../../docs/specs/L4/ui.region-entry.md)
+ */
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
@@ -5,6 +9,8 @@ import { createPackageZip } from '../../../../src/features/persistence/package-z
 import { WorkPackage } from '../../../../src/features/persistence/work-package.ts';
 import type { Page } from '@playwright/test';
 import { switchFloor, canvasPoint } from '../../../helpers/canvas.ts';
+import { packageFixture } from '../../../helpers/package.ts';
+import { encodeFixture } from '../../../helpers/package-codec.ts';
 import { sampleWorkFiles, clickWorld, dragWorld } from '../../../helpers/world-editor.ts';
 
 /** ファイル操作と履歴のボタンを順にホバーして説明を確認する。@param page 画面 @param selector 対象ヘッダー @returns 完了 */
@@ -25,14 +31,6 @@ async function expectFileCommandTooltips(page: Page, selector: string): Promise<
   await header.locator('.toolbar-separator').hover();
   await expect(tooltip).toHaveCount(0);
 }
-
-test('検証中はワールドパレットを削除できない', /** 削除制限を表示して色を保持する。@param page 画面 @returns 完了 */ async ({ page }) => {
-  await page.goto('/'); await page.evaluate(/** 削除制限付きのパレットを開く。@param なし @returns 完了 */ async () => {
-    const path = '/src/features/palette/editor.ts', module = await import(/* @vite-ignore */ path), standard = [{ id: 'standard', name: '標準色', color: '#86ab70' }];
-    void new module.PaletteEditor().open({ map: standard, floorplan: standard }, 'world', 40, { entries: [...standard, { id: 'a', name: '色', color: '#123456' }], deletionIssue: /** 削除制限を返す。@param なし @returns 理由 */ () => '地域を検証中のため削除できません。' });
-  });
-  const dialog = page.locator('.palette-editor:visible'); await dialog.locator('[data-palette-remove]').last().click(); await expect(dialog.getByRole('status')).toContainText('検証中'); await expect(dialog.locator('.palette-row')).toHaveCount(2); await dialog.getByRole('button', { name: 'キャンセル', exact: true }).click();
-});
 
 test(`作品読込後の状態表示と編集用パレットを確認する`, /** 作品から地域に移るまでの画面を確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
   const { files } = await sampleWorkFiles(), blob = await createPackageZip(files); await page.goto('/');
@@ -205,7 +203,11 @@ test('地域の検証状態と遷移中の読み込みを表示する', /** 検�
       Reflect.apply(original, this, options === undefined ? [message] : [message, options]);
     };
   });
-  const { region, files } = await sampleWorkFiles(); await page.goto('/'); const chooser = page.waitForEvent('filechooser');
+  const { region, files } = await sampleWorkFiles();
+  const colors = JSON.parse(new TextDecoder().decode(files.get('palettes.json')));
+  colors.world.push({ id: 'extra', name: '追加色', color: '#123456' });
+  files.set('palettes.json', new TextEncoder().encode(JSON.stringify(colors)));
+  await page.goto('/'); const chooser = page.waitForEvent('filechooser');
   await page.locator('#empty-map').getByRole('button', { name: '作品を開く', exact: true }).click();
   await (await chooser).setFiles({ name: 'work.smepkg', mimeType: 'application/x-smepkg', buffer: Buffer.from(await (await createPackageZip(files)).arrayBuffer()) });
   const marker = page.locator(`.world-region-validation[data-region-id="${region}"]`); await expect(marker).toHaveAttribute('data-state', 'checking');
@@ -219,6 +221,14 @@ test('地域の検証状態と遷移中の読み込みを表示する', /** 検�
   await expect.poll(/** マーカーがスクロールへ追従したか調べる。@param なし @returns 横位置 */ async () => marker.evaluate(/** 現在位置を取る。@param element 表示要素 @returns 横位置 */ element => (element as HTMLElement).style.left)).not.toBe(beforeScroll);
   expect(await marker.evaluate(/** スクロール後もアニメーションが維持されるか調べる。@param element 表示要素 @returns 同一か */ element => { const target = window as unknown as { regionMarker: Element; regionAnimation: Animation }; return element === target.regionMarker && element.getAnimations({ subtree: true })[0] === target.regionAnimation; })).toBe(true);
   await checkMarkerClipping(page, region);
+  await page.getByRole('button', { name: 'カラーパレット', exact: true }).click();
+  const palette = page.locator('.palette-editor:visible');
+  await palette.getByRole('button', { name: '追加色を削除', exact: true }).click();
+  await expect(palette.getByRole('status')).toContainText('地域を検証中のため');
+  await expect(palette.locator('.palette-row')).toHaveCount(2);
+  await expect(palette.locator('[data-palette-id=extra] .fixture-preset-name')).toHaveText('追加色');
+  await page.locator('.extension-panel-rail [data-panel=palette]').click();
+  await expect(palette).toBeHidden();
   await page.evaluate(/** 地域検証を開始する。@param なし @returns なし */ () => (window as unknown as { releaseRegion: () => void }).releaseRegion());
   await expect(marker).toHaveCount(0); await expect(page.getByRole('button', { name: '地域を編集' })).toBeEnabled();
   await page.evaluate(/** 読込表示の描画フレームを保留する。@param なし @returns なし */ () => {
@@ -234,6 +244,55 @@ test('地域の検証状態と遷移中の読み込みを表示する', /** 検�
   await page.evaluate(/** 保留した描画を再開する。@param なし @returns なし */ () => (window as unknown as { releaseLoad: () => void }).releaseLoad());
   await expect(page.locator('#loading-dialog')).toBeHidden(); await expect(page.locator('#map-canvas')).toBeVisible();
 });
+
+test('検証済み地域の編集ボタンを押している間に別地域の検証が終わっても一度で入場する',
+  /** 検証通知を押下と解放の間に届ける。@param fixture 画面 @returns 完了 */
+  async ({ page }) => {
+    const doc = packageFixture(), work = await WorkPackage.open(new Blob([await encodeFixture(JSON.stringify(doc))]));
+    const world = work.drawingBase(), second = crypto.randomUUID();
+    world.regions.push({ id: second, position: { X: 4, Y: 4, SX: 0, SY: 0 } });
+    doc.name = '第二地域';
+    const blob = await work.encodeRegion(second, doc, new Map(), new Map(), await work.thumbnailBytes(work.regions[0].id), new Date().toISOString(), world);
+    await page.goto('/');
+    await page.evaluate(/** 第二地域以降の通知を保留する。@param id 第二地域ID @returns なし */ id => {
+      const Original = window.Worker;
+      window.Worker = class extends Original {
+        /** 地域検証の受信順を保ったまま待機する。@param url WorkerのURL @param options 設定 @returns Worker */
+        constructor(url: string | URL, options?: WorkerOptions) {
+          super(url, options);
+          if (!String(url).includes('region-validation.worker')) return;
+          const held: unknown[] = [];
+          /** 残りの地域の検証結果を一度に適用する。@param なし @returns なし */
+          const release = (): void => {
+            this.removeEventListener('message', hold);
+            for (const data of held) this.dispatchEvent(new MessageEvent('message', { data }));
+          };
+          /** 選択地域以外の結果と完了通知を保持する。@param event Workerの通知 @returns なし */
+          function hold(event: MessageEvent): void {
+            if (event.data.id !== id && event.data.status !== 'complete') return;
+            event.stopImmediatePropagation();
+            held.push(event.data);
+            if (event.data.status === 'complete') window.releasePackageRead = release;
+          }
+          this.addEventListener('message', hold);
+        }
+      };
+    }, second);
+    await page.locator('#file').setInputFiles({ name: 'regions.smepkg', mimeType: 'application/x-smepkg', buffer: Buffer.from(await blob.arrayBuffer()) });
+    await clickWorld(page, 2, 2);
+    const open = page.getByRole('button', { name: '地域を編集', exact: true });
+    await expect(open).toBeEnabled();
+    await page.waitForFunction(/** 結果が揃ったか調べる。@param なし @returns 通知可能か */ () => !!window.releasePackageRead);
+    const pending = page.locator(`.world-region-validation[data-region-id="${second}"]`);
+    await expect(pending).toHaveAttribute('data-state', 'checking');
+    const rect = (await open.boundingBox())!;
+    await page.mouse.move(rect.x + rect.width - 16, rect.y + rect.height / 2);
+    await page.mouse.down();
+    await page.evaluate(/** 押下中に検証結果を届ける。@param なし @returns なし */ () => window.releasePackageRead!());
+    await expect(pending).toHaveCount(0);
+    await page.mouse.up();
+    await expect(page.locator('#map-tools')).toBeVisible();
+  });
 
 test('地域の検証Worker停止後に届いた結果では入場を許可しない', /** 停止後の通知と遅延結果を確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
   await page.addInitScript(/** 地域の検証開始を止め、停止前のWorkerを保持する。@param なし @returns なし */ () => {
@@ -308,7 +367,7 @@ test('配下の間取りが不正な地域への遷移をワールドで止め�
   await expect(page.locator('.world-info [data-selection-details]')).toContainText('検証失敗'); await expect(page.getByRole('button', { name: '地域を編集', exact: true })).toBeDisabled();
 });
 
-test('建具設定が欠けたv9.0地域への遷移をWorkerで止める', /** 建具の必須設定の欠落を検出する。@param page 画面 @returns 完了 */ async ({ page }) => {
+test('建具設定が欠けた間取りを含む地域への入場をWorkerが止める', /** 建具の必須設定の欠落を検出する。@param page 画面 @returns 完了 */ async ({ page }) => {
   const { files, paths } = await sampleWorkFiles(), path = paths.find(/** 間取りファイルを選ぶ。@param value パス @returns 間取りか */ value => value.startsWith('regions/') && value.includes('/floorplans/'))!;
   const raw = JSON.parse(new TextDecoder().decode(files.get(path))); for (const fixture of raw.floorplan.fixtures) delete fixture.configuration;
   files.set(path, new TextEncoder().encode(JSON.stringify(raw))); await page.goto('/');
@@ -320,7 +379,7 @@ test('建具設定が欠けたv9.0地域への遷移をWorkerで止める', /** 
 /** 地域ポイントの保存座標を確認する。@param position 座標 @param x 基準列 @param y 基準行 @returns なし */
 function assertRegionPosition(position: { X: number; Y: number; SX: number; SY: number }, x: number, y: number): void { expect(position).toEqual({ X: x, Y: y, SX: 0, SY: 0 }); }
 
-test('13.0の地域ルートの移動手段が存在しないとWorkerが入場を止める', /** 未表示地域も作品の追加手段を参照する。@param page ブラウザ @returns 完了 */ async ({ page }) => {
+test('地域ルートの移動手段が存在しないとWorkerが入場を止める', /** 未表示地域も作品の追加手段を参照する。@param page ブラウザ @returns 完了 */ async ({ page }) => {
   const { files, region } = await sampleWorkFiles(), path = `regions/${region}/region.json`;
   const raw = JSON.parse(new TextDecoder().decode(files.get(path)));
   raw.drawingData.routes = [{ id: crypto.randomUUID(), points: [{ x: .5, y: .5 }, { x: 1.5, y: .5 }], travelModeId: crypto.randomUUID(), speedPercent: 100 }];
@@ -331,3 +390,37 @@ test('13.0の地域ルートの移動手段が存在しないとWorkerが入場�
   await expect(page.locator('.world-info [data-selection-details]')).toContainText('ルートの移動手段');
   await expect(page.getByRole('button', { name: '地域を編集', exact: true })).toBeDisabled();
 });
+
+test('地域の履歴復元は即時に操作を止め、長い処理だけ進行表示を開く',
+  /** 早期完了時の表示取消と処理中の表示を同じ画面で確認する。@param fixture 画面 @returns 完了 */
+  async ({ page }) => {
+    await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+    await page.goto('/');
+    const dialog = page.locator('#loading-dialog');
+    await dialog.waitFor({ state: 'attached' });
+    await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
+    const feedback = await page.evaluateHandle(
+      /** 実際の進行表示に接続する。@param なし @returns 表示の管理元 */
+      async () => {
+        const path = '/src/app/editor-feedback.ts';
+        const { EditorFeedback } = await import(/* @vite-ignore */ path);
+        return new EditorFeedback(/** OSメニューは使用しない。@param なし @returns なし */ () => {});
+      });
+    for (const long of [false, true]) {
+      const indicator = await feedback.evaluateHandle(
+        /** 履歴の読込を始める。@param ui 表示の管理元 @returns 進行表示 */ ui => ui.beginHistoryLoading());
+      expect(await feedback.evaluate(/** 操作制限を読む。@param ui 表示の管理元 @returns 制限中か */ ui => ui.loading)).toBe(true);
+      await page.clock.fastForward(199);
+      await expect(dialog).toBeHidden();
+      if (long) {
+        await page.clock.fastForward(1);
+        await expect(dialog).toBeVisible();
+        await expect(page.getByRole('dialog')).toHaveCount(1);
+      }
+      await feedback.evaluate(/** 処理を終了する。@param ui 表示の管理元 @param target 進行表示 @returns なし */
+        (ui, target) => ui.finishLoading(target), indicator);
+      await page.clock.fastForward(250);
+      await expect(dialog).toBeHidden();
+      expect(await feedback.evaluate(/** 操作再開を確認する。@param ui 表示の管理元 @returns 制限中か */ ui => ui.loading)).toBe(false);
+    }
+  });

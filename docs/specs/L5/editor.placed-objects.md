@@ -57,6 +57,9 @@
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
 | 実装 | `prepareCeiling` | 間取りで天井灯を設置できる場合に配置先の高さ判定を待つ | [editor.ts](../../../src/features/lights/editor.ts) |
+| テスト | 製品版で家具と柱をOSメニューからガイド位置へペーストして保存する | 貼り付けガイドと保存後の位置を比べる | [editor.placed-objects.e2e.ts](../../../tests/ST/L5/desktop/editor.placed-objects.e2e.ts) |
+| テスト | 家具・景観同士の四方向接触と端揃えを4分割・25〜300%で維持する | 倍率に依存せず設置物の辺を合わせる | [model.object-snap.test.ts](../../../tests/UT/L3/model.object-snap.test.ts) |
+| テスト | 家具は全階の床材、景観は敷地内の屋外で水域不可、下地破壊と重複拒否 | 家具と景観の下地条件や重なりを判定する | [model.objects.test.ts](../../../tests/UT/L3/model.objects.test.ts) |
 | テスト | 光源プリセットは標準の位置を保ち追加分を並べ替え・削除できる | 固定行とユーザー項目の一覧操作を確認する | [editor.lights.spec.ts](../../../tests/ST/L5/browser/editor.lights.spec.ts) |
 | 実装 | `LightEditor` / `drawLightMarker` | 光源の選択・移動・貼り付け、吸着面の切り口・選択色 | [editor.ts](../../../src/features/lights/editor.ts)・[marker.ts](../../../src/features/lights/marker.ts) |
 | 実装 | `candidate` / `placementIssue` / `enclosedByWalls` | 設置位置と壁の囲み、直上階の床から設置面ごとの可否を判定 | [model.ts](../../../src/features/lights/model.ts)・[rooms.ts](../../../src/features/floorplan/rooms.ts) |

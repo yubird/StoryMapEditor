@@ -1,3 +1,7 @@
+/**
+ * @file 地域・間取りの再入場と明示保存で、未保存の編集と未表示部分を保持することを確認する。
+ * @see [作業領域](../../../../docs/specs/L2/io.workspace.md)
+ */
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { addFacility } from '../../../../src/features/map/document.ts';
@@ -35,6 +39,13 @@ test('明示保存の取消・失敗後も編集を保持して間取り・地�
   await returnToMap(page);
   await page.locator('[data-action=world-back]').click();
   await expect(page.locator('.world-view')).toBeVisible();
+  await page.evaluate(/** 退避があれば不要な検証済み地域の読込を検出する。@param なし @returns 完了 */ async () => {
+    const path = '/src/modes/world/region-validation.ts';
+    const { WorldRegionValidation } = await import(/* @vite-ignore */ path);
+    WorldRegionValidation.prototype.preparedRegion =
+      /** 退避以外の経路を使ったら再入場を失敗させる。@param なし @returns 例外 */
+      async function (): Promise<never> { throw new Error('退避済みの地域で検証済みデータを読みました。'); };
+  });
   await enterRegionFromWorld(page); await selectFacility(page, facility); await enterFloorplan(page);
   await page.evaluate(/** 保存を成功にする。@param なし @returns なし */ () => { window.packageSaveState!.outcome = 'save'; });
   await page.locator('[data-action=save]').first().click(); await expect(page.locator('#status')).toHaveText('保存ファイルを書き出しました。');
@@ -97,6 +108,7 @@ test('間取りのパレット編集と入場前の地域編集を保持する',
   await color.fill('#fedcba');
   await editor.getByRole('button', { name: '確定', exact: true }).click();
   await returnToMap(page); await expect(page.locator('#map-tools')).toBeVisible();
+  await selectFacility(page, doc.facilities[1]); await enterFloorplan(page); await returnToMap(page);
   await page.locator('[data-action=save]').first().click(); await expect(page.locator('#status')).toHaveText('保存ファイルを書き出しました。');
   const saved = await savedDocument(page); expect(saved.north).toBe('right'); expect(saved.palettes).toEqual({ map: doc.palettes.map, floorplan: [doc.palettes.floorplan[0], { ...doc.palettes.floorplan[1], color: '#fedcba' }] }); expect(saved.facilities[0].paletteId).toBe('standard'); expect(saved.facilities[0].fillColor).toBe(facility.fillColor); expect(saved.facilities[1].floorplan!.objects[0].color).toBe('#fedcba');
 });

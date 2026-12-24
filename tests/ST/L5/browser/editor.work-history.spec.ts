@@ -1,3 +1,7 @@
+/**
+ * @file 保存ショートカットの実行後もUndoでき、元に戻した内容で再保存できることを確認する。
+ * @see [作品内の履歴操作](../../../../docs/specs/L5/editor.work-history.md)
+ */
 import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { WorkPackage } from '../../../../src/features/persistence/work-package.ts';

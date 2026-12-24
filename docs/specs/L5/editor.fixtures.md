@@ -64,6 +64,8 @@ Shift＋クリックで同じ種類の戸同士または窓同士を複数選択
 | 実装 | `singlePanel / bambooScreen / komai / muso` | 框組み板、竹組み、小舞、無双板を描く | [material-wood.ts](../../../src/features/fixture-presets/material-wood.ts) |
 | 実装 | `stainedGlass / plaster / ironPlate` | ガラス・漆喰・鉄板の質感と装飾を描く | [material-finishes.ts](../../../src/features/fixture-presets/material-finishes.ts) |
 | 実装 | `materialRandom / grad` | 素材の模様とグラデーションを生成する | [material-texture.ts](../../../src/features/fixture-presets/material-texture.ts) |
+| テスト | 間取りの建具設定と座標を往復する | 旧サンプルから取り出した間取り単体で建具を復元する | [model.fixture-presets.floorplan.test.ts](../../../tests/UT/L3/model.fixture-presets.floorplan.test.ts) |
+| テスト | 壁・塀の1区間削除は全方向で建具の絶対位置を保ち、途中を分割し重なる建具だけ削除 | 壁の一部を消しても残る建具の位置を維持する | [model.floorplan-editing.test.ts](../../../tests/UT/L3/model.floorplan-editing.test.ts) |
 | テスト | 全建具素材の代表寸法と取っ手のSVGを読み込める | 寸法別の復号と部品参照を検証する | [ui.fixture-presets.preview.spec.ts](../../../tests/ST/L4/browser/ui.fixture-presets.preview.spec.ts) |
 | テスト | 戸と窓は名前だけで開口を保存でき、開放素材の段と区別できる | 初期状態と最終段を外した後の保存を確認する | [editor.fixture-preset-editor.spec.ts](../../../tests/ST/L5/browser/editor.fixture-preset-editor.spec.ts) |
 | テスト | 戸と窓の素材を分類で絞り、表示位置・段・輪取っ手を保つ | 分類の切り替えと編集内容の保持を確認する | [editor.fixture-preset-editor.spec.ts](../../../tests/ST/L5/browser/editor.fixture-preset-editor.spec.ts) |
@@ -90,8 +92,8 @@ Shift＋クリックで同じ種類の戸同士または窓同士を複数選択
 | テスト | 建具の正面図に開口と素材を表示する | 建具の正面図に開口と素材が表示されることを確認する | [ui.fixture-presets.preview.spec.ts](../../../tests/ST/L4/browser/ui.fixture-presets.preview.spec.ts) |
 | テスト | 壁・塀の通常ドラッグ移動・建具追従・交差取消・間隔制限・カット・素材選択・保存 | 壁の移動に建具が追従し、壁操作後も設定を保存できることを確認する | [editor.walls.spec.ts](../../../tests/ST/L5/browser/editor.walls.spec.ts) |
 | テスト | 戸の貼付と窓・柱のドラッグ複製を保存・Undoする | 戸のペーストと窓のドラッグ複製を保存してUndoできることを確認する | [editor.pillars.spec.ts](../../../tests/ST/L5/browser/editor.pillars.spec.ts) |
-| テスト | 14.0間取りに配置した戸は初期設定を保存する | 初期設定と配置した戸の保存内容を照合する | [editor.fixture-preset-world.spec.ts](../../../tests/ST/L5/browser/editor.fixture-preset-world.spec.ts) |
-| テスト | 12.0作品を配布アプリで開いて建具設定と地域を表示する | 試験名の「12.0」は旧表記。現行形式で生成した作品の建具設定と地域への入場を確認する | [editor.fixture-presets.e2e.ts](../../../tests/ST/L5/desktop/editor.fixture-presets.e2e.ts) |
+| テスト | 間取りに配置した戸は初期設定を保存する | 初期設定と配置した戸の保存内容を照合する | [editor.fixture-preset-world.spec.ts](../../../tests/ST/L5/browser/editor.fixture-preset-world.spec.ts) |
+| テスト | 製品版で作品を開いて建具設定と地域を表示する | 試験名の「12.0」は旧表記。現行形式で生成した作品の建具設定と地域への入場を確認する | [editor.fixture-presets.e2e.ts](../../../tests/ST/L5/desktop/editor.fixture-presets.e2e.ts) |
 | テスト | 増築後の建具設定は判定待ちをEscapeで取り消し、再試行で実寸窓を選べる | 建具の待機取消と再試行を検証する | [editor.structure.spec.ts](../../../tests/ST/L5/browser/editor.structure.spec.ts) |
 | テスト | 増築直後の窓と戸は一度の探索で250cmに追従し、実寸窓の適用と別の増築先への貼付にも使える | 増築先の高さと再探索回数を検証する | [editor.structure.spec.ts](../../../tests/ST/L5/browser/editor.structure.spec.ts) |
 | テスト | 建具確認中は建具設定だけを開いて窓を追加し、下書きに適用して保存できる | 確認中のプリセット追加と反映を検証する | [editor.structure.spec.ts](../../../tests/ST/L5/browser/editor.structure.spec.ts) |

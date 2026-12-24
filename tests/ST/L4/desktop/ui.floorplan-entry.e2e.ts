@@ -1,3 +1,7 @@
+/**
+ * @file 製品版の建物確認中は編集を制限し、Escapeで編集に戻れることを確認する。
+ * @see [建物の範囲と建具の確認](../../../../docs/specs/L5/editor.building-review.md)
+ */
 import { pngPath } from '../../../helpers/evidence.ts';
 import { canvasPoint, switchFloor, selectFacility, enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { encodeFixture } from '../../../helpers/package-codec.ts';

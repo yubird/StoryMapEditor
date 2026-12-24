@@ -1,3 +1,7 @@
+/**
+ * @file 形状ブラシが原点と編集範囲を保ち、形が変わったときだけ一筆単位で取り消せることを確認する。
+ * @see [施設形状変更状態](../../../docs/specs/L5/editor.facility-shape.md)
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ShapeDraft } from '../../../src/features/brush/shape-draft.ts';
@@ -61,3 +65,16 @@ function draftHistory(): void {
   assert.deepEqual(draft.result(), []);
 }
 test('形状の下書きは小数原点を保持し、全消去も一筆のUndo／Redoで扱う', draftHistory);
+
+/** 同じ形状を塗り直す場合は後続キャッシュを無効化しない。@param なし @returns なし */
+function noChange(): void {
+  const draft = new ShapeDraft(['0,0'], { x: 0, y: 0 });
+  const cells = draft.outlineCells();
+  draft.begin();
+  draft.apply(['0,0']);
+  draft.end();
+  assert.equal(draft.changed(), false);
+  assert.equal(draft.canReplay('undo'), false);
+  assert.equal(draft.outlineCells(), cells);
+}
+test('形状ブラシの無変更操作は元配列を保持', noChange);

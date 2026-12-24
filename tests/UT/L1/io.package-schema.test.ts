@@ -1,3 +1,7 @@
+/**
+ * @file 地域と複数階の間取りの分割・復元で外観と参照を保ち、未知の形式や不正な参照を拒否することを確認する。
+ * @see [保存・読み込みと互換処理](../../../docs/specs/L1/io.package-file.md)
+ */
 import { test } from 'node:test';
 import { deepStrictEqual, throws } from 'node:assert/strict';
 import { joinPackage, splitPackage } from '../../../src/features/persistence/package-schema.ts';

@@ -1,15 +1,32 @@
 import type { CellKey } from '../../models/map.ts';
 import { shapeBounds } from '../placed-assets/shape-bounds.ts';
 
-/** 実際の占有セル数から敷地・名称範囲の面積を表示する。@param count 占有分割セル数 @param division 基準セルの分割数 @param cellMeters 基準セル一辺のメートル @param tsubo 坪数を併記するか @returns 面積の表示文字列 */
+/**
+ * 実際の占有セル数から敷地・名称範囲の面積を表示する。
+ * @param count 占有分割セル数
+ * @param division 基準セルの分割数
+ * @param cellMeters 基準セル一辺のメートル
+ * @param tsubo 坪数を併記するか
+ * @returns 面積の表示文字列
+ */
 export function formatShapeArea(count: number, division: number, cellMeters: number, tsubo = false): string {
   const squareMeters = count * (cellMeters / division) ** 2;
-  const note = tsubo ? `（約${(squareMeters * 121 / 400).toLocaleString('ja-JP', { maximumFractionDigits: 1 })}坪）` : '';
+  const note = tsubo
+    ? `（約${((squareMeters * 121) / 400).toLocaleString('ja-JP', { maximumFractionDigits: 1 })}坪）`
+    : '';
   return `面積 ${squareMeters.toLocaleString('ja-JP', { maximumFractionDigits: 4 })}㎡${note}`;
 }
 
-/** 面積と外接長方形の横・縦寸法を表示する。@param cells 占有分割セル集合 @param division 基準セルの分割数 @param cellMeters 基準セル一辺のメートル @param tsubo 坪数を併記するか @returns 面積と寸法の表示文字列 */
+/**
+ * 面積と外接長方形の横・縦寸法を表示する。
+ * @param cells 占有分割セル集合
+ * @param division 基準セルの分割数
+ * @param cellMeters 基準セル一辺のメートル
+ * @param tsubo 坪数を併記するか
+ * @returns 面積と寸法の表示文字列
+ */
 export function formatShapeMeasurements(cells: CellKey[], division: number, cellMeters: number, tsubo = false): string {
-  const area = shapeBounds(cells), unit = cellMeters / division;
+  const area = shapeBounds(cells);
+  const unit = cellMeters / division;
   return `${formatShapeArea(cells.length, division, cellMeters, tsubo)}\n横 ${(area.width * unit).toLocaleString('ja-JP', { maximumFractionDigits: 4 })}m × 縦 ${(area.height * unit).toLocaleString('ja-JP', { maximumFractionDigits: 4 })}m（外接）`;
 }

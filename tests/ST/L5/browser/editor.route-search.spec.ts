@@ -1,3 +1,7 @@
+/**
+ * @file ワールドと地域で指定条件に応じた探索結果が図面に反映されることを確認する。
+ * @see [ワールド・地域のルート設定と探索](../../../../docs/specs/L5/editor.route-search.md)
+ */
 import { pngPath } from '../../../helpers/evidence.ts';
 import { WorkPackage } from '../../../../src/features/persistence/work-package.ts';
 import { enterRegionFromWorld } from "../../../helpers/canvas.ts";

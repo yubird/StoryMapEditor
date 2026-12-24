@@ -1,3 +1,7 @@
+/**
+ * @file 道路と地形が重なる位置で消去対象を選び分けられることを確認する。
+ * @see [地域・間取りの基本編集](../../../../docs/specs/L5/editor.floorplan-editing.md)
+ */
 import { setSwitch } from '../../../helpers/switch.ts';
 import { enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { selectFacility } from '../../../helpers/canvas.ts';

@@ -57,6 +57,8 @@
 | 実装 | Floorplan | 間取りの各階と配置要素を定義する | [model.ts](../../../src/features/floorplan/model.ts) |
 | 実装 | `point / position` | 分割セル座標と基準セル・分割オフセットを相互変換する | [grid.ts](../../../src/utils/grid.ts) |
 | 実装 | `objectCells / objectsOverlap / normalizeObject` | 整数セルへの投影、実形状の衝突判定、原点の正規化 | [objects.ts](../../../src/features/placed-assets/objects.ts) |
+| テスト | 設置物の複製は形状・名称相対位置を保持し独立IDを生成する | 配置要素の形状を継承し、複製を別のIDで識別する | [model.duplicate.test.ts](../../../tests/UT/L3/model.duplicate.test.ts) |
+| テスト | 全要素が左・上の追加に追従する | 地域の原点側に空白を追加したときの座標を照合する | [model.region-document.test.ts](../../../tests/UT/L3/model.region-document.test.ts) |
 | テスト | 現モデルを往復し旧地下文字列・接続幅と元階の省略を拒否 | 地域モデルのデータを確認する | [model.map-model.test.ts](../../../tests/UT/L3/model.map-model.test.ts) |
 | テスト | 相対名と小数原点の保存往復・廃止した座標基準の拒否・行列・履歴 | 相対名称座標と小数位置の保存往復、行列追加と履歴操作での維持、廃止した `labelSpace` を指定した場合の拒否を確認する | [model.object-coordinates.test.ts](../../../tests/UT/L3/model.object-coordinates.test.ts) |
 | テスト | 施設の複製でも建物IDと登録範囲の参照を独立させる | 施設複製時に建物IDと登録範囲の参照を独立させることを確認する | [model.buildings.test.ts](../../../tests/UT/L3/model.buildings.test.ts) |

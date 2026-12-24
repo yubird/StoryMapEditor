@@ -1,0 +1,19 @@
+{
+  "description": "退避失敗後の操作停止、保存結果の照合、保存前後の履歴位置と別名保存を確認する",
+  "files": [
+    "UT/L1/io.package-file.overwrite.test.ts",
+    "UT/L1/io.package-file.tiles.test.ts",
+    "UT/L3/model.work-history.test.ts",
+    "ST/L2/io.workspace.test.ts",
+    "ST/L4/ui.workspace-stop.test.ts",
+    "ST/L4/browser/ui.save-progress.spec.ts",
+    "ST/L4/browser/ui.mode-navigation.spec.ts",
+    "ST/L4/browser/ui.mode-navigation.camera.spec.ts",
+    "ST/L5/browser/editor.package-open.spec.ts",
+    "ST/L5/browser/editor.work-history.spec.ts",
+    "ST/L4/desktop/ui.document-open.e2e.ts",
+    "ST/L4/desktop/ui.save-progress.e2e.ts",
+    "ST/L5/desktop/editor.palette.e2e.ts",
+    "ST/L5/desktop/editor.work-history.e2e.ts"
+  ]
+}

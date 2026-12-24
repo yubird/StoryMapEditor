@@ -7,26 +7,44 @@ export interface ExportSummary {
   cell?: { size: number; unit: 'km' | 'm' };
 }
 
-/** 出力範囲の列・行と実寸を整形する。@param area 出力範囲 @param cell 基準セルの寸法 @returns 概要に表示する文字列 */
+/**
+ * 出力範囲の列・行と実寸を整形する。
+ * @param area 出力範囲
+ * @param cell 基準セルの寸法
+ * @returns 概要に表示する文字列
+ */
 function rangeText(area: ExportFrame['area'], cell: NonNullable<ExportSummary['cell']>): string {
   const columns = `列${Math.floor(area.x) + 1}–${Math.ceil(area.x + area.width)}`;
   const rows = `行${Math.floor(area.y) + 1}–${Math.ceil(area.y + area.height)}`;
-  const width = +(area.width * cell.size).toFixed(2), height = +(area.height * cell.size).toFixed(2);
+  const width = +(area.width * cell.size).toFixed(2);
+  const height = +(area.height * cell.size).toFixed(2);
   return `${columns} / ${rows}  ${width}${cell.unit} × ${height}${cell.unit}`;
 }
 
-/** PNGの下端に図面の概要と右寄せのアプリ表記を描く。@param ctx 描画先 @param frame 出力寸法 @param summary 方位と任意の基準セル寸法 @returns 描画完了 */
-export async function drawExportFooter(ctx: CanvasRenderingContext2D, frame: ExportFrame, summary: ExportSummary): Promise<void> {
+/**
+ * PNGの下端に図面の概要と右寄せのアプリ表記を描く。
+ * @param ctx 描画先
+ * @param frame 出力寸法
+ * @param summary 方位と任意の基準セル寸法
+ * @returns 描画完了
+ */
+export async function drawExportFooter(
+  ctx: CanvasRenderingContext2D,
+  frame: ExportFrame,
+  summary: ExportSummary,
+): Promise<void> {
   const unit = frame.footer / CANVAS_METRICS.export.footerPx;
-  const title = 'StoryMapEditor', iconSize = 20 * unit, padding = Math.min(16 * unit, frame.width / 12);
+  const title = 'StoryMapEditor';
+  const iconSize = 20 * unit;
+  const padding = Math.min(16 * unit, frame.width / 12);
   const font = `${12 * unit}px system-ui, sans-serif`;
   const available = frame.width - 2 * padding;
   const detail = frame.coordinates && summary.cell ? rangeText(frame.area, summary.cell) : '';
   ctx.fillStyle = '#fffef9';
   // 図面のクリップと同じ画素境界から塗り、端数のある画素比でも継ぎ目を残さない。
-  const {width,height,ratio} = frame.pixels;
-  const top = Math.round(frame.height*ratio);
-  ctx.fillRect(0, top/ratio, width/ratio, (height-top)/ratio);
+  const { width, height, ratio } = frame.pixels;
+  const top = Math.round(frame.height * ratio);
+  ctx.fillRect(0, top / ratio, width / ratio, (height - top) / ratio);
   ctx.textBaseline = 'middle';
   ctx.font = font;
   const summaryWidth = ctx.measureText(detail).width;
@@ -44,7 +62,9 @@ export async function drawExportFooter(ctx: CanvasRenderingContext2D, frame: Exp
     ctx.restore();
   }
 
-  if (!frame.brand) return;
+  if (!frame.brand) {
+    return;
+  }
   const icon = new Image();
   icon.src = new URL('../../assets/app-icon.png', import.meta.url).href;
   await icon.decode();

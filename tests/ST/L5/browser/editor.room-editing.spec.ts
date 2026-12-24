@@ -1,10 +1,14 @@
+/**
+ * @file 部屋の登録・選択・複製と保存後の部屋や壁を確認する。
+ * @see [間取りの範囲編集](../../../../docs/specs/L5/editor.range-editing.md)
+ */
+import { downloadWork, openSavedWork } from '../../../helpers/editor-workspace.ts';
 import { pngPath } from '../../../helpers/evidence.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { planShape } from '../../../../src/features/floorplan/render-cache.ts';
-import { encodeFixture } from '../../../helpers/package-codec.ts';
 import { test, expect, type Page } from '@playwright/test';
-import { confirm, clickCell, drag, saved, begin, setRoom } from '../../../helpers/floorplan-editor.ts';
+import { confirm, clickCell, drag, saved, begin, setRoom, readSavedModel } from '../../../helpers/floorplan-editor.ts';
 
 /** 床なしで登録・取消・改名・解除・コピー・保存再読込が可能か確認する。@param fixture 画面 @returns 検証完了 */
 async function registrationWorkflow({ page }: { page: Page }): Promise<void> {
@@ -21,8 +25,10 @@ async function registrationWorkflow({ page }: { page: Page }): Promise<void> {
   await page.keyboard.down('Meta'); await page.keyboard.down('Shift'); await drag(page, [9.5, 9.5], [17.5, 9.5]); await page.keyboard.up('Shift'); await page.keyboard.up('Meta');
   await selectChoice(page.getByRole('dialog').getByRole('combobox', { includeHidden: true,name:'操作',exact:true}), 'コピー'); await expect(page.getByRole('dialog').getByRole('switch',{name:'鏡面',exact:true})).toHaveCount(0);
   await page.getByRole('dialog').getByRole('button', { name: '配置を確定' }).click();
-  const doc = await saved(page), copied = doc.facilities[0].floorplan!; expect(copied.rooms).toHaveLength(2); expect(copied.rooms[0]).toEqual(original.rooms[0]); expect(copied.rooms[1].name).toBe('客間'); expect(copied.rooms[1].id).not.toBe(copied.rooms[0].id); expect(copied.walls).toHaveLength(8);
-  await page.locator('#file').setInputFiles({ name: 'rooms.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page); await expect(page.locator('#loading-dialog')).toBeHidden(); expect(await saved(page)).toEqual(doc);
+  const savedWork = await downloadWork(page);
+  const doc = await readSavedModel(savedWork), copied = doc.facilities[0].floorplan!; expect(copied.rooms).toHaveLength(2); expect(copied.rooms[0]).toEqual(original.rooms[0]); expect(copied.rooms[1].name).toBe('客間'); expect(copied.rooms[1].id).not.toBe(copied.rooms[0].id); expect(copied.walls).toHaveLength(8);
+  await openSavedWork(page, savedWork, 'rooms.smepkg');
+  await enterRegionFromWorld(page); await expect(page.locator('#loading-dialog')).toBeHidden(); expect(await saved(page)).toEqual(doc);
   await clickCell(page, 8, 8); await enterFloorplan(page); await expect(page.locator('#map-name')).toContainText('1階'); expect((await saved(page)).facilities[0].floorplan!.rooms).toEqual(copied.rooms);
 }
 

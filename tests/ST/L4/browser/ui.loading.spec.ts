@@ -1,3 +1,7 @@
+/**
+ * @file 読込中に操作を制限し、読込終了後に操作を再開できることを確認する。
+ * @see [作品を開く・閉じる](../../../../docs/specs/L4/ui.document-open.md)
+ */
 import { pngPath } from '../../../helpers/evidence.ts';
 import { enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { test, expect, type Page } from '@playwright/test';

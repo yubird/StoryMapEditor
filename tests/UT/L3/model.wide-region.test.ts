@@ -1,7 +1,11 @@
+/**
+ * @file 大きな地域や間取りで図面の寸法と分割数の上限を守ることを確認する。
+ * @see [ワールドと地域の操作](../../../docs/specs/L5/editor.world.md)
+ */
 import { exceedsSiteLimit, newlyExceedsSiteLimit } from '../../../src/features/floorplan/site-limits.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addEdge, addFacility, createDocument, recenterFacility } from '../../../src/features/map/document.ts';
+import { addEdge, addFacility, createDocument, recenterFacility, deleteLine } from '../../../src/features/map/document.ts';
 import { createFloorplan, addPlanEdge, deletePlanLine } from '../../../src/features/floorplan/document.ts';
 import { parseMapModel } from '../../../src/features/persistence/files.ts';
 import { MapBlocks, mapBlocks } from '../../../src/features/canvas/map-blocks.ts';
@@ -121,3 +125,13 @@ function siteWarnings(): void {
   }
 }
 test('施設外接寸法の上限・負座標・高さ超過・超過中は再通知なし', siteWarnings);
+
+/** 基準上限・下限が強制されることを確認する。@param なし @returns なし */
+function regionLimits(): void {
+  const doc = createDocument(2048, 16); assert.throws(tooMany, /追加数/); assert.throws(tooFew, /16未満/);
+  /** 上限以上の列追加を試す。@param なし @returns なし */
+  function tooMany(): void { addEdge(doc, 'right', 1); }
+  /** 下限未満の行削除を試す。@param なし @returns なし */
+  function tooFew(): void { deleteLine(doc, 'y', 0); }
+}
+test('地域マップ16〜2048の上下限', regionLimits);

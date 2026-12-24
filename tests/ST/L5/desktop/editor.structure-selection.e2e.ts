@@ -1,3 +1,7 @@
+/**
+ * @file 製品版で建物の構造を変更した後も、登録範囲と表示名が保存内容に反映されることを確認する。
+ * @see [建物の登録と構造選択](../../../../docs/specs/L5/editor.structure-selection.md)
+ */
 import { selectStructure } from '../../../../src/features/floorplan/structure-selection.ts';
 import { clickCell, drag as dragCell } from '../../../helpers/floorplan-editor.ts';
 import { fixtureReviewDocument, structureDocument } from '../../../helpers/structure.ts';
@@ -229,6 +233,7 @@ for (const entry of ['OSメニュー','パレット']) {
             };
         });
         if (entry === 'OSメニュー') {
+          await focusPage(app,page);
           await waitForNativeMenu(app,'building-names');
           await app.evaluate(invokeMenu,'building-names');
         } else await selectStructureMode(app,page);

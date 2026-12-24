@@ -1,3 +1,7 @@
+/**
+ * @file 地域で名称範囲全体と表示名だけを移動し分けられることを確認する。
+ * @see [文字表示と行き先の設定](../../../../docs/specs/L5/editor.text-settings.md)
+ */
 import { pngPath } from '../../../helpers/evidence.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { startMap, clickCell, confirm, saved, dragCells } from '../../../helpers/region-editor.ts';

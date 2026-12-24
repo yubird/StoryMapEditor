@@ -1,3 +1,7 @@
+/**
+ * @file 家具と景観の配置条件と、編集後も保持する形状や名称の情報を確認する。
+ * @see [家具・景観・駅と光源](../../../docs/specs/L5/editor.placed-objects.md)
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createDocument, addFacility } from '../../../src/features/map/document.ts';

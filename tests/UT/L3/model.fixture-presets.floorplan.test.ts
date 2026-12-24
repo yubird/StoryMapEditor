@@ -1,3 +1,7 @@
+/**
+ * @file 間取りの建具設定と座標を復元し、不正な建具を拒否することを確認する。
+ * @see [戸・窓の配置と設定](../../../docs/specs/L5/editor.fixtures.md)
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -11,7 +15,7 @@ function sampleFloor(): { cols: number; rows: number; division: 4; walls: import
   return floor;
 }
 
-/** v9.0のサンプル建具と往復したJSONを検証する。@param なし @returns なし */
+/** サンプル建具をJSONで往復し、設定と座標を検証する。@param なし @returns なし */
 function sample(): void {
   const floor = sampleFloor(), parsed = parseFloorFixtures(floor.fixtures, floor);
   assert.deepEqual(parsed, floor.fixtures);
@@ -35,5 +39,5 @@ function invalid(): void {
     assert.throws(read, expected);
   }
 }
-test('v9.0間取りの建具設定と座標を往復する', sample);
-test('v9.0間取りの不正な建具を拒否する', invalid);
+test('間取りの建具設定と座標を往復する', sample);
+test('間取りの不正な建具を拒否する', invalid);

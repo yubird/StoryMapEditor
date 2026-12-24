@@ -1,3 +1,7 @@
+/**
+ * @file ワールドの作成、地域や目印の配置、編集と保存後の再読込を確認する。
+ * @see [ワールド](../../../../docs/specs/L5/editor.world.md)
+ */
 import { pngPath } from '../../../helpers/evidence.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { test, expect } from '@playwright/test';
@@ -54,6 +58,50 @@ test('ワールドの設定、広域制限、表示と破棄', /** 新規作成�
   await page.getByRole('dialog').getByRole('button', { name: 'キャンセル' }).click();
   await expect(page.locator('#empty-map')).toBeVisible();
 });
+
+test('地域作成の途中で失敗しても同じ位置に再作成でき、履歴は一件だけ残る',
+  /** 作品の組み立て後に一度だけ失敗させ、再試行と保存結果を確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
+    await beginWorld(page);
+    await page.evaluate(/** 地域の書出し結果を一度だけ破棄する。@param なし @returns 完了 */ async () => {
+      const path = '/src/features/persistence/work-package.ts';
+      const { WorkPackage } = await import(/* @vite-ignore */ path) as typeof import('../../../../src/features/persistence/work-package.ts');
+      const original = WorkPackage.prototype.encodeRegion;
+      WorkPackage.prototype.encodeRegion = /** 候補生成後に失敗する。@param args 地域の書出し引数 @returns 例外 */
+        async function (...args): Promise<never> {
+          WorkPackage.prototype.encodeRegion = original;
+          await original.apply(this, args);
+          throw new Error('地域候補の作成に失敗');
+        };
+    });
+    const undo = page.locator('.world-header [data-world-command=undo]');
+    const redo = page.locator('.world-header [data-world-command=redo]');
+    /** 同じ位置に指定した名前の地域を作成する。@param name 地域名 @returns 入力完了 */
+    async function createRegion(name: string): Promise<void> {
+      await page.getByRole('button', { name: '地域', exact: true }).click();
+      await clickWorld(page, 3, 3);
+      const dialog = page.getByRole('dialog');
+      await dialog.getByLabel('地域名').fill(name);
+      await dialog.getByRole('button', { name: '作成', exact: true }).click();
+    }
+    await createRegion('失敗した地域');
+    await expect(page.locator('.world-status')).toContainText('地域候補の作成に失敗');
+    await expect(undo).toHaveAttribute('disabled', '');
+    await expect(redo).toHaveAttribute('disabled', '');
+    await createRegion('再作成した地域');
+    await expect(page.locator('.world-selection')).toContainText('再作成した地域');
+    await undo.click();
+    await expect(undo).toHaveAttribute('disabled', '');
+    await expect(page.locator('.world-selection')).not.toContainText('再作成した地域');
+    await redo.click();
+    await clickWorld(page, 3, 3);
+    await expect(page.getByRole('button', { name: '地域を編集', exact: true })).toBeEnabled();
+    const pending = page.waitForEvent('download');
+    await page.locator('.world-header [data-world-command=save]').click();
+    const path = await (await pending).path();
+    const work = await WorkPackage.open(new Blob([new Uint8Array(await readFile(path!))]));
+    expect(work.regions).toHaveLength(1);
+    expect((await work.loadRegion(work.regions[0].id)).document.name).toBe('再作成した地域');
+  });
 
 test('新規ワールドから地域を作り編集して作品を保存し再読込する', /** 地域作成から保存・再読込まで確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
   await page.addInitScript(/** キャンバスに描かれた名称を記録する。@param なし @returns なし */ () => {
@@ -232,12 +280,16 @@ test('地域ポイントを選択して移動しUndoする', /** 地域の重な
 
 test('ワールドのブラシ・履歴・計測・名称範囲と拡張の座標追従', /** 編集手順と結果を検証する。@param page 画面 @returns 完了 */ async ({ page }) => {
   await beginWorld(page);
-  await page.getByRole('button', { name: '森林・林', exact: true }).click(); await clickWorld(page, 2, 2);
+  await page.getByRole('button', { name: '森林・林', exact: true }).click();
+  await dragWorld(page, [2, 2], [18, 2]);
+  await expect.poll(/** 終点の描画を確認する。@param なし @returns RGBA */ () => worldPixel(page, 18, 2)).toEqual([226, 239, 217, 255]);
   await expect.poll(/** ブラシが画面へ反映されるまで待つ。@param なし @returns RGBA */ () => worldPixel(page, 2, 2)).toEqual([226, 239, 217, 255]);
   await page.getByRole('button', { name: '選択', exact: true }).click(); await clickWorld(page, 2, 2); await expect(page.locator('.world-selection')).toHaveText('森林・林');
   await page.getByRole('button', { name: '戻す', exact: true }).click(); await clickWorld(page, 2, 2); await expect(page.locator('.world-selection')).toHaveText('選択されていません');
+  await expect.poll(/** 1回で終点まで元に戻る。@param なし @returns RGBA */ () => worldPixel(page, 18, 2)).toEqual([255, 254, 249, 255]);
   await expect.poll(/** Undo後の描画を確認する。@param なし @returns RGBA */ () => worldPixel(page, 2, 2)).toEqual([255, 254, 249, 255]);
   await page.getByRole('button', { name: 'やり直す', exact: true }).click(); await clickWorld(page, 2, 2); await expect(page.locator('.world-selection')).toHaveText('森林・林');
+  await expect.poll(/** 1回で終点まで再適用される。@param なし @returns RGBA */ () => worldPixel(page, 18, 2)).toEqual([226, 239, 217, 255]);
   await page.getByRole('button', { name: '計測', exact: true }).click(); await dragWorld(page, [2, 4], [5, 8]); await expect(page.locator('.world-status')).toHaveText('距離：5 セル / 10 km'); await expect(page.locator('.world-selection-distance')).toHaveText('5 セル / 10 km');
   await page.screenshot({ path: pngPath('world-measurement.png') });
   await page.getByLabel('ワールド表示キャンバス').press('Escape');

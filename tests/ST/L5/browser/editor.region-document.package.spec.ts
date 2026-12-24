@@ -1,3 +1,7 @@
+/**
+ * @file 圧縮保存した作品で間取りを復元でき、破損した作品の読込で編集内容を失わないことを確認する。
+ * @see [保存・読み込みと互換処理](../../../../docs/specs/L1/io.package-file.md)
+ */
 import { enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { parseMapModel } from '../../../../src/features/persistence/files.ts';
 import { sortFixtureMasks, decodeFixture } from '../../../helpers/package-codec.ts';

@@ -1,3 +1,7 @@
+/**
+ * @file 壁や塀の端を動かしても範囲内の建具が元の位置に残ることを確認する。
+ * @see [地域・間取りの基本編集](../../../docs/specs/L5/editor.floorplan-editing.md)
+ */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {resizeWallFixtures} from '../../../src/features/floorplan/wall-resize.ts';

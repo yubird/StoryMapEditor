@@ -1,6 +1,10 @@
+/**
+ * @file 図面の座標変換、施設選択と地域・間取り・階の移動を補助する。
+ * @see [fixtureと補助処理](../../docs/test-and-specification.md#fixtureと補助処理)
+ */
 import { dropdownFor } from './dropdown.ts';
 import { expect, type Page } from '@playwright/test';
-import type { Cell, Facility } from '../../src/models/map.ts';
+import type { Cell, Facility, MapDocument } from '../../src/models/map.ts';
 import { cell, position } from '../../src/utils/grid.ts';
 import { CANVAS_METRICS, canvasOrigin, cellPixels } from '../../src/features/canvas/metrics.ts';
 import { VIEW_MARGIN } from '../../src/features/canvas/viewport.ts';
@@ -93,4 +97,32 @@ export async function enterRegionFromWorld(page: Page): Promise<void> {
   await expect(openBtn).toBeEnabled({ timeout: 30000 });
   await openBtn.click();
   await expect(page.locator('#map-canvas')).toBeVisible({ timeout: 30000 });
+}
+
+/** 開いた作品の最初の地域に入り、文書の先頭施設を選択して間取りに入る。
+ * @param page 画面
+ * @param doc 施設の位置と分割数を参照する文書
+ * @returns 間取りへの入場完了
+ */
+export async function enterFirstFloorplan(page: Page, doc: MapDocument): Promise<void> {
+  await enterRegionFromWorld(page);
+  await selectFacility(page, doc.facilities[0], doc.division);
+  await enterFloorplan(page);
+}
+
+/** 最初の間取りに入り、階操作の座標を表示原点に合わせる。
+ * @param page 画面
+ * @param doc 施設の位置と分割数を参照する文書
+ * @returns 表示位置の設定完了
+ */
+export async function enterFirstFloorplanAtOrigin(page: Page, doc: MapDocument): Promise<void> {
+  await enterFirstFloorplan(page, doc);
+  await resetStage(page);
+}
+
+/** 分割セルの操作に合わせて図面の原点を表示する。@param page 画面 @returns スクロール完了 */
+export async function resetStage(page: Page): Promise<void> {
+  await page.locator('#stage').evaluate(
+    /** 原点を表示する。@param stage スクロール領域 @param margin 余白 @returns なし */
+    (stage, margin) => stage.scrollTo(margin, margin), CANVAS_METRICS.viewMarginPx);
 }

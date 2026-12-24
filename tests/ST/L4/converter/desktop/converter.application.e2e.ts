@@ -1,3 +1,8 @@
+/**
+ * @file 製品版の変換アプリでメニュー、変換の同時実行防止、保存先の選択と取消、出力の再読込を確認する。
+ * @see [StoryMapConverterの画面と操作制御](../../../../../docs/specs/L4/converter/converter.application.md)
+ * @see [StoryMapConverterの変換・修復と出力](../../../../../docs/specs/L5/converter/converter.conversion.md)
+ */
 import { openForConversion } from '../../../../../src/features/format-converter/package-file.ts';
 import { expect, test } from '@playwright/test';
 import { extractFile, listPackage } from '@electron/asar';

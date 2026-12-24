@@ -1,3 +1,7 @@
+/**
+ * @file 図面と文字入力欄で全選択の対象が切り替わり、図面の一括削除を取り消せることを確認する。
+ * @see [ブラシの塗りつぶしと名前付きパレット](../../../../docs/specs/L5/editor.brush-fill-and-palettes.md)
+ */
 import { pngPath } from '../../../helpers/evidence.ts';
 import { sortFixtureMasks } from '../../../helpers/package-codec.ts';
 import { CANVAS_METRICS } from '../../../../src/features/canvas/metrics.ts';

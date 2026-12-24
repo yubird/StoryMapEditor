@@ -1,3 +1,7 @@
+/**
+ * @file 製品版で作品の建具設定を読み込み、複数の窓を選択できることを確認する。
+ * @see [戸・窓の配置と設定](../../../../docs/specs/L5/editor.fixtures.md)
+ */
 import { expectShutterLayout } from '../../../helpers/floorplan-editor.ts';
 import { test, expect, _electron, type ElectronApplication } from '@playwright/test';
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
@@ -10,16 +14,13 @@ import { VIEW_MARGIN } from '../../../../src/features/canvas/viewport.ts';
 import { CANVAS_METRICS } from '../../../../src/features/canvas/metrics.ts';
 import { canvasPoint, enterFloorplan, selectFacility } from '../../../helpers/canvas.ts';
 
-/** 環境で指定した検証作品、または建具のある12.0試験作品を用意する。@param useConfigured 指定作品を使用するか @returns 一時ファイルのパスと作品 */
-async function testWork(useConfigured = true): Promise<{ path: string; work: WorkPackage }> {
-  let bytes: Uint8Array;
-  if (useConfigured && process.env.PHASE18_WORK) bytes = new Uint8Array(await readFile(process.env.PHASE18_WORK));
-  else {
-    const { files } = await sampleWorkFiles();
-    bytes = new Uint8Array(await (await createPackageZip(files, true)).arrayBuffer());
-  }
-  const path = join(await mkdtemp(join(tmpdir(), 'storymap-fixture-presets-')), 'work.smepkg'); await writeFile(path, bytes);
-  return { path, work: await WorkPackage.open(new Blob([new Uint8Array(bytes)])) };
+/** 建具のある共通サンプルからケースごとに一時作品を作る。@param なし @returns 一時ファイルのパスと作品 */
+async function testWork(): Promise<{ path: string; work: WorkPackage }> {
+  const { files } = await sampleWorkFiles();
+  const zip = await createPackageZip(files, true);
+  const path = join(await mkdtemp(join(tmpdir(), 'storymap-fixture-presets-')), 'work.smepkg');
+  await writeFile(path, new Uint8Array(await zip.arrayBuffer()));
+  return { path, work: await WorkPackage.open(zip) };
 }
 
 /** 選択画面に一時作品を返す。@param electron Electron API @param path テスト用作品 @returns なし */
@@ -95,11 +96,11 @@ async function desktopWorkflow(): Promise<void> {
   } finally { await application.evaluate(quitWithoutSaving); await application.close(); }
 }
 test.setTimeout(180000);
-test('12.0作品を配布アプリで開いて建具設定と地域を表示する', desktopWorkflow);
+test('製品版で作品を開いて建具設定と地域を表示する', desktopWorkflow);
 
 /** 配布アプリで窓を追加し、通常クリックとShiftクリックで同種建具を複数選択する。@param なし @returns 完了 */
 async function desktopFixtureSelection(): Promise<void> {
-  const { path, work } = await testWork(false), region = work.regions[0], loaded = await work.loadRegion(region.id), facility = loaded.document.facilities.find(/** 間取りを持つ施設を探す。@param item 施設 @returns 対象か */ item => !!item.floorplanId)!;
+  const { path, work } = await testWork(), region = work.regions[0], loaded = await work.loadRegion(region.id), facility = loaded.document.facilities.find(/** 間取りを持つ施設を探す。@param item 施設 @returns 対象か */ item => !!item.floorplanId)!;
   const env: Record<string, string> = {}; for (const [key, value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
   const application = await _electron.launch({ executablePath: resolve('release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor'), env });
   try {

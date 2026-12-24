@@ -1,3 +1,7 @@
+/**
+ * @file 階段と梯子の表示が出力先や画素密度にかかわらず壁と重ならないことを確認する。
+ * @see [階段・梯子の配置](../../../../docs/specs/L5/editor.connections.md)
+ */
 import { pngPath } from '../../../helpers/evidence.ts';
 import {test,expect,type Page} from '@playwright/test';
 import {writeFile} from 'node:fs/promises';

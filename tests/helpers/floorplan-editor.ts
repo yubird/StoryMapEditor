@@ -1,9 +1,12 @@
+/**
+ * @file 間取り試験で施設を準備し、描画操作と表示位置を除いた保存結果の照合を補助する。
+ */
 import { selectChoice } from './dropdown.ts';
 import { setSwitch } from './switch.ts';
 import { canvasPoint, enterRegionFromWorld } from './canvas.ts';
-import { encodeFixture } from './package-codec.ts';
+import { decodeFixture, encodeFixture } from './package-codec.ts';
 import { expect, type Page } from '@playwright/test';
-import { savedModelJson } from './editor-workspace.ts';
+import { downloadWork } from './editor-workspace.ts';
 import { VIEW_MARGIN } from '../../src/features/canvas/viewport.ts';
 import { createDocument } from '../../src/features/map/document.ts';
 import type { MapDocument } from '../../src/models/map.ts';
@@ -39,7 +42,12 @@ export async function drag(page: Page, a: [number, number], b: [number, number])
 
 /** プロジェクト全体を保存して読む。@param page 画面 @returns 保存文書 */
 export async function saved(page: Page): Promise<MapDocument> {
-  const doc = JSON.parse(await savedModelJson(page)) as MapDocument;
+  return readSavedModel(await downloadWork(page));
+}
+
+/** 保存した作品を画面の比較用に読む。@param work 作品のバイト列 @returns 比較用の文書 */
+export async function readSavedModel(work: Buffer): Promise<MapDocument> {
+  const doc = JSON.parse((await decodeFixture(work)).toString('utf8')) as MapDocument;
   delete doc.viewport;
   return doc;
 }

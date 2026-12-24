@@ -1,3 +1,7 @@
+/**
+ * @file 下書き画像の登録・配置・調整と使用先の確認、保存と再読込を製品版で検証する。
+ * @see [下書き画像調整](../../../../docs/specs/L5/editor.draft-image-adjustment.md)
+ */
 import { test, expect, _electron, type Page } from '@playwright/test';
 import { readFile, writeFile, mkdir, truncate } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -248,7 +252,7 @@ test('下書き画像の割り当て・調整・参照切れと再指定を3モ�
     await panel.getByRole('button',{name:'共通原図を削除'}).click();
     const confirm=page.getByRole('dialog',{name:'作品から削除しますか？'});
     await expect(confirm).toContainText('ワールド');
-    await expect(confirm).toContainText('＞');
+    await expect(confirm).toContainText('形式参照用の地域 ＞ 雛形の家');
     await confirm.getByText('キャンセル').click();
     await app.evaluate(invokeMenu,'settings');
     const settings=page.locator('#app-settings');
@@ -354,6 +358,18 @@ test('下書き画像の割り当て・調整・参照切れと再指定を3モ�
     }
     expect(JSON.stringify(saved.world)).not.toMatch(/original\.png|wide\.png/);
     expect(await readFile(file)).toEqual(Buffer.from(png));
+    await page.locator('[data-action=map-back]').click();
+    await page.locator('[data-action=world-back]').click();
+    await expect(panel.getByText('現在のワールドに割り当て')).toBeVisible();
+    await panel.getByRole('button',{name:'共通原図を削除'}).click();
+    await expect(confirm).toContainText('形式参照用の地域 ＞ 雛形の家');
+    await confirm.getByText('キャンセル').click();
+    await clickWorld(page,8,12);
+    await page.getByRole('button',{name:'地域を編集',exact:true}).click();
+    await expect(panel.locator('.section-heading')).toHaveText('形式参照用の地域');
+    await page.locator('#map-canvas').click({position:await canvasPoint(page,{x:2.5,y:2.5})});
+    await enterFloorplan(page);
+    await expect(panel.locator('.section-heading')).toHaveText('雛形の家');
     await panel.getByRole('button',{name:'共通原図を削除'}).click();
     await confirm.getByRole('button',{name:'削除',exact:true}).click();
     await expect(panel.locator('.fixture-preset-name')).toHaveCount(0);

@@ -1,3 +1,7 @@
+/**
+ * @file 共通消しゴムが選択対象だけを消し、敷地や建具の制約を守ることを確認する。
+ * @see [地域・間取りの基本編集](../../../../docs/specs/L5/editor.floorplan-editing.md)
+ */
 import { pngPath } from '../../../helpers/evidence.ts';
 import { makeTestFixture as makeFixture } from '../../../helpers/package-codec.ts';
 import { refreshPlanEntrances } from '../../../../src/features/floorplan/entrances.ts';
@@ -17,7 +21,7 @@ async function eraserMap({ page }: { page: Page }): Promise<void> {
   await page.getByRole('button', { name: '選択', exact: true }).click(); await page.getByRole('button', { name: '消しゴム', exact: true }).click(); await expect(page.locator('[data-erase-target=tracks]').getByRole('switch')).toBeChecked(); await expect(page.locator('[data-erase-target=terrain]').getByRole('switch')).not.toBeChecked();
   await eraser(page, []); await page.locator('#map-canvas').click({ position: { x: 100, y: 100 } }); expect(await saved(page)).toEqual(doc);
   await eraser(page, ['road', 'tracks', 'stairs']); await page.locator('#brush-size').fill('1'); await page.locator('#map-canvas').click({ position: { x: 100, y: 100 } }); result = await saved(page); expect(Object.keys(result.paint)).toHaveLength(15); expect(result.trackLines).toHaveLength(0); expect(Object.keys(result.stairs)).toHaveLength(15);
-  await page.screenshot({ path: pngPath('phase3-eraser-map.png') });
+  await page.screenshot({ path: pngPath('region-eraser.png') });
 }
 
 test('共通消しゴムの複数対象・対象保持・空選択・1セル消去とUndo', eraserMap);
@@ -32,7 +36,7 @@ async function eraserPlan({ page }: { page: Page }): Promise<void> {
   await eraser(page, ['site']); await page.locator('#map-canvas').click({ position: { x: 132, y: 68 }, modifiers: ['Shift'] }); await expect(page.locator('#toast')).toContainText('消去範囲'); expect((await saved(page)).facilities[0].floorplan).toEqual(original);
   await eraser(page, ['site', 'floors', 'walls']); await page.locator('#map-canvas').click({ position: { x: 132, y: 68 }, modifiers: ['Shift'] }); await expect(page.getByRole('dialog')).toBeHidden();
   const result = (await saved(page)).facilities[0].floorplan!; expect(result.fixtures).toHaveLength(0); expect(result.walls).toHaveLength(2); expect(result.floors['12,4']).toBeUndefined(); expect(result.site).not.toContain('12,4');
-  await page.getByRole('button', { name: '戻す', exact: true }).click(); expect((await saved(page)).facilities[0].floorplan).toEqual(original); await page.screenshot({ path: pngPath('phase3-eraser-plan.png') });
+  await page.getByRole('button', { name: '戻す', exact: true }).click(); expect((await saved(page)).facilities[0].floorplan).toEqual(original); await page.screenshot({ path: pngPath('floorplan-eraser.png') });
 }
 
 test('共通消しゴムの建具即時削除・敷地拒否・複合消去・一括Undo', eraserPlan);

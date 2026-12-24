@@ -1,3 +1,7 @@
+/**
+ * @file 地域の概観画像の再利用と部分更新、地形を戻した後の画素や施設と線路の重なりを確認する。
+ * @see [描画キャッシュ・共通寸法](../../../../docs/specs/L4/ui.render-cache.md)
+ */
 import { test, expect, type Page } from '@playwright/test';
 
 /** 縮小キャッシュの再利用、塗り・施設の更新、PNG用の詳細経路を確認する。@param fixture 画面 @returns 完了 */

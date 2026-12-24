@@ -1,3 +1,7 @@
+/**
+ * @file Shiftで選んだ複数の要素を一括編集し、一度に元へ戻せることを確認する。
+ * @see [ブラシの塗りつぶしと名前付きパレット](../../../../docs/specs/L5/editor.brush-fill-and-palettes.md)
+ */
 import { saved } from '../../../helpers/editor-workspace.ts';
 import { selectFacility, enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { test, expect, type Page } from '@playwright/test';

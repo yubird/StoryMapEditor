@@ -1,3 +1,7 @@
+/**
+ * @file 下書き画像が編集時の背景としてだけ表示されることを確認する。
+ * @see [描画域仕様](../../../../docs/specs/L4/ui.drawing-area.md)
+ */
 import {test,expect} from '@playwright/test';
 
 test('下書きは背景の上で透過し、通常・低倍率とも地形の下に描き、画像出力には描かない',/** 編集時の重なりと出力の画素を比較する。@param fixtures ブラウザ @returns 完了 */ async ({page})=>{

@@ -1,13 +1,17 @@
+/**
+ * @file 間取りの作成と削除、地形・建具・他施設の保存を確認する。
+ * @see [地域・間取りの基本編集](../../../../docs/specs/L5/editor.floorplan-editing.md)
+ */
+import { downloadWork, openSavedWork, openFixture } from '../../../helpers/editor-workspace.ts';
 import { pngPath } from '../../../helpers/evidence.ts';
 import { facilityCells } from '../../../../src/features/map/document.ts';
 import { center } from '../../../../src/utils/grid.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { setSwitch } from '../../../helpers/switch.ts';
 import { returnToMap, enterFloorplan, requestFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
-import { encodeFixture } from '../../../helpers/package-codec.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { chooseErase, confirm, clickCell, drag, saved, applyOpeningPreset, begin } from '../../../helpers/floorplan-editor.ts';
+import { chooseErase, confirm, clickCell, drag, saved, applyOpeningPreset, begin, readSavedModel } from '../../../helpers/floorplan-editor.ts';
 
 /** 初回引き継ぎ・壁と建具・縮小取消・保存・パンくず・方位を検証する。@param fixture 画面 @returns 検証完了 */
 async function planWorkflow({ page }: { page: Page }): Promise<void> {
@@ -41,7 +45,10 @@ async function planWorkflow({ page }: { page: Page }): Promise<void> {
   await returnToMap(page); await expect(page.locator('#north')).toBeEnabled(); await selectChoice(page.locator('#north'), 'bottom');
   await page.getByRole('button', { name: '街道', exact: true }).click(); await clickCell(page, 12, 12); await page.getByRole('button', { name: '選択', exact: true }).click(); await clickCell(page, 8, 8);
   await enterFloorplan(page); await expect(page.getByRole('dialog')).toHaveCount(0); await expect(page.locator('#north')).toHaveValue('bottom'); expect((await saved(page)).facilities[0].floorplan).toEqual(complete.facilities[0].floorplan);
-  const file = await saved(page); await page.locator('#file').setInputFiles({ name: 'project.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(file)) }); await enterRegionFromWorld(page); await expect(page.locator('#loading-dialog')).toBeHidden(); expect(await saved(page)).toEqual(file);
+  const savedWork = await downloadWork(page);
+  const file = await readSavedModel(savedWork);
+  await openSavedWork(page, savedWork, 'project.smepkg');
+  await enterRegionFromWorld(page); await expect(page.locator('#loading-dialog')).toBeHidden(); expect(await saved(page)).toEqual(file);
   await clickCell(page, 8, 8); await enterFloorplan(page); await expect(page.locator('#map-name')).toContainText('1階');
 }
 
@@ -74,17 +81,20 @@ async function deletePlanWorkflow({ page }: { page: Page }): Promise<void> {
   await page.getByRole('button', { name: '畳', exact: true }).click(); await clickCell(page, 8, 8);
   const project = await saved(page), original = structuredClone(project.facilities[0]), other = structuredClone(original);
   other.id = 'other-facility'; other.name = '別の施設'; other.origin.X = 6; other.label.X = 6; other.floorplan!.id = 'other-plan'; project.facilities.push(other);
-  await page.locator('#file').setInputFiles({ name: 'two-plans.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(project)) });
-  await enterRegionFromWorld(page); await expect(page.locator('#loading-dialog')).toBeHidden();
+  await openFixture(page, project, 'two-plans.smepkg');
+  await enterRegionFromWorld(page);
+  await expect(page.locator('#loading-dialog')).toBeHidden();
   await facilityMenu(page); await page.locator('#context').getByRole('button', { name: '間取りデータを削除', exact: true }).click();
   await expect(page.getByRole('dialog')).toContainText('1階（1F）だけでなく、この施設の間取りデータをすべて削除します');
   await page.getByRole('dialog').getByRole('button', { name: 'キャンセル', exact: true }).click(); expect(await saved(page)).toEqual(project);
   await facilityMenu(page); await page.locator('#context').getByRole('button', { name: '間取りデータを削除', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: '間取りデータを削除', exact: true }).click();
-  const deleted = await saved(page); expect(deleted.facilities[0].floorplan).toBeUndefined(); expect(deleted.facilities[0].name).toBe(original.name); expect(deleted.facilities[0].cells).toEqual(original.cells); expect(deleted.facilities[1]).toEqual(other);
+  const savedWork = await downloadWork(page);
+  const deleted = await readSavedModel(savedWork); expect(deleted.facilities[0].floorplan).toBeUndefined(); expect(deleted.facilities[0].name).toBe(original.name); expect(deleted.facilities[0].cells).toEqual(original.cells); expect(deleted.facilities[1]).toEqual(other);
   await page.getByRole('button', { name: '戻す', exact: true }).click(); expect(await saved(page)).toEqual(project);
   await page.getByRole('button', { name: 'やり直す', exact: true }).click(); expect(await saved(page)).toEqual(deleted);
-  await page.locator('#file').setInputFiles({ name: 'deleted.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(deleted)) }); await enterRegionFromWorld(page); await expect(page.locator('#loading-dialog')).toBeHidden();
+  await openSavedWork(page, savedWork, 'deleted.smepkg');
+  await enterRegionFromWorld(page); await expect(page.locator('#loading-dialog')).toBeHidden();
   await facilityMenu(page); await expect(page.locator('#context').getByRole('button', { name: '間取りデータを削除', exact: true })).toHaveCount(0);
   await requestFloorplan(page); await expect(page.getByRole('dialog').locator('select[name=inherit]').locator('option')).toContainText(['引き継ぐ', '引き継がない']); await selectChoice(page.getByRole('dialog').locator('select[name=inherit]'), '引き継がない'); await confirm(page);
   const recreated = await saved(page); expect(recreated.facilities[0].floorplan!.id).not.toBe(original.floorplan!.id); expect(recreated.facilities[0].floorplan!.site).toHaveLength(0); expect(recreated.facilities[1]).toEqual(other);
@@ -175,8 +185,10 @@ async function environmentWorkflow({ page }: { page: Page }): Promise<void> {
   expect(cleared.paint['44,8']).toBeUndefined(); expect(cleared.paint['48,8']).toBe(beforeErase.paint['48,8']);
   await page.getByRole('button', { name: '戻す', exact: true }).click(); expect((await saved(page)).facilities[0].floorplan).toEqual(beforeErase);
   await page.screenshot({ path: pngPath('floorplan-environment.png') });
-  const doc = await saved(page); expect(doc.paint).toEqual(parent.paint); expect(doc.tracks).toEqual(parent.tracks); expect(doc.facilities).toHaveLength(1);
-  await page.locator('#file').setInputFiles({ name: 'landscape.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page); await expect(page.locator('#loading-dialog')).toBeHidden(); expect(await saved(page)).toEqual(doc);
+  const savedWork = await downloadWork(page);
+  const doc = await readSavedModel(savedWork); expect(doc.paint).toEqual(parent.paint); expect(doc.tracks).toEqual(parent.tracks); expect(doc.facilities).toHaveLength(1);
+  await openSavedWork(page, savedWork, 'landscape.smepkg');
+  await enterRegionFromWorld(page); await expect(page.locator('#loading-dialog')).toBeHidden(); expect(await saved(page)).toEqual(doc);
 }
 
 test('間取りの地形6種・敷地外・分割ブラシ・線路と駅・編集と保存', environmentWorkflow);

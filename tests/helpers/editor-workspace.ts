@@ -1,5 +1,11 @@
+/**
+ * @file ブラウザ試験で初期作品の生成、作品の保存、比較用の解析とファイル選択を扱う。
+ * @see [fixtureと補助処理](../../docs/test-and-specification.md#fixtureと補助処理)
+ */
 import { setSwitch } from './switch.ts';
 import { enterFloorplan, enterRegionFromWorld } from './canvas.ts';
+import { readPackageModel } from './package.ts';
+import { projectJSON } from '../../src/features/persistence/serialization.ts';
 import { parseMapModel } from '../../src/features/persistence/files.ts';
 import { CANVAS_METRICS } from '../../src/features/canvas/metrics.ts';
 import { decodeFixture, encodeFixture } from './package-codec.ts';
@@ -16,21 +22,55 @@ export async function downloadWork(page: Page) {
   return readFile(path);
 }
 
-/** 保存した地域と間取りを比較用JSONに戻す。@param page 画面 @returns 表示位置を含むJSON */
-export async function savedModelJson(page: Page): Promise<string> {
-  return (await decodeFixture(await downloadWork(page))).toString('utf8');
+/** 作品ファイルをそのまま選択する。画面の初期化や地域への入場は呼び出し側が行う。
+ * @param page 画面
+ * @param buffer 保存した作品のバイト列
+ * @param name 選択するファイル名
+ * @returns ファイル選択の完了
+ */
+export async function openSavedWork(page: Page, buffer: Buffer, name = 'saved.smepkg'): Promise<void> {
+  await page.locator('#file').setInputFiles({ name, mimeType: 'application/x-smepkg', buffer });
 }
 
-/** 保存して文書を取得する。@param page 画面 @param withViewport 表示状態を含めるか @returns 保存文書 */
-export async function saved(page: Page, withViewport = false): Promise<MapDocument> {
-  const doc = parseMapModel(await savedModelJson(page));
+/** 初期条件のモデルから試験用作品を生成して選択する。
+ * @param page 画面
+ * @param doc 初期条件を設定した地域文書
+ * @param name 選択するファイル名
+ * @returns ファイル選択の完了
+ */
+export async function openFixture(page: Page, doc: MapDocument, name = 'fixture.smepkg'): Promise<void> {
+  await openSavedWork(page, await encodeFixture(JSON.stringify(doc)), name);
+}
+
+/** 作品を保存し、表示位置を除いた保存用の表現で比較する。@param page 画面 @returns 比較用の地域文書 */
+export async function savedProject(page: Page): Promise<MapDocument> {
+  return readSavedProject(await downloadWork(page));
+}
+
+/** 保存した地域と間取りを復元し、色参照などを保存用JSONの形で取り出す。@param work 作品のバイト列 @returns 表示位置を除いた地域 */
+export async function readSavedProject(work: Buffer<ArrayBuffer>): Promise<MapDocument> {
+  const doc = JSON.parse(projectJSON(await readPackageModel(new Blob([work]))));
+  delete doc.viewport;
+  return doc;
+}
+
+/** 保存した作品を比較用に解析する。@param work 作品のバイト列 @param withViewport 表示状態を含めるか @returns 比較用の文書 */
+export async function readSavedModel(work: Buffer, withViewport = false): Promise<MapDocument> {
+  const doc = parseMapModel((await decodeFixture(work)).toString('utf8'));
   if (!withViewport) delete doc.viewport;
   return doc;
 }
 
-/** 保存文書を画面へ読み込む。@param page 画面 @param doc 文書 @returns 完了 */
+/** 保存して文書を取得する。@param page 画面 @param withViewport 表示状態を含めるか @returns 保存文書 */
+export async function saved(page: Page, withViewport = false): Promise<MapDocument> {
+  return readSavedModel(await downloadWork(page), withViewport);
+}
+
+/** 初期条件のモデルから作品を作り地域を開く。@param page 画面 @param doc 文書 @returns 完了 */
 export async function load(page: Page, doc: MapDocument): Promise<void> {
-  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'phase3.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page);
+  await page.goto('/');
+  await openFixture(page, doc);
+  await enterRegionFromWorld(page);
 }
 
 /** 対象の間取りを開く。@param page 画面 @returns 完了 */

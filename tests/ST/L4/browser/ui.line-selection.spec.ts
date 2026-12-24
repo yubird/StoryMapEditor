@@ -1,3 +1,7 @@
+/**
+ * @file 連続した行や列を選んで削除したときの図面の変化と取消を確認する。
+ * @see [地域・間取りの基本編集](../../../../docs/specs/L5/editor.floorplan-editing.md)
+ */
 import { enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { selectFacility } from '../../../helpers/canvas.ts';
 import {test,expect,type Page} from '@playwright/test';

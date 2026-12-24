@@ -1,3 +1,7 @@
+/**
+ * @file 作品に保存する名前付きパレットの共有範囲と色数の制約を確認する。
+ * @see [パレットの保存形式](../../../docs/specs/L1/io.palette-file.md)
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createDocument, addFacility } from '../../../src/features/map/document.ts';

@@ -1,3 +1,7 @@
+/**
+ * @file 製品版でワールドを別名保存する間の進行表示とOSメニューの抑止、成功時の通知を確認する。
+ * @see [地域と間取りの入場制限](../../../../docs/specs/L4/ui.region-entry.md)
+ */
 import { test, expect, _electron } from '@playwright/test';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -42,13 +46,11 @@ test('ワールドの別名保存中は共通表示を出しOSメニューを止
     await page.keyboard.press('Tab');
     await application.evaluate(invokeMenu, 'save-as');
     const progress = page.locator('#loading-dialog');
-    await expect(progress).toHaveAccessibleName('保存しています…');
-    await expect(progress).toBeFocused();
-    await expect(progress).toHaveCSS('outline-style', 'none');
     await expect.poll(commands).toEqual({ save: false, saveAs: false, add: false });
     await expect.poll(/** ネイティブの保存先選択に進んだか調べる。@param なし @returns 選択中か */ () => application.evaluate(
       /** 選択を取り消せる状態か調べる。@param electron Electron API @returns 選択中か */ ({ app }) => 'cancelWorldSave' in app
     )).toBe(true);
+    await expect(progress).toBeHidden();
     await application.evaluate(/** 保存ダイアログから取消を返す。@param electron Electron API @returns なし */ ({ app }) => {
       (app as typeof app & { cancelWorldSave: () => void }).cancelWorldSave();
     });
@@ -61,7 +63,35 @@ test('ワールドの別名保存中は共通表示を出しOSメニューを止
 
     const path = join(directory, 'saved.smepkg');
     await application.evaluate(approveSave, path);
+    await application.evaluate(/** 選択した作品の置換直前で書き込みを保留する。@param electron Electron API @param path 保存先 @returns なし */
+      ({ app }, path) => {
+        const fs = process.getBuiltinModule('node:fs/promises')!;
+        const { syncBuiltinESMExports } = process.getBuiltinModule('node:module')!;
+        const rename = fs.rename;
+        fs.rename = /** 保存先の置換だけを待機させる。@param from 一時ファイル @param to 保存先 @returns 置換完了 */ async (from, to) => {
+          if (to === path) {
+            fs.rename = rename;
+            syncBuiltinESMExports();
+            await new Promise<void>(/** 進行表示の検証後に再開する。@param resolve 再開する処理 @returns なし */ resolve => {
+              (app as typeof app & { resumeSave: () => void }).resumeSave = resolve;
+            });
+          }
+          return rename(from, to);
+        };
+        syncBuiltinESMExports();
+      }, path);
     await application.evaluate(invokeMenu, 'save-as');
+    await expect.poll(/** 置換待ちを確認する。@param なし @returns 保存中か */ () => application.evaluate(
+      /** 保存先が確定し書き込みが進んだか調べる。@param electron Electron API @returns 保留中か */ ({ app }) => 'resumeSave' in app
+    )).toBe(true);
+    await expect(progress).toBeVisible();
+    await expect(progress).toHaveAccessibleName('保存しています…');
+    await expect(progress).toBeFocused();
+    await expect(progress).toHaveCSS('outline-style', 'none');
+    await expect.poll(commands).toEqual({ save: false, saveAs: false, add: false });
+    await application.evaluate(/** 作品の置換を再開する。@param electron Electron API @returns なし */ ({ app }) => {
+      (app as typeof app & { resumeSave: () => void }).resumeSave();
+    });
     await expect(toast).toHaveText('保存ファイルを書き出しました。');
     await expect(toast).toBeVisible();
     await expect(progress).toBeHidden();

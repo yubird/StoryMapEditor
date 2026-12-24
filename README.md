@@ -12,7 +12,7 @@ StoryMapEditor は、物語の舞台を方眼の地図と間取りに描き、�
 
 ## ダウンロードと保存形式
 
-**[StoryMapEditor 1.8.1 をダウンロード](https://github.com/yubird/StoryMapEditor/releases/tag/v1.8.1)**（Apple Silicon搭載のMac向け）　[インストールと初回起動](#インストールと初回起動)
+**[StoryMapEditor 1.8.2 をダウンロード](https://github.com/yubird/StoryMapEditor/releases/tag/v1.8.2)**（Apple Silicon搭載のMac向け）　[インストールと初回起動](#インストールと初回起動)
 
 <details>
 <summary>過去のバージョンをダウンロード</summary>
@@ -32,18 +32,18 @@ StoryMapEditor は、物語の舞台を方眼の地図と間取りに描き、�
 
 | StoryMapEditor | 直接開ける形式 | 保存する形式 | [StoryMapConverter](#storymapconverter) での変換 |
 | --- | --- | --- | --- |
-| 1.8.0〜1.8.1 | v14.0 | v14.0 | v12.0、v13.0、v13.1 → v14.0 |
+| 1.8.0〜1.8.2 | v14.0 | v14.0 | v12.0、v13.0、v13.1 → v14.0 |
 | 1.5.0〜1.7.0 | v13.0、v13.1 | v13.1 | v12.0、v13.0 → v13.1 |
 | 1.1.0〜1.4.1 | v13.0 | v13.0 | v12.0 → v13.0 |
 | 1.0.0〜1.0.1 | v12.0 | v12.0 | 同梱なし |
 
-1.8.1ではv14.0だけを直接開けます。**旧作品は原本を残し、StoryMapConverterで別名のv14.0に変換してください。** 戸・窓と雨戸の開閉状態は削除され、雨戸の有無は残ります。1.7.0以前ではv14.0を開けません。
+1.8.2ではv14.0だけを直接開けます。**旧作品は原本を残し、StoryMapConverterで別名のv14.0に変換してください。** 戸・窓と雨戸の開閉状態は削除され、雨戸の有無は残ります。1.7.0以前ではv14.0を開けません。
 
 1.5.0〜1.7.0でv13.0の作品を開いて保存すると、1.4.1では開けないv13.1になります。**1.4.1でも使う場合は「名前を付けて保存」で原本を残してください。**
 
 ### 保存形式別の公式サンプル
 
-1.8.1では **v14.0** の公式サンプルを「作品を開く」で直接開けます。v12.0・v13.0・v13.1のサンプルは、同梱のStoryMapConverterでv14.0に変換してから開いてください。
+1.8.2では **v14.0** の公式サンプルを「作品を開く」で直接開けます。v12.0・v13.0・v13.1のサンプルは、同梱のStoryMapConverterでv14.0に変換してから開いてください。
 
 | 保存形式 | 公式サンプル | 形式の仕様 |
 | --- | --- | --- |
@@ -66,10 +66,10 @@ StoryMapEditor 1.1.0以降のDMGに同梱しています。元の作品を残し
 
 ### インストールと初回起動
 
-GitHub Releasesで同じ版の `.dmg` と `.dmg.sha256` を同じフォルダに保存してください。ターミナルでそのフォルダに移動し、次のコマンドで照合できます。例は1.8.1です。
+GitHub Releasesで同じ版の `.dmg` と `.dmg.sha256` を同じフォルダに保存してください。ターミナルでそのフォルダに移動し、次のコマンドで照合できます。例は1.8.2です。
 
 ```sh
-shasum -a 256 -c StoryMapEditor-1.8.1-arm64.dmg.sha256
+shasum -a 256 -c StoryMapEditor-1.8.2-arm64.dmg.sha256
 ```
 
 `OK` と表示されたらDMGを開き、StoryMapEditorを「アプリケーション」フォルダにドラッグします。作品の変換や修復を行う場合は、同じDMGからStoryMapConverterもコピーしてください。照合に失敗した場合は開かず、入手元とファイルを確認してください。
@@ -88,13 +88,15 @@ StoryMapEditorとStoryMapConverterは、Developer IDによる署名とAppleの�
 
 ### 動作確認済み環境
 
-StoryMapEditor 1.8.1とStoryMapConverter 1.8.1をmacOS 27.2.1、Apple M6、メモリ32GBのMacで確認しました。ほかのApple Silicon搭載Macでの動作や、対応するmacOSの下限は未確認です。
+StoryMapEditor 1.8.2とStoryMapConverter 1.8.2をmacOS 27.2.1、Apple M6、メモリ32GBのMacで確認しました。ほかのApple Silicon搭載Macでの動作や、対応するmacOSの下限は未確認です。
 
 ### 作品の切り替えと上書き保護
 
 1.6.0では「作品を閲覧専用で開く」と「閲覧専用ウィンドウを開く」を廃止しました。アプリ一つにつき、開ける作品は一つです。「ファイル」→「作品を開く」で別の作品を選ぶと、同じウィンドウで切り替わります。
 
-開いた作品がほかで更新されると、上書きを中止します。編集中の内容を残すには「ファイル」→「名前を付けて保存」で別のファイル名を選んでください。
+開いた作品がほかで更新された場合や、保存結果を確認できなかった場合は、上書きを止めます。編集中の内容を残すには「ファイル」→「名前を付けて保存」で新しいファイル名を選んでください。
+
+「この作品の編集・移動・保存を停止しました」と表示された場合は、作業用データを読み書きできないため、別名保存もできません。作品を閉じると、作品ファイルに保存していない変更は失われます。
 
 ## MCP接続とトークン
 
@@ -234,6 +236,8 @@ StoryMapEditor 1.4.0以降の「表示 → 選択フィルター…」では、�
 | デスクトップ | `npm run test:desktop:editor` | `npm run test:desktop:converter` | `npm run test:desktop` |
 | MCP | `npm run test:mcp` | 対象外 | `npm run test:mcp` |
 
+保存・履歴や地域入場を複数のレイヤーで確認する場合は[組み合わせ試験](docs/test-and-specification.md#実装中の試験範囲)を使えます。仕様リンクと依存関係の検査は[実装・テストへの参照](docs/test-and-specification.md#実装テストへの参照)を参照してください。
+
 UTと画面なしSTでは `-- --layer L1` などを追加できます。例として `npm run test:converter -- --layer L1` は変換専用の保存・読み込みの単体テストを実行します。画面テストでは `-- --list` で対象を確認でき、`npm run test:ui:editor -- L6/png` のようにパスでも絞れます。
 
 ブラウザ・デスクトップ・MCP で失敗を追う場合は、例えば `npm run test:ui -- --reporter=failures` とすると、成功した各ケースの進捗を省き、失敗と再試行で成功したケース、最後の集計を表示します。実行対象や再試行回数は変わりません。
@@ -259,6 +263,8 @@ npm run test:mcp
 ```
 
 `npm run test:mcp` は `release/` の本体アプリを起動し、ローカルMCPの接続・認証・ツール応答を検証します。テストが専用の設定ディレクトリ、空きポート、トークン、試験用作品を用意するため、普段のMCP設定がオフでも実行できます。CodexやChatGPTへの接続設定は不要です。[公開ツール一覧と個別の応答例](docs/specs/L6/mcp/README.md)
+
+アプリのロジックを変更したときは、`npm run check:style` で差分を検査し、`npm run format` で変更したファイルを整形できます。対象の指定と自動修正の範囲は[コーディング規約](docs/coding-standards.md#書式の検査)を参照してください。
 
 レイヤー、ファイル名、fixture、実装・テストへのリンクの付け方は[仕様とテストの作成・更新ルール](docs/test-and-specification.md)を参照する。
 

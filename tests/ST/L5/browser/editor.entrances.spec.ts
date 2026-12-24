@@ -1,3 +1,7 @@
+/**
+ * @file 間取りで出入り口の構成を変更したときの番号や位置の保持と復元を確認する。
+ * @see [地域・間取りの基本編集](../../../../docs/specs/L5/editor.floorplan-editing.md)
+ */
 import { saved as saveDocument } from '../../../helpers/region-editor.ts';
 import { pngPath } from '../../../helpers/evidence.ts';
 import { setSwitch } from '../../../helpers/switch.ts';

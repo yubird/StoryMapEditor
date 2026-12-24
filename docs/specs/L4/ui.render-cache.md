@@ -26,7 +26,7 @@
 
 ## 間取り
 
-敷地は所属セルの集合で管理する。地形と床はそれぞれ同色の横連続セルをまとめ、層・倍率・DPI別の画像を保持する。敷地の外周と下地の関係は[間取りの描画順](ui.drawing-area.md#間取り)を参照する。
+敷地は所属セルの集合で管理する。施設形状の復元時に数値タイルがある場合はタイルを直接走査し、塗りの横連続区間と単線・二重枠の境界を一緒に求める。穴や離れた部分も含めて外周をつなぐ。地形と床はそれぞれ同色の横連続セルをまとめ、層・倍率・DPI別の画像を保持する。敷地の外周と下地の関係は[間取りの描画順](ui.drawing-area.md#間取り)を参照する。
 
 部分更新の対象は、敷地・地形・床材の通常ブラシと、階層接続／地下埋め戻しを含まない通常の消しゴム。下地のうち実際に変わったセルだけを通知する。線路は別描画なので、下地が変わらなければ下地画像を捨てない。
 
@@ -83,6 +83,15 @@
 
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
+| 実装 | `shapePaths / connectedEdge` | 形状の塗りと輪郭をまとめ、二重枠の角をつなぐ | [shape-paths.ts](../../../src/features/canvas/shape-paths.ts) |
+| テスト | 共通のブロック形状検索と編集後の更新 | 形状の編集後に検索結果が更新されることを確認する | [model.shape-index.test.ts](../../../tests/UT/L3/model.shape-index.test.ts) |
+| テスト | 製品版で地域・間取りのWorker画像生成 | 製品版で地域と間取りの画像生成回数を確認する | [ui.render-cache.worker.e2e.ts](../../../tests/ST/L4/desktop/ui.render-cache.worker.e2e.ts) |
+| テスト | 地域ブラシの生成待ちでも隣接する半透明名称範囲はちらつかない | 画像生成の前後でブラシに隣接する名称範囲の画素を比較する | [ui.render-cache.flicker.spec.ts](../../../tests/ST/L4/browser/ui.render-cache.flicker.spec.ts) |
+| テスト | 間取りの壁端キャッシュはT字・連続壁・逆向きと編集後の無効化に対応する | 壁の接合部の形状と編集後の再計算を照合する | [model.render-cache.floorplan.test.ts](../../../tests/UT/L3/model.render-cache.floorplan.test.ts) |
+| テスト | 凹形の部屋の名称位置と同数セル編集後の輪郭を更新する | 部屋の面積が同じでも形が変わったときの輪郭と名称位置を確認する | [model.render-cache.floorplan.test.ts](../../../tests/UT/L3/model.render-cache.floorplan.test.ts) |
+| テスト | 間取りだけのUndo／Redoで地域索引を継承し、地域自体の変更は拒否する | 間取りだけを戻すときに地域索引を再利用できる条件を確認する | [model.render-cache.floorplan.test.ts](../../../tests/UT/L3/model.render-cache.floorplan.test.ts) |
+| テスト | 上階の通常ブラシでは敷地参照を保ち、敷地変更時だけ同期する | 上階の編集で敷地の参照を更新する条件を確認する | [model.render-cache.floorplan.test.ts](../../../tests/UT/L3/model.render-cache.floorplan.test.ts) |
+| テスト | 形状キャッシュ：再利用・置換・穴・施設の移動と色変更 | 通常配列と数値層の二重枠、形状の再利用と置換を画素で照合する | [ui.shape-paths.spec.ts](../../../tests/ST/L4/browser/ui.shape-paths.spec.ts) |
 | 実装 | `MapBlocks / invalidateMapPixel` | 描画用の範囲を索引化し、画素変更を対象ブロックに通知する | [map-blocks.ts](../../../src/features/canvas/map-blocks.ts) |
 | テスト | 地域の概観で地形を塗り戻すと初期表示と再構築後の全画素に一致する | 低倍率の部分更新と再構築を比較 | [ui.render-cache.overview.spec.ts](../../../tests/ST/L4/browser/ui.render-cache.overview.spec.ts) |
 | 実装 | `CANVAS_METRICS / canvasToGrid / exportScale` | 描画、入力判定、PNG出力に共通する寸法と換算 | [metrics.ts](../../../src/features/canvas/metrics.ts) |

@@ -1,3 +1,7 @@
+/**
+ * @file 床材の範囲を編集した結果が敷地や既存の床材と整合することを確認する。
+ * @see [間取りの範囲編集](../../../../docs/specs/L5/editor.range-editing.md)
+ */
 import { test, expect, type Page } from '@playwright/test';
 import { confirm, clickCell, drag, saved, begin } from '../../../helpers/floorplan-editor.ts';
 

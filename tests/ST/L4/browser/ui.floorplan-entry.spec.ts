@@ -1,3 +1,7 @@
+/**
+ * @file 間取りの検証結果と読込状態に応じて地域や施設へ入れることを確認する。
+ * @see [地域と間取りの入場制限](../../../../docs/specs/L4/ui.region-entry.md)
+ */
 import { test, expect } from '@playwright/test';
 import { createPackageZip } from '../../../../src/features/persistence/package-zip.ts';
 import { packageFixture } from '../../../helpers/package.ts';

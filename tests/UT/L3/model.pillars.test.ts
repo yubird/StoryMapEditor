@@ -1,3 +1,7 @@
+/**
+ * @file 柱の配置が床や周囲の設置物、部屋の構成と整合する条件を確認する。
+ * @see [間取りの柱](../../../docs/specs/L5/editor.pillars.md)
+ */
 import { parseFloorplan } from '../../../src/features/floorplan/persistence.ts';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';

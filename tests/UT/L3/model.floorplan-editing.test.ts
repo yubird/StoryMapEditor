@@ -1,3 +1,8 @@
+/**
+ * @file 施設から引き継いだ敷地の中で壁や建具の位置関係を保って編集できることを確認する。
+ * @see [地域・間取りの基本編集](../../../docs/specs/L5/editor.floorplan-editing.md)
+ * @see [戸・窓の配置と設定](../../../docs/specs/L5/editor.fixtures.md)
+ */
 import { refreshPlanEntrances } from '../../../src/features/floorplan/entrances.ts';
 import { connectWalls } from '../../../src/features/floorplan/connect.ts';
 import { crossesWall, parallelTooClose, translateWall } from '../../../src/features/floorplan/walls.ts';

@@ -1,3 +1,7 @@
+/**
+ * @file 同じ地形が連続する範囲を名称範囲に変換し、取消やUndoで元に戻せることを確認する。
+ * @see [地形の連続範囲から名称範囲への変換](../../../../docs/specs/L5/editor.terrain-to-name-range.md)
+ */
 import { PAINTS } from '../../../../src/models/map.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';

@@ -8,5 +8,7 @@
 
 ## 読み方と更新
 
+- [コーディング規約](coding-standards.md)
+- [仕様とテストの作成・更新ルール](test-and-specification.md)
 - [文書の加筆・修正方針](../AGENTS.md#ドキュメントの加筆修正方針)
 - [起動・検証手順](../README.md#起動とアプリ出力)

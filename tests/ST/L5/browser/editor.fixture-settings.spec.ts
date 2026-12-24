@@ -1,3 +1,7 @@
+/**
+ * @file 壁の戸と塀の門を配置条件に従って連続で設置できることを確認する。
+ * @see [戸・窓の配置と設定](../../../../docs/specs/L5/editor.fixtures.md)
+ */
 import { test, expect, type Page } from '@playwright/test';
 import { confirm, drag, saved, applyOpeningPreset, begin } from '../../../helpers/floorplan-editor.ts';
 

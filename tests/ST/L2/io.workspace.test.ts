@@ -1,3 +1,7 @@
+/**
+ * @file 実ファイルで作業領域の所有者、世代、書き込み失敗と整理を確認する。
+ * @see [作品の作業領域](../../../docs/specs/L2/io.workspace.md)
+ */
 import assert from 'node:assert/strict';
 import { chmod, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';

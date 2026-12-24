@@ -1,3 +1,7 @@
+/**
+ * @file コメント本文と章の所属を編集したときの整合性を確認する。
+ * @see [コメントと一覧の操作](../../../docs/specs/L5/editor.comments.md)
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { editComment, moveComment, normalizeCommentText, reorderEntries, type WorkComment } from '../../../src/features/comments/model.ts';

@@ -1,3 +1,7 @@
+/**
+ * @file 作品内の圧縮項目の個別読込、破損や不正なパスの拒否、Node.jsとの相互読込を確認する。
+ * @see [保存・読み込みと互換処理](../../../docs/specs/L1/io.package-file.md)
+ */
 import { createZipArchiveSync, ZipBuffer, ZipEntry, zstdCompressSync, zstdDecompressSync } from 'node:zlib';
 import { test } from 'node:test';
 import { deepStrictEqual, rejects, strictEqual } from 'node:assert/strict';
@@ -33,7 +37,7 @@ test('Node.js が作った ZIP の DEFLATE と STORE を個別に読める', /**
   deepStrictEqual(Buffer.from(await zip.read('tiles/地形.png')), binary);
 });
 
-test('v13.0 の ZIP と Zstandard フレームを Node.js と双方向に読み書きできる', /** ZIP 内の実名、格納方式、展開結果を独立に照合する。@param なし @returns 検証完了 */ async () => {
+test('ZIPとZstandardフレームをNode.jsと双方向に読み書きできる', /** ZIP 内の実名、格納方式、展開結果を独立に照合する。@param なし @returns 検証完了 */ async () => {
   const path = 'regions/a/region.json', data = Buffer.from('{"name":"地域"}'), world = Buffer.from('{}');
   const bytes = Buffer.concat([...createZipArchiveSync([
     ZipEntry.createSync(path + '.zst', zstdCompressSync(data), { method: 'store' }),

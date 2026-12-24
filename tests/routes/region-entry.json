@@ -1,0 +1,14 @@
+{
+  "description": "地域への再入場とMCP照会で未保存の退避を優先し、検証状態と保存後の内容を確認する",
+  "files": [
+    "UT/L2/io.region-read.test.ts",
+    "ST/L2/io.workspace.test.ts",
+    "ST/L4/ui.region-validation.test.ts",
+    "ST/L4/browser/ui.region-entry.spec.ts",
+    "ST/L4/browser/ui.region-entry.package-open.spec.ts",
+    "ST/L5/browser/editor.package-open.spec.ts",
+    "ST/L2/desktop/io.workspace.e2e.ts",
+    "ST/L5/desktop/editor.region-document.e2e.ts",
+    "ST/L6/mcp/mcp.tools.e2e.ts"
+  ]
+}

@@ -1,3 +1,7 @@
+/**
+ * @file 変換画面での入力切替、検査結果の表示、不正入力からの復帰と縮尺変更時の承認解除を確認する。
+ * @see [StoryMapConverterの画面と操作制御](../../../../../docs/specs/L4/converter/converter.application.md)
+ */
 import { readFile } from 'node:fs/promises';
 import { WorkPackage } from '../../../../../src/features/persistence/work-package.ts';
 import { createPackageZip } from '../../../../../src/features/persistence/package-zip.ts';

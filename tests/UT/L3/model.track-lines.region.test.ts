@@ -1,3 +1,7 @@
+/**
+ * @file 地域で線路を描くときに既存線との接続や交差を判定し、確定前の下書きを区別することを確認する。
+ * @see [地域・間取りの線路編集](../../../docs/specs/L5/editor.track-lines.md)
+ */
 import { addFacility } from '../../../src/features/map/document.ts';
 import { point } from '../../../src/utils/grid.ts';
 import { TrackEditor } from '../../../src/features/track/editor.ts';

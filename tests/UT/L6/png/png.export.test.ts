@@ -1,3 +1,7 @@
+/**
+ * @file PNGの出力項目と階ごとの選択条件、フッターを含む寸法と倍率の計算を確認する。
+ * @see [PNG出力](../../../../docs/specs/L6/png/png.export.md)
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { contentKeys, emptyContent } from '../../../../src/features/export/content.ts';

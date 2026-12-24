@@ -1,3 +1,7 @@
+/**
+ * @file 直線ブラシが向きと幅に応じて図面内のセルを選ぶことを確認する。
+ * @see [ブラシ系共通仕様](../../../docs/specs/L5/editor.brush.md)
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { brushLine, lineFootprint } from '../../../src/features/brush/line.ts';

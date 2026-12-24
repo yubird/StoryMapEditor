@@ -1,3 +1,7 @@
+/**
+ * @file ペン曲線や直線の入力中に図面を移動しても意図しない選択が起きないことを確認する。
+ * @see [ブラシ系共通仕様](../../../../docs/specs/L5/editor.brush.md)
+ */
 import { enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { selectFacility } from '../../../helpers/canvas.ts';
 import {test,expect,type Page} from '@playwright/test';

@@ -1,3 +1,7 @@
+/**
+ * @file 名称の書字方向を保存し、縦書きの表示範囲に合わせて文字を省略することを確認する。
+ * @see [文字表示と行き先の設定](../../../docs/specs/L5/editor.text-settings.md)
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createDocument, addFacility } from '../../../src/features/map/document.ts';

@@ -1,3 +1,7 @@
+/**
+ * @file 作品内のタイルと圧縮項目の検証、未編集部分の保持と再読込後の編集差分の適用を確認する。
+ * @see [保存・読み込みと互換処理](../../../docs/specs/L1/io.package-file.md)
+ */
 import { cloneDrawing, pixelView, receivedDrawing, tileDrawing, tiledMask, tileLayer, workerDrawing } from '../../../src/models/tile-layer.ts';
 import type { CellKey } from '../../../src/models/map.ts';
 import { History } from '../../../src/features/history/history.ts';
@@ -47,7 +51,7 @@ async function storedEntries(blob: Blob): Promise<Map<string, { method: number; 
   return entries;
 }
 
-test('v13.0は地域・間取りのJSONと目録をZstandardにし、全項目をSTOREで保存する', /** 格納方式、展開結果、未編集項目の引き継ぎを確認する。@param なし @returns 完了 */ async () => {
+test('地域・間取りのJSONと目録をZstandardで圧縮し、全項目をSTOREで保存する', /** 格納方式、展開結果、未編集項目の引き継ぎを確認する。@param なし @returns 完了 */ async () => {
   const files = await sampleFiles(), archive = await createPackageZip(files, true, true);
   const work = await WorkPackage.open(archive), original = await storedEntries(archive);
   const resaved = await work.encodeWorld(work.drawingBase(), '2026-11-25T00:00:00Z');
@@ -69,7 +73,7 @@ test('v13.0は地域・間取りのJSONと目録をZstandardにし、全項目�
   }
 });
 
-test('Zstandardの地域項目を含むv13.0は混在した格納方式と壊れたフレームを拒否する', /** 不正な圧縮データを通常の読み込み口で検証する。@param なし @returns 完了 */ async () => {
+test('地域項目の圧縮方式の混在と壊れたZstandardフレームを拒否する', /** 不正な圧縮データを通常の読み込み口で検証する。@param なし @returns 完了 */ async () => {
   const files = await storedEntries(await createPackageZip(await sampleFiles(), true, true));
   const payloads = new Map<string, Uint8Array<ArrayBuffer>>();
   for (const [name, { bytes }] of files) payloads.set(name, bytes);
@@ -87,7 +91,7 @@ test('Zstandardの地域項目を含むv13.0は混在した格納方式と壊れ
   await assert.rejects(broken.read(name.slice(0, -4)), /Zstandardのフレームの終端/);
 });
 
-test('v13.0は端のタイルと重なる名称範囲を復元し、未編集間取りのタイルを保存で引き継ぐ', /** ワールド・地域・間取りの保存往復を確認する。@param なし @returns 完了 */ async () => {
+test('端のタイルと重なる名称範囲を復元し、未編集間取りのタイルを保存で引き継ぐ', /** ワールド・地域・間取りの保存往復を確認する。@param なし @returns 完了 */ async () => {
   const files = await sampleFiles(), source = await createPackageZip(files, true), work = await WorkPackage.open(source);
   assert.equal(work.drawingBase().drawing.paint['129,3'], 'water');
   const id = work.regions[0].id, { document, store } = await work.loadRegion(id);
@@ -115,7 +119,7 @@ test('v13.0は端のタイルと重なる名称範囲を復元し、未編集間
   assert.equal(editedPlan.floors[cell], 'tatami');
 });
 
-test('v13.0の地域は目録にあるタイルの欠落と重なりを拒否する', /** 地域検証で不正な入力を弾く。@param なし @returns 完了 */ async () => {
+test('地域の目録にあるタイルの欠落と重なりを拒否する', /** 地域検証で不正な入力を弾く。@param なし @returns 完了 */ async () => {
   const files = await sampleFiles(), source = await WorkPackage.open(await createPackageZip(files, true)), id = source.regions[0].id;
   const path = 'tiles/regions/' + id + '/index.json';
   const index = JSON.parse(new TextDecoder().decode(files.get(path)!));
@@ -138,7 +142,7 @@ test('v13.0の地域は目録にあるタイルの欠落と重なりを拒否す
 });
 
 
-test('v13.0の保存は残ったタイルIDとPNGを維持し、未使用PNGを除く', /** 削除・追加後の目録と保存元の保持を確認する。@param なし @returns 完了 */ async () => {
+test('保存時に残ったタイルIDとPNGを維持し、未使用PNGを除く', /** 削除・追加後の目録と保存元の保持を確認する。@param なし @returns 完了 */ async () => {
   const sample = await WorkPackage.open(await createPackageZip(await sampleFiles(), true));
   const state = worldState(sample.drawingBase().info), date = '2026-11-25T00:00:00Z';
   state.drawing.paint = { '1,1': 'water', '129,1': 'forest', '1,129': 'earth' };
@@ -158,7 +162,7 @@ test('v13.0の保存は残ったタイルIDとPNGを維持し、未使用PNGを�
   assert.ok((await original.copyFiles()).has('tiles/world/terrain/2.png'));
 });
 
-test('v13.0の保存は任意座標の既存タイルを維持し、隣接する新規セルを重ねずに収録する', /** 任意位置のタイルと周辺の空き領域に保存する。@param なし @returns 完了 */ async () => {
+test('任意座標の既存タイルを維持し、隣接する新規セルを重ねずに保存する', /** 任意位置のタイルと周辺の空き領域に保存する。@param なし @returns 完了 */ async () => {
   const sample = await WorkPackage.open(await createPackageZip(await sampleFiles(), true));
   const state = worldState(sample.drawingBase().info), date = '2026-11-25T00:00:00Z';
   state.drawing.paint = { '129,1': 'forest' };

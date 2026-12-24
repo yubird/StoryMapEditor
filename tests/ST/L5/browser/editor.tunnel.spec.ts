@@ -1,3 +1,7 @@
+/**
+ * @file 地域のトンネル編集が配置制限を守り、確定内容を履歴と保存に反映することを確認する。
+ * @see [地域のトンネル編集](../../../../docs/specs/L5/editor.tunnel.md)
+ */
 import { test, expect, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { createDocument, addFacility } from '../../../../src/features/map/document.ts';

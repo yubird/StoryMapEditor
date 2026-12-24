@@ -1,3 +1,7 @@
+/**
+ * @file 変形した施設と名称範囲の面積が実際の占有範囲に一致することを確認する。
+ * @see [地域・間取りの基本編集](../../../../docs/specs/L5/editor.floorplan-editing.md)
+ */
 import { enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { selectFacility, selectCanvasAt } from '../../../helpers/canvas.ts';
 import { test, expect, type Page } from '@playwright/test';

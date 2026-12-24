@@ -1,3 +1,7 @@
+/**
+ * @file 壁と塀を描き分け、押し方に応じてツールを切り替えられることを確認する。
+ * @see [アプリの画面とメニュー](../../../../docs/specs/L4/ui.application-menu.md)
+ */
 import { pngPath } from '../../../helpers/evidence.ts';
 import { refreshPlanEntrances } from '../../../../src/features/floorplan/entrances.ts';
 import { test, expect, type Page } from '@playwright/test';

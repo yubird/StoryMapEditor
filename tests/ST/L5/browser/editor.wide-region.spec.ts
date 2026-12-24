@@ -1,3 +1,7 @@
+/**
+ * @file 大きな地域でも図面の端まで編集して表示内容を保存できることを確認する。
+ * @see [地域・間取りの基本編集](../../../../docs/specs/L5/editor.floorplan-editing.md)
+ */
 import { pngPath } from '../../../helpers/evidence.ts';
 import { returnToMap, enterFloorplan, selectFacility, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { SITE_LIMIT_MESSAGE } from '../../../../src/features/floorplan/site-limits.ts';
@@ -14,7 +18,7 @@ import { key, point } from '../../../../src/utils/grid.ts';
 async function confirm(page: Page): Promise<void> { await page.getByRole('dialog').getByRole('button', { name: '作成', exact: true }).click(); }
 /** 入力ファイルを開く。@param page 画面 @param doc 文書 @returns 完了 */
 async function load(page: Page, doc: ReturnType<typeof createDocument>): Promise<void> {
-  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'phase7.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page);
+  await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'wide-region.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) }); await enterRegionFromWorld(page);
 }
 /** 最大長方形を作成し、全体表示・実寸表示・保存を確認する。@param fixture 画面 @returns 完了 */
 async function maximum({ page }: { page: Page }): Promise<void> {
@@ -52,7 +56,7 @@ async function broadPaint({ page }: { page: Page }): Promise<void> {
   expect(await page.evaluate(originColor)).toEqual([180, 198, 231]); await page.getByRole('button', { name: '戻す', exact: true }).click(); expect(await page.evaluate(originColor)).toEqual([226, 239, 217]);
   await page.getByRole('button', { name: 'やり直す', exact: true }).click(); await expect.poll(/** 再描画完了後の画素を確認する。@param なし @returns RGB */ async () => page.evaluate(originColor)).toEqual([180, 198, 231]);
   await page.getByRole('button', { name: '全体表示', exact: true }).click(); await page.getByRole('button', { name: '拡大', exact: true }).click(); await page.getByRole('button', { name: '縮小', exact: true }).click();
-  await page.screenshot({ path: pngPath('phase7-wide-paint.png') });
+  await page.screenshot({ path: pngPath('region-wide-paint.png') });
   /** スクロールを大きく移動して戻し、内容キャッシュの再利用を確認する。@param なし @returns なし */
   function panRoundtrip(): void { const stage = document.querySelector<HTMLElement>('#stage')!; stage.scrollTo(10000, 10000); stage.scrollTo(480, 480); }
   await page.evaluate(panRoundtrip);

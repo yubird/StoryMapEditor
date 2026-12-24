@@ -30,7 +30,8 @@
 
 | 種別 | 処理名・ケース名 | 概要 | リンク |
 | --- | --- | --- | --- |
+| 実装 | `WorldEditor.draftUsages / WorldWorkStorage.draftUsageSource` | 編集中・退避済み・保存済みの地域から下書きの使用先を調べる | [editor.ts](../../../src/modes/world/editor.ts)・[work-storage.ts](../../../src/modes/world/work-storage.ts) |
 | 実装 | `adjust`・`finishAdjustment` | 現在の配置を複製し、確定時だけ変更を適用する | [下書き画像パネル](../../../src/features/draft-images/controller.ts) |
 | 実装 | `adjustDraft` | 図面上の操作、キー入力の制限、終了時の画面復帰を扱う | [調整操作](../../../src/features/draft-images/adjust.ts) |
 | 実装 | `beginDraftFilter` | 調整用の表示条件を通常の選択条件から分離する | [選択フィルター](../../../src/features/selection-filter/model.ts) |
-| テスト | 下書き画像の割り当て・調整・参照切れと再指定を3モードで保存する | 各図面での調整や、Escape 後のワールドのパレットとフォーカスの復帰を確認する | [デスクトップ試験](../../../tests/ST/L5/desktop/editor.draft-images.e2e.ts) |
+| テスト | 下書き画像の割り当て・調整・参照切れと再指定を3モードで保存する | 各図面での調整、間取りとワールドでの使用先名、Escape 後のワールドのパレットとフォーカスの復帰を確認する | [デスクトップ試験](../../../tests/ST/L5/desktop/editor.draft-images.e2e.ts) |

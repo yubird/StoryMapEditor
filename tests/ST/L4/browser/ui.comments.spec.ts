@@ -1,3 +1,7 @@
+/**
+ * @file コメントの初期設定、一覧の展開と並べ替え、検証に失敗した図面への移動制限を確認する。
+ * @see [コメントと一覧の操作](../../../../docs/specs/L5/editor.comments.md)
+ */
 import { singleFloorplanFixture } from '../../../helpers/package.ts';
 import { encodeFixture, TEST_REGION_ID } from '../../../helpers/package-codec.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';

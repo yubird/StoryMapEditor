@@ -1,28 +1,18 @@
+/**
+ * @file 行き先の配置条件と、下地の変更や保存に伴う位置の扱いを確認する。
+ * @see [文字表示と行き先の設定](../../../docs/specs/L5/editor.text-settings.md)
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { addEdge, addFacility, createDocument, deleteLine } from '../../../src/features/map/document.ts';
 import { canPlaceDirection, directionAt, directionCell, moveDirection, refreshDirectionWarnings, snapDirection, directionFootprint } from '../../../src/features/directions/markers.ts';
-import { eraseTrackCell } from '../../../src/features/track/geometry.ts';
 import { paintTerrain } from '../../../src/features/brush/stairs.ts';
-import { createFloorplan } from '../../../src/features/floorplan/document.ts';
-import { parseMapModel, validateFixedDivision } from '../../../src/features/persistence/files.ts';
+import { parseMapModel } from '../../../src/features/persistence/files.ts';
 import { History } from '../../../src/features/history/history.ts';
 import { encodePackage } from '../../../src/features/persistence/package-file.ts';
 import { readPackageModel } from '../../helpers/package.ts';
 import { key, point, position, rectangle } from '../../../src/utils/grid.ts';
-import type { DirectionMarker } from '../../../src/models/map.ts';
-
-/** 分岐を線分で表し、両モードの保存と独立した消去を確認する。@param なし @returns 完了 */
-async function trackPoints(): Promise<void> {
-  const doc = createDocument(16, 16), facility = addFacility(doc, 2, 2), plan = createFloorplan(doc, facility, false); facility.floorplan = plan;
-  for (const surface of [doc, plan]) surface.trackLines = [
-    { id: 'main', start: point(4, 4, 4), end: point(20, 4, 4) },
-    { id: 'branch', start: point(12, 4, 4), end: point(12, 16, 4), startConnection: { trackId: 'main' } },
-  ];
-  assert.deepEqual(await readPackageModel(await encodePackage(doc, new Map())), doc);
-  eraseTrackCell(doc, { x: 6, y: 4 }); assert.equal(doc.trackLines!.length, 1); assert.equal(doc.trackLines![0].startConnection, undefined); assert.equal(plan.trackLines!.length, 2);
-}
-test('分岐線の両モード保存と分岐元の消去・接続解除', trackPoints);
+import { type DirectionMarker } from '../../../src/models/map.ts';
 
 /** 行き先の設置条件、警告の持続、移動による解除を検証する。@param なし @returns 完了 */
 function directionWarnings(): void {
@@ -117,18 +107,3 @@ async function directionPersistence(): Promise<void> {
   raw.directions = []; raw.tracks[key(0, 0)] = { kind: 'single', point: 'yes' }; assert.throws(readInvalid);
 }
 test('行き先の行列追従・Undo/Redo・保存往復・省略時と不正値の検証', directionPersistence);
-
-/** 地域と各階で4以外の保存値を拒否する。@param なし @returns なし */
-function fixedDivision(): void {
-  const doc = createDocument(), facility = addFacility(doc, 2, 2); facility.floorplan = createFloorplan(doc, facility, false);
-  assert.doesNotThrow(/** 4分割を読み込む。@param なし @returns 文書 */ () => validateFixedDivision(parseMapModel(JSON.stringify(doc))));
-  for (const division of [1, 2] as const) {
-    const map = structuredClone(doc); map.division = division;
-    assert.throws(/** 地域の旧分割を読み込む。@param なし @returns 文書 */ () => validateFixedDivision(map), /分割/);
-    const plan = structuredClone(doc); plan.facilities[0].floorplan!.division = division;
-    assert.throws(/** 間取りの旧分割を読み込む。@param なし @returns 文書 */ () => validateFixedDivision(plan), /分割/);
-    const upper = structuredClone(doc); upper.facilities[0].floorplan!.upperFloors = [{ ...structuredClone(upper.facilities[0].floorplan!), level: '2階', division }];
-    assert.throws(/** 上階の旧分割を読み込む。@param なし @returns なし */ () => validateFixedDivision(upper), /分割/);
-  }
-}
-test('地域と間取りの保存データは4分割のみ受理する', fixedDivision);

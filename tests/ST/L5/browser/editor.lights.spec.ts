@@ -1,3 +1,7 @@
+/**
+ * @file 地域と間取りでの光源の配置、壁や天井の条件に応じた設置制限とプリセットの編集を確認する。
+ * @see [家具・景観・駅と光源](../../../../docs/specs/L5/editor.placed-objects.md)
+ */
 import { selectStructure } from '../../../../src/features/floorplan/structure-selection.ts';
 import { enclosure, structureDocument } from '../../../helpers/structure.ts';
 import { deleteUpperFloor } from '../../../../src/features/floorplan/levels.ts';

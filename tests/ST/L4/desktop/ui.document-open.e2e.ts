@@ -1,3 +1,7 @@
+/**
+ * @file 製品版での作品の新規作成、切替、終了とFinderからの読込時に未保存の編集を保護することを確認する。
+ * @see [作品を開く・閉じる](../../../../docs/specs/L4/ui.document-open.md)
+ */
 import { pngPath } from '../../../helpers/evidence.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { selectFacility, enterFloorplan, enterRegionFromWorld, canvasPoint } from '../../../helpers/canvas.ts';

@@ -1,3 +1,7 @@
+/**
+ * @file 地域と間取りで選んだブラシ幅どおりに塗れることを確認する。
+ * @see [ブラシ系共通仕様](../../../../docs/specs/L5/editor.brush.md)
+ */
 import { saved } from '../../../helpers/editor-workspace.ts';
 import { enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { selectFacility } from '../../../helpers/canvas.ts';

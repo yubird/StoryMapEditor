@@ -1,3 +1,7 @@
+/**
+ * @file 製品版の作業領域の所有者分離と検証済みデータの利用、終了時の整理を確認する。
+ * @see [作品の作業領域](../../../../docs/specs/L2/io.workspace.md)
+ */
 import { namedRegionFixture } from '../../../helpers/package.ts';
 import { encodeFixture } from '../../../helpers/package-codec.ts';
 import { test, expect, _electron } from '@playwright/test';

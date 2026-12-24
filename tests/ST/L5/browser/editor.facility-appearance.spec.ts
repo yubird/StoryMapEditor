@@ -1,3 +1,7 @@
+/**
+ * @file 施設の登場状態とパレット指定を独立に編集して復元できることを確認する。
+ * @see [ブラシの塗りつぶしと名前付きパレット](../../../../docs/specs/L5/editor.brush-fill-and-palettes.md)
+ */
 import { saved } from '../../../helpers/region-editor.ts';
 import { pngPath } from '../../../helpers/evidence.ts';
 import { canvasPoint, selectFacility, enterRegionFromWorld } from '../../../helpers/canvas.ts';

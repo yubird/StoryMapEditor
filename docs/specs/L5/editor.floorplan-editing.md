@@ -98,6 +98,8 @@ OSの「編集」から上下左右の端に空白の行・列を追加する。
 
 通常ドラッグは本体と名称を分割セル単位で一緒に移動し、Command／Ctrl＋ドラッグは名称位置だけを調整する。形状変更・矩形の拡縮では原点からの名称位置を維持する。「名称を中央に戻す」で現在の形状の中央へ配置する。描画範囲外への配置・移動・形状変更と、駅と施設または駅同士が重なる操作は拒否する。一般施設同士は重ねられる。線路との関係は[線路](editor.track-lines.md#線路)の制約を適用する。間取りの駅の制約は[設置物仕様](editor.placed-objects.md#間取りの駅)を参照する。
 
+施設や名称範囲を選択したとき、右ペインの面積は実際に占める分割セル数から求める。外接長方形内の空白は面積に含めない。
+
 右下アンカーで施設・駅・家具・景観を拡縮する間、アンカー付近に外接幅×高さを「基準セル数.余りの分割セル数」で表示する。4分割で幅17・高さ8分割セルなら「4.1 × 2.0」となる。小数やメートル値ではない。終了・取消で消え、保存・PNGには含めない。
 
 地域マップで施設・駅を選択すると「間取りを編集」「表示を設定」「色を選択」「形状を変更」「出入り口の設定」「施設を削除」または「駅を削除」の順に表示する。施設の登場状態は「選択中」の末尾の「登場済み」スイッチまたは右クリックメニューの「登場／未登場を切替」で変更する。どちらの操作も1回のUndoで戻せる。駅は対象外とする。
@@ -124,7 +126,7 @@ Shiftを押したままクリックすると候補を初期形状として名称
 
 ## 壁・部屋
 
-壁・塀は水平・垂直に描き、分割セル交点へ揃える。選択ツールの通常ドラッグで建具ごと平行移動する。長さは両端アンカーで変更する。カットで分割し、Shift＋クリックで1区間ずつ消去できる。描画時には自動統合せず、「塀・壁を接続」の確認後に統合する。
+壁・塀は水平・垂直に描き、分割セル交点へ揃える。選択ツールの通常ドラッグで建具ごと平行移動する。長さは両端アンカーで変更する。伸縮後の範囲に収まる建具は図面上の位置を保つ。カットで分割し、Shift＋クリックで1区間ずつ消去できる。描画時には自動統合せず、「塀・壁を接続」の確認後に統合する。
 
 窓・戸があることだけを理由に、壁の全削除・1区間消去・消しゴムで確認を出さない。長さが残る壁の短縮で建具が収まらなくなる場合は確認する。部屋の閉塞を失う編集の設定解除確認や、梯子の親壁撤去時の接続確認は別に行う。操作全体をUndoで戻せる。
 
@@ -160,6 +162,26 @@ Shiftを押したままクリックすると候補を初期形状として名称
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
 | 実装 | `placementCells / drawInitialPlacement` | 3モード共通の初期形状と配置候補の描画 | [initial-placement.ts](../../../src/features/placed-assets/initial-placement.ts) |
+| 実装 | `formatShapeMeasurements` | 占有面積と外接寸法を求める | [area.ts](../../../src/features/canvas/area.ts) |
+| 実装 | `resizeWallFixtures` | 伸縮後の壁に残る建具と除く建具を分ける | [wall-resize.ts](../../../src/features/floorplan/wall-resize.ts) |
+| テスト | 施設出入り口の方向・上限・形状追従・保存検証 | 地域の施設外形と出入り口の配置条件を照合する | [model.entrances.region.test.ts](../../../tests/UT/L3/model.entrances.region.test.ts) |
+| テスト | 地域のShift列選択・外周切詰め・キャンセル・Undo/Redo | 連続した列を選択して外周を削除し、取消と再実行の結果を比べる | [ui.line-selection.spec.ts](../../../tests/ST/L4/browser/ui.line-selection.spec.ts) |
+| テスト | 道路だけ・地形だけ・両方の消去を地域と間取りで選択 | 地形と道路が重なる位置で対象を選び分ける | [editor.erase-roads.spec.ts](../../../tests/ST/L5/browser/editor.erase-roads.spec.ts) |
+| テスト | 施設・地域の駅のアンカー操作中に基準セルと分割セル数を表示 | 外接寸法を基準セルと端数に分けて表示する | [editor.resize-size.spec.ts](../../../tests/ST/L5/browser/editor.resize-size.spec.ts) |
+| テスト | 変形した施設・名称範囲の実面積を右ペインへ表示 | 凹形の空白を除いた面積を画面で照合する | [editor.shape-area.spec.ts](../../../tests/ST/L5/browser/editor.shape-area.spec.ts) |
+| テスト | 壁・塀の両端を角でも選択中の線だけ伸縮し建具位置・削除確認・履歴を維持する | 動かした端の外に出る建具だけを削除対象にする | [editor.wall-resize.spec.ts](../../../tests/ST/L5/browser/editor.wall-resize.spec.ts) |
+| テスト | 寝室と押入れを一部屋として認識し内部壁・建具と補足を移動コピーする | 一室にまとめた閉塞空間の内部要素を保つ | [model.composite-rooms.test.ts](../../../tests/UT/L3/model.composite-rooms.test.ts) |
+| テスト | 全出入り口の番号・方向・並び順を取得し、マップ変更から独立 | 取得後に地域を変更しても間取り側の出入り口を保つ | [model.entrances.floorplan.test.ts](../../../tests/UT/L3/model.entrances.floorplan.test.ts) |
+| テスト | 接続道路を全方向・両道路種別で初期生成、敷地を維持、接続なし・継承なしは空 | 道路の接続と引き継ぎ指定で初期状態を切り替える | [model.erase-and-roads.floorplan.test.ts](../../../tests/UT/L3/model.erase-and-roads.floorplan.test.ts) |
+| テスト | 引き継ぎは凹凸・穴・負のセルと道路を維持し出入り口方向を取得 | 初回作成で施設の形状と道路を引き継ぐ | [model.floorplan-editing.test.ts](../../../tests/UT/L3/model.floorplan-editing.test.ts) |
+| テスト | 行列のShift基点・逆方向・軸変更・右クリック | 連続選択の始点と選択の維持条件を確認する | [model.line-selection.test.ts](../../../tests/UT/L3/model.line-selection.test.ts) |
+| テスト | 地形ブラシを共有し線分線路と土間を区別 | 間取りで地形と線路や床材を区別する | [model.plan-environment.test.ts](../../../tests/UT/L3/model.plan-environment.test.ts) |
+| テスト | セル寸法は基準セル数と余りの分割セル数で表す | 余りを分割セル単位で表示する | [model.resize-size.test.ts](../../../tests/UT/L3/model.resize-size.test.ts) |
+| テスト | 閉塞部屋と共有壁コピー・床・逆向き建具・保存 | 閉塞した部屋のコピーで共有壁と建具の位置を確認する | [model.rooms.test.ts](../../../tests/UT/L3/model.rooms.test.ts) |
+| テスト | 床材の保存と廃止した通行指定・廊下素材の拒否 | 床材と廃止した指定を区別する | [model.walkability.test.ts](../../../tests/UT/L3/model.walkability.test.ts) |
+| テスト | 壁・塀の両端伸縮は四方向で建具の絶対位置を維持し範囲外だけ削除する | 伸縮後の範囲と各建具の位置を照合する | [model.wall-resize.test.ts](../../../tests/UT/L3/model.wall-resize.test.ts) |
+| テスト | 名称範囲から未登場・出入り口なしの施設に変換し保存と履歴を維持 | 保存した作品を開き、変換した施設と出入り口を確認する | [editor.name-to-facility.spec.ts](../../../tests/ST/L5/browser/editor.name-to-facility.spec.ts) |
+| テスト | 駅・施設の出入り口は個別追加削除・0個保存・再追加・Undo／Redoが可能 | 保存した作品を開き、出入り口0件の状態と再追加を確認する | [editor.facility-resize.spec.ts](../../../tests/ST/L5/browser/editor.facility-resize.spec.ts) |
 | テスト | Shift設置は地形・名称範囲・施設が囲む内側を初期形状にする | 囲いを構成するセルを除き、候補と保存形状を照合する | [editor.shape-brush.spec.ts](../../../tests/ST/L5/browser/editor.shape-brush.spec.ts) |
 | 実装 | `Editor / FloorplanEditor` | 地域と間取りのツール操作を処理する | [editor.ts](../../../src/app/editor.ts)、[editor.ts](../../../src/modes/floorplan/editor.ts) |
 | 実装 | `getToolAvailability` | 表示階に応じて敷地・地形・床材・掘削ツールの利用可否を判定する | [tool-groups.ts](../../../src/components/tool-groups.ts) |
@@ -183,7 +205,7 @@ Shiftを押したままクリックすると候補を初期形状として名称
 | テスト | 施設超過警告マーク・ホバー・上限内復帰・Undo・引き継ぎ選択不可 | 施設の形状変更を確定したときの警告、上限内への復帰と間取りの引き継ぎ制限を確認する | [editor.wide-region.spec.ts](../../../tests/ST/L5/browser/editor.wide-region.spec.ts) |
 | テスト | 壁の削除で共有する部屋を確認解除・影響のない部屋と床を保持・取消とUndo／Redo | 壁削除時の部屋登録解除・取消と、他の部屋と床の保持を確認する | [editor.walls.spec.ts](../../../tests/ST/L5/browser/editor.walls.spec.ts) |
 | テスト | 床材を壁越しに移動・右下アンカーで拡縮し既存床材との重複を拒否 | 床材の移動・拡縮と既存床材との重複拒否を確認する | [editor.floor-materials.spec.ts](../../../tests/ST/L5/browser/editor.floor-materials.spec.ts) |
-| テスト | 9.0では通行指定を除き床を編集・保存できる | 廃止したツール・消去項目がなく、床の編集・保存・Undo・再読込ができることを確認する | [editor.walkability.spec.ts](../../../tests/ST/L5/browser/editor.walkability.spec.ts) |
+| テスト | 床を編集・保存しても下地を保ち、通行指定を追加しない | 廃止したツール・消去項目がなく、床の編集・保存・Undo・再読込ができることを確認する | [editor.walkability.spec.ts](../../../tests/ST/L5/browser/editor.walkability.spec.ts) |
 | テスト | 共通消しゴムの建具即時削除・敷地拒否・複合消去・一括Undo | 消しゴムの対象指定と複合消去のUndoを確認する | [editor.erase-and-roads.spec.ts](../../../tests/ST/L5/browser/editor.erase-and-roads.spec.ts) |
 | テスト | 2〜5階の解放・上限の上り無効・下り接続・参考表示・保存PNG | 階の解放と上限、上層での敷地・水域の非表示、隣接階の参考表示、保存とPNGを確認する | [editor.upper-floors.spec.ts](../../../tests/ST/L5/browser/editor.upper-floors.spec.ts) |
 | テスト | 全階で通行指定の編集を廃止し上階の床を独立に編集できる | 上階での床材の追加・消去とUndoを確認する | [editor.upper-floors.spec.ts](../../../tests/ST/L5/browser/editor.upper-floors.spec.ts) |

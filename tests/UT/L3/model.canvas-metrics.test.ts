@@ -1,3 +1,7 @@
+/**
+ * @file 表示倍率や画素密度が変わっても描画と操作判定が同じ座標と寸法を使うことを確認する。
+ * @see [描画キャッシュ・共通寸法](../../../docs/specs/L4/ui.render-cache.md)
+ */
 import { snapObject } from '../../../src/features/placed-assets/object-snap.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

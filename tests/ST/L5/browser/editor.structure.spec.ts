@@ -1,13 +1,18 @@
+/**
+ * @file 建物の登録・移動・コピーと全階の範囲、確認モードと履歴を検証する。
+ * @see [建物の登録と構造選択](../../../../docs/specs/L5/editor.structure-selection.md)
+ */
+import { downloadWork, openSavedWork } from '../../../helpers/editor-workspace.ts';
 import { pngPath } from '../../../helpers/evidence.ts';
 import { loadPackageFloorplan } from '../../../../src/features/persistence/package-file.ts';
 import {test,expect,type Page} from '@playwright/test';
-import { saved } from '../../../helpers/floorplan-editor.ts';
+import { saved, readSavedModel } from '../../../helpers/floorplan-editor.ts';
 import {encodeFixture,makeTestFixture} from '../../../helpers/package-codec.ts';
 import {point} from '../../../../src/utils/grid.ts';
 import {readFile} from 'node:fs/promises';
 import {removeLayout} from '../../../../src/features/floorplan/connection-layout.ts';
 import {fixtureReviewDocument,structureDocument} from '../../../helpers/structure.ts';
-import { switchFloor, canvasPoint,selectFacility,enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
+import { switchFloor, canvasPoint, enterFirstFloorplan } from '../../../helpers/canvas.ts';
 import type {MapDocument} from '../../../../src/models/map.ts';
 import { WorkPackage } from '../../../../src/features/persistence/work-package.ts';
 /** 検証用文書を読み込む。@param page 画面 @param doc 文書 @param highWindow 上端240cmの実寸窓を追加するか @returns 完了 */
@@ -19,7 +24,10 @@ async function open(page:Page,doc:MapDocument,highWindow=false):Promise<void>{
     presets.windows.push({id:crypto.randomUUID(),name:'高窓',configuration:{fitToCeiling:false,treatment:'opening',sillHeightCm:100,openingHeightCm:140}});
     buffer = Buffer.from(await (await work.replaceFixturePresets(presets)).arrayBuffer());
   }
-  await page.goto('/');await page.locator('#file').setInputFiles({name:'structure.smepkg',mimeType:'application/x-smepkg',buffer});await enterRegionFromWorld(page);await selectFacility(page,doc.facilities[0],doc.division);await enterFloorplan(page);}
+  await page.goto('/');
+  await openSavedWork(page, buffer, 'structure.smepkg');
+  await enterFirstFloorplan(page, doc);
+}
 /** 選択ツールを長押しして構造モードを選ぶ。@param page 画面 @returns 完了 */
 async function mode(page:Page):Promise<void>{await openModes(page);await page.getByRole('menuitem',{name:'建物を選択',exact:true}).click();}
 /** 選択モードのメニューを長押しで開く。@param page 画面 @returns 完了 */
@@ -35,7 +43,13 @@ async function registerBuilding(page:Page,x=10,y=10,name='本館',height=220):Pr
 /** 長押し・選択取消・コピー・地形消去・履歴・保存を確認する。@param fixture 画面 @returns 完了 */
 async function copyWorkflow({page}:{page:Page}):Promise<void>{
  await open(page,structureDocument());await registerBuilding(page);const original=await saved(page);await mode(page);await click(page,10,10);await expect(page.getByRole('dialog')).toBeHidden();await page.keyboard.press('Escape');await expect(page.locator('#selection-info')).toContainText('選択されていません');expect((await saved(page)).facilities[0].floorplan).toEqual(original.facilities[0].floorplan);
- await click(page,10,10);await operation(page,'コピー');await page.screenshot({path:pngPath('structure-selection.png')});await drag(page,[10,10],[58,58]);await expect(page.getByRole('dialog')).toBeHidden();let result=await saved(page),root=result.facilities[0].floorplan!;expect(root.connections).toHaveLength(6);expect(root.rooms.map(/** 部屋名を取る。@param room 部屋 @returns 名前 */room=>room.name)).toEqual(['本館','本館']);expect(root.floors['10,10']).toBe('wood');expect(root.floors['58,58']).toBe('wood');expect(root.paint['58,58']).toBeUndefined();expect(root.paint['10,10']).toBe('forest');await page.getByRole('button',{name:'戻す',exact:true}).click();expect((await saved(page)).facilities[0].floorplan).toEqual(original.facilities[0].floorplan);await page.getByRole('button',{name:'やり直す',exact:true}).click();await open(page,result);expect((await saved(page)).facilities[0].floorplan).toEqual(root);
+ await click(page,10,10);await operation(page,'コピー');await page.screenshot({path:pngPath('structure-selection.png')});await drag(page,[10,10],[58,58]);await expect(page.getByRole('dialog')).toBeHidden();
+ const savedWork = await downloadWork(page);
+ let result = await readSavedModel(savedWork),root=result.facilities[0].floorplan!;expect(root.connections).toHaveLength(6);expect(root.rooms.map(/** 部屋名を取る。@param room 部屋 @returns 名前 */room=>room.name)).toEqual(['本館','本館']);expect(root.floors['10,10']).toBe('wood');expect(root.floors['58,58']).toBe('wood');expect(root.paint['58,58']).toBeUndefined();expect(root.paint['10,10']).toBe('forest');await page.getByRole('button',{name:'戻す',exact:true}).click();expect((await saved(page)).facilities[0].floorplan).toEqual(original.facilities[0].floorplan);await page.getByRole('button',{name:'やり直す',exact:true}).click();
+ await page.goto('/');
+ await openSavedWork(page, savedWork, 'structure.smepkg');
+ await enterFirstFloorplan(page, result);
+ expect((await saved(page)).facilities[0].floorplan).toEqual(root);
 }
 /** 上階から選んで移動し、地下から再選択して全構造を削除する。@param fixture 画面 @returns 完了 */
 async function moveAndDelete({page}:{page:Page}):Promise<void>{

@@ -1,3 +1,7 @@
+/**
+ * @file MCPで複数の建具を指定順に取得し、開口幅や開放段、素材と雨戸の情報を区別できることを確認する。
+ * @see [MCPの建具照会](../../../../docs/specs/L6/mcp/mcp.get-place.md#建具の照会)
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fixtureSummary, getFixtures } from '../../../../src/features/mcp/fixtures.ts';

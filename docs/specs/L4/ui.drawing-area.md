@@ -261,7 +261,7 @@
 | 実装 | drawDraft | 位置・倍率・回転・透過と描画範囲 | [render.ts](../../../src/features/draft-images/render.ts) |
 | テスト | ワールド・地域・間取りで種類別の透過とリセットを切り替えても下書きの不透明度を保つ | 3モードの画素比較 | [ui.draft-images.spec.ts](../../../tests/ST/L4/browser/ui.draft-images.spec.ts) |
 | 実装 | `filteredOpacity` / `drawMapBlock` / `drawPlanTerrain` | 薄い表示の不透明度と下地の描き分け | [model.ts](../../../src/features/selection-filter/model.ts)・[render.ts](../../../src/features/canvas/render.ts)・[render-cache.ts](../../../src/features/floorplan/render-cache.ts) |
-| テスト | 地域の選択フィルターは施設の背面編集・Undo・一括切り替え・作図ロックに対応する | 背面の塗り、施設の再選択、Undoと設定の維持 | [ui.application-menu.e2e.ts](../../../tests/ST/L4/desktop/ui.application-menu.e2e.ts) |
+| テスト | 地域の選択フィルターは施設の背面編集・Undo・一括切り替え・作図ロックに対応する | 背面の塗り、施設の再選択、Undoと設定の維持 | [ui.application-menu.selection-filter.e2e.ts](../../../tests/ST/L4/desktop/ui.application-menu.selection-filter.e2e.ts) |
 | 実装 | `CANVAS_METRICS` / `MAP_BLOCK_SIZE` / `SUBTITLE_SCALE` | 方眼・背景余白・文字の寸法、地図ブロックと補足の倍率 | [metrics.ts](../../../src/features/canvas/metrics.ts)・[map-blocks.ts](../../../src/features/canvas/map-blocks.ts)・[defaults.ts](../../../src/features/labels/defaults.ts) |
 | 実装 | `drawDocument` / `drawOverview` / `drawMapBlock` | 詳細と概観の分岐、方眼、文字、下地画像の合成 | [render.ts](../../../src/features/canvas/render.ts) |
 | 実装 | `renderWorldViewport` / `renderRegion` / `drawFloorplanViewport` | 地図本体の前後に加える画面表示 | [ワールド](../../../src/modes/world/viewport.ts)・[地域](../../../src/modes/region/viewport.ts)・[間取り](../../../src/modes/floorplan/viewport.ts) |
