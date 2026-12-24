@@ -1,3 +1,7 @@
+/**
+ * @file 製品版でドラッグ配置した階段の幅と梯子の親壁が作品に保存されることを確認する。
+ * @see [階段・梯子の配置](../../../../docs/specs/L5/editor.connections.md)
+ */
 import { pngPath } from '../../../helpers/evidence.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { enterRegionFromWorld } from '../../../helpers/canvas.ts';

@@ -1,3 +1,7 @@
+/**
+ * @file 階段の出口や内部で窓と通行を妨げる配置を区別する条件を確認する。
+ * @see [階段・梯子の配置](../../../docs/specs/L5/editor.connections.md)
+ */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createDocument,addFacility} from '../../../src/features/map/document.ts';

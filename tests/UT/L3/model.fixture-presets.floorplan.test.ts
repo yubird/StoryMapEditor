@@ -1,3 +1,7 @@
+/**
+ * @file 間取りの建具設定と座標を復元し、不正な建具を拒否することを確認する。
+ * @see [戸・窓の配置と設定](../../../docs/specs/L5/editor.fixtures.md)
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

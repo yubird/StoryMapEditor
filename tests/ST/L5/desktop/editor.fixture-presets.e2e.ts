@@ -1,3 +1,7 @@
+/**
+ * @file 製品版で作品の建具設定を読み込み、複数の窓を選択できることを確認する。
+ * @see [戸・窓の配置と設定](../../../../docs/specs/L5/editor.fixtures.md)
+ */
 import { expectShutterLayout } from '../../../helpers/floorplan-editor.ts';
 import { test, expect, _electron, type ElectronApplication } from '@playwright/test';
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises';

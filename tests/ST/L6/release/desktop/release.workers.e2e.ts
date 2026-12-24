@@ -1,3 +1,7 @@
+/**
+ * @file 本体に同梱された全Workerの内容がビルド結果と一致することを確認する。
+ * @see [Workerの同梱確認](../../../../../docs/specs/application-version.md)
+ */
 import { test } from '@playwright/test';
 import { expectPackagedWorkers } from '../../../../helpers/packaged-workers.ts';
 

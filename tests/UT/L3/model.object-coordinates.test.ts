@@ -1,3 +1,7 @@
+/**
+ * @file 設置物の位置や図面の分割数が変わっても形状に対する名称の位置を保つことを確認する。
+ * @see [編集モデル](../../../docs/specs/L3/model.document.md)
+ */
 import { snapObject } from '../../../src/features/placed-assets/object-snap.ts';
 import { applyPalette } from '../../../src/features/palette/palette.ts';
 import { test } from 'node:test';

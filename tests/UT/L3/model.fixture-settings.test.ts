@@ -1,3 +1,7 @@
+/**
+ * @file 保存用の建具設定で有効な開口や雨戸を保持し、不正な値を拒否することを確認する。
+ * @see [戸・窓の配置と設定](../../../docs/specs/L5/editor.fixtures.md)
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createDocument, addFacility } from '../../../src/features/map/document.ts';

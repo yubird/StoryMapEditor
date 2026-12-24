@@ -1,3 +1,7 @@
+/**
+ * @file 階段や梯子の占有範囲を保ったまま壁厚に合わせて表示幅を調整することを確認する。
+ * @see [階段・梯子の配置](../../../docs/specs/L5/editor.connections.md)
+ */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {connectionDisplayBounds} from '../../../src/features/floorplan/connection-display.ts';

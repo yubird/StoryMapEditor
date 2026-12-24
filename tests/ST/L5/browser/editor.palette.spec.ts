@@ -1,3 +1,7 @@
+/**
+ * @file 作品パレットの追加上限に標準色も含まれることを確認する。
+ * @see [ブラシの塗りつぶしと名前付きパレット](../../../../docs/specs/L5/editor.brush-fill-and-palettes.md)
+ */
 import { test, expect } from '@playwright/test';
 
 test('作品用パレット編集は標準色込み40色で追加を止める', /** 40色の編集と確定を確認する。@param page 画面 @returns 完了 */ async ({ page }) => {

@@ -1,3 +1,7 @@
+/**
+ * @file モードや入力状態に合わせてツールパレットと拡張パネルを操作できることを確認する。
+ * @see [アプリの画面とメニュー](../../../../docs/specs/L4/ui.application-menu.md)
+ */
 import { test, expect } from '@playwright/test';
 import { createPackageZip } from '../../../../src/features/persistence/package-zip.ts';
 import { WorkPackage } from '../../../../src/features/persistence/work-package.ts';

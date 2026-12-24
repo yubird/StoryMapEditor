@@ -1,3 +1,7 @@
+/**
+ * @file 閉じた部屋を認識し、移動や複製で壁と付属する建具の位置を保てることを確認する。
+ * @see [地域・間取りの基本編集](../../../docs/specs/L5/editor.floorplan-editing.md)
+ */
 import { placeRegisteredRoom } from '../../../src/features/floorplan/room-placement.ts';
 import { addPlanEdge, deletePlanLine } from '../../../src/features/floorplan/document.ts';
 import { test } from 'node:test';

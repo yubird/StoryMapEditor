@@ -1,3 +1,7 @@
+/**
+ * @file 線路の線分を編集しても分岐や駅との接続が整合することを確認する。
+ * @see [地域・間取りの線路編集](../../../docs/specs/L5/editor.track-lines.md)
+ */
 import { placementError, createPlacementCheck } from '../../../src/features/brush/tracks.ts';
 import { blankFillBoundary } from '../../../src/features/brush/fill.ts';
 import { duplicatePlaced } from '../../../src/features/placed-assets/duplicate.ts';

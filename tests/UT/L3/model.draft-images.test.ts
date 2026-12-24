@@ -1,3 +1,8 @@
+/**
+ * @file 下書き画像の取込から編集・復元まで原本と表示用データを区別して扱うことを確認する。
+ * @see [アプリの画面とメニュー](../../../docs/specs/L4/ui.application-menu.md)
+ * @see [作品の編集差分と履歴](../../../docs/specs/L3/model.work-history.md)
+ */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {join} from 'node:path';

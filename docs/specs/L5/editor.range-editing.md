@@ -27,5 +27,6 @@
 | 実装 | `applyFloorplanStroke`・`fillFloorplanBrush` | 床材の追加・消去・塗りつぶしの対象を限定する | [間取りブラシ](../../../src/modes/floorplan/brush.ts) |
 | 実装 | `saveRoomDraft` | 設定確定後に部屋の登録・変更を反映する | [部屋編集](../../../src/modes/floorplan/room-editing.ts) |
 | 実装 | `cancelRangeEdit` | 床材・部屋の編集対象に応じて Escape 後の選択とツールを決める | [間取り](../../../src/modes/floorplan/editor.ts) |
+| テスト | 部屋の複数空間選択・構成変更・補足・内部壁と建具を含むコピー | 一室としてまとめた空間の内部要素を複製する | [editor.room-editing.e2e.ts](../../../tests/ST/L5/desktop/editor.room-editing.e2e.ts) |
 | テスト | 床材の形状ブラシで追加・Shift塗りつぶし・他の床材は保持 | 終了前の反映、他素材の保持、Undo と終了時の選択を確認する | [床材](../../../tests/ST/L5/browser/editor.floor-materials.spec.ts) |
 | テスト | 床なし部屋の登録取消・改名・解除・コピー・保存再読込 | 新規登録の設定画面で取り消すと部屋が登録されないことを確認する | [部屋](../../../tests/ST/L5/browser/editor.room-editing.spec.ts) |

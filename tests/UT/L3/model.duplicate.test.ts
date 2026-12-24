@@ -1,3 +1,7 @@
+/**
+ * @file 施設や設置物の複製が形状と相対位置を保ち、元とは独立したIDを持つことを確認する。
+ * @see [編集モデル](../../../docs/specs/L3/model.document.md)
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { duplicatePlaced, duplicateInside } from '../../../src/features/placed-assets/duplicate.ts';

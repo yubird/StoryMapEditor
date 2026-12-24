@@ -49,6 +49,14 @@ B1F〜5Fの隣接階を接続する。設置元は床材が必要で、部屋登
 | 実装 | `centeredConnectionOrigin` | ドラッグ開始位置から配置幅の中央を基準に設置位置を求める | [connection-placement.ts](../../../src/features/floorplan/connection-placement.ts) |
 | 実装 | `detachedLevels` | 操作前後で1階から到達できなくなる階を抽出する | [structure-selection.ts](../../../src/features/floorplan/structure-selection.ts) |
 | 実装 | `confirmLastConnectionRemoval` | 切り離される階を示し、取消時は親壁の編集も戻す | [editor.ts](../../../src/modes/floorplan/editor.ts) |
+| テスト | 製品版で階段と壁付属梯子をドラッグ設置して可変幅と親壁を保存する | 配置時の幅や壁との対応を保存結果で照合する | [editor.connections.e2e.ts](../../../tests/ST/L5/desktop/editor.connections.e2e.ts) |
+| テスト | 地下の階段・梯子の出口は床と外周壁を許し内部の壁・設置物を拒否する | 地下出口で許す境界と通行を妨げる配置を区別する | [model.basement-exit.test.ts](../../../tests/UT/L3/model.basement-exit.test.ts) |
+| テスト | 階段の表示だけを接する片側・両側の壁厚分狭め、全方向・4分割で配置セルを保つ | 壁際で描画幅だけを調整する | [model.connection-display.test.ts](../../../tests/UT/L3/model.connection-display.test.ts) |
+| テスト | 新階段は分割原点・可変幅・四方向・出口床・部屋と地形・保存と移動に対応 | 向きや寸法を変えても接続先の床を確保する | [model.connection-layout.test.ts](../../../tests/UT/L3/model.connection-layout.test.ts) |
+| テスト | 階段は四方向とも初期幅の中央から分割セル刻みで配置する | 階段の中央と配置の刻みを照合する | [model.connection-placement.test.ts](../../../tests/UT/L3/model.connection-placement.test.ts) |
+| テスト | 階段出口の外周窓は全方向・4分割で設置・局所検証・保存でき家具と梯子は拒否する | 窓と出口を塞ぐ要素を区別する | [model.connection-window.test.ts](../../../tests/UT/L3/model.connection-window.test.ts) |
+| テスト | 地下接続の全方向・占有寸法・セル別床復元・保存 | 地下への接続の占有範囲と撤去後の床を照合する | [model.levels.test.ts](../../../tests/UT/L3/model.levels.test.ts) |
+| テスト | 上層は隣接階だけ・共通上限・上下の穴と床復元・上からの削除 | 隣接階への接続と撤去後の床を確認する | [model.upper-floors.test.ts](../../../tests/UT/L3/model.upper-floors.test.ts) |
 | テスト | 新階段はドラッグで3m・分割始点・可変幅を決め出口床と通常移動を保存する | 可変幅と出口の床を持つ階段の配置・保存を確認する | [editor.connection-layout.spec.ts](../../../tests/ST/L5/browser/editor.connection-layout.spec.ts) |
 | テスト | 梯子は壁面ドラッグで設置し壁沿い移動と親壁削除の取消・階層確認・Undoに対応 | 親壁に付く梯子の設置、移動と親壁削除の取消・Undoを確認する | [editor.connection-layout.spec.ts](../../../tests/ST/L5/browser/editor.connection-layout.spec.ts) |
 | テスト | 長さ省略の階段を保持して階段の追加・保存・再読込ができる | 長さを持たない既存階段を保持し、新しい階段と一緒に保存・再読込できることを確認する | [editor.connection-layout.spec.ts](../../../tests/ST/L5/browser/editor.connection-layout.spec.ts) |

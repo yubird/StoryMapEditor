@@ -1,3 +1,7 @@
+/**
+ * @file 名称や行き先の文字表示で既存設定を保ち、未設定時に初期値を適用することを確認する。
+ * @see [文字表示と行き先の設定](../../../docs/specs/L5/editor.text-settings.md)
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_FONT_SIZE } from '../../../src/features/labels/defaults.ts';

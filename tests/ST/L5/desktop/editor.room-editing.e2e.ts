@@ -1,3 +1,7 @@
+/**
+ * @file 製品版で複数の空間からなる部屋を編集し、内部の壁や建具ごと複製できることを確認する。
+ * @see [間取りの範囲編集](../../../../docs/specs/L5/editor.range-editing.md)
+ */
 import { pngPath } from '../../../helpers/evidence.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { enterRegionFromWorld } from '../../../helpers/canvas.ts';

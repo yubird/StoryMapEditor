@@ -1,3 +1,7 @@
+/**
+ * @file 間取りの塗りつぶし範囲が壁や素材、柱の境界に従うことを確認する。
+ * @see [ブラシの塗りつぶしと名前付きパレット](../../../docs/specs/L5/editor.brush-fill-and-palettes.md)
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createDocument, addFacility } from '../../../src/features/map/document.ts';

@@ -1,3 +1,7 @@
+/**
+ * @file 現行の編集モデルを復元し、旧表現や必須項目の欠落を拒否することを確認する。
+ * @see [編集モデル](../../../docs/specs/L3/model.document.md)
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createDocument, addFacility } from '../../../src/features/map/document.ts';

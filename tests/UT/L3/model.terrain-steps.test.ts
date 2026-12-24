@@ -1,3 +1,7 @@
+/**
+ * @file 間取りの段差が下地との関係を保存や行列編集の後も保つことを確認する。
+ * @see [地形ブラシ](../../../docs/specs/L5/editor.terrain.md)
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { addFacility, createDocument } from '../../../src/features/map/document.ts';

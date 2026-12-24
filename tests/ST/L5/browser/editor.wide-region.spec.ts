@@ -1,3 +1,7 @@
+/**
+ * @file 大きな地域でも図面の端まで編集して表示内容を保存できることを確認する。
+ * @see [地域・間取りの基本編集](../../../../docs/specs/L5/editor.floorplan-editing.md)
+ */
 import { pngPath } from '../../../helpers/evidence.ts';
 import { returnToMap, enterFloorplan, selectFacility, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { SITE_LIMIT_MESSAGE } from '../../../../src/features/floorplan/site-limits.ts';

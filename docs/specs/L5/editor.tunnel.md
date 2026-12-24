@@ -19,6 +19,7 @@
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
 | 実装 | `createEndpointTunnel` | 2端点の座標と向きを持つ坑口ペアを生成する | [endpoints.ts](../../../src/features/tunnel/endpoints.ts) |
+| テスト | 二つの坑口を独立して移動し、始点からの名称位置と角度を保持する | 坑口の移動後も名称の相対位置を維持する | [model.tunnel.test.ts](../../../tests/UT/L3/model.tunnel.test.ts) |
 | テスト | 地域でトンネルを空白列の削除とUndo・Redoに追従する | 列の削除と履歴操作後の坑口の位置を確認する | [editor.tunnel.spec.ts](../../../tests/ST/L5/browser/editor.tunnel.spec.ts) |
 | テスト | 製品版で山と線路から経路を下書きし、既存坑口の保存と削除ができる | 同じ保存先を読み返し、名称・備考・坑口・制御点を含む1件の保存と削除後に0件になることを確認する | [editor.tunnel.e2e.ts](../../../tests/ST/L5/desktop/editor.tunnel.e2e.ts) |
 | 実装 | `mountainPathIssue`・`reconcileMountainTunnels` | 山内の折れ線の確定と編集後の境界追従を判定する | [確定](../../../src/features/tunnel/mountain-draft.ts)・[追従](../../../src/features/tunnel/terrain-edit.ts) |

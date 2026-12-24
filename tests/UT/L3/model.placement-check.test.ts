@@ -1,3 +1,7 @@
+/**
+ * @file 形状編集の開始時に求めた禁止セルが施設と駅の配置制約に一致することを確認する。
+ * @see [設置物](../../../docs/specs/L5/editor.placements.md)
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createDocument, addFacility } from '../../../src/features/map/document.ts';

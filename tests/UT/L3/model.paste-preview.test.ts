@@ -1,3 +1,7 @@
+/**
+ * @file 家具や柱を貼り付ける前にガイド位置で配置の可否を判定できることを確認する。
+ * @see [設置物](../../../docs/specs/L5/editor.placements.md)
+ */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createDocument,addFacility} from '../../../src/features/map/document.ts';

@@ -1,3 +1,7 @@
+/**
+ * @file 間取りの出入り口が敷地の境界に沿い、移動や再取得で番号と方向を保つ条件を確認する。
+ * @see [地域・間取りの基本編集](../../../docs/specs/L5/editor.floorplan-editing.md)
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createDocument, addFacility } from '../../../src/features/map/document.ts';

@@ -1,3 +1,7 @@
+/**
+ * @file 共通消しゴムが選択対象だけを消し、敷地や建具の制約を守ることを確認する。
+ * @see [地域・間取りの基本編集](../../../../docs/specs/L5/editor.floorplan-editing.md)
+ */
 import { pngPath } from '../../../helpers/evidence.ts';
 import { makeTestFixture as makeFixture } from '../../../helpers/package-codec.ts';
 import { refreshPlanEntrances } from '../../../../src/features/floorplan/entrances.ts';

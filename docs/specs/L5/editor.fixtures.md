@@ -64,6 +64,8 @@ Shift＋クリックで同じ種類の戸同士または窓同士を複数選択
 | 実装 | `singlePanel / bambooScreen / komai / muso` | 框組み板、竹組み、小舞、無双板を描く | [material-wood.ts](../../../src/features/fixture-presets/material-wood.ts) |
 | 実装 | `stainedGlass / plaster / ironPlate` | ガラス・漆喰・鉄板の質感と装飾を描く | [material-finishes.ts](../../../src/features/fixture-presets/material-finishes.ts) |
 | 実装 | `materialRandom / grad` | 素材の模様とグラデーションを生成する | [material-texture.ts](../../../src/features/fixture-presets/material-texture.ts) |
+| テスト | v9.0間取りの建具設定と座標を往復する | 旧サンプルから取り出した間取り単体で建具を復元する | [model.fixture-presets.floorplan.test.ts](../../../tests/UT/L3/model.fixture-presets.floorplan.test.ts) |
+| テスト | 壁・塀の1区間削除は全方向で建具の絶対位置を保ち、途中を分割し重なる建具だけ削除 | 壁の一部を消しても残る建具の位置を維持する | [model.floorplan-editing.test.ts](../../../tests/UT/L3/model.floorplan-editing.test.ts) |
 | テスト | 全建具素材の代表寸法と取っ手のSVGを読み込める | 寸法別の復号と部品参照を検証する | [ui.fixture-presets.preview.spec.ts](../../../tests/ST/L4/browser/ui.fixture-presets.preview.spec.ts) |
 | テスト | 戸と窓は名前だけで開口を保存でき、開放素材の段と区別できる | 初期状態と最終段を外した後の保存を確認する | [editor.fixture-preset-editor.spec.ts](../../../tests/ST/L5/browser/editor.fixture-preset-editor.spec.ts) |
 | テスト | 戸と窓の素材を分類で絞り、表示位置・段・輪取っ手を保つ | 分類の切り替えと編集内容の保持を確認する | [editor.fixture-preset-editor.spec.ts](../../../tests/ST/L5/browser/editor.fixture-preset-editor.spec.ts) |

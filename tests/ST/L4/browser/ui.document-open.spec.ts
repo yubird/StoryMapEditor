@@ -1,3 +1,7 @@
+/**
+ * @file 作品の切替や終了時に未保存の編集を保護する確認が出ることを検証する。
+ * @see [作品を開く・閉じる](../../../../docs/specs/L4/ui.document-open.md)
+ */
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';

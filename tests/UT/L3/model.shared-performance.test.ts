@@ -1,3 +1,9 @@
+/**
+ * @file 図面の変更範囲に応じて履歴や形状のデータを再利用できる条件を確認する。
+ * @see [描画キャッシュ・共通寸法](../../../docs/specs/L4/ui.render-cache.md)
+ * @see [作品の編集差分と履歴](../../../docs/specs/L3/model.work-history.md)
+ * @see [施設形状変更状態](../../../docs/specs/L5/editor.facility-shape.md)
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createDocument, addFacility } from '../../../src/features/map/document.ts';

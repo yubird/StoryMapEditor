@@ -1,3 +1,7 @@
+/**
+ * @file 床材を保存し、廃止済みの通行指定や素材を拒否することを確認する。
+ * @see [地域・間取りの基本編集](../../../docs/specs/L5/editor.floorplan-editing.md)
+ */
 import { refreshPlanEntrances } from '../../../src/features/floorplan/entrances.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

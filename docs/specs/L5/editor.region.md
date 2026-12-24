@@ -6,6 +6,8 @@
 
 ## 図面の行き来
 
+作品を開いて地域に入ると、保存時の地域の表示位置と倍率を復元する。間取りで保存した場合も地域に戻るための表示位置を使う。表示位置の記録がない地域は初期表示で開く。
+
 | 移動 | 入口と移動後の状態 |
 | --- | --- |
 | ワールドから地域へ | [地域ポイント](editor.world.md#ワールドのツールとルート接続)から開く。検証状況による制限は[地域と間取りの入場制限](../L4/ui.region-entry.md)を参照。 |
@@ -42,4 +44,6 @@
 | --- | --- | --- | --- |
 | 実装 | `openRegion` | ワールドで選んだ地域を開く | [ワールド](../../../src/modes/world/editor.ts) |
 | 実装 | `openFloorplan` | 施設から間取りへ移る | [編集画面](../../../src/app/editor.ts) |
+| 実装 | `openWorkRegion / writeRegion` | 地域の表示位置を作品から復元し、間取りの表示位置と区別して保存する | [document-session.ts](../../../src/app/document-session.ts) |
+| テスト | 表示位置が省略されたデータは初期位置、保存後は地域位置とズームを復元 | 表示位置の有無で初期表示と復元を区別する | [editor.saved-viewport.spec.ts](../../../tests/ST/L5/browser/editor.saved-viewport.spec.ts) |
 | テスト | 間取りは主入口を表示し、地域へ戻るたびに元のズームとスクロールを復元する | ルート探索から右クリックで間取りへ入り、復帰時の表示位置と選択ツールを確認する | [モード移動](../../../tests/ST/L4/browser/ui.mode-navigation.spec.ts) |

@@ -1,3 +1,7 @@
+/**
+ * @file 上階への接続が隣接階の床と到達可能性を保つ条件を確認する。
+ * @see [階段・梯子の配置](../../../docs/specs/L5/editor.connections.md)
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createDocument, addFacility } from '../../../src/features/map/document.ts';

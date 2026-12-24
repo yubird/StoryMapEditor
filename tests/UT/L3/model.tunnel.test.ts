@@ -1,3 +1,7 @@
+/**
+ * @file 坑口を個別に移動しても始点を基準とした名称の位置と角度を保つことを確認する。
+ * @see [地域のトンネル編集](../../../docs/specs/L5/editor.tunnel.md)
+ */
 import { test } from 'node:test';
 import { deepStrictEqual, equal, throws } from 'node:assert/strict';
 import { createDocument } from '../../../src/features/map/document.ts';

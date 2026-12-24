@@ -1,3 +1,7 @@
+/**
+ * @file リリースノートに両アプリの変更内容と配布物の確認に必要な情報が揃うことを検証する。
+ * @see [リリースノートの記載事項](../../../../docs/specs/application-version.md)
+ */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { checkReleaseNotes, draftReleaseNotes } from '../../../../scripts/release-notes.ts';

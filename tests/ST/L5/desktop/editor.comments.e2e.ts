@@ -1,3 +1,7 @@
+/**
+ * @file 製品版でコメント一覧を開き、階段を撤去しても上階のコメントを参照できることを確認する。
+ * @see [コメントと一覧の操作](../../../../docs/specs/L5/editor.comments.md)
+ */
 import { writeFile } from 'node:fs/promises';
 import { switchFloor, selectFacility, enterFloorplan, enterRegionFromWorld, canvasPoint } from '../../../helpers/canvas.ts';
 import { encodeFixture } from '../../../helpers/package-codec.ts';

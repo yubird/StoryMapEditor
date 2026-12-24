@@ -1,3 +1,7 @@
+/**
+ * @file 地形や道路、坑口の接続から指定した経由条件で通れる経路を求められることを確認する。
+ * @see [ワールド・地域のルート設定と探索](../../../docs/specs/L5/editor.route-search.md)
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { findRegionWalk, tunnelRouteStop } from '../../../src/features/map/route-path.ts';

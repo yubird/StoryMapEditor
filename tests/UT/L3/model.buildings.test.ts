@@ -1,3 +1,7 @@
+/**
+ * @file 建物の登録範囲が構造の編集を受けて再確認される条件を検証する。
+ * @see [建物の登録と構造選択](../../../docs/specs/L5/editor.structure-selection.md)
+ */
 import { calculateBuildingRanges, structureInventory } from '../../../src/features/floorplan/building-ranges.ts';
 import { restore } from '../../../src/features/history/history.ts';
 import {floorplanOverview} from '../../../src/features/mcp/floorplan-overview.ts';

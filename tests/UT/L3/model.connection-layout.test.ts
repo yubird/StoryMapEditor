@@ -1,3 +1,7 @@
+/**
+ * @file 階段と梯子を配置できる範囲が方向や幅、接続先の床に応じて決まることを確認する。
+ * @see [階段・梯子の配置](../../../docs/specs/L5/editor.connections.md)
+ */
 import { emptyFloor } from '../../../src/features/floorplan/floors.ts';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';

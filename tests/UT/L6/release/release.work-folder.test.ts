@@ -1,3 +1,7 @@
+/**
+ * @file 作業の種類に応じた出力先と版記録を区別できることを確認する。
+ * @see [作業フォルダと版記録](../../../../docs/specs/application-version.md)
+ */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { dmgWorkFolder, isRecordFolder, isWorkFolder } from '../../../../scripts/work-folder.ts';

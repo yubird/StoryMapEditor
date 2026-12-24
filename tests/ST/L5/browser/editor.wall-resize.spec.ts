@@ -1,3 +1,7 @@
+/**
+ * @file 壁や塀の伸縮で範囲内の建具を残し、範囲外の建具だけ削除の対象にすることを確認する。
+ * @see [地域・間取りの基本編集](../../../../docs/specs/L5/editor.floorplan-editing.md)
+ */
 import { saved } from '../../../helpers/region-editor.ts';
 import { makeTestFixture as makeFixture } from '../../../helpers/package-codec.ts';
 import {test,expect,type Page} from '@playwright/test';

@@ -1,3 +1,7 @@
+/**
+ * @file 大きな地域や間取りで図面の寸法と分割数の上限を守ることを確認する。
+ * @see [ワールドと地域の操作](../../../docs/specs/L5/editor.world.md)
+ */
 import { exceedsSiteLimit, newlyExceedsSiteLimit } from '../../../src/features/floorplan/site-limits.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

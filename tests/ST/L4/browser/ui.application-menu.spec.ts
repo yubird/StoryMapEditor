@@ -1,3 +1,7 @@
+/**
+ * @file ヘッダーやパネルの操作が現在の編集状態に応じて利用できることを確認する。
+ * @see [アプリの画面とメニュー](../../../../docs/specs/L4/ui.application-menu.md)
+ */
 import { fillUserPresets } from '../../../helpers/package-codec.ts';
 import { sampleWorkFiles } from '../../../helpers/world-editor.ts';
 import { createPackageZip } from '../../../../src/features/persistence/package-zip.ts';

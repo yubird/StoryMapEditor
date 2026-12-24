@@ -1,3 +1,7 @@
+/**
+ * @file 山の境界や線路の端からトンネルの経路を組み立てられる条件を確認する。
+ * @see [地域のトンネル編集](../../../docs/specs/L5/editor.tunnel.md)
+ */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createDocument } from '../../../src/features/map/document.ts';

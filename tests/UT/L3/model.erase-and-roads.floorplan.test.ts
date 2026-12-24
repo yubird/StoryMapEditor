@@ -1,3 +1,7 @@
+/**
+ * @file 間取りの作成や消去で敷地と接続道路の境界を守ることを確認する。
+ * @see [地域・間取りの基本編集](../../../docs/specs/L5/editor.floorplan-editing.md)
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createDocument, addFacility } from '../../../src/features/map/document.ts';

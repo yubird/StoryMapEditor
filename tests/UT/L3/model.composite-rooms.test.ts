@@ -1,3 +1,7 @@
+/**
+ * @file 複数の閉じた空間を一室にまとめたときに部屋の構成と名称位置を保てることを確認する。
+ * @see [地域・間取りの基本編集](../../../docs/specs/L5/editor.floorplan-editing.md)
+ */
 import { roomLabelPosition, normalizeRoomLabels } from '../../../src/features/floorplan/room-label.ts';
 import { encodePackage } from '../../../src/features/persistence/package-file.ts';
 import { readPackageModel } from '../../helpers/package.ts';

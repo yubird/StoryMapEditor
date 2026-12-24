@@ -1,3 +1,7 @@
+/**
+ * @file 形状ブラシの下書きが原点と編集範囲を保ち、変更を一度に取り消せることを確認する。
+ * @see [施設形状変更状態](../../../docs/specs/L5/editor.facility-shape.md)
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ShapeDraft } from '../../../src/features/brush/shape-draft.ts';

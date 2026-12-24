@@ -1,3 +1,7 @@
+/**
+ * @file 素材の境界で囲まれた範囲だけを塗りつぶせることを確認する。
+ * @see [ブラシの塗りつぶしと名前付きパレット](../../../docs/specs/L5/editor.brush-fill-and-palettes.md)
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { enclosedFill, fillBoundary, blankFillBoundary } from '../../../src/features/brush/fill.ts';

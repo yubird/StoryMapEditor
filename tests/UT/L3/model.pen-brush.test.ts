@@ -1,3 +1,7 @@
+/**
+ * @file ペン曲線をセルに変換した輪郭のつながりと内部の塗り分けを確認する。
+ * @see [ブラシのペン曲線モード](../../../docs/specs/L5/editor.pen-brush.md)
+ */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {flattenPen,penFootprint,penHandle,type PenNode} from '../../../src/features/brush/pen-path.ts';

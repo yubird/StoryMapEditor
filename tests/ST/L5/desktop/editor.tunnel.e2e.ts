@@ -1,3 +1,7 @@
+/**
+ * @file 製品版で山のトンネルを編集し、坑口の変更を保存できることを確認する。
+ * @see [地域のトンネル編集](../../../../docs/specs/L5/editor.tunnel.md)
+ */
 import { createEndpointTunnel, setTunnelPath } from '../../../../src/features/tunnel/endpoints.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { pngPath } from '../../../helpers/evidence.ts';

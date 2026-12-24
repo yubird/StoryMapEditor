@@ -1,3 +1,8 @@
+/**
+ * @file 製品版で家具や柱を配置するときに貼り付け位置と家具名の候補が編集状態に従うことを確認する。
+ * @see [家具・景観・駅と光源](../../../../docs/specs/L5/editor.placed-objects.md)
+ * @see [間取りの柱](../../../../docs/specs/L5/editor.pillars.md)
+ */
 import { pngPath } from '../../../helpers/evidence.ts';
 import { selectFacility, enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { createDocument, addFacility } from '../../../../src/features/map/document.ts';

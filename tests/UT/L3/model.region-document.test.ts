@@ -1,3 +1,7 @@
+/**
+ * @file 地域図面の寸法や形状を変更しても配置要素の座標と参照が整合することを確認する。
+ * @see [編集モデル](../../../docs/specs/L3/model.document.md)
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { addEdge, addFacility, connectedPaint, createDocument, deleteLine, facilityCells, recenterFacility } from '../../../src/features/map/document.ts';

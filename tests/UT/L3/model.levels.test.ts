@@ -1,3 +1,7 @@
+/**
+ * @file 階層接続の設置や撤去に伴う床と占有範囲の変化を確認する。
+ * @see [階段・梯子の配置](../../../docs/specs/L5/editor.connections.md)
+ */
 import { adjacentFloor } from '../../../src/features/floorplan/level-reference.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

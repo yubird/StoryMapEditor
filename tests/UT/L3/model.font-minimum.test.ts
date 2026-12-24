@@ -1,3 +1,7 @@
+/**
+ * @file 地域と間取りで名称に適用する文字サイズの下限を確認する。
+ * @see [文字表示と行き先の設定](../../../docs/specs/L5/editor.text-settings.md)
+ */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {roomGroupDocument} from '../../helpers/room-group.ts';

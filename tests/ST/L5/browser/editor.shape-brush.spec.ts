@@ -1,3 +1,8 @@
+/**
+ * @file 配置要素の形状変更が確定時だけ反映され、変更後の形に合わせて拡縮できることを確認する。
+ * @see [施設形状変更状態](../../../../docs/specs/L5/editor.facility-shape.md)
+ * @see [設置物](../../../../docs/specs/L5/editor.placements.md)
+ */
 import { expect, test, type Page } from '@playwright/test';
 import { addFacility, createDocument, facilityCells } from '../../../../src/features/map/document.ts';
 import { createFloorplan } from '../../../../src/features/floorplan/document.ts';

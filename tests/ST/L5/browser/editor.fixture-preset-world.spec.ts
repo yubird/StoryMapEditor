@@ -1,3 +1,8 @@
+/**
+ * @file 建具設定を含む作品の読込判定と編集後の保存内容を確認する。
+ * @see [戸・窓の配置と設定](../../../../docs/specs/L5/editor.fixtures.md)
+ * @see [保存・読み込みと互換処理](../../../../docs/specs/L1/io.package-file.md)
+ */
 import { expectShutterLayout } from '../../../helpers/floorplan-editor.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';

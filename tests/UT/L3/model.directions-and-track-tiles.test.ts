@@ -1,3 +1,9 @@
+/**
+ * @file 行き先と分岐線が図面の分割座標に沿って配置され、編集後も正しく復元されることを確認する。
+ * @see [文字表示と行き先の設定](../../../docs/specs/L5/editor.text-settings.md)
+ * @see [地域・間取りの線路編集](../../../docs/specs/L5/editor.track-lines.md)
+ * @see [保存・読み込みと互換処理](../../../docs/specs/L1/io.package-file.md)
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { addEdge, addFacility, createDocument, deleteLine } from '../../../src/features/map/document.ts';

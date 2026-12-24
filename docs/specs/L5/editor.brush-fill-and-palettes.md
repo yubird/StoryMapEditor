@@ -22,6 +22,8 @@
 
 ## 複数選択による一括編集
 
+地域・間取りの「すべて選択」は編集中の図面を対象とする。文字入力中は入力欄の文字だけを選ぶ。図面の全選択はEscapeで解除でき、一括削除は1回のUndoで戻せる。
+
 施設・駅・家具・景観・名称範囲の通常ドラッグは分割セル単位で移動し、細かい移動にShiftは必要ない。地域・間取りの選択ツールでShift＋クリックすると、名称範囲・家具・景観・施設・駅の選択を追加／解除できる。同じモード内の対象を混在して選べる。2件以上では名称・形状・範囲の編集を表示せず、文字サイズの統一、パレットからの色選択、対象の一括削除に対応する。右クリックメニューも同じ制約とする。各一括操作は1回のUndoで戻せる。選択が1件へ戻ると通常の編集操作へ戻る。モード・施設・階の切替時に選択は引き継がない。
 
 ## 関連実装・テスト
@@ -29,6 +31,10 @@
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
 | 実装 | `drawFacilityOutline` | 登場状態に応じて施設の縁取りを描く | [render.ts](../../../src/features/canvas/render.ts) |
+| 実装 | `menuAction / runCommand` | 入力先に応じて文字と図面の全選択を切り替える | [editor.ts](../../../src/app/editor.ts) |
+| テスト | 編集領域のみ全選択・文字入力優先・解除・両モードの一括削除とUndo | 入力欄では文字、図面では編集中の内容を選ぶ | [editor.multi-selection.select-all.spec.ts](../../../tests/ST/L5/browser/editor.multi-selection.select-all.spec.ts) |
+| テスト | 間取りの塗りつぶしは壁・塀とクリック位置の素材境界で止まる | 壁や素材が異なる位置で塗りの広がりを止める | [model.brush-fill.floorplan.test.ts](../../../tests/UT/L3/model.brush-fill.floorplan.test.ts) |
+| テスト | 同一ブラシ閉塞の塗りつぶし・開放拒否・異素材・斜め境界 | 閉じた範囲と外まで通じた範囲を区別する | [model.brush-fill.test.ts](../../../tests/UT/L3/model.brush-fill.test.ts) |
 | テスト | 登場済み施設の内側二重縁取りと塗り色 | 登場状態による縁取りの違いと塗り色の維持を確認する | [editor.facility-appearance.spec.ts](../../../tests/ST/L5/browser/editor.facility-appearance.spec.ts) |
 | 実装 | `Editor.sharedPaletteUsages / WorldEditor.sharedPaletteUsages` | 検証状態を調べ、削除確認用の使用箇所を問い合わせる | [編集画面](../../../src/app/editor.ts)・[ワールド](../../../src/modes/world/editor.ts) |
 | 実装 | `WorldWorkStorage.sharedPalettes / sharedPaletteUsages` | 編集中・退避済み・保存済みのデータから共有色定義と使用先を取得する | [work-storage.ts](../../../src/modes/world/work-storage.ts) |

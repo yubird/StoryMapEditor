@@ -1,3 +1,7 @@
+/**
+ * @file 階段と梯子の初期位置を分割セルや壁の端に合わせる条件を確認する。
+ * @see [階段・梯子の配置](../../../docs/specs/L5/editor.connections.md)
+ */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {centeredConnectionOrigin} from '../../../src/features/floorplan/connection-placement.ts';

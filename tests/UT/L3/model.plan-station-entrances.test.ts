@@ -1,3 +1,7 @@
+/**
+ * @file 間取りの駅に出入り口を作成せず、読込と保存でも残さないことを確認する。
+ * @see [家具・景観・駅と光源](../../../docs/specs/L5/editor.placed-objects.md)
+ */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {decodeFixture} from '../../helpers/package-codec.ts';

@@ -1,3 +1,7 @@
+/**
+ * @file 部屋を隣接階の同じ位置に複製できる条件と元の部屋の保持を確認する。
+ * @see [隣接階への部屋コピーの判定](../../../docs/specs/L3/model.copy-room-between-levels.md)
+ */
 import { enclosure } from '../../helpers/structure.ts';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';

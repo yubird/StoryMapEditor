@@ -1,3 +1,7 @@
+/**
+ * @file 間取りの周辺環境を構成する地形や線路、駅の位置を編集後も保つことを確認する。
+ * @see [地域・間取りの基本編集](../../../docs/specs/L5/editor.floorplan-editing.md)
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PAINTS } from '../../../src/models/map.ts';

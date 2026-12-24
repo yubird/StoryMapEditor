@@ -1,3 +1,7 @@
+/**
+ * @file 補助画面の位置を復元し、操作できない位置から作品画面側に戻す条件を確認する。
+ * @see [アプリの画面とメニュー](../../../docs/specs/L4/ui.application-menu.md)
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { centeredHelpBounds, filterBounds, titleReachable } from '../../../src/desktop/auxiliary-position.ts';

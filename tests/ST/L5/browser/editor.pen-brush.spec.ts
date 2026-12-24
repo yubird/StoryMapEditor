@@ -1,3 +1,7 @@
+/**
+ * @file 地域と間取りでペン曲線の下書きを調整して確定または取消できることを確認する。
+ * @see [ブラシのペン曲線モード](../../../../docs/specs/L5/editor.pen-brush.md)
+ */
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { selectFacility, enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import {test,expect,type Page} from '@playwright/test';

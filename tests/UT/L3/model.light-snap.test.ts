@@ -1,3 +1,7 @@
+/**
+ * @file 光源の設置面が周囲の壁や建具、床の形に応じて決まることを確認する。
+ * @see [家具・景観・駅と光源](../../../docs/specs/L5/editor.placed-objects.md)
+ */
 import { pointVerticalContext, roomVerticalContext, verticalLevels } from '../../../src/features/mcp/vertical-context.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

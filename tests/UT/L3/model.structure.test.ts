@@ -1,3 +1,7 @@
+/**
+ * @file 各階の構造をたどり、建物を構成する要素をまとめて操作できる条件を確認する。
+ * @see [建物の登録と構造選択](../../../docs/specs/L5/editor.structure-selection.md)
+ */
 import {detectRoom} from '../../../src/features/floorplan/rooms.ts';
 import {createDocument,addFacility} from '../../../src/features/map/document.ts';
 import {createFloorplan,makeFixture} from '../../../src/features/floorplan/document.ts';

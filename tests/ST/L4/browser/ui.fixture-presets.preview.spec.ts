@@ -1,3 +1,7 @@
+/**
+ * @file 建具の設定や候補の違いがプレビューに反映されることを確認する。
+ * @see [戸・窓の配置と設定](../../../../docs/specs/L5/editor.fixtures.md)
+ */
 import { test, expect } from '@playwright/test';
 
 /** サンプルの正面図をブラウザで表示する。@param page ページ @returns なし */

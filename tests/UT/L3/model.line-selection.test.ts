@@ -1,3 +1,7 @@
+/**
+ * @file 行や列の選択範囲を一括削除できる条件と、失敗時の図面の保持を確認する。
+ * @see [地域・間取りの基本編集](../../../docs/specs/L5/editor.floorplan-editing.md)
+ */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {lineRange,selectLine} from '../../../src/features/canvas/line-selection.ts';

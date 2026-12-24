@@ -28,6 +28,8 @@
 
 ## 取消とプレビュー
 
+地域と間取りでは、ペン曲線や直線の入力途中でもOption（Alt）を押してドラッグすると図面を移動できる。直線の始点が画面外に出ても描画を続けられ、行や列の選択には切り替わらない。
+
 図面上で Escape を押すと、未確定の入力があるときはその入力を取り消し、待機中は選択ツールへ戻る。メニューや範囲編集中の戻り先とフォーカスは[図面ツールのEscape操作](../../../DESIGN.md#図面ツールのescape操作)に従う。
 
 線・ペン・塗りつぶしの予告は[ワールド W900](../L4/ui.drawing-area.md#ワールド)・[地域 R900](../L4/ui.drawing-area.md#地域マップ)・[間取り F950](../L4/ui.drawing-area.md#間取り)に描く。確定後の[地形・道路の描画先](editor.terrain.md#描画との対応)は素材の種類と図面で決まる。
@@ -38,6 +40,8 @@
 | --- | --- | --- | --- |
 | 実装 | `BrushLineTool` | 描き方の切り替え、予告、確定と取消を扱う | [共通ブラシ](../../../src/features/brush/line-tool.ts) |
 | 実装 | `brushContext`・`lineBrushContext` | 図面とツールに応じてセルの寸法と使える描き方を渡す | [ワールド](../../../src/modes/world/editor.ts)・[地域と間取り](../../../src/app/editor.ts) |
+| テスト | ペンと直線のOption移動・ルーラー誤選択を防ぐ | 描画中のパンや画面外の始点で行や列を誤選択しない | [editor.brush-navigation.spec.ts](../../../tests/ST/L5/browser/editor.brush-navigation.spec.ts) |
+| テスト | 直線ブラシの八方向・単点・1〜8幅・領域端 | 線の方向や幅に応じたセルと端での切り取りを照合する | [model.brush-line.test.ts](../../../tests/UT/L3/model.brush-line.test.ts) |
 | テスト | ブラシ長押しの直線選択・斜めプレビュー・取消・確定・Undo／Redo・フリー復帰 | 地域と間取りで25セルの連続塗りを1回で戻し、次のドラッグをEscapeで取り消してもやり直せることを保存結果で確認する | [editor.brush-line.spec.ts](../../../tests/ST/L5/browser/editor.brush-line.spec.ts) |
 | テスト | ワールドの1セル配置・空形状の拒否・地形の矩形ブラシを確認する | 森林・林を矩形で塗り、保存した範囲が3×3セルになることを確認する | [ワールド](../../../tests/ST/L5/browser/editor.world.spec.ts) |
 | テスト | ワールドの共通ブラシで直線・ペン曲線・閉塞塗りつぶしとUndoを使う | 確定前の状態と履歴を確認する | [ワールド](../../../tests/ST/L5/browser/editor.world.spec.ts) |

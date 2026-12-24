@@ -1,3 +1,7 @@
+/**
+ * @file 新規作成を取り消すと未作成のまま残り、作成を確定すると初期縮尺で地域を開けることを確認する。
+ * @see [作品を開く・閉じる](../../../../docs/specs/L4/ui.document-open.md)
+ */
 import { pngPath } from '../../../helpers/evidence.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { confirm } from '../../../helpers/floorplan-editor.ts';

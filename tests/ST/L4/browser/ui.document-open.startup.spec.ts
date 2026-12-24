@@ -1,3 +1,7 @@
+/**
+ * @file 起動画面から新しい作品と既存作品のどちらも開けることを確認する。
+ * @see [作品を開く・閉じる](../../../../docs/specs/L4/ui.document-open.md)
+ */
 import { encodeFixture } from '../../../helpers/package-codec.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { createDocument } from '../../../../src/features/map/document.ts';
