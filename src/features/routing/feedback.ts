@@ -10,68 +10,139 @@ export class RouteFeedback {
   private pointer?: Cell;
   private origin?: Cell;
   private start?: Cell;
-  private bounds?: { left:number; top:number; right:number; bottom:number };
+  private bounds?: { left: number; top: number; right: number; bottom: number };
 
-  /** 表示中の図面の上に一時表示を重ねる。@param canvas 探索対象のキャンバス @returns 一時表示 */
-  constructor(private readonly canvas:HTMLCanvasElement) {
+  /**
+   * 表示中の図面の上に一時表示を重ねる。
+   * @param canvas 探索対象のキャンバス
+   * @returns 一時表示
+   */
+  constructor(private readonly canvas: HTMLCanvasElement) {
     this.guide.className = 'route-guide';
     this.guide.setAttribute('aria-hidden', 'true');
     this.status.className = 'route-progress';
-    this.status.setAttribute('role','status');
+    this.status.setAttribute('role', 'status');
     this.status.textContent = 'ルート探索中…';
     this.status.hidden = this.guide.hidden = true;
-    canvas.closest('.map-area')!.append(this.guide,this.status);
+    canvas.closest('.map-area')!.append(this.guide, this.status);
     canvas.addEventListener('pointermove', this.move.bind(this));
     canvas.addEventListener('pointerleave', this.leave.bind(this));
   }
 
-  /** 初回描画前のポインタ移動も受け付ける。@param at 出発点 @returns なし */
-  begin(at:CellKey):void { this.origin=cell(at); }
-
-  /** スクロールや倍率変更後の出発点と図面範囲を受け取る。 @param x 原点横 @param y 原点縦 @param step 分割セル幅 @param width 図面幅 @param height 図面高さ @returns なし */
-  layout(x:number, y:number, step:number, width:number, height:number):void {
-    const p=this.origin;
-    if(!p)return;
-    this.start={x:x+(p.x+.5)*step,y:y+(p.y+.5)*step};
-    this.bounds={left:Math.max(x,CANVAS_METRICS.rulerPx),top:Math.max(y,CANVAS_METRICS.rulerPx),right:x+width,bottom:y+height};
-    this.draw();
+  /**
+   * 初回描画前のポインタ移動も受け付ける。
+   * @param at 出発点
+   * @returns なし
+   */
+  begin(at: CellKey): void {
+    this.origin = cell(at);
   }
 
-  /** 図面上のカーソルを追う。@param event 移動位置 @returns なし */
-  private move(event:PointerEvent):void {
-    if(!this.origin)return;
-    this.pointer={x:event.offsetX,y:event.offsetY};
-    this.draw();
-  }
-
-  /** 図面外で仮線を隠す。@param なし @returns なし */
-  private leave():void { this.pointer=undefined; this.guide.hidden=true; }
-
-  /** 到着点待ちを終了する。@param なし @returns なし */
-  private resetGuide():void { this.origin=undefined; this.start=undefined; this.leave(); }
-
-  /** 出発マーカーの縁からカーソルまでの直線を配置する。@param なし @returns なし */
-  private draw():void {
-    const p=this.pointer, a=this.start, b=this.bounds;
-    if(!p||!a||!b||p.x<b.left||p.y<b.top||p.x>=b.right||p.y>=b.bottom){
-      this.guide.hidden=true;return;
+  /**
+   * スクロールや倍率変更後の出発点と図面範囲を受け取る。
+   * @param x 原点横
+   * @param y 原点縦
+   * @param step 分割セル幅
+   * @param width 図面幅
+   * @param height 図面高さ
+   * @returns なし
+   */
+  layout(x: number, y: number, step: number, width: number, height: number): void {
+    const p = this.origin;
+    if (!p) {
+      return;
     }
-    const dx=p.x-a.x,dy=p.y-a.y,r=CANVAS_METRICS.route.radiusPx;
-    const length=Math.hypot(dx,dy)-r;
-    this.guide.hidden=length<=0;
-    if(length<=0)return;
-    this.guide.style.width=length+'px';
-    this.guide.style.transform=`translate(${a.x}px,${a.y}px) rotate(${Math.atan2(dy,dx)}rad) translateX(${r}px)`;
+    this.start = { x: x + (p.x + 0.5) * step, y: y + (p.y + 0.5) * step };
+    this.bounds = {
+      left: Math.max(x, CANVAS_METRICS.rulerPx),
+      top: Math.max(y, CANVAS_METRICS.rulerPx),
+      right: x + width,
+      bottom: y + height,
+    };
+    this.draw();
   }
 
-  /** 短い探索では中央の表示を省く。@param busy 探索中か @returns なし */
-  setBusy(busy:boolean):void {
+  /**
+   * 図面上のカーソルを追う。
+   * @param event 移動位置
+   * @returns なし
+   */
+  private move(event: PointerEvent): void {
+    if (!this.origin) {
+      return;
+    }
+    this.pointer = { x: event.offsetX, y: event.offsetY };
+    this.draw();
+  }
+
+  /**
+   * 図面外で仮線を隠す。
+   * @param なし
+   * @returns なし
+   */
+  private leave(): void {
+    this.pointer = undefined;
+    this.guide.hidden = true;
+  }
+
+  /**
+   * 到着点待ちを終了する。
+   * @param なし
+   * @returns なし
+   */
+  private resetGuide(): void {
+    this.origin = undefined;
+    this.start = undefined;
+    this.leave();
+  }
+
+  /**
+   * 出発マーカーの縁からカーソルまでの直線を配置する。
+   * @param なし
+   * @returns なし
+   */
+  private draw(): void {
+    const p = this.pointer;
+    const a = this.start;
+    const b = this.bounds;
+    if (!p || !a || !b || p.x < b.left || p.y < b.top || p.x >= b.right || p.y >= b.bottom) {
+      this.guide.hidden = true;
+      return;
+    }
+    const dx = p.x - a.x;
+    const dy = p.y - a.y;
+    const r = CANVAS_METRICS.route.radiusPx;
+    const length = Math.hypot(dx, dy) - r;
+    this.guide.hidden = length <= 0;
+    if (length <= 0) {
+      return;
+    }
+    this.guide.style.width = length + 'px';
+    this.guide.style.transform = `translate(${a.x}px,${a.y}px) rotate(${Math.atan2(dy, dx)}rad) translateX(${r}px)`;
+  }
+
+  /**
+   * 短い探索では中央の表示を省く。
+   * @param busy 探索中か
+   * @returns なし
+   */
+  setBusy(busy: boolean): void {
     this.resetGuide();
-    this.canvas.classList.toggle('route-busy',busy);
+    this.canvas.classList.toggle('route-busy', busy);
     window.clearTimeout(this.timer);
-    this.status.hidden=true;
-    if(busy)this.timer=window.setTimeout(/** 待機表示を出す。@param なし @returns なし */ ()=>{
-      this.status.hidden=false;
-    },150);
+    this.status.hidden = true;
+    if (busy) {
+      this.timer = window.setTimeout(
+        /**
+         * 待機表示を出す。
+         * @param なし
+         * @returns なし
+         */
+        () => {
+          this.status.hidden = false;
+        },
+        150,
+      );
+    }
   }
 }

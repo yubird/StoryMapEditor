@@ -16,4 +16,4 @@ export const BRUSH_MODES = {
 
 export type BrushMode = keyof typeof BRUSH_MODES;
 export const SHAPE_MODES = ['free', 'line', 'pen', 'fill', 'erase'] as const;
-export type ShapeMode = typeof SHAPE_MODES[number];
+export type ShapeMode = (typeof SHAPE_MODES)[number];

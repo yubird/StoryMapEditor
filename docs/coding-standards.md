@@ -14,7 +14,9 @@
 
 対象はアプリ本体・変換アプリ・両アプリ共通のTypeScript実装。対象ファイルと機械的な書式の基準は [biome.json](../biome.json) で管理する。テスト、スクリプト、型宣言ファイルは対象外。1行の文字数に上限は設けない。Biomeの行幅は自動整形時の折り返しの目安とする。
 
-関数のJSDocは概要、定義順の各 `@param`、`@returns` をそれぞれ別の行に書く。値の準備、検証、結果の返却など、処理の目的が切り替わるところは空行で区切る。コメントの意味と空行の位置はレビューで確認する。
+書式は [`npm run format` の整形結果](#書式の検査)を基本とする。値の準備から検証、返却までが一続きの処理なら、空行を挟まずに書いてよい。空行は処理のまとまりを区別しやすくなる場合に入れる。
+
+関数のJSDocは概要、定義順の各 `@param`、`@returns` をそれぞれ別の行に書く。コールバックを引数として渡す場合も、[`regionAt` の `find` 呼び出し](../src/features/world/regions.ts)のように、コールバックの直前に複数行のJSDocを置く。レビューでは、整形後もコメントと対象の関数が正しく対応し、説明が実装と一致するかを確認する。
 
 [ワールド編集画面を開く処理](../src/modes/world/view.ts)の書式例。新規作成時も既存作品を開くときも、生成した `WorldEditor` を返す。
 
@@ -43,7 +45,7 @@ export function showWorld(
 }
 ```
 
-[ワールドの拡張に広域承認が必要か判定する処理](../src/features/world/editing.ts)の書式例。拡張後の大きさを求め、追加数と上限を検証してから、承認の要否を返す。
+[ワールドの拡張に広域承認が必要か判定する処理](../src/features/world/editing.ts)の書式例。拡張後の大きさを求め、追加数と上限を検証し、承認の要否を返すまでを空行なしで続けている。
 
 ```ts
 /**
@@ -52,15 +54,13 @@ export function showWorld(
  * @param edge 行または列を追加する辺
  * @param count 追加する行数または列数
  * @returns 拡張後に通常の上限を超え、まだ承認を得ていない場合はtrue
+ * @throws 追加数が正の整数でない場合、または拡張後の大きさが上限を超える場合
  */
 export function needsWideApproval(state: WorldState, edge: Edge, count: number): boolean {
-  const horizontal = edge === 'left' || edge === 'right';
-  const size = state.info[horizontal ? 'cols' : 'rows'] + count;
-
+  const size = state.info[edge === 'left' || edge === 'right' ? 'cols' : 'rows'] + count;
   if (!Number.isInteger(count) || count < 1 || size > WORLD_MAX) {
     throw new Error(`追加後の縦横は各${WORLD_MAX}セル以内にしてください。`);
   }
-
   return size > WORLD_STANDARD_MAX && !state.info.wideWorldApproved;
 }
 ```

@@ -7,52 +7,140 @@ import { parseFloorplan } from '../floorplan/persistence.ts';
 import { preparePalette } from '../palette/palette.ts';
 import { WorkPackage } from './work-package.ts';
 
-/** 作品内のJSONオブジェクトを取得する。@param value JSON値 @returns オブジェクト */
+/**
+ * 作品内のJSONオブジェクトを取得する。
+ * @param value JSON値
+ * @returns オブジェクト
+ */
 function object(value: unknown): Record<string, unknown> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('作品の建具データが不正です。');
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error('作品の建具データが不正です。');
+  }
   return value as Record<string, unknown>;
 }
 
-/** 親壁の端点を検証する。@param value 座標 @param cols 列数 @param rows 行数 @returns 境界座標 */
+/**
+ * 親壁の端点を検証する。
+ * @param value 座標
+ * @param cols 列数
+ * @param rows 行数
+ * @returns 境界座標
+ */
 function wallPoint(value: unknown, cols: number, rows: number): GridPoint {
-  const point = object(value), { X, Y, SX, SY } = point;
-  if (![X, Y, SX, SY].every(Number.isInteger) || (X as number) < 0 || (X as number) > cols || (Y as number) < 0 || (Y as number) > rows || (SX as number) < 0 || (SX as number) > 3 || (SY as number) < 0 || (SY as number) > 3 || (X as number) * 4 + (SX as number) > cols * 4 || (Y as number) * 4 + (SY as number) > rows * 4) throw new Error('壁の座標が不正です。');
+  const point = object(value);
+  const { X, Y, SX, SY } = point;
+  if (
+    ![X, Y, SX, SY].every(Number.isInteger) ||
+    (X as number) < 0 ||
+    (X as number) > cols ||
+    (Y as number) < 0 ||
+    (Y as number) > rows ||
+    (SX as number) < 0 ||
+    (SX as number) > 3 ||
+    (SY as number) < 0 ||
+    (SY as number) > 3 ||
+    (X as number) * 4 + (SX as number) > cols * 4 ||
+    (Y as number) * 4 + (SY as number) > rows * 4
+  ) {
+    throw new Error('壁の座標が不正です。');
+  }
   return { X: X as number, Y: Y as number, SX: SX as number, SY: SY as number };
 }
 
-/** 一階分の壁と建具を検証する。@param value 階の保存値 @param windowTopLimit 保存形式に応じた窓上端の上限 @returns なし */
+/**
+ * 一階分の壁と建具を検証する。
+ * @param value 階の保存値
+ * @param windowTopLimit 保存形式に応じた窓上端の上限
+ * @returns なし
+ */
 function validateFloor(value: unknown, windowTopLimit?: number): void {
-  const floor = object(value), { cols, rows, division } = floor;
-  if (!Number.isInteger(cols) || !Number.isInteger(rows) || (cols as number) < 4 || (cols as number) > 256 || (rows as number) < 4 || (rows as number) > 256 || division !== 4 || !Array.isArray(floor.walls) || floor.walls.length > 100000) throw new Error('間取りの寸法または壁が不正です。');
-  const walls: PlanWall[] = [], ids = new Set<string>();
+  const floor = object(value);
+  const { cols, rows, division } = floor;
+  if (
+    !Number.isInteger(cols) ||
+    !Number.isInteger(rows) ||
+    (cols as number) < 4 ||
+    (cols as number) > 256 ||
+    (rows as number) < 4 ||
+    (rows as number) > 256 ||
+    division !== 4 ||
+    !Array.isArray(floor.walls) ||
+    floor.walls.length > 100000
+  ) {
+    throw new Error('間取りの寸法または壁が不正です。');
+  }
+  const walls: PlanWall[] = [];
+  const ids = new Set<string>();
   for (const value of floor.walls) {
     const raw = object(value);
-    if (typeof raw.id !== 'string' || !raw.id || raw.id.length > 300 || ids.has(raw.id) || (raw.kind !== 'wall' && raw.kind !== 'fence')) throw new Error('壁の種類またはIDが不正です。');
-    const start = wallPoint(raw.start, cols as number, rows as number), end = wallPoint(raw.end, cols as number, rows as number);
-    const ax = start.X * 4 + start.SX, ay = start.Y * 4 + start.SY, bx = end.X * 4 + end.SX, by = end.Y * 4 + end.SY;
-    if ((ax !== bx && ay !== by) || (ax === bx && ay === by)) throw new Error('壁の方向または長さが不正です。');
-    walls.push({ id: raw.id, kind: raw.kind, start, end }); ids.add(raw.id);
+    if (
+      typeof raw.id !== 'string' ||
+      !raw.id ||
+      raw.id.length > 300 ||
+      ids.has(raw.id) ||
+      (raw.kind !== 'wall' && raw.kind !== 'fence')
+    ) {
+      throw new Error('壁の種類またはIDが不正です。');
+    }
+    const start = wallPoint(raw.start, cols as number, rows as number);
+    const end = wallPoint(raw.end, cols as number, rows as number);
+    const ax = start.X * 4 + start.SX;
+    const ay = start.Y * 4 + start.SY;
+    const bx = end.X * 4 + end.SX;
+    const by = end.Y * 4 + end.SY;
+    if ((ax !== bx && ay !== by) || (ax === bx && ay === by)) {
+      throw new Error('壁の方向または長さが不正です。');
+    }
+    walls.push({ id: raw.id, kind: raw.kind, start, end });
+    ids.add(raw.id);
   }
-  parseFloorFixtures(floor.fixtures, { cols: cols as number, rows: rows as number, division: 4, walls }, windowTopLimit);
+  parseFloorFixtures(
+    floor.fixtures,
+    { cols: cols as number, rows: rows as number, division: 4, walls },
+    windowTopLimit,
+  );
 }
 
-/** 保存された間取りの全階で建具を検証する。@param value 間取りJSON @param windowTopLimit 保存形式に応じた窓上端の上限 @returns なし */
+/**
+ * 保存された間取りの全階で建具を検証する。
+ * @param value 間取りJSON
+ * @param windowTopLimit 保存形式に応じた窓上端の上限
+ * @returns なし
+ */
 export function validateWorkFloorFixtures(value: unknown, windowTopLimit?: number): void {
-  const floor = object(object(value).floorplan); validateFloor(floor, windowTopLimit);
-  if (floor.basement !== undefined) validateFloor(floor.basement, windowTopLimit);
-  if (floor.upperFloors !== undefined) { if (!Array.isArray(floor.upperFloors)) throw new Error('上層階が不正です。'); for (const upper of floor.upperFloors) validateFloor(upper, windowTopLimit); }
+  const floor = object(object(value).floorplan);
+  validateFloor(floor, windowTopLimit);
+  if (floor.basement !== undefined) {
+    validateFloor(floor.basement, windowTopLimit);
+  }
+  if (floor.upperFloors !== undefined) {
+    if (!Array.isArray(floor.upperFloors)) {
+      throw new Error('上層階が不正です。');
+    }
+    for (const upper of floor.upperFloors) {
+      validateFloor(upper, windowTopLimit);
+    }
+  }
 }
 
-/** 作品のプリセットと全階の建具を検証する。作品全体の検証は別途必要。@param file 作品パッケージ @returns 共有プリセット */
+/**
+ * 作品のプリセットと全階の建具を検証する。作品全体の検証は別途必要。
+ * @param file 作品パッケージ
+ * @returns 共有プリセット
+ */
 export async function validateWorkFixtures(file: Blob): Promise<PresetCollection> {
   const work = await WorkPackage.open(file);
   for (const region of work.regions) {
     const store = await work.regionStore(region.id, undefined, false);
     const drawing = object(object(store.region).drawingData);
-    if (!Array.isArray(drawing.facilities)) throw new Error('施設の一覧が不正です。');
+    if (!Array.isArray(drawing.facilities)) {
+      throw new Error('施設の一覧が不正です。');
+    }
     for (const value of drawing.facilities) {
       const facility = object(value);
-      if (typeof facility.floorplanId !== 'string' || typeof facility.id !== 'string') continue;
+      if (typeof facility.floorplanId !== 'string' || typeof facility.id !== 'string') {
+        continue;
+      }
       const saved = object(await store.floorplan(facility.floorplanId, facility.id));
       validateWorkFloorFixtures(saved);
       const raw = unpackFloor(object(saved.floorplan));

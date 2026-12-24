@@ -2,13 +2,36 @@ import type { Light } from '../features/lights/model.ts';
 import type { Floorplan } from '../features/floorplan/model.ts';
 
 export type Division = 1 | 2 | 4;
-export interface GridPoint { X: number; Y: number; SX: number; SY: number }
+export interface GridPoint {
+  X: number;
+  Y: number;
+  SX: number;
+  SY: number;
+}
 export type CellKey = `${number},${number}`;
 export type Paint = 'road' | 'street' | 'water' | 'forest' | 'mountain' | 'earth' | 'stone' | 'gravel';
 export type StairDirection = 'horizontal' | 'vertical';
-export interface Track { kind: 'single' | 'double'; point?: boolean }
-export interface DirectionMarker { labelGap?: number; writing?: Writing; showLabel?: boolean; fontSize?: number; labelSide?: Edge; id: string; name: string; position: GridPoint; warning: boolean }
-export interface FacilityEntrance { side: Edge; x: number; y: number; automatic: boolean }
+export interface Track {
+  kind: 'single' | 'double';
+  point?: boolean;
+}
+export interface DirectionMarker {
+  labelGap?: number;
+  writing?: Writing;
+  showLabel?: boolean;
+  fontSize?: number;
+  labelSide?: Edge;
+  id: string;
+  name: string;
+  position: GridPoint;
+  warning: boolean;
+}
+export interface FacilityEntrance {
+  side: Edge;
+  x: number;
+  y: number;
+  automatic: boolean;
+}
 import type { Writing } from '../features/labels/writing.ts';
 export interface Facility {
   subtitle?: string;
@@ -44,7 +67,11 @@ export interface NameRange {
   fontSize: number;
 }
 /** 地域マップの表示倍率とスクロール位置。間取りの表示は保存しない。 */
-export interface MapViewport { zoom: number; left: number; top: number }
+export interface MapViewport {
+  zoom: number;
+  left: number;
+  top: number;
+}
 /** 地域とワールドの描画・操作で共有する編集面。 */
 export interface MapDrawing {
   routes?: import('../features/routing/network.ts').LineRoute[];
@@ -70,16 +97,46 @@ export interface MapDrawing {
 /** 地域文書は基準セル8mに固定する。 */
 export interface MapDocument extends MapDrawing {
   lights?: Light[];
-  workComments?: { regionId: string; layers: import('../features/comments/model.ts').ScenarioLayer[]; data: import('../features/comments/model.ts').CommentData };
+  workComments?: {
+    regionId: string;
+    layers: import('../features/comments/model.ts').ScenarioLayer[];
+    data: import('../features/comments/model.ts').CommentData;
+  };
   cellMeters: 8;
   palettes: import('../features/palette/palette.ts').Palettes;
   objectNames: { furniture: string[]; landscape: string[] };
   objectColors: string[];
 }
-export interface Cell { x: number; y: number }
-export interface Bounds { x: number; y: number; width: number; height: number }
+export interface Cell {
+  x: number;
+  y: number;
+}
+export interface Bounds {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
 export type Edge = 'left' | 'right' | 'top' | 'bottom';
-export type Tool = 'set-route' | 'tunnel' | 'route' | 'select' | Paint | 'erase' | 'facility' | 'station' | 'track' | 'track-double' | 'track-erase' | 'track-point' | 'direction' | 'stairs' | 'stairs-erase' | 'name' | 'name-brush' | 'name-place';
+export type Tool =
+  | 'set-route'
+  | 'tunnel'
+  | 'route'
+  | 'select'
+  | Paint
+  | 'erase'
+  | 'facility'
+  | 'station'
+  | 'track'
+  | 'track-double'
+  | 'track-erase'
+  | 'track-point'
+  | 'direction'
+  | 'stairs'
+  | 'stairs-erase'
+  | 'name'
+  | 'name-brush'
+  | 'name-place';
 export const TRACK_COLOR = '#e5b93f';
 export const STATION_COLOR = '#ffc000';
 export const PAINTS: Record<Paint, { name: string; color: string }> = {

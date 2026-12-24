@@ -2,7 +2,11 @@ import '@awesome.me/webawesome/dist/components/breadcrumb/breadcrumb.js';
 import '@awesome.me/webawesome/dist/components/breadcrumb-item/breadcrumb-item.js';
 import { element } from '../utils/element.ts';
 
-/** アプリの共通編集画面を取り付ける。@param なし @returns なし */
+/**
+ * アプリの共通編集画面を取り付ける。
+ * @param なし
+ * @returns なし
+ */
 export function mountEditorShell(): void {
   element('#app').innerHTML = `
 <div class="shell">

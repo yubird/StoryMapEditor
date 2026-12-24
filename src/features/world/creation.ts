@@ -6,12 +6,21 @@ import { WORLD_MAX, WORLD_MIN, WORLD_STANDARD_MAX, worldCreationError, type Worl
 import { WORLD_SCALES } from '../../modes/world/config.ts';
 import { WORLD_TRAVEL, travelTime } from './travel.ts';
 
-/** ワールドの作成設定を入力する。@param なし @returns 設定、取消時はnull */
+/**
+ * ワールドの作成設定を入力する。
+ * @param なし
+ * @returns 設定、取消時はnull
+ */
 export function createWorldDialog(): Promise<WorldDocument | null> {
   const descriptions: Record<WorldDocument['cellKilometers'], string> = {
-    1: '近隣の地域を詳しく描く', 2: '地域間を細かく描く', 4: '複数地域を描く', 8: '広い範囲を描く', 16: '大陸規模を大まかに描く',
+    1: '近隣の地域を詳しく描く',
+    2: '地域間を細かく描く',
+    4: '複数地域を描く',
+    8: '広い範囲を描く',
+    16: '大陸規模を大まかに描く',
   };
-  const dialog = document.createElement('dialog'); dialog.className = 'world-create';
+  const dialog = document.createElement('dialog');
+  dialog.className = 'world-create';
   dialog.innerHTML = `<form><h2>ワールドを作成</h2>
     <div class="dialog-input-field"><wa-input name="name" label="作品名" maxlength="300" required></wa-input></div>
     <label>1セルの縮尺<select name="scale" aria-label="1セルの縮尺"></select></label>
@@ -24,40 +33,139 @@ export function createWorldDialog(): Promise<WorldDocument | null> {
     <p class="dialog-note">休憩や地形・天候を含まない参考値です。世界観や状況によって変わります。縮尺は作成後に変更できません。</p>
     <p class="world-error" role="alert"></p><div class="dialog-actions"></div></form>`;
   document.body.append(dialog);
-  const form = dialog.querySelector('form')!, name = form.querySelector<WaInput>('[name=name]')!, cols = form.querySelector<WaNumberInput>('[name=cols]')!, rows = form.querySelector<WaNumberInput>('[name=rows]')!, scale = form.querySelector<HTMLSelectElement>('[name=scale]')!;
-  labelInput(name, '作品名'); labelInput(cols, '列数'); labelInput(rows, '行数');
-  numberStepperIcons(cols); numberStepperIcons(rows);
-  for (const km of WORLD_SCALES) scale.add(new Option(String(km) + ' km（' + descriptions[km] + '）', String(km), km === 2, km === 2));
+  const form = dialog.querySelector('form')!;
+  const name = form.querySelector<WaInput>('[name=name]')!;
+  const cols = form.querySelector<WaNumberInput>('[name=cols]')!;
+  const rows = form.querySelector<WaNumberInput>('[name=rows]')!;
+  const scale = form.querySelector<HTMLSelectElement>('[name=scale]')!;
+  labelInput(name, '作品名');
+  labelInput(cols, '列数');
+  labelInput(rows, '行数');
+  numberStepperIcons(cols);
+  numberStepperIcons(rows);
+  for (const km of WORLD_SCALES) {
+    scale.add(new Option(String(km) + ' km（' + descriptions[km] + '）', String(km), km === 2, km === 2));
+  }
   mountDropdown(scale, '1セルの縮尺');
   const cancel = themedButton('キャンセル');
   form.querySelector('.dialog-actions')!.append(cancel, themedButton('作成', form.requestSubmit.bind(form), true));
   const wide = themedSwitch('広域ワールドを許可（最大4096セル）', false);
   form.querySelector('.dialog-switch-field')!.append(wide);
-  /** 入力値から上限、描画範囲と移動時間を更新する。@param なし @returns なし */
+  /**
+   * 入力値から上限、描画範囲と移動時間を更新する。
+   * @param なし
+   * @returns なし
+   */
   function update(): void {
     const maximum = wide.checked ? WORLD_MAX : WORLD_STANDARD_MAX;
     if (cols.max !== maximum) {
       cols.max = rows.max = maximum;
-      for (const field of [cols, rows]) void field.updateComplete.then(
-        /** 更新された上限で入力値を再検証する。@param なし @returns なし */ () => field.updateValidity()
-      );
+      for (const field of [cols, rows]) {
+        void field.updateComplete.then(
+          /**
+           * 更新された上限で入力値を再検証する。
+           * @param なし
+           * @returns なし
+           */
+          () => field.updateValidity(),
+        );
+      }
     }
-    const km = Number(scale.value), x = Number(cols.value), y = Number(rows.value);
-    form.querySelector('.world-range')!.textContent = x >= WORLD_MIN && y >= WORLD_MIN ? `描画範囲：${x * km} km × ${y * km} km` : '列数・行数を入力してください。';
-    const body = form.querySelector('tbody')!; body.replaceChildren();
-    for (const item of WORLD_TRAVEL) { const row = document.createElement('tr'); for (const value of [item.name, `${item.speed} km/h`, travelTime(km, item.speed)]) { const cell = document.createElement('td'); cell.textContent = value; row.append(cell); } body.append(row); }
+    const km = Number(scale.value);
+    const x = Number(cols.value);
+    const y = Number(rows.value);
+    form.querySelector('.world-range')!.textContent =
+      x >= WORLD_MIN && y >= WORLD_MIN ? `描画範囲：${x * km} km × ${y * km} km` : '列数・行数を入力してください。';
+    const body = form.querySelector('tbody')!;
+    body.replaceChildren();
+    for (const item of WORLD_TRAVEL) {
+      const row = document.createElement('tr');
+      for (const value of [item.name, `${item.speed} km/h`, travelTime(km, item.speed)]) {
+        const cell = document.createElement('td');
+        cell.textContent = value;
+        row.append(cell);
+      }
+      body.append(row);
+    }
     form.querySelector('.world-error')!.textContent = '';
   }
-  update(); form.addEventListener('input', update); form.addEventListener('change', update); dialog.showModal(); void name.updateComplete.then(/** 描画された名称欄へフォーカスを移す。@param なし @returns なし */ () => name.focus());
-  return new Promise(/** 入力結果を受け取る。@param resolve 完了通知 @returns なし */ resolve => {
-    /** ダイアログを閉じて結果を返す。@param result 作成結果 @returns なし */
-    function finish(result: WorldDocument | null): void { dialog.close(); dialog.remove(); resolve(result); }
-    form.addEventListener('submit', /** 検証して作成する。@param event 送信イベント @returns なし */ event => {
-      event.preventDefault(); const x = Number(cols.value), y = Number(rows.value), km = Number(scale.value), error = worldCreationError(name.value ?? '', x, y, km, wide.checked);
-      if (error) { form.querySelector('.world-error')!.textContent = error; return; }
-      finish({ name: (name.value ?? '').trim(), cols: x, rows: y, cellKilometers: km as WorldDocument['cellKilometers'], wideWorldApproved: wide.checked, north: 'top' });
-    });
-    cancel.addEventListener('click', /** 作成を取り消す。@param なし @returns なし */ () => finish(null));
-    dialog.addEventListener('cancel', /** Escapeで取り消す。@param event キャンセルイベント @returns なし */ event => { event.preventDefault(); finish(null); });
-  });
+  update();
+  form.addEventListener('input', update);
+  form.addEventListener('change', update);
+  dialog.showModal();
+  void name.updateComplete.then(
+    /**
+     * 描画された名称欄へフォーカスを移す。
+     * @param なし
+     * @returns なし
+     */
+    () => name.focus(),
+  );
+  return new Promise(
+    /**
+     * 入力結果を受け取る。
+     * @param resolve 完了通知
+     * @returns なし
+     */
+    resolve => {
+      /**
+       * ダイアログを閉じて結果を返す。
+       * @param result 作成結果
+       * @returns なし
+       */
+      function finish(result: WorldDocument | null): void {
+        dialog.close();
+        dialog.remove();
+        resolve(result);
+      }
+      form.addEventListener(
+        'submit',
+        /**
+         * 検証して作成する。
+         * @param event 送信イベント
+         * @returns なし
+         */
+        event => {
+          event.preventDefault();
+          const x = Number(cols.value);
+          const y = Number(rows.value);
+          const km = Number(scale.value);
+          const error = worldCreationError(name.value ?? '', x, y, km, wide.checked);
+          if (error) {
+            form.querySelector('.world-error')!.textContent = error;
+            return;
+          }
+          finish({
+            name: (name.value ?? '').trim(),
+            cols: x,
+            rows: y,
+            cellKilometers: km as WorldDocument['cellKilometers'],
+            wideWorldApproved: wide.checked,
+            north: 'top',
+          });
+        },
+      );
+      cancel.addEventListener(
+        'click',
+        /**
+         * 作成を取り消す。
+         * @param なし
+         * @returns なし
+         */
+        () => finish(null),
+      );
+      dialog.addEventListener(
+        'cancel',
+        /**
+         * Escapeで取り消す。
+         * @param event キャンセルイベント
+         * @returns なし
+         */
+        event => {
+          event.preventDefault();
+          finish(null);
+        },
+      );
+    },
+  );
 }
