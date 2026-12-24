@@ -1,3 +1,8 @@
+/**
+ * @file 作品の目録と各図面を照合し、地域単位の読取、共有設定の更新と作品全体の書出しを担う。
+ * @see [保存と読み込み](../../../docs/specs/L1/io.package-file.md)
+ * @see [共有色の使用箇所](../../../docs/specs/L5/editor.brush-fill-and-palettes.md)
+ */
 import { cloneDrawing, tileLayer } from '../../models/tile-layer.ts';
 import { savedDrafts, validateDraftImages, inspectDraftImages, type DraftIssue, type DraftImages } from '../draft-images/model.ts';
 import type { WorldPosition } from '../world/position.ts';
@@ -324,18 +329,26 @@ export class WorkPackage {
     const usages: string[] = [];
     for (const region of this.regions) {
       if (region.id === excludeRegion) continue;
-      const store = await this.regionStore(region.id), data = object(store.region), info = object(data.mapInfo), drawing = object(data.drawingData);
-      const regionName = String(info.name);
-      if (scope === 'map') {
-        for (const item of savedPaletteReferences(drawing, false)) if (item.paletteId === paletteId) usages.push(`${regionName}：${item.name}`);
-      } else {
-        if (!Array.isArray(drawing.facilities)) throw new Error('施設一覧が不正です。');
-        for (const raw of drawing.facilities) {
-          const facility = object(raw);
-          if (typeof facility.floorplanId !== 'string' || typeof facility.id !== 'string') continue;
-          const plan = object(await store.floorplan(facility.floorplanId, facility.id));
-          for (const item of savedPaletteReferences(plan.floorplan, true)) if (item.paletteId === paletteId) usages.push(`${regionName} ＞ ${String(facility.name)}：${item.name}`);
-        }
+      for (const name of await this.regionPaletteUsages(region.id, scope, paletteId)) usages.push(name);
+    }
+    return usages;
+  }
+
+  /** 指定地域の保存項目だけから色の使用箇所を得る。@param id 地域ID @param scope 地域または間取り @param paletteId 色ID @param name 地域名の上書き @returns 使用箇所 */
+  async regionPaletteUsages(id: string, scope: 'map' | 'floorplan', paletteId: string, name?: string): Promise<string[]> {
+    const store = await this.regionStore(id, undefined, false), data = object(store.region), drawing = object(data.drawingData);
+    const regionName = name ?? String(object(data.mapInfo).name);
+    const usages: string[] = [];
+    if (scope === 'map') {
+      for (const item of savedPaletteReferences(drawing, false)) if (item.paletteId === paletteId) usages.push(`${regionName}：${item.name}`);
+      return usages;
+    }
+    if (!Array.isArray(drawing.facilities)) throw new Error('施設一覧が不正です。');
+    for (const raw of drawing.facilities) {
+      const facility = object(raw);
+      if (typeof facility.floorplanId !== 'string' || typeof facility.id !== 'string') continue;
+      for (const item of await store.floorplanPaletteReferences(facility.floorplanId, facility.id)) {
+        if (item.paletteId === paletteId) usages.push(`${regionName} ＞ ${String(facility.name)}：${item.name}`);
       }
     }
     return usages;

@@ -2,27 +2,30 @@
  * @file ワールドの保存と地域の退避を管理し、入場・照会に必要な編集状態を返す。
  * @see [作業領域](../../../docs/specs/L2/io.workspace.md)
  * @see [地域と間取りの入場制限](../../../docs/specs/L4/ui.region-entry.md)
+ * @see [共有色の使用箇所](../../../docs/specs/L5/editor.brush-fill-and-palettes.md)
  */
 import { draftJSON } from '../../features/persistence/serialization.ts';
 import { cloneDrawing } from '../../models/tile-layer.ts';
 import { walking } from '../../features/routing/network.ts';
 import { validateRegionHeights } from '../../features/floorplan/persistence.ts';
 import type { TravelReference } from '../../features/history/work-history.ts';
+import { createDocument } from '../../features/map/document.ts';
+import type { WorldPosition } from '../../features/world/position.ts';
 import { regionThumbnail } from '../../features/world/thumbnail.ts';
 import type { MapDocument } from '../../models/map.ts';
 import type { PackageStore } from '../../features/persistence/package-store.ts';
 import type { PresetCollection } from '../../features/fixture-presets/model.ts';
 import { defaultPresets } from '../../features/fixture-presets/model.ts';
 import { applyPaletteHistory, paletteTargets, type PaletteReferenceChange } from '../../features/palette/history-references.ts';
-import { loadPackageFloorplan, packageFloorplanIds } from '../../features/persistence/package-file.ts';
-import { replacePalette } from '../../features/palette/palette.ts';
+import { packageFloorplanIds } from '../../features/persistence/package-file.ts';
+import { defaultPalettes, replacePalette } from '../../features/palette/palette.ts';
 import { InputDialog } from '../../components/dialog.ts';
 import { BrushLineTool } from '../../features/brush/line-tool.ts';
 import { WorkHistory, type HistoryDirection, type WorkEdit } from '../../features/history/work-history.ts';
 import { restore } from '../../features/history/history.ts';
 import { type WorldState } from '../../features/world/editing.ts';
 import { encodeNewWork, WorkPackage, type WorkRegionUpdate } from '../../features/persistence/work-package.ts';
-import { selectRegion, type RegionDraft, type RegionEntry } from '../../features/persistence/region-read.ts';
+import { readRegionFloorplan, regionPaletteUsages, selectRegion, type RegionDraft, type RegionEntry } from '../../features/persistence/region-read.ts';
 import { WorkSession } from '../../features/persistence/work-session.ts';
 import { PreparedWork } from '../../features/persistence/prepared-work.ts';
 import { WorldRegionValidation } from './region-validation.ts';
@@ -31,6 +34,8 @@ import { download } from '../../features/persistence/files.ts';
 interface WorldStorageHost {
   readonly state: WorldState;
   readonly workHistory: WorkHistory | undefined;
+  readonly worldHistory: WorkHistory;
+  readonly worldActive: boolean;
   readonly validation: WorldRegionValidation;
   readonly dialog: InputDialog;
   readonly brush: BrushLineTool;
@@ -52,7 +57,7 @@ export class WorldWorkStorage {
   private readonly historicalSources = new Map<string, Map<string, PackageStore>>();
   private readonly paletteStageIds = new Map<string, string>();
   private readonly regionDrafts = new Map<string, { fileId?: string; document?: MapDocument; ids: Map<string, string>; sources: Map<string, PackageStore> }>();
-  draftPalettes?: MapDocument['palettes'];
+  private draftPalettes?: MapDocument['palettes'];
   private draftPresets?: PresetCollection;
   // 未表示地域は図面全体を展開せず、読み込みと保存の両方に同じ割り当てを反映する。
   readonly routeAssignments = new Map<string, Map<string, string>>();
@@ -68,6 +73,36 @@ export class WorldWorkStorage {
     }
   }
 
+  /** 空の地域を含む作品を検証してから、表示中のワールドと保存元をまとめて更新する。
+   * @param position 配置位置 @param name 入力済みの地域名 @param cols 列数 @param rows 行数
+   * @returns 作成した地域ID。作品を離れたときは未定義 */
+  async addRegion(position: WorldPosition, name: string, cols: number, rows: number): Promise<string | undefined> {
+    const { state, worldHistory } = this.host;
+    const sequence = worldHistory.editSequence, original = this.source;
+    const doc = createDocument(cols, rows);
+    doc.name = name;
+    const timestamp = new Date().toISOString();
+    const next = cloneDrawing(state);
+    const base = await this.worldBeforeDrafts(next, timestamp);
+    doc.palettes = await base.sharedPalettes();
+    const id = crypto.randomUUID();
+    next.regions.push({ id, position });
+    const blob = await base.encodeRegion(id, doc, new Map(), new Map(), await regionThumbnail(doc), timestamp, next);
+    const source = await WorkPackage.open(blob);
+    if (!this.host.worldActive || this.drafts?.stopped) return;
+    if (this.saving || this.source !== original || this.host.state !== state || worldHistory.editSequence !== sequence) {
+      throw new Error('作成中に作品が変更されたため、地域を追加できませんでした。');
+    }
+    // 新規地域は既存のルートや描画を変えず、地域一覧の差分だけを履歴に残す。
+    worldHistory.record({ kind: 'world' }, { regions: state.regions }, { regions: next.regions });
+    state.regions = next.regions;
+    this.source = source;
+    this.regionArchive.set(id, source);
+    this.host.validation.states.set(id, { status: 'ready', routeModes: new Map(), name });
+    this.host.validation.verifiedPlans.set(id, []);
+    return id;
+  }
+
   /** デスクトップの作業領域でモード移動できるか返す。@param なし @returns 作業領域を使うならtrue */
   usesDrafts(): boolean { return !!this.drafts; }
 
@@ -78,8 +113,10 @@ export class WorldWorkStorage {
     await this.drafts.stage('world', draftJSON(this.host.stateWithViewport()));
   }
 
-  /** 入場済み地域に未保存の退避データがあるか確認する。@param id 地域ID @returns 退避済みか */
-  hasDraftFor(id:string):boolean {return this.regionDrafts.has(id);}
+  /** パレット画面で参照する最新の地域・間取り共有色を得る。@param なし @returns 退避済み・保存済み・初期の順に選んだ一覧 */
+  async sharedPalettes(): Promise<MapDocument['palettes']> {
+    return this.draftPalettes ?? (this.source ? this.source.sharedPalettes() : defaultPalettes());
+  }
 
   /** 地域を退避し、確定後に作品の共有編集情報を更新する。@param id 地域ID @param doc 地域と編集中の間取り @param ids 間取りID @param sources 未展開間取りの保存元 @param leavingRegion ワールドへ戻るか @returns 完了 */
   async stageRegion(id: string, doc: MapDocument, ids: ReadonlyMap<string, string>, sources: ReadonlyMap<string, PackageStore>, leavingRegion: boolean): Promise<void> {
@@ -185,10 +222,36 @@ export class WorldWorkStorage {
     return { ...references, document };
   }
 
+  /** 現在の作品から外れた地域は、履歴に残した保存元を参照する。@param id 地域ID @returns 対象地域を持つ作品 */
+  private regionSource(id: string): WorkPackage | undefined {
+    return this.source?.floorplans.has(id) ? this.source : this.regionArchive.get(id);
+  }
+
+  /** 概要と画像を同じ保存元に固定する。画像のデコード後にも有効性を確認できる。
+   * @param id 地域ID @returns 表示用の読取処理と有効性判定。保存元がなければ未定義 */
+  regionPreview(id: string) {
+    const source = this.regionSource(id);
+    if (!source) return;
+    return {
+      readSummary: source.regionSummary.bind(source, id),
+      readThumbnail: source.thumbnailBytes.bind(source, id),
+      /** 保存や履歴整理で取得元が変わっていないか確認する。@param なし @returns 表示に使えるか */
+      current: (): boolean => this.regionArchive.has(id) && this.regionSource(id) === source,
+    };
+  }
+
+  /** 下書きの使用先を確認する。未保存の地域は保存時の目録にない間取りも対象にする。
+   * @param id 地域ID @param plans 下書きを使う間取りID @returns 対象地域の読取処理と、読めない場合の表示に使う間取りID */
+  draftUsageSource(id: string, plans: ReadonlySet<string>) {
+    const ids = this.regionSource(id)?.floorplans.get(id) ?? [];
+    if (!this.regionDrafts.has(id) && !ids.some(/** 目録を照合する。@param plan 間取りID @returns 使用中か */ plan => plans.has(plan))) return;
+    return { ids, read: this.readRegion.bind(this, id, true) };
+  }
+
   /** 入場と照会で同じ順序で地域を読む。退避に含まれる参照先はそのまま保持する。
    * @param id 地域ID @param usePrepared 検証済みのモデルを再利用するか @returns 退避または保存元を伴う地域 */
   private async regionContent(id: string, usePrepared: boolean): Promise<RegionDraft | RegionEntry> {
-    const source = this.source?.floorplans.has(id) ? this.source : this.regionArchive.get(id);
+    const source = this.regionSource(id);
     const archived = this.regionArchive.get(id);
     const selected = await selectRegion(
       /** 未保存の地域を優先する。@param なし @returns 退避した地域 */ () => this.stagedRegion(id),
@@ -208,7 +271,7 @@ export class WorldWorkStorage {
   async regionForEntry(id: string): Promise<RegionEntry> {
     const loaded = await this.regionContent(id, true);
     if ('store' in loaded) return loaded;
-    const source = this.source?.floorplans.has(id) ? this.source : this.regionArchive.get(id);
+    const source = this.regionSource(id);
     if (!source) throw new Error('地域の保存元がありません。');
     return { document: loaded.document, draft: loaded, store: await source.regionStore(id, undefined, false) };
   }
@@ -222,13 +285,28 @@ export class WorldWorkStorage {
     return { document: loaded.document, ids, sources };
   }
 
+  /** 削除の確認に使う最新の使用箇所を、他地域、編集中の地域の順に返す。
+   * @param scope パレット区分 @param paletteId 色ID @param regionId 編集中の地域ID @param current 編集中の地域 @param sources 編集中の間取りの保存元 @returns 使用箇所 */
+  async sharedPaletteUsages(scope: 'map' | 'floorplan', paletteId: string, regionId: string,
+    current: MapDocument, sources: ReadonlyMap<string, PackageStore>): Promise<string[]> {
+    const names: string[] = [];
+    for (const region of this.host.state.regions) {
+      if (region.id === regionId) continue;
+      const draft = await this.stagedRegion(region.id);
+      const usages = draft
+        ? await regionPaletteUsages(draft.document, draft.sources, scope, paletteId, region.name)
+        : await this.regionSource(region.id)?.regionPaletteUsages(region.id, scope, paletteId, region.name);
+      if (!usages) throw new Error('地域の保存元がありません。');
+      for (const name of usages) names.push(name);
+    }
+    return names.concat(await regionPaletteUsages(current, sources, scope, paletteId));
+  }
+
   /** 対象となる未展開間取りだけを読み込む。@param doc 地域文書 @param sources 間取りの保存元 @param facilities 対象施設、省略時は全施設 @returns 完了 */
   private async loadPalettePlans(doc: MapDocument, sources: ReadonlyMap<string, PackageStore>, facilities?: ReadonlySet<string>): Promise<void> {
     for (const facility of doc.facilities) {
       if (facility.floorplan || !facility.floorplanId || facilities && !facilities.has(facility.id)) continue;
-      const source = sources.get(facility.floorplanId);
-      if (!source) throw new Error('間取りの保存元がありません。');
-      facility.floorplan = await loadPackageFloorplan(doc, facility, source, true);
+      facility.floorplan = await readRegionFloorplan(doc, facility, sources);
     }
   }
 
@@ -295,10 +373,14 @@ export class WorldWorkStorage {
     }
   }
 
-  /** 図面の更新前に有効なコメントだけでワールドの保存候補を作る。@param snapshot ワールドの編集状態 @returns 保存候補のワールド状態 */
-  snapshotBeforeDrafts(snapshot: WorldState): WorldState {
-    snapshot.commentData.comments = snapshot.commentData.comments.filter(/** 退避地域のコメントを図面と同じ段階で反映する。@param comment コメント @returns ワールドの段階で保存するならtrue */ (comment) => !comment.regionId || !this.regionDrafts.has(comment.regionId));
-    return snapshot;
+  /** 地域作成と明示保存の土台を組み立てる。退避地域のコメントは図面と一緒に後で反映する。
+   * @param snapshot 編集中の状態から独立したワールド @param timestamp 作成日時 @returns 退避地域の反映前の作品 */
+  private async worldBeforeDrafts(snapshot: WorldState, timestamp: string): Promise<WorkPackage> {
+    if (!this.source) return WorkPackage.open(await encodeNewWork(snapshot, timestamp));
+    snapshot.commentData.comments = snapshot.commentData.comments.filter(
+      /** ワールドと一緒に反映するコメントを選ぶ。@param comment コメント @returns 退避地域の対象外か */
+      comment => !comment.regionId || !this.regionDrafts.has(comment.regionId));
+    return WorkPackage.open(await this.source.encodeWorld(snapshot, timestamp, this.regionArchive, this.routeAssignments));
   }
 
   /** 保存元に存在して確定後に消える共有色を調べる。@param base 保存元 @param next 確定する共有色 @returns スコープごとの削除ID */
@@ -416,7 +498,8 @@ export class WorldWorkStorage {
     this.saving = true;
     try {
       await this.host.workHistory?.sync();
-      const timestamp = new Date().toISOString(); let base = await WorkPackage.open(await this.source.encodeWorld(this.snapshotBeforeDrafts(this.host.stateWithViewport()), timestamp, this.regionArchive, this.routeAssignments));
+      const timestamp = new Date().toISOString();
+      let base = await this.worldBeforeDrafts(this.host.stateWithViewport(), timestamp);
       const removed = await this.removedPaletteIds(base, doc.palettes);
       if (removed.map.size || removed.floorplan.size) base = await base.replaceSharedPalettes(doc.palettes, regionThumbnail);
       const active = { id, doc, ids, sources, thumbnail: await regionThumbnail(doc) };
@@ -454,12 +537,11 @@ export class WorldWorkStorage {
   private async writeWorld(mode: 'save' | 'save-as'): Promise<boolean> {
     await this.host.workHistory?.sync();
     const snapshot = this.host.stateWithViewport(), timestamp = new Date().toISOString();
-    let blob = this.source ? await this.source.encodeWorld(this.snapshotBeforeDrafts(snapshot), timestamp, this.regionArchive, this.routeAssignments) : await encodeNewWork(snapshot, timestamp);
-    let base = await WorkPackage.open(blob);
+    let base = await this.worldBeforeDrafts(snapshot, timestamp);
     const removed = this.draftPalettes && await this.removedPaletteIds(base, this.draftPalettes);
     const activeDraft = base.regions.some(/** 保存対象に退避地域があるか確認する。@param region 地域 @returns 退避済みならtrue */ (region) => this.regionDrafts.has(region.id));
     if (this.draftPalettes && removed && (removed.map.size || removed.floorplan.size || !activeDraft)) base = await base.replaceSharedPalettes(this.draftPalettes, regionThumbnail);
-    blob = await base.encodeRegions(this.regionUpdates(base), timestamp, removed?.floorplan, undefined, snapshot.draftImages);
+    let blob = await base.encodeRegions(this.regionUpdates(base), timestamp, removed?.floorplan, undefined, snapshot.draftImages);
     if (this.draftPresets) blob = await (await WorkPackage.open(blob)).replaceFixturePresets(this.draftPresets);
     const source = await WorkPackage.open(blob);
     if (!await this.commitSave(blob, mode, source)) return false;

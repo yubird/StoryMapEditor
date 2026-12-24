@@ -45,18 +45,25 @@ test('退避がなければ利用できる検証済みモデルを選び、そ�
 
 test('間取りは保存元とパレットがともに一致した場合だけ検証結果を使う',
   /** 取得元の変更と読込失敗を区別する。@param なし @returns 完了 */ async () => {
-    const blob = await encodePackage(packageFixture(), new Map());
+    const fixture = packageFixture();
+    const blob = await encodePackage(fixture, new Map());
     const store = await PackageStore.open(blob), document = packageMapDocument(store);
     const facility = document.facilities[0], id = facility.floorplanId!;
     const sources = new Map([[id, store]]);
     const prepared = { store, palette: JSON.stringify(document.palettes.floorplan), region: { document, readFloorplan: unexpectedRead } };
     await assert.rejects(readRegionFloorplan(document, facility, sources, prepared), /不要な読み取り/);
-    sources.set(id, await PackageStore.open(blob));
+    // 同じ間取りIDでも、履歴が指定した保存元の内容と現在の検証結果は異なる。
+    fixture.facilities[0].floorplan!.objects[0].name = '棚';
+    const historical = await PackageStore.open(await encodePackage(fixture, new Map([[facility.id, id]])));
+    sources.set(id, historical);
     const original = await readRegionFloorplan(document, facility, sources, prepared);
+    assert.equal(original.objects[0].name, '棚');
+    assert.equal((await readRegionFloorplan(document, facility, sources)).objects[0].name, '棚');
     assert.equal(original.objects[0].color, '#123456');
     sources.set(id, store);
     document.palettes.floorplan[1].color = '#fedcba';
     const updated = await readRegionFloorplan(document, facility, sources, prepared);
+    assert.equal(updated.objects[0].name, '机');
     assert.equal(updated.objects[0].color, '#fedcba');
     await assert.rejects(readRegionFloorplan(document, facility, new Map(), prepared), /保存元がありません/);
   });

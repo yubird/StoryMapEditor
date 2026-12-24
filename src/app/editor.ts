@@ -2,6 +2,7 @@
  * @file 地域と間取りの入力・表示・コマンドを現在の作品セッションに接続する。
  * @see [アプリの画面とメニュー](../../docs/specs/L4/ui.application-menu.md)
  * @see [地域と間取りの入場制限](../../docs/specs/L4/ui.region-entry.md)
+ * @see [共有色の使用箇所](../../docs/specs/L5/editor.brush-fill-and-palettes.md)
  */
 import { tileDrawing } from '../models/tile-layer.ts';
 import { cloneDrawing } from '../models/tile-layer.ts';
@@ -72,7 +73,6 @@ import { convertNameRangeToFacility } from '../features/placed-assets/convert-na
 import { RegionRoute } from '../features/map/route.ts';
 import { MIN_FONT_SIZE } from '../features/labels/defaults.ts';
 import { editSnapshot } from '../features/history/edit-snapshot.ts';
-import { savedPaletteReferences } from '../features/palette/saved-references.ts';
 import { PaletteEditor, type PaletteEditResult } from '../features/palette/editor.ts';
 import { FixturePresetEditor } from '../features/fixture-presets/editor.ts';
 import type { PresetCollection } from '../features/fixture-presets/model.ts';
@@ -565,18 +565,13 @@ export class Editor {
   /** 作品全体の指定色の使用箇所を取得する。@param scope パレット区分 @param id 色ID @returns 地域・施設と要素の名称 */
   private async sharedPaletteUsages(scope: 'map' | 'floorplan', id: string): Promise<string[]> {
     if (!this.session.workRegion || !this.session.worldEditor) return [];
-    const names = await this.session.worldEditor.sharedPaletteUsages(scope, id, this.session.workRegion.id);
-    if (scope === 'map') {
-      for (const item of [...this.doc.facilities, ...this.doc.labels]) if (item.paletteId === id) names.push(`${this.doc.name}：${item.name}`);
-    } else {
+    if (scope === 'floorplan') {
       for (const facility of this.doc.facilities) {
-        const status = this.planValidation(facility); if (status && status.status !== 'ready') throw new Error('間取りの検証完了後に色を削除してください。');
-        let plan: unknown = facility.floorplan;
-        if (!plan && facility.floorplanId) { const source = this.session.packageSources.get(facility.floorplanId); if (!source) throw new Error('間取りの保存元がありません。'); plan = (await source.floorplan(facility.floorplanId, facility.id) as { floorplan: unknown }).floorplan; }
-        if (plan) for (const item of savedPaletteReferences(plan, true)) if (item.paletteId === id) names.push(`${this.doc.name} ＞ ${facility.name}：${item.name}`);
+        const status = this.planValidation(facility);
+        if (status && status.status !== 'ready') throw new Error('間取りの検証完了後に色を削除してください。');
       }
     }
-    return names;
+    return this.session.worldEditor.sharedPaletteUsages(scope, id, this.session.workRegion.id, this.doc, this.session.packageSources);
   }
   /** 選択ブラシで塗りつぶせる範囲を調べる。@param at 内側のセル @returns 予定範囲、未閉塞ならnull */
   private fillCells(at: Cell): CellKey[] | null {
@@ -680,6 +675,8 @@ export class Editor {
       set doc(doc) { editor.doc = doc; },
       /** 間取りの保存元を返す。@param なし @returns 保存元の対応表 */
       get packageSources() { return editor.session.packageSources; },
+      /** 履歴の対象地域と保存元を指定して間取りを読み込む。@param facility 対象施設 @param region 復元中の地域 @returns 間取り */
+      readFloorplan(facility, region) { return editor.session.readFloorplan(facility, region); },
       /** 現在の倍率を返す。@param なし @returns 倍率 */
       get zoom() { return editor.zoom; },
       /** 遷移前の倍率を復元する。@param zoom 倍率 @returns なし */

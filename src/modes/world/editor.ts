@@ -2,6 +2,7 @@
  * @file ワールドでの編集操作と地域への入場・照会を調整する。
  * @see [作業領域](../../../docs/specs/L2/io.workspace.md)
  * @see [地域と間取りの入場制限](../../../docs/specs/L4/ui.region-entry.md)
+ * @see [ワールド](../../../docs/specs/L5/editor.world.md)
  */
 import { tileDrawing } from '../../models/tile-layer.ts';
 import { cloneDrawing } from '../../models/tile-layer.ts';
@@ -49,15 +50,12 @@ import { drawLandmarks, hitLandmark } from '../../features/world/landmark-render
 import { drawRegionPoints } from '../../features/world/region-render.ts';
 import { hitWorldMarkerName } from '../../features/directions/appearance.ts';
 import { hitRegionPoint, type WorldRegion } from '../../features/world/regions.ts';
-import { regionThumbnail } from '../../features/world/thumbnail.ts';
-import { createDocument } from '../../features/map/document.ts';
 import type { MapDocument } from '../../models/map.ts';
 import type { PackageStore } from '../../features/persistence/package-store.ts';
 import { type PaletteEditResult, PaletteEditor, paletteUsageDescription } from '../../features/palette/editor.ts';
 import { FixturePresetEditor } from '../../features/fixture-presets/editor.ts';
 import type { PresetCollection } from '../../features/fixture-presets/model.ts';
 import { type PaletteReferenceChange } from '../../features/palette/history-references.ts';
-import { defaultPalettes } from '../../features/palette/palette.ts';
 import { InputDialog } from '../../components/dialog.ts';
 import { PAINTS, type Cell, type CellKey, type Edge, type NameRange, type Paint } from '../../models/map.ts';
 import { bounds, center, key, point, rectangle } from '../../utils/grid.ts';
@@ -78,7 +76,7 @@ import { drawMeasurementOverlay, formatMeasurement } from '../../features/canvas
 import { canvasScrollAt, VIEW_MARGIN } from '../../features/canvas/viewport.ts';
 import { connectWorldMarkers, extendWorld, hasNearbyWorldPoint, needsWideApproval, worldState, type WorldState } from '../../features/world/editing.ts';
 import { WORLD_MAX, type WorldDocument } from '../../features/world/model.ts';
-import { encodeNewWork, WorkPackage } from '../../features/persistence/work-package.ts';
+import type { WorkPackage } from '../../features/persistence/work-package.ts';
 import { type OpenWorkRegion } from '../../features/persistence/region-read.ts';
 import { WorldRegionValidation } from './region-validation.ts';
 import { exportOptions } from '../../features/export/options.ts';
@@ -168,6 +166,10 @@ export class WorldEditor {
       get state() { return editor.state; },
       /** 作品のUndo／Redoを取得する。@param なし @returns 作品履歴 */
       get workHistory() { return editor.workHistory; },
+      /** ワールドの記録先を取得する。@param なし @returns 作品履歴またはブラウザのモード内履歴 */
+      get worldHistory() { return editor.workHistory ?? editor.history; },
+      /** 地域を追加した画面がまだ有効か確認する。@param なし @returns ワールドを編集中か */
+      get worldActive() { return !editor.closed && !editor.suspended; },
       /** 初期化済みのブラシを取得する。@param なし @returns ブラシ */
       get brush() { return editor.brush; },
       validation: this.validation, dialog: this.dialog, regionSummaries: this.regionSummaries, regionThumbnails: this.regionThumbnails,
@@ -661,7 +663,7 @@ export class WorldEditor {
   /** 共通パレットを開き、編集の確定時にワールドの参照先へ反映する。@param mount 埋め込み先 @returns 完了 */
   private async editPalette(mount: MountPanel): Promise<void> {
     this.brush.cancel();
-    const shared = this.storage.draftPalettes ?? (this.storage.source ? await this.storage.source.sharedPalettes() : defaultPalettes());
+    const shared = await this.storage.sharedPalettes();
     await this.paletteEditor.open(shared, 'world', undefined, {
       entries: this.state.palette,
       usages: this.paletteUsages.bind(this),
@@ -698,10 +700,10 @@ export class WorldEditor {
   /** 編集中のワールドパレットを返す。@param なし @returns 独立した色一覧 */
   worldPalette(): import('../../features/palette/palette.ts').PaletteColor[] { return structuredClone(this.state.palette); }
 
-  /** 編集中以外の地域の色使用箇所を調べる。@param scope パレット区分 @param id 色ID @param regionId 編集中の地域ID @returns 使用箇所 */
-  async sharedPaletteUsages(scope: 'map' | 'floorplan', id: string, regionId: string): Promise<string[]> {
+  /** 作品全体の色使用箇所を調べる。@param scope パレット区分 @param id 色ID @param regionId 編集中の地域ID @param current 編集中の地域 @param sources 間取りの保存元 @returns 使用箇所 */
+  async sharedPaletteUsages(scope: 'map' | 'floorplan', id: string, regionId: string, current: MapDocument, sources: ReadonlyMap<string, PackageStore>): Promise<string[]> {
     const issue = this.paletteDeletionIssue(); if (issue) throw new Error(issue);
-    return this.storage.source ? this.storage.source.paletteUsages(scope, id, regionId) : [];
+    return this.storage.sharedPaletteUsages(scope, id, regionId, current, sources);
   }
 
   /** ワールドの右端へボタン列を取り付ける。@param なし @returns なし */
@@ -740,12 +742,17 @@ export class WorldEditor {
       const name=current?.name ?? region.name ?? this.validation.states.get(id)?.name ?? id;
       if (regions.has(id)) names.push(name);
       if (!floors.size) continue;
-      if (!current && !this.storage.hasDraftFor(id) && !this.storage.regionArchive.get(id)?.floorplans.get(id)?.some(/** 関係する地域を選ぶ。@param plan 間取りID @returns 使用中か */ plan=>floors.has(plan))) continue;
-      try {
-        const doc=current ?? (await this.storage.readRegion(id,true)).document;
-        for (const item of doc.facilities) if (item.floorplanId && floors.delete(item.floorplanId)) names.push((region.name ?? doc.name)+' ＞ '+item.name);
-      } catch {
-        for (const plan of this.storage.source?.floorplans.get(id) ?? []) if (floors.delete(plan)) names.push(name+' ＞ '+plan);
+      const source = current ? undefined : this.storage.draftUsageSource(id, floors);
+      let doc = current;
+      if (!doc && source) {
+        try { doc = (await source.read()).document; }
+        catch {
+          for (const plan of source.ids) if (floors.delete(plan)) names.push(name + ' ＞ ' + plan);
+        }
+      }
+      if (!doc) continue;
+      for (const item of doc.facilities) {
+        if (item.floorplanId && floors.delete(item.floorplanId)) names.push((current?.name ?? region.name ?? doc.name) + ' ＞ ' + item.name);
       }
     }
     return names;
@@ -1133,14 +1140,12 @@ export class WorldEditor {
       ], '', regionCreateNote, '作成');
       if (!values) return;
       if (!values.name.trim() || values.name.trim().length > 300) throw new Error('地域名は1〜300文字で入力してください。');
-      const doc = createDocument(Number(values.cols), Number(values.rows)); doc.name = values.name.trim();
-      const before = cloneDrawing(this.state), timestamp = new Date().toISOString();
-      const base = this.storage.source ? await WorkPackage.open(await this.storage.source.encodeWorld(this.storage.snapshotBeforeDrafts(cloneDrawing(before)), timestamp, this.storage.regionArchive, this.storage.routeAssignments)) : await WorkPackage.open(await encodeNewWork(before, timestamp));
-      doc.palettes = await base.sharedPalettes();
-      const id = crypto.randomUUID(), next = cloneDrawing(before); next.regions.push({ id, position });
-      const source = await WorkPackage.open(await base.encodeRegion(id, doc, new Map(), new Map(), await regionThumbnail(doc), timestamp, next));
-      this.storage.source = source; this.storage.regionArchive.set(id, source); this.state = next; this.validation.states.set(id, { status: 'ready', routeModes: new Map(), name: doc.name }); this.validation.verifiedPlans.set(id, []);
-      this.commit(before); this.tool = 'select'; this.selectedRegion = id; await this.loadRegionSummary(id); this.update();
+      const id = await this.storage.addRegion(position, values.name.trim(), Number(values.cols), Number(values.rows));
+      if (!id) return;
+      this.tool = 'select';
+      this.selectedRegion = id;
+      await this.loadRegionSummary(id);
+      this.update();
     } catch (error) { this.notify(error instanceof Error ? error.message : '地域を作成できませんでした。'); }
   }
   /** デスクトップの作業領域でモード移動できるか返す。@param なし @returns 作業領域を使うならtrue */
@@ -1265,16 +1270,18 @@ export class WorldEditor {
   private stateWithViewport(): WorldState { return { ...cloneDrawing(this.state), viewport: this.suspendedViewport ?? { zoom: this.scale / 16, left: this.stage.scrollLeft, top: this.stage.scrollTop } }; }
   /** 選択した地域の概要を保存元から取得する。@param id 地域ID @returns 完了 */
   private async loadRegionSummary(id: string): Promise<void> {
-    const source = this.storage.source?.floorplans.has(id) ? this.storage.source : this.storage.regionArchive.get(id);
-    if (!source || this.regionSummaries.has(id)) return;
-    /** 読み込み中に対象が破棄・差し替えられたか確認する。@param なし @returns 結果が使用できるか */
-    const current = (): boolean => !this.closed && this.storage.regionArchive.has(id) &&
-      (this.storage.source?.floorplans.has(id) ? this.storage.source : this.storage.regionArchive.get(id)) === source;
+    if (this.regionSummaries.has(id)) return;
+    const preview = this.storage.regionPreview(id);
+    if (!preview) return;
+    /** 表示先と保存元の両方を確認する。@param なし @returns 表示に使えるか */
+    const current = (): boolean => !this.closed && preview.current();
     try {
-      const summary = await source.regionSummary(id);
+      const summary = await preview.readSummary();
       if (!current()) return;
       this.regionSummaries.set(id, summary);
-      const bytes = await source.thumbnailBytes(id), url = URL.createObjectURL(new Blob([bytes], { type: 'image/png' })), image = new Image(); image.src = url;
+      const bytes = await preview.readThumbnail();
+      if (!current()) return;
+      const url = URL.createObjectURL(new Blob([bytes], { type: 'image/png' })), image = new Image(); image.src = url;
       try { await image.decode(); if (!current() || this.regionThumbnails.has(id)) URL.revokeObjectURL(url); else this.regionThumbnails.set(id, url); }
       catch { URL.revokeObjectURL(url); throw new Error('地域サムネイルを表示できません。'); }
     }

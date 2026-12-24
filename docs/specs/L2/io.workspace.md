@@ -24,7 +24,7 @@
 | 実装 | `EditorDocumentSession.readFloorplan / PlacementClipboard.copyPlaced` | 画面と施設コピーに未展開の間取りを渡す | [document-session.ts](../../../src/app/document-session.ts)・[placement-clipboard.ts](../../../src/app/placement-clipboard.ts) |
 | 実装 | `WorkSession.stage / draftRegion` | 作品ごとに退避と読込の成否を管理する | [work-session.ts](../../../src/features/persistence/work-session.ts) |
 | テスト | 退避があれば検証済みデータを読まず、間取りの参照も引き継ぐ | 地域の読取順と失敗時の扱いを確認する | [io.region-read.test.ts](../../../tests/UT/L2/io.region-read.test.ts) |
-| テスト | 間取りは保存元とパレットがともに一致した場合だけ検証結果を使う | 別の保存元と変更後の共有色を確認する | [io.region-read.test.ts](../../../tests/UT/L2/io.region-read.test.ts) |
+| テスト | 間取りは保存元とパレットがともに一致した場合だけ検証結果を使う | 同じ間取りIDを持つ異なる保存元、保存元の欠落と変更後の共有色を確認する | [io.region-read.test.ts](../../../tests/UT/L2/io.region-read.test.ts) |
 | テスト | 明示保存の取消・失敗後も編集を保持して間取り・地域・ワールドを往復する | 退避後の再入場と保存を確認する | [editor.package-open.spec.ts](../../../tests/ST/L5/browser/editor.package-open.spec.ts) |
 | テスト | 確定後の履歴同期だけが失敗しても履歴を一件保ち、その作品への書き込みを止める | 確定済みの編集と履歴位置を確認する | [ui.workspace-stop.test.ts](../../../tests/ST/L4/ui.workspace-stop.test.ts) |
 | テスト | 地域から戻る際の退避失敗で編集・移動・保存を停止する | 地域の表示と未保存の終了確認を検証する | [editor.region-document.e2e.ts](../../../tests/ST/L5/desktop/editor.region-document.e2e.ts) |

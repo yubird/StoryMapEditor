@@ -1,3 +1,9 @@
+/**
+ * @file ワールドの作成と編集、保存した地域・間取りの参照整合性を確認する。
+ * @see [ワールド](../../../docs/specs/L5/editor.world.md)
+ * @see [保存と読み込み](../../../docs/specs/L1/io.package-file.md)
+ */
+import { WorkTileArchive } from '../../../src/features/persistence/work-tiles.ts';
 import { snapWorldPosition } from '../../../src/features/world/position.ts';
 import { worldPlaces } from '../../../src/features/mcp/places.ts';
 import { worldCommentMarker } from '../../../src/features/world/comment-marker.ts';
@@ -148,11 +154,17 @@ test('地域ポイントの保存データはIDと座標の重複や範囲外を
   }
 });
 
-test('作品目録と地域ポイントの対応を確認し、未展開の地域と間取りを取得する', /** 作品サンプルと不正な参照を検証する。@param なし @returns 完了 */ async () => {
+test('作品目録と地域ポイントの対応を確認し、未展開の地域と間取りを取得する', /** 作品サンプルと不正な参照を検証する。@param t 試験環境 @returns 完了 */ async t => {
   const { files, paths, region: regionId } = await sampleWorkFiles(), planId = '10000000-0000-4000-8000-000000000001';
   const work = await WorkPackage.open(await createPackageZip(files));
+  const restoreTiles = t.mock.method(WorkTileArchive.prototype, 'restore');
+  const plans = t.mock.method(WorkTileArchive.prototype, 'restorePlan');
   assert.deepEqual(await work.paletteUsages('floorplan', 'desk-brown'), ['形式参照用の地域 ＞ 雛形の家：机']);
   assert.deepEqual(await work.paletteUsages('floorplan', 'desk-brown', regionId), []);
+  assert.equal(restoreTiles.mock.callCount(), 0);
+  assert.equal(plans.mock.callCount(), 0);
+  restoreTiles.mock.restore();
+  plans.mock.restore();
   const secondRegion = '20000000-0000-4000-8000-000000000002', secondPlan = '10000000-0000-4000-8000-000000000002';
   const multi = new Map(files), encoder = new TextEncoder(), decoder = new TextDecoder();
   const manifestMulti = JSON.parse(decoder.decode(files.get('manifest.json'))), worldMulti = JSON.parse(decoder.decode(files.get('world.json')));

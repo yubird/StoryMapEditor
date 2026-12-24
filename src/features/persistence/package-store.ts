@@ -1,3 +1,9 @@
+/**
+ * @file 地域に属する間取りの保存元と索引を照合し、編集用データや照会用の色参照を読み出す。
+ * @see [保存と読み込み](../../../docs/specs/L1/io.package-file.md)
+ * @see [共有色の使用箇所](../../../docs/specs/L5/editor.brush-fill-and-palettes.md)
+ */
+import { savedPaletteReferences, type SavedPaletteReference } from '../palette/saved-references.ts';
 import { unpackEntry } from './work-compression.ts';
 import { floorDrawings } from './work-tiles.ts';
 import { PackageZip } from './package-zip.ts';
@@ -152,8 +158,20 @@ export class PackageStore {
 
   /** 間取りを指定して展開する。@param id 間取り ID @param facilityId 所属する施設の ID @param capture 検証したタイルの取得先 @returns 間取り JSON */
   async floorplan(id: string, facilityId: string, capture?: TileFiles): Promise<unknown> {
+    return this.checkedFloorplan(id, facilityId, true, capture);
+  }
+
+  /** 色参照だけを照会する。所属と家具名索引は通常の読取と同じ条件で確認する。
+   * @param id 間取りID @param facilityId 所属施設ID @returns 各階の色参照 */
+  async floorplanPaletteReferences(id: string, facilityId: string): Promise<SavedPaletteReference[]> {
+    const plan = await this.checkedFloorplan(id, facilityId, false);
+    return savedPaletteReferences(plan.floorplan, true);
+  }
+
+  /** 保存元と対応する間取りを取得する。@param id 間取りID @param facilityId 所属施設ID @param hydrate タイルを展開するか @param capture タイル取得先 @returns 照合済みの間取りJSON */
+  private async checkedFloorplan(id: string, facilityId: string, hydrate: boolean, capture?: TileFiles): Promise<Record<string, unknown>> {
     if (!this.ids.has(id)) throw new Error('指定された間取りがありません。');
-    const plan = await this.readFloorplan(id, capture);
+    const plan = await this.readFloorplan(id, capture, hydrate);
     if (plan.id !== id || plan.facilityId !== facilityId) throw new Error('間取りと施設の ID が一致しません。');
     const actual = savedFurnitureNames(plan.floorplan), expected = new Set(this.namesFor(id));
     if (actual.length !== expected.size || actual.some(unknownName)) throw new Error('間取りと家具名索引が一致しません。');
@@ -162,14 +180,14 @@ export class PackageStore {
     return plan;
   }
 
-  /** 元の間取りJSONと各階のタイルを展開する。@param id 間取りID @param capture 検証したタイルの取得先 @returns 復元済み間取り */
-  private async readFloorplan(id: string, capture?: TileFiles): Promise<Record<string, unknown>> {
+  /** 間取りJSONを読み、必要に応じて各階のタイルを展開する。@param id 間取りID @param capture 検証したタイルの取得先 @param hydrate タイルを展開するか @returns 間取りJSON */
+  private async readFloorplan(id: string, capture?: TileFiles, hydrate = true): Promise<Record<string, unknown>> {
     const path = this.floorplanPath(id), plan = object(await readJson(this.zip, path));
     if (this.workTiles) for (const floor of floorDrawings(plan).values()) {
       if (floor.routes !== undefined) throw new Error('間取りにルートは保存できません。');
       if (floor.tunnels !== undefined) throw new Error('間取りにトンネルは保存できません。');
     }
-    await this.workTiles?.restorePlan(path.slice(0, -5), plan, capture);
+    if (hydrate) await this.workTiles?.restorePlan(path.slice(0, -5), plan, capture);
     return plan;
   }
 

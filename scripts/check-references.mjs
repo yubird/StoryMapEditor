@@ -1,5 +1,5 @@
 /**
- * @file 保存・履歴・地域検証で導入済みのファイル概要、仕様への参照と逆方向のリンクを点検する。
+ * @file 保存・履歴・地域編集で導入済みのファイル概要、仕様への参照と逆方向のリンクを点検する。
  * @see [レイヤーと配置](../docs/test-and-specification.md#レイヤーと配置)
  */
 import { readFileSync, statSync } from 'node:fs';
@@ -20,8 +20,10 @@ const pilot = [
   'src/desktop/project-save.ts',
   'src/desktop/workspace-ipc.ts',
   'src/desktop/workspace.ts',
+  'src/features/persistence/package-store.ts',
   'src/features/persistence/prepared-work.ts',
   'src/features/persistence/region-read.ts',
+  'src/features/persistence/work-package.ts',
   'src/features/persistence/work-session.ts',
   'src/features/world/region-validation.worker.ts',
   'src/models/commands.ts',
@@ -35,11 +37,14 @@ const pilot = [
   'tests/ST/L4/ui.region-validation.test.ts',
   'tests/ST/L4/ui.workspace-stop.test.ts',
   'tests/ST/L5/browser/editor.package-open.spec.ts',
+  'tests/ST/L5/browser/editor.world.spec.ts',
+  'tests/ST/L5/desktop/editor.draft-images.e2e.ts',
   'tests/ST/L5/desktop/editor.palette.e2e.ts',
   'tests/ST/L5/desktop/editor.region-document.e2e.ts',
   'tests/ST/L5/desktop/editor.work-history.e2e.ts',
   'tests/UT/L1/io.package-file.overwrite.test.ts',
   'tests/UT/L2/io.region-read.test.ts',
+  'tests/UT/L3/model.world.test.ts',
   'tests/helpers/desktop-editor.ts',
 ];
 const files = process.argv.length > 2 ? process.argv.slice(2) : pilot;

@@ -1,6 +1,7 @@
 /**
  * @file 共有色・プリセットの保存と履歴、退避に失敗した作品の操作制限を確認する。
  * @see [作品の履歴](../../../../docs/specs/L5/editor.work-history.md)
+ * @see [共有色の使用箇所](../../../../docs/specs/L5/editor.brush-fill-and-palettes.md)
  */
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { selectFacility, enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
@@ -100,6 +101,9 @@ for (const fail of [false, true]) test(fail ? '共有色のUndoで退避に失�
     await expect(enter).toBeEnabled();
     await enter.click();
     await expect(page.locator('#map-name')).toContainText('第二地域');
+    await page.locator('#map-name [data-action=rename]').click();
+    await page.getByRole('dialog').getByLabel('名前').fill('改名した地域');
+    await page.getByRole('dialog').getByRole('button', { name: '確定' }).click();
     await selectChoice(page.locator('#north'), 'right');
     await page.locator('[data-action=world-back]').click();
     await enterRegionFromWorld(page);
@@ -108,7 +112,13 @@ for (const fail of [false, true]) test(fail ? '共有色のUndoで退避に失�
     await page.getByRole('button', { name: 'カラーパレット', exact: true }).click();
     const palette = page.locator('.palette-editor');
     await palette.getByRole('button', { name: '試験色を削除', exact: true }).click();
-    await page.getByRole('dialog').filter({ hasText: '使用中の色を削除' }).getByRole('button', { name: '削除', exact: true }).click();
+    const confirmation = page.getByRole('dialog').filter({ hasText: '使用中の色を削除' });
+    for (const region of ['パッケージ試験', '改名した地域']) {
+      await expect(confirmation).toContainText(`${region} ＞ 第一施設：机`);
+      await expect(confirmation).toContainText(`${region} ＞ 第二施設：棚`);
+    }
+    await expect(confirmation).not.toContainText('第二地域');
+    await confirmation.getByRole('button', { name: '削除', exact: true }).click();
     await palette.getByRole('button', { name: '確定', exact: true }).click();
     await expect(page.locator('#undo').getByRole('button')).toBeEnabled();
     expect(await readFile(path)).toEqual(original);
@@ -161,7 +171,7 @@ for (const fail of [false, true]) test(fail ? '共有色のUndoで退避に失�
     await canvas.click({ position: { x: 104, y: 104 } });
     await expect(enter).toBeEnabled();
     await enter.click();
-    await expect(page.locator('#map-name')).toContainText('第二地域');
+    await expect(page.locator('#map-name')).toContainText('改名した地域');
     await expect(page.locator('#north')).toHaveValue('right');
     const savedBytes = await readFile(path);
     if (fail) await application.evaluate(/** 他地域の色参照を書き込む段階だけ容量不足にする。@param electron Electron API @param name 地域名 @returns なし */ ({ app }, name) => {
@@ -179,11 +189,11 @@ for (const fail of [false, true]) test(fail ? '共有色のUndoで退避に失�
         return original(file, data, options);
       };
       syncBuiltinESMExports();
-    }, '第二地域');
+    }, '改名した地域');
     await page.locator('#undo').click();
     if (fail) {
       await expect(page.locator('#toast')).toContainText('ENOSPC: 色参照の作業ファイルへの書き込みに失敗');
-      await expect(page.locator('#map-name')).toContainText('第二地域');
+      await expect(page.locator('#map-name')).toContainText('改名した地域');
       await expect(page.locator('#north')).toHaveValue('right');
       await expect(page.locator('.shell')).toHaveAttribute('inert', '');
       await expect(palette).toBeHidden();
@@ -204,7 +214,8 @@ for (const fail of [false, true]) test(fail ? '共有色のUndoで退避に失�
 
   /** 削除前の両地域の参照一覧を得る。@param なし @returns 色の使用箇所 */
   async function workPaletteUsages(): Promise<string[]> {
-    return (await WorkPackage.open(new Blob([original]))).paletteUsages('floorplan', 'custom');
+    const names = await (await WorkPackage.open(new Blob([original]))).paletteUsages('floorplan', 'custom');
+    return names.map(/** 退避中の改名を反映する。@param name 元の使用箇所 @returns 表示対象 */ name => name.replace('第二地域 ＞', '改名した地域 ＞'));
   }
 });
 

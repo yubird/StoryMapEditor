@@ -9,7 +9,7 @@ import { floorAt, floorNumber } from '../features/floorplan/floors.ts';
 import { invalidateFloorplanRendering } from '../features/floorplan/render-cache.ts';
 import { restore } from '../features/history/history.ts';
 import type { HistoryDirection, WorkEdit } from '../features/history/work-history.ts';
-import { loadPackageFloorplan } from '../features/persistence/package-file.ts';
+import type { EditorDocumentSession } from './document-session.ts';
 import type { PackageStore } from '../features/persistence/package-store.ts';
 import type { MapDocument } from '../models/map.ts';
 import type { FloorplanEditor } from '../modes/floorplan/editor.ts';
@@ -23,6 +23,7 @@ interface WorkHistoryHost {
   readonly switchingMode: boolean;
   readonly floorplan: FloorplanEditor;
   readonly stage: HTMLElement;
+  readonly readFloorplan: EditorDocumentSession['readFloorplan'];
   readonly packageSources: Map<string, PackageStore>;
   readonly feedback: EditorFeedback;
   doc: MapDocument;
@@ -139,9 +140,7 @@ export class WorkHistoryController {
     if (target.floor) {
       const facility = current.facilities.find(/** 履歴の対象施設を探す。@param item 施設 @returns 一致するか */ item => item.id === target.floor!.facilityId);
       if (facility?.floorplanId && !facility.floorplan) {
-        const store = sources.get(facility.floorplanId);
-        if (!store) throw new Error('間取りの保存元がありません。');
-        const floorplan = await loadPackageFloorplan(current, facility, store, true);
+        const floorplan = await this.host.readFloorplan(facility, { document: current, sources });
         before = { ...current, facilities: current.facilities.map(/** 対象だけ読み込み済みにする。@param item 施設 @returns 施設 */ item => item === facility ? { ...facility, floorplan } : item) };
       }
     }

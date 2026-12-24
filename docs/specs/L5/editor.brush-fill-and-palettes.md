@@ -30,6 +30,9 @@
 | --- | --- | --- | --- |
 | 実装 | `drawFacilityOutline` | 登場状態に応じて施設の縁取りを描く | [render.ts](../../../src/features/canvas/render.ts) |
 | テスト | 登場済み施設の内側二重縁取りと塗り色 | 登場状態による縁取りの違いと塗り色の維持を確認する | [editor.facility-appearance.spec.ts](../../../tests/ST/L5/browser/editor.facility-appearance.spec.ts) |
+| 実装 | `Editor.sharedPaletteUsages / WorldEditor.sharedPaletteUsages` | 検証状態を調べ、削除確認用の使用箇所を問い合わせる | [編集画面](../../../src/app/editor.ts)・[ワールド](../../../src/modes/world/editor.ts) |
+| 実装 | `WorldWorkStorage.sharedPalettes / sharedPaletteUsages` | 編集中・退避済み・保存済みのデータから共有色定義と使用先を取得する | [work-storage.ts](../../../src/modes/world/work-storage.ts) |
+| 実装 | `regionPaletteUsages / WorkPackage.regionPaletteUsages / PackageStore.floorplanPaletteReferences` | 編集モデルと保存項目から、色を使う要素を調べる | [region-read.ts](../../../src/features/persistence/region-read.ts)・[work-package.ts](../../../src/features/persistence/work-package.ts)・[package-store.ts](../../../src/features/persistence/package-store.ts) |
 | 実装 | `applyPalette` | 選択したパレットIDと色を配置要素に適用する | [palette.ts](../../../src/features/palette/palette.ts) |
 | 実装 | `enclosedFill / blankFillBoundary` | 閉塞したセル集合を求め、空白地形では地形や線路などを境界にする | [fill.ts](../../../src/features/brush/fill.ts) |
 | 実装 | `BrushLineTool.plannedFill` | 通常・Shiftの予定範囲を描画とクリックで共用する | [line-tool.ts](../../../src/features/brush/line-tool.ts) |
@@ -42,7 +45,8 @@
 | テスト | パレット削除の影響調査中を表示し、5件以上は件数でまとめる | 色削除時の使用箇所調査と件数表示を確認する | [editor.fill-palette.spec.ts](../../../tests/ST/L5/browser/editor.fill-palette.spec.ts) |
 | テスト | 三つのモードで共通パレットを開き現在のタブだけ編集する | 現在モードのタブだけ編集できることを確認する | [ui.palette.spec.ts](../../../tests/ST/L4/browser/ui.palette.spec.ts) |
 | テスト | 作品用パレット編集は標準色込み40色で追加を止める | 標準色を含む登録数の上限を確認する | [editor.palette.spec.ts](../../../tests/ST/L5/browser/editor.palette.spec.ts) |
-| テスト | 共有の間取り色を削除して保存しても他地域の参照をUndoで戻せる | 共有色の削除を保存した後も他地域と未展開間取りの色参照をUndoで戻せることを確認する | [editor.palette.e2e.ts](../../../tests/ST/L5/desktop/editor.palette.e2e.ts) |
+| テスト | 作品目録と地域ポイントの対応を確認し、未展開の地域と間取りを取得する | 色の照会でタイルを展開せず、保存した使用箇所を取得できることを確認する | [model.world.test.ts](../../../tests/UT/L3/model.world.test.ts) |
+| テスト | 共有の間取り色を削除して保存しても他地域の参照をUndoで戻せる | 退避中の地域名を削除確認に反映し、保存後に他地域と未展開間取りの色参照をUndoで戻せることを確認する | [editor.palette.e2e.ts](../../../tests/ST/L5/desktop/editor.palette.e2e.ts) |
 | テスト | 名称範囲・施設・景観のShift複数選択と一括文字サイズ・パレット・削除・Undo | 異なる種類を複数選択し、一括の文字サイズ・色・削除とUndoを確認する | [editor.multi-selection.spec.ts](../../../tests/ST/L5/browser/editor.multi-selection.spec.ts) |
 | テスト | Shiftなしで施設・駅・家具・景観・名称範囲を1分割セル移動・Undo | 選択した配置要素や名称範囲の通常ドラッグが1分割セル刻みで動くことを確認する | [editor.movement-step.spec.ts](../../../tests/ST/L5/browser/editor.movement-step.spec.ts) |
 | テスト | 色を選ぶ共通一覧は約10件の高さで残りの色をスクロールできる | 単独の色選択と設定フォームで、一覧の高さと末尾までの選択を確認する | [ui.palette.spec.ts](../../../tests/ST/L4/browser/ui.palette.spec.ts) |
