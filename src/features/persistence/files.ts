@@ -1,3 +1,7 @@
+/**
+ * @file 地域モデルの復元と、作品・PNGのファイル出力を扱う。
+ * @see [保存・読み込み](../../../docs/specs/L1/io.package-file.md)
+ */
 import { cloneDrawing, tileLayer } from '../../models/tile-layer.ts';
 import { PRESET_LIMIT } from '../../models/presets.ts';
 import { readRoutes } from '../routing/persistence.ts';
@@ -97,11 +101,35 @@ export function validateFixedDivision(doc: MapDocument): void {
     }
   }
 }
-/** Blobをファイルとして書き出す。@param blob ファイル内容 @param filename 保存名 @param project 文書の保存方式 @returns 保存完了、キャンセルならfalse */
-export async function download(blob: Blob, filename: string, project?: 'save' | 'save-as'): Promise<boolean> {
+/** 作品の保存操作ごとに選択結果を保持し、建具修正後の再開にも引き継ぐ。 */
+export class ProjectSave {
+  token?: string;
+  readonly filename: string;
+  readonly mode: 'save' | 'save-as';
+
+  /** 作品の保存要求を作る。@param name 作品名 @param mode 保存方法 @returns なし */
+  constructor(name: string, mode: 'save' | 'save-as') {
+    this.mode = mode;
+    this.filename = `${name}.smepkg`;
+  }
+
+  /** 必要な場合にだけOSの保存先選択を行う。@param なし @returns 保存を続けられるか */
+  async choose(): Promise<boolean> {
+    if (this.token || !window.desktop?.chooseProjectTarget) return true;
+    const token = await window.desktop.chooseProjectTarget(this.filename, this.mode);
+    if (!token) return false;
+    this.token = token;
+    return true;
+  }
+}
+
+/** Blobをファイルとして書き出す。@param blob ファイル内容 @param target 作品の保存要求または画像名 @returns 保存完了、キャンセルならfalse */
+export async function download(blob: Blob, target: ProjectSave | string): Promise<boolean> {
+  const filename = typeof target === 'string' ? target : target.filename;
+  const project = typeof target === 'string' ? undefined : target;
   if (window.desktop) {
     const bytes = new Uint8Array(await blob.arrayBuffer());
-    return window.desktop.saveFile(bytes, filename, blob.type === 'application/x-smepkg' ? 'smepkg' : blob.type === 'image/png' ? 'png' : unsupportedFormat(), project);
+    return window.desktop.saveFile(bytes, filename, blob.type === 'application/x-smepkg' ? 'smepkg' : blob.type === 'image/png' ? 'png' : unsupportedFormat(), project?.mode, project?.token);
   }
   const url = URL.createObjectURL(blob), anchor = document.createElement('a'); anchor.href = url; anchor.download = filename; anchor.click();
   /** 一時URLを解放する。@param なし @returns なし */

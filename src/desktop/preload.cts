@@ -8,13 +8,13 @@ import { contextBridge, ipcRenderer, webUtils } from 'electron';
 let uncertainSave = false;
 const uncertainMessage = '保存結果を確認できませんでした。上書きを停止しました。';
 
-/** ユーザ指定の保存先へファイルを書き出す。@param content 内容 @param filename 保存名 @param format 形式 @param project 文書の保存方式 @param exportToken 選択済み出力先 @returns 保存完了か、キャンセルならfalse */
-async function saveFile(content: string | Uint8Array, filename: string, format: 'smepkg' | 'png', project?: 'save' | 'save-as', exportToken?: string): Promise<boolean> {
+/** ユーザ指定の保存先へファイルを書き出す。@param content 内容 @param filename 保存名 @param format 形式 @param project 文書の保存方式 @param targetToken 選択済み出力先 @returns 保存完了か、キャンセルならfalse */
+async function saveFile(content: string | Uint8Array, filename: string, format: 'smepkg' | 'png', project?: 'save' | 'save-as', targetToken?: string): Promise<boolean> {
   if (uncertainSave && project === 'save' && format === 'smepkg') throw new Error(uncertainMessage);
   const request = project && format === 'smepkg' ? crypto.randomUUID() : undefined;
   let result: boolean | string;
   try {
-    result = await ipcRenderer.invoke('save-file', { content, filename, format, project, exportToken, request });
+    result = await ipcRenderer.invoke('save-file', { content, filename, format, project, targetToken, request });
   } catch (error) {
     if (!request) throw error;
     const confirmed = await ipcRenderer.invoke('confirm-project-save', request).catch(
@@ -73,6 +73,11 @@ const workspace = {
 };
 /** 起動中のPNG出力項目を照会・更新する。@param changes 確定した項目、省略時は照会 @returns 保持中の設定 */
 function pngContent(changes?: Record<string,boolean>) { return ipcRenderer.invoke('png-content', changes); }
+/** 作品用の保存先を選択する。@param filename 推奨名 @param mode 保存方法 @returns 保存先の識別子または取消 */
+async function chooseProjectTarget(filename: string, mode: 'save' | 'save-as'): Promise<string | null> {
+  if (uncertainSave && mode === 'save') throw new Error(uncertainMessage);
+  return ipcRenderer.invoke('choose-project-target', filename, mode);
+}
 /** PNGの保存先を選ぶ。@param filename 推奨名 @returns 保存先または取消 */
 function chooseExportTarget(filename: string) { return ipcRenderer.invoke('choose-export-target', filename); }
 /** 指定された返信ポートへ軽量な編集状態を一度だけ返す。@param read 編集状態の取得処理 @returns なし */
@@ -111,7 +116,7 @@ function draftImages(action:string,value?:string|string[]) { return ipcRenderer.
 function onDraftRemoved(apply:(ids:string[])=>void):void {
   ipcRenderer.on('draft-removed', /** IDだけ通知する。@param _event 送信元 @param ids ID一覧 @returns なし */ (_event,ids:string[])=>apply(ids));
 }
-contextBridge.exposeInMainWorld('desktop', { draftImages, onDraftRemoved, onFilterChange, filterState, lightDefault, onLightDefault, onSettings, mcpSettings, workspace, onMcpContext, pngContent, chooseExportTarget, saveFile, setProjectFile, chooseProjectFile, acceptProjectPath, onAction, setCommandState, onExternalOpen, takeExternalFile });
+contextBridge.exposeInMainWorld('desktop', { draftImages, onDraftRemoved, onFilterChange, filterState, lightDefault, onLightDefault, onSettings, mcpSettings, workspace, onMcpContext, pngContent, chooseExportTarget, chooseProjectTarget, saveFile, setProjectFile, chooseProjectFile, acceptProjectPath, onAction, setCommandState, onExternalOpen, takeExternalFile });
 
 /** フィルターウィンドウの操作を編集画面へ送る。@param apply フィルター変更処理 @returns なし */
 function onFilterChange(apply: (off: string[], session: number) => void): void {

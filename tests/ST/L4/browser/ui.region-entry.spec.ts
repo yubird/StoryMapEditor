@@ -9,6 +9,8 @@ import { createPackageZip } from '../../../../src/features/persistence/package-z
 import { WorkPackage } from '../../../../src/features/persistence/work-package.ts';
 import type { Page } from '@playwright/test';
 import { switchFloor, canvasPoint } from '../../../helpers/canvas.ts';
+import { packageFixture } from '../../../helpers/package.ts';
+import { encodeFixture } from '../../../helpers/package-codec.ts';
 import { sampleWorkFiles, clickWorld, dragWorld } from '../../../helpers/world-editor.ts';
 
 /** ファイル操作と履歴のボタンを順にホバーして説明を確認する。@param page 画面 @param selector 対象ヘッダー @returns 完了 */
@@ -242,6 +244,55 @@ test('地域の検証状態と遷移中の読み込みを表示する', /** 検�
   await page.evaluate(/** 保留した描画を再開する。@param なし @returns なし */ () => (window as unknown as { releaseLoad: () => void }).releaseLoad());
   await expect(page.locator('#loading-dialog')).toBeHidden(); await expect(page.locator('#map-canvas')).toBeVisible();
 });
+
+test('検証済み地域の編集ボタンを押している間に別地域の検証が終わっても一度で入場する',
+  /** 検証通知を押下と解放の間に届ける。@param fixture 画面 @returns 完了 */
+  async ({ page }) => {
+    const doc = packageFixture(), work = await WorkPackage.open(new Blob([await encodeFixture(JSON.stringify(doc))]));
+    const world = work.drawingBase(), second = crypto.randomUUID();
+    world.regions.push({ id: second, position: { X: 4, Y: 4, SX: 0, SY: 0 } });
+    doc.name = '第二地域';
+    const blob = await work.encodeRegion(second, doc, new Map(), new Map(), await work.thumbnailBytes(work.regions[0].id), new Date().toISOString(), world);
+    await page.goto('/');
+    await page.evaluate(/** 第二地域以降の通知を保留する。@param id 第二地域ID @returns なし */ id => {
+      const Original = window.Worker;
+      window.Worker = class extends Original {
+        /** 地域検証の受信順を保ったまま待機する。@param url WorkerのURL @param options 設定 @returns Worker */
+        constructor(url: string | URL, options?: WorkerOptions) {
+          super(url, options);
+          if (!String(url).includes('region-validation.worker')) return;
+          const held: unknown[] = [];
+          /** 残りの地域の検証結果を一度に適用する。@param なし @returns なし */
+          const release = (): void => {
+            this.removeEventListener('message', hold);
+            for (const data of held) this.dispatchEvent(new MessageEvent('message', { data }));
+          };
+          /** 選択地域以外の結果と完了通知を保持する。@param event Workerの通知 @returns なし */
+          function hold(event: MessageEvent): void {
+            if (event.data.id !== id && event.data.status !== 'complete') return;
+            event.stopImmediatePropagation();
+            held.push(event.data);
+            if (event.data.status === 'complete') window.releasePackageRead = release;
+          }
+          this.addEventListener('message', hold);
+        }
+      };
+    }, second);
+    await page.locator('#file').setInputFiles({ name: 'regions.smepkg', mimeType: 'application/x-smepkg', buffer: Buffer.from(await blob.arrayBuffer()) });
+    await clickWorld(page, 2, 2);
+    const open = page.getByRole('button', { name: '地域を編集', exact: true });
+    await expect(open).toBeEnabled();
+    await page.waitForFunction(/** 結果が揃ったか調べる。@param なし @returns 通知可能か */ () => !!window.releasePackageRead);
+    const pending = page.locator(`.world-region-validation[data-region-id="${second}"]`);
+    await expect(pending).toHaveAttribute('data-state', 'checking');
+    const rect = (await open.boundingBox())!;
+    await page.mouse.move(rect.x + rect.width - 16, rect.y + rect.height / 2);
+    await page.mouse.down();
+    await page.evaluate(/** 押下中に検証結果を届ける。@param なし @returns なし */ () => window.releasePackageRead!());
+    await expect(pending).toHaveCount(0);
+    await page.mouse.up();
+    await expect(page.locator('#map-tools')).toBeVisible();
+  });
 
 test('地域の検証Worker停止後に届いた結果では入場を許可しない', /** 停止後の通知と遅延結果を確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
   await page.addInitScript(/** 地域の検証開始を止め、停止前のWorkerを保持する。@param なし @returns なし */ () => {

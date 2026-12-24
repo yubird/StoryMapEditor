@@ -2,6 +2,7 @@
  * @file 編集画面の状態通知、処理中の操作制限と進行表示を管理する。
  * @see [地域と間取りの入場制限](../../docs/specs/L4/ui.region-entry.md)
  */
+import type { ProjectSave } from '../features/persistence/files.ts';
 import { element } from '../utils/element.ts';
 
 export class EditorFeedback {
@@ -97,18 +98,22 @@ export class EditorFeedback {
   /** 処理中の表示をEscapeで閉じないようにする。@param event ダイアログ取消 @returns なし */
   preventLoadingCancel(event: Event): void { event.preventDefault(); }
 
-  /** 保存中の操作を抑止し、成功時は完了を通知する。@param save 保存処理 @returns 保存成功か */
-  async withSaveProgress(save: () => Promise<boolean>): Promise<boolean> {
+  /** 保存先の選択中から操作を抑止し、確定後に進行表示を開く。@param target 保存要求 @param save 保存処理 @returns 保存成功か */
+  async withSaveProgress(target: ProjectSave, save: (target: ProjectSave) => Promise<boolean>): Promise<boolean> {
     if (this.saving || this.loading) return false;
     this.saving = true;
-    const indicator = this.beginLoading('完了までしばらくお待ちください', '保存しています…');
+    this.syncCommands();
+    let indicator: HTMLDialogElement | undefined;
     let saved: boolean;
     try {
+      if (!await target.choose()) return false;
+      indicator = this.beginLoading('完了までしばらくお待ちください', '保存しています…');
       await this.loadingPaint();
-      saved = await save();
+      saved = await save(target);
     } finally {
       this.saving = false;
-      this.finishLoading(indicator);
+      if (indicator) this.finishLoading(indicator);
+      else this.syncCommands();
     }
     if (saved) this.message('保存ファイルを書き出しました。');
     return saved;

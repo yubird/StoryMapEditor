@@ -30,7 +30,9 @@ import { readRegionFloorplan, regionForSave, regionPaletteUsages, selectRegion, 
 import { WorkSession } from '../../features/persistence/work-session.ts';
 import { PreparedWork } from '../../features/persistence/prepared-work.ts';
 import { WorldRegionValidation } from './region-validation.ts';
-import { download } from '../../features/persistence/files.ts';
+import { download, ProjectSave } from '../../features/persistence/files.ts';
+
+export type SaveProgress = (target: ProjectSave, save: (target: ProjectSave) => Promise<boolean>) => Promise<boolean>;
 
 interface WorldStorageHost {
   readonly state: WorldState;
@@ -42,7 +44,7 @@ interface WorldStorageHost {
   readonly brush: BrushLineTool;
   readonly regionSummaries: Map<string, { name: string; cols: number; rows: number } | null>;
   readonly regionThumbnails: Map<string, string>;
-  withSaveProgress(save: () => Promise<boolean>): Promise<boolean>;
+  withSaveProgress: SaveProgress;
   stateWithViewport(): WorldState;
   loadRegionSummary(id: string): Promise<void>;
   update(): void;
@@ -467,20 +469,20 @@ export class WorldWorkStorage {
       this.host.update();
       return true;
     }
-    return this.saveWithProgress(this.writeFixturePresets.bind(this, presets));
+    return this.saveWithProgress('save', this.writeFixturePresets.bind(this, presets));
   }
-  /** ディスクに保存する共有プリセットを作品へ反映する。@param presets 保存する一覧 @returns 保存成功か */
-  private async writeFixturePresets(presets: PresetCollection): Promise<boolean> {
+  /** ディスクに保存する共有プリセットを作品へ反映する。@param presets 保存する一覧 @param target 保存要求 @returns 保存成功か */
+  private async writeFixturePresets(presets: PresetCollection, target: ProjectSave): Promise<boolean> {
     const snapshot = this.host.stateWithViewport(), timestamp = new Date().toISOString();
     const base = await WorkPackage.open(this.source ? await this.source.encodeWorld(snapshot, timestamp, this.regionArchive, this.routeAssignments) : await encodeNewWork(snapshot, timestamp));
     const blob = await base.replaceFixturePresets(presets), source = await WorkPackage.open(blob);
-    if (this.drafts?.stopped || !await download(blob, `${snapshot.info.name}.smepkg`, 'save')) return false;
+    if (this.drafts?.stopped || !await download(blob, target)) return false;
     this.source = source; this.draftPresets = undefined; this.savedSnapshot = JSON.stringify(this.host.state); this.host.notify('作品を保存しました。'); return true;
   }
   /** 保存成功が確認できた場合だけ作品と履歴の保存位置を進める。
-   * @param blob 保存する内容 @param mode 保存方法 @param source 保存後に使う作品 @param regionId 表示中の地域 @returns 確定できたか */
-  private async commitSave(blob: Blob, mode: 'save' | 'save-as', source: WorkPackage, regionId?: string): Promise<boolean> {
-    if (this.drafts?.stopped || !await download(blob, `${this.host.state.info.name}.smepkg`, mode)) return false;
+   * @param blob 保存する内容 @param target 保存要求 @param source 保存後に使う作品 @param regionId 表示中の地域 @returns 確定できたか */
+  private async commitSave(blob: Blob, target: ProjectSave, source: WorkPackage, regionId?: string): Promise<boolean> {
+    if (this.drafts?.stopped || !await download(blob, target)) return false;
     this.host.state.commentData = structuredClone(source.commentData);
     if (regionId) this.host.state.scenarioLayers = source.drawingBase().scenarioLayers;
     this.source = source;
@@ -495,8 +497,8 @@ export class WorldWorkStorage {
     return true;
   }
 
-  /** 地域から作品全体を保存し、成功した保存元を引き継ぐ。@param id 地域ID @param doc 編集文書 @param ids 施設と間取りの対応 @param sources 間取りの保存元 @param mode 保存方法 @param presets 保存する共有建具プリセット @returns 保存後の作品と地域保存元、取消時はnull */
-  async saveRegion(id: string, doc: MapDocument, ids: ReadonlyMap<string, string>, sources: ReadonlyMap<string, PackageStore>, mode: 'save' | 'save-as', presets?: PresetCollection): Promise<{ work: WorkPackage; store: PackageStore } | null> {
+  /** 地域から作品全体を保存し、成功した保存元を引き継ぐ。@param id 地域ID @param doc 編集文書 @param ids 施設と間取りの対応 @param sources 間取りの保存元 @param target 保存要求 @param presets 保存する共有建具プリセット @returns 保存後の作品と地域保存元、取消時はnull */
+  async saveRegion(id: string, doc: MapDocument, ids: ReadonlyMap<string, string>, sources: ReadonlyMap<string, PackageStore>, target: ProjectSave, presets?: PresetCollection): Promise<{ work: WorkPackage; store: PackageStore } | null> {
     if (!this.source || this.saving || this.drafts?.stopped) return null;
     if (!await this.confirmDeletedRegions()) return null;
     this.saving = true;
@@ -511,7 +513,7 @@ export class WorldWorkStorage {
       const pendingPresets = presets ?? this.draftPresets;
       if (pendingPresets) blob = await (await WorkPackage.open(blob)).replaceFixturePresets(pendingPresets);
       const source = await WorkPackage.open(blob), store = await source.regionStore(id);
-      if (!await this.commitSave(blob, mode, source, id)) return null;
+      if (!await this.commitSave(blob, target, source, id)) return null;
       const url = this.host.regionThumbnails.get(id); if (url) URL.revokeObjectURL(url);
       this.host.regionThumbnails.delete(id); this.host.regionSummaries.delete(id); void this.host.loadRegionSummary(id);
       this.host.validation.verifiedPlans.set(id, [...(source.floorplans.get(id) ?? [])]); this.rememberTravelModes(id, doc);
@@ -520,10 +522,10 @@ export class WorldWorkStorage {
   }
   /** 作品の全体を検証して保存する。@param mode 保存方法 @returns 保存できたか */
   async save(mode: 'save' | 'save-as'): Promise<boolean> {
-    return this.saveWithProgress(this.writeWorld.bind(this, mode));
+    return this.saveWithProgress(mode, this.writeWorld.bind(this));
   }
-  /** 削除を確認し、共通表示を使ってワールドの保存処理を実行する。@param save 保存処理 @returns 保存成功か */
-  private async saveWithProgress(save: () => Promise<boolean>): Promise<boolean> {
+  /** 削除を確認し、共通表示を使ってワールドの保存処理を実行する。@param mode 保存方法 @param save 保存処理 @returns 保存成功か */
+  private async saveWithProgress(mode: 'save' | 'save-as', save: (target: ProjectSave) => Promise<boolean>): Promise<boolean> {
     if (this.saving || this.drafts?.stopped) return false;
     this.saving = true;
     this.host.syncCommands();
@@ -531,14 +533,15 @@ export class WorldWorkStorage {
       if (!await this.confirmDeletedRegions()) return false;
       this.host.cancelGesture();
       this.host.brush.cancel();
-      return await this.host.withSaveProgress(save);
+      const target = new ProjectSave(this.host.state.info.name, mode);
+      return await this.host.withSaveProgress(target, save);
     } finally {
       this.saving = false;
       this.host.syncCommands();
     }
   }
-  /** ワールドから作品全体をパッケージへ書き出す。@param mode 保存方法 @returns 保存成功か */
-  private async writeWorld(mode: 'save' | 'save-as'): Promise<boolean> {
+  /** ワールドから作品全体をパッケージへ書き出す。@param target 保存要求 @returns 保存成功か */
+  private async writeWorld(target: ProjectSave): Promise<boolean> {
     await this.host.workHistory?.sync();
     const snapshot = this.host.stateWithViewport(), timestamp = new Date().toISOString();
     let base = await this.worldBeforeDrafts(snapshot, timestamp);
@@ -548,7 +551,7 @@ export class WorldWorkStorage {
     let blob = await base.encodeRegions(this.regionUpdates(base), timestamp, removed?.floorplan, undefined, snapshot.draftImages);
     if (this.draftPresets) blob = await (await WorkPackage.open(blob)).replaceFixturePresets(this.draftPresets);
     const source = await WorkPackage.open(blob);
-    if (!await this.commitSave(blob, mode, source)) return false;
+    if (!await this.commitSave(blob, target, source)) return false;
     this.host.update(); this.host.notify('作品を保存しました。'); return true;
   }
   /** 作品を保存中か確認する。@param なし @returns 保存中ならtrue */

@@ -175,7 +175,9 @@ v13.1から引き継ぐ `world.json` の [`draftImages`](../../../formats/smepkg
 | 実装 | readPackageFormat | マニフェストの形式番号が有効な整数か検証する | [package-format.ts](../../../src/features/persistence/package-format.ts) |
 | 実装 | `saveFile / acceptProjectPath / setProjectFile` | ウィンドウごとの保存先と照合元を読み込み・保存の成功時に更新する | [main.ts](../../../src/desktop/main.ts) |
 | 実装 | `loadFile` | ファイル入力で読み込んだ作品のスナップショットから照合値を得る | [document-session.ts](../../../src/app/document-session.ts) |
+| 実装 | `ProjectSave.choose / chooseProjectTarget / projectTarget` | 保存先の選択結果を作品の保存要求に結び付け、別の保存先は選択時の状態を保持する | [files.ts](../../../src/features/persistence/files.ts)・[env.d.ts](../../../src/app/env.d.ts)・[preload.cts](../../../src/desktop/preload.cts)・[main.ts](../../../src/desktop/main.ts)・[project-save.ts](../../../src/desktop/project-save.ts) |
 | 実装 | `projectFile / saveProject` | 内容の照合と置き換え直前の変更検知を行う | [project-save.ts](../../../src/desktop/project-save.ts) |
+| テスト | 保存先の選択から作品の生成完了までに作成・更新された別ファイルを上書きしない | 保存先が新たに作成された場合と既存ファイルが変わった場合の保護を確認する | [io.package-file.overwrite.test.ts](../../../tests/UT/L1/io.package-file.overwrite.test.ts) |
 | テスト | 同じ更新日時・サイズの外部変更と移動を検出し、別名保存後は新しい作品だけを更新する | 外部変更・移動時の原本保護と保存先の切替を確認する | [io.package-file.overwrite.test.ts](../../../tests/UT/L1/io.package-file.overwrite.test.ts) |
 | テスト | 同じ保存元に対する同時保存は一方だけが確定し、一時ファイルを残さない | 並行保存時の確定内容と後始末を確認する | [io.package-file.overwrite.test.ts](../../../tests/UT/L1/io.package-file.overwrite.test.ts) |
 | 実装 | `encodeNewWork / encodeWorld / encodeRegions` | 新規作品の作成と、既存の作品・地域をまとめた書き出しを処理する | [work-package.ts](../../../src/features/persistence/work-package.ts) |

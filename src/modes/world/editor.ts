@@ -32,7 +32,8 @@ import { pointPositionFields, nameSettingsFields, selectedLabelSide } from '../.
 import { selectedWriting } from '../../features/labels/writing.ts';
 import { documentTitle } from '../../components/document-title.ts';
 import { inspectorDetail, inspectorSelection, inspectorSize } from '../../components/inspector-details.ts';
-import { WorldWorkStorage } from './work-storage.ts';
+import type { ProjectSave } from '../../features/persistence/files.ts';
+import { WorldWorkStorage, type SaveProgress } from './work-storage.ts';
 import { renderWorldViewport } from './viewport.ts';
 import { standard, type Preset } from '../../features/lights/model.ts';
 import { openLightPresets } from '../../features/lights/presets.ts';
@@ -154,7 +155,7 @@ export class WorldEditor {
   private cacheListener = this.requestRender.bind(this);
 
   /** ワールドのツール・画面・イベントを作成する。@param info 新規設定または復元済み状態 @param withSaveProgress 共通の保存中表示 @param source 作品の保存元 @param onRegion 地域編集へ移る処理 @param onGlobal ファイル操作 @param paletteEditor 共通パレット画面 @param panels 共通の拡張パネル @returns 編集画面 */
-  constructor(info: WorldDocument | WorldState, withSaveProgress: (save: () => Promise<boolean>) => Promise<boolean>, source?: WorkPackage, private onRegion?: OpenWorkRegion, private onGlobal?: (action: EditorCommand) => void, paletteEditor?: PaletteEditor, panels?: ExtensionPanels) {
+  constructor(info: WorldDocument | WorldState, withSaveProgress: SaveProgress, source?: WorkPackage, private onRegion?: OpenWorkRegion, private onGlobal?: (action: EditorCommand) => void, paletteEditor?: PaletteEditor, panels?: ExtensionPanels) {
     this.panels = panels ?? new ExtensionPanels(this.toggleStandalonePanel.bind(this));
     this.paletteEditor = paletteEditor ?? new PaletteEditor();
     this.state = 'drawing' in info ? cloneDrawing(info) : worldState(info);
@@ -209,7 +210,7 @@ export class WorldEditor {
     document.querySelector<HTMLElement>('.shell')!.style.display = 'none'; document.body.append(this.root); this.attachPanels(); decorateToolPalette(this.root); decorateHeaderTools(this.root.querySelector('.world-header')!); labelZoomControls(this.root);
     mountDropdown(this.root.querySelector('select')!, '北の向き');
     const thumbnail = document.createElement('img'); thumbnail.className = 'world-region-thumbnail'; thumbnail.alt = '地域のサムネイル'; thumbnail.hidden = true; this.root.querySelector('.world-selection-section')!.append(thumbnail);
-    const openRegion = themedButton('地域を編集'); openRegion.type = 'button'; openRegion.dataset.worldCommand = 'open-region'; openRegion.textContent = '地域を編集'; this.root.querySelector('.world-info .inspector-actions')!.prepend(openRegion);
+    const openRegion = themedButton('地域を編集'); openRegion.type = 'button'; openRegion.dataset.worldCommand = 'open-region'; this.root.querySelector('.world-info .inspector-actions')!.prepend(openRegion);
     this.stage = this.root.querySelector('.world-stage')!; this.extent = this.root.querySelector('.world-extent')!; this.canvas = this.root.querySelector('canvas')!; this.ctx = this.canvas.getContext('2d')!;
     this.brush = new BrushLineTool(this.canvas, this.brushContext.bind(this), this.brushEligible.bind(this), this.requestRender.bind(this), this.clearStatus.bind(this));
     this.brush.registerMenuTriggers(this.root);
@@ -1055,7 +1056,10 @@ export class WorldEditor {
       inspectorSelection(selectionInfo, '地域', name, undefined, details);
     }
     const thumbnail = this.root.querySelector<HTMLImageElement>('.world-region-thumbnail')!, thumbnailUrl = this.selectedRegion ? this.regionThumbnails.get(this.selectedRegion) : undefined;
-    const openRegion = this.root.querySelector<HTMLButtonElement>('[data-world-command=open-region]')!; openRegion.textContent = '地域を編集'; openRegion.hidden = !this.selectedRegion || !this.onRegion; openRegion.disabled = !this.selectedRegion || this.validation.states.get(this.selectedRegion)?.status !== 'ready';
+    // 他地域の検証通知が押下中に届いても、ボタンの内容を作り直さずクリックを保つ。
+    const openRegion = this.root.querySelector<HTMLButtonElement>('.world-info [data-world-command=open-region]')!;
+    openRegion.hidden = !this.selectedRegion || !this.onRegion;
+    openRegion.disabled = !this.selectedRegion || this.validation.states.get(this.selectedRegion)?.status !== 'ready';
     const contextOpen = this.root.querySelector<HTMLButtonElement>('.world-context [data-world-command=open-region]'); if (contextOpen) contextOpen.disabled = !this.selectedRegion || this.validation.states.get(this.selectedRegion)?.status !== 'ready';
     thumbnail.hidden = !thumbnailUrl; if (thumbnailUrl && thumbnail.src !== thumbnailUrl) thumbnail.src = thumbnailUrl;
     inspectorDetail(this.root.querySelector('.world-selection-distance')!, this.tool === 'measure' ? this.measurementLabel() : '');
@@ -1170,8 +1174,8 @@ export class WorldEditor {
   applyPresetHistory(edit: WorkEdit, direction: HistoryDirection): Promise<void> { return this.storage.applyPresetHistory(edit, direction); }
   /** 編集中の作品へ共有プリセットを確定する。@param presets 確定する一覧 @param deferSave 作品の保存を確認完了まで保留するか @returns 確定できたか */
   saveFixturePresets(presets: PresetCollection, deferSave = false): Promise<boolean> { return this.storage.saveFixturePresets(presets, deferSave); }
-  /** 地域から作品全体を保存し、成功した保存元を引き継ぐ。@param id 地域ID @param doc 編集文書 @param ids 施設と間取りの対応 @param sources 間取りの保存元 @param mode 保存方法 @param presets 保存する共有建具プリセット @returns 保存後の作品と地域保存元、取消時はnull */
-  saveRegion(id: string, doc: MapDocument, ids: ReadonlyMap<string, string>, sources: ReadonlyMap<string, PackageStore>, mode: 'save' | 'save-as', presets?: PresetCollection): Promise<{ work: WorkPackage; store: PackageStore } | null> { return this.storage.saveRegion(id, doc, ids, sources, mode, presets); }
+  /** 地域から作品全体を保存し、成功した保存元を引き継ぐ。@param id 地域ID @param doc 編集文書 @param ids 施設と間取りの対応 @param sources 間取りの保存元 @param target 保存要求 @param presets 保存する共有建具プリセット @returns 保存後の作品と地域保存元、取消時はnull */
+  saveRegion(id: string, doc: MapDocument, ids: ReadonlyMap<string, string>, sources: ReadonlyMap<string, PackageStore>, target: ProjectSave, presets?: PresetCollection): Promise<{ work: WorkPackage; store: PackageStore } | null> { return this.storage.saveRegion(id, doc, ids, sources, target, presets); }
   /** 作品の全体を検証して保存する。@param mode 保存方法 @returns 保存できたか */
   async save(mode: 'save' | 'save-as'): Promise<boolean> {
     const saved = await this.storage.save(mode);

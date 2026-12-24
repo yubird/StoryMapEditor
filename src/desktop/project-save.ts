@@ -53,15 +53,20 @@ export async function matchesSavedProject(saved: ProjectFile): Promise<boolean> 
   return !!info && await mayReplace(saved.path, info, saved) && unchanged(info, await fileInfo(saved.path));
 }
 
+/** 保存先を決めた時点のファイルの有無と状態を保持する。@param path 選択したパス @returns 置換直前の比較対象 */
+export async function projectTarget(path: string) {
+  return { path, selected: await fileInfo(path) };
+}
+
 /** 一時ファイルを書き終え、同じMacの利用者の別プロセスと照合・置換が重ならないようにする。
- * @param path 保存先
+ * @param target 保存先のパスまたは選択時点の状態
  * @param data 保存内容
  * @param current 編集中の作品の照合元
  * @param replaced 置換に成功した直後の照合元を記録する処理
  * @returns 成功後の照合元、競合時はnull
  */
-export async function saveProject(path: string, data: Uint8Array, current?: ProjectFile, replaced?: (saved: ProjectFile) => void): Promise<ProjectFile | null> {
-  const selected = await fileInfo(path);
+export async function saveProject(target: string | Awaited<ReturnType<typeof projectTarget>>, data: Uint8Array, current?: ProjectFile, replaced?: (saved: ProjectFile) => void): Promise<ProjectFile | null> {
+  const { path, selected } = typeof target === 'string' ? await projectTarget(target) : target;
   const next = projectFile(path, data);
   const temporary = join(dirname(path), `.${basename(path)}.${randomUUID()}.tmp`);
   try {

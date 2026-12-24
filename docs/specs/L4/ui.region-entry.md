@@ -1,6 +1,6 @@
 # 地域と間取りの入場制限
 
-地域は検証と書き込みが完了した順に開ける。検証中の地域は回転リング、失敗した地域は⚠と失敗理由を表示し、入場を止める。リングと警告マークは地域ポイントに追従し、地図の描画領域に入る部分だけを表示する。取得できる場合は地域名も表示する。動きを減らす設定ではリングの回転を止める。地域ポイントと検証表示の関係は[ワールドの描画順](ui.drawing-area.md#ワールド)を参照する。通常の地域入場と履歴からの入場では[進行表示の開始時点](#処理中の操作と表示)が異なる。
+地域は検証と書き込みが完了した順に開ける。選択した地域の「地域を編集」が有効になれば、他地域の検証中でも1回のクリックで入場できる。検証中の地域は回転リング、失敗した地域は⚠と失敗理由を表示し、入場を止める。リングと警告マークは地域ポイントに追従し、地図の描画領域に入る部分だけを表示する。取得できる場合は地域名も表示する。動きを減らす設定ではリングの回転を止める。地域ポイントと検証表示の関係は[ワールドの描画順](ui.drawing-area.md#ワールド)を参照する。通常の地域入場と履歴からの入場では[進行表示の開始時点](#処理中の操作と表示)が異なる。
 
 未保存の編集を退避して地域へ入り直すときは、実際に参照する保存元ごとに間取りの検証結果を引き継ぐ。結果がない保存元はWorkerで検証する。
 
@@ -10,7 +10,9 @@
 
 ## 処理中の操作と表示
 
-作品・地域の読み込み、未展開の間取りの取得、作品保存では開始時から操作を抑止する。通常の作品・地域の読み込みと保存はすぐにダイアログに回転表示を出す。Undo／Redoによる地域の読み込みと、作業領域を使う環境での未展開の間取りの取得は、開始から200 ms後も処理中の場合に表示する。先に終われば表示予約を取り消す。
+作品・地域の読み込み、未展開の間取りの取得、作品保存では開始時から操作を抑止する。通常の作品・地域の読み込みはすぐにダイアログに回転表示を出す。Undo／Redoによる地域の読み込みと、作業領域を使う環境での未展開の間取りの取得は、開始から200 ms後も処理中の場合に表示する。先に終われば表示予約を取り消す。
+
+「名前を付けて保存」と新規作品の初回保存では、先にOSの保存先選択画面を開く。保存先を確定すると「保存しています…」を表示して作品データの生成と書き込みを行う。選択を取り消した場合は進行表示も完了通知も出さない。保存先が決まっている通常保存は、選択画面を挟まずに進行表示を出す。
 
 保存・読み込み中にダイアログがフォーカスを受けても外枠は通常の境界線で表示する。同じ処理中メッセージをトーストに重ねず、進捗率は表示しない。通常保存と別名保存では、ファイル書き込みの完了・取消・失敗まで編集操作を抑止する。保存に成功すると、3モード共通で画面下部に「保存ファイルを書き出しました。」と表示する。動きを減らす設定では回転を停止する。保存の取消・失敗では編集内容と履歴を維持する。
 
@@ -33,10 +35,11 @@
 | テスト | 地域から戻る際の退避失敗で編集・移動・保存を停止する | 失敗後の操作制限と終了確認を製品版で検証する | [editor.region-document.e2e.ts](../../../tests/ST/L5/desktop/editor.region-document.e2e.ts) |
 | 実装 | `EditorDocumentSession.openWorkRegion / Editor.openFloorplan` | 準備状態を確認して対象の図面を開く | [document-session.ts](../../../src/app/document-session.ts)・[editor.ts](../../../src/app/editor.ts) |
 | 実装 | `Editor.validationChanged / updatePlanAction` | 間取りの検証結果を操作欄と開いているメニューに反映する | [editor.ts](../../../src/app/editor.ts) |
+| 実装 | `WorldEditor.update / openRegion` | 選択中の地域の入場可否を更新し、ボタンの押下を維持する | [editor.ts](../../../src/modes/world/editor.ts) |
 | 実装 | `WorldRegionValidation.begin` | 地域の検証結果から入場状態を更新し、失敗を画面へ伝える | [region-validation.ts](../../../src/modes/world/region-validation.ts) |
 | 実装 | `validate` | 地域と配下の間取りやサムネイルを検証し、その結果を通知する | [region-validation.worker.ts](../../../src/features/world/region-validation.worker.ts) |
 | 実装 | `EditorFeedback.beginHistoryLoading / beginDeferredLoading / finishLoading` | 地域をまたぐ履歴復元と間取り入場の操作制限と進行表示を管理する | [editor-feedback.ts](../../../src/app/editor-feedback.ts) |
-| 実装 | `EditorFeedback.withSaveProgress` | 進行表示を開き、操作を抑止し、成功時に保存完了通知を表示する | [editor-feedback.ts](../../../src/app/editor-feedback.ts) |
+| 実装 | `EditorFeedback.withSaveProgress` | 保存先の選択中から操作を抑止し、確定後に進行表示を開き、成功時に完了を通知する | [editor-feedback.ts](../../../src/app/editor-feedback.ts) |
 | テスト | 検証表示は施設外形ではなく、横書き・縦書きの名称と非表示時の名称位置に追従する | 名称の配置を変えたときの検証マークの位置を照合する | [ui.floorplan-entry.validation.spec.ts](../../../tests/ST/L4/browser/ui.floorplan-entry.validation.spec.ts) |
 | テスト | 地域の履歴復元は即時に操作を止め、長い処理だけ進行表示を開く | 短い処理の表示取消と長い処理の表示・終了を確認する | [ui.region-entry.spec.ts](../../../tests/ST/L4/browser/ui.region-entry.spec.ts) |
 | テスト | 地域の検証失敗を表示しパレット削除を拒否する | 失敗通知、選択後の詳細と警告印、検証失敗時の色の削除制限を確認する | [ui.region-entry.spec.ts](../../../tests/ST/L4/browser/ui.region-entry.spec.ts) |
@@ -47,7 +50,8 @@
 | テスト | regionの保存表示は書き込み中の編集を抑止し成功時に共通の完了通知を出す | 地域で同じ保存中の表示と操作抑止を確認する | [ui.save-progress.spec.ts](../../../tests/ST/L4/browser/ui.save-progress.spec.ts) |
 | テスト | floorplanの保存表示は書き込み中の編集を抑止し成功時に共通の完了通知を出す | 間取りで同じ保存中の表示と操作抑止を確認する | [ui.save-progress.spec.ts](../../../tests/ST/L4/browser/ui.save-progress.spec.ts) |
 | テスト | 読込中表示・Escape抑止・成功と破損と未保存取消後の復帰 | 読み込み中の進捗枠、Escapeによる中断の抑止、成功・失敗・取消後の復帰を確認する | [ui.loading.spec.ts](../../../tests/ST/L4/browser/ui.loading.spec.ts) |
-| テスト | ワールドの別名保存中は共通表示を出しOSメニューを止め成功時に完了通知を出す | 進捗ダイアログのフォーカス枠と保存先選択中の操作抑止、取消と保存完了通知を確認する | [ui.save-progress.e2e.ts](../../../tests/ST/L4/desktop/ui.save-progress.e2e.ts) |
+| テスト | ワールドの別名保存中は共通表示を出しOSメニューを止め成功時に完了通知を出す | 選択中の進行表示の非表示とメニュー抑止、取消、確定後の表示とフォーカス枠、完了通知を確認する | [ui.save-progress.e2e.ts](../../../tests/ST/L4/desktop/ui.save-progress.e2e.ts) |
+| テスト | 検証済み地域の編集ボタンを押している間に別地域の検証が終わっても一度で入場する | 押下と解放の間に第二地域の検証結果と完了通知を届け、最初のクリックで地域画面に移ることを確認する | [ui.region-entry.spec.ts](../../../tests/ST/L4/browser/ui.region-entry.spec.ts) |
 | テスト | 地域の検証状態と遷移中の読み込みを表示する | 検証待ちと移行中の表示、入場制限、検証中のパレット削除拒否と色の保持を確認する | [ui.region-entry.spec.ts](../../../tests/ST/L4/browser/ui.region-entry.spec.ts) |
 | テスト | 保存元の変わった地域のエラーは通知せず、同じ作品の他地域の失敗は伝える | 同じWorkerからの失敗を地域別に照合する | [ui.region-validation.test.ts](../../../tests/ST/L4/ui.region-validation.test.ts) |
 | テスト | Worker全体の失敗は現在の検証対象に限り、停止後の結果を無視する | 作品全体のエラーとWorker停止時の通知・状態更新を確認する | [ui.region-validation.test.ts](../../../tests/ST/L4/ui.region-validation.test.ts) |

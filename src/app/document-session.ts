@@ -14,6 +14,7 @@ import { PlacementClipboard } from './placement-clipboard.ts';
 import { ExtensionPanels } from './extension-panels.ts';
 import { WorkHistoryController } from './work-history.ts';
 import { RailTools } from './rail-tools.ts';
+import { ProjectSave } from '../features/persistence/files.ts';
 import { ProjectFiles, readProject } from './project-files.ts';
 import { EditorFeedback } from './editor-feedback.ts';
 import { element } from '../utils/element.ts';
@@ -302,19 +303,20 @@ export class EditorDocumentSession {
 
   /** 地域と全間取りをパッケージへ書き出す。@param mode 通常保存または別名保存 @param presets 更新する建具プリセット @returns 保存成功か、取消ならfalse */
   async save(mode: 'save' | 'save-as' = 'save', presets?: PresetCollection): Promise<boolean> {
-    if (this.stopped) return false;
+    if (this.stopped || !this.workRegion) return false;
+    const target = new ProjectSave(this.workRegion.worldName, mode);
     let saved = false;
     try {
       for (;;) {
         let repair: Floorplan | undefined;
-        saved = await this.editor.feedback.withSaveProgress(
+        saved = await this.editor.feedback.withSaveProgress(target,
           /** 修正が必要なら保存中のダイアログを閉じてから確認に移る。@param なし @returns 書き出し成功か */
           async () => {
             this.editor.cancelGesture(true);
             normalizeFurnitureNames(this.editor.doc);
             const ranges = await this.editor.prepareBuildings();
             repair = this.heightDraft(ranges);
-            return repair ? false : this.writeRegion(mode, ranges, presets);
+            return repair ? false : this.writeRegion(target, ranges, presets);
           });
         if (!repair || !await this.editor.floorplan.repairFixtures(repair)) return saved;
       }
@@ -323,12 +325,12 @@ export class EditorDocumentSession {
       if (!saved && this.editor.floorplan.tool === 'structure') this.editor.update();
     }
   }
-  /** 編集中の地域と間取りを作品として保存する。@param mode 保存方法 @param ranges 検証済みの下書き @param presets 更新する建具プリセット @returns 保存成功か */
-  private async writeRegion(mode: 'save' | 'save-as', ranges: Awaited<ReturnType<BuildingUpdates['prepare']>>, presets?: PresetCollection): Promise<boolean> {
+  /** 編集中の地域と間取りを作品として保存する。@param target 保存要求 @param ranges 検証済みの下書き @param presets 更新する建具プリセット @returns 保存成功か */
+  private async writeRegion(target: ProjectSave, ranges: Awaited<ReturnType<BuildingUpdates['prepare']>>, presets?: PresetCollection): Promise<boolean> {
     const snapshot = cloneDrawing(this.editor.doc);
     const viewport = this.editor.floorplan.plan() && this.editor.mapView ? { ...this.editor.mapView } : { zoom: this.editor.zoom, left: this.editor.stage.scrollLeft, top: this.editor.stage.scrollTop };
     if (!this.workRegion || !this.worldEditor) throw new Error('地域単体の保存は廃止されました。ワールドから作品として保存してください。');
-    const saved = await this.worldEditor.saveRegion(this.workRegion.id, { ...ranges.document, viewport }, this.packageIds, this.packageSources, mode, presets);
+    const saved = await this.worldEditor.saveRegion(this.workRegion.id, { ...ranges.document, viewport }, this.packageIds, this.packageSources, target, presets);
     if (!saved) return false;
     const nextStore = saved.store;
     if (!difference(snapshot,this.editor.doc)) { ranges.apply?.(); this.editor.dirty = false; }
