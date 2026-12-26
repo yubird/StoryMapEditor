@@ -4,6 +4,7 @@
 
 | 進行中の計画・概要 | 計画・進捗 | 対応する現行仕様 |
 | --- | --- | --- |
+| 1.9.0 塀の門戸と開口高さ（#32）、黒い木板（#33）、ポインティング（#34）、行き先の表示設定（#35）、家具・景観の壁面スナップ（#36） | [計画・検討資料](1.9.0/README.md) | [建具](../specs/L5/editor.fixtures.md)・[保存](../specs/L1/io.package-file.md)・[MCP](../specs/L6/mcp/mcp.get-editor-context.md)・[行き先](../specs/L5/editor.text-settings.md#行き先)・[家具・景観](../specs/L5/editor.placed-objects.md#設置移動) |
 
 リリースはパッチも含めて版ごとに、独立した計画は作業ごとに着手時に登録する。`main` にマージしたら完了欄に移す。[計画と作業フォルダの運用](../specs/application-version.md#文書の役割と保存形式との区別)
 
