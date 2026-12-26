@@ -8,7 +8,7 @@ import { roomGroupDocument } from '../../helpers/room-group.ts';
 import { placeRoomGroup, roomGroupContents } from '../../../src/features/floorplan/room-group.ts';
 import { position } from '../../../src/utils/grid.ts';
 import { parseFloorplan } from '../../../src/features/floorplan/persistence.ts';
-import { objectCells, objectLabelPosition } from '../../../src/features/placed-assets/objects.ts';
+import { setObjectSize, objectBounds, objectCells, objectLabelPosition } from '../../../src/features/placed-assets/objects.ts';
 /** 左右反転で共有壁・建具・家具・柱・名称をコピーして保存できる。@param なし @returns なし */
 function horizontalCopy():void {
  const source=roomGroupDocument().facilities[0].floorplan!,before=structuredClone(source),ids=source.rooms.map(/** IDを取る。@param room 部屋 @returns ID */ room=>room.id),{plan}=placeRoomGroup(source,ids,{x:4,y:8},{axis:'x',value:32},true,true,false);
@@ -56,3 +56,18 @@ test('共有壁の壁灯を設置側の部屋だけに同伴し、鏡面と移�
   assert.throws(/** 水域へ移す。@param なし @returns 配置候補 */ () => placeRoomGroup(plan,ids,{x:32,y:0},null,false,true,false),/水域/);
   assert.deepEqual(plan.lights,before.lights);
 });
+
+test('端数付き家具の左右・上下反転で実寸の端と名称位置を鏡映する',
+  /** 切り上げた相対セルの余白は右下に維持する。@param なし @returns なし */
+  () => {
+    const source=roomGroupDocument().facilities[0].floorplan!;
+    setObjectSize(source.objects[0],1.25,1.625);
+    const ids=source.rooms.map(/** IDを取る。@param room 部屋 @returns ID */room=>room.id);
+    for(const axis of ['x','y'] as const){
+      const {plan}=placeRoomGroup(source,ids,{x:0,y:0},{axis,value:32},true,true,false);
+      const copy=plan.objects[1];
+      assert.deepEqual(objectBounds(copy,4),{x:axis==='x'?53.25:9.5,y:axis==='y'?53.375:9,width:1.25,height:1.625});
+      assert.deepEqual(objectLabelPosition(copy,4),{x:axis==='x'?54:10,y:axis==='y'?54.5:9.5});
+      assert.deepEqual(copy.rectTrim,source.objects[0].rectTrim);
+    }
+  });

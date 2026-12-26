@@ -31,3 +31,31 @@ test('長い壁の中間にある建具と柱の競合も局所検証で拒否�
 test('局所検証でも階段を塞ぐ壁を拒否する',stairs);
 test('梯子親壁の移動では接続する階だけへ検証を広げる',ladder);
 test('変更壁に接する部屋と敷地置換後の所属を検証する',roomsAndSite);
+
+test('壁・塀の新しい重なりは拒否し、接触・離脱・撤去では家具の実寸を保つ',
+  /** 編集前の重なりを広げない変更は許す。@param なし @returns なし */
+  () => {
+    const plan=roomGroupDocument().facilities[0].floorplan!;
+    plan.fixtures=[];
+    const desk=plan.objects[0];
+    desk.origin=point(10.375,10,4);
+    desk.cells=rectangle({x:0,y:0},{x:5,y:2});
+    desk.rectTrim={right:.75,bottom:0};
+    const initial=structuredClone(plan),wall=plan.walls[4];
+    /** 縦壁を移して検証する。@param x 壁芯 @returns なし */
+    function move(x:number):void{
+      plan.walls=[...initial.walls.slice(0,4),{...wall,start:point(x,8,4),end:point(x,15,4)}];
+      validateLocalConstruction(plan,initial,1,{walls:[wall.id]});
+    }
+    move(16);
+    move(17);
+    assert.throws(/** 右端を侵す。@param なし @returns なし */()=>move(15),/家具・景観/);
+    const previous=structuredClone(plan);
+    plan.walls=[...plan.walls,{id:'fence',kind:'fence',start:point(9,11,4),end:point(18,11,4)}];
+    assert.throws(/** 塀を追加する。@param なし @returns 結果 */()=>validateLocalConstruction(plan,previous,1,{walls:['fence']}),/家具・景観/);
+    plan.walls=[...previous.walls.slice(0,4),{...previous.walls[4],end:point(15,12,4)}];
+    validateLocalConstruction(plan,previous,1,{walls:[wall.id]});
+    plan.walls=plan.walls.slice(0,4);
+    validateLocalConstruction(plan,initial,1,{walls:[wall.id]});
+    assert.deepEqual(plan.objects,initial.objects);
+  });

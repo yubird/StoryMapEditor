@@ -1,3 +1,7 @@
+/**
+ * @file 建物の登録範囲と編集による所属の変化を判定する。
+ * @see [建物の登録と構造選択](../../../docs/specs/L5/editor.structure-selection.md)
+ */
 import { enclosedByWalls, roomAt } from './rooms.ts';
 import { ceilingHeight, MAX_CEILING_CM, MIN_CEILING_CM, scaleConfiguration } from '../fixture-presets/model.ts';
 import type { Cell, CellKey } from '../../models/map.ts';
@@ -585,7 +589,7 @@ type MembershipItem = NonNullable<Floorplan[(typeof membershipGroups)[number]]>[
  */
 function membershipShape(item: MembershipItem): string {
   if ('cells' in item) {
-    return JSON.stringify('origin' in item ? [item.origin, item.cells] : item.cells);
+    return JSON.stringify('origin' in item ? [item.origin, item.cells, item.rectTrim] : item.cells);
   }
   return JSON.stringify(item);
 }

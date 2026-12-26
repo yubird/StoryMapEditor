@@ -1,3 +1,7 @@
+/**
+ * @file 間取りで選択した対象の詳細を表示する。
+ * @see [家具・景観・駅と光源](../../../docs/specs/L5/editor.placed-objects.md)
+ */
 import { ceilingHeight } from '../../features/fixture-presets/model.ts';
 import { mountDropdown } from '../../components/themed-dropdown.ts';
 import { themedButton } from '../../components/themed-button.ts';
@@ -325,7 +329,13 @@ export function renderFloorplanInspector(view: InspectorState): void {
     actionButton(actions, 'plan-delete', object.kind === 'wall' ? '壁を削除' : '塀を削除');
   } else if (object && 'color' in object) {
     const name = OBJECT_NAMES[object.kind];
-    inspectorSelection(info, name, object.name, undefined, formatShapeMeasurements(object.cells, plan.division, 1));
+    inspectorSelection(
+      info,
+      name,
+      object.name,
+      undefined,
+      formatShapeMeasurements(object.cells, plan.division, 1, false, object.rectTrim),
+    );
     actionButton(actions, 'plan-object-shape', '形状を変更');
     actionButton(actions, 'plan-object-settings', '表示を設定');
     actionButton(actions, 'plan-object-center-name', '名称を中央に戻す');

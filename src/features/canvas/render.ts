@@ -1,3 +1,7 @@
+/**
+ * @file 図面と配置物の輪郭・選択表示を描く。
+ * @see [描画キャッシュ・共通寸法](../../../docs/specs/L4/ui.render-cache.md)
+ */
 import { drawDraft, type DraftLayer } from '../draft-images/render.ts';
 import { filteredOpacity } from '../selection-filter/model.ts';
 import { drawingSurface, drawingContext, type CanvasSurface } from './surface.ts';
@@ -21,7 +25,7 @@ import { retainImage, touchImage, forgetImage, clearImageBudget, releaseCanvasSu
 import { cancelRasterWork, requestRaster } from './raster.ts';
 import { drawStairs, drawTerrainCells, drawTracks } from './terrain-paint.ts';
 export { drawStairs, drawTracks } from './terrain-paint.ts';
-import { shapePaths, facilityFillPath } from './shape-paths.ts';
+import { shapePaths, facilityFillPath, trimmedPath } from './shape-paths.ts';
 import { shapeBounds } from '../placed-assets/shape-bounds.ts';
 import { drawNameRanges } from '../labels/appearance.ts';
 import { drawNameText, subtitlePosition, type Writing } from '../labels/writing.ts';
@@ -50,6 +54,7 @@ import { facilityCells } from '../map/document.ts';
  * @param x 横原点
  * @param y 縦原点
  * @param color 色
+ * @param edge 実寸に補正した外周
  * @returns なし
  */
 export function outline(
@@ -59,13 +64,14 @@ export function outline(
   x: number,
   y: number,
   color: string,
+  edge?: Path2D,
 ): void {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(step, step);
   ctx.strokeStyle = color;
   ctx.lineWidth = CANVAS_METRICS.stroke.outlinePx / step;
-  ctx.stroke(shapePaths(cells).edge);
+  ctx.stroke(edge ?? shapePaths(cells).edge);
   ctx.restore();
 }
 /**
@@ -81,7 +87,7 @@ export function outline(
  */
 export function outlineShape(
   ctx: CanvasRenderingContext2D,
-  item: { cells: CellKey[]; origin?: GridPoint },
+  item: { cells: CellKey[]; origin?: GridPoint; rectTrim?: { right: number; bottom: number } },
   division: number,
   step: number,
   ox: number,
@@ -89,7 +95,7 @@ export function outlineShape(
   color: string,
 ): void {
   const p = item.origin ? position(item.origin, division) : { x: 0, y: 0 };
-  outline(ctx, item.cells, step, ox + p.x * step, oy + p.y * step, color);
+  outline(ctx, item.cells, step, ox + p.x * step, oy + p.y * step, color, trimmedPath(item));
 }
 /**
  * 矩形の角へ選択表示を描く。

@@ -1,3 +1,8 @@
+/**
+ * @file 間取りの表示範囲にある床・設置物・壁と選択を描く。
+ * @see [地域・間取りの基本編集](../../../docs/specs/L5/editor.floorplan-editing.md)
+ */
+import { objectBounds } from '../placed-assets/objects.ts';
 import { filteredOpacity } from '../selection-filter/model.ts';
 import type { DrawingContent } from '../export/content.ts';
 import { drawTunnels } from '../tunnel/render.ts';
@@ -167,9 +172,7 @@ export function drawFloorplan(
     if (item.id === hiddenShapeId) {
       continue;
     }
-    const p = position(item.origin, n);
-    const b = planShape(item.cells).area;
-    if (!grid || intersects({ ...b, x: b.x + p.x, y: b.y + p.y }, view)) {
+    if (!grid || intersects(objectBounds(item, n), view)) {
       visibleObjects.push(item);
     }
   }

@@ -1,3 +1,8 @@
+/**
+ * @file 場所の寸法・面積と照会範囲の重なりを求める。
+ * @see [get_place](../../../docs/specs/L6/mcp/mcp.get-place.md)
+ */
+import { trimmedBounds } from '../placed-assets/shape-bounds.ts';
 import { routeInArea } from './routes.ts';
 import { tunnelPartsIn } from './tunnel-geometry.ts';
 import { pointVerticalContext, roomVerticalContext } from './vertical-context.ts';
@@ -41,7 +46,10 @@ export function geometry(place: Place, n: number) {
     const b = place.extent;
     return { bounds: b, center: { x: b.x + b.width / 2, y: b.y + b.height / 2 } };
   }
-  const b = bounds(place.cells ?? []);
+  const b =
+    place.rectTrim && place.cells
+      ? trimmedBounds(place.cells, { x: 0, y: 0 }, place.rectTrim)
+      : bounds(place.cells ?? []);
   const origin = place.origin ? position(place.origin, n) : { x: 0, y: 0 };
   const area = { x: (origin.x + b.x) / n, y: (origin.y + b.y) / n, width: b.width / n, height: b.height / n };
   return { bounds: area, center: { x: area.x + area.width / 2, y: area.y + area.height / 2 } };
@@ -62,8 +70,8 @@ export function intersects(place: Place, n: number, area: Bounds): boolean {
   }
   const right = area.x + area.width;
   const bottom = area.y + area.height;
-  if (place.extent) {
-    const b = place.extent;
+  if (place.extent || place.rectTrim) {
+    const b = place.extent ?? geometry(place, n).bounds!;
     return b.x < right && b.y < bottom && b.x + b.width > area.x && b.y + b.height > area.y;
   }
   if (place.point) {
@@ -168,7 +176,12 @@ export function queryPlaces({ name, args, data }: PlaceRequest): Record<string, 
       verticalContext,
       widthMeters: size && size.width * cellMeters,
       heightMeters: size && size.height * cellMeters,
-      areaSquareMeters: subject.cells ? subject.cells.length * (cellMeters / n) ** 2 : null,
+      areaSquareMeters:
+        subject.rectTrim && size
+          ? size.width * size.height * cellMeters ** 2
+          : subject.cells
+            ? subject.cells.length * (cellMeters / n) ** 2
+            : null,
       ...subject.properties,
       ...(structure && {
         counts: structure.counts,

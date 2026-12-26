@@ -1,12 +1,61 @@
+/**
+ * @file 変更箇所の近傍に絞って間取りの設置条件を検証する。
+ * @see [間取りの局所検証](../../../docs/specs/L3/model.local-validation.md)
+ */
 import type { Bounds, CellKey } from '../../models/map.ts';
 import type { Floorplan, PlanWall } from './model.ts';
 import { allFloors, floorAt } from './floors.ts';
 import { position, key, bounds } from '../../utils/grid.ts';
-import { shapeBounds } from '../placed-assets/shape-bounds.ts';
+import { planWallGeometry } from './render-cache.ts';
+import { wallBounds as wallFootprint } from '../placed-assets/object-edges.ts';
+import { CANVAS_METRICS } from '../canvas/metrics.ts';
+import { shapeOverlapsBounds, shapeBounds } from '../placed-assets/shape-bounds.ts';
 import { objectBounds, objectPlacementError } from '../placed-assets/objects.ts';
 import { pillarBounds, pillarPlacementError } from './pillars.ts';
 import { layoutLevelCells, validateLayouts } from './connection-layout.ts';
 import { validateBasementExits, validateLevels } from './levels.ts';
+
+/**
+ * 接合部の伸びを含め、編集前の同じ壁が占めていなかった範囲を求める。
+ * @param before 編集前の階
+ * @param after 編集後の階
+ * @param nearby 変更範囲に接する壁・塀
+ * @returns 家具と景観を置けなくなった矩形群
+ */
+function addedWallAreas(before: Floorplan, after: Floorplan, nearby: PlanWall[]): Bounds[] {
+  const n = after.division;
+  const half = (CANVAS_METRICS.wall.thicknessMeters * n) / 2;
+  const previous = new Map<string, Bounds>();
+  for (const [wall, g] of planWallGeometry(before.walls, n)) {
+    previous.set(wall.id, wallFootprint(g, half));
+  }
+  const geometry = planWallGeometry(after.walls, n);
+  const areas: Bounds[] = [];
+  for (const wall of nearby) {
+    const b = wallFootprint(geometry.get(wall)!, half);
+    const old = previous.get(wall.id);
+    if (!old) {
+      areas.push(b);
+      continue;
+    }
+    // 旧範囲の外側に残る部分だけを検査し、既存作品での重なりは増えない限り許す。
+    const right = old.x + old.width;
+    const bottom = old.y + old.height;
+    if (b.x < old.x) {
+      areas.push({ ...b, width: Math.min(b.width, old.x - b.x) });
+    }
+    if (b.y < old.y) {
+      areas.push({ ...b, height: Math.min(b.height, old.y - b.y) });
+    }
+    if (b.x + b.width > right) {
+      areas.push({ ...b, x: Math.max(b.x, right), width: Math.min(b.width, b.x + b.width - right) });
+    }
+    if (b.y + b.height > bottom) {
+      areas.push({ ...b, y: Math.max(b.y, bottom), height: Math.min(b.height, b.y + b.height - bottom) });
+    }
+  }
+  return areas;
+}
 
 type Kind = 'wall' | 'object' | 'pillar' | 'fixture' | 'room' | 'station';
 interface Entry {
@@ -372,7 +421,14 @@ export function validateLocalConstruction(
         item => stations.has(item.id),
       ),
     };
+    const added =
+      l === level && change.walls?.length && local.objects.length ? addedWallAreas(old, current, local.walls) : [];
     for (const item of local.objects) {
+      for (const area of added) {
+        if (shapeOverlapsBounds(item, position(item.origin, current.division), area)) {
+          throw new Error('壁・塀が家具・景観と重なるため編集できません。');
+        }
+      }
       const error = objectPlacementError(local, item);
       if (error) {
         throw new Error(error);

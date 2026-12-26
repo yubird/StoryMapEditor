@@ -8,7 +8,9 @@ import { createDocument, addFacility } from '../../../src/features/map/document.
 import { createFloorplan } from '../../../src/features/floorplan/document.ts';
 import { makeObject, objectsOverlap, objectPlacementError } from '../../../src/features/placed-assets/objects.ts';
 import { snapObject } from '../../../src/features/placed-assets/object-snap.ts';
-import { objectOverlapsWall } from '../../../src/features/placed-assets/object-wall-snap.ts';
+import { duplicatePlaced } from '../../../src/features/placed-assets/duplicate.ts';
+import { objectBounds, recenterObject } from '../../../src/features/placed-assets/objects.ts';
+import { resizeObjectAtWalls, objectOverlapsWall } from '../../../src/features/placed-assets/object-wall-snap.ts';
 import { CANVAS_METRICS } from '../../../src/features/canvas/metrics.ts';
 import { parseMapModel } from '../../../src/features/persistence/files.ts';
 import { point, position, rectangle } from '../../../src/utils/grid.ts';
@@ -160,4 +162,54 @@ test('端の補正がある家具・景観は実寸で壁と隣に吸着し、�
       assert.equal(second.rectTrim,undefined);
       assert.equal(second.cells.length,16);
     }
+  });
+
+test('対向壁の内幅206.25cmに矩形を伸ばし、保存、異なる分割数への複製、整数への縮小を行う',
+  /** 左を固定し、右の余白は実面積に含めない。@param なし @returns なし */
+  () => {
+    for(const kind of ['furniture','landscape'] as const){
+      const {doc,plan}=setup(kind);
+      plan.walls=[{id:'left',kind:'wall',start:point(12,8,4),end:point(12,24,4)},
+                  {id:'right',kind:'wall',start:point(21,8,4),end:point(21,24,4)}];
+      const item=makeObject(kind,3,3,4);
+      item.origin=point(12.375,12,4);
+      item.cells=rectangle({x:0,y:0},{x:7,y:3});
+      const fitted=resizeObjectAtWalls(plan,item,8.2,4);
+      assert.deepEqual(objectBounds(fitted,4),{x:12.375,y:12,width:8.25,height:4});
+      assert.deepEqual(fitted.rectTrim,{right:.75,bottom:0});
+      assert.equal(fitted.cells.length,36);
+      assert.equal(objectOverlapsWall(plan,fitted),false);
+      assert.deepEqual(fitted.label,item.label);
+      recenterObject(fitted,4);
+      assert.deepEqual(position(fitted.label,4),{x:4.125,y:2});
+      plan.objects.push(fitted);
+      assert.deepEqual(parseMapModel(JSON.stringify(doc)),doc);
+      const copy=duplicatePlaced(fitted,4,2,{x:2,y:2});
+      assert.deepEqual(objectBounds(copy,2),{x:2,y:2,width:4.125,height:2});
+      assert.deepEqual(position(copy.label,2),{x:2.0625,y:1});
+      const smaller=resizeObjectAtWalls(plan,fitted,7.1,4);
+      assert.equal('rectTrim' in smaller,false);
+      assert.equal(smaller.cells.length,28);
+      assert.deepEqual(smaller.origin,item.origin);
+    }
+  });
+
+test('2点の片方だけを隣の面まで伸ばし、右壁と下の柱を固定して上辺を柱面に合わせる',
+  /** 直交方向の実寸と隣の設置物を変更しない。@param なし @returns なし */
+  () => {
+    const {plan}=setup('furniture'),left=makeObject('furniture',3,3,4),right=makeObject('furniture',4,3,4);
+    left.origin=point(12.375,12,4);
+    right.origin=point(16.625,12,4);
+    plan.objects=[left,right];
+    const initial=structuredClone(plan.objects);
+    plan.walls=[{id:'end',kind:'wall',start:point(21,8,4),end:point(21,24,4)}];
+    plan.pillars=[{id:'top',origin:point(18,10.5,4),width:1,height:1},
+                  {id:'bottom',origin:point(18,16,4),width:1,height:1}];
+    const fitted=resizeObjectAtWalls(plan,right,4.25,4);
+    assert.deepEqual(objectBounds(fitted,4),{x:16.375,y:12,width:4.25,height:4});
+    const taller=resizeObjectAtWalls(plan,fitted,4.25,4.4);
+    assert.deepEqual(objectBounds(taller,4),{x:16.375,y:11.5,width:4.25,height:4.5});
+    assert.equal(objectOverlapsWall(plan,taller),false);
+    assert.equal(objectsOverlap(taller,left,4),false);
+    assert.deepEqual(plan.objects,initial);
   });

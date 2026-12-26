@@ -1,5 +1,9 @@
+/**
+ * @file 設置物の寸法と名称位置を保って独立した複製を作る。
+ * @see [設置物](../../../docs/specs/L5/editor.placements.md)
+ */
 import { cloneDrawing } from '../../models/tile-layer.ts';
-import { objectLabelPosition } from './objects.ts';
+import { objectBounds, objectLabelPosition, setObjectSize } from './objects.ts';
 import type { Cell, CellKey, Division, Facility } from '../../models/map.ts';
 import type { PlanObject } from './objects.ts';
 import { cell, point, position } from '../../utils/grid.ts';
@@ -118,11 +122,16 @@ export function duplicatePlaced<T extends Facility | PlanObject>(
   const item = cloneDrawing(source);
   const original = position(source.origin, oldDivision);
   const label = position(source.label, oldDivision);
-  const shape: Partial<Record<CellKey, string>> = {};
-  for (const at of source.cells) {
-    shape[at] = 'occupied';
+  if (isPlanObject(item) && item.rectTrim) {
+    const box = objectBounds(item, oldDivision);
+    setObjectSize(item, (box.width * division) / oldDivision, (box.height * division) / oldDivision);
+  } else {
+    const shape: Partial<Record<CellKey, string>> = {};
+    for (const at of source.cells) {
+      shape[at] = 'occupied';
+    }
+    item.cells = Object.keys(resample(shape, oldDivision, division)) as CellKey[];
   }
-  item.cells = Object.keys(resample(shape, oldDivision, division)) as CellKey[];
   item.id = crypto.randomUUID();
   item.origin = point(origin.x, origin.y, division);
   if ('floorplanId' in item) {

@@ -19,6 +19,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { createServer } from 'node:net';
 import { once } from 'node:events';
 import { createDocument, addFacility, recenterFacility } from '../../../../src/features/map/document.ts';
+import { makeObject, setObjectSize } from '../../../../src/features/placed-assets/objects.ts';
+import { applyPalette } from '../../../../src/features/palette/palette.ts';
 import { createFloorplan } from '../../../../src/features/floorplan/document.ts';
 import { refreshPlanEntrances } from '../../../../src/features/floorplan/entrances.ts';
 import { point, rectangle } from '../../../../src/utils/grid.ts';
@@ -146,6 +148,10 @@ async function inspectEditor(): Promise<void> {
   floor.rooms=[west,east];
   const lightId=crypto.randomUUID(), corridorId=crypto.randomUUID();
   for (const value of rectangle({x:4,y:0},{x:35,y:3})) floor.floors[value]='wood';
+  const desk=makeObject('furniture',6,0,4);
+  setObjectSize(desk,8.25,3.5);
+  applyPalette(doc,'floorplan',desk,doc.palettes.floorplan[0].id);
+  floor.objects.push(desk);
   const mainId=crypto.randomUUID(), registeredBuilding={id:mainId,name:'母屋',needsReview:false};
   const mainFloorCells=rectangle({x:4,y:0},{x:35,y:3});
   floor.buildings=[{...registeredBuilding,subtitle:'',label:{x:12,y:8},anchor:{x:10,y:1},fontSize:12,
@@ -834,6 +840,12 @@ async function inspectEditor(): Promise<void> {
       const plan = (await context()).structuredContent;
       expect(plan).toMatchObject({work:world.work,mode:'floorplan',north:'right',facility:{id:facility.id,name:facility.name}, floor:{number:1,name:'1階'}});
       const diagram=plan.viewport.diagram;
+      expect((await call('get_place',{diagram,id:desk.id})).structuredContent).toMatchObject({
+        bounds:{x:6,y:0,width:2.0625,height:.875},center:{x:7.03125,y:.4375},
+        widthMeters:2.0625,heightMeters:.875,areaSquareMeters:1.8046875});
+      for(const [x,total] of [[8,1],[8.0625,0]]){
+        expect((await call('list_nearby',{diagram,kind:'furniture',area:{x,y:0,width:.1,height:.1}})).structuredContent.total).toBe(total);
+      }
       const {viewport:floorView,image:dimPlan}=await captureFilter(['板張り','部屋','階段','コメント']);
       expect(imageData(dimPlan)===imageData(await call('render_map',{viewport:floorView}))).toBe(false);
       const planLegend=(await call('get_map_legend',{renderId:dimPlan.structuredContent.renderId,limit:100})).structuredContent;

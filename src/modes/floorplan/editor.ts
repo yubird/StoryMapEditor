@@ -1,3 +1,8 @@
+/**
+ * @file 間取りの編集操作、配置条件、選択と確定・取消を管理する。
+ * @see [全体設計](../../../docs/specs/architecture.md)
+ * @see [地域・間取りの基本編集](../../../docs/specs/L5/editor.floorplan-editing.md)
+ */
 import { cloneDrawing } from '../../models/tile-layer.ts';
 import { excluded } from '../../features/selection-filter/model.ts';
 import { FixtureReview } from './fixture-review.ts';
@@ -4091,8 +4096,10 @@ export class FloorplanEditor {
     if (g.mode === 'resize') {
       this.move(event);
     }
-    if (g.mode === 'object-move') {
+    if (g.mode === 'object-resize' || g.mode === 'object-move') {
       this.moveObject(this.at(event), g);
+    }
+    if (g.mode === 'object-move') {
       g.notice ??=
         this.objectPlacementIssue(plan, this.objectById(g.object!.id)!) ??
         (objectOverlapsWall(plan, this.objectById(g.object!.id)!) ? '壁・塀と重なるため配置できません。' : undefined);
@@ -4710,11 +4717,27 @@ export class FloorplanEditor {
     const before = editSnapshot(this.host.document(), this.activeId!);
     if ('color' in item) {
       const candidate = { ...item, cells };
+      // ブラシで形状を変えたら、下書きに含まれる分割セルをそのまま使う。
+      if (
+        item.rectTrim &&
+        (cells.length !== item.cells.length ||
+          cells.some(
+            /**
+             * 元の形状にないセルを調べる。
+             * @param value 下書きのセル
+             * @returns 追加されたセルか
+             */
+            value => !shapeMembership(item.cells).has(value),
+          ))
+      ) {
+        delete candidate.rectTrim;
+      }
       normalizeObject(candidate, plan.division);
       const issue = this.objectIssue(plan, candidate);
       if (issue) {
         throw new Error(issue);
       }
+      delete item.rectTrim;
       Object.assign(item, candidate);
     } else if ('origin' in item) {
       const candidate = { ...item, cells };
@@ -4846,9 +4869,9 @@ export class FloorplanEditor {
     const initial = g.object!;
     const item = this.objectById(initial.id)!;
     const target = { x: Math.floor(at.x), y: Math.floor(at.y) };
-    const candidate = structuredClone(initial);
+    let candidate = structuredClone(initial);
     const origin = position(initial.origin, plan.division);
-    if (g.mode === 'object-move') {
+    if (g.mode === 'object-move' && (at.x !== g.start.x || at.y !== g.start.y)) {
       candidate.origin = point(
         Math.round(origin.x + at.x - g.start.x),
         Math.round(origin.y + at.y - g.start.y),
@@ -4856,11 +4879,9 @@ export class FloorplanEditor {
       );
       Object.assign(candidate, snapObject(plan, candidate, this.host.scale()));
     } else if (g.mode === 'object-resize') {
-      const width = Math.max(1, Math.round(at.x - origin.x));
-      const height = Math.max(1, Math.round(at.y - origin.y));
-      Object.assign(candidate, resizeObjectAtWalls(plan, candidate, width, height));
-      normalizeObject(candidate, plan.division);
-    } else {
+      const box = objectBounds(initial, plan.division);
+      candidate = resizeObjectAtWalls(plan, initial, box.width + (at.x - g.start.x), box.height + (at.y - g.start.y));
+    } else if (g.mode === 'object-label') {
       const label = position(initial.label, plan.division);
       candidate.label = point(label.x + at.x - g.start.x, label.y + at.y - g.start.y, plan.division);
     }
@@ -4874,6 +4895,7 @@ export class FloorplanEditor {
       g.notice = '名称が描画領域外です。';
     }
     if (g.mode === 'object-move' || !g.notice) {
+      delete item.rectTrim;
       Object.assign(item, candidate);
     }
     g.last = target;

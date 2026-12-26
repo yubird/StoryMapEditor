@@ -1,3 +1,7 @@
+/**
+ * @file 設置物の貼り付け候補を検証し、実寸で予告する。
+ * @see [家具・景観・駅と光源](../../../docs/specs/L5/editor.placed-objects.md)
+ */
 import { pillarPlacementError, pillarCells, pillarBounds, type PlanPillar } from '../floorplan/pillars.ts';
 import type { Cell, Division } from '../../models/map.ts';
 import type { Floorplan, PlanFixture, PlanWall } from '../floorplan/model.ts';
@@ -8,7 +12,7 @@ import { objectOverlapsWall } from './object-wall-snap.ts';
 import { basementExitCells } from '../floorplan/levels.ts';
 import { floorConnections } from '../floorplan/floors.ts';
 import { bounds, point, position } from '../../utils/grid.ts';
-import { facilityFillPath, shapePaths } from '../canvas/shape-paths.ts';
+import { facilityFillPath, shapePaths, trimmedPath } from '../canvas/shape-paths.ts';
 
 const guideColor = { valid: '#087048', invalid: '#b51f2b' };
 
@@ -85,9 +89,10 @@ export function drawObjectPasteGuide(
   ctx.scale(step, step);
   ctx.fillStyle = color;
   ctx.globalAlpha = 0.55;
-  ctx.fill(facilityFillPath(item.cells, step));
+  const path = trimmedPath(item);
+  ctx.fill(path ?? facilityFillPath(item.cells, step));
   ctx.globalAlpha = 1;
-  const edge = shapePaths(item.cells).edge;
+  const edge = path ?? shapePaths(item.cells).edge;
   ctx.lineJoin = 'round';
   ctx.strokeStyle = '#fff';
   ctx.lineWidth = 5 / step;

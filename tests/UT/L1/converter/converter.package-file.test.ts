@@ -9,6 +9,9 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { mkdir, rename, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { snapshot, saveNew, recoverOutputs } from '../../../../src/desktop/converter/files.ts';
+import { placementRepairs } from '../../../../src/features/format-converter/repair.ts';
+import { roomGroupDocument } from '../../../helpers/room-group.ts';
+import { point } from '../../../../src/utils/grid.ts';
 import { inspect } from '../../../../src/features/format-converter/package-file.ts';
 import { createPackageZip } from '../../../../src/features/persistence/package-zip.ts';
 
@@ -116,3 +119,16 @@ test('保存確定の前後で終了したプロセスの一時名だけを次�
     }
   } finally { await rm(root, { recursive: true, force: true }); }
 });
+
+test('変換アプリで端数のある家具の接触と重複を区別して修復対象を選ぶ',
+  /** 余白だけに入る隣の家具は修復対象に含めない。@param なし @returns なし */
+  () => {
+    const root=roomGroupDocument().facilities[0].floorplan!,desk=root.objects[0];
+    desk.cells=['0,0','1,0'];
+    desk.rectTrim={right:.75,bottom:0};
+    const next={...desk,id:'next',origin:point(10.75,9,4)};
+    root.objects.push(next);
+    assert.deepEqual(placementRepairs(root,'region','floor','test'),[]);
+    next.origin=point(10.625,9,4);
+    assert.equal(placementRepairs(root,'region','floor','test').length,2);
+  });
