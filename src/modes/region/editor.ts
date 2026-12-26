@@ -1,3 +1,8 @@
+/**
+ * @file 地域の施設、名称範囲、行き先などの選択と編集を扱う。
+ * @see [文字表示と行き先の設定](../../../docs/specs/L5/editor.text-settings.md)
+ */
+import type { DirectionAppearance } from '../../features/directions/appearance.ts';
 import { cloneDrawing } from '../../models/tile-layer.ts';
 import { excluded, selectableFacility } from '../../features/selection-filter/model.ts';
 import { addEntrance } from '../../features/placed-assets/entrances.ts';
@@ -311,7 +316,7 @@ export class RegionEditor {
   }
 
   /**
-   * 行き先の名称を入力し、新規設置または改名する。
+   * 名称と表示設定を入力し、行き先を新規設置または編集する。
    * @param at 設置セル
    * @param id 既存行き先ID
    * @returns 完了
@@ -334,28 +339,20 @@ export class RegionEditor {
       await this.editDirectionDisplay(existing);
       return;
     }
-    const values = await this.host.dialog.open('行き先を設定', [{ id: 'name', label: '行き先', value: '' }]);
-    if (!values) {
+    const settings = await this.promptDirectionSettings();
+    if (!settings) {
       return;
     }
-    const name = values.name.trim();
-    if (!name) {
-      this.host.message('行き先を入力してください。', true);
-      return;
-    }
-    const before = cloneDrawing(doc);
     const marker: DirectionMarker = {
       id: crypto.randomUUID(),
-      name,
+      ...settings,
       position: point(0, 0, doc.division),
       warning: false,
-      showLabel: false,
-      fontSize: DEFAULT_FONT_SIZE.map,
-      labelSide: 'right',
     };
     if (!moveDirection(doc, marker, at)) {
       return;
     }
+    const before = editSnapshot(doc);
     doc.directions.push(marker);
     this.host.setSelection({ kind: 'direction', id: marker.id });
     this.host.commit(before);
@@ -379,32 +376,54 @@ export class RegionEditor {
    * @returns 完了
    */
   private async editDirectionDisplay(marker: DirectionMarker): Promise<void> {
-    const values = await this.host.dialog.open(
-      '表示を設定',
-      nameSettingsFields(marker.name, {
-        size: { value: marker.fontSize ?? DEFAULT_FONT_SIZE.map, minimum: 8 },
-        writing: marker.writing,
-        section: '行き先',
-        display: [
-          { id: 'showLabel', label: '行き先を常に表示', type: 'switch', value: String(marker.showLabel ?? false) },
-          ...pointPositionFields(marker.labelSide, marker.labelGap),
-        ],
-      }),
-    );
-    if (!values?.name.trim()) {
+    const settings = await this.promptDirectionSettings(marker);
+    if (!settings) {
       return;
     }
     const before = editSnapshot(this.host.doc());
-    marker.name = values.name.trim();
-    marker.fontSize = Number(values.size);
-    marker.writing = selectedWriting(values.writing);
-    marker.showLabel = values.showLabel === 'true';
-    marker.labelSide = selectedLabelSide(values.labelSide);
-    if (values.labelGap) {
-      marker.labelGap = Number(values.labelGap);
-    }
+    Object.assign(marker, settings);
     this.host.setSelection({ kind: 'direction', id: marker.id });
     this.host.commit(before);
+  }
+
+  /**
+   * 新規設置と既存編集で共通の表示項目を読み、未編集の範囲外オフセットは変更対象から除く。
+   * @param marker 既存の行き先。新規設置では省略
+   * @returns 確定する名称と表示設定。取消または空白名ならnull
+   */
+  private async promptDirectionSettings(
+    marker?: DirectionMarker,
+  ): Promise<(DirectionAppearance & { name: string }) | null> {
+    const values = await this.host.dialog.open(
+      marker ? '表示を設定' : '行き先を設定',
+      nameSettingsFields(marker?.name ?? '', {
+        size: { value: marker?.fontSize ?? DEFAULT_FONT_SIZE.map, minimum: 8 },
+        writing: marker?.writing,
+        section: '行き先',
+        display: [
+          { id: 'showLabel', label: '行き先を常に表示', type: 'switch', value: String(marker?.showLabel ?? false) },
+          ...pointPositionFields(marker?.labelSide, marker?.labelGap),
+        ],
+      }),
+    );
+    if (!values) {
+      return null;
+    }
+    const name = values.name.trim();
+    if (!name) {
+      if (!marker) {
+        this.host.message('行き先を入力してください。', true);
+      }
+      return null;
+    }
+    return {
+      name,
+      fontSize: Number(values.size),
+      writing: selectedWriting(values.writing),
+      showLabel: values.showLabel === 'true',
+      labelSide: selectedLabelSide(values.labelSide),
+      ...(values.labelGap ? { labelGap: Number(values.labelGap) } : {}),
+    };
   }
 
   /**

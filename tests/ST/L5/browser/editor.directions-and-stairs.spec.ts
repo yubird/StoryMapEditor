@@ -1,5 +1,6 @@
 /**
  * @file 行き先の設置・移動と、道幅や下地に応じた段差の編集を確認する。
+ * @see [文字表示と行き先の設定](../../../../docs/specs/L5/editor.text-settings.md)
  * @see [地形ブラシ](../../../../docs/specs/L5/editor.terrain.md)
  */
 import { downloadWork, openSavedWork, openFixture } from '../../../helpers/editor-workspace.ts';
@@ -36,6 +37,69 @@ async function drag(page: Page, from: number[], to: number[]): Promise<void> {
   await page.mouse.move(box.x + 32 + (from[0] + .5) * 8, box.y + 32 + (from[1] + .5) * 8); await page.mouse.down();
   await page.mouse.move(box.x + 32 + (to[0] + .5) * 8, box.y + 32 + (to[1] + .5) * 8, { steps: 5 }); await page.mouse.up();
 }
+/** 行き先の新規設定を取り消し、再入力した表示属性が一手で確定することを確認する。@param fixture 画面 @returns 完了 */
+async function directionSettings({ page }: { page: Page }): Promise<void> {
+  const doc = createDocument(16, 16);
+  doc.paint['16,16'] = 'street';
+  await load(page, doc);
+  await page.getByRole('button', { name: '行き先', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  const name = dialog.getByLabel('名称', { exact: true });
+  const size = dialog.getByLabel('フォントサイズ（8〜72）');
+  const writing = dialog.getByLabel('文字方向', { exact: true });
+  const toggle = dialog.getByRole('switch', { name: '行き先を常に表示' });
+  const side = dialog.getByLabel('表示位置', { exact: true });
+  const gap = dialog.getByRole('spinbutton', { name: 'オフセット量' });
+  const confirm = dialog.getByRole('button', { name: '確定', exact: true });
+  const undo = page.getByRole('button', { name: '戻す', exact: true });
+
+  await clickCell(page, 1, 1);
+  await expect(page.locator('#toast')).toContainText('塗りのある場所');
+  await expect(dialog).toHaveCount(0);
+  await clickCell(page, 16, 16);
+  await name.fill('取消');
+  await setSwitch(toggle, true);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(undo).toBeDisabled();
+
+  await clickCell(page, 16, 16);
+  await name.fill('　 ');
+  await confirm.click();
+  await expect(page.locator('#toast')).toContainText('行き先を入力');
+  await expect(undo).toBeDisabled();
+  await clickCell(page, 16, 16);
+  await expect(name).toHaveValue('');
+  await expect(size).toHaveValue('20');
+  await expect(writing).toHaveValue('横書き');
+  await expect(toggle).not.toBeChecked();
+  await expect(side).toHaveValue('右');
+  await expect(gap).toHaveValue('0');
+  await name.fill('  京へ  ');
+  await size.fill('32');
+  await selectChoice(writing, '縦書き');
+  await setSwitch(toggle, true);
+  await selectChoice(side, '左');
+  await gap.fill('7');
+  await confirm.click();
+  const placed = (await saved(page)).directions;
+  expect(placed).toHaveLength(1);
+  expect(placed[0]).toMatchObject({
+    name: '京へ', fontSize: 32, writing: 'vertical', showLabel: true, labelSide: 'left', labelGap: 7,
+    position: { X: 4, Y: 4, SX: .5, SY: .5 }, warning: false,
+  });
+  await undo.click();
+  expect((await saved(page)).directions).toEqual([]);
+  await page.locator('#redo').click();
+  const work = await downloadWork(page);
+  expect((await readSavedModel(work)).directions).toEqual(placed);
+  await page.goto('/');
+  await openSavedWork(page, work, 'directions-and-stairs.smepkg');
+  await enterRegionFromWorld(page);
+  expect((await saved(page)).directions).toEqual(placed);
+}
+test('行き先を表示設定と一緒に設置し、取消・空白名・Undo/Redo・保存再読込を確認する', directionSettings);
+
 /** 設置・名称変更・警告・拒否と移動解除・消去・履歴・保存を操作する。@param fixture 画面 @returns 完了 */
 async function directionWorkflow({ page }: { page: Page }): Promise<void> {
   const doc = createDocument(16, 16); for (const at of rectangle({ x: 4, y: 4 }, { x: 23, y: 23 })) doc.paint[at] = 'earth';
