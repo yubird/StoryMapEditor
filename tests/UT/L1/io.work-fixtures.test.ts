@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createPackageZip } from '../../../src/features/persistence/package-zip.ts';
 import { validateWorkFixtures, validateWorkFloorFixtures } from '../../../src/features/persistence/work-fixtures.ts';
-import { ceilingHeight, presetDimensions, validateConfiguration, defaultPresets, LEGACY_MATERIAL_IDS } from '../../../src/features/fixture-presets/model.ts';
+import { ceilingHeight, presetDimensions, validateConfiguration, defaultPresets, MATERIALS, allowsMaterial, LEGACY_MATERIAL_IDS } from '../../../src/features/fixture-presets/model.ts';
 import { unpackFloor } from '../../../src/features/persistence/package-schema.ts';
 import { preparePalette } from '../../../src/features/palette/palette.ts';
 import { structureDocument } from '../../helpers/structure.ts';
@@ -115,6 +115,35 @@ test('戸・窓の素材と大型引手・輪取っ手を保存し、両アプ�
   assert.deepEqual((await WorkPackage.open(saved)).fixturePresets, presets);
   assert.deepEqual((await openForConversion(saved)).fixturePresets, presets);
 });
+
+test('木材32点を戸・窓ともにv14.1で保存して両アプリで復元する',
+  /** 新しい色を別項目にせず、素材IDだけで復元できることを確認する。@param なし @returns 完了 */
+  async () => {
+    const work = await WorkPackage.open(await createPackageZip(sampleFiles()));
+    const presets = defaultPresets();
+    for (const [materialId, item] of Object.entries(MATERIALS)) {
+      if (item.category !== '木材') continue;
+      assert.ok(allowsMaterial('door', materialId));
+      assert.equal(LEGACY_MATERIAL_IDS.has(materialId), materialId === 'wood');
+      for (const list of [presets.doors, presets.windows]) {
+        list.push({id:crypto.randomUUID(), name:item.name, configuration:{
+          sillHeightCm:0, openingHeightCm:120, treatment:'materials', segments:[{materialId,heightCm:120}],
+        }});
+      }
+    }
+    assert.equal(presets.doors.length,33);
+    const saved = await work.replaceFixturePresets(presets);
+    const reopened = await WorkPackage.open(saved);
+    assert.deepEqual(reopened.fixturePresets, presets);
+    assert.deepEqual((await openForConversion(saved)).fixturePresets, presets);
+    const files = await reopened.copyFiles();
+    const decoder = new TextDecoder();
+    assert.deepEqual(JSON.parse(decoder.decode(files.get('manifest.json'))).fileInfo.format,{formatVersion:14,subsetVersion:1});
+    const stored = JSON.parse(decoder.decode(files.get('fixture-presets.json')));
+    for (const preset of [...stored.doors,...stored.windows]) {
+      assert.deepEqual(Object.keys(preset.configuration.segments[0]).sort(),['heightCm','materialId']);
+    }
+  });
 
 test('廃止した建具素材を両アプリで拒否する', /** 廃止IDを別の素材に置換しないことを確認する。@param なし @returns 完了 */ async () => {
   for (const materialId of ['wood-riveted','wood-aged','wood-hinged','earth']) {

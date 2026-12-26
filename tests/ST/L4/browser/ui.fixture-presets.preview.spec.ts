@@ -103,7 +103,7 @@ test('全建具素材の代表寸法と取っ手のSVGを読み込める', /** �
     }
     return [materials, urls.length - materials];
   });
-  expect(counts).toEqual([45 * 5, 12]);
+  expect(counts).toEqual([68 * 5, 12]);
 });
 
 test('面付けの丸引手は左右とも枠の内側から建具幅の2％離す', /** 素材と段境界ごとの余白を確認する。@param context ブラウザ @returns 完了 */ async ({page}) => {
@@ -201,6 +201,54 @@ test('格子・障子の横桟は等間隔で木板の格子窓は補強帯の�
   });
   expect(failures).toEqual([]);
 });
+
+test('木材4色の四方枠と鋲・帯鉄は短い段でも内寸に収まる',
+  /** 色別の縦枠、横枠と金具の描画範囲を測る。@param context ブラウザ @returns 完了 */
+  async ({page}) => {
+    await page.goto('/');
+    const results = await page.evaluate(
+      /** 枠の色と、各金具が内側に残す余白を取得する。@param なし @returns 色と余白 */
+      async () => {
+        const directory = '/src/features/fixture-presets/';
+        const {MATERIALS} = await import(directory+'model.ts');
+        const {materialImage,materialFrameWidth} = await import(directory+'material-renderer.ts');
+        const parser = new DOMParser(), frames = new Map<string,string>();
+        let studs = 0, straps = 0, margin = Infinity;
+        for (const id of Object.keys(MATERIALS)) {
+          const item = MATERIALS[id];
+          if (item.category !== '木材' || item.shape === 'panel') continue;
+          for (const h of [10,30,120,180]) {
+            const svg = parser.parseFromString(decodeURIComponent(materialImage(id,h).split(',')[1]),'image/svg+xml');
+            const w = materialFrameWidth(id,h);
+            const root = svg.documentElement;
+            const rails = root.querySelectorAll(':scope > rect[fill="url(#rail)"]');
+            if (!root.querySelector(':scope > path[fill="url(#oak)"]') || rails.length!==2 ||
+              Number(rails[0].getAttribute('height'))!==w || Number(rails[1].getAttribute('y'))!==h-w) throw Error(id+' 枠');
+            const paint = svg.getElementById('oak')!.outerHTML + svg.getElementById('rail')!.outerHTML;
+            if (frames.has(item.color) && frames.get(item.color)!==paint) throw Error(id+' 枠の色');
+            frames.set(item.color,paint);
+            for (const use of root.querySelectorAll(':scope > use')) {
+              const ref = use.getAttribute('xlink:href');
+              if (ref!=='#oak-stud' && ref!=='#part-strap') continue;
+              const transform = (use as SVGUseElement).transform.baseVal.consolidate()!.matrix;
+              const {a:sx,d:sy,e:x,f:y} = transform;
+              if (ref==='#oak-stud') {
+                studs++;
+                margin=Math.min(margin,x-3*sx-w,120-w-x-3*sx,y-3.4*sy-w,h-w-y-3.4*sy);
+              } else {
+                straps++;
+                margin=Math.min(margin,y-4.5*sy-w,h-w-y-5.5*sy);
+              }
+            }
+          }
+        }
+        return {colors:new Set(frames.values()).size, studs, straps, margin};
+      });
+    expect(results.colors).toBe(4);
+    expect(results.studs).toBe(2*4*4*16);
+    expect(results.straps).toBe(4*4*2);
+    expect(results.margin).toBeGreaterThan(0);
+  });
 
 test('襖紙は絵柄より高い段でも全面を覆う', /** 開口背景が透ける画素を調べる。@param context ブラウザ @returns 完了 */ async ({page}) => {
   await page.goto('/');

@@ -1,86 +1,111 @@
+/** 木材の並びと絞り込みに使う色名。 */
+export const WOOD_COLORS = ['白木', '赤茶', '焦茶', '墨黒'] as const;
+export type WoodColor = (typeof WOOD_COLORS)[number];
+
+// 各色の保存IDを明記し、従来の9点も同じ一覧で管理する。
+const woodShapes = {
+  boards: {
+    name: '木板',
+    description: '縦に張った板。',
+    ids: { 白木: 'wood', 赤茶: 'wood-oiled', 焦茶: 'wood-dark-brown', 墨黒: 'wood-black' },
+  },
+  horizontal: {
+    name: '横板',
+    description: '横向きの目地。',
+    ids: {
+      白木: 'wood-horizontal',
+      赤茶: 'wood-horizontal-red-brown',
+      焦茶: 'wood-horizontal-dark-brown',
+      墨黒: 'wood-horizontal-black',
+    },
+  },
+  panel: {
+    name: '框組み板',
+    description: '一枚の鏡板を浅く落とし込んだ面取り。',
+    ids: { 白木: 'wood-panel-natural', 赤茶: 'wood-panel', 焦茶: 'wood-panel-dark-brown', 墨黒: 'wood-panel-black' },
+  },
+  banded: {
+    name: '補強入り木板',
+    description: '帯鉄と鋲で補強した板。',
+    ids: {
+      白木: 'wood-banded',
+      赤茶: 'wood-banded-red-brown',
+      焦茶: 'wood-banded-dark-brown',
+      墨黒: 'wood-banded-black',
+    },
+  },
+  peep: {
+    name: '格子窓付き木板',
+    description: '上寄りの格子窓。',
+    ids: { 白木: 'wood-peep', 赤茶: 'wood-peep-red-brown', 焦茶: 'wood-peep-dark-brown', 墨黒: 'wood-peep-black' },
+  },
+  bandedPeep: {
+    name: '補強・格子窓付き木板',
+    description: '帯鉄と鋲で補強し、上寄りに格子窓を付けた板。',
+    ids: {
+      白木: 'wood-banded-peep',
+      赤茶: 'wood-banded-peep-red-brown',
+      焦茶: 'wood-banded-peep-dark-brown',
+      墨黒: 'wood-banded-peep-black',
+    },
+  },
+  studded: {
+    name: '鋲付き木板',
+    description: '縦板に小さな黒い鋲を2列。',
+    ids: {
+      白木: 'wood-studded-natural',
+      赤茶: 'wood-studded',
+      焦茶: 'wood-studded-dark-brown',
+      墨黒: 'wood-studded-black',
+    },
+  },
+  strapped: {
+    name: '帯鉄付き木板',
+    description: '縦板に帯鉄と黒い鋲。',
+    ids: {
+      白木: 'wood-strapped-natural',
+      赤茶: 'wood-strapped',
+      焦茶: 'wood-strapped-dark-brown',
+      墨黒: 'wood-strapped-black',
+    },
+  },
+} as const;
+export type WoodShape = keyof typeof woodShapes;
+export type WoodMaterialId = (typeof woodShapes)[WoodShape]['ids'][WoodColor];
+
+/**
+ * 格子窓のある形状だけ光と風を通し、形状内の全色で同じ性質を持たせる。
+ * @param shape 木材の形状
+ * @param color 木部の色
+ * @returns 素材の表示名と特性
+ */
+function woodMaterial(shape: WoodShape, color: WoodColor) {
+  const row = woodShapes[shape];
+  const peep = shape === 'peep' || shape === 'bandedPeep';
+  const name = row.name + '（' + color + (shape === 'studded' ? '・2列' : '') + '）';
+  return {
+    category: '木材',
+    shape,
+    color,
+    name,
+    light: peep ? 0.1 : 0,
+    diffusion: peep ? 'low' : 'none',
+    wind: peep ? 0.1 : 0,
+    splittable: true,
+    description: name + '。' + row.description,
+  } as const;
+}
+
+const woodMaterials = {} as Record<WoodMaterialId, ReturnType<typeof woodMaterial>>;
+for (const shape of Object.keys(woodShapes) as WoodShape[]) {
+  for (const color of WOOD_COLORS) {
+    woodMaterials[woodShapes[shape].ids[color]] = woodMaterial(shape, color);
+  }
+}
+
 /** 建具プリセットで共有する素材と将来の計算向けの概算値。 */
 export const MATERIALS = {
-  wood: {
-    category: '木材',
-    name: '木板',
-    light: 0,
-    diffusion: 'none',
-    wind: 0,
-    splittable: true,
-    description: '木の板を張った面。',
-  },
-  'wood-horizontal': {
-    category: '木材',
-    name: '横板',
-    light: 0,
-    diffusion: 'none',
-    wind: 0,
-    splittable: true,
-    description: '横板。横向きの目地。',
-  },
-  'wood-panel': {
-    category: '木材',
-    name: '框組み板',
-    light: 0,
-    diffusion: 'none',
-    wind: 0,
-    splittable: true,
-    description: '框組み板。一枚の鏡板を浅く落とし込んだ面取り。',
-  },
-  'wood-banded': {
-    category: '木材',
-    name: '補強入り木板',
-    light: 0,
-    diffusion: 'none',
-    wind: 0,
-    splittable: true,
-    description: '補強入り木板。帯鉄と鋲。',
-  },
-  'wood-peep': {
-    category: '木材',
-    name: '格子窓付き木板',
-    light: 0.1,
-    diffusion: 'low',
-    wind: 0.1,
-    splittable: true,
-    description: '格子窓付き木板。上寄りの格子窓。',
-  },
-  'wood-banded-peep': {
-    category: '木材',
-    name: '補強・格子窓付き木板',
-    light: 0.1,
-    diffusion: 'low',
-    wind: 0.1,
-    splittable: true,
-    description: '補強・格子窓付き木板。帯鉄と鋲。',
-  },
-  'wood-oiled': {
-    category: '木材',
-    name: 'オイル仕上げの木板',
-    light: 0,
-    diffusion: 'none',
-    wind: 0,
-    splittable: true,
-    description: 'オイル仕上げの濃い縦板。',
-  },
-  'wood-studded': {
-    category: '木材',
-    name: '鋲付き木板（2列）',
-    light: 0,
-    diffusion: 'none',
-    wind: 0,
-    splittable: true,
-    description: 'オイル仕上げの縦板に小さな黒い鋲を2列。',
-  },
-  'wood-strapped': {
-    category: '木材',
-    name: '帯鉄付きオイル木板',
-    light: 0,
-    diffusion: 'none',
-    wind: 0,
-    splittable: true,
-    description: 'オイル仕上げの縦板に帯鉄と黒い鋲。',
-  },
+  ...woodMaterials,
   shoji: {
     category: '障子',
     name: '障子',

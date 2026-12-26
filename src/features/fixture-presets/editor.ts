@@ -12,6 +12,7 @@ import { moveSegment, removeSegment, resizeBoundary, resizeOpening, splitSegment
 import { materialImage, handleImage } from './material-renderer.ts';
 import {
   HANDLES,
+  WOOD_COLORS,
   allowsMaterial,
   handleBlockingMaterial,
   canMountHandle,
@@ -34,7 +35,25 @@ import { fixturePresetButton, fixturePreview } from './preview.ts';
 import doorIcon from '../../assets/tabler/door.svg?raw';
 import windowIcon from '../../assets/tabler/window.svg?raw';
 
-const categories = ['すべて', '木材', '障子', '襖紙', 'ガラス', '格子・通風', '金属・塗り', '開放・光線'] as const;
+const woodCategories = WOOD_COLORS.map(
+  /**
+   * 素材の色名を分類名に合わせる。
+   * @param color 木部の色
+   * @returns 色別の分類名
+   */
+  color => `木材（${color}）` as const,
+);
+const categories = [
+  'すべて',
+  '木材（すべて）',
+  ...woodCategories,
+  '障子',
+  '襖紙',
+  'ガラス',
+  '格子・通風',
+  '金属・塗り',
+  '開放・光線',
+] as const;
 type MaterialCategory = (typeof categories)[number];
 
 /** 作品全体への保存を伴う建具プリセット編集画面。 */
@@ -1358,7 +1377,11 @@ export class FixturePresetEditor {
       event.dataTransfer.effectAllowed = 'copy';
     };
     for (const [id, item] of Object.entries(MATERIALS)) {
-      if (!allowsMaterial(this.kind, id) || (this.category !== 'すべて' && item.category !== this.category)) {
+      const matches =
+        item.category === '木材'
+          ? this.category === '木材（すべて）' || this.category === `木材（${item.color}）`
+          : item.category === this.category;
+      if (!allowsMaterial(this.kind, id) || (this.category !== 'すべて' && !matches)) {
         continue;
       }
       const button = this.button(item.name, this.addMaterial.bind(this, id));

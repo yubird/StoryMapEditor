@@ -177,7 +177,7 @@ async function inspectEditor(): Promise<void> {
   const fence = {id:crypto.randomUUID(),kind:'fence' as const,start:point(24,1,4),end:point(32,1,4)};
   floor.walls.push(fence);
   const fenceDoor = makeTestFixture(fence,4,'door',2,4);
-  fenceDoor.configuration = {sillHeightCm:0,openingHeightCm:260,fitToCeiling:true,treatment:'materials',segments:[{materialId:'wood',heightCm:260}]};
+  fenceDoor.configuration = {sillHeightCm:0,openingHeightCm:260,fitToCeiling:true,treatment:'materials',segments:[{materialId:'wood-black',heightCm:260}]};
   floor.fixtures=[eastDoor,window,leftWindow,fenceDoor];
   facility.floorplanId=crypto.randomUUID();
   const chapter=crypto.randomUUID(), scene=crypto.randomUUID(), other=crypto.randomUUID();
@@ -338,12 +338,13 @@ async function inspectEditor(): Promise<void> {
       expect(discovered).not.toHaveProperty('handle');
       const note = legend.structuredContent.fixtureReferenceNote;
       for (const text of ['開口全体の幅','幅5m','複数枚']) expect(note).toContain(text);
-      const batch = await call('get_fixtures',{diagram:fixtureDiagram,ids:[leftWindow.id,discovered.id,eastDoor.id]});
+      const batch = await call('get_fixtures',{diagram:fixtureDiagram,ids:[leftWindow.id,discovered.id,eastDoor.id,fenceDoor.id]});
       expect(batch.content).toHaveLength(1);
       expect(batch.structuredContent.fixtures).toMatchObject([
         {id:leftWindow.id,sourcePresetName:null,handle:{id:'round',name:'丸引手',previewSide:'left'}},
         {id:window.id,...expectedWindow,segments:expectedSegments,shutters:true},
         {id:eastDoor.id,sourcePresetName:eastDoor.sourcePresetName,handle:{id:'wood-pull',name:'木製棒引手',previewSide:'right'},widthMeters:1},
+        {id:fenceDoor.id,segments:[{materialId:'wood-black',name:'木板（墨黒）',heightCm:260,lightTransmission:0,windTransmission:0}]},
       ]);
       for (const text of ['アプリの参考値','previewSide','代表正面図','幅5m']) expect(batch.structuredContent.fixtureReferenceNote).toContain(text);
       const ten = Array(10).fill(window.id);
@@ -939,7 +940,7 @@ async function inspectEditor(): Promise<void> {
       expect(nearby.places[0]).not.toHaveProperty('segments');
       const doors=(await call('list_nearby',{diagram,area:{x:8.95,y:2.2,width:.1,height:.1},kind:'door'})).structuredContent.places;
       expect(doors).toMatchObject([{id:eastDoor.id,widthMeters:1}]);
-      expect((await call('get_place',{diagram,id:eastDoor.id,details:true})).structuredContent).toMatchObject({kind:'door',widthMeters:1,materials:['木板'],sourcePresetName:eastDoor.sourcePresetName});
+      expect((await call('get_place',{diagram,id:eastDoor.id,details:true})).structuredContent).toMatchObject({kind:'door',widthMeters:1,materials:['木板（白木）'],sourcePresetName:eastDoor.sourcePresetName});
       const baseImage=await call('render_map',{diagram,area:corridor});
       const markedImage=await call('render_map',{diagram,area:corridor,includeLights:true});
       expect(markedImage.isError).toBeFalsy();

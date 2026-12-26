@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { placementDimensions, defaultPresets, MATERIALS, HANDLES, canMountHandle, validateConfiguration, validatePresetName, type Configuration } from '../../../src/features/fixture-presets/model.ts';
+import { placementDimensions, defaultPresets, allowsMaterial, MATERIALS, HANDLES, canMountHandle, validateConfiguration, validatePresetName, type Configuration } from '../../../src/features/fixture-presets/model.ts';
 import { parsePresets, serializePresets } from '../../../src/features/fixture-presets/persistence.ts';
 import { readFileSync } from 'node:fs';
 import { moveSegment, removeSegment, resizeBoundary, resizeOpening, splitSegment } from '../../../src/features/fixture-presets/editing.ts';
@@ -18,8 +18,40 @@ function defaults(): void {
   assert.equal(presets.windows[0].configuration.handle, undefined);
   const existing = { kind: 'door', configuration: { sillHeightCm: 0, openingHeightCm: 180, treatment: 'materials', segments: [{ materialId: 'wood', heightCm: 180 }] } };
   assert.deepEqual(parseFixtureSettings(existing), existing);
-  assert.equal(Object.keys(MATERIALS).length, 46); presets.doors[0].name = '変更'; assert.equal(defaultPresets().doors[0].name, '標準的な木戸');
+  assert.equal(Object.keys(MATERIALS).length, 69); presets.doors[0].name = '変更'; assert.equal(defaultPresets().doors[0].name, '標準的な木戸');
 }
+
+test('木材8種類は各4色で既存9点のIDと光・風・分割・取っ手の特性を保つ',
+  /** 旧素材の色と全組合せの特性を照合する。@param なし @returns なし */
+  () => {
+    const existing = {
+      wood:'木板（白木）', 'wood-horizontal':'横板（白木）', 'wood-panel':'框組み板（赤茶）',
+      'wood-banded':'補強入り木板（白木）', 'wood-peep':'格子窓付き木板（白木）',
+      'wood-banded-peep':'補強・格子窓付き木板（白木）', 'wood-oiled':'木板（赤茶）',
+      'wood-studded':'鋲付き木板（赤茶・2列）', 'wood-strapped':'帯鉄付き木板（赤茶）',
+    };
+    for (const [id, name] of Object.entries(existing)) {
+      assert.ok(allowsMaterial('door', id));
+      assert.equal(MATERIALS[id].name, name);
+    }
+    const names = [];
+    for (const [materialId, item] of Object.entries(MATERIALS)) {
+      if (item.category !== '木材') continue;
+      names.push(item.name);
+      assert.ok(allowsMaterial('door',materialId) && allowsMaterial('window',materialId));
+      assert.equal(item.splittable,true);
+      const peep = item.name.includes('格子窓');
+      assert.deepEqual([item.light,item.wind,item.diffusion], peep ? [0.1,0.1,'low'] : [0,0,'none']);
+      const config: Configuration = {sillHeightCm:0, openingHeightCm:180, treatment:'materials',
+        segments:[{materialId,heightCm:90},{materialId:'shoji',heightCm:90}]};
+      for (const id of Object.keys(HANDLES) as (keyof typeof HANDLES)[]) assert.ok(canMountHandle(config,id));
+    }
+    const expected = [];
+    for (const shape of ['木板','横板','框組み板','補強入り木板','格子窓付き木板','補強・格子窓付き木板','鋲付き木板','帯鉄付き木板']) {
+      for (const color of ['白木','赤茶','焦茶','墨黒']) expected.push(shape+'（'+color+(shape==='鋲付き木板'?'・2列':'')+'）');
+    }
+    assert.deepEqual(names,expected);
+  });
 
 /** 高さと素材分割の境界および素材の種類制約を確認する。@param なし @returns なし */
 function configuration(): void {
