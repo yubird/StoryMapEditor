@@ -1,7 +1,7 @@
 import type { InputDialog } from '../../components/dialog.ts';
 import { themedButton } from '../../components/themed-button.ts';
 import type { FixtureConfirmation } from '../../features/fixture-presets/confirmation.ts';
-import { presetDimensions, type PresetCollection } from '../../features/fixture-presets/model.ts';
+import { placementDimensions, type PresetCollection } from '../../features/fixture-presets/model.ts';
 import { fixtureHeightIssues, type FixtureHeightIssue } from '../../features/floorplan/buildings.ts';
 import { fixtureOffsets } from '../../features/floorplan/document.ts';
 import { allFloors, floorAt, floorNumber } from '../../features/floorplan/floors.ts';
@@ -314,7 +314,7 @@ export class FixtureReview {
       if (!values?.preset) {
         return;
       }
-      fixture.configuration = presetDimensions(kind, values.preset.configuration, ceilingCm);
+      fixture.configuration = placementDimensions(kind, values.preset, { ceilingHeightCm: ceilingCm });
       fixture.sourcePresetName = values.preset.name;
     } else {
       return;

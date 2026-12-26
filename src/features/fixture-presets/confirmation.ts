@@ -2,11 +2,17 @@ import { themedButton } from '../../components/themed-button.ts';
 import type WaSwitch from '@awesome.me/webawesome/dist/components/switch/switch.js';
 import { themedSwitch } from '../../components/themed-switch.ts';
 import { fixturePresetButton, fixturePreview } from './preview.ts';
-import { canMountHandle, presetDimensions, type Configuration, type FixtureKind, type Preset } from './model.ts';
+import {
+  canMountHandle,
+  placementDimensions,
+  type FixtureSite,
+  type Configuration,
+  type FixtureKind,
+  type Preset,
+} from './model.ts';
 
 /** 確認対象の建具に固有の設定。 */
-export interface FixtureConfirmationItem {
-  ceilingHeightCm?: number | null;
+export interface FixtureConfirmationItem extends FixtureSite {
   configuration: Configuration;
   widthMeters: number;
   shutters?: boolean;
@@ -123,20 +129,24 @@ export class FixtureConfirmation {
         ? '現在の建具'
         : `複数の${this.kind === 'door' ? '戸' : '窓'}`;
     current.append(currentTitle);
-    const ceiling = this.fixtures[0].ceilingHeightCm ?? 220;
-    const currentConfiguration = this.appliedPreset
-      ? presetDimensions(this.kind, this.appliedPreset.configuration, ceiling)
-      : this.fixtures.length === 1
-        ? this.fixtures[0].configuration
-        : undefined;
-    if (currentConfiguration) {
-      current.append(fixturePreview(this.kind, currentConfiguration, { ceiling, comparison: true }));
-      const details = document.createElement('p');
-      details.textContent = `${this.fixtures.length === 1 ? `幅 ${this.fixtures[0].widthMeters}m・` : ''}開口下端 ${currentConfiguration.sillHeightCm}cm・高さ ${currentConfiguration.openingHeightCm}cm`;
-      current.append(details);
+    const first = this.fixtures[0];
+    const sites = [first];
+    const other = this.fixtures.find(
+      /**
+       * 壁と塀が混在するときは両方の仕上がりを表示する。
+       * @param item 確認する建具
+       * @returns 最初の建具と親の種類が異なるか
+       */
+      item => !!item.fence !== !!first.fence,
+    );
+    if (other) {
+      sites.push(other);
+    }
+    if (this.appliedPreset || this.fixtures.length === 1) {
+      this.appendPreviews(current, sites, this.appliedPreset);
     } else {
       const note = document.createElement('p');
-      note.textContent = 'プリセットを選んで適用できます。';
+      note.textContent = this.fixtures.length + '件';
       current.append(note);
     }
     previews.append(current);
@@ -151,7 +161,7 @@ export class FixtureConfirmation {
     let exceeds = false;
     let unsupported = false;
     if (selected) {
-      const actual = presetDimensions(this.kind, selected.configuration, ceiling);
+      const actual = placementDimensions(this.kind, selected, first);
       exceeds = this.fixtures.some(
         /**
          * 実寸が各設置先に収まるか確認する。
@@ -159,6 +169,7 @@ export class FixtureConfirmation {
          * @returns 超過か
          */
         item =>
+          !item.fence &&
           selected.configuration.fitToCeiling === false &&
           actual.sillHeightCm + actual.openingHeightCm >
             (item.ceilingHeightCm === null ? 300 : (item.ceilingHeightCm ?? 220)),
@@ -170,7 +181,7 @@ export class FixtureConfirmation {
          * @returns 下地がないか
          */
         item => {
-          const config = presetDimensions(this.kind, selected.configuration, item.ceilingHeightCm ?? 220);
+          const config = placementDimensions(this.kind, selected, item);
           return !!config.handle && !canMountHandle(config, config.handle.id);
         },
       );
@@ -178,9 +189,8 @@ export class FixtureConfirmation {
       candidate.className = 'fixture-confirmation-preview';
       const candidateTitle = document.createElement('h3');
       candidateTitle.textContent = '選択したプリセット';
-      const details = document.createElement('p');
-      details.textContent = `${this.fixtures.length === 1 ? `幅 ${this.fixtures[0].widthMeters}m・` : ''}開口下端 ${actual.sillHeightCm}cm・高さ ${actual.openingHeightCm}cm`;
-      candidate.append(candidateTitle, fixturePreview(this.kind, actual, { ceiling, comparison: true }), details);
+      candidate.append(candidateTitle);
+      this.appendPreviews(candidate, sites, selected);
       previews.append(candidate);
       if (exceeds) {
         candidate.append('設置先の天井高を超えています。');
@@ -220,6 +230,37 @@ export class FixtureConfirmation {
     );
     this.dialog.replaceChildren(title, layout, footer);
   }
+  /**
+   * 現在の実寸または適用後の実寸を、親ごとの正面図で示す。
+   * @param parent 表示先
+   * @param sites 代表する設置先
+   * @param preset 適用候補
+   * @returns なし
+   */
+  private appendPreviews(parent: HTMLElement, sites: FixtureConfirmationItem[], preset?: Preset): void {
+    const row = document.createElement('div');
+    row.className = 'fixture-sites';
+    for (const site of sites) {
+      const config = preset ? placementDimensions(this.kind, preset, site) : site.configuration;
+      const figure = document.createElement('div');
+      const details = document.createElement('p');
+      const width = this.fixtures.length === 1 ? `幅 ${site.widthMeters}m・` : '';
+      const label = site.fence ? '塀・上部開放' : sites.length > 1 ? '壁' : '';
+      details.textContent =
+        (label ? label + '・' : '') + width + `開口下端 ${config.sillHeightCm}cm・高さ ${config.openingHeightCm}cm`;
+      figure.append(
+        fixturePreview(this.kind, config, {
+          ceiling: site.ceilingHeightCm ?? 220,
+          comparison: true,
+          fence: site.fence,
+        }),
+        details,
+      );
+      row.append(figure);
+    }
+    parent.append(row);
+  }
+
   /**
    * 配置寸法は未変更のまま作品共通のプリセット編集に移る。
    * @param なし

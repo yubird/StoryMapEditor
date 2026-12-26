@@ -1,6 +1,6 @@
 import { fixturePreview } from '../fixture-presets/preview.ts';
 import { FIXTURE_CEILING_HEIGHT_CM } from '../fixture-presets/model.ts';
-import { fixtureCeilingAt } from '../floorplan/buildings.ts';
+import { fixtureCeilingAt, isFenceDoor } from '../floorplan/buildings.ts';
 import type { Floorplan } from '../floorplan/model.ts';
 import { FIXTURE_REFERENCE_NOTE, locateFixtures } from './fixtures.ts';
 
@@ -20,8 +20,14 @@ export async function renderFixture(root: Floorplan, plan: Floorplan, id: string
   }
   const { sillHeightCm, openingHeightCm } = config;
   const ceilingHeightCm = fixtureCeilingAt(root, plan, fixture);
-  const previewCeilingHeightCm = Math.max(ceilingHeightCm ?? FIXTURE_CEILING_HEIGHT_CM, sillHeightCm + openingHeightCm);
-  const svg = fixturePreview(fixture.kind, config, { ceiling: previewCeilingHeightCm });
+  const fence = isFenceDoor(plan, fixture);
+  const previewCeilingHeightCm = fence
+    ? null
+    : Math.max(ceilingHeightCm ?? FIXTURE_CEILING_HEIGHT_CM, sillHeightCm + openingHeightCm);
+  const svg = fixturePreview(fixture.kind, config, {
+    ceiling: previewCeilingHeightCm ?? FIXTURE_CEILING_HEIGHT_CM,
+    fence,
+  });
   const view = svg.viewBox.baseVal;
   const width = view.width * 3;
   const height = view.height * 3;
@@ -51,6 +57,9 @@ export async function renderFixture(root: Floorplan, plan: Floorplan, id: string
     openingHeightCm,
     ceilingHeightCm,
     previewCeilingHeightCm,
-    fixtureReferenceNote: FIXTURE_REFERENCE_NOTE + '取っ手は代表正面図上の位置です。',
+    fixtureReferenceNote:
+      FIXTURE_REFERENCE_NOTE +
+      '取っ手は代表正面図上の位置です。' +
+      (fence ? '塀の戸は上部開放です。左右の塀の高さは表示用の仮の値です。' : ''),
   };
 }

@@ -174,7 +174,11 @@ async function inspectEditor(): Promise<void> {
   eastDoor.sourcePresetName='標準的な木戸';
   const leftWindow=makeTestFixture(floor.walls[0],4,'window',22,4);
   leftWindow.configuration!.handle={id:'round',side:'left'};
-  floor.fixtures=[eastDoor,window,leftWindow];
+  const fence = {id:crypto.randomUUID(),kind:'fence' as const,start:point(24,1,4),end:point(32,1,4)};
+  floor.walls.push(fence);
+  const fenceDoor = makeTestFixture(fence,4,'door',2,4);
+  fenceDoor.configuration = {sillHeightCm:0,openingHeightCm:260,fitToCeiling:true,treatment:'materials',segments:[{materialId:'wood',heightCm:260}]};
+  floor.fixtures=[eastDoor,window,leftWindow,fenceDoor];
   facility.floorplanId=crypto.randomUUID();
   const chapter=crypto.randomUUID(), scene=crypto.randomUUID(), other=crypto.randomUUID();
   const floorMemo={commentId:crypto.randomUUID(),commentTarget:'floorplan' as const,regionId:TEST_REGION_ID,floorplanId:facility.floorplanId,floorId:1,
@@ -380,6 +384,10 @@ async function inspectEditor(): Promise<void> {
           return [colors(height/2-45),colors(height/2+45)];
         },front.content[1].data);
       for (const count of surfaces) expect(count).toBeGreaterThan(5);
+      const gateFront=await call('render_fixture',{diagram:fixtureDiagram,id:fenceDoor.id});
+      expect(gateFront.structuredContent).toMatchObject({id:fenceDoor.id,openingHeightCm:260,ceilingHeightCm:null,previewCeilingHeightCm:null,
+        fixtureReferenceNote:expect.stringContaining('塀の戸は上部開放')});
+      await writeFile(pngPath('mcp-fence-door.png'),Buffer.from(gateFront.content[1].data,'base64'));
       const doorFront=await call('render_fixture',{diagram:fixtureDiagram,id:eastDoor.id});
       expect(doorFront.structuredContent).toMatchObject({id:eastDoor.id,kind:'door',sourcePresetName:eastDoor.sourcePresetName});
       await writeFile(pngPath('mcp-door.png'),Buffer.from(doorFront.content[1].data,'base64'));

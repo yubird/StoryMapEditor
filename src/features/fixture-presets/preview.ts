@@ -72,6 +72,8 @@ function element<K extends keyof SVGElementTagNameMap>(
 }
 
 const OPENING_FRAME_WIDTH = 5;
+/** 正面図の左右に描く塀の高さ。設置条件と作品データには使わない。 */
+const FENCE_PREVIEW_CM = 180;
 
 /**
  * 壁と建具の間に、戸は三方、窓は四方の枠を描く。
@@ -81,7 +83,8 @@ const OPENING_FRAME_WIDTH = 5;
  * @param top 開口上端
  * @param width 開口幅
  * @param bottom 開口下端
- * @param ceiling 天井高
+ * @param ceiling 床のY座標
+ * @param fence 塀の戸か
  * @returns なし
  */
 function addOpeningFrame(
@@ -92,6 +95,7 @@ function addOpeningFrame(
   width: number,
   bottom: number,
   ceiling: number,
+  fence: boolean,
 ): void {
   const half = OPENING_FRAME_WIDTH / 2;
   const left = x - half;
@@ -99,7 +103,9 @@ function addOpeningFrame(
   // 天井や床に接する場合だけ横枠を開口側に寄せ、境界の表示帯に隠れないようにする。
   const head = top === 0 ? half : top - half;
   const foot = kind === 'door' ? bottom : bottom === ceiling ? bottom - half : bottom + half;
-  const d = `M${left} ${foot}V${head}H${right}V${foot}` + (kind === 'window' ? 'Z' : '');
+  const d = fence
+    ? `M${left} ${foot}V${top}M${right} ${top}V${foot}`
+    : `M${left} ${foot}V${head}H${right}V${foot}` + (kind === 'window' ? 'Z' : '');
   const frame = element('g', { 'data-opening-frame': kind, fill: 'none', 'pointer-events': 'none' });
   // 素材の縁との間に細い影を残し、外枠の手前側を明るくする。
   frame.append(
@@ -121,15 +127,17 @@ function addOpeningFrame(
 export function fixturePreview(
   kind: FixtureKind,
   config: Configuration,
-  options: { ceiling?: number; comparison?: boolean } = {},
+  options: { ceiling?: number; comparison?: boolean; fence?: boolean } = {},
 ): SVGSVGElement {
   const { ceiling = 220, comparison = false } = options;
+  const fence = kind === 'door' && options.fence === true;
   const { handle, ...dimensions } = config;
   validateConfiguration(kind, dimensions, 300);
   const width = 120;
   const x = 40;
   const top = ceiling - config.sillHeightCm - config.openingHeightCm;
-  const extent = config.fitToCeiling === false ? 300 : ceiling;
+  const extent =
+    fence || config.fitToCeiling === false ? 300 : Math.max(ceiling, config.openingHeightCm + config.sillHeightCm);
   const bandHeight = comparison ? 26 : 14;
   const ceilingLabel = comparison ? (config.fitToCeiling === false ? '天井（非追従）' : '天井（追従）') : '天井';
   const svg = element('svg', {
@@ -138,10 +146,22 @@ export function fixturePreview(
     'aria-label': `${kind === 'door' ? '戸' : '窓'}の正面図`,
   });
   svg.classList.add('fixture-preset-preview');
-  if (comparison) {
-    svg.setAttribute('aria-description', ceilingLabel);
+  if (fence) {
+    svg.setAttribute('aria-description', '塀の戸・上部開放');
+    const edge = ceiling - FENCE_PREVIEW_CM;
+    svg.append(element('rect', { x: 0, y: ceiling - extent, width: 200, height: extent, fill: '#d8eaf0' }));
+    for (const start of [0, x + width]) {
+      svg.append(
+        element('rect', { 'data-fence': '', x: start, y: edge, width: x, height: FENCE_PREVIEW_CM, fill: '#d8d3c6' }),
+        element('path', { d: `M${start} ${edge}h${x}`, stroke: '#776a5a', 'stroke-width': 5 }),
+      );
+    }
+  } else {
+    if (comparison) {
+      svg.setAttribute('aria-description', ceilingLabel);
+    }
+    svg.append(element('rect', { x: 0, y: 0, width: 200, height: ceiling, fill: '#d8d3c6' }));
   }
-  svg.append(element('rect', { x: 0, y: 0, width: 200, height: ceiling, fill: '#d8d3c6' }));
   svg.append(element('rect', { x, y: top, width, height: config.openingHeightCm, fill: '#d8eaf0' }));
   const center = top + handleCenter(config.openingHeightCm);
   const fitting = handle && HANDLES[handle.id];
@@ -213,8 +233,8 @@ export function fixturePreview(
   }
   const floor = kind === 'door' ? `M0 ${ceiling - 1}H${x}M${x + width} ${ceiling - 1}H200` : `M0 ${ceiling - 1}H200`;
   svg.append(element('path', { d: floor, stroke: '#695b4b', 'stroke-width': 2 }));
-  addOpeningFrame(svg, kind, x, top, width, ceiling - config.sillHeightCm, ceiling);
-  addBoundaries(svg, ceiling, bandHeight, ceilingLabel);
+  addOpeningFrame(svg, kind, x, top, width, ceiling - config.sillHeightCm, ceiling, fence);
+  addBoundaries(svg, ceiling, bandHeight, fence ? null : ceilingLabel);
   return svg;
 }
 
@@ -223,14 +243,17 @@ export function fixturePreview(
  * @param svg 表示先
  * @param ceiling 天井高
  * @param bandHeight 帯の高さ
- * @param ceilingLabel 天井帯に表示する文字列
+ * @param ceilingLabel 天井帯に表示する文字列。塀はnull
  * @returns なし
  */
-function addBoundaries(svg: SVGSVGElement, ceiling: number, bandHeight: number, ceilingLabel: string): void {
+function addBoundaries(svg: SVGSVGElement, ceiling: number, bandHeight: number, ceilingLabel: string | null): void {
   for (const [name, y, label] of [
     ['ceiling', -bandHeight, ceilingLabel],
-    ['floor', ceiling, '床'],
+    ['floor', ceiling, ceilingLabel === null ? '地面' : '床'],
   ] as const) {
+    if (label === null) {
+      continue;
+    }
     svg.append(
       element('rect', {
         x: 0,

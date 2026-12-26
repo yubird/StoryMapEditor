@@ -14,7 +14,7 @@ import { structureDocument } from '../../helpers/structure.ts';
 import { point } from '../../../src/utils/grid.ts';
 import { connectWalls } from '../../../src/features/floorplan/connect.ts';
 import { selectStructure } from '../../../src/features/floorplan/structure-selection.ts';
-import { fixtureHeightIssues, reviewEditedBuildings, updateBuilding } from '../../../src/features/floorplan/buildings.ts';
+import { fixtureCeilingAt, reconcileBuildingHeights, fixtureHeightIssues, reviewEditedBuildings, updateBuilding } from '../../../src/features/floorplan/buildings.ts';
 import { parseFloorplan, validateRegionHeights } from '../../../src/features/floorplan/persistence.ts';
 import { openForConversion } from '../../../src/features/format-converter/package-file.ts';
 import { WorkPackage } from '../../../src/features/persistence/work-package.ts';
@@ -223,5 +223,35 @@ test('地下と上階の建具も各階の高さで検証する',
       assert.throws(/** 表示していない階の超過を検出する。@param なし @returns なし */ () => validateRegionHeights(doc),new RegExp(floor.level+'の窓'));
       building.ceilingHeightCm = 260;
       floor.fixtures = [];
+    }
+  });
+
+test('床に接した塀の戸は追従の有無を問わず保存と天井高変更で実寸を維持する',
+  /** 同じ配置を壁に替えた場合だけ天井超過になることを確認する。@param なし @returns 完了 */
+  async () => {
+    for (const fitToCeiling of [true, false]) {
+      const doc = structureDocument(), root = doc.facilities[0].floorplan!;
+      const fence = { id: 'fence', kind: 'fence' as const, start: point(80,80,4), end: point(96,80,4) };
+      root.walls.push(fence); root.floors['84,80'] = 'wood';
+      const gate = makeTestFixture(fence,4,'door',2,4);
+      gate.configuration = { fitToCeiling, treatment:'opening', sillHeightCm:0, openingHeightCm:260 };
+      root.fixtures.push(gate);
+      assert.equal(fixtureCeilingAt(root,root,gate),null);
+      validateRegionHeights(doc);
+      const blob = new Blob([await encodeFixture(JSON.stringify(doc))]);
+      await validateWorkFixtures(blob);
+      const work = await WorkPackage.open(blob), loaded = await work.loadRegion(work.regions[0].id);
+      const plan = await loadPackageFloorplan(loaded.document,loaded.document.facilities[0],loaded.store);
+      assert.deepEqual(plan.fixtures.at(-1)!.configuration,gate.configuration);
+      root.walls[root.walls.length-1] = {...fence,kind:'wall'};
+      assert.equal(fixtureCeilingAt(root,root,gate),220);
+      assert.throws(/** 壁に設置した場合を検証する。@param なし @returns なし */ () => validateRegionHeights(doc),/260cm.*220cm/);
+      root.walls[root.walls.length-1] = fence;
+      const anchor = {x:10,y:10}, selection = selectStructure(root,1,anchor)!;
+      selection.levels[1]!.walls.push(fence.id);
+      root.buildings = [{id:'A',anchor,label:anchor,name:'母屋',subtitle:'',fontSize:16,ceilingHeightCm:220,needsReview:false,selection}];
+      const next = structuredClone(root); next.buildings![0].ceilingHeightCm = 200;
+      assert.equal(reconcileBuildingHeights(root,next,selection,'height'),false);
+      assert.deepEqual(next.fixtures.at(-1)!.configuration,gate.configuration);
     }
   });

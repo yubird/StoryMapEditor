@@ -1,6 +1,6 @@
 import {
   MATERIALS,
-  validateConfiguration,
+  validatePresetConfiguration,
   type Configuration,
   type FixtureKind,
   type MaterialId,
@@ -37,7 +37,7 @@ export function resizeOpening(
     }
   }
   result.openingHeightCm = openingHeightCm;
-  validateConfiguration(kind, result);
+  validatePresetConfiguration(kind, result);
   return result;
 }
 
@@ -69,7 +69,7 @@ export function resizeBoundary(
   const total = upper.heightCm + lower.heightCm;
   upper.heightCm = upperHeight;
   lower.heightCm = total - upperHeight;
-  validateConfiguration(kind, result);
+  validatePresetConfiguration(kind, result);
   return result;
 }
 
@@ -96,7 +96,7 @@ export function moveSegment(kind: FixtureKind, config: Configuration, from: numb
   }
   const [segment] = result.segments.splice(from, 1);
   result.segments.splice(to, 0, segment);
-  validateConfiguration(kind, result);
+  validatePresetConfiguration(kind, result);
   return result;
 }
 
@@ -123,7 +123,7 @@ export function removeSegment(kind: FixtureKind, config: Configuration, index: n
   const [removed] = result.segments.splice(index, 1);
   const target = Math.min(index, result.segments.length - 1);
   result.segments[target].heightCm += removed.heightCm;
-  validateConfiguration(kind, result);
+  validatePresetConfiguration(kind, result);
   return result;
 }
 
@@ -159,6 +159,6 @@ export function splitSegment(
   const added: Segment = { materialId, heightCm: newHeight };
   original.heightCm -= newHeight;
   result.segments.splice(index + (before ? 0 : 1), 0, added);
-  validateConfiguration(kind, result);
+  validatePresetConfiguration(kind, result);
   return result;
 }

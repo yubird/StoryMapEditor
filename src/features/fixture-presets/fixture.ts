@@ -1,6 +1,8 @@
 import type { GridPoint } from '../../models/map.ts';
 import {
-  validateConfiguration,
+  placementDimensions,
+  type FixtureSite,
+  validatePresetConfiguration,
   validatePresetName,
   type Configuration,
   type FixtureKind,
@@ -57,20 +59,26 @@ export function parseFixtureSettings(value: unknown, windowTopLimit = 300): Fixt
 }
 
 /**
- * 配置済み建具に同種プリセットの設定をコピーする。位置・寸法と雨戸機構は保持する。
+ * 配置済み建具に同種プリセットを適用する。位置・幅と雨戸機構は保持する。
  * @param fixture 配置済み建具
  * @param kind プリセットの種類
  * @param preset 適用するプリセット
+ * @param site 親の種類と天井高
  * @returns 更新後の独立した建具
  */
-export function applyPreset(fixture: PresetFixture, kind: FixtureKind, preset: Preset): PresetFixture {
+export function applyPreset(
+  fixture: PresetFixture,
+  kind: FixtureKind,
+  preset: Preset,
+  site: FixtureSite = {},
+): PresetFixture {
   if (fixture.kind !== kind) {
     throw new Error('建具とプリセットの種類が一致しません。');
   }
-  validateConfiguration(kind, preset.configuration);
+  validatePresetConfiguration(kind, preset.configuration);
   return {
     ...structuredClone(fixture),
     sourcePresetName: preset.name,
-    configuration: structuredClone(preset.configuration),
+    configuration: placementDimensions(kind, preset, site),
   };
 }

@@ -332,3 +332,25 @@ test('竹組みの色と鉄板・漆喰の金具を素材ごとに切り替え�
   });
   expect(results).toEqual([[17,17,true,12,6,true,0,7,0,4], [17,17,true,12,12,true,0,14,0,4]]);
 });
+
+test('MCPの塀の戸の正面図は天井高を持たず空と左右の塀を描く',
+  /** 出力したPNGの塀の上下と返却する寸法を確認する。@param context ブラウザー @returns 完了 */
+  async ({page}) => {
+    await page.goto('/');
+    const data = await page.evaluate(/** 床に接する門の正面図を生成する。@param なし @returns 出力情報と代表色 */ async () => {
+      const render = '/src/features/mcp/render-fixture.ts', documentPath = '/src/features/floorplan/document.ts', grid = '/src/utils/grid.ts';
+      const {renderFixture} = await import(render), {makeFixture} = await import(documentPath), {point} = await import(grid);
+      const wall = {id:'gate',kind:'fence',start:point(80,80,4),end:point(96,80,4)};
+      const gate = makeFixture(wall,4,'door',2,4);
+      gate.configuration = {sillHeightCm:0,openingHeightCm:180,treatment:'opening'};
+      const root = {division:4,walls:[wall],fixtures:[gate],floors:{'84,80':'wood'}};
+      const {png,ceilingHeightCm,previewCeilingHeightCm,openingHeightCm,fixtureReferenceNote} = await renderFixture(root,root,gate.id,new AbortController().signal);
+      const image = await createImageBitmap(new Blob([png]));
+      const ctx = new OffscreenCanvas(image.width,image.height).getContext('2d')!;
+      ctx.drawImage(image,0,0); image.close();
+      return {ceilingHeightCm,previewCeilingHeightCm,openingHeightCm,fixtureReferenceNote,
+        sky:[...ctx.getImageData(10,100,1,1).data],side:[...ctx.getImageData(10,700,1,1).data]};
+    });
+    expect(data).toMatchObject({ceilingHeightCm:null,previewCeilingHeightCm:null,openingHeightCm:180,sky:[216,234,240,255],side:[216,211,198,255]});
+    expect(data.fixtureReferenceNote).toContain('上部開放');
+  });

@@ -2,7 +2,8 @@ import { PRESET_LIMIT } from '../../models/presets.ts';
 import { movePresetRow } from '../../utils/list.ts';
 import {
   presetDisplayName,
-  validateConfiguration,
+  validatePresetConfiguration,
+  referenceCeilingHeight,
   validatePresetName,
   type FixtureKind,
   type Preset,
@@ -92,7 +93,10 @@ export function savePreset(collection: PresetCollection, kind: FixtureKind, pres
       )
       .map(presetDisplayName),
   );
-  validateConfiguration(kind, preset.configuration);
+  validatePresetConfiguration(kind, preset.configuration);
+  if ('referenceCeilingHeightCm' in preset) {
+    referenceCeilingHeight(kind === 'door', preset.configuration, preset.referenceCeilingHeightCm);
+  }
   if (index < 0) {
     list.push(structuredClone(preset));
   } else {

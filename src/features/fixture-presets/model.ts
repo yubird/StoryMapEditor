@@ -586,6 +586,20 @@ export function ceilingHeight(value: unknown = FIXTURE_CEILING_HEIGHT_CM): numbe
 }
 
 /**
+ * プリセットの編集と読込で、明示された基準天井高に同じ制約を適用する。
+ * @param door 基準高を保存できる形式の戸か
+ * @param config 開口の設定
+ * @param value 指定された基準高
+ * @returns 検証済みの基準天井高
+ */
+export function referenceCeilingHeight(door: boolean, config: Configuration, value: unknown): number {
+  if (!door || config.fitToCeiling === false || value === undefined) {
+    throw new Error('基準天井高を指定できるのは天井に追従する戸のプリセットだけです。');
+  }
+  return ceilingHeight(value);
+}
+
+/**
  * 現在の寸法を別の天井高に換算し、端数を素材境界で配分する。
  * @param kind 建具の種類
  * @param config 元の実寸
@@ -634,11 +648,53 @@ export function scaleConfiguration(
  * プリセットの追従指定から配置時の実寸を求める。
  * @param kind 種類
  * @param config プリセット
- * @param target 設置先天井高
+ * @param target 設置先天井高。塀の戸はnull
+ * @param reference 戸の基準天井高
  * @returns 独立した実寸設定
  */
-export function presetDimensions(kind: FixtureKind, config: Configuration, target: number): Configuration {
-  return config.fitToCeiling === false ? structuredClone(config) : scaleConfiguration(kind, config, target);
+export function presetDimensions(
+  kind: FixtureKind,
+  config: Configuration,
+  target: number | null,
+  reference?: number,
+): Configuration {
+  if (target === null || config.fitToCeiling === false) {
+    return structuredClone(config);
+  }
+  return scaleConfiguration(
+    kind,
+    config,
+    target,
+    kind === 'door' ? ceilingHeight(reference) : FIXTURE_CEILING_HEIGHT_CM,
+  );
+}
+
+/** 屋外の壁と塀を区別するため、天井の有無と親の種類を別々に扱う。 */
+export interface FixtureSite {
+  ceilingHeightCm?: number | null;
+  fence?: boolean;
+}
+
+/**
+ * 設置先ごとにプリセットを実寸へ変換する。屋外の壁は従来の換算基準を使う。
+ * @param kind 戸または窓
+ * @param preset 適用するプリセット
+ * @param site 設置先
+ * @returns 確認画面と配置で共用する実寸
+ */
+export function placementDimensions(kind: FixtureKind, preset: Preset, site: FixtureSite): Configuration {
+  const target = kind === 'door' && site.fence ? null : (site.ceilingHeightCm ?? FIXTURE_CEILING_HEIGHT_CM);
+  return presetDimensions(kind, preset.configuration, target, preset.referenceCeilingHeightCm);
+}
+
+/**
+ * プリセット編集では追従する戸にも入力実寸の上限を使う。
+ * @param kind 戸または窓
+ * @param config 入力した設定
+ * @returns なし
+ */
+export function validatePresetConfiguration(kind: FixtureKind, config: Configuration): void {
+  validateConfiguration(kind, config, kind === 'door' ? MAX_CEILING_CM : undefined);
 }
 
 /**

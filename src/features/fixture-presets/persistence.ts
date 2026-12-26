@@ -1,6 +1,6 @@
 import { validateUserPresetCount } from '../../models/presets.ts';
 import {
-  ceilingHeight,
+  referenceCeilingHeight,
   MAX_CEILING_CM,
   defaultPresets,
   validateConfiguration,
@@ -120,10 +120,11 @@ export function parsePresets(value: unknown, windowTopLimit?: number, extendedDo
         configuration: parseConfiguration(kind, item.configuration, door ? MAX_CEILING_CM : windowTopLimit),
       };
       if ('referenceCeilingHeightCm' in item) {
-        if (!door || preset.configuration.fitToCeiling === false || item.referenceCeilingHeightCm === undefined) {
-          throw new Error('基準天井高を指定できるのは天井に追従する戸のプリセットだけです。');
-        }
-        preset.referenceCeilingHeightCm = ceilingHeight(item.referenceCeilingHeightCm);
+        preset.referenceCeilingHeightCm = referenceCeilingHeight(
+          door,
+          preset.configuration,
+          item.referenceCeilingHeightCm,
+        );
       }
       ids.add(item.id);
       names.push(item.name);

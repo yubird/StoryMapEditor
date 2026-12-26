@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { defaultPresets, MATERIALS, HANDLES, canMountHandle, validateConfiguration, validatePresetName, type Configuration } from '../../../src/features/fixture-presets/model.ts';
+import { placementDimensions, defaultPresets, MATERIALS, HANDLES, canMountHandle, validateConfiguration, validatePresetName, type Configuration } from '../../../src/features/fixture-presets/model.ts';
 import { parsePresets, serializePresets } from '../../../src/features/fixture-presets/persistence.ts';
 import { readFileSync } from 'node:fs';
 import { moveSegment, removeSegment, resizeBoundary, resizeOpening, splitSegment } from '../../../src/features/fixture-presets/editing.ts';
@@ -248,3 +248,30 @@ test('大型引手は木材にも設置でき、開放と取っ手不可の素�
     assert.ok(!canMountHandle(config, id));
   }
 });
+
+test('戸は基準天井高から壁ごとに換算し、塀と非追従ではプリセットの実寸を使う',
+  /** 換算、最小寸法、分割素材、基準を持てる条件を確認する。@param なし @returns なし */
+  () => {
+    const presets = defaultPresets();
+    const configuration = resizeOpening('door',presets.doors[0].configuration,0,200);
+    const preset = { id:crypto.randomUUID(), name:'木戸', configuration, referenceCeilingHeightCm:240 };
+    const original = structuredClone(preset);
+    for (const [ceilingHeightCm, height] of [[200,170],[220,180],[240,200],[300,250]]) {
+      const actual = placementDimensions('door',preset,{ceilingHeightCm});
+      assert.equal(actual.openingHeightCm,height);
+      assert.deepEqual(placementDimensions('door',preset,{ceilingHeightCm,fence:true}),configuration);
+    }
+    assert.deepEqual(original,preset);
+    const tall = resizeOpening('door',configuration,0,300);
+    const saved = savePreset(presets,'door',{...preset,configuration:tall}).doors[1];
+    assert.equal(placementDimensions('door',saved,{ceilingHeightCm:200}).openingHeightCm,200);
+    assert.equal(placementDimensions('door',saved,{fence:true}).openingHeightCm,300);
+    const fixed = {...tall,fitToCeiling:false};
+    assert.deepEqual(placementDimensions('door',{...preset,configuration:fixed},{ceilingHeightCm:200}),fixed);
+    const short = {treatment:'opening' as const,sillHeightCm:0,openingHeightCm:60};
+    assert.equal(placementDimensions('door',{...preset,configuration:short},{ceilingHeightCm:200}).openingHeightCm,60);
+    for (const invalid of [{...preset,configuration:fixed},{...preset,referenceCeilingHeightCm:205}]) {
+      assert.throws(/** 無効な基準指定を試す。@param なし @returns 登録結果 */ () => savePreset(presets,'door',invalid));
+    }
+    assert.throws(/** 窓への基準指定を試す。@param なし @returns 登録結果 */ () => savePreset(presets,'window',{...preset,configuration:presets.windows[0].configuration}));
+  });

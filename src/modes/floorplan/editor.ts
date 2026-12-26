@@ -1,8 +1,8 @@
 import { cloneDrawing } from '../../models/tile-layer.ts';
 import { excluded } from '../../features/selection-filter/model.ts';
 import { FixtureReview } from './fixture-review.ts';
-import { presetDimensions, validateConfiguration } from '../../features/fixture-presets/model.ts';
-import { fixtureCeilingAt } from '../../features/floorplan/buildings.ts';
+import { placementDimensions, validateConfiguration } from '../../features/fixture-presets/model.ts';
+import { fixtureCeilingAt, isFenceDoor } from '../../features/floorplan/buildings.ts';
 import { drawnLabelHit } from '../../features/canvas/render.ts';
 import { refreshEntrances } from '../../features/placed-assets/entrances.ts';
 import { fitCenteredObjectName } from '../../features/placed-assets/object-name.ts';
@@ -2104,6 +2104,14 @@ export class FloorplanEditor {
     return fixtureCeilingAt(this.facility()!.floorplan!, this.plan()!, fixture);
   }
   /**
+   * 確認と適用に同じ設置条件を渡す。
+   * @param fixture 対象建具
+   * @returns 親の種類と天井高
+   */
+  private fixtureSite(fixture: PlanFixture) {
+    return { fence: isFenceDoor(this.plan()!, fixture), ceilingHeightCm: this.fixtureCeiling(fixture) };
+  }
+  /**
    * 選択中の同種建具を確認し、プリセットと雨戸の変更を履歴に記録する。
    * @param なし
    * @returns 完了
@@ -2151,7 +2159,7 @@ export class FloorplanEditor {
         item => {
           const range = fixtureOffsets(item, division);
           return {
-            ceilingHeightCm: this.fixtureCeiling(item),
+            ...this.fixtureSite(item),
             configuration: item.configuration!,
             widthMeters: (range.end - range.start) / division,
             ...(item.kind === 'window' ? { shutters: item.shutters } : {}),
@@ -2173,7 +2181,7 @@ export class FloorplanEditor {
       item =>
         (preset &&
           (item.sourcePresetName !== preset.name ||
-            JSON.stringify(presetDimensions(kind, preset.configuration, this.fixtureCeiling(item) ?? 220)) !==
+            JSON.stringify(placementDimensions(kind, preset, this.fixtureSite(item))) !==
               JSON.stringify(item.configuration))) ||
         (kind === 'window' && values.shutters !== undefined && values.shutters !== item.shutters),
     );
@@ -2183,7 +2191,7 @@ export class FloorplanEditor {
     const before = editSnapshot(this.host.document(), this.activeId!);
     for (const fixture of fixtures) {
       if (preset) {
-        fixture.configuration = presetDimensions(kind, preset.configuration, this.fixtureCeiling(fixture) ?? 220);
+        fixture.configuration = placementDimensions(kind, preset, this.fixtureSite(fixture));
         fixture.sourcePresetName = preset.name;
       }
       if (fixture.kind === 'window' && values.shutters !== undefined && values.shutters !== fixture.shutters) {
@@ -4252,11 +4260,7 @@ export class FloorplanEditor {
           const list = g.fixture.kind === 'door' ? presets.doors : presets.windows;
           const preset = list[0];
           g.fixture.sourcePresetName = preset.name;
-          g.fixture.configuration = presetDimensions(
-            g.fixture.kind,
-            preset.configuration,
-            this.fixtureCeiling(g.fixture) ?? 220,
-          );
+          g.fixture.configuration = placementDimensions(g.fixture.kind, preset, this.fixtureSite(g.fixture));
           if (g.fixture.kind === 'window') {
             g.fixture.shutters = true;
           }
