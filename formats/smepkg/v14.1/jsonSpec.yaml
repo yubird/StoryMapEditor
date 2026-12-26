@@ -1,9 +1,9 @@
-status: StoryMapEditor 1.9.0向けv14.1の項目定義（開発中）。v14.0との差分・保存例はpackage.mdを参照。
+status: StoryMapEditor 1.9.0向けv14.1の項目定義。v14.0との差分・保存例はpackage.mdを参照。
 purpose: 人が読む項目説明。JSON Schemaではない。パスはZstandard展開後の名前。保存時の圧縮対象とファイル構成はpackage.mdを参照。
 format: {formatVersion: 14, subsetVersion: 1}
 notation:
   required: trueは必須、falseは任意。条件付きの項目はconditionを参照。
-  references: ref・itemsの名前はこのファイル内のdefinitionsを参照する。建具設定は各ファイルに展開する。
+  references: ref・itemsの型名はこのファイル内のdefinitionsを参照する。itemsのstringは文字列、UUID v4はその形式の文字列を表す。建具設定は各ファイルに展開する。
 files:
   manifest.json:
     required: true
@@ -116,7 +116,7 @@ files:
             description: 戸の設定。配置時に実寸を確定する。
             fields:
               fitToCeiling: {type: boolean, required: false, default: true, description: 天井に追従する指定。塀では指定を保持し入力実寸を使う}
-              sillHeightCm: {type: integer, required: true, multipleOf: 10, description: 床からの開口下端cm。10cm刻み。戸は0}
+              sillHeightCm: {type: integer, required: true, value: 0, description: 戸の下端は床面}
               openingHeightCm: {type: integer, required: true, min: 60, max: 300, multipleOf: 10, description: 戸の入力実寸cm。段数による制約はpackage.md参照}
               treatment: {type: string, required: true, values: [opening, materials], description: 素材なしの開口または素材構成}
               handle:
@@ -129,10 +129,10 @@ files:
               segments:
                 type: array
                 condition: materialsで必須。openingでは指定しない
-                description: 上から下に1〜3個。高さの合計は開口高さと一致する。
+                description: 上から下に1〜3段。合計は開口高と一致し、2段は60cm以上、3段は90cm以上。
                 items:
                   materialId: {type: string, required: true, description: 共通定義に存在する完成アセットID}
-                  heightCm: {type: integer, required: true, multipleOf: 10, description: 10cm以上、10cm刻み}
+                  heightCm: {type: integer, required: true, min: 10, multipleOf: 10, description: 各段の高さcm}
       windows:
         type: array
         required: true
@@ -144,11 +144,11 @@ files:
           name: {type: string, required: true, description: 256文字以内。半角・全角の空白のみは不可。窓の一覧およびアプリの標準プリセット名との重複不可。その他の文字制約はなくJSONエスケープを適切に扱う}
           configuration:
             required: true
-            description: 開口と素材の設定。配置時はプリセットからコピーする。
+            description: 窓の下端と開口高の合計は追従時220cm以下、追従しない場合300cm以下。
             fields:
-              fitToCeiling: {type: boolean, required: false, default: true, description: プリセットは適用時に天井比で換算する指定。配置済み建具は適用時の指定を保持し、寸法は確定済みの実寸cm}
-              sillHeightCm: {type: integer, required: true, multipleOf: 10, description: 床からの開口下端cm。10cm刻み。戸は0}
-              openingHeightCm: {type: integer, required: true, multipleOf: 10, description: 開口高さcm。10cm刻み。種類・分割数による制約はpackage.md参照}
+              fitToCeiling: {type: boolean, required: false, default: true, description: 適用時に220cmを基準として天井高に合わせる指定}
+              sillHeightCm: {type: integer, required: true, multipleOf: 10, min: 0, description: 床からの開口下端cm}
+              openingHeightCm: {type: integer, required: true, min: 30, max: 300, multipleOf: 10, description: 窓の開口高cm。段数による制約はpackage.md参照}
               treatment: {type: string, required: true, values: [opening, materials], description: 素材なしの開口または素材構成}
               handle:
                 type: object
@@ -160,10 +160,10 @@ files:
               segments:
                 type: array
                 condition: materialsで必須。openingでは指定しない
-                description: 上から下に1〜3個。高さの合計は開口高さと一致する。
+                description: 上から下に1〜3段。合計は開口高と一致し、2段は60cm以上、3段は90cm以上。
                 items:
                   materialId: {type: string, required: true, description: 共通定義に存在する完成アセットID}
-                  heightCm: {type: integer, required: true, multipleOf: 10, description: 10cm以上、10cm刻み}
+                  heightCm: {type: integer, required: true, min: 10, multipleOf: 10, description: 各段の高さcm}
   light-presets.json:
     required: true
     description: 作品内の地域・間取りで共有するユーザー追加分のみ。標準はアプリが提供する。
@@ -359,8 +359,8 @@ definitions:
       X: {type: integer, required: true, description: 基準列}
       Y: {type: integer, required: true, description: 基準行}
       anchor: {type: string, required: false, condition: ワールドの地域ポイント・目印・コメントで必須。他の図面のコメントでは禁止, values: [center, corner], description: 所属セルの中央または左上の格子交点。SX・SYはどちらも0}
-      SX: {type: number, required: true, description: セル内の分割X座標。形状・線路は整数、表示点は小数可}
-      SY: {type: number, required: true, description: セル内の分割Y座標。形状・線路は整数、表示点は小数可}
+      SX: {type: number, required: true, description: セル内の分割X座標。家具・景観の原点と表示点は小数可。線路は整数}
+      SY: {type: number, required: true, description: セル内の分割Y座標。家具・景観の原点と表示点は小数可。線路は整数}
   cellKey: {type: string, example: '8,12', description: 分割セルのxとyをカンマで結ぶ。相対形状では負値も使用}
   lightPreset:
     fields:
@@ -434,6 +434,7 @@ definitions:
       subtitle: {type: string, required: false, description: 副題}
       writing: {type: string, required: false, values: [horizontal, vertical], description: 文字方向}
       paletteId: {type: string, required: false, description: パレット参照}
+      fillColor: {type: string, required: false, description: '名称範囲の表示色。ワールドの保存データに含まれる場合がある。#に続く6桁の16進数。地域・間取りの保存時はパレット参照を使う'}
       showRange: {type: boolean, required: false, description: 範囲を常時表示するか}
       translucent: {type: boolean, required: false, description: 範囲を半透明表示するか}
   direction:
@@ -462,7 +463,7 @@ definitions:
       stations: {type: array, required: true, items: facility, description: 間取り内の駅。同じ階で異なる駅が同じ分割セルを占有する場合は不正}
       objects: {type: array, required: true, items: placedObject, description: 家具と景観}
       rooms: {type: array, required: true, items: room, description: 登録部屋}
-      walls: {type: array, required: true, items: wall, description: 壁と柵}
+      walls: {type: array, required: true, items: wall, description: 壁と塀}
       fixtures: {type: array, required: true, items: fixture, description: 戸と窓}
       entrances: {type: array, required: true, items: planEntrance, description: 間取りの出入り口}
       pillars: {type: array, required: false, items: pillar, description: 柱。省略はなし}
@@ -482,7 +483,7 @@ definitions:
       rectTrim:
         type: object
         required: false
-        condition: cellsが欠けのない矩形で、右端または下端に端数がある場合のみ
+        condition: cellsが重複や欠けのない矩形で、右端または下端に端数がある場合のみ
         description: 分割セル単位で外接矩形から内側に引く量。省略時は両軸0。両方0なら項目を省略する
         fields:
           right: {type: number, required: true, min: 0, exclusiveMaximum: 1, description: 右端から引く量。有限数}
@@ -497,7 +498,7 @@ definitions:
   wall:
     fields:
       id: {type: string, required: true, description: 壁ID}
-      kind: {type: string, required: true, values: [wall, fence], description: 壁または柵}
+      kind: {type: string, required: true, values: [wall, fence], description: 壁または塀}
       start: {ref: gridPoint, required: true, description: 始点の境界座標}
       end: {ref: gridPoint, required: true, description: 終点の境界座標}
   fixture:
@@ -510,11 +511,11 @@ definitions:
       end: {ref: gridPoint, required: true, description: 親の始点に対する相対終点}
       configuration:
         required: true
-        description: 開口と素材の設定。配置時はプリセットからコピーする。
+        description: 配置時に確定した実寸。開口上端は設置先の天井高以下。天井のない場所では300cm以下。
         fields:
-          fitToCeiling: {type: boolean, required: false, default: true, description: プリセットは適用時に天井比で換算する指定。配置済み建具は適用時の指定を保持し、寸法は確定済みの実寸cm}
-          sillHeightCm: {type: integer, required: true, multipleOf: 10, description: 床からの開口下端cm。10cm刻み。戸は0}
-          openingHeightCm: {type: integer, required: true, multipleOf: 10, description: 開口高さcm。10cm刻み。種類・分割数による制約はpackage.md参照}
+          fitToCeiling: {type: boolean, required: false, default: true, description: 適用時の追従指定。読込時には再換算しない}
+          sillHeightCm: {type: integer, required: true, multipleOf: 10, min: 0, description: 床からの開口下端cm。戸は0}
+          openingHeightCm: {type: integer, required: true, min: 30, max: 300, multipleOf: 10, description: 開口高は戸60cm以上、窓30cm以上。段数による制約はpackage.md参照}
           treatment: {type: string, required: true, values: [opening, materials], description: 素材なしの開口または素材構成}
           handle:
             type: object
@@ -526,10 +527,10 @@ definitions:
           segments:
             type: array
             condition: materialsで必須。openingでは指定しない
-            description: 上から下に1〜3個。高さの合計は開口高さと一致する。
+            description: 上から下に1〜3段。合計は開口高と一致し、2段は60cm以上、3段は90cm以上。
             items:
               materialId: {type: string, required: true, description: 共通定義に存在する完成アセットID}
-              heightCm: {type: integer, required: true, multipleOf: 10, description: 10cm以上、10cm刻み}
+              heightCm: {type: integer, required: true, min: 10, multipleOf: 10, description: 各段の高さcm}
       sourcePresetName: {type: string, required: false, description: 適用時点のプリセット名。空白のみ不可、256文字以内。未記録なら省略}
       shutters: {type: boolean, condition: 窓で必須。戸では指定しない}
   room:
@@ -576,7 +577,7 @@ definitions:
       subtitle: {type: string, required: true, description: 副題}
       anchor: {type: object, required: true, fields: {x: 分割セルX座標, y: 分割セルY座標}, description: 1階の検出基準位置}
       anchorWallId: {type: string, required: false, description: 基準壁ID}
-      label: {ref: labelOffset, required: true, description: 1階のanchorからの名称位置（原点は暫定案）}
+      label: {ref: labelOffset, required: true, description: 1階のanchorからの名称位置}
       fontSize: {type: number, required: true, description: 文字サイズ4〜72}
       ceilingHeightCm: {type: integer, required: false, default: 220, multipleOf: 10, min: 200, max: 300, description: 登録建物の全階に共通の天井高cm}
       needsReview: {type: boolean, required: true, description: 範囲の再確認が必要か}
@@ -621,7 +622,7 @@ definitions:
       writing: {type: string, required: true, values: [horizontal, vertical]}
 
 validation:
-  referenceCeilingHeightCm: 窓、配置済み建具、追従OFFの戸には指定しない。配置済みの実寸を読み込み時に再換算しない。
+  referenceCeilingHeightCm: 戸のプリセット直下に限る。configuration内、窓、配置済み建具、追従OFFの戸への指定を拒否する。配置済みの実寸を読み込み時に再換算しない。
   rectTrim: 両軸の値が必須。両方0、非矩形への指定、不正な型・範囲は拒否する。範囲・接触・重なりは補正後の実形状で判定する。
   draftImages: v13.1以降の任意項目。登録IDの重複、図面の重複、参照先の欠落、未定義キー、非有限数を下書き画像のオブジェクトで拒否する。ローカル画像の有無は検証しない。
   routes: ワールドと各地域で空配列を含め必須。間取りでは空配列も禁止。同一図面の別ルート間で座標が完全一致する頂点だけを共有し、接続先も一致させる。交差・重複と道路接続はpackage.mdを参照。
