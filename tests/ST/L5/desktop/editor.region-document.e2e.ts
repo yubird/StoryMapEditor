@@ -696,6 +696,7 @@ async function nativeReferencePackage(path: string): Promise<void> {
     expect(manifest.fileInfo.format).toEqual(TILED_WORK_FORMAT);
     expect(packageMapDocument(saved).tunnels).toEqual(doc.tunnels);
     expect(savedWork.commentData).toEqual(work.commentData);
+    expect(savedWork.fixturePresets).toEqual(work.fixturePresets);
     expect(savedWork.regions).toEqual(work.regions);
     expect(savedWork.travelModes).toEqual(work.travelModes);
     expect(savedWork.drawingBase().drawing.routes).toEqual(work.drawingBase().drawing.routes);
