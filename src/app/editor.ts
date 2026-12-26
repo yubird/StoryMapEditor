@@ -102,6 +102,7 @@ import {
   canvasOrigin,
   gridPixels,
 } from '../features/canvas/metrics.ts';
+import { Pointing, pointingLimitMessage } from '../features/canvas/pointing.ts';
 import { drawMeasurementOverlay, formatMeasurement } from '../features/canvas/measurement.ts';
 import { deleteMapLines, mapLinesOccupied } from '../features/map/line-edit.ts';
 import { lineRange, lineSelectionText } from '../features/canvas/line-selection.ts';
@@ -242,7 +243,8 @@ export class Editor {
   );
   private clipboard = this.createClipboard();
   private regionPointer = this.createRegionPointer();
-  private measuring = false;
+  private readonly pointing = new Pointing();
+  private inspection: 'measure' | 'pointing' | null = null;
   private measurement: { start: Cell; end: Cell; dragging: boolean; view: string } | null = null;
   private rails = this.createRailTools();
   private workHistory = this.createWorkHistory();
@@ -974,7 +976,15 @@ export class Editor {
     return {
       work,
       mode,
-      tool: this.lights.active ? 'light' : plan ? this.floorplan.tool : this.tool,
+      tool:
+        this.inspection === 'pointing'
+          ? 'pointing'
+          : this.lights.active
+            ? 'light'
+            : plan
+              ? this.floorplan.tool
+              : this.tool,
+      pointing: this.pointing.snapshot(),
       region: { id: region.id, name: this.doc.name },
       facility:
         plan && facility
@@ -1372,7 +1382,7 @@ export class Editor {
     if (
       this.session.worldActive ||
       !this.created ||
-      this.measuring ||
+      !!this.inspection ||
       this.commentTool ||
       this.clipboard.pastePending ||
       !!this.floorplan.buildingReview ||
@@ -1982,8 +1992,7 @@ export class Editor {
       if (!this.clipboard.canPaste()) {
         return;
       }
-      this.measuring = false;
-      this.measurement = null;
+      this.resetInspection();
       this.cancelGesture();
       this.clipboard.beginPaste();
       this.canvas.focus();
@@ -3263,7 +3272,7 @@ export class Editor {
     this.render();
     const palette = element(plan ? '#plan-tools' : '#map-tools');
     for (const button of palette.querySelectorAll<ReturnType<typeof themedButton>>(
-      'wa-button:is([data-tool], [data-plan-tool], [data-action=light], [data-action=comment-tool], [data-action=measure])',
+      'wa-button:is([data-tool], [data-plan-tool], [data-action=light], [data-action=comment-tool], [data-action=measure], [data-action=pointing])',
     )) {
       if (button.dataset.action === 'light') {
         button.classList.toggle('active', this.lights.active);
@@ -3282,8 +3291,10 @@ export class Editor {
         : (activeTool?.getAttribute('data-label') ?? activeTool?.getAttribute('aria-label'));
     element('#selection-tool').textContent = this.lineBrush.editingShape
       ? '形状変更'
-      : this.measuring
-        ? '計測'
+      : this.inspection
+        ? this.inspection === 'pointing'
+          ? 'ポインティング'
+          : '計測'
         : [activeTool?.closest('.section')?.querySelector('h3')?.textContent, toolName].filter(Boolean).join(' / ');
     this.updateMeasurementDetails();
     this.canvas.classList.toggle('light-cursor', this.lights.active || this.lights.pasting);
@@ -3298,8 +3309,7 @@ export class Editor {
     this.lineBrush.closeShape();
     this.commentTool = false;
     this.selectedComment = null;
-    this.measuring = false;
-    this.measurement = null;
+    this.resetInspection();
     this.rails.tunnelEditor.reset();
     this.rails.trackEditor.reset();
     this.clipboard.pastePending = false;
@@ -3703,8 +3713,7 @@ export class Editor {
       this.floorplan.tool = 'select';
     }
     this.feedback.clearStatus();
-    this.measuring = false;
-    this.measurement = null;
+    this.resetInspection();
     this.tool = 'select';
     this.route.clear();
     this.enableCommentForJump();
@@ -4445,15 +4454,15 @@ export class Editor {
       tool === 'dig' ||
       tool === 'fill' ||
       tool.startsWith('floor-');
-    for (const button of document.querySelectorAll<HTMLElement>('[data-action=measure]')) {
-      button.classList.toggle('active', this.measuring);
+    for (const button of document.querySelectorAll<HTMLElement>('[data-action=measure], [data-action=pointing]')) {
+      button.classList.toggle('active', this.inspection === button.dataset.action);
     }
-    if (this.measuring) {
+    if (this.inspection) {
       for (const button of document.querySelectorAll<HTMLElement>('[data-tool], [data-plan-tool]')) {
         button.classList.remove('active');
       }
     }
-    element('#brush-controls').hidden = !this.created || !brush || this.measuring || this.commentTool;
+    element('#brush-controls').hidden = !this.created || !brush || !!this.inspection || this.commentTool;
     element('#size-controls').hidden = tool === 'stairs';
     element('#stairs-controls').hidden = tool !== 'stairs';
     element('#erase-controls').hidden = tool !== 'erase' || shape;
@@ -4636,6 +4645,7 @@ export class Editor {
     this.rails.tunnelEditor.draw(ctx, this.doc, this.scale(), ox, oy);
     this.drawLocalComments(ctx);
     this.drawMeasurement(ctx);
+    this.pointing.draw(ctx, { x: ox, y: oy }, this.scale());
     this.clipboard.drawPasteGuide(ctx);
     this.drawPlacementGuide(ctx, ox, oy);
     this.lineBrush.draw(ctx);
@@ -4890,6 +4900,7 @@ export class Editor {
       );
       this.drawLocalComments(ctx);
       this.drawMeasurement(ctx);
+      this.pointing.draw(ctx, { x: ox, y: oy }, this.scale());
       this.clipboard.drawPasteGuide(ctx);
       this.drawPlacementGuide(ctx, ox, oy);
       this.lineBrush.draw(ctx);
@@ -4956,7 +4967,7 @@ export class Editor {
        * @returns 計測中ならtrue
        */
       get measuring() {
-        return editor.measuring;
+        return !!editor.inspection;
       },
       /**
        * 地域の操作ツールを返す。
@@ -5050,7 +5061,7 @@ export class Editor {
     const measurement = this.measurement;
     inspectorDetail(
       element('#selection-distance'),
-      this.measuring && measurement?.view === this.measureView()
+      this.inspection === 'measure' && measurement?.view === this.measureView()
         ? formatMeasurement(measurement, '分割セル', view.cellMeters / view.division, 'm')
         : '',
     );
@@ -5062,7 +5073,7 @@ export class Editor {
    */
   private drawMeasurement(ctx: CanvasRenderingContext2D): void {
     const measurement = this.measurement;
-    if (!this.measuring || !measurement || measurement.view !== this.measureView()) {
+    if (this.inspection !== 'measure' || !measurement || measurement.view !== this.measureView()) {
       return;
     }
     const view = this.floorplan.plan() ?? this.doc;
@@ -5136,7 +5147,7 @@ export class Editor {
         this.lineBrush.editingShape &&
         (button.dataset.tool ||
           button.dataset.planTool ||
-          ['edit-menu', 'comment-tool'].includes(button.dataset.action ?? ''))
+          ['edit-menu', 'comment-tool', 'pointing'].includes(button.dataset.action ?? ''))
       ) {
         return;
       }
@@ -5153,7 +5164,7 @@ export class Editor {
         this.cancelGesture();
         this.commentTool = false;
         this.selectedComment = null;
-        this.measuring = false;
+        this.resetInspection();
         this.tool = 'select';
         this.floorplan.tool = 'select';
         this.selection = null;
@@ -5185,7 +5196,7 @@ export class Editor {
         this.lines.reset();
         this.commentTool = true;
         this.selectedComment = null;
-        this.measuring = false;
+        this.resetInspection();
         this.nameCells.clear();
         this.floorplan.editingFloor = null;
         this.rails.trackEditor.reset();
@@ -5293,13 +5304,24 @@ export class Editor {
       ) {
         this.rails.trackEditor.reset();
       }
+      if (button.dataset.action === 'pointing' && this.created) {
+        if (this.inspection !== 'pointing') {
+          this.cancelGesture();
+          this.lines.reset();
+          this.selectTool();
+          this.inspection = 'pointing';
+          this.update();
+        }
+        focusToolCanvas(this.canvas);
+        return;
+      }
       if (button.dataset.action === 'measure' && this.created) {
         this.feedback.clearStatus();
         this.cancelGesture();
         this.commentTool = false;
         this.selectedComment = null;
-        this.measuring = true;
-        this.measurement = null;
+        this.resetInspection();
+        this.inspection = 'measure';
         this.update();
         return;
       }
@@ -5310,8 +5332,7 @@ export class Editor {
         button.dataset.action === 'floorplan' ||
         button.dataset.action?.startsWith('plan-level-')
       ) {
-        this.measuring = false;
-        this.measurement = null;
+        this.resetInspection();
       }
       if (button.dataset.action === 'bulk-font') {
         await this.bulkFont();
@@ -5703,8 +5724,7 @@ export class Editor {
     this.tool = 'select';
     this.lines.reset();
     this.route.clear();
-    this.measuring = false;
-    this.measurement = null;
+    this.resetInspection();
     this.clearCommentSelection();
     this.clearRegionSelection();
     this.rails.trackEditor.reset();
@@ -5907,7 +5927,9 @@ export class Editor {
     if (this.lineBrush.editingShape) {
       this.feedback.clearStatus();
       this.lineBrush.closeShape();
-    } else if (this.measuring && this.measurement) {
+    } else if (this.inspection === 'pointing' && this.pointing.clear()) {
+      this.feedback.clearStatus();
+    } else if (this.inspection === 'measure' && this.measurement) {
       this.measurement = null;
       this.feedback.clearStatus();
     } else if (this.lights.dragging || this.lights.pasting) {
@@ -5921,7 +5943,7 @@ export class Editor {
       this.regionPointer.dragging()
     ) {
       this.cancelGesture();
-    } else if (this.measuring || this.commentTool || this.lights.active) {
+    } else if (this.inspection || this.commentTool || this.lights.active) {
       this.selectTool();
     } else if (!this.rails.cancelPending() && !this.floorplan.cancelRangeEdit()) {
       if (this.floorplan.connectionPreview) {
@@ -5937,13 +5959,23 @@ export class Editor {
   }
 
   /**
+   * 計測とポインティングの結果をツールや図面の切替時に破棄する。
+   * @param なし
+   * @returns なし
+   */
+  private resetInspection(): void {
+    this.inspection = null;
+    this.measurement = null;
+    this.pointing.clear();
+  }
+
+  /**
    * 図面上の選択・一時ツールを解除して選択待ちに戻す。
    * @param structure 構造選択を維持するか
    * @returns なし
    */
   private selectTool(structure = false): void {
-    this.measuring = false;
-    this.measurement = null;
+    this.resetInspection();
     this.commentTool = false;
     this.selectedComment = null;
     this.route.clear();
@@ -6004,7 +6036,7 @@ export class Editor {
       event.button === 0 &&
       !this.lineBrush.editingShape &&
       !this.floorplan.buildingReview &&
-      !this.measuring
+      !this.inspection
     ) {
       const cursor = this.placementPoint(event);
       const lightTool = this.lights.active || this.lights.pasting;
@@ -6064,7 +6096,19 @@ export class Editor {
       this.canvas.style.cursor = 'grabbing';
       return;
     }
-    if (this.measuring && event.button === 0) {
+    if (this.inspection === 'pointing') {
+      const at = this.placementPoint(event);
+      if (event.button === 0 && at) {
+        event.preventDefault();
+        focusToolCanvas(this.canvas);
+        if (!this.pointing.add(at, (this.floorplan.plan() ?? this.doc).division)) {
+          this.message(pointingLimitMessage);
+        }
+        this.requestRender();
+      }
+      return;
+    }
+    if (this.inspection === 'measure' && event.button === 0) {
       const at = this.measurePoint(event);
       if (!at) {
         return;
@@ -6095,7 +6139,7 @@ export class Editor {
       }
       return;
     }
-    if (plan && event.button === 0 && event.shiftKey && (event.metaKey || event.ctrlKey) && !this.measuring) {
+    if (plan && event.button === 0 && event.shiftKey && (event.metaKey || event.ctrlKey) && !this.inspection) {
       const rect = this.canvas.getBoundingClientRect();
       const at = canvasToGrid(
         { x: event.clientX - rect.left, y: event.clientY - rect.top },
@@ -6199,7 +6243,7 @@ export class Editor {
       this.clipboard.moveCopyDrag(event);
       return;
     }
-    if (this.measuring && this.measurement?.dragging) {
+    if (this.inspection === 'measure' && this.measurement?.dragging) {
       const at = this.measurePoint(event, true);
       if (at) {
         this.measurement.end = at;
@@ -6223,6 +6267,9 @@ export class Editor {
       return;
     }
 
+    if (this.inspection === 'pointing') {
+      return;
+    }
     if (this.placingNew()) {
       this.placementPointer = event;
       this.placementShift = event.shiftKey;
@@ -6311,7 +6358,7 @@ export class Editor {
       this.finishPlacement(this.clipboard.finishCopyDrag(event));
       return;
     }
-    if (this.measuring && this.measurement?.dragging) {
+    if (this.inspection === 'measure' && this.measurement?.dragging) {
       const at = this.measurePoint(event, true);
       if (at) {
         this.measurement.end = at;
@@ -6341,6 +6388,9 @@ export class Editor {
       return;
     }
 
+    if (this.inspection === 'pointing') {
+      return;
+    }
     if (this.lines.up(this.message.bind(this))) {
       this.update();
       return;
@@ -6455,7 +6505,7 @@ export class Editor {
    * @returns 配置中か
    */
   private placingNew(): boolean {
-    if (this.measuring || this.commentTool || this.clipboard.pastePending || this.lineBrush.editingShape) {
+    if (this.inspection || this.commentTool || this.clipboard.pastePending || this.lineBrush.editingShape) {
       return false;
     }
     return this.floorplan.plan()
@@ -6620,6 +6670,7 @@ export class Editor {
       return;
     }
     if (this.floorplan.plan()) {
+      this.resetInspection();
       void this.floorplan.drop(event).catch(this.saveError.bind(this));
       return;
     }
@@ -6632,6 +6683,7 @@ export class Editor {
     }
     const at = this.placementPoint(event);
     if (at) {
+      this.resetInspection();
       this.tool = data === 'storymap:station' ? 'station' : 'facility';
       this.placementPointer = event;
       this.placementShift = event.shiftKey;

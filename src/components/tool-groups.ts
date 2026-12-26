@@ -1,3 +1,7 @@
+/**
+ * @file 各モードのツールパレットの並びと利用条件を定める。
+ * @see [モード一覧](../../docs/specs/L4/ui.modes.md)
+ */
 import { FLOOR_MATERIALS } from '../features/floorplan/model.ts';
 import { PAINTS, STATION_COLOR, TRACK_COLOR, type Paint } from '../models/map.ts';
 import type { EditorButton } from './themed-button.ts';
@@ -57,6 +61,7 @@ const groups: readonly [string, readonly PaletteTool[]][] = [
       { id: 'select', label: '選択', modes: all },
       { id: 'erase', label: '消しゴム', modes: all },
       { id: 'measure', label: '計測', modes: all, action: 'measure' },
+      { id: 'pointing', label: 'ポインティング', modes: all, action: 'pointing' },
       { id: 'cut', label: 'カット', modes: plan },
     ],
   ],

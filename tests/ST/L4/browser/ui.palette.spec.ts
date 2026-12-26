@@ -19,13 +19,13 @@ test(`編集のツール表示と有効状態をワールド・地域・間取�
   const chooser = page.waitForEvent('filechooser');
   await page.locator('#empty-map').getByRole('button', { name: '作品を開く', exact: true }).click();
   await (await chooser).setFiles({ name: 'tools.smepkg', mimeType: 'application/x-smepkg', buffer: Buffer.from(await blob.arrayBuffer()) });
-  await expectTools('.world-tools', ['選択', '計測', 'ルート探索'], '地域');
+  await expectTools('.world-tools', ['選択', 'ポインティング', '計測', 'ルート探索'], '地域');
   await clickWorld(page, 8, 12);
   await page.getByRole('button', { name: '地域を編集', exact: true }).click();
-  await expectTools('#map-tools', ['選択', '計測', 'ルート探索'], '水域');
+  await expectTools('#map-tools', ['選択', 'ポインティング', '計測', 'ルート探索'], '水域');
   await page.locator('#map-canvas').click({ position: await canvasPoint(page, { x: 2.5, y: 2.5 }) });
   await page.getByRole('button', { name: '間取りを編集', exact: true }).click();
-  await expectTools('#plan-tools', ['選択', '計測'], '水域');
+  await expectTools('#plan-tools', ['選択', 'ポインティング', '計測'], '水域');
   {
     const palette = page.locator('#plan-tools');
     await expect(palette.getByRole('button', { name: '線路の再接続', exact: true })).toBeEnabled();
@@ -39,6 +39,10 @@ test(`編集のツール表示と有効状態をワールド・地域・間取�
   async function expectTools(selector: string, common: string[], editTool: string): Promise<void> {
     const palette = page.locator(selector);
     for (const name of common) await expect(palette.getByRole('button', { name, exact: true })).toBeEnabled();
+    const pointing = palette.locator('wa-button[data-palette-tool=pointing]');
+    await expect(pointing).toHaveAttribute('data-icon', 'hand-click');
+    await expect(pointing.locator('svg')).toBeVisible();
+    await expect(pointing.locator('.tool-badge')).toHaveCount(0);
     await expect(palette.getByRole('button', { name: editTool, exact: true })).toBeEnabled();
   }
 });

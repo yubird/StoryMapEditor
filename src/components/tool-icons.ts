@@ -1,3 +1,7 @@
+/**
+ * @file ツールパレットとヘッダーのアイコンや補助バッジを表示する。
+ * @see [モード一覧](../../docs/specs/L4/ui.modes.md)
+ */
 import { COMMANDS } from '../models/commands.ts';
 import { ToolTooltip } from './tool-tooltip.ts';
 import { labelButton, upgradeButton, type EditorButton } from './themed-button.ts';
@@ -18,6 +22,7 @@ const icons: Record<string, string> = {
   comment: 'message-circle',
   'comment-tool': 'message-circle',
   measure: 'ruler-2',
+  pointing: 'hand-click',
   route: 'route',
   'set-route': 'arrow-fork',
   select: 'pointer',

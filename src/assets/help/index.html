@@ -59,7 +59,7 @@
             <a href="#tools-rooms">部屋・家具・景観・光源</a>
             <a href="#tools-levels">階・階段・梯子</a>
             <a href="#tools-labels">名称・文字・行き先</a>
-            <a href="#tools-inspection">計測</a>
+            <a href="#tools-inspection">計測・ポインティング</a>
             <a href="#tools-eraser">消去・削除</a>
           </div>
         </li>
@@ -552,10 +552,14 @@
         </div>
       </article>
       <article id="tools-inspection">
-        <h3>計測</h3>
+        <h3>計測・ポインティング</h3>
         <div class="tool-entry">
           <img src="./screens/tools/measure.png" width="38" height="37" alt="">
           <div><h4>計測</h4><p>図面上の2点間をドラッグして直線距離を測ります。地域・間取りでは分割セル数とメートルで表示されます。別の2点をドラッグすると測り直せます。</p></div>
+        </div>
+        <div class="tool-entry">
+          <img src="./screens/tools/pointing.png" width="38" height="37" alt="">
+          <div><h4>ポインティング</h4><p>図面をクリックすると、順にA〜Zの記号が付きます。例えば部屋の中で座る位置を2か所示し、MCPに接続したAIに「AとBの間は何メートル？」と尋ねられます。記号と位置は<code>get_editor_context</code>の<code>pointing</code>で共有され、作品や出力画像には残りません。Escで全点を消し、もう一度押すと選択に戻ります。ツールや図面を切り替えても点は消えます。</p></div>
         </div>
       </article>
       <article id="tools-eraser">

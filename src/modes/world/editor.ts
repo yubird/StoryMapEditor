@@ -98,7 +98,8 @@ import {
   updateNameRangeCells,
 } from '../../features/labels/editor.ts';
 import { rectangularName } from '../../features/labels/resize.ts';
-import { CANVAS_METRICS, canvasToGrid, handleHit } from '../../features/canvas/metrics.ts';
+import { Pointing, pointingLimitMessage } from '../../features/canvas/pointing.ts';
+import { CANVAS_METRICS, canvasOrigin, canvasToGrid, handleHit } from '../../features/canvas/metrics.ts';
 import { drawMeasurementOverlay, formatMeasurement } from '../../features/canvas/measurement.ts';
 import { canvasScrollAt, VIEW_MARGIN } from '../../features/canvas/viewport.ts';
 import {
@@ -131,6 +132,7 @@ type WorldTool =
   | 'name-brush'
   | 'name-place'
   | 'measure'
+  | 'pointing'
   | Paint;
 type PointDrag = {
   item: WorldRegion | WorldLandmark | WorkComment;
@@ -191,6 +193,7 @@ export class WorldEditor {
   readonly workHistory?: WorkHistory;
   private lines = new LineEditor(this.commitRoutes.bind(this), this.setRouteEditing.bind(this));
   private route = new RegionRoute();
+  private readonly pointing = new Pointing();
   private currentTool: WorldTool = 'select';
   /**
    * ワールドの操作ツールを取得する。
@@ -211,6 +214,7 @@ export class WorldEditor {
     }
     this.lines.reset();
     this.route.clear();
+    this.pointing.clear();
     this.currentTool = value;
     this.clearStatus();
   }
@@ -924,6 +928,13 @@ export class WorldEditor {
     this.canvas.focus();
     if (!isBrushReplay(event)) {
       this.canvas.setPointerCapture(event.pointerId);
+    }
+    if (!panning && this.tool === 'pointing') {
+      if (!this.pointing.add(at)) {
+        this.notify(pointingLimitMessage);
+      }
+      this.requestRender();
+      return;
     }
     const checkMarker = !panning && (this.tool === 'select' || this.tool === 'route' || this.tool === 'set-route');
     const pointRegion =
@@ -3421,6 +3432,7 @@ export class WorldEditor {
       tool: this.tool,
       north: info.north,
       cellKilometers: info.cellKilometers,
+      pointing: this.pointing.snapshot(),
       selection,
       viewport: editorViewport(this.stage, this.scale, { workId: this.mcpWorkId, mode: 'world' }, info),
     };
@@ -3700,6 +3712,9 @@ export class WorldEditor {
       brush: this.brush,
       drawMeasurement: this.drawMeasurement.bind(this),
     });
+    if (this.tool === 'pointing') {
+      this.pointing.draw(this.ctx, canvasOrigin({ x: this.stage.scrollLeft, y: this.stage.scrollTop }), this.scale);
+    }
   }
 
   /**
@@ -3883,6 +3898,8 @@ export class WorldEditor {
           this.clearStatus();
         } else if (this.tool === 'route' && this.route.stops.length) {
           this.route.clear();
+        } else if (this.tool === 'pointing' && this.pointing.clear()) {
+          this.clearStatus();
         } else if (this.tool === 'measure' && this.measure) {
           this.cancelGesture();
           this.measure = null;

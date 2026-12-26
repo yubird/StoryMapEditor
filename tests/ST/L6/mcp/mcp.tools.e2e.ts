@@ -3,6 +3,7 @@
  * @see [MCPの接続・認証と共通の応答形式](../../../../docs/specs/L6/mcp/mcp.protocol.md)
  * @see [MCPツール一覧](../../../../docs/specs/L6/mcp/README.md)
  */
+import { expectPoint, recordPointLabels } from '../../../helpers/pointing.ts';
 import { encodeTilePng } from '../../../../src/features/persistence/tile-png.ts';
 import { openContent } from '../../../helpers/png.ts';
 import { createEndpointTunnel, setTunnelPath } from '../../../../src/features/tunnel/endpoints.ts';
@@ -249,6 +250,46 @@ async function inspectEditor(): Promise<void> {
       const response = await context();
       expect(response.isError, JSON.stringify(response.content)).toBeFalsy();
       const world = response.structuredContent;
+      await page.evaluate(recordPointLabels);
+      /** 図面ごとに画面上の記号、MCP座標、画像と編集通番の不変性を確認する。@param なし @returns 完了 */
+      async function checkPointing(): Promise<void> {
+        const initial = (await context()).structuredContent;
+        const { viewport } = initial;
+        expect(initial.pointing).toEqual([]);
+        const canvas = initial.mode === 'world' ? page.getByLabel('ワールド表示キャンバス') : page.locator('#map-canvas');
+        const prior = await call('render_map', { viewport });
+        await page.getByRole('button', { name: 'ポインティング', exact: true }).click();
+        // 間取りは主入口を基準にスクロールされる。西棟の自習室内の分割線から外れた2点を選ぶ。
+        const positions = initial.mode === 'floorplan'
+          ? [await canvasPoint(page, { x: 2.09375, y: 2.65625 }), await canvasPoint(page, { x: 4.71875, y: 2.8125 })]
+          : [{ x: 83, y: 85 }, { x: 119, y: 89 }];
+        for (const [index, position] of positions.entries()) {
+          await canvas.click({ position });
+          const result = (await context()).structuredContent;
+          expect(result.pointing, JSON.stringify({ position, viewport, tool: result.tool })).toHaveLength(index + 1);
+          await expectPoint(canvas, position);
+        }
+        await expect(canvas).toHaveAttribute('data-point-labels', 'AB');
+        const current = (await context()).structuredContent;
+        expect(current).toMatchObject({ tool: 'pointing', selection: null, viewport });
+        expect(current.pointing).toHaveLength(2);
+        for (const [i, pos] of positions.entries()) {
+          const point = current.pointing[i];
+          expect(point.label).toBe('AB'[i]);
+          for (const axis of ['x', 'y'] as const) {
+            const screen = 32 + (point[axis] - viewport.area[axis]) * viewport.pixelsPerCell;
+            expect(Math.abs(screen - pos[axis])).toBeLessThan(1);
+          }
+        }
+        const after = await call('render_map', { viewport: current.viewport });
+        expect(imageData(after) === imageData(prior)).toBe(true);
+        expect(prior.structuredContent.revision).toEqual(expect.any(Number));
+        expect(after.structuredContent.revision).toBe(prior.structuredContent.revision);
+        await page.keyboard.press('Escape');
+        expect((await context()).structuredContent.pointing).toEqual([]);
+        await page.keyboard.press('Escape');
+        expect((await context()).structuredContent.tool).toBe('select');
+      }
       expect(world).toMatchObject({mode:'world',work:{name:'試験ワールド'}, selection:null});
       expect(world.viewport.diagram).toEqual({workId:world.work.id, mode:'world'});
       expect(world.viewport.pixelWidth).toBe(await page.locator('.world-stage').evaluate(/** 定規を除いた表示幅を読む。@param stage 表示領域 @returns 幅 */ stage => stage.clientWidth-32));
@@ -256,6 +297,7 @@ async function inspectEditor(): Promise<void> {
       await expect(page.locator('.world-region-validation.checking')).toHaveCount(0);
       const issues=await page.locator('.world-region-validation.error').evaluateAll(/** 作品検証時のエラーを読む。@param markers 失敗表示 @returns エラー各件 */ markers=>markers.map(/** 詳細を取得する。@param marker 表示 @returns 詳細 */ marker=>marker.getAttribute('aria-label')));
       expect(issues).toEqual([]);
+      await checkPointing();
       const worldQuery={diagram:world.viewport.diagram};
       for (const args of [{...worldQuery,kind:'whole',zoomPercent:200},{viewport:world.viewport,size:'近傍'},{...worldQuery,kind:'whole',imageSize:'超大'}]) {
         expect((await (await request('tools/call',{name:'render_map',arguments:args})).json()).error.code).toBe(-32602);
@@ -473,6 +515,7 @@ async function inspectEditor(): Promise<void> {
       await clickWorld(page,8,6);
       await enterRegionFromWorld(page);
       await selectChoice(page.locator('#north'),'right');
+      await checkPointing();
       const regionDiagram=(await context()).structuredContent.viewport.diagram;
       const {viewport:captured,image:faded}=await captureFilter(['施設','線路','街道']);
       const normal=await call('render_map',{viewport:captured});
@@ -837,6 +880,7 @@ async function inspectEditor(): Promise<void> {
       },{mcp:pngData,path:viewportPath});
       expect(samePixels).toEqual({same:true,route:true});
       await enterFloorplan(page);
+      await checkPointing();
       const plan = (await context()).structuredContent;
       expect(plan).toMatchObject({work:world.work,mode:'floorplan',north:'right',facility:{id:facility.id,name:facility.name}, floor:{number:1,name:'1階'}});
       const diagram=plan.viewport.diagram;

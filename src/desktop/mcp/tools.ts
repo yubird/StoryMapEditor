@@ -1,4 +1,7 @@
-// ローカルMCPの入力仕様。公開するスキーマを受理判定にも使う。
+/**
+ * @file ローカルMCPのツール説明と受理判定に使う公開スキーマを定める。
+ * @see [MCPツール一覧](../../../docs/specs/L6/mcp/README.md)
+ */
 // 待受プロセスがポート競合を親へ返す終了コード。
 export const PORT_IN_USE_EXIT = 98;
 
@@ -138,7 +141,7 @@ const fixtureState = '窓のshuttersは雨戸の有無を示す。戸・窓・�
 export const mcpTools = [
   tool(
     'get_editor_context',
-    '現在の作品・図面・選択・表示範囲を取得。objectVisibilityは全モードの選択フィルター確定値。selectable=falseは薄く表示し選択対象外。overrideは画像の個別指定、scopeは本体(object)・文字のみ(names)・指定なし(none)。viewport.excludedObjectsは選択対象外の種類ID一覧（objectVisibility[].id）。施設などの個別IDとは異なる。viewport.layersは建物・光源・参考壁の一時表示を含む取得時の状態。設定ルート選択はkind=routeとid。地域のトンネル選択はidとpart（start・end・whole）を返す。間取りの選択光源はverticalContextで、設置セルと同じ位置を上下階に照合できる。選択光源には設置時のプリセット名・設置面・高さ(cm)を含む。equivalentLedWatts は同程度の明るさを持つLEDランプの消費電力（W）を表す目安。場所の照会には viewport.diagram を使う。area は左上が0の基準セル座標。',
+    '現在の作品・図面・選択・表示範囲を取得。pointingはviewport.diagram上で利用者が示した一時的な点の配列（未指定は空）。各点はlabel（A〜Z）と左上0起点の基準セル座標x・y。selectionとは独立し、render_mapの画像には含まれない。objectVisibilityは全モードの選択フィルター確定値。selectable=falseは薄く表示し選択対象外。overrideは画像の個別指定、scopeは本体(object)・文字のみ(names)・指定なし(none)。viewport.excludedObjectsは選択対象外の種類ID一覧（objectVisibility[].id）。施設などの個別IDとは異なる。viewport.layersは建物・光源・参考壁の一時表示を含む取得時の状態。設定ルート選択はkind=routeとid。地域のトンネル選択はidとpart（start・end・whole）を返す。間取りの選択光源はverticalContextで、設置セルと同じ位置を上下階に照合できる。選択光源には設置時のプリセット名・設置面・高さ(cm)を含む。equivalentLedWatts は同程度の明るさを持つLEDランプの消費電力（W）を表す目安。場所の照会には viewport.diagram を使う。area は左上が0の基準セル座標。',
     {},
     [],
   ),
