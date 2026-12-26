@@ -58,3 +58,106 @@ function invalidTargets(): void {
   plan.objects=[makeObject('furniture',10,10,4)];assert.equal(snapObject(plan,item,96),item);
 }
 test('自己・遠方・異種は吸着せず、他の設置物を押しのけない',invalidTargets);
+
+test('半セル位置の柱の四面とL字の内角へ25〜300%で吸着する',
+  /** 接触前の丸め位置から、四方向と四隅の実外周を合わせる。@param なし @returns なし */
+  () => {
+    const {plan}=setup('furniture');
+    plan.pillars=[{id:'column',origin:point(12.5,12.5,4),width:1,height:1}];
+    for (const scale of [8,32,64,96]) {
+      for (const [x,y,expectedX,expectedY] of [[14,12,13.5,12],[8,12,8.5,12],[12,14,12,13.5],[12,8,12,8.5]]) {
+        const item=makeObject('furniture',0,0,4);
+        item.origin=point(x,y,4);
+        const snapped=snapObject(plan,item,scale);
+        assert.deepEqual(position(snapped.origin,4),{x:expectedX,y:expectedY});
+        assert.equal(objectPlacementError(plan,snapped),null);
+      }
+      for (const x of [0,1]) for (const y of [0,1]) {
+        const item=makeObject('furniture',3,3,4);
+        item.cells=rectangle({x:0,y:0},{x:1,y:1}).filter(
+          /** 柱を収める角を除く。@param key 相対セル @returns 家具の一部か */
+          key=>key!==x+','+y);
+        item.label=point(1,1,4);
+        assert.match(objectPlacementError(plan,item)!,/柱/);
+        const snapped=snapObject(plan,item,scale);
+        assert.deepEqual(position(snapped.origin,4),{x:12.5-x,y:12.5-y});
+        assert.equal(objectPlacementError(plan,snapped),null);
+        assert.deepEqual(snapped.cells,item.cells);
+        assert.deepEqual(snapped.label,item.label);
+      }
+    }
+  });
+
+test('隣の家具へ寄せた後、柱の角だけに触れる補正を除き、壁面に届く補正を採用する',
+  /** 直交方向の補正で接触区間が消える場合と生じる場合を比較する。@param なし @returns なし */
+  () => {
+    const {plan}=setup('furniture'), item=makeObject('furniture',3,3,4), neighbor=makeObject('furniture',0,0,4);
+    item.origin=point(14,12,4);
+    plan.pillars=[{id:'column',origin:point(12.5,11.5,4),width:1,height:1}];
+    neighbor.origin=point(15,8.5,4);
+    plan.objects=[neighbor];
+    for (const scale of [64,96]) {
+      assert.deepEqual(position(snapObject(plan,item,scale).origin,4),{x:14,y:12.5});
+    }
+    plan.pillars=[];
+    plan.walls=[{id:'left',kind:'wall',start:point(12,6,4),end:point(12,12,4)}];
+    item.origin=point(12,12,4);
+    neighbor.origin=point(15,7.625,4);
+    const snapped=snapObject(plan,item,96);
+    assert.deepEqual(position(snapped.origin,4),{x:12.375,y:11.625});
+    assert.equal(objectOverlapsWall(plan,snapped),false);
+    assert.equal(objectPlacementError(plan,snapped),null);
+  });
+
+test('壁と隣の家具の二面に接する位置を、片面の端揃えより優先する',
+  /** 隣の上端と壁面の座標が異なる場合に両面が接する位置を選ぶ。@param なし @returns なし */
+  () => {
+    const {plan}=setup('furniture'), item=makeObject('furniture',4,3,4), neighbor=makeObject('furniture',3,3,4);
+    item.origin=point(16,13,4);
+    neighbor.origin=point(12.375,13.125,4);
+    plan.objects=[neighbor];
+    assert.deepEqual(position(snapObject(plan,item,32).origin,4),{x:16.375,y:13.125});
+    plan.walls=[{id:'top',kind:'wall',start:point(17,12,4),end:point(24,12,4)}];
+    const snapped=snapObject(plan,item,32);
+    assert.deepEqual(position(snapped.origin,4),{x:16.375,y:12.375});
+    assert.equal(objectOverlapsWall(plan,snapped),false);
+    assert.equal(objectPlacementError(plan,snapped),null);
+  });
+
+test('端の補正がある家具・景観は実寸で壁と隣に吸着し、対向壁に合わせて自動伸縮しない',
+  /** 右端と下端の余白を吸着先・移動元の両方から除く。@param なし @returns なし */
+  () => {
+    for (const kind of ['furniture','landscape'] as const) {
+      const {plan}=setup(kind), item=makeObject(kind,3,3,4);
+      item.rectTrim={right:.25,bottom:.5};
+      plan.walls=[{id:'right',kind:'fence',start:point(16,6,4),end:point(16,24,4)}];
+      const atWall=snapObject(plan,item,96);
+      assert.deepEqual(position(atWall.origin,4),{x:11.875,y:12});
+      assert.deepEqual(atWall.rectTrim,item.rectTrim);
+      assert.deepEqual(atWall.cells,item.cells);
+      const narrower={...item,rectTrim:{right:.875,bottom:0}};
+      const touching=snapObject(plan,narrower,96);
+      assert.deepEqual(position(touching.origin,4),{x:12.5,y:12});
+      assert.deepEqual(touching.rectTrim,narrower.rectTrim);
+      narrower.origin=point(11,12,4);
+      assert.equal(snapObject(plan,narrower,96),narrower);
+      plan.walls=[];
+      item.origin=point(12.375,12.375,4);
+      plan.objects=[item];
+      // 右に置くときは下端、下に置くときは右端の方が近く、実寸の端同士が揃う。
+      for (const [x,y,left,top] of [[4,3,16.125,11.875],[3,4,12.125,15.875]]) {
+        const next=snapObject(plan,makeObject(kind,x,y,4),96);
+        assert.deepEqual(position(next.origin,4),{x:left,y:top});
+        assert.equal(objectPlacementError(plan,next),null);
+      }
+      plan.objects=[];
+      plan.walls=[{id:'left',kind:'wall',start:point(12,6,4),end:point(12,24,4)},
+        {id:'right',kind:'wall',start:point(21,6,4),end:point(21,24,4)}];
+      const first=snapObject(plan,makeObject(kind,3,3,4),96);
+      plan.objects=[first];
+      const second=snapObject(plan,makeObject(kind,4,3,4),96);
+      assert.deepEqual(position(second.origin,4),{x:16.375,y:12});
+      assert.equal(second.rectTrim,undefined);
+      assert.equal(second.cells.length,16);
+    }
+  });

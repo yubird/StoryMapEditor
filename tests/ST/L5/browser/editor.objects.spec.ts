@@ -230,6 +230,43 @@ async function scaledDrag(page: Page, scale: number, a: [number, number], b: [nu
   ), ox = box.x + 32 + VIEW_MARGIN - scroll.x, oy = box.y + 32 + VIEW_MARGIN - scroll.y;
   await page.mouse.move(ox + a[0] * scale, oy + a[1] * scale); await page.mouse.down(); await page.mouse.move(ox + b[0] * scale, oy + b[1] * scale, { steps: 8 }); await page.mouse.up();
 }
+test('300%で柱の半セル位置に家具を新規配置し、L字の内角を別の柱に合わせて保存する',
+  /** 実際のクリックとドラッグ、履歴、保存再読込を通して原点と形状を比較する。@param context 画面 @returns 完了 */
+  async ({page}) => {
+    const doc=documentWithPlan(), plan=doc.facilities[0].floorplan!;
+    plan.pillars=[
+      {id:'upper',origin:point(12.5,12.5,4),width:1,height:1},
+      {id:'lower',origin:point(12.5,20.5,4),width:1,height:1},
+    ];
+    const desk=makeObject('furniture',5,5,4);
+    desk.name='L字机';
+    desk.cells=desk.cells.filter(/** 左上を切り欠く。@param at 相対セル @returns 机に残すセルか */ at=>at!=='0,0');
+    plan.objects.push(desk);
+    await open(page,doc);
+    for (let i=0;i<5;i++) await page.getByRole('button',{name:'拡大',exact:true}).click();
+    await expect(page.locator('#zoom').locator('input')).toHaveValue('300');
+    await page.locator('#stage').evaluate(
+      /** 操作範囲を画面に入れる。@param stage スクロール領域 @returns なし */
+      stage=>stage.scrollTo(480,480));
+    await page.getByRole('button',{name:'家具',exact:true}).click();
+    await page.locator('#map-canvas').click({position:await canvasPoint(page,{x:3.6,y:3.1})});
+    await configure(page,'棚','#b17443');
+    expect((await saved(page)).facilities[0].floorplan!.objects[1].origin).toEqual(point(13.5,12,4));
+    await scaledDrag(page,96,[5.5,5.5],[3.5,5.5]);
+    const moved=(await saved(page)).facilities[0].floorplan!.objects;
+    expect(moved[0]).toMatchObject({origin:point(12.5,20.5,4),cells:desk.cells,label:desk.label});
+    await page.getByRole('button',{name:'戻す',exact:true}).click();
+    expect((await saved(page)).facilities[0].floorplan!.objects[0].origin).toEqual(desk.origin);
+    await page.getByRole('button',{name:'やり直す',exact:true}).click();
+    const work=await downloadWork(page);
+    await page.goto('/');
+    await openSavedWork(page,work,'objects.smepkg');
+    await enterObjectPlan(page);
+    const reopened=(await saved(page)).facilities[0].floorplan!;
+    expect(reopened.objects).toEqual(moved);
+    expect(reopened.pillars).toEqual(plan.pillars);
+  });
+
 /** 300%で一度動かしてから壁へ戻し、平行移動と再吸着がキャンセルされないことを確認する。@param fixture 画面 @returns 完了 */
 async function zoomedWallSnapping({ page }: { page: Page }): Promise<void> {
   for (const kind of ['furniture', 'landscape'] as const) {
