@@ -28,7 +28,7 @@ import { landscape } from './environment.ts';
 import { PAINTS } from '../../models/map.ts';
 import { FIXTURE_MATERIALS, type FixtureMaterialId } from './materials.ts';
 import type { CellKey, Division, Edge, GridPoint, MapDocument } from '../../models/map.ts';
-import { cell, position } from '../../utils/grid.ts';
+import { bounds, cell, key, position } from '../../utils/grid.ts';
 import { fixtureOffsets, wallLength } from './document.ts';
 import { FLOOR_MATERIALS, type FloorMaterial, type Floorplan, type PlanFixture, type PlanWall } from './model.ts';
 import { parseFixtureSettings } from '../fixture-presets/fixture.ts';
@@ -526,6 +526,27 @@ function buildFloorplan(value: unknown, underground: boolean | number, validate:
       label: readObjectLabel(item.label, plan),
       fontSize: integer(item.fontSize, MIN_FONT_SIZE.floorplan, 72),
     };
+    if ('rectTrim' in item) {
+      const trim = object(item.rectTrim);
+      const right = number(trim.right, 0, 1);
+      const bottom = number(trim.bottom, 0, 1);
+      const box = bounds(cells);
+      const unique = new Set<CellKey>();
+      for (const value of cells) {
+        const at = cell(value);
+        unique.add(key(at.x, at.y));
+      }
+      if (
+        right >= 1 ||
+        bottom >= 1 ||
+        (!right && !bottom) ||
+        unique.size !== cells.length ||
+        box.width * box.height !== cells.length
+      ) {
+        throw new Error('家具・景観の矩形の寸法補正が不正です。');
+      }
+      result.rectTrim = { right, bottom };
+    }
     normalizeObject(result, plan.division);
     plan.objects.push(result);
   }

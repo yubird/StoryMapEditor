@@ -1,9 +1,13 @@
+import { TILED_WORK_FORMAT } from '../persistence/package-format.ts';
 import { WORLD_SCALES } from '../../modes/world/config.ts';
 import { WORLD_MAX, WORLD_STANDARD_MAX, type WorldDocument } from '../world/model.ts';
 import { worldPoint, type WorldPosition } from '../world/position.ts';
 import { PAINTS } from '../../models/map.ts';
 import { decodeTilePng, encodeTilePng } from '../persistence/tile-png.ts';
 import type { TileFiles } from '../persistence/work-tiles.ts';
+
+/** 変換先の表示と別名保存に使う形式番号。 */
+export const LATEST_FORMAT = TILED_WORK_FORMAT.formatVersion + '.' + TILED_WORK_FORMAT.subsetVersion;
 
 export interface Summary extends WorldDocument {
   version: 12 | 13 | 14;

@@ -7,7 +7,7 @@ import { savedPaletteReferences, type SavedPaletteReference } from '../palette/s
 import { unpackEntry } from './work-compression.ts';
 import { floorDrawings } from './work-tiles.ts';
 import { PackageZip } from './package-zip.ts';
-import { PACKAGE_FORMAT, requirePackageFormat } from './package-format.ts';
+import { PACKAGE_FORMAT, requirePackageFormat, checkObjectFormat, type PackageFormat } from './package-format.ts';
 import { savedFurnitureNames, type PackageDocuments } from './package-schema.ts';
 import type { TileFiles, WorkTileArchive } from './work-tiles.ts';
 import type { DrawingGrid } from '../canvas/drawing-grid.ts';
@@ -51,9 +51,14 @@ const checkedFloors = new WeakMap<PackageZip, Map<string, Uint8Array<ArrayBuffer
  * 未編集の間取りを引き継ぎ、古い天井灯の省略値だけを明記する。
  * @param zip 元作品
  * @param path 間取りJSON
+ * @param format 元作品の形式
  * @returns 保存用バイト列
  */
-export async function floorBytesForSave(zip: PackageZip, path: string): Promise<Uint8Array<ArrayBuffer>> {
+export async function floorBytesForSave(
+  zip: PackageZip,
+  path: string,
+  format: PackageFormat | undefined,
+): Promise<Uint8Array<ArrayBuffer>> {
   const bytes = await zip.readForSave(path);
   if (writtenWorkPackages.has(zip.file)) {
     return bytes;
@@ -65,6 +70,7 @@ export async function floorBytesForSave(zip: PackageZip, path: string): Promise<
   const saved = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await unpackEntry(bytes)));
   let changed = false;
   for (const floor of floorDrawings(saved).values()) {
+    checkObjectFormat(floor, format);
     if (floor.routes !== undefined) {
       throw new Error('間取りにルートは保存できません。');
     }
@@ -97,6 +103,7 @@ export class PackageStore {
   private readonly zip: PackageZip;
   private readonly regionId?: string;
   private workTiles?: WorkTileArchive;
+  private workFormat?: PackageFormat;
   private workGrids?: ReadonlyMap<string, DrawingGrid>;
   private readonly ids: Set<string>;
   private readonly furnitureNames: Map<string, string[]>;
@@ -188,6 +195,7 @@ export class PackageStore {
    * @param plans 検証済み間取りID
    * @param furnitureNames 家具名索引
    * @param travelModes 作品の移動手段
+   * @param format 作品全体の形式番号
    * @param tiles 作品内のタイル
    * @param grids セッション内で保持する行・列の対応
    * @returns 地域の保存元
@@ -200,6 +208,7 @@ export class PackageStore {
     plans: readonly string[],
     furnitureNames: Record<string, unknown>,
     travelModes: readonly import('../routing/network.ts').TravelMode[],
+    format: PackageFormat,
     tiles?: WorkTileArchive,
     grids?: ReadonlyMap<string, DrawingGrid>,
   ): PackageStore {
@@ -213,6 +222,7 @@ export class PackageStore {
     const store = PackageStore.fromDocuments(zip, manifest, region, palettes, new Set(plans), regionId);
     store.travelModes = travelModes;
     store.workTiles = tiles;
+    store.workFormat = format;
     store.workGrids = grids;
     return store;
   }
@@ -348,7 +358,7 @@ export class PackageStore {
     for (const [name, bytes] of copied) {
       files.set('tiles/' + path + name.slice('tiles/'.length + source.length), bytes);
     }
-    return floorBytesForSave(this.zip, original);
+    return floorBytesForSave(this.zip, original, this.workFormat);
   }
 
   /**
@@ -435,6 +445,7 @@ export class PackageStore {
         if (floor.routes !== undefined) {
           throw new Error('間取りにルートは保存できません。');
         }
+        checkObjectFormat(floor, this.workFormat);
         if (floor.tunnels !== undefined) {
           throw new Error('間取りにトンネルは保存できません。');
         }

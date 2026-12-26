@@ -32,6 +32,7 @@ StoryMapEditor は、物語の舞台を方眼の地図と間取りに描き、�
 
 | StoryMapEditor | 直接開ける形式 | 保存する形式 | [StoryMapConverter](#storymapconverter) での変換 |
 | --- | --- | --- | --- |
+| 1.9.0（開発中） | v14.0、v14.1 | v14.1 | v12.0、v13.0、v13.1、v14.0 → v14.1 |
 | 1.8.0〜1.8.2 | v14.0 | v14.0 | v12.0、v13.0、v13.1 → v14.0 |
 | 1.5.0〜1.7.0 | v13.0、v13.1 | v13.1 | v12.0、v13.0 → v13.1 |
 | 1.1.0〜1.4.1 | v13.0 | v13.0 | v12.0 → v13.0 |
@@ -47,6 +48,7 @@ StoryMapEditor は、物語の舞台を方眼の地図と間取りに描き、�
 
 | 保存形式 | 公式サンプル | 形式の仕様 |
 | --- | --- | --- |
+| v14.1 | [開発版のサンプル](formats/smepkg/v14.1/StoryMapEditor-Sample-14.1.smepkg)（1.8.2では開けません） | [v14.1の仕様](formats/smepkg/v14.1/package.md) |
 | v14.0 | [v14.0をダウンロード](https://raw.githubusercontent.com/yubird/StoryMapEditor/refs/heads/main/formats/smepkg/v14.0/StoryMapEditor-Sample-14.0.smepkg) | [v14.0の仕様](formats/smepkg/v14.0/package.md) |
 | v13.1 | [v13.1をダウンロード](https://raw.githubusercontent.com/yubird/StoryMapEditor/refs/heads/main/formats/smepkg/v13.1/StoryMapEditor-Sample-13.1.smepkg) | [v13.1の仕様](formats/smepkg/v13.1/package.md) |
 | v13.0 | [v13.0をダウンロード](https://raw.githubusercontent.com/yubird/StoryMapEditor/refs/heads/main/formats/smepkg/v13.0/StoryMapEditor-Sample-13.0.smepkg) | [v13.0の仕様](formats/smepkg/v13.0/package.md) |

@@ -458,6 +458,8 @@ export type Configuration = {
   openingHeightCm: number;
 } & ({ treatment: 'opening' } | { treatment: 'materials'; segments: Segment[] });
 export interface Preset {
+  /** 天井に追従する戸の入力実寸の基準。配置済みの建具にはコピーしない。 */
+  referenceCeilingHeightCm?: number;
   id: string;
   name: string;
   configuration: Configuration;

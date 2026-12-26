@@ -29,6 +29,9 @@ export function parseFixtureSettings(value: unknown, windowTopLimit = 300): Fixt
   if (kind !== 'door' && kind !== 'window') {
     throw new Error('建具の種類が不正です。');
   }
+  if ('referenceCeilingHeightCm' in raw) {
+    throw new Error('配置済み建具には基準天井高を指定できません。');
+  }
   if ('bodyState' in raw || 'shutterState' in raw) {
     throw new Error('建具と雨戸の開閉状態は指定できません。');
   }

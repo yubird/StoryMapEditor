@@ -1,7 +1,8 @@
+import { shapeOverlapsBounds } from '../placed-assets/shape-bounds.ts';
 import { shapeMembership } from '../canvas/shape-index.ts';
 import type { Bounds, Cell, CellKey, GridPoint } from '../../models/map.ts';
 import type { Floorplan } from './model.ts';
-import { cell, key, point, position } from '../../utils/grid.ts';
+import { key, point, position } from '../../utils/grid.ts';
 import { CANVAS_METRICS, wallMetrics } from '../canvas/metrics.ts';
 
 /** 半分割セル刻みの原点・幅・高さを持つ、名前のない独立した柱。 */
@@ -75,21 +76,10 @@ export function pillarAt(plan: Floorplan, at: Cell): PlanPillar | undefined {
  */
 export function pillarOverlapsShape(
   pillar: PlanPillar,
-  shape: { origin: GridPoint; cells: CellKey[] },
+  shape: { origin: GridPoint; cells: CellKey[]; rectTrim?: { right: number; bottom: number } },
   division: number,
 ): boolean {
-  const b = pillarBounds(pillar, division);
-  const origin = position(shape.origin, division);
-  const eps = 1e-8;
-  for (const value of shape.cells) {
-    const at = cell(value);
-    const x = origin.x + at.x;
-    const y = origin.y + at.y;
-    if (x < b.x + b.width - eps && x + 1 > b.x + eps && y < b.y + b.height - eps && y + 1 > b.y + eps) {
-      return true;
-    }
-  }
-  return false;
+  return shapeOverlapsBounds(shape, position(shape.origin, division), pillarBounds(pillar, division));
 }
 /**
  * 建具の表示幅を含む開口と柱が重なるか確認する。

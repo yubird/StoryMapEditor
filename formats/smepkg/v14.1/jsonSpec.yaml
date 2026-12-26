@@ -1,4 +1,4 @@
-status: StoryMapEditor 1.9.0向けv14.1の設計案（未実装）。v14.0との差分・保存例はpackage.mdを参照。
+status: StoryMapEditor 1.9.0向けv14.1の項目定義（開発中）。v14.0との差分・保存例はpackage.mdを参照。
 purpose: 人が読む項目説明。JSON Schemaではない。パスはZstandard展開後の名前。保存時の圧縮対象とファイル構成はpackage.mdを参照。
 format: {formatVersion: 14, subsetVersion: 1}
 notation:

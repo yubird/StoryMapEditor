@@ -26,25 +26,53 @@ async function sample(custom = false): Promise<Buffer> {
   return Buffer.from(await (await createPackageZip(files)).arrayBuffer());
 }
 
-/** 旧作品形式を画面から拒否し、開いている作品を保つ。@param context テスト環境 @returns なし */
-async function rejectOldWork({ page }: { page: Page }): Promise<void> {
-  const work = await WorkPackage.open(new Blob([new Uint8Array(await sample())])), original = await work.copyFiles(); await page.goto('/');
-  await page.locator('#file').setInputFiles({name:'current.smepkg',mimeType:'application/x-smepkg',buffer:await sample()});
-  await expect(page.getByLabel('ワールド表示キャンバス')).toBeVisible();
-  for (const [formatVersion, subsetVersion] of [[7,0], [7,1], [9,0], [9,1], [9,2], [9,3], [10,1], [11,0], [11,1], [12,0], [12,1], [13,0], [13,1], [13,2], [13,3], [14,1], [15,0]]) {
-    const files = new Map(original), manifest = JSON.parse(new TextDecoder().decode(files.get('manifest.json')!));
-    manifest.fileInfo.format = { formatVersion, subsetVersion }; files.set('manifest.json', new TextEncoder().encode(JSON.stringify(manifest)));
-    const bytes = Buffer.from(await (await createPackageZip(files)).arrayBuffer()), message = `対応していない作品の保存形式 v${formatVersion}.${subsetVersion}`;
-    await page.locator('#file').setInputFiles({ name: `old-${subsetVersion}.smepkg`, mimeType: 'application/x-smepkg', buffer: bytes });
-    await expect(page.locator('#status')).toContainText(message);
-    await expect(page.locator('.world-name')).toHaveText('形式参照用の作品');
-    const result = await page.evaluate(/** 作品検証Workerに旧形式を直接渡す。@param data パッケージのバイト列 @returns 最初の検証結果 */ data => {
+/** 最初の地域検証結果を受け取る。@param page 画面 @param bytes 作品 @returns 検証結果 */
+function validateRegion(page: Page, bytes: Uint8Array) {
+  return page.evaluate(/** 作品検証Workerに入力を直接渡す。@param data パッケージのバイト列 @returns 最初の検証結果 */ data => {
       const worker = new Worker('/src/features/world/region-validation.worker.ts', { type: 'module' });
       return new Promise<{ status: string; error: string }>(/** 最初の結果を取得して終了する。@param resolve 検証結果 @returns なし */ resolve => {
         worker.addEventListener('message', /** 検証結果を渡す。@param event Workerからの応答 @returns なし */ event => { worker.terminate(); resolve(event.data); });
         worker.postMessage({ blob: new Blob([new Uint8Array(data)]), prepare: false });
       });
     }, [...bytes]);
+}
+
+test('地域検証Workerはv14.1の戸の基準高と矩形の寸法補正を検証する', /** 未対応版・範囲外・誤った保存先を区別する。@param page 画面 @returns 完了 */ async ({ page }) => {
+  await page.goto('/');
+  const work = await WorkPackage.open(new Blob([new Uint8Array(await sample())]));
+  const id = work.regions[0].id, path = `regions/${id}/floorplans/${work.floorplans.get(id)![0]}.json`;
+  const encoder = new TextEncoder(), decoder = new TextDecoder();
+  for (const kind of ['valid', 'old', 'trim', 'placed', 'height']) {
+    const files = await work.copyFiles(), saved = JSON.parse(decoder.decode(files.get(path)));
+    const manifest = JSON.parse(decoder.decode(files.get('manifest.json')));
+    manifest.fileInfo.format.subsetVersion = kind === 'old' ? 0 : 1;
+    files.set('manifest.json', encoder.encode(JSON.stringify(manifest)));
+    saved.floorplan.objects[0].rectTrim = { right: kind === 'trim' ? 1 : .75, bottom: 0 };
+    if (kind === 'placed') saved.floorplan.fixtures[0].referenceCeilingHeightCm = 240;
+    files.set(path, encoder.encode(JSON.stringify(saved)));
+    if (kind !== 'old') {
+      const door = { id: crypto.randomUUID(), name: '門', referenceCeilingHeightCm: kind === 'height' ? 245 : 240, configuration: { treatment: 'opening', sillHeightCm: 0, openingHeightCm: 250 } };
+      files.set('fixture-presets.json', encoder.encode(JSON.stringify({ doors: [door], windows: [] })));
+    }
+    const result = await validateRegion(page, new Uint8Array(await (await createPackageZip(files)).arrayBuffer()));
+    expect(result.status, kind).toBe(kind === 'valid' ? 'ready' : 'error');
+    if (kind !== 'valid') expect(result.error).toContain(kind === 'trim' || kind === 'old' ? '寸法補正' : '天井高');
+  }
+});
+
+/** 旧作品形式を画面から拒否し、開いている作品を保つ。@param context テスト環境 @returns なし */
+async function rejectOldWork({ page }: { page: Page }): Promise<void> {
+  const work = await WorkPackage.open(new Blob([new Uint8Array(await sample())])), original = await work.copyFiles(); await page.goto('/');
+  await page.locator('#file').setInputFiles({name:'current.smepkg',mimeType:'application/x-smepkg',buffer:await sample()});
+  await expect(page.getByLabel('ワールド表示キャンバス')).toBeVisible();
+  for (const [formatVersion, subsetVersion] of [[7,0], [7,1], [9,0], [9,1], [9,2], [9,3], [10,1], [11,0], [11,1], [12,0], [12,1], [13,0], [13,1], [13,2], [13,3], [14,2], [15,0]]) {
+    const files = new Map(original), manifest = JSON.parse(new TextDecoder().decode(files.get('manifest.json')!));
+    manifest.fileInfo.format = { formatVersion, subsetVersion }; files.set('manifest.json', new TextEncoder().encode(JSON.stringify(manifest)));
+    const bytes = Buffer.from(await (await createPackageZip(files)).arrayBuffer()), message = `対応していない作品の保存形式 v${formatVersion}.${subsetVersion}`;
+    await page.locator('#file').setInputFiles({ name: `old-${subsetVersion}.smepkg`, mimeType: 'application/x-smepkg', buffer: bytes });
+    await expect(page.locator('#status')).toContainText(message);
+    await expect(page.locator('.world-name')).toHaveText('形式参照用の作品');
+    const result = await validateRegion(page, bytes);
     expect(result).toMatchObject({ status: 'error', error: expect.stringContaining(message) });
   }
 }

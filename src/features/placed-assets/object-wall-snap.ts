@@ -1,3 +1,4 @@
+import { shapeOverlapsBounds } from './shape-bounds.ts';
 import { pillarBounds, pillarOverlapsShape } from '../floorplan/pillars.ts';
 import { CANVAS_METRICS, wallMetrics } from '../canvas/metrics.ts';
 import { planWallGeometry } from '../floorplan/render-cache.ts';
@@ -37,13 +38,8 @@ export function objectOverlapsWall(plan: Floorplan, item: PlanObject): boolean {
     const right = horizontal ? Math.max(a.x, b.x) : a.x + half;
     const top = horizontal ? a.y - half : Math.min(a.y, b.y);
     const bottom = horizontal ? a.y + half : Math.max(a.y, b.y);
-    for (const value of item.cells) {
-      const at = cell(value);
-      const x = origin.x + at.x;
-      const y = origin.y + at.y;
-      if (x < right - EPSILON && x + 1 > left + EPSILON && y < bottom - EPSILON && y + 1 > top + EPSILON) {
-        return true;
-      }
+    if (shapeOverlapsBounds(item, origin, { x: left, y: top, width: right - left, height: bottom - top })) {
+      return true;
     }
   }
   return false;

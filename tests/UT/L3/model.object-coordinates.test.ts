@@ -116,3 +116,40 @@ test('小数位置の左上ブラシ拡張と右下の壁を固定したサイ�
 /** 固定原点から左に伸びる形状を保持する。@param なし @returns なし */
 function negativeShape(): void { const doc = createDocument(16, 16), f = addFacility(doc, 3, 3); f.cells.push('-1,0'); assert.equal(f.origin.X, 3); assert.equal(f.cells.length, 17); assert.equal(facilityCells(f, 4).includes('11,12'), true); }
 test('ブラシ形状は固定原点より左にも伸ばせる', negativeShape);
+
+test('矩形の寸法補正を保存し、右端と下端の余白を占有しない', /** 補正後の境界・重なりと不正な保存値を検査する。@param なし @returns 完了 */ async () => {
+  const { doc, plan } = setup(), item = makeObject('furniture', 3, 2, 4);
+  item.origin = point(12.375, 8.375, 4);
+  item.cells = rectangle({ x: 0, y: 0 }, { x: 8, y: 3 });
+  item.rectTrim = { right: .75, bottom: .375 };
+  applyPalette(doc, 'floorplan', item, 'standard');
+  plan.objects.push(item);
+  assert.deepEqual(objectBounds(item, 4), { x: 12.375, y: 8.375, width: 8.25, height: 3.625 });
+  assert.equal(objectContains(item, { x: 20.625, y: 9 }, 4), false);
+  assert.equal(objectCells(item, 4).includes('21,9'), false);
+  assert.equal(objectCells(item, 4).includes('13,12'), false);
+  plan.walls = [{ id: 'wall', kind: 'wall', start: point(21, 8, 4), end: point(21, 12, 4) }];
+  assert.equal(objectOverlapsWall(plan, item), false);
+  item.rectTrim.right = .5;
+  assert.equal(objectOverlapsWall(plan, item), true);
+  item.rectTrim.right = .75;
+  plan.walls = [];
+  const other = makeObject('furniture', 5, 2, 4);
+  for (const x of [20.625, 20.5]) {
+    other.origin = point(x, 8, 4);
+    assert.equal(objectsOverlap(item, other, 4), x < 20.625);
+    assert.equal(objectsOverlap(other, item, 4), x < 20.625);
+  }
+  assert.deepEqual(parseMapModel(JSON.stringify(doc)), doc);
+  const stored = await readPackageModel(await encodePackage(doc, new Map()));
+  assert.deepEqual(stored.facilities[0].floorplan!.objects[0], item);
+  /** 現在の設置物を読み直す。@param なし @returns 読込結果 */
+  function read() { return parseMapModel(JSON.stringify(doc)); }
+  for (const invalid of [null, {}, { right: .5 }, { right: 1, bottom: 0 }, { right: 0, bottom: -.1 }, { right: 0, bottom: 0 }, { right: '0', bottom: .5 }]) {
+    Object.assign(item, { rectTrim: invalid });
+    assert.throws(read);
+  }
+  item.rectTrim = { right: .75, bottom: 0 };
+  item.cells.pop();
+  assert.throws(read, /矩形/);
+});
