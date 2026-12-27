@@ -39,9 +39,9 @@ MCPは [get_editor_context](../L6/mcp/mcp.get-editor-context.md#応答項目) �
 
 アプリバージョンとデータフォーマットは同じバージョン表示欄に改行して配置し、同じ文字サイズにそろえる。クレジット欄は使用しない。
 
-Aboutでは出力パッケージのアプリ番号を `app.getVersion()` で取得する。採番と番号の正本は[バージョン運用](../application-version.md#アプリバージョンと計画書の運用)を参照する。
+パッケージ版のアプリ番号は `app.getVersion()` で取得する。開発起動時はビルド時に `package.json` から取得したアプリ番号を使う。採番と番号の正本は[バージョン運用](../application-version.md#アプリバージョンと計画書の運用)を参照する。
 
-保存形式の表示値は手入力せず、ビルド時に現在の保存処理で空の地域をパッケージ化し、現在の読み込み処理で受理できるマニフェストの番号から `dist/about.json` を生成する。About画面はこの同梱情報を読む。現在の受理範囲の正本は[保存仕様](../L1/io.package-file.md)であり、アプリ番号の更新だけで保存形式番号を変更しない。主な実装は `src/desktop/about.ts` と `scripts/build-about.mjs`。
+両アプリのビルド時に[新規作品の保存処理](../../../src/features/persistence/work-package.ts)で空のワールドをパッケージ化する。マニフェストから読んだ形式番号とアプリ番号を各アプリの `dist/about.json` に同梱し、本体の保存形式と[変換アプリの形式更新先](converter/converter.application.md)の表示に使う。現在の受理範囲の正本は[保存仕様](../L1/io.package-file.md)であり、アプリ番号の更新だけで保存形式番号を変更しない。主な実装は [showAboutPanel](../../../src/desktop/about.ts) と [buildAbout](../../../scripts/build-about.mjs)。
 
 同梱情報を読み込めない場合は「バージョン情報を表示できません」と案内し、アプリを入れ直して再試行するよう表示する。
 

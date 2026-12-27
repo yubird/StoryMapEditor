@@ -33,6 +33,8 @@
 
 地域の「行き先を置く・名称変更」で「◯」と任意の名称を置く。マップ間リンクや道路終端の判定・吸着は行わない。中心は描画域内の分割セルの半刻み（セル中央・辺中央・交差点）へ吸着する。丸と輪郭が、施設・駅に覆われていない水域以外の地形塗りに一部でも重なれば配置できる。道路だけに限定せず、細い道路から丸がはみ出してもよい。未塗装・水域・施設だけに重なる位置への配置・移動は拒否する。
 
+新規設置時に名称と表示設定をまとめて入力する。初期値はフォントサイズ20、横書き、常時表示オフ、表示位置は右、オフセット量0。設定できる範囲は設置後の「表示を設定」と同じ。名称は前後の空白を除き、空欄や空白だけなら設置しない。キャンセル時も作品や履歴は変わらない。確定すると位置・名称・表示設定が一度のUndo／Redoの対象になる。
+
 丸が重なる下地の種類変更・消去や、後から施設を重ねて有効な下地がなくなる操作では、行き先を消さず元位置に⚠を表示する。同じ種類での再塗装・丸の外側の変更では警告しない。下地を戻すだけでは警告を解除せず、有効な位置へのドラッグ確定で解除する。同位置へ置き直してもよい。不適合な移動は取り消し、位置と警告状態を維持する。消しゴムの「行き先」で独立に削除できる。
 
 地域の行き先は選択ツールで選択でき、右ペインに名称と座標を表示する。「表示を設定」で名称、フォントサイズ、文字方向（横書き・縦書き）、常時表示、表示位置（上・下・左・右）、オフセット量を変更する。右ペインから「行き先を削除」も実行できる。旧データは従来のホバー表示を維持する。
@@ -58,6 +60,7 @@
 | 実装 | `applyNameRangeCells / transformNameRange` | 名前範囲のセル集合と名称位置を編集する | [editor.ts](../../../src/features/labels/editor.ts) |
 | 実装 | `rangeAppearanceValues / drawNameRanges` | 名称範囲の表示設定を反映し描画する | [appearance.ts](../../../src/features/labels/appearance.ts) |
 | 実装 | `nameSettingsFields / pointPositionFields` | 名称、補足、フォントサイズと対象に応じた表示項目を組み立てる | [settings-fields.ts](../../../src/features/labels/settings-fields.ts) |
+| 実装 | `editDirection / promptDirectionSettings` | 行き先の設置と編集で名称と表示設定をまとめて受け取る | [editor.ts](../../../src/modes/region/editor.ts) |
 | テスト | 行き先の選択と右ペイン表示設定・移動・保存・Undo | 右ペインでの行き先の設定・移動と保存結果を確認する | [editor.text-settings.spec.ts](../../../tests/ST/L5/browser/editor.text-settings.spec.ts) |
 | テスト | 地域の名称範囲：常時表示・名前付き色・半透明・Undo・PNG・保存 | 名称範囲の色・透過・常時表示と保存・PNGへの反映を確認する | [editor.range-appearance.spec.ts](../../../tests/ST/L5/browser/editor.range-appearance.spec.ts) |
 | テスト | 間取りだけ部屋・家具・名称・駅の文字を4に変更して保存できる | 間取りの文字サイズ下限で対象を編集し保存できることを確認する | [ui.text-settings.minimum.spec.ts](../../../tests/ST/L4/browser/ui.text-settings.minimum.spec.ts) |
@@ -65,3 +68,4 @@
 | テスト | 地域の名称範囲：アンカー・下書きの消去・確定と取消・Undo・同一ID | 地域の名称範囲でも拡縮と下書きの確定・取消、同一IDの保持を確認する | [editor.name-range.spec.ts](../../../tests/ST/L5/browser/editor.name-range.spec.ts) |
 | テスト | 名称範囲の初期配置は1基準セルをプレビューし名称の取消後に再試行できる | 初期配置、名称設定の取消、再試行と保存を確認する | [editor.name-range.region.spec.ts](../../../tests/ST/L5/browser/editor.name-range.region.spec.ts) |
 | テスト | 行き先の設置・改名・警告・ドラッグ・拒否・消しゴム・保存とUndo/Redo | 行き先の配置・移動と警告、禁止位置と保存往復を確認する | [editor.directions-and-stairs.spec.ts](../../../tests/ST/L5/browser/editor.directions-and-stairs.spec.ts) |
+| テスト | 行き先を表示設定と一緒に設置し、取消・空白名・Undo/Redo・保存再読込を確認する | 新規設置時の初期値、取消、一手の履歴と保存結果を確認する | [editor.directions-and-stairs.spec.ts](../../../tests/ST/L5/browser/editor.directions-and-stairs.spec.ts) |

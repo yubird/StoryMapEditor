@@ -53,6 +53,7 @@ StoryMapConverter専用の仕様は、[仕様とテストの配置規則](../tes
 ### 図面と共通操作
 
 - [ワールド](L5/editor.world.md)・[地域](L5/editor.region.md)・[間取り](L5/editor.floorplan-editing.md)（[図面の移動と保存](L5/editor.world.md#モードの移動と保存)）
+- [計測](L5/editor.floorplan-editing.md#計測)・[ポインティング](L5/editor.floorplan-editing.md#ポインティング)（[MCPでの座標共有](L6/mcp/mcp.get-editor-context.md#応答項目)）
 - [ブラシ系共通仕様](L5/editor.brush.md)・[地形ブラシと道路・段差](L5/editor.terrain.md)
 - [設置物の一覧・形状変更・貼り付け](L5/editor.placements.md)
 - [施設形状変更状態](L5/editor.facility-shape.md)・[下書き画像調整状態](L5/editor.draft-image-adjustment.md)

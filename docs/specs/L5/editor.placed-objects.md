@@ -4,11 +4,15 @@
 
 家具は敷地内の通常床材の上へ置く。景観は1階の屋外に置き、床材・水域などとの配置制約を持つ。初期形状は基準セル1×1とし、半透明の配置候補を表示する。配置時は名称・パレット色・文字方向・文字サイズなどを設定する。幅と奥行きは配置後に調整する。個別の家具機能は持たない。壁・柱・他の設置物や接続の本体・出口と重なる配置は拒否する。
 
-通常ドラッグは分割セル単位。家具・景観の移動では、近くの壁・柱・同種設置物の表面への吸着も働く。Command／Ctrl＋ドラッグは名称の表示位置だけを調整する。輪郭を描き直す場合は[形状変更の共通仕様](editor.placements.md#形状変更)を参照する。
+通常ドラッグは分割セル単位で移動し、吸着時に位置を補正する。Command／Ctrl＋ドラッグは名称の表示位置だけを調整する。輪郭を描き直す場合は[形状変更の共通仕様](editor.placements.md#形状変更)を参照する。
 
-家具・景観の初回配置と移動では、壁と同種の設置物の外周に吸着できる。接する辺の端が近ければ端も揃える。サイズ変更は分割セル刻みで、右辺・下辺が壁に接している矩形は接触辺を固定する。読み込みだけで座標を移動させず、他の設置物や壁の移動にも追従しない。[家具・景観の座標](../L3/model.document.md#家具景観の座標)
+新規配置・移動の吸着先は壁・塀の面、柱の四面、同種の設置物の外周。L字の内角や端数のある辺も対象とする。柱と同種の設置物には、拡大時も最低0.5分割セルの吸着範囲を確保する。縦横を補正した後に辺が長さを持って接することを確かめ、角だけの接触を除く。二方向での接触、同種の接触辺の端揃え、一方向の接触の順で優先し、同じ優先度なら移動量の少ない有効な候補を使う。配置・移動だけで寸法は変わらない。
 
-選択後の右ペインには「形状を変更」「表示を設定」「名称を中央に戻す」「色を選択」「家具を削除」または「景観を削除」を並べる。矩形の場合は編集時に図面の右下のガイドで拡縮できる。家具・景観の描画順は[間取り（F400）](../L4/ui.drawing-area.md#間取り)を参照する。
+矩形は右下のハンドルで幅と奥行きを別々に伸縮する。各軸で右辺・下辺だけが接していればその辺を、ほかの場合は左辺・上辺を固定する。動かす辺を0.5分割セル以内の面に合わせると分割セル未満の差も調整でき、面に合わせない場合は固定辺から分割セル刻みで伸縮する。操作していない軸の端数は保持する。[伸縮中の表示](editor.floorplan-editing.md#施設駅の形状と名称)と選択時の面積・外接寸法には補正後の実寸を使う。[家具・景観の座標](../L3/model.document.md#家具景観の座標)
+
+吸着先との関連は保存しない。再読込や吸着先の移動・撤去で位置・寸法は変わらない。壁・塀が新たに重なる変更は[局所検証](../L3/model.local-validation.md#索引と検証範囲)で拒否する。
+
+選択後の右ペインには「形状を変更」「表示を設定」「名称を中央に戻す」「色を選択」「家具を削除」または「景観を削除」を並べる。家具・景観の描画順は[間取り（F400）](../L4/ui.drawing-area.md#間取り)を参照する。
 
 ## コピーとペースト
 
@@ -16,7 +20,7 @@
 
 選択してOSの「編集」またはCommand＋C／Vを使う。ペースト開始後、カーソルに追従する配置ガイドを表示する。形状の左上を基準に分割セルへ揃える。クリックでガイドと同じ位置へ確定する。Shiftによる配置刻みの切替はない。
 
-配置可能なガイドは緑、配置不可は赤にする。家具・景観・柱は白い縁取りと色付きの輪郭、半透明の塗りで形状を示す。戸・窓は白く縁取った色付きの線と両端の点で示す。重なりなどでは「障害物があります。」と理由を表示し、領域外や床なしなどでは配置できない理由を表示する。不可位置のクリックでは追加せず、別位置を選べる。Escapeで取消。名称・形状・文字設定を保持し、独立IDで複製する。1回のUndoで戻せる。建具・柱のドラッグ複製は、すでにコピーした内容を維持する。配置条件は[建具](editor.fixtures.md#コピーとペースト)・[柱](editor.pillars.md#コピーとペースト)を参照する。
+配置可能なガイドは緑、配置不可は赤にする。家具・景観・柱は白い縁取りと色付きの輪郭、半透明の塗りで形状を示す。戸・窓は白く縁取った色付きの線と両端の点で示す。重なりなどでは「障害物があります。」と理由を表示し、領域外や床なしなどでは配置できない理由を表示する。不可位置のクリックでは追加せず、別位置を選べる。Escapeで取消。名称・形状・文字設定と矩形の端数を含む実寸を保持し、独立IDで複製する。1回のUndoで戻せる。建具・柱のドラッグ複製は、すでにコピーした内容を維持する。配置条件は[建具](editor.fixtures.md#コピーとペースト)・[柱](editor.pillars.md#コピーとペースト)を参照する。
 
 ## 名称候補
 
@@ -72,9 +76,25 @@
 | 実装 | `nameFacilityPlacement / drawInitialPlacement` | 施設・駅の仮配置で名称と文字設定を受け取り、配置候補を半透明で描く | [initial-placement.ts](../../../src/features/placed-assets/initial-placement.ts) |
 | 実装 | `objectPasteCandidate / objectPasteIssue` | ペーストの候補位置を調整し、配置できるか検証する | [paste-preview.ts](../../../src/features/placed-assets/paste-preview.ts) |
 | 実装 | `furnitureNames / normalizeFurnitureNames` | 配置済みの家具名を集約し、候補から不要な名称を除く | [name-history.ts](../../../src/features/placed-assets/name-history.ts) |
+| 実装 | `objectEdges / snapTargets` | 壁・塀・柱や同種の設置物の実際に接する辺を抽出する | [object-edges.ts](../../../src/features/placed-assets/object-edges.ts) |
+| 実装 | `snapObject` | 縦横の補正後の接触、端揃え、移動量と配置条件で位置を決める | [object-snap.ts](../../../src/features/placed-assets/object-snap.ts) |
+| 実装 | `resizeObjectAtWalls` | 接している辺を基準に面と分割刻みの候補から伸縮後の寸法を選ぶ | [object-wall-snap.ts](../../../src/features/placed-assets/object-wall-snap.ts) |
+| 実装 | `formatCellCount / showResizeSize` | 端数を含む伸縮中の寸法を表示する | [resize-size.ts](../../../src/features/canvas/resize-size.ts) |
+| 実装 | `duplicatePlaced` | 複製先の分割数に合わせて矩形の実寸を引き継ぐ | [duplicate.ts](../../../src/features/placed-assets/duplicate.ts) |
+| 実装 | `formatShapeMeasurements` | 選択した家具・景観の実寸から面積と外接寸法を表示する | [area.ts](../../../src/features/canvas/area.ts) |
+| 実装 | `drawObjects` | 補正後の形で塗りと輪郭を描く | [object-render.ts](../../../src/features/placed-assets/object-render.ts) |
 | テスト | 家具・景観のサイズ名称色・名称の補完候補・縦書き・保存PNG・Undo／Redo | 家具・景観の名称、色、形状と保存・出力結果を確認する | [editor.objects.spec.ts](../../../tests/ST/L5/browser/editor.objects.spec.ts) |
 | テスト | 家具・景観の壁表面スナップ・相対名位置・小数原点のサイズと形状編集・保存と履歴 | 壁への吸着・原点と名称位置の座標・編集履歴を確認する | [editor.objects.spec.ts](../../../tests/ST/L5/browser/editor.objects.spec.ts) |
 | テスト | 家具と景観のペーストガイド・赤い障害物表示・Shift非依存と倍率スクロールの位置一致 | 倍率やスクロール後もガイドと配置位置が一致し、障害物が表示されることを確認する | [editor.objects.spec.ts](../../../tests/ST/L5/browser/editor.objects.spec.ts) |
 | テスト | 家具名は全階・全施設の使用名だけを保持し、保存時に重複と削除済み履歴を正規化する | 全階・全施設の実使用名から一覧を作り、重複と削除済み名称を除くことを確認する | [model.name-history.test.ts](../../../tests/UT/L3/model.name-history.test.ts) |
 | テスト | 間取り駅の出入り口は作成せず既存データも読込保存で除去する | 間取りの駅には出入り口を作成せず、保存と読み込みでも除かれることを確認する | [model.plan-station-entrances.test.ts](../../../tests/UT/L3/model.plan-station-entrances.test.ts) |
 | テスト | 増築直後の天井灯は設置・移動・貼付・編集で更新後の天井高を使う | 配置先の棟に合わせて天井灯の高さが変わることを検証する | [editor.lights.spec.ts](../../../tests/ST/L5/browser/editor.lights.spec.ts) |
+| テスト | 300%で柱の半セル位置に家具を新規配置し、L字の内角を別の柱に合わせて保存する | 拡大時の柱面と非矩形の吸着位置を確認する | [editor.objects.spec.ts](../../../tests/ST/L5/browser/editor.objects.spec.ts) |
+| テスト | 300%で家具を両壁に合わせ、端数を保存し、壁との重なり・形状変更の取消とUndoを確認する | 端数のある矩形の伸縮、壁の編集、形状の変更と復元を確認する | [editor.objects.spec.ts](../../../tests/ST/L5/browser/editor.objects.spec.ts) |
+| テスト | 吸着先の壁を撤去して家具を選び直しても位置を保ち、移動と複製で実寸を維持する | 吸着先の撤去と移動・複製で寸法を保持することを確認する | [editor.objects.spec.ts](../../../tests/ST/L5/browser/editor.objects.spec.ts) |
+| テスト | 半セル位置の柱の四面とL字の内角へ25〜300%で吸着する | 倍率別に柱の四面と内角への吸着を確認する | [model.object-snap.test.ts](../../../tests/UT/L3/model.object-snap.test.ts) |
+| テスト | 隣の家具へ寄せた後、柱の角だけに触れる補正を除き、壁面に届く補正を採用する | 縦横の補正後に実際に接する辺を照合する | [model.object-snap.test.ts](../../../tests/UT/L3/model.object-snap.test.ts) |
+| テスト | 壁と隣の家具の二面に接する位置を、片面の端揃えより優先する | 二面接触と端揃えの競合を確認する | [model.object-snap.test.ts](../../../tests/UT/L3/model.object-snap.test.ts) |
+| テスト | 端の補正がある家具・景観は実寸で壁と隣に吸着し、対向壁に合わせて自動伸縮しない | 移動時は寸法を変えずに吸着することを検証する | [model.object-snap.test.ts](../../../tests/UT/L3/model.object-snap.test.ts) |
+| テスト | 対向壁の内幅206.25cmに矩形を伸ばし、保存、異なる分割数への複製、整数への縮小を行う | 実寸での伸縮、分割数をまたぐ複製と補正の解消を確認する | [model.object-snap.test.ts](../../../tests/UT/L3/model.object-snap.test.ts) |
+| テスト | 2点の片方だけを隣の面まで伸ばし、右壁と下の柱を固定して上辺を柱面に合わせる | 右辺と下辺を固定して反対側を伸縮する条件を確認する | [model.object-snap.test.ts](../../../tests/UT/L3/model.object-snap.test.ts) |

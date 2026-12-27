@@ -4,7 +4,7 @@
 
 | 物理名 | 概要 |
 | --- | --- |
-| [`get_editor_context`](mcp.get-editor-context.md) | 現在の作品、図面、選択、表示範囲を取得する。 |
+| [`get_editor_context`](mcp.get-editor-context.md) | 現在の作品、図面、選択、ポインティングの記号と座標、表示範囲を取得する。 |
 | [`get_floorplan_overview`](mcp.get-floorplan-overview.md) | 施設の敷地と、建物・階・登録部屋の関係を取得する。 |
 | [`list_comments`](mcp.list-comments.md) | 作者のシナリオ順にコメントのプレビューと保存位置を列挙する。 |
 | [`get_comment`](mcp.get-comment.md) | コメント本文・補足と、ジャンプ先の図面・位置を取得する。 |

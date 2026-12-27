@@ -20,7 +20,7 @@
 | --- | --- | --- |
 | `id` / `kind` / `name` / `subtitle` | string | 対象の識別子・種別・名称・任意の補足。 |
 | `center` / `bounds` | object または null | 基準セル単位の中心と外接矩形。点の対象は bounds が null。この階に登録範囲のない建物は両方 null。 |
-| `widthMeters` / `heightMeters` / `areaSquareMeters` | number または null | 幅・高さ（m）、実セルから算出した面積（㎡）。対象の形状に応じて null。 |
+| `widthMeters` / `heightMeters` / `areaSquareMeters` | number または null | 幅・高さ（m）、実形状から算出した面積（㎡）。対象の形状に応じて null。 |
 | `childDiagram` / `floors` | object / object[] | 地域・間取りを持つ施設から下位図面を参照する。施設で details が true のときは各階の図面、建物では登録部屋を含む階一覧と needsReview を返す。 |
 | `registeredBuilding` / `adjacentRooms` / `counts` | object または null / object[] / object | 部屋の所属建物、壁を共有する隣室、建具・光源などの件数。未所属は null。 |
 | `walls` / `fixtures` / `lights` | object[] | 部屋で details が true のときの壁区間・建具・光源の明細。建具は素材名を含む概要と部屋から見た方角を返す。段と取っ手の詳細は `get_fixtures` で照会する。 |
@@ -34,6 +34,7 @@
 | 対象 | 項目名と読み方 |
 | --- | --- |
 | 部屋 | `counts.walls / fences / doors / windows / lights` は件数。`details: true` の `walls[]` は壁ID、端点、長さ、部屋基準の方角、壁を共有する相手を記録する。 |
+| 家具・景観 | [矩形の寸法補正](../../L3/model.document.md#家具景観の座標)を反映した実寸から外接範囲・中心・面積を求める。周辺検索でも切り上げた余白を除いて範囲と照合する。 |
 | 戸・窓 | `start / end` は端点、`widthMeters` は開口全幅。`details: true` では[建具の概要](#建具の照会)と `fixtureReferenceNote` を返す。 |
 | 光源 | `registeredRoom` は設置セルが属する部屋、`floorMaterial` は床材。天井灯の `heightCm` は設置先の天井高を表す実寸で、`heightIsReference: false` が付く。 |
 | 部屋・光源 | `verticalContext.rule` は天井の判定規則。`levels[]` は階別で、光源は `floorNumber / floorMaterial / enclosedByWalls / enclosingBuilding / inRegisteredRoom / ceiling` を返す。部屋はそれらの組合せを `groups[]` にまとめ、`subcells / samplePoint / bounds` で広さと位置を示す。 |
@@ -63,7 +64,7 @@
 
 ### render_fixture
 
-`id` で1件を指定し、[代表正面図](../../L5/editor.fixtures.md#開口と素材の編集)のPNGを1枚取得する。応答にはID・種別・反映元名、画像の幅と高さ、開口寸法、設置先と描画用の天井高 `ceilingHeightCm / previewCeilingHeightCm` を含む。
+`id` で1件を指定し、[代表正面図](../../L5/editor.fixtures.md#開口と素材の編集)のPNGを1枚取得する。応答にはID・種別・反映元名、画像の幅と高さ、開口寸法、設置先と描画用の天井高 `ceilingHeightCm / previewCeilingHeightCm` を含む。塀の戸では両方とも `null`。上部を開放し、左右に表示用の塀を描く。
 
 両ツールの `fixtureReferenceNote` は意匠と寸法の読み方を示す。実際の枚数・横分割・開閉方式や各戸の取っ手位置は確定できない。取っ手の左右は正面図上の位置。光と風は雨戸の遮蔽を含まない素材の参考値であり、色や模様などは作品の設定と本文を優先する。
 
@@ -120,7 +121,7 @@
 - [建具照会の単体試験](../../../../tests/UT/L6/mcp/mcp.get-fixtures.test.ts)で10件の順序、開口と開放段、雨戸の有無と参考値を検証する。
 
 - [`routeDetails`・`routePath`](../../../../src/features/mcp/routes.ts)
-- [`queryPlaces`](../../../../src/features/mcp/place-geometry.ts)
+- [`geometry / intersects / queryPlaces`](../../../../src/features/mcp/place-geometry.ts) で場所の実寸・面積と検索範囲との重なりを求める。
 - [`roomStructure`](../../../../src/features/mcp/room-structure.ts)
 - [`pointVerticalContext`](../../../../src/features/mcp/vertical-context.ts)
 - [編集状態からの要求振り分け](../../../../src/app/editor.ts)・[製品版テスト「ローカルMCPで起動中の編集状態を取得し、再起動後に再接続する」](../../../../tests/ST/L6/mcp/mcp.tools.e2e.ts)
