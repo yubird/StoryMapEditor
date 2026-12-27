@@ -1,3 +1,7 @@
+/**
+ * @file 地域の表示範囲に合わせて地図、検証表示、編集用の重ね描きを更新する。
+ * @see [描画領域](../../../docs/specs/L4/ui.drawing-area.md)
+ */
 import { displayExcluded, filteredOpacity } from '../../features/selection-filter/model.ts';
 import { CANVAS_METRICS, directionMetrics } from '../../features/canvas/metrics.ts';
 import { lineRange } from '../../features/canvas/line-selection.ts';
@@ -91,7 +95,7 @@ export function renderRegion(
     displayExcluded.size ? displayExcluded : undefined,
     s.draft,
   );
-  renderPlanValidation(ctx, warnings, s.doc, s.planValidation, s.scale, ox, oy, s.width, s.height);
+  renderPlanValidation(warnings, s.doc, s.planValidation, s.scale, ox, oy, s.width, s.height);
   ctx.save();
   if (displayExcluded.has('set-route')) {
     ctx.globalAlpha *= filteredOpacity;

@@ -1,3 +1,9 @@
+/**
+ * @file 建具の設定画面で、プリセットと雨戸の変更候補を確定まで保持する。
+ * @see [建具の確認と適用](../../../docs/specs/L5/editor.fixtures.md)
+ */
+import WaRadio from '@awesome.me/webawesome/dist/components/radio/radio.js';
+import WaRadioGroup from '@awesome.me/webawesome/dist/components/radio-group/radio-group.js';
 import { themedButton } from '../../components/themed-button.ts';
 import type WaSwitch from '@awesome.me/webawesome/dist/components/switch/switch.js';
 import { themedSwitch } from '../../components/themed-switch.ts';
@@ -201,23 +207,7 @@ export class FixtureConfirmation {
     }
     detail.append(previews);
     if (this.kind === 'window' && !this.presetOnly) {
-      const first = this.fixtures[0].shutters === true;
-      const control = themedSwitch('雨戸機構あり', this.shutters ?? first);
-      if (
-        this.shutters === undefined &&
-        this.fixtures.some(
-          /**
-           * 雨戸の有無が先頭の窓と異なるか調べる。
-           * @param item 窓
-           * @returns 異なるか
-           */
-          item => (item.shutters === true) !== first,
-        )
-      ) {
-        control.hint = '混在';
-      }
-      control.addEventListener('change', this.changeShutters.bind(this));
-      detail.append(control);
+      detail.append(this.shutterControl());
     }
     detail.append(this.button('プリセットを適用', this.apply.bind(this), !selected || exceeds || unsupported));
     layout.append(list);
@@ -281,14 +271,55 @@ export class FixtureConfirmation {
     this.render();
   }
   /**
-   * 雨戸の有無を変更候補として記録する。
-   * @param event チェック操作
+   * 開いたときに雨戸が混在していた場合は、一括変更を取り消せる三択を保つ。
+   * @param なし
+   * @returns 雨戸の設定欄
+   */
+  private shutterControl(): WaSwitch | WaRadioGroup {
+    const first = this.fixtures[0].shutters === true;
+    const mixed = this.fixtures.some(
+      /**
+       * 雨戸の有無を先頭の窓と比較する。
+       * @param item 窓
+       * @returns 異なるか
+       */
+      item => (item.shutters === true) !== first,
+    );
+    if (!mixed) {
+      const control = themedSwitch('雨戸機構あり', this.shutters ?? first);
+      control.addEventListener('change', this.changeShutters.bind(this));
+      return control;
+    }
+    const group = new WaRadioGroup();
+    group.label = '雨戸機構';
+    group.orientation = 'horizontal';
+    for (const [value, label] of [
+      ['keep', '混在（変更なし）'],
+      ['on', 'あり'],
+      ['off', 'なし'],
+    ]) {
+      const radio = new WaRadio();
+      radio.value = value;
+      radio.textContent = label;
+      group.append(radio);
+    }
+    group.value = this.shutters === undefined ? 'keep' : this.shutters ? 'on' : 'off';
+    group.addEventListener('change', this.changeShutters.bind(this));
+    return group;
+  }
+
+  /**
+   * 「変更なし」では確定結果から雨戸を省き、各窓の設定を維持する。
+   * @param event 雨戸の設定変更
    * @returns なし
    */
   private changeShutters(event: Event): void {
-    const control = event.currentTarget as WaSwitch;
-    this.shutters = control.checked;
-    control.hint = '';
+    const control = event.currentTarget as WaSwitch | WaRadioGroup;
+    if (control instanceof WaRadioGroup) {
+      this.shutters = control.value === 'keep' ? undefined : control.value === 'on';
+    } else {
+      this.shutters = control.checked;
+    }
   }
   /**
    * 選択した設定を変更候補にコピーする。
