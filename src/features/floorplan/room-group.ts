@@ -1,3 +1,7 @@
+/**
+ * @file 部屋群の移動、複製、反転と関連要素の位置を扱う。
+ * @see [部屋群の配置判定とモデル更新](../../../docs/specs/L3/model.move-room.md)
+ */
 import { cloneDrawing } from '../../models/tile-layer.ts';
 import { placeRoomLights } from '../lights/model.ts';
 import type { Cell, CellKey, GridPoint } from '../../models/map.ts';
@@ -197,8 +201,11 @@ export function roomGroupContents(
         return key(at.x - b.x, at.y - b.y);
       },
     );
-    object.origin = point(base.x + b.x, base.y + b.y, n);
-    object.label = point(label.x - base.x - b.x, label.y - base.y - b.y, n);
+    // 切り上げた余白は反転後も右・下に来るよう、原点を実寸の端に合わせる。
+    const x = base.x + b.x + (mirror?.axis === 'x' ? (object.rectTrim?.right ?? 0) : 0);
+    const y = base.y + b.y + (mirror?.axis === 'y' ? (object.rectTrim?.bottom ?? 0) : 0);
+    object.origin = point(x, y, n);
+    object.label = point(label.x - x, label.y - y, n);
   }
   for (const pillar of moving.pillars ?? []) {
     const at = transform(position(pillar.origin, n));

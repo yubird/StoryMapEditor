@@ -7,14 +7,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createPackageZip } from '../../../src/features/persistence/package-zip.ts';
 import { validateWorkFixtures, validateWorkFloorFixtures } from '../../../src/features/persistence/work-fixtures.ts';
-import { ceilingHeight, presetDimensions, validateConfiguration, defaultPresets, LEGACY_MATERIAL_IDS } from '../../../src/features/fixture-presets/model.ts';
+import { ceilingHeight, presetDimensions, validateConfiguration, defaultPresets, MATERIALS, allowsMaterial, LEGACY_MATERIAL_IDS } from '../../../src/features/fixture-presets/model.ts';
 import { unpackFloor } from '../../../src/features/persistence/package-schema.ts';
 import { preparePalette } from '../../../src/features/palette/palette.ts';
 import { structureDocument } from '../../helpers/structure.ts';
 import { point } from '../../../src/utils/grid.ts';
 import { connectWalls } from '../../../src/features/floorplan/connect.ts';
 import { selectStructure } from '../../../src/features/floorplan/structure-selection.ts';
-import { fixtureHeightIssues, reviewEditedBuildings, updateBuilding } from '../../../src/features/floorplan/buildings.ts';
+import { fixtureCeilingAt, reconcileBuildingHeights, fixtureHeightIssues, reviewEditedBuildings, updateBuilding } from '../../../src/features/floorplan/buildings.ts';
 import { parseFloorplan, validateRegionHeights } from '../../../src/features/floorplan/persistence.ts';
 import { openForConversion } from '../../../src/features/format-converter/package-file.ts';
 import { WorkPackage } from '../../../src/features/persistence/work-package.ts';
@@ -115,6 +115,35 @@ test('戸・窓の素材と大型引手・輪取っ手を保存し、両アプ�
   assert.deepEqual((await WorkPackage.open(saved)).fixturePresets, presets);
   assert.deepEqual((await openForConversion(saved)).fixturePresets, presets);
 });
+
+test('木材32点を戸・窓ともにv14.1で保存して両アプリで復元する',
+  /** 新しい色を別項目にせず、素材IDだけで復元できることを確認する。@param なし @returns 完了 */
+  async () => {
+    const work = await WorkPackage.open(await createPackageZip(sampleFiles()));
+    const presets = defaultPresets();
+    for (const [materialId, item] of Object.entries(MATERIALS)) {
+      if (item.category !== '木材') continue;
+      assert.ok(allowsMaterial('door', materialId));
+      assert.equal(LEGACY_MATERIAL_IDS.has(materialId), materialId === 'wood');
+      for (const list of [presets.doors, presets.windows]) {
+        list.push({id:crypto.randomUUID(), name:item.name, configuration:{
+          sillHeightCm:0, openingHeightCm:120, treatment:'materials', segments:[{materialId,heightCm:120}],
+        }});
+      }
+    }
+    assert.equal(presets.doors.length,33);
+    const saved = await work.replaceFixturePresets(presets);
+    const reopened = await WorkPackage.open(saved);
+    assert.deepEqual(reopened.fixturePresets, presets);
+    assert.deepEqual((await openForConversion(saved)).fixturePresets, presets);
+    const files = await reopened.copyFiles();
+    const decoder = new TextDecoder();
+    assert.deepEqual(JSON.parse(decoder.decode(files.get('manifest.json'))).fileInfo.format,{formatVersion:14,subsetVersion:1});
+    const stored = JSON.parse(decoder.decode(files.get('fixture-presets.json')));
+    for (const preset of [...stored.doors,...stored.windows]) {
+      assert.deepEqual(Object.keys(preset.configuration.segments[0]).sort(),['heightCm','materialId']);
+    }
+  });
 
 test('廃止した建具素材を両アプリで拒否する', /** 廃止IDを別の素材に置換しないことを確認する。@param なし @returns 完了 */ async () => {
   for (const materialId of ['wood-riveted','wood-aged','wood-hinged','earth']) {
@@ -223,5 +252,35 @@ test('地下と上階の建具も各階の高さで検証する',
       assert.throws(/** 表示していない階の超過を検出する。@param なし @returns なし */ () => validateRegionHeights(doc),new RegExp(floor.level+'の窓'));
       building.ceilingHeightCm = 260;
       floor.fixtures = [];
+    }
+  });
+
+test('床に接した塀の戸は追従の有無を問わず保存と天井高変更で実寸を維持する',
+  /** 同じ配置を壁に替えた場合だけ天井超過になることを確認する。@param なし @returns 完了 */
+  async () => {
+    for (const fitToCeiling of [true, false]) {
+      const doc = structureDocument(), root = doc.facilities[0].floorplan!;
+      const fence = { id: 'fence', kind: 'fence' as const, start: point(80,80,4), end: point(96,80,4) };
+      root.walls.push(fence); root.floors['84,80'] = 'wood';
+      const gate = makeTestFixture(fence,4,'door',2,4);
+      gate.configuration = { fitToCeiling, treatment:'opening', sillHeightCm:0, openingHeightCm:260 };
+      root.fixtures.push(gate);
+      assert.equal(fixtureCeilingAt(root,root,gate),null);
+      validateRegionHeights(doc);
+      const blob = new Blob([await encodeFixture(JSON.stringify(doc))]);
+      await validateWorkFixtures(blob);
+      const work = await WorkPackage.open(blob), loaded = await work.loadRegion(work.regions[0].id);
+      const plan = await loadPackageFloorplan(loaded.document,loaded.document.facilities[0],loaded.store);
+      assert.deepEqual(plan.fixtures.at(-1)!.configuration,gate.configuration);
+      root.walls[root.walls.length-1] = {...fence,kind:'wall'};
+      assert.equal(fixtureCeilingAt(root,root,gate),220);
+      assert.throws(/** 壁に設置した場合を検証する。@param なし @returns なし */ () => validateRegionHeights(doc),/260cm.*220cm/);
+      root.walls[root.walls.length-1] = fence;
+      const anchor = {x:10,y:10}, selection = selectStructure(root,1,anchor)!;
+      selection.levels[1]!.walls.push(fence.id);
+      root.buildings = [{id:'A',anchor,label:anchor,name:'母屋',subtitle:'',fontSize:16,ceilingHeightCm:220,needsReview:false,selection}];
+      const next = structuredClone(root); next.buildings![0].ceilingHeightCm = 200;
+      assert.equal(reconcileBuildingHeights(root,next,selection,'height'),false);
+      assert.deepEqual(next.fixtures.at(-1)!.configuration,gate.configuration);
     }
   });

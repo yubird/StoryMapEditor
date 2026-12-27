@@ -19,6 +19,7 @@
 | 操作 | 選択 | ○ | ○ | ○ | [選択と取消](../../../DESIGN.md#共通入力と取消) |
 | 操作 | 消しゴム | ○ | ○ | ○ | [消しゴム](../L5/editor.floorplan-editing.md#消しゴム) |
 | 操作 | 計測 | ○ | ○ | ○ | [計測](../L5/editor.floorplan-editing.md#計測) |
+| 操作 | ポインティング | ○ | ○ | ○ | [ポインティング](../L5/editor.floorplan-editing.md#ポインティング) |
 | 操作 | カット | ― | ― | ○ | [壁・部屋](../L5/editor.floorplan-editing.md#壁部屋) |
 | 地形 | 水域 | ○ | ○ | 1階 | [地形ブラシ](../L5/editor.terrain.md) |
 | 地形 | 森林・林 | ○ | ○ | 1階 | [地形ブラシ](../L5/editor.terrain.md) |
@@ -53,7 +54,7 @@
 | 設置物 | コメント | ○ | ○ | ○ | [設置物](../L5/editor.placements.md) |
 | 設置物 | 目印 | ○ | ― | ― | [設置物](../L5/editor.placements.md) |
 | 設置物 | 地域 | ○ | ― | ― | [設置物](../L5/editor.placements.md) |
-| 設置物 | 行き先 | ― | ○ | ― | [設置物](../L5/editor.placements.md) |
+| 設置物 | 行き先 | ― | ○ | ― | [行き先の設置と表示設定](../L5/editor.text-settings.md#行き先) |
 | 設置物 | 施設 | ― | ○ | ― | [設置物](../L5/editor.placements.md) |
 | 設置物 | 家具 | ― | ― | ○ | [設置物](../L5/editor.placements.md) |
 | 設置物 | 景観 | ― | ― | 1階 | [設置物](../L5/editor.placements.md) |
@@ -110,7 +111,8 @@
 | --- | --- | --- | --- |
 | 実装 | `getToolAvailability`・`updateToolPalette`・`canUsePaletteTool` | 図面・階・選択フィルターなどから表示と受付を判定する | [ツールパレット](../../../src/components/tool-groups.ts) |
 | 実装 | `toolPaletteContext` | 各図面からパレットに渡す条件を組み立てる | [ワールド](../../../src/modes/world/editor.ts)・[地域と間取り](../../../src/app/editor.ts) |
+| 実装 | `renderToolIcon` | ポインティングに hand-click を割り当てる | [tool-icons.ts](../../../src/components/tool-icons.ts) |
 | テスト | アイコン・配置グループ・条件付き設定・両モードの範囲外パンとポインタ基準ズーム | 地域と間取りでの所属グループと設定欄を確認する | [パレット表示](../../../tests/ST/L4/browser/ui.mode-navigation.camera.spec.ts) |
 | テスト | 地域からワールドを経て再入場すると探索・計測・ブラシを解除して選択に戻る | 往復後のパレットと右ペイン、右クリックからの入場を確認する | [モード移動](../../../tests/ST/L4/browser/ui.mode-navigation.spec.ts) |
 | テスト | 各図面で待機中のツールをEscapeで解除し、キー入力を図面に戻す | 待機中の取消と次の入力先を確認する | [モード移動](../../../tests/ST/L4/browser/ui.mode-navigation.spec.ts) |
-| テスト | 編集のツール表示と有効状態をワールド・地域・間取りで切り替える | 各図面の代表ツールと、間取りの2階で水域・線路の再接続が消え、家具が使えることを確認する | [ui.palette.spec.ts](../../../tests/ST/L4/browser/ui.palette.spec.ts) |
+| テスト | 編集のツール表示と有効状態をワールド・地域・間取りで切り替える | 3モードのポインティングと hand-click アイコンを確認し、間取りの2階で水域・線路の再接続が消え、家具が使えることを確認する | [ui.palette.spec.ts](../../../tests/ST/L4/browser/ui.palette.spec.ts) |

@@ -2,10 +2,29 @@
  * @file 施設・敷地のセルから塗りと外周を作り、形状を置き換えるまで再利用する。
  * @see [描画キャッシュ](../../../docs/specs/L4/ui.render-cache.md)
  */
+import { trimmedBounds } from '../placed-assets/shape-bounds.ts';
 import { tileLayer } from '../../models/tile-layer.ts';
 import { CANVAS_METRICS } from './metrics.ts';
 import type { CellKey } from '../../models/map.ts';
 import { cell, key } from '../../utils/grid.ts';
+
+/**
+ * 矩形の塗りと外周に共用する実寸パスを作る。補正のない形状は通常のキャッシュを使う。
+ * @param item 描画する相対形状
+ * @returns 端を補正した矩形のパス
+ */
+export function trimmedPath(item: {
+  cells: CellKey[];
+  rectTrim?: { right: number; bottom: number };
+}): Path2D | undefined {
+  if (!item.rectTrim) {
+    return undefined;
+  }
+  const b = trimmedBounds(item.cells, { x: 0, y: 0 }, item.rectTrim);
+  const path = new Path2D();
+  path.rect(b.x, b.y, b.width, b.height);
+  return path;
+}
 
 interface ShapePaths {
   length: number;

@@ -1,9 +1,13 @@
+/**
+ * @file 家具・景観の実寸と名称を図面と出力画像に描く。
+ * @see [家具・景観・駅と光源](../../../docs/specs/L5/editor.placed-objects.md)
+ */
 import { filteredOpacity } from '../selection-filter/model.ts';
 import { objectDisplayName } from './object-name.ts';
 import { scaledPixels, objectTextStroke } from '../canvas/metrics.ts';
 import { rectangularName } from '../labels/resize.ts';
-import { facilityFillPath } from '../canvas/shape-paths.ts';
-import { shapeBounds } from './shape-bounds.ts';
+import { facilityFillPath, trimmedPath } from '../canvas/shape-paths.ts';
+import { shapeBounds, trimmedBounds } from './shape-bounds.ts';
 import { drawNameText } from '../labels/writing.ts';
 import type { Floorplan } from '../floorplan/model.ts';
 import type { PlanObject } from './objects.ts';
@@ -48,11 +52,19 @@ export function drawObjects(
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(step, step);
-    ctx.fill(facilityFillPath(cells, step));
+    const path = trimmedPath(item);
+    ctx.fill(path ?? facilityFillPath(cells, step));
     ctx.restore();
-    outline(ctx, cells, step, x, y, item.id === selected ? '#226e48' : '#4b4945');
+    outline(ctx, cells, step, x, y, item.id === selected ? '#226e48' : '#4b4945', path);
     if (grid && selected === item.id && rectangularName(item.cells)) {
-      drawSelectionCorner(ctx, shapeBounds(cells), step, x, y, '#226e48');
+      drawSelectionCorner(
+        ctx,
+        item.rectTrim ? trimmedBounds(cells, { x: 0, y: 0 }, item.rectTrim) : shapeBounds(cells),
+        step,
+        x,
+        y,
+        '#226e48',
+      );
     }
     if (!names) {
       ctx.restore();

@@ -54,14 +54,15 @@ async function desktopWorkflow(): Promise<void> {
     await expect(dialog.getByRole('button', { name: '標準的な木戸', exact: true })).toBeVisible();
     await expect(dialog.locator('svg.fixture-preset-preview rect').nth(1)).toHaveAttribute('width', '120'); await expect(dialog.locator('svg.fixture-preset-preview text')).toHaveText(['天井', '床']);
     await dialog.getByRole('button', { name: '追加する' }).click();
-    await dialog.getByRole('button', { name: '木板', exact: true }).click();
-    await dialog.getByRole('button', { name: '木板を削除', exact: true }).click(); await expect(dialog.locator('svg.fixture-preset-preview image')).toHaveCount(0);
+    await dialog.getByRole('button', { name: '木板（白木）', exact: true }).click();
+    await dialog.getByRole('button', { name: '木板（白木）を削除', exact: true }).click(); await expect(dialog.locator('svg.fixture-preset-preview image')).toHaveCount(0);
     await dialog.getByRole('button', { name: 'キャンセル', exact: true }).click();
     await expect(dialog.getByRole('button', { name: '確定', exact: true })).toBeDisabled();
     const before = await readFile(path);
     await expect(dialog).toBeVisible();
     await dialog.getByRole('button', { name: '追加する' }).click();
     await dialog.getByLabel('プリセット名').fill('作業中の木戸');
+    await dialog.getByRole('button', { name: '木板（墨黒）', exact: true }).click();
     await dialog.getByRole('button', { name: '確定', exact: true }).click();
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole('button', { name: '確定', exact: true })).toBeDisabled();
@@ -70,7 +71,8 @@ async function desktopWorkflow(): Promise<void> {
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole('button', { name: '作業中の木戸', exact: true })).toHaveCount(0);
     await page.locator('[data-world-command=redo]').click();
-    await expect(dialog.getByRole('button', { name: '作業中の木戸', exact: true })).toBeVisible();
+    await dialog.getByRole('button', { name: '作業中の木戸', exact: true }).click();
+    await expect(dialog.locator('.preset-summary')).toContainText('木板（墨黒）');
     await page.locator('.extension-panel-rail [data-panel=fixture-presets]').click();
     const canvas = page.getByLabel('ワールド表示キャンバス'), stage = page.locator('.world-stage');
     const zoom = Number((await page.locator('.world-zoom').locator('input').inputValue()).replace('%', '')) / 100, scale = 16 * zoom;
@@ -85,7 +87,8 @@ async function desktopWorkflow(): Promise<void> {
     await open.click();
     await expect(page.locator('#map-canvas')).toBeVisible({ timeout: 30000 });
     await page.locator('.extension-panel-rail').getByRole('button', { name: '建具設定' }).click(); await expect(dialog).toBeVisible();
-    await expect(dialog.getByRole('button', { name: '作業中の木戸', exact: true })).toBeVisible();
+    await dialog.getByRole('button', { name: '作業中の木戸', exact: true }).click();
+    await expect(dialog.locator('.preset-summary')).toContainText('木板（墨黒）');
     await page.locator('.extension-panel-rail [data-panel=fixture-presets]').click();
     await page.locator('.shell .header [data-action=save]').click();
     await expect(page.locator('#status')).toHaveText('保存ファイルを書き出しました。');

@@ -1,11 +1,16 @@
-import { pillarBounds, pillarOverlapsShape } from '../floorplan/pillars.ts';
-import { CANVAS_METRICS, wallMetrics } from '../canvas/metrics.ts';
+/**
+ * @file 家具・景観と壁・塀・柱の重なりを判定し、壁際の矩形の伸縮位置を求める。
+ * @see [家具・景観・駅と光源](../../../docs/specs/L5/editor.placed-objects.md)
+ */
+import { shapeOverlapsBounds } from './shape-bounds.ts';
+import { pillarOverlapsShape } from '../floorplan/pillars.ts';
+import { CANVAS_METRICS } from '../canvas/metrics.ts';
+import { snapTargets, wallBounds, type Edge } from './object-edges.ts';
 import { planWallGeometry } from '../floorplan/render-cache.ts';
-import type { Cell } from '../../models/map.ts';
+import type { Bounds, Cell } from '../../models/map.ts';
 import type { Floorplan } from '../floorplan/model.ts';
-import { cell, key, point, position, rectangle } from '../../utils/grid.ts';
-import { shapeMembership } from '../canvas/shape-index.ts';
-import { objectBounds, type PlanObject } from './objects.ts';
+import { point, position } from '../../utils/grid.ts';
+import { objectBounds, setObjectSize, type PlanObject } from './objects.ts';
 
 /** 壁・塀の図面上の厚さ（m）。描画倍率と独立して配置計算に使う。 */
 export const WALL_THICKNESS_METERS = CANVAS_METRICS.wall.thicknessMeters;
@@ -28,103 +33,11 @@ export function objectOverlapsWall(plan: Floorplan, item: PlanObject): boolean {
   const geometry = planWallGeometry(plan.walls, n);
   for (const wall of plan.walls) {
     const g = geometry.get(wall)!;
-    const dx = Math.sign(g.end.x - g.start.x);
-    const dy = Math.sign(g.end.y - g.start.y);
-    const a = { x: g.start.x - dx * (g.junctionStart ? half : 0), y: g.start.y - dy * (g.junctionStart ? half : 0) };
-    const b = { x: g.end.x + dx * (g.junctionEnd ? half : 0), y: g.end.y + dy * (g.junctionEnd ? half : 0) };
-    const horizontal = a.y === b.y;
-    const left = horizontal ? Math.min(a.x, b.x) : a.x - half;
-    const right = horizontal ? Math.max(a.x, b.x) : a.x + half;
-    const top = horizontal ? a.y - half : Math.min(a.y, b.y);
-    const bottom = horizontal ? a.y + half : Math.max(a.y, b.y);
-    for (const value of item.cells) {
-      const at = cell(value);
-      const x = origin.x + at.x;
-      const y = origin.y + at.y;
-      if (x < right - EPSILON && x + 1 > left + EPSILON && y < bottom - EPSILON && y + 1 > top + EPSILON) {
-        return true;
-      }
+    if (shapeOverlapsBounds(item, origin, wallBounds(g, half))) {
+      return true;
     }
   }
   return false;
-}
-/**
- * 外周の辺を壁表面へ合わせる補正候補を求める。
- * @param plan 間取り
- * @param item 候補
- * @param scale 1mの画素数
- * @returns 軸別の補正候補
- */
-export function wallSnapOffsets(
-  plan: Floorplan,
-  item: PlanObject,
-  scale: number,
-): { xs: Set<number>; ys: Set<number> } {
-  const n = plan.division;
-  const origin = position(item.origin, n);
-  const half = wallMetrics(scale, n).halfCells;
-  const threshold = wallMetrics(scale, n).snapCells;
-  // セル境界へ丸めた家具を壁中心線から表面へ逃がす距離は、拡大時も必ず確保する。
-  const xs = new Set<number>();
-  const ys = new Set<number>();
-  const occupied = shapeMembership(item.cells);
-  for (const wall of plan.walls) {
-    const a = position(wall.start, n);
-    const b = position(wall.end, n);
-    const horizontal = a.y === b.y;
-    for (const value of item.cells) {
-      const at = cell(value);
-      const x = origin.x + at.x;
-      const y = origin.y + at.y;
-      for (const side of [-1, 1]) {
-        const neighbor = horizontal ? key(at.x, at.y + side) : key(at.x + side, at.y);
-        if (occupied.has(neighbor)) {
-          continue;
-        }
-        const first = horizontal ? x : y;
-        const low = horizontal ? Math.min(a.x, b.x) : Math.min(a.y, b.y);
-        const high = horizontal ? Math.max(a.x, b.x) : Math.max(a.y, b.y);
-        if (first + 1 <= low + EPSILON || first >= high - EPSILON) {
-          continue;
-        }
-        const edge = (horizontal ? y : x) + (side > 0 ? 1 : 0);
-        const surface = (horizontal ? a.y : a.x) - side * half;
-        const delta = surface - edge;
-        if (Math.abs(delta) <= threshold + EPSILON) {
-          (horizontal ? ys : xs).add(delta);
-        }
-      }
-    }
-  }
-  const pillarThreshold = wallMetrics(scale, n).snapCells;
-  for (const pillar of plan.pillars ?? []) {
-    const b = pillarBounds(pillar, n);
-    for (const value of item.cells) {
-      const at = cell(value);
-      const x = origin.x + at.x;
-      const y = origin.y + at.y;
-      for (const side of [-1, 1]) {
-        for (const axis of ['x', 'y'] as const) {
-          if (occupied.has(key(at.x + (axis === 'x' ? side : 0), at.y + (axis === 'y' ? side : 0)))) {
-            continue;
-          }
-          const start = axis === 'x' ? y : x;
-          const low = axis === 'x' ? b.y : b.x;
-          const high = low + (axis === 'x' ? b.height : b.width);
-          if (start >= high || start + 1 <= low) {
-            continue;
-          }
-          const target = axis === 'x' ? (side > 0 ? b.x : b.x + b.width) : side > 0 ? b.y : b.y + b.height;
-          const current = (axis === 'x' ? x : y) + (side > 0 ? 1 : 0);
-          const delta = target - current;
-          if (Math.abs(delta) <= pillarThreshold + EPSILON) {
-            (axis === 'x' ? xs : ys).add(delta);
-          }
-        }
-      }
-    }
-  }
-  return { xs, ys };
 }
 /**
  * 名前の絶対座標が図面内にあるか調べる。
@@ -136,44 +49,112 @@ export function objectLabelInside(plan: Floorplan, at: Cell): boolean {
   return at.x >= 0 && at.y >= 0 && at.x < plan.cols * plan.division && at.y < plan.rows * plan.division;
 }
 
+interface Span {
+  start: number;
+  size: number;
+  face?: Edge;
+}
+
 /**
- * 矩形を分割刻みで伸縮する。右・下の壁に接していればその辺を固定し、名前も本体に追従する。
- * @param plan 間取り
- * @param item 元の矩形
- * @param width 新しい幅（分割セル数）
- * @param height 新しい高さ（分割セル数）
- * @returns サイズ変更候補
+ * 直交方向にも長さのある接触だけを認める。
+ * @param face 吸着面。分割刻みのときは未指定
+ * @param span 直交方向の候補範囲
+ * @returns 接触条件を満たすか
+ */
+function touches(face: Edge | undefined, span: Span): boolean {
+  return !face || Math.min(face.end, span.start + span.size) - Math.max(face.start, span.start) > EPSILON;
+}
+
+/**
+ * 片側が接していれば固定し、反対側の辺を合わせられる実寸と分割刻みの候補を返す。
+ * @param axis 伸縮軸
+ * @param box 元の実寸
+ * @param requested ドラッグで指定した長さ
+ * @param faces 周辺の外周
+ * @param limit 吸着距離
+ * @returns 固定辺を基準とした伸縮候補
+ */
+function spans(axis: Edge['axis'], box: Bounds, requested: number, faces: Edge[], limit: number): Span[] {
+  const start = box[axis];
+  const size = axis === 'x' ? box.width : box.height;
+  if (Math.abs(requested - size) < EPSILON) {
+    return [{ start, size }];
+  }
+  const other = axis === 'x' ? { start: box.y, size: box.height } : { start: box.x, size: box.width };
+  const end = start + size;
+  let atStart = false;
+  let atEnd = false;
+  for (const face of faces) {
+    if (face.axis !== axis || !touches(face, other)) {
+      continue;
+    }
+    if (face.side === 1 && Math.abs(start - face.at) < EPSILON) {
+      atStart = true;
+    }
+    if (face.side === -1 && Math.abs(end - face.at) < EPSILON) {
+      atEnd = true;
+    }
+  }
+  const reverse = atEnd && !atStart;
+  const options: Span[] = [];
+  for (const face of faces) {
+    if (face.axis !== axis || face.side !== (reverse ? 1 : -1)) {
+      continue;
+    }
+    const length = reverse ? end - face.at : face.at - start;
+    if (length > EPSILON && Math.abs(length - requested) <= limit + EPSILON) {
+      options.push({ start: reverse ? face.at : start, size: length, face });
+    }
+  }
+  const grid = Math.max(1, Math.round(requested));
+  options.push({ start: reverse ? end - grid : start, size: grid });
+  return options;
+}
+
+/**
+ * 右下ハンドルで指定した実寸を、壁面・柱面・同種の辺または分割刻みに合わせる。
+ * @param plan 編集階
+ * @param item 操作開始時の矩形
+ * @param width 指定幅（分割セル）
+ * @param height 指定高さ（分割セル）
+ * @returns 位置・寸法を反映した候補。配置条件は編集側で確定前に検証する
  */
 export function resizeObjectAtWalls(plan: Floorplan, item: PlanObject, width: number, height: number): PlanObject {
   const n = plan.division;
   const b = objectBounds(item, n);
-  const origin = position(item.origin, n);
-  const half = (WALL_THICKNESS_METERS * n) / 2;
-  let right = false;
-  let bottom = false;
-  for (const wall of plan.walls) {
-    const a = position(wall.start, n);
-    const end = position(wall.end, n);
-    if (
-      a.x === end.x &&
-      Math.abs(b.x + b.width - (a.x - half)) < EPSILON &&
-      b.y < Math.max(a.y, end.y) &&
-      b.y + b.height > Math.min(a.y, end.y)
-    ) {
-      right = true;
-    }
-    if (
-      a.y === end.y &&
-      Math.abs(b.y + b.height - (a.y - half)) < EPSILON &&
-      b.x < Math.max(a.x, end.x) &&
-      b.x + b.width > Math.min(a.x, end.x)
-    ) {
-      bottom = true;
+  const limit = CANVAS_METRICS.objectSnap.gridRoundingCells;
+  const dx = Math.abs(width - b.width) + limit;
+  const dy = Math.abs(height - b.height) + limit;
+  const targets = snapTargets(
+    plan,
+    item,
+    { x: b.x - dx, y: b.y - dy, width: b.width + 2 * dx, height: b.height + 2 * dy },
+    (WALL_THICKNESS_METERS * n) / 2,
+  );
+  const faces = [...targets.walls, ...targets.pillars, ...targets.objects];
+  const xs = spans('x', b, width, faces, limit);
+  const ys = spans('y', b, height, faces, limit);
+  let best = b;
+  let count = -1;
+  let distance = Infinity;
+  for (const x of xs) {
+    for (const y of ys) {
+      if (!touches(x.face, y) || !touches(y.face, x)) {
+        continue;
+      }
+      const hits = Number(!!x.face) + Number(!!y.face);
+      const delta = Math.hypot(x.size - width, y.size - height);
+      if (hits > count || (hits === count && delta < distance)) {
+        count = hits;
+        distance = delta;
+        best = { x: x.start, y: y.start, width: x.size, height: y.size };
+      }
     }
   }
-  return {
-    ...item,
-    origin: point(origin.x + (right ? b.width - width : 0), origin.y + (bottom ? b.height - height : 0), n),
-    cells: rectangle({ x: 0, y: 0 }, { x: width - 1, y: height - 1 }),
-  };
+  if (best.width === b.width && best.height === b.height) {
+    return { ...item };
+  }
+  const candidate = { ...item, origin: point(best.x, best.y, n) };
+  setObjectSize(candidate, best.width, best.height);
+  return candidate;
 }

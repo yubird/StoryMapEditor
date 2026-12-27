@@ -9,14 +9,15 @@ import { extractFile, listPackage } from '@electron/asar';
 import { launchConverter, recordSaveDialogs } from '../../../../helpers/desktop-converter.ts';
 import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { approveOpen, approveSave, invokeMenu, expectHelpTitleBar } from '../../../../helpers/desktop-editor.ts';
+import { aboutPanelState, captureAboutPanel, approveOpen, approveSave, invokeMenu, expectHelpTitleBar } from '../../../../helpers/desktop-editor.ts';
 import { pngPath } from '../../../../helpers/evidence.ts';
 import { selectChoice } from '../../../../helpers/dropdown.ts';
 import { officialSamplePath } from '../../../../../scripts/official-sample.ts';
 import { createPackageZip } from '../../../../../src/features/persistence/package-zip.ts';
+import { TILED_WORK_FORMAT } from '../../../../../src/features/persistence/package-format.ts';
 import { WorkPackage } from '../../../../../src/features/persistence/work-package.ts';
 
-test('変換アプリのOSメニューは日本語で必要な操作だけを表示する', /** 製品版のメニュー構成を照合する。@param なし @returns 完了 */ async () => {
+test('変換アプリのOSメニューは日本語で必要な操作だけを表示する', /** 製品版のメニュー構成とAboutの版・変換先を照合する。@param なし @returns 完了 */ async () => {
   const app = await launchConverter();
   try {
     await app.firstWindow();
@@ -32,6 +33,22 @@ test('変換アプリのOSメニューは日本語で必要な操作だけを表
       StoryMapConverter: ['StoryMapConverterについて', 'ライセンス', 'StoryMapConverterを隠す', 'StoryMapConverterを終了'],
       編集: ['カット', 'コピー', 'ペースト', 'すべて選択'],
       ウィンドウ: ['最小化', 'ウィンドウを閉じる'],
+    });
+    const archive = 'release/StoryMapConverter-darwin-arm64/StoryMapConverter.app/Contents/Resources/app.asar';
+    const { version } = JSON.parse(await readFile('package.json', 'utf8'));
+    expect(JSON.parse(extractFile(archive, 'dist/about.json').toString())).toEqual({
+      applicationVersion: version, dataFormat: TILED_WORK_FORMAT,
+    });
+    await app.evaluate(captureAboutPanel);
+    await app.evaluate(invokeMenu, 'about');
+    const { formatVersion, subsetVersion } = TILED_WORK_FORMAT;
+    await expect.poll(/** OSに渡したバージョン表示を読む。@param なし @returns 表示状態 */ () => app.evaluate(aboutPanelState)).toMatchObject({
+      shown: 1, version,
+      options: {
+        applicationName: 'StoryMapConverter',
+        applicationVersion: `${version}\n変換先フォーマット v${formatVersion}.${subsetVersion}`,
+        version: '', credits: '',
+      },
     });
   } finally { await app.close(); }
 });
@@ -96,7 +113,7 @@ test('通常の形式変換では再検証成功後にだけ保存先を一度�
     await open.click();
     await run.click();
     await expect(page.locator('#status')).toHaveText('保存しました　' + path, { timeout: 30000 });
-    expect(await prompts.jsonValue()).toEqual([original.replace(/\.smepkg$/, '-v14.0-2km.smepkg')]);
+    expect(await prompts.jsonValue()).toEqual([original.replace(/\.smepkg$/, '-v14.1-2km.smepkg')]);
     expect((await WorkPackage.open(new Blob([await readFile(path)]))).drawingBase().info).toEqual(work.drawingBase().info);
   } finally { await app.close(); }
 });
@@ -111,7 +128,7 @@ test('独立起動・保存取消・実行の排他・1kmへの移行と再読�
     await app.evaluate(approveOpen, original);
     await page.locator('#open wa-button').click();
     await expect(page.locator('tbody tr').first()).toContainText('v12.0');
-    await expect(page.locator('tbody tr').first()).toContainText('v14.0');
+    await expect(page.locator('tbody tr').first()).toContainText('v14.1');
     await selectChoice(page.locator('#scale'), '1');
     await expect(page.locator('wa-dropdown-item').last()).toBeHidden();
     await expect(page.locator('tbody')).toContainText('940 × 580');
@@ -131,7 +148,7 @@ test('独立起動・保存取消・実行の排他・1kmへの移行と再読�
     const prompts = await app.evaluateHandle(recordSaveDialogs);
     await run.dblclick();
     await expect(page.locator('#status')).toContainText('保存しました', { timeout: 40000 });
-    expect(await prompts.jsonValue()).toEqual([original.replace(/\.smepkg$/, '-v14.0-1km.smepkg')]);
+    expect(await prompts.jsonValue()).toEqual([original.replace(/\.smepkg$/, '-v14.1-1km.smepkg')]);
     const result = await WorkPackage.open(new Blob([await readFile(path)]));
     expect(result.drawingBase().info).toMatchObject({ cellKilometers: 1, cols: 940, rows: 580 });
     expect(before.equals(await readFile(original))).toBeTruthy();

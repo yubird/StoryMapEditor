@@ -404,7 +404,7 @@ async function renderOutputs(): Promise<{ line: number; background: number; pngL
 }
 test('線路の細い黄色線・背景の保持とPNG出力', outputWorkflow);
 
-/** 3モードのPNGを読み戻し基準線・分割線・建物名を採色する。@param なし @returns 倍率別の線と建物の表示結果 */
+/** 3モードのPNGを読み戻し基準線・分割線・家具・建物名を採色する。@param なし @returns 倍率別の線と家具・建物の表示結果 */
 async function imageSamples() {
   const root='/src/features/';
   const {createDocument,addFacility}=await import(root+'map/document.ts');
@@ -449,6 +449,14 @@ async function imageSamples() {
       grids.push([mode,scale,grid,ink(2,2,48,48)>0,scale>=23 && ink(4,3,4,2)>0]);
     }
   }
+  // 幅8.25、高さ3.5分割セルの右端は260px、下端は184px。切り上げた端は背景色を保つ。
+  const {makeObject,setObjectSize}=await import(root+'placed-assets/objects.ts');
+  const desk=makeObject('furniture',2,2,4);
+  setObjectSize(desk,8.25,3.5);
+  plan.objects=[desk];
+  await sample('floorplan',64,false);
+  const furniture=[ink(254,178,3,3),ink(264,150,3,3),ink(150,187,3,3)];
+  plan.objects=[];
   plan.buildings=[{name:'本館',subtitle:'別称',fontSize:16,label:{x:32,y:32},needsReview:true,
     selection:{levels:{1:{floors:rectangle({x:12,y:12},{x:51,y:51}),walls:[],pillars:[],site:[]}}}}];
   await sample('floorplan',32,false);
@@ -458,7 +466,7 @@ async function imageSamples() {
   const review=canvas.toDataURL();
   plan.buildings[0].needsReview=false;
   await sample('floorplan',32,false,true);
-  return {grids,off,name,note,outside,same:review===canvas.toDataURL()};
+  return {grids,furniture,off,name,note,outside,same:review===canvas.toDataURL()};
 }
 /** 出力画像上の方眼しきい値と登録表示の除外を確認する。@param fixture ブラウザ @returns 完了 */
 async function verifySamples({page}:{page:Page}) {
@@ -467,6 +475,7 @@ async function verifySamples({page}:{page:Page}) {
   for (const [mode,scale,grid,base,division] of samples.grids) {
     expect([base,division],String([mode,scale,grid])).toEqual([grid && Number(scale)>=6,grid && mode!=='world' && Number(scale)>=24]);
   }
+  expect(samples.furniture).toEqual([9,0,0]);
   expect(samples).toMatchObject({off:0,outside:0,same:true});
   expect(samples.name).toBeGreaterThan(0);
   expect(samples.note).toBeGreaterThan(0);

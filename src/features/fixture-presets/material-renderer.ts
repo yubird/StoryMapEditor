@@ -1,7 +1,15 @@
 import parts from '../../assets/fixture-materials/parts.svg?raw';
 import fittings from '../../assets/fixture-materials/handles.svg?raw';
-import { HANDLES, type Handle, type MaterialId } from './model.ts';
-import { bambooScreen, komai, muso, singlePanel } from './material-wood.ts';
+import {
+  MATERIALS,
+  type WoodColor,
+  type WoodShape,
+  type WoodMaterialId,
+  HANDLES,
+  type Handle,
+  type MaterialId,
+} from './model.ts';
+import { bambooScreen, komai, muso, paintWood, singlePanel } from './material-wood.ts';
 import { ironPlate, plaster, stainedGlass } from './material-finishes.ts';
 
 const patterns = {
@@ -48,16 +56,16 @@ type Frame = 'wood' | 'dark' | 'black' | 'iron' | 'integral';
 type LayeredAsset = [base: Part, frame: Frame, decoration?: Part[], cutout?: Part];
 type Asset =
   LayeredAsset | { draw: (height: number, variant?: boolean) => string; minHeight?: number; variant?: boolean };
-const assets: Record<MaterialId, Asset | null> = {
-  wood: ['boards', 'wood'],
-  'wood-horizontal': ['horizontal', 'wood'],
-  'wood-panel': { draw: singlePanel },
-  'wood-banded': ['boards', 'wood', ['bands']],
-  'wood-peep': ['boards', 'wood', [], 'peep'],
-  'wood-banded-peep': ['boards', 'wood', ['bands'], 'peep'],
-  'wood-oiled': ['oiled', 'integral'],
-  'wood-studded': ['oiled', 'integral', ['studs']],
-  'wood-strapped': ['oiled', 'integral', ['strap']],
+const woodAssets: Record<Exclude<WoodShape, 'panel'>, LayeredAsset> = {
+  boards: ['boards', 'wood'],
+  horizontal: ['horizontal', 'wood'],
+  banded: ['boards', 'wood', ['bands']],
+  peep: ['boards', 'wood', [], 'peep'],
+  bandedPeep: ['boards', 'wood', ['bands'], 'peep'],
+  studded: ['oiled', 'wood', ['studs']],
+  strapped: ['oiled', 'wood', ['strap']],
+};
+const assets: Record<Exclude<MaterialId, WoodMaterialId>, Asset | null> = {
   shoji: ['paper', 'wood', ['screen']],
   'lattice-shoji': ['paper', 'wood', ['screen', 'heavy']],
   'shoji-horizontal': ['paper', 'wood', ['fine']],
@@ -120,9 +128,10 @@ function svgUrl(box: string, content: string, aspect = 'none'): string {
  * @param box 表示範囲
  * @param content 合成内容
  * @param aspect 画像枠との縦横比の合わせ方
+ * @param color 木材のときに指定する色
  * @returns 画像URL
  */
-function imageUrl(doc: Document, box: string, content: string, aspect = 'none'): string {
+function imageUrl(doc: Document, box: string, content: string, aspect = 'none', color?: WoodColor): string {
   const used = new Set<string>();
   // 段の寸法に合わせて組み立てたマスクなどは既に画像内にある。
   for (const local of content.matchAll(/id="([\w-]+)"/g)) {
@@ -150,26 +159,29 @@ function imageUrl(doc: Document, box: string, content: string, aspect = 'none'):
     }
     return defs;
   }
-  return svgUrl(box, `<defs>${dependencies(content)}</defs>${content}`, aspect);
+  const svg = `<defs>${dependencies(content)}</defs>${content}`;
+  return svgUrl(box, color ? paintWood(svg, color) : svg, aspect);
 }
 
 /**
  * 鋲と金具を板の高さに合わせて並べ、短い段では鋲の丸みを保って縮小する。
  * @param part 金具の種類
  * @param height 段の高さ
+ * @param w 四方の枠幅
  * @returns 金具のSVG
  */
-function woodHardware(part: Hardware, height: number): string {
-  const scale = Math.min(1, height / 50);
+function woodHardware(part: Hardware, height: number, w: number): string {
+  const inner = height - 2 * w;
+  const scale = Math.min(1, inner / 50);
   let content = '';
   for (const row of [32, 148]) {
-    const y = (height * row) / 180;
+    const y = w + (inner * row) / 180;
     if (part === 'strap') {
       content += `<use xlink:href="#part-strap" transform="translate(0 ${y}) scale(1 ${scale})"/>`;
     }
     const size = part === 'studs' ? 0.82 : 1;
     for (let i = 0; i < 8; i++) {
-      content += `<use xlink:href="#oak-stud" transform="translate(${i * 15 + 7.5} ${y}) scale(${size * scale})"/>`;
+      content += `<use xlink:href="#oak-stud" transform="translate(${w + ((120 - 2 * w) * (i + 0.5)) / 8} ${y}) scale(${size * scale})"/>`;
     }
   }
   return content;
@@ -215,7 +227,7 @@ function tintedPaper(pattern: Pattern, h: number): string {
  */
 function layer(part: Part, height: number, frameWidth: number): string {
   if (part === 'studs' || part === 'strap') {
-    return woodHardware(part, height);
+    return woodHardware(part, height, frameWidth);
   }
   if (Object.hasOwn(patterns, part)) {
     return tintedPaper(part as Pattern, height);
@@ -226,6 +238,9 @@ function layer(part: Part, height: number, frameWidth: number): string {
     return `<g transform="scale(1 ${height / 82})">${use}</g>`;
   }
   const inner = height - 2 * frameWidth;
+  if (part === 'oiled') {
+    return `<g transform="translate(${frameWidth} ${frameWidth}) scale(${(120 - 2 * frameWidth) / 120} ${inner / 120})">${use}</g>`;
+  }
   if (part === 'screen' || part === 'fine' || part === 'heavy') {
     // 格子付き障子の太い横桟と中央の組子をそろえるため、通常の障子は偶数に分割する。
     const rows = part === 'fine' ? Math.round(inner / 8) : 2 * Math.round(inner / 28);
@@ -280,18 +295,38 @@ function layer(part: Part, height: number, frameWidth: number): string {
 }
 
 /**
+ * 木材は形状ごとに部品を共有し、標準の木板だけは白木の板目と他色の節付き縦板を使い分ける。
+ * @param id 素材ID
+ * @returns 描画方法と部品の構成
+ */
+function materialAsset(id: MaterialId): Asset | null {
+  const item = MATERIALS[id];
+  if (item.category !== '木材') {
+    return assets[id as keyof typeof assets];
+  }
+  if (item.shape === 'panel') {
+    return { draw: singlePanel.bind(null, item.color) };
+  }
+  if (item.shape === 'boards' && item.color !== '白木') {
+    return ['oiled', 'wood'];
+  }
+  return woodAssets[item.shape];
+}
+
+/**
  * 正面図の左右の枠幅を返す。
  * @param id 素材ID
  * @param height 段の高さcm
  * @returns 幅120の正面図での片側の枠幅
  */
 export function materialFrameWidth(id: MaterialId, height: number): number {
-  const asset = assets[id];
+  const asset = materialAsset(id);
   if (!asset) {
     return 0;
   }
   if ('draw' in asset) {
-    if (id === 'wood-panel') {
+    const item = MATERIALS[id];
+    if (item.category === '木材' && item.shape === 'panel') {
       return Math.min(8, height * 0.18);
     }
     if (id === 'muso') {
@@ -302,10 +337,6 @@ export function materialFrameWidth(id: MaterialId, height: number): number {
   const frame = asset[1];
   if (asset[0] === 'awning') {
     return 0.75;
-  }
-  // オイル木板の両端は鋲を打つ余白として木肌を残す。
-  if (asset[0] === 'oiled') {
-    return 5;
   }
   // 光線の枠はSVG部品内の幅320に対して左右各9。
   if (frame === 'integral') {
@@ -321,7 +352,7 @@ export function materialFrameWidth(id: MaterialId, height: number): number {
  * @returns 画像URL、開放なら空文字
  */
 export function materialImage(id: MaterialId, height: number): string {
-  const asset = assets[id];
+  const asset = materialAsset(id);
   if (!asset) {
     return '';
   }
@@ -370,7 +401,8 @@ function layeredImage(id: MaterialId, height: number, [base, frame, decoration =
       <rect width="120" height="${w}" fill="${rail}"/><rect y="${height - w}" width="120" height="${w}" fill="${rail}"/>
       <rect x="${w}" y="${w}" width="${120 - 2 * w}" height="${height - 2 * w}" fill="none" stroke="#3e281d" stroke-width=".8"/>`;
   }
-  return imageUrl(library, '0 0 120 ' + height, content);
+  const item = MATERIALS[id];
+  return imageUrl(library, '0 0 120 ' + height, content, 'none', item.category === '木材' ? item.color : undefined);
 }
 
 /**

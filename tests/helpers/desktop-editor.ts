@@ -13,6 +13,23 @@ import { TILED_WORK_FORMAT } from '../../src/features/persistence/work-tiles.ts'
 
 export const PUBLIC_SAMPLE_FIXTURE = officialSamplePath(TILED_WORK_FORMAT);
 
+export interface NativeAboutState { options: Electron.AboutPanelOptionsOptions | null; shown: number }
+
+/** OS標準About画面へ渡す表示内容を記録する。@param electron Electron API @returns なし */
+export function captureAboutPanel({ app }: typeof import('electron')): void {
+  const target = app as typeof app & { aboutTestState: NativeAboutState }; target.aboutTestState = { options: null, shown: 0 };
+  /** ネイティブ画面へ設定する内容を保持する。@param options 表示内容 @returns なし */
+  function configured(options: Electron.AboutPanelOptionsOptions): void { target.aboutTestState.options = options; }
+  /** ネイティブ画面の表示要求を数える。@param なし @returns なし */
+  function shown(): void { target.aboutTestState.shown++; }
+  app.setAboutPanelOptions = configured; app.showAboutPanel = shown;
+}
+
+/** About画面への表示要求と実行中のアプリ番号を取得する。@param electron Electron API @returns 表示要求と実行版 */
+export function aboutPanelState({ app }: typeof import('electron')): NativeAboutState & { version: string } {
+  return { ...(app as typeof app & { aboutTestState: NativeAboutState }).aboutTestState, version: app.getVersion() };
+}
+
 /** 同梱ヘルプの独立表示と、タイトルのドラッグ領域とリンクの分離を調べる。@param application 試験対象アプリ @param page 操作ガイドまたはライセンス @returns 完了 */
 export async function expectHelpTitleBar(application: ElectronApplication, page: Page): Promise<void> {
   const window = await application.browserWindow(page);

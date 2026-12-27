@@ -3,7 +3,13 @@ import { themedButton } from '../../components/themed-button.ts';
 import { themedSwitch } from '../../components/themed-switch.ts';
 import { mountDropdown, syncDropdown } from '../../components/themed-dropdown.ts';
 import { WORLD_SCALES } from '../../modes/world/config.ts';
-import { formatNumber, preview, type Summary, type Options } from '../../features/format-converter/world-scale.ts';
+import {
+  LATEST_FORMAT as latest,
+  formatNumber,
+  preview,
+  type Summary,
+  type Options,
+} from '../../features/format-converter/world-scale.ts';
 import type { Request, Result } from '../../features/format-converter/conversion.worker.ts';
 import type { Repair } from '../../features/format-converter/repair.ts';
 import './style.css';
@@ -31,7 +37,6 @@ const scale = element('scale') as HTMLSelectElement;
 const open = themedButton('作品を開く', choose);
 const run = themedButton('実行', execute, true);
 const back = themedButton('戻る', leaveRepair);
-const latest = '14.0';
 const migrate = themedSwitch('最新バージョン（v' + latest + '）に変換', true);
 const check = themedSwitch('構造エラーをチェックする', true);
 const approve = themedSwitch('広域モードの利用を承認する', false);

@@ -1,5 +1,7 @@
 import { validateUserPresetCount } from '../../models/presets.ts';
 import {
+  referenceCeilingHeight,
+  MAX_CEILING_CM,
   defaultPresets,
   validateConfiguration,
   validatePresetName,
@@ -32,6 +34,9 @@ function object(value: unknown): Record<string, unknown> {
  */
 export function parseConfiguration(kind: FixtureKind, value: unknown, windowTopLimit?: number): Configuration {
   const raw = object(value);
+  if ('referenceCeilingHeightCm' in raw) {
+    throw new Error('基準天井高は戸のプリセットに指定してください。');
+  }
   if (typeof raw.sillHeightCm !== 'number' || typeof raw.openingHeightCm !== 'number') {
     throw new Error('開口部の高さが不正です。');
   }
@@ -81,9 +86,10 @@ export function parseConfiguration(kind: FixtureKind, value: unknown, windowTopL
  * 保存したユーザープリセットを検証し、アプリの標準設定と結合する。
  * @param value 保存値
  * @param windowTopLimit 保存形式に応じた窓上端の上限
+ * @param extendedDoors 戸の基準天井高と300cmまでの追従設定を受理するか
  * @returns 標準設定を含む一覧
  */
-export function parsePresets(value: unknown, windowTopLimit?: number): PresetCollection {
+export function parsePresets(value: unknown, windowTopLimit?: number, extendedDoors = true): PresetCollection {
   const raw = object(value);
   const defaults = defaultPresets();
   const ids = new Set<string>();
@@ -107,11 +113,19 @@ export function parsePresets(value: unknown, windowTopLimit?: number): PresetCol
         throw new Error('建具プリセットのIDまたは名称が不正です。');
       }
       validatePresetName(item.name, names);
-      const preset = {
+      const door = kind === 'door' && extendedDoors;
+      const preset: Preset = {
         id: item.id,
         name: item.name,
-        configuration: parseConfiguration(kind, item.configuration, windowTopLimit),
+        configuration: parseConfiguration(kind, item.configuration, door ? MAX_CEILING_CM : windowTopLimit),
       };
+      if ('referenceCeilingHeightCm' in item) {
+        preset.referenceCeilingHeightCm = referenceCeilingHeight(
+          door,
+          preset.configuration,
+          item.referenceCeilingHeightCm,
+        );
+      }
       ids.add(item.id);
       names.push(item.name);
       result.push(preset);

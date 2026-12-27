@@ -19,7 +19,7 @@ test('作品の通常読込は不正な形式番号と未対応の番号の組�
     { formatVersion: 7, subsetVersion: -1 },
     { formatVersion: 7, subsetVersion: Number.MAX_SAFE_INTEGER + 1 },
   ];
-  const unsupported = [0, 1, 2, 3].map(/** 旧作品の形式番号を作る。@param subsetVersion サブセット番号 @returns 未対応の組 */ subsetVersion => ({ formatVersion: 9, subsetVersion })).concat([{ formatVersion: 12, subsetVersion: 0 }, { formatVersion: 13, subsetVersion: 3 }, { formatVersion: 14, subsetVersion: 1 }, { formatVersion: 13, subsetVersion: 0 }, { formatVersion: 13, subsetVersion: 1 }, { formatVersion: 15, subsetVersion: 0 }, { formatVersion: 12, subsetVersion: 1 }, { formatVersion: 11, subsetVersion: 0 }, { formatVersion: 11, subsetVersion: 1 }, { formatVersion: 10, subsetVersion: 0 }, { formatVersion: 10, subsetVersion: 1 }, { formatVersion: 8, subsetVersion: 0 }, { formatVersion: 9, subsetVersion: 4 }, { formatVersion: 6, subsetVersion: 1 }, { formatVersion: 7, subsetVersion: 0 }, { formatVersion: 7, subsetVersion: 1 }, { formatVersion: 8, subsetVersion: 1 }]);
+  const unsupported = [0, 1, 2, 3].map(/** 旧作品の形式番号を作る。@param subsetVersion サブセット番号 @returns 未対応の組 */ subsetVersion => ({ formatVersion: 9, subsetVersion })).concat([{ formatVersion: 12, subsetVersion: 0 }, { formatVersion: 13, subsetVersion: 3 }, { formatVersion: 14, subsetVersion: 2 }, { formatVersion: 13, subsetVersion: 0 }, { formatVersion: 13, subsetVersion: 1 }, { formatVersion: 15, subsetVersion: 0 }, { formatVersion: 12, subsetVersion: 1 }, { formatVersion: 11, subsetVersion: 0 }, { formatVersion: 11, subsetVersion: 1 }, { formatVersion: 10, subsetVersion: 0 }, { formatVersion: 10, subsetVersion: 1 }, { formatVersion: 8, subsetVersion: 0 }, { formatVersion: 9, subsetVersion: 4 }, { formatVersion: 6, subsetVersion: 1 }, { formatVersion: 7, subsetVersion: 0 }, { formatVersion: 7, subsetVersion: 1 }, { formatVersion: 8, subsetVersion: 1 }]);
   for (const [formats, reason] of [[invalidFormats, /番号が不正/], [unsupported, /対応していない作品の保存形式/]] as const) {
     for (const format of formats) {
       const blob = await changedZip('manifest.json', /** 形式番号を試験値へ差し替える。@param manifest マニフェスト @returns なし */ manifest => { manifest.fileInfo.format = format; });
@@ -30,12 +30,12 @@ test('作品の通常読込は不正な形式番号と未対応の番号の組�
 
 test('本体はv12.0を拒否し、変換アプリだけが旧形式を検証できる', /** 旧形式を本体経由で再保存できないことも検証する。@param なし @returns 完了 */ async () => {
   const input = await createPackageZip(sampleFiles(0, 12));
-  await assert.rejects(WorkPackage.open(input), /v12.0.*StoryMapConverter.*v14.0/);
+  await assert.rejects(WorkPackage.open(input), /v12\.0.*StoryMapConverter.*v14\.0・v14\.1/);
   const work = await openForConversion(input);
   await assert.rejects(work.encodeWorld(work.drawingBase(), new Date().toISOString()), /v12.0/);
 });
 
-test('v13.0からの変換後はv14.0でワールドの位置指定を維持する', /** ワールドの再保存と地域保存の両経路を確認する。@param なし @returns 完了 */ async () => {
+test('v13.0からの変換後はv14.1でワールドの位置指定を維持する', /** ワールドの再保存と地域保存の両経路を確認する。@param なし @returns 完了 */ async () => {
   const timestamp = '2026-12-13T00:00:00.000Z', decoder = new TextDecoder();
   const input = await createPackageZip(sampleFiles(0, 13, true));
   await assert.rejects(WorkPackage.open(input), /StoryMapConverter/);
@@ -48,7 +48,7 @@ test('v13.0からの変換後はv14.0でワールドの位置指定を維持す�
   for (const saved of [world, region]) {
     const files = await saved.copyFiles();
     const manifest = JSON.parse(decoder.decode(files.get('manifest.json')));
-    assert.deepEqual(manifest.fileInfo.format, { formatVersion: 14, subsetVersion: 0 });
+    assert.deepEqual(manifest.fileInfo.format, { formatVersion: 14, subsetVersion: 1 });
     const drawing = JSON.parse(decoder.decode(files.get('world.json'))).drawingData;
     assert.equal(drawing.regionPoints[0].position.anchor, 'center');
     assert.equal(drawing.landmarks[0].position.anchor, 'corner');
@@ -75,4 +75,73 @@ test('形式と異なる縮尺、位置指定、接続座標を拒否する', /*
     files.set('world.json', new TextEncoder().encode(JSON.stringify(world)));
     await assert.rejects(read(await createPackageZip(files)), version === 12 ? /ワールドの設定/ : /接続/);
   }
+});
+
+test('v14.0の地域変更なし・ワールド・地域・建具設定の保存はいずれもv14.1になる', /** 原本を保持し各経路で直接読み直す。@param なし @returns 完了 */ async () => {
+  const input = await changedZip('manifest.json', /** 前版の番号にする。@param manifest 目録 @returns なし */ manifest => { manifest.fileInfo.format = { formatVersion: 14, subsetVersion: 0 }; });
+  const work = await WorkPackage.open(input), id = work.regions[0].id;
+  const { document, store } = await work.loadRegion(id), timestamp = '2026-12-26T00:00:00.000Z';
+  for (const output of [
+    await work.encodeRegions([], timestamp),
+    await work.encodeWorld(work.drawingBase(), timestamp),
+    await work.encodeRegion(id, document, new Map(), new Map([[work.floorplans.get(id)![0], store]]), await work.thumbnailBytes(id), timestamp),
+    await work.replaceFixturePresets(work.fixturePresets),
+  ]) {
+    const reopened = await WorkPackage.open(output);
+    assert.deepEqual(reopened.format, { formatVersion: 14, subsetVersion: 1 });
+    assert.deepEqual(reopened.fixturePresets, work.fixturePresets);
+    await reopened.loadRegion(id);
+  }
+  assert.equal((await WorkPackage.open(input)).format.subsetVersion, 0);
+});
+
+test('v14.1は天井追従する戸の基準天井高と開口高を独立に保存する', /** 形式、対象、刻みと追従指定を検証する。@param なし @returns 完了 */ async () => {
+  const configuration = { sillHeightCm: 0, openingHeightCm: 180, treatment: 'opening' };
+  const preset = { id: crypto.randomUUID(), name: '試算用', referenceCeilingHeightCm: 240, configuration };
+  /** プリセットだけを入れ替えた作品を作る。@param item プリセット @param subset 形式の小番号 @param window 窓に指定するか @returns 作品 */
+  function input(item: unknown, subset = 1, window = false) {
+    const files = sampleFiles(), encoder = new TextEncoder();
+    const manifest = JSON.parse(new TextDecoder().decode(files.get('manifest.json')));
+    manifest.fileInfo.format = { formatVersion: 14, subsetVersion: subset };
+    files.set('manifest.json', encoder.encode(JSON.stringify(manifest)));
+    files.set('fixture-presets.json', encoder.encode(JSON.stringify(window ? { doors: [], windows: [item] } : { doors: [item], windows: [] })));
+    return createPackageZip(files);
+  }
+  for (const referenceCeilingHeightCm of [200, 240, 300]) {
+    const door = { ...preset, referenceCeilingHeightCm, configuration: { ...configuration, openingHeightCm: 300 } };
+    const work = await WorkPackage.open(await input(door));
+    const saved = await WorkPackage.open(await work.replaceFixturePresets(work.fixturePresets));
+    assert.deepEqual(saved.fixturePresets.doors[1], door);
+  }
+  for (const invalid of [
+    ...[190, 205, 310, '220', null].map(/** 不正な基準高を作る。@param referenceCeilingHeightCm 基準高 @returns 試験データ */ referenceCeilingHeightCm => input({ ...preset, referenceCeilingHeightCm })),
+    input(preset, 0), input(preset, 1, true),
+    input({ ...preset, configuration: { ...configuration, fitToCeiling: false } }),
+    input({ ...preset, configuration: { ...configuration, referenceCeilingHeightCm: 220 } }),
+    input({ ...preset, configuration: { ...configuration, openingHeightCm: 310 } }),
+  ]) {
+    const blob = await invalid;
+    await assert.rejects(WorkPackage.open(blob), /天井高|開口部/);
+    await assert.rejects(openForConversion(blob), /天井高|開口部/);
+  }
+});
+
+test('未表示の間取りも寸法補正をv14.1で保持し、v14.0への混入は変換前に拒否する', /** 読込・保存・変換で元の形式を検査する。@param なし @returns 完了 */ async () => {
+  const files = sampleFiles(), decoder = new TextDecoder(), encoder = new TextEncoder();
+  const manifest = JSON.parse(decoder.decode(files.get('manifest.json')));
+  const { regionId, floorplans } = manifest.regions[0];
+  const path = `regions/${regionId}/floorplans/${floorplans[0]}.json`;
+  const saved = JSON.parse(decoder.decode(files.get(path)));
+  saved.floorplan.objects[0].rectTrim = { right: .75, bottom: 0 };
+  files.set(path, encoder.encode(JSON.stringify(saved)));
+  const work = await WorkPackage.open(await createPackageZip(files));
+  const output = await WorkPackage.open(await work.encodeWorld(work.drawingBase(), new Date().toISOString()));
+  assert.deepEqual(JSON.parse(decoder.decode((await output.copyFiles()).get(path))), saved);
+  manifest.fileInfo.format.subsetVersion = 0;
+  files.set('manifest.json', encoder.encode(JSON.stringify(manifest)));
+  const input = await createPackageZip(files), old = await WorkPackage.open(input);
+  const store = await old.regionStore(regionId);
+  await assert.rejects(store.floorplan(floorplans[0], saved.facilityId), /寸法補正/);
+  await assert.rejects(old.encodeWorld(old.drawingBase(), new Date().toISOString()), /寸法補正/);
+  await assert.rejects(buildCandidate(input, { scale: (await inspect(input)).cellKilometers, migrate: true, check: false, approve: false }), /寸法補正/);
 });

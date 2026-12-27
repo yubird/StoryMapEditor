@@ -28,7 +28,7 @@ type Index = {
 type LayerDefinition = { path: string; field: string; colors?: Record<string, string> };
 export type TileFiles = Map<string, Uint8Array<ArrayBuffer>>;
 export type ReadTileFile = (path: string) => Promise<Uint8Array<ArrayBuffer>>;
-export const TILED_WORK_FORMAT = { formatVersion: 14, subsetVersion: 0 } as const;
+export { TILED_WORK_FORMAT } from './package-format.ts';
 
 /**
  * 目録・図面のJSONオブジェクトを取得する。

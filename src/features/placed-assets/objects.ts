@@ -1,3 +1,8 @@
+/**
+ * @file 間取りの家具と景観の形状、実寸、名称位置と配置条件を管理する。
+ * @see [家具・景観・駅と光源](../../../docs/specs/L5/editor.placed-objects.md)
+ */
+import { shapeBounds, shapeOverlapsBounds, trimmedBounds } from './shape-bounds.ts';
 import { pillarOverlapsShape } from '../floorplan/pillars.ts';
 import { shapeMembership } from '../canvas/shape-index.ts';
 import { DEFAULT_FONT_SIZE } from '../labels/defaults.ts';
@@ -16,6 +21,8 @@ export interface PlanObject {
   /** 外接矩形左上の図面上の位置。分割セル未満の小数を許す。 */
   origin: GridPoint;
   cells: CellKey[];
+  /** 切り上げた矩形から内側に引く右端・下端の分割セル数。 */
+  rectTrim?: { right: number; bottom: number };
   /** 形状左上からの相対座標。 */
   label: GridPoint;
   fontSize: number;
@@ -29,9 +36,30 @@ export const OBJECT_NAMES: Record<ObjectKind, string> = { furniture: '家具', l
  */
 export function objectBounds(item: PlanObject, division: number): import('../../models/map.ts').Bounds {
   const origin = position(item.origin, division);
-  const b = bounds(item.cells);
+  if (item.rectTrim) {
+    return trimmedBounds(item.cells, origin, item.rectTrim);
+  }
+  const b = shapeBounds(item.cells);
   return { ...b, x: b.x + origin.x, y: b.y + origin.y };
 }
+/**
+ * 矩形を覆う整数セルと、切り上げた端の余白を更新する。
+ * @param item 更新対象
+ * @param width 実際の幅（分割セル）
+ * @param height 実際の高さ（分割セル）
+ * @returns なし
+ */
+export function setObjectSize(item: PlanObject, width: number, height: number): void {
+  const cols = Math.ceil(width);
+  const rows = Math.ceil(height);
+  item.cells = rectangle({ x: 0, y: 0 }, { x: cols - 1, y: rows - 1 });
+  if (cols === width && rows === height) {
+    delete item.rectTrim;
+  } else {
+    item.rectTrim = { right: cols - width, bottom: rows - height };
+  }
+}
+
 /**
  * 名前の相対位置を図面上へ換算する。
  * @param item 設置物
@@ -73,6 +101,13 @@ export function normalizeObject(item: PlanObject, division: number): void {
  */
 export function objectCells(item: PlanObject, division: number): CellKey[] {
   const origin = position(item.origin, division);
+  if (item.rectTrim) {
+    const b = trimmedBounds(item.cells, origin, item.rectTrim);
+    return rectangle(
+      { x: Math.floor(b.x + 1e-8), y: Math.floor(b.y + 1e-8) },
+      { x: Math.ceil(b.x + b.width - 1e-8) - 1, y: Math.ceil(b.y + b.height - 1e-8) - 1 },
+    );
+  }
   const result = new Set<CellKey>();
   for (const value of item.cells) {
     const at = cell(value);
@@ -95,6 +130,10 @@ export function objectCells(item: PlanObject, division: number): CellKey[] {
  */
 export function objectContains(item: PlanObject, at: Cell, division: number): boolean {
   const origin = position(item.origin, division);
+  if (item.rectTrim) {
+    const b = trimmedBounds(item.cells, origin, item.rectTrim);
+    return at.x >= b.x && at.x < b.x + b.width && at.y >= b.y && at.y < b.y + b.height;
+  }
   return shapeMembership(item.cells).has(key(Math.floor(at.x - origin.x), Math.floor(at.y - origin.y)));
 }
 /**
@@ -106,11 +145,17 @@ export function objectContains(item: PlanObject, at: Cell, division: number): bo
  */
 export function objectsOverlap(
   item: PlanObject,
-  other: Pick<PlanObject, 'origin' | 'cells'>,
+  other: Pick<PlanObject, 'origin' | 'cells' | 'rectTrim'>,
   division: number,
 ): boolean {
   const a = position(item.origin, division);
   const b = position(other.origin, division);
+  if (item.rectTrim) {
+    return shapeOverlapsBounds(other, b, trimmedBounds(item.cells, a, item.rectTrim));
+  }
+  if (other.rectTrim) {
+    return shapeOverlapsBounds(item, a, trimmedBounds(other.cells, b, other.rectTrim));
+  }
   const occupied = shapeMembership(other.cells);
   for (const value of item.cells) {
     const p = cell(value);
@@ -134,7 +179,12 @@ export function objectsOverlap(
  */
 export function recenterObject(item: PlanObject, division: number): void {
   normalizeObject(item, division);
-  item.label = center(item.cells, division);
+  if (item.rectTrim) {
+    const area = objectBounds(item, division);
+    item.label = point(area.width / 2, area.height / 2, division);
+  } else {
+    item.label = center(item.cells, division);
+  }
 }
 /**
  * 基準セル1個の汎用設置物を作る。

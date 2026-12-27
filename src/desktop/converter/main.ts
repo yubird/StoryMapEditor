@@ -1,5 +1,10 @@
+/**
+ * @file StoryMapConverterの起動、メニューとファイル操作を管理する。
+ * @see [変換アプリの画面と操作制御](../../../docs/specs/L4/converter/converter.application.md)
+ */
 import { app, BrowserWindow, dialog, ipcMain, Menu, type IpcMainInvokeEvent } from 'electron';
 import { basename, join } from 'node:path';
+import { showAboutPanel } from '../about.js';
 import { isHelpWindow, openHelpPage } from '../help.js';
 import { snapshot, saveNew, recoverOutputs, type Source } from './files.js';
 
@@ -77,7 +82,7 @@ function save(event: IpcMainInvokeEvent, bytes: Uint8Array, scale: number, versi
         !(bytes instanceof Uint8Array) ||
         !bytes.length ||
         !Number.isSafeInteger(scale) ||
-        !['12.0', '13.0', '13.1', '14.0'].includes(version) ||
+        !['12.0', '13.0', '13.1', '14.0', '14.1'].includes(version) ||
         typeof repaired !== 'boolean'
       ) {
         throw new Error('保存内容または出力設定が不正です。');
@@ -99,6 +104,18 @@ function save(event: IpcMainInvokeEvent, bytes: Uint8Array, scale: number, versi
       return selected.filePath;
     },
   );
+}
+
+/**
+ * 変換アプリの版と形式更新先を表示する。
+ * @param なし
+ * @returns なし
+ */
+function showAbout(): void {
+  const icon = app.isPackaged
+    ? join(process.resourcesPath, 'app-icon.png')
+    : join(import.meta.dirname, '../../../src/assets/app-icon.png');
+  void showAboutPanel(icon, '変換先フォーマット');
 }
 
 /**
@@ -135,7 +152,7 @@ async function start(): Promise<void> {
       {
         label: app.name,
         submenu: [
-          { role: 'about', label: app.name + 'について' },
+          { id: 'about', label: app.name + 'について', click: showAbout },
           { id: 'help-licenses', label: 'ライセンス', click: showLicenses },
           { type: 'separator' },
           { role: 'hide', label: app.name + 'を隠す' },

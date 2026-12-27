@@ -1,6 +1,11 @@
+/**
+ * @file 家具・景観の実形状に収まる名称と表示位置を求める。
+ * @see [家具・景観・駅と光源](../../../docs/specs/L5/editor.placed-objects.md)
+ */
 import type { Cell, CellKey } from '../../models/map.ts';
 import type { PlanObject } from './objects.ts';
 import { cell, key, point, position } from '../../utils/grid.ts';
+import { trimmedBounds } from './shape-bounds.ts';
 import { shapeMembership } from '../canvas/shape-index.ts';
 import { CANVAS_METRICS } from '../canvas/metrics.ts';
 import { fitLabelLine } from '../labels/fit.ts';
@@ -49,6 +54,16 @@ export function objectDisplayName(
   const length = vertical ? Array.from(item.name).length * size : ctx.measureText(item.name).width;
   const padding = objectNamePadding;
   const thickness = size / step / 2 + padding;
+  if (item.rectTrim) {
+    const box = trimmedBounds(item.cells, { x: 0, y: 0 }, item.rectTrim);
+    const extent = vertical ? box.height : box.width;
+    const depth = vertical ? box.width : box.height;
+    if (across < thickness || across + thickness > depth) {
+      return '';
+    }
+    const available = 2 * (Math.min(along, extent - along) - padding) * step;
+    return length <= available ? item.name : fitObjectName(item.name, available, ctx, vertical, size);
+  }
   const radius = length / step / 2 + padding;
   const cells = shapeMembership(item.cells);
   /**
@@ -85,6 +100,9 @@ export function objectDisplayName(
  * @returns なし
  */
 export function fitCenteredObjectName(ctx: CanvasRenderingContext2D, item: PlanObject, division: number): void {
+  if (item.rectTrim) {
+    return;
+  }
   const center = position(item.label, division);
   const step = CANVAS_METRICS.baseCellPx / division;
   ctx.save();

@@ -20,7 +20,13 @@ import type { Preset } from '../lights/model.ts';
 import { isCompressedEntry, unpackEntry } from './work-compression.ts';
 import type { DrawingGrid } from '../canvas/drawing-grid.ts';
 import { createPackageZip, PackageZip } from './package-zip.ts';
-import { readPackageFormat, supportsDraftImages, type PackageFormat } from './package-format.ts';
+import {
+  isReadableWorkFormat,
+  readPackageFormat,
+  supportsDimensionSettings,
+  supportsDraftImages,
+  type PackageFormat,
+} from './package-format.ts';
 import { parseWorldRegions, type WorldRegion } from '../world/regions.ts';
 import { worldCreationError } from '../world/model.ts';
 import { parseCommentData, pruneUnusedScenarioItems, type CommentData, type ScenarioLayer } from '../comments/model.ts';
@@ -102,18 +108,15 @@ const decoder = new TextDecoder('utf-8', { fatal: true });
 function requireWorkFormat(value: unknown): void {
   const format = readPackageFormat(value);
   const label = `v${format.formatVersion}.${format.subsetVersion}`;
-  if (
-    format.formatVersion === TILED_WORK_FORMAT.formatVersion &&
-    format.subsetVersion === TILED_WORK_FORMAT.subsetVersion
-  ) {
+  if (isReadableWorkFormat(format)) {
     return;
   }
   const guidance =
     format.formatVersion >= TILED_WORK_FORMAT.formatVersion
       ? '対応する新しいStoryMapEditorへ更新してください。'
       : ['v12.0', 'v13.0', 'v13.1'].includes(label)
-        ? 'StoryMapConverterで変換してください。対応形式はv14.0です。'
-        : '対応形式はv14.0です。';
+        ? 'StoryMapConverterで変換してください。対応形式はv14.0・v14.1です。'
+        : '対応形式はv14.0・v14.1です。';
   throw new Error(`対応していない作品の保存形式 ${label} です。${guidance}`);
 }
 
@@ -616,10 +619,11 @@ export class WorkPackage {
     const landmarks = parseLandmarks(drawing.landmarks, info.cols, info.rows, colors);
     const parsed = parseCommentData(world.scenarioLayers, comments, floorplans, info.cols, info.rows);
     const rawFixtures = object(await readJson(zip, 'fixture-presets.json'));
-    if (readPackageFormat(fileInfo.format).formatVersion !== TILED_WORK_FORMAT.formatVersion) {
+    const format = readPackageFormat(fileInfo.format);
+    if (!isReadableWorkFormat(format)) {
       checkLegacyPresets?.(rawFixtures);
     }
-    const fixturePresets = parsePresets(rawFixtures);
+    const fixturePresets = parsePresets(rawFixtures, undefined, supportsDimensionSettings(format));
     const rawLights = object(await readJson(zip, 'light-presets.json'));
     const lightPresets = readLightPresets(rawLights);
     const travelModes = readTravelPresets(await readJson(zip, 'travel-presets.json'));
@@ -629,7 +633,7 @@ export class WorkPackage {
     });
     await tiles.restore('world', drawing, info, 'world');
     return new WorkPackage(
-      readPackageFormat(fileInfo.format),
+      format,
       zip,
       world,
       regions,
@@ -848,6 +852,7 @@ export class WorkPackage {
       plans,
       furnitureNames,
       this.travelModes,
+      this.format,
       this.tiles,
       this.grids,
     );
@@ -1013,7 +1018,7 @@ export class WorkPackage {
     const files: TileFiles = new Map();
     for (const name of this.zip.names()) {
       const floor = name.startsWith('regions/') && name.includes('/floorplans/') && name.endsWith('.json');
-      files.set(name, floor ? await floorBytesForSave(this.zip, name) : await this.zip.readForSave(name));
+      files.set(name, floor ? await floorBytesForSave(this.zip, name, this.format) : await this.zip.readForSave(name));
     }
     const encoder = new TextEncoder();
     const manifest = object(JSON.parse(decoder.decode(files.get('manifest.json'))));
@@ -1077,11 +1082,21 @@ export class WorkPackage {
       await this.writeRegionFiles(files, grids, update, savedTimestamp, removedFloorplan, state);
       changed.add(update.id);
     }
-    if (!files) {
+    if (
+      !files &&
+      this.format.formatVersion === TILED_WORK_FORMAT.formatVersion &&
+      this.format.subsetVersion === TILED_WORK_FORMAT.subsetVersion
+    ) {
       return this.sourceBlob();
     }
+    // 地域の変更がない旧作品でも、保存時には形式番号を更新する。
+    files ??= await this.copyFilesForSave(state?.lightPresets, state?.travelModes);
     const world = JSON.parse(decoder.decode(files.get('world.json')));
     const manifest = JSON.parse(decoder.decode(files.get('manifest.json')));
+    if (!changed.size) {
+      manifest.fileInfo.savedTimestamp = savedTimestamp;
+      files.set('manifest.json', new TextEncoder().encode(JSON.stringify(manifest)));
+    }
     world.draftImages = savedDrafts(drafts, manifest.regions);
     files.set('world.json', new TextEncoder().encode(JSON.stringify(world)));
     const blob = await zipWithGrids(files, grids);
@@ -1421,7 +1436,7 @@ export class WorkPackage {
         for (const plan of plans) {
           files.set(
             `regions/${id}/floorplans/${plan}.json`,
-            await floorBytesForSave(origin.zip, `regions/${id}/floorplans/${plan}.json`),
+            await floorBytesForSave(origin.zip, `regions/${id}/floorplans/${plan}.json`, origin.format),
           );
           index[plan] = oldNames[plan];
         }

@@ -158,10 +158,10 @@ async function checkStationOverflow(){
 }
 test('駅名と補足を全文表示し、枠外の文字を含めて選択と部分重なりを判定する',stationOverflow);
 
-test('既存の小数オフセットは他の設定だけを変えても保存値を保つ', /** 現行形式の数値を入力制限で丸めないことを確認する。@param fixture 画面 @returns 完了 */ async ({ page }) => {
+test('既存の小数オフセットは他の設定だけを変えても保存値を保つ', /** 改名で保存済みの間隔・警告・位置を変えないことを確認する。@param fixture 画面 @returns 完了 */ async ({ page }) => {
   const doc = createDocument(16, 16);
   doc.paint['16,16'] = 'street';
-  doc.directions.push({ id: 'direction:gap', name: '東口', position: point(16.5, 16.5, 4), warning: false, labelGap: 12.5 });
+  doc.directions.push({ id: 'direction:gap', name: '東口', position: point(16.5, 16.5, 4), warning: true, labelGap: 12.5 });
   await page.goto('/');
   await openFixture(page, doc, 'gap.smepkg');
   await enterRegionFromWorld(page);
@@ -171,5 +171,5 @@ test('既存の小数オフセットは他の設定だけを変えても保存�
   await expect(dialog.getByRole('spinbutton', { name: 'オフセット量' })).toHaveAttribute('placeholder', '12.5');
   await dialog.getByLabel('名称', { exact: true }).fill('西口');
   await dialog.getByRole('button', { name: '確定', exact: true }).click();
-  expect((await saved(page, true)).directions[0]).toMatchObject({ name: '西口', labelGap: 12.5 });
+  expect((await saved(page, true)).directions[0]).toMatchObject({ name: '西口', labelGap: 12.5, warning: true, position: doc.directions[0].position });
 });

@@ -8,11 +8,11 @@
 
 ## `.smepkg` 内部ファイル目録
 
-1.8.0〜1.8.2のファイル構成は[保存形式v14.0の定義](../../../formats/smepkg/v14.0/package.md#パッケージ構成)、各項目と型は[項目定義](../../../formats/smepkg/v14.0/jsonSpec.yaml)を参照する。
+1.9.0のファイル構成は[保存形式v14.1の定義](../../../formats/smepkg/v14.1/package.md#パッケージ構成)、各項目と型は[項目定義](../../../formats/smepkg/v14.1/jsonSpec.yaml)を参照する。
 
 この節のリンクは、保存形式の改訂時に本体が保存する最新版へ更新する。過去版の定義とサンプルは、上位の [`formats/smepkg/`](../../../formats/smepkg/) から対象バージョンのフォルダを開いて確認できる。
 
-1.8.0〜1.8.2の本体と地域検証Workerは `formatVersion: 14`、`subsetVersion: 0` の組だけを受理する。新規・通常・別名保存には一律v14.0を使う。未対応の作品は形式番号を示して拒否し、元ファイルと開いていた作品を保持する。v12.0・v13.0・v13.1の作品は[StoryMapConverterで別名のv14.0へ変換](converter/converter.format-migration.md)する。1.7.0以前の本体はv14.0を開けない。
+1.9.0の本体と地域検証Workerは `formatVersion` が14で `subsetVersion` が0または1の組を受理する。新規・通常・別名保存は、新項目や新素材の有無を問わずv14.1。1.8.2でも使う場合は別名保存でv14.0の原本を残す。未対応の作品は形式番号を示して拒否し、元ファイルと開いていた作品を保持する。v12.0・v13.0・v13.1の作品は[StoryMapConverterで別名のv14.1へ変換](converter/converter.format-migration.md)する。
 
 v13.1から引き継ぐ `world.json` の [`draftImages`](../../../formats/smepkg/v13.1/package.md#図面と画像の対応) は任意。画像の登録がなければ項目を省略する。登録があればUUIDと別名、図面別の割り当て・表示・調整値を保存し、作品内の参照と値を検証する。元のPNGやそのパスは格納しない。Mac側で画像を参照できなくても作品は有効で、保存時にも割り当てと表示設定を保つ。
 
@@ -26,7 +26,7 @@ v13.1から引き継ぐ `world.json` の [`draftImages`](../../../formats/smepkg
 
 作品直下の `light-presets.json` にユーザー作成の光源プリセットを保存する。追加が0件の場合も `{"presets":[]}` を書く。標準光源はアプリが提供する。地域の `drawingData.lights` と間取りの各階の `lights` は省略可能で、配置時の設定と壁灯の取付面を保持する。天井灯の高さも実寸で明記する。省略値は220cmで、復元時に所属棟の天井高と照合する。
 
-ユーザー作成の建具プリセットを `fixture-presets.json` に戸・窓の一覧として保存する。標準プリセットはアプリ内で管理し、保存しない。配置済みの戸・窓は構成 `configuration` と適用時点の名称 `sourcePresetName`（任意）を保持する。窓の `shutters` は雨戸の有無を表す。`bodyState`・`shutterState` は受理しない。配置・プリセットともに段の素材IDと任意の取っ手 `handle`（種類と左右）を[共通定義](../../../src/features/fixture-presets/model.ts)と照合する。未知のIDは拒否し、作品にはID一覧や描画部品を入れない。[建具の保存条件](../../../formats/smepkg/v14.0/package.md#建具)を参照する。建物は `ceilingHeightCm` を持ち、省略時は220cm。建具の `configuration.fitToCeiling` の省略時はON。配置済みの開口・素材段は保存した実寸で復元する。鉄格子とステンドグラスの素材ID・天井高・追従指定は9.2で導入した。必須の構成が欠落または不正な建具は推測して補完しない。
+ユーザー作成の建具プリセットを `fixture-presets.json` に戸・窓の一覧として保存する。標準プリセットはアプリ内で管理し、保存しない。配置済みの戸・窓は構成 `configuration` と適用時点の名称 `sourcePresetName`（任意）を保持する。窓の `shutters` は雨戸の有無を表す。`bodyState`・`shutterState` は受理しない。配置・プリセットともに段の素材IDと任意の取っ手 `handle`（種類と左右）を[共通定義](../../../src/features/fixture-presets/model.ts)と照合する。未知のIDは拒否し、作品にはID一覧や描画部品を入れない。木材は[8形状×4色](../../../formats/smepkg/v14.1/package.md#戸窓の木材)を同じ素材ID欄で扱う。天井追従する戸のプリセットに限り、`configuration` と同じ階層に [`referenceCeilingHeightCm`](../../../formats/smepkg/v14.1/package.md#戸の基準天井高) を指定できる。省略時の基準は220cm。配置済みの戸には基準値を持たせない。建物は `ceilingHeightCm` を持ち、省略時は220cm。建具の `configuration.fitToCeiling` の省略時はON。配置済みの開口・素材段は保存した実寸で復元する。鉄格子とステンドグラスの素材ID・天井高・追従指定は9.2で導入した。必須の構成が欠落または不正な建具は推測して補完しない。
 
 地域・パレット・間取りごとのJSONを格納し、一つの間取りに地下・上層を含む全階をまとめる。間取りのUUIDをファイル名と `id` に使い、地域の施設の `floorplanId` と一致させる。間取り側の `facilityId` は所属施設の `id`。各階の `floorId` は地下1階が0、地上階が階番号で、移行前の階 `id` も保持する。設置物の外観は `appearance.type: 'cellShape'` とパレット参照を持つ。SVGは未対応。
 
@@ -103,7 +103,9 @@ v13.1から引き継ぐ `world.json` の [`draftImages`](../../../formats/smepkg
 
 パッケージの形式番号・項目形式・配置条件を満たす必要がある。編集用モデルには保存形式の `version` を持たせず、形式番号はマニフェストだけで管理する。
 
-名称中心は親原点相対の分割セル座標で保存する。名称範囲・部屋はセル集合の最小X・最小Y、施設・駅・家具・景観は本体原点、登録建物は1階の探索基準、トンネルは始点を使う。トンネルの両端は個別の図面座標を持ち、隣の頂点から向きを復元する。点に付く名称は表示側と追加間隔 `labelGap` から描画時に位置を算出する。小数や10を超える間隔も保持できる。設定画面で入力できる値は[名称の位置と中央配置](../L5/editor.text-settings.md#名称の位置と中央配置)を参照する。間取りの通行可能域とそのタイルは保存対象から除く。[名称座標の変換](../../../src/features/persistence/label-coordinates.ts)・[図面タイル](../../../src/features/persistence/work-tiles.ts)・[v14.0の項目定義](../../../formats/smepkg/v14.0/jsonSpec.yaml)
+矩形の家具・景観は整数の `cells` と任意の [`rectTrim`](../../../formats/smepkg/v14.1/package.md#矩形の家具景観) で実寸を保存する。吸着先のIDは持たない。v14.0の作品に戸の基準天井高や矩形の寸法補正がある場合は拒否する。行き先の設置時の表示指定は既存の文字設定に保存する。ポインティングの記号と座標は保存対象外。
+
+名称中心は親原点相対の分割セル座標で保存する。名称範囲・部屋はセル集合の最小X・最小Y、施設・駅・家具・景観は本体原点、登録建物は1階の探索基準、トンネルは始点を使う。トンネルの両端は個別の図面座標を持ち、隣の頂点から向きを復元する。点に付く名称は表示側と追加間隔 `labelGap` から描画時に位置を算出する。小数や10を超える間隔も保持できる。設定画面で入力できる値は[名称の位置と中央配置](../L5/editor.text-settings.md#名称の位置と中央配置)を参照する。間取りの通行可能域とそのタイルは保存対象から除く。[名称座標の変換](../../../src/features/persistence/label-coordinates.ts)・[図面タイル](../../../src/features/persistence/work-tiles.ts)・[v14.1の項目定義](../../../formats/smepkg/v14.1/jsonSpec.yaml)
 
 ## 保存時の正規化
 
@@ -121,7 +123,7 @@ v13.1から引き継ぐ `world.json` の [`draftImages`](../../../formats/smepkg
 
 ## 形式変更の検証
 
-保存形式12.0を初版とし、以降は `formatVersion` と `subsetVersion` の組（X.Y）ごとに `formats/smepkg/vX.Y/StoryMapEditor-Sample-X.Y.smepkg` を1件管理する。12.0未満は対象外。[12.0の公式サンプル](../../../formats/smepkg/v12.0/StoryMapEditor-Sample-12.0.smepkg)は7地域と5施設の間取りを含む。展開例の `sample_smepkg/` は引き続き別に管理する。
+保存形式12.0を初版とし、以降は `formatVersion` と `subsetVersion` の組（X.Y）ごとに `formats/smepkg/vX.Y/StoryMapEditor-Sample-X.Y.smepkg` を1件管理する。12.0未満は対象外。[初版](../../../formats/smepkg/v12.0/StoryMapEditor-Sample-12.0.smepkg)と[v14.1の公式サンプル](../../../formats/smepkg/v14.1/StoryMapEditor-Sample-14.1.smepkg)は7地域と5施設の間取りを含む。[収録内容](../../../formats/smepkg/v14.1/package.md#公式サンプル)を参照する。展開例の `sample_smepkg/` は引き続き別に管理する。
 
 - どちらかの番号を更新するときは旧版を残す。合意した方法で直前の公式サンプルを変換するか、検証済みの公開用データを用意する。番号だけの書き換えや、利用者の原本の変更は行わない。内容を確認した新しいファイルのパスを `.gitignore` の例外に加え、その版の `package.md` と[READMEの対応表](../../../README.md#ダウンロードと保存形式)から案内する。同じ形式内での修正は同じパスでGit履歴に残す。
 - 各版の公式サンプルの `manifest.json` にある `fileInfo.format` が配置先と一致することを確認する。旧版を保管しても現行アプリの受理範囲は変えない。
@@ -156,7 +158,7 @@ v13.1から引き継ぐ `world.json` の [`draftImages`](../../../formats/smepkg
 | 実装 | `heightDraft` | 保存・退避前に修正対象の間取りを取り出す | [document-session.ts](../../../src/app/document-session.ts) |
 | 実装 | `checkBeforeLeaving / needsFixtureRepair` | 間取りを離れる前の確認と退避の可否を判定する | [document-session.ts](../../../src/app/document-session.ts) |
 | テスト | 地域のない新規作品をタイル形式に出力する | 新規作品の形式番号とタイル目録を検証する | [model.world.test.ts](../../../tests/UT/L3/model.world.test.ts) |
-| テスト | 作品形式v14.0の表示位置は保存往復し旧形式と不正値を拒否する | 表示位置の復元と形式・値の拒否条件を確認する | [model.world.test.ts](../../../tests/UT/L3/model.world.test.ts) |
+| テスト | 作品形式v14.1の表示位置は保存往復し旧形式と不正値を拒否する | 表示位置の復元と形式・値の拒否条件を確認する | [model.world.test.ts](../../../tests/UT/L3/model.world.test.ts) |
 | テスト | 地域トンネルの定義サンプルを復元し、形式違い・必須項目の欠落・不正な座標を拒否する | 山トンネルの復元と保存形式の境界を検証する | [io.package-file.tunnels.test.ts](../../../tests/UT/L1/io.package-file.tunnels.test.ts) |
 | テスト | 登録棟・建具の実寸・天井灯は読み込みと再保存で維持される | 棟の天井高と配置時の寸法を保存往復で照合する | [io.package-file.lights.test.ts](../../../tests/UT/L1/io.package-file.lights.test.ts) |
 | テスト | 作品の通常読込は不正な形式番号と未対応の番号の組を拒否する | 不正な番号と未対応の組を区別して拒否する | [io.package-file.format.test.ts](../../../tests/UT/L1/io.package-file.format.test.ts) |
@@ -171,7 +173,7 @@ v13.1から引き継ぐ `world.json` の [`draftImages`](../../../formats/smepkg
 | テスト | 地域のルートを退避しワールドから保存して開き直す | 退避済み・未表示・表示中の地域で移動手段の削除、徒歩への置換と比率維持、保存後のUndo／Redoを確認する | [editor.region-document.e2e.ts](../../../tests/ST/L5/desktop/editor.region-document.e2e.ts) |
 | 実装 | WorkPackage.open / loadRegion | 作品を解析し、地域ごとに編集用データを復元する | [work-package.ts](../../../src/features/persistence/work-package.ts) |
 | 実装 | readLightPresets / saveLightPresets / readLights / saveLight | 光源プリセットと設置時の設定、壁の取付面を変換・検証する | [persistence.ts](../../../src/features/lights/persistence.ts) |
-| テスト | 14.0の地域と各階の配置光源は共有プリセット削除後も保存往復する | 地域・間取りと独立したプリセットの復元、光源のない作品の保存を確認する | [io.package-file.lights.test.ts](../../../tests/UT/L1/io.package-file.lights.test.ts) |
+| テスト | 14.1の地域と各階の配置光源は共有プリセット削除後も保存往復する | 地域・間取りと独立したプリセットの復元、光源のない作品の保存を確認する | [io.package-file.lights.test.ts](../../../tests/UT/L1/io.package-file.lights.test.ts) |
 | 実装 | readPackageFormat | マニフェストの形式番号が有効な整数か検証する | [package-format.ts](../../../src/features/persistence/package-format.ts) |
 | 実装 | `saveFile / acceptProjectPath / setProjectFile` | ウィンドウごとの保存先と照合元を読み込み・保存の成功時に更新する | [main.ts](../../../src/desktop/main.ts) |
 | 実装 | `loadFile` | ファイル入力で読み込んだ作品のスナップショットから照合値を得る | [document-session.ts](../../../src/app/document-session.ts) |
@@ -220,11 +222,18 @@ v13.1から引き継ぐ `world.json` の [`draftImages`](../../../formats/smepkg
 | 実装 | `readWorldPosition` | 中央・交点の必須指定とワールド内の座標を検証する | [position.ts](../../../src/features/world/position.ts) |
 | テスト | 本体はv12.0を拒否し、変換アプリだけが旧形式を検証できる | 本体と変換アプリの受理範囲を区別する | [io.package-file.format.test.ts](../../../tests/UT/L1/io.package-file.format.test.ts) |
 | 実装 | validateDraftImages・savedDrafts | 下書き画像の登録・図面参照・数値を検証し、削除済みの図面を保存対象から除く | [model.ts](../../../src/features/draft-images/model.ts) |
-| テスト | v14.0の下書き設定は別名・負座標・非表示・倍率上限を保持する | 保存往復と不正な設定の拒否を確認する | [io.draft-images.test.ts](../../../tests/UT/L1/io.draft-images.test.ts) |
-| テスト | v13.0からの変換後はv14.0でワールドの位置指定を維持する | 変換後の再保存で位置指定を維持する | [io.package-file.format.test.ts](../../../tests/UT/L1/io.package-file.format.test.ts) |
+| 実装 | `isReadableWorkFormat / supportsDimensionSettings / checkObjectFormat` | 読める形式の組と、戸の基準天井高・矩形の補正を指定できる形式を区別する | [package-format.ts](../../../src/features/persistence/package-format.ts) |
+| テスト | v14.0・v14.1の下書き設定は別名・負座標・非表示・倍率上限を保持する | 保存往復と不正な設定の拒否を確認する | [io.draft-images.test.ts](../../../tests/UT/L1/io.draft-images.test.ts) |
+| テスト | v13.0からの変換後はv14.1でワールドの位置指定を維持する | 変換後の再保存で位置指定を維持する | [io.package-file.format.test.ts](../../../tests/UT/L1/io.package-file.format.test.ts) |
 | テスト | 形式と異なる縮尺、位置指定、接続座標を拒否する | 形式別の位置と接続の条件を検証する | [io.package-file.format.test.ts](../../../tests/UT/L1/io.package-file.format.test.ts) |
 | テスト | ワールドコメントに限り中央または交点を必須とする | 対象ごとの位置指定を確認する | [io.package-file.comments.test.ts](../../../tests/UT/L1/io.package-file.comments.test.ts) |
-| テスト | v12.0の公式サンプルをv14.0に変換して製品版Workerで検証し別名保存する | 移行案内、変換後の地域入場と再保存を確認する | [editor.region-document.e2e.ts](../../../tests/ST/L5/desktop/editor.region-document.e2e.ts) |
+| テスト | v12.0の公式サンプルをv14.1に変換して製品版Workerで検証し別名保存する | 移行案内、変換後の地域入場と再保存を確認する | [editor.region-document.e2e.ts](../../../tests/ST/L5/desktop/editor.region-document.e2e.ts) |
 | テスト | 地下と上階の建具も各階の高さで検証する | 地上階と異なる設置高の検証 | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
 | テスト | 壁接続で親壁IDが変わった窓は要確認でも実際の所属で検証し、再探索後は保存できる | 親壁が変わった場合の所属と保存可否を検証する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
 | テスト | 未登録の屋外窓が床の追加で天井を超えたら書き出しを止め、修正後は保存往復できる | 床の増設で生じる不正な保存を防ぐ | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
+| テスト | 地域検証Workerはv14.1の戸の基準高と矩形の寸法補正を検証する | Workerによる追加寸法の受理と不正値の拒否を確認する | [editor.fixture-preset-world.spec.ts](../../../tests/ST/L5/browser/editor.fixture-preset-world.spec.ts) |
+| テスト | v14.0の公式サンプルを製品版Workerで直接検証しv14.1で別名保存する | 全地域を検証し、v14.0の原本と別名保存後の間取りを照合する | [editor.region-document.e2e.ts](../../../tests/ST/L5/desktop/editor.region-document.e2e.ts) |
+| テスト | v14.0の地域変更なし・ワールド・地域・建具設定の保存はいずれもv14.1になる | 保存経路によらず同じ番号を出力することを確認する | [io.package-file.format.test.ts](../../../tests/UT/L1/io.package-file.format.test.ts) |
+| テスト | v14.1は天井追従する戸の基準天井高と開口高を独立に保存する | 基準天井高の指定対象と範囲・刻みを確認する | [io.package-file.format.test.ts](../../../tests/UT/L1/io.package-file.format.test.ts) |
+| テスト | 未表示の間取りも寸法補正をv14.1で保持し、v14.0への混入は変換前に拒否する | 未表示の階の補正値の保持と旧版での拒否を検証する | [io.package-file.format.test.ts](../../../tests/UT/L1/io.package-file.format.test.ts) |
+| テスト | 木材32点を戸・窓ともにv14.1で保存して両アプリで復元する | 全木材の素材IDを両アプリで復元する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |

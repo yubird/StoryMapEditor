@@ -7,7 +7,7 @@ import { encodeFixture } from '../../../helpers/package-codec.ts';
 import { test, expect, _electron } from '@playwright/test';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { extractFile } from '@electron/asar';
-import { invokeMenu, buildingMenuState, quitApp, waitForNativeMenu } from '../../../helpers/desktop-editor.ts';
+import { aboutPanelState, captureAboutPanel, type NativeAboutState, invokeMenu, buildingMenuState, quitApp, waitForNativeMenu } from '../../../helpers/desktop-editor.ts';
 
 /** OS表示メニューだけで透過表示を切り替え、チェックと描画を同期する。@param なし @returns 完了 */
 async function nativeViewMenu():Promise<void>{
@@ -89,8 +89,6 @@ async function nativeViewMenu():Promise<void>{
 test('表示メニューはOSに統一し隣接階透過と建物名表示を操作できる',nativeViewMenu);
 
 
-interface NativeAboutState { options: Electron.AboutPanelOptionsOptions | null; shown: number }
-
 interface AboutFailureState { errors: { title: string; message: string }[]; restore: () => void }
 
 /** Aboutのメタデータ読み込みだけを失敗させ、実ファイルを変更せずエラーを記録する。@param electron Electron API @returns 注入完了 */
@@ -117,21 +115,6 @@ function aboutErrors({ app }: typeof import('electron')): AboutFailureState['err
 /** About読み込み失敗の注入を解除する。@param electron Electron API @returns なし */
 function restoreAboutRead({ app }: typeof import('electron')): void { (app as typeof app & { aboutFailure: AboutFailureState }).aboutFailure.restore(); }
 
-/** OS標準About画面へ渡す表示内容を記録する。@param electron Electron API @returns なし */
-function captureAboutPanel({ app }: typeof import('electron')): void {
-  const target = app as typeof app & { aboutTestState: NativeAboutState }; target.aboutTestState = { options: null, shown: 0 };
-  /** ネイティブ画面へ設定する内容を保持する。@param options 表示内容 @returns なし */
-  function configured(options: Electron.AboutPanelOptionsOptions): void { target.aboutTestState.options = options; }
-  /** ネイティブ画面の表示要求を数える。@param なし @returns なし */
-  function shown(): void { target.aboutTestState.shown++; }
-  app.setAboutPanelOptions = configured; app.showAboutPanel = shown;
-}
-
-/** About画面への表示要求と実行中のアプリ番号を取得する。@param electron Electron API @returns 表示要求と実行版 */
-function aboutPanelState({ app }: typeof import('electron')): NativeAboutState & { version: string } {
-  return { ...(app as typeof app & { aboutTestState: NativeAboutState }).aboutTestState, version: app.getVersion() };
-}
-
 /** ソース・配布パッケージ・Aboutと実際の保存形式の一致を確認する。@param なし @returns 完了 */
 async function nativeAboutWorkflow(): Promise<void> {
   const bundle = 'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app', archive = `${bundle}/Contents/Resources/app.asar`;
@@ -139,7 +122,7 @@ async function nativeAboutWorkflow(): Promise<void> {
   expect(packed.version).toBe(source.version);
   const plist = await readFile(`${bundle}/Contents/Info.plist`, 'utf8');
   expect(plist.match(/<key>CFBundleShortVersionString<\/key>\s*<string>([^<]+)<\/string>/)?.[1]).toBe(source.version);
-  const format = { formatVersion: 14, subsetVersion: 0 };
+  const format = { formatVersion: 14, subsetVersion: 1 };
   expect(JSON.parse(extractFile(archive, 'dist/about.json').toString()).dataFormat).toEqual(format);
   const env: Record<string, string> = {}; for (const [key, value] of Object.entries(process.env)) if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
   const application = await _electron.launch({ executablePath: `${bundle}/Contents/MacOS/StoryMapEditor`, env });

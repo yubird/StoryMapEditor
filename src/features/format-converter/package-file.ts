@@ -1,6 +1,14 @@
-import { TILED_WORK_FORMAT } from '../persistence/work-tiles.ts';
+import { floorDrawings } from '../persistence/work-tiles.ts';
+import { parsePresets } from '../fixture-presets/persistence.ts';
 import { checkLegacyPresets, migrateFloorFixtures } from './fixtures.ts';
-import { readPackageFormat, supportsDraftImages } from '../persistence/package-format.ts';
+import {
+  checkObjectFormat,
+  READABLE_WORK_FORMATS,
+  TILED_WORK_FORMAT,
+  isReadableWorkFormat,
+  readPackageFormat,
+  supportsDraftImages,
+} from '../persistence/package-format.ts';
 import { PackageZip, createPackageZip } from '../persistence/package-zip.ts';
 import { WorkPackage } from '../persistence/work-package.ts';
 import { restorePackageFloorplan } from '../persistence/package-file.ts';
@@ -18,7 +26,7 @@ export const CONVERTER_FORMATS = [
   { formatVersion: 12, subsetVersion: 0 },
   { formatVersion: 13, subsetVersion: 0 },
   { formatVersion: 13, subsetVersion: 1 },
-  TILED_WORK_FORMAT,
+  ...READABLE_WORK_FORMATS,
 ] as const;
 
 /**
@@ -152,7 +160,7 @@ export async function diagnose(work: WorkPackage, repairs?: Repair[], issues: Dr
           }
           try {
             const saved = (await store.floorplan(id, facility.id)) as { floorplan: unknown };
-            if (work.format.formatVersion === 14) {
+            if (isReadableWorkFormat(work.format)) {
               validateWorkFloorFixtures(saved);
             } else {
               migrateFloorFixtures(saved);
@@ -236,14 +244,26 @@ export async function buildCandidate(input: Blob, options: Options): Promise<Blo
   if (info.version === 12) {
     prepareV12(world, comments);
   }
+  // v14.0の建具は既に開閉状態を持たない。旧3形式だけを移行する。
   if (!latest) {
-    checkLegacyPresets(JSON.parse(decoder.decode(await zip.read('fixture-presets.json'))));
+    const legacy = !isReadableWorkFormat(manifest.fileInfo.format);
+    const presets = JSON.parse(decoder.decode(await zip.read('fixture-presets.json')));
+    if (legacy) {
+      checkLegacyPresets(presets);
+    } else {
+      parsePresets(presets, undefined, false);
+    }
     for (const region of manifest.regions) {
       for (const id of region.floorplans) {
         const path = `regions/${region.regionId}/floorplans/${id}.json`;
         const saved = JSON.parse(decoder.decode(await zip.read(path)));
-        migrateFloorFixtures(saved);
-        files.set(path, encoder.encode(JSON.stringify(saved)));
+        for (const floor of floorDrawings(saved).values()) {
+          checkObjectFormat(floor, manifest.fileInfo.format);
+        }
+        if (legacy) {
+          migrateFloorFixtures(saved);
+          files.set(path, encoder.encode(JSON.stringify(saved)));
+        }
       }
     }
   }

@@ -1,3 +1,7 @@
+/**
+ * @file 建物の登録範囲と編集による所属の変化を判定する。
+ * @see [建物の登録と構造選択](../../../docs/specs/L5/editor.structure-selection.md)
+ */
 import { enclosedByWalls, roomAt } from './rooms.ts';
 import { ceilingHeight, MAX_CEILING_CM, MIN_CEILING_CM, scaleConfiguration } from '../fixture-presets/model.ts';
 import type { Cell, CellKey } from '../../models/map.ts';
@@ -41,6 +45,26 @@ export function wallCeiling(root: Floorplan, level: number, wallId: string): num
 }
 
 /**
+ * 隣接床や棟の登録にかかわらず、親が塀の戸を識別する。
+ * @param plan 対象階
+ * @param fixture 建具
+ * @returns 塀の戸か
+ */
+export function isFenceDoor(plan: Floorplan, fixture: PlanFixture): boolean {
+  return (
+    fixture.kind === 'door' &&
+    plan.walls.some(
+      /**
+       * 親の種類を照合する。
+       * @param wall 壁または塀
+       * @returns 親の塀か
+       */
+      wall => wall.id === fixture.parentId && wall.kind === 'fence',
+    )
+  );
+}
+
+/**
  * 建具位置の天井を調べる。屋外は実寸で扱う。
  * @param root 1階
  * @param plan 編集階
@@ -48,6 +72,9 @@ export function wallCeiling(root: Floorplan, level: number, wallId: string): num
  * @returns 天井高、屋外ならnull
  */
 export function fixtureCeilingAt(root: Floorplan, plan: Floorplan, fixture: PlanFixture): number | null {
+  if (isFenceDoor(plan, fixture)) {
+    return null;
+  }
   const level = floorNumber(plan);
   for (const building of root.buildings ?? []) {
     if (building.selection.levels[level]?.walls.includes(fixture.parentId)) {
@@ -181,7 +208,7 @@ export function reconcileBuildingHeights(
     const level = floorNumber(plan);
     for (const fixture of plan.fixtures) {
       const config = fixture.configuration;
-      if (!config) {
+      if (!config || isFenceDoor(plan, fixture)) {
         continue;
       }
       const old = wallCeiling(before, level, fixture.parentId);
@@ -562,7 +589,7 @@ type MembershipItem = NonNullable<Floorplan[(typeof membershipGroups)[number]]>[
  */
 function membershipShape(item: MembershipItem): string {
   if ('cells' in item) {
-    return JSON.stringify('origin' in item ? [item.origin, item.cells] : item.cells);
+    return JSON.stringify('origin' in item ? [item.origin, item.cells, item.rectTrim] : item.cells);
   }
   return JSON.stringify(item);
 }

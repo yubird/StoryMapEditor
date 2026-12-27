@@ -12,13 +12,15 @@ import { moveSegment, removeSegment, resizeBoundary, resizeOpening, splitSegment
 import { materialImage, handleImage } from './material-renderer.ts';
 import {
   HANDLES,
+  WOOD_COLORS,
   allowsMaterial,
   handleBlockingMaterial,
   canMountHandle,
   type Handle,
   ceilingHeight,
   presetDimensions,
-  validateConfiguration,
+  validatePresetConfiguration,
+  FIXTURE_CEILING_HEIGHT_CM,
   MIN_CEILING_CM,
   MAX_CEILING_CM,
   MATERIALS,
@@ -33,7 +35,25 @@ import { fixturePresetButton, fixturePreview } from './preview.ts';
 import doorIcon from '../../assets/tabler/door.svg?raw';
 import windowIcon from '../../assets/tabler/window.svg?raw';
 
-const categories = ['すべて', '木材', '障子', '襖紙', 'ガラス', '格子・通風', '金属・塗り', '開放・光線'] as const;
+const woodCategories = WOOD_COLORS.map(
+  /**
+   * 素材の色名を分類名に合わせる。
+   * @param color 木部の色
+   * @returns 色別の分類名
+   */
+  color => `木材（${color}）` as const,
+);
+const categories = [
+  'すべて',
+  '木材（すべて）',
+  ...woodCategories,
+  '障子',
+  '襖紙',
+  'ガラス',
+  '格子・通風',
+  '金属・塗り',
+  '開放・光線',
+] as const;
 type MaterialCategory = (typeof categories)[number];
 
 /** 作品全体への保存を伴う建具プリセット編集画面。 */
@@ -47,8 +67,9 @@ export class FixturePresetEditor {
   private kind: FixtureKind = 'door';
   private selected = 0;
   private draft: Preset | null = null;
-  private initialCeiling = 220;
-  private previewCeiling = 220;
+  private initialCeiling?: number;
+  private trialCeiling?: number;
+  private fence = false;
   private fitting?: Handle;
   private fresh = false;
   private category: MaterialCategory = 'すべて';
@@ -94,7 +115,7 @@ export class FixturePresetEditor {
     if (this.dialog.open) {
       return;
     }
-    this.initialCeiling = target?.ceilingCm ?? 220;
+    this.initialCeiling = target?.ceilingCm;
     this.embedded = !!mount;
     this.collection = structuredClone(collection);
     this.committed = this.collection;
@@ -287,13 +308,14 @@ export class FixturePresetEditor {
     detail.className = 'fixture-preset-detail';
     const current = this.draft ?? this.list()[this.selected];
     if (!this.draft) {
-      this.previewCeiling = this.initialCeiling;
+      this.trialCeiling = this.initialCeiling;
+      this.fence = false;
     }
     const actual = this.dimensions(current.configuration);
     if (this.draft && this.fitting) {
       actual.handle = this.fitting;
     }
-    const preview = fixturePreview(this.kind, actual, { ceiling: this.previewCeiling });
+    const preview = fixturePreview(this.kind, actual, { ceiling: this.previewCeiling, fence: this.fence });
     if (this.draft) {
       preview.addEventListener('dragover', this.dragOver.bind(this));
       preview.addEventListener('dragleave', this.dragLeave.bind(this));
@@ -302,28 +324,6 @@ export class FixturePresetEditor {
       preview.addEventListener('pointerup', this.endHandle.bind(this));
       preview.addEventListener('pointercancel', this.cancelHandle.bind(this));
       this.addHandles(preview, actual);
-      const ceiling = this.numberField(
-        '設置先天井高（cm）',
-        this.previewCeiling,
-        /**
-         * 試算する天井高を変更する。
-         * @param value 高さ
-         * @returns なし
-         */
-        value =>
-          this.run(
-            /**
-             * 数値を検証する。
-             * @param なし
-             * @returns なし
-             */
-            () => {
-              this.previewCeiling = ceilingHeight(value);
-            },
-          ),
-      );
-      ceiling.min = MIN_CEILING_CM;
-      ceiling.max = MAX_CEILING_CM;
       const picker = document.createElement('div');
       picker.className = 'fixture-picker';
       picker.append(this.previewControls(preview, actual));
@@ -335,12 +335,16 @@ export class FixturePresetEditor {
       name.addEventListener('input', this.nameChanged.bind(this));
       detail.append(name);
       const config = this.draft.configuration;
-      this.renderControls(detail, config, ceiling);
+      this.renderControls(detail, config);
       detail.append(picker);
       const note = document.createElement('div');
       note.className = 'fixture-estimate';
-      this.updateEstimate(note, actual);
-      detail.append(note);
+      this.updateEstimate(note, actual, detail);
+      if (this.kind === 'door') {
+        detail.querySelector('.fixture-trial')!.after(note);
+      } else {
+        detail.append(note);
+      }
       if (config.treatment === 'materials') {
         this.appendSegments(detail, config);
         this.appendFittings(detail, config);
@@ -352,6 +356,11 @@ export class FixturePresetEditor {
       ];
       if (this.kind === 'window') {
         rows.push(['開口下端', actual.sillHeightCm + ' cm']);
+      } else if (actual.fitToCeiling !== false) {
+        rows.push(['基準天井高', this.reference + ' cm']);
+        if (actual.openingHeightCm !== current.configuration.openingHeightCm) {
+          rows.push(['入力した高さ', current.configuration.openingHeightCm + ' cm']);
+        }
       }
       rows.push(
         ['開口高さ', actual.openingHeightCm + ' cm'],
@@ -532,13 +541,112 @@ export class FixturePresetEditor {
   }
 
   /**
+   * 省略時は従来の基準高を使う。
+   * @param なし
+   * @returns 入力実寸の基準高
+   */
+  private get reference(): number {
+    const preset = this.draft ?? this.list()[this.selected];
+    return preset.referenceCeilingHeightCm ?? FIXTURE_CEILING_HEIGHT_CM;
+  }
+
+  /**
+   * 基準に連動する試算と、天井高を選んだ試算を区別する。
+   * @param なし
+   * @returns 正面図で床を置くY座標
+   */
+  private get previewCeiling(): number {
+    return this.trialCeiling ?? this.reference;
+  }
+
+  /**
+   * 戸の入力実寸を保って基準高を変更する。
+   * @param value 基準天井高
+   * @returns なし
+   */
+  private changeReference(value: number): void {
+    this.run(
+      /**
+       * 不正な値を下書きに残さない。
+       * @param なし
+       * @returns なし
+       */
+      () => {
+        this.draft!.referenceCeilingHeightCm = ceilingHeight(value);
+      },
+    );
+  }
+
+  /**
+   * 壁と塀を切り替えても、壁で選んだ天井高を維持する。
+   * @param fence 塀で試算するか
+   * @returns なし
+   */
+  private chooseSite(fence: boolean): void {
+    this.fence = fence;
+    this.render();
+    void this.focusSelection('.fixture-trial [aria-pressed=true]');
+  }
+
+  /**
+   * 戸の試算条件と仕上がりを表示する。試算条件は画面内だけに保持する。
+   * @param parent 開口寸法の表示先
+   * @param fit 天井高に合わせるか
+   * @returns なし
+   */
+  private appendTrial(parent: HTMLElement, fit: boolean): void {
+    const heading = document.createElement('div');
+    heading.className = 'fixture-trial-heading';
+    const result = document.createElement('span');
+    result.className = 'fixture-result';
+    heading.append(this.sectionHeading('設置先の試算'), result);
+    const row = document.createElement('div');
+    row.className = 'fixture-trial';
+    const wall = this.button('壁', this.chooseSite.bind(this, false));
+    const fence = this.button('塀', this.chooseSite.bind(this, true));
+    pressButton(wall, !this.fence);
+    pressButton(fence, this.fence);
+    row.append(wall, fence);
+    if (this.fence) {
+      const label = document.createElement('span');
+      label.textContent = '上部開放';
+      row.append(label);
+    } else {
+      const select = document.createElement('select');
+      select.setAttribute('aria-label', '試算用天井高');
+      if (fit) {
+        select.add(new Option('基準 ' + this.reference + ' cm', 'base'));
+      }
+      for (let height = MIN_CEILING_CM; height <= MAX_CEILING_CM; height += 10) {
+        select.add(new Option('天井 ' + height + ' cm', String(height)));
+      }
+      select.value = fit && this.trialCeiling === undefined ? 'base' : String(this.previewCeiling);
+      select.addEventListener(
+        'change',
+        /**
+         * 試算だけを切り替える。
+         * @param なし
+         * @returns なし
+         */
+        () => {
+          this.trialCeiling = select.value === 'base' ? undefined : ceilingHeight(Number(select.value));
+          this.render();
+          void this.focusSelection('.fixture-trial .dropdown-trigger');
+        },
+      );
+      row.append(select);
+      mountDropdown(select, '試算用天井高');
+    }
+    parent.append(heading, row);
+  }
+
+  /**
    * 開口寸法と素材の選択欄を作る。
    * @param parent 表示先
    * @param config 編集中の設定
-   * @param ceiling 設置先天井高
    * @returns なし
    */
-  private renderControls(parent: HTMLElement, config: Configuration, ceiling: WaNumberInput): void {
+  private renderControls(parent: HTMLElement, config: Configuration): void {
     parent.append(this.sectionHeading('開口寸法'));
     const dimensions = document.createElement('div');
     dimensions.className = 'fixture-preset-dimensions';
@@ -558,23 +666,63 @@ export class FixturePresetEditor {
          */
         () => {
           const next = { ...config, fitToCeiling: fit.checked };
-          validateConfiguration(this.kind, next);
+          validatePresetConfiguration(this.kind, next);
+          if (this.kind === 'door' && !fit.checked && this.trialCeiling === undefined) {
+            this.trialCeiling = this.reference;
+          }
           this.draft!.configuration = next;
         },
       );
     fit.addEventListener('change', onFitChange);
-    const caption = document.createElement('span');
-    caption.textContent = config.fitToCeiling === false ? '実寸' : '基準天井高220cmでの寸法';
-    caption.className = 'fixture-dimension-caption';
-    parent.append(fit, caption);
+    parent.append(fit);
+    const height = this.numberField('開口高さ（cm）', config.openingHeightCm, this.resize.bind(this, 'height'));
     if (this.kind === 'window') {
-      dimensions.append(this.numberField('開口下端（cm）', config.sillHeightCm, this.resize.bind(this, 'sill')));
+      const caption = document.createElement('span');
+      caption.textContent = config.fitToCeiling === false ? '実寸' : '基準天井高220cmでの寸法';
+      caption.className = 'fixture-dimension-caption';
+      parent.append(caption);
+      const ceiling = this.numberField(
+        '設置先天井高（cm）',
+        this.previewCeiling,
+        /**
+         * 試算する天井高を変更する。
+         * @param value 高さ
+         * @returns なし
+         */
+        value =>
+          this.run(
+            /**
+             * 数値を検証する。
+             * @param なし
+             * @returns なし
+             */
+            () => {
+              this.trialCeiling = ceilingHeight(value);
+            },
+          ),
+      );
+      ceiling.min = MIN_CEILING_CM;
+      ceiling.max = MAX_CEILING_CM;
+      dimensions.append(
+        this.numberField('開口下端（cm）', config.sillHeightCm, this.resize.bind(this, 'sill')),
+        height,
+        ceiling,
+      );
+      parent.append(dimensions);
+    } else {
+      height.min = 60;
+      height.max = MAX_CEILING_CM;
+      dimensions.append(height);
+      if (fit.checked) {
+        const reference = this.numberField('基準天井高（cm）', this.reference, this.changeReference.bind(this));
+        reference.min = MIN_CEILING_CM;
+        reference.max = MAX_CEILING_CM;
+        dimensions.append(reference);
+      }
+      parent.append(dimensions);
+      this.appendTrial(parent, fit.checked);
     }
-    dimensions.append(
-      this.numberField('開口高さ（cm）', config.openingHeightCm, this.resize.bind(this, 'height')),
-      ceiling,
-    );
-    parent.append(dimensions, this.sectionHeading('素材と取っ手'));
+    parent.append(this.sectionHeading('素材と取っ手'));
     const filter = document.createElement('select');
     filter.setAttribute('aria-label', '素材の分類');
     for (const category of categories) {
@@ -651,10 +799,14 @@ export class FixturePresetEditor {
    * @returns 確定候補
    */
   private withFitting(draft: Preset): Preset {
-    if (!this.fitting) {
-      return draft;
+    const result = { ...draft };
+    if (draft.configuration.fitToCeiling === false) {
+      delete result.referenceCeilingHeightCm;
     }
-    return { ...draft, configuration: { ...draft.configuration, handle: this.fitting } };
+    if (this.fitting) {
+      result.configuration = { ...draft.configuration, handle: this.fitting };
+    }
+    return result;
   }
 
   /**
@@ -791,10 +943,22 @@ export class FixturePresetEditor {
    * 設置先での寸法を表示する。
    * @param note 表示先
    * @param actual 換算後の構成
+   * @param parent 仕上がりを表示する領域
    * @returns なし
    */
-  private updateEstimate(note: HTMLElement, actual: Configuration): void {
-    const excess = actual.sillHeightCm + actual.openingHeightCm - this.previewCeiling;
+  private updateEstimate(note: HTMLElement, actual: Configuration, parent: HTMLElement = this.dialog): void {
+    const excess = this.fence ? 0 : actual.sillHeightCm + actual.openingHeightCm - this.previewCeiling;
+    if (this.kind === 'door') {
+      const result = parent.querySelector<HTMLElement>('.fixture-result')!;
+      result.textContent = '仕上がり ' + actual.openingHeightCm + ' cm';
+      result.classList.toggle('excess', excess > 0);
+      const adjusted =
+        !this.fence && actual.fitToCeiling !== false && this.draft!.configuration.openingHeightCm > this.reference;
+      note.textContent = excess > 0 ? `天井を${excess}cm超過・設置不可` : adjusted ? '天井までに調整' : '';
+      note.hidden = !note.textContent;
+      note.classList.toggle('excess', excess > 0);
+      return;
+    }
     note.hidden = excess <= 0 && (actual.fitToCeiling === false || this.previewCeiling === 220);
     if (note.hidden) {
       return;
@@ -826,7 +990,7 @@ export class FixturePresetEditor {
    * @returns なし
    */
   private updatePreview(svg: SVGSVGElement, actual: Configuration): void {
-    const updated = fixturePreview(this.kind, actual, { ceiling: this.previewCeiling });
+    const updated = fixturePreview(this.kind, actual, { ceiling: this.previewCeiling, fence: this.fence });
     svg.replaceChildren(...updated.childNodes);
     this.addHandles(svg, actual);
   }
@@ -952,7 +1116,7 @@ export class FixturePresetEditor {
    * @returns プレビュー寸法
    */
   private dimensions(config: Configuration): Configuration {
-    return presetDimensions(this.kind, config, this.previewCeiling);
+    return presetDimensions(this.kind, config, this.fence ? null : this.previewCeiling, this.reference);
   }
   /**
    * 正面図に開口・境界・素材位置のドラッグ領域を重ねる。
@@ -1066,7 +1230,7 @@ export class FixturePresetEditor {
     const delta =
       Math.round(
         ((this.previewY(svg, event.clientY) - this.drag.startY) *
-          (this.drag.config.fitToCeiling === false ? 1 : 220 / this.previewCeiling)) /
+          (this.fence || this.drag.config.fitToCeiling === false ? 1 : this.reference / this.previewCeiling)) /
           10,
       ) * 10;
     const original = this.drag.config;
@@ -1213,7 +1377,11 @@ export class FixturePresetEditor {
       event.dataTransfer.effectAllowed = 'copy';
     };
     for (const [id, item] of Object.entries(MATERIALS)) {
-      if (!allowsMaterial(this.kind, id) || (this.category !== 'すべて' && item.category !== this.category)) {
+      const matches =
+        item.category === '木材'
+          ? this.category === '木材（すべて）' || this.category === `木材（${item.color}）`
+          : item.category === this.category;
+      if (!allowsMaterial(this.kind, id) || (this.category !== 'すべて' && !matches)) {
         continue;
       }
       const button = this.button(item.name, this.addMaterial.bind(this, id));

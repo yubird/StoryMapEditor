@@ -1,22 +1,112 @@
+import { WOOD_COLORS, type WoodColor } from './model.ts';
 import { grad, materialRandom } from './material-texture.ts';
+
+// parts.svg の木部の原色ごとに、白木・赤茶・焦茶・墨黒の順で指定する。
+// 障子などと共用する枠は木材を合成するときだけ着色し、金具の色は保持する。
+const woodPaint: Record<string, readonly [string, string, string, string]> = {
+  // 板目・縦枠・横枠・格子窓
+  '#834b2b': ['#a97d52', '#60351e', '#241b16', '#0f0e0d'],
+  '#cc915d': ['#f7e6c3', '#ad6d40', '#705c50', '#423f39'],
+  '#bf8351': ['#efd7ac', '#a36539', '#604c41', '#35332e'],
+  '#b97c4b': ['#e4c69a', '#93562f', '#523f36', '#292824'],
+  '#764224': ['#996e44', '#67391c', '#281e19', '#13110f'],
+  '#82412388': ['#b6865188', '#592a1488', '#24161099', '#050402b0'],
+  '#754125': ['#a17951', '#572d17', '#241913', '#0b0a09'],
+  '#bf8050': ['#e6c89a', '#a46137', '#5d4539', '#302f2b'],
+  '#ce955e': ['#f9e9c9', '#bd7a4a', '#796154', '#504d46'],
+  '#a3663a': ['#d8b888', '#874624', '#4e392f', '#25241f'],
+  '#65371d': ['#916940', '#502615', '#25170f', '#100e0c'],
+  '#d69a60': ['#f9e8c4', '#bf7e4e', '#8c7362', '#615d53'],
+  '#a56537': ['#e1bf8d', '#8c4d26', '#523f36', '#302f2a'],
+  '#744022': ['#a57c52', '#57280e', '#281b15', '#141311'],
+  '#3e281d': ['#83603c', '#291409', '#1b120e', '#080705'],
+  '#513222': ['#9c7548', '#492815', '#261b14', '#100f0d'],
+  // 節のある縦板
+  '#60351e': ['#ab8156', '#60351e', '#241b16', '#0f0e0d'],
+  '#995b32': ['#e7c99e', '#995b32', '#513f35', '#292724'],
+  '#aa7046': ['#f5e0bb', '#aa7046', '#685449', '#3a3834'],
+  '#905630': ['#e5c495', '#905630', '#4f3d34', '#272523'],
+  '#67391c': ['#ae8353', '#67391c', '#281e19', '#13110f'],
+  '#311608': ['#906133', '#311608', '#1c120d', '#090706'],
+  '#f5cd9b': ['#fff6d9', '#f5cd9b', '#ddc3a5', '#dfd4bd'],
+  '#2f190f': ['#95673e', '#2f190f', '#170f0a', '#090807'],
+  '#ffc18a': ['#fff3d9', '#ffc18a', '#c5a48c', '#b0a695'],
+  '#492815': ['#966634', '#492815', '#21160f', '#0b0907'],
+  '#381c10': ['#835d32', '#381c10', '#1b120d', '#070504'],
+  '#ecb77c': ['#fff4cd', '#ecb77c', '#b28a6c', '#897d69'],
+  '#2c180d': ['#b79163', '#2c180d', '#251b15', '#080604'],
+  '#341c11': ['#876240', '#341c11', '#2b1e17', '#141210'],
+};
+
+/**
+ * 木部の原色を一度だけ置き換え、色の重複による再変換を防ぐ。
+ * @param content 参照する部品を含むSVG
+ * @param color 木部の色
+ * @returns 着色したSVG
+ */
+export function paintWood(content: string, color: WoodColor): string {
+  const index = WOOD_COLORS.indexOf(color);
+  return content.replace(
+    /#[a-f0-9]{6}(?:[a-f0-9]{2})?\b/g,
+    /**
+     * 木部に使う色だけを選ぶ。
+     * @param source 部品の色
+     * @returns 対応する色
+     */
+    source => woodPaint[source]?.[index] ?? source,
+  );
+}
+
+const panelColors = {
+  白木: {
+    face: ['#c7a375', '#f5e1ba', '#e9d0a4', '#bc9567'],
+    bevel: ['#fff4de', '#957047', '#926941', '#fff1ce'],
+    frame: ['#e7c89c', '#eed6ab', '#956e45', '#815b39'],
+    growth: [0.51, 0.33, 0.16],
+    fine: [1, 0.93, 0.76],
+  },
+  赤茶: {
+    face: ['#743d23', '#a85e32', '#90502c', '#72361b'],
+    bevel: ['#f4b772', '#361909', '#351706', '#efaa65'],
+    frame: ['#95532d', '#9e582e', '#52270f', '#441b0a'],
+    growth: [0.21, 0.05, 0.01],
+    fine: [1, 0.77, 0.44],
+  },
+  焦茶: {
+    face: ['#392a22', '#6a5447', '#564237', '#30231c'],
+    bevel: ['#b08f75', '#1a120c', '#170f0c', '#9e7b63'],
+    frame: ['#544035', '#5b473a', '#1b140f', '#19100b'],
+    growth: [0.09, 0.06, 0.04],
+    fine: [0.84, 0.72, 0.58],
+  },
+  墨黒: {
+    face: ['#181714', '#3d3b36', '#2c2a26', '#151410'],
+    bevel: ['#777166', '#080705', '#060504', '#686259'],
+    frame: ['#292824', '#2d2c28', '#100e0b', '#0d0b07'],
+    growth: [0.02, 0.02, 0.01],
+    fine: [0.65, 0.63, 0.56],
+  },
+} as const;
 
 /**
  * 一枚の鏡板と四辺の框に同じ木目を使い、面取りで凹みを描く。
+ * @param color 木部の色
  * @param h 段の高さ
  * @returns SVG断片
  */
-export function singlePanel(h: number): string {
+export function singlePanel(color: WoodColor, h: number): string {
+  const { face, bevel: edges, frame, growth, fine } = panelColors[color];
   const depth = Math.min(h / 30, 1);
   const rim = Math.min(8, h * 0.18);
   const out = rim + 1.8 * depth;
   const inside = out + 3.4 * depth;
-  let svg = `<defs><linearGradient id="oak"><stop stop-color="#743d23"/><stop offset=".39" stop-color="#a85e32"/><stop offset=".83" stop-color="#90502c"/><stop offset="1" stop-color="#72361b"/></linearGradient>
+  let svg = `<defs><linearGradient id="oak"><stop stop-color="${face[0]}"/><stop offset=".39" stop-color="${face[1]}"/><stop offset=".83" stop-color="${face[2]}"/><stop offset="1" stop-color="${face[3]}"/></linearGradient>
   <filter id="growth" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
   <feTurbulence type="fractalNoise" baseFrequency=".55 .032" numOctaves="4" seed="28"/>
-  <feColorMatrix type="matrix" values="0 0 0 0 .21 0 0 0 0 .05 0 0 0 0 .01 1.8 0 0 0 -.58"/></filter>
+  <feColorMatrix type="matrix" values="0 0 0 0 ${growth.join(' 0 0 0 0 ')} 1.8 0 0 0 -.58"/></filter>
   <filter id="fine" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
   <feTurbulence type="fractalNoise" baseFrequency="2 .116" numOctaves="2" seed="91"/>
-  <feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 .77 0 0 0 0 .44 1.45 0 0 0 -.59"/></filter>
+  <feColorMatrix type="matrix" values="0 0 0 0 ${fine.join(' 0 0 0 0 ')} 1.45 0 0 0 -.59"/></filter>
   </defs>`;
   /**
    * 縦木目を描く。
@@ -44,20 +134,20 @@ export function singlePanel(h: number): string {
    * @returns 四辺の陰影
    */
   function bevel(a: number, b: number, up: boolean): string {
-    const light = up ? '#f4b772' : '#361909';
-    const dark = up ? '#351706' : '#efaa65';
+    const light = up ? edges[0] : edges[1];
+    const dark = up ? edges[2] : edges[3];
     return `<path fill="${light}" d="M${a} ${h - a}V${a}H${120 - a}L${120 - b} ${b}H${b}V${h - b}Z"/>
       <path fill="${dark}" d="M${a} ${h - a}H${120 - a}V${a}L${120 - b} ${b}V${h - b}H${b}Z"/>`;
   }
-  svg += surface(120, h, '#95532d');
+  svg += surface(120, h, frame[0]);
   for (const y of [0, h - rim]) {
-    svg += `<g transform="translate(${120 - rim} ${y}) rotate(90)">${surface(rim, 120 - 2 * rim, '#9e582e')}<rect width="${rim}" height="${120 - 2 * rim}" fill="none" stroke="#52270f" stroke-width=".36"/></g>`;
+    svg += `<g transform="translate(${120 - rim} ${y}) rotate(90)">${surface(rim, 120 - 2 * rim, frame[1])}<rect width="${rim}" height="${120 - 2 * rim}" fill="none" stroke="${frame[2]}" stroke-width=".36"/></g>`;
   }
   svg += bevel(0, 0.62, true) + bevel(rim - 0.7, rim, true) + bevel(rim, out, false);
   svg += `<g transform="translate(${out} ${out})">${surface(120 - 2 * out, h - 2 * out, 'url(#oak)')}</g>
   <g opacity=".58">${bevel(out, inside, false)}</g>`;
   for (const v of [rim, out, inside]) {
-    svg += `<rect x="${v}" y="${v}" width="${120 - 2 * v}" height="${h - 2 * v}" stroke="#441b0a" stroke-width=".5" fill="none"/>`;
+    svg += `<rect x="${v}" y="${v}" width="${120 - 2 * v}" height="${h - 2 * v}" stroke="${frame[3]}" stroke-width=".5" fill="none"/>`;
   }
   return svg;
 }

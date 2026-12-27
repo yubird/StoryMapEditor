@@ -34,6 +34,8 @@
 
 `origin` は形状の外接矩形左上で、分割セル未満の位置を許す。`cells` は原点相対の分割セル集合で、各軸の最小値を0に正規化する。形状によっては左上のセルを含まない。`label` は同じ原点からの相対位置で、負の値や小数を許す。保存時は原点相対の分割セル座標を記録する。[保存時の項目処理](../L1/io.package-file.md#パッケージ内の項目とモデル復元)
 
+穴や欠けのない矩形では、実寸を分割セル単位で切り上げた範囲を `cells` に持ち、右端・下端の余りを `rectTrim.right`・`rectTrim.bottom` で表せる。各値は0以上1未満で、両方0なら補正を省略する。例えば25cm刻みで幅206.25cmなら9列から0.75列を引く。余白は描画・選択・下地・衝突・面積の対象に含めない。[保存条件と例](../../../formats/smepkg/v14.1/package.md#矩形の家具景観)
+
 外接範囲・点の命中・名称の図面座標は `objectBounds`、`objectContains`、`objectLabelPosition` で求める。`objectCells` は実形状と面積を持って交わる整数セルを求め、下地・部屋所属に使う。設置物同士や駅との衝突は `objectsOverlap` が実形状を判定し、境界の接触を許す。
 
 本体移動では名称の相対位置を維持する。形状の外接矩形が変わるときは `normalizeObject` で本体と名称の図面上の位置を保ちながら原点を更新する。明示的な中央化操作では `recenterObject` を使う。サイズと吸着の操作は[設置・移動](../L5/editor.placed-objects.md#設置移動)を参照する。
@@ -57,8 +59,11 @@
 | 実装 | Floorplan | 間取りの各階と配置要素を定義する | [model.ts](../../../src/features/floorplan/model.ts) |
 | 実装 | `point / position` | 分割セル座標と基準セル・分割オフセットを相互変換する | [grid.ts](../../../src/utils/grid.ts) |
 | 実装 | `objectCells / objectsOverlap / normalizeObject` | 整数セルへの投影、実形状の衝突判定、原点の正規化 | [objects.ts](../../../src/features/placed-assets/objects.ts) |
+| 実装 | `setObjectSize` | 矩形の実寸を整数の分割セル集合と右辺・下辺の補正値に分ける | [objects.ts](../../../src/features/placed-assets/objects.ts) |
+| 実装 | `trimmedBounds / shapeOverlapsBounds` | 端数を含む外接範囲と実形状の重なりを判定する | [shape-bounds.ts](../../../src/features/placed-assets/shape-bounds.ts) |
 | テスト | 設置物の複製は形状・名称相対位置を保持し独立IDを生成する | 配置要素の形状を継承し、複製を別のIDで識別する | [model.duplicate.test.ts](../../../tests/UT/L3/model.duplicate.test.ts) |
 | テスト | 全要素が左・上の追加に追従する | 地域の原点側に空白を追加したときの座標を照合する | [model.region-document.test.ts](../../../tests/UT/L3/model.region-document.test.ts) |
 | テスト | 現モデルを往復し旧地下文字列・接続幅と元階の省略を拒否 | 地域モデルのデータを確認する | [model.map-model.test.ts](../../../tests/UT/L3/model.map-model.test.ts) |
 | テスト | 相対名と小数原点の保存往復・廃止した座標基準の拒否・行列・履歴 | 相対名称座標と小数位置の保存往復、行列追加と履歴操作での維持、廃止した `labelSpace` を指定した場合の拒否を確認する | [model.object-coordinates.test.ts](../../../tests/UT/L3/model.object-coordinates.test.ts) |
 | テスト | 施設の複製でも建物IDと登録範囲の参照を独立させる | 施設複製時に建物IDと登録範囲の参照を独立させることを確認する | [model.buildings.test.ts](../../../tests/UT/L3/model.buildings.test.ts) |
+| テスト | 矩形の寸法補正を保存し、右端と下端の余白を占有しない | 補正値の範囲と、保存後の実寸による占有を検証する | [model.object-coordinates.test.ts](../../../tests/UT/L3/model.object-coordinates.test.ts) |

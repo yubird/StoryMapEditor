@@ -28,7 +28,7 @@ function checkLegacyItem(item: { configuration: unknown }): void {
  * @returns なし
  */
 export function checkLegacyPresets(value: unknown): void {
-  const presets = parsePresets(value);
+  const presets = parsePresets(value, undefined, false);
   for (const item of [...presets.doors.slice(1), ...presets.windows.slice(1)]) {
     checkLegacyItem(item);
   }

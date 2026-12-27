@@ -1,5 +1,9 @@
-/** 本体が読み書きするパッケージ形式。アプリ番号とは独立する。 */
+/** 地域単体の内部形式。作品全体の保存形式とは独立する。 */
 export const PACKAGE_FORMAT = { formatVersion: 5, subsetVersion: 1 } as const;
+/** 作品全体の書き出し形式と、本体・地域検証Workerが直接読める形式。 */
+export const TILED_WORK_FORMAT = { formatVersion: 14, subsetVersion: 1 } as const;
+export const READABLE_WORK_FORMATS = [{ formatVersion: 14, subsetVersion: 0 }, TILED_WORK_FORMAT] as const;
+
 export interface PackageFormat {
   formatVersion: number;
   subsetVersion: number;
@@ -49,13 +53,50 @@ export function requirePackageFormat(value: unknown): PackageFormat {
 }
 
 /**
+ * 本体で直接開ける作品の形式番号の組を照合する。
+ * @param format 検証済みの形式番号
+ * @returns 本体で読み込み可能なら真
+ */
+export function isReadableWorkFormat(format: PackageFormat): boolean {
+  for (const candidate of READABLE_WORK_FORMATS) {
+    if (format.formatVersion === candidate.formatVersion && format.subsetVersion === candidate.subsetVersion) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * 作品の戸の基準天井高と矩形の寸法補正を受理する組を確認する。
+ * @param format 読み込む作品の形式
+ * @returns 追加項目を使用できるか
+ */
+export function supportsDimensionSettings(format: PackageFormat): boolean {
+  return format.formatVersion === 14 && format.subsetVersion === 1;
+}
+
+/**
  * 下書き画像を保存できる形式の組を確認する。
  * @param format 目録の形式
  * @returns 下書き対応の有無
  */
 export function supportsDraftImages(format: PackageFormat): boolean {
-  return (
-    (format.formatVersion === 13 && format.subsetVersion === 1) ||
-    (format.formatVersion === 14 && format.subsetVersion === 0)
-  );
+  return (format.formatVersion === 13 && format.subsetVersion === 1) || isReadableWorkFormat(format);
+}
+
+/**
+ * 形式更新前の間取りに新形式専用の寸法補正が混入していないか確認する。
+ * @param floor 一階分の保存データ
+ * @param format 元作品の形式。地域単体の内部形式では省略
+ * @returns なし
+ */
+export function checkObjectFormat(floor: Record<string, unknown>, format?: PackageFormat): void {
+  if (!format || supportsDimensionSettings(format) || !Array.isArray(floor.objects)) {
+    return;
+  }
+  for (const item of floor.objects) {
+    if (item && typeof item === 'object' && 'rectTrim' in item) {
+      throw new Error('この保存形式では家具・景観の寸法補正を使用できません。');
+    }
+  }
 }

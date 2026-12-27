@@ -1,3 +1,7 @@
+/**
+ * @file 照会対象の図形と属性を抽出する。
+ * @see [get_place](../../../docs/specs/L6/mcp/mcp.get-place.md)
+ */
 import { worldPoint } from '../world/position.ts';
 import { routeDetails, routePath } from './routes.ts';
 import type { TravelMode } from '../routing/network.ts';
@@ -37,6 +41,7 @@ export interface PlaceArgs {
   limit?: number;
 }
 export interface Place extends Named {
+  rectTrim?: { right: number; bottom: number };
   sourcePresetName?: string | null;
   path?: Cell[];
   tunnel?: TunnelGeometry;
@@ -63,7 +68,7 @@ export interface PlaceRequest {
   args: PlaceArgs;
   data: PlaceData;
 }
-type Shape = Named & { subtitle?: string; cells: CellKey[]; origin?: GridPoint };
+type Shape = Named & { rectTrim?: Place['rectTrim']; subtitle?: string; cells: CellKey[]; origin?: GridPoint };
 
 /**
  * 照会に必要な対象とセルだけを追加する。
@@ -93,7 +98,11 @@ function addShapes(
       name: item.name,
       subtitle: item.subtitle,
       kind: itemKind,
-      ...(name !== 'find_places' && { cells: item.cells, origin: item.origin }),
+      ...(name !== 'find_places' && {
+        cells: item.cells,
+        origin: item.origin,
+        ...(item.rectTrim && { rectTrim: item.rectTrim }),
+      }),
     });
   }
 }

@@ -1,0 +1,214 @@
+<!doctype html>
+<!--
+  @file 室内の戸と塀の門戸について、開口高さの指定と仕上がりを比較する検討用モック。
+  @see [開口と素材の編集](../../specs/L5/editor.fixtures.md#開口と素材の編集)
+-->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>建具の高さ｜StoryMapEditor 1.9.0 検討用</title>
+<style>
+* { box-sizing:border-box }
+:root { color-scheme:dark; font:15px/1.55 system-ui,sans-serif; color:#e4e8ed; background:#202328; font-variant-numeric:tabular-nums }
+body { margin:0 auto; max-width:1030px; padding:clamp(12px,4vw,42px) }
+header,.row,.group,.heading { display:flex; align-items:center; justify-content:space-between; gap:10px }
+header { margin-bottom:20px }
+h1,h2,p { margin:0 }
+h1 { font-size:24px; letter-spacing:.05em }
+h2 { font-size:16px }
+small,.muted,label { color:#b4bec9; font-size:14px }
+button,select,input { font:inherit; color:inherit; border:1px solid #687482; background:#30353c; border-radius:6px; padding:8px 12px; min-width:0 }
+button,select { cursor:pointer }
+button:hover,select:hover { background:#404851 }
+button[aria-pressed=true] { background:#354d3d; color:#fff; border-color:#90ae94 }
+button:focus-visible,select:focus-visible,input:focus-visible { outline:2px solid #a3c39c; outline-offset:2px }
+.group { gap:6px }
+.group button { flex:1 }
+#site { display:grid; grid-template-columns:1fr 1fr minmax(130px,1.65fr); align-items:center; gap:6px; min-width:0 }
+#site button,#site select,#site span { padding:6px 4px; width:100%; min-width:0; min-height:36px; line-height:1.4; text-align:center; font:inherit }
+#site span { color:#b4bec9 }
+#site [hidden] { display:none }
+#fitRow { color:inherit; display:flex; align-items:center; justify-content:space-between; cursor:pointer }
+#fit { appearance:none; padding:0; width:44px; height:25px; border-radius:16px; background:#48505a; cursor:pointer }
+#fit:checked { background:#466b50; border-color:#90ae94 }
+#fit::before { content:""; display:block; width:17px; height:17px; border-radius:50%; background:#edf2ed; margin:3px }
+#fit:checked::before { transform:translateX(19px) }
+#status { margin-left:auto; margin-right:8px; font-size:14px }
+#rule { font-size:13px; margin-top:5px }
+main { display:grid; grid-template-columns:minmax(330px, .97fr) 1.03fr; background:#282c32; border:1px solid #41474f; border-radius:12px; margin-top:16px; overflow:hidden }
+section,figure { margin:0; padding:clamp(16px,3vw,28px); min-width:0 }
+section { display:grid; align-content:start; gap:20px }
+figure { background:#22262c; display:flex; flex-direction:column; justify-content:space-between; gap:12px }
+svg { display:block; width:100%; height:clamp(310px,48vh,435px) }
+.row { flex-wrap:wrap }
+.row label { color:inherit }
+input[type=number],select { background:#22262c; width:108px; text-align:right }
+
+input[type=checkbox] { accent-color:#a3c39c; width:18px; height:18px; margin:0; vertical-align:middle }
+input:invalid { border-color:#ffb598 }
+hr { border:0; border-top:1px solid #41474f; width:100%; margin:0 }
+.output .row { margin-bottom:8px }
+strong { font-size:22px; color:#b9debc }
+#message { font-size:14px; color:#b4bec9; margin-top:6px }
+#message.warn,#actual.warn { color:#ffb598 }
+[hidden] { display:none!important }
+@media(max-width:760px) {
+ main { grid-template-columns:1fr }
+ section { gap:14px }
+ svg { height:340px }
+}
+</style>
+</head>
+<body>
+<header>
+  <div><small>StoryMapEditor　1.9.0　／　#32 検討用</small><h1>建具の高さ</h1></div>
+  <button id="reset">初期値に戻す</button>
+</header>
+<main>
+<section aria-label="設定">
+  <h2>戸のプリセット</h2>
+  <div class="row">
+    <label for="height">開口高さ（cm）</label>
+    <input type="number" min="60" max="300" step="10" value="200" id="height" required>
+  </div>
+  <div>
+    <label id="fitRow">天井高に追従する <span id="status" aria-hidden="true"></span>
+      <input id="fit" type="checkbox" role="switch" checked>
+    </label>
+  </div>
+  <div id="baseRow" class="row">
+    <label for="base">基準天井高（cm）</label>
+    <input type="number" min="200" max="300" step="10" value="240" id="base" required>
+  </div>
+  <div class="row"><label for="material">素材</label>
+    <select id="material"><option value="wood">木板</option><option value="open">開放</option></select>
+  </div>
+  <hr>
+  <div class="output" aria-live="polite">
+    <div class="row"><h2 id="trialLabel">設置先の試算</h2><span>仕上がり <strong id="actual"></strong></span></div>
+    <div id="site" role="group" aria-labelledby="trialLabel">
+      <button data-value="wall">壁</button>
+      <button data-value="gate">塀</button>
+      <select id="trial" aria-label="試算用天井高"><option value="base" id="reference"></option></select>
+      <span id="openSky" hidden>上部開放</span>
+    </div>
+    <p id="message"></p>
+    <p class="muted" id="rule"></p>
+  </div>
+</section>
+<figure>
+  <figcaption class="heading"><h2>正面図</h2><small id="caption"></small></figcaption>
+  <svg role="img" aria-label="建具の正面図" viewBox="0 0 330 368">
+    <defs>
+      <linearGradient id="grain"><stop stop-color="#895434"/><stop offset=".18" stop-color="#a96e42"/><stop offset=".89" stop-color="#985b34"/><stop offset="1" stop-color="#673d24"/></linearGradient>
+      <pattern id="boards" width="20" height="140" patternUnits="userSpaceOnUse" x="0">
+        <rect width="20" height="140" fill="url(#grain)"/>
+        <path d="M3 0Q4 29 2 57T3 140 M9 0C18 62 5 35 9 140 M15 0Q16 53 14 80T15 140" stroke="#edaf70" stroke-opacity=".32" fill="none" stroke-width=".7"/>
+        <path d="M6 0C9 76 3 79 6 140 M18 0V140 M11 0Q19 80 11 140" stroke="#462816" stroke-opacity=".3" fill="none" stroke-width=".6"/>
+        <path d="M0 0V140" stroke="#492d1f" stroke-width="2"/>
+      </pattern>
+      <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse" y="10"><path d="M0 20V0H20" fill="none" stroke="#383e46" stroke-width="1"/></pattern>
+    </defs>
+    <rect x="2" y="4" width="326" height="360" rx="6" fill="url(#grid)"/>
+    <g id="drawing"></g>
+  </svg>
+  <div class="row muted"><span>幅 120 cm</span><span id="frame"></span></div>
+</figure>
+</main>
+<script>
+/** @file 高さの指定方式と設置条件から試算し、同じ縮尺の正面図に反映する。 */
+'use strict';
+/** 要素を取得する。@param id 要素ID @returns 対象要素 */
+function byId(id) { return document.getElementById(id); }
+const base=byId('base'), height=byId('height'), fit=byId('fit');
+// 塀の見本の高さは描画専用。設置判定や天井比の計算には使用しない。
+const fencePreviewCm=180;
+const trial=byId('trial');
+for (let n=200; n<=300; n+=10) trial.add(new Option('天井 '+n+' cm',String(n)));
+let site;
+/** 初期条件を復元する。@param なし @returns なし */
+function reset() {
+  site='wall';
+  trial.value='base';
+  base.value='240';
+  height.value='200';
+  fit.checked=true;
+  byId('material').value='wood';
+  render();
+}
+/** 設置先だけを変更し、プリセットの入力値を維持する。@param event クリック @returns なし */
+function choose(event) {
+  const button=event.target.closest('button[data-value]');
+  if (!button) return;
+  site=button.dataset.value;
+  render();
+}
+/** 入力実寸と天井比から、選択した設置先での仕上がりを試算する。@param なし @returns なし */
+function render() {
+  const sky=site==='gate', follow=fit.checked;
+  base.disabled=!follow;
+  const invalidBase=follow && !base.validity.valid;
+  const invalid=invalidBase || !height.validity.valid;
+  byId('status').textContent=follow?'ON':'OFF';
+  byId('baseRow').hidden=!follow;
+  const reference=Number(base.value);
+  const sample=reference>=200 && reference<=300 && reference%10===0?reference:240;
+  const top=sky?null:trial.value==='base'?sample:Number(trial.value);
+  trial.hidden=sky;
+  byId('openSky').hidden=!sky;
+  byId('reference').textContent=invalidBase?'—':(follow?'基準 ':'天井 ')+sample+' cm';
+  if (!follow && trial.value==='base') trial.value=String(sample);
+  byId('reference').hidden=!follow;
+  for (const button of byId('site').querySelectorAll('button')) button.setAttribute('aria-pressed',String(button.dataset.value===site));
+  byId('caption').textContent=sky?'塀の門戸　／　天井なし':invalidBase && trial.value==='base'?'室内の戸':'室内の戸　／　天井高 '+top+' cm';
+  const cm=Number(height.value);
+  const scale=follow && !sky && !invalid;
+  const rounded=scale?Math.round(cm*top/reference/10)*10:cm;
+  const actual=scale?Math.max(60,Math.min(top,rounded)):cm;
+  const excess=sky?0:Math.max(0,actual-top);
+  byId('actual').textContent=invalid?'—':actual+' cm';
+  byId('actual').classList.toggle('warn',invalid || excess>0);
+  byId('message').classList.toggle('warn',invalid || excess>0);
+  byId('message').textContent=invalidBase?'基準天井高は200〜300 cm、10 cm刻み':invalid?'開口高さは60〜300 cm、10 cm刻み':
+    sky?'天井なし・入力した高さのまま':excess?'天井を '+excess+' cm 超過・設置不可':
+    !follow?'実寸固定・天井まで '+(top-actual)+' cm':rounded>top?'天井までに調整':rounded<60?'最小高さに調整':
+    actual===top?'天井まで':'天井まで '+(top-actual)+' cm';
+  byId('rule').textContent=scale?cm+' × '+top+' ÷ '+reference+'　（10 cm単位で丸め）':'';
+  byId('frame').textContent=invalid?'':sky?'上枠なし・上部開放':'上枠あり';
+  if (invalid) { byId('drawing').replaceChildren(); return; }
+  draw(top,actual,sky,excess);
+}
+/** 天井・上枠・開口・床と寸法線を同じ尺度で描く。@param top 天井高 @param actual 開口高さ @param sky 天井なし @param excess 超過量 @returns なし */
+function draw(top,actual,sky,excess) {
+  const y=330-actual, roof=330-top, face=byId('material').value==='wood';
+  const band=sky?Math.max(6,Math.min(y,330-fencePreviewCm)-38):roof-24;
+  const wall=sky?330-fencePreviewCm:roof;
+  const color=excess?'#ffb598':'#b9debc';
+  byId('drawing').innerHTML=`
+    <rect x="60" y="${band}" width="200" height="${330-band}" fill="#d8eaf0"/>
+    ${sky?`<path id="fence" d="M60 ${wall}h40V330H60Z M220 ${wall}h40V330H220Z" fill="#d8d3c6"/>
+    <path d="M58 ${wall}h42 M220 ${wall}h42" stroke="#776a5a" stroke-width="6"/>`:
+    `<rect x="60" y="${wall}" width="200" height="${330-wall}" fill="#d8d3c6"/>` }
+    <rect x="60" y="${band}" width="200" height="24" fill="${sky?'#d8eaf0':'#eeeae1'}"/>
+    <text x="160" y="${band+17}" text-anchor="middle" font-size="13" fill="#433a32">${sky?'開放':'天井'}</text>
+    <rect id="opening" x="100" y="${y}" width="120" height="${actual}" fill="${face?'url(#boards)':'#d8eaf0'}"/>
+    ${face?`<rect x="202" y="${330-Math.min(90,actual/2)-8}" width="6" height="16" rx="2" fill="#382e2a" stroke="#d3a774"/>`:''}
+    <path d="M100 330V${y+2} ${sky?'M220 '+(y+2):'H220'} V330" stroke="#594b40" stroke-width="6" fill="none"/>
+    <path d="M100 330V${y+2} ${sky?'M220 '+(y+2):'H220'} V330" stroke="#bc9d7d" stroke-width="3.5" fill="none"/>
+    <rect x="60" y="330" width="200" height="24" fill="#eeeae1" stroke="#695b4b"/>
+    <text x="160" y="347" text-anchor="middle" font-size="13" fill="#433a32">${sky?'地面':'床'}</text>
+    ${sky?'':`<path d="M60 ${roof}H46V330H60 M40 ${roof}H51 M40 330H51" stroke="#b4bec9" fill="none"/>
+    <text x="23" y="${330-top/2}" fill="#c8d1dc" text-anchor="middle" font-size="14">${top}</text>`}
+    <path d="M224 ${y}H286 M280 ${y}V330 M260 330H286" stroke="${color}" fill="none"/>
+    <text x="303" y="${334-actual/2}" fill="${color}" text-anchor="middle" font-weight="bold" font-size="16">${actual}</text>
+    ${excess?`<rect x="97" y="${y}" width="126" height="${excess}" fill="#eb693b" fill-opacity=".45"/>
+    <path d="M60 ${roof}H260" stroke="#9a2e12" stroke-width="2" stroke-dasharray="5 3"/>`:''}`;
+}
+byId('site').addEventListener('click',choose);
+document.addEventListener('input',render);
+byId('reset').addEventListener('click',reset);
+reset();
+</script>
+</body>
+</html>
