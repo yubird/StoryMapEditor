@@ -840,3 +840,207 @@ test('到着点の仮線と探索中の連打・取消・再探索', /** Worker�
   await expect(page.locator('body')).toHaveAttribute('data-searches','3');
   await expect(progress).toBeHidden();
 });
+
+/** 直列の駅と孤立した駅を置き、保存形式の更新前は画面に渡る候補だけを試験用に足す。@param page 画面 @param count 軌道用の候補数 @returns 地域の表示完了 */
+async function railRegion(page:Page,count:number):Promise<void>{
+  const {addFacility}=await import('../../../../src/features/map/document.ts');
+  const {point}=await import('../../../../src/utils/grid.ts');
+  const {openFixture}=await import('../../../helpers/editor-workspace.ts');
+  const doc=createDocument(16,16);
+  let previous='';
+  for(const [index,name] of ['A駅','B駅','C駅','D駅','E駅'].entries()){
+    const x=2+index*3;
+    const station=addFacility(doc,x,4,'station');
+    station.name=name;
+    if(previous)doc.trackLines!.push({id:crypto.randomUUID(),start:point((x-2)*4,17,4),end:point(x*4-1,17,4),startConnection:{stationId:previous},endConnection:{stationId:station.id}});
+    previous=station.id;
+  }
+  addFacility(doc,5,9,'station').name='Z駅';
+  await page.goto('/');
+  await openFixture(page,doc);
+  if(count){
+    await page.evaluate(
+      /** 軌道ルート画面にだけ候補を用意し、作品ファイルや登録済みの移動手段を変えない。@param count 候補数 @returns 完了 */
+      async count=>{
+        const path='/src/modes/world/editor.ts';
+        const {WorldEditor}=await import(path);
+        const original=Object.getOwnPropertyDescriptor(WorldEditor.prototype,'travelModes')!.get!;
+        const modes:Array<import('../../../../src/features/routing/network.ts').TravelMode & {railEligible:boolean}>=[];
+        for(const name of ['電車','気動車'].slice(0,count)){
+          modes.push({id:crypto.randomUUID(),name,railEligible:true,instant:false,speeds:[20,40,60]});
+        }
+        Object.defineProperty(WorldEditor.prototype,'travelModes',{
+          /** 表示用の手段を追加する。@param なし @returns 候補一覧 */
+          get(){return [...original.call(this),...modes];},
+        });
+      },count);
+  }
+  await enterRegionFromWorld(page);
+}
+
+/** 副メニュー、取消、未登録時の拒否と通常ルートの継続を検証する。@param fixture 画面 @returns 完了 */
+async function routeMenu({page}:{page:Page}):Promise<void>{
+  await railRegion(page,0);
+  const parent=page.locator('#map-tools [data-tool=set-route]'),trigger=parent.getByRole('button');
+  const menu=page.getByRole('menu',{name:'ルート設定',exact:true}),choices=menu.getByRole('menuitemradio');
+  await trigger.hover();
+  await expect(page.getByRole('tooltip').locator('.tool-tooltip-detail')).toHaveText('長押し / ↓');
+  await page.mouse.down();await expect(menu).toBeVisible();await page.mouse.up();
+  await expect(choices).toHaveCount(2);
+  await expect(choices.first()).toHaveAccessibleName('通常ルート');
+  await expect(choices.first()).toHaveAttribute('aria-checked','true');
+  await expect(choices.last()).toHaveAccessibleName('軌道ルート');
+  await expect(menu.locator('svg')).toHaveCount(2);
+  await page.keyboard.press('ArrowDown');await expect(choices.last()).toBeFocused();
+  await page.keyboard.press('Escape');await expect(menu).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await expect(page.locator('#map-tools [data-tool=select]')).toHaveClass(/active/);
+  await trigger.click();await click(page,5,6);
+  const info=page.locator('#selection-info');
+  await expect(info).toContainText('終点を選択中');
+  await trigger.press('ArrowDown');
+  await choices.last().click();
+  await expect(page.locator('#status')).toContainText('軌道用の移動手段が登録されていません');
+  await expect(parent).toHaveAttribute('data-icon','arrow-fork');
+  await expect(info).toContainText('終点を選択中');
+  await click(page,25,6);await expect(info).toContainText('ルートの下書き');
+}
+test('地域の軌道ルートは長押しと↓で開き、未登録時は通常の入力を維持する',routeMenu);
+
+/** 軌道ルートを図面から作成し、再編集と取消、駅一覧への復帰を照合する。@param fixture 画面 @returns 完了 */
+async function railCreation({page}:{page:Page}):Promise<void>{
+  await railRegion(page,2);
+  const parent=page.locator('#map-tools [data-tool=set-route]'),canvas=page.locator('#map-canvas');
+  const menu=page.getByRole('menu',{name:'ルート設定',exact:true});
+  const actions=page.locator('#selection-actions'),info=page.locator('#selection-info');
+  const confirm=actions.getByRole('button',{name:'確定',exact:true});
+  const dialog=page.getByRole('dialog',{name:'軌道ルートの設定'});
+  await parent.getByRole('button').press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(parent).toHaveAttribute('data-icon','rail-route');
+  await expect(canvas).toBeFocused();
+  await expect(confirm).toBeDisabled();
+  await click(page,9,17);
+  await expect(info).toContainText('A駅');
+  /** Z駅の上辺に候補の緑色の輪郭があるかを調べる。@param なし @returns 輪郭があるか */
+  async function candidate():Promise<boolean>{
+    return canvas.evaluate(
+      /** アンチエイリアスの濃淡を除き、背景と駅の上に重なる緑の線を検出する。@param node 図面 @returns 上辺の半分以上に緑があるか */
+      node=>{
+        const surface=node as HTMLCanvasElement;
+        const scale=surface.width/surface.clientWidth;
+        const pixels=surface.getContext('2d')!.getImageData(200*scale,318*scale,12*scale,4*scale);
+        let green=0;
+        for(let i=0;i<pixels.data.length;i+=4){
+          if(pixels.data[i+1]-pixels.data[i]>30 && pixels.data[i+1]-pixels.data[i+2]>10)green++;
+        }
+        return green>=pixels.width/2;
+      });
+  }
+  await expect.poll(candidate).toBe(false);
+  await canvas.hover({position:{x:204,y:332}});
+  await expect.poll(candidate).toBe(true);
+  await click(page,21,37);
+  await expect(page.locator('#status')).toContainText('線路がつながっていません');
+  await canvas.hover({position:{x:206,y:334}});
+  await expect.poll(candidate).toBe(false);
+  await canvas.hover({position:{x:260,y:332}});
+  await canvas.hover({position:{x:206,y:334}});
+  await expect.poll(candidate).toBe(true);
+  await expect(info).not.toContainText('Z駅');
+  await click(page,33,17);
+  await expect(info).toContainText('A駅 ― B駅（通過） ― C駅');
+  await expect(info).toContainText('40 m');
+  await canvas.click({position:{x:32+9.5*8,y:32+17.5*8},button:'right'});
+  await expect(page.locator('#status')).toContainText('2駅未満');
+  await expect(page.locator('#context')).toBeHidden();
+  await confirm.click();
+  await dialog.getByRole('button',{name:'キャンセル'}).click();
+  await expect(info).toContainText('B駅（通過）');
+  await expect(canvas).toBeFocused();
+  await confirm.click();
+  await dialog.locator('wa-input[name=name] input').fill('快速');
+  await dialog.getByRole('button',{name:'移動手段を選択'}).click();
+  await dialog.locator('wa-dropdown-item').filter({hasText:'気動車'}).click();
+  await dialog.getByRole('button',{name:'確定',exact:true}).click();
+  await expect(canvas).toBeFocused();
+  await expect(info).toContainText('快速');
+  await expect(actions.getByRole('button')).toHaveCount(3);
+  await page.screenshot({path:pngPath('region-rail-selection.png'),animations:'disabled'});
+  await actions.getByRole('button',{name:'ルートを編集'}).click();
+  await click(page,33,17);await click(page,57,17);
+  await expect(info).toContainText('C駅 ― D駅（通過） ― E駅');
+  await canvas.click({position:{x:32+21.5*8,y:32+17.5*8},button:'right'});
+  await expect(info).toContainText('A駅 ― B駅 ― C駅');
+  await page.keyboard.press('Escape');
+  await expect(info).toContainText('B駅（通過）');
+  await expect(info).not.toContainText('E駅');
+  await click(page,21,17);
+  await expect(actions.getByRole('button',{name:'接続済み軌道ルート'})).toHaveCount(0);
+  await click(page,9,17);
+  await actions.getByRole('button',{name:'接続済み軌道ルート'}).click();
+  await page.getByRole('dialog',{name:'接続済み軌道ルート'}).getByRole('button',{name:'確定',exact:true}).click();
+  await actions.getByRole('button',{name:'移動手段を設定'}).click();
+  await expect(dialog.locator('select[name=mode]')).toHaveValue('2. 気動車');
+  await expect(dialog.locator('select[name=mode] + wa-dropdown .dropdown-trigger-text')).toHaveText('2. 気動車');
+  await dialog.getByRole('button',{name:'キャンセル'}).click();
+  await actions.getByRole('button',{name:'ルートを削除'}).click();
+  await click(page,9,17);
+  await expect(actions.getByRole('button',{name:'接続済み軌道ルート'})).toHaveCount(0);
+  await parent.click();
+  await click(page,9,17);
+  await page.keyboard.press('Escape');await expect(confirm).toBeDisabled();
+  await page.keyboard.press('Escape');await expect(page.locator('#map-tools [data-tool=select]')).toHaveClass(/active/);
+  await parent.getByRole('button').press('ArrowDown');
+  await expect(menu.getByRole('menuitemradio',{name:'軌道ルート'})).toHaveAttribute('aria-checked','true');
+  await menu.getByRole('menuitemradio',{name:'通常ルート'}).click();
+  await expect(parent).toHaveAttribute('data-icon','arrow-fork');
+}
+test('地域の軌道ルートで駅指定・通過・拒否・確定・再編集取消と停車駅からの選択を行う',railCreation);
+
+/** 標準と0分停車を区別し、同じ線路で快速と普通を登録する。@param fixture ブラウザ @returns 完了 */
+async function railOverlap({page}:{page:Page}):Promise<void>{
+  await railRegion(page,1);
+  const parent=page.locator('#map-tools [data-tool=set-route]');
+  const actions=page.locator('#selection-actions');
+  const dialog=page.getByRole('dialog',{name:'軌道ルートの設定'});
+  const save=dialog.getByRole('button',{name:'確定',exact:true});
+  const name=dialog.locator('wa-input[name=name] input');
+  await parent.getByRole('button').press('ArrowDown');
+  await page.getByRole('menuitemradio',{name:'軌道ルート'}).click();
+  await click(page,9,17);await click(page,33,17);
+  await actions.getByRole('button',{name:'確定',exact:true}).click();
+  await expect(dialog.locator('select[name=mode]')).toHaveValue('1. 電車');
+  await name.fill('快速');
+  await page.screenshot({path:pngPath('region-rail-settings.png'),animations:'disabled'});
+  await save.click();
+  await parent.click();await click(page,33,17);await click(page,9,17);
+  await actions.getByRole('button',{name:'確定',exact:true}).click();
+  await name.fill('普通');
+  await save.click();
+  await expect(page.locator('#status')).toContainText('C駅―A駅（快速）');
+  await expect(page.locator('#selection-info')).toContainText('C駅 ― B駅（通過） ― A駅');
+  await actions.getByRole('button',{name:'確定',exact:true}).click();
+  await expect(name).toHaveValue('普通');
+  await dialog.getByRole('button',{name:'B駅を選択'}).click();
+  await dialog.locator('wa-dropdown-item').filter({hasText:'個別指定'}).click();
+  const minutes=dialog.locator('wa-number-input[name=time1] input');
+  await minutes.fill('0');
+  await save.click();
+  await expect(page.locator('#selection-info')).toContainText('普通');
+  await actions.getByRole('button',{name:'移動手段を設定'}).click();
+  await expect(minutes).toHaveValue('0');
+  await name.fill('各駅停車');
+  await save.click();
+  await click(page,9,17);
+  await actions.getByRole('button',{name:'接続済み軌道ルート'}).click();
+  const list=page.getByRole('dialog',{name:'接続済み軌道ルート'});
+  await expect(list.locator('select[name=route] option')).toHaveText(['1. 快速','2. 各駅停車']);
+  await list.getByRole('button',{name:'確定',exact:true}).click();
+  await actions.getByRole('button',{name:'ルートを削除'}).click();
+  await click(page,21,17);
+  await actions.getByRole('button',{name:'接続済み軌道ルート'}).click();
+  await expect(list.locator('select[name=route] option')).toHaveText(['1. 各駅停車']);
+}
+test('軌道ルートは逆順の重複を拒否し、0分停車の普通と快速を併設できる',railOverlap);

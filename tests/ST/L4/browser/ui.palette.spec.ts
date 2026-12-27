@@ -84,6 +84,7 @@ test(`編集のツール表示と有効状態をワールド・地域・間取�
     if (selector !== '#plan-tools') menus.push('mountain');
     menus.push('earth','gravel');
     if (selector !== '.world-tools') menus.push('stone','road','street');
+    if (selector === '#map-tools') menus.push('set-route');
     if (selector === '#plan-tools') {
       menus.unshift('select');
       menus.push('site','wall',...floors);

@@ -7,6 +7,8 @@
 import { tileDrawing } from '../models/tile-layer.ts';
 import { cloneDrawing } from '../models/tile-layer.ts';
 import { RouteFeedback } from '../features/routing/feedback.ts';
+import { RailEditor } from '../features/routing/rail-editor.ts';
+import { RouteMenu } from '../features/routing/route-menu.ts';
 import { LineEditor } from '../features/routing/line-editor.ts';
 import type { LineRoute } from '../features/routing/network.ts';
 import { routeIssue } from '../features/routing/geometry.ts';
@@ -198,6 +200,13 @@ export class Editor {
   private extent = element('#extent');
   private context = this.canvas.getContext('2d')!;
   private dialog = new InputDialog();
+  private readonly routeMenu: RouteMenu;
+  private readonly railEditor = new RailEditor(
+    this.dialog,
+    this.setRailEditing.bind(this),
+    this.update.bind(this),
+    this.railStatus.bind(this),
+  );
   private readonly renameDialog = new InputDialog(true);
   private paletteEditor = new PaletteEditor();
   private fixturePresetEditor = new FixturePresetEditor();
@@ -267,6 +276,7 @@ export class Editor {
       return;
     }
     this.lines.reset();
+    this.railEditor.reset();
     this.currentTool = value;
     this.feedback.clearStatus();
   }
@@ -427,6 +437,7 @@ export class Editor {
        */
       () => {
         this.lights.preview = undefined;
+        this.railEditor.move();
         const draft = this.rails.tunnelEditor.mountain;
         draft.hover = undefined;
         if (draft.points.length >= 2) {
@@ -443,6 +454,7 @@ export class Editor {
     mountToolPalette(element('#plan-tools'), 'floorplan');
     decorateTools();
     this.lineBrush.registerMenuTriggers(element('.workspace'));
+    this.routeMenu = new RouteMenu(element('#map-tools'), this.railEditor.available.bind(this.railEditor));
     this.floorplan.setupTools();
     window.addEventListener('render-cache-ready', this.requestRender.bind(this));
     this.canvas.addEventListener('contextmenu', this.contextMenu.bind(this));
@@ -1729,6 +1741,7 @@ export class Editor {
       this.lineBrush.editing ||
       this.regionPointer.gesture ||
       this.lines.editing ||
+      this.railEditor.editing ||
       this.rails.trackEditor.editing ||
       this.rails.tunnelEditor.mountain.points.length ||
       this.nameCells.size ||
@@ -1801,6 +1814,7 @@ export class Editor {
     }
     if (excluded.has('set-route')) {
       this.lines.reset();
+      this.railEditor.reset();
     }
     const selected = this.selection;
     if (selected?.kind === 'multiple') {
@@ -2695,8 +2709,38 @@ export class Editor {
     this.currentTool = active ? 'set-route' : 'select';
     this.feedback.clearStatus();
     if (active) {
+      this.routeMenu.display(false);
       focusToolCanvas(this.canvas);
     }
+  }
+
+  /**
+   * 軌道ルートの操作結果をステータス欄へ反映する。
+   * @param issue 拒否理由。指定がなければ前の表示を消す
+   * @returns なし
+   */
+  private railStatus(issue?: string): void {
+    this.feedback.clearStatus();
+    if (issue) {
+      this.message(issue, true);
+    }
+  }
+
+  /**
+   * 軌道ルートの駅指定と全体選択を切り替えて図面へ戻る。
+   * @param active 駅を指定中か
+   * @returns なし
+   */
+  private setRailEditing(active: boolean): void {
+    this.lines.reset();
+    this.selection = null;
+    this.currentTool = active ? 'set-route' : 'select';
+    this.railStatus();
+    if (active) {
+      this.routeMenu.display(true);
+    }
+    this.update();
+    focusToolCanvas(this.canvas);
   }
 
   /**
@@ -3155,6 +3199,7 @@ export class Editor {
     const view = plan ?? this.doc;
     const crumbs = element('#map-name');
     const travel = this.session.worldEditor?.travelModes;
+    this.railEditor.bind(this.session.workRegion && !plan ? this.doc : undefined, travel ?? []);
     if (travel && this.session.workRegion && !plan) {
       this.lines.bind({ routes: (this.doc.routes ??= []), modes: travel });
       this.route.book = this.lines.book;
@@ -3265,6 +3310,12 @@ export class Editor {
         this.update.bind(this),
         this.doc.cellMeters / this.doc.division,
         this.finishRoute.bind(this),
+      );
+      const station = this.tool === 'select' && !this.inspection && !this.commentTool ? this.selected() : undefined;
+      this.railEditor.inspector(
+        element('#selection-info'),
+        element('#selection-actions'),
+        station && 'origin' in station ? station : undefined,
       );
     }
     this.lockReviewControls();
@@ -4642,6 +4693,7 @@ export class Editor {
    */
   private drawRegionExtra(ctx: CanvasRenderingContext2D, ox: number, oy: number): void {
     this.rails.trackEditor.draw(ctx, this.doc, this.scale(), ox, oy);
+    this.railEditor.draw(ctx, this.scale() / this.doc.division, ox, oy);
     this.rails.tunnelEditor.draw(ctx, this.doc, this.scale(), ox, oy);
     this.drawLocalComments(ctx);
     this.drawMeasurement(ctx);
@@ -5151,6 +5203,10 @@ export class Editor {
       ) {
         return;
       }
+      if (button.dataset.tool === 'set-route' && this.routeMenu.rail && !this.railEditor.available()) {
+        this.routeMenu.display(false);
+        return;
+      }
       if (palette || ['map-back', 'floorplan', 'world-back'].includes(button.dataset.action ?? '')) {
         this.lights.reset();
       }
@@ -5194,6 +5250,7 @@ export class Editor {
           );
         }
         this.lines.reset();
+        this.railEditor.reset();
         this.commentTool = true;
         this.selectedComment = null;
         this.resetInspection();
@@ -5408,12 +5465,17 @@ export class Editor {
       }
       if (button.dataset.tool) {
         this.lines.reset();
+        this.railEditor.reset();
         if (this.tool === button.dataset.tool) {
           this.feedback.clearStatus();
         }
         this.route.clear();
         if (button.dataset.tool !== 'name' && button.dataset.tool !== 'name-brush') {
           this.nameCells.clear();
+        }
+        if (button.dataset.tool === 'set-route' && this.routeMenu.rail) {
+          this.railEditor.start();
+          return;
         }
         this.tool = button.dataset.tool as Tool;
         this.selection = null;
@@ -5721,6 +5783,8 @@ export class Editor {
    * @returns なし
    */
   private resetRegionTools(): void {
+    this.railEditor.reset();
+    this.routeMenu.display(false);
     this.tool = 'select';
     this.lines.reset();
     this.route.clear();
@@ -5917,6 +5981,10 @@ export class Editor {
       delete menu.dataset.openedBy;
       return;
     }
+    if (this.railEditor.cancel(true)) {
+      return;
+    }
+    this.railEditor.reset();
     if (this.lines.cancel()) {
       this.feedback.clearStatus();
       this.update();
@@ -5975,6 +6043,7 @@ export class Editor {
    * @returns なし
    */
   private selectTool(structure = false): void {
+    this.railEditor.reset();
     this.resetInspection();
     this.commentTool = false;
     this.selectedComment = null;
@@ -6023,7 +6092,16 @@ export class Editor {
     if (!this.created) {
       return;
     }
+    if (!event.altKey && this.railEditor.editing) {
+      if (event.button === 0) {
+        element('#context').hidden = true;
+        focusToolCanvas(this.canvas);
+        this.railEditor.click(this.placementPoint(event), false);
+      }
+      return;
+    }
     if (event.button === 0 && !event.altKey) {
+      this.railEditor.reset();
       if (this.placementWrite) {
         return;
       }
@@ -6228,6 +6306,12 @@ export class Editor {
     if (!this.created) {
       return;
     }
+    if (!this.pan && this.railEditor.editing) {
+      if (this.railEditor.move(this.placementPoint(event))) {
+        this.requestRender();
+      }
+      return;
+    }
     if (!this.pan && (this.lights.active || this.lights.dragging || this.lights.pasting)) {
       const cursor = this.placementPoint(event);
       this.lights.preview = cursor && this.lights.candidate(this.floorplan.plan() ?? this.doc, cursor);
@@ -6391,6 +6475,9 @@ export class Editor {
     if (this.inspection === 'pointing') {
       return;
     }
+    if (this.railEditor.editing) {
+      return;
+    }
     if (this.lines.up(this.message.bind(this))) {
       this.update();
       return;
@@ -6415,6 +6502,12 @@ export class Editor {
   private cancelGesture(keepRouteDraft = false): void {
     this.placementCheck?.abort();
     this.lines.cancel(keepRouteDraft);
+    if (!keepRouteDraft) {
+      if (this.railEditor.editing) {
+        this.currentTool = 'select';
+      }
+      this.railEditor.reset();
+    }
     this.commentDrag = null;
     if (this.lights.dragging) {
       this.lights.cancelPlacement();
@@ -6440,7 +6533,13 @@ export class Editor {
   private contextMenu(event: MouseEvent): void {
     this.placementCheck?.abort();
     delete element('#context').dataset.openedBy;
-
+    if (this.railEditor.editing) {
+      event.preventDefault();
+      element('#context').hidden = true;
+      focusToolCanvas(this.canvas);
+      this.railEditor.click(this.placementPoint(event), true);
+      return;
+    }
     this.selectedComment = null;
     if (!this.created || this.lineBrush.editingShape || this.placingNew()) {
       event.preventDefault();
