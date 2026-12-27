@@ -4,6 +4,7 @@
 
 | 進行中の計画・概要 | 計画・進捗 | 対応する現行仕様 |
 | --- | --- | --- |
+| 1.10.0 窓の雨戸の混在表示（[#37](https://github.com/yubird/StoryMapEditor/issues/37)）、間取りの検証アイコン（[#38](https://github.com/yubird/StoryMapEditor/issues/38)）、駅と軌道のルート探索（[#39](https://github.com/yubird/StoryMapEditor/issues/39)） | [計画・進捗](1.10.0/README.md) | [建具](../specs/L5/editor.fixtures.md)・[検証表示](../specs/L4/ui.region-entry.md)・[線路](../specs/L5/editor.track-lines.md)・[ルート探索](../specs/L5/editor.route-search.md) |
 
 リリースはパッチも含めて版ごとに、独立した計画は作業ごとに着手時に登録する。`main` にマージしたら完了欄に移す。[計画と作業フォルダの運用](../specs/application-version.md#文書の役割と保存形式との区別)
 
