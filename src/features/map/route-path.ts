@@ -1,3 +1,8 @@
+/**
+ * @file 地域の道路・設定ルート・トンネルをたどる行程を求める。
+ * @see [ルート探索](../../../docs/specs/L5/editor.route-search.md)
+ */
+import { pop, push } from '../routing/frontier.ts';
 import { connectLines, coordinate, type LineRoute, type Links, type WalkNode } from '../routing/network.ts';
 import { RoadGrid, type RoadCell, visibleRoadCandidates } from './road-visibility.ts';
 import type { Cell, CellKey } from '../../models/map.ts';
@@ -199,51 +204,6 @@ function tunnelLinks(roads: Set<CellKey>, stops: CellKey[], tunnels: readonly En
     }
   }
   return links;
-}
-
-/**
- * 推定総距離順の二分ヒープへ候補を追加する。
- * @param heap 候補一覧
- * @param entry 新しい候補
- * @returns なし
- */
-function push(heap: Frontier[], entry: Frontier): void {
-  let i = heap.length;
-  heap.push(entry);
-  while (i > 0) {
-    const parent = (i - 1) >> 1;
-    if (heap[parent].estimate <= entry.estimate) {
-      break;
-    }
-    heap[i] = heap[parent];
-    i = parent;
-  }
-  heap[i] = entry;
-}
-/**
- * 推定総距離の最小候補を取り出す。
- * @param heap 空でない候補一覧
- * @returns 最小候補
- */
-function pop(heap: Frontier[]): Frontier {
-  const first = heap[0];
-  const last = heap.pop()!;
-  if (heap.length) {
-    let i = 0;
-    while (i * 2 + 1 < heap.length) {
-      let child = i * 2 + 1;
-      if (child + 1 < heap.length && heap[child + 1].estimate < heap[child].estimate) {
-        child++;
-      }
-      if (heap[child].estimate >= last.estimate) {
-        break;
-      }
-      heap[i] = heap[child];
-      i = child;
-    }
-    heap[i] = last;
-  }
-  return first;
 }
 
 /**

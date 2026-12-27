@@ -1,0 +1,363 @@
+/**
+ * @file 地域の線路をたどる経路と、軌道ルートの編集・確定条件を検証する。
+ * @see [地域・間取りの線路編集](../../../docs/specs/L5/editor.track-lines.md)
+ */
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { createDocument, addFacility } from '../../../src/features/map/document.ts';
+import { encodePackage, packageMapDocument } from '../../../src/features/persistence/package-file.ts';
+import { PackageStore } from '../../../src/features/persistence/package-store.ts';
+import { RailNetwork, railMeters } from '../../../src/features/routing/rail-path.ts';
+import { RailDraft, railConflicts, type RailRoute } from '../../../src/features/routing/rail-draft.ts';
+import { TrackEditor } from '../../../src/features/track/editor.ts';
+import { validateTrackLines } from '../../../src/features/track/persistence.ts';
+import type { TrackSegment } from '../../../src/features/track/model.ts';
+import type { MapDocument } from '../../../src/models/map.ts';
+import { point } from '../../../src/utils/grid.ts';
+
+/** 線路を作る。@param id 線路ID @param x 始点列 @param y 始点行 @param u 終点列 @param v 終点行 @param a 出発駅 @param b 到着駅 @param n 分割数 @returns 線路 */
+function line(id: string, x: number, y: number, u: number, v: number, a?: string, b?: string, n = 1): TrackSegment {
+  const track: TrackSegment = { id, start: point(x, y, n), end: point(u, v, n) };
+  if (a) track.startConnection = { stationId: a };
+  if (b) track.endConnection = { stationId: b };
+  return track;
+}
+/** 直列の駅と孤立した駅を作る。@param なし @returns 地域 */
+function straight(): MapDocument {
+  const doc = createDocument(48, 16, 4);
+  for (const [i, id] of [...'ABCDEFG'].entries()) addFacility(doc, 2 + 6 * i, 4, 'station').id = id;
+  addFacility(doc, 4, 10, 'station').id = 'Z';
+  for (const [i, id] of [...'ABCDEF'].entries()) {
+    const next = 'BCDEFG'[i];
+    doc.trackLines!.push(line(id + next, 12 + i * 24, 17, 31 + i * 24, 17, id, next, 4));
+  }
+  validateTrackLines(doc);
+  return doc;
+}
+/** 駅の面と構内、一般施設の接続を調べる。@param なし @returns なし */
+function stations(): void {
+  const doc = straight(),
+    network = new RailNetwork(doc);
+  assert.equal(railMeters(doc, network.path('A', 'B')!.legs), 40);
+  const route = network.path('A', 'C')!;
+  assert.deepEqual(route.stationIds, ['A', 'B', 'C']);
+  assert.equal(railMeters(doc, route.legs), 88);
+  assert.equal(railMeters(doc, network.path('C', 'A')!.legs), 88);
+  assert.equal(network.path('A', 'Z'), undefined);
+  assert.equal(network.path('A', 'A'), undefined);
+  doc.facilities[1].kind = 'facility';
+  doc.trackLines![0].endConnection = { facilityId: 'B' };
+  doc.trackLines![1].startConnection = { facilityId: 'B' };
+  const closed = new RailNetwork(doc);
+  assert.equal(closed.hasStation('B'), false);
+  assert.equal(closed.path('A', 'C'), undefined);
+  doc.trackLines![0].endConnection = { stationId: 'C' };
+  assert.equal(new RailNetwork(doc).path('A', 'C'), undefined);
+}
+test('駅の外周間と構内を計測し、孤立駅・一般施設・無効な参照を経由しない', stations);
+
+/** 共有端点と明示された分岐だけをつなぐ。@param なし @returns なし */
+function branches(): void {
+  const doc = createDocument(24, 20, 1);
+  addFacility(doc, 2, 8, 'station').id = 'A';
+  addFacility(doc, 18, 8, 'station').id = 'B';
+  addFacility(doc, 10, 16, 'station').id = 'C';
+  addFacility(doc, 10, 2, 'station').id = 'D';
+  const branch = line('branch', 10, 8, 10, 15, undefined, 'C');
+  const cross = line('cross', 10, 3, 10, 8, 'D');
+  doc.trackLines = [line('a', 3, 8, 6, 8, 'A'), line('b', 6, 8, 17, 8, undefined, 'B'), branch, cross];
+  validateTrackLines(doc);
+  const separate = new RailNetwork(doc);
+  assert.ok(separate.path('A', 'B'));
+  assert.ok(separate.path('D', 'C'));
+  assert.equal(separate.path('A', 'C'), undefined);
+  branch.startConnection = { trackId: 'b' };
+  validateTrackLines(doc);
+  const connected = new RailNetwork(doc);
+  const path = connected.path('A', 'C')!;
+  assert.deepEqual(path.legs[0][1].to, { trackId: 'branch', end: 'start' });
+  assert.deepEqual(connected.path('C', 'A')!.legs[0][1].from, { trackId: 'branch', end: 'start' });
+  assert.equal(railMeters(doc, path.legs), 120);
+  assert.equal(connected.path('A', 'D'), undefined);
+  assert.equal(connected.path('C', 'D'), undefined);
+  assert.equal(connected.path('A', 'B')!.legs[0].length, 2);
+  assert.deepEqual(connected.path('A', 'B')!.legs[0][1].to, { trackId: 'b', end: 'end' });
+  cross.endConnection = { trackId: 'b' };
+  assert.equal(railMeters(doc, new RailNetwork(doc).path('C', 'D')!.legs), 104);
+}
+test('共有端点と分岐をたどり、同じ位置にある別の未接続線に移らない', branches);
+
+/** 分割セル上の補正と斜め分岐を検証する。@param なし @returns なし */
+function diagonal(): void {
+  const doc = createDocument(16, 16, 4);
+  addFacility(doc, 1, 1, 'station').id = 'A';
+  addFacility(doc, 3, 7, 'station').id = 'B';
+  const trunk = line('trunk', 8, 6, 24, 22, 'A', undefined, 4);
+  const child = line('child', 14, 13, 14, 27, undefined, 'B', 4);
+  child.startConnection = { trackId: trunk.id };
+  doc.trackLines = [trunk, child];
+  validateTrackLines(doc);
+  const path = new RailNetwork(doc).path('A', 'B')!;
+  assert.deepEqual(path.legs[0][0].points, [
+    { x: 8, y: 6.5 },
+    { x: 8.5, y: 6.5 },
+    { x: 15, y: 13 },
+  ]);
+  assert.equal(railMeters(doc, path.legs), 2 * (0.5 + Math.hypot(6.5, 6.5) + Math.hypot(0.5, 14.5) + 0.5));
+}
+test('4分割の斜め分岐で描画上の投影点と駅面までの補正を使う', diagonal);
+
+/** 同距離の経路選択とより短い経路への切り替えを検証する。@param なし @returns 保存読込の完了 */
+async function ties(): Promise<void> {
+  const doc = createDocument(24, 20, 4);
+  addFacility(doc, 2, 8, 'station').id = 'A';
+  addFacility(doc, 18, 8, 'station').id = 'B';
+  doc.trackLines = [
+    line('in', 12, 33, 20, 33, 'A', undefined, 4),
+    line('z', 20, 33, 40, 49, undefined, undefined, 4),
+    line('y', 40, 49, 60, 33, undefined, undefined, 4),
+    line('a', 20, 33, 40, 17, undefined, undefined, 4),
+    line('b', 40, 17, 60, 33, undefined, undefined, 4),
+    line('out', 60, 33, 71, 33, undefined, 'B', 4),
+  ];
+  validateTrackLines(doc);
+  const expected = new RailNetwork(doc).path('A', 'B')!;
+  assert.equal(expected.legs[0][1].trackId, 'a');
+  doc.trackLines.reverse();
+  doc.facilities.reverse();
+  doc.facilities[0].name = '改名';
+  const restored = packageMapDocument(await PackageStore.open(await encodePackage(doc, new Map())));
+  for (const region of [doc, restored]) {
+    const network = new RailNetwork(region);
+    assert.deepEqual(network.path('A', 'B'), expected);
+    const back = network.path('B', 'A')!.legs[0];
+    for (const [i, section] of expected.legs[0].entries()) {
+      assert.deepEqual(back.at(-1 - i), {
+        trackId: section.trackId,
+        from: section.to,
+        to: section.from,
+        points: [...section.points].reverse(),
+      });
+    }
+    assert.deepEqual(network.path('A', 'B'), expected);
+  }
+  doc.trackLines.push(line('shortcut', 20, 33, 60, 33, undefined, undefined, 4));
+  const short = new RailNetwork(doc).path('A', 'B')!;
+  assert.equal(short.legs[0][1].trackId, 'shortcut');
+  assert.equal(railMeters(doc, short.legs), 120);
+}
+test('同距離なら逆順・配列順・改名・保存往復に左右されず、短い経路があれば優先する', ties);
+
+/** 駅を順番に指定する。@param network 接続網 @param ids クリック順 @returns 下書き */
+function draftOf(network: RailNetwork, ids: string): RailDraft {
+  const draft = new RailDraft(network);
+  for (const id of ids) assert.equal(draft.add(id), undefined);
+  draft.route.name = ids;
+  draft.route.travelModeId = 'train';
+  return draft;
+}
+/** 駅順と停車、通過の区別を表す。@param route 編集対象 @returns 通過駅だけ小文字の駅列 */
+function order(route: RailRoute): string {
+  let result = '';
+  for (const stop of route.stops) result += stop.pass ? stop.stationId.toLowerCase() : stop.stationId;
+  return result;
+}
+/** 到達不可と新規取消を検証する。@param なし @returns なし */
+function refusal(): void {
+  const doc = straight(),
+    initial = structuredClone(doc),
+    draft = draftOf(new RailNetwork(doc), 'AC');
+  assert.equal(order(draft.route), 'AbC');
+  const before = structuredClone(draft.route);
+  draft.move('Z');
+  assert.equal(draft.hover, 'Z');
+  assert.match(draft.add('Z')!, /つながっていません/);
+  draft.move('Z');
+  assert.equal(draft.hover, undefined);
+  assert.deepEqual(draft.route, before);
+  draft.move();
+  draft.move('Z');
+  assert.equal(draft.hover, 'Z');
+  assert.equal(draft.add('E'), undefined);
+  assert.equal(order(draft.route), 'AbCdE');
+  assert.equal(railMeters(doc, draft.route.legs), 184);
+  assert.equal(draft.cancel(), undefined);
+  assert.equal(draft.hover, undefined);
+  assert.equal(order(draft.route), '');
+  assert.deepEqual(draft.route.legs, []);
+  assert.equal(draft.add('D'), undefined);
+  assert.equal(order(draft.route), 'D');
+  assert.deepEqual(doc, initial);
+}
+test('飛び飛びの駅指定、拒否駅の再点灯防止、直前駅からの再開と新規取消', refusal);
+
+/** 既存経路の端での延伸と取消を検証する。@param なし @returns なし */
+function extension(): void {
+  const doc = straight(),
+    network = new RailNetwork(doc),
+    original = draftOf(network, 'CDE').route;
+  original.stops[1].minutes = 0;
+  original.defaultMinutes = 3;
+  const previous = structuredClone(original);
+  const draft = new RailDraft(network, original);
+  assert.ok(draft.add('A'));
+  draft.extendFrom('start');
+  assert.equal(draft.add('A'), undefined);
+  draft.extendFrom('end');
+  assert.equal(draft.add('G'), undefined);
+  assert.equal(order(draft.route), 'AbCDEfG');
+  assert.deepEqual(draft.route.legs, network.path('A', 'G')!.legs);
+  assert.equal(draft.rightClick(3), undefined);
+  assert.equal(order(draft.route), 'AbCdEfG');
+  assert.equal(draft.rightClick(3), undefined);
+  assert.equal(draft.route.stops[3].minutes, 0);
+  assert.equal(draft.route.defaultMinutes, 3);
+  assert.equal(draft.rightClick(0), undefined);
+  assert.equal(order(draft.route), 'CDEfG');
+  assert.equal(draft.rightClick(4), undefined);
+  assert.deepEqual(draft.route, previous);
+  draft.route.name = '変更';
+  draft.route.stops[1].minutes = 7;
+  assert.equal(draft.cancel(), original);
+  assert.deepEqual(original, previous);
+  assert.deepEqual(draft.route, previous);
+}
+test('両端から延伸・短縮しても既存区間と個別0分を維持し、再編集取消で元に戻す', extension);
+
+/** 短縮時に通過駅を飛ばし最後の2停車駅を保護する。@param なし @returns なし */
+function truncate(): void {
+  const network = new RailNetwork(straight());
+  for (const side of ['start', 'end']) {
+    const draft = draftOf(network, 'ACE');
+    draft.route.stops[2].minutes = 0;
+    assert.equal(draft.rightClick(side === 'start' ? 0 : 4), undefined);
+    assert.equal(order(draft.route), side === 'start' ? 'CdE' : 'AbC');
+    assert.equal(draft.route.legs.length, 2);
+    const before = structuredClone(draft.route);
+    draft.move('C');
+    assert.match(draft.rightClick(0)!, /2駅未満/);
+    assert.match(draft.rightClick(2)!, /2駅未満/);
+    assert.equal(draft.hover, 'C');
+    assert.deepEqual(draft.route, before);
+  }
+}
+test('端の短縮では次の0分停車駅を端にし、1停車駅になる操作を拒否する', truncate);
+
+/** 重複駅の組を確定時に照合する。@param なし @returns なし */
+function conflicts(): void {
+  const network = new RailNetwork(straight()),
+    local = draftOf(network, 'ABC'),
+    express = draftOf(network, 'CA');
+  const eligible = new Set(['train']);
+  local.route.name = '普通';
+  local.route.stops[1].minutes = 0;
+  assert.deepEqual(railConflicts(local.route, [local.route]), []);
+  assert.deepEqual(railConflicts(structuredClone(local.route), [local.route]), []);
+  const result = express.confirm([local.route], eligible);
+  assert.ok('route' in result);
+  assert.deepEqual(railConflicts(draftOf(network, 'AC').route, [result.route]), [
+    { from: 'A', to: 'C', routeName: 'CA' },
+  ]);
+  express.rightClick(1);
+  express.route.stops[1].minutes = 0;
+  const rejected = express.confirm([local.route], eligible);
+  assert.ok('issue' in rejected);
+  assert.deepEqual(rejected.conflicts, [
+    { from: 'C', to: 'B', routeName: '普通' },
+    { from: 'B', to: 'A', routeName: '普通' },
+  ]);
+  assert.equal(order(express.route), 'CBA');
+  assert.equal(order(result.route), 'CbA');
+  const partial = draftOf(network, 'BCD').route;
+  partial.legs[0][0].trackId = 'parallel';
+  assert.deepEqual(railConflicts(partial, [local.route]), [{ from: 'B', to: 'C', routeName: '普通' }]);
+  assert.deepEqual(railConflicts(draftOf(network, 'ABA').route, []), [{ from: 'B', to: 'A', routeName: 'ABA' }]);
+}
+test('普通と快速を併設でき、逆順・部分・並行線・0分停車の重複は確定時に識別する', conflicts);
+
+/** 登録に必要な条件と設定値を検証する。@param なし @returns なし */
+function settings(): void {
+  const network = new RailNetwork(straight()),
+    draft = draftOf(network, 'A'),
+    eligible = new Set(['train']);
+  assert.ok('issue' in draft.confirm([], eligible));
+  draft.add('B');
+  draft.add('C');
+  assert.ok('issue' in draft.confirm([], new Set()));
+  draft.route.name = ' ';
+  assert.ok('issue' in draft.confirm([], eligible));
+  draft.route.name = '各駅停車';
+  draft.route.defaultMinutes = -1;
+  assert.ok('issue' in draft.confirm([], eligible));
+  draft.route.defaultMinutes = 4;
+  draft.route.stops[1].minutes = 1.5;
+  assert.ok('issue' in draft.confirm([], eligible));
+  draft.route.stops[1].minutes = 0;
+  const result = draft.confirm([], eligible);
+  assert.ok('route' in result);
+  assert.equal(result.route.defaultMinutes, 4);
+  assert.equal(result.route.stops[1].minutes, 0);
+}
+test('確定に両端の駅・名称・軌道用の移動手段・分単位の停車時間を必要とする', settings);
+
+/** 構内を足すと直通線が短くなり、駅を指定した場合だけ迂回することを確認する。@param なし @returns なし */
+function detour(): void {
+  const doc = createDocument(24, 20, 1);
+  addFacility(doc, 2, 8, 'station').id = 'A';
+  addFacility(doc, 10, 6, 'station').id = 'B';
+  addFacility(doc, 18, 8, 'station').id = 'C';
+  doc.trackLines = [
+    line('in', 3, 8, 5, 8, 'A'),
+    line('out', 15, 8, 17, 8, undefined, 'C'),
+    line('ab', 5, 8, 9, 6, undefined, 'B'),
+    line('bc', 11, 6, 15, 8, 'B'),
+    line('bypass', 5, 8, 15, 8),
+  ];
+  validateTrackLines(doc);
+  const network = new RailNetwork(doc);
+  const direct = draftOf(network, 'AC'),
+    via = draftOf(network, 'ABC');
+  assert.equal(order(direct.route), 'AC');
+  assert.equal(direct.route.legs[0][1].trackId, 'bypass');
+  assert.equal(order(via.route), 'ABC');
+  const total = railMeters(doc, via.route.legs);
+  const outside = railMeters(doc, [via.route.legs[0]]) + railMeters(doc, [via.route.legs[1]]);
+  assert.equal(total - outside, 8);
+  assert.ok(outside < 120 && total > 120);
+  assert.equal(railMeters(doc, direct.route.legs), 120);
+}
+test('構内走行を含めて短い直通線を選び、途中駅を指定すれば迂回する', detour);
+
+/** 線路ツールで確定した連続描画と単なる交差を区別する。@param なし @returns なし */
+function drawnTracks(): void {
+  const doc = createDocument(16, 16);
+  addFacility(doc, 2, 8, 'station').id = 'A';
+  addFacility(doc, 14, 8, 'station').id = 'B';
+  addFacility(doc, 8, 2, 'station').id = 'C';
+  addFacility(doc, 8, 14, 'station').id = 'D';
+  const editor = new TrackEditor();
+  for (const path of [
+    [
+      [12, 33.5],
+      [24.5, 33.5],
+      [56, 33.5],
+    ],
+    [
+      [33.5, 12],
+      [33.5, 56],
+    ],
+  ]) {
+    for (const [x, y] of path) assert.equal(editor.down(doc, { x, y }, 0.3, true, false).issue, undefined);
+    const result = editor.confirm(doc);
+    assert.equal(result.issue, undefined);
+    for (const track of result.candidates!) editor.apply(doc, track);
+    editor.cancel();
+  }
+  validateTrackLines(doc);
+  const network = new RailNetwork(doc);
+  assert.equal(railMeters(doc, network.path('A', 'B')!.legs), 88);
+  assert.equal(railMeters(doc, network.path('C', 'D')!.legs), 88);
+  assert.equal(network.path('A', 'C'), undefined);
+  assert.equal(network.path('D', 'B'), undefined);
+}
+test('線路ツールで連続描画した線路をたどり、途中で交差するだけの別線へ移らない', drawnTracks);
