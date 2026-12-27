@@ -66,13 +66,22 @@ async function workflow({ page }: { page: Page }): Promise<void> {
   expect(widths.menu).toBeGreaterThan(widths.trigger);
   await basement.click(); await expect(levels.getByRole('menu')).toBeHidden();
   await expect(page.locator('#map-name')).toContainText('地下1階');
+  const viewport = page.viewportSize()!;
+  await page.setViewportSize({width:750,height:viewport.height});
+  await expect(page.locator('#plan-tools [aria-haspopup=menu]:visible')).toHaveCount(9);
   for (const [tool, name, badge] of [['dig', '掘る', '掘'], ['fill', '埋める', '埋']]) {
     const button = page.locator(`#plan-tools [data-plan-tool=${tool}]`);
     await expect(button).toHaveAttribute('data-icon', 'shovel');
     await expect(button.locator('svg')).toBeVisible();
     await expect(button.locator('.tool-badge')).toHaveText(badge);
+    await expect(button).toHaveAttribute('aria-haspopup','menu');
+    const box = (await button.boundingBox())!, label = (await button.locator('.tool-badge').boundingBox())!;
+    expect(label.x - box.x).toBeLessThanOrEqual(4);
+    expect(label.x + label.width).toBeLessThanOrEqual(box.x + box.width - 9);
     await expect(button.getByRole('button')).toHaveAccessibleName(name);
   }
+  await page.locator('#plan-tools').screenshot({path:pngPath('basement-tool-palette-narrow.png'),animations:'disabled'});
+  await page.setViewportSize(viewport);
   for (const name of ['窓', '塀', '水域', '駅']) await expect(page.getByRole('button', { name, exact: true })).toBeHidden();
   await page.getByRole('button', { name: '掘る', exact: true }).click(); await expect(page.locator('#brush-controls')).toBeVisible(); await clickCell(page, 5, 6);
   await page.getByRole('button', { name: '石敷き', exact: true }).click(); await clickCell(page, 5, 6); let doc = await saved(page); expect(doc.facilities[0].floorplan!.basement!.floors['20,24']).toBe('stone');

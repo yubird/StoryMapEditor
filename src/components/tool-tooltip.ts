@@ -1,3 +1,7 @@
+/**
+ * @file ツールの名称、図柄、ショートカットや副メニューの有無を吹き出しで示す。
+ * @see [ツールパレット](../../docs/specs/L4/ui.application-menu.md)
+ */
 /** パレットの名称を即時表示し、離れた時にフェードアウトする吹き出し。 */
 export class ToolTooltip {
   private static instance: ToolTooltip | undefined;
@@ -71,7 +75,7 @@ export class ToolTooltip {
     name.textContent = button.dataset.tooltip ?? button.getAttribute('aria-label');
     row.append(name);
     this.bubble.replaceChildren(row);
-    const shortcut = button.dataset.shortcut ?? (button.hasAttribute('data-brush-menu') ? '長押し / ↓' : '');
+    const shortcut = button.dataset.shortcut ?? (button.getAttribute('aria-haspopup') === 'menu' ? '長押し / ↓' : '');
     if (shortcut) {
       const detail = document.createElement('span');
       detail.className = 'tool-tooltip-detail';

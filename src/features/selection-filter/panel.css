@@ -33,16 +33,6 @@
 .filter-checks section > wa-checkbox::part(label) { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .filter-icon { display: inline-flex; position: relative; flex: none; }
 .filter-icon svg { width: 18px; height: 18px; }
-.filter-icon .road-badge {
-  right: -3px;
-  bottom: -2px;
-  min-width: 10px;
-  height: 11px;
-  padding: 0 1px;
-  font-size: 9px;
-  line-height: 11px;
-  color: inherit;
-}
 .filter-panel footer { grid-row: 3; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 10px 12px; border-top: 1px solid var(--editor-divider); }
 .filter-panel .panel-actions { margin: 0; flex-wrap: nowrap; gap: 6px; }
 .filter-panel footer .themed-primary::part(base) { min-inline-size: 60px; }

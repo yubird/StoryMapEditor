@@ -2,6 +2,7 @@
  * @file ツールパレットとヘッダーのアイコンや補助バッジを表示する。
  * @see [モード一覧](../../docs/specs/L4/ui.modes.md)
  */
+import curvedRoad from '../assets/road-curved.svg?raw';
 import { COMMANDS } from '../models/commands.ts';
 import { ToolTooltip } from './tool-tooltip.ts';
 import { labelButton, upgradeButton, type EditorButton } from './themed-button.ts';
@@ -10,8 +11,6 @@ const assets = import.meta.glob<string>('../assets/tabler/*.svg', { query: '?raw
 const badges: Record<string, string> = {
   dig: '掘',
   fill: '埋',
-  road: '主',
-  street: '副',
   'track-double': '2',
   'track-point': '×',
 };
@@ -32,7 +31,7 @@ const icons: Record<string, string> = {
   'plan-connect': 'topology-ring-3',
   'track-connect': 'ai-gateway',
   road: 'road',
-  street: 'road',
+  street: 'road-curved',
   water: 'droplet',
   forest: 'trees',
   mountain: 'mountain',
@@ -70,26 +69,24 @@ const icons: Record<string, string> = {
  * パレットと選択フィルターの共通アイコンに線幅とバッジを反映する。
  * @param target アイコンの表示先
  * @param tool ツールID
- * @param swatch パレットだけに添える色見本
  * @returns なし
  */
-export function renderToolIcon(target: HTMLElement, tool: string, swatch?: Node): void {
+export function renderToolIcon(target: HTMLElement, tool: string): void {
   const iconName = icons[tool] ?? 'square';
   target.dataset.icon = iconName;
-  target.innerHTML = assets[`../assets/tabler/${iconName}.svg`] ?? '';
+  target.innerHTML = iconName === 'road-curved' ? curvedRoad : (assets[`../assets/tabler/${iconName}.svg`] ?? '');
   if (tool === 'gravel') {
     target.querySelector('svg')?.setAttribute('stroke-width', '1');
   }
-  if (swatch) {
-    target.append(swatch);
+  if (tool === 'floor-earth') {
+    // 地形の「土」と区別できるように、同じ粒模様を床材の枠に収める。
+    const svg = target.querySelector('svg')!;
+    svg.setAttribute('viewBox', '-5 -5 34 34');
+    svg.insertAdjacentHTML('afterbegin', '<rect x="-1" y="-1" width="26" height="26" rx="3" stroke-width="2.5"/>');
   }
-  target.classList.toggle('has-tool-badge', !!badges[tool]);
   if (badges[tool]) {
     const badge = document.createElement('span');
     badge.className = 'tool-badge';
-    if (tool === 'road' || tool === 'street') {
-      badge.classList.add('road-badge');
-    }
     badge.textContent = badges[tool];
     badge.setAttribute('aria-hidden', 'true');
     target.append(badge);
@@ -97,7 +94,7 @@ export function renderToolIcon(target: HTMLElement, tool: string, swatch?: Node)
 }
 
 /**
- * パレットのボタンを名称付きのTablerアイコンへ置き換える。
+ * パレットのボタンを名称付きのアイコンへ置き換える。
  * @param なし
  * @returns なし
  */
@@ -159,7 +156,7 @@ export function decorateToolPalette(root: ParentNode): void {
     labelButton(button, name);
     button.dataset.tooltip = name;
     tooltip.attach(button);
-    renderToolIcon(button, tool, button.querySelector('.swatch') ?? undefined);
+    renderToolIcon(button, tool);
     button.classList.add('icon-tool');
     button.dataset.iconReady = 'true';
   }

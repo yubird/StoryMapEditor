@@ -124,7 +124,13 @@ async function selectionFilterWindow():Promise<void> {
     await expect(panel.getByText('柱',{exact:true}).locator('.filter-icon')).toHaveAttribute('data-icon','square');
     await expect(panel.getByText('砂利',{exact:true}).locator('.filter-icon svg')).toHaveAttribute('stroke-width','1');
     await expect(panel.getByText('土',{exact:true}).locator('.filter-icon svg')).toHaveAttribute('stroke-width','2');
-    await expect(panel.locator('.filter-icon[data-icon=road] .road-badge')).toHaveText(['主','副']);
+    for (const [name, icon] of [['街道','road'], ['その他の道','road-curved']]) {
+      const entry = panel.getByText(name,{exact:true}).locator('.filter-icon');
+      await expect(entry).toHaveAttribute('data-icon',icon);
+      await expect(entry.locator('.tool-badge')).toHaveCount(0);
+      expect(await entry.locator('svg').innerHTML()).toBe(await page.locator('#map-tools [data-icon=' + icon + '] svg').innerHTML());
+    }
+    await expect(panel.getByText('土間',{exact:true}).locator('.filter-icon svg rect')).toHaveCount(1);
     await expect(panel.getByRole('checkbox',{name:'その他の道',exact:true})).toBeChecked();
     const tooltip = panel.getByRole('tooltip');
     const water = panel.getByText('水域',{exact:true}), mountain = panel.getByText('山',{exact:true});

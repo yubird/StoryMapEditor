@@ -1,3 +1,7 @@
+/**
+ * @file 図面と形状編集の描き方メニュー、ブラシの入力とプレビューを管理する。
+ * @see [ブラシとカラーパレット](../../../docs/specs/L5/editor.brush-fill-and-palettes.md)
+ */
 import WaButtonGroup from '@awesome.me/webawesome/dist/components/button-group/button-group.js';
 import { outline } from '../canvas/render.ts';
 import { CANVAS_METRICS } from '../canvas/metrics.ts';
@@ -149,7 +153,6 @@ export class BrushLineTool {
       if (!this.eligible(button)) {
         continue;
       }
-      button.dataset.brushMenu = '';
       button.setAttribute('aria-haspopup', 'menu');
     }
   }

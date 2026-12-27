@@ -43,7 +43,6 @@ input, select { border: 1px solid; border-radius: 5px; padding: 7px; min-width: 
 .inspector { border-right: 0; border-left: 1px solid; }
 h3 { font-size: 10px; color: #b4c0b1; letter-spacing: 1px; margin: 0 0 10px; font-weight: 600; }
 .tool { width: 100%; text-align: left; display: flex; align-items: center; gap: 10px; margin-bottom: 6px; padding: 9px; }
-.swatch { width: 15px; height: 15px; border: 1px solid #0005; border-radius: 2px; flex-shrink: 0; }
 .section { margin-bottom: 22px; }
 .hint { font-size: 11px; line-height: 1.8; color: #b0b8c2; margin: 10px 0; }
 .brush-size { width: 100%; padding: 0; margin: 10px 0 3px; accent-color: #466b50; cursor: pointer; }
@@ -123,7 +122,6 @@ wa-button.icon-tool:is(.active, [aria-pressed=true])::part(base) {
   border-color: var(--wa-color-brand-border-normal);
   color: var(--wa-color-brand-on-normal);
 }
-.icon-tool .swatch { position: absolute; width: 8px; height: 8px; right: 2px; bottom: 2px; border: 1px solid #1118; }
 .canvas-tool-overlays {
   position: absolute;
   z-index: 4;
@@ -157,11 +155,9 @@ wa-button.icon-tool:is(.active, [aria-pressed=true])::part(base) {
 @media (prefers-reduced-motion: reduce) { .tool-tooltip { transition: none; } }
 
 .tool-badge { position: absolute; right: 2px; bottom: 1px; min-width: 12px; height: 13px; padding: 0 2px; border-radius: 3px; background-color: var(--wa-color-surface-default); color: #ffe598; font-size: 10px; font-weight: 700; line-height: 13px; text-align: center; pointer-events: none; }
-.has-tool-badge .swatch { left: 2px; right: auto; }
+.icon-tool[aria-haspopup=menu] .tool-badge { left: 2px; right: auto; }
 .tool-tooltip-icon { position: relative; display: flex; flex-shrink: 0; }
-.tool-tooltip-icon .tool-badge { right: -3px; bottom: -2px; min-width: 9px; height: 10px; padding: 0 1px; font-size: 8px; line-height: 10px; background: #343e37; }
-
-.tool-badge.road-badge { color: #f1f4f7; }
+.tool-tooltip-icon .tool-badge { left: -3px; right: auto; bottom: -2px; min-width: 9px; height: 10px; padding: 0 1px; font-size: 8px; line-height: 10px; background: #343e37; }
 
 /* 未作成時は右ペインの領域まで中央の作成画面を広げる。 */
 .workspace:has(> .inspector[hidden]) > .map-area { grid-column: 2 / -1; }
@@ -390,6 +386,8 @@ dialog input[type=color] { width: 100%; height: 38px; padding: 3px; }
 .extension-panel .fixture-preset-preview { height: min(220px, 32vh); }
 @media (max-width: 1050px) { .workspace, .world-main { --tools-width: 132px; --inspector-width: 185px; } }
 @media (max-width: 760px) {
+  .icon-tool[aria-haspopup=menu] .tool-badge { left: 1px; min-width: 10px; height: 11px; padding: 0 1px; font-size: 9px; line-height: 11px; }
+  .icon-tool[aria-haspopup=menu] svg { width: 20px; height: 20px; transform: translateY(-2px); }
   .workspace, .world-main { --tools-width: 105px; --inspector-width: 140px; }
   .workspace:has(> .extension-panel:not([hidden])), .world-main:has(> .extension-panel:not([hidden])) { --extension-width: min(270px, 40vw); }
 }
@@ -509,7 +507,7 @@ wa-button.palette-row::part(label) { display: grid; grid-template-columns: 28px 
 .shape-pen { margin-top:10px; border-top:1px solid #505862; }
 .world-shape-actions:empty { display:none; }
 .world-main.shape-editing .inspector-actions > :not(.world-shape-actions) { display:none; }
-.icon-tool[data-brush-menu]::part(base)::after {
+.icon-tool[aria-haspopup=menu]::part(base)::after {
   position:absolute;
   right:3px;
   bottom:3px;
@@ -517,7 +515,7 @@ wa-button.palette-row::part(label) { display: grid; grid-template-columns: 28px 
   border-right-color:currentColor;
   border-bottom-color:currentColor;
   content:'';
-  opacity:.7;
+  opacity:.85;
   pointer-events:none;
 }
 
