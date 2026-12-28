@@ -3,7 +3,7 @@
  * @see [StoryMapConverterの画面と操作制御](../../../../../docs/specs/L4/converter/converter.application.md)
  */
 import { readFile } from 'node:fs/promises';
-import { WorkPackage } from '../../../../../src/features/persistence/work-package.ts';
+import { openForConversion } from '../../../../../src/features/format-converter/package-file.ts';
 import { createPackageZip } from '../../../../../src/features/persistence/package-zip.ts';
 import { test, expect } from '@playwright/test';
 import { officialSamplePath } from '../../../../../scripts/official-sample.ts';
@@ -33,16 +33,16 @@ test('形式の表示、検査のみ、入力の切替と不正入力後の復�
   await expect(run).toHaveJSProperty('disabled', true);
   await file.setInputFiles(officialSamplePath({ formatVersion: 13, subsetVersion: 0 }));
   await expect(page.locator('td').first()).toHaveText('v13.0');
-  await expect(page.locator('td').nth(1)).toHaveText('v14.2');
+  await expect(page.locator('td').nth(1)).toHaveText('v15.0');
   await expect(switches.first()).toHaveJSProperty('disabled', false);
   await switches.first().click();
   await expect(page.locator('td').nth(1)).toHaveText('v13.0');
   await file.setInputFiles(officialSamplePath({ formatVersion: 14, subsetVersion: 0 }));
   await expect(page.locator('td').first()).toHaveText('v14.0');
-  await expect(page.locator('td').nth(1)).toHaveText('v14.2');
+  await expect(page.locator('td').nth(1)).toHaveText('v15.0');
   await expect(switches.first()).toHaveJSProperty('disabled', false);
   await file.setInputFiles(officialSamplePath({ formatVersion: 14, subsetVersion: 1 }));
-  await expect(page.locator('tbody tr').first().locator('td')).toHaveText(['v14.1','v14.2']);
+  await expect(page.locator('tbody tr').first().locator('td')).toHaveText(['v14.1','v15.0']);
   await expect(switches.first()).toHaveJSProperty('disabled', false);
   await expect(run).toHaveJSProperty('disabled', false);
 });
@@ -70,7 +70,7 @@ test('広域の承認は縮尺切替と再読込で解除される', /** 生成�
 
 test('無双板とステンドグラスの取っ手を間取りごとの構造エラーとして検出する', /** 公式サンプルのコピーで単独・分割の禁止素材を検査する。@param context ブラウザ @returns 完了 */ async ({ page }) => {
   const source = await readFile(officialSamplePath({ formatVersion: 14, subsetVersion: 0 }));
-  const work = await WorkPackage.open(new Blob([source])), files = await work.copyFiles();
+  const work = await openForConversion(new Blob([source])), files = await work.copyFiles();
   const [regionId, plans] = work.floorplans.entries().next().value!;
   for (const [index, materialId] of ['muso', 'stained-glass'].entries()) {
     const path = `regions/${regionId}/floorplans/${plans[index]}.json`;

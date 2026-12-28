@@ -70,6 +70,10 @@ function orderMarks(marks: TrackMark[], aliases: Map<TrackNode, TrackNode>): voi
   for (let i = 1; i < marks.length; i++) {
     const a = marks[i - 1].node;
     const b = marks[i].node;
+    // 駅面は分岐が載るセル中央と別の点。施設の復元前も区別する。
+    if (marks[i - 1].center || marks[i].center) {
+      continue;
+    }
     if (a !== b && a.point.x === b.point.x && a.point.y === b.point.y) {
       const first = representative(aliases, a);
       const second = representative(aliases, b);
@@ -149,8 +153,10 @@ export function buildTrackGraph(surface: TrackSurface): TrackGraph {
         const b = trackCenter(target, 'end', surface.division);
         const offset = Math.hypot(point.x - a.x, point.y - a.y) / Math.hypot(b.x - a.x, b.y - a.y);
         lines.get(target.id)!.push({ node, boundary, offset });
-      } else if (connection && !('trackId' in connection)) {
-        Object.assign(node, connection);
+      } else if (!('trackId' in stored)) {
+        if (connection) {
+          Object.assign(node, connection);
+        }
         center = trackCenter(line, end, surface.division);
       }
       lines.get(line.id)!.push({ node, boundary, offset: end === 'start' ? -1 : 2, center });

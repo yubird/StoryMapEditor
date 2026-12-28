@@ -14,8 +14,8 @@ import type { TileFiles } from '../persistence/work-tiles.ts';
 export const LATEST_FORMAT = TILED_WORK_FORMAT.formatVersion + '.' + TILED_WORK_FORMAT.subsetVersion;
 
 export interface Summary extends WorldDocument {
-  version: 12 | 13 | 14;
-  subsetVersion: 0 | 1 | 2;
+  version: 12 | 13 | 14 | 15;
+  subsetVersion: 0 | 1;
 }
 
 /**

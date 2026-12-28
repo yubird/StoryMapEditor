@@ -14,7 +14,7 @@ v12.0では1kmや位置の `anchor` 指定を拒否する。検証用のコピ�
 | 実装 | `converterVersion` / `prepareV12` / `buildCandidate` | 受理範囲と出力形式を判定する | [package-file.ts](../../../../src/features/format-converter/package-file.ts) |
 | 実装 | `run` | 変換結果を読み直して検証する | [conversion.worker.ts](../../../../src/features/format-converter/conversion.worker.ts) |
 | テスト | v12.0の移行・一括変換と段階変換でワールド・地域・間取りを保持する | 一括変換と段階変換を比較する | [converter.format-migration.test.ts](../../../../tests/ST/L1/converter/converter.format-migration.test.ts) |
-| テスト | v13.0を縮尺維持でv14.2に更新し、目録と開閉項目以外の内容を維持する | 目録と開閉項目を除いて比較する | [converter.format-migration.test.ts](../../../../tests/ST/L1/converter/converter.format-migration.test.ts) |
+| テスト | v13.0を縮尺維持でv15.0に更新し、線路の接続と開閉状態以外の建具設定を保つ | 線路を復元して比較し、目録と開閉項目を除く情報を照合する | [converter.format-migration.test.ts](../../../../tests/ST/L1/converter/converter.format-migration.test.ts) |
 | テスト | v13.1の細分化でワールドの下書きだけを同じ実距離に保つ | 下書きの座標・初期幅と他図面の設定を照合する | [converter.format-migration.test.ts](../../../../tests/ST/L1/converter/converter.format-migration.test.ts) |
 | テスト | v14.0の形式だけを更新しても建具に取っ手を追加せず全図面を維持する | 旧作品の取っ手と配置済みの実寸を保ち、原本を変更しないことを確認する | [converter.format-migration.test.ts](../../../../tests/ST/L1/converter/converter.format-migration.test.ts) |
 | テスト | v14.1公式サンプルの縮尺変更と本体での再保存で全階とプリセットの取っ手を維持する | 公式サンプルの取っ手を縮尺変更と保存後に照合する | [converter.format-migration.test.ts](../../../../tests/ST/L1/converter/converter.format-migration.test.ts) |

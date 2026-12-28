@@ -5,12 +5,8 @@
 /** 地域単体の内部形式。作品全体の保存形式とは独立する。 */
 export const PACKAGE_FORMAT = { formatVersion: 5, subsetVersion: 1 } as const;
 /** 作品全体の書き出し形式と、本体・地域検証Workerが直接読める形式。 */
-export const TILED_WORK_FORMAT = { formatVersion: 14, subsetVersion: 2 } as const;
-export const READABLE_WORK_FORMATS = [
-  { formatVersion: 14, subsetVersion: 0 },
-  { formatVersion: 14, subsetVersion: 1 },
-  TILED_WORK_FORMAT,
-] as const;
+export const TILED_WORK_FORMAT = { formatVersion: 15, subsetVersion: 0 } as const;
+export const READABLE_WORK_FORMATS = [TILED_WORK_FORMAT] as const;
 
 export interface PackageFormat {
   formatVersion: number;
@@ -80,7 +76,7 @@ export function isReadableWorkFormat(format: PackageFormat): boolean {
  * @returns 追加項目を使用できるか
  */
 export function supportsDimensionSettings(format: PackageFormat): boolean {
-  return format.formatVersion === 14 && (format.subsetVersion === 1 || format.subsetVersion === 2);
+  return (format.formatVersion === 14 && format.subsetVersion === 1) || supportsRailRoutes(format);
 }
 
 /**
@@ -89,7 +85,7 @@ export function supportsDimensionSettings(format: PackageFormat): boolean {
  * @returns 軌道ルート対応の有無
  */
 export function supportsRailRoutes(format: PackageFormat): boolean {
-  return format.formatVersion === 14 && format.subsetVersion === 2;
+  return format.formatVersion === 15 && format.subsetVersion === 0;
 }
 
 /**
@@ -98,7 +94,11 @@ export function supportsRailRoutes(format: PackageFormat): boolean {
  * @returns 下書き対応の有無
  */
 export function supportsDraftImages(format: PackageFormat): boolean {
-  return (format.formatVersion === 13 && format.subsetVersion === 1) || isReadableWorkFormat(format);
+  return (
+    (format.formatVersion === 13 && format.subsetVersion === 1) ||
+    (format.formatVersion === 14 && (format.subsetVersion === 0 || format.subsetVersion === 1)) ||
+    isReadableWorkFormat(format)
+  );
 }
 
 /**

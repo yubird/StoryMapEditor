@@ -32,6 +32,7 @@ StoryMapEditor は、物語の舞台を方眼の地図と間取りに描き、�
 
 | StoryMapEditor | 直接開ける形式 | 保存する形式 | [StoryMapConverter](#storymapconverter) での変換 |
 | --- | --- | --- | --- |
+| 1.10.0（開発中） | v15.0 | v15.0 | v12.0、v13.0、v13.1、v14.0、v14.1 → v15.0 |
 | 1.9.0 | v14.0、v14.1 | v14.1 | v12.0、v13.0、v13.1、v14.0 → v14.1 |
 | 1.8.0〜1.8.2 | v14.0 | v14.0 | v12.0、v13.0、v13.1 → v14.0 |
 | 1.5.0〜1.7.0 | v13.0、v13.1 | v13.1 | v12.0、v13.0 → v13.1 |
@@ -40,7 +41,7 @@ StoryMapEditor は、物語の舞台を方眼の地図と間取りに描き、�
 
 1.9.0でv14.0の作品を開いて保存すると、v14.1になります。**1.8.0〜1.8.2でも使う場合は「名前を付けて保存」でv14.0の原本を残してください。**
 
-v12.0・v13.0・v13.1の作品は、同梱のStoryMapConverterで別名のv14.1に変換してください。戸・窓と雨戸の開閉状態は削除され、雨戸の有無は残ります。
+1.9.0でv12.0・v13.0・v13.1の作品を使う場合は、同梱のStoryMapConverterで別名のv14.1に変換してください。戸・窓と雨戸の開閉状態は削除され、雨戸の有無は残ります。
 
 1.5.0〜1.7.0でv13.0の作品を開いて保存すると、1.4.1では開けないv13.1になります。**1.4.1でも使う場合は「名前を付けて保存」で原本を残してください。**
 
@@ -50,6 +51,7 @@ v12.0・v13.0・v13.1の作品は、同梱のStoryMapConverterで別名のv14.1�
 
 | 保存形式 | 公式サンプル | 形式の仕様 |
 | --- | --- | --- |
+| v15.0 | 作成保留中 | [v15.0の仕様（開発中）](formats/smepkg/v15.0/package.md) |
 | v14.1 | [v14.1をダウンロード](https://raw.githubusercontent.com/yubird/StoryMapEditor/refs/heads/main/formats/smepkg/v14.1/StoryMapEditor-Sample-14.1.smepkg) | [v14.1の仕様](formats/smepkg/v14.1/package.md) |
 | v14.0 | [v14.0をダウンロード](https://raw.githubusercontent.com/yubird/StoryMapEditor/refs/heads/main/formats/smepkg/v14.0/StoryMapEditor-Sample-14.0.smepkg) | [v14.0の仕様](formats/smepkg/v14.0/package.md) |
 | v13.1 | [v13.1をダウンロード](https://raw.githubusercontent.com/yubird/StoryMapEditor/refs/heads/main/formats/smepkg/v13.1/StoryMapEditor-Sample-13.1.smepkg) | [v13.1の仕様](formats/smepkg/v13.1/package.md) |

@@ -12,6 +12,7 @@ import {
   type DraftImages,
 } from '../draft-images/model.ts';
 import type { WorldPosition } from '../world/position.ts';
+import { regionRouteReferences, restoreRegionGraph, writeRegionGraph } from '../track/graph-file.ts';
 import { readRailRoutes, saveRailRoutes } from '../routing/rail-persistence.ts';
 import { readRoutes, readTravelPresets, saveTravelPresets } from '../routing/persistence.ts';
 import type { TravelMode, LineRoute } from '../routing/network.ts';
@@ -116,9 +117,9 @@ function requireWorkFormat(value: unknown): void {
   const guidance =
     format.formatVersion >= TILED_WORK_FORMAT.formatVersion
       ? '対応する新しいStoryMapEditorへ更新してください。'
-      : ['v12.0', 'v13.0', 'v13.1'].includes(label)
-        ? 'StoryMapConverterで変換してください。対応形式はv14.0・v14.1・v14.2です。'
-        : '対応形式はv14.0・v14.1・v14.2です。';
+      : ['v12.0', 'v13.0', 'v13.1', 'v14.0', 'v14.1'].includes(label)
+        ? 'StoryMapConverterで変換してください。対応形式はv15.0です。'
+        : '対応形式はv15.0です。';
   throw new Error(`対応していない作品の保存形式 ${label} です。${guidance}`);
 }
 
@@ -622,12 +623,15 @@ export class WorkPackage {
     const parsed = parseCommentData(world.scenarioLayers, comments, floorplans, info.cols, info.rows);
     const rawFixtures = object(await readJson(zip, 'fixture-presets.json'));
     const format = readPackageFormat(fileInfo.format);
-    if (!isReadableWorkFormat(format)) {
+    if (format.formatVersion < 14) {
       checkLegacyPresets?.(rawFixtures);
     }
     const fixturePresets = parsePresets(rawFixtures, undefined, supportsDimensionSettings(format));
     const rawLights = object(await readJson(zip, 'light-presets.json'));
     const lightPresets = readLightPresets(rawLights);
+    if ('trackGraph' in drawing) {
+      throw new Error('ワールドには線路の接続網を設定できません。');
+    }
     if ('railRoutes' in drawing) {
       throw new Error('ワールドには軌道ルートを設定できません。');
     }
@@ -845,6 +849,11 @@ export class WorkPackage {
     }
     const path = `regions/${id}`;
     const region = object(await readJson(this.zip, path + '/region.json'));
+    if (supportsRailRoutes(this.format)) {
+      restoreRegionGraph(region);
+    } else if ('trackGraph' in object(region.drawingData)) {
+      throw new Error('この保存形式では線路の接続網を使用できません。');
+    }
     checkWorkTunnels(object(region.drawingData).tunnels);
     if (hydrate) {
       await this.tiles.restore(path, object(region.drawingData), object(region.mapInfo), 'region', capture);
@@ -1266,6 +1275,7 @@ export class WorkPackage {
     const original = files.get(regionName);
     layers.attach(drawing);
     drawing.routes = doc.routes ?? [];
+    writeRegionGraph(data);
     checkWorkTunnels(drawing.tunnels, true);
     const savedPlanIds = packageFloorplanIds(data);
     for (const facility of doc.facilities) {
@@ -1503,7 +1513,7 @@ export class WorkPackage {
         if (railRoutes) {
           const drawing = object(data.drawingData);
           if (railRoutes.length) {
-            drawing.railRoutes = railRoutes;
+            drawing.railRoutes = regionRouteReferences(data, railRoutes);
           } else {
             delete drawing.railRoutes;
           }

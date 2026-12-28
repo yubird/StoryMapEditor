@@ -141,7 +141,7 @@ test('軌道ルートの通過と0分停車は別名保存と縮尺変換後も�
     assert.equal('points' in raw.drawingData.railRoutes[0].legs[0][0],false);
     for(const blob of [saved,await work.encodeWorld(work.drawingBase(),new Date().toISOString()),await buildCandidate(saved,{migrate:false,scale:1,approve:false,check:true})]){
       const restored=await WorkPackage.open(blob);
-      assert.deepEqual(restored.format,{formatVersion:14,subsetVersion:2});
+      assert.deepEqual(restored.format,{formatVersion:15,subsetVersion:0});
       assert.deepEqual((await restored.loadRegion(id)).document.railRoutes,document.railRoutes);
     }
     document.trackLines!.pop();
@@ -159,7 +159,7 @@ test('軌道ルートの必須値、駅・線路・手段の参照、重複と�
     function changed(name:string,data:unknown){return createPackageZip(new Map(files).set(name,encoder.encode(JSON.stringify(data))));}
     const region=JSON.parse(decoder.decode(files.get(path)));
     const [rapid,local]=region.drawingData.railRoutes;
-    for(const invalid of [{id:local.id},{name:''},{travelModeId:'walk'},{travelModeId:crypto.randomUUID()},{defaultMinutes:-1},{defaultMinutes:undefined},{legs:[]},{legs:[[],[]]},{legs:[[{...rapid.legs[0][0],trackId:crypto.randomUUID()}],rapid.legs[1]]},{stops:local.stops}]){
+    for(const invalid of [{id:local.id},{name:''},{travelModeId:'walk'},{travelModeId:crypto.randomUUID()},{defaultMinutes:-1},{defaultMinutes:undefined},{legs:[]},{legs:[[],[]]},{legs:[[{...rapid.legs[0][0],to:rapid.legs[1][0].to}],rapid.legs[1]]},{legs:[[{...rapid.legs[0][0],from:{trackId:rapid.legs[0][0].trackId,end:'start'}}],rapid.legs[1]]},{legs:[[{...rapid.legs[0][0],trackId:crypto.randomUUID()}],rapid.legs[1]]},{stops:local.stops}]){
       const data=structuredClone(region);
       Object.assign(data.drawingData.railRoutes[0],invalid);
       const bad=await WorkPackage.open(await changed(path,data));
@@ -180,17 +180,94 @@ test('軌道ルートの必須値、駅・線路・手段の参照、重複と�
     delete presets.presets[0].railEligible;
     const manifest=JSON.parse(decoder.decode(files.get('manifest.json')));
     for(const subset of [0,1]){
-      manifest.fileInfo.format.subsetVersion=subset;
+      manifest.fileInfo.format={formatVersion:14,subsetVersion:subset};
       const old=await changed('manifest.json',manifest);
-      await assert.rejects(WorkPackage.open(old),/軌道用/);
+      await assert.rejects(WorkPackage.open(old),/StoryMapConverter/);
       await assert.rejects(buildCandidate(old,{migrate:true,scale:2,approve:false,check:true}),/軌道用/);
       const copy=new Map(files);
       copy.set('travel-presets.json',encoder.encode(JSON.stringify(presets)));
       copy.set('manifest.json',encoder.encode(JSON.stringify(manifest)));
       const mixed=await createPackageZip(copy);
-      const previous=await WorkPackage.open(mixed);
-      await assert.rejects(previous.loadRegion(id),/軌道ルート/);
+      await assert.rejects(WorkPackage.open(mixed),/StoryMapConverter/);
+      const {openForConversion}=await import('../../../src/features/format-converter/package-file.ts');
+      const previous=await openForConversion(mixed);
+      await assert.rejects(previous.loadRegion(id),/線路の接続網/);
       await assert.rejects(previous.encodeWorld(previous.drawingBase(),new Date().toISOString()),/軌道ルート/);
       await assert.rejects(buildCandidate(mixed,{migrate:true,scale:2,approve:false,check:true}),/軌道ルート/);
     }
+  });
+test('v15.0の地域はT字分岐を共有し、駅面と分岐、交差だけの線路を分離して保存する',
+  /** 分岐を通るルートを再読込し、接続点の欠落・重複・順序変更も検査する。@param なし @returns 完了 */
+  async()=>{
+    const {createDocument,addFacility}=await import('../../../src/features/map/document.ts');
+    const {RailNetwork}=await import('../../../src/features/routing/rail-path.ts');
+    const {point}=await import('../../../src/utils/grid.ts');
+    const {encodeFixture}=await import('../../helpers/package-codec.ts');
+    const doc=createDocument(24,20);
+    const a=addFacility(doc,2,8,'station'),b=addFacility(doc,18,8,'station'),c=addFacility(doc,10,16,'station');
+    doc.trackLines=[
+      {id:'main',start:point(12,33,4),end:point(71,33,4),startConnection:{stationId:a.id},endConnection:{stationId:b.id}},
+      {id:'branch',start:point(41,33,4),end:point(41,63,4),startConnection:{trackId:'main'},endConnection:{stationId:c.id}},
+      {id:'cross',start:point(25,15,4),end:point(25,45,4)},
+      {id:'near',start:point(12,33,4),end:point(12,15,4),startConnection:{trackId:'main'}},
+    ];
+    const mode={id:crypto.randomUUID(),name:'電車',instant:false,railEligible:true,speeds:[10,20,40]};
+    const bytes=await encodeFixture(JSON.stringify(doc),{worldRoutes:[],modes:[mode]});
+    const work=await WorkPackage.open(new Blob([new Uint8Array(bytes)]));
+    const id=work.regions[0].id, path='regions/'+id+'/region.json';
+    const {document}=await work.loadRegion(id);
+    const {legs}=new RailNetwork(document).path(a.id,c.id)!;
+    document.railRoutes=[{id:crypto.randomUUID(),name:'支線',travelModeId:mode.id,defaultMinutes:2,legs,
+      stops:[{stationId:a.id,pass:false},{stationId:c.id,pass:false}]}];
+    const saved=await work.encodeRegion(id,document,new Map(),new Map(),await work.thumbnailBytes(id),new Date().toISOString());
+    const reopened=await WorkPackage.open(saved);
+    const restored=(await reopened.loadRegion(id)).document;
+    assert.deepEqual(restored.trackLines,doc.trackLines);
+    assert.deepEqual(restored.railRoutes,document.railRoutes);
+    const files=await reopened.copyFiles();
+    const raw=JSON.parse(new TextDecoder().decode(files.get(path)));
+    const {nodes,lines}=raw.drawingData.trackGraph;
+    assert.equal('trackLines' in raw.drawingData,false);
+    assert.deepEqual(lines[0].nodes,['main:start','near:start','branch:start','main:end']);
+    assert.deepEqual(lines[2].nodes,['cross:start','cross:end']);
+    assert.equal(lines[1].nodes[0],lines[0].nodes[2]);
+    const leg=raw.drawingData.railRoutes[0].legs[0];
+    assert.equal(leg[0].from,'main:start');
+    assert.equal(leg.at(-1).from,'branch:start');
+    assert.equal(leg.at(-1).to,'branch:end');
+    for(const graph of [
+      {nodes:nodes.slice(1),lines},{nodes:[...nodes,nodes[0]],lines},
+      {nodes,lines:[{...lines[0],nodes:['main:start','branch:start','near:start','main:end']},...lines.slice(1)]},
+      {nodes,lines:[lines[0],{...lines[1],startOn:'missing'},...lines.slice(2)]},
+      {nodes,lines:[{...lines[0],nodes:['main:start','main:end']},...lines.slice(1)]},
+    ]){
+      raw.drawingData.trackGraph=graph;
+      files.set(path,new TextEncoder().encode(JSON.stringify(raw)));
+      const invalid=await WorkPackage.open(await createPackageZip(files));
+      await assert.rejects(invalid.loadRegion(id),/線路/);
+    }
+  });
+test('未表示地域の軌道ルートを削除して保存し、履歴から接続点と停車設定を復元する',
+  /** ワールドからの差分保存だけで削除と復元を行う。@param なし @returns 完了 */
+  async()=>{
+    const {saveRailRoutes}=await import('../../../src/features/routing/rail-persistence.ts');
+    const {id,document,saved}=await railway();
+    const routes=saveRailRoutes(document.railRoutes!);
+    const snapshot=structuredClone(routes);
+    const original=await WorkPackage.open(saved);
+    const time=new Date().toISOString();
+    const removed=await WorkPackage.open(await original.encodeWorld(
+      original.drawingBase(),time,new Map(),undefined,new Map([[id,[]]])));
+    const restored=await WorkPackage.open(await removed.encodeWorld(
+      removed.drawingBase(),time,new Map(),undefined,new Map([[id,routes]])));
+    assert.deepEqual(routes,snapshot);
+    /** 照合する保存済みの地域だけを取得する。@param work 対象作品 @returns 地域の描画データ */
+    async function drawing(work:WorkPackage){
+      return JSON.parse(new TextDecoder().decode(await work.regionBytes(id))).drawingData;
+    }
+    const before=await drawing(original),after=await drawing(removed);
+    assert.equal('railRoutes' in after,false);
+    assert.deepEqual(after.trackGraph,before.trackGraph);
+    assert.deepEqual(await drawing(restored),before);
+    assert.deepEqual((await restored.loadRegion(id)).document.railRoutes,document.railRoutes);
   });

@@ -71,6 +71,9 @@ export async function floorBytesForSave(
   let changed = false;
   for (const floor of floorDrawings(saved).values()) {
     checkObjectFormat(floor, format);
+    if ('trackGraph' in floor) {
+      throw new Error('間取りには線路の接続網を設定できません。');
+    }
     if (floor.routes !== undefined || floor.railRoutes !== undefined) {
       throw new Error('間取りにルートは保存できません。');
     }
@@ -442,6 +445,9 @@ export class PackageStore {
     const plan = object(await readJson(this.zip, path));
     if (this.workTiles) {
       for (const floor of floorDrawings(plan).values()) {
+        if ('trackGraph' in floor) {
+          throw new Error('間取りには線路の接続網を設定できません。');
+        }
         if (floor.routes !== undefined || floor.railRoutes !== undefined) {
           throw new Error('間取りにルートは保存できません。');
         }

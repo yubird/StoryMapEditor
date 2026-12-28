@@ -37,7 +37,7 @@ function validateRegion(page: Page, bytes: Uint8Array) {
     }, [...bytes]);
 }
 
-test('地域検証Workerはv14.1の戸の基準高と矩形の寸法補正を検証する', /** 未対応版・範囲外・誤った保存先を区別する。@param page 画面 @returns 完了 */ async ({ page }) => {
+test('地域検証Workerはv15.0の戸の基準高と矩形の寸法補正を検証する', /** 未対応版・範囲外・誤った保存先を区別する。@param page 画面 @returns 完了 */ async ({ page }) => {
   await page.goto('/');
   const work = await WorkPackage.open(new Blob([new Uint8Array(await sample())]));
   const id = work.regions[0].id, path = `regions/${id}/floorplans/${work.floorplans.get(id)![0]}.json`;
@@ -45,7 +45,7 @@ test('地域検証Workerはv14.1の戸の基準高と矩形の寸法補正を検
   for (const kind of ['valid', 'old', 'trim', 'placed', 'height']) {
     const files = await work.copyFiles(), saved = JSON.parse(decoder.decode(files.get(path)));
     const manifest = JSON.parse(decoder.decode(files.get('manifest.json')));
-    manifest.fileInfo.format.subsetVersion = kind === 'old' ? 0 : 1;
+    if(kind==='old') manifest.fileInfo.format={formatVersion:14,subsetVersion:0};
     files.set('manifest.json', encoder.encode(JSON.stringify(manifest)));
     saved.floorplan.objects[0].rectTrim = { right: kind === 'trim' ? 1 : .75, bottom: 0 };
     if (kind === 'placed') saved.floorplan.fixtures[0].referenceCeilingHeightCm = 240;
@@ -56,7 +56,7 @@ test('地域検証Workerはv14.1の戸の基準高と矩形の寸法補正を検
     }
     const result = await validateRegion(page, new Uint8Array(await (await createPackageZip(files)).arrayBuffer()));
     expect(result.status, kind).toBe(kind === 'valid' ? 'ready' : 'error');
-    if (kind !== 'valid') expect(result.error).toContain(kind === 'trim' || kind === 'old' ? '寸法補正' : '天井高');
+    if (kind !== 'valid') expect(result.error).toContain(kind==='old'?'保存形式':kind==='trim'?'寸法補正':'天井高');
   }
 });
 
@@ -65,7 +65,7 @@ async function rejectOldWork({ page }: { page: Page }): Promise<void> {
   const work = await WorkPackage.open(new Blob([new Uint8Array(await sample())])), original = await work.copyFiles(); await page.goto('/');
   await page.locator('#file').setInputFiles({name:'current.smepkg',mimeType:'application/x-smepkg',buffer:await sample()});
   await expect(page.getByLabel('ワールド表示キャンバス')).toBeVisible();
-  for (const [formatVersion, subsetVersion] of [[7,0], [7,1], [9,0], [9,1], [9,2], [9,3], [10,1], [11,0], [11,1], [12,0], [12,1], [13,0], [13,1], [13,2], [13,3], [14,3], [15,0]]) {
+  for (const [formatVersion, subsetVersion] of [[7,0], [7,1], [9,0], [9,1], [9,2], [9,3], [10,1], [11,0], [11,1], [12,0], [12,1], [13,0], [13,1], [13,2], [13,3], [14,0], [14,1], [14,2], [14,3], [15,1], [16,0]]) {
     const files = new Map(original), manifest = JSON.parse(new TextDecoder().decode(files.get('manifest.json')!));
     manifest.fileInfo.format = { formatVersion, subsetVersion }; files.set('manifest.json', new TextEncoder().encode(JSON.stringify(manifest)));
     const bytes = Buffer.from(await (await createPackageZip(files)).arrayBuffer()), message = `対応していない作品の保存形式 v${formatVersion}.${subsetVersion}`;
@@ -84,9 +84,6 @@ test('地域検証Workerは窓上端・反映元名の上限と素材IDを判定
   for (const [sill, accepted, name, materialId] of [[190, true, undefined, 'iron-banded'], [190, true, undefined, 'wood-banded-peep-black'], [190, false, undefined, 'wood-aged'], [190, false, undefined, 'wood-unknown'], [190, true], [200, false], [190, true, '窓'.repeat(256)], [190, false, '窓'.repeat(257)]] as const) {
     const files = await source.copyFiles(), saved = JSON.parse(new TextDecoder().decode(files.get(path)!));
     if (name !== undefined) {
-      const manifest = JSON.parse(new TextDecoder().decode(files.get('manifest.json')));
-      manifest.fileInfo.format = {formatVersion: 14, subsetVersion: 0};
-      files.set('manifest.json', new TextEncoder().encode(JSON.stringify(manifest)));
       saved.floorplan.fixtures[0].sourcePresetName = name;
     }
     saved.floorplan.fixtures[0].configuration = { sillHeightCm: sill, openingHeightCm: 30,
@@ -296,16 +293,33 @@ test('地域検証Workerは軌道ルートの未対応版と必須項目の欠�
   const work=await WorkPackage.open(new Blob([new Uint8Array(await sample())]));
   const path='regions/'+work.regions[0].id+'/region.json';
   const encoder=new TextEncoder(),decoder=new TextDecoder();
-  for(const subset of [0,1,2]){
+  for(const subset of [0,1,2,null]){
     const files=await work.copyFiles();
     const manifest=JSON.parse(decoder.decode(files.get('manifest.json')));
-    manifest.fileInfo.format.subsetVersion=subset;
+    if(subset!==null)manifest.fileInfo.format={formatVersion:14,subsetVersion:subset};
     files.set('manifest.json',encoder.encode(JSON.stringify(manifest)));
     const region=JSON.parse(decoder.decode(files.get(path)));
-    region.drawingData.railRoutes=subset===2?[{}]:[];
+    region.drawingData.railRoutes=subset===null?[{}]:[];
     files.set(path,encoder.encode(JSON.stringify(region)));
     const result=await validateRegion(page,new Uint8Array(await (await createPackageZip(files)).arrayBuffer()));
     expect(result.status).toBe('error');
-    expect(result.error).toContain('軌道ルート');
+    expect(result.error).toContain(subset===null?'軌道ルート':'保存形式');
   }
 });
+test('地域検証Workerはv15.0の線路の共有点の欠落と旧線分の混入を拒否する',
+  /** 正常な地域に対して線路保存値だけを変える。@param fixture ブラウザ @returns 完了 */
+  async ({page})=>{
+    await page.goto('/');
+    const {files,region}=await sampleWorkFiles();
+    const path='regions/'+region+'/region.json';
+    const original=JSON.parse(new TextDecoder().decode(files.get(path)));
+    for(const trackGraph of [undefined,{nodes:[]},{nodes:[],lines:[{id:'x',nodes:['a','b']}]},original.drawingData.trackGraph]){
+      const copy=structuredClone(original);
+      copy.drawingData.trackGraph=trackGraph;
+      if(trackGraph===original.drawingData.trackGraph)copy.drawingData.trackLines=[];
+      files.set(path,new TextEncoder().encode(JSON.stringify(copy)));
+      const result=await validateRegion(page,new Uint8Array(await (await createPackageZip(files)).arrayBuffer()));
+      expect(result.status).toBe('error');
+      expect(result.error).toContain('線路');
+    }
+  });

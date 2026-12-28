@@ -112,6 +112,7 @@
 | 実装 | `getToolAvailability`・`updateToolPalette`・`canUsePaletteTool` | 図面・階・選択フィルターなどから表示と受付を判定する | [ツールパレット](../../../src/components/tool-groups.ts) |
 | 実装 | `toolPaletteContext` | 各図面からパレットに渡す条件を組み立てる | [ワールド](../../../src/modes/world/editor.ts)・[地域と間取り](../../../src/app/editor.ts) |
 | 実装 | `renderToolIcon` | ポインティングに hand-click を割り当てる | [tool-icons.ts](../../../src/components/tool-icons.ts) |
+| テスト | 3モードのポインティングは26点までで履歴・保存を変えず、倍率とパンに追従しEscape・切替で解除する | モードの切り替えと保存対象外の表示を確認する | [editor.pointing.spec.ts](../../../tests/ST/L5/browser/editor.pointing.spec.ts) |
 | テスト | アイコン・配置グループ・条件付き設定・両モードの範囲外パンとポインタ基準ズーム | 地域と間取りでの所属グループと設定欄を確認する | [パレット表示](../../../tests/ST/L4/browser/ui.mode-navigation.camera.spec.ts) |
 | テスト | 地域からワールドを経て再入場すると探索・計測・ブラシを解除して選択に戻る | 往復後のパレットと右ペイン、右クリックからの入場を確認する | [モード移動](../../../tests/ST/L4/browser/ui.mode-navigation.spec.ts) |
 | テスト | 各図面で待機中のツールをEscapeで解除し、キー入力を図面に戻す | 待機中の取消と次の入力先を確認する | [モード移動](../../../tests/ST/L4/browser/ui.mode-navigation.spec.ts) |

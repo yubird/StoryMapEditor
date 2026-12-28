@@ -32,6 +32,7 @@
 | --- | --- | --- | --- |
 | 実装 | `applyCommandState` | 処理中と作業停止中を区別してOSメニューを更新する | [main.ts](../../../src/desktop/main.ts) |
 | 実装 | `WorkSession.run / EditorDocumentSession.watchSession` | 最初の退避異常を記録し、現在の作品の操作を止める | [work-session.ts](../../../src/features/persistence/work-session.ts)・[document-session.ts](../../../src/app/document-session.ts) |
+| テスト | 同名の隣接3施設で引き出し線が交差せず、他のマークとも重ならない | 隣接施設の間取り検証マークの配置を確認する | [ui.plan-validation-layout.test.ts](../../../tests/UT/L4/ui.plan-validation-layout.test.ts) |
 | テスト | 地域から戻る際の退避失敗で編集・移動・保存を停止する | 失敗後の操作制限と終了確認を製品版で検証する | [editor.region-document.e2e.ts](../../../tests/ST/L5/desktop/editor.region-document.e2e.ts) |
 | 実装 | `EditorDocumentSession.openWorkRegion / Editor.openFloorplan` | 準備状態を確認して対象の図面を開く | [document-session.ts](../../../src/app/document-session.ts)・[editor.ts](../../../src/app/editor.ts) |
 | 実装 | `Editor.validationChanged / updatePlanAction` | 間取りの検証結果を操作欄と開いているメニューに反映する | [editor.ts](../../../src/app/editor.ts) |

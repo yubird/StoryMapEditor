@@ -117,7 +117,7 @@ for (const fail of [false, true]) test(fail ? '地域から戻る際の退避失
     await expect(page.locator('.world-status')).toHaveText('作品を保存しました。');
     if (process.env.STORYMAP_TEST_MEASURE === '1') console.info('[地域作成・作品保存]', JSON.stringify({ enterMs, saveMs: Math.round(performance.now() - saveAt), bytes }));
     const work = await WorkPackage.open(new Blob([new Uint8Array(await readFile(path))]));
-    const manifest = JSON.parse(new TextDecoder().decode((await work.copyFiles()).get('manifest.json'))); expect(manifest.fileInfo.format).toEqual({ formatVersion: 14, subsetVersion: 2 });
+    const manifest = JSON.parse(new TextDecoder().decode((await work.copyFiles()).get('manifest.json'))); expect(manifest.fileInfo.format).toEqual({ formatVersion: 15, subsetVersion: 0 });
     expect(work.regions).toHaveLength(2); expect((await work.loadRegion(work.regions[1].id)).document.north).toBe('left'); expect((await work.loadRegion(work.regions[0].id)).document.north).toBe('right'); expect(work.drawingBase().drawing.labels[0]).toMatchObject({ name: '北方', writing: 'vertical', translucent: true });
   } finally { await application.evaluate(quitApp); await application.close(); }
 });
@@ -584,8 +584,8 @@ async function nativePackageOpen(): Promise<void> {
 
 test('製品版でパッケージの保存・取消・アンロード後の再表示・別名保存を行う', nativePackageOpen);
 
-/** 固定テスト用セーブを製品版Workerで検証し、全施設の間取りと復帰を確認する。@param path 検証する作品 @returns 検証完了 */
-async function nativeReferencePackage(path: string): Promise<void> {
+/** 固定テスト用セーブを製品版Workerで検証し、全施設の間取りと復帰を確認する。@param path 検証する作品 @param source 変換前の原本 @returns 検証完了 */
+async function nativeReferencePackage(path: string, source?: string): Promise<void> {
   test.setTimeout(120000);
   const before = await readFile(path);
   const work = await WorkPackage.open(new Blob([before])), regionId = work.regions[0].id, store = await work.regionStore(regionId), doc = packageMapDocument(store);
@@ -603,9 +603,9 @@ async function nativeReferencePackage(path: string): Promise<void> {
   const application = await _electron.launch({ executablePath: 'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor', env });
   try {
     const page = await application.firstWindow();
-    if (path !== PUBLIC_SAMPLE_FIXTURE) {
-      await page.locator('#file').setInputFiles(officialSamplePath({ formatVersion: 12, subsetVersion: 0 }));
-      await expect(page.locator('#status')).toContainText('StoryMapConverterで変換してください。対応形式はv14.0・v14.1・v14.2です。');
+    if (source) {
+      await page.locator('#file').setInputFiles(source);
+      await expect(page.locator('#status')).toContainText('StoryMapConverterで変換してください。対応形式はv15.0です。');
     }
     const started = performance.now();
     await page.locator('#file').setInputFiles(path);
@@ -774,15 +774,13 @@ async function nativeReferencePackage(path: string): Promise<void> {
 
 test('製品版Workerで公式サンプルの全地域を検証し全間取りへの入退場と別名保存を行う', /** 固定セーブで入退場を検証する。@param なし @returns 完了 */ () => nativeReferencePackage(PUBLIC_SAMPLE_FIXTURE));
 
-test('v14.0の公式サンプルを製品版Workerで直接検証しv14.2で別名保存する', /** 旧版の全地域と間取りを保持する。@param なし @returns 完了 */ () => nativeReferencePackage(officialSamplePath({ formatVersion: 14, subsetVersion: 0 })));
-
-test('v12.0の公式サンプルをv14.2に変換して製品版Workerで検証し別名保存する', /** 旧形式の案内と移行後の入退場・保存を検証する。@param fixtures 実行環境 @param info 出力先 @returns 完了 */ async ({}, info) => {
-  const path = officialSamplePath({ formatVersion: 12, subsetVersion: 0 });
+for (const version of [12,14]) test('v'+version+'.0の公式サンプルをv15.0に変換して製品版Workerで検証し別名保存する', /** 旧形式の案内と移行後の入退場・保存を検証する。@param fixtures 実行環境 @param info 出力先 @returns 完了 */ async ({}, info) => {
+  const path = officialSamplePath({ formatVersion: version, subsetVersion: 0 });
   const original = await readFile(path);
   const output = info.outputPath('converted.smepkg');
   const migrated = await buildCandidate(new Blob([original]), { migrate: true, scale: 2, approve: false, check: true });
   await writeFile(output, new Uint8Array(await migrated.arrayBuffer()));
-  await nativeReferencePackage(output);
+  await nativeReferencePackage(output,path);
   expect(await readFile(path)).toEqual(original);
 });
 

@@ -2,6 +2,7 @@
  * @file 変換対象の作品を検査し、形式更新と縮尺変更の結果を組み立てる。
  * @see [関連仕様](../../../docs/specs/L1/converter/converter.package-file.md)
  */
+import { writeRegionGraph } from '../track/graph-file.ts';
 import { readTravelPresets } from '../routing/persistence.ts';
 import { floorDrawings } from '../persistence/work-tiles.ts';
 import { parsePresets } from '../fixture-presets/persistence.ts';
@@ -10,7 +11,6 @@ import {
   checkObjectFormat,
   READABLE_WORK_FORMATS,
   TILED_WORK_FORMAT,
-  isReadableWorkFormat,
   readPackageFormat,
   supportsDraftImages,
   supportsDimensionSettings,
@@ -32,6 +32,8 @@ export const CONVERTER_FORMATS = [
   { formatVersion: 12, subsetVersion: 0 },
   { formatVersion: 13, subsetVersion: 0 },
   { formatVersion: 13, subsetVersion: 1 },
+  { formatVersion: 14, subsetVersion: 0 },
+  { formatVersion: 14, subsetVersion: 1 },
   ...READABLE_WORK_FORMATS,
 ] as const;
 
@@ -166,7 +168,7 @@ export async function diagnose(work: WorkPackage, repairs?: Repair[], issues: Dr
           }
           try {
             const saved = (await store.floorplan(id, facility.id)) as { floorplan: unknown };
-            if (isReadableWorkFormat(work.format)) {
+            if (work.format.formatVersion >= 14) {
               validateWorkFloorFixtures(saved);
             } else {
               migrateFloorFixtures(saved);
@@ -252,7 +254,7 @@ export async function buildCandidate(input: Blob, options: Options): Promise<Blo
   }
   // v14.0の建具は既に開閉状態を持たない。旧3形式だけを移行する。
   if (!latest) {
-    const legacy = !isReadableWorkFormat(manifest.fileInfo.format);
+    const legacy = info.version < 14;
     const presets = JSON.parse(decoder.decode(await zip.read('fixture-presets.json')));
     if (legacy) {
       checkLegacyPresets(presets);
@@ -265,6 +267,8 @@ export async function buildCandidate(input: Blob, options: Options): Promise<Blo
       if ('railRoutes' in data.drawingData) {
         throw new Error('この保存形式では軌道ルートを使用できません。');
       }
+      writeRegionGraph(data);
+      files.set(`regions/${region.regionId}/region.json`, encoder.encode(JSON.stringify(data)));
       for (const id of region.floorplans) {
         const path = `regions/${region.regionId}/floorplans/${id}.json`;
         const saved = JSON.parse(decoder.decode(await zip.read(path)));

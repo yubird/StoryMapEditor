@@ -54,6 +54,7 @@ Enterによる一括確定は全区間を1回のUndo／Redoで戻せる。伸縮
 | 実装 | `TrackEditor` | 線分の入力、一括確定・取消と選択・編集を処理する | [editor.ts](../../../src/features/track/editor.ts) |
 | 実装 | `RailTools.trackDown / applyTrackCandidates` | 地域と間取りで線路の入力を受け、確定した線分を適用する | [rail-tools.ts](../../../src/app/rail-tools.ts) |
 | 実装 | `trackSegmentError / stationTrackError` | 駅や施設への侵入や不正な重複などを検証する | [geometry.ts](../../../src/features/track/geometry.ts) |
+| テスト | 共有端点と分岐をたどり、同じ位置にある別の未接続線に移らない | 線路の共有接続点と交差だけの点を駅間探索で区別する | [model.rail-routes.test.ts](../../../tests/UT/L3/model.rail-routes.test.ts) |
 | テスト | 製品アプリの地域・間取りで線路を描きネイティブ保存する | 両図面への線路の描き込みを保存結果で確認する | [editor.track-lines.e2e.ts](../../../tests/ST/L5/desktop/editor.track-lines.e2e.ts) |
 | テスト | 分岐線の両モード保存と分岐元の消去・接続解除 | 分岐元を消した後の接続を確認する | [model.track-segments.test.ts](../../../tests/UT/L3/model.track-segments.test.ts) |
 | テスト | 線路線分の重なり・接触・交差・並行 | 線分同士の位置関係を判定する | [model.track-lines.region.test.ts](../../../tests/UT/L3/model.track-lines.region.test.ts) |
