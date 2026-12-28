@@ -10,7 +10,7 @@
 
 [編集時](#編集時) ｜ [状態](#状態)
 
-表はツールパレットの主ボタンを示す。○ は利用可、― は対象外。間取りの「1階」は1階のみ、「地上階」は1階以上、「地下」は地下1階。作品を開く前は[図面ツールが無効](ui.application-menu.md#ツールパレット)になる。
+表はツールパレットの主ボタンを示す。長押し・↓で副メニューを開けるボタンは右下の三角で示す。街道は破線入りの直線、その他の道は曲線。地域では線路の描画・消去、通常ルート・軌道ルートをそれぞれ切り替えられる。○ は利用可、― は対象外。間取りの「1階」は1階のみ、「地上階」は1階以上、「地下」は地下1階。作品を開く前は[図面ツールが無効](ui.application-menu.md#ツールパレット)になる。
 
 ## 編集時
 
@@ -29,8 +29,8 @@
 | 地形 | 石垣 | ― | ○ | 1階 | [地形ブラシ](../L5/editor.terrain.md) |
 | 通行 | 街道 | ― | ○ | 1階 | [道路ブラシ](../L5/editor.terrain.md#道路ブラシ) |
 | 通行 | その他の道 | ― | ○ | 1階 | [道路ブラシ](../L5/editor.terrain.md#道路ブラシ) |
-| 通行 | 線路 | ― | ○ | 1階 | [線路](../L5/editor.track-lines.md#線路) |
 | 通行 | 段差 | ― | ○ | 1階 | [段差の下地](../L5/editor.terrain.md#段差の下地) |
+| 通行 | 線路 | ― | ○ | 1階 | [線路](../L5/editor.track-lines.md#線路) |
 | 通行 | 駅 | ― | ○ | 1階 | [施設・駅](../L5/editor.floorplan-editing.md#施設駅の形状と名称)・[間取りの駅](../L5/editor.placed-objects.md#間取りの駅) |
 | 通行 | トンネル | ― | ○ | ― | [トンネル](../L5/editor.tunnel.md) |
 | 通行 | ルート設定 | ○ | ○ | ― | [ルート設定](../L5/editor.route-search.md#ルート設定) |
@@ -77,6 +77,8 @@
 | --- | :---: | :---: | :---: | --- |
 | [ルート新規作成状態](../L5/editor.route-search.md#ルート設定) | ○ | ○ | ― | 「ルート設定」で始点を指定 |
 | [ルート再編集状態](../L5/editor.route-search.md#ルート設定) | ○ | ○ | ― | 既存のルートを選択して「ルートを編集」 |
+| [軌道ルートの作成・変更](../L5/editor.route-search.md#地域の軌道ルート) | ― | ○ | ― | 「ルート設定」の「軌道ルート」、または選択した路線の「経路を編集」 |
+| [線路の一括編集](../L5/editor.track-lines.md#描画確定取り消し) | ― | ○ | ― | 線路ツール、または選択した線路の「線路を編集」 |
 | [貼り付け先選択状態](../L5/editor.placements.md#貼り付け先選択状態) | ― | ○ | ○ | コピーした対象を「ペースト」 |
 
 ### 形状変更と画像調整
@@ -109,6 +111,10 @@
 
 | 種別 | 処理名・ケース名 | 概要 | リンク |
 | --- | --- | --- | --- |
+| テスト | 狭い間取りで選択・壁の副メニューを下キーで開き、選択と取消後の入力先を保つ | キーボードで副メニューを開閉した後の入力先を確認する | [ui.palette.spec.ts](../../../tests/ST/L4/browser/ui.palette.spec.ts) |
+| 実装 | `track-erase.svg` | 線路消去の副メニュー | [track-erase.svg](../../../src/assets/track-erase.svg) |
+| 実装 | `road-curved.svg` | その他の道の曲線 | [road-curved.svg](../../../src/assets/road-curved.svg) |
+| 実装 | `rail-route.svg` | 軌道ルートの副メニュー | [rail-route.svg](../../../src/assets/rail-route.svg) |
 | 実装 | `getToolAvailability`・`updateToolPalette`・`canUsePaletteTool` | 図面・階・選択フィルターなどから表示と受付を判定する | [ツールパレット](../../../src/components/tool-groups.ts) |
 | 実装 | `toolPaletteContext` | 各図面からパレットに渡す条件を組み立てる | [ワールド](../../../src/modes/world/editor.ts)・[地域と間取り](../../../src/app/editor.ts) |
 | 実装 | `renderToolIcon` | ポインティングに hand-click を割り当てる | [tool-icons.ts](../../../src/components/tool-icons.ts) |

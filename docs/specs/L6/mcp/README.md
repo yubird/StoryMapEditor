@@ -11,7 +11,7 @@
 | [`get_map_legend`](mcp.get-map-legend.md) | 画像の一点・矩形・対象IDで現在の凡例を取得し、二点間の直線距離を測る。 |
 | [`render_map`](mcp.render-map.md) | 図面全体や指定場所をPNGで取得し、画像上の一点や矩形から再描画する。 |
 | [`get_world_route`](mcp.get-world-route.md) | 表示中のワールドで地域・目印・座標を結ぶ行程を読む。 |
-| [`get_region_route`](mcp.get-region-route.md) | 表示中の地域で道路・トンネル・設定ルートを使う行程を読む。 |
+| [`get_region_route`](mcp.get-region-route.md) | 表示中の地域で道路・トンネル・通常ルート・軌道ルートを使う行程を読む。 |
 | [`inspect_region_layers`](mcp.inspect-region-layers.md) | 地域の一点・矩形・経路上で地形と線路の重なりを確認する。 |
 | [`find_places`](mcp.find-places.md) | 指定図面の場所を名前・補足・ID・種類で検索する。 |
 | [`get_place`](mcp.get-place.md) | 場所IDから形状や所属を調べ、設定ルートの区間・接続先・所要時間を取得する。 |

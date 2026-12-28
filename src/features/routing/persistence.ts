@@ -131,18 +131,22 @@ export function readRoutes(
     throw new Error('ルート一覧が不正です。');
   }
   const ids = new Set<string>();
-  const available = new Set<string>();
+  const available = new Map<string, TravelMode>();
   const routes: LineRoute[] = [];
   for (const mode of modes) {
-    available.add(mode.id);
+    available.set(mode.id, mode);
   }
   for (const raw of value) {
     const { id, points, travelModeId, speedPercent } = record(raw);
     if (typeof id !== 'string' || !uuid.test(id) || ids.has(id)) {
       throw new Error('ルートのIDが不正または重複しています。');
     }
-    if (typeof travelModeId !== 'string' || !available.has(travelModeId)) {
+    const mode = typeof travelModeId === 'string' ? available.get(travelModeId) : undefined;
+    if (!mode) {
       throw new Error('ルートの移動手段が見つかりません。');
+    }
+    if (mode.railEligible) {
+      throw new Error('通常ルートに軌道用の移動手段は設定できません。');
     }
     if (!isSpeedRatio(speedPercent)) {
       throw new Error('ルートの速度比率が不正です。');
@@ -214,7 +218,7 @@ export function readRoutes(
       }
       vertices.push(point);
     }
-    routes.push({ id, points: vertices, travelModeId, speedPercent });
+    routes.push({ id, points: vertices, travelModeId: mode.id, speedPercent });
   }
   if (allowStations) {
     syncRouteEntrances(doc, routes, true);

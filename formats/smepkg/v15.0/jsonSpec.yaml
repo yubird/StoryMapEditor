@@ -289,7 +289,7 @@ definitions:
     fields:
       id: {type: string, required: true, description: 作品内の移動手段で一意のUUID v4。標準の予約IDは使用不可}
       name: {type: string, required: true, description: 前後の空白を除いて保存する単一行の名称。空白のみ不可、300文字以内}
-      railEligible: {type: boolean, required: false, description: trueの場合だけ軌道ルートに割り当てられる。未指定はfalse}
+      railEligible: {type: boolean, required: false, description: trueは軌道ルート専用、falseは通常ルート専用。未指定はfalse}
       instant: {type: boolean, required: true, description: trueなら所要時間は0分。通常速度とルートの速度比率は保持する。}
       speeds:
         type: array
@@ -350,7 +350,7 @@ definitions:
     fields:
       id: {type: string, required: true, description: 図面内で一意のUUID v4。再編集時に保持}
       points: {type: array, required: true, minItems: 2, items: routePoint, description: 始点・制御点・終点の順。直線は両端の2点。同一ルート内の座標重複は禁止}
-      travelModeId: {type: string, required: true, description: アプリ内の標準を参照するwalk、またはtravel-presets.jsonのpresetsに存在するUUID v4}
+      travelModeId: {type: string, required: true, description: アプリ内の標準を参照するwalk、またはtravel-presets.jsonのpresetsでrailEligibleがfalseか未指定のUUID v4}
       speedPercent: {type: integer, required: true, min: 10, max: 400, multipleOf: 10, description: 全区間・全速度段階に共通する速度比率（％）。補正なしも100を明記}
   routePoint:
     type: object

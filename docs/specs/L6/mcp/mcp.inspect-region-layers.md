@@ -9,7 +9,8 @@
 | `diagram` | object | 必須 | 対象図面の参照。workId と mode、およびモードに対応するID・階。 |
 | `point` | object | 任意 | 左上を基準とした非負の x・y。 |
 | `area` | object | 任意 | 左上 x・y と正の width・height。 |
-| `stops` | array | 任意 | 基準セルの点 {x,y} または {facilityId,entrance?} を出発から到着の順に2〜12件。entrance は1〜4。 |
+| `stops` | array | 任意 | 出発・経由・到着の順に2〜32地点。基準セル座標 `{x,y}` または `{facilityId,entrance?}`（入口番号1〜4）。経由地のみ `{stationId}` で停車駅を指定できる。 |
+| `priority` | string | 任意 | `stops` と一緒に指定する。`distance`（既定）または `time`。 |
 | `offset` | integer | 任意 | 0始まりの開始位置。既定0。 |
 | `limit` | integer | 任意 | 1ページの件数。既定30、1〜100。 |
 

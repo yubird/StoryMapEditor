@@ -189,6 +189,59 @@ test('ワールドで移動手段とルートを作成し、曲げて経由探�
   await clickWorld(page,10,10);
   await expect(info).toContainText('徒歩　200%');
 });
+test('軌道用の手段は通常ルートの候補に出ず、使用中の手段は割り当てを外すまで軌道用にできない',
+  /** 全図面の使用先と、地域で割り当てを変更した直後の判定を確認する。@param fixture 画面 @returns 完了 */
+  async({page})=>{
+    const {downloadWork}=await import('../../../helpers/editor-workspace.ts');
+    const train={id:crypto.randomUUID(),name:'電車',railEligible:true,instant:false,speeds:[20,40,60]};
+    const ship={id:crypto.randomUUID(),name:'渡し船',instant:false,speeds:[6,8,10]};
+    const line={id:crypto.randomUUID(),points:[{x:4.5,y:3.5},{x:8.5,y:3.5}],travelModeId:ship.id,speedPercent:120};
+    const doc=createDocument(16,16);
+    doc.name='港町';
+    doc.routes=[{...line,id:crypto.randomUUID()}];
+    const buffer=await encodeFixture(JSON.stringify(doc),{worldRoutes:[line],modes:[train,ship]});
+    await page.goto('/');
+    await page.locator('#file').setInputFiles({name:'port.smepkg',mimeType:'application/x-smepkg',buffer});
+    const toggle=page.locator('[data-panel=travel-modes]'),panel=page.locator('#extension-panel');
+    const rail=panel.locator('.travel-rail-toggle'),dialog=page.locator('dialog:modal');
+    /** 渡し船の用途を変更する。@param なし @returns 完了 */
+    async function enableRail(){
+      await toggle.click();
+      await panel.locator('.fixture-preset-name').filter({hasText:'渡し船'}).click();
+      await panel.getByRole('button',{name:'編集',exact:true}).click();
+      await rail.click();
+    }
+    /** 候補と現在値を確認して徒歩へ割り当て直す。@param なし @returns 完了 */
+    async function walk(){
+      await page.getByRole('button',{name:'移動手段を設定'}).click();
+      await expect(dialog.locator('select[name=mode] option')).toHaveText(['1. 徒歩','2. 渡し船']);
+      await expect(dialog.locator('select[name=mode]')).toHaveValue('2. 渡し船');
+      await dialog.getByRole('button',{name:'移動手段を選択'}).click();
+      await dialog.locator('wa-dropdown-item').filter({hasText:'徒歩'}).click();
+      await dialog.getByRole('button',{name:'確定'}).click();
+    }
+    await expect(page.locator('.world-region-validation.checking')).toHaveCount(0);
+    await enableRail();
+    await expect(rail).toHaveJSProperty('checked',false);
+    await expect(panel.getByRole('status')).toContainText(/通常ルートで使用中.*ワールド\s*1本.*地域「港町」\s*1本/s);
+    await expect(panel.getByRole('button',{name:'確定',exact:true})).toBeDisabled();
+    await panel.getByRole('button',{name:'一覧に戻る',exact:true}).click();
+    await toggle.click();
+    await clickWorld(page,6,3);
+    await walk();
+    await enterRegionFromWorld(page);
+    await click(page,6,3);
+    await walk();
+    await enableRail();
+    await expect(rail).toHaveJSProperty('checked',true);
+    await panel.getByRole('button',{name:'確定',exact:true}).click();
+    await toggle.click();
+    const work=await WorkPackage.open(new Blob([new Uint8Array(await downloadWork(page))]));
+    expect(work.travelModes[2]).toEqual({...ship,railEligible:true});
+    expect(work.drawingBase().drawing.routes![0]).toMatchObject({travelModeId:'walk',speedPercent:120});
+    expect((await work.loadRegion(work.regions[0].id)).document.routes![0]).toMatchObject({travelModeId:'walk',speedPercent:120});
+  });
+
 test('移動手段の削除はワールドと未表示地域の使用本数を分けて該当ルートだけを置換する', /** 同時に使う別の手段と元から徒歩の区間も保存往復する。@param fixture 画面 @returns 完了 */ async ({page}) => {
   const ship = {id:crypto.randomUUID(),name:'渡し船',instant:false, speeds:[6,8,10]};
   const cart = {id:crypto.randomUUID(),name:'馬車',instant:false, speeds:[5,10,15]};
@@ -1491,8 +1544,11 @@ test('再探索中も経由地を続けて追加し右クリックした番号�
     await click(page,10,4);
     await expect(info).toContainText('行程 100m');
     await remove(0);
+    await expect(page.locator('#context')).toBeHidden();
     await remove(30);
+    await expect(page.locator('#context')).toBeHidden();
     await remove(15);
+    await expect(page.locator('#context')).toBeHidden();
     await expect(info).toContainText('経由地3か所');
     await remove(20);
     await expect(info).toContainText('経由地2か所');

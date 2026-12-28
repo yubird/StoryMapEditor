@@ -905,7 +905,8 @@ test('退避済みと未入場の地域で軌道ルートを一括削除し、�
     const {addEntrance}=await import('../../../../src/features/placed-assets/entrances.ts');
     const mode={id:crypto.randomUUID(),name:'電車',instant:false,railEligible:true,speeds:[20,40,60]};
     const keep={...mode,id:crypto.randomUUID(),name:'気動車'};
-    const data=await encodeFixture(JSON.stringify(createDocument(16,16)),{worldRoutes:[],modes:[mode,keep]});
+    const ship={id:crypto.randomUUID(),name:'渡し船',instant:false,speeds:[6,8,10]};
+    const data=await encodeFixture(JSON.stringify(createDocument(16,16)),{worldRoutes:[],modes:[mode,keep,ship]});
     const base=await WorkPackage.open(new Blob([data])),state=base.drawingBase();
     const first=state.regions[0].id,second=crypto.randomUUID();
     state.regions.push({id:second,position:{X:9,Y:2,SX:0,SY:0,anchor:'center'}});
@@ -922,7 +923,7 @@ test('退避済みと未入場の地域で軌道ルートを一括削除し、�
       const station=doc.facilities[0];
       addEntrance(station,4);
       const entranceId=station.entrances[0].id=crypto.randomUUID();
-      doc.routes=[{id:crypto.randomUUID(),travelModeId:mode.id,speedPercent:120,points:[{x:10,y:20,stationEntrance:{stationId:station.id,entranceId}},{x:10.5,y:38.5}]}];
+      doc.routes=[{id:crypto.randomUUID(),travelModeId:ship.id,speedPercent:120,points:[{x:10,y:20,stationEntrance:{stationId:station.id,entranceId}},{x:10.5,y:38.5}]}];
       const {legs}=new RailNetwork(doc).path(ids[0],ids[2])!;
       const rapid={id:crypto.randomUUID(),name:doc.name+'快速',travelModeId:mode.id,defaultMinutes:3,legs,
         stops:[{stationId:ids[0],pass:false},{stationId:ids[1],pass:true},{stationId:ids[2],pass:false}]};
@@ -951,26 +952,33 @@ test('退避済みと未入場の地域で軌道ルートを一括削除し、�
       await expect(page.locator('.world-name')).toBeVisible();
       const toggle=page.locator('[data-panel=travel-modes]'),panel=page.locator('#extension-panel'),dialog=page.locator('dialog:modal');
       await toggle.click();
+      await panel.locator('.fixture-preset-name').filter({hasText:'渡し船'}).click();
+      await panel.getByRole('button',{name:'編集',exact:true}).click();
+      await panel.locator('.travel-rail-toggle').click();
+      await expect(panel.locator('.travel-rail-toggle')).toHaveJSProperty('checked',false);
+      await expect(panel.getByRole('status')).toContainText(/地域「北地域」\s*1本.*地域「南地域」\s*1本/);
+      await expect(panel.getByRole('button',{name:'確定',exact:true})).toBeDisabled();
+      await panel.getByRole('button',{name:'一覧に戻る',exact:true}).click();
       await panel.getByRole('button',{name:'電車を削除'}).click();
       await expect(dialog).toContainText(/地域「北地域」\s*北地域快速/);
       await expect(dialog).toContainText(/地域「南地域」\s*南地域快速/);
       await expect(dialog).not.toContainText('各駅停車');
       await dialog.getByRole('button',{name:'削除',exact:true}).click();
       await panel.getByRole('button',{name:'確定',exact:true}).click();
-      await expect(panel.locator('.fixture-preset-name')).toHaveText(['徒歩','気動車']);
+      await expect(panel.locator('.fixture-preset-name')).toHaveText(['徒歩','気動車','渡し船']);
       await toggle.click();
       /** 別名保存した両地域のルートを本体で読み直す。@param name 保存先 @param restored 復元後か @returns 完了 */
       async function checkSave(name:string,restored:boolean){
         const path=join(directory,name+'.smepkg');
         await app.evaluate(approveSave,path);await savedNativeDocument(app,path,'save-as');
         const saved=await WorkPackage.open(new Blob([await readFile(path)]));
-        expect(saved.travelModes.slice(1)).toEqual(restored?[mode,keep]:[keep]);
+        expect(saved.travelModes.slice(1)).toEqual(restored?[mode,keep,ship]:[keep,ship]);
         for(const {id,doc} of updates){
           const actual=(await saved.loadRegion(id)).document;
           expect(actual.north).toBe(id===first?'right':doc.north);
           expect(actual.facilities).toEqual(doc.facilities);
           expect(actual.trackLines).toEqual(doc.trackLines);
-          expect(actual.routes).toEqual([{...doc.routes![0],travelModeId:restored?mode.id:'walk'}]);
+          expect(actual.routes).toEqual(doc.routes);
           const remaining=doc.railRoutes!.filter(/** 削除対象外の手段だけを残す。@param route 路線 @returns 対象外か */route=>route.travelModeId===keep.id);
           expect(actual.railRoutes).toEqual(restored?doc.railRoutes:remaining);
         }

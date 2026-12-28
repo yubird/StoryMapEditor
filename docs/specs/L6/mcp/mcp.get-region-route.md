@@ -1,13 +1,14 @@
 # get_region_route
 
-表示中の地域で道路・トンネル・設定ルートを使う行程を読む。 [ツール一覧](README.md)・[共通の接続・応答仕様](mcp.protocol.md)
+表示中の地域で道路・トンネル・通常ルート・軌道ルートを使う行程を読む。 [ツール一覧](README.md)・[共通の接続・応答仕様](mcp.protocol.md)
 
 ## 入力
 
 | 項目名 | 型 | 必須 | 意味・制約 |
 | --- | --- | --- | --- |
 | `diagram` | object | 必須 | 対象図面の参照。workId と mode、およびモードに対応するID・階。 |
-| `stops` | array | 任意 | 基準セルの点 {x,y} または {facilityId,entrance?} を出発から到着の順に2〜12件。entrance は1〜4。 |
+| `stops` | array | 任意 | 出発・経由・到着の順に2〜32地点。基準セル座標 `{x,y}` または `{facilityId,entrance?}`（入口番号1〜4）。経由地のみ `{stationId}` で停車駅を指定できる。 |
+| `priority` | string | 任意 | `stops` と一緒に指定する。`distance`（既定）または `time`。 |
 | `offset` | integer | 任意 | 0始まりの開始位置。既定0。 |
 | `limit` | integer | 任意 | 1ページの件数。既定30、1〜100。 |
 
@@ -21,10 +22,15 @@
 | --- | --- | --- |
 | `source` / `status` | string | source は editor または requested。経路確定は ready、操作中は inactive・selecting・searching・warning。指定経路では noRoad・chooseRoad・unreachable も返す。 |
 | `stops` / `stopIndex` / `requestedStop` / `options` | object[] / integer / object / object[] | 採用地点。接続先がない場合は0始まりの対象番号と要求地点、候補が複数なら対象番号と選択肢を返す。message は状態理由。 |
-| `distanceMeters` / `walkingReference` | number / object | ready 時の設定ルート・道路・地下区間と各接続を合わせた行程（m）、計算元 source、仮定 assumption、速度別の estimates（name・speedKmh・minutes）。時間は待機や滞在を含まない参考値。 |
+| `priority` | string | readyの行程に適用した探索条件。画面照会では画面の条件を返す。 |
+| `distanceMeters` / `walkingReference` | number / object | ready 時の通常ルート・道路・地下・軌道区間と各接続を合わせた行程（m）、計算元 source、仮定 assumption、速度別の estimates（name・speedKmh・minutes）。時間は待機や滞在を含まない参考値。 |
 | `sections` / `totalSections` / `nextOffset` | object[] / integer / integer または null | 通過順の区間、全区間数、次ページの開始位置。画面の警告があるときは warning も返す。 |
 
-座標から0.55分割セル以内の設定ルートがあれば、まずその線上の地点を使う。指定した地点が解決後に重複するとツールエラーになる。道路からの合流・離脱は始点・制御点・終点に限る。道路中心から頂点までの距離が正なら、徒歩の `routeAccess` 区間（`from`・`to`・`path`・`distanceMeters`）を挟む。線分の途中を出発・経由・到着地点に指定しても、そこで道路には乗り換えられない。
+経由地の `stationId` は軌道での停車を必須とする。乗り降りを指定する施設の出入り口とは区別する。通常ルートは0.55分割セル以内の端点・共有頂点を優先し、経由地にはその丸印を使う。発着点は線分途中も指定できる。[経由地ごとの優先条件](../../L5/editor.route-search.md#駅と経由地の扱い)は画面と共通。
+
+`sections` の `rail` は `ride`・`direction`・`travelMode`、`stationWalk` は乗降・乗り換えを示す `station` を持つ。双方とも `from`・`to`・`path`・`distanceMeters` と停車・乗り換えの加算分 `waitMinutes` を返す。`travelReference` にはこれらの時間も含める。
+
+指定した地点が解決後に重複するとツールエラーになる。道路からの合流・離脱は始点・制御点・終点に限る。道路中心から頂点までの距離が正なら、徒歩の `routeAccess` 区間（`from`・`to`・`path`・`distanceMeters`）を挟む。線分の途中を出発・到着地点に指定しても、そこで道路には乗り換えられない。
 
 `route` 区間と `ready` 時の `travelReference`（移動手段を反映した所要分数）は[ワールドと共通の区間・時間仕様](mcp.get-world-route.md#設定ルートの区間と時間)に従う。
 

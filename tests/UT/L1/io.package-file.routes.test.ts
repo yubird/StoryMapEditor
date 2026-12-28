@@ -55,6 +55,35 @@ test('標準移動手段を保存せず、ワールドと地域のルートを�
   assert.deepEqual((await standard.loadRegion(id)).document.routes, []);
 });
 
+test('ワールドと地域の通常ルートは軌道用の移動手段を拒否する',
+  /** 通常ルートの不正な割り当てを本体と変換アプリで検証する。@param なし @returns 完了 */
+  async()=>{
+    const {buildCandidate,diagnose,checkForRepairs}=await import('../../../src/features/format-converter/package-file.ts');
+    const files=sampleFiles(0,13),encoder=new TextEncoder(),decoder=new TextDecoder();
+    const presets=JSON.parse(decoder.decode(files.get('travel-presets.json')));
+    presets.presets[0].railEligible=false;
+    files.set('travel-presets.json',encoder.encode(JSON.stringify(presets)));
+    const work=await WorkPackage.open(await createPackageZip(files));
+    const id=work.regions[0].id,state=work.drawingBase(),{document}=await work.loadRegion(id);
+    const error=/通常ルートに軌道用/;
+    state.travelModes[1].railEligible=true;
+    await assert.rejects(work.encodeWorld(state,new Date().toISOString()),error);
+    await assert.rejects(work.encodeRegion(id,document,new Map(),new Map(),await work.thumbnailBytes(id),new Date().toISOString(),state),error);
+    presets.presets[0].railEligible=true;
+    files.set('travel-presets.json',encoder.encode(JSON.stringify(presets)));
+    await assert.rejects(WorkPackage.open(await createPackageZip(files)),error);
+    const world=JSON.parse(decoder.decode(files.get('world.json')));
+    world.drawingData.routes=[];
+    files.set('world.json',encoder.encode(JSON.stringify(world)));
+    const invalid=await createPackageZip(files);
+    await assert.rejects((await WorkPackage.open(invalid)).loadRegion(id),error);
+    const {errors,repairs}=await checkForRepairs(invalid);
+    assert.match(errors.join(),error);
+    assert.deepEqual(repairs,[]);
+    const converted=await buildCandidate(invalid,{migrate:false,scale:1,approve:false,check:true});
+    assert.match((await diagnose(await WorkPackage.open(converted))).join(),error);
+  });
+
 test('ルートの必須配列の欠落、標準移動手段の上書き、不正な速度・形状・接続を拒否する', /** 読み込み時に欠損を初期値で補わないことを検証する。@param なし @returns 完了 */ async () => {
   const files = sampleFiles(0, 13), decoder = new TextDecoder(), encoder = new TextEncoder();
   const world = JSON.parse(decoder.decode(files.get('world.json'))), [a,b] = world.drawingData.routes;

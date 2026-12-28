@@ -511,7 +511,14 @@ export class LineEditor {
       info.textContent = 'ルート設定・終点を選択中';
       return;
     }
-    const modes = this.book.modes;
+    const modes = this.book.modes.filter(
+      /**
+       * 通常ルートに割り当てられる手段に絞る。
+       * @param candidate 登録手段
+       * @returns 通常用か
+       */
+      candidate => !candidate.railEligible,
+    );
     const editor = this;
     const mode =
       modes.find(

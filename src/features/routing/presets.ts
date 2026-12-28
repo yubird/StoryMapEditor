@@ -104,6 +104,27 @@ export async function openTravelModes(
     return true;
   }
   /**
+   * 通常ルートの割り当てを保持したまま軌道用にできるか、操作時と確定時に確認する。
+   * @param id 編集中の移動手段
+   * @returns 新規、軌道用のまま、または通常ルートで未使用か
+   */
+  function canEnableRail(id: string): boolean {
+    const original = draft[index];
+    if (original?.id !== id || original.railEligible) {
+      return true;
+    }
+    const usage = usages(id, false);
+    if (!usage) {
+      status.textContent = 'すべての地域の検証が完了するまで、軌道用に変更できません。';
+      return false;
+    }
+    if (usage.places.length) {
+      status.textContent = '通常ルートで使用中のため、軌道用に変更できません。\n' + usage.places.join('、');
+      return false;
+    }
+    return true;
+  }
+  /**
    * 個別編集に未確定の変更があるか確認する。
    * @param なし
    * @returns 差分があるか
@@ -138,6 +159,9 @@ export async function openTravelModes(
     }
     if (item) {
       const value = { ...item, name: item.name.trim() };
+      if (value.railEligible && !canEnableRail(value.id)) {
+        return;
+      }
       if (
         draft[index]?.id === value.id &&
         draft[index]?.railEligible &&
@@ -458,12 +482,17 @@ export async function openTravelModes(
     rail.addEventListener(
       'change',
       /**
-       * 軌道ルートの候補に含めるかを切り替える。
+       * 軌道ルート専用にするかを切り替える。
        * @param なし
        * @returns なし
        */
       () => {
+        status.textContent = '';
         if (rail.checked) {
+          if (!canEnableRail(current.id)) {
+            rail.checked = false;
+            return;
+          }
           current.railEligible = true;
         } else {
           delete current.railEligible;

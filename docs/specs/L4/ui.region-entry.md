@@ -4,7 +4,7 @@
 
 未保存の編集を退避して地域へ入り直すときは、実際に参照する保存元ごとに間取りの検証結果を引き継ぐ。結果がない保存元はWorkerで検証する。
 
-施設名の横に検証中のスピナーや失敗理由を表示し、対象の間取りへの入場と間取りを含むコピーを止める。右ペインと開いている右クリックメニューの「間取りを編集」は、検証成功時に有効になる。検証失敗時には失敗理由を表示する。施設と検証表示の関係は[地域マップの描画順](ui.drawing-area.md#地域マップ)を参照する。
+間取りの検証中は施設の敷地にリング、失敗時は警告マークを表示する。名称の長さ・向き・移動・非表示に依存せず、敷地内で20pxから14pxまで縮小する。収まらないときは敷地外に20pxで表示し、対象を引き出し線で示す。対象の間取りへの入場と間取りを含むコピーを止める。右ペインと開いている右クリックメニューの「間取りを編集」は、検証成功時に有効になる。検証失敗時には失敗理由を表示する。施設と検証表示の関係は[地域マップの描画順](ui.drawing-area.md#地域マップ)を参照する。
 
 ワールドでの検証中に地域または配下の間取りが不適合と判明した場合は、その地域への遷移を止める。地域表示中の未検証間取りが不適合なら、その施設の間取りをロックする。
 
@@ -30,6 +30,12 @@
 
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
+| テスト | 縮小時は14pxまで敷地内、25%では同時検証中とエラーの3施設に引き出し線を付ける | 縮小境界と同時表示を確認する | [ui.floorplan-entry.validation.spec.ts](../../../tests/ST/L4/browser/ui.floorplan-entry.validation.spec.ts) |
+| テスト | 保存後に検証する間取りを対象施設に表示し、完了時にマークを消す | 再検証時の位置と完了後の消去を確認する | [ui.floorplan-entry.validation.spec.ts](../../../tests/ST/L4/browser/ui.floorplan-entry.validation.spec.ts) |
+| テスト | 20pxを上限に14pxまで縮小し、14px未満は20pxの引き出し表示にする | 縮小表示から外部表示への境界を確認する | [ui.plan-validation-layout.test.ts](../../../tests/UT/L4/ui.plan-validation-layout.test.ts) |
+| テスト | 細長い敷地・穴・凹形は矩形のくぼみを除き、複数の分割セルをまたいで配置する | 非矩形の敷地で占有範囲を確認する | [ui.plan-validation-layout.test.ts](../../../tests/UT/L4/ui.plan-validation-layout.test.ts) |
+| テスト | 画面端では定規を除いた表示部分に置き、画面外の施設には表示しない | 定規や画面外にマークを出さないことを確認する | [ui.plan-validation-layout.test.ts](../../../tests/UT/L4/ui.plan-validation-layout.test.ts) |
+| 実装 | `validationLayout` | 検証マークを敷地の表示部分に合わせて配置し、必要なら引き出し線を付ける | [plan-validation-layout.ts](../../../src/features/map/plan-validation-layout.ts) |
 | 実装 | `applyCommandState` | 処理中と作業停止中を区別してOSメニューを更新する | [main.ts](../../../src/desktop/main.ts) |
 | 実装 | `WorkSession.run / EditorDocumentSession.watchSession` | 最初の退避異常を記録し、現在の作品の操作を止める | [work-session.ts](../../../src/features/persistence/work-session.ts)・[document-session.ts](../../../src/app/document-session.ts) |
 | テスト | 同名の隣接3施設で引き出し線が交差せず、他のマークとも重ならない | 隣接施設の間取り検証マークの配置を確認する | [ui.plan-validation-layout.test.ts](../../../tests/UT/L4/ui.plan-validation-layout.test.ts) |
@@ -41,7 +47,7 @@
 | 実装 | `validate` | 地域と配下の間取りやサムネイルを検証し、その結果を通知する | [region-validation.worker.ts](../../../src/features/world/region-validation.worker.ts) |
 | 実装 | `EditorFeedback.beginHistoryLoading / beginDeferredLoading / finishLoading` | 地域をまたぐ履歴復元と間取り入場の操作制限と進行表示を管理する | [editor-feedback.ts](../../../src/app/editor-feedback.ts) |
 | 実装 | `EditorFeedback.withSaveProgress` | 保存先の選択中から操作を抑止し、確定後に進行表示を開き、成功時に完了を通知する | [editor-feedback.ts](../../../src/app/editor-feedback.ts) |
-| テスト | 検証表示は施設外形ではなく、横書き・縦書きの名称と非表示時の名称位置に追従する | 名称の配置を変えたときの検証マークの位置を照合する | [ui.floorplan-entry.validation.spec.ts](../../../tests/ST/L4/browser/ui.floorplan-entry.validation.spec.ts) |
+| テスト | 検証表示は横書き・縦書き・長い名称・移動・非表示にかかわらず対象の敷地内に収まる | 名称の配置を変えたときの検証マークの位置を照合する | [ui.floorplan-entry.validation.spec.ts](../../../tests/ST/L4/browser/ui.floorplan-entry.validation.spec.ts) |
 | テスト | 地域の履歴復元は即時に操作を止め、長い処理だけ進行表示を開く | 短い処理の表示取消と長い処理の表示・終了を確認する | [ui.region-entry.spec.ts](../../../tests/ST/L4/browser/ui.region-entry.spec.ts) |
 | テスト | 地域の検証失敗を表示しパレット削除を拒否する | 失敗通知、選択後の詳細と警告印、検証失敗時の色の削除制限を確認する | [ui.region-entry.spec.ts](../../../tests/ST/L4/browser/ui.region-entry.spec.ts) |
 | テスト | StoryMapEditor.appの起動とネイティブ保存 | 保存直後の検証を保留して施設の右クリックメニューを開き、検証完了後にそのまま間取りへ入れることを確認する | [editor.region-document.e2e.ts](../../../tests/ST/L5/desktop/editor.region-document.e2e.ts) |

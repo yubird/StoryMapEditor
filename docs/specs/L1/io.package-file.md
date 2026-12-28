@@ -8,11 +8,11 @@
 
 ## `.smepkg` 内部ファイル目録
 
-1.9.0のファイル構成は[保存形式v14.1の定義](../../../formats/smepkg/v14.1/package.md#パッケージ構成)、各項目と型は[項目定義](../../../formats/smepkg/v14.1/jsonSpec.yaml)を参照する。
+1.10.0の[保存形式v15.0](../../../formats/smepkg/v15.0/package.md)は[パッケージ構成](../../../formats/smepkg/v14.1/package.md#パッケージ構成)を引き継ぐ。各項目と型は[項目定義](../../../formats/smepkg/v15.0/jsonSpec.yaml)を参照する。
 
 この節のリンクは、保存形式の改訂時に本体が保存する最新版へ更新する。過去版の定義とサンプルは、上位の [`formats/smepkg/`](../../../formats/smepkg/) から対象バージョンのフォルダを開いて確認できる。
 
-1.9.0の本体と地域検証Workerは `formatVersion` が14で `subsetVersion` が0または1の組を受理する。新規・通常・別名保存は、新項目や新素材の有無を問わずv14.1。1.8.2でも使う場合は別名保存でv14.0の原本を残す。未対応の作品は形式番号を示して拒否し、元ファイルと開いていた作品を保持する。v12.0・v13.0・v13.1の作品は[StoryMapConverterで別名のv14.1へ変換](converter/converter.format-migration.md)する。
+1.10.0の本体と地域検証Workerが受理するのは `formatVersion` が15で `subsetVersion` が0の組だけ。新規・通常・別名保存もv15.0。未対応の作品は形式番号を示して拒否し、元ファイルと開いていた作品を保持する。v12.0・v13.0・v13.1・v14.0・v14.1の作品は[StoryMapConverterで別名のv15.0へ変換](converter/converter.format-migration.md)する。
 
 v13.1から引き継ぐ `world.json` の [`draftImages`](../../../formats/smepkg/v13.1/package.md#図面と画像の対応) は任意。画像の登録がなければ項目を省略する。登録があればUUIDと別名、図面別の割り当て・表示・調整値を保存し、作品内の参照と値を検証する。元のPNGやそのパスは格納しない。Mac側で画像を参照できなくても作品は有効で、保存時にも割り当てと表示設定を保つ。
 
@@ -72,13 +72,17 @@ v13.1から引き継ぐ `world.json` の [`draftImages`](../../../formats/smepkg
 
 各追加手段には `id`・`name`・`instant`（真偽値）・`speeds`（低速・標準・高速の順の3値）を必ず保存する。「移動時間を伴わない」の切り替えで変わるのは `instant` だけである。`true` でも速度と各ルートの比率を保持し、[通常速度の範囲・刻み・順序](../L4/ui.application-menu.md#移動手段設定)を検証する。欠落・型違い・不正値の補完や丸めは行わない。
 
+追加手段の `railEligible` は真なら軌道ルート専用、偽または省略なら通常ルート専用。ワールドと地域の通常ルートで軌道用の手段を参照した場合は拒否する。地域だけに任意の `drawingData.railRoutes` を持ち、軌道用の手段、停車・通過・時間、駅間の線路と接続点を照合する。通常ルートでは駅の出入り口を参照できる。[軌道ルート](../../../formats/smepkg/v15.0/package.md#移動手段と軌道ルート)・[駅と通常ルート](../../../formats/smepkg/v15.0/package.md#地域の通常ルートと駅の出入り口)に従う。移動手段の削除や軌道用の解除によって利用できなくなった軌道ルートは確認を経て取り除く。
+
 ワールドと全地域の `drawingData.routes` は空配列を含めて必須。確定した各ルートのID、頂点列、移動手段ID、速度比率を保持する。ワールドの頂点は接続した地域・目印のIDも保持する。共有頂点、座標単位、速度の制約は[ルートの形状と接続](../../../formats/smepkg/v12.0/package.md#ルートの形状と接続)と[移動手段と速度](../../../formats/smepkg/v12.0/package.md#移動手段と速度)を参照する。間取りでは各階の `routes` を拒否する。作図途中の点や探索結果は保存しない。
 
-[移動手段を削除](../L4/ui.application-menu.md#移動手段設定)して保存すると、該当するプリセットを一覧から除き、ワールドと全地域の対象ルートの `travelModeId` を `walk` にする。ルートID・頂点列・速度比率を維持する。未表示の地域も地域IDとルートIDで照合し、退避中の変更を含めて保存する。読み込み時に参照先のないIDを徒歩に置き換えることはせず、従来どおり不正な参照として拒否する。
+[移動手段を削除](../L4/ui.application-menu.md#移動手段設定)して保存すると、該当するプリセットを一覧から除き、ワールドと全地域の対象通常ルートの `travelModeId` を `walk` にする。ルートID・頂点列・速度比率を維持する。未表示の地域も地域IDとルートIDで照合し、退避中の変更を含めて保存する。読み込み時に参照先のないIDを徒歩に置き換えることはせず、従来どおり不正な参照として拒否する。
 
 ## 線路の保存
 
-地域の `drawingData.trackLines` と間取り各階の `trackLines` は必須配列。各線分は `id`、`start`、`end` を持ち、端点は整数の `X, Y, SX, SY` で分割セルを指定する。描画時にセル中央へ変換する。任意の `startConnection`・`endConnection` は `{ trackId }`・`{ stationId }`・`{ facilityId }` とし、別線路・駅・施設の外周への接続を表す。施設接続は形式 `4/0` から追加した。色・幅・カーブの制御点は保存しない。
+地域の `drawingData.trackGraph` は線路がなくても必須。接続点の `nodes` とそのIDを順に参照する `lines` を持ち、分岐では同じIDを共有する。地域に `trackLines` を混在させず、ワールドと間取りには `trackGraph` を置けない。[地域の線路の定義](../../../formats/smepkg/v15.0/package.md#地域の線路)に従って接続順と参照を検証する。
+
+間取り各階の `trackLines` は必須配列。各線分は `id`、`start`、`end` を持ち、端点は整数の `X, Y, SX, SY` で分割セルを指定する。描画時にセル中央へ変換する。任意の `startConnection`・`endConnection` は `{ trackId }`・`{ stationId }`・`{ facilityId }` とし、別線路・駅・施設の外周への接続を表す。施設接続は形式 `4/0` から追加した。色・幅・カーブの制御点は保存しない。
 
 旧セル方式の `tracks` 項目は受理しない。旧 `1/0`・`2/0`・`3/0` の互換読み込みは提供せず、現在の受理範囲は本書冒頭の形式番号の組に従う。通常読み込みと間取りのWorker検証では、重複ID、同一セルの始終点、範囲外・小数の端点、不正な分割座標、重なる線分、施設・駅内部への侵入・貫通・接続情報のない接触、不成立の接続参照、必須配列の欠落を拒否する。
 
@@ -105,7 +109,7 @@ v13.1から引き継ぐ `world.json` の [`draftImages`](../../../formats/smepkg
 
 矩形の家具・景観は整数の `cells` と任意の [`rectTrim`](../../../formats/smepkg/v14.1/package.md#矩形の家具景観) で実寸を保存する。吸着先のIDは持たない。v14.0の作品に戸の基準天井高や矩形の寸法補正がある場合は拒否する。行き先の設置時の表示指定は既存の文字設定に保存する。ポインティングの記号と座標は保存対象外。
 
-名称中心は親原点相対の分割セル座標で保存する。名称範囲・部屋はセル集合の最小X・最小Y、施設・駅・家具・景観は本体原点、登録建物は1階の探索基準、トンネルは始点を使う。トンネルの両端は個別の図面座標を持ち、隣の頂点から向きを復元する。点に付く名称は表示側と追加間隔 `labelGap` から描画時に位置を算出する。小数や10を超える間隔も保持できる。設定画面で入力できる値は[名称の位置と中央配置](../L5/editor.text-settings.md#名称の位置と中央配置)を参照する。間取りの通行可能域とそのタイルは保存対象から除く。[名称座標の変換](../../../src/features/persistence/label-coordinates.ts)・[図面タイル](../../../src/features/persistence/work-tiles.ts)・[v14.1の項目定義](../../../formats/smepkg/v14.1/jsonSpec.yaml)
+名称中心は親原点相対の分割セル座標で保存する。名称範囲・部屋はセル集合の最小X・最小Y、施設・駅・家具・景観は本体原点、登録建物は1階の探索基準、トンネルは始点を使う。トンネルの両端は個別の図面座標を持ち、隣の頂点から向きを復元する。点に付く名称は表示側と追加間隔 `labelGap` から描画時に位置を算出する。小数や10を超える間隔も保持できる。設定画面で入力できる値は[名称の位置と中央配置](../L5/editor.text-settings.md#名称の位置と中央配置)を参照する。間取りの通行可能域とそのタイルは保存対象から除く。[名称座標の変換](../../../src/features/persistence/label-coordinates.ts)・[図面タイル](../../../src/features/persistence/work-tiles.ts)・[v15.0の項目定義](../../../formats/smepkg/v15.0/jsonSpec.yaml)
 
 ## 保存時の正規化
 
@@ -135,6 +139,11 @@ v13.1から引き継ぐ `world.json` の [`draftImages`](../../../formats/smepkg
 
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
+| テスト | 地域検証Workerは軌道ルートの未対応版と必須項目の欠落を拒否する | 不正な形式と経路の欠落を地域検証で拒否する | [editor.fixture-preset-world.spec.ts](../../../tests/ST/L5/browser/editor.fixture-preset-world.spec.ts) |
+| テスト | 軌道ルートの通過と0分停車は別名保存と縮尺変換後も同じ線路を参照する | 線路参照と停車設定の往復を確認する | [io.package-file.routes.test.ts](../../../tests/UT/L1/io.package-file.routes.test.ts) |
+| テスト | 軌道ルートの必須値、駅・線路・手段の参照、重複と旧形式への混入を拒否する | 不正な軌道ルートの読み込みを拒否する | [io.package-file.routes.test.ts](../../../tests/UT/L1/io.package-file.routes.test.ts) |
+| 実装 | `saveRailRoutes` | 停車時間と走行順を記録する | [rail-persistence.ts](../../../src/features/routing/rail-persistence.ts) |
+| 実装 | `readRailRoutes` | 軌道ルートと駅・接続点・線路の対応を検証する | [rail-persistence.ts](../../../src/features/routing/rail-persistence.ts) |
 | 実装 | `saveFile / confirmProjectSave / matchesSavedProject` | 置換直後の記録と保存先の内容から要求の結果を照合する | [preload.cts](../../../src/desktop/preload.cts)・[main.ts](../../../src/desktop/main.ts)・[project-save.ts](../../../src/desktop/project-save.ts) |
 | テスト | 地域と間取りの保存データは4分割のみ受理する | 保存した図面の分割数を検証する | [model.map-model.test.ts](../../../tests/UT/L3/model.map-model.test.ts) |
 | テスト | 地域と間取りを別々に読み取り、元データに復元する | 個別取得した間取りと結合後の作品を分割前の内容と照合する | [io.package-store.test.ts](../../../tests/UT/L1/io.package-store.test.ts) |
@@ -167,12 +176,13 @@ v13.1から引き継ぐ `world.json` の [`draftImages`](../../../formats/smepkg
 | 実装 | readTravelPresets / saveTravelPresets / readRoutes | 時間設定と保持する3段階の速度、図面のルート・接続先を検証し、標準をアプリから復元する | [persistence.ts](../../../src/features/routing/persistence.ts) |
 | 実装 | routeIssue | 作図と読み込みで共通の交差・共有頂点・設置物の判定を行う | [geometry.ts](../../../src/features/routing/geometry.ts) |
 | テスト | 標準移動手段を保存せず、ワールドと地域のルートを再編集して保存する | 両図面の再保存と空の一覧、時間設定のオン・オフと速度の保持を確認する | [io.package-file.routes.test.ts](../../../tests/UT/L1/io.package-file.routes.test.ts) |
+| テスト | ワールドと地域の通常ルートは軌道用の移動手段を拒否する | 読み込み・保存・変換時の手段の制限を確認する | [io.package-file.routes.test.ts](../../../tests/UT/L1/io.package-file.routes.test.ts) |
 | テスト | ルートの必須配列の欠落、標準移動手段の上書き、不正な速度・形状・接続を拒否する | 必須項目と参照・数値の検証を確認する | [io.package-file.routes.test.ts](../../../tests/UT/L1/io.package-file.routes.test.ts) |
 | テスト | 地域ルートの移動手段が存在しないとWorkerが入場を止める | 地域側の不正参照を入場前に検出する | [ui.region-entry.spec.ts](../../../tests/ST/L4/browser/ui.region-entry.spec.ts) |
 | 実装 | `changeTravelModes` / `applyTravelModes` / `encodeWorld` | 地域ごとの変更を再入場・照会と作品の保存へ反映する | [work-storage.ts](../../../src/modes/world/work-storage.ts)・[work-package.ts](../../../src/features/persistence/work-package.ts) |
 | テスト | 駅の出入り口への明示接続と同じ座標の未接続を保存し分け、参照切れと旧形式への混入を拒否する | 出入り口と頂点の復元、未表示の地域の保存時と変換時の形式検証を行う | [io.package-file.routes.test.ts](../../../tests/UT/L1/io.package-file.routes.test.ts) |
 | テスト | 通常ルートの駅の出入り口が参照切れなら地域検証Workerで入場を拒否する | 通常ルートの接続先が存在しない地域の検証失敗を確認する | [editor.route-search.spec.ts](../../../tests/ST/L5/browser/editor.route-search.spec.ts) |
-| テスト | 退避済みと未入場の地域で軌道ルートを一括削除し、保存を挟んでUndo・Redoする | 移動手段の削除時の警告と保存を挟んだ複数地域のルート・停車設定の復元を確認する | [editor.region-document.e2e.ts](../../../tests/ST/L5/desktop/editor.region-document.e2e.ts) |
+| テスト | 退避済みと未入場の地域で軌道ルートを一括削除し、保存を挟んでUndo・Redoする | 通常用の手段の用途変更拒否、軌道用の手段の削除時の警告と保存を挟んだ複数地域のルート・停車設定の復元を確認する | [editor.region-document.e2e.ts](../../../tests/ST/L5/desktop/editor.region-document.e2e.ts) |
 | テスト | 地域のルートを退避しワールドから保存して開き直す | 退避済み・未表示・表示中の地域で移動手段の削除、徒歩への置換と比率維持、保存後のUndo／Redoを確認する | [editor.region-document.e2e.ts](../../../tests/ST/L5/desktop/editor.region-document.e2e.ts) |
 | 実装 | WorkPackage.open / loadRegion | 作品を解析し、地域ごとに編集用データを復元する | [work-package.ts](../../../src/features/persistence/work-package.ts) |
 | 実装 | readLightPresets / saveLightPresets / readLights / saveLight | 光源プリセットと設置時の設定、壁の取付面を変換・検証する | [persistence.ts](../../../src/features/lights/persistence.ts) |

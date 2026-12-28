@@ -6908,7 +6908,7 @@ export class Editor {
   private contextMenu(event: MouseEvent): void {
     this.placementCheck?.abort();
     delete element('#context').dataset.openedBy;
-    if (!this.floorplan.plan() && this.tool === 'route') {
+    if (!this.floorplan.plan() && this.tool === 'route' && this.route.stops.length) {
       event.preventDefault();
       element('#context').hidden = true;
       focusToolCanvas(this.canvas);

@@ -607,7 +607,7 @@ export class WorldEditor {
    */
   private contextMenu(event: MouseEvent): void {
     event.preventDefault();
-    if (!this.storage.saving && this.tool === 'route') {
+    if (!this.storage.saving && this.tool === 'route' && this.route.stops.length) {
       this.canvas.focus();
       this.route.removeWaypoint(null, this.at(event), this.scale, this.update.bind(this));
       return;
