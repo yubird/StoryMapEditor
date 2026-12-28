@@ -24,6 +24,7 @@ async function nativeTracksWorkflow(): Promise<void> {
     facility.floorplan = createFloorplan(doc, facility, false);
     await page.locator('#file').setInputFiles({ name: 'tracks.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) }); await expect(page.locator('#status')).toContainText('読み込みました'); await enterRegionFromWorld(page);
     await page.getByRole('button', { name: '線路', exact: true }).click(); await draw();
+    await page.locator('[data-action=tracks-apply]').click();
     await application.evaluate(approveSave, path); let saved = await savedNativeDocument(application, path, 'save-as'); expect(saved.trackLines).toHaveLength(2);
     await selectFacility(page, facility); await enterFloorplan(page); await page.locator('#stage').evaluate(/** 左上へ表示する。@param stage 領域 @returns なし */ (stage, margin) => stage.scrollTo(margin, margin), VIEW_MARGIN);
     await page.getByRole('button', { name: '線路', exact: true }).click(); await draw();

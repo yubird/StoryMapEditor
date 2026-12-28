@@ -50,14 +50,25 @@ Enterによる一括確定は全区間を1回のUndo／Redoで戻せる。伸縮
 
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
+| 実装 | `TrackMenu` | 地域の線路の作図と消去を切り替える | [track-edit.ts](../../../src/app/track-edit.ts) |
+| 実装 | `ToolPairMenu` | 線路とルート設定で長押しやキー操作を処理し、親ボタンへ反映する | [tool-choice-menu.ts](../../../src/components/tool-choice-menu.ts) |
+| 実装 | `RailTools.previewErase / eraseTrack` | クリックで消す線分を強調し、下書きから除く | [rail-tools.ts](../../../src/app/rail-tools.ts) |
+| 実装 | `TrackEdit.confirm` | 地域の線路の下書きを検証し、駅の変更と共通の処理でルートの削除を確認する | [track-edit.ts](../../../src/app/track-edit.ts) |
+| 実装 | `reviseRailRoutes` | 停車駅ごとに経路と通過駅を再計算し、到達できないルートを抽出する | [rail-revision.ts](../../../src/features/routing/rail-revision.ts) |
+| 実装 | `drawTrackConnections` | 駅・施設、分岐、未接続端を共有接続点から描き分ける | [render.ts](../../../src/features/track/render.ts) |
 | 実装 | syncStationConnections | 線路と駅の接続を更新する | [geometry.ts](../../../src/features/track/geometry.ts) |
 | 実装 | `TrackEditor` | 線分の入力、一括確定・取消と選択・編集を処理する | [editor.ts](../../../src/features/track/editor.ts) |
 | 実装 | `RailTools.trackDown / applyTrackCandidates` | 地域と間取りで線路の入力を受け、確定した線分を適用する | [rail-tools.ts](../../../src/app/rail-tools.ts) |
 | 実装 | `trackSegmentError / stationTrackError` | 駅や施設への侵入や不正な重複などを検証する | [geometry.ts](../../../src/features/track/geometry.ts) |
 | テスト | 共有端点と分岐をたどり、同じ位置にある別の未接続線に移らない | 線路の共有接続点と交差だけの点を駅間探索で区別する | [model.rail-routes.test.ts](../../../tests/UT/L3/model.rail-routes.test.ts) |
+| テスト | 近道の通過駅を再取得し、削除した駅に0分停車していたルートだけを警告する | 再編集、通過駅の変更、停車駅削除の扱いを照合する | [model.rail-routes.test.ts](../../../tests/UT/L3/model.rail-routes.test.ts) |
 | テスト | 製品アプリの地域・間取りで線路を描きネイティブ保存する | 両図面への線路の描き込みを保存結果で確認する | [editor.track-lines.e2e.ts](../../../tests/ST/L5/desktop/editor.track-lines.e2e.ts) |
 | テスト | 分岐線の両モード保存と分岐元の消去・接続解除 | 分岐元を消した後の接続を確認する | [model.track-segments.test.ts](../../../tests/UT/L3/model.track-segments.test.ts) |
 | テスト | 線路線分の重なり・接触・交差・並行 | 線分同士の位置関係を判定する | [model.track-lines.region.test.ts](../../../tests/UT/L3/model.track-lines.region.test.ts) |
+| テスト | 地域の線路は選択から直接伸縮・削除し、線路を消す副メニューでは複数本をまとめて確定できる | 直接編集・消去候補・切替・取消・保存と履歴の単位を確認する | [editor.track-lines.region.spec.ts](../../../tests/ST/L5/browser/editor.track-lines.region.spec.ts) |
+| テスト | 駅の変更と線路の確定で削除対象の軌道ルートだけを警告し、履歴を戻せる | 取消、引き直し、履歴と保存内容を照合する | [editor.track-lines.region.spec.ts](../../../tests/ST/L5/browser/editor.track-lines.region.spec.ts) |
+| テスト | 斜めの枝線が同じ位置にあっても接続参照によって分岐と未接続の表示と到達可否が変わる | 2倍率で接続状態の印と到達可否を照合する | [editor.track-lines.region.spec.ts](../../../tests/ST/L5/browser/editor.track-lines.region.spec.ts) |
+| テスト | 再接続で近道が開通すると、登録済み軌道ルートも新規作成と同じ線路を通る | 直線統合後の参照と距離を確認する | [model.rail-routes.test.ts](../../../tests/UT/L3/model.rail-routes.test.ts) |
 | テスト | 線路線と駅の自由配置・衝突拒否・形状・消去・保存 | 保存した作品を開き、線路消去後の駅と地域を確認する | [editor.track-lines.region.spec.ts](../../../tests/ST/L5/browser/editor.track-lines.region.spec.ts) |
 | テスト | 地域で線路を連続描画・分岐・伸縮・削除Undo・保存往復 | 画面上の線路配置と編集の結果を確認する | [editor.track-lines.spec.ts](../../../tests/ST/L5/browser/editor.track-lines.spec.ts) |
 | テスト | 間取りで線路を連続描画・分岐・伸縮・削除Undo・保存往復 | 間取りの線分の入力・分岐・伸縮と保存往復を確認する | [editor.track-lines.spec.ts](../../../tests/ST/L5/browser/editor.track-lines.spec.ts) |

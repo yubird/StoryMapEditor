@@ -120,11 +120,11 @@ export function readRailRoutes(value: unknown, doc: MapDocument, modes: readonly
     }
     const draft = new RailDraft(network);
     draft.route = { id, name, travelModeId, defaultMinutes, stops: stations, legs: path };
-    const result = draft.confirm(routes, eligible);
-    if ('issue' in result) {
+    const result = draft.check(routes, eligible);
+    if (result) {
       throw new Error('軌道ルートの設定が不正です。' + result.issue);
     }
-    routes.push(result.route);
+    routes.push(draft.route);
   }
   return routes;
 }

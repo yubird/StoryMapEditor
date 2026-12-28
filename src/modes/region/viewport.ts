@@ -45,7 +45,8 @@ export interface RegionRenderState {
   hiddenShapeId?: string;
   selected: Facility | NameRange | undefined;
   selectedDirection: DirectionMarker | undefined;
-  paletteTargets: (Facility | NameRange)[];
+  selectedItems: (Facility | NameRange)[];
+  highlightedStations?: ReadonlySet<string>;
   lines: import('../../features/routing/line-editor.ts').LineEditor;
   route: RegionRoute;
   tunnelHiddenId: string | undefined;
@@ -94,6 +95,7 @@ export function renderRegion(
     s.selectedTunnelId,
     displayExcluded.size ? displayExcluded : undefined,
     s.draft,
+    s.highlightedStations,
   );
   renderPlanValidation(warnings, s.doc, s.planValidation, s.scale, ox, oy, s.width, s.height);
   ctx.save();
@@ -147,7 +149,7 @@ export function renderRegion(
     ctx.restore();
   }
   if (s.selection?.kind === 'multiple') {
-    for (const item of s.paletteTargets) {
+    for (const item of s.selectedItems) {
       outlineShape(ctx, item, s.doc.division, step, ox, oy, '#2c7653');
     }
   }

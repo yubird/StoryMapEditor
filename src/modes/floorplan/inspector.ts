@@ -351,7 +351,6 @@ export function renderFloorplanInspector(view: InspectorState): void {
     );
     actionButton(actions, 'plan-station-name', '表示を設定');
     actionButton(actions, 'plan-station-center', '名称を中央に戻す');
-    actionButton(actions, 'palette-select', '色を選択');
     actionButton(actions, 'plan-station-shape', '形状を変更');
     actionButton(actions, 'plan-delete', '駅を削除');
   } else if (object && view.selection?.kind === 'label' && 'cells' in object) {

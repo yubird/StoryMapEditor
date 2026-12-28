@@ -74,6 +74,7 @@ import { stationLabelAt, stationLabelOverlaps } from '../../features/placed-asse
 import { DEFAULT_FONT_SIZE, MIN_FONT_SIZE } from '../../features/labels/defaults.ts';
 import { editSnapshot } from '../../features/history/edit-snapshot.ts';
 import { shapeAt, shapeMembership } from '../../features/canvas/shape-index.ts';
+import { canChooseColor } from '../../features/palette/panel.ts';
 import { applyPalette, paletteField, paletteColor } from '../../features/palette/palette.ts';
 import {
   applyNameRangeCells,
@@ -3749,7 +3750,7 @@ export class FloorplanEditor {
     const at = this.at(event);
     const plan = this.plan()!;
     const hover = this.objectAt(at) ?? this.stationAt(at);
-    let hoverId = hover?.paletteId;
+    let hoverId = hover && canChooseColor(hover) ? hover.paletteId : undefined;
     if (!hover && !excluded.has('name-place')) {
       hoverId = shapeAt(plan.labels ?? [], at, plan.division)?.paletteId;
     }
@@ -4524,7 +4525,9 @@ export class FloorplanEditor {
         }
       } else {
         this.button(menu, 'bulk-font', '文字サイズを統一');
-        this.button(menu, 'palette-select', '色を選択');
+        if (this.selectedObjects().some(canChooseColor)) {
+          this.button(menu, 'palette-select', '色を選択');
+        }
       }
       this.button(menu, 'plan-delete', '選択した対象を削除');
       menu.hidden = false;

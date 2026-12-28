@@ -81,3 +81,92 @@ export function drawTrackLines(ctx: Context, surface: TrackSurface, scale: numbe
   ctx.stroke();
   ctx.restore();
 }
+/**
+ * 交差だけの線には縁を残し、実際に共有する点と各線の未接続端を別の位置・形で示す。
+ * @param ctx 編集画面
+ * @param surface 地域の下書き
+ * @param step 分割セルの画素数
+ * @param ox 横原点
+ * @param oy 縦原点
+ * @returns なし
+ */
+export function drawTrackConnections(
+  ctx: CanvasRenderingContext2D,
+  surface: TrackSurface,
+  step: number,
+  ox: number,
+  oy: number,
+): void {
+  const graph = buildTrackGraph(surface);
+  const size = Math.max(3, Math.min(6, step * 0.35));
+  const loose: { x: number; y: number; dx: number; dy: number }[] = [];
+  ctx.save();
+  ctx.translate(ox, oy);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (const span of graph.spans) {
+    const a = span.start.node.point;
+    const b = span.end.node.point;
+    ctx.beginPath();
+    ctx.moveTo(a.x * step, a.y * step);
+    for (const p of [span.start.center, span.end.center, b]) {
+      if (p) {
+        ctx.lineTo(p.x * step, p.y * step);
+      }
+    }
+    ctx.strokeStyle = '#152a37';
+    ctx.lineWidth = size + 3;
+    ctx.stroke();
+    ctx.strokeStyle = '#97eaff';
+    ctx.lineWidth = size;
+    ctx.stroke();
+    for (const end of [span.start, span.end]) {
+      if (end.node.degree !== 1 || end.node.stationId || end.node.facilityId) {
+        continue;
+      }
+      const at = end.node.point;
+      const far = end === span.start ? b : a;
+      const dx = far.x - at.x;
+      const dy = far.y - at.y;
+      const length = Math.hypot(dx, dy) || 1;
+      const shift = Math.min(size * 2.6, length * step * 0.4) / length;
+      loose.push({ x: at.x * step, y: at.y * step, dx: dx * shift, dy: dy * shift });
+    }
+  }
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#152a37';
+  for (const node of graph.nodes.values()) {
+    const x = node.point.x * step;
+    const y = node.point.y * step;
+    ctx.beginPath();
+    if (node.stationId || node.facilityId) {
+      ctx.fillStyle = node.stationId ? '#6bff9a' : '#e6b2ff';
+      if (node.stationId) {
+        ctx.rect(x - size, y - size, 2 * size, 2 * size);
+      } else {
+        ctx.moveTo(x, y - size * 1.4);
+        ctx.lineTo(x + size * 1.4, y);
+        ctx.lineTo(x, y + size * 1.4);
+        ctx.lineTo(x - size * 1.4, y);
+        ctx.closePath();
+      }
+    } else if (node.degree >= 2) {
+      ctx.fillStyle = node.degree > 2 ? '#fff' : '#97eaff';
+      ctx.arc(x, y, node.degree > 2 ? size * 1.28 : size * 0.85, 0, Math.PI * 2);
+    } else {
+      continue;
+    }
+    ctx.fill();
+    ctx.stroke();
+  }
+  for (const { x, y, dx, dy } of loose) {
+    ctx.beginPath();
+    // 重なった端点でも分岐を隠さず、印の位置からどの線の端か読み取れるようにする。
+    ctx.arc(x + dx, y + dy, size, 0, Math.PI * 2);
+    ctx.fillStyle = '#152a37';
+    ctx.fill();
+    ctx.strokeStyle = '#ff8357';
+    ctx.stroke();
+  }
+  ctx.restore();
+}

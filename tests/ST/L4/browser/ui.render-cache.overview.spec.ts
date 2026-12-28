@@ -143,3 +143,44 @@ test('地域の概観で地形を塗り戻すと初期表示と再構築後の�
       });
     expect(result).toEqual({ changed: true, restored: false, rebuilt: false });
   });
+
+/** 駅の旧色と画面の強調色が出力に残らず、概観の再描画でも元の色へ戻ることを確認する。@param fixture 画面 @returns 完了 */
+async function stationHighlight({page}:{page:Page}):Promise<void>{
+  await page.goto('/');
+  const result=await page.evaluate(
+    /** 大きい駅の左上寄りで方眼と名前を避け、塗りの色を比較する。@param なし @returns 各操作の画素と凡例 */
+    async()=>{
+      const render='/src/features/canvas/render.ts',model='/src/features/map/document.ts',grid='/src/utils/grid.ts';
+      const legend='/src/features/mcp/legend.ts',mcp='/src/features/mcp/render.ts',framePath='/src/features/export/frame.ts';
+      const {drawDocument}=await import(render),{createDocument,addFacility}=await import(model),{rectangle}=await import(grid);
+      const {mapLegend}=await import(legend),{renderLayers}=await import(mcp),{exportFrame}=await import(framePath);
+      const doc=createDocument(16,16);
+      const station=addFacility(doc,2,2,'station');
+      station.cells=rectangle({x:0,y:0},{x:31,y:31});
+      station.paletteId='old';
+      station.fillColor='#aa2255';
+      doc.palettes.map.push({id:'old',name:'旧指定',color:station.fillColor});
+      const canvas=document.createElement('canvas');
+      canvas.width=512;canvas.height=512;
+      const ctx=canvas.getContext('2d')!;
+      const data={mode:'region',drawing:doc,palette:doc.palettes.map};
+      const frame=exportFrame('region',doc,{kind:'whole'},{});
+      const layers=renderLayers({includeFacilityNames:false},data);
+      const colors=[];
+      for(const scale of [1,32]){
+        for(const state of ['通常','強調','解除','出力']){
+          const selection=state==='強調'?new Set([station.id]):undefined;
+          drawDocument(ctx,doc,scale,0,0,state==='出力'?layers:true,undefined,undefined,undefined,undefined,undefined,selection);
+          const at=Math.floor(6.125*scale);
+          colors.push(Array.from(ctx.getImageData(at,at,1,1).data).slice(0,3));
+        }
+      }
+      const entry=mapLegend({frame,data,layers,modes:[],comments:[]},{id:station.id}).entries[0];
+      return {colors,color:entry.color,palette:entry.palette};
+    });
+  const yellow=[255,192,0],cyan=[65,226,255];
+  expect(result.colors).toEqual([yellow,cyan,yellow,yellow,yellow,cyan,yellow,yellow]);
+  expect(result.color).toBe('#ffc000');
+  expect(result.palette).toBeUndefined();
+}
+test('駅の強調色は選択中だけ使い、概観・詳細の解除後と画像出力・凡例は標準色に戻る',stationHighlight);

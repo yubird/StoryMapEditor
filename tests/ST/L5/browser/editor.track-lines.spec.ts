@@ -5,7 +5,8 @@
 import { downloadWork, openSavedWork, openFixture } from '../../../helpers/editor-workspace.ts';
 import { saved as saveDocument, readSavedModel } from '../../../helpers/region-editor.ts';
 import { pngPath } from '../../../helpers/evidence.ts';
-import { setSwitch } from '../../../helpers/switch.ts';
+/** 地域の線路の下書き全体を確定する。@param page 画面 @returns 完了 */
+async function applyTracks(page:Page):Promise<void>{await page.locator('[data-action=tracks-apply]').click();}
 import { VIEW_MARGIN } from '../../../../src/features/canvas/viewport.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { createDocument, addFacility } from '../../../../src/features/map/document.ts';
@@ -27,15 +28,21 @@ async function workflow(page: Page, mode: 'map' | 'plan'): Promise<void> {
   await page.getByRole('button', { name: '線路', exact: true }).click();
   await click(page, 12, 12); await click(page, 12, 12); await expect(page.locator('#toast')).toContainText('別の分割セル');
   await click(page, 28, 12); await click(page, 36, 20); await click(page, 48, 20); await page.keyboard.press('Enter');
+  if(mode==='map')await applyTracks(page);
   let result = await saved(page), surface = mode === 'map' ? result : result.facilities[0].floorplan!; expect(surface.trackLines).toHaveLength(3);
+  if(mode==='map')await page.locator('#map-tools [data-tool=track]').click();
   await click(page, 20, 12); await click(page, 20, 28); await page.keyboard.press('Enter');
+  if(mode==='map')await applyTracks(page);
   result = await saved(page); surface = mode === 'map' ? result : result.facilities[0].floorplan!; expect(surface.trackLines).toHaveLength(4); expect(surface.trackLines![3].startConnection).toEqual({ trackId: surface.trackLines![0].id });
+  if(mode==='map')await page.locator('#map-tools [data-tool=track]').click();
   await click(page, 14, 12); await click(page, 24, 12); await expect(page.locator('#toast')).toContainText('重ね'); await page.keyboard.press('Escape');
   await click(page, 24, 12, true); await expect(page.locator('#selection-info')).toHaveText('線路');
   const from = await canvasPoint(page, { x: 28.5 / 4, y: 12.5 / 4 }), to = await canvasPoint(page, { x: 30.5 / 4, y: 12.5 / 4 }), box = (await page.locator('#map-canvas').boundingBox())!;
   await page.mouse.move(box.x + from.x, box.y + from.y); await page.mouse.down(); await page.mouse.move(box.x + to.x, box.y + to.y, { steps: 5 }); await page.mouse.up();
+  if(mode==='map')await applyTracks(page);
   result = await saved(page); surface = mode === 'map' ? result : result.facilities[0].floorplan!; expect(surface.trackLines![0].end).toEqual({ X: 7, Y: 3, SX: 2, SY: 0 });
-  await click(page, 24, 12, true); await page.keyboard.press('Delete'); await page.getByRole('button', { name: '戻す', exact: true }).click();
+  if(mode==='map')await page.locator('#map-tools [data-tool=track]').click();
+  await click(page, 24, 12, true); await page.keyboard.press('Delete');if(mode==='map')await applyTracks(page); await page.getByRole('button', { name: '戻す', exact: true }).click();
   const savedWork = await test.step('再読込する線路の作品を保存', /** 保存結果を渡す。@param なし @returns 作品のバイト列 */ () => downloadWork(page));
   result = await readSavedModel(savedWork); surface = mode === 'map' ? result : result.facilities[0].floorplan!; expect(surface.trackLines).toHaveLength(4);
   await page.screenshot({ path: pngPath(`track-lines-${mode}.png`) });
@@ -54,6 +61,7 @@ async function stationConnection(page: Page, mode: 'map' | 'plan'): Promise<void
   if (mode === 'plan') { await selectFacility(page, facility); await enterFloorplan(page); await page.locator('#stage').evaluate(/** 左上を表示する。@param stage 領域 @returns なし */ (stage, margin) => stage.scrollTo(margin, margin), VIEW_MARGIN); }
   await page.getByRole('button', { name: '線路', exact: true }).click(); await click(page, 20, 33);
   const edge = await canvasPoint(page, { x: 32 / 4, y: 33.5 / 4 }); await page.locator('#map-canvas').click({ position: edge }); await page.keyboard.press('Enter');
+  if(mode==='map')await applyTracks(page);
   let result = await saved(page), surface = mode === 'map' ? result : result.facilities[0].floorplan!;
   expect(surface.trackLines![0].endConnection).toEqual({ stationId: station.id });
   await page.getByRole('button', { name: '選択', exact: true }).click(); await click(page, 34, 34); await page.keyboard.press('Delete');
@@ -68,6 +76,7 @@ async function facilityConnection({ page }: { page: Page }): Promise<void> {
   await page.goto('/'); await openFixture(page, doc, 'facility.smepkg'); await enterRegionFromWorld(page);
   await page.getByRole('button', { name: '線路', exact: true }).click(); await click(page, 20, 33);
   const edge = await canvasPoint(page, { x: 32 / 4, y: 33.5 / 4 }); await page.locator('#map-canvas').click({ position: edge }); await page.keyboard.press('Enter');
+  await applyTracks(page);
   const savedWork = await test.step('再読込する線路の作品を保存', /** 保存結果を渡す。@param なし @returns 作品のバイト列 */ () => downloadWork(page));
   const result = await readSavedModel(savedWork); expect(result.trackLines![0].endConnection).toEqual({ facilityId: facility.id });
   await openSavedWork(page, savedWork, 'facility-roundtrip.smepkg');
@@ -109,8 +118,11 @@ async function placeAndPaintNearTracks({ page }: { page: Page }): Promise<void> 
   expect(unpainted.trackLines).toEqual(placed.trackLines);
 
   await page.getByRole('button', { name: '消しゴム', exact: true }).click();
-  for (const option of await page.locator('[data-erase-target]').all()) await setSwitch(option.getByRole('switch'), (await option.getAttribute('data-erase-target')) === 'tracks');
+  await expect(page.locator('[data-erase-target=tracks]')).toHaveCount(0);
   await click(page, 24, 33);
+  expect((await saved(page)).trackLines).toEqual(placed.trackLines);
+  await page.locator('#map-tools [data-tool=track]').click();
+  await click(page,24,33,true);await page.keyboard.press('Delete');await applyTracks(page);
   expect((await saved(page)).trackLines).toEqual([]);
   await undo.click();
   expect((await saved(page)).trackLines).toEqual(placed.trackLines);
@@ -127,9 +139,10 @@ async function rightClickCancel(page: Page, mode: 'map' | 'plan'): Promise<void>
   await click(page, 12, 24); await click(page, 28, 24); await page.keyboard.press('Enter');
   await click(page, 12, 36); await click(page, 20, 36); await click(page, 28, 40); await cancelAt(36, 44);
   await click(page, 40, 40); await click(page, 48, 44); await page.keyboard.press('Escape'); await expect(page.locator(mode === 'map' ? '#map-tools [data-tool=track]' : '#plan-tools [data-plan-tool=track]')).toHaveClass(/active/);
-  await page.keyboard.press('Escape'); await expect(page.getByRole('button', { name: '選択', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  if(mode==='map')await applyTracks(page);else await page.keyboard.press('Escape'); await expect(page.getByRole('button', { name: '選択', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await tool.click();
   await click(page, 40, 32); await click(page, 48, 32); await click(page, 52, 36); await page.keyboard.press('Enter');
+  if(mode==='map')await applyTracks(page);
   let result = await saved(page), surface = mode === 'map' ? result : result.facilities[0].floorplan!;
   expect(surface.trackLines).toHaveLength(3); expect(surface.trackLines![0].start).toEqual({ X: 3, Y: 6, SX: 0, SY: 0 }); expect(surface.trackLines![1].start).toEqual({ X: 10, Y: 8, SX: 0, SY: 0 });
   await page.getByRole('button', { name: '戻す', exact: true }).click(); result = await saved(page); surface = mode === 'map' ? result : result.facilities[0].floorplan!; expect(surface.trackLines).toHaveLength(1);
@@ -151,7 +164,9 @@ async function stationRestrictions(page: Page, mode: 'map' | 'plan'): Promise<vo
   }
   let result = await saved(page), surface = mode === 'map' ? result : result.facilities[0].floorplan!; expect(surface.trackLines).toHaveLength(0);
   await click(page, 20, 33); const edge = await canvasPoint(page, { x: 32 / 4, y: 33.5 / 4 }); await page.locator('#map-canvas').click({ position: edge }); await page.keyboard.press('Enter');
+  if(mode==='map')await applyTracks(page);
   result = await saved(page); surface = mode === 'map' ? result : result.facilities[0].floorplan!; const connected = structuredClone(surface.trackLines![0]); expect(connected.endConnection).toEqual({ stationId: station.id });
+  if(mode==='map')await page.locator('#map-tools [data-tool=track]').click();
   await click(page, 24, 33, true); await drag({ x: 32, y: 33.5 }, { x: 34.5, y: 33.5 }); await expect(page.locator('#toast')).toContainText('駅');
   result = await saved(page); surface = mode === 'map' ? result : result.facilities[0].floorplan!; expect(surface.trackLines![0]).toEqual(connected);
   await page.getByRole('button', { name: '選択', exact: true }).click(); await drag({ x: 34.5, y: 32.5 }, { x: 26.5, y: 32.5 }); await expect(page.locator('#toast')).toContainText('駅');
@@ -169,6 +184,7 @@ async function movedStationDisconnect(page: Page, mode: 'map' | 'plan'): Promise
   await page.goto('/'); await openFixture(page, doc, 'station-move.smepkg'); await enterRegionFromWorld(page);
   if (mode === 'plan') { await selectFacility(page, facility); await enterFloorplan(page); await page.locator('#stage').evaluate(/** 左上を表示する。@param stage 領域 @param margin 余白 @returns なし */ (stage, margin) => stage.scrollTo(margin, margin), VIEW_MARGIN); }
   await page.getByRole('button', { name: '線路', exact: true }).click(); await click(page, 20, 33); await click(page, 31, 33); await page.keyboard.press('Enter');
+  if(mode==='map')await applyTracks(page);
   let result = await saved(page), surface = mode === 'map' ? result : result.facilities[0].floorplan!;
   expect(surface.trackLines![0].end).toEqual({ X: 7, Y: 8, SX: 3, SY: 1 }); expect(surface.trackLines![0].endConnection).toEqual({ stationId: station.id });
   await page.getByRole('button', { name: '選択', exact: true }).click();

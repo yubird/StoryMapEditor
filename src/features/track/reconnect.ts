@@ -121,7 +121,7 @@ export function repairTrackEnds(surface: TrackSurface, edited?: ReadonlySet<stri
 }
 
 /**
- * 元の図面に触れず再接続と直線統合を試す。分岐・駅面と登録経路の参照を残す。
+ * 元の図面に触れず再接続と直線統合を試す。分岐と駅面を残す。
  * @param doc 編集前の地域
  * @returns 確定候補と処理件数
  */
@@ -133,16 +133,6 @@ export function regionReconnection(doc: MapDocument): {
   const draft = { ...doc, trackLines: structuredClone(doc.trackLines ?? []) };
   const connected = repairTrackEnds(draft);
   const graph = buildTrackGraph(draft);
-  const fixed = new Set<string>();
-  for (const route of doc.railRoutes ?? []) {
-    for (const leg of route.legs) {
-      for (const section of leg) {
-        fixed.add(section.trackId);
-        fixed.add(section.from.trackId);
-        fixed.add(section.to.trackId);
-      }
-    }
-  }
   const joins = new Set<string>();
   const blocked = new Set<string>();
   for (const node of graph.nodes.values()) {
@@ -156,7 +146,7 @@ export function regionReconnection(doc: MapDocument): {
   for (const k of blocked) {
     joins.delete(k);
   }
-  const merged = joins.size ? connectTracks(draft, { joins, fixed }) : 0;
+  const merged = joins.size ? connectTracks(draft, joins) : 0;
   if (connected || merged) {
     validateTrackLines(draft);
   }

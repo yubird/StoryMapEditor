@@ -3,7 +3,6 @@ import { excluded } from '../../features/selection-filter/model.ts';
 import { refreshEntrances } from '../../features/placed-assets/entrances.ts';
 import { PlacementClipboard } from '../../app/placement-clipboard.ts';
 import { element } from '../../utils/element.ts';
-import { eraseTrackCell } from '../../features/track/geometry.ts';
 import { CANVAS_METRICS, handleHit } from '../../features/canvas/metrics.ts';
 import { selectLine, lineContainsCell } from '../../features/canvas/line-selection.ts';
 import { isBrushReplay } from '../../features/brush/replay.ts';
@@ -29,7 +28,7 @@ import {
   type NameRange,
   type Tool,
 } from '../../models/map.ts';
-import { bounds, cell, columnName, key, point, position, rectangle } from '../../utils/grid.ts';
+import { bounds, columnName, key, point, position, rectangle } from '../../utils/grid.ts';
 import { connectedPaint, facilityCells } from '../../features/map/document.ts';
 import { nearestEntrance } from '../../features/placed-assets/entrances.ts';
 import { paintStairs, paintTerrainAt } from '../../features/brush/stairs.ts';
@@ -79,6 +78,7 @@ interface RegionPointerHost {
   readonly region: RegionEditor;
   readonly clipboard: PlacementClipboard;
   selected(): Facility | NameRange | undefined;
+  paletteTarget(): import('../../features/palette/palette.ts').ColoredItem | undefined;
   selectedDirection(): DirectionMarker | undefined;
   scale(): number;
   pointerPosition(event: MouseEvent): Cell;
@@ -207,12 +207,6 @@ export class RegionPointerEditing {
           updateNameRangeCells(this.host.nameCells, [value], g.erase);
         } else if (this.host.tool === 'erase') {
           eraseEnvironment(this.host.doc, value, this.host.eraseTargets);
-          if (this.host.eraseTargets.has('tracks')) {
-            eraseTrackCell(this.host.doc, cell(value));
-          }
-          if (this.host.eraseTargets.has('tracks')) {
-            delete this.host.doc.tracks[value];
-          }
           if (this.host.eraseTargets.has('track-points')) {
             eraseTrackPoint(this.host.doc, value);
           }
@@ -548,7 +542,10 @@ export class RegionPointerEditing {
       (hoverRange && 'id' in hoverRange
         ? this.host.doc.labels.find(this.hoverLabel.bind(this, hoverRange.id))
         : undefined);
-    this.host.canvas.title = hoverItem?.paletteId ? paletteColor(this.host.doc, 'map', hoverItem.paletteId).name : '';
+    this.host.canvas.title =
+      hoverFacility?.kind !== 'station' && hoverItem?.paletteId
+        ? paletteColor(this.host.doc, 'map', hoverItem.paletteId).name
+        : '';
     this.host.canvas.style.cursor = event.altKey
       ? 'grab'
       : this.gesture?.mode === 'entrance'
@@ -778,7 +775,9 @@ export class RegionPointerEditing {
       this.host.actionButton(menu, 'delete', this.host.selection.axis === 'x' ? '列を削除' : '行を削除');
     } else if (this.host.selection?.kind === 'multiple') {
       this.host.actionButton(menu, 'bulk-font', '文字サイズを統一');
-      this.host.actionButton(menu, 'palette-select', '色を選択');
+      if (this.host.paletteTarget()) {
+        this.host.actionButton(menu, 'palette-select', '色を選択');
+      }
       this.host.actionButton(menu, 'delete', '選択した対象を削除');
     } else if (this.host.selection?.kind === 'direction') {
       this.host.actionButton(menu, 'direction-name', '表示を設定');

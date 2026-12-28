@@ -499,8 +499,8 @@ export function mapLegend(
         lines[0] && textHit(lines[0], item.writing),
         lines[1] && textHit(lines[1], item.writing),
       ),
-      item.fillColor ?? (item.kind === 'station' ? STATION_COLOR : '#fff'),
-      item.paletteId,
+      item.kind === 'station' ? STATION_COLOR : (item.fillColor ?? '#fff'),
+      item.kind === 'station' ? undefined : item.paletteId,
     );
     if (data.mode === 'floorplan' || scale >= 12) {
       for (const [index, e] of item.entrances.entries()) {

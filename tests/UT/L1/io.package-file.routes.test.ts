@@ -271,3 +271,27 @@ test('未表示地域の軌道ルートを削除して保存し、履歴から�
     assert.deepEqual(await drawing(restored),before);
     assert.deepEqual((await restored.loadRegion(id)).document.railRoutes,document.railRoutes);
   });
+test('保存した迂回経路は読み込みだけで変更せず、再編集の確定時に最短経路へ更新する',
+  /** 同一の停車駅間に距離の異なる線路を設け、保存参照と再計算結果を比較する。@param なし @returns 完了 */
+  async()=>{
+    const {RailNetwork}=await import('../../../src/features/routing/rail-path.ts');
+    const {RailDraft}=await import('../../../src/features/routing/rail-draft.ts');
+    const {point}=await import('../../../src/utils/grid.ts');
+    const {id,document,work}=await railway();
+    const local=document.railRoutes![1];
+    const original=structuredClone(local);
+    const from=local.stops[0].stationId,to=local.stops[1].stationId;
+    const detour=[
+      {id:crypto.randomUUID(),start:point(12,18,4),end:point(15,22,4),startConnection:{stationId:from}},
+      {id:crypto.randomUUID(),start:point(15,22,4),end:point(19,18,4),endConnection:{stationId:to}},
+    ];
+    local.legs[0]=new RailNetwork({...document,trackLines:detour}).path(from,to)!.legs[0];
+    document.trackLines!.push(...detour);
+    const blob=await work.encodeRegion(id,document,new Map(),new Map(),await work.thumbnailBytes(id),new Date().toISOString());
+    const restored=(await (await WorkPackage.open(blob)).loadRegion(id)).document;
+    assert.deepEqual(restored.railRoutes![1],local);
+    const draft=new RailDraft(new RailNetwork(restored),restored.railRoutes![1]);
+    const result=draft.confirm(restored.railRoutes!,new Set([local.travelModeId]));
+    assert.deepEqual(result,{route:original});
+    assert.deepEqual(restored.railRoutes![1],local);
+  });

@@ -191,10 +191,11 @@ async function pointWorkflow({ page }: { page: Page }): Promise<void> {
   const doc = createDocument(16, 16); addFacility(doc, 1, 1, 'station');
   await load(page, doc); await expect(page.getByRole('button', { name: 'ポイントを上塗り', exact: true })).toHaveCount(0); await expect(page.getByRole('button', { name: '複線を上塗り', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: '線路', exact: true }).click(); await clickCell(page, 12, 12); await clickCell(page, 24, 16); await page.keyboard.press('Enter');
+  await page.locator('[data-action=tracks-apply]').click();
   const result = await saved(page); expect(result.trackLines).toHaveLength(1); expect(result.facilities[0].kind).toBe('station');
-  await eraser(page, ['tracks']); await clickCell(page, 12, 12); expect((await saved(page)).trackLines).toHaveLength(0);
+  await eraser(page, ['terrain']); await clickCell(page, 12, 12); expect((await saved(page)).trackLines).toEqual(result.trackLines);
 }
-test('複線・ポイント上塗りを廃止し、線路線を独立して消去する', pointWorkflow);
+test('複線・ポイント上塗りを廃止し、地形消去で線路を残す', pointWorkflow);
 
 /** 両モードの段差ツールと間取りでの保存・履歴・消去を確認する。@param fixture 画面 @returns 完了 */
 async function terrainStepsWorkflow({ page }: { page: Page }): Promise<void> {

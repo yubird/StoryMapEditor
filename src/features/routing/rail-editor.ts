@@ -6,7 +6,6 @@
 import type { Field, InputDialog } from '../../components/dialog.ts';
 import { themedButton } from '../../components/themed-button.ts';
 import type { Cell, Facility, MapDocument } from '../../models/map.ts';
-import { outlineShape } from '../canvas/render.ts';
 import { shapeAt } from '../canvas/shape-index.ts';
 import { walking, type TravelMode } from './network.ts';
 import { RailDraft, type RailRoute } from './rail-draft.ts';
@@ -358,9 +357,9 @@ export class RailEditor {
             }
           }
         }
-        if (routes.length) {
-          actions.append(themedButton('接続済み軌道ルート', this.choose.bind(this, routes)));
-        }
+        const button = themedButton('接続済み軌道ルート', this.choose.bind(this, routes));
+        button.disabled = routes.length === 0;
+        actions.insertBefore(button, actions.querySelector('[data-action=delete]'));
       }
       return;
     }
@@ -382,15 +381,35 @@ export class RailEditor {
       actions.append(confirm, themedButton('キャンセル', this.cancel.bind(this, false)));
     } else {
       actions.append(
-        themedButton('ルートを編集', this.start.bind(this, route)),
-        themedButton('移動手段を設定', this.settings.bind(this)),
+        themedButton('経路を編集', this.start.bind(this, route)),
+        themedButton('ルート設定', this.settings.bind(this)),
         themedButton('ルートを削除', this.remove.bind(this)),
       );
     }
   }
 
   /**
-   * 施設の実形状を囲み、全体選択中だけ使用した線路の区間を描く。
+   * 駅名や出入り口を覆わず、駅の塗り自体を切り替えるためのIDを集める。
+   * @param なし
+   * @returns 経路上の駅と入力候補の集合。ルート選択外は未指定
+   */
+  highlightedStations(): ReadonlySet<string> | undefined {
+    const route = this.draft?.route ?? this.selected;
+    if (!route) {
+      return;
+    }
+    const stations = new Set<string>();
+    for (const stop of route.stops) {
+      stations.add(stop.stationId);
+    }
+    if (this.draft?.hover) {
+      stations.add(this.draft.hover);
+    }
+    return stations;
+  }
+
+  /**
+   * 経路編集中も確定済みルートの線路を表示する。
    * @param ctx 描画先
    * @param step 分割セル寸法
    * @param ox 左端
@@ -398,26 +417,14 @@ export class RailEditor {
    * @returns なし
    */
   draw(ctx: CanvasRenderingContext2D, step: number, ox: number, oy: number): void {
-    const route = this.draft?.route ?? this.selected;
-    if (!this.doc || !route) {
+    if (!this.selected) {
       return;
-    }
-    const stations = new Set<string>();
-    for (const stop of route.stops) {
-      stations.add(stop.stationId);
     }
     ctx.save();
     ctx.translate(ox, oy);
-    if (!this.draft) {
-      for (const leg of route.legs) {
-        for (const section of leg) {
-          drawRouteStroke(ctx, section.points, step, ROUTE_COLOR, true);
-        }
-      }
-    }
-    for (const item of this.doc.facilities) {
-      if (item.id === this.draft?.hover || stations.has(item.id)) {
-        outlineShape(ctx, item, this.doc.division, step, 0, 0, stations.has(item.id) ? ROUTE_COLOR : '#2c7653');
+    for (const leg of this.selected.legs) {
+      for (const section of leg) {
+        drawRouteStroke(ctx, section.points, step, ROUTE_COLOR, true);
       }
     }
     ctx.restore();

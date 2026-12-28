@@ -201,6 +201,7 @@ v13.1から引き継ぐ `world.json` の [`draftImages`](../../../formats/smepkg
 | テスト | 旧コメント項目と不正な補足を拒否する | 旧項目や不正な補足配列を拒否することを確認する | [io.package-file.comments.test.ts](../../../tests/UT/L1/io.package-file.comments.test.ts) |
 | テスト | 既存作品に残った空の構成を読込時に除き、次回保存に反映する | 使用中の階層と原本の保持を確認する | [io.package-file.comments.test.ts](../../../tests/UT/L1/io.package-file.comments.test.ts) |
 | テスト | 作品のプリセット・形式・各階の建具の不正を拒否する | 必須ファイル、形式番号と全階の建具設定の異常を拒否することを確認する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
+| テスト | 保存した迂回経路は読み込みだけで変更せず、再編集の確定時に最短経路へ更新する | 保存済み区間の復元と再編集時の再計算を区別する | [io.package-file.routes.test.ts](../../../tests/UT/L1/io.package-file.routes.test.ts) |
 | テスト | 未表示地域の軌道ルートを削除して保存し、履歴から接続点と停車設定を復元する | ワールドからの削除と復元で線路の接続網と軌道ルートの参照を照合する | [io.package-file.routes.test.ts](../../../tests/UT/L1/io.package-file.routes.test.ts) |
 | テスト | v15.0の地域はT字分岐を共有し、駅面と分岐、交差だけの線路を分離して保存する | 分岐を使う経路の保存往復と不正な接続点の拒否を確認する | [io.package-file.routes.test.ts](../../../tests/UT/L1/io.package-file.routes.test.ts) |
 | テスト | 地域検証Workerはv15.0の線路の共有点の欠落と旧線分の混入を拒否する | 地域の検証で接続点と線路の必須項目、旧構造の混在を確認する | [editor.fixture-preset-world.spec.ts](../../../tests/ST/L5/browser/editor.fixture-preset-world.spec.ts) |

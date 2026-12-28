@@ -916,21 +916,26 @@ async function railCreation({page}:{page:Page}):Promise<void>{
   await expect(confirm).toBeDisabled();
   await click(page,9,17);
   await expect(info).toContainText('A駅');
-  /** Z駅の上辺に候補の緑色の輪郭があるかを調べる。@param なし @returns 輪郭があるか */
-  async function candidate():Promise<boolean>{
+  /** 駅の塗りを文字や方眼の影響を受けない画素で判定する。@param x 駅の左端 @param y 駅の上端 @returns 強調・標準または不明 */
+  async function stationColor(x:number,y:number):Promise<string>{
     return canvas.evaluate(
-      /** アンチエイリアスの濃淡を除き、背景と駅の上に重なる緑の線を検出する。@param node 図面 @returns 上辺の半分以上に緑があるか */
-      node=>{
+      /** 駅の内側に広がる水色か黄色を調べる。@param node 図面 @param at 駅の左上 @returns 駅色 */
+      (node,at)=>{
         const surface=node as HTMLCanvasElement;
         const scale=surface.width/surface.clientWidth;
-        const pixels=surface.getContext('2d')!.getImageData(200*scale,318*scale,12*scale,4*scale);
-        let green=0;
-        for(let i=0;i<pixels.data.length;i+=4){
-          if(pixels.data[i+1]-pixels.data[i]>30 && pixels.data[i+1]-pixels.data[i+2]>10)green++;
+        const {data}=surface.getContext('2d')!.getImageData((34+at.x*32)*scale,(34+at.y*32)*scale,28*scale,28*scale);
+        let cyan=0,yellow=0;
+        for(let i=0;i<data.length;i+=4){
+          if(data[i]===65&&data[i+1]===226&&data[i+2]===255)cyan++;
+          if(data[i]===255&&data[i+1]===192&&data[i+2]===0)yellow++;
         }
-        return green>=pixels.width/2;
-      });
+        return cyan>80?'水色':yellow>80?'黄色':'不明';
+      },{x,y});
   }
+  /** Z駅にポインター候補の強調色があるか調べる。@param なし @returns 強調中か */
+  async function candidate():Promise<boolean>{return await stationColor(5,9)==='水色';}
+  await expect.poll(stationColor.bind(null,2,4)).toBe('水色');
+  await expect.poll(stationColor.bind(null,5,4)).toBe('黄色');
   await expect.poll(candidate).toBe(false);
   await canvas.hover({position:{x:204,y:332}});
   await expect.poll(candidate).toBe(true);
@@ -945,6 +950,7 @@ async function railCreation({page}:{page:Page}):Promise<void>{
   await click(page,33,17);
   await expect(info).toContainText('A駅 ― B駅（通過） ― C駅');
   await expect(info).toContainText('40 m');
+  for(const x of [2,5,8])await expect.poll(stationColor.bind(null,x,4)).toBe('水色');
   await canvas.click({position:{x:32+9.5*8,y:32+17.5*8},button:'right'});
   await expect(page.locator('#status')).toContainText('2駅未満');
   await expect(page.locator('#context')).toBeHidden();
@@ -960,27 +966,50 @@ async function railCreation({page}:{page:Page}):Promise<void>{
   await expect(canvas).toBeFocused();
   await expect(info).toContainText('快速');
   await expect(actions.getByRole('button')).toHaveCount(3);
+  for(const x of [2,5,8])await expect.poll(stationColor.bind(null,x,4)).toBe('水色');
+  await expect.poll(stationColor.bind(null,11,4)).toBe('黄色');
   await page.screenshot({path:pngPath('region-rail-selection.png'),animations:'disabled'});
-  await actions.getByRole('button',{name:'ルートを編集'}).click();
+  /** 確定済みのA駅とB駅の間で軌道の選択色を調べる。@param なし @returns 選択色があるか */
+  async function highlighted():Promise<boolean>{
+    return canvas.evaluate(
+      /** 線の中央にある赤褐色を検出する。@param node 図面 @returns 選択色の有無 */
+      node=>{
+        const surface=node as HTMLCanvasElement;
+        const scale=surface.width/surface.clientWidth;
+        const {data}=surface.getContext('2d')!.getImageData(152*scale,168*scale,8*scale,8*scale);
+        for(let i=0;i<data.length;i+=4)if(data[i]===183&&data[i+1]===69&&data[i+2]===24)return true;
+        return false;
+      });
+  }
+  await expect.poll(highlighted).toBe(true);
+  await actions.getByRole('button',{name:'経路を編集'}).click();
+  await expect.poll(highlighted).toBe(true);
   await click(page,33,17);await click(page,57,17);
   await expect(info).toContainText('C駅 ― D駅（通過） ― E駅');
+  for(const x of [2,5,8,11,14])await expect.poll(stationColor.bind(null,x,4)).toBe('水色');
+  await expect.poll(highlighted).toBe(true);
   await canvas.click({position:{x:32+21.5*8,y:32+17.5*8},button:'right'});
   await expect(info).toContainText('A駅 ― B駅 ― C駅');
   await page.keyboard.press('Escape');
   await expect(info).toContainText('B駅（通過）');
   await expect(info).not.toContainText('E駅');
+  await expect.poll(stationColor.bind(null,11,4)).toBe('黄色');
   await click(page,21,17);
-  await expect(actions.getByRole('button',{name:'接続済み軌道ルート'})).toHaveCount(0);
+  await expect.poll(stationColor.bind(null,2,4)).toBe('黄色');
+  await expect(actions.getByRole('button',{name:'接続済み軌道ルート'})).toBeDisabled();
   await click(page,9,17);
   await actions.getByRole('button',{name:'接続済み軌道ルート'}).click();
   await page.getByRole('dialog',{name:'接続済み軌道ルート'}).getByRole('button',{name:'確定',exact:true}).click();
-  await actions.getByRole('button',{name:'移動手段を設定'}).click();
+  await expect.poll(highlighted).toBe(true);
+  for(const x of [2,5,8])await expect.poll(stationColor.bind(null,x,4)).toBe('水色');
+  await expect(actions.getByRole('button',{name:'経路を編集'})).toBeVisible();
+  await actions.getByRole('button',{name:'ルート設定'}).click();
   await expect(dialog.locator('select[name=mode]')).toHaveValue('2. 気動車');
   await expect(dialog.locator('select[name=mode] + wa-dropdown .dropdown-trigger-text')).toHaveText('2. 気動車');
   await dialog.getByRole('button',{name:'キャンセル'}).click();
   await actions.getByRole('button',{name:'ルートを削除'}).click();
   await click(page,9,17);
-  await expect(actions.getByRole('button',{name:'接続済み軌道ルート'})).toHaveCount(0);
+  await expect(actions.getByRole('button',{name:'接続済み軌道ルート'})).toBeDisabled();
   await parent.click();
   await click(page,9,17);
   await page.keyboard.press('Escape');await expect(confirm).toBeDisabled();
@@ -1022,7 +1051,7 @@ async function railOverlap({page}:{page:Page}):Promise<void>{
   await minutes.fill('0');
   await save.click();
   await expect(page.locator('#selection-info')).toContainText('普通');
-  await actions.getByRole('button',{name:'移動手段を設定'}).click();
+  await actions.getByRole('button',{name:'ルート設定'}).click();
   await expect(minutes).toHaveValue('0');
   await name.fill('各駅停車');
   await save.click();

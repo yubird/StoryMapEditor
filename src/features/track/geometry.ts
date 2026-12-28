@@ -316,9 +316,9 @@ function stationChanged(before: Facility | undefined, after: Facility, n: number
  * 駅の配置・移動・形状変更に合わせて、隣接する未接続の線路端点を接続する。
  * @param before 編集前の面
  * @param after 編集後の面
- * @returns なし
+ * @returns 駅の配置や線路接続の変更で軌道ルートの再計算が必要か
  */
-export function syncStationConnections(before: TrackSurface, after: TrackSurface): void {
+export function syncStationConnections(before: TrackSurface, after: TrackSurface): boolean {
   const disconnected = new Map<TrackSegment, Set<'start' | 'end'>>();
   for (const line of after.trackLines ?? []) {
     for (const end of ['start', 'end'] as const) {
@@ -332,7 +332,7 @@ export function syncStationConnections(before: TrackSurface, after: TrackSurface
   }
   cleanTrackConnections(after);
   if (before.cols !== after.cols || before.rows !== after.rows) {
-    return;
+    return false;
   }
   const previous = new Map(
     trackStations(before).map(
@@ -354,7 +354,7 @@ export function syncStationConnections(before: TrackSurface, after: TrackSurface
     station => stationChanged(previous.get(station.id), station, after.division),
   );
   if (!changed.length && !disconnected.size) {
-    return;
+    return false;
   }
   for (const line of after.trackLines ?? []) {
     for (const end of ['start', 'end'] as const) {
@@ -389,6 +389,17 @@ export function syncStationConnections(before: TrackSurface, after: TrackSurface
       }
     }
   }
+  return (
+    disconnected.size > 0 ||
+    changed.some(
+      /**
+       * 位置が変わると接続が保たれていても駅間の距離が変わる。
+       * @param item 配置物
+       * @returns 駅か
+       */
+      item => item.kind === 'station',
+    )
+  );
 }
 /**
  * 不成立になった接続だけを外す。
@@ -754,13 +765,10 @@ export function trackOccupiesAxis(surface: TrackSurface, axis: 'x' | 'y', index:
 /**
  * 直線上で接する2区間を統合し、接続参照を更新する。隣接する並行線は触らない。
  * @param surface 編集面
- * @param allowed 地域の共有可能な中間点と、参照を維持する線路ID
+ * @param allowed 地域の共有可能な中間点
  * @returns 統合した区間数
  */
-export function connectTracks(
-  surface: TrackSurface,
-  allowed?: { joins: ReadonlySet<string>; fixed: ReadonlySet<string> },
-): number {
+export function connectTracks(surface: TrackSurface, allowed?: ReadonlySet<string>): number {
   const lines = surface.trackLines ?? [];
   let count = 0;
   let changed = true;
@@ -775,13 +783,10 @@ export function connectTracks(
       for (let j = i + 1; j < lines.length; j++) {
         const a = lines[i];
         const b = lines[j];
-        if (allowed && (allowed.fixed.has(a.id) || allowed.fixed.has(b.id))) {
-          continue;
-        }
         for (const ae of ['start', 'end'] as const) {
           for (const be of ['start', 'end'] as const) {
             const join = endpoints[i][ae];
-            if (allowed && !allowed.joins.has(key(join.x, join.y))) {
+            if (allowed && !allowed.has(key(join.x, join.y))) {
               continue;
             }
             const other = endpoints[j][be];

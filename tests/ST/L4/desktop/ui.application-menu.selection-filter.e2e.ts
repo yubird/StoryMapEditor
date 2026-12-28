@@ -273,6 +273,8 @@ async function selectionFilterWindow():Promise<void> {
     expect((await lock.boundingBox())!.y).toBe((await header.boundingBox())!.height);
     await panel.screenshot({path:pngPath('selection-filter-lock.png'),animations:'disabled'});
     await page.keyboard.press('Escape');
+    await expect(panel.getByText('編集作業中')).toBeVisible();
+    await page.keyboard.press('Escape');
     await expect(panel.getByText('編集作業中')).toBeHidden();
     await expect(confirm).toBeEnabled();
     await expect(panel.getByRole('checkbox',{name:'山',exact:true})).not.toBeChecked();
@@ -429,6 +431,7 @@ test('コメント一覧から移動するとコメントだけをオンに戻�
     const page = await app.firstWindow();
     await page.locator('#file').setInputFiles({name:'comments.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(region))});
     await expect(page.locator('.world-name')).toBeVisible();
+    await focusPage(app,page);
     await waitForNativeMenu(app,'selection-filter');
     const opened = app.waitForEvent('window');
     await app.evaluate(invokeMenu,'selection-filter');

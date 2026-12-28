@@ -3,6 +3,7 @@
  * @see [ルート設定](../../../docs/specs/L5/editor.route-search.md)
  */
 import type { RailNetwork, RailSection } from './rail-path.ts';
+import { routeBetweenStops } from './rail-revision.ts';
 
 /** 通過を解除したときに個別の停車時間も復元する。未指定なら標準値に従う。 */
 export interface RailStop {
@@ -198,6 +199,24 @@ export class RailDraft {
     routes: readonly RailRoute[],
     eligible: ReadonlySet<string>,
   ): { route: RailRoute } | { issue: string; conflicts?: Conflict[] } {
+    const issue = this.check(routes, eligible);
+    if (issue) {
+      return issue;
+    }
+    const route = routeBetweenStops(this.network, this.route);
+    return route ? { route: structuredClone(route) } : { issue: '指定した停車駅の間を線路で結べません。' };
+  }
+
+  /**
+   * 読み込み時は保存された走行区間を保ったまま、編集時と同じ登録条件を検査する。
+   * @param routes この地域で登録済みのルート
+   * @param eligible 軌道用の移動手段ID
+   * @returns 設定の問題と重複区間。登録可能なら未定義
+   */
+  check(
+    routes: readonly RailRoute[],
+    eligible: ReadonlySet<string>,
+  ): { issue: string; conflicts?: Conflict[] } | undefined {
     const { stops, legs, name, travelModeId, defaultMinutes } = this.route;
     if (stops.length < 2 || stops[0].pass || stops.at(-1)!.pass || legs.length !== stops.length - 1) {
       return { issue: '始発駅と終着駅が必要です。' };
@@ -223,7 +242,7 @@ export class RailDraft {
     if (conflicts.length) {
       return { issue: '連続する停車駅の組が重複しています。', conflicts };
     }
-    return { route: structuredClone(this.route) };
+    return undefined;
   }
 
   /**

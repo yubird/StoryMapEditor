@@ -10,6 +10,7 @@ import { PackageStore } from '../../../src/features/persistence/package-store.ts
 import { RailNetwork, railMeters } from '../../../src/features/routing/rail-path.ts';
 import { RailDraft, railConflicts, type RailRoute } from '../../../src/features/routing/rail-draft.ts';
 import { buildTrackGraph } from '../../../src/features/track/graph.ts';
+import { reviseRailRoutes } from '../../../src/features/routing/rail-revision.ts';
 import { regionReconnection, repairTrackEnds } from '../../../src/features/track/reconnect.ts';
 import { TrackEditor } from '../../../src/features/track/editor.ts';
 import { validateTrackLines } from '../../../src/features/track/persistence.ts';
@@ -432,8 +433,8 @@ async function sharedJunction():Promise<void>{
   assert.deepEqual(new RailNetwork(restored).path('A','C'),new RailNetwork(doc).path('A','C'));
 }
 test('T字の両作図順と再接続で同じ分岐を共有し、逆方向の既存経路と保存後の到達性を維持する',sharedJunction);
-/** 近道ができても既存の連続する直線の参照と駅間経路を維持する。@param なし @returns なし */
-function keepConfiguredPath():void{
+/** 近道が開通した後の経路を新規作成と照合する。@param なし @returns なし */
+function recalculateConfiguredPath():void{
   const doc=createDocument(24,20,4);
   addFacility(doc,2,8,'station').id='A';
   addFacility(doc,18,8,'station').id='B';
@@ -452,11 +453,98 @@ function keepConfiguredPath():void{
   const original=structuredClone(route);
   const draft=regionReconnection(doc);
   assert.equal(draft.connected,1);
-  assert.equal(draft.merged,0);
-  const after=new RailNetwork({...doc,trackLines:draft.trackLines});
+  assert.equal(draft.merged,1);
+  const updated={...doc,trackLines:draft.trackLines};
+  const after=new RailNetwork(updated);
   assert.deepEqual(route,original);
-  const same=after.restoreLeg('A','B',route.legs[0]);
-  assert.equal(railMeters(doc,[same]),railMeters(doc,original.legs));
-  assert.ok(railMeters(doc,after.path('A','B')!.legs)<railMeters(doc,[same]));
+  const {kept,removed}=reviseRailRoutes(doc,updated);
+  assert.deepEqual(removed,[]);
+  assert.deepEqual(kept[0],{...original,legs:draftOf(after,'AB').route.legs});
+  assert.ok(railMeters(doc,kept[0].legs)<railMeters(doc,original.legs));
+  assert.deepEqual(route,original);
 }
-test('再接続で近道が開通しても、登録済み軌道ルートは元の線路を通る',keepConfiguredPath);
+test('再接続で近道が開通すると、登録済み軌道ルートも新規作成と同じ線路を通る',recalculateConfiguredPath);
+test('駅の移設と一意な引き直しでは通過・個別停車時間・走行方向と無関係なルートを保つ',
+  /** 駅間の区間を入れ替え、位置と参照を再構成する。@param なし @returns 完了 */
+  ()=>{
+    const before=straight();
+    const route=draftOf(new RailNetwork(before),'CBA').route;
+    Object.assign(route.stops[1],{pass:true,minutes:5});
+    const untouched=draftOf(new RailNetwork(before),'FG').route;
+    before.railRoutes=[route,untouched];
+    const draft=structuredClone(before);
+    draft.facilities[1].origin.Y++;
+    draft.trackLines!.splice(0,2,line('new1',12,17,24,21,'A',undefined,4),
+      line('new2',31,21,24,21,'B',undefined,4),line('new3',36,21,55,17,'B','C',4));
+    validateTrackLines(draft);
+    const {kept,removed}=reviseRailRoutes(before,draft);
+    assert.deepEqual(removed,[]);
+    assert.deepEqual(kept[1],untouched);
+    assert.deepEqual(kept[0],{...route,legs:new RailNetwork(draft).path('C','A')!.legs});
+    assert.notEqual(railMeters(draft,kept[0].legs),railMeters(before,route.legs));
+    assert.equal(route.legs[0][0].trackId,'BC');
+  });
+
+/** 元線がなくても、複数候補を新規作成と同じ順序で比較する。@param なし @returns なし */
+function parallelRevision():void{
+  const before=straight();
+  assert.deepEqual(reviseRailRoutes(before,before),{kept:[],removed:[]});
+  const rapid=draftOf(new RailNetwork(before),'AC').route;
+  const local=draftOf(new RailNetwork(before),'ABC').route;
+  before.railRoutes=[rapid,local];
+  before.trackLines!.push(line('existing',12,18,31,18,'A','B',4));
+  const draft=structuredClone(before);
+  draft.trackLines!.shift();
+  draft.trackLines!.push(line('new',12,19,31,19,'A','B',4));
+  validateTrackLines(draft);
+  for(const iteration of [0,1]){
+    if(iteration)draft.trackLines!.reverse();
+    const {kept,removed}=reviseRailRoutes(before,draft);
+    assert.deepEqual(removed,[]);
+    const network=new RailNetwork(draft);
+    assert.deepEqual(kept[0].legs,draftOf(network,'AC').route.legs);
+    assert.deepEqual(kept[1].legs,draftOf(network,'ABC').route.legs);
+    assert.equal(kept[1].legs[0][0].trackId,'existing');
+  }
+  draft.trackLines=before.trackLines!.slice(1,-1);
+  assert.deepEqual(reviseRailRoutes(before,draft),{kept:[],removed:[rapid,local]});
+}
+test('既存の並行線や複数候補から最短経路を選び、到達不能の場合だけ削除候補にする',parallelRevision);
+
+/** 通過駅の変更と削除、0分停車を含む停車駅の維持を区別する。@param なし @returns なし */
+function changePassingStation():void{
+  const before=createDocument(24,20,1);
+  addFacility(before,2,8,'station').id='A';
+  addFacility(before,10,4,'station').id='B';
+  addFacility(before,18,8,'station').id='C';
+  addFacility(before,10,10,'station').id='D';
+  before.trackLines=[line('ab',3,8,9,4,'A','B'),line('bc',11,4,17,8,'B','C')];
+  const network=new RailNetwork(before);
+  const rapid=draftOf(network,'AC').route;
+  const local=draftOf(network,'CBA').route;
+  rapid.stops[1].minutes=5;
+  local.stops[1].minutes=0;
+  before.railRoutes=[rapid,local];
+  const draft=structuredClone(before);
+  draft.trackLines!.push(line('ad',2,9,9,10,'A','D'),line('dc',11,10,18,9,'D','C'));
+  validateTrackLines(draft);
+  const next=new RailNetwork(draft);
+  const {kept,removed}=reviseRailRoutes(before,draft);
+  assert.deepEqual(removed,[]);
+  assert.equal(order(kept[0]),'AdC');
+  assert.deepEqual(kept[0].stops[1],{stationId:'D',pass:true});
+  assert.deepEqual(kept[0].legs,draftOf(next,'AC').route.legs);
+  assert.deepEqual(kept[1],local);
+  assert.equal(order(rapid),'AbC');
+  const reedit=new RailDraft(next,local);
+  assert.equal(reedit.rightClick(1),undefined);
+  const result=reedit.confirm([],new Set(['train']));
+  assert.ok('route' in result);
+  assert.equal(order(result.route),'CdA');
+  assert.deepEqual(result.route.legs,draftOf(next,'CA').route.legs);
+  draft.facilities.splice(1,1);
+  draft.trackLines!.splice(0,2);
+  validateTrackLines(draft);
+  assert.deepEqual(reviseRailRoutes(before,draft),{kept:[kept[0]],removed:[local]});
+}
+test('近道の通過駅を再取得し、削除した駅に0分停車していたルートだけを警告する',changePassingStation);
