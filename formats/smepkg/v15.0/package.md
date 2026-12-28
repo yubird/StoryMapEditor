@@ -1,4 +1,4 @@
-# .smepkg v15.0（StoryMapEditor 1.10.0向け・開発中）
+# .smepkg v15.0（StoryMapEditor 1.10.0向け）
 
 [項目定義](jsonSpec.yaml)は[v14.1](../v14.1/package.md)のパッケージ構成、圧縮方法、通常ルート、間取りの線路と移動速度の制約を引き継ぐ。目録の `fileInfo.format` は `{"formatVersion":15,"subsetVersion":0}`。地域の線路の保存構造を変更し、軌道ルートと通常ルートから駅の出入り口への参照を追加した。
 
