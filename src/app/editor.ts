@@ -199,7 +199,7 @@ export class Editor {
   private commentDrag: { id: string; offset: Cell; preview?: Cell } | null = null;
   private stationDraft = new StationRouteDraft();
   private lines = new LineEditor(this.commitRoutes.bind(this), this.setRouteEditing.bind(this));
-  private route = new RegionRoute();
+  private route = new RegionRoute(this.updateRoute.bind(this));
   private feedback = new EditorFeedback(this.syncCommandState.bind(this));
   private modeBaseline: string | number | null = null;
   private modeBaselineDirty = false;
@@ -4985,6 +4985,17 @@ export class Editor {
    */
   private inspector(): void {
     renderRegionInspector(this.regionHost, element('#selection-info'), element('#selection-actions'));
+  }
+  /**
+   * 地域の探索開始・完了は行程と図面だけに反映する。
+   * @param なし
+   * @returns なし
+   */
+  private updateRoute(): void {
+    if (this.tool === 'route' && !this.floorplan.plan()) {
+      this.inspector();
+      this.requestRender();
+    }
   }
   /**
    * データ操作ボタンを作る。

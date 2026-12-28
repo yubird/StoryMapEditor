@@ -4,6 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { RoadGrid } from '../../../src/features/map/road-visibility.ts';
 import { findRegionWalk, tunnelRouteStop } from '../../../src/features/map/route-path.ts';
 import {createEndpointTunnel,setTunnelPath} from '../../../src/features/tunnel/endpoints.ts';
 import {routeIssue} from '../../../src/features/routing/geometry.ts';
@@ -560,4 +561,54 @@ test('駅と船着き場の経由指定で徒歩と渡し船を挟んだ二つ�
         assert.deepEqual(sequence,['walk',local.id,'walk',ferry.id,'walk','east']);
       }
     }
+  });
+
+test('道路索引の再利用と迂回を含む長距離探索',
+  /** 道路列の差替えを検出し、再探索に直前の費用を残さない。@param なし @returns なし */
+  ()=>{
+    const map=new Set<CellKey>();
+    for(let y=0;y<8;y++){
+      for(let x=0;x<64;x++){
+        if(y>=6||x<30||x>32)map.add(`${x},${y}`);
+      }
+    }
+    const grid=new RoadGrid(map);
+    assert.ok(findRegionWalk(grid,['0,0','63,0'])!.distance>63);
+    const coordinates=new Uint16Array([...map].flatMap(
+      /** 要求と同じ順で数値化する。@param at セルキー @returns 横・縦座標 */ at=>at.split(',').map(Number)));
+    assert.equal(grid.reuse(coordinates.slice().reverse()),false);
+    assert.equal(grid.reuse(coordinates.subarray(2)),false);
+    const changed=coordinates.slice();
+    changed[0]=64;
+    assert.equal(grid.reuse(changed),false);
+    assert.equal(grid.reuse(coordinates),true);
+    const back:CellKey[]=['63,0','0,0'];
+    const sparse=new Set<CellKey>([...map,'100000,100000']);
+    assert.ok(Math.abs(findRegionWalk(grid,back)!.distance-findRegionWalk(sparse,back)!.distance)<1e-9);
+  });
+test('経由駅と停車時間を含む探索は道路索引の形式によらず同じ費用で再現できる',
+  /** 逆探索を使わない疎な地図と経由・到達可否を比較する。@param なし @returns なし */
+  ()=>{
+    const {options,ids,local,rapid}=railJourney();
+    const map=new Set<CellKey>();
+    for(let x=10;x<=34;x++)map.add(`${x},20`);
+    const sparse=new Set<CellKey>([...map,'100000,100000']);
+    const via:CellKey[]=['10,20','21,17','34,20'];
+    options.stopStationIds=[undefined,ids[1],undefined];
+    options.meters=50;
+    const book={routes:[],modes:options.modes};
+    for(const priority of ['distance','time'] as const){
+      options.priority=priority;
+      for(const wait of [0,3,10]){
+        local.stops[1].minutes=wait;
+        const walk=findRegionWalk(map,via,[],[],[],options)!;
+        const reference=findRegionWalk(sparse,via,[],[],[],options)!;
+        assert.equal(walk.distance,reference.distance);
+        assert.deepEqual(travelMinutes(walk.edges,50,book),travelMinutes(reference.edges,50,book));
+        assert.ok(walk.edges.some(/** 経由駅の停車を確認する。@param edge 区間 @returns 個別の停車時間を含むか */ edge=>edge.ride?.id===local.id&&edge.waitMinutes===wait));
+        assert.deepEqual(findRegionWalk(map,via,[],[],[],options),walk);
+      }
+    }
+    options.railRoutes=[rapid];
+    assert.equal(findRegionWalk(map,via,[],[],[],options),null);
   });

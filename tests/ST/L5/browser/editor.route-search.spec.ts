@@ -830,6 +830,7 @@ test('到着点の仮線と探索中の連打・取消・再探索', /** Worker�
       Reflect.apply(send,this,[value,...args]);
     };
   });
+  const cursor=await canvas.evaluate(/** 通常時のカーソルを読む。@param el 図面 @returns カーソル */ el=>getComputedStyle(el).cursor);
   await click(page,0,4);
   await canvas.hover({position:{x:116,y:68}});
   await expect(guide).toBeVisible();
@@ -842,7 +843,7 @@ test('到着点の仮線と探索中の連打・取消・再探索', /** Worker�
   await click(page,30,4);
   await expect(progress).toBeVisible();
   await expect(guide).toBeHidden();
-  await expect(canvas).toHaveCSS('cursor','progress');
+  await expect(canvas).toHaveCSS('cursor',cursor);
   await click(page,10,4);
   await expect(page.locator('body')).toHaveAttribute('data-searches','1');
   await page.keyboard.press('Escape');
@@ -1378,6 +1379,18 @@ test('右ペインの距離優先と時間優先で徒歩と快速を再探索�
     for(let x=10;x<=34;x++)doc.paint[`${x},20`]='road';
     const buffer=await encodeFixture(JSON.stringify({...doc,railRoutes:saveRailRoutes(options.railRoutes)}),{worldRoutes:[],modes:options.modes});
     await page.goto('/');
+    await page.evaluate(/** 地域の探索要求を受けたWorkerだけを数える。@param なし @returns なし */ ()=>{
+      const send=Worker.prototype.postMessage;
+      const workers=new Set<Worker>();
+      Worker.prototype.postMessage=/** 探索要求を記録し元の送信処理へ渡す。@param value 要求 @param rest 転送設定 @returns なし */
+        function(this:Worker,value,...rest:unknown[]){
+          if(value?.stops&&value.roads){
+            workers.add(this);
+            document.body.dataset.routeWorkers=String(workers.size);
+          }
+          Reflect.apply(send,this,[value,...rest]);
+        };
+    });
     await page.locator('#file').setInputFiles({name:'ride-or-walk.smepkg',mimeType:'application/x-smepkg',buffer});
     await expect(page.locator('#status')).toContainText('読み込みました');
     await enterRegionFromWorld(page);
@@ -1390,11 +1403,14 @@ test('右ペインの距離優先と時間優先で徒歩と快速を再探索�
     await time.click();
     await expect(info).toContainText('快速（電車） 西駅 → 東駅');
     const fastest=await info.innerText();
+    const breadcrumb=await page.locator('#map-name wa-breadcrumb-item').first().elementHandle();
     await page.getByRole('radio',{name:'距離優先'}).click();
     await expect(info).toContainText('行程 48m');
     await expect(info).not.toContainText('快速');
     await time.click();
     await expect(info).toHaveText(fastest,{useInnerText:true});
+    await expect(page.locator('body')).toHaveAttribute('data-route-workers','1');
+    expect(await breadcrumb!.evaluate(/** 探索に関係しない操作欄の維持を確認する。@param el パンくず @returns 画面上に残るか */ el=>el.isConnected)).toBe(true);
   });
 test('地域の通常ルートは端点と分岐に丸を表示し経由地にできる',
   /** 途中で出発・到着でき、折れ点は経由できず、共有点は選択できる。@param fixture 画面 @returns 完了 */

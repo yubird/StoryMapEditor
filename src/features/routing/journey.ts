@@ -5,6 +5,7 @@
 import type { WalkEdge } from '../map/route-path.ts';
 import { visibleRoadCandidates, type RoadGrid, type RoadCell } from '../map/road-visibility.ts';
 import { cell } from '../../utils/grid.ts';
+import { journeyBounds } from './journey-bounds.ts';
 import { pop, push } from './frontier.ts';
 import {
   coordinate,
@@ -106,6 +107,21 @@ export function findJourney(
   if (nodes.length > 2) {
     minimum *= preferredWeight;
   }
+  /**
+   * 順方向の行程と逆方向の下限計算で同じ区間費用を使う。
+   * @param edge 移動区間
+   * @param length 区間の長さ
+   * @param next 次の経由地
+   * @param elapsed 算出済みの時間
+   * @returns 比較用の費用
+   */
+  function price(edge: WalkEdge, length: number, next: number, elapsed = minutes(edge, length, 1)): number {
+    const mode = edge.ride?.travelModeId ?? (edge.routeId ? lineModes.get(edge.routeId)! : walking.id);
+    const weight = preferred[next].has(mode) ? preferredWeight : 1;
+    // 継続乗車の停車は乗車区間に含め、乗り換えの待ち時間には徒歩の重みを掛けない。
+    const wait = edge.station?.kind === 'transfer' ? (edge.waitMinutes ?? 0) : 0;
+    return time ? (elapsed - wait) * weight + wait : length * weight;
+  }
   const best: Map<WalkNode, Candidate[]>[] = [];
   const boarding: Map<WalkNode, Candidate[]>[] = [];
   /**
@@ -130,6 +146,10 @@ export function findJourney(
   best.push(new Map());
   const start: Candidate = { node: nodes[0], next: 1, distance: 0, minutes: 0, transfers: 0, cost: 0, estimate: 0 };
   const goal = cell(coordinate(nodes.at(-1)!));
+  const lower = journeyBounds(grid, links, nodes, options.stopStationIds, roadCosts, price);
+  if (lower?.(1, start.node) === Infinity) {
+    return null;
+  }
   best[1].set(start.node, [start]);
   const heap = [start];
   const epsilon = 1e-9;
@@ -201,11 +221,7 @@ export function findJourney(
       const duration = current.minutes + elapsed;
       const mustRide = reached && next < nodes.length && !!stopRouteIds[current.next] && !edge.routeId;
       const transfers = current.transfers + Number(action?.kind === 'transfer');
-      const mode = edge.ride?.travelModeId ?? (edge.routeId ? lineModes.get(edge.routeId)! : walking.id);
-      const weight = preferred[current.next].has(mode) ? preferredWeight : 1;
-      // 継続乗車の停車は乗車区間に含め、乗り換えの待ち時間には徒歩の重みを掛けない。
-      const wait = action?.kind === 'transfer' ? (edge.waitMinutes ?? 0) : 0;
-      const cost = current.cost + (time ? (elapsed - wait) * weight + wait : length * weight);
+      const cost = current.cost + price(edge, length, current.next, elapsed);
       if (result && cost > result.cost + epsilon) {
         return;
       }
@@ -217,7 +233,10 @@ export function findJourney(
         return;
       }
       const remaining = lengthOf(point ?? cell(to), goal);
-      const estimate = cost + remaining * minimum;
+      const estimate = cost + Math.max(remaining * minimum, lower?.(next, node, point, exited) ?? 0);
+      if (estimate === Infinity) {
+        return;
+      }
       if (result && estimate > result.cost + epsilon) {
         return;
       }

@@ -75,12 +75,15 @@
 | --- | --- | --- | --- |
 | 実装 | `queryRegion` | 経由地を指定した地域の照会で地形から道を抽出する | [region-query.ts](../../../src/features/mcp/region-query.ts) |
 | 実装 | `RegionRoute` | Workerによる行程の探索と画面への反映を管理する | [route.ts](../../../src/features/map/route.ts) |
+| 実装 | `journeyBounds` | 道路の連結、乗降条件、経由順を使って目的地までの費用の下限を求める | [journey-bounds.ts](../../../src/features/routing/journey-bounds.ts) |
 | 実装 | `findJourney` | 経由順を保って距離、標準所要時間、乗り換え回数を比較し、経由地に応じて移動手段を優先する | [journey.ts](../../../src/features/routing/journey.ts) |
 | 実装 | `routeMarkers` / `nearRouteMarker` | 通常ルートの端点と共有頂点を抽出して指定位置と照合する | [network.ts](../../../src/features/routing/network.ts) |
 | 実装 | `drawRouteMarkers` | 地域の経由候補の丸と接続ルートを強調する | [render.ts](../../../src/features/routing/render.ts) |
 | 実装 | `connectRail` / `railSurface` | 駅の出入り口と軌道ルートの乗降、停車、通過、乗り換えを接続する | [rail-links.ts](../../../src/features/routing/rail-links.ts) |
 | 実装 | `outsideRoads` / `StationWalk` | 出入り口外の道路と敷地内の徒歩経路を求める | [station-walk.ts](../../../src/features/routing/station-walk.ts) |
 | 実装 | `edgeLength` / `journeyClock` | 走行と構内徒歩の実長、停車・乗り換えを含む時間を計算する | [network.ts](../../../src/features/routing/network.ts) |
+| テスト | 道路索引の再利用と迂回を含む長距離探索 | 道路列の変更検出と再探索の距離を確認する | [model.route-search.test.ts](../../../tests/UT/L3/model.route-search.test.ts) |
+| テスト | 経由駅と停車時間を含む探索は道路索引の形式によらず同じ費用で再現できる | 経由駅での停車、距離・時間と到達可否を逆探索の有無で比較する | [model.route-search.test.ts](../../../tests/UT/L3/model.route-search.test.ts) |
 | テスト | `railJourney` | 快速と普通の停車駅が異なる地域を単体・画面・MCPの照合に使う | [rail-journey.ts](../../../tests/helpers/rail-journey.ts) |
 | テスト | 軌道の経由駅には通過でなく停車し、逆方向も個別停車時間を一度だけ加える | 復路の停車と時間を照合する | [model.route-search.test.ts](../../../tests/UT/L3/model.route-search.test.ts) |
 | テスト | 駅の外部接続がある場合だけ乗り換え可能で標準停車時間の最大値を加える | 外部接続と再入場の影響を確認する | [model.route-search.test.ts](../../../tests/UT/L3/model.route-search.test.ts) |
@@ -93,7 +96,7 @@
 | テスト | 経由地で優先する手段の比較値を20%にし、実距離と所要時間を維持する | 徒歩と船の比較の境界と経由地による切り替えを確認する | [model.route-search.test.ts](../../../tests/UT/L3/model.route-search.test.ts) |
 | テスト | 駅と船着き場の経由指定で徒歩と渡し船を挟んだ二つの軌道を利用できる | 船の出口指定の有無と混在する手段の順を確認する | [model.route-search.test.ts](../../../tests/UT/L3/model.route-search.test.ts) |
 | テスト | 駅経由後の継続乗車は停車時間も優先し、長い停車なら途中下車と再乗車を許す | 途中駅で降りた後の再乗車と継続乗車を比較する | [model.route-search.test.ts](../../../tests/UT/L3/model.route-search.test.ts) |
-| テスト | 右ペインの距離優先と時間優先で徒歩と快速を再探索する | 地点を保持し、元の条件で同じ表示に戻ることを確認する | [editor.route-search.spec.ts](../../../tests/ST/L5/browser/editor.route-search.spec.ts) |
+| テスト | 右ペインの距離優先と時間優先で徒歩と快速を再探索する | 地点と地域Workerを保持し、元の条件で同じ表示に戻ることを確認する | [editor.route-search.spec.ts](../../../tests/ST/L5/browser/editor.route-search.spec.ts) |
 | テスト | 右ペインで探索条件を切り替え、経由駅に停車する行程を維持する | 旧応答の破棄、経由駅の維持と個別解除、探索解除時の初期化を確認する | [editor.route-search.spec.ts](../../../tests/ST/L5/browser/editor.route-search.spec.ts) |
 | テスト | 地域の通常ルートは端点と分岐に丸を表示し経由地にできる | 共有点の強調、線上の発着と経由地点の制限を確認する | [editor.route-search.spec.ts](../../../tests/ST/L5/browser/editor.route-search.spec.ts) |
 | 実装 | `findRegionWalk` | 道路・坑口・トンネル・設定ルートを通る最短行程を実距離で求める | [route-path.ts](../../../src/features/map/route-path.ts) |
@@ -103,7 +106,7 @@
 | テスト | 再探索中も経由地を続けて追加し右クリックした番号だけを外す | 連続追加、遅延応答の破棄、個別解除、発着点の保護、余白を確認する | [editor.route-search.spec.ts](../../../tests/ST/L5/browser/editor.route-search.spec.ts) |
 | テスト | 道路ルートの距離・経由上限・到達不可・一時表示 | 経由地点の上限、到達不能時の案内、経路の一時表示を確認する | [editor.route-search.spec.ts](../../../tests/ST/L5/browser/editor.route-search.spec.ts) |
 | テスト | 道路の最短経路・順序付き経由・到達不可 | 最短経路と経由点の順序、到達できない場合の判定を確認する | [model.route-search.test.ts](../../../tests/UT/L3/model.route-search.test.ts) |
-| 実装 | `RoadGrid` | 道路の索引を作り、辺でつながる道路を分類する | [road-visibility.ts](../../../src/features/map/road-visibility.ts) |
+| 実装 | `RoadGrid` | 道路の連結成分を索引化し、再利用時に前回の費用を消す | [road-visibility.ts](../../../src/features/map/road-visibility.ts) |
 | テスト | 遠い橋を経由する道路で密な索引と疎な索引が同じ行程を返す | 経由点・離れた道路・行境界での接続を確認する | [model.route-search.test.ts](../../../tests/UT/L3/model.route-search.test.ts) |
 | 実装 | `visibleRoadCandidates` | 道路外を通るセル数に応じて直線計測できる候補を列挙する | [road-visibility.ts](../../../src/features/map/road-visibility.ts) |
 | テスト | 坑口を介して地上と地下を結び、内部で終了・折り返し・経由できる | 地下の部分区間と接続を含む距離を検証する | [model.route-search.test.ts](../../../tests/UT/L3/model.route-search.test.ts) |
@@ -111,9 +114,10 @@
 | 実装 | `StationRouteDraft` / `connectStationVertices` / `syncRouteEntrances` | 地域の通常ルートの駅への接続、共有頂点の追従と参照の検証を扱う | [station-entrances.ts](../../../src/features/routing/station-entrances.ts) |
 | 実装 | `routeIssue` / `routeInRange` / `shiftRoutes` | 交差・重なりの検証と行列編集時の範囲判定・頂点移動を行う | [geometry.ts](../../../src/features/routing/geometry.ts) |
 | 実装 | `RouteFeedback` | 両モードの仮線と探索中表示を管理する | [feedback.ts](../../../src/features/routing/feedback.ts) |
-| テスト | 到着点の仮線と探索中の連打・取消・再探索 | 仮線、重複入力、取消、送信失敗と再試行を確認する | [editor.route-search.spec.ts](../../../tests/ST/L5/browser/editor.route-search.spec.ts) |
+| テスト | 到着点の仮線と探索中の連打・取消・再探索 | 仮線、探索中のカーソル、重複入力、取消、送信失敗と再試行を確認する | [editor.route-search.spec.ts](../../../tests/ST/L5/browser/editor.route-search.spec.ts) |
+| 実装 | `updateRoute` | 地域の探索開始・完了時に行程欄と図面を更新する | [editor.ts](../../../src/app/editor.ts) |
 | 実装 | `RouteSession` | 両モードの出発・経由・到着地点と各地点のルートID、探索状態を管理する | [session.ts](../../../src/features/routing/session.ts) |
-| 実装 | `calculate` | 地点ごとのルートIDを引き継いで地域の探索をWorkerで実行する | [region-route.worker.ts](../../../src/features/map/region-route.worker.ts) |
+| 実装 | `calculate` | 地点ごとのルートIDを引き継ぎ、道路列が一致すれば索引を再利用する | [region-route.worker.ts](../../../src/features/map/region-route.worker.ts) |
 | 実装 | `nearLine` / `connectLines` | 線上の指定点を求め、共有頂点・道路との接続を探索に加える | [network.ts](../../../src/features/routing/network.ts) |
 | 実装 | `isSpeedRatio` / `routeSpeed` / `travelMinutes` | 速度比率を検証し、各区間の適用速度から行程全体の時間を求める | [network.ts](../../../src/features/routing/network.ts) |
 | 実装 | `routeMeters` / `walkingEstimates` | 図面の距離をメートルに換算し、徒歩の参考時間を求める | [walking.ts](../../../src/features/routing/walking.ts) |

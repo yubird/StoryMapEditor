@@ -98,6 +98,13 @@ function travelModeList(walk: RegionWalk, book: RouteBook): HTMLOListElement {
 
 /** モード別の探索を支える一時表示・経由地・時間表示の共通基盤。 */
 export abstract class RouteSession {
+  /**
+   * 探索開始・完了時の部分更新を登録する。指定のない画面では操作元の更新処理を使う。
+   * @param updateSearch 行程と地図の更新
+   * @returns 探索状態
+   */
+  constructor(private readonly updateSearch?: () => void) {}
+
   /** モード専用の探索Workerを作る。@param なし @returns Worker */
   protected abstract createWorker(): Worker;
   book?: RouteBook;
@@ -329,21 +336,42 @@ export abstract class RouteSession {
    */
   protected search(doc: MapDocument | null, changed: () => void): void {
     this.hovered = undefined;
-    this.worker?.terminate();
-    this.worker = null;
+    // 実行中なら中断する。完了済みの地域Workerだけ道路索引ごと再利用する。
+    if (this.busy) {
+      this.worker?.terminate();
+      this.worker = null;
+    }
     this.retryIndex = null;
     this.warning = '';
     this.busy = true;
     this.walk = null;
-    changed();
+    const refresh = this.updateSearch ?? changed;
+    refresh();
     const session = this;
     let worker: Worker | undefined;
     try {
-      worker = this.worker = this.createWorker();
+      worker = this.worker ??= this.createWorker();
       worker.onmessage = completed;
       worker.onerror = failed;
       worker.onmessageerror = failed;
-      const roads: CellKey[] = [];
+      // 地域の分割座標は最大8191。文字列への変換は索引を作り直すWorker側だけで行う。
+      let coordinates = new Uint16Array(4096);
+      let used = 0;
+      /**
+       * 道路セルを訪問順に追加する。編集用の画素を転送して失わないよう専用の領域を使う。
+       * @param x 横座標
+       * @param y 縦座標
+       * @returns なし
+       */
+      function append(x: number, y: number): void {
+        if (used === coordinates.length) {
+          const grown = new Uint16Array(used * 2);
+          grown.set(coordinates);
+          coordinates = grown;
+        }
+        coordinates[used++] = x;
+        coordinates[used++] = y;
+      }
       const terrain = tileLayer(doc?.paint);
       if (terrain) {
         terrain.visit(
@@ -356,14 +384,15 @@ export abstract class RouteSession {
            */
           (x, y, value) => {
             if (value === 'road' || value === 'street') {
-              roads.push(`${x},${y}`);
+              append(x, y);
             }
           },
         );
       } else {
         for (const [key, value] of Object.entries(doc?.paint ?? {})) {
           if (value === 'road' || value === 'street') {
-            roads.push(key as CellKey);
+            const { x, y } = cell(key as CellKey);
+            append(x, y);
           }
         }
       }
@@ -377,14 +406,18 @@ export abstract class RouteSession {
             ...railSurface(doc),
           }
         : undefined;
-      worker.postMessage({
-        options,
-        roads,
-        lines: this.book?.routes ?? [],
-        stopRouteIds: this.stopRouteIds,
-        stops: this.stops,
-        tunnels: doc?.tunnels ?? [],
-      });
+      const roads = coordinates.subarray(0, used);
+      worker.postMessage(
+        {
+          options,
+          roads,
+          lines: this.book?.routes ?? [],
+          stopRouteIds: this.stopRouteIds,
+          stops: this.stops,
+          tunnels: doc?.tunnels ?? [],
+        },
+        [roads.buffer],
+      );
     } catch {
       failed();
     }
@@ -393,14 +426,21 @@ export abstract class RouteSession {
      * 取消済みの応答を除き、表示と再試行位置を確定する。
      * @param walk 探索結果
      * @param warning 警告文
+     * @param failedWorker Workerを再利用できない異常か
      * @returns なし
      */
-    function finish(walk: RegionWalk | null, warning: string): void {
-      if (worker && session.worker !== worker) {
+    function finish(walk: RegionWalk | null, warning: string, failedWorker = false): void {
+      if (worker && (session.worker !== worker || worker.onmessage !== completed)) {
         return;
       }
-      worker?.terminate();
-      session.worker = null;
+      if (!doc || failedWorker) {
+        worker?.terminate();
+        session.worker = null;
+      } else if (worker) {
+        worker.onmessage = null;
+        worker.onerror = null;
+        worker.onmessageerror = null;
+      }
       session.busy = false;
       session.walk = walk;
       if (walk && session.waypointLimitReached) {
@@ -408,7 +448,7 @@ export abstract class RouteSession {
       }
       session.retryIndex = walk ? null : session.lastEdit;
       session.warning = warning;
-      changed();
+      refresh();
     }
     /**
      * 結果を一時表示へ反映する。
@@ -433,7 +473,7 @@ export abstract class RouteSession {
      * @returns なし
      */
     function failed(): void {
-      finish(null, 'ルート探索に失敗しました。');
+      finish(null, 'ルート探索に失敗しました。', true);
     }
   }
   /**

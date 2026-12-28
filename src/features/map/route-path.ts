@@ -3,9 +3,18 @@
  * @see [ルート探索](../../../docs/specs/L5/editor.route-search.md)
  */
 import { connectRail, type JourneyOptions, type Ride, type StationAction } from '../routing/rail-links.ts';
+import { journeyBounds } from '../routing/journey-bounds.ts';
 import { findJourney } from '../routing/journey.ts';
 import { pop, push } from '../routing/frontier.ts';
-import { connectLines, coordinate, edgeLength, type LineRoute, type Links, type WalkNode } from '../routing/network.ts';
+import {
+  connectLines,
+  coordinate,
+  edgeLength,
+  lengthOf,
+  type LineRoute,
+  type Links,
+  type WalkNode,
+} from '../routing/network.ts';
 import { RoadGrid, type RoadCell, visibleRoadCandidates } from './road-visibility.ts';
 import type { Cell, CellKey } from '../../models/map.ts';
 import { cell, key } from '../../utils/grid.ts';
@@ -214,7 +223,7 @@ function tunnelLinks(roads: Set<CellKey>, stops: CellKey[], tunnels: readonly En
 
 /**
  * 辺でつながる道路内の計測線とトンネルの実距離で、指定順を保つ最短行程を探索する。
- * @param roads 道路
+ * @param source 道路、または探索用に初期化した道路索引
  * @param stops 指定順の頂点
  * @param tunnels 地域トンネル
  * @param lines 設定ルート
@@ -223,14 +232,15 @@ function tunnelLinks(roads: Set<CellKey>, stops: CellKey[], tunnels: readonly En
  * @returns 行程、到達不可はnull
  */
 export function findRegionWalk(
-  roads: Set<CellKey>,
+  source: Set<CellKey> | RoadGrid,
   stops: CellKey[],
   tunnels: readonly EndpointTunnel[] = [],
   lines: LineRoute[] = [],
   stopRouteIds: (string | undefined)[] = [],
   options?: JourneyOptions,
 ): RegionWalk | null {
-  const grid = new RoadGrid(roads);
+  const grid = source instanceof RoadGrid ? source : new RoadGrid(source);
+  const roads = grid.roads;
   const links = tunnelLinks(
     roads,
     stops.filter(
@@ -312,6 +322,30 @@ export function findRegionWalk(
     if (!links.size && component(start) !== component(end)) {
       return null;
     }
+    // 目標まで直進できるときは逆探索の準備を省く。短い区間は従来の直線距離だけで十分。
+    const origin = position(coordinate(start));
+    const lower =
+      grid.cells.size >= 256 &&
+      lengthOf(origin, goal) > 32 &&
+      !(component(start) && component(start) === component(end) && visible(origin, goal))
+        ? journeyBounds(
+            grid,
+            links,
+            [start, end],
+            [],
+            [0, 1],
+            /**
+             * 距離優先では地下や設定ルートも実長を使う。
+             * @param _edge 移動区間
+             * @param length 区間長
+             * @returns 比較用の距離
+             */
+            (_edge, length) => length,
+          )
+        : undefined;
+    if (lower?.(1, start) === Infinity) {
+      return null;
+    }
     const previous = new Map<WalkNode, { node: WalkNode; edge: WalkEdge }>();
     const costs = new Map<WalkNode, number>([[start, 0]]);
     const preferred = new Map<WalkNode, number>([[start, 0]]);
@@ -348,7 +382,10 @@ export function findRegionWalk(
         if (cost > old + 1e-9 || (cost >= old - 1e-9 && used <= (preferred.get(to) ?? 0) + 1e-9)) {
           return;
         }
-        const estimate = cost + Math.hypot(q.x - goal.x, q.y - goal.y);
+        const estimate = cost + Math.max(Math.hypot(q.x - goal.x, q.y - goal.y), lower?.(1, to, candidate) ?? 0);
+        if (estimate === Infinity) {
+          return;
+        }
         if (estimate > (costs.get(end) ?? Infinity) + 1e-9 || (!link && !visible(p, q))) {
           return;
         }
