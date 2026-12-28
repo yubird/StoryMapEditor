@@ -1,13 +1,17 @@
+/**
+ * @file 地域の行列範囲を検査し、削除後の配置を組み立てる。
+ * @see [関連仕様](../../../docs/specs/L5/editor.floorplan-editing.md)
+ */
 import { cloneDrawing } from '../../models/tile-layer.ts';
 import { editDrawingGrid } from '../canvas/drawing-grid.ts';
 import { shiftComments } from '../comments/grid.ts';
 import { pruneUnusedScenarioItems } from '../comments/model.ts';
-import { shiftRoutes, routeInRange } from '../routing/geometry.ts';
+import { routeInRange } from '../routing/geometry.ts';
 import { removeTunnelsInRange, shiftTunnels, tunnelIntersectsRange } from '../tunnel/grid.ts';
-import { trackOccupiesAxis, trackPath, cleanTrackConnections } from '../track/geometry.ts';
+import { trackOccupiesAxis, shiftTrackLines, cleanTrackConnections } from '../track/geometry.ts';
 import type { CellKey, MapDocument, GridPoint } from '../../models/map.ts';
 import { bounds, cell, key, point, position } from '../../utils/grid.ts';
-import { facilityCells } from './document.ts';
+import { facilityCells, shiftRegionRoutes } from './document.ts';
 import { MAP_MIN_SIZE } from './limits.ts';
 
 /**
@@ -54,10 +58,8 @@ export function mapLinesOccupied(doc: MapDocument, axis: 'x' | 'y', start: numbe
   ) {
     return true;
   }
-  for (let index = start; index <= end; index++) {
-    if (trackOccupiesAxis(doc, axis, index)) {
-      return true;
-    }
+  if (trackOccupiesAxis(doc, axis, start, end)) {
+    return true;
   }
   /**
    * 選択範囲内のセルかを調べる。
@@ -100,6 +102,31 @@ export function mapLinesOccupied(doc: MapDocument, axis: 'x' | 'y', start: numbe
 }
 
 /**
+ * 内容ごと削除する場合も駅・線路を失う切り詰めを確認前に拒否する。
+ * @param doc 地域
+ * @param axis 対象軸
+ * @param start 開始基準セル番号
+ * @param end 終了基準セル番号（含む）
+ * @returns なし
+ */
+export function checkRailCrop(doc: MapDocument, axis: 'x' | 'y', start: number, end: number): void {
+  for (const station of doc.facilities) {
+    if (station.kind !== 'station') {
+      continue;
+    }
+    for (const at of facilityCells(station, doc.division)) {
+      const index = Math.floor(cell(at)[axis] / doc.division);
+      if (index >= start && index <= end) {
+        throw new Error(`駅「${station.name}」があるため、描画エリアを切り詰められません。`);
+      }
+    }
+  }
+  if (trackOccupiesAxis(doc, axis, start, end)) {
+    throw new Error('線路があるため、描画エリアを切り詰められません。');
+  }
+}
+
+/**
  * 複数行列を一括で詰める。外周だけは指定時に内容も削除し、途中で失敗した場合は文書を変更しない。
  * @param doc 文書
  * @param axis 軸
@@ -132,6 +159,9 @@ export function deleteMapLines(
   }
   if (occupied && start !== 0 && end !== doc[field] - 1) {
     throw new Error('内容を含む行・列の削除は、マップの端まで選択してください。');
+  }
+  if (occupied) {
+    checkRailCrop(doc, axis, start, end);
   }
   const next = cloneDrawing(doc);
   if (removeContents && next.workComments) {
@@ -219,27 +249,8 @@ export function deleteMapLines(
       line => !routeInRange(line, axis, low, high),
     );
   }
-  shiftRoutes(next, axis, high, -count * n);
-  next.trackLines = [];
-  for (const line of doc.trackLines ?? []) {
-    const coordinates = trackPath(doc, line).map(
-      /**
-       * 経路の対象軸を取り出す。
-       * @param p 経路上の点
-       * @returns 軸の座標
-       */
-      p => p[axis],
-    );
-    const min = Math.min(...coordinates);
-    const max = Math.max(...coordinates);
-    if (max >= low && min < high) {
-      if (min < low || max >= high) {
-        throw new Error('線路が削除範囲をまたいでいます。線路全体を範囲に含めてください。');
-      }
-      continue;
-    }
-    next.trackLines.push({ ...structuredClone(line), start: movePoint(line.start), end: movePoint(line.end) });
-  }
+  shiftRegionRoutes(next, axis, high, -count * n);
+  shiftTrackLines(next, axis, end + 1, -count);
   next.facilities = [];
   for (const facility of doc.facilities) {
     const original = facilityCells(facility, n);

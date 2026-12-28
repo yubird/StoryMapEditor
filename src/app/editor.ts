@@ -107,7 +107,7 @@ import {
 } from '../features/canvas/metrics.ts';
 import { Pointing, pointingLimitMessage } from '../features/canvas/pointing.ts';
 import { drawMeasurementOverlay, formatMeasurement } from '../features/canvas/measurement.ts';
-import { deleteMapLines, mapLinesOccupied } from '../features/map/line-edit.ts';
+import { checkRailCrop, deleteMapLines, mapLinesOccupied } from '../features/map/line-edit.ts';
 import { lineRange, lineSelectionText } from '../features/canvas/line-selection.ts';
 import { convertNameRangeToFacility } from '../features/placed-assets/convert-name-range.ts';
 import { RegionRoute } from '../features/map/route.ts';
@@ -5696,6 +5696,7 @@ export class Editor {
         if (range.start !== 0 && range.end !== size - 1) {
           throw new Error('内容を含む行・列の削除は、マップの端まで選択してください。');
         }
+        checkRailCrop(this.doc, selected.axis, range.start, range.end);
         const confirmed = await this.dialog.open(
           '描画エリアを切り詰める',
           [],

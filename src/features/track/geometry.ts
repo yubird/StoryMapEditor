@@ -1,3 +1,7 @@
+/**
+ * @file 線路の形状、接続、当たり判定と座標移動を扱う。
+ * @see [関連仕様](../../../docs/specs/L5/editor.track-lines.md)
+ */
 import { point, position, cell, key } from '../../utils/grid.ts';
 import type { Cell, Facility } from '../../models/map.ts';
 import type { TrackSegment, TrackConnection, TrackSurface } from './model.ts';
@@ -729,12 +733,13 @@ export function trackSegmentValidator(
  * 線路が通る行列を求める。
  * @param surface 編集面
  * @param axis 軸
- * @param index 基準セル番号
+ * @param index 開始基準セル番号
+ * @param end 終了基準セル番号（含む）
  * @returns 線路がある場合true
  */
-export function trackOccupiesAxis(surface: TrackSurface, axis: 'x' | 'y', index: number): boolean {
+export function trackOccupiesAxis(surface: TrackSurface, axis: 'x' | 'y', index: number, end = index): boolean {
   const min = index * surface.division;
-  const max = min + surface.division;
+  const max = (end + 1) * surface.division;
   for (const line of surface.trackLines ?? []) {
     for (const part of trackParts(surface, line)) {
       const a = part.start[axis];

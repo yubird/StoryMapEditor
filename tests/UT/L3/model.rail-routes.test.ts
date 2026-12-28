@@ -366,3 +366,27 @@ function drawnTracks(): void {
   assert.equal(network.path('D', 'B'), undefined);
 }
 test('線路ツールで連続描画した線路をたどり、途中で交差するだけの別線へ移らない', drawnTracks);
+
+test('地域を拡張して空白の行列を詰めても軌道ルートの描画位置と接続を保つ',
+  /** 保存前の履歴と駅間の距離を含めて検証する。@param なし @returns 完了 */
+  async()=>{
+    const {addEdge,deleteLine}=await import('../../../src/features/map/document.ts');
+    const {deleteMapLines}=await import('../../../src/features/map/line-edit.ts');
+    const doc=straight();
+    const original=draftOf(new RailNetwork(doc),'AC').route;
+    doc.railRoutes=[original];
+    const snapshot=structuredClone(original);
+    /** 変更後の線路から復元した点と編集文書の点を照合する。@param なし @returns なし */
+    function check(){
+      assert.deepEqual(doc.railRoutes![0].legs,new RailNetwork(doc).path('A','C')!.legs);
+      assert.deepEqual(original,snapshot);
+      assert.equal(railMeters(doc,doc.railRoutes![0].legs),railMeters(doc,snapshot.legs));
+    }
+    addEdge(doc,'top',2);check();
+    addEdge(doc,'left',1);check();
+    deleteLine(doc,'x',0);check();
+    deleteMapLines(doc,'y',0,1);check();
+    assert.deepEqual(doc.railRoutes,[snapshot]);
+    assert.throws(/** 全駅を含む行の切り詰めを拒否する。@param なし @returns なし */ ()=>deleteMapLines(doc,'x',0,8,true),/駅/);
+    check();
+  });
