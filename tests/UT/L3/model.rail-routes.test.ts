@@ -251,7 +251,7 @@ function truncate(): void {
 }
 test('端の短縮では次の0分停車駅を端にし、1停車駅になる操作を拒否する', truncate);
 
-/** 重複駅の組を確定時に照合する。@param なし @returns なし */
+/** 路線間の全列一致と同一路線での区間反復を区別する。@param なし @returns なし */
 function conflicts(): void {
   const network = new RailNetwork(straight()),
     local = draftOf(network, 'ABC'),
@@ -271,17 +271,27 @@ function conflicts(): void {
   const rejected = express.confirm([local.route], eligible);
   assert.ok('issue' in rejected);
   assert.deepEqual(rejected.conflicts, [
-    { from: 'C', to: 'B', routeName: '普通' },
-    { from: 'B', to: 'A', routeName: '普通' },
+    { from: 'C', to: 'A', routeName: '普通' },
   ]);
   assert.equal(order(express.route), 'CBA');
   assert.equal(order(result.route), 'CbA');
-  const partial = draftOf(network, 'BCD').route;
-  partial.legs[0][0].trackId = 'parallel';
-  assert.deepEqual(railConflicts(partial, [local.route]), [{ from: 'B', to: 'C', routeName: '普通' }]);
+  for (const order of ['AB', 'CB', 'BCD', 'ABCD', 'ABD', 'ACD', 'DCBA']) {
+    assert.ok('route' in draftOf(network, order).confirm([local.route], eligible));
+  }
+  assert.ok('route' in local.confirm([draftOf(network, 'AB').route, draftOf(network, 'BC').route], eligible));
+  const parallel = draftOf(network, 'ABC');
+  parallel.route.legs[0][0].trackId = 'parallel';
+  parallel.route.travelModeId = 'other';
+  parallel.route.defaultMinutes = 10;
+  assert.ok('issue' in parallel.confirm([local.route], new Set(['other'])));
+  assert.ok('route' in new RailDraft(network, local.route).confirm([local.route], eligible));
+  const short = new RailDraft(network, draftOf(network, 'ABCD').route);
+  assert.equal(short.rightClick(3), undefined);
+  assert.ok('issue' in short.confirm([local.route], eligible));
+  assert.equal(order(short.route), 'ABC');
   assert.deepEqual(railConflicts(draftOf(network, 'ABA').route, []), [{ from: 'B', to: 'A', routeName: 'ABA' }]);
 }
-test('普通と快速を併設でき、逆順・部分・並行線・0分停車の重複は確定時に識別する', conflicts);
+test('共通区間と区間運転を許可し、通過を除く停車駅列全体の一致を逆順でも拒否する', conflicts);
 
 /** 登録に必要な条件と設定値を検証する。@param なし @returns なし */
 function settings(): void {

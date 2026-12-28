@@ -1125,15 +1125,28 @@ async function railOverlap({page}:{page:Page}):Promise<void>{
   await expect(minutes).toHaveValue('0');
   await name.fill('各駅停車');
   await save.click();
+  await parent.click();await click(page,9,17);await click(page,21,17);
+  await actions.getByRole('button',{name:'確定',exact:true}).click();
+  await name.fill('区間運転');
+  await save.click();
+  await expect(page.locator('#selection-info')).toContainText('区間運転');
+  const {downloadWork}=await import('../../../helpers/editor-workspace.ts');
+  const work=await WorkPackage.open(new Blob([new Uint8Array(await downloadWork(page))]));
+  const {document}=await work.loadRegion(work.regions[0].id);
+  expect(document.railRoutes).toMatchObject([
+    {name:'快速',stops:[{pass:false},{pass:true},{pass:false}]},
+    {name:'各駅停車',stops:[{pass:false},{pass:false,minutes:0},{pass:false}]},
+    {name:'区間運転',stops:[{pass:false},{pass:false}]}
+  ]);
   await click(page,9,17);
   await actions.getByRole('button',{name:'接続済み軌道ルート'}).click();
   const list=page.getByRole('dialog',{name:'接続済み軌道ルート'});
-  await expect(list.locator('select[name=route] option')).toHaveText(['1. 快速','2. 各駅停車']);
+  await expect(list.locator('select[name=route] option')).toHaveText(['1. 快速','2. 各駅停車','3. 区間運転']);
   await list.getByRole('button',{name:'確定',exact:true}).click();
   await actions.getByRole('button',{name:'ルートを削除'}).click();
   await click(page,21,17);
   await actions.getByRole('button',{name:'接続済み軌道ルート'}).click();
-  await expect(list.locator('select[name=route] option')).toHaveText(['1. 各駅停車']);
+  await expect(list.locator('select[name=route] option')).toHaveText(['1. 各駅停車','2. 区間運転']);
 }
 test('軌道ルートは逆順の重複を拒否し、0分停車の普通と快速を併設できる',railOverlap);
 
@@ -1344,7 +1357,7 @@ test('通常ルートの駅の出入り口が参照切れなら地域検証Worke
     await expect(page.locator('.world-status')).toContainText('地域の検証に失敗しました');
     await expect(page.locator('.world-region-validation')).toHaveAttribute('data-state','error');
   });
-import {railJourney} from '../../../helpers/rail-journey.ts';
+import {parallelRailJourney,railJourney} from '../../../helpers/rail-journey.ts';
 import {saveRailRoutes} from '../../../../src/features/routing/rail-persistence.ts';
 test('右ペインで探索条件を切り替え、経由駅に停車する行程を維持する',
   /** 再探索で地点を維持し、駅指定と解除を反映する。@param fixture ブラウザ @returns 完了 */
@@ -1565,4 +1578,33 @@ test('再探索中も経由地を続けて追加し右クリックした番号�
     await expect(canvas).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(info).toContainText('出発点を選択中');
+  });
+
+
+test('経由駅の連続追加で徒歩区間が乗車に変わり、右クリック解除で元の行程に戻る',
+  /** 時間優先のまま連続駅間だけに乗車条件を適用する。@param fixture ブラウザ @returns 完了 */
+  async ({page})=>{
+    const {doc,options}=parallelRailJourney();
+    const buffer=await encodeFixture(JSON.stringify({...doc,railRoutes:saveRailRoutes(options.railRoutes)}),{worldRoutes:[],modes:options.modes});
+    await page.goto('/');
+    await page.locator('#file').setInputFiles({name:'parallel.smepkg',mimeType:'application/x-smepkg',buffer});
+    await expect(page.locator('#status')).toContainText('読み込みました');
+    await enterRegionFromWorld(page);
+    await page.getByRole('button',{name:'ルート探索',exact:true}).click();
+    await page.getByRole('radio',{name:'時間優先'}).click();
+    await click(page,10,20);
+    await click(page,46,20);
+    const info=page.locator('#selection-info');
+    await page.getByRole('button',{name:'経由地を追加',exact:true}).click();
+    await click(page,21,17);
+    await expect(info).toContainText('経由地1か所');
+    await expect(info).toContainText('西駅 → 中央駅');
+    await expect(info).toContainText('東駅 → 終点駅');
+    await click(page,33,17);
+    await expect(info).toContainText('経由地2か所');
+    await expect(info).toContainText('西駅 → 終点駅');
+    await page.locator('#map-canvas').click({position:{x:32+33.5*8,y:32+17.5*8},button:'right'});
+    await expect(info).toContainText('経由地1か所');
+    await expect(info).toContainText('西駅 → 中央駅');
+    await expect(info).toContainText('東駅 → 終点駅');
   });

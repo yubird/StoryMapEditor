@@ -64,11 +64,13 @@ export function findJourney(
   }
   // 区間の終点番号で参照する。地上の経由地は、そこへ向かう区間も徒歩を優先する。
   const preferred: Set<string>[] = [];
+  const railOnly: boolean[] = [];
   const walkCost = time ? minutes({}, 1, 1) : 1;
   const roadCosts: number[] = [];
   for (let next = 1; next < nodes.length; next++) {
     const modes = new Set<string>();
     const station = options.stopStationIds[next - 1];
+    railOnly[next] = !!station && !!options.stopStationIds[next];
     if (next < nodes.length - 1 && !options.stopStationIds[next] && !stopRouteIds[next]) {
       modes.add(walking.id);
     } else if (next > 1) {
@@ -113,13 +115,17 @@ export function findJourney(
    * @param length 区間の長さ
    * @param next 次の経由地
    * @param elapsed 算出済みの時間
-   * @returns 比較用の費用
+   * @returns 比較用の費用。利用できない区間は無限大
    */
   function price(edge: WalkEdge, length: number, next: number, elapsed = minutes(edge, length, 1)): number {
+    // 連続する経由駅の間では乗車を継続するか、同じ駅の構内で乗り換える。
+    if (railOnly[next] && !edge.ride && edge.station?.kind !== 'transfer') {
+      return Infinity;
+    }
     const mode = edge.ride?.travelModeId ?? (edge.routeId ? lineModes.get(edge.routeId)! : walking.id);
     const weight = preferred[next].has(mode) ? preferredWeight : 1;
-    // 継続乗車の停車は乗車区間に含め、乗り換えの待ち時間には徒歩の重みを掛けない。
-    const wait = edge.station?.kind === 'transfer' ? (edge.waitMinutes ?? 0) : 0;
+    // 優先するのは移動分だけ。継続乗車の停車と乗り換えは設定した分数をそのまま比較する。
+    const wait = edge.waitMinutes ?? 0;
     return time ? (elapsed - wait) * weight + wait : length * weight;
   }
   const best: Map<WalkNode, Candidate[]>[] = [];
@@ -222,7 +228,7 @@ export function findJourney(
       const mustRide = reached && next < nodes.length && !!stopRouteIds[current.next] && !edge.routeId;
       const transfers = current.transfers + Number(action?.kind === 'transfer');
       const cost = current.cost + price(edge, length, current.next, elapsed);
-      if (result && cost > result.cost + epsilon) {
+      if (cost === Infinity || (result && cost > result.cost + epsilon)) {
         return;
       }
       const table = labels(next, mustRide);

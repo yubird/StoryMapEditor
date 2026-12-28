@@ -76,3 +76,5 @@
 - [#21 MCP画像で施設本体を薄くしたまま施設名だけ通常の濃さで表示できるようにする](https://github.com/yubird/StoryMapEditor/issues/21)
 - [#23 複数作品をタブで開き、タブごとに上書き保護を切り替える案を検討する](https://github.com/yubird/StoryMapEditor/issues/23)
 - [#30 地域のルート探索をさらに高速化し、経由地が多い場合のMCPタイムアウトを減らせるか検討する](https://github.com/yubird/StoryMapEditor/issues/30)
+- [#40 軌道ルート探索で乗降駅・利用路線・継続乗車を任意指定できるようにする案を検討する](https://github.com/yubird/StoryMapEditor/issues/40)
+- [#41 MCPの地域ルート探索結果に移動手段の優先補正条件を含める](https://github.com/yubird/StoryMapEditor/issues/41)

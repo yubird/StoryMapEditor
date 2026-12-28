@@ -1064,7 +1064,8 @@ export class Editor {
     } else if (tunnel) {
       selection = { kind: 'tunnel', id: tunnel.id, name: tunnel.name, part: this.rails.tunnelEditor.pickedPart };
     } else if (picked && 'id' in picked) {
-      const item = plan ? this.floorplan.selected() : (this.selectedDirection() ?? this.selected());
+      const regionItem = plan ? undefined : this.selected();
+      const item = plan ? this.floorplan.selected() : (this.selectedDirection() ?? regionItem);
       const building =
         picked.kind === 'building'
           ? facility?.floorplan?.buildings?.find(
@@ -1077,7 +1078,8 @@ export class Editor {
             )
           : undefined;
       const name = building ? building.name : item && 'name' in item ? item.name : null;
-      selection = { kind: picked.kind, id: picked.id, name };
+      const station = regionItem && 'kind' in regionItem && regionItem.kind === 'station';
+      selection = { kind: station ? 'station' : picked.kind, id: picked.id, name };
     } else if (picked && 'ids' in picked) {
       selection = {
         kind: picked.kind,

@@ -36,3 +36,41 @@ export function railJourney() {
   const options:JourneyOptions={priority:'distance',modes:[mode],meters:doc.cellMeters/4,division:4,stopStationIds:[],...railSurface(doc)};
   return {doc,ids,options,rapid,local};
 }
+
+/** 西駅から中央駅までを共用し、東駅と北駅に分岐する直通列車を作る。@param なし @returns 分岐を含む地域、探索条件と路線 */
+export function branchedRailJourney(){
+  const base=railJourney();
+  const {doc,options,ids,local}=base;
+  const north=addFacility(doc,5,1,'station');
+  north.name='北駅';
+  addEntrance(north,4);
+  doc.trackLines!.push({id:crypto.randomUUID(),start:point(21,15,4),end:point(21,8,4),
+    startConnection:{stationId:ids[1]},endConnection:{stationId:north.id}});
+  doc.paint['22,8']='road';
+  doc.paint['22,20']='road';
+  local.defaultMinutes=3;
+  const branch:RailRoute={...local,id:crypto.randomUUID(),name:'北直通',defaultMinutes:4,
+    stops:[{stationId:ids[0],pass:false},{stationId:ids[1],pass:false,minutes:1},{stationId:north.id,pass:false}],
+    legs:new RailNetwork(doc).path(ids[0],north.id)!.legs};
+  doc.railRoutes!.push(branch);
+  Object.assign(options,railSurface(doc));
+  return {...base,branch};
+}
+
+/** 中間の2駅に並行道路があり、途中下車すると停車時間を省ける4駅の路線を作る。@param なし @returns 地域と終点・並行道路 */
+export function parallelRailJourney(){
+  const base=railJourney();
+  const {doc,ids,local,options}=base;
+  const last=addFacility(doc,11,4,'station');
+  last.name='終点駅';
+  addEntrance(last,4);
+  doc.trackLines!.push({id:crypto.randomUUID(),start:point(36,17,4),end:point(43,17,4),
+    startConnection:{stationId:ids[2]},endConnection:{stationId:last.id}});
+  local.legs=new RailNetwork(doc).path(ids[0],last.id)!.legs;
+  local.stops.push({stationId:last.id,pass:false});
+  doc.railRoutes=[local];
+  Object.assign(options,railSurface(doc));
+  doc.paint['46,20']='road';
+  for(let x=22;x<=34;x++)doc.paint[`${x},20`]='road';
+  return {...base,last};
+}

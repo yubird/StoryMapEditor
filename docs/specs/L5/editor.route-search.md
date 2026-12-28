@@ -23,7 +23,9 @@
 
 地域のルート設定を長押し、またはフォーカスして↓で「通常ルート」「軌道ルート」を選ぶ。「軌道用」の手段があるときだけ軌道ルートを作れる。駅を順に指定すると、候補と選択済みの駅を同じ色で強調する。線路がつながらない駅は理由を表示して候補から外し、直前までの下書きを保つ。指定した駅間は[線路の接続](editor.track-lines.md#既存の線路との接続)をたどり、途中の未指定駅を通過とする。
 
-「確定」でルート名、軌道用の移動手段、標準停車時間、各途中駅の標準・個別指定・通過を設定する。時間は0分以上の整数。0分停車は乗降可能。始発と終着は必ず停車する。通過を除く連続停車駅の対は方向を問わず別ルートと重複できない。A・B・C各停とBを通過するA・Cは併設できる。
+「確定」でルート名、軌道用の移動手段、標準停車時間、各途中駅の標準・個別指定・通過を設定する。時間は0分以上の整数。0分停車は乗降可能。始発と終着は必ず停車する。通過を除いた始発から終着までの停車駅列が別路線とすべて一致する場合は逆順を含めて拒否する。線路・移動手段・停車時間の違いは区別しない。路線内で同じ停車駅間を繰り返すこともできない。
+
+一部の駅間を共有する直通路線や区間運転、停車駅の異なる快速と普通を併設できる。移動手段と停車時間は路線ごとに独立する。探索時は共通区間も含めて発着点・経由地と優先条件で路線を自動選択する。
 
 確定したルート全体を選択し、駅と線路を強調する。選択ツールで駅を選ぶと「駅を削除」の上に「接続済み軌道ルート」を表示する。停車するルートがなければ無効。選んだ1本に「経路を編集」「ルート設定」「ルートを削除」を使える。再編集では既存区間を強調し、始発か終着をクリックして延伸する側を選ぶ。途中駅の右クリックは停車と通過を切り替え、端では次の停車駅まで短縮する。停車駅が2駅を下回る変更は拒否する。キャンセルでは確定済みの内容を変えない。
 
@@ -66,7 +68,9 @@
 
 駅の出入り口の外側に接する道路と、出入り口を指定した通常ルートの頂点で乗降できる。通常ルートは作図・編集時に出入り口の三角を指定し、接続頂点を丸で表示する。出入り口の削除時は参照を解除し、通常ルートの頂点を元の位置に残す。解除後に形状が成立しなければ変更を拒否する。駅内の頂点、単に横切る線、接続先の指定がない重なりは乗降に使わない。駅に外部接続がなければ乗り換えもできない。外部接続を失っても警告や路線削除は行わない。構内では駅の形の内側を徒歩で移動し、走行距離は線路の接続点間で計算する。
 
-地域の経由駅から先は停車する路線の手段、通常ルートの丸印から先は接続ルートの手段、道路・坑口・地下の経由地の前後では徒歩を優先する。徒歩の指定が重なる区間では徒歩が優先される。優先手段の区間では第1条件の比較値を0.2倍とする。乗り換え待ちの時間は割り引かず、表示する距離・時間にも重みを掛けない。
+経由駅を続けて指定すると、距離優先・時間優先とも、その駅間は軌道で移動する。同一駅の構内での乗り換えは許し、路線は自動選択する。指定した駅間を軌道で結べないときは到達不可とし、道路やトンネル、通常ルートでは代替しない。間に道路や通常ルートの経由地を置くと、その前後で軌道限定の条件が外れる。単独の経由駅では停車だけが必須となる。
+
+地域の経由駅から先は停車する路線の手段、通常ルートの丸印から先は接続ルートの手段、道路・坑口・地下の経由地の前後では徒歩を優先する。徒歩の指定が重なる区間では徒歩が優先される。優先手段の区間では、距離優先なら距離、時間優先なら移動時間だけを0.2倍で比較する。継続乗車の停車と乗り換えの待ち時間は全分を加える。表示する距離・時間には重みを掛けない。経由地の指定により比較の重みが変わるため、表示時間の最小値は保証しない。
 
 ### 所要時間と表示
 
@@ -93,7 +97,7 @@
 | --- | --- | --- | --- |
 | テスト | 地域の軌道ルートは長押しと↓で開き、未登録時は通常の入力を維持する | 軌道用の手段の有無による操作の違いを確認する | [editor.route-search.spec.ts](../../../tests/ST/L5/browser/editor.route-search.spec.ts) |
 | テスト | 地域の軌道ルートで駅指定・通過・拒否・確定・再編集取消と停車駅からの選択を行う | 路線全体の選択と編集の取消を確認する | [editor.route-search.spec.ts](../../../tests/ST/L5/browser/editor.route-search.spec.ts) |
-| テスト | 軌道ルートは逆順の重複を拒否し、0分停車の普通と快速を併設できる | 連続停車駅の組による重複判定を確認する | [editor.route-search.spec.ts](../../../tests/ST/L5/browser/editor.route-search.spec.ts) |
+| テスト | 軌道ルートは逆順の重複を拒否し、0分停車の普通と快速を併設できる | 停車駅列の重複判定と区間運転の併設を確認する | [editor.route-search.spec.ts](../../../tests/ST/L5/browser/editor.route-search.spec.ts) |
 | テスト | 軌道用の手段は通常ルートの候補に出ず、使用中の手段は割り当てを外すまで軌道用にできない | 候補の絞り込み、図面別の使用状況、再割り当て後の変更と保存を確認する | [editor.route-search.spec.ts](../../../tests/ST/L5/browser/editor.route-search.spec.ts) |
 | テスト | 軌道用の登録と軌道ルートの保存後の履歴、未入場での解除と再入場後の削除 | 地域をまたぐ手段の変更と履歴を確認する | [editor.route-search.spec.ts](../../../tests/ST/L5/browser/editor.route-search.spec.ts) |
 | テスト | 駅の外周間と構内を計測し、孤立駅・一般施設・無効な参照を経由しない | 駅を経由できる条件と構内距離を確認する | [model.rail-routes.test.ts](../../../tests/UT/L3/model.rail-routes.test.ts) |
@@ -102,13 +106,13 @@
 | テスト | 飛び飛びの駅指定、拒否駅の再点灯防止、直前駅からの再開と新規取消 | 駅指定の失敗から続行できることを確認する | [model.rail-routes.test.ts](../../../tests/UT/L3/model.rail-routes.test.ts) |
 | テスト | 両端から延伸・短縮しても既存区間と個別0分を維持し、再編集取消で元に戻す | 延伸前の設定と取消後の復元を確認する | [model.rail-routes.test.ts](../../../tests/UT/L3/model.rail-routes.test.ts) |
 | テスト | 端の短縮では次の0分停車駅を端にし、1停車駅になる操作を拒否する | 短縮後の両端の扱いを確認する | [model.rail-routes.test.ts](../../../tests/UT/L3/model.rail-routes.test.ts) |
-| テスト | 普通と快速を併設でき、逆順・部分・並行線・0分停車の重複は確定時に識別する | 停車駅の組の一意性を確認する | [model.rail-routes.test.ts](../../../tests/UT/L3/model.rail-routes.test.ts) |
+| テスト | 共通区間と区間運転を許可し、通過を除く停車駅列全体の一致を逆順でも拒否する | 通過・0分停車・区間運転・再編集と同一路線内の反復を照合する | [model.rail-routes.test.ts](../../../tests/UT/L3/model.rail-routes.test.ts) |
 | テスト | 確定に両端の駅・名称・軌道用の移動手段・分単位の停車時間を必要とする | 登録に必要な設定と時間の範囲を確認する | [model.rail-routes.test.ts](../../../tests/UT/L3/model.rail-routes.test.ts) |
 | テスト | 構内走行を含めて短い直通線を選び、途中駅を指定すれば迂回する | 指定駅によって通る線路が変わることを確認する | [model.rail-routes.test.ts](../../../tests/UT/L3/model.rail-routes.test.ts) |
 | 実装 | `RouteMenu` | 通常ルートと軌道ルートを切り替える | [route-menu.ts](../../../src/features/routing/route-menu.ts) |
 | 実装 | `RailNetwork` | 共有点と駅構内の距離を使って駅間の経路を求める | [rail-path.ts](../../../src/features/routing/rail-path.ts) |
 | 実装 | `RailEditor` | 駅の指定、設定ダイアログと路線全体の選択を扱う | [rail-editor.ts](../../../src/features/routing/rail-editor.ts) |
-| 実装 | `RailDraft` | 停車駅列を編集し、既存路線との区間重複を検証する | [rail-draft.ts](../../../src/features/routing/rail-draft.ts) |
+| 実装 | `RailDraft` | 停車駅列を編集し、既存路線との停車駅列全体の重複を検証する | [rail-draft.ts](../../../src/features/routing/rail-draft.ts) |
 | 実装 | `pop` | 到着費用の見積もりが最小の候補を取り出す | [frontier.ts](../../../src/features/routing/frontier.ts) |
 | 実装 | `queryRegion` | 経由地を指定した地域の照会で地形から道を抽出する | [region-query.ts](../../../src/features/mcp/region-query.ts) |
 | 実装 | `RegionRoute` | Workerによる行程の探索と画面への反映を管理する | [route.ts](../../../src/features/map/route.ts) |
@@ -121,7 +125,9 @@
 | 実装 | `edgeLength` / `journeyClock` | 走行と構内徒歩の実長、停車・乗り換えを含む時間を計算する | [network.ts](../../../src/features/routing/network.ts) |
 | テスト | 道路索引の再利用と迂回を含む長距離探索 | 道路列の変更検出と再探索の距離を確認する | [model.route-search.test.ts](../../../tests/UT/L3/model.route-search.test.ts) |
 | テスト | 経由駅と停車時間を含む探索は道路索引の形式によらず同じ費用で再現できる | 経由駅での停車、距離・時間と到達可否を逆探索の有無で比較する | [model.route-search.test.ts](../../../tests/UT/L3/model.route-search.test.ts) |
+| テスト | `parallelRailJourney` | 徒歩で停車を避けられる4駅の路線を単体・画面・MCPの照合に使う | [rail-journey.ts](../../../tests/helpers/rail-journey.ts) |
 | テスト | `railJourney` | 快速と普通の停車駅が異なる地域を単体・画面・MCPの照合に使う | [rail-journey.ts](../../../tests/helpers/rail-journey.ts) |
+| テスト | 共通区間から分岐する直通便を往復とも自動選択し、利用路線の停車時間だけを加える | 直通便と共通区間の同点選択を確認する | [model.route-search.test.ts](../../../tests/UT/L3/model.route-search.test.ts) |
 | テスト | 軌道の経由駅には通過でなく停車し、逆方向も個別停車時間を一度だけ加える | 復路の停車と時間を照合する | [model.route-search.test.ts](../../../tests/UT/L3/model.route-search.test.ts) |
 | テスト | 駅の外部接続がある場合だけ乗り換え可能で標準停車時間の最大値を加える | 外部接続と再入場の影響を確認する | [model.route-search.test.ts](../../../tests/UT/L3/model.route-search.test.ts) |
 | テスト | 短い道路と速い軌道を切り替え、駅の凹部を横切らずに歩く | 比較順と凹角を通る経路を調べる | [model.route-search.test.ts](../../../tests/UT/L3/model.route-search.test.ts) |
@@ -132,8 +138,10 @@
 | テスト | 通常ルートの経由地は端点と共有頂点だけをまとめ、接続ルートの利用を必須にする | 曲がり角と交差を除外し、経由点で接続ルートを使うことを確認する | [model.route-search.test.ts](../../../tests/UT/L3/model.route-search.test.ts) |
 | テスト | 経由地で優先する手段の比較値を20%にし、実距離と所要時間を維持する | 徒歩と船の比較の境界と経由地による切り替えを確認する | [model.route-search.test.ts](../../../tests/UT/L3/model.route-search.test.ts) |
 | テスト | 駅と船着き場の経由指定で徒歩と渡し船を挟んだ二つの軌道を利用できる | 船の出口指定の有無と混在する手段の順を確認する | [model.route-search.test.ts](../../../tests/UT/L3/model.route-search.test.ts) |
-| テスト | 駅経由後の継続乗車は停車時間も優先し、長い停車なら途中下車と再乗車を許す | 途中駅で降りた後の再乗車と継続乗車を比較する | [model.route-search.test.ts](../../../tests/UT/L3/model.route-search.test.ts) |
+| テスト | 駅経由後の継続乗車は移動時間だけを優先し、停車時間を割り引かず徒歩と比較する | 途中駅で降りた後の再乗車と継続乗車を比較する | [model.route-search.test.ts](../../../tests/UT/L3/model.route-search.test.ts) |
 | テスト | 右ペインの距離優先と時間優先で徒歩と快速を再探索する | 地点と地域Workerを保持し、元の条件で同じ表示に戻ることを確認する | [editor.route-search.spec.ts](../../../tests/ST/L5/browser/editor.route-search.spec.ts) |
+| テスト | 連続する経由駅の間は軌道で移動し、道路を挟んだ場合だけ途中下車できる | 双方向、道路索引の密度、優先条件、分断を比較する | [model.route-search.test.ts](../../../tests/UT/L3/model.route-search.test.ts) |
+| テスト | 経由駅の連続追加で徒歩区間が乗車に変わり、右クリック解除で元の行程に戻る | 途中下車できる駅間で制約の追加・解除を照合する | [editor.route-search.spec.ts](../../../tests/ST/L5/browser/editor.route-search.spec.ts) |
 | テスト | 右ペインで探索条件を切り替え、経由駅に停車する行程を維持する | 旧応答の破棄、経由駅の維持と個別解除、探索解除時の初期化を確認する | [editor.route-search.spec.ts](../../../tests/ST/L5/browser/editor.route-search.spec.ts) |
 | テスト | 地域の通常ルートは端点と分岐に丸を表示し経由地にできる | 共有点の強調、線上の発着と経由地点の制限を確認する | [editor.route-search.spec.ts](../../../tests/ST/L5/browser/editor.route-search.spec.ts) |
 | 実装 | `findRegionWalk` | 道路・坑口・トンネル・設定ルートを通る最短行程を実距離で求める | [route-path.ts](../../../src/features/map/route-path.ts) |

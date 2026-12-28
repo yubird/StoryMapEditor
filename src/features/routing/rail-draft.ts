@@ -25,36 +25,58 @@ type Conflict = { from: string; to: string; routeName: string };
 type Side = 'start' | 'end';
 
 /**
- * 双方向で重複する連続停車駅を調べる。通過駅を除き、0分停車を含める。
+ * 乗降可能な駅を走行順に並べる。0分停車も含める。
+ * @param route 軌道ルート
+ * @returns 通過駅を除いた駅ID列
+ */
+function stoppingStations(route: RailRoute): string[] {
+  const ids: string[] = [];
+  for (const stop of route.stops) {
+    if (!stop.pass) {
+      ids.push(stop.stationId);
+    }
+  }
+  return ids;
+}
+
+/**
+ * 下書き内の同一区間の反復と、別路線との停車駅列全体の一致を往復共通で調べる。
  * @param draft 確定する下書き
  * @param routes 地域の登録済みルート
- * @returns 重複した駅の組とルート名
+ * @returns 反復区間、または停車駅列が一致した路線の両端と名前
  */
 export function railConflicts(draft: RailRoute, routes: readonly RailRoute[]): Conflict[] {
-  const pairs = new Map<string, string>();
+  const ids = stoppingStations(draft);
+  const pairs = new Set<string>();
   const conflicts: Conflict[] = [];
-  for (let index = 0; index <= routes.length; index++) {
-    const checking = index === routes.length;
-    const route = checking ? draft : routes[index];
-    if (!checking && route.id === draft.id) {
+  for (let i = 1; i < ids.length; i++) {
+    const from = ids[i - 1];
+    const to = ids[i];
+    const pair = JSON.stringify(from < to ? [from, to] : [to, from]);
+    if (pairs.has(pair)) {
+      conflicts.push({ from, to, routeName: draft.name });
+    }
+    pairs.add(pair);
+  }
+  if (conflicts.length || ids.length < 2) {
+    return conflicts;
+  }
+  for (const route of routes) {
+    if (route.id === draft.id) {
       continue;
     }
-    let from: string | undefined;
-    for (const stop of route.stops) {
-      if (stop.pass) {
-        continue;
-      }
-      const to = stop.stationId;
-      if (from !== undefined) {
-        const pair = JSON.stringify(from < to ? [from, to] : [to, from]);
-        const routeName = pairs.get(pair);
-        if (checking && routeName !== undefined) {
-          conflicts.push({ from, to, routeName });
-        } else {
-          pairs.set(pair, route.name);
-        }
-      }
-      from = to;
+    const other = stoppingStations(route);
+    if (other.length !== ids.length) {
+      continue;
+    }
+    let forward = true;
+    let reverse = true;
+    for (let i = 0; i < ids.length && (forward || reverse); i++) {
+      forward &&= ids[i] === other[i];
+      reverse &&= ids[i] === other[ids.length - 1 - i];
+    }
+    if (forward || reverse) {
+      conflicts.push({ from: ids[0], to: ids.at(-1)!, routeName: route.name });
     }
   }
   return conflicts;
@@ -240,7 +262,7 @@ export class RailDraft {
     }
     const conflicts = railConflicts(this.route, routes);
     if (conflicts.length) {
-      return { issue: '連続する停車駅の組が重複しています。', conflicts };
+      return { issue: '停車駅の並びが重複しています。', conflicts };
     }
     return undefined;
   }

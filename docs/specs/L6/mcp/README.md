@@ -13,8 +13,8 @@
 | [`get_world_route`](mcp.get-world-route.md) | 表示中のワールドで地域・目印・座標を結ぶ行程を読む。 |
 | [`get_region_route`](mcp.get-region-route.md) | 表示中の地域で道路・トンネル・通常ルート・軌道ルートを使う行程を読む。 |
 | [`inspect_region_layers`](mcp.inspect-region-layers.md) | 地域の一点・矩形・経路上で地形と線路の重なりを確認する。 |
-| [`find_places`](mcp.find-places.md) | 指定図面の場所を名前・補足・ID・種類で検索する。 |
-| [`get_place`](mcp.get-place.md) | 場所IDから形状や所属を調べ、設定ルートの区間・接続先・所要時間を取得する。 |
+| [`find_places`](mcp.find-places.md) | 駅や軌道ルートを含む指定図面の場所を名前・補足・ID・種類で検索する。 |
+| [`get_place`](mcp.get-place.md) | 場所IDから形状や所属、駅の接続、軌道ルートの全駅、通常ルートの区間・接続先・所要時間を取得する。 |
 | [`get_fixtures`](mcp.get-place.md#get_fixtures) | 同じ階の建具を最大10件指定し、素材段・取っ手・参考値を取得する。 |
 | [`render_fixture`](mcp.get-place.md#render_fixture) | 戸・窓1件の代表正面図をPNGで取得する。 |
 | [`list_nearby`](mcp.list-nearby.md) | 場所の周囲または指定範囲に重なる対象を列挙する。 |

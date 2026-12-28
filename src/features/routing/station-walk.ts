@@ -16,7 +16,12 @@ import { pop, push } from './frontier.ts';
  * @param roads 道路セル
  * @returns 出入り口の分割座標と道路候補
  */
-export function outsideRoads(station: Facility, entrance: FacilityEntrance, n: number, roads: Set<CellKey>) {
+export function outsideRoads(
+  station: Facility,
+  entrance: FacilityEntrance,
+  n: number,
+  roads: Pick<ReadonlySet<CellKey>, 'has'>,
+) {
   const origin = position(station.origin, n);
   const at = { x: origin.x + entrance.x * n, y: origin.y + entrance.y * n };
   const dx = Number(entrance.side === 'right') - Number(entrance.side === 'left');

@@ -312,6 +312,75 @@ function inspectArea(args: RegionArgs, surface: Surface, paint: PaintLayer, trac
   };
 }
 /**
+ * 表示用の道路セルやページ範囲に依存せず、探索で計測した全区間を集計する。
+ * @param walk 確定した行程
+ * @param surface 地域の縮尺
+ * @returns 距離の内訳、停車・乗り換えと連続乗車ごとの乗降駅
+ */
+function journeySummary(walk: RegionWalk, surface: Surface) {
+  const rides: {
+    routeId: string;
+    route: string;
+    fromStationId: string;
+    from: string;
+    toStationId: string;
+    to: string;
+  }[] = [];
+  const summary = {
+    railDistanceMeters: 0,
+    roadWalkingMeters: 0,
+    stationWalkingMeters: 0,
+    tunnelWalkingMeters: 0,
+    routeAccessMeters: 0,
+    routeDistanceMeters: 0,
+    stopMinutes: 0,
+    transferMinutes: 0,
+    transferCount: 0,
+    rides,
+  };
+  let riding: (typeof rides)[number] | undefined;
+  for (const edge of walk.edges) {
+    const meters = routeMeters(edgeLength(edge), surface);
+    if (edge.ride) {
+      const ride = edge.ride;
+      summary.railDistanceMeters += meters;
+      summary.stopMinutes += edge.waitMinutes ?? 0;
+      if (!riding || riding.routeId !== ride.id) {
+        riding = {
+          routeId: ride.id,
+          route: ride.name,
+          fromStationId: ride.fromStationId,
+          from: ride.fromName,
+          toStationId: ride.toStationId,
+          to: ride.toName,
+        };
+        rides.push(riding);
+      } else {
+        riding.toStationId = ride.toStationId;
+        riding.to = ride.toName;
+      }
+      continue;
+    }
+    riding = undefined;
+    if (edge.station) {
+      summary.stationWalkingMeters += meters;
+      if (edge.station.kind === 'transfer') {
+        summary.transferCount++;
+        summary.transferMinutes += edge.waitMinutes ?? 0;
+      }
+    } else if (edge.tunnelId) {
+      summary.tunnelWalkingMeters += meters;
+    } else if (edge.access) {
+      summary.routeAccessMeters += meters;
+    } else if (edge.routeId) {
+      summary.routeDistanceMeters += meters;
+    } else {
+      summary.roadWalkingMeters += meters;
+    }
+  }
+  return summary;
+}
+/**
  * 道路・地下・設定ルートと接続区間を通過順に並べてからページを切る。
  * @param walk 確定した行程
  * @param paint 塗り
@@ -520,7 +589,7 @@ export function queryRegion(
   const settings = args.stops ? args : current;
   const stopStationIds = args.stops ? [] : (current.stopStationIds ?? []);
   const priority = settings.priority ?? 'distance';
-  let stops = current.stops.map(
+  let stops: { point: Cell; stationId?: string; name?: string }[] = current.stops.map(
     /**
      * 画面の採用地点を返す。
      * @param at 分割セル
@@ -607,6 +676,30 @@ export function queryRegion(
     if (unique.size !== used.length) {
       throw new Error('同じ位置を複数の地点に指定できません。');
     }
+    if (stopStationIds.some(Boolean)) {
+      const served = new Set<string>();
+      for (const route of surface.railRoutes ?? []) {
+        for (const stop of route.stops) {
+          if (!stop.pass) {
+            served.add(stop.stationId);
+          }
+        }
+      }
+      for (const [stopIndex, stationId] of stopStationIds.entries()) {
+        if (stationId && !served.has(stationId)) {
+          const station = stops[stopIndex];
+          return {
+            source,
+            stops,
+            status: 'unreachable',
+            reason: 'no_stopping_rail_route',
+            stopIndex,
+            requestedStop: args.stops[stopIndex],
+            message: `経由地「${station.name}」に停車する軌道ルートがありません。`,
+          };
+        }
+      }
+    }
     walk = findRegionWalk(
       roads,
       used,
@@ -656,6 +749,7 @@ export function queryRegion(
       ? {}
       : {
           priority,
+          ...journeySummary(walk, surface),
         }),
     stops,
     distanceMeters,

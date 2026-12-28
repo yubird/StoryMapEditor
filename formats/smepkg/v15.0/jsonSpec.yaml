@@ -305,7 +305,7 @@ definitions:
       name: {type: string, required: true, description: 前後の空白を除いた単一行の名称。空白のみ不可}
       travelModeId: {type: string, required: true, description: railEligibleがtrueの追加手段のID}
       defaultMinutes: {type: integer, required: true, min: 0, max: 9007199254740991, description: 標準停車時間（分）}
-      stops: {type: array, required: true, minItems: 2, items: railStop, description: 通過駅を含む走行順。両端は停車。連続する停車駅の組は逆順を含め地域内で一意}
+      stops: {type: array, required: true, minItems: 2, items: railStop, description: 通過駅を含む走行順。両端は停車。通過駅を除いた停車駅IDの全列は逆順を含め地域内で一意。路線内では同一停車駅間の反復不可}
       legs: {type: array, required: true, minItems: 1, items: railLeg, description: 隣り合う駅ごとに1件。stopsの件数より1件少ない}
   railStop:
     type: object

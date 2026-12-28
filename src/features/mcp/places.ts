@@ -3,6 +3,7 @@
  * @see [get_place](../../../docs/specs/L6/mcp/mcp.get-place.md)
  */
 import { worldPoint } from '../world/position.ts';
+import { addRailPlaces } from './rail-places.ts';
 import { routeDetails, routePath } from './routes.ts';
 import type { TravelMode } from '../routing/network.ts';
 import type { MapDrawing } from '../../models/map.ts';
@@ -255,8 +256,7 @@ export function diagramPlaces(
   }
   if (!plan) {
     addRoutes(places, doc, modes, name, args);
-  }
-  if (!plan) {
+    addRailPlaces(places, doc, modes, name, args);
     for (const tunnel of doc.tunnels ?? []) {
       if (!needed(tunnel.id, 'tunnel')) {
         continue;
