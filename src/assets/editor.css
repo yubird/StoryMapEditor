@@ -547,3 +547,4 @@ wa-button.palette-row::part(label) { display: grid; grid-template-columns: 28px 
 .route-progress:not([hidden]) { z-index: 3; top: 50%; left: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 10px; padding: 10px 16px; color: white; background: #202328eb; border-radius: 8px; box-shadow: 0 3px 12px #0003; font-size: 14px; }
 .route-progress::before { content: ""; width: 14px; height: 14px; border: 2px solid #ffffff55; border-top-color: white; border-radius: 50%; animation: plan-validation-spin .9s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .route-progress::before { animation: none; } }
+.route-priority { width: 100%; grid-column: 1 / -1; margin-bottom: 8px; }

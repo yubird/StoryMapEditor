@@ -22,13 +22,14 @@ export function renderRegionInspector(host: RegionHost, info: HTMLElement, actio
   actions.replaceChildren();
   if (tool === 'route') {
     info.replaceChildren(route.description(doc));
+    actions.append(route.priorityControl(doc, host.update));
     info.style.whiteSpace = 'pre-line';
-    if (route.walk) {
+    if (route.walk || route.addingWaypoint) {
       host.actionButton(
         actions,
         'route-waypoint',
-        route.addingWaypoint ? '経由地を選択中' : '経由地を追加',
-        route.busy || route.addingWaypoint || route.stops.length >= 12,
+        route.waypointAction,
+        !route.addingWaypoint && route.waypointLimitReached,
       );
     }
     host.actionButton(actions, 'route-clear', 'ルート探索を解除');

@@ -27,6 +27,8 @@ import { refreshPlanEntrances } from '../../../../src/features/floorplan/entranc
 import { point, rectangle } from '../../../../src/utils/grid.ts';
 import { clickWorld, dragWorld } from '../../../helpers/world-editor.ts';
 import { encodeFixture, makeTestFixture, TEST_REGION_ID } from '../../../helpers/package-codec.ts';
+import {railJourney} from '../../../helpers/rail-journey.ts';
+import {saveRailRoutes} from '../../../../src/features/routing/rail-persistence.ts';
 import { canvasPoint, enterRegionFromWorld, selectFacility, selectCanvasAt, enterFloorplan } from '../../../helpers/canvas.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { focusPage, approveSave, savedNativeDocument, waitForNativeMenu, invokeMenu, quitApp, replayNativeHistory } from '../../../helpers/desktop-editor.ts';
@@ -215,7 +217,45 @@ async function inspectEditor(): Promise<void> {
         try { return (await (await request('initialize',init)).json()).result.protocolVersion; } catch { return null; }
       }).toBe(init.protocolVersion);
       expect((await context()).isError).toBe(true);
-      if (restart) continue;
+      if (restart) {
+        const {doc,options,ids}=railJourney();
+        const buffer=await encodeFixture(JSON.stringify({...doc,railRoutes:saveRailRoutes(options.railRoutes)}),{worldRoutes:[],modes:options.modes});
+        await page.locator('#file').setInputFiles({name:'rail.smepkg',mimeType:'application/x-smepkg',buffer});
+        await expect(page.locator('#status')).toContainText('読み込みました');
+        await enterRegionFromWorld(page);
+        const diagram=(await context()).structuredContent.viewport.diagram;
+        const start={x:2.625,y:5.125},end={x:8.625,y:5.125};
+        const direct={diagram,stops:[start,end]};
+        const fast=(await call('get_region_route',direct)).structuredContent;
+        expect(fast).toMatchObject({status:'ready',priority:'distance',sections:[
+          {kind:'stationWalk',station:{kind:'board',name:'西駅'}},
+          {kind:'rail',ride:{name:'快速',trackIds:[doc.trackLines![0].id]}},
+          {kind:'rail',ride:{pass:true},waitMinutes:0},
+          {kind:'rail',ride:{toName:'東駅'}},
+          {kind:'stationWalk',station:{kind:'alight',name:'東駅'}}]});
+        expect(fast).not.toHaveProperty('includeRail');
+        expect(fast).not.toHaveProperty('preferFewerTransfers');
+        const via={diagram,priority:'time',stops:[start,{stationId:ids[1]},end]};
+        const slow=(await call('get_region_route',via)).structuredContent;
+        expect(slow.sections[2]).toMatchObject({kind:'rail',ride:{name:'普通列車',pass:false},waitMinutes:3});
+        expect(slow.priority).toBe('time');
+        expect(slow.travelReference.estimates[1].minutes).toBe(fast.travelReference.estimates[1].minutes+3);
+        expect((await call('inspect_region_layers',via)).structuredContent).toEqual(slow);
+        await page.getByRole('button',{name:'ルート探索',exact:true}).click();
+        for(const at of [start,end]){
+          await page.locator('#map-canvas').click({position:{x:32+at.x*32,y:32+at.y*32}});
+        }
+        await expect(page.locator('#selection-info')).toContainText('快速');
+        expect((await call('get_region_route',{diagram})).structuredContent).toEqual({...fast,source:'editor'});
+        await page.getByRole('radio',{name:'時間優先'}).click();
+        await page.getByRole('button',{name:'経由地を追加',exact:true}).click();
+        await page.locator('#map-canvas').click({position:{x:32+20.5*8,y:32+16.5*8}});
+        await expect(page.locator('#selection-info')).toContainText('普通列車');
+        const displayed=(await call('get_region_route',{diagram})).structuredContent;
+        expect(displayed).toMatchObject({source:'editor',priority:'time',sections:slow.sections,distanceMeters:slow.distanceMeters,travelReference:slow.travelReference});
+        expect(displayed.stops[1].stationId).toBe(ids[1]);
+        continue;
+      }
       expect((await request('tools/list',{}, {Authorization:'Bearer invalid'})).status).toBe(401);
       expect((await request('tools/list',{}, {Origin:'https://example.org'})).status).toBe(403);
       const listing = (await (await request('tools/list')).json()).result.tools;
@@ -350,7 +390,7 @@ async function inspectEditor(): Promise<void> {
       await panel.locator('.fixture-preset-name').filter({hasText:'馬車'}).click();
       for(const instant of [true,false]){
         await panel.getByRole('button',{name:'編集',exact:true}).click();
-        await panel.locator('wa-switch').click();
+        await panel.locator('.travel-instant-toggle').click();
         await panel.getByRole('button',{name:'確定',exact:true}).click();
         const trip=(await call('get_world_route',{...worldQuery,stops:[{landmarkId:landmark.id},{regionId:TEST_REGION_ID}]})).structuredContent;
         expect(trip).toMatchObject({status:'ready',distanceMeters:24000,

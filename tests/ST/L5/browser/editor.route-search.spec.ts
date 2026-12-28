@@ -11,9 +11,9 @@ import { readFile } from 'node:fs/promises';
 import { createDocument } from '../../../../src/features/map/document.ts';
 /** 分割セル中心を選択する。@param page 画面 @param x 横 @param y 縦 @returns 完了 */
 async function click(page:Page,x:number,y:number):Promise<void>{await page.locator('#map-canvas').click({position:{x:32+(x+.5)*8,y:32+(y+.5)*8}});}
-/** 一時探索・経由10点・到達不可・解除と保存非混入を確認する。@param fixture 画面 @returns 完了 */
+/** 一時探索・経由30点・到達不可・解除と保存非混入を確認する。@param fixture 画面 @returns 完了 */
 async function routing({page}:{page:Page}):Promise<void>{
- const doc=createDocument(16,16);for(let x=0;x<=30;x++)doc.paint[`${x},4`]=x<15?'road':'street';for(let y=4;y<=10;y++){doc.paint[`15,${y}`]='street';doc.paint[`20,${y}`]='street';}for(let x=15;x<=20;x++)doc.paint[`${x},10`]='street';doc.paint['35,4']='street';await page.goto('/');await page.locator('#file').setInputFiles({name:'route.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(doc))});await enterRegionFromWorld(page);await page.getByRole('button',{name:'ルート探索',exact:true}).click();await click(page,0,4);await expect(page.locator('#selection-info')).toContainText('到着点');await click(page,30,4);await expect(page.locator('#selection-info')).toContainText('行程 60m');await expect(page.locator('#selection-info')).toContainText('普通：');await click(page,15,10);await expect(page.locator('#selection-info')).toContainText('行程 60m');await page.getByRole('button',{name:'経由地を追加',exact:true}).click();await click(page,15,10);await expect(page.locator('#selection-info')).toContainText('行程 76.971m');await expect(page.locator('#selection-info')).toContainText('経由地1か所');await page.getByRole('button',{name:'経由地を追加',exact:true}).click();await click(page,35,4);await expect(page.locator('#selection-info')).toContainText('到達できる道路経路がありません');await expect(page.locator('#selection-info')).not.toContainText('行程');await click(page,20,9);await expect(page.locator('#selection-info')).toContainText('行程 77.638m');await expect(page.locator('#selection-info')).toContainText('経由地2か所');await page.keyboard.press('Escape');await page.getByRole('button',{name:'ルート探索',exact:true}).click();await click(page,0,4);await click(page,30,4);await expect(page.locator('#selection-info')).toContainText('行程 60m');for(let x=1;x<=10;x++){await page.getByRole('button',{name:'経由地を追加',exact:true}).click();await click(page,x,4);await expect(page.locator('#selection-info')).toContainText(`経由地${x}か所`);}await expect(page.getByRole('button',{name:'経由地を追加',exact:true})).toBeDisabled();await page.keyboard.press('Escape');await expect(page.locator('[data-tool=route]')).toHaveClass(/active/);await expect(page.locator('#selection-info')).not.toContainText('行程');await page.keyboard.press('Escape');await expect(page.locator('[data-tool=select]')).toHaveClass(/active/);await page.getByRole('button',{name:'ルート探索',exact:true}).click();await click(page,0,4);await click(page,35,4);await expect(page.locator('#selection-info')).toContainText('到達できる道路経路がありません');await expect(page.locator('#selection-info')).not.toContainText('行程');await click(page,30,4);await expect(page.locator('#selection-info')).toContainText('行程 60m');
+ const doc=createDocument(16,16);for(let x=0;x<=30;x++)doc.paint[`${x},4`]=x<15?'road':'street';for(let y=4;y<=10;y++){doc.paint[`15,${y}`]='street';doc.paint[`20,${y}`]='street';}for(let x=15;x<=20;x++)doc.paint[`${x},10`]='street';doc.paint['35,4']='street';await page.goto('/');await page.locator('#file').setInputFiles({name:'route.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(doc))});await enterRegionFromWorld(page);await page.getByRole('button',{name:'ルート探索',exact:true}).click();await click(page,0,4);await expect(page.locator('#selection-info')).toContainText('到着点');await click(page,30,4);await expect(page.locator('#selection-info')).toContainText('行程 60m');await expect(page.locator('#selection-info')).toContainText('普通：');await click(page,15,10);await expect(page.locator('#selection-info')).toContainText('行程 60m');await page.getByRole('button',{name:'経由地を追加',exact:true}).click();await click(page,15,10);await expect(page.locator('#selection-info')).toContainText('行程 76.971m');await expect(page.locator('#selection-info')).toContainText('経由地1か所');await click(page,35,4);await expect(page.locator('#selection-info')).toContainText('到達できる道路経路がありません');await expect(page.locator('#selection-info')).not.toContainText('行程');await click(page,20,9);await expect(page.locator('#selection-info')).toContainText('行程 77.638m');await expect(page.locator('#selection-info')).toContainText('経由地2か所');await page.keyboard.press('Escape');await page.getByRole('button',{name:'ルート探索',exact:true}).click();await click(page,0,4);await click(page,30,4);await expect(page.locator('#selection-info')).toContainText('行程 60m');await page.getByRole('button',{name:'経由地を追加',exact:true}).click();for(let x=1;x<=30;x++){if(x===30)await click(page,15,5);else await click(page,x,4);await expect(page.locator('#selection-info')).toContainText(`経由地${x}か所`);}await expect(page.getByRole('button',{name:'経由地を追加',exact:true})).toBeDisabled();await page.keyboard.press('Escape');await expect(page.locator('[data-tool=route]')).toHaveClass(/active/);await expect(page.locator('#selection-info')).not.toContainText('行程');await page.keyboard.press('Escape');await expect(page.locator('[data-tool=select]')).toHaveClass(/active/);await page.getByRole('button',{name:'ルート探索',exact:true}).click();await click(page,0,4);await click(page,35,4);await expect(page.locator('#selection-info')).toContainText('到達できる道路経路がありません');await expect(page.locator('#selection-info')).not.toContainText('行程');await click(page,30,4);await expect(page.locator('#selection-info')).toContainText('行程 60m');
  const download=page.waitForEvent('download');await page.getByRole('button',{name:'保存',exact:true}).click();const result=JSON.parse((await decodeFixture(await readFile((await(await download).path())!))).toString());expect(result.paint).toEqual(doc.paint);expect(result.route).toBeUndefined();await page.getByRole('button',{name:'ルート探索を解除',exact:true}).click();await expect(page.locator('[data-tool=select]')).toHaveClass(/active/);
 }
 test('道路ルートの距離・経由上限・到達不可・一時表示',routing);
@@ -67,6 +67,22 @@ test('ワールドの探索ではルート未設定と経路外を区別する',
   await clickWorld(page,5,5); await clickWorld(page,15,5);
   await expect(info).toContainText('行程 20km');
   await expect(info).not.toContainText('⚠');
+  await page.getByRole('button',{name:'経由地を追加',exact:true}).click();
+  await clickWorld(page,8,5);
+  await clickWorld(page,12,5);
+  await expect(info).toContainText('経由地2か所');
+  const first=await worldCell(page,8,5);
+  await page.mouse.click(first.x,first.y,{button:'right'});
+  await expect(info).toContainText('経由地1か所');
+  await expect(info).toContainText('行程 20km');
+  await page.getByRole('button',{name:'経由地の追加を終了',exact:true}).click();
+  await clickWorld(page,7,5);
+  await expect(info).toContainText('経由地1か所');
+  const second=await worldCell(page,12,5);
+  await page.mouse.click(second.x,second.y,{button:'right'});
+  await expect(info).toContainText('経由地0か所');
+  await expect(info).toContainText('行程 20km');
+  await expect(page.getByLabel('ワールド表示キャンバス')).toBeFocused();
 });
 
 test('ワールドで移動手段とルートを作成し、曲げて経由探索する',/** 作図と再編集、解除を確認する。@param fixture 画面 @returns 完了 */ async({page})=>{
@@ -1273,4 +1289,208 @@ test('通常ルートの駅の出入り口が参照切れなら地域検証Worke
     await page.goto('/');await openFixture(page,doc);
     await expect(page.locator('.world-status')).toContainText('地域の検証に失敗しました');
     await expect(page.locator('.world-region-validation')).toHaveAttribute('data-state','error');
+  });
+import {railJourney} from '../../../helpers/rail-journey.ts';
+import {saveRailRoutes} from '../../../../src/features/routing/rail-persistence.ts';
+test('右ペインで探索条件を切り替え、経由駅に停車する行程を維持する',
+  /** 再探索で地点を維持し、駅指定と解除を反映する。@param fixture ブラウザ @returns 完了 */
+  async ({page})=>{
+    const {doc,options}=railJourney();
+    const buffer=await encodeFixture(JSON.stringify({...doc,railRoutes:saveRailRoutes(options.railRoutes)}),{worldRoutes:[],modes:options.modes});
+    await page.goto('/');
+    await page.locator('#file').setInputFiles({name:'rail.smepkg',mimeType:'application/x-smepkg',buffer});
+    await expect(page.locator('#status')).toContainText('読み込みました');
+    await enterRegionFromWorld(page);
+    await page.getByRole('button',{name:'ルート探索',exact:true}).click();
+    await click(page,10,20);
+    await click(page,34,20);
+    const info=page.locator('#selection-info');
+    /** 軌道上に探索結果の青線が描かれているか調べる。@param なし @returns 表示の有無 */
+    async function onTrack(){
+      return page.locator('#map-canvas').evaluate(
+        /** 西駅と中央駅の間を調べる。@param node 地図 @returns 探索色の有無 */
+        node=>{
+          const surface=node as HTMLCanvasElement,scale=surface.width/surface.clientWidth;
+          const {data}=surface.getContext('2d')!.getImageData(152*scale,168*scale,8*scale,8*scale);
+          for(let i=0;i<data.length;i+=4)if(data[i]===18&&data[i+1]===141&&data[i+2]===231)return true;
+          return false;
+        });
+    }
+    await expect(info).toContainText('快速（電車） 西駅 → 東駅');
+    await expect.poll(onTrack).toBe(true);
+    const panel=page.locator('#selection-actions');
+    const distance=panel.getByRole('radio',{name:'距離優先'});
+    const time=panel.getByRole('radio',{name:'時間優先'});
+    await expect(panel.locator(':scope > :first-child')).toHaveClass(/route-priority/);
+    await expect(panel.locator('wa-switch')).toHaveCount(0);
+    await expect(distance).toBeChecked();
+    await page.evaluate(
+      /** 旧条件の応答を保留し、再探索後の遅延到着を再現する。@param なし @returns なし */
+      ()=>{
+        const post=Worker.prototype.postMessage;
+        Worker.prototype.postMessage=/** 時間優先の最初の要求だけを保留する。@param value 要求 @param rest 追加引数 @returns なし */
+          function(value,...rest:unknown[]){
+            if(value?.options?.priority==='time'){
+              Worker.prototype.postMessage=post;
+              const reply=this.onmessage!;
+              document.addEventListener('late-result',
+                /** 古い到達不能の結果を返す。@param なし @returns なし */
+                ()=>reply.call(this,new MessageEvent('message',{data:null})),{once:true});
+              return;
+            }
+            Reflect.apply(post,this,[value,...rest]);
+          };
+      });
+    await time.click();
+    await expect(info).toContainText('探索中');
+    await distance.click();
+    await expect(info).toContainText('快速');
+    await page.evaluate(/** 遅延応答を届ける。@param なし @returns なし */ ()=>{document.dispatchEvent(new Event('late-result'));});
+    await expect(info).toContainText('快速');
+    await expect.poll(onTrack).toBe(true);
+    await page.getByRole('button',{name:'経由地を追加',exact:true}).click();
+    await click(page,21,17);
+    await expect(info).toContainText('普通列車（電車） 西駅 → 東駅');
+    await time.click();
+    await expect(info).toContainText('普通列車（電車） 西駅 → 東駅');
+    await expect(info).toContainText('経由地1か所');
+    await expect(time).toBeChecked();
+    await page.getByRole('button',{name:'経由地の追加を終了',exact:true}).click();
+    await page.locator('#map-canvas').click({position:{x:32+21.5*8,y:32+17.5*8},button:'right'});
+    await expect(info).toContainText('経由地0か所');
+    await expect(info).toContainText('快速（電車） 西駅 → 東駅');
+    await expect(time).toBeChecked();
+    await page.keyboard.press('Escape');
+    await expect(info).not.toContainText('行程');
+    await expect(distance).toBeChecked();
+    await time.click();
+    await click(page,10,20);
+    await click(page,34,20);
+    await expect(info).toContainText('快速');
+    await expect(time).toBeChecked();
+    await page.getByRole('button',{name:'ルート探索を解除',exact:true}).click();
+    await expect(panel.locator('.route-priority')).toHaveCount(0);
+  });
+test('右ペインの距離優先と時間優先で徒歩と快速を再探索する',
+  /** 同じ地点を保ち、実距離と手段が切り替わることを確認する。@param fixture ブラウザ @returns 完了 */
+  async ({page})=>{
+    const {doc,options}=railJourney();
+    for(let x=10;x<=34;x++)doc.paint[`${x},20`]='road';
+    const buffer=await encodeFixture(JSON.stringify({...doc,railRoutes:saveRailRoutes(options.railRoutes)}),{worldRoutes:[],modes:options.modes});
+    await page.goto('/');
+    await page.locator('#file').setInputFiles({name:'ride-or-walk.smepkg',mimeType:'application/x-smepkg',buffer});
+    await expect(page.locator('#status')).toContainText('読み込みました');
+    await enterRegionFromWorld(page);
+    await page.getByRole('button',{name:'ルート探索',exact:true}).click();
+    await click(page,10,20);
+    await click(page,34,20);
+    const info=page.locator('#selection-info');
+    await expect(info).toContainText('行程 48m');
+    const time=page.getByRole('radio',{name:'時間優先'});
+    await time.click();
+    await expect(info).toContainText('快速（電車） 西駅 → 東駅');
+    const fastest=await info.innerText();
+    await page.getByRole('radio',{name:'距離優先'}).click();
+    await expect(info).toContainText('行程 48m');
+    await expect(info).not.toContainText('快速');
+    await time.click();
+    await expect(info).toHaveText(fastest,{useInnerText:true});
+  });
+test('地域の通常ルートは端点と分岐に丸を表示し経由地にできる',
+  /** 途中で出発・到着でき、折れ点は経由できず、共有点は選択できる。@param fixture 画面 @returns 完了 */
+  async ({page})=>{
+    const doc=createDocument(16,16);
+    const fork={x:22.5,y:12.5};
+    doc.routes=[{id:crypto.randomUUID(),travelModeId:'walk',speedPercent:100,points:[{x:4.5,y:8.5},{x:12.5,y:8.5},fork,{x:30.5,y:12.5}]},
+      {id:crypto.randomUUID(),travelModeId:'walk',speedPercent:100,points:[fork,{x:22.5,y:24.5}]}];
+    await page.goto('/');
+    await page.locator('#file').setInputFiles({name:'branch.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(doc))});
+    await enterRegionFromWorld(page);
+    await page.getByRole('button',{name:'ルート探索',exact:true}).click();
+    const canvas=page.locator('#map-canvas');
+    const info=page.locator('#selection-info');
+    /** 共有点の中心色を読む。@param なし @returns RGB */
+    async function color(){
+      return canvas.evaluate(/** 図面の倍率を反映する。@param node 地図 @returns RGB */ node=>{
+        const surface=node as HTMLCanvasElement,scale=surface.width/surface.clientWidth;
+        return [...surface.getContext('2d')!.getImageData(212*scale,132*scale,1,1).data].slice(0,3);
+      });
+    }
+    await expect.poll(color).toEqual([255,255,255]);
+    await canvas.hover({position:{x:212,y:132}});
+    await expect.poll(color).toEqual([18,141,231]);
+    await click(page,8,8);
+    await click(page,27,12);
+    await expect(info).toContainText('行程');
+    await page.getByRole('button',{name:'経由地を追加',exact:true}).click();
+    await click(page,12,8);
+    await expect(info).toContainText('選択位置に経路がありません');
+    await click(page,22,12);
+    await expect(info).toContainText('経由地1か所');
+    await expect(info).toContainText('行程');
+    await click(page,22,24);
+    await expect(info).toContainText('経由地2か所');
+    await expect(info).toContainText('行程');
+  });
+test('再探索中も経由地を続けて追加し右クリックした番号だけを外す',
+  /** 遅延応答の破棄、追加の終了、端点の保護、経由順と余白を確認する。@param fixture ブラウザ @returns 完了 */
+  async ({page})=>{
+    const doc=createDocument(16,16);
+    for(let x=0;x<=30;x++)doc.paint[`${x},4`]='road';
+    await page.goto('/');
+    await page.locator('#file').setInputFiles({name:'waypoints.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(doc))});
+    await enterRegionFromWorld(page);
+    await page.getByRole('button',{name:'ルート探索',exact:true}).click();
+    const info=page.locator('#selection-info'),canvas=page.locator('#map-canvas');
+    const add=page.getByRole('button',{name:'経由地を追加',exact:true});
+    const end=page.getByRole('button',{name:'経由地の追加を終了',exact:true});
+    /** 番号を右クリックする。@param x 列 @returns 完了 */
+    async function remove(x:number){await canvas.click({position:{x:32+(x+.5)*8,y:68},button:'right'});}
+    await click(page,0,4);
+    await click(page,30,4);
+    await expect(info).toContainText('行程 60m');
+    await expect(page.locator('#selection-actions .route-priority')).toHaveCSS('margin-bottom','8px');
+    await add.click();
+    await expect(canvas).toBeFocused();
+    await page.evaluate(/** 最初の経由地の探索結果を保留する。@param なし @returns なし */ ()=>{
+      const post=Worker.prototype.postMessage;
+      Worker.prototype.postMessage=/** 再探索中の追加を再現する。@param value 要求 @param rest その他引数 @returns なし */
+        function(value,...rest:unknown[]){
+          if(value?.stops?.length===3){
+            Worker.prototype.postMessage=post;
+            const reply=this.onmessage!;
+            document.addEventListener('late-waypoint',/** 古い結果を返す。@param なし @returns なし */
+              ()=>reply.call(this,new MessageEvent('message',{data:null})),{once:true});
+            return;
+          }
+          Reflect.apply(post,this,[value,...rest]);
+        };
+    });
+    await click(page,1,4);
+    await expect(info).toContainText('探索中');
+    await click(page,20,4);
+    await expect(info).toContainText('行程 60m');
+    await page.evaluate(/** 古い応答を届ける。@param なし @returns なし */ ()=>{document.dispatchEvent(new Event('late-waypoint'));});
+    await expect(info).toContainText('経由地2か所');
+    await click(page,10,4);
+    await expect(info).toContainText('行程 100m');
+    await remove(0);
+    await remove(30);
+    await remove(15);
+    await expect(info).toContainText('経由地3か所');
+    await remove(20);
+    await expect(info).toContainText('経由地2か所');
+    await expect(info).toContainText('行程 60m');
+    await click(page,5,4);
+    await expect(info).toContainText('行程 80m');
+    await end.click();
+    await click(page,8,4);
+    await expect(info).toContainText('経由地3か所');
+    await remove(10);
+    await expect(info).toContainText('経由地2か所');
+    await expect(info).toContainText('行程 60m');
+    await expect(add).toBeEnabled();
+    await expect(canvas).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(info).toContainText('出発点を選択中');
   });

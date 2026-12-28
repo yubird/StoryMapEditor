@@ -58,6 +58,7 @@ export interface RegionHost {
   selection(): RegionSelection;
   tool(): Tool;
   route(): RegionRoute;
+  update(): void;
   planAction(parent: HTMLElement, facility: Facility): void;
   actionButton(parent: HTMLElement, action: string, text: string, disabled?: boolean): void;
 }

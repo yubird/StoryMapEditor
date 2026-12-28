@@ -607,6 +607,11 @@ export class WorldEditor {
    */
   private contextMenu(event: MouseEvent): void {
     event.preventDefault();
+    if (!this.storage.saving && this.tool === 'route') {
+      this.canvas.focus();
+      this.route.removeWaypoint(null, this.at(event), this.scale, this.update.bind(this));
+      return;
+    }
     if (
       !this.storage.saving &&
       !excluded.has('set-route') &&
@@ -2943,12 +2948,9 @@ export class WorldEditor {
     if (this.tool === 'route') {
       selectionInfo.style.whiteSpace = 'pre-line';
       selectionInfo.replaceChildren(this.route.description(doc));
-      if (this.route.walk) {
-        const via = themedButton(
-          this.route.addingWaypoint ? '経由地を選択中' : '経由地を追加',
-          this.waypoint.bind(this),
-        );
-        via.disabled = this.route.addingWaypoint || this.route.stops.length >= 12;
+      if (this.route.walk || this.route.addingWaypoint) {
+        const via = themedButton(this.route.waypointAction, this.waypoint.bind(this));
+        via.disabled = !this.route.addingWaypoint && this.route.waypointLimitReached;
         actions.append(via);
       }
       actions.append(themedButton('ルート探索を解除', this.endRoute.bind(this)));
@@ -3743,12 +3745,12 @@ export class WorldEditor {
   }
 
   /**
-   * 経由地入力に移る。
+   * 経由地の連続入力を切り替える。
    * @param なし
    * @returns なし
    */
   private waypoint() {
-    this.route.beginWaypoint();
+    this.route.toggleWaypoints();
     this.update();
     this.canvas.focus();
   }

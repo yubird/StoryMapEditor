@@ -117,6 +117,8 @@ export function renderRegion(
       oy,
       s.route.walk?.edges ?? [],
       s.doc.tunnels ?? [],
+      s.route.book?.routes,
+      s.route.hovered,
     );
   }
   if (s.selection?.kind === 'terrain') {

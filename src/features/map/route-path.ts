@@ -1,9 +1,11 @@
 /**
- * @file 地域の道路・設定ルート・トンネルをたどる行程を求める。
+ * @file 地域の道路・通常ルート・軌道ルート・トンネルをたどる行程を求める。
  * @see [ルート探索](../../../docs/specs/L5/editor.route-search.md)
  */
+import { connectRail, type JourneyOptions, type Ride, type StationAction } from '../routing/rail-links.ts';
+import { findJourney } from '../routing/journey.ts';
 import { pop, push } from '../routing/frontier.ts';
-import { connectLines, coordinate, type LineRoute, type Links, type WalkNode } from '../routing/network.ts';
+import { connectLines, coordinate, edgeLength, type LineRoute, type Links, type WalkNode } from '../routing/network.ts';
 import { RoadGrid, type RoadCell, visibleRoadCandidates } from './road-visibility.ts';
 import type { Cell, CellKey } from '../../models/map.ts';
 import { cell, key } from '../../utils/grid.ts';
@@ -15,6 +17,10 @@ export interface WalkEdge {
   from: CellKey;
   to: CellKey;
   routeId?: string;
+  ride?: Ride;
+  station?: StationAction;
+  path?: CellKey[];
+  waitMinutes?: number;
   access?: boolean;
   tunnelId?: string;
   /** 地下区間の通過方向。道路中心と坑口を結ぶ区間では省略する。 */
@@ -213,6 +219,7 @@ function tunnelLinks(roads: Set<CellKey>, stops: CellKey[], tunnels: readonly En
  * @param tunnels 地域トンネル
  * @param lines 設定ルート
  * @param stopRouteIds 各地点で選択した設定ルートのID（道路・地下は未指定）
+ * @param options 地域の探索条件と駅・軌道の接続情報
  * @returns 行程、到達不可はnull
  */
 export function findRegionWalk(
@@ -221,6 +228,7 @@ export function findRegionWalk(
   tunnels: readonly EndpointTunnel[] = [],
   lines: LineRoute[] = [],
   stopRouteIds: (string | undefined)[] = [],
+  options?: JourneyOptions,
 ): RegionWalk | null {
   const grid = new RoadGrid(roads);
   const links = tunnelLinks(
@@ -232,7 +240,7 @@ export function findRegionWalk(
        * @param i 順番
        * @returns 採否
        */
-      (at, i) => !stopRouteIds[i],
+      (at, i) => !stopRouteIds[i] && !options?.stopStationIds[i],
     ),
     tunnels,
   );
@@ -271,7 +279,16 @@ export function findRegionWalk(
       (x, y) => grid.get(x, y)?.group === region || ++outside <= 1,
     );
   }
-  const nodes = connectLines(links, roads, lines, stops, stopRouteIds);
+  const vertices = new Map<CellKey, WalkNode>();
+  const nodes = connectLines(links, roads, lines, stops, stopRouteIds, vertices);
+  const waypoint = options?.stopStationIds.some(Boolean);
+  const rail = options && options.railRoutes.length > 0;
+  if (waypoint && !rail) {
+    return null;
+  }
+  if (rail) {
+    connectRail(links, roads, vertices, lines, options);
+  }
   /**
    * 道路側の連結成分を返す。
    * @param node 頂点
@@ -280,8 +297,12 @@ export function findRegionWalk(
   function component(node: WalkNode) {
     return typeof node === 'string' ? grid.cells.get(node)?.group : undefined;
   }
-  const edges: WalkEdge[] = [];
-  for (let i = 1; i < stops.length; i++) {
+  const mixed = options && (rail || ((options.priority === 'time' || stops.length > 2) && lines.length > 0));
+  const edges = mixed ? findJourney(grid, links, nodes, lines, stopRouteIds, options, visible) : [];
+  if (!edges) {
+    return null;
+  }
+  for (let i = 1; !mixed && i < stops.length; i++) {
     const start = nodes[i - 1];
     const end = nodes[i];
     const goal = position(coordinate(end));
@@ -392,8 +413,8 @@ export function findRegionWalk(
   for (const edge of edges) {
     const a = position(edge.from);
     const b = position(edge.to);
-    distance += Math.hypot(b.x - a.x, b.y - a.y);
-    if (edge.routeId || edge.access) {
+    distance += edge.path ? edgeLength(edge) : Math.hypot(b.x - a.x, b.y - a.y);
+    if (edge.routeId || edge.access || edge.ride || edge.station) {
       edge.roadOffset = painted.length;
       continue;
     }

@@ -7,6 +7,8 @@ export interface RoadCell extends Cell {
   /** costが属する経由区間。別区間の探索では無効。 */
   leg: number;
   cost: number;
+  /** 乗り直しを制限する直前の降車駅。 */
+  exited?: string;
 }
 
 /** 探索ごとの道路索引。密な地域は配列で引き、広く疎な地域では道路だけを保持する。 */

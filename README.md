@@ -47,11 +47,13 @@ StoryMapEditor は、物語の舞台を方眼の地図と間取りに描き、�
 
 ### 保存形式別の公式サンプル
 
+1.10.0（開発中）では **v15.0** の公式サンプルを直接開けます。岡山城下に3本の軌道ルートを収録しています。
+
 1.9.0では **v14.1とv14.0** の公式サンプルを「作品を開く」で直接開けます。v12.0・v13.0・v13.1のサンプルは、同梱のStoryMapConverterでv14.1に変換してから開いてください。
 
 | 保存形式 | 公式サンプル | 形式の仕様 |
 | --- | --- | --- |
-| v15.0 | 作成保留中 | [v15.0の仕様（開発中）](formats/smepkg/v15.0/package.md) |
+| v15.0 | [v15.0をダウンロード](https://raw.githubusercontent.com/yubird/StoryMapEditor/refs/heads/main/formats/smepkg/v15.0/StoryMapEditor-Sample-15.0.smepkg) | [v15.0の仕様（開発中）](formats/smepkg/v15.0/package.md) |
 | v14.1 | [v14.1をダウンロード](https://raw.githubusercontent.com/yubird/StoryMapEditor/refs/heads/main/formats/smepkg/v14.1/StoryMapEditor-Sample-14.1.smepkg) | [v14.1の仕様](formats/smepkg/v14.1/package.md) |
 | v14.0 | [v14.0をダウンロード](https://raw.githubusercontent.com/yubird/StoryMapEditor/refs/heads/main/formats/smepkg/v14.0/StoryMapEditor-Sample-14.0.smepkg) | [v14.0の仕様](formats/smepkg/v14.0/package.md) |
 | v13.1 | [v13.1をダウンロード](https://raw.githubusercontent.com/yubird/StoryMapEditor/refs/heads/main/formats/smepkg/v13.1/StoryMapEditor-Sample-13.1.smepkg) | [v13.1の仕様](formats/smepkg/v13.1/package.md) |

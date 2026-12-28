@@ -83,6 +83,7 @@ const stop: Field = {
     x: coordinate,
     y: coordinate,
     facilityId: string,
+    stationId: string,
     entrance: { type: 'integer', minimum: 1, maximum: 4 },
   },
   additionalProperties: false,
@@ -95,9 +96,12 @@ const worldStops: Field = {
     additionalProperties: false,
   },
   minItems: 2,
-  maxItems: 12,
+  maxItems: 32,
 };
-const stops: Field = { type: 'array', items: stop, minItems: 2, maxItems: 12 };
+const regionSearch: Record<string, Field> = {
+  priority: { type: 'string', enum: ['distance', 'time'] },
+};
+const stops: Field = { type: 'array', items: stop, minItems: 2, maxItems: 32 };
 /**
  * 定義と読み取り専用属性をまとめる。
  * @param name 公開名
@@ -235,20 +239,20 @@ export const mcpTools = [
   ),
   tool(
     'get_world_route',
-    '表示中のワールドの最短距離の行程を取得。diagramのみで画面の行程を読む。stopsは出発・経由・到着順に2〜12件。各点はルート上の基準セル座標{x,y}、接続した{regionId}または{landmarkId}。sectionsに移動手段、速度比率、方向、通過した部分のpathと距離、travelReferenceに3段階の合計分数を返す。',
+    '表示中のワールドの最短距離の行程を取得。diagramのみで画面の行程を読む。stopsは出発・経由・到着順に2〜32件。各点はルート上の基準セル座標{x,y}、接続した{regionId}または{landmarkId}。sectionsに移動手段、速度比率、方向、通過した部分のpathと距離、travelReferenceに3段階の合計分数を返す。',
     { diagram, stops: worldStops, ...paging },
     ['diagram'],
   ),
   tool(
     'get_region_route',
-    '開いている地域の最短距離の行程。diagram だけで画面の経路を読む。stops は出発・経由（最大10）・到着順、各点は0始まり基準セル座標 {x,y} または {facilityId,entrance?}（出入口番号は1始まり）。設定ルート・道路・坑口・地下の途中も座標指定可能。sectionsのkindはroad・portalAccess・tunnel・routeAccess・route。routeはrouteId、direction、実際のpath、distanceMeters、移動手段と速度比率、両端の頂点番号（途中はnull）。travelReferenceは3段階の合計分数、walkingReferenceは全行程を歩く場合の参考値。',
-    { diagram, stops, ...paging },
+    '開いている地域の行程。priorityはdistance（既定）またはtime。diagram だけで画面の経路を読む。stops は出発・経由（最大30）・到着順、各点は0始まり基準セル座標 {x,y} または {facilityId,entrance?}（出入口番号は1始まり）。経由地の{stationId}は軌道での停車を必須とする。通常ルートの経由地は端点・共有頂点で接続ルートを利用。出発・到着は線の途中も指定可能。駅・通常ルートの経由地からは対応する手段、道路・坑口・地下の経由地の前後は徒歩を優先。sectionsのkindはroad・portalAccess・tunnel・routeAccess・route・rail（乗車）・stationWalk（構内徒歩）。railとstationWalkはwaitMinutesに停車・乗り換えの加算分を返す。routeはrouteId、direction、実際のpath、distanceMeters、移動手段と速度比率、両端の頂点番号（途中はnull）。travelReferenceは3段階の合計分数、walkingReferenceは全行程を歩く場合の参考値。',
+    { diagram, stops, ...regionSearch, ...paging },
     ['diagram'],
   ),
   tool(
     'inspect_region_layers',
     '地域の地形ブラシ・線路・設定ルート（routesのid・vertexIndices）と、坑口中心・内部経路の重なり（tunnelsのid・parts）を確認する。diagram と point（基準セル座標）または area（同座標の矩形）を指定。両方省略で表示中の経路、stops 指定で別案を行程順に照会。',
-    { diagram, point, area, stops, ...paging },
+    { diagram, point, area, stops, ...regionSearch, ...paging },
     ['diagram'],
   ),
   tool(

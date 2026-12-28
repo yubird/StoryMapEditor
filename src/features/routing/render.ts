@@ -3,6 +3,7 @@ import type { Tunnel } from '../tunnel/model.ts';
 import type { WalkEdge } from '../map/route-path.ts';
 import { CANVAS_METRICS } from '../canvas/metrics.ts';
 import type { Cell, CellKey, MapDrawing } from '../../models/map.ts';
+import { routeMarkers, type LineRoute } from './network.ts';
 import { cell } from '../../utils/grid.ts';
 export const ROUTE_COLOR = '#b74518';
 
@@ -68,6 +69,49 @@ export function drawSavedRoutes(
 }
 
 /**
+ * 地域の通常ルートの端点と分岐を示し、候補に接続するルートを強調する。
+ * @param ctx 描画先
+ * @param lines 設定ルート
+ * @param hovered カーソル下の経由点
+ * @param step 分割セルの幅
+ * @param ox 原点横
+ * @param oy 原点縦
+ * @returns なし
+ */
+function drawRouteMarkers(
+  ctx: CanvasRenderingContext2D,
+  lines: LineRoute[],
+  hovered: Cell | undefined,
+  step: number,
+  ox: number,
+  oy: number,
+): void {
+  const markers = routeMarkers(lines);
+  ctx.save();
+  ctx.translate(ox, oy);
+  if (hovered) {
+    for (const marker of markers) {
+      if (marker.at === hovered) {
+        for (const line of marker.lines) {
+          drawRouteStroke(ctx, line.points, step, ROUTE_COLOR, true);
+        }
+      }
+    }
+  }
+  for (const { at } of markers) {
+    const active = at === hovered;
+    ctx.beginPath();
+    ctx.arc(at.x * step, at.y * step, active ? 6 : 4, 0, 2 * Math.PI);
+    ctx.fillStyle = active ? '#128de7' : '#fff';
+    ctx.fill();
+    ctx.strokeStyle = active ? '#fff' : '#374759';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/**
  * 一時経路と出発・経由・到着の目印を描く。
  * @param ctx 描画先
  * @param path 経路
@@ -77,6 +121,8 @@ export function drawSavedRoutes(
  * @param oy 原点縦
  * @param edges 探索した区間
  * @param tunnels 坑口を描くトンネル
+ * @param lines 地域で経由点を示す通常ルート
+ * @param hovered 強調する経由点
  * @returns なし
  */
 export function drawRoute(
@@ -88,6 +134,8 @@ export function drawRoute(
   oy: number,
   edges: readonly WalkEdge[],
   tunnels: readonly Tunnel[],
+  lines?: LineRoute[],
+  hovered?: Cell,
 ): void {
   ctx.save();
   ctx.fillStyle = '#128de780';
@@ -133,7 +181,16 @@ export function drawRoute(
   ctx.lineWidth = 4 / step;
   ctx.beginPath();
   for (const edge of edges) {
-    if (edge.routeId || edge.access) {
+    if (edge.path) {
+      for (const [index, at] of edge.path.entries()) {
+        const point = cell(at);
+        if (index === 0) {
+          ctx.moveTo(point.x + 0.5, point.y + 0.5);
+        } else {
+          ctx.lineTo(point.x + 0.5, point.y + 0.5);
+        }
+      }
+    } else if (edge.routeId || edge.access) {
       const a = cell(edge.from);
       const b = cell(edge.to);
       ctx.moveTo(a.x + 0.5, a.y + 0.5);
@@ -142,6 +199,9 @@ export function drawRoute(
   }
   ctx.stroke();
   ctx.restore();
+  if (lines?.length) {
+    drawRouteMarkers(ctx, lines, hovered, step, ox, oy);
+  }
   for (let i = 0; i < stops.length; i++) {
     const p = cell(stops[i]);
     const x = ox + (p.x + 0.5) * step;

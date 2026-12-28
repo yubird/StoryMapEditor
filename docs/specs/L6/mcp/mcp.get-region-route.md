@@ -112,6 +112,7 @@
 
 ## 関連実装・テスト
 
+- [`findJourney`](../../../../src/features/routing/journey.ts)・[駅と軌道の接続](../../../../src/features/routing/rail-links.ts)・[画面との照合用データ](../../../../tests/helpers/rail-journey.ts)
 - [`queryRegion`](../../../../src/features/mcp/region-query.ts)
 - [`readRouteOrLayers`](../../../../src/features/mcp/region.ts)
 - [編集状態からの要求振り分け](../../../../src/app/editor.ts)・[製品版テスト「ローカルMCPで起動中の編集状態を取得し、再起動後に再接続する」](../../../../tests/ST/L6/mcp/mcp.tools.e2e.ts)

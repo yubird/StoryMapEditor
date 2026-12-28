@@ -542,6 +542,7 @@ export class Editor {
       () => {
         this.lights.preview = undefined;
         this.railEditor.move();
+        this.route.hover();
         this.rails.trackEditor.eraseCandidate = null;
         const draft = this.rails.tunnelEditor.mountain;
         draft.hover = undefined;
@@ -4830,6 +4831,7 @@ export class Editor {
       selection: this.regionSelection.bind(this),
       tool: this.regionTool.bind(this),
       route: this.regionRoute.bind(this),
+      update: this.update.bind(this),
       planAction: this.planAction.bind(this),
       actionButton: this.actionButton.bind(this),
     };
@@ -5777,8 +5779,9 @@ export class Editor {
       }
       const action = button.dataset.action;
       if (action === 'route-waypoint') {
-        this.route.beginWaypoint();
+        this.route.toggleWaypoints();
         this.update();
+        focusToolCanvas(this.canvas);
         return;
       }
       if (action === 'route-clear') {
@@ -6707,6 +6710,15 @@ export class Editor {
     if (this.lineBrush.editingShape) {
       return;
     }
+    if (!this.floorplan.plan() && this.tool === 'route') {
+      const point = this.pointerPosition(event);
+      if (
+        this.route.hover(this.inside(point) ? point : undefined, Math.min(0.8, (6 * this.doc.division) / this.scale()))
+      ) {
+        this.requestRender();
+      }
+      return;
+    }
     if (
       !this.floorplan.plan() &&
       !excluded.has('set-route') &&
@@ -6885,6 +6897,18 @@ export class Editor {
   private contextMenu(event: MouseEvent): void {
     this.placementCheck?.abort();
     delete element('#context').dataset.openedBy;
+    if (!this.floorplan.plan() && this.tool === 'route') {
+      event.preventDefault();
+      element('#context').hidden = true;
+      focusToolCanvas(this.canvas);
+      this.route.removeWaypoint(
+        this.doc,
+        this.pointerPosition(event),
+        this.scale() / this.doc.division,
+        this.update.bind(this),
+      );
+      return;
+    }
     if (this.railEditor.editing) {
       event.preventDefault();
       element('#context').hidden = true;

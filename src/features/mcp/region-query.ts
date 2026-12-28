@@ -1,9 +1,20 @@
 import { tileLayer } from '../../models/tile-layer.ts';
 import { routeInArea, routeSpeeds } from './routes.ts';
-import { levels, nearLine, routeKey, travelMinutes, type LineRoute } from '../routing/network.ts';
+import { outsideRoads } from '../routing/station-walk.ts';
+import { facilityCells } from '../placed-assets/facility-cells.ts';
+import type { Ride, StationAction } from '../routing/rail-links.ts';
+import {
+  edgeLength,
+  levels,
+  nearLine,
+  nearRouteMarker,
+  routeKey,
+  travelMinutes,
+  type LineRoute,
+} from '../routing/network.ts';
 import { tunnelGeometry, tunnelPartsIn } from './tunnel-geometry.ts';
 import { PAINTS, type Bounds, type Cell, type CellKey, type MapDocument, type Paint } from '../../models/map.ts';
-import { cell, key, position } from '../../utils/grid.ts';
+import { cell, key } from '../../utils/grid.ts';
 import { trackPath, trackInCell } from '../track/geometry.ts';
 import { findRegionWalk, regionWalkStop, type RegionWalk } from '../map/route-path.ts';
 import { routeMeters, walkingEstimates } from '../routing/walking.ts';
@@ -95,10 +106,30 @@ function center(at: CellKey, n: number): Cell {
  * @param surface 図面
  * @param roads 道路集合
  * @param world ワールドか
+ * @param waypoint 地域の経由地か
  * @returns 探索候補
  */
-function candidates(stop: Stop, surface: Surface, roads: Set<CellKey>, world: boolean) {
-  const options: { at: CellKey; routeId?: string; facilityId?: string; name?: string; entrance?: number }[] = [];
+function candidates(stop: Stop, surface: Surface, roads: Set<CellKey>, world: boolean, waypoint: boolean) {
+  const options: {
+    at: CellKey;
+    routeId?: string;
+    facilityId?: string;
+    name?: string;
+    entrance?: number;
+    stationId?: string;
+  }[] = [];
+  if ('stationId' in stop) {
+    if (world || Object.keys(stop).length !== 1) {
+      throw new Error('駅IDは地域の経由地に単独で指定してください。');
+    }
+    for (const station of surface.facilities) {
+      if (station.id === stop.stationId && station.kind === 'station') {
+        options.push({ at: facilityCells(station, surface.division)[0], stationId: station.id, name: station.name });
+        return options;
+      }
+    }
+    throw new Error('この地域に指定駅が見つかりません。');
+  }
   if ('regionId' in stop || 'landmarkId' in stop) {
     if (!world || Object.keys(stop).length !== 1) {
       throw new Error('地域IDと目印IDはワールドで個別に指定してください。');
@@ -119,7 +150,8 @@ function candidates(stop: Stop, surface: Surface, roads: Set<CellKey>, world: bo
     }
     const at = locate(stop, surface);
     const point = { x: stop.x * surface.division, y: stop.y * surface.division };
-    const hit = nearLine(surface.routes, point, 0.55);
+    const marker = world ? undefined : nearRouteMarker(surface.routes, point, 0.55);
+    const hit = marker ?? (waypoint ? undefined : nearLine(surface.routes, point, 0.55));
     if (hit) {
       options.push({ at: routeKey(hit.at), routeId: hit.line.id });
       return options;
@@ -148,24 +180,25 @@ function candidates(stop: Stop, surface: Surface, roads: Set<CellKey>, world: bo
     throw new Error('この地域に指定施設が見つかりません。');
   }
   const n = surface.division;
-  const origin = position(facility.origin, n);
+
   for (const [index, e] of facility.entrances.entries()) {
     if (stop.entrance !== undefined && stop.entrance !== index + 1) {
       continue;
     }
-    const dx = Number(e.side === 'right') - Number(e.side === 'left');
-    const dy = Number(e.side === 'bottom') - Number(e.side === 'top');
-    const seen = new Set<CellKey>();
-    for (const tangent of [-0.0001, 0.0001]) {
-      const at = key(
-        Math.floor(origin.x + e.x * n + dx * 0.0001 + dy * tangent),
-        Math.floor(origin.y + e.y * n + dy * 0.0001 + dx * tangent),
-      );
-      if (!roads.has(at) || seen.has(at)) {
-        continue;
+    const info = { facilityId: facility.id, name: facility.name, entrance: index + 1 };
+    const { adjacent } = outsideRoads(facility, e, n, roads);
+    for (const at of adjacent) {
+      options.push({ at, ...info });
+    }
+    if (facility.kind === 'station' && e.id) {
+      outer: for (const line of surface.routes) {
+        for (const p of line.points) {
+          if (p.stationEntrance?.stationId === facility.id && p.stationEntrance.entranceId === e.id) {
+            options.push({ at: routeKey(p), routeId: line.id, ...info });
+            break outer;
+          }
+        }
       }
-      seen.add(at);
-      options.push({ at, facilityId: facility.id, name: facility.name, entrance: index + 1 });
     }
   }
   return options;
@@ -318,7 +351,11 @@ function sections(walk: RegionWalk, paint: PaintLayer, tracks: Tracks, surface: 
     toVertexIndex: number | null;
   } & ReturnType<typeof routeSpeeds>;
   type Access = { kind: 'routeAccess'; from: Cell; to: Cell; path: Cell[]; distanceMeters: number };
-  const groups: (Road | Passage | RouteSection | Access)[] = [];
+  type RailSection = { from: Cell; to: Cell; path: Cell[]; distanceMeters: number; waitMinutes: number } & (
+    | { kind: 'rail'; ride: Ride; direction?: 'forward' | 'reverse'; travelMode?: Surface['modes'][number] }
+    | { kind: 'stationWalk'; station: StationAction }
+  );
+  const groups: (Road | Passage | RouteSection | Access | RailSection)[] = [];
   const routes = new Map<string, LineRoute>();
   const indices = new Map<string, Map<CellKey, number>>();
   for (const line of surface.routes) {
@@ -363,13 +400,35 @@ function sections(walk: RegionWalk, paint: PaintLayer, tracks: Tracks, surface: 
     }
   }
   for (const edge of walk.edges) {
-    if (!edge.tunnelId && !edge.routeId && !edge.access) {
+    if (!edge.tunnelId && !edge.routeId && !edge.access && !edge.ride && !edge.station) {
       continue;
     }
     appendRoads(edge.roadOffset!);
     const from = center(edge.from, n);
     const to = center(edge.to, n);
-    const distanceMeters = Math.hypot(to.x - from.x, to.y - from.y) * surface.cellMeters;
+    const distanceMeters = (edgeLength(edge) * surface.cellMeters) / n;
+    if (edge.ride || edge.station) {
+      const path: Cell[] = [];
+      for (const at of edge.path ?? []) {
+        path.push(center(at, n));
+      }
+      const part = { from, to, path, distanceMeters, waitMinutes: edge.waitMinutes ?? 0 };
+      if (edge.ride) {
+        const ride = edge.ride;
+        const travelMode = surface.modes.find(
+          /**
+           * 軌道の移動手段を選ぶ。
+           * @param mode 候補
+           * @returns 利用した手段か
+           */
+          mode => mode.id === ride.travelModeId,
+        );
+        groups.push({ ...part, kind: 'rail', ride, direction: edge.direction, travelMode });
+      } else if (edge.station) {
+        groups.push({ ...part, kind: 'stationWalk', station: edge.station });
+      }
+      continue;
+    }
     const previous = groups.at(-1);
     if (edge.access) {
       if (distanceMeters > 0) {
@@ -455,13 +514,20 @@ export function queryRegion(
   }
   const source = args.stops ? 'requested' : 'editor';
   const world = name === 'get_world_route';
+  if (!args.stops && args.priority !== undefined) {
+    throw new Error('探索条件を指定する場合は地点も指定してください。');
+  }
+  const settings = args.stops ? args : current;
+  const stopStationIds = args.stops ? [] : (current.stopStationIds ?? []);
+  const priority = settings.priority ?? 'distance';
   let stops = current.stops.map(
     /**
      * 画面の採用地点を返す。
      * @param at 分割セル
+     * @param index 経由順
      * @returns 基準セル中心
      */
-    at => ({ point: center(at, n) }),
+    (at, index) => ({ point: center(at, n), ...(stopStationIds[index] ? { stationId: stopStationIds[index] } : {}) }),
   );
   let walk = current.walk;
   if (args.stops) {
@@ -492,8 +558,18 @@ export function queryRegion(
     const used: CellKey[] = [];
     const stopRouteIds: (string | undefined)[] = [];
     stops = [];
+    const unique = new Set<string>();
     for (const stop of args.stops) {
-      const choices = candidates(stop, surface, roads, world);
+      if ('stationId' in stop && (!used.length || used.length === args.stops.length - 1)) {
+        throw new Error('駅IDは経由地にだけ指定できます。');
+      }
+      const choices = candidates(
+        stop,
+        surface,
+        roads,
+        world,
+        !world && used.length > 0 && used.length < args.stops.length - 1,
+      );
       if (!choices.length) {
         return {
           source,
@@ -522,14 +598,33 @@ export function queryRegion(
           message: '使用する入口または候補のpointを指定してください。',
         };
       }
+      unique.add(choices[0].stationId ? 'station:' + choices[0].stationId : choices[0].at);
+      stopStationIds.push(choices[0].stationId);
       used.push(choices[0].at);
       stopRouteIds.push(choices[0].routeId);
       stops.push(options[0]);
     }
-    if (new Set(used).size !== used.length) {
+    if (unique.size !== used.length) {
       throw new Error('同じ位置を複数の地点に指定できません。');
     }
-    walk = findRegionWalk(roads, used, surface.tunnels, surface.routes, stopRouteIds);
+    walk = findRegionWalk(
+      roads,
+      used,
+      surface.tunnels,
+      surface.routes,
+      stopRouteIds,
+      world
+        ? undefined
+        : {
+            priority,
+            stopStationIds,
+            meters: surface.cellMeters / n,
+            division: n,
+            modes: surface.modes,
+            stations: surface.facilities,
+            railRoutes: surface.railRoutes ?? [],
+          },
+    );
   } else if (!walk) {
     return {
       source,
@@ -557,6 +652,11 @@ export function queryRegion(
   return {
     source,
     status: 'ready',
+    ...(world
+      ? {}
+      : {
+          priority,
+        }),
     stops,
     distanceMeters,
     travelReference,
